@@ -21,30 +21,27 @@
 #ifndef HPL_POSTEFFECT_TONEMAP_H
 #define HPL_POSTEFFECT_TONEMAP_H
 
+#include "graphics/Image.h"
 #include "graphics/PostEffect.h"
 #include "graphics/PostEffectHelpers.h"
 #include "graphics/RIProgram.h"
+#include "graphics/Texture.h"
+#include "resources/ResourceBase.h"
+
+#include <map>
 
 namespace hpl {
 
 class cPostEffectParams_ToneMap : public iPostEffectParams {
 public:
     cPostEffectParams_ToneMap()
-        : iPostEffectParams("ToneMap"), mfExposure(1.0f), mfShadowLift(0.0f),
-          mfGamma(1.0f) {}
+        : iPostEffectParams("ToneMap"), mfGamma(1.0f) {}
 
     kPostEffectParamsClassInit(cPostEffectParams_ToneMap)
 
-    // Linear exposure multiply applied before the display encode. This is the
-    // scene brightness control (kSceneExposure in Constants.h); a linear scale
-    // preserves the particle/translucent blend ratios that a gamma curve breaks.
-    float mfExposure;
-    // Post black-point lift applied after the curve (0 = none); raises pitch-
-    // blacks back into the visible range so deep shadows aren't crushed.
-    float mfShadowLift;
-    // User display-gamma (1.0 = identity) applied as the final encode step;
-    // authored game-side in cLuxConfigHandler. Scene brightness comes from
-    // mfExposure (kSceneExposure), NOT from this — see the shader header.
+    // User display-gamma (1.0 = identity), applied after the sRGB encode;
+    // authored game-side in cLuxConfigHandler. Scene brightness comes from the
+    // per-map tone mapping (SetToneMapping), not from this.
     float mfGamma;
 };
 
@@ -59,6 +56,8 @@ public:
 
 private:
     RIProgram m_program; // posteffect_fullscreen.vert + posteffect_tonemap.frag
+    // 16^3 identity grading table, bound whenever no grading LUT is active.
+    std::optional<cTexture> m_identityLut;
 };
 
 class cPostEffect_ToneMap : public iPostEffect {
@@ -69,12 +68,31 @@ public:
 
     void RenderEffect(const PostEffectRenderCtx &ctx) override;
 
+    // SOMA (HPL3) tone mapping, see ToneMapCurve.h. Exposure in stops.
+    // Defaults (kDefaultToneMapKey / kDefaultToneMapWhiteCut, exposure 0)
+    // stay in effect for menus, editors and maps without PostEffects.
+    void SetToneMapping(float afExposure, float afKey, float afWhiteCut);
+    // 16^3 colour grading LUTs ("" = none): the current one, and the one
+    // being faded to with afBlend in [0,1]. Loaded once and kept while used.
+    void SetColorGrading(const tString &asFile, const tString &asTargetFile = "",
+                         float afBlend = 0.0f);
+
 private:
     void OnSetParams() override {}
     iPostEffectParams *GetTypeSpecificParams() override { return &mParams; }
 
     cPostEffectType_ToneMap *mpToneMapType;
     cPostEffectParams_ToneMap mParams;
+    cTexture *GetGradingTexture(const tString &asFile);
+
+    float mfExposure = 0.0f;
+    float mfKey;
+    float mfWhiteCut;
+    tString msGradingFile;
+    tString msTargetGradingFile;
+    float mfGradingBlend = 0.0f;
+    // Loaded grading tables by file; trimmed to the current and target.
+    std::map<tString, SharedResourceHandle<Image>> m_gradingImages;
 };
 
 }; // namespace hpl

@@ -14,7 +14,6 @@
 #include "graphics/PathTracePayload.h"
 #include "graphics/PostEffectComposite.h"
 #include "graphics/PostEffect_ToneMap.h"
-#include "graphics/ToneMapBackendParams.h"
 #include "graphics/Graphics.h"
 #include "graphics/RIPogoBuffer.h"
 #include "graphics/RIResourceUploader.h"
@@ -210,7 +209,6 @@ cHybridRenderer::cHybridRenderer(cGraphics *apGraphics, cResources *apResources)
     // gOutput. The renderer transitions the attach to GENERAL around the
     // dispatch and back to COLOR_ATTACHMENT_OPTIMAL afterwards.
     loadSlangCompute(m_composite, "MainCompositePass.cs", "csMain");
-    loadSlangCompute(m_particleColorSpace, "ParticleColorSpace.cs", "csMain");
     loadSlangCompute(m_directLighting, "DirectLightingPass.cs", "csMain");
     loadSlangCompute(m_directSpatialReuse, "DirectSpatialReusePass.cs",
                      "csMain");
@@ -219,7 +217,7 @@ cHybridRenderer::cHybridRenderer(cGraphics *apGraphics, cResources *apResources)
     loadSlangCompute(m_lightProbe, "LightProbePass.cs", "csMain");
     loadSlangCompute(m_translucentLightProbe, "TranslucentLightProbe.cs", "csMain");
     {
-      // Particle pass (amnesia/slang/Particle).
+      // Particle pass (soma/slang/Particle).
       auto p_vert = RIProgram::loadShaderStage(apResources->GetFileSearcher(),
                                                "Particle.vert");
       auto p_frag = RIProgram::loadShaderStage(apResources->GetFileSearcher(),
@@ -233,7 +231,7 @@ cHybridRenderer::cHybridRenderer(cGraphics *apGraphics, cResources *apResources)
                             "Hybrid.particle");
     }
     {
-      // Translucent mesh pass (amnesia/slang/Translucent). Shares
+      // Translucent mesh pass (soma/slang/Translucent). Shares
       // externalLayouts with m_particle so the same bindless set / per-frame
       // UBO bindings light up.
       auto t_vert = RIProgram::loadShaderStage(apResources->GetFileSearcher(),
@@ -249,7 +247,7 @@ cHybridRenderer::cHybridRenderer(cGraphics *apGraphics, cResources *apResources)
                                    "Hybrid.translucentMesh");
     }
     {
-      // Decal pass (amnesia/slang/Decal). Reuses the translucent 5-stream
+      // Decal pass (soma/slang/Decal). Reuses the translucent 5-stream
       // vertex layout + bindless/UBO layouts.
       // Two entry points per source (vsOcclusion/psOcclusion serve the Standard
       // renderer's halo queries), so name the entry point for the same reason as
@@ -682,14 +680,6 @@ void cViewport::HybridViewportState::Update(cGraphics::FrameContext *cntx,
         RI_VIEWTYPE_SHADER_RESOURCE_2D, &packedHitInfoTexture[i],
         &packedHitInfoView[i], "HybridViewportState.packedHitInfo");
 
-    // Forward-blend base — storage-only scratch the particle/translucent
-    // colour-space bracket writes on encode and reads on restore.
-    CreateViewportAttachmentTexture(
-        &pGraphics->device, renderW, renderH, cGraphics::PogoColorFormat,
-        RI_USAGE_SHADER_RESOURCE_STORAGE | RI_USAGE_SHADER_RESOURCE,
-        RI_VIEWTYPE_SHADER_RESOURCE_2D, &forwardBlendBase[i],
-        &forwardBlendBaseView[i], "HybridViewportState.forwardBlendBase");
-
     CreateViewportColorTexture(
         &pGraphics->device, renderW, renderH, cGraphics::PogoColorFormat,
         RI_USAGE_SHADER_RESOURCE | RI_USAGE_TRANSFER_DST,
@@ -892,7 +882,6 @@ cViewport::HybridViewportState::~HybridViewportState() {
     pGraphics->graphicsDefer.push(velocityTexture[i]);
     pGraphics->graphicsDefer.push(decalMulTexture[i]);
     pGraphics->graphicsDefer.push(decalAddTexture[i]);
-    pGraphics->graphicsDefer.push(forwardBlendBase[i]);
     pGraphics->graphicsDefer.push(refractionSceneCopy[i]);
 
     pGraphics->graphicsDefer.push(renderTargetView[i]);
@@ -903,7 +892,6 @@ cViewport::HybridViewportState::~HybridViewportState() {
     pGraphics->graphicsDefer.push(velocityView[i]);
     pGraphics->graphicsDefer.push(decalMulView[i]);
     pGraphics->graphicsDefer.push(decalAddView[i]);
-    pGraphics->graphicsDefer.push(forwardBlendBaseView[i]);
     pGraphics->graphicsDefer.push(refractionSceneCopyView[i]);
 
     // Companion COLOR_ATTACHMENT views of the same images.
@@ -1014,6 +1002,28 @@ static void appendWorldLightFog(std::vector<RIProgram::DescriptorBinding> &bnd,
       apWorld->GetDirectionalLightCount(), sizeof(DirectionalLight));
   add("gFogAreas", apWorld->GetFogAreaBuffer(), apWorld->GetFogAreaCount(),
       sizeof(FogAreaParams));
+  // World decals, queried by every pass that shades through
+  // prepareDiffuseShading (DiffuseShading.slang).
+  add("gDecals", apWorld->GetDecalBuffer(),
+      static_cast<uint32_t>(apWorld->GetDecalCount()), sizeof(GpuDecal));
+  add("gObjectDecalIndices", apWorld->GetDecalObjectIndexBuffer(),
+      static_cast<uint32_t>(apWorld->GetDecalObjectIndices().size()),
+      sizeof(uint32_t));
+}
+
+// The forward particle / translucent mesh passes render into the scene target,
+// which otherwise sits in SHADER_RESOURCE between passes. They blend linear
+// radiance straight into it (HPL3's convention), so only the state changes.
+static void TransitionForwardSceneTarget(cGraphics *graphics, RITexture *target,
+                                         bool toForward) {
+  graphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
+      target,
+      toForward ? RI_RESOURCE_STATE_SHADER_RESOURCE
+                : RI_RESOURCE_STATE_RENDER_TARGET_READ,
+      toForward ? RI_RESOURCE_STATE_RENDER_TARGET_READ
+                : RI_RESOURCE_STATE_SHADER_RESOURCE,
+      toForward ? RI_STAGE_FRAGMENT : RI_STAGE_NONE,
+      toForward ? RI_STAGE_NONE : RI_STAGE_FRAGMENT));
 }
 
 void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
@@ -3119,67 +3129,20 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                          &mpGraphics->device,
                          state.decalAddView[mpGraphics->swapchainIndex].Get()));
 
-    // Per-world static decal buffers (set kWorldDecalSet), baked once by
-    // cWorld::Compile. RIProgram reflects them as set 2 and binds a rotated
-    // set. Worlds compiled under the hybrid renderer always have valid (>=1
-    // element) buffers, so set 2 is never left unbound.
-    if (RIBuffer *decalBuf = apWorld->GetDecalBuffer()) {
-      RIProgram::DescriptorBinding b;
-      b.handle = DescriptorBindingID::Create("gDecals");
-      b.descriptor = RIDescriptor::storageBuffer(
-          &mpGraphics->device, decalBuf, 0,
-          std::max<size_t>(apWorld->GetDecalCount(), 1) * sizeof(GpuDecal));
-      bnd.push_back(b);
-    } else {
-      // optional: absent until the world is compiled.
-      bnd.emplace_back("gDecals", RIDescriptor(), 0, true);
-    }
-    if (RIBuffer *idxBuf = apWorld->GetDecalObjectIndexBuffer()) {
-      RIProgram::DescriptorBinding b;
-      b.handle = DescriptorBindingID::Create("gObjectDecalIndices");
-      b.descriptor = RIDescriptor::storageBuffer(
-          &mpGraphics->device, idxBuf, 0,
-          std::max<size_t>(apWorld->GetDecalObjectIndices().size(), 1) *
-              sizeof(uint32_t));
-      bnd.push_back(b);
-    } else {
-      // optional: absent until the world is compiled.
-      bnd.emplace_back("gObjectDecalIndices", RIDescriptor(), 0, true);
-    }
-
+    // World decals ride the world set (appendWorldLightFog below).
     appendWorldLightFog(bnd, apWorld);
     m_composite.bindDescriptors(&mpGraphics->device,
                                 &mpGraphics->primary.cmds[0],
                                 mpGraphics->frameIndex, bnd.data(), bnd.size(),
                                 VK_PIPELINE_BIND_POINT_COMPUTE);
 
-    // Use this viewport's actual exposure (camera captures can override it).
-    // Without an active tone map, keep the original linear diffuse response.
-    float diffuseColorExposure = 0.0f;
-    if (auto *postEffects = viewport->GetPostEffectComposite()) {
-      for (int i = 0; i < postEffects->GetPostEffectNum(); ++i) {
-        auto *toneMap =
-            dynamic_cast<cPostEffect_ToneMap *>(postEffects->GetPostEffect(i));
-        if (!toneMap || !toneMap->IsActive())
-          continue;
-        cPostEffectParams_ToneMap params;
-        toneMap->GetParams(&params);
-        if (std::isfinite(params.mfExposure) && params.mfExposure > 0.0f)
-          diffuseColorExposure = params.mfExposure;
-        break;
-      }
-    }
-
     struct MainCompositePushConstants {
       uint32_t overlayMode;
       uint32_t hasTlas;
-      float diffuseColorExposure;
     };
-    static_assert(sizeof(MainCompositePushConstants) == 12);
-    static_assert(offsetof(MainCompositePushConstants, diffuseColorExposure) ==
-                  8);
-    const MainCompositePushConstants push{
-        m_overlayMode, apWorld->GetTlas() ? 1u : 0u, diffuseColorExposure};
+    static_assert(sizeof(MainCompositePushConstants) == 8);
+    const MainCompositePushConstants push{m_overlayMode,
+                                          apWorld->GetTlas() ? 1u : 0u};
     mpGraphics->primary.cmds[0].vk_d3d12_setPushConstants(
         &mpGraphics->device, m_composite, 0, sizeof(push), &push);
 
@@ -3661,87 +3624,6 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     }
   }
 
-  // --------------------------------------------------------------------
-  // Remove only the backend's extra peak gamma from forward contributions.
-  // The ray-traced tone map multiplies the user gamma by kRayTracedGammaBoost,
-  // so this ratio is 1 / kRayTracedGammaBoost.
-  // The ratio depends on this viewport's active tone map, not saved settings;
-  // editors/menus without an active tone map need no compensation.
-  float particleGammaRatio = 1.0f;
-  if (auto *composite = viewport->GetPostEffectComposite()) {
-    for (int i = 0; i < composite->GetPostEffectNum(); ++i) {
-      auto *toneMap =
-          dynamic_cast<cPostEffect_ToneMap *>(composite->GetPostEffect(i));
-      if (!toneMap || !toneMap->IsActive())
-        continue;
-      cPostEffectParams_ToneMap params;
-      toneMap->GetParams(&params);
-      const float userGamma = std::max(params.mfGamma, 1.0e-4f);
-      const auto backend = ResolveToneMapBackendParams(
-          eRendererBackend_RayTraced, params.mfGamma);
-      particleGammaRatio = userGamma / std::max(backend.mfGamma, 1.0e-4f);
-      break;
-    }
-  }
-
-  // Temporarily store authored/display RGB in the HDR attachment. Each
-  // compute lane owns one pixel; there is no cross-pixel read/write hazard.
-  // Restore linear scene RGB before any other pass samples the target.
-  auto convertParticleColorSpace = [&](bool toLinear,
-                                       bool linearBlend = false) {
-    auto *cmd = &mpGraphics->primary.cmds[0];
-    auto *target = state.renderTarget[mpGraphics->swapchainIndex].Get();
-    cmd->vk_d3d12_textureBarrier(RITextureBarrier(
-        target,
-        toLinear ? RI_RESOURCE_STATE_RENDER_TARGET_READ
-                 : RI_RESOURCE_STATE_SHADER_RESOURCE,
-        RI_RESOURCE_STATE_GENERAL, toLinear ? RI_STAGE_NONE : RI_STAGE_FRAGMENT,
-        RI_STAGE_COMPUTE));
-    m_particleColorSpace.bindComputePipeline(
-        &mpGraphics->device, cmd, HASH_INITIAL_VALUE, "ParticleColorSpace");
-    // The base image's contents only live between one encode and its
-    // restore, so every encode discards it (after the previous bracket's
-    // restore has finished reading it).
-    auto *base = state.forwardBlendBase[mpGraphics->swapchainIndex].Get();
-    if (!toLinear)
-      cmd->vk_d3d12_textureBarrier(RITextureBarrier(
-          base, RI_RESOURCE_STATE_UNDEFINED, RI_RESOURCE_STATE_STORAGE_WRITE,
-          RI_STAGE_COMPUTE, RI_STAGE_COMPUTE));
-    RIProgram::DescriptorBinding bindings[2] = {
-        RIProgram::DescriptorBinding(
-            "gParticleScene",
-            RIDescriptor::storageImage(
-                &mpGraphics->device,
-                state.renderTargetView[mpGraphics->swapchainIndex].Get())),
-        RIProgram::DescriptorBinding(
-            "gParticleSceneBase",
-            RIDescriptor::storageImage(
-                &mpGraphics->device,
-                state.forwardBlendBaseView[mpGraphics->swapchainIndex].Get()))};
-    m_particleColorSpace.bindDescriptors(&mpGraphics->device, cmd,
-                                         mpGraphics->frameIndex, bindings, 2,
-                                         VK_PIPELINE_BIND_POINT_COMPUTE);
-    struct ColorSpacePush {
-      uint32_t toLinear;
-      uint32_t linearBlend;
-      float gammaRatio;
-    };
-    const ColorSpacePush direction{toLinear ? 1u : 0u, linearBlend ? 1u : 0u,
-                                   particleGammaRatio};
-    cmd->vk_d3d12_setPushConstants(&mpGraphics->device, m_particleColorSpace, 0,
-                                   sizeof(direction), &direction);
-    cmd->dispatch(&mpGraphics->device, (renderWidth + 15u) / 16u,
-                  (renderHeight + 15u) / 16u, 1u);
-    if (!toLinear)
-      cmd->vk_d3d12_textureBarrier(RITextureBarrier(
-          base, RI_RESOURCE_STATE_STORAGE_WRITE, RI_RESOURCE_STATE_STORAGE_READ,
-          RI_STAGE_COMPUTE, RI_STAGE_COMPUTE));
-    cmd->vk_d3d12_textureBarrier(RITextureBarrier(
-        target, RI_RESOURCE_STATE_GENERAL,
-        toLinear ? RI_RESOURCE_STATE_SHADER_RESOURCE
-                 : RI_RESOURCE_STATE_RENDER_TARGET_READ,
-        RI_STAGE_COMPUTE, toLinear ? RI_STAGE_FRAGMENT : RI_STAGE_NONE));
-  };
 
   // Legacy billboard halos: occluded-texel counts of each halo's source box
   // set its glow alpha (cStandardHaloPass, shared with Standard). Resolved
@@ -3911,8 +3793,9 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       // loop near the top of Draw(); the particle VBs are uploaded and
       // attached to the frame context by the time we get here.
       flipDepthToReadOnly();
+      TransitionForwardSceneTarget(
+          mpGraphics, state.renderTarget[mpGraphics->swapchainIndex].Get(), true);
 
-      convertParticleColorSpace(false);
       const RI_Format_e particleTargetFormat = cGraphics::PogoColorFormat;
 
       RITextureView colorView =
@@ -4049,8 +3932,8 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       }
 
       mpGraphics->primary.cmds[0].vk_d3d12_endRendering(&mpGraphics->device);
-
-      convertParticleColorSpace(true);
+      TransitionForwardSceneTarget(
+          mpGraphics, state.renderTarget[mpGraphics->swapchainIndex].Get(), false);
     }
   }
 
@@ -4264,12 +4147,10 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       // here. Depth flip is idempotent — safe to call regardless of whether
       // the particle pass ran above.
       flipDepthToReadOnly();
+      TransitionForwardSceneTarget(
+          mpGraphics, state.renderTarget[mpGraphics->swapchainIndex].Get(), true);
 
       const RI_Format_e meshTargetFormat = cGraphics::PogoColorFormat;
-
-      // Mesh shaders keep linear blending; the surrounding conversion only
-      // removes the backend gamma bias from their added contribution.
-      convertParticleColorSpace(false, true);
 
       RITextureView colorView =
           *state.renderTargetAttachmentView[mpGraphics->swapchainIndex];
@@ -4477,7 +4358,8 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       }
 
       mpGraphics->primary.cmds[0].vk_d3d12_endRendering(&mpGraphics->device);
-      convertParticleColorSpace(true, true);
+      TransitionForwardSceneTarget(
+          mpGraphics, state.renderTarget[mpGraphics->swapchainIndex].Get(), false);
     }
   }
 
@@ -4581,7 +4463,7 @@ cHybridRenderer::~cHybridRenderer() {
       &m_directLighting,  &m_directSpatialReuse,
       &m_nrdPack,         &m_lightProbe,
       &m_translucentLightProbe,
-      &m_particle,        &m_particleColorSpace,
+      &m_particle,
       &m_translucentMesh, &m_decal,
       &m_water,           &m_pathTrace,
   };

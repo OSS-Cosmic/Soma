@@ -379,14 +379,8 @@ namespace hpl {
 		tWString asPath = mpResources->GetFileSearcher()->GetFilePath(asFile);
 		if(asPath == _W(""))
 		{
-			if(cResources::GetCreateAndLoadCompressedMaps())
-				asPath = mpResources->GetFileSearcher()->GetFilePath(cString::SetFileExt(asFile,"cmap"));
-			
-			if(asPath == _W(""))
-			{
-				Error("World '%s' doesn't exist\n",asFile.c_str());
-				return NULL;
-			}
+			Error("World '%s' doesn't exist\n",asFile.c_str());
+			return NULL;
 		}
 
 		cWorld* pWorld = mpResources->GetWorldLoaderHandler()->LoadWorld(asPath, aFlags);

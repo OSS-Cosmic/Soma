@@ -38,10 +38,10 @@ namespace hpl {
 
 static_assert(
     cLightProbeQuery::kMaxProbes == (int)kMaxLightProbes,
-    "kMaxProbes must match kMaxLightProbes in amnesia/slang/Constants.h");
+    "kMaxProbes must match kMaxLightProbes in soma/slang/Constants.h");
 static_assert(cLightProbeQuery::kMaxExcludes == (int)kMaxLightProbeExcludes,
               "kMaxExcludes must match kMaxLightProbeExcludes in "
-              "amnesia/slang/Constants.h");
+              "soma/slang/Constants.h");
 static_assert(kLightProbeSampleCount > 0u && kLightProbeSampleCount <= 1024u &&
                   (kLightProbeSampleCount & (kLightProbeSampleCount - 1u)) ==
                       0u,

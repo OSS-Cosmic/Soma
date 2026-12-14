@@ -20,6 +20,7 @@
 #ifndef HPLEDITOR_EDITOR_BASE_CLASSES_H
 #define HPLEDITOR_EDITOR_BASE_CLASSES_H
 
+#include <set>
 #include "../common/StdAfx.h"
 using namespace hpl;
 
@@ -216,6 +217,8 @@ public:
 	void Reset();
 	void Load();
 	void Save();
+	// Write the editor's Level tree back into the open SOMA .hpm map.
+	bool SaveHpm(tinyxml2::XMLElement* apLevel);
 	void Exit();
 
 	virtual void OnNew(){}
@@ -637,6 +640,9 @@ protected:
 
 	tWString msSaveFilename;
 	tWStringVec mvLoadFilenames;
+	// SOMA .hpm maps: origin keys (GUIDs) of the objects the editor loaded, so
+	// a save only deletes objects that were really removed in the editor.
+	std::set<tString> msetHpmLoadedGuids;
 
 	tWStringList mlstRecentFiles;
 

@@ -42,6 +42,7 @@ bool gbDirs_SubDirs = false;
 int glFileType = 0;		//0 = model, 1=anim, 2=map
 tWString gsFilePath = _W("");
 bool gbForce = false;
+bool gbLoadEntities = false; // -entities: also load entities/areas/lights when converting maps
 
 //Was messy to get working, skipping:
 bool gbGenerateAIPaths=false;
@@ -151,6 +152,10 @@ void ParseCommandLine(const tString &asCommandLine)
 		{
 			glFileType = 2;
 		}
+		else if(sArg == "-entities")
+		{
+			gbLoadEntities = true;
+		}
 		else if(sArg == "-force")
 		{
 			gbForce = true;
@@ -197,11 +202,13 @@ int GetFileVersion(const tWString &asFile)
 	return lOut;
 }
 
-tWString GetCacheFileExt(int alFileType)
+tWString GetCacheFileExt(int alFileType, const tWString &asFile)
 {
 	if(alFileType == 0) return _W("msh");
 	if(alFileType == 1) return _W("anm");
-	if(alFileType == 2) return _W("map_cache");
+	// SOMA .hpm maps keep their own (incompatible) .map_cache beside them;
+	// the engine writes ours to .redux_map_cache (cWorldLoaderHplMap).
+	if(alFileType == 2) return _W("redux_map_cache");
 	
 	return _W("non_existing_ext");
 }
@@ -234,7 +241,7 @@ bool ConvertFile(const tWString &asFile)
 	
 	//Check if cache file exists, is newer and correct version. 
 	//If so, skip it
-	tWString sCacheFileExt = GetCacheFileExt(glFileType);
+	tWString sCacheFileExt = GetCacheFileExt(glFileType, asFile);
 	tWString sMSHPath = cString::SetFileExtW(asFile, sCacheFileExt);
 	if(	gbForce == false &&
 		cPlatform::FileExists(sMSHPath) && 
@@ -260,7 +267,7 @@ bool ConvertFile(const tWString &asFile)
 	{
 		tWorldLoadFlag lFlags =0;
 		
-		if(gbGenerateAIPaths)
+		if(gbGenerateAIPaths || gbLoadEntities)
 		{
 			//Do nothing?
 		}
@@ -414,7 +421,7 @@ void Init()
 
 	Interface<cEngine>::Get()->GetPhysics()->LoadSurfaceData("materials.cfg");
 
-	if(gbGenerateAIPaths)
+	if(gbGenerateAIPaths || gbLoadEntities)
 	{
 		Interface<cEngine>::Get()->GetResources()->AddEntityLoader(hplNew(cSimpleObjectLoader,("Object")),true);
 		Interface<cEngine>::Get()->GetResources()->AddAreaLoader(hplNew(cSimplePathNodeLoader,("PathNode")));

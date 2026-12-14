@@ -427,6 +427,9 @@ namespace hpl {
 		mpIntersectPos = apPosVec;
 		mpIntersectNormal = apNormalVec;
 
+		if(apPhysicsWorld == nullptr)
+			return false;
+
 		apPhysicsWorld->CastRay(this,avStart,avEnd,true,true,true);
 
 		return mbIntersected;
@@ -923,7 +926,7 @@ namespace hpl {
 		///////////////////////////////////////////
 		//Collision Update
 		bool bColliding=false;
-		if(mpData->mbCollides)
+		if(mpData->mbCollides && mpWorld && mpWorld->GetPhysicsWorld())
 		{
 			mfCollideCount -= afTimeStep;
 			if(mfCollideCount <= 0)

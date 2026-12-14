@@ -1,4 +1,4 @@
--- premake5.lua -- build system for HPL2 / Amnesia (Surfel-GI fork)
+-- premake5.lua -- build system for HPL2 / Soma (Surfel-GI fork)
 --
 -- This file lets you generate a Visual Studio solution or gmake2 Makefiles via:
 --
@@ -46,7 +46,7 @@ dofile "premake/agility.lua"
 dofile "premake/slang.lua"   -- Slang slangc download + per-file SPIR-V build rule (uses runtime_dir from helpers)
 dofile "premake/modules/export-compile-commands.lua"   -- `premake5 export-compile-commands` action
 
-workspace "Amnesia"
+workspace "Soma"
     location (ROOT .. "/build-premake")
     configurations { "Debug", "Release" }
     architecture "x86_64"
@@ -60,7 +60,7 @@ workspace "Amnesia"
     filter {}
     cppdialect "C++20"
     cdialect "gnu11"   -- HPL2 uses GNU extensions such as alloca
-    startproject "Amnesia"
+    startproject "Soma"
 
     -- Use the MSVC DLL runtime in Debug and Release configurations.
     staticruntime "off"
@@ -86,7 +86,7 @@ workspace "Amnesia"
     -- SIGSEGV in RISharedPointer<RITextureView>::Get / cHybridRenderer::Draw). MSVC
     -- doesn't assume strict aliasing, so this is gcc/clang only. Workspace-wide so
     -- HPL2, the game, the tools and the from-source deps all get it (the game-only
-    -- amnesia.lua flag covered just Amnesia and missed the engine).
+    -- soma.lua flag covered just Soma and missed the engine).
     filter "system:not windows"
         buildoptions { "-fno-strict-aliasing" }
     filter {}
@@ -137,7 +137,7 @@ end
 -- External CMake-driven dependencies (SDL2 + openal-soft).
 dofile "premake/external.lua"
 
--- XeSS is shared by Amnesia and the editor tools. Stage it once so parallel
+-- XeSS is shared by Soma and the editor tools. Stage it once so parallel
 -- project builds do not race while replacing the same runtime DLL.
 xess_declare_staging_projects()
 
@@ -146,7 +146,7 @@ xess_declare_staging_projects()
 agility_declare_staging_projects()
 
 -- The selected non-default product gets isolated staging projects, but the
--- existing Amnesia/tools/tests declarations keep the legacy implicit context.
+-- existing Soma/tools/tests declarations keep the legacy implicit context.
 product_declare_staging_projects()
 
 -- Hand-written from-source third-party dependency projects.
@@ -171,8 +171,7 @@ dofile "premake/deps/metal-c.lua"   -- macOS only (declares nothing elsewhere)
 
 -- Engine, game and tools.
 dofile "premake/hpl2.lua"
-dofile "premake/amnesia.lua"
-dofile "premake/amfp.lua"
+dofile "premake/soma.lua"
 if _OPTIONS["with-tools"] ~= "no" then
     dofile "premake/tools.lua"
 end

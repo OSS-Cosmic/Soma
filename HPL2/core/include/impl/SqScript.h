@@ -27,9 +27,18 @@
 
 namespace hpl {
 
+	/**
+	 * Resolves an '#include' directive to a file path. asFrom is the including
+	 * section's name (its file path). Return "" when the include is unknown.
+	 */
+	typedef tString (*tScriptIncludeResolver)(const tString& asInclude, const tString& asFrom);
+
 	class cSqScript : public iScript
 	{
 	public:
+		/** Sets how '#include' is resolved for every script (default: relative to the including file). */
+		static void SetIncludeResolver(tScriptIncludeResolver apResolver);
+
 		cSqScript(const tString& asName, asIScriptEngine *apScriptEngine,cScriptOutput *apScriptOutput, int alHandle); 
 		~cSqScript();
 
@@ -44,15 +53,30 @@ namespace hpl {
 		bool RunFuncString(const tString& asFuncName, const tString& asArg0);
 		bool RunFuncFloat(const tString& asFuncName, float afArg0);
 
+		/////////////////////////////////////
+		// Script object mode (HPL3 style class scripts)
+		// When set, Run / RunFuncString / RunFuncFloat call methods of this
+		// object first and fall back to global functions.
+
+		/** Instantiates the module class asClassName (default constructor). */
+		bool CreateScriptObject(const tString& asClassName);
+		asIScriptObject* GetScriptObject(){ return mpObject;}
+		asIScriptModule* GetModule(){ return mpModule;}
+		asIScriptContext* GetContext(){ return mpContext;}
+		/** Prepares a method of the script object; set args on GetContext() then ExecutePrepared. NULL if missing. */
+		asIScriptFunction* PrepareMethod(const tString& asMethodDecl);
+		bool ExecutePrepared(const tString& asFuncName);
+
 	private:
 		bool PrepareSingleArgFunc(const tString& asFuncName, int alArgTypeId);
-		bool ExecutePrepared(const tString& asFuncName);
 
 		asIScriptEngine *mpScriptEngine;
 		cScriptOutput *mpScriptOutput;
         
 		asIScriptContext *mpContext;
 		asIScriptModule *mpModule;
+		asIScriptObject *mpObject;
+		tString msObjectVar;
 		
 		int mlHandle;
 		tString msModuleName;

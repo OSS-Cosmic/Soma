@@ -162,12 +162,38 @@ int CScriptBuilder::LoadScriptSection(const char *filename)
 	return ProcessScriptSection(code.c_str(), filename);
 }
 
+// HPL3 (SOMA) scripts tag declarations with metadata such as "[nosave]",
+// including class members, which this builder version cannot parse. Blank out
+// a bracketed identifier list that starts a line and is followed by more code
+// on the same line, so the declaration compiles normally.
+static void BlankLineMetadata(string &script)
+{
+	size_t pos = 0;
+	while( pos < script.size() )
+	{
+		size_t eol = script.find('\n', pos);
+		if( eol == string::npos ) eol = script.size();
+		size_t p = script.find_first_not_of(" \t", pos);
+		if( p < eol && script[p] == '[' )
+		{
+			size_t q = p + 1;
+			while( q < eol && (isalnum((unsigned char)script[q]) || script[q] == '_' || script[q] == ',' || script[q] == ' ') ) ++q;
+			if( q < eol && script[q] == ']' && q > p + 1 && script.find_first_not_of(" \t\r", q + 1) < eol )
+			{
+				for( size_t i = p; i <= q; ++i ) script[i] = ' ';
+			}
+		}
+		pos = eol + 1;
+	}
+}
+
 int CScriptBuilder::ProcessScriptSection(const char *script, const char *sectionname)
 {
 	vector<string> includes;
 
 	// Perform a superficial parsing of the script first to store the metadata
 	modifiedScript = script;
+	BlankLineMetadata(modifiedScript);
 
 	// First perform the checks for #if directives to exclude code that shouldn't be compiled
 	int pos = 0;

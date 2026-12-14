@@ -1,4 +1,4 @@
-"""Compile retail-effect regressions for both products/backends and read back DXIL.
+"""Compile water/gobo shader-math regressions for each backend and read back DXIL.
 
 From a VS x64 developer prompt, build the standalone runner first:
   cl /EHsc /std:c++17 tests/graphics/ri_d3d12/legacy_effects_readback.cpp \
@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-SHADERS = ROOT / "amnesia/slang"
+SHADERS = ROOT / "soma/slang"
 
 
 def main():
@@ -25,18 +25,15 @@ def main():
         "Standard/Standard.waterReflection.3d.slang",
         "Standard/Standard.water.3d.slang",
         "Water/Water.frag.slang",
-        "Water/WaterGuide.frag.slang",
-        "PostEffects/posteffect_infection.frag.slang")]
+        "Water/WaterGuide.frag.slang")]
     fixture = ROOT / "tests/graphics/ri_d3d12/shaders/legacy_effects.slang"
-    for product in ("tdd", "amfp"):
+    for product in ("soma",):
         for target in ("spirv", "dxil"):
             for source in sources + [fixture]:
                 artifact = output / f"{product}-{source.name}.{target}"
                 args = [str(compiler), str(source), "-target", target,
                         "-profile", "sm_6_8" if target == "dxil" else "sm_6_6",
                         "-matrix-layout-column-major", "-I", str(SHADERS), "-o", str(artifact)]
-                if product == "amfp":
-                    args += ["-DAMFP"]
                 if target == "dxil":
                     args += ["-DDXIL"]
                 else:

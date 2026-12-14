@@ -12,7 +12,7 @@ namespace hpl {
 // This translation unit deliberately includes no engine headers beyond the
 // shared record definitions, so it compiles standalone against a test harness
 // with no RI, no Vulkan, and no world. The per-candidate predicates it relies
-// on live in amnesia/slang/StandardCull.h and are the same ones the compute
+// on live in soma/slang/StandardCull.h and are the same ones the compute
 // kernel calls, which is what makes a headless test meaningful on a machine
 // with no GPU.
 

@@ -34,7 +34,7 @@
 #include "graphics/Color.h"   // sRGBToLinear
 
 //The light-model constants the reach derivation is defined against, shared with
-//the shaders rather than mirrored (amnesia/slang is on the include path).
+//the shaders rather than mirrored (soma/slang is on the include path).
 #include "Constants.h"        // kLightRadianceFloor, kPointLightSourceRadiusSq
 
 #include "resources/Resources.h"
@@ -798,10 +798,6 @@ namespace hpl {
 					Image *pImage = mpTextureManager->Create1DImage(sFalloffImage,false).Release();
 					if(pImage) SetFalloffMap(pImage);
 
-#ifdef AMFP
-					mfBrightness = GetAttributeFloat(pMainElem, "Brightness", mfBrightness);
-					mfFalloff = GetAttributeFloat(pMainElem, "Falloff", mfFalloff);
-#endif
 
 					ExtraXMLProperties(pMainElem);
 				}

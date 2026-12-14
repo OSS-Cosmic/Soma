@@ -67,13 +67,12 @@ project "TemporalCameraTests"
         ROOT .. "/HPL2/core/sources/graphics/RIPipelineDesc.cpp",
         ROOT .. "/HPL2/core/sources/graphics/StandardShadowCull.cpp",
         ROOT .. "/HPL2/core/sources/graphics/RendererBackendSwitch.cpp",
-        ROOT .. "/HPL2/core/sources/graphics/ToneMapBackendParams.cpp",
     }
     -- StandardShadowCull.cpp shares its predicates with the cull compute shader
-    -- through amnesia/slang/StandardCull.h, and the frustum test compares itself
+    -- through soma/slang/StandardCull.h, and the frustum test compares itself
     -- against MathLib's MvpToPlanes, so both include paths are required here.
     removefiles { ROOT .. "/tests/graphics/ri_descriptor_builders.cpp" }
-    includedirs { ROOT .. "/HPL2/core/include", ROOT .. "/amnesia/slang" }
+    includedirs { ROOT .. "/HPL2/core/include", ROOT .. "/soma/slang" }
     vulkan_includes()
     mathlib_use()
     add_utest()
@@ -82,14 +81,14 @@ project "TemporalCameraTests"
     -- suite rides on the first test project instead of getting its own.
     --
     -- That suite reads COMPILED shaders out of <runtime>/compiled_shaders/vk, which
-    -- only the Amnesia project produces (slang_prebuild() in premake/amnesia.lua).
+    -- only the Soma project produces (slang_prebuild() in premake/soma.lua).
     -- Without an explicit order dependency a parallel make can link this project
-    -- and fire the postbuild while Amnesia is still compiling, and the shader
+    -- and fire the postbuild while Soma is still compiling, and the shader
     -- tests then find nothing. They fail loudly rather than pass vacuously
     -- ("build first, or this test proves nothing"), so the symptom is a red CI
     -- run on a cold tree and a green one on a warm tree -- the worst kind.
     if _OPTIONS["with-python-tests"] ~= "no" then
-        dependson { "Amnesia" }
+        dependson { "Soma" }
         add_python_test_postbuild()
     end
 
@@ -105,13 +104,14 @@ project "LightParametersTests"
     files {
         ROOT .. "/tests/scene/*.cpp",
         ROOT .. "/HPL2/core/sources/scene/LightParameters.cpp",
+        ROOT .. "/HPL2/core/sources/scene/ToneMappingState.cpp",
     }
     -- LightParameters.cpp takes kLightRadianceFloor / kPointLightSourceRadiusSq /
-    -- kLightReachMaxScale from amnesia/slang/Constants.h rather than keeping local
+    -- kLightReachMaxScale from soma/slang/Constants.h rather than keeping local
     -- copies, so the light grid and the shader cannot drift apart. This project
     -- compiles that source outside the engine, which is the only place the shader
     -- include path comes for free, so it has to be spelled out here too.
-    includedirs { ROOT .. "/HPL2/core/include", ROOT .. "/amnesia/slang" }
+    includedirs { ROOT .. "/HPL2/core/include", ROOT .. "/soma/slang" }
     add_utest()
     add_test_postbuild()
 
@@ -250,6 +250,22 @@ project "FileSearcherTests"
     includedirs { ROOT .. "/HPL2/core/include" }
     defines { "USE_SDL2" }
     link_sdl2()
+    add_utest()
+    add_test_postbuild()
+
+-- HpmMapAdapterTests covers the SOMA split-map adapter; it only needs tinyxml2.
+project "HpmMapAdapterTests"
+    kind "ConsoleApp"
+    language "C++"
+    cppdialect "C++17"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files {
+        ROOT .. "/tests/resources/hpm/*.cpp",
+        ROOT .. "/HPL2/core/sources/resources/HpmMapAdapter.cpp",
+    }
+    includedirs { ROOT .. "/HPL2/core/include", DEPS_EXTERN .. "/tinyxml2" }
+    links { "tinyxml2" }
     add_utest()
     add_test_postbuild()
 
@@ -475,9 +491,9 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
                 { path = push_constant_fixture_dir .. "/split_push_constant.vert.slang", entry = "VSMain", stage = "vertex", output = "split_push_constant.vert.dxil", reflection = true },
                 { path = push_constant_fixture_dir .. "/split_push_constant.frag.slang", entry = "PSMain", stage = "fragment", output = "split_push_constant.frag.dxil", reflection = true },
             },
-            -- amnesia/slang is on the path for HostDefinitions.h, which owns
+            -- soma/slang is on the path for HostDefinitions.h, which owns
             -- the pinned push-constant register the split fixture exercises.
-            include_dirs = { push_constant_fixture_dir, ROOT .. "/amnesia/slang" },
+            include_dirs = { push_constant_fixture_dir, ROOT .. "/soma/slang" },
             output_dir = BUILD_OUT .. "/tests/%{cfg.buildcfg}/compiled_shaders/d3d12",
         }
 
@@ -488,7 +504,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
         targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
         files { ROOT .. "/tests/graphics/ri_d3d12/push_constant_smoke.cpp" }
-        includedirs { ROOT .. "/HPL2/core/include", ROOT .. "/amnesia/slang" }
+        includedirs { ROOT .. "/HPL2/core/include", ROOT .. "/soma/slang" }
         defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
         vulkan_includes()
         link_engine('tests')
@@ -541,7 +557,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
         targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
         files { ROOT .. "/tests/graphics/ri_d3d12/global_managed_sets_smoke.cpp" }
-        includedirs { ROOT .. "/HPL2/core/include", ROOT .. "/amnesia/slang" }
+        includedirs { ROOT .. "/HPL2/core/include", ROOT .. "/soma/slang" }
         defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
         vulkan_includes()
         link_engine('tests')
@@ -725,7 +741,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
             sources = {
                 { path = descriptor_fixture_dir .. "/descriptor_compute.slang", entry = "CSMain", stage = "compute", output = "descriptor_compute.comp.dxil", reflection = true },
             },
-            include_dirs = { descriptor_fixture_dir, ROOT .. "/amnesia/slang" },
+            include_dirs = { descriptor_fixture_dir, ROOT .. "/soma/slang" },
             output_dir = BUILD_OUT .. "/tests/%{cfg.buildcfg}/compiled_shaders/d3d12",
         }
 end
@@ -798,21 +814,21 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
                 { path = fixture_dir .. "/descriptor_compute.slang", entry = "CSMain", stage = "compute", output = "descriptor_compute.comp.dxil", reflection = true },
                 { path = fixture_dir .. "/geometry_stream.slang", entry = "CSMain", stage = "compute", output = "geometry_stream.comp.dxil", reflection = true },
                 { path = fixture_dir .. "/ri_program_geometry_stream.slang", entry = "CSMain", stage = "compute", output = "ri_program_geometry_stream.comp.dxil", reflection = true },
-                { path = ROOT .. "/amnesia/slang/UI/gui.vert.slang", entry = "vsMain", stage = "vertex", output = "gui.vert.dxil", reflection = true },
-                { path = ROOT .. "/amnesia/slang/UI/gui.frag.slang", entry = "psMain", stage = "fragment", output = "gui.frag.dxil", reflection = true },
+                { path = ROOT .. "/soma/slang/UI/gui.vert.slang", entry = "vsMain", stage = "vertex", output = "gui.vert.dxil", reflection = true },
+                { path = ROOT .. "/soma/slang/UI/gui.frag.slang", entry = "psMain", stage = "fragment", output = "gui.frag.dxil", reflection = true },
                 { path = fixture_dir .. "/external_bindless_compute.slang", entry = "CSMain", stage = "compute", output = "external_bindless_compute.comp.dxil", reflection = true },
                 { path = fixture_dir .. "/ri_program_image_descriptors.slang", entry = "CSMain", stage = "compute", output = "ri_program_image_descriptors.comp.dxil", reflection = true },
             },
-            include_dirs = { fixture_dir, ROOT .. "/amnesia/slang" },
+            include_dirs = { fixture_dir, ROOT .. "/soma/slang" },
             shared_deps = {
                 fixture_dir .. "/shared.slang",
-                ROOT .. "/amnesia/slang/BindlessTriangle.slang",
-                ROOT .. "/amnesia/slang/bindless.slang",
-                ROOT .. "/amnesia/slang/GeometryStream.slang",
-                ROOT .. "/amnesia/slang/SceneTypes.slang",
-                ROOT .. "/amnesia/slang/Constants.h",
-                ROOT .. "/amnesia/slang/PerFrame/resource.slang",
-                ROOT .. "/amnesia/slang/HostDefinitions.h",
+                ROOT .. "/soma/slang/BindlessTriangle.slang",
+                ROOT .. "/soma/slang/bindless.slang",
+                ROOT .. "/soma/slang/GeometryStream.slang",
+                ROOT .. "/soma/slang/SceneTypes.slang",
+                ROOT .. "/soma/slang/Constants.h",
+                ROOT .. "/soma/slang/PerFrame/resource.slang",
+                ROOT .. "/soma/slang/HostDefinitions.h",
             },
             output_dir = BUILD_OUT .. "/tests/%{cfg.buildcfg}/compiled_shaders/d3d12",
         }

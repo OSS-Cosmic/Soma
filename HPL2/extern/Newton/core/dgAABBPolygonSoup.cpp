@@ -688,15 +688,24 @@ class dgAABBTree
 								i1--;
 							}
 						} while (i0 <= i1);
-						
-						if (i0 > 0){
-							i0 --;
-						}
-						if ((i0 + 1) >= boxCount) {
-							i0 = boxCount - 2;
-						}
 
-						m_axis = i0 + 1;
+						if (i0 <= 0 || i0 >= boxCount) {
+							// Every box centre fell on one side of the split
+							// (coincident geometry, e.g. duplicated objects).
+							// Peeling one box per level would make the tree as
+							// deep as the box count and overflow the fixed
+							// traversal stacks, so split down the middle.
+							m_axis = boxCount / 2;
+						} else {
+							if (i0 > 0){
+								i0 --;
+							}
+							if ((i0 + 1) >= boxCount) {
+								i0 = boxCount - 2;
+							}
+
+							m_axis = i0 + 1;
+						}
 					}
 
 					_ASSERTE (maxP.m_x - minP.m_x >= dgFloat32 (0.0f));

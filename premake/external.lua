@@ -28,15 +28,15 @@ local IS_MACOS = os.target() == "macosx"
 local MACOS_CMAKE_ARGS = "-DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET="
     .. (MACOS_DEPLOYMENT_TARGET or "13.0")
 
--- Runtime deployment is normally owned by Amnesia. Product projects can opt
+-- Runtime deployment is normally owned by Soma. Product projects can opt
 -- into another output tree by calling external_use_product() before declaring
 -- their project. Keep the context here, rather than in helpers.lua, because
 -- all of the files that are copied by these projects are external artifacts.
 -- The default deliberately mirrors runtime_dir("") and the old absolute paths.
 local DEFAULT_RUNTIME = runtime_dir("")
 local DEFAULT_CONTEXT = {
-    product = "amnesia",
-    key = "amnesia",
+    product = "soma",
+    key = "soma",
     runtime = DEFAULT_RUNTIME,
     libs = runtime_dir("libs"),
     licenses = runtime_dir("licenses"),
@@ -47,8 +47,8 @@ local DEFAULT_CONTEXT = {
 local RUNTIME_LIBS = DEFAULT_CONTEXT.libs
 local RUNTIME_EXE = DEFAULT_CONTEXT.runtime
 local ACTIVE_CONTEXT = DEFAULT_CONTEXT
-local CONTEXTS = { amnesia = DEFAULT_CONTEXT }
-local CONTEXT_KEYS = { amnesia = "amnesia" }
+local CONTEXTS = { soma = DEFAULT_CONTEXT }
+local CONTEXT_KEYS = { soma = "soma" }
 
 local function context_key(product)
     local key = product:lower():gsub("[^%w]", "_")
@@ -58,8 +58,8 @@ end
 
 -- Make a deployment context for a product. runtime_root, when supplied, is a
 -- per-configuration directory and may contain Premake tokens. Without it the
--- result is build-premake/<product>/<Config>, just like the default Amnesia
--- output is build-premake/amnesia/<Config>.
+-- result is build-premake/<product>/<Config>, just like the default Soma
+-- output is build-premake/soma/<Config>.
 function external_runtime_context(product, runtime_root)
     if type(product) == "table" then
         local supplied = product
@@ -116,7 +116,7 @@ end
 function external_use_product(product_or_context)
     local context = product_or_context
     if type(context) ~= "table" then
-        context = external_runtime_context(context or "amnesia")
+        context = external_runtime_context(context or "soma")
     end
     if not context.product or not context.runtime then
         error("external_use_product: expected external_runtime_context() result")
@@ -299,7 +299,7 @@ cmake_makefile(SDL2_PROJECT,
         or "-DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF -DSDL2_DISABLE_INSTALL=ON -DSDL_RPATH=OFF",
     "-DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST=OFF -DSDL2_DISABLE_INSTALL=ON -DSDL_RPATH=OFF "
         .. "-DCMAKE_C_FLAGS=\"/FS\" -DCMAKE_CXX_FLAGS=\"/FS\"",
-    (not IS_MACOS) and "libSDL2*.so*" or nil, nil, nil, "Redux-Amnesia-SDL2-%{cfg.buildcfg}")
+    (not IS_MACOS) and "libSDL2*.so*" or nil, nil, nil, "Redux-Soma-SDL2-%{cfg.buildcfg}")
 
 -- SDL2 and openal-soft are static on Windows, so their product-specific
 -- wrappers only need to exist on POSIX. The CMake build itself remains
@@ -401,7 +401,7 @@ cmake_makefile(OPENAL_PROJECT,
         .. "-DALSOFT_INSTALL_CONFIG=OFF -DALSOFT_INSTALL_HRTF_DATA=OFF -DALSOFT_INSTALL_AMBDEC_PRESETS=OFF "
         .. "-DALSOFT_INSTALL_EXAMPLES=OFF -DALSOFT_INSTALL_UTILS=OFF -DALSOFT_UPDATE_BUILD_VERSION=OFF "
         .. "-DCMAKE_C_FLAGS=\"/FS\" -DCMAKE_CXX_FLAGS=\"/FS /EHsc /wd4267 /wd4875\"",
-    (not IS_MACOS) and "libopenal.so*" or nil, nil, nil, "Redux-Amnesia-OpenAL-%{cfg.buildcfg}")
+    (not IS_MACOS) and "libopenal.so*" or nil, nil, nil, "Redux-Soma-OpenAL-%{cfg.buildcfg}")
 
 function link_openal(runtime_context)
     local context = external_context(runtime_context)
@@ -465,7 +465,7 @@ cmake_makefile(NRD_BUILD_PROJECT,
     NRD_COMMON_ARGS,
     NRD_COMMON_ARGS .. NRD_DXIL_ARG .. "-DNRD_EMBEDS_DXBC_SHADERS=OFF "
         .. "-DCMAKE_C_FLAGS=\"/FS\" -DCMAKE_CXX_FLAGS=\"/FS /EHsc\"",
-    nil, nil, nil, "Redux-Amnesia-NRD-%{cfg.buildcfg}")
+    nil, nil, nil, "Redux-Soma-NRD-%{cfg.buildcfg}")
 end
 
 -- Add NRD's public headers. No libdirs and no links: NrdIntegration.cpp
@@ -526,7 +526,7 @@ if NRD_ENABLED then
         string.format('if not exist "%s" mkdir "%s"', winpath(license_dir), winpath(license_dir)),
         string.format('copy /Y "%s" "%s\\"', winpath(license_src), winpath(license_dir)),
     }
-    -- Amnesia and the tools already link with -Wl,-rpath,'$ORIGIN/libs', so a
+    -- Soma and the tools already link with -Wl,-rpath,'$ORIGIN/libs', so a
     -- plain dlopen("libNRD.so") finds it there.
     local posix_commands = {
         string.format('mkdir -p "%s"', runtime_libs),
@@ -543,11 +543,11 @@ if NRD_ENABLED then
         filter "system:windows"
             buildcommands {
                 windows_serialized_commands(windows_commands,
-                    "Redux-Amnesia-" .. NRD_RUNTIME_PROJECT .. "-%{cfg.buildcfg}"),
+                    "Redux-Soma-" .. NRD_RUNTIME_PROJECT .. "-%{cfg.buildcfg}"),
             }
             rebuildcommands {
                 windows_serialized_commands(windows_commands,
-                    "Redux-Amnesia-" .. NRD_RUNTIME_PROJECT .. "-%{cfg.buildcfg}"),
+                    "Redux-Soma-" .. NRD_RUNTIME_PROJECT .. "-%{cfg.buildcfg}"),
             }
         filter "system:not windows"
             buildcommands(posix_commands)
@@ -722,7 +722,7 @@ if FSR_ENABLED then
         ROOT .. "/cmake/fsr",
         fsr_common_args,
         fsr_common_args .. " -DCMAKE_C_FLAGS=\"/FS\" -DCMAKE_CXX_FLAGS=\"/FS\"",
-        nil, nil, "licenses", "Redux-Amnesia-FSR-%{cfg.buildcfg}")
+        nil, nil, "licenses", "Redux-Soma-FSR-%{cfg.buildcfg}")
 
     -- Stage the ffx-api modules once for the whole game/tool output directory,
     -- for the same reason NRD and XeSS do it above: attaching the copy to every
@@ -746,7 +746,7 @@ if FSR_ENABLED then
         local windows_commands = {
             string.format('if not exist "%s" mkdir "%s"', winpath(runtime), winpath(runtime)),
         }
-        -- Amnesia and the tools already link with -Wl,-rpath,'$ORIGIN/libs', so a
+        -- Soma and the tools already link with -Wl,-rpath,'$ORIGIN/libs', so a
         -- plain dlopen("libffx_fsr3upscaler_api_vk.so") finds it there. The
         -- modules carry no SOVERSION, so each is a single file with no symlink
         -- chain to preserve; -f replaces a destination an earlier run left
@@ -769,11 +769,11 @@ if FSR_ENABLED then
             filter "system:windows"
                 buildcommands {
                     windows_serialized_commands(windows_commands,
-                        "Redux-Amnesia-" .. FSR_RUNTIME_PROJECT .. "-%{cfg.buildcfg}"),
+                        "Redux-Soma-" .. FSR_RUNTIME_PROJECT .. "-%{cfg.buildcfg}"),
                 }
                 rebuildcommands {
                     windows_serialized_commands(windows_commands,
-                        "Redux-Amnesia-" .. FSR_RUNTIME_PROJECT .. "-%{cfg.buildcfg}"),
+                        "Redux-Soma-" .. FSR_RUNTIME_PROJECT .. "-%{cfg.buildcfg}"),
                 }
             filter "system:not windows"
                 buildcommands(posix_commands)

@@ -39,7 +39,7 @@ void CheckUV(int *utest_result, uint32_t x, uint32_t y,
 
 UTEST(TemporalReactiveMask, StandardFsrHaloPreservesDetailProtection) {
   const auto params = hpl::TemporalReactiveMaskDefaultParams(
-      hpl::TemporalUpscalerProvider::Fsr, true, hpl::kSceneExposure);
+      hpl::TemporalUpscalerProvider::Fsr, true, hpl::kSceneRadianceUnit);
   const float darkWall[3] = {0.001f, 0.001f, 0.001f};
   const float faintHalo[3] = {0.003f, 0.002f, 0.001f};
   const auto sample =
@@ -58,7 +58,7 @@ UTEST(TemporalReactiveMask, StandardFsrHaloPreservesDetailProtection) {
 
 UTEST(TemporalReactiveMask, StandardFsrFlameRemainsReactive) {
   const auto params = hpl::TemporalReactiveMaskDefaultParams(
-      hpl::TemporalUpscalerProvider::Fsr, true, hpl::kSceneExposure);
+      hpl::TemporalUpscalerProvider::Fsr, true, hpl::kSceneRadianceUnit);
   const float black[3] = {};
   const float flame[3] = {2.0f, 1.0f, 0.1f};
   const auto sample = hpl::TemporalReactiveMaskEvaluate(black, flame, params);
@@ -69,7 +69,7 @@ UTEST(TemporalReactiveMask, StandardFsrFlameRemainsReactive) {
 
 UTEST(TemporalReactiveMask, StandardFsrExposureScaling) {
   // Scaling the color buffers and exposure together must preserve the mask.
-  const float exposures[] = {1.0f, hpl::kSceneExposure, 10.0f};
+  const float exposures[] = {1.0f, hpl::kSceneRadianceUnit, 10.0f};
   const float opaque[3] = {0.01f, 0.02f, 0.03f};
   const float finalColor[3] = {0.04f, 0.03f, 0.03f};
   const auto reference = hpl::TemporalReactiveMaskEvaluate(
@@ -99,7 +99,7 @@ UTEST(TemporalReactiveMask, OtherProvidersAndRenderersKeepDefaults) {
       if (standard && provider == hpl::TemporalUpscalerProvider::Fsr)
         continue;
       const auto params = hpl::TemporalReactiveMaskDefaultParams(
-          provider, standard, hpl::kSceneExposure);
+          provider, standard, hpl::kSceneRadianceUnit);
       EXPECT_EQ(params.luminanceFloor, defaults.luminanceFloor);
       EXPECT_EQ(params.reactiveScale, defaults.reactiveScale);
       EXPECT_EQ(params.compositionScale, defaults.compositionScale);

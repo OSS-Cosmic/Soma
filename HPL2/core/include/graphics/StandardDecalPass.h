@@ -23,8 +23,10 @@ public:
   bool Render(cGraphics::FrameContext *frame, RICmd *cmd, uint32_t frameIndex,
               uint32_t width, uint32_t height, RITextureView *colorInput,
               RITextureView *positionInput, RITextureView *normalInput,
-              RITextureView *surfaceInput, RITextureView *output,
-              cWorld *world, RIProgram::DescriptorBinding *frameBinding);
+              RITextureView *shadingNormalInput, RITextureView *surfaceInput,
+              RITextureView *output, RITextureView *normalOutput,
+              RITextureView *specularOutput, cWorld *world,
+              RIProgram::DescriptorBinding *frameBinding);
 
 private:
   cGraphics *mpGraphics;

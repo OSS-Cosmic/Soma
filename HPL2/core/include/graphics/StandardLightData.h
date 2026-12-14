@@ -8,8 +8,8 @@ namespace hpl {
 
 // Opaque resolve constants shared with StandardLighting.slang.
 struct StandardLightCounts {
-  float diffuseColorExposure;
   float specularIntensity; // global scale on the resolve's specular (1 = authored)
+  uint32_t decalSurface;   // 1 = the decal pass wrote its specular target this frame
   uint32_t padding[2];
 };
 static_assert(sizeof(StandardLightCounts) == 16);

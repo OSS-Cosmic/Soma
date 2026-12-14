@@ -648,9 +648,6 @@ namespace hpl {
 		if(mpConnectedBody && mbConnectionAlignCharacterRotation) return;
         
 		mfYaw = afX;
-#ifdef AMFP
-		UpdateMoveMatrix();
-#endif
 	}
 
 	float iCharacterBody::GetYaw()
@@ -814,10 +811,6 @@ namespace hpl {
 			mfMoveAcc[i] =0;
 			mfMoveSpeed[i]=0;
 		}
-#ifdef AMFP
-		// Otherwise the next velocity estimate spikes after a stop/teleport.
-		mvLastPosition = mvPosition;
-#endif
 	}
 
 	//-----------------------------------------------------------------------
@@ -1683,11 +1676,7 @@ namespace hpl {
 			
 			float fHeight = mvSize.y/2.0f - fMinDist[i];
 
-#ifdef AMFP
-			if(fHeight <= fMaxHeight && fHeight>0.015f)
-#else
 			if(fHeight <= fMaxHeight && fHeight>0.025f)
-#endif
 			{
 				//Check if there is any collision on the new pos
 				cVector3f vStepPos = mvPosition + cVector3f(0,fHeight+mfClimbHeightAdd,0)+ (vMoveDir*fForwadAdd*mfClimbForwardMul);

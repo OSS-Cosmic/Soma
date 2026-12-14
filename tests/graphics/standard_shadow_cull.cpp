@@ -1,7 +1,7 @@
 // Headless coverage for the Standard renderer's GPU shadow cull.
 //
 // The point of these tests is that the GPU kernel and this host code call the
-// same scalar predicates out of amnesia/slang/StandardCull.h, so the arithmetic
+// same scalar predicates out of soma/slang/StandardCull.h, so the arithmetic
 // exercised here is the arithmetic the shader runs. The machine running them
 // has no GPU, so this is where frustum-extraction and survivor-selection bugs
 // have to be caught.
@@ -26,7 +26,7 @@
 #define ML_NAMESPACE
 #include "ml.h"
 
-#include "../../amnesia/slang/StandardCull.h"
+#include "../../soma/slang/StandardCull.h"
 #include "graphics/StandardShadowCull.h"
 
 namespace {

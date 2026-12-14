@@ -37,6 +37,8 @@ namespace hpl {
 
 	#define MSH_FORMAT_MAGIC_NUMBER		0x76034569
 	#define MSH_FORMAT_VERSION			7
+	// SOMA (HPL3) meshes; read only, the cache writer keeps writing version 7.
+	#define MSH_FORMAT_VERSION_HPL3		8
 
 	//----------------------------------------------------------
 	

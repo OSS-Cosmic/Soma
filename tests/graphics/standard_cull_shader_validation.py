@@ -18,7 +18,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-SLANG_ROOT = ROOT / "amnesia/slang"
+SLANG_ROOT = ROOT / "soma/slang"
 SHADER = SLANG_ROOT / "Standard/Standard.cull.cs.slang"
 
 # Mirrors premake/slang.lua:150-151. If the production flags change, this must
@@ -33,7 +33,7 @@ SLANG_FLAGS = [
 ]
 
 # The single source of truth for the shared ABI, kept in the same order as
-# amnesia/slang/StandardCull.h and asserted against C++ offsetof in
+# soma/slang/StandardCull.h and asserted against C++ offsetof in
 # tests/graphics/standard_shadow_cull.cpp.
 EXPECTED_OFFSETS = {
     "StandardCullCandidate": {

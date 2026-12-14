@@ -107,11 +107,18 @@ namespace hpl {
 			return NULL;
 		}
 
-		//Check so file has he right version
-		if(lVersion != MSH_FORMAT_VERSION)
+		//Check so file has he right version. Version 8 is the SOMA (HPL3)
+		//layout: one extra header int, and per sub mesh an index-set count
+		//(always 1 in retail data) before the indices plus one trailing int.
+		if(lVersion != MSH_FORMAT_VERSION && lVersion != MSH_FORMAT_VERSION_HPL3)
 		{
 			Error("File '%s' does not have right MSH version!\n", cString::To8Char(asFile).c_str());
 			return NULL;
+		}
+		const bool bHpl3 = lVersion == MSH_FORMAT_VERSION_HPL3;
+		if(bHpl3)
+		{
+			binBuff.GetInt32(); // Unknown header field (0, 1 or 3 in retail data).
 		}
 
 		/////////////////////////////////////////////////
@@ -253,6 +260,12 @@ namespace hpl {
 					int lProgramVarIndex = binBuff.GetInt32();
 					int lElementNum = binBuff.GetInt32();
 
+					// HPL3 (SOMA) numbers its vertex elements differently: UV0 is
+					// element 7 there (HPL2's Texture2). Every SOMA mesh, v7 or v8,
+					// stores UV0 that way.
+					if(arrayType == eVertexBufferElement_Texture2 && lElementNum == 3)
+						arrayType = eVertexBufferElement_Texture0;
+
 					if(gbLogMSHLoad) Log("   Vtx %d: %d %d %d\n", i, arrayType, lProgramVarIndex, lElementNum);
 
 					//Create the array
@@ -273,6 +286,16 @@ namespace hpl {
 					else
 					{
 						GetBinaryBufferDataWithFormat(&binBuff, pData, lDataCount, elementFormat);
+
+						// Some SOMA meshes store position w as 0, which turns the
+						// position into a direction under a world transform (no
+						// translation). Positions are always points.
+						if(arrayType == eVertexBufferElement_Position && lElementNum == 4 &&
+						   elementFormat == eVertexBufferElementFormat_Float)
+						{
+							float *pPos = static_cast<float*>(pData);
+							for(int v=0; v<lVtxNum; ++v) pPos[v*4 + 3] = 1.0f;
+						}
 					}
 				}
 			}
@@ -280,7 +303,21 @@ namespace hpl {
 			////////////////////
 			//Get Indices
 			{
+				if(bHpl3)
+				{
+					int lIndexSets = binBuff.GetInt32();
+					if(lIndexSets != 1)
+					{
+						Error("MSH file '%s' has %d index sets; only 1 is supported!\n", cString::To8Char(asFile).c_str(), lIndexSets);
+						delete pVtxBuff;
+						hplDelete(pMesh);
+						return NULL;
+					}
+				}
 				int lIdxNum =  binBuff.GetInt32();
+				// HPL3 index sets carry one more int before their indices (0 in
+				// every shipped SOMA mesh), not after them.
+				if(bHpl3) binBuff.GetInt32();
 
 				if(gbLogMSHLoad) Log("Indices: %d\n", lIdxNum);
 
@@ -306,7 +343,11 @@ namespace hpl {
 			// collinear with N on +/-X-facing walls, collapses to zero under
 			// Gram-Schmidt, and produces NaN T/B → severe parallax warping on
 			// vertical surfaces. Normal mapping needs the same data.
-			pVtxBuff->Compile(eVertexCompileFlag_CreateTangents);
+			// Tangents are derived from UV0. SOMA meshes already store them
+			// (element 4), and with no UV0 there is nothing to derive from.
+			const bool bHasUV = pVtxBuff->GetFloatArray(eVertexBufferElement_Texture0) != NULL;
+			const bool bHasTangents = pVtxBuff->GetFloatArray(eVertexBufferElement_Texture1Tangent) != NULL;
+			pVtxBuff->Compile(bHasUV && !bHasTangents ? eVertexCompileFlag_CreateTangents : 0);
 
 			pSubMesh->SetVertexBuffer(pVtxBuff);
 			pSubMesh->Compile();
@@ -322,6 +363,12 @@ namespace hpl {
 		{
             int lAnimationNum = binBuff.GetInt32();
 			if(gbLogMSHLoad) Log(" Animation num: %d\n",lAnimationNum);
+			if(bHpl3 && lAnimationNum > 0)
+			{
+				// The embedded HPL3 animation layout is not decoded yet.
+				Warning("Skipping %d embedded animation(s) in HPL3 mesh '%s'\n", lAnimationNum, cString::To8Char(asFile).c_str());
+				lAnimationNum = 0;
+			}
 
 			for(int i=0; i<lAnimationNum; ++i)
 			{

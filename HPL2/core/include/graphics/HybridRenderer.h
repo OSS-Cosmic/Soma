@@ -32,7 +32,7 @@ public:
   // creation/sizing (file-local helper in HybridRenderer.cpp).
 
   // kObjectSlotCapacity / kTextureSlotCapacity / kMaterialCapacity come from
-  // amnesia/glsl/forward_shared.h.
+  // soma/glsl/forward_shared.h.
 
   virtual void Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                     float afFrameTime, cFrustum *apFrustum, cWorld *apWorld,
@@ -152,7 +152,7 @@ private:
   // prepare gbuffer
 	RIProgram m_gbuffer;
 
-  // VBuffer POM barycentric correction compute pass (amnesia/slang/VBuffer/).
+  // VBuffer POM barycentric correction compute pass (soma/slang/VBuffer/).
   // Copies visibilityTexture (raw raster hit) → packedHitInfoTexture and
   // perturbs barycentrics on height-mapped diffuse surfaces so downstream
   // getVertexData() reconstructs the parallax-occluded point.
@@ -164,7 +164,7 @@ private:
   // depend on it, so it runs before either.
   RIProgram m_lightGrid;
 
-  // Per-pixel path tracer (amnesia/slang/PathTracer/PathTracePass.rt.slang).
+  // Per-pixel path tracer (soma/slang/PathTracer/PathTracePass.rt.slang).
   // Rooted at the primary V-buffer hit: one cosine-sampled path per pixel,
   // NEE per vertex, writing demodulated indirect irradiance + the
   // (viewZ, normal) denoiser key. The rgen drives an iterative trace loop
@@ -172,7 +172,7 @@ private:
   // next-event estimation using an inline ray-query for shadow visibility.
   RIProgram m_pathTrace;
 
-  // Final composite (amnesia/slang/Composite/MainCompositePass.cs.slang). Reads
+  // Final composite (soma/slang/Composite/MainCompositePass.cs.slang). Reads
   // gPackedHitInfo + the two denoised indirect channels (gIndirectLighting,
   // gIndirectSpecular) + gDirectLighting (the ReSTIR DI chain's denoised term,
   // summed with the indirect diffuse here rather than in the path tracer) and
@@ -213,7 +213,6 @@ private:
 	// Hardware blend state varies per blend mode — one pipeline per mode is
 	// stamped on demand via the program's PipelineSlot cache.
 	RIProgram m_particle;
-  RIProgram m_particleColorSpace; // In-place scene encode/decode around particles.
 
 	// Non-particle translucent meshes (glass, lamp glass, decals tagged
 	// translucent, etc.). Renders in its own pass after the particle pass into

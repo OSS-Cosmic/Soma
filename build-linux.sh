@@ -95,4 +95,4 @@ if [[ "$WITH_TEST" == "1" ]]; then
     python3 scripts/run_python_tests.py
 fi
 
-echo "==> Build complete: build-premake/amnesia/"
+echo "==> Build complete: build-premake/soma/"

@@ -213,6 +213,13 @@ namespace hpl {
 		if(pSkin->LoadFromFile(sPath)==false)
 		{
 			hplDelete(pSkin);
+			// Data sets without this skin (e.g. HPL3 has only gui_default.skin):
+			// fall back to the default so widgets never get a NULL skin.
+			if(sName != "gui_default")
+			{
+				Warning("Could not load skin '%s', using gui_default.skin\n", asFile.c_str());
+				return CreateSkin("gui_default.skin");
+			}
 			return NULL;
 		}
 

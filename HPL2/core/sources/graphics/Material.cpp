@@ -149,6 +149,14 @@ namespace hpl {
 				case eMaterialTexture_DissolveAlpha:return &a.m_dissolveAlpha;
 				case eMaterialTexture_CubeMap:      return &a.m_cubeMap;
 				case eMaterialTexture_CubeMapAlpha: return &a.m_cubeMapAlpha;
+				case eMaterialTexture_DetailDiffuse:return &a.m_detailDiffuse;
+				case eMaterialTexture_DetailNMap:   return &a.m_detailNMap;
+				case eMaterialTexture_DiffuseTop:   return &a.m_diffuseTop;
+				case eMaterialTexture_DiffuseBottom:return &a.m_diffuseBottom;
+				case eMaterialTexture_NMapTop:      return &a.m_nmapTop;
+				case eMaterialTexture_NMapBottom:   return &a.m_nmapBottom;
+				case eMaterialTexture_SpecularTop:  return &a.m_specularTop;
+				case eMaterialTexture_SpecularBottom:return &a.m_specularBottom;
 				default: return nullptr;
 				}
 			}
@@ -175,7 +183,14 @@ namespace hpl {
 			}
 			else if constexpr (std::is_same_v<T, MaterialDecal>)
 			{
-				return aType == eMaterialTexture_Diffuse ? &a.m_diffuse : nullptr;
+				switch(aType)
+				{
+				case eMaterialTexture_Diffuse:       return &a.m_diffuse;
+				case eMaterialTexture_NMap:          return &a.m_nmap;
+				case eMaterialTexture_Specular:      return &a.m_specular;
+				case eMaterialTexture_DetailDiffuse: return &a.m_detailDiffuse;
+				default: return nullptr;
+				}
 			}
 			else
 			{

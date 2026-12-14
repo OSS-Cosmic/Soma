@@ -1,4 +1,4 @@
-# Stage a runnable Amnesia directory next to the Windows build output.
+# Stage a runnable SOMA directory next to the Windows build output.
 
 $ErrorActionPreference = 'Stop'
 
@@ -7,20 +7,19 @@ function Show-Usage {
 Usage: .\deploy.ps1 [options]
 
 Options:
-    -Product, --product <name>      amnesia (default) or amfp; -Mode is an alias
-    -GameDir, --game-dir <path>      Installed Amnesia: The Dark Descent directory
+    -GameDir, --game-dir <path>      Installed SOMA game data directory (the one holding
+                                     resources.cfg). Falls back to $env:SOMA_GAME_DIRECTORY
     -Config, --config <value>        release | debug | all (default: all)
     -Resources, --resources <mode>   copy | merge | none (default: copy)
     -NoGameAssets, --no-game-assets  Skip the installed-game asset copy
-    -Output, --output <dir>          Parent of the configuration directories
-    -Overlay, --overlay <dir>        Redux resource overlay directory
+    -Output, --output <dir>          Parent of the configuration directories (default build-premake\soma)
+    -Overlay, --overlay <dir>        Redux resource overlay directory (default soma\resources)
     -Help, --help                    Show this help
 
 Examples:
-    .\deploy.ps1
-    .\deploy.ps1 -Product amfp -GameDir "C:\Games\Amnesia A Machine for Pigs"
+    .\deploy.ps1 -GameDir "C:\GOG Games\SOMA\game"
     .\deploy.ps1 -Config release
-    .\deploy.ps1 -GameDir "C:\Program Files (x86)\Steam\steamapps\common\Amnesia The Dark Descent"
+    .\deploy.ps1 -GameDir "C:\Program Files (x86)\Steam\steamapps\common\SOMA"
     .\deploy.ps1 -Resources merge
     .\deploy.ps1 -Config debug -NoGameAssets
 '@
@@ -61,8 +60,13 @@ function Copy-GameAssets([string] $Source, [string] $Destination) {
         if ($excludedExtensions -contains $file.Extension.ToLowerInvariant()) { continue }
 
         $relative = Get-RelativeFilePath $Source $file.FullName
-        # Only the top-level retail files; assets like entities/bottle/amnesia/amnesia_bottle*.ent must be copied.
-        if (-not $relative.Contains('/') -and $file.Name.StartsWith('Amnesia', [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+        # Retail binaries, bundled libraries and GOG metadata stay behind (mirrors deploy.sh).
+        if ($relative.StartsWith('Soma.bin.', [System.StringComparison]::OrdinalIgnoreCase) -or
+            $relative.StartsWith('ModLauncher.bin.', [System.StringComparison]::OrdinalIgnoreCase) -or
+            $relative.StartsWith('lib64/', [System.StringComparison]::OrdinalIgnoreCase) -or
+            $relative.StartsWith('goggame-', [System.StringComparison]::OrdinalIgnoreCase) -or
+            $relative.StartsWith('__game/', [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+        # Top-level retail launchers (Soma.exe, ModLauncher.exe, ...) are covered by the .exe filter above.
         $target = Get-SafeDestinationPath $Destination $relative
         $targetDirectory = Split-Path -Parent $target
         if (-not (Test-Path -LiteralPath $targetDirectory -PathType Container)) {
@@ -192,7 +196,7 @@ $mapDelta = Join-Path $root 'scripts\mapdelta.py'
 $manifestName = '.redux_overlay_manifest'
 $backupSuffix = '.mapdelta-orig'
 $gameDir = $null
-$product = 'amnesia'
+$product = 'soma'
 $config = 'all'
 $resources = 'copy'
 $copyGameAssets = $true
@@ -201,15 +205,7 @@ $scriptArgs = @($args)
 $index = 0
 while ($index -lt $scriptArgs.Count) {
     $argument = [string] $scriptArgs[$index]
-    if ($argument -ieq '-Product' -or $argument -ieq '--product' -or
-        $argument -ieq '-Mode' -or $argument -ieq '--mode') {
-        if ($index + 1 -ge $scriptArgs.Count) { throw "$argument requires a product name." }
-        $product = ([string] $scriptArgs[$index + 1]).ToLowerInvariant()
-        $index += 2
-    } elseif ($argument.StartsWith('--product=') -or $argument.StartsWith('--mode=')) {
-        $product = $argument.Substring($argument.IndexOf('=') + 1).ToLowerInvariant()
-        $index++
-    } elseif ($argument -ieq '-GameDir' -or $argument -ieq '--game-dir') {
+    if ($argument -ieq '-GameDir' -or $argument -ieq '--game-dir') {
         if ($index + 1 -ge $scriptArgs.Count) { throw "$argument requires a path argument." }
         $gameDir = [string] $scriptArgs[$index + 1]
         $index += 2
@@ -256,10 +252,6 @@ while ($index -lt $scriptArgs.Count) {
     }
 }
 
-if ($product -eq 'tdd') { $product = 'amnesia' }
-if ($product -notin @('amnesia', 'amfp')) {
-    throw '--product must be amnesia or amfp.'
-}
 if (-not $output) { $output = Join-Path $root ("build-premake\{0}" -f $product) }
 if (-not $overlay) { $overlay = Join-Path $root ("{0}\resources" -f $product) }
 
@@ -276,8 +268,8 @@ if ($resources -notin @('copy', 'merge', 'none')) {
 $overlay = Get-AbsolutePath $overlay
 $output = Get-AbsolutePath $output
 if (-not (Test-Path -LiteralPath $overlay -PathType Container)) {
-    if ($product -ne 'amfp' -or $resources -ne 'none') {
-        throw "Overlay directory not found: $overlay (for AMFP, use --resources none when no overlay is available)."
+    if ($resources -ne 'none') {
+        throw "Overlay directory not found: $overlay (use --resources none when no overlay is available)."
     }
     $overlay = $null
 }
@@ -286,27 +278,13 @@ if ($resources -eq 'merge' -and -not (Test-Path -LiteralPath $mapDelta -PathType
 }
 
 if ($copyGameAssets) {
-    if ($product -eq 'amfp') {
-        if (-not $gameDir -and $env:AMFP_GAME_DIRECTORY) { $gameDir = $env:AMFP_GAME_DIRECTORY }
-        if (-not $gameDir -and $env:AMFP_GAME_DIR) { $gameDir = $env:AMFP_GAME_DIR }
-        if (-not $gameDir) {
-            throw 'AMFP game dir is required (pass -GameDir or set AMFP_GAME_DIRECTORY/AMFP_GAME_DIR); the TDD Steam install is never used.'
-        }
-    } else {
-        if (-not $gameDir -and $env:AMNESIA_GAME_DIRECTORY) { $gameDir = $env:AMNESIA_GAME_DIRECTORY }
-        if (-not $gameDir -and $env:ATDD_DIR) { $gameDir = $env:ATDD_DIR }
-        if (-not $gameDir) {
-            $programFilesX86 = ${env:ProgramFiles(x86)}
-            if (-not $programFilesX86) { $programFilesX86 = $env:ProgramFiles }
-            $gameDir = Join-Path $programFilesX86 'Steam\steamapps\common\Amnesia The Dark Descent'
-        }
+    if (-not $gameDir -and $env:SOMA_GAME_DIRECTORY) { $gameDir = $env:SOMA_GAME_DIRECTORY }
+    if (-not $gameDir) {
+        throw 'SOMA game dir is required (pass -GameDir or set SOMA_GAME_DIRECTORY), e.g. "C:\GOG Games\SOMA\game".'
     }
     $gameDir = Get-AbsolutePath $gameDir
     if (-not (Test-Path -LiteralPath $gameDir -PathType Container)) {
-        if ($product -eq 'amfp') {
-            throw "AMFP game directory not found: $gameDir (pass -GameDir or set AMFP_GAME_DIRECTORY/AMFP_GAME_DIR)."
-        }
-        throw "Game directory not found: $gameDir (pass -GameDir or set AMNESIA_GAME_DIRECTORY/ATDD_DIR)."
+        throw "Game directory not found: $gameDir (pass -GameDir or set SOMA_GAME_DIRECTORY)."
     }
 }
 

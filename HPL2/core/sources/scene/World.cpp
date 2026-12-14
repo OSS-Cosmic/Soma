@@ -515,6 +515,27 @@ static GpuDecal BuildDecal(cDecal *pDecal) {
 
   Image *img = pMat ? pMat->GetImage(eMaterialTexture_Diffuse) : nullptr;
   d.diffuseTexIndex = img ? img->GetBindlessSlot() : kInvalidTextureIndex;
+  auto slotFor = [pMat](eMaterialTexture type) {
+    Image *image = pMat ? pMat->GetImage(type) : nullptr;
+    return image ? image->GetBindlessSlot() : kInvalidTextureIndex;
+  };
+  d.normalTexIndex = slotFor(eMaterialTexture_NMap);
+  d.specularTexIndex = slotFor(eMaterialTexture_Specular);
+  d.detailTexIndex = slotFor(eMaterialTexture_DetailDiffuse);
+  Image *nmap = pMat ? pMat->GetImage(eMaterialTexture_NMap) : nullptr;
+  d.decalConfig = (nmap && nmap->GetTexture() &&
+                   nmap->GetTexture()->format == RI_FORMAT_BC5_RG_UNORM)
+                      ? kMaterialFlagNormalMapBC5
+                      : 0u;
+  d.detailWeight = 0.0f;
+  d.detailUvMul = float2{4.0f, 4.0f};
+  if (const MaterialDecal *decalData =
+          pMat ? std::get_if<MaterialDecal>(&pMat->Data()) : nullptr) {
+    d.detailWeight = decalData->m_detailWeight;
+    d.detailUvMul = float2{decalData->m_detailUvMulX, decalData->m_detailUvMulY};
+    d.detailFadeStart = decalData->m_detailFadeStart;
+    d.detailFadeLength = decalData->m_detailFadeEnd - decalData->m_detailFadeStart;
+  }
   d.receiverMask = (uint32_t)(pDecal ? pDecal->GetReceiverMask() : 0);
   d.blendMode = pMat ? (uint32_t)pMat->GetBlendMode() : 0u;
   const cVector2l sd = pDecal ? pDecal->GetSubDiv() : cVector2l(1, 1);
@@ -578,9 +599,6 @@ static PointLight BuildPointLight(iLight *pLight) {
   pl.color[1] = sRGBToLinear(c.g);
   pl.color[2] = sRGBToLinear(c.b);
   pl.intensity = pLight->GetIntensity();
-#ifdef AMFP
-  pl.intensity *= std::max(pLight->GetBrightness(), 0.0f); // AMFP brightness
-#endif
   pl.radius = pLight->GetRadius();
   pl.sourceRadius = pLight->GetSourceRadius();
   pl.goboTextureIndex = PinnedBindlessSlot(pLight->GetGoboImage());
@@ -628,9 +646,6 @@ static SpotLight BuildSpotLight(iLight *pLight) {
   sl.color[1] = sRGBToLinear(c.g);
   sl.color[2] = sRGBToLinear(c.b);
   sl.intensity = pSpot->GetIntensity();
-#ifdef AMFP
-  sl.intensity *= std::max(pSpot->GetBrightness(), 0.0f); // AMFP brightness
-#endif
   sl.radius = pSpot->GetRadius();
   sl.sourceRadius = pSpot->GetSourceRadius();
   sl.goboTextureIndex = PinnedBindlessSlot(pSpot->GetGoboImage());
@@ -656,9 +671,6 @@ static RectLight BuildRectLight(iLight *pLight) {
   al.color[1] = sRGBToLinear(c.g);
   al.color[2] = sRGBToLinear(c.b);
   al.intensity = pArea->GetIntensity();
-#ifdef AMFP
-  al.intensity *= std::max(pArea->GetBrightness(), 0.0f); // AMFP brightness
-#endif
   al.radius = pArea->GetRadius();
   al.width = pArea->GetWidth();
   al.height = pArea->GetHeight();
@@ -696,9 +708,6 @@ static DirectionalLight BuildDirectionalLight(iLight *pLight) {
   dl.color[1] = sRGBToLinear(c.g);
   dl.color[2] = sRGBToLinear(c.b);
   dl.intensity = pSun->GetIntensity();
-#ifdef AMFP
-  dl.intensity *= std::max(pSun->GetBrightness(), 0.0f); // AMFP brightness
-#endif
   dl.cosAngularRadius =
       std::cos(cMath::Clamp(pSun->GetAngularRadius(), 0.0f, cMath::ToRad(45.0f)));
   dl.specularScale = std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
@@ -1026,6 +1035,8 @@ uint32_t cWorld::SubmitRenderableObject(iRenderable *pObject,
   d.uvMatrix = pMat->GetUvMatrix();
   d.dissolveAmount = pObject->GetCoverageAmount();
   d.illuminationAmount = pObject->GetIlluminationAmount();
+  d.colorMul = pObject->GetColorMul();
+  d.illumColor = pObject->GetIllumColor();
   d.renderFlags = pObject->GetRenderFlags();
   // Precomputed receiver list (cWorld::CompileDecals): (offset<<8)|count into
   // gObjectDecalIndices. Receivers without associated decals have count 0.

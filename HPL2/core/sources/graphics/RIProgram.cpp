@@ -3932,7 +3932,7 @@ ri_merge_push_constant_range(RIPushConstantRange &range,
       "  vertex/fragment pair split across two files disagrees whenever they "
       "declare different globals.\n"
       "  Pin the block with HPL_PUSH_CONSTANT_REGISTER "
-      "(amnesia/slang/HostDefinitions.h).\n"
+      "(soma/slang/HostDefinitions.h).\n"
       "  %s (%s): offset=%u size=%u register=b%u space=%u\n"
       "  %s (%s): offset=%u size=%u register=b%u space=%u\n",
       program, ri_push_label(range.stage), ri_push_label(range.entryPoint),

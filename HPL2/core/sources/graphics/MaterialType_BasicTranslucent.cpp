@@ -96,6 +96,18 @@ cMaterialType_Translucent::cMaterialType_Translucent(cGraphics *apGraphics,
   AddVarFloat("ParticleBrightnessScale", 1.0f,
               "Nonnegative linear particle brightness multiplier, independent "
               "of display gamma.");
+  AddVarBool("SoftParticleActive", false,
+             "Fade the surface out where it nears scene geometry.");
+  AddVarFloat("SoftPartThickness", 1.0f,
+              "Soft fade distance in meters.");
+  AddVarFloat("SoftPartAlphaBasedThickness", 0.0f,
+              "Extra soft fade distance in meters, scaled by the texel opacity.");
+  AddVarFloat("SoftPartDepthBias", 0.0f,
+              "Meters the scene depth is pulled toward the camera before fading.");
+  AddVarBool("AngleFadeActive", false,
+             "Fade the surface out when seen edge-on.");
+  AddVarFloat("FogWeight", 1.0f,
+              "How strongly fog fades the surface. 0 ignores fog.");
 }
 
 cMaterialType_Translucent::~cMaterialType_Translucent() {}
@@ -126,6 +138,13 @@ void cMaterialType_Translucent::LoadVariables(cMaterial *apMaterial,
       apVars->GetVarFloat("ParticleOpacityScale", 1.0f);
   pData->m_particleBrightnessScale =
       apVars->GetVarFloat("ParticleBrightnessScale", 1.0f);
+  pData->m_softParticle = apVars->GetVarBool("SoftParticleActive", false);
+  pData->m_softThickness = apVars->GetVarFloat("SoftPartThickness", 1.0f);
+  pData->m_softAlphaThickness =
+      apVars->GetVarFloat("SoftPartAlphaBasedThickness", 0.0f);
+  pData->m_softDepthBias = apVars->GetVarFloat("SoftPartDepthBias", 0.0f);
+  pData->m_angleFade = apVars->GetVarBool("AngleFadeActive", false);
+  pData->m_fogWeight = apVars->GetVarFloat("FogWeight", 1.0f);
 
   // HasRefraction() is derived from the authored m_refraction above (read
   // CPU-side by HybridRenderer to route the refraction path / shader flags).
@@ -155,5 +174,11 @@ void cMaterialType_Translucent::GetVariableValues(cMaterial *apMaterial,
   apVars->AddVarFloat("ParticleOpacityScale", pData->m_particleOpacityScale);
   apVars->AddVarFloat("ParticleBrightnessScale",
                       pData->m_particleBrightnessScale);
+  apVars->AddVarBool("SoftParticleActive", pData->m_softParticle);
+  apVars->AddVarFloat("SoftPartThickness", pData->m_softThickness);
+  apVars->AddVarFloat("SoftPartAlphaBasedThickness", pData->m_softAlphaThickness);
+  apVars->AddVarFloat("SoftPartDepthBias", pData->m_softDepthBias);
+  apVars->AddVarBool("AngleFadeActive", pData->m_angleFade);
+  apVars->AddVarFloat("FogWeight", pData->m_fogWeight);
 }
 } // namespace hpl

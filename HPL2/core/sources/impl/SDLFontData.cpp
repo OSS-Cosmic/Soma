@@ -138,6 +138,28 @@ bool cSDLFontData::CreateFromBitmapFile(const tWString &asFileName) {
       return false;
     }
 
+    // Single channel pages (SOMA ships A8 DDS pages): expand to white RGBA
+    // with the coverage in alpha, the same layout as an RGBA32 page.
+    if (pBitmap->GetPixelFormat() == ePixelFormat_Alpha &&
+        pBitmap->GetBytesPerPixel() == 1 && pBitmap->GetData(0, 0)) {
+      const cVector3l vSize = pBitmap->GetSize();
+      const unsigned char *pSrc = pBitmap->GetData(0, 0)->mpData;
+      cBitmap *pRgba = hplNew(cBitmap, ());
+      pRgba->CreateData(vSize, ePixelFormat_RGBA, 0, 0);
+      unsigned char *pDst = pRgba->GetData(0, 0)->mpData;
+      const size_t lPixels = (size_t)vSize.x * (size_t)vSize.y;
+      for (size_t i = 0; i < lPixels; ++i) {
+        pDst[i * 4 + 0] = 255;
+        pDst[i * 4 + 1] = 255;
+        pDst[i * 4 + 2] = 255;
+        pDst[i * 4 + 3] = pSrc[i];
+      }
+      hplDelete(pBitmap);
+      pBitmap = pRgba;
+      Log("Font '%s': expanded alpha-only page %d\n",
+          cString::To8Char(asFileName).c_str(), lCount);
+    }
+
     // Make a fix here so we get a white luminence and alpha filled with data.
     if (pBitmap->GetPixelFormat() == ePixelFormat_Luminance) {
       cBitmap *pTempBitmap = hplNew(cBitmap, ());

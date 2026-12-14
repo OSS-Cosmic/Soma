@@ -9,10 +9,6 @@ local EDITORS = TOOLS .. "/editors"
 -- "editor/" as a resource dir -- so they must sit next to the built editor
 -- executables. Mirrors the CMake `install(DIRECTORY tools/resources/ ...)` hack.
 local RESOURCES = TOOLS .. "/resources"
--- AMFP editor class definitions (scripts/gen_amfp_editor_types.py). Copied
--- over RESOURCES for the AMFP product only: the shared EntityTypes.cfg /
--- AreaTypes.cfg are TDD's, and the editors drop whatever those don't declare.
-local RESOURCES_AMFP = TOOLS .. "/resources_amfp"
 
 local function winpath(p) return (p:gsub("/", "\\")) end
 
@@ -29,19 +25,15 @@ local function resolve(basenames)
 end
 
 -- Shared scaffolding for every editor target, including the engine include set
--- the editor sources need. product selects the engine build: "amfp" links
--- HPL2_AMFP (+ -DAMFP via link_engine), whose class layouts only match the
--- AMFP AngelScript headers.
+-- the editor sources need.
 local function editor_includes(product)
-    local angelscript_include =
-        product == "amfp" and ANGELSCRIPT_AMFP_INCLUDE or ANGELSCRIPT_INCLUDE
     includedirs {
         EDITORS .. "/common",
         ROOT .. "/HPL2/core/include",
         ROOT .. "/HPL2/tools/tests/Common",
-        ROOT .. "/amnesia/slang",     -- HPL2 headers pull in Constants.h
-        ROOT .. "/amnesia/glsl",
-        angelscript_include,
+        ROOT .. "/soma/slang",     -- HPL2 headers pull in Constants.h
+        ROOT .. "/soma/glsl",
+        ANGELSCRIPT_INCLUDE,
         DEPS_EXTERN .. "/tinyxml2",
         DEPS_EXTERN .. "/rapidjson/include", -- RapidJSON submodule (header-only, MCP server)
         DEPS_EXTERN .. "/httplib",    -- cpp-httplib (header-only, MCP server)
@@ -63,40 +55,29 @@ end
 -- therefore the CI release archive, which just tars the runtime dir -- carries
 -- the editor data even when no retail install is deployed over it.
 local function tool_resources_postbuild(product)
-    local dest = runtime_dir(product or "amnesia", "")
+    local dest = runtime_dir(product or "soma", "")
     filter "system:not windows"
         postbuildcommands {
             string.format('{MKDIR} "%s"', dest),
             string.format('cp -R "%s/." "%s/"', RESOURCES, dest),
         }
-        if product == "amfp" then
-            postbuildcommands { string.format('cp -R "%s/." "%s/"', RESOURCES_AMFP, dest) }
-        end
     filter "system:windows"
         postbuildcommands {
             string.format('xcopy /E /I /Y /Q "%s" "%s\\" >nul',
                 winpath(RESOURCES), winpath(dest)),
         }
-        if product == "amfp" then
-            postbuildcommands {
-                string.format('xcopy /E /I /Y /Q "%s" "%s\\" >nul',
-                    winpath(RESOURCES_AMFP), winpath(dest)),
-            }
-        end
     filter {}
 end
 
--- The AMFP copy gets its own project (and so its own objdir) but keeps the
--- executable name, staged into the AMFP runtime dir next to AmnesiaAMFP.
 local function tool_project_name(name, product)
-    return product == "amfp" and (name .. "_AMFP") or name
+    return name
 end
 
 local function editor_target(name, subdir, basenames, product)
     project(tool_project_name(name, product))
         targetname(name)
         -- HPL2's entry wrapper (LowLevelSystemSDL.cpp) provides WinMain on Windows
-        -- (GUI subsystem) and main elsewhere -- mirror amnesia.lua's kind split.
+        -- (GUI subsystem) and main elsewhere -- mirror soma.lua's kind split.
         filter "system:windows"
             kind "WindowedApp"
         filter "system:not windows"
@@ -297,9 +278,9 @@ local function mshconverter_target(product)
         files { TOOLS .. "/mshconverter/MshConverter.cpp" }
         includedirs {
             ROOT .. "/HPL2/core/include",
-            ROOT .. "/amnesia/slang",
-            ROOT .. "/amnesia/glsl",
-            product == "amfp" and ANGELSCRIPT_AMFP_INCLUDE or ANGELSCRIPT_INCLUDE,
+            ROOT .. "/soma/slang",
+            ROOT .. "/soma/glsl",
+            ANGELSCRIPT_INCLUDE,
             DEPS_EXTERN .. "/tinyxml2",
         }
         deps_public_includes()
@@ -325,8 +306,3 @@ end
 
 declare_tools()
 
--- The same tool set against the AMFP engine, staged into build-premake/amfp/.
--- Activate the AMFP external context so SDL2/OpenAL/NRD/FSR/XeSS stage there.
-product_activate(product_context("amfp"))
-declare_tools("amfp")
-product_deactivate()

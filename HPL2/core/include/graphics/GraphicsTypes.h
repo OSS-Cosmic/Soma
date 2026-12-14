@@ -505,6 +505,7 @@ namespace hpl {
 			ePixelFormat_LuminanceAlpha32,
 			ePixelFormat_RGB32,
 			ePixelFormat_RGBA32,
+			ePixelFormat_BC5,	// two-channel BC4x2 ('ATI2'/'BC5U' DDS)
 			ePixelFormat_LastEnum,
 	};
 
@@ -535,6 +536,14 @@ namespace hpl {
 		eMaterialTexture_DissolveAlpha,
 		eMaterialTexture_CubeMapAlpha,
 		eMaterialTexture_Special,	//This means that the texture is not data in the material, but retrieved else where. Such as a reflection texture.
+		eMaterialTexture_DetailDiffuse,	// SOMA detail layer (appended so existing indices stay stable)
+		eMaterialTexture_DetailNMap,
+		eMaterialTexture_DiffuseTop,	// SOMA projectedUV: the Side set uses Diffuse/NMap/Specular
+		eMaterialTexture_DiffuseBottom,
+		eMaterialTexture_NMapTop,
+		eMaterialTexture_NMapBottom,
+		eMaterialTexture_SpecularTop,
+		eMaterialTexture_SpecularBottom,
 		eMaterialTexture_LastEnum
 	};
 

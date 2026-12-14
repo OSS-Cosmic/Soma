@@ -374,15 +374,7 @@ namespace hpl {
 	
 	void cMeshEntity::UpdateLogic(float afTimeStep)
 	{	
-#ifdef AMFP
-		if(mbStatic)
-		{
-			mbSkeletonPhysicsSleeping = true;
-			return; //No update on static models
-		}
-#else
 		if(mbStatic) return; //No update on static models
-#endif
 
 		/////////////////////////////////////////////
 		//Update the skeleton physics fade
@@ -559,10 +551,8 @@ namespace hpl {
 							}
 						}
 
-#ifndef AMFP
 						//AMFP advances every state in the event loop instead.
 						pAnimState->Update(afTimeStep);
-#endif
 					}
 				}
 				
@@ -666,10 +656,8 @@ namespace hpl {
 									pTrack->ApplyToNode(pNodeState,pAnimState->GetTimePosition(),pAnimState->GetWeight() * fAnimationWeightMul);
 							}
 
-#ifndef AMFP
 							//AMFP advances every state in the event loop instead.
 							pAnimState->Update(afTimeStep);
-#endif
 						}
 					}
 
@@ -723,23 +711,6 @@ namespace hpl {
 			{
 				cAnimationState *pState = mvAnimationStates[i];
 
-#ifdef AMFP
-				pState->Update(afTimeStep);
-
-				if(pState->IsActive()==false || pState->IsPaused() || pState->IsFadingOut()) continue;
-
-				for(int j=0; j < pState->GetEventNum(); ++j)
-				{
-					cAnimationEvent *pEvent = pState->GetEvent(j);
-
-					//Second case: a looping state wrapped past its end this frame.
-					if(	( pEvent->mfTime >= pState->GetPreviousTimePosition() && pEvent->mfTime < pState->GetTimePosition() ) ||
-						( pState->GetPreviousTimePosition() > pState->GetTimePosition() && pState->GetTimePosition() > pEvent->mfTime ) )
-					{
-						HandleAnimationEvent(pEvent);
-					}
-				}
-#else
 				if(pState->IsActive()==false || pState->IsPaused()) continue;
 
 				for(int j=0; j < pState->GetEventNum(); ++j)
@@ -752,7 +723,6 @@ namespace hpl {
 						HandleAnimationEvent(pEvent);
 					}
 				}
-#endif
 			}
 		}
 
@@ -860,25 +830,6 @@ namespace hpl {
 
 	void cMeshEntity::PlayFadeTo(int alIndex,bool abLoop, float afTime)
 	{
-#ifdef AMFP
-		// A zero fade time switches instantly (FadeIn/FadeOut would divide by 0).
-		if(afTime == 0)
-		{
-			for(size_t i=0; i< mvAnimationStates.size(); i++)
-			{
-				cAnimationState *pAnim = mvAnimationStates[i];
-				pAnim->SetActive(false);
-				pAnim->SetTimePosition(0);
-			}
-
-			cAnimationState *pAnim = mvAnimationStates[alIndex];
-			pAnim->SetActive(true);
-			pAnim->SetTimePosition(0);
-			pAnim->SetLoop(abLoop);
-			pAnim->SetWeight(1.0f);
-			return;
-		}
-#endif
 
 		///////////////////////
 		// Fade out previous
@@ -1442,6 +1393,18 @@ namespace hpl {
 		}
 	}
 
+	void cMeshEntity::SetColorMul(const cColor& aX)
+	{
+		mColorMul = aX;
+		for(size_t i=0;i<mvSubMeshes.size();i++) mvSubMeshes[i]->SetColorMul(aX);
+	}
+
+	void cMeshEntity::SetIllumColor(const cColor& aX)
+	{
+		mIllumColor = aX;
+		for(size_t i=0;i<mvSubMeshes.size();i++) mvSubMeshes[i]->SetIllumColor(aX);
+	}
+
 	void cMeshEntity::SetCoverageAmount(float afX)
 	{
 		afX = cMath::Clamp(afX, 0.0f, 1.0f);
@@ -1589,11 +1552,7 @@ namespace hpl {
 		{
 		case eAnimationEventType_PlaySound:
 			{
-#ifdef AMFP
-				cSoundEntity *pSound = mpWorld->CreateSoundEntity(msName + "_AnimEvent",apEvent->msValue,true);
-#else
 				cSoundEntity *pSound = mpWorld->CreateSoundEntity("AnimEvent",apEvent->msValue,true);
-#endif
 				if(pSound)
 				{
 					pSound->SetIsSaved(false);

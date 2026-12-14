@@ -27,7 +27,7 @@
 #include "graphics/Renderer.h"
 #include "graphics/StandardRenderer.h"
 #include "graphics/TemporalReactiveMask.h"
-#include "Constants.h" // kSceneExposure
+#include "Constants.h" // kSceneRadianceUnit
 #include "graphics/TemporalPresentation.h"
 #include "graphics/WaterReflectionPass.h"
 
@@ -1432,7 +1432,7 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 						maskRecord.params = TemporalReactiveMaskDefaultParams(
 								maskRecord.provider,
 								std::holds_alternative<StandardViewportState>(m_state),
-								kSceneExposure);
+								kSceneRadianceUnit);
 						// RecordMasks restores the scene color to the exit state,
 						// exactly what the feed blit below expects.
 						mpTemporalReactiveMask->RecordMasks(maskRecord);

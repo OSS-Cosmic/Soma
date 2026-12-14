@@ -58,10 +58,19 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	// An extension-less name with no matching .snt is an HPL3 FMOD event path.
+	static bool IsFmodEventName(const tString& asName)
+	{
+		return cString::GetFileExt(asName)=="" && asName.find('/') != tString::npos;
+	}
+
+	//-----------------------------------------------------------------------
+
 	void cSoundEntityManager::Preload(const tString& asFile)
 	{
 		cSoundEntityData *pData = CreateSoundEntity(asFile);
 		if(pData == NULL) {
+			if(IsFmodEventName(asFile)) return;
 			Warning("Couldn't preload sound entity '%s'\n",asFile.c_str());
 			return;
 		}
@@ -99,6 +108,17 @@ namespace hpl {
 		}
 		
 		if(pSoundEntity)pSoundEntity->AddReference();
+		else if(sPath==_W("") && IsFmodEventName(asName))
+		{
+			// SOMA (HPL3) data names FMOD events ("bank/group/event") where HPL2
+			// expects .snt files. There is no FMOD backend: say so once.
+			static bool bLogged = false;
+			if(bLogged==false)
+			{
+				Log("  Sound '%s' looks like an FMOD event; FMOD sounds are not supported and are skipped\n", asName.c_str());
+				bLogged = true;
+			}
+		}
 		else Error("Couldn't create SoundEntity '%s'\n",asNewName.c_str());
 		
 		EndLoad();

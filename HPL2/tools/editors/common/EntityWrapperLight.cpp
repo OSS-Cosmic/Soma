@@ -344,10 +344,6 @@ iEntityWrapperLight::iEntityWrapperLight(iEntityWrapperData* apData) : iEntityWr
 	mfFlickerOffRadius = 0.0f;
 	mfFlickerOffIntensity = 0.0f;
 	mcolDiffuseColor = cColor(1);
-#ifdef AMFP
-	mfBrightness = 1.0f;
-	mfFalloff = 1.0f;
-#endif
 }
 
 //------------------------------------------------------------------------------
@@ -678,14 +674,6 @@ bool iEntityWrapperLight::GetProperty(int alPropID, float& afX)
 	case eLightFloat_FlickerOffFadeMaxLength:
 		afX = GetFlickerOffFadeMaxLength();
 		break;
-#ifdef AMFP
-	case eLightFloat_Brightness:
-		afX = GetBrightness();
-		break;
-	case eLightFloat_Falloff:
-		afX = GetFalloff();
-		break;
-#endif
 	default:
 		return false;
 	}
@@ -831,14 +819,6 @@ bool iEntityWrapperLight::SetProperty(int alPropID, const float& afX)
 	case eLightFloat_FlickerOffFadeMaxLength:
 		SetFlickerOffFadeMaxLength(afX);
 		break;
-#ifdef AMFP
-	case eLightFloat_Brightness:
-		SetBrightness(afX);
-		break;
-	case eLightFloat_Falloff:
-		SetFalloff(afX);
-		break;
-#endif
 	default:
 		return iEntityWrapper::SetProperty(alPropID, afX);
 	}
@@ -997,10 +977,6 @@ void iEntityWrapperLight::ApplyLightValues()
 		return;
 	}
 
-#ifdef AMFP
-	pLight->SetBrightness(mfBrightness);
-	pLight->SetFalloff(mfFalloff);
-#endif
 
 	hpl::cLightTuningState rayTraced;
 	rayTraced.mfIntensity = GetEffectiveIntensity();
@@ -1118,19 +1094,6 @@ void iEntityWrapperLight::SetFlickerOffRadius(float afX)
 	mbFlickerUpdated = true;
 }
 
-#ifdef AMFP
-void iEntityWrapperLight::SetBrightness(float afX)
-{
-	mfBrightness = afX;
-	((iLight*)mpEngineEntity->GetEntity())->SetBrightness(afX);
-}
-
-void iEntityWrapperLight::SetFalloff(float afX)
-{
-	mfFalloff = afX;
-	((iLight*)mpEngineEntity->GetEntity())->SetFalloff(afX);
-}
-#endif
 
 void iEntityWrapperLight::SetFlickerOffIntensity(float afX)
 {

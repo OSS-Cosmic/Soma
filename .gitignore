@@ -7,7 +7,7 @@
 *.rsuser
 *.suo
 *.user
-!amnesia/src/game/Lux.vcxproj.user
+!soma/src/game/Lux.vcxproj.user
 !HPL2/tools/editors/leveleditor/LevelEditor.vcxproj.user
 !HPL2/tools/editors/materialeditor/MaterialEditor.vcxproj.user
 !HPL2/tools/editors/modeleditor/ModelEditor.vcxproj.user

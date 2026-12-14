@@ -136,14 +136,14 @@ end
 -- block and after external.lua's own project declarations.
 local function agility_context_label(product)
     local context = runtime_context(product)
-    if context == 'amnesia' then return 'Amnesia' end
+    if context == 'soma' then return 'Soma' end
     if context == 'tests' then return 'Tests' end
     return (context:gsub('(^%l)', string.upper):gsub('[^%w]', ''))
 end
 
 local function agility_staging_project_name(product)
     local context = runtime_context(product)
-    if context == 'amnesia' then return 'AgilityRuntimeGame' end
+    if context == 'soma' then return 'AgilityRuntimeGame' end
     if context == 'tests' then return 'AgilityRuntimeTests' end
     return 'AgilityRuntime' .. agility_context_label(context)
 end
@@ -156,8 +156,8 @@ function agility_declare_staging_projects(product)
     local contexts
     if product == nil then
         -- The default generation includes both products. The game shares its
-        -- amnesia runtime and all tests remain under build-premake/tests.
-        contexts = { 'amnesia', 'tests', 'amfp' }
+        -- soma runtime and all tests remain under build-premake/tests.
+        contexts = { 'soma', 'tests' }
     else
         if type(product) == 'table' then product = product.product or product.context end
         contexts = { runtime_context(product) }

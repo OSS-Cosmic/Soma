@@ -18,6 +18,7 @@
  */
 
 #include "resources/MaterialManager.h"
+#include "resources/HpmMapAdapter.h"
 #include "graphics/Image.h"
 
 #include "system/LowLevelSystem.h"
@@ -266,6 +267,15 @@ namespace hpl {
 		/////////////////////////////
 		// CreateType
 		iMaterialType *pMatType = mpGraphics->GetMaterialType(sType);
+		const tString sLowType = cString::ToLowerCase(sType);
+		if(pMatType==NULL)
+		{
+			// SOMA (HPL3) material types without a dedicated implementation yet
+			// render with their closest HPL2 type. projectedUV is a SolidDiffuse
+			// with the triplanar flag set below (MaterialDiffuseSolid::m_projectedUV).
+			if(sLowType=="projecteduv" || sLowType=="terrain") pMatType = mpGraphics->GetMaterialType("soliddiffuse");
+			else if(sLowType=="terraindecal") pMatType = mpGraphics->GetMaterialType("decal");
+		}
 		if(pMatType ==NULL)
 		{
 			Error("Invalid material type '%s'!\n",sType.c_str());
@@ -302,6 +312,14 @@ namespace hpl {
 			tString sTextureType = GetTextureString(pUsedTexture->mType);
 
 			tinyxml2::XMLElement* pTexChild = pTexRoot->FirstChildElement(sTextureType.c_str());
+			// SOMA projectedUV names its side set DiffuseSide / NMapSide / SpecularSide.
+			if(pTexChild==NULL && sLowType=="projecteduv" &&
+			   (pUsedTexture->mType == eMaterialTexture_Diffuse ||
+			    pUsedTexture->mType == eMaterialTexture_NMap ||
+			    pUsedTexture->mType == eMaterialTexture_Specular))
+			{
+				pTexChild = pTexRoot->FirstChildElement((sTextureType + "Side").c_str());
+			}
 			if(pTexChild==NULL){
 				continue;
 			}
@@ -317,6 +335,10 @@ namespace hpl {
 
 			if(sFile=="") continue;
 
+			// SOMA materials sometimes keep the author's absolute path
+			// ("D:/work/.../redist/textures/x.dds"); make it resource relative.
+			sFile = HpmNormalizeResourcePath(sFile);
+
 			if(cString::GetFilePath(sFile).length() <= 1)
 			{
 				sFile = cString::SetFilePath(sFile, cString::To8Char(cString::GetFilePathW(asPath)));
@@ -329,6 +351,8 @@ namespace hpl {
 			// lighting, so their diffuse must be sRGB-decoded to linear like any
 			// other albedo.
 			const bool bSRGB = (pUsedTexture->mType == eMaterialTexture_Diffuse)
+							|| (pUsedTexture->mType == eMaterialTexture_DiffuseTop)
+							|| (pUsedTexture->mType == eMaterialTexture_DiffuseBottom)
 							|| (pUsedTexture->mType == eMaterialTexture_Illumination);
 
 			if(animMode != eTextureAnimMode_None)
@@ -371,7 +395,10 @@ namespace hpl {
 
 
 			// Wrap is per-material in the new model; record the last texture entry's wrap.
-			pMat->setTextureWrap(wrap);
+			// Detail layers tile (Wrap="Repeat") over clamped bases, so they do not vote.
+			if(pUsedTexture->mType != eMaterialTexture_DetailDiffuse &&
+			   pUsedTexture->mType != eMaterialTexture_DetailNMap)
+				pMat->setTextureWrap(wrap);
 
 			// Manager-loaded materials adopt the freshly-created texture reference
 			// (mbAutoDestroyTextures stays true), so SetImage takes ownership.
@@ -402,6 +429,15 @@ namespace hpl {
 		if(pUserVarsRoot) userVars.LoadVariables(pUserVarsRoot);
 
 		pMatType->LoadVariables(pMat, &userVars);
+
+		if(sLowType=="projecteduv")
+		{
+			if(MaterialDiffuseSolid* pSolid = std::get_if<MaterialDiffuseSolid>(&pMat->Data()))
+			{
+				pSolid->m_projectedUV = true;
+				pMat->IncreaseGeneration();
+			}
+		}
 
 
 		///////////////////////////
@@ -436,6 +472,14 @@ namespace hpl {
 			case eMaterialTexture_CubeMap: return "CubeMap";
 			case eMaterialTexture_DissolveAlpha: return "DissolveAlpha";
 			case eMaterialTexture_CubeMapAlpha: return "CubeMapAlpha";
+			case eMaterialTexture_DetailDiffuse: return "DetailDiffuse";
+			case eMaterialTexture_DetailNMap: return "DetailNMap";
+			case eMaterialTexture_DiffuseTop: return "DiffuseTop";
+			case eMaterialTexture_DiffuseBottom: return "DiffuseBottom";
+			case eMaterialTexture_NMapTop: return "NMapTop";
+			case eMaterialTexture_NMapBottom: return "NMapBottom";
+			case eMaterialTexture_SpecularTop: return "SpecularTop";
+			case eMaterialTexture_SpecularBottom: return "SpecularBottom";
 		}
 
 		return "";

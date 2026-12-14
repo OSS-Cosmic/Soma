@@ -59,12 +59,40 @@ namespace hpl {
 		SharedResourceHandle<Image> m_dissolveAlpha;
 		SharedResourceHandle<Image> m_cubeMap;
 		SharedResourceHandle<Image> m_cubeMapAlpha;
+		SharedResourceHandle<Image> m_detailDiffuse;
+		SharedResourceHandle<Image> m_detailNMap;
+		// SOMA projectedUV (triplanar) top / bottom sets; Side reuses the
+		// diffuse / nmap / specular handles above.
+		SharedResourceHandle<Image> m_diffuseTop;
+		SharedResourceHandle<Image> m_diffuseBottom;
+		SharedResourceHandle<Image> m_nmapTop;
+		SharedResourceHandle<Image> m_nmapBottom;
+		SharedResourceHandle<Image> m_specularTop;
+		SharedResourceHandle<Image> m_specularBottom;
 
 		float m_heightMapScale = 0.05f;
 		float m_heightMapBias = 0.0f;
 		float m_frenselBias = 0.2f;
 		float m_frenselPow = 8.0f;
 		bool m_alphaDissolveFilter = false;
+
+		// SOMA detail layer + emissive scale (SpecificVariables).
+		float m_detailUvMulX = 4.0f;
+		float m_detailUvMulY = 4.0f;
+		float m_detailWeightDiffuse = 1.0f;
+		float m_detailWeightSpecular = 1.0f;
+		float m_detailWeightNormal = 1.0f;
+		float m_detailFadeStart = 5.0f;
+		float m_detailFadeEnd = 10.0f;
+		float m_illuminationBrightness = 1.0f;
+
+		// SOMA projectedUV. Set by cMaterialManager for Type="projectedUV".
+		bool m_projectedUV = false;
+		float m_projScaleSide = 1.0f;   // meters per texture tile
+		float m_projScaleTop = 1.0f;
+		float m_projScaleBottom = 1.0f;
+		float m_projBlendSmoothness = 0.5f;
+		float m_projNormalMapBlendImpact = 0.0f;
 	};
 
 	struct MaterialTranslucent final {
@@ -89,6 +117,14 @@ namespace hpl {
 		float m_frenselPow = 8.0f;
 		float m_rimLightMul = 0.0f;
 		float m_rimLightPow = 8.0f;
+
+		// SOMA (HPL3) translucent extras.
+		bool m_softParticle = false;            // SoftParticleActive
+		float m_softThickness = 1.0f;           // SoftPartThickness (meters)
+		float m_softAlphaThickness = 0.0f;      // SoftPartAlphaBasedThickness (meters)
+		float m_softDepthBias = 0.0f;           // SoftPartDepthBias (meters)
+		bool m_angleFade = false;               // AngleFadeActive
+		float m_fogWeight = 1.0f;               // FogWeight
 	};
 
 	struct MaterialWater final {
@@ -106,10 +142,29 @@ namespace hpl {
 		float m_waveSpeed = 1.0f;
 		float m_waveAmplitude = 1.0f;
 		float m_waveFreq = 1.0f;
+		// SOMA water_surface: shallow-water fade (transparency =
+		// pow(saturate(depthDiff / Mul), Pow); Mul <= 0 disables) and the
+		// vertex waves of water_surface_vtx.
+		float m_fadeWhenShallowMul = 0.0f;
+		float m_fadeWhenShallowPow = 1.0f;
+		bool m_hasVertexWaves = false;
+		float m_vertexWaveSpeed = 1.0f;
+		float m_vertexWaveAmplitude = 0.05f;
+		float m_vertexWaveFreq = 3.0f;
 	};
 
 	struct MaterialDecal final {
 		SharedResourceHandle<Image> m_diffuse;
+		// SOMA deferred_gbuffer_decal: Alpha decals also write the normal and
+		// specular G-buffer; DetailDiffuse multiplies the diffuse by detail*2.
+		SharedResourceHandle<Image> m_nmap;
+		SharedResourceHandle<Image> m_specular;
+		SharedResourceHandle<Image> m_detailDiffuse;
+		float m_detailUvMulX = 4.0f;
+		float m_detailUvMulY = 4.0f;
+		float m_detailWeight = 1.0f;
+		float m_detailFadeStart = 5.0f;
+		float m_detailFadeEnd = 10.0f;
 	};
 
 	enum class MaterialID : uint8_t {

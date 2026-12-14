@@ -1,46 +1,37 @@
-# Amnesia: The Dark Descent — Redux
-
-[![ModDB](https://button.moddb.com/popularity/medium/mods/59751.png)](https://www.moddb.com/mods/amnesia-redux)
-
-[![Itch.io](https://img.shields.io/badge/Itch-%23FF0B34.svg?style=for-the-badge&logo=Itch.io&logoColor=white)](https://mpollind.itch.io/amnesia-the-dark-descent-redux)
-
-
+# SOMA — Redux
 
 ![Preview](./images/preview.png?raw=true)
 
-A rework of Frictional Games' HPL2 engine. The fixed-function OpenGL renderer has been replaced with a
-Vulkan render-interface layer, the shaders are written in [Slang](https://shader-slang.org/), and the
-lighting path is being moved onto a hybrid rasterization + ray-tracing renderer with surfel-based global
-illumination.
+A port of the reworked HPL2 engine from the Amnesia: The Dark Descent Redux project to Frictional Games'
+*SOMA*. The fixed-function OpenGL renderer has been replaced with a Vulkan render-interface layer, the
+shaders are written in [Slang](https://shader-slang.org/), and the lighting path is being moved onto a
+hybrid rasterization + ray-tracing renderer with surfel-based global illumination.
 
-Work in progress. It is playable end to end, but expect rendering artifacts and broken functionality.
+Work in progress. Loading SOMA maps is still being brought up, so expect missing content, rendering
+artifacts, and broken functionality. SOMA's game scripts (HPL3 `.hps`) are not supported.
 
 ## You need the retail game
 
-This repository contains **engine, game, and tool code only**. It ships no retail game data. To play, you must
-own a matching copy of the game you are building — *Amnesia: The Dark Descent* (Steam, GOG, or the Frictional
-store) for TDD, or *Amnesia: A Machine for Pigs* for AMFP. The maps, entities, sounds, scripts, configs, and
-other retail files all come from your install.
+This repository contains **engine, game, and tool code only**. It ships no retail game data. To run it you
+must own a copy of *SOMA* (GOG or Steam); the maps, entities, sounds, configs, and other retail files all
+come from your install.
 
-The itch.io and GitHub Release downloads carry the same restriction: rebuilt executables, compiled shaders, and
-repository-owned overlays only; nothing from either retail game. Frictional's engine source is GPL; its game
+Any release downloads carry the same restriction: rebuilt executables, compiled shaders, and
+repository-owned overlays only; nothing from the retail game. Frictional's engine source is GPL; its game
 assets are not.
 
 ## Getting a build
 
-- **itch.io** — [mpollind.itch.io/amnesia-the-dark-descent-redux](https://mpollind.itch.io/amnesia-the-dark-descent-redux),
-  channels `windows` and `linux`.
-- **GitHub Releases** — the same archives, attached to each tagged prerelease.
+- **GitHub Releases** — prebuilt archives attached to each tagged prerelease.
 - **From source** — see [Building](#building).
 
-For TDD, copy the contents of the download into your Amnesia install directory and run `Amnesia` / `Amnesia.exe`
-from there, so the executable finds the game's data files. AMFP uses the separate build and deployment contract
-below.
+Stage the build next to your SOMA game data with `deploy.sh` / `deploy.ps1` (see [Running](#running)) and
+launch `Soma` / `Soma.exe` from the staged directory.
 
 ## Renderer
 
 - Vulkan-only render interface (`HPL2/core/include/graphics/RI*.h`) — no OpenGL, no fixed-function path.
-- Slang shaders under `amnesia/slang/`, compiled to SPIR-V at build time by a pinned `slangc` that the build
+- Slang shaders under `soma/slang/`, compiled to SPIR-V at build time by a pinned `slangc` that the build
   downloads for you.
 - Hybrid renderer (`HPL2/core/include/graphics/HybridRenderer.h`): visibility buffer, deferred and forward
   passes, plus the surfel-GI chain (prepare / update / ray-trace / integrate / generate) driving indirect
@@ -66,8 +57,8 @@ below.
 ### Getting Started
 
 ```
-git clone --recurse-submodules git@github.com:flying-swallow/Redux-AmnesiaTheDarkDescent.git
-cd Redux-AmnesiaTheDarkDescent
+git clone --recurse-submodules <repository-url> Soma
+cd Soma
 ```
 
 Dependencies are git submodules under `HPL2/extern/` — clone recursively, or run
@@ -84,8 +75,8 @@ Or build inside the Ubuntu 24.04 container defined by the repo-root [`Dockerfile
 premake5 and every dev package the build needs, so nothing has to be installed on the host:
 
 ```
-docker build -t amnesia-build .
-docker run --rm -v "$PWD:$PWD" -w "$PWD" amnesia-build \
+docker build -t soma-build .
+docker run --rm -v "$PWD:$PWD" -w "$PWD" soma-build \
     bash -c 'premake5 gmake2 && make -C build-premake config=release -j"$(nproc)"'
 ```
 
@@ -101,7 +92,7 @@ after `--` to `premake5 gmake2`. Tests are skipped by default in wrapper builds.
 
 ```
 premake5 vs2026
-msbuild build-premake\Amnesia.sln /p:Configuration=Release /p:Platform=x64 /m
+msbuild build-premake\Soma.sln /p:Configuration=Release /p:Platform=x64 /m
 ```
 
 Or use the wrapper, which locates MSBuild via `vswhere` so any PowerShell works:
@@ -115,54 +106,9 @@ CI generates with `vs2022` instead; `premake5.lua` pins no `_ACTION`, so both pr
 
 ### Output
 
-Everything lands in `build-premake/amnesia/<Debug|Release>/`: `Amnesia`, the four editors (`LevelEditor`,
+Everything lands in `build-premake/soma/<Debug|Release>/`: `Soma`, the four editors (`LevelEditor`,
 `ModelEditor`, `MaterialEditor`, `ParticleEditor`), `MshConverter`, the `compiled_shaders/` directory, and on
 Linux the colocated SDL2/OpenAL shared libraries under `libs/` (found via an `$ORIGIN/libs` rpath).
-
-### AMFP build and deployment
-
-Amnesia: A Machine for Pigs (AMFP) is a separate product context. Select it when generating the build with
-`--product=amfp`; the AMFP executable is `AmnesiaAMFP` (or `AmnesiaAMFP.exe` on Windows), and its isolated
-runtime directory is `build-premake/amfp/<Debug|Release>/`. The normal TDD runtime remains
-`build-premake/amnesia/<Debug|Release>/` with the `Amnesia` executable.
-
-Wrapper examples:
-
-```
-./build-linux-docker.sh release -- --product=amfp
-./build-linux.sh release -- --product=amfp
-```
-
-```powershell
-.\build-windows.ps1 release --product=amfp
-```
-
-The equivalent direct generation commands are `premake5 gmake2 --product=amfp` on Linux and
-`premake5 vs2026 --product=amfp` on Windows, followed by the ordinary make or MSBuild command. Product
-selection does not supply retail files; an AMFP run still needs matching installed AMFP data.
-
-For deployment, select the AMFP runtime explicitly with `--product amfp`, and provide the matching installed
-game directory. The script defaults then resolve to `build-premake/amfp` and `amfp/resources`:
-
-```
-./deploy.sh --product amfp --overlay /path/to/amfp-overlay \
-    --game-dir "/path/to/Amnesia - A Machine for Pigs"
-```
-
-```powershell
-.\deploy.ps1 -Product amfp -Overlay C:\path\to\amfp-overlay `
-    -GameDir "C:\Games\Amnesia - A Machine for Pigs"
-```
-
-The output must contain the AMFP retail data plus the selected overlay, with `AmnesiaAMFP` launched from that
-directory. If no `amfp/resources` overlay exists, use `--resources none` (and optionally omit `--overlay`); the
-repository does not provide AMFP retail data, does not currently commit an `amfp/resources` overlay, and does
-not claim a validated AMFP runtime package. Any overlay used must be supplied for the deployment. The generic
-deployment wrappers default to the TDD output `build-premake/amnesia` and overlay `amnesia/resources`, so the
-TDD flow remains unchanged.
-
-The TDD deployment flow is unchanged: use `deploy.sh` / `deploy.ps1` with their existing defaults or explicit
-TDD `--game-dir`, `build-premake/amnesia/<Config>/`, and `amnesia/resources` overlay, then launch `Amnesia`.
 
 ### Options
 
@@ -191,19 +137,21 @@ holding the game's `config/`, `entities/`, `maps/`, `core/`, and so on. Two ways
 
 - Stage your install's assets and the Redux resources next to the build output:
   ```
-  ./deploy.sh --game-dir "$HOME/.steam/steam/steamapps/common/Amnesia The Dark Descent"
+  ./deploy.sh --game-dir "$HOME/GOG Games/SOMA/game"
   ```
+  `--game-dir` is the SOMA data directory (the one holding `resources.cfg`); it falls back to
+  `$SOMA_GAME_DIRECTORY`, then `$HOME/GOG Games/SOMA/game`.
   On Windows, use the native PowerShell wrapper:
   ```powershell
-  .\deploy.ps1 -GameDir "C:\Program Files (x86)\Steam\steamapps\common\Amnesia The Dark Descent"
+  .\deploy.ps1 -GameDir "C:\GOG Games\SOMA\game"
   ```
-  This copies everything except the original binaries, DLLs, and archives into
-  `build-premake/amnesia/<Config>/`, then adds `amnesia/resources` (`--resources copy`,
+  This copies everything except the original binaries, bundled libraries, DLLs, and archives into
+  `build-premake/soma/<Config>/`, then adds `soma/resources` (`--resources copy`,
   applied by the engine at load) or bakes its deltas in (`--resources merge`).
 - Or copy the build output into your install directory and launch it from there.
 
 On Windows the generated projects set the debugger working directory to `$(ATDD_DIR)`, so set that environment
-variable to your install and F5 works directly.
+variable to your SOMA game data directory and F5 works directly.
 
 [BUILD.md](BUILD.md) has more detail on the wrappers, the option table, and the shader tooling.
 

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Stage a runnable game directory next to the built executable.
 #
-# Copies the selected game's installed assets into the product-specific
-# build-premake/<product>/<Config>/ directory and brings in the matching Redux
+# Copies the installed SOMA assets into build-premake/soma/<Config>/ and brings in the matching Redux
 # overlay (.map_delta / .ent_delta patches plus Redux-only assets) in one of
 # two ways:
 #
@@ -14,25 +13,19 @@
 #          without delta support.
 #
 # Examples:
-#   ./deploy.sh --game-dir "$HOME/.steam/steam/steamapps/common/Amnesia The Dark Descent"
-#   ./deploy.sh --product amfp --game-dir "/path/to/Amnesia A Machine for Pigs"
+#   ./deploy.sh --game-dir "$HOME/GOG Games/SOMA/game"
 #   ./deploy.sh --resources merge
-#   ./deploy.sh --product amfp --game-dir "/path/to/Amnesia A Machine for Pigs" --resources copy
 #   ./deploy.sh --config debug --no-game-assets     # refresh the Redux resources only
 #
 # Options:
-#   --product <name>         amnesia (default) or amfp; --mode is an alias
-#   --game-dir <path>        Installed game. TDD falls back to
-#                            $AMNESIA_GAME_DIRECTORY and the default Steam path;
-#                            AMFP requires this or $AMFP_GAME_DIRECTORY
-#                            (also $AMFP_GAME_DIR)
+#   --game-dir <path>        Installed SOMA game data dir (the one holding
+#                            resources.cfg). Falls back to $SOMA_GAME_DIRECTORY
+#                            and then "$HOME/GOG Games/SOMA/game"
 #   --config <c>             release | debug | all (default: all that exist)
-#   --resources <mode>       copy | merge | none. Default: merge for AMFP (its
-#                            maps are edited in place, and the editors do not
-#                            apply deltas), copy for TDD
+#   --resources <mode>       copy | merge | none (default copy)
 #   --no-game-assets         Skip copying the game install
-#   --output <dir>           Parent of the <Config> dirs (default is product-specific)
-#   --overlay <dir>          Redux resources to deploy (default is product-specific)
+#   --output <dir>           Parent of the <Config> dirs (default build-premake/soma)
+#   --overlay <dir>          Redux resources to deploy (default soma/resources)
 #
 # Files the Redux step placed are listed in <Config>/.redux_overlay_manifest.
 # A listed file that the current run no longer places is removed, so deleted
@@ -41,9 +34,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EDITOR_RESOURCES="$ROOT/HPL2/tools/resources"
-# AMFP editor class definitions (scripts/gen_amfp_editor_types.py), layered
-# over the shared TDD set for the AMFP product only.
-EDITOR_RESOURCES_AMFP="$ROOT/HPL2/tools/resources_amfp"
 MAPDELTA="$ROOT/scripts/mapdelta.py"
 MANIFEST_NAME=".redux_overlay_manifest"
 BACKUP_SUFFIX=".mapdelta-orig"
@@ -52,13 +42,11 @@ GAME_DIR=""
 CONFIG="all"
 RESOURCES=""
 GAME_ASSETS=1
-PRODUCT="amnesia"
+PRODUCT="soma"
 OUTPUT=""
 OVERLAY=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --product|--mode)    PRODUCT="${2:-}"; shift 2 ;;
-        --product=*|--mode=*) PRODUCT="${1#*=}"; shift ;;
         --game-dir)        GAME_DIR="${2:-}"; shift 2 ;;
         --game-dir=*)      GAME_DIR="${1#--game-dir=}"; shift ;;
         --config)          CONFIG="${2:-}"; shift 2 ;;
@@ -70,16 +58,10 @@ while [[ $# -gt 0 ]]; do
         --output=*)        OUTPUT="${1#--output=}"; shift ;;
         --overlay)         OVERLAY="${2:-}"; shift 2 ;;
         --overlay=*)       OVERLAY="${1#--overlay=}"; shift ;;
-        -h|--help)         sed -n '2,32p' "$0"; exit 0 ;;
+        -h|--help)         sed -n '2,27p' "$0"; exit 0 ;;
         *) echo "error: unknown argument '$1'" >&2; exit 1 ;;
     esac
 done
-
-case "$(printf "%s" "$PRODUCT" | tr "[:upper:]" "[:lower:]")" in
-    amnesia|tdd) PRODUCT="amnesia" ;;
-    amfp)        PRODUCT="amfp" ;;
-    *) echo "error: --product must be amnesia or amfp" >&2; exit 1 ;;
-esac
 
 if [[ -z "$OUTPUT" ]]; then
     OUTPUT="$ROOT/build-premake/$PRODUCT"
@@ -94,38 +76,24 @@ case "$CONFIG" in
     debug)   CONFIGS=(Debug) ;;
     *) echo "error: --config must be release, debug or all" >&2; exit 1 ;;
 esac
-if [[ -z "$RESOURCES" ]]; then
-    [[ "$PRODUCT" == "amfp" ]] && RESOURCES="merge" || RESOURCES="copy"
-fi
+RESOURCES="${RESOURCES:-copy}"
 case "$RESOURCES" in
     copy|merge|none) ;;
     *) echo "error: --resources must be copy, merge or none" >&2; exit 1 ;;
 esac
 
 if [[ ! -d "$OVERLAY" ]]; then
-    if [[ "$PRODUCT" != "amfp" || "$RESOURCES" != "none" ]]; then
-        echo "error: overlay dir not found: $OVERLAY (for AMFP, use --resources none when no overlay is available)" >&2
+    if [[ "$RESOURCES" != "none" ]]; then
+        echo "error: overlay dir not found: $OVERLAY (use --resources none when no overlay is available)" >&2
         exit 1
     fi
     OVERLAY=""
 fi
 
 if [[ "$GAME_ASSETS" == 1 ]]; then
-    if [[ "$PRODUCT" == "amfp" ]]; then
-        GAME_DIR="${GAME_DIR:-${AMFP_GAME_DIRECTORY:-${AMFP_GAME_DIR:-}}}"
-        if [[ -z "$GAME_DIR" ]]; then
-            echo "error: AMFP game dir is required (pass --game-dir or set AMFP_GAME_DIRECTORY/AMFP_GAME_DIR); the TDD Steam install is never used" >&2
-            exit 1
-        fi
-    else
-        GAME_DIR="${GAME_DIR:-${AMNESIA_GAME_DIRECTORY:-$HOME/.local/share/Steam/steamapps/common/Amnesia The Dark Descent}}"
-    fi
+    GAME_DIR="${GAME_DIR:-${SOMA_GAME_DIRECTORY:-$HOME/GOG Games/SOMA/game}}"
     if [[ ! -d "$GAME_DIR" ]]; then
-        if [[ "$PRODUCT" == "amfp" ]]; then
-            echo "error: AMFP game dir not found: $GAME_DIR (pass --game-dir or set AMFP_GAME_DIRECTORY/AMFP_GAME_DIR)" >&2
-        else
-            echo "error: game dir not found: $GAME_DIR (pass --game-dir or set AMNESIA_GAME_DIRECTORY)" >&2
-        fi
+        echo "error: game dir not found: $GAME_DIR (pass --game-dir or set SOMA_GAME_DIRECTORY)" >&2
         exit 1
     fi
     GAME_DIR="$(realpath "$GAME_DIR")"
@@ -150,12 +118,15 @@ is_safe_destination() {
     [[ "$candidate" == "$base"/* ]]
 }
 
-# Retail binaries and bulky archives stay behind: top-level names beginning
-# with "Amnesia", plus .rar, .pdf, .dll and .exe files.
+# Retail binaries, bundled libraries and bulky archives stay behind:
+# Soma.bin.*/ModLauncher.bin.*, lib64/, the GOG metadata, plus .rar, .pdf,
+# .dll and .exe files.
 copy_game_assets() {
     local dest="$1"
     (cd "$GAME_DIR" && find . -type f \
-        ! -path './Amnesia*' ! -name '*.rar' ! -name '*.pdf' ! -name '*.dll' ! -name '*.exe' \
+        ! -path './Soma.bin.*' ! -path './ModLauncher.bin.*' ! -path './lib64/*' \
+        ! -path './goggame-*' ! -path './__game/*' \
+        ! -name '*.rar' ! -name '*.pdf' ! -name '*.dll' ! -name '*.exe' \
         -print0) |
     while IFS= read -r -d '' rel; do
         mkdir -p "$dest/$(dirname "$rel")"
@@ -246,9 +217,6 @@ for cfg in "${CONFIGS[@]}"; do
     if [[ -d "$EDITOR_RESOURCES" ]]; then
         echo "==> Deploying editor resources to $dest"
         cp -R "$EDITOR_RESOURCES/." "$dest/"
-        if [[ "$PRODUCT" == "amfp" && -d "$EDITOR_RESOURCES_AMFP" ]]; then
-            cp -R "$EDITOR_RESOURCES_AMFP/." "$dest/"
-        fi
     fi
     if [[ -n "$OVERLAY" ]]; then
         echo "==> $PRODUCT resources ($RESOURCES) -> $dest"

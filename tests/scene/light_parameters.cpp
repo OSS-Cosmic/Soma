@@ -126,6 +126,32 @@ UTEST(PromoteLegacyLightParameters, MirrorsTheRetailRadius) {
   ASSERT_TRUE(NearlyEqual(5.0f, promoted.mfFlickerOffIntensity));
 }
 
+UTEST(PromoteLegacyLightParameters, BrightnessScalesBothEndsOfTheLevel) {
+  // SOMA lights author a Brightness beside the radius. It scales the on and
+  // the flicker-off intensity, and the reach follows the scaled intensity.
+  cLegacyLightInput input;
+  input.mbHasRadius = true;
+  input.mfRadius = 3.0f;
+  input.mbHasFlickerOffRadius = true;
+  input.mfFlickerOffRadius = 1.0f;
+  input.mfBrightness = 0.5f;
+
+  const cRayTracedLightParameters promoted =
+      PromoteLegacyLightParameters(ResolveLegacyLightParameters(input), 1.0f, 1.0f, 1.0f);
+  ASSERT_TRUE(NearlyEqual(1.5f, promoted.mfIntensity));
+  ASSERT_TRUE(NearlyEqual(0.5f, promoted.mfFlickerOffIntensity));
+  ASSERT_TRUE(NearlyEqual(DeriveLightReach(1.5f, 1.0f, 1.0f, 1.0f), promoted.mfRadius));
+}
+
+UTEST(LegacyLightParameters, BadBrightnessIsSanitised) {
+  cLegacyLightInput input;
+  input.mfBrightness = -2.0f;
+  ASSERT_TRUE(NearlyEqual(0.0f, ResolveLegacyLightParameters(input).mfBrightness));
+  input.mfBrightness = std::numeric_limits<float>::quiet_NaN();
+  ASSERT_TRUE(NearlyEqual(1.0f, ResolveLegacyLightParameters(input).mfBrightness));
+  ASSERT_TRUE(NearlyEqual(1.0f, ResolveLegacyLightParameters(cLegacyLightInput()).mfBrightness));
+}
+
 UTEST(DeriveLightReach, RoundTripsThroughItsInverse) {
   const float reach = DeriveLightReach(2.5f, 0.8f, 0.75f, 0.5f);
   const float intensity = DeriveLightIntensityForReach(reach, 0.8f, 0.75f, 0.5f);

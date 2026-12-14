@@ -1,4 +1,4 @@
-#include "../../amnesia/slang/LightChange.h"
+#include "../../soma/slang/LightChange.h"
 #include "utest.h"
 
 #include <cstdint>

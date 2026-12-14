@@ -16,7 +16,8 @@ struct TemporalReactiveMaskParams {
   float changeEpsilon = 1.0e-4f;
 };
 
-// Standard's scene color is display-linear radiance divided by sceneExposure.
+// Standard's unlit colours reach the scene as linear colour divided by
+// sceneExposure (kSceneRadianceUnit).
 // Its generic color-difference mask should affect FSR accumulation without
 // independently removing detail protection across additive halos. Other
 // renderer/provider combinations retain the shared defaults. Invalid exposure

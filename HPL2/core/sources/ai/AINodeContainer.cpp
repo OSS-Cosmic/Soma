@@ -521,11 +521,7 @@ namespace hpl {
 		if(pPhysicsWorld==NULL) return true;
 
 		
-#ifdef AMFP
-		if(alRayNum<0 || alRayNum>9) alRayNum =5;
-#else
 		if(alRayNum<0 || alRayNum>5) alRayNum =5;
-#endif
 		
 		/////////////////////////////
 		//Calculate the right vector
@@ -538,11 +534,7 @@ namespace hpl {
 		const cVector3f vEndCenter  = mbNodeIsAtCenter ? avEnd : avEnd + cVector3f(0,mvSize.y/2,0);
 		
 		//Get the half with and height. Make them a little smaller so that player can slide over funk on floor.
-#ifdef AMFP
-		const float fHalfWidth = mvSize.x * 0.55f;
-#else
 		const float fHalfWidth = mvSize.x * 0.4f;
-#endif
 		const float fHalfHeight = mvSize.y * 0.4f;
 		
 		//Setup ray callback

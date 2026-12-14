@@ -1,4 +1,4 @@
-# Ubuntu 24.04 build environment for Amnesia64.
+# Ubuntu 24.04 build environment for Soma.
 #
 # Provides every system dev library the in-tree builds of SDL2, openal-soft,
 # and the HPL2 engine pull in via #include. The Linux CI workflow
@@ -12,9 +12,8 @@
 # premake build inside the container so build outputs land back on the host.
 #
 # Ships premake5 (drives the gmake2 build) and python3 for the FSR 3.1 SDK
-# shader-compiler wrapper / SPIR-V validation scripts, the
-# scripts/hpl2_amnesia_patch.py source patch, and the stdlib-only Python test
-# suite the build runs. These are in addition to the system dev libraries the
+# shader-compiler wrapper / SPIR-V validation scripts and the stdlib-only
+# Python test suite the build runs. These are in addition to the system dev libraries the
 # in-tree SDL2/openal-soft/HPL2 builds need. cmake is still required: SDL2 and
 # openal-soft are built via their own CMake as premake "Makefile" projects
 # (premake/external.lua).

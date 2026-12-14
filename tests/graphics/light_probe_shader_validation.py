@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-SHADERS = ROOT / "amnesia/slang"
+SHADERS = ROOT / "soma/slang"
 
 
 class LightProbeShaderValidation(unittest.TestCase):
@@ -22,7 +22,7 @@ class LightProbeShaderValidation(unittest.TestCase):
         cls.temp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.temp.cleanup)
         cls.outputs = {}
-        for product in ("tdd", "amfp"):
+        for product in ("soma",):
             for shader in (
                 "Probe/LightProbePass.cs",
                 "Probe/TranslucentLightProbe.cs",
@@ -36,8 +36,6 @@ class LightProbeShaderValidation(unittest.TestCase):
                     "-matrix-layout-column-major", "-fvk-use-scalar-layout",
                     "-I", str(SHADERS), "-o", str(output),
                 ]
-                if product == "amfp":
-                    command.append("-DAMFP")
                 result = subprocess.run(command, capture_output=True, text=True)
                 if result.returncode:
                     raise AssertionError(f"{product} {shader}:\n{result.stderr}")
@@ -96,7 +94,7 @@ class LightProbeShaderValidation(unittest.TestCase):
                     })
 
     def test_fragment_result_binding_and_push_layout(self):
-        for product in ("tdd", "amfp"):
+        for product in ("soma",):
             with self.subTest(product=product):
                 text = self.disassemble(self.outputs[product, "Translucent/Translucent.frag"])
                 self.assert_offsets(text, "TranslucentPushConstants", {

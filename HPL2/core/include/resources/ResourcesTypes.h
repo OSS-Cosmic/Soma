@@ -35,6 +35,9 @@ namespace hpl {
 	const int klFileSearchDefaultPriority = 0;
 	/** Priority for a selected custom story, so it can override shipped files. */
 	const int klFileSearchCustomStoryPriority = 1;
+	/** Priority for the editors' own editor/ directory, so its cfgs and gui
+	 *  shadow game data of the same name (SOMA ships config/EntityTypes.cfg). */
+	const int klFileSearchEditorPriority = 2;
 
 	//change to own file type?
 	typedef FILE tFile;

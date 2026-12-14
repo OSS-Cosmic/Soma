@@ -126,7 +126,7 @@ const static char *DefaultDeviceExtension[] = {
     /************************************************************************/
     // SV_Barycentrics support — VBufferRaster's psMain reads barycentric
     // coords directly off the fragment input to pack into the visibility
-    // buffer (see amnesia/slang/VBuffer/VBufferRaster.3d.slang).
+    // buffer (see soma/slang/VBuffer/VBufferRaster.3d.slang).
     /************************************************************************/
     VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME,
     /************************************************************************/

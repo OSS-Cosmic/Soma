@@ -1,15 +1,7 @@
 -- HPL2 engine -- static library.
 local CORE = ROOT .. "/HPL2/core"
 
--- The engine is built once per product. AMFP behaviour that differs from TDD
--- sits behind #ifdef AMFP, so each product gets its own project (and thus its
--- own objdir): flipping a define on a shared objdir would not rebuild anything.
--- link_engine() picks the matching library and define for the consumer.
---
--- opts.defines      extra defines (e.g. AMFP)
--- opts.angelscript  "AngelScript" or "AngelScript_AMFP": which AngelScript the
---                   engine compiles against. AMFP also swaps the TDD script
---                   string add-on for AMFP's std::string + array add-ons.
+-- opts.defines      extra defines
 local function hpl2_engine_project(name, opts)
 project(name)
     kind "StaticLib"
@@ -17,10 +9,10 @@ project(name)
     set_output("static")
     opts = opts or {}
     if opts.defines then defines(opts.defines) end
-    local amfp_script = opts.angelscript == "AngelScript_AMFP"
     config_stamp(name, {
         table.concat(opts.defines or {}, ","),
-        amfp_script and ANGELSCRIPT_AMFP_INCLUDE or ANGELSCRIPT_INCLUDE,
+        ANGELSCRIPT_INCLUDE,
+        ANGELSCRIPT_ADDON_INCLUDE,
     })
     -- USE_OALWRAPPER only selects the legacy OALWrapper/-prefixed header path in
     -- LowLevelSoundOpenAL.cpp and OpenALSound{Data,Channel}.h (it gates no backend
@@ -61,11 +53,7 @@ project(name)
         "ThreadSDL.cpp", "MutexSDL.cpp", "VertexBuffer.cpp",
     }
     for _, p in ipairs(impl_patterns) do table.insert(patterns, IMPL .. p) end
-    -- AngelScript add-ons are written against one AngelScript version, so each
-    -- engine build compiles only the set matching the AngelScript it links.
-    local script_addons = amfp_script
-        and { "scripthelper.cpp", "scriptarray.cpp", "scriptstdstring.cpp", "scriptstdstring_utils.cpp", "scriptbuilder.cpp" }
-        or  { "scripthelper.cpp", "scriptstring.cpp", "scriptstring_utils.cpp", "scriptbuilder.cpp" }
+    local script_addons = { "scripthelper.cpp", "scriptstring.cpp", "scriptstring_utils.cpp", "scriptbuilder.cpp", "ScriptTString.cpp", "ScriptRegistrar.cpp", "ScriptMathTypes.cpp" }
     for _, p in ipairs(script_addons) do table.insert(patterns, IMPL .. p) end
     table.insert(patterns, CORE .. "/sources/platform/sdl2/*.cpp")
     local file_list = glob(patterns)
@@ -105,11 +93,12 @@ project(name)
     -- Include directories. premake does not propagate dependency includes, so
     -- everything HPL2's sources #include must be listed explicitly.
     includedirs {
-        amfp_script and ANGELSCRIPT_AMFP_INCLUDE or ANGELSCRIPT_INCLUDE,
+        ANGELSCRIPT_INCLUDE,
+        ANGELSCRIPT_ADDON_INCLUDE,
         CORE .. "/include",
         ROOT .. "/HPL2/include",            -- BuildID_HPL2_0.h
-        ROOT .. "/amnesia/glsl",
-        ROOT .. "/amnesia/slang",
+        ROOT .. "/soma/glsl",
+        ROOT .. "/soma/slang",
         DEPS_EXTERN .. "/tinyxml2",
         DEPS_EXTERN .. "/rapidjson/include", -- RIProgram's reflection parser
         DEPS_EXTERN .. "/zlib",             -- zlib.h/zconf.h for BinaryBuffer/SerializeClass
@@ -147,7 +136,7 @@ project(name)
     -- macOS is Metal-only: metal-c takes the Vulkan loader's (volk) slot.
     local gpu_loader = (os.target() == "macosx") and "metal-c" or "volk"
     links {
-        "OALWrapper", opts.angelscript or "AngelScript", "Newton", "tinyxml2", "fmt",
+        "OALWrapper", "AngelScript", "Newton", "tinyxml2", "fmt",
         "vorbisfile", "vorbis", "ogg", "freealut",
         "zlib", gpu_loader, "IL", "png", "jpeg",
     }
@@ -177,5 +166,4 @@ project(name)
     filter {}
 end
 
-hpl2_engine_project("HPL2", { angelscript = "AngelScript" })
-hpl2_engine_project("HPL2_AMFP", { defines = { "AMFP" }, angelscript = "AngelScript_AMFP" })
+hpl2_engine_project("HPL2")

@@ -18,9 +18,11 @@
  */
 
 #include "resources/EngineFileLoading.h"
+#include "resources/FileSearcher.h"
 #include "graphics/Image.h"
 
 #include <tinyxml2.h>
+#include <cmath>
 #include "resources/XmlHelper.h"
 #include "resources/Resources.h"
 #include "resources/TextureManager.h"
@@ -227,10 +229,6 @@ namespace hpl {
 			pPS->SetMinFadeDistanceEnd(GetAttributeFloat(apElement, "MinFadeDistanceEnd"));
 			pPS->SetMaxFadeDistanceStart(GetAttributeFloat(apElement, "MaxFadeDistanceStart"));
 			pPS->SetMaxFadeDistanceEnd(GetAttributeFloat(apElement, "MaxFadeDistanceEnd"));
-#ifdef AMFP
-			// TDD maps also carry Active="false", but TDD never honoured it.
-			pPS->SetActive(GetAttributeBool(apElement, "Active", true));
-#endif
 		}
 		
 		kEndWorldEntityLoad(pPS);
@@ -244,6 +242,14 @@ namespace hpl {
 
 		tString sSoundFile = GetAttributeString(apElement, "SoundEntityFile");
 		bool bUseDefault = GetAttributeBool(apElement, "UseDefault");
+
+		// SOMA (HPL3) sounds name FMOD events ("bank/group/event") rather than
+		// .snt files. With no FMOD backend they are skipped quietly.
+		if(cString::GetFileExt(sSoundFile)=="" &&
+			apWorld->GetResources()->GetFileSearcher()->GetFilePath(sSoundFile + ".snt")==_W(""))
+		{
+			return NULL;
+		}
 
 		cSoundEntity *pSound = apWorld->CreateSoundEntity(asNamePrefix+sName,sSoundFile,false);
 		if(pSound==NULL) return NULL;
@@ -383,9 +389,6 @@ namespace hpl {
 
 			pLightBox->SetSize(attr.GetVec3("Size", cVector3f(1,1,1)));
 			pLightBox->SetBlendFunc((eLightBoxBlendFunc)attr.GetInt("BlendFunc", (int)eLightBoxBlendFunc_Add));
-#ifdef AMFP
-			pLightBox->SetBoxLightPrio(attr.GetInt("Priority", 0));
-#endif
 		}
 		//////////////////////////
 		// Spotlightt
@@ -484,6 +487,7 @@ namespace hpl {
 			input.mfRadius = legacyAttr.GetFloat("Radius", 1.0f);
 			input.mbHasFlickerOffRadius = legacyAttr.Has("FlickerOffRadius");
 			input.mfFlickerOffRadius = legacyAttr.GetFloat("FlickerOffRadius", 0.0f);
+			input.mfBrightness = legacyAttr.GetFloat("Brightness", 1.0f);
 			legacy = ResolveLegacyLightParameters(input);
 		}
 
@@ -557,12 +561,6 @@ namespace hpl {
 		if(bShadowsAffectStatic)	lFlags |= eObjectVariabilityFlag_Static;
 		pLight->SetShadowCastersAffected(lFlags);
 
-#ifdef AMFP
-		pLight->SetBrightness(attr.GetFloat("Brightness", 1));
-		pLight->SetFalloff(attr.GetFloat("Falloff", 1));
-		// Inactive lights still render; this stops their flicker/fade logic.
-		pLight->SetActive(attr.GetBool("Active", true));
-#endif
 
 		//////////////////////
 		// Backwards compitabilty:
@@ -593,7 +591,30 @@ namespace hpl {
 			);
  
 
-		kEndWorldEntityLoad(pLight);
+		SetupWorldEntity(pLight, apElement);
+
+		// A directional light may give its Direction outright (converted SOMA
+		// maps do) instead of a Rotation. cLightDirectional shines along -Z of
+		// its world matrix, so -Direction becomes the Z column.
+		if(info.mShape == eLightElementShape_Directional && attr.Has("Direction"))
+		{
+			cVector3f vDir = attr.GetVec3("Direction", cVector3f(0,-1,0));
+			if(vDir.SqrLength() > 1e-12f)
+			{
+				const cVector3f vZ = cMath::Vector3Normalize(vDir * -1.0f);
+				const cVector3f vUpRef = std::fabs(vZ.y) > 0.99f ? cVector3f(1,0,0) : cVector3f(0,1,0);
+				const cVector3f vX = cMath::Vector3Normalize(cMath::Vector3Cross(vUpRef, vZ));
+				const cVector3f vY = cMath::Vector3Cross(vZ, vX);
+
+				cMatrixf mtx = cMatrixf::Identity;
+				mtx.m[0][0] = vX.x; mtx.m[0][1] = vY.x; mtx.m[0][2] = vZ.x;
+				mtx.m[1][0] = vX.y; mtx.m[1][1] = vY.y; mtx.m[1][2] = vZ.y;
+				mtx.m[2][0] = vX.z; mtx.m[2][1] = vY.z; mtx.m[2][2] = vZ.z;
+				mtx.SetTranslation(pLight->GetWorldPosition());
+				pLight->SetMatrix(mtx);
+			}
+		}
+		return pLight;
 	}
 	
 

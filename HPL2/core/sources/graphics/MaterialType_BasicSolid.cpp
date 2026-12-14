@@ -81,6 +81,14 @@ cMaterialType_SolidDiffuse::cMaterialType_SolidDiffuse(cGraphics *apGraphics,
   AddUsedTexture(eMaterialTexture_DissolveAlpha);
   AddUsedTexture(eMaterialTexture_CubeMap);
   AddUsedTexture(eMaterialTexture_CubeMapAlpha);
+  AddUsedTexture(eMaterialTexture_DetailDiffuse);
+  AddUsedTexture(eMaterialTexture_DetailNMap);
+  AddUsedTexture(eMaterialTexture_DiffuseTop);
+  AddUsedTexture(eMaterialTexture_DiffuseBottom);
+  AddUsedTexture(eMaterialTexture_NMapTop);
+  AddUsedTexture(eMaterialTexture_NMapBottom);
+  AddUsedTexture(eMaterialTexture_SpecularTop);
+  AddUsedTexture(eMaterialTexture_SpecularBottom);
 
   AddVarFloat("HeightMapScale", 0.05f, "");
   AddVarFloat("HeightMapBias", 0, "");
@@ -93,6 +101,26 @@ cMaterialType_SolidDiffuse::cMaterialType_SolidDiffuse(cGraphics *apGraphics,
   AddVarBool("AlphaDissolveFilter", false,
              "If alpha values between 0 and 1 should be used and dissolve the "
              "texture. This can be useful for things like hair.");
+  AddVarFloat("IlluminationBrightness", 1.0f,
+              "Multiplier on the illumination map.");
+  AddVarVec2("DetailUvMul", cVector2f(4.0f), "UV scale of the detail textures.");
+  AddVarFloat("DetailWeight_Diffuse", 1.0f, "Detail diffuse strength. 0-1.");
+  AddVarFloat("DetailWeight_Specular", 1.0f, "Detail specular strength. 0-1.");
+  AddVarFloat("DetailWeight_Normal", 1.0f, "Detail normal strength. 0-1.");
+  AddVarFloat("DetailFadeStart", 5.0f,
+              "View distance where the detail layer starts to fade.");
+  AddVarFloat("DetailFadeEnd", 10.0f,
+              "View distance where the detail layer is gone.");
+  AddVarFloat("TextureUVScaleSide", 1.0f,
+              "projectedUV: meters per side texture tile.");
+  AddVarFloat("TextureUVScaleTop", 1.0f,
+              "projectedUV: meters per top texture tile.");
+  AddVarFloat("TextureUVScaleBottom", 1.0f,
+              "projectedUV: meters per bottom texture tile.");
+  AddVarFloat("BlendSmoothness", 0.5f,
+              "projectedUV: softness of the blend between projections. 0-1.");
+  AddVarFloat("NormalMapBlendImpact", 0.0f,
+              "projectedUV: how much the normal map steers the projection blend. 0-1.");
 }
 
 cMaterialType_SolidDiffuse::~cMaterialType_SolidDiffuse() {}
@@ -110,6 +138,24 @@ void cMaterialType_SolidDiffuse::LoadVariables(cMaterial *apMaterial,
   pData->m_frenselPow = apVars->GetVarFloat("FrenselPow", 8.0f);
   pData->m_alphaDissolveFilter =
       apVars->GetVarBool("AlphaDissolveFilter", false);
+  pData->m_illuminationBrightness =
+      apVars->GetVarFloat("IlluminationBrightness", 1.0f);
+  const cVector2f vDetailUvMul =
+      apVars->GetVarVector2f("DetailUvMul", cVector2f(4.0f));
+  pData->m_detailUvMulX = vDetailUvMul.x;
+  pData->m_detailUvMulY = vDetailUvMul.y;
+  pData->m_detailWeightDiffuse = apVars->GetVarFloat("DetailWeight_Diffuse", 1.0f);
+  pData->m_detailWeightSpecular =
+      apVars->GetVarFloat("DetailWeight_Specular", 1.0f);
+  pData->m_detailWeightNormal = apVars->GetVarFloat("DetailWeight_Normal", 1.0f);
+  pData->m_detailFadeStart = apVars->GetVarFloat("DetailFadeStart", 5.0f);
+  pData->m_detailFadeEnd = apVars->GetVarFloat("DetailFadeEnd", 10.0f);
+  pData->m_projScaleSide = apVars->GetVarFloat("TextureUVScaleSide", 1.0f);
+  pData->m_projScaleTop = apVars->GetVarFloat("TextureUVScaleTop", 1.0f);
+  pData->m_projScaleBottom = apVars->GetVarFloat("TextureUVScaleBottom", 1.0f);
+  pData->m_projBlendSmoothness = apVars->GetVarFloat("BlendSmoothness", 0.5f);
+  pData->m_projNormalMapBlendImpact =
+      apVars->GetVarFloat("NormalMapBlendImpact", 0.0f);
 
   // AlphaMode is derived (cMaterial::GetAlphaMode): a bound alpha texture makes
   // a SolidDiffuse material alpha-tested. Textures are bound before LoadVariables.
@@ -128,5 +174,18 @@ void cMaterialType_SolidDiffuse::GetVariableValues(
   apVars->AddVarFloat("FrenselBias", pData->m_frenselBias);
   apVars->AddVarFloat("FrenselPow", pData->m_frenselPow);
   apVars->AddVarBool("AlphaDissolveFilter", pData->m_alphaDissolveFilter);
+  apVars->AddVarFloat("IlluminationBrightness", pData->m_illuminationBrightness);
+  apVars->AddVarVector2f("DetailUvMul",
+                         cVector2f(pData->m_detailUvMulX, pData->m_detailUvMulY));
+  apVars->AddVarFloat("DetailWeight_Diffuse", pData->m_detailWeightDiffuse);
+  apVars->AddVarFloat("DetailWeight_Specular", pData->m_detailWeightSpecular);
+  apVars->AddVarFloat("DetailWeight_Normal", pData->m_detailWeightNormal);
+  apVars->AddVarFloat("DetailFadeStart", pData->m_detailFadeStart);
+  apVars->AddVarFloat("DetailFadeEnd", pData->m_detailFadeEnd);
+  apVars->AddVarFloat("TextureUVScaleSide", pData->m_projScaleSide);
+  apVars->AddVarFloat("TextureUVScaleTop", pData->m_projScaleTop);
+  apVars->AddVarFloat("TextureUVScaleBottom", pData->m_projScaleBottom);
+  apVars->AddVarFloat("BlendSmoothness", pData->m_projBlendSmoothness);
+  apVars->AddVarFloat("NormalMapBlendImpact", pData->m_projNormalMapBlendImpact);
 }
 } // namespace hpl

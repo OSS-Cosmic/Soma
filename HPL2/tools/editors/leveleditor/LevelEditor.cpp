@@ -135,7 +135,7 @@ void cLevelEditorGroup::SetVisibility(bool abX) {
 
 //--------------------------------------------------------------------
 
-cLevelEditor::cLevelEditor() : iEditorBase(_W("Maps"), _W("*.map")) {
+cLevelEditor::cLevelEditor() : iEditorBase(_W("Maps"), _W("*.hpm")) {
   mpMCPServer = NULL;
   mpCameraCapture = NULL;
   mbMCPEnabled = true;
@@ -913,6 +913,9 @@ void cLevelEditor::LoadEditorSession(tinyxml2::XMLElement *apDoc,
                                      tinyxml2::XMLElement **apElement) {
   iEditorBase::LoadEditorSession(apDoc, apElement);
   tinyxml2::XMLElement *pSession = *apElement;
+  // A SOMA .hpm opened for the first time has no editor session yet.
+  if (pSession == NULL)
+    return;
 
   ///////////////////////////////////////
   // Group Data

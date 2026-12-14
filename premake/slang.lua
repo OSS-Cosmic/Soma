@@ -1,7 +1,7 @@
 -- premake/slang.lua -- Slang compiler acquisition + per-file SPIR-V build rules.
 -- Downloads a pinned prebuilt slangc when needed and creates incremental rules for
 -- entry-point shaders. Loaded after helpers.lua (it uses runtime_dir) and before
--- amnesia.lua (which calls slang_prebuild).
+-- soma.lua (which calls slang_prebuild).
 -- All helpers are global so the dofile'd sub-scripts can use them directly.
 
 -- Pinned Slang release for the premake auto-download.
@@ -152,7 +152,7 @@ local function is_entry_shader(file)
     return false
 end
 
--- Compile every entry-point .slang shader under amnesia/slang into
+-- Compile every entry-point .slang shader under soma/slang into
 -- <runtime>/compiled_shaders. Each entry-point shader gets an incremental
 -- per-file build rule, so only changed shaders recompile.
 -- Must be called inside the consuming project so files{}/filter{} apply to it.
@@ -163,7 +163,7 @@ function slang_prebuild(product)
     product = runtime_context(product)
     -- slangc is resolved (and auto-downloaded if needed) here at configure time.
     local slangc = resolve_slangc()
-    local src = ROOT .. "/amnesia/slang"
+    local src = ROOT .. "/soma/slang"
     -- Each backend owns a sibling folder under compiled_shaders. Both producers
     -- emit the same %{file.basename} spelling into their own folder, so the
     -- loader resolves a logical shader name by picking the extension.
@@ -211,11 +211,8 @@ function slang_prebuild(product)
     -- import resolves from the slang root (bare names map to root-level .slang;
     -- dotted names like SurfelGI.SurfelTypes map to subpaths), and #include "..." is
     -- resolved relative to the including file's own directory by slangc automatically.
-    -- AMFP-only shader branches (#ifdef AMFP) are selected per product; the
-    -- shared sources stay identical and each product has its own output dir.
     local flags = "-target spirv -profile sm_6_6 -emit-spirv-directly "
         .. "-fvk-use-entrypoint-name -matrix-layout-column-major -fvk-use-scalar-layout"
-        .. (product == "amfp" and " -DAMFP" or "")
     local compile = string.format(
         '"%s" "%%{file.abspath}" %s -I"%s" -o "%s/%%{file.basename}.spv"',
         slangc, flags, src, out)
@@ -385,7 +382,7 @@ function slang_dxil_prebuild(spec, product)
             table.insert(win_commands, string.format(
                 '> "%s.meta" (%s)', output, metadata))
             -- -D DXIL must match the Windows command above: fixtures whose
-            -- include_dirs reach amnesia/slang rely on it for the pinned
+            -- include_dirs reach soma/slang rely on it for the pinned
             -- registers (gPerFrame's b3, gPushConstants' space9). Without it
             -- those pins silently vanish and the stages disagree again.
             table.insert(nix_commands, string.format(
@@ -431,9 +428,9 @@ function slang_dxil_production_prebuild(product)
     end
     product = runtime_context(product)
     local slangc = resolve_slangc()
-    local src = ROOT .. "/amnesia/slang"
+    local src = ROOT .. "/soma/slang"
     local out = runtime_dir(product, "compiled_shaders/d3d12")
-    local dxilDefs = "-DDXIL" .. (product == "amfp" and " -DAMFP" or "")
+    local dxilDefs = "-DDXIL"
     local generated = BUILD_OUT .. "/generated/%{cfg.buildcfg}/dxil"
     local embedder = BUILD_OUT .. "/tools/%{cfg.buildcfg}/ri_shader_embed.exe"
     dependson { "RIShaderEmbed" }
@@ -636,7 +633,7 @@ end
 -- literal `main`, which MSL reserves and Slang renames to `main_0`), plus a
 -- <basename>.metal.reflection-v1.json and a HPL2_SHADER_ARTIFACT .meta sidecar
 -- (format=msl). -DMETAL selects the argument-buffer form of bindless set 0
--- (gBindless, see amnesia/slang/bindless.slang) and drops the explicit HLSL
+-- (gBindless, see soma/slang/bindless.slang) and drops the explicit HLSL
 -- register pins (HPL_REGISTER). Metal has no scalar-layout switch: structured
 -- buffers are already emitted packed, and the few constant blocks whose
 -- natural Metal layout differs from the C++/Vulkan scalar layout are
@@ -648,9 +645,9 @@ function slang_metal_prebuild(product)
     end
     product = runtime_context(product)
     local slangc = resolve_slangc()
-    local src = ROOT .. "/amnesia/slang"
+    local src = ROOT .. "/soma/slang"
     local out = runtime_dir(product, "compiled_shaders/mtl")
-    local defs = "-DMETAL" .. (product == "amfp" and " -DAMFP" or "")
+    local defs = "-DMETAL"
     local check = _OPTIONS["metal-shader-check"] ~= nil
     local air_dir = BUILD_OUT .. "/generated/%{cfg.buildcfg}/metal-air/" .. product
 

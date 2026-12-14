@@ -30,7 +30,7 @@
 #include "graphics/GraphicsTypes.h"
 #include "physics/PhysicsTypes.h"
 
-namespace tinyxml2 { class XMLElement; }
+namespace tinyxml2 { class XMLElement; class XMLDocument; }
 
 namespace hpl {
 
@@ -56,7 +56,7 @@ namespace hpl {
 	// Rebuild caches containing unnormalized, scaled normals/tangents whose
 	// signed-byte encoding could overflow (notably the Transept floor emblem).
 	// 219676932: per static mesh TwoSidedShadow bool after CastShadows.
-	#define MAP_CACHE_FORMAT_VERSION			219676932
+	#define MAP_CACHE_FORMAT_VERSION			219676933 // +per-mesh ColorMul/IllumColor
 	
 	//----------------------------------------
 	
@@ -133,6 +133,7 @@ namespace hpl {
 		cWorld* LoadWorld(const tWString& asFile, tWorldLoadFlag aFlags);
 
 	private:
+		bool LoadHpmAsHplMap(const tWString& asFile, tinyxml2::XMLDocument& aDoc);
 		unsigned long long ApplyMapDeltas(const tWString& asFile, tinyxml2::XMLElement* apXmlMapData);
 
 		void LoadCacheFile(const tWString& asFile);
@@ -146,6 +147,10 @@ namespace hpl {
 										cRenderableContainer_BoxTree *apContainer);
 		void CreatePrimitive(tinyxml2::XMLElement* apElement, tMeshEntityList& alstMeshEntities,
 							cRenderableContainer_BoxTree *apContainer);
+		void CreateTerrain(	tinyxml2::XMLElement* apXmlContents, tMeshEntityList& alstMeshEntities,
+							cRenderableContainer_BoxTree *apContainer);
+		void AddStaticMeshEntity(cMeshEntity* apMeshEntity, bool abCollides, tMeshEntityList& alstMeshEntities,
+								cRenderableContainer_BoxTree *apContainer);
 		void CreateDecal(	tinyxml2::XMLElement* apElement, tMeshEntityList& alstMeshEntities,
 							cRenderableContainer_BoxTree *apDecalContainer);
 		void CreateStaticObjectCombo(tinyxml2::XMLElement* apElement, tMeshEntityList& alstMeshEntities,
@@ -201,6 +206,12 @@ namespace hpl {
 		unsigned long long mlDeltaHash;
 
 		tWorldLoadFlag mlCurrentFlags;
+
+		// Newest modification date of the files the map was built from; the
+		// cache is stale when older than this.
+		cDate mMapSourceDate;
+		// The .hpm being loaded; terrain sidecar files are named after it.
+		tWString msCurrentMapFile;
 		tHplMapStaticUserDataList mlstTempStaticUserData;
 	};
 

@@ -10,12 +10,11 @@ newoption {
 newoption {
     trigger = "product",
     value = "PRODUCT",
-    description = "Select the product/runtime context for product-specific declarations (default amnesia); existing targets remain unchanged.",
+    description = "Select the product/runtime context for product-specific declarations (default soma); existing targets remain unchanged.",
     allowed = {
-        { "amnesia", "Use the existing Amnesia runtime context" },
-        { "amfp", "Prepare the Amnesia: A Machine for Pigs product context" },
+        { "soma", "Use the Soma runtime context" },
     },
-    default = "amnesia",
+    default = "soma",
 }
 
 newoption {

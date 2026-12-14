@@ -8,7 +8,7 @@
 //
 // The shaders include the same header, so this is the arithmetic the GPU runs.
 
-#include "../../amnesia/slang/StandardAo.h"
+#include "../../soma/slang/StandardAo.h"
 #include "utest.h"
 
 #include <set>

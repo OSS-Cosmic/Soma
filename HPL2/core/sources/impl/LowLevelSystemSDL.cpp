@@ -51,12 +51,8 @@
 #include "SDL/SDL.h"
 #endif
 
-#ifdef AMFP
-#include "impl/scriptstdstring.h"
-#include "impl/scriptarray.h"
-#else
-#include "impl/scriptstring.h"
-#endif
+#include "impl/ScriptTString.h"
+#include <scriptarray.h>
 
 #include "system/String.h"
 
@@ -360,12 +356,15 @@ cLowLevelSystemSDL::cLowLevelSystemSDL() {
   mpScriptEngine->SetMessageCallback(asMETHOD(cScriptOutput, AddMessage),
                                      mpScriptOutput, asCALL_THISCALL);
 
-#ifdef AMFP
-  RegisterStdString(mpScriptEngine);
+  // AngelScript 2.20+ moved arrays to an add-on; register it as the default
+  // array type so scripts keep their `T[]` syntax.
+  // SOMA scripts use character literals ('/' is a uint8 constant).
+  mpScriptEngine->SetEngineProperty(asEP_USE_CHARACTER_LITERALS, true);
+  // ...and plain '&' reference parameters on value types (unsafe references).
+  mpScriptEngine->SetEngineProperty(asEP_ALLOW_UNSAFE_REFERENCES, true);
   RegisterScriptArray(mpScriptEngine, true);
-#else
-  RegisterScriptString(mpScriptEngine);
-#endif
+  // The script string type is std::string under SOMA's name `tString`.
+  RegisterScriptTString(mpScriptEngine);
 
   mlHandleCount = 0;
 
@@ -406,9 +405,24 @@ iScript *cLowLevelSystemSDL::CreateScript(const tString &asName) {
 //-----------------------------------------------------------------------
 
 bool cLowLevelSystemSDL::AddScriptFunc(const tString &asFuncDecl, void *pFunc) {
+  // Amnesia-era declarations use `string`; the engine's string type is
+  // `tString` (std::string, so the C++ signatures are unchanged).
+  tString sDecl;
+  sDecl.reserve(asFuncDecl.size() + 16);
+  for (size_t i = 0; i < asFuncDecl.size();) {
+    const bool bStart = i == 0 || !(isalnum((unsigned char)asFuncDecl[i - 1]) || asFuncDecl[i - 1] == '_');
+    if (bStart && asFuncDecl.compare(i, 6, "string") == 0 &&
+        (i + 6 == asFuncDecl.size() ||
+         !(isalnum((unsigned char)asFuncDecl[i + 6]) || asFuncDecl[i + 6] == '_'))) {
+      sDecl += "tString";
+      i += 6;
+    } else {
+      sDecl += asFuncDecl[i++];
+    }
+  }
   if (mpScriptEngine->RegisterGlobalFunction(
-          asFuncDecl.c_str(), asFUNCTION(pFunc), asCALL_STDCALL) < 0) {
-    Error("Couldn't add func '%s'\n", asFuncDecl.c_str());
+          sDecl.c_str(), asFUNCTION(pFunc), asCALL_STDCALL) < 0) {
+    Error("Couldn't add func '%s'\n", sDecl.c_str());
     return false;
   }
 

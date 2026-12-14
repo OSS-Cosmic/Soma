@@ -1,5 +1,5 @@
 // Shared world-space probe addressing, interval merge, visibility and BVH math.
-#include "../../amnesia/slang/RC/RcTypes.h"
+#include "../../soma/slang/RC/RcTypes.h"
 #include "graphics/RcBvh.h"
 #include "utest.h"
 

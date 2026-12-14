@@ -70,7 +70,7 @@ struct cCaptureRequest
 	int       mlWidth  = 1024;
 	int       mlHeight = 576;
 	bool      mbIncludeVisible = false;
-	float     mfExposure = 1.0f; // linear multiplier applied before tonemapping
+	float     mfExposure = 0.0f; // tone map exposure in stops (0 = default)
 	// Display gamma after encode (>1 lifts shadows). Fallback only — the MCP
 	// path fills this from iEditorViewport::GetDisplayGamma() unless the caller
 	// passed an explicit 'gamma'.
@@ -124,7 +124,7 @@ private:
 		std::vector<int> mvVisibleIds;
 		// Tonemap overrides applied to the capture's tonemap effect at pose time
 		// (re-applied per job so one job's override never leaks into the next).
-		float          mfExposure  = 1.0f;
+		float          mfExposure  = 0.0f; // stops
 		float          mfGamma     = 1.0f;
 		eCaptureState  mState      = eCaptureState_Idle;
 		// Warm (accumulation) frames left to render before staging the readback.

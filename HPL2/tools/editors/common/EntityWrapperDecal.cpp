@@ -126,12 +126,13 @@ bool cEntityWrapperDataDecal::Load(tinyxml2::XMLElement* apElement)
 	SetString(eDecalStr_Material, sMaterial);
 
 	////////////////////////////////////////////
-	// Fix decal offset inside boundaries
+	// Give decals without an authored offset one inside the default range.
+	// Authored offsets are kept as they are: SOMA maps use values above the
+	// TDD range, and re-rolling them would rewrite every decal on save.
 	float fOffset = GetFloat(eDecalFloat_Offset);
 	float fOffsetMin = cEntityWrapperTypeDecal::GetDecalOffsetMin();
 	float fOffsetMax = cEntityWrapperTypeDecal::GetDecalOffsetMax();
-	if(fOffset < fOffsetMin || 
-		fOffset > fOffsetMax)
+	if(fOffset <= 0)
 	{
 		fOffset = cMath::RandRectf(fOffsetMin, fOffsetMax);
 

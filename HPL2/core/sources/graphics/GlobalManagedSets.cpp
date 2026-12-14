@@ -12,6 +12,8 @@
 #include "resources/TextureManager.h"
 #include "system/LowLevelSystem.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <iterator>
 #include <limits>
@@ -23,6 +25,21 @@ namespace hpl {
 // StructureByteStride, which must be a non-zero multiple of 4 and at most
 // 2048 bytes.
 static_assert(sizeof(UniformObject) % 4 == 0 && sizeof(UniformObject) <= 2048);
+
+// SOMA authored its object tints in display space (HPL3 shaded there), while
+// the albedo and emission the shaders scale are linear: multiplying a linear
+// texel by decode(tint) equals multiplying the display texel by tint. Values
+// above 1 (overbright illumination) keep that relation via the power curve.
+static float DecodeDisplayChannel(float afX) {
+  if (!(afX > 0.0f)) return 0.0f;
+  if (afX <= 0.04045f) return afX / 12.92f;
+  return std::pow((afX + 0.055f) / 1.055f, 2.4f);
+}
+
+static float4 DecodeDisplayTint(const cColor &aColor) {
+  return float4{DecodeDisplayChannel(aColor.r), DecodeDisplayChannel(aColor.g),
+                DecodeDisplayChannel(aColor.b), 1.0f};
+}
 static_assert(sizeof(MaterialDataBlob) % 4 == 0 &&
               sizeof(MaterialDataBlob) <= 2048);
 static_assert(sizeof(AnimTexRec) % 4 == 0 && sizeof(AnimTexRec) <= 2048);
@@ -410,6 +427,18 @@ GlobalManagedSets::submitMaterial(cGraphics::FrameContext *cntx, cMaterial *mat,
   gpu.tex[7] = slotFor(eMaterialTexture_CubeMapAlpha);
   // Reflection cube map indexes textures_cube[], so it is stored outside tex[].
   gpu.cubeMapTextureIndex = slotFor(eMaterialTexture_CubeMap);
+  // SOMA detail layer. Weights stay 0 unless the SolidDiffuse branch fills
+  // them, so other material kinds never read the detail slots.
+  gpu.detailDiffuseTex = slotFor(eMaterialTexture_DetailDiffuse);
+  gpu.detailNormalTex = slotFor(eMaterialTexture_DetailNMap);
+  gpu.illuminationMul = 1.0f;
+  gpu.projTopDiffuseTex = slotFor(eMaterialTexture_DiffuseTop);
+  gpu.projTopNormalTex = slotFor(eMaterialTexture_NMapTop);
+  gpu.projTopSpecularTex = slotFor(eMaterialTexture_SpecularTop);
+  gpu.projBottomDiffuseTex = slotFor(eMaterialTexture_DiffuseBottom);
+  gpu.projBottomNormalTex = slotFor(eMaterialTexture_NMapBottom);
+  gpu.projBottomSpecularTex = slotFor(eMaterialTexture_SpecularBottom);
+  gpu.projScaleSide = gpu.projScaleTop = gpu.projScaleBottom = 1.0f;
 
   auto isSingleChannel = [](const Image *image) {
     if (!image) {
@@ -418,12 +447,31 @@ GlobalManagedSets::submitMaterial(cGraphics::FrameContext *cntx, cMaterial *mat,
     const auto texture = image->GetTexture();
     return texture && RIFormatChannelCount(texture->format) == 1;
   };
+  // SOMA ships tangent normal maps as two-channel BC5; the shader rebuilds Z.
+  auto isBC5 = [](const Image *image) {
+    if (!image) {
+      return false;
+    }
+    const auto texture = image->GetTexture();
+    return texture && texture->format == RI_FORMAT_BC5_RG_UNORM;
+  };
   const Image *alphaImage = mat->GetImage(eMaterialTexture_Alpha);
   const Image *heightImage = mat->GetImage(eMaterialTexture_Height);
   gpu.materialConfig =
       (mat->GetImage(eMaterialTexture_Diffuse) ? kMaterialFlagEnableDiffuse
                                                : 0) |
       (mat->GetImage(eMaterialTexture_NMap) ? kMaterialFlagEnableNormal : 0) |
+      (isBC5(mat->GetImage(eMaterialTexture_NMap)) ? kMaterialFlagNormalMapBC5
+                                                    : 0) |
+      (isBC5(mat->GetImage(eMaterialTexture_DetailNMap))
+           ? kMaterialFlagDetailNormalMapBC5
+           : 0) |
+      (isBC5(mat->GetImage(eMaterialTexture_NMapTop))
+           ? kMaterialFlagProjTopNormalMapBC5
+           : 0) |
+      (isBC5(mat->GetImage(eMaterialTexture_NMapBottom))
+           ? kMaterialFlagProjBottomNormalMapBC5
+           : 0) |
       (mat->GetImage(eMaterialTexture_Specular) ? kMaterialFlagEnableSpecular
                                                 : 0) |
       (alphaImage ? kMaterialFlagEnableAlpha : 0) |
@@ -470,6 +518,8 @@ GlobalManagedSets::submitMaterial(cGraphics::FrameContext *cntx, cMaterial *mat,
               (data.m_diffuseIsMask ? kMaterialFlagDiffuseIsMask : 0) |
               (data.m_smoothHalo ? kMaterialFlagSmoothHalo : 0) |
               (data.m_litDiffuse ? kMaterialFlagLitDiffuse : 0) |
+              (data.m_softParticle ? kMaterialFlagSoftParticle : 0) |
+              (data.m_angleFade ? kMaterialFlagAngleFade : 0) |
               ((static_cast<uint32_t>(mat->GetBlendMode()) &
                 kMaterialBlendModeMask)
                << kMaterialBlendModeShift);
@@ -488,6 +538,10 @@ GlobalManagedSets::submitMaterial(cGraphics::FrameContext *cntx, cMaterial *mat,
           trans.particleOpacityScale = data.m_particleOpacityScale;
           trans.particleBrightnessScale = data.m_particleBrightnessScale;
           trans.litDiffuseScale = data.m_litDiffuseScale;
+          trans.softThickness = std::max(data.m_softThickness, 0.0f);
+          trans.softAlphaThickness = std::max(data.m_softAlphaThickness, 0.0f);
+          trans.softDepthBias = data.m_softDepthBias;
+          trans.fogWeight = std::max(data.m_fogWeight, 0.0f);
           std::memcpy(blob.data, &trans, sizeof(trans));
         } else if constexpr (std::is_same_v<T, MaterialWater>) {
           // Water always refracts in the raster pass. HasRefraction also
@@ -506,6 +560,14 @@ GlobalManagedSets::submitMaterial(cGraphics::FrameContext *cntx, cMaterial *mat,
           water.waveSpeed = data.m_waveSpeed;
           water.waveAmplitude = data.m_waveAmplitude;
           water.waveFreq = data.m_waveFreq;
+          water.invFadeWhenShallowMul = data.m_fadeWhenShallowMul > 0.0f
+                                            ? 1.0f / data.m_fadeWhenShallowMul
+                                            : 0.0f;
+          water.fadeWhenShallowPow = data.m_fadeWhenShallowPow;
+          water.vertexWaveSpeed = data.m_vertexWaveSpeed;
+          water.vertexWaveAmplitude =
+              data.m_hasVertexWaves ? data.m_vertexWaveAmplitude : 0.0f;
+          water.vertexWaveFreq = data.m_vertexWaveFreq;
           std::memcpy(blob.data, &water, sizeof(water));
         } else {
           // SolidDiffuse, Decal and the blank/unknown (monostate) material all
@@ -518,6 +580,28 @@ GlobalManagedSets::submitMaterial(cGraphics::FrameContext *cntx, cMaterial *mat,
             gpu.heightMapBias = data.m_heightMapBias;
             gpu.frenselBias = data.m_frenselBias;
             gpu.frenselPow = data.m_frenselPow;
+            gpu.illuminationMul = data.m_illuminationBrightness;
+            gpu.detailUvMulX = data.m_detailUvMulX;
+            gpu.detailUvMulY = data.m_detailUvMulY;
+            gpu.detailWeightDiffuse = data.m_detailWeightDiffuse;
+            gpu.detailWeightSpecular = data.m_detailWeightSpecular;
+            gpu.detailWeightNormal = data.m_detailWeightNormal;
+            gpu.detailFadeStart = data.m_detailFadeStart;
+            gpu.detailFadeLength = data.m_detailFadeEnd - data.m_detailFadeStart;
+            if (data.m_projectedUV) {
+              gpu.materialConfig |= kMaterialFlagProjectedUV;
+              // Guard against a zero / negative authored scale (divides in the shader).
+              auto safeScale = [](float s) { return std::fabs(s) > 1.0e-4f ? s : 1.0f; };
+              gpu.projScaleSide = safeScale(data.m_projScaleSide);
+              gpu.projScaleTop = safeScale(data.m_projScaleTop);
+              gpu.projScaleBottom = safeScale(data.m_projScaleBottom);
+              // Retail shader: w = max(0, w - max(w) * hardness). The editor
+              // exposes the inverse as BlendSmoothness.
+              gpu.projBlendHardness =
+                  std::clamp(1.0f - data.m_projBlendSmoothness, 0.0f, 0.99f);
+              gpu.projNormalMapBlendImpact =
+                  std::clamp(data.m_projNormalMapBlendImpact, 0.0f, 1.0f);
+            }
           }
           std::memcpy(blob.data, &gpu, sizeof(gpu));
         }
@@ -607,6 +691,8 @@ uint32_t GlobalManagedSets::submitObject(uint64_t objectCookie,
     payload.dissolveAmount = desc.dissolveAmount;
     payload.materialID = desc.materialId;
     payload.illuminationAmount = desc.illuminationAmount;
+    payload.colorMul = DecodeDisplayTint(desc.colorMul);
+    payload.illumColor = DecodeDisplayTint(desc.illumColor);
     payload.decalList = desc.decalList;
     payload.renderFlags = desc.renderFlags;
     payload.boundsCenterW =

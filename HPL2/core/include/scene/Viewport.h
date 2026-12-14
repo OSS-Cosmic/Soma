@@ -309,13 +309,6 @@ public:
     // defers the query pools past the in-flight frames.
     std::shared_ptr<StandardHaloQueryState> haloQueries;
 
-    // Forward-blend base: the display-encoded scene as it was when a forward
-    // bracket opened (ParticleColorSpace.cs.slang). The restore caps each
-    // channel the blended passes pushed past display white, the way the base
-    // game's 8-bit target clipped them, without touching scene HDR.
-    RISharedPointer<RITexture> forwardBlendBase[RI_MAX_SWAPCHAIN_IMAGES];
-    RISharedPointer<RITextureView> forwardBlendBaseView[RI_MAX_SWAPCHAIN_IMAGES];
-
     // Reused by glass and water; copied immediately before refractive draws.
     RISharedPointer<RITexture> refractionSceneCopy[RI_MAX_SWAPCHAIN_IMAGES];
     RISharedPointer<RITextureView> refractionSceneCopyView[RI_MAX_SWAPCHAIN_IMAGES];
@@ -572,6 +565,15 @@ public:
     RISharedPointer<RITextureView> decalColorView[RI_MAX_SWAPCHAIN_IMAGES];
     RISharedPointer<RITextureView> decalColorAttachmentView[RI_MAX_SWAPCHAIN_IMAGES];
     bool decalColorInitialized[RI_MAX_SWAPCHAIN_IMAGES] = {};
+    // Written with decalColor (same initialized flag): the shading normal with
+    // SOMA Alpha decals' normal maps blended in, and their premultiplied
+    // specular (xy) + coverage (w).
+    RISharedPointer<RITexture> decalNormalTexture[RI_MAX_SWAPCHAIN_IMAGES];
+    RISharedPointer<RITextureView> decalNormalView[RI_MAX_SWAPCHAIN_IMAGES];
+    RISharedPointer<RITextureView> decalNormalAttachmentView[RI_MAX_SWAPCHAIN_IMAGES];
+    RISharedPointer<RITexture> decalSpecularTexture[RI_MAX_SWAPCHAIN_IMAGES];
+    RISharedPointer<RITextureView> decalSpecularView[RI_MAX_SWAPCHAIN_IMAGES];
+    RISharedPointer<RITextureView> decalSpecularAttachmentView[RI_MAX_SWAPCHAIN_IMAGES];
     // Type="Decal" mesh accumulators: multiply (cleared white) and add
     // (cleared black), folded into albedo by the light resolve.
     RISharedPointer<RITexture> decalMulTexture[RI_MAX_SWAPCHAIN_IMAGES];

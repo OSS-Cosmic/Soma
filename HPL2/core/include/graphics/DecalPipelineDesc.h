@@ -21,7 +21,7 @@ namespace hpl {
 
 // Enum-only carrier; see the note on TranslucentMeshPipelineDesc.
 struct DecalPipelineDesc {
-  // Values are mirrored by kBlendMode* in amnesia/slang/Constants.h -- do not
+  // Values are mirrored by kBlendMode* in soma/slang/Constants.h -- do not
   // renumber. Same layout as TranslucentMeshPipelineDesc::BlendMode so the
   // eMaterialBlendMode -> pipeline-variant remap is directly reusable.
   enum BlendMode : uint32_t {

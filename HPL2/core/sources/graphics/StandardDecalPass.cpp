@@ -61,38 +61,48 @@ bool cStandardDecalPass::Render(cGraphics::FrameContext *, RICmd *cmd,
                                 uint32_t height, RITextureView *colorInput,
                                 RITextureView *positionInput,
                                 RITextureView *normalInput,
+                                RITextureView *shadingNormalInput,
                                 RITextureView *surfaceInput,
-                                RITextureView *output, cWorld *world,
+                                RITextureView *output,
+                                RITextureView *normalOutput,
+                                RITextureView *specularOutput, cWorld *world,
                                 RIProgram::DescriptorBinding *frameBinding) {
   if (!IsLoaded() || !cmd || !colorInput || !positionInput || !normalInput ||
-      !surfaceInput || !output || !world || !frameBinding ||
+      !shadingNormalInput || !surfaceInput || !output || !normalOutput ||
+      !specularOutput || !world || !frameBinding ||
       !world->GetDecalBuffer() || !world->GetDecalObjectIndexBuffer() ||
       world->GetDecalCount() == 0)
     return false;
 
-  // Fullscreen decal composite: no vertex input, no depth, one opaque colour
-  // target. Everything else is the RI desc's default.
+  // Fullscreen decal composite: no vertex input, no depth, three opaque
+  // targets (albedo, shading normal, decal specular), each fully written.
+  // Everything else is the RI desc's default.
   RIGraphicsPipelineDesc pipelineDesc = {};
-  pipelineDesc.blendCount = 1;
-  pipelineDesc.renderTarget.colorCount = 1;
+  pipelineDesc.blendCount = 3;
+  pipelineDesc.renderTarget.colorCount = 3;
   pipelineDesc.renderTarget.colorFormats[0] = cGraphics::PogoColorFormat;
+  pipelineDesc.renderTarget.colorFormats[1] = RI_FORMAT_RGBA32_SFLOAT;
+  pipelineDesc.renderTarget.colorFormats[2] = cGraphics::PogoColorFormat;
 
-  RIRenderingAttachment attachment = {};
-  attachment.view = *output;
-  attachment.loadOp = RI_ATTACHMENT_LOAD_OP_DONT_CARE;
-  attachment.storeOp = RI_ATTACHMENT_STORE_OP_STORE;
+  std::array<RIRenderingAttachment, 3> attachments = {};
+  RITextureView *outputs[] = {output, normalOutput, specularOutput};
+  for (size_t i = 0; i < attachments.size(); ++i) {
+    attachments[i].view = *outputs[i];
+    attachments[i].loadOp = RI_ATTACHMENT_LOAD_OP_DONT_CARE;
+    attachments[i].storeOp = RI_ATTACHMENT_STORE_OP_STORE;
+  }
   RIBeginRenderingDesc begin = {};
   begin.renderArea.width = (int16_t)width;
   begin.renderArea.height = (int16_t)height;
-  begin.colorCount = 1;
-  begin.colors = &attachment;
+  begin.colorCount = (uint32_t)attachments.size();
+  begin.colors = attachments.data();
   cmd->vk_d3d12_beginRendering(&mpGraphics->device, begin);
   m_program->bindPipeline(&mpGraphics->device, cmd, HASH_INITIAL_VALUE,
                           "Standard.decal", pipelineDesc);
   m_program->bindBindlessDescriptorSet(
       cmd, &mpGraphics->globalset->m_bindlessSet, 0);
 
-  std::array<RIProgram::DescriptorBinding, 7> bindings = {
+  std::array<RIProgram::DescriptorBinding, 8> bindings = {
       *frameBinding,
       RIProgram::DescriptorBinding(
           "standardColorInput",
@@ -103,6 +113,9 @@ bool cStandardDecalPass::Render(cGraphics::FrameContext *, RICmd *cmd,
       RIProgram::DescriptorBinding(
           "standardNormalInput",
           RIDescriptor::sampledImage(&mpGraphics->device, normalInput)),
+      RIProgram::DescriptorBinding(
+          "standardShadingNormalInput",
+          RIDescriptor::sampledImage(&mpGraphics->device, shadingNormalInput)),
       RIProgram::DescriptorBinding(
           "standardSurfaceInput",
           RIDescriptor::sampledImage(&mpGraphics->device, surfaceInput)),

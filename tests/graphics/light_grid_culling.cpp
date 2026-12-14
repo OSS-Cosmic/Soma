@@ -1,4 +1,4 @@
-#include "../../amnesia/slang/LightGridCulling.h"
+#include "../../soma/slang/LightGridCulling.h"
 #include "utest.h"
 
 #include <cmath>

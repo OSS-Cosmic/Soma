@@ -62,7 +62,7 @@ class iLight;
 
 class cLightProbeQuery {
 public:
-  // Mirrors kMaxLightProbes / kMaxLightProbeExcludes in amnesia/slang/Constants.h.
+  // Mirrors kMaxLightProbes / kMaxLightProbeExcludes in soma/slang/Constants.h.
   // A static_assert in the .cpp keeps them in lockstep.
   static const int kMaxProbes = 16;
   static const int kMaxExcludes = 4;

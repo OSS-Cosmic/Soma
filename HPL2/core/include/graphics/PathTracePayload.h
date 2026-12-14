@@ -18,7 +18,7 @@
 
 namespace hpl {
 
-// Mirrors ScatterPayload in amnesia/slang/PathTracer/PathTraceCommon.slang,
+// Mirrors ScatterPayload in soma/slang/PathTracer/PathTraceCommon.slang,
 // which both PathTracePass.rt.slang and WaterReflection.rt.slang trace with:
 //
 //   float3 radiance, thp, origin, direction   12 floats

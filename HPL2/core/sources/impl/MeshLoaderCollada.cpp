@@ -180,11 +180,11 @@ namespace hpl {
 		// TRY USING MSH LOADER
 		if(mbLoadAndSaveMSHFormat)
 		{
+			// SOMA ships a compiled .msh beside (nearly) every .dae and its .dae
+			// sources are often newer on disk without being the shipped data, so
+			// any existing .msh is used regardless of modification dates.
 			tWString sMSHFile = cString::SetFileExtW(asFile, _W("msh"));
-			cDate currentDate = cPlatform::FileModifiedDate(asFile);
-			cDate mshDate = cPlatform::FileModifiedDate(sMSHFile);
-			
-			if(cResources::GetForceCacheLoadingAndSkipSaving() || mshDate > currentDate || cPlatform::FileExists(asFile)==false)
+			if(cPlatform::FileExists(sMSHFile))
 			{
 				cMesh *pMesh = mpMeshLoaderMSH->LoadMesh(sMSHFile, aFlags);
 				if(pMesh)
@@ -1157,9 +1157,6 @@ namespace hpl {
 			{
 				// AMFP applies the axis fix here, after the raw node transforms
 				// (see GetVectorPosFromPtr). TDD swizzles at read time instead.
-#ifdef AMFP
-				(*it)->m_mtxTransform = cMath::MatrixMul(m_mtxZToY, (*it)->m_mtxTransform);
-#endif
 			}
 
 			CreateHierarchyNodes(apMesh, pNode,*it,avColladaGeom);

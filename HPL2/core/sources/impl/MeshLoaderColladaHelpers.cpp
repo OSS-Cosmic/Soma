@@ -79,12 +79,10 @@ namespace hpl {
 	// it: plane_black's (2,2,1) node scale bakes to a 4x2 quad, not 4x4.
 	cVector3f cMeshLoaderCollada::GetVectorPosFromPtr(float *apVec)
 	{
-#ifndef AMFP
 		if(mbZToY)
 		{
 			return cVector3f(apVec[0],apVec[2],apVec[1]);
 		}
-#endif
 		return cVector3f(apVec[0],apVec[1],apVec[2]);
 	}
 
@@ -95,12 +93,10 @@ namespace hpl {
 
 	cVector3f cMeshLoaderCollada::GetVectorScaleFromPtr(float *apVec)
 	{
-#ifndef AMFP
 		if(mbZToY)
 		{
 			return cVector3f(apVec[0],apVec[2],apVec[1]);
 		}
-#endif
 		return cVector3f(apVec[0],apVec[1],apVec[2]);
 	}
 
@@ -963,13 +959,6 @@ namespace hpl {
 
 		// Removed for TDD as it introduces backwards compatibility issues!!
 		// AMFP content relies on it.
-#ifdef AMFP
-		if(pNode->msName.empty())
-		{
-			pNode->msName = pNode->msId;
-			Warning("Scene node with id '%s' has empty name! Setting id as name\n", pNode->msId.c_str());
-		}
-#endif
 
 		/////////////////////////////////////////////
 		//Get source, if there is any.

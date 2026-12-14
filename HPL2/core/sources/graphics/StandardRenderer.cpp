@@ -103,6 +103,12 @@ bool HasTargets(const cViewport::StandardViewportState &state,
         state.decalColorTexture[i].isEmpty() ||
         state.decalColorView[i].isEmpty() ||
         state.decalColorAttachmentView[i].isEmpty() ||
+        state.decalNormalTexture[i].isEmpty() ||
+        state.decalNormalView[i].isEmpty() ||
+        state.decalNormalAttachmentView[i].isEmpty() ||
+        state.decalSpecularTexture[i].isEmpty() ||
+        state.decalSpecularView[i].isEmpty() ||
+        state.decalSpecularAttachmentView[i].isEmpty() ||
         state.decalMulTexture[i].isEmpty() || state.decalMulView[i].isEmpty() ||
         state.decalMulAttachmentView[i].isEmpty() ||
         state.decalAddTexture[i].isEmpty() || state.decalAddView[i].isEmpty() ||
@@ -213,26 +219,6 @@ static void NameStandardImage(cGraphics *graphics, RITexture &texture,
   texture.setDebugObjectName(&graphics->device, name);
 }
 
-// The viewport's tone-map exposure, which the ray-traced composite feeds to
-// rtDiffuseColor. Without an active tone map, keep the linear diffuse response.
-static float StandardDiffuseColorExposure(cViewport *viewport) {
-  cPostEffectComposite *postEffects =
-      viewport ? viewport->GetPostEffectComposite() : nullptr;
-  if (!postEffects)
-    return 0.0f;
-  for (int i = 0; i < postEffects->GetPostEffectNum(); ++i) {
-    auto *toneMap =
-        dynamic_cast<cPostEffect_ToneMap *>(postEffects->GetPostEffect(i));
-    if (!toneMap || !toneMap->IsActive())
-      continue;
-    cPostEffectParams_ToneMap params;
-    toneMap->GetParams(&params);
-    return std::isfinite(params.mfExposure) && params.mfExposure > 0.0f
-               ? params.mfExposure
-               : 0.0f;
-  }
-  return 0.0f;
-}
 
 // Build the per-object record the global set stores.
 //
@@ -250,6 +236,8 @@ static ObjectSubmitDesc BuildStandardObjectDesc(iRenderable *apObject,
   object.materialId = alMaterialId;
   object.dissolveAmount = apObject->GetCoverageAmount();
   object.illuminationAmount = apObject->GetIlluminationAmount();
+  object.colorMul = apObject->GetColorMul();
+  object.illumColor = apObject->GetIllumColor();
   object.renderFlags = apObject->GetRenderFlags();
   if (apObject->IsStatic())
     object.renderFlags |= kStandardCullStaticBit;
@@ -848,6 +836,12 @@ cViewport::StandardViewportState::~StandardViewportState() {
     graphics->graphicsDefer.push(decalColorTexture[i]);
     graphics->graphicsDefer.push(decalColorView[i]);
     graphics->graphicsDefer.push(decalColorAttachmentView[i]);
+    graphics->graphicsDefer.push(decalNormalTexture[i]);
+    graphics->graphicsDefer.push(decalNormalView[i]);
+    graphics->graphicsDefer.push(decalNormalAttachmentView[i]);
+    graphics->graphicsDefer.push(decalSpecularTexture[i]);
+    graphics->graphicsDefer.push(decalSpecularView[i]);
+    graphics->graphicsDefer.push(decalSpecularAttachmentView[i]);
     graphics->graphicsDefer.push(decalMulTexture[i]);
     graphics->graphicsDefer.push(decalMulView[i]);
     graphics->graphicsDefer.push(decalMulAttachmentView[i]);
@@ -929,6 +923,13 @@ cViewport::StandardViewportState::StandardViewportState(
     decalColorTexture[i] = std::move(rhs.decalColorTexture[i]);
     decalColorView[i] = std::move(rhs.decalColorView[i]);
     decalColorAttachmentView[i] = std::move(rhs.decalColorAttachmentView[i]);
+    decalNormalTexture[i] = std::move(rhs.decalNormalTexture[i]);
+    decalNormalView[i] = std::move(rhs.decalNormalView[i]);
+    decalNormalAttachmentView[i] = std::move(rhs.decalNormalAttachmentView[i]);
+    decalSpecularTexture[i] = std::move(rhs.decalSpecularTexture[i]);
+    decalSpecularView[i] = std::move(rhs.decalSpecularView[i]);
+    decalSpecularAttachmentView[i] =
+        std::move(rhs.decalSpecularAttachmentView[i]);
     decalColorInitialized[i] = rhs.decalColorInitialized[i];
     rhs.decalColorInitialized[i] = false;
     decalMulTexture[i] = std::move(rhs.decalMulTexture[i]);
@@ -1166,6 +1167,28 @@ void cViewport::StandardViewportState::Update(cGraphics::FrameContext *cntx,
         success && makeAttachmentView(replacement.decalColorTexture[i],
                                       cGraphics::PogoColorFormat,
                                       replacement.decalColorAttachmentView[i]);
+    for (auto target :
+         {std::make_tuple(&replacement.decalNormalTexture[i],
+                          &replacement.decalNormalView[i],
+                          &replacement.decalNormalAttachmentView[i],
+                          RI_FORMAT_RGBA32_SFLOAT,
+                          "StandardViewportState.decalNormal"),
+          std::make_tuple(&replacement.decalSpecularTexture[i],
+                          &replacement.decalSpecularView[i],
+                          &replacement.decalSpecularAttachmentView[i],
+                          cGraphics::PogoColorFormat,
+                          "StandardViewportState.decalSpecular")}) {
+      success = success &&
+                CreateViewportColorTexture(
+                    &graphics->device, widthValue, heightValue,
+                    std::get<3>(target),
+                    RI_USAGE_COLOR_ATTACHMENT | RI_USAGE_SHADER_RESOURCE,
+                    std::get<0>(target), std::get<1>(target),
+                    std::get<4>(target));
+      success = success && makeAttachmentView(*std::get<0>(target),
+                                              std::get<3>(target),
+                                              *std::get<2>(target));
+    }
     for (auto target : {std::make_tuple(&replacement.decalMulTexture[i],
                                         &replacement.decalMulView[i],
                                         &replacement.decalMulAttachmentView[i],
@@ -2195,33 +2218,32 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   bool decalsRendered = false;
   if (m_decals && m_decals->IsLoaded() && apWorld->GetDecalCount() > 0 &&
       !state->decalColorTexture[index].isEmpty()) {
-    mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
-        state->decalColorTexture[index].Get(),
-        state->decalColorInitialized[index] ? RI_RESOURCE_STATE_SHADER_RESOURCE
-                                            : RI_RESOURCE_STATE_UNDEFINED,
-        RI_RESOURCE_STATE_RENDER_TARGET,
-        state->decalColorInitialized[index] ? RI_STAGE_FRAGMENT : RI_STAGE_NONE,
-        RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR));
+    // The three decal targets share one lifecycle (decalColorInitialized).
+    RITexture *decalTargets[] = {state->decalColorTexture[index].Get(),
+                                 state->decalNormalTexture[index].Get(),
+                                 state->decalSpecularTexture[index].Get()};
+    for (RITexture *target : decalTargets)
+      mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
+          target,
+          state->decalColorInitialized[index] ? RI_RESOURCE_STATE_SHADER_RESOURCE
+                                              : RI_RESOURCE_STATE_UNDEFINED,
+          RI_RESOURCE_STATE_RENDER_TARGET,
+          state->decalColorInitialized[index] ? RI_STAGE_FRAGMENT : RI_STAGE_NONE,
+          RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR));
     decalsRendered = m_decals->Render(
         cntx, &mpGraphics->primary.cmds[0], mpGraphics->frameIndex,
         state->width, state->height, state->materialColorView[index].Get(),
         state->positionView[index].Get(), state->normalView[index].Get(),
-        state->surfaceView[index].Get(),
-        state->decalColorAttachmentView[index].Get(), apWorld, &frameBinding);
-    if (decalsRendered) {
+        state->shadingNormalView[index].Get(), state->surfaceView[index].Get(),
+        state->decalColorAttachmentView[index].Get(),
+        state->decalNormalAttachmentView[index].Get(),
+        state->decalSpecularAttachmentView[index].Get(), apWorld, &frameBinding);
+    // Render validates everything before recording, so a failure leaves the
+    // targets as attachments; either way hand them back to shader-read (the
+    // resolve then samples the identity material path).
+    for (RITexture *target : decalTargets)
       mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
-          RI_PogoShaderBarrier(state->decalColorTexture[index].Get(), false));
-      // Render validates everything before recording, but keep the resource
-      // state explicit if a future implementation can fail after beginning
-      // the pass.  The attachment transition above has already happened, so
-      // the failure path must hand the image back to shader-read before the
-      // resolve samples the identity material path.
-    } else {
-      mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
-          state->decalColorTexture[index].Get(),
-          RI_RESOURCE_STATE_RENDER_TARGET, RI_RESOURCE_STATE_SHADER_RESOURCE,
-          RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR));
-    }
+          RI_PogoShaderBarrier(target, false));
     state->decalColorInitialized[index] = true;
   }
 
@@ -2387,7 +2409,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       m_ambientOcclusionLoaded) {
     aoRendered = m_ambientOcclusion->Render(cntx, &mpGraphics->primary.cmds[0],
                                             mpGraphics->frameIndex, state,
-                                            index, apFrustum, &frameBinding);
+                                            index, apFrustum, &frameBinding,
+                                            apSettings->mlSSAOQuality,
+                                            apSettings->mlSSAOStrength);
   }
   // From here on the render depth sits in SHADER_RESOURCE. Every exit must hand
   // it back in DEPTH_ATTACHMENT_OPTIMAL, the same contract as
@@ -2530,8 +2554,10 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                                    state->normalView[index].Get()));
     bindings[4] = RIProgram::DescriptorBinding(
         "standardShadingNormalInput",
-        RIDescriptor::sampledImage(&mpGraphics->device,
-                                   state->shadingNormalView[index].Get()));
+        RIDescriptor::sampledImage(
+            &mpGraphics->device,
+            (decalsRendered ? state->decalNormalView[index].Get()
+                            : state->shadingNormalView[index].Get())));
     bindings[5] = RIProgram::DescriptorBinding(
         "standardSurfaceInput",
         RIDescriptor::sampledImage(&mpGraphics->device,
@@ -2539,9 +2565,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     RIProgram::DescriptorBinding countBinding("standardLightCounts",
                                               RIDescriptor(), 0, false);
     StandardLightCounts counts{};
-    counts.diffuseColorExposure = StandardDiffuseColorExposure(viewport);
     counts.specularIntensity =
         std::isfinite(m_specularIntensity) ? std::max(m_specularIntensity, 0.0f) : 1.0f;
+    counts.decalSurface = decalsRendered ? 1u : 0u;
     mpGraphics->UpdateFrameUBO(&countBinding.descriptor, &counts,
                                sizeof(counts));
     RITextureView *aoInput =
@@ -2570,6 +2596,14 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         "standardDecalAddInput",
         RIDescriptor::sampledImage(&mpGraphics->device,
                                    state->decalAddView[index].Get()));
+    // Without this frame's decal pass the shader ignores this input
+    // (counts.decalSurface = 0); bind a shader-readable stand-in.
+    resolveBindings.emplace_back(
+        "standardDecalSpecularInput",
+        RIDescriptor::sampledImage(
+            &mpGraphics->device,
+            (decalsRendered ? state->decalSpecularView[index].Get()
+                            : state->normalView[index].Get())));
     AppendWorldLightBindings(resolveBindings, apWorld);
     if (radianceCascadesRecorded)
       m_radianceCascades->AppendResolveBindings(*state->radianceCascades,

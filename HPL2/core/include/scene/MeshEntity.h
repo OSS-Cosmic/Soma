@@ -199,6 +199,12 @@ namespace hpl {
 		void SetIlluminationAmount(float afX);
 		float GetIlluminationAmount(){ return mfIlluminationAmount; }
 
+		// Applied to every sub mesh (see iRenderable::SetColorMul).
+		void SetColorMul(const cColor& aX);
+		const cColor& GetColorMul() const { return mColorMul; }
+		void SetIllumColor(const cColor& aX);
+		const cColor& GetIllumColor() const { return mIllumColor; }
+
 		void SetCoverageAmount(float afX);
 		float GetCoverageAmount(){ return mfCoverageAmount;}
 
@@ -236,6 +242,8 @@ namespace hpl {
 
 		bool mbIsVisible;
 		float mfIlluminationAmount;
+		cColor mColorMul = cColor(1,1);
+		cColor mIllumColor = cColor(1,1);
 		float mfCoverageAmount;
 		tRenderableFlag mlRenderFlags;
 		

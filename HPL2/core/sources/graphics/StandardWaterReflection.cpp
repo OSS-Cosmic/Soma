@@ -327,6 +327,8 @@ cStandardWaterReflection::Sample cStandardWaterReflection::RecordSurface(
             .materialId;
     d.renderFlags = o->GetRenderFlags();
     d.illuminationAmount = o->GetIlluminationAmount();
+    d.colorMul = o->GetColorMul();
+    d.illumColor = o->GetIllumColor();
     // Without this the shader's alpha test sees a dissolving surface: the
     // struct default is 0, while iRenderable's real default is 1.
     d.dissolveAmount = o->GetCoverageAmount();

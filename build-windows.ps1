@@ -1,6 +1,6 @@
-# Windows build wrapper for Amnesia64 (Premake + MSBuild).
+# Windows build wrapper for Soma (Premake + MSBuild).
 # This is a convenience path for command-line builds; developers can still open
-# build-premake\Amnesia.sln directly after running `premake5 vs2026`.
+# build-premake\Soma.sln directly after running `premake5 vs2026`.
 # Uses the repository's pinned Premake release, downloading it when necessary.
 # MSBuild is auto-located via vswhere, so a regular PowerShell is enough.
 
@@ -15,8 +15,8 @@ Options:
     -WithTest           Build and run the unit tests (disabled by default)
     -CompileCommands    Export compile_commands.json for clangd and copy the
                         selected configuration's database to the repo root
-    -GameDir <path>     Path to your Amnesia: The Dark Descent install
-                        (default: ATDD_DIR or AMNESIA_GAME_DIRECTORY)
+    -GameDir <path>     Path to your SOMA game data directory
+                        (default: ATDD_DIR or SOMA_GAME_DIRECTORY)
     -Help               Show this help
 
 Any additional --foo / --foo=bar arguments are forwarded to premake5.
@@ -27,7 +27,7 @@ Examples:
     .\build-windows.ps1 debug -WithTest
     .\build-windows.ps1 release -Clean
     .\build-windows.ps1 release -CompileCommands
-    .\build-windows.ps1 release -GameDir "C:\Games\Amnesia The Dark Descent"
+    .\build-windows.ps1 release -GameDir "C:\GOG Games\SOMA\game"
     .\build-windows.ps1 release --with-tools=no
 '@
 }
@@ -119,8 +119,8 @@ if (-not (Test-Path -LiteralPath (Join-Path $root 'HPL2\extern\SDL\CMakeLists.tx
 
 if (-not $gameDir -and $env:ATDD_DIR) {
     $gameDir = $env:ATDD_DIR
-} elseif (-not $gameDir -and $env:AMNESIA_GAME_DIRECTORY) {
-    $gameDir = $env:AMNESIA_GAME_DIRECTORY
+} elseif (-not $gameDir -and $env:SOMA_GAME_DIRECTORY) {
+    $gameDir = $env:SOMA_GAME_DIRECTORY
 }
 
 if ($gameDir) {
@@ -225,8 +225,8 @@ if ($compileCommands) {
 }
 
 $solutionCandidates = @(
-    (Join-Path $buildDir 'Amnesia.slnx'),
-    (Join-Path $buildDir 'Amnesia.sln')
+    (Join-Path $buildDir 'Soma.slnx'),
+    (Join-Path $buildDir 'Soma.sln')
 )
 $sln = $solutionCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
 if (-not $sln) {
@@ -249,4 +249,4 @@ Write-Host "==> Building $cfgName with $msbuild"
 & $msbuild $sln "/p:Configuration=$cfgName" '/p:Platform=x64' '/m:4' '/v:m'
 if ($LASTEXITCODE -ne 0) { throw "msbuild failed" }
 
-Write-Host "==> Build complete: build-premake\amnesia\$cfgName\"
+Write-Host "==> Build complete: build-premake\soma\$cfgName\"

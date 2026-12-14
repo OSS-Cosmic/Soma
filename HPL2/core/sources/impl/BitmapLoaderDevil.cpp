@@ -237,6 +237,7 @@ namespace hpl {
 		case IL_BGR:		return ePixelFormat_BGR;
 		case IL_BGRA:		return ePixelFormat_BGRA;
 		case IL_LUMINANCE:	return ePixelFormat_Alpha;	//Not sure this is good.
+		case IL_ALPHA:		return ePixelFormat_Alpha;	// A8 DDS (e.g. SOMA font pages)
 		}
 
 		return ePixelFormat_Unknown;

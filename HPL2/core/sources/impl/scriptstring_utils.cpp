@@ -1,5 +1,6 @@
 #include <assert.h>
 #include "impl/scriptstring.h"
+#include <scriptarray.h>
 #include <string.h> // strstr
 
 
@@ -252,8 +253,8 @@ void StringSplit_Generic(asIScriptGeneric *gen)
     // TODO: This should only be done once
     int stringArrayType = engine->GetTypeIdByDecl("string@[]");
 
-    // Create the array object
-    asIScriptArray *array = (asIScriptArray*)engine->CreateScriptObject(stringArrayType);
+    // Create the array object (scriptarray add-on, the default array type)
+    CScriptArray *array = new CScriptArray(0, engine->GetObjectTypeById(stringArrayType));
 
     // Get the arguments
     CScriptString *str = *(CScriptString**)gen->GetAddressOfArg(0);
@@ -266,8 +267,8 @@ void StringSplit_Generic(asIScriptGeneric *gen)
         // Add the part to the array
         CScriptString *part = new CScriptString();
         part->buffer.assign(&str->buffer[prev], pos-prev);
-        array->Resize(array->GetElementCount()+1);
-        *(CScriptString**)array->GetElementPointer(count) = part;
+        array->Resize(array->GetSize()+1);
+        *(CScriptString**)array->At(count) = part;
 
         // Find the next part
         count++;
@@ -277,11 +278,11 @@ void StringSplit_Generic(asIScriptGeneric *gen)
     // Add the remaining part
     CScriptString *part = new CScriptString();
     part->buffer.assign(&str->buffer[prev]);
-    array->Resize(array->GetElementCount()+1);
-    *(CScriptString**)array->GetElementPointer(count) = part;
+    array->Resize(array->GetSize()+1);
+    *(CScriptString**)array->At(count) = part;
 
     // Return the array by handle
-    *(asIScriptArray**)gen->GetAddressOfReturnLocation() = array;
+    *(CScriptArray**)gen->GetAddressOfReturnLocation() = array;
 }
 
 
@@ -302,22 +303,18 @@ void StringSplit_Generic(asIScriptGeneric *gen)
 void StringJoin_Generic(asIScriptGeneric *gen)
 {
     // Get the arguments
-    asIScriptArray *array = *(asIScriptArray**)gen->GetAddressOfArg(0);
+    CScriptArray *array = *(CScriptArray**)gen->GetAddressOfArg(0);
     CScriptString *delim = *(CScriptString**)gen->GetAddressOfArg(1);
 
     // Create the new string
     CScriptString *str = new CScriptString();
-    int n;
-    for( n = 0; n < (int)array->GetElementCount() - 1; n++ )
+    const int count = (int)array->GetSize();
+    for( int n = 0; n < count; n++ )
     {
-        CScriptString *part = *(CScriptString**)array->GetElementPointer(n);
-        str->buffer += part->buffer;
-        str->buffer += delim->buffer;
+        CScriptString *part = *(CScriptString**)array->At(n);
+        if( n > 0 ) str->buffer += delim->buffer;
+        if( part ) str->buffer += part->buffer;
     }
-
-    // Add the last part
-    CScriptString *part = *(CScriptString**)array->GetElementPointer(n);
-    str->buffer += part->buffer;
 
     // Return the string
     *(CScriptString**)gen->GetAddressOfReturnLocation() = str;

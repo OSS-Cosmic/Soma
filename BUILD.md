@@ -1,6 +1,6 @@
-# Building Amnesia64
+# Building Soma
 
-Amnesia64 is built with premake5. The root [`premake5.lua`](premake5.lua) defines the Linux gmake2 and Windows Visual Studio projects; the wrapper scripts cover containerized Linux and Windows command-line builds. CI and the Linux build image pin premake5 to `5.0.0-beta8`. macOS (Apple Silicon, Metal-only) builds are experimental; see [macOS](#macos-experimental).
+Soma is built with premake5. The root [`premake5.lua`](premake5.lua) defines the Linux gmake2 and Windows Visual Studio projects; the wrapper scripts cover containerized Linux and Windows command-line builds. CI and the Linux build image pin premake5 to `5.0.0-beta8`. macOS (Apple Silicon, Metal-only) builds are experimental; see [macOS](#macos-experimental).
 
 ## Quick start
 
@@ -13,16 +13,16 @@ Pick the path matching your host:
 | Windows (PowerShell)         | `.\build-windows.ps1`                                         |
 | macOS (Apple Silicon; experimental) | `./build-macos.sh`; or `premake5 gmake`, then `make -C build-premake config=release -j"$(sysctl -n hw.ncpu)"` |
 
-The wrappers default to a release build. TDD runtime output is placed under `build-premake/amnesia/<Debug|Release>/`
-(or the equivalent backslash-separated path on Windows). AMFP has a separate runtime tree described below.
+The wrappers default to a release build. Runtime output is placed under `build-premake/soma/<Debug|Release>/`
+(or the equivalent backslash-separated path on Windows).
 
 ## 1. Clone the repository
 
 The build pulls in third-party dependencies as git submodules. Clone recursively, or initialize the submodules before configuring:
 
 ```bash
-git clone --recurse-submodules https://github.com/<your-fork>/Amnesia64.git
-cd Amnesia64
+git clone --recurse-submodules https://github.com/<your-fork>/Soma.git
+cd Soma
 ```
 
 For an existing checkout:
@@ -31,12 +31,12 @@ For an existing checkout:
 git submodule update --init --recursive
 ```
 
-## 2. TDD game assets (`deploy.sh` / `deploy.ps1`)
+## 2. SOMA game assets (`deploy.sh` / `deploy.ps1`)
 
-[`deploy.sh`](deploy.sh) and [`deploy.ps1`](deploy.ps1) stage a self-contained run directory after a build: they copy the installed Amnesia: The Dark Descent assets into `build-premake/amnesia/Debug/` and `build-premake/amnesia/Release/` (whichever exist), then bring in the Redux resources from `amnesia/resources`. You need a legitimate copy of **Amnesia: The Dark Descent** (e.g. via Steam).
+[`deploy.sh`](deploy.sh) and [`deploy.ps1`](deploy.ps1) stage a self-contained run directory after a build: they copy the installed SOMA game data into `build-premake/soma/Debug/` and `build-premake/soma/Release/` (whichever exist), then bring in the Redux resources from `soma/resources`. You need a legitimate copy of **SOMA** (GOG or Steam). SOMA map loading is work in progress, and SOMA's game scripts (HPL3 `.hps`) are not supported.
 
 ```bash
-./deploy.sh --game-dir "/path/to/Amnesia The Dark Descent"
+./deploy.sh --game-dir "$HOME/GOG Games/SOMA/game"
 ./deploy.sh --resources merge
 ./deploy.sh --config debug --no-game-assets
 ```
@@ -44,72 +44,17 @@ git submodule update --init --recursive
 The native Windows equivalents are:
 
 ```powershell
-.\deploy.ps1 -GameDir "C:\Program Files (x86)\Steam\steamapps\common\Amnesia The Dark Descent"
+.\deploy.ps1 -GameDir "C:\GOG Games\SOMA\game"
 .\deploy.ps1 -Resources merge
 .\deploy.ps1 -Config debug -NoGameAssets
 ```
 
-- `--game-dir <path>` — installed game (fallback: `AMNESIA_GAME_DIRECTORY`, then the default Steam library path; `deploy.ps1` also accepts `ATDD_DIR`)
+- `--game-dir <path>` — installed SOMA game data directory, the one holding `resources.cfg` (fallback: `SOMA_GAME_DIRECTORY`; `deploy.sh` then tries `$HOME/GOG Games/SOMA/game`, `deploy.ps1` has no default)
 - `--config release|debug|all` — output directories to stage (default: all that exist)
 - `--resources copy|merge|none` — `copy` (default) places the `.map_delta` / `.ent_delta` overlay next to the retail files and the engine applies it at load; `merge` bakes the deltas into the deployed `.map` / `.ent` files with `scripts/mapdelta.py` (originals kept as `<file>.mapdelta-orig`) and copies only the non-delta assets
 - `--no-game-assets` — skip the install copy and refresh only the Redux resources
 
-Game assets skip names beginning with `Amnesia` and files ending in `.rar`, `.pdf`, `.dll`, or `.exe`; nothing is written into the game installation. Files the Redux step placed are listed in `<Config>/.redux_overlay_manifest`, and files no longer placed (deleted assets, or delta files after switching to `merge`) are removed on the next run.
-
-### AMFP product and deployment contract
-
-AMFP is generated as a separate product context with `--product=amfp`. The target is `AmnesiaAMFP`, and its
-default runtime output is isolated at `build-premake/amfp/Debug/` or `build-premake/amfp/Release/`; it must not
-be staged into the TDD `build-premake/amnesia/<Config>/` directory.
-
-The editors and tools (LevelEditor, ModelEditor, ParticleEditor, MaterialEditor, MshConverter) are also built
-against the AMFP engine (`HPL2_AMFP`, `-DAMFP`) as the `*_AMFP` projects and staged next to `AmnesiaAMFP` under
-the same executable names. `--with-tools=no` skips both the TDD and AMFP tool sets.
-
-Build it through the wrappers with the selector after `--`:
-
-```bash
-./build-linux-docker.sh release -- --product=amfp
-./build-linux.sh release -- --product=amfp
-```
-
-On Windows:
-
-```powershell
-.\build-windows.ps1 release --product=amfp
-```
-
-The direct equivalents are `premake5 gmake2 --product=amfp` and `premake5 vs2026 --product=amfp`, followed by
-the normal platform build command. The selector chooses the AMFP product context; it does not include retail
-data, and release archives do not include it either.
-
-An AMFP deployment must make all three inputs explicit:
-
-1. **Selector/output:** select AMFP with `--product amfp` and stage into `build-premake/amfp` so each configuration receives its own
-   `build-premake/amfp/<Config>/` directory.
-2. **Overlay:** pass the AMFP overlay directory explicitly with `--overlay <amfp-overlay>`. Never inherit the
-   TDD default `amnesia/resources` for AMFP.
-3. **Game directory:** pass `--game-dir <matching AMFP installation>`; the installed retail maps, entities,
-   sounds, scripts, configs, and other data are supplied by the user and are not copied from this repository or
-   a release archive.
-
-For the existing generic deployment wrappers, that contract is expressed as:
-
-```bash
-./deploy.sh --product amfp --overlay /path/to/amfp-overlay \
-    --game-dir "/path/to/Amnesia - A Machine for Pigs"
-```
-
-```powershell
-.\deploy.ps1 -Product amfp -Overlay C:\path\to\amfp-overlay `
-    -GameDir "C:\Games\Amnesia - A Machine for Pigs"
-```
-
-Launch `AmnesiaAMFP` / `AmnesiaAMFP.exe` from the staged AMFP runtime directory. The current repository does
-not provide retail AMFP data, does not currently commit an `amfp/resources` overlay, and does not claim a
-validated AMFP runtime deployment. When no AMFP overlay exists, pass `--resources none` (and optionally omit
-`--overlay`). The TDD deployment commands and defaults above remain unchanged: they target
-`build-premake/amnesia`, use `amnesia/resources`, and launch `Amnesia`.
+Game assets skip the retail `Soma.bin.*` / `ModLauncher.bin.*` binaries, `lib64/`, the GOG `goggame-*` metadata, and files ending in `.rar`, `.pdf`, `.dll`, or `.exe`; nothing is written into the game installation. Files the Redux step placed are listed in `<Config>/.redux_overlay_manifest`, and files no longer placed (deleted assets, or delta files after switching to `merge`) are removed on the next run.
 
 ## 3. Linux build (containerized or native)
 
@@ -182,7 +127,7 @@ make -C build-premake config=release -j"$(nproc)"
 # Or: make -C build-premake config=debug -j"$(nproc)"
 ```
 
-Premake writes runtime output to `build-premake/amnesia/Release/` and `build-premake/amnesia/Debug/`. After the build, stage the game assets with `./deploy.sh --game-dir "/path/to/Amnesia The Dark Descent"`.
+Premake writes runtime output to `build-premake/soma/Release/` and `build-premake/soma/Debug/`. After the build, stage the game assets with `./deploy.sh --game-dir "$HOME/GOG Games/SOMA/game"`.
 
 ### Container environment and mounts
 
@@ -190,7 +135,7 @@ The container wrapper auto-selects rootless Podman when `podman` is on `PATH`, o
 
 - `AMNESIA_DOCKER_IMAGE` â€” image tag to build and run (default: `amnesia64-build:ubuntu-24.04`)
 - `AMNESIA_DOCKER_MOUNTS` â€” colon-separated paths outside the repository to bind-mount at the same paths inside the container
-- `AMNESIA_GAME_DIRECTORY` â€” fallback game-install path for deploy
+- `SOMA_GAME_DIRECTORY` â€” fallback game-install path for deploy
 
 The project tree is bind-mounted at its real host path, so absolute paths in generated `build-premake/` makefiles line up between containerized and native Premake runs. With `--compile-commands`, the generated database is under `build-premake/compile_commands/` and the wrapper creates the repository-root `compile_commands.json` symlink. You can switch between the native and containerized Premake paths without a full clean; cleaning the first switch is useful when object files were built with a different host toolchain.
 
@@ -222,13 +167,13 @@ Requires a Visual Studio 2026 installation. The wrapper uses Premake `5.0.0-beta
 .\build-windows.ps1 debug -WithTest                  # build and run tests
 .\build-windows.ps1 release -Clean                   # wipe build-premake\
 .\build-windows.ps1 release -CompileCommands         # also export compile_commands.json
-.\build-windows.ps1 release -GameDir "C:\Program Files (x86)\Steam\steamapps\common\Amnesia The Dark Descent"
+.\build-windows.ps1 release -GameDir "C:\GOG Games\SOMA\game"
 .\build-windows.ps1 release -- --with-tools=no
 ```
 
 The script generates a Visual Studio solution under `build-premake\` with `premake5 vs2026`, then runs `msbuild` for `x64`. Unit-test projects are skipped unless `-WithTest` is supplied.
 
-`-CompileCommands` runs `premake5 export-compile-commands` between the generate and the MSBuild step, passing the same Premake options as the build so the database's defines and include directories match what is compiled. The export writes `build-premake\compile_commands\<config>.json` for both configurations; the wrapper then **copies** the selected one to `compile_commands.json` in the repository root. This differs from `build-linux-docker.sh --compile-commands`, which symlinks: Windows has no privilege-free `ln -sf` equivalent, so the root file is a snapshot and must be refreshed by re-running with `-CompileCommands` after changing Premake options or adding source files. The export reads the resolved Premake project model directly, so it needs no compile step, and every path it emits (`directory` and each `-I`) is absolute. Premake currently names the VS 2026 solution `Amnesia.slnx`; the wrapper also accepts `Amnesia.sln` for compatible generators. Stage assets with `.\deploy.ps1` (or `deploy.sh` from Git Bash/WSL). Additional `--foo` / `--foo=bar` arguments are forwarded to `premake5 vs2026` as Premake options, not to MSBuild. Generated project files and runtime output stay under `build-premake\`; runtime output is `build-premake\amnesia\<Config>\`.
+`-CompileCommands` runs `premake5 export-compile-commands` between the generate and the MSBuild step, passing the same Premake options as the build so the database's defines and include directories match what is compiled. The export writes `build-premake\compile_commands\<config>.json` for both configurations; the wrapper then **copies** the selected one to `compile_commands.json` in the repository root. This differs from `build-linux-docker.sh --compile-commands`, which symlinks: Windows has no privilege-free `ln -sf` equivalent, so the root file is a snapshot and must be refreshed by re-running with `-CompileCommands` after changing Premake options or adding source files. The export reads the resolved Premake project model directly, so it needs no compile step, and every path it emits (`directory` and each `-I`) is absolute. Premake currently names the VS 2026 solution `Soma.slnx`; the wrapper also accepts `Soma.sln` for compatible generators. Stage assets with `.\deploy.ps1` (or `deploy.sh` from Git Bash/WSL). Additional `--foo` / `--foo=bar` arguments are forwarded to `premake5 vs2026` as Premake options, not to MSBuild. Generated project files and runtime output stay under `build-premake\`; runtime output is `build-premake\soma\<Config>\`.
 
 The Windows CI workflow ([`.github/workflows/windows-build.yml`](.github/workflows/windows-build.yml)) uses `premake5 vs2022` because its hosted runner provides Visual Studio 2022. Both `vs2022` and `vs2026` are valid here: [`premake5.lua`](premake5.lua) does not pin `_ACTION`, so they generate the same projects. CI builds with `msbuild` targeting `x64` as well.
 
@@ -283,7 +228,7 @@ The direct native Windows flow is the same generator and MSBuild sequence used b
 
 ```powershell
 premake5 vs2026
-msbuild build-premake\Amnesia.sln /p:Configuration=Release /p:Platform=x64 /m:4
+msbuild build-premake\Soma.sln /p:Configuration=Release /p:Platform=x64 /m:4
 ```
 
 On a Visual Studio 2022 installation, use `premake5 vs2022` instead; the generated projects are the same for this repository.
@@ -296,7 +241,7 @@ the startup-style VMA mapped-allocation flush check:
 
 ```bat
 premake5 vs2022 --with-d3d12=no
-msbuild build-premake\Amnesia.sln /t:RIVulkanMappedBufferFlushSmoke /p:Configuration=Debug /p:Platform=x64
+msbuild build-premake\Soma.sln /t:RIVulkanMappedBufferFlushSmoke /p:Configuration=Debug /p:Platform=x64
 build-premake\tests\Debug\RIVulkanMappedBufferFlushSmoke.exe
 ```
 
@@ -311,14 +256,14 @@ runs **DirectX 12** by default. Every other platform is Vulkan-only. Override
 the default per run with a flag on the game's command line:
 
 ```powershell
-Amnesia.exe              # DirectX 12 on Windows, Vulkan elsewhere
-Amnesia.exe --vulkan     # force Vulkan
-Amnesia.exe --d3d12      # force DirectX 12
+Soma.exe              # DirectX 12 on Windows, Vulkan elsewhere
+Soma.exe --vulkan     # force Vulkan
+Soma.exe --d3d12      # force DirectX 12
 ```
 
 `cGraphics::Init` logs the backend it brought up as `Graphics API: <name>` in
 `hpl.log`; quote that line in bug reports. The flags combine with the optional
-init-config path, e.g. `Amnesia.exe --vulkan config/main_init.cfg`.
+init-config path, e.g. `Soma.exe --vulkan config/main_init.cfg`.
 
 Pass `--with-d3d12=no` at generation time for a Vulkan-only Windows build. In
 that build `--d3d12` stops with an error naming the flag to rebuild with: a
@@ -372,19 +317,19 @@ build-premake\tests\<Config>\RID3D12MipGenerationSmoke.exe --no-debug-layer
 The compiler-only `RID3D12ShaderFixtures` target builds Slang-to-DXIL fixtures under `tests/graphics/ri_d3d12/shaders/` into `build-premake\tests\<Config>\compiled_shaders\d3d12\`: `triangle.slang` provides `VSMain` (vertex, output `triangle.vert.dxil`) and `PSMain` (fragment, output `triangle.frag.dxil`), and `compute.slang` provides `CSMain` (compute, output `compute.comp.dxil`). Each entry is compiled with `-target dxil -profile sm_6_6 -matrix-layout-column-major` and explicit `-entry`/`-stage`; no `-fvk-*` or SPIR-V flags are passed. Build it explicitly after generating the solution:
 
 ```powershell
-msbuild build-premake\Amnesia.sln /t:RID3D12ShaderFixtures /p:Configuration=Debug /p:Platform=x64
+msbuild build-premake\Soma.sln /t:RID3D12ShaderFixtures /p:Configuration=Debug /p:Platform=x64
 ```
 
-The pinned Slang 2026.22 distribution used by [`premake/slang.lua`](premake/slang.lua) emits DXIL directly, so no external DXC or `dxil.dll` is required for these fixtures; the generated `.dxil` files carry the standard `DXBC` container magic and DXIL entry-point/shader-model metadata. This target adds no DXIL loading, root signatures, PSOs, or rendering: it is compilation infrastructure only. The production engine continues to load its SPIR-V shader artifacts unchanged, and the existing SPIR-V build rules for the `Amnesia` project are unaffected by enabling this target.
+The pinned Slang 2026.22 distribution used by [`premake/slang.lua`](premake/slang.lua) emits DXIL directly, so no external DXC or `dxil.dll` is required for these fixtures; the generated `.dxil` files carry the standard `DXBC` container magic and DXIL entry-point/shader-model metadata. This target adds no DXIL loading, root signatures, PSOs, or rendering: it is compilation infrastructure only. The production engine continues to load its SPIR-V shader artifacts unchanged, and the existing SPIR-V build rules for the `Soma` project are unaffected by enabling this target.
 
 #### Agility SDK integration
 
 `--with-d3d12=yes` pins the stable Microsoft DirectX 12 Agility SDK (`Microsoft.Direct3D.D3D12` 1.619.5, SDK version 619). Premake auto-acquires the NuGet package into `build-premake/_deps/agility-sdk/` and validates it by SHA-256 (`0e9bcf32aac9a79343ede9b21e4864950ee54577e3d8e19bfcdf002bb4e9bfd6`). A local extracted copy of the same version can be pointed at with `--agility-sdk-dir=PATH`. The pinned headers precede the Windows SDK's `d3d12.h` at workspace scope so HPL2 and every RI header consumer agrees on declarations.
 
-Each DX12 executable (Amnesia, editors, MshConverter, RID3D12*Smoke) carries C-linkage data exports `D3D12SDKVersion = 619` and `D3D12SDKPath = ".\\D3D12\\"` from `premake/runtime/D3D12AgilityExports.cpp`. Windows resolves `.\D3D12\` relative to the executable, so runtime file layout next to each `.exe` is:
+Each DX12 executable (Soma, editors, MshConverter, RID3D12*Smoke) carries C-linkage data exports `D3D12SDKVersion = 619` and `D3D12SDKPath = ".\\D3D12\\"` from `premake/runtime/D3D12AgilityExports.cpp`. Windows resolves `.\D3D12\` relative to the executable, so runtime file layout next to each `.exe` is:
 
 ```text
-Amnesia.exe (or RID3D12DeviceSmoke.exe, ...)
+Soma.exe (or RID3D12DeviceSmoke.exe, ...)
 D3D12\D3D12Core.dll
 D3D12\d3d12SDKLayers.dll   (used only with the debug layer enabled)
 licenses\agility\LICENSE.txt
@@ -393,7 +338,7 @@ licenses\agility\distributable files.txt
 licenses\agility\README.md
 ```
 
-The staging is owned by `AgilityRuntimeGame` (into `build-premake\amnesia\<Config>\`) and `AgilityRuntimeTests` (into `build-premake\tests\<Config>\`); a missing destination file is restored on the next build without requiring the executable itself to relink. `msbuild /t:Clean` scrubs the staged `D3D12\` and `licenses\agility\` subfolders.
+The staging is owned by `AgilityRuntimeGame` (into `build-premake\soma\<Config>\`) and `AgilityRuntimeTests` (into `build-premake\tests\<Config>\`); a missing destination file is restored on the next build without requiring the executable itself to relink. `msbuild /t:Clean` scrubs the staged `D3D12\` and `licenses\agility\` subfolders.
 
 Warm builds reuse `build-premake/_deps/agility-sdk/microsoft.direct3d.d3d12.1.619.5/` and do NOT touch the network. Manual verification of one target:
 
@@ -486,9 +431,9 @@ The options below are defined in [`premake/options.lua`](premake/options.lua). P
 ## 8. Running
 
 The release workflow packages the binaries and compiled shaders together with
-all files from `amnesia/resources`, preserving their paths relative to the game
+all files from `soma/resources`, preserving their paths relative to the game
 directory. Extract the release into an existing game installation, merge folders
-and replace matching files, then launch the release's `Amnesia` executable. The
+and replace matching files, then launch the release's `Soma` executable. The
 release includes repository asset overrides, not the complete retail game data.
 Ordinary CI build artifacts contain the build output; the resource overlay is
 added when the final GitHub/itch.io release payloads are assembled.
@@ -497,12 +442,12 @@ The main menu shows the build's version and short commit hash; both are also
 written to the startup log. For a local versioned build, pass
 `--build-version=v1.2.3` to Premake or through a build wrapper after `--`.
 
-Run the built game from the self-contained runtime directory, such as `build-premake/amnesia/Release/` or `build-premake/amnesia/Debug/`. `deploy.sh` copies the game assets from the install directory you pass with `--game-dir <path>` into those output directories, together with the Redux resources; it does not put the newly built executable into the game installation.
+Run the built game from the self-contained runtime directory, such as `build-premake/soma/Release/` or `build-premake/soma/Debug/`. `deploy.sh` copies the game assets from the install directory you pass with `--game-dir <path>` into those output directories, together with the Redux resources; it does not put the newly built executable into the game installation.
 
 If the game complains about missing files, verify the install path and rerun asset staging:
 
 ```bash
-./deploy.sh --game-dir "/path/to/Amnesia The Dark Descent"
+./deploy.sh --game-dir "$HOME/GOG Games/SOMA/game"
 ```
 
-`deploy.sh` falls back to `AMNESIA_GAME_DIRECTORY`, then the default Steam library path. The Windows wrapper's `-GameDir <path>` (or `ATDD_DIR`) only sets the Visual Studio debugging directory.
+`deploy.sh` falls back to `SOMA_GAME_DIRECTORY`, then `$HOME/GOG Games/SOMA/game`. The Windows wrapper's `-GameDir <path>` (or `ATDD_DIR`) only sets the Visual Studio debugging directory.

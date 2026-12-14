@@ -1,0 +1,196 @@
+/// Copyright 2023 Michael Pollind
+/// SPDX-License-Identifier: GPL-3.0
+//
+// SOMA (HPL3) deferred_gbuffer_decal_frag for the box-projected world decals,
+// shared by Standard (Standard.decal.3d) and Hybrid (MainCompositePass).
+//
+//   diffuse  = texel (display space, as HPL3's G-buffer holds it)
+//   diffuse *= lerp(1, detail * 2, DetailWeight * distance fade)
+//   alpha    = texel.a * color.a; discarded at <= 0.01
+//   out      = diffuse * color          (blended by the material BlendMode)
+//   Alpha decals also blend their normal map (weighted by alpha) and, when
+//   they have one, their specular map into the G-buffer.
+//
+// Standard samples with gradients in its own loop (Standard.decal.3d) and
+// shares the per-decal helpers; the ray-traced passes call
+// decalApplyToShading (ray-cone LOD) from prepareDiffuseShading.
+
+import SceneTypes;
+import BlendModes;
+import NormalMap;
+import bindless;   // gDecals / gObjectDecalIndices (world set), sampleBindless2DCone
+import RayCone;    // decalTexLodBase
+import Utils.Color.ColorHelpers;
+
+// Reject receivers nearly perpendicular to the decal's projection axis (a box
+// catching side walls). Two-sided, in box-local space.
+static const float kDecalFacingCos = 0.25f;
+
+// Box clip and facing cull; localPosition is the receiver in decal-local space.
+public bool decalBoxHit(GpuDecal d, float3 positionW, float3 normalW,
+                        out float3 localPosition)
+{
+    localPosition = mul(d.invModelMat, float4(positionW, 1.0f)).xyz;
+    if (any(abs(localPosition) > 0.5f))
+        return false;
+    float3 localNormal = mul((float3x3)d.invModelMat, normalW);
+    float normalLength = length(localNormal);
+    return normalLength >= 1.0e-6f &&
+           abs(localNormal.y) > kDecalFacingCos * normalLength;
+}
+
+// Unclamped atlas UV of the selected cell (projection along local Y, V flipped,
+// matching the editor's baked UVs); callers saturate.
+public float2 decalAtlasUVRaw(GpuDecal d, float3 localPosition)
+{
+    uint sx = max(d.subDivX, 1u);
+    uint sy = max(d.subDivY, 1u);
+    float cellX = float(d.subDivIndex % sx);
+    float cellY = float(d.subDivIndex / sx);
+    return float2((cellX + localPosition.x + 0.5f) / float(sx),
+                  1.0f - (cellY + localPosition.z + 0.5f) / float(sy));
+}
+
+// Detail weight at a positive view depth (meters); 0 without a detail map.
+public float decalDetailWeight(GpuDecal d, float viewDepth)
+{
+    if (d.detailTexIndex == kInvalidTextureIndex || !(d.detailWeight > 0.0f))
+        return 0.0f;
+    float fade = d.detailFadeLength > 1.0e-4f
+                     ? saturate(1.0f - (viewDepth - d.detailFadeStart) / d.detailFadeLength)
+                     : (viewDepth <= d.detailFadeStart ? 1.0f : 0.0f);
+    return d.detailWeight * fade;
+}
+
+// Log2 LOD offset for the detail UV (uv * detailUvMul).
+public float decalDetailLodOffset(GpuDecal d)
+{
+    float2 m = abs(d.detailUvMul);
+    return log2(max(max(m.x, m.y), 1.0e-4f));
+}
+
+// The decal colour in authored display space. `texelLinear` is the sRGB-decoded
+// diffuse sample, `detailTexel` the raw detail sample (ignored at weight 0).
+public float4 decalSourceDisplay(GpuDecal d, float4 texelLinear,
+                                 float3 detailTexel, float detailWeight)
+{
+    float3 rgb = linearToSRGB(max(texelLinear.rgb, 0.0f));
+    if (detailWeight > 0.0f)
+        rgb *= lerp(float3(1.0f), detailTexel * 2.0f, detailWeight);
+    return float4(rgb, texelLinear.a) * d.color;
+}
+
+// HPL3: if (texel.a * color.a <= 0.01) discard.
+public bool decalRejected(float4 sourceDisplay)
+{
+    return !(sourceDisplay.a > kDecalAlphaReject);
+}
+
+// Blend the decal into the linear albedo, through display space as the HPL3
+// G-buffer did (0.5 stays neutral for MulX2).
+public float3 decalBlendAlbedo(uint blendMode, float3 albedoLinear, float4 sourceDisplay)
+{
+    return sRGBToLinear(blendDisplaySpaceExact(blendMode,
+                                               linearToSRGB(max(albedoLinear, 0.0f)),
+                                               sourceDisplay));
+}
+
+// Only alpha-blended decals write the normal and specular G-buffer.
+public bool decalWritesSurface(uint blendMode)
+{
+    return blendMode == kMaterialBlendModeAlpha || blendMode == kMaterialBlendModePremulAlpha;
+}
+
+// World-space tangent frame of the decal's projected UV on a receiver with
+// normal N: T along +u (decal-local +X), B along +v (decal-local -Z), both in
+// the receiver plane.
+public void decalTangentFrame(GpuDecal d, float3 N, out float3 T, out float3 B)
+{
+    float3 du = d.invModelMat[0].xyz;   // gradient of local x
+    float3 dv = -d.invModelMat[2].xyz;  // v = 1 - local z
+    T = du - N * dot(N, du);
+    B = dv - N * dot(N, dv);
+    float tl = dot(T, T), bl = dot(B, B);
+    T = tl > 1.0e-12f ? T * rsqrt(tl) : normalize(cross(N, abs(N.y) < 0.99f ? float3(0, 1, 0) : float3(1, 0, 0)));
+    B = bl > 1.0e-12f ? B * rsqrt(bl) : cross(N, T);
+}
+
+// The decal's world normal from its normal-map texel on the receiver frame.
+public float3 decalNormal(GpuDecal d, float4 normalTexel, float3 N, float3 T, float3 B)
+{
+    float3 nTS = decodeNormalMap(normalTexel, d.decalConfig);
+    float3 n = nTS.x * T + nTS.y * B + nTS.z * N;
+    float l = dot(n, n);
+    return l > 1.0e-12f ? n * rsqrt(l) : N;
+}
+
+// Premultiplied decal specular accumulation (xy = spec, w = coverage).
+public void decalAccumulateSpecular(inout float4 acc, float2 spec, float alpha)
+{
+    acc.xy = spec * alpha + acc.xy * (1.0f - alpha);
+    acc.w = alpha + acc.w * (1.0f - alpha);
+}
+
+// Resolve accumulated decal specular over the receiver's (intensity, gloss).
+// Returns false when no decal specular covers the point.
+public bool decalResolveSpecular(float4 acc, bool receiverHasSpec, inout float2 spec)
+{
+    if (!(acc.w > 1.0e-4f))
+        return false;
+    float2 decalValue = acc.xy / acc.w;
+    float2 base = receiverHasSpec ? spec : float2(0.0f, decalValue.y);
+    spec = lerp(base, decalValue, saturate(acc.w));
+    return true;
+}
+
+// World-space decal query for the ray-traced passes: every decal on the
+// receiver's list (UniformObject.decalList) blended into the linear albedo,
+// the shading normal and the premultiplied decal specular, sampling through
+// the ray cone. Returns true if any decal touched the albedo.
+public bool decalApplyToShading(uint decalList, float3 posW, float3 vertexNormalW,
+                                float surfaceFootprintW, float viewDepth,
+                                inout float3 albedo, inout float3 shadingNormalW,
+                                inout float4 specularAcc)
+{
+    uint count = decalList & 0xFFu;
+    uint offset = decalList >> 8;
+    bool touched = false;
+    for (uint k = 0u; k < count; ++k)
+    {
+        GpuDecal d = gDecals[gObjectDecalIndices[offset + k]];
+        float3 lp;
+        if (d.diffuseTexIndex == kInvalidTextureIndex ||
+            !decalBoxHit(d, posW, vertexNormalW, lp))
+            continue;
+        float2 uv = saturate(decalAtlasUVRaw(d, lp));
+        float lodBase = decalTexLodBase(d.invModelMat, d.subDivX, d.subDivY,
+                                        surfaceFootprintW);
+        float4 texel = sampleBindless2DCone(d.diffuseTexIndex, uv, lodBase);
+        float detailWeight = decalDetailWeight(d, viewDepth);
+        float3 detail = float3(0.5f);
+        if (detailWeight > 0.0f)
+            detail = sampleBindless2DCone(d.detailTexIndex, uv * d.detailUvMul,
+                                          lodBase + decalDetailLodOffset(d)).rgb;
+        float4 source = decalSourceDisplay(d, texel, detail, detailWeight);
+        if (decalRejected(source))
+            continue;
+        albedo = decalBlendAlbedo(d.blendMode, albedo, source);
+        touched = true;
+
+        if (!decalWritesSurface(d.blendMode))
+            continue;
+        float alpha = saturate(source.a);
+        if (d.normalTexIndex != kInvalidTextureIndex)
+        {
+            float3 T, B;
+            decalTangentFrame(d, vertexNormalW, T, B);
+            float3 n = decalNormal(d, sampleBindless2DCone(d.normalTexIndex, uv, lodBase),
+                                   vertexNormalW, T, B);
+            shadingNormalW = normalize(lerp(shadingNormalW, n, alpha));
+        }
+        if (d.specularTexIndex != kInvalidTextureIndex)
+            decalAccumulateSpecular(specularAcc,
+                sampleBindless2DCone(d.specularTexIndex, uv, lodBase).xy, alpha);
+    }
+    return touched;
+}

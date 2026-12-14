@@ -37,9 +37,6 @@ iEntityWrapperTypePrimitive::iEntityWrapperTypePrimitive(const tString& asElemen
 	AddBool(ePrimitiveBool_CastShadows, "CastShadows", false);
 	AddBool(ePrimitiveBool_TwoSidedShadow, "TwoSidedShadow", false);
 	AddBool(ePrimitiveBool_Collides, "Collides");
-#ifdef AMFP
-	AddBool(ePrimitiveBool_IsOccluder, "IsOccluder");
-#endif
 }
 
 //------------------------------------------------------------------------
@@ -80,11 +77,6 @@ bool iEntityWrapperPrimitive::GetProperty(int alPropID, bool& abX)
 	case ePrimitiveBool_Collides:
 		abX = GetCollides();
 		break;
-#ifdef AMFP
-	case ePrimitiveBool_IsOccluder:
-		abX = IsOccluder();
-		break;
-#endif
 	default:
 		return false;
 	}
@@ -126,11 +118,6 @@ bool iEntityWrapperPrimitive::SetProperty(int alPropID, const bool& abX)
 	case ePrimitiveBool_Collides:
 		SetCollides(abX);
 		break;
-#ifdef AMFP
-	case ePrimitiveBool_IsOccluder:
-		SetIsOccluder(abX);
-		break;
-#endif
 	default:
 		return false;
 	}

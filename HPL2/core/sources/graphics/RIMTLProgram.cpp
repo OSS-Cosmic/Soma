@@ -2,7 +2,7 @@
 // caches, shadow resource bindings, push constants and the bindless argument
 // buffer.
 //
-// Binding model (see amnesia/slang/BindlessAccess.h and the slangc Metal rule
+// Binding model (see soma/slang/BindlessAccess.h and the slangc Metal rule
 // in premake/slang.lua):
 //   * Every non-bindless global is an auto-slotted [[buffer]] / [[texture]] /
 //     [[sampler]] whose index the reflection JSON names. Indices are

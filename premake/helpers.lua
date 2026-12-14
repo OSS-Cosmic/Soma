@@ -25,7 +25,7 @@ function deps_public_includes()
     }
 end
 
--- Runtime artifacts + shared libs go to build-premake/amnesia/<config>/
+-- Runtime artifacts + shared libs go to build-premake/soma/<config>/
 -- alongside the game; the optional subdir (e.g. "libs") nests under it.
 --
 -- The second argument is the product context when the first argument is the
@@ -33,10 +33,10 @@ end
 -- also accepted. Keeping both forms lets external.lua retain its existing
 -- runtime_dir("libs") calls while products can opt into an isolated runtime.
 function runtime_context(product, target_layout)
-    product = product or "amnesia"
-    if product == "" then product = "amnesia" end
+    product = product or "soma"
+    if product == "" then product = "soma" end
     if target_layout == "tests" or product == "tests" then return "tests" end
-    if product == "game" then return "amnesia" end
+    if product == "game" then return "soma" end
     return product
 end
 
@@ -60,7 +60,7 @@ function runtime_dir(product_or_subdir, subdir_or_product)
             product, subdir = product_or_subdir, subdir_or_product
         end
     elseif is_runtime_subdir(product_or_subdir) then
-        product, subdir = "amnesia", product_or_subdir
+        product, subdir = "soma", product_or_subdir
     else
         product, subdir = product_or_subdir, ""
     end
@@ -125,7 +125,7 @@ function generated_includes()
 end
 
 -- Standard output layout for a target. kind: "runtime" (exe / shared lib that
--- must sit next to Amnesia) or "static" (intermediate static lib).
+-- must sit next to Soma) or "static" (intermediate static lib).
 function set_output(kind, product)
     if type(kind) == "table" then
         product = kind.product or kind.context
@@ -136,13 +136,13 @@ function set_output(kind, product)
     end
     objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
     if kind == "runtime" then
-        targetdir (runtime_dir(product or "amnesia", ""))
+        targetdir (runtime_dir(product or "soma", ""))
         -- The engine resolves config/resources relative to the working dir.
         -- Windows developers set ATDD_DIR to the game install/data directory.
         filter "system:windows"
             debugdir "$(ATDD_DIR)"
         filter "system:not windows"
-            debugdir (runtime_dir(product or "amnesia", ""))
+            debugdir (runtime_dir(product or "soma", ""))
         filter {}
     else
         targetdir (BUILD_OUT .. "/lib/%{cfg.buildcfg}")
@@ -265,7 +265,7 @@ CMAKE = _OPTIONS["cmake"] or "cmake"
 
 -- Link the engine + its full dependency set into a final executable. premake
 -- does NOT transitively propagate a static library's links to consumers, so
--- every executable (Amnesia, editors, MshConverter) must link the whole set.
+-- every executable (Soma, editors, MshConverter) must link the whole set.
 -- linkgroups handles the circular static-lib references (vorbis<->ogg, etc.).
 function link_engine(target_layout, product)
     if type(target_layout) == "table" then
@@ -282,14 +282,8 @@ function link_engine(target_layout, product)
     end
     target_layout = target_layout or "game"
     product = runtime_context(product, target_layout)
-    local dependency_product = target_layout == "tests" and "amnesia" or product
-    -- AMFP links its own engine build; consumer TUs need the same define so
-    -- they see the same class layouts as the library.
+    local dependency_product = target_layout == "tests" and "soma" or product
     local engine_lib, angelscript_lib = "HPL2", "AngelScript"
-    if product == "amfp" then
-        engine_lib, angelscript_lib = "HPL2_AMFP", "AngelScript_AMFP"
-        defines { "AMFP" }
-    end
     -- macOS is Metal-only: metal-c takes the Vulkan loader's (volk) slot.
     local gpu_loader = (os.target() == "macosx") and "metal-c" or "volk"
     links {

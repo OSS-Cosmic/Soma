@@ -32,6 +32,8 @@
 #include "resources/BinaryBuffer.h"
 #include "resources/XmlHelper.h"
 #include "resources/XmlDelta.h"
+#include "resources/HpmMapAdapter.h"
+#include "resources/HpmMapFiles.h"
 #include "scene/LightParameters.h"
 
 #include <tinyxml2.h>
@@ -88,8 +90,6 @@ namespace hpl {
 		return apVtxBuffer && (apVtxBuffer->GetVertexElementFlags() & eVertexElementFlag_Position);
 	}
 
-	#define kEncryptKey 0x4E5F16F0
-
 	//-----------------------------------------------------------------------
 
 	//////////////////////////////////////////////////////////////////////////
@@ -118,8 +118,7 @@ namespace hpl {
 	
 	cWorldLoaderHplMap::cWorldLoaderHplMap()
 	{
-		AddSupportedExtension("map");
-		AddSupportedExtension("cmap");
+		AddSupportedExtension("hpm");
 
 		mpCurrentWorld = NULL;
 		mpCurrentPhysicsWorld = NULL; 
@@ -175,77 +174,22 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 	
+	static void LoadToneMapping(tinyxml2::XMLElement* apMapData, tinyxml2::XMLElement* apContents, cWorld* apWorld);
+
 	cWorld* cWorldLoaderHplMap::LoadWorld(const tWString& asFile,tWorldLoadFlag aFlags)
 	{
 		unsigned long lLoadStartTime = cPlatform::GetApplicationTime();
 		mlCurrentFlags = aFlags;
-		bool bLoadedFromNormalFile=false;
 
 		///////////////////////
-		//Load the map file
+		// Load the map: a SOMA split map (X.hpm + X.hpm_<Track>), converted in
+		// memory into the map tree the rest of this loader reads.
 		tinyxml2::XMLDocument xmlDoc;
-		tWString sExt = cString::ToLowerCaseW(cString::GetFileExtW(asFile));
-		if(sExt != _W("cmap"))
+		mMapSourceDate = cPlatform::FileModifiedDate(asFile);
+		msCurrentMapFile = asFile;
+		if(LoadHpmAsHplMap(asFile, xmlDoc)==false)
 		{
-			if(LoadXmlFile(xmlDoc, asFile)==false)
-			{
-				return NULL;
-			}
-			bLoadedFromNormalFile = true;
-		}
-		///////////////////////
-		//Load compressed
-		else if(cResources::GetCreateAndLoadCompressedMaps())
-		{
-			cBinaryBuffer compBuffer;
-			if(compBuffer.Load(asFile)==false)
-			{
-				//Log("Could not load compressed map!\n");
-				return NULL;
-			}
-
-			int lKey = kEncryptKey;
-			compBuffer.XorTransform((char*)&lKey, sizeof(lKey));
-
-			cBinaryBuffer textBuff;
-			if(textBuff.DecompressAndAddFromBuffer(&compBuffer, false)==false)
-			{
-				//Log("Could not decompress map!\n");
-				return NULL;
-			}
-
-			if(xmlDoc.Parse(textBuff.GetDataPointer())!=tinyxml2::XML_SUCCESS)
-			{
-				//Log("Could not parse map!\n");
-				return NULL;
-			}
-		}
-
-		///////////////////////
-		//Save to compressed
-		if(cResources::GetCreateAndLoadCompressedMaps() && bLoadedFromNormalFile)
-		{
-			tWString sCompFile = cString::SetFileExtW(asFile,_W("cmap"));
-
-			//Only recreate if file does not exist or if out of date.
-			if(	cPlatform::FileExists(sCompFile)==false || 
-				cPlatform::FileModifiedDate(sCompFile) < cPlatform::FileModifiedDate(asFile))
-			{
-				tinyxml2::XMLPrinter printer;
-				xmlDoc.Print(&printer);
-				tString sData = printer.CStr();
-
-				cBinaryBuffer textBuff;
-				textBuff.AddCharArray(sData.c_str(), sData.size()+1);
-
-				cBinaryBuffer compBuff;
-				compBuff.CompressAndAdd(textBuff.GetDataPointer(), textBuff.GetSize());
-				
-				int lKey = kEncryptKey;
-				compBuff.XorTransform((char*)&lKey, sizeof(lKey));
-
-				compBuff.Save(sCompFile);
-			}
+			return NULL;
 		}
 
 		////////////////////////////////////
@@ -263,9 +207,8 @@ namespace hpl {
 		////////////////////////////////////
 		// Apply any .map_delta overlays to the parsed tree.
 		//
-		// This happens after the .cmap round trip above (so patched content is
-		// never baked into a compressed map) and before anything reads the tree,
-		// so every per-object loader below stays delta-unaware. The file on disk
+		// This happens before anything reads the tree, so every per-object
+		// loader below stays delta-unaware. The file on disk
 		// is untouched -- only this in-memory document is patched.
 		mlDeltaHash = ApplyMapDeltas(asFile, pXmlMapData);
 
@@ -277,10 +220,12 @@ namespace hpl {
 		mlStaticMeshBodiesCreated = 0;
 		mlStaticMeshEntitiesCreated =0;
 
-		msCacheFileExt = _W("map_cache");
+		// SOMA ships its own (incompatible) X.map_cache next to every .hpm, so
+		// our cache uses a separate extension and never reads or overwrites it.
+		msCacheFileExt = _W("redux_map_cache");
 		if( (mlCurrentFlags & eWorldLoadFlag_FastPhysicsLoad) || (mlCurrentFlags & eWorldLoadFlag_FastStaticLoad) )
 		{
-			msCacheFileExt = _W("map_cache_fastload");
+			msCacheFileExt += _W("_fastload");
 		}
 
 		//////////////////////////////////////////////
@@ -356,6 +301,10 @@ namespace hpl {
 		{
 			return NULL;
 		}
+
+		////////////////////////////////////
+		// SOMA tone mapping: GlobalSettings/PostEffects and exposure areas
+		LoadToneMapping(pXmlMapData, pXmlContents, mpCurrentWorld);
 
 		///////////////////////////////////
 		// Load File Indices
@@ -517,6 +466,57 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	// The converter keeps SOMA's GlobalSettings beside MapData and copies
+	// ExposureArea objects to MapContents/ExposureAreas. HPL2 maps have
+	// neither and keep the defaults (no exposure change, no grading).
+	static void LoadToneMapping(tinyxml2::XMLElement* apMapData, tinyxml2::XMLElement* apContents, cWorld* apWorld)
+	{
+		cMapToneMapping settings;
+		tinyxml2::XMLElement* pGlobal = apMapData->FirstChildElement("GlobalSettings");
+		tinyxml2::XMLElement* pPost = pGlobal ? pGlobal->FirstChildElement("PostEffects") : NULL;
+		if(pPost)
+		{
+			settings.mfExposure = GetAttributeFloat(pPost, "ToneMappingExposure", 0.0f);
+			settings.mfKey = GetAttributeFloat(pPost, "ToneMappingKey", 0.5f);
+			settings.mfWhiteCut = GetAttributeFloat(pPost, "ToneMappingWhiteCut", 3.5f);
+			settings.msColorGradingTexture = GetAttributeString(pPost, "ColorGradingTexture", "");
+		}
+
+		cToneMappingState& toneMapping = apWorld->GetToneMapping();
+		toneMapping.SetMapSettings(settings);
+
+		tinyxml2::XMLElement* pAreas = apContents->FirstChildElement("ExposureAreas");
+		for(tinyxml2::XMLElement* pArea = pAreas ? pAreas->FirstChildElement("ExposureArea") : NULL; pArea;
+			pArea = pArea->NextSiblingElement("ExposureArea"))
+		{
+			cExposureAreaDesc area;
+			area.msName = GetAttributeString(pArea, "Name", "");
+			area.mvCenter = GetAttributeVector3f(pArea, "WorldPos", 0);
+			// HPL3 areas are a unit box scaled by Scale and rotated by Rotation.
+			const cVector3f vScale = GetAttributeVector3f(pArea, "Scale", 1);
+			area.mvHalfSize = cVector3f(std::fabs(vScale.x), std::fabs(vScale.y), std::fabs(vScale.z)) * 0.5f;
+			const cMatrixf mtxRot = cMath::MatrixRotate(GetAttributeVector3f(pArea, "Rotation", 0), eEulerRotationOrder_XYZ);
+			for(int i=0; i<3; ++i)
+				area.mvAxis[i] = cVector3f(mtxRot.m[0][i], mtxRot.m[1][i], mtxRot.m[2][i]);
+			area.mfExposure = GetAttributeFloat(pArea, "Exposure", 0.0f);
+			area.mfWhiteCut = GetAttributeFloat(pArea, "WhiteCut", settings.mfWhiteCut);
+			area.mfTransitionTime = GetAttributeFloat(pArea, "TransitionTime", 1.0f);
+			toneMapping.AddExposureArea(area);
+		}
+	}
+
+	//-----------------------------------------------------------------------
+
+	bool cWorldLoaderHplMap::LoadHpmAsHplMap(const tWString& asFile, tinyxml2::XMLDocument& aDoc)
+	{
+		cDate newestDate;
+		if(LoadHpmAsHplMapDocument(asFile, aDoc, NULL, &newestDate)==false) return false;
+		if(mMapSourceDate < newestDate) mMapSourceDate = newestDate;
+		return true;
+	}
+
+	//-----------------------------------------------------------------------
+
 	void cWorldLoaderHplMap::LoadCacheFile(const tWString& asFile)
 	{
 #if (defined(__PPC__) || defined(__ppc__))
@@ -526,7 +526,7 @@ namespace hpl {
 		
 		////////////////////////////////////////
 		// Check if there is a cache file
-		cDate currentDate = cPlatform::FileModifiedDate(asFile);
+		cDate currentDate = mMapSourceDate;
 		cDate cacheDate = cPlatform::FileModifiedDate(sCacheFile);
 		
 		// ForceCacheLoadingAndSkipSaving promises a prebuilt cache shipped beside
@@ -645,6 +645,9 @@ namespace hpl {
 			binBuff.GetString(&sMaterial);
 			bool bCastShadows = binBuff.GetBool();
 			bool bTwoSidedShadow = binBuff.GetBool();
+			cColor colorMul, illumColor;
+			binBuff.GetColor(&colorMul);
+			binBuff.GetColor(&illumColor);
 
 			if(gbLogCacheLoad) Log("Mesh %d: '%s' '%s'\n", mesh, sName.c_str(), sMaterial.c_str());
 
@@ -790,6 +793,8 @@ namespace hpl {
             cMeshEntity *pMeshEntity = mpCurrentWorld->CreateMeshEntity(sName, pMesh, true);	
 			pMeshEntity->SetRenderFlagBit(eRenderableFlag_ShadowCaster, bCastShadows);
 			pMeshEntity->SetRenderFlagBit(eRenderableFlag_TwoSidedShadow, bTwoSidedShadow);
+			pMeshEntity->SetColorMul(colorMul);
+			pMeshEntity->SetIllumColor(illumColor);
 		}
 
 
@@ -887,6 +892,8 @@ namespace hpl {
 			binBuff.AddString(pSubMesh->GetMaterialName());
 			binBuff.AddBool(pSubEnt->GetRenderFlagBit(eRenderableFlag_ShadowCaster));
 			binBuff.AddBool(pSubEnt->GetRenderFlagBit(eRenderableFlag_TwoSidedShadow));
+			binBuff.AddColor(pSubEnt->GetColorMul());
+			binBuff.AddColor(pSubEnt->GetIllumColor());
 
 			
 			////////////////////////////
@@ -1121,6 +1128,10 @@ namespace hpl {
 		}
 
 		///////////////////////////////////////
+		//SOMA terrain (height map patches)
+		CreateTerrain(apXmlContents, lstMeshEntities, pTempContainer);
+
+		///////////////////////////////////////
 		//Iterate and load decals (skip when fast loading!)
 		tinyxml2::XMLElement* pXmlDecals = apXmlContents->FirstChildElement("Decals");
 		if(pXmlDecals && !(mlCurrentFlags & eWorldLoadFlag_FastStaticLoad))
@@ -1183,6 +1194,26 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	// Objects combine into one mesh only with the same per-object tints: the
+	// combined entity carries a single ColorMul / IllumColor.
+	static int CompareColor(const cColor& aA, const cColor& aB)
+	{
+		const float vA[4] = {aA.r, aA.g, aA.b, aA.a};
+		const float vB[4] = {aB.r, aB.g, aB.b, aB.a};
+		for(int i=0; i<4; ++i)
+		{
+			if(vA[i] != vB[i]) return vA[i] < vB[i] ? -1 : 1;
+		}
+		return 0;
+	}
+
+	static int CompareTints(iRenderable* apA, iRenderable* apB)
+	{
+		int lCmp = CompareColor(apA->GetColorMul(), apB->GetColorMul());
+		if(lCmp != 0) return lCmp;
+		return CompareColor(apA->GetIllumColor(), apB->GetIllumColor());
+	}
+
 	static bool SortStaticSubMeshesForMeshes(iRenderable* apObjectDataA, iRenderable* apObjectDataB)
 	{
 		//Is shadow caster check
@@ -1204,6 +1235,9 @@ namespace hpl {
 		{
 			return apObjectDataA->GetMaterial() < apObjectDataB->GetMaterial();
 		}
+		//Tint check
+		const int lTintCmp = CompareTints(apObjectDataA, apObjectDataB);
+		if(lTintCmp != 0) return lTintCmp < 0;
 
 		return apObjectDataA->GetVertexBuffer() < apObjectDataB->GetVertexBuffer();
 	}
@@ -1354,6 +1388,7 @@ namespace hpl {
 				if(	pNextObject->GetMaterial() != pMeshObject->GetMaterial() ||
 					pNextObject->GetRenderFlagBit(eRenderableFlag_ShadowCaster) != pMeshObject->GetRenderFlagBit(eRenderableFlag_ShadowCaster) ||
 					pNextObject->GetRenderFlagBit(eRenderableFlag_TwoSidedShadow) != pMeshObject->GetRenderFlagBit(eRenderableFlag_TwoSidedShadow) ||
+					CompareTints(pNextObject, pMeshObject) != 0 ||
 					pNextObjectUserData->mbCombine == false)
 				{
 					CombineObjectsAndCreateMeshEntity(vMeshObjects, lFirstInSequence, (int) i);
@@ -1391,7 +1426,7 @@ namespace hpl {
 
 			////////////////////////
 			//Check so this is not the last element in array
-			if(i < vMeshObjects.size()-1)
+			if(i + 1 < vPhysicsObjects.size())
 			{
 				cHplMapPhysicsObject& nextObject = vPhysicsObjects[i+1];
 
@@ -1583,6 +1618,8 @@ namespace hpl {
 		//Set up variables
 		pMeshEntity->SetRenderFlagBit(eRenderableFlag_ShadowCaster, pFirstObject->GetRenderFlagBit(eRenderableFlag_ShadowCaster));
 		pMeshEntity->SetRenderFlagBit(eRenderableFlag_TwoSidedShadow, pFirstObject->GetRenderFlagBit(eRenderableFlag_TwoSidedShadow));
+		pMeshEntity->SetColorMul(pFirstObject->GetColorMul());
+		pMeshEntity->SetIllumColor(pFirstObject->GetIllumColor());
 
 		//Add to list
 		mlstStaticMeshEntities.push_back(pMeshEntity);
@@ -1757,6 +1794,20 @@ namespace hpl {
 		cVector3f vPosition = GetAttributeVector3f(apElement, "WorldPos",0);
 		cVector3f vScale = GetAttributeVector3f(apElement, "Scale",1);
 		cVector3f vRotation = GetAttributeVector3f(apElement, "Rotation",0);
+		// Optional quaternion rotation ("w x y z"), used by SOMA detail meshes.
+		cMatrixf mtxRotation = cMath::MatrixRotate(vRotation, eEulerRotationOrder_XYZ);
+		tString sRotationQuat = GetAttributeString(apElement, "RotationQuat", "");
+		if(sRotationQuat != "")
+		{
+			tFloatVec vQuat;
+			cString::GetFloatVec(sRotationQuat, vQuat);
+			if(vQuat.size() == 4)
+			{
+				cQuaternion qRot(vQuat[0], cVector3f(vQuat[1], vQuat[2], vQuat[3]));
+				qRot.Normalize();
+				mtxRotation = cMath::MatrixQuaternion(qRot);
+			}
+		}
 
 		bool bCollides = GetAttributeBool(apElement, "Collides", true);
 		bool bCastsShadows = GetAttributeBool(apElement, "CastShadows", true);
@@ -1793,6 +1844,16 @@ namespace hpl {
 		pMeshEntity->SetRenderFlagBit(eRenderableFlag_ShadowCaster, bCastsShadows);
 		pMeshEntity->SetRenderFlagBit(eRenderableFlag_TwoSidedShadow, bTwoSidedShadow);
 		pMeshEntity->SetUniqueID(lID);
+
+		// SOMA per-object tints (display space). IllumBrightness scales the
+		// illumination colour, so both travel as one colour.
+		pMeshEntity->SetColorMul(GetAttributeColor(apElement, "ColorMul", cColor(1,1)));
+		{
+			cColor illumColor = GetAttributeColor(apElement, "IllumColor", cColor(1,1));
+			const float fIllumBrightness = cMath::Max(GetAttributeFloat(apElement, "IllumBrightness", 1.0f), 0.0f);
+			pMeshEntity->SetIllumColor(cColor(illumColor.r * fIllumBrightness, illumColor.g * fIllumBrightness,
+											  illumColor.b * fIllumBrightness, 1.0f));
+		}
 
 		alstMeshEntities.push_back(pMeshEntity);
 
@@ -1890,7 +1951,7 @@ namespace hpl {
 		//Create shape bodies
 		if(bCollides)
 		{
-			cMatrixf mtxBodyTransform = cMath::MatrixRotate(vRotation, eEulerRotationOrder_XYZ);
+			cMatrixf mtxBodyTransform = mtxRotation;
 			mtxBodyTransform.SetTranslation(vPosition);
 
 			for(int i=0; i<pMeshEntity->GetSubMeshEntityNum(); ++i)
@@ -1903,7 +1964,7 @@ namespace hpl {
 		
 		////////////////////////////////
 		//Setup mesh entity
-		pMeshEntity->SetWorldMatrix(cMath::MatrixMul(cMath::MatrixRotate(vRotation, eEulerRotationOrder_XYZ),cMath::MatrixScale(vScale)));
+		pMeshEntity->SetWorldMatrix(cMath::MatrixMul(mtxRotation,cMath::MatrixScale(vScale)));
 		pMeshEntity->SetPosition(vPosition);
 	}
 
@@ -2076,6 +2137,8 @@ namespace hpl {
 			pMeshEntity->SetRenderFlagBit(eRenderableFlag_ShadowCaster, bCastsShadows);
 			pMeshEntity->SetRenderFlagBit(eRenderableFlag_TwoSidedShadow, bTwoSidedShadow);
 			pMeshEntity->GetSubMeshEntity(0)->GetSubMesh()->SetMaterialName(sMaterialName);
+			// SOMA plane tint, the primitive's ColorMul.
+			pMeshEntity->SetColorMul(GetAttributeColor(apElement, "DiffuseColorMul", cColor(1,1)));
 		}
 
 		//////////////////////////////////
@@ -2119,6 +2182,221 @@ namespace hpl {
 			}
 		}
 
+	}
+
+	//-----------------------------------------------------------------------
+
+	void cWorldLoaderHplMap::AddStaticMeshEntity(cMeshEntity* apMeshEntity, bool abCollides, tMeshEntityList& alstMeshEntities,
+												cRenderableContainer_BoxTree *apContainer)
+	{
+		alstMeshEntities.push_back(apMeshEntity);
+		for(int i=0; i<apMeshEntity->GetSubMeshEntityNum(); ++i)
+		{
+			cSubMeshEntity *pSubEnt = apMeshEntity->GetSubMeshEntity(i);
+
+			cHplMapStaticUserData *pUserData = hplNew(cHplMapStaticUserData, ());
+			pUserData->mvScale = 1;
+			pUserData->mbCollides = abCollides;
+			pUserData->mbVisible = true;
+			pUserData->mbCharCollider = false;
+			pUserData->mbCombine = true;
+
+			pSubEnt->SetUserData(pUserData);
+			mlstTempStaticUserData.push_back(pUserData);
+
+			apContainer->Add(pSubEnt);
+		}
+	}
+
+	//-----------------------------------------------------------------------
+
+	static bool LoadHpmDds(const tWString& asFile, cHpmDdsImage& aImage)
+	{
+		FILE *pFile = cPlatform::OpenFile(asFile, _W("rb"));
+		if(pFile==NULL) return false;
+		std::vector<unsigned char> vData;
+		fseek(pFile, 0, SEEK_END);
+		long lSize = ftell(pFile);
+		fseek(pFile, 0, SEEK_SET);
+		if(lSize > 0)
+		{
+			vData.resize((size_t)lSize);
+			if(fread(vData.data(), 1, vData.size(), pFile) != vData.size()) vData.clear();
+		}
+		fclose(pFile);
+		return HpmDecodeUncompressedDds(vData.data(), vData.size(), aImage);
+	}
+
+	// SOMA terrain: a square height map centred on the world origin
+	// (X.hpm_Terrain_heightmap.dds, 24 bit height in 0..MaxHeight) and up to N
+	// blend layers (X.hpm_Terrain_blendlayer_N.dds), each weighting 4 materials
+	// through its R,G,B,A channels. There is no terrain shader yet, so each
+	// GeometryPatchSize patch is a static mesh that uses its dominant material.
+	void cWorldLoaderHplMap::CreateTerrain(	tinyxml2::XMLElement* apXmlContents, tMeshEntityList& alstMeshEntities,
+											cRenderableContainer_BoxTree *apContainer)
+	{
+		tinyxml2::XMLElement* pTerrain = apXmlContents->FirstChildElement("Terrain");
+		if(pTerrain==NULL || GetAttributeBool(pTerrain, "Active", false)==false) return;
+
+		const float fMaxHeight = GetAttributeFloat(pTerrain, "MaxHeight", 1);
+		const float fUnitSize = GetAttributeFloat(pTerrain, "UnitSize", 1);
+		const int lPatchQuads = cMath::Max(GetAttributeInt(pTerrain, "GeometryPatchSize", 32), 1);
+
+		cHpmDdsImage heightMap;
+		tWString sHeightFile = msCurrentMapFile + _W("_Terrain_heightmap.dds");
+		if(LoadHpmDds(sHeightFile, heightMap)==false)
+		{
+			Error("Could not load terrain height map '%s'\n", cString::To8Char(sHeightFile).c_str());
+			return;
+		}
+
+		//////////////////////////////
+		// Materials: slot 0 is the base material, then 4 per blend layer.
+		struct cTerrainMaterial { tString msFile; float mfTile; int mlLayer; int mlChannel; };
+		std::vector<cTerrainMaterial> vMaterials;
+		vMaterials.push_back({GetAttributeString(pTerrain, "BaseMaterialFile", ""),
+							  GetAttributeFloat(pTerrain, "BaseMaterialTileAmount", 1), -1, -1});
+
+		std::vector<cHpmDdsImage> vBlendLayers;
+		tinyxml2::XMLElement* pLayers = pTerrain->FirstChildElement("BlendLayers");
+		for(tinyxml2::XMLElement* pLayer = pLayers ? pLayers->FirstChildElement("BlendLayer") : NULL; pLayer;
+			pLayer = pLayer->NextSiblingElement("BlendLayer"))
+		{
+			int lLayer = (int)vBlendLayers.size();
+			vBlendLayers.push_back(cHpmDdsImage());
+			tWString sLayerFile = msCurrentMapFile + _W("_Terrain_blendlayer_") + cString::To16Char(cString::ToString(lLayer)) + _W(".dds");
+			if(LoadHpmDds(sLayerFile, vBlendLayers.back())==false) continue;
+
+			int lChannel = 0;
+			for(tinyxml2::XMLElement* pMat = pLayer->FirstChildElement("Material"); pMat && lChannel < 4;
+				pMat = pMat->NextSiblingElement("Material"), ++lChannel)
+			{
+				tString sFile = GetAttributeString(pMat, "File", "");
+				if(sFile=="") continue;
+				vMaterials.push_back({sFile, GetAttributeFloat(pMat, "TileAmount", 1), lLayer, lChannel});
+			}
+		}
+
+		const int lSize = heightMap.mlWidth;
+		const int lSizeZ = heightMap.mlHeight;
+		const float fHalfX = lSize * 0.5f, fHalfZ = lSizeZ * 0.5f;
+		auto WorldHeight = [&](int x, int z) { return heightMap.Height24(x, z) * fMaxHeight; };
+		auto LayerWeight = [&](const cTerrainMaterial& aMat, int x, int z) {
+			const cHpmDdsImage& layer = vBlendLayers[aMat.mlLayer];
+			if(layer.mlWidth == 0) return 0.0f;
+			int lx = (int)((x + 0.5f) * layer.mlWidth / lSize);
+			int lz = (int)((z + 0.5f) * layer.mlHeight / lSizeZ);
+			return layer.Channel(lx, lz, aMat.mlChannel);
+		};
+
+		int lPatches = 0;
+		for(int pz = 0; pz < lSizeZ - 1; pz += lPatchQuads)
+		{
+			for(int px = 0; px < lSize - 1; px += lPatchQuads)
+			{
+				int lQuadsX = cMath::Min(lPatchQuads, lSize - 1 - px);
+				int lQuadsZ = cMath::Min(lPatchQuads, lSizeZ - 1 - pz);
+
+				//////////////////////////////
+				// Dominant material over the patch
+				std::vector<float> vWeights(vMaterials.size(), 0.0f);
+				for(int z = pz; z <= pz + lQuadsZ; z += 2)
+				{
+					for(int x = px; x <= px + lQuadsX; x += 2)
+					{
+						float fSum = 0;
+						for(size_t m = 1; m < vMaterials.size(); ++m)
+						{
+							float fW = LayerWeight(vMaterials[m], x, z);
+							vWeights[m] += fW;
+							fSum += fW;
+						}
+						vWeights[0] += cMath::Max(0.0f, 1.0f - fSum);
+					}
+				}
+				size_t lBest = 0;
+				for(size_t m = 0; m < vMaterials.size(); ++m)
+				{
+					if(vMaterials[lBest].msFile=="" || (vMaterials[m].msFile!="" && vWeights[m] > vWeights[lBest])) lBest = m;
+				}
+				const cTerrainMaterial& material = vMaterials[lBest];
+				if(material.msFile=="") continue;
+				tString sMaterial = material.msFile;
+				if(mlCurrentFlags & eWorldLoadFlag_FastStaticLoad)
+					sMaterial = mpResources->GetMeshManager()->GetFastloadMaterial();
+
+				//////////////////////////////
+				// Geometry (world space)
+				int lVtxX = lQuadsX + 1, lVtxZ = lQuadsZ + 1;
+				cVertexBuffer* pVtxBuffer = new cVertexBuffer(eVertexBufferType_Hardware, eVertexBufferDrawType_Tri,
+															  eVertexBufferUsageType_Static, lVtxX * lVtxZ, lQuadsX * lQuadsZ * 6);
+				pVtxBuffer->CreateElementArray(eVertexBufferElement_Position,eVertexBufferElementFormat_Float,4);
+				pVtxBuffer->CreateElementArray(eVertexBufferElement_Normal,eVertexBufferElementFormat_Float,3);
+				pVtxBuffer->CreateElementArray(eVertexBufferElement_Color0,eVertexBufferElementFormat_Float,4);
+				pVtxBuffer->CreateElementArray(eVertexBufferElement_Texture0,eVertexBufferElementFormat_Float,3);
+
+				for(int z = pz; z < pz + lVtxZ; ++z)
+				{
+					for(int x = px; x < px + lVtxX; ++x)
+					{
+						cVector3f vPos((x - fHalfX) * fUnitSize, WorldHeight(x, z), (z - fHalfZ) * fUnitSize);
+						cVector3f vNormal(	WorldHeight(x-1, z) - WorldHeight(x+1, z), 2.0f * fUnitSize,
+											WorldHeight(x, z-1) - WorldHeight(x, z+1));
+						vNormal.Normalize();
+						pVtxBuffer->AddVertexVec3f(eVertexBufferElement_Position, vPos);
+						pVtxBuffer->AddVertexVec3f(eVertexBufferElement_Normal, vNormal);
+						pVtxBuffer->AddVertexColor(eVertexBufferElement_Color0, cColor(1,1));
+						pVtxBuffer->AddVertexVec3f(eVertexBufferElement_Texture0,
+												   cVector3f(vPos.x * material.mfTile, vPos.z * material.mfTile, 0));
+					}
+				}
+				for(int z = 0; z < lQuadsZ; ++z)
+				{
+					for(int x = 0; x < lQuadsX; ++x)
+					{
+						unsigned int i0 = z * lVtxX + x, i1 = i0 + 1, i2 = i0 + lVtxX, i3 = i2 + 1;
+						pVtxBuffer->AddIndex(i0); pVtxBuffer->AddIndex(i2); pVtxBuffer->AddIndex(i1);
+						pVtxBuffer->AddIndex(i1); pVtxBuffer->AddIndex(i2); pVtxBuffer->AddIndex(i3);
+					}
+				}
+				pVtxBuffer->Compile(eVertexCompileFlag_CreateTangents);
+
+				tString sName = "Terrain_" + cString::ToString(px) + "_" + cString::ToString(pz);
+				cMesh *pMesh = hplNew( cMesh, (sName, _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager()) );
+				pMesh->AddReference();
+				cSubMesh *pSubMesh = pMesh->CreateSubMesh("Main");
+				pSubMesh->SetMaterial(mpResources->GetMaterialManager()->CreateMaterial(sMaterial));
+				pSubMesh->SetMaterialName(material.msFile);
+				pSubMesh->SetVertexBuffer(pVtxBuffer);
+
+				cMeshEntity* pMeshEntity = hplNew( cMeshEntity, (sName, pMesh,
+																mpResources->GetMaterialManager(),
+																mpResources->GetMeshManager(),
+																mpResources->GetAnimationManager()) );
+				pMeshEntity->SetRenderFlagBit(eRenderableFlag_ShadowCaster, true);
+
+				// Collision: one static body per patch. Letting the static
+				// combiner merge patches builds one Newton polygon soup per leaf,
+				// and a large terrain overflows Newton's AABB tree builder.
+				iCollideShape *pShape = mpCurrentPhysicsWorld->CreateMeshShape(pVtxBuffer);
+				iPhysicsBody *pBody = mpCurrentPhysicsWorld->CreateBody(sName, pShape);
+				pBody->SetMass(0);
+				pBody->SetBlocksLight(true);
+				cMaterial *pMaterial = pSubMesh->GetMaterial();
+				if(pMaterial)
+				{
+					iPhysicsMaterial *pPhysicsMat = mpCurrentPhysicsWorld->GetMaterialFromName(pMaterial->GetPhysicsMaterial());
+					if(pPhysicsMat) pBody->SetMaterial(pPhysicsMat);
+				}
+				mlstStaticMeshBodies.push_back(pBody);
+				mlStaticMeshBodiesCreated++;
+
+				AddStaticMeshEntity(pMeshEntity, false, alstMeshEntities, apContainer);
+				++lPatches;
+			}
+		}
+
+		Log("  Terrain: %dx%d height map, %d patches, %d materials\n", lSize, lSizeZ, lPatches, (int)vMaterials.size());
 	}
 
 	//-----------------------------------------------------------------------

@@ -48,12 +48,16 @@ namespace hpl {
     {
         bool mbHasRadius = false; float mfRadius = 1.0f;
         bool mbHasFlickerOffRadius = false; float mfFlickerOffRadius = 0.0f;
+        // SOMA (HPL3) lights carry a separate Brightness multiplier on top of
+        // the colour and radius; Amnesia lights have none (1).
+        float mfBrightness = 1.0f;
     };
 
     struct cLegacyLightParameters
     {
         float mfRadius = 1.0f;
         float mfFlickerOffRadius = 0.0f;
+        float mfBrightness = 1.0f;
     };
 
     struct cRayTracedLightInput
@@ -83,8 +87,8 @@ namespace hpl {
     cRayTracedLightParameters ResolveRayTracedLightParameters(const cRayTracedLightInput &aInput);
 
     // Ray-traced values for a legacy light that authors no Re_* photometry:
-    // intensity is the retail Radius and the reach is derived from it, as the
-    // dual-value light did.
+    // intensity is the retail Radius times its Brightness and the reach is
+    // derived from it, as the dual-value light did.
     cRayTracedLightParameters PromoteLegacyLightParameters(const cLegacyLightParameters &aLegacy,
                                                            float afRed, float afGreen, float afBlue);
 

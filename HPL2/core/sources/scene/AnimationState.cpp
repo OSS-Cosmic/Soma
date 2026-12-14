@@ -241,10 +241,6 @@ namespace hpl {
 		{
 			mfTimePos = cMath::Clamp(afPosition, 0, mfLength);
 		}
-#ifdef AMFP
-		// A jump must not make the event check fire every event in between.
-		mfPrevTimePos = mfTimePos;
-#endif
 	}
 
 	float cAnimationState::GetTimePosition()
@@ -331,15 +327,7 @@ namespace hpl {
 
 		mfTimePos += afAdd*mfSpeed*mfBaseSpeed;
 
-#ifdef AMFP
-		// SetTimePosition would overwrite mfPrevTimePos.
-		if(mbLoop)
-			mfTimePos = cMath::Wrap(mfTimePos,0,mfLength);
-		else
-			mfTimePos = cMath::Clamp(mfTimePos, 0, mfLength);
-#else
 		SetTimePosition(mfTimePos);
-#endif
 	}
 	
 	//-----------------------------------------------------------------------

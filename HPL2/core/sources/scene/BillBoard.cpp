@@ -75,10 +75,12 @@ namespace hpl {
 								cVector3f(-(mvSize.x/2),(mvSize.y/2),0),
 								cVector3f((mvSize.x/2),(mvSize.y/2),0)};
 
-		cVector3f vTexCoords[4] = {cVector3f(1,-1,0),
-								cVector3f(-1,-1,0),
+		// Top edge (+y) samples V=0, the image's top row, matching the engine's
+		// upper-left texture origin and the particle quad UVs.
+		cVector3f vTexCoords[4] = {cVector3f(1,1,0),
 								cVector3f(-1,1,0),
-								cVector3f(1,1,0)};
+								cVector3f(-1,-1,0),
+								cVector3f(1,-1,0)};
 		for(int i=0;i<4;i++)
 		{
 			mpVtxBuffer->AddVertexVec3f(eVertexBufferElement_Position, vCoords[i]);

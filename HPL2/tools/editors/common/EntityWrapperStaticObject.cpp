@@ -133,11 +133,6 @@ bool cEntityWrapperStaticObject::GetProperty(int alPropID, bool& abX)
 	case eStaticObjectBool_TwoSidedShadow:
 		abX = GetTwoSidedShadow();
 		break;
-#ifdef AMFP
-	case eStaticObjectBool_IsOccluder:
-		abX = IsOccluder();
-		break;
-#endif
 	default:
 		return false;
 	}
@@ -195,11 +190,6 @@ bool cEntityWrapperStaticObject::SetProperty(int alPropID, const bool& abX)
 	case eStaticObjectBool_TwoSidedShadow:
 		SetTwoSidedShadow(abX);
 		break;
-#ifdef AMFP
-	case eStaticObjectBool_IsOccluder:
-		SetIsOccluder(abX);
-		break;
-#endif
 	default:
 		return false;
 	}

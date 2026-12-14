@@ -455,7 +455,9 @@ namespace hpl {
 
 					///////////////////////////////
 					// Load events
-					for(tinyxml2::XMLElement *pEventElem = pAnimElem->FirstChildElement(); pEventElem != NULL; pEventElem = pEventElem->NextSiblingElement())
+					// Only <Event>: HPL3 (SOMA) animations also carry <Transition>
+					// children, which are not events.
+					for(tinyxml2::XMLElement *pEventElem = pAnimElem->FirstChildElement("Event"); pEventElem != NULL; pEventElem = pEventElem->NextSiblingElement("Event"))
 					{
                         cAnimationEvent *pEvent = pState->CreateEvent();
 						pEvent->mfTime = GetAttributeFloat(pEventElem, "Time");
@@ -528,6 +530,11 @@ namespace hpl {
 							if(pLight)	mvLights.push_back(pLight);
 							pEntity = pLight;
 						}
+					}
+					/////////////////////////
+					// HPL3 (SOMA) lens flares have no HPL2 counterpart yet.
+					else if(sEntityType == "LensFlare")
+					{
 					}
 					/////////////////////////
 					// Unknown

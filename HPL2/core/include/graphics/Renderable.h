@@ -87,6 +87,14 @@ namespace hpl {
 		
 		virtual void SetIlluminationAmount(float afX){ mfIlluminationAmount = afX;}
 		inline float GetIlluminationAmount()const { return mfIlluminationAmount;}
+
+		// SOMA per-object tints, authored in display space (white = none).
+		// ColorMul multiplies the diffuse albedo; IllumColor the illumination
+		// map's emission (SOMA IllumBrightness folded into its rgb).
+		void SetColorMul(const cColor& aX){ mColorMul = aX; }
+		inline const cColor& GetColorMul() const { return mColorMul; }
+		void SetIllumColor(const cColor& aX){ mIllumColor = aX; }
+		inline const cColor& GetIllumColor() const { return mIllumColor; }
 		
 		void SetCoverageAmount(float afX);
 		inline float GetCoverageAmount()const { return mfCoverageAmount;}
@@ -165,6 +173,8 @@ namespace hpl {
 
 		float mfIlluminationAmount;
 		float mfCoverageAmount;
+		cColor mColorMul = cColor(1,1);
+		cColor mIllumColor = cColor(1,1);
 
 		void* mpRenderableUserData;
 

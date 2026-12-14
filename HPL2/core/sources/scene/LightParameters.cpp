@@ -5,7 +5,7 @@
 #include <cstring>
 #include <limits>
 
-// Shared with the shaders rather than mirrored (amnesia/slang is on the include
+// Shared with the shaders rather than mirrored (soma/slang is on the include
 // path). These were local constexpr copies and had already started to matter:
 // the grid bins against kLightRadianceFloor and the shader windows against the
 // resulting reach, so a drift between the two would desynchronise culling from
@@ -142,6 +142,7 @@ namespace hpl {
         // Authored retail values are kept verbatim.
         result.mfRadius = aInput.mbHasRadius ? aInput.mfRadius : afDefaultRadius;
         result.mfFlickerOffRadius = aInput.mbHasFlickerOffRadius ? aInput.mfFlickerOffRadius : 0.0f;
+        result.mfBrightness = std::max(FiniteOr(aInput.mfBrightness, 1.0f), 0.0f);
         return result;
     }
 
@@ -162,10 +163,13 @@ namespace hpl {
                                                            float afRed, float afGreen, float afBlue)
     {
         cRayTracedLightParameters result;
-        result.mfIntensity = FiniteOr(aLegacy.mfRadius, 0.0f);
+        // Brightness scales both ends of the level range, so fades and flicker
+        // keep it.
+        const float brightness = FiniteOr(aLegacy.mfBrightness, 1.0f);
+        result.mfIntensity = FiniteOr(aLegacy.mfRadius, 0.0f) * brightness;
         result.mfRadius = DeriveReach(result.mfIntensity, afRed, afGreen, afBlue);
         result.mfSourceRadius = 0.0f;
-        result.mfFlickerOffIntensity = FiniteOr(aLegacy.mfFlickerOffRadius, 0.0f);
+        result.mfFlickerOffIntensity = FiniteOr(aLegacy.mfFlickerOffRadius, 0.0f) * brightness;
         return result;
     }
 

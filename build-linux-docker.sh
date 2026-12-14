@@ -155,5 +155,5 @@ exec "$RUNTIME" run --rm "${TTY_ARGS[@]}" "${USER_ARGS[@]}" \
             echo "==> Running python tests"
             python3 scripts/run_python_tests.py
         fi
-        echo "==> Build complete: build-premake/amnesia/"
+        echo "==> Build complete: build-premake/soma/"
     ' premake-build "${EXTRA_ARGS[@]}"

@@ -126,6 +126,10 @@ struct ObjectSubmitDesc {
   uint32_t        materialId  = 0;
   float           dissolveAmount     = 0.0f;
   float           illuminationAmount = 0.0f;
+  // iRenderable colour tints in display space; submitObject decodes them to
+  // the linear multipliers the shaders apply. White = untinted.
+  cColor          colorMul    = cColor(1.0f, 1.0f);
+  cColor          illumColor  = cColor(1.0f, 1.0f);
   uint32_t        decalList   = 0;
   uint32_t        renderFlags = 0;
   // World-space bounding-volume center; boundsCenterSet gates UniformObject.boundsCenterW.w.

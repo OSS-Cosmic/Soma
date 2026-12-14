@@ -21,8 +21,8 @@ using namespace hpl;
 
 #include "graphics/Graphics.h"
 
-#include "Constants.h"   // kSceneExposure
 #include "graphics/PostEffect_ToneMap.h"
+#include "Constants.h"   // kDefaultToneMapKey / kDefaultToneMapWhiteCut
 #include "graphics/RIRenderer.h"
 #include "graphics/RIVK.h"
 #include "scene/Camera.h"
@@ -181,8 +181,6 @@ cLevelEditorCameraCapture::cLevelEditorCameraCapture(iEditorBase* apEditor)
 	mpViewport->SetPostEffectComposite(mpPostEffectComposite);
 
 	cPostEffectParams_ToneMap tonemapParams;
-	tonemapParams.mfExposure   = kSceneExposure;
-	tonemapParams.mfShadowLift = 1.0f;
 	mpPostEffectToneMap = pGfx->CreatePostEffect(&tonemapParams);
 	mpPostEffectComposite->AddPostEffect(mpPostEffectToneMap, 0);
 
@@ -386,10 +384,10 @@ void cLevelEditorCameraCapture::Pump(float afFrameTime)
 		// editor-viewport values) so a previous job's override never leaks forward.
 		// Safe: at most one job is Warming/Staged at a time.
 		cPostEffectParams_ToneMap tonemapParams;
-		tonemapParams.mfExposure   = pJob->mfExposure;
-		tonemapParams.mfShadowLift = 1.0f;
 		tonemapParams.mfGamma      = pJob->mfGamma;
 		mpPostEffectToneMap->SetParams(&tonemapParams);
+		static_cast<cPostEffect_ToneMap*>(mpPostEffectToneMap)->SetToneMapping(
+			pJob->mfExposure, kDefaultToneMapKey, kDefaultToneMapWhiteCut);
 
 		pJob->mWarmRemaining = kCaptureAccumFrames;
 		pJob->mState         = eCaptureState_Warming;

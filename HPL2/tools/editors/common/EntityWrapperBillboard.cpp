@@ -543,19 +543,39 @@ void cEntityWrapperBillboard::SetBillboardColor(const cColor& aCol)
 	mbColorUpdated=true;
 }
 
+//------------------------------------------------------------------------------
+
+// Name lookup restricted to lights: other entity types (e.g. the lamp mesh) can
+// share a light's name, and casting those to iEntityWrapperLight corrupts memory.
+static iEntityWrapperLight* FindLightByName(iEditorWorld* apWorld, const tString& asName)
+{
+	if(apWorld==NULL || asName.empty())
+		return NULL;
+
+	tEntityWrapperMap& mapEntities = apWorld->GetEntities();
+	for(tEntityWrapperMapIt it = mapEntities.begin(); it!=mapEntities.end(); ++it)
+	{
+		iEntityWrapper* pEnt = it->second;
+		if(pEnt->GetTypeID()==eEditorEntityType_Light && pEnt->GetName()==asName)
+			return (iEntityWrapperLight*)pEnt;
+	}
+
+	return NULL;
+}
+
 void cEntityWrapperBillboard::SetConnectedLightName(const tString& asLightName)
 {
 	if(msConnectedLightName==asLightName)
 		return;
 
-	iEntityWrapperLight* pLight = (iEntityWrapperLight*)GetEditorWorld()->GetEntityByName(msConnectedLightName);
+	iEntityWrapperLight* pLight = FindLightByName(GetEditorWorld(), msConnectedLightName);
 	if(pLight)
 		pLight->RemoveConnectedBillboard(this);
 	else
 		SetConnectedLight(NULL);
 
 	msConnectedLightName = asLightName;
-	pLight = (iEntityWrapperLight*)GetEditorWorld()->GetEntityByName(asLightName);
+	pLight = FindLightByName(GetEditorWorld(), asLightName);
 	if(pLight)
 		pLight->AddConnectedBillboard(this);
 	else

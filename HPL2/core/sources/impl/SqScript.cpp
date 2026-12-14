@@ -25,9 +25,7 @@
 #include <stdio.h>
 #include "impl/scripthelper.h"
 #include "impl/scriptbuilder.h"
-#ifndef AMFP
 #include "impl/scriptstring.h"
-#endif
 #include "resources/BinaryBuffer.h"
 #include "resources/Resources.h"
 
@@ -58,6 +56,8 @@ namespace hpl {
 		mlHandle = alHandle;
 
 		mpContext = mpScriptEngine->CreateContext();
+		mpModule = NULL;
+		mpObject = NULL;
 
 		//Create a unique module name
 		msModuleName = "Module_"+cString::ToString(cMath::RandRectl(0,1000000))+
@@ -67,8 +67,37 @@ namespace hpl {
 
 	cSqScript::~cSqScript()
 	{
-		mpScriptEngine->DiscardModule(msModuleName.c_str());
+		if(mpObject) mpObject->Release();
 		mpContext->Release();
+		mpScriptEngine->DiscardModule(msModuleName.c_str());
+	}
+
+	//-----------------------------------------------------------------------
+
+	static tScriptIncludeResolver gpIncludeResolver = NULL;
+
+	void cSqScript::SetIncludeResolver(tScriptIncludeResolver apResolver)
+	{
+		gpIncludeResolver = apResolver;
+	}
+
+	static int IncludeCallback(const char *include, const char *from, CScriptBuilder *builder, void *)
+	{
+		tString sPath;
+		if(gpIncludeResolver) sPath = gpIncludeResolver(include, from);
+		if(sPath.empty())
+		{
+			// Relative to the including file.
+			sPath = cString::GetFilePath(from);
+			if(sPath.empty()==false) sPath = cString::AddSlashAtEnd(sPath);
+			sPath += include;
+		}
+		if(builder->AddSectionFromFile(sPath.c_str()) < 0)
+		{
+			Error("Couldn't include script '%s' (from '%s')\n", include, from);
+			return -1;
+		}
+		return 0;
 	}
 
 	//-----------------------------------------------------------------------
@@ -155,6 +184,7 @@ namespace hpl {
 		// CScriptBuilder adds support for '#include "file.hps"' (relative to this script's
 		// folder), used by version 1.5 mods. Scripts without directives are unchanged.
 		CScriptBuilder builder;
+		builder.SetIncludeCallback(IncludeCallback, NULL);
 		if(builder.StartNewModule(mpScriptEngine, msModuleName.c_str()) < 0)
 		{
 			Error("Couldn't start script module '%s'!\n", msModuleName.c_str());
@@ -199,13 +229,9 @@ namespace hpl {
 
 	int cSqScript::GetFuncHandle(const tString& asFunc)
 	{
-#ifdef AMFP
-		// AngelScript 2.24 hides the id-based API behind AS_DEPRECATED.
+		// Handles are engine function ids (AngelScript 2.28 dropped id-based module lookups)
 		asIScriptFunction *pFunc = mpModule->GetFunctionByName(asFunc.c_str());
 		return pFunc ? pFunc->GetId() : -1;
-#else
-		return mpModule->GetFunctionIdByName(asFunc.c_str());
-#endif
 	}
 
 	//-----------------------------------------------------------------------
@@ -219,6 +245,20 @@ namespace hpl {
 
 	bool cSqScript::Run(const tString& asFuncLine)
 	{
+		if(mpObject)
+		{
+			// "Name(args)": a method of the script object takes precedence.
+			size_t lParen = asFuncLine.find('(');
+			tString sName = asFuncLine.substr(0, lParen == tString::npos ? asFuncLine.size() : lParen);
+			size_t lB = sName.find_first_not_of(" \t\r\n"), lE = sName.find_last_not_of(" \t\r\n");
+			sName = lB == tString::npos ? tString() : sName.substr(lB, lE - lB + 1);
+			if(mpObject->GetObjectType()->GetMethodByName(sName.c_str()))
+			{
+				tString sLine = msObjectVar + "." + asFuncLine;
+				ExecuteString(mpScriptEngine, sLine.c_str(), mpModule);
+				return true;
+			}
+		}
 		ExecuteString(mpScriptEngine, asFuncLine.c_str(), mpModule);
 
 		return true;
@@ -228,11 +268,9 @@ namespace hpl {
 
 	bool cSqScript::Run(int alHandle)
 	{
-#ifdef AMFP
-		mpContext->Prepare(mpScriptEngine->GetFunctionById(alHandle));
-#else
-		mpContext->Prepare(alHandle);
-#endif
+		asIScriptFunction *pFunc = alHandle >= 0 ? mpScriptEngine->GetFunctionById(alHandle) : NULL;
+		if(pFunc==NULL) return false;
+		if(mpContext->Prepare(pFunc) < 0) return false;
 
 		/* Set all the args here */
 
@@ -245,22 +283,13 @@ namespace hpl {
 
 	bool cSqScript::RunFuncString(const tString& asFuncName, const tString& asArg0)
 	{
-		if(PrepareSingleArgFunc(asFuncName, mpScriptEngine->GetTypeIdByDecl("string"))==false)
+		if(PrepareSingleArgFunc(asFuncName, mpScriptEngine->GetTypeIdByDecl("tString"))==false)
 			return false;
 
-#ifdef AMFP
-		// AMFP registers std::string as the script string type
-		tString sArg = asArg0;
+		// The script string type is std::string (`tString`); SetArgObject copies it.
+		std::string sArg = asArg0;
 		mpContext->SetArgObject(0, &sArg);
 		return ExecutePrepared(asFuncName);
-#else
-		// TDD registers the ref counted CScriptString as the script string type
-		CScriptString *pArg = new CScriptString(asArg0);
-		mpContext->SetArgObject(0, pArg);
-		bool bRet = ExecutePrepared(asFuncName);
-		pArg->Release();
-		return bRet;
-#endif
 	}
 
 	//-----------------------------------------------------------------------
@@ -289,22 +318,73 @@ namespace hpl {
 		// Nested call (a script is already running on this context): let the caller fall back
 		if(mpContext->GetState() == asEXECUTION_ACTIVE) return false;
 
-#ifdef AMFP
-		// Returns NULL when there is no function or several overloads with this name
+		if(mpObject)
+		{
+			asIObjectType *pType = mpObject->GetObjectType();
+			for(asUINT i=0; i<pType->GetMethodCount(); ++i)
+			{
+				asIScriptFunction *pMethod = pType->GetMethodByIndex(i);
+				if(asFuncName != pMethod->GetName() || pMethod->GetParamCount() != 1) continue;
+				if(pMethod->GetParamTypeId(0) != alArgTypeId) continue;
+				if(mpContext->Prepare(pMethod) < 0) return false;
+				mpContext->SetObject(mpObject);
+				return true;
+			}
+		}
+
 		asIScriptFunction *pFunc = mpModule->GetFunctionByName(asFuncName.c_str());
-#else
-		int lFuncId = mpModule->GetFunctionIdByName(asFuncName.c_str());
-		asIScriptFunction *pFunc = lFuncId >= 0 ? mpScriptEngine->GetFunctionDescriptorById(lFuncId) : NULL;
-#endif
 		if(pFunc==NULL) return false;
 		if(pFunc->GetParamCount() != 1) return false;
 		if(pFunc->GetParamTypeId(0) != alArgTypeId) return false;
 
-#ifdef AMFP
 		return mpContext->Prepare(pFunc) >= 0;
-#else
-		return mpContext->Prepare(lFuncId) >= 0;
-#endif
+	}
+
+	//-----------------------------------------------------------------------
+
+	bool cSqScript::CreateScriptObject(const tString& asClassName)
+	{
+		if(mpModule==NULL) return false;
+		int lTypeId = mpModule->GetTypeIdByDecl(asClassName.c_str());
+		if(lTypeId < 0) return false;
+		asIObjectType *pType = mpScriptEngine->GetObjectTypeById(lTypeId);
+		if(pType==NULL || (pType->GetFlags() & asOBJ_SCRIPT_OBJECT)==0) return false;
+
+		if(mpObject){ mpObject->Release(); mpObject = NULL; }
+		mpObject = static_cast<asIScriptObject*>(mpScriptEngine->CreateScriptObject(pType));
+		if(mpObject==NULL)
+		{
+			Error("Couldn't create script object '%s' in '%s'\n", asClassName.c_str(), msModuleName.c_str());
+			return false;
+		}
+
+		// Global handle so string commands ("Func(args)") can reach the object's methods.
+		msObjectVar = "hpl_gScriptObject";
+		tString sDecl = asClassName + "@ " + msObjectVar + ";";
+		if(mpModule->CompileGlobalVar("hpl_object", sDecl.c_str(), 0) >= 0)
+		{
+			int lIdx = mpModule->GetGlobalVarIndexByName(msObjectVar.c_str());
+			if(lIdx >= 0)
+			{
+				asIScriptObject **pVar = static_cast<asIScriptObject**>(mpModule->GetAddressOfGlobalVar(lIdx));
+				*pVar = mpObject;
+				mpObject->AddRef();
+			}
+		}
+		return true;
+	}
+
+	//-----------------------------------------------------------------------
+
+	asIScriptFunction* cSqScript::PrepareMethod(const tString& asMethodDecl)
+	{
+		if(mpObject==NULL || mpContext==NULL) return NULL;
+		if(mpContext->GetState() == asEXECUTION_ACTIVE) return NULL;
+		asIScriptFunction *pMethod = mpObject->GetObjectType()->GetMethodByDecl(asMethodDecl.c_str());
+		if(pMethod==NULL) return NULL;
+		if(mpContext->Prepare(pMethod) < 0) return NULL;
+		mpContext->SetObject(mpObject);
+		return pMethod;
 	}
 
 	//-----------------------------------------------------------------------

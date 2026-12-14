@@ -65,6 +65,15 @@ cMaterialType_Water::cMaterialType_Water(cGraphics *apGraphics,
   AddVarFloat("ReflectionFadeEnd", 0,
               "Where the reflection stops fading. 0 or less means no fading.");
 
+  AddVarFloat("FadeWhenShallowMul", 0.0f,
+              "SOMA: water depth (m) over which the surface fades in at the "
+              "shore. 0 or less disables the fade.");
+  AddVarFloat("FadeWhenShallowPow", 1.0f, "SOMA: shape of the shore fade.");
+  AddVarBool("HasVertexWaves", false, "SOMA: displace the surface with waves.");
+  AddVarFloat("VertexWaveSpeed", 1.0f, "SOMA: speed of the vertex waves.");
+  AddVarFloat("VertexWaveAmplitude", 0.05f, "SOMA: height of the vertex waves.");
+  AddVarFloat("VertexWaveFreq", 3.0f, "SOMA: frequency of the vertex waves.");
+
   AddVarBool("HasReflection", true, "If a reflection should be shown or not.");
   AddVarBool("OcclusionCullWorldReflection", true,
              "If occlusion culling should be used on reflection.");
@@ -90,6 +99,12 @@ void cMaterialType_Water::LoadVariables(cMaterial *apMaterial,
   pData->m_waveSpeed = apVars->GetVarFloat("WaveSpeed", 1.0f);
   pData->m_waveAmplitude = apVars->GetVarFloat("WaveAmplitude", 1.0f);
   pData->m_waveFreq = apVars->GetVarFloat("WaveFreq", 1.0f);
+  pData->m_fadeWhenShallowMul = apVars->GetVarFloat("FadeWhenShallowMul", 0.0f);
+  pData->m_fadeWhenShallowPow = apVars->GetVarFloat("FadeWhenShallowPow", 1.0f);
+  pData->m_hasVertexWaves = apVars->GetVarBool("HasVertexWaves", false);
+  pData->m_vertexWaveSpeed = apVars->GetVarFloat("VertexWaveSpeed", 1.0f);
+  pData->m_vertexWaveAmplitude = apVars->GetVarFloat("VertexWaveAmplitude", 0.05f);
+  pData->m_vertexWaveFreq = apVars->GetVarFloat("VertexWaveFreq", 3.0f);
 
   apMaterial->SetWorldReflectionOcclusionTest(
       apVars->GetVarBool("OcclusionCullWorldReflection", true));
@@ -124,6 +139,12 @@ void cMaterialType_Water::GetVariableValues(cMaterial *apMaterial,
   apVars->AddVarFloat("WaveSpeed", pData->m_waveSpeed);
   apVars->AddVarFloat("WaveAmplitude", pData->m_waveAmplitude);
   apVars->AddVarFloat("WaveFreq", pData->m_waveFreq);
+  apVars->AddVarFloat("FadeWhenShallowMul", pData->m_fadeWhenShallowMul);
+  apVars->AddVarFloat("FadeWhenShallowPow", pData->m_fadeWhenShallowPow);
+  apVars->AddVarBool("HasVertexWaves", pData->m_hasVertexWaves);
+  apVars->AddVarFloat("VertexWaveSpeed", pData->m_vertexWaveSpeed);
+  apVars->AddVarFloat("VertexWaveAmplitude", pData->m_vertexWaveAmplitude);
+  apVars->AddVarFloat("VertexWaveFreq", pData->m_vertexWaveFreq);
 
   apVars->AddVarBool("OcclusionCullWorldReflection",
                      apMaterial->GetWorldReflectionOcclusionTest());

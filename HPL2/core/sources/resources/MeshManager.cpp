@@ -98,22 +98,18 @@ namespace hpl {
 
 		pMesh = static_cast<cMesh*>(FindLoadedResource(asNewName,sPath));
 
-		//An extra hackish check to load msh or anim
-		//TODO: When the model is loaded, then it 
-		/*if(pMesh==NULL && sPath==_W(""))
+		// SOMA ships some meshes only as their .msh cache (the .dae source was
+		// not distributed). Resolve the .dae name to the .msh location and let
+		// the Collada loader take its "source missing, use the cache" path.
+		if(pMesh==NULL && sPath==_W("") && cString::ToLowerCase(cString::GetFileExt(asNewName))=="dae")
 		{
-			tString sExt = cString::GetFileExt(asNewName);
-			tString sNewExt="";
-			if(sExt=="dae") sNewExt = "msh";
-			if(sExt=="dae_anim") sNewExt = "anim";
-			
-			if(sNewExt != "")
+			tWString sMshPath = mpResources->GetFileSearcher()->GetFilePath(cString::SetFileExt(asNewName, "msh"));
+			if(sMshPath != _W(""))
 			{
-				FindLoadedResource(cString::SetFileExt(asNewName, sNewExt), sPath);
-
-				if(sPath!=_W("")) sPath = cString::SetFileExtW(sPath, cString::To16Char(sExt));
+				sPath = cString::SetFileExtW(sMshPath, _W("dae"));
+				pMesh = static_cast<cMesh*>(FindLoadedResource(asNewName,sPath));
 			}
-		}*/
+		}
 
 		if(pMesh==NULL && sPath!=_W(""))
 		{

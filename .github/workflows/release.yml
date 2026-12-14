@@ -4,25 +4,21 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tagged version shared by Amnesia and AMFP, e.g. v1'
+        description: 'Tagged release version, e.g. v1'
         required: true
         default: 'v'
       itch_channel_suffix:
         description: 'Appended to the itch.io channel names, e.g. "-beta" for a test push'
         required: false
         default: ''
-      push_amnesia_itch:
-        description: 'Push Amnesia: The Dark Descent to itch.io'
-        type: boolean
-        default: true
-      push_amfp_itch:
-        description: 'Push Amnesia: A Machine for Pigs to itch.io'
+      push_itch:
+        description: 'Push SOMA to itch.io'
         type: boolean
         default: true
 
 env:
-  AMNESIA_ITCH_TARGET: mpollind/amnesia-the-dark-descent-redux
-  AMFP_ITCH_TARGET: mpollind/amfp-redux
+  # TODO: rename itch project for SOMA
+  ITCH_TARGET: mpollind/amnesia-the-dark-descent-redux
 
 jobs:
   linux:
@@ -48,16 +44,15 @@ jobs:
       - name: Checkout release resources
         uses: actions/checkout@v4
 
-      # The build workflows upload one artifact per game per platform:
-      #   {linux,win}-x86_64-release-<tag>        (TDD)
-      #   amfp-{linux,win}-x86_64-release-<tag>   (AMFP)
+      # The build workflows upload one artifact per platform:
+      #   {linux,win}-x86_64-release-<tag>
       - name: Download build artifacts
         uses: actions/download-artifact@v8
         with:
           pattern: '*-x86_64-release-${{ github.event.inputs.tag }}'
           path: artifacts
 
-      # Unpack into per-game, per-platform trees. butler pushes a directory,
+      # Unpack into per-platform trees. butler pushes a directory,
       # not an archive, so that it can compute an incremental patch against
       # the previous build on the channel.
       - name: Stage payloads
@@ -108,8 +103,8 @@ jobs:
 
             # Ship repository assets at their game-relative path. Copying the
             # release into an installed game overlays these files directly; do
-            # not nest them under an extra resources/ directory. Each game only
-            # gets its own overlay, and the overlay is optional.
+            # not nest them under an extra resources/ directory. The overlay is
+            # optional.
             if [[ -d "${resources}" ]]; then
               cp -a "${resources}/." "${stage}/linux/"
               cp -a "${resources}/." "${stage}/windows/"
@@ -119,12 +114,11 @@ jobs:
             (cd "${stage}/windows" && zip -qr "${GITHUB_WORKSPACE}/release/${game}-win-x86_64-${TAG}.zip" .)
           }
 
-          stage_game stage/amnesia ""      Amnesia     amnesia/resources
-          stage_game stage/amfp    "amfp-" AmnesiaAMFP amfp/resources
+          stage_game stage/soma "" Soma soma/resources
           ls -l release
 
       - name: Install butler
-        if: ${{ inputs.push_amnesia_itch || inputs.push_amfp_itch }}
+        if: ${{ inputs.push_itch }}
         run: |
           set -euo pipefail
           curl -fsSL -o /tmp/butler.zip \
@@ -133,29 +127,17 @@ jobs:
           chmod +x "${HOME}/.butler/butler"
           echo "${HOME}/.butler" >> "$GITHUB_PATH"
 
-      - name: Push Amnesia to itch.io
-        if: ${{ inputs.push_amnesia_itch }}
+      - name: Push SOMA to itch.io
+        if: ${{ inputs.push_itch }}
         env:
           BUTLER_API_KEY: ${{ secrets.ITCH_API_KEY }}
           TAG: ${{ github.event.inputs.tag }}
           SUFFIX: ${{ github.event.inputs.itch_channel_suffix }}
         run: |
           set -euo pipefail
-          butler push stage/amnesia/linux   "${AMNESIA_ITCH_TARGET}:linux${SUFFIX}"   --userversion "$TAG"
-          butler push stage/amnesia/windows "${AMNESIA_ITCH_TARGET}:windows${SUFFIX}" --userversion "$TAG"
-          butler status "${AMNESIA_ITCH_TARGET}"
-
-      - name: Push AMFP to itch.io
-        if: ${{ inputs.push_amfp_itch }}
-        env:
-          BUTLER_API_KEY: ${{ secrets.ITCH_API_KEY }}
-          TAG: ${{ github.event.inputs.tag }}
-          SUFFIX: ${{ github.event.inputs.itch_channel_suffix }}
-        run: |
-          set -euo pipefail
-          butler push stage/amfp/linux   "${AMFP_ITCH_TARGET}:linux${SUFFIX}"   --userversion "$TAG"
-          butler push stage/amfp/windows "${AMFP_ITCH_TARGET}:windows${SUFFIX}" --userversion "$TAG"
-          butler status "${AMFP_ITCH_TARGET}"
+          butler push stage/soma/linux   "${ITCH_TARGET}:linux${SUFFIX}"   --userversion "$TAG"
+          butler push stage/soma/windows "${ITCH_TARGET}:windows${SUFFIX}" --userversion "$TAG"
+          butler status "${ITCH_TARGET}"
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2

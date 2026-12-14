@@ -28,6 +28,7 @@
 #include "scene/SceneTypes.h"
 #include "scene/Light.h"
 #include "scene/RenderableSet.h" // by-value static/dynamic renderable sets
+#include "scene/ToneMappingState.h" // SOMA per-map tone mapping + exposure areas
 #include "graphics/RITypes.h" // RISharedPointer<RIBuffer> decal buffer members
 #include "graphics/IndexPool.h" // stable per-type GPU light slots
 #include "graphics/Graphics.h" // cGraphics::FrameContext (PrepareFrame/TLAS build)
@@ -246,6 +247,12 @@ namespace hpl {
 		float GetFogFalloffExp(){ return mfFogFalloffExp;}
 		const cColor& GetFogColor(){ return mFogColor; }
 		bool GetFogCulling() { return mbFogCulling;}
+
+		///// TONE MAPPING ////////////////////////////////
+
+		// SOMA per-map exposure / grading and exposure areas. The game updates
+		// it with the camera position each frame and feeds the tone map pass.
+		cToneMappingState& GetToneMapping() { return mToneMapping; }
 
 		///// AREA ////////////////////////////////
 		
@@ -546,6 +553,8 @@ namespace hpl {
 		float mfFogEnd;
 		float mfFogFalloffExp;
 		cColor mFogColor;
+
+		cToneMappingState mToneMapping;
 
 		tLightList mlstLights;
 		eRendererBackend mRendererBackend = eRendererBackend_RayTraced;

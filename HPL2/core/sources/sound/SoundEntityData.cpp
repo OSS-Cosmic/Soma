@@ -102,14 +102,6 @@ namespace hpl {
 		int lSize = (int)mvSoundNameVecs[aType].size();
 		if(lSize==1) return mvSoundNameVecs[aType][0];
 		
-#ifdef AMFP
-		// Skipping the previous variant also works with only two variants.
-		int lRand = cMath::RandRectl(0, lSize - 1);
-		if(abSkipPrevious && lRand == mlPrevious[aType])
-		{
-			lRand = (lRand + 1) % lSize;
-		}
-#else
 		int lStart = -1;
 		int lSizeAdd = -1;
 		if(abSkipPrevious && lSize > 2 && mlPrevious[aType] < lSize && mlPrevious[aType] > 0)
@@ -120,7 +112,6 @@ namespace hpl {
 		
 		int lRand = cMath::RandRectl(lStart+1, lSize + lSizeAdd);
 		if(lRand >= lSize) lRand = lRand - lSize;
-#endif
 		
 		mlPrevious[aType] = lRand;
 

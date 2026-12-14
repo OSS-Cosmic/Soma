@@ -105,6 +105,8 @@ RI_Format from_hpl_format(ePixelFormat format) {
   case ePixelFormat_DXT4:
   case ePixelFormat_DXT5:
     return RI_FORMAT_BC3_RGBA_UNORM;
+  case ePixelFormat_BC5:
+    return RI_FORMAT_BC5_RG_UNORM;
   case ePixelFormat_Depth16:
     return RI_FORMAT_D16_UNORM;
   case ePixelFormat_Depth24:
@@ -177,6 +179,8 @@ RI_Format to_image_supported_format(ePixelFormat format) {
   case ePixelFormat_DXT4:
   case ePixelFormat_DXT5:
     return RI_FORMAT_BC3_RGBA_UNORM;
+  case ePixelFormat_BC5:
+    return RI_FORMAT_BC5_RG_UNORM;
   case ePixelFormat_Depth16:
     return RI_FORMAT_D16_UNORM;
   case ePixelFormat_Depth24:

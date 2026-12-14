@@ -28,7 +28,6 @@
 #include "graphics/Image.h"
 #include "graphics/Graphics.h"
 
-#include "Constants.h"   // kSceneExposure
 #include "graphics/RIRenderer.h"
 #include "graphics/RIVK.h"
 
@@ -771,8 +770,6 @@ iEditorViewport::iEditorViewport(iEditorBase* apEditor, cWorld* apWorld)
 	mpEngineViewport->SetPostEffectComposite(mpPostEffectComposite);
 
 	cPostEffectParams_ToneMap tonemapParams;
-	tonemapParams.mfExposure = kSceneExposure;
-	tonemapParams.mfShadowLift = 1.0f;
 	tonemapParams.mfGamma = mfDisplayGamma;
 	mpPostEffectToneMap = mpGfx->CreatePostEffect(&tonemapParams);
 	mpPostEffectComposite->AddPostEffect(mpPostEffectToneMap, 0);
@@ -1171,8 +1168,6 @@ void iEditorViewport::RefreshToneMapParams()
 	// gamma, then re-apply (SetParams is the only apply path). Same shape as
 	// cLuxMapHandler::RefreshToneMapGamma.
 	cPostEffectParams_ToneMap tonemapParams;
-	tonemapParams.mfExposure = kSceneExposure;
-	tonemapParams.mfShadowLift = 1.0f;
 	tonemapParams.mfGamma = mfDisplayGamma;
 	mpPostEffectToneMap->SetParams(&tonemapParams);
 }

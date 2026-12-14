@@ -77,6 +77,7 @@ namespace hpl {
 
 		bool AddScriptFunc(const tString& asFuncDecl, void* pFunc);
 		bool AddScriptVar(const tString& asVarDecl, void *pVar);
+		void* GetScriptEngineHandle() { return mpScriptEngine; }
 
 	private:
 		asIScriptEngine *mpScriptEngine;

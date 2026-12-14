@@ -48,6 +48,8 @@
 
 #include <tinyxml2.h>
 #include "resources/XmlHelper.h"
+#include "resources/HpmMapFiles.h"
+#include "EntityWrapper.h"
 
 #include "../common/DirectoryHandler.h"
 
@@ -422,6 +424,20 @@ void iEditorBase::SetPosOnGrid(const cVector3f& avPos)
 
 //-----------------------------------------------------------------------
 
+//-----------------------------------------------------------------------
+
+static bool IsHpmFile(const tWString& asFile)
+{
+	return cString::ToLowerCaseW(cString::GetFileExtW(asFile)) == _W("hpm");
+}
+
+// Editor viewport/session data for a .hpm lives beside the map; the SOMA
+// files have no place for it.
+static tWString HpmSessionFile(const tWString& asHpmFile)
+{
+	return asHpmFile + _W(".redux_editor");
+}
+
 void iEditorBase::Load()
 {
 	Reset();
@@ -431,8 +447,32 @@ void iEditorBase::Load()
 	Log("// Loading file %ls\n", msSaveFilename.c_str());
 	Log("/////////////////////////////////////////////////////////////////\n\n");
 
+	const bool bHpm = IsHpmFile(msSaveFilename);
+	msetHpmLoadedGuids.clear();
+
 	tinyxml2::XMLDocument xmlDoc;
-	if(hpl::LoadXmlFile(xmlDoc, msSaveFilename)==false || xmlDoc.RootElement()==NULL)
+	if(bHpm)
+	{
+		// SOMA map: the .hpm and its .hpm_<Track> files become one HPL2 Level
+		// tree. Detail meshes and terrain stay out (not editable here) and are
+		// kept as they are when saving.
+		cHpmConvertOptions options;
+		options.mbIncludeDetailMeshes = false;
+		options.mbIncludeTerrain = false;
+		options.mbIncludeDirLight = false;
+		options.mbIncludeExposureAreas = false;
+		if(LoadHpmAsHplMapDocument(msSaveFilename, xmlDoc, &options)==false || xmlDoc.RootElement()==NULL)
+			return;
+
+		tinyxml2::XMLDocument sessionDoc;
+		tWString sSession = HpmSessionFile(msSaveFilename);
+		if(cPlatform::FileExists(sSession) && hpl::LoadXmlFile(sessionDoc, sSession) && sessionDoc.RootElement())
+		{
+			const tinyxml2::XMLElement* pSession = sessionDoc.RootElement()->FirstChildElement("EditorSession");
+			if(pSession) xmlDoc.RootElement()->InsertFirstChild(pSession->DeepClone(&xmlDoc));
+		}
+	}
+	else if(hpl::LoadXmlFile(xmlDoc, msSaveFilename)==false || xmlDoc.RootElement()==NULL)
 	{
 		return;
 	}
@@ -451,6 +491,13 @@ void iEditorBase::Load()
 	//////////////////////////////////
 	// Load Scene data
 	mpEditorWorld->Load(pDoc);
+
+	if(bHpm)
+	{
+		tEntityWrapperMap& mapEntities = mpEditorWorld->GetEntities();
+		for(tEntityWrapperMap::iterator it = mapEntities.begin(); it != mapEntities.end(); ++it)
+			msetHpmLoadedGuids.insert(GUIDToHex(it->second->GetGUID()));
+	}
 
 	OnPostWorldLoad();
 
@@ -482,12 +529,77 @@ void iEditorBase::Save()
 	///////////////////////////////////
 	// Save Scene data
 	mpEditorWorld->Save(pDoc);
-	mpEditorWorld->UpdateSavedModifications();
 
-	hpl::SaveXmlFile(xmlDoc, msSaveFilename);
+	if(IsHpmFile(msSaveFilename))
+	{
+		if(SaveHpm(pDoc)==false)
+			return;
+	}
+	else
+	{
+		hpl::SaveXmlFile(xmlDoc, msSaveFilename);
+	}
+	mpEditorWorld->UpdateSavedModifications();
 
 	// Post-save hook (e.g. ModelEditor notifies the LevelEditor of the change).
 	OnPostSave();
+}
+
+//-----------------------------------------------------------------------
+
+bool iEditorBase::SaveHpm(tinyxml2::XMLElement* apLevel)
+{
+	////////////////////////////////
+	// Write the edits into the original SOMA files (read fresh from disk).
+	cHpmDocuments docs;
+	if(cPlatform::FileExists(msSaveFilename)==false)
+	{
+		// New map (or Save As to a new name): everything goes into fresh files.
+		docs.CreateNew(msSaveFilename);
+		msetHpmLoadedGuids.clear();
+	}
+	else if(docs.Load(msSaveFilename)==false)
+	{
+		Error("Save cancelled: could not read SOMA map '%ls'\n", msSaveFilename.c_str());
+		return false;
+	}
+	cHpmApplyStats stats;
+	if(ApplyHplMapToHpm(apLevel, docs.GetMain(), docs.GetAllTracks(), msetHpmLoadedGuids, &stats)==false)
+	{
+		Error("Save cancelled: editor data for '%ls' has no MapContents\n", msSaveFilename.c_str());
+		return false;
+	}
+	int lWritten = docs.SaveChanged(stats);
+	if(lWritten < 0)
+		return false;
+
+	////////////////////////////////
+	// Retag objects with their keys in the files as written.
+	msetHpmLoadedGuids.clear();
+	tEntityWrapperMap& mapEntities = mpEditorWorld->GetEntities();
+	for(tEntityWrapperMap::iterator it = mapEntities.begin(); it != mapEntities.end(); ++it)
+	{
+		std::map<std::string, std::string>::iterator remap = stats.mmapGuidRemap.find(GUIDToHex(it->second->GetGUID()));
+		if(remap == stats.mmapGuidRemap.end()) continue;
+		it->second->SetGUID(GUIDFromHex(remap->second));
+		msetHpmLoadedGuids.insert(remap->second);
+	}
+
+	////////////////////////////////
+	// Editor session sidecar
+	tinyxml2::XMLElement* pSession = apLevel->FirstChildElement("EditorSession");
+	if(pSession)
+	{
+		tinyxml2::XMLDocument sessionDoc;
+		tinyxml2::XMLElement* pRoot = sessionDoc.NewElement("ReduxEditorSession");
+		sessionDoc.InsertEndChild(pRoot);
+		pRoot->InsertEndChild(pSession->DeepClone(&sessionDoc));
+		hpl::SaveXmlFile(sessionDoc, HpmSessionFile(msSaveFilename));
+	}
+
+	Log("Saved SOMA map '%ls': %d updated, %d deleted, %d added (%d not placeable), %d file(s) written\n",
+		msSaveFilename.c_str(), stats.mlUpdated, stats.mlDeleted, stats.mlAdded, stats.mlUnroutable, lWritten);
+	return true;
 }
 
 //-----------------------------------------------------------------------
@@ -1196,9 +1308,9 @@ void iEditorBase::SetUpDirectories()
 	///////////////////////////////////////////////////
 	// Editor resources
 #ifdef __APPLE__
-	mpEngine->GetResources()->AddResourceDir(mpDirHandler->GetEditorDir() + _W("editor/"),true);
+	mpEngine->GetResources()->AddResourceDir(mpDirHandler->GetEditorDir() + _W("editor/"),true,"*.*",klFileSearchEditorPriority);
 #else
-	mpEngine->GetResources()->AddResourceDir( _W("editor/"),true);
+	mpEngine->GetResources()->AddResourceDir( _W("editor/"),true,"*.*",klFileSearchEditorPriority);
 #endif
 
 	///////////////////////////////////////////////////

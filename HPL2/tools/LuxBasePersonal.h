@@ -32,7 +32,7 @@
 #define PERSONAL_RELATIVEPIECES _W("Library"), _W("Library/Application Support"), _W("Library/Application Support/Frictional Games"),
 #define PERSONAL_RELATIVEPIECES_COUNT 3
 #endif
-#define PERSONAL_RELATIVEGAME_PARENT _W("Amnesia/")
+#define PERSONAL_RELATIVEGAME_PARENT _W("Soma/")
 #define PERSONAL_RESOURCES _W("local_resources/")
 namespace hpl {
 inline void SetupBaseDirs(tWStringVec& vDirs, const tWString& asRelativeParent = _W(""), const tWString& asMainFolder = _W(""),

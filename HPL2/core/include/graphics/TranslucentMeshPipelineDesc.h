@@ -25,7 +25,7 @@ namespace hpl {
 // kept so the ~20 `TranslucentMeshPipelineDesc::BLEND_*` references elsewhere
 // stay put, and so the numeric values stay visibly pinned to the shader side.
 struct TranslucentMeshPipelineDesc {
-  // Values are mirrored by kBlendMode* in amnesia/slang/Constants.h and are
+  // Values are mirrored by kBlendMode* in soma/slang/Constants.h and are
   // pushed to the shader as a constant -- do not renumber.
   //
   // Same layout as ParticlePipelineDesc::BlendMode so the

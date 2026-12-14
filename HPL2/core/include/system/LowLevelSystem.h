@@ -149,6 +149,12 @@ namespace hpl {
 		 * \return 
 		 */
 		virtual bool AddScriptVar(const tString& asVarDecl, void *pVar)=0;
+
+		/**
+		 * The underlying script engine (an asIScriptEngine* for the AngelScript
+		 * implementation), for game code registering a larger API directly.
+		 */
+		virtual void* GetScriptEngineHandle()=0;
 		
 
 	};

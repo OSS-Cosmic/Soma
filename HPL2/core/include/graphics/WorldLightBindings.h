@@ -12,7 +12,8 @@
 namespace hpl {
 
 // The world's light buffers (set kWorldSet: gPointLights, gSpotLights,
-// gAreaLights, gDirectionalLights). One lighting model: every raster pass that
+// gAreaLights, gDirectionalLights) and its decals (gDecals,
+// gObjectDecalIndices). One lighting model: every raster pass that
 // shades lights binds these, the same buffers the ray-traced renderer reads.
 // cWorld::PrepareFrame runs before any renderer draws, so each buffer holds at
 // least one element. Before the first bake a buffer can be null; it is pushed
@@ -40,6 +41,11 @@ inline void AppendWorldLightBindings(std::vector<RIProgram::DescriptorBinding> &
       sizeof(RectLight));
   add("gDirectionalLights", world->GetDirectionalLightBuffer(),
       world->GetDirectionalLightCount(), sizeof(DirectionalLight));
+  add("gDecals", world->GetDecalBuffer(),
+      static_cast<uint32_t>(world->GetDecalCount()), sizeof(GpuDecal));
+  add("gObjectDecalIndices", world->GetDecalObjectIndexBuffer(),
+      static_cast<uint32_t>(world->GetDecalObjectIndices().size()),
+      sizeof(uint32_t));
 }
 
 } // namespace hpl

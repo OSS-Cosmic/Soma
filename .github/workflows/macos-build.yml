@@ -31,7 +31,6 @@ jobs:
     runs-on: macos-15
     env:
       CONFIG_NAME: "macos-arm64-${{ inputs.config }}${{ inputs.name_suffix }}"
-      AMFP_CONFIG_NAME: "amfp-macos-arm64-${{ inputs.config }}${{ inputs.name_suffix }}"
       # premake's cfg.buildcfg is capitalized; gmake2's `config=` is lowercase.
       BUILD_FOLDER: "${{ inputs.config == 'release' && 'Release' || 'Debug' }}"
       BUILD_VERSION: ${{ inputs.build_version }}
@@ -75,10 +74,10 @@ jobs:
             echo "check=" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Generate makefiles (TDD and AMFP)
+      - name: Generate makefiles
         run: premake5 gmake2 "--build-version=$BUILD_VERSION" ${{ steps.metal.outputs.check }} ${{ inputs.premake_args }}
 
-      - name: Build TDD and AMFP
+      - name: Build
         run: make -C build-premake config=${{ inputs.config }} -j"$(sysctl -n hw.ncpu)"
 
       # The Metal backend compiles MSL at runtime, so missing or empty shader
@@ -86,7 +85,7 @@ jobs:
       - name: Assert runtime deployed
         run: |
           set -euo pipefail
-          for runtime in "build-premake/amnesia/${BUILD_FOLDER}:Amnesia" "build-premake/amfp/${BUILD_FOLDER}:AmnesiaAMFP"; do
+          for runtime in "build-premake/soma/${BUILD_FOLDER}:Soma"; do
             dir="${runtime%%:*}"; exe="${runtime##*:}"
             test -x "$dir/$exe" || { echo "executable was not deployed: $dir/$exe"; exit 1; }
             lipo -archs "$dir/$exe" | grep -qw arm64 || { echo "$dir/$exe is not arm64: $(lipo -archs "$dir/$exe")"; exit 1; }
@@ -104,7 +103,7 @@ jobs:
       - name: Package
         run: |
           tar --exclude='*.a' -zcf "${CONFIG_NAME}.tar.gz" \
-            -C "build-premake/amnesia/${BUILD_FOLDER}" .
+            -C "build-premake/soma/${BUILD_FOLDER}" .
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -113,14 +112,3 @@ jobs:
           path: ${{ env.CONFIG_NAME }}.tar.gz
           retention-days: 7
 
-      - name: Package AMFP
-        run: |
-          tar --exclude='*.a' -zcf "${AMFP_CONFIG_NAME}.tar.gz" \
-            -C "build-premake/amfp/${BUILD_FOLDER}" .
-
-      - name: Upload AMFP artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ env.AMFP_CONFIG_NAME }}
-          path: ${{ env.AMFP_CONFIG_NAME }}.tar.gz
-          retention-days: 7

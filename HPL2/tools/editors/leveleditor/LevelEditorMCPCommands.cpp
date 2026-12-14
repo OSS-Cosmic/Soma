@@ -36,7 +36,7 @@ using namespace hpl;
 
 #include "../common/EditorWindowViewport.h"    // cEditorWindowViewport::GetCamera (defaults)
 
-#include "Constants.h"                            // kSceneExposure
+#include "Constants.h"
 
 #include "../common/EditorWorld.h"
 #include "../common/EditorFileWatcher.h"          // cEditorFileWatcher / cWatchedFile (reload_entity_file)
@@ -3179,7 +3179,7 @@ static const cMCPToolDef gvTools[] =
   [](cMCPToolCtx& c) { c.mpEditor->Reset(); return MakeOk(); } },
 
 { "save_map",
-  "Save the current map to 'path' (.map). Plain filesystem path (absolute or CWD-relative). Also writes "
+  "Save the current map to 'path' (.hpm, written back into its .hpm_<Track> files). Plain filesystem path (absolute or CWD-relative). Also writes "
   "any pending define_entity_file definitions to disk as .ent XML (reported as pendingEntFilesWritten).",
   R"json({"type":"object","properties":{"path":{"type":"string"}},"required":["path"]})json",
   [](cMCPToolCtx& c) {
@@ -3197,7 +3197,7 @@ static const cMCPToolDef gvTools[] =
   } },
 
 { "load_map",
-  "Load a map from 'path' (.map). Plain filesystem path (absolute or CWD-relative).",
+  "Load a map from 'path' (.hpm). Plain filesystem path (absolute or CWD-relative).",
   R"json({"type":"object","properties":{"path":{"type":"string"}},"required":["path"]})json",
   [](cMCPToolCtx& c) {
 	std::string sPath = JStrArg(c.margs, "path");
@@ -3372,7 +3372,7 @@ static const cMCPToolDef gvTools[] =
 	"height":{"type":"integer","description":"image height in pixels (default 576, clamped to 16..2048)"},
 	"near":{"type":"number","description":"near clip plane distance (default: focused viewport)"},
 	"far":{"type":"number","description":"far clip plane distance (default: focused viewport)"},
-	"exposure":{"type":"number","description":"linear exposure multiplier applied before tonemapping (defaults to the scene exposure the editor viewport runs at; raise it to inspect a deliberately dark scene)"},
+	"exposure":{"type":"number","description":"tone map exposure in stops, as SOMA's ToneMappingExposure (default 0, the editor viewport's setting; raise it to inspect a deliberately dark scene)"},
 	"gamma":{"type":"number","description":"display gamma applied after encoding (defaults to the editor's Display gamma setting; >1 lifts shadows, like the game's gamma setting)"},
 	"include_visible":{"type":"boolean","description":"also return the ids of entities within the captured view (default false)"}}})json",
   [](cMCPToolCtx& c) {
@@ -3430,11 +3430,11 @@ static const cMCPToolDef gvTools[] =
 	req.mlWidth  = JIntArg(c.margs, "width",  1024);
 	req.mlHeight = JIntArg(c.margs, "height", 576);
 	req.mbIncludeVisible = JBoolArg(c.margs, "include_visible", false);
-	// Exposure defaults to the global scene exposure the game and the editor
-	// pane both run at; an explicit arg still overrides it for this job only.
-	req.mfExposure = kSceneExposure;
+	// Exposure (stops) defaults to 0, what the game and the editor pane run
+	// at without map settings; an explicit arg overrides it for this job only.
+	req.mfExposure = 0.0f;
 	if(JHas(c.margs,"exposure"))
-		req.mfExposure = cMath::Clamp((float)JNumArg(c.margs, "exposure", 1.0), 0.01f, 1000.0f);
+		req.mfExposure = cMath::Clamp((float)JNumArg(c.margs, "exposure", 0.0), -10.0f, 10.0f);
 	// Gamma defaults to the editor's display-gamma setting so a plain capture
 	// matches the pane; an explicit arg still overrides it for this job only.
 	req.mfGamma = iEditorViewport::GetDisplayGamma();
