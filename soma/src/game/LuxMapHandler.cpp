@@ -125,13 +125,6 @@ cLuxMapHandler::cLuxMapHandler() : iLuxUpdateable("LuxMapHandler")
 	cPostEffectComposite *pPostEffectComp = pGraphics->CreatePostEffectComposite();
 	mpViewport->SetPostEffectComposite(pPostEffectComp);
 
-	//Bloom
-	cPostEffectParams_Bloom bloomParams;
-	bloomParams.mfBlurSize = 1.0f;
-	bloomParams.mvRgbToIntensity = bloomParams.mvRgbToIntensity * 1.0f;
-	mpPostEffect_Bloom = pGraphics->CreatePostEffect(&bloomParams);
-	pPostEffectComp->AddPostEffect(mpPostEffect_Bloom, 100);
-
 	//Tonemap — sRGB encode (+exposure). Runs after every HDR-domain effect
 	//(the multimap orders highest-priority first, so 0 places it below them).
 	//Maps linear HDR -> normalized [0,1] sRGB-encoded display, matching the GUI
@@ -143,6 +136,7 @@ cLuxMapHandler::cLuxMapHandler() : iLuxUpdateable("LuxMapHandler")
 	tonemapParams.mfGamma = gpBase->mpConfigHandler->GetGamma();
 	mpPostEffect_ToneMap = pGraphics->CreatePostEffect(&tonemapParams);
 	pPostEffectComp->AddPostEffect(mpPostEffect_ToneMap, 0);
+	mpViewport->SetToneMappingEffect(mpPostEffect_ToneMap); // HPL3 cViewport::GetToneMappingEffect
 
 	//Image trail — runs AFTER tonemap (negative priority), on display-encoded
 	//[0,1] values like the legacy LDR game. Its accumulator is a persistent
@@ -292,9 +286,17 @@ void cLuxMapHandler::Update(float afTimeStep)
 	//TODO: Bad placement! Moooove!
 	gpBase->mpEffectRenderer->ClearRenderLists();
 
+	// New game requested by script: resets everything (including this map) and
+	// loads the start map, so nothing else runs this frame.
+	if(gpBase->IsStartNewGamePending())
+	{
+		gpBase->ProcessPendingStartNewGame();
+		return;
+	}
+
 	CheckMapChange(afTimeStep);
 
-	if(mpCurrentMap && mMapChangeData.mbActive==false)
+	if(mpCurrentMap && mMapChangeData.mbActive==false && gpBase->mbGamePaused==false)
 		mpCurrentMap->Update(afTimeStep);
 
 	// SOMA per-map tone mapping: exposure / white cut (faded through exposure
@@ -645,7 +647,6 @@ void cLuxMapHandler::AppGotInputFocus()
 
 void cLuxMapHandler::LoadMainConfig()
 {
-	mpPostEffect_Bloom->SetDisabled(gpBase->mpMainConfig->GetBool("Graphics", "PostEffectBloom", true) == false);
 	mpPostEffect_ImageTrail->SetDisabled(gpBase->mpMainConfig->GetBool("Graphics", "PostEffectImageTrail", true)==false);
 	mpPostEffect_Sepia->SetDisabled(gpBase->mpMainConfig->GetBool("Graphics", "PostEffectSepia", true)==false);
 	mpPostEffect_RadialBlur->SetDisabled(gpBase->mpMainConfig->GetBool("Graphics", "PostEffectRadialBlur", true)==false);
@@ -656,8 +657,7 @@ void cLuxMapHandler::LoadMainConfig()
 
 void cLuxMapHandler::SaveMainConfig()
 {
-	/* gpBase->mpMainConfig->SetBool("Graphics", "PostEffectBloom", mpPostEffect_Bloom->IsDisabled() == false);
-	gpBase->mpMainConfig->SetBool("Graphics", "PostEffectImageTrail", mpPostEffect_ImageTrail->IsDisabled()==false);
+	/* gpBase->mpMainConfig->SetBool("Graphics", "PostEffectImageTrail", mpPostEffect_ImageTrail->IsDisabled()==false);
 	gpBase->mpMainConfig->SetBool("Graphics", "PostEffectSepia", mpPostEffect_Sepia->IsDisabled()==false);
 	gpBase->mpMainConfig->SetBool("Graphics", "PostEffectRadialBlur", mpPostEffect_RadialBlur->IsDisabled()==false); */
 }

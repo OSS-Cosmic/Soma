@@ -9,6 +9,7 @@
 
 #include <scriptarray.h>
 
+#include <cassert>
 #include <cctype>
 #include <cstring>
 #include <map>
@@ -81,7 +82,7 @@ int ParamCount(const char *decl) {
 // used so stubs never shadow or collide with hand-written methods (the dump's
 // const markers do not always match what scripts need).
 bool HasMethodNamed(const char *type, const char *decl) {
-  asIObjectType *ot = gReg->engine->GetObjectTypeById(gReg->engine->GetTypeIdByDecl(type));
+  asITypeInfo *ot = gReg->engine->GetTypeInfoById(gReg->engine->GetTypeIdByDecl(type));
   if (!ot) return false;
   std::string name = FuncName(decl);
   int count = ParamCount(decl);
@@ -136,7 +137,7 @@ bool RegFunc(const char *decl, asGENFUNC_t f) {
 bool RegMethod(const char *type, const char *decl, asGENFUNC_t f) {
   if (HasMethodNamed(type, decl)) {
     // Same name and arity already there: only a distinct overload may be added.
-    asIObjectType *ot = gReg->engine->GetObjectTypeById(gReg->engine->GetTypeIdByDecl(type));
+    asITypeInfo *ot = gReg->engine->GetTypeInfoById(gReg->engine->GetTypeIdByDecl(type));
     if (!ot || ot->GetMethodByDecl(decl)) return true;
   }
   return Do(type, decl, [&] { return gReg->engine->RegisterObjectMethod(type, decl, asFUNCTION(f), asCALL_GENERIC); });
@@ -158,7 +159,74 @@ void ProbeMessage(const asSMessageInfo *, void *) {}
 } // namespace
 
 void *NullObject() { return gNullObject; }
+
+namespace detail {
+void NullHandleReturn(asIScriptGeneric *g) {
+  asDWORD flags = 0;
+  const int typeId = g->GetFunction()->GetReturnTypeId(&flags);
+  asITypeInfo *ot = g->GetEngine()->GetTypeInfoById(typeId);
+  if (ot && !(ot->GetFlags() & asOBJ_NOCOUNT)) {
+    // Refcounted: return null without touching reference counts.
+    *static_cast<void **>(g->GetAddressOfReturnLocation()) = nullptr;
+    return;
+  }
+  const bool engineRef = ot && !(ot->GetFlags() & (asOBJ_SCRIPT_OBJECT | asOBJ_TEMPLATE)) && (ot->GetFlags() & asOBJ_REF);
+  g->SetReturnObject(engineRef ? NullObject() : nullptr);
+}
+
+void CheckReturn(asIScriptGeneric *g, RetKind kind, size_t size, const char *cppType) {
+  static std::set<const asIScriptFunction *> checked;
+  const asIScriptFunction *fn = g->GetFunction();
+  if (!fn || !checked.insert(fn).second) return;
+  asDWORD flags = 0;
+  const int typeId = fn->GetReturnTypeId(&flags);
+  const bool isRef = (flags & asTM_INOUTREF) != 0;
+  asIScriptEngine *engine = g->GetEngine();
+  asITypeInfo *ot = engine->GetTypeInfoById(typeId);
+  if (ot && (ot->GetFlags() & asOBJ_ENUM)) ot = nullptr; // enums are primitives
+  const bool isHandle = (typeId & asTYPEID_OBJHANDLE) != 0;
+  const bool isValueType = ot && (ot->GetFlags() & asOBJ_VALUE) && !isHandle;
+  const char *problem = nullptr;
+  switch (kind) {
+  case RetKind::Void:
+    if (typeId != asTYPEID_VOID) problem = "C++ returns void, script expects a value";
+    break;
+  case RetKind::Reference:
+    if (!isRef) problem = "C++ returns a reference, script declares a value (slot left unbuilt)";
+    break;
+  case RetKind::Handle:
+    if (isRef) problem = "C++ returns a pointer, script declares a reference";
+    else if (isValueType) problem = "C++ returns a pointer, script declares a value type";
+    else if (!ot) problem = "C++ returns a pointer, script declares a primitive";
+    break;
+  case RetKind::Primitive:
+    if (isRef) problem = "C++ returns a primitive, script declares a reference";
+    else if (ot) problem = "C++ returns a primitive, script declares an object";
+    else if (size > 8) problem = "C++ primitive larger than 8 bytes";
+    break;
+  case RetKind::Value:
+    if (isRef) problem = "C++ returns by value, script declares a reference";
+    else if (!isValueType) problem = "C++ returns by value, script does not declare a value type";
+    else if (ot->GetSize() != (int)size) problem = "C++ return size differs from the script type size";
+    break;
+  }
+  if (!problem) return;
+  const std::string decl = fn->GetDeclaration(true, true);
+  Error("[hpl3 script] bad return binding '%s': %s (C++ size %d, script size %d)\n  %s\n", decl.c_str(), problem,
+        (int)size, ot ? (int)ot->GetSize() : -1, cppType);
+}
+} // namespace detail
 bool IsNullObject(const void *p) { return p == nullptr || p == gNullObject; }
+
+static void ArrayLength(asIScriptGeneric *g) { g->SetReturnDWord(static_cast<CScriptArray *>(g->GetObject())->GetSize()); }
+
+void RegisterArrayType(asIScriptEngine *engine) {
+  RegisterScriptArray(engine, true);
+  // The add-on built with AS_USE_ACCESSORS registers the "length" property only;
+  // SOMA's scripts use both "a.length" and "a.length()" (AngelScript 2.28 had both).
+  int r = engine->RegisterObjectMethod("array<T>", "uint length() const", asFUNCTION(ArrayLength), asCALL_GENERIC);
+  assert(r >= 0); (void)r;
+}
 
 int RegisterWithProbe(asIScriptEngine *engine, void (*registerAll)(asIScriptEngine *), const char *tag) {
   // Probe pass.
@@ -166,7 +234,8 @@ int RegisterWithProbe(asIScriptEngine *engine, void (*registerAll)(asIScriptEngi
   probe->SetMessageCallback(asFUNCTION(ProbeMessage), nullptr, asCALL_CDECL);
   probe->SetEngineProperty(asEP_ALLOW_UNSAFE_REFERENCES, engine->GetEngineProperty(asEP_ALLOW_UNSAFE_REFERENCES));
   probe->SetEngineProperty(asEP_USE_CHARACTER_LITERALS, engine->GetEngineProperty(asEP_USE_CHARACTER_LITERALS));
-  RegisterScriptArray(probe, true);
+  probe->SetEngineProperty(asEP_HPL_LEGACY_COMPAT, engine->GetEngineProperty(asEP_HPL_LEGACY_COMPAT));
+  RegisterArrayType(probe);
   RegisterScriptTString(probe);
   std::map<std::string, std::string> canon;
   Registrar probeReg;

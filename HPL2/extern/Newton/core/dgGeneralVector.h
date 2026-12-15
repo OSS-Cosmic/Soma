@@ -25,7 +25,6 @@
 #include "dgStdafx.h"
 #include "dgDebug.h"
 
-
 #define DG_COUNT_FLOAT_OPS
 
 template<class T> class dgSPDMatrix;

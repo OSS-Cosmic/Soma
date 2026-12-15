@@ -12,6 +12,12 @@
 
 #include "LuxGuiHandler.h"
 #include "gui/ImGui.h"
+#include "gui/GuiSet.h"
+#include "gui/Gui.h"
+#include "gui/GuiGfxElement.h"
+#include "LuxBase.h"
+#include "engine/Engine.h"
+#include "graphics/Window.h"
 
 using namespace hpl;
 
@@ -93,6 +99,37 @@ void GetFontWordWrapRows(asIScriptGeneric *g) {
     for (bool b : newLines) outNewLine->InsertLast(&b);
 }
 
+void GfxSetFile(cImGuiGfx *self, const std::string &asFile) { self->SetFile(asFile); }
+const std::string &GfxGetFile(const cImGuiGfx *self) { return self->msFile; }
+const std::string &FontGetFile(const cImGuiFont *self) { return self->msFile; }
+void FontSetFile(cImGuiFont *self, const std::string &asFile) { self->SetFile(asFile); }
+
+// HPL2 returns the virtual size by value; scripts take a reference.
+const cVector2f &GuiSetGetVirtualSize(cGuiSet *apSet) {
+  static thread_local cVector2f vSize;
+  vSize = apSet && !IsNullObject(apSet) ? apSet->GetVirtualSize() : cVector2f(0);
+  return vSize;
+}
+// Legacy gui gfx (player crosshair etc. draw with cGuiSet::DrawGfx).
+cGuiSet *GameHudSet() { return gpBase->mpGameHudSet; }
+cGuiGfxElement *GuiCreateGfxImage(const std::string &asFile, int aMaterial) {
+  return gpBase->mpEngine->GetGui()->CreateGfxImage(asFile, (eGuiMaterial)aMaterial);
+}
+cGuiGfxElement *GuiCreateGfxImageColor(const std::string &asFile, int aMaterial, const cColor &aColor) {
+  return gpBase->mpEngine->GetGui()->CreateGfxImage(asFile, (eGuiMaterial)aMaterial, aColor);
+}
+cGuiGfxElement *GuiCreateGfxFilledRect(const cColor &aColor, int aMaterial) {
+  return gpBase->mpEngine->GetGui()->CreateGfxFilledRect(aColor, (eGuiMaterial)aMaterial);
+}
+const cVector2f &GfxElementGetImageSize(cGuiGfxElement *apGfx) {
+  static thread_local cVector2f vSize;
+  vSize = apGfx && !IsNullObject(apGfx) ? apGfx->GetImageSize() : cVector2f(0);
+  return vSize;
+}
+// iLowLevelGraphics is not bound (cGraphics_GetLowLevel gives the inert
+// object); the screen size comes from the window.
+cVector2f LowLevelGraphicsGetScreenSizeFloat(void *) { return Interface<cWindow>::Get()->GetSizeF(); }
+
 } // namespace
 
 void RegisterImGuiFunctions(asIScriptEngine *) {
@@ -105,12 +142,25 @@ void RegisterImGuiFunctions(asIScriptEngine *) {
   RegFunc("cLuxScriptImGui@ cLux_CreateScriptImGui(const tString &in asName, bool abRegisterForDrawing, bool abSkipResetOnRegistration=true)",
           &CreateScriptImGui);
 
+  RegMethod("cGuiSet", "const cVector2f& GetVirtualSize()", &GenObj<&GuiSetGetVirtualSize>);
+  RegFunc("cGuiSet@ cLux_GetGameHudSet()", &Gen<&GameHudSet>);
+  RegFunc("cGuiGfxElement@ cGui_CreateGfxImage(const tString &in asFile, eGuiMaterial aMaterial)", &Gen<&GuiCreateGfxImage>);
+  RegFunc("cGuiGfxElement@ cGui_CreateGfxImage(const tString &in asFile, eGuiMaterial aMaterial, const cColor&in aColor)",
+          &Gen<&GuiCreateGfxImageColor>);
+  RegFunc("cGuiGfxElement@ cGui_CreateGfxFilledRect(const cColor&in aColor, eGuiMaterial aMaterial)",
+          &Gen<&GuiCreateGfxFilledRect>);
+  RegMethod("cGuiGfxElement", "const cVector2f& GetImageSize()", &GenObj<&GfxElementGetImageSize>);
+  RegMethod("iLowLevelGraphics", "cVector2f GetScreenSizeFloat()", &GenObj<&LowLevelGraphicsGetScreenSizeFloat>);
   RegMethod("cLuxGuiHandler", "void SetGameHudInputFocus(bool abX)", &GenObj<&HandlerSetGameHudInputFocus>);
   RegMethod("cLuxGuiHandler", "bool GetGameHudInputFocus()", &GenObj<&HandlerGetGameHudInputFocus>);
 
   RegBehave("cImGuiGfx", asBEHAVE_CONSTRUCT, "void f(const tString &in)", &GfxCtor1);
   RegBehave("cImGuiGfx", asBEHAVE_CONSTRUCT, "void f(const tString &in, eImGuiGfx)", &GfxCtor2);
   RegBehave("cImGuiGfx", asBEHAVE_CONSTRUCT, "void f(const tString &in, eGuiMaterial)", &GfxCtor3);
+  RegMethod("cImGuiGfx", "void SetFile(const tString&in asFile)", &GenObj<&GfxSetFile>);
+  RegMethod("cImGuiFont", "void SetFile(const tString&in asFile)", &GenObj<&FontSetFile>);
+  RegMethod("cImGuiGfx", "const tString& GetFile() const", &GenObj<&GfxGetFile>);
+  RegMethod("cImGuiFont", "const tString& GetFile() const", &GenObj<&FontGetFile>);
   RegBehave("cImGuiFont", asBEHAVE_CONSTRUCT, "void f(const tString &in, const cVector2f &in)", &FontCtor);
 
   RegMethod("cImGui",

@@ -161,6 +161,16 @@ namespace hpl {
 
 	//-----------------------------------------------
 	
+	/** Offscreen colour target for cGuiSet::Render (an in-world screen texture).
+	 *  The caller has begun rendering into it; the set draws at this extent and
+	 *  format with no depth, writing RGB only (alpha keeps the clear value). */
+	struct GuiRenderTarget
+	{
+		uint32_t mlWidth = 0;
+		uint32_t mlHeight = 0;
+		int mFormat = 0; // RI_Format_e
+	};
+
 	class cGuiSet
 	{
 	friend class iGuiPopUp;
@@ -196,7 +206,7 @@ namespace hpl {
 		// predicate; nullptr (or no matching depth — including GUI-only menu
 		// frames) renders the no-depth variant, and 3D-GUI depth testing only
 		// applies when a depth view exists.
-		void Render(cFrustum *apFrustum, cViewport *apViewport = nullptr);
+		void Render(cFrustum *apFrustum, cViewport *apViewport = nullptr, const GuiRenderTarget *apTarget = nullptr);
 
 		void ClearRenderObjects();
 
@@ -204,6 +214,7 @@ namespace hpl {
 		void SetCurrentClipRegion(cGuiClipRegion *apRegion){ mpCurrentClipRegion = apRegion;}
 		cGuiClipRegion* GetCurrentClipRegion(){ return mpCurrentClipRegion;}
 		cGuiClipRegion* GetBaseClipRegion(){ return &mBaseClipRegion;}
+		size_t GetRenderObjectCount() const { return m_setRenderObjects.size(); }
 		
 		void DrawGfx(	cGuiGfxElement* apGfx, 
 						const cVector3f &avPos, 

@@ -165,6 +165,11 @@ namespace hpl {
 		float m_detailWeight = 1.0f;
 		float m_detailFadeStart = 5.0f;
 		float m_detailFadeEnd = 10.0f;
+		// <Main UVSubDivs>: the diffuse atlas grid. Decals pick a cell
+		// (CurrentSubDiv) of this grid; the map's own SubDiv is often stale.
+		// 0 = not set (fall back to the decal's SubDiv).
+		int m_uvSubDivX = 0;
+		int m_uvSubDivY = 0;
 	};
 
 	enum class MaterialID : uint8_t {

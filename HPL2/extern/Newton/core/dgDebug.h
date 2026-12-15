@@ -29,17 +29,18 @@
 
 #ifdef _DEBUG
 
-void dgApi dgExpandTraceMessage (const char *fmt, ...);
-
-#define dgTrace(x)											\
-{															\
-	dgExpandTraceMessage	x;								\
-}																	
-
+	void dgApi dgExpandTraceMessage (const char *fmt, ...);
+	#define dgTrace(x)					\
+	{							\
+		dgExpandTraceMessage	x;			\
+	}	
 
 #else
-
-#define dgTrace(x)
+	
+	inline void dgApi dgExpandTraceMessage (const char *fmt, ...)
+	{
+	}
+	#define dgTrace(x)
 
 #endif
 	

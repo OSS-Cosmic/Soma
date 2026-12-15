@@ -227,6 +227,8 @@ namespace hpl {
 		float GetTimeStep() { return mfTimeStep; }
 		float GetTimeCount() { return mfTimeCount; }
 		void SetDrawUIDebugBoxes(bool abX) { mbDrawDebugBoxes = abX; }
+		/** Gfx and text draws issued since Begin() (diagnostics). */
+		int GetDrawCount() const { return mlDrawCount; }
 
 		////////////////////////////////
 		// Drawing
@@ -400,6 +402,7 @@ namespace hpl {
 		std::map<tString, cGuiGfxElement*> m_mapGfx;
 		std::map<tString, SharedResourceHandle<iFontData>> m_mapFonts;
 		cVector2f mvTempSize = 0;
+		int mlDrawCount = 0;
 	};
 
 }

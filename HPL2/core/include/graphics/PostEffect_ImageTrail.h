@@ -57,6 +57,10 @@ private:
 
 class cPostEffect_ImageTrail : public iPostEffect {
 public:
+    // HPL3 script API (retail: active while amount > 0).
+    void SetParams_Script(float afAmount) { mParams.mfAmount = afAmount; SetActive(afAmount > 0.0f); }
+    void GetParams_Script(float &afAmount) const { afAmount = mParams.mfAmount; }
+
     cPostEffect_ImageTrail(cGraphics *apGraphics, cResources *apResources,
                            iPostEffectType *apType);
     ~cPostEffect_ImageTrail();

@@ -18,7 +18,12 @@
 
 #include "LuxBase.h"
 #include "LuxDebugHandler.h"
+#include "LuxEffectHandler.h"
+#include "resources/ConfigFile.h"
+#include "LuxHelpFuncs.h"
+#include "LuxMusicHandler.h"
 #include "LuxEntity.h"
+#include "LuxEntityScript.h"
 #include "LuxMap.h"
 #include "LuxMapHandler.h"
 #include "LuxPlayer.h"
@@ -29,6 +34,10 @@
 #include "LuxUserModule.h"
 
 #include "impl/SqScript.h"
+#include "graphics/GraphicsTypes.h"
+#include "graphics/Window.h"
+#include "resources/Resources.h"
+#include "system/Platform.h"
 
 using namespace hpl;
 
@@ -69,11 +78,7 @@ iLuxEntity *EntityByName(const std::string &s) { return CurrentMap() ? Hpl3Scrip
 
 // HPL3 eLuxEntityType: Prop, Area, LiquidArea, ReverbArea, Critter, Agent, Player, LastEnum.
 // '*' matches any run of characters, '?' one character.
-bool WildcardMatch(const char *p, const char *s) {
-  if (*p == 0) return *s == 0;
-  if (*p == '*') return WildcardMatch(p + 1, s) || (*s && WildcardMatch(p, s + 1));
-  return *s && (*p == '?' || *p == *s) && WildcardMatch(p + 1, s + 1);
-}
+bool WildcardMatch(const char *p, const char *s) { return cLuxMap::NameMatches(p, s); }
 
 eLuxEntityType ToAmnesiaType(int alHpl3Type) {
   switch (alHpl3Type) {
@@ -124,7 +129,91 @@ void StartMap(const std::string &asFile) {
   if (gpBase && gpBase->mpMapHandler && asFile.empty() == false)
     gpBase->mpMapHandler->ChangeMap(asFile, "", "", "");
 }
-bool IsChangingMap() { return false; }
+bool IsChangingMap() {
+  return gpBase && (gpBase->IsStartNewGamePending() || (gpBase->mpMapHandler && gpBase->mpMapHandler->IsChangingMap()));
+}
+void StartNewGame() {
+  if (gpBase) gpBase->RequestStartNewGame();
+}
+// Retail cGlobalScriptFuncs::GetSupportExplorationMode reads game.cfg.
+bool GetSupportExplorationMode() {
+  return gpBase && gpBase->mpGameCfg && gpBase->mpGameCfg->GetBool("General", "SupportExplorationMode", false);
+}
+
+// Retail cGlobalScriptFuncs config getters return the gpBase config files.
+// Before a profile is chosen (menu start) there is no user config yet, but
+// player and module scripts read it in Init: hand out the default settings,
+// read only and never saved.
+cConfigFile *GetUserConfig() {
+  if (gpBase == nullptr) return nullptr;
+  if (gpBase->mpUserConfig) return gpBase->mpUserConfig;
+  static cConfigFile *pDefault = nullptr;
+  if (pDefault == nullptr) pDefault = gpBase->LoadConfigFile(gpBase->msDefaultUserConfigPath, _W(""), true);
+  return pDefault;
+}
+cConfigFile *GetKeyConfig() { return gpBase ? gpBase->mpUserKeyConfig : nullptr; }
+cConfigFile *GetGameConfig() { return gpBase ? gpBase->mpGameCfg : nullptr; }
+bool ApplyUserConfig() {
+  if (gpBase && gpBase->mpUserConfig) gpBase->mpUserConfig->Save();
+  return false; // no restart needed
+}
+
+// Pause: the map logic stops while the in-game menu is up.
+void SetGamePaused(bool abX) {
+  if (gpBase) gpBase->mbGamePaused = abX;
+}
+bool GetGamePaused() { return gpBase && gpBase->mbGamePaused; }
+
+// Music: HPL3 adds frequency and its fade time; the port's handler has neither.
+cLuxMusicHandler *GetMusicHandler() { return gpBase ? gpBase->mpMusicHandler : nullptr; }
+void MusicPlay(cLuxMusicHandler *h, const std::string &asFile, bool abLoop, float afVolume, float, float afVolumeFadeTime,
+               float, int alPrio, bool abResume, bool abSpecialEffect) {
+  if (h) h->Play(asFile, abLoop, afVolume, afVolumeFadeTime, alPrio, abResume, abSpecialEffect);
+}
+void MusicStop(cLuxMusicHandler *h, float afFadeTime, int alPrio) {
+  if (h) h->Stop(afFadeTime, alPrio);
+}
+
+// HPL3 sound entry types are finer-grained flags (World=1, WorldClean=2,
+// Gui=4, GuiWorld=8); HPL2 has World and Gui.
+hpl::eSoundEntryType ToHplSoundEntryType(int alType) {
+  if (alType == 0x7fffffff) return hpl::eSoundEntryType_All;
+  return (alType & 0xc) ? hpl::eSoundEntryType_Gui : hpl::eSoundEntryType_World;
+}
+bool PlayGuiSoundData(const std::string &asName, int alType, float afVolMul, bool abSkipPreviousRandom) {
+  if (!gpBase || !gpBase->mpHelpFuncs) return false;
+  return gpBase->mpHelpFuncs->PlayGuiSoundData(asName, ToHplSoundEntryType(alType), afVolMul, eSoundEntityType_Main,
+                                               abSkipPreviousRandom);
+}
+// cLux_ChangeMap: the transfer area (SOMA seamless transfers) is not supported;
+// the change goes through the regular fade-out / load path.
+void ChangeMap(const std::string &asMap, const std::string &asStartPos, const std::string &,
+               const std::string &asStartSound, const std::string &asEndSound) {
+  if (gpBase && gpBase->mpMapHandler && asMap.empty() == false)
+    gpBase->mpMapHandler->ChangeMap(asMap, asStartPos, asStartSound, asEndSound);
+}
+
+// cLuxEffectHandler: the full-screen fade. Effects SOMA implements in script
+// (GetEffect) stay stubs.
+cLuxEffectHandler *GetEffectHandler() { return gpBase ? gpBase->mpEffectHandler : nullptr; }
+cLuxEffect_Fade *Fade(cLuxEffectHandler *h) { return h ? h->GetFade() : nullptr; }
+// TEMP_BLACK_TRACE: who fades the screen (the "screen goes black" hunt).
+void EffectFadeIn(cLuxEffectHandler *h, float afTime) {
+  Log("TEMP_BLACK_TRACE: FadeIn(%g) from %s\n", afTime, ScriptCallerInfo().c_str());
+  if (cLuxEffect_Fade *f = Fade(h)) f->FadeIn(afTime);
+}
+void EffectFadeOut(cLuxEffectHandler *h, float afTime) {
+  Log("TEMP_BLACK_TRACE: FadeOut(%g) from %s\n", afTime, ScriptCallerInfo().c_str());
+  if (cLuxEffect_Fade *f = Fade(h)) f->FadeOut(afTime);
+}
+bool EffectIsFading(cLuxEffectHandler *h) {
+  cLuxEffect_Fade *f = Fade(h);
+  return f && f->IsFading();
+}
+float EffectGetFadeAlpha(cLuxEffectHandler *h) {
+  cLuxEffect_Fade *f = Fade(h);
+  return f ? f->GetAlpha() : 0.0f;
+}
 void ScriptError(const std::string &s) { Error("[script] %s\n", s.c_str()); }
 void ScriptWarning(const std::string &s) { Warning("[script] %s\n", s.c_str()); }
 void ScriptLog(const std::string &s) { Log("[script] %s\n", s.c_str()); }
@@ -139,6 +228,8 @@ struct Value {
   tID id;
   ScriptMatrix m;
   cColor c;
+  cVector2f v2 = cVector2f(0);
+  cVector3f v3 = cVector3f(0);
 };
 std::map<std::string, Value> gGlobalVars;
 std::map<int, Value> gGlobalArgs;
@@ -188,6 +279,18 @@ tID GetReturnID() { return gGlobalReturn.id; }
 float GetReturnFloat() { return gGlobalReturn.f; }
 ScriptMatrix GetReturnMatrix() { return gGlobalReturn.m; }
 cColor GetReturnColor() { return gGlobalReturn.c; }
+void SetVarVec2(const std::string &n, const cVector2f &x) { gGlobalVars[n].v2 = x; }
+void SetVarVec3(const std::string &n, const cVector3f &x) { gGlobalVars[n].v3 = x; }
+cVector2f GetVarVec2(const std::string &n) { return gGlobalVars[n].v2; }
+cVector3f GetVarVec3(const std::string &n) { return gGlobalVars[n].v3; }
+void SetArgVec2(int i, const cVector2f &x) { gGlobalArgs[i].v2 = x; }
+void SetArgVec3(int i, const cVector3f &x) { gGlobalArgs[i].v3 = x; }
+cVector2f GetArgVec2(int i) { return gGlobalArgs[i].v2; }
+cVector3f GetArgVec3(int i) { return gGlobalArgs[i].v3; }
+void SetReturnVec2(const cVector2f &x) { gGlobalReturn.v2 = x; }
+void SetReturnVec3(const cVector3f &x) { gGlobalReturn.v3 = x; }
+cVector2f GetReturnVec2() { return gGlobalReturn.v2; }
+cVector3f GetReturnVec3() { return gGlobalReturn.v3; }
 
 // ------------------------------------------------------------------ entity variables
 
@@ -218,8 +321,15 @@ bool EntityIsActive(const std::string &s) {
   iLuxEntity *e = EntityByName(s);
   return e && e->IsActive();
 }
+// HPL3 applies this to any entity type (InteractAux areas included); Amnesia's
+// SetEntityInteractionDisabled only looked at props.
 void EntitySetInteractionDisabled(const std::string &s, bool b) {
-  if (CurrentMap()) Hpl3ScriptAccess::SetEntityInteractionDisabled(s, b);
+  cLuxMap *pMap = CurrentMap();
+  if (!pMap) return;
+  std::vector<iLuxEntity *> vEntities;
+  pMap->GetEntityArray(s, vEntities);
+  if (vEntities.empty()) Error("Could not find entity '%s' for Entity_SetInteractionDisabled\n", s.c_str());
+  for (iLuxEntity *e : vEntities) e->SetInteractionDisabled(b);
 }
 void EntitySetPlayerInteractCallback(const std::string &s, const std::string &cb, bool r) {
   if (CurrentMap()) Hpl3ScriptAccess::SetEntityPlayerInteractCallback(s, cb, r);
@@ -240,12 +350,17 @@ void EntityPreload(const std::string &) {}
 
 // ------------------------------------------------------------------ cLuxMap
 
-iLuxEntity *MapGetEntityByName(cLuxMap *m, const std::string &n, int type, const std::string &) {
-  return IsNullObject(m) ? nullptr : m->GetEntityByName(n, ToAmnesiaType(type));
+// asClassName filters on the entity's HPL3 script class (e.g. "cScrAreaCameraAnimationNode").
+iLuxEntity *FilterClass(iLuxEntity *e, const std::string &cls) {
+  if (e && !cls.empty() && cLuxEntityScript::GetEntityClassName(e) != cls) return nullptr;
+  return e;
 }
-iLuxEntity *MapGetEntityByID(cLuxMap *m, tID id, int type, const std::string &) {
+iLuxEntity *MapGetEntityByName(cLuxMap *m, const std::string &n, int type, const std::string &cls) {
+  return IsNullObject(m) ? nullptr : FilterClass(m->GetEntityByName(n, ToAmnesiaType(type)), cls);
+}
+iLuxEntity *MapGetEntityByID(cLuxMap *m, tID id, int type, const std::string &cls) {
   if (IsNullObject(m) || !id.IsValid()) return nullptr;
-  return m->GetEntityByID((int)id.mlValue, ToAmnesiaType(type));
+  return FilterClass(m->GetEntityByID((int)id.mlValue, ToAmnesiaType(type)), cls);
 }
 tID MapGetEntityIDByName(cLuxMap *m, const std::string &n, int type, const std::string &) {
   iLuxEntity *e = IsNullObject(m) ? nullptr : m->GetEntityByName(n, ToAmnesiaType(type));
@@ -283,7 +398,8 @@ const tID &EntityGetID(iLuxEntity *e) {
   return id;
 }
 int EntityGetType(iLuxEntity *e) { return IsNullObject(e) ? 7 : ToHpl3Type(e->GetEntityType()); }
-cLuxMap *EntityGetMap(iLuxEntity *) { return CurrentMap(); }
+// The entity's own map: during map load it is not the current map yet.
+cLuxMap *EntityGetMap(iLuxEntity *e) { return !IsNullObject(e) && e->GetMap() ? e->GetMap() : CurrentMap(); }
 
 // ------------------------------------------------------------------ cString_ helpers with arrays
 
@@ -358,6 +474,69 @@ bool InputBecameTriggered(int id) {
   return l >= 0 && gpBase && gpBase->mpEngine->GetInput()->BecameTriggerd(l);
 }
 
+// ------------------------------------------------------------------ save handler
+
+// bool cLuxSaveHandler::GetSaveFiles(array<tWString>&inout, array<tString>&inout, array<tWString>&inout)
+// Retail lists the profile's saves (asynchronously: false = not ready yet).
+// SOMA saves are not supported, so the list is always ready and empty.
+void SaveHandlerGetSaveFiles(asIScriptGeneric *g) { g->SetReturnByte(1); }
+
+// ------------------------------------------------------------------ hud / language
+
+const cVector2f &HudVirtualSize() { return gpBase->mvHudVirtualSize; }
+const cVector2f &HudVirtualCenterSize() { return gpBase->mvHudVirtualCenterSize; }
+const cVector2f &HudVirtualOffset() { return gpBase->mvHudVirtualOffset; }
+const cVector3f &HudVirtualStartPos() { return gpBase->mvHudVirtualStartPos; }
+// The visible screen in hud coordinates: the whole virtual size, starting at
+// the (negative) letterbox offset.
+const cVector2f &HudVirtualCenterScreenSize() { return gpBase->mvHudVirtualSize; }
+const cVector3f &HudVirtualCenterScreenStartPos() { return gpBase->mvHudVirtualStartPos; }
+
+const tWString &ResourcesTranslate(const tString &asCat, const tString &asName) {
+  return gpBase->mpEngine->GetResources()->Translate(asCat, asName);
+}
+const tString &GetCurrentLanguage() {
+  static thread_local tString sLang;
+  sLang = gpBase->GetCurrentLanguage();
+  return sLang;
+}
+tString GetDefaultGameLanguage() { return gpBase->msDefaultGameLanguage; }
+
+// void cSystem_GetAvailableVideoModes(array<cVector2l>&, array<int>&, array<int>&, int, int, bool)
+void SystemGetAvailableVideoModes(asIScriptGeneric *g) {
+  auto *sizes = *static_cast<CScriptArray **>(g->GetAddressOfArg(0));
+  auto *bpps = *static_cast<CScriptArray **>(g->GetAddressOfArg(1));
+  auto *rates = *static_cast<CScriptArray **>(g->GetAddressOfArg(2));
+  int lMinBpp = *static_cast<int *>(g->GetAddressOfArg(3));
+  int lMinRate = *static_cast<int *>(g->GetAddressOfArg(4));
+  bool bRemoveDuplicates = *static_cast<bool *>(g->GetAddressOfArg(5));
+
+  tVideoModeVec vModes;
+  cPlatform::GetAvailableVideoModes(vModes, lMinBpp, lMinRate);
+  std::vector<cVector2l> vSizes;
+  std::vector<int> vBpps, vRates;
+  auto add = [&](const cVector2l &avSize, int alBpp, int alRate) {
+    if (avSize.x <= 0 || avSize.y <= 0) return;
+    if (bRemoveDuplicates)
+      for (const cVector2l &v : vSizes)
+        if (v == avSize) return;
+    vSizes.push_back(avSize);
+    vBpps.push_back(alBpp);
+    vRates.push_back(alRate);
+  };
+  for (const cVideoMode &mode : vModes) add(mode.mvScreenSize, mode.mlBitsPerPixel, mode.mlRefreshRate);
+  // Never hand scripts an empty list: the options menu indexes into it.
+  if (vSizes.empty()) {
+    cVector2f vWin = Interface<cWindow>::Get()->GetSizeF();
+    add(cVector2l((int)vWin.x, (int)vWin.y), 32, 60);
+  }
+  for (size_t i = 0; i < vSizes.size(); ++i) {
+    if (sizes) sizes->InsertLast(&vSizes[i]);
+    if (bpps) bpps->InsertLast(&vBpps[i]);
+    if (rates) rates->InsertLast(&vRates[i]);
+  }
+}
+
 // ------------------------------------------------------------------ includes
 
 tString GameIncludeResolver(const tString &asInclude, const tString &) {
@@ -369,15 +548,40 @@ tString GameIncludeResolver(const tString &asInclude, const tString &) {
 
 } // namespace
 
+// The cScript_SetGlobalReturn* value, for native callers of cScript_RunGlobalFunc.
+bool GetGlobalReturnBool() { return gGlobalReturn.b; }
+float GetGlobalReturnFloat() { return gGlobalReturn.f; }
+
+void SetGlobalFuncArgString(int i, const std::string &x) { SetArgString(i, x); }
+
 void InstallGameIncludeResolver() { cSqScript::SetIncludeResolver(GameIncludeResolver); }
 
-void RegisterMathFunctions(asIScriptEngine *) {
+void RegisterMathFunctions(asIScriptEngine *engine) {
+  RegisterMathExtraFunctions(engine);
   RegFunc("void cString_GetStringVec(const tString&in asData, array<tString>&inout avVec, const tString&in asSeparator)",
           &StringGetStringVec);
 }
 
 void RegisterGameFunctions(asIScriptEngine *engine) {
   RegisterImGuiFunctions(engine);
+  RegFunc("const cVector2f& cLux_GetHudVirtualSize()", &Gen<&HudVirtualSize>);
+  RegFunc("const cVector2f& cLux_GetHudVirtualCenterSize()", &Gen<&HudVirtualCenterSize>);
+  RegFunc("const cVector2f& cLux_GetHudVirtualOffset()", &Gen<&HudVirtualOffset>);
+  RegFunc("const cVector3f& cLux_GetHudVirtualStartPos()", &Gen<&HudVirtualStartPos>);
+  RegFunc("const cVector2f& cLux_GetHudVirtualCenterScreenSize()", &Gen<&HudVirtualCenterScreenSize>);
+  RegFunc("const cVector3f& cLux_GetHudVirtualCenterScreenStartPos()", &Gen<&HudVirtualCenterScreenStartPos>);
+  RegFunc("const tWString& cResources_Translate(const tString&in asCat, const tString&in asName)",
+          &Gen<&ResourcesTranslate>);
+  RegFunc("const tWString& cLux_Translate(const tString &in asCat, const tString &in asEntry)",
+          &Gen<&ResourcesTranslate>);
+  RegFunc("const tString& cLux_GetCurrentLanguage()", &Gen<&GetCurrentLanguage>);
+  RegFunc("tString cLux_GetDefaultGameLanguage()", &Gen<&GetDefaultGameLanguage>);
+  RegFunc("void cSystem_GetAvailableVideoModes(array<cVector2l> &inout avScreenSizes, array<int> &inout avBpps, "
+          "array<int> &inout avMinRefreshRates, int alMinBpp, int alMinRefreshRate, bool abRemoveDuplicates)",
+          &SystemGetAvailableVideoModes);
+  RegMethod("cLuxSaveHandler",
+            "bool GetSaveFiles(array<tWString> &inout avNames, array<tString> &inout avDates, array<tWString> &inout avFiles)",
+            &SaveHandlerGetSaveFiles);
   RegFunc("void cLux_AddDebugMessage(const tString&in asText, bool abCheckForDuplicates)", &Gen<&AddDebugMessage>);
   RegFunc("void cLux_AddDebugMessage(const tString&in asText)", &Gen<&AddDebugMessage1>);
   RegFunc("void cLux_AddTodoMessage(const tString&in asText, bool abCheckForDuplicates)", &Gen<&AddTodoMessage>);
@@ -434,9 +638,46 @@ void RegisterGameFunctions(asIScriptEngine *engine) {
   RegFunc("float cScript_GetGlobalReturnFloat()", &Gen<&GetReturnFloat>);
   RegFunc("cMatrixf cScript_GetGlobalReturnMatrix()", &Gen<&GetReturnMatrix>);
   RegFunc("cColor cScript_GetGlobalReturnColor()", &Gen<&GetReturnColor>);
+  RegFunc("void cScript_SetGlobalVarVector2f(const tString &in asName, const cVector2f&in avX)", &Gen<&SetVarVec2>);
+  RegFunc("void cScript_SetGlobalVarVector3f(const tString &in asName, const cVector3f&in avX)", &Gen<&SetVarVec3>);
+  RegFunc("cVector2f cScript_GetGlobalVarVector2f(const tString &in asName)", &Gen<&GetVarVec2>);
+  RegFunc("cVector3f cScript_GetGlobalVarVector3f(const tString &in asName)", &Gen<&GetVarVec3>);
+  RegFunc("void cScript_SetGlobalArgVector2f(int alIdx, const cVector2f&in avX)", &Gen<&SetArgVec2>);
+  RegFunc("void cScript_SetGlobalArgVector3f(int alIdx, const cVector3f&in avX)", &Gen<&SetArgVec3>);
+  RegFunc("cVector2f cScript_GetGlobalArgVector2f(int alIdx)", &Gen<&GetArgVec2>);
+  RegFunc("cVector3f cScript_GetGlobalArgVector3f(int alIdx)", &Gen<&GetArgVec3>);
+  RegFunc("void cScript_SetGlobalReturnVector2f(const cVector2f&in avX)", &Gen<&SetReturnVec2>);
+  RegFunc("void cScript_SetGlobalReturnVector3f(const cVector3f&in avX)", &Gen<&SetReturnVec3>);
+  RegFunc("cVector2f cScript_GetGlobalReturnVector2f()", &Gen<&GetReturnVec2>);
+  RegFunc("cVector3f cScript_GetGlobalReturnVector3f()", &Gen<&GetReturnVec3>);
 
   RegFunc("const tString& cLux_GetMainMenuFile()", &Gen<&GetMainMenuFile>);
   RegFunc("void cLux_StartMap(const tString&in asFile)", &Gen<&StartMap>);
+  RegFunc("void cLux_StartNewGame()", &Gen<&StartNewGame>);
+  RegFunc("bool cLux_GetSupportExplorationMode()", &Gen<&GetSupportExplorationMode>);
+  RegFunc("cConfigFile@ cLux_GetUserConfig()", &Gen<&GetUserConfig>);
+  RegFunc("cConfigFile@ cLux_GetKeyConfig()", &Gen<&GetKeyConfig>);
+  RegFunc("cConfigFile@ cLux_GetGameConfig()", &Gen<&GetGameConfig>);
+  RegFunc("bool cLux_ApplyUserConfig()", &Gen<&ApplyUserConfig>);
+  RegFunc("void cLux_SetGamePaused(bool abX)", &Gen<&SetGamePaused>);
+  RegFunc("bool cLux_GetGamePaused()", &Gen<&GetGamePaused>);
+  RegFunc("cLuxMusicHandler@ cLux_GetMusicHandler()", &Gen<&GetMusicHandler>);
+  RegMethod("cLuxMusicHandler",
+            "void Play(const tString &in asFile, bool abLoop, float afVolume, float afFreq, float afVolumeFadeTime, "
+            "float afFreqFadeTime, int alPrio, bool abResume, bool abSpecialEffect)",
+            &GenObj<&MusicPlay>);
+  RegMethod("cLuxMusicHandler", "void Stop(float afFadeTime, int alPrio)", &GenObj<&MusicStop>);
+  RegFunc("bool cLux_PlayGuiSoundData( const tString&in asName, eSoundEntryType aDestType, float afVolMul, bool "
+          "abSkipPreviousRandom)",
+          &Gen<&PlayGuiSoundData>);
+  RegFunc("void cLux_ChangeMap(const tString&in asMapName, const tString&in asStartPos, const tString&in "
+          "asTransferArea, const tString&in asStartSound, const tString&in asEndSound)",
+          &Gen<&ChangeMap>);
+  RegFunc("cLuxEffectHandler@ cLux_GetEffectHandler()", &Gen<&GetEffectHandler>);
+  RegMethod("cLuxEffectHandler", "void FadeIn(float afTime)", &GenObj<&EffectFadeIn>);
+  RegMethod("cLuxEffectHandler", "void FadeOut(float afTime)", &GenObj<&EffectFadeOut>);
+  RegMethod("cLuxEffectHandler", "bool IsFading()", &GenObj<&EffectIsFading>);
+  RegMethod("cLuxEffectHandler", "float GetFadeAlpha()", &GenObj<&EffectGetFadeAlpha>);
   RegFunc("iScrUserModule_Interface@ cLux_GetUserModuleFromID(int alID)", &Gen<&GetUserModuleFromID>);
   RegFunc("iScrUserModule_Interface@ cLux_GetUserModuleFromName(const tString&in asName)", &Gen<&GetUserModuleFromName>);
 
@@ -493,6 +734,17 @@ void RegisterGameFunctions(asIScriptEngine *engine) {
   RegMethod("iLuxEntity", "const tID& GetID()", &GenObj<&EntityGetID>);
   RegMethod("iLuxEntity", "eLuxEntityType GetEntityType()", &GenObj<&EntityGetType>);
   RegMethod("iLuxEntity", "cLuxMap@ GetMap()", &GenObj<&EntityGetMap>);
+  for (const char *type : {"cLuxArea", "cLuxProp", "cLuxCritter", "cLuxAgent"}) {
+    RegMethod(type, "const tID& GetID()", &GenObj<&EntityGetID>);
+    RegMethod(type, "eLuxEntityType GetEntityType()", &GenObj<&EntityGetType>);
+    RegMethod(type, "cLuxMap@ GetMap()", &GenObj<&EntityGetMap>);
+  }
+  RegisterEntityFunctions(engine);
+  RegisterPostEffectFunctions(engine);
+  RegisterSoundFunctions(engine);
+  RegisterWorldFxFunctions(engine);
+  RegisterVoiceFunctions(engine);
+  RegisterMapCallFunctions(engine);
 }
 
 } // namespace hpl3script

@@ -168,7 +168,7 @@ void cLuxArea_Sticky::AttachBody(iPhysicsBody *apBody)
 
 	/////////////////////////
 	//If in an interact state, set the previous state		
-	gpBase->mpPlayer->GetCurrentStateData()->OnAttachBodyToStickyArea(apBody);
+	if(gpBase->mpPlayer->GetCurrentStateData()) gpBase->mpPlayer->GetCurrentStateData()->OnAttachBodyToStickyArea(apBody);
 
 	/////////////////////////
 	//Snap it into place.

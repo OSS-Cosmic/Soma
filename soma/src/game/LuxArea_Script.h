@@ -83,5 +83,22 @@ public:
 
 //----------------------------------------------
 
+// SOMA area type (EntityTypes.cfg AreaType): a script area that also runs the
+// type's HPL3 script class (or the area's CustomScriptFile / CustomScriptClass).
+class cLuxAreaLoader_SomaScript : public cLuxAreaLoader_Script
+{
+public:
+	cLuxAreaLoader_SomaScript(const tString& asName, const tString& asScriptFile, const tString& asScriptClass);
+
+	void Load(const tString &asName, int alID, bool abActive, const cVector3f &avSize, const cMatrixf &a_mtxTransform,cWorld *apWorld);
+	void SetupArea(iLuxArea *apArea, cWorld *apWorld);
+
+private:
+	tString msScriptFile;
+	tString msScriptClass;
+};
+
+//----------------------------------------------
+
 
 #endif // LUX_AREA_SCRIPT_H

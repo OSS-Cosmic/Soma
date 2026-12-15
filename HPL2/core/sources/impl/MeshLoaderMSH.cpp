@@ -587,7 +587,8 @@ namespace hpl {
 		}
 
 		//Check so file has he right version
-		if(lVersion != MSH_FORMAT_VERSION)
+		if(lVersion != MSH_FORMAT_VERSION && lVersion != MSH_ANIM_FORMAT_VERSION_HPL3 &&
+		   lVersion != MSH_ANIM_FORMAT_VERSION_HPL3_BOUNDS)
 		{
 			Warning("File '%s' does not have right MSH version!\n", cString::To8Char(asFile).c_str());
 			return NULL;
@@ -595,7 +596,7 @@ namespace hpl {
 
 		/////////////////////////////////////////////////
 		// Animation
-		cAnimation *pAnimation = GetAnimation(&binBuff, asFile);
+		cAnimation *pAnimation = GetAnimation(&binBuff, asFile, lVersion);
 		
 		return pAnimation;
 	}
@@ -675,7 +676,7 @@ namespace hpl {
 	
 	//-----------------------------------------------------------------------
 
-	cAnimation* cMeshLoaderMSH::GetAnimation(cBinaryBuffer* apBuffer, const tWString &asFullPath)
+	cAnimation* cMeshLoaderMSH::GetAnimation(cBinaryBuffer* apBuffer, const tWString &asFullPath, int alVersion)
 	{
 		/////////////////////////
 		// General Properties
@@ -683,6 +684,9 @@ namespace hpl {
 		apBuffer->GetString(&sAnimName);
 		float fLength = apBuffer->GetFloat32();
 		int lTrackNum = apBuffer->GetInt32();
+		// SOMA's animated skeleton bounds, stored after the tracks (see the
+		// header). Nothing here uses them; they are skipped below.
+		const int lBoundsNum = alVersion == MSH_ANIM_FORMAT_VERSION_HPL3_BOUNDS ? apBuffer->GetInt32() : 0;
 		
 		cAnimation *pAnimation = hplNew(cAnimation, (cString::To8Char(asFullPath), asFullPath, cString::GetFileName(cString::To8Char(asFullPath))));
 		pAnimation->SetLength(fLength);
@@ -719,6 +723,9 @@ namespace hpl {
 
 			}
 		}
+
+		if(lBoundsNum > 0)
+			apBuffer->AddPos((size_t)lBoundsNum * (sizeof(float) * 7)); // time, min xyz, max xyz
 
 		return pAnimation;
 	}

@@ -534,7 +534,9 @@ void cEngineBody_SaveData::FromBody(iPhysicsBody *apBody)
 
 	//This updates the variables mass and collide characters (that are saved) according to
 	// the current state (that might have changed these in some manner)
-	gpBase->mpPlayer->GetCurrentStateData()->OnSaveBody(apBody, mfMass, mbCollideCharacter);
+	// Script mode has no legacy state object.
+	iLuxPlayerState *pState = gpBase->mpPlayer->GetCurrentStateData();
+	if(pState) pState->OnSaveBody(apBody, mfMass, mbCollideCharacter);
 }
 
 //------------------------------------------------------------------------

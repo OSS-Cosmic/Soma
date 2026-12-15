@@ -39,6 +39,13 @@ namespace hpl {
 	#define MSH_FORMAT_VERSION			7
 	// SOMA (HPL3) meshes; read only, the cache writer keeps writing version 7.
 	#define MSH_FORMAT_VERSION_HPL3		8
+	// SOMA (HPL3) .anm caches, read only. Version 8 is the version 7 layout.
+	// Version 10 adds the animated skeleton bounds: an int count right after
+	// the track count, and that many { float time; vec3 min; vec3 max }
+	// records after the tracks (retail cMeshLoaderMSH::GetAnimation fills a
+	// vector<cSkeletonAABB> from them). Every retail .anm is 7, 8 or 10.
+	#define MSH_ANIM_FORMAT_VERSION_HPL3		8
+	#define MSH_ANIM_FORMAT_VERSION_HPL3_BOUNDS	10
 
 	//----------------------------------------------------------
 	
@@ -58,7 +65,8 @@ namespace hpl {
 
 	private:
 		void AddAnimation(cAnimation *apAnimation, cBinaryBuffer* apBuffer);
-		cAnimation* GetAnimation(cBinaryBuffer* apBuffer, const tWString &asFullPath);
+		cAnimation* GetAnimation(cBinaryBuffer* apBuffer, const tWString &asFullPath,
+								 int alVersion = MSH_FORMAT_VERSION);
 
 		void AddNodeToBuffer(cNode3D *apNode, cBinaryBuffer* apBuffer, int alLevel);
 		void GetNodeFromBuffer(cNode3D *apParentNode, cMesh *apMesh, cBinaryBuffer* apBuffer, int alLevel);

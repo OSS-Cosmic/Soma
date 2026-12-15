@@ -26,9 +26,9 @@ public void standardDecalAtlasUVGrad(GpuDecal decal, float3 localPosition,
     uint sy = max(decal.subDivY, 1u);
     float2 raw = decalAtlasUVRaw(decal, localPosition);
     uv = saturate(raw);
-    uvDx = float2(localPositionDx.x / float(sx),
+    uvDx = float2(-localPositionDx.x / float(sx),
                   -localPositionDx.z / float(sy));
-    uvDy = float2(localPositionDy.x / float(sx),
+    uvDy = float2(-localPositionDy.x / float(sx),
                   -localPositionDy.z / float(sy));
     if (raw.x <= 0.0f || raw.x >= 1.0f)
     {

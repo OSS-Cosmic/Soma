@@ -53,13 +53,28 @@ asIScriptObject* cLuxUserModule::GetScriptInstance()
 void cLuxUserModule::OnStart()								{ mScriptObject.CallVoid("void OnStart()"); }
 void cLuxUserModule::Reset()								{ mScriptObject.CallVoid("void Reset()"); }
 void cLuxUserModule::Update(float afTimeStep)				{ mScriptObject.CallFloat("void Update(float)", afTimeStep); }
-void cLuxUserModule::OnDraw(float afFrameTime)				{ mScriptObject.CallFloat("void OnDraw(float)", afFrameTime); }
+void cLuxUserModule::PostUpdate(float afTimeStep)			{ mScriptObject.CallFloat("void PostUpdate(float)", afTimeStep); }
+// HPL3 VariableUpdate runs once per rendered frame, before the module draws.
+void cLuxUserModule::OnDraw(float afFrameTime)
+{
+	mScriptObject.CallFloat("void VariableUpdate(float)", afFrameTime);
+	mScriptObject.CallFloat("void OnDraw(float)", afFrameTime);
+}
 void cLuxUserModule::OnPostRender(float afFrameTime)		{ mScriptObject.CallFloat("void OnPostRender(float)", afFrameTime); }
 void cLuxUserModule::OnEnterContainer(const tString& asOld)	{ mScriptObject.CallString("void OnEnterContainer(const tString&in)", asOld); }
 void cLuxUserModule::OnLeaveContainer(const tString& asNew)	{ mScriptObject.CallString("void OnLeaveContainer(const tString&in)", asNew); }
 void cLuxUserModule::OnGameStart()							{ mScriptObject.CallVoid("void OnGameStart()"); }
 void cLuxUserModule::OnMapEnter(cLuxMap *apMap)				{ mScriptObject.CallObject("void OnMapEnter(cLuxMap@)", apMap); }
 void cLuxUserModule::OnMapLeave(cLuxMap *apMap)				{ mScriptObject.CallObject("void OnMapLeave(cLuxMap@)", apMap); }
+// Retail runs PreloadData right before CreateWorldEntities (hands, tools, ... are made here).
+void cLuxUserModule::CreateWorldEntities(cLuxMap *apMap)
+{
+	mScriptObject.CallObject("void PreloadData(cLuxMap@)", apMap);
+	mScriptObject.CallObject("void CreateWorldEntities(cLuxMap@)", apMap);
+}
+void cLuxUserModule::DestroyWorldEntities(cLuxMap *apMap)	{ mScriptObject.CallObject("void DestroyWorldEntities(cLuxMap@)", apMap); }
+void cLuxUserModule::LoadUserConfig()						{ mScriptObject.CallVoid("void LoadUserConfig()"); }
+void cLuxUserModule::SaveUserConfig()						{ mScriptObject.CallVoid("void SaveUserConfig()"); }
 
 //-----------------------------------------------------------------------
 

@@ -2446,6 +2446,8 @@ namespace hpl {
 		cVector2l vSubDiv((int)vSubDivF.x, (int)vSubDivF.y);
 		// Selected atlas cell (editor's randomized/authored CurrentSubDiv). The
 		// baked mesh carried this in its UVs; the OOB projection re-derives it.
+		// The grid it indexes is the material's UVSubDivs when the material has
+		// one (World BuildDecal); vSubDiv is only the fallback.
 		int lCurrentSubDiv = GetAttributeInt(apElement, "CurrentSubDiv", 0);
 
 		// Receiver filter (was edit-time IsAffectedByDecal clipping). The

@@ -287,6 +287,16 @@ namespace hpl {
 		pMat->SetPhysicsMaterial(sPhysicsMatName);
         if(pMatType->IsTranslucent())
 			pMat->SetBlendMode(GetBlendMode(sBlendMode));
+		if(MaterialDecal* pDecalData = std::get_if<MaterialDecal>(&pMat->Data()))
+		{
+			const char* pSubDivs = pMain->Attribute("UVSubDivs");
+			if(pSubDivs)
+			{
+				cVector2l vSubDivs = cString::ToVector2l(pSubDivs, cVector2l(1,1));
+				pDecalData->m_uvSubDivX = vSubDivs.x;
+				pDecalData->m_uvSubDivY = vSubDivs.y;
+			}
+		}
 
 		///////////////////////////
 		//Textures

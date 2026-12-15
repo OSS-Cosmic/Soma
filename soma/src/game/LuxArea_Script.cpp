@@ -18,6 +18,8 @@
  */
 
 #include "LuxArea_Script.h"
+#include "LuxEntityScript.h"
+#include "LuxMap.h"
 
 #include "LuxMap.h"
 
@@ -72,6 +74,41 @@ void cLuxAreaLoader_Script::SetupArea(iLuxArea *apArea, cWorld *apWorld)
 
 //-----------------------------------------------------------------------
 
+cLuxAreaLoader_SomaScript::cLuxAreaLoader_SomaScript(const tString& asName, const tString& asScriptFile, const tString& asScriptClass)
+	: cLuxAreaLoader_Script(asName), msScriptFile(asScriptFile), msScriptClass(asScriptClass)
+{
+}
+
+void cLuxAreaLoader_SomaScript::SetupArea(iLuxArea *apArea, cWorld *apWorld)
+{
+	cLuxAreaLoader_Script::SetupArea(apArea, apWorld);
+
+	tString sFile = GetVarString("CustomScriptFile", "");
+	tString sClass = GetVarString("CustomScriptClass", "");
+	if(sFile == "" || sClass == ""){ sFile = msScriptFile; sClass = msScriptClass; }
+	if(sFile == "" || sClass == "") return;
+
+	cLuxEntityScript *pScript = hplNew(cLuxEntityScript, (apArea));
+	apArea->SetScriptComponent(pScript);
+	if(pScript->Load(sFile, sClass, "cLuxArea")==false)
+		apArea->SetScriptComponent(NULL);
+}
+
+void cLuxAreaLoader_SomaScript::Load(const tString &asName, int alID, bool abActive, const cVector3f &avSize, const cMatrixf &a_mtxTransform,cWorld *apWorld)
+{
+	cLuxMap *pMap = gpBase->mpCurrentMapLoading;
+	if(pMap) pMap->ResetLatestEntity();
+
+	iLuxAreaLoader::Load(asName, alID, abActive, avSize, a_mtxTransform, apWorld);
+
+	// Script setup once the area is in the map: vars are this loader's (area user variables).
+	iLuxEntity *pEntity = pMap ? pMap->GetLatestEntity() : NULL;
+	if(pEntity && pEntity->GetScriptComponent())
+		pEntity->GetScriptComponent()->SetupAfterLoad(apWorld, this, NULL, false);
+}
+
+//-----------------------------------------------------------------------
+
 //////////////////////////////////////////////////////////////////////////
 // CONSTRUCTORS
 //////////////////////////////////////////////////////////////////////////
@@ -80,7 +117,7 @@ void cLuxAreaLoader_Script::SetupArea(iLuxArea *apArea, cWorld *apWorld)
 
 cLuxArea_Script::cLuxArea_Script(const tString &asName, int alID, cLuxMap *apMap)  : iLuxArea(asName,alID,apMap, eLuxAreaType_Script)
 {
-	mfMaxFocusDistance = gpBase->mpGameCfg->GetFloat("Player_Interaction","ScriptArea_MaxFocusDist",0);
+	mfMaxFocusDistance = gpBase->mpGameCfg->GetFloat("Player_Interaction","ScriptArea_MaxFocusDist", 2.0f);
 }
 
 //-----------------------------------------------------------------------
@@ -99,16 +136,18 @@ cLuxArea_Script::~cLuxArea_Script()
 
 bool cLuxArea_Script::CanInteract(iPhysicsBody *apBody)
 {
-	if(mbItemInteraction) return true;
-
-    return msInteractCallback!="";
+	bool bDefault = mbItemInteraction || msInteractCallback!="";
+	if(mpScriptComponent) return mpScriptComponent->CanInteract(0, apBody, bDefault);
+	return bDefault;
 }
 
 //-----------------------------------------------------------------------
 
 bool cLuxArea_Script::OnInteract(iPhysicsBody *apBody, const cVector3f &avPos)
 {
-	return msInteractCallback!="";
+	bool bDefault = msInteractCallback!="";
+	if(mpScriptComponent) return mpScriptComponent->OnInteract(0, apBody, avPos, "", bDefault);
+	return bDefault;
 }
 
 //-----------------------------------------------------------------------

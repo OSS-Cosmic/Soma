@@ -21,6 +21,7 @@
 #ifndef HPL_POSTEFFECT_TONEMAP_H
 #define HPL_POSTEFFECT_TONEMAP_H
 
+#include "graphics/Color.h"
 #include "graphics/Image.h"
 #include "graphics/PostEffect.h"
 #include "graphics/PostEffectHelpers.h"
@@ -77,6 +78,35 @@ public:
     void SetColorGrading(const tString &asFile, const tString &asTargetFile = "",
                          float afBlend = 0.0f);
 
+    ///////////////////////////////
+    // HPL3 cPostEffect_ToneMapping script API (defaults from the retail
+    // cPostEffectParams_ToneMapping constructor).
+    struct ScriptParams {
+        float mfKey = 0.5f;
+        float mfGammaCorrection = 2.2f;
+        float mfFilmGrainIntensity = 1.0f;
+        float mfBrightPass = 0.75f;
+        float mfBloomWidth = 128.0f;
+        cColor mBloomTint = cColor(1.0f, 1.0f);
+        float mfBloomFalloff = 0.5f;
+    };
+    const ScriptParams &GetScriptParams() const { return mScriptParams; }
+    void SetScriptParams(const ScriptParams &aParams) { mScriptParams = aParams; }
+
+    void SetBloomActive(bool abX) { mbBloomActive = abX; }
+    bool GetBloomActive() const { return mbBloomActive; }
+    void SetFilmGrainActive(bool abX) { mbFilmGrainActive = abX; }
+    bool GetFilmGrainActive() const { return mbFilmGrainActive; }
+    void SetColorGradingActive(bool abX) { mbColorGradingActive = abX; }
+    bool GetColorGradingActive() const { return mbColorGradingActive; }
+    // false: plain pow(1/GammaCorrection) encode instead of the sRGB curve.
+    void SetSRGBGamma(bool abX) { mbSRGB = abX; }
+    bool GetSRGBGamma() const { return mbSRGB; }
+
+    float GetExposure() const { return mfExposure; }
+    float GetKey() const { return mfKey; }
+    float GetWhiteCut() const { return mfWhiteCut; }
+
 private:
     void OnSetParams() override {}
     iPostEffectParams *GetTypeSpecificParams() override { return &mParams; }
@@ -91,6 +121,11 @@ private:
     tString msGradingFile;
     tString msTargetGradingFile;
     float mfGradingBlend = 0.0f;
+    ScriptParams mScriptParams;
+    bool mbBloomActive = true;
+    bool mbFilmGrainActive = true;
+    bool mbColorGradingActive = true;
+    bool mbSRGB = true;
     // Loaded grading tables by file; trimmed to the current and target.
     std::map<tString, SharedResourceHandle<Image>> m_gradingImages;
 };

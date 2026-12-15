@@ -25,15 +25,20 @@ namespace hpl {
 
 	class cMesh;
 	class cAnimation;
+	class cMeshLoaderMSH;
 
 	// Loads .fbx meshes, skeletons and animations (AMFP's characters and all of
-	// their animations). Parsing lives in impl/FbxImport; this class only builds
-	// the engine objects. It always reads the .fbx: many AMFP animations have no
-	// .anm cache, and the caches that exist were made by the same rules.
+	// their animations, SOMA's skinned props). A shipped .msh / .anm cache next
+	// to the .fbx wins, as in the Collada loader: SOMA's FBX sources are in
+	// centimetres and its caches hold the metre-scale result the game used.
+	// Without a cache (many AMFP animations) the .fbx is parsed by
+	// impl/FbxImport; this class only builds the engine objects. That fallback
+	// makes keys relative to the file's own skin bind pose, so an animation-only
+	// .fbx with no skin yields absolute keys; every SOMA one has a cache.
 	class cMeshLoaderFBX : public iMeshLoader
 	{
 	public:
-		cMeshLoaderFBX();
+		explicit cMeshLoaderFBX(cMeshLoaderMSH* apMeshLoaderMSH);
 		~cMeshLoaderFBX();
 
 		cMesh* LoadMesh(const tWString& asFile, tMeshLoadFlag aFlags);
@@ -41,6 +46,9 @@ namespace hpl {
 
 		cAnimation* LoadAnimation(const tWString& asFile);
 		bool SaveAnimation(cAnimation* apAnimation, const tWString& asFile) { return false; }
+
+	private:
+		cMeshLoaderMSH* mpMeshLoaderMSH;
 	};
 
 };

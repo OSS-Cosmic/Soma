@@ -66,6 +66,36 @@ public interface ILight
 //
 // radius <= 0 means "no reach authored"; the window is then a no-op, matching
 // the old unwindowed behaviour.
+// Point/spot radial term, the retail SOMA (HPL3) model (deferred_light_frag):
+// pow(1 - d/R, falloff), zero at R, scaled to scene radiance
+// (kLegacyLightRadianceScale). intensity is R * Brightness (the promoted retail
+// radius, which the gameplay light probe reads), so this also divides by R:
+// color * intensity * atten = color * Brightness * pow(1 - d/R, falloff) * scale.
+// Retail SOMA light mask (LightMaskBox): the light reaches only shading points
+// inside a world axis-aligned box (shadersource BoxMask:
+// atten *= step(max(abs(P - c) * 2 / extent), 1)). halfExtent.x <= 0 => no mask.
+public float lightMaskFactor(float3 shadingPosW, float3 maskCenter, float3 maskHalfExtent)
+{
+    if (maskHalfExtent.x <= 0.0) return 1.0;
+    float3 d = abs(shadingPosW - maskCenter) / maskHalfExtent;
+    return step(max(max(d.x, d.y), d.z), 1.0);
+}
+
+// Does a world AABB (centre, half size) overlap the light's mask box? Grid culling.
+public bool lightMaskOverlapsBox(float3 boxCenter, float3 boxHalf, float3 maskCenter, float3 maskHalfExtent)
+{
+    if (maskHalfExtent.x <= 0.0) return true;
+    float3 gap = abs(boxCenter - maskCenter) - (boxHalf + maskHalfExtent);
+    return max(max(gap.x, gap.y), gap.z) <= 0.0;
+}
+
+public float pointLightAtten(float dist, float radius, float falloff)
+{
+    if (radius <= 0.0 || dist >= radius) return 0.0;
+    float t = 1.0 - dist / radius;
+    return (falloff > 0.0 ? pow(t, falloff) : 1.0) * (kLegacyLightRadianceScale / radius);
+}
+
 public float lightReachWindow(float dist, float radius)
 {
     if (radius <= 0.0) return 1.0;
@@ -171,10 +201,9 @@ public extension PointLight : ILight
         float  dist    = length(toLight);
         if (dist <= 0.0) return false;
         float3 L      = toLight / dist;
-        float  d2     = dist * dist;
-        float  window = lightReachWindow(dist, radius);
-        if (window <= 0.0) return false;                                   // past the reach — nothing to shade or shadow
-        float  atten  = window / (d2 + kPointLightSourceRadiusSq);         // softened inverse-square (HDR near source)
+        float  atten  = pointLightAtten(dist, radius, falloff)             // retail falloff, zero at radius
+                      * lightMaskFactor(shadingPosW, maskCenter, maskHalfExtent);
+        if (atten <= 0.0) return false;                                    // past the reach — nothing to shade or shadow
 
         float3 gobo = float3(1.0);
         if (goboTextureIndex != kInvalidTextureIndex)
@@ -201,15 +230,27 @@ public extension SpotLight : ILight
     public float3 getPosition() { return position; }
     public float getRadius()       { return radius; }
     public bool castsShadow()   { return shadowEnabled != 0u; }
+    // The source is the disk at the origin, but the shadow segment ends where
+    // it crosses the near clip plane: like retail's shadow map, occluders
+    // between the origin and the near plane cast nothing.
     public float3 sampleSourcePoint(float3 shadingPosW, float3 dirToLight, float2 u)
     {
-        return diskSourcePoint(position, sourceRadius, dirToLight, u);
+        float3 target = diskSourcePoint(position, sourceRadius, dirToLight, u);
+        float depthP = dot(shadingPosW - position, direction);
+        float denom  = dot(shadingPosW - target, direction);
+        if (nearClip <= 0.0 || denom <= 0.0) return target;
+        float t = saturate((depthP - nearClip) / denom);
+        return shadingPosW + (target - shadingPosW) * t;
     }
 
-    // Radiance = color · intensity · windowed softened inverse-square (same radial
-    // term as PointLight, cut off at exactly `radius` to match the grid binning —
-    // see lightReachWindow), times an angular cone term (analytic smoothstep from
-    // the FOV edge to the center, or a projected gobo via viewProjection when bound).
+    // Retail SOMA spot (deferred_light_frag, LightType_Spot): the point-light
+    // falloff from the origin, times the cone (projected gobo; else retail's
+    // pow(1 - 2|uv - 0.5|, spotFalloffPow) when authored; else the analytic
+    // smoothstep from the FOV edge to the center), times
+    // the near clip term max(0, z) * saturate((1 - z) * 128) on the light's
+    // projected depth z (0 at NearClipPlane, 1 at the reach): nothing in front
+    // of the near plane is lit. ls.distance ends at the near plane, so every
+    // shadow ray / screen-space shadow march stops there (see sampleSourcePoint).
     public bool sample(float3 shadingPosW, float surfaceFootprintW, out LightSample ls)
     {
         ls.Li = float3(0.0); ls.pdf = 1.0; ls.dir = float3(0,0,1); ls.distance = 0.0;
@@ -217,23 +258,35 @@ public extension SpotLight : ILight
         float  dist    = length(toLight);
         if (dist <= 0.0) return false;
         float3 L      = toLight / dist;
-        float  d2     = dist * dist;
-        float  window = lightReachWindow(dist, radius);
-        if (window <= 0.0) return false;                                   // past the reach — nothing to shade or shadow
-        float  atten  = window / (d2 + kPointLightSourceRadiusSq);         // softened inverse-square (HDR near source)
+        float  atten  = pointLightAtten(dist, radius, falloff)             // retail falloff, zero at radius
+                      * lightMaskFactor(shadingPosW, maskCenter, maskHalfExtent);
+        if (atten <= 0.0) return false;                                    // past the reach — nothing to shade or shadow
+
+        float4 lc = mul(viewProjection, float4(shadingPosW, 1.0));
+        if (lc.w <= 0.0) return false;
+        // viewProjection = textureFix(0.5x+0.5 on xyz) · VK projection (z in
+        // [0,1], near → far = reach), so undo the bias to get retail's depth.
+        float z = 2.0 * (lc.z / lc.w) - 1.0;
+        atten *= max(0.0, z) * saturate((1.0 - z) * 128.0);
+        if (atten <= 0.0) return false;                                    // in front of the near plane
 
         float3 gobo = float3(1.0);
         float  cone = 1.0;
         if (goboTextureIndex != kInvalidTextureIndex)
         {
-            float4 lc = mul(viewProjection, float4(shadingPosW, 1.0));
-            if (lc.w <= 0.0) return false;
             float2 uv = lc.xy / lc.w;
             if (any(uv < float2(0.0)) || any(uv > float2(1.0))) return false;
             // The surface triangle's cone LOD base describes its own UVs, not
             // these projected light coordinates; apply the projective footprint.
             float lodBase = projectedTexLodBase(viewProjection, lc, surfaceFootprintW);
             gobo = sampleBindless2DCone(goboTextureIndex, uv, lodBase).rgb;
+        }
+        else if (spotFalloffPow > 0.0)
+        {
+            // Retail SOMA: radial falloff over the projected spot (honours Aspect).
+            float2 uv = lc.xy / lc.w;
+            cone = pow(max(0.0, 1.0 - distance(uv, float2(0.5)) * 2.0), spotFalloffPow);
+            if (cone <= 0.0) return false;
         }
         else
         {
@@ -244,7 +297,11 @@ public extension SpotLight : ILight
 
         ls.Li       = color * intensity * gobo * cone * atten;
         ls.dir      = L;
-        ls.distance = dist;
+        // Shadow segment: receiver to the near plane along L (depth > nearClip
+        // here, the z test above guarantees it).
+        float depthP = dot(shadingPosW - position, direction);
+        ls.distance = (nearClip > 0.0 && depthP > nearClip)
+                    ? dist * (1.0 - nearClip / depthP) : dist;
         return true;
     }
 };
@@ -325,8 +382,9 @@ public extension RectLight : ILight
         // Softened inverse-square, windowed to 0 at the attenuation radius.
         // Point and spot now share this window (lightReachWindow) — this light
         // had it first, which is why the shape is the house style.
-        float window = lightReachWindow(dist, radius);
-        if (window <= 0.0) return false;                   // past the reach
+        float window = lightReachWindow(dist, radius)
+                     * lightMaskFactor(shadingPosW, maskCenter, maskHalfExtent);
+        if (window <= 0.0) return false;                   // past the reach or outside its mask
         float atten = window / (d2 + kPointLightSourceRadiusSq);
 
         // Intensity is averaged over the emitter surface (UE semantics).

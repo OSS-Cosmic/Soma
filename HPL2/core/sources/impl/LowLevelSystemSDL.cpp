@@ -1,3 +1,5 @@
+#include "system/MemoryManager.h"
+#include <cstdlib>
 /*
  * Copyright © 2009-2020 Frictional Games
  *
@@ -53,6 +55,7 @@
 
 #include "impl/ScriptTString.h"
 #include <scriptarray.h>
+#include "impl/ScriptBind.h"
 
 #include "system/String.h"
 
@@ -346,7 +349,18 @@ void cScriptOutput::Clear() { msMessage = ""; }
 
 //-----------------------------------------------------------------------
 
+#ifdef MEMORY_MANAGER_ACTIVE
+// Debugging aid: with env MMGR_TRACK_ANGELSCRIPT set, AngelScript's own heap
+// (script objects, values, engine data) goes through the tracked allocator so
+// guards and the MMGR_QUARANTINE_MB quarantine cover it too.
+static void *TrackedScriptAlloc(size_t alSize) { return hpl::memory::AllocateBuffer(alSize, "AngelScript", 0, "asAlloc"); }
+static void TrackedScriptFree(void *apData) { hpl::memory::FreeBuffer(apData, "AngelScript", 0, "asFree"); }
+#endif
+
 cLowLevelSystemSDL::cLowLevelSystemSDL() {
+#ifdef MEMORY_MANAGER_ACTIVE
+  if (std::getenv("MMGR_TRACK_ANGELSCRIPT")) asSetGlobalMemoryFunctions(TrackedScriptAlloc, TrackedScriptFree);
+#endif
   mpScriptEngine = asCreateScriptEngine(ANGELSCRIPT_VERSION);
   if (mpScriptEngine == NULL) {
     Error("Failed to start angel script!\n");
@@ -362,7 +376,9 @@ cLowLevelSystemSDL::cLowLevelSystemSDL() {
   mpScriptEngine->SetEngineProperty(asEP_USE_CHARACTER_LITERALS, true);
   // ...and plain '&' reference parameters on value types (unsafe references).
   mpScriptEngine->SetEngineProperty(asEP_ALLOW_UNSAFE_REFERENCES, true);
-  RegisterScriptArray(mpScriptEngine, true);
+  // SOMA's shipped scripts were written for AngelScript 2.28.
+  mpScriptEngine->SetEngineProperty(asEP_HPL_LEGACY_COMPAT, true);
+  hpl::script::RegisterArrayType(mpScriptEngine);
   // The script string type is std::string under SOMA's name `tString`.
   RegisterScriptTString(mpScriptEngine);
 

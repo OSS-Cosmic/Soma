@@ -19,6 +19,46 @@
 
 #include "LuxBase.h"
 
+// TEMP_CRASH_TRACE: backtrace on fatal signals (resolve with addr2line).
+#if defined(__linux__)
+#include <execinfo.h>
+#include <csignal>
+#include <unistd.h>
+static void TempCrashHandler(int aSig)
+{
+	void* vFrames[64];
+	int lCount = backtrace(vFrames, 64);
+	const char sMsg[] = "\n=== TEMP crash backtrace ===\n";
+	write(2, sMsg, sizeof(sMsg) - 1);
+	backtrace_symbols_fd(vFrames, lCount, 2);
+	signal(aSig, SIG_DFL);
+	raise(aSig);
+}
+// Installed again after engine init: other libraries (Tracy) replace SIGSEGV
+// handlers during startup. Alternate stack so stack overflows are caught too.
+static void TempCrashInstallNow()
+{
+	static char sAltStack[1 << 16];
+	stack_t ss = {};
+	ss.ss_sp = sAltStack;
+	ss.ss_size = sizeof(sAltStack);
+	sigaltstack(&ss, NULL);
+	struct sigaction sa = {};
+	sa.sa_handler = TempCrashHandler;
+	sa.sa_flags = SA_ONSTACK;
+	sigemptyset(&sa.sa_mask);
+	sigaction(SIGSEGV, &sa, NULL);
+	sigaction(SIGABRT, &sa, NULL);
+	sigaction(SIGBUS, &sa, NULL);
+	sigaction(SIGFPE, &sa, NULL);
+}
+static struct TempCrashInstall {
+	TempCrashInstall() { TempCrashInstallNow(); }
+} gTempCrashInstall;
+#else
+static void TempCrashInstallNow() {}
+#endif
+
 //---------------------------------------
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -40,6 +80,7 @@ int hplMain(const tString &asCommandline)
 	//Init and run if all okay
 	if(gpBase->Init(asCommandline))
 	{
+		TempCrashInstallNow();
 		gpBase->Run();
 		gpBase->Exit();
 	}

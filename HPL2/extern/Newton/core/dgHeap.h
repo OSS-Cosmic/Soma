@@ -241,8 +241,13 @@ void dgDownHeap<OBJECT,KEY>::Push (OBJECT &obj, KEY key)
 {
 	dgInt32 i;
 	dgInt32 j;
-	bool assertCondition = dgHeapBase<OBJECT, KEY>::m_curCount < dgHeapBase<OBJECT, KEY>::m_maxCount;
-	_ASSERTE (assertCondition);
+#ifdef _DEBUG
+//	_ASSERTE (m_curCount < m_maxCount);
+	dgInt32 cc = dgHeapBase<OBJECT,KEY>::m_curCount;
+	dgInt32 cm = dgHeapBase<OBJECT,KEY>::m_maxCount;
+	_ASSERTE (cc < cm);
+#endif
+
 	dgHeapBase<OBJECT,KEY>::m_curCount ++;
 
 	for (i = dgHeapBase<OBJECT,KEY>::m_curCount; i; i = j) {
@@ -413,8 +418,13 @@ void dgUpHeap<OBJECT,KEY>::Push (OBJECT &obj, KEY key)
 {
 	dgInt32 i;
 	dgInt32 j;
-	bool assertCondition = dgHeapBase<OBJECT, KEY>::m_curCount < dgHeapBase<OBJECT, KEY>::m_maxCount;
-	_ASSERTE (assertCondition);
+
+#ifdef _DEBUG
+	//	_ASSERTE (m_curCount < m_maxCount);
+	dgInt32 cc = dgHeapBase<OBJECT,KEY>::m_curCount;
+	dgInt32 cm = dgHeapBase<OBJECT,KEY>::m_maxCount;
+	_ASSERTE (cc < cm);
+#endif
 	dgHeapBase<OBJECT,KEY>::m_curCount ++;
 
 	for (i = dgHeapBase<OBJECT,KEY>::m_curCount; i; i = j) {

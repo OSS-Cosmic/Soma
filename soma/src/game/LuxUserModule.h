@@ -31,6 +31,7 @@ public:
 	void OnStart();
 	void Reset();
 	void Update(float afTimeStep);
+	void PostUpdate(float afTimeStep);
 	void OnDraw(float afFrameTime);
 	void OnPostRender(float afFrameTime);
 	void OnEnterContainer(const tString& asOldContainer);
@@ -38,6 +39,10 @@ public:
 	void OnGameStart();
 	void OnMapEnter(cLuxMap *apMap);
 	void OnMapLeave(cLuxMap *apMap);
+	void CreateWorldEntities(cLuxMap *apMap);
+	void DestroyWorldEntities(cLuxMap *apMap);
+	void LoadUserConfig();
+	void SaveUserConfig();
 
 	///////////////////////////////
 	// Registry

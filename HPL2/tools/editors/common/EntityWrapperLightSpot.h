@@ -46,6 +46,7 @@ enum eLightSpotFloat
 	eLightSpotFloat_FOV = LightSpotPropIdStart,
 	eLightSpotFloat_Aspect,
 	eLightSpotFloat_NearClipPlane,
+	eLightSpotFloat_SpotFalloffPow,     // retail SOMA cone edge; 0 = smoothstep cone (Amnesia)
 	
 	eLightSpotFloat_LastEnum,	
 };
@@ -100,6 +101,9 @@ public:
 
 	void SetNearClipPlane(float afX);
 	float GetNearClipPlane() { return mfNearClipPlane;}
+
+	void SetSpotFalloffPow(float afX);
+	float GetSpotFalloffPow() { return mfSpotFalloffPow; }
 	
 	void SetRadius(float afX);
 		
@@ -119,6 +123,7 @@ protected:
 	float mfFOV;
 	float mfAspect;
 	float mfNearClipPlane;
+	float mfSpotFalloffPow = 0.0f;
 };
 
 //---------------------------------------------------------------------

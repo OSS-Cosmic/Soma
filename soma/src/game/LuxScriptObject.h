@@ -28,7 +28,7 @@ public:
 	 * then Init(). asObjName registers the object for cScript_RunGlobalFunc ("" = none).
 	 */
 	bool Load(const tString& asObjName, const tString& asFile, const tString& asClass,
-			  const tString& asBaseType, void *apNative);
+			  const tString& asBaseType, void *apNative, bool abSharedModule=false);
 	void Unload();
 
 	bool IsLoaded() const { return mpObject != NULL; }
@@ -55,6 +55,24 @@ public:
 	/** Bool returning callbacks; abDefault when the method is missing. */
 	bool CallBoolIntBool(const char *asDecl, int alX, bool abX, bool abDefault);
 	bool CallBoolIntVector3(const char *asDecl, int alX, const cVector3f& avX, bool abDefault);
+
+	///////////////////////////////
+	// Generic call: up to 6 arguments of the kinds below.
+	struct cArg
+	{
+		enum eKind { Int, Float, Bool, Object, QWord };
+		eKind mKind;
+		union { int l; float f; bool b; void *p; unsigned long long q; };
+		static cArg I(int x)	{ cArg a; a.mKind=Int; a.l=x; return a; }
+		static cArg F(float x)	{ cArg a; a.mKind=Float; a.f=x; return a; }
+		static cArg B(bool x)	{ cArg a; a.mKind=Bool; a.b=x; return a; }
+		static cArg Q(unsigned long long x) { cArg a; a.mKind=QWord; a.q=x; return a; }
+		/** Handles (@) and references to values (const T&in). */
+		static cArg O(const void *x) { cArg a; a.mKind=Object; a.p=const_cast<void*>(x); return a; }
+	};
+	/** Returns false if the method is missing or did not finish; apRet* receive the return value. */
+	bool CallArgs(const char *asDecl, const cArg *apArgs, int alNum,
+				  bool *apRetBool=NULL, int *apRetInt=NULL, float *apRetFloat=NULL);
 
 	/** float DrawDebugOutput(cGuiSet@, iFontData@, float) style call. */
 	float CallFloatGuiFont(const char *asDecl, void *apSet, void *apFont, float afX, float afDefault);

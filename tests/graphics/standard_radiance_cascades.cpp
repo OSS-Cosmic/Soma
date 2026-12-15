@@ -312,8 +312,6 @@ UTEST(StandardRadianceCascades, HistoryBlendFollowsLength) {
   EXPECT_NEAR(rcHistoryBlend(4.0f), 0.25f, 1e-6f);
   EXPECT_NEAR(rcHistoryBlend(kRcHistoryMax), 1.0f / kRcHistoryMax, 1e-6f);
   EXPECT_NEAR(rcHistoryBlend(1000.0f), 1.0f / kRcHistoryMax, 1e-6f);
-  EXPECT_NEAR(rcSpatialMix(1.0f), 1.0f, 1e-6f);
-  EXPECT_NEAR(rcSpatialMix(kRcHistoryMax), 0.5f, 1e-6f);
 }
 
 UTEST(StandardRadianceCascades, AtrousKernelIsNormalized) {
@@ -335,7 +333,6 @@ UTEST(StandardRadianceCascades, ClampWidthGrowsWithHistory) {
     last = k;
   }
   EXPECT_NEAR(rcClampWidth(1000.0f), 5.5f, 1e-6f);
-  EXPECT_NEAR(rcSpatialMix(1000.0f), 0.5f, 1e-6f);
 }
 
 UTEST(StandardRadianceCascades, NodePackingKeepsSlotAndFlags) {
@@ -564,7 +561,8 @@ UTEST(StandardRadianceCascades, ProbeHistoryConvergesToCascadeCap) {
 }
 
 UTEST(StandardRadianceCascades, ProbeHistoryResetsOnLightChangeOnly) {
-  EXPECT_TRUE(rcMergeChanged(1.0f, 5.0f, 4.0f, 30.0f));  // light on
+  EXPECT_TRUE(rcMergeChanged(1.0f, 7.0f, 4.0f, 30.0f));  // light on
+  EXPECT_FALSE(rcMergeChanged(1.0f, 5.0f, 4.0f, 30.0f)); // noise near a bright light
   EXPECT_TRUE(rcMergeChanged(1.0f, 0.1f, 4.0f, 30.0f));  // light off
   EXPECT_FALSE(rcMergeChanged(1.0f, 2.0f, 4.0f, 30.0f)); // noise
   EXPECT_FALSE(rcMergeChanged(1.0f, 9.0f, 1.0f, 30.0f)); // one ray

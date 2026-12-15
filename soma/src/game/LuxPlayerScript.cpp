@@ -1,3 +1,4 @@
+#include <cstdlib>
 // SOMA (HPL3) script player mode of cLuxPlayer.
 //
 // Behaviour follows retail Soma.bin.x86_64 (REA/Hopper decompile):
@@ -52,6 +53,7 @@ void cLuxPlayer::ScriptInitMembers()
 
 	mfFOVGoal = -1;
 	mfFOVSpeed = 0;
+	mbFOVFading = false;
 
 	mbCameraLockActive = false;
 	mvCameraLockYaw = 0;
@@ -245,6 +247,9 @@ void cLuxPlayer::ResetBasicProperties()
 
 	mfFOVGoal = -1;
 	mfFOVSpeed = 0;
+	mbFOVFading = false;
+	mfFOV = mfUserFOV;
+	if(mpCamera) mpCamera->SetFOV(mfFOV);
 	mfFOVMul = 1.0f;
 	mfFOVMulGoal = 1.0f;
 	mfAspectMul = 1.0f;
@@ -601,14 +606,19 @@ void cLuxPlayer::SetCameraRoll(int alId, float afX)
 
 void cLuxPlayer::UpdateCameraPropertyFading(float afTimeStep)
 {
-	// Base FOV (FadeCameraFOVTo; -1 = default)
-	float fFOVGoal = mfFOVGoal < 0 ? mfDefaultFOVDegrees : mfFOVGoal;
-	float fFOVGoalRad = cMath::ToRad(fFOVGoal);
+	// Base FOV (FadeCameraFOVTo: radians, -1 = the user's FOV; speed in radians per second)
 	bool bSetFOV = false;
-	if(mfFOVGoal >= 0 && mfFOV != fFOVGoalRad)
+	if(mbFOVFading)
 	{
-		float fNew = mfFOV + (fFOVGoalRad - mfFOV) * mfFOVSpeed * afTimeStep;
-		mfFOV = cMath::Abs(fFOVGoalRad - fNew) < 0.0001f ? fFOVGoalRad : fNew;
+		const float fGoal = mfFOVGoal < 0 ? mfUserFOV : mfFOVGoal;
+		const float fStep = mfFOVSpeed * afTimeStep;
+		if(cMath::Abs(fGoal - mfFOV) <= fStep || mfFOVSpeed <= 0)
+		{
+			mfFOV = fGoal;
+			if(mfFOVGoal < 0) mbFOVFading = false;
+		}
+		else
+			mfFOV += fGoal > mfFOV ? fStep : -fStep;
 		bSetFOV = true;
 	}
 

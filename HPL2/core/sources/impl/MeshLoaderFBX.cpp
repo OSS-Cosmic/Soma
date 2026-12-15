@@ -18,6 +18,8 @@
 
 #include "impl/MeshLoaderFBX.h"
 #include "impl/FbxImport.h"
+#include "impl/MeshLoaderMSH.h"
+#include "system/Platform.h"
 
 #include "system/LowLevelSystem.h"
 #include "system/String.h"
@@ -44,7 +46,8 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	cMeshLoaderFBX::cMeshLoaderFBX()
+	cMeshLoaderFBX::cMeshLoaderFBX(cMeshLoaderMSH* apMeshLoaderMSH)
+		: mpMeshLoaderMSH(apMeshLoaderMSH)
 	{
 		AddSupportedExtension("fbx");
 	}
@@ -116,6 +119,21 @@ namespace hpl {
 
 	cMesh* cMeshLoaderFBX::LoadMesh(const tWString& asFile, tMeshLoadFlag aFlags)
 	{
+		// Shipped cache first (see the class comment).
+		if(mpMeshLoaderMSH)
+		{
+			const tWString sMSHFile = cString::SetFileExtW(asFile, _W("msh"));
+			if(cPlatform::FileExists(sMSHFile))
+			{
+				cMesh* pMesh = mpMeshLoaderMSH->LoadMesh(sMSHFile, aFlags);
+				if(pMesh)
+				{
+					pMesh->SetFullPath(asFile); // the .fbx name, so it is not loaded twice
+					return pMesh;
+				}
+			}
+		}
+
 		fbx::Scene scene;
 		if(ImportFile(asFile, fbx::ImportFlag_Meshes, scene) == false) return NULL;
 
@@ -200,6 +218,20 @@ namespace hpl {
 
 	cAnimation* cMeshLoaderFBX::LoadAnimation(const tWString& asFile)
 	{
+		if(mpMeshLoaderMSH)
+		{
+			const tWString sANMFile = cString::SetFileExtW(asFile, _W("anm"));
+			if(cPlatform::FileExists(sANMFile))
+			{
+				cAnimation* pAnim = mpMeshLoaderMSH->LoadAnimation(sANMFile);
+				if(pAnim)
+				{
+					pAnim->SetFullPath(asFile);
+					return pAnim;
+				}
+			}
+		}
+
 		fbx::Scene scene;
 		if(ImportFile(asFile, fbx::ImportFlag_Animation, scene) == false) return NULL;
 

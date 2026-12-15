@@ -535,6 +535,12 @@ SHARED_CONST float kSpatialRadius                  = 16.0f;   // spatial search 
 // scale widens and brightens GI and crowds the per-cell top-K.
 SHARED_CONST float kLightRadianceFloor         = 0.005f;    // min per-channel radiance (linear) worth binning
 SHARED_CONST float kLightReachMaxScale         = 3.0f;      // hard cap on bin reach as a multiple of the authored radius (= `intensity`); the knob that actually bounds per-cell light count
+// Point/spot light model, retail SOMA (HPL3) (ILight.slang pointLightAtten):
+//   deferred_light_frag: out = albedo * C * Brightness * NdotL * pow(1 - d/R, 2*FalloffPow)
+// The repo diffuse BRDF carries 1/pi and the tone map scales radiance by
+// kToneMapRadianceScale, so radiance = C * Brightness * atten * pi / kSceneRadianceUnit
+// reaches the curve at 1.5 * albedo * C * atten, exactly as retail.
+SHARED_CONST float kLegacyLightRadianceScale  = 3.14159265f / kSceneRadianceUnit;
 SHARED_CONST float kPointLightSourceRadiusSq   = 0.25f;  // soft source radius² (0.5m) — near-field softening + on-source peak cap (caps on-lamp radiance at color·intensity/this instead of 1/d²→∞; raise to soften lamp hotspots further)
 // Default soft-shadow source radius when a light authors none (GetSourceRadius()==0):
 // a fraction of the authored reach radius, so the penumbra scales with the lamp and

@@ -65,6 +65,11 @@ public:
         return nullptr;
     }
 
+    // Takes the effect out of the chain (the caller still owns it).
+    void RemovePostEffect(iPostEffect *apPostEffect);
+    // First effect in the chain whose type is asType, or NULL.
+    iPostEffect *GetPostEffectFromType(const char *asType) const;
+
     bool HasActiveEffects();
 
     float GetCurrentFrameTime() { return mfCurrentFrameTime; }

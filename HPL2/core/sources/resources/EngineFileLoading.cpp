@@ -18,6 +18,9 @@
  */
 
 #include "resources/EngineFileLoading.h"
+
+#include "engine/Interface.h"
+#include "sound/SoundEvent.h"
 #include "resources/FileSearcher.h"
 #include "graphics/Image.h"
 
@@ -244,11 +247,15 @@ namespace hpl {
 		bool bUseDefault = GetAttributeBool(apElement, "UseDefault");
 
 		// SOMA (HPL3) sounds name FMOD events ("bank/group/event") rather than
-		// .snt files. With no FMOD backend they are skipped quietly.
+		// .snt files. They play through the sound event system when one is
+		// installed, otherwise they are skipped quietly.
 		if(cString::GetFileExt(sSoundFile)=="" &&
 			apWorld->GetResources()->GetFileSearcher()->GetFilePath(sSoundFile + ".snt")==_W(""))
 		{
-			return NULL;
+			iSoundEventSystem *pEventSystem = Interface<iSoundEventSystem>::Get();
+			if(pEventSystem==NULL || pEventSystem->EventExists(sSoundFile)==false) return NULL;
+			// HPL3: UseCustomProperties="false" means the event's own settings.
+			if(apElement->Attribute("UseCustomProperties")) bUseDefault = GetAttributeBool(apElement, "UseCustomProperties")==false;
 		}
 
 		cSoundEntity *pSound = apWorld->CreateSoundEntity(asNamePrefix+sName,sSoundFile,false);
@@ -401,6 +408,7 @@ namespace hpl {
 			pLightSpot->SetFOV(attr.GetFloat("FOV", 1.0f));
 			pLightSpot->SetAspect(attr.GetFloat("Aspect", 1.0f));
 			pLightSpot->SetNearClipPlane(attr.GetFloat("NearClipPlane", 0.1f));
+			pLightSpot->SetSpotFalloffPow(std::max(attr.GetFloat("SpotFalloffPow", 0.0f), 0.0f));
 
 			//Spot fall off
 			tString sSpotFalloffMap = attr.GetStr("SpotFalloffMap");
@@ -551,6 +559,14 @@ namespace hpl {
 		}
 
 		pLight->SetTuning(rayTraced);
+
+		// Retail SOMA light model (World.cpp ApplyRetailLight): falloff exponent,
+		// and the Brightness that turns the promoted intensity back into R.
+		pLight->SetFalloffPow(legacyAttr.GetFloat("FalloffPow", 1.0f));
+		pLight->SetRetailBrightness(legacy.mfBrightness);
+		// Light mask box, resolved from the HPM LightMask track by HpmMapAdapter.
+		if(legacyAttr.Has("LightMaskSize"))
+			pLight->SetMask(legacyAttr.GetVec3("LightMaskCenter"), legacyAttr.GetVec3("LightMaskSize"));
 
 		const float fFlickerOffValue = rayTraced.mfOffValue;
 

@@ -1,0 +1,84 @@
+#ifndef LUX_PROP_SCRIPT_H
+#define LUX_PROP_SCRIPT_H
+
+//----------------------------------------------
+
+#include "LuxProp.h"
+
+//----------------------------------------------
+
+namespace tinyxml2 { class XMLElement; }
+
+//----------------------------------------------
+
+class cLuxProp_Script_SaveData : public iLuxProp_SaveData
+{
+	kSerializableClassInit(cLuxProp_Script_SaveData)
+public:
+};
+
+//----------------------------------------------
+
+// SOMA prop (EntityTypes.cfg PropType). Like retail's single cLuxProp, the C++
+// side only owns mesh, bodies, joints, lights and effects; all behaviour comes
+// from the type's HPL3 script class (cScrPropGrab, cScrPropSwingDoor, ...).
+class cLuxProp_Script : public iLuxProp
+{
+typedef iLuxProp super_class;
+friend class cLuxPropLoader_Script;
+public:
+	cLuxProp_Script(const tString &asName, int alID, cLuxMap *apMap);
+	virtual ~cLuxProp_Script();
+
+	//////////////////////
+	//General
+	bool CanInteract(iPhysicsBody *apBody);
+	bool OnInteract(iPhysicsBody *apBody, const cVector3f &avPos);
+
+	void OnSetupAfterLoad(cWorld *apWorld);
+	void OnResetProperties();
+	void UpdatePropSpecific(float afTimeStep);
+	void BeforePropDestruction();
+
+	eLuxFocusCrosshair GetFocusCrosshair(iPhysicsBody *apBody, const cVector3f &avPos);
+
+	//////////////////////
+	//Connection callbacks
+	void OnConnectionStateChange(iLuxEntity *apEntity, int alState);
+
+	//////////////////////
+	//Save data stuff
+	iLuxEntity_SaveData* CreateSaveData();
+	void SaveToSaveData(iLuxEntity_SaveData* apSaveData);
+	void LoadFromSaveData(iLuxEntity_SaveData* apSaveData);
+	void SetupSaveData(iLuxEntity_SaveData *apSaveData);
+
+protected:
+	void OnHealthChange();
+	void OnStartMove();
+};
+
+//----------------------------------------------
+
+class cLuxPropLoader_Script : public iLuxPropLoader
+{
+public:
+	cLuxPropLoader_Script(const tString& asName, const tString& asScriptFile, const tString& asScriptClass,
+						  const tString& asBaseType, bool abForceFullGameSave);
+	virtual ~cLuxPropLoader_Script(){}
+
+	iLuxProp *CreateProp(const tString& asName, int alID, cLuxMap *apMap);
+	void LoadVariables(iLuxProp *apProp, tinyxml2::XMLElement *apRootElem);
+	void LoadInstanceVariables(iLuxProp *apProp, cResourceVarsObject *apInstanceVars);
+
+	void AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf &a_mtxTransform,cWorld *apWorld, cResourceVarsObject *apInstanceVars);
+
+private:
+	tString msScriptFile;
+	tString msScriptClass;
+	tString msBaseType;
+};
+
+//----------------------------------------------
+
+#endif // LUX_PROP_SCRIPT_H

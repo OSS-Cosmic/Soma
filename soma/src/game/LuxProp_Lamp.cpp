@@ -19,6 +19,8 @@
 
 #include "LuxProp_Lamp.h"
 
+#include <algorithm>
+
 #include "LuxPlayer.h"
 #include "LuxPlayerState.h"
 #include "LuxMap.h"
@@ -80,13 +82,7 @@ void cLuxPropLoader_Lamp::LoadInstanceVariables(iLuxProp *apProp, cResourceVarsO
     cLuxProp_Lamp  *pLamp = static_cast<cLuxProp_Lamp*>(apProp);
 
 	pLamp->SetLit(apInstanceVars->GetVarBool("Lit",true), false);
-
-	/////////////////////////////////
-	//Connect a light to the lamp
-	pLamp->msConnectionLight = apInstanceVars->GetVarString("ConnectedLight","");
-	pLamp->mfConnectionLightAmount = apInstanceVars->GetVarFloat("ConnectionLightAmount",0);
-	pLamp->mbConnectionLightUseOnColor = apInstanceVars->GetVarBool("ConnectionLightUseOnColor",false);
-	pLamp->mbConnectionLightUseSpec = apInstanceVars->GetVarBool("ConnectionLightUseSpec",false);
+	// ConnectedLight / ExtraConnectedLight: read for every prop in iLuxPropLoader::AfterLoad.
 }
 //-----------------------------------------------------------------------
 
@@ -107,7 +103,8 @@ cLuxLampLightConnection::~cLuxLampLightConnection()
 	for(; it != mlstLamps.end(); ++it)
 	{
 		cLuxLampLightConnection_Lamp *pLampConnection = *it;
-		pLampConnection->mpLamp->mpLightConnection = NULL;
+		std::vector<cLuxLampLightConnection*> &vConnections = pLampConnection->mpProp->mvLightConnections;
+		vConnections.erase(std::remove(vConnections.begin(), vConnections.end(), this), vConnections.end());
 	}
 
 	STLDeleteAll(mlstLamps);
@@ -115,50 +112,80 @@ cLuxLampLightConnection::~cLuxLampLightConnection()
 
 //-----------------------------------------------------------------------
 
+// Retail SOMA cLuxPropLightConnection::Update (0xa3fc70):
+//   Add entries: colorSum += (useOnColor ? onColor * alpha : lamp light colour) * amount
+//   Mul entries: mulSum += amount, litSum += amount * alpha
+//   final = default * (any Mul ? 1 - mulSum + litSum : 1) + colorSum
 void cLuxLampLightConnection::Update(float afTimeStep)
 {
-	cColor finalColor = mpLight->GetDefaultDiffuseColor();
-	
+	const cColor defaultColor = mpLight->GetDefaultDiffuseColor();
+	cColor colorSum(0, 0);
+	float fMulSum = 0;
+	float fLitSum = 0;
+	bool bHasMul = false;
+
 	tLuxLampLightConnection_LampListIt it = mlstLamps.begin();
 	for(; it != mlstLamps.end(); ++it)
 	{
 		cLuxLampLightConnection_Lamp *pLampConnection = *it;
-		cLuxProp_Lamp *pLamp = pLampConnection->mpLamp;
+		iLuxProp *pLamp = pLampConnection->mpProp;
+		const float fAlpha = pLamp->GetEffectsAlpha();
+
+		if(pLampConnection->mType == eLuxLampLightConnectionType_Mul)
+		{
+			fMulSum += pLampConnection->mfAmount;
+			fLitSum += pLampConnection->mfAmount * fAlpha;
+			bHasMul = true;
+			continue;
+		}
+
 		if(pLamp->mvLights.empty()) continue;
 
-		cColor lightColor = pLampConnection->mbUseLightOnColor ?	pLamp->mvEffectLightData[0].mOnColor :
-																	pLamp->mvLights[0]->GetDiffuseColor();
+		cColor lightColor = pLampConnection->mbUseLightOnColor && pLamp->mvEffectLightData.empty()==false
+								? pLamp->mvEffectLightData[0].mOnColor * fAlpha
+								: pLamp->mvLights[0]->GetDiffuseColor();
 		if(pLampConnection->mbUseLightSpec==false) lightColor.a = 0;
 
-	    finalColor = finalColor + lightColor * pLampConnection->mfAmount * pLampConnection->mpLamp->GetEffectsAlpha();
+		colorSum = colorSum + lightColor * pLampConnection->mfAmount;
 	}
 
-	mpLight->SetDiffuseColor(finalColor);
+	const float fDefaultMul = bHasMul ? 1.0f - fMulSum + fLitSum : 1.0f;
+	mpLight->SetDiffuseColor(defaultColor * fDefaultMul + colorSum);
 }
 
 //-----------------------------------------------------------------------
 
-void cLuxLampLightConnection::AddLamp(cLuxProp_Lamp *apLamp, float afAmount, bool abUseOnColor, bool abUseSpec)
+void cLuxLampLightConnection::AddLamp(iLuxProp *apProp, float afAmount, bool abUseOnColor, bool abUseSpec,
+									  eLuxLampLightConnectionType aType)
 {
-	cLuxLampLightConnection_Lamp *pLampConnection = hplNew( cLuxLampLightConnection_Lamp, () );
-	pLampConnection->mpLamp =apLamp;
+	// One entry per prop and type: setup runs again after a save load.
+	cLuxLampLightConnection_Lamp *pLampConnection = NULL;
+	for(cLuxLampLightConnection_Lamp *pEntry : mlstLamps)
+		if(pEntry->mpProp == apProp && pEntry->mType == aType) pLampConnection = pEntry;
+
+	if(pLampConnection == NULL)
+	{
+		pLampConnection = hplNew( cLuxLampLightConnection_Lamp, () );
+		mlstLamps.push_back(pLampConnection);
+	}
+	pLampConnection->mpProp = apProp;
 	pLampConnection->mfAmount = afAmount;
 	pLampConnection->mbUseLightOnColor = abUseOnColor;
 	pLampConnection->mbUseLightSpec = abUseSpec;
-
-	mlstLamps.push_back(pLampConnection);
+	pLampConnection->mType = aType;
 }
 
 //-----------------------------------------------------------------------
 
-void cLuxLampLightConnection::RemoveLamp(cLuxProp_Lamp *apLamp)
+void cLuxLampLightConnection::RemoveLamp(iLuxProp *apLamp)
 {
 	tLuxLampLightConnection_LampListIt it = mlstLamps.begin();
 	for(; it != mlstLamps.end(); )
 	{
 		cLuxLampLightConnection_Lamp *pLampConnection = *it;
-		if(pLampConnection->mpLamp == apLamp)
+		if(pLampConnection->mpProp == apLamp)
 		{
+			hplDelete(pLampConnection);
 			it = mlstLamps.erase(it);
         }
 		else
@@ -180,16 +207,12 @@ void cLuxLampLightConnection::RemoveLamp(cLuxProp_Lamp *apLamp)
 cLuxProp_Lamp::cLuxProp_Lamp(const tString &asName,int alID, cLuxMap *apMap) : iLuxProp(asName,alID,apMap, eLuxPropType_Lamp)
 {
 	mbLit = true;
-	mpLightConnection = NULL;
-	mbLightConnectionSetup = false;
 }
 
 //-----------------------------------------------------------------------
 
 cLuxProp_Lamp::~cLuxProp_Lamp()
 {
-	if(mpLightConnection)
-		mpLightConnection->RemoveLamp(this);
 }
 
 //-----------------------------------------------------------------------
@@ -271,10 +294,6 @@ void cLuxProp_Lamp::OnSetupAfterLoad(cWorld *apWorld)
 
 void cLuxProp_Lamp::UpdatePropSpecific(float afTimeStep)
 {
-	if(mbLightConnectionSetup == false)
-	{
-		SetupLampLightConnection();
-	}
 }
 
 //-----------------------------------------------------------------------
@@ -331,38 +350,6 @@ void cLuxProp_Lamp::OnConnectionStateChange(iLuxEntity *apEntity, int alState)
 //////////////////////////////////////////////////////////////////////////
 // PRIVATE METHODS
 //////////////////////////////////////////////////////////////////////////
-
-//-----------------------------------------------------------------------
-
-void cLuxProp_Lamp::SetupLampLightConnection()
-{
-	if(msConnectionLight != "")
-	{
-		iLight *pConnectionLight = NULL;
-		//Iterate all lights and get light with name and with NO parent (otherwise a light connected to an entity is gotten).
-		cLightListIterator lightIt = mpWorld->GetLightIterator();
-		while(lightIt.HasNext())
-		{
-			iLight *pLight = lightIt.Next();
-            if(pLight->GetEntityParent() == NULL && pLight->GetName() == msConnectionLight)
-			{
-				pConnectionLight = pLight;
-				break;
-			}
-		}
-		
-			
-		if(pConnectionLight)
-		{
-			mpMap->AddLampLightConnection(this, pConnectionLight, mfConnectionLightAmount, mbConnectionLightUseOnColor, mbConnectionLightUseSpec);
-		}
-		else
-		{
-			Error("Light '%s' that is connected to lamp '%s' does not exist!\n", msConnectionLight.c_str(), msName.c_str());
-		}
-	}
-	mbLightConnectionSetup = true;
-}
 
 //-----------------------------------------------------------------------
 
@@ -440,7 +427,7 @@ void cLuxProp_Lamp::SetupSaveData(iLuxEntity_SaveData *apSaveData)
 {
 	super_class::SetupSaveData(apSaveData);
 
-	SetupLampLightConnection();
+	SetupLightConnections();
 }
 
 //-----------------------------------------------------------------------

@@ -25,7 +25,6 @@
 #include <stdio.h>
 #include "impl/scripthelper.h"
 #include "impl/scriptbuilder.h"
-#include "impl/scriptstring.h"
 #include "resources/BinaryBuffer.h"
 #include "resources/Resources.h"
 
@@ -320,12 +319,12 @@ namespace hpl {
 
 		if(mpObject)
 		{
-			asIObjectType *pType = mpObject->GetObjectType();
+			asITypeInfo *pType = mpObject->GetObjectType();
 			for(asUINT i=0; i<pType->GetMethodCount(); ++i)
 			{
 				asIScriptFunction *pMethod = pType->GetMethodByIndex(i);
 				if(asFuncName != pMethod->GetName() || pMethod->GetParamCount() != 1) continue;
-				if(pMethod->GetParamTypeId(0) != alArgTypeId) continue;
+				{ int lId = 0; pMethod->GetParam(0, &lId); if(lId != alArgTypeId) continue; }
 				if(mpContext->Prepare(pMethod) < 0) return false;
 				mpContext->SetObject(mpObject);
 				return true;
@@ -335,19 +334,32 @@ namespace hpl {
 		asIScriptFunction *pFunc = mpModule->GetFunctionByName(asFuncName.c_str());
 		if(pFunc==NULL) return false;
 		if(pFunc->GetParamCount() != 1) return false;
-		if(pFunc->GetParamTypeId(0) != alArgTypeId) return false;
+		{ int lId = 0; pFunc->GetParam(0, &lId); if(lId != alArgTypeId) return false; }
 
 		return mpContext->Prepare(pFunc) >= 0;
 	}
 
 	//-----------------------------------------------------------------------
 
+	asIScriptObject* cSqScript::CreateExtraScriptObject(const tString& asClassName)
+	{
+		if(mpModule==NULL) return NULL;
+		int lTypeId = mpModule->GetTypeIdByDecl(asClassName.c_str());
+		if(lTypeId < 0) return NULL;
+		asITypeInfo *pType = mpScriptEngine->GetTypeInfoById(lTypeId);
+		if(pType==NULL || (pType->GetFlags() & asOBJ_SCRIPT_OBJECT)==0) return NULL;
+		asIScriptObject *pObject = static_cast<asIScriptObject*>(mpScriptEngine->CreateScriptObject(pType));
+		if(pObject==NULL)
+			Error("Couldn't create script object '%s' in '%s'\n", asClassName.c_str(), msModuleName.c_str());
+		return pObject;
+	}
+
 	bool cSqScript::CreateScriptObject(const tString& asClassName)
 	{
 		if(mpModule==NULL) return false;
 		int lTypeId = mpModule->GetTypeIdByDecl(asClassName.c_str());
 		if(lTypeId < 0) return false;
-		asIObjectType *pType = mpScriptEngine->GetObjectTypeById(lTypeId);
+		asITypeInfo *pType = mpScriptEngine->GetTypeInfoById(lTypeId);
 		if(pType==NULL || (pType->GetFlags() & asOBJ_SCRIPT_OBJECT)==0) return false;
 
 		if(mpObject){ mpObject->Release(); mpObject = NULL; }
@@ -394,8 +406,12 @@ namespace hpl {
 		int lRet = mpContext->Execute();
 		if(lRet == asEXECUTION_EXCEPTION)
 		{
-			Error("Script exception in '%s' (%s): %s\n", asFuncName.c_str(), msModuleName.c_str(),
-				  mpContext->GetExceptionString() ? mpContext->GetExceptionString() : "");
+			asIScriptFunction *pExFunc = mpContext->GetExceptionFunction();
+			const char *pSection = NULL;
+			int lLine = mpContext->GetExceptionLineNumber(NULL, &pSection);
+			Error("Script exception in '%s' (%s): %s [at '%s' %s:%d]\n", asFuncName.c_str(), msModuleName.c_str(),
+				  mpContext->GetExceptionString() ? mpContext->GetExceptionString() : "",
+				  pExFunc ? pExFunc->GetDeclaration() : "?", pSection ? pSection : "?", lLine);
 		}
 		// The function was found and run, even if it threw, so callers must not run it again.
 		return true;

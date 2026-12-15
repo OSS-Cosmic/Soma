@@ -39,15 +39,17 @@ public bool decalBoxHit(GpuDecal d, float3 positionW, float3 normalW,
            abs(localNormal.y) > kDecalFacingCos * normalLength;
 }
 
-// Unclamped atlas UV of the selected cell (projection along local Y, V flipped,
-// matching the editor's baked UVs); callers saturate.
+// Unclamped atlas UV of the selected cell: projection along local Y, both U
+// and V flipped, as in SOMA's baked decal meshes
+//   u = 1 - (cellX + x + 0.5) / sx,  v = 1 - (cellY + z + 0.5) / sy
+// (checked against the retail <DecalMesh> UVs). Callers saturate.
 public float2 decalAtlasUVRaw(GpuDecal d, float3 localPosition)
 {
     uint sx = max(d.subDivX, 1u);
     uint sy = max(d.subDivY, 1u);
     float cellX = float(d.subDivIndex % sx);
     float cellY = float(d.subDivIndex / sx);
-    return float2((cellX + localPosition.x + 0.5f) / float(sx),
+    return float2(1.0f - (cellX + localPosition.x + 0.5f) / float(sx),
                   1.0f - (cellY + localPosition.z + 0.5f) / float(sy));
 }
 
@@ -102,11 +104,11 @@ public bool decalWritesSurface(uint blendMode)
 }
 
 // World-space tangent frame of the decal's projected UV on a receiver with
-// normal N: T along +u (decal-local +X), B along +v (decal-local -Z), both in
+// normal N: T along +u (decal-local -X), B along +v (decal-local -Z), both in
 // the receiver plane.
 public void decalTangentFrame(GpuDecal d, float3 N, out float3 T, out float3 B)
 {
-    float3 du = d.invModelMat[0].xyz;   // gradient of local x
+    float3 du = -d.invModelMat[0].xyz;  // u = 1 - local x
     float3 dv = -d.invModelMat[2].xyz;  // v = 1 - local z
     T = du - N * dot(N, du);
     B = dv - N * dot(N, dv);

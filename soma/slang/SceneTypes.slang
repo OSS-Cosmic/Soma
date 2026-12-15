@@ -47,6 +47,9 @@ SLANG_PUBLIC struct PointLight {
     SLANG_PUBLIC float prevPower;                    // last frame's power (LightChange.h); 0 ⇒ was dark / hole
     SLANG_PUBLIC float prevRadius;                   // last frame's grid reach; 0 ⇒ was skipped
     SLANG_PUBLIC float specularScale;                // legacy diffuse-colour alpha: highlight amount, 0 = no specular
+    SLANG_PUBLIC float falloff;                      // retail HPL3 falloff exponent: pow(1 - d/radius, falloff), = 2 * FalloffPow
+    SLANG_PUBLIC float3  maskCenter;                 // retail light mask box (world AABB) centre
+    SLANG_PUBLIC float3  maskHalfExtent;             // half size; x <= 0 => no mask. Lit only inside the box.
 };
 
 // Scalar-layout spot light. `intensity` = luminous power (same convention as
@@ -70,6 +73,11 @@ SLANG_PUBLIC struct SpotLight {
     SLANG_PUBLIC float prevPower;                    // last frame's power (LightChange.h); 0 ⇒ was dark / hole
     SLANG_PUBLIC float prevRadius;                   // last frame's grid reach; 0 ⇒ was skipped
     SLANG_PUBLIC float specularScale;                // legacy diffuse-colour alpha: highlight amount, 0 = no specular
+    SLANG_PUBLIC float falloff;                      // retail HPL3 falloff exponent: pow(1 - d/radius, falloff), = 2 * FalloffPow
+    SLANG_PUBLIC float3  maskCenter;                 // retail light mask box (world AABB) centre
+    SLANG_PUBLIC float3  maskHalfExtent;             // half size; x <= 0 => no mask. Lit only inside the box.
+    SLANG_PUBLIC float nearClip;                     // NearClipPlane (world units): unlit in front of it; shadows start there
+    SLANG_PUBLIC float spotFalloffPow;               // retail SOMA cone edge exponent over projected UV; 0 => smoothstep cone (Amnesia)
 };
 
 // Scalar-layout rectangular area light, modeled on Unreal's Rect Light. The
@@ -106,6 +114,8 @@ SLANG_PUBLIC struct RectLight {
     SLANG_PUBLIC float prevPower;                    // last frame's power (LightChange.h); 0 ⇒ was dark / hole
     SLANG_PUBLIC float prevRadius;                   // last frame's grid reach; 0 ⇒ was skipped
     SLANG_PUBLIC float specularScale;                // legacy diffuse-colour alpha: highlight amount, 0 = no specular
+    SLANG_PUBLIC float3  maskCenter;                 // retail light mask box (world AABB) centre
+    SLANG_PUBLIC float3  maskHalfExtent;             // half size; x <= 0 => no mask. Lit only inside the box.
 };
 
 // Scalar-layout directional (sun / moon) light. Ray-traced backend only. It has

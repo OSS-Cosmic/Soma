@@ -28,8 +28,9 @@ SLANG_PUBLIC inline bool lightGridPlaneIntersectsBox(float4 plane, float3 center
 }
 
 // Rows of the world-to-texture projection used by SpotLight.sample. Its
-// support is w > 0, 0 <= x <= w, 0 <= y <= w. Near/far clip planes are NOT
-// tested by shading; radial reach is handled separately by the grid builder.
+// support is w > 0, 0 <= x <= w, 0 <= y <= w. Shading also cuts at the near
+// clip plane (retail z term); the grid keeps the conservative test without
+// it. Radial reach is handled separately by the grid builder.
 SLANG_PUBLIC inline bool lightGridProjectionIntersectsBox(
     float4 rowX, float4 rowY, float4 rowW, float3 center, float halfSize)
 {

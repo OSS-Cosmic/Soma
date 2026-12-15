@@ -79,6 +79,8 @@
 #include "scene/RopeEntity.h"
 #include "scene/Scene.h"
 #include "scene/SoundEntity.h"
+#include "sound/SoundEvent.h"
+#include "sound/SoundEntityData.h"
 
 #include "system/Platform.h"
 #include "system/System.h"
@@ -538,10 +540,21 @@ static GpuDecal BuildDecal(cDecal *pDecal) {
   }
   d.receiverMask = (uint32_t)(pDecal ? pDecal->GetReceiverMask() : 0);
   d.blendMode = pMat ? (uint32_t)pMat->GetBlendMode() : 0u;
-  const cVector2l sd = pDecal ? pDecal->GetSubDiv() : cVector2l(1, 1);
+  // Atlas grid: the material's UVSubDivs, as HPL3 baked it (the map's SubDiv
+  // is often a stale "1 1"); the decal's own SubDiv only without one.
+  cVector2l sd = pDecal ? pDecal->GetSubDiv() : cVector2l(1, 1);
+  if (const MaterialDecal *decalData =
+          pMat ? std::get_if<MaterialDecal>(&pMat->Data()) : nullptr) {
+    if (decalData->m_uvSubDivX > 0 && decalData->m_uvSubDivY > 0)
+      sd = cVector2l(decalData->m_uvSubDivX, decalData->m_uvSubDivY);
+  }
+  sd.x = std::max(sd.x, 1);
+  sd.y = std::max(sd.y, 1);
   d.subDivX = (uint32_t)sd.x;
   d.subDivY = (uint32_t)sd.y;
-  d.subDivIndex = (uint32_t)(pDecal ? pDecal->GetCurrentSubDiv() : 0);
+  const int cellCount = sd.x * sd.y;
+  const int cell = pDecal ? pDecal->GetCurrentSubDiv() : 0;
+  d.subDivIndex = (uint32_t)std::clamp(cell, 0, cellCount - 1);
   return d;
 }
 
@@ -583,6 +596,23 @@ static uint32_t PinnedBindlessSlot(Image *img) {
   return img->GetBindlessSlot();
 }
 
+// Point/spot lights shade with the retail SOMA (HPL3) model (deferred_light_frag,
+// ILight.slang pointLightAtten): pow(1 - d/radius, falloff) * intensity / radius,
+// where radius = GetRadius() (the retail radius; iLight::Resolved) and
+// intensity / radius acts as Brightness. The colour is used as authored, like
+// retail's light instance data (no sRGB decode).
+template <class T> static void ApplyLightMask(iLight *pLight, T &aOut) {
+  const cVector3f vMaskCenter = pLight->HasMask() ? pLight->GetMaskCenter() : cVector3f(0.0f);
+  const cVector3f vMaskHalf = pLight->HasMask() ? pLight->GetMaskSize() * 0.5f : cVector3f(0.0f);
+  aOut.maskCenter = {vMaskCenter.x, vMaskCenter.y, vMaskCenter.z};
+  aOut.maskHalfExtent = {vMaskHalf.x, vMaskHalf.y, vMaskHalf.z};
+}
+
+template <class T> static void ApplyRetailLight(iLight *pLight, T &aOut) {
+  aOut.falloff = 2.0f * pLight->GetFalloffPow();
+  ApplyLightMask(pLight, aOut);
+}
+
 // Build one GPU light struct from a world light. All lights of a type get a
 // stable slot (slot = build order); invisible ones get radius 0 so
 // LightGridBuildPass skips them while their slot stays stable for ReSTIR DI
@@ -595,9 +625,9 @@ static PointLight BuildPointLight(iLight *pLight) {
   pl.position[1] = pos.y;
   pl.position[2] = pos.z;
   const cColor c = pLight->GetDiffuseColor();
-  pl.color[0] = sRGBToLinear(c.r);
-  pl.color[1] = sRGBToLinear(c.g);
-  pl.color[2] = sRGBToLinear(c.b);
+  pl.color[0] = std::max(c.r, 0.0f); // authored, no sRGB decode (retail)
+  pl.color[1] = std::max(c.g, 0.0f);
+  pl.color[2] = std::max(c.b, 0.0f);
   pl.intensity = pLight->GetIntensity();
   pl.radius = pLight->GetRadius();
   pl.sourceRadius = pLight->GetSourceRadius();
@@ -614,6 +644,7 @@ static PointLight BuildPointLight(iLight *pLight) {
   pl.worldToLightZ[0] = world.m[2][0];
   pl.worldToLightZ[1] = world.m[2][1];
   pl.worldToLightZ[2] = world.m[2][2];
+  ApplyRetailLight(pLight, pl);
   if (!pLight->IsVisible())
     pl.radius = 0.0f; // grid skips radius <= 0
   return pl;
@@ -642,9 +673,9 @@ static SpotLight BuildSpotLight(iLight *pLight) {
   }
   sl.cosOuterAngle = std::cos(pSpot->GetFOV() * 0.5f);
   const cColor c = pSpot->GetDiffuseColor();
-  sl.color[0] = sRGBToLinear(c.r);
-  sl.color[1] = sRGBToLinear(c.g);
-  sl.color[2] = sRGBToLinear(c.b);
+  sl.color[0] = std::max(c.r, 0.0f); // authored, no sRGB decode (retail)
+  sl.color[1] = std::max(c.g, 0.0f);
+  sl.color[2] = std::max(c.b, 0.0f);
   sl.intensity = pSpot->GetIntensity();
   sl.radius = pSpot->GetRadius();
   sl.sourceRadius = pSpot->GetSourceRadius();
@@ -654,6 +685,9 @@ static SpotLight BuildSpotLight(iLight *pLight) {
   const ml::float4x4 vpF4 =
       cMath::ToFloatTranspose4x4(pSpot->GetViewProjMatrix());
   std::memcpy(sl.viewProjection, vpF4.a, sizeof(sl.viewProjection));
+  sl.nearClip = std::max(pSpot->GetNearClipPlane(), 0.0f);
+  sl.spotFalloffPow = std::max(pSpot->GetSpotFalloffPow(), 0.0f);
+  ApplyRetailLight(pSpot, sl);
   if (!pSpot->IsVisible())
     sl.radius = 0.0f;
   return sl;
@@ -678,6 +712,7 @@ static RectLight BuildRectLight(iLight *pLight) {
   al.barnDoorLength = pArea->GetBarnDoorLength();
   al.sourceTextureIndex = PinnedBindlessSlot(pArea->GetGoboImage());
   al.specularScale = std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
+  ApplyLightMask(pArea, al);
   al.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows || pArea->GetCastShadows()) ? 1u : 0u;
   // UE Rect Light basis: width = local +Y (world col 1), height = local +Z
   // (col 2), emission normal = local +X (col 0).
@@ -1651,12 +1686,14 @@ iLight *cWorld::CreateCodePointLight(const tString &asName, const tString &asGob
   tuning.mDefaultDiffuseColor = aLitColor;
   // Lights with no reach are dropped by the light grid, so the reach is
   // authored rather than derived.
-  tuning.mfIntensity = DeriveLightIntensityForReach(afReach, aLitColor) * afIntensityMul;
+  // Retail light (ApplyRetailLight): intensity = radius * Brightness.
+  tuning.mfIntensity = afReach * afIntensityMul;
   tuning.mfOnValue = tuning.mfIntensity;
   tuning.mfReach = afReach;
   tuning.mbReachFollowsIntensity = false;
 
   pLight->SetTuning(tuning);
+  pLight->SetRetailBrightness(afIntensityMul);
   return pLight;
 }
 
@@ -2059,6 +2096,25 @@ cFogAreaIterator cWorld::GetFogAreaIterator() {
 cSoundEntity *cWorld::CreateSoundEntity(const tString &asName,
                                         const tString &asSoundEntity,
                                         bool abRemoveWhenOver) {
+  // SOMA: sounds are events ("project/group/event") played by the installed
+  // event system; .snt files are the fallback.
+  iSoundEventSystem *pEventSystem = Interface<iSoundEventSystem>::Get();
+  if (pEventSystem && cString::GetFileExt(asSoundEntity) != "snt" &&
+      pEventSystem->EventExists(asSoundEntity)) {
+    iSoundEvent *pEvent = pEventSystem->CreateEvent(asSoundEntity, false);
+    if (pEvent) {
+      cSoundEntityData *pEventData =
+          hplNew(cSoundEntityData, (asSoundEntity, mpResources, mpSound));
+      cSoundEntity *pSound = hplNew(
+          cSoundEntity, (asName, pEventData, mpResources->GetSoundEntityManager(),
+                         this, mpSound->GetSoundHandler(), abRemoveWhenOver,
+                         mlSoundCreationIDCount++));
+      pSound->SetupEvent(pEvent);
+      mlstSoundEntities.push_back(pSound);
+      return pSound;
+    }
+  }
+
   cSoundEntityData *pData =
       mpResources->GetSoundEntityManager()->CreateSoundEntity(asSoundEntity);
   if (pData == NULL) {

@@ -46,10 +46,27 @@ void cLuxStaticPropLoader::BeforeLoad(tinyxml2::XMLElement *apRootElem, const cM
 
 //-----------------------------------------------------------------------
 
+// HPL3 collide groups ("-player -agent", "+General", ...). Only "-player" is
+// supported: the bodies do not collide with the player (e.g. the apartment bed,
+// which has its own collider).
+static void ApplyCollideGroup(cResourceVarsObject *apInstanceVars, std::vector<iPhysicsBody*>& avBodies)
+{
+	if(apInstanceVars==NULL) return;
+	tStringVec vGroups;
+	cString::GetStringVec(apInstanceVars->GetVarString("CollideGroup", ""), vGroups, NULL);
+	for(const tString &sGroup : vGroups)
+	{
+		if(cString::ToLowerCase(sGroup) != "-player") continue;
+		for(iPhysicsBody *pBody : avBodies) pBody->SetCollideCharacter(false);
+	}
+}
+
 void cLuxStaticPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf &a_mtxTransform,cWorld *apWorld, cResourceVarsObject *apInstanceVars)
 {
 	cLuxMap *pMap = gpBase->mpCurrentMapLoading;
 	if(pMap==NULL) return;
+
+	ApplyCollideGroup(apInstanceVars, mvBodies);
 
 	// ATTENTION!
 	// The entity classes is only be used if for some reason 
@@ -177,5 +194,39 @@ kSerializeVar(msFileName, eSerializeType_String)
 kSerializeVar(m_mtxOnLoadTransform, eSerializeType_Matrixf)
 
 kEndSerialize()
+
+//-----------------------------------------------------------------------
+
+//-----------------------------------------------------------------------
+
+void cLuxStaticColliderLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf &a_mtxTransform,cWorld *apWorld, cResourceVarsObject *apInstanceVars)
+{
+	cLuxStaticPropLoader::AfterLoad(apRootElem, a_mtxTransform, apWorld, apInstanceVars);
+
+	if(mpEntity)
+	{
+		mpEntity->SetVisible(false);
+		mpEntity->SetRenderFlagBit(eRenderableFlag_ShadowCaster, false);
+	}
+
+	if(apInstanceVars == NULL) return;
+
+	tString sMaterial = apInstanceVars->GetVarString("PhysicsMaterial", "");
+	iPhysicsMaterial *pMaterial = NULL;
+	if(sMaterial != "" && apWorld)
+	{
+		pMaterial = apWorld->GetPhysicsWorld()->GetMaterialFromName(sMaterial);
+		if(pMaterial == NULL) Error("StaticCollider '%s': physics material '%s' does not exist!\n", msName.c_str(), sMaterial.c_str());
+	}
+
+	for(iPhysicsBody *pBody : mvBodies)
+	{
+		pBody->SetCollideCharacter(apInstanceVars->GetVarBool("CollideCharacter", pBody->GetCollideCharacter()));
+		pBody->SetCollide(apInstanceVars->GetVarBool("CollideNonCharacter", pBody->GetCollide()));
+		pBody->SetBlocksLight(apInstanceVars->GetVarBool("BlocksLightAndLOS", false));
+		if(pMaterial) pBody->SetMaterial(pMaterial);
+	}
+	ApplyCollideGroup(apInstanceVars, mvBodies);
+}
 
 //-----------------------------------------------------------------------

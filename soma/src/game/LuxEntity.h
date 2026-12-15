@@ -110,6 +110,7 @@ private:
 //----------------------------------------------
 
 class cLuxMap;
+class cLuxEntityScript;
 
 class iLuxEntity : public iLuxCollideCallbackContainer
 {
@@ -166,6 +167,10 @@ public:
 	bool GetInteractionDisabled(){ return mbInteractionDisabled; }
 
 	float GetMaxFocusDistance(){ return mfMaxFocusDistance;}
+	void SetMaxFocusDistance(float afX){ mfMaxFocusDistance = afX;}
+	bool HasPlayerInteractCallback() const { return msInteractCallback != ""; }
+	/** Sends alState to the connected entities (HPL3 ChangeConnectionState). */
+	void SendConnectionStateChange(int alState){ ConnectionStateChange(alState); }
 	virtual eLuxFocusCrosshair GetFocusCrosshair(iPhysicsBody *apBody, const cVector3f &avPos)=0;
 
 	void SetCustomFocusCrossHair(eLuxFocusCrosshair aX){ mCustomFocusCrossHair = aX;}
@@ -175,6 +180,12 @@ public:
 	virtual iEntity3D* GetAttachEntity()=0;
 
 	virtual cMeshEntity* GetMeshEntity(){ return NULL; }
+
+	//////////////////
+	// HPL3 script object (SOMA entity types); NULL for plain entities. Owned.
+	void SetScriptComponent(cLuxEntityScript *apScript);
+	cLuxEntityScript* GetScriptComponent() const { return mpScriptComponent; }
+	void PostUpdateLogic(float afTimeStep);
 
 	void SetCallbackFunc(const tString& asFunc){ msCallbackFunc = asFunc;}
 	void SetConnectionStateChangeCallback(const tString& asFunc){ msConnectionStateChangeCallback = asFunc;}
@@ -191,6 +202,12 @@ public:
 	int GetConnectionNum(){ return (int)mvConnections.size();}
 	cLuxEntityConnection *GetConnection(int lIdx){ return mvConnections[lIdx];}
 	void AddConnection(const tString& asName, iLuxEntity *apEntity, bool abInvertStateSent, int alStatesUsed, const tString &asCallbackFunc);
+	/** HPL3 instance vars ConnectedEntity (comma list, '*' wildcards), ConnectedEntityInvertState
+	 * and ConnectedEntityStatesUsed. Read by the entity loaders. */
+	void LoadEntityConnectionVars(cResourceVarsObject *apInstanceVars);
+	/** Connects to the entities named by ConnectedEntity (retail iLuxEntity::SetupEntityConnection).
+	 * Call once every map entity exists. */
+	void SetupEntityConnection();
 
 	////////////////
 	// Debug
@@ -222,6 +239,10 @@ protected:
 	/////////////////
 	//Helper methods
 	void PreloadEntityModel(const tString &asFile);
+public:
+	/** Loads the mesh named by an .ent file (held by the mesh manager until destroyed). NULL on failure. */
+	static cMesh* LoadEntityModelMesh(const tString &asFile);
+protected:
 	bool CollidesWithPlayer();
 
 	tString msName;
@@ -236,6 +257,10 @@ protected:
 
 	tString msCallbackFunc;
 	tString msConnectionStateChangeCallback;
+
+	tStringVec mvConnectedEntityNames;
+	bool mbConnectedEntityInvertState = false;
+	int mlConnectedEntityStatesUsed = 0;
 
 	tString msInteractCallback;
 	bool mbInteractCallbackRemove;
@@ -254,6 +279,8 @@ protected:
 	bool mbDestroyMe;
 	
 	iLuxEntity_SaveData *mpSaveData;
+
+	cLuxEntityScript *mpScriptComponent;
 
 	std::vector<cMesh*> mvPreloadedMeshes;
 	std::vector<cLuxEntityConnection*> mvConnections;

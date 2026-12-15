@@ -74,6 +74,8 @@ cEntityWrapperTypeLightSpot::cEntityWrapperTypeLightSpot() : iEntityWrapperTypeL
 	AddLightFloat(eLightSpotFloat_FOV, "FOV", cMath::ToRad(60));
 	AddLightFloat(eLightSpotFloat_Aspect, "Aspect", 1);
 	AddLightFloat(eLightSpotFloat_NearClipPlane, "NearClipPlane", 0.1f);
+	// Retail SOMA only; 0 (Amnesia, never authored) keeps the smoothstep cone.
+	AddFloat(eLightSpotFloat_SpotFalloffPow, "SpotFalloffPow", 0.0f);
 	AddLightString(eLightSpotStr_FalloffMap, "SpotFalloffMap");
 }
 
@@ -155,6 +157,9 @@ bool cEntityWrapperLightSpot::SetProperty(int alPropID, const float& afX)
 	case eLightSpotFloat_NearClipPlane:
 		SetNearClipPlane(afX);
 		break;
+	case eLightSpotFloat_SpotFalloffPow:
+		SetSpotFalloffPow(afX);
+		break;
 	default:
 		return iEntityWrapperLight::SetProperty(alPropID, afX);
 	}
@@ -188,6 +193,9 @@ bool cEntityWrapperLightSpot::GetProperty(int alPropID, float& afX)
 		break;
 	case eLightSpotFloat_NearClipPlane:
 		afX = GetNearClipPlane();
+		break;
+	case eLightSpotFloat_SpotFalloffPow:
+		afX = GetSpotFalloffPow();
 		break;
 	default:
 		return iEntityWrapperLight::GetProperty(alPropID, afX);
@@ -233,6 +241,15 @@ void cEntityWrapperLightSpot::SetAspect(float afAngle)
 void cEntityWrapperLightSpot::SetRadius(float afX)
 {
 	iEntityWrapperLight::SetRadius(afX);
+}
+
+//---------------------------------------------------------------------------
+
+void cEntityWrapperLightSpot::SetSpotFalloffPow(float afX)
+{
+	mfSpotFalloffPow = std::max(afX, 0.0f);
+
+	((iLightSpot*)mpEngineEntity->GetEntity())->SetSpotFalloffPow(mfSpotFalloffPow);
 }
 
 //---------------------------------------------------------------------------

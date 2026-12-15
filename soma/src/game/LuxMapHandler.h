@@ -101,6 +101,7 @@ public:
 	void OnLeaveContainer(const tString& asNewContainer);
 
 	void ChangeMap(const tString& asMapName, const tString& asStartPos, const tString& asStartSound, const tString& asEndSound);
+	bool IsChangingMap() const { return mMapChangeData.mbActive; }
 
 	bool MapIsLoaded(){ return mpCurrentMap != NULL;}
 
@@ -121,7 +122,6 @@ public:
 	void PauseSoundsAndMusic();
 	void ResumeSoundsAndMusic();
 
-	iPostEffect *GetPostEffect_Bloom(){ return mpPostEffect_Bloom;}
 	iPostEffect *GetPostEffect_ImageTrail(){ return mpPostEffect_ImageTrail;}
 	iPostEffect *GetPostEffect_Sepia(){ return mpPostEffect_Sepia;}
 	iPostEffect *GetPostEffect_RadialBlur(){ return mpPostEffect_RadialBlur;}
@@ -177,7 +177,6 @@ private:
 
 	bool mbShowCommentary;
 
-	iPostEffect *mpPostEffect_Bloom;
 	iPostEffect *mpPostEffect_ToneMap;
 	iPostEffect *mpPostEffect_ImageTrail;
 	iPostEffect *mpPostEffect_Sepia;

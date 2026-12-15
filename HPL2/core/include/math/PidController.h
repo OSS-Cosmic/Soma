@@ -34,6 +34,10 @@ namespace hpl {
 		/////////////////////////////////////////
 		cPidController()
 		{
+			// Scripts (HPL3 cPidControllerf / cPidControllerVec3) default-construct
+			// and may call Output before SetErrorNum: keep the error buffer non-empty.
+			p = 0; i = 0; d = 0;
+			SetErrorNum(10);
 			Reset();
 		}
 		cPidController(float afP, float afI, float afD, int alErrorNum)

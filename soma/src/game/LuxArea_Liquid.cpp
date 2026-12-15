@@ -207,7 +207,7 @@ void cLuxArea_Liquid::DoBuoyancyOnBody(iPhysicsBody *apBody, float afSurfaceY, b
 
 	/////////////////////////
 	//Interaction check
-	if(gpBase->mpPlayer->GetCurrentStateData()->AllowBuoyancy(apBody)==false)
+	if(gpBase->mpPlayer->GetCurrentStateData() && gpBase->mpPlayer->GetCurrentStateData()->AllowBuoyancy(apBody)==false)
 	{
 		apBody->SetBuoyancyActive(false);
 		return;

@@ -119,7 +119,6 @@ namespace hpl {
 		mfFadeDuration =0;
 
 		mfBrightness = 1.0f;
-		mfFalloff = 1.0f;
 
 		///////////////////////////////
 		//Data init
@@ -487,9 +486,9 @@ namespace hpl {
 		const float fAnimated = ResolveLightLevelValue(authored.mfOnValue, authored.mfOffValue,
 														mState.mfLevel);
 		mResolved.mfIntensity = fAnimated;
+		// Retail model: intensity = R * Brightness, so the reach is the radius.
 		mResolved.mfReach = authored.mbReachFollowsIntensity
-			? DeriveLightReach(fAnimated, mResolved.mDiffuseColor.r,
-								mResolved.mDiffuseColor.g, mResolved.mDiffuseColor.b)
+			? (mfRetailBrightness > 0.0f ? fAnimated / mfRetailBrightness : 0.0f)
 			: authored.mfReach;
 
 		mbResolvedDirty = false;
@@ -506,6 +505,15 @@ namespace hpl {
 
 		//This is so that the render container is updated.
 		SetTransformUpdated();
+	}
+
+	//-----------------------------------------------------------------------
+
+	void iLight::SetRetailBrightness(float afX)
+	{
+		if(mfRetailBrightness == afX) return;
+		mfRetailBrightness = afX;
+		InvalidateResolved();
 	}
 
 	//-----------------------------------------------------------------------

@@ -1,3 +1,4 @@
+#include <cstdlib>
 // HPL3 script API registration driver.
 //
 // Order: types, enums, interfaces, constants, hand-written implementations,
@@ -23,6 +24,8 @@
 #include "system/LowLevelSystem.h"
 #include "impl/ScriptTString.h"
 
+#include "LuxEntity.h"
+
 using namespace hpl;
 
 namespace hpl3script {
@@ -40,7 +43,7 @@ void *DefaultRefResult(asIScriptEngine *engine, int typeId) {
   auto it = gStubRefResults.find(typeId);
   if (it != gStubRefResults.end()) return it->second;
   void *mem = nullptr;
-  asIObjectType *ot = engine->GetObjectTypeById(typeId);
+  asITypeInfo *ot = engine->GetTypeInfoById(typeId);
   if (ot && (ot->GetFlags() & asOBJ_VALUE)) {
     mem = engine->CreateScriptObject(ot);
   } else if (ot) {
@@ -75,7 +78,7 @@ void StubCall(asIScriptGeneric *g) {
     return;
   }
   if (typeId & asTYPEID_OBJHANDLE) {
-    asIObjectType *ot = engine->GetObjectTypeById(typeId);
+    asITypeInfo *ot = engine->GetTypeInfoById(typeId);
     // Engine object handles get a shared inert object so call chains on a
     // stubbed system keep running (its methods are stubs too); script types,
     // interfaces and arrays get null.
@@ -92,7 +95,7 @@ void StubCall(asIScriptGeneric *g) {
     return;
   }
   if (typeId & asTYPEID_MASK_OBJECT) {
-    asIObjectType *ot = engine->GetObjectTypeById(typeId);
+    asITypeInfo *ot = engine->GetTypeInfoById(typeId);
     if (ot && (ot->GetFlags() & asOBJ_VALUE)) {
       if (!ConstructDefaultValue(engine, typeId, g->GetAddressOfReturnLocation()))
         std::memset(g->GetAddressOfReturnLocation(), 0, ot->GetSize());
@@ -111,7 +114,7 @@ const TypeDecl *FindType(const char *name) {
   return nullptr;
 }
 const TypeDecl *TypeOfObject(asIScriptGeneric *g) {
-  asIObjectType *ot = g->GetFunction()->GetObjectType();
+  asITypeInfo *ot = g->GetFunction()->GetObjectType();
   return ot ? FindType(ot->GetName()) : nullptr;
 }
 void StructConstruct(asIScriptGeneric *g) {
@@ -140,7 +143,7 @@ void *NewRefStruct(const TypeDecl *t) {
   return mem;
 }
 void RefStructFactory(asIScriptGeneric *g) {
-  asIObjectType *ot = g->GetEngine()->GetObjectTypeById(g->GetFunction()->GetReturnTypeId());
+  asITypeInfo *ot = g->GetEngine()->GetTypeInfoById(g->GetFunction()->GetReturnTypeId());
   const TypeDecl *t = ot ? FindType(ot->GetName()) : nullptr;
   *static_cast<void **>(g->GetAddressOfReturnLocation()) = t ? NewRefStruct(t) : nullptr;
 }
@@ -170,6 +173,27 @@ void CastUp(asIScriptGeneric *g) {
 void CastDown(asIScriptGeneric *g) {
   void *obj = g->GetObject();
   g->SetReturnObject(obj == NullObject() ? obj : nullptr);
+}
+
+// Script entity types (iLuxEntity, cLuxProp, cLuxArea, cLuxCritter, cLuxAgent)
+// are all a raw iLuxEntity*: casts keep the pointer; downcasts check the type.
+bool IsEntityCast(const char *derived, const char *base) {
+  if (std::strcmp(base, "iLuxEntity") != 0) return false;
+  for (const char *t : {"cLuxProp", "cLuxArea", "cLuxCritter", "cLuxAgent"})
+    if (std::strcmp(derived, t) == 0) return true;
+  return false;
+}
+void CastUpEntity(asIScriptGeneric *g) { g->SetReturnObject(g->GetObject()); }
+template <eLuxEntityType Type> void CastDownEntity(asIScriptGeneric *g) {
+  void *obj = g->GetObject();
+  if (IsNullObject(obj)) { g->SetReturnObject(obj); return; }
+  iLuxEntity *e = static_cast<iLuxEntity *>(obj);
+  g->SetReturnObject(e && e->GetEntityType() == Type ? obj : nullptr);
+}
+asGENFUNC_t EntityDownCast(const char *derived) {
+  if (std::strcmp(derived, "cLuxProp") == 0) return &CastDownEntity<eLuxEntityType_Prop>;
+  if (std::strcmp(derived, "cLuxArea") == 0) return &CastDownEntity<eLuxEntityType_Area>;
+  return &CastDownEntity<eLuxEntityType_Enemy>; // critters / agents
 }
 
 // array<T> methods SOMA's scripts use beyond the add-on.
@@ -258,23 +282,31 @@ void RegisterAll(asIScriptEngine *engine) {
     RegInterfaceMethod(kInterfaceMethods[i].type, kInterfaceMethods[i].decl);
 
   // 5. Casts (native C++ ones first; generic pointer-preserving otherwise).
+  // AngelScript 2.31+ has no cast behaviours: an upcast is an opImplCast method
+  // on the derived type, a downcast an opCast method on the base type. The
+  // const forms keep casts working on const handles.
+  auto regCast = [](const char *derived, const char *base, asGENFUNC_t up, asGENFUNC_t down) {
+    std::string sUp = std::string(base) + "@ opImplCast()";
+    std::string sUpConst = std::string("const ") + base + "@ opImplCast() const";
+    std::string sDown = std::string(derived) + "@ opCast()";
+    std::string sDownConst = std::string("const ") + derived + "@ opCast() const";
+    RegMethod(derived, sUp.c_str(), up);
+    RegMethod(derived, sUpConst.c_str(), up);
+    RegMethod(base, sDown.c_str(), down);
+    RegMethod(base, sDownConst.c_str(), down);
+  };
   std::set<std::string> nativeCasts;
   for (size_t i = 0; i < kNativeCastCount; ++i) {
     const NativeCast &c = kNativeCasts[i];
     if (!c.ok) continue;
-    std::string up = std::string(c.base) + "@ f()";
-    std::string down = std::string(c.derived) + "@ f()";
-    RegBehave(c.derived, asBEHAVE_IMPLICIT_REF_CAST, up.c_str(), c.up);
-    RegBehave(c.base, asBEHAVE_REF_CAST, down.c_str(), c.down);
+    regCast(c.derived, c.base, c.up, c.down);
     nativeCasts.insert(std::string(c.derived) + ">" + c.base);
   }
   for (size_t i = 0; i < kCastCount; ++i) {
     const char *derived = kCasts[i].type, *base = kCasts[i].decl;
     if (nativeCasts.count(std::string(derived) + ">" + base)) continue;
-    std::string up = std::string(base) + "@ f()";
-    std::string down = std::string(derived) + "@ f()";
-    RegBehave(derived, asBEHAVE_IMPLICIT_REF_CAST, up.c_str(), &CastUp);
-    RegBehave(base, asBEHAVE_REF_CAST, down.c_str(), &CastDown);
+    if (IsEntityCast(derived, base)) regCast(derived, base, &CastUpEntity, EntityDownCast(derived));
+    else regCast(derived, base, &CastUp, &CastDown);
   }
   RegMethod("array<T>", "void insertBack(const T&in)", &ArrayInsertBack);
   RegMethod("array<T>", "void push_back(const T&in)", &ArrayPushBack);
@@ -297,15 +329,27 @@ void RegisterAll(asIScriptEngine *engine) {
     else RegFunc(b.decl, b.func);
   }
 
-  // 8. Stubs for the rest.
-  for (size_t i = 0; i < kMethodCount; ++i) RegMethod(kMethods[i].type, kMethods[i].decl, &StubCall);
-  for (size_t i = 0; i < kGlobalFunctionCount; ++i) RegFunc(kGlobalFunctions[i], &StubCall);
+  // 8. Stubs for the rest. HPL_LIST_STUBS logs each declaration that ends up a stub.
+  static const bool bListStubs = std::getenv("HPL_LIST_STUBS") != nullptr;
+  for (size_t i = 0; i < kMethodCount; ++i) {
+    asITypeInfo *ot = bListStubs ? engine->GetTypeInfoById(engine->GetTypeIdByDecl(kMethods[i].type)) : nullptr;
+    const bool bExisted = ot && ot->GetMethodByDecl(kMethods[i].decl);
+    RegMethod(kMethods[i].type, kMethods[i].decl, &StubCall);
+    if (bListStubs && !bExisted && ot && ot->GetMethodByDecl(kMethods[i].decl))
+      Log("[hpl3 script] stub: %s::%s\n", kMethods[i].type, kMethods[i].decl);
+  }
+  for (size_t i = 0; i < kGlobalFunctionCount; ++i) {
+    const bool bExisted = bListStubs && engine->GetGlobalFunctionByDecl(kGlobalFunctions[i]);
+    RegFunc(kGlobalFunctions[i], &StubCall);
+    if (bListStubs && !bExisted && engine->GetGlobalFunctionByDecl(kGlobalFunctions[i]))
+      Log("[hpl3 script] stub: %s\n", kGlobalFunctions[i]);
+  }
   for (size_t i = 0; i < kRefPropCount; ++i) {
     std::string type, name;
     bool readonly;
     if (!SplitProp(kRefProps[i].decl, type, name, readonly)) continue;
     const char *owner = kRefProps[i].type;
-    asIObjectType *ot = engine->GetObjectTypeById(engine->GetTypeIdByDecl(type.c_str()));
+    asITypeInfo *ot = engine->GetTypeInfoById(engine->GetTypeIdByDecl(type.c_str()));
     const bool isRefType = ot && (ot->GetFlags() & asOBJ_REF) && type.back() != '@';
     std::string t = isRefType ? type + "@" : type;
     std::string getter = t + " get_" + name + "() const";
@@ -322,7 +366,7 @@ void RegisterAll(asIScriptEngine *engine) {
 
 bool ConstructDefaultValue(asIScriptEngine *engine, int typeId, void *dst) {
   if (ConstructMathValue(engine, typeId, dst)) return true;
-  asIObjectType *ot = engine->GetObjectTypeById(typeId);
+  asITypeInfo *ot = engine->GetTypeInfoById(typeId);
   if (!ot) return false;
   const TypeDecl *t = FindType(ot->GetName());
   if (!t || t->kind != TypeKind::Struct) return false;
@@ -339,6 +383,23 @@ int RegisterHpl3ScriptApi(asIScriptEngine *engine) {
 void LogStubSummary() {
   std::lock_guard<std::mutex> lock(gStubMutex);
   Log("[hpl3 script] %d distinct unimplemented functions called\n", (int)gStubCalls.size());
+}
+
+std::string ScriptCallerInfo() {
+  asIScriptContext *ctx = asGetActiveContext();
+  if (!ctx) return "";
+  const char *section = nullptr;
+  int line = ctx->GetLineNumber(0, nullptr, &section);
+  asIScriptFunction *f = ctx->GetFunction(0);
+  std::string s = section ? section : "?";
+  s += ":" + std::to_string(line);
+  if (f) s += std::string(" ") + f->GetDeclaration(true, true);
+  return s;
+}
+
+void *NewScriptRefStruct(const char *asTypeName) {
+  const TypeDecl *t = FindType(asTypeName);
+  return t && t->kind == TypeKind::RefStruct ? NewRefStruct(t) : nullptr;
 }
 
 } // namespace hpl3script

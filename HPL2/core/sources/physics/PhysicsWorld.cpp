@@ -19,6 +19,8 @@
 
 #include "physics/PhysicsWorld.h"
 
+#include <cstdlib>
+
 #include "physics/CollideShape.h"
 #include "physics/PhysicsBody.h"
 #include "physics/PhysicsMaterial.h"

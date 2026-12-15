@@ -1,4 +1,7 @@
+#include <cstdlib>
 #include "LuxScriptObject.h"
+#include "LuxMap.h"
+#include "LuxMapHandler.h"
 
 #include "impl/SqScript.h"
 #include <angelscript.h>
@@ -42,8 +45,15 @@ struct cLuxScriptObject::cCall
 		int lRet = mpCtx->Execute();
 		if(lRet == asEXECUTION_EXCEPTION)
 		{
-			Error("Script exception in '%s' (%s): %s\n", mpFunc->GetDeclaration(), msModule.c_str(),
-				  mpCtx->GetExceptionString() ? mpCtx->GetExceptionString() : "");
+			asIScriptFunction *pExFunc = mpCtx->GetExceptionFunction();
+			const char *pSection = NULL;
+			int lLine = mpCtx->GetExceptionLineNumber(NULL, &pSection);
+			// GetDeclaration returns a shared buffer: copy each before formatting.
+			const tString sFunc = mpFunc->GetDeclaration();
+			const tString sExFunc = pExFunc ? pExFunc->GetDeclaration() : "?";
+			Error("Script exception in '%s' (%s): %s [at '%s' %s:%d]\n", sFunc.c_str(), msModule.c_str(),
+				  mpCtx->GetExceptionString() ? mpCtx->GetExceptionString() : "",
+				  sExFunc.c_str(), pSection ? pSection : "?", lLine);
 			return false;
 		}
 		return lRet == asEXECUTION_FINISHED;
@@ -70,7 +80,7 @@ cLuxScriptObject::~cLuxScriptObject()
 //-----------------------------------------------------------------------
 
 bool cLuxScriptObject::Load(const tString& asObjName, const tString& asFile, const tString& asClass,
-							const tString& asBaseType, void *apNative)
+							const tString& asBaseType, void *apNative, bool abSharedModule)
 {
 	Unload();
 
@@ -91,15 +101,23 @@ bool cLuxScriptObject::Load(const tString& asObjName, const tString& asFile, con
 		mpScriptHandle = {};
 		return false;
 	}
-	if(mpScript->CreateScriptObject(asClass)==false)
+	if(abSharedModule)
+	{
+		// One compiled module per file, one instance per host (entities).
+		mpObject = mpScript->CreateExtraScriptObject(asClass);
+	}
+	else if(mpScript->CreateScriptObject(asClass))
+	{
+		mpObject = mpScript->GetScriptObject();
+		mpObject->AddRef();
+	}
+	if(mpObject==NULL)
 	{
 		Error("Could not create script class '%s' in '%s'\n", asClass.c_str(), asFile.c_str());
 		mpScript = NULL;
 		mpScriptHandle = {};
 		return false;
 	}
-	mpObject = mpScript->GetScriptObject();
-	mpObject->AddRef();
 
 	if(msObjName != "") gmapScriptObjects[msObjName] = this;
 
@@ -289,6 +307,32 @@ bool cLuxScriptObject::CallBoolIntVector3(const char *asDecl, int alX, const cVe
 	return call.mpCtx->GetReturnByte() != 0;
 }
 
+bool cLuxScriptObject::CallArgs(const char *asDecl, const cArg *apArgs, int alNum,
+								bool *apRetBool, int *apRetInt, float *apRetFloat)
+{
+	asIScriptFunction *pFunc = GetMethod(asDecl);
+	if(pFunc==NULL) return false;
+	cCall call(this, pFunc);
+	if(call.mbReady==false) return false;
+	for(int i=0; i<alNum; ++i)
+	{
+		const cArg &a = apArgs[i];
+		switch(a.mKind)
+		{
+		case cArg::Int:		call.mpCtx->SetArgDWord(i, (asDWORD)a.l); break;
+		case cArg::Float:	call.mpCtx->SetArgFloat(i, a.f); break;
+		case cArg::Bool:	call.mpCtx->SetArgByte(i, a.b ? 1 : 0); break;
+		case cArg::Object:	call.mpCtx->SetArgObject(i, a.p); break;
+		case cArg::QWord:	call.mpCtx->SetArgQWord(i, (asQWORD)a.q); break;
+		}
+	}
+	if(call.Execute()==false) return false;
+	if(apRetBool)	*apRetBool = call.mpCtx->GetReturnByte() != 0;
+	if(apRetInt)	*apRetInt = (int)call.mpCtx->GetReturnDWord();
+	if(apRetFloat)	*apRetFloat = call.mpCtx->GetReturnFloat();
+	return true;
+}
+
 float cLuxScriptObject::CallFloatGuiFont(const char *asDecl, void *apSet, void *apFont, float afX, float afDefault)
 {
 	asIScriptFunction *pFunc = GetMethod(asDecl);
@@ -315,6 +359,11 @@ bool cLuxScriptObject::RunGlobalFunc(const tString& asObjName, const tString& as
 	cLuxScriptObject *pObj = Find(asObjName);
 	if(pObj==NULL)
 	{
+		// HPL3 map scripts are script objects named after the map.
+		cLuxMap *pMap = gpBase->mpMapHandler ? gpBase->mpMapHandler->GetCurrentMap() : NULL;
+		if(pMap && pMap->GetName()==asObjName && pMap->RunScriptMethodVoidNested("void " + asFunc + "()"))
+			return true;
+
 		Warning("cScript_RunGlobalFunc: no script object '%s' (func '%s')\n", asObjName.c_str(), asFunc.c_str());
 		return false;
 	}

@@ -53,6 +53,13 @@ cLuxPlayerHands::cLuxPlayerHands(cLuxPlayer *apPlayer) : iLuxPlayerHelper(apPlay
 
 	mpHandsMesh = NULL;
 
+	// Reset() is skipped for helpers in script mode, yet saving and the entity
+	// loader still read this state: start it valid.
+	mpCurrentHandObject = NULL;
+	mpHandsEntity = NULL;
+	mHandState = eLuxHandsState_Disabled;
+	mfHandObjectAlpha = 0;
+	ResetHandObjectVars();
 }
 
 cLuxPlayerHands::~cLuxPlayerHands()

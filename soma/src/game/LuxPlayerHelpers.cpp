@@ -1810,7 +1810,7 @@ void cLuxPlayerLantern::SetActive(bool abX, bool abUseEffects, bool abCheckForOi
 
 	/////////////////
 	// Check so allowed
-	if(abCheckIfAllowed && mpPlayer->GetCurrentStateData()->AllowLantern()==false)
+	if(abCheckIfAllowed && mpPlayer->GetCurrentStateData() && mpPlayer->GetCurrentStateData()->AllowLantern()==false)
 	{
 		return;
 	}
@@ -2810,17 +2810,14 @@ void cLuxPlayerLightLevel::Update(float afTimeStep)
 		if(bStandard && pGraphics && pGraphics->standardProbeSensor)
 		{
 			std::vector<iLight*> vSkipLights;
-			vSkipLights.push_back(mpPlayer->GetHelperInDarkness()->GetAmbientLight());
 			bStandardProbe = UpdateFromProbe(vTestPos, lTestPos, vSkipLights);
 			mbUsingProbe = bStandardProbe;
 		}
 		if(bStandard && !bStandardProbe)
 		{
-			// The darkness ambient light follows the camera and brightens BECAUSE
-			// the player is in the dark. The lantern is a gameplay bonus, so neither
-			// light may contribute to the environmental CPU reading.
+			// The lantern is a gameplay bonus, so it may not contribute to the
+			// environmental CPU reading.
 			std::vector<iLight*> vSkipLights;
-			vSkipLights.push_back(mpPlayer->GetHelperInDarkness()->GetAmbientLight());
 			if(mpPlayer->GetHelperLantern()->GetLight())
 				vSkipLights.push_back(mpPlayer->GetHelperLantern()->GetLight());
 
@@ -2835,12 +2832,7 @@ void cLuxPlayerLightLevel::Update(float afTimeStep)
 		}
 		else if(!bStandard)
 		{
-			//Get lights to skip.
-			//The darkness ambient light follows the camera and brightens BECAUSE the
-			//player is in the dark, so sensing it would cancel the darkness that
-			//switched it on.
 			std::vector<iLight*> vSkipLights;
-			vSkipLights.push_back(mpPlayer->GetHelperInDarkness()->GetAmbientLight());
 
 			////////////////////////////////
 			//Read physical lighting; no result retains the last environmental level.
@@ -2914,21 +2906,6 @@ cLuxPlayerInDarkness::cLuxPlayerInDarkness(cLuxPlayer *apPlayer) : iLuxPlayerHel
 
 	mfMinDarknessLightLevel = gpBase->mpGameCfg->GetFloat("Player_Darkness","MinLightLevel",0);
 	
-	mfAmbientLightMinLightLevel = gpBase->mpGameCfg->GetFloat("Player_Darkness","AmbientLightMinLightLevel",0);
-	mfAmbientLightRadius = gpBase->mpGameCfg->GetFloat("Player_Darkness","AmbientLightRadius",0);
-	mfAmbientLightIntensity = gpBase->mpGameCfg->GetFloat("Player_Darkness","AmbientLightIntensity",0);
-	//Straight multiplier on the solved ray-traced intensity (the Standard
-	//backend never reads it). 1 means "the glow reaches the radiance floor
-	//exactly at AmbientLightRadius", which reads too dim as night vision; the
-	//reach window still fades it to zero there at any multiplier, so raising it
-	//brightens the glow without moving where it culls. Retail game.cfg has no
-	//such key, so the tuned value ships as this default; a cfg value overrides.
-	const float kDefaultAmbientLightIntensityMul = 3.0f;
-	mfAmbientLightIntensityMul = gpBase->mpGameCfg->GetFloat("Player_Darkness","AmbientLightIntensityMul",
-		kDefaultAmbientLightIntensityMul);
-	mfAmbientLightFadeInTime = gpBase->mpGameCfg->GetFloat("Player_Darkness","AmbientLightFadeInTime",0);
-	mfAmbientLightFadeOutTime = gpBase->mpGameCfg->GetFloat("Player_Darkness","AmbientLightFadeOutTime",0);
-	mAmbientLightColor = gpBase->mpGameCfg->GetColor("Player_Darkness","AmbientLightColor",cColor(0));
 
 	msLoopSoundFile  = gpBase->mpGameCfg->GetString("Player_Darkness", "LoopSoundFile","");
 	mfLoopSoundVolume = gpBase->mpGameCfg->GetFloat("Player_Darkness", "LoopSoundVolume",0);
@@ -2954,9 +2931,6 @@ void cLuxPlayerInDarkness::Reset()
 {
 	mbActive = true;
 
-	mpAmbientLight =NULL;
-
-	mbAmbientLightIsOn = false;
 	mbInDarkness = false;
 
 	mpLoopSound = NULL;
@@ -2978,41 +2952,6 @@ void cLuxPlayerInDarkness::Update(float afTimeStep)
 	// Get light level
     float fExtLightLevel = mpPlayer->GetHelperLightLevel()->GetExtendedLightLevel();
 	float fNormalLightLevel = mpPlayer->GetHelperLightLevel()->GetNormalLightLevel();
-
-	///////////////////////
-	// Update ambient light position.
-	cVector3f vCamPos = mpPlayer->GetCamera()->GetPosition();
-	mpAmbientLight->SetPosition(vCamPos - cVector3f(0,0.3f,0));
-
-
-	////////////////////////////
-	//Turn off ambient light
-	if(fNormalLightLevel > mfAmbientLightMinLightLevel)
-	{
-		if(mbAmbientLightIsOn)
-		{
-			mbAmbientLightIsOn = false;
-			mpAmbientLight->FadeTo(cColor(0.0f, 0.0f),mpAmbientLight->GetAnimatedValue(),mfAmbientLightFadeOutTime);
-		}
-	}
-	////////////////////////////
-	//Turn on ambient light
-	else
-	{
-		if(mbAmbientLightIsOn==false)
-		{
-			mbAmbientLightIsOn = true;
-
-			////////////////////////
-			// HARDMODE
-			if (gpBase->mbHardMode)
-				mpAmbientLight->FadeTo(mAmbientLightColor*mfAmbientLightIntensity * 0.75f , mpAmbientLight->GetAnimatedValue(), mfAmbientLightFadeInTime * 2.5f);
-			else
-				mpAmbientLight->FadeTo(mAmbientLightColor*mfAmbientLightIntensity, mpAmbientLight->GetAnimatedValue(), mfAmbientLightFadeInTime);
-
-		}
-
-	}
 
 	///////////////////////
 	// Light
@@ -3086,7 +3025,6 @@ void cLuxPlayerInDarkness::Update(float afTimeStep)
 //-----------------------------------------------------------------------
 void cLuxPlayerInDarkness::OnMapEnter(cLuxMap *apMap)
 {
-	mbAmbientLightIsOn = false;
 	mbInDarkness = false;
 }
 
@@ -3099,33 +3037,10 @@ void cLuxPlayerInDarkness::OnMapLeave(cLuxMap *apMap)
 
 void cLuxPlayerInDarkness::CreateWorldEntities(cLuxMap *apMap)
 {
-	cWorld *pWorld = apMap->GetWorld();
-
-	float fReach = mfAmbientLightRadius;
-
-	/////////////////////
-	// HARDMODE
-	if(gpBase->mbHardMode)
-		fReach = mfAmbientLightRadius*0.5f;
-
-	//AmbientLightRadius is an authored DISTANCE: the legacy light's radius and
-	//the ray-traced light's reach. On that backend the intensity is solved from it so
-	//the inverse-square falloff reaches the cull floor exactly at that distance.
-	//The colour passed is the lit one - the light starts black and fades in, and
-	//a black colour has no brightness to solve against.
-	mpAmbientLight = static_cast<iLightPoint*>(pWorld->CreateCodePointLight("PlayerDarknessAmbient", "", false,
-		fReach, mAmbientLightColor*mfAmbientLightIntensity, mfAmbientLightIntensityMul));
-	mpAmbientLight->SetDiffuseColor(cColor(0.0f, 0.0f));
-
-
-	mpAmbientLight->SetCastShadows(false);
-	mpAmbientLight->SetIsSaved(false);
 }
 
 void cLuxPlayerInDarkness::DestroyWorldEntities(cLuxMap *apMap)
 {
-	if(mpAmbientLight) apMap->GetWorld()->DestroyLight(mpAmbientLight);
-	mpAmbientLight = NULL;
 }
 
 //-----------------------------------------------------------------------
@@ -3144,12 +3059,6 @@ void cLuxPlayerInDarkness::SetActive(bool abX)
 
 	if (abX == false)
 	{
-		if(mbAmbientLightIsOn)
-		{
-			mbAmbientLightIsOn = false;
-			mpAmbientLight->FadeTo(cColor(0.0f, 0.0f),mpAmbientLight->GetAnimatedValue(),mfAmbientLightFadeOutTime);
-		}
-        
 		mfLoopSoundCount = 0;
 		mbInDarkness = false;
 		mfSanityLossMul = 0;

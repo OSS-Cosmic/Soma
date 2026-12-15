@@ -53,7 +53,7 @@ project(name)
         "ThreadSDL.cpp", "MutexSDL.cpp", "VertexBuffer.cpp",
     }
     for _, p in ipairs(impl_patterns) do table.insert(patterns, IMPL .. p) end
-    local script_addons = { "scripthelper.cpp", "scriptstring.cpp", "scriptstring_utils.cpp", "scriptbuilder.cpp", "ScriptTString.cpp", "ScriptRegistrar.cpp", "ScriptMathTypes.cpp" }
+    local script_addons = { "scripthelper.cpp", "scriptbuilder.cpp", "ScriptTString.cpp", "ScriptRegistrar.cpp", "ScriptMathTypes.cpp" }
     for _, p in ipairs(script_addons) do table.insert(patterns, IMPL .. p) end
     table.insert(patterns, CORE .. "/sources/platform/sdl2/*.cpp")
     local file_list = glob(patterns)

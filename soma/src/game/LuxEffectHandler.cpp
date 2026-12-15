@@ -707,6 +707,7 @@ void cLuxEffect_Fade::FadeOut(float afTime)
 
 void cLuxEffect_Fade::SetDirectAlpha(float afX)
 {
+	Log("TEMP_BLACK_TRACE: Fade SetDirectAlpha(%g)\n", afX); // TEMP_BLACK_TRACE
 	if(afX<=0)	SetActive(false);
 	else		SetActive(true);
 
@@ -734,6 +735,7 @@ void cLuxEffect_Fade::Update(float afTimeStep)
 		if(mfAlpha <0)
 		{
 			mfAlpha =0;
+			Log("TEMP_BLACK_TRACE: Fade cleared\n"); // TEMP_BLACK_TRACE
 			SetActive(false);
 		}
 	}
@@ -743,6 +745,7 @@ void cLuxEffect_Fade::Update(float afTimeStep)
 		if(mfAlpha >1)
 		{
 			mfAlpha =1;
+			Log("TEMP_BLACK_TRACE: Fade reached full black\n"); // TEMP_BLACK_TRACE
 		}
 	}
 }

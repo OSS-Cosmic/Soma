@@ -529,7 +529,7 @@ namespace hpl {
 		}
 	}
 
-	void cGuiSet::Render(cFrustum *apFrustum, cViewport *apViewport)
+	void cGuiSet::Render(cFrustum *apFrustum, cViewport *apViewport, const GuiRenderTarget *apTarget)
 	{
 		if(m_setRenderObjects.empty()) {
 			return;
@@ -640,16 +640,18 @@ namespace hpl {
 		Image* pTexture = pGfx->mvTextures[0];
 		cGuiClipRegion *pClipRegion = it->mpClipRegion;
 
+		const uint32_t lTargetWidth = apTarget ? apTarget->mlWidth : mpGraphics->swapchain->width;
+		const uint32_t lTargetHeight = apTarget ? apTarget->mlHeight : mpGraphics->swapchain->height;
 		RIViewport viewport = {};
 		viewport.x = 0.0f;
-		viewport.y = (float)mpGraphics->swapchain->height;
-		viewport.width = (float)mpGraphics->swapchain->width;
-		viewport.height = -(float)mpGraphics->swapchain->height;
+		viewport.y = (float)lTargetHeight;
+		viewport.width = (float)lTargetWidth;
+		viewport.height = -(float)lTargetHeight;
 		viewport.depthMin = 0.0f;
 		viewport.depthMax = 1.0f;
 		RIRect scissor = {};
-		scissor.width = mpGraphics->swapchain->width;
-		scissor.height = mpGraphics->swapchain->height;
+		scissor.width = lTargetWidth;
+		scissor.height = lTargetHeight;
 		mpGraphics->primary.cmds[0].setViewport(&mpGraphics->device, viewport);
 		mpGraphics->primary.cmds[0].setScissor(&mpGraphics->device, scissor);
 
@@ -731,7 +733,7 @@ namespace hpl {
 			// (menus) and viewport-less renders: the pipeline's depth format must
 			// be UNDEFINED to match the attachment-less instance.
 			const bool bRenderPassHasDepth =
-				apViewport != nullptr &&
+				apTarget == nullptr && apViewport != nullptr &&
 				apViewport->GetDepthViewForExtent(
 					mpGraphics->swapchain->width,
 					mpGraphics->swapchain->height) != nullptr;
@@ -757,13 +759,10 @@ namespace hpl {
 			pipelineDesc.raster.depthBiasEnable = false;
 			pipelineDesc.raster.lineWidth = 1.0f;
 
-			// Invariant: GUI sets are only ever rendered into the swapchain
-			// (Scene.cpp Render3DGui/RenderScreenGui, LuxHelpFuncs DrawSetToScreen).
-			// The attachment format here keys on Interface<cGraphics>::Get()->swapchain.format;
-			// if you ever render a GUI into a non-swapchain target, this needs to
-			// take the actual attachment's format instead.
+			// The swapchain, or an offscreen screen texture (apTarget's format).
 			pipelineDesc.renderTarget.colorCount = 1;
-			pipelineDesc.renderTarget.colorFormats[0] = (RI_Format_e)mpGraphics->swapchain->format;
+			pipelineDesc.renderTarget.colorFormats[0] =
+				apTarget ? (RI_Format_e)apTarget->mFormat : (RI_Format_e)mpGraphics->swapchain->format;
 			pipelineDesc.renderTarget.depthFormat =
 				bRenderPassHasDepth ? cGraphics::DepthFormat : RI_FORMAT_UNKNOWN;
 
@@ -778,7 +777,9 @@ namespace hpl {
 			pipelineDesc.blend[0].blendEnable = true;
 			pipelineDesc.blend[0].colorOp = RI_BLEND_OP_ADD;
 			pipelineDesc.blend[0].alphaOp = RI_BLEND_OP_ADD;
-			pipelineDesc.blend[0].writeMask = RI_COLOR_WRITE_RGBA;
+			// Screen textures keep the clear alpha: retail's screen shader treats
+			// them as opaque (alpha = max(alpha, 1)).
+			pipelineDesc.blend[0].writeMask = apTarget ? RI_COLOR_WRITE_RGB : RI_COLOR_WRITE_RGBA;
 
 			switch(materialType)
 			{

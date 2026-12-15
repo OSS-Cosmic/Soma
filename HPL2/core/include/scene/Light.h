@@ -234,13 +234,28 @@ namespace hpl {
 		// The authored colour, moved by any colour fade.
 		const cColor& GetDiffuseColor() const { return Resolved().mDiffuseColor; }
 
-		// AMFP light tuning. Brightness scales the rgb light colour; Falloff
-		// is the attenuation exponent (AMFP curve: pow(1 - d/r, Falloff*0.8)).
-		// Both default to 1 and are only loaded by the AMFP build.
+		// AMFP light tuning. Brightness scales the rgb light colour; defaults to 1
+		// and is only loaded by the AMFP build.
 		float GetBrightness() { return mfBrightness; }
 		void SetBrightness(float afBrightness) { mfBrightness = afBrightness; }
-		float GetFalloff() { return mfFalloff; }
-		void SetFalloff(float afFalloff) { mfFalloff = afFalloff; }
+
+		// Point/spot lights render with the retail SOMA (HPL3) model
+		// (deferred_light_frag): radiance C * Brightness * pow(1 - d/R, 2 * FalloffPow),
+		// zero at R. A light whose reach follows its intensity (promoted from the
+		// retail Radius) carries intensity = R * RetailBrightness, so its reach is
+		// intensity / RetailBrightness and radius fades move R.
+		float GetFalloffPow() const { return mfFalloffPow; }
+		void SetFalloffPow(float afX) { mfFalloffPow = afX > 0.0f ? afX : 0.0f; }
+		float GetRetailBrightness() const { return mfRetailBrightness; }
+
+		// Retail SOMA light mask (LightMaskBox + ConnectedLightMaskID): a world
+		// axis-aligned box; the light reaches only shading points inside it.
+		void SetMask(const cVector3f& avCenter, const cVector3f& avSize) { mvMaskCenter = avCenter; mvMaskSize = avSize; mbHasMask = true; }
+		void ClearMask() { mbHasMask = false; }
+		bool HasMask() const { return mbHasMask; }
+		const cVector3f& GetMaskCenter() const { return mvMaskCenter; }
+		const cVector3f& GetMaskSize() const { return mvMaskSize; }
+		void SetRetailBrightness(float afX);
 		// Diffuse colour with brightness applied to rgb.
 		cColor GetColor() const;
 		void SetDiffuseColor(cColor aColor);
@@ -357,7 +372,11 @@ namespace hpl {
 		float mfFadeDuration;
 
 		float mfBrightness;
-		float mfFalloff;
+		float mfFalloffPow = 1.0f;
+		float mfRetailBrightness = 1.0f;
+		bool mbHasMask = false;
+		cVector3f mvMaskCenter = cVector3f(0.0f);
+		cVector3f mvMaskSize = cVector3f(0.0f);
 
 		///////////////////////////
 		//Flicker

@@ -38,6 +38,13 @@ bool IsNullObject(const void *p);
 
 namespace detail {
 
+// What a wrapper writes for its return value. CheckReturn compares it with the
+// script declaration once per function and logs a mismatch: a C++ return that
+// does not match (a reference for a by-value decl, a larger value type) leaves
+// the script's return slot unbuilt or writes past it.
+enum class RetKind { Void, Reference, Handle, Primitive, Value };
+void CheckReturn(asIScriptGeneric *g, RetKind kind, size_t size, const char *cppType);
+
 template <class T> struct Arg {
   static T get(asIScriptGeneric *g, asUINT i) {
     using U = std::remove_cv_t<std::remove_reference_t<T>>;
@@ -50,14 +57,28 @@ template <class T> struct Arg {
     } else if constexpr (std::is_arithmetic_v<U> || std::is_enum_v<U>) {
       return *static_cast<U *>(g->GetAddressOfArg(i));
     } else {
-      // Object by value: the script stack holds a pointer to it.
-      return *static_cast<U *>(*static_cast<void **>(g->GetAddressOfArg(i)));
+      // Object by value: asCGeneric::GetAddressOfArg already dereferences the
+      // stack slot and returns the object's address.
+      return *static_cast<U *>(g->GetAddressOfArg(i));
     }
   }
 };
 
+template <class R> constexpr RetKind KindOf() {
+  if constexpr (std::is_void_v<R>) return RetKind::Void;
+  else if constexpr (std::is_reference_v<R>) return RetKind::Reference;
+  else if constexpr (std::is_pointer_v<R>) return RetKind::Handle;
+  else if constexpr (std::is_arithmetic_v<R> || std::is_enum_v<R>) return RetKind::Primitive;
+  else return RetKind::Value;
+}
+template <class R> constexpr size_t SizeOf() {
+  if constexpr (std::is_void_v<R>) return 0;
+  else return sizeof(std::remove_reference_t<R>);
+}
+
 template <class R> struct Ret {
   template <class F> static void set(asIScriptGeneric *g, F &&f) {
+    CheckReturn(g, KindOf<R>(), SizeOf<R>(), __PRETTY_FUNCTION__);
     if constexpr (std::is_void_v<R>) {
       f();
     } else if constexpr (std::is_reference_v<R>) {
@@ -94,6 +115,32 @@ void CallImpl(asIScriptGeneric *g, std::index_sequence<I...>, std::tuple<A...> *
   });
 }
 
+// Return value for a method called on the inert object: the call is skipped
+// and the script gets a default instead.
+void NullHandleReturn(asIScriptGeneric *g);
+template <class R> void NullReturn(asIScriptGeneric *g) {
+  if constexpr (std::is_void_v<R>) {
+  } else if constexpr (std::is_reference_v<R>) {
+    using V = std::remove_cv_t<std::remove_reference_t<R>>;
+    if constexpr (std::is_default_constructible_v<V> && !std::is_abstract_v<V>) {
+      // A real default object: zeroed bytes are not a valid tString etc.
+      static thread_local V v{};
+      if constexpr (std::is_move_assignable_v<V>) v = V{};
+      g->SetReturnAddress((void *)&v);
+    } else {
+      g->SetReturnAddress(NullObject());
+    }
+  } else if constexpr (std::is_pointer_v<R>) {
+    NullHandleReturn(g);
+  } else if constexpr (std::is_arithmetic_v<R> || std::is_enum_v<R>) {
+    std::memset(g->GetAddressOfReturnLocation(), 0, sizeof(asQWORD));
+  } else if constexpr (std::is_default_constructible_v<R>) {
+    new (g->GetAddressOfReturnLocation()) R();
+  } else {
+    std::memset(g->GetAddressOfReturnLocation(), 0, sizeof(R));
+  }
+}
+
 } // namespace detail
 
 // Global function wrapper.
@@ -107,8 +154,15 @@ template <auto F> void Gen(asIScriptGeneric *g) {
 template <auto F> void GenObj(asIScriptGeneric *g) {
   using T = detail::Traits<decltype(F)>;
   static_assert(T::N >= 1, "GenObj needs the object as first parameter");
+  void *self = g->GetObject();
+  // Stubbed engine handles hand out the shared inert object. Never run real
+  // C++ on it: members past its size would land in unrelated heap memory.
+  if (IsNullObject(self)) {
+    detail::NullReturn<typename T::Ret>(g);
+    return;
+  }
   detail::CallImpl<F, 1, typename T::Ret>(g, std::make_index_sequence<T::N - 1>{},
-                                          (typename T::Args *)nullptr, g->GetObject());
+                                          (typename T::Args *)nullptr, self);
 }
 
 // Registration helpers. AngelScript marks the engine unusable after any
@@ -123,6 +177,8 @@ bool RegEnum(const char *name);
 bool RegEnumValue(const char *type, const char *name, int value);
 bool RegFunc(const char *decl, asGENFUNC_t f);
 bool RegMethod(const char *type, const char *decl, asGENFUNC_t f);
+/** Registers array<T> (scriptarray add-on) plus the length() method SOMA's scripts use. */
+void RegisterArrayType(asIScriptEngine *engine);
 bool RegBehave(const char *type, asEBehaviours b, const char *decl, asGENFUNC_t f);
 bool RegProp(const char *type, const char *decl, int offset);
 bool RegGlobalProp(const char *decl, void *p);

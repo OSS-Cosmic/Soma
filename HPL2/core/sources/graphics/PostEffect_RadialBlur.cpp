@@ -32,10 +32,12 @@
 namespace hpl {
 
 namespace {
+// Mirrors RadialBlurPC in posteffect_radial_blur.frag.slang (HPL3 shader).
 struct RadialBlurPushConstants {
   float size;
   float blurStartDist;
-  float screenDim[2];
+  float alpha;
+  float pad;
 };
 } // namespace
 
@@ -117,8 +119,7 @@ void cPostEffect_RadialBlur::RenderEffect(const PostEffectRenderCtx &ctx) {
   RadialBlurPushConstants pc{};
   pc.size = mParams.mfSize;
   pc.blurStartDist = mParams.mfBlurStartDist;
-  pc.screenDim[0] = static_cast<float>(ctx.width);
-  pc.screenDim[1] = static_cast<float>(ctx.height);
+  pc.alpha = mParams.mfAlpha;
   ctx.cmd->vk_d3d12_setPushConstants(
       &mpGraphics->device, mpRadialBlurType->m_program, 0, sizeof(pc), &pc);
 

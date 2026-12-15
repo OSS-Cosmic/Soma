@@ -21,6 +21,8 @@ import Decal.DecalSurface;       // decalResolveSpecular
 import RC.RcCommon;
 import RC.RcSample;
 [vk::binding(58,2)] Texture2DArray<float4> gRcVisibility;
+// Denoised indirect diffuse (RcFilter.cs.slang rcIndirect*), layer 0 rgb.
+[vk::binding(73,2)] Texture2DArray<float4> gRcIndirect;
 #endif
 [vk::binding(12,2)] Texture2D<float> standardAmbientOcclusionInput;
 // Type="Decal" mesh accumulators: multiply (cleared white), add (cleared black).
@@ -243,7 +245,7 @@ float4 standardLightPixel(V v)
 
 #if defined(STANDARD_RC)
     // Screen-space AO supplies contact occlusion below the cascade cell size.
-    float3 indirect = rcIndirect(surface.position,brdf.N) * surfaceAo;
+    float3 indirect = gRcIndirect.Load(int4(pixel, 0, 0)).rgb * surfaceAo;
     // Diffuse and specular visibility are separate ratios: an occluded light's
     // highlight must not survive on other lights' diffuse visibility.
     float3 visibility = float3(1), specularVisibility = float3(1);

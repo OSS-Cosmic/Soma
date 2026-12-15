@@ -131,6 +131,18 @@ namespace hpl {
 		}
 	}
 
+	void cToneMappingState::FadeExposure(float afExposure, float afTime)
+	{
+		mMap.mfExposure = afExposure;
+		if(mlActiveArea < 0 && mbSnap==false) StartFade(afExposure, mfToWhiteCut, afTime);
+	}
+
+	void cToneMappingState::FadeWhiteCut(float afWhiteCut, float afTime)
+	{
+		mMap.mfWhiteCut = afWhiteCut;
+		if(mlActiveArea < 0 && mbSnap==false) StartFade(mfToExposure, afWhiteCut, afTime);
+	}
+
 	cToneMapFrame cToneMappingState::GetFrame() const
 	{
 		cToneMapFrame frame;

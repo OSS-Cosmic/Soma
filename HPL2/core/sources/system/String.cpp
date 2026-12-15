@@ -53,6 +53,11 @@ namespace hpl {
 		tWString wsTemp;
 
 		size_t needed = mbstowcs(NULL,&asString[0],0);
+		if(needed == (size_t)-1)
+		{
+			// Not valid in the current locale: widen byte by byte.
+			return tWString(asString.begin(), asString.end());
+		}
 		wsTemp.resize(needed);
 		mbstowcs(&wsTemp[0],&asString[0],needed);
 

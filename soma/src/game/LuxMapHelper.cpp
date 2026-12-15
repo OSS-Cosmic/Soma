@@ -1,3 +1,4 @@
+#include <cstdlib>
 /*
  * Copyright © 2009-2020 Frictional Games
  * 
@@ -538,7 +539,6 @@ float cLuxMapHelper::GetLightLevelAtPos(const cVector3f& avPos, std::vector<iLig
 	
 	float fLightLevel =0;
 
-	iLight *pPlayerAmbLight = gpBase->mpPlayer->GetHelperInDarkness()->GetAmbientLight();
 	
 	////////////////////////////
 	//Get lights from world (the renderable tree this used to walk was only an
@@ -582,7 +582,6 @@ float cLuxMapHelper::GetLightLevelAtPos(const cVector3f& avPos, std::vector<iLig
 	{
 		iLight *pLight = *it;
 
-		if(pLight == pPlayerAmbLight) continue;
 		
 		///////////////////////////
 		//Check if the light is on the skip list

@@ -1,0 +1,109 @@
+// Declarations missing from SOMA's hps_api.hps dump, in the same format.
+// Read by scripts/gen_hpl3_script_api.py after the dump. Sources: the
+// declaration strings in the retail binary (they carry no class or prefix,
+// so the owner comes from how the scripts call them).
+
+class iLuxUsersHandler
+{
+	bool ChangeCurrentUser();
+	int GetChangeUserStatus();
+	tString GetCurrentUser();
+	int GetResetUserReason();
+	bool IsCurrentUser();
+	bool IsFirstUserObtained();
+	void ObtainFirstUser();
+}
+
+class iLuxHeroStatsHandler
+{
+	int GetHeroStatAmount(int alID);
+	tString GetHeroStatDescription(int alID);
+	tString GetHeroStatName(int alID);
+	void IncreaseHeroStatAmount(int alID, int alAmount);
+	void SetHeroStatAmount(int alID, int alAmount);
+}
+
+class iLuxRichPresenceHandler
+{
+	int GetCurrentRichPresence();
+	tString GetRichPresenceDescription(int alID);
+	tString GetRichPresenceName(int alID);
+	void SetCurrentRichPresence(int alID);
+}
+
+class cMeshEntity
+{
+	cBoundingVolume@ GetBoundingVolume();
+}
+
+class iPhysicsBody
+{
+	cBoundingVolume@ GetBoundingVolume();
+}
+
+	iLuxUsersHandler@ cLux_GetUsersHandler();
+	iLuxHeroStatsHandler@ cLux_GetHeroStatsHandler();
+	iLuxRichPresenceHandler@ cLux_GetRichPresenceHandler();
+
+class iLuxRichPresenceHandler
+{
+	void CreateRichPresence(int alID, const tString&in asName);
+}
+
+class iLuxHeroStatsHandler
+{
+	void CreateHeroStat(int alID, const tString&in asName);
+}
+
+class cLuxGuiSet
+{
+	cGuiGfxElement@ GetImage(const tString&in asFile);
+}
+
+class cLuxProp
+{
+	void SetFocusTerminal(bool abX);
+}
+
+	tWString cString_GetDecodedString(const tString&in asStr);
+
+class iLuxRichPresenceHandler
+{
+	void RegisterRichPresences();
+}
+
+class iLuxHeroStatsHandler
+{
+	void RegisterHeroStats();
+}
+
+class cLuxGuiSet
+{
+	cGuiSkinFont@ GetFont(const tString&in asFile);
+	void AddCallback(const tString&in asWidget, eGuiMessage aMessage, const tString&in asFunction);
+	void CreatePopUp(const tWString&in asLabel, const tWString&in asText, const tWString&in asButton1, const tWString&in asButton2, const tString&in asCallback);
+	void CreateTextViewer(const tWString&in asTextName, const tString&in asTextCat, const tString&in asTextEntry, const tString&in asCallback, bool abFirstNoteView);
+	void Exit();
+	bool HasFocus();
+	void DropFocus();
+}
+
+interface iScrHeroStatsHandler_Interface
+{
+}
+
+interface iScrRichPresenceHandler_Interface
+{
+}
+
+// Retail cImGuiGfx/cImGuiFont keep their file name in a member the dump
+// omits (SetFile/GetFile); the bindings store it here.
+class cImGuiGfx
+{
+	tString msFile;
+}
+
+class cImGuiFont
+{
+	tString msFile;
+}

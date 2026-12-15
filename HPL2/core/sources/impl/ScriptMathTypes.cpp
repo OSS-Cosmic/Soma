@@ -587,7 +587,7 @@ void RegisterStringExtras() {
 }
 
 bool ConstructMathValue(asIScriptEngine *engine, int typeId, void *dst) {
-  asIObjectType *ot = engine->GetObjectTypeById(typeId);
+  asITypeInfo *ot = engine->GetTypeInfoById(typeId);
   if (!ot) return false;
   const char *n = ot->GetName();
   struct Entry { const char *name; void (*fn)(void *); };

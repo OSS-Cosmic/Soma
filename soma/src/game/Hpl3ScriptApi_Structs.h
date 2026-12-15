@@ -5,6 +5,7 @@
 #include "math/MathTypes.h"
 #include "graphics/Color.h"
 #include "gui/ImGuiTypes.h"
+#include "math/PidController.h"
 #include <string>
 
 namespace hpl3script {
@@ -29,11 +30,7 @@ struct S_cLuxEntityMessageData {
   hpl3script::tID mID{};
   std::string msX{};
 };
-struct S_cPidControllerf {
-  float p{};
-  float i{};
-  float d{};
-};
+using S_cPidControllerf = hpl::cPidControllerf;
 struct S_cScriptStringSet {
 };
 struct S_cLinearOscillation {
@@ -106,11 +103,7 @@ struct S_cLightDirectional_ShadowSlice {
 struct S_cGamepadInputData {
 };
 using S_cImGuiFrameData = hpl::cImGuiFrameData;
-struct S_cPidControllerVec3 {
-  float p{};
-  float i{};
-  float d{};
-};
+using S_cPidControllerVec3 = hpl::cPidControllerVec3;
 struct S_cLuxClosestEntityData {
   float mfDistance{};
   void* mpBody{nullptr};

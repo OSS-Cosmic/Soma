@@ -22,6 +22,7 @@
 
 #include "EntityWrapper.h"
 #include "EngineEntity.h"
+#include "scene/LightParameters.h"
 
 namespace tinyxml2 { class XMLElement; }
 
@@ -120,6 +121,8 @@ enum eLightFloat
 	eLightFloat_FlickerOffFadeMinLength,
 	eLightFloat_FlickerOffFadeMaxLength,
 	eLightFloat_FlickerOffIntensity,          // ray-traced lights only
+	eLightFloat_Brightness,                   // legacy lights only (retail Brightness)
+	eLightFloat_FalloffPow,                   // legacy lights only (retail FalloffPow)
 
 	eLightFloat_LastEnum,
 };
@@ -227,6 +230,10 @@ public:
 		else
 		{
 			AddFloat(eLightFloat_FlickerOffRadius, "FlickerOffRadius");
+			// Retail photometry the game applies (EngineFileLoading): intensity =
+			// Radius * Brightness, attenuation exponent FalloffPow.
+			AddFloat(eLightFloat_Brightness, "Brightness", 1.0f);
+			AddFloat(eLightFloat_FalloffPow, "FalloffPow", 1.0f);
 			if(aSchema==eLightSchema_Dual)
 				AddReduxOnlyFloat(eLightFloat_FlickerOffIntensity, "FlickerOffIntensity");
 		}
@@ -329,6 +336,8 @@ public:
 	// What the ray-traced backend would use: the override when authored,
 	// otherwise the promoted retail value.
 	float GetEffectiveIntensity();
+	// Retail Radius / FlickerOffRadius promoted with Brightness, as the game loads it.
+	hpl::cRayTracedLightParameters PromotedLegacy();
 	float GetEffectiveReach();
 	float GetEffectiveSourceRadius();
 	float GetEffectiveFlickerOffValue();
@@ -395,6 +404,8 @@ public:
 	float GetFlickerOffMinLength() { return mfFlickerOffMinLength; }
 	float GetFlickerOffMaxLength() { return mfFlickerOffMaxLength; }
 	float GetFlickerOffRadius() { return mfFlickerOffRadius; }
+	float GetBrightness() { return mfBrightness; }
+	float GetFalloffPow() { return mfFalloffPow; }
 	float GetFlickerOffIntensity() { return mfFlickerOffIntensity; }
 	// What the light switches to when flickering off: the radius of a legacy
 	// light, the intensity of a ray-traced one.
@@ -426,6 +437,8 @@ public:
 	void SetFlickerOffSound(const tString& asStr);
 	void SetFlickerOffPS(const tString& asStr);
 	void SetFlickerOffRadius(float afX);
+	void SetBrightness(float afX);
+	void SetFalloffPow(float afX);
 	void SetFlickerOffIntensity(float afX);
 	void SetFlickerOffColor(const cColor& aCol);
 
@@ -508,6 +521,8 @@ protected:
 	tString msFlickerOffPS;
 	float mfFlickerOffRadius;
 	float mfFlickerOffIntensity;
+	float mfBrightness;
+	float mfFalloffPow;
 	cColor mcolFlickerOffColor;
 
 	bool mbFlickerFade;

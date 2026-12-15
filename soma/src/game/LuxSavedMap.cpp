@@ -162,6 +162,12 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
         if(pEntity->IsSaved() && pEntity->GetDestroyMe()==false)
 		{
 			iLuxEntity_SaveData *pSaveData = pEntity->CreateSaveData();
+			if(pSaveData==NULL)
+			{
+				// Entity types without save data yet (script-only entities in HPL3).
+				Warning("Entity '%s' (type %d) has no save data; not saved\n", pEntity->GetName().c_str(), (int)pEntity->GetEntityType());
+				continue;
+			}
 			pEntity->SaveToSaveData(pSaveData);
 			
 			mlstEntities.Add(pSaveData);

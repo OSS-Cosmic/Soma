@@ -253,11 +253,19 @@ void cLuxLoadScreenHandler::DrawMenuScreen()
 
 	//////////////////////
 	//Load Image
-	cGuiGfxElement *pImage = mpGui->CreateGfxTexture("menu_loading_screen.jpg", eGuiMaterial_Alpha, eTextureType_Rect);
+	// SOMA: game.cfg General/SplashScreen (retail cLuxLoadHandler draws it
+	// full screen while booting). Amnesia: menu_loading_screen.jpg, centered.
+	tString sSplash = gpBase->mpGameCfg ? gpBase->mpGameCfg->GetString("General", "SplashScreen", "") : "";
+	cGuiGfxElement *pImage = mpGui->CreateGfxTexture(sSplash.empty() ? "menu_loading_screen.jpg" : sSplash,
+													 eGuiMaterial_Alpha, eTextureType_Rect);
 
 	//////////////////////
 	//Draw Image
-	if(pImage)
+	if(pImage && sSplash.empty()==false)
+	{
+		pSet->DrawGfx(pImage, cVector3f(-gpBase->mvHudVirtualOffset.x, -gpBase->mvHudVirtualOffset.y, 0), gpBase->mvHudVirtualSize);
+	}
+	else if(pImage)
 	{
 		cVector2f vImageSize = pImage->GetImageSize();
 		pSet->DrawGfx(pImage, cVector3f(400,300,0)- cVector3f(vImageSize.x/2.0f, vImageSize.y/2.0f, 0));

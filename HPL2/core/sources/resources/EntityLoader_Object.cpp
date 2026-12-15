@@ -191,10 +191,23 @@ namespace hpl {
 		/////////////////////////////
 		//Get pin direction and pivot and transform according to entity
 		cVector3f vPivot = GetAttributeVector3f(apJointElem, "WorldPos") * avScale;
-		cVector3f vPinDir = GetAttributeVector3f(apJointElem, "PinDir");
+		cVector3f vPinDir;
+		if(apJointElem->Attribute("PinDir"))
+		{
+			vPinDir = GetAttributeVector3f(apJointElem, "PinDir");
+		}
+		else
+		{
+			// HPL3 (SOMA) joints store a Rotation instead of PinDir: the pin is the
+			// rotated local Y axis (matches retail CreateJoint).
+			cMatrixf mtxRot = cMath::MatrixRotate(GetAttributeVector3f(apJointElem, "Rotation"), eEulerRotationOrder_XYZ);
+			vPinDir = cVector3f(mtxRot.m[0][1], mtxRot.m[1][1], mtxRot.m[2][1]);
+		}
 
 		vPivot = cMath::MatrixMul(a_mtxTransform, vPivot);
 		vPinDir = cMath::MatrixMul3x3(a_mtxTransform, vPinDir);
+		if(vPinDir.Length() > 0.0001f)
+			vPinDir.Normalize();
 		
 		/////////////////////////////
 		//Name and type

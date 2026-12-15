@@ -19,6 +19,8 @@
 
 #include "LuxProp.h"
 
+#include <algorithm>
+
 #include "graphics/DebugDraw.h"
 
 #include "LuxMap.h"
@@ -90,7 +92,8 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 	pProp->mfHealth = GetVarFloat("Health", 100);
 	pProp->mlToughness = GetVarInt("Toughness", 0);
 
-	pProp->mfMaxFocusDistance = GetVarFloat("MaxFocusDistance", 0);
+	// SOMA (HPL3) .ent files name it MaxInteractDistance; Amnesia used MaxFocusDistance.
+	pProp->mfMaxFocusDistance = GetVarFloat("MaxInteractDistance", GetVarFloat("MaxFocusDistance", 0));
 	pProp->msMainBodyName = GetVarString("MainPhysicsBody", "");
 	
 	pProp->mbDissolveOnDestruction = GetVarBool("DissolveOnDestruction", false);
@@ -144,6 +147,8 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 
 	//If focus distance is still 0 or below, set it as default.
 	if(pProp->mfMaxFocusDistance<=0) pProp->mfMaxFocusDistance = mfDefaultMaxFocusDistance;
+	//SOMA's game config has no Amnesia *_DefaultMaxFocusDist keys: use the HPL3 entity default.
+	if(pProp->mfMaxFocusDistance<=0) pProp->mfMaxFocusDistance = 2.0f;
 
 	pProp->SetupAfterLoad(apWorld);
 
@@ -176,6 +181,38 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 
 		pProp->SetStaticPhysics(apInstanceVars->GetVarBool("StaticPhysics", false));
 
+		// HPL3 collide groups ("-player -agent", "+General", ...). Only the player
+		// group is supported: "-player" keeps the bodies from colliding with the
+		// player's character body (e.g. a bed the player lies in, which has its
+		// own invisible collider instead).
+		{
+			tStringVec vGroups;
+			cString::GetStringVec(apInstanceVars->GetVarString("CollideGroup", ""), vGroups, NULL);
+			for(const tString &sGroup : vGroups)
+			{
+				if(cString::ToLowerCase(sGroup) != "-player") continue;
+				for(size_t i=0; i<pProp->mvBodies.size(); ++i) pProp->mvBodies[i]->SetCollideCharacter(false);
+			}
+		}
+
+		// Map lights this prop drives (retail cLuxPropLoader::AfterLoad). Type is
+		// "Add" or "Mul", case-insensitive.
+		const auto ToType = [](const tString &asType)
+		{
+			return cString::ToLowerCase(asType) == "mul" ? eLuxLampLightConnectionType_Mul
+														 : eLuxLampLightConnectionType_Add;
+		};
+		pProp->msConnectionLight = apInstanceVars->GetVarString("ConnectedLight", "");
+		pProp->mfConnectionLightAmount = apInstanceVars->GetVarFloat("ConnectionLightAmount", 1);
+		pProp->mbConnectionLightUseOnColor = apInstanceVars->GetVarBool("ConnectionLightUseOnColor", true);
+		pProp->mbConnectionLightUseSpec = apInstanceVars->GetVarBool("ConnectionLightUseSpec", false);
+		pProp->mConnectionLightType = ToType(apInstanceVars->GetVarString("ConnectionLightType", "Add"));
+		pProp->msExtraConnectionLight = apInstanceVars->GetVarString("ExtraConnectedLight", "");
+		pProp->mfExtraConnectionLightAmount = apInstanceVars->GetVarFloat("ExtraConnectionLightAmount", 1);
+		pProp->mbExtraConnectionLightUseOnColor = apInstanceVars->GetVarBool("ExtraConnectionLightUseOnColor", true);
+		pProp->mbExtraConnectionLightUseSpec = apInstanceVars->GetVarBool("ExtraConnectionLightUseSpec", false);
+		pProp->mExtraConnectionLightType = ToType(apInstanceVars->GetVarString("ExtraConnectionLightType", "Add"));
+		pProp->LoadEntityConnectionVars(apInstanceVars);
 
 		LoadInstanceVariables(pProp, apInstanceVars);
 	}
@@ -238,6 +275,9 @@ iLuxProp::iLuxProp(const tString &asName, int alID, cLuxMap *apMap, eLuxPropType
 
 iLuxProp::~iLuxProp()
 {
+	for(cLuxLampLightConnection *pConnection : mvLightConnections)
+		pConnection->RemoveLamp(this);
+
 	cWorld *pWorld = mpWorld;
 	iPhysicsWorld *pPhysicsWorld = pWorld->GetPhysicsWorld();
 
@@ -397,6 +437,11 @@ void iLuxProp::OnUpdate(float afTimeStep)
 		mvInteractConnections[i]->Update(afTimeStep);
 		mvInteractConnections[i]->UpdateProp(afTimeStep);
 	}
+
+	//////////////////////
+	// Map lights driven by this prop (lights exist once the map has loaded)
+	if(mbLightConnectionSetup == false)
+		SetupLightConnections();
 
 	//////////////////////
 	// Specific update
@@ -2033,3 +2078,75 @@ void iLuxProp::SetupSaveData(iLuxEntity_SaveData *apSaveData)
 
 //-----------------------------------------------------------------------
 
+//////////////////////////////////////////////////////////////////////////
+// MAP LIGHT CONNECTIONS
+//////////////////////////////////////////////////////////////////////////
+
+//-----------------------------------------------------------------------
+
+namespace {
+	// '*' matches any run of characters (retail cString::CheckWildcardStrings).
+	bool MatchLightWildcard(const char *apName, const char *apPattern)
+	{
+		if(*apPattern == 0) return *apName == 0;
+		if(*apPattern == '*')
+		{
+			for(const char *pName = apName; ; ++pName)
+			{
+				if(MatchLightWildcard(pName, apPattern + 1)) return true;
+				if(*pName == 0) return false;
+			}
+		}
+		return *apName == *apPattern && MatchLightWildcard(apName + 1, apPattern + 1);
+	}
+}
+
+//-----------------------------------------------------------------------
+
+// Retail cLuxProp::SetupLampLightConnection (0xa66690): connect every unparented
+// map light whose name matches any entry of the list.
+void iLuxProp::ConnectLights(const tString &asNames, float afAmount, bool abUseOnColor, bool abUseSpec,
+							 eLuxLampLightConnectionType aType)
+{
+	if(asNames == "" || mpWorld == NULL || mpMap == NULL) return;
+
+	tString sSeparators = " ,";
+	tStringVec vPatterns;
+	cString::GetStringVec(asNames, vPatterns, &sSeparators);
+
+	bool bFound = false;
+	cLightListIterator lightIt = mpWorld->GetLightIterator();
+	while(lightIt.HasNext())
+	{
+		iLight *pLight = lightIt.Next();
+		if(pLight->GetEntityParent() != NULL) continue; // a light of some entity
+
+		for(const tString &sPattern : vPatterns)
+		{
+			if(MatchLightWildcard(pLight->GetName().c_str(), sPattern.c_str()) == false) continue;
+
+			cLuxLampLightConnection *pConnection =
+				mpMap->AddLampLightConnection(this, pLight, afAmount, abUseOnColor, abUseSpec, (int)aType);
+			if(std::find(mvLightConnections.begin(), mvLightConnections.end(), pConnection) == mvLightConnections.end())
+				mvLightConnections.push_back(pConnection);
+			bFound = true;
+			break;
+		}
+	}
+
+	if(bFound == false)
+		Error("Light '%s' that is connected to prop '%s' does not exist!\n", asNames.c_str(), msName.c_str());
+}
+
+//-----------------------------------------------------------------------
+
+void iLuxProp::SetupLightConnections()
+{
+	ConnectLights(msConnectionLight, mfConnectionLightAmount, mbConnectionLightUseOnColor,
+				  mbConnectionLightUseSpec, mConnectionLightType);
+	ConnectLights(msExtraConnectionLight, mfExtraConnectionLightAmount, mbExtraConnectionLightUseOnColor,
+				  mbExtraConnectionLightUseSpec, mExtraConnectionLightType);
+	mbLightConnectionSetup = true;
+}
+
+//-----------------------------------------------------------------------

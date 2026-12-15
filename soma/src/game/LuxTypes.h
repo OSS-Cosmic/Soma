@@ -142,6 +142,7 @@ enum eLuxPropType
 	eLuxPropType_EmotionStone,
 	eLuxPropType_NPC,
 	eLuxPropType_MultiSlider,
+	eLuxPropType_Script,
 		
 	eLuxPropType_LastEnum
 };

@@ -88,6 +88,8 @@ cLuxPlayer::cLuxPlayer() : iLuxUpdateable("LuxPlayer"), iLuxCollideCallbackConta
 	if(mfDefaultFOVDegrees <= 0) mfDefaultFOVDegrees = gpBase->mpGameCfg->GetFloat("Player","FOV", 0); // SOMA game.cfg
 	if(mfDefaultFOVDegrees <= 0) mfDefaultFOVDegrees = 70.0f;
 	mfFOV = cMath::ToRad(mfDefaultFOVDegrees);
+	mfUserFOV = mfFOV;
+	mbFOVFading = false;
 	mfFOVMul = 1.0f; // Reset() sets it again, but LoadUserConfig() may run first
 
 	mpCamera->SetFOV(mfFOV);
@@ -528,7 +530,9 @@ const float cLuxPlayer::kfMaxFOVDegrees = 100.0f;
 void cLuxPlayer::SetFOVDegrees(float afDegrees)
 {
 	afDegrees = cMath::Clamp(afDegrees, kfMinFOVDegrees, kfMaxFOVDegrees);
-	mfFOV = cMath::ToRad(afDegrees);
+	mfUserFOV = cMath::ToRad(afDegrees);
+	if(mbFOVFading) return; // a script FOV fade owns the camera FOV
+	mfFOV = mfUserFOV;
 
 	// Keep the current multiplier (zoom effects, flashbacks, ...)
 	if(mpCamera) mpCamera->SetFOV(mfFOV * mfFOVMul);
@@ -536,7 +540,7 @@ void cLuxPlayer::SetFOVDegrees(float afDegrees)
 
 float cLuxPlayer::GetFOVDegrees()
 {
-	return cMath::ToDeg(mfFOV);
+	return cMath::ToDeg(mfUserFOV);
 }
 
 //-----------------------------------------------------------------------
@@ -786,7 +790,8 @@ void cLuxPlayer::LowerSanity(float afAmount, bool abUseEffect)
 //-----------------------------------------------------------------------
 
 void cLuxPlayer::Move(eCharDir aDir, float afMul)
-{	
+{
+	if(mbScriptMode) return; // legacy states only exist outside script mode	
 	if (mbFreeCameraActive)
 	{
 		if (aDir == eCharDir_Forward)
@@ -815,6 +820,7 @@ void cLuxPlayer::Move(eCharDir aDir, float afMul)
 
 void cLuxPlayer::AddYaw(float afAmount)
 {
+	if(mbScriptMode) return; // legacy states only exist outside script mode
 	if (mbFreeCameraActive)
 	{
 		mpCamera->AddYaw(mpCamDirEffects->AddAndGetYawAdd(afAmount * 2.0f));
@@ -836,6 +842,7 @@ void cLuxPlayer::AddYaw(float afAmount)
 
 void cLuxPlayer::AddPitch(float afAmount)
 {
+	if(mbScriptMode) return; // legacy states only exist outside script mode
 	if (mbFreeCameraActive)
 	{
 		mpCamera->AddPitch(mpCamDirEffects->AddAndGetPitchAdd(afAmount * 2.0f));
@@ -869,6 +876,7 @@ void cLuxPlayer::AddLean(float afAdd)
 
 void cLuxPlayer::Scroll(float afAmount)
 {
+	if(mbScriptMode) return; // legacy states only exist outside script mode
 	mvStates[mState]->OnScroll(afAmount);
 }
 
@@ -877,6 +885,7 @@ void cLuxPlayer::Scroll(float afAmount)
 
 void cLuxPlayer::DoAction(eLuxPlayerAction aAction, bool abPressed)
 {
+	if(mbScriptMode) return; // legacy states only exist outside script mode
 	if(mvStates[mState]->OnDoAction(aAction, abPressed))
 	{
 		if(aAction== eLuxPlayerAction_Lantern && abPressed)
@@ -892,6 +901,7 @@ void cLuxPlayer::DoAction(eLuxPlayerAction aAction, bool abPressed)
 
 void cLuxPlayer::Run(bool abPressed)
 {
+	if(mbScriptMode) return; // legacy states only exist outside script mode
 	mbPressingRun = abPressed;
 	if(mvStates[mState]->OnRun(abPressed))
 	{
@@ -901,6 +911,7 @@ void cLuxPlayer::Run(bool abPressed)
 
 void cLuxPlayer::Jump(bool abPressed)
 {
+	if(mbScriptMode) return; // legacy states only exist outside script mode
 	if(abPressed && (mbJumpDisabled || mpInsanityCollapse->IsActive()) ) return;
 
 	mbPressingJump = abPressed;
@@ -912,6 +923,7 @@ void cLuxPlayer::Jump(bool abPressed)
 
 void cLuxPlayer::Crouch(bool abPressed)
 {
+	if(mbScriptMode) return; // legacy states only exist outside script mode
 	if(abPressed && (mbCrouchDisabled || mpInsanityCollapse->IsActive()) ) return;
 
 	if(mvStates[mState]->OnCrouch(abPressed))
@@ -924,6 +936,7 @@ void cLuxPlayer::Crouch(bool abPressed)
 
 void cLuxPlayer::ChangeState(eLuxPlayerState aState)
 {
+	if(mbScriptMode) return; // legacy states only exist outside script mode
 	if(mState == aState) return;
 
 	mvStates[mState]->OnLeaveState(aState);
@@ -1288,7 +1301,7 @@ void cLuxPlayer::DrawHud(float afFrameTime)
 	// Cross hair
 	if(CanDrawCrossHair())
 	{
-        cGuiGfxElement *pCrossGfx = mvStates[mState]->GetCrosshair();
+        cGuiGfxElement *pCrossGfx = GetCurrentStateData() ? GetCurrentStateData()->GetCrosshair() : NULL;
 		if(pCrossGfx)
 		{
 			cVector2f vGfxSize = pCrossGfx->GetImageSize();
@@ -1328,6 +1341,8 @@ void cLuxPlayer::DrawHud(float afFrameTime)
 
 void cLuxPlayer::RunHelperMessage(eUpdateableMessage aMessage, float afX)
 {
+	// Script mode never resets the legacy helpers; they must stay idle.
+	if(mbScriptMode) return;
 	for(size_t i=0; i<mvHelpers.size(); ++i)
 	{
 		iLuxPlayerHelper *pHelper = mvHelpers[i];

@@ -1,4 +1,5 @@
-// ALTERED SOURCE VERSION of the AngelScript 2.28.1 scriptstdstring add-on:
+// ALTERED SOURCE VERSION of the AngelScript scriptstdstring add-on (string
+// factory from 2.38.0, the rest from 2.28.1):
 // registers std::string under SOMA's (HPL3) type name `tString` instead of
 // `string`. The engine's script functions use `tString` (Amnesia-era
 // declarations written with `string` are rewritten by
@@ -10,115 +11,65 @@
 #include <stdio.h>	// sprintf()
 #include <stdlib.h> // strtod()
 #include <locale.h> // setlocale()
-#include <map>      // std::map
+#include <unordered_map> // std::unordered_map
 
 using namespace std;
 
 BEGIN_AS_NAMESPACE
 
-#if AS_USE_STRINGPOOL == 1
+// String constants: AngelScript 2.32+ asks an asIStringFactory for each literal
+// and releases it when the owning module is discarded.
+typedef unordered_map<string, int> map_t;
 
-// By keeping the literal strings in a pool the application
-// performance is improved as there are less string copies created.
-
-// The string pool will be kept as user data in the engine. We'll
-// need a specific type to identify the string pool user data.
-// We just define a number here that we assume nobody else is using for
-// object type user data. The add-ons have reserved the numbers 1000
-// through 1999 for this purpose, so we should be fine.
-const asPWORD STRING_POOL = 1001;
-
-// This global static variable is placed here rather than locally within the
-// StringFactory, due to memory leak detectors that don't see the deallocation
-// of global variables. By placing the variable globally it will be initialized
-// before the memory leak detector starts, thus it won't report the missing
-// deallocation. An example of this the Marmalade leak detector initialized with
-// IwGxInit() and finished with IwGxTerminate().
-static const string emptyString;
-
-static const string &StringFactory(asUINT length, const char *s)
+class CTStringFactory : public asIStringFactory
 {
-	// Each engine instance has its own string pool
-	asIScriptContext *ctx = asGetActiveContext();
-	if( ctx == 0 )
+public:
+	const void *GetStringConstant(const char *data, asUINT length)
 	{
-		// The string factory can only be called from a script
-		assert( ctx );
-		return emptyString;
-	}
-	asIScriptEngine *engine = ctx->GetEngine();
-
-	// TODO: runtime optimize: Use unordered_map if C++11 is supported, i.e. MSVC10+, gcc 4.?+
-	map<const char *, string> *pool = reinterpret_cast< map<const char *, string>* >(engine->GetUserData(STRING_POOL));
-
-	if( !pool )
-	{
-		// The string pool hasn't been created yet, so we'll create it now
+		// The factory can be used from several threads: use AngelScript's lock.
 		asAcquireExclusiveLock();
-
-		// Make sure the string pool wasn't created while we were waiting for the lock
-		pool = reinterpret_cast< map<const char *, string>* >(engine->GetUserData(STRING_POOL));
-		if( !pool )
-		{
-			#if defined(__S3E__)
-			pool = new map<const char *, string>;
-			#else
-			pool = new (nothrow) map<const char *, string>;
-			#endif
-			if( pool == 0 )
-			{
-				ctx->SetException("Out of memory");
-				asReleaseExclusiveLock();
-				return emptyString;
-			}
-			engine->SetUserData(pool, STRING_POOL);
-		}
-
+		string str(data, length);
+		map_t::iterator it = stringCache.find(str);
+		if( it != stringCache.end() )
+			it->second++;
+		else
+			it = stringCache.insert(map_t::value_type(str, 1)).first;
 		asReleaseExclusiveLock();
+		return reinterpret_cast<const void*>(&it->first);
 	}
 
-	// We can't let other threads modify the pool while we query it
-	asAcquireSharedLock();
-
-	// First check if a string object hasn't been created already
-	map<const char *, string>::iterator it;
-	it = pool->find(s);
-	if( it != pool->end() )
+	int ReleaseStringConstant(const void *str)
 	{
-		asReleaseSharedLock();
-		return it->second;
+		if( str == 0 ) return asERROR;
+		int ret = asSUCCESS;
+		asAcquireExclusiveLock();
+		map_t::iterator it = stringCache.find(*reinterpret_cast<const string*>(str));
+		if( it == stringCache.end() )
+			ret = asERROR;
+		else if( --it->second == 0 )
+			stringCache.erase(it);
+		asReleaseExclusiveLock();
+		return ret;
 	}
 
-	asReleaseSharedLock();
-
-	// Acquire an exclusive lock so we can add the new string to the pool
-	asAcquireExclusiveLock();
-
-	// Make sure the string wasn't created while we were waiting for the exclusive lock
-	it = pool->find(s);
-	if( it == pool->end() )
+	int GetRawStringData(const void *str, char *data, asUINT *length) const
 	{
-		// Create a new string object
-		it = pool->insert(map<const char *, string>::value_type(s, string(s, length))).first;
+		if( str == 0 ) return asERROR;
+		const string *s = reinterpret_cast<const string*>(str);
+		if( length ) *length = (asUINT)s->length();
+		if( data ) memcpy(data, s->c_str(), s->length());
+		return asSUCCESS;
 	}
 
-	asReleaseExclusiveLock();
-	return it->second;
-}
+	map_t stringCache;
+};
 
-static void CleanupEngineStringPool(asIScriptEngine *engine)
+static CTStringFactory *GetTStringFactory()
 {
-	map<const char *, string> *pool = reinterpret_cast< map<const char *, string>* >(engine->GetUserData(STRING_POOL));
-	if( pool )
-		delete pool;
+	// Never deleted: modules can release constants during static destruction.
+	static CTStringFactory *pFactory = new CTStringFactory();
+	return pFactory;
 }
-
-#else
-static string StringFactory(asUINT length, const char *s)
-{
-	return string(s, length);
-}
-#endif
 
 static void ConstructString(string *thisPointer)
 {
@@ -541,16 +492,7 @@ void RegisterScriptTString_Native(asIScriptEngine *engine)
 	// Register the string type
 	r = engine->RegisterObjectType("tString", sizeof(string), asOBJ_VALUE | asOBJ_APP_CLASS_CDAK); assert( r >= 0 );
 
-#if AS_USE_STRINGPOOL == 1
-	// Register the string factory
-	r = engine->RegisterStringFactory("const tString &", asFUNCTION(StringFactory), asCALL_CDECL); assert( r >= 0 );
-
-	// Register the cleanup callback for the string pool
-	engine->SetEngineUserDataCleanupCallback(CleanupEngineStringPool, STRING_POOL);
-#else
-	// Register the string factory
-	r = engine->RegisterStringFactory("tString", asFUNCTION(StringFactory), asCALL_CDECL); assert( r >= 0 );
-#endif
+	r = engine->RegisterStringFactory("tString", GetTStringFactory()); assert( r >= 0 );
 
 	// Register the object operator overloads
 	r = engine->RegisterObjectBehaviour("tString", asBEHAVE_CONSTRUCT,  "void f()",                    asFUNCTION(ConstructString), asCALL_CDECL_OBJLAST); assert( r >= 0 );
@@ -632,26 +574,6 @@ void RegisterScriptTString_Native(asIScriptEngine *engine)
 	// trim/trimLeft/trimRight
 	// multiply/times/opMul/opMul_r - takes the string and multiplies it n times, e.g. "-".multiply(5) returns "-----"
 }
-
-#if AS_USE_STRINGPOOL == 1
-static void StringFactoryGeneric(asIScriptGeneric *gen)
-{
-  asUINT length = gen->GetArgDWord(0);
-  const char *s = (const char*)gen->GetArgAddress(1);
-
-  // Return a reference to a string
-  gen->SetReturnAddress(const_cast<string*>(&StringFactory(length, s)));
-}
-#else
-static void StringFactoryGeneric(asIScriptGeneric *gen)
-{
-  asUINT length = gen->GetArgDWord(0);
-  const char *s = (const char*)gen->GetArgAddress(1);
-
-  // Return a string value
-  new (gen->GetAddressOfReturnLocation()) string(StringFactory(length, s));
-}
-#endif
 
 static void ConstructStringGeneric(asIScriptGeneric * gen)
 {
@@ -976,16 +898,7 @@ void RegisterScriptTString_Generic(asIScriptEngine *engine)
 	// Register the string type
 	r = engine->RegisterObjectType("tString", sizeof(string), asOBJ_VALUE | asOBJ_APP_CLASS_CDAK); assert( r >= 0 );
 
-#if AS_USE_STRINGPOOL == 1
-	// Register the string factory
-	r = engine->RegisterStringFactory("const tString &", asFUNCTION(StringFactoryGeneric), asCALL_GENERIC); assert( r >= 0 );
-
-	// Register the cleanup callback for the string pool
-	engine->SetEngineUserDataCleanupCallback(CleanupEngineStringPool, STRING_POOL);
-#else
-	// Register the string factory
-	r = engine->RegisterStringFactory("tString", asFUNCTION(StringFactoryGeneric), asCALL_GENERIC); assert( r >= 0 );
-#endif
+	r = engine->RegisterStringFactory("tString", GetTStringFactory()); assert( r >= 0 );
 
 	// Register the object operator overloads
 	r = engine->RegisterObjectBehaviour("tString", asBEHAVE_CONSTRUCT,  "void f()",                    asFUNCTION(ConstructStringGeneric), asCALL_GENERIC); assert( r >= 0 );

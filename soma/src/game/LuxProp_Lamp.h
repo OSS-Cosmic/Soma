@@ -46,42 +46,10 @@ public:
 
 class cLuxProp_Lamp;
 
-class cLuxLampLightConnection_Lamp
-{
-public:
-	cLuxProp_Lamp *mpLamp;
-	float mfAmount;
-	bool mbUseLightOnColor;
-	bool mbUseLightSpec;
-};
-
-typedef std::list<cLuxLampLightConnection_Lamp*> tLuxLampLightConnection_LampList;
-typedef tLuxLampLightConnection_LampList::iterator tLuxLampLightConnection_LampListIt;
-
-class cLuxLampLightConnection
-{
-public:
-	cLuxLampLightConnection(iLight *apLight);
-	~cLuxLampLightConnection();
-
-	void Update(float afTimeStep);
-	
-	iLight* GetLight(){ return mpLight;}
-	void AddLamp(cLuxProp_Lamp *apLamp, float afAmount, bool abUseOnColor, bool abUseSpec);
-	void RemoveLamp(cLuxProp_Lamp *apLamp);
-
-private:
-    iLight *mpLight;   
-	tLuxLampLightConnection_LampList mlstLamps; 
-};
-
-//----------------------------------------------
-
 class cLuxProp_Lamp : public iLuxProp
 {
 typedef iLuxProp super_class;
 friend class cLuxPropLoader_Lamp;
-friend class cLuxLampLightConnection;
 public:	
 	cLuxProp_Lamp(const tString &asName, int alID, cLuxMap *apMap);
 	virtual ~cLuxProp_Lamp();
@@ -125,18 +93,8 @@ public:
 
 
 private:
-	void SetupLampLightConnection();
-
-	//Vars
+	//Vars (light connection vars live on iLuxProp)
 	bool mbLit;
-
-	bool mbLightConnectionSetup;
-
-	cLuxLampLightConnection *mpLightConnection;
-	tString msConnectionLight;
-	float mfConnectionLightAmount;
-	bool mbConnectionLightUseOnColor;
-	bool mbConnectionLightUseSpec;
 
 	
 	//Data

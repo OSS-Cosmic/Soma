@@ -114,6 +114,8 @@ public:
 
     void SetActive(bool abX);
     bool IsActive() { return mbDisabled == false && mbActive; }
+    // Registered type name ("ToneMap", "RadialBlur", ...); HPL3 GetPostEffectFromType.
+    const tString &GetTypeName() const;
 
     void SetParams(iPostEffectParams *apSrcParams);
     void GetParams(iPostEffectParams *apDestParams);

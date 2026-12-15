@@ -194,7 +194,7 @@ class dgVehicleConstraintArray:
 	public dgVehicleList
 {
 	public:
-	DG_CLASS_ALLOCATOR(allocator)
+	DG_CLASS_ALLOCATOR
 };
 
 

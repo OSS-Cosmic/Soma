@@ -33,6 +33,9 @@
 #include "LuxMusicHandler.h"
 #include "LuxMessageHandler.h"
 #include "LuxEffectHandler.h"
+#include "LuxVoiceHandler.h"
+#include "LuxFmodEventSystem.h"
+#include "LuxDialogHandler.h"
 #include "LuxJournal.h"
 #include "LuxCompletionCountHandler.h"
 #include "LuxGlobalDataHandler.h"
@@ -53,13 +56,16 @@
 
 #include "LuxMainMenu.h"
 #include "LuxUserModule.h"
+#include "LuxScriptEffect.h"
 #include "LuxGuiHandler.h"
 
 #include "LuxPlayer.h"
 
 #include "LuxStaticProp.h"
+#include <tinyxml2.h>
 
 #include "LuxProp_Object.h"
+#include "LuxProp_Script.h"
 #include "LuxProp_SwingDoor.h"
 #include "LuxProp_Lever.h"
 #include "LuxProp_Wheel.h"
@@ -549,6 +555,20 @@ void cLuxBase::OnScreenSizeChange(const cVector2l& avSize)
 	if(mpHelpFuncs)
 		mpHelpFuncs->RefreshHudVirtualSize();
 }
+
+void cLuxBase::ProcessPendingStartNewGame()
+{
+	if(mbStartNewGamePending==false) return;
+	mbStartNewGamePending = false;
+
+	// A new game starts at the user config / <StartMap> map, never the menu map.
+	// Returning to the menu passes the menu file explicitly (cLux_StartMap).
+	mbShowMapMainMenu = false;
+	mbGamePaused = false;
+	StartGame("", "", "");
+}
+
+//-----------------------------------------------------------------------
 
 bool cLuxBase::StartGame(const tString& asFile, const tString& asFolder, const tString& asStartPos)
 {
@@ -1261,7 +1281,7 @@ bool cLuxBase::InitEngine()
 	// (no map is loaded yet — applied on map load / via SetGamma).
 
 	mpEngine->SetLimitFPS(mpMainConfig->GetBool("Engine","LimitFPS", false));
-	mpEngine->SetWaitIfAppOutOfFocus(mpMainConfig->GetBool("Engine","SleepWhenOutOfFocus", true));
+	mpEngine->SetWaitIfAppOutOfFocus(mpMainConfig->GetBool("Engine","SleepWhenOutOfFocus", false));
 	if(std::getenv("HPL_DIAGNOSTIC_SKIP_PREMENU")) mpEngine->SetWaitIfAppOutOfFocus(false);
 
 	cMaterialManager* pMatMgr = mpEngine->GetResources()->GetMaterialManager();
@@ -1385,6 +1405,7 @@ bool cLuxBase::InitGame()
 	mpSaveHandler = CreateGlobalModule( cLuxSaveHandler);
 	mpScriptHandler = CreateGlobalModule( cLuxScriptHandler);
 	mpProgressLogHandler = CreateGlobalModule( cLuxProgressLogHandler);
+	CreateGlobalModule( cLuxFmodEventSystem); // SOMA FMOD sound events
 
 	//Default
 	mpMapHandler = CreateModule( cLuxMapHandler, "Default");
@@ -1396,6 +1417,8 @@ bool cLuxBase::InitGame()
 	mpMusicHandler = CreateModule( cLuxMusicHandler, "Default");
 	mpMessageHandler = CreateModule( cLuxMessageHandler, "Default");
 	mpEffectHandler = CreateModule( cLuxEffectHandler, "Default");
+	mpVoiceHandler = CreateModule( cLuxVoiceHandler, "Default");
+	mpDialogHandler = CreateModule( cLuxDialogHandler, "Default");
 	mpCompletionCountHandler = CreateModule( cLuxCompletionCountHandler, "Default"); 
 	mpGlobalDataHandler = CreateModule( cLuxGlobalDataHandler, "Default"); 
 	mpHintHandler = CreateModule( cLuxHintHandler, "Default"); 
@@ -1433,6 +1456,7 @@ bool cLuxBase::InitGame()
 	//HPL3 ImGui host (runs OnGui on the script modules), then the script user
 	//modules (retail cLuxBase::InitGame reads config/Modules.cfg)
 	CreateGlobalModule( cLuxGuiHandler );
+	cLuxScriptEffect::CreateEffectsFromFile("config/Effects.cfg");
 	cLuxUserModule::CreateModulesFromFile("config/Modules.cfg");
 
 
@@ -1491,6 +1515,9 @@ bool cLuxBase::InitGame()
 	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaLoader_Sign, ("Sign")));
 	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaLoader_SlimeDamage, ("SlimeDamage")));
 	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaRopeLoader, ("Rope")));
+
+	// SOMA: data-driven entity / area types from config/EntityTypes.cfg
+	LoadEntityTypes("config/EntityTypes.cfg");
 	
 
 	RunModuleMessage(eLuxUpdateableMessage_LoadFonts);
@@ -1498,7 +1525,133 @@ bool cLuxBase::InitGame()
 	// Run the LoadMainConfig message for game modules, couldn't be run before
 	RunModuleMessage(eLuxUpdateableMessage_LoadMainConfig);
 
+
 	return true;
+}
+
+//-----------------------------------------------------------------------
+
+namespace {
+	// SOMA prop types are script classes on top of one generic C++ prop.
+	// Until those script classes run, every SOMA prop that has no closer
+	// Amnesia equivalent loads as a cLuxProp_Object. SOMA .ent files carry
+	// no entity subtype, so the object behaviour (grab, push, slide or
+	// static) is fixed per type here.
+	class cLuxPropLoader_SomaObject : public cLuxPropLoader_Object
+	{
+	public:
+		cLuxPropLoader_SomaObject(const tString& asName, const tString& asObjectType,
+								  const tString& asScriptFile, const tString& asScriptClass)
+			: cLuxPropLoader_Object(asName), msObjectType(asObjectType),
+			  msScriptFile(asScriptFile), msScriptClass(asScriptClass) {}
+
+		void LoadVariables(iLuxProp *apProp, tinyxml2::XMLElement *apRootElem)
+		{
+			msEntitySubType = msObjectType;
+			cLuxPropLoader_Object::LoadVariables(apProp, apRootElem);
+		}
+
+		const tString& GetScriptFile() const { return msScriptFile; }
+		const tString& GetScriptClass() const { return msScriptClass; }
+
+	private:
+		tString msObjectType;
+		tString msScriptFile;
+		tString msScriptClass;
+	};
+
+	// Area types the port does not implement yet (visibility culling): the
+	// area is accepted and dropped so map loading stays quiet.
+	class cLuxAreaLoader_Ignore : public iAreaLoader
+	{
+	public:
+		cLuxAreaLoader_Ignore(const tString& asName) : iAreaLoader(asName) {}
+		void Load(const tString &asName, int alID, bool abActive, const cVector3f &avSize,
+				  const cMatrixf &a_mtxTransform, cWorld *apWorld) {}
+	};
+
+}
+
+void cLuxBase::LoadEntityTypes(const tString& asFile)
+{
+	cResources *pResources = mpEngine->GetResources();
+	if(pResources->GetFileSearcher()->GetFilePath(cString::GetFileName(asFile)).empty())
+		return; // Amnesia data: types are the fixed loaders above
+
+	tinyxml2::XMLElement *pRoot = pResources->LoadXmlDocument(asFile);
+	if(pRoot==NULL)
+	{
+		Error("Could not load entity types file '%s'\n", asFile.c_str());
+		return;
+	}
+
+	int lProps=0, lObjects=0, lCritters=0, lAgents=0, lAreas=0;
+
+	/////////////////////////
+	// Props
+	if(tinyxml2::XMLElement *pGroup = pRoot->FirstChildElement("PropTypes"))
+	for(tinyxml2::XMLElement *pElem = pGroup->FirstChildElement("PropType"); pElem; pElem = pElem->NextSiblingElement("PropType"))
+	{
+		tString sName = hpl::GetAttributeString(pElem, "Name", "");
+		tString sFile = hpl::GetAttributeString(pElem, "ScriptFile", "");
+		tString sClass = hpl::GetAttributeString(pElem, "ScriptClass", "");
+		if(sName.empty()) continue;
+
+		// Generic script prop (retail cLuxPropLoader): behaviour from the type's script class.
+		bool bForceSave = hpl::GetAttributeBool(pElem, "ForceFullGameSave", false);
+		iEntityLoader *pLoader = hplNew(cLuxPropLoader_Script, (sName, sFile, sClass, "cLuxProp", bForceSave));
+		++lObjects;
+		pResources->AddEntityLoader(pLoader);
+		++lProps;
+	}
+
+	/////////////////////////
+	// Critters and agents: meshes only for now (no animation / AI yet)
+	const char* vGroups[2][2] = { {"CritterTypes","CritterType"}, {"AgentTypes","AgentType"} };
+	for(int g=0; g<2; ++g)
+	{
+		tinyxml2::XMLElement *pGroup = pRoot->FirstChildElement(vGroups[g][0]);
+		if(pGroup==NULL) continue;
+		for(tinyxml2::XMLElement *pElem = pGroup->FirstChildElement(vGroups[g][1]); pElem; pElem = pElem->NextSiblingElement(vGroups[g][1]))
+		{
+			tString sName = hpl::GetAttributeString(pElem, "Name", "");
+			if(sName.empty()) continue;
+			pResources->AddEntityLoader(hplNew(cLuxPropLoader_SomaObject, (sName, "Static",
+				hpl::GetAttributeString(pElem, "ScriptFile", ""), hpl::GetAttributeString(pElem, "ScriptClass", ""))));
+			if(g==0) ++lCritters; else ++lAgents;
+		}
+	}
+
+	/////////////////////////
+	// Areas: script areas keep the area entity so map scripts find it by
+	// name and get collide callbacks. Types the Amnesia code already has
+	// (Liquid, Ladder, Sticky) keep their loader.
+	const char* vAreaGroups[2][2] = { {"AreaTypes","AreaType"}, {"LiquidAreaTypes","LiquidAreaType"} };
+	for(int g=0; g<2; ++g)
+	{
+		tinyxml2::XMLElement *pGroup = pRoot->FirstChildElement(vAreaGroups[g][0]);
+		if(pGroup==NULL) continue;
+		for(tinyxml2::XMLElement *pElem = pGroup->FirstChildElement(vAreaGroups[g][1]); pElem; pElem = pElem->NextSiblingElement(vAreaGroups[g][1]))
+		{
+			tString sName = hpl::GetAttributeString(pElem, "Name", "");
+			if(sName.empty() || sName == "Liquid" || sName == "Ladder" || sName == "Sticky") continue;
+			pResources->AddAreaLoader(hplNew(cLuxAreaLoader_SomaScript, (sName,
+				hpl::GetAttributeString(pElem, "ScriptFile", ""), hpl::GetAttributeString(pElem, "ScriptClass", ""))));
+			++lAreas;
+		}
+	}
+
+	/////////////////////////
+	// Fixed SOMA types that are not listed in the file
+	pResources->AddEntityLoader(hplNew(cLuxStaticColliderLoader, ("StaticCollider")));
+	pResources->AddAreaLoader(hplNew(cLuxAreaLoader_Script, ("Soundscape")));
+	pResources->AddAreaLoader(hplNew(cLuxAreaLoader_Ignore, ("VisibilityArea")));
+	pResources->AddAreaLoader(hplNew(cLuxAreaLoader_Ignore, ("VisibilityPortal")));
+
+	pResources->DestroyXmlDocument(pRoot);
+
+	Log("EntityTypes: %d props (%d scripted), %d critters, %d agents, %d areas registered\n",
+		lProps, lObjects, lCritters, lAgents, lAreas);
 }
 
 

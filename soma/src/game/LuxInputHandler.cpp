@@ -994,7 +994,7 @@ void cLuxInputHandler::UpdateGamePlayerInput()
 
 	////////////////////
 	// High level
-	if(mpPlayer->GetCurrentStateData()->AllowPlayerMenus())
+	if(mpPlayer->GetCurrentStateData() && mpPlayer->GetCurrentStateData()->AllowPlayerMenus())
 	{
 		if(mpInput->BecameTriggerd(eLuxAction_Inventory))
 		{
@@ -1238,10 +1238,13 @@ void cLuxInputHandler::UpdateScriptPlayerInput()
 	// Actions
 	for(int i=0; i<eLuxAction_LastEnum; ++i)
 	{
-		int lScriptAction = LuxActionToScriptAction(i);
-		if(lScriptAction < 0) continue;
-		if(mpInput->BecameTriggerd(i))	mpPlayer->OnAction(lScriptAction, true);
-		if(mpInput->WasTriggerd(i))		mpPlayer->OnAction(lScriptAction, false);
+		int vScriptActions[4];
+		const int lNum = LuxActionToScriptActions(i, vScriptActions, 4);
+		for(int j = 0; j < lNum; ++j)
+		{
+			if(mpInput->BecameTriggerd(i))	mpPlayer->OnAction(vScriptActions[j], true);
+			if(mpInput->WasTriggerd(i))		mpPlayer->OnAction(vScriptActions[j], false);
+		}
 	}
 
 	/////////////////

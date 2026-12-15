@@ -14,6 +14,7 @@
 #include "system/String.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 
 namespace hpl {
@@ -51,6 +52,7 @@ namespace hpl {
 	{
 		mfTimeStep = afTimeStep;
 		mfTimeCount += afTimeStep;
+		mlDrawCount = 0;
 		mbInFrame = true;
 
 		// Timers count down; fades advance and write their state variables.
@@ -65,6 +67,9 @@ namespace hpl {
 		// Root group covers the whole set.
 		mRootGroup.mvPos = 0;
 		mRootGroup.mvSize = mpSet ? mpSet->GetVirtualSize() : cVector2f(800, 600);
+		// A script exception can leave groups/clips open. The set frees its
+		// child clip regions at buffer swap, so never keep drawing through one.
+		if(mpSet) mpSet->SetCurrentClipRegion(mpSet->GetBaseClipRegion());
 		mvGroups.clear();
 		mvLayouts.clear();
 		mvClipStack.clear();
@@ -106,6 +111,12 @@ namespace hpl {
 
 	void cImGui::End()
 	{
+		if(mpSet) mpSet->SetCurrentClipRegion(mpSet->GetBaseClipRegion());
+		mvGroups.clear();
+		mvLayouts.clear();
+		mvClipStack.clear();
+		mvWindowStack.clear();
+		mvModStack.clear();
 		if(mbShowMouseAuto) mbShowMouse = true;
 		mbInFrame = false;
 		mbFirstRun = false;
@@ -681,14 +692,17 @@ namespace hpl {
 			// Render-target textures registered by name; not supported yet.
 			pGfx = nullptr;
 		}
-		else if(aGfx.mType == eImGuiGfx_Texture || aGfx.mType == eImGuiGfx_TextureAnimated)
-		{
-			pGfx = mpGui->CreateGfxTexture(sFile, aGfx.mMaterial, eTextureType_2D, cColor(1, 1), false, false);
-		}
 		else
 		{
-			pGfx = mpGui->CreateGfxImage(sFile, aGfx.mMaterial, cColor(1, 1), false);
-			if(pGfx == nullptr) pGfx = mpGui->CreateGfxTexture(sFile, aGfx.mMaterial, eTextureType_2D, cColor(1, 1), false, false);
+			if(aGfx.mType == eImGuiGfx_Texture || aGfx.mType == eImGuiGfx_TextureAnimated)
+			{
+				pGfx = mpGui->CreateGfxTexture(sFile, aGfx.mMaterial, eTextureType_2D, cColor(1, 1), false, false);
+			}
+			else
+			{
+				pGfx = mpGui->CreateGfxImage(sFile, aGfx.mMaterial, cColor(1, 1), false);
+				if(pGfx == nullptr) pGfx = mpGui->CreateGfxTexture(sFile, aGfx.mMaterial, eTextureType_2D, cColor(1, 1), false, false);
+			}
 		}
 		if(pGfx == nullptr && aGfx.mType != eImGuiGfx_Special)
 			Warning("ImGui '%s': could not load gfx '%s'\n", msName.c_str(), sFile.c_str());
@@ -782,6 +796,7 @@ namespace hpl {
 		if(col.a <= 0) return;
 		cVector3f vPos = avPos + aGfx.mvOffset;
 		cVector3f vPivot = mMods.mbRotateCustomPivot ? cVector3f(mMods.mvRotatePivot.x, mMods.mvRotatePivot.y, 0) : cVector3f(0);
+		++mlDrawCount;
 		mpSet->DrawGfx(apGfx, vPos, avSize, col, aGfx.mMaterial, mMods.mfRotateAngle, mMods.mbRotateCustomPivot, vPivot);
 	}
 
@@ -813,6 +828,7 @@ namespace hpl {
 		else if(aAlign == eFontAlign_Right) vPos.x += avSize.x;
 		vPos.y += (avSize.y - vCharSize.y) * 0.5f;
 		vPos.z += 0.01f;
+		++mlDrawCount;
 		mpSet->DrawFont(asText, pFont, vPos, vCharSize, col, aAlign, aFont.mMaterial);
 	}
 
@@ -825,6 +841,7 @@ namespace hpl {
 		vSize = cVector2f(vSize.x * avSizeMul.x, vSize.y * avSizeMul.y);
 		cColor col = Mul(Mul(Mul(aFont.mColor, aColMul), mMods.mTextColorMul), mMods.mColorMul);
 		cVector3f vPos = mMods.mbUseUIPos ? GetCurrentGroupPos() + avPos : avPos;
+		++mlDrawCount;
 		mpSet->DrawFont(asText, pFont, vPos, vSize, col, aAlign, aFont.mMaterial);
 	}
 

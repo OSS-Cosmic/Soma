@@ -232,13 +232,10 @@ namespace hpl {
 
 			cCollideShapeNewton *pNewtonShape = static_cast<cCollideShapeNewton*>(avShapes[i]);
 
-			NewtonSceneProxy* pProxy = NewtonSceneCollisionCreateProxy(mpNewtonCollision, pNewtonShape->GetNewtonCollision());
-			//cMatrixf mtxTransform = cMatrixf::Identity;
-			//NewtonSceneProxySetMatrix(pProxy, &mtxTransform.GetTranspose().m[0][0]);
-			if(apMatrices)
-			{
-				//TODO!
-			}
+			// Newton 2.36 takes the proxy transform at creation.
+			cMatrixf mtxTransform = apMatrices ? (*apMatrices)[i] : cMatrixf::Identity;
+			cMatrixf mtxNewton = mtxTransform.GetTranspose();
+			NewtonSceneCollisionCreateProxy(mpNewtonCollision, pNewtonShape->GetNewtonCollision(), &mtxNewton.m[0][0]);
 			
 		}
 		

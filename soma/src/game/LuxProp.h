@@ -225,9 +225,57 @@ public:
 
 //----------------------------------------------
 
+// Map light driven by props (retail SOMA cLuxPropLightConnection). A prop's
+// ConnectedLight / ExtraConnectedLight instance vars name unparented map
+// lights (space separated, * wildcards); ConnectionLightType says how:
+//  Add: the prop's light colour * amount is added to the light's default colour.
+//  Mul: the light's default colour is scaled by the prop's effects alpha, so an
+//       unlit lamp turns an authored-on light off.
+enum eLuxLampLightConnectionType
+{
+	eLuxLampLightConnectionType_Add,
+	eLuxLampLightConnectionType_Mul,
+};
+
+class iLuxProp;
+
+class cLuxLampLightConnection_Lamp
+{
+public:
+	iLuxProp *mpProp;
+	float mfAmount;
+	bool mbUseLightOnColor;
+	bool mbUseLightSpec;
+	eLuxLampLightConnectionType mType = eLuxLampLightConnectionType_Add;
+};
+
+typedef std::list<cLuxLampLightConnection_Lamp*> tLuxLampLightConnection_LampList;
+typedef tLuxLampLightConnection_LampList::iterator tLuxLampLightConnection_LampListIt;
+
+class cLuxLampLightConnection
+{
+public:
+	cLuxLampLightConnection(iLight *apLight);
+	~cLuxLampLightConnection();
+
+	void Update(float afTimeStep);
+
+	iLight* GetLight(){ return mpLight;}
+	void AddLamp(iLuxProp *apProp, float afAmount, bool abUseOnColor, bool abUseSpec,
+				 eLuxLampLightConnectionType aType);
+	void RemoveLamp(iLuxProp *apProp);
+
+private:
+	iLight *mpLight;
+	tLuxLampLightConnection_LampList mlstLamps;
+};
+
+//----------------------------------------------
+
 class iLuxProp : public iLuxEntity
 {
 typedef iLuxEntity super_class;
+friend class cLuxLampLightConnection;
 friend class cLuxSavedGameEntity;
 friend class iLuxPropLoader;
 friend class cLuxProp_WorldCollisionCallback;
@@ -295,6 +343,16 @@ public:
 	virtual bool ShowOutlinesOnConnectedBodies(){ return true;}
 	
 	const cMatrixf& GetOnLoadTransform(){ return m_mtxOnLoadTransform; }
+	const cVector3f& GetOnLoadScale(){ return mvOnLoadScale; }
+	const tString& GetFileName(){ return msFileName; }
+	int GetBodyExtraDataNum() const { return (int)mvBodyExtraData.size(); }
+	const cEntityBodyExtraData& GetBodyExtraData(int alIdx) const { return mvBodyExtraData[alIdx]; }
+	int GetJointNum(){ return (int)mvJoints.size(); }
+	iPhysicsJoint* GetJointAt(int alIdx){ return alIdx>=0 && alIdx<(int)mvJoints.size() ? mvJoints[alIdx] : NULL; }
+	bool GetEffectsActive(){ return mbEffectsActive; }
+	float GetEffectsOnTime(){ return mfEffectsOnTime; }
+	float GetEffectsOffTime(){ return mfEffectsOffTime; }
+	bool IsStaticPhysics(){ return mbStaticPhysics; }
 
 	bool GetStaticPhysics(bool abX){ return mbStaticPhysics;}
 	void SetStaticPhysics(bool abX);
@@ -432,6 +490,25 @@ protected:
 	tLuxProp_AttachedPropList mlstAttachedProps;
 
 	tStringVec mvConnectedProps;
+
+	//////////////
+	//Map lights driven by this prop (see cLuxLampLightConnection)
+	void SetupLightConnections();
+	void ConnectLights(const tString &asNames, float afAmount, bool abUseOnColor, bool abUseSpec,
+					   eLuxLampLightConnectionType aType);
+
+	bool mbLightConnectionSetup = false;
+	std::vector<cLuxLampLightConnection*> mvLightConnections;
+	tString msConnectionLight;
+	float mfConnectionLightAmount = 1.0f;
+	bool mbConnectionLightUseOnColor = true;
+	bool mbConnectionLightUseSpec = false;
+	eLuxLampLightConnectionType mConnectionLightType = eLuxLampLightConnectionType_Add;
+	tString msExtraConnectionLight;
+	float mfExtraConnectionLightAmount = 1.0f;
+	bool mbExtraConnectionLightUseOnColor = true;
+	bool mbExtraConnectionLightUseSpec = false;
+	eLuxLampLightConnectionType mExtraConnectionLightType = eLuxLampLightConnectionType_Add;
 
 	//////////////
 	//Data

@@ -9,10 +9,14 @@
 // The script half lives in game.cfg ScriptFiles/GuiHandler (cScrGuiHandler):
 // it supplies the default widget data (SetDefaultData).
 
+#include <map>
+
 #include "LuxBase.h"
 #include "LuxScriptObject.h"
 
-namespace hpl { class cImGui; }
+namespace hpl { class cImGui; class cGuiSet; }
+class iLuxEntity;
+class cLuxGuiScreen;
 
 class cLuxGuiHandler : public iLuxUpdateable
 {
@@ -40,8 +44,52 @@ public:
 	/** Creates an ImGui on the HUD set that scripts draw through (cLux_CreateScriptImGui). */
 	cImGui* CreateScriptImGui(const tString& asName);
 
+	///////////////////////////////
+	// Prop screens (cLuxProp::CreateAndSetupGui ...). Each prop gets its own
+	// ImGui on a set the HUD never draws; its OnGui function (a map script
+	// function "void f(const tString&in asEntity, float afTimeStep)") runs
+	// while the GUI is active and its draws are rendered into the screen
+	// submesh's texture (cLuxGuiScreen). Cadence as retail cLuxProp::UpdateGui
+	// (0xa66410): a focused screen every frame, others at their variable FPS.
+	void CreatePropGui(iLuxEntity* apEntity, const tString& asSubMesh, const cColor& aColorMul,
+					   const cColor& aClearColor, const cColor& aOfflineColor, const cVector2f& avScreenSize);
+	void SetPropGuiFunction(iLuxEntity* apEntity, const tString& asFunction);
+	void SetPropGuiActive(iLuxEntity* apEntity, bool abX, float afFadeTime);
+	void SetPropGuiVariableFPS(iLuxEntity* apEntity, float afFPS);
+	void SetPropGuiUpdateWhenOutOfView(iLuxEntity* apEntity, bool abX);
+	void SetPropGuiUseInput(iLuxEntity* apEntity, bool abX);
+	void ForcePropGuiUpdate(iLuxEntity* apEntity);
+	bool IsPropGuiActive(iLuxEntity* apEntity);
+	bool HasPropGui(iLuxEntity* apEntity);
+	bool SetPropGuiFocused(iLuxEntity* apEntity, bool abX, bool abShowMouse);
+	bool IsPropGuiFocused(iLuxEntity* apEntity);
+
+	void OnMapLeave(cLuxMap* apMap);
+
 private:
-	void SendInput(cImGui* apImGui);
+	struct cPropGui
+	{
+		cGuiSet* mpSet = NULL;
+		cImGui* mpImGui = NULL;
+		cLuxGuiScreen* mpScreen = NULL; // NULL if the prop has no such submesh
+		tString msFunction;
+		bool mbActive = false;
+		bool mbDefaultsSet = false;
+		float mfVariableFPS = 30.0f;	// clamped to [1, 29.999] like retail
+		float mfTimeAccum = 0;			// time since the OnGui last ran
+		bool mbForceUpdate = true;		// run the OnGui / redraw on the next frame
+		bool mbUpdateWhenOutOfView = false;
+		bool mbUseInput = true;
+		cVector2f mvLastMousePos = cVector2f(0);
+	};
+	cPropGui* GetPropGui(iLuxEntity* apEntity);
+	void RunPropGuis(float afFrameTime);
+	void DestroyPropGui(int alId);
+	void DestroyAllPropGuis();
+
+	/** apVirtualPos: the mouse in the ImGui's virtual space (a screen's local position); NULL maps the HUD. */
+	void SendInput(cImGui* apImGui, const cVector2f* apVirtualPos = NULL, const cVector2f& avVirtualRel = 0);
+	void SendPropGuiInput(iLuxEntity* apEntity, cPropGui& aGui);
 	void SetDefaultData(cImGui* apImGui);
 
 	cImGui* mpGameHudImGui;
@@ -49,6 +97,7 @@ private:
 	cImGui* mpInputFocusImGui;
 	cImGui* mpPrevInputFocusImGui;
 	std::vector<cImGui*> mvScriptImGuis;
+	std::map<int, cPropGui> mmapPropGuis; // entity id -> screen
 	bool mbGameHudInputFocus;
 	bool mbShowMouse;
 

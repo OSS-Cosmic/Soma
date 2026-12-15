@@ -21,10 +21,12 @@
 #include "LuxMap.h"
 
 #include "impl/SqScript.h"
+#include <angelscript.h>
 
 #include "LuxConfigHandler.h"
 
 #include "LuxEntity.h"
+#include "LuxEntityScript.h"
 #include "LuxAreaNodes.h"
 
 #include "LuxPlayer.h"
@@ -110,6 +112,9 @@ cLuxMap::~cLuxMap()
 	
 
 	STLMapDeleteAll(m_mapPlayerStartNodes);
+
+	for(cMesh *pMesh : mvPreloadedMeshes) mpEngine->GetResources()->GetMeshManager()->Destroy(pMesh);
+	mvPreloadedMeshes.clear();
 	STLMapDeleteAll(m_mapPosNodes);
 	STLDeleteAll(mlstUseItemCallbacks);
 	STLDeleteAll(mlstDissolveEntities);
@@ -324,8 +329,33 @@ bool cLuxMap::LoadFromFile(const tString & asFile, bool abLoadEntities)
 
 //-----------------------------------------------------------------------
 
+namespace {
+	// Retail SOMA keeps an entity named "Camera" that follows the player camera;
+	// scripts look it up by name (PlayerState_InteractiveCameraAnimation sets its
+	// matrix every frame). This stand-in has no body and is never saved.
+	class cLuxCameraProxy : public iLuxEntity
+	{
+	public:
+		cLuxCameraProxy(int alID, cLuxMap *apMap) : iLuxEntity("Camera", alID, apMap, eLuxEntityType_LastEnum) {}
+		bool CanInteract(iPhysicsBody *apBody){ return false; }
+		bool OnInteract(iPhysicsBody *apBody, const cVector3f &avPos){ return false; }
+		void GiveDamage(float afAmount, int alStrength){}
+		eLuxFocusCrosshair GetFocusCrosshair(iPhysicsBody *apBody, const cVector3f &avPos){ return eLuxFocusCrosshair_Default; }
+		iEntity3D* GetAttachEntity(){ return NULL; }
+		iLuxEntity_SaveData* CreateSaveData(){ return NULL; }
+		int GetBodyNum(){ return 0; }
+		iPhysicsBody* GetBody(int alIdx){ return NULL; }
+	protected:
+		void OnConnectionStateChange(iLuxEntity *apEntity, int alState){}
+		void OnUpdate(float afTimeStep){}
+	};
+}
+
 void cLuxMap::AfterWorldLoadEntitySetup()
 {
+	if(GetEntityByName("Camera", eLuxEntityType_LastEnum, -1)==NULL)
+		AddEntity(hplNew(cLuxCameraProxy, (GetFreeEntityID(), this)));
+
 	//Extra setup for entities
 	tLuxEntityListIt entityIt = mlstEntities.begin();
 	for(; entityIt != mlstEntities.end(); ++entityIt)
@@ -333,7 +363,11 @@ void cLuxMap::AfterWorldLoadEntitySetup()
 		iLuxEntity *pEntity = *entityIt;
 
 		pEntity->AfterWorldLoad();
+		if(pEntity->GetScriptComponent()) pEntity->GetScriptComponent()->AfterWorldLoad();
 	}
+
+	// HPL3 ConnectedEntity links, now that every entity exists.
+	for(iLuxEntity *pEntity : mlstEntities) pEntity->SetupEntityConnection();
 }
 
 //-----------------------------------------------------------------------
@@ -402,6 +436,14 @@ void cLuxMap::Update(float afTimeStep)
 
 	UpdateToBeDesotroyedEntities(true);
 
+	// HPL3 entity scripts: OnPostUpdate after every entity has updated.
+	for(entityIt = mlstEntities.begin(); entityIt != mlstEntities.end(); ++entityIt)
+	{
+		iLuxEntity *pEntity = *entityIt;
+		if(pEntity->IsActive() && pEntity->GetScriptComponent())
+			pEntity->PostUpdateLogic(afTimeStep);
+	}
+
 	UpdateLampLightConnections(afTimeStep);
 
 	RunUpdateCallback(afTimeStep);
@@ -429,6 +471,54 @@ void cLuxMap::RunUpdateCallback(float afTimeStep)
 
 	// Optional per-frame map script callback: void OnUpdate(float afStep)
 	mpScript->RunFuncFloat("OnUpdate", afTimeStep);
+
+	// HPL3 map classes (cScrMap): retail calls Update then PostUpdate each logic step.
+	RunScriptMethodFloat("void Update(float)", afTimeStep);
+	RunScriptMethodFloat("void PostUpdate(float)", afTimeStep);
+}
+
+void cLuxMap::RunScriptMethodFloat(const char* asDecl, float afX)
+{
+	if(mbScriptClass==false) return;
+	cSqScript *pScript = dynamic_cast<cSqScript*>(mpScript.Get());
+	if(pScript && pScript->PrepareMethod(asDecl))
+	{
+		pScript->GetContext()->SetArgFloat(0, afX);
+		pScript->ExecutePrepared(asDecl);
+	}
+}
+
+bool cLuxMap::RunScriptMethodVoidNested(const tString& asDecl)
+{
+	if(mbScriptClass==false) return false;
+	cSqScript *pScript = dynamic_cast<cSqScript*>(mpScript.Get());
+	asIScriptObject *pObject = pScript ? pScript->GetScriptObject() : NULL;
+	if(pObject==NULL) return false;
+	asIScriptFunction *pFunc = pObject->GetObjectType()->GetMethodByDecl(asDecl.c_str());
+	if(pFunc==NULL) return false;
+
+	asIScriptContext *pCtx = pScript->GetContext();
+	bool bOwned = false;
+	if(pCtx==NULL || pCtx->GetState()==asEXECUTION_ACTIVE)
+	{
+		pCtx = pObject->GetEngine()->CreateContext();
+		bOwned = true;
+	}
+	if(pCtx && pCtx->Prepare(pFunc) >= 0)
+	{
+		pCtx->SetObject(pObject);
+		if(pCtx->Execute()==asEXECUTION_EXCEPTION)
+			Error("Script exception in '%s' (map %s): %s\n", asDecl.c_str(), msName.c_str(),
+				  pCtx->GetExceptionString() ? pCtx->GetExceptionString() : "");
+	}
+	if(bOwned && pCtx) pCtx->Release();
+	return true;
+}
+
+void cLuxMap::RunScriptVariableUpdate(float afFrameTime)
+{
+	if(this != gpBase->mpMapHandler->GetCurrentMap()) return;
+	RunScriptMethodFloat("void VariableUpdate(float)", afFrameTime);
 }
 
 //-----------------------------------------------------------------------
@@ -478,6 +568,17 @@ void cLuxMap::RunScriptOnGui(float afTimeStep)
 		pScript->GetContext()->SetArgFloat(0, afTimeStep);
 		pScript->ExecutePrepared("OnGui");
 	}
+}
+
+bool cLuxMap::RunScriptPropGui(const tString& asFunc, const tString& asEntity, float afTimeStep)
+{
+	if(mbScriptClass==false || asFunc.empty()) return false;
+	cSqScript *pScript = dynamic_cast<cSqScript*>(mpScript.Get());
+	if(pScript==NULL || pScript->PrepareMethod("void " + asFunc + "(const tString&in, float)")==NULL) return false;
+	tString sEntity = asEntity;
+	pScript->GetContext()->SetArgAddress(0, &sEntity);
+	pScript->GetContext()->SetArgFloat(1, afTimeStep);
+	return pScript->ExecutePrepared(asFunc);
 }
 
 //-----------------------------------------------------------------------
@@ -691,6 +792,29 @@ void cLuxMap::DestroyEntity(iLuxEntity *apEntity)
 
 	apEntity->DestroyMe();
     mlstToBeDestroyedEntities.push_back(apEntity);
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxMap::PreloadEntity(const tString &asFile)
+{
+	if(asFile=="" || msetPreloadedEntities.insert(asFile).second==false) return;
+	if(cMesh *pMesh = iLuxEntity::LoadEntityModelMesh(asFile)) mvPreloadedMeshes.push_back(pMesh);
+}
+
+//-----------------------------------------------------------------------
+
+bool cLuxMap::NameMatches(const char *apPattern, const char *apName)
+{
+	if(*apPattern == 0) return *apName == 0;
+	if(*apPattern == '*') return NameMatches(apPattern + 1, apName) || (*apName && NameMatches(apPattern, apName + 1));
+	return *apName && (*apPattern == '?' || *apPattern == *apName) && NameMatches(apPattern + 1, apName + 1);
+}
+
+void cLuxMap::GetEntityArray(const tString& asPattern, std::vector<iLuxEntity*>& avOutEntities)
+{
+	for(iLuxEntity *pEntity : mlstEntities)
+		if(NameMatches(asPattern.c_str(), pEntity->GetName().c_str())) avOutEntities.push_back(pEntity);
 }
 
 //-----------------------------------------------------------------------
@@ -1239,7 +1363,7 @@ void cLuxMap::AddDissolveEntity(cMeshEntity *apMeshEntity, float afTime)
 
 //-----------------------------------------------------------------------
 
-cLuxLampLightConnection* cLuxMap::AddLampLightConnection(cLuxProp_Lamp *apLamp, iLight *apLight, float afAmount, bool abUseOnColor, bool abUseSpec)
+cLuxLampLightConnection* cLuxMap::AddLampLightConnection(iLuxProp *apProp, iLight *apLight, float afAmount, bool abUseOnColor, bool abUseSpec, int alType)
 {
 	cLuxLampLightConnection *pConnection = GetLampLightConnection(apLight);
 	if(pConnection == NULL)
@@ -1248,7 +1372,7 @@ cLuxLampLightConnection* cLuxMap::AddLampLightConnection(cLuxProp_Lamp *apLamp, 
 		mlstLampLightConnections.push_back(pConnection);
 	}
     
-	pConnection->AddLamp(apLamp, afAmount, abUseOnColor, abUseSpec);
+	pConnection->AddLamp(apProp, afAmount, abUseOnColor, abUseSpec, (eLuxLampLightConnectionType)alType);
 	pConnection->Update(0.001f);
 	return pConnection;
 }
@@ -1370,8 +1494,9 @@ void cLuxMap::UpdateToBeDesotroyedEntities(bool abUseCallbacks)
 
 		if(abUseCallbacks)
 		{
-			gpBase->mpPlayer->GetCurrentStateData()->OnDestroyEntity(pEntity);
+			if(gpBase->mpPlayer->GetCurrentStateData()) gpBase->mpPlayer->GetCurrentStateData()->OnDestroyEntity(pEntity);
 			pEntity->BeforeEntityDestruction();
+			if(pEntity->GetScriptComponent()) pEntity->GetScriptComponent()->BeforeEntityDestruction();
 		}
 		
 		STLFindAndRemove(mlstEntities, pEntity);

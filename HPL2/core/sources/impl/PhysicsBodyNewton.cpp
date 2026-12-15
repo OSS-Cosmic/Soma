@@ -43,8 +43,10 @@ namespace hpl {
 		cCollideShapeNewton *pShapeNewton = static_cast<cCollideShapeNewton*>(apShape);
 		
 		mpNewtonWorld = pWorldNewton->GetNewtonWorld();
-		mpNewtonBody = NewtonCreateBody(pWorldNewton->GetNewtonWorld(), 
-										pShapeNewton->GetNewtonCollision());
+		// Newton 2.36 takes the start transform at creation; the body is placed later.
+		cMatrixf mtxStart = cMatrixf::Identity;
+		mpNewtonBody = NewtonCreateBody(pWorldNewton->GetNewtonWorld(),
+										pShapeNewton->GetNewtonCollision(), &mtxStart.m[0][0]);
 
 		mpCallback = hplNew( cPhysicsBodyNewtonCallback, () );
 

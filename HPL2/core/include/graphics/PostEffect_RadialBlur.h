@@ -62,6 +62,19 @@ public:
 
     void RenderEffect(const PostEffectRenderCtx &ctx) override;
 
+    // HPL3 script API (retail: active while alpha > 0). Size is in uv units.
+    void SetParams_Script(float afSize, float afAlpha, float afBlurStartDist) {
+        mParams.mfSize = afSize;
+        mParams.mfAlpha = afAlpha;
+        mParams.mfBlurStartDist = afBlurStartDist;
+        SetActive(afAlpha > 0.0f);
+    }
+    void GetParams_Script(float &afSize, float &afAlpha, float &afBlurStartDist) const {
+        afSize = mParams.mfSize;
+        afAlpha = mParams.mfAlpha;
+        afBlurStartDist = mParams.mfBlurStartDist;
+    }
+
 private:
     void OnSetParams() override {}
     iPostEffectParams *GetTypeSpecificParams() override { return &mParams; }

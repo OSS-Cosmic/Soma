@@ -43,7 +43,9 @@ struct ToneMapPushConstants {
   float gamma;
   float gradingWeight;
   float gradingBlend;
-  float pad[3];
+  float useSRGB;         // 1 = sRGB curve, 0 = pow(1/gammaCorrection)
+  float gammaCorrection; // HPL3 GammaCorrection (2.2), non-sRGB path only
+  float pad;
 };
 
 constexpr int kGradingLutSize = 16;
@@ -195,7 +197,7 @@ void cPostEffect_ToneMap::RenderEffect(const PostEffectRenderCtx &ctx) {
   cTexture *pTarget = mfGradingBlend > 0.0f
                           ? GetGradingTexture(msTargetGradingFile)
                           : nullptr;
-  const bool bGrading = pIdentity && (pGrading || pTarget);
+  const bool bGrading = mbColorGradingActive && pIdentity && (pGrading || pTarget);
   if (!pGrading) pGrading = pIdentity;
   if (!pTarget) pTarget = pIdentity;
   {
@@ -223,6 +225,8 @@ void cPostEffect_ToneMap::RenderEffect(const PostEffectRenderCtx &ctx) {
   pc.gamma = mParams.mfGamma > 0.0f ? mParams.mfGamma : 1.0f;
   pc.gradingWeight = bGrading ? 1.0f : 0.0f;
   pc.gradingBlend = bGrading ? mfGradingBlend : 0.0f;
+  pc.useSRGB = mbSRGB ? 1.0f : 0.0f;
+  pc.gammaCorrection = mScriptParams.mfGammaCorrection > 0.0f ? mScriptParams.mfGammaCorrection : 2.2f;
   ctx.cmd->vk_d3d12_setPushConstants(
       &mpGraphics->device, mpToneMapType->m_program, 0, sizeof(pc), &pc);
 

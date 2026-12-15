@@ -933,7 +933,7 @@ void cLuxPlayerHands_SaveData::FromPlayerHands(cLuxPlayerHands *apPlayerHands)
 
 	msCurrentAnim = apPlayerHands->msCurrentAnim;
 
-    mMesh.FromMeshEntity(apPlayerHands->mpHandsEntity);
+    if(apPlayerHands->mpHandsEntity) mMesh.FromMeshEntity(apPlayerHands->mpHandsEntity);
 
 	mfHandObjectChargeCount = apPlayerHands->mfHandObjectChargeCount;
 	mlHandObjectState = apPlayerHands->mlHandObjectState;
@@ -1016,7 +1016,7 @@ void cLuxPlayer_SaveData::FromPlayer(cLuxPlayer *apPlayer)
 	//////////////////////
 	///State
 	iLuxPlayerState *pState = apPlayer->GetCurrentStateData();
-	if(pState->IsSaved())
+	if(pState && pState->IsSaved())
 	{
 		mlState = apPlayer->GetCurrentState();
 
@@ -1179,7 +1179,8 @@ void cLuxPlayer_SaveData::FromPlayer(cLuxPlayer *apPlayer)
 
 	//////////////////////
 	///Player hands
-	mPlayerHands.FromPlayerHands(apPlayer->GetHands());
+	// Script mode: the hands belong to the player script, not the legacy helper.
+	if(apPlayer->IsScriptMode()==false) mPlayerHands.FromPlayerHands(apPlayer->GetHands());
 
 	//////////////////////
 	///Collide callbacks
@@ -1369,7 +1370,7 @@ void cLuxPlayer_SaveData::ToPlayer(cLuxMap *apMap,cLuxPlayer *apPlayer)
 
 	//////////////////////
 	///Player hands
-	mPlayerHands.ToPlayerHands(apMap, apPlayer->GetHands());
+	if(apPlayer->IsScriptMode()==false) mPlayerHands.ToPlayerHands(apMap, apPlayer->GetHands());
 
 	//////////////////////
 	///Collide callbacks

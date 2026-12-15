@@ -153,6 +153,7 @@ cLuxMainMenu::cLuxMainMenu() : iLuxUpdateable("LuxDebugHandler")
 	tonemapParams.mfGamma      = gpBase->mpConfigHandler->GetGamma();
 	mpPostEffect_ToneMap = mpGraphics->CreatePostEffect(&tonemapParams);
 	pPostEffectComp->AddPostEffect(mpPostEffect_ToneMap, 0);
+	mpViewport->SetToneMappingEffect(mpPostEffect_ToneMap);
 
 	///////////////////////
 	// Create Windows

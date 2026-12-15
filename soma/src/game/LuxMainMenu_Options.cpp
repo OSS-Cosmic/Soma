@@ -2162,8 +2162,8 @@ void cLuxMainMenu_Options::ApplyChanges()
 			cLuxMapHandler* pMapHdlr = gpBase->mpMapHandler;
 			cLuxPostEffectHandler *pPostEffects = gpBase->mpPostEffectHandler;
 
-			// Bloom
-			pMapHdlr->GetPostEffect_Bloom()->SetDisabled(mpChBBloom->IsChecked()==false);
+			// Bloom: the Amnesia bloom pass is gone; SOMA's bloom belongs to the
+			// tone map (not implemented yet), so the setting is only stored.
 			// ImageTrail
 			pMapHdlr->GetPostEffect_ImageTrail()->SetDisabled(mpChBImageTrail->IsChecked()==false);
 			// Sepia
@@ -2479,7 +2479,7 @@ void cLuxMainMenu_Options::DumpInitialValues(cResourceVarsObject &aObj)
 		// PostEffects
 		cLuxMapHandler* pMapHdlr = gpBase->mpMapHandler;
 		cLuxPostEffectHandler *pPostEffects = gpBase->mpPostEffectHandler;
-		aObj.AddVarBool("BloomActive", pMapHdlr->GetPostEffect_Bloom()->IsDisabled()==false);
+		aObj.AddVarBool("BloomActive", gpBase->mpMainConfig->GetBool("Graphics", "PostEffectBloom", true));
 		aObj.AddVarBool("ImageTrailActive", pMapHdlr->GetPostEffect_ImageTrail()->IsDisabled()==false);
 		aObj.AddVarBool("SepiaActive", pMapHdlr->GetPostEffect_Sepia()->IsDisabled()==false);
 		aObj.AddVarBool("RadialBlurActive", pMapHdlr->GetPostEffect_RadialBlur()->IsDisabled()==false);

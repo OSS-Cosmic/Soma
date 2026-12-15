@@ -72,4 +72,9 @@ void iPostEffect::GetParams(iPostEffectParams *apDestParams) {
 
 //-----------------------------------------------------------------------
 
+const tString &iPostEffect::GetTypeName() const {
+  static const tString kEmpty;
+  return mpType ? mpType->GetName() : kEmpty;
+}
+
 } // namespace hpl

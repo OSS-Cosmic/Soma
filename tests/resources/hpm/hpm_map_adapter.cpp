@@ -227,6 +227,38 @@ UTEST(HpmConvert, EditorImportLeavesOutTheDirLight) {
                               stats, &options) == nullptr);
 }
 
+UTEST(HpmConvert, LightsCarryTheirConnectedLightMaskBox) {
+  // The Light track comes before the LightMask track: masks are resolved first.
+  XMLDocument lights;
+  lights.Parse(R"(<HPLMapTrack_Light ID="L" Version="1.00"><Section Name="a@pc"><Objects>
+    <PointLight ID="10" Name="masked" WorldPos="0 1 0" Radius="2" ConnectedLightMaskID="77" />
+    <SpotLight ID="11" Name="free" WorldPos="0 1 0" Radius="2" ConnectedLightMaskID="4294967295" />
+  </Objects></Section></HPLMapTrack_Light>)");
+  XMLDocument masks;
+  masks.Parse(R"(<HPLMapTrack_LightMask ID="M" Version="1.00"><Section Name="a@pc"><Objects>
+    <LightMaskBox ID="77" Name="LightMaskBox_1" WorldPos="1 2 3" Rotation="0 0 0" Scale="1 1 1" Size="4 5 6" />
+  </Objects></Section></HPLMapTrack_LightMask>)");
+  std::vector<std::pair<std::string, const XMLDocument *>> tracks = {{"Light", &lights}, {"LightMask", &masks}};
+
+  XMLDocument out;
+  hpl::cHpmConvertStats stats;
+  ASSERT_TRUE(hpl::ConvertHpmToHplMap(nullptr, tracks, out, &stats));
+  XMLElement *entities = out.FirstChildElement("Level")->FirstChildElement("MapData")
+                             ->FirstChildElement("MapContents")->FirstChildElement("Entities");
+  ASSERT_TRUE(entities != nullptr);
+  XMLElement *masked = nullptr, *free = nullptr;
+  for (XMLElement *e = entities->FirstChildElement(); e; e = e->NextSiblingElement()) {
+    const char *name = e->Attribute("Name");
+    if (name && std::strcmp(name, "masked") == 0) masked = e;
+    if (name && std::strcmp(name, "free") == 0) free = e;
+  }
+  ASSERT_TRUE(masked != nullptr);
+  ASSERT_TRUE(free != nullptr);
+  EXPECT_STREQ("1 2 3", masked->Attribute("LightMaskCenter"));
+  EXPECT_STREQ("4 5 6", masked->Attribute("LightMaskSize"));
+  EXPECT_TRUE(free->Attribute("LightMaskSize") == nullptr);
+}
+
 UTEST(HpmConvert, ExposureAreasGoToTheirOwnListWithoutGuids) {
   XMLDocument track;
   track.Parse(R"(<HPLMapTrack_ExposureArea ID="X" Version="1.00"><Section Name="a@pc"><Objects>

@@ -21,6 +21,9 @@ const ActionPair gvActionPairs[] = {
 	{ eLuxAction_Inventory, eAction_OpenInventory },
 	{ eLuxAction_Journal,   eAction_Examine },
 	{ eLuxAction_Interact,  eAction_Interact },
+	// Retail binds the right mouse button to both InteractCancel and Throw
+	// (script/base/InputHandler.hps default keys), in that order.
+	{ eLuxAction_Attack,    eAction_InteractCancel },
 	{ eLuxAction_Attack,    eAction_Throw },
 	{ eLuxAction_Rotate,    eAction_InteractRotate },
 	{ eLuxAction_ScrollUp,  eAction_ScrollUp },
@@ -32,6 +35,14 @@ int LuxActionToScriptAction(int alLuxAction)
 {
 	for(const ActionPair& p : gvActionPairs) if(p.mlLux == alLuxAction) return p.mlScript;
 	return -1;
+}
+
+int LuxActionToScriptActions(int alLuxAction, int* apOut, int alMax)
+{
+	int lCount = 0;
+	for(const ActionPair& p : gvActionPairs)
+		if(p.mlLux == alLuxAction && lCount < alMax) apOut[lCount++] = p.mlScript;
+	return lCount;
 }
 
 int ScriptActionToLuxAction(int alScriptAction)

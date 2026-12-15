@@ -45,6 +45,8 @@ enum eAnalogType
 int LuxActionToScriptAction(int alLuxAction);
 /** SOMA eAction -> eLuxAction, -1 if none. */
 int ScriptActionToLuxAction(int alScriptAction);
+/** Every script action a Lux action drives (one key can raise several), in dispatch order. */
+int LuxActionToScriptActions(int alLuxAction, int* apOut, int alMax);
 
 } // namespace hpl3input
 

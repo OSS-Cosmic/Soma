@@ -50,6 +50,9 @@ protected:
 	// Greys the group's fields while the override is off.
 	void UpdateRayTracedGroupState();
 	cVector3f AddPropertyLightValues(cWidgetTab* apParentTab, cVector3f avPos);
+	// Retail SOMA rows (Brightness, Falloff, Spot Falloff) under avPos in
+	// apParent; returns the position below them.
+	cVector3f AddPropertyRetailRows(iWidget* apParent, cVector3f avPos);
 	void AddPropertyDiffuseColor(cWidgetTab* apParentTab);
 	void AddPropertyCastShadows(cWidgetTab* apParentTab);
 
@@ -102,6 +105,15 @@ protected:
 	cEditorInputNumber* mpInpReduxReach;
 	cEditorInputBool* mpInpReduxReachDerived;
 	cEditorInputNumber* mpInpReduxSourceRadius;
+	// Checked while the intensity follows the retail Radius * Brightness
+	// (no Re_Intensity authored).
+	cEditorInputBool* mpInpReduxIntensityRetail;
+
+	// Retail SOMA photometry: intensity = Radius * Brightness, attenuation
+	// exponent FalloffPow, spot cone edge SpotFalloffPow.
+	cEditorInputNumber* mpInpBrightness;
+	cEditorInputNumber* mpInpFalloffPow;
+	cEditorInputNumber* mpInpSpotFalloffPow;
 
 	cWidgetDummy* mpGroupGobo;
 	cEditorInputFile* mpInpGobo;

@@ -463,11 +463,11 @@ SLANG_PUBLIC inline float rcShadowLuminance(float r, float g, float b)
 // decayed per frame, capped. Few rays land in one cell per frame, so a short
 // history shows as crawling, blotchy bounce light even with a still camera.
 SHARED_CONST float kRcMergeDecay = 0.97f;   // sparse cells average ~33 frames
-SHARED_CONST float kRcMergeCap = 32.0f;     // samples kept at cascade 0
+SHARED_CONST float kRcMergeCap = 64.0f;     // samples kept at cascade 0 (longer average: less blotchy)
 SHARED_CONST float kRcMergeCapMax = 128.0f;
 // A frame whose mean differs from the history by this factor (either way) is
 // a light change, not noise: the history is cut so the cell follows at once.
-SHARED_CONST float kRcMergeReset = 4.0f;
+SHARED_CONST float kRcMergeReset = 6.0f;  // 4 let noise near bright lights reset cells
 // rcPack bounds every channel by 16, so the merged record stores quality
 // divided by this; readers weigh a cell by rcQualityWeight.
 SHARED_CONST float kRcQualityScale = 8.0f;
@@ -567,14 +567,18 @@ SLANG_PUBLIC inline float rcAtrousTap3(int offset)
     return offset == 0 ? 0.5f : ((offset == 1 || offset == -1) ? 0.25f : 0.0f);
 }
 
-// How much of the spatially filtered value replaces the temporal one: full
-// after a disocclusion, half once the history is converged.
-SLANG_PUBLIC inline float rcSpatialMix(float length)
-{
-    float len = length < 1.0f ? 1.0f : length;
-    float m = 2.0f / rcSqrt(len);
-    return m > 1.0f ? 1.0f : (m < 0.5f ? 0.5f : m);
-}
+// SVGF luminance edge stop: neighbours whose filtered luminance differs from
+// the centre by more than kRcLumSigma standard deviations of the centre's
+// temporal estimate barely contribute, so penumbra edges survive the a-trous.
+SHARED_CONST float kRcLumSigma = 4.0f;
+
+// Screen-space indirect diffuse denoise (RcFilter.cs.slang rcIndirect*):
+// frames of temporal history, the factor the history may sit from this
+// frame's value before it is pulled in (a light switched), and the a-trous
+// passes (steps 1, 2, 4, ...) that smooth probe-sized blotches.
+SHARED_CONST float kRcIndirectHistoryMax = 24.0f;
+SHARED_CONST float kRcIndirectFollow = 2.0f;
+SHARED_CONST uint kRcIndirectPasses = 4u;
 
 // Width, in standard deviations of the raw 5x5 neighbourhood, of the window
 // history is clamped to: 1.5 after a disocclusion, 5.5 once 16+ frames deep.

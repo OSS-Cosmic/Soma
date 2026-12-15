@@ -685,8 +685,6 @@ public:
 	void CreateWorldEntities(cLuxMap *apMap);
 	void DestroyWorldEntities(cLuxMap *apMap);
 
-	iLightPoint* GetAmbientLight(){ return mpAmbientLight;}
-
 	bool InDarkness();
 
 	void SetActive(bool abX);
@@ -696,14 +694,6 @@ private:
 
 	float mfMinDarknessLightLevel;
 	
-	float mfAmbientLightMinLightLevel;
-	float mfAmbientLightRadius;
-	float mfAmbientLightIntensity;
-	float mfAmbientLightIntensityMul;
-	float mfAmbientLightFadeInTime;
-	float mfAmbientLightFadeOutTime;
-	cColor mAmbientLightColor;
-
 	tString msLoopSoundFile;
 	float mfLoopSoundVolume;
 	float mfLoopSoundStartupTime;
@@ -718,9 +708,6 @@ private:
 
 	cSoundEntry *mpLoopSound;
 	float mfLoopSoundCount;
-
-	iLightPoint *mpAmbientLight;
-	bool mbAmbientLightIsOn;
 
 	bool mbActive;
 };

@@ -61,6 +61,9 @@ namespace hpl {
 		/** Instantiates the module class asClassName (default constructor). */
 		bool CreateScriptObject(const tString& asClassName);
 		asIScriptObject* GetScriptObject(){ return mpObject;}
+		/** New instance of asClassName owned by the caller (one reference). Leaves the
+		 *  module's own object alone, so many hosts can share one compiled module. */
+		asIScriptObject* CreateExtraScriptObject(const tString& asClassName);
 		asIScriptModule* GetModule(){ return mpModule;}
 		asIScriptContext* GetContext(){ return mpContext;}
 		/** Prepares a method of the script object; set args on GetContext() then ExecutePrepared. NULL if missing. */

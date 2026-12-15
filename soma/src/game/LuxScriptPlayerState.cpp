@@ -3,6 +3,7 @@
 #include "LuxPlayer.h"
 
 #include <cstddef>
+#include <cstdlib>
 
 static_assert(offsetof(cLuxScriptPlayerStateData, mpPlayer) == sizeof(void*), "cLuxPlayerState script layout");
 static_assert(offsetof(cLuxScriptMoveStateData, mfMaxSidwaySpeedMul) == sizeof(void*) * 2 + sizeof(float) * 11,
@@ -53,7 +54,10 @@ bool cLuxScriptPlayerState::OnSubExitPressed()
 	return true;
 }
 
-void cLuxScriptPlayerState::Update(float afTimeStep){ mScript.CallFloat("void Update(float)", afTimeStep); }
+void cLuxScriptPlayerState::Update(float afTimeStep)
+{
+	mScript.CallFloat("void Update(float)", afTimeStep);
+}
 void cLuxScriptPlayerState::PostUpdate(float afTimeStep){ mScript.CallFloat("void PostUpdate(float)", afTimeStep); }
 void cLuxScriptPlayerState::VariableUpdate(float afTimeStep){ mScript.CallFloat("void VariableUpdate(float)", afTimeStep); }
 void cLuxScriptPlayerState::OnDraw(float afFrameTime){ mScript.CallFloat("void OnDraw(float)", afFrameTime); }

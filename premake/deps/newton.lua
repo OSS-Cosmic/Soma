@@ -23,6 +23,7 @@ project "Newton"
         "dgCollisionNull", "dgCollisionScene", "dgCollisionSphere",
         "dgCollisionUserMesh", "dgConnectorConstraint", "dgConstraint", "dgContact",
         "dgCorkscrewConstraint", "dgHingeConstraint", "dgMeshEffect", "dgMeshEffect2",
+        "dgMeshEffect3", "dgMeshEffectSolidTree",
         "dgMinkowskiConv", "dgNarrowPhaseCollision", "dgPointToCurveConstraint",
         "dgSlidingConstraint", "dgUniversalConstraint", "dgUpVectorConstraint",
         "dgUserConstraint", "dgWorld", "dgWorldDynamicUpdate",

@@ -193,6 +193,8 @@ namespace hpl {
 			cFileTable mStaticFiles;
 			cFileTable mEntityFiles;
 			cFileTable mDecalFiles;
+			// LightMaskBox ID -> (WorldPos, Size) from the LightMask track.
+			std::map<std::string, std::pair<std::string, std::string> > mapLightMasks;
 		};
 
 		XMLElement* CloneInto(cOutput& aOut, const XMLElement* apSrc, XMLElement* apParent)
@@ -201,12 +203,6 @@ namespace hpl {
 			NormalizePathsRecursive(pCopy);
 			apParent->InsertEndChild(pCopy);
 			return pCopy;
-		}
-
-		bool IsFmodSound(const XMLElement* apObj)
-		{
-			const char* pFile = apObj->Attribute("SoundEntityFile");
-			return std::string(pFile ? pFile : "").find('.') == std::string::npos;
 		}
 
 		// Returns the converted copy, or NULL if the object was skipped.
@@ -252,15 +248,8 @@ namespace hpl {
 				++aStats.mlExposureAreas;
 				return NULL;
 			}
-			else if(asTrack == "Sound" && sType == "Sound" && IsFmodSound(apObj))
-			{
-				// SOMA sounds are FMOD event paths ("bank/group/event"), not .snt
-				// files; there is no FMOD backend, so they are dropped here instead
-				// of failing one by one in the sound manager.
-				NoteSkipped(aStats, "Sound(FMOD event)");
-			}
 			else if((asTrack == "Area" && sType == "Area") ||
-					(asTrack == "Light" && (sType == "PointLight" || sType == "SpotLight" || sType == "BoxLight")) ||
+					(asTrack == "Light" && (sType == "PointLight" || sType == "SpotLight" || sType == "BoxLight" || sType == "AreaLight")) ||
 					(asTrack == "Billboard" && sType == "Billboard") ||
 					(asTrack == "ParticleSystem" && sType == "ParticleSystem") ||
 					(asTrack == "Sound" && sType == "Sound") ||
@@ -269,6 +258,17 @@ namespace hpl {
 				pCopy = CloneInto(aOut, apObj, aOut.mpEntities);
 				// BoxLight irradiance probe data has no HPL2 counterpart.
 				DeleteChildren(pCopy, "Irradiance");
+				// Light mask: copy the connected LightMaskBox onto the light.
+				if(asTrack == "Light")
+				{
+					const char* pMaskID = apObj->Attribute("ConnectedLightMaskID");
+					auto itMask = pMaskID ? aOut.mapLightMasks.find(pMaskID) : aOut.mapLightMasks.end();
+					if(itMask != aOut.mapLightMasks.end())
+					{
+						pCopy->SetAttribute("LightMaskCenter", itMask->second.first.c_str());
+						pCopy->SetAttribute("LightMaskSize", itMask->second.second.c_str());
+					}
+				}
 				++aStats.mlEntities;
 			}
 			else
@@ -506,8 +506,8 @@ namespace hpl {
 		if(apObj == NULL) return false;
 		std::string sType = apObj->Name();
 		if(asTrack == "Primitive") return true;
-		if(asTrack == "Sound") return sType == "Sound" && !IsFmodSound(apObj);
-		if(asTrack == "Light") return sType == "PointLight" || sType == "SpotLight" || sType == "BoxLight";
+		if(asTrack == "Sound") return sType == "Sound";
+		if(asTrack == "Light") return sType == "PointLight" || sType == "SpotLight" || sType == "BoxLight" || sType == "AreaLight";
 		static const char* const vSame[] = {"StaticObject", "Decal", "Entity", "Area", "Billboard", "ParticleSystem", "FogArea"};
 		for(const char* pName : vSame)
 			if(asTrack == pName) return sType == pName;
@@ -626,6 +626,26 @@ namespace hpl {
 		out.mpExposureAreas = options.mbIncludeExposureAreas ? aOutDoc.NewElement("ExposureAreas") : NULL;
 
 		if(options.mbIncludeDirLight) ConvertDirLight(out, apMainDoc, stats);
+
+		// Light mask boxes first: lights in the Light track refer to them by ID.
+		for(size_t i = 0; i < avTracks.size(); ++i)
+		{
+			if(avTracks[i].first != "LightMask" || avTracks[i].second == NULL) continue;
+			const XMLElement* pRoot = avTracks[i].second->RootElement();
+			for(const XMLElement* pSection = pRoot ? pRoot->FirstChildElement("Section") : NULL; pSection;
+				pSection = pSection->NextSiblingElement("Section"))
+			{
+				const XMLElement* pObjects = pSection->FirstChildElement("Objects");
+				for(const XMLElement* pBox = pObjects ? pObjects->FirstChildElement("LightMaskBox") : NULL; pBox;
+					pBox = pBox->NextSiblingElement("LightMaskBox"))
+				{
+					const char* pID = pBox->Attribute("ID");
+					if(pID == NULL) continue;
+					out.mapLightMasks[pID] = std::make_pair(std::string(Attr(pBox, "WorldPos", "0 0 0")),
+															std::string(Attr(pBox, "Size", "0 0 0")));
+				}
+			}
+		}
 
 		bool bAnyTrack = false;
 		for(size_t i = 0; i < avTracks.size(); ++i)
@@ -846,7 +866,8 @@ namespace hpl {
 			if(asType == "Decal") return "Decal";
 			if(asType == "Entity") return "Entity";
 			if(asType == "Area") return "Area";
-			if(asType == "PointLight" || asType == "SpotLight" || asType == "BoxLight") return "Light";
+			// AreaLight is a redux addition (no retail class) kept in the Light track.
+			if(asType == "PointLight" || asType == "SpotLight" || asType == "BoxLight" || asType == "AreaLight") return "Light";
 			if(asType == "Billboard") return "Billboard";
 			if(asType == "ParticleSystem") return "ParticleSystem";
 			if(asType == "Sound") return "Sound";

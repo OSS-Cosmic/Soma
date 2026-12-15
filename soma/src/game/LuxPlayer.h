@@ -118,7 +118,8 @@ public:
 	void ChangeState(eLuxPlayerState aState);
 	eLuxPlayerState GetCurrentState(){ return mState;}
 	iLuxPlayerState* GetStateData(eLuxPlayerState aState){ return mvStates[aState];}
-	iLuxPlayerState* GetCurrentStateData(){ return mvStates[mState];}
+	// SOMA script states use ids past the native state table: no native data then.
+	iLuxPlayerState* GetCurrentStateData(){ return (size_t)mState < mvStates.size() ? mvStates[mState] : NULL;}
 
 	void ChangeMoveState(eLuxMoveState aState);
 	eLuxMoveState GetCurrentMoveState(){ return mMoveState;}
@@ -371,7 +372,8 @@ public:
 	void FadeCameraRollTo(int alId, float afX, float afSpeedMul, float afMaxSpeed);
 	void SetCameraRoll(int alId, float afX);
 	float GetDefaultFOV(){ return mfFOV; }
-	void FadeCameraFOVTo(float afTargetFOV, float afSpeed){ mfFOVGoal = afTargetFOV; mfFOVSpeed = afSpeed; }
+	// HPL3: afTargetFOV is the vertical FOV in radians (-1 = default), afSpeed radians per second.
+	void FadeCameraFOVTo(float afTargetFOV, float afSpeed){ mfFOVGoal = afTargetFOV; mfFOVSpeed = afSpeed; mbFOVFading = true; }
 
 	void AutomoveCharBodyTo(float afAcc, float afSpeedMul, float afMaxSpeed, const cVector3f& avPosition);
 	void SetAutomoveCharBodyTarget(const cVector3f& avPosition){ mvAutomoveTarget = avPosition; }
@@ -452,6 +454,8 @@ private:
 
 	float mfFOVGoal;
 	float mfFOVSpeed;
+	bool mbFOVFading;
+	float mfUserFOV; // radians, from the user setting
 
 	bool mbCameraLockActive;
 	cVector2f mvCameraLockYaw;

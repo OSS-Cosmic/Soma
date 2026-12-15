@@ -76,6 +76,18 @@ namespace hpl {
 		// afTime seconds (0 = switch now). "" fades to no grading.
 		void FadeGrading(const std::string& asFile, float afTime);
 
+		// HPL3 cWorld script API. Exposure / white cut change the map's base
+		// values (fading there unless an exposure area is in charge); the key
+		// applies at once.
+		void SetKey(float afKey) { mMap.mfKey = afKey; }
+		float GetKey() const { return mMap.mfKey; }
+		void FadeExposure(float afExposure, float afTime);
+		void FadeWhiteCut(float afWhiteCut, float afTime);
+		float GetFadeTime() const { return mfFadeTime; }
+		// Default grading table: what the map starts with and what Reset returns to.
+		void SetDefaultGrading(const std::string& asFile) { mMap.msColorGradingTexture = asFile; FadeGrading(asFile, 0.0f); }
+		const std::string& GetDefaultGrading() const { return mMap.msColorGradingTexture; }
+
 		// Current (faded) values.
 		float GetExposure() const { return mfExposure; }
 		float GetWhiteCut() const { return mfWhiteCut; }

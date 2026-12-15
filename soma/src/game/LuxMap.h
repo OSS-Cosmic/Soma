@@ -100,11 +100,22 @@ public:
 	 */
 	bool SetupScriptClass();
 	bool HasScriptClass(){ return mbScriptClass;}
+	iScript* GetScript(){ return mpScript.Get();}
+
+	// Ray length for player focus picking (retail cLuxMap +0xf4, default 3).
+	float GetMaxInteractDistance(){ return mfMaxInteractDistance;}
+	void SetMaxInteractDistance(float afX){ mfMaxInteractDistance = afX;}
 	tLuxEntityList& GetEntityList(){ return mlstEntities;}
 	/** Calls cScrMap::OnAction(int, bool) if the map script has a class. */
 	void RunScriptAction(int alAction, bool abPressed);
 	/** Calls cScrMap::OnGui(float) if the map script has a class. */
 	void RunScriptOnGui(float afTimeStep);
+	/** Calls the map script function "void asFunc(const tString&in, float)" (prop OnGui functions). */
+	bool RunScriptPropGui(const tString& asFunc, const tString& asEntity, float afTimeStep);
+	void RunScriptVariableUpdate(float afFrameTime);
+	void RunScriptMethodFloat(const char* asDecl, float afX);
+	/** Runs "void Func()" on the map's script class; safe while the map script is running. */
+	bool RunScriptMethodVoidNested(const tString& asDecl);
 
 	void OnRenderSolid(DebugDraw* apDebugDraw);
 	
@@ -128,6 +139,9 @@ public:
 	void DestroyEntity(iLuxEntity *apEntity);
 	iLuxEntity *GetEntityByName(const tString& asName, eLuxEntityType aType=eLuxEntityType_LastEnum, int alSubType=-1);
 	iLuxEntity *GetEntityByID(int alID, eLuxEntityType aType=eLuxEntityType_LastEnum, int alSubType=-1);
+	/** Appends every entity whose name matches asPattern ('*' any run, '?' one character). */
+	void GetEntityArray(const tString& asPattern, std::vector<iLuxEntity*>& avOutEntities);
+	static bool NameMatches(const char *apPattern, const char *apName);
 	iLuxEntity *GetLatestEntity(){ return mpLatestAddedEntity;}
 	void ResetLatestEntity(){ mpLatestAddedEntity=NULL;}
 	bool EntityExists(iLuxEntity *apEntity);
@@ -186,8 +200,11 @@ public:
 	cLuxEventTimer* GetTimer(const tString& asName);
 	
 	void AddDissolveEntity(cMeshEntity *apMeshEntity, float afTime);
+	/** HPL3 cLux_PreloadEntity: keeps the .ent's mesh loaded while this map exists. */
+	void PreloadEntity(const tString &asFile);
 
-	cLuxLampLightConnection* AddLampLightConnection(cLuxProp_Lamp *apLamp, iLight *apLight, float afAmount, bool abUseOnColor, bool abUseSpec);
+	// alType: eLuxLampLightConnectionType (LuxProp.h)
+	cLuxLampLightConnection* AddLampLightConnection(iLuxProp *apProp, iLight *apLight, float afAmount, bool abUseOnColor, bool abUseSpec, int alType = 0);
 	cLuxLampLightConnection* GetLampLightConnection(iLight *apLight);
 
 	cLuxScriptVar* GetVar(const tString &asName);
@@ -230,6 +247,7 @@ private:
 
 	SharedResourceHandle<iScript> mpScript;
 	bool mbScriptClass = false;
+	float mfMaxInteractDistance = 3.0f;
 
 	tString msLanternLitCallback;
 
@@ -270,6 +288,9 @@ private:
 	tLuxDissolveEntityList mlstDissolveEntities;
 
 	tLuxLampLightConnectionList mlstLampLightConnections;
+
+	std::vector<cMesh*> mvPreloadedMeshes;
+	tStringSet msetPreloadedEntities;
 };
 
 //----------------------------------------------

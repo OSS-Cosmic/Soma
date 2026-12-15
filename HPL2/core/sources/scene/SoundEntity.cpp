@@ -18,10 +18,14 @@
  */
 
 #include "scene/SoundEntity.h"
+#include "engine/Interface.h"
+
+#include <algorithm>
 
 #include "sound/SoundHandler.h"
 #include "sound/SoundChannel.h"
 #include "sound/SoundEntityData.h"
+#include "sound/SoundEvent.h"
 #include "sound/LowLevelSound.h"
 #include "sound/Sound.h"
 #include "sound/SoundData.h"
@@ -111,6 +115,14 @@ namespace hpl {
 	cSoundEntity::~cSoundEntity()
 	{
 		if(mbLog)Log("Deleting %d\n", this);
+		if(mpEvent)
+		{
+			if(iSoundEventSystem *pSystem = Interface<iSoundEventSystem>::Get()) pSystem->DestroyEvent(mpEvent, false);
+			mpEvent = NULL;
+			hplDelete(mpSoundCallback);
+			hplDelete(mpData); // owned, not from the manager
+			return;
+		}
 		for(int i=0; i<3; i++)
 		{
 			if(mpSoundHandler->IsValid(mvSoundEntries[i], mvSoundEntryID[i]))
@@ -251,6 +263,17 @@ namespace hpl {
 	void cSoundEntity::Play(bool abPlayStart)
 	{
 		if(mpSoundHandler->GetSilent())	return;
+		if(mpEvent)
+		{
+			mbStopped = false;
+			mbFadingOut = false;
+			mfEventFadeVolume = mfEventFadeTarget = 1;
+			mfEventFadeSpeed = 0;
+			if(mpEvent->IsPlaying()==false) mpEvent->Start();
+			mbEventStarted = true;
+			UpdateEvent(0);
+			return;
+		}
 
 		if(mbLog)Log("Playing %d\n", this);
 		mbStopped =false;
@@ -286,6 +309,12 @@ namespace hpl {
 
 		mbStopped = true;
 		mbOutOfRange = false;
+
+		if(mpEvent)
+		{
+			mpEvent->Stop(abPlayEnd==false);
+			return;
+		}
 		
 		if(mvSoundEntries[eSoundEntityType_Main]==NULL) return;
 
@@ -322,6 +351,19 @@ namespace hpl {
 
         if(mbLog)Log("Fade in %d\n", this);
 
+		if(mpEvent)
+		{
+			Play(false);
+			if(afSpeed > 0)
+			{
+				mfEventFadeVolume = 0;
+				mfEventFadeTarget = 1;
+				mfEventFadeSpeed = afSpeed;
+				UpdateEvent(0);
+			}
+			return;
+		}
+
 		Play(false);
 		cSoundEntry* pEntry = GetSoundEntry(eSoundEntityType_Main, false);
 		if(pEntry)
@@ -340,6 +382,14 @@ namespace hpl {
 		if(mpSoundHandler->GetSilent())	return;
 
 		if(mbLog)Log("Fading out %d\n", this);
+
+		if(mpEvent)
+		{
+			if(afSpeed <= 0 || mbStopped){ Stop(false); return; }
+			mfEventFadeTarget = 0;
+			mfEventFadeSpeed = afSpeed;
+			return;
+		}
 
 		if(mvSoundEntries[eSoundEntityType_Main]==NULL)
 		{
@@ -364,6 +414,7 @@ namespace hpl {
 
 	bool cSoundEntity::IsStopped()
 	{
+		if(mpEvent) return mbStopped;
 		if(mbStopped && mvSoundEntries[eSoundEntityType_Stop]==NULL)
 		{
 			return true;
@@ -391,6 +442,12 @@ namespace hpl {
 	{
 		if(mpSoundHandler->GetSilent())
 		{
+			return;
+		}
+
+		if(mpEvent)
+		{
+			UpdateEvent(afTimeStep);
 			return;
 		}
 
@@ -672,6 +729,46 @@ namespace hpl {
 		return true;
 
 		//for(int i=0; i<3; ++i) mvSoundEntries[i] = NULL;
+	}
+
+	//-----------------------------------------------------------------------
+
+	void cSoundEntity::SetupEvent(iSoundEvent *apEvent)
+	{
+		mpEvent = apEvent;
+		mfMinDistance = apEvent->GetMinDistance();
+		mfMaxDistance = apEvent->GetMaxDistance();
+		mBoundingVolume.SetSize(mfMaxDistance*2);
+	}
+
+	void cSoundEntity::UpdateEvent(float afTimeStep)
+	{
+		if(mfEventFadeVolume != mfEventFadeTarget)
+		{
+			float fStep = mfEventFadeSpeed * afTimeStep;
+			if(mfEventFadeVolume < mfEventFadeTarget) mfEventFadeVolume = std::min(mfEventFadeVolume + fStep, mfEventFadeTarget);
+			else mfEventFadeVolume = std::max(mfEventFadeVolume - fStep, mfEventFadeTarget);
+
+			if(mbFadingOut && mfEventFadeVolume <= 0){ Stop(false); return; }
+		}
+
+		if(mbStopped) return;
+
+		// Entities start playing on their own, like .snt entities do in UpdateLogic.
+		if(mbEventStarted==false)
+		{
+			mpEvent->Start();
+			mbEventStarted = true;
+		}
+		else if(mpEvent->IsPlaying()==false)
+		{
+			// One shot over (or the instance was stolen).
+			mbStopped = true;
+			return;
+		}
+
+		if(mpEvent->Is3D() && mbForcePlayAsGUISound==false) mpEvent->SetPosition(GetWorldPosition());
+		mpEvent->SetVolume(mfVolume * mfEventFadeVolume);
 	}
 
 	//-----------------------------------------------------------------------

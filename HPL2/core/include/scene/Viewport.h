@@ -79,6 +79,7 @@ class cFrustum;
 class iRenderer;
 class cRenderSettings;
 class cPostEffectComposite;
+class iPostEffect;
 class cWorld;
 class cGuiSet;
 class Image;
@@ -711,6 +712,10 @@ public:
   void SetPostEffectComposite(cPostEffectComposite *apPostEffectComposite) {
     mpPostEffectComposite = apPostEffectComposite;
   }
+  // HPL3: the tone mapping effect of this viewport's composite (not owned).
+  void SetToneMappingEffect(iPostEffect *apEffect) { mpToneMappingEffect = apEffect; }
+  iPostEffect *GetToneMappingEffect() { return mpToneMappingEffect; }
+
   cPostEffectComposite *GetPostEffectComposite() {
     return mpPostEffectComposite;
   }
@@ -916,6 +921,7 @@ private:
 
   iRenderer *mpRenderer;
   cPostEffectComposite *mpPostEffectComposite;
+  iPostEffect *mpToneMappingEffect = nullptr;
 
   RI_PogoBuffer mPogoBuffer = {};
   uint32_t mlPogoWidth = 0;

@@ -92,4 +92,17 @@ public:
 
 //----------------------------------------------
 
+// SOMA EntityType "StaticCollider" (block_box_static etc.): invisible collision
+// blocker. Retail cLuxStaticColliderLoader hides the mesh and applies the
+// instance collision vars to the bodies.
+class cLuxStaticColliderLoader : public cLuxStaticPropLoader
+{
+public:
+	cLuxStaticColliderLoader(const tString& asName) : cLuxStaticPropLoader(asName) {}
+
+	void AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf &a_mtxTransform,cWorld *apWorld, cResourceVarsObject *apInstanceVars);
+};
+
+//----------------------------------------------
+
 #endif // LUX_STATIC_PROP_H

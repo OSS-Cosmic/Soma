@@ -274,27 +274,41 @@ bool iEntityWrapperDataLight::Load(tinyxml2::XMLElement* apElement)
 	{
 		SetBool(eLightBool_RadiusDerived, apElement->Attribute("Re_Radius")==NULL);
 
-		// One lighting model: the photometry is always the version 2 (Re_)
-		// set. A light the file only gives retail values is seeded with them
-		// promoted exactly as the loader promotes them (the retail radius is
-		// the intensity; the reach stays derived), and saving writes them out.
-		const auto Seed = [&](int alBaseId, float afValue)
+		// The retail fields (Radius, Brightness, FalloffPow) are the light;
+		// the engine promotes them for both renderers. Re_ values are direct
+		// overrides, kept only when authored. Earlier editor builds seeded
+		// every light with its promoted values: a set that still equals that
+		// promotion carries no authoring, so it is dropped here and the light
+		// follows its retail fields again.
+		const auto Link = [&](int alBaseId) -> const cLightReduxLink*
 		{
 			for(size_t i=0; i<vLinks.size(); ++i)
-			{
-				if(vLinks[i].mType!=eVariableType_Float ||
-				   vLinks[i].mlReduxId!=alBaseId + LightReduxPropIdOffset) continue;
-				if(GetBool(vLinks[i].mlSetId)==false)
-				{
-					SetFloat(vLinks[i].mlReduxId, afValue);
-					SetBool(vLinks[i].mlSetId, true);
-				}
-				return;
-			}
+				if(vLinks[i].mType==eVariableType_Float &&
+				   vLinks[i].mlReduxId==alBaseId + LightReduxPropIdOffset) return &vLinks[i];
+			return NULL;
 		};
-		Seed(eLightFloat_Intensity, GetFloat(eLightFloat_Radius));
-		Seed(eLightFloat_FlickerOffIntensity, GetFloat(eLightFloat_FlickerOffRadius));
-		Seed(eLightFloat_SourceRadius, 0.0f);
+		const auto Matches = [&](const cLightReduxLink* apLink, float afPromoted)
+		{
+			if(apLink==NULL || GetBool(apLink->mlSetId)==false) return true;
+			const float fValue = GetFloat(apLink->mlReduxId);
+			return fabsf(fValue - afPromoted) <= 1e-4f * std::max(1.0f, fabsf(afPromoted));
+		};
+		const cLightReduxLink* pIntensity = Link(eLightFloat_Intensity);
+		const cLightReduxLink* pOffIntensity = Link(eLightFloat_FlickerOffIntensity);
+		const cLightReduxLink* pSourceRadius = Link(eLightFloat_SourceRadius);
+		const cLightReduxLink* pReach = Link(eLightFloat_Radius);
+		const float fBrightness = std::max(GetFloat(eLightFloat_Brightness), 0.0f);
+		const bool bSeeded = pIntensity && GetBool(pIntensity->mlSetId) &&
+							 (pReach==NULL || GetBool(pReach->mlSetId)==false) &&
+							 Matches(pIntensity, GetFloat(eLightFloat_Radius) * fBrightness) &&
+							 Matches(pOffIntensity, GetFloat(eLightFloat_FlickerOffRadius) * fBrightness) &&
+							 Matches(pSourceRadius, 0.0f);
+		if(bSeeded)
+		{
+			SetBool(pIntensity->mlSetId, false);
+			if(pOffIntensity) SetBool(pOffIntensity->mlSetId, false);
+			if(pSourceRadius) SetBool(pSourceRadius->mlSetId, false);
+		}
 	}
 
 	return bRet;
@@ -343,6 +357,8 @@ iEntityWrapperLight::iEntityWrapperLight(iEntityWrapperData* apData) : iEntityWr
 	mbRadiusDerived = false;
 	mfFlickerOffRadius = 0.0f;
 	mfFlickerOffIntensity = 0.0f;
+	mfBrightness = 1.0f;
+	mfFalloffPow = 1.0f;
 	mcolDiffuseColor = cColor(1);
 }
 
@@ -421,7 +437,19 @@ float iEntityWrapperLight::GetEffectiveIntensity()
 {
 	if(IsRayTracedOnly()) return mfIntensity;
 	std::map<int,float>::iterator it = mmapReduxFloat.find(eLightFloat_Intensity);
-	return it!=mmapReduxFloat.end() ? it->second : mfRadius;
+	return it!=mmapReduxFloat.end() ? it->second : PromotedLegacy().mfIntensity;
+}
+
+// The retail radius / Brightness promoted as the game loader does
+// (EngineFileLoading: PromoteLegacyLightParameters): intensity = R * Brightness.
+hpl::cRayTracedLightParameters iEntityWrapperLight::PromotedLegacy()
+{
+	hpl::cLegacyLightParameters legacy;
+	legacy.mfRadius = mfRadius;
+	legacy.mfFlickerOffRadius = mfFlickerOffRadius;
+	legacy.mfBrightness = std::max(mfBrightness, 0.0f);
+	const cColor col = GetEffectiveDiffuseColor();
+	return hpl::PromoteLegacyLightParameters(legacy, col.r, col.g, col.b);
 }
 
 float iEntityWrapperLight::GetEffectiveReach()
@@ -444,7 +472,7 @@ float iEntityWrapperLight::GetEffectiveFlickerOffValue()
 {
 	if(IsRayTracedOnly()) return mfFlickerOffIntensity;
 	std::map<int,float>::iterator it = mmapReduxFloat.find(eLightFloat_FlickerOffIntensity);
-	return it!=mmapReduxFloat.end() ? it->second : mfFlickerOffRadius;
+	return it!=mmapReduxFloat.end() ? it->second : PromotedLegacy().mfFlickerOffIntensity;
 }
 
 cColor iEntityWrapperLight::GetEffectiveDiffuseColor()
@@ -659,6 +687,12 @@ bool iEntityWrapperLight::GetProperty(int alPropID, float& afX)
 	case eLightFloat_FlickerOffRadius:
 		afX = GetFlickerOffRadius();
 		break;
+	case eLightFloat_Brightness:
+		afX = GetBrightness();
+		break;
+	case eLightFloat_FalloffPow:
+		afX = GetFalloffPow();
+		break;
 	case eLightFloat_FlickerOffIntensity:
 		afX = GetFlickerOffIntensity();
 		break;
@@ -803,6 +837,12 @@ bool iEntityWrapperLight::SetProperty(int alPropID, const float& afX)
 		break;
 	case eLightFloat_FlickerOffRadius:
 		SetFlickerOffRadius(afX);
+		break;
+	case eLightFloat_Brightness:
+		SetBrightness(afX);
+		break;
+	case eLightFloat_FalloffPow:
+		SetFalloffPow(afX);
 		break;
 	case eLightFloat_FlickerOffIntensity:
 		SetFlickerOffIntensity(afX);
@@ -990,6 +1030,11 @@ void iEntityWrapperLight::ApplyLightValues()
 	rayTraced.mDefaultDiffuseColor = rayTraced.mDiffuseColor;
 	rayTraced.mbCastShadows = mbCastShadows;
 	pLight->SetTuning(rayTraced);
+	// Retail model, set exactly as the game loader does (EngineFileLoading):
+	// a reach that follows the intensity is intensity / Brightness (= Radius
+	// for a promoted light), and FalloffPow shapes the attenuation.
+	pLight->SetRetailBrightness(std::max(mfBrightness, 0.0f));
+	pLight->SetFalloffPow(mfFalloffPow);
 }
 
 //------------------------------------------------------------------------------
@@ -1092,6 +1137,22 @@ void iEntityWrapperLight::SetFlickerOffRadius(float afX)
 	mfFlickerOffRadius = afX;
 
 	mbFlickerUpdated = true;
+	ApplyLightValues();
+}
+
+void iEntityWrapperLight::SetBrightness(float afX)
+{
+	mfBrightness = afX;
+
+	mbFlickerUpdated = true;
+	ApplyLightValues();
+}
+
+void iEntityWrapperLight::SetFalloffPow(float afX)
+{
+	mfFalloffPow = afX;
+
+	ApplyLightValues();
 }
 
 

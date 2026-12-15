@@ -18,6 +18,7 @@
  */
 
 #include "LuxEntity.h"
+#include "LuxEntityScript.h"
 
 #include "LuxMap.h"
 #include "LuxPlayer.h"
@@ -25,6 +26,7 @@
 
 #include <tinyxml2.h>
 #include "resources/XmlHelper.h"
+#include "resources/Resources.h"
 
 //////////////////////////////////////////////////////////////////////////
 // CONSTRUCTORS
@@ -36,6 +38,7 @@ iLuxEntity::iLuxEntity(const tString &asName, int alID, cLuxMap *apMap, eLuxEnti
 {
 	msName = asName;
 	mpMap = apMap;
+	mpScriptComponent = NULL;
 	mEntityType = aEntityType;
 	mlID = alID;
 	mbActive = true;
@@ -66,6 +69,8 @@ iLuxEntity::iLuxEntity(const tString &asName, int alID, cLuxMap *apMap, eLuxEnti
 
 iLuxEntity::~iLuxEntity()
 {
+	if(mpScriptComponent){ hplDelete(mpScriptComponent); mpScriptComponent = NULL; }
+
 	for(size_t i=0; i<mvPreloadedMeshes.size();++i)
 	{
 		gpBase->mpEngine->GetResources()->GetMeshManager()->Destroy(mvPreloadedMeshes[i]);
@@ -102,6 +107,19 @@ void iLuxEntity::UpdateLogic(float afTimeStep)
 	///////////////////////
 	// Update implemented 
 	OnUpdate(afTimeStep);
+
+	if(mpScriptComponent) mpScriptComponent->Update(afTimeStep);
+}
+
+void iLuxEntity::PostUpdateLogic(float afTimeStep)
+{
+	if(mpScriptComponent) mpScriptComponent->PostUpdate(afTimeStep);
+}
+
+void iLuxEntity::SetScriptComponent(cLuxEntityScript *apScript)
+{
+	if(mpScriptComponent && mpScriptComponent != apScript) hplDelete(mpScriptComponent);
+	mpScriptComponent = apScript;
 }
 
 //-----------------------------------------------------------------------
@@ -150,6 +168,7 @@ void iLuxEntity::SetActive(bool abX)
 	mbActive = abX;
 
 	OnSetActive(abX);
+	if(mpScriptComponent) mpScriptComponent->OnSetActive(abX);
 }
 
 //-----------------------------------------------------------------------
@@ -187,6 +206,38 @@ void iLuxEntity::AddConnection(const tString& asName, iLuxEntity *apEntity, bool
 	cLuxEntityConnection *pConnection = hplNew(cLuxEntityConnection, (asName, apEntity,abInvertStateSent, alStatesUsed, asCallbackFunc));
 
 	mvConnections.push_back(pConnection);
+}
+
+//-----------------------------------------------------------------------
+
+void iLuxEntity::LoadEntityConnectionVars(cResourceVarsObject *apInstanceVars)
+{
+	mvConnectedEntityNames.clear();
+	if(apInstanceVars==NULL) return;
+	cString::GetStringVec(apInstanceVars->GetVarString("ConnectedEntity", ""), mvConnectedEntityNames);
+	mbConnectedEntityInvertState = apInstanceVars->GetVarBool("ConnectedEntityInvertState", false);
+	mlConnectedEntityStatesUsed = apInstanceVars->GetVarInt("ConnectedEntityStatesUsed", 0);
+}
+
+//-----------------------------------------------------------------------
+
+void iLuxEntity::SetupEntityConnection()
+{
+	// Retail 0xb4ca00: every entity matching each name gets a "Main" connection.
+	std::vector<iLuxEntity*> vEntities;
+	for(const tString &sName : mvConnectedEntityNames)
+	{
+		vEntities.clear();
+		mpMap->GetEntityArray(sName, vEntities);
+		if(vEntities.empty())
+		{
+			Error("Could not find any entity '%s' to connect with '%s'\n", sName.c_str(), msName.c_str());
+			continue;
+		}
+		for(iLuxEntity *pEntity : vEntities)
+			AddConnection("Main", pEntity, mbConnectedEntityInvertState, mlConnectedEntityStatesUsed, "");
+	}
+	mvConnectedEntityNames.clear();
 }
 
 //-----------------------------------------------------------------------
@@ -332,6 +383,8 @@ void iLuxEntity::ConnectionStateChange(int alState)
 		//Log("Send state '%s'%d to '%s'as %d\n", msName.c_str(), alState, pConn->GetEntity()->GetName().c_str(), lState);
 
         pConn->GetEntity()->OnConnectionStateChange(this,lState);
+		if(pConn->GetEntity()->mpScriptComponent)
+			pConn->GetEntity()->mpScriptComponent->OnConnectionStateChange(this,lState);
 
 		if(pConn->GetCallbackFunc()!="")
 		{
@@ -349,34 +402,37 @@ void iLuxEntity::ConnectionStateChange(int alState)
 
 void iLuxEntity::PreloadEntityModel(const tString &asFile)
 {
+	if(cMesh *pMesh = LoadEntityModelMesh(asFile)) mvPreloadedMeshes.push_back(pMesh);
+}
+
+cMesh* iLuxEntity::LoadEntityModelMesh(const tString &asFile)
+{
 	cResources *pResources = gpBase->mpEngine->GetResources();
 
 	tString sFileName = cString::SetFileExt(asFile,"ent");
-	
+
 	//////////////////////
 	// Load XML document
 	tinyxml2::XMLElement *pEntityDoc = pResources->LoadXmlDocument(sFileName);
 	if(pEntityDoc==NULL){
 		Error("Could not load xml file '%s'\n", sFileName.c_str());
-		return;
+		return NULL;
 	}
 
 	//////////////////////
 	// Get Model File name
 	tinyxml2::XMLElement *pModelDataElem = pEntityDoc->FirstChildElement("ModelData");
-	tinyxml2::XMLElement *pMeshElem = pModelDataElem->FirstChildElement("Mesh");
-
-	tString sModelFile = hpl::GetAttributeString(pMeshElem, "Filename","");
+	tinyxml2::XMLElement *pMeshElem = pModelDataElem ? pModelDataElem->FirstChildElement("Mesh") : NULL;
+	tString sModelFile = pMeshElem ? hpl::GetAttributeString(pMeshElem, "Filename","") : "";
 
 	//////////////////////
 	// Load Mesh
-	cMesh *pMesh = pResources->GetMeshManager()->CreateMesh(sModelFile);
-	if(pMesh)
-		mvPreloadedMeshes.push_back(pMesh);
-	else
-		Error("Could not load mesh '%s' when preloading!\n",sModelFile.c_str());
+	cMesh *pMesh = sModelFile=="" ? NULL : pResources->GetMeshManager()->CreateMesh(sModelFile);
+	if(pMesh==NULL)
+		Error("Could not load mesh '%s' when preloading '%s'!\n",sModelFile.c_str(), sFileName.c_str());
 
 	pResources->DestroyXmlDocument(pEntityDoc);
+	return pMesh;
 }
 
 //-----------------------------------------------------------------------
@@ -542,6 +598,7 @@ void iLuxEntity::LoadFromSaveData(iLuxEntity_SaveData* apSaveData)
 
 void iLuxEntity::SetupSaveData(iLuxEntity_SaveData *apSaveData)
 {
+	STLDeleteAll(mvConnections);
 	mvConnections.resize(apSaveData->mvConnections.Size());
 	for(size_t i=0; i<apSaveData->mvConnections.Size();++i)
 	{

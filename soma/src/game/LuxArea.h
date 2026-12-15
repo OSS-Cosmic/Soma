@@ -74,6 +74,8 @@ public:
 	cVector3f GetPosition() { return mpBody->GetLocalPosition(); }
 
 	int GetBodyNum(){ return 1; }
+	const cVector3f& GetSize() const { return mvSize; }
+	const cMatrixf& GetOnLoadTransform() const { return m_mtxTransform; }
 	iPhysicsBody* GetBody(int alIdx){ return mpBody;}
 
 	eLuxFocusCrosshair GetFocusCrosshair(iPhysicsBody *apBody, const cVector3f &avPos);

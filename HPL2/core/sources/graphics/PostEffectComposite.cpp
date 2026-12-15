@@ -98,6 +98,23 @@ void cPostEffectComposite::AddPostEffect(iPostEffect *apPostEffect,
                    });
 }
 
+void cPostEffectComposite::RemovePostEffect(iPostEffect *apPostEffect) {
+  m_postEffects.erase(
+      std::remove_if(m_postEffects.begin(), m_postEffects.end(),
+                     [apPostEffect](const PostEffectEntry &e) {
+                       return e._effect == apPostEffect;
+                     }),
+      m_postEffects.end());
+}
+
+iPostEffect *cPostEffectComposite::GetPostEffectFromType(const char *asType) const {
+  for (const auto &entry : m_postEffects) {
+    if (entry._effect->GetTypeName() == asType)
+      return entry._effect;
+  }
+  return nullptr;
+}
+
 bool cPostEffectComposite::HasActiveEffects() {
   for (const auto &entry : m_postEffects) {
     if (entry._effect->IsActive())

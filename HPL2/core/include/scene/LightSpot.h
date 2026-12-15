@@ -53,6 +53,11 @@ namespace hpl {
 		void SetNearClipPlane(float afX) { mfNearClipPlane = afX; mbProjectionUpdated = true;}
 		float GetNearClipPlane() { return mfNearClipPlane;}
 
+		// Retail SOMA cone edge: pow(1 - 2*|uv - 0.5|, x) over the projected
+		// spot. 0 = not authored (Amnesia): the analytic smoothstep cone.
+		void SetSpotFalloffPow(float afX) { mfSpotFalloffPow = afX; }
+		float GetSpotFalloffPow() const { return mfSpotFalloffPow; }
+
 		void SetRadius(float afX) override;
 		// The projection, view-projection and frustum are all functions of the
 		// resolved reach, so they must fall out whenever the tuning resolves
@@ -87,6 +92,7 @@ namespace hpl {
 		float mfFOV;
 		float mfAspect;
 		float mfNearClipPlane;
+		float mfSpotFalloffPow = 0.0f;
 
 		bool mbFovUpdated;
 		float mfTanHalfFOV;

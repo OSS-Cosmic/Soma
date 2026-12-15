@@ -1,9 +1,8 @@
-/// Copyright 2023 Michael Pollind
 /// SPDX-License-Identifier: GPL-3.0
 //
-// Slang port of HPL2's radial_blur_posteffect.frag.fsl. Five-tap radial blur
-// from the screen-center outward; intensity ramps with distance from center
-// past `blurStartDist` (in half-screen-width units).
+// SOMA (HPL3) radial blur (posteffect_radial_blur_frag.hpsl): blur along the
+// direction to the screen centre, growing with distance past BlurStartDist.
+// Size is in uv units, Alpha weights the blurred samples against the source.
 //
 // Bindings (set 0):
 //   binding 0 : SamplerState inputSampler
@@ -19,9 +18,10 @@ Texture2D<float4> sourceInput;
 
 struct RadialBlurPC
 {
-    float  size;
-    float  blurStartDist;
-    float2 screenDim;
+    float size;
+    float blurStartDist;
+    float alpha;
+    float pad;
 };
 
 [vk::push_constant]
@@ -32,32 +32,36 @@ struct PSIn
     [vk::location(0)] float2 v_uv : TEXCOORD0;
 };
 
-static float3 SampleTextureBlur(float2 viewTexel, float2 screenCoord,
-                                 float2 dir, float sizeMul, float colorMul)
-{
-    float2 pos = (screenCoord + dir * sizeMul) * viewTexel;
-    return sourceInput.Sample(inputSampler, pos).rgb * colorMul;
-}
-
 [shader("fragment")]
 float4 psMain(PSIn pin) : SV_Target
 {
-    float2 viewTexel      = 1.0f / gPushConstants.screenDim;
-    float2 halfScreenSize = gPushConstants.screenDim * 0.5f;
-    float2 screenCoord    = pin.v_uv * gPushConstants.screenDim;
+    const float2 uv = pin.v_uv;
+    float2 dir = float2(0.5f, 0.5f) - uv;
+    float dist = length(dir) / 0.5f;
+    dir = length(dir) > 1e-6f ? normalize(dir) : float2(0.0f, 0.0f);
+    dist = max(0.0f, dist - gPushConstants.blurStartDist);
+    dir *= dist * gPushConstants.size;
 
-    float2 vDir = halfScreenSize - screenCoord;
-    float  fDist = length(vDir) / halfScreenSize.x;
-    vDir = normalize(vDir);
-    fDist = max(0.0f, fDist - gPushConstants.blurStartDist);
+    float3 blurred = float3(0.0f, 0.0f, 0.0f);
+    float totalWeight = 0.0f;
+    [unroll]
+    for (int i = 1; i < 4; ++i)
+    {
+        const float d = i / 7.0f;
+        float weight = (1.0f - d) * (1.0f - d);
+        totalWeight += weight;
+        blurred += sourceInput.Sample(inputSampler, uv + dir * d).rgb * weight;
 
-    vDir *= fDist * gPushConstants.size * gPushConstants.screenDim.x;
-    float3 vDiffuseColor = float3(0.0f);
-    vDiffuseColor += SampleTextureBlur(viewTexel, screenCoord, vDir, -1.0f, 0.1f);
-    vDiffuseColor += SampleTextureBlur(viewTexel, screenCoord, vDir, -0.5f, 0.2f);
-    vDiffuseColor += SampleTextureBlur(viewTexel, screenCoord, vDir,  0.0f, 0.5f);
-    vDiffuseColor += SampleTextureBlur(viewTexel, screenCoord, vDir,  0.5f, 0.2f);
-    vDiffuseColor += SampleTextureBlur(viewTexel, screenCoord, vDir,  1.0f, 0.1f);
-    vDiffuseColor /= 1.1f;
-    return float4(vDiffuseColor, 1.0f);
+        // Second tap at the same spot, dropped once it leaves the screen
+        // (matches the retail shader).
+        const float2 mirror = uv + dir * d;
+        const float2 outside = abs(mirror - 0.5f);
+        weight *= float(max(outside.x, outside.y) < 1.0f);
+        totalWeight += weight;
+        blurred += sourceInput.Sample(inputSampler, mirror).rgb * weight;
+    }
+
+    const float alpha = gPushConstants.alpha;
+    const float3 color = (sourceInput.Sample(inputSampler, uv).rgb + blurred * alpha) / (1.0f + totalWeight * alpha);
+    return float4(color, 1.0f);
 }

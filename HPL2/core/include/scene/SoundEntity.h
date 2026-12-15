@@ -30,6 +30,7 @@ namespace hpl {
 	class cSoundEntityManager;
 	class cWorld;
 	class cSoundEntry;
+	class iSoundEvent;
 
 	class cSoundEntity;
 
@@ -99,6 +100,11 @@ namespace hpl {
 
 		cSoundEntityData* GetData(){ return mpData;}
 
+		/** Set when the entity plays an event (SOMA FMOD event) instead of .snt sounds. */
+		iSoundEvent* GetEvent(){ return mpEvent;}
+		/** Takes ownership of apEvent; apData is an empty data owned by the entity. */
+		void SetupEvent(iSoundEvent *apEvent);
+
 		int GetCreationID(){ return mlCreationID; }
 
 		static void AddGlobalCallback(iSoundEntityGlobalCallback *apCallback);
@@ -111,6 +117,13 @@ namespace hpl {
 		bool PlaySound(eSoundEntityType aType,bool abLoop);
 
 		float GetListenerSqrLength();
+		void UpdateEvent(float afTimeStep);
+
+		iSoundEvent *mpEvent = NULL;
+		float mfEventFadeVolume = 1;  // fade multiplier
+		float mfEventFadeTarget = 1;
+		float mfEventFadeSpeed = 0;
+		bool mbEventStarted = false;
 
 		cSoundEntityManager *mpSoundEntityManager;
 		cSoundHandler *mpSoundHandler;

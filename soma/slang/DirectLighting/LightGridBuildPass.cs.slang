@@ -135,6 +135,18 @@ float cellLightWeight(float3 lightPos, float power, float radius, float3 cellCen
     return power * lightReachWindow(d, radius) / (d * d + kPointLightSourceRadiusSq);
 }
 
+// Point/spot weight on the same radial model the shading uses.
+float cellPointLightWeight(float3 lightPos, float power, float radius, float falloff, float3 cellCenter,
+                           float3 maskCenter, float3 maskHalfExtent)
+{
+    if (radius <= 0.f)
+        return 0.f;
+    if (!lightMaskOverlapsBox(cellCenter, float3(kLightGridUnit * 0.5f), maskCenter, maskHalfExtent))
+        return 0.f; // cell is outside the light's mask box: nothing lit here
+    float3 delta = max(abs(lightPos - cellCenter) - kLightGridUnit * 0.5f, float3(0.0f));
+    return power * pointLightAtten(length(delta), radius, falloff);
+}
+
 float lightMaxChannel(float3 c) { return max(c.x, max(c.y, c.z)); }
 
 [numthreads(64, 1, 1)]
@@ -172,10 +184,10 @@ void binLights(uint3 dispatchThreadId: SV_DispatchThreadID)
             continue;
         if (!sphereIntersectsGridCell(pl.position, reach, cellPos, gridOrigin, kLightGridDim, kLightGridUnit))
             continue;
-        float w = cellLightWeight(pl.position, lightMaxChannel(pl.color) * pl.intensity, pl.radius, cellCenter);
+        float w = cellPointLightWeight(pl.position, lightMaxChannel(pl.color) * pl.intensity, pl.radius, pl.falloff, cellCenter, pl.maskCenter, pl.maskHalfExtent);
         if (pl.radius > 0.f)
             top.insert(packLightId(kLightTypePoint, p), w);
-        change.add(w, cellLightWeight(pl.position, pl.prevPower, pl.prevRadius, cellCenter));
+        change.add(w, cellPointLightWeight(pl.position, pl.prevPower, pl.prevRadius, pl.falloff, cellCenter, pl.maskCenter, pl.maskHalfExtent));
     }
 
     // Spot lights — reach sphere + the shading path's angular footprint.
@@ -187,7 +199,9 @@ void binLights(uint3 dispatchThreadId: SV_DispatchThreadID)
             continue;
         if (!sphereIntersectsGridCell(sl.position, reach, cellPos, gridOrigin, kLightGridDim, kLightGridUnit))
             continue;
-        if (sl.goboTextureIndex != kInvalidTextureIndex)
+        // Gobo and retail (spotFalloffPow) spots shade over the projected
+        // rectangle, which an Aspect != 1 widens past the circular cone.
+        if (sl.goboTextureIndex != kInvalidTextureIndex || sl.spotFalloffPow > 0.f)
         {
             if (!projectionIntersectsGridCell(sl.viewProjection, cellPos, gridOrigin,
                                               kLightGridDim, kLightGridUnit))
@@ -200,10 +214,10 @@ void binLights(uint3 dispatchThreadId: SV_DispatchThreadID)
         }
         // The conservative footprint test above owns angular rejection. A
         // centre-only cone weight would drop partially illuminated cells.
-        float w = cellLightWeight(sl.position, lightMaxChannel(sl.color) * sl.intensity, sl.radius, cellCenter);
+        float w = cellPointLightWeight(sl.position, lightMaxChannel(sl.color) * sl.intensity, sl.radius, sl.falloff, cellCenter, sl.maskCenter, sl.maskHalfExtent);
         if (sl.radius > 0.f)
             top.insert(packLightId(kLightTypeSpot, s), w);
-        change.add(w, cellLightWeight(sl.position, sl.prevPower, sl.prevRadius, cellCenter));
+        change.add(w, cellPointLightWeight(sl.position, sl.prevPower, sl.prevRadius, sl.falloff, cellCenter, sl.maskCenter, sl.maskHalfExtent));
     }
 
     // Area lights — planar emitters; the reach sphere is a conservative bound
@@ -214,6 +228,8 @@ void binLights(uint3 dispatchThreadId: SV_DispatchThreadID)
         float reach = max(al.radius, al.prevRadius);
         if (reach <= 0.f)
             continue;
+        if (!lightMaskOverlapsBox(cellCenter, float3(kLightGridUnit * 0.5f), al.maskCenter, al.maskHalfExtent))
+            continue; // cell outside the light's mask box
         if (!sphereIntersectsGridCell(al.position, reach, cellPos, gridOrigin, kLightGridDim, kLightGridUnit))
             continue;
         // RectLight.sample divides intensity by the emitter area (UE semantics),

@@ -95,6 +95,11 @@ namespace hpl {
 		// The runtime bakes these at the single load-time write and never calls this.
 		void UpdateAnimParams(Image* apImage, eTextureAnimMode aMode, float aFrameTime);
 
+		// Give a runtime-created 2D Image (e.g. a render target wrapped with
+		// AdoptStandaloneImage) a bindless slot so materials can sample it. The
+		// slot is returned when the Image is destroyed (ReleaseImageBindlessSlot).
+		void RegisterRuntimeImage(Image* apImage) { AssignBindlessSlot(apImage, false); }
+
 	private:
 		SharedResourceHandle<Image> _wrapperImageResource(const tString& asName, std::function<Image*(const tString& asName, const tWString& path, cBitmap* bitmap)> createImageHandler);
 		Image* FindImageResource(const tString &asName, tWString &asFilePath);

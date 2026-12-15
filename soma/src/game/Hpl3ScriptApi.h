@@ -87,7 +87,24 @@ extern const size_t kArrayMethodCount;
 // Registration entry points.
 void RegisterMathFunctions(asIScriptEngine *engine);
 void RegisterGameFunctions(asIScriptEngine *engine); // cLux_, cScript_, Entity_, map (Hpl3ScriptGame.cpp)
-void RegisterImGuiFunctions(asIScriptEngine *engine); // cImGui extras, cLux_ ImGui globals (Hpl3ScriptImGui.cpp)
+void RegisterImGuiFunctions(asIScriptEngine *engine);
+void RegisterPostEffectFunctions(asIScriptEngine *engine); // post effects + tone mapping (Hpl3ScriptPostEffect.cpp)
+void RegisterEntityFunctions(asIScriptEngine *engine); // entity base-object methods (Hpl3ScriptEntity.cpp)
+void RegisterSoundFunctions(asIScriptEngine *engine); // cSound_ globals + cSoundEntry (Hpl3ScriptSound.cpp)
+void RegisterVoiceFunctions(asIScriptEngine *engine); // voice + dialog handlers (Hpl3ScriptVoice.cpp)
+// cScript_SetGlobalArgString from engine code (dialog response selection).
+void SetGlobalFuncArgString(int i, const std::string &x);
+void RegisterMapCallFunctions(asIScriptEngine *engine); // cLuxMap ScriptPrepare/SetArg/Execute (Hpl3ScriptMapCall.cpp)
+void RegisterWorldFxFunctions(asIScriptEngine *engine); // light/billboard/particle/effects globals (Hpl3ScriptWorldFx.cpp)
+// Last value a script passed to cScript_SetGlobalReturnBool/Float (Hpl3ScriptGame.cpp).
+bool GetGlobalReturnBool();
+float GetGlobalReturnFloat();
+// A new reference-counted script struct (TypeKind::RefStruct, refcount 1) to
+// return through a handle; NULL for unknown types (Hpl3ScriptRegister.cpp).
+void *NewScriptRefStruct(const char *asTypeName);
+// "file:line function" of the script code calling the current binding ("" outside scripts).
+std::string ScriptCallerInfo();
+void RegisterMathExtraFunctions(asIScriptEngine *engine); // cMath_ functions hpl::cMath lacks (Hpl3ScriptMath.cpp) // cImGui extras, cLux_ ImGui globals (Hpl3ScriptImGui.cpp)
 
 // Game only: resolve '#include' through the resource file index.
 void InstallGameIncludeResolver();

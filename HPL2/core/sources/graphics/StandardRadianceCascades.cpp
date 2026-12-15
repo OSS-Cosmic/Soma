@@ -304,7 +304,9 @@ bool cStandardRadianceCascades::LoadData() {
     return false;
   m_loaded = LoadProgram(m_shadow, "RcShadow.cs", "rcShadow") &&
              LoadProgram(m_filter, "RcFilter.cs", "rcTemporal") &&
-             LoadProgram(m_spatial, "RcFilter.cs", "rcSpatial");
+             LoadProgram(m_spatial, "RcFilter.cs", "rcSpatial") &&
+             LoadProgram(m_indirectTemporal, "RcFilter.cs", "rcIndirectTemporal") &&
+             LoadProgram(m_indirectSpatial, "RcFilter.cs", "rcIndirectSpatial");
   if (m_loaded && mpGraphics->device.rayQueryEnabled)
     LoadProgram(m_shadowRQ, "RcShadowRQ.cs", "rcShadow");
   if (m_loaded) {
@@ -328,7 +330,8 @@ bool cStandardRadianceCascades::LoadData() {
 }
 
 void cStandardRadianceCascades::DestroyData() {
-  for (ComputeProgram *p : {&m_gather, &m_shadow, &m_filter, &m_spatial, &m_shadowRQ, &m_age, &m_register,
+  for (ComputeProgram *p : {&m_gather, &m_shadow, &m_filter, &m_spatial, &m_indirectTemporal,
+                            &m_indirectSpatial, &m_shadowRQ, &m_age, &m_register,
                             &m_compact, &m_lightGrid, &m_deposit, &m_depositRQ, &m_merge,
                             &m_pixelRays, &m_pixelRaysRQ, &m_probe, &m_probeRQ})
     DeferProgram(mpGraphics, p->program);
@@ -375,7 +378,8 @@ bool cStandardRadianceCascades::CreateImage(StandardRadianceCascadeTargets::Imag
 
 void cStandardRadianceCascades::ReleaseTargets(StandardRadianceCascadeTargets &targets) {
   for (auto *image : {&targets.visibility, &targets.history[0], &targets.history[1], &targets.display,
-                      &targets.reservoir[0], &targets.reservoir[1]}) {
+                      &targets.reservoir[0], &targets.reservoir[1], &targets.indirectHistory[0],
+                      &targets.indirectHistory[1], &targets.indirectSpatial[0], &targets.indirectSpatial[1]}) {
     if (mpGraphics) {
       if (!image->storage.isEmpty())
         mpGraphics->graphicsDefer.push(image->storage);
@@ -401,11 +405,15 @@ bool cStandardRadianceCascades::EnsureTargets(StandardRadianceCascadeTargets &ta
   // filter's normal/length layer between them (RcFilter.cs.slang).
   if (!CreateImage(targets.visibility, RI_FORMAT_RGBA16_SFLOAT, width, height, 2,
                    "StandardRC.visibility") ||
-      !CreateImage(targets.history[0], RI_FORMAT_RGBA16_SFLOAT, width, height, 3, "RC.history0") ||
-      !CreateImage(targets.history[1], RI_FORMAT_RGBA16_SFLOAT, width, height, 3, "RC.history1") ||
-      !CreateImage(targets.display, RI_FORMAT_RGBA16_SFLOAT, width, height, 3, "RC.display") ||
+      !CreateImage(targets.history[0], RI_FORMAT_RGBA16_SFLOAT, width, height, 4, "RC.history0") ||
+      !CreateImage(targets.history[1], RI_FORMAT_RGBA16_SFLOAT, width, height, 4, "RC.history1") ||
+      !CreateImage(targets.display, RI_FORMAT_RGBA16_SFLOAT, width, height, 4, "RC.display") ||
       !CreateImage(targets.reservoir[0], RI_FORMAT_RG32_UINT, width, height, 1, "RC.reservoir0") ||
-      !CreateImage(targets.reservoir[1], RI_FORMAT_RG32_UINT, width, height, 1, "RC.reservoir1")) {
+      !CreateImage(targets.reservoir[1], RI_FORMAT_RG32_UINT, width, height, 1, "RC.reservoir1") ||
+      !CreateImage(targets.indirectHistory[0], RI_FORMAT_RGBA16_SFLOAT, width, height, 2, "RC.indirectHistory0") ||
+      !CreateImage(targets.indirectHistory[1], RI_FORMAT_RGBA16_SFLOAT, width, height, 2, "RC.indirectHistory1") ||
+      !CreateImage(targets.indirectSpatial[0], RI_FORMAT_RGBA16_SFLOAT, width, height, 2, "RC.indirectSpatial0") ||
+      !CreateImage(targets.indirectSpatial[1], RI_FORMAT_RGBA16_SFLOAT, width, height, 2, "RC.indirectSpatial1")) {
     ReleaseTargets(targets);
     return false;
   }
@@ -452,7 +460,8 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
   HarvestStats(targets);
   if (!targets.initialized) {
     for (auto *image : {&targets.visibility, &targets.history[0], &targets.history[1], &targets.display,
-                        &targets.reservoir[0], &targets.reservoir[1]})
+                        &targets.reservoir[0], &targets.reservoir[1], &targets.indirectHistory[0],
+                        &targets.indirectHistory[1], &targets.indirectSpatial[0], &targets.indirectSpatial[1]})
       cmd->vk_d3d12_textureBarrier(RITextureBarrier(image->texture.Get(), RI_RESOURCE_STATE_UNDEFINED,
                                                     RI_RESOURCE_STATE_UNORDERED_ACCESS, RI_STAGE_NONE,
                                                     RI_STAGE_COMPUTE | RI_STAGE_FRAGMENT));
@@ -728,9 +737,11 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
                                      RIDescriptor::sampledImage(dev, targets.visibility.sampled.Get(),
                                                                 RI_RESOURCE_STATE_UNORDERED_ACCESS)),
         RIProgram::DescriptorBinding(
-            // Last frame's first a-trous pass (SVGF feedback): read here before
-            // this frame's spatial pass rewrites it.
-            "gRcPrevious", RIDescriptor::sampledImage(dev, targets.display.sampled.Get(),
+            // Last frame's temporal output (history[prev]: the a-trous passes
+            // only read it). Feeding back a spatially filtered image instead
+            // re-blurs the penumbrae every frame, so a still image keeps
+            // softening.
+            "gRcPrevious", RIDescriptor::sampledImage(dev, targets.history[prev].sampled.Get(),
                                                       RI_RESOURCE_STATE_UNORDERED_ACCESS)),
         RIProgram::DescriptorBinding(
             "gRcFiltered",
@@ -752,13 +763,15 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
       uavBarrier(RI_STAGE_COMPUTE);
     }
     {
-      // Two a-trous passes: history[cur] -> display -> history[prev]. The
-      // previous history is dead once the temporal pass has read it, so it
-      // holds the final image until next frame's temporal pass rewrites it.
+      // Three a-trous passes: history[cur] -> display -> history[prev] ->
+      // display. The previous history is dead once the temporal pass has
+      // read it, so it serves as scratch; display holds the final image the
+      // resolve reads, and history[cur] stays the unfiltered temporal result
+      // next frame reads.
       RIGpuScope spatial(&mpGraphics->profiler, cmd, "RC.Shadow.Spatial");
-      const StandardRadianceCascadeTargets::Image *chain[3] = {&targets.history[targets.current], &targets.display,
-                               &targets.history[prev]};
-      for (uint32_t pass = 0; pass < 2; ++pass) {
+      const StandardRadianceCascadeTargets::Image *chain[4] = {&targets.history[targets.current], &targets.display,
+                               &targets.history[prev], &targets.display};
+      for (uint32_t pass = 0; pass < 3; ++pass) {
         const uint32_t step = 1u << pass;
         std::vector<RIProgram::DescriptorBinding> spatialBindings = {
             inputs.frameBinding,
@@ -776,12 +789,45 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
       }
     }
   }
+  // Indirect diffuse: evaluate the probe cache once per pixel, accumulate it
+  // temporally, then smooth probe-sized blotches with depth/normal-aware
+  // a-trous passes. The resolve reads indirectSpatial[1]. The cache bindings
+  // are sized from constantsSnapshot, so it is updated first.
+  targets.constantsSnapshot = constants;
+  {
+    RIGpuScope indirectScope(&mpGraphics->profiler, cmd, "RC.Indirect");
+    const uint32_t cur = targets.current, prevIndex = cur ^ 1u;
+    std::vector<RIProgram::DescriptorBinding> ib = {inputs.frameBinding, position, normal};
+    if (!AppendSampleBindings(mpGraphics, &targets, ib))
+      return false;
+    ib.emplace_back("gRcMotion", RIDescriptor::sampledImage(dev, inputs.velocity));
+    ib.emplace_back("gRcIndirectPrev",
+                    RIDescriptor::sampledImage(dev, targets.indirectHistory[prevIndex].sampled.Get(),
+                                               RI_RESOURCE_STATE_UNORDERED_ACCESS));
+    ib.emplace_back("gRcIndirectHistory",
+                    RIDescriptor::storageImage(dev, targets.indirectHistory[cur].storage.Get()));
+    Dispatch(cmd, frameIndex, m_indirectTemporal, ib, nullptr, 0, GroupCount(width), GroupCount(height));
+    uavBarrier(RI_STAGE_COMPUTE);
+    // history[cur] -> spatial[0] -> spatial[1] -> spatial[0] -> spatial[1]
+    const StandardRadianceCascadeTargets::Image *source = &targets.indirectHistory[cur];
+    for (uint32_t pass = 0; pass < kRcIndirectPasses; ++pass) {
+      const StandardRadianceCascadeTargets::Image *dest = &targets.indirectSpatial[pass & 1u];
+      std::vector<RIProgram::DescriptorBinding> sb = {inputs.frameBinding, targets.constants};
+      sb.emplace_back("gRcIndirectIn", RIDescriptor::sampledImage(dev, source->sampled.Get(),
+                                                                  RI_RESOURCE_STATE_UNORDERED_ACCESS));
+      sb.emplace_back("gRcIndirectOut", RIDescriptor::storageImage(dev, dest->storage.Get()));
+      const uint32_t step = 1u << pass;
+      Dispatch(cmd, frameIndex, m_indirectSpatial, sb, &step, sizeof(step), GroupCount(width),
+               GroupCount(height));
+      uavBarrier(RI_STAGE_COMPUTE);
+      source = dest;
+    }
+  }
   uavBarrier(RI_STAGE_COMPUTE | RI_STAGE_FRAGMENT);
   targets.historyValid = true;
   targets.previousWorld = inputs.world;
   targets.previousGi = inputs.giQuality;
   targets.previousAllCast = mpGraphics->allLightsCastShadows;
-  targets.constantsSnapshot = constants;
   targets.recordedFrame = mpGraphics->frameIndex;
   return true;
 }
@@ -850,9 +896,15 @@ void cStandardRadianceCascades::AppendResolveBindings(
     StandardRadianceCascadeTargets &targets,
     std::vector<RIProgram::DescriptorBinding> &bindings) const {
   AppendSampleBindings(mpGraphics, &targets, bindings);
+  // Final image of the three-pass shadow a-trous chain (Record).
   bindings.emplace_back("gRcVisibility",
+                        RIDescriptor::sampledImage(&mpGraphics->device, targets.display.sampled.Get(),
+                                                   RI_RESOURCE_STATE_UNORDERED_ACCESS));
+  // Final image of the indirect a-trous chain (kRcIndirectPasses is even).
+  static_assert((kRcIndirectPasses & 1u) == 0u, "resolve reads indirectSpatial[1]");
+  bindings.emplace_back("gRcIndirect",
                         RIDescriptor::sampledImage(&mpGraphics->device,
-                                                   targets.history[targets.current ^ 1u].sampled.Get(),
+                                                   targets.indirectSpatial[1].sampled.Get(),
                                                    RI_RESOURCE_STATE_UNORDERED_ACCESS));
 }
 

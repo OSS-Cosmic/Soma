@@ -128,7 +128,7 @@ namespace hpl {
 		cJointLimitEffect* GetMaxLimit(){ return &mMaxLimit;}
 		cJointLimitEffect* GetMinLimit(){ return &mMinLimit;}
 
-		void SetMoveSound(tString &asName) {msMoveSound = asName;}
+		void SetMoveSound(const tString &asName) {msMoveSound = asName;}
 
 		void SetMoveSpeedType(ePhysicsJointSpeed aType){ mMoveSpeedType = aType;}
 		void SetMinMoveSpeed(float afX){mfMinMoveSpeed = afX;}

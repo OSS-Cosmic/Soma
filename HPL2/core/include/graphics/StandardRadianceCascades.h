@@ -33,8 +33,12 @@ struct StandardRadianceCascadeTargets {
     RISharedPointer<RITextureView> sampled;
   };
   Image visibility; // RGBA16F x2: diffuse visibility (a = shadowed light present), specular visibility
-  Image history[2]; // temporal visibility + view depth, world normal + history length
-  Image display;    // first a-trous pass output (same layout as history)
+  Image history[2]; // temporal visibility + view depth, world normal + history length, specular, moments
+  Image display;    // final a-trous output the resolve reads (same layout as history)
+  // Indirect diffuse denoise (RcFilter.cs.slang rcIndirect*): RGBA16F x2,
+  // layer 0 rgb + view depth, layer 1 world normal + history length.
+  Image indirectHistory[2]; // temporal result; [current] is next frame's history
+  Image indirectSpatial[2]; // a-trous ping-pong; [1] is the final image the resolve reads
   Image reservoir[2]; // RG32_UINT temporal light reservoir (RcTypes.h rcReservoirPack)
   uint32_t current = 0;
   std::shared_ptr<RcSoftwareTree> trees[2];
@@ -141,6 +145,7 @@ private:
   Settings m_settings;
   bool m_loaded = false;
   ComputeProgram m_shadow, m_filter, m_spatial, m_shadowRQ;
+  ComputeProgram m_indirectTemporal, m_indirectSpatial; // indirect diffuse denoise
   ComputeProgram m_age, m_register, m_compact, m_lightGrid, m_deposit, m_depositRQ, m_merge, m_gather;
   ComputeProgram m_pixelRays, m_pixelRaysRQ;
   ComputeProgram m_probe, m_probeRQ; // gameplay light sensor (RcProbe.cs)

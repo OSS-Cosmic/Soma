@@ -45,9 +45,9 @@ struct ToneMapPC
     float gamma;         // user display-gamma (1.0 = identity)
     float gradingWeight; // 0 = no grading, 1 = graded
     float gradingBlend;  // 0 = gradingLut, 1 = targetGradingLut
+    float useSRGB;       // 1 = sRGB curve, 0 = pow(1 / gammaCorrection) (HPL3 SetSRGBGamma(false))
+    float gammaCorrection;
     float pad0;
-    float pad1;
-    float pad2;
 };
 
 [vk::push_constant]
@@ -67,7 +67,9 @@ float4 psMain(PSIn pin) : SV_Target
     for (int i = 0; i < 3; ++i)
         linear[i] = toneMapCurve(hdr[i], gPushConstants.inputScale, gPushConstants.whiteNorm);
 
-    float3 display = linearToSRGB(saturate(linear));
+    float3 display = gPushConstants.useSRGB > 0.5f
+        ? linearToSRGB(saturate(linear))
+        : pow(saturate(linear), (1.0f / max(gPushConstants.gammaCorrection, 1e-4f)).xxx);
     display = pow(display, (1.0f / max(gPushConstants.gamma, 1e-4f)).xxx);
 
     // Grading after the encode and gamma, with HPL3's table coordinates.

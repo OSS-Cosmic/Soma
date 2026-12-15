@@ -41,6 +41,8 @@ class cLuxHelpFuncs;
 class cLuxEffectRenderer;
 class cLuxMusicHandler;
 class cLuxMessageHandler;
+class cLuxVoiceHandler;
+class cLuxDialogHandler;
 class cLuxJournal;
 class cLuxCompletionCountHandler;
 class cLuxGlobalDataHandler;
@@ -149,6 +151,11 @@ public:
 	bool StartGame(const tString& asFile, const tString& asFolder, const tString& asStartPos);
 	const tString& GetMainMenuFile(){ return msMainMenuFile; }
 	bool HasMapMainMenu(){ return msMainMenuFile.empty()==false; }
+	// Script cLux_StartNewGame: queued, then run outside script execution by
+	// cLuxMapHandler::Update (retail queues a new-game load job).
+	void RequestStartNewGame(){ mbStartNewGamePending = true; }
+	bool IsStartNewGamePending() const { return mbStartNewGamePending; }
+	void ProcessPendingStartNewGame();
 	bool StartCustomStory(bool abHardMode=false);
 
 	void SaveConfig();
@@ -178,6 +185,7 @@ public:
 	void ExitEngine();
 
 	bool InitGame();
+	void LoadEntityTypes(const tString& asFile);
 	void ExitGame();
 
 	void InitOver();
@@ -238,6 +246,8 @@ public:
 	cLuxPlayer *mpPlayer;
 	cLuxMusicHandler *mpMusicHandler;
 	cLuxMessageHandler *mpMessageHandler;
+	cLuxVoiceHandler *mpVoiceHandler;
+	cLuxDialogHandler *mpDialogHandler;
 	cLuxJournal *mpJournal;
 	cLuxCompletionCountHandler *mpCompletionCountHandler;
 	cLuxGlobalDataHandler *mpGlobalDataHandler;
@@ -265,6 +275,8 @@ public:
 	tString msMainMenuFile;
 	tString msMainMenuFolder;
 	tString msMainMenuPos;
+	bool mbStartNewGamePending = false;
+	bool mbGamePaused = false; // script cLux_SetGamePaused: map logic stops
 	bool mbShowMapMainMenu;      // effective: Main/ShowMenu and a <MainMenu> map exists
 	bool mbConfigShowMenu;       // raw Main/ShowMenu, saved back unchanged
 

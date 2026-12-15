@@ -227,6 +227,7 @@ public:
 	void Reset();
 
 	void SetDirectAlpha(float afX);
+	float GetAlpha() const { return mfAlpha; }
 
 private:
 	cGuiGfxElement *mpWhiteGfx;
