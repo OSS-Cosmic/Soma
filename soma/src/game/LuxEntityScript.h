@@ -16,6 +16,15 @@
 
 class iLuxEntity;
 
+// HPL3 eLuxEntityMessage (script enum values).
+enum eLuxEntityMessage
+{
+	eLuxEntityMessage_MoveToPos = 0,
+	eLuxEntityMessage_StuckCounterIsAtMax = 1,
+	eLuxEntityMessage_EndOfPath = 2,
+	eLuxEntityMessage_AnimationOver = 3,
+};
+
 class cLuxEntityScript
 {
 public:
@@ -47,6 +56,8 @@ public:
 	bool CanInteract(int alType, iPhysicsBody *apBody, bool abDefault);
 	bool OnInteract(int alType, iPhysicsBody *apBody, const cVector3f& avPos, const tString& asData, bool abDefault);
 	int GetInteractIconId(int alType, iPhysicsBody *apBody, int alDefault);
+	/** void OnRecieveMessage(int, cLuxEntityMessageData@) with mlX / msX filled in. */
+	void OnRecieveMessage(int alMessageId, int alX=0, const tString& asX="");
 
 	///////////////////////////
 	// Sleep / update rate

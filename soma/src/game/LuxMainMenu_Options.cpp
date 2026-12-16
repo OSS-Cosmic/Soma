@@ -33,6 +33,7 @@
 #include "LuxPlayerHelpers.h"
 #include "LuxPlayer.h"
 #include "LuxHelpFuncs.h"
+#include "graphics/PostEffect_ToneMap.h"
 #include "graphics/TemporalUpscaler.h"
 #include "graphics/TemporalUpscalerTypes.h"
 
@@ -2162,8 +2163,10 @@ void cLuxMainMenu_Options::ApplyChanges()
 			cLuxMapHandler* pMapHdlr = gpBase->mpMapHandler;
 			cLuxPostEffectHandler *pPostEffects = gpBase->mpPostEffectHandler;
 
-			// Bloom: the Amnesia bloom pass is gone; SOMA's bloom belongs to the
-			// tone map (not implemented yet), so the setting is only stored.
+			// Bloom: SOMA's bloom is part of the tone map.
+			if(pMapHdlr->GetPostEffect_ToneMap())
+				static_cast<cPostEffect_ToneMap*>(pMapHdlr->GetPostEffect_ToneMap())->SetBloomActive(mpChBBloom->IsChecked());
+			gpBase->mpMainConfig->SetBool("Graphics", "PostEffectBloom", mpChBBloom->IsChecked());
 			// ImageTrail
 			pMapHdlr->GetPostEffect_ImageTrail()->SetDisabled(mpChBImageTrail->IsChecked()==false);
 			// Sepia

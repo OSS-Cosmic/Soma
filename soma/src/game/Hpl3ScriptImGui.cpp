@@ -16,6 +16,7 @@
 #include "gui/Gui.h"
 #include "gui/GuiGfxElement.h"
 #include "LuxBase.h"
+#include "LuxConfigHandler.h"
 #include "engine/Engine.h"
 #include "graphics/Window.h"
 
@@ -103,6 +104,14 @@ void GfxSetFile(cImGuiGfx *self, const std::string &asFile) { self->SetFile(asFi
 const std::string &GfxGetFile(const cImGuiGfx *self) { return self->msFile; }
 const std::string &FontGetFile(const cImGuiFont *self) { return self->msFile; }
 void FontSetFile(cImGuiFont *self, const std::string &asFile) { self->SetFile(asFile); }
+void WindowSetPadding(cImGuiWindowData *self, float afTop, float afRight, float afBottom, float afLeft) {
+  self->mfPaddingTop = afTop; self->mfPaddingRight = afRight;
+  self->mfPaddingBottom = afBottom; self->mfPaddingLeft = afLeft;
+}
+void WindowSetLabelPadding(cImGuiWindowData *self, float afTop, float afRight, float afBottom, float afLeft) {
+  self->mfLabelPaddingTop = afTop; self->mfLabelPaddingRight = afRight;
+  self->mfLabelPaddingBottom = afBottom; self->mfLabelPaddingLeft = afLeft;
+}
 
 // HPL2 returns the virtual size by value; scripts take a reference.
 const cVector2f &GuiSetGetVirtualSize(cGuiSet *apSet) {
@@ -127,8 +136,18 @@ const cVector2f &GfxElementGetImageSize(cGuiGfxElement *apGfx) {
   return vSize;
 }
 // iLowLevelGraphics is not bound (cGraphics_GetLowLevel gives the inert
-// object); the screen size comes from the window.
-cVector2f LowLevelGraphicsGetScreenSizeFloat(void *) { return Interface<cWindow>::Get()->GetSizeF(); }
+// object); the screen size comes from the window. A raw generic, not GenObj:
+// GenObj skips calls on the inert object and returns (0,0), which turns the
+// menu's aspect ratio (size / size.y) into NaN and every position with it.
+void LowLevelGraphicsGetScreenSizeFloat(asIScriptGeneric *g) {
+  new (g->GetAddressOfReturnLocation()) cVector2f(Interface<cWindow>::Get()->GetSizeF());
+}
+
+// Same inert-object reason: the options brightness slider sets the gamma
+// live through the config handler (saved as Graphics.Brightness).
+void LowLevelGraphicsSetBrightness(asIScriptGeneric *g) {
+  if (gpBase && gpBase->mpConfigHandler) gpBase->mpConfigHandler->SetGamma(g->GetArgFloat(0));
+}
 
 } // namespace
 
@@ -150,7 +169,8 @@ void RegisterImGuiFunctions(asIScriptEngine *) {
   RegFunc("cGuiGfxElement@ cGui_CreateGfxFilledRect(const cColor&in aColor, eGuiMaterial aMaterial)",
           &Gen<&GuiCreateGfxFilledRect>);
   RegMethod("cGuiGfxElement", "const cVector2f& GetImageSize()", &GenObj<&GfxElementGetImageSize>);
-  RegMethod("iLowLevelGraphics", "cVector2f GetScreenSizeFloat()", &GenObj<&LowLevelGraphicsGetScreenSizeFloat>);
+  RegMethod("iLowLevelGraphics", "cVector2f GetScreenSizeFloat()", &LowLevelGraphicsGetScreenSizeFloat);
+  RegMethod("iLowLevelGraphics", "void SetBrightness(float afX)", &LowLevelGraphicsSetBrightness);
   RegMethod("cLuxGuiHandler", "void SetGameHudInputFocus(bool abX)", &GenObj<&HandlerSetGameHudInputFocus>);
   RegMethod("cLuxGuiHandler", "bool GetGameHudInputFocus()", &GenObj<&HandlerGetGameHudInputFocus>);
 
@@ -161,6 +181,10 @@ void RegisterImGuiFunctions(asIScriptEngine *) {
   RegMethod("cImGuiFont", "void SetFile(const tString&in asFile)", &GenObj<&FontSetFile>);
   RegMethod("cImGuiGfx", "const tString& GetFile() const", &GenObj<&GfxGetFile>);
   RegMethod("cImGuiFont", "const tString& GetFile() const", &GenObj<&FontGetFile>);
+  RegMethod("cImGuiWindowData", "void SetPadding(float afTop, float afRight, float afBottom, float afLeft)",
+            &GenObj<&WindowSetPadding>);
+  RegMethod("cImGuiWindowData", "void SetLabelPadding(float afTop, float afRight, float afBottom, float afLeft)",
+            &GenObj<&WindowSetLabelPadding>);
   RegBehave("cImGuiFont", asBEHAVE_CONSTRUCT, "void f(const tString &in, const cVector2f &in)", &FontCtor);
 
   RegMethod("cImGui",

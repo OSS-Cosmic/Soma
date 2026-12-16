@@ -61,6 +61,21 @@ SLANG_PUBLIC inline float lightGridUnpackChange(uint packed)
     return float((packed >> 16u) & 0xFFu) * (1.0f / 255.0f);
 }
 
+// Bit 24: the cell had more reaching lights than kLightsPerCellMax, so the list
+// dropped its dimmest tail. Stochastic consumers (Hybrid NEE) can ignore it;
+// an exact sum over the list (Standard lighting) must fall back to every light.
+SHARED_CONST uint kLightGridSaturatedBit = 1u << 24u;
+
+SLANG_PUBLIC inline uint lightGridMarkSaturated(uint packed, bool saturated)
+{
+    return saturated ? (packed | kLightGridSaturatedBit) : packed;
+}
+
+SLANG_PUBLIC inline bool lightGridUnpackSaturated(uint packed)
+{
+    return (packed & kLightGridSaturatedBit) != 0u;
+}
+
 // Temporal history cap (× current M) for a cell whose lighting changed by
 // `changeFraction`: mClamp when nothing changed, falling linearly to 1 (history
 // no heavier than the fresh reservoir) once `fullResetFraction` of the cell's

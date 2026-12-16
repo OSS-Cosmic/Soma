@@ -155,6 +155,8 @@ public:
 	std::vector<cBillboard*>& GetBillboards() { return mvBillboards; }
 	std::vector<iPhysicsJoint*>& GetJoints() { return mvJoints; }
 	std::vector<cSoundEntity*>& GetSounds() { return mvSoundEntities; }
+	// <UserDefinedVariables EntityType=...> of the last loaded .ent.
+	const tString& GetEntityType() const { return msEntityType; }
 
 	iEditorBase* mpEditor;
 };

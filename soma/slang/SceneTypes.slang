@@ -50,6 +50,9 @@ SLANG_PUBLIC struct PointLight {
     SLANG_PUBLIC float falloff;                      // retail HPL3 falloff exponent: pow(1 - d/radius, falloff), = 2 * FalloffPow
     SLANG_PUBLIC float3  maskCenter;                 // retail light mask box (world AABB) centre
     SLANG_PUBLIC float3  maskHalfExtent;             // half size; x <= 0 => no mask. Lit only inside the box.
+    SLANG_PUBLIC float3  bounceColor;                // recent peak, flicker ignored (iLight::GetSteadyLight): bounce shading
+    SLANG_PUBLIC float bounceIntensity;              //   so radiance-cascade GI ignores flicker
+    SLANG_PUBLIC float bounceRadius;                 //   steady reach; 0 ⇒ no bounce
 };
 
 // Scalar-layout spot light. `intensity` = luminous power (same convention as
@@ -78,6 +81,9 @@ SLANG_PUBLIC struct SpotLight {
     SLANG_PUBLIC float3  maskHalfExtent;             // half size; x <= 0 => no mask. Lit only inside the box.
     SLANG_PUBLIC float nearClip;                     // NearClipPlane (world units): unlit in front of it; shadows start there
     SLANG_PUBLIC float spotFalloffPow;               // retail SOMA cone edge exponent over projected UV; 0 => smoothstep cone (Amnesia)
+    SLANG_PUBLIC float3  bounceColor;                // recent peak, flicker ignored (iLight::GetSteadyLight): bounce shading
+    SLANG_PUBLIC float bounceIntensity;              //   so radiance-cascade GI ignores flicker
+    SLANG_PUBLIC float bounceRadius;                 //   steady reach; 0 ⇒ no bounce
 };
 
 // Scalar-layout rectangular area light, modeled on Unreal's Rect Light. The
@@ -116,6 +122,9 @@ SLANG_PUBLIC struct RectLight {
     SLANG_PUBLIC float specularScale;                // legacy diffuse-colour alpha: highlight amount, 0 = no specular
     SLANG_PUBLIC float3  maskCenter;                 // retail light mask box (world AABB) centre
     SLANG_PUBLIC float3  maskHalfExtent;             // half size; x <= 0 => no mask. Lit only inside the box.
+    SLANG_PUBLIC float3  bounceColor;                // recent peak, flicker ignored (iLight::GetSteadyLight): bounce shading
+    SLANG_PUBLIC float bounceIntensity;              //   so radiance-cascade GI ignores flicker
+    SLANG_PUBLIC float bounceRadius;                 //   steady reach; 0 ⇒ no bounce
 };
 
 // Scalar-layout directional (sun / moon) light. Ray-traced backend only. It has
@@ -305,9 +314,11 @@ SLANG_PUBLIC struct UniformObject {
     // light level here once per object, as the legacy CPU path did, instead of
     // per pixel (which cuts the glass along light-grid cell edges).
     SLANG_PUBLIC float4 boundsCenterW;
-    // SOMA per-object tints as linear multipliers (rgb; w unused), decoded
-    // from the authored display-space colours. colorMul scales the diffuse
-    // albedo, illumColor the illumination-map emission. (1,1,1) = untinted.
+    // SOMA per-object tints as linear multipliers, decoded from the authored
+    // display-space colours. colorMul (rgb; w unused) scales the diffuse
+    // albedo. illumColor scales the illumination-map emission by rgb * w:
+    // rgb = linear tint, w = linear brightness scale (GI may use rgb alone,
+    // see kObjectFlagGiIgnoreIllumBrightness). (1,1,1,1) = untinted.
     SLANG_PUBLIC float4 colorMul;
     SLANG_PUBLIC float4 illumColor;
     // Per-object vertex/index stream handles, folded in from the
@@ -354,6 +365,13 @@ SLANG_PUBLIC struct GpuDecal {
     SLANG_PUBLIC float2   detailUvMul;
     SLANG_PUBLIC float    detailFadeStart;
     SLANG_PUBLIC float    detailFadeLength;
+    // Material UV animation (cMaterial::GetUvMatrix, its 2D affine part),
+    // applied to the atlas UV as HPL3 applied it to the decal mesh texcoords:
+    //   uv' = float2(dot(uvMatRow0, uv), dot(uvMatRow1, uv)) + uvMatOffset
+    // Identity for static decals; rewritten per frame for animated materials.
+    SLANG_PUBLIC float2   uvMatRow0;
+    SLANG_PUBLIC float2   uvMatRow1;
+    SLANG_PUBLIC float2   uvMatOffset;
 };
 
 // -----------------------------------------------------------------------------

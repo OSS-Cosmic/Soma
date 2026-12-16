@@ -24,7 +24,8 @@ import Utils.Color.ColorHelpers;
 struct I { float3 p:POSITION; float3 n:NORMAL; float4 t:TANGENT; float4 c:COLOR; float2 uv:TEXCOORD0; };
 struct V { float3 viewPos:VIEWPOS; float2 uv:TEXCRD; float3 n:NORMAL; float3 t:TANGENT; float3 b:BITANGENT; float4 c:COLOR; nointerpolation uint objectId:OBJECTID; float4 posH:SV_POSITION; };
 // Kept in lockstep with StandardTranslucentPass.cpp.
-// reflectionOnly selects the legacy UseIlluminationTrans additive pass.
+// reflectionOnly bit 0 selects the legacy UseIlluminationTrans additive pass;
+// bits 1.. are cGraphics::translucentDebugMask (debug window term toggles).
 // clipPlane is the half-space the planar water reflection keeps. A zero normal
 // disables it, which is what the main viewport passes.
 #if defined(METAL)
@@ -160,16 +161,18 @@ bool standardTranslucentEnvironment(V v,TranslucentMaterial m,uint cfg,float3 n,
     if((cfg&kMaterialFlagEnableCubeMap)==0u||m.cubeMapTextureIndex==kInvalidTextureIndex)
         return false;
     float3 nV=safeN(mul((float3x3)gPerFrame.viewMat,n),float3(0,0,1));float3 eye=safeN(v.viewPos,nV);
-    reflectMul=fresnel(max(abs(dot(-eye,nV)),0.05f),m.frenselBias,m.frenselPow);
+    const uint dbg=gPushConstants.reflectionOnly>>1;
+    reflectMul=(dbg&4u)!=0u?0.0f:fresnel(max(abs(dot(-eye,nV)),0.05f),m.frenselBias,m.frenselPow);
     float3 dirW=mul((float3x3)gPerFrame.invViewRotationMat,reflect(eye,nV));
     float4 sampled=BINDLESS_TEXCUBE(NonUniformResourceIndex(m.cubeMapTextureIndex)).Sample(BINDLESS_MATERIAL_SAMPLER,dirW);
     env=sRGBToLinear(sampled.rgb);
     if((cfg&kMaterialFlagEnableCubeMapAlpha)!=0u&&m.tex[7]!=kInvalidTextureIndex)env*=sampleBindless2D(m.tex[7],v.uv).a;
-    if(m.rimLightMul>0.0f)
+    if(m.rimLightMul>0.0f&&(dbg&2u)==0u)
     {
         float rim=min(1.0f,pow(max((1.0f-abs(nV.z))*0.95f,1.0e-6f),m.rimLightPow)*m.rimLightMul);
         reflectMul=lerp(reflectMul,rim,rim);
     }
+    if((dbg&1u)!=0u)reflectMul=0.0f;
     return true;
 }
 
@@ -237,7 +240,7 @@ float4 psMain(V v):SV_TARGET0
         ll=saturate(gPushConstants.lightLevel); // legacy per-object CPU level (StandardTranslucentPass)
     float3 env;float envReflectMul;
     const bool hasEnvironment=standardTranslucentEnvironment(v,m,cfg,n,env,envReflectMul);
-    if(gPushConstants.reflectionOnly!=0u)
+    if((gPushConstants.reflectionOnly&1u)!=0u)
     {
         // Legacy UseIlluminationTrans pass: the object is drawn again with
         // additive blending and only the cube reflection and rim terms.

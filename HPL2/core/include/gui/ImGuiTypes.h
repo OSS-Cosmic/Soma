@@ -187,9 +187,9 @@ namespace hpl {
 		bool mbUseDisabledColor = false;
 		eImGuiWindowHeader mHeaderType = eImGuiWindowHeader_Full;
 		cImGuiFrameGfx mGfxWindowData;
-		bool mbUseHeader = false;
+		bool mbUseHeader = true;      // retail default
 		cVector3f mvLabelOffset;
-		float mfCaptionSizeMul = 0;
+		float mfCaptionSizeMul = 1.0f; // retail default
 		cImGuiFrameGfx mGfxLabelData;
 		float mfLabelPaddingTop = 0;
 		float mfLabelPaddingRight = 0;
@@ -212,7 +212,10 @@ namespace hpl {
 		bool mbUseBackgroundGfx = false;
 		cImGuiGfx mGfxBackground;
 		cImGuiFont mFont;
-		eFontAlign mFontAlign = eFontAlign_Center;
+		// Left: SOMA scripts lay labels out in full-width boxes at a column
+		// (e.g. the laptop mail "FROM:" / value pairs) and set Center/Right
+		// explicitly where they want it.
+		eFontAlign mFontAlign = eFontAlign_Left;
 		bool mbUseDisabledColor = false;
 		float mbScrolling = 0;
 		float mfScrollSpeed = 0;

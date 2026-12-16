@@ -351,29 +351,20 @@ void cLuxMapHandler::Reset()
 
 void cLuxMapHandler::OnQuit()
 {
-    gpBase->mpEngine->GetUpdater()->SetContainer("MainMenu");
+    //Save
+    if(mpCurrentMap) gpBase->mpSaveHandler->AutoSave();
 
-    gpBase->mpLoadScreenHandler->DrawMenuScreen();
-    
-    //Destroy map
-    cLuxMapHandler *mpMapHandler = gpBase->mpMapHandler;
-    if(mpMapHandler->GetCurrentMap())
-    {
-        //Save
-        gpBase->mpSaveHandler->AutoSave();
-        
-        mpMapHandler->DestroyMap(mpMapHandler->GetCurrentMap(),false);
-
-        //Reset game
-        gpBase->mpEngine->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
-        gpBase->SetCustomStory(NULL);
-    }
-
-    //Start up menu again
-    gpBase->mpMainMenu->OnLeaveContainer("");
-    gpBase->mpMainMenu->OnEnterContainer("");
+    //Start up the SOMA main menu map again (resets the game)
+    gpBase->RequestReturnToMainMenu();
 }
 
+
+//-----------------------------------------------------------------------
+
+void cLuxMapHandler::OnAction(int alAction, bool abPressed)
+{
+	if(mpCurrentMap) mpCurrentMap->RunScriptAction(alAction, abPressed);
+}
 
 //-----------------------------------------------------------------------
 
@@ -650,6 +641,10 @@ void cLuxMapHandler::LoadMainConfig()
 	mpPostEffect_ImageTrail->SetDisabled(gpBase->mpMainConfig->GetBool("Graphics", "PostEffectImageTrail", true)==false);
 	mpPostEffect_Sepia->SetDisabled(gpBase->mpMainConfig->GetBool("Graphics", "PostEffectSepia", true)==false);
 	mpPostEffect_RadialBlur->SetDisabled(gpBase->mpMainConfig->GetBool("Graphics", "PostEffectRadialBlur", true)==false);
+	// SOMA bloom is part of the tone map (posteffect_tonemapping UseBloom).
+	if(mpPostEffect_ToneMap)
+		static_cast<cPostEffect_ToneMap*>(mpPostEffect_ToneMap)->SetBloomActive(
+			gpBase->mpMainConfig->GetBool("Graphics", "PostEffectBloom", true));
 
 	cRenderSettings *pRenderSettings = mpViewport->GetRenderSettings();
 	pRenderSettings->mbUseEdgeSmooth = gpBase->mpConfigHandler->mbEdgeSmooth; //This is saved in config handler!

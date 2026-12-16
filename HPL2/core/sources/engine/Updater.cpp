@@ -23,7 +23,22 @@
 #include "system/LowLevelSystem.h"
 #include "system/Platform.h"
 
+#include <tracy/Tracy.hpp>
+
 namespace hpl {
+
+	// One Tracy zone per updateable, named after the module, so a capture shows
+	// per-module cost. Compiles to a plain call when Tracy is off.
+	static inline void RunUpdateableMessage(iUpdateable *apUpdateable, eUpdateableMessage aMessage, float afX)
+	{
+		ZoneScoped;
+#ifdef TRACY_ENABLE
+		const tString& sName = apUpdateable->GetName();
+		ZoneName(sName.c_str(), sName.size());
+#endif
+		apUpdateable->RunMessage(aMessage, afX);
+	}
+
 
 	//////////////////////////////////////////////////////////////////////////
 	// CONSTRUCTORS
@@ -58,7 +73,7 @@ namespace hpl {
 		for(tUpdateableListIt it = mlstGlobalUpdateableList.begin();it!=mlstGlobalUpdateableList.end();++it)
 		{
 			iUpdateable *pUpdateable = *it;
-			pUpdateable->RunMessage(aMessage, afX);
+			RunUpdateableMessage(pUpdateable, aMessage, afX);
 		}
 
 		tUpdateContainerMapIt contIt = m_mapUpdateContainer.begin();
@@ -69,7 +84,7 @@ namespace hpl {
 			for(tUpdateableListIt it = pUpdateList->begin();it!=pUpdateList->end();++it)
 			{
 				iUpdateable *pUpdateable = *it;
-				pUpdateable->RunMessage(aMessage, afX);	
+				RunUpdateableMessage(pUpdateable, aMessage, afX);	
 			}
 		}
 	}
@@ -83,7 +98,7 @@ namespace hpl {
 			for(tUpdateableListIt it = mlstGlobalUpdateableList.begin();it!=mlstGlobalUpdateableList.end();++it)
 			{
 				iUpdateable *pUpdateable = *it;
-				pUpdateable->RunMessage(aMessage, afX);
+				RunUpdateableMessage(pUpdateable, aMessage, afX);
 			}
 
 			if(mpCurrentUpdates)
@@ -92,7 +107,7 @@ namespace hpl {
 				for(tUpdateableListIt it = mpCurrentUpdates->begin();it!=mpCurrentUpdates->end();++it)
 				{
 					iUpdateable *pUpdateable = *it;
-					pUpdateable->RunMessage(aMessage, afX);	
+					RunUpdateableMessage(pUpdateable, aMessage, afX);	
 					
 					//In case the container is change, do not do any more updating.
 					if(mpCurrentUpdates != pCurrentUpdateContainer) break;;
@@ -108,7 +123,7 @@ namespace hpl {
 				//Log("'%s'\n", pUpdateable->GetName().c_str());
 
 				START_TIMING_EX(pUpdateable->GetName().c_str(),game)
-				pUpdateable->RunMessage(aMessage, afX);
+				RunUpdateableMessage(pUpdateable, aMessage, afX);
 				STOP_TIMING(game)
 			}
 
@@ -122,7 +137,7 @@ namespace hpl {
 					//Log("'%s'\n", pUpdateable->GetName().c_str());
 
 					START_TIMING_EX(pUpdateable->GetName().c_str(),game)
-					pUpdateable->RunMessage(aMessage, afX);	
+					RunUpdateableMessage(pUpdateable, aMessage, afX);	
 					STOP_TIMING(game)
 					
 					//In case the container is change, do not do any more updating.

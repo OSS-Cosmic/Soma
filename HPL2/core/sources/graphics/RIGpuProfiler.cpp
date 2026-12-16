@@ -9,6 +9,38 @@
 #include <iterator>
 #include <vector>
 
+#include <tracy/Tracy.hpp>
+
+#include <memory>
+#include <string>
+#include <unordered_map>
+
+namespace {
+// Tracy plots need a name pointer that outlives the capture; intern each
+// scope name once. Scopes sharing a name (e.g. one cull per viewport) are
+// summed into one plot per frame.
+void publishToTracy(const std::vector<hpl::GpuPassTiming> &results, float totalMs) {
+#ifdef TRACY_ENABLE
+  static std::unordered_map<std::string, std::unique_ptr<std::string>> names;
+  TracyPlot("GPU frame ms", totalMs);
+  std::unordered_map<const char *, double> sums;
+  for (const hpl::GpuPassTiming &t : results) {
+    if (t.depth != 1)
+      continue;
+    auto &slot = names[t.name];
+    if (!slot)
+      slot = std::make_unique<std::string>("GPU " + t.name + " ms");
+    sums[slot->c_str()] += t.ms;
+  }
+  for (const auto &[name, ms] : sums)
+    TracyPlot(name, ms);
+#else
+  (void)results;
+  (void)totalMs;
+#endif
+}
+} // namespace
+
 namespace hpl {
 
 #if (DEVICE_IMPL_VULKAN)
@@ -59,6 +91,16 @@ void RIGpuProfiler::init(struct RIDevice *device) {
       slot.resolved = true;
       slot.queryCount = 0;
       slot.scopes.clear();
+      // Two queries timing the BLAS command buffer. A pool of its own: the
+      // main pool is reset inside the primary buffer, which runs after it.
+      VkQueryPoolCreateInfo aux = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+      aux.queryType = VK_QUERY_TYPE_TIMESTAMP;
+      aux.queryCount = 2;
+      if (vkCreateQueryPool(device->vk.device, &aux, nullptr, &slot.auxPool) !=
+          VK_SUCCESS)
+        slot.auxPool = VK_NULL_HANDLE;
+      slot.auxBegun = false;
+      slot.auxWritten = false;
     }
     m_enabled = true;
     return;
@@ -126,6 +168,10 @@ void RIGpuProfiler::dispose(struct RIDevice *device) {
         vkDestroyQueryPool(device->vk.device, slot.pool, nullptr);
         slot.pool = VK_NULL_HANDLE;
       }
+      if (slot.auxPool && device && device->vk.device) {
+        vkDestroyQueryPool(device->vk.device, slot.auxPool, nullptr);
+        slot.auxPool = VK_NULL_HANDLE;
+      }
       slot.scopes.clear();
     }
   }
@@ -159,8 +205,19 @@ void RIGpuProfiler::dispose(struct RIDevice *device) {
 void RIGpuProfiler::beginFrame(struct RICmd *cmd, uint32_t slot,
                                uint64_t timelineValue) {
   m_openStack.clear();
+  m_frameScopeOpen = false;
   if (!m_enabled || slot >= m_slots.size())
     return;
+  beginFrameSlot(cmd, slot, timelineValue);
+  // Depth-0 scope around the whole primary command buffer: every pass scope
+  // nests under it, so lastTotalMs() is the real GPU frame time, not just the
+  // sum of the passes that happen to carry a scope.
+  beginScope(cmd, "Frame");
+  m_frameScopeOpen = true;
+}
+
+void RIGpuProfiler::beginFrameSlot(struct RICmd *cmd, uint32_t slot,
+                                   uint64_t timelineValue) {
   m_activeSlot = slot;
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
@@ -187,6 +244,11 @@ void RIGpuProfiler::beginFrame(struct RICmd *cmd, uint32_t slot,
 }
 
 void RIGpuProfiler::endFrame(struct RICmd *cmd, bool willSubmit) {
+  if (m_frameScopeOpen) {
+    m_frameScopeOpen = false;
+    if (willSubmit)
+      endScope(cmd);
+  }
   if (!willSubmit) {
     if (m_enabled) {
       Slot &s = m_slots[m_activeSlot];
@@ -301,6 +363,60 @@ void RIGpuProfiler::endScope(struct RICmd *cmd) {
 #endif
 }
 
+void RIGpuProfiler::beginAux(struct RICmd *cmd, uint32_t slot) {
+  m_auxSlot = slot;
+  if (!m_enabled || slot >= m_slots.size())
+    return;
+  Slot &s = m_slots[slot];
+  s.auxBegun = false;
+  s.auxWritten = false;
+#if (DEVICE_IMPL_VULKAN)
+  if (RIIsTargetSelected(RI_DEVICE_API_VK) && cmd && cmd->vk.cmd && s.auxPool) {
+    vkCmdResetQueryPool(cmd->vk.cmd, s.auxPool, 0, 2);
+    vkCmdWriteTimestamp2(cmd->vk.cmd, kTimestampStage, s.auxPool, 0);
+    s.auxBegun = true;
+  }
+#else
+  (void)cmd;
+#endif
+}
+
+void RIGpuProfiler::endAux(struct RICmd *cmd) {
+  if (!m_enabled || m_auxSlot >= m_slots.size())
+    return;
+  Slot &s = m_slots[m_auxSlot];
+#if (DEVICE_IMPL_VULKAN)
+  if (RIIsTargetSelected(RI_DEVICE_API_VK) && cmd && cmd->vk.cmd && s.auxBegun) {
+    vkCmdWriteTimestamp2(cmd->vk.cmd, kTimestampStage, s.auxPool, 1);
+    s.auxWritten = true;
+  }
+#else
+  (void)cmd;
+#endif
+  s.auxBegun = false;
+}
+
+void RIGpuProfiler::trackFrameGap(uint64_t beginTick, uint64_t endTick,
+                                  uint64_t timelineValue) {
+  // scopes[0] is the "Frame" scope beginFrame opens. The time between the
+  // previous frame's end and this one's begin is GPU idle on the graphics
+  // queue: waiting on the swapchain acquire, the uploader or the BLAS submit.
+  // Only adjacent frames are compared (a frame that skipped submission leaves
+  // a hole the gap would otherwise absorb).
+  if (m_prevFrameTimeline != 0 && timelineValue > m_prevFrameTimeline &&
+      timelineValue - m_prevFrameTimeline <= 4 && beginTick >= m_prevFrameEndTick) {
+    const double gap = double(beginTick - m_prevFrameEndTick) * m_ticksToMs;
+    if (std::isfinite(gap) && gap <= double(FLT_MAX)) {
+      m_lastGapMs = float(gap);
+#ifdef TRACY_ENABLE
+      TracyPlot("GPU gap ms", m_lastGapMs);
+#endif
+    }
+  }
+  m_prevFrameTimeline = timelineValue;
+  m_prevFrameEndTick = endTick;
+}
+
 void RIGpuProfiler::resolve(struct RIDevice *device,
                             uint64_t completedTimeline) {
   if (!m_enabled)
@@ -313,6 +429,22 @@ void RIGpuProfiler::resolve(struct RIDevice *device,
           slot.timelineValue > completedTimeline)
         continue;
       slot.resolved = true;
+      if (slot.auxWritten && slot.auxPool) {
+        slot.auxWritten = false;
+        uint64_t aux[2] = {};
+        if (vkGetQueryPoolResults(device->vk.device, slot.auxPool, 0, 2,
+                                  sizeof(aux), aux, sizeof(uint64_t),
+                                  VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) {
+          const uint64_t b = aux[0] & m_validBitsMask;
+          const uint64_t e = aux[1] & m_validBitsMask;
+          if (e >= b) {
+            m_lastBlasMs = float(double(e - b) * m_ticksToMs);
+#ifdef TRACY_ENABLE
+            TracyPlot("GPU blas ms", m_lastBlasMs);
+#endif
+          }
+        }
+      }
       if (slot.queryCount == 0)
         continue;
       uint64_t data[kMaxQueries] = {};
@@ -342,6 +474,12 @@ void RIGpuProfiler::resolve(struct RIDevice *device,
           total += ms;
       }
       m_lastTotalMs = total;
+      publishToTracy(m_lastResults, total);
+      if (!slot.scopes.empty() && slot.scopes[0].beginIdx != UINT32_MAX &&
+          slot.scopes[0].endIdx != UINT32_MAX)
+        trackFrameGap(data[slot.scopes[0].beginIdx] & m_validBitsMask,
+                      data[slot.scopes[0].endIdx] & m_validBitsMask,
+                      slot.timelineValue);
     }
     return;
   }
@@ -376,6 +514,11 @@ void RIGpuProfiler::resolve(struct RIDevice *device,
           total += ms;
       }
       m_lastTotalMs = total;
+      publishToTracy(m_lastResults, total);
+      if (!slot.scopes.empty() && slot.scopes[0].beginIdx != UINT32_MAX &&
+          slot.scopes[0].endIdx != UINT32_MAX)
+        trackFrameGap(slot.mapped[slot.scopes[0].beginIdx],
+                      slot.mapped[slot.scopes[0].endIdx], slot.timelineValue);
     }
   }
 #else

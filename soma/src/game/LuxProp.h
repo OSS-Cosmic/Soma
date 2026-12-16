@@ -128,6 +128,9 @@ public:
 
 	bool mbEffectsActive;
 	float mfEffectsAlpha;
+	// Defaults to white so saves from before it existed load untinted.
+	cColor mEffectBaseColor = cColor(1,1);
+	bool mbEffectColorTintsIllum = false;
 
 	bool mbStaticPhysics;
 
@@ -197,6 +200,8 @@ public:
 class cLuxProp_BillboardData
 {
 public:
+	// mOnColor = mBaseOnColor * effect base colour.
+	cColor mBaseOnColor;
 	cColor mOnColor;
 };
 
@@ -207,6 +212,9 @@ public:
 	tString msName;
 	tString msDataName;
 	cMatrixf m_mtxLocalTransform;
+	// Authored colour (entity file Color * Brightness), before the effect
+	// base colour.
+	cColor mColor;
 };
 
 class cLuxProp_BodyData
@@ -301,6 +309,10 @@ public:
 
 	void SetDisableCollisionUntilOutSidePlayer(bool abX);
 
+	/** HPL3 Entity_AttachToEntity: static bodies follow apParentBody (a prop's main body or an area body). */
+	void AttachToParentBody(iLuxEntity *apParent, iPhysicsBody *apParentBody, bool abUseRotation, bool abSnapToParent);
+	void DetachFromParent();
+	static iPhysicsBody* GetParentAttachBodyOf(iLuxEntity *apParent);
 	void MoveLinearTo(const cVector3f& avGoal, float afAcc, float afMaxSpeed, float afSlowdownDist, bool abResetSpeed);
 	void MoveAngularTo(	const cMatrixf& a_mtxGoal, float afAcc, float afMaxSpeed, float afSlowdownDist, bool abResetSpeed, bool abUseOffset,
 						const cVector3f &avWorldOffset, const cVector3f &avLocalOffset);
@@ -316,6 +328,24 @@ public:
 	 * asCallback only used if loop is false! Callback syntax: MyFunc(string asProp)
 	 */
 	void PlayAnimation(const tString& asName, float afFadeTime, bool abLoop, const tString& asCallback);
+	/**
+	 * HPL3 form. abPlayTransition: if the target animation has a <Transition> from the
+	 * animation playing now, that one plays first (non looping), then the target.
+	 * Callback (non looping only): MyFunc(string asEntity, string asAnim) for SOMA maps,
+	 * MyFunc(string asProp) for Amnesia maps. Returns the animation index, -1 if not found.
+	 */
+	int PlayAnimation(const tString& asName, float afFadeTime, bool abLoop, bool abPlayTransition, const tString& asCallback);
+	/** The animation started last by PlayAnimation (or its transition), -1 if none (retail iLuxEntity +0x3f8). */
+	int GetCurrentAnimIndex() const { return mlLastAnimIndex; }
+	/** Forgets the current animation, as retail iLuxEntity::StopAllAnimations does. */
+	void ClearCurrentAnim()
+	{
+		mlLastAnimIndex = -1;
+		mlCurrentNonLoopAnimIndex = -1;
+		mlTransitionAnimIndex = -1;
+		mlTransitionTargetIndex = -1;
+		msAnimCallback = "";
+	}
 
 	//////////////////////
 	//Properties
@@ -327,6 +357,12 @@ public:
 	void SetEffectsActive(bool abActive, bool abFadeAndPlaySounds);
 
 	float GetEffectsAlpha(){ return mfEffectsAlpha;}
+
+	// HPL3 effect base colour (map EffectColorMul * EffectBrightnessMul, or
+	// scripts): tints the prop's billboards and particle systems, not its lights.
+	void SetEffectBaseColor(const cColor& aColor);
+	void FadeEffectBaseColor(const cColor& aColor, float afTime);
+	const cColor& GetEffectBaseColor(){ return mEffectBaseColor;}
 
 	void SetIsInteractedWith(bool abX){  mbIsInteractedWith = abX;}
 	bool IsInteractedWith(){  return mbIsInteractedWith;}
@@ -414,11 +450,14 @@ protected:
 	virtual void OnStartMove(){}
 
 	void UpdateAttachedProps(float afTimeStep, bool abForceUpdate);
+	void UpdateParentAttach();
 
 	void UpdateAnimation(float afTimeStep);
 
 	void SetupEffectData();
 	void UpdateEffectFading(float afTimeStep);
+	void UpdateEffectBaseColorFading(float afTimeStep);
+	void ApplyEffectBaseColor();
 	
 	void UpdateMoveSoundVolume();
 
@@ -445,6 +484,14 @@ protected:
 	bool mbEffectsActive;
 	float mfEffectsAlpha;
 	bool mbEffectAlphaFading;
+
+	cColor mEffectBaseColor;
+	cColor mBaseIllumColor = cColor(1,1); // IllumColor/IllumBrightness from the map
+	bool mbEffectColorTintsIllum = false; // set once a script colours the effects
+	cColor mEffectBaseColorFadeStart;
+	cColor mEffectBaseColorFadeGoal;
+	float mfEffectBaseColorFadeTime;
+	float mfEffectBaseColorFadeCount;
 
     bool mbStaticPhysics;
 	
@@ -480,6 +527,14 @@ protected:
 	int mlCurrentNonLoopAnimIndex;
 	tString msAnimCallback;
 
+	// Last animation started (looping or not): previous animation for transitions.
+	int mlLastAnimIndex = -1;
+	// Target waiting for its transition animation to finish (-1: none).
+	int mlTransitionAnimIndex = -1;
+	int mlTransitionTargetIndex = -1;
+	bool mbTransitionTargetLoop = false;
+	tString msTransitionTargetCallback;
+
 	bool mbDissolveOnDestruction;
 	float mfDissolveTime;
 
@@ -488,6 +543,14 @@ protected:
 
 	iLuxProp *mpAttachmentParent;
 	tLuxProp_AttachedPropList mlstAttachedProps;
+
+	// HPL3 map attachment (instance vars ParentAttachEntity/ParentAttachUseRotation):
+	// static bodies ride the parent's main body, e.g. items in a drawer.
+	tString msParentAttachEntity;
+	bool mbParentAttachUseRotation;
+	bool mbParentAttachResolved;
+	iPhysicsBody *mpParentAttachBody;
+	std::vector<cMatrixf> mvParentAttachOffsets; // per body; parent-body space
 
 	tStringVec mvConnectedProps;
 

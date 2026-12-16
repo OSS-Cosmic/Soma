@@ -19,7 +19,9 @@
 //   binding 1 : Texture2D<float4> sourceInput
 //   binding 2 : Texture3D<float4> gradingLut        (16^3, display in and out)
 //   binding 3 : Texture3D<float4> targetGradingLut  (FadeGradingTexture target)
-// The host binds a generated identity table to any slot without a LUT.
+//   binding 4..6 : Texture2D<float4> blurMap0..2    (bloom levels, retail units)
+// The host binds a generated identity table to any slot without a LUT, and
+// the scene itself to the blur slots when bloom is off (bloomEnabled = 0).
 
 #include "../HostDefinitions.h"
 import SceneTypes;                 // shared constants (Constants.h)
@@ -38,6 +40,13 @@ Texture3D<float4> gradingLut;
 [vk::binding(3, 0)]
 Texture3D<float4> targetGradingLut;
 
+[vk::binding(4, 0)]
+Texture2D<float4> blurMap0;
+[vk::binding(5, 0)]
+Texture2D<float4> blurMap1;
+[vk::binding(6, 0)]
+Texture2D<float4> blurMap2;
+
 struct ToneMapPC
 {
     float inputScale;    // toneMapInputScale(exposure, key)
@@ -47,7 +56,9 @@ struct ToneMapPC
     float gradingBlend;  // 0 = gradingLut, 1 = targetGradingLut
     float useSRGB;       // 1 = sRGB curve, 0 = pow(1 / gammaCorrection) (HPL3 SetSRGBGamma(false))
     float gammaCorrection;
-    float pad0;
+    float bloomEnabled;  // 1 = add the bloom levels before the curve
+    float4 bloomTint;    // ScriptParams::mBloomTint
+    float4 sizeWeight;   // xyz: weight of blurMap0..2, w: kRetailSceneBufferScale
 };
 
 [vk::push_constant]
@@ -61,7 +72,24 @@ struct PSIn
 [shader("fragment")]
 float4 psMain(PSIn pin) : SV_Target
 {
-    const float3 hdr = sourceInput.Sample(inputSampler, pin.v_uv).rgb;
+    float3 hdr = sourceInput.Sample(inputSampler, pin.v_uv).rgb;
+
+    // HPL3 bloom (posteffect_tonemapping_frag.hpsl UseBloom), in retail
+    // scene-buffer units: the blur levels hold over-bright-pass light, and
+    // retail's sqrt and brightness weighting are not scale invariant.
+    if (gPushConstants.bloomEnabled > 0.5f)
+    {
+        const float3 w = gPushConstants.sizeWeight.xyz;
+        const float scale = gPushConstants.sizeWeight.w;
+        float3 blur = blurMap0.Sample(inputSampler, pin.v_uv).rgb * w.x +
+                      blurMap1.Sample(inputSampler, pin.v_uv).rgb * w.y +
+                      blurMap2.Sample(inputSampler, pin.v_uv).rgb * w.z;
+        blur = sqrt(max(blur / max(dot(w, float3(1.0f)), 1e-6f), 0.0f));
+        // Brightness check in normalised space, since values exceed 1.
+        const float2 vMax = max(blur.xy, float2(blur.z, 0.001f));
+        blur *= dot(blur / max(vMax.x, vMax.y), float3(0.3f, 0.58f, 0.12f));
+        hdr += blur * gPushConstants.bloomTint.rgb / scale;
+    }
     float3 linear;
     [unroll]
     for (int i = 0; i < 3; ++i)

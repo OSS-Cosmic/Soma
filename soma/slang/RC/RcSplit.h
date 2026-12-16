@@ -80,6 +80,14 @@ bool rcLightExcluded(uint type, uint slot)
     return false;
 }
 
+// Bounce lighting uses each light's recent peak (SceneTypes bounce*,
+// iLight::GetSteadyLight): a flickering lamp's direct light animates, its
+// indirect light stays steady instead of every probe trailing the flicker at
+// its own rate.
+PointLight rcSteady(PointLight l) { l.color = l.bounceColor; l.intensity = l.bounceIntensity; l.radius = l.bounceRadius; return l; }
+SpotLight rcSteady(SpotLight l) { l.color = l.bounceColor; l.intensity = l.bounceIntensity; l.radius = l.bounceRadius; return l; }
+RectLight rcSteady(RectLight l) { l.color = l.bounceColor; l.intensity = l.bounceIntensity; l.radius = l.bounceRadius; return l; }
+
 float3 rcShadeHit(RcHit hit, float3 dir, float pickU, out RcSurface s)
 {
     UniformObject obj = BINDLESS_SCENE_OBJECTS(hit.slot);
@@ -102,8 +110,18 @@ float3 rcShadeHit(RcHit hit, float3 dir, float pickU, out RcSurface s)
         : (m.tex[0] == kInvalidTextureIndex ? float3(0.5f) : sampleBindless2DLevel(m.tex[0],uv,2).rgb);
     albedo *= obj.colorMul.rgb;
     float3 emission = float3(0);
-    if (m.tex[5] != kInvalidTextureIndex && obj.illuminationAmount > 0)
-        emission = sampleBindless2DLevel(m.tex[5],uv,2).rgb * obj.illuminationAmount * m.illuminationMul * obj.illumColor.rgb;
+    // A lamp's bulb glow is already its analytic light: a few rays hitting
+    // the small bright mesh, different ones every frame, crawled as splotches.
+    if (gRc.emissionEnabled != 0u && (obj.renderFlags & kObjectFlagEmissionIsLight) == 0u &&
+        m.tex[5] != kInvalidTextureIndex && obj.illuminationAmount > 0)
+    {
+        // illumColor: rgb = tint, a = brightness. A prop's brightness is
+        // display-only (eRenderableFlag_GiIgnoreIllumBrightness): GI glows in
+        // the tint's hue at full strength.
+        float3 giIllumTint = (obj.renderFlags & kObjectFlagGiIgnoreIllumBrightness) != 0u
+            ? obj.illumColor.rgb : obj.illumColor.rgb * obj.illumColor.a;
+        emission = sampleBindless2DLevel(m.tex[5],uv,2).rgb * obj.illuminationAmount * m.illuminationMul * giIllumTint / kSceneRadianceUnit;
+    }
     float3 light = float3(0);
     LightSample ls;
     // Every light lands unshadowed; the strongest shadow-casting light is
@@ -138,7 +156,7 @@ float3 rcShadeHit(RcHit hit, float3 dir, float pickU, out RcSurface s)
         }
         if (index < np)
         {
-            PointLight l = gPointLights[index];
+            PointLight l = rcSteady(gPointLights[index]);
             if (l.radius > 0 && l.sample(s.position,gRc.baseInterval,ls))
             {
                 contribution = rcBounceLight(s,ls);
@@ -148,7 +166,7 @@ float3 rcShadeHit(RcHit hit, float3 dir, float pickU, out RcSurface s)
         }
         else if (index < np+ns)
         {
-            SpotLight l = gSpotLights[index-np];
+            SpotLight l = rcSteady(gSpotLights[index-np]);
             if (l.radius > 0 && l.sample(s.position,gRc.baseInterval,ls))
             {
                 contribution = rcBounceLight(s,ls);
@@ -158,7 +176,7 @@ float3 rcShadeHit(RcHit hit, float3 dir, float pickU, out RcSurface s)
         }
         else if (index < total)
         {
-            RectLight l = gAreaLights[index-np-ns];
+            RectLight l = rcSteady(gAreaLights[index-np-ns]);
             if (l.radius > 0 && l.sample(s.position,gRc.baseInterval,ls))
             {
                 contribution = rcBounceLight(s,ls);

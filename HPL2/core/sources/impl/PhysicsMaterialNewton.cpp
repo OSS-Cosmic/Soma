@@ -239,6 +239,7 @@ namespace hpl {
 		cPhysicsBodyNewton* pContactBody2 = (cPhysicsBodyNewton*) NewtonBodyGetUserData(apBody2);
 
 		if( (pContactBody1->GetCollideFlags() & pContactBody2->GetCollideFlags())==0 ) return 0;
+		if(pContactBody1->GetNoCollideBody()==pContactBody2 || pContactBody2->GetNoCollideBody()==pContactBody1) return 0;
 
 		if(pContactBody1->GetCollide()==false) return 0;
 		if(pContactBody2->GetCollide()==false) return 0;

@@ -130,6 +130,11 @@ namespace hpl {
 		cBoneState* GetBoneStateFromName(const tString &asName);
 		int GetBoneStateNum();
 
+		// Rest pose override (HPL3 map <Pose>): replaces the bind local transform of a bone
+		// wherever bones are reset before animation / skeleton physics.
+		void SetBonePoseLocal(int alIdx, const cMatrixf& a_mtxLocal);
+		bool HasBonePose() const { return mvBonePose.empty()==false; }
+
 		//Skeleton physics
 		void SetSkeletonPhysicsActive(bool abX);
 		bool GetSkeletonPhysicsActive();
@@ -269,6 +274,9 @@ namespace hpl {
 		tNodeStateVec mvTempBoneStates;
 
 		std::vector<cMatrixf> mvBoneMatrices;
+		std::vector<cMatrixf> mvBonePose;
+
+		const cMatrixf& GetBoneRestLocal(int alIdx);
 
 		bool mbSkeletonPhysics;
 		bool mbSkeletonPhysicsFading;

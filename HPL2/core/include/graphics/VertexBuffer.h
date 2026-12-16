@@ -231,7 +231,22 @@ protected:
 
   uint32_t m_generation = 0;
   uint32_t m_lastSubmitted = 0;
-  uint32_t m_blasGeneration = 0; // m_generation at the last successful BLAS build
+  // Bumped only when positions or indices change: colour / UV / normal-only
+  // updates (billboard fades, beam colours, skinned normals) re-upload streams
+  // through m_generation but leave the BLAS valid.
+  uint32_t m_geometryGeneration = 0;
+  uint32_t m_blasGeneration = 0; // m_geometryGeneration at the last BLAS build/refit
+
+  // In-place refit state for deforming (Dynamic / Stream) meshes. A refit needs
+  // the BLAS built with ALLOW_UPDATE over the same primitive layout and the
+  // same input buffers; anything else takes a full build.
+  bool m_blasAllowsUpdate = false;
+  uint32_t m_blasVertexNum = 0;
+  uint32_t m_blasIndexNum = 0;
+  const RIBuffer *m_blasPositionBuffer = nullptr;
+  const RIBuffer *m_blasIndexBuffer = nullptr;
+  uint64_t m_blasUpdateScratchSize = 0;
+  uint32_t m_blasRefitCount = 0; // refits since the last full build
 
   size_t m_indexBufferActiveCopy = 0;
   size_t m_indexBufferCapacity = 0; // bytes allocated in m_indexBuffer

@@ -51,6 +51,8 @@
 
 #include "physics/Physics.h"
 
+#include <tracy/Tracy.hpp>
+
 namespace hpl {
 
 	//////////////////////////////////////////////////////////////////////////
@@ -256,6 +258,7 @@ namespace hpl {
 			for(cWorld *p : preparedWorlds) if(p==pWorld){ bAlready=true; break; }
 			if(bAlready) continue;
 			preparedWorlds.push_back(pWorld);
+			ZoneScopedN("World::PrepareFrame");
 			pWorld->PrepareFrame(cntx);
 		}
 
@@ -264,7 +267,11 @@ namespace hpl {
 			if(pViewPort->IsVisible()==false) continue;
 
 			// WORLD DRAW + FEED + POST + DELIVERY — see cViewport::Evaluate.
-			const bool worldRendered = pViewPort->Evaluate(cntx, afFrameTime, alFlags);
+			bool worldRendered;
+			{
+				ZoneScopedN("Viewport::Evaluate");
+				worldRendered = pViewPort->Evaluate(cntx, afFrameTime, alFlags);
+			}
 
 			// At most one visible viewport may target the swapchain; its GUI
 			// block runs here (needs the scene's gui sets / Render3DGui).
@@ -320,6 +327,7 @@ namespace hpl {
 
 				// GuiSet builds its pipelines for Interface<cGraphics>::Get()->swapchain.format / cGraphics::DepthFormat
 				// (see GuiSet.cpp). If the attachments here ever change, update GuiSet to match.
+				RIGpuScope gpuGui(&mpGraphics->profiler, &mpGraphics->primary.cmds[0], "GUI");
 				mpGraphics->primary.cmds[0].vk_d3d12_beginRendering( &mpGraphics->device, beginDesc );
 
 				if(alFlags & tSceneRenderFlag_World)

@@ -582,6 +582,10 @@ public:
 	virtual void DestroyWorldEntities(cLuxMap *apMap){}
 	virtual void CreateWorldEntities(cLuxMap *apMap){}
 
+	// HPL3 script input (retail iLuxUpdateable::OnAction 0x8a3c90). Sent to
+	// every module by cLuxBase::BroadcastInputAction.
+	virtual void OnAction(int alAction, bool abPressed){}
+
 	void LuxRunMessage(eLuxUpdateableMessage aMessage, void * apData)
 	{
 		switch(aMessage)

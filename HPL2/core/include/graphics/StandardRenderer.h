@@ -97,6 +97,10 @@ private:
   std::shared_ptr<RIProgram> m_lighting;
   // Direct lighting alone uses the base program when RC is inactive.
   std::shared_ptr<RIProgram> m_lightingRc;
+  // LightGridBuildPass.cs:binLights (shared with Hybrid): bins local lights into
+  // the camera-centred world grid the resolve walks instead of every light.
+  std::shared_ptr<RIProgram> m_lightGrid;
+  bool m_lightGridLoaded = false;
   // Type="Decal" meshes (Decal.vert/frag, shared with the Hybrid renderer).
   std::shared_ptr<RIProgram> m_meshDecal;
   std::unique_ptr<cStandardEnvironmentPass> m_environment;

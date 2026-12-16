@@ -158,7 +158,8 @@ public DiffuseShading prepareDiffuseShading(VertexData v, uint materialID,
         sd.emission = float3(0.f);
     else
         sd.emission = sampleBindless2DCone(illumTex, v.texC, texLodBase).rgb
-                      * illuminationAmount * m.illuminationMul * obj.illumColor.rgb;
+                      * illuminationAmount * m.illuminationMul * obj.illumColor.rgb * obj.illumColor.a
+                      / kSceneRadianceUnit; // unlit colour -> scene radiance (Constants.h)
 
     if (projected && decodeRoughness)
         sd.rough = proj.hasSpecular

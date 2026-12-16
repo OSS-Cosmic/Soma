@@ -442,6 +442,18 @@ namespace hpl {
 		}
 	}
 
+	void cResources::RemoveAreaLoader(const tString& asName)
+	{
+		tAreaLoaderMapIt it = m_mAreaLoaders.find(asName);
+		if(it == m_mAreaLoaders.end()) return;
+
+		if(mpDefaultAreaLoader == it->second) mpDefaultAreaLoader = NULL;
+		hplDelete(it->second);
+		m_mAreaLoaders.erase(it);
+	}
+
+	//-----------------------------------------------------------------------
+
 	iAreaLoader* cResources::GetAreaLoader(const tString& asName)
 	{
 		tAreaLoaderMapIt it = m_mAreaLoaders.find(asName);

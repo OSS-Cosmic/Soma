@@ -1935,7 +1935,7 @@ cLuxPlayerDeath::~cLuxPlayerDeath()
 
 void cLuxPlayerDeath::LoadFonts()
 {
-	mpFont = LoadFont("game_default.fnt");
+	mpFont = LoadFont("sansation_medium.fnt");
 }
 
 //-----------------------------------------------------------------------
@@ -2214,18 +2214,8 @@ void cLuxPlayerDeath::PostUpdate(float afTimeStep)
 	// cant be in update since the playerclass will go bananas
 	if (mbToMainMenu == false) return;
 	
-	//////////////////////////
-	// Set MainMenu container
-	gpBase->mpEngine->GetUpdater()->SetContainer("MainMenu");
-	gpBase->mpLoadScreenHandler->DrawMenuScreen();
-
-	//Reset game
-	gpBase->mpEngine->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
-	gpBase->SetCustomStory(NULL);
-
-	//Start up menu again
-	gpBase->mpMainMenu->OnLeaveContainer("");
-	gpBase->mpMainMenu->OnEnterContainer("");
+	// Back to the SOMA main menu map (StartGame resets the game).
+	gpBase->RequestReturnToMainMenu();
 
 	mbToMainMenu = false;
 }

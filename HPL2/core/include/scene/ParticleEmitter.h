@@ -186,6 +186,7 @@ namespace hpl {
 		virtual bool IsDead(){ return mlNumOfParticles==0 && mbDying;}
 		virtual bool IsDying(){ return mbDying;}
 		virtual void Kill(){ mbDying = true;}
+		void Revive(){ mbDying = false;}
 		void KillInstantly();
 
 		void SetDataName(const tString &asName){msDataName = asName;}

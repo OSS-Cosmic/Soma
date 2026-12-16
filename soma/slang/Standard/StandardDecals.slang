@@ -40,4 +40,7 @@ public void standardDecalAtlasUVGrad(GpuDecal decal, float3 localPosition,
         uvDx.y = 0.0f;
         uvDy.y = 0.0f;
     }
+    uv = decalApplyUvMatrix(decal, uv);
+    uvDx = decalApplyUvMatrixLinear(decal, uvDx);
+    uvDy = decalApplyUvMatrixLinear(decal, uvDy);
 }

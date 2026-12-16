@@ -54,9 +54,26 @@ void cLuxPropLoader_Script::AfterLoad(tinyxml2::XMLElement *apRootElem, const cM
 
 	iLuxPropLoader::AfterLoad(apRootElem, a_mtxTransform, apWorld, apInstanceVars);
 
+	iLuxEntity *pEntity = pMap ? pMap->GetLatestEntity() : NULL;
+	cLuxProp_Script *pAgent = msBaseType == "cLuxAgent" ? dynamic_cast<cLuxProp_Script*>(pEntity) : NULL;
+	if(pAgent && pAgent->mpMeshEntity)
+	{
+		// cLuxAgent: character body from the .ent vars, then the script's
+		// SetupCharBody() configures it before SetupAfterLoad (retail order).
+		cVector3f vSize = GetVarVector3f("CharBodySize", cVector3f(0.5f, 1.8f, 0.5f));
+		iCharacterBody *pBody = apWorld->GetPhysicsWorld()->CreateCharacterBody(pAgent->GetName(), vSize);
+		pBody->SetFeetPosition(a_mtxTransform.GetTranslation());
+		pBody->SetYaw(-cMath::MatrixToEulerAngles(a_mtxTransform.GetRotation(), eEulerRotationOrder_XYZ).y);
+		pBody->SetUserData(pAgent);
+		pBody->SetActive(false);
+		pAgent->mpAgentCharBody = pBody;
+		if(apInstanceVars) pAgent->mbStaticCollider = apInstanceVars->GetVarBool("StaticCollider", true);
+		if(pAgent->GetScriptComponent())
+			pAgent->GetScriptComponent()->GetObject()->CallVoid("void SetupCharBody()");
+	}
+
 	// Script setup once the prop is in the map: entity vars are this loader's (.ent
 	// UserDefinedVariables), instance vars the map's per-instance values.
-	iLuxEntity *pEntity = pMap ? pMap->GetLatestEntity() : NULL;
 	if(pEntity && pEntity->GetScriptComponent())
 	{
 		cResourceVarsObject emptyVars;
@@ -108,7 +125,12 @@ void cLuxProp_Script::OnResetProperties()
 	if(mpScriptComponent) mpScriptComponent->ResetProperties();
 }
 
-void cLuxProp_Script::BeforePropDestruction() {}
+void cLuxProp_Script::BeforePropDestruction()
+{
+	if(mpAgentCharBody && mpMap && mpMap->GetWorld())
+		mpMap->GetWorld()->GetPhysicsWorld()->DestroyCharacterBody(mpAgentCharBody);
+	mpAgentCharBody = NULL;
+}
 
 void cLuxProp_Script::OnHealthChange()
 {

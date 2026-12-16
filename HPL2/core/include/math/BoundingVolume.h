@@ -84,6 +84,8 @@ namespace hpl {
 		cVector3f GetSize();
 
 		void SetTransform(const cMatrixf &a_mtxTransform);
+		// HPL3 script form; the size is recomputed lazily either way.
+		void SetTransform(const cMatrixf &a_mtxTransform, bool abUpdateSize) { (void)abUpdateSize; SetTransform(a_mtxTransform); }
 		const cMatrixf& GetTransform();
 
 		cVector3f GetLocalCenter();

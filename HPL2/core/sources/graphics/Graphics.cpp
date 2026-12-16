@@ -1289,8 +1289,10 @@ void cGraphics::CloseAndSubmitActiveSet() {
     // fences (they stay signaled) and reserve no timeline value.
     profiler.endFrame(&primary.cmds[0], false);
     primary.cmds[0].end(&device);
-    if (device.accelerationStructureEnabled)
+    if (device.accelerationStructureEnabled) {
+      profiler.endAux(&blasSubmit.cmds[0]);
       blasSubmit.cmds[0].end(&device);
+    }
     IncrementFrame();
     return;
   }
@@ -1307,8 +1309,10 @@ void cGraphics::CloseAndSubmitActiveSet() {
   }
   profiler.endFrame(&primary.cmds[0]);
   primary.cmds[0].end(&device);
-  if (device.accelerationStructureEnabled)
+  if (device.accelerationStructureEnabled) {
+    profiler.endAux(&blasSubmit.cmds[0]);
     blasSubmit.cmds[0].end(&device);
+  }
 
 #if (DEVICE_IMPL_D3D12 || DEVICE_IMPL_MTL)
   // Metal shares this path: its queues and the uploader speak RI timelines.
@@ -1378,8 +1382,11 @@ void cGraphics::CloseAndSubmitActiveSet() {
     if (RIIsTargetSelected(RI_DEVICE_API_D3D12))
       swapchain->d3d12.frameFenceValues[swapchainIndex] = primary.d3d12.value;
 #endif
-    const RISwapchainStatus_e presentStatus =
-        RISwapchainPresent(&device, swapchain.Get());
+    RISwapchainStatus_e presentStatus;
+    {
+      ZoneScopedN("Graphics::Present");
+      presentStatus = RISwapchainPresent(&device, swapchain.Get());
+    }
     FrameMark;
     if (presentStatus == RI_SWAPCHAIN_STATUS_OUT_OF_DATE)
       m_forceSwapchainRebuild = true;
@@ -1496,8 +1503,11 @@ void cGraphics::CloseAndSubmitActiveSet() {
       IncrementFrame();
       return;
     }
-    const RISwapchainStatus_e presentStatus =
-        RISwapchainPresent(&device, swapchain.Get());
+    RISwapchainStatus_e presentStatus;
+    {
+      ZoneScopedN("Graphics::Present");
+      presentStatus = RISwapchainPresent(&device, swapchain.Get());
+    }
     FrameMark;
     if (presentStatus == RI_SWAPCHAIN_STATUS_OUT_OF_DATE) {
       // The present was rejected: its wait on finishSem[frameIndex] did
@@ -1535,9 +1545,13 @@ void cGraphics::BeginActiveSet() {
   primary = graphicsCmdRing.acquire(&device, 1);
   if (device.accelerationStructureEnabled)
     blasSubmit = graphicsCmdRing.acquire(&device, 1);
-  primary.wait(&device);
-  if (device.accelerationStructureEnabled)
-    blasSubmit.wait(&device);
+  {
+    // Time blocked here is the CPU waiting on the GPU (GPU-bound frame).
+    ZoneScopedN("Graphics::WaitFrameFence");
+    primary.wait(&device);
+    if (device.accelerationStructureEnabled)
+      blasSubmit.wait(&device);
+  }
   primary.pool->reset(&device);
 
   const uint64_t completedTimeline = graphicsTimeline.completed(&device);
@@ -1626,8 +1640,12 @@ void cGraphics::BeginActiveSet() {
   // signaled image, so we use it and let the next requested-vs-swapchain
   // compare rebuild if the size actually changed.
   m_frameAcquired = false;
-  const RISwapchainStatus_e status =
-      RISwapchainAcquireNextTexture(&device, swapchain.Get(), &swapchainIndex);
+  RISwapchainStatus_e status;
+  {
+    ZoneScopedN("Graphics::AcquireNextImage");
+    status =
+        RISwapchainAcquireNextTexture(&device, swapchain.Get(), &swapchainIndex);
+  }
   if (status == RI_SWAPCHAIN_STATUS_OUT_OF_DATE) {
     m_forceSwapchainRebuild = true;
   } else if (status == RI_SWAPCHAIN_STATUS_OK ||
@@ -1640,8 +1658,10 @@ void cGraphics::BeginActiveSet() {
   if (device.accelerationStructureEnabled)
     RIResetScratchAlloc(&device, &cntx->accelScratchAlloc);
 
-  if (device.accelerationStructureEnabled)
+  if (device.accelerationStructureEnabled) {
     blasSubmit.cmds[0].begin(&device);
+    profiler.beginAux(&blasSubmit.cmds[0], frameIndex % RI_NUMBER_FRAMES_FLIGHT);
+  }
   primary.cmds[0].begin(&device);
   // Only touch the swapchain image when we actually acquired one — a skipped
   // frame (see CloseAndSubmitActiveSet) has a stale swapchainIndex.

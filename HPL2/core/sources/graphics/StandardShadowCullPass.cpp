@@ -9,6 +9,8 @@
 #include <array>
 #include <vector>
 
+#include <tracy/Tracy.hpp>
+
 namespace hpl {
 
 cStandardShadowCullPass::cStandardShadowCullPass(cGraphics *graphics,
@@ -134,6 +136,7 @@ bool cStandardShadowCullPass::Dispatch(RICmd *cmd, uint32_t frameIndex,
                                        uint32_t groupBase, uint32_t groupCount,
                                        uint32_t mode,
                                        uint32_t commandWordDelta) {
+  ZoneScopedN("cStandardShadowCullPass::Dispatch");
   if (!IsLoaded() || !cmd)
     return false;
   if (!buffers.candidates || !buffers.tiles || !buffers.groups ||

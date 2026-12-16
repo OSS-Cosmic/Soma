@@ -177,6 +177,12 @@ bool cLuxGuiHandler::IsPropGuiActive(iLuxEntity* apEntity)
 	return pGui && pGui->mbActive;
 }
 
+cImGui* cLuxGuiHandler::GetPropImGui(iLuxEntity* apEntity)
+{
+	cPropGui* pGui = GetPropGui(apEntity);
+	return pGui ? pGui->mpImGui : NULL;
+}
+
 bool cLuxGuiHandler::HasPropGui(iLuxEntity* apEntity)
 {
 	return GetPropGui(apEntity) != NULL;
@@ -285,6 +291,7 @@ void cLuxGuiHandler::RunPropGuis(float afFrameTime)
 			}
 			mpCurrentImGui = NULL;
 			pImGui->End();
+			pImGui->DrawAll();
 
 			// The OnGui may have destroyed this screen (or others).
 			it = mmapPropGuis.find(lId);
@@ -394,26 +401,22 @@ void cLuxGuiHandler::SendPropGuiInput(iLuxEntity* apEntity, cPropGui& aGui)
 
 //-----------------------------------------------------------------------
 
-void cLuxGuiHandler::OnDraw(float afFrameTime)
+void cLuxGuiHandler::Update(float afTimeStep)
 {
 	cImGui* pFocus = mpInputFocusImGui;
-
-	// HPL3 map VariableUpdate runs once per rendered frame, before the GUI.
-	if(gpBase->mpMapHandler && gpBase->mpMapHandler->GetCurrentMap())
-		gpBase->mpMapHandler->GetCurrentMap()->RunScriptVariableUpdate(afFrameTime);
 
 	// Input first: Begin() reads it for keyboard focus navigation.
 	bool bFocusIsProp = false;
 	for(std::map<int, cPropGui>::iterator it = mmapPropGuis.begin(); it != mmapPropGuis.end(); ++it)
 		if(it->second.mpImGui == pFocus) bFocusIsProp = true;
 	if(pFocus && !bFocusIsProp) SendInput(pFocus);
-	mpGameHudImGui->Begin(afFrameTime);
-	for(cImGui* pImGui : mvScriptImGuis) pImGui->Begin(afFrameTime);
+	mpGameHudImGui->Begin(afTimeStep);
+	for(cImGui* pImGui : mvScriptImGuis) pImGui->Begin(afTimeStep);
 
 	mpCurrentImGui = mpGameHudImGui;
-	cLuxUserModule::RunOnGuiAll(afFrameTime);
+	cLuxUserModule::RunOnGuiAll(afTimeStep);
 	cLuxMap* pMap = gpBase->mpMapHandler ? gpBase->mpMapHandler->GetCurrentMap() : NULL;
-	if(pMap) pMap->RunScriptOnGui(afFrameTime);
+	if(pMap) pMap->RunScriptOnGui(afTimeStep);
 
 	if(pFocus && mbShowMouse && !bFocusIsProp)
 	{
@@ -422,19 +425,26 @@ void cLuxGuiHandler::OnDraw(float afFrameTime)
 	}
 	mpCurrentImGui = NULL;
 
-	// Diagnostics: a few samples of how much the HUD ImGui draws.
-	static int lFrame = 0;
 	{ // TEMP_AUTO_NEW_GAME
-		static bool bAuto = getenv("HPL_AUTO_NEW_GAME") != NULL; static float fT = 0; fT += afFrameTime;
+		static bool bAuto = getenv("HPL_AUTO_NEW_GAME") != NULL; static float fT = 0; fT += afTimeStep;
 		if(bAuto && fT > 8.0f) { bAuto = false; Log("TEMP: auto new game\n"); gpBase->RequestStartNewGame(); }
 	}
-	if(++lFrame % 600 == 0 && lFrame <= 3000)
-		Log("GameHud ImGui: frame %d, %d draws, %d accepted by set, input focus %s\n", lFrame,
-			mpGameHudImGui->GetDrawCount(), (int)gpBase->mpGameHudSet->GetRenderObjectCount(),
-			mpInputFocusImGui ? mpInputFocusImGui->GetName().c_str() : "none");
 
 	for(cImGui* pImGui : mvScriptImGuis) pImGui->End();
 	mpGameHudImGui->End();
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxGuiHandler::OnDraw(float afFrameTime)
+{
+	// HPL3 map VariableUpdate runs once per rendered frame, before the GUI.
+	if(gpBase->mpMapHandler && gpBase->mpMapHandler->GetCurrentMap())
+		gpBase->mpMapHandler->GetCurrentMap()->RunScriptVariableUpdate(afFrameTime);
+
+	// The set's render list is per frame: replay what the last OnGui drew.
+	mpGameHudImGui->DrawAll();
+	for(cImGui* pImGui : mvScriptImGuis) pImGui->DrawAll();
 
 	RunPropGuis(afFrameTime);
 }

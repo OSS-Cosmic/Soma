@@ -5,6 +5,7 @@
 #include "graphics/RITexture.h"
 #include "graphics/RITextureView.h"
 #include "graphics/StandardLightData.h"
+#include <functional>
 #include <memory>
 #include <span>
 
@@ -25,6 +26,20 @@ public:
   bool LoadData();
   void DestroyData();
 
+  // Refraction source and the caller's rendering scope. Render opens the
+  // scope with begin() and closes it with end(); a refractive emitter closes
+  // it, copies the target into sceneCopy and reopens it, as the mesh
+  // translucent pass does. sceneCopy/sceneCopyView are required (the shader
+  // always binds the copy); refraction is used only when the global setting
+  // is on.
+  struct Scope {
+    std::function<void()> begin;
+    std::function<void()> end;
+    RITexture *sceneCopy = nullptr;
+    RITextureView *sceneCopyView = nullptr;
+    bool *sceneCopyInitialized = nullptr;
+  };
+
   bool Render(cGraphics::FrameContext *frame, RICmd *cmd, uint32_t frameIndex,
               uint32_t width, uint32_t height, RITexture *target,
               RITextureView *targetView, RITextureView *depthSampleView,
@@ -32,7 +47,8 @@ public:
               std::span<iRenderable *> translucents, cWorld *world,
               uint32_t viewportSalt,
               RIProgram::DescriptorBinding *frameBinding,
-              const RIProgram::DescriptorBinding &fogBinding);
+              const RIProgram::DescriptorBinding &fogBinding,
+              const Scope &scope);
 
 private:
   cGraphics *mpGraphics;

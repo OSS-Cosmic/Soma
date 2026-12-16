@@ -57,6 +57,9 @@ public:
 
 private:
     RIProgram m_program; // posteffect_fullscreen.vert + posteffect_tonemap.frag
+    // HPL3 bloom: bright pass to quarter res, then a separable blur per level.
+    RIProgram m_brightPassProgram; // posteffect_bloomhdr_brightpass.frag
+    RIProgram m_blurProgram;       // posteffect_bloomhdr_blur.frag
     // 16^3 identity grading table, bound whenever no grading LUT is active.
     std::optional<cTexture> m_identityLut;
 };
@@ -114,6 +117,19 @@ private:
     cPostEffectType_ToneMap *mpToneMapType;
     cPostEffectParams_ToneMap mParams;
     cTexture *GetGradingTexture(const tString &asFile);
+    // Renders the bloom levels from the HDR input; false if not available.
+    bool RenderBloom(const PostEffectRenderCtx &ctx);
+    void DestroyBloomTargets();
+
+    // HPL3 tone map bloom (posteffect_tonemapping_frag.hpsl UseBloom):
+    // levels at 1/4, 1/8 and 1/16 of the viewport, each blurred through its
+    // own scratch target. Rebuilt when the viewport size changes.
+    static constexpr int kBloomLevels = 3;
+    PostEffectColorTarget m_bloomBright;
+    PostEffectColorTarget m_bloomLevels[kBloomLevels];
+    PostEffectColorTarget m_bloomScratch[kBloomLevels];
+    uint32_t m_bloomW = 0;
+    uint32_t m_bloomH = 0;
 
     float mfExposure = 0.0f;
     float mfKey;

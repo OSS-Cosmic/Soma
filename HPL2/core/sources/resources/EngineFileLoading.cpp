@@ -226,7 +226,11 @@ namespace hpl {
 
 		if(pPS)
 		{
-			pPS->SetColor(GetAttributeColor(apElement, "Color",cColor(1,1)));
+			// HPL3 Brightness scales the colour (rgb) only, never alpha, as on
+			// billboards.
+			const cColor color = GetAttributeColor(apElement, "Color",cColor(1,1));
+			const float fBrightness = cMath::Max(GetAttributeFloat(apElement, "Brightness", 1.0f), 0.0f);
+			pPS->SetColor(cColor(color.r * fBrightness, color.g * fBrightness, color.b * fBrightness, color.a));
 			pPS->SetFadeAtDistance(GetAttributeBool(apElement, "FadeAtDistance", false));
 			pPS->SetMinFadeDistanceStart(GetAttributeFloat(apElement, "MinFadeDistanceStart"));
 			pPS->SetMinFadeDistanceEnd(GetAttributeFloat(apElement, "MinFadeDistanceEnd"));
@@ -297,6 +301,7 @@ namespace hpl {
 		if(pBillboard==NULL) return NULL;
 		pBillboard->SetForwardOffset(GetAttributeFloat(apElement, "BillboardOffset"));
 		pBillboard->SetColor(GetAttributeColor(apElement, "BillboardColor",cColor(1,1)));
+		pBillboard->SetBrightness(GetAttributeFloat(apElement, "Brightness", 1.0f));
 
 		pBillboard->SetIsHalo(GetAttributeBool(apElement, "IsHalo",false));
 		pBillboard->SetHaloSourceSize(GetAttributeVector3f(apElement, "HaloSourceSize",1));
@@ -342,9 +347,10 @@ namespace hpl {
 			return NULL;
 		}
 
-		// One lighting model: a box light has no place in it and is not created.
-		if(info.mShape == eLightElementShape_Box)
-			return NULL;
+		// One lighting model: a box light has no place in it and is never shaded
+		// (no GPU slot, renderers skip eLightType_Box). It is still created so map
+		// scripts that look it up by name (GetLight / Light_FadeTo) get a light
+		// rather than a null handle that aborts the calling script.
 
 		// Two readers over the same element: the retail attributes are the
 		// fallback the Re_-prefixed (version 2) ones override.
@@ -439,6 +445,14 @@ namespace hpl {
 			{
 				Image *pFalloff = apResources->GetTextureManager()->Create1DImage(sFalloffMap,true).Release();
 				if(pFalloff) pLight->SetFalloffMap(pFalloff);
+			}
+
+			//Gobo type (HPL3): Specular lights shade no diffuse.
+			{
+				const tString sGoboType = cString::ToLowerCase(attr.GetStr("GoboType","Diffuse"));
+				if(sGoboType == "specular") pLight->SetGoboType(eLightGoboType_Specular);
+				else if(sGoboType == "diffusespecular") pLight->SetGoboType(eLightGoboType_DiffuseSpecular);
+				else pLight->SetGoboType(eLightGoboType_Diffuse);
 			}
 
 			//Gobo

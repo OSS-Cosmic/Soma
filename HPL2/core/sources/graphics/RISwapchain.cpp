@@ -596,9 +596,12 @@ RISwapchain RISwapchain::create(struct RIDevice *device,
     VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
 
     // vsync on  -> FIFO: wait for the v-blank, no tearing, frame-capped.
-    // vsync off -> prefer IMMEDIATE (may tear), then FIFO_RELAXED, falling back to FIFO.
+    // vsync off -> prefer IMMEDIATE (may tear), then MAILBOX (no tearing, never
+    // blocks on present; the only uncapped mode Mesa's Wayland WSI always
+    // offers), then FIFO_RELAXED, falling back to FIFO.
     VkPresentModeKHR vsyncModeList[] = {VK_PRESENT_MODE_FIFO_KHR};
     VkPresentModeKHR noVsyncModeList[] = {VK_PRESENT_MODE_IMMEDIATE_KHR,
+                                          VK_PRESENT_MODE_MAILBOX_KHR,
                                           VK_PRESENT_MODE_FIFO_RELAXED_KHR,
                                           VK_PRESENT_MODE_FIFO_KHR};
     const VkPresentModeKHR *preferredModeList =
@@ -619,12 +622,35 @@ RISwapchain RISwapchain::create(struct RIDevice *device,
       }
     }
     {
+      auto presentModeName = [](VkPresentModeKHR m) -> const char * {
+        switch (m) {
+        case VK_PRESENT_MODE_IMMEDIATE_KHR: return "IMMEDIATE";
+        case VK_PRESENT_MODE_MAILBOX_KHR: return "MAILBOX";
+        case VK_PRESENT_MODE_FIFO_KHR: return "FIFO";
+        case VK_PRESENT_MODE_FIFO_RELAXED_KHR: return "FIFO_RELAXED";
+        default: return "OTHER";
+        }
+      };
+      char supported[128] = {};
+      size_t used = 0;
+      for (uint32_t i = 0; i < presentModeCount && used < sizeof(supported); ++i)
+        used += (size_t)snprintf(supported + used, sizeof(supported) - used,
+                                 "%s%s", i ? "," : "",
+                                 presentModeName(supportedPresentMode[i]));
+      hpl::Log("RI VK: present mode %s (vsync %d; supported: %s)\n",
+               presentModeName(presentMode), (int)desc.vsync, supported);
+    }
+    {
       VkSwapchainCreateInfoKHR swapChainCreateInfo = {
           VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
       swapChainCreateInfo.flags = 0;
       swapChainCreateInfo.surface = surface;
       // clamp the requested image count to the surface capabilities. maxImageCount == 0 means "no upper limit" per Vulkan spec.
       uint32_t desiredImageCount = desc.requestImageCount;
+      // MAILBOX needs a spare image to replace; with only two the acquire
+      // blocks on the image being scanned out, which is FIFO again.
+      if (presentMode == VK_PRESENT_MODE_MAILBOX_KHR && desiredImageCount < 3u)
+        desiredImageCount = 3u;
       if (surfaceCaps.minImageCount > 0 &&
           desiredImageCount < surfaceCaps.minImageCount)
         desiredImageCount = surfaceCaps.minImageCount;

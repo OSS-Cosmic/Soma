@@ -252,9 +252,7 @@ bool cLuxSaveHandler::LoadGameFromFile(const tWString& asFile)
 
 void cLuxSaveHandler::ReturnToMainMenuAfterFailedLoad()
 {
-	gpBase->mpEngine->GetUpdater()->SetContainer("MainMenu");
-	gpBase->mpMainMenu->OnLeaveContainer("");
-	gpBase->mpMainMenu->OnEnterContainer("");
+	gpBase->RequestReturnToMainMenu();
 }
 
 //-----------------------------------------------------------------------

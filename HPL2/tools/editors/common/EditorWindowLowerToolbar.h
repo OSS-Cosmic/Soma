@@ -85,6 +85,7 @@ protected:
 	cWidgetDummy* mpHandleVisibility;
 	cWidgetButton* mpBAreas;
 	cWidgetButton* mpBBlockers;
+	cWidgetButton* mpBColliders;
 	cWidgetButton* mpBFog;
 
 	// Debug Controls

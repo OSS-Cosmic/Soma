@@ -16,6 +16,8 @@
 #include <functional>
 #include <vector>
 
+#include <tracy/Tracy.hpp>
+
 namespace hpl {
 
 cStandardAmbientOcclusionPass::cStandardAmbientOcclusionPass(
@@ -86,6 +88,7 @@ bool cStandardAmbientOcclusionPass::Render(
     cGraphics::FrameContext *frame, RICmd *cmd, uint32_t frameIndex,
     cViewport::StandardViewportState *state, uint32_t image, cFrustum *frustum,
     RIProgram::DescriptorBinding *frameBinding, int quality, int strength) {
+  ZoneScopedN("cStandardAmbientOcclusionPass::Render");
   (void)frame;
   if (!IsLoaded() || !m_programs[1] || !m_programs[2] || !cmd || !state ||
       !frustum || !frameBinding || state->width == 0 || state->height == 0)

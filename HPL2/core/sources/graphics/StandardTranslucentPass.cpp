@@ -22,6 +22,8 @@
 #include <functional>
 #include <vector>
 
+#include <tracy/Tracy.hpp>
+
 namespace hpl {
 namespace {
 
@@ -194,6 +196,7 @@ bool cStandardTranslucentPass::Draw(
     RIProgram::DescriptorBinding *frameBinding,
     RIProgram::DescriptorBinding *fogBinding,
     const OcclusionCull *cullInput) {
+  ZoneScopedN("cStandardTranslucentPass::Draw");
   if (!state || imageIndex >= RI_MAX_SWAPCHAIN_IMAGES ||
       state->renderTarget[imageIndex].isEmpty() ||
       state->renderTargetAttachmentView[imageIndex].isEmpty() ||
@@ -228,6 +231,7 @@ bool cStandardTranslucentPass::Draw(
     RIProgram::DescriptorBinding *frameBinding,
     RIProgram::DescriptorBinding *fogBinding,
     const OcclusionCull *cullInput) {
+  ZoneScopedN("cStandardTranslucentPass::Draw");
   if (!m_loaded || !m_program || !frame || !frustum || !world ||
       !frameBinding ||
       targets.width == 0 || targets.height == 0 || targets.width > 32767 ||
@@ -628,7 +632,7 @@ bool cStandardTranslucentPass::Draw(
                 1.0f,
                 refractive ? 1u : 0u,
                 item.lightLevel,
-                reflectionOnly ? 1u : 0u,
+                (reflectionOnly ? 1u : 0u) | (mpGraphics->translucentDebugMask << 1),
                 {targets.clipPlane.a, targets.clipPlane.b, targets.clipPlane.c,
                  targets.clipPlane.d}};
       cmd->vk_d3d12_setPushConstants(&mpGraphics->device, *m_program, 0,

@@ -156,7 +156,7 @@ cLuxHelpFuncs::~cLuxHelpFuncs()
 
 void cLuxHelpFuncs::LoadFonts()
 {
-	mpFontDefault = LoadFont("game_default.fnt");
+	mpFontDefault = LoadFont("sansation_medium.fnt");
 }
 
 //-----------------------------------------------------------------------

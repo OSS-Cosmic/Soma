@@ -263,7 +263,14 @@ namespace hpl {
 		void GetFontWordWrapRows(const cImGuiFont& aFont, float afSizeMul, const tWString& asText, float afLineWidth, std::vector<tWString>& avLines, std::vector<bool>& avRowEndedWithNewLine);
 		const cVector2f& GetUsedFontSize(const cImGuiFont& aFont);
 		uint64_t GetIdFromNameAndCheckCollision(const tString& asName, int alTableIdx);
-		void DrawAll() {}
+		/**
+		 * Replays the draws recorded by the last Begin()/End() into the set
+		 * (retail cImGui::DrawAll). Widgets run at the logic rate; this runs
+		 * every rendered frame, since the set's render list is per frame.
+		 */
+		void DrawAll();
+		/** Drops the recorded draws (retail cImGui::ClearDrawInstances). */
+		void ClearDrawInstances();
 
 		static uint64_t NameToId(const tString& asName);
 		static float Ease(eEasing aType, float afT);
@@ -294,7 +301,8 @@ namespace hpl {
 		{
 			cVector3f mvPos;
 			cVector2f mvSize;
-			cGuiClipRegion* mpPrevClip = nullptr;
+			bool mbClip = false;
+			int mlPrevClip = -1;
 		};
 		struct cLayout
 		{
@@ -376,7 +384,31 @@ namespace hpl {
 		cGroup mRootGroup;
 		std::vector<cGroup> mvGroups;
 		std::vector<cLayout> mvLayouts;
-		std::vector<cGuiClipRegion*> mvClipStack;
+		std::vector<int> mvClipStack;
+
+		// Recorded draws. A clip is a rectangle inside its parent clip (-1 =
+		// the set's base region): the set frees its child regions each frame,
+		// so DrawAll recreates them.
+		struct cClipRect { int mlParent; cVector3f mvPos; cVector2f mvSize; };
+		struct cDrawInstance
+		{
+			cGuiGfxElement* mpGfx = nullptr;
+			iFontData* mpFont = nullptr;
+			tWString msText;
+			cVector3f mvPos;
+			cVector2f mvSize;
+			cColor mColor;
+			eGuiMaterial mMaterial;
+			eFontAlign mAlign = eFontAlign_Left;
+			float mfAngle = 0;
+			bool mbCustomPivot = false;
+			cVector3f mvPivot = 0;
+			int mlClip = -1;
+		};
+		std::vector<cClipRect> mvClipRects;
+		std::vector<cDrawInstance> mvDrawInstances;
+		int mlCurrentClip = -1;
+		void PushClip(const cVector3f& avPos, const cVector2f& avSize);
 
 		struct cItem { tWString msText; cImGuiGfx mGfx; bool mbGfx = false; };
 		std::vector<cItem> mvItems;

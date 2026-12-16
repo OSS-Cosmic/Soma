@@ -17,6 +17,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <cmath>
+
+#include <tracy/Tracy.hpp>
 
 namespace hpl {
 // gPerFrame is a cbuffer on D3D12, where HLSL packing applies instead of the
@@ -149,6 +152,16 @@ bool cStandardEnvironmentPass::PrepareFrame(
   frame.invViewRotationMat[12] = frame.invViewRotationMat[13] =
       frame.invViewRotationMat[14] = 0.0f;
   frame.posW = {invView.a[12], invView.a[13], invView.a[14]};
+  // Light-grid origin: the camera snapped down to a whole cell, exactly as
+  // cHybridRenderer computes it. LightGridBuildPass bins against it and the
+  // Standard resolve looks cells up with it, so both must read this value.
+  {
+    const auto snapToCell = [](float v) {
+      return std::floor(v / kLightGridUnit) * kLightGridUnit;
+    };
+    frame.lightGridOriginW = {snapToCell(frame.posW.x), snapToCell(frame.posW.y),
+                              snapToCell(frame.posW.z)};
+  }
   frame.viewportSize[0] = float(width);
   frame.viewportSize[1] = float(height);
   frame.viewTexel[0] = width ? 1.0f / width : 0.0f;
@@ -230,6 +243,7 @@ bool cStandardEnvironmentPass::Render(
     uint32_t height, RITexture *sceneColor, RITextureView *sceneColorView,
     RITextureView *positionView, RITextureView *outputView, cWorld *world,
     RIProgram::DescriptorBinding *frameBinding) {
+  ZoneScopedN("cStandardEnvironmentPass::Render");
   if (!m_loaded || !m_program || !cmd || !sceneColor || !sceneColorView ||
       !positionView || !outputView || !frameBinding)
     return false;

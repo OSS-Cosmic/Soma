@@ -56,7 +56,8 @@ namespace hpl {
 	// Rebuild caches containing unnormalized, scaled normals/tangents whose
 	// signed-byte encoding could overflow (notably the Transept floor emblem).
 	// 219676932: per static mesh TwoSidedShadow bool after CastShadows.
-	#define MAP_CACHE_FORMAT_VERSION			219676933 // +per-mesh ColorMul/IllumColor
+	// 219676933: +per-mesh ColorMul/IllumColor.
+	#define MAP_CACHE_FORMAT_VERSION			219676934 // detail-mesh scale from DetailRadius
 	
 	//----------------------------------------
 	

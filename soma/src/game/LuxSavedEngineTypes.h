@@ -133,6 +133,7 @@ public:
 	void ToBillboard(cBillboard *apBillboard);
 
 	cColor mColor;
+	float mfBrightness = 1.0f; // absent in older saves: keep 1
 };
 
 //---------------------------------------------------------------

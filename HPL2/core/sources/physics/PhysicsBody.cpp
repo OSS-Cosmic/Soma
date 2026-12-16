@@ -102,6 +102,7 @@ namespace hpl {
 		mbCollideRagDoll = true;
 
 		mbCollide = true;
+		mpNoCollideBody = NULL;
 
 		mbVolatile = false;
 

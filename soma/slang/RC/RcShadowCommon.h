@@ -93,6 +93,9 @@ struct RcCandidate
     LightSample ls;
     float radius;
     float reach;
+    // Reservoir identity reach: the steady (flicker held on) reach, so a
+    // flicker that animates the radius does not reject temporal reuse.
+    float steadyReach;
     float3 power;
     float weight; // luminance of power
     float3 spec;  // power * GGX D at kRcShadowSpecAlpha: specular ranking
@@ -119,25 +122,25 @@ RcCandidate rcEvaluateLight(uint i, RcSurface s)
     {
         PointLight l = gPointLights[i];
         ok = l.sample(s.position,0,ls);
-        c.radius = max(l.sourceRadius,gRc.minEmitterRadius); c.reach = l.radius; c.type = 0;
+        c.radius = max(l.sourceRadius,gRc.minEmitterRadius); c.reach = l.radius; c.steadyReach = l.bounceRadius; c.type = 0;
     }
     else if ((i -= gPerFrame.pointLightCount) < gPerFrame.spotLightCount)
     {
         SpotLight l = gSpotLights[i];
         ok = l.sample(s.position,0,ls);
-        c.radius = max(l.sourceRadius,gRc.minEmitterRadius); c.reach = l.radius; c.type = 1;
+        c.radius = max(l.sourceRadius,gRc.minEmitterRadius); c.reach = l.radius; c.steadyReach = l.bounceRadius; c.type = 1;
     }
     else if ((i -= gPerFrame.spotLightCount) < gPerFrame.areaLightCount)
     {
         RectLight l = gAreaLights[i];
         ok = l.sample(s.position,0,ls);
-        c.radius = max(0.5f*length(float2(l.width,l.height)),gRc.minEmitterRadius); c.reach = l.radius; c.type = 2;
+        c.radius = max(0.5f*length(float2(l.width,l.height)),gRc.minEmitterRadius); c.reach = l.radius; c.steadyReach = l.bounceRadius; c.type = 2;
     }
     else
     {
         DirectionalLight l = gDirectionalLights[i - gPerFrame.areaLightCount];
         ok = l.sample(s.position,0,ls);
-        c.radius = 0; c.reach = 0; c.type = 3;
+        c.radius = 0; c.reach = 0; c.steadyReach = 0; c.type = 3;
     }
     if (!ok) return c;
     c.ls = ls;
@@ -333,7 +336,7 @@ void rcShadowBody(uint3 id, uint lane)
                 !(twoStrong && previous.light == glossiest.index) && previous.light < count)
             {
                 RcCandidate z = rcEvaluateLight(previous.light, s);
-                if (z.valid && rcLightHash(z.type, z.radius, z.reach) == previous.hash)
+                if (z.valid && rcLightHash(z.type, z.radius, z.steadyReach) == previous.hash)
                 {
                     float w = z.weight * previous.ratio;
                     weightSum += w;
@@ -351,7 +354,7 @@ void rcShadowBody(uint3 id, uint lane)
             if (v > 0)
             {
                 stored.light = chosen.index;
-                stored.hash = rcLightHash(chosen.type, chosen.radius, chosen.reach);
+                stored.hash = rcLightHash(chosen.type, chosen.radius, chosen.steadyReach);
                 stored.m = m;
                 stored.ratio = weightSum / chosen.weight;
             }

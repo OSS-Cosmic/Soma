@@ -63,6 +63,9 @@ iLuxEntity::iLuxEntity(const tString &asName, int alID, cLuxMap *apMap, eLuxEnti
 	mbIsLookedAt = false;
 
 	mbInteractionDisabled = false;
+
+	mlParentType = -1;
+	mlParentId = -1;
 }
 
 //-----------------------------------------------------------------------
@@ -100,6 +103,7 @@ void iLuxEntity::UpdateLogic(float afTimeStep)
 {	
 	//////////////////////
 	// Normal update
+	UpdateScriptedMovement(afTimeStep);
 	UpdateCheckCollideCallback(afTimeStep);
 	UpdatePlayerLookAt(afTimeStep);
 
@@ -217,6 +221,15 @@ void iLuxEntity::LoadEntityConnectionVars(cResourceVarsObject *apInstanceVars)
 	cString::GetStringVec(apInstanceVars->GetVarString("ConnectedEntity", ""), mvConnectedEntityNames);
 	mbConnectedEntityInvertState = apInstanceVars->GetVarBool("ConnectedEntityInvertState", false);
 	mlConnectedEntityStatesUsed = apInstanceVars->GetVarInt("ConnectedEntityStatesUsed", 0);
+	SetCollideCallbackVars(apInstanceVars->GetVarString("CC_Entities", ""), apInstanceVars->GetVarString("CC_Funcs", ""));
+}
+
+void iLuxEntity::SetCollideCallbackVars(const tString &asEntities, const tString &asFuncs)
+{
+	mvCCEntities.clear();
+	mvCCFuncs.clear();
+	cString::GetStringVec(asEntities, mvCCEntities);
+	cString::GetStringVec(asFuncs, mvCCFuncs);
 }
 
 //-----------------------------------------------------------------------
@@ -238,6 +251,29 @@ void iLuxEntity::SetupEntityConnection()
 			AddConnection("Main", pEntity, mbConnectedEntityInvertState, mlConnectedEntityStatesUsed, "");
 	}
 	mvConnectedEntityNames.clear();
+
+	// CC_Entities[i] calls CC_Funcs[i] (the last function covers any extra
+	// entities) when it collides with this entity, entering and leaving.
+	if(mvCCFuncs.empty()) mvCCEntities.clear();
+	for(size_t i=0; i<mvCCEntities.size(); ++i)
+	{
+		const tString &sChild = mvCCEntities[i];
+		const tString &sFunc = mvCCFuncs[i < mvCCFuncs.size() ? i : mvCCFuncs.size()-1];
+		if(cString::ToLowerCase(sChild) == "player")
+		{
+			// The player keeps its own callback list (parent/child arrive swapped).
+			gpBase->mpPlayer->iLuxCollideCallbackContainer::AddCollideCallback(this, sFunc, false, 0);
+			continue;
+		}
+		vEntities.clear();
+		mpMap->GetEntityArray(sChild, vEntities);
+		if(vEntities.empty())
+			Error("Could not find any entity '%s' for collide callback '%s' on '%s'\n", sChild.c_str(), sFunc.c_str(), msName.c_str());
+		for(iLuxEntity *pEntity : vEntities)
+			AddCollideCallback(pEntity, sFunc, false, 0);
+	}
+	mvCCEntities.clear();
+	mvCCFuncs.clear();
 }
 
 //-----------------------------------------------------------------------
@@ -515,6 +551,9 @@ kSerializeVar(mlID,eSerializeType_Int32)
 kSerializeVar(mfMaxFocusDistance, eSerializeType_Float32)
 
 kSerializeVar(mbInteractionDisabled, eSerializeType_Bool)
+kSerializeVar(mlParentType, eSerializeType_Int32)
+kSerializeVar(mlParentId, eSerializeType_Int32)
+kSerializeVar(msParentName, eSerializeType_String)
 
 kSerializeVar(msCallbackFunc, eSerializeType_String)
 kSerializeVar(msConnectionStateChangeCallback, eSerializeType_String)
@@ -542,6 +581,9 @@ void iLuxEntity::SaveToSaveData(iLuxEntity_SaveData* apSaveData)
 	kCopyToVar(apSaveData, mbActive);
 	kCopyToVar(apSaveData, mlID);
 	kCopyToVar(apSaveData, mbInteractionDisabled);
+	kCopyToVar(apSaveData, mlParentType);
+	kCopyToVar(apSaveData, mlParentId);
+	kCopyToVar(apSaveData, msParentName);
 
 	kCopyToVar(apSaveData, mfMaxFocusDistance);
 
@@ -580,6 +622,9 @@ void iLuxEntity::LoadFromSaveData(iLuxEntity_SaveData* apSaveData)
 	SetActive(apSaveData->mbActive);
 	kCopyFromVar(apSaveData, mlID);
 	kCopyFromVar(apSaveData, mbInteractionDisabled);
+	kCopyFromVar(apSaveData, mlParentType);
+	kCopyFromVar(apSaveData, mlParentId);
+	kCopyFromVar(apSaveData, msParentName);
 
 	kCopyFromVar(apSaveData, mfMaxFocusDistance);
 

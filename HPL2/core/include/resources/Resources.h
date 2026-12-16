@@ -71,6 +71,11 @@ namespace hpl {
 	typedef tResourceVarMap::iterator tResourceVarMapIt;
 	
 	//-------------------------------------------------------
+
+	// Instance var holding an HPL3 map entity's <Pose> text (see cEntityLoader_Object).
+	static const char* const kEntityPoseVarName = "_HplEntityPose";
+
+	//-------------------------------------------------------
 	
 	class cResourceVarsObject
 	{
@@ -200,6 +205,8 @@ namespace hpl {
 
 		void AddAreaLoader(iAreaLoader* apLoader, bool abSetAsDefault=false);
 		iAreaLoader* GetAreaLoader(const tString& asName);
+		/** Destroys the loader registered as asName (if any), so another can take the name. */
+		void RemoveAreaLoader(const tString& asName);
 
 		bool LoadResourceDirsFile(const tString &asFile, const tWString &asAltPath = _W(""));
 

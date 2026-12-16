@@ -417,7 +417,7 @@ void cLuxPlayer::ScriptPlaceAtStartNode(cLuxNode_PlayerStart *apNode)
 	float fAngle = apNode->GetAngle();
 
 	mpCamera->SetPitch(0);
-	if(mpScriptPlayer->CallVector3FloatBool("void SetupStartPos(const cVector3f&in, float, bool)", vPos, fAngle, false)==false)
+	if(mpScriptPlayer->CallVector3FloatBool("void SetupStartPos(const cVector3f&in, float, bool)", vPos, fAngle, apNode->GetCrouching())==false)
 	{
 		if(mpCharBody)
 		{
@@ -439,10 +439,24 @@ void cLuxPlayer::ScriptPlaceAtStartNode(cLuxNode_PlayerStart *apNode)
 // true to pass the input on.
 void cLuxPlayer::OnAction(int alAction, bool abPressed)
 {
-	if(mbScriptMode==false || mbActive==false) return;
+	const bool bPDbg = getenv("HPL_DEBUG_PLAYER")!=NULL;
+	if(mbScriptMode==false || mbActive==false)
+	{
+		if(bPDbg) Log("[pdbg] Player OnAction %d %d dropped: scriptMode %d active %d\n", alAction, (int)abPressed, (int)mbScriptMode, (int)mbActive);
+		return;
+	}
 
-	if(mpCurrentScriptState && mpCurrentScriptState->OnSubAction(alAction, abPressed)==false) return;
-	if(mpCurrentScriptMoveState && mpCurrentScriptMoveState->OnSubAction(alAction, abPressed)==false) return;
+	if(mpCurrentScriptState && mpCurrentScriptState->OnSubAction(alAction, abPressed)==false)
+	{
+		if(bPDbg) Log("[pdbg] Player OnAction %d %d consumed by state %p (state %d)\n", alAction, (int)abPressed, (void*)mpCurrentScriptState, (int)mState);
+		return;
+	}
+	if(mpCurrentScriptMoveState && mpCurrentScriptMoveState->OnSubAction(alAction, abPressed)==false)
+	{
+		if(bPDbg) Log("[pdbg] Player OnAction %d %d consumed by move state %p\n", alAction, (int)abPressed, (void*)mpCurrentScriptMoveState);
+		return;
+	}
+	if(bPDbg) Log("[pdbg] Player OnAction %d %d passed to player script (state %p move %p)\n", alAction, (int)abPressed, (void*)mpCurrentScriptState, (void*)mpCurrentScriptMoveState);
 	mpScriptPlayer->CallIntBool("void OnAction(int, bool)", alAction, abPressed);
 }
 

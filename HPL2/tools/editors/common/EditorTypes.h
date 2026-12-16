@@ -119,6 +119,7 @@ enum eEditorVisibilityType
 	eEditorVisibilityType_Blockers,  // blocker meshes (EngineEntity)
 	eEditorVisibilityType_GlobalFog, // world fog (EditorWorld)
 	eEditorVisibilityType_Lights,    // light handles and the lights themselves
+	eEditorVisibilityType_StaticColliders, // SOMA StaticCollider meshes (block_box_static, EngineEntity)
 
 	eEditorVisibilityType_LastEnum
 };

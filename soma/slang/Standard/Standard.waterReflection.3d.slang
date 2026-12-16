@@ -80,7 +80,7 @@ ReflectionOutputs psMain(V v)
         lit=max(c,0.0f)*sRGBToLinear(max(gPerFrame.skyBoxColor.rgb,0.0f))/kSceneRadianceUnit;
     // Emission as the opaque resolve adds it.
     if (m.tex[5]!=kInvalidTextureIndex&&isfinite(o.illuminationAmount)&&o.illuminationAmount>0.0f)
-        lit+=max(sampleBindless2D(m.tex[5],v.uv).rgb,0.0f)*o.illuminationAmount*m.illuminationMul*o.illumColor.rgb;
+        lit+=max(sampleBindless2D(m.tex[5],v.uv).rgb,0.0f)*o.illuminationAmount*m.illuminationMul*o.illumColor.rgb*o.illumColor.a/kSceneRadianceUnit;
     ReflectionOutputs output;
     output.color = float4(lit,1.0f);
     output.position = float4(v.p,1.0f);

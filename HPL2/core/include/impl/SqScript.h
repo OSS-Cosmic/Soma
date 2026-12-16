@@ -71,6 +71,7 @@ namespace hpl {
 		bool ExecutePrepared(const tString& asFuncName);
 
 	private:
+		void ExecuteStringLogged(const tString& asCode, const tString& asLabel);
 		bool PrepareSingleArgFunc(const tString& asFuncName, int alArgTypeId);
 
 		asIScriptEngine *mpScriptEngine;

@@ -8,12 +8,15 @@
 #include "scene/ParticleEmitter.h"
 #include "scene/World.h"
 #include "graphics/Renderable.h"
+#include "graphics/Renderer.h"
 #include "resources/Resources.h"
 #include "math/Frustum.h"
 #include "system/Hasher.h"
 
 #include <algorithm>
 #include <cstring>
+
+#include <tracy/Tracy.hpp>
 
 namespace hpl {
 namespace {
@@ -22,7 +25,17 @@ struct PushBlock {
   float sceneAlpha;
   float lightLevel;
   uint32_t depthTest;
+  // Nonzero: blending is disabled and the shader composes against the scene
+  // copy (legacy refraction draw). Kept in lockstep with the slang push block.
+  uint32_t refractive;
 };
+
+static void transition(RICmd *cmd, RITexture *texture, uint32_t before,
+                       uint32_t after, RIStageBits_e srcStage,
+                       RIStageBits_e dstStage) {
+  cmd->vk_d3d12_textureBarrier(RITextureBarrier(
+      texture, before, after, srcStage, dstStage, RI_BARRIER_ASPECT_COLOR));
+}
 
 static ParticlePipelineDesc::BlendMode remapBlend(eMaterialBlendMode mode) {
   switch (mode) {
@@ -144,10 +157,18 @@ bool cStandardParticlePass::Render(
     cFrustum *frustum, float frameTime, std::span<iRenderable *> translucents,
     cWorld *world, uint32_t viewportSalt,
     RIProgram::DescriptorBinding *frameBinding,
-    const RIProgram::DescriptorBinding &fogBinding) {
+    const RIProgram::DescriptorBinding &fogBinding, const Scope &scope) {
+  ZoneScopedN("cStandardParticlePass::Render");
   if (!m_loaded || !m_program || !cmd || !target || !targetView ||
-      !depthSampleView || !frustum || !frameBinding)
+      !depthSampleView || !frustum || !frameBinding || !scope.begin ||
+      !scope.end || !scope.sceneCopy || !scope.sceneCopyView)
     return false;
+  auto sceneColorSampler = mpGraphics->resolve_filter_descriptor(
+      eTextureWrap_ClampToEdge, eTextureWrap_ClampToEdge,
+      eTextureWrap_ClampToEdge, eTextureFilter_Bilinear);
+  if (!sceneColorSampler)
+    return false;
+  const bool refractionEnabled = iRenderer::GetRefractionEnabled();
   // Particles take the per-object light level; the shader reads no light buffers.
 
   std::vector<RIProgram::DescriptorBinding> bindings;
@@ -163,6 +184,21 @@ bool cStandardParticlePass::Render(
           static_cast<RIResourceState_e>(RI_RESOURCE_STATE_DEPTH_READ |
                                          RI_RESOURCE_STATE_SHADER_RESOURCE)));
   bindings.push_back(fogBinding);
+  bindings.emplace_back(
+      "sceneColorInput",
+      RIDescriptor::sampledImage(&mpGraphics->device, scope.sceneCopyView,
+                                 RI_RESOURCE_STATE_SHADER_RESOURCE));
+  bindings.emplace_back("sceneColorSampler", *sceneColorSampler);
+
+  // The copy is bound for every draw; give a never-written copy a defined
+  // layout before the scope opens.
+  if (scope.sceneCopyInitialized && !*scope.sceneCopyInitialized) {
+    transition(cmd, scope.sceneCopy, RI_RESOURCE_STATE_UNDEFINED,
+               RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_NONE,
+               RI_STAGE_FRAGMENT);
+    *scope.sceneCopyInitialized = true;
+  }
+  scope.begin();
 
   for (iRenderable *object : translucents) {
     if (!object)
@@ -232,10 +268,34 @@ bool cStandardParticlePass::Render(
     const auto mode = remapBlend(material->GetBlendMode());
     // Legacy RendererDeferred keys particle pipelines by material DepthTest.
     const bool depthTest = material->GetDepthTest();
+    // Legacy refraction: blend mode None, composed in the shader against a
+    // copy of everything drawn before this emitter (one copy per emitter).
+    const bool refractive = refractionEnabled && material->HasRefraction();
+    if (refractive) {
+      scope.end();
+      transition(cmd, target, RI_RESOURCE_STATE_RENDER_TARGET_READ,
+                 RI_RESOURCE_STATE_COPY_SRC, RI_STAGE_FRAGMENT, RI_STAGE_COPY);
+      transition(cmd, scope.sceneCopy, RI_RESOURCE_STATE_SHADER_RESOURCE,
+                 RI_RESOURCE_STATE_COPY_DST, RI_STAGE_FRAGMENT, RI_STAGE_COPY);
+      RIImageCopyDesc image = {};
+      image.width = width;
+      image.height = height;
+      image.depth = 1;
+      cmd->copyImage(&mpGraphics->device, target, scope.sceneCopy, image);
+      transition(cmd, scope.sceneCopy, RI_RESOURCE_STATE_COPY_DST,
+                 RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_COPY,
+                 RI_STAGE_FRAGMENT);
+      transition(cmd, target, RI_RESOURCE_STATE_COPY_SRC,
+                 RI_RESOURCE_STATE_RENDER_TARGET_READ, RI_STAGE_COPY,
+                 RI_STAGE_FRAGMENT);
+      scope.begin();
+    }
     m_program->bindPipeline(
         &mpGraphics->device, cmd, HASH_INITIAL_VALUE, "Standard.particle",
-        MakeParticlePipelineDesc(cGraphics::PogoColorFormat,
-                                 cGraphics::DepthFormat, mode, depthTest));
+        MakeParticlePipelineDesc(
+            cGraphics::PogoColorFormat, cGraphics::DepthFormat,
+            refractive ? ParticlePipelineDesc::BLEND_REPLACE : mode,
+            depthTest));
     m_program->bindBindlessDescriptorSet(
         cmd, &mpGraphics->globalset->m_bindlessSet, 0);
     m_program->bindDescriptors(&mpGraphics->device, cmd, frameIndex,
@@ -248,11 +308,12 @@ bool cStandardParticlePass::Render(
             ? StandardTranslucentLightLevel(world, object)
             : 1.0f;
     PushBlock push{static_cast<uint32_t>(mode), 1.0f, lightLevel,
-                   depthTest ? 1u : 0u};
+                   depthTest ? 1u : 0u, refractive ? 1u : 0u};
     cmd->vk_d3d12_setPushConstants(&mpGraphics->device, *m_program, 0,
                                    sizeof(push), &push);
     cmd->draw(&mpGraphics->device, geometry.indexCount, 1, 0, slot);
   }
+  scope.end();
   return true;
 }
 } // namespace hpl

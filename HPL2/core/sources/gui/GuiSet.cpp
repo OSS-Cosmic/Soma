@@ -571,6 +571,8 @@ namespace hpl {
 				segmentAllocDesc.maxElements = ( segmentAllocDesc.maxElements + ( segmentAllocDesc.maxElements >> 1 ) );
 			} while( segmentAllocDesc.maxElements < m_setRenderObjects.size() * 6);
 			mpGraphics->guiIndexAlloc = RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS>( &segmentAllocDesc );
+			bool res = mpGraphics->guiIndexAlloc.request( mpGraphics->frameIndex, numIndecies, &idxReq);
+			assert(res);
 			
 			if(!mpGraphics->guiIndexBuffer.isEmpty()) {
 				mpGraphics->graphicsDefer.push(mpGraphics->guiIndexBuffer);
@@ -1863,6 +1865,8 @@ namespace hpl {
 										const cColor& aColor, eGuiMaterial aMaterial,
 										eFontAlign aAlign)
 	{
+		if(apFont == NULL) return;
+
 		int lCount =0;
 		cVector3f vPos = avPosition;
 

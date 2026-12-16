@@ -254,13 +254,34 @@ namespace hpl {
 			if(mpObject->GetObjectType()->GetMethodByName(sName.c_str()))
 			{
 				tString sLine = msObjectVar + "." + asFuncLine;
-				ExecuteString(mpScriptEngine, sLine.c_str(), mpModule);
+				ExecuteStringLogged(sLine, asFuncLine);
 				return true;
 			}
 		}
-		ExecuteString(mpScriptEngine, asFuncLine.c_str(), mpModule);
+		ExecuteStringLogged(asFuncLine, asFuncLine);
 
 		return true;
+	}
+
+	//-----------------------------------------------------------------------
+
+	void cSqScript::ExecuteStringLogged(const tString& asCode, const tString& asLabel)
+	{
+		// Own the context so an exception (e.g. a null handle) is reported instead of
+		// silently cutting the script short.
+		asIScriptContext *pCtx = mpScriptEngine->CreateContext();
+		int lRet = ExecuteString(mpScriptEngine, asCode.c_str(), mpModule, pCtx);
+		if(lRet == asEXECUTION_EXCEPTION && pCtx)
+		{
+			asIScriptFunction *pExFunc = pCtx->GetExceptionFunction();
+			const char *pSection = NULL;
+			int lLine = pCtx->GetExceptionLineNumber(NULL, &pSection);
+			const tString sExFunc = pExFunc ? pExFunc->GetDeclaration() : "?";
+			Error("Script exception in '%s' (%s): %s [at '%s' %s:%d]\n", asLabel.c_str(), msModuleName.c_str(),
+				  pCtx->GetExceptionString() ? pCtx->GetExceptionString() : "",
+				  sExFunc.c_str(), pSection ? pSection : "?", lLine);
+		}
+		if(pCtx) pCtx->Release();
 	}
 
 	//-----------------------------------------------------------------------

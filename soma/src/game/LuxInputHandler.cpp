@@ -937,11 +937,11 @@ void cLuxInputHandler::UpdateGameInput()
 	}
 
 	////////////////////
-	//Exit
-	if(mpInput->BecameTriggerd(eLuxAction_Exit))
-	{
-		gpBase->mpEngine->GetUpdater()->SetContainer("MainMenu");
-	}
+	//Exit: SOMA opens its script pause menu (MenuHandler::OnAction on
+	//eAction_OpenMenu). Sent whatever state the player is in, so the menu
+	//also opens during messages, effects and on the menu map.
+	if(mpInput->BecameTriggerd(eLuxAction_Exit))	gpBase->BroadcastInputAction(hpl3input::eAction_OpenMenu, true);
+	if(mpInput->WasTriggerd(eLuxAction_Exit))		gpBase->BroadcastInputAction(hpl3input::eAction_OpenMenu, false);
 
 	////////////////////
 	//Toggle Crosshair
@@ -992,37 +992,7 @@ void cLuxInputHandler::UpdateGamePlayerInput()
 	}
 	if(mpPlayer->IsActive()==false) return;
 
-	////////////////////
-	// High level
-	if(mpPlayer->GetCurrentStateData() && mpPlayer->GetCurrentStateData()->AllowPlayerMenus())
-	{
-		if(mpInput->BecameTriggerd(eLuxAction_Inventory))
-		{
-			if(gpBase->mpInventory->GetDisabled()==false)
-				gpBase->mpEngine->GetUpdater()->SetContainer("Inventory");
-		}
-		if(mpInput->BecameTriggerd(eLuxAction_Journal))
-		{
-			if(gpBase->mpInventory->GetDisabled()==false)
-				gpBase->mpEngine->GetUpdater()->SetContainer("Journal");
-		}
-		if(mpInput->BecameTriggerd(eLuxAction_QuestLog))
-		{
-			if(gpBase->mpInventory->GetDisabled()==false)
-			{
-				gpBase->mpJournal->SetForceInstantExit(true);
-				gpBase->mpEngine->GetUpdater()->SetContainer("Journal");
-				gpBase->mpJournal->ChangeState(eLuxJournalState_QuestLog);
-			}
-		}
-		if(mpInput->BecameTriggerd(eLuxAction_RecentText))
-		{
-			if(gpBase->mpInventory->GetDisabled()==false)
-			{
-				gpBase->mpJournal->OpenLastReadText();
-			}
-		}
-	}
+	// The Amnesia inventory / journal screens are not opened: SOMA has none.
 
 	/////////////////
 	// Movement Direction
@@ -1240,10 +1210,18 @@ void cLuxInputHandler::UpdateScriptPlayerInput()
 	{
 		int vScriptActions[4];
 		const int lNum = LuxActionToScriptActions(i, vScriptActions, 4);
+		if(lNum == 0) continue;
+		// BecameTriggerd/WasTriggerd consume the event: read each once, then
+		// send it to every script action bound to this lux action (the right
+		// mouse button is both InteractCancel and Throw).
+		const bool bPressed = mpInput->BecameTriggerd(i);
+		const bool bReleased = mpInput->WasTriggerd(i);
 		for(int j = 0; j < lNum; ++j)
 		{
-			if(mpInput->BecameTriggerd(i))	mpPlayer->OnAction(vScriptActions[j], true);
-			if(mpInput->WasTriggerd(i))		mpPlayer->OnAction(vScriptActions[j], false);
+			if(getenv("HPL_DEBUG_PLAYER") && (bPressed || bReleased))
+				Log("[pdbg] input lux %d -> script %d pressed %d released %d\n", i, vScriptActions[j], (int)bPressed, (int)bReleased);
+			if(bPressed)	gpBase->BroadcastInputAction(vScriptActions[j], true);
+			if(bReleased)	gpBase->BroadcastInputAction(vScriptActions[j], false);
 		}
 	}
 
@@ -1363,6 +1341,7 @@ void cLuxInputHandler::UpdateInventoryInput()
 
 void cLuxInputHandler::UpdatePreMenuInput()
 {
+	if(gpBase->mpPreMenu==NULL) return; // not created: SOMA has no pre menu
 	if(ShowMouseOnMouseInput())
 	{
 		gpBase->mpPreMenu->GetSet()->SetMouseMovementEnabled(true);
@@ -1381,6 +1360,7 @@ void cLuxInputHandler::UpdatePreMenuInput()
 
 void cLuxInputHandler::UpdateMainMenuInput()
 {
+	if(gpBase->mpMainMenu==NULL) return; // not created: SOMA's menu is a map
 	if(ShowMouseOnMouseInput())
 	{
 		gpBase->mpMainMenu->GetSet()->SetMouseMovementEnabled(true);
@@ -1444,7 +1424,7 @@ void cLuxInputHandler::UpdateCreditsInput()
 		mpInput->BecameTriggerd(eLuxAction_Interact) ||
 		mpInput->BecameTriggerd(eLuxAction_Inventory))
 	{
-		gpBase->mpCredits->ExitPressed();
+		if(gpBase->mpCredits) gpBase->mpCredits->ExitPressed();
 	}
 }
 
@@ -1703,12 +1683,18 @@ bool cLuxInputHandler::ShowMouseOnMouseInput()
 			gpBase->mpInventory->GetSet()->SetDrawMouse(false);
 			gpBase->mpInventory->GetSet()->SetMouseMovementEnabled(false);
 			gpBase->mpInventory->GetSet()->SetDrawFocus(true);
-			gpBase->mpMainMenu->GetSet()->SetMouseMovementEnabled(false);
-			gpBase->mpMainMenu->GetSet()->SetDrawMouse(false);
+			if(gpBase->mpMainMenu)
+			{
+				gpBase->mpMainMenu->GetSet()->SetMouseMovementEnabled(false);
+				gpBase->mpMainMenu->GetSet()->SetDrawMouse(false);
+			}
 			gpBase->mpJournal->GetSet()->SetMouseMovementEnabled(false);
 			gpBase->mpJournal->GetSet()->SetDrawMouse(false);
-			gpBase->mpPreMenu->GetSet()->SetMouseMovementEnabled(false);
-			gpBase->mpPreMenu->GetSet()->SetDrawMouse(false);
+			if(gpBase->mpPreMenu)
+			{
+				gpBase->mpPreMenu->GetSet()->SetMouseMovementEnabled(false);
+				gpBase->mpPreMenu->GetSet()->SetDrawMouse(false);
+			}
 
 			mvLastAbsMousePos = Interface<cWindow>::Get()->GetSize() / 2;
 			mfMouseActiveAt = -1;

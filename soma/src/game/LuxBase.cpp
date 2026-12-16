@@ -291,7 +291,7 @@ bool cLuxCustomStorySettings::StartGame(bool abHardMode)
 	// only use it when the player ticked it in the custom story window.
 	gpBase->mbHardMode = abHardMode;
 
-	gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
+	if(gpBase->mpMainMenu) gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
 
 	gpBase->mpInputHandler->ChangeState(eLuxInputState_Game);
 
@@ -457,24 +457,9 @@ bool cLuxBase::Init(const tString &asCommandline)
 
 
 	//////////////////////////
-	// Start premenu
-	if(mbShowPreMenu && mbShowMenu)
-	{
-		mpEngine->GetUpdater()->SetContainer("PreMenu");
-	}
-	//////////////////////////
-	// Start menu
-	else if( mbShowMenu)
-	{
-		///////////////////////////////////////
-		// Draw loading screen
-		mpLoadScreenHandler->DrawMenuScreen();
-
-		mpEngine->GetUpdater()->SetContainer("MainMenu");
-	}
-	//////////////////////////
-	// Start game directly and create default profile
-	else
+	// Start the game: SOMA's menu is a map (main_init.cfg <MainMenu>) run by
+	// the MenuHandler script module, so there is no separate menu container.
+	// Create (if not existing) and set the default profile first.
 	{
 		//Create (if not existing) and set profile.
 		CreateProfile(msDefaultProfileName);
@@ -541,6 +526,14 @@ void cLuxBase::RunModuleMessage(eLuxUpdateableMessage aMessage, void * apData)
 
 //-----------------------------------------------------------------------
 
+void cLuxBase::BroadcastInputAction(int alAction, bool abPressed)
+{
+	for(size_t i=0; i<mvModules.size(); ++i)
+		mvModules[i]->OnAction(alAction, abPressed);
+}
+
+//-----------------------------------------------------------------------
+
 void cLuxBase::OnScreenSizeChange(const cVector2l& avSize)
 {
 	// LuxCalcGuiSetScreenOffset reads the (already updated) live screen size, so
@@ -556,8 +549,30 @@ void cLuxBase::OnScreenSizeChange(const cVector2l& avSize)
 		mpHelpFuncs->RefreshHudVirtualSize();
 }
 
+void cLuxBase::RequestReturnToMainMenu()
+{
+	mbReturnToMenuPending = true;
+	// The map handler (which runs the request) only updates in the game container.
+	mpInputHandler->ChangeState(eLuxInputState_Game);
+	mpEngine->GetUpdater()->SetContainer("Default");
+}
+
 void cLuxBase::ProcessPendingStartNewGame()
 {
+	if(mbReturnToMenuPending)
+	{
+		mbReturnToMenuPending = false;
+		mbStartNewGamePending = false;
+		mbGamePaused = false;
+		SetCustomStory(NULL);
+		mbShowMapMainMenu = HasMapMainMenu();
+		if(mbShowMapMainMenu)
+			StartGame(msMainMenuFile, msMainMenuFolder, msMainMenuPos);
+		else
+			StartGame("", "", "");
+		return;
+	}
+
 	if(mbStartNewGamePending==false) return;
 	mbStartNewGamePending = false;
 
@@ -1108,6 +1123,28 @@ bool cLuxBase::InitMainConfig()
 	mpConfigHandler->LoadMainConfig();
 
 	///////////////////////////////////
+	// SOMA keeps the player-facing settings (resolution, window mode, vsync,
+	// graphics, volume) in the profile's user_settings.cfg. The engine is not
+	// created yet and the profile is set later, so read the default profile's
+	// file now: the window then opens with the saved settings.
+	{
+		tWString sProfile = mpMainConfig->GetStringW("Main","DefaultProfileName",_W(""));
+		if(sProfile.empty()) sProfile = _W("Player");
+		const tWString sUserSettings = cString::AddSlashAtEndW(msBaseSavePath + sProfile,_W('/')) + _W("user_settings.cfg");
+		if(cPlatform::FileExists(sUserSettings))
+		{
+			cConfigFile userConfig(sUserSettings);
+			if(userConfig.Load())
+			{
+				mpConfigHandler->LoadUserConfig(&userConfig);
+				Log("Read user settings '%s': %dx%d fullscreen %d vsync %d\n", cString::To8Char(sUserSettings).c_str(),
+					mpConfigHandler->mvScreenSize.x, mpConfigHandler->mvScreenSize.y,
+					mpConfigHandler->mbFullscreen, mpConfigHandler->mbVSync);
+			}
+		}
+	}
+
+	///////////////////////////////////
 	// Ptest extra fixes!!
 	if(mbPTestActivated)
 	{
@@ -1140,6 +1177,8 @@ bool cLuxBase::InitUserConfig()
 	// Load the user settings
 	mpUserConfig = LoadConfigFile(msDefaultUserConfigPath, msMainProfileSavePath +_W("user_settings.cfg") );
 	if(mpUserConfig==NULL) return false;
+	if(mpConfigHandler) mpConfigHandler->LoadUserConfig(mpUserConfig);
+	if(mpEngine) mpEngine->GetSound()->GetLowLevel()->SetVolume(mpUserConfig->GetFloat("Sound","Volume",1.0f));
 
 	/////////////////////////
 	//Load user key config
@@ -1377,12 +1416,11 @@ bool cLuxBase::InitGame()
 	// Load another font if game is in chinese, 
 	// might want to fix this later since some debug text is tiny now
 
-	// Owned as a raw pointer (read widely as iFontData*); released in ExitEngine
-	// before the font manager is torn down.
+	// Released in ExitEngine before the font manager is torn down.
 	if (msCurrentLanguage == "chinese.lang")
-		mpDefaultFont = mpEngine->GetResources()->GetFontManager()->CreateFontData("game_default.fnt");
+		mpDefaultFont = mpEngine->GetResources()->GetFontManager()->CreateFontData("noto_sans_sc_additive_72.fnt");
 	else
-		mpDefaultFont = mpEngine->GetResources()->GetFontManager()->CreateFontData("font_default.fnt");
+		mpDefaultFont = mpEngine->GetResources()->GetFontManager()->CreateFontData("default_small.fnt");
 
 	///////////////////////////////////////
 	// Create updater containers
@@ -1427,11 +1465,10 @@ bool cLuxBase::InitGame()
 
 	InitAchievements();
 	
-	//PreMenu
-	mpPreMenu = CreateModule( cLuxPreMenu, "PreMenu");
-
-	//Main Menu
-	mpMainMenu = CreateModule( cLuxMainMenu, "MainMenu");
+	// The Amnesia C++ menus (PreMenu, MainMenu) are not created: SOMA's menus
+	// are the MenuHandler script module on the main menu map.
+	mpPreMenu = NULL;
+	mpMainMenu = NULL;
 
 	//Inventory
 	mpInventory = CreateModule( cLuxInventory, "Inventory");
@@ -1439,10 +1476,8 @@ bool cLuxBase::InitGame()
 	//Journal
 	mpJournal = CreateModule( cLuxJournal, "Journal");
 
-	//Credits
-#ifndef LUX_DEMO_VERSION
-	mpCredits = CreateModule( cLuxCredits, "Credits");
-#endif
+	//Credits: Amnesia credits screen, not used by SOMA (credits are a map).
+	mpCredits = NULL;
 
 	//Demo End
 	mpDemoEnd = NULL;
@@ -1606,7 +1641,9 @@ void cLuxBase::LoadEntityTypes(const tString& asFile)
 	}
 
 	/////////////////////////
-	// Critters and agents: meshes only for now (no animation / AI yet)
+	// Critters and agents: meshes only for now (no animation / AI yet), except
+	// humanoid NPCs, which run their retail script on a cLuxAgent base
+	// (character body, animation, messages).
 	const char* vGroups[2][2] = { {"CritterTypes","CritterType"}, {"AgentTypes","AgentType"} };
 	for(int g=0; g<2; ++g)
 	{
@@ -1616,6 +1653,14 @@ void cLuxBase::LoadEntityTypes(const tString& asFile)
 		{
 			tString sName = hpl::GetAttributeString(pElem, "Name", "");
 			if(sName.empty()) continue;
+			if(g==1 && sName == "Agent_Humanoid_NPC")
+			{
+				pResources->AddEntityLoader(hplNew(cLuxPropLoader_Script, (sName,
+					hpl::GetAttributeString(pElem, "ScriptFile", ""), hpl::GetAttributeString(pElem, "ScriptClass", ""),
+					"cLuxAgent", hpl::GetAttributeBool(pElem, "ForceFullGameSave", false))));
+				++lAgents;
+				continue;
+			}
 			pResources->AddEntityLoader(hplNew(cLuxPropLoader_SomaObject, (sName, "Static",
 				hpl::GetAttributeString(pElem, "ScriptFile", ""), hpl::GetAttributeString(pElem, "ScriptClass", ""))));
 			if(g==0) ++lCritters; else ++lAgents;
@@ -1624,8 +1669,7 @@ void cLuxBase::LoadEntityTypes(const tString& asFile)
 
 	/////////////////////////
 	// Areas: script areas keep the area entity so map scripts find it by
-	// name and get collide callbacks. Types the Amnesia code already has
-	// (Liquid, Ladder, Sticky) keep their loader.
+	// name and get collide callbacks. Liquid keeps its Amnesia loader.
 	const char* vAreaGroups[2][2] = { {"AreaTypes","AreaType"}, {"LiquidAreaTypes","LiquidAreaType"} };
 	for(int g=0; g<2; ++g)
 	{
@@ -1634,7 +1678,15 @@ void cLuxBase::LoadEntityTypes(const tString& asFile)
 		for(tinyxml2::XMLElement *pElem = pGroup->FirstChildElement(vAreaGroups[g][1]); pElem; pElem = pElem->NextSiblingElement(vAreaGroups[g][1]))
 		{
 			tString sName = hpl::GetAttributeString(pElem, "Name", "");
-			if(sName.empty() || sName == "Liquid" || sName == "Ladder" || sName == "Sticky") continue;
+			if(sName.empty() || sName == "Liquid") continue;
+			// Sticky runs the retail script (cScrAreaSticky): map and helper scripts
+			// call its _Global_* functions (StickyArea_AttachBody ...) and the player
+			// interact states detach through it, which the Amnesia C++ area can't serve.
+			if(sName == "Sticky") pResources->RemoveAreaLoader(sName);
+			// Ladder runs the retail script (cScrAreaLadder): it gives the climb icon,
+			// works through InteractAux areas and enters the script State_Ladder,
+			// which map scripts check by name.
+			if(sName == "Ladder") pResources->RemoveAreaLoader(sName);
 			pResources->AddAreaLoader(hplNew(cLuxAreaLoader_SomaScript, (sName,
 				hpl::GetAttributeString(pElem, "ScriptFile", ""), hpl::GetAttributeString(pElem, "ScriptClass", ""))));
 			++lAreas;

@@ -1,5 +1,6 @@
 #pragma once
 #include "BindlessAccess.h"
+#include "LightChange.h"   // light-grid count packing (count / saturated bit)
 // Shared direct lighting with optional RC visibility and indirect diffuse.
 import PerFrame.resource;
 import StandardLighting;
@@ -7,9 +8,18 @@ import SceneTypes;
 import MaterialRaster;
 import bindless;
 import ILight;
+import Grid;                     // light-grid cell lookup (gridCellPos / gridFlattenCellIndex)
 import Brdf;
 import Utils.Color.ColorHelpers; // linearToSRGB / sRGBToLinear for the decal fold
 import Decal.DecalSurface;       // decalResolveSpecular
+
+// Packed light id written by LightGridBuildPass: top 2 bits type, low 30 bits
+// slot. Mirrors packLightId / kLightType* in Scene.slang, which this pass does
+// not import (it would pull the ray-tracing scene bindings into the resolve).
+static const uint kStandardLightSlotBits = 30u;
+static const uint kStandardLightTypePoint = 0u;
+static const uint kStandardLightTypeSpot = 1u;
+static const uint kStandardLightTypeArea = 2u;
 
 [vk::binding(0,2)] Texture2D<float4> standardColorInput;
 [vk::binding(1,2)] Texture2D<float4> standardPositionInput;
@@ -207,33 +217,76 @@ float4 standardLightPixel(V v)
 #endif
     bool allCast = gPerFrame.allLightsCastShadows != 0u;
     LightSample ls;
-    for (uint i = 0u; i < gPerFrame.pointLightCount; ++i)
-    {
-        PointLight light = gPointLights[i];
-        if (light.radius <= 0.0f || !light.sample(surface.position, footprint, ls))
-            continue;
-        if (dot(brdf.N, ls.dir) <= 0.0f) continue;
-        if (traceShadows && (allCast || light.castsShadow())) accumulateLight(shadowed, brdf, V, ls, 1.0f, light.getSpecularScale());
-        else accumulateLight(acc, brdf, V, ls, 1.0f, light.getSpecularScale());
+    // One body for every local light, whichever list it comes from.
+#define STANDARD_SHADE_LOCAL_LIGHT(light)                                                          \
+    if ((light).radius > 0.0f && (light).sample(surface.position, footprint, ls)                   \
+        && dot(brdf.N, ls.dir) > 0.0f)                                                             \
+    {                                                                                              \
+        if (traceShadows && (allCast || (light).castsShadow()))                                    \
+            accumulateLight(shadowed, brdf, V, ls, 1.0f, (light).getSpecularScale());              \
+        else                                                                                       \
+            accumulateLight(acc, brdf, V, ls, 1.0f, (light).getSpecularScale());                   \
     }
-    for (uint i = 0u; i < gPerFrame.spotLightCount; ++i)
+
+    // Local lights through the camera-centred world light grid (LightGridBuildPass,
+    // dispatched by cStandardRenderer before this pass): only the lights whose
+    // reach touches this pixel's cell. A cell that dropped lights over
+    // kLightsPerCellMax, or a pixel outside the grid, takes every light instead,
+    // so the sum stays exact either way.
+    const int3 gridCell = gridCellPos(surface.position, gPerFrame.lightGridOriginW, kLightGridUnit);
+    bool useGrid = standardLightCounts.useLightGrid != 0u && gridCellValid(gridCell, kLightGridDim);
+    uint gridFlat = 0u;
+    uint gridCount = 0u;
+    if (useGrid)
     {
-        SpotLight light = gSpotLights[i];
-        if (light.radius <= 0.0f || !light.sample(surface.position, footprint, ls))
-            continue;
-        if (dot(brdf.N, ls.dir) <= 0.0f) continue;
-        if (traceShadows && (allCast || light.castsShadow())) accumulateLight(shadowed, brdf, V, ls, 1.0f, light.getSpecularScale());
-        else accumulateLight(acc, brdf, V, ls, 1.0f, light.getSpecularScale());
+        gridFlat = gridFlattenCellIndex(gridCell, kLightGridDim);
+        const uint packed = BINDLESS_LIGHT_GRID_COUNT(gridFlat);
+        gridCount = min(lightGridUnpackCount(packed), kLightsPerCellMax);
+        useGrid = !lightGridUnpackSaturated(packed);
     }
-    for (uint i = 0u; i < gPerFrame.areaLightCount; ++i)
+    if (useGrid)
     {
-        RectLight light = gAreaLights[i];
-        if (light.radius <= 0.0f || !light.sample(surface.position, footprint, ls))
-            continue;
-        if (dot(brdf.N, ls.dir) <= 0.0f) continue;
-        if (traceShadows && (allCast || light.castsShadow())) accumulateLight(shadowed, brdf, V, ls, 1.0f, light.getSpecularScale());
-        else accumulateLight(acc, brdf, V, ls, 1.0f, light.getSpecularScale());
+        for (uint k = 0u; k < gridCount; ++k)
+        {
+            const uint id = BINDLESS_LIGHT_GRID_LIST(gridFlat * kLightsPerCellMax + k);
+            const uint slot = id & ((1u << kStandardLightSlotBits) - 1u);
+            const uint type = id >> kStandardLightSlotBits;
+            if (type == kStandardLightTypePoint)
+            {
+                PointLight light = gPointLights[slot];
+                STANDARD_SHADE_LOCAL_LIGHT(light)
+            }
+            else if (type == kStandardLightTypeSpot)
+            {
+                SpotLight light = gSpotLights[slot];
+                STANDARD_SHADE_LOCAL_LIGHT(light)
+            }
+            else if (type == kStandardLightTypeArea)
+            {
+                RectLight light = gAreaLights[slot];
+                STANDARD_SHADE_LOCAL_LIGHT(light)
+            }
+        }
     }
+    else
+    {
+        for (uint i = 0u; i < gPerFrame.pointLightCount; ++i)
+        {
+            PointLight light = gPointLights[i];
+            STANDARD_SHADE_LOCAL_LIGHT(light)
+        }
+        for (uint i = 0u; i < gPerFrame.spotLightCount; ++i)
+        {
+            SpotLight light = gSpotLights[i];
+            STANDARD_SHADE_LOCAL_LIGHT(light)
+        }
+        for (uint i = 0u; i < gPerFrame.areaLightCount; ++i)
+        {
+            RectLight light = gAreaLights[i];
+            STANDARD_SHADE_LOCAL_LIGHT(light)
+        }
+    }
+#undef STANDARD_SHADE_LOCAL_LIGHT
     for (uint i = 0u; i < gPerFrame.directionalLightCount; ++i)
     {
         DirectionalLight light = gDirectionalLights[i];
@@ -288,10 +341,12 @@ float4 standardLightPixel(V v)
                   + acc.specular;
 
     // Emission as the ray-traced composite adds it: illumination texel times the
-    // object's glow, linear.
+    // object's glow, linear, in scene radiance units (an unlit colour c is
+    // c / kSceneRadianceUnit, Constants.h) like every other unlit colour.
     if (readsEmission)
         result += max(sampleBindless2DGrad(material.tex[5], uv, uvDx, uvDy).rgb, 0.0f) *
-                  object.illuminationAmount * material.illuminationMul * object.illumColor.rgb;
+                  object.illuminationAmount * material.illuminationMul * object.illumColor.rgb * object.illumColor.a /
+                  kSceneRadianceUnit;
 
     // Scene radiance, the same quantity the ray-traced composite writes.
     return float4(result, 1.0f);

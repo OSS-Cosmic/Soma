@@ -136,6 +136,9 @@ protected:
 	// false ⇒ this is a blocker mesh (loader "ShowMesh"=false); its visibility
 	// follows the Blockers toolbar toggle (see UpdateVisibility).
 	bool mbShowMesh;
+	// SOMA EntityType "StaticCollider" (block_box_static): an invisible collision
+	// blocker; its visibility follows the Colliders toolbar toggle.
+	bool mbStaticCollider;
 
 	static float mfDisabledCoverage;
 };

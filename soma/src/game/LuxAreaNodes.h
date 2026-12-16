@@ -36,11 +36,14 @@ public:
 
 	const cVector3f& GetPosition(){ return mvPos;}
 	float GetAngle(){ return mfAngle;}
+	/** HPL3 start area user variable "Crouching" (e.g. seated on the subway). */
+	bool GetCrouching(){ return mbCrouching;}
 
 private:
 	tString msName;
 	cVector3f mvPos;
 	float mfAngle;
+	bool mbCrouching;
 };
 
 //----------------------------------------------

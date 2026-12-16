@@ -13,6 +13,8 @@
 
 #include <algorithm>
 
+#include <tracy/Tracy.hpp>
+
 namespace hpl {
 
 StandardHaloQueryState::~StandardHaloQueryState() {
@@ -180,6 +182,7 @@ void cStandardHaloPass::Record(cGraphics::FrameContext *frame,
                                RIProgram::DescriptorBinding frameBinding,
                                uint32_t paneSalt,
                                RIResourceState_e depthState) {
+  ZoneScopedN("cStandardHaloPass::Record");
   if (!mpGraphics || !depthTexture || !depthView || width == 0 || height == 0)
     return;
   // One recording per frame: a second render of the same viewport state must

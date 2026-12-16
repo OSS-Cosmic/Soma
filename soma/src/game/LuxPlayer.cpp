@@ -66,11 +66,40 @@ float cLuxPlayer::GetScreenAspect() const
 
 //-----------------------------------------------------------------------
 
+cLuxPlayerEntityProxy::cLuxPlayerEntityProxy() : iLuxEntity("Player", kID, NULL, eLuxEntityType_LastEnum)
+{
+	mbIsSaved = false;
+}
+
+void cLuxPlayerEntityProxy::Sync()
+{
+	mpMap = gpBase->mpMapHandler ? gpBase->mpMapHandler->GetCurrentMap() : NULL;
+	iCharacterBody *pBody = gpBase->mpPlayer ? gpBase->mpPlayer->GetCharacterBody() : NULL;
+	if(pBody==NULL) return;
+	cMatrixf mtx = cMath::MatrixRotateY(-pBody->GetYaw());
+	mtx.SetTranslation(pBody->GetPosition());
+	mAttachNode.SetMatrix(mtx);
+}
+
+int cLuxPlayerEntityProxy::GetBodyNum()
+{
+	return gpBase->mpPlayer && gpBase->mpPlayer->GetCharacterBody() ? 1 : 0;
+}
+
+iPhysicsBody* cLuxPlayerEntityProxy::GetBody(int alIdx)
+{
+	iCharacterBody *pBody = gpBase->mpPlayer ? gpBase->mpPlayer->GetCharacterBody() : NULL;
+	return pBody && alIdx==0 ? pBody->GetCurrentBody() : NULL;
+}
+
+//-----------------------------------------------------------------------
+
 cLuxPlayer::cLuxPlayer() : iLuxUpdateable("LuxPlayer"), iLuxCollideCallbackContainer()
 {
 	//////////////////////////////////
 	// Init data pointers
 	mpCharBody = NULL;
+	mpEntityProxy = hplNew(cLuxPlayerEntityProxy, ());
 	mpTerrorSound = NULL;
 
 	ScriptInitMembers();
@@ -209,6 +238,7 @@ cLuxPlayer::cLuxPlayer() : iLuxUpdateable("LuxPlayer"), iLuxCollideCallbackConta
 cLuxPlayer::~cLuxPlayer()
 {
 	DestroyCollideCallbacks();
+	hplDelete(mpEntityProxy);
 
 	ScriptDestroyStates();
 	if(mpScriptPlayer) hplDelete(mpScriptPlayer);

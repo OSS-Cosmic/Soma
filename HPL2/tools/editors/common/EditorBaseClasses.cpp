@@ -204,6 +204,7 @@ iEditorBase::iEditorBase(const tWString& asFileCategoryName, const tWString& asF
 	mbVisibilityTypes[eEditorVisibilityType_Blockers] = true;
 	mbVisibilityTypes[eEditorVisibilityType_GlobalFog] = true;
 	mbVisibilityTypes[eEditorVisibilityType_Lights] = true;
+	mbVisibilityTypes[eEditorVisibilityType_StaticColliders] = true;
 
 	msFileCategoryName = asFileCategoryName;
 	msFileCategoryString = asFileCategoryString;

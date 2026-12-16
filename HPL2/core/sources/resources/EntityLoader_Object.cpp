@@ -185,7 +185,8 @@ namespace hpl {
 										tinyxml2::XMLElement *apJointElem, iPhysicsWorld *apPhysicsWorld,
 										tLoaderPhysicsBodyMap &a_setBodies,
 										const cMatrixf& a_mtxTransform,
-										const cVector3f& avScale)
+										const cVector3f& avScale,
+										const std::map<iPhysicsBody*, cMatrixf> *apPoseBodyDelta)
 	{
 
 		/////////////////////////////
@@ -204,6 +205,25 @@ namespace hpl {
 			vPinDir = cVector3f(mtxRot.m[0][1], mtxRot.m[1][1], mtxRot.m[2][1]);
 		}
 
+		/////////////////////////////
+		//Get the bodies
+		int lParentID = GetAttributeInt(apJointElem, "ConnectedParentBodyID");
+		int lChildID = GetAttributeInt(apJointElem, "ConnectedChildBodyID");
+
+		iPhysicsBody *pParentBody = lParentID > 0 ? FindBody(lParentID,a_setBodies) : NULL;
+		iPhysicsBody *pChildBody = FindBody(lChildID,a_setBodies);
+
+		// A posed instance (map <Pose>) moved its bodies: the joint goes along with its child body.
+		if(apPoseBodyDelta && pChildBody)
+		{
+			std::map<iPhysicsBody*, cMatrixf>::const_iterator it = apPoseBodyDelta->find(pChildBody);
+			if(it != apPoseBodyDelta->end())
+			{
+				vPivot = cMath::MatrixMul(it->second, vPivot);
+				vPinDir = cMath::MatrixMul3x3(it->second, vPinDir);
+			}
+		}
+
 		vPivot = cMath::MatrixMul(a_mtxTransform, vPivot);
 		vPinDir = cMath::MatrixMul3x3(a_mtxTransform, vPinDir);
 		if(vPinDir.Length() > 0.0001f)
@@ -216,14 +236,6 @@ namespace hpl {
 		ePhysicsJointType jointType = ToJointType(apJointElem->Value());
 
 
-		/////////////////////////////
-		//Get the bodies
-		int lParentID = GetAttributeInt(apJointElem, "ConnectedParentBodyID");
-		int lChildID = GetAttributeInt(apJointElem, "ConnectedChildBodyID");
-
-		iPhysicsBody *pParentBody = lParentID > 0 ? FindBody(lParentID,a_setBodies) : NULL;
-		iPhysicsBody *pChildBody = FindBody(lChildID,a_setBodies);
-		
 		if(pChildBody==NULL)
 		{
 			Error("Could not find child body with ID %d for joint '%s'\n", lChildID, sJointName.c_str());
@@ -480,6 +492,26 @@ namespace hpl {
 
 				}
 			}
+
+			///////////////////////////////
+			// Transitions (HPL3): <Transition Anim PrevAnim MinTime MaxTime> under the
+			// target animation. Resolved after every animation exists, since they
+			// reference each other by name.
+			for(tinyxml2::XMLElement *pAnimElem = pAnimationsElem->FirstChildElement(); pAnimElem != NULL; pAnimElem = pAnimElem->NextSiblingElement())
+			{
+				cAnimationState *pState = mpEntity->GetAnimationStateFromName(GetAttributeString(pAnimElem, "Name"));
+				if(pState==NULL) continue;
+				for(tinyxml2::XMLElement *pTransElem = pAnimElem->FirstChildElement("Transition"); pTransElem != NULL; pTransElem = pTransElem->NextSiblingElement("Transition"))
+				{
+					int lAnim = mpEntity->GetAnimationStateIndex(GetAttributeString(pTransElem, "Anim"));
+					if(lAnim < 0) continue;
+					tString sPrev = GetAttributeString(pTransElem, "PrevAnim");
+					int lPrev = sPrev.empty() ? -1 : mpEntity->GetAnimationStateIndex(sPrev);
+					if(!sPrev.empty() && lPrev < 0) continue;
+					pState->AddTransition(lAnim, lPrev, GetAttributeFloat(pTransElem, "MinTime", -1.0f),
+										  GetAttributeFloat(pTransElem, "MaxTime", -1.0f));
+				}
+			}
 		}
 
 
@@ -593,7 +625,7 @@ namespace hpl {
 					continue;
 				}
 
-				pLight->AttachBillboard(pBB, pBB->GetColor());
+				pLight->AttachBillboard(pBB, pBB->GetColor(), pBB->GetBrightness());
 			}
 
 		}
@@ -734,6 +766,11 @@ namespace hpl {
 		}
 		
 		////////////////////////////////////////	
+		// HPL3 per-instance pose (map <Pose>): local bone transforms in .ent bone order.
+		// Bodies driven by bones are moved along so skeleton physics starts posed.
+		ApplyInstancePose(pModelDataElem, apInstanceVars);
+
+		////////////////////////////////////////	
 		// Add all remaining entities directly to first body
 		if(mvBodies.empty()==false)
 		{
@@ -795,7 +832,7 @@ namespace hpl {
 			{
 				for(tinyxml2::XMLElement *pJointElem = JointsElem->FirstChildElement(); pJointElem != NULL; pJointElem = pJointElem->NextSiblingElement())
 				{
-					iPhysicsJoint *pJoint = CreateJoint(asName,pJointElem,pPhysicsWorld,setBodies, a_mtxTransform, mvScale);
+					iPhysicsJoint *pJoint = CreateJoint(asName,pJointElem,pPhysicsWorld,setBodies, a_mtxTransform, mvScale, &m_mapPoseBodyDelta);
 					if(pJoint)
 					{
 						SetJointProperties(pJoint,pJointElem, apWorld);
@@ -871,6 +908,47 @@ namespace hpl {
 		if(apChild->GetParent()) 
 			apChild->GetParent()->RemoveEntity(apChild);
 		apBoneState->AddEntity(apChild);	
+	}
+
+	//-----------------------------------------------------------------------
+
+	void cEntityLoader_Object::ApplyInstancePose(tinyxml2::XMLElement *apModelDataElem, cResourceVarsObject *apInstanceVars)
+	{
+		m_mapPoseBodyDelta.clear();
+		if(apInstanceVars==NULL || mpMesh->GetSkeleton()==NULL) return;
+		tString *pPose = apInstanceVars->GetUserVariable(kEntityPoseVarName);
+		if(pPose==NULL || pPose->empty()) return;
+
+		tFloatVec vValues;
+		cString::GetFloatVec(*pPose, vValues, NULL);
+
+		tinyxml2::XMLElement *pBonesElem = apModelDataElem->FirstChildElement("Bones");
+		if(pBonesElem==NULL) return;
+
+		size_t lIdx = 0;
+		for(tinyxml2::XMLElement *pBoneElem = pBonesElem->FirstChildElement(); pBoneElem != NULL && lIdx+7 <= vValues.size();
+			pBoneElem = pBoneElem->NextSiblingElement(), lIdx += 7)
+		{
+			int lBone = mpEntity->GetBoneStateIndex(GetAttributeString(pBoneElem, "Name"));
+			if(lBone < 0) continue;
+
+			const float *pV = &vValues[lIdx];
+			cQuaternion qRot(pV[0], pV[1], pV[2], pV[3]);
+			qRot.Normalize();
+			cMatrixf mtxLocal = cMath::MatrixQuaternion(qRot);
+			mtxLocal.SetTranslation(cVector3f(pV[4], pV[5], pV[6]));
+			mpEntity->SetBonePoseLocal(lBone, mtxLocal);
+		}
+
+		for(int i=0; i<mpEntity->GetBoneStateNum(); ++i)
+		{
+			cBoneState *pState = mpEntity->GetBoneState(i);
+			iPhysicsBody *pBody = pState->GetBody();
+			if(pBody==NULL) continue;
+			cMatrixf mtxPosed = cMath::MatrixMul(pState->GetWorldMatrix(), pState->GetBodyMatrix());
+			m_mapPoseBodyDelta[pBody] = cMath::MatrixMul(mtxPosed, cMath::MatrixInverse(pBody->GetLocalMatrix()));
+			pBody->SetMatrix(mtxPosed);
+		}
 	}
 
 	//-----------------------------------------------------------------------

@@ -1011,15 +1011,15 @@ std::string& __stdcall cLuxScriptHandler::GetGlobalVarString(std::string& asName
 
 void __stdcall cLuxScriptHandler::StartCredits(std::string& asMusic, bool abLoopMusic, std::string& asTextCat, std::string& asTextEntry, int alEndNum)
 {
-	gpBase->mpCredits->Setup(asMusic, abLoopMusic, asTextCat, asTextEntry, alEndNum);
-	gpBase->mpEngine->GetUpdater()->SetContainer("Credits");
+	// The Amnesia credits screen is not created (SOMA's credits are a map).
+	Warning("StartCredits: Amnesia credits screen is not available\n");
 }
 
 //-----------------------------------------------------------------------
 
 void __stdcall cLuxScriptHandler::AddKeyPart(int alKeyPart)
 {
-	gpBase->mpCredits->AddKeyPart(alKeyPart);
+	if(gpBase->mpCredits) gpBase->mpCredits->AddKeyPart(alKeyPart);
 }
 
 //-----------------------------------------------------------------------

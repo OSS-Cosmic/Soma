@@ -31,6 +31,8 @@ cLuxNode_PlayerStart::cLuxNode_PlayerStart(const tString& asName)
 {
 	msName = asName;
 	mvPos =0;
+	mfAngle =0;
+	mbCrouching = false;
 }
 
 //-----------------------------------------------------------------------
@@ -55,6 +57,7 @@ void cLuxAreaNodeLoader_PlayerStart::Load(const tString &asName, int alID, bool 
 
 	cLuxNode_PlayerStart *pNode = hplNew(cLuxNode_PlayerStart, (asName));
 	pNode->mvPos = a_mtxTransform.GetTranslation() + cVector3f(0,0.05f, 0);
+	pNode->mbCrouching = GetVarBool("Crouching", false);
 	
 	cVector3f vForward = cMath::MatrixMul(a_mtxTransform.GetRotation(), cVector3f(0,0,1));
 	

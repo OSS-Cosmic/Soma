@@ -64,6 +64,10 @@ public:
 
 	bool mbInteractionDisabled;
 
+	int mlParentType;
+	int mlParentId;
+	tString msParentName;
+
 	tString msCallbackFunc;
 	tString msConnectionStateChangeCallback;
 
@@ -166,6 +170,12 @@ public:
 	void SetInteractionDisabled(bool abX){ mbInteractionDisabled = abX; }
 	bool GetInteractionDisabled(){ return mbInteractionDisabled; }
 
+	/** HPL3 entity parent (eParentType in script/base/Base_Types.hps, -1 = none), set by e.g. Area_Sticky. */
+	void SetupParent(int alType, int alId, const tString& asName){ mlParentType = alType; mlParentId = alId; msParentName = asName; }
+	int GetParentType() const { return mlParentType; }
+	int GetParentId() const { return mlParentId; }
+	const tString& GetParentName() const { return msParentName; }
+
 	float GetMaxFocusDistance(){ return mfMaxFocusDistance;}
 	void SetMaxFocusDistance(float afX){ mfMaxFocusDistance = afX;}
 	bool HasPlayerInteractCallback() const { return msInteractCallback != ""; }
@@ -205,6 +215,8 @@ public:
 	/** HPL3 instance vars ConnectedEntity (comma list, '*' wildcards), ConnectedEntityInvertState
 	 * and ConnectedEntityStatesUsed. Read by the entity loaders. */
 	void LoadEntityConnectionVars(cResourceVarsObject *apInstanceVars);
+	/** HPL3 instance vars CC_Entities / CC_Funcs (collide callbacks set in the editor). */
+	void SetCollideCallbackVars(const tString &asEntities, const tString &asFuncs);
 	/** Connects to the entities named by ConnectedEntity (retail iLuxEntity::SetupEntityConnection).
 	 * Call once every map entity exists. */
 	void SetupEntityConnection();
@@ -233,6 +245,8 @@ protected:
 	//Virtual methods
 	virtual void OnConnectionStateChange(iLuxEntity *apEntity, int alState)=0;
 	virtual void OnUpdate(float afTimeStep)=0;
+	/** Scripted movement, run before collide callbacks so they see the new position. */
+	virtual void UpdateScriptedMovement(float afTimeStep){}
 	virtual void BeforeEntityDestruction(){}
 	virtual void OnSetActive(bool abX){}
 
@@ -253,12 +267,19 @@ protected:
 
 	bool mbInteractionDisabled;
 
+	int mlParentType;
+	int mlParentId;
+	tString msParentName;
+
 	tLuxCollideCallbackContainerList mlstCollideCallbackParents;
 
 	tString msCallbackFunc;
 	tString msConnectionStateChangeCallback;
 
 	tStringVec mvConnectedEntityNames;
+	// HPL3 map collide callbacks: CC_Entities (children, '*' wildcards) paired with CC_Funcs.
+	tStringVec mvCCEntities;
+	tStringVec mvCCFuncs;
 	bool mbConnectedEntityInvertState = false;
 	int mlConnectedEntityStatesUsed = 0;
 

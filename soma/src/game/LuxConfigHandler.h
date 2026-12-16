@@ -36,6 +36,20 @@ public:
 	void LoadMainConfig();
 	void SaveMainConfig();
 
+	/**
+	 * Player-facing settings from the SOMA user config (retail
+	 * cLuxConfigHandler::LoadUserConfig 0xacfc60): Screen, Graphics and Sound
+	 * written by the MenuHandler option menus. Keys absent from apConfig keep
+	 * their current (main config) value.
+	 */
+	void LoadUserConfig(cConfigFile* apConfig);
+	/**
+	 * Re-reads the user config and pushes it to the running engine (window
+	 * mode, vsync, texture filtering, gamma, viewport, volume). Retail
+	 * cGlobalScriptFuncs::ApplyUserConfig. Returns true if a restart is needed.
+	 */
+	bool ApplyUserConfig();
+
 	static tString SuperSamplingProviderToString(hpl::TemporalUpscalerProvider aProvider);
 	static hpl::TemporalUpscalerProvider SuperSamplingProviderFromString(const tString& asValue);
 	static tString SuperSamplingQualityToString(hpl::TemporalUpscalerQuality aQuality);

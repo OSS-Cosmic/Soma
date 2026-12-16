@@ -1487,6 +1487,9 @@ int cLuxMap::GetFreeEntityID()
 
 void cLuxMap::UpdateToBeDesotroyedEntities(bool abUseCallbacks)
 {
+	// HPL3 EntityWasDestroyed(): true for the update in which entities were destroyed.
+	mbEntityWasDestroyed = mlstToBeDestroyedEntities.empty()==false;
+
 	tLuxEntityListIt entityIt = mlstToBeDestroyedEntities.begin();
 	for(; entityIt != mlstToBeDestroyedEntities.end(); ++entityIt)
 	{

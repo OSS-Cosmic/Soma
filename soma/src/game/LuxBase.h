@@ -143,6 +143,8 @@ public:
 	void Reset();
 
 	void RunModuleMessage(eLuxUpdateableMessage aMessage, void * apData=NULL);
+	/** Retail cLuxBase::BroadcastInputAction: OnAction on every module (player, map handler, script user modules). */
+	void BroadcastInputAction(int alAction, bool abPressed);
 
 	// cWindow::OnScreenSizeChanged() handler: re-derive the HUD virtual space
 	// and re-apply it to the HUD + direct-to-screen sets.
@@ -154,7 +156,13 @@ public:
 	// Script cLux_StartNewGame: queued, then run outside script execution by
 	// cLuxMapHandler::Update (retail queues a new-game load job).
 	void RequestStartNewGame(){ mbStartNewGamePending = true; }
-	bool IsStartNewGamePending() const { return mbStartNewGamePending; }
+	/**
+	 * Go back to the SOMA main menu map (main_init.cfg <MainMenu>): reset and
+	 * load it at the next map handler update. Replaces the Amnesia "MainMenu"
+	 * container; safe to call from inside player / map updates.
+	 */
+	void RequestReturnToMainMenu();
+	bool IsStartNewGamePending() const { return mbStartNewGamePending || mbReturnToMenuPending; }
 	void ProcessPendingStartNewGame();
 	bool StartCustomStory(bool abHardMode=false);
 
@@ -276,6 +284,7 @@ public:
 	tString msMainMenuFolder;
 	tString msMainMenuPos;
 	bool mbStartNewGamePending = false;
+	bool mbReturnToMenuPending = false;
 	bool mbGamePaused = false; // script cLux_SetGamePaused: map logic stops
 	bool mbShowMapMainMenu;      // effective: Main/ShowMenu and a <MainMenu> map exists
 	bool mbConfigShowMenu;       // raw Main/ShowMenu, saved back unchanged

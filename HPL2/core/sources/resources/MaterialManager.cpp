@@ -287,12 +287,12 @@ namespace hpl {
 		pMat->SetPhysicsMaterial(sPhysicsMatName);
         if(pMatType->IsTranslucent())
 			pMat->SetBlendMode(GetBlendMode(sBlendMode));
-		if(MaterialDecal* pDecalData = std::get_if<MaterialDecal>(&pMat->Data()))
+		if(const char* pSubDivs = pMain->Attribute("UVSubDivs"))
 		{
-			const char* pSubDivs = pMain->Attribute("UVSubDivs");
-			if(pSubDivs)
+			cVector2l vSubDivs = cString::ToVector2l(pSubDivs, cVector2l(1,1));
+			pMat->SetUvSubDivs(vSubDivs);
+			if(MaterialDecal* pDecalData = std::get_if<MaterialDecal>(&pMat->Data()))
 			{
-				cVector2l vSubDivs = cString::ToVector2l(pSubDivs, cVector2l(1,1));
 				pDecalData->m_uvSubDivX = vSubDivs.x;
 				pDecalData->m_uvSubDivY = vSubDivs.y;
 			}

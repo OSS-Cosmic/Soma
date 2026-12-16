@@ -41,6 +41,8 @@
 #include "math/Math.h"
 #include "resources/BinaryBuffer.h"
 
+#include <tracy/Tracy.hpp>
+
 namespace hpl {
 
 	//////////////////////////////////////////////////////////////////////////
@@ -102,6 +104,7 @@ namespace hpl {
 
 	void cPhysicsWorldNewton::Simulate(float afTimeStep)
 	{
+		ZoneScopedN("PhysicsWorldNewton::Simulate");
 		//cPhysicsBodyNewton::SetUseCallback(false);
 		//static lUpdate =0;
         //if(lUpdate % 30==0)

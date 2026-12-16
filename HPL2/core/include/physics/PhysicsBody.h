@@ -200,6 +200,11 @@ namespace hpl {
 		void SetPushStrength(int alX){ mlPushStrength = alX;}
 		int GetPushStrength(){ return mlPushStrength;}
 
+		// A single body this one never collides with (e.g. the drawer an attached
+		// item rides in). NULL for none.
+		void SetNoCollideBody(iPhysicsBody *apBody) { mpNoCollideBody = apBody;}
+		iPhysicsBody* GetNoCollideBody() const { return mpNoCollideBody;}
+
 		void SetCollideFlags(tFlag alX) { mlCollideFlags = alX;}
 		inline tFlag GetCollideFlags() const { return mlCollideFlags;}
 		
@@ -326,6 +331,7 @@ namespace hpl {
 		tVerletParticleContainerList mlstAttachedVerletContainers;
 
 		bool mbCollide;
+		iPhysicsBody *mpNoCollideBody;
 	};
 };
 #endif // HPL_PHYSICS_BODY_H

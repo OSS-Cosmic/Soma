@@ -359,6 +359,15 @@ public:
   // HPL_RC_TRACER=software; the debug window toggles it at runtime.
   bool rcSoftwareRays = false;
 
+  // Debug (F1 window): drop terms from the Standard translucent shader to see
+  // which one makes glass too bright. Bits: kTranslucentDebug_*.
+  enum : uint32_t {
+    kTranslucentDebug_NoEnvReflection = 1u << 0,
+    kTranslucentDebug_NoRim = 1u << 1,
+    kTranslucentDebug_NoFresnel = 1u << 2,
+  };
+  uint32_t translucentDebugMask = 0;
+
   // Set each frame by the Standard renderer: true when its radiance-cascade
   // light sensor (RcProbe.cs) answers cLightProbeQuery, so gameplay darkness
   // reads traced shadows and bounce light instead of the legacy CPU estimate.

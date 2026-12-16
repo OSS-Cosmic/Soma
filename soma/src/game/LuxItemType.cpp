@@ -155,15 +155,7 @@ bool cLuxItemType_Note::BeforeAddItem(cLuxInventory_Item *apItem)
 
 	ProgLog(eLuxProgressLogLevel_Medium, "Picked up note "+ apItem->GetStringVal());
 
-	if(apItem->GetAmount() > 0)
-	{
-		gpBase->mpEngine->GetUpdater()->SetContainer("Journal");
-		gpBase->mpJournal->SetForceInstantExit(true);
-		if(apItem->GetAmount() >= 2)
-			gpBase->mpJournal->OpenNote(pNote, true);
-		else
-			gpBase->mpJournal->OpenNote(pNote, false);
-	}
+	// The Amnesia journal screen is not opened on pickup: SOMA has none.
 
 	AddCompletionAmount(gpBase->mpCompletionCountHandler->mlNoteCompletionValue);
 
@@ -213,16 +205,8 @@ bool cLuxItemType_Diary::BeforeAddItem(cLuxInventory_Item *apItem)
 		pMap->RunScript(sCallbackFunc+"(\""+apItem->GetName()+ "\","+ cString::ToString(lDiaryIdx)+")" );
 	}
 
-	if(mbShowJournalOnPickup)
-	{
-		gpBase->mpEngine->GetUpdater()->SetContainer("Journal");
-		gpBase->mpJournal->SetForceInstantExit(true);
-		gpBase->mpJournal->OpenDiary(pDiary, true);
-	}
-	else
-	{
-		gpBase->mpJournal->SetDiaryAsLastRead(pDiary);
-	}
+	// The Amnesia journal screen is not opened on pickup: SOMA has none.
+	gpBase->mpJournal->SetDiaryAsLastRead(pDiary);
 
 	AddCompletionAmount(gpBase->mpCompletionCountHandler->mlDiaryCompletionValue);
 

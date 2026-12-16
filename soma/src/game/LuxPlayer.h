@@ -23,6 +23,7 @@
 //----------------------------------------------
 
 #include "LuxBase.h"
+#include "LuxEntity.h"
 
 //----------------------------------------------
 
@@ -58,6 +59,44 @@ enum eLuxFocusIconStyle
 	eLuxFocusIconStyle_Simple,
 
 	eFocusIconStyle_LastEnum,
+};
+
+//----------------------------------------------
+
+// HPL3 scripts treat the player as an entity named "Player" (doorway triggers,
+// head tracking, cLux_ID_Entity). Not part of any map's entity list, never saved.
+class cLuxPlayerAttachNode : public iEntity3D
+{
+public:
+	cLuxPlayerAttachNode() : iEntity3D("Player") {}
+	tString GetEntityType(){ return "PlayerProxy"; }
+};
+
+class cLuxPlayerEntityProxy : public iLuxEntity
+{
+public:
+	static const int kID = 0x7FFFFFF0;
+
+	cLuxPlayerEntityProxy();
+
+	/** Points the proxy at the current map and moves it to the character body. */
+	void Sync();
+
+	bool CanInteract(iPhysicsBody *apBody){ return false; }
+	bool OnInteract(iPhysicsBody *apBody, const cVector3f &avPos){ return false; }
+	void GiveDamage(float afAmount, int alStrength){}
+	eLuxFocusCrosshair GetFocusCrosshair(iPhysicsBody *apBody, const cVector3f &avPos){ return eLuxFocusCrosshair_Default; }
+	iEntity3D* GetAttachEntity(){ Sync(); return &mAttachNode; }
+	iLuxEntity_SaveData* CreateSaveData(){ return NULL; }
+	int GetBodyNum();
+	iPhysicsBody* GetBody(int alIdx);
+
+protected:
+	void OnConnectionStateChange(iLuxEntity *apEntity, int alState){}
+	void OnUpdate(float afTimeStep){}
+
+private:
+	cLuxPlayerAttachNode mAttachNode;
 };
 
 //----------------------------------------------
@@ -134,6 +173,7 @@ public:
 	// Data
 	cCamera* GetCamera(){ return mpCamera;}
 	iCharacterBody* GetCharacterBody(){ return mpCharBody; }
+	cLuxPlayerEntityProxy* GetEntityProxy(){ mpEntityProxy->Sync(); return mpEntityProxy; }
 
 	////////////////////
 	// Variables Properties
@@ -321,7 +361,7 @@ public:
 	cLuxScriptObject* GetScriptPlayer(){ return mpScriptPlayer; }
 
 	/** Script-mode input entry points (retail cLuxPlayer::OnAction 0x902070 / OnAnalogInput 0x9021a0). */
-	void OnAction(int alAction, bool abPressed);
+	void OnAction(int alAction, bool abPressed) override;
 	void OnAnalogInput(int alAnalogId, const cVector3f& avAmount);
 	void OnExitPressed();
 
@@ -518,6 +558,7 @@ private:
 
 	cCamera *mpCamera;
 	iCharacterBody *mpCharBody;
+	cLuxPlayerEntityProxy *mpEntityProxy;
 
 	///////////////////////////////
 	// Variables

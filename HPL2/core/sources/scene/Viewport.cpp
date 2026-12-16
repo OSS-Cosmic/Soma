@@ -1343,14 +1343,19 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 						mpTemporalReactiveMask->BeginFrame(maskFrame);
 				}
 
-				mpRenderer->Draw(
-						cntx,
-						this,
-						afFrameTime,
-						pFrustum,
-						mpWorld,
-						GetRenderSettings(),
-						false);
+				{
+					RIGpuScope gpuWorldDraw(&pGraphics->profiler,
+											&pGraphics->primary.cmds[0],
+											"Viewport.worldDraw");
+					mpRenderer->Draw(
+							cntx,
+							this,
+							afFrameTime,
+							pFrustum,
+							mpWorld,
+							GetRenderSettings(),
+							false);
+				}
 
 				// PRE-FEED HDR hook: the renderer left the BackBuffer holding
 				// the linear-HDR scene (SHADER_READ) and depth in
@@ -1753,6 +1758,9 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 				if(pComposite && (alFlags & tSceneRenderFlag_PostEffects) &&
 				   pComposite->HasActiveEffects())
 			{
+				RIGpuScope gpuPostEffects(&pGraphics->profiler,
+										  &pGraphics->primary.cmds[0],
+										  "Viewport.postEffects");
 				pComposite->Render(afFrameTime, &pGraphics->primary.cmds[0], pPogo,
 					                   displayWidth, displayHeight,
 				                   pGraphics->frameIndex);

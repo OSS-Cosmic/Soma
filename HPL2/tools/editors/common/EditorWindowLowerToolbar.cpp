@@ -61,6 +61,7 @@ iEditorWindowLowerToolbar::iEditorWindowLowerToolbar(iEditorBase* apEditor) : iE
 	mpHandleVisibility = NULL;
 	mpBAreas = NULL;
 	mpBBlockers = NULL;
+	mpBColliders = NULL;
 	mpBFog = NULL;
 
 	mpDebugControlsGroup = NULL;
@@ -191,6 +192,13 @@ iWidget* iEditorWindowLowerToolbar::AddVisibilityControls()
 	mpBFog->SetToolTip(_W("Toggle Global fog rendering"));
 	mpBFog->SetToolTipEnabled(true);
 	mpBFog->SetToggleable(true);
+
+	mpBColliders = mpSet->CreateWidgetButton(cVector3f(53, 23, 0.1f), cVector2f(50, 20), _W("Colliders"), mpHandleVisibility);
+	mpBColliders->SetDefaultFontSize(11);
+	mpBColliders->AddCallback(eGuiMessage_ButtonPressed, this, kGuiCallback(InputCallback));
+	mpBColliders->SetToolTip(_W("Toggle StaticCollider (block_box_static) rendering"));
+	mpBColliders->SetToolTipEnabled(true);
+	mpBColliders->SetToggleable(true);
 
 	return mpHandleVisibility;
 }
@@ -337,6 +345,7 @@ void iEditorWindowLowerToolbar::OnUpdate(float afTimeStep)
 	{
 		mpBAreas->SetPressed(mpEditor->GetVisibilityTypeState(eEditorVisibilityType_Areas), false);
 		mpBBlockers->SetPressed(mpEditor->GetVisibilityTypeState(eEditorVisibilityType_Blockers), false);
+		mpBColliders->SetPressed(mpEditor->GetVisibilityTypeState(eEditorVisibilityType_StaticColliders), false);
 		mpBFog->SetPressed(mpEditor->GetVisibilityTypeState(eEditorVisibilityType_GlobalFog), false);
 	}
 
@@ -536,6 +545,12 @@ bool iEditorWindowLowerToolbar::InputCallback(iWidget* apWidget, const cGuiMessa
 		bool bEnabled = mpEditor->GetVisibilityTypeState(eEditorVisibilityType_Blockers);
 		mpEditor->SetVisibilityTypeState(eEditorVisibilityType_Blockers, !bEnabled);
 		mpBBlockers->SetPressed(!bEnabled, false);
+	}
+	else if(apWidget==mpBColliders)
+	{
+		bool bEnabled = mpEditor->GetVisibilityTypeState(eEditorVisibilityType_StaticColliders);
+		mpEditor->SetVisibilityTypeState(eEditorVisibilityType_StaticColliders, !bEnabled);
+		mpBColliders->SetPressed(!bEnabled, false);
 	}
 	else if(apWidget==mpBFog)
 	{

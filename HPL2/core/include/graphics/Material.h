@@ -286,6 +286,12 @@ namespace hpl {
 		eMaterialAlphaMode GetAlphaMode() const;
 		inline bool GetDepthTest() const { return mbDepthTest; }
 
+		// <Main UVSubDivs> for any material type: the diffuse atlas grid a
+		// decal picks its cell from. SOMA puts solid materials on decals too
+		// (e.g. textures/decals/oil). (0,0) = not set.
+		inline const cVector2l& GetUvSubDivs() const { return mvUvSubDivs; }
+		inline void SetUvSubDivs(const cVector2l& avSubDivs) { mvUvSubDivs = avSubDivs; }
+
 		void SetPhysicsMaterial(const tString & asPhysicsMaterial){ msPhysicsMaterial = asPhysicsMaterial;}
 		const tString& GetPhysicsMaterial(){ return msPhysicsMaterial;}
 
@@ -319,6 +325,7 @@ namespace hpl {
 
 		eMaterialBlendMode mBlendMode;
 		bool mbDepthTest;
+		cVector2l mvUvSubDivs = cVector2l(0, 0);
 
 		bool mbWorldReflectionOcclusionTest;
 

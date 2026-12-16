@@ -345,6 +345,7 @@ kEndSerialize()
 void cEngineBillboard_SaveData::FromBillboard(cBillboard *apBillboard)
 {
 	mColor = apBillboard->GetColor();
+	mfBrightness = apBillboard->GetBrightness();
 }
 
 //------------------------------------------------------------------------
@@ -352,12 +353,14 @@ void cEngineBillboard_SaveData::FromBillboard(cBillboard *apBillboard)
 void cEngineBillboard_SaveData::ToBillboard(cBillboard *apBillboard)
 {
 	apBillboard->SetColor(mColor);
+	apBillboard->SetBrightness(mfBrightness);
 }
 
 //------------------------------------------------------------------------
 
 kBeginSerializeBase(cEngineBillboard_SaveData)
 kSerializeVar(mColor, eSerializeType_Color)
+kSerializeVar(mfBrightness, eSerializeType_Float32)
 kEndSerialize()
 
 //------------------------------------------------------------------------

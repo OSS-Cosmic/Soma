@@ -143,6 +143,81 @@ void cLuxConfigHandler::LoadMainConfig()
 
 //-----------------------------------------------------------------------
 
+void cLuxConfigHandler::LoadUserConfig(cConfigFile* apConfig)
+{
+	if(apConfig==NULL) return;
+
+	/////////////////////
+	// Screen. FullScreen is "true" / "false" / "borderless", Vsync is
+	// "true" / "adaptive" / "false" (MenuHandler display options).
+	mvScreenSize.x = apConfig->GetInt("Screen", "Width", mvScreenSize.x);
+	mvScreenSize.y = apConfig->GetInt("Screen", "Height", mvScreenSize.y);
+
+	tString sFullScreen = cString::ToLowerCase(apConfig->GetString("Screen", "FullScreen", mbFullscreen ? "true" : "false"));
+	mbFullscreen = (sFullScreen == "true" || sFullScreen == "borderless");
+
+	tString sVsync = cString::ToLowerCase(apConfig->GetString("Screen", "Vsync", mbVSync ? "true" : "false"));
+	mbVSync = (sVsync == "true" || sVsync == "adaptive");
+	mbAdaptiveVSync = (sVsync == "adaptive");
+
+	/////////////////////
+	// Graphics
+	mfGamma =				apConfig->GetFloat("Graphics", "Brightness", mfGamma);
+	mlTextureQuality =		apConfig->GetInt("Graphics", "TextureQuality", mlTextureQuality);
+	mlTextureFilter =		std::clamp(apConfig->GetInt("Graphics", "TextureFilter", mlTextureFilter), 0, (int)eTextureFilter_Trilinear);
+	mfTextureAnisotropy =	apConfig->GetFloat("Graphics", "TextureAnisotropy", mfTextureAnisotropy);
+	mbSSAOActive =			apConfig->GetBool("Graphics", "SSAOActive", mbSSAOActive);
+	mbWorldReflection =		apConfig->GetBool("Graphics", "WorldReflection", mbWorldReflection);
+	mbRefraction =			apConfig->GetBool("Graphics", "Refraction", mbRefraction);
+	mbParallaxEnabled =		apConfig->GetBool("Graphics", "ParallaxEnabled", mbParallaxEnabled);
+	mlParallaxQuality =		apConfig->GetInt("Graphics", "ParallaxQuality", mlParallaxQuality);
+
+	/////////////////////
+	// Sound
+	mlSoundDevID = apConfig->GetInt("Sound", "Device", mlSoundDevID);
+}
+
+//-----------------------------------------------------------------------
+
+bool cLuxConfigHandler::ApplyUserConfig()
+{
+	cConfigFile *pConfig = gpBase->mpUserConfig;
+	if(pConfig==NULL) return false;
+
+	const cVector2l vOldSize = mvScreenSize;
+	const bool bOldFullscreen = mbFullscreen;
+	const bool bOldVSync = mbVSync;
+	const int lOldTextureQuality = mlTextureQuality;
+
+	LoadUserConfig(pConfig);
+
+	/////////////////////
+	// Window and swapchain. Both are applied at the next frame boundary (see
+	// cGraphics::SetVsync), so this is safe from inside script updates.
+	cGraphics* pGfx = gpBase->mpEngine->GetGraphics();
+	if(vOldSize != mvScreenSize || bOldFullscreen != mbFullscreen)
+		pGfx->GetWindow()->SetSize(mvScreenSize, mbFullscreen);
+	if(bOldVSync != mbVSync)
+		pGfx->SetVsync(mbVSync);
+
+	/////////////////////
+	// Graphics
+	cMaterialManager* pMatMgr = gpBase->mpEngine->GetResources()->GetMaterialManager();
+	pMatMgr->SetTextureFilter((eTextureFilter)mlTextureFilter);
+	pMatMgr->SetTextureAnisotropy(mfTextureAnisotropy);
+	SetGamma(mfGamma);
+	if(gpBase->mpMapHandler) gpBase->mpMapHandler->UpdateViewportRenderProperties();
+
+	/////////////////////
+	// Sound
+	gpBase->mpEngine->GetSound()->GetLowLevel()->SetVolume(pConfig->GetFloat("Sound", "Volume", 1.0f));
+
+	// Texture size is picked when textures load.
+	return lOldTextureQuality != mlTextureQuality;
+}
+
+//-----------------------------------------------------------------------
+
 void cLuxConfigHandler::SaveMainConfig()
 {
 	/////////////////////

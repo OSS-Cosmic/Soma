@@ -30,7 +30,7 @@ struct RIGpuProfiler {
   // 2 timestamps per scope; caps scopes-per-frame at kMaxQueries/2 across every
   // Draw recorded into the primary command buffer this frame (multiple viewports
   // share one primary CB). Scopes past the cap are timed as 0 (still labeled).
-  static constexpr uint32_t kMaxQueries = 256;
+  static constexpr uint32_t kMaxQueries = 512;
 
   void init(struct RIDevice *device);
   void dispose(struct RIDevice *device);
@@ -58,8 +58,21 @@ struct RIGpuProfiler {
 
   const std::vector<GpuPassTiming> &lastResults() const { return m_lastResults; }
   float lastTotalMs() const { return m_lastTotalMs; }
+  // GPU idle between the previous frame's end and the last resolved frame's
+  // begin, on the graphics queue.
+  float lastGapMs() const { return m_lastGapMs; }
+
+  // Times a second command buffer submitted ahead of the primary (the BLAS
+  // builds). beginAux right after that buffer begins, endAux before it ends;
+  // resolved with the primary's slot.
+  void beginAux(struct RICmd *cmd, uint32_t slot);
+  void endAux(struct RICmd *cmd);
+  float lastBlasMs() const { return m_lastBlasMs; }
 
 private:
+  void beginFrameSlot(struct RICmd *cmd, uint32_t slot, uint64_t timelineValue);
+  void trackFrameGap(uint64_t beginTick, uint64_t endTick, uint64_t timelineValue);
+
   struct Scope {
     std::string name;
     uint32_t depth;
@@ -71,8 +84,11 @@ private:
     bool resolved = true;
     uint32_t queryCount = 0;
     std::vector<Scope> scopes;
+    bool auxBegun = false;   // beginAux wrote the begin timestamp
+    bool auxWritten = false; // endAux wrote the end; read on resolve
 #if (DEVICE_IMPL_VULKAN)
     VkQueryPool pool = VK_NULL_HANDLE;
+    VkQueryPool auxPool = VK_NULL_HANDLE; // 2 queries: BLAS buffer begin/end
 #endif
 #if (DEVICE_IMPL_D3D12)
     ID3D12QueryHeap *queryHeap = nullptr;
@@ -84,6 +100,12 @@ private:
   std::array<Slot, RI_NUMBER_FRAMES_FLIGHT> m_slots;
   std::vector<uint32_t> m_openStack; // indices into the active slot's scopes
   uint32_t m_openLabelCount = 0;
+  bool m_frameScopeOpen = false; // "Frame" scope opened by beginFrame
+  uint64_t m_prevFrameTimeline = 0;
+  uint64_t m_prevFrameEndTick = 0;
+  float m_lastGapMs = 0.0f;
+  float m_lastBlasMs = 0.0f;
+  uint32_t m_auxSlot = 0;
   uint32_t m_activeSlot = 0;
   bool m_enabled = false;            // false until init() succeeds
   double m_ticksToMs = 0.0;          // 1000 / timestampFrequencyHz

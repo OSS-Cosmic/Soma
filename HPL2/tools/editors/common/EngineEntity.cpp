@@ -112,6 +112,7 @@ float iEngineEntityMesh::mfDisabledCoverage = 0.5f;
 iEngineEntityMesh::iEngineEntityMesh(iEntityWrapper* apParent) : iEngineEntity(apParent), mpMesh(NULL)
 {
 	mbShowMesh = true;
+	mbStaticCollider = false;
 }
 
 iEngineEntityMesh::~iEngineEntityMesh()
@@ -184,7 +185,9 @@ void iEngineEntityMesh::UpdateVisibility()
 	// Blocker meshes (ShowMesh=false in the loader) follow the Blockers
 	// visibility toggle; normal meshes are always allowed.
 	bool bBlockerVis = true;
-	if(!mbShowMesh)
+	if(mbStaticCollider)
+		bBlockerVis = cEditorHelper::GetVisibilityTypeState(eEditorVisibilityType_StaticColliders);
+	else if(!mbShowMesh)
 		bBlockerVis = cEditorHelper::GetVisibilityTypeState(eEditorVisibilityType_Blockers);
 	((cMeshEntity*)mpEntity)->SetVisible(mpParent->IsVisible() && mpParent->IsCulledByClipPlanes()==false && bBlockerVis);
 }
@@ -387,6 +390,7 @@ bool cEngineEntityLoadedMeshAggregate::Create(const tString& asName)
 	// "ShowMesh"=false marks a blocker entity — its mesh follows the Blockers
 	// visibility toggle (iEngineEntityMesh::UpdateVisibility).
 	mbShowMesh = pLoader->GetVarBool("ShowMesh", true);
+	mbStaticCollider = pLoader->GetEntityType() == "StaticCollider";
 
 	for(int i=0;i<(int)mvLights.size();++i)
 		mpEntity->AddChild(mvLights[i]);

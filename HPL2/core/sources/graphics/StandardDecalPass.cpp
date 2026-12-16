@@ -11,6 +11,8 @@
 #include <cstdint>
 #include <functional>
 
+#include <tracy/Tracy.hpp>
+
 namespace hpl {
 namespace {
 // Use the same shared record definition as World's upload allocation.
@@ -67,6 +69,7 @@ bool cStandardDecalPass::Render(cGraphics::FrameContext *, RICmd *cmd,
                                 RITextureView *normalOutput,
                                 RITextureView *specularOutput, cWorld *world,
                                 RIProgram::DescriptorBinding *frameBinding) {
+  ZoneScopedN("cStandardDecalPass::Render");
   if (!IsLoaded() || !cmd || !colorInput || !positionInput || !normalInput ||
       !shadingNormalInput || !surfaceInput || !output || !normalOutput ||
       !specularOutput || !world || !frameBinding ||

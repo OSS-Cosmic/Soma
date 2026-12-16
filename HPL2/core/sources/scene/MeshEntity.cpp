@@ -447,18 +447,17 @@ namespace hpl {
 					for(size_t i=0;i < mvBoneStates.size(); i++)
 					{
 						cNode3D *pState = mvBoneStates[i];
-						cBone* pBone = mpMesh->GetSkeleton()->GetBoneByIndex((int)i);
 
 						if(pState->IsActive())
 						{
-							pState->SetMatrix(pBone->GetLocalTransform(),false);
+							pState->SetMatrix(GetBoneRestLocal((int)i),false);
 						}
 						
 						//can optimize this by doing it in the order of the tree
 						//and using recursive. (should be enough as is...)
 						if(mbSkeletonPhysics && mfSkeletonPhysicsWeight!=1.0f)
 						{
-							mvTempBoneStates[i]->SetMatrix(pBone->GetLocalTransform(),false);
+							mvTempBoneStates[i]->SetMatrix(GetBoneRestLocal((int)i),false);
 						}
 					}
 
@@ -983,6 +982,31 @@ namespace hpl {
 			return NULL;
 		}
 	}
+	void cMeshEntity::SetBonePoseLocal(int alIdx, const cMatrixf& a_mtxLocal)
+	{
+		cSkeleton *pSkeleton = mpMesh->GetSkeleton();
+		if(pSkeleton==NULL || alIdx < 0 || alIdx >= (int)mvBoneStates.size()) return;
+
+		if(mvBonePose.empty())
+		{
+			mvBonePose.resize(mvBoneStates.size());
+			for(size_t i=0; i<mvBonePose.size(); ++i)
+				mvBonePose[i] = pSkeleton->GetBoneByIndex((int)i)->GetLocalTransform();
+		}
+		mvBonePose[alIdx] = a_mtxLocal;
+		mvBoneStates[alIdx]->SetMatrix(a_mtxLocal);
+		mbBoneMatricesNeedUpdate = true;
+		for(size_t i=0; i<mvSubMeshes.size(); ++i) mvSubMeshes[i]->SetTransformUpdated(true);
+	}
+
+	const cMatrixf& cMeshEntity::GetBoneRestLocal(int alIdx)
+	{
+		if(alIdx < (int)mvBonePose.size()) return mvBonePose[alIdx];
+		return mpMesh->GetSkeleton()->GetBoneByIndex(alIdx)->GetLocalTransform();
+	}
+
+	//-----------------------------------------------------------------------
+
 	int cMeshEntity::GetBoneStateNum()
 	{
 		return (int)mvBoneStates.size();

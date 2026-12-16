@@ -105,6 +105,8 @@ namespace hpl {
 		void SetCustomMaterial(SharedResourceHandle<cMaterial> apMaterial, bool abDestroyOldCustom=true);
 		cMaterial* GetCustomMaterial(){ return mpMaterial.Get();}
 
+		cMeshEntity* GetMeshEntity(){ return mpMeshEntity; }
+
 	private:
 		void OnTransformUpdated();
 

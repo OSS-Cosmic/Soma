@@ -33,6 +33,10 @@
 #include "resources/Resources.h"
 #include "resources/TextureManager.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
 namespace hpl {
 
 namespace {
@@ -45,7 +49,26 @@ struct ToneMapPushConstants {
   float gradingBlend;
   float useSRGB;         // 1 = sRGB curve, 0 = pow(1/gammaCorrection)
   float gammaCorrection; // HPL3 GammaCorrection (2.2), non-sRGB path only
+  float bloomEnabled;
+  float bloomTint[4];
+  float sizeWeight[4]; // xyz: level weights, w: kRetailSceneBufferScale
+};
+
+// Mirrors BloomBrightPassPC in posteffect_bloomhdr_brightpass.frag.slang.
+struct BloomBrightPassPushConstants {
+  float invSourceSize[2];
+  float brightPass;
+  float retailScale;
+};
+
+// Mirrors BloomBlurHdrPC in posteffect_bloomhdr_blur.frag.slang.
+constexpr int kBloomBlurMaxSamples = 16;
+struct BloomBlurPushConstants {
+  float direction[2];
+  float sampleCount;
   float pad;
+  float weights[kBloomBlurMaxSamples];
+  float offsets[kBloomBlurMaxSamples];
 };
 
 constexpr int kGradingLutSize = 16;
@@ -56,6 +79,10 @@ cPostEffectType_ToneMap::cPostEffectType_ToneMap(cGraphics *apGraphics,
     : iPostEffectType("ToneMap", apGraphics, apResources) {
   LoadSlangGraphics(&mpGraphics->device, m_program, apResources,
                     "posteffect_fullscreen.vert", "posteffect_tonemap.frag");
+  LoadSlangGraphics(&mpGraphics->device, m_brightPassProgram, apResources,
+                    "posteffect_fullscreen.vert", "posteffect_bloomhdr_brightpass.frag");
+  LoadSlangGraphics(&mpGraphics->device, m_blurProgram, apResources,
+                    "posteffect_fullscreen.vert", "posteffect_bloomhdr_blur.frag");
 
   // Identity grading table: texel (r,g,b) holds its own coordinate.
   cBitmap bitmap;
@@ -88,6 +115,8 @@ cPostEffectType_ToneMap::cPostEffectType_ToneMap(cGraphics *apGraphics,
 cPostEffectType_ToneMap::~cPostEffectType_ToneMap() {
   // Runs in DestroyRenderObjects, before cGraphics::Dispose — device is alive.
   m_program.dispose(&mpGraphics->device);
+  m_brightPassProgram.dispose(&mpGraphics->device);
+  m_blurProgram.dispose(&mpGraphics->device);
   m_identityLut.reset();
 }
 
@@ -107,7 +136,171 @@ cPostEffect_ToneMap::cPostEffect_ToneMap(cGraphics *apGraphics,
       mpToneMapType(static_cast<cPostEffectType_ToneMap *>(mpType)),
       mfKey(kDefaultToneMapKey), mfWhiteCut(kDefaultToneMapWhiteCut) {}
 
-cPostEffect_ToneMap::~cPostEffect_ToneMap() {}
+cPostEffect_ToneMap::~cPostEffect_ToneMap() { DestroyBloomTargets(); }
+
+void cPostEffect_ToneMap::DestroyBloomTargets() {
+  DestroyPostEffectColorTarget(m_bloomBright);
+  for (int i = 0; i < kBloomLevels; ++i) {
+    DestroyPostEffectColorTarget(m_bloomLevels[i]);
+    DestroyPostEffectColorTarget(m_bloomScratch[i]);
+  }
+  m_bloomW = m_bloomH = 0;
+}
+
+bool cPostEffect_ToneMap::RenderBloom(const PostEffectRenderCtx &ctx) {
+  if (ctx.width < 16 || ctx.height < 16)
+    return false;
+
+  // ----- (Re)build the targets on first use / resize. Rest state of every
+  // target between passes and frames: SHADER_RESOURCE.
+  auto levelW = [&](int i) { return std::max(ctx.width >> (2 + i), 1u); };
+  auto levelH = [&](int i) { return std::max(ctx.height >> (2 + i), 1u); };
+  if (m_bloomW != ctx.width || m_bloomH != ctx.height) {
+    DestroyBloomTargets();
+    auto create = [&](PostEffectColorTarget &t, uint32_t w, uint32_t h, const char *name) {
+      CreatePostEffectColorTarget(t, w, h, cGraphics::PogoColorFormat, 0u, name);
+      RITextureBarrier init(&t.texture, RI_RESOURCE_STATE_UNDEFINED,
+                            RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_NONE,
+                            RI_STAGE_FRAGMENT);
+      ctx.cmd->vk_d3d12_textureBarrier(init);
+    };
+    create(m_bloomBright, levelW(0), levelH(0), "ToneMap.bloomBright");
+    for (int i = 0; i < kBloomLevels; ++i) {
+      char name[48];
+      snprintf(name, sizeof(name), "ToneMap.bloomLevel%d", i);
+      create(m_bloomLevels[i], levelW(i), levelH(i), name);
+      snprintf(name, sizeof(name), "ToneMap.bloomScratch%d", i);
+      create(m_bloomScratch[i], levelW(i), levelH(i), name);
+    }
+    m_bloomW = ctx.width;
+    m_bloomH = ctx.height;
+  }
+  if (!m_bloomBright.valid)
+    return false;
+  for (int i = 0; i < kBloomLevels; ++i)
+    if (!m_bloomLevels[i].valid || !m_bloomScratch[i].valid)
+      return false;
+
+  auto samplerDesc = mpGraphics->resolve_filter_descriptor(
+      eTextureWrap_ClampToEdge, eTextureWrap_ClampToEdge,
+      eTextureWrap_ClampToEdge, eTextureFilter_Bilinear);
+  const RIGraphicsPipelineDesc pipeDesc =
+      MakePostEffectPipelineDesc(cGraphics::PogoColorFormat, false);
+  const hash_t kHash = hash_u32(HASH_INITIAL_VALUE, /*variant=*/0u);
+
+  // Fullscreen pass into `dest`, sampling `input`; dest goes
+  // SHADER_RESOURCE -> RENDER_TARGET -> SHADER_RESOURCE around it.
+  auto pass = [&](RIProgram &prog, const char *dbgName, PostEffectColorTarget &dest,
+                  const RIDescriptor &input, const void *pc, uint32_t pcSize) {
+    RITextureBarrier toTarget(&dest.texture, RI_RESOURCE_STATE_SHADER_RESOURCE,
+                              RI_RESOURCE_STATE_RENDER_TARGET, RI_STAGE_FRAGMENT,
+                              RI_STAGE_NONE);
+    ctx.cmd->vk_d3d12_textureBarrier(toTarget);
+
+    RIRenderingAttachment color = {};
+    color.view = dest.attachmentView;
+    color.loadOp = RI_ATTACHMENT_LOAD_OP_DONT_CARE;
+    color.storeOp = RI_ATTACHMENT_STORE_OP_STORE;
+    RIBeginRenderingDesc beginDesc = {};
+    beginDesc.renderArea.width = dest.width;
+    beginDesc.renderArea.height = dest.height;
+    beginDesc.colorCount = 1;
+    beginDesc.colors = &color;
+    ctx.cmd->vk_d3d12_beginRendering(&mpGraphics->device, beginDesc);
+
+    RIViewport viewport = {};
+    viewport.y = (float)dest.height;
+    viewport.width = (float)dest.width;
+    viewport.height = -(float)dest.height;
+    viewport.depthMax = 1.0f;
+    ctx.cmd->setViewport(&mpGraphics->device, viewport);
+    RIRect scissor = {};
+    scissor.width = dest.width;
+    scissor.height = dest.height;
+    ctx.cmd->setScissor(&mpGraphics->device, scissor);
+
+    prog.bindPipeline(&mpGraphics->device, ctx.cmd, kHash, dbgName, pipeDesc);
+    RIProgram::DescriptorBinding bindings[2] = {};
+    bindings[0].descriptor = *samplerDesc;
+    bindings[0].handle = DescriptorBindingID::Create("inputSampler");
+    bindings[1].descriptor = input;
+    bindings[1].handle = DescriptorBindingID::Create("sourceInput");
+    prog.bindDescriptors(&mpGraphics->device, ctx.cmd, ctx.frameIndex, bindings, 2);
+    ctx.cmd->vk_d3d12_setPushConstants(&mpGraphics->device, prog, 0, pcSize, pc);
+    ctx.cmd->draw(&mpGraphics->device, 3, 1, 0, 0);
+    ctx.cmd->vk_d3d12_endRendering(&mpGraphics->device);
+
+    RITextureBarrier toShader(&dest.texture, RI_RESOURCE_STATE_RENDER_TARGET,
+                              RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_NONE,
+                              RI_STAGE_FRAGMENT);
+    ctx.cmd->vk_d3d12_textureBarrier(toShader);
+  };
+
+  // ----- 1. Bright pass: full-res HDR -> quarter res, retail units.
+  // Retail (cPostEffect_ToneMapping::RenderBrightPass) sets the threshold to
+  // WhiteCut * 8 * BrightPass: relative to the white cut, not absolute.
+  {
+    BloomBrightPassPushConstants pc{};
+    pc.invSourceSize[0] = 1.0f / (float)ctx.width;
+    pc.invSourceSize[1] = 1.0f / (float)ctx.height;
+    pc.brightPass = mfWhiteCut * 8.0f * std::max(mScriptParams.mfBrightPass, 0.0f);
+    pc.retailScale = kRetailSceneBufferScale;
+    pass(mpToneMapType->m_brightPassProgram, "PostEffect_ToneMap.bloomBright",
+         m_bloomBright, ctx.inputSrv, &pc, sizeof(pc));
+  }
+
+  // ----- 2. Per level, as retail cPostEffect_ToneMapping::RenderBlur:
+  // level 0 blurs the bright pass; level L > 0 first bilinear-copies the
+  // previous level down into its own target. Then a vertical pass into the
+  // scratch and a horizontal pass back into the level. Kernel:
+  //   N = max(8, width * 8 / 1280), D = min(4N, width/1280 * BloomWidth / {4,8,16}[L])
+  //   w[0] = 1, off[0] = 0; i >= 1: a = 2i-1, b = 2i,
+  //   w[i] = e^(-a^2/D) + e^(-b^2/D), off[i] = a + e^(-b^2/D) / w[i]  (texels)
+  // (pairs of texels folded into one bilinear tap; the shader normalises).
+  const int sampleCount =
+      std::clamp((int)(ctx.width * 8u / 1280u), 8, kBloomBlurMaxSamples);
+  const float widthScale = (float)ctx.width / 1280.0f;
+  static const float kLevelDiv[kBloomLevels] = {4.0f, 8.0f, 16.0f};
+  for (int level = 0; level < kBloomLevels; ++level) {
+    PostEffectColorTarget &scratch = m_bloomScratch[level];
+    PostEffectColorTarget &dest = m_bloomLevels[level];
+    PostEffectColorTarget *source = &m_bloomBright;
+    if (level > 0) {
+      BloomBlurPushConstants copy{};
+      copy.direction[0] = 1.0f / (float)dest.width;
+      copy.sampleCount = 1.0f;
+      copy.weights[0] = 1.0f;
+      pass(mpToneMapType->m_blurProgram, "PostEffect_ToneMap.bloomDownsample", dest,
+           m_bloomLevels[level - 1].descriptor(), &copy, sizeof(copy));
+      source = &dest;
+    }
+
+    BloomBlurPushConstants blur{};
+    blur.sampleCount = (float)sampleCount;
+    const float D = std::max(
+        std::min(sampleCount * 4.0f,
+                 widthScale * std::max(mScriptParams.mfBloomWidth, 0.0f) / kLevelDiv[level]),
+        1e-3f);
+    blur.weights[0] = 1.0f;
+    blur.offsets[0] = 0.0f;
+    for (int i = 1; i < sampleCount; ++i) {
+      const float a = 2.0f * i - 1.0f, b = 2.0f * i;
+      const float e1 = std::exp(-a * a / D), e2 = std::exp(-b * b / D);
+      blur.weights[i] = e1 + e2;
+      blur.offsets[i] = e1 + e2 > 0.0f ? a + e2 / (e1 + e2) : a;
+    }
+
+    blur.direction[0] = 0.0f;
+    blur.direction[1] = 1.0f / (float)dest.height;
+    pass(mpToneMapType->m_blurProgram, "PostEffect_ToneMap.bloomBlurV", scratch,
+         source->descriptor(), &blur, sizeof(blur));
+    blur.direction[0] = 1.0f / (float)dest.width;
+    blur.direction[1] = 0.0f;
+    pass(mpToneMapType->m_blurProgram, "PostEffect_ToneMap.bloomBlurH", dest,
+         scratch.descriptor(), &blur, sizeof(blur));
+  }
+  return true;
+}
 
 void cPostEffect_ToneMap::SetToneMapping(float afExposure, float afKey,
                                          float afWhiteCut) {
@@ -153,9 +346,11 @@ cTexture *cPostEffect_ToneMap::GetGradingTexture(const tString &asFile) {
 }
 
 void cPostEffect_ToneMap::RenderEffect(const PostEffectRenderCtx &ctx) {
-  // Single fullscreen pass: sample the (bloom-composited) HDR pogo input,
-  // apply the HPL3 tone curve, sRGB, gamma and grading, write the pogo
-  // output. The composite handles the pogo toggle / barriers around this call.
+  // Bloom levels first (own targets), then one fullscreen pass: sample the
+  // HDR pogo input, add the bloom, apply the HPL3 tone curve, sRGB, gamma and
+  // grading, write the pogo output. The composite handles the pogo toggle /
+  // barriers around this call.
+  const bool bBloom = mbBloomActive && RenderBloom(ctx);
   RIRenderingAttachment color = {};
   color.view = ctx.outputView;
   color.loadOp = RI_ATTACHMENT_LOAD_OP_DONT_CARE;
@@ -201,7 +396,7 @@ void cPostEffect_ToneMap::RenderEffect(const PostEffectRenderCtx &ctx) {
   if (!pGrading) pGrading = pIdentity;
   if (!pTarget) pTarget = pIdentity;
   {
-    RIProgram::DescriptorBinding bindings[4] = {};
+    RIProgram::DescriptorBinding bindings[7] = {};
     bindings[0].descriptor = *samplerDesc;
     bindings[0].handle = DescriptorBindingID::Create("inputSampler");
     bindings[1].descriptor = ctx.inputSrv;
@@ -213,6 +408,14 @@ void cPostEffect_ToneMap::RenderEffect(const PostEffectRenderCtx &ctx) {
       bindings[3].descriptor = pTarget->descriptor();
       bindings[3].handle = DescriptorBindingID::Create("targetGradingLut");
       bindingCount = 4;
+    }
+    // Bloom levels; the scene stands in when bloom is off (not sampled).
+    for (int i = 0; i < kBloomLevels; ++i) {
+      static const char *kNames[kBloomLevels] = {"blurMap0", "blurMap1", "blurMap2"};
+      bindings[bindingCount].descriptor =
+          bBloom ? m_bloomLevels[i].descriptor() : ctx.inputSrv;
+      bindings[bindingCount].handle = DescriptorBindingID::Create(kNames[i]);
+      ++bindingCount;
     }
     mpToneMapType->m_program.bindDescriptors(&mpGraphics->device, ctx.cmd,
                                              ctx.frameIndex, bindings,
@@ -227,6 +430,22 @@ void cPostEffect_ToneMap::RenderEffect(const PostEffectRenderCtx &ctx) {
   pc.gradingBlend = bGrading ? mfGradingBlend : 0.0f;
   pc.useSRGB = mbSRGB ? 1.0f : 0.0f;
   pc.gammaCorrection = mScriptParams.mfGammaCorrection > 0.0f ? mScriptParams.mfGammaCorrection : 2.2f;
+  pc.bloomEnabled = bBloom ? 1.0f : 0.0f;
+  // Retail squares the tint colour (tint * cColor(r, g, b, 1)).
+  pc.bloomTint[0] = mScriptParams.mBloomTint.r * mScriptParams.mBloomTint.r;
+  pc.bloomTint[1] = mScriptParams.mBloomTint.g * mScriptParams.mBloomTint.g;
+  pc.bloomTint[2] = mScriptParams.mBloomTint.b * mScriptParams.mBloomTint.b;
+  pc.bloomTint[3] = mScriptParams.mBloomTint.a;
+  // Level weights from BloomWidth, as retail: narrow widths fade out the
+  // coarse levels; (1,1,1) at the default 128. BloomFalloff is unused.
+  auto sizeWeight = [&](float lo) {
+    const float t = std::clamp((mScriptParams.mfBloomWidth - lo) / lo, 0.0f, 1.0f);
+    return t * t;
+  };
+  pc.sizeWeight[0] = sizeWeight(4.0f);
+  pc.sizeWeight[1] = sizeWeight(8.0f);
+  pc.sizeWeight[2] = sizeWeight(16.0f);
+  pc.sizeWeight[3] = kRetailSceneBufferScale;
   ctx.cmd->vk_d3d12_setPushConstants(
       &mpGraphics->device, mpToneMapType->m_program, 0, sizeof(pc), &pc);
 

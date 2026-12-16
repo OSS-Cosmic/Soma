@@ -53,6 +53,19 @@ public float2 decalAtlasUVRaw(GpuDecal d, float3 localPosition)
                   1.0f - (cellY + localPosition.z + 0.5f) / float(sy));
 }
 
+// Material UV animation on the (saturated) atlas UV, as HPL3 applied the
+// material UV matrix to the decal mesh texcoords. Identity for static decals.
+public float2 decalApplyUvMatrix(GpuDecal d, float2 uv)
+{
+    return float2(dot(d.uvMatRow0, uv), dot(d.uvMatRow1, uv)) + d.uvMatOffset;
+}
+
+// Linear part only, for UV derivatives.
+public float2 decalApplyUvMatrixLinear(GpuDecal d, float2 duv)
+{
+    return float2(dot(d.uvMatRow0, duv), dot(d.uvMatRow1, duv));
+}
+
 // Detail weight at a positive view depth (meters); 0 without a detail map.
 public float decalDetailWeight(GpuDecal d, float viewDepth)
 {
@@ -164,7 +177,7 @@ public bool decalApplyToShading(uint decalList, float3 posW, float3 vertexNormal
         if (d.diffuseTexIndex == kInvalidTextureIndex ||
             !decalBoxHit(d, posW, vertexNormalW, lp))
             continue;
-        float2 uv = saturate(decalAtlasUVRaw(d, lp));
+        float2 uv = decalApplyUvMatrix(d, saturate(decalAtlasUVRaw(d, lp)));
         float lodBase = decalTexLodBase(d.invModelMat, d.subDivX, d.subDivY,
                                         surfaceFootprintW);
         float4 texel = sampleBindless2DCone(d.diffuseTexIndex, uv, lodBase);

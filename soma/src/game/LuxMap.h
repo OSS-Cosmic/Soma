@@ -145,6 +145,7 @@ public:
 	iLuxEntity *GetLatestEntity(){ return mpLatestAddedEntity;}
 	void ResetLatestEntity(){ mpLatestAddedEntity=NULL;}
 	bool EntityExists(iLuxEntity *apEntity);
+	bool EntityWasDestroyed() const { return mbEntityWasDestroyed; }
 	cLuxEntityIterator GetEntityIterator();
 	cLuxEnemyIterator GetEnemyIterator();
 
@@ -275,6 +276,7 @@ private:
 	tLuxEntityList mlstEntities;
 	tLuxEnemyList mlstEnemies;
 	tLuxEntityList mlstToBeDestroyedEntities;
+	bool mbEntityWasDestroyed = false;
 	iLuxEntity *mpLatestAddedEntity;
 	tLuxArea_StickyList mlstStickyAreas;
 

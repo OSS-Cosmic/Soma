@@ -1829,6 +1829,31 @@ namespace hpl {
 			return;
 		}
 		
+		// SOMA detail meshes store the instance's world bounding radius, not a
+		// scale: the uniform scale is that radius over the mesh's own radius
+		// (half-diagonal of its local bounds, as cBoundingVolume measures it).
+		const float fDetailRadius = GetAttributeFloat(apElement, "DetailRadius", 0.0f);
+		if(fDetailRadius > 0.0f)
+		{
+			cVector3f vMin(1e30f), vMax(-1e30f);
+			bool bHasBounds = false;
+			for(int i = 0; i < pMesh->GetSubMeshNum(); ++i)
+			{
+				cVertexBuffer* pVtxBuffer = pMesh->GetSubMesh(i)->GetVertexBuffer();
+				if(pVtxBuffer == NULL) continue;
+				cBoundingVolume bv = pVtxBuffer->CreateBoundingVolume();
+				vMin = cMath::Vector3Min(vMin, bv.GetMin());
+				vMax = cMath::Vector3Max(vMax, bv.GetMax());
+				bHasBounds = true;
+			}
+			const float fMeshRadius = bHasBounds ? (vMax - vMin).Length() * 0.5f : 0.0f;
+			if(fMeshRadius > 1e-6f)
+			{
+				const float fScale = fDetailRadius / fMeshRadius;
+				vScale = cVector3f(fScale);
+			}
+		}
+		
 		//////////////////////
 		//RENDER_DEBUG
 		/*cMeshEntity* pDebugMeshEntity = mpCurrentWorld->CreateMeshEntity(sName, pMesh);
@@ -2581,7 +2606,7 @@ namespace hpl {
 				continue;
 			}
 
-			pLight->AttachBillboard(pBB, pBB->GetColor());
+			pLight->AttachBillboard(pBB, pBB->GetColor(), pBB->GetBrightness());
 		}
 
 		//Set fast entity load
@@ -2703,6 +2728,10 @@ namespace hpl {
 		cResourceVarsObject userVars;
 		tinyxml2::XMLElement *pUserVarsElem = apElement->FirstChildElement("UserVariables");
 		if(pUserVarsElem) userVars.LoadVariables(pUserVarsElem);
+
+		//HPL3 per-instance skeleton pose: 7 floats per .ent bone (quat w x y z, local pos).
+		tinyxml2::XMLElement *pPoseElem = apElement->FirstChildElement("Pose");
+		if(pPoseElem && pPoseElem->GetText()) userVars.SetUserVariable(kEntityPoseVarName, pPoseElem->GetText());
 		
         //Create in world
 		bool bSkipNonStatic = (mlCurrentFlags & eWorldLoadFlag_NoDynamicGameEntities)!=0;

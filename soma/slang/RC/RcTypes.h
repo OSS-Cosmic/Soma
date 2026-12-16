@@ -30,7 +30,7 @@ SLANG_PUBLIC struct RcConstants {
     SLANG_PUBLIC float baseInterval;
     SLANG_PUBLIC uint tick;
     SLANG_PUBLIC float minEmitterRadius;
-    SLANG_PUBLIC uint reserved0;
+    SLANG_PUBLIC uint emissionEnabled; // 0: probe hits ignore emissive surfaces (HPL_RC_EMISSION=0)
     SLANG_PUBLIC float screenThickness;
     SLANG_PUBLIC float historyWeight;
     SLANG_PUBLIC uint baseSlots;   // cascade-0 slots, power of two
@@ -379,7 +379,9 @@ SLANG_PUBLIC inline RcReservoir rcReservoirClamp(RcReservoir r, float maxM)
 }
 
 // 8-bit identity of a light from its emitter size and reach: a different light
-// landing on the same index after the list changes is rejected.
+// landing on the same index after the list changes is rejected. Callers pass
+// the steady reach (SceneTypes bounceRadius), not the animated one, so a
+// flicker that moves the radius keeps its reservoir.
 SLANG_PUBLIC inline uint rcLightHash(uint type, float radius, float reach)
 {
     uint h = rcFloatBits(radius) * 0x9e3779b1u ^ rcFloatBits(reach) * 0x85ebca77u ^ (type + 1u) * 0xc2b2ae3du;

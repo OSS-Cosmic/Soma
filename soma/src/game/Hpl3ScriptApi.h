@@ -94,14 +94,22 @@ void RegisterSoundFunctions(asIScriptEngine *engine); // cSound_ globals + cSoun
 void RegisterVoiceFunctions(asIScriptEngine *engine); // voice + dialog handlers (Hpl3ScriptVoice.cpp)
 // cScript_SetGlobalArgString from engine code (dialog response selection).
 void SetGlobalFuncArgString(int i, const std::string &x);
+void SetGlobalFuncArgBool(int i, bool x);
+void SetGlobalFuncArgInt(int i, int x);
+void SetGlobalFuncArgFloat(int i, float x);
 void RegisterMapCallFunctions(asIScriptEngine *engine); // cLuxMap ScriptPrepare/SetArg/Execute (Hpl3ScriptMapCall.cpp)
 void RegisterWorldFxFunctions(asIScriptEngine *engine); // light/billboard/particle/effects globals (Hpl3ScriptWorldFx.cpp)
 // Last value a script passed to cScript_SetGlobalReturnBool/Float (Hpl3ScriptGame.cpp).
 bool GetGlobalReturnBool();
 float GetGlobalReturnFloat();
+int GetGlobalReturnInt();
+hpl::cVector3f GetGlobalReturnVector3f();
 // A new reference-counted script struct (TypeKind::RefStruct, refcount 1) to
 // return through a handle; NULL for unknown types (Hpl3ScriptRegister.cpp).
 void *NewScriptRefStruct(const char *asTypeName);
+// cLuxEntityMessageData (refcount 1) for OnRecieveMessage, and dropping that reference.
+void *NewEntityMessageData(int alX, const std::string &asX);
+void ReleaseEntityMessageData(void *apData);
 // "file:line function" of the script code calling the current binding ("" outside scripts).
 std::string ScriptCallerInfo();
 void RegisterMathExtraFunctions(asIScriptEngine *engine); // cMath_ functions hpl::cMath lacks (Hpl3ScriptMath.cpp) // cImGui extras, cLux_ ImGui globals (Hpl3ScriptImGui.cpp)

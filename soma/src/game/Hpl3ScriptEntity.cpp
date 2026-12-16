@@ -12,6 +12,7 @@
 #include "Hpl3ScriptApi_Structs.h"
 #include "impl/ScriptBind.h"
 #include "impl/ScriptMathTypes.h"
+#include "scriptarray.h"
 
 #include <map>
 #include <memory>
@@ -25,9 +26,13 @@
 #include "LuxEntityScript.h"
 #include "LuxArea.h"
 #include "LuxProp.h"
+#include "LuxProp_Script.h"
 #include "LuxMap.h"
 #include "LuxMapHandler.h"
 #include "LuxMapHelper.h"
+#include "LuxPlayer.h"
+#include "scene/World.h"
+#include "scene/SoundEntity.h"
 #include "physics/PhysicsWorld.h"
 #include "physics/PhysicsBody.h"
 #include "LuxScriptEffect.h"
@@ -71,7 +76,17 @@ const std::string &GetFileName(iLuxEntity *e) {
   if (iLuxProp *p = AsProp(e)) return p->GetFileName();
   return kEmpty;
 }
-int GetParentType(iLuxEntity *) { return -1; }
+// Parent (eParentType): Area_Sticky parents what it holds so PlayerState_Interact
+// can ask it to let go (_Global_BodyIsInteractedWith) and Prop_Grab can refuse
+// eParentType_StickyStuck.
+int GetParentType(iLuxEntity *e) { return Ent(e) ? e->GetParentType() : -1; }
+void SetupParent(iLuxEntity *e, int alType, hpl::script::tID aId, const std::string &asName) {
+  if (Ent(e)) e->SetupParent(alType, aId.IsValid() ? (int)aId.mlValue : -1, asName);
+}
+hpl::script::tID GetParentId(iLuxEntity *e) {
+  return Ent(e) && e->GetParentId() >= 0 ? hpl::script::tID((uint64_t)e->GetParentId()) : hpl::script::tID();
+}
+const std::string &GetParentName(iLuxEntity *e) { return Ent(e) ? e->GetParentName() : kEmpty; }
 
 void SetActive(iLuxEntity *e, bool b) { if (Ent(e)) e->SetActive(b); }
 bool IsActive(iLuxEntity *e) { return Ent(e) && e->IsActive(); }
@@ -93,7 +108,7 @@ iPhysicsBody *GetMainBody(iLuxEntity *e) {
   if (iLuxProp *p = AsProp(e)) return p->GetBodyNum() > 0 ? p->GetMainBody() : nullptr;
   return nullptr;
 }
-iPhysicsBody *GetBodyFromName(iLuxEntity *e, const std::string &n) {
+int GetBodyIndexFromName(iLuxEntity *e, const std::string &n) {
   int num = GetBodyNum(e);
   for (int i = 0; i < num; ++i) {
     iPhysicsBody *b = GetBody(e, i);
@@ -102,9 +117,13 @@ iPhysicsBody *GetBodyFromName(iLuxEntity *e, const std::string &n) {
     const tString &bn = b->GetName();
     if (bn == n || (bn.size() > n.size() && bn.compare(bn.size() - n.size(), n.size(), n) == 0 &&
                     bn[bn.size() - n.size() - 1] == '_'))
-      return b;
+      return i;
   }
-  return nullptr;
+  return -1;
+}
+iPhysicsBody *GetBodyFromName(iLuxEntity *e, const std::string &n) {
+  int i = GetBodyIndexFromName(e, n);
+  return i >= 0 ? GetBody(e, i) : nullptr;
 }
 iEntity3D *GetAttachEntity(iLuxEntity *e) { return Ent(e) ? e->GetAttachEntity() : nullptr; }
 
@@ -178,6 +197,13 @@ bool CanInteract(iLuxEntity *e, int alType, iPhysicsBody *apBody) {
 }
 bool OnInteract(iLuxEntity *e, int alType, iPhysicsBody *apBody, const cVector3f &avPos, const std::string &asData) {
   if (!Ent(e)) return false;
+  if (getenv("HPL_DEBUG_PLAYER")) {
+    cCamera *pCam = gpBase->mpPlayer ? gpBase->mpPlayer->GetCamera() : nullptr;
+    cVector3f vCam = pCam ? pCam->GetPosition() : cVector3f(0);
+    Log("[pdbg] OnInteract '%s' body '%s' focus %s cam %s dist %g bodypos %s\n", e->GetName().c_str(),
+        apBody ? apBody->GetName().c_str() : "", avPos.ToString().c_str(), vCam.ToString().c_str(),
+        cMath::Vector3Dist(avPos, vCam), apBody ? apBody->GetWorldPosition().ToString().c_str() : "");
+  }
   if (cLuxEntityScript *c = Comp(e)) {
     const bool bHadCallback = e->HasPlayerInteractCallback();
     e->RunInteractCallbackFunc();
@@ -244,6 +270,10 @@ const cVector3f &GetSize(iLuxEntity *e) {
   static const cVector3f kZero(0);
   return AsArea(e) ? AsArea(e)->GetSize() : kZero;
 }
+void AreaMoveLinearTo(iLuxEntity *e, const cVector3f &avGoal, float afAcc, float afMaxSpeed, float afSlowdownDist,
+                      bool abResetSpeed, const std::string &asCallback) {
+  if (iLuxArea *a = AsArea(e)) a->MoveLinearTo(avGoal, afAcc, afMaxSpeed, afSlowdownDist, abResetSpeed, asCallback);
+}
 bool CheckCharacterCollision(iLuxEntity *e, iCharacterBody *b, cLuxMap *) {
   iLuxArea *a = AsArea(e);
   if (!a || !b || !a->GetBody()) return false;
@@ -254,26 +284,47 @@ bool CheckCharacterCollision(iLuxEntity *e, iCharacterBody *b, cLuxMap *) {
 
 // ------------------------------------------------------------------ cLuxProp
 
-int PropPlayAnimation(iLuxEntity *e, const std::string &n, float fade, bool loop, bool, const std::string &cb, bool) {
+// abGlobalSpace (root motion in world space) is not supported; the animation plays in local space.
+int PropPlayAnimation(iLuxEntity *e, const std::string &n, float fade, bool loop, bool transition, const std::string &cb, bool) {
   iLuxProp *p = AsProp(e);
   if (!p || !p->GetMeshEntity()) return -1;
-  int idx = p->GetMeshEntity()->GetAnimationStateIndex(n);
-  if (idx < 0) return -1;
-  p->PlayAnimation(n, fade, loop, cb);
-  return idx;
+  if (p->GetMeshEntity()->GetAnimationStateIndex(n) < 0) return -1;
+  return p->PlayAnimation(n, fade, loop, transition, cb);
 }
+
+// cLuxAgent (scripted agents are cLuxProp_Script with a character body).
+cLuxProp_Script *AsAgent(iLuxEntity *e) { return dynamic_cast<cLuxProp_Script *>(AsProp(e)); }
+iCharacterBody *AgentGetCharBody(iLuxEntity *e) {
+  cLuxProp_Script *a = AsAgent(e);
+  iCharacterBody *b = a ? a->GetAgentCharBody() : nullptr;
+  return b ? b : static_cast<iCharacterBody *>(hpl::script::NullObject());
+}
+bool AgentGetStaticCollider(iLuxEntity *e) {
+  cLuxProp_Script *a = AsAgent(e);
+  return a ? a->GetStaticCollider() : true;
+}
+void AgentSetStaticCollider(iLuxEntity *e, bool x) {
+  if (cLuxProp_Script *a = AsAgent(e)) a->SetStaticCollider(x);
+}
+// Retail iLuxEntity::GetAnimationIsPlaying (0xb35b10): only the animation the
+// entity last started counts. Checking every state kept looping or fading
+// states "playing" forever, so e.g. the handheld terminal's leave state (which
+// waits for the hands animation) never ended and interaction stayed off.
 bool PropGetAnimationIsPlaying(iLuxEntity *e) {
   iLuxProp *p = AsProp(e);
   cMeshEntity *m = p ? p->GetMeshEntity() : nullptr;
   if (!m) return false;
-  for (int i = 0; i < m->GetAnimationStateNum(); ++i)
-    if (m->GetAnimationState(i)->IsActive() && !m->GetAnimationState(i)->IsOver()) return true;
-  return false;
+  const int idx = p->GetCurrentAnimIndex();
+  if (idx < 0 || idx >= m->GetAnimationStateNum()) return false;
+  return !m->GetAnimationState(idx)->IsOver();
 }
 void PropSetNormalizeAnimationWeights(iLuxEntity *, bool) {}
 void PropStopAllAnimations(iLuxEntity *e, float fade) {
   iLuxProp *p = AsProp(e);
-  if (p && p->GetMeshEntity()) p->GetMeshEntity()->Stop();
+  if (p && p->GetMeshEntity()) {
+    p->GetMeshEntity()->Stop();
+    p->ClearCurrentAnim(); // retail StopAllAnimations resets the current animation
+  }
 }
 void PropStopAnimationIdx(iLuxEntity *e, int idx, float fade) {
   iLuxProp *p = AsProp(e);
@@ -290,10 +341,12 @@ void PropSetEffectsActive(iLuxEntity *e, bool b, bool fade) { if (iLuxProp *p = 
 bool PropGetEffectsActive(iLuxEntity *e) { return AsProp(e) && AsProp(e)->GetEffectsActive(); }
 float PropGetEffectsOnTime(iLuxEntity *e) { return AsProp(e) ? AsProp(e)->GetEffectsOnTime() : 1.0f; }
 float PropGetEffectsOffTime(iLuxEntity *e) { return AsProp(e) ? AsProp(e)->GetEffectsOffTime() : 1.0f; }
-void PropSetEffectBaseColor(iLuxEntity *e, const cColor &c) {
-  if (cMeshEntity *m = PropGetMeshEntity(e)) m->SetIlluminationAmount(c.r);
+void PropSetEffectBaseColor(iLuxEntity *e, const cColor &c) { if (iLuxProp *p = AsProp(e)) p->SetEffectBaseColor(c); }
+void PropFadeEffectBaseColor(iLuxEntity *e, const cColor &c, float t) { if (iLuxProp *p = AsProp(e)) p->FadeEffectBaseColor(c, t); }
+const cColor &PropGetEffectBaseColor(iLuxEntity *e) {
+  static const cColor kWhite(1, 1);
+  return AsProp(e) ? AsProp(e)->GetEffectBaseColor() : kWhite;
 }
-void PropFadeEffectBaseColor(iLuxEntity *e, const cColor &c, float) { PropSetEffectBaseColor(e, c); }
 void PropSetIsDoor(iLuxEntity *, bool) {}
 void PropSetIsClosedDoor(iLuxEntity *, bool) {}
 iPhysicsJoint *PropGetJoint(iLuxEntity *e, int i) { return AsProp(e) ? AsProp(e)->GetJointAt(i) : nullptr; }
@@ -338,6 +391,8 @@ iLuxEntity *IdEntity(uint64_t alId) {
   const hpl::script::tID id(alId);
   cLuxMap *m = IdMap();
   if (!m || !id.IsValid()) return nullptr;
+  if (id.mlValue == (uint64_t)cLuxPlayerEntityProxy::kID)
+    return gpBase->mpPlayer ? gpBase->mpPlayer->GetEntityProxy() : nullptr;
   return m->GetEntityByID((int)id.mlValue);
 }
 iPhysicsBody *IdBody(uint64_t alId) {
@@ -524,6 +579,20 @@ void AttachToSocket(iLuxEntity *e, iLuxEntity *apParent, const std::string &asSo
     att.m_mtxOffset = cMath::MatrixMul(cMath::MatrixInverse(pBone->GetWorldMatrix()), static_cast<cMatrixf>(GetMatrix(e)));
   gmapAttachments[e->GetID()] = att;
 }
+// Retail global Entity_AttachToSocket(name, parent, socket, useRotation, snap).
+bool EntityAttachToSocketByName(const std::string &asName, const std::string &asParent, const std::string &asSocket,
+                                bool abUseRotation, bool abSnapToParent) {
+  cLuxMap *m = IdMap();
+  iLuxEntity *e = m ? m->GetEntityByName(asName) : nullptr;
+  iLuxEntity *pParent = m ? m->GetEntityByName(asParent) : nullptr;
+  if (!e || !pParent || !FindSocketBone(pParent, asSocket)) {
+    Error("Entity_AttachToSocket: could not attach '%s' to socket '%s' of '%s'\n", asName.c_str(), asSocket.c_str(),
+          asParent.c_str());
+    return false;
+  }
+  AttachToSocket(e, pParent, asSocket, abUseRotation, abSnapToParent, false);
+  return true;
+}
 void RemoveEntityAttachment(iLuxEntity *e) {
   if (Ent(e)) gmapAttachments.erase(e->GetID());
 }
@@ -551,6 +620,40 @@ hpl::script::tID BodyGetID(iPhysicsBody *b) {
   return IsNullObject(b) || !b ? hpl::script::tID() : hpl::script::tID((uint64_t)(uintptr_t)b);
 }
 void PropSetAllowMapTransfer(iLuxEntity *, bool) {} // single-map port: nothing transfers
+
+// HPL3 "frozen" is Newton's sleep state. Prop_Slide wakes the frozen bodies
+// resting in a drawer on first interact (GetBodiesInAABB + GetFrozen + Enable);
+// a body asleep in contact is not woken by the drawer starting to move.
+bool BodyGetFrozen(iPhysicsBody *b) { return !IsNullObject(b) && b && !b->GetEnabled(); }
+
+void WorldGetBodiesInAABB(asIScriptGeneric *g) {
+  auto *world = static_cast<iPhysicsWorld *>(g->GetObject());
+  const cVector3f &vMin = **static_cast<cVector3f **>(g->GetAddressOfArg(0));
+  const cVector3f &vMax = **static_cast<cVector3f **>(g->GetAddressOfArg(1));
+  auto *out = *static_cast<CScriptArray **>(g->GetAddressOfArg(2));
+  if (IsNullObject(world) || !world || !out) return;
+  cBoundingVolume bv;
+  bv.SetLocalMinMax(vMin, vMax);
+  std::vector<iPhysicsBody *> vBodies;
+  world->GetBodiesInBV(&bv, &vBodies);
+  for (iPhysicsBody *pBody : vBodies) out->InsertLast(&pBody);
+}
+// TEMP_DRAWER: trace forces the slide state applies.
+void TempBodyAddForce(iPhysicsBody *b, const cVector3f &f) {
+  if (IsNullObject(b) || !b) return;
+  static int n = 0;
+  if ((n++ % 20) == 0)
+    Log("TEMP_DRAWER AddForce '%s' force %s mass %g enabled %d vel %s joints %d pos %s\n", b->GetName().c_str(), f.ToString().c_str(), b->GetMass(), (int)b->GetEnabled(), b->GetLinearVelocity().ToString().c_str(), b->GetJointNum(), b->GetWorldPosition().ToString().c_str());
+  b->AddForce(f);
+}
+// [pdbg] trace throw impulses.
+void PDbgBodyAddImpulse(iPhysicsBody *b, const cVector3f &v) {
+  if (IsNullObject(b) || !b) return;
+  b->AddImpulse(v);
+  if (getenv("HPL_DEBUG_PLAYER"))
+    Log("[pdbg] AddImpulse '%s' impulse %s mass %g vel after %s\n", b->GetName().c_str(), v.ToString().c_str(), b->GetMass(),
+        b->GetLinearVelocity().ToString().c_str());
+}
 // ------------------------------------------------------------ swing door support
 
 // HPL2 spells it GetMassCentre (local space, as in HPL3).
@@ -642,6 +745,104 @@ asIScriptObject *EffectHandlerGetEffect(cLuxEffectHandler *, int id) {
   return e ? e->GetScriptInstance() : nullptr;
 }
 
+// ------------------------------------------------------------------ bodies / joints by name
+// Retail cGlobalScriptFuncs Body_* / Joint_*: names are the world names
+// ("<entity>_<body>"); a missing name is ignored, as maps break joints that
+// are not always there (e.g. 01_02 "<tentacle>_connection_joint").
+
+iPhysicsBody *BodyByName(const std::string &asName) {
+  cLuxMap *m = IdMap();
+  return m && m->GetPhysicsWorld() ? m->GetPhysicsWorld()->GetBody(asName) : nullptr;
+}
+iPhysicsJoint *JointByName(const std::string &asName) {
+  cLuxMap *m = IdMap();
+  return m && m->GetPhysicsWorld() ? m->GetPhysicsWorld()->GetJoint(asName) : nullptr;
+}
+cVector3f BodyToWorldDir(iPhysicsBody *b, const cVector3f &v, bool abLocal) {
+  return abLocal ? cMath::MatrixMul3x3(b->GetWorldMatrix(), v) : v;
+}
+void BodyAddForceByName(const std::string &n, const cVector3f &v, bool abLocal) {
+  if (iPhysicsBody *b = BodyByName(n)) b->AddForce(BodyToWorldDir(b, v, abLocal));
+}
+void BodyAddImpulseByName(const std::string &n, const cVector3f &v, bool abLocal) {
+  if (iPhysicsBody *b = BodyByName(n)) {
+    b->Enable();
+    b->AddImpulse(BodyToWorldDir(b, v, abLocal));
+  }
+}
+void BodySetCollidesByName(const std::string &n, bool abX) {
+  if (iPhysicsBody *b = BodyByName(n)) b->SetCollide(abX);
+}
+std::string BodyGetEntityName(const std::string &n) {
+  iPhysicsBody *b = BodyByName(n);
+  iLuxEntity *e = b ? static_cast<iLuxEntity *>(b->GetUserData()) : nullptr;
+  return e ? e->GetName() : std::string();
+}
+void JointBreakByName(const std::string &n) {
+  if (iPhysicsJoint *j = JointByName(n)) j->Break();
+}
+bool JointIsBrokenByName(const std::string &n) {
+  iPhysicsJoint *j = JointByName(n);
+  return j ? j->IsBroken() : false;
+}
+void JointSetBreakableByName(const std::string &n, bool abX) {
+  if (iPhysicsJoint *j = JointByName(n)) j->SetBreakable(abX);
+}
+float JointGetForceSizeByName(const std::string &n) {
+  iPhysicsJoint *j = JointByName(n);
+  return j ? j->GetForceSize() : 0.0f;
+}
+iLuxEntity *GetBodyEntity(iPhysicsBody *b) {
+  return IsNullObject(b) || !b ? nullptr : static_cast<iLuxEntity *>(b->GetUserData());
+}
+
+// Sound entities have no HPL2 id; as with bodies the script id is the address.
+hpl::script::tID SoundEntityGetID(cSoundEntity *s) {
+  return IsNullObject(s) || !s ? hpl::script::tID() : hpl::script::tID((uint64_t)(uintptr_t)s);
+}
+cSoundEntity *IdSoundEntity(uint64_t alId) {
+  const hpl::script::tID id(alId);
+  cLuxMap *m = IdMap();
+  if (!m || !id.IsValid() || !m->GetWorld()) return nullptr;
+  cSoundEntityIterator it = m->GetWorld()->GetSoundEntityIterator();
+  while (it.HasNext()) {
+    cSoundEntity *s = it.Next();
+    if ((uint64_t)(uintptr_t)s == id.mlValue) return s;
+  }
+  return nullptr;
+}
+// Billboards have no HPL2 id either. cLux_ID_Billboard must return a real null
+// for a gone billboard: Effect_Screen destroys whatever non-null it gets back.
+hpl::script::tID BillboardGetID(cBillboard *b) {
+  return IsNullObject(b) || !b ? hpl::script::tID() : hpl::script::tID((uint64_t)(uintptr_t)b);
+}
+cBillboard *IdBillboard(uint64_t alId) {
+  const hpl::script::tID id(alId);
+  cLuxMap *m = IdMap();
+  if (!m || !id.IsValid() || !m->GetWorld()) return nullptr;
+  cBillboardIterator it = m->GetWorld()->GetBillboardIterator();
+  while (it.HasNext()) {
+    cBillboard *b = it.Next();
+    if ((uint64_t)(uintptr_t)b == id.mlValue) return b;
+  }
+  return nullptr;
+}
+
+// Retail Entity_GetCollide: do the bodies of the two entities touch. "Player"
+// is the player's character body.
+bool EntityGetCollide(const std::string &a, const std::string &b) {
+  cLuxMap *m = IdMap();
+  if (!m) return false;
+  const std::string &sContainer = b == "Player" ? b : a;
+  const std::string &sEntity = b == "Player" ? a : b;
+  iLuxEntity *pEntity = m->GetEntityByName(sEntity);
+  if (!pEntity) return false;
+  iLuxCollideCallbackContainer *pContainer = nullptr;
+  if (sContainer == "Player") pContainer = gpBase->mpPlayer;
+  else pContainer = m->GetEntityByName(sContainer);
+  return pContainer && pContainer->CheckEntityCollision(pEntity, m);
+}
+
 // ------------------------------------------------------------------ viewport / post effects
 // SOMA effect scripts look up post effects the renderer here does not have
 // (ChromaticAberration, ImageTrail, ...). Hand out the inert object instead of
@@ -659,6 +860,43 @@ void CompositeAddPostEffect(cPostEffectComposite *c, iPostEffect *p, int prio) {
 
 const char *const kScriptEntityTypes[] = {"iLuxEntity", "cLuxArea", "cLuxProp", "cLuxCritter", "cLuxAgent"};
 
+// Retail iLuxEntity::CheckEntityCollision(iLuxEntity*): do the bodies of the two
+// entities touch, in the current map. The engine's version also takes the map,
+// so the generated binding never matched (Area_DoorwayTrigger saw no player).
+bool EntityCheckEntityCollision(iLuxEntity *e, iLuxEntity *other) {
+  cLuxMap *m = IdMap();
+  if (!m || IsNullObject(e) || !e || IsNullObject(other) || !other) return false;
+  return e->CheckEntityCollision(other, m);
+}
+
+// Retail iLuxEntity::CheckShapeCollision: does the shape at a_mtx touch any of
+// the entity's bodies.
+bool EntityCheckShapeCollision(iLuxEntity *e, iCollideShape *apShape, const ScriptMatrix &a_mtx, cLuxMap *apMap) {
+  if (IsNullObject(e) || !e || !apShape) return false;
+  cLuxMap *m = apMap ? apMap : IdMap();
+  if (!m) return false;
+  iPhysicsWorld *pWorld = m->GetPhysicsWorld();
+  const cMatrixf mtx = a_mtx;
+  cCollideData collideData;
+  collideData.SetMaxSize(1);
+  for (int i = 0; i < e->GetBodyNum(); ++i) {
+    iPhysicsBody *pBody = e->GetBody(i);
+    if (!pBody || !pBody->GetShape()) continue;
+    if (pWorld->CheckShapeCollision(apShape, mtx, pBody->GetShape(), pBody->GetLocalMatrix(), collideData, 1, false))
+      return true;
+  }
+  return false;
+}
+
+iCollideShape *WorldCreateSphereShape(iPhysicsWorld *w, const cVector3f &avRadii, const ScriptMatrix &a_mtx) {
+  cMatrixf mtx = a_mtx;
+  return w ? w->CreateSphereShape(avRadii, &mtx) : nullptr;
+}
+iCollideShape *WorldCreateCylinderShape(iPhysicsWorld *w, float afRadius, float afHeight, const ScriptMatrix &a_mtx) {
+  cMatrixf mtx = a_mtx;
+  return w ? w->CreateCylinderShape(afRadius, afHeight, &mtx) : nullptr;
+}
+
 struct M {
   const char *decl;
   asGENFUNC_t func;
@@ -673,11 +911,15 @@ const M kEntityMethods[] = {
     {"const tString& GetFileName()", G(GetFileName), false},
     {"void AppendAnimation(const tString&in asName, bool abLoop)", G(AppendAnimation), false},
     {"int GetParentType()", G(GetParentType), false},
+    {"void SetupParent(int alTypeId, tID alId, const tString &in asName)", G(SetupParent), false},
+    {"tID GetParentId()", G(GetParentId), false},
+    {"const tString& GetParentName()", G(GetParentName), false},
     {"void SetActive(bool abX)", G(SetActive), false},
     {"bool IsActive()", G(IsActive), false},
     {"int GetBodyNum()", G(GetBodyNum), false},
     {"iPhysicsBody@ GetBody(int alIdx)", G(GetBody), false},
     {"iPhysicsBody@ GetMainBody()", G(GetMainBody), false},
+    {"int GetBodyIndexFromName(const tString&in asName)", G(GetBodyIndexFromName), false},
     {"iPhysicsBody@ GetBodyFromName(const tString&in asName)", G(GetBodyFromName), false},
     {"iEntity3D@ GetAttachEntity()", G(GetAttachEntity), false},
     {"cMatrixf GetMatrix()", G(GetMatrix), false},
@@ -731,6 +973,7 @@ const M kEntityMethods[] = {
     {"void SetupCheckCollision(bool abCheckIfCenterInSide, bool abCheckDynamic, bool abCheckStatic, bool abCheckCharacters)", G(SetupCheckCollision), true},
     {"const cVector3f& GetSize()", G(GetSize), true},
     {"bool CheckCharacterCollision(iCharacterBody @apBody, cLuxMap @apMap)", G(CheckCharacterCollision), true},
+    {"void MoveLinearTo(const cVector3f&in avGoal, float afAcc, float afMaxSpeed, float afSlowdownDist, bool abResetSpeed, const tString&in asCallback=\"\")", G(AreaMoveLinearTo), true},
 };
 const M kPropMethods[] = {
     {"int PlayAnimation(const tString&in asName, float afFadeTime=0.3f, bool abLoop=false, bool abPlayTransition=true, const tString&in asCallback=\"\", bool abGlobalSpace=false)", G(PropPlayAnimation), false},
@@ -742,6 +985,7 @@ const M kPropMethods[] = {
     {"cMeshEntity@ GetMeshEntity()", G(PropGetMeshEntity), false},
     {"void SetEffectBaseColor(const cColor&in aColor)", G(PropSetEffectBaseColor), false},
     {"void FadeEffectBaseColor(const cColor &in aDestColor, float afTime)", G(PropFadeEffectBaseColor), false},
+    {"const cColor& GetEffectBaseColor()", G(PropGetEffectBaseColor), false},
     {"void SetEffectsActive(bool abActive, bool abFadeAndPlaySounds)", G(PropSetEffectsActive), false},
     {"bool GetEffectsActive()", G(PropGetEffectsActive), false},
     {"float GetEffectsOnTime()", G(PropGetEffectsOnTime), false},
@@ -761,10 +1005,31 @@ const M kPropMethods[] = {
 
 void RegisterEntityFunctions(asIScriptEngine *) {
   hpl::script::RegFunc("iLuxEntity@ cLux_ID_Entity(tID a_idEntity)", &hpl::script::Gen<&IdEntity>);
+  hpl::script::RegFunc("bool Entity_AttachToSocket(const tString &in asName, const tString &in asParentName, "
+                       "const tString &in asParentSocketName, bool abUseRotation, bool abSnapToParent=true)",
+                       &hpl::script::Gen<&EntityAttachToSocketByName>);
   hpl::script::RegFunc("iPhysicsBody@ cLux_ID_Body(tID a_idBody)", &hpl::script::Gen<&IdBody>);
   hpl::script::RegMethod("iPhysicsBody", "tID GetID()", &hpl::script::GenObj<&BodyGetID>);
   hpl::script::RegFunc("iPhysicsJoint@ cLux_ID_Joint(tID a_idJoint)", &hpl::script::Gen<&IdJoint>);
+  hpl::script::RegFunc("iLuxEntity@ cLux_GetBodyEntity(iPhysicsBody@ apBody)", &hpl::script::Gen<&GetBodyEntity>);
+  hpl::script::RegFunc("cSoundEntity@ cLux_ID_SoundEntity(tID a_idSoundEntity)", &hpl::script::Gen<&IdSoundEntity>);
+  hpl::script::RegMethod("cSoundEntity", "tID GetID()", &hpl::script::GenObj<&SoundEntityGetID>);
+  hpl::script::RegFunc("cBillboard@ cLux_ID_Billboard(tID aID)", &hpl::script::Gen<&IdBillboard>);
+  hpl::script::RegMethod("cBillboard", "tID GetID()", &hpl::script::GenObj<&BillboardGetID>);
+  hpl::script::RegFunc("void Body_AddForce(const tString &in asBodyName, const cVector3f &in avForce, bool abLocalSpace)", &hpl::script::Gen<&BodyAddForceByName>);
+  hpl::script::RegFunc("void Body_AddImpulse(const tString &in asBodyName, const cVector3f &in avImpulse, bool abLocalSpace)", &hpl::script::Gen<&BodyAddImpulseByName>);
+  hpl::script::RegFunc("void Body_SetCollides(const tString &in asBodyName, bool abCollides)", &hpl::script::Gen<&BodySetCollidesByName>);
+  hpl::script::RegFunc("tString Body_GetEntityName(const tString &in asBodyName)", &hpl::script::Gen<&BodyGetEntityName>);
+  hpl::script::RegFunc("void Joint_Break(const tString &in asJointName)", &hpl::script::Gen<&JointBreakByName>);
+  hpl::script::RegFunc("bool Joint_IsBroken(const tString &in asJointName)", &hpl::script::Gen<&JointIsBrokenByName>);
+  hpl::script::RegFunc("void Joint_SetBreakable(const tString &in asJointName, bool abBreakable)", &hpl::script::Gen<&JointSetBreakableByName>);
+  hpl::script::RegFunc("float Joint_GetForceSize(const tString &in asJointName)", &hpl::script::Gen<&JointGetForceSizeByName>);
+  hpl::script::RegFunc("bool Entity_GetCollide(const tString&in asEntityA, const tString&in asEntityB)", &hpl::script::Gen<&EntityGetCollide>);
   hpl::script::RegMethod("iPhysicsBody", "cVector3f GetMassCenter() const", &hpl::script::GenObj<&BodyGetMassCenter>);
+  hpl::script::RegMethod("iPhysicsBody", "bool GetFrozen()", &hpl::script::GenObj<&BodyGetFrozen>);
+  hpl::script::RegMethod("iPhysicsBody", "void AddForce(const cVector3f &in avForce)", &hpl::script::GenObj<&TempBodyAddForce>); // TEMP_DRAWER
+  hpl::script::RegMethod("iPhysicsBody", "void AddImpulse(const cVector3f &in avImpulse)", &hpl::script::GenObj<&PDbgBodyAddImpulse>); // [pdbg]
+  hpl::script::RegMethod("iPhysicsWorld", "void GetBodiesInAABB(const cVector3f&in avMin, const cVector3f&in avMax, array<iPhysicsBody@> &inout apBodyVec)", &WorldGetBodiesInAABB);
   hpl::script::RegMethod("cLuxProp", "cEntityBodyExtraData@ GetBodyExtraData(int alIdx)", &PropGetBodyExtraDataGeneric);
   hpl::script::RegMethod("iPhysicsBody", "cEntity3DIterator@ GetChildIterator()", &hpl::script::GenObj<&EntityGetChildIterator<iPhysicsBody>>);
   hpl::script::RegMethod("iEntity3D", "cEntity3DIterator@ GetChildIterator()", &hpl::script::GenObj<&EntityGetChildIterator<iEntity3D>>);
@@ -845,9 +1110,21 @@ void RegisterEntityFunctions(asIScriptEngine *) {
     hpl::script::RegMethod(type, "void ForceGuiCacheUpdate()", &hpl::script::GenObj<&PropForceGuiCacheUpdate>);
     hpl::script::RegMethod(type, "void SetGuiCacheAtScreenSize(float afX)", &hpl::script::GenObj<&PropSetGuiCacheAtScreenSize>);
   }
+  hpl::script::RegMethod("cLuxAgent", "iCharacterBody@ GetCharBody()", &hpl::script::GenObj<&AgentGetCharBody>);
+  hpl::script::RegMethod("cLuxAgent", "bool GetStaticCollider()", &hpl::script::GenObj<&AgentGetStaticCollider>);
+  hpl::script::RegMethod("cLuxAgent", "void SetStaticCollider(bool abX)", &hpl::script::GenObj<&AgentSetStaticCollider>);
   // iLuxEntity handles to props (e.g. the player hands) use the prop animation methods.
   for (const char *type : {"iLuxEntity", "cLuxProp", "cLuxCritter", "cLuxAgent"})
     for (const M &m : kPropMethods) hpl::script::RegMethod(type, m.decl, m.func);
+  for (const char *type : kScriptEntityTypes) {
+    hpl::script::RegMethod(type, "bool CheckEntityCollision(iLuxEntity@ apEntity)", &hpl::script::GenObj<&EntityCheckEntityCollision>);
+    hpl::script::RegMethod(type, "bool CheckShapeCollision(iCollideShape @apShape, const cMatrixf &in a_mtxTransform, cLuxMap @apMap)",
+                           &hpl::script::GenObj<&EntityCheckShapeCollision>);
+  }
+  hpl::script::RegMethod("iPhysicsWorld", "iCollideShape@ CreateSphereShape(const cVector3f &in avRadii, cMatrixf&in a_mtxOffsetMtx)",
+                         &hpl::script::GenObj<&WorldCreateSphereShape>);
+  hpl::script::RegMethod("iPhysicsWorld", "iCollideShape@ CreateCylinderShape(float afRadius, float afHeight, cMatrixf&in a_mtxOffsetMtx)",
+                         &hpl::script::GenObj<&WorldCreateCylinderShape>);
   for (const char *type : kScriptEntityTypes) {
     const bool isArea = std::string(type) == "cLuxArea";
     for (const M &m : kEntityMethods) {

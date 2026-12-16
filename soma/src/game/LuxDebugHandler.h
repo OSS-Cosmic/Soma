@@ -151,6 +151,8 @@ private:
 	kGuiCallbackDeclarationEnd(ChangeIndirectLighting);
 	bool ChangeRcSoftwareRays(iWidget* apWidget, const cGuiMessageData& aData);
 	kGuiCallbackDeclarationEnd(ChangeRcSoftwareRays);
+	bool ChangeTranslucentDebug(iWidget* apWidget, const cGuiMessageData& aData);
+	kGuiCallbackDeclarationEnd(ChangeTranslucentDebug);
 
 	void SyncIndirectLightingCombo();
 
@@ -175,6 +177,7 @@ private:
 	cWidgetComboBox *mpCBIndirectLighting;
 	int mlLastSeenIndirectLighting;
 	cWidgetCheckBox *mpCBRcSoftwareRays;
+	cWidgetCheckBox *mpCBTranslucentDebug[3];
 	
 	tWidgetList mlstScriptOutputWidgets;
 

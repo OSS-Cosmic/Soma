@@ -271,6 +271,18 @@ void cWorld::Update(float afTimeStep) {
   START_TIMING(SoundEntities);
   UpdateSoundEntities(afTimeStep);
   STOP_TIMING(SoundEntities);
+
+  // Decal materials never enter the render list, so tick their UV animation
+  // here, once per render frame as cRenderList2::AddObject does for meshes
+  // (a material shared with a mesh is then not advanced twice).
+  for (uint32_t lIdx : mvAnimatedDecals) {
+    cMaterial *pMat =
+        lIdx < mvDecals.size() && mvDecals[lIdx] ? mvDecals[lIdx]->GetMaterial() : nullptr;
+    if (pMat && pMat->GetRenderFrameCount() != iRenderer::GetRenderFrameCount()) {
+      pMat->SetRenderFrameCount(iRenderer::GetRenderFrameCount());
+      pMat->UpdateBeforeRendering(afTimeStep);
+    }
+  }
 }
 
 //-----------------------------------------------------------------------
@@ -381,6 +393,27 @@ void cWorld::Compile(bool abCalcPhysicsWorldSize) {
 
 //-----------------------------------------------------------------------
 
+// Retail bakes decal meshes once against the editor-time scene; the GPU
+// projection here would put a world-fixed decal on anything inside its box.
+// Skinned meshes (cables, tentacles, characters) and meshes on movable physics
+// bodies do not receive decals.
+static bool IsMovableDecalReceiver(iRenderable *apObj) {
+  if (apObj->GetRenderType() != eRenderableType_SubMesh)
+    return false;
+  cMeshEntity *pMesh = static_cast<cSubMeshEntity *>(apObj)->GetMeshEntity();
+  if (pMesh == nullptr)
+    return false;
+  if (pMesh->GetMesh() && pMesh->GetMesh()->GetSkeleton())
+    return true;
+  for (iEntity3D *pParent = pMesh->GetEntityParent(); pParent;
+       pParent = pParent->GetEntityParent()) {
+    iPhysicsBody *pBody = dynamic_cast<iPhysicsBody *>(pParent);
+    if (pBody && pBody->GetMass() > 0)
+      return true;
+  }
+  return false;
+}
+
 void cWorld::CompileDecals() {
   // An explicit compile consumes any queued association rebuild. This avoids
   // PrepareFrame repeating the same load-time rebuild when Compile() called it.
@@ -443,16 +476,19 @@ void cWorld::CompileDecals() {
       mvDecals[i] = lvOrder[i].second;
   }
 
-  // NOTE: the OOB decal box is world-fixed at this position, so a decal on an
-  // object that later MOVES won't follow it (the old baked mesh did) — fine
-  // for static-placed set-dressing.
+  // NOTE: the OOB decal box is world-fixed at this position, so receivers that
+  // can move or deform (skinned meshes, meshes on dynamic bodies) are excluded
+  // from the dynamic set (IsMovableDecalReceiver).
   mvDecalObjectIndices.clear();
   if (mvDecals.empty() == false) {
-    auto associateSet = [&](cRenderableSet &aSet, int alCategoryBits) {
+    auto associateSet = [&](cRenderableSet &aSet, int alCategoryBits,
+                            bool abSkipMovable) {
       for (iRenderable *pObj : aSet.GetObjects()) {
         cBoundingVolume *pObjBV = pObj->GetBoundingVolume();
         if (pObjBV == NULL)
           continue;
+        if (abSkipMovable && IsMovableDecalReceiver(pObj))
+          continue; // decal list already cleared above
 
         const int lOffset = (int)mvDecalObjectIndices.size();
         int lCount = 0;
@@ -478,9 +514,9 @@ void cWorld::CompileDecals() {
     };
 
     associateSet(mvRenderableSets[eWorldContainerType_Static],
-                 eDecalReceiver_Static);
+                 eDecalReceiver_Static, false);
     associateSet(mvRenderableSets[eWorldContainerType_Dynamic],
-                 eDecalReceiver_Entity | eDecalReceiver_Primitive);
+                 eDecalReceiver_Entity | eDecalReceiver_Primitive, true);
   }
 
   // CompileDecals only builds the CPU-side decal association (Morton order above
@@ -495,6 +531,14 @@ void cWorld::CompileDecals() {
 // bindless diffuse slot is resolved inline (cTextureManager-assigned, lifetime
 // stable) and baked in; decals are static, so this runs once per bake, not per
 // frame.
+// The material UV matrix's 2D affine part (row-major cMatrixf: translation in
+// column 3), as the decal shader applies it to the atlas UV.
+static void SetDecalUvMatrix(GpuDecal &d, const cMatrixf &m) {
+  d.uvMatRow0 = float2{m.m[0][0], m.m[0][1]};
+  d.uvMatRow1 = float2{m.m[1][0], m.m[1][1]};
+  d.uvMatOffset = float2{m.m[0][3], m.m[1][3]};
+}
+
 static GpuDecal BuildDecal(cDecal *pDecal) {
   cMaterial *pMat = pDecal ? pDecal->GetMaterial() : nullptr;
 
@@ -540,14 +584,19 @@ static GpuDecal BuildDecal(cDecal *pDecal) {
   }
   d.receiverMask = (uint32_t)(pDecal ? pDecal->GetReceiverMask() : 0);
   d.blendMode = pMat ? (uint32_t)pMat->GetBlendMode() : 0u;
+  // SOMA also projects solid materials as decals (textures/decals/oil/*:
+  // black diffuse with normal and spec maps). Those carry no blend mode
+  // (None), which the decal blend treats as "leave the surface alone". HPL3
+  // writes them like a surface: diffuse, normal and spec weighted by the
+  // diffuse alpha, which is the Alpha decal path here.
+  if (pMat && pMat->GetBlendMode() == eMaterialBlendMode_None &&
+      !std::get_if<MaterialDecal>(&pMat->Data()))
+    d.blendMode = (uint32_t)eMaterialBlendMode_Alpha;
   // Atlas grid: the material's UVSubDivs, as HPL3 baked it (the map's SubDiv
   // is often a stale "1 1"); the decal's own SubDiv only without one.
   cVector2l sd = pDecal ? pDecal->GetSubDiv() : cVector2l(1, 1);
-  if (const MaterialDecal *decalData =
-          pMat ? std::get_if<MaterialDecal>(&pMat->Data()) : nullptr) {
-    if (decalData->m_uvSubDivX > 0 && decalData->m_uvSubDivY > 0)
-      sd = cVector2l(decalData->m_uvSubDivX, decalData->m_uvSubDivY);
-  }
+  if (pMat && pMat->GetUvSubDivs().x > 0 && pMat->GetUvSubDivs().y > 0)
+    sd = pMat->GetUvSubDivs();
   sd.x = std::max(sd.x, 1);
   sd.y = std::max(sd.y, 1);
   d.subDivX = (uint32_t)sd.x;
@@ -555,6 +604,7 @@ static GpuDecal BuildDecal(cDecal *pDecal) {
   const int cellCount = sd.x * sd.y;
   const int cell = pDecal ? pDecal->GetCurrentSubDiv() : 0;
   d.subDivIndex = (uint32_t)std::clamp(cell, 0, cellCount - 1);
+  SetDecalUvMatrix(d, pMat ? pMat->GetUvMatrix() : cMatrixf::Identity);
   return d;
 }
 
@@ -599,8 +649,14 @@ static uint32_t PinnedBindlessSlot(Image *img) {
 // Point/spot lights shade with the retail SOMA (HPL3) model (deferred_light_frag,
 // ILight.slang pointLightAtten): pow(1 - d/radius, falloff) * intensity / radius,
 // where radius = GetRadius() (the retail radius; iLight::Resolved) and
-// intensity / radius acts as Brightness. The colour is used as authored, like
-// retail's light instance data (no sRGB decode).
+// intensity / radius acts as Brightness. The colour is squared, as retail's
+// cRendererDeferred::GetLightInstanceData does (rgb = DiffuseColor.rgb^2 *
+// Brightness; alpha stays raw as the specular amount): RetailLightColor.
+static float RetailLightColor(float v) {
+  v = std::max(v, 0.0f);
+  return v * v;
+}
+
 template <class T> static void ApplyLightMask(iLight *pLight, T &aOut) {
   const cVector3f vMaskCenter = pLight->HasMask() ? pLight->GetMaskCenter() : cVector3f(0.0f);
   const cVector3f vMaskHalf = pLight->HasMask() ? pLight->GetMaskSize() * 0.5f : cVector3f(0.0f);
@@ -610,7 +666,25 @@ template <class T> static void ApplyLightMask(iLight *pLight, T &aOut) {
 
 template <class T> static void ApplyRetailLight(iLight *pLight, T &aOut) {
   aOut.falloff = 2.0f * pLight->GetFalloffPow();
+  // GoboType="Specular" lights are highlight-only in retail; the PBR
+  // renderers don't model that, so skip them (grid skips radius <= 0).
+  if (pLight->GetGoboType() == eLightGoboType_Specular)
+    aOut.radius = 0.0f;
   ApplyLightMask(pLight, aOut);
+}
+
+// Bounce values: the light's recent peak (iLight::GetSteadyLight), so the
+// radiance-cascade indirect lighting stays steady while the direct light
+// flickers. `toLinear` matches the type's colour convention.
+template <class T, class ColorFn> static void ApplyBounceLight(iLight *pLight, T &aOut, ColorFn &&toLinear) {
+  cColor c;
+  float fIntensity = 0.0f, fReach = 0.0f;
+  const bool bLit = pLight->GetSteadyLight(c, fIntensity, fReach);
+  aOut.bounceColor = {std::max(toLinear(c.r), 0.0f), std::max(toLinear(c.g), 0.0f),
+                      std::max(toLinear(c.b), 0.0f)};
+  aOut.bounceIntensity = fIntensity;
+  // Hidden and highlight-only lights bounce nothing (as radius 0 below).
+  aOut.bounceRadius = bLit && pLight->GetGoboType() != eLightGoboType_Specular ? fReach : 0.0f;
 }
 
 // Build one GPU light struct from a world light. All lights of a type get a
@@ -625,9 +699,9 @@ static PointLight BuildPointLight(iLight *pLight) {
   pl.position[1] = pos.y;
   pl.position[2] = pos.z;
   const cColor c = pLight->GetDiffuseColor();
-  pl.color[0] = std::max(c.r, 0.0f); // authored, no sRGB decode (retail)
-  pl.color[1] = std::max(c.g, 0.0f);
-  pl.color[2] = std::max(c.b, 0.0f);
+  pl.color[0] = RetailLightColor(c.r);
+  pl.color[1] = RetailLightColor(c.g);
+  pl.color[2] = RetailLightColor(c.b);
   pl.intensity = pLight->GetIntensity();
   pl.radius = pLight->GetRadius();
   pl.sourceRadius = pLight->GetSourceRadius();
@@ -647,6 +721,7 @@ static PointLight BuildPointLight(iLight *pLight) {
   ApplyRetailLight(pLight, pl);
   if (!pLight->IsVisible())
     pl.radius = 0.0f; // grid skips radius <= 0
+  ApplyBounceLight(pLight, pl, RetailLightColor);
   return pl;
 }
 
@@ -673,9 +748,9 @@ static SpotLight BuildSpotLight(iLight *pLight) {
   }
   sl.cosOuterAngle = std::cos(pSpot->GetFOV() * 0.5f);
   const cColor c = pSpot->GetDiffuseColor();
-  sl.color[0] = std::max(c.r, 0.0f); // authored, no sRGB decode (retail)
-  sl.color[1] = std::max(c.g, 0.0f);
-  sl.color[2] = std::max(c.b, 0.0f);
+  sl.color[0] = RetailLightColor(c.r);
+  sl.color[1] = RetailLightColor(c.g);
+  sl.color[2] = RetailLightColor(c.b);
   sl.intensity = pSpot->GetIntensity();
   sl.radius = pSpot->GetRadius();
   sl.sourceRadius = pSpot->GetSourceRadius();
@@ -690,6 +765,7 @@ static SpotLight BuildSpotLight(iLight *pLight) {
   ApplyRetailLight(pSpot, sl);
   if (!pSpot->IsVisible())
     sl.radius = 0.0f;
+  ApplyBounceLight(pSpot, sl, RetailLightColor);
   return sl;
 }
 
@@ -728,6 +804,7 @@ static RectLight BuildRectLight(iLight *pLight) {
   al.normal[2] = world.m[2][0];
   if (!pArea->IsVisible())
     al.radius = 0.0f;
+  ApplyBounceLight(pArea, al, [](float v) { return sRGBToLinear(v); });
   return al;
 }
 
@@ -973,12 +1050,15 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
     // hold a pin on each diffuse Image so its baked bindless slot stays valid for
     // the buffer's lifetime, independent of the decal objects.
     std::vector<GpuDecal> decals(mvDecals.size());
+    mvAnimatedDecals.clear();
     mvDecalImagePins.clear();
     mvDecalImagePins.reserve(mvDecals.size());
     for (size_t i = 0; i < mvDecals.size(); ++i) {
       cDecal *pDecal = mvDecals[i];
       decals[i] = BuildDecal(pDecal);
       cMaterial *pMat = pDecal ? pDecal->GetMaterial() : nullptr;
+      if (pMat && pMat->HasUvAnimation())
+        mvAnimatedDecals.push_back((uint32_t)i);
       Image *img = pMat ? pMat->GetImage(eMaterialTexture_Diffuse) : nullptr;
       if (img)
         mvDecalImagePins.push_back(PinResource(img));
@@ -1030,6 +1110,38 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
     }
   }
 
+  // Animated decal materials (scrolling oil trickles): rewrite only the UV
+  // matrix of those decals, ticked in Update. The three float2 fields are
+  // contiguous at the end of GpuDecal, so one small copy per decal.
+  if (mpDecalBuffer && !mvAnimatedDecals.empty()) {
+    constexpr size_t kUvOffset = offsetof(GpuDecal, uvMatRow0);
+    constexpr size_t kUvBytes = sizeof(float2) * 3;
+    static_assert(offsetof(GpuDecal, uvMatOffset) + sizeof(float2) ==
+                      kUvOffset + kUvBytes,
+                  "GpuDecal uv fields must stay contiguous");
+    for (uint32_t lIdx : mvAnimatedDecals) {
+      if (lIdx >= mvDecals.size() || mvDecals[lIdx] == nullptr)
+        continue;
+      cMaterial *pMat = mvDecals[lIdx]->GetMaterial();
+      if (pMat == nullptr)
+        continue;
+      GpuDecal d{};
+      SetDecalUvMatrix(d, pMat->GetUvMatrix());
+      RIResourceBufferTransaction trans = {};
+      trans.target = *mpDecalBuffer.Get();
+      trans.size = kUvBytes;
+      trans.offset = lIdx * sizeof(GpuDecal) + kUvOffset;
+      trans.currentState = RI_RESOURCE_STATE_SHADER_RESOURCE;
+      trans.currentStages = RI_STAGE_COMPUTE | RI_STAGE_FRAGMENT;
+      trans.postState = RI_RESOURCE_STATE_SHADER_RESOURCE;
+      trans.postStages = RI_STAGE_COMPUTE | RI_STAGE_FRAGMENT;
+      RI_ResourceBeginCopyBuffer(&mpGraphics->device, &mpGraphics->uploader, &trans);
+      std::memcpy(trans.mapped.data, reinterpret_cast<const uint8_t *>(&d) + kUvOffset,
+                  kUvBytes);
+      RI_ResourceEndCopyBuffer(&mpGraphics->device, &mpGraphics->uploader, &trans);
+    }
+  }
+
   // No descriptor binding here. The light/fog buffers ride the dedicated
   // per-world set kWorldSet, bound by each consuming pass via
   // RIProgram::bindDescriptors (cached) — see appendWorldLightFog in
@@ -1073,6 +1185,10 @@ uint32_t cWorld::SubmitRenderableObject(iRenderable *pObject,
   d.colorMul = pObject->GetColorMul();
   d.illumColor = pObject->GetIllumColor();
   d.renderFlags = pObject->GetRenderFlags();
+  static_assert(kObjectFlagEmissionIsLight == eRenderableFlag_EmissionIsLight,
+                "shader flag mirrors GraphicsTypes.h");
+  static_assert(kObjectFlagGiIgnoreIllumBrightness == eRenderableFlag_GiIgnoreIllumBrightness,
+                "shader flag mirrors GraphicsTypes.h");
   // Precomputed receiver list (cWorld::CompileDecals): (offset<<8)|count into
   // gObjectDecalIndices. Receivers without associated decals have count 0.
   {
@@ -1783,6 +1899,12 @@ cBillboard *cWorld::CreateBillboard(const tString &asName,
 //-----------------------------------------------------------------------
 
 void cWorld::DestroyBillboard(cBillboard *apObject) {
+  if (!apObject) {
+    // Retail derefs null here too. A null from script usually means a stubbed
+    // lookup handed out the inert object (see the "unimplemented" log line).
+    Error("cWorld::DestroyBillboard: null billboard\n");
+    return;
+  }
   RemoveRenderableFromContainer(apObject);
 
   STLFindAndDelete(mlstBillboards, apObject);

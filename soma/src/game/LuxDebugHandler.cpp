@@ -97,6 +97,7 @@ cLuxDebugHandler::cLuxDebugHandler() : iLuxUpdateable("LuxDebugHandler")
 	mpCBIndirectLighting = NULL;
 	mlLastSeenIndirectLighting = -1;
 	mpCBRcSoftwareRays = NULL;
+	for(int i=0;i<3;++i) mpCBTranslucentDebug[i] = NULL;
 }
 
 //-----------------------------------------------------------------------
@@ -370,7 +371,9 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 		{
 			const float fGpuTotal = hpl::Interface<cGraphics>::Get()->profiler.lastTotalMs();
 			gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1,0,1),
-				_W("GPU total: %.2f ms"), fGpuTotal);
+				_W("GPU total: %.2f ms  idle gap: %.2f ms  blas: %.2f ms"), fGpuTotal,
+				hpl::Interface<cGraphics>::Get()->profiler.lastGapMs(),
+				hpl::Interface<cGraphics>::Get()->profiler.lastBlasMs());
 			fY+=13.0f;
 
 			const std::string sGpuMemory = hpl::Interface<cGraphics>::Get()->GpuMemoryDiagnostics();
@@ -383,7 +386,8 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 			for(const hpl::GpuPassTiming& gpuPass : vGpuTimings)
 			{
 				const float fPct = fGpuTotal > 0.0f ? (gpuPass.ms / fGpuTotal * 100.0f) : 0.0f;
-				gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(15,fY,10),13,cColor(1,1),
+				const float fIndent = 15.0f + 8.0f * (float)gpuPass.depth;
+				gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(fIndent,fY,10),13,cColor(1,1),
 					_W("%ls: %.3f ms (%4.1f%%)"), cString::To16Char(gpuPass.name).c_str(), gpuPass.ms, fPct);
 				fY+=12.0f;
 			}
@@ -1200,6 +1204,19 @@ void cLuxDebugHandler::CreateGuiWindow()
 		mpCBRcSoftwareRays->AddCallback(eGuiMessage_CheckChange, this, kGuiCallback(ChangeRcSoftwareRays));
 		vGroupPos.y += 22;
 
+		// Translucent term toggles (find which term over-brightens glass).
+		{
+			const wchar_t *vLabels[3] = { L"Glass: no env reflection", L"Glass: no rim", L"Glass: no fresnel" };
+			for(int i=0;i<3;++i)
+			{
+				mpCBTranslucentDebug[i] = mpGuiSet->CreateWidgetCheckBox(vGroupPos, vSize, vLabels[i], pGroup);
+				mpCBTranslucentDebug[i]->SetChecked((pGraphics->translucentDebugMask & (1u<<i))!=0, false);
+				mpCBTranslucentDebug[i]->SetUserValue(i);
+				mpCBTranslucentDebug[i]->AddCallback(eGuiMessage_CheckChange, this, kGuiCallback(ChangeTranslucentDebug));
+				vGroupPos.y += 22;
+			}
+		}
+
 		// Group end
 		vGroupSize.y = vGroupPos.y + 15;
 		pGroup->SetSize(vGroupSize);
@@ -1733,6 +1750,15 @@ bool cLuxDebugHandler::ChangeRcSoftwareRays(iWidget* apWidget, const cGuiMessage
 	return true;
 }
 kGuiCallbackDeclaredFuncEnd(cLuxDebugHandler, ChangeRcSoftwareRays);
+
+bool cLuxDebugHandler::ChangeTranslucentDebug(iWidget* apWidget, const cGuiMessageData& aData)
+{
+	const uint32_t lBit = 1u << apWidget->GetUserValue();
+	uint32_t &lMask = gpBase->mpEngine->GetGraphics()->translucentDebugMask;
+	lMask = aData.mlVal != 0 ? (lMask | lBit) : (lMask & ~lBit);
+	return true;
+}
+kGuiCallbackDeclaredFuncEnd(cLuxDebugHandler, ChangeTranslucentDebug);
 
 //-----------------------------------------------------------------------
 

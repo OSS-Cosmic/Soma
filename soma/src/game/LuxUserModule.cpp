@@ -75,6 +75,7 @@ void cLuxUserModule::CreateWorldEntities(cLuxMap *apMap)
 void cLuxUserModule::DestroyWorldEntities(cLuxMap *apMap)	{ mScriptObject.CallObject("void DestroyWorldEntities(cLuxMap@)", apMap); }
 void cLuxUserModule::LoadUserConfig()						{ mScriptObject.CallVoid("void LoadUserConfig()"); }
 void cLuxUserModule::SaveUserConfig()						{ mScriptObject.CallVoid("void SaveUserConfig()"); }
+void cLuxUserModule::OnAction(int alAction, bool abPressed)	{ mScriptObject.CallIntBool("void OnAction(int, bool)", alAction, abPressed); }
 
 //-----------------------------------------------------------------------
 

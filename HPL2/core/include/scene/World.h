@@ -575,6 +575,9 @@ namespace hpl {
 		RISharedPointer<RIBuffer> mpDecalObjectIndexBuffer;
 		std::vector<SharedResourcePin> mvDecalImagePins;
 		bool mbDecalBuffersDirty = true;
+		// Indices into mpDecalBuffer of decals whose material has a UV
+		// animation; their uvMat fields are re-uploaded every frame.
+		std::vector<uint32_t> mvAnimatedDecals;
 		// A decal was added/moved/edited/removed; PrepareFrame rebuilds the
 		// association (CompileDecals) once per frame when set (debounce).
 		bool mbDecalAssociationsDirty = false;

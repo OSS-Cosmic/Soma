@@ -6,6 +6,11 @@
 
 #include <cstdio>
 
+namespace hpl3script {
+void *NewEntityMessageData(int alX, const std::string &asX);
+void ReleaseEntityMessageData(void *apData);
+}
+
 //-----------------------------------------------------------------------
 
 cLuxEntityScript::cLuxEntityScript(iLuxEntity *apEntity) : mpEntity(apEntity)
@@ -147,6 +152,17 @@ int cLuxEntityScript::GetInteractIconId(int alType, iPhysicsBody *apBody, int al
 
 //-----------------------------------------------------------------------
 
+void cLuxEntityScript::OnRecieveMessage(int alMessageId, int alX, const tString& asX)
+{
+	// The handle argument takes its own reference; ours is dropped after the call.
+	void *pData = hpl3script::NewEntityMessageData(alX, asX);
+	cLuxScriptObject::cArg vArgs[2] = { cLuxScriptObject::cArg::I(alMessageId), cLuxScriptObject::cArg::O(pData) };
+	mObject.CallArgs("void OnRecieveMessage(int, cLuxEntityMessageData@)", vArgs, 2);
+	hpl3script::ReleaseEntityMessageData(pData);
+}
+
+//-----------------------------------------------------------------------
+
 void cLuxEntityScript::SetupCheckCollision(bool abCenterInside, bool abDynamic, bool abStatic, bool abCharacters)
 {
 	mbCheckCenterInside = abCenterInside;
@@ -230,7 +246,14 @@ void cLuxEntityScript::TimerAdd(const tString& asId, bool abNumeric, uint64_t al
 }
 
 void cLuxEntityScript::TimerRemove(const tString& asId)	{ m_mapTimers.erase(asId); }
-bool cLuxEntityScript::TimerExists(const tString& asId)	{ return m_mapTimers.find(asId) != m_mapTimers.end(); }
+bool cLuxEntityScript::TimerExists(const tString& asId)
+{
+	std::map<tString, cTimer>::iterator it = m_mapTimers.find(asId);
+	if(it == m_mapTimers.end()) return false;
+	// Plain timers are kept after they expire (for TimeHasPassed / GetValue),
+	// but scripts see them as gone, as in retail.
+	return it->second.mbPaused || it->second.mfTime > 0;
+}
 
 float cLuxEntityScript::TimerGetTimeLeft(const tString& asId)
 {

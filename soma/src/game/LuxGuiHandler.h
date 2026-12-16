@@ -28,6 +28,9 @@ public:
 	// iUpdateable / iLuxUpdateable
 	void OnStart();
 	void Reset();
+	/** Retail cLuxGuiHandler::Update: the script OnGui runs at the logic rate (scripts assume 60 Hz). */
+	void Update(float afTimeStep);
+	/** Replays the recorded ImGui draws every rendered frame, then the prop screens. */
 	void OnDraw(float afFrameTime);
 
 	///////////////////////////////
@@ -65,6 +68,9 @@ public:
 	bool IsPropGuiFocused(iLuxEntity* apEntity);
 
 	void OnMapLeave(cLuxMap* apMap);
+
+	/** The prop screen's cImGui (Terminal_*ImGuiState*), NULL if the prop has no GUI. */
+	cImGui* GetPropImGui(iLuxEntity* apEntity);
 
 private:
 	struct cPropGui

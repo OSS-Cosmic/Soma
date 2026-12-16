@@ -367,7 +367,16 @@ bool cLuxScriptObject::RunGlobalFunc(const tString& asObjName, const tString& as
 		Warning("cScript_RunGlobalFunc: no script object '%s' (func '%s')\n", asObjName.c_str(), asFunc.c_str());
 		return false;
 	}
-	if(asClassName != "" && asClassName != pObj->msClassName) return false;
+	// Retail cScript::RunGlobalFunc (0xd97a30) also accepts a base class name,
+	// so e.g. cScrPropTerminal_Phone answers Terminal_ calls (cScrPropTerminal).
+	if(asClassName != "" && asClassName != pObj->msClassName)
+	{
+		bool bBase = false;
+		if(pObj->mpObject)
+			for(asITypeInfo* pType = pObj->mpObject->GetObjectType(); pType && !bBase; pType = pType->GetBaseType())
+				bBase = asClassName == pType->GetName();
+		if(!bBase) return false;
+	}
 
 	tString sDecl = "void " + asFunc + "()";
 	if(pObj->CallVoid(sDecl.c_str())==false)

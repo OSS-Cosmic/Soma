@@ -8,6 +8,7 @@
 // rejects.
 
 #include "Hpl3ScriptApi.h"
+#include "Hpl3ScriptApi_Structs.h"
 #include "impl/ScriptBind.h"
 
 #include <scriptarray.h>
@@ -400,6 +401,21 @@ std::string ScriptCallerInfo() {
 void *NewScriptRefStruct(const char *asTypeName) {
   const TypeDecl *t = FindType(asTypeName);
   return t && t->kind == TypeKind::RefStruct ? NewRefStruct(t) : nullptr;
+}
+
+void *NewEntityMessageData(int alX, const std::string &asX) {
+  auto *d = static_cast<S_cLuxEntityMessageData *>(NewScriptRefStruct("cLuxEntityMessageData"));
+  if (d) {
+    d->mlX = alX;
+    d->msX = asX;
+  }
+  return d;
+}
+void ReleaseEntityMessageData(void *apData) {
+  const TypeDecl *t = FindType("cLuxEntityMessageData");
+  if (!apData || !t || --HeaderOf(t, apData)->refs > 0) return;
+  t->destruct(apData);
+  ::operator delete(apData, std::align_val_t(alignof(std::max_align_t)));
 }
 
 } // namespace hpl3script

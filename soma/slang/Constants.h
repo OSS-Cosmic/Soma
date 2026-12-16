@@ -454,6 +454,8 @@ SHARED_CONST uint  kDefaultOverlayMode          = kOverlayModeIndirectLighting;
 // Per-object render flag bits mirrored from GraphicsTypes.h for shader-side
 // diagnostics. UniformObject.renderFlags stores the raw iRenderable flags.
 SHARED_CONST uint  kObjectFlagShadowCaster      = 0x00000001u;
+SHARED_CONST uint  kObjectFlagEmissionIsLight   = 0x00000080u; // eRenderableFlag_EmissionIsLight
+SHARED_CONST uint  kObjectFlagGiIgnoreIllumBrightness = 0x00000100u; // eRenderableFlag_GiIgnoreIllumBrightness
 
 // Per-component lighting toggles. 0 = skip that term, 1 = add it. The host
 // used to drive these via a per-pass CB; they were always set to 1 there, so

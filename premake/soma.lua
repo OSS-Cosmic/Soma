@@ -38,6 +38,13 @@ project "Soma"
         'SOMA_TAG="' .. git_tag .. '"',
     }
 
+    -- Tracy zones in game code. Defines must match HPL2's (premake/hpl2.lua),
+    -- which compiles TracyClient.cpp.
+    includedirs { DEPS_EXTERN .. "/tracy/public" }
+    if _OPTIONS["with-tracy"] == "yes" then
+        defines { "TRACY_ENABLE", "TRACY_ON_DEMAND" }
+    end
+
     link_engine()      -- HPL2 + full dependency set (no transitive propagation in premake)
 
     -- Per-shader Slang -> SPIR-V build rules next to the executable (incremental,

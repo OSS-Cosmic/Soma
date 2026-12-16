@@ -43,6 +43,7 @@ public:
 	void DestroyWorldEntities(cLuxMap *apMap);
 	void LoadUserConfig();
 	void SaveUserConfig();
+	void OnAction(int alAction, bool abPressed) override;
 
 	///////////////////////////////
 	// Registry

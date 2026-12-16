@@ -97,11 +97,21 @@ namespace hpl {
 
 	//------------------------------------------
 
+	// HPL3 map "GoboType". Specular lights add only the gobo highlight in
+	// retail; the world light upload skips them.
+	enum eLightGoboType
+	{
+		eLightGoboType_Diffuse,
+		eLightGoboType_Specular,
+		eLightGoboType_DiffuseSpecular,
+	};
+
 	class cLightBillboardConnection
 	{
 	public:
 		cBillboard *mpBillboard;
 		cColor mBaseColor;
+		float mfBaseBrightness = 1.0f;
 	};
 
 	//------------------------------------------
@@ -156,7 +166,7 @@ namespace hpl {
 
 		void LoadXMLProperties(const tString asFile);
 
-		void AttachBillboard(cBillboard *apBillboard, const cColor &aBaseColor);
+		void AttachBillboard(cBillboard *apBillboard, const cColor &aBaseColor, float afBaseBrightness = 1.0f);
 		void RemoveBillboard(cBillboard *apBillboard);
 		// Re-sync one connected billboard's colour (base × this light's diffuse)
 		// and visibility — used by the editor when the connection's colour
@@ -221,6 +231,14 @@ namespace hpl {
 		float GetFlickerOffValue() const;
 		float GetFlickerOnValue() const;
 
+		// Light for bounce (radiance-cascade indirect) shading: the recent
+		// peak of the light, so flicker -- iLight flicker held at its ON
+		// endpoint, and on/off toggles from props or scripts -- does not reach
+		// the indirect light. Brightening is followed at once; dimming only
+		// after kBounceHoldTime, then with time constant kBounceDecayTime.
+		// Returns false when the held light is dark or the light inactive.
+		bool GetSteadyLight(cColor &aColor, float &afIntensity, float &afReach);
+
 		// The drive: 1 is the authored ON intensity, 0 the authored flicker OFF
 		// intensity. Fades and flicker move this.
 		float GetLevel() const { return mState.mfLevel; }
@@ -247,6 +265,9 @@ namespace hpl {
 		float GetFalloffPow() const { return mfFalloffPow; }
 		void SetFalloffPow(float afX) { mfFalloffPow = afX > 0.0f ? afX : 0.0f; }
 		float GetRetailBrightness() const { return mfRetailBrightness; }
+
+		void SetGoboType(eLightGoboType aType){ mGoboType = aType; }
+		eLightGoboType GetGoboType() const { return mGoboType; }
 
 		// Retail SOMA light mask (LightMaskBox + ConnectedLightMaskID): a world
 		// axis-aligned box; the light reaches only shading points inside it.
@@ -304,6 +325,9 @@ namespace hpl {
 		bool GetReachFollowsIntensity() const { return Resolved().mbReachFollowsIntensity; }
 
 		void UpdateLight(float afTimeStep);
+		// Target of the bounce hold: flicker at its ON endpoint, else current.
+		bool GetBounceTarget(cColor &aColor, float &afIntensity, float &afReach);
+		void UpdateBounceHold(float afTimeStep);
 
 		void SetWorld(cWorld *apWorld);
 
@@ -358,6 +382,13 @@ namespace hpl {
 		// result is cached and invalidated on every write.
 		mutable cLightTuningState mResolved;
 		mutable bool mbResolvedDirty = true;
+
+		// Bounce hold (GetSteadyLight).
+		cColor mBounceColor;
+		float mfBounceIntensity = 0.0f;
+		float mfBounceReach = 0.0f;
+		float mfBounceHoldTimer = 0.0f;
+		bool mbBounceValid = false;
 		tObjectVariabilityFlag mlShadowCastersAffected;
 
 		tShadowCasterCacheMap m_mapShadowCasterCache;
@@ -374,6 +405,7 @@ namespace hpl {
 		float mfBrightness;
 		float mfFalloffPow = 1.0f;
 		float mfRetailBrightness = 1.0f;
+		eLightGoboType mGoboType = eLightGoboType_Diffuse;
 		bool mbHasMask = false;
 		cVector3f mvMaskCenter = cVector3f(0.0f);
 		cVector3f mvMaskSize = cVector3f(0.0f);

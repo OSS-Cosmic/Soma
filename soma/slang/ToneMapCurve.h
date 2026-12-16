@@ -45,6 +45,13 @@ SLANG_PUBLIC inline float toneMapUnchartedInverse(float y)
     return denom < 0.0f ? 2.0f * c / denom : 0.0f;
 }
 
+// Retail HPL3 scene buffer per unit of our scene radiance: HPL3 writes an
+// unlit colour c as 8c and feeds the curve 1.5/8 of it; we write
+// c / kSceneRadianceUnit and feed it kToneMapRadianceScale = 1.5 *
+// kSceneRadianceUnit. The tone map bloom (BrightPass, tint) runs in retail
+// units so authored values behave as in HPL3.
+SHARED_CONST float kRetailSceneBufferScale = 8.0f * kSceneRadianceUnit;
+
 // Scene radiance -> curve input: kToneMapRadianceScale * Key * 2^Exposure.
 // Exposure is in stops (maps use 0 for "unchanged").
 SLANG_PUBLIC inline float toneMapInputScale(float exposureStops, float key)

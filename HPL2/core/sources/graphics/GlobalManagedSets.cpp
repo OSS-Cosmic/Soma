@@ -40,6 +40,22 @@ static float4 DecodeDisplayTint(const cColor &aColor) {
   return float4{DecodeDisplayChannel(aColor.r), DecodeDisplayChannel(aColor.g),
                 DecodeDisplayChannel(aColor.b), 1.0f};
 }
+// Illumination colour: rgb = display tint, a = brightness. Decodes to the
+// linear tint plus a linear brightness scale k, so rgb * k equals the old
+// decode(tint * brightness) on the brightest channel (and closely on the
+// rest), while rgb alone keeps the hue when the brightness is 0 (GI uses it,
+// see eRenderableFlag_GiIgnoreIllumBrightness). a = 1 gives k = 1 exactly.
+static float4 DecodeDisplayIllum(const cColor &aColor) {
+  const float fMax = std::max(aColor.r, std::max(aColor.g, aColor.b));
+  const float fBase = DecodeDisplayChannel(fMax);
+  float fScale = 0.0f;
+  if (aColor.a == 1.0f)
+    fScale = 1.0f;
+  else if (fBase > 0.0f && aColor.a > 0.0f)
+    fScale = DecodeDisplayChannel(fMax * aColor.a) / fBase;
+  return float4{DecodeDisplayChannel(aColor.r), DecodeDisplayChannel(aColor.g),
+                DecodeDisplayChannel(aColor.b), fScale};
+}
 static_assert(sizeof(MaterialDataBlob) % 4 == 0 &&
               sizeof(MaterialDataBlob) <= 2048);
 static_assert(sizeof(AnimTexRec) % 4 == 0 && sizeof(AnimTexRec) <= 2048);
@@ -692,7 +708,7 @@ uint32_t GlobalManagedSets::submitObject(uint64_t objectCookie,
     payload.materialID = desc.materialId;
     payload.illuminationAmount = desc.illuminationAmount;
     payload.colorMul = DecodeDisplayTint(desc.colorMul);
-    payload.illumColor = DecodeDisplayTint(desc.illumColor);
+    payload.illumColor = DecodeDisplayIllum(desc.illumColor);
     payload.decalList = desc.decalList;
     payload.renderFlags = desc.renderFlags;
     payload.boundsCenterW =

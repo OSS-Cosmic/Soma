@@ -83,6 +83,12 @@ public:
 	virtual iEntity3D* GetAttachEntity();
 
 	//////////////////////
+	//Movement (HPL3 cLuxArea::MoveLinearTo; the subway slides its tunnel this way)
+	void MoveLinearTo(const cVector3f& avGoal, float afAcc, float afMaxSpeed, float afSlowdownDist,
+					  bool abResetSpeed, const tString& asCallback);
+	bool IsMovingLinear() const { return mbMovingLinear; }
+
+	//////////////////////
 	//Save data stuff
 	virtual void SaveToSaveData(iLuxEntity_SaveData* apSaveData);
 	virtual void LoadFromSaveData(iLuxEntity_SaveData* apSaveData);
@@ -91,8 +97,17 @@ protected:
 	virtual void SetupAfterLoad(cWorld *apWorld){}
 	void OnSetActive(bool abX);
 	void OnUpdate(float afTimeStep);
+	void UpdateScriptedMovement(float afTimeStep);
 
 	eLuxAreaType mAreaType;
+
+	bool mbMovingLinear;
+	cVector3f mvMoveLinearGoal;
+	float mfMoveLinearAcc;
+	float mfMoveLinearMaxSpeed;
+	float mfMoveLinearSpeed;
+	float mfMoveLinearSlowdownDist;
+	tString msMoveLinearCallback;
 	
 	iPhysicsBody *mpBody;
 	cVector3f mvSize;

@@ -236,7 +236,7 @@ void cLuxEffect_EmotionFlash::ClearFonts()
 
 void cLuxEffect_EmotionFlash::LoadFonts()
 {
-	tString sFontFile = "game_default.fnt";
+	tString sFontFile = "sansation_medium.fnt";
 	mpFont = gpBase->mpEngine->GetResources()->GetFontManager()->CreateFontData(sFontFile).Release();
 }
 

@@ -14,6 +14,8 @@
 #include <array>
 #include <functional>
 
+#include <tracy/Tracy.hpp>
+
 namespace hpl {
 namespace {
 static bool streams(cGraphics *g, RICmd *cmd, cVertexBuffer *vb, uint32_t &mask,
@@ -106,6 +108,7 @@ bool cStandardWaterPass::RecordSurface(
     RIProgram::DescriptorBinding *frameBinding,
     RIProgram::DescriptorBinding *fogBinding,
     std::span<cFogArea *> visibleFogAreas) {
+  ZoneScopedN("cStandardWaterPass::RecordSurface");
   if (!m_loaded || !m_program || !m_reflection || !frame || !state ||
       !frustum || !world || !frameBinding || !fogBinding ||
       image >= RI_MAX_SWAPCHAIN_IMAGES ||

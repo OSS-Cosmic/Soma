@@ -237,7 +237,7 @@ namespace hpl {
 			else if(asTrack == "Entity" && sType == "Entity")
 			{
 				pCopy = CloneInto(aOut, apObj, aOut.mpEntities);
-				DeleteChildren(pCopy, "Pose");
+				// <Pose> (per-instance bone transforms) is kept: the world loader applies it.
 				RemapIndex(pCopy, "FileIndex", avEntityMap, aStats);
 				++aStats.mlEntities;
 			}
@@ -343,9 +343,12 @@ namespace hpl {
 						pObj->SetAttribute("WorldPos", FormatFloats(&vPos[i * 3], 3).c_str());
 						if(vRot.size() >= (i + 1) * 4)
 							pObj->SetAttribute("RotationQuat", FormatFloats(&vRot[i * 4], 4).c_str());
-						float fScale = i < vRad.size() && vRad[i] > 0 ? vRad[i] : 1.0f;
-						float vScale[3] = {fScale, fScale, fScale};
-						pObj->SetAttribute("Scale", FormatFloats(vScale, 3).c_str());
+						// DetailMeshEntityRadii is the instance's world bounding
+						// radius, not a scale: the loader divides it by the mesh's
+						// own bounding radius once the mesh is loaded.
+						pObj->SetAttribute("Scale", "1 1 1");
+						if(i < vRad.size() && vRad[i] > 0)
+							pObj->SetAttribute("DetailRadius", FormatFloats(&vRad[i], 1).c_str());
 						pObj->SetAttribute("Collides", false);
 						pObj->SetAttribute("CastShadows", false);
 						aOut.mpStaticObjects->InsertEndChild(pObj);

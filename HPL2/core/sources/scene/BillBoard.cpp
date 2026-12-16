@@ -58,6 +58,7 @@ namespace hpl {
 		mColor = cColor(1,1,1,1);
 		mfForwardOffset =0;
 		mfHaloAlpha = 1.0f;
+		mfBrightness = 1.0f;
 	
 		mType = aType;
 
@@ -183,19 +184,7 @@ namespace hpl {
 		if(mColor == aColor) return;
 
 		mColor = aColor;
-
-		float *pColors = mpVtxBuffer->GetFloatArray(eVertexBufferElement_Color0);
-
-		for(int i=0; i<4;++i)
-		{
-			pColors[0] = mColor.r * mfHaloAlpha;
-			pColors[1] = mColor.g * mfHaloAlpha;
-			pColors[2] = mColor.b * mfHaloAlpha;
-			pColors[3] = mColor.a * mfHaloAlpha;
-			pColors+=4;
-		}
-
-		mpVtxBuffer->UpdateData(eVertexElementFlag_Color0,false);
+		UpdateVertexColor();
 	}
 
 	//-----------------------------------------------------------------------
@@ -208,14 +197,33 @@ namespace hpl {
 		}
 
 		mfHaloAlpha = afX;
+		UpdateVertexColor();
+	}
 
+	//-----------------------------------------------------------------------
+
+	void cBillboard::SetBrightness(float afX)
+	{
+		if(mfBrightness == afX) return;
+
+		mfBrightness = afX;
+		UpdateVertexColor();
+	}
+
+	//-----------------------------------------------------------------------
+
+	// HPL3 cBillboard: rgb = colour * brightness * halo alpha, a = alpha * halo
+	// alpha. Add materials then scale rgb by vertex alpha in the shader.
+	void cBillboard::UpdateVertexColor()
+	{
+		const float fRgbMul = mfBrightness * mfHaloAlpha;
 		float *pColors = mpVtxBuffer->GetFloatArray(eVertexBufferElement_Color0);
 
 		for(int i=0; i<4;++i)
 		{
-			pColors[0] = mColor.r * mfHaloAlpha;
-			pColors[1] = mColor.g * mfHaloAlpha;
-			pColors[2] = mColor.b * mfHaloAlpha;
+			pColors[0] = mColor.r * fRgbMul;
+			pColors[1] = mColor.g * fRgbMul;
+			pColors[2] = mColor.b * fRgbMul;
 			pColors[3] = mColor.a * mfHaloAlpha;
 			pColors+=4;
 		}

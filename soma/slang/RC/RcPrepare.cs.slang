@@ -140,9 +140,11 @@ void rcLightGrid(uint3 id : SV_DispatchThreadID)
     {
         float3 pos;
         float radius;
-        if (i < np) { PointLight l = gPointLights[i]; pos = l.position; radius = l.radius; }
-        else if (i < np+ns) { SpotLight l = gSpotLights[i-np]; pos = l.position; radius = l.radius; }
-        else { RectLight l = gAreaLights[i-np-ns]; pos = l.position; radius = l.radius; }
+        // Bounce reach: these lists only feed bounce shading (rcShadeHit),
+        // which uses each light's recent peak (SceneTypes bounce*).
+        if (i < np) { PointLight l = gPointLights[i]; pos = l.position; radius = l.bounceRadius; }
+        else if (i < np+ns) { SpotLight l = gSpotLights[i-np]; pos = l.position; radius = l.bounceRadius; }
+        else { RectLight l = gAreaLights[i-np-ns]; pos = l.position; radius = l.bounceRadius; }
         float3 d = max(abs(pos-center)-1,0.0f);
         if (radius <= 0 || dot(d,d) > radius*radius) continue;
         if (n < kRcLightCapacity) gRcLights[offset+1+n] = i;

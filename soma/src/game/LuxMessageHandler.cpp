@@ -63,7 +63,7 @@ cLuxMessageHandler::~cLuxMessageHandler()
 
 void cLuxMessageHandler::LoadFonts()
 {
-	tString sFontFile = "game_default.fnt";
+	tString sFontFile = "sansation_medium.fnt";
 	mpFont = LoadFont(sFontFile);
 }
 

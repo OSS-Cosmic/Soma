@@ -18,12 +18,14 @@
  */
 
 #include "LuxProp.h"
+#include "LuxEntityScript.h"
 
 #include <algorithm>
 
 #include "graphics/DebugDraw.h"
 
 #include "LuxMap.h"
+#include "LuxArea.h"
 #include "LuxPlayer.h"
 #include "LuxInteractConnections.h"
 
@@ -77,6 +79,10 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 	pProp->mvSoundEntities = mvSoundEntities;
 
 	pProp->mpMeshEntity = mpEntity;
+	// A prop with lights (lamps): its glowing mesh is already lit by them, so
+	// GI must not count the emission again (RcSplit.h rcShadeHit).
+	if(mpEntity && mvLights.empty()==false)
+		mpEntity->SetRenderFlagBit(eRenderableFlag_EmissionIsLight, true);
 
 	
 	//Set body userdata
@@ -164,6 +170,29 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 		if(pProp->mpMeshEntity)
 		{
 			pProp->mpMeshEntity->SetRenderFlagBit(eRenderableFlag_ShadowCaster, apInstanceVars->GetVarBool("CastShadows", true));
+
+			// SOMA per-instance tints, as on static objects (WorldLoaderHplMap).
+			// IllumBrightness scales the illumination colour.
+			pProp->mpMeshEntity->SetColorMul(apInstanceVars->GetVarColor("ColorMul", cColor(1,1)));
+			const cColor illumColor = apInstanceVars->GetVarColor("IllumColor", cColor(1,1));
+			const float fIllumBrightness = cMath::Max(apInstanceVars->GetVarFloat("IllumBrightness", 1.0f), 0.0f);
+			// rgb = tint, a = brightness (decoded by GlobalManagedSets DecodeDisplayIllum).
+			pProp->mBaseIllumColor = cColor(illumColor.r, illumColor.g, illumColor.b, fIllumBrightness);
+			pProp->mpMeshEntity->SetIllumColor(pProp->mBaseIllumColor);
+			// The brightness is display-only: GI glows in the tint's hue at full
+			// strength, so IllumBrightness 0 props still give the room its fill.
+			pProp->mpMeshEntity->SetRenderFlagBit(eRenderableFlag_GiIgnoreIllumBrightness, true);
+		}
+
+		// Effect base colour: tints the lights, billboards and particles. Set
+		// before LoadInstanceVariables, which may light a lamp from mOnColor.
+		{
+			const cColor effectColor = apInstanceVars->GetVarColor("EffectColorMul", cColor(1,1));
+			const float fEffectBrightness = cMath::Max(apInstanceVars->GetVarFloat("EffectBrightnessMul", 1.0f), 0.0f);
+			// Not SetEffectBaseColor: as in retail, the loader's tint leaves the mesh illumination alone.
+			pProp->mEffectBaseColor = cColor(effectColor.r * fEffectBrightness, effectColor.g * fEffectBrightness,
+											 effectColor.b * fEffectBrightness, effectColor.a);
+			pProp->ApplyEffectBaseColor();
 		}
 
 		tString sConnectedProps = apInstanceVars->GetVarString("ConnectedProps", "");
@@ -180,6 +209,8 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 											apInstanceVars->GetVarBool("PlayerInteractCallbackAutoRemove",false) );
 
 		pProp->SetStaticPhysics(apInstanceVars->GetVarBool("StaticPhysics", false));
+		pProp->msParentAttachEntity = apInstanceVars->GetVarString("ParentAttachEntity", "");
+		pProp->mbParentAttachUseRotation = apInstanceVars->GetVarBool("ParentAttachUseRotation", true);
 
 		// HPL3 collide groups ("-player -agent", "+General", ...). Only the player
 		// group is supported: "-player" keeps the bodies from colliding with the
@@ -239,11 +270,20 @@ iLuxProp::iLuxProp(const tString &asName, int alID, cLuxMap *apMap, eLuxPropType
 	mfEffectsAlpha = 1;
 	mbEffectAlphaFading = true;
 
+	mEffectBaseColor = cColor(1,1);
+	mEffectBaseColorFadeStart = cColor(1,1);
+	mEffectBaseColorFadeGoal = cColor(1,1);
+	mfEffectBaseColorFadeTime = 0;
+	mfEffectBaseColorFadeCount = 0;
+
 	mbHasFlickering = false;
 
 	mbInteractionDisabled = false;
 
 	mbStaticPhysics = false;
+	mbParentAttachUseRotation = true;
+	mbParentAttachResolved = false;
+	mpParentAttachBody = NULL;
 
 	mpMainBody = NULL;
 
@@ -426,9 +466,11 @@ void iLuxProp::OnUpdate(float afTimeStep)
 	UpdateMoving(afTimeStep);
 	UpdateCheckIfOutsidePlayer(afTimeStep);
 	UpdateEffectFading(afTimeStep);
+	UpdateEffectBaseColorFading(afTimeStep);
 	UpdateMeshFading(afTimeStep);
 	UpdateAnimation(afTimeStep);
 	UpdateAttachedProps(afTimeStep, false);
+	UpdateParentAttach();
 
 	///////////////////////
 	// Connections
@@ -496,6 +538,7 @@ void iLuxProp::SetEffectsActive(bool abActive, bool abFadeAndPlaySounds)
 			cParticleSystem *pPS = mpWorld->CreateParticleSystem(pPSData->msName, pPSData->msDataName,1);
 			if(pPS)
 			{
+				pPS->SetColor(pPSData->mColor * mEffectBaseColor);
 				pPS->SetMatrix(pPSData->m_mtxLocalTransform);
 				if(pPSData->mpParent) pPSData->mpParent->AddChild(pPS);
 			}
@@ -771,21 +814,52 @@ void iLuxProp::ResetProperties()
 
 void iLuxProp::PlayAnimation(const tString& asName, float afFadeTime, bool abLoop, const tString& asCallback)
 {
-	if(mpMeshEntity==NULL) return;
+	PlayAnimation(asName, afFadeTime, abLoop, false, asCallback);
+}
+
+int iLuxProp::PlayAnimation(const tString& asName, float afFadeTime, bool abLoop, bool abPlayTransition, const tString& asCallback)
+{
+	if(mpMeshEntity==NULL) return -1;
 
 	int lIdx = mpMeshEntity->GetAnimationStateIndex(asName);
 	if(lIdx<0)
 	{
 		Error("Could not find animation '%s' for entity '%s'\n", asName.c_str(), msName.c_str());
-		return;
+		return -1;
+	}
+
+	mlTransitionAnimIndex = -1;
+	mlTransitionTargetIndex = -1;
+
+	//////////////////////////
+	// Transition from the animation playing now
+	if(abPlayTransition && mlLastAnimIndex >= 0 && mlLastAnimIndex != lIdx)
+	{
+		cAnimationState *pPrev = mpMeshEntity->GetAnimationState(mlLastAnimIndex);
+		float fPrevTime = pPrev && pPrev->IsActive() ? pPrev->GetTimePosition() : -1.0f;
+		cAnimationTransition *pTrans = mpMeshEntity->GetAnimationState(lIdx)->GetTransitionFromPrevAnim(mlLastAnimIndex, fPrevTime);
+		if(pTrans && pTrans->mlAnimId >= 0 && pTrans->mlAnimId != lIdx)
+		{
+			mpMeshEntity->PlayFadeTo(pTrans->mlAnimId, false, afFadeTime);
+			mlTransitionAnimIndex = pTrans->mlAnimId;
+			mlTransitionTargetIndex = lIdx;
+			mbTransitionTargetLoop = abLoop;
+			msTransitionTargetCallback = asCallback;
+			mlLastAnimIndex = pTrans->mlAnimId;
+			mlCurrentNonLoopAnimIndex = -1;
+			msAnimCallback = "";
+			return lIdx;
+		}
 	}
 
 	mpMeshEntity->PlayFadeTo(lIdx, abLoop, afFadeTime);
+	mlLastAnimIndex = lIdx;
 	if(abLoop==false)	mlCurrentNonLoopAnimIndex = lIdx;
 	else				mlCurrentNonLoopAnimIndex = -1;
 	
 	if(abLoop==false)	msAnimCallback = asCallback;
 	else				msAnimCallback = "";
+	return lIdx;
 }
 
 //-------------------------------------------------------------------
@@ -1102,6 +1176,7 @@ void iLuxProp::SetupEffectData()
 		psData.msName = pPS->GetName().c_str();
 		psData.msDataName = pPS->GetDataName();
 		psData.m_mtxLocalTransform = pPS->GetLocalMatrix();
+		psData.mColor = pPS->GetColor();
 		psData.mpParent = pPS->GetEntityParent();
 
 		mvEffectPSData.push_back(psData);
@@ -1132,9 +1207,79 @@ void iLuxProp::SetupEffectData()
 		cBillboard *pBillboard = mvBillboards[i];
 		cLuxProp_BillboardData bbData;
 
-		bbData.mOnColor = pBillboard->GetColor();
+		bbData.mBaseOnColor = pBillboard->GetColor();
+		bbData.mOnColor = bbData.mBaseOnColor * mEffectBaseColor;
 
 		mvEffectBillboardData.push_back(bbData);
+	}
+}
+
+//-----------------------------------------------------------------------
+
+void iLuxProp::SetEffectBaseColor(const cColor& aColor)
+{
+	mbEffectColorTintsIllum = true;
+	mfEffectBaseColorFadeTime = 0;
+	mEffectBaseColor = aColor;
+	ApplyEffectBaseColor();
+}
+
+void iLuxProp::FadeEffectBaseColor(const cColor& aColor, float afTime)
+{
+	if(afTime <= 0)
+	{
+		SetEffectBaseColor(aColor);
+		return;
+	}
+	mbEffectColorTintsIllum = true;
+	mEffectBaseColorFadeStart = mEffectBaseColor;
+	mEffectBaseColorFadeGoal = aColor;
+	mfEffectBaseColorFadeTime = afTime;
+	mfEffectBaseColorFadeCount = 0;
+}
+
+void iLuxProp::UpdateEffectBaseColorFading(float afTimeStep)
+{
+	if(mfEffectBaseColorFadeTime <= 0) return;
+
+	mfEffectBaseColorFadeCount += afTimeStep;
+	const float fT = cMath::Min(mfEffectBaseColorFadeCount / mfEffectBaseColorFadeTime, 1.0f);
+	mEffectBaseColor = mEffectBaseColorFadeStart * (1.0f - fT) + mEffectBaseColorFadeGoal * fT;
+	if(fT >= 1.0f) mfEffectBaseColorFadeTime = 0;
+
+	ApplyEffectBaseColor();
+}
+
+// Re-derive the tinted on-colours and push them to whatever is showing now.
+// Lights are left alone: maps set EffectColorMul 0 on lit lamps (e.g. 26 lit
+// fluorescent_tube_slidedoor_medium in 01_02_upsilon_inside) to drop their
+// halos while keeping the light.
+void iLuxProp::ApplyEffectBaseColor()
+{
+	/////////////////////
+	// Mesh illumination (retail iLuxEntity::SetEffectBaseColor): script colours
+	// such as Prop_Button's ColorChangeOn/Off tint the illum texture.
+	if(mbEffectColorTintsIllum && mpMeshEntity)
+	{
+		const cColor &b = mBaseIllumColor, &e = mEffectBaseColor;
+		mpMeshEntity->SetIllumColor(cColor(b.r*e.r, b.g*e.g, b.b*e.b, b.a*e.a));
+	}
+
+	/////////////////////
+	// Billboards
+	for(size_t i=0; i<mvBillboards.size() && i<mvEffectBillboardData.size(); ++i)
+	{
+		cLuxProp_BillboardData &bbData = mvEffectBillboardData[i];
+		bbData.mOnColor = bbData.mBaseOnColor * mEffectBaseColor;
+		if(mvBillboards[i]) mvBillboards[i]->SetColor(bbData.mOnColor * mfEffectsAlpha);
+	}
+
+	/////////////////////
+	// Particle systems
+	for(size_t i=0; i<mvParticleSystems.size(); ++i)
+	{
+		if(mvParticleSystems[i] && i<mvEffectPSData.size())
+			mvParticleSystems[i]->SetColor(mvEffectPSData[i].mColor * mEffectBaseColor);
 	}
 }
 
@@ -1227,16 +1372,143 @@ void iLuxProp::UpdateAttachedProps(float afTimeStep, bool abForceUpdate)
 
 //-----------------------------------------------------------------------
 
+iPhysicsBody* iLuxProp::GetParentAttachBodyOf(iLuxEntity *apParent)
+{
+	if(apParent==NULL) return NULL;
+	if(apParent->GetEntityType() == eLuxEntityType_Prop)
+		return static_cast<iLuxProp*>(apParent)->GetBodyNum()>0 ? static_cast<iLuxProp*>(apParent)->GetMainBody() : NULL;
+	if(apParent->GetEntityType() == eLuxEntityType_Area)
+		return static_cast<iLuxArea*>(apParent)->GetBody();
+	return NULL;
+}
+
+//-----------------------------------------------------------------------
+
+void iLuxProp::AttachToParentBody(iLuxEntity *apParent, iPhysicsBody *apParentBody, bool abUseRotation, bool abSnapToParent)
+{
+	if(apParent==NULL || apParentBody==NULL) return;
+
+	msParentAttachEntity = apParent->GetName();
+	mbParentAttachUseRotation = abUseRotation;
+	mbParentAttachResolved = true;
+	mpParentAttachBody = apParentBody;
+
+	cMatrixf mtxParentStart = mpParentAttachBody->GetLocalMatrix();
+	if(mbParentAttachUseRotation==false)
+		mtxParentStart = cMath::MatrixTranslate(mtxParentStart.GetTranslation());
+	cMatrixf mtxInvParent = cMath::MatrixInverse(mtxParentStart);
+
+	// Snapping puts the main body on the parent; the other bodies keep their
+	// placement relative to it.
+	cMatrixf mtxSnap = cMatrixf::Identity;
+	iPhysicsBody *pMain = GetBodyNum()>0 ? GetMainBody() : NULL;
+	if(abSnapToParent && pMain)
+		mtxSnap = cMath::MatrixInverse(pMain->GetLocalMatrix());
+
+	mvParentAttachOffsets.resize(mvBodies.size());
+	for(size_t i=0; i<mvBodies.size(); ++i)
+	{
+		if(abSnapToParent && pMain)
+			mvParentAttachOffsets[i] = cMath::MatrixMul(mtxSnap, mvBodies[i]->GetLocalMatrix());
+		else
+			mvParentAttachOffsets[i] = cMath::MatrixMul(mtxInvParent, mvBodies[i]->GetLocalMatrix());
+		if(mvBodies[i] != mpParentAttachBody)
+			mvBodies[i]->SetNoCollideBody(mpParentAttachBody);
+	}
+}
+
+//-----------------------------------------------------------------------
+
+void iLuxProp::DetachFromParent()
+{
+	msParentAttachEntity = "";
+	mbParentAttachResolved = false;
+	mpParentAttachBody = NULL;
+	mvParentAttachOffsets.clear();
+}
+
+//-----------------------------------------------------------------------
+
+void iLuxProp::UpdateParentAttach()
+{
+	if(msParentAttachEntity.empty()) return;
+
+	// Resolved on the first update, once every map entity exists. The offsets
+	// are the bodies' load-time placement relative to the parent's body.
+	if(mbParentAttachResolved==false)
+	{
+		mbParentAttachResolved = true;
+		iLuxEntity *pParent = mpMap ? mpMap->GetEntityByName(msParentAttachEntity) : NULL;
+		iPhysicsBody *pParentBody = GetParentAttachBodyOf(pParent);
+		if(pParentBody==NULL)
+		{
+			Warning("Prop '%s': parent attach entity '%s' not found or has no body\n", msName.c_str(), msParentAttachEntity.c_str());
+			msParentAttachEntity = "";
+			return;
+		}
+		AttachToParentBody(pParent, pParentBody, mbParentAttachUseRotation, false);
+	}
+	if(mpParentAttachBody==NULL) return;
+
+	cMatrixf mtxParent = mpParentAttachBody->GetLocalMatrix();
+	if(mbParentAttachUseRotation==false)
+		mtxParent = cMath::MatrixTranslate(mtxParent.GetTranslation());
+	for(size_t i=0; i<mvBodies.size(); ++i)
+	{
+		// Dynamic bodies are left to the physics (the slide script wakes them).
+		iPhysicsBody *pBody = mvBodies[i];
+		if(pBody->GetMass() != 0) continue;
+		pBody->SetMatrix(cMath::MatrixMul(mtxParent, mvParentAttachOffsets[i]));
+	}
+}
+
+//-----------------------------------------------------------------------
+
 void iLuxProp::UpdateAnimation(float afTimeStep)
 {
+	if(mpMeshEntity==NULL) return;
+
+	//////////////////////////
+	// Transition done: blend into the target as the transition ends
+	if(mlTransitionAnimIndex >= 0)
+	{
+		cAnimationState *pTrans = mpMeshEntity->GetAnimationState(mlTransitionAnimIndex);
+		const float kfBlend = 0.2f;
+		if(pTrans->IsOver() || pTrans->GetTimePosition() >= pTrans->GetLength() - kfBlend)
+		{
+			const int lTarget = mlTransitionTargetIndex;
+			mlTransitionAnimIndex = -1;
+			mlTransitionTargetIndex = -1;
+			mpMeshEntity->PlayFadeTo(lTarget, mbTransitionTargetLoop, kfBlend);
+			mlLastAnimIndex = lTarget;
+			mlCurrentNonLoopAnimIndex = mbTransitionTargetLoop ? -1 : lTarget;
+			msAnimCallback = mbTransitionTargetLoop ? tString("") : msTransitionTargetCallback;
+		}
+		return;
+	}
+
 	if(mlCurrentNonLoopAnimIndex<0) return;
 
-    cAnimationState *pAnimState = mpMeshEntity->GetAnimationState(mlCurrentNonLoopAnimIndex);	
+	cAnimationState *pAnimState = mpMeshEntity->GetAnimationState(mlCurrentNonLoopAnimIndex);	
 	if(pAnimState->IsOver())
 	{
+		// Cleared first: the callback or message handler may start another animation.
+		const tString sAnim = pAnimState->GetName();
+		const tString sCallback = msAnimCallback;
 		mlCurrentNonLoopAnimIndex = -1;
-		if(msAnimCallback !="")
-			mpMap->RunScript(msAnimCallback + "(\""+ msName + "\")");
+		msAnimCallback = "";
+
+		// Retail SOMA (iLuxEntity::UpdateAnimation) runs Callback(entity, anim) and then
+		// broadcasts eLuxEntityMessage_AnimationOver. Amnesia maps take (prop) only.
+		if(sCallback != "")
+		{
+			if(mpMap->HasScriptClass())
+				mpMap->RunScript(sCallback + "(\""+ msName + "\", \"" + sAnim + "\")");
+			else
+				mpMap->RunScript(sCallback + "(\""+ msName + "\")");
+		}
+		if(mpScriptComponent)
+			mpScriptComponent->OnRecieveMessage(eLuxEntityMessage_AnimationOver);
 	}
 }
 
@@ -1663,6 +1935,8 @@ kSerializeVar(mbCheckOutsidePlayer, eSerializeType_Bool)
 
 kSerializeVar(mbEffectsActive, eSerializeType_Bool)
 kSerializeVar(mfEffectsAlpha, eSerializeType_Float32)
+kSerializeVar(mEffectBaseColor, eSerializeType_Color)
+kSerializeVar(mbEffectColorTintsIllum, eSerializeType_Bool)
 
 kSerializeVar(mbStaticPhysics, eSerializeType_Bool)
 
@@ -1780,6 +2054,8 @@ void iLuxProp::SaveToSaveData(iLuxEntity_SaveData* apSaveData)
 
 	kCopyToVar(pData, mbEffectsActive);
 	kCopyToVar(pData, mfEffectsAlpha);
+	kCopyToVar(pData, mEffectBaseColor);
+	kCopyToVar(pData, mbEffectColorTintsIllum);
 
 	kCopyToVar(pData, mbStaticPhysics);
 
@@ -1919,6 +2195,10 @@ void iLuxProp::LoadFromSaveData(iLuxEntity_SaveData* apSaveData)
 
 	SetEffectsActive(pData->mbEffectsActive, false);
 	kCopyFromVar(pData, mfEffectsAlpha); 
+	mfEffectBaseColorFadeTime = 0;
+	kCopyFromVar(pData, mEffectBaseColor);
+	kCopyFromVar(pData, mbEffectColorTintsIllum);
+	ApplyEffectBaseColor();
 
 	SetStaticPhysics(pData->mbStaticPhysics);
 

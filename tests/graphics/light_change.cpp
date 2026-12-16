@@ -98,6 +98,17 @@ UTEST(LightChange, GridCountPacking) {
   EXPECT_EQ(hpl::lightGridUnpackChange(hpl::lightGridPackCount(3, -1.0f)), 0.0f);
 }
 
+UTEST(LightChange, GridSaturatedBit) {
+  const uint32_t packed = hpl::lightGridPackCount(32, 0.5f);
+  EXPECT_FALSE(hpl::lightGridUnpackSaturated(packed));
+  EXPECT_EQ(hpl::lightGridMarkSaturated(packed, false), packed);
+  const uint32_t saturated = hpl::lightGridMarkSaturated(packed, true);
+  EXPECT_TRUE(hpl::lightGridUnpackSaturated(saturated));
+  // The flag must not leak into the count or the change fraction.
+  EXPECT_EQ(hpl::lightGridUnpackCount(saturated), 32u);
+  EXPECT_NEAR(hpl::lightGridUnpackChange(saturated), 0.5f, 1.0f / 255.0f);
+}
+
 UTEST(LightChange, HistoryClamp) {
   EXPECT_NEAR(hpl::lightChangeHistoryClamp(0.0f, 30.0f, 0.5f), 30.0f, 1e-5f);
   EXPECT_NEAR(hpl::lightChangeHistoryClamp(0.25f, 30.0f, 0.5f), 15.5f, 1e-5f);

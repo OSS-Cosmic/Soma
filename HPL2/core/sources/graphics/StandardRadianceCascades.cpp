@@ -24,6 +24,8 @@
 #include <array>
 #include <cstdlib>
 
+#include <tracy/Tracy.hpp>
+
 namespace hpl {
 // Static and moving geometry have independent buffers. The CPU builds bounds
 // only. Leaves reference the same object slot and primitive as rasterization.
@@ -447,6 +449,7 @@ void cStandardRadianceCascades::Dispatch(RICmd *cmd, uint32_t frameIndex, Comput
 bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
                                        StandardRadianceCascadeTargets &targets, uint32_t width,
                                        uint32_t height, const Inputs &inputs) {
+  ZoneScopedN("cStandardRadianceCascades::Record");
   // Re-armed below when this frame's sensor can answer; gameplay falls back otherwise.
   if (mpGraphics)
     mpGraphics->standardProbeSensor = false;
@@ -511,6 +514,12 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     return rcParseDebugView(std::getenv("HPL_RC_DEBUG"));
   }();
   constants.shadowDebug = debug;
+  // HPL_RC_EMISSION=0: probe hits ignore emissive surfaces (diagnostic).
+  static const uint32_t emission = [] {
+    const char *v = std::getenv("HPL_RC_EMISSION");
+    return (v && v[0] == '0' && v[1] == '\0') ? 0u : 1u;
+  }();
+  constants.emissionEnabled = emission;
   const bool reuse = !inputs.reset && targets.constantsSnapshot.screenWidth == width &&
                      targets.constantsSnapshot.screenHeight == height &&
                      targets.constantsSnapshot.geometry.z == constants.geometry.z &&

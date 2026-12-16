@@ -10,6 +10,8 @@
 #include <array>
 #include <vector>
 
+#include <tracy/Tracy.hpp>
+
 namespace hpl {
 
 cStandardHiZPass::cStandardHiZPass(cGraphics *graphics, cResources *resources)
@@ -63,6 +65,7 @@ bool cStandardHiZPass::Build(RICmd *cmd, uint32_t frameIndex,
                              HiZPyramid &pyramid, uint32_t image,
                              uint32_t sourceWidth, uint32_t sourceHeight,
                              RITextureView *depth) {
+  ZoneScopedN("cStandardHiZPass::Build");
   if (!IsLoaded() || !cmd || !depth)
     return false;
   if (!pyramid.IsUsable(image))

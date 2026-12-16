@@ -65,9 +65,10 @@ struct TopK
     float w[kLightsPerCellMax];
     uint  id[kLightsPerCellMax];
     uint  count;
+    bool  saturated;   // a positive-weight candidate arrived with the list full
 
     [mutating]
-    void init() { count = 0u; [unroll] for (uint i = 0u; i < kLightsPerCellMax; ++i) { w[i] = 0.f; id[i] = 0u; } }
+    void init() { count = 0u; saturated = false; [unroll] for (uint i = 0u; i < kLightsPerCellMax; ++i) { w[i] = 0.f; id[i] = 0u; } }
 
     // Insertion sort against the current tail. A candidate that can't beat the
     // weakest kept light when the list is full is rejected without touching it.
@@ -77,6 +78,7 @@ struct TopK
     void insert(uint lightId, float weight)
     {
         if (weight <= 0.f) return;
+        if (count == kLightsPerCellMax) saturated = true;   // something gets dropped
         if (count == kLightsPerCellMax && weight <= w[kLightsPerCellMax - 1u]) return;
 
         uint last = min(count, kLightsPerCellMax - 1u);   // slot the new entry may land in
@@ -255,5 +257,6 @@ void binLights(uint3 dispatchThreadId: SV_DispatchThreadID)
 
     // Every cell written → no host clear. The change fraction rides in the
     // spare high bits; readers unpack through getCellLights.
-    BINDLESS_LIGHT_GRID_COUNT(flat) = lightGridPackCount(top.count, change.fraction());
+    BINDLESS_LIGHT_GRID_COUNT(flat) = lightGridMarkSaturated(
+        lightGridPackCount(top.count, change.fraction()), top.saturated);
 }

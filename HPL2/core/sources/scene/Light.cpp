@@ -31,6 +31,9 @@
 
 #include "math/Math.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include "graphics/Color.h"   // sRGBToLinear
 
 //The light-model constants the reach derivation is defined against, shared with
@@ -653,6 +656,89 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	namespace {
+		// Longest flicker "off" a lamp prop usually waits (Prop_Lamp: 0.025 to
+		// 0.3 s), with margin: shorter dips never reach the bounce light.
+		constexpr float kBounceHoldTime = 0.75f;
+		constexpr float kBounceDecayTime = 0.5f;
+
+		float BouncePower(const cColor &aColor, float afIntensity)
+		{
+			return std::max(aColor.r, std::max(aColor.g, aColor.b)) * std::max(afIntensity, 0.0f);
+		}
+	}
+
+	bool iLight::GetBounceTarget(cColor &aColor, float &afIntensity, float &afReach)
+	{
+		const cLightTuningState& resolved = Resolved();
+		if(mbFlickering == false)
+		{
+			aColor = resolved.mDiffuseColor;
+			afIntensity = resolved.mfIntensity;
+			afReach = resolved.mfReach;
+			return IsVisible();
+		}
+
+		const cLightTuningState& authored = mState.mTuning;
+		aColor = GetFlickerOnColor();
+		afIntensity = GetFlickerOnValue();
+		// Same derivation as Resolved(): a derived reach follows the intensity.
+		afReach = authored.mbReachFollowsIntensity
+			? (mfRetailBrightness > 0.0f ? afIntensity / mfRetailBrightness : 0.0f)
+			: authored.mfReach;
+
+		if(aColor.r <= 0 && aColor.g <= 0 && aColor.b <= 0 && aColor.a <= 0) return false;
+		if(afIntensity <= 0 || mfBrightness <= 0) return false;
+		return mbIsVisible;
+	}
+
+	void iLight::UpdateBounceHold(float afTimeStep)
+	{
+		cColor target;
+		float fIntensity = 0.0f, fReach = 0.0f;
+		if(GetBounceTarget(target, fIntensity, fReach) == false)
+			fIntensity = 0.0f; // dark: decays like a dimming light
+
+		if(mbBounceValid == false ||
+		   BouncePower(target, fIntensity) >= BouncePower(mBounceColor, mfBounceIntensity))
+		{
+			mBounceColor = target;
+			mfBounceIntensity = fIntensity;
+			mfBounceReach = fReach;
+			mfBounceHoldTimer = 0.0f;
+			mbBounceValid = true;
+			return;
+		}
+
+		mfBounceHoldTimer += afTimeStep;
+		if(mfBounceHoldTimer < kBounceHoldTime) return;
+
+		const float t = 1.0f - std::exp(-afTimeStep / kBounceDecayTime);
+		mBounceColor.r += (target.r - mBounceColor.r) * t;
+		mBounceColor.g += (target.g - mBounceColor.g) * t;
+		mBounceColor.b += (target.b - mBounceColor.b) * t;
+		mBounceColor.a += (target.a - mBounceColor.a) * t;
+		mfBounceIntensity += (fIntensity - mfBounceIntensity) * t;
+		// A dark target keeps the held reach while the intensity fades.
+		if(fIntensity > 0.0f) mfBounceReach += (fReach - mfBounceReach) * t;
+	}
+
+	bool iLight::GetSteadyLight(cColor &aColor, float &afIntensity, float &afReach)
+	{
+		if(IsActive() == false) return false;
+		if(mbBounceValid == false)
+		{
+			// Not updated yet (first frame): the target itself.
+			return GetBounceTarget(aColor, afIntensity, afReach);
+		}
+		aColor = mBounceColor;
+		afIntensity = mfBounceIntensity;
+		afReach = mfBounceReach;
+		return BouncePower(aColor, afIntensity) > 1.0e-4f && afReach > 0.0f;
+	}
+
+	//-----------------------------------------------------------------------
+
 	void iLight::SetLevel(float afLevel)
 	{
 		if(mState.mfLevel == afLevel) return;
@@ -677,6 +763,7 @@ namespace hpl {
 	void iLight::UpdateLogic(float afTimeStep)
 	{
 		UpdateLight(afTimeStep);
+		UpdateBounceHold(afTimeStep);
 		if(mfFadeTime>0 || mbFlickering)
 		{
 			mbUpdateBoundingVolume = true;
@@ -829,15 +916,17 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void iLight::AttachBillboard(cBillboard *apBillboard, const cColor &aBaseColor)
+	void iLight::AttachBillboard(cBillboard *apBillboard, const cColor &aBaseColor, float afBaseBrightness)
 	{
 		cLightBillboardConnection bbConnection;
 
 		bbConnection.mpBillboard = apBillboard;
 		bbConnection.mBaseColor = aBaseColor;
+		bbConnection.mfBaseBrightness = afBaseBrightness;
 
 		const cColor& tint = GetDiffuseColor();
 		apBillboard->SetColor(aBaseColor * cColor(tint.r,tint.g,tint.b,1));
+		apBillboard->SetBrightness(afBaseBrightness);
 		apBillboard->SetVisible(IsVisible());
 		apBillboard->SetRenderSuppressed(true);
 

@@ -64,6 +64,10 @@ namespace hpl {
 		void SetHaloAlpha(float afX);
 		float GetHaloAlpha(){ return mfHaloAlpha;}
 
+		// Map "Brightness": scales colour (rgb) only, never alpha (HPL3 rule).
+		void SetBrightness(float afX);
+		float GetBrightness(){ return mfBrightness;}
+
 		/////////////////////////////////
 		//Halo stuff
 		void SetIsHalo(bool abX);
@@ -93,6 +97,8 @@ namespace hpl {
 		eRenderableType GetRenderType(){ return eRenderableType_Billboard;}
 
 	private:
+		void UpdateVertexColor();
+
 		cMaterialManager* mpMaterialManager;
 		
 		SharedResourceHandle<cMaterial> mpMaterial;
@@ -115,6 +121,7 @@ namespace hpl {
 		float mfForwardOffset;
 		cColor mColor;
 		float mfHaloAlpha;
+		float mfBrightness;
 	};
 
 };

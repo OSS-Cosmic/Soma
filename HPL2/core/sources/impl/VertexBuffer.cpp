@@ -456,6 +456,7 @@ bool cVertexBuffer::Compile(tVertexCompileFlag aFlags) {
   //}
 
   m_generation++;
+  m_geometryGeneration++;
   m_updateFlags = 0;
   m_updateIndices = false;
   // Topology rebuilt: tell the renderer so it bumps the reuse generation of any
@@ -604,7 +605,7 @@ void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
   assert(cmd);
   assert(cntx);
 
-  if (!m_blas.isEmpty() && m_blasGeneration == m_generation) {
+  if (!m_blas.isEmpty() && m_blasGeneration == m_geometryGeneration) {
     return;
   }
 
@@ -620,15 +621,6 @@ void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
       m_indexBuffer.isEmpty() || vertexNum == 0 || indexNum < 3) {
     return;
   }
-
-  // Defer the previous BLAS + storage; an in-flight TLAS build/trace may still
-  // reference them until the GPU passes this frame's timeline value.
-  if (!m_blas.isEmpty())
-    pGraphics->graphicsDefer.push(m_blas);
-  if (!m_blasStorage.isEmpty())
-    pGraphics->graphicsDefer.push(m_blasStorage);
-  m_blas = {};
-  m_blasStorage = {};
 
   RIAccelGeometryDesc geom = {};
   geom.type = RI_ACCEL_GEOMETRY_TYPE_TRIANGLES;
@@ -650,15 +642,84 @@ void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
   geom.triangles.transformBuffer = nullptr;
   geom.triangles.transformOffset = 0;
 
+  // Cumulative; each plot's per-frame slope is its rate.
+  static int64_t s_blasRefits = 0, s_blasTriangles = 0;
+  s_blasTriangles += indexNum / 3;
+  TracyPlot("BLAS triangles built or refit (cumulative)", s_blasTriangles);
+
+  // Deforming meshes (skinned characters, ropes) change positions every frame
+  // but keep their topology. Refit the existing BLAS in place instead of a
+  // full build into fresh storage: same primitive count, same input buffers,
+  // built with ALLOW_UPDATE. A periodic full build keeps refit quality from
+  // drifting as the pose moves far from the one the tree was built for.
+  constexpr uint32_t kMaxRefitsBeforeRebuild = 64;
+  const bool deforming = mUsageType != eVertexBufferUsageType_Static;
+  const bool canRefit =
+      deforming && m_blasAllowsUpdate && !m_blas.isEmpty() &&
+      !m_blasStorage.isEmpty() && m_blasVertexNum == vertexNum &&
+      m_blasIndexNum == indexNum &&
+      m_blasPositionBuffer == position->buffer.Get() &&
+      m_blasIndexBuffer == m_indexBuffer.Get() &&
+      m_blasRefitCount < kMaxRefitsBeforeRebuild &&
+      m_blasUpdateScratchSize > 0;
+  if (canRefit) {
+    // The update rewrites the BLAS in place. Last frame's primary may still be
+    // tracing it, and nothing orders this BLAS submit after it, so wait for all
+    // earlier acceleration-structure reads on the queue once per frame before
+    // the first in-place update. (A pipeline barrier's first scope covers every
+    // command submitted earlier on the queue.)
+    static uint64_t s_refitBarrierFrame = UINT64_MAX;
+    if (s_refitBarrierFrame != pGraphics->frameIndex) {
+      s_refitBarrierFrame = pGraphics->frameIndex;
+      cmd->vk_d3d12_memoryBarrier(
+          {RI_RESOURCE_STATE_ACCEL_READ, RI_RESOURCE_STATE_ACCEL_WRITE,
+           RI_STAGE_ALL_SHADER | RI_STAGE_ACCEL_BUILD, RI_STAGE_ACCEL_BUILD});
+    }
+    struct RIBufferScratchAllocReq scratchReq = RIAllocBufferFromScratchAlloc(
+        device, &cntx->accelScratchAlloc, m_blasUpdateScratchSize);
+    RIBuildBlasDesc refitDesc = {};
+    refitDesc.dst = m_blas.Get();
+    refitDesc.src = m_blas.Get();
+    refitDesc.mode = RI_ACCEL_BUILD_MODE_UPDATE;
+    refitDesc.geometries = &geom;
+    refitDesc.geometryNum = 1;
+    refitDesc.scratchOffset = scratchReq.bufferOffset;
+    refitDesc.scratchBuffer = &scratchReq.block.buffer;
+    cmd->buildBlas(device, &refitDesc, 1);
+    ++m_blasRefitCount;
+    m_blasGeneration = m_geometryGeneration;
+    ++s_blasRefits;
+    TracyPlot("BLAS refits (cumulative)", s_blasRefits);
+    return;
+  }
+
+  // Full build. Defer the previous BLAS + storage; an in-flight TLAS
+  // build/trace may still reference them until the GPU passes this frame's
+  // timeline value.
+  if (!m_blas.isEmpty())
+    pGraphics->graphicsDefer.push(m_blas);
+  if (!m_blasStorage.isEmpty())
+    pGraphics->graphicsDefer.push(m_blasStorage);
+  m_blas = {};
+  m_blasStorage = {};
+  m_blasAllowsUpdate = false;
+
   RIAccelStructureDesc asDesc = {};
   asDesc.type = RI_ACCEL_STRUCTURE_TYPE_BOTTOM_LEVEL;
-  asDesc.flags = RI_ACCEL_BUILD_PREFER_FAST_TRACE;
+  // Deforming meshes rebuild/refit every frame they move: favour build speed
+  // and keep the tree updatable. Static meshes build once and are traced every
+  // frame, so they keep the faster-trace layout.
+  asDesc.flags = deforming
+                     ? (RI_ACCEL_BUILD_ALLOW_UPDATE | RI_ACCEL_BUILD_PREFER_FAST_BUILD)
+                     : RI_ACCEL_BUILD_PREFER_FAST_TRACE;
   asDesc.geometryOrInstanceNum = 1;
   asDesc.geometries = &geom;
 
   uint64_t storageSize = 0;
   uint64_t buildScratchSize = 0;
-  asDesc.getMemoryReqs(device, &storageSize, &buildScratchSize, NULL );
+  uint64_t updateScratchSize = 0;
+  asDesc.getMemoryReqs(device, &storageSize, &buildScratchSize,
+                       deforming ? &updateScratchSize : NULL);
 
   // Cumulative; the plot's per-frame slope is the build rate.
   static int64_t s_blasBuilds = 0, s_blasStorageBytes = 0;
@@ -731,7 +792,14 @@ void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
   buildDesc.scratchBuffer = &scratchReq.block.buffer;
   cmd->buildBlas(device, &buildDesc, 1);
 
-  m_blasGeneration = m_generation;
+  m_blasGeneration = m_geometryGeneration;
+  m_blasAllowsUpdate = deforming;
+  m_blasVertexNum = vertexNum;
+  m_blasIndexNum = indexNum;
+  m_blasPositionBuffer = position->buffer.Get();
+  m_blasIndexBuffer = m_indexBuffer.Get();
+  m_blasUpdateScratchSize = updateScratchSize;
+  m_blasRefitCount = 0;
 }
 
 RIBuffer *cVertexBuffer::VertexElement::GetBuffer() const {
@@ -766,6 +834,9 @@ void cVertexBuffer::UpdateData(tVertexElementFlag aTypes, bool abIndices) {
   // stay frozen at the last submitted state — silently breaking ray-traced
   // shadows for skinned meshes that re-skin into m_shadowData each frame.
   m_generation++;
+  // Only geometry the BLAS reads invalidates it.
+  if ((aTypes & eVertexElementFlag_Position) || abIndices)
+    m_geometryGeneration++;
 }
 
 float *cVertexBuffer::GetFloatArray(eVertexBufferElement aElement) {
@@ -808,6 +879,8 @@ void cVertexBuffer::ResizeArray(eVertexBufferElement aElement, int alSize) {
     m_updateFlags |= element->flag;
     element->m_shadowData.resize(alSize * GetSizeFromHPL(element->format));
     m_generation++;
+    if (aElement == eVertexBufferElement_Position)
+      m_geometryGeneration++;
   }
 }
 
@@ -815,6 +888,7 @@ void cVertexBuffer::ResizeIndices(int alSize) {
   m_updateIndices = true;
   m_indices.resize(alSize);
   m_generation++;
+  m_geometryGeneration++;
 }
 
 const cVertexBuffer::VertexElement *

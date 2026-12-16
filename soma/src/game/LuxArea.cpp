@@ -55,6 +55,7 @@ void iLuxAreaLoader::Load(const tString &asName, int alID, bool abActive, const 
 	//////////////////
 	//Load variables
 	LoadVariables(pArea, apWorld);
+	pArea->SetCollideCallbackVars(GetVarString("CC_Entities", ""), GetVarString("CC_Funcs", ""));
 
 	//////////////////////////////
 	// Load type specific properties
@@ -83,6 +84,13 @@ iLuxArea::iLuxArea(const tString &asName, int alID, cLuxMap *apMap, eLuxAreaType
 	mAreaType = aAreaType;
 
 	mpBody = NULL;
+
+	mbMovingLinear = false;
+	mvMoveLinearGoal = 0;
+	mfMoveLinearAcc = 0;
+	mfMoveLinearMaxSpeed = 0;
+	mfMoveLinearSpeed = 0;
+	mfMoveLinearSlowdownDist = 0;
 }
 
 //-----------------------------------------------------------------------
@@ -160,6 +168,71 @@ void iLuxArea::OnSetActive(bool abX)
 void iLuxArea::OnUpdate(float afTimeStep)
 {
 	
+}
+
+//-----------------------------------------------------------------------
+
+void iLuxArea::MoveLinearTo(const cVector3f& avGoal, float afAcc, float afMaxSpeed, float afSlowdownDist,
+							bool abResetSpeed, const tString& asCallback)
+{
+	mbMovingLinear = true;
+	mvMoveLinearGoal = avGoal;
+	mfMoveLinearAcc = afAcc;
+	mfMoveLinearMaxSpeed = afMaxSpeed;
+	mfMoveLinearSlowdownDist = afSlowdownDist;
+	msMoveLinearCallback = asCallback;
+	if(abResetSpeed) mfMoveLinearSpeed = 0;
+}
+
+//-----------------------------------------------------------------------
+
+// Same speed profile as iLuxProp::UpdateLinearMoving, but a trigger body has no
+// dynamics, so the position is set directly.
+void iLuxArea::UpdateScriptedMovement(float afTimeStep)
+{
+	if(mbMovingLinear==false || mpBody==NULL || afTimeStep <= 0) return;
+
+	const cVector3f vPos = mpBody->GetLocalPosition();
+	const cVector3f vDelta = mvMoveLinearGoal - vPos;
+	const float fDist = vDelta.Length();
+
+	cVector3f vNewPos;
+	bool bArrived = false;
+	if(fDist <= mfMoveLinearSpeed*afTimeStep*1.05f || fDist < 0.01f)
+	{
+		vNewPos = mvMoveLinearGoal;
+		mfMoveLinearSpeed = 0;
+		bArrived = true;
+	}
+	else
+	{
+		if(fDist < mfMoveLinearSlowdownDist)
+		{
+			mfMoveLinearSpeed = (fDist / mfMoveLinearSlowdownDist) * mfMoveLinearMaxSpeed;
+		}
+		else
+		{
+			mfMoveLinearSpeed += mfMoveLinearAcc * afTimeStep;
+			if(mfMoveLinearSpeed > mfMoveLinearMaxSpeed) mfMoveLinearSpeed = mfMoveLinearMaxSpeed;
+		}
+		const float fStep = cMath::Min(mfMoveLinearSpeed * afTimeStep, fDist);
+		vNewPos = vPos + (vDelta / fDist) * fStep;
+	}
+
+	cMatrixf mtx = mpBody->GetLocalMatrix();
+	mtx.SetTranslation(vNewPos);
+	mpBody->SetMatrix(mtx);
+
+	if(bArrived)
+	{
+		mbMovingLinear = false;
+		if(msMoveLinearCallback != "" && mpMap)
+		{
+			const tString sCallback = msMoveLinearCallback;
+			msMoveLinearCallback = "";
+			mpMap->RunTimer(sCallback, msName); // void Func(const tString &in asArea)
+		}
+	}
 }
 
 //-----------------------------------------------------------------------

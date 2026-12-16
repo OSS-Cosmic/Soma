@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "LuxBase.h"
+#include "LuxConfigHandler.h"
 #include "LuxDebugHandler.h"
 #include "LuxEffectHandler.h"
 #include "resources/ConfigFile.h"
@@ -108,6 +109,11 @@ void AddTodoMessage(const std::string &s, bool abCheck) { AddDebugMessage("TODO:
 void AddTodoMessage1(const std::string &s) { AddTodoMessage(s, false); }
 bool ScriptDebugOn() { return gpBase && gpBase->mpDebugHandler && gpBase->mpDebugHandler->GetScriptDebugOn(); }
 cLuxMap *GetCurrentMap() { return CurrentMap(); }
+// No background map streaming: Map_ChangeMap loads synchronously, so a "preload"
+// is always complete. Returning false stalls retail scripts that poll it (the
+// subway end waits 15s for 00_03_laboratory).
+bool IsReadyToChangeMap() { return true; }
+void SetMapPreloadPriority(int) {}
 cLuxPlayer *GetPlayer() { return gpBase ? gpBase->mpPlayer : nullptr; }
 // Retail cGlobalScriptFuncs::GetMainMenuFile returns <MainMenu File> from
 // main_init.cfg; StartMap is a scripted map change to it (MenuHandler's
@@ -153,9 +159,23 @@ cConfigFile *GetUserConfig() {
 }
 cConfigFile *GetKeyConfig() { return gpBase ? gpBase->mpUserKeyConfig : nullptr; }
 cConfigFile *GetGameConfig() { return gpBase ? gpBase->mpGameCfg : nullptr; }
+// Retail cGlobalScriptFuncs::ApplyUserConfig: push the user config to the
+// engine, then let every module (player FOV, input, script modules) reload
+// it. Returns true when a restart is needed. Saving is the script's job
+// (MenuHandler::ApplySettings saves when cLux_GetSaveConfigAtExit()).
 bool ApplyUserConfig() {
-  if (gpBase && gpBase->mpUserConfig) gpBase->mpUserConfig->Save();
-  return false; // no restart needed
+  if (gpBase == nullptr || gpBase->mpUserConfig == nullptr || gpBase->mpConfigHandler == nullptr) return false;
+  const bool bRestart = gpBase->mpConfigHandler->ApplyUserConfig();
+  gpBase->RunModuleMessage(eLuxUpdateableMessage_LoadUserConfig);
+  return bRestart;
+}
+// Retail returns a cLuxBase flag that is set unless saving is disabled; the
+// port always saves.
+bool GetSaveConfigAtExit() { return true; }
+// Config files that fail to load are replaced by defaults in LoadConfigFile.
+bool HasConfigLoadError(std::string &asError) {
+  asError.clear();
+  return false;
 }
 
 // Pause: the map logic stops while the in-game menu is up.
@@ -307,6 +327,7 @@ std::string EGetVarString(const std::string &e, const std::string &v) { return E
 bool EGetVarBool(const std::string &e, const std::string &v) { return EVar(e, v).b; }
 int EGetVarInt(const std::string &e, const std::string &v) { return EVar(e, v).i; }
 float EGetVarFloat(const std::string &e, const std::string &v) { return EVar(e, v).f; }
+void EnergySourceSetEnergy(const std::string &e, float x) { EVar(e, "Energy").f = x; }
 cColor EGetVarColor(const std::string &e, const std::string &v) { return EVar(e, v).c; }
 
 // ------------------------------------------------------------------ Entity_
@@ -355,14 +376,23 @@ iLuxEntity *FilterClass(iLuxEntity *e, const std::string &cls) {
   if (e && !cls.empty() && cLuxEntityScript::GetEntityClassName(e) != cls) return nullptr;
   return e;
 }
+// The player entity (HPL3 eLuxEntityType_Player = 6), named "Player"; map files
+// also spell it "player".
+bool IsPlayerName(const std::string &n) { return cString::ToLowerCase(n) == "player"; }
+bool PlayerTypeOk(int type) { return type == 6 || type == 7; }
+iLuxEntity *PlayerProxy() { return gpBase && gpBase->mpPlayer ? gpBase->mpPlayer->GetEntityProxy() : nullptr; }
+
 iLuxEntity *MapGetEntityByName(cLuxMap *m, const std::string &n, int type, const std::string &cls) {
+  if (IsPlayerName(n) && PlayerTypeOk(type) && cls.empty()) return PlayerProxy();
   return IsNullObject(m) ? nullptr : FilterClass(m->GetEntityByName(n, ToAmnesiaType(type)), cls);
 }
 iLuxEntity *MapGetEntityByID(cLuxMap *m, tID id, int type, const std::string &cls) {
   if (IsNullObject(m) || !id.IsValid()) return nullptr;
+  if (id.mlValue == (uint64_t)cLuxPlayerEntityProxy::kID) return PlayerTypeOk(type) ? PlayerProxy() : nullptr;
   return FilterClass(m->GetEntityByID((int)id.mlValue, ToAmnesiaType(type)), cls);
 }
 tID MapGetEntityIDByName(cLuxMap *m, const std::string &n, int type, const std::string &) {
+  if (IsPlayerName(n) && PlayerTypeOk(type)) return tID((uint64_t)cLuxPlayerEntityProxy::kID);
   iLuxEntity *e = IsNullObject(m) ? nullptr : m->GetEntityByName(n, ToAmnesiaType(type));
   return e ? tID((uint64_t)e->GetID()) : tID();
 }
@@ -371,13 +401,46 @@ float MapGetTimerTime(cLuxMap *m, const std::string &n) {
   cLuxEventTimer *t = IsNullObject(m) ? nullptr : m->GetTimer(n);
   return t ? t->mfCount : 0.0f;
 }
+// Entities of the map matching asName (HPL3 '*' wildcards), type and script class.
+std::vector<iLuxEntity *> MapMatchEntities(cLuxMap *m, const std::string &name, int type, const std::string &cls) {
+  std::vector<iLuxEntity *> v;
+  if (IsPlayerName(name)) {
+    if (PlayerTypeOk(type) && cls.empty() && PlayerProxy()) v.push_back(PlayerProxy());
+    return v;
+  }
+  if (IsNullObject(m)) return v;
+  for (iLuxEntity *e : m->GetEntityList()) {
+    if (type != 7 && e->GetEntityType() != ToAmnesiaType(type)) continue;
+    if (!WildcardMatch(name.c_str(), e->GetName().c_str())) continue;
+    if (!FilterClass(e, cls)) continue;
+    v.push_back(e);
+  }
+  return v;
+}
+void MapGetEntityArrayID(asIScriptGeneric *g) {
+  auto *m = static_cast<cLuxMap *>(g->GetObject());
+  const std::string &name = **static_cast<std::string **>(g->GetAddressOfArg(0));
+  int type = *static_cast<int *>(g->GetAddressOfArg(1));
+  const std::string &cls = **static_cast<std::string **>(g->GetAddressOfArg(2));
+  auto *out = *static_cast<CScriptArray **>(g->GetAddressOfArg(3));
+  bool found = false;
+  if (out)
+    for (iLuxEntity *e : MapMatchEntities(m, name, type, cls)) {
+      tID id((uint64_t)e->GetID());
+      out->InsertLast(&id);
+      found = true;
+    }
+  g->SetReturnByte(found ? 1 : 0);
+}
 void MapGetEntityArray(asIScriptGeneric *g) {
   auto *m = static_cast<cLuxMap *>(g->GetObject());
   const std::string &name = **static_cast<std::string **>(g->GetAddressOfArg(0));
   int type = *static_cast<int *>(g->GetAddressOfArg(1));
   auto *out = *static_cast<CScriptArray **>(g->GetAddressOfArg(3));
   bool found = false;
-  if (!IsNullObject(m) && out) {
+  if (out && IsPlayerName(name)) {
+    for (iLuxEntity *e : MapMatchEntities(m, name, type, "")) { out->InsertLast(&e); found = true; }
+  } else if (!IsNullObject(m) && out) {
     // HPL3 matches names with wildcards ('*'); Amnesia entity names are exact.
     tLuxEntityList &lst = m->GetEntityList();
     for (iLuxEntity *e : lst) {
@@ -397,7 +460,11 @@ const tID &EntityGetID(iLuxEntity *e) {
   id = IsNullObject(e) ? tID() : tID((uint64_t)e->GetID());
   return id;
 }
-int EntityGetType(iLuxEntity *e) { return IsNullObject(e) ? 7 : ToHpl3Type(e->GetEntityType()); }
+int EntityGetType(iLuxEntity *e) {
+  if (IsNullObject(e)) return 7;
+  if (dynamic_cast<cLuxPlayerEntityProxy *>(e)) return 6;
+  return ToHpl3Type(e->GetEntityType());
+}
 // The entity's own map: during map load it is not the current map yet.
 cLuxMap *EntityGetMap(iLuxEntity *e) { return !IsNullObject(e) && e->GetMap() ? e->GetMap() : CurrentMap(); }
 
@@ -408,10 +475,37 @@ void StringGetStringVec(asIScriptGeneric *g) {
   auto *out = *static_cast<CScriptArray **>(g->GetAddressOfArg(1));
   const std::string *sep = *static_cast<std::string **>(g->GetAddressOfArg(2));
   tStringVec v;
-  tString sSep = sep ? *sep : tString(" ");
-  cString::GetStringVec(s, v, &sSep);
+  // An empty separator means the engine defaults (space, tab, comma ...), as in retail.
+  tString sSep = sep ? *sep : tString();
+  cString::GetStringVec(s, v, sSep.empty() ? nullptr : &sSep);
   if (out)
     for (auto &x : v) out->InsertLast(&x);
+}
+
+// cString_GetNumericSuffix*: trailing digits of a name ("Knob_12" -> 12).
+std::string StringGetNumericSuffix(const std::string &s) { return cString::GetNumericSuffix(s, nullptr); }
+int StringGetNumericSuffixInt(const std::string &s, int alDefault) {
+  tString sSuffix = cString::GetNumericSuffix(s, nullptr);
+  return sSuffix.empty() ? alDefault : cString::ToInt(sSuffix.c_str(), alDefault);
+}
+float StringGetNumericSuffixFloat(const std::string &s, float afDefault) {
+  tString sSuffix = cString::GetNumericSuffix(s, nullptr);
+  return sSuffix.empty() ? afDefault : cString::ToFloat(sSuffix.c_str(), afDefault);
+}
+
+void StringGetFloatVec(asIScriptGeneric *g) {
+  const std::string &s = **static_cast<std::string **>(g->GetAddressOfArg(0));
+  auto *out = *static_cast<CScriptArray **>(g->GetAddressOfArg(1));
+  const std::string *sep = *static_cast<std::string **>(g->GetAddressOfArg(2));
+  tStringVec v;
+  // An empty separator means the engine defaults (space, tab, comma ...), as in retail.
+  tString sSep = sep ? *sep : tString();
+  cString::GetStringVec(s, v, sSep.empty() ? nullptr : &sSep);
+  if (out)
+    for (auto &x : v) {
+      float f = cString::ToFloat(x.c_str(), 0);
+      out->InsertLast(&f);
+    }
 }
 
 // "h:mm:ss.hh" style clock text (retail native; the E3 demo's helper_general.hps
@@ -551,8 +645,13 @@ tString GameIncludeResolver(const tString &asInclude, const tString &) {
 // The cScript_SetGlobalReturn* value, for native callers of cScript_RunGlobalFunc.
 bool GetGlobalReturnBool() { return gGlobalReturn.b; }
 float GetGlobalReturnFloat() { return gGlobalReturn.f; }
+cVector3f GetGlobalReturnVector3f() { return gGlobalReturn.v3; }
+int GetGlobalReturnInt() { return gGlobalReturn.i; }
 
 void SetGlobalFuncArgString(int i, const std::string &x) { SetArgString(i, x); }
+void SetGlobalFuncArgBool(int i, bool x) { SetArgBool(i, x); }
+void SetGlobalFuncArgInt(int i, int x) { SetArgInt(i, x); }
+void SetGlobalFuncArgFloat(int i, float x) { SetArgFloat(i, x); }
 
 void InstallGameIncludeResolver() { cSqScript::SetIncludeResolver(GameIncludeResolver); }
 
@@ -560,6 +659,12 @@ void RegisterMathFunctions(asIScriptEngine *engine) {
   RegisterMathExtraFunctions(engine);
   RegFunc("void cString_GetStringVec(const tString&in asData, array<tString>&inout avVec, const tString&in asSeparator)",
           &StringGetStringVec);
+  RegFunc("void cString_GetFloatVec(const tString&in asData, array<float> &inout avOutFloats, const tString&in asSepp)",
+          &StringGetFloatVec);
+  RegFunc("tString cString_GetNumericSuffix(const tString&in asStr)", &Gen<&StringGetNumericSuffix>);
+  RegFunc("int cString_GetNumericSuffixInt(const tString&in aString, int alDefault=0)", &Gen<&StringGetNumericSuffixInt>);
+  RegFunc("float cString_GetNumericSuffixFloat(const tString&in aString, float afDefault=0)",
+          &Gen<&StringGetNumericSuffixFloat>);
 }
 
 void RegisterGameFunctions(asIScriptEngine *engine) {
@@ -587,6 +692,8 @@ void RegisterGameFunctions(asIScriptEngine *engine) {
   RegFunc("void cLux_AddTodoMessage(const tString&in asText, bool abCheckForDuplicates)", &Gen<&AddTodoMessage>);
   RegFunc("void cLux_AddTodoMessage(const tString&in asText)", &Gen<&AddTodoMessage1>);
   RegFunc("bool cLux_ScriptDebugOn()", &Gen<&ScriptDebugOn>);
+  RegFunc("bool cLux_IsReadyToChangeMap()", &Gen<&IsReadyToChangeMap>);
+  RegFunc("void cLux_SetMapPreloadPriority(eWorldStreamPriority aPrio)", &Gen<&SetMapPreloadPriority>);
   RegFunc("cLuxMap@ cLux_GetCurrentMap()", &Gen<&GetCurrentMap>);
   RegFunc("cLuxPlayer@ cLux_GetPlayer()", &Gen<&GetPlayer>);
   RegFunc("bool cLux_IsChangingMap()", &Gen<&IsChangingMap>);
@@ -659,6 +766,8 @@ void RegisterGameFunctions(asIScriptEngine *engine) {
   RegFunc("cConfigFile@ cLux_GetKeyConfig()", &Gen<&GetKeyConfig>);
   RegFunc("cConfigFile@ cLux_GetGameConfig()", &Gen<&GetGameConfig>);
   RegFunc("bool cLux_ApplyUserConfig()", &Gen<&ApplyUserConfig>);
+  RegFunc("bool cLux_GetSaveConfigAtExit()", &Gen<&GetSaveConfigAtExit>);
+  RegFunc("bool cLux_HasConfigLoadError(tString&out asError)", &Gen<&HasConfigLoadError>);
   RegFunc("void cLux_SetGamePaused(bool abX)", &Gen<&SetGamePaused>);
   RegFunc("bool cLux_GetGamePaused()", &Gen<&GetGamePaused>);
   RegFunc("cLuxMusicHandler@ cLux_GetMusicHandler()", &Gen<&GetMusicHandler>);
@@ -706,6 +815,8 @@ void RegisterGameFunctions(asIScriptEngine *engine) {
   RegFunc("bool Entity_GetVarBool(const tString&in asEntityName, const tString&in asVarName)", &Gen<&EGetVarBool>);
   RegFunc("int Entity_GetVarInt(const tString&in asEntityName, const tString&in asVarName)", &Gen<&EGetVarInt>);
   RegFunc("float Entity_GetVarFloat(const tString&in asEntityName, const tString&in asVarName)", &Gen<&EGetVarFloat>);
+  // Energy sources (WAU flowers) have no native type here: the value is kept as an entity var.
+  RegFunc("void EnergySource_SetEnergy(const tString &in asName, float afX)", &Gen<&EnergySourceSetEnergy>);
   RegFunc("cColor Entity_GetVarColor(const tString&in asEntityName, const tString&in asVarName)", &Gen<&EGetVarColor>);
 
   RegMethod("cLuxMap", "iLuxEntity@ GetEntityByName(const tString&in asName, eLuxEntityType aType=eLuxEntityType_LastEnum, const tString&in asClassName=\"\")",
@@ -718,6 +829,8 @@ void RegisterGameFunctions(asIScriptEngine *engine) {
   RegMethod("cLuxMap", "float GetTimerTime(const tString&in asName)", &GenObj<&MapGetTimerTime>);
   RegMethod("cLuxMap", "bool GetEntityArray(const tString&in asName, eLuxEntityType aType, const tString&in asClassName, array<iLuxEntity@> &inout avOutEntities)",
             &MapGetEntityArray);
+  RegMethod("cLuxMap", "bool GetEntityArrayID(const tString&in asName, eLuxEntityType aType, const tString&in asClassName, array<tID> &inout avOutEntities)",
+            &MapGetEntityArrayID);
 
   RegFunc("bool cScript_RunGlobalFunc(const tString&in asObjName, const tString&in asClassName, const tString&in asFuncName)",
           &Gen<&RunGlobalFunc>);

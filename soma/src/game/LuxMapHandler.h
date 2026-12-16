@@ -86,6 +86,8 @@ public:
     void OnQuit();
 
 	void LoadUserConfig();
+	/** Retail cLuxMapHandler::OnAction: forwards to the current map's script class. */
+	void OnAction(int alAction, bool abPressed) override;
 	void SaveUserConfig();
 
 	void CreateDataCache();
@@ -123,6 +125,7 @@ public:
 	void ResumeSoundsAndMusic();
 
 	iPostEffect *GetPostEffect_ImageTrail(){ return mpPostEffect_ImageTrail;}
+	iPostEffect *GetPostEffect_ToneMap(){ return mpPostEffect_ToneMap;}
 	iPostEffect *GetPostEffect_Sepia(){ return mpPostEffect_Sepia;}
 	iPostEffect *GetPostEffect_RadialBlur(){ return mpPostEffect_RadialBlur;}
 

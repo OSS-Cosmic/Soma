@@ -56,6 +56,8 @@
 
 #include "SDL2/SDL.h"
 
+#include <tracy/Tracy.hpp>
+
 namespace hpl {
 
 //////////////////////////////////////////////////////////////////////////
@@ -490,9 +492,19 @@ void cEngine::Run() {
       while (mpLogicTimer->WantUpdate() && !GetGameIsDone()) {
         /////////////////////////////////////////////
         // Run Update callback in updater
-        mpUpdater->RunMessage(eUpdateableMessage_PreUpdate, GetStepSize());
-        mpUpdater->RunMessage(eUpdateableMessage_Update, GetStepSize());
-        mpUpdater->RunMessage(eUpdateableMessage_PostUpdate, GetStepSize());
+        ZoneScopedN("Engine::LogicStep");
+        {
+          ZoneScopedN("PreUpdate");
+          mpUpdater->RunMessage(eUpdateableMessage_PreUpdate, GetStepSize());
+        }
+        {
+          ZoneScopedN("Update");
+          mpUpdater->RunMessage(eUpdateableMessage_Update, GetStepSize());
+        }
+        {
+          ZoneScopedN("PostUpdate");
+          mpUpdater->RunMessage(eUpdateableMessage_PostUpdate, GetStepSize());
+        }
         bIsUpdated = true;
 
         if (mpInput->isQuitMessagePosted()) {
@@ -544,9 +556,18 @@ void cEngine::Run() {
       bBufferSwap = false;
 
       // Log("Swap done: %d\n", cPlatform::GetApplicationTime());
-      mpGraphics->CloseAndSubmitActiveSet();
-      mpUpdater->RunMessage(eUpdateableMessage_OnPostBufferSwap);
-      mpGraphics->BeginActiveSet();
+      {
+        ZoneScopedN("Graphics::CloseAndSubmitActiveSet");
+        mpGraphics->CloseAndSubmitActiveSet();
+      }
+      {
+        ZoneScopedN("OnPostBufferSwap");
+        mpUpdater->RunMessage(eUpdateableMessage_OnPostBufferSwap);
+      }
+      {
+        ZoneScopedN("Graphics::BeginActiveSet");
+        mpGraphics->BeginActiveSet();
+      }
       bSwappedOnce = true;
       if (mbRenderOnce)
         continue;
@@ -562,16 +583,25 @@ void cEngine::Run() {
 
       // On draw callback sending that to gui, etc
       START_TIMING(OnDraw)
-      mpUpdater->RunMessage(eUpdateableMessage_OnDraw, mfFrameTime);
+      {
+        ZoneScopedN("OnDraw");
+        mpUpdater->RunMessage(eUpdateableMessage_OnDraw, mfFrameTime);
+      }
       STOP_TIMING(OnDraw)
 
       // Render this frame
       START_TIMING(RenderAll)
-      mpScene->Render(mfFrameTime, tSceneRenderFlag_All);
+      {
+        ZoneScopedN("Scene::Render");
+        mpScene->Render(mfFrameTime, tSceneRenderFlag_All);
+      }
       STOP_TIMING(RenderAll)
 
       START_TIMING(PostRender)
-      mpUpdater->RunMessage(eUpdateableMessage_OnPostRender, mfFrameTime);
+      {
+        ZoneScopedN("OnPostRender");
+        mpUpdater->RunMessage(eUpdateableMessage_OnPostRender, mfFrameTime);
+      }
       STOP_TIMING(PostRender)
 
       START_TIMING(FlushRender)

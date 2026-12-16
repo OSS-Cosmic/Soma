@@ -40,6 +40,15 @@ public:
 	void UpdatePropSpecific(float afTimeStep);
 	void BeforePropDestruction();
 
+	//////////////////////
+	//Agent (cLuxAgent script base): character body for the script's
+	//GetCharBody(). Created inactive: the mesh stays where the map put it and
+	//animation (root motion) moves the character, as with retail's
+	//StaticCollider agents.
+	iCharacterBody* GetAgentCharBody() const { return mpAgentCharBody; }
+	bool GetStaticCollider() const { return mbStaticCollider; }
+	void SetStaticCollider(bool abX) { mbStaticCollider = abX; }
+
 	eLuxFocusCrosshair GetFocusCrosshair(iPhysicsBody *apBody, const cVector3f &avPos);
 
 	//////////////////////
@@ -56,6 +65,10 @@ public:
 protected:
 	void OnHealthChange();
 	void OnStartMove();
+
+private:
+	iCharacterBody *mpAgentCharBody = NULL;
+	bool mbStaticCollider = true;
 };
 
 //----------------------------------------------

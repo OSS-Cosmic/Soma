@@ -30,6 +30,8 @@
 #include "scene/Scene.h"
 #include "scene/World.h"
 
+#include <cstdlib>
+static bool PDbg(){ static const bool b = getenv("HPL_DEBUG_PLAYER")!=NULL; return b; }
 namespace hpl {
 	//////////////////////////////////////////////////////////////////////////
 	// COLLIDE GRAVITY
@@ -777,8 +779,15 @@ namespace hpl {
 		mvForce = avForce;
 	}
 	
+	static int glPDbgAfterJump = 0; // [pdbg] updates left to trace after a jump force
 	void iCharacterBody::AddForce(const cVector3f &avForce)
 	{
+		if(PDbg() && cMath::Abs(avForce.y) > 1000)
+		{
+			Log("[pdbg] CharBody AddForce %s onGroundCount %d vel %s force %s mass %g\n", avForce.ToString().c_str(),
+				mlOnGroundCount, mvVelocity.ToString().c_str(), mvForce.ToString().c_str(), mfMass);
+			glPDbgAfterJump = 4;
+		}
 		mvForce += avForce;
 	}
 	
@@ -1733,7 +1742,14 @@ namespace hpl {
 
 		//////////////////
 		// Normal force
+		const cVector3f vPDbgVelBefore = mvVelocity;
 		mvVelocity += mvForce * (afTimeStep * (1.0f/mfMass));
+		if(PDbg() && glPDbgAfterJump > 0)
+		{
+			--glPDbgAfterJump;
+			Log("[pdbg] CharBody integrate dt %g force %s vel %s -> %s onGroundCount %d pos %s\n", afTimeStep, mvForce.ToString().c_str(),
+				vPDbgVelBefore.ToString().c_str(), mvVelocity.ToString().c_str(), mlOnGroundCount, mvPosition.ToString().c_str());
+		}
 		mvForce =0;
 	}
 
