@@ -66,6 +66,8 @@ namespace hpl {
 		const cMapToneMapping& GetMapSettings() const { return mMap; }
 
 		void AddExposureArea(const cExposureAreaDesc& aArea) { mvAreas.push_back(aArea); }
+		// A world reused across map loads (the level editor) starts each map clean.
+		void ClearExposureAreas() { mvAreas.clear(); }
 		const std::vector<cExposureAreaDesc>& GetExposureAreas() const { return mvAreas; }
 
 		// Moves the fade toward the target the camera position asks for. The

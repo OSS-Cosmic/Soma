@@ -140,6 +140,12 @@ namespace hpl {
 		inline void SetDecalList(int alOffset, int alCount){ mlDecalListOffset = alOffset; mlDecalListCount = alCount; }
 		inline int GetDecalListOffset() const { return mlDecalListOffset; }
 		inline int GetDecalListCount() const { return mlDecalListCount; }
+		// Which decals may project onto this object, as eDecalReceiver bits
+		// (scene/Decal.h): what the object is (map static object, primitive,
+		// entity), as HPL3's editor decided it. 0 = unknown; World falls back
+		// to the container (static set = static object).
+		inline void SetDecalReceiverCategory(int alX){ mlDecalReceiverCategory = (uint8_t)alX; }
+		inline int GetDecalReceiverCategory() const { return mlDecalReceiverCategory; }
 
 	protected:
 		uint64_t mUniqueCookie;
@@ -180,6 +186,7 @@ namespace hpl {
 
 		int mlDecalListOffset = 0;
 		int mlDecalListCount = 0;
+		uint8_t mlDecalReceiverCategory = 0;
 	};
 };
 #endif // HPL_RENDERABLE_H

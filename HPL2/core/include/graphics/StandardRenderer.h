@@ -28,6 +28,7 @@ class cStandardEnvironmentPass;
 class cStandardDecalPass;
 class cStandardTranslucentPass;
 class cStandardAmbientOcclusionPass;
+class cStandardDepthOfFieldPass;
 class cVertexBuffer;
 
 // Independent opaque raster backend. It records a packed TriangleHit target
@@ -112,6 +113,8 @@ private:
   std::unique_ptr<cStandardTranslucentPass> m_translucent;
   std::unique_ptr<cStandardWaterPass> m_water;
   std::unique_ptr<cStandardAmbientOcclusionPass> m_ambientOcclusion;
+  std::unique_ptr<cStandardDepthOfFieldPass> m_depthOfField;
+  bool m_depthOfFieldLoaded = false;
   // Shadows and indirect diffuse from radiance cascades
   std::unique_ptr<cStandardRadianceCascades> m_radianceCascades;
   bool m_forceFallback = false;

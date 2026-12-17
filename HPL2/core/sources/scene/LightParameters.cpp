@@ -119,6 +119,8 @@ namespace hpl {
             {"AreaLight", eLightElementShape_Area, true},
             // Sun / moon for outdoor scenes; the retail games had none.
             {"DirectionalLight", eLightElementShape_Directional, true},
+            // Tube light: a point light stretched along local X. Both backends.
+            {"CylinderLight", eLightElementShape_Cylinder, false},
         };
         cLightElementInfo info;
         if(asTag == nullptr) return info;
@@ -133,6 +135,24 @@ namespace hpl {
             }
         }
         return info;
+    }
+
+    eLightGoboType ParseLightGoboType(const char *asValue)
+    {
+        if(asValue == nullptr) return eLightGoboType_Diffuse;
+        auto equalsNoCase = [](const char *a, const char *b) {
+            for(; *a && *b; ++a, ++b)
+            {
+                char ca = *a, cb = *b;
+                if(ca >= 'A' && ca <= 'Z') ca = char(ca - 'A' + 'a');
+                if(cb >= 'A' && cb <= 'Z') cb = char(cb - 'A' + 'a');
+                if(ca != cb) return false;
+            }
+            return *a == *b;
+        };
+        if(equalsNoCase(asValue, "specular")) return eLightGoboType_Specular;
+        if(equalsNoCase(asValue, "diffusespecular")) return eLightGoboType_DiffuseSpecular;
+        return eLightGoboType_Diffuse;
     }
 
     cLegacyLightParameters ResolveLegacyLightParameters(const cLegacyLightInput &aInput,

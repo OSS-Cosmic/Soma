@@ -26,6 +26,9 @@
 
 #include <tinyxml2.h>
 
+#include <algorithm>
+#include <cmath>
+
 #include "resources/Resources.h"
 #include "resources/LowLevelResources.h"
 #include "resources/MaterialManager.h"
@@ -35,8 +38,10 @@
 #include "physics/PhysicsBody.h"
 
 #include "scene/World.h"
+#include "scene/ParticleSystem.h"
 
 #include "math/Math.h"
+#include "scene/ParticleLifeCurve.h"
 
 #include "system/String.h"
 
@@ -189,7 +194,14 @@ namespace hpl {
 
 	/////////////////////////
 
-	void cParticleEmitterData_UserData::LoadFromElement(tinyxml2::XMLElement *apElement)
+	static eEasing GetEasing(tinyxml2::XMLElement *apElement, const char *asName)
+	{
+		return cMath::ToEasing(apElement->Attribute(asName));
+	}
+
+	/////////////////////////
+
+	void cParticleEmitterData_UserData::LoadFromElement(tinyxml2::XMLElement *apElement, int alVersion)
 	{
 		///////// GENERAL /////////////
 		msName =  cString::ToString(apElement->Attribute("Name"),"");
@@ -209,6 +221,7 @@ namespace hpl {
 
 		mfWarmUpTime = cString::ToFloat(apElement->Attribute("WarmUpTime"),0);
 		mfWarmUpStepsPerSec = cString::ToFloat(apElement->Attribute("WarmUpStepsPerSec"),60);
+		if(mfWarmUpStepsPerSec < 1) mfWarmUpStepsPerSec = 1;
 
 		mfMinPauseLength = cString::ToFloat(apElement->Attribute("MinPauseLength"),0);
 		mfMaxPauseLength = cString::ToFloat(apElement->Attribute("MaxPauseLength"),0);
@@ -273,6 +286,9 @@ namespace hpl {
 		mfMinStartRadius = cString::ToFloat(apElement->Attribute("MinStartRadius"),0);
 		mfMaxStartRadius = cString::ToFloat(apElement->Attribute("MaxStartRadius"),0);
 
+		mvMinOffset = cString::ToVector2f(apElement->Attribute("MinOffset"),0);
+		mvMaxOffset = cString::ToVector2f(apElement->Attribute("MaxOffset"),0);
+
 // NEW
 //		cMesh *mshTempMesh = mpResources->GetMeshManager()->CreateMesh("character_roach.dae");
 //		mVBMeshData = mshTempMesh->GetSubMeshName("polySurfaceShape38")->GetVertexBuffer();
@@ -315,6 +331,14 @@ namespace hpl {
 
 		mCoordSystem = GetCoordSystem(apElement->Attribute("CoordSystem"));
 
+		mvStartRelVelocity = cString::ToVector3f(apElement->Attribute("StartRelVelocity"),1);
+		mvMiddleRelVelocity = cString::ToVector3f(apElement->Attribute("MiddleRelVelocity"),1);
+		mvEndRelVelocity = cString::ToVector3f(apElement->Attribute("EndRelVelocity"),1);
+		mfMiddleRelVelocityTime = cString::ToFloat(apElement->Attribute("MiddleRelVelocityTime"),0);
+		mfMiddleRelVelocityLength = cString::ToFloat(apElement->Attribute("MiddleRelVelocityLength"),0);
+		mStartToMiddleVelocityEasing = GetEasing(apElement, "StartToMiddleVelocityEasing");
+		mMiddleToEndVelocityEasing = GetEasing(apElement, "MiddleToEndVelocityEasing");
+
 		// NEW
 
 		mbUsePartSpin = cString::ToBool(apElement->Attribute("UsePartSpin"),false);
@@ -346,11 +370,27 @@ namespace hpl {
 		mvMinStartSize = cString::ToVector2f(apElement->Attribute("MinStartSize"),1);
 		mvMaxStartSize = cString::ToVector2f(apElement->Attribute("MaxStartSize"),1);
 
-		mfStartRelSize = cString::ToFloat(apElement->Attribute("StartRelSize"),0);
-		mfMiddleRelSize = cString::ToFloat(apElement->Attribute("MiddleRelSize"),0);
+		mbKeepAspectRatio = cString::ToBool(apElement->Attribute("KeepAspectRatio"),false);
+
+		if(alVersion == 100)
+		{
+			// Legacy files: one uniform scale, linear curve.
+			mvStartRelSize = cString::ToFloat(apElement->Attribute("StartRelSize"),0);
+			mvMiddleRelSize = cString::ToFloat(apElement->Attribute("MiddleRelSize"),0);
+			mvEndRelSize = cString::ToFloat(apElement->Attribute("EndRelSize"),0);
+			mStartToMiddleSizeEasing = eEasing_Linear;
+			mMiddleToEndSizeEasing = eEasing_Linear;
+		}
+		else
+		{
+			mvStartRelSize = cString::ToVector2f(apElement->Attribute("StartRelSize"),0);
+			mvMiddleRelSize = cString::ToVector2f(apElement->Attribute("MiddleRelSize"),0);
+			mvEndRelSize = cString::ToVector2f(apElement->Attribute("EndRelSize"),0);
+			mStartToMiddleSizeEasing = GetEasing(apElement, "StartToMiddleSizeEasing");
+			mMiddleToEndSizeEasing = GetEasing(apElement, "MiddleToEndSizeEasing");
+		}
 		mfMiddleRelSizeTime = cString::ToFloat(apElement->Attribute("MiddleRelSizeTime"),0);
 		mfMiddleRelSizeLength = cString::ToFloat(apElement->Attribute("MiddleRelSizeLength"),0);
-		mfEndRelSize = cString::ToFloat(apElement->Attribute("EndRelSize"),0);
 
 		mbMultiplyRGBWithAlpha = cString::ToBool(apElement->Attribute("MultiplyRGBWithAlpha"),false);
 
@@ -359,11 +399,18 @@ namespace hpl {
 		mMinStartColor = cString::ToColor(apElement->Attribute("MinStartColor"),cColor(1,1));
 		mMaxStartColor = cString::ToColor(apElement->Attribute("MaxStartColor"),cColor(1,1));
 
+		mfMinStartBrightness = cString::ToFloat(apElement->Attribute("MinStartBrightness"),1);
+		mfMaxStartBrightness = cString::ToFloat(apElement->Attribute("MaxStartBrightness"),1);
+		mbKeepColorDiagonal = cString::ToBool(apElement->Attribute("KeepColorDiagonal"),false);
+		mbUseHSB = cString::ToBool(apElement->Attribute("UseHSB"),false);
+
 		mStartRelColor = cString::ToColor(apElement->Attribute("StartRelColor"),cColor(1,1));
 		mMiddleRelColor = cString::ToColor(apElement->Attribute("MiddleRelColor"),cColor(1,1));
 		mfMiddleRelColorTime = cString::ToFloat(apElement->Attribute("MiddleRelColorTime"),0);
 		mfMiddleRelColorLength = cString::ToFloat(apElement->Attribute("MiddleRelColorLength"),0);
 		mEndRelColor = cString::ToColor(apElement->Attribute("EndRelColor"),cColor(1,1));
+		mStartToMiddleColorEasing = GetEasing(apElement, "StartToMiddleColorEasing");
+		mMiddleToEndColorEasing = GetEasing(apElement, "MiddleToEndColorEasing");
 
 		/////////// COLLISION  ////////  
 		mbCollides = cString::ToBool(apElement->Attribute("Collides"),false);
@@ -462,7 +509,7 @@ namespace hpl {
 		mfPauseWaitCount =0;
 		mbPaused = false;
 		
-        mfCollideCount = 1.0f/(float)mpData->mlCollisionUpdateRate;
+        mfCollideCount = 1.0f/(float)std::max(mpData->mlCollisionUpdateRate, 1);
 
 		mCoordSystem = apData->mCoordSystem;
 		
@@ -485,10 +532,17 @@ namespace hpl {
 
 
 		//Calculate max size of particles.
-		float fSizeMul = apData->mfStartRelSize;
-		if(fSizeMul < apData->mfMiddleRelSize) fSizeMul = apData->mfMiddleRelSize;
-		if(fSizeMul < apData->mfEndRelSize) fSizeMul = apData->mfEndRelSize;
-		mvMaxDrawSize = apData->mvMaxStartSize * fSizeMul;
+		//Calculate max size of particles. Eased curves stay within their end
+		//points except the overshooting ones (Back, Elastic); allow for those.
+		cVector2f vSizeMul(	std::max({apData->mvStartRelSize.x, apData->mvMiddleRelSize.x, apData->mvEndRelSize.x}),
+							std::max({apData->mvStartRelSize.y, apData->mvMiddleRelSize.y, apData->mvEndRelSize.y}));
+		auto Overshoots = [](eEasing aE) { return aE >= eEasing_BackIn && aE <= eEasing_ElasticInOut; };
+		if(Overshoots(apData->mStartToMiddleSizeEasing) || Overshoots(apData->mMiddleToEndSizeEasing))
+			vSizeMul = vSizeMul * 1.5f;
+		//The billboard offset moves the quad by up to offset * size.
+		const float fOffset = std::max({std::fabs(apData->mvMinOffset.x), std::fabs(apData->mvMaxOffset.x),
+										std::fabs(apData->mvMinOffset.y), std::fabs(apData->mvMaxOffset.y)});
+		mvMaxDrawSize = apData->mvMaxStartSize * vSizeMul * (1 + fOffset);
 
 
 
@@ -652,9 +706,68 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	float cParticleEmitter_UserData::GetMaxParticleLife()
+	{
+		return mpData->mfMaxLifeSpan;
+	}
+
+	//-----------------------------------------------------------------------
+
+	void cParticleEmitter_UserData::SpawnSubParticles()
+	{
+		if(mvDeathPositions.empty()) return;
+		if(mpWorld == NULL || mpData->msDeathPS.empty())
+		{
+			mvDeathPositions.clear();
+			return;
+		}
+
+		// Swap out first: creating systems may re-enter particle code.
+		std::vector<cVector3f> vPositions;
+		vPositions.swap(mvDeathPositions);
+
+		for(const cVector3f &vPos : vPositions)
+		{
+			cParticleSystem *pPS = mpWorld->CreateParticleSystem(GetName() + "_Death", mpData->msDeathPS, cVector3f(1,1,1));
+			if(pPS == NULL) continue;
+			pPS->SetPosition(vPos);
+
+			// A death system that respawns would live forever, once per dead particle.
+			if(pPS->GetData() && pPS->GetData()->HasRespawningEmitters())
+			{
+				Warning("Death particle system '%s' has respawning emitters; not spawned.\n", mpData->msDeathPS.c_str());
+				pPS->KillInstantly();
+			}
+		}
+	}
+
+	//-----------------------------------------------------------------------
+
 	//////////////////////////////////////////////////////////////////////////
 	// PRIVATE METHODS
 	//////////////////////////////////////////////////////////////////////////
+
+	//-----------------------------------------------------------------------
+
+	cMatrixf cParticleEmitter_UserData::GetStartMatrix()
+	{
+		// Local particles live in the emitter's own space (rendering applies
+		// the emitter's world matrix), so they start from its origin.
+		if(mpData->mCoordSystem == eParticleEmitterCoordSystem_World)
+			return GetWorldMatrix();
+		return cMatrixf::Identity;
+	}
+
+	//-----------------------------------------------------------------------
+
+	namespace
+	{
+		float AgeOf(const cParticle *apParticle)
+		{
+			if(apParticle->mfStartLife <= 0) return 1;
+			return 1.0f - apParticle->mfLife / apParticle->mfStartLife;
+		}
+	}
 
 	//-----------------------------------------------------------------------
 
@@ -662,18 +775,78 @@ namespace hpl {
 	{
 		///////////////////////////////////
 		//Start Color
-		apParticle->mStartColor = cMath::RandRectColor(mpData->mMinStartColor,mpData->mMaxStartColor);
+		// Brightness scales rgb only, by its square root, so it acts on
+		// perceived intensity.
+		if(mpData->mbUseHSB)
+		{
+			cVector3f vMinHSB = cMath::RGBToHSB(mpData->mMinStartColor);
+			cVector3f vMaxHSB = cMath::RGBToHSB(mpData->mMaxStartColor);
+			// Go the short way round the hue circle.
+			const float fHueDiff = vMaxHSB.x - vMinHSB.x;
+			if(fHueDiff > 180) vMaxHSB.x -= 360;
+			else if(fHueDiff < -180) vMaxHSB.x += 360;
+
+			cVector3f vHSB;
+			float fBrightness, fAlpha;
+			if(mpData->mbKeepColorDiagonal)
+			{
+				const float fT = cMath::RandRectf(0, 1);
+				vHSB = vMinHSB * (1 - fT) + vMaxHSB * fT;
+				fBrightness = mpData->mfMinStartBrightness * (1 - fT) + mpData->mfMaxStartBrightness * fT;
+				fAlpha = mpData->mMinStartColor.a * (1 - fT) + mpData->mMaxStartColor.a * fT;
+			}
+			else
+			{
+				vHSB = cMath::RandRectVector3f(vMinHSB, vMaxHSB);
+				fBrightness = cMath::RandRectf(mpData->mfMinStartBrightness, mpData->mfMaxStartBrightness);
+				fAlpha = cMath::RandRectf(mpData->mMinStartColor.a, mpData->mMaxStartColor.a);
+			}
+			vHSB.x = cMath::Wrap(vHSB.x, 0, 360);
+
+			const float fBrightMul = std::sqrt(std::max(fBrightness, 0.0f));
+			const cColor rgb = cMath::HSBToRGB(vHSB);
+			apParticle->mStartColor = cColor(rgb.r * fBrightMul, rgb.g * fBrightMul, rgb.b * fBrightMul, fAlpha);
+		}
+		else
+		{
+			cColor col;
+			float fBrightness;
+			if(mpData->mbKeepColorDiagonal)
+			{
+				const float fT = cMath::RandRectf(0, 1);
+				col = mpData->mMinStartColor * (1 - fT) + mpData->mMaxStartColor * fT;
+				fBrightness = mpData->mfMinStartBrightness * (1 - fT) + mpData->mfMaxStartBrightness * fT;
+			}
+			else
+			{
+				fBrightness = cMath::RandRectf(mpData->mfMinStartBrightness, mpData->mfMaxStartBrightness);
+				col = cMath::RandRectColor(mpData->mMinStartColor, mpData->mMaxStartColor);
+			}
+			const float fBrightMul = std::sqrt(std::max(fBrightness, 0.0f));
+			col.r *= fBrightMul;
+			col.g *= fBrightMul;
+			col.b *= fBrightMul;
+			apParticle->mStartColor = col;
+		}
 		apParticle->mColor = apParticle->mStartColor * mpData->mStartRelColor;
 
-		
 		///////////////////////////////////
 		//Start Size
 		if(mpData->mvMinStartSize.y == 0 && mpData->mvMaxStartSize.y==0)
+		{
 			apParticle->mvStartSize = cMath::RandRectf(mpData->mvMinStartSize.x,mpData->mvMaxStartSize.x);
+		}
+		else if(mpData->mbKeepAspectRatio)
+		{
+			const float fT = cMath::RandRectf(0, 1);
+			apParticle->mvStartSize = mpData->mvMinStartSize * (1 - fT) + mpData->mvMaxStartSize * fT;
+		}
 		else
+		{
 			apParticle->mvStartSize = cMath::RandRectVector2f(mpData->mvMinStartSize,mpData->mvMaxStartSize);
-		apParticle->mvSize = apParticle->mvStartSize * mpData->mfStartRelSize;
-		
+		}
+		apParticle->mvSize = apParticle->mvStartSize * mpData->mvStartRelSize;
+
 		////////////////////////////////////
 		//Start sub division
 		if(mvSubDivUV.size() > 1)
@@ -693,95 +866,45 @@ namespace hpl {
 		apParticle->mfBounceAmount = cMath::RandRectf(mpData->mfMinBounceAmount, mpData->mfMaxBounceAmount);
 		apParticle->mlBounceCount = cMath::RandRectl(mpData->mlMinCollisionMax, mpData->mlMaxCollisionMax);
 
-		
 		////////////////////////////////////
 		//Start Position
+		const cMatrixf mtxStart = GetStartMatrix();
 
-		//Matrix to start from
-		cMatrixf mtxStart;
-		if(mpData->mCoordSystem == eParticleEmitterCoordSystem_World){
-			mtxStart = GetWorldMatrix();
-		}
-		else {
-			//Not what should be here, perhaps only identity.
-			mtxStart = GetLocalMatrix();
-		}
-		
-		//Sphere or box start
 		if(mpData->mStartPosType == ePEStartPosType_Box)
 		{
-			apParticle->mvPos = mtxStart.GetTranslation() + 
+			apParticle->mvPos = mtxStart.GetTranslation() +
 								cMath::RandRectVector3f(mpData->mvMinStartPos,mpData->mvMaxStartPos);
 		}
 		else if(mpData->mStartPosType == ePEStartPosType_Sphere)
 		{
-			cVector2f vRot = cMath::RandRectVector2f(	mpData->mvMinStartAngles,
-														mpData->mvMaxStartAngles);
-			cMatrixf mtxRot = cMath::MatrixRotate(vRot,eEulerRotationOrder_XYZ);
-			cVector3f vPos = cVector3f(0,cMath::RandRectf(mpData->mfMinStartRadius,mpData->mfMaxStartRadius),0);
-
-			apParticle->mvPos = mtxStart.GetTranslation() + cMath::MatrixMul(mtxRot,vPos);
+			apParticle->mvPos = mtxStart.GetTranslation() +
+								cMath::RandomSphereRangeInsidePoint(mpData->mvMinStartAngles, mpData->mvMaxStartAngles,
+																	mpData->mfMinStartRadius, mpData->mfMaxStartRadius);
 		}
-
-// NEW
-
-//		if (mpData->mVBMeshData)
-//		{
-/*
-			cVector3f vTrans = mtxStart.GetTranslation();
-			posI = cMath::RandRectl(0,mpData->mVBMeshData->GetVertexNum()-1);
-            vTrans.x += mpData->mpfMeshVtxData[posI*4];
-			vTrans.y += mpData->mpfMeshVtxData[posI*4 + 1];
-			vTrans.z += mpData->mpfMeshVtxData[posI*4 + 2];
-
-			apParticle->mvPos = vTrans;
-			*/
-//			apParticle->mvPos = mtxStart.GetTranslation() + mpData->mVBMeshData->GetVector3( eVertexElementFlag_Position, cMath::RandRectl(0,mpData->mVBMeshData->GetVertexNum()-1) );
-//			++posI;
-	//		if ( posI == mpData->mVBMeshData->GetVertexNum() )
-	//			posI = 0;
-//		}
-
-// ---
-
 
 		apParticle->mvLastPos = apParticle->mvPos;
 		apParticle->mvLastCollidePos = apParticle->mvPos;
 
-
 		////////////////////////////////////
 		//Start Velocity
-		
-		//Sphere or box start
+		cVector3f vVel(0);
 		if(mpData->mStartVelType == ePEStartPosType_Box)
 		{
-			apParticle->mvVel = cMath::RandRectVector3f(mpData->mvMinStartVel,mpData->mvMaxStartVel);
+			vVel = cMath::RandRectVector3f(mpData->mvMinStartVel,mpData->mvMaxStartVel);
 		}
 		else if(mpData->mStartVelType == ePEStartPosType_Sphere)
 		{
-			cVector2f vRot = cMath::RandRectVector2f(	mpData->mvMinStartVelAngles,
-														mpData->mvMaxStartVelAngles);
-			cMatrixf mtxRot = cMath::MatrixRotate(vRot,eEulerRotationOrder_XYZ);
-			cVector3f vPos = cVector3f(0,cMath::RandRectf(mpData->mfMinStartVelSpeed,mpData->mfMaxStartVelSpeed),0);
-
-			apParticle->mvVel = cMath::MatrixMul(mtxRot,vPos);
-		}
-		
-		//If it uses the direction, 
-		if(mpData->mbUsesDirection && mpData->mCoordSystem == eParticleEmitterCoordSystem_World)
-		{
-			apParticle->mvVel = cMath::MatrixMul(mtxStart.GetRotation(), apParticle->mvVel);		
+			vVel = cMath::RandomSphereRangeInsidePoint(mpData->mvMinStartVelAngles, mpData->mvMaxStartVelAngles,
+														mpData->mfMinStartVelSpeed, mpData->mfMaxStartVelSpeed);
 		}
 
 		apParticle->mfMaxSpeed = cMath::RandRectf(mpData->mfMinVelMaximum,mpData->mfMaxVelMaximum);
-
 		apParticle->mfSpeedMul = cMath::RandRectf(mpData->mfMinSpeedMultiply,mpData->mfMaxSpeedMultiply);
 
 		////////////////////////////////////
 		//Start Acceleration
 		apParticle->mvAcc = cMath::RandRectVector3f(mpData->mvMinStartAcc,mpData->mvMaxStartAcc);
 
-		// NEW
 		////////////////////////////////////
 		//Start Spin Velocity
 		if ( mpData->mPartSpinType == ePEPartSpinType_Constant )
@@ -793,87 +916,34 @@ namespace hpl {
 			apParticle->mfSpinFactor = cMath::RandRectf (mpData->mfMinSpinRange, mpData->mfMaxSpinRange);
 			apParticle->mfSpinVel = 0.0f;
 		}
-		apParticle->mfSpin = apParticle->mfSpin = cMath::RandRectf ( 0.0f, k2Pif );
-		
+		apParticle->mfSpin = cMath::RandRectf ( 0.0f, k2Pif );
+
 		////////////////////////////////////
 		//Start Revolution Velocity
 		apParticle->mvRevolutionVel = cMath::RandRectVector3f ( mpData->mvMinRevVel, mpData->mvMaxRevVel );
-		
-		// ---
-
-
 
 		///////////////////////////////////
 		//Life Span
 		apParticle->mfStartLife = cMath::RandRectf(mpData->mfMinLifeSpan,mpData->mfMaxLifeSpan );
 		apParticle->mfLife = apParticle->mfStartLife;
 
-		apParticle->mfLifeSize_MiddleStart = apParticle->mfLife * (1 - mpData->mfMiddleRelSizeTime);
-		apParticle->mfLifeSize_MiddleEnd  = apParticle->mfLife * (1 - (mpData->mfMiddleRelSizeTime + 
-																		mpData->mfMiddleRelSizeLength));
+		////////////////////////////////////
+		//Velocity curve and offset
+		apParticle->mbUseVelocityCurve = true;
+		apParticle->mvStartRelVel = mpData->mvStartRelVelocity * vVel;
+		apParticle->mvMiddleRelVel = mpData->mvMiddleRelVelocity * vVel;
+		apParticle->mvEndRelVel = mpData->mvEndRelVelocity * vVel;
+		apParticle->mvOffset = cMath::RandRectVector2f(mpData->mvMinOffset, mpData->mvMaxOffset);
 
-		apParticle->mfLifeColor_MiddleStart  = apParticle->mfLife * (1 - mpData->mfMiddleRelColorTime);
-		apParticle->mfLifeColor_MiddleEnd  = apParticle->mfLife * (1 - (mpData->mfMiddleRelColorTime + 
-																		mpData->mfMiddleRelColorLength));
-
-		/*Log("Created particle with Pos: (%s) Color: (%s) Size (%s) Vel: (%s) Acc: (%s) Life: %f SizeMiddleStart: %f SizeMiddleEnd: %f\n",
-					apParticle->mvPos.ToString().c_str(),
-					apParticle->mColor.ToString().c_str(),
-					apParticle->mvSize.ToString().c_str(),
-					apParticle->mvVel.ToString().c_str(),
-					apParticle->mvAcc.ToString().c_str(),
-					apParticle->mfLife,
-					apParticle->mfLifeSize_MiddleStart,
-					apParticle->mfLifeSize_MiddleEnd);*/
-		// NEW
-		/////////////////////////////////////
-		//Beam Specific
-		if (mPEType == ePEType_Beam )
+		//If it uses the direction, the whole curve follows the emitter.
+		if(mpData->mbUsesDirection && mpData->mCoordSystem == eParticleEmitterCoordSystem_World)
 		{
-			/*
-			if (apParticle->mvBeamPoints.size() == 0 )
-			{
-				for (int i = 0; i < (int) mpData->mvBeamNoisePoints.size(); ++i)
-					apParticle->mvBeamPoints.push_back(cVector(0.0f));
-			}
-			
-
-			int j = 1;
-			cVector3f vLFPointPos = apParticle->mvPos + apParticle->mvVel * mpData->mvBeamNoisePoints.at(mpData->mvLFIndices[j]).fRelToBeamPos;
-			cVector3f vLastLFPointPos = apParticle->mvPos;
-			cVector3f vDir;
-			for ( int i = 1; i < (int) mpData->mvBeamNoisePoints.size(); ++i )
-			{
-				apParticle->mvBeamPoints[i] = vLastLFPointPos + vDir * mpData->mvBeamNoisePoints[i].fRelToBendPos;
-
-				switch (mpData->mvBeamNoisePoints[i].noiseType)
-				{					
-				
-				case ePENoiseType_HighFreq:
-					apParticle->mvBeamPoints[i] += cMath::RandRectVector3f(mpData->mvMinHighFreqNoise, mpData->mvMaxHighFreqNoise);
-					break;
-				case ePENoiseType_LowFreq:
-					++j;
-					vLastLFPointPos = vLFPointPos;
-					vLFPointPos = apParticle->mvPos + apParticle->mvVel * mpData->mvBeamNoisePoints.at(mpData->mvLFIndices[j]).fRelToBeamPos + cMath::RandRectVector3f(mpData->mvMinLowFreqNoise, mpData->mvMaxLowFreqNoise);
-					vDir = vLFPointPos - vLastLFPointPos;
-					break;
-				case ePENoiseType_Both:
-					apParticle->mvBeamPoints[i] += cMath::RandRectVector3f(mpData->mvMinHighFreqNoise, mpData->mvMaxHighFreqNoise);
-					++j;
-					vLastLFPointPos = vLFPointPos;
-					vLFPointPos = apParticle->mvPos + apParticle->mvVel * mpData->mvBeamNoisePoints.at(mpData->mvLFIndices[j]).fRelToBeamPos + cMath::RandRectVector3f(mpData->mvMinLowFreqNoise, mpData->mvMaxLowFreqNoise);
-					vDir = vLFPointPos - vLastLFPointPos;
-					break;
-				default:
-					break;
-				}
-			}
-			*/
+			apParticle->mvStartRelVel = cMath::MatrixMul3x3(mtxStart, apParticle->mvStartRelVel);
+			apParticle->mvMiddleRelVel = cMath::MatrixMul3x3(mtxStart, apParticle->mvMiddleRelVel);
+			apParticle->mvEndRelVel = cMath::MatrixMul3x3(mtxStart, apParticle->mvEndRelVel);
 		}
-        
-
-		// ---
+		apParticle->mvVel = apParticle->mvStartRelVel;
+		apParticle->mvCurveVel = apParticle->mvStartRelVel;
 	}
 
 	//-----------------------------------------------------------------------
@@ -887,7 +957,7 @@ namespace hpl {
 			mfTime += afTimeStep;
 			return;
 		}
-			
+
 		///////////////////////////////////////////
 		//Delay check
 		if(mbPaused)
@@ -896,7 +966,7 @@ namespace hpl {
 			if(mfPauseCount <= 0)
 			{
 				mbPaused = false;
-				
+
 				mfPauseWaitCount = cMath::RandRectf(mpData->mfMinPauseInterval,mpData->mfMaxPauseInterval);
 			}
 		}
@@ -931,19 +1001,32 @@ namespace hpl {
 			mfCollideCount -= afTimeStep;
 			if(mfCollideCount <= 0)
 			{
-				mfCollideCount = 1.0f/(float)mpData->mlCollisionUpdateRate;
+				// Jittered so emitters spawned together don't all raycast on the same frame.
+				mfCollideCount = cMath::RandRectf(1, 3) / (float)std::max(mpData->mlCollisionUpdateRate, 1);
 				bColliding = true;
 			}
 		}
+		const bool bLocal = mpData->mCoordSystem == eParticleEmitterCoordSystem_Local;
+		cMatrixf mtxCollideToWorld, mtxCollideFromWorld;
+		if(bColliding && bLocal)
+		{
+			mtxCollideToWorld = GetWorldMatrix();
+			mtxCollideFromWorld = cMath::MatrixInverse(mtxCollideToWorld);
+		}
+
+		// Death positions are only kept while there is a death system to spawn
+		// and the emitter isn't being pre-simulated.
+		const bool bRecordDeaths = !mbWarmingUp && !mpData->msDeathPS.empty();
 
 		///////////////////////////////////////////
 		//Particle update
 		for(unsigned int i=0; i< mlNumOfParticles; ++i)
 		{
 			cParticle *pParticle = mvParticles[i];
+			const float fAge = AgeOf(pParticle);
 
 			////////////
-            //Position Update
+			//Position Update
 			pParticle->mvLastPos = pParticle->mvPos;
 
 			pParticle->mvPos += pParticle->mvVel * afTimeStep;
@@ -956,35 +1039,37 @@ namespace hpl {
 			switch(mpData->mGravityType)
 			{
 			case ePEGravityType_None:
-				{
-					break;
-				}
+				break;
 			case ePEGravityType_Vector:
-				{
-					pParticle->mvVel += mpData->mvGravityAcc * afTimeStep;
-					break;
-				}
+				pParticle->mvVel += mpData->mvGravityAcc * afTimeStep;
+				break;
 			case ePEGravityType_Center:
 				{
-					cVector3f vDir;
-					cMatrixf mtxStart;
-					if(mpData->mCoordSystem == eParticleEmitterCoordSystem_World){
-						vDir = pParticle->mvPos - GetWorldMatrix().GetTranslation();
-					}
-					else {
-						//Perhaps on mvPos is needed.. and no substraction.
-						vDir = pParticle->mvPos - GetLocalMatrix().GetTranslation();
-					}
-					
+					// Local particles are already relative to the emitter.
+					cVector3f vDir = bLocal ? pParticle->mvPos
+											: pParticle->mvPos - GetWorldMatrix().GetTranslation();
 					vDir.Normalize();
-
 					pParticle->mvVel += vDir * mpData->mvGravityAcc.y * afTimeStep;
-
 					break;
 				}
+			default:
+				break;
 			}
-			
-			
+
+			////////////
+			//Velocity curve: apply the change in target so the integrated
+			//forces above are kept.
+			if(pParticle->mbUseVelocityCurve)
+			{
+				const cVector3f vTarget = EvalParticleLifeCurve(fAge, pParticle->mvStartRelVel, pParticle->mvMiddleRelVel,
+														pParticle->mvEndRelVel, mpData->mfMiddleRelVelocityTime,
+														mpData->mfMiddleRelVelocityLength,
+														mpData->mStartToMiddleVelocityEasing,
+														mpData->mMiddleToEndVelocityEasing);
+				pParticle->mvVel += vTarget - pParticle->mvCurveVel;
+				pParticle->mvCurveVel = vTarget;
+			}
+
 			if(pParticle->mfMaxSpeed > 0)
 			{
 				float fSpeed = pParticle->mvVel.Length();
@@ -999,77 +1084,115 @@ namespace hpl {
 				pParticle->mvVel = pParticle->mvVel * pow(pParticle->mfSpeedMul,afTimeStep);
 			}
 
-			// NEW
-            ///////////
+			///////////
 			//Spin Update
 			if (mpData->mbUsePartSpin)
 			{
 				pParticle->mfSpin += pParticle->mfSpinVel * afTimeStep;
-				
+
 				if (mpData->mPartSpinType == ePEPartSpinType_Movement)
-					pParticle->mfSpinVel = pParticle->mvVel.Length() * pParticle->mfSpinFactor; 
-				
-				if (pParticle->mfSpin >= k2Pif) 
+					pParticle->mfSpinVel = pParticle->mvVel.Length() * pParticle->mfSpinFactor;
+
+				if (pParticle->mfSpin >= k2Pif)
 					pParticle->mfSpin -= k2Pif;
 				else if (pParticle->mfSpin <= -k2Pif)
 					pParticle->mfSpin += k2Pif;
-
 			}
-		
-			// ---
 
-			// NEW
 			// Revolution
 			if ( mbUseRevolution )
 			{
-				//pParticle->mvRevolution += pParticle->mvRevolutionVel * afTimeStep;
 				cMatrixf mtxRotationMatrix = cMath::MatrixRotate( pParticle->mvRevolutionVel * afTimeStep,  eEulerRotationOrder_XYZ );
 				pParticle->mvPos = cMath::MatrixMul(mtxRotationMatrix, pParticle->mvPos);
 				pParticle->mvVel = cMath::MatrixMul(mtxRotationMatrix, pParticle->mvVel);
 			}
-
-			// ---
-			
 
 			////////////
 			//Collison update
 			if(bColliding)
 			{
 				cVector3f vPos, vNormal;
-
-				if(mpData->CheckCollision(pParticle->mvLastCollidePos, pParticle->mvPos,
-											mpWorld->GetPhysicsWorld(),
-											&vNormal, &vPos))
+				cVector3f vStart = pParticle->mvLastCollidePos;
+				cVector3f vEnd = pParticle->mvPos;
+				if(bLocal)
 				{
-					//Log("Coll pos: %s\n",vPos.ToString().c_str());
-					//Log("Coll normal: %s\n",vNormal.ToString().c_str());
-					
-					pParticle->mvPos = vPos;
-					
-					float fSpeed = pParticle->mvVel.Length();
-					
-					cVector3f vReflection = pParticle->mvVel - 
-											(vNormal * 2* cMath::Vector3Dot(pParticle->mvVel,vNormal));
-					vReflection.Normalize();
-					
-					pParticle->mvVel = vReflection * (fSpeed * pParticle->mfBounceAmount);
+					vStart = cMath::MatrixMul(mtxCollideToWorld, vStart);
+					vEnd = cMath::MatrixMul(mtxCollideToWorld, vEnd);
+				}
+
+				if(mpData->CheckCollision(vStart, vEnd, mpWorld->GetPhysicsWorld(), &vNormal, &vPos))
+				{
+					if(bLocal)
+					{
+						vPos = cMath::MatrixMul(mtxCollideFromWorld, vPos);
+						vNormal = cMath::MatrixMul3x3(mtxCollideFromWorld, vNormal);
+					}
 
 					pParticle->mlBounceCount--;
 					if(pParticle->mlBounceCount<=0)
 					{
 						pParticle->mfLife =0;
 					}
+					else
+					{
+						pParticle->mvPos = vPos;
+
+						float fSpeed = pParticle->mvVel.Length();
+						cVector3f vReflection = pParticle->mvVel -
+												(vNormal * 2* cMath::Vector3Dot(pParticle->mvVel,vNormal));
+						vReflection.Normalize();
+						pParticle->mvVel = vReflection * (fSpeed * pParticle->mfBounceAmount);
+						// The curve described the free flight; stop steering after a bounce.
+						pParticle->mbUseVelocityCurve = false;
+					}
 				}
-				
+
 				pParticle->mvLastCollidePos = pParticle->mvPos;
 			}
-			
+
+			////////////
+			//Subdiv Update
+			if(mpData->mSubDivType == ePESubDivType_Animation)
+			{
+				pParticle->mlSubDivNum = (int)(fAge * (float)mvSubDivUV.size() - 0.0001f);
+			}
+
+			////////////
+			//Color Update
+			pParticle->mColor = EvalParticleLifeCurve(fAge, pParticle->mStartColor * mpData->mStartRelColor,
+											  pParticle->mStartColor * mpData->mMiddleRelColor,
+											  pParticle->mStartColor * mpData->mEndRelColor,
+											  mpData->mfMiddleRelColorTime, mpData->mfMiddleRelColorLength,
+											  mpData->mStartToMiddleColorEasing, mpData->mMiddleToEndColorEasing);
+
+			if(mpData->mbMultiplyRGBWithAlpha)
+			{
+				pParticle->mColor.r *= pParticle->mColor.a;
+				pParticle->mColor.g *= pParticle->mColor.a;
+				pParticle->mColor.b *= pParticle->mColor.a;
+			}
+
+			////////////
+			//Size Update
+			pParticle->mvSize = EvalParticleLifeCurve(fAge, pParticle->mvStartSize * mpData->mvStartRelSize,
+											  pParticle->mvStartSize * mpData->mvMiddleRelSize,
+											  pParticle->mvStartSize * mpData->mvEndRelSize,
+											  mpData->mfMiddleRelSizeTime, mpData->mfMiddleRelSizeLength,
+											  mpData->mStartToMiddleSizeEasing, mpData->mMiddleToEndSizeEasing);
+
 			////////////
 			//Life Update
 			pParticle->mfLife -= afTimeStep;
 
 			if(pParticle->mfLife <=0)
 			{
+				if(bRecordDeaths)
+				{
+					cVector3f vDeathPos = pParticle->mvPos;
+					if(bLocal) vDeathPos = cMath::MatrixMul(GetWorldMatrix(), vDeathPos);
+					mvDeathPositions.push_back(vDeathPos);
+				}
+
 				if(mbRespawn)
 				{
 					if(mbPaused)
@@ -1087,74 +1210,6 @@ namespace hpl {
 						mbDying = true;
 					}
 				}
-			}
-
-			////////////
-			//Subdiv Update
-
-			if(mpData->mSubDivType == ePESubDivType_Animation)
-			{
-				float fLifePercent = (1.0f - (pParticle->mfLife / pParticle->mfStartLife));
-				pParticle->mlSubDivNum = (int)(fLifePercent * (float)mvSubDivUV.size() - 0.0001f);
-			}
-
-			////////////
-			//Color Update
-			
-			//Start
-			if(pParticle->mfLife > pParticle->mfLifeColor_MiddleStart)
-			{
-				float fT = (pParticle->mfLife - pParticle->mfLifeColor_MiddleStart) /
-					       (pParticle->mfStartLife - pParticle->mfLifeColor_MiddleStart);
-
-				pParticle->mColor = (pParticle->mStartColor * mpData->mStartRelColor * fT) +
-									(pParticle->mStartColor * mpData->mMiddleRelColor * (1-fT));
-			}
-			//Middle
-			else if(pParticle->mfLife > pParticle->mfLifeColor_MiddleEnd)
-			{
-				pParticle->mColor = pParticle->mStartColor * mpData->mMiddleRelColor;
-			}
-			//End
-			else
-			{
-				float fT =	pParticle->mfLife / pParticle->mfLifeColor_MiddleEnd;
-							
-				pParticle->mColor = (pParticle->mStartColor * mpData->mMiddleRelColor * fT) +
-									(pParticle->mStartColor * mpData->mEndRelColor * (1-fT));
-			}
-
-			if(mpData->mbMultiplyRGBWithAlpha)
-			{
-				pParticle->mColor.r *= pParticle->mColor.a;
-				pParticle->mColor.g *= pParticle->mColor.a;
-				pParticle->mColor.b *= pParticle->mColor.a;
-			}
-
-			////////////
-			//Size Update
-
-			//Start
-			if(pParticle->mfLife > pParticle->mfLifeSize_MiddleStart)
-			{
-				float fT = (pParticle->mfLife - pParticle->mfLifeSize_MiddleStart) /
-							(pParticle->mfStartLife - pParticle->mfLifeSize_MiddleStart);
-
-				pParticle->mvSize = (pParticle->mvStartSize * mpData->mfStartRelSize * fT) +
-									(pParticle->mvStartSize * mpData->mfMiddleRelSize * (1-fT));
-			}
-			//Middle
-			else if(pParticle->mfLife > pParticle->mfLifeSize_MiddleEnd)
-			{
-				pParticle->mvSize = pParticle->mvStartSize * mpData->mfMiddleRelSize;
-			}
-			//End
-			else
-			{
-				float fT =	pParticle->mfLife / pParticle->mfLifeSize_MiddleEnd;
-
-				pParticle->mvSize = (pParticle->mvStartSize * mpData->mfMiddleRelSize * fT) +
-									(pParticle->mvStartSize * mpData->mfEndRelSize * (1-fT));
 			}
 		}
 

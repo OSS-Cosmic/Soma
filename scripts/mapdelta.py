@@ -1,37 +1,45 @@
 #!/usr/bin/env python3
 """
-mapdelta -- author, apply and inspect HPL2 .map_delta / .ent_delta patches.
+mapdelta -- author, apply and inspect SOMA .map_delta / .ent_delta patches.
 
-A delta records only what you changed: which objects you added, removed or
-edited. It contains no base-game map data, which is what makes it the file you
-can redistribute -- the player's own copy of the game supplies the base .map,
-and the engine merges the two in memory at load time.
+SOMA .hpm maps and their .hpm_<Track> files are converted using the same
+HpmMapAdapter as the runtime. A C++ compiler is required on first use; the
+standalone converter is cached in the system temporary directory.
 
-The usual loop, against a working copy of the game:
+Keep a pristine copy BEFORE editing, then compare game roots:
 
-    mapdelta.py apply <work_dir> <delta_dir> --in-place
-    #  ... open <work_dir>/maps/.../whatever.map in the LevelEditor, edit, save
-    mapdelta.py diff  <game_dir> <work_dir> --out <delta_dir>
+    python3 scripts/mapdelta.py diff /path/to/pristine build-premake/soma/Release --out deltas
+    python3 scripts/mapdelta.py show deltas
+    python3 scripts/mapdelta.py apply build-premake/soma/Release deltas --in-place
 
---in-place overwrites the maps in <work_dir> outright, so point it at a copy and
-keep <game_dir> pristine -- 'diff' needs an unpatched base to compare against.
-Pass --backup to stash each original as <file>.mapdelta-orig instead; later runs
-then read the stash as the base, which makes re-running --in-place idempotent and
-lets 'diff <dir> <dir>' work against a single folder.
+Only distribute deltas/, never the original or reconstructed game files.
+Existing .mapdelta-orig or editor .redux_bak backups are used as the base for
+SOMA maps, independently for the main file and each track. Without backups,
+comparing a folder to itself cannot recover edits already made.
 
-To leave the target folder alone entirely, write the patched files elsewhere:
+For SOMA, apply validates and installs runtime overlays beside the .hpm files;
+it does not bake edits into tracks. With --out, it also copies the base map and
+tracks for a LOCAL preview. These copied assets must not be distributed.
+The runtime must have deltas enabled and the overlay directory registered.
+Editor sessions load tracks rather than overlays; edit the working tracks and
+diff against pristine assets to regenerate patches.
 
-    mapdelta.py apply <game_dir> <delta_dir> --out work/
+Legacy .map/.ent apply reconstructs XML. --backup preserves originals as
+<file>.mapdelta-orig for repeatable application and single-folder diffing.
 
-'diff' walks the modified tree, so work/ only ever needs to hold the maps you
-actually touched. Delta files mirror the relative path of the file they patch:
-maps/ptest/01_cells.map -> <delta_dir>/maps/ptest/01_cells.map_delta
+The format expresses object attributes, user variables, object additions and
+removals, plus map fog/skybox attributes. Terrain, detail mesh batches, exposure
+areas, other global settings and arbitrary nested XML edits are not represented.
+New files are reported, not copied into the delta tree. Added objects can include
+asset-derived values; review generated patches before redistribution.
 
-This is the same format and the same operation semantics the engine implements
-in HPL2/core/sources/resources/XmlDelta.cpp. Keep the two in step.
 """
 
 import argparse
+import hashlib
+from pathlib import Path
+import subprocess
+import tempfile
 import copy
 import os
 import re
@@ -85,6 +93,37 @@ FILE_INDEX_RULES = {
     "Entities":      ("FileIndex", "FileIndex_Entities",      "Filename"),
     "Decals":        ("MaterialIndex", "FileIndex_Decals",    "Material"),
 }
+
+
+def load_hpm(path, pristine=False):
+    """Compile a cached, standalone copy of the engine's XML converter."""
+    repo = Path(__file__).resolve().parent.parent
+    sources = [repo / "scripts/mapdelta_hpm.cpp",
+               repo / "HPL2/core/sources/resources/HpmMapAdapter.cpp",
+               repo / "HPL2/extern/tinyxml2/tinyxml2.cpp"]
+    headers = [repo / "HPL2/core/include/resources/HpmMapAdapter.h",
+               repo / "HPL2/extern/tinyxml2/tinyxml2.h"]
+    key = hashlib.sha256(b"".join(p.read_bytes() for p in sources + headers)).hexdigest()[:16]
+    cache = Path(tempfile.gettempdir()) / ("soma-mapdelta-%s" % os.getuid())
+    cache.mkdir(mode=0o700, exist_ok=True)
+    executable = cache / key
+    try:
+        if not executable.exists():
+            with tempfile.TemporaryDirectory(dir=cache) as build:
+                output = Path(build) / "converter"
+                subprocess.run([os.environ.get("CXX", "c++"), "-std=c++11", "-O2",
+                                "-I" + str(repo / "HPL2/core/include"),
+                                "-I" + str(repo / "HPL2/extern/tinyxml2"),
+                                *map(str, sources), "-o", str(output)],
+                               check=True, capture_output=True)
+                os.replace(output, executable)
+        result = subprocess.run([str(executable), str(path),
+                                 "pristine" if pristine else "current"],
+                                check=True, capture_output=True)
+        return ET.ElementTree(ET.fromstring(result.stdout))
+    except (OSError, subprocess.CalledProcessError, ET.ParseError) as error:
+        detail = getattr(error, "stderr", b"").decode(errors="replace")
+        raise DeltaError("SOMA conversion failed (requires a C++ compiler): %s %s" % (error, detail))
 
 
 class DeltaError(Exception):
@@ -204,9 +243,9 @@ def get_user_vars(elem):
 class Document:
     """A parsed .map or .ent, plus the lookups both diff and apply need."""
 
-    def __init__(self, path):
+    def __init__(self, path, pristine=False):
         self.path = path
-        self.tree = parse_xml(path)
+        self.tree = load_hpm(path, pristine) if str(path).lower().endswith(".hpm") else parse_xml(path)
         self.root = self.tree.getroot()
 
         data = self.root.find("MapData")
@@ -259,6 +298,11 @@ class Document:
             try:
                 obj_id = int(raw)
             except ValueError:
+                continue
+
+            # Runtime-generated detail mesh instances use ID=-1. They have no
+            # stable delta identity and must never shadow a real map object.
+            if obj_id < 0:
                 continue
 
             # IDs are the match key, so a duplicate would make every operation
@@ -386,6 +430,16 @@ def _diff_category(category, base, modified, delta_root, witness):
     for obj_id in sorted(set(base_objects) & set(modified_objects)):
         old, new = base_objects[obj_id], modified_objects[obj_id]
 
+        # XML tags select the loader's object type; attributes cannot change it.
+        if old.tag != new.tag:
+            op = ET.SubElement(delta_root, "Remove", {"Category": category, "ID": str(obj_id)})
+            if witness:
+                op.set("Name", old.get("Name", ""))
+            add = ET.SubElement(delta_root, "Add", {"Category": category})
+            add.append(_copy_added_object(new, category, modified))
+            ops += 2
+            continue
+
         old_attrs = base.normalized_attributes(old, category)
         new_attrs = modified.normalized_attributes(new, category)
         changed = {k: v for k, v in new_attrs.items()
@@ -480,7 +534,7 @@ def _diff_root_vars(base, modified, delta_root):
 
 def diff_file(base_path, modified_path, name=None, priority=0, target=None, witness=True):
     """Returns (delta_root, op_count). op_count 0 means the files are equivalent."""
-    base = Document(base_path)
+    base = Document(base_path, pristine=True)
     modified = Document(modified_path)
 
     if base.kind != modified.kind:
@@ -764,7 +818,7 @@ def apply_files(base_path, delta_paths, out_path):
 # Tree walking
 # --------------------------------------------------------------------------
 
-PATCHABLE = {".map": "map_delta", ".ent": "ent_delta"}
+PATCHABLE = {".map": "map_delta", ".hpm": "map_delta", ".ent": "ent_delta"}
 
 
 def walk_patchable(root_dir):
@@ -841,7 +895,8 @@ def command_diff(args):
         # If the base folder was patched with `apply --in-place --backup`, the
         # unpatched file is the stash beside it -- diffing against the patched
         # one would quietly produce an empty delta.
-        base_path = pristine_path_for(base_files[relative])
+        base_path = (base_files[relative] if relative.lower().endswith(".hpm")
+                     else pristine_path_for(base_files[relative]))
 
         try:
             root, ops = diff_file(base_path, modified_path,
@@ -884,7 +939,7 @@ def command_diff(args):
     print("%d delta(s) written to '%s', %d unchanged, %d new, %d missing, %d skipped"
           % (len(written), args.out, unchanged,
              len(only_modified), len(only_base), len(skipped)))
-    return 0
+    return 1 if skipped else 0
 
 
 def command_apply(args):
@@ -903,7 +958,41 @@ def command_apply(args):
             if source_relative is None:
                 continue
 
+            # Both HPL2 .map and SOMA .hpm share the runtime overlay suffix.
+            if source_relative.endswith(".map"):
+                hpm_relative = source_relative[:-4] + ".hpm"
+                if os.path.isfile(os.path.join(args.base_dir, hpm_relative)):
+                    source_relative = hpm_relative
             target_path = os.path.join(args.base_dir, source_relative)
+            if source_relative.endswith(".hpm"):
+                try:
+                    document = Document(target_path)
+                    stats, _ = apply_delta(document, parse_xml(full).getroot(), FIRST_ADD_ID)
+                    if stats.skipped:
+                        raise DeltaError("overlay validation failed: %s" % stats)
+                    destination = args.base_dir if args.in_place else args.out
+                    overlay = os.path.join(destination, delta_relative)
+                    os.makedirs(os.path.dirname(overlay), exist_ok=True)
+                    if not args.in_place:
+                        # Local preview only: copied game data must not be distributed.
+                        source = Path(target_path)
+                        for asset in [source, *source.parent.glob(source.name + "_*")]:
+                            if asset.is_file() and not asset.name.endswith((BACKUP_SUFFIX, ".redux_bak")):
+                                dest = Path(destination) / Path(source_relative).parent / asset.name
+                                dest.parent.mkdir(parents=True, exist_ok=True)
+                                if asset.resolve() != dest.resolve():
+                                    shutil.copy2(asset, dest)
+                    if args.backup and os.path.isfile(overlay) and not os.path.exists(backup_path_for(overlay)):
+                        shutil.copy2(overlay, backup_path_for(overlay))
+                        backed_up += 1
+                    if os.path.realpath(full) != os.path.realpath(overlay):
+                        shutil.copy2(full, overlay)
+                    print("  %-60s installed runtime overlay (%s)" % (source_relative, stats))
+                    applied += 1
+                except (DeltaError, OSError) as error:
+                    warn("skipped %s: %s" % (delta_relative, error))
+                    failed += 1
+                continue
 
             # Patch the unpatched file: the stash from an earlier --backup run if
             # there is one, otherwise the file itself. With --backup that makes
@@ -996,7 +1085,7 @@ def main(argv):
 
     p = sub.add_parser("diff", help="compare two game folders and write the deltas between them")
     p.add_argument("base_dir", help="pristine game folder")
-    p.add_argument("modified_dir", help="folder holding your edited .map/.ent files")
+    p.add_argument("modified_dir", help="folder holding your edited .hpm/.map/.ent files")
     p.add_argument("--out", required=True, help="directory to write the delta tree into")
     p.add_argument("--name", default=None, help="mod name recorded in each delta")
     p.add_argument("--priority", type=int, default=0,

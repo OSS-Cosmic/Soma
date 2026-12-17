@@ -18,6 +18,7 @@
  */
 
 #include "EditorHelper.h"
+#include <cmath>
 
 #include "EditorBaseClasses.h"
 #include "EntityWrapper.h"
@@ -32,6 +33,55 @@
 iEditorBase* cEditorHelper::mpEditor = NULL;
 
 //----------------------------------------------------------------------------------
+
+void cEditorHelper::DecomposeMatrix(const cMatrixf& amtxX, cVector3f& avTranslation, cVector3f& avRotation, cVector3f& avScale)
+{
+	const float kMinScale = 1e-6f;
+
+	cVector3f vAxis[3];
+	bool bValid[3];
+	for(int i=0; i<3; ++i)
+	{
+		vAxis[i] = cVector3f(amtxX.m[0][i], amtxX.m[1][i], amtxX.m[2][i]);
+		avScale.v[i] = vAxis[i].Length();
+		bValid[i] = avScale.v[i] > kMinScale;
+		if(bValid[i]) vAxis[i] = vAxis[i] / avScale.v[i];
+	}
+
+	// Rebuild degenerate axes from the valid ones (right-handed: x = y cross z, ...).
+	const int lValid = (int)bValid[0] + (int)bValid[1] + (int)bValid[2];
+	if(lValid == 0)
+	{
+		vAxis[0] = cVector3f(1,0,0); vAxis[1] = cVector3f(0,1,0); vAxis[2] = cVector3f(0,0,1);
+	}
+	else if(lValid == 1)
+	{
+		int lKeep = bValid[0] ? 0 : (bValid[1] ? 1 : 2);
+		int lNext = (lKeep+1)%3, lLast = (lKeep+2)%3;
+		// Any vector not parallel to the kept axis seeds the other two.
+		cVector3f vSeed = std::fabs(vAxis[lKeep].x) < 0.9f ? cVector3f(1,0,0) : cVector3f(0,1,0);
+		vAxis[lNext] = cMath::Vector3Normalize(cMath::Vector3Cross(vSeed, vAxis[lKeep]));
+		vAxis[lLast] = cMath::Vector3Cross(vAxis[lKeep], vAxis[lNext]);
+	}
+	if(lValid == 2)
+	{
+		int lMissing = !bValid[0] ? 0 : (!bValid[1] ? 1 : 2);
+		vAxis[lMissing] = cMath::Vector3Normalize(cMath::Vector3Cross(vAxis[(lMissing+1)%3], vAxis[(lMissing+2)%3]));
+	}
+
+	cMatrixf mtxRotate = cMatrixf::Identity;
+	for(int i=0; i<3; ++i)
+	{
+		mtxRotate.m[0][i] = vAxis[i].x;
+		mtxRotate.m[1][i] = vAxis[i].y;
+		mtxRotate.m[2][i] = vAxis[i].z;
+	}
+
+	avTranslation = amtxX.GetTranslation();
+	avRotation = cMath::MatrixToEulerAngles(mtxRotate, eEulerRotationOrder_XYZ);
+}
+
+//-------------------------------------------------------------------------
 
 cVector2f cEditorHelper::GetInvYMousePos(const cVector2f& avMousePos, const cVector2f& avViewportSize)
 {

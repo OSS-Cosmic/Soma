@@ -27,6 +27,8 @@
 #include "engine/Engine.h"
 
 
+#include "scene/LightParameters.h"
+
 namespace hpl {
 
 	//////////////////////////////////////////////////////////////////////////
@@ -50,9 +52,57 @@ namespace hpl {
 	
 	//-----------------------------------------------------------------------
 	
+	void cLightPoint::SetSourceLength(float afX)
+	{
+		const float fLength = afX > 0.0f ? afX : 0.0f;
+		if(fLength == mfSourceLength) return;
+		mfSourceLength = fLength;
+		mbUpdateBoundingVolume = true;
+		SetTransformUpdated();
+	}
+
+	//-----------------------------------------------------------------------
+
+	cVector3f cLightPoint::GetEmitterPoint(const cVector3f &avPos)
+	{
+		const cVector3f vCenter = GetWorldPosition();
+		if(mfSourceLength <= 0.0f) return vCenter;
+
+		const cMatrixf &mtx = GetWorldMatrix();
+		cVector3f vAxis(mtx.m[0][0], mtx.m[1][0], mtx.m[2][0]);
+		const float fScale = vAxis.Length();
+		if(fScale <= 1.0e-6f) return vCenter;
+		vAxis = vAxis / fScale;
+
+		const float fHalf = mfSourceLength * fScale * 0.5f;
+		const float fT = cMath::Clamp(cMath::Vector3Dot(avPos - vCenter, vAxis), -fHalf, fHalf);
+		return vCenter + vAxis * fT;
+	}
+
+	//-----------------------------------------------------------------------
+
+	float cLightPoint::GetCapFactor(const cVector3f &avPos)
+	{
+		if(mbCapEnds==false || mfSourceLength <= 0.0f) return 1.0f;
+
+		const cMatrixf &mtx = GetWorldMatrix();
+		cVector3f vAxis(mtx.m[0][0], mtx.m[1][0], mtx.m[2][0]);
+		const float fScale = vAxis.Length();
+		if(fScale <= 1.0e-6f) return 1.0f;
+		vAxis = vAxis / fScale;
+
+		cVector3f vToEmitter = GetEmitterPoint(avPos) - avPos;
+		const float fDist = vToEmitter.Length();
+		if(fDist <= 1.0e-6f) return 1.0f; // on the tube itself
+		return CappedTubeFactor(cMath::Vector3Dot(vToEmitter / fDist, vAxis));
+	}
+
+	//-----------------------------------------------------------------------
+
 	void cLightPoint::UpdateBoundingVolume()
 	{
-		mBoundingVolume.SetSize(GetRadius()*2);
+		// A tube lights its radius from anywhere along its segment.
+		mBoundingVolume.SetSize((GetRadius() + mfSourceLength*0.5f)*2);
 		mBoundingVolume.SetPosition(GetWorldPosition());
 	}
 	//-----------------------------------------------------------------------

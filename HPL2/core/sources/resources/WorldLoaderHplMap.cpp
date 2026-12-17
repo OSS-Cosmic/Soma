@@ -174,8 +174,6 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 	
-	static void LoadToneMapping(tinyxml2::XMLElement* apMapData, tinyxml2::XMLElement* apContents, cWorld* apWorld);
-
 	cWorld* cWorldLoaderHplMap::LoadWorld(const tWString& asFile,tWorldLoadFlag aFlags)
 	{
 		unsigned long lLoadStartTime = cPlatform::GetApplicationTime();
@@ -304,7 +302,7 @@ namespace hpl {
 
 		////////////////////////////////////
 		// SOMA tone mapping: GlobalSettings/PostEffects and exposure areas
-		LoadToneMapping(pXmlMapData, pXmlContents, mpCurrentWorld);
+		LoadMapToneMapping(pXmlMapData, pXmlContents, mpCurrentWorld);
 
 		///////////////////////////////////
 		// Load File Indices
@@ -469,10 +467,10 @@ namespace hpl {
 	// The converter keeps SOMA's GlobalSettings beside MapData and copies
 	// ExposureArea objects to MapContents/ExposureAreas. HPL2 maps have
 	// neither and keep the defaults (no exposure change, no grading).
-	static void LoadToneMapping(tinyxml2::XMLElement* apMapData, tinyxml2::XMLElement* apContents, cWorld* apWorld)
+	void LoadMapToneMapping(tinyxml2::XMLElement* apMapData, tinyxml2::XMLElement* apContents, cWorld* apWorld)
 	{
 		cMapToneMapping settings;
-		tinyxml2::XMLElement* pGlobal = apMapData->FirstChildElement("GlobalSettings");
+		tinyxml2::XMLElement* pGlobal = apMapData ? apMapData->FirstChildElement("GlobalSettings") : NULL;
 		tinyxml2::XMLElement* pPost = pGlobal ? pGlobal->FirstChildElement("PostEffects") : NULL;
 		if(pPost)
 		{
@@ -484,8 +482,9 @@ namespace hpl {
 
 		cToneMappingState& toneMapping = apWorld->GetToneMapping();
 		toneMapping.SetMapSettings(settings);
+		toneMapping.ClearExposureAreas();
 
-		tinyxml2::XMLElement* pAreas = apContents->FirstChildElement("ExposureAreas");
+		tinyxml2::XMLElement* pAreas = apContents ? apContents->FirstChildElement("ExposureAreas") : NULL;
 		for(tinyxml2::XMLElement* pArea = pAreas ? pAreas->FirstChildElement("ExposureArea") : NULL; pArea;
 			pArea = pArea->NextSiblingElement("ExposureArea"))
 		{
@@ -648,6 +647,7 @@ namespace hpl {
 			cColor colorMul, illumColor;
 			binBuff.GetColor(&colorMul);
 			binBuff.GetColor(&illumColor);
+			const int lDecalCategory = binBuff.GetInt32();
 
 			if(gbLogCacheLoad) Log("Mesh %d: '%s' '%s'\n", mesh, sName.c_str(), sMaterial.c_str());
 
@@ -795,6 +795,8 @@ namespace hpl {
 			pMeshEntity->SetRenderFlagBit(eRenderableFlag_TwoSidedShadow, bTwoSidedShadow);
 			pMeshEntity->SetColorMul(colorMul);
 			pMeshEntity->SetIllumColor(illumColor);
+			for(int i=0; i<pMeshEntity->GetSubMeshEntityNum(); ++i)
+				pMeshEntity->GetSubMeshEntity(i)->SetDecalReceiverCategory(lDecalCategory);
 		}
 
 
@@ -894,6 +896,7 @@ namespace hpl {
 			binBuff.AddBool(pSubEnt->GetRenderFlagBit(eRenderableFlag_TwoSidedShadow));
 			binBuff.AddColor(pSubEnt->GetColorMul());
 			binBuff.AddColor(pSubEnt->GetIllumColor());
+			binBuff.AddInt32(pSubEnt->GetDecalReceiverCategory());
 
 			
 			////////////////////////////
@@ -1389,7 +1392,9 @@ namespace hpl {
 					pNextObject->GetRenderFlagBit(eRenderableFlag_ShadowCaster) != pMeshObject->GetRenderFlagBit(eRenderableFlag_ShadowCaster) ||
 					pNextObject->GetRenderFlagBit(eRenderableFlag_TwoSidedShadow) != pMeshObject->GetRenderFlagBit(eRenderableFlag_TwoSidedShadow) ||
 					CompareTints(pNextObject, pMeshObject) != 0 ||
-					pNextObjectUserData->mbCombine == false)
+					pNextObjectUserData->mbCombine == false ||
+					pNextObjectUserData->mlDecalCategory !=
+						((cHplMapStaticUserData*)static_cast<cSubMeshEntity*>(pMeshObject)->GetUserData())->mlDecalCategory)
 				{
 					CombineObjectsAndCreateMeshEntity(vMeshObjects, lFirstInSequence, (int) i);
 					lFirstInSequence = (int)i+1;
@@ -1620,6 +1625,9 @@ namespace hpl {
 		pMeshEntity->SetRenderFlagBit(eRenderableFlag_TwoSidedShadow, pFirstObject->GetRenderFlagBit(eRenderableFlag_TwoSidedShadow));
 		pMeshEntity->SetColorMul(pFirstObject->GetColorMul());
 		pMeshEntity->SetIllumColor(pFirstObject->GetIllumColor());
+		const int lDecalCategory = ((cHplMapStaticUserData*)pFirstSubEnt->GetUserData())->mlDecalCategory;
+		for(int i=0; i<pMeshEntity->GetSubMeshEntityNum(); ++i)
+			pMeshEntity->GetSubMeshEntity(i)->SetDecalReceiverCategory(lDecalCategory);
 
 		//Add to list
 		mlstStaticMeshEntities.push_back(pMeshEntity);
@@ -1958,6 +1966,7 @@ namespace hpl {
 			pUserData->mbCollides = bCreateMeshCollider;
 			pUserData->mbVisible = !bIsColliderMeshShape;
 			pUserData->mbCharCollider = bIsCharCollider;
+			pUserData->mlDecalCategory = eDecalReceiver_Static;
 
 			//If one sided and world reflector, do not combine!
 			if(pSubMesh->GetIsOneSided() && pMaterial && pMaterial->HasWorldReflection())
@@ -2192,6 +2201,7 @@ namespace hpl {
 				pUserData->mbCollides = bCollides;
 				pUserData->mbVisible = true;
 				pUserData->mbCharCollider = false;
+				pUserData->mlDecalCategory = eDecalReceiver_Primitive;
 				
 				//If one sided and world reflector, do not combine!
 				if(pSubMesh->GetIsOneSided() && pMaterial->HasWorldReflection())
@@ -2225,6 +2235,7 @@ namespace hpl {
 			pUserData->mbVisible = true;
 			pUserData->mbCharCollider = false;
 			pUserData->mbCombine = true;
+			pUserData->mlDecalCategory = eDecalReceiver_Static;
 
 			pSubEnt->SetUserData(pUserData);
 			mlstTempStaticUserData.push_back(pUserData);

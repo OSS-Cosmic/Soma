@@ -459,7 +459,10 @@ void cEngine::Run() {
     //////////////////////////
     // Drain the OS event queue first thing so resize/quit/input are
     // serviced once per rendered frame, then broadcast on the bus.
-    PumpEvents();
+    {
+      ZoneScopedN("Engine::PumpEvents");
+      PumpEvents();
+    }
     cWindow *pWindow = mpGraphics->GetWindow();
 
     bool bHasInputFocus = true;
@@ -516,11 +519,14 @@ void cEngine::Run() {
 
         /////////////////////////////////////////////
         // Run Check if any application focus changed
-        CheckAndBroadcastFocusChange();
+        {
+          ZoneScopedN("Engine::BroadcastFocusAndDeviceChange");
+          CheckAndBroadcastFocusChange();
 
         /////////////////////////////////////////////
         // Run Check if devices were plugged/unplugged
-        CheckAndBroadcastDeviceChange();
+          CheckAndBroadcastDeviceChange();
+        }
 
         /////////////////////////////////////////////
         // If log update is active, clear it regularly.
@@ -560,6 +566,9 @@ void cEngine::Run() {
         ZoneScopedN("Graphics::CloseAndSubmitActiveSet");
         mpGraphics->CloseAndSubmitActiveSet();
       }
+      // One Tracy frame per engine frame boundary, whether or not the submit
+      // and present succeeded (CloseAndSubmitActiveSet has early-out paths).
+      FrameMark;
       {
         ZoneScopedN("OnPostBufferSwap");
         mpUpdater->RunMessage(eUpdateableMessage_OnPostBufferSwap);
@@ -579,7 +588,10 @@ void cEngine::Run() {
     // frames). Skip entirely when the window can't be presented to (minimized).
     if (bCanRender && (mbLimitFPS == false || bIsUpdated)) {
       // Get the the from the last frame.
-      UpdateFrameTimer();
+      {
+        ZoneScopedN("Engine::UpdateFrameTimer");
+        UpdateFrameTimer();
+      }
 
       // On draw callback sending that to gui, etc
       START_TIMING(OnDraw)

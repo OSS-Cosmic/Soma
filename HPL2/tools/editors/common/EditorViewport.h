@@ -350,6 +350,9 @@ protected:
 	// wireframe/simple draw display-range colors).
 	cPostEffectComposite* mpPostEffectComposite;
 	iPostEffect* mpPostEffectToneMap;
+
+	// Drives the tone map from the world's per-map cToneMappingState.
+	void UpdateMapToneMapping(float afTimeStep);
 	cEditorViewportCamera mCamera;
 
 	bool mbViewportNeedsUpdate;

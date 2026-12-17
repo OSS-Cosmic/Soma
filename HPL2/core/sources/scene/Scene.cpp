@@ -332,12 +332,14 @@ namespace hpl {
 
 				if(alFlags & tSceneRenderFlag_World)
 				{
+					ZoneScopedN("Scene::Render3DGui");
 					START_TIMING(Render3DGui)
 					Render3DGui(pViewPort, pFrustum, afFrameTime);
 					STOP_TIMING(Render3DGui)
 				}
 				if(alFlags & tSceneRenderFlag_Gui)
 				{
+					ZoneScopedN("Scene::RenderScreenGui");
 					START_TIMING(RenderGUI)
 					RenderScreenGui(pViewPort, afFrameTime);
 					STOP_TIMING(RenderGUI)

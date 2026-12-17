@@ -4387,54 +4387,8 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
          RI_BARRIER_ASPECT_DEPTH});
   }
 
-  // DebugDraw overlay (editor panes: grid / gizmos / icons, enqueued by the
-  // viewport's OnPreWorldDraw callbacks): draw into the finished scene in
-  // the render target against the scene depth, so cScene's pogo feed carries
-  // the overlay along. The render target sits in SHADER_READ_ONLY (left by
-  // the post-composite flip / last forward pass); flip it to COLOR for the
-  // overlay pass and back to SHADER_READ after — Draw's contract is to leave
-  // the finished frame in the render target, SHADER_READ (the BackBuffer).
-  DebugDraw *debugDraw = mpGraphics->GetDebugDraw();
-  const bool debugOverlayDrawn = debugDraw && debugDraw->HasRequests();
-  if (debugOverlayDrawn) {
-    mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
-        {state.renderTarget[mpGraphics->swapchainIndex].Get(),
-         RI_RESOURCE_STATE_SHADER_RESOURCE,
-         RI_RESOURCE_STATE_RENDER_TARGET_READ, RI_STAGE_FRAGMENT});
-
-    {
-      RITextureView colorView =
-          *state.renderTargetAttachmentView[mpGraphics->swapchainIndex];
-      RIRenderingAttachment color = {};
-      color.view = colorView;
-      color.loadOp = RI_ATTACHMENT_LOAD_OP_LOAD;
-      color.storeOp = RI_ATTACHMENT_STORE_OP_STORE;
-
-      // Scene depth, restored to DEPTH_ATTACHMENT_OPTIMAL just above; the
-      // overlay pipelines test against it but never write. LOAD, no clear.
-      RIRenderingAttachment depth = {};
-      depth.view = *state.depthView[mpGraphics->swapchainIndex];
-      depth.loadOp = RI_ATTACHMENT_LOAD_OP_LOAD;
-      depth.storeOp = RI_ATTACHMENT_STORE_OP_STORE;
-
-      RIBeginRenderingDesc beginDesc = {};
-      beginDesc.renderArea.width = renderWidth;
-      beginDesc.renderArea.height = renderHeight;
-      beginDesc.colorCount = 1;
-      beginDesc.colors = &color;
-      beginDesc.depthStencil = &depth;
-      mpGraphics->primary.cmds[0].vk_d3d12_beginRendering(&mpGraphics->device,
-                                                          beginDesc);
-
-      debugDraw->flush(cntx, &mpGraphics->primary.cmds[0], apFrustum,
-                       renderWidth, renderHeight, cGraphics::PogoColorFormat);
-
-      mpGraphics->primary.cmds[0].vk_d3d12_endRendering(&mpGraphics->device);
-    }
-    mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RI_PogoShaderBarrier(
-        state.renderTarget[mpGraphics->swapchainIndex].Get(),
-        /*initial=*/false));
-  }
+  // The DebugDraw overlay is flushed by cViewport::Evaluate after the post
+  // chain, in display space — drawing it here would tonemap it with the scene.
 
   // Commit every bindless handle / slot-generation write made this frame. The
   // uploader records into its own transfer cmd buffer, flushed as a fenced

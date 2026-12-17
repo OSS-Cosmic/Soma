@@ -23,6 +23,7 @@
 #include "scene/Entity3D.h"
 #include "graphics/GraphicsTypes.h"
 #include "scene/LightState.h"
+#include "scene/LightParameters.h"
 #include "resources/ResourceBase.h"
 #include "graphics/Renderable.h"
 
@@ -97,14 +98,8 @@ namespace hpl {
 
 	//------------------------------------------
 
-	// HPL3 map "GoboType". Specular lights add only the gobo highlight in
-	// retail; the world light upload skips them.
-	enum eLightGoboType
-	{
-		eLightGoboType_Diffuse,
-		eLightGoboType_Specular,
-		eLightGoboType_DiffuseSpecular,
-	};
+	// eLightGoboType (HPL3 map "GoboType") lives in scene/LightParameters.h so
+	// the map loader and the editor share one parser (ParseLightGoboType).
 
 	class cLightBillboardConnection
 	{
@@ -305,6 +300,9 @@ namespace hpl {
 
 		// Reach: where attenuation ends.
 		virtual void SetRadius(float afX);
+		// Retail (HPL3) lights made by script carry intensity = radius * Brightness;
+		// with this set, SetRadius drives the intensity too.
+		void SetIntensityFollowsRadius(bool abX) { mbIntensityFollowsRadius = abX; }
 		float GetRadius() const { return Resolved().mfReach; }
 
 		// Value animated by fades and flicker: the intensity.
@@ -405,6 +403,7 @@ namespace hpl {
 		float mfBrightness;
 		float mfFalloffPow = 1.0f;
 		float mfRetailBrightness = 1.0f;
+		bool mbIntensityFollowsRadius = false;
 		eLightGoboType mGoboType = eLightGoboType_Diffuse;
 		bool mbHasMask = false;
 		cVector3f mvMaskCenter = cVector3f(0.0f);

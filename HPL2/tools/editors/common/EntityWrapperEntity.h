@@ -135,6 +135,10 @@ protected:
 	void OnSetActive(bool abX);
 	void OnSetVar(const tWString& asName, const tWString& asValue);
 
+	// Push the per-instance ColorMul / IllumColor / IllumBrightness vars onto
+	// the mesh, as the game does (iLuxProp loader in soma LuxProp.cpp).
+	void ApplyMeshTints();
+
 	bool SetEntityType(iEntityWrapperType* apType);
 
 	// Re-point mPrefabRef at the prefab resource for the current msFilename

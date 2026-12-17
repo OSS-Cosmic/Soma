@@ -45,7 +45,7 @@ float SigmoidCurve(float x) {
 }
 
 float Easing(eEasing aType, float afT, float afMin, float afMax) {
-  return afMin + (afMax - afMin) * cImGui::Ease(aType, std::clamp(afT, 0.0f, 1.0f));
+  return cMath::Easing(aType, afT, afMin, afMax);
 }
 
 float InterpolateLinear(float a, float b, float t) { return a + (b - a) * t; }

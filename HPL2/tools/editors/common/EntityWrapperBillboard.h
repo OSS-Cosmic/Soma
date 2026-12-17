@@ -84,6 +84,7 @@ enum eBillboardVec3f
 enum eBillboardFloat
 {
 	eBillboardFloat_Offset = BillboardPropIdStart,
+	eBillboardFloat_Brightness,   // HPL3 "Brightness": scales rgb only, as cEngineFileLoading::LoadBillboard
 
 	eBillboardFloat_LastEnum
 };
@@ -159,6 +160,9 @@ public:
 	void SetBillboardOffset(float afX);
 	float GetBillboardOffset() { return mfBillboardOffset; }
 
+	void SetBrightness(float afX);
+	float GetBrightness() { return mfBrightness; }
+
 	void SetMaterialFile(const tString& asMatFile);
 	const tString& GetMaterialFile() { return msMatFile; }
 
@@ -197,6 +201,7 @@ protected:
 	tString msMatFile;
 	tString msType;
 	float  mfBillboardOffset;
+	float  mfBrightness = 1.0f;
 	cVector2f mvBillboardSize;
 	cColor mCol;
 

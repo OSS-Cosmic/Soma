@@ -145,6 +145,14 @@ public:
   // shadow-data growth). No-op when nothing changed since the last submit.
   void SubmitToGPU(RIDevice *device);
   uint32_t GeometryGeneration() const { return m_generation; }
+  // Revision of the CPU shadow data only: GeometryGeneration minus the
+  // MarkGpuWritten bumps. For CPU-side readers of GetFloatArray (the radiance
+  // cascades software BVH), which see nothing new when only the GPU wrote.
+  uint32_t CpuGeneration() const { return m_generation - m_gpuWriteCount; }
+  // The streams in `aTypes` were rewritten on the GPU (compute skinning) and
+  // the CPU shadow data was not. Bumps the generations so the BLAS refits,
+  // without marking the streams dirty for upload.
+  void MarkGpuWritten(tVertexElementFlag aTypes);
   // Ensures streams are uploaded (calls SubmitToGPU), then (re)builds the BLAS
   // if it is missing or was built from an older geometry generation. Only call
   // for renderables that are TLAS instances; particles/billboards/beams/ropes/
@@ -231,6 +239,7 @@ protected:
 
   uint32_t m_generation = 0;
   uint32_t m_lastSubmitted = 0;
+  uint32_t m_gpuWriteCount = 0; // MarkGpuWritten calls, see CpuGeneration()
   // Bumped only when positions or indices change: colour / UV / normal-only
   // updates (billboard fades, beam colours, skinned normals) re-upload streams
   // through m_generation but leave the BLAS valid.

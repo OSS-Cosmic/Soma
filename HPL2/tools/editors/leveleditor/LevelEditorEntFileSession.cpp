@@ -47,6 +47,14 @@
 // Category buckets shown when scoped into an entity, in display order. Body-owned
 // shapes and mesh-derived SubMesh/Bone are intentionally excluded here (shapes
 // nest under their Body).
+// <ModelData><Entities> children no registered type loads (SOMA's LensFlare):
+// they never reach the session world, so Load strips them from its working copy
+// (no "errors while loading" popup) and Save copies them back from the original.
+static bool IsUnsupportedEntityElement(iEditorWorld* apWorld, tinyxml2::XMLElement* apElement)
+{
+	return apWorld->HasEntityTypeForElement(apElement)==false;
+}
+
 static const int gvEntFileCategoryOrder[] =
 {
 	eEditorEntityType_Light,
@@ -185,7 +193,31 @@ bool cLevelEditorEntFileSession::Load()
 
 	bool bOk = false;
 	if(pRoot)
-		bOk = mpWorld->Load(pRoot);
+	{
+		// Load a copy without the entity elements the world cannot represent; the
+		// original stays intact so Save can pass them through unchanged.
+		tinyxml2::XMLDocument loadDoc;
+		pRoot->GetDocument()->DeepCopy(&loadDoc);
+		tinyxml2::XMLElement* pLoadRoot = loadDoc.RootElement();
+		tinyxml2::XMLElement* pModelData = pLoadRoot ? pLoadRoot->FirstChildElement("ModelData") : NULL;
+		tinyxml2::XMLElement* pEntities = pModelData ? pModelData->FirstChildElement("Entities") : NULL;
+		if(pEntities)
+		{
+			for(tinyxml2::XMLElement* pEl = pEntities->FirstChildElement(); pEl!=NULL;)
+			{
+				tinyxml2::XMLElement* pNext = pEl->NextSiblingElement();
+				if(IsUnsupportedEntityElement(mpWorld, pEl))
+				{
+					Log("[EntFileScope] '%s': <%s> \"%s\" is not editable here; kept as-is\n",
+						msFile.c_str(), pEl->Value(), pEl->Attribute("Name") ? pEl->Attribute("Name") : "");
+					pEntities->DeleteChild(pEl);
+				}
+				pEl = pNext;
+			}
+		}
+		if(pLoadRoot)
+			bOk = mpWorld->Load(pLoadRoot);
+	}
 
 	// Overlay onto the placed model, then treat the mounted state as the clean
 	// baseline so the save-debounce only fires on real edits.
@@ -249,6 +281,44 @@ void cLevelEditorEntFileSession::Save(bool abBroadcast)
 		tinyxml2::XMLElement* pOldSession = pOldRoot->FirstChildElement("EditorSession");
 		if(pOldSession)
 			pRoot->InsertFirstChild(pOldSession->DeepClone(pDoc));
+
+		// Pass through what the world could not load (SOMA): whole <ModelData>
+		// categories it does not know (ProcAnimations) and unsupported
+		// <Entities> children (LensFlare).
+		tinyxml2::XMLElement* pOldModel = pOldRoot->FirstChildElement("ModelData");
+		tinyxml2::XMLElement* pNewModel = pRoot->FirstChildElement("ModelData");
+		if(pOldModel && pNewModel)
+		{
+			for(tinyxml2::XMLElement* pCat = pOldModel->FirstChildElement(); pCat!=NULL; pCat = pCat->NextSiblingElement())
+			{
+				// Only categories cModelEditorWorld never handles: a known one
+				// missing from the new doc means the user emptied it.
+				static const char* vKnown[] = { "Entities", "Mesh", "Bones", "Shapes",
+												"Bodies", "Joints", "Animations" };
+				bool bKnown = false;
+				for(const char* sKnown : vKnown)
+					bKnown = bKnown || tString(pCat->Value())==sKnown;
+				if(bKnown==false && pNewModel->FirstChildElement(pCat->Value())==NULL)
+					pNewModel->InsertEndChild(pCat->DeepClone(pDoc));
+			}
+
+			tinyxml2::XMLElement* pOldEntities = pOldModel->FirstChildElement("Entities");
+			if(pOldEntities)
+			{
+				tinyxml2::XMLElement* pNewEntities = pNewModel->FirstChildElement("Entities");
+				for(tinyxml2::XMLElement* pEl = pOldEntities->FirstChildElement(); pEl!=NULL; pEl = pEl->NextSiblingElement())
+				{
+					if(IsUnsupportedEntityElement(mpWorld, pEl)==false)
+						continue;
+					if(pNewEntities==NULL)
+					{
+						pNewEntities = pDoc->NewElement("Entities");
+						pNewModel->InsertFirstChild(pNewEntities);
+					}
+					pNewEntities->InsertEndChild(pEl->DeepClone(pDoc));
+				}
+			}
+		}
 	}
 
 	mpEditor->GetPrefabManager()->SetPendingDoc(msFile, pDoc, abBroadcast);

@@ -55,7 +55,6 @@ iEditorWindowLowerToolbar::iEditorWindowLowerToolbar(iEditorBase* apEditor) : iE
 
 	mpHandleLighting =NULL;
 	mpBGlobalAmbientLight = NULL;
-	mpBGlobalPointLight = NULL;
 	mpBIconsEnabled = NULL;
 
 	mpHandleVisibility = NULL;
@@ -150,13 +149,6 @@ iWidget* iEditorWindowLowerToolbar::AddLightingControls()
 	mpBGlobalAmbientLight->SetToggleable(true);
 	mpBGlobalAmbientLight->AddCallback(eGuiMessage_ButtonPressed, this, kGuiCallback(InputCallback));
 	mpBGlobalAmbientLight->AddShortcut(eKeyModifier_None, eKey_A);
-
-	mpBGlobalPointLight = mpSet->CreateWidgetButton(cVector3f(0,21,0.1f), 19, _W("P"), mpHandleLighting);
-	mpBGlobalPointLight->SetToolTip(_W("Toggle global point light"));
-	mpBGlobalPointLight->SetToolTipEnabled(true);
-	mpBGlobalPointLight->SetToggleable(true);
-	mpBGlobalPointLight->AddCallback(eGuiMessage_ButtonPressed, this, kGuiCallback(InputCallback));
-	mpBGlobalPointLight->AddShortcut(eKeyModifier_None, eKey_P);
 
 	mpBIconsEnabled = mpSet->CreateWidgetButton(cVector3f(21, 0, 0.1f), 19, _W("I"), mpHandleLighting);
 	mpBIconsEnabled->SetToggleable(true);
@@ -337,7 +329,6 @@ void iEditorWindowLowerToolbar::OnUpdate(float afTimeStep)
 	if(mpHandleLighting)
 	{
 		mpBGlobalAmbientLight->SetPressed(pWorld->GetGlobalAmbientLightEnabled(), false);
-		mpBGlobalPointLight->SetPressed(pWorld->GetGlobalPointLightEnabled(), false);
 		mpBIconsEnabled->SetPressed(mpEditor->GetVisibilityTypeState(eEditorVisibilityType_Icons), false);
 	}
 
@@ -521,10 +512,6 @@ bool iEditorWindowLowerToolbar::InputCallback(iWidget* apWidget, const cGuiMessa
 	// Ambient light button
 	else if(apWidget==mpBGlobalAmbientLight)
 		mpEditor->GetEditorWorld()->SetGlobalAmbientLightEnabled(mpBGlobalAmbientLight->IsPressed());
-	///////////////////////////
-	// Point light button
-	else if(apWidget==mpBGlobalPointLight)
-		mpEditor->GetEditorWorld()->SetGlobalPointLightEnabled(mpBGlobalPointLight->IsPressed());
 	///////////////////////////
 	// Visibility toggles — read current state (the I shortcut fires this
 	// callback without flipping the toggle button) and write the inverse.

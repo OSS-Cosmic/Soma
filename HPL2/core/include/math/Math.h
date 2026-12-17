@@ -21,6 +21,7 @@
 #define HPL_MATH_H
 
 #include "math/MathTypes.h"
+#include "math/Easing.h"
 #include "math/BoundingVolume.h"
 #include "math/MeshTypes.h"
 
@@ -110,6 +111,23 @@ namespace hpl {
 
 		static cVector3f RandomSphereSurfacePoint(float afRadius);
 		static cVector3f RandomSphereInsidePoint(float afRadius);
+		/**
+		* A random point in a spherical shell sector: polar (x) and azimuth (y)
+		* angles in radians between the min and max angles, rotating +Y, at a
+		* radius between afMinRadius and afMaxRadius distributed evenly by volume.
+		*/
+		static cVector3f RandomSphereRangeInsidePoint(const cVector2f &avMinAngles, const cVector2f &avMaxAngles,
+														float afMinRadius, float afMaxRadius);
+
+		/**
+		* Eases afT (0..1) from afStart to afEnd along the given curve.
+		*/
+		static float Easing(eEasing aType, float afT, float afStart = 0.0f, float afEnd = 1.0f);
+		/**
+		* Parses an easing name ("Linear", "SineIn", "QuadInOut", ...) case-insensitively.
+		* Unknown names and NULL give eEasing_Linear.
+		*/
+		static eEasing ToEasing(const char *asName);
 		
 		/**
 		 * Randomize the rand funcs.

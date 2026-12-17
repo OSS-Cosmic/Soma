@@ -1,0 +1,51 @@
+/*
+ * Copyright © 2009-2020 Frictional Games
+ *
+ * This file is part of Amnesia: The Dark Descent.
+ *
+ * Amnesia: The Dark Descent is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+
+ * Amnesia: The Dark Descent is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+
+ * You should have received a copy of the GNU General Public License
+ * along with Amnesia: The Dark Descent.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#ifndef HPL_PARTICLE_LIFE_CURVE_H
+#define HPL_PARTICLE_LIFE_CURVE_H
+
+#include "math/Math.h"
+
+namespace hpl {
+
+	// Start -> middle -> end curve over a particle's normalized age afT (0..1),
+	// as used for size, colour and velocity. The middle value holds from
+	// afMiddleTime for afMiddleLength; each ramp is eased on its own.
+	template<class T>
+	T EvalParticleLifeCurve(float afT, const T& aStart, const T& aMiddle, const T& aEnd,
+							float afMiddleTime, float afMiddleLength,
+							eEasing aStartToMiddle, eEasing aMiddleToEnd)
+	{
+		if(afT < afMiddleTime)
+		{
+			const float fE = cMath::Easing(aStartToMiddle, afT / afMiddleTime);
+			return aStart * (1 - fE) + aMiddle * fE;
+		}
+		const float fMiddleEnd = afMiddleTime + afMiddleLength;
+		if(afT < fMiddleEnd)
+			return aMiddle;
+
+		const float fEndLength = 1 - fMiddleEnd;
+		const float fE = fEndLength > 0 ? cMath::Easing(aMiddleToEnd, (afT - fMiddleEnd) / fEndLength) : 1.0f;
+		return aMiddle * (1 - fE) + aEnd * fE;
+	}
+
+} // namespace hpl
+
+#endif // HPL_PARTICLE_LIFE_CURVE_H

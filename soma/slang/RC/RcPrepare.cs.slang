@@ -142,7 +142,8 @@ void rcLightGrid(uint3 id : SV_DispatchThreadID)
         float radius;
         // Bounce reach: these lists only feed bounce shading (rcShadeHit),
         // which uses each light's recent peak (SceneTypes bounce*).
-        if (i < np) { PointLight l = gPointLights[i]; pos = l.position; radius = l.bounceRadius; }
+        // A tube reaches its radius from anywhere on its segment: grow by half the length.
+        if (i < np) { PointLight l = gPointLights[i]; pos = l.position; radius = l.bounceRadius > 0 ? l.bounceRadius + max(l.sourceLength, 0.0f) * 0.5f : 0.0f; }
         else if (i < np+ns) { SpotLight l = gSpotLights[i-np]; pos = l.position; radius = l.bounceRadius; }
         else { RectLight l = gAreaLights[i-np-ns]; pos = l.position; radius = l.bounceRadius; }
         float3 d = max(abs(pos-center)-1,0.0f);

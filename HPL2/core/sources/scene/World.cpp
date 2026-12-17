@@ -20,6 +20,7 @@
  */
 
 #include "scene/World.h"
+#include "graphics/GpuSkinningPass.h"
 #include "graphics/Color.h"
 
 #include <tracy/Tracy.hpp>
@@ -408,7 +409,9 @@ static bool IsMovableDecalReceiver(iRenderable *apObj) {
   for (iEntity3D *pParent = pMesh->GetEntityParent(); pParent;
        pParent = pParent->GetEntityParent()) {
     iPhysicsBody *pBody = dynamic_cast<iPhysicsBody *>(pParent);
-    if (pBody && pBody->GetMass() > 0)
+    // Mass > 0: simulated. Volatile: a mass-0 body that scripts move (the
+    // leaf of a Prop_SlideDoor sets Volatile="true"; its frame body does not).
+    if (pBody && (pBody->GetMass() > 0 || pBody->IsVolatile()))
       return true;
   }
   return false;
@@ -477,7 +480,7 @@ void cWorld::CompileDecals() {
   }
 
   // NOTE: the OOB decal box is world-fixed at this position, so receivers that
-  // can move or deform (skinned meshes, meshes on dynamic bodies) are excluded
+  // can move or deform (skinned meshes, meshes on dynamic or volatile bodies) are excluded
   // from the dynamic set (IsMovableDecalReceiver).
   mvDecalObjectIndices.clear();
   if (mvDecals.empty() == false) {
@@ -490,10 +493,16 @@ void cWorld::CompileDecals() {
         if (abSkipMovable && IsMovableDecalReceiver(pObj))
           continue; // decal list already cleared above
 
+        // What the object is (static object / primitive / entity) decides
+        // the OnStatic/OnPrimitive/OnEntity match, not the container: a
+        // StaticProp entity lives in the static set but is an entity.
+        const int lCategory = pObj->GetDecalReceiverCategory() != 0
+                                  ? pObj->GetDecalReceiverCategory()
+                                  : alCategoryBits;
         const int lOffset = (int)mvDecalObjectIndices.size();
         int lCount = 0;
         for (size_t i = 0; i < mvDecals.size(); ++i) {
-          if ((mvDecals[i]->GetReceiverMask() & alCategoryBits) == 0)
+          if ((mvDecals[i]->GetReceiverMask() & lCategory) == 0)
             continue;
           cBoundingVolume *pDecalBV = mvDecals[i]->GetBoundingVolume();
           if (pDecalBV == NULL)
@@ -718,6 +727,22 @@ static PointLight BuildPointLight(iLight *pLight) {
   pl.worldToLightZ[0] = world.m[2][0];
   pl.worldToLightZ[1] = world.m[2][1];
   pl.worldToLightZ[2] = world.m[2][2];
+  // Cylinder (tube) light: the segment runs along the light's local X axis
+  // (world matrix column 0). Its length scales with the entity's X scale, the
+  // same way a mesh tube would.
+  const cLightPoint *pPoint = static_cast<const cLightPoint *>(pLight);
+  const cVector3f vAxis(world.m[0][0], world.m[1][0], world.m[2][0]);
+  const float fAxisScale = vAxis.Length();
+  if (pPoint->GetSourceLength() > 0.0f && fAxisScale > 1.0e-6f) {
+    pl.sourceLength = pPoint->GetSourceLength() * fAxisScale;
+    pl.axis[0] = vAxis.x / fAxisScale;
+    pl.axis[1] = vAxis.y / fAxisScale;
+    pl.axis[2] = vAxis.z / fAxisScale;
+    pl.capEnds = pPoint->GetCapEnds() ? 1u : 0u;
+  } else {
+    pl.sourceLength = 0.0f;
+    pl.axis[0] = 1.0f; // unused, kept a unit vector
+  }
   ApplyRetailLight(pLight, pl);
   if (!pLight->IsVisible())
     pl.radius = 0.0f; // grid skips radius <= 0
@@ -782,8 +807,6 @@ static RectLight BuildRectLight(iLight *pLight) {
   al.color[2] = sRGBToLinear(c.b);
   al.intensity = pArea->GetIntensity();
   al.radius = pArea->GetRadius();
-  al.width = pArea->GetWidth();
-  al.height = pArea->GetHeight();
   al.barnDoorAngle = pArea->GetBarnDoorAngle();
   al.barnDoorLength = pArea->GetBarnDoorLength();
   al.sourceTextureIndex = PinnedBindlessSlot(pArea->GetGoboImage());
@@ -792,16 +815,21 @@ static RectLight BuildRectLight(iLight *pLight) {
   al.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows || pArea->GetCastShadows()) ? 1u : 0u;
   // UE Rect Light basis: width = local +Y (world col 1), height = local +Z
   // (col 2), emission normal = local +X (col 0).
+  // The shader wants a unit frame; a scaled parent (e.g. an entity placed at
+  // Scale 2) scales the rect instead, as the cylinder light's length does.
   const cMatrixf &world = pArea->GetWorldMatrix();
-  al.right[0] = world.m[0][1];
-  al.right[1] = world.m[1][1];
-  al.right[2] = world.m[2][1];
-  al.up[0] = world.m[0][2];
-  al.up[1] = world.m[1][2];
-  al.up[2] = world.m[2][2];
-  al.normal[0] = world.m[0][0];
-  al.normal[1] = world.m[1][0];
-  al.normal[2] = world.m[2][0];
+  auto axis = [&world](int col, auto &aOut) {
+    const float x = world.m[0][col], y = world.m[1][col], z = world.m[2][col];
+    const float len = std::sqrt(x * x + y * y + z * z);
+    const float inv = len > 1.0e-6f ? 1.0f / len : 0.0f;
+    aOut[0] = x * inv;
+    aOut[1] = y * inv;
+    aOut[2] = z * inv;
+    return len;
+  };
+  axis(0, al.normal);
+  al.width = pArea->GetWidth() * axis(1, al.right);
+  al.height = pArea->GetHeight() * axis(2, al.up);
   if (!pArea->IsVisible())
     al.radius = 0.0f;
   ApplyBounceLight(pArea, al, [](float v) { return sRGBToLinear(v); });
@@ -933,12 +961,14 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
   if (mlPreparedFrameIndex == mpGraphics->frameIndex)
     return;
   mlPreparedFrameIndex = mpGraphics->frameIndex;
+  ZoneScopedN("cWorld::PrepareFrame body");
 
   // Debounced decal association rebuild: decal edits mark this rather than
   // recompiling synchronously, so a continuous drag coalesces into one
   // CompileDecals() per frame here (which also marks the GPU buffers dirty for
   // the bake below). Load-time Compile() still performs the rebuild directly.
   if (mbDecalAssociationsDirty) {
+    ZoneScopedN("cWorld::CompileDecals");
     mbDecalAssociationsDirty = false;
     CompileDecals();
   }
@@ -981,6 +1011,8 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
       vec.resize(slot + 1);   // value-inits holes (radius 0)
     vec[slot] = built;
   };
+  {
+  ZoneScopedN("cWorld: scatter lights");
   for (iLight *light : mlstLights) {
     IndexPool *pool = GpuLightPoolFor(light);
     if (!pool)
@@ -1011,6 +1043,7 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
       break;
     }
   }
+  }
   {
     const auto unitScale = [](const auto &) { return 1.0f; };
     StampLightChange(pointLight, mvPrevPointLight, unitScale);
@@ -1020,11 +1053,14 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
     });
     StampLightChange(directionalLight, mvPrevDirectionalLight, unitScale);
   }
-  SyncStorageBuffer(pointLight, mpPointLightBuffer, pointLightReserved);
-  SyncStorageBuffer(spotLight, mpSpotLightBuffer, spotLightReserved);
-  SyncStorageBuffer(rectLight, mpAreaLightBuffer, areaLightReserved);
-  SyncStorageBuffer(directionalLight, mpDirectionalLightBuffer,
-                    directionalLightReserved);
+  {
+    ZoneScopedN("cWorld: upload light buffers");
+    SyncStorageBuffer(pointLight, mpPointLightBuffer, pointLightReserved);
+    SyncStorageBuffer(spotLight, mpSpotLightBuffer, spotLightReserved);
+    SyncStorageBuffer(rectLight, mpAreaLightBuffer, areaLightReserved);
+    SyncStorageBuffer(directionalLight, mpDirectionalLightBuffer,
+                      directionalLightReserved);
+  }
 
   mPointLightCount = (uint32_t)pointLight.size();
   mSpotLightCount = (uint32_t)spotLight.size();
@@ -1044,6 +1080,7 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
   // Images are kept alive by the per-frame pin pushes above, so re-baking just
   // overwrites the buffers (the previous copies were pinned for this frame).
   if (mbDecalBuffersDirty) {
+    ZoneScopedN("cWorld: bake decal buffers");
     mbDecalBuffersDirty = false; // consumed (cleared even if the bake early-outs)
 
     // Build the static GpuDecal[] geometry in stable (Morton-sorted) order, and
@@ -1114,6 +1151,7 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
   // matrix of those decals, ticked in Update. The three float2 fields are
   // contiguous at the end of GpuDecal, so one small copy per decal.
   if (mpDecalBuffer && !mvAnimatedDecals.empty()) {
+    ZoneScopedN("cWorld: animated decal UVs");
     constexpr size_t kUvOffset = offsetof(GpuDecal, uvMatRow0);
     constexpr size_t kUvBytes = sizeof(float2) * 3;
     static_assert(offsetof(GpuDecal, uvMatOffset) + sizeof(float2) ==
@@ -1148,6 +1186,13 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
   // HybridRenderer.cpp. cWorld only owns + uploads its buffers; the set-2 decal
   // buffers are bound at the composite pass. The per-world counts are read by the
   // renderer via GetPointLightCount()/etc. into its per-viewport SceneConstants.
+
+  // Skin animated meshes on the GPU first: with acceleration structures this
+  // records into blasSubmit ahead of the BLAS refits BuildTlas issues below, so
+  // ray-traced geometry matches this frame's pose (and off-screen characters
+  // are skinned too, since the TLAS is not frustum culled).
+  if (mpGraphics->gpuSkinning)
+    mpGraphics->gpuSkinning->Run(this, 0.0f);
 
   // Build this world's ray-tracing TLAS from its own renderable set (whole-scene,
   // no frustum cull — meshes' model matrices are frustum-independent, so a null
@@ -1376,12 +1421,17 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
       tlasInstances.push_back(inst);
   };
   for (int i = 0; i < eWorldContainerType_LastEnum; ++i) {
+    ZoneScopedN("cWorld::BuildTlas walk set");
     cRenderableSet *pSet = &mvRenderableSets[i];
-    pSet->UpdateBeforeRendering();
+    {
+      ZoneScopedN("UpdateBeforeRendering");
+      pSet->UpdateBeforeRendering();
+    }
     rendering::WalkAndPrepareRenderList(pSet, apFrustum, handler,
                                         eRenderableFlag_VisibleInNonReflection,
                                         /*abIgnoreFrustumCull=*/true);
   }
+  ZoneValue(tlasInstances.size());
 
   // ---------- TLAS build ----------
   // Emit one TLAS build into the primary cmd buffer. Also runs once with zero

@@ -249,7 +249,7 @@ namespace hpl {
 				return NULL;
 			}
 			else if((asTrack == "Area" && sType == "Area") ||
-					(asTrack == "Light" && (sType == "PointLight" || sType == "SpotLight" || sType == "BoxLight" || sType == "AreaLight")) ||
+					(asTrack == "Light" && (sType == "PointLight" || sType == "SpotLight" || sType == "BoxLight" || sType == "AreaLight" || sType == "CylinderLight")) ||
 					(asTrack == "Billboard" && sType == "Billboard") ||
 					(asTrack == "ParticleSystem" && sType == "ParticleSystem") ||
 					(asTrack == "Sound" && sType == "Sound") ||
@@ -510,7 +510,7 @@ namespace hpl {
 		std::string sType = apObj->Name();
 		if(asTrack == "Primitive") return true;
 		if(asTrack == "Sound") return sType == "Sound";
-		if(asTrack == "Light") return sType == "PointLight" || sType == "SpotLight" || sType == "BoxLight" || sType == "AreaLight";
+		if(asTrack == "Light") return sType == "PointLight" || sType == "SpotLight" || sType == "BoxLight" || sType == "AreaLight" || sType == "CylinderLight";
 		static const char* const vSame[] = {"StaticObject", "Decal", "Entity", "Area", "Billboard", "ParticleSystem", "FogArea"};
 		for(const char* pName : vSame)
 			if(asTrack == pName) return sType == pName;
@@ -870,7 +870,7 @@ namespace hpl {
 			if(asType == "Entity") return "Entity";
 			if(asType == "Area") return "Area";
 			// AreaLight is a redux addition (no retail class) kept in the Light track.
-			if(asType == "PointLight" || asType == "SpotLight" || asType == "BoxLight" || asType == "AreaLight") return "Light";
+			if(asType == "PointLight" || asType == "SpotLight" || asType == "BoxLight" || asType == "AreaLight" || asType == "CylinderLight") return "Light";
 			if(asType == "Billboard") return "Billboard";
 			if(asType == "ParticleSystem") return "ParticleSystem";
 			if(asType == "Sound") return "Sound";

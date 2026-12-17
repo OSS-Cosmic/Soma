@@ -57,6 +57,10 @@ public:
 	cMaterial* GetShapeMaterial(int, int);
 	const tString& GetMaterialFile(int, int);
 
+	// HPL2 writes <Shapes><BodyShape>, SOMA (HPL3) writes <Shapes><Shape> with the
+	// same attributes: load both, save as BodyShape (the engine reads either).
+	bool IsAppropriateType(tinyxml2::XMLElement* apElement) override;
+
 protected:
 	void OnSetWorld(iEditorWorld*);
 	iEntityWrapperData* CreateSpecificData();

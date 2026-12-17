@@ -286,58 +286,10 @@ namespace hpl {
 
 	float cImGui::Ease(eEasing aType, float t)
 	{
-		t = cMath::Clamp(t, 0.0f, 1.0f);
-		auto bounceOut = [](float x) {
-			if(x < 1 / 2.75f) return 7.5625f * x * x;
-			if(x < 2 / 2.75f) { x -= 1.5f / 2.75f; return 7.5625f * x * x + 0.75f; }
-			if(x < 2.5f / 2.75f) { x -= 2.25f / 2.75f; return 7.5625f * x * x + 0.9375f; }
-			x -= 2.625f / 2.75f; return 7.5625f * x * x + 0.984375f;
-		};
-		auto inOut = [t](auto in) { return t < 0.5f ? in(t * 2) * 0.5f : 1 - in((1 - t) * 2) * 0.5f; };
-		auto pw = [](float p) { return [p](float x) { return std::pow(x, p); }; };
-		auto sine = [](float x) { return 1 - std::cos(x * kPi * 0.5f); };
-		auto expo = [](float x) { return x <= 0 ? 0.0f : std::pow(2.0f, 10 * (x - 1)); };
-		auto circ = [](float x) { return 1 - std::sqrt(std::max(0.0f, 1 - x * x)); };
-		auto back = [](float x) { const float s = 1.70158f; return x * x * ((s + 1) * x - s); };
-		auto elastic = [](float x) { return x <= 0 || x >= 1 ? x : -std::pow(2.0f, 10 * (x - 1)) * std::sin((x - 1.075f) * 2 * kPi / 0.3f); };
-		auto bounceIn = [bounceOut](float x) { return 1 - bounceOut(1 - x); };
-		auto out = [t](auto in) { return 1 - in(1 - t); };
-		switch(aType)
-		{
-		case eEasing_Linear: return t;
-		case eEasing_SineIn: return sine(t);
-		case eEasing_SineOut: return out(sine);
-		case eEasing_SineInOut: return inOut(sine);
-		case eEasing_QuadIn: return pw(2)(t);
-		case eEasing_QuadOut: return out(pw(2));
-		case eEasing_QuadInOut: return inOut(pw(2));
-		case eEasing_CubicIn: return pw(3)(t);
-		case eEasing_CubicOut: return out(pw(3));
-		case eEasing_CubicInOut: return inOut(pw(3));
-		case eEasing_QuartIn: return pw(4)(t);
-		case eEasing_QuartOut: return out(pw(4));
-		case eEasing_QuartInOut: return inOut(pw(4));
-		case eEasing_QuintIn: return pw(5)(t);
-		case eEasing_QuintOut: return out(pw(5));
-		case eEasing_QuintInOut: return inOut(pw(5));
-		case eEasing_ExpoIn: return expo(t);
-		case eEasing_ExpoOut: return out(expo);
-		case eEasing_ExpoInOut: return inOut(expo);
-		case eEasing_CircIn: return circ(t);
-		case eEasing_CircOut: return out(circ);
-		case eEasing_CircInOut: return inOut(circ);
-		case eEasing_BackIn: return back(t);
-		case eEasing_BackOut: return out(back);
-		case eEasing_BackInOut: return inOut(back);
-		case eEasing_ElasticIn: return elastic(t);
-		case eEasing_ElasticOut: return out(elastic);
-		case eEasing_ElasticInOut: return inOut(elastic);
-		case eEasing_BounceIn: return bounceIn(t);
-		case eEasing_BounceOut: return bounceOut(t);
-		case eEasing_BounceInOut: return inOut(bounceIn);
-		default: return t;
-		}
+		return cMath::Easing(aType, t);
 	}
+
+	//////////////////////////////////////////////////////////////////////////
 
 	void cImGui::ApplyFade(uint64_t alId, cFade& aFade)
 	{

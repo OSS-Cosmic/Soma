@@ -207,6 +207,8 @@ void cModelEditorWorld::Reset()
 	/////////////////////////////////////////
 	// Reset user defined variable values
 	mmapTempValues.clear();
+	mpRawUserVars.reset();
+	mbUseRawUserVars = false;
 	cEditorUserClassDefinition* pDef = mpEditor->GetClassDefinitionManager()->GetDefinition(eUserClassDefinition_Entity);
 	SetType(pDef->GetType(0)->GetSubType(0), false);
 
@@ -271,6 +273,9 @@ void cModelEditorWorld::SetAnimations(const tAnimWrapperVec& avAnims)
 
 void cModelEditorWorld::SetType(cEditorUserClassSubType* apType, bool abKeepValues)
 {
+	// An explicit type choice replaces any verbatim unknown-type variables.
+	mbUseRawUserVars = false;
+
 	if(mpClass && mpClass->GetClass()==apType)
 		return;
 
@@ -298,6 +303,13 @@ void cModelEditorWorld::LoadWorldData(tinyxml2::XMLElement* apWorldDataElement)
 	iEditorWorld::LoadWorldData(apWorldDataElement);
 
 	tinyxml2::XMLElement* pXmlVariables = apWorldDataElement->Parent()->ToElement()->FirstChildElement("UserDefinedVariables");
+	mpRawUserVars.reset();
+	if(pXmlVariables)
+	{
+		mpRawUserVars = std::make_unique<tinyxml2::XMLDocument>();
+		mpRawUserVars->InsertEndChild(pXmlVariables->DeepClone(mpRawUserVars.get()));
+	}
+
 	if(pXmlVariables)
 	{
 		cEditorUserClassDefinition* pDef = mpEditor->GetClassDefinitionManager()->GetDefinition(eUserClassDefinition_Entity);
@@ -319,9 +331,11 @@ void cModelEditorWorld::LoadWorldData(tinyxml2::XMLElement* apWorldDataElement)
 
 		if (!bValid)
 		{
-			tString sMessage = "Model has invalid type : " + sType + " - " + sSubType;
-			Error("%s\n", sMessage.c_str());
-			mpEditor->ShowMessageBox(_W("Error"), cString::To16Char(sMessage), _W("OK"), _W(""), NULL, NULL);
+			// Not in EntityTypes.cfg (SOMA/HPL3 classes such as Prop_Lamp): keep
+			// the variables verbatim and write them back unchanged on save.
+			Warning("Model type '%s' - '%s' is not in EntityTypes.cfg; its user variables are kept as-is\n",
+					sType.c_str(), sSubType.c_str());
+			mbUseRawUserVars = true;
 		}
 	}
 }
@@ -414,6 +428,14 @@ tinyxml2::XMLElement* cModelEditorWorld::CreateWorldObjectsElement(tinyxml2::XML
 
 void cModelEditorWorld::SaveWorldData(tinyxml2::XMLElement* apWorldDataElement)
 {
+	tinyxml2::XMLElement* pParent = apWorldDataElement->Parent()->ToElement();
+	if(mbUseRawUserVars || mpClass==NULL)
+	{
+		if(mpRawUserVars && mpRawUserVars->RootElement())
+			pParent->InsertEndChild(mpRawUserVars->RootElement()->DeepClone(pParent->GetDocument()));
+		return;
+	}
+
 	cEditorUserClassSubType* pSubType = (cEditorUserClassSubType*)mpClass->GetClass();
 	cEditorUserClassType* pType = pSubType->GetParent();
 

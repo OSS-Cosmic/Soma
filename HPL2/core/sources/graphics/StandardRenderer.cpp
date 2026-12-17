@@ -39,6 +39,7 @@
 #include "graphics/StandardDecalPass.h"
 #include "graphics/StandardTranslucentPass.h"
 #include "graphics/StandardAmbientOcclusionPass.h"
+#include "graphics/StandardDepthOfFieldPass.h"
 #include "graphics/TemporalCamera.h"
 #include "graphics/TemporalReactiveMask.h"
 #include "resources/Resources.h"
@@ -304,6 +305,8 @@ cStandardRenderer::cStandardRenderer(cGraphics *apGraphics,
   m_water = std::make_unique<cStandardWaterPass>(mpGraphics, apResources);
   m_ambientOcclusion =
       std::make_unique<cStandardAmbientOcclusionPass>(mpGraphics, apResources);
+  m_depthOfField =
+      std::make_unique<cStandardDepthOfFieldPass>(mpGraphics, apResources);
   m_radianceCascades =
       std::make_unique<cStandardRadianceCascades>(mpGraphics, apResources);
   m_forceFallback = std::getenv("HPL_STANDARD_FORCE_FALLBACK") != nullptr;
@@ -623,6 +626,11 @@ bool cStandardRenderer::LoadData() {
   if (!m_ambientOcclusionLoaded)
     Warning("Standard renderer: ambient occlusion pass failed to load; AO "
             "disabled\n");
+  // Depth of field is optional: scripts that turn it on get a sharp image.
+  m_depthOfFieldLoaded = m_depthOfField && m_depthOfField->LoadData();
+  if (!m_depthOfFieldLoaded)
+    Warning("Standard renderer: depth of field pass failed to load; depth of "
+            "field disabled\n");
   m_radianceCascadesLoaded = m_radianceCascades && m_radianceCascades->LoadData();
   if (m_indirectDrawBuffer.isEmpty()) {
     RISegmentAllocDesc desc = {};
@@ -759,6 +767,9 @@ void cStandardRenderer::DestroyData() {
   if (m_hiZ)
     m_hiZ->DestroyData();
   m_hiZLoaded = false;
+  if (m_depthOfField)
+    m_depthOfField->DestroyData();
+  m_depthOfFieldLoaded = false;
   if (m_radianceCascades)
     m_radianceCascades->DestroyData();
   m_radianceCascadesLoaded = false;
@@ -1494,6 +1505,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   // visible lights touching the camera frustum. One lighting model: the same
   // lights the world uploads (cWorld::PrepareFrame's IsVisible rule).
   if (apSettings) {
+    ZoneScopedN("Standard: count rendered lights");
     int renderedLights = 0;
     for (iLight *light : *apWorld->GetLightList()) {
       if (light && light->GetLightType() != eLightType_Box &&
@@ -1513,25 +1525,40 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     TracyCZoneEnd(tzRenderList);
     return;
   }
-  dynamicContainer->UpdateBeforeRendering();
-  staticContainer->UpdateBeforeRendering();
+  {
+    ZoneScopedN("Standard: UpdateBeforeRendering");
+    dynamicContainer->UpdateBeforeRendering();
+    staticContainer->UpdateBeforeRendering();
+  }
   auto add = [&](iRenderable *o) {
     if (o && rendering::IsObjectIsVisible(
                  o, eRenderableFlag_VisibleInNonReflection, {}))
       m_rendererList.AddObject(o);
   };
-  rendering::WalkAndPrepareRenderList(dynamicContainer, apFrustum, add,
-                                      eRenderableFlag_VisibleInNonReflection);
-  rendering::WalkAndPrepareRenderList(staticContainer, apFrustum, add,
-                                      eRenderableFlag_VisibleInNonReflection);
-  m_rendererList.End(
-      eRenderListCompileFlag_Diffuse | eRenderListCompileFlag_FogArea |
-      eRenderListCompileFlag_Translucent | eRenderListCompileFlag_Decal);
+  {
+    ZoneScopedN("Standard: walk dynamic container");
+    rendering::WalkAndPrepareRenderList(dynamicContainer, apFrustum, add,
+                                        eRenderableFlag_VisibleInNonReflection);
+  }
+  {
+    ZoneScopedN("Standard: walk static container");
+    rendering::WalkAndPrepareRenderList(staticContainer, apFrustum, add,
+                                        eRenderableFlag_VisibleInNonReflection);
+  }
+  {
+    ZoneScopedN("Standard: compile render list");
+    m_rendererList.End(
+        eRenderListCompileFlag_Diffuse | eRenderListCompileFlag_FogArea |
+        eRenderListCompileFlag_Translucent | eRenderListCompileFlag_Decal);
+  }
   auto solids = m_rendererList.GetSolidObjects();
-  for (iRenderable *o : solids) {
-    if (o && o->GetVertexBuffer())
-      static_cast<cVertexBuffer *>(o->GetVertexBuffer())
-          ->SubmitToGPU(&mpGraphics->device);
+  {
+    ZoneScopedN("Standard: vertex buffer SubmitToGPU");
+    for (iRenderable *o : solids) {
+      if (o && o->GetVertexBuffer())
+        static_cast<cVertexBuffer *>(o->GetVertexBuffer())
+            ->SubmitToGPU(&mpGraphics->device);
+    }
   }
   TracyCZoneValue(tzRenderList, solids.size());
   TracyCZoneEnd(tzRenderList);
@@ -1544,8 +1571,12 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   const cVector2l extent = viewport->GetRenderExtent();
   if (extent.x <= 0 || extent.y <= 0)
     return;
-  cViewport::StandardViewportState *state =
-      viewport->PrepareToRender<cViewport::StandardViewportState>(cntx, extent);
+  cViewport::StandardViewportState *state = nullptr;
+  {
+    ZoneScopedN("Standard: PrepareToRender");
+    state = viewport->PrepareToRender<cViewport::StandardViewportState>(cntx,
+                                                                         extent);
+  }
   if (!state || state->width == 0 || state->height == 0 ||
       state->renderTarget[index].isEmpty() ||
       state->renderTargetView[index].isEmpty() ||
@@ -1745,7 +1776,10 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                                /*cullFollows*/ cameraCullReady);
     m_indirectDrawFirstUse = false;
   }
-  mpGraphics->globalset->flushMirrors(&mpGraphics->device);
+  {
+    ZoneScopedN("Standard: globalset flushMirrors");
+    mpGraphics->globalset->flushMirrors(&mpGraphics->device);
+  }
 
   // Presented extent; equal to the render extent unless a temporal provider is
   // upscaling. Only the material mip bias consumes it, and only a prepared
@@ -1764,12 +1798,18 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
           : 0u;
 
   RIProgram::DescriptorBinding frameBinding;
-  if (!m_environment ||
-      !m_environment->PrepareFrame(
-          cntx, apFrustum, state->width, state->height, GetTimeCount(), apWorld,
-          m_rendererList.GetFogAreas(),
-          apSettings ? apSettings->mClearColor : cColor(0, 0), &frameBinding,
-          &temporalFrame, biasDisplayExtentX, biasDisplayExtentY))
+  bool environmentPrepared = false;
+  {
+    ZoneScopedN("Standard: environment PrepareFrame");
+    environmentPrepared =
+        m_environment &&
+        m_environment->PrepareFrame(
+            cntx, apFrustum, state->width, state->height, GetTimeCount(),
+            apWorld, m_rendererList.GetFogAreas(),
+            apSettings ? apSettings->mClearColor : cColor(0, 0), &frameBinding,
+            &temporalFrame, biasDisplayExtentX, biasDisplayExtentY);
+  }
+  if (!environmentPrepared)
     return;
 
   const bool packedVisibility =
@@ -3031,6 +3071,13 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                               state->depthSampleView[index].Get());
     }
 
+    // Script depth of field (cWorld::SetDepthOfField*), on the finished opaque
+    // HDR scene before any translucent, as retail RenderDOF placed it.
+    if (m_depthOfFieldLoaded)
+      m_depthOfField->Render(&mpGraphics->primary.cmds[0],
+                             mpGraphics->frameIndex, state, index, apFrustum,
+                             apWorld);
+
     auto translucent =
         m_rendererList.GetRenderableItems(eRenderListType_Translucent);
     size_t begin = 0;
@@ -3066,40 +3113,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   // Every Standard pass above leaves the render depth in SHADER_RESOURCE.
   handBackDepth();
 
-  // DebugDraw overlay (editor grid / gizmos / icons and in-game debug lines,
-  // queued by OnPreWorldDraw callbacks). The legacy deferred renderer flushed
-  // debug draws into its output after the solid and translucent passes; draw
-  // into the finished scene against the scene depth and leave the render
-  // target in SHADER_READ with depth in DEPTH_WRITE, as Draw's contract requires.
-  gpuSection("Standard.debugDraw");
-  DebugDraw *debugDraw = mpGraphics->GetDebugDraw();
-  if (debugDraw && debugDraw->HasRequests()) {
-    RICmd *cmd = &mpGraphics->primary.cmds[0];
-    cmd->vk_d3d12_textureBarrier(RITextureBarrier(
-        state->renderTarget[index].Get(), RI_RESOURCE_STATE_SHADER_RESOURCE,
-        RI_RESOURCE_STATE_RENDER_TARGET_READ, RI_STAGE_FRAGMENT,
-        RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR));
-    RIRenderingAttachment color = {};
-    color.view = *state->renderTargetAttachmentView[index];
-    color.loadOp = RI_ATTACHMENT_LOAD_OP_LOAD;
-    color.storeOp = RI_ATTACHMENT_STORE_OP_STORE;
-    RIRenderingAttachment depth = {};
-    depth.view = *state->depthView[index];
-    depth.loadOp = RI_ATTACHMENT_LOAD_OP_LOAD;
-    depth.storeOp = RI_ATTACHMENT_STORE_OP_STORE;
-    RIBeginRenderingDesc begin = {};
-    begin.renderArea.width = static_cast<int16_t>(state->width);
-    begin.renderArea.height = static_cast<int16_t>(state->height);
-    begin.colorCount = 1;
-    begin.colors = &color;
-    begin.depthStencil = &depth;
-    cmd->vk_d3d12_beginRendering(&mpGraphics->device, begin);
-    debugDraw->flush(cntx, cmd, apFrustum, state->width, state->height,
-                     cGraphics::PogoColorFormat);
-    cmd->vk_d3d12_endRendering(&mpGraphics->device);
-    cmd->vk_d3d12_textureBarrier(
-        RI_PogoShaderBarrier(state->renderTarget[index].Get(), false));
-  }
+  // The DebugDraw overlay is flushed by cViewport::Evaluate after the post
+  // chain, in display space — drawing it here would tonemap it with the scene.
 }
 
 } // namespace hpl

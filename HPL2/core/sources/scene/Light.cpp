@@ -584,6 +584,11 @@ namespace hpl {
 		// An authored reach stops following the intensity, as in the loader.
 		tuning.mfReach = afX;
 		tuning.mbReachFollowsIntensity = false;
+		if (mbIntensityFollowsRadius)
+		{
+			tuning.mfIntensity = afX * mfRetailBrightness;
+			tuning.mfOnValue = tuning.mfIntensity;
+		}
 		OnTuningChanged();
 	}
 

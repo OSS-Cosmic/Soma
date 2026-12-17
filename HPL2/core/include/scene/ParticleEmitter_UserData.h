@@ -22,6 +22,7 @@
 
 #include "scene/ParticleEmitter.h"
 #include "physics/PhysicsTypes.h"
+#include "math/Easing.h"
 
 namespace tinyxml2 { class XMLElement; }
 
@@ -78,7 +79,13 @@ namespace hpl {
 
 		iParticleEmitter* Create(tString asName, cVector3f avSize);
 
-		void LoadFromElement(tinyxml2::XMLElement *apElement);
+		// alVersion is the owning <ParticleSystem Version="..."> (100 when absent).
+		// Version 100 files store scalar relative sizes and no size easing.
+		void LoadFromElement(tinyxml2::XMLElement *apElement, int alVersion = 100);
+
+		const tString& GetDeathPS() const { return msDeathPS; }
+		float GetMaxLifeSpan() const { return mfMaxLifeSpan; }
+		bool IsRespawning() const { return mbRespawn; }
 
 		bool CheckCollision(const cVector3f& avStart, const cVector3f &avEnd,
 									iPhysicsWorld *apPhysicsWorld,
@@ -113,6 +120,11 @@ namespace hpl {
 		
 		cVector3f mvPosOffset;
 		cVector3f mvAngleOffset;
+
+		// Per-particle billboard offset, in units of the particle's size
+		// (absolute view-space units for fixed-size points).
+		cVector2f mvMinOffset;
+		cVector2f mvMaxOffset;
 
 		float mfFrameStep;
 		float mfMaxFrameTime;
@@ -162,6 +174,16 @@ namespace hpl {
 
 		eParticleEmitterCoordSystem mCoordSystem;
 
+		// Velocity scale over the particle's life, start -> middle -> end, as
+		// the size and colour curves. Multiplies the start velocity per axis.
+		cVector3f mvStartRelVelocity;
+		cVector3f mvMiddleRelVelocity;
+		cVector3f mvEndRelVelocity;
+		float mfMiddleRelVelocityTime;
+		float mfMiddleRelVelocityLength;
+		eEasing mStartToMiddleVelocityEasing;
+		eEasing mMiddleToEndVelocityEasing;
+
 		// NEW
 		
 		bool	mbUsePartSpin;
@@ -192,11 +214,15 @@ namespace hpl {
 		cVector2f mvMinStartSize;
 		cVector2f mvMaxStartSize;
 
-		float mfStartRelSize;
-		float mfMiddleRelSize;
+		bool mbKeepAspectRatio;
+
+		cVector2f mvStartRelSize;
+		cVector2f mvMiddleRelSize;
 		float mfMiddleRelSizeTime;
 		float mfMiddleRelSizeLength;
-		float mfEndRelSize;
+		cVector2f mvEndRelSize;
+		eEasing mStartToMiddleSizeEasing;
+		eEasing mMiddleToEndSizeEasing;
 
 		bool mbMultiplyRGBWithAlpha;
 	
@@ -205,11 +231,21 @@ namespace hpl {
 		cColor mMinStartColor;
 		cColor mMaxStartColor;
 
+		float mfMinStartBrightness;
+		float mfMaxStartBrightness;
+		// One random fraction across min -> max colour (and brightness)
+		// instead of an independent random per channel.
+		bool mbKeepColorDiagonal;
+		// Pick the start colour in hue/saturation/brightness space.
+		bool mbUseHSB;
+
 		cColor mStartRelColor;
 		cColor mMiddleRelColor;
 		float mfMiddleRelColorTime;
 		float mfMiddleRelColorLength;
 		cColor mEndRelColor;
+		eEasing mStartToMiddleColorEasing;
+		eEasing mMiddleToEndColorEasing;
 
 		/////////// COLLISION  ////////  
 		bool mbCollides;
@@ -261,9 +297,13 @@ namespace hpl {
 
 		bool IsDying();
 
+		float GetMaxParticleLife() override;
+		void SpawnSubParticles() override;
+
 	private:
 		void UpdateMotion(float afTimeStep);
 		void SetParticleDefaults(cParticle *apParticle);
+		cMatrixf GetStartMatrix();
 
 
 		cParticleEmitterData_UserData *mpData;
@@ -278,6 +318,9 @@ namespace hpl {
 		bool mbPaused;
 
 		bool mbRespawn;
+
+		// World positions of particles that died this update, for SpawnSubParticles.
+		std::vector<cVector3f> mvDeathPositions;
 	};
 	
 

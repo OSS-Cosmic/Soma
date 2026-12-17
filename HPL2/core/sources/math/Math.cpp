@@ -30,6 +30,9 @@
 #include <stdlib.h>
 #include <time.h>
 #include <map>
+#include <algorithm>
+#include <cctype>
+#include <cmath>
 
 namespace hpl {
 
@@ -93,6 +96,113 @@ namespace hpl {
 	{
 		float fR = powf(cMath::RandRectf(0, 1), 1.0f / 3.0f); //Need uniform distribution
 		return Vector3SphereSurfacePoint(cVector2f(cMath::RandRectf(0,1),cMath::RandRectf(0,1)),afRadius*fR);
+	}
+
+	//-----------------------------------------------------------------------
+
+	cVector3f cMath::RandomSphereRangeInsidePoint(const cVector2f &avMinAngles, const cVector2f &avMaxAngles,
+													float afMinRadius, float afMaxRadius)
+	{
+		const cVector2f vAngles = RandRectVector2f(avMinAngles, avMaxAngles);
+		const cMatrixf mtxRot = MatrixRotate(cVector3f(vAngles.x, vAngles.y, 0), eEulerRotationOrder_XYZ);
+
+		// Uniform by volume: pick between the cubes of the (scaled) radii, then
+		// take the cube root. The scale keeps tiny radii away from precision loss.
+		float fRadius = std::max(std::fabs(afMinRadius), std::fabs(afMaxRadius));
+		if(fRadius > 0.0001f)
+		{
+			const float fMin = afMinRadius / fRadius;
+			const float fMax = afMaxRadius / fRadius;
+			const float fMin3 = fMin * fMin * fMin;
+			const float fMax3 = fMax * fMax * fMax;
+			const float fX = RandRectf(fMin3, fMax3);
+			fRadius *= powf(std::fabs(fX), 1.0f / 3.0f) * (fX < 0 ? -1.0f : (fX > 0 ? 1.0f : 0.0f));
+		}
+		return MatrixMul(mtxRot, cVector3f(0, fRadius, 0));
+	}
+
+	//-----------------------------------------------------------------------
+
+	float cMath::Easing(eEasing aType, float afT, float afStart, float afEnd)
+	{
+		float t = Clamp(afT, 0.0f, 1.0f);
+		auto bounceOut = [](float x) {
+			if(x < 1 / 2.75f) return 7.5625f * x * x;
+			if(x < 2 / 2.75f) { x -= 1.5f / 2.75f; return 7.5625f * x * x + 0.75f; }
+			if(x < 2.5f / 2.75f) { x -= 2.25f / 2.75f; return 7.5625f * x * x + 0.9375f; }
+			x -= 2.625f / 2.75f; return 7.5625f * x * x + 0.984375f;
+		};
+		auto inOut = [t](auto in) { return t < 0.5f ? in(t * 2) * 0.5f : 1 - in((1 - t) * 2) * 0.5f; };
+		auto pw = [](float p) { return [p](float x) { return std::pow(x, p); }; };
+		auto sine = [](float x) { return 1 - std::cos(x * kPif * 0.5f); };
+		auto expo = [](float x) { return x <= 0 ? 0.0f : std::pow(2.0f, 10 * (x - 1)); };
+		auto circ = [](float x) { return 1 - std::sqrt(std::max(0.0f, 1 - x * x)); };
+		auto back = [](float x) { const float s = 1.70158f; return x * x * ((s + 1) * x - s); };
+		auto elastic = [](float x) { return x <= 0 || x >= 1 ? x : -std::pow(2.0f, 10 * (x - 1)) * std::sin((x - 1.075f) * 2 * kPif / 0.3f); };
+		auto bounceIn = [bounceOut](float x) { return 1 - bounceOut(1 - x); };
+		auto out = [t](auto in) { return 1 - in(1 - t); };
+		float e = t;
+		switch(aType)
+		{
+		case eEasing_Linear: e = t; break;
+		case eEasing_SineIn: e = sine(t); break;
+		case eEasing_SineOut: e = out(sine); break;
+		case eEasing_SineInOut: e = inOut(sine); break;
+		case eEasing_QuadIn: e = pw(2)(t); break;
+		case eEasing_QuadOut: e = out(pw(2)); break;
+		case eEasing_QuadInOut: e = inOut(pw(2)); break;
+		case eEasing_CubicIn: e = pw(3)(t); break;
+		case eEasing_CubicOut: e = out(pw(3)); break;
+		case eEasing_CubicInOut: e = inOut(pw(3)); break;
+		case eEasing_QuartIn: e = pw(4)(t); break;
+		case eEasing_QuartOut: e = out(pw(4)); break;
+		case eEasing_QuartInOut: e = inOut(pw(4)); break;
+		case eEasing_QuintIn: e = pw(5)(t); break;
+		case eEasing_QuintOut: e = out(pw(5)); break;
+		case eEasing_QuintInOut: e = inOut(pw(5)); break;
+		case eEasing_ExpoIn: e = expo(t); break;
+		case eEasing_ExpoOut: e = out(expo); break;
+		case eEasing_ExpoInOut: e = inOut(expo); break;
+		case eEasing_CircIn: e = circ(t); break;
+		case eEasing_CircOut: e = out(circ); break;
+		case eEasing_CircInOut: e = inOut(circ); break;
+		case eEasing_BackIn: e = back(t); break;
+		case eEasing_BackOut: e = out(back); break;
+		case eEasing_BackInOut: e = inOut(back); break;
+		case eEasing_ElasticIn: e = elastic(t); break;
+		case eEasing_ElasticOut: e = out(elastic); break;
+		case eEasing_ElasticInOut: e = inOut(elastic); break;
+		case eEasing_BounceIn: e = bounceIn(t); break;
+		case eEasing_BounceOut: e = bounceOut(t); break;
+		case eEasing_BounceInOut: e = inOut(bounceIn); break;
+		default: e = t; break;
+		}
+		return afStart + (afEnd - afStart) * e;
+	}
+
+	//-----------------------------------------------------------------------
+
+	eEasing cMath::ToEasing(const char *asName)
+	{
+		if(asName == NULL) return eEasing_Linear;
+		static const char *const kNames[eEasing_LastEnum] = {
+			"linear",
+			"sinein", "sineout", "sineinout",
+			"quadin", "quadout", "quadinout",
+			"cubicin", "cubicout", "cubicinout",
+			"quartin", "quartout", "quartinout",
+			"quintin", "quintout", "quintinout",
+			"expoin", "expoout", "expoinout",
+			"circin", "circout", "circinout",
+			"backin", "backout", "backinout",
+			"elasticin", "elasticout", "elasticinout",
+			"bouncein", "bounceout", "bounceinout",
+		};
+		tString sName(asName);
+		for(char &c : sName) c = (char)std::tolower((unsigned char)c);
+		for(int i = 0; i < eEasing_LastEnum; ++i)
+			if(sName == kNames[i]) return static_cast<eEasing>(i);
+		return eEasing_Linear;
 	}
 
 	//-----------------------------------------------------------------------

@@ -257,6 +257,22 @@ bool iEntityWrapperDataLight::Load(tinyxml2::XMLElement* apElement)
 	for(size_t i=0; i<vLinks.size(); ++i)
 		SetBool(vLinks[i].mlSetId, apElement->Attribute(vLinks[i].msReduxName.c_str())!=NULL);
 
+	// Older maps give one FlickerOnFadeLength / FlickerOffFadeLength; the game
+	// loader uses it for both ends of the range when min/max are absent.
+	const struct { const char* mpLegacy; const char* mpMin; const char* mpMax; int mlMin; int mlMax; } kFades[] = {
+		{"FlickerOnFadeLength", "FlickerOnFadeMinLength", "FlickerOnFadeMaxLength",
+		 eLightFloat_FlickerOnFadeMinLength, eLightFloat_FlickerOnFadeMaxLength},
+		{"FlickerOffFadeLength", "FlickerOffFadeMinLength", "FlickerOffFadeMaxLength",
+		 eLightFloat_FlickerOffFadeMinLength, eLightFloat_FlickerOffFadeMaxLength},
+	};
+	for(const auto& fade : kFades)
+	{
+		if(apElement->Attribute(fade.mpLegacy)==NULL) continue;
+		const float fLegacy = apElement->FloatAttribute(fade.mpLegacy, 0.0f);
+		if(apElement->Attribute(fade.mpMin)==NULL) SetFloat(fade.mlMin, fLegacy);
+		if(apElement->Attribute(fade.mpMax)==NULL) SetFloat(fade.mlMax, fLegacy);
+	}
+
 	// Same rule as cEngineFileLoading::LoadLight: with no authored reach the
 	// light reaches as far as its intensity and colour carry it. The area light
 	// spells that reach "Radius", every other shape spells it "Re_Radius".
@@ -302,6 +318,11 @@ bool iEntityWrapperDataLight::Load(tinyxml2::XMLElement* apElement)
 							 (pReach==NULL || GetBool(pReach->mlSetId)==false) &&
 							 Matches(pIntensity, GetFloat(eLightFloat_Radius) * fBrightness) &&
 							 Matches(pOffIntensity, GetFloat(eLightFloat_FlickerOffRadius) * fBrightness) &&
+							 // Unseeding must not change what the game loads: with
+							 // Re_Intensity present the game gives an unauthored
+							 // flicker-off intensity 0, not the promoted value.
+							 ((pOffIntensity && GetBool(pOffIntensity->mlSetId)) ||
+							  GetFloat(eLightFloat_FlickerOffRadius) * fBrightness == 0.0f) &&
 							 Matches(pSourceRadius, 0.0f);
 		if(bSeeded)
 		{
@@ -436,8 +457,39 @@ bool iEntityWrapperLight::HasAnyReduxOverride()
 float iEntityWrapperLight::GetEffectiveIntensity()
 {
 	if(IsRayTracedOnly()) return mfIntensity;
-	std::map<int,float>::iterator it = mmapReduxFloat.find(eLightFloat_Intensity);
-	return it!=mmapReduxFloat.end() ? it->second : PromotedLegacy().mfIntensity;
+	return ResolvedPhotometry().mfIntensity;
+}
+
+// The game loader's rule (cEngineFileLoading::LoadLight): if ANY Re_ photometry
+// value is authored, the light's photometry is resolved from the Re_ values
+// alone, and the missing ones take the ray-traced defaults (intensity 1, no
+// source radius, no flicker-off, reach derived from the intensity). Only a
+// light with none authored has its retail Radius x Brightness promoted.
+hpl::cRayTracedLightParameters iEntityWrapperLight::ResolvedPhotometry()
+{
+	std::map<int,float>::iterator itIntensity = mmapReduxFloat.find(eLightFloat_Intensity);
+	std::map<int,float>::iterator itRadius = mmapReduxFloat.find(eLightFloat_Radius);
+	std::map<int,float>::iterator itSource = mmapReduxFloat.find(eLightFloat_SourceRadius);
+	std::map<int,float>::iterator itFlickerOff = mmapReduxFloat.find(eLightFloat_FlickerOffIntensity);
+	const std::map<int,float>::iterator itEnd = mmapReduxFloat.end();
+
+	if(itIntensity==itEnd && itRadius==itEnd && itSource==itEnd && itFlickerOff==itEnd)
+		return PromotedLegacy();
+
+	const cColor col = GetEffectiveDiffuseColor();
+	hpl::cRayTracedLightInput input;
+	input.mbHasIntensity = itIntensity!=itEnd;
+	input.mfIntensity = input.mbHasIntensity ? itIntensity->second : 1.0f;
+	input.mbHasRadius = itRadius!=itEnd;
+	input.mfRadius = input.mbHasRadius ? itRadius->second : 0.0f;
+	input.mbHasSourceRadius = itSource!=itEnd;
+	input.mfSourceRadius = input.mbHasSourceRadius ? itSource->second : 0.0f;
+	input.mbHasFlickerOffIntensity = itFlickerOff!=itEnd;
+	input.mfFlickerOffIntensity = input.mbHasFlickerOffIntensity ? itFlickerOff->second : 0.0f;
+	input.mfRed = col.r;
+	input.mfGreen = col.g;
+	input.mfBlue = col.b;
+	return hpl::ResolveRayTracedLightParameters(input);
 }
 
 // The retail radius / Brightness promoted as the game loader does
@@ -455,24 +507,20 @@ hpl::cRayTracedLightParameters iEntityWrapperLight::PromotedLegacy()
 float iEntityWrapperLight::GetEffectiveReach()
 {
 	if(IsRayTracedOnly()) return mfRadius;
-	std::map<int,float>::iterator it = mmapReduxFloat.find(eLightFloat_Radius);
-	if(it!=mmapReduxFloat.end()) return it->second;
-	const cColor col = GetEffectiveDiffuseColor();
-	return hpl::DeriveLightReach(GetEffectiveIntensity(), col.r, col.g, col.b);
+	// Authored Re_Radius verbatim, else derived from the resolved intensity.
+	return ResolvedPhotometry().mfRadius;
 }
 
 float iEntityWrapperLight::GetEffectiveSourceRadius()
 {
 	if(IsRayTracedOnly()) return mfSourceRadius;
-	std::map<int,float>::iterator it = mmapReduxFloat.find(eLightFloat_SourceRadius);
-	return it!=mmapReduxFloat.end() ? it->second : 0.0f;
+	return ResolvedPhotometry().mfSourceRadius;
 }
 
 float iEntityWrapperLight::GetEffectiveFlickerOffValue()
 {
 	if(IsRayTracedOnly()) return mfFlickerOffIntensity;
-	std::map<int,float>::iterator it = mmapReduxFloat.find(eLightFloat_FlickerOffIntensity);
-	return it!=mmapReduxFloat.end() ? it->second : PromotedLegacy().mfFlickerOffIntensity;
+	return ResolvedPhotometry().mfFlickerOffIntensity;
 }
 
 cColor iEntityWrapperLight::GetEffectiveDiffuseColor()
@@ -748,8 +796,45 @@ bool iEntityWrapperLight::GetProperty(int alPropID, tString& asX)
 	case eLightStr_FlickerOffPS:
 		asX = GetFlickerOffPS();
 		break;
+	case eLightStr_GoboType:
+		asX = GetGoboType();
+		break;
 	default:
 		return iEntityWrapper::GetProperty(alPropID, asX);
+	}
+
+	return true;
+}
+
+bool iEntityWrapperLight::GetProperty(int alPropID, cVector3f& avX)
+{
+	switch(alPropID)
+	{
+	case eLightVec3f_MaskCenter:
+		avX = GetMaskCenter();
+		break;
+	case eLightVec3f_MaskSize:
+		avX = GetMaskSize();
+		break;
+	default:
+		return iEntityWrapper::GetProperty(alPropID, avX);
+	}
+
+	return true;
+}
+
+bool iEntityWrapperLight::SetProperty(int alPropID, const cVector3f& avX)
+{
+	switch(alPropID)
+	{
+	case eLightVec3f_MaskCenter:
+		SetMaskCenter(avX);
+		break;
+	case eLightVec3f_MaskSize:
+		SetMaskSize(avX);
+		break;
+	default:
+		return iEntityWrapper::SetProperty(alPropID, avX);
 	}
 
 	return true;
@@ -897,6 +982,9 @@ bool iEntityWrapperLight::SetProperty(int alPropID, const tString& asX)
 		break;
 	case eLightStr_FlickerOffPS:
 		SetFlickerOffPS(asX);
+		break;
+	case eLightStr_GoboType:
+		SetGoboType(asX);
 		break;
 	default:
 		return iEntityWrapper::SetProperty(alPropID, asX);
@@ -1319,6 +1407,40 @@ void iEntityWrapperLight::SetGobo(const tString& asGoboFilename)
 		msGoboFilename = "";
 
 	((iLight*)mpEngineEntity->GetEntity())->SetGoboTexture(pTex);	
+}
+
+//------------------------------------------------------------------------------
+
+void iEntityWrapperLight::SetGoboType(const tString& asX)
+{
+	msGoboType = asX.empty() ? tString("Diffuse") : asX;
+
+	// Same parse as the game loader: a Specular light is skipped by the renderer.
+	((iLight*)mpEngineEntity->GetEntity())->SetGoboType(hpl::ParseLightGoboType(msGoboType.c_str()));
+}
+
+//------------------------------------------------------------------------------
+
+static void ApplyLightMask(iLight* apLight, const cVector3f& avCenter, const cVector3f& avSize)
+{
+	// The loader sets a mask only when LightMaskSize is present; a zero size
+	// is what "absent" reads as here.
+	if(avSize.x > 0.0f)
+		apLight->SetMask(avCenter, avSize);
+	else
+		apLight->ClearMask();
+}
+
+void iEntityWrapperLight::SetMaskCenter(const cVector3f& avX)
+{
+	mvMaskCenter = avX;
+	ApplyLightMask((iLight*)mpEngineEntity->GetEntity(), mvMaskCenter, mvMaskSize);
+}
+
+void iEntityWrapperLight::SetMaskSize(const cVector3f& avX)
+{
+	mvMaskSize = avX;
+	ApplyLightMask((iLight*)mpEngineEntity->GetEntity(), mvMaskCenter, mvMaskSize);
 }
 
 //------------------------------------------------------------------------------

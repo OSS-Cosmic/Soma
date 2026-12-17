@@ -556,7 +556,9 @@ float cLuxMapHelper::GetLightLevelAtPos(const cVector3f& avPos, std::vector<iLig
 		switch(pLight->GetLightType())
 		{
 		case eLightType_Point:
-			bAdd = cMath::CheckPointInSphereIntersection(avPos, pLight->GetWorldPosition(), fReach);
+			// Tube lights reach from anywhere on their segment.
+			bAdd = cMath::CheckPointInSphereIntersection(avPos,
+					static_cast<cLightPoint*>(pLight)->GetEmitterPoint(avPos), fReach);
 			break;
 		case eLightType_Spot: {
 			iLightSpot *pSpotLight = static_cast<iLightSpot*>(pLight);
@@ -634,9 +636,15 @@ float cLuxMapHelper::GetLightLevelAtPos(const cVector3f& avPos, std::vector<iLig
 
 			//Get highest value of rg b
 			float fAmount = GetMaxRGB(pLight->GetDiffuseColor());
+			//Capped tube: side-only emission, dimming toward its axis past the ends
+			if(pLight->GetLightType() == eLightType_Point)
+				fAmount *= static_cast<cLightPoint*>(pLight)->GetCapFactor(avPos);
 
-			//Get distance to the light
-			float fDist = cMath::Vector3Dist(pLight->GetWorldPosition(), avPos);
+			//Get distance to the light (tube lights: to the nearest point of the tube)
+			const cVector3f vEmitter = pLight->GetLightType() == eLightType_Point
+				? static_cast<cLightPoint*>(pLight)->GetEmitterPoint(avPos)
+				: pLight->GetWorldPosition();
+			float fDist = cMath::Vector3Dist(vEmitter, avPos);
 
 			//Calculate attenuation
 			const float fReach = pLight->GetAnimatedValue();

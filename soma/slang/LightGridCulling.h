@@ -45,4 +45,42 @@ SLANG_PUBLIC inline bool lightGridProjectionIntersectsBox(
         && lightGridPlaneIntersectsBox(top, center, halfSize);
 }
 
+// Squared distance from the point a + (b - a)·t to an axis-aligned cubic cell.
+SLANG_PUBLIC inline float lightGridPointBoxDistSq(float3 a, float3 b, float t, float3 center, float halfSize)
+{
+    float px = a.x + (b.x - a.x) * t;
+    float py = a.y + (b.y - a.y) * t;
+    float pz = a.z + (b.z - a.z) * t;
+    float dx = lightGridAbs(px - center.x) - halfSize; dx = dx > 0.0f ? dx : 0.0f;
+    float dy = lightGridAbs(py - center.y) - halfSize; dy = dy > 0.0f ? dy : 0.0f;
+    float dz = lightGridAbs(pz - center.z) - halfSize; dz = dz > 0.0f ? dz : 0.0f;
+    return dx * dx + dy * dy + dz * dz;
+}
+
+// Squared distance from the segment [a, b] (a cylinder light's emitter line) to
+// an axis-aligned cubic cell. The distance from a point to a convex box is
+// convex along the segment, so a ternary search on t converges to the minimum;
+// 16 rounds shrink the bracket to (2/3)^16 ≈ 0.15% of the segment. A degenerate
+// segment (a == b) returns the plain point-to-box distance.
+SLANG_PUBLIC inline float lightGridSegmentBoxDistSq(float3 a, float3 b, float3 center, float halfSize)
+{
+    float lo = 0.0f;
+    float hi = 1.0f;
+    for (int i = 0; i < 16; ++i)
+    {
+        float m1 = lo + (hi - lo) * (1.0f / 3.0f);
+        float m2 = hi - (hi - lo) * (1.0f / 3.0f);
+        if (lightGridPointBoxDistSq(a, b, m1, center, halfSize) <= lightGridPointBoxDistSq(a, b, m2, center, halfSize))
+            hi = m2;
+        else
+            lo = m1;
+    }
+    float best = lightGridPointBoxDistSq(a, b, 0.5f * (lo + hi), center, halfSize);
+    // The ends are checked exactly so a cell past a tube end is never overestimated.
+    float ea = lightGridPointBoxDistSq(a, b, 0.0f, center, halfSize);
+    float eb = lightGridPointBoxDistSq(a, b, 1.0f, center, halfSize);
+    best = ea < best ? ea : best;
+    return eb < best ? eb : best;
+}
+
 HOST_NAMESPACE_END

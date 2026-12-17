@@ -335,6 +335,9 @@ namespace hpl {
 		//////////////////////////
 		// Set up color mul
         cColor colorMul = mpParentSystem->mColor;
+		colorMul.r *= mpParentSystem->mfBrightness;
+		colorMul.g *= mpParentSystem->mfBrightness;
+		colorMul.b *= mpParentSystem->mfBrightness;
 		
 		//Set alpha based on fade distance.
 		if(mpParentSystem->mbFadeAtDistance)
@@ -486,10 +489,11 @@ namespace hpl {
 					cVector3f vParticlePos = pParticle->mvPos;	
 
 					if(mCoordSystem == eParticleEmitterCoordSystem_Local){
-						vParticlePos = cMath::MatrixMul(mpParentSystem->GetWorldMatrix(), vParticlePos);
+						vParticlePos = cMath::MatrixMul(GetWorldMatrix(), vParticlePos);
 					}
 
 					cVector3f vPos = cMath::MatrixMul(apFrustum->GetViewMatrix(), vParticlePos);
+					vPos += cVector3f(pParticle->mvOffset.x, pParticle->mvOffset.y, 0);
 					cColor finalColor = pParticle->mColor * colorMul;
 
 					SetPos(&pPosArray[i*lVtxQuadSize + 0*lVtxStride], vPos + vAdd[0]);
@@ -534,7 +538,7 @@ namespace hpl {
 
 
 					if(mCoordSystem == eParticleEmitterCoordSystem_Local){
-						vParticlePos = cMath::MatrixMul(mpParentSystem->GetWorldMatrix(), vParticlePos);
+						vParticlePos = cMath::MatrixMul(GetWorldMatrix(), vParticlePos);
 					}
 
 					cVector3f vPos = cMath::MatrixMul(apFrustum->GetViewMatrix(), vParticlePos);
@@ -543,6 +547,7 @@ namespace hpl {
 					// NEW
 
 					cVector3f vParticleSize = pParticle->mvSize;
+					const cVector3f vOffset(pParticle->mvOffset.x, pParticle->mvOffset.y, 0);
 					cColor finalColor = pParticle->mColor * colorMul;
 
 					if ( mbUsePartSpin )
@@ -550,16 +555,16 @@ namespace hpl {
 						cMatrixf mtxRotationMatrix = cMath::MatrixRotateZ(pParticle->mfSpin);
 
 
-						SetPos(&pPosArray[i*lVtxQuadSize + 0*lVtxStride], vPos + cMath::MatrixMul(mtxRotationMatrix, vAdd[0]*vParticleSize));
+						SetPos(&pPosArray[i*lVtxQuadSize + 0*lVtxStride], vPos + cMath::MatrixMul(mtxRotationMatrix, (vOffset + vAdd[0])*vParticleSize));
 						SetCol(&pColArray[i*16 + 0*4], finalColor);
 
-						SetPos(&pPosArray[i*lVtxQuadSize + 1*lVtxStride], vPos + cMath::MatrixMul(mtxRotationMatrix, vAdd[1]*vParticleSize));
+						SetPos(&pPosArray[i*lVtxQuadSize + 1*lVtxStride], vPos + cMath::MatrixMul(mtxRotationMatrix, (vOffset + vAdd[1])*vParticleSize));
 						SetCol(&pColArray[i*16 + 1*4], finalColor);
 
-						SetPos(&pPosArray[i*lVtxQuadSize + 2*lVtxStride], vPos + cMath::MatrixMul(mtxRotationMatrix, vAdd[2]*vParticleSize));
+						SetPos(&pPosArray[i*lVtxQuadSize + 2*lVtxStride], vPos + cMath::MatrixMul(mtxRotationMatrix, (vOffset + vAdd[2])*vParticleSize));
 						SetCol(&pColArray[i*16 + 2*4], finalColor);
 
-						SetPos(&pPosArray[i*lVtxQuadSize + 3*lVtxStride], vPos + cMath::MatrixMul(mtxRotationMatrix, vAdd[3]*vParticleSize));
+						SetPos(&pPosArray[i*lVtxQuadSize + 3*lVtxStride], vPos + cMath::MatrixMul(mtxRotationMatrix, (vOffset + vAdd[3])*vParticleSize));
 						SetCol(&pColArray[i*16 + 3*4], finalColor);
 
 					}
@@ -567,16 +572,16 @@ namespace hpl {
 					{
 						//--
 
-						SetPos(&pPosArray[i*lVtxQuadSize + 0*lVtxStride], vPos + vAdd[0]*vParticleSize);
+						SetPos(&pPosArray[i*lVtxQuadSize + 0*lVtxStride], vPos + (vOffset + vAdd[0])*vParticleSize);
 						SetCol(&pColArray[i*16 + 0*4], finalColor);
 
-						SetPos(&pPosArray[i*lVtxQuadSize + 1*lVtxStride], vPos + vAdd[1]*vParticleSize);
+						SetPos(&pPosArray[i*lVtxQuadSize + 1*lVtxStride], vPos + (vOffset + vAdd[1])*vParticleSize);
 						SetCol(&pColArray[i*16 + 1*4], finalColor);
 
-						SetPos(&pPosArray[i*lVtxQuadSize + 2*lVtxStride], vPos + vAdd[2]*vParticleSize);
+						SetPos(&pPosArray[i*lVtxQuadSize + 2*lVtxStride], vPos + (vOffset + vAdd[2])*vParticleSize);
 						SetCol(&pColArray[i*16 + 2*4], finalColor);
 
-						SetPos(&pPosArray[i*lVtxQuadSize + 3*lVtxStride], vPos + vAdd[3]*vParticleSize);
+						SetPos(&pPosArray[i*lVtxQuadSize + 3*lVtxStride], vPos + (vOffset + vAdd[3])*vParticleSize);
 						SetCol(&pColArray[i*16 + 3*4], finalColor);
 
 					}
@@ -599,8 +604,8 @@ namespace hpl {
 					cVector3f vParticlePos2 = pParticle->mvLastPos;
 
 					if(mCoordSystem == eParticleEmitterCoordSystem_Local){
-						vParticlePos1 = cMath::MatrixMul(mpParentSystem->GetWorldMatrix(), vParticlePos1);
-						vParticlePos2 = cMath::MatrixMul(mpParentSystem->GetWorldMatrix(), vParticlePos2);
+						vParticlePos1 = cMath::MatrixMul(GetWorldMatrix(), vParticlePos1);
+						vParticlePos2 = cMath::MatrixMul(GetWorldMatrix(), vParticlePos2);
 					}
 
 					cVector3f vPos1 = cMath::MatrixMul(apFrustum->GetViewMatrix(), vParticlePos1);
@@ -675,7 +680,7 @@ namespace hpl {
 
 
 					if(mCoordSystem == eParticleEmitterCoordSystem_Local){
-						vParticlePos = cMath::MatrixMul(mpParentSystem->GetWorldMatrix(), vParticlePos);
+						vParticlePos = cMath::MatrixMul(GetWorldMatrix(), vParticlePos);
 					}
 
 					cVector3f vPos = vParticlePos;//cMath::MatrixMul(apCamera->GetViewMatrix(), vParticlePos);
@@ -795,7 +800,7 @@ namespace hpl {
 
 			if(mCoordSystem == eParticleEmitterCoordSystem_Local)
 			{
-				mBoundingVolume.SetTransform(mpParentSystem->GetWorldMatrix());
+				mBoundingVolume.SetTransform(GetWorldMatrix());
 			}
 
 			mbUpdateBV = false;

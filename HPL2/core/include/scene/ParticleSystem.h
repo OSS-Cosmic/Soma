@@ -59,6 +59,9 @@ namespace hpl {
 		void Destroy(){}
 
 		iParticleEmitterData* GetEmitterData(int alIdx) const { return mvEmitterData[alIdx]; }
+		int GetEmitterDataNum() const { return (int)mvEmitterData.size(); }
+		// True when any emitter respawns, ie. the system never dies on its own.
+		bool HasRespawningEmitters() const;
 
 	private:
 		cResources* mpResources;
@@ -112,6 +115,10 @@ namespace hpl {
 
 		cColor GetColor(){ return mColor;}
 
+		// Scales the rendered rgb (not alpha) on top of SetColor.
+		void SetBrightness(float afX){ mfBrightness = afX;}
+		float GetBrightness(){ return mfBrightness;}
+
 		// Multiplies the rendered colour (rgba) on top of SetColor; used by
 		// AMFP lamps to dim their particles while the light flickers off.
 		void SetFlickerMultiplier(const float afFlickerMultiplier){ mfFlickerMultiplier = afFlickerMultiplier; }
@@ -142,6 +149,7 @@ namespace hpl {
 		bool mbIsVisible;
 
 		cColor mColor;
+		float mfBrightness;
 		float mfFlickerMultiplier;
 		bool mbFadeAtDistance;
 		float mfMinFadeDistanceStart;

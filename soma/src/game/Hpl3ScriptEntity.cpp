@@ -32,6 +32,8 @@
 #include "LuxMapHelper.h"
 #include "LuxPlayer.h"
 #include "scene/World.h"
+#include "scene/LightSpot.h"
+#include "scene/LightPoint.h"
 #include "scene/SoundEntity.h"
 #include "physics/PhysicsWorld.h"
 #include "physics/PhysicsBody.h"
@@ -828,6 +830,44 @@ cBillboard *IdBillboard(uint64_t alId) {
   return nullptr;
 }
 
+// Lights have no HPL2 id either: the script id is the iLight address.
+// cLux_ID_Light must return a real null for a gone light (the player
+// flashlight checks the cast result against null every frame).
+hpl::script::tID LightGetID(iLight *l) {
+  return IsNullObject(l) || !l ? hpl::script::tID() : hpl::script::tID((uint64_t)(uintptr_t)l);
+}
+iLight *IdLight(uint64_t alId) {
+  const hpl::script::tID id(alId);
+  cLuxMap *m = IdMap();
+  if (!m || !id.IsValid() || !m->GetWorld()) return nullptr;
+  cLightListIterator it = m->GetWorld()->GetLightIterator();
+  while (it.HasNext()) {
+    iLight *l = it.Next();
+    if ((uint64_t)(uintptr_t)l == id.mlValue) return l;
+  }
+  return nullptr;
+}
+// Retail script lights start at Brightness 1 with intensity = radius * Brightness;
+// HPL2 lights start dark, so let SetRadius drive the intensity.
+cLightSpot *WorldCreateLightSpot(cWorld *w, const std::string &asName, const std::string &asGobo, bool abStatic) {
+  if (IsNullObject(w) || !w) return nullptr;
+  cLightSpot *l = w->CreateLightSpot(asName, asGobo, abStatic);
+  if (l) l->SetIntensityFollowsRadius(true);
+  return l;
+}
+cLightPoint *WorldCreateLightPoint(cWorld *w, const std::string &asName, const std::string &asGobo, bool abStatic) {
+  if (IsNullObject(w) || !w) return nullptr;
+  cLightPoint *l = w->CreateLightPoint(asName, asGobo, abStatic);
+  if (l) l->SetIntensityFollowsRadius(true);
+  return l;
+}
+hpl::script::tID WorldCreateLightSpotID(cWorld *w, const std::string &n, const std::string &g, bool s) {
+  return LightGetID(WorldCreateLightSpot(w, n, g, s));
+}
+hpl::script::tID WorldCreateLightPointID(cWorld *w, const std::string &n, const std::string &g, bool s) {
+  return LightGetID(WorldCreateLightPoint(w, n, g, s));
+}
+
 // Retail Entity_GetCollide: do the bodies of the two entities touch. "Player"
 // is the player's character body.
 bool EntityGetCollide(const std::string &a, const std::string &b) {
@@ -1016,6 +1056,17 @@ void RegisterEntityFunctions(asIScriptEngine *) {
   hpl::script::RegMethod("cSoundEntity", "tID GetID()", &hpl::script::GenObj<&SoundEntityGetID>);
   hpl::script::RegFunc("cBillboard@ cLux_ID_Billboard(tID aID)", &hpl::script::Gen<&IdBillboard>);
   hpl::script::RegMethod("cBillboard", "tID GetID()", &hpl::script::GenObj<&BillboardGetID>);
+  hpl::script::RegFunc("iLight@ cLux_ID_Light(tID aID)", &hpl::script::Gen<&IdLight>);
+  for (const char *t : {"iLight", "cLightSpot", "cLightPoint", "cLightDirectional"})
+    hpl::script::RegMethod(t, "tID GetID()", &hpl::script::GenObj<&LightGetID>);
+  hpl::script::RegMethod("cWorld", "cLightSpot@ CreateLightSpot(const tString &in asName, const tString &in asGobo, bool abStatic)",
+                         &hpl::script::GenObj<&WorldCreateLightSpot>);
+  hpl::script::RegMethod("cWorld", "cLightPoint@ CreateLightPoint(const tString &in asName, const tString &in asGobo, bool abStatic)",
+                         &hpl::script::GenObj<&WorldCreateLightPoint>);
+  hpl::script::RegMethod("cWorld", "tID CreateLightSpotID(const tString &in asName, const tString &in asGobo, bool abStatic)",
+                         &hpl::script::GenObj<&WorldCreateLightSpotID>);
+  hpl::script::RegMethod("cWorld", "tID CreateLightPointID(const tString &in asName, const tString &in asGobo, bool abStatic)",
+                         &hpl::script::GenObj<&WorldCreateLightPointID>);
   hpl::script::RegFunc("void Body_AddForce(const tString &in asBodyName, const cVector3f &in avForce, bool abLocalSpace)", &hpl::script::Gen<&BodyAddForceByName>);
   hpl::script::RegFunc("void Body_AddImpulse(const tString &in asBodyName, const cVector3f &in avImpulse, bool abLocalSpace)", &hpl::script::Gen<&BodyAddImpulseByName>);
   hpl::script::RegFunc("void Body_SetCollides(const tString &in asBodyName, bool abCollides)", &hpl::script::Gen<&BodySetCollidesByName>);

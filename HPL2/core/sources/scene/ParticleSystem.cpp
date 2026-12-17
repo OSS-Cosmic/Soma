@@ -113,18 +113,33 @@ namespace hpl {
 		if(tString(apElement->Value())!="ParticleSystem")
 			return false;
 
+		// Files without a Version are the original (100) format.
+		const int lVersion = apElement->IntAttribute("Version", 100);
+
 		for(tinyxml2::XMLElement* pElem = apElement->FirstChildElement(); pElem != NULL; pElem = pElem->NextSiblingElement())
 		{
 			if(tString(pElem->Value())!="ParticleEmitter")
 				continue;
 
 			cParticleEmitterData_UserData *pPE = hplNew( cParticleEmitterData_UserData,("",	mpResources,mpGraphics) );
-			pPE->LoadFromElement(pElem);
+			pPE->LoadFromElement(pElem, lVersion);
 
 			mvEmitterData.push_back(pPE);
 		}
 
 		return (mvEmitterData.empty()==false);
+	}
+
+	//-----------------------------------------------------------------------
+
+	bool cParticleSystemData::HasRespawningEmitters() const
+	{
+		for(iParticleEmitterData *pData : mvEmitterData)
+		{
+			cParticleEmitterData_UserData *pUserData = dynamic_cast<cParticleEmitterData_UserData*>(pData);
+			if(pUserData && pUserData->IsRespawning()) return true;
+		}
+		return false;
 	}
 
 	//-----------------------------------------------------------------------
@@ -160,6 +175,7 @@ namespace hpl {
 		mfMaxFadeDistanceEnd = 110;
 
 		mfFlickerMultiplier = 1.0f;
+		mfBrightness = 1.0f;
 	}
 
 	//-----------------------------------------------------------------------
@@ -275,17 +291,20 @@ namespace hpl {
 					float fTime = pData->GetWarmUpTime();
 					float fStepSize = 1.0f /pData->GetWarmUpStepsPerSec();
 
+					pPE->SetWarmingUp(true);
 					while(fTime >0)
 					{
 						pPE->UpdateLogic(fStepSize);
 						fTime -= fStepSize;
 					}
+					pPE->SetWarmingUp(false);
 				}
 			}
 			
 			//////////////////////////
 			//Update
 			pPE->UpdateLogic(afTimeStep);
+			pPE->SpawnSubParticles();
 		}
 
 		//No loner first time!

@@ -28,6 +28,7 @@
 #include "EntityWrapperLightArea.h"
 #include "EntityWrapperLightBox.h"
 #include "EntityWrapperLightDirectional.h"
+#include "EntityWrapperLightCylinder.h"
 
 #include "EditorAction.h"
 
@@ -49,8 +50,11 @@ cEditorWindowEntityEditBoxLight::cEditorWindowEntityEditBoxLight(cEditorEditMode
 	mpInpGoboAnimFrameTime = NULL;
 	mpGroupFalloff = NULL;
 	mpInpFalloffMap = NULL;
+	mpInpSpotFalloffMap = NULL;
 	mpInpBoxBlendFunc = NULL;
 	mpInpDirectionalAngularRadius = NULL;
+	mpInpCylinderLength = NULL;
+	mpInpCylinderCapEnds = NULL;
 
 	// Box and area lights never build the Raytraced group, but OnUpdate still
 	// tests these.
@@ -111,15 +115,21 @@ void cEditorWindowEntityEditBoxLight::Create()
 		pTab = mpTabs->AddTab(_W("Directional"));
 		AddPropertySetDirectional(pTab);
 	}
+	else if(lLightType==eEditorEntityLightType_Cylinder)
+	{
+		pTab = mpTabs->AddTab(_W("Cylinder"));
+		AddPropertySetCylinder(pTab);
+	}
 
 	mpTabFlicker = mpTabs->AddTab(_W("Flicker"));
 	AddPropertySetFlicker(mpTabFlicker);
 
-	// Box and directional lights have no gobo or falloff.
+	// Box and directional lights have no gobo. The Falloff Map field is not
+	// shown: the engine's falloff is analytic and never reads the texture
+	// (the FalloffMap attribute still loads and saves unchanged).
 	if(lLightType!=eEditorEntityLightType_Box && lLightType!=eEditorEntityLightType_Directional)
 	{
 		AddPropertyGobo(mpTabGeneral);
-		AddPropertyFalloffMap(mpTabGeneral);
 	}
 
 	cVector3f vPos = cVector3f(10,10,0.1f);
@@ -156,7 +166,7 @@ void cEditorWindowEntityEditBoxLight::AddPropertyGobo(cWidgetTab *apParentTab)
 	mpInpGobo = CreateInputFile(vPos, _W("Gobo"), "", mpGroupGobo, 120);
 	mpInpGobo->SetInitialPath(mpEditor->GetMainLookUpDir(eDir_Lights));
 	mpInpGobo->SetBrowserType(eEditorResourceType_Texture);
-	if(mpLight->GetLightType()==eEditorEntityLightType_Point)
+	if(mpLight->GetLightType()==eEditorEntityLightType_Point || mpLight->GetLightType()==eEditorEntityLightType_Cylinder)
 		mpInpGobo->SetBrowserSubType(eEditorTextureResourceType_CubeMap);
 	else
 		mpInpGobo->SetBrowserSubType(eEditorTextureResourceType_2D);
@@ -479,9 +489,9 @@ void cEditorWindowEntityEditBoxLight::AddPropertySetSpot(cWidgetTab* apParentTab
 
 	vPos.y += mpInpSpotAspect->GetSize().y + 5;
 
-	mpInpSpotFalloffMap = CreateInputFile(vPos, _W("Spot Falloff Map"), "", apParentTab);
-	mpInpSpotFalloffMap->SetInitialPath(mpEditor->GetMainLookUpDir(eDir_Lights));
-	mpInpSpotFalloffMap->SetBrowserSubType(eEditorTextureResourceType_1D);
+	// No Spot Falloff Map field: the engine's cone falloff is analytic
+	// (SpotFalloffPow / smoothstep) and never reads the texture. The attribute
+	// still loads and saves unchanged.
 }
 
 //------------------------------------------------------------
@@ -535,6 +545,32 @@ void cEditorWindowEntityEditBoxLight::AddPropertySetDirectional(cWidgetTab* apPa
 
 //------------------------------------------------------------
 
+void cEditorWindowEntityEditBoxLight::AddPropertySetCylinder(cWidgetTab* apParentTab)
+{
+	cVector3f vPos = cVector3f(10,10,0.1f);
+	// Rotation orients the tube, which runs along the light's local X axis.
+	AddPropertyRotation(apParentTab);
+	mpInpRotation->SetPosition(vPos);
+	vPos.y += mpInpRotation->GetSize().y+10;
+
+	// Tube length (world units). Its radius is the ray-traced Source Radius.
+	mpInpCylinderLength = CreateInputNumber(vPos, _W("Tube Length"), "", apParentTab, 50, 0.1f);
+	mpInpCylinderLength->SetDecimals(3);
+	vPos.y += mpInpCylinderLength->GetSize().y + 5;
+
+	// Capped: the end discs do not emit, so light dims toward the axis past the ends.
+	mpInpCylinderCapEnds = CreateInputBool(vPos, _W("Cap Ends"), "", apParentTab);
+	vPos.y += mpInpCylinderCapEnds->GetSize().y + 5;
+
+	AddPropertyCastShadows(apParentTab);
+	mpGroupShadows->SetPosition(vPos);
+	vPos.y += mpGroupShadows->GetSize().y + 5;
+
+	vPos = AddPropertyLightValues(apParentTab, vPos);
+}
+
+//------------------------------------------------------------
+
 void cEditorWindowEntityEditBoxLight::AddPropertySetBox(cWidgetTab* apParentTab)
 {
 	cVector3f vPos = cVector3f(10,10,0.1f);
@@ -548,6 +584,13 @@ void cEditorWindowEntityEditBoxLight::AddPropertySetBox(cWidgetTab* apParentTab)
 	mpInpBoxBlendFunc = CreateInputEnum(vPos, _W("Blend Function"), "", tWStringList(), apParentTab);
 	mpInpBoxBlendFunc->AddValue(_W("Replace"));
 	mpInpBoxBlendFunc->AddValue(_W("Add"));
+	vPos.y += mpInpBoxBlendFunc->GetSize().y + 10;
+
+	// Box lights can no longer be created (the light type list skips them): the
+	// engine keeps them only so scripts can look them up by name and never
+	// shades them. Existing ones load and save unchanged.
+	mpSet->CreateWidgetLabel(vPos, 0, _W("Unused by engine: never rendered."), apParentTab);
+	mpInpScale->SetCanEdit(false);
 }
 
 //------------------------------------------------------------
@@ -636,7 +679,8 @@ void cEditorWindowEntityEditBoxLight::OnUpdate(float afTimeStep)
 		mpInpSpotFOV->SetValue(cMath::ToDeg(pLight->GetFOV()), false);
 		mpInpSpotAspect->SetValue(pLight->GetAspect(), false);
 		mpInpSpotNearClipPlane->SetValue(pLight->GetNearClipPlane(), false);
-		mpInpSpotFalloffMap->SetValue(cString::To16Char(pLight->GetSpotFalloffMap()), false);
+		if(mpInpSpotFalloffMap)
+			mpInpSpotFalloffMap->SetValue(cString::To16Char(pLight->GetSpotFalloffMap()), false);
 	}
 	////////////
 	// Area
@@ -661,6 +705,13 @@ void cEditorWindowEntityEditBoxLight::OnUpdate(float afTimeStep)
 	{
 		cEntityWrapperLightDirectional* pLight = (cEntityWrapperLightDirectional*)mpLight;
 		mpInpDirectionalAngularRadius->SetValue(cMath::ToDeg(pLight->GetAngularRadius()), false);
+	}
+	////////////
+	// Cylinder
+	else if(lightType==eEditorEntityLightType_Cylinder)
+	{
+		mpInpCylinderLength->SetValue(((cEntityWrapperLightCylinder*)mpLight)->GetSourceLength(), false);
+		mpInpCylinderCapEnds->SetValue(((cEntityWrapperLightCylinder*)mpLight)->GetCapEnds(), false);
 	}
 }
 
@@ -703,7 +754,8 @@ bool cEditorWindowEntityEditBoxLight::WindowSpecificInputCallback(iEditorInput* 
 	{
 		strFilename = cString::To8Char(mpInpGobo->GetValue());
 
-		eEditorTextureResourceType texType = mpLight->GetLightType()==eEditorEntityLightType_Point?
+		eEditorTextureResourceType texType = (mpLight->GetLightType()==eEditorEntityLightType_Point ||
+											  mpLight->GetLightType()==eEditorEntityLightType_Cylinder)?
 										eEditorTextureResourceType_CubeMap :
 										eEditorTextureResourceType_2D;
 
@@ -954,16 +1006,16 @@ bool cEditorWindowEntityEditBoxLight::WindowSpecificInputCallback(iEditorInput* 
 	}
 
 	// Spot Falloff Map
-	else if(apInput==mpInpSpotFalloffMap)
+	else if(mpInpSpotFalloffMap && apInput==mpInpSpotFalloffMap)
 	{
-		strFilename = cString::To8Char(mpInpFalloffMap->GetValue());
+		strFilename = cString::To8Char(mpInpSpotFalloffMap->GetValue());
 
 		if(strFilename=="" || cEditorHelper::LoadTextureResource(eEditorTextureResourceType_1D, strFilename, NULL))
 		{
-			pAction = mpEntity->CreateSetPropertyActionString(eLightSpotStr_FalloffMap, cString::To8Char(mpInpSpotFalloffMap->GetValue()));
+			pAction = mpEntity->CreateSetPropertyActionString(eLightSpotStr_FalloffMap, strFilename);
 		}
 		else
-			mpInpFalloffMap->SetValue(_W(""), false);
+			mpInpSpotFalloffMap->SetValue(_W(""), false);
 	}
 
 	///////////////////////////////////
@@ -990,6 +1042,15 @@ bool cEditorWindowEntityEditBoxLight::WindowSpecificInputCallback(iEditorInput* 
 		pAction = mpEntity->CreateSetPropertyActionFloat(eLightAreaFloat_BarnDoorLength, mpInpAreaBarnDoorLength->GetValue());
 	}
 	// Directional angular radius (UI in degrees, stored in radians)
+	// Cylinder tube length
+	else if(mpInpCylinderCapEnds && apInput==mpInpCylinderCapEnds)
+	{
+		pAction = mpEntity->CreateSetPropertyActionBool(eLightCylinderBool_CapEnds, mpInpCylinderCapEnds->GetValue());
+	}
+	else if(mpInpCylinderLength && apInput==mpInpCylinderLength)
+	{
+		pAction = mpEntity->CreateSetPropertyActionFloat(eLightCylinderFloat_SourceLength, mpInpCylinderLength->GetValue());
+	}
 	else if(mpInpDirectionalAngularRadius && apInput==mpInpDirectionalAngularRadius)
 	{
 		pAction = mpEntity->CreateSetPropertyActionFloat(eLightDirectionalFloat_AngularRadius, cMath::ToRad(mpInpDirectionalAngularRadius->GetValue()));

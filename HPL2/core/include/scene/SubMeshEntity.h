@@ -22,6 +22,7 @@
 
 #include <vector>
 #include <map>
+#include <cstdint>
 
 #include "math/MathTypes.h"
 #include "graphics/GraphicsTypes.h"
@@ -64,6 +65,7 @@ namespace hpl {
 	class cSubMeshEntity : public iRenderable
 	{
 		friend class cMeshEntity;
+		friend class cGpuSkinningPass;
 	public:
 		cSubMeshEntity(const tString &asName,cMeshEntity *apMeshEntity, cSubMesh * apSubMesh,cMaterialManager* apMaterialManager);
 		~cSubMeshEntity();
@@ -126,6 +128,12 @@ namespace hpl {
 		bool mbUpdateBody;
 
 		bool mbGraphicsUpdated;
+
+		// cMeshEntity::mlBoneMatricesVersion this submesh was last skinned to on
+		// the GPU, and the output Position buffer that skin landed in (a
+		// reallocated buffer holds the bind pose again).
+		uint32_t mlGpuSkinnedVersion = UINT32_MAX;
+		const void *mpGpuSkinnedTarget = nullptr; // identity only, never dereferenced
 
 		char mlStaticNullMatrixCount;
 		void *mpUserData;

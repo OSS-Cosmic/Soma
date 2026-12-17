@@ -20,7 +20,9 @@
 #include "resources/EntityLoader_Object.h"
 
 #include "system/String.h"
+#include <cmath>
 #include "scene/World.h"
+#include "scene/Decal.h"
 #include "system/LowLevelSystem.h"
 
 
@@ -136,6 +138,17 @@ namespace hpl {
 		cVector3f vSize = GetAttributeVector3f(apShapeElem, "Scale") * avScale;
 		cVector3f vPos = GetAttributeVector3f(apShapeElem, "RelativeTranslation") * avScale;
 		cVector3f vRot = GetAttributeVector3f(apShapeElem, "RelativeRotation");
+
+		// A NaN/inf shape gives its body a NaN bounding box, which breaks the
+		// physics broadphase for every body around it (props fall through the
+		// floor). Drop the shape instead.
+		for(int i=0; i<3; ++i)
+		{
+			if(std::isfinite(vSize.v[i]) && std::isfinite(vPos.v[i]) && std::isfinite(vRot.v[i])) continue;
+			Error("Collide shape '%s' has a non-finite size, offset or rotation; skipping it\n",
+				  GetAttributeString(apShapeElem, "Name").c_str());
+			return NULL;
+		}
 
 		cMatrixf mtxOffset = cMath::MatrixRotate(vRot,eEulerRotationOrder_XYZ);
 		mtxOffset.SetTranslation(vPos);
@@ -389,6 +402,10 @@ namespace hpl {
 
 			//Create entity
 			mpEntity = apWorld->CreateMeshEntity(asName, mpMesh, mbLoadAsStatic);
+			// Entities take OnEntity decals only, also when loaded static
+			// (StaticProp), as in the HPL3 editor.
+			for(int i=0; i<mpEntity->GetSubMeshEntityNum(); ++i)
+				mpEntity->GetSubMeshEntity(i)->SetDecalReceiverCategory(eDecalReceiver_Entity);
 			
 			if(mpMesh->GetSkeleton()!=NULL)
 				mpEntity->SetMatrix(cMath::MatrixScale(mvScale));
@@ -681,7 +698,11 @@ namespace hpl {
 				for(tinyxml2::XMLElement *pBodyShapeElem = pShapesElem->FirstChildElement(); pBodyShapeElem != NULL; pBodyShapeElem = pBodyShapeElem->NextSiblingElement())
 				{
 					iCollideShape *pCollideShape = CreateCollideShape(pBodyShapeElem, pPhysicsWorld, mvScale);
-					if(pCollideShape == NULL) continue;
+					if(pCollideShape == NULL)
+					{
+						Warning("  in entity '%s' (%ls)\n", asName.c_str(), asFullPath.c_str());
+						continue;
+					}
 					int lID = GetAttributeInt(pBodyShapeElem, "ID");
 
 					setShapes.insert(tLoaderCollideShapeMap::value_type(lID, pCollideShape));
@@ -805,6 +826,22 @@ namespace hpl {
 		// Set matrix on entity if there are no bodies.
 		if(mvBodies.size()<=0)
 		{
+			// With no body to carry them, the remaining lights, billboards,
+			// particle systems and sounds ride on the mesh entity; otherwise
+			// they stay at their .ent-local position near the world origin.
+			// Attached before the entity is placed, so the .ent transform
+			// becomes the child's local offset.
+			cMatrixf mtxInvParent = cMath::MatrixInverse(mpEntity->GetLocalMatrix());
+			for(tEntity3DListIt it = lstTempEntities.begin(); it != lstTempEntities.end(); ++it)
+			{
+				iEntity3D *pEntity = *it;
+				if(pEntity == mpEntity) continue;
+				if(pEntity->GetEntityType() == "SubMesh") continue;
+				if(pEntity->GetEntityParent()) continue;
+
+				AttachEntityChild(mpEntity, mtxInvParent, pEntity);
+			}
+
 			if(mpMesh->GetSkeleton())
 				mpEntity->SetMatrix(cMath::MatrixMul(a_mtxTransform, cMath::MatrixScale(avScale)) );
 			else

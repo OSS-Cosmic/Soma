@@ -67,7 +67,6 @@ protected:
 	cWidgetCheckBox* mpSnapToGridCheckBox;
 
 	cWidgetCheckBox* mpCheckBoxGlobalAmbientLight;
-	cWidgetCheckBox* mpCheckBoxGlobalPointLight;
 
 };
 

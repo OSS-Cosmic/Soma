@@ -35,7 +35,10 @@ struct RcGeometry {
   cVertexBuffer *vb;
   cMatrixf model;
   int vertices, indices;
-  uint32_t generation; // vertex data revision: skinned meshes animate in place
+  // CPU vertex data revision (the tree is built from GetFloatArray). GPU-skinned
+  // meshes keep their bind pose on the CPU, so their leaf bounds do not follow
+  // the animation and they do not force a rebuild every frame.
+  uint32_t generation;
   bool operator==(const RcGeometry &b) const {
     return cookie == b.cookie && slot == b.slot && vb == b.vb && vertices == b.vertices &&
            indices == b.indices && generation == b.generation &&
@@ -54,6 +57,8 @@ static bool UpdateRcTree(cGraphics *graphics, const cStandardRadianceCascades::I
   auto *set = in.world->GetRenderableSet(type);
   std::vector<RcGeometry> objects;
   bool complete = true;
+  {
+  ZoneScopedN("RC::UpdateRcTree walk");
   rendering::WalkAndPrepareRenderList(
       set, in.frustum,
       [&](iRenderable *o) {
@@ -97,9 +102,11 @@ static bool UpdateRcTree(cGraphics *graphics, const cStandardRadianceCascades::I
           flags |= kRcNodeTwoSided;
         slot = rcPackNode(slot, flags) - 1u;
         objects.push_back({o->GetUniqueCookie(), slot, vb, model ? *model : cMatrixf::Identity,
-                           vb->GetVertexNum(), vb->GetIndexNum(), vb->GeometryGeneration()});
+                           vb->GetVertexNum(), vb->GetIndexNum(), vb->CpuGeneration()});
       },
       0, true);
+  ZoneValue(objects.size());
+  }
   if (!complete)
     return false;
   // Reuse the uploaded tree while no object was added, removed, moved or
@@ -116,6 +123,9 @@ static bool UpdateRcTree(cGraphics *graphics, const cStandardRadianceCascades::I
     leafCount += (o.indices ? o.indices : o.vertices) / 3;
   if (maxRange && 2 * leafCount * sizeof(RcBvhNode) > maxRange)
     return false;
+  // Reaching here means the tree is rebuilt on the CPU this frame.
+  ZoneNamedN(tzRebuild, "RC::UpdateRcTree rebuild", true);
+  ZoneValueV(tzRebuild, leafCount);
   std::vector<RcBvhNode> leaves, nodes;
   leaves.reserve(leafCount);
   for (const auto &o : objects) {
@@ -431,6 +441,7 @@ void cStandardRadianceCascades::Dispatch(RICmd *cmd, uint32_t frameIndex, Comput
                                          RIBuffer *indirect) {
   if (!program.program || x == 0 || y == 0)
     return;
+  ZoneScopedN("RC::Dispatch");
   program.program->bindComputePipeline(&mpGraphics->device, cmd, hash_u32(HASH_INITIAL_VALUE, 0u),
                                        program.name);
   program.program->bindBindlessDescriptorSet(cmd, &mpGraphics->globalset->m_bindlessSet, 0,
@@ -460,7 +471,10 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     return false;
 
   RIDevice *dev = &mpGraphics->device;
-  HarvestStats(targets);
+  {
+    ZoneScopedN("RC::HarvestStats");
+    HarvestStats(targets);
+  }
   if (!targets.initialized) {
     for (auto *image : {&targets.visibility, &targets.history[0], &targets.history[1], &targets.display,
                         &targets.reservoir[0], &targets.reservoir[1], &targets.indirectHistory[0],
@@ -498,13 +512,20 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
       auto &tree = targets.trees[i];
       if (!tree)
         tree = std::make_shared<RcSoftwareTree>();
-      if (ready)
+      if (ready) {
+        ZoneScopedN("RC::UpdateRcTree");
+        ZoneText(i ? "dynamic" : "static", i ? 7 : 6);
         ready = UpdateRcTree(mpGraphics, inputs,
                              i ? eWorldContainerType_Dynamic : eWorldContainerType_Static, *tree);
+        ZoneValue(tree->count);
+      }
       if (ready)
         constants.geometry[i] = tree->count;
     }
-    mpGraphics->globalset->flushMirrors(&mpGraphics->device);
+    {
+      ZoneScopedN("RC::flushMirrors");
+      mpGraphics->globalset->flushMirrors(&mpGraphics->device);
+    }
     constants.geometry.z = ready ? 1u : 0u;
   }
   constants.baseInterval = m_settings.baseInterval;

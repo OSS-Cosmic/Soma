@@ -105,11 +105,11 @@ cEntityWrapperLightPoint::~cEntityWrapperLightPoint()
 
 void cEntityWrapperLightPoint::SetGobo(const tString& asGoboFilename)
 {
-	cResources* pRes = GetEditorWorld()->GetEditor()->GetEngine()->GetResources();
-
+	// Cube-map gobo, animated like the game loader's CreateAnimImage path.
 	Image* pTex = NULL;
 
-	if(cEditorHelper::LoadTextureResource(eEditorTextureResourceType_CubeMap, msGoboFilename, &pTex))
+	if(asGoboFilename != "" &&
+	   cEditorHelper::LoadTextureResource(eEditorTextureResourceType_CubeMap, asGoboFilename, &pTex, msGoboAnimMode, mfGoboAnimFrameTime))
 		msGoboFilename = asGoboFilename;
 	else
 		msGoboFilename = "";

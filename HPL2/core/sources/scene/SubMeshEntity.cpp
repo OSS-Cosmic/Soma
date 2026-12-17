@@ -26,6 +26,8 @@
 #include "resources/MaterialManager.h"
 #include "resources/MeshManager.h"
 #include "graphics/VertexBuffer.h"
+#include "graphics/Graphics.h"
+#include "graphics/GpuSkinningPass.h"
 #include "graphics/Material.h"
 #include "graphics/Mesh.h"
 #include "graphics/SubMesh.h"
@@ -194,6 +196,17 @@ namespace hpl {
 		// If it has dynamic mesh, update it.
 		if(mpDynVtxBuffer)
 		{
+			// cGpuSkinningPass already skinned this pose on the GPU (in
+			// cWorld::PrepareFrame). Anything it missed -- an entity outside the
+			// world's mesh lists, or a pose that changed after PrepareFrame --
+			// falls through to the CPU loop below.
+			if(mlGpuSkinnedVersion == mpMeshEntity->mlBoneMatricesVersion)
+			{
+				cGpuSkinningPass *pGpuSkin = Interface<cGraphics>::Get()->gpuSkinning;
+				if(pGpuSkin && pGpuSkin->IsActive())
+					return;
+			}
+
 			if(mpMeshEntity->mbSkeletonPhysicsSleeping && mbGraphicsUpdated)
 			{
 				return;
@@ -218,7 +231,18 @@ namespace hpl {
 				int lCount = 0;
 				//Get pointer to weights and bone index.
 				const float *pWeight = &mpSubMesh->mvVertexWeights[vtx*4];
-				if(*pWeight==0) continue;
+				if(*pWeight==0)
+				{
+					// Unweighted vertex keeps its bind pose. Advance the stream
+					// pointers too, or every later vertex is skinned off by one.
+					pBindPos += lVtxStride;
+					pSkinPos += lVtxStride;
+					pBindNormal += 3;
+					pSkinNormal += 3;
+					pBindTangent += 4;
+					pSkinTangent += 4;
+					continue;
+				}
 
 				const unsigned char *pBoneIdx = &mpSubMesh->mvVertexBones[vtx*4];
 

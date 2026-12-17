@@ -137,10 +137,12 @@ public:
     // aColorFormat (the pipelines key on it) and whose depth attachment is
     // the scene depth (LOADed, read-only — the pipelines never write depth).
     // Sets its own Y-flipped viewport/scissor to the target extent. Calls
-    // Reset() at the end.
+    // Reset() at the end. abHasDepth = false: the scope has no depth
+    // attachment; every request draws on top (depth test off).
     void flush(cGraphics::FrameContext* cntx, struct RICmd* cmd, const cFrustum* apFrustum,
                uint32_t alTargetWidth, uint32_t alTargetHeight,
-               enum RI_Format_e aColorFormat = cGraphics::PogoColorFormat);
+               enum RI_Format_e aColorFormat = cGraphics::PogoColorFormat,
+               bool abHasDepth = true);
 
 private:
     // Mirrors the unified vertex stream the DebugDraw slang shaders declare

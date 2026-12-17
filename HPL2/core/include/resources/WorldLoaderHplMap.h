@@ -41,6 +41,14 @@ namespace hpl {
 	class iPhysicsMaterial;
 	class cResourceVarsObject;
 	class iPhysicsBody;
+	class cWorld;
+
+	// SOMA per-map tone mapping: GlobalSettings/PostEffects (exposure, key,
+	// white cut, colour grading) under apMapData, and the ExposureAreas list
+	// under apContents (either may be NULL). Fills apWorld->GetToneMapping().
+	// The game's map loader and the level editor both call this, so the editor
+	// viewport is graded exactly as the game will be.
+	void LoadMapToneMapping(tinyxml2::XMLElement* apMapData, tinyxml2::XMLElement* apContents, cWorld* apWorld);
 
 	//----------------------------------------
 
@@ -57,7 +65,7 @@ namespace hpl {
 	// signed-byte encoding could overflow (notably the Transept floor emblem).
 	// 219676932: per static mesh TwoSidedShadow bool after CastShadows.
 	// 219676933: +per-mesh ColorMul/IllumColor.
-	#define MAP_CACHE_FORMAT_VERSION			219676934 // detail-mesh scale from DetailRadius
+	#define MAP_CACHE_FORMAT_VERSION			219676935 // per-mesh decal receiver category
 	
 	//----------------------------------------
 	
@@ -69,6 +77,9 @@ namespace hpl {
 		bool mbCharCollider;
 		bool mbCombine;
 		bool mbVisible;
+		// eDecalReceiver bit of what this object is (static object, primitive
+		// or terrain). Objects only combine with the same category.
+		int mlDecalCategory = 0;
 	};
 
 	typedef std::list<cHplMapStaticUserData*> tHplMapStaticUserDataList;

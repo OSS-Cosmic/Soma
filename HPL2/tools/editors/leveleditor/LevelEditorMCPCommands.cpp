@@ -43,6 +43,7 @@ using namespace hpl;
 #include "../common/PrefabManager.h"               // cPrefabManager (list_prefabs / get_prefab / update_prefab)
 #include "../common/EditorVar.h"                   // cEditorClassInstance / cEditorVarInstance / iEditorVar (user variables)
 #include "../common/EntityWrapper.h"
+#include "../common/EntityWrapperLight.h"         // iEntityWrapperTypeLight::IsStandardOnly
 #include "../common/EntityWrapperEntity.h"        // eEntityStr_Filename / eEntityInt_FileIndex
 #include "../common/EntityWrapperStaticObject.h"  // eStaticObjectStr_Filename / eStaticObjectInt_FileIndex
 #include "../common/EntityWrapperPrimitive.h"      // ePrimitiveStr_Material (plane validation)
@@ -603,7 +604,7 @@ static cMCPToolResult MakeOk() { JDoc d; InitOk(d); return MakeDoc(d); }
 
 // 'type' resolves against the wrapper display name first ("Light", "Entity",
 // "Static Object", ...), then against the XML element name so subtypes like
-// "SpotLight" and "AreaLight" are reachable ("Light" alone = point light).
+// "SpotLight", "AreaLight" and "CylinderLight" are reachable ("Light" alone = point light).
 //
 // A light is one object carrying both backends' values now, so the pre-merge
 // "Re_PointLight" / "Re_SpotLight" / "Re_AreaLight" spellings resolve to the
@@ -726,6 +727,14 @@ static iEditorAction* BuildCreateAction(cLevelEditor* pEditor, iEditorWorld* pWo
 	if(pType==NULL)
 	{
 		asErr = "unknown entity type (pass a 'type' name or xmlName, or 'typeId'; see list_entity_types)";
+		return NULL;
+	}
+	// Same rule as the Lights edit mode's type list: a light type the engine
+	// never renders (BoxLight) cannot be created. Existing ones still load.
+	if(pType->GetID()==eEditorEntityType_Light &&
+	   static_cast<iEntityWrapperTypeLight*>(pType)->IsStandardOnly())
+	{
+		asErr = "'" + pType->GetXmlElementName() + "' is not rendered by the engine and cannot be created";
 		return NULL;
 	}
 
@@ -2670,7 +2679,7 @@ static const cMCPToolDef gvTools[] =
 
 { "create_entity",
   "Create one object; ONE undo step even with 'properties'. Lights need only 'type' ('Light'=point; "
-  "'SpotLight'/'BoxLight'/'AreaLight' via xmlName). 'Entity'/'Static Object' need 'file'; 'file' also routes to "
+  "'SpotLight'/'AreaLight'/'CylinderLight' via xmlName; BoxLight is unused by the engine and refused). 'Entity'/'Static Object' need 'file'; 'file' also routes to "
   "Particle System (.ps), Sound (.snt) and Billboard (.mat). 'properties' sets typed properties at creation "
   "(names per list_properties). Type 'Plane' needs properties.Material and either corner props or 'scale' "
   "(unit quad x scale); corners left at zero default to a 1x1m floor. Undoable.",

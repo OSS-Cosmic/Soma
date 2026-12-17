@@ -275,12 +275,20 @@ public float lightLevelAt(float3 posW)
         float3 lpos;
         float3 lcolor;
         float  lintensity;
+        float  capFactor = 1.0f;   // capped tube lights: side-only emission
         switch (lightIdType(li))
         {
         case kLightTypePoint:
-            lpos       = gPointLights[slot].position;
+            lpos       = gPointLights[slot].emitterPoint(posW); // tube: nearest point on the segment
             lcolor     = gPointLights[slot].color;
             lintensity = gPointLights[slot].intensity;
+            {
+                float3 toEmitter = lpos - posW;
+                float  dE        = length(toEmitter);
+                if (dE > 1e-6f)
+                    capFactor = tubeCapFactor(toEmitter / dE, gPointLights[slot].axis,
+                                              gPointLights[slot].sourceLength, gPointLights[slot].capEnds);
+            }
             break;
         case kLightTypeSpot:
             lpos       = gSpotLights[slot].position;
@@ -309,7 +317,7 @@ public float lightLevelAt(float3 posW)
 
         float maxC = linearToSRGB(max(lcolor.x, max(lcolor.y, lcolor.z)));
         float dist = length(posW - lpos);
-        sum += maxC * saturate(1.0f - dist / authoredRadius);
+        sum += maxC * saturate(1.0f - dist / authoredRadius) * capFactor;
         if (sum >= 1.0f) return 1.0f;
     }
     return sum;

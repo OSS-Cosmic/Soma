@@ -49,6 +49,8 @@
 #include <tinyxml2.h>
 #include "resources/XmlHelper.h"
 #include "resources/HpmMapFiles.h"
+#include "resources/WorldLoaderHplMap.h"
+#include "resources/EngineFileLoading.h"
 #include "EntityWrapper.h"
 
 #include "../common/DirectoryHandler.h"
@@ -304,8 +306,14 @@ void iEditorBase::Reset()
 
 	///////////////////////////////////////
 	// Clear Scene data
+	DestroyMapSunLight();
 	if(mpEditorWorld)
+	{
+		// Back to neutral tone mapping until a map brings its own.
+		cWorld* pWorld = mpEditorWorld->GetWorld();
+		if(pWorld) LoadMapToneMapping(NULL, NULL, pWorld);
 		mpEditorWorld->Reset();
+	}
 
 	AppSpecificReset();
 }
@@ -439,6 +447,49 @@ static tWString HpmSessionFile(const tWString& asHpmFile)
 	return asHpmFile + _W(".redux_editor");
 }
 
+void iEditorBase::DestroyMapSunLight()
+{
+	if(mpMapSunLight && mpEditorWorld && mpEditorWorld->GetWorld())
+		mpEditorWorld->GetWorld()->DestroyLight(mpMapSunLight);
+	mpMapSunLight = NULL;
+}
+
+void iEditorBase::LoadMapLevelLighting(tinyxml2::XMLElement* apLevel)
+{
+	DestroyMapSunLight();
+
+	cWorld* pWorld = mpEditorWorld ? mpEditorWorld->GetWorld() : NULL;
+	if(pWorld==NULL || apLevel==NULL) return;
+
+	tinyxml2::XMLElement* pMapData = apLevel->FirstChildElement("MapData");
+	tinyxml2::XMLElement* pContents = pMapData ? pMapData->FirstChildElement("MapContents") : NULL;
+
+	// Same call as cWorldLoaderHplMap::LoadWorld. A .map has no GlobalSettings
+	// and keeps the defaults, as in the game.
+	LoadMapToneMapping(pMapData, pContents, pWorld);
+	if(pContents)
+	{
+		tinyxml2::XMLElement* pAreas = pContents->FirstChildElement("ExposureAreas");
+		if(pAreas) pContents->DeleteChild(pAreas);
+	}
+
+	// HPM sun: HpmMapAdapter emits it as <DirectionalLight Name="DirLight" ID="-1">.
+	// A .map's own DirectionalLight is a normal editor object and stays.
+	tinyxml2::XMLElement* pEntities = pContents ? pContents->FirstChildElement("Entities") : NULL;
+	for(tinyxml2::XMLElement* pLight = pEntities ? pEntities->FirstChildElement("DirectionalLight") : NULL; pLight;
+		pLight = pLight->NextSiblingElement("DirectionalLight"))
+	{
+		if(pLight->IntAttribute("ID", 0)!=-1 || tString(pLight->Attribute("Name") ? pLight->Attribute("Name") : "")!="DirLight")
+			continue;
+
+		mpMapSunLight = cEngineFileLoading::LoadLight(pLight, "", pWorld, mpEngine->GetResources(), true);
+		pEntities->DeleteChild(pLight);
+		break;
+	}
+}
+
+//-----------------------------------------------------------------------
+
 void iEditorBase::Load()
 {
 	Reset();
@@ -460,8 +511,11 @@ void iEditorBase::Load()
 		cHpmConvertOptions options;
 		options.mbIncludeDetailMeshes = false;
 		options.mbIncludeTerrain = false;
-		options.mbIncludeDirLight = false;
-		options.mbIncludeExposureAreas = false;
+		// The sun and exposure areas are not editor objects, but the game
+		// lights and grades the map with them; LoadMapLevelLighting below
+		// applies them to the viewport and strips them from the document.
+		options.mbIncludeDirLight = true;
+		options.mbIncludeExposureAreas = true;
 		if(LoadHpmAsHplMapDocument(msSaveFilename, xmlDoc, &options)==false || xmlDoc.RootElement()==NULL)
 			return;
 
@@ -488,6 +542,10 @@ void iEditorBase::Load()
 	// Editor session data
 	tinyxml2::XMLElement* pSession = NULL;
 	LoadEditorSession(pDoc, &pSession);
+
+	//////////////////////////////////
+	// Map-level lighting the game applies (tone mapping, sun)
+	LoadMapLevelLighting(pDoc);
 
 	//////////////////////////////////
 	// Load Scene data
@@ -638,7 +696,6 @@ void iEditorBase::LoadEditorSession(tinyxml2::XMLElement* apDoc, tinyxml2::XMLEl
 	SetFocusedViewport(mvViewports[GetAttributeInt(pVPData, "SelectedViewport",0)]);
 	SetFlags(eEditorFlag_ViewportEnlarged, GetAttributeBool(pVPData, "UsingEnlargedViewport",false));
 	mpEditorWorld->SetGlobalAmbientLightEnabled(GetAttributeBool(pVPData, "GAmbientLight", true));
-	mpEditorWorld->SetGlobalPointLightEnabled(GetAttributeBool(pVPData, "GPointLight", true));
 }
 
 //-----------------------------------------------------------------------
@@ -667,7 +724,6 @@ void iEditorBase::SaveEditorSession(tinyxml2::XMLElement* apDoc, tinyxml2::XMLEl
 	SetAttributeFloat(pVPData, "GridSnapSeparation", cEditorGrid::GetSnapSeparation());
 	SetAttributeBool(pVPData, "UsingEnlargedViewport", mpFocusedViewport->IsEnlarged());
 	SetAttributeBool(pVPData, "GAmbientLight", mpEditorWorld->GetGlobalAmbientLightEnabled());
-	SetAttributeBool(pVPData, "GPointLight", mpEditorWorld->GetGlobalPointLightEnabled());
 	SetAttributeColor(pVPData, "BGColor", mpEditorWorld->GetBGDefaultColor());
 	for(int i=0;i<(int)mvViewports.size();++i)
 	{

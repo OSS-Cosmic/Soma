@@ -1,0 +1,363 @@
+<MapDelta Version="1" Target="maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hpm">
+    <Remove Category="Entities" ID="268468227" Name="PointLight_96" />
+    <Remove Category="Entities" ID="268468231" Name="CatwalkLight_4" />
+    <Remove Category="Entities" ID="268468240" Name="ElevatedPlatformLight_2" />
+    <Remove Category="Entities" ID="268468250" Name="StaircaseLight_2_Shadow" />
+    <Remove Category="Entities" ID="268468251" Name="CatwalkLight_3" />
+    <Remove Category="Entities" ID="268468253" Name="CatwalkLight_Ambiance_1" />
+    <Remove Category="Entities" ID="268468257" Name="CatwalkLight_1" />
+    <Remove Category="Entities" ID="268468276" Name="ElevatedPlatformLight_3" />
+    <Remove Category="Entities" ID="268468290" Name="CatwalkLight_2" />
+    <Remove Category="Entities" ID="268468294" Name="ElevatedPlatformLight_1" />
+    <Remove Category="Entities" ID="268468304" Name="StaircaseLight_1" />
+    <Remove Category="Entities" ID="268468322" Name="CatwalkLight_6" />
+    <Remove Category="Entities" ID="268468344" Name="HubRoomAmbient_1" />
+    <Remove Category="Entities" ID="268468364" Name="CatwalkLight_5" />
+    <Remove Category="Entities" ID="268468374" Name="CatwalkLight_7" />
+    <Remove Category="Entities" ID="318767421" Name="bedside_lamp" />
+    <Remove Category="Entities" ID="318767767" Name="PointLight_23__Conflicted_1" />
+    <Remove Category="Entities" ID="318767770" Name="SpotLight_1__Conflicted_2" />
+    <Remove Category="Entities" ID="318767771" Name="PointLight_24__Conflicted_3" />
+    <Remove Category="Entities" ID="318767786" Name="PointLight_53__Conflicted_4" />
+    <Remove Category="Entities" ID="318767790" Name="PointLight_53Poi_Conflicted_5" />
+    <Remove Category="Entities" ID="318767791" Name="PointLight_24Poi_Conflicted_6" />
+    <Remove Category="Entities" ID="318767969" Name="PointLight_53_Po_Conflicted_7" />
+    <Remove Category="Entities" ID="318767970" Name="PointLight_24_Po_Conflicted_8" />
+    <Remove Category="Entities" ID="318767974" Name="PointLight_53Poi_Conflicted_9" />
+    <Remove Category="Entities" ID="318767975" Name="PointLight_24Poi_Conflicted_10" />
+    <Remove Category="Entities" ID="318767978" Name="PointLight_23_Po_Conflicted_11" />
+    <Remove Category="Entities" ID="318767979" Name="SpotLight_1_Spot_Conflicted_12" />
+    <Remove Category="Entities" ID="318767982" Name="PointLight_53_Po_Conflicted_13" />
+    <Remove Category="Entities" ID="318767983" Name="PointLight_24_Po_Conflicted_14" />
+    <Remove Category="Entities" ID="318767987" Name="PointLight_53Poi_Conflicted_15" />
+    <Remove Category="Entities" ID="318767988" Name="PointLight_24Poi_Conflicted_16" />
+    <Remove Category="Entities" ID="318767991" Name="PointLight_23_Po_Conflicted_17" />
+    <Remove Category="Entities" ID="318767992" Name="SpotLight_1_Spot_Conflicted_18" />
+    <Remove Category="Entities" ID="318767995" Name="PointLight_53_Po_Conflicted_19" />
+    <Remove Category="Entities" ID="318767996" Name="PointLight_24_Po_Conflicted_20" />
+    <Remove Category="Entities" ID="318768000" Name="PointLight_53Poi_Conflicted_21" />
+    <Remove Category="Entities" ID="318768001" Name="PointLight_24Poi_Conflicted_22" />
+    <Remove Category="Entities" ID="318768004" Name="PointLight_23_Po_Conflicted_23" />
+    <Remove Category="Entities" ID="318768005" Name="SpotLight_1_Spot_Conflicted_24" />
+    <Remove Category="Entities" ID="318768053" Name="SpotLight_1" />
+    <Remove Category="Entities" ID="318768056" Name="SpotLight_2_(Conflict_Present)" />
+    <Remove Category="Entities" ID="318768311" Name="PointLight_53_Po_Conflicted_25" />
+    <Remove Category="Entities" ID="318768312" Name="PointLight_24_Po_Conflicted_26" />
+    <Remove Category="Entities" ID="318768316" Name="PointLight_53Poi_Conflicted_27" />
+    <Remove Category="Entities" ID="318768317" Name="PointLight_24Poi_Conflicted_28" />
+    <Remove Category="Entities" ID="318768324" Name="PointLight_53_Po_Conflicted_31" />
+    <Remove Category="Entities" ID="318768325" Name="PointLight_24_Po_Conflicted_32" />
+    <Remove Category="Entities" ID="318768329" Name="PointLight_53Poi_Conflicted_33" />
+    <Remove Category="Entities" ID="318768330" Name="PointLight_24Poi_Conflicted_34" />
+    <Remove Category="Entities" ID="318768333" Name="PointLight_23_Po_Conflicted_35" />
+    <Remove Category="Entities" ID="318768334" Name="SpotLight_1_Spot_Conflicted_36" />
+    <Remove Category="Entities" ID="318768337" Name="PointLight_53_Po_Conflicted_37" />
+    <Remove Category="Entities" ID="318768338" Name="PointLight_24_Po_Conflicted_38" />
+    <Remove Category="Entities" ID="318768342" Name="PointLight_53Poi_Conflicted_39" />
+    <Remove Category="Entities" ID="318768343" Name="PointLight_24Poi_Conflicted_40" />
+    <Remove Category="Entities" ID="318768468" Name="PointLight_53_Po_Conflicted_43" />
+    <Remove Category="Entities" ID="318768469" Name="PointLight_24_Po_Conflicted_44" />
+    <Remove Category="Entities" ID="318768473" Name="PointLight_53Poi_Conflicted_45" />
+    <Remove Category="Entities" ID="318768474" Name="PointLight_24Poi_Conflicted_46" />
+    <Remove Category="Entities" ID="318768481" Name="PointLight_53_Po_Conflicted_49" />
+    <Remove Category="Entities" ID="318768482" Name="PointLight_24_Po_Conflicted_50" />
+    <Remove Category="Entities" ID="318768486" Name="PointLight_53Poi_Conflicted_51" />
+    <Remove Category="Entities" ID="318768487" Name="PointLight_24Poi_Conflicted_52" />
+    <Remove Category="Entities" ID="318768494" Name="PointLight_53_Po_Conflicted_55" />
+    <Remove Category="Entities" ID="318768495" Name="PointLight_24_Po_Conflicted_56" />
+    <Remove Category="Entities" ID="318768499" Name="PointLight_53Poi_Conflicted_57" />
+    <Remove Category="Entities" ID="318768500" Name="PointLight_24Poi_Conflicted_58" />
+    <Remove Category="Entities" ID="318768507" Name="PointLight_53_Po_Conflicted_61" />
+    <Remove Category="Entities" ID="318768508" Name="PointLight_24_Po_Conflicted_62" />
+    <Remove Category="Entities" ID="318768512" Name="PointLight_53Poi_Conflicted_63" />
+    <Remove Category="Entities" ID="318768513" Name="PointLight_24Poi_Conflicted_64" />
+    <Remove Category="Entities" ID="318768638" Name="PointLight_53_Po_Conflicted_67" />
+    <Remove Category="Entities" ID="318768639" Name="PointLight_53_Po_Conflicted_68" />
+    <Remove Category="Entities" ID="318768651" Name="PointLight_53_Po_Conflicted_69" />
+    <Remove Category="Entities" ID="318768652" Name="PointLight_24_Po_Conflicted_70" />
+    <Remove Category="Entities" ID="318768656" Name="PointLight_53Poi_Conflicted_71" />
+    <Remove Category="Entities" ID="318768657" Name="PointLight_24Poi_Conflicted_72" />
+    <Remove Category="Entities" ID="318768662" Name="PointLight_53_Po_Conflicted_75" />
+    <Remove Category="Entities" ID="318768663" Name="PointLight_53_Po_Conflicted_76" />
+    <Remove Category="Entities" ID="318768672" Name="PointLight_53_Po_Conflicted_77" />
+    <Remove Category="Entities" ID="318768673" Name="PointLight_24_Po_Conflicted_78" />
+    <Remove Category="Entities" ID="318768677" Name="PointLight_53Poi_Conflicted_79" />
+    <Remove Category="Entities" ID="318768678" Name="PointLight_24Poi_Conflicted_80" />
+    <Remove Category="Entities" ID="318768683" Name="PointLight_53_Po_Conflicted_83" />
+    <Remove Category="Entities" ID="318768684" Name="PointLight_53_Po_Conflicted_84" />
+    <Remove Category="Entities" ID="318769189" Name="SpotLight_2" />
+    <Remove Category="Entities" ID="318769190" Name="SpotLight_9_(Conflict_Present)" />
+    <Remove Category="Entities" ID="318769191" Name="PointLight_58" />
+    <Remove Category="Entities" ID="318769192" Name="PointLight_59_(Conflict_Present)" />
+    <Remove Category="Entities" ID="318769701" Name="SpotLight_9" />
+    <Remove Category="Entities" ID="318771440" Name="SpotLight_13" />
+    <Remove Category="Entities" ID="318771445" Name="lamp_storage" />
+    <Remove Category="Entities" ID="318771459" Name="storage_room_spot_1" />
+    <Remove Category="Entities" ID="318772398" Name="SpotLight_21" />
+    <Remove Category="Entities" ID="318773097" Name="block_box_static_17" />
+    <Remove Category="Entities" ID="318773438" Name="HubRoom_spot_1" />
+    <Remove Category="Entities" ID="318774577" Name="upsilon_sign_spot_1" />
+    <Remove Category="Entities" ID="318774578" Name="upsilon_sign_spot_2" />
+    <Remove Category="Entities" ID="318774740" Name="control_room_spot_1" />
+    <Remove Category="Entities" ID="318774741" Name="control_room_spot_1_gobo1" />
+    <Remove Category="Entities" ID="318774742" Name="control_room_spot_1_gobo1_1" />
+    <Remove Category="Entities" ID="318774788" Name="pointlight_storage_1" />
+    <Remove Category="Entities" ID="318774789" Name="pointlight_storage_2" />
+    <Remove Category="Entities" ID="318774846" Name="storage_room_gobo_1" />
+    <Remove Category="Entities" ID="318774853" Name="storage_room_gobo_2" />
+    <Remove Category="Entities" ID="318774854" Name="pointlight_storage_3" />
+    <Remove Category="Entities" ID="318774855" Name="pointlight_storage_4" />
+    <Remove Category="Entities" ID="318774930" Name="hubroom_gobo_1" />
+    <Remove Category="Entities" ID="318774931" Name="hubroom_gobo_2" />
+    <Remove Category="Entities" ID="318774932" Name="hubroom_gobo_3" />
+    <Modify Category="Entities" ID="268468259" Name="PointLight_44">
+        <SetAttr WorldPos="61.5 4.25 -13.5" />
+    </Modify>
+    <Modify Category="Entities" ID="268468710" Name="CatwalkLamp_1">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268468738" Name="CatwalkLamp_7">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268468751" Name="warning_light_ceiling_1">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268468759" Name="CatwalkLamp_2">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268468763" Name="HubRoomLamp_9">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268468998" Name="HubRoomLamp_10">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268469021" Name="ElevatedPlatformLamp_2">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_arealight_cyan.ent" />
+        <SetVar Name="ConnectedLight" Value="ThrowableHighlight" />
+    </Modify>
+    <Modify Category="Entities" ID="268469178" Name="StaircaseLamp_1">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_arealight_orange.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268469249" Name="control_room_ceiling_lamp_1">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268469251" Name="HubRoomLamp_6">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268469335" Name="ElevatedPlatformLamp_3">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_arealight_cyan.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268469513" Name="HubRoomLamp_5">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268469538" Name="ElevatedPlatformLamp_1">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_arealight_cyan.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268469564" Name="CatwalkLamp_6">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268469594" Name="CatwalkLamp_4">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268469607" Name="CatwalkLamp_3">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268469650" Name="CatwalkLamp_5">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268469709" Name="HubRoomLamp_7">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268469775" Name="HubRoomLamp_8">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268476053" Name="HubRoomLamp_4">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767765" Name="fluorescent_tube_Conflicted_5">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767792" Name="fluorescent_tube_Conflicted_6">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767971" Name="fluorescent_tube_Conflicted_7">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767976" Name="fluorescent_tube_Conflicted_8">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767984" Name="fluorescent_tube_Conflicted_9">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767989" Name="fluorescent_tube_Conflicted_10">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767997" Name="fluorescent_tube_Conflicted_11">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768002" Name="fluorescent_tube_Conflicted_12">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768032" Name="electrical_lamp__Conflicted_18">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768313" Name="fluorescent_tube_Conflicted_39">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768318" Name="fluorescent_tube_Conflicted_40">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768326" Name="fluorescent_tube_Conflicted_41">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768331" Name="fluorescent_tube_Conflicted_42">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768339" Name="fluorescent_tube_Conflicted_43">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768344" Name="fluorescent_tube_Conflicted_44">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768470" Name="fluorescent_tube_Conflicted_56">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768475" Name="fluorescent_tube_Conflicted_57">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768483" Name="fluorescent_tube_Conflicted_58">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768488" Name="fluorescent_tube_Conflicted_59">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768496" Name="fluorescent_tube_Conflicted_60">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768501" Name="fluorescent_tube_Conflicted_61">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768509" Name="fluorescent_tube_Conflicted_62">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768514" Name="fluorescent_tube_Conflicted_63">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768589" Name="electrical_lamp__Conflicted_83">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768653" Name="fluorescent_tube_Conflicted_107">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768658" Name="fluorescent_tube_Conflicted_108">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768674" Name="fluorescent_tube_Conflicted_109">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768679" Name="fluorescent_tube_Conflicted_110">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318769176" Name="cable_device_soma_1_(Conflict_Present)_(Conflict_Present)">
+        <SetAttr Filename="entities/station/tech/cable_devise_soma/cable_device_soma_arealight_dim.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318769185" Name="cable_device_soma_1cable_device_soma_1_(Conflict_Added)">
+        <SetAttr Filename="entities/station/tech/cable_devise_soma/cable_device_soma_arealight_dim.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318769700" Name="desk_lamp_theta_1">
+        <SetAttr Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight_dim.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318769710" Name="Billboard_60">
+        <SetAttr WorldPos="59.6225 2.13076 -9.3162" />
+    </Modify>
+    <Modify Category="Entities" ID="318771398" Name="Billboard_28">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771399" Name="Billboard_29">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771400" Name="Billboard_30">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771419" Name="Billboard_72">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771420" Name="Billboard_73">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771421" Name="Billboard_75">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771441" Name="HubRoomLamp_18">
+        <SetAttr Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318771442" Name="Billboard_79">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="318772315" Name="HubRoomLamp_15">
+        <SetAttr Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318772319" Name="HubRoomLamp_16">
+        <SetAttr Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318772322" Name="HubRoomLamp_17">
+        <SetAttr Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318772599" Name="HubRoomLamp_11">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318772600" Name="HubRoomLamp_12">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318772601" Name="HubRoomLamp_13">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318772606" Name="HubRoomLamp_14">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318774575" Name="upsilon_sign_lamp_2">
+        <SetAttr Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="318774576" Name="upsilon_sign_lamp_1">
+        <SetAttr Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="318774785" Name="StorageRoomLamp_1">
+        <SetVar Name="ConnectedLight" Value="storage_lamp1_tube_*" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="318774786" Name="StorageRoomLamp_2">
+        <SetVar Name="ConnectedLight" Value="storage_lamp2_tube_*" />
+    </Modify>
+    <Modify Category="Entities" ID="318775991" Name="HubRoomLamp_19">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318776020" Name="HubRoomLamp_20">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318776728" Name="HubRoomLamp_21">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_arealight.ent" />
+    </Modify>
+    <Add Category="Entities">
+        <CylinderLight Name="storage_lamp2_tube_1" WorldPos="40.94 15.2 -11.356" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.84375 1 1 0.0820313" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.025" FalloffPow="0.4" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="1.4" CapEnds="true" />
+        <CylinderLight Name="storage_lamp2_tube_2" WorldPos="40.98 15.2 -11.356" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.84375 1 1 0.0820313" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.025" FalloffPow="0.4" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="1.4" CapEnds="true" />
+        <CylinderLight Name="storage_lamp2_tube_3" WorldPos="41.02 15.2 -11.356" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.84375 1 1 0.0820313" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.025" FalloffPow="0.4" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="1.4" CapEnds="true" />
+        <CylinderLight Name="storage_lamp2_tube_4" WorldPos="41.06 15.2 -11.356" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.84375 1 1 0.0820313" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.025" FalloffPow="0.4" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="1.4" CapEnds="true" />
+        <CylinderLight Name="storage_lamp1_tube_1" WorldPos="43.3274 15.2 -11.356" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.84375 1 1 0.0820313" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.025" FalloffPow="0.4" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="1.4" CapEnds="true" />
+        <CylinderLight Name="storage_lamp1_tube_2" WorldPos="43.3674 15.2 -11.356" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.84375 1 1 0.0820313" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.025" FalloffPow="0.4" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="1.4" CapEnds="true" />
+        <CylinderLight Name="storage_lamp1_tube_3" WorldPos="43.4074 15.2 -11.356" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.84375 1 1 0.0820313" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.025" FalloffPow="0.4" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="1.4" CapEnds="true" />
+        <CylinderLight Name="storage_lamp1_tube_4" WorldPos="43.4474 15.2 -11.356" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.84375 1 1 0.0820313" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.025" FalloffPow="0.4" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="1.4" CapEnds="true" />
+    </Add>
+</MapDelta>

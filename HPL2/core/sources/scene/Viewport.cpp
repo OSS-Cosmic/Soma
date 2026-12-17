@@ -21,6 +21,7 @@
 
 #include "graphics/PostEffectComposite.h"
 #include "graphics/PostEffectHelpers.h"
+#include "graphics/DebugDraw.h"
 #include "graphics/Graphics.h"
 #include "graphics/RIRenderer.h"
 #include "graphics/RIVK.h"
@@ -49,6 +50,8 @@
 #include <optional>
 #include <cstring>
 #include <functional>
+
+#include <tracy/Tracy.hpp>
 
 namespace hpl {
 
@@ -1254,7 +1257,10 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 
 		// This must claim the negotiated input extent before the development
 		// render-scale override and before Draw allocates scene targets.
-		PrepareTemporalProvider(cntx, worldRendered);
+		{
+			ZoneScopedN("Viewport::PrepareTemporalProvider");
+			PrepareTemporalProvider(cntx, worldRendered);
+		}
 
 		const float fDevScale = pGraphics ? pGraphics->devRenderScale : 1.0f;
 		const TemporalRenderExtentResolution extentResolution = {
@@ -1298,7 +1304,10 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 			preCtx.height     = vPreSize.y > 0 ? (uint32_t)vPreSize.y : 0;
 			preCtx.frameIndex = pGraphics->frameIndex;
 			preCtx.frameTime  = afFrameTime;
-			m_onPreWorldDraw.Signal(preCtx);
+			{
+				ZoneScopedN("Viewport::OnPreWorldDraw callbacks");
+				m_onPreWorldDraw.Signal(preCtx);
+			}
 			if (worldRendered) {
 				// Publish the world's per-frame GPU state (TLAS, bindless object
 				// slots, light/fog/decal buffers) before drawing — self-guarded
@@ -1404,7 +1413,10 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 						std::memcpy(transCtx.projMat, frustumProjection.a,
 									sizeof(transCtx.projMat));
 					}
-					m_onPostTranslucenceDraw.Signal(transCtx);
+					{
+						ZoneScopedN("Viewport::OnPostTranslucenceDraw callbacks");
+						m_onPostTranslucenceDraw.Signal(transCtx);
+					}
 
 					if (mTemporalReactiveMaskActive && mpTemporalReactiveMask) {
 						TemporalReactiveMaskRecordDesc maskRecord = {};
@@ -1766,6 +1778,49 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 				                   pGraphics->frameIndex);
 			}
 
+			// DebugDraw overlay (editor grid / gizmos / icons, in-game debug
+			// lines) in display space, after the post chain, so tonemap /
+			// exposure / grading / DOF / upscaling never touch its colors.
+			// Tests against the display-extent scene depth when one exists
+			// (left DEPTH_WRITE by the renderer); otherwise draws on top.
+			DebugDraw *pDebugDraw = pGraphics->GetDebugDraw();
+			if (pDebugDraw && pDebugDraw->HasRequests()) {
+				RIGpuScope gpuDebugDraw(&pGraphics->profiler,
+										&pGraphics->primary.cmds[0],
+										"Viewport.debugDraw");
+				RICmd *pCmd = &pGraphics->primary.cmds[0];
+				const uint32_t debugReadIdx = (pPogo->attachmentIndex + 1u) % 2u;
+				RITexture *pDebugTarget = pPogo->textures[debugReadIdx].Get();
+				pCmd->vk_d3d12_textureBarrier(
+					RI_PogoAttachmentBarrier(pDebugTarget, /*initial=*/false));
+
+				RITextureView *pDebugDepth =
+					GetDepthViewForExtent(displayWidth, displayHeight);
+				RIRenderingAttachment color = {};
+				color.view = *pPogo->attachmentView[debugReadIdx];
+				color.loadOp = RI_ATTACHMENT_LOAD_OP_LOAD;
+				color.storeOp = RI_ATTACHMENT_STORE_OP_STORE;
+				RIRenderingAttachment depth = {};
+				if (pDebugDepth) {
+					depth.view = *pDebugDepth;
+					depth.loadOp = RI_ATTACHMENT_LOAD_OP_LOAD;
+					depth.storeOp = RI_ATTACHMENT_STORE_OP_STORE;
+				}
+				RIBeginRenderingDesc beginDesc = {};
+				beginDesc.renderArea.width = static_cast<int16_t>(displayWidth);
+				beginDesc.renderArea.height = static_cast<int16_t>(displayHeight);
+				beginDesc.colorCount = 1;
+				beginDesc.colors = &color;
+				beginDesc.depthStencil = pDebugDepth ? &depth : nullptr;
+				pCmd->vk_d3d12_beginRendering(&pGraphics->device, beginDesc);
+				pDebugDraw->flush(cntx, pCmd, pFrustum, displayWidth,
+								  displayHeight, cGraphics::PogoColorFormat,
+								  /*abHasDepth=*/pDebugDepth != nullptr);
+				pCmd->vk_d3d12_endRendering(&pGraphics->device);
+				pCmd->vk_d3d12_textureBarrier(
+					RI_PogoShaderBarrier(pDebugTarget, /*initial=*/false));
+			}
+
 			// The pogo read half holds the final (post-processed) image.
 			PostWorldDrawCtx postCtx{};
 			postCtx.viewport   = this;
@@ -1779,10 +1834,19 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 			postCtx.frameTime  = afFrameTime;
 			postCtx.pogo       = pPogo;
 			postCtx.depthView  = GetDepthView();
-			m_onPostWorldDraw.Signal(postCtx);
+			{
+				ZoneScopedN("Viewport::OnPostWorldDraw callbacks");
+				m_onPostWorldDraw.Signal(postCtx);
+			}
 			}
 			}
 		}
+
+		// Requests this viewport queued but never flushed (no world, feed
+		// failed, no pogo) must not leak into the next viewport's frame.
+		if (DebugDraw *pDebugDraw = pGraphics->GetDebugDraw();
+			pDebugDraw && pDebugDraw->HasRequests())
+			pDebugDraw->Reset();
 
 		// Delivery — symmetric branch on the viewport's own Target
 		// variant. Shared post-delivery context (pPogo is valid in both
@@ -1828,7 +1892,10 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 				// The target is in a known layout (SHADER_READ_ONLY) —
 				// handlers may record against it (e.g. a readback copy; the
 				// thumbnail builder transitions to COPY_SRC and back).
-				m_onPostDelivery.Signal(deliverCtx);
+				{
+					ZoneScopedN("Viewport::OnPostDelivery callbacks");
+					m_onPostDelivery.Signal(deliverCtx);
+				}
 			}
 		}
 		// TargetSwapchain: composite to the swapchain — tail draw of the
@@ -1852,7 +1919,10 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 								 (RI_Format_e)pGraphics->swapchain->format, 1u,
 								 "PostEffect.tailBlit");
 
-				m_onPostDelivery.Signal(deliverCtx);
+				{
+					ZoneScopedN("Viewport::OnPostDelivery callbacks");
+					m_onPostDelivery.Signal(deliverCtx);
+				}
 			}
 		}
 

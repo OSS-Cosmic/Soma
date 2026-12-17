@@ -28,6 +28,8 @@
 #include "system/SystemTypes.h"
 #include "scene/Entity3D.h"
 #include "math/MeshTypes.h"
+#include "graphics/RISharedPointer.h"
+#include "graphics/RITypes.h"
 
 #include "scene/SubMeshEntity.h"
 
@@ -73,6 +75,7 @@ namespace hpl {
 	class cMeshEntity : public iEntity3D
 	{
 	friend class cSubMeshEntity;
+	friend class cGpuSkinningPass;
 	friend class cMeshEntityRootNodeUpdate;
 	friend class cMesh;
 	public:
@@ -274,6 +277,14 @@ namespace hpl {
 		tNodeStateVec mvTempBoneStates;
 
 		std::vector<cMatrixf> mvBoneMatrices;
+		// Bumped every time mvBoneMatrices is recomputed. cGpuSkinningPass and the
+		// CPU fallback in cSubMeshEntity compare it to decide whether to re-skin.
+		uint32_t mlBoneMatricesVersion = 0;
+		// Bone matrices as 3x4 rows for cGpuSkinningPass. Deferred to
+		// graphicsDefer on destruction.
+		RISharedPointer<RIBuffer> m_gpuBones;
+		size_t m_gpuBonesCapacity = 0;
+		uint32_t mlGpuBonesUploadedVersion = 0;
 		std::vector<cMatrixf> mvBonePose;
 
 		const cMatrixf& GetBoneRestLocal(int alIdx);

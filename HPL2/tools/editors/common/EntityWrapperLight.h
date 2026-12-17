@@ -136,8 +136,19 @@ enum eLightStr
 	eLightStr_FlickerOffSound,
 	eLightStr_FlickerOnPS,
 	eLightStr_FlickerOffPS,
+	eLightStr_GoboType,            // HPL3 GoboType: Specular lights are skipped by the renderer
 
 	eLightStr_LastEnum,
+};
+
+enum eLightVec3f
+{
+	// Retail light mask box (world AABB). HpmMapAdapter derives it from the
+	// connected LightMaskBox on every HPM load, so it is read but never saved.
+	eLightVec3f_MaskCenter = LightPropIdStart,
+	eLightVec3f_MaskSize,
+
+	eLightVec3f_LastEnum,
 };
 
 //---------------------------------------------------------------------
@@ -239,6 +250,11 @@ public:
 		}
 
 		AddLightBool(eLightBool_FlickerFade, "FlickerFade", false);
+
+		// Shared by both backends, exactly as cEngineFileLoading::LoadLight reads them.
+		AddString(eLightStr_GoboType, "GoboType", "Diffuse");
+		AddVec3f(eLightVec3f_MaskCenter, "LightMaskCenter", 0, ePropCopyStep_PostEnt, false);
+		AddVec3f(eLightVec3f_MaskSize, "LightMaskSize", 0, ePropCopyStep_PostEnt, false);
 		AddLightFloat(eLightFloat_FlickerOnFadeMinLength, "FlickerOnFadeMinLength");
 		AddLightFloat(eLightFloat_FlickerOnFadeMaxLength, "FlickerOnFadeMaxLength");
 		AddLightFloat(eLightFloat_FlickerOffFadeMinLength, "FlickerOffFadeMinLength");
@@ -309,12 +325,14 @@ public:
 	bool GetProperty(int, bool&);
 	bool GetProperty(int, tString&);
 	bool GetProperty(int, cColor&);
+	bool GetProperty(int, cVector3f&);
 
 	bool SetProperty(int, const int&);
 	bool SetProperty(int, const float&);
 	bool SetProperty(int, const bool&);
 	bool SetProperty(int, const tString&);
 	bool SetProperty(int, const cColor&);
+	bool SetProperty(int, const cVector3f&);
 
 	int GetLightType() { return ((iEntityWrapperTypeLight*)mpType)->GetLightType(); }
 	eLightSchema GetLightSchema() { return ((iEntityWrapperTypeLight*)mpType)->GetLightSchema(); }
@@ -333,11 +351,14 @@ public:
 	void ClearReduxOverride(eVariableType aType, int alBaseId);
 	bool HasAnyReduxOverride();
 
-	// What the ray-traced backend would use: the override when authored,
-	// otherwise the promoted retail value.
+	// What the game uses: see ResolvedPhotometry. Once any Re_ photometry is
+	// authored the unauthored ones take ray-traced defaults, not retail values.
 	float GetEffectiveIntensity();
 	// Retail Radius / FlickerOffRadius promoted with Brightness, as the game loads it.
 	hpl::cRayTracedLightParameters PromotedLegacy();
+	// The photometry the game loader resolves: from the Re_ values alone when
+	// any is authored (missing ones default), else PromotedLegacy().
+	hpl::cRayTracedLightParameters ResolvedPhotometry();
 	float GetEffectiveReach();
 	float GetEffectiveSourceRadius();
 	float GetEffectiveFlickerOffValue();
@@ -366,6 +387,15 @@ public:
 	const tString& GetGoboFilename() { return msGoboFilename; }
 
 	const tString& GetGoboAnimMode() { return msGoboAnimMode; }
+
+	void SetGoboType(const tString& asX);
+	const tString& GetGoboType() { return msGoboType; }
+
+	// Light mask box; a size with x <= 0 means no mask.
+	void SetMaskCenter(const cVector3f& avX);
+	void SetMaskSize(const cVector3f& avX);
+	const cVector3f& GetMaskCenter() { return mvMaskCenter; }
+	const cVector3f& GetMaskSize() { return mvMaskSize; }
 	void SetGoboAnimMode(const tString& asX);
 
 	float GetGoboAnimFrameTime() { return mfGoboAnimFrameTime; }
@@ -494,6 +524,9 @@ protected:
 
 	tString msGoboFilename;
 	tString msGoboAnimMode;
+	tString msGoboType = "Diffuse";
+	cVector3f mvMaskCenter = cVector3f(0);
+	cVector3f mvMaskSize = cVector3f(0);
 	float mfGoboAnimFrameTime;
 
 	float mfIntensity;

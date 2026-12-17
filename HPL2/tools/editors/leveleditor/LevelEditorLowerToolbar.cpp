@@ -123,9 +123,6 @@ void cLevelEditorLowerToolbar::OnInitLayout()
 	AddWidget(mpCheckBoxGlobalAmbientLight);
 	
 	
-	mpCheckBoxGlobalPointLight = mpSet->CreateWidgetCheckBox(cVector3f(510,30,0.1f), 0,_W("Global Point Light"), mpBGFrame);
-	mpCheckBoxGlobalPointLight->AddCallback(eGuiMessage_CheckChange,this,kGuiCallback(CheckBoxChange));
-	AddWidget(mpCheckBoxGlobalPointLight);
 	
 }
 
@@ -246,10 +243,6 @@ bool cLevelEditorLowerToolbar::CheckBoxChange(iWidget* apWidget, const cGuiMessa
 	{
 		pWorld->SetGlobalAmbientLightEnabled(mpCheckBoxGlobalAmbientLight->IsChecked());
 	}
-	else if(apWidget==this->mpCheckBoxGlobalPointLight)
-	{
-		pWorld->SetGlobalPointLightEnabled(mpCheckBoxGlobalPointLight->IsChecked());
-	}
 
 	return true;
 }
@@ -279,7 +272,6 @@ void cLevelEditorLowerToolbar::OnUpdate(float afTimeStep)
 	mpSnapToGridCheckBox->SetChecked(pGrid->GetSnapToGrid());
 
 	mpCheckBoxGlobalAmbientLight->SetChecked(pWorld->GetGlobalAmbientLightEnabled());
-	mpCheckBoxGlobalPointLight->SetChecked(pWorld->GetGlobalPointLightEnabled());
 
 	mvButtons[3]->SetPressed(mpEditor->GetFlags(eEditorFlag_ViewportEnlarged));
 }

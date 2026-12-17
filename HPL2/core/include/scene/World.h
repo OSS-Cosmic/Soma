@@ -248,6 +248,22 @@ namespace hpl {
 		const cColor& GetFogColor(){ return mFogColor; }
 		bool GetFogCulling() { return mbFogCulling;}
 
+		///// DEPTH OF FIELD ////////////////////
+		// SOMA (HPL3) script depth of field, rendered by the Standard renderer
+		// (cStandardDepthOfFieldPass). Distances are view distances in metres;
+		// falloff scales the blur ramp beyond the focus end. The retail bokeh
+		// texture was never sampled, so it is not kept.
+
+		void SetDepthOfFieldActive(bool abX){ mbDepthOfFieldActive = abX;}
+		void SetDepthOfFieldFocusStart(float afX){ mfDepthOfFieldFocusStart = afX;}
+		void SetDepthOfFieldFocusEnd(float afX){ mfDepthOfFieldFocusEnd = afX;}
+		void SetDepthOfFieldFalloff(float afX){ mfDepthOfFieldFalloff = afX;}
+
+		bool IsDepthOfFieldActive() const { return mbDepthOfFieldActive;}
+		float GetDepthOfFieldFocusStart() const { return mfDepthOfFieldFocusStart;}
+		float GetDepthOfFieldFocusEnd() const { return mfDepthOfFieldFocusEnd;}
+		float GetDepthOfFieldFalloff() const { return mfDepthOfFieldFalloff;}
+
 		///// TONE MAPPING ////////////////////////////////
 
 		// SOMA per-map exposure / grading and exposure areas. The game updates
@@ -548,6 +564,10 @@ namespace hpl {
 		cColor mSkyBoxColor;
 
 		bool mbFogActive;
+		bool mbDepthOfFieldActive = false;
+		float mfDepthOfFieldFocusStart = 0.0f;
+		float mfDepthOfFieldFocusEnd = 1.0f;
+		float mfDepthOfFieldFalloff = 1.0f;
 		bool mbFogCulling;
 		float mfFogStart;
 		float mfFogEnd;

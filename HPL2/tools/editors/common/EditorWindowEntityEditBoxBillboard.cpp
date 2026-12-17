@@ -38,6 +38,8 @@ cEditorWindowEntityEditBoxBillboard::cEditorWindowEntityEditBoxBillboard(cEditor
 {
 	mpEntity = apBillboard;
 	mpLightHighlighter = NULL;
+	mpInpConnectedLight = NULL;
+	mpBConnectLight = NULL;
 }
 
 //----------------------------------------------------------------------------
@@ -118,13 +120,11 @@ void cEditorWindowEntityEditBoxBillboard::AddPropertySetBillboard(cWidgetTab* ap
 	
 	vPos.y += mpInpColor->GetSize().y+10;
 
-	mpInpConnectedLight = CreateInputString(vPos, _W("Connected light name"), "", apParentTab);
-	mpInpConnectedLight->SetCanEdit(false);
-	mpBConnectLight = mpSet->CreateWidgetButton(vPos + cVector3f(mpInpConnectedLight->GetSize().x+5,12,0), cVector2f(50,20), _W("Connect"), apParentTab);
+	mpInpBrightness = CreateInputNumber(vPos, _W("Brightness"), "", apParentTab, 50, 0.1f);
+	vPos.y += mpInpBrightness->GetSize().y+10;
 
-	mpBConnectLight->AddCallback(eGuiMessage_ButtonPressed, this, kGuiCallback(InputCallback));
-
-	vPos.y += mpInpConnectedLight->GetSize().y + 20;
+	// No "Connected light" field: the engine dropped the light->billboard
+	// colour link. A ConnectLight already in the map still loads and saves.
 	mpInpHalo = CreateInputBool(vPos, _W("Halo"), "", apParentTab);
 	vPos.y += mpInpHalo->GetSize().y + 5;
 	mpInpHaloSourceSize = CreateInputVec3(vPos, _W("Halo Source Size"), "", apParentTab, 50, tWStringList(), eEditorInputLayoutStyle_RowLabelOnTop, 0.1f);
@@ -142,8 +142,10 @@ void cEditorWindowEntityEditBoxBillboard::OnUpdate(float afTimeStep)
 	mpInpOffset->SetValue(mpEntity->GetBillboardOffset(), false);
 	mpInpSize->SetValue(mpEntity->GetBillboardSize(), false);
 	mpInpColor->SetValue(mpEntity->GetBillboardColor(), false);
+	mpInpBrightness->SetValue(mpEntity->GetBrightness(), false);
 
-	mpInpConnectedLight->SetValue(cString::To16Char(mpEntity->GetConnectedLightName()),false);
+	if(mpInpConnectedLight)
+		mpInpConnectedLight->SetValue(cString::To16Char(mpEntity->GetConnectedLightName()),false);
 
 	mpInpHalo->SetValue(mpEntity->GetIsHalo(), false);
 	mpInpHaloSourceSize->SetValue(mpEntity->GetHaloSourceSize(), false);
@@ -159,7 +161,7 @@ bool cEditorWindowEntityEditBoxBillboard::InputCallback(iWidget* apWidget, const
 	
 	cResources* pRes = mpEditor->GetEngine()->GetResources();
 
-	if(apWidget==mpBConnectLight)
+	if(mpBConnectLight && apWidget==mpBConnectLight)
 	{
 		mpLightHighlighter = hplNew( cEntitySelectorHighlighter,(mpEditMode));
 		mpLightHighlighter->GetFilter()->SetTypeFilter(eEditorEntityType_Light, true);
@@ -214,11 +216,15 @@ bool cEditorWindowEntityEditBoxBillboard::WindowSpecificInputCallback(iEditorInp
 	{
 		pAction = mpEntity->CreateSetPropertyActionVector2f(eBillboardVec2f_Size, mpInpSize->GetValue());
 	}
+	else if(apInput==mpInpBrightness)
+	{
+		pAction = mpEntity->CreateSetPropertyActionFloat(eBillboardFloat_Brightness, mpInpBrightness->GetValue());
+	}
 	else if(apInput==mpInpColor)
 	{
 		pAction = mpEntity->CreateSetPropertyActionColor(eBillboardCol_Color, mpInpColor->GetValue());
 	}
-	else if(apInput==mpInpConnectedLight)
+	else if(mpInpConnectedLight && apInput==mpInpConnectedLight)
 	{
 		//pAction = mpEntity->CreateSetPropertyActionString(eBillboardStr_ConnectedLight, cString::To8Char(mpInpConnectedLight->GetValue()));
 	}

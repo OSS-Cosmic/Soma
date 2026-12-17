@@ -121,13 +121,23 @@ namespace hpl {
 		cVector2f mvStartSize;
 		cVector2f mvSize;
 
+		// Billboard offset (see cParticleEmitterData_UserData::mvMinOffset).
+		cVector2f mvOffset;
+
+		// Velocity curve targets: the start velocity scaled by the start,
+		// middle and end relative velocity. mvCurveVel is the target applied
+		// last update; each update adds the change in target to mvVel, so
+		// gravity, acceleration and drag still integrate on top.
+		cVector3f mvStartRelVel;
+		cVector3f mvMiddleRelVel;
+		cVector3f mvEndRelVel;
+		cVector3f mvCurveVel;
+		// Cleared after a bounce: the curve no longer describes the motion.
+		bool mbUseVelocityCurve;
+
+		// Life counts down from mfStartLife; normalized age is 1 - mfLife/mfStartLife.
 		float mfStartLife;
 		float mfLife;
-		float mfLifeSize_MiddleStart;
-		float mfLifeSize_MiddleEnd;
-
-		float mfLifeColor_MiddleStart;
-		float mfLifeColor_MiddleEnd;
 
 		int mlSubDivNum;
 
@@ -193,6 +203,15 @@ namespace hpl {
 		void SetDataSize(const cVector3f &avSize){mvDataSize = avSize;}
 
 		int GetParticleNum(){ return mlNumOfParticles;}
+
+		// Longest life a particle of this emitter can have.
+		virtual float GetMaxParticleLife(){ return 0; }
+		// Creates the death systems for particles that died since the last
+		// call. Run after UpdateLogic, outside the world's particle update.
+		virtual void SpawnSubParticles(){}
+		// Set while the owning system pre-simulates; suppresses side effects
+		// such as death systems.
+		void SetWarmingUp(bool abX){ mbWarmingUp = abX; }
 
 		//Entity implementation
 		tString GetEntityType(){ return "ParticleEmitter"; }
@@ -271,6 +290,7 @@ namespace hpl {
 
 		//Vars for easier updating.
 		bool mbDying;
+		bool mbWarmingUp = false;
 		float mfFrame;
 
 		bool mbUpdateGfx;

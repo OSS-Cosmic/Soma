@@ -39,6 +39,17 @@ class cEditorHelper
 {
 public:
 	///////////////////////////////////////////////
+	// Transform helpers
+
+	/**
+	 * Split a translation * rotation * scale matrix into its parts. Safe for a
+	 * zero scale axis (e.g. the unused Z of a cylinder shape): that axis keeps
+	 * scale 0 and its rotation axis is rebuilt from the other two, so no NaN
+	 * reaches the saved file.
+	 */
+	static void DecomposeMatrix(const cMatrixf& amtxX, cVector3f& avTranslation, cVector3f& avRotation, cVector3f& avScale);
+
+	///////////////////////////////////////////////
 	// Picking helpers
 	static cVector2f GetInvYMousePos(const cVector2f& avMousePos, const cVector2f& avViewportSize);
 

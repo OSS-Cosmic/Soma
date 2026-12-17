@@ -646,6 +646,17 @@ protected:
 	// a save only deletes objects that were really removed in the editor.
 	std::set<tString> msetHpmLoadedGuids;
 
+	// HPM GlobalSettings/DirLight, built by the game's own light loader so the
+	// viewport is lit as the game is. Not an editor object: never selected or
+	// saved (HPM write-back keeps the original GlobalSettings).
+	iLight* mpMapSunLight = NULL;
+	// Destroys mpMapSunLight; called on reset and before each load.
+	void DestroyMapSunLight();
+	// Pulls the map-level lighting the game applies out of the loaded document
+	// before the editor world sees it: tone mapping + exposure areas, and the
+	// HPM sun. Removes those elements so they never become editor objects.
+	void LoadMapLevelLighting(tinyxml2::XMLElement* apLevel);
+
 	tWStringList mlstRecentFiles;
 
 	tWString msLastLoadPath;

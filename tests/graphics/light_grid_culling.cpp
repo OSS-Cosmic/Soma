@@ -121,3 +121,29 @@ void CheckCameraSweeps(int *utest_result) {
 UTEST(LightGridCulling, OldArchives) { CheckOldArchives(utest_result); }
 UTEST(LightGridCulling, Boundaries) { CheckBoundaries(utest_result); }
 UTEST(LightGridCulling, CameraSweeps) { CheckCameraSweeps(utest_result); }
+
+// Cylinder (tube) lights bin by the distance from their emitter segment to a cell.
+UTEST(LightGridCulling, SegmentBoxDistance) {
+  const float3 center(0, 0, 0);
+  const float half = 1.0f;
+  const float tol = 1.0e-3f;
+
+  // Passes straight through the cell.
+  ASSERT_NEAR(0.0f, hpl::lightGridSegmentBoxDistSq(float3(-5, 0, 0), float3(5, 0, 0), center, half), tol);
+
+  // Parallel to a face, 2 units above it: the gap is exact along the whole run.
+  ASSERT_NEAR(4.0f, hpl::lightGridSegmentBoxDistSq(float3(-5, 3, 0), float3(5, 3, 0), center, half), tol);
+
+  // Degenerate segment == point-to-box distance (corner gap of (1,2,0)).
+  ASSERT_NEAR(5.0f, hpl::lightGridSegmentBoxDistSq(float3(2, 3, 0), float3(2, 3, 0), center, half), tol);
+
+  // Segment ends short of the cell: the end cap is the nearest point.
+  ASSERT_NEAR(9.0f, hpl::lightGridSegmentBoxDistSq(float3(4, 0, 0), float3(10, 0, 0), center, half), tol);
+
+  // Diagonal tube whose interior grazes the cell: closest point mid-segment.
+  // Line x + y = 4 at z = 0, nearest to the corner (1,1): distance sqrt(2).
+  ASSERT_NEAR(2.0f, hpl::lightGridSegmentBoxDistSq(float3(4, 0, 0), float3(0, 4, 0), center, half), tol);
+
+  // Reversed endpoints give the same answer.
+  ASSERT_NEAR(2.0f, hpl::lightGridSegmentBoxDistSq(float3(0, 4, 0), float3(4, 0, 0), center, half), tol);
+}

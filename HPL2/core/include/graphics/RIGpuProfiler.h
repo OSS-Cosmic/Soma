@@ -7,8 +7,15 @@
 
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
+
+// Guarded: projects that include engine headers without Tracy (tests, tools)
+// have no Tracy include path.
+#ifdef TRACY_ENABLE
+#include <tracy/TracyC.h>
+#endif
 
 namespace hpl {
 
@@ -120,18 +127,31 @@ private:
 struct RIGpuScope {
   RIGpuScope(RIGpuProfiler *profiler, struct RICmd *cmd, const char *name)
       : m_profiler(profiler), m_cmd(cmd) {
+#ifdef TRACY_ENABLE
+    // A CPU zone under the same name, so a Tracy capture shows what each GPU
+    // pass costs to record.
+    TracyCZoneN(zone, "RIGpuScope", 1);
+    TracyCZoneName(zone, name, std::strlen(name));
+    m_zone = zone;
+#endif
     if (m_profiler)
       m_profiler->beginScope(m_cmd, name);
   }
   ~RIGpuScope() {
     if (m_profiler)
       m_profiler->endScope(m_cmd);
+#ifdef TRACY_ENABLE
+    TracyCZoneEnd(m_zone);
+#endif
   }
   RIGpuScope(const RIGpuScope &) = delete;
   RIGpuScope &operator=(const RIGpuScope &) = delete;
 
   RIGpuProfiler *m_profiler;
   struct RICmd *m_cmd;
+#ifdef TRACY_ENABLE
+  TracyCZoneCtx m_zone;
+#endif
 };
 
 } // namespace hpl

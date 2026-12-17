@@ -36,6 +36,7 @@
 #include "graphics/HybridRenderer.h"
 #include "graphics/StandardRenderer.h"
 #include "graphics/GpuParticles.h"
+#include "graphics/GpuSkinningPass.h"
 #include "graphics/LightProbeQuery.h"
 #include "graphics/MaterialType.h"
 #include "graphics/MeshCreator.h"
@@ -63,6 +64,8 @@
 #include "graphics/PostEffect_ImageTrail.h"
 #include "graphics/PostEffect_RadialBlur.h"
 #include "graphics/PostEffect_ChromaticAberration.h"
+#include "graphics/PostEffect_ImageFadeFX.h"
+#include "graphics/PostEffect_VideoDistortion.h"
 #include "graphics/PostEffect_ToneMap.h"
 
 #include "graphics/DebugDraw.h"
@@ -208,6 +211,10 @@ void cGraphics::DestroyRenderObjects() {
   if (gpuParticles) {
     hplDelete(gpuParticles);
     gpuParticles = nullptr;
+  }
+  if (gpuSkinning) {
+    hplDelete(gpuSkinning);
+    gpuSkinning = nullptr;
   }
 
   // Destroy the global managed set after the renderers (which only borrow
@@ -790,6 +797,9 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
     Log("GPU particles: pool ready (%s)\n",
         cGpuParticleSystem::Enabled() ? "enabled" : "gated off");
 
+  // Shader loads lazily on the first cWorld::PrepareFrame.
+  gpuSkinning = hplNew(cGpuSkinningPass, (this, apResources));
+
   ////////////////////////////////////////////////
   // Create systems
   mpMeshCreator = hplNew(cMeshCreator, (apResources));
@@ -859,6 +869,8 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
     AddPostEffectType(hplNew(cPostEffectType_ImageTrail, (this, apResources)));
     AddPostEffectType(hplNew(cPostEffectType_RadialBlur, (this, apResources)));
     AddPostEffectType(hplNew(cPostEffectType_ChromaticAberration, (this, apResources)));
+    AddPostEffectType(hplNew(cPostEffectType_VideoDistortion, (this, apResources)));
+    AddPostEffectType(hplNew(cPostEffectType_ImageFadeFX, (this, apResources)));
   }
 
   Log("--------------------------------------------------------\n\n");
@@ -1047,6 +1059,9 @@ void cGraphics::ReloadRendererData() {
     pRenderer->DestroyData();
     pRenderer->LoadData();
   }
+  // Reloaded lazily on the next frame.
+  if (gpuSkinning)
+    gpuSkinning->DestroyData();
 }
 
 //-----------------------------------------------------------------------
@@ -1293,6 +1308,7 @@ void cGraphics::CloseAndSubmitActiveSet() {
       profiler.endAux(&blasSubmit.cmds[0]);
       blasSubmit.cmds[0].end(&device);
     }
+    TracyMessageL("frame skipped: no swapchain image");
     IncrementFrame();
     return;
   }
@@ -1307,11 +1323,14 @@ void cGraphics::CloseAndSubmitActiveSet() {
     toPresent.after = RI_RESOURCE_STATE_PRESENT;
     primary.cmds[0].vk_d3d12_textureBarrier(toPresent);
   }
-  profiler.endFrame(&primary.cmds[0]);
-  primary.cmds[0].end(&device);
-  if (device.accelerationStructureEnabled) {
-    profiler.endAux(&blasSubmit.cmds[0]);
-    blasSubmit.cmds[0].end(&device);
+  {
+    ZoneScopedN("Graphics::EndCommandBuffers");
+    profiler.endFrame(&primary.cmds[0]);
+    primary.cmds[0].end(&device);
+    if (device.accelerationStructureEnabled) {
+      profiler.endAux(&blasSubmit.cmds[0]);
+      blasSubmit.cmds[0].end(&device);
+    }
   }
 
 #if (DEVICE_IMPL_D3D12 || DEVICE_IMPL_MTL)
@@ -1325,6 +1344,7 @@ void cGraphics::CloseAndSubmitActiveSet() {
 
     if (!uploadResult.success) {
       profiler.endFrame(&primary.cmds[0], false);
+      TracyMessageL("frame submit failed");
       IncrementFrame();
       return;
     }
@@ -1346,6 +1366,7 @@ void cGraphics::CloseAndSubmitActiveSet() {
       blasDesc.completion = &blasSubmit;
       if (graphicsQueue->submit(&device, blasDesc) == RI_FAIL) {
         profiler.endFrame(&primary.cmds[0], false);
+        TracyMessageL("frame submit failed");
         IncrementFrame();
         return;
       }
@@ -1372,6 +1393,7 @@ void cGraphics::CloseAndSubmitActiveSet() {
     primaryDesc.completion = &primary;
     if (graphicsQueue->submit(&device, primaryDesc) == RI_FAIL) {
       profiler.endFrame(&primary.cmds[0], false);
+      TracyMessageL("frame submit failed");
       IncrementFrame();
       return;
     }
@@ -1387,7 +1409,6 @@ void cGraphics::CloseAndSubmitActiveSet() {
       ZoneScopedN("Graphics::Present");
       presentStatus = RISwapchainPresent(&device, swapchain.Get());
     }
-    FrameMark;
     if (presentStatus == RI_SWAPCHAIN_STATUS_OUT_OF_DATE)
       m_forceSwapchainRebuild = true;
 
@@ -1411,8 +1432,11 @@ void cGraphics::CloseAndSubmitActiveSet() {
 #if (DEVICE_IMPL_VULKAN)
   // Flush pending resource uploads once, up front, so both the BLAS submit
   // and the primary chain off it.
-  RIResourceUploaderVKResult uploadResult =
-      RI_VKFlushResourceUpdate(&device, &uploader, 0, NULL);
+  RIResourceUploaderVKResult uploadResult;
+  {
+    ZoneScopedN("Graphics::FlushResourceUploads");
+    uploadResult = RI_VKFlushResourceUpdate(&device, &uploader, 0, NULL);
+  }
 
   // Submit the dedicated BLAS-build command buffer ahead of the primary.
   if (device.accelerationStructureEnabled) {
@@ -1442,6 +1466,7 @@ void cGraphics::CloseAndSubmitActiveSet() {
         !VK_WrapResult(vkQueueSubmit2(graphicsQueue->vk.queue, 1,
                                       &blasSubmitInfo, blasSubmit.vk.fence))) {
       profiler.endFrame(&primary.cmds[0], false);
+      TracyMessageL("frame submit failed");
       IncrementFrame();
       return;
     }
@@ -1496,10 +1521,17 @@ void cGraphics::CloseAndSubmitActiveSet() {
     submitInfo.signalSemaphoreInfoCount = 2;
     submitInfo.pSignalSemaphoreInfos = signalInfos;
 
-    if (!VK_WrapResult(vkResetFences(device.vk.device, 1, &primary.vk.fence)) ||
-        !VK_WrapResult(vkQueueSubmit2(graphicsQueue->vk.queue, 1, &submitInfo,
-                                      primary.vk.fence))) {
+    bool primarySubmitted;
+    {
+      ZoneScopedN("Graphics::QueueSubmit");
+      primarySubmitted =
+          VK_WrapResult(vkResetFences(device.vk.device, 1, &primary.vk.fence)) &&
+          VK_WrapResult(vkQueueSubmit2(graphicsQueue->vk.queue, 1, &submitInfo,
+                                       primary.vk.fence));
+    }
+    if (!primarySubmitted) {
       profiler.endFrame(&primary.cmds[0], false);
+      TracyMessageL("frame submit failed");
       IncrementFrame();
       return;
     }
@@ -1508,7 +1540,6 @@ void cGraphics::CloseAndSubmitActiveSet() {
       ZoneScopedN("Graphics::Present");
       presentStatus = RISwapchainPresent(&device, swapchain.Get());
     }
-    FrameMark;
     if (presentStatus == RI_SWAPCHAIN_STATUS_OUT_OF_DATE) {
       // The present was rejected: its wait on finishSem[frameIndex] did
       // NOT run, so that binary semaphore is left signaled. Reusing this
@@ -1537,7 +1568,10 @@ void cGraphics::BeginActiveSet() {
   // any command buffer is begun: the one point in the frame where a renderer
   // may be destroyed. It also lands before this frame's cScene::Render, so the
   // switched-to backend draws this frame rather than one frame late.
-  ApplyPendingBackendSwitch();
+  {
+    ZoneScopedN("Graphics::ApplyPendingBackendSwitch");
+    ApplyPendingBackendSwitch();
+  }
 
   FrameContext *cntx = GetActiveSet();
 
@@ -1552,15 +1586,27 @@ void cGraphics::BeginActiveSet() {
     if (device.accelerationStructureEnabled)
       blasSubmit.wait(&device);
   }
-  primary.pool->reset(&device);
+  {
+    ZoneScopedN("Graphics::ResetCommandPool");
+    primary.pool->reset(&device);
+  }
 
   const uint64_t completedTimeline = graphicsTimeline.completed(&device);
-  graphicsDefer.drain(completedTimeline);
-  // Buffers the backend kept alive past dispose (D3D12 raw-SRV registry) are
-  // released on the same timeline as graphicsDefer.
-  RIReclaimRetiredBuffers(&device, completedTimeline);
+  {
+    ZoneScopedN("Graphics::DrainDeferQueue");
+    graphicsDefer.drain(completedTimeline);
+    // Buffers the backend kept alive past dispose (D3D12 raw-SRV registry) are
+    // released on the same timeline as graphicsDefer.
+    RIReclaimRetiredBuffers(&device, completedTimeline);
+  }
   // Read back any GPU timing slot whose frame has finished.
-  profiler.resolve(&device, completedTimeline);
+  {
+    ZoneScopedN("Graphics::ProfilerResolve");
+    profiler.resolve(&device, completedTimeline);
+  }
+  // GPU numbers on the Tracy timeline, next to the CPU zones.
+  TracyPlot("GpuTotalMs", profiler.lastTotalMs());
+  TracyPlot("GpuIdleGapMs", profiler.lastGapMs());
 
   // Periodic residency trace, so a long session leaves a record of whether GPU
   // memory drifts over budget as frame time climbs.
@@ -1658,6 +1704,7 @@ void cGraphics::BeginActiveSet() {
   if (device.accelerationStructureEnabled)
     RIResetScratchAlloc(&device, &cntx->accelScratchAlloc);
 
+  ZoneNamedN(tzBeginCmds, "Graphics::BeginCommandBuffers", true);
   if (device.accelerationStructureEnabled) {
     blasSubmit.cmds[0].begin(&device);
     profiler.beginAux(&blasSubmit.cmds[0], frameIndex % RI_NUMBER_FRAMES_FLIGHT);

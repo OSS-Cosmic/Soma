@@ -53,6 +53,12 @@ SLANG_PUBLIC struct PointLight {
     SLANG_PUBLIC float3  bounceColor;                // recent peak, flicker ignored (iLight::GetSteadyLight): bounce shading
     SLANG_PUBLIC float bounceIntensity;              //   so radiance-cascade GI ignores flicker
     SLANG_PUBLIC float bounceRadius;                 //   steady reach; 0 ⇒ no bounce
+    // Cylinder (tube) light: the emitter is the segment position ± axis·sourceLength/2
+    // (a capsule of sourceRadius). 0 ⇒ an ordinary point light. Shading, the reach and
+    // the shadow source all measure from the closest point on that segment.
+    SLANG_PUBLIC float sourceLength;                 // tube length (world units); 0 ⇒ point
+    SLANG_PUBLIC float3  axis;                       // world-space unit tube direction (light local +X)
+    SLANG_PUBLIC uint  capEnds;                      // tube only: 1 ⇒ unlit beyond the planes through its ends
 };
 
 // Scalar-layout spot light. `intensity` = luminous power (same convention as

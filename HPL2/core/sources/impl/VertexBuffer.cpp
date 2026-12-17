@@ -827,6 +827,18 @@ void cVertexBuffer::DeferOwnedResources() {
     pGraphics->graphicsDefer.push(m_blasStorage);
 }
 
+void cVertexBuffer::MarkGpuWritten(tVertexElementFlag aTypes) {
+  // Same bookkeeping as UpdateData, minus the dirty bits: the GPU already holds
+  // the data, so SubmitToGPU must not stage the (stale) shadow copy over it.
+  const bool cpuClean = m_lastSubmitted == m_generation;
+  m_generation++;
+  m_gpuWriteCount++;
+  if (aTypes & eVertexElementFlag_Position)
+    m_geometryGeneration++;
+  if (cpuClean)
+    m_lastSubmitted = m_generation;
+}
+
 void cVertexBuffer::UpdateData(tVertexElementFlag aTypes, bool abIndices) {
   m_updateFlags |= aTypes;
   m_updateIndices |= abIndices;
@@ -1093,7 +1105,7 @@ cVertexBuffer *cVertexBuffer::CreateCopy(eVertexBufferType aType,
                                            eVertexBufferUsageType aUsageType,
                                            tVertexElementFlag alVtxToCopy) {
   auto *vertexBuffer =
-      new cVertexBuffer(mType, mDrawType, aUsageType, GetIndexNum(), GetVertexNum());
+      new cVertexBuffer(mType, mDrawType, aUsageType, GetVertexNum(), GetIndexNum());
   vertexBuffer->m_indices = m_indices;
 
   for (auto element : m_vertexElements) {

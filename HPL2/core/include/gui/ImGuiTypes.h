@@ -11,6 +11,7 @@
 #include "graphics/Color.h"
 #include "gui/GuiTypes.h"
 #include "math/MathTypes.h"
+#include "math/Easing.h"
 #include "system/SystemTypes.h"
 
 namespace hpl {
@@ -64,21 +65,7 @@ namespace hpl {
 
 	enum eImGuiGaugeOrientation { eImGuiGaugeOrientation_Hori, eImGuiGaugeOrientation_Vert };
 
-	enum eEasing
-	{
-		eEasing_Linear,
-		eEasing_SineIn, eEasing_SineOut, eEasing_SineInOut,
-		eEasing_QuadIn, eEasing_QuadOut, eEasing_QuadInOut,
-		eEasing_CubicIn, eEasing_CubicOut, eEasing_CubicInOut,
-		eEasing_QuartIn, eEasing_QuartOut, eEasing_QuartInOut,
-		eEasing_QuintIn, eEasing_QuintOut, eEasing_QuintInOut,
-		eEasing_ExpoIn, eEasing_ExpoOut, eEasing_ExpoInOut,
-		eEasing_CircIn, eEasing_CircOut, eEasing_CircInOut,
-		eEasing_BackIn, eEasing_BackOut, eEasing_BackInOut,
-		eEasing_ElasticIn, eEasing_ElasticOut, eEasing_ElasticInOut,
-		eEasing_BounceIn, eEasing_BounceOut, eEasing_BounceInOut,
-		eEasing_LastEnum
-	};
+	// eEasing lives in math/Easing.h (shared with particles).
 
 	class cImGuiFont
 	{

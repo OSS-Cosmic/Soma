@@ -194,6 +194,33 @@ project "StandardWaterReflectionTests"
     add_utest()
     add_test_postbuild()
 
+-- Particle life curves, easing and spawn-shape maths (HPL3 parity). Links the
+-- engine math sources with the water reflection suite's link stubs.
+project "ParticleCurveTests"
+    kind "ConsoleApp"
+    language "C++"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files {
+        ROOT .. "/tests/graphics/particlecurve/*.cpp",
+        ROOT .. "/tests/graphics/waterreflection/reflection_link_stubs.cpp",
+        ROOT .. "/HPL2/core/sources/math/Math.cpp",
+        ROOT .. "/HPL2/core/sources/math/MathTypes.cpp",
+        ROOT .. "/HPL2/core/sources/math/Frustum.cpp",
+        ROOT .. "/HPL2/core/sources/math/BoundingVolume.cpp",
+        ROOT .. "/HPL2/core/sources/math/Quaternion.cpp",
+    }
+    includedirs {
+        ROOT .. "/HPL2/core/include",
+        ROOT .. "/HPL2/include",
+        ROOT .. "/premake/config/common",
+    }
+    defines { "USE_SDL2" }
+    vulkan_includes()
+    mathlib_use()
+    add_utest()
+    add_test_postbuild()
+
 -- Device-free coverage for the RIDescriptor builders.  It links the engine so
 -- the test calls the production builders, but uses fake backend handles and
 -- never initializes a graphics device. The fakes are Vulkan handles (.vk), so

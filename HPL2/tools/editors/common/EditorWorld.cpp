@@ -66,12 +66,10 @@ iEditorWorld::iEditorWorld(iEditorBase* apEditor, const tString& asElementName)
 
 	mlDefaultCategory = -1;
 
-	//////////////////////////////////////////////
-	// Global light creation
-	mpGlobalPointLight = mpWorld->CreateLightPoint("GlobalPoint");
-	mpGlobalPointLight->SetPosition(cVector3f(0,100,0));
-	mpGlobalPointLight->SetRadius(500);
-	mpGlobalPointLight->SetDiffuseColor(cColor(1,1));
+	// No editor-only helper lights: the viewport is lit only by the map's own
+	// lights, exactly as the game lights it. (A "GlobalPoint" fill light used
+	// to sit here; it did not fit the lighting model and made the editor
+	// brighter than the game.)
 
 	mbVisibilityUpdated = true;
 
@@ -143,7 +141,6 @@ void iEditorWorld::Reset()
 	///////////////////////////////////////
 	// Global Lighting
 	SetGlobalAmbientLightEnabled(true);
-	SetGlobalPointLightEnabled(true);
 	
 	for(int i=0;i<GetEntityTypeNum();++i)
 	{
@@ -497,14 +494,6 @@ void iEditorWorld::SetGlobalAmbientLightEnabled(bool abX)
 
 //--------------------------------------------------------------------
 
-void iEditorWorld::SetGlobalPointLightEnabled(bool abX)
-{
-	if(mpGlobalPointLight)
-		mpGlobalPointLight->SetVisible(abX);
-}
-
-
-//--------------------------------------------------------------------
 
 bool iEditorWorld::GetGlobalAmbientLightEnabled()
 {
@@ -514,13 +503,6 @@ bool iEditorWorld::GetGlobalAmbientLightEnabled()
 
 //--------------------------------------------------------------------
 
-bool iEditorWorld::GetGlobalPointLightEnabled()
-{
-	if(mpGlobalPointLight)
-		return mpGlobalPointLight->IsVisible();
-	
-	return false;
-}
 
 
 //----------------------------------------------------------------------------
@@ -917,6 +899,18 @@ iEntityWrapperType* iEditorWorld::GetEntityTypeByID(int alID)
 
 	return NULL;
 
+}
+
+//----------------------------------------------------------------------------
+
+bool iEditorWorld::HasEntityTypeForElement(tinyxml2::XMLElement* apElement)
+{
+	for(tEntityTypeListIt it = mlstEntityTypes.begin(); it!=mlstEntityTypes.end(); ++it)
+	{
+		if((*it)->IsAppropriateType(apElement))
+			return true;
+	}
+	return false;
 }
 
 //----------------------------------------------------------------------------

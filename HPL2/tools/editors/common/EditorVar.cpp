@@ -1142,6 +1142,27 @@ void cEditorClassInstance::SetVarValue(const tWString& asName, const tWString& a
 	{
 		pVar->SetValue(asValue);
 	}
+	else if(asName.empty()==false)
+	{
+		mmapExtraVars[asName] = asValue;
+	}
+}
+
+//-------------------------------------------------------------------
+
+bool cEditorClassInstance::GetVarValue(const tWString& asName, tWString& asValue)
+{
+	cEditorVarInstance* pVar = GetVarInstance(asName);
+	if(pVar)
+	{
+		asValue = pVar->GetValue();
+		return true;
+	}
+	tVarValueMap::const_iterator it = mmapExtraVars.find(asName);
+	if(it==mmapExtraVars.end())
+		return false;
+	asValue = it->second;
+	return true;
 }
 
 //-------------------------------------------------------------------
@@ -1167,6 +1188,15 @@ void cEditorClassInstance::Save(tinyxml2::XMLElement* apElement)
 		SetAttributeString(pXmlVar, "Name", cString::To8Char(pVar->GetName()));
 		SetAttributeString(pXmlVar, "Value", cString::To8Char(pVar->GetValue()));
 	}
+
+	// Pass-through vars, written back unchanged so a save does not strip them.
+	for(tVarValueMap::const_iterator it = mmapExtraVars.begin(); it!=mmapExtraVars.end(); ++it)
+	{
+		tinyxml2::XMLElement* pXmlVar = apElement->GetDocument()->NewElement("Var");
+		apElement->InsertEndChild(pXmlVar);
+		SetAttributeString(pXmlVar, "Name", cString::To8Char(it->first));
+		SetAttributeString(pXmlVar, "Value", cString::To8Char(it->second));
+	}
 }
 
 //-------------------------------------------------------------------
@@ -1180,6 +1210,11 @@ void cEditorClassInstance::LoadValuesFromMap(const tVarValueMap& amapValues)
 		if(it!=amapValues.end())
 			pVar->SetValue(it->second);
 	}
+	for(tVarValueMap::const_iterator it = amapValues.begin(); it!=amapValues.end(); ++it)
+	{
+		if(GetVarInstance(it->first)==NULL)
+			mmapExtraVars[it->first] = it->second;
+	}
 }
 
 //-------------------------------------------------------------------
@@ -1191,6 +1226,8 @@ void cEditorClassInstance::SaveValuesToMap(tVarValueMap& amapValues)
 		cEditorVarInstance* pVar = GetVarInstance(i);
 		amapValues[pVar->GetName()] = pVar->GetValue();
 	}
+	for(tVarValueMap::const_iterator it = mmapExtraVars.begin(); it!=mmapExtraVars.end(); ++it)
+		amapValues[it->first] = it->second;
 }
 
 //-------------------------------------------------------------------
@@ -1226,6 +1263,16 @@ void cEditorClassInstance::CopyFromInstance(cEditorClassInstance* apInstance)
 		cEditorVarInstance* pVarToCopy = apInstance->GetVarInstance(pVar->GetName());
 		if(pVarToCopy)
 			pVar->SetValue(pVarToCopy->GetValue());
+	}
+
+	// Carry pass-through vars so they survive copies (undo, rebuild).
+	mmapExtraVars.clear();
+	for(tVarValueMap::const_iterator it = apInstance->mmapExtraVars.begin(); it!=apInstance->mmapExtraVars.end(); ++it)
+	{
+		if(GetVarInstance(it->first)==NULL)
+			mmapExtraVars[it->first] = it->second;
+		else
+			GetVarInstance(it->first)->SetValue(it->second);
 	}
 }
 

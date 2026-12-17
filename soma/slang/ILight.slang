@@ -178,8 +178,33 @@ BarnRect barnClipRect(float3 dLocal, float hw, float hh, float barnDoorAngle, fl
     return br;
 }
 
+// Cylinder (tube) light emitter: the closest point to `p` on the segment
+// center ± axis·length/2. length <= 0 ⇒ the center (an ordinary point light).
+public float3 tubeClosestPoint(float3 center, float3 axis, float length, float3 p)
+{
+    if (length <= 0.0) return center;
+    float h = 0.5 * length;
+    float t = clamp(dot(p - center, axis), -h, h);
+    return center + axis * t;
+}
+
+// Capped tube: only its side emits, not its end discs. A Lambertian cylinder side
+// seen at angle θ to its axis shows projected area ∝ sinθ, so scale by
+// |cross(L, axis)|: 1 beside the tube, fading to 0 on the axis past either end.
+// L = unit direction from the shading point to the emitter point.
+// Mirrors CappedTubeFactor (LightParameters.h).
+public float tubeCapFactor(float3 L, float3 axis, float tubeLength, uint capEnds)
+{
+    if (capEnds == 0u || tubeLength <= 0.0) return 1.0;
+    return length(cross(L, axis));
+}
+
 public extension PointLight : ILight
 {
+    // Where the light is shaded from for `p`: the point itself, or for a tube the
+    // closest point on its segment (the reach and falloff are measured from there).
+    public float3 emitterPoint(float3 p) { return tubeClosestPoint(position, axis, sourceLength, p); }
+
     public float3 getColor()    { return color; }
     public float getSpecularScale() { return specularScale; }
     public float3 getPosition() { return position; }
@@ -187,7 +212,13 @@ public extension PointLight : ILight
     public bool castsShadow()   { return shadowEnabled != 0u; }
     public float3 sampleSourcePoint(float3 shadingPosW, float3 dirToLight, float2 u)
     {
-        return diskSourcePoint(position, sourceRadius, dirToLight, u);
+        if (sourceLength <= 0.0)
+            return diskSourcePoint(position, sourceRadius, dirToLight, u);
+        // Tube: a uniform point along the segment (u.x), then the tube's radial
+        // jitter on a disk facing the receiver. The disk reuses u.x's low bits so
+        // both stay uniform without a third random number.
+        float3 center = position + axis * ((u.x - 0.5) * sourceLength);
+        return diskSourcePoint(center, sourceRadius, dirToLight, float2(frac(u.x * 64.0), u.y));
     }
 
     // Radiance = color · intensity · windowed softened inverse-square. Still HDR
@@ -197,19 +228,24 @@ public extension PointLight : ILight
     public bool sample(float3 shadingPosW, float surfaceFootprintW, out LightSample ls)
     {
         ls.Li = float3(0.0); ls.pdf = 1.0; ls.dir = float3(0,0,1); ls.distance = 0.0;
-        float3 toLight = position - shadingPosW;
+        // Tube lights shade from the closest point on their segment; for a point
+        // light emitterPoint is just `position`.
+        float3 toLight = emitterPoint(shadingPosW) - shadingPosW;
         float  dist    = length(toLight);
         if (dist <= 0.0) return false;
         float3 L      = toLight / dist;
         float  atten  = pointLightAtten(dist, radius, falloff)             // retail falloff, zero at radius
-                      * lightMaskFactor(shadingPosW, maskCenter, maskHalfExtent);
+                      * lightMaskFactor(shadingPosW, maskCenter, maskHalfExtent)
+                      * tubeCapFactor(L, axis, sourceLength, capEnds);     // capped tube: side-only emission
         if (atten <= 0.0) return false;                                    // past the reach — nothing to shade or shadow
 
         float3 gobo = float3(1.0);
         if (goboTextureIndex != kInvalidTextureIndex)
         {
+            // The cube gobo is centred on the light origin, not the tube point.
             float3x3 wToL = float3x3(worldToLightX, worldToLightY, worldToLightZ);
-            float3 lightLocalDir = mul(wToL, -L);
+            float3 fromLight = (sourceLength > 0.0) ? normalize(shadingPosW - position - L * 1.0e-6) : -L;
+            float3 lightLocalDir = mul(wToL, fromLight);
             // The surface triangle's cone LOD base describes its own UVs, not
             // this cube direction; apply the angular cube-map footprint.
             float lodBase = cubeGoboTexLodBase(surfaceFootprintW, dist, lightLocalDir);

@@ -174,6 +174,8 @@ public:
 	iEntityWrapperType* GetEntityTypeByName(const tString&);
 	iEntityWrapperType* GetEntityTypeByID(int alType);
 	iEntityWrapperType* GetEntityTypeByElement(tinyxml2::XMLElement*);
+	// True when a registered type loads this element. Silent: no log, no popup.
+	bool HasEntityTypeForElement(tinyxml2::XMLElement*);
 
 	int GetEntityTypeNum();
 	iEntityWrapperType* GetEntityType(int alX);
@@ -194,10 +196,8 @@ public:
 	///////////////////////////////
 	// Global Light stuff
 	void SetGlobalAmbientLightEnabled(bool abX);
-	void SetGlobalPointLightEnabled(bool abX);
 
 	bool GetGlobalAmbientLightEnabled();
-	bool GetGlobalPointLightEnabled();
 
 	///////////////////////////////
 	// Object Visibility
@@ -335,10 +335,6 @@ protected:
 	// cEntityWrapperEntity subscribes to its own cPrefabResource::OnModified() and
 	// rebuilds itself — see EntityWrapperEntity. The filename scan below stays for
 	// the on-disk filewatcher path and the MCP query tools.)
-
-	////////////////////////////////
-	// Global Lights
-	iLightPoint* mpGlobalPointLight;
 
 	bool mbWorldLightsEnabled;
 	bool mbWorldPSEnabled;

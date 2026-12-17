@@ -22,6 +22,7 @@
 #include "EngineEntity.h"
 #include "EditorBaseClasses.h"
 #include "EditorWorld.h"
+#include "EditorHelper.h"
 
 #include "EditorWindowEntityEditBoxBodyShape.h"
 #include "EditorWindowEntityEditBoxGroupShapes.h"
@@ -50,6 +51,14 @@ cEntityWrapperTypeBodyShape::~cEntityWrapperTypeBodyShape()
 			pMgr->Destroy(mvMaterials[i][j]);
 			*/
 }
+
+bool cEntityWrapperTypeBodyShape::IsAppropriateType(tinyxml2::XMLElement* apElement)
+{
+	return iEntityWrapperType::IsAppropriateType(apElement) ||
+		   tString(apElement->Value())=="Shape";
+}
+
+//---------------------------------------------------------------------------
 
 cMaterial* cEntityWrapperTypeBodyShape::GetShapeMaterial(int alX, int alY)
 {
@@ -105,15 +114,11 @@ bool cEntityWrapperDataBodyShape::SaveSpecific(tinyxml2::XMLElement* apElement)
 	if(pRelativeMtx)
 		mtxRelativeTransform = *pRelativeMtx;
 
-	cMatrixf mtxInvMatrix = cMath::MatrixInverse(mtxRelativeTransform);
-	cVector3f vScale = cVector3f(1.0f/mtxInvMatrix.GetRight().Length(),
-									1.0f/mtxInvMatrix.GetUp().Length(),
-									1.0f/mtxInvMatrix.GetForward().Length());
-	cMatrixf mtxScale = cMath::MatrixScale(vScale);
-	cMatrixf mtxRotate = cMath::MatrixMul(mtxRelativeTransform.GetRotation(), cMath::MatrixInverse(mtxScale));
+	cVector3f vTranslation, vRotation, vScale;
+	cEditorHelper::DecomposeMatrix(mtxRelativeTransform, vTranslation, vRotation, vScale);
 
-	SetAttributeVector3f(apElement, "RelativeTranslation", mtxRelativeTransform.GetTranslation());
-	SetAttributeVector3f(apElement, "RelativeRotation", cMath::MatrixToEulerAngles(mtxRotate, eEulerRotationOrder_XYZ));
+	SetAttributeVector3f(apElement, "RelativeTranslation", vTranslation);
+	SetAttributeVector3f(apElement, "RelativeRotation", vRotation);
 	SetAttributeVector3f(apElement, "RelativeScale", vScale);
 
 	return true;

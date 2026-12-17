@@ -57,6 +57,7 @@
 namespace hpl {
 
 class cResources;
+class cGpuSkinningPass;
 class iRenderer;
 class cPostEffectsComposite;
 class iPostEffectType;
@@ -409,6 +410,11 @@ public:
   // build with no device), and inert unless HPL_GPU_PARTICLES is set, so every
   // caller null-checks and falls back to the legacy CPU particle path.
   cGpuParticleSystem *gpuParticles = nullptr;
+
+  // Compute skinning for skinned mesh entities (see cGpuSkinningPass). Run per
+  // world from cWorld::PrepareFrame. Null until Init; HPL_CPU_SKINNING=1 leaves
+  // it inactive and skinned meshes use the CPU loop.
+  cGpuSkinningPass *gpuSkinning = nullptr;
 
   void IncrementFrame();
   std::optional<RIDescriptor> resolve_filter_descriptor(eTextureWrap wrapS,

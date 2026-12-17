@@ -454,6 +454,13 @@ public:
 	cEditorVarInstance* GetVarInstance(const tWString& asName);
 
 	void SetVarValue(const tWString& asName, const tWString& asValue);
+	// Value of a defined var or, failing that, of a pass-through extra var.
+	bool GetVarValue(const tWString& asName, tWString& asValue);
+
+	// Vars loaded for names this class does not define (e.g. SOMA-only
+	// instance vars on types the editor's EntityTypes.cfg lacks). Kept so they
+	// are not lost on save/copy/undo, but not editable.
+	const tVarValueMap& GetExtraVars() { return mmapExtraVars; }
 
 	void Load(tinyxml2::XMLElement* apElement);
 	void Save(tinyxml2::XMLElement* apElement);
@@ -472,6 +479,7 @@ public:
 protected:
 	iEditorClass* mpClass;
 	tEditorVarInstanceVec mvVars;
+	tVarValueMap mmapExtraVars;
 };
 
 //--------------------------------------------------------------------------------

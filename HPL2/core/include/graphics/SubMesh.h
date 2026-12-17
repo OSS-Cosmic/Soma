@@ -21,6 +21,7 @@
 #define HPL_SUB_MESH_H
 
 #include "graphics/RITypes.h"
+#include "graphics/RISharedPointer.h"
 #include "math/MathTypes.h"
 #include "graphics/GraphicsTypes.h"
 #include "system/SystemTypes.h"
@@ -62,6 +63,7 @@ namespace hpl {
 	{
 	friend class cMesh;
 	friend class cSubMeshEntity;
+	friend class cGpuSkinningPass;
 	public:
 
 		cSubMesh(const tString &asName,cMaterialManager* apMaterialManager);
@@ -140,6 +142,10 @@ namespace hpl {
 		// in CompileBonePairs. Vectors own the storage — no manual free.
 		std::vector<float> mvVertexWeights;
 		std::vector<unsigned char> mvVertexBones;
+		// GPU copy of the above for cGpuSkinningPass (20 bytes per vertex: packed
+		// bone indices + float4 weights). Built on first GPU skin; deferred to
+		// graphicsDefer on destruction.
+		RISharedPointer<RIBuffer> m_skinInfluences;
 
 		tTriEdgeVec mvEdges;
 		tTriangleDataVec mvTriangles;

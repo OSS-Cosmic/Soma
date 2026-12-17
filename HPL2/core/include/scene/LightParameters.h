@@ -1,6 +1,8 @@
 #ifndef HPL_LIGHT_PARAMETERS_H
 #define HPL_LIGHT_PARAMETERS_H
 
+#include <cmath>
+
 namespace hpl {
 
     //------------------------------------------------------------------------
@@ -29,6 +31,9 @@ namespace hpl {
         eLightElementShape_Area,
         eLightElementShape_Box,
         eLightElementShape_Directional,
+        // A point light with a SourceLength: a fluorescent-tube emitter along
+        // the light's local X axis (cLightPoint::SetSourceLength).
+        eLightElementShape_Cylinder,
     };
 
     struct cLightElementInfo
@@ -43,6 +48,20 @@ namespace hpl {
     // Maps an XML element name to its light shape and model. "AreaLight" and
     // "DirectionalLight" are ray-traced only (neither has a legacy class).
     cLightElementInfo GetLightElementInfo(const char *asTag);
+
+    // HPL3 map "GoboType". Specular lights add only the gobo highlight in
+    // retail; the world light upload skips them.
+    enum eLightGoboType
+    {
+        eLightGoboType_Diffuse,
+        eLightGoboType_Specular,
+        eLightGoboType_DiffuseSpecular,
+    };
+
+    // The GoboType attribute, case-insensitive ("Specular", "DiffuseSpecular",
+    // anything else = Diffuse). Shared by the map loader and the editor so
+    // both treat a light the same way. nullptr = Diffuse.
+    eLightGoboType ParseLightGoboType(const char *asValue);
 
     struct cLegacyLightInput
     {
@@ -131,6 +150,18 @@ namespace hpl {
     // tuning has no range to speak of (on == off, including a light authored
     // dark) -- the caller then re-authors the value instead of scaling to it.
     bool DeriveLightLevel(float afOn, float afOff, float afValue, float *apLevelOut);
+
+    // Capped cylinder light: only the tube's side emits, not its end discs. A
+    // Lambertian cylinder side seen at angle theta to its axis shows a projected
+    // area proportional to sin(theta), so the light scales by sin(theta):
+    // 1 beside the tube, fading smoothly to 0 on its axis past either end.
+    // afCosToAxis = dot(unit direction to the emitter point, unit tube axis).
+    // Mirrors tubeCapFactor in ILight.slang.
+    inline float CappedTubeFactor(float afCosToAxis)
+    {
+        const float fSinSq = 1.0f - afCosToAxis * afCosToAxis;
+        return fSinSq > 0.0f ? std::sqrt(fSinSq) : 0.0f;
+    }
 }
 
 #endif

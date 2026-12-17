@@ -32,8 +32,35 @@ namespace hpl {
 	{
 	public:
 		cLightPoint(tString asName, cResources *apResources);
+
+		// Cylinder (tube) light: length of the emitter segment along the light's
+		// local X axis, centred on its position (world units). 0 = a point light.
+		// The tube's radius is the light's SourceRadius; the reach (Radius) is
+		// measured from the segment, so the lit volume is a capsule.
+		void SetSourceLength(float afX);
+		inline float GetSourceLength() const { return mfSourceLength; }
+		inline bool IsCylinder() const { return mfSourceLength > 0.0f; }
+
+		// Cylinder only: when set, the tube's end discs do not emit — only its
+		// side, so the light fades toward the axis past each end (see
+		// CappedTubeFactor). Off: the ends shine like a capsule's.
+		void SetCapEnds(bool abX) { mbCapEnds = abX; }
+		inline bool GetCapEnds() const { return mbCapEnds; }
+		// Light scale at avPos from the capped ends: 1 for an uncapped tube or a
+		// point light, else sin of the angle between the tube axis and the
+		// direction to its emitter point (CappedTubeFactor).
+		float GetCapFactor(const cVector3f &avPos);
+
+		// World-space point the light shines from as seen from avPos: its
+		// position, or for a tube the closest point on its segment. Mirrors
+		// PointLight.emitterPoint in ILight.slang.
+		cVector3f GetEmitterPoint(const cVector3f &avPos);
+
 	protected:
 		void UpdateBoundingVolume() override;
+
+		float mfSourceLength = 0.0f;
+		bool mbCapEnds = false;
 	};
 
 	// The shape used to be split into an interface plus two classes; plenty of

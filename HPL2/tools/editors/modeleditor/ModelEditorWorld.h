@@ -22,6 +22,8 @@
 
 #include "../common/EditorWorld.h"
 
+#include <memory>
+
 //--------------------------------------------------------------------
 
 namespace tinyxml2 { class XMLElement; class XMLDocument; }
@@ -174,6 +176,12 @@ protected:
 	// User defined variables
 	cEditorClassInstance* mpClass;
 	tVarValueMap mmapTempValues;
+
+	// The loaded file's <UserDefinedVariables>, kept verbatim. Used on save when
+	// its EntityType is not in EntityTypes.cfg (e.g. SOMA's Prop_Lamp), so the
+	// class and its values survive untouched instead of becoming the default type.
+	std::unique_ptr<tinyxml2::XMLDocument> mpRawUserVars;
+	bool mbUseRawUserVars = false;
 };
 
 

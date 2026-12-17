@@ -78,7 +78,6 @@ protected:
 	// Editor lighting controls
 	cWidgetDummy* mpHandleLighting;
 	cWidgetButton* mpBGlobalAmbientLight;
-	cWidgetButton* mpBGlobalPointLight;
 	cWidgetButton* mpBIconsEnabled;
 
 	// Visibility controls (per-category viewport toggles)

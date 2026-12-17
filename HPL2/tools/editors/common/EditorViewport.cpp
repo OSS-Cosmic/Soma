@@ -23,10 +23,13 @@
 #include "EditorGrid.h"
 #include "EditorSelection.h"
 #include "EditorWorld.h"
+#include "EditorWindowViewport.h"
 
 #include "graphics/Texture.h"
 #include "graphics/Image.h"
 #include "graphics/Graphics.h"
+#include "graphics/PostEffect_ToneMap.h"
+#include "scene/ToneMappingState.h"
 
 #include "graphics/RIRenderer.h"
 #include "graphics/RIVK.h"
@@ -1194,7 +1197,33 @@ void iEditorViewport::SetClearColor(const cColor& aX)
 bool iEditorViewport::Viewport_OnUpdate(iWidget* apWidget, const cGuiMessageData& aData)
 {
 	mCamera.SetCameraPlanes(mvCamPlanes);
+	UpdateMapToneMapping(aData.mfVal);
 	return OnViewportUpdate(aData);
+}
+
+//-------------------------------------------------------------
+
+void iEditorViewport::UpdateMapToneMapping(float afTimeStep)
+{
+	if(mpPostEffectToneMap==NULL || mRenderMode != eRenderer_Main) return;
+
+	cWorld* pWorld = mpEditorBase->GetEditorWorld() ? mpEditorBase->GetEditorWorld()->GetWorld() : NULL;
+	if(pWorld==NULL) return;
+
+	// The map's tone mapping, as cLuxMapHandler::Update applies it in game:
+	// base exposure / key / white cut / grading from GlobalSettings, faded
+	// through exposure areas by camera position. The fade state lives on the
+	// world, which every viewport shares, so only the focused viewport (or the
+	// only one) advances it; all of them display the result.
+	cToneMappingState& toneMapping = pWorld->GetToneMapping();
+	iEditorViewport* pFocused = mpEditorBase->GetFocusedViewport();
+	if(pFocused==NULL || pFocused==this)
+		toneMapping.Update(mCamera.GetEngineCamera()->GetPosition(), afTimeStep);
+
+	const cToneMapFrame frame = toneMapping.GetFrame();
+	cPostEffect_ToneMap* pToneMap = static_cast<cPostEffect_ToneMap*>(mpPostEffectToneMap);
+	pToneMap->SetToneMapping(frame.mfExposure, frame.mfKey, frame.mfWhiteCut);
+	pToneMap->SetColorGrading(frame.msGrading, frame.msTargetGrading, frame.mfGradingBlend);
 }
 kGuiCallbackDeclaredFuncEnd(iEditorViewport,Viewport_OnUpdate);
 

@@ -63,6 +63,7 @@ protected:
 	void AddPropertySetArea(cWidgetTab* apParentTab);
 	void AddPropertySetBox(cWidgetTab* apParentTab);
 	void AddPropertySetDirectional(cWidgetTab* apParentTab);
+	void AddPropertySetCylinder(cWidgetTab* apParentTab);
 
 	
 	bool InputCallback(iWidget* apWidget, const cGuiMessageData& aData);
@@ -187,6 +188,10 @@ protected:
 	///////////////////////////////////
 	// Directional Light specific
 	cEditorInputNumber* mpInpDirectionalAngularRadius;
+
+	// Cylinder (tube) light specific
+	cEditorInputNumber* mpInpCylinderLength;
+	cEditorInputBool* mpInpCylinderCapEnds;
 };
 
 

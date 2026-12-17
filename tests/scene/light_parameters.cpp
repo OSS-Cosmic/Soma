@@ -288,3 +288,38 @@ UTEST(LightColorScale, BrighteningAboveTheAuthoredColourIsAllowed) {
 }
 
 UTEST_MAIN()
+
+UTEST(LightElementInfo, CylinderLightIsDual) {
+  // A tube light is a point light with a SourceLength: it keeps the point
+  // light's retail + Re_ schema, so it is not ray-traced only.
+  const cLightElementInfo tube = GetLightElementInfo("CylinderLight");
+  ASSERT_TRUE(tube.mbValid);
+  ASSERT_EQ(eLightElementShape_Cylinder, tube.mShape);
+  ASSERT_FALSE(tube.mbRayTracedOnly);
+}
+
+UTEST(CylinderLight, CappedEndsFadeTowardAxis) {
+  // Beside the tube (direction perpendicular to the axis): full light.
+  ASSERT_TRUE(NearlyEqual(1.0f, CappedTubeFactor(0.0f)));
+  // On the axis past either end: the end disc does not emit.
+  ASSERT_TRUE(NearlyEqual(0.0f, CappedTubeFactor(1.0f)));
+  ASSERT_TRUE(NearlyEqual(0.0f, CappedTubeFactor(-1.0f)));
+  // 45 degrees off the axis: sin(45) of the side's projected area.
+  ASSERT_TRUE(NearlyEqual(std::sqrt(0.5f), CappedTubeFactor(std::sqrt(0.5f))));
+  // Smooth and monotonic between, no hard edge.
+  ASSERT_GT(CappedTubeFactor(0.5f), CappedTubeFactor(0.9f));
+  ASSERT_GT(CappedTubeFactor(0.9f), 0.0f);
+  // Rounding past |cos| = 1 clamps to dark, never NaN.
+  ASSERT_TRUE(NearlyEqual(0.0f, CappedTubeFactor(1.0001f)));
+}
+
+UTEST(LightGoboType, ParseIsCaseInsensitive) {
+  ASSERT_EQ(eLightGoboType_Specular, ParseLightGoboType("Specular"));
+  ASSERT_EQ(eLightGoboType_Specular, ParseLightGoboType("SPECULAR"));
+  ASSERT_EQ(eLightGoboType_DiffuseSpecular, ParseLightGoboType("diffuseSpecular"));
+  ASSERT_EQ(eLightGoboType_Diffuse, ParseLightGoboType("Diffuse"));
+  // Unknown, empty and missing values are the default diffuse gobo.
+  ASSERT_EQ(eLightGoboType_Diffuse, ParseLightGoboType("Spec"));
+  ASSERT_EQ(eLightGoboType_Diffuse, ParseLightGoboType(""));
+  ASSERT_EQ(eLightGoboType_Diffuse, ParseLightGoboType(nullptr));
+}

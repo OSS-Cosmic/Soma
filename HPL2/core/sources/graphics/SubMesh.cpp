@@ -24,6 +24,7 @@
 #include "graphics/Mesh.h"
 #include "resources/MaterialManager.h"
 #include "graphics/VertexBuffer.h"
+#include "graphics/Graphics.h"
 #include "graphics/Material.h"
 #include "graphics/Skeleton.h"
 #include "graphics/Bone.h"
@@ -55,6 +56,8 @@ namespace hpl {
 	{
 		// mpMaterial (SharedResourceHandle) releases its reference automatically.
 		if(mpVtxBuffer) hplDelete(mpVtxBuffer);
+		if(!m_skinInfluences.isEmpty())
+			Interface<cGraphics>::Get()->graphicsDefer.push(m_skinInfluences);
 		// mvVertexWeights / mvVertexBones / mvColliders own their storage (RAII).
 	}
 

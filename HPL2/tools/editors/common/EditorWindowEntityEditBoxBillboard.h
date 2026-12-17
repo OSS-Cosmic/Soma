@@ -69,6 +69,7 @@ protected:
 	cEditorInputNumber* mpInpOffset;
 	cEditorInputVec2* mpInpSize;
 	cEditorInputColorFrame* mpInpColor;
+	cEditorInputNumber* mpInpBrightness;
 
 	cEditorInputFile* mpInpMaterial;
 

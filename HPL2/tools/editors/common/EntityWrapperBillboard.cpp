@@ -27,6 +27,7 @@
 #include "EditorWindowEntityEditBoxBillboard.h"
 
 #include "EntityWrapperLight.h"
+#include "EditorHelper.h"
 
 //------------------------------------------------------------------------------
 
@@ -58,6 +59,9 @@ void cIconEntityBB::Update()
 		cBillboard* pBB = (cBillboard*)mpEntity;
 		pBB->SetSize(pParent->GetBillboardSize());
 		pBB->SetForwardOffset(pParent->GetBillboardOffset());
+		// The game loader applies the map's Brightness; without it every glow
+		// billboard renders at full strength and blooms far more than in game.
+		pBB->SetBrightness(pParent->GetBrightness());
 		pBB->SetIsHalo(pParent->GetIsHalo());
 		pBB->SetHaloSourceSize(pParent->GetHaloSourceSize());
 
@@ -140,6 +144,7 @@ cEntityWrapperTypeBillboard::cEntityWrapperTypeBillboard() : iEntityWrapperType(
 	AddVec2f(eBillboardVec2f_Size, "BillboardSize", 1, ePropCopyStep_PreEnt);
 	AddVec3f(eBillboardVec3f_HaloSourceSize, "HaloSourceSize", 0.3f, ePropCopyStep_PreEnt);
 	AddFloat(eBillboardFloat_Offset, "BillboardOffset", 0, ePropCopyStep_PreEnt);
+	AddFloat(eBillboardFloat_Brightness, "Brightness", 1.0f, ePropCopyStep_PreEnt);
 	AddColor(eBillboardCol_Color, "BillboardColor", cColor(1,1), ePropCopyStep_PreEnt);
 
 	AddString(eBillboardStr_ConnectedLight, "ConnectLight", "", ePropCopyStep_PostDeployAll);
@@ -237,6 +242,9 @@ bool cEntityWrapperBillboard::GetProperty(int alPropID, float& afX)
 
 	switch(alPropID)
 	{
+	case eBillboardFloat_Brightness:
+		afX = GetBrightness();
+		break;
 	case eBillboardFloat_Offset:
 		afX = GetBillboardOffset();
 		break;
@@ -347,6 +355,9 @@ bool cEntityWrapperBillboard::SetProperty(int alPropID, const float& afX)
 
 	switch(alPropID)
 	{
+	case eBillboardFloat_Brightness:
+		SetBrightness(afX);
+		break;
 	case eBillboardFloat_Offset:
 		SetBillboardOffset(afX);
 		break;
@@ -479,6 +490,19 @@ cEditorWindowEntityEditBox* cEntityWrapperBillboard::CreateEditBox(cEditorEditMo
 	cEditorWindowEntityEditBox* pEditBox = hplNew(cEditorWindowEntityEditBoxBillboard,(apEditMode,this));
 
 	return pEditBox;
+}
+
+//------------------------------------------------------------------------------
+
+void cEntityWrapperBillboard::SetBrightness(float afX)
+{
+	// Same clamp as cEngineFileLoading::LoadParticleSystem / cBillboard: no negative light.
+	const float fBrightness = afX > 0.0f ? afX : 0.0f;
+	if(mfBrightness==fBrightness)
+		return;
+
+	mfBrightness = fBrightness;
+	mbBBUpdated=true;
 }
 
 //------------------------------------------------------------------------------
@@ -671,18 +695,11 @@ const cVector3f& cEntityWrapperBillboard::GetScale()
 
 void cEntityWrapperBillboard::SetWorldMatrix(const cMatrixf& amtxX)
 {
-	cMatrixf mtxInvMatrix = cMath::MatrixInverse(amtxX);
-	cVector3f vScale = cVector3f(1.0f/mtxInvMatrix.GetRight().Length(),
-									1.0f/mtxInvMatrix.GetUp().Length(),
-									1.0f/mtxInvMatrix.GetForward().Length());
+	cVector3f vTranslation, vRotation, vScale;
+	cEditorHelper::DecomposeMatrix(amtxX, vTranslation, vRotation, vScale);
 
-	cMatrixf mtxScale = cMath::MatrixScale(vScale);
-	cMatrixf mtxRotate = cMath::MatrixMul(amtxX.GetRotation(), cMath::MatrixInverse(mtxScale));
-
-	//Log("SetWorldMatrixCalled for %s\n", msName.c_str());
-
-	SetAbsPosition(amtxX.GetTranslation());
-	SetAbsRotation(cMath::MatrixToEulerAngles(mtxRotate, eEulerRotationOrder_XYZ));
+	SetAbsPosition(vTranslation);
+	SetAbsRotation(vRotation);
 	//SetAbsScale(vScale);
 }
 

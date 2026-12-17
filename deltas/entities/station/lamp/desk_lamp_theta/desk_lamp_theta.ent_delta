@@ -1,0 +1,98 @@
+<EntDelta Version="1" Target="entities/station/lamp/desk_lamp_theta/desk_lamp_theta.ent">
+    <Modify Category="Mesh" ID="0" Name="desk_lamp_theta">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Remove Category="Shapes" ID="1" Name="ShapeBox_1" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeBox_1" WorldPos="1.05705e-07 0.34876 0.0866397" Rotation="-3.72529e-08 -6.33761e-07 -7.85529e-07" Scale="0.682686 0.0492637 0.0675872" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.0036628 0.17088 0.0834429" RelativeRotation="0 -0 0" RelativeScale="0.682686 0.0492637 0.0675872" />
+    </Add>
+    <Remove Category="Shapes" ID="2" Name="ShapeBox_2" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeBox_2" WorldPos="0.00404578 0.299829 -0.0206771" Rotation="-0.790075 -6.33761e-07 -7.85529e-07" Scale="0.0796454 0.0309157 0.25157" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.00038284 0.121949 -0.0238739" RelativeRotation="-0.790075 -0 0" RelativeScale="0.0796454 0.0309157 0.25157" />
+    </Add>
+    <Remove Category="Shapes" ID="3" Name="ShapeBox_3" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeBox_3" WorldPos="0.00394489 0.138359 -0.0376861" Rotation="0.817057 -6.33761e-07 -7.85529e-07" Scale="0.0511332 0.0309157 0.233445" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.00028207 -0.0395208 -0.0408828" RelativeRotation="0.817057 -0 0" RelativeScale="0.0511332 0.0309157 0.233445" />
+    </Add>
+    <Remove Category="Shapes" ID="4" Name="ShapeBox_4" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeBox_4" WorldPos="0.00394482 0.0183665 -0.0802462" Rotation="-0.411168 -6.33761e-07 -7.85529e-07" Scale="0.0255878 0.0167814 0.0747878" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.00028207 -0.159513 -0.0834429" RelativeRotation="-0.411168 -0 0" RelativeScale="0.0255878 0.0167814 0.0747878" />
+    </Add>
+    <Remove Category="Shapes" ID="5" Name="ShapeBox_5" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeBox_5" WorldPos="0.00265886 0.00699914 0.0532275" Rotation="-3.72529e-08 -6.33761e-07 -7.85529e-07" Scale="0.0840945 0.012858 0.0513714" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.0010038 -0.17088 0.0500307" RelativeRotation="0 -0 0" RelativeScale="0.0840945 0.012858 0.0513714" />
+    </Add>
+    <Remove Category="Shapes" ID="6" Name="ShapeBox_6" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeBox_6" WorldPos="0.0026589 0.0382311 0.0184735" Rotation="-0.0893987 -6.3376e-07 -7.85529e-07" Scale="0.0505 0.0267273 0.0606462" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.0010038 -0.139648 0.0152768" RelativeRotation="-0.0893987 -0 0" RelativeScale="0.0505 0.0267273 0.0606462" />
+    </Add>
+    <Remove Category="Shapes" ID="7" Name="ShapeBox_7" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeBox_7" WorldPos="0.00265893 0.0291011 -0.0401151" Rotation="-0.217397 -6.33761e-07 -7.85529e-07" Scale="0.0397703 0.0267273 0.0606462" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.0010038 -0.148778 -0.0433118" RelativeRotation="-0.217397 -0 0" RelativeScale="0.0397703 0.0267273 0.0606462" />
+    </Add>
+    <Remove Category="Shapes" ID="8" Name="ShapeBox_8" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeBox_8" WorldPos="0.00265888 0.032507 0.0516396" Rotation="-0.373688 -6.33761e-07 -7.85529e-07" Scale="0.0623955 0.0433365 0.00931729" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.0010038 -0.145372 0.0484429" RelativeRotation="-0.373688 -0 0" RelativeScale="0.0623955 0.0433365 0.00931729" />
+    </Add>
+    <Remove Category="Shapes" ID="9" Name="ShapeBox_9" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeBox_9" WorldPos="0.00265886 0.0196149 0.0642575" Rotation="-0.844044 -6.33761e-07 -7.85529e-07" Scale="0.0743648 0.0243116 0.00630941" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.0010038 -0.158264 0.0610607" RelativeRotation="-0.844044 -0 0" RelativeScale="0.0743648 0.0243116 0.00630941" />
+    </Add>
+    <Remove Category="Shapes" ID="10" Name="ShapeBox_10" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeBox_10" WorldPos="-0.0254555 0.0339449 0.0184735" Rotation="-0.0869594 -0.124782 -0.25467" Scale="0.00254307 0.0337145 0.0606462" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.0291182 -0.143934 0.0152768" RelativeRotation="-0.0869595 -0.124781 -0.254669" RelativeScale="0.00254307 0.0337145 0.0606462" />
+    </Add>
+    <Remove Category="Shapes" ID="11" Name="ShapeBox_11" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeBox_11" WorldPos="-0.0352657 0.0166823 0.0360856" Rotation="0.070093 -0.232627 -0.357337" Scale="0.00254307 0.0313564 0.0339598" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.0389284 -0.161197 0.0328889" RelativeRotation="0.0700928 -0.232626 -0.357336" RelativeScale="0.00254307 0.0313564 0.0339598" />
+    </Add>
+    <Remove Category="Shapes" ID="12" Name="ShapeBox_12" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeBox_12" WorldPos="-0.0432208 0.0105125 0.0617855" Rotation="0.070093 -0.232627 -0.357337" Scale="0.00254307 0.0193207 0.0339598" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.0468835 -0.167367 0.0585889" RelativeRotation="0.0700928 -0.232626 -0.357336" RelativeScale="0.00254307 0.0193207 0.0339598" />
+    </Add>
+    <Remove Category="Shapes" ID="13" Name="ShapeBox_13" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeBox_13" WorldPos="0.0505462 0.00778747 0.0617856" Rotation="-0.121591 0.205832 0.412829" Scale="0.00254307 0.0193207 0.0339598" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.0468835 -0.170092 0.0585889" RelativeRotation="-0.121591 0.205833 0.41283" RelativeScale="0.00254307 0.0193207 0.0339598" />
+    </Add>
+    <Remove Category="Shapes" ID="14" Name="ShapeBox_14" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeBox_14" WorldPos="0.0401501 0.0207812 0.0360857" Rotation="-0.121591 0.205832 0.412829" Scale="0.00254307 0.0313564 0.0339598" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.0364874 -0.157098 0.0328889" RelativeRotation="-0.121591 0.205833 0.41283" RelativeScale="0.00254307 0.0313564 0.0339598" />
+    </Add>
+    <Remove Category="Shapes" ID="15" Name="ShapeBox_15" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeBox_15" WorldPos="0.0300001 0.0331643 0.0184735" Rotation="-0.266473 0.199759 0.360327" Scale="0.00254307 0.0337145 0.0606462" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.0263374 -0.144715 0.0152768" RelativeRotation="-0.266473 0.19976 0.360328" RelativeScale="0.00254307 0.0337145 0.0606462" />
+    </Add>
+    <Modify Category="Bodies" ID="16" Name="Body_1">
+        <SetAttr Active="true" Material="Default" Tag="" />
+        <RemoveAttr Name="BlocksLight" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+    </Modify>
+    <Modify Category="Entities" ID="17" Name="Billboard_1">
+        <SetAttr Active="true" Rotation="-0.575689 0.000305965 0.000379235" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="18" Name="Billboard_2">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+</EntDelta>

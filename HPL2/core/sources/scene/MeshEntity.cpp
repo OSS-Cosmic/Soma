@@ -26,6 +26,7 @@
 #include "resources/MeshManager.h"
 #include "resources/AnimationManager.h"
 #include "graphics/VertexBuffer.h"
+#include "graphics/Graphics.h"
 #include "graphics/Material.h"
 #include "graphics/Mesh.h"
 #include "graphics/SubMesh.h"
@@ -269,6 +270,9 @@ namespace hpl {
 
 	cMeshEntity::~cMeshEntity()
 	{
+		if(!m_gpuBones.isEmpty())
+			Interface<cGraphics>::Get()->graphicsDefer.push(m_gpuBones);
+
 		for(int i=0;i<(int)mvSubMeshes.size();i++)
 		{
 			cSubMeshEntity *pSub = mvSubMeshes[i];
@@ -1292,6 +1296,7 @@ namespace hpl {
 
 		mlBoneMatricesTransformCount = GetTransformUpdateCount();
 		mbBoneMatricesNeedUpdate = false;
+		++mlBoneMatricesVersion;
 
 		///////////////////////////////////
 		//Update the bone matrices

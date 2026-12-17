@@ -1,0 +1,59 @@
+<EntDelta Version="1" Target="entities/station/lamp/wall_small/wall_small_animated_effects.ent">
+    <Modify Category="Mesh" ID="0" Name="Mesh (2)">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Modify Category="Bones" ID="2" Name="root">
+        <SetAttr Name="Texture Group" />
+    </Modify>
+    <Modify Category="Bones" ID="4" Name="glass">
+        <SetAttr Name="root" />
+    </Modify>
+    <Modify Category="Bones" ID="11" Name="Texture Group">
+        <SetAttr Name="root (2)" />
+    </Modify>
+    <Modify Category="Bones" ID="12" Name="root (2)">
+        <SetAttr Name="glass" />
+    </Modify>
+    <Modify Category="Entities" ID="7" Name="SpotLight_1">
+        <SetAttr Active="true" FalloffMap="" Rotation="-3.14156 -2.53518e-06 3.14159" SpotFalloffMap="" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowFadeRange" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+    <Modify Category="Entities" ID="8" Name="Billboard_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="9" Name="Billboard_2">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="10" Name="PointLight_1">
+        <SetAttr Active="true" FalloffMap="" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+</EntDelta>

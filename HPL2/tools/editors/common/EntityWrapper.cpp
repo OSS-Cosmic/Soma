@@ -1373,18 +1373,11 @@ const cMatrixf& iEntityWrapper::GetWorldMatrix()
 
 void iEntityWrapper::SetWorldMatrix(const cMatrixf& amtxX)
 {
-	cMatrixf mtxInvMatrix = cMath::MatrixInverse(amtxX);
-	cVector3f vScale = cVector3f(1.0f/mtxInvMatrix.GetRight().Length(),
-									1.0f/mtxInvMatrix.GetUp().Length(),
-									1.0f/mtxInvMatrix.GetForward().Length());
+	cVector3f vTranslation, vRotation, vScale;
+	cEditorHelper::DecomposeMatrix(amtxX, vTranslation, vRotation, vScale);
 
-	cMatrixf mtxScale = cMath::MatrixScale(vScale);
-	cMatrixf mtxRotate = cMath::MatrixMul(amtxX.GetRotation(), cMath::MatrixInverse(mtxScale));
-
-	//Log("SetWorldMatrixCalled for %s\n", msName.c_str());
-
-	SetAbsPosition(amtxX.GetTranslation());
-	SetAbsRotation(cMath::MatrixToEulerAngles(mtxRotate, eEulerRotationOrder_XYZ));
+	SetAbsPosition(vTranslation);
+	SetAbsRotation(vRotation);
 	SetAbsScale(vScale);
 }
 
@@ -2365,6 +2358,12 @@ void iEntityWrapperUserDefinedEntity::SetClass(cEditorClassInstance* apClass)
 		cEditorVarInstance* pVar = mpClass->GetVarInstance(i);
 		SetVar(pVar->GetName(), pVar->GetValue());
 	}
+	// Pass-through vars (no definition in the type) still reach OnSetVar, e.g.
+	// SOMA IllumColor for the mesh tint. Copy first: OnSetVar must not see a
+	// map that SetVar could modify.
+	tVarValueMap mapExtra = mpClass->GetExtraVars();
+	for(tVarValueMap::const_iterator it = mapExtra.begin(); it!=mapExtra.end(); ++it)
+		OnSetVar(it->first, it->second);
 }
 
 //-------------------------------------------------------------------

@@ -68,6 +68,7 @@ namespace hpl {
 			bool alphaBlend = false;   // false => additive ONE/ONE (TDD overlay look)
 			bool uvLayout = false;     // declare the uv attribute (debug_uv.vert)
 			RI_Format_e colorFormat = cGraphics::PogoColorFormat;
+			bool hasDepth = true;      // false => no depth attachment, test off
 		};
 
 		// One cached pipeline per (topology, depth, blend, format) combination —
@@ -101,12 +102,18 @@ namespace hpl {
 
 			desc.renderTarget.colorCount = 1;
 			desc.renderTarget.colorFormats[0] = aCfg.colorFormat;
-			desc.renderTarget.depthFormat = cGraphics::DepthFormat;
-
 			// Overlay geometry never writes depth — it tests against the scene.
-			desc.depthStencil.depthTest = aCfg.depthTestEnable;
-			desc.depthStencil.depthWrite = false;
-			desc.depthStencil.depthCompare = aCfg.depthOp;
+			// Without a depth attachment (no display-extent scene depth) the
+			// pipeline declares none and draws everything on top.
+			if(aCfg.hasDepth) {
+				desc.renderTarget.depthFormat = cGraphics::DepthFormat;
+				desc.depthStencil.depthTest = aCfg.depthTestEnable;
+				desc.depthStencil.depthWrite = false;
+				desc.depthStencil.depthCompare = aCfg.depthOp;
+			} else {
+				desc.depthStencil.depthTest = false;
+				desc.depthStencil.depthWrite = false;
+			}
 
 			// RGB-only write mask: keep the scene's alpha channel intact. The RI
 			// default is RGBA, so it has to be spelled out.
@@ -481,7 +488,8 @@ namespace hpl {
 	//-----------------------------------------------------------------------
 
 	void DebugDraw::flush(cGraphics::FrameContext* cntx, struct RICmd* cmd, const cFrustum* apFrustum,
-						  uint32_t alTargetWidth, uint32_t alTargetHeight, enum RI_Format_e aColorFormat)
+						  uint32_t alTargetWidth, uint32_t alTargetHeight, enum RI_Format_e aColorFormat,
+						  bool abHasDepth)
 	{
 		cGraphics* pGraphics = Interface<cGraphics>::Get();
 		if(!HasRequests()) {
@@ -599,6 +607,7 @@ namespace hpl {
 				cfg.depthTestEnable = true;
 				cfg.depthOp = toCompareOp(depthTest);
 				cfg.colorFormat = aColorFormat;
+				cfg.hasDepth = abHasDepth;
 				bindDebugPipeline(m_colorProgram, cmd, cfg, "debug.solidTri");
 
 				RIProgram::DescriptorBinding bindings[1] = {};
@@ -646,6 +655,7 @@ namespace hpl {
 				cfg.depthTestEnable = true;
 				cfg.depthOp = toCompareOp(depthTest);
 				cfg.colorFormat = aColorFormat;
+				cfg.hasDepth = abHasDepth;
 				bindDebugPipeline(m_colorProgram, cmd, cfg, "debug.solidQuad");
 
 				RIProgram::DescriptorBinding bindings[1] = {};
@@ -723,6 +733,7 @@ namespace hpl {
 				cfg.alphaBlend = true; // icons have cutout alpha
 				cfg.uvLayout = true;
 				cfg.colorFormat = aColorFormat;
+				cfg.hasDepth = abHasDepth;
 				bindDebugPipeline(m_uvProgram, cmd, cfg, "debug.uvQuad");
 
 				// Pin the Image so a mid-frame destroy can't free the VkImage
@@ -783,6 +794,7 @@ namespace hpl {
 				cfg.depthTestEnable = true;
 				cfg.depthOp = toCompareOp(depthTest);
 				cfg.colorFormat = aColorFormat;
+				cfg.hasDepth = abHasDepth;
 				bindDebugPipeline(m_colorProgram, cmd, cfg, "debug.line");
 
 				RIProgram::DescriptorBinding bindings[1] = {};
@@ -816,6 +828,7 @@ namespace hpl {
 			cfg.depthTestEnable = false;
 			cfg.depthOp = RI_COMPARE_ALWAYS;
 			cfg.colorFormat = aColorFormat;
+			cfg.hasDepth = abHasDepth;
 			bindDebugPipeline(m_color2DProgram, cmd, cfg, "debug.line2D");
 
 			RIProgram::DescriptorBinding bindings[1] = {};

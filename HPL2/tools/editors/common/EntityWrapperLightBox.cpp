@@ -117,7 +117,7 @@ bool cEntityWrapperLightBox::SetProperty(int alPropID, const cVector3f& avX)
 		SetSize(avX);
 		break;
 	default:
-		return iEntityWrapper::SetProperty(alPropID, avX);
+		return iEntityWrapperLight::SetProperty(alPropID, avX);
 	}
 
 	return true;
@@ -145,7 +145,7 @@ bool cEntityWrapperLightBox::GetProperty(int alPropID, cVector3f& avX)
 		avX = GetSize();
 		break;
 	default:
-		return iEntityWrapper::GetProperty(alPropID, avX);
+		return iEntityWrapperLight::GetProperty(alPropID, avX);
 	}
 
 	return true;

@@ -5,8 +5,9 @@
 //   (all created by script effects), ToneMapping -100 (the viewport's,
 //   cScene::CreateViewport), FXAA -105 (skipped here: the temporal upscaler
 //   does AA), ImageTrail -100000 (script).
-// Effect types the port does not have yet keep returning the inert object
-// from the create functions, so the effect scripts run without effect.
+// Effect types the port does not have (LensDistortion, which retail's own
+// API lacks too) keep returning the inert object from the create functions,
+// so the effect scripts run without effect.
 
 #include "Hpl3ScriptApi.h"
 #include "impl/ScriptBind.h"
@@ -23,8 +24,10 @@
 #include "graphics/PostEffectComposite.h"
 #include "graphics/PostEffect_ToneMap.h"
 #include "graphics/PostEffect_ChromaticAberration.h"
+#include "graphics/PostEffect_ImageFadeFX.h"
 #include "graphics/PostEffect_ImageTrail.h"
 #include "graphics/PostEffect_RadialBlur.h"
+#include "graphics/PostEffect_VideoDistortion.h"
 #include "engine/Engine.h"
 #include "scene/Viewport.h"
 #include "scene/World.h"
@@ -156,6 +159,8 @@ template <class TParams> iPostEffect *CreateEffect() {
 iPostEffect *CreateChromaticAberration() { return CreateEffect<cPostEffectParams_ChromaticAberration>(); }
 iPostEffect *CreateRadialBlur() { return CreateEffect<cPostEffectParams_RadialBlur>(); }
 iPostEffect *CreateImageTrail() { return CreateEffect<cPostEffectParams_ImageTrail>(); }
+iPostEffect *CreateVideoDistortion() { return CreateEffect<cPostEffectParams_VideoDistortion>(); }
+iPostEffect *CreateImageFadeFX() { return CreateEffect<cPostEffectParams_ImageFadeFX>(); }
 
 // The script casts from iPostEffect@ keep the pointer, so check the real type.
 template <class T> T *As(iPostEffect *e, const char *asType) {
@@ -183,6 +188,27 @@ void ITSetParams(iPostEffect *e, float amount) {
 void ITGetParams(iPostEffect *e, float &amount) {
   amount = 0.0f;
   if (auto *p = As<cPostEffect_ImageTrail>(e, "ImageTrail")) p->GetParams_Script(amount);
+}
+
+void VDSetParams(iPostEffect *e, float amount, float seed, float lineDensity, float offsetMul,
+                 const cVector2f &offset, const cVector2f &bend) {
+  if (auto *p = As<cPostEffect_VideoDistortion>(e, "VideoDistortion"))
+    p->SetParams_Script(amount, seed, lineDensity, offsetMul, offset, bend);
+}
+void VDGetParams(iPostEffect *e, float &amount, float &seed, float &lineDensity, float &offsetMul,
+                 cVector2f &offset, cVector2f &bend) {
+  amount = seed = lineDensity = offsetMul = 0.0f;
+  offset = bend = cVector2f(0.0f);
+  if (auto *p = As<cPostEffect_VideoDistortion>(e, "VideoDistortion"))
+    p->GetParams_Script(amount, seed, lineDensity, offsetMul, offset, bend);
+}
+void IFSetParams(iPostEffect *e, float amount, ScriptTexture *fade, ScriptTexture *color, ScriptTexture *offset) {
+  if (auto *p = As<cPostEffect_ImageFadeFX>(e, "ImageFadeFX"))
+    p->SetParams_Script(amount, TextureName(fade), TextureName(color), TextureName(offset));
+}
+void IFGetParams(iPostEffect *e, float &amount) {
+  amount = 0.0f;
+  if (auto *p = As<cPostEffect_ImageFadeFX>(e, "ImageFadeFX")) p->GetParams_Script(amount);
 }
 
 // ------------------------------------------------------------------ cWorld tone mapping
@@ -247,6 +273,12 @@ void RegisterPostEffectFunctions(asIScriptEngine *) {
   RegMethod("cPostEffect_RadialBlur", "void GetParams(float &out afSize, float &out afAlpha, float &out afBlurStartDist)", &GenObj<&RBGetParams>);
   RegMethod("cPostEffect_ImageTrail", "void SetParams(float afAmount)", &GenObj<&ITSetParams>);
   RegMethod("cPostEffect_ImageTrail", "void GetParams(float &out afAmount)", &GenObj<&ITGetParams>);
+  RegFunc("cPostEffect_VideoDistortion@ cGraphics_CreatePostEffect_VideoDistortion()", &Gen<&CreateVideoDistortion>);
+  RegFunc("cPostEffect_ImageFadeFX@ cGraphics_CreatePostEffect_ImageFadeFX()", &Gen<&CreateImageFadeFX>);
+  RegMethod("cPostEffect_VideoDistortion", "void SetParams(float afAmount, float afRandomSeed, float afLineDensity, float afOffsetMul, const cVector2f&in avScreenOffset, const cVector2f&in avScreenBendAmount)", &GenObj<&VDSetParams>);
+  RegMethod("cPostEffect_VideoDistortion", "void GetParams(float &out afAmount, float&out afRandomSeed, float&out afLineDensity, float&out afOffsetMul, cVector2f&out avScreenOffset, cVector2f&out avScreenBendAmount)", &GenObj<&VDGetParams>);
+  RegMethod("cPostEffect_ImageFadeFX", "void SetParams(float afAmount, iTexture@ apFadeTexture, iTexture@ apColorTexture, iTexture@ apOffsetTexture)", &GenObj<&IFSetParams>);
+  RegMethod("cPostEffect_ImageFadeFX", "void GetParams(float &out afAmount)", &GenObj<&IFGetParams>);
 
   const char *kTM = "cPostEffect_ToneMapping";
   RegMethod(kTM, "void SetBloomActive(bool abX)", &GenObj<&TMSetBloom>);

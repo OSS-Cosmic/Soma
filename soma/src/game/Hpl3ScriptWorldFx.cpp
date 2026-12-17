@@ -138,6 +138,14 @@ void ParticleSystemSetVisible(const std::string &asName, bool abX) {
     p->SetVisible(abX);
 }
 
+void ParticleSystemSetBrightness(const std::string &asName, float afX) {
+  cWorld *w = CurrentWorld();
+  if (!w) return;
+  for (cParticleSystem *p : Collect<cParticleSystem>(asName, w->GetParticleSystemIterator(), &ExactParticle,
+                                                     "particle systems", "ParticleSystem_SetBrightness"))
+    p->SetBrightness(afX);
+}
+
 // _Entity_GetArrayByName with any entity type: wildcards or a case-insensitive name.
 std::vector<iLuxEntity *> Entities(const tString &asName, const char *asFunc) {
   std::vector<iLuxEntity *> out;
@@ -912,6 +920,8 @@ void RegisterWorldFxFunctions(asIScriptEngine *) {
           &Gen<&BillboardSetBrightness>);
   RegFunc("void ParticleSystem_SetVisible(const tString&in asParticleSystemName, bool abVisible)",
           &Gen<&ParticleSystemSetVisible>);
+  RegFunc("void ParticleSystem_SetBrightness(const tString&in asPSName, float afBrightness)",
+          &Gen<&ParticleSystemSetBrightness>);
   RegFunc("void Entity_SetEffectsActive(const tString&in asEntityName, bool abActive, bool abFadeAndPlaySounds)",
           &Gen<&EntitySetEffectsActive>);
   RegFunc("void Entity_SetEffectBaseColor(const tString &in asEntityName, const cColor&in aColor)",

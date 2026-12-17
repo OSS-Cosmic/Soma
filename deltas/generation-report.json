@@ -1,0 +1,80 @@
+{
+  "base": "/home/michaelpollind/GOG Games/SOMA/game",
+  "modified": "build-premake/soma/Release",
+  "patches": [
+    {
+      "patch": "entities/station/lamp/desk_lamp/desk_lamp.ent_delta",
+      "target": "entities/station/lamp/desk_lamp/desk_lamp.ent",
+      "added": 8,
+      "modified": 6,
+      "removed": 7
+    },
+    {
+      "patch": "entities/station/lamp/desk_lamp/desk_lamp_no_sound.ent_delta",
+      "target": "entities/station/lamp/desk_lamp/desk_lamp_no_sound.ent",
+      "added": 2,
+      "modified": 0,
+      "removed": 1
+    },
+    {
+      "patch": "entities/station/lamp/desk_lamp_theta/desk_lamp_theta.ent_delta",
+      "target": "entities/station/lamp/desk_lamp_theta/desk_lamp_theta.ent",
+      "added": 15,
+      "modified": 4,
+      "removed": 15
+    },
+    {
+      "patch": "entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium.ent_delta",
+      "target": "entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium.ent",
+      "added": 4,
+      "modified": 2,
+      "removed": 4
+    },
+    {
+      "patch": "entities/station/lamp/lamp_bed_curie/lamp_bed_curie_nobutton.ent_delta",
+      "target": "entities/station/lamp/lamp_bed_curie/lamp_bed_curie_nobutton.ent",
+      "added": 1,
+      "modified": 0,
+      "removed": 0
+    },
+    {
+      "patch": "entities/station/lamp/wall_small/wall_small_animated_effects.ent_delta",
+      "target": "entities/station/lamp/wall_small/wall_small_animated_effects.ent",
+      "added": 0,
+      "modified": 9,
+      "removed": 0
+    },
+    {
+      "patch": "entities/station/tech/cable_devise_soma/cable_device_soma.ent_delta",
+      "target": "entities/station/tech/cable_devise_soma/cable_device_soma.ent",
+      "added": 1,
+      "modified": 2,
+      "removed": 1
+    },
+    {
+      "patch": "maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.map_delta",
+      "target": "maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hpm",
+      "added": 8,
+      "modified": 75,
+      "removed": 111
+    }
+  ],
+  "new_files_not_included": [
+    "entities/rt_prison/torch_wall_prison_fill.ent",
+    "entities/station/lamp/ceiling_large/ceiling_large_arealight.ent",
+    "entities/station/lamp/ceiling_large/ceiling_large_arealight_cyan.ent",
+    "entities/station/lamp/ceiling_large/ceiling_large_single_arealight.ent",
+    "entities/station/lamp/ceiling_large/ceiling_large_single_arealight_orange.ent",
+    "entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent",
+    "entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight.ent",
+    "entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight_dim.ent",
+    "entities/station/lamp/electrical_lamp_small/electrical_lamp_small_arealight.ent",
+    "entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent",
+    "entities/station/tech/cable_devise_soma/cable_device_soma_arealight.ent",
+    "entities/station/tech/cable_devise_soma/cable_device_soma_arealight_dim.ent"
+  ],
+  "unchanged_malformed_files": [
+    "entities/oceanbottom/door/theta_gate_inner_layer/theta_gate_inner_layer_door_right.ent",
+    "entities/station/doors/slidedoor_theta_small/slidedoor_theta_small_no_sound.ent"
+  ]
+}

@@ -425,6 +425,17 @@ namespace hpl {
 			}
 		}
 		//////////////////////////
+		// Cylinder (tube) light: a point light whose emitter is a segment along
+		// its local X axis. Everything below treats it as a point light.
+		else if(info.mShape == eLightElementShape_Cylinder)
+		{
+			cLightPoint *pLightPoint = apWorld->CreateLightPoint(asNamePrefix+sName,"", bStatic);
+			pLight = pLightPoint;
+
+			pLightPoint->SetSourceLength(attr.GetFloat("SourceLength", 1.2f));
+			pLightPoint->SetCapEnds(attr.GetBool("CapEnds", false));
+		}
+		//////////////////////////
 		// Point Light
 		else
 		{
@@ -449,10 +460,7 @@ namespace hpl {
 
 			//Gobo type (HPL3): Specular lights shade no diffuse.
 			{
-				const tString sGoboType = cString::ToLowerCase(attr.GetStr("GoboType","Diffuse"));
-				if(sGoboType == "specular") pLight->SetGoboType(eLightGoboType_Specular);
-				else if(sGoboType == "diffusespecular") pLight->SetGoboType(eLightGoboType_DiffuseSpecular);
-				else pLight->SetGoboType(eLightGoboType_Diffuse);
+				pLight->SetGoboType(ParseLightGoboType(attr.GetStr("GoboType","Diffuse").c_str()));
 			}
 
 			//Gobo

@@ -471,7 +471,35 @@ void cEntityWrapperEntity::OnSetVar(const tWString& asName, const tWString& asVa
 		mbAffectedByDecal = bValue;
 	}
 
+	if(asName==_W("ColorMul") || asName==_W("IllumColor") || asName==_W("IllumBrightness"))
+		ApplyMeshTints();
+
 	if(bUpdateEnt) pEnt->Update();
+}
+
+//---------------------------------------------------------------------------
+
+void cEntityWrapperEntity::ApplyMeshTints()
+{
+	if(mpEngineEntity==NULL || mpClass==NULL)
+		return;
+	cMeshEntity* pMeshEntity = mpEngineEntity->GetMeshEntity();
+	if(pMeshEntity==NULL)
+		return;
+
+	tWString sColorMul, sIllumColor, sIllumBrightness;
+	const bool bColorMul = mpClass->GetVarValue(_W("ColorMul"), sColorMul);
+	const bool bIllumColor = mpClass->GetVarValue(_W("IllumColor"), sIllumColor);
+	const bool bIllumBrightness = mpClass->GetVarValue(_W("IllumBrightness"), sIllumBrightness);
+
+	pMeshEntity->SetColorMul(bColorMul ? cString::ToColor(cString::To8Char(sColorMul).c_str(), cColor(1,1)) : cColor(1,1));
+
+	// rgb = tint, a = brightness (decoded by GlobalManagedSets DecodeDisplayIllum).
+	const cColor illumColor = bIllumColor ? cString::ToColor(cString::To8Char(sIllumColor).c_str(), cColor(1,1)) : cColor(1,1);
+	const float fIllumBrightness = bIllumBrightness ? cMath::Max(cString::ToFloat(cString::To8Char(sIllumBrightness).c_str(), 1.0f), 0.0f) : 1.0f;
+	pMeshEntity->SetIllumColor(cColor(illumColor.r, illumColor.g, illumColor.b, fIllumBrightness));
+	// Brightness is display-only; GI uses the tint at full strength (as in game).
+	pMeshEntity->SetRenderFlagBit(eRenderableFlag_GiIgnoreIllumBrightness, true);
 }
 
 void cEntityWrapperEntity::OnSetActive(bool abX)
@@ -505,6 +533,7 @@ void cEntityWrapperEntity::SetFilename(const tString& asX)
 	SetFileIndex(lFileIndex);
 
     CreateEngineEntity();
+	ApplyMeshTints();
 
 	// Re-point the live-reload watches at the new file (+ its dependency chain).
 	// (UpdatePrefabRef above already re-pointed the prefab modification
