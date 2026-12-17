@@ -1,3 +1,4 @@
+#include "LuxGameplayQueryQueue.h"
 /*
  * Copyright © 2009-2020 Frictional Games
  * 
@@ -101,6 +102,10 @@ cLuxMap::cLuxMap(const tString& asName)
 
 cLuxMap::~cLuxMap()
 {
+	hpl3script::ClearGameplayPhysicsQueries(this);
+	msetPausedTimers.clear();
+	mmapTimerIntervals.clear();
+	mpCurrentTimer = NULL;
 	STLDeleteAll(mlstTimers);
 	
 	STLDeleteAll(mlstLampLightConnections);
@@ -447,6 +452,7 @@ void cLuxMap::Update(float afTimeStep)
 	UpdateLampLightConnections(afTimeStep);
 
 	RunUpdateCallback(afTimeStep);
+	hpl3script::DeliverGameplayPhysicsQueries(this);
 }
 
 //-----------------------------------------------------------------------
@@ -736,6 +742,10 @@ void cLuxMap::CreateEntity(const tString& asName, const tString& asFile, const c
 
 void cLuxMap::DestroyAllEntities()
 {
+	hpl3script::ClearGameplayPhysicsQueries(this);
+	msetPausedTimers.clear();
+	mmapTimerIntervals.clear();
+	mpCurrentTimer = NULL;
 	STLDeleteAll(mlstTimers);
 
 	STLDeleteAll(mlstLampLightConnections);//Since these depend on entities, destroy...
@@ -1250,6 +1260,7 @@ void cLuxMap::AddTimer(const tString& asName, float afTime, const tString& asFun
 	pTimer->msFunction = asFunction;
 	pTimer->mbDestroyMe = false;
 
+	mmapTimerIntervals[pTimer] = pTimer->mfCount;
 	mlstTimers.push_back(pTimer);
 }
 
@@ -1270,7 +1281,9 @@ void cLuxMap::RemoveTimer(const tString& asName)
 			else
 			{
 				it = mlstTimers.erase(it);
-				hplDelete(pTimer);
+				msetPausedTimers.erase(pTimer);
+			mmapTimerIntervals.erase(pTimer);
+			hplDelete(pTimer);
 				
 			}
 			
@@ -1531,6 +1544,8 @@ void cLuxMap::UpdateToBeDesotroyedEntities(bool abUseCallbacks)
 
 void cLuxMap::UpdateTimers(float afTimeStep)
 {
+	// A callback must not recursively walk or delete the active timer list.
+	if(mbUpdatingTimers) return;
 	mbUpdatingTimers = true;
 
 	//////////////////////
@@ -1538,7 +1553,9 @@ void cLuxMap::UpdateTimers(float afTimeStep)
 	for(tLuxEventTimerListIt it= mlstTimers.begin(); it != mlstTimers.end(); ++it)
 	{
 		cLuxEventTimer *pTimer = *it;
-		pTimer->mfCount -= afTimeStep;
+		// Saved legacy timers have no sidecar interval until their first update.
+		mmapTimerIntervals.emplace(pTimer, pTimer->mfCount);
+		if(msetPausedTimers.count(pTimer)==0) pTimer->mfCount -= afTimeStep;
 	}
 
 	//////////////////////
@@ -1547,10 +1564,19 @@ void cLuxMap::UpdateTimers(float afTimeStep)
 	{
 		cLuxEventTimer *pTimer = *it;
 
-		if(pTimer->mfCount <=0 && pTimer->mbDestroyMe==false)
+		if(pTimer->mfCount <=0 && pTimer->mbDestroyMe==false && msetPausedTimers.count(pTimer)==0)
 		{
+			mpCurrentTimer = pTimer;
 			RunTimer(pTimer->msFunction, pTimer->msName);
+			mpCurrentTimer = NULL;
+			if(pTimer->mfCount > 0 && !pTimer->mbDestroyMe)
+			{
+				++it;
+				continue;
+			}
 			it = mlstTimers.erase(it);
+			msetPausedTimers.erase(pTimer);
+			mmapTimerIntervals.erase(pTimer);
 			hplDelete(pTimer);
 			
 		}
@@ -1566,6 +1592,8 @@ void cLuxMap::UpdateTimers(float afTimeStep)
 		if(pTimer->mbDestroyMe)
 		{
 			it = mlstTimers.erase(it);
+			msetPausedTimers.erase(pTimer);
+			mmapTimerIntervals.erase(pTimer);
 			hplDelete(pTimer);
 			
 		}
@@ -1640,3 +1668,24 @@ void cLuxMap::UpdateCheckCommentaryIconActive(float afTimeStep)
 
 
 
+
+void cLuxMap::SetTimerPaused(const tString& asName, bool abPaused)
+{
+	for(cLuxEventTimer* timer : mlstTimers)
+		if(timer->msName == asName) {
+			if(abPaused) msetPausedTimers.insert(timer);
+			else msetPausedTimers.erase(timer);
+		}
+}
+
+void cLuxMap::RestartCurrentTimer(float afNewTime)
+{
+ if(!mpCurrentTimer) return;
+ if(afNewTime < 0)
+ {
+  auto it = mmapTimerIntervals.find(mpCurrentTimer);
+  if(it == mmapTimerIntervals.end()) return;
+  afNewTime = it->second;
+ }
+ mpCurrentTimer->mfCount = afNewTime;
+}

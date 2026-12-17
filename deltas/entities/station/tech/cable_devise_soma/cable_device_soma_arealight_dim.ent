@@ -1,0 +1,42 @@
+<Entity>
+    <ModelData>
+        <Entities>
+            <AreaLight ID="100" Name="AreaLight_1" GUID="1f30b29e4369bca8" WorldPos="-0.0403862 0.0246801 -0.245916" Rotation="0 1.5708 1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="0.2" Radius="6" SourceRadius="0.5" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.71875 1 0.993408 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.4" SourceHeight="0.33" BarnDoorAngle="0.39783" BarnDoorLength="0.1" SourceTexture=""/>
+        </Entities>
+        <Mesh Filename="entities/station/tech/cable_devise_soma/cable_device_soma.DAE">
+            <SubMesh ID="0" Name="cable_device_soma" GUID="8f8165a63a2bfca1" WorldPos="0 0 0" Rotation="0 0 0" Scale="1 1 1" SubMeshID="0" Tag="" Active="true" Material=""/>
+        </Mesh>
+        <Bones/>
+        <Shapes>
+            <BodyShape ID="1" Name="Shape_1" GUID="34ccb30fbef5c6af" WorldPos="-0.0240002 -0.0289993 -0.00699806" Rotation="-2.98023e-08 -8.9407e-08 2.98023e-08" Scale="0.52 0.62 0.4" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0 0" RelativeRotation="0 -0 0" RelativeScale="0.52 0.62 0.4"/>
+        </Shapes>
+        <Bodies>
+            <Body ID="2" Name="tech_cable_devise_soma_prop_rigid" GUID="bfc445e3cac53fa0" WorldPos="-0.0240002 -0.0289993 -0.00699806" Rotation="-2.98023e-08 -8.9407e-08 2.98023e-08" Scale="1 1 1" Tag="" Active="true" Material="Default" Mass="0" AngularDamping="0.1" LinearDamping="0.1" MaxAngularSpeed="20" MaxLinearSpeed="20" BuoyancyDensityMul="1" BlocksSound="false" ContinuousCollision="true" CanAttachCharacter="false" PushedByCharacterGravity="false" CollideCharacter="true" CollideNonCharacter="true" Volatile="false" UseSurfaceEffects="true" HasGravity="true">
+                <Shape ID="1"/>
+            </Body>
+        </Bodies>
+        <Joints/>
+        <Animations/>
+    </ModelData>
+    <UserDefinedVariables EntityType="Prop_Rigid">
+        <Var Name="Health" Value="100"/>
+        <Var Name="Toughness" Value="0"/>
+        <Var Name="MaxInteractDistance" Value="0"/>
+        <Var Name="MainPhysicsBody" Value=""/>
+        <Var Name="ShowMesh" Value="true"/>
+        <Var Name="DissolveOnDestruction" Value="false"/>
+        <Var Name="DissolveTime" Value="1.0"/>
+        <Var Name="EffectsOnSound" Value=""/>
+        <Var Name="EffectsOffSound" Value=""/>
+        <Var Name="EffectsOnTime" Value="1"/>
+        <Var Name="EffectsOffTime" Value="1"/>
+        <Var Name="EffectsOffLightColor" Value="0 0 0 0"/>
+        <Var Name="EffectsOffLightRadius" Value="-1"/>
+        <Var Name="ShowHints" Value="true"/>
+        <Var Name="StaticMoveCheckCollision" Value="false"/>
+        <Var Name="StaticMoveStartSound" Value=""/>
+        <Var Name="StaticMoveStopSound" Value=""/>
+        <Var Name="StaticMoveLoopSound" Value=""/>
+        <Var Name="RandomizeAnimationStart" Value="true"/>
+    </UserDefinedVariables>
+</Entity>

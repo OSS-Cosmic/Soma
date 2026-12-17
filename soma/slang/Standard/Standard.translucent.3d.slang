@@ -2,6 +2,7 @@
 #include "Constants.h"
 import PerFrame.resource;
 import SceneTypes;
+#include "../ForceField.slang"
 import MaterialRaster;
 import StandardLighting;
 import Fog;
@@ -48,6 +49,7 @@ float3 safeN(float3 x, float3 fallback)
 V vsMain(I x, uint drawInst:SV_InstanceID, uint baseInst:SV_StartInstanceLocation)
 {
     uint id=drawInst+baseInst; UniformObject o=BINDLESS_SCENE_OBJECTS(id);
+    x.p += forceFieldOffset(o,mul(o.modelMat,float4(x.p,1)).xyz);
     float3 pW=mul(o.modelMat,float4(x.p,1)).xyz;
     float3x3 modelLinear=(float3x3)o.modelMat;
     float3x3 normalW=transpose((float3x3)o.invModelMat);

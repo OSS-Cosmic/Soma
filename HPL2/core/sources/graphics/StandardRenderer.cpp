@@ -1680,6 +1680,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       continue;
     ObjectSubmitDesc object =
         BuildStandardObjectDesc(o, mat, apFrustum, materialId);
+    apWorld->FillForceFieldData(object,mat,o->GetBoundingVolume());
     const hash_t cookie =
         hash_u32(hash_u64(HASH_INITIAL_VALUE, o->GetUniqueCookie()), paneSalt);
     uint32_t slot = mpGraphics->globalset->submitObject(
@@ -2385,6 +2386,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         object.materialId = materialId;
         object.dissolveAmount = o->GetCoverageAmount();
         object.renderFlags = o->GetRenderFlags();
+        apWorld->FillForceFieldData(object,mat,o->GetBoundingVolume());
         const hash_t cookie = hash_u32(
             hash_u64(HASH_INITIAL_VALUE, o->GetUniqueCookie()), paneSalt);
         const uint32_t slot = mpGraphics->globalset->submitObject(

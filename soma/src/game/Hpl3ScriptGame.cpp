@@ -669,6 +669,7 @@ void RegisterMathFunctions(asIScriptEngine *engine) {
 
 void RegisterGameFunctions(asIScriptEngine *engine) {
   RegisterImGuiFunctions(engine);
+  RegisterScreenTextFunctions(engine);
   RegFunc("const cVector2f& cLux_GetHudVirtualSize()", &Gen<&HudVirtualSize>);
   RegFunc("const cVector2f& cLux_GetHudVirtualCenterSize()", &Gen<&HudVirtualCenterSize>);
   RegFunc("const cVector2f& cLux_GetHudVirtualOffset()", &Gen<&HudVirtualOffset>);
@@ -852,6 +853,10 @@ void RegisterGameFunctions(asIScriptEngine *engine) {
     RegMethod(type, "eLuxEntityType GetEntityType()", &GenObj<&EntityGetType>);
     RegMethod(type, "cLuxMap@ GetMap()", &GenObj<&EntityGetMap>);
   }
+  RegisterGameplayPhysicsFunctions(engine);
+  RegisterComponentFunctions(engine);
+  RegisterTimers();
+  RegisterForceFieldFunctions(engine);
   RegisterEntityFunctions(engine);
   RegisterPostEffectFunctions(engine);
   RegisterSoundFunctions(engine);

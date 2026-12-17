@@ -30,13 +30,19 @@ Legacy .map/.ent apply reconstructs XML. --backup preserves originals as
 The format expresses object attributes, user variables, object additions and
 removals, plus map fog/skybox attributes. Terrain, detail mesh batches, exposure
 areas, other global settings and arbitrary nested XML edits are not represented.
-New files are reported, not copied into the delta tree. Added objects can include
-asset-derived values; review generated patches before redistribution.
+Files that exist only in the modified folder (a new .ent prefab, say) are copied
+into the delta tree beside the patches, unless --no-new-files is given; deploy.sh
+ships every non-delta file of an overlay as-is. Files the modified folder lists in
+its .redux_overlay_manifest were placed there by deploy.sh and are not copied.
+diff also writes generation-report.json into the delta tree. Added objects can
+include asset-derived values; review generated patches before redistribution.
 
 """
 
 import argparse
+import filecmp
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -873,9 +879,105 @@ def source_path_for(delta_relative_path):
 # Commands
 # --------------------------------------------------------------------------
 
+REPORT_NAME = "generation-report.json"
+
+# deploy.sh lists every file it copied from an overlay here; such files are not
+# authored in the modified folder and must not be copied into another overlay.
+OVERLAY_MANIFEST_NAME = ".redux_overlay_manifest"
+
+# Editor and tool backups that sit beside a map's tracks but are not part of it.
+TRACK_BACKUP_SUFFIXES = (BACKUP_SUFFIX, ".redux_bak", ".edited", ".redux_editor")
+
+# Extensions of the resource files an .ent can point at.
+RESOURCE_EXTENSIONS = (".dae", ".msh", ".mat", ".dds", ".png", ".tga", ".jpg",
+                       ".ent", ".ps", ".snt", ".ogg", ".anim", ".fnt", ".lang")
+
+
+def count_delta_ops(root):
+    """{'added', 'modified', 'removed'} for a delta root, counting each object
+    an <Add> carries -- the same tally `show` prints."""
+    counts = {"added": 0, "modified": 0, "removed": 0}
+    for op in root:
+        if op.tag == "Add":
+            counts["added"] += len(op)
+        elif op.tag == "Modify":
+            counts["modified"] += 1
+        elif op.tag == "Remove":
+            counts["removed"] += 1
+    return counts
+
+
+def read_overlay_manifest(modified_dir):
+    path = os.path.join(modified_dir, OVERLAY_MANIFEST_NAME)
+    if not os.path.isfile(path):
+        return set()
+    with open(path, encoding="utf-8") as f:
+        return {os.path.normpath(line.strip()) for line in f if line.strip()}
+
+
+def read_previous_report(out_dir):
+    try:
+        with open(os.path.join(out_dir, REPORT_NAME), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def new_file_assets(relative, modified_dir):
+    """The files that make up a new file: itself, plus a new .hpm map's tracks."""
+    assets = [relative]
+    if relative.lower().endswith(".hpm"):
+        source = Path(modified_dir) / relative
+        for track in sorted(source.parent.glob(source.name + "_*")):
+            if track.is_file() and not track.name.endswith(TRACK_BACKUP_SUFFIXES):
+                assets.append(os.path.relpath(str(track), modified_dir))
+    return assets
+
+
+def copy_if_changed(source, destination):
+    """Copy source to destination unless an identical file is already there.
+    Returns True when a write happened."""
+    if os.path.isfile(destination) and filecmp.cmp(source, destination, shallow=False):
+        return False
+    os.makedirs(os.path.dirname(destination) or ".", exist_ok=True)
+    shutil.copy2(source, destination)
+    return True
+
+
+def resource_names(*roots):
+    """Lower-case file names under the given roots. The engine resolves resources
+    by file name alone (shipped .ent files still carry the authors' absolute
+    source paths), so a name match is what makes a reference loadable."""
+    names = set()
+    for root_dir in roots:
+        for _, _, filenames in os.walk(root_dir):
+            names.update(name.lower() for name in filenames)
+    return names
+
+
+def unresolved_resources(ent_path, known_names):
+    """Resource files an .ent references whose names no searched root provides."""
+    try:
+        root = parse_xml(ent_path).getroot()
+    except Exception:  # a malformed file is reported elsewhere
+        return []
+    missing = set()
+    for element in root.iter():
+        for key, value in element.attrib.items():
+            if not value or not (key == "File" or key.endswith(("Filename", "File", "Material"))):
+                continue
+            if not value.lower().endswith(RESOURCE_EXTENSIONS):
+                continue
+            name = value.replace("\\", "/").rsplit("/", 1)[-1].lower()
+            if name not in known_names:
+                missing.add(value)
+    return sorted(missing)
+
+
 def command_diff(args):
     written, skipped, unchanged = [], [], 0
     only_modified, only_base = [], []
+    report_patches = []
 
     # Walk both roots and work from the union of what they hold, so a file added
     # or deleted on one side is reported rather than silently passed over.
@@ -922,23 +1024,86 @@ def command_diff(args):
             continue
 
         write_xml(root, out_path)
-        written.append((os.path.relpath(out_path, args.out), ops))
+        patch_relative = os.path.relpath(out_path, args.out)
+        written.append((patch_relative, ops))
+        report_patches.append(dict(patch=patch_relative.replace(os.sep, "/"),
+                                   target=relative.replace(os.sep, "/"),
+                                   **count_delta_ops(root)))
 
     for relative, ops in written:
         print("  %-60s %d op(s)" % (relative, ops))
     for relative, reason in skipped:
         warn("skipped %s: %s" % (relative, reason))
 
-    # A delta patches a file that already exists, so neither of these can be
-    # expressed as one -- they are reported for the author to act on.
+    # A delta patches a file that already exists, so a file the base game lacks
+    # cannot be expressed as one: it is copied into the delta tree as-is instead,
+    # unless deploy.sh placed it from an overlay that already ships it.
+    overlay_manifest = read_overlay_manifest(args.modified_dir)
+    previous = read_previous_report(args.out)
+    copied, overlay_skipped, not_copied = [], [], []
     for relative in only_modified:
-        print("  NEW      %-59s not in the base game; ship the file itself" % relative)
+        if os.path.normpath(relative) in overlay_manifest:
+            overlay_skipped.append(relative)
+            print("  OVERLAY  %-59s already shipped by an overlay; not copied" % relative)
+            continue
+        if args.no_new_files:
+            not_copied.append(relative)
+            print("  NEW      %-59s not in the base game; ship the file itself" % relative)
+            continue
+        for asset in new_file_assets(relative, args.modified_dir):
+            changed = copy_if_changed(os.path.join(args.modified_dir, asset),
+                                      os.path.join(args.out, asset))
+            copied.append(asset)
+            print("  NEW      %-59s %s" % (asset, "copied" if changed else "copied (unchanged)"))
+
+    copied_ents = [a for a in copied if a.lower().endswith(".ent")]
+    known_names = resource_names(args.base_dir, args.out) if copied_ents else set()
+    for asset in copied_ents:
+        for resource in unresolved_resources(os.path.join(args.out, asset), known_names):
+            warn("%s references '%s', which neither the base game nor the delta "
+                 "tree provides" % (asset, resource))
+
+    # New files an earlier run copied that are no longer new (or no longer exist)
+    # are stale. Only files that report listed are touched, so hand-placed
+    # files in the delta tree are never deleted.
+    copied_set = {os.path.normpath(a) for a in copied}
+    for stale in previous.get("new_files", []):
+        if os.path.normpath(stale) in copied_set:
+            continue
+        stale_path = os.path.join(args.out, stale)
+        if not os.path.isfile(stale_path):
+            continue
+        if args.prune:
+            os.remove(stale_path)
+            print("  removed stale %s" % stale)
+        else:
+            warn("%s was copied as a new file by an earlier run but is no longer one "
+                 "(pass --prune to delete it)" % stale)
+
     for relative in only_base:
         print("  MISSING  %-59s in the base game but absent here" % relative)
 
-    print("%d delta(s) written to '%s', %d unchanged, %d new, %d missing, %d skipped"
-          % (len(written), args.out, unchanged,
-             len(only_modified), len(only_base), len(skipped)))
+    def slash(paths):
+        return sorted(p.replace(os.sep, "/") for p in paths)
+
+    report = {
+        "base": args.base_dir,
+        "modified": args.modified_dir,
+        "patches": sorted(report_patches, key=lambda p: p["patch"]),
+        "new_files": slash(copied),
+        "new_files_not_included": slash(not_copied),
+        "overlay_files_skipped": slash(overlay_skipped),
+        "missing_from_modified": slash(only_base),
+        "unchanged_malformed_files": slash(relative for relative, _ in skipped),
+    }
+    os.makedirs(args.out, exist_ok=True)
+    with open(os.path.join(args.out, REPORT_NAME), "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=2)
+        f.write("\n")
+
+    print("%d delta(s) written to '%s', %d unchanged, %d new (%d copied), %d missing, %d skipped"
+          % (len(written), args.out, unchanged, len(only_modified), len(copied),
+             len(only_base), len(skipped)))
     return 1 if skipped else 0
 
 
@@ -1054,22 +1219,21 @@ def command_show(args):
               % (path, root.tag, root.get("Version", "1"), root.get("Target", ""),
                  root.get("Name", ""), root.get("Priority", "0")))
 
-        counts = {}
+        other = {}
         for op in root:
             if op.tag == "Add":
                 for new in op:
                     print("    Add     %-14s %s" % (op.get("Category", "?"), new.get("Name", "?")))
-                    counts["Add"] = counts.get("Add", 0) + 1
-                continue
-
-            if op.tag in ("Remove", "Modify"):
+            elif op.tag in ("Remove", "Modify"):
                 print("    %-7s %-14s ID %-8s %s"
                       % (op.tag, op.get("Category", "?"), op.get("ID", "?"), op.get("Name", "")))
             else:
                 print("    %s" % op.tag)
-            counts[op.tag] = counts.get(op.tag, 0) + 1
+                other[op.tag] = other.get(op.tag, 0) + 1
 
-        print("    --- " + ", ".join("%d x %s" % (n, t) for t, n in sorted(counts.items())))
+        tally = count_delta_ops(root)
+        counts = {"Add": tally["added"], "Modify": tally["modified"], "Remove": tally["removed"], **other}
+        print("    --- " + ", ".join("%d x %s" % (n, t) for t, n in sorted(counts.items()) if n))
 
     return 0
 
@@ -1094,7 +1258,11 @@ def main(argv):
                    help="omit the Name attributes copied from the base file onto "
                         "Remove/Modify (they exist to detect a changed base)")
     p.add_argument("--prune", action="store_true",
-                   help="delete delta files that no longer describe a change")
+                   help="delete delta files that no longer describe a change, and "
+                        "new files an earlier run copied that are no longer new")
+    p.add_argument("--no-new-files", action="store_true",
+                   help="only report files the base game lacks instead of copying "
+                        "them into the delta tree")
     p.set_defaults(func=command_diff)
 
     p = sub.add_parser("apply", help="patch the files a delta tree covers")

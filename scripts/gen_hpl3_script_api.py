@@ -36,6 +36,7 @@ def struct_member_init(struct, ctype, name):
 # Script value types backed by HPL2 engine classes with the same member layout
 # (HPL2/core/include/gui/ImGuiTypes.h); their S_ name aliases the engine class.
 ENGINE_VALUE_HEADER = os.path.join(ROOT, "HPL2", "core", "include", "gui", "ImGuiTypes.h")
+ENGINE_EASING_HEADER = os.path.join(ROOT, "HPL2", "core", "include", "math", "Easing.h")
 
 # Script structs that are HPL2 engine classes with methods (public data first, so
 # the script properties keep their offsets). Their methods auto-bind like the
@@ -55,8 +56,10 @@ def engine_value_types():
 def engine_enum_types():
     """Script enums whose hpl:: C++ enum has the same name and values."""
     found = {"eFontAlign", "eGuiMaterial"}
-    if os.path.exists(ENGINE_VALUE_HEADER):
-        found |= set(re.findall(r"\benum\s+(e\w+)", open(ENGINE_VALUE_HEADER).read()))
+    # eEasing moved from ImGuiTypes.h to math/Easing.h; scan both.
+    for header in (ENGINE_VALUE_HEADER, ENGINE_EASING_HEADER):
+        if os.path.exists(header):
+            found |= set(re.findall(r"\benum\s+(e\w+)", open(header).read()))
     return found
 
 

@@ -323,6 +323,7 @@ bool cStandardTranslucentPass::Draw(
     objectData.dissolveAmount = object->GetCoverageAmount();
     objectData.illuminationAmount = object->GetIlluminationAmount();
     objectData.renderFlags = object->GetRenderFlags();
+    world->FillForceFieldData(objectData,material,object->GetBoundingVolume());
     const hash_t cookie = hash_u32(
         hash_u64(HASH_INITIAL_VALUE, object->GetUniqueCookie()), paneSalt);
     const uint32_t slot = mpGraphics->globalset->submitObject(

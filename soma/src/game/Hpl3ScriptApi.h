@@ -88,7 +88,12 @@ extern const size_t kArrayMethodCount;
 void RegisterMathFunctions(asIScriptEngine *engine);
 void RegisterGameFunctions(asIScriptEngine *engine); // cLux_, cScript_, Entity_, map (Hpl3ScriptGame.cpp)
 void RegisterImGuiFunctions(asIScriptEngine *engine);
+void RegisterScreenTextFunctions(asIScriptEngine *engine); // cLux_ParseString*, cLux_DrawHint/ScreenText (Hpl3ScriptScreenText.cpp)
 void RegisterPostEffectFunctions(asIScriptEngine *engine); // post effects + tone mapping (Hpl3ScriptPostEffect.cpp)
+void RegisterComponentFunctions(asIScriptEngine *engine);
+void RegisterTimers();
+void RegisterGameplayPhysicsFunctions(asIScriptEngine *engine);
+void RegisterForceFieldFunctions(asIScriptEngine *engine);
 void RegisterEntityFunctions(asIScriptEngine *engine); // entity base-object methods (Hpl3ScriptEntity.cpp)
 void RegisterSoundFunctions(asIScriptEngine *engine); // cSound_ globals + cSoundEntry (Hpl3ScriptSound.cpp)
 void RegisterVoiceFunctions(asIScriptEngine *engine); // voice + dialog handlers (Hpl3ScriptVoice.cpp)

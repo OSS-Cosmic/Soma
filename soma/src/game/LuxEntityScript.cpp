@@ -38,6 +38,7 @@ cLuxEntityScript::~cLuxEntityScript()
 
 bool cLuxEntityScript::Load(const tString& asFile, const tString& asClass, const tString& asBaseType)
 {
+	mpQueryLifetime = std::make_shared<int>(0);
 	if(mObject.Load(mpEntity->GetName(), asFile, asClass, asBaseType, mpEntity, true)==false)
 		return false;
 

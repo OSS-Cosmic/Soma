@@ -495,7 +495,7 @@ namespace hpl {
 		
 		////////////////////////////
 		//Create some gravity
-		if (pRigidBody->mbGravity)
+		if (pRigidBody->mbGravity && !(pRigidBody->GetNoGravityWhenUnderwater() && pRigidBody->GetIsUnderwater()))
 		{
 			cVector3f vGravity = pRigidBody->mpWorld->GetGravity();
 

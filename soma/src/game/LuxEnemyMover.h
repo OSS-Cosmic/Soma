@@ -47,7 +47,6 @@ class cLuxEnemyMover
 {
 friend class cLuxEnemyMover_SaveData;
 friend class iLuxEnemy;
-friend class cLuxEnemy_ManPig;
 public:	
 	cLuxEnemyMover(iLuxEnemy *apEnemy, iCharacterBody *apCharBody);
 	virtual ~cLuxEnemyMover();

@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <cmath>
 
 namespace {
 	std::map<int, cLuxUserModule*> gmapModulesById;
@@ -51,8 +52,8 @@ asIScriptObject* cLuxUserModule::GetScriptInstance()
 //-----------------------------------------------------------------------
 
 void cLuxUserModule::OnStart()								{ mScriptObject.CallVoid("void OnStart()"); }
-void cLuxUserModule::Reset()								{ mScriptObject.CallVoid("void Reset()"); }
-void cLuxUserModule::Update(float afTimeStep)				{ mScriptObject.CallFloat("void Update(float)", afTimeStep); }
+void cLuxUserModule::Reset()								{ TimerClearAll(); mScriptObject.CallVoid("void Reset()"); }
+void cLuxUserModule::Update(float afTimeStep)				{ UpdateTimers(afTimeStep); mScriptObject.CallFloat("void Update(float)", afTimeStep); }
 void cLuxUserModule::PostUpdate(float afTimeStep)			{ mScriptObject.CallFloat("void PostUpdate(float)", afTimeStep); }
 // HPL3 VariableUpdate runs once per rendered frame, before the module draws.
 void cLuxUserModule::OnDraw(float afFrameTime)
@@ -146,3 +147,108 @@ void cLuxUserModule::CreateModulesFromFile(const tString& asFile)
 
 	pResources->DestroyXmlDocument(pRoot);
 }
+
+void cLuxUserModule::TimerAdd(const tString& asId, bool abNumeric, uint64_t alId, float afTime, const tString& asFunc, bool abCreateIfExist, bool abRepeat)
+{
+	std::map<tString, cTimer>::iterator it = m_mapTimers.find(asId);
+	if(it != m_mapTimers.end() && abCreateIfExist==false) return;
+	cTimer& timer = m_mapTimers[asId];
+	timer.mfTime = afTime;
+	timer.mfLength = afTime;
+	timer.msId = asId;
+	timer.msFunc = asFunc;
+	timer.mbRepeat = abRepeat;
+	timer.mbPaused = false;
+	timer.mbNumeric = abNumeric;
+	timer.mlId = alId;
+}
+
+void cLuxUserModule::TimerRemove(const tString& asId)	{ m_mapTimers.erase(asId); }
+bool cLuxUserModule::TimerExists(const tString& asId)
+{
+	std::map<tString, cTimer>::iterator it = m_mapTimers.find(asId);
+	if(it == m_mapTimers.end()) return false;
+	// Plain timers are kept after they expire (for TimeHasPassed / GetValue),
+	// but scripts see them as gone, as in retail.
+	return it->second.mbPaused || it->second.mfTime > 0;
+}
+
+float cLuxUserModule::TimerGetTimeLeft(const tString& asId)
+{
+	std::map<tString, cTimer>::iterator it = m_mapTimers.find(asId);
+	return it != m_mapTimers.end() ? cMath::Max(it->second.mfTime, 0.0f) : 0.0f;
+}
+
+void cLuxUserModule::TimerSetPaused(const tString& asId, bool abX)
+{
+	std::map<tString, cTimer>::iterator it = m_mapTimers.find(asId);
+	if(it != m_mapTimers.end()) it->second.mbPaused = abX;
+}
+
+bool cLuxUserModule::TimerTimeHasPassed(const tString& asId, bool abNumeric, uint64_t alId, float afLength)
+{
+	std::map<tString, cTimer>::iterator it = m_mapTimers.find(asId);
+	if(it != m_mapTimers.end() && it->second.mfTime > 0) return false;
+	TimerAdd(asId, abNumeric, alId, afLength, "", true, false);
+	return true;
+}
+
+float cLuxUserModule::TimerGetValue(const tString& asId, float afMin, float afMax, hpl::eEasing aEasing, bool abAbsValue)
+{
+ auto it = m_mapTimers.find(asId);
+ float remaining = it == m_mapTimers.end() ? 0.0f : it->second.mfTime / cMath::Max(it->second.mfLength, 0.00001f);
+ float value = cMath::Easing(aEasing, 1.0f - remaining, afMin, afMax);
+ return abAbsValue ? std::fabs(value) : value;
+}
+
+void cLuxUserModule::UpdateTimers(float afTimeStep)
+{
+	if(m_mapTimers.empty()) return;
+
+	std::vector<cTimer> vFired;
+	for(std::map<tString, cTimer>::iterator it = m_mapTimers.begin(); it != m_mapTimers.end(); )
+	{
+		cTimer& timer = it->second;
+		if(timer.mbPaused || timer.mfTime <= 0){ ++it; continue; }
+		timer.mfTime -= afTimeStep;
+		if(timer.mfTime > 0){ ++it; continue; }
+
+		if(timer.msFunc != "") vFired.push_back(timer);
+		if(timer.mbRepeat)
+		{
+			// Keep the phase after a long frame without dispatching a burst.
+			const float period = cMath::Max(timer.mfLength, 0.001f);
+			timer.mfTime = period - std::fmod(-timer.mfTime, period);
+			++it;
+		}
+		else if(timer.msFunc != "")
+		{
+			// Callback timers end; plain ones stay (expired) for TimeHasPassed / GetValue.
+			m_mapTimers.erase(it++);
+		}
+		else ++it;
+	}
+
+	// Callbacks after the walk: they may add or remove timers.
+	for(size_t i=0; i<vFired.size(); ++i)
+	{
+		const cTimer& timer = vFired[i];
+		if(timer.mbNumeric)
+		{
+			cLuxScriptObject::cArg vArg[1] = { cLuxScriptObject::cArg::Q(timer.mlId) };
+			tString sDecl = "void " + timer.msFunc + "(uint64)";
+			mScriptObject.CallArgs(sDecl.c_str(), vArg, 1);
+		}
+		else
+		{
+			tString sId = timer.msId; // string timers: callback gets the timer id
+			tString sDecl = "void " + timer.msFunc + "(const tString&in)";
+			cLuxScriptObject::cArg vArg[1] = { cLuxScriptObject::cArg::O(&sId) };
+			mScriptObject.CallArgs(sDecl.c_str(), vArg, 1);
+		}
+	}
+}
+
+
+tString cLuxUserModule::NumericTimerId(uint64_t alId)
+{ return "#" + std::to_string(alId); }

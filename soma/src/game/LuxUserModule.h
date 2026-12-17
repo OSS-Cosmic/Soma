@@ -58,7 +58,33 @@ public:
 	 */
 	static void CreateModulesFromFile(const tString& asFile);
 
+	void TimerAdd(const tString& asId, bool abNumeric, uint64_t alId, float afTime, const tString& asFunc, bool abCreateIfExist, bool abRepeat);
+	void TimerRemove(const tString& asId);
+	bool TimerExists(const tString& asId);
+	float TimerGetTimeLeft(const tString& asId);
+	void TimerSetPaused(const tString& asId, bool abX);
+	bool TimerTimeHasPassed(const tString& asId, bool abNumeric, uint64_t alId, float afLength);
+	float TimerGetValue(const tString& asId, float afMin, float afMax, hpl::eEasing aEasing=hpl::eEasing_Linear, bool abAbsValue=false);
+	void TimerClearAll() { m_mapTimers.clear(); }
+
+	static tString NumericTimerId(uint64_t alId);
+
 private:
+	void UpdateTimers(float afTimeStep);
+	struct cTimer
+	{
+		float mfTime;
+		float mfLength;
+		tString msId;
+		tString msFunc;
+		bool mbRepeat;
+		bool mbPaused;
+		bool mbNumeric;
+		uint64_t mlId;
+	};
+
+	std::map<tString, cTimer> m_mapTimers;
+
 	int mlId;
 	cLuxScriptObject mScriptObject;
 };

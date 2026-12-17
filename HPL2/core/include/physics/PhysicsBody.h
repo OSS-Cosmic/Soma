@@ -21,6 +21,7 @@
 #define HPL_PHYSICS_BODY_H
 
 #include "scene/Entity3D.h"
+#include <memory>
 #include "graphics/GraphicsTypes.h"
 #include "physics/PhysicsTypes.h"
 
@@ -73,6 +74,7 @@ namespace hpl {
 	class iPhysicsBody : public iEntity3D
 	{
 	public:
+		std::weak_ptr<void> GetQueryLifetimeToken() const { return mpQueryLifetime; }
 		iPhysicsBody(const tString &asName, iPhysicsWorld *apWorld,iCollideShape *apShape);
 		virtual ~iPhysicsBody();
 
@@ -129,6 +131,15 @@ namespace hpl {
 		virtual int GetAutoDisableNumSteps() const=0;
 		virtual void SetContinuousCollision(bool abOn)=0;
 		virtual bool GetContinuousCollision()=0;
+
+		void SetNoGravityWhenUnderwater(bool abX) { mbNoGravityWhenUnderwater = abX; }
+		bool GetNoGravityWhenUnderwater() { return mbNoGravityWhenUnderwater; }
+		void SetIsUnderwater(bool abX) { mbIsUnderwater = abX; }
+		bool GetIsUnderwater() { return mbIsUnderwater; }
+		void SetMassMulApplied(float afMul) { mfMassMulApplied = afMul; }
+		float GetMassMulApplied() { return mfMassMulApplied; }
+		void SetMassCenter(const cVector3f& avCentre) { SetMassCentre(avCentre); }
+		cVector3f GetMassCenter() const { return GetMassCentre(); }
 
 		virtual void SetGravity(bool abEnabled)=0;
 		virtual bool GetGravity() const=0;
@@ -266,6 +277,10 @@ namespace hpl {
 
 		virtual void DeleteLowLevel()=0;
 	protected:
+		std::shared_ptr<void> mpQueryLifetime = std::make_shared<int>(0);
+		bool mbNoGravityWhenUnderwater = false;
+		bool mbIsUnderwater = false;
+		float mfMassMulApplied = 1.0f;
         iPhysicsWorld *mpWorld;
 		iCollideShape *mpShape;
 		iPhysicsMaterial *mpMaterial;

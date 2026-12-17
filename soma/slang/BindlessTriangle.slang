@@ -45,6 +45,7 @@ public struct BindlessTriangleVtx
 // fragment site). Falls back to zero / +Z normal / Gram-Schmidt tangent /
 // zero UV on missing streams, mirroring the GLSL behavior so the V-buffer
 // reconstructor stays branch-identical across the two paths.
+#include "ForceField.slang"
 public void fetchBindlessTriangle(uint instanceId, uint primId, out BindlessTriangleVtx vtx)
 {
     // Stream BDAs now live in the per-object UniformObject (folded in from the
@@ -77,6 +78,10 @@ public void fetchBindlessTriangle(uint instanceId, uint primId, out BindlessTria
         vtx.posL[1] = float3(0.0f);
         vtx.posL[2] = float3(0.0f);
     }
+
+    UniformObject forceObject = BINDLESS_SCENE_OBJECTS(instanceId);
+    for (uint fieldVertex=0;fieldVertex<3;++fieldVertex)
+        vtx.posL[fieldVertex] += forceFieldOffset(forceObject,mul(forceObject.modelMat,float4(vtx.posL[fieldVertex],1.0)).xyz);
 
     if (nrmAddr != 0ull)
     {

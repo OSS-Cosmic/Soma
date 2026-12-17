@@ -121,6 +121,9 @@ CreateBindlessSlotBuffer(RIDevice *device, uint64_t slotCount,
 // means identity. Material sites set uvMatrix to pMat->GetUvMatrix(); others
 // leave it identity. materialId comes from submitMaterial().
 struct ObjectSubmitDesc {
+  float4 forceFieldPositions[4] = {};
+  float4 forceFieldProperties[4] = {};
+  float4 forceFieldConfig = {};
   const cMatrixf *modelMatrix = nullptr;
   cMatrixf        uvMatrix    = cMatrixf::Identity;
   uint32_t        materialId  = 0;

@@ -187,13 +187,13 @@ namespace hpl {
 				cVector3f vDir = vMedianPoint - mpCharBody->GetPosition();
 				vDir.y =0; vDir.Normalize();
 			
-				apBody->AddForceAtPosition(vDir * mpCharBody->GetPushForce(), vMedianPoint);
+				apBody->AddForceAtPosition(vDir * mpCharBody->GetBodyPushForce(apBody->GetMass()), vMedianPoint);
 			}
 			else
 			{
 				cVector3f vDir = cMath::Vector3Normalize(vMedianPoint - mpCharBody->GetPosition());
 
-				apBody->AddForceAtPosition(vDir * mpCharBody->GetPushForce(), vMedianPoint);
+				apBody->AddForceAtPosition(vDir * mpCharBody->GetBodyPushForce(apBody->GetMass()), vMedianPoint);
 			}
 		}
 	}
@@ -382,6 +382,9 @@ namespace hpl {
 
 		mfMaxPushMass = 0;
 		mfPushForce = 0;
+		mfPushImpulse = 0;
+		mbMassScaledPush = true;
+		SetGroundAngleMin(cMath::ToRad(89.0f));
 		mbPushIn2D = true;
 
 		mfCharacterMaxPushMass =0;
@@ -1547,6 +1550,24 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	// Retail: SetGroundAngleMin 0x1165e30; push calculation 0xcd6a08.
+	void iCharacterBody::SetGroundAngleMin(float afX)
+	{
+		mfGroundAngleMinCos = static_cast<float>(cos(static_cast<double>(afX)));
+	}
+
+	float iCharacterBody::GetGroundAngleMin()
+	{
+		return static_cast<float>(acos(static_cast<double>(mfGroundAngleMinCos)));
+	}
+
+	float iCharacterBody::GetBodyPushForce(float afMass) const
+	{
+		if(!mbMassScaledPush) return mfPushForce;
+		float fForce = mfPushImpulse * afMass;
+		return mfPushForce < fForce ? mfPushForce : fForce;
+	}
+
 	void iCharacterBody::AlignPosAddAccordingToGroundNormal(cVector3f &avPosAdd)
 	{
 		//Do not do any alignment if body is not on ground or on its way up.
@@ -1862,7 +1883,7 @@ namespace hpl {
 				mvGravityAttachmentVelocity.y =0;
 				
 				//Check if the push back is mostly up and velocity points down, else decrement, ie signal that the player is not on ground.
-				if(mvVelocity.y && cMath::Vector3Normalize(vPushBack).y >= 0.001f)
+				if(mvVelocity.y && cMath::Vector3Normalize(vPushBack).y >= mfGroundAngleMinCos)
 				{
 					mlOnGroundCount = mlMaxOnGroundCount;
 				}

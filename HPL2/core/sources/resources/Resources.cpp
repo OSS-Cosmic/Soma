@@ -387,6 +387,11 @@ namespace hpl {
 		return pText ? *pText : asFallback;
 	}
 
+	bool cResources::HasTranslation(const tString& asCat, const tString& asName)
+	{
+		return mpLanguageFile && mpLanguageFile->FindTranslation(asCat, asName) != NULL;
+	}
+
 	//-----------------------------------------------------------------------
 
 	const tWString& cResources::Translate(const tString& asCat, const tString& asName)

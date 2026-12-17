@@ -240,7 +240,7 @@ void RegisterAll(asIScriptEngine *engine) {
   RegisterMathTypes(engine);
   for (size_t i = 0; i < kTypeCount; ++i) {
     const TypeDecl &t = kTypes[i];
-    if (t.kind == TypeKind::Ref) RegType(t.name, 0, asOBJ_REF | asOBJ_NOCOUNT);
+    if (t.kind == TypeKind::Ref) RegType(t.name, 0, asOBJ_REF | (std::string(t.name)=="cForceFieldIterator"?0:asOBJ_NOCOUNT));
     else if (t.kind == TypeKind::Struct) RegType(t.name, (int)t.size, asOBJ_VALUE | asOBJ_APP_CLASS_CDAK);
     else if (t.kind == TypeKind::RefStruct) RegType(t.name, 0, asOBJ_REF);
     else RegInterface(t.name);

@@ -298,6 +298,9 @@ SLANG_PUBLIC struct MaterialDataBlob {
 };
 
 SLANG_PUBLIC struct UniformObject {
+    SLANG_PUBLIC float4 forceFieldPositions[4];
+    SLANG_PUBLIC float4 forceFieldProperties[4];
+    SLANG_PUBLIC float4 forceFieldConfig;
     SLANG_PUBLIC float dissolveAmount;
     SLANG_PUBLIC uint  materialID;
     SLANG_PUBLIC float illuminationAmount;

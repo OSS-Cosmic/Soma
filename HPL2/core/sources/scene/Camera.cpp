@@ -48,6 +48,8 @@ namespace hpl {
 
 		mProjectionType = eProjectionType_Perspective;
 
+		mfExtendedPitch = 0;
+		mfExtendedYaw = 0;
 		mfPitch = 0;
 		mfYaw = 0;
 		mfRoll = 0;
@@ -100,6 +102,42 @@ namespace hpl {
 	}
 
 	//-----------------------------------------------------------------------
+
+	void cCamera::SetExtendedPitch(float afAngle)
+	{
+		mfExtendedPitch = afAngle;
+	}
+
+	void cCamera::SetExtendedYaw(float afAngle)
+	{
+		mfExtendedYaw = afAngle;
+	}
+
+	cFrustum* cCamera::GetExtendedFrustum()
+	{
+		if(mfExtendedPitch == 0 && mfExtendedYaw == 0) return GetFrustum();
+
+		cMatrixf view = cMath::MatrixTranslate(mvPosition * -1);
+		if(mRotateMode == eCameraRotateMode_Matrix)
+			view = cMath::MatrixMul(m_mtxMatrixRotation, view);
+		const float yaw = mfExtendedYaw + (mRotateMode == eCameraRotateMode_EulerAngles ? mfYaw : 0);
+		const float pitch = mfExtendedPitch + (mRotateMode == eCameraRotateMode_EulerAngles ? mfPitch : 0);
+		view = cMath::MatrixMul(cMath::MatrixRotateY(-yaw), view);
+		view = cMath::MatrixMul(cMath::MatrixRotateX(-pitch), view);
+		if(mRotateMode == eCameraRotateMode_EulerAngles)
+			view = cMath::MatrixMul(cMath::MatrixRotateZ(-mfRoll), view);
+
+		const bool infinite = mbInfFarPlane;
+		if(infinite) SetInifintiveFarPlane(false);
+		if(mProjectionType == eProjectionType_Perspective)
+			mExtendedFrustum.SetupPerspectiveProj(GetProjectionMatrix(), view,
+				mfFarClipPlane, mfNearClipPlane, mfFOV, mfAspect, mvPosition, false);
+		else
+			mExtendedFrustum.SetupOrthoProj(GetProjectionMatrix(), view,
+				mfFarClipPlane, mfNearClipPlane, mvViewSize, mvPosition, false);
+		if(infinite) SetInifintiveFarPlane(true);
+		return &mExtendedFrustum;
+	}
 
 	void cCamera::SetPitch(float afAngle)
 	{ 
@@ -298,6 +336,8 @@ namespace hpl {
 		mfRoll =0;
 		mfYaw =0;
 		mfPitch =0;
+		mfExtendedPitch = 0;
+		mfExtendedYaw = 0;
 	}
 
 	//-----------------------------------------------------------------------

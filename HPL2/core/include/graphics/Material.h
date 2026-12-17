@@ -313,7 +313,13 @@ namespace hpl {
 		void Unload(){}
 		void Destroy(){}
 
+        void SetForceFieldSway(bool active,float mul,float maximum) { mbForceFieldAffected=active; mfForceFieldMul=mul; mfForceFieldMax=maximum; }
+        bool GetForceFieldAffected() const { return mbForceFieldAffected; }
+        float GetForceFieldMul() const { return mfForceFieldMul; }
+        float GetForceFieldMax() const { return mfForceFieldMax; }
 	private:
+        bool mbForceFieldAffected=false;
+        float mfForceFieldMul=0.3f,mfForceFieldMax=0.6f;
 		void UpdateAnimations(float afTimeStep);
 
 		cGraphics *mpGraphics;

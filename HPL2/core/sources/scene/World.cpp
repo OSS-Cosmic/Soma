@@ -1,3 +1,4 @@
+#include <atomic>
 /*
  * Copyright © 2009-2020 Frictional Games
  *
@@ -19,9 +20,9 @@
  <https://www.gnu.org/licenses/>.
  */
 
-#include "scene/World.h"
-#include "graphics/GpuSkinningPass.h"
 #include "graphics/Color.h"
+#include "graphics/GpuSkinningPass.h"
+#include "scene/World.h"
 
 #include <tracy/Tracy.hpp>
 
@@ -36,8 +37,8 @@
 
 #include "engine/Engine.h"
 
-#include "graphics/GlobalManagedSets.h"
 #include "LightChange.h"
+#include "graphics/GlobalManagedSets.h"
 #include "graphics/GraphicUtils.h"
 #include "graphics/Graphics.h"
 #include "graphics/HybridRenderer.h"
@@ -45,7 +46,6 @@
 #include "graphics/Material.h"
 #include "graphics/Mesh.h"
 #include "graphics/MeshCreator.h"
-#include "graphics/Graphics.h"
 #include "graphics/RIResourceUploader.h"
 #include "graphics/Renderer.h"
 #include "graphics/SubMesh.h"
@@ -69,10 +69,10 @@
 #include "scene/FogArea.h"
 #include "scene/GuiSetEntity.h"
 #include "scene/LightArea.h"
+#include "scene/LightBox.h"
 #include "scene/LightDirectional.h"
 #include "scene/LightPoint.h"
 #include "scene/LightSpot.h"
-#include "scene/LightBox.h"
 #include "scene/MeshEntity.h"
 #include "scene/Node3D.h"
 #include "scene/ParticleEmitter.h"
@@ -80,8 +80,8 @@
 #include "scene/RopeEntity.h"
 #include "scene/Scene.h"
 #include "scene/SoundEntity.h"
-#include "sound/SoundEvent.h"
 #include "sound/SoundEntityData.h"
+#include "sound/SoundEvent.h"
 
 #include "system/Platform.h"
 #include "system/System.h"
@@ -182,7 +182,9 @@ cWorld::cWorld(tString asName, cGraphics *apGraphics, cResources *apResources,
 
   //////////////////////////////
   // Sky box
-  mpSkyBoxVtxBuffer = mpGraphics->GetMeshCreator()->CreateSkyBoxVertexBuffer(1);
+  mpSkyBoxVtxBuffer =
+      mpGraphics ? mpGraphics->GetMeshCreator()->CreateSkyBoxVertexBuffer(1)
+                 : nullptr;
   mbAutoDestroySkybox = false;
   mbSkyBoxActive = false;
   mSkyBoxColor = cColor(1, 1);
@@ -202,9 +204,9 @@ cWorld::cWorld(tString asName, cGraphics *apGraphics, cResources *apResources,
 //-----------------------------------------------------------------------
 
 cWorld::~cWorld() {
-  // The decal / fog / light buffers (and the decal diffuse-Image pins) are pinned
-  // every frame in PrepareFrame, so the last frame's copies outlive teardown on
-  // their own once the GPU passes — nothing to dispose here.
+  // The decal / fog / light buffers (and the decal diffuse-Image pins) are
+  // pinned every frame in PrepareFrame, so the last frame's copies outlive
+  // teardown on their own once the GPU passes — nothing to dispose here.
   if (mpSkyBoxVtxBuffer)
     hplDelete(mpSkyBoxVtxBuffer);
   if (mpSkyBoxImage && mbAutoDestroySkybox) {
@@ -217,6 +219,17 @@ cWorld::~cWorld() {
 }
 
 void cWorld::DestroyAllEntities(tWorldDestroyAllFlag aFlags) {
+  for (auto it = mlstForceFields.begin(); it != mlstForceFields.end();) {
+    auto field = *it;
+    if (field->IsStatic() &&
+        (aFlags & eWorldDestroyAllFlag_SkipStaticEntities)) {
+      ++it;
+      continue;
+    }
+    mWorldEntityIDs.erase(field->GetID());
+    it = mlstForceFields.erase(it);
+    hplDelete(field);
+  }
   if ((aFlags & eWorldDestroyAllFlag_SkipStaticEntities) == 0) {
     STLDeleteAll(mlstStaticMeshEntities);
 
@@ -252,6 +265,19 @@ void cWorld::DestroyAllEntities(tWorldDestroyAllFlag aFlags) {
 //-----------------------------------------------------------------------
 
 void cWorld::Update(float afTimeStep) {
+  mForceFieldSwayTime += afTimeStep;
+  for (auto it = mlstForceFields.begin(); it != mlstForceFields.end();) {
+    cForceField *f = *it;
+    if (f->IsActive())
+      f->UpdateLogic(afTimeStep);
+    if (f->GetAutoRemove() && f->IsDead()) {
+      mWorldEntityIDs.erase(f->GetID());
+      it = mlstForceFields.erase(it);
+      hplDelete(f);
+    } else
+      ++it;
+  }
+
   START_TIMING(Physics);
   if (mpPhysicsWorld)
     mpPhysicsWorld->Update(afTimeStep);
@@ -277,9 +303,11 @@ void cWorld::Update(float afTimeStep) {
   // here, once per render frame as cRenderList2::AddObject does for meshes
   // (a material shared with a mesh is then not advanced twice).
   for (uint32_t lIdx : mvAnimatedDecals) {
-    cMaterial *pMat =
-        lIdx < mvDecals.size() && mvDecals[lIdx] ? mvDecals[lIdx]->GetMaterial() : nullptr;
-    if (pMat && pMat->GetRenderFrameCount() != iRenderer::GetRenderFrameCount()) {
+    cMaterial *pMat = lIdx < mvDecals.size() && mvDecals[lIdx]
+                          ? mvDecals[lIdx]->GetMaterial()
+                          : nullptr;
+    if (pMat &&
+        pMat->GetRenderFrameCount() != iRenderer::GetRenderFrameCount()) {
       pMat->SetRenderFrameCount(iRenderer::GetRenderFrameCount());
       pMat->UpdateBeforeRendering(afTimeStep);
     }
@@ -349,15 +377,17 @@ void cWorld::Compile(bool abCalcPhysicsWorldSize) {
 
   if (mpPhysicsWorld && abCalcPhysicsWorldSize) {
     cVector3f vMin, vMax;
-    bool bHasBounds = mvRenderableSets[eWorldContainerType_Static].GetBounds(vMin, vMax);
+    bool bHasBounds =
+        mvRenderableSets[eWorldContainerType_Static].GetBounds(vMin, vMax);
 
-    // Entities (props, doors, elevators, ...) can carry collision that reaches past the
-    // raw level-geometry bounds above, so fold the dynamic set in too. Otherwise this
-    // recompute can shrink the physics world below entity-provided floors/walls, and the
-    // broadphase AABB query used by every collision check silently rejects anything
-    // outside it from then on.
+    // Entities (props, doors, elevators, ...) can carry collision that reaches
+    // past the raw level-geometry bounds above, so fold the dynamic set in too.
+    // Otherwise this recompute can shrink the physics world below
+    // entity-provided floors/walls, and the broadphase AABB query used by every
+    // collision check silently rejects anything outside it from then on.
     cVector3f vDynMin, vDynMax;
-    if (mvRenderableSets[eWorldContainerType_Dynamic].GetBounds(vDynMin, vDynMax)) {
+    if (mvRenderableSets[eWorldContainerType_Dynamic].GetBounds(vDynMin,
+                                                                vDynMax)) {
       if (bHasBounds) {
         CheckMinMaxUpdate(vMin, vMax, vDynMin, vDynMax);
       } else {
@@ -367,9 +397,10 @@ void cWorld::Compile(bool abCalcPhysicsWorldSize) {
       }
     }
 
-    // Renderable bounds don't cover collision: static physics bodies (e.g. combined static
-    // meshes) can extend well past them, and anything outside the world box is dropped from
-    // the Newton broadphase, so the player falls through it. Fold every body in.
+    // Renderable bounds don't cover collision: static physics bodies (e.g.
+    // combined static meshes) can extend well past them, and anything outside
+    // the world box is dropped from the Newton broadphase, so the player falls
+    // through it. Fold every body in.
     cPhysicsBodyIterator bodyIt = mpPhysicsWorld->GetBodyIterator();
     while (bodyIt.HasNext()) {
       iPhysicsBody *pBody = bodyIt.Next();
@@ -480,8 +511,8 @@ void cWorld::CompileDecals() {
   }
 
   // NOTE: the OOB decal box is world-fixed at this position, so receivers that
-  // can move or deform (skinned meshes, meshes on dynamic or volatile bodies) are excluded
-  // from the dynamic set (IsMovableDecalReceiver).
+  // can move or deform (skinned meshes, meshes on dynamic or volatile bodies)
+  // are excluded from the dynamic set (IsMovableDecalReceiver).
   mvDecalObjectIndices.clear();
   if (mvDecals.empty() == false) {
     auto associateSet = [&](cRenderableSet &aSet, int alCategoryBits,
@@ -528,9 +559,10 @@ void cWorld::CompileDecals() {
                  eDecalReceiver_Entity | eDecalReceiver_Primitive, true);
   }
 
-  // CompileDecals only builds the CPU-side decal association (Morton order above
-  // + mvDecalObjectIndices); mark the GPU buffers dirty so the next PrepareFrame
-  // (re)bakes them from mvDecals / mvDecalObjectIndices.
+  // CompileDecals only builds the CPU-side decal association (Morton order
+  // above
+  // + mvDecalObjectIndices); mark the GPU buffers dirty so the next
+  // PrepareFrame (re)bakes them from mvDecals / mvDecalObjectIndices.
   MarkDecalBuffersDirty();
 }
 
@@ -552,8 +584,8 @@ static GpuDecal BuildDecal(cDecal *pDecal) {
   cMaterial *pMat = pDecal ? pDecal->GetMaterial() : nullptr;
 
   GpuDecal d{};
-  cMatrixf *pMtx = pDecal ? pDecal->GetModelMatrix(nullptr)
-                          : nullptr; // frustum-independent
+  cMatrixf *pMtx =
+      pDecal ? pDecal->GetModelMatrix(nullptr) : nullptr; // frustum-independent
   const cMatrixf wm = pMtx ? *pMtx : cMatrixf::Identity;
   ml::float4x4 invF4 = cMath::ToFloatTranspose4x4(wm);
   invF4.Invert();
@@ -587,9 +619,11 @@ static GpuDecal BuildDecal(cDecal *pDecal) {
   if (const MaterialDecal *decalData =
           pMat ? std::get_if<MaterialDecal>(&pMat->Data()) : nullptr) {
     d.detailWeight = decalData->m_detailWeight;
-    d.detailUvMul = float2{decalData->m_detailUvMulX, decalData->m_detailUvMulY};
+    d.detailUvMul =
+        float2{decalData->m_detailUvMulX, decalData->m_detailUvMulY};
     d.detailFadeStart = decalData->m_detailFadeStart;
-    d.detailFadeLength = decalData->m_detailFadeEnd - decalData->m_detailFadeStart;
+    d.detailFadeLength =
+        decalData->m_detailFadeEnd - decalData->m_detailFadeStart;
   }
   d.receiverMask = (uint32_t)(pDecal ? pDecal->GetReceiverMask() : 0);
   d.blendMode = pMat ? (uint32_t)pMat->GetBlendMode() : 0u;
@@ -643,11 +677,11 @@ static FogAreaParams BuildFogParams(cFogArea *apFogArea) {
 }
 
 // Read an Image's lifetime-stable bindless slot AND pin it for this frame. The
-// light buffers reference gobo/source textures purely by slot, so without a pin a
-// light destroyed mid-frame (DestroyLight during Update) would free the Image and
-// its image view while the GPU's bindless set still references it — the same
-// hazard the material path guards in GlobalManagedSets::submitMaterial. The pin
-// parks the Image in graphicsDefer until the GPU passes this frame.
+// light buffers reference gobo/source textures purely by slot, so without a pin
+// a light destroyed mid-frame (DestroyLight during Update) would free the Image
+// and its image view while the GPU's bindless set still references it — the
+// same hazard the material path guards in GlobalManagedSets::submitMaterial.
+// The pin parks the Image in graphicsDefer until the GPU passes this frame.
 static uint32_t PinnedBindlessSlot(Image *img) {
   if (!img)
     return kInvalidTextureIndex;
@@ -655,20 +689,23 @@ static uint32_t PinnedBindlessSlot(Image *img) {
   return img->GetBindlessSlot();
 }
 
-// Point/spot lights shade with the retail SOMA (HPL3) model (deferred_light_frag,
-// ILight.slang pointLightAtten): pow(1 - d/radius, falloff) * intensity / radius,
-// where radius = GetRadius() (the retail radius; iLight::Resolved) and
-// intensity / radius acts as Brightness. The colour is squared, as retail's
-// cRendererDeferred::GetLightInstanceData does (rgb = DiffuseColor.rgb^2 *
-// Brightness; alpha stays raw as the specular amount): RetailLightColor.
+// Point/spot lights shade with the retail SOMA (HPL3) model
+// (deferred_light_frag, ILight.slang pointLightAtten): pow(1 - d/radius,
+// falloff) * intensity / radius, where radius = GetRadius() (the retail radius;
+// iLight::Resolved) and intensity / radius acts as Brightness. The colour is
+// squared, as retail's cRendererDeferred::GetLightInstanceData does (rgb =
+// DiffuseColor.rgb^2 * Brightness; alpha stays raw as the specular amount):
+// RetailLightColor.
 static float RetailLightColor(float v) {
   v = std::max(v, 0.0f);
   return v * v;
 }
 
 template <class T> static void ApplyLightMask(iLight *pLight, T &aOut) {
-  const cVector3f vMaskCenter = pLight->HasMask() ? pLight->GetMaskCenter() : cVector3f(0.0f);
-  const cVector3f vMaskHalf = pLight->HasMask() ? pLight->GetMaskSize() * 0.5f : cVector3f(0.0f);
+  const cVector3f vMaskCenter =
+      pLight->HasMask() ? pLight->GetMaskCenter() : cVector3f(0.0f);
+  const cVector3f vMaskHalf =
+      pLight->HasMask() ? pLight->GetMaskSize() * 0.5f : cVector3f(0.0f);
   aOut.maskCenter = {vMaskCenter.x, vMaskCenter.y, vMaskCenter.z};
   aOut.maskHalfExtent = {vMaskHalf.x, vMaskHalf.y, vMaskHalf.z};
 }
@@ -685,15 +722,18 @@ template <class T> static void ApplyRetailLight(iLight *pLight, T &aOut) {
 // Bounce values: the light's recent peak (iLight::GetSteadyLight), so the
 // radiance-cascade indirect lighting stays steady while the direct light
 // flickers. `toLinear` matches the type's colour convention.
-template <class T, class ColorFn> static void ApplyBounceLight(iLight *pLight, T &aOut, ColorFn &&toLinear) {
+template <class T, class ColorFn>
+static void ApplyBounceLight(iLight *pLight, T &aOut, ColorFn &&toLinear) {
   cColor c;
   float fIntensity = 0.0f, fReach = 0.0f;
   const bool bLit = pLight->GetSteadyLight(c, fIntensity, fReach);
-  aOut.bounceColor = {std::max(toLinear(c.r), 0.0f), std::max(toLinear(c.g), 0.0f),
+  aOut.bounceColor = {std::max(toLinear(c.r), 0.0f),
+                      std::max(toLinear(c.g), 0.0f),
                       std::max(toLinear(c.b), 0.0f)};
   aOut.bounceIntensity = fIntensity;
   // Hidden and highlight-only lights bounce nothing (as radius 0 below).
-  aOut.bounceRadius = bLit && pLight->GetGoboType() != eLightGoboType_Specular ? fReach : 0.0f;
+  aOut.bounceRadius =
+      bLit && pLight->GetGoboType() != eLightGoboType_Specular ? fReach : 0.0f;
 }
 
 // Build one GPU light struct from a world light. All lights of a type get a
@@ -715,8 +755,12 @@ static PointLight BuildPointLight(iLight *pLight) {
   pl.radius = pLight->GetRadius();
   pl.sourceRadius = pLight->GetSourceRadius();
   pl.goboTextureIndex = PinnedBindlessSlot(pLight->GetGoboImage());
-  pl.specularScale = std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
-  pl.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows || pLight->GetCastShadows()) ? 1u : 0u;
+  pl.specularScale =
+      std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
+  pl.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows ||
+                      pLight->GetCastShadows())
+                         ? 1u
+                         : 0u;
   const cMatrixf &world = pLight->GetWorldMatrix();
   pl.worldToLightX[0] = world.m[0][0];
   pl.worldToLightX[1] = world.m[0][1];
@@ -780,8 +824,12 @@ static SpotLight BuildSpotLight(iLight *pLight) {
   sl.radius = pSpot->GetRadius();
   sl.sourceRadius = pSpot->GetSourceRadius();
   sl.goboTextureIndex = PinnedBindlessSlot(pSpot->GetGoboImage());
-  sl.specularScale = std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
-  sl.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows || pSpot->GetCastShadows()) ? 1u : 0u;
+  sl.specularScale =
+      std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
+  sl.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows ||
+                      pSpot->GetCastShadows())
+                         ? 1u
+                         : 0u;
   const ml::float4x4 vpF4 =
       cMath::ToFloatTranspose4x4(pSpot->GetViewProjMatrix());
   std::memcpy(sl.viewProjection, vpF4.a, sizeof(sl.viewProjection));
@@ -810,9 +858,13 @@ static RectLight BuildRectLight(iLight *pLight) {
   al.barnDoorAngle = pArea->GetBarnDoorAngle();
   al.barnDoorLength = pArea->GetBarnDoorLength();
   al.sourceTextureIndex = PinnedBindlessSlot(pArea->GetGoboImage());
-  al.specularScale = std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
+  al.specularScale =
+      std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
   ApplyLightMask(pArea, al);
-  al.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows || pArea->GetCastShadows()) ? 1u : 0u;
+  al.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows ||
+                      pArea->GetCastShadows())
+                         ? 1u
+                         : 0u;
   // UE Rect Light basis: width = local +Y (world col 1), height = local +Z
   // (col 2), emission normal = local +X (col 0).
   // The shader wants a unit frame; a scaled parent (e.g. an entity placed at
@@ -848,10 +900,14 @@ static DirectionalLight BuildDirectionalLight(iLight *pLight) {
   dl.color[1] = sRGBToLinear(c.g);
   dl.color[2] = sRGBToLinear(c.b);
   dl.intensity = pSun->GetIntensity();
-  dl.cosAngularRadius =
-      std::cos(cMath::Clamp(pSun->GetAngularRadius(), 0.0f, cMath::ToRad(45.0f)));
-  dl.specularScale = std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
-  dl.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows || pSun->GetCastShadows()) ? 1u : 0u;
+  dl.cosAngularRadius = std::cos(
+      cMath::Clamp(pSun->GetAngularRadius(), 0.0f, cMath::ToRad(45.0f)));
+  dl.specularScale =
+      std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
+  dl.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows ||
+                      pSun->GetCastShadows())
+                         ? 1u
+                         : 0u;
   // No reach of its own: the constant stands in so radius 0 still means skip.
   dl.radius = kDirectionalLightReach;
   if (!pSun->IsVisible())
@@ -892,16 +948,18 @@ static void StampLightChange(std::vector<T> &lights,
 // COMPUTE | FRAGMENT).
 template <typename T>
 static void SyncStorageBuffer(const std::vector<T> &items,
-                              RISharedPointer<RIBuffer> &buf, size_t &reserved) {
-  cGraphics* pGraphics = Interface<cGraphics>::Get();
+                              RISharedPointer<RIBuffer> &buf,
+                              size_t &reserved) {
+  cGraphics *pGraphics = Interface<cGraphics>::Get();
   const size_t bytes = sizeof(T) * std::max<size_t>(items.size(), 1);
   if (detail::IsReallocBuffer(bytes, reserved)) {
     buf = RISharedPointer<RIBuffer>(
         &pGraphics->device,
-        RIBuffer::create(&pGraphics->device, {(uint64_t)reserved,
-                                      RI_BUFFER_USAGE_SHADER_RESOURCE_STORAGE |
-                                          RI_BUFFER_USAGE_TRANSFER_DST,
-                                      RI_MEMORY_DEVICE, 0}));
+        RIBuffer::create(&pGraphics->device,
+                         {(uint64_t)reserved,
+                          RI_BUFFER_USAGE_SHADER_RESOURCE_STORAGE |
+                              RI_BUFFER_USAGE_TRANSFER_DST,
+                          RI_MEMORY_DEVICE, 0}));
   }
   if (items.empty())
     return;
@@ -918,11 +976,11 @@ static void SyncStorageBuffer(const std::vector<T> &items,
   RI_ResourceEndCopyBuffer(&pGraphics->device, &pGraphics->uploader, &trans);
 }
 
-// Take the lowest free GPU slot (bottom-up keeps the per-type buffer + grid loop
-// packed). If the pool's reserve is exhausted, grow it — which extends the id
-// space so PrepareFrame's scatter reaches a new high slot and SyncStorageBuffer
-// reallocs the device buffer to fit — then re-request, so adding a light never
-// fails.
+// Take the lowest free GPU slot (bottom-up keeps the per-type buffer + grid
+// loop packed). If the pool's reserve is exhausted, grow it — which extends the
+// id space so PrepareFrame's scatter reaches a new high slot and
+// SyncStorageBuffer reallocs the device buffer to fit — then re-request, so
+// adding a light never fails.
 static uint32_t AcquireLightSlot(IndexPool &pool) {
   uint32_t slot = pool.requestIdLow();
   if (slot == UINT32_MAX) {
@@ -973,14 +1031,15 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
     CompileDecals();
   }
 
-  // Pin the per-world GPU buffers to the deferred-dispose queue every frame so a
-  // realloc / re-bake below — or world teardown — can drop them safely once this
-  // frame's GPU work completes. The light + fog buffers realloc on grow; the decal
-  // buffers are baked once but re-baked on membership change. Pushing the current
-  // copies BEFORE the bake/sync keeps them alive for any in-flight frame, so the
-  // overwrite below never frees a buffer the GPU is still reading. The decal
-  // diffuse Images get the same per-frame keep-alive PinnedBindlessSlot gives light
-  // gobo textures — their baked bindless slots reference the Images by index only.
+  // Pin the per-world GPU buffers to the deferred-dispose queue every frame so
+  // a realloc / re-bake below — or world teardown — can drop them safely once
+  // this frame's GPU work completes. The light + fog buffers realloc on grow;
+  // the decal buffers are baked once but re-baked on membership change. Pushing
+  // the current copies BEFORE the bake/sync keeps them alive for any in-flight
+  // frame, so the overwrite below never frees a buffer the GPU is still
+  // reading. The decal diffuse Images get the same per-frame keep-alive
+  // PinnedBindlessSlot gives light gobo textures — their baked bindless slots
+  // reference the Images by index only.
   mpGraphics->graphicsDefer.push(mpPointLightBuffer);
   mpGraphics->graphicsDefer.push(mpSpotLightBuffer);
   mpGraphics->graphicsDefer.push(mpAreaLightBuffer);
@@ -989,16 +1048,18 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
   mpGraphics->graphicsDefer.push(mpDecalBuffer);
   mpGraphics->graphicsDefer.push(mpDecalObjectIndexBuffer);
   for (const SharedResourcePin &pin : mvDecalImagePins)
-    mpGraphics->graphicsDefer.push(pin); // copy: keep the baked diffuse Images alive
+    mpGraphics->graphicsDefer.push(
+        pin); // copy: keep the baked diffuse Images alive
 
-  // Scatter each light into its STABLE per-type slot (assigned from the matching
-  // IndexPool at creation) every frame, then grow-or-keep + upload each device
-  // buffer. Sparse: unfilled slots below the high-water are zeroed holes
-  // (radius 0) the light grid skips. The published "counts" are the per-type
-  // high-water slot (= vector size), which the grid build + Scene.slang decode
-  // consume as slot capacities — NOT live light counts. Holding each light's
-  // slot for life is what keeps the packed id (packLightId(type, slot)) stable
-  // across frames for ReSTIR DI reservoir reuse.
+  // Scatter each light into its STABLE per-type slot (assigned from the
+  // matching IndexPool at creation) every frame, then grow-or-keep + upload
+  // each device buffer. Sparse: unfilled slots below the high-water are zeroed
+  // holes (radius 0) the light grid skips. The published "counts" are the
+  // per-type high-water slot (= vector size), which the grid build +
+  // Scene.slang decode consume as slot capacities — NOT live light counts.
+  // Holding each light's slot for life is what keeps the packed id
+  // (packLightId(type, slot)) stable across frames for ReSTIR DI reservoir
+  // reuse.
   //
   // One lighting model: both renderer tiers shade from these buffers, so they
   // are built whichever backend is active.
@@ -1008,41 +1069,41 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
   std::vector<DirectionalLight> directionalLight;
   auto scatter = [](auto &vec, uint32_t slot, auto &&built) {
     if (slot >= vec.size())
-      vec.resize(slot + 1);   // value-inits holes (radius 0)
+      vec.resize(slot + 1); // value-inits holes (radius 0)
     vec[slot] = built;
   };
   {
-  ZoneScopedN("cWorld: scatter lights");
-  for (iLight *light : mlstLights) {
-    IndexPool *pool = GpuLightPoolFor(light);
-    if (!pool)
-      continue; // light type not uploaded to the GPU (e.g. box lights)
-    uint32_t slot = light->GetGpuLightSlot();
-    if (slot == UINT32_MAX) {
-      // Safety net for any creation path that bypassed Create*Light: assign a
-      // stable slot now so the light renders + persists correctly.
-      slot = AcquireLightSlot(*pool);
-      light->SetGpuLightSlot(slot);
+    ZoneScopedN("cWorld: scatter lights");
+    for (iLight *light : mlstLights) {
+      IndexPool *pool = GpuLightPoolFor(light);
+      if (!pool)
+        continue; // light type not uploaded to the GPU (e.g. box lights)
+      uint32_t slot = light->GetGpuLightSlot();
+      if (slot == UINT32_MAX) {
+        // Safety net for any creation path that bypassed Create*Light: assign a
+        // stable slot now so the light renders + persists correctly.
+        slot = AcquireLightSlot(*pool);
+        light->SetGpuLightSlot(slot);
+      }
+      if (slot == UINT32_MAX)
+        continue; // pool grow failed (overflow) — drop rather than corrupt
+      switch (light->GetLightType()) {
+      case eLightType_Point:
+        scatter(pointLight, slot, BuildPointLight(light));
+        break;
+      case eLightType_Spot:
+        scatter(spotLight, slot, BuildSpotLight(light));
+        break;
+      case eLightType_Area:
+        scatter(rectLight, slot, BuildRectLight(light));
+        break;
+      case eLightType_Directional:
+        scatter(directionalLight, slot, BuildDirectionalLight(light));
+        break;
+      default:
+        break;
+      }
     }
-    if (slot == UINT32_MAX)
-      continue; // pool grow failed (overflow) — drop rather than corrupt
-    switch (light->GetLightType()) {
-    case eLightType_Point:
-      scatter(pointLight, slot, BuildPointLight(light));
-      break;
-    case eLightType_Spot:
-      scatter(spotLight, slot, BuildSpotLight(light));
-      break;
-    case eLightType_Area:
-      scatter(rectLight, slot, BuildRectLight(light));
-      break;
-    case eLightType_Directional:
-      scatter(directionalLight, slot, BuildDirectionalLight(light));
-      break;
-    default:
-      break;
-    }
-  }
   }
   {
     const auto unitScale = [](const auto &) { return 1.0f; };
@@ -1067,7 +1128,8 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
   mAreaLightCount = (uint32_t)rectLight.size();
   mDirectionalLightCount = (uint32_t)directionalLight.size();
 
-  // Fog areas are dynamic (move / colour) — rebuild + re-upload every frame too.
+  // Fog areas are dynamic (move / colour) — rebuild + re-upload every frame
+  // too.
   std::vector<FogAreaParams> fogAreas;
   fogAreas.reserve(mlstFogAreas.size());
   for (cFogArea *fog : mlstFogAreas)
@@ -1075,17 +1137,19 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
   SyncStorageBuffer(fogAreas, mpFogAreaBuffer, fogAreaReserved);
   mFogAreaCount = (uint32_t)fogAreas.size();
 
-  // Decals are static set-dressing — bake the buffers once (on membership change /
-  // first submit). The lifetime-stable bindless slot is baked in; the diffuse
-  // Images are kept alive by the per-frame pin pushes above, so re-baking just
-  // overwrites the buffers (the previous copies were pinned for this frame).
+  // Decals are static set-dressing — bake the buffers once (on membership
+  // change / first submit). The lifetime-stable bindless slot is baked in; the
+  // diffuse Images are kept alive by the per-frame pin pushes above, so
+  // re-baking just overwrites the buffers (the previous copies were pinned for
+  // this frame).
   if (mbDecalBuffersDirty) {
     ZoneScopedN("cWorld: bake decal buffers");
-    mbDecalBuffersDirty = false; // consumed (cleared even if the bake early-outs)
+    mbDecalBuffersDirty =
+        false; // consumed (cleared even if the bake early-outs)
 
     // Build the static GpuDecal[] geometry in stable (Morton-sorted) order, and
-    // hold a pin on each diffuse Image so its baked bindless slot stays valid for
-    // the buffer's lifetime, independent of the decal objects.
+    // hold a pin on each diffuse Image so its baked bindless slot stays valid
+    // for the buffer's lifetime, independent of the decal objects.
     std::vector<GpuDecal> decals(mvDecals.size());
     mvAnimatedDecals.clear();
     mvDecalImagePins.clear();
@@ -1113,36 +1177,43 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
       trans.currentStages = RI_STAGE_COMPUTE | RI_STAGE_FRAGMENT;
       trans.postState = RI_RESOURCE_STATE_SHADER_RESOURCE;
       trans.postStages = RI_STAGE_COMPUTE | RI_STAGE_FRAGMENT;
-      RI_ResourceBeginCopyBuffer(&mpGraphics->device, &mpGraphics->uploader, &trans);
+      RI_ResourceBeginCopyBuffer(&mpGraphics->device, &mpGraphics->uploader,
+                                 &trans);
       std::memcpy(trans.mapped.data, src, bytes);
-      RI_ResourceEndCopyBuffer(&mpGraphics->device, &mpGraphics->uploader, &trans);
+      RI_ResourceEndCopyBuffer(&mpGraphics->device, &mpGraphics->uploader,
+                               &trans);
     };
 
-    // gDecals[] — one GpuDecal per world decal. Allocate at least one element so
-    // the set-2 binding stays valid even for a decal-less world (the shader never
-    // reads it then — every object's decalList count is 0).
+    // gDecals[] — one GpuDecal per world decal. Allocate at least one element
+    // so the set-2 binding stays valid even for a decal-less world (the shader
+    // never reads it then — every object's decalList count is 0).
     {
       const size_t count = decals.empty() ? (size_t)1 : decals.size();
       mpDecalBuffer = RISharedPointer<RIBuffer>(
-          &mpGraphics->device, RIBuffer::create(&mpGraphics->device,
-                                       {(uint64_t)(count * sizeof(GpuDecal)),
-                                        kSsboUsage, RI_MEMORY_DEVICE, 0}));
+          &mpGraphics->device,
+          RIBuffer::create(&mpGraphics->device,
+                           {(uint64_t)(count * sizeof(GpuDecal)), kSsboUsage,
+                            RI_MEMORY_DEVICE, 0}));
       if (decals.empty() == false)
         uploadStatic(mpDecalBuffer.Get(), decals.data(),
                      decals.size() * sizeof(GpuDecal));
     }
 
-    // gObjectDecalIndices[] — flat per-object pool (built by CompileDecals()). Allocate
-    // at least one element so the set-2 binding stays valid even with no receivers.
+    // gObjectDecalIndices[] — flat per-object pool (built by CompileDecals()).
+    // Allocate at least one element so the set-2 binding stays valid even with
+    // no receivers.
     {
-      const size_t count =
-          mvDecalObjectIndices.empty() ? (size_t)1 : mvDecalObjectIndices.size();
+      const size_t count = mvDecalObjectIndices.empty()
+                               ? (size_t)1
+                               : mvDecalObjectIndices.size();
       mpDecalObjectIndexBuffer = RISharedPointer<RIBuffer>(
-          &mpGraphics->device, RIBuffer::create(&mpGraphics->device,
-                                       {(uint64_t)(count * sizeof(uint32_t)),
-                                        kSsboUsage, RI_MEMORY_DEVICE, 0}));
+          &mpGraphics->device,
+          RIBuffer::create(&mpGraphics->device,
+                           {(uint64_t)(count * sizeof(uint32_t)), kSsboUsage,
+                            RI_MEMORY_DEVICE, 0}));
       if (mvDecalObjectIndices.empty() == false)
-        uploadStatic(mpDecalObjectIndexBuffer.Get(), mvDecalObjectIndices.data(),
+        uploadStatic(mpDecalObjectIndexBuffer.Get(),
+                     mvDecalObjectIndices.data(),
                      mvDecalObjectIndices.size() * sizeof(uint32_t));
     }
   }
@@ -1173,10 +1244,12 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
       trans.currentStages = RI_STAGE_COMPUTE | RI_STAGE_FRAGMENT;
       trans.postState = RI_RESOURCE_STATE_SHADER_RESOURCE;
       trans.postStages = RI_STAGE_COMPUTE | RI_STAGE_FRAGMENT;
-      RI_ResourceBeginCopyBuffer(&mpGraphics->device, &mpGraphics->uploader, &trans);
-      std::memcpy(trans.mapped.data, reinterpret_cast<const uint8_t *>(&d) + kUvOffset,
-                  kUvBytes);
-      RI_ResourceEndCopyBuffer(&mpGraphics->device, &mpGraphics->uploader, &trans);
+      RI_ResourceBeginCopyBuffer(&mpGraphics->device, &mpGraphics->uploader,
+                                 &trans);
+      std::memcpy(trans.mapped.data,
+                  reinterpret_cast<const uint8_t *>(&d) + kUvOffset, kUvBytes);
+      RI_ResourceEndCopyBuffer(&mpGraphics->device, &mpGraphics->uploader,
+                               &trans);
     }
   }
 
@@ -1184,8 +1257,9 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
   // per-world set kWorldSet, bound by each consuming pass via
   // RIProgram::bindDescriptors (cached) — see appendWorldLightFog in
   // HybridRenderer.cpp. cWorld only owns + uploads its buffers; the set-2 decal
-  // buffers are bound at the composite pass. The per-world counts are read by the
-  // renderer via GetPointLightCount()/etc. into its per-viewport SceneConstants.
+  // buffers are bound at the composite pass. The per-world counts are read by
+  // the renderer via GetPointLightCount()/etc. into its per-viewport
+  // SceneConstants.
 
   // Skin animated meshes on the GPU first: with acceleration structures this
   // records into blasSubmit ahead of the BLAS refits BuildTlas issues below, so
@@ -1194,10 +1268,11 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
   if (mpGraphics->gpuSkinning)
     mpGraphics->gpuSkinning->Run(this, 0.0f);
 
-  // Build this world's ray-tracing TLAS from its own renderable set (whole-scene,
-  // no frustum cull — meshes' model matrices are frustum-independent, so a null
-  // frustum is fine for this viewport-less per-world prepare). Bound via GetTlas().
-  // Standard requests this only for hardware triangle queries.
+  // Build this world's ray-tracing TLAS from its own renderable set
+  // (whole-scene, no frustum cull — meshes' model matrices are
+  // frustum-independent, so a null frustum is fine for this viewport-less
+  // per-world prepare). Bound via GetTlas(). Standard requests this only for
+  // hardware triangle queries.
   if (mpGraphics->device.accelerationStructureEnabled && NeedsTlas())
     BuildTlas(cntx, /*apFrustum=*/nullptr);
 }
@@ -1214,7 +1289,8 @@ uint32_t cWorld::SubmitRenderableObject(iRenderable *pObject,
     return UINT32_MAX;
 
   const uint32_t materialId =
-      mpGraphics->globalset->submitMaterial(cntx, pMat, (uint32_t)mpGraphics->frameIndex)
+      mpGraphics->globalset
+          ->submitMaterial(cntx, pMat, (uint32_t)mpGraphics->frameIndex)
           .materialId;
   if (materialId == UINT32_MAX)
     return UINT32_MAX; // material-slot pool exhausted — skip this object
@@ -1230,9 +1306,11 @@ uint32_t cWorld::SubmitRenderableObject(iRenderable *pObject,
   d.colorMul = pObject->GetColorMul();
   d.illumColor = pObject->GetIllumColor();
   d.renderFlags = pObject->GetRenderFlags();
+  FillForceFieldData(d, pMat, pObject->GetBoundingVolume());
   static_assert(kObjectFlagEmissionIsLight == eRenderableFlag_EmissionIsLight,
                 "shader flag mirrors GraphicsTypes.h");
-  static_assert(kObjectFlagGiIgnoreIllumBrightness == eRenderableFlag_GiIgnoreIllumBrightness,
+  static_assert(kObjectFlagGiIgnoreIllumBrightness ==
+                    eRenderableFlag_GiIgnoreIllumBrightness,
                 "shader flag mirrors GraphicsTypes.h");
   // Precomputed receiver list (cWorld::CompileDecals): (offset<<8)|count into
   // gObjectDecalIndices. Receivers without associated decals have count 0.
@@ -1250,13 +1328,14 @@ uint32_t cWorld::SubmitRenderableObject(iRenderable *pObject,
   // pulling (gbuffer VS / surfel-RT chit), rewritten every frame so a
   // SubmitToGPU realloc can't dangle them.
   const hash_t cookie =
-      cookieSalt ? hash_u32(hash_u64(HASH_INITIAL_VALUE,
-                                     pObject->GetUniqueCookie()),
-                            cookieSalt)
-                 : (hash_t)pObject->GetUniqueCookie();
-  return mpGraphics->globalset->submitObject(cookie, (uint32_t)mpGraphics->frameIndex,
-                                    static_cast<cVertexBuffer *>(pVB), d,
-                                    kSubmitData | kSubmitVertex | kSubmitIndex);
+      cookieSalt
+          ? hash_u32(hash_u64(HASH_INITIAL_VALUE, pObject->GetUniqueCookie()),
+                     cookieSalt)
+          : (hash_t)pObject->GetUniqueCookie();
+  return mpGraphics->globalset->submitObject(
+      cookie, (uint32_t)mpGraphics->frameIndex,
+      static_cast<cVertexBuffer *>(pVB), d,
+      kSubmitData | kSubmitVertex | kSubmitIndex);
 }
 
 //-----------------------------------------------------------------------
@@ -1264,11 +1343,12 @@ uint32_t cWorld::SubmitRenderableObject(iRenderable *pObject,
 // Gather one TLAS instance per ray-traced renderable (opaque solids +
 // refractive/reflective translucent meshes) across the whole world — NO frustum
 // cull, because RT shadows/GI need geometry behind the camera too. Mirrors the
-// former cHybridRenderer gather: submitMaterial/submitObject stamp the per-frame
-// bindless object slot into instanceCustomIndex (idempotent per cookie, so the
-// renderer's culled raster loop re-fetches the same slot for its indirect draws),
-// and BuildBlas ensures each mesh's BLAS is current before its device address is
-// read. Then grow/upload the instance buffer and record the TLAS build.
+// former cHybridRenderer gather: submitMaterial/submitObject stamp the
+// per-frame bindless object slot into instanceCustomIndex (idempotent per
+// cookie, so the renderer's culled raster loop re-fetches the same slot for its
+// indirect draws), and BuildBlas ensures each mesh's BLAS is current before its
+// device address is read. Then grow/upload the instance buffer and record the
+// TLAS build.
 void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
   ZoneScopedN("cWorld::BuildTlas");
   if (!mpGraphics->device.accelerationStructureEnabled)
@@ -1284,38 +1364,42 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
   mpGraphics->graphicsDefer.push(mpTlasStorage);
   mpGraphics->graphicsDefer.push(mpTlasInstanceBuffer);
 
-  // One instance record serves both backends: VkAccelerationStructureInstanceKHR
-  // and D3D12_RAYTRACING_INSTANCE_DESC are byte-identical (row-major 3x4
-  // transform, instanceCustomIndex:24 + mask:8, SBT record offset:24 + flags:8,
-  // then the 8-byte acceleration-structure address), and the RIAccelInstanceBits_e
-  // values coincide with D3D12_RAYTRACING_INSTANCE_FLAG_*. Assert the layout
-  // rather than trusting it, so a header change here fails the build instead of
-  // silently corrupting D3D12 TLAS builds.
+  // One instance record serves both backends:
+  // VkAccelerationStructureInstanceKHR and D3D12_RAYTRACING_INSTANCE_DESC are
+  // byte-identical (row-major 3x4 transform, instanceCustomIndex:24 + mask:8,
+  // SBT record offset:24 + flags:8, then the 8-byte acceleration-structure
+  // address), and the RIAccelInstanceBits_e values coincide with
+  // D3D12_RAYTRACING_INSTANCE_FLAG_*. Assert the layout rather than trusting
+  // it, so a header change here fails the build instead of silently corrupting
+  // D3D12 TLAS builds.
   static_assert(sizeof(VkAccelerationStructureInstanceKHR) == 64,
                 "TLAS instance record must stay 64 bytes for D3D12 reuse");
   static_assert(offsetof(VkAccelerationStructureInstanceKHR, transform) == 0,
                 "TLAS instance transform must lead the record");
-  static_assert(
-      offsetof(VkAccelerationStructureInstanceKHR,
-               accelerationStructureReference) == 56,
-      "TLAS instance AS address must occupy the trailing 8 bytes");
+  static_assert(offsetof(VkAccelerationStructureInstanceKHR,
+                         accelerationStructureReference) == 56,
+                "TLAS instance AS address must occupy the trailing 8 bytes");
 #if (DEVICE_IMPL_D3D12)
-  static_assert(sizeof(VkAccelerationStructureInstanceKHR) ==
-                    sizeof(D3D12_RAYTRACING_INSTANCE_DESC),
-                "TLAS instance record must match D3D12_RAYTRACING_INSTANCE_DESC");
-  static_assert(offsetof(D3D12_RAYTRACING_INSTANCE_DESC, AccelerationStructure) ==
-                    offsetof(VkAccelerationStructureInstanceKHR,
-                             accelerationStructureReference),
-                "TLAS instance AS address must land at the same offset");
-  static_assert((uint32_t)RI_ACCEL_INSTANCE_TRIANGLE_CULL_DISABLE ==
-                        (uint32_t)D3D12_RAYTRACING_INSTANCE_FLAG_TRIANGLE_CULL_DISABLE &&
-                    (uint32_t)RI_ACCEL_INSTANCE_TRIANGLE_FLIP_FACING ==
-                        (uint32_t)D3D12_RAYTRACING_INSTANCE_FLAG_TRIANGLE_FRONT_COUNTERCLOCKWISE &&
-                    (uint32_t)RI_ACCEL_INSTANCE_FORCE_OPAQUE ==
-                        (uint32_t)D3D12_RAYTRACING_INSTANCE_FLAG_FORCE_OPAQUE &&
-                    (uint32_t)RI_ACCEL_INSTANCE_FORCE_NON_OPAQUE ==
-                        (uint32_t)D3D12_RAYTRACING_INSTANCE_FLAG_FORCE_NON_OPAQUE,
-                "RIAccelInstanceBits_e must match D3D12_RAYTRACING_INSTANCE_FLAG_*");
+  static_assert(
+      sizeof(VkAccelerationStructureInstanceKHR) ==
+          sizeof(D3D12_RAYTRACING_INSTANCE_DESC),
+      "TLAS instance record must match D3D12_RAYTRACING_INSTANCE_DESC");
+  static_assert(
+      offsetof(D3D12_RAYTRACING_INSTANCE_DESC, AccelerationStructure) ==
+          offsetof(VkAccelerationStructureInstanceKHR,
+                   accelerationStructureReference),
+      "TLAS instance AS address must land at the same offset");
+  static_assert(
+      (uint32_t)RI_ACCEL_INSTANCE_TRIANGLE_CULL_DISABLE ==
+              (uint32_t)D3D12_RAYTRACING_INSTANCE_FLAG_TRIANGLE_CULL_DISABLE &&
+          (uint32_t)RI_ACCEL_INSTANCE_TRIANGLE_FLIP_FACING ==
+              (uint32_t)
+                  D3D12_RAYTRACING_INSTANCE_FLAG_TRIANGLE_FRONT_COUNTERCLOCKWISE &&
+          (uint32_t)RI_ACCEL_INSTANCE_FORCE_OPAQUE ==
+              (uint32_t)D3D12_RAYTRACING_INSTANCE_FLAG_FORCE_OPAQUE &&
+          (uint32_t)RI_ACCEL_INSTANCE_FORCE_NON_OPAQUE ==
+              (uint32_t)D3D12_RAYTRACING_INSTANCE_FLAG_FORCE_NON_OPAQUE,
+      "RIAccelInstanceBits_e must match D3D12_RAYTRACING_INSTANCE_FLAG_*");
 #endif
   std::vector<VkAccelerationStructureInstanceKHR> tlasInstances;
 
@@ -1327,9 +1411,11 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
   auto handler = [&](iRenderable *pObject) {
     if (!pObject || pObject->GetRenderType() != eRenderableType_SubMesh)
       return;
-    const bool shadowOnly = pObject->GetRenderFlagBit(eRenderableFlag_ShadowOnly);
+    const bool shadowOnly =
+        pObject->GetRenderFlagBit(eRenderableFlag_ShadowOnly);
     if (!rendering::IsObjectIsVisible(
-            pObject, shadowOnly ? 0 : eRenderableFlag_VisibleInNonReflection, {}))
+            pObject, shadowOnly ? 0 : eRenderableFlag_VisibleInNonReflection,
+            {}))
       return;
     cMaterial *pMat = pObject->GetMaterial();
     if (!pMat)
@@ -1338,10 +1424,11 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
     if (id == MaterialID::Decal)
       return;
     const bool translucent = cMaterial::IsTranslucent(id);
-    // Non-refractive translucents (cobwebs, additive overlays, dissolve sprites)
-    // are NOT ray-traced — the RT primary ray would shade them as opaque diffuse.
-    // The raster translucent pass draws them over the V-buffer instead. Only
-    // refractive (glass/water) translucents enter the TLAS, as kRayMaskTranslucent.
+    // Non-refractive translucents (cobwebs, additive overlays, dissolve
+    // sprites) are NOT ray-traced — the RT primary ray would shade them as
+    // opaque diffuse. The raster translucent pass draws them over the V-buffer
+    // instead. Only refractive (glass/water) translucents enter the TLAS, as
+    // kRayMaskTranslucent.
     if (translucent && !pMat->HasRefraction())
       return;
     cVertexBuffer *pVB = pObject->GetVertexBuffer();
@@ -1349,15 +1436,17 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
       return;
     auto *vb = static_cast<cVertexBuffer *>(pVB);
 
-    // BuildBlas submits the VB geometry first (internal SubmitToGPU), so the BLAS
+    // BuildBlas submits the VB geometry first (internal SubmitToGPU), so the
+    // BLAS
     // + the submitObject payload (below) see the post-realloc index count.
     vb->BuildBlas(&mpGraphics->blasSubmit.cmds[0], &mpGraphics->device, cntx);
 
-    // Submit the renderable into the bindless object pool, stamping its slot into
-    // instanceCustomIndex. The opaque path keys on the raw unique cookie — the
-    // same cookie the renderer's raster loop uses, so both share one stable slot.
-    // The translucent path salts the cookie so its TLAS slot stays disjoint from
-    // the translucent mesh pass's slot for the same renderable (it occupies both).
+    // Submit the renderable into the bindless object pool, stamping its slot
+    // into instanceCustomIndex. The opaque path keys on the raw unique cookie —
+    // the same cookie the renderer's raster loop uses, so both share one stable
+    // slot. The translucent path salts the cookie so its TLAS slot stays
+    // disjoint from the translucent mesh pass's slot for the same renderable
+    // (it occupies both).
     const uint32_t slot = SubmitRenderableObject(
         pObject, cntx, apFrustum, translucent ? 0x71A57AA5u : 0u);
     if (slot == UINT32_MAX)
@@ -1369,8 +1458,9 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
     if (!blas || blas->isEmpty())
       return;
 
-    // VkAccelerationStructureInstanceKHR::transform is row-major 3x4; modelF4 is
-    // column-major (GLSL mat4), so index it as [col*4 + row] to read row-by-row.
+    // VkAccelerationStructureInstanceKHR::transform is row-major 3x4; modelF4
+    // is column-major (GLSL mat4), so index it as [col*4 + row] to read
+    // row-by-row.
     cMatrixf *pMtx = pObject->GetModelMatrix(apFrustum);
     const ml::float4x4 modelF4 =
         cMath::ToFloatTranspose4x4(pMtx ? *pMtx : cMatrixf::Identity);
@@ -1379,7 +1469,8 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
       for (int c = 0; c < 4; ++c)
         inst.transform.matrix[r][c] = modelF4.a[c * 4 + r];
     inst.instanceCustomIndex = slot;
-    inst.mask = shadowOnly ? 0 : (translucent ? kRayMaskTranslucent : kRayMaskOpaque);
+    inst.mask =
+        shadowOnly ? 0 : (translucent ? kRayMaskTranslucent : kRayMaskOpaque);
     // Apply the global shadow policy here so shadow queries always use the
     // shadow bit. Proxies stay out of primary/GI/reflection rays, and the
     // visible mesh they replace cannot seal the proxy's open windows.
@@ -1483,17 +1574,20 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
     trans.currentStages = RI_STAGE_ACCEL_BUILD;
     trans.postState = RI_RESOURCE_STATE_ACCEL_BUILD_INPUT;
     trans.postStages = RI_STAGE_ACCEL_BUILD;
-    RI_ResourceBeginCopyBuffer(&mpGraphics->device, &mpGraphics->uploader, &trans);
+    RI_ResourceBeginCopyBuffer(&mpGraphics->device, &mpGraphics->uploader,
+                               &trans);
     std::memcpy(trans.mapped.data, tlasInstances.data(), trans.size);
-    RI_ResourceEndCopyBuffer(&mpGraphics->device, &mpGraphics->uploader, &trans);
+    RI_ResourceEndCopyBuffer(&mpGraphics->device, &mpGraphics->uploader,
+                             &trans);
   }
 
-  // BLAS builds are recorded into Interface<cGraphics>::Get()->blasSubmit (submitted + semaphore-synced
-  // ahead of the primary in CloseAndSubmitActiveSet), so they complete before
-  // this primary buffer's TLAS build runs — no inline accel→accel barrier needed.
+  // BLAS builds are recorded into Interface<cGraphics>::Get()->blasSubmit
+  // (submitted + semaphore-synced ahead of the primary in
+  // CloseAndSubmitActiveSet), so they complete before this primary buffer's
+  // TLAS build runs — no inline accel→accel barrier needed.
 
-  // Size the TLAS for the worst-case instance count we've seen; re-init when the
-  // instance count exceeds what the current storage was sized for.
+  // Size the TLAS for the worst-case instance count we've seen; re-init when
+  // the instance count exceeds what the current storage was sized for.
   RIAccelStructureDesc tlasDesc = {};
   tlasDesc.type = RI_ACCEL_STRUCTURE_TYPE_TOP_LEVEL;
   tlasDesc.flags = RI_ACCEL_BUILD_PREFER_FAST_TRACE;
@@ -1501,8 +1595,8 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
 
   uint64_t tlasStorageSize = 0;
   uint64_t tlasBuildScratch = 0;
-  tlasDesc.getMemoryReqs(&mpGraphics->device, &tlasStorageSize, &tlasBuildScratch,
-                         nullptr);
+  tlasDesc.getMemoryReqs(&mpGraphics->device, &tlasStorageSize,
+                         &tlasBuildScratch, nullptr);
 
   if (mpTlas.isEmpty() ||
       (mpTlasStorage.isEmpty() || tlasStorageSize > mTlasStorageCapacity)) {
@@ -1527,7 +1621,8 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
       // treating the failed storage as a usable TLAS allocation. Drop mpTlas
       // too: on a grow it still addresses the storage just replaced (already
       // deferred above), which must not outlive that defer.
-      Warning("TLAS init failed (instances=%u, storage=%llu); RT passes see no TLAS\n",
+      Warning("TLAS init failed (instances=%u, storage=%llu); RT passes see no "
+              "TLAS\n",
               instanceCount, (unsigned long long)tlasStorageSize);
       mpTlas = {};
       mpTlasStorage = {};
@@ -1537,8 +1632,9 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
 
   if (!mpTlas.isEmpty()) {
     // Source TLAS build scratch from the per-frame accel pool (recycled across
-    // frames; oversized one-shot path for builds exceeding blockSize). RIBlockMem
-    // embeds an RIBuffer, so hand its address straight to the build desc.
+    // frames; oversized one-shot path for builds exceeding blockSize).
+    // RIBlockMem embeds an RIBuffer, so hand its address straight to the build
+    // desc.
     RIBufferScratchAllocReq scratchReq = RIAllocBufferFromScratchAlloc(
         &mpGraphics->device, &cntx->accelScratchAlloc, tlasBuildScratch);
 
@@ -1769,7 +1865,8 @@ cMeshEntityIterator cWorld::GetStaticMeshEntityIterator() {
 void cWorld::RegisterLight(iLight *apLight, bool abStatic) {
   mlstLights.push_back(apLight);
   if (IndexPool *pool = GpuLightPoolFor(apLight))
-    apLight->SetGpuLightSlot(AcquireLightSlot(*pool)); // stable GPU slot for life
+    apLight->SetGpuLightSlot(
+        AcquireLightSlot(*pool)); // stable GPU slot for life
 
   apLight->SetStatic(abStatic);
   AddRenderableToContainer(apLight);
@@ -1783,8 +1880,9 @@ static void LoadPointLightGobo(cResources *apResources, iLight *apLight,
                                const tString &asGobo, const tString &asName) {
   if (asGobo == "")
     return;
-  Image *pImage =
-      apResources->GetTextureManager()->CreateCubeMapImage(asGobo, true).Release();
+  Image *pImage = apResources->GetTextureManager()
+                      ->CreateCubeMapImage(asGobo, true)
+                      .Release();
   if (pImage != NULL)
     apLight->SetGoboTexture(pImage);
   else
@@ -1806,8 +1904,7 @@ static void LoadSpotLightGobo(cResources *apResources, iLight *apLight,
 }
 
 cLightPoint *cWorld::CreateLightPoint(const tString &asName,
-                                                        const tString &asGobo,
-                                                        bool abStatic) {
+                                      const tString &asGobo, bool abStatic) {
   cLightPoint *pLight = hplNew(cLightPoint, (asName, mpResources));
   LoadPointLightGobo(mpResources, pLight, asGobo, asName);
   RegisterLight(pLight, abStatic);
@@ -1815,8 +1912,7 @@ cLightPoint *cWorld::CreateLightPoint(const tString &asName,
 }
 
 cLightSpot *cWorld::CreateLightSpot(const tString &asName,
-                                                      const tString &asGobo,
-                                                      bool abStatic) {
+                                    const tString &asGobo, bool abStatic) {
   cLightSpot *pLight = hplNew(cLightSpot, (asName, mpResources));
   LoadSpotLightGobo(mpResources, pLight, asGobo, asName);
   RegisterLight(pLight, abStatic);
@@ -1829,22 +1925,25 @@ cLightArea *cWorld::CreateLightArea(const tString &asName, bool abStatic) {
   return pLight;
 }
 
-cLightDirectional *cWorld::CreateLightDirectional(const tString &asName, bool abStatic) {
+cLightDirectional *cWorld::CreateLightDirectional(const tString &asName,
+                                                  bool abStatic) {
   cLightDirectional *pLight = hplNew(cLightDirectional, (asName, mpResources));
   RegisterLight(pLight, abStatic);
   return pLight;
 }
 
-cLightBoxLegacy *cWorld::CreateLightBoxLegacy(const tString &asName, bool abStatic) {
+cLightBoxLegacy *cWorld::CreateLightBoxLegacy(const tString &asName,
+                                              bool abStatic) {
   cLightBoxLegacy *pLight = hplNew(cLightBoxLegacy, (asName, mpResources));
   RegisterLight(pLight, abStatic);
   return pLight;
 }
 
 // A light the code makes rather than the map, authored from a reach.
-iLight *cWorld::CreateCodePointLight(const tString &asName, const tString &asGobo,
-                                     bool abStatic, float afReach,
-                                     const cColor &aLitColor, float afIntensityMul) {
+iLight *cWorld::CreateCodePointLight(const tString &asName,
+                                     const tString &asGobo, bool abStatic,
+                                     float afReach, const cColor &aLitColor,
+                                     float afIntensityMul) {
   cLightPoint *pLight = CreateLightPoint(asName, asGobo, abStatic);
 
   cLightTuningState tuning;
@@ -1868,10 +1967,11 @@ iLight *cWorld::CreateCodePointLight(const tString &asName, const tString &asGob
 void cWorld::DestroyLight(iLight *apLight) {
   RemoveRenderableFromContainer(apLight);
 
-  // Return the light's stable GPU slot so it can be reused (no-op for box lights
-  // / unassigned). A new light reusing the slot will be shaded for a few frames
-  // by any stale reservoir still pointing there until kReservoirMClamp washes it
-  // out — bounded, and far better than every-add/remove breaking reuse.
+  // Return the light's stable GPU slot so it can be reused (no-op for box
+  // lights / unassigned). A new light reusing the slot will be shaded for a few
+  // frames by any stale reservoir still pointing there until kReservoirMClamp
+  // washes it out — bounded, and far better than every-add/remove breaking
+  // reuse.
   if (IndexPool *pool = GpuLightPoolFor(apLight))
     if (apLight->GetGpuLightSlot() != UINT32_MAX)
       pool->returnId(apLight->GetGpuLightSlot());
@@ -2277,10 +2377,11 @@ cSoundEntity *cWorld::CreateSoundEntity(const tString &asName,
     if (pEvent) {
       cSoundEntityData *pEventData =
           hplNew(cSoundEntityData, (asSoundEntity, mpResources, mpSound));
-      cSoundEntity *pSound = hplNew(
-          cSoundEntity, (asName, pEventData, mpResources->GetSoundEntityManager(),
-                         this, mpSound->GetSoundHandler(), abRemoveWhenOver,
-                         mlSoundCreationIDCount++));
+      cSoundEntity *pSound =
+          hplNew(cSoundEntity,
+                 (asName, pEventData, mpResources->GetSoundEntityManager(),
+                  this, mpSound->GetSoundHandler(), abRemoveWhenOver,
+                  mlSoundCreationIDCount++));
       pSound->SetupEvent(pEvent);
       mlstSoundEntities.push_back(pSound);
       return pSound;
@@ -2730,4 +2831,106 @@ kBeginSerializeBase(cAreaEntity) kSerializeVar(msName, eSerializeType_String)
 
 //-----------------------------------------------------------------------
 
+} // namespace hpl
+
+namespace hpl {
+cForceField *cWorld::CreateForceField(const tString &name, bool remove,
+                                      bool isStatic) {
+  cForceField *f = hplNew(cForceField, (name));
+  // Reserve a process-wide ID range disjoint from legacy pointer and Lux IDs.
+  static std::atomic<uint64_t> nextID{uint64_t(1) << 63};
+  f->SetID(nextID.fetch_add(1) | (uint64_t(mCurrentIDSpace) << 48));
+  mWorldEntityIDs[f->GetID()] = f;
+  f->SetAutoRemove(remove);
+  f->SetStatic(isStatic);
+  f->SetIsSaved(true);
+  mlstForceFields.push_back(f);
+  return f;
+}
+uint64_t cWorld::CreateForceFieldID(const tString &n, bool r, bool s) {
+  return CreateForceField(n, r, s)->GetID();
+}
+void cWorld::DestroyForceField(cForceField *f) {
+  for (auto it = mlstForceFields.begin(); it != mlstForceFields.end(); ++it)
+    if (*it == f) {
+      mWorldEntityIDs.erase(f->GetID());
+      mlstForceFields.erase(it);
+      hplDelete(f);
+      return;
+    }
+}
+cForceField *cWorld::GetForceField(const tString &n) {
+  for (auto f : mlstForceFields)
+    if (f->GetName() == n)
+      return f;
+  return NULL;
+}
+cForceField *cWorld::GetForceFieldFromID(uint64_t id) {
+  return dynamic_cast<cForceField *>(GetEntityFromID(id));
+}
+} // namespace hpl
+
+namespace hpl {
+void cWorld::FillForceFieldData(ObjectSubmitDesc &data, cMaterial *material,
+                                cBoundingVolume *bounds) {
+  if (!material || !material->GetForceFieldAffected())
+    return;
+  std::vector<cForceField *> fields;
+  for (auto f : mlstForceFields)
+    if (f->IsVisible()) {
+      auto delta = f->GetWorldPosition() -
+                   (bounds ? bounds->GetWorldCenter() : cVector3f(0));
+      float reach = f->GetRadius() * f->GetPulsateRadiusMulMax().y +
+                    (bounds ? bounds->GetRadius() : 0);
+      if (delta.SqrLength() <= reach * reach)
+        fields.push_back(f);
+    }
+  std::stable_sort(fields.begin(), fields.end(),
+                   [](cForceField *a, cForceField *b) {
+                     return a->GetRadius() > b->GetRadius();
+                   });
+  data.forceFieldConfig =
+      float4{material->GetForceFieldMax(), mForceFieldSwayTime,
+             static_cast<float>(std::min<size_t>(4, fields.size())), 0};
+  for (size_t i = 0; i < std::min<size_t>(4, fields.size()); ++i) {
+    auto f = fields[i];
+    auto p = f->GetWorldPosition();
+    data.forceFieldPositions[i] = float4{p.x, p.y, p.z, f->GetT()};
+    data.forceFieldProperties[i] =
+        float4{f->GetFinalFalloffStartRadius(),
+               f->GetFinalRadius() - f->GetFinalFalloffStartRadius(),
+               f->GetFinalForce() * material->GetForceFieldMul(), 0};
+  }
+}
+} // namespace hpl
+
+namespace hpl {
+iEntity3D *cWorld::GetEntityFromID(uint64_t id) {
+  auto it = mWorldEntityIDs.find(id);
+  return it == mWorldEntityIDs.end() ? nullptr : it->second;
+}
+uint64_t cWorld::SetEntityID(iEntity3D *entity, uint64_t id) {
+  // Only owned live entities may be rebound; foreign handles cannot enter this
+  // world.
+  auto f = dynamic_cast<cForceField *>(entity);
+  if (!f ||
+      std::find(mlstForceFields.begin(), mlstForceFields.end(), f) ==
+          mlstForceFields.end() ||
+      id == UINT64_MAX)
+    return UINT64_MAX;
+  auto existing = mWorldEntityIDs.find(id);
+  if (existing != mWorldEntityIDs.end() && existing->second != entity)
+    return UINT64_MAX;
+  mWorldEntityIDs.erase(f->GetID());
+  f->SetID(id);
+  mWorldEntityIDs[id] = entity;
+  return id;
+}
+uint64_t cWorld::SetEntityID(iEntity3D *entity, int space, unsigned location,
+                             unsigned inner) {
+  if (space < 0 || space >= 256 || inner > 0xffffff)
+    return UINT64_MAX;
+  return SetEntityID(entity, (uint64_t(space) << 56) |
+                                 (uint64_t(location) << 24) | inner);
+}
 } // namespace hpl

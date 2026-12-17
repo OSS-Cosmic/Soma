@@ -199,6 +199,7 @@ namespace hpl {
 		const tWString& Translate(const tString& asCat, const tString& asName);
 		/** Like Translate, but returns asFallback (without a warning) if the entry is missing. */
 		tWString TranslateOr(const tString& asCat, const tString& asName, const tWString& asFallback);
+		bool HasTranslation(const tString& asCat, const tString& asName);
 
 		void AddEntityLoader(iEntityLoader* apLoader, bool abSetAsDefault=false);
 		iEntityLoader* GetEntityLoader(const tString& asName);

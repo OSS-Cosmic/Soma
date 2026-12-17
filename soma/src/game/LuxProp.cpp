@@ -1,3 +1,5 @@
+#include "LuxEntityScript.h"
+#include "physics/PhysicsMaterial.h"
 /*
  * Copyright © 2009-2020 Frictional Games
  * 
@@ -313,8 +315,39 @@ iLuxProp::iLuxProp(const tString &asName, int alID, cLuxMap *apMap, eLuxPropType
 
 //-----------------------------------------------------------------------
 
+class cLuxGameplayPropBodyCallback : public iPhysicsBodyCallback {
+public:
+	iLuxProp *mpProp;
+	explicit cLuxGameplayPropBodyCallback(iLuxProp *p): mpProp(p) {}
+	bool OnAABBCollide(iPhysicsBody*, iPhysicsBody*) override { return true; }
+	void OnBodyCollide(iPhysicsBody *a, iPhysicsBody *b, cPhysicsContactData *d) override { mpProp->DispatchPhysicsCollision(a,b,d); }
+};
+void iLuxProp::EnableBodyCollisionCallback() {
+	if(mpGameplayBodyCallback) return;
+	mpGameplayBodyCallback = new cLuxGameplayPropBodyCallback(this);
+	for(auto *body : mvBodies) body->AddBodyCallback(mpGameplayBodyCallback);
+}
+void iLuxProp::SetScriptCollisionCallbackActive(bool active) {
+	mbScriptCollisionCallbackActive = active;
+	if(active) EnableBodyCollisionCallback();
+}
+void iLuxProp::DispatchPhysicsCollision(iPhysicsBody *a, iPhysicsBody *b, cPhysicsContactData *d) {
+	if(!mbScriptCollisionCallbackActive || !d || !GetScriptComponent()) return;
+	using A = cLuxScriptObject::cArg;
+	A args[] = {A::O(a), A::O(b), A::O(d)};
+	GetScriptComponent()->GetObject()->CallArgs("void OnPhysicsCollision(iPhysicsBody@, iPhysicsBody@, cPhysicsContactData&in)", args, 3);
+}
+void iLuxProp::EnableCharCollisionUntilStopped() {
+	mbCharCollisionUntilStopped = true;
+	for(auto *body : mvBodies) { body->SetCollideCharacter(true); body->Enable(); }
+}
+
 iLuxProp::~iLuxProp()
 {
+	if(mpGameplayBodyCallback) {
+		for(auto *body : mvBodies) body->RemoveBodyCallback(mpGameplayBodyCallback);
+		delete static_cast<cLuxGameplayPropBodyCallback*>(mpGameplayBodyCallback);
+	}
 	for(cLuxLampLightConnection *pConnection : mvLightConnections)
 		pConnection->RemoveLamp(this);
 
@@ -461,6 +494,18 @@ void iLuxProp::SetupAfterLoad(cWorld *apWorld)
 
 void iLuxProp::OnUpdate(float afTimeStep)
 {
+	if(mbCharCollisionUntilStopped && !mbCheckOutsidePlayer) {
+		bool moving = false;
+		for(size_t i=0; i<mvBodies.size(); ++i) {
+			auto *body = mvBodies[i];
+			if(i < mvDefaultBodySettings.size() && !mvDefaultBodySettings[i].mbCollideCharacter) {
+				if(body->GetLinearVelocity().Length() < 0.1f || body->GetAngularVelocity().Length() < 0.1f)
+					body->SetCollideCharacter(false);
+				else moving = true;
+			}
+		}
+		mbCharCollisionUntilStopped = moving;
+	}
 	///////////////////////
 	// Prop update
 	UpdateMoving(afTimeStep);
@@ -489,6 +534,17 @@ void iLuxProp::OnUpdate(float afTimeStep)
 	// Specific update
 	UpdatePropSpecific(afTimeStep);
 
+	// Consume before entering script: it may start another move, stop this
+	// prop, or request destruction. Never touch the prop after that call.
+	if(mbMoveLinearCallbackReady) {
+		mbMoveLinearCallbackReady = false;
+		tString callback;
+		callback.swap(msMoveLinearCallback);
+		const tString name = msName;
+		iScript *script = mpMap ? mpMap->GetScript() : nullptr;
+		if(script && !callback.empty()) script->RunFuncString(callback, name);
+	}
+
 	//if(mvLights.size() > 0)
 	//	Log("End Color: %s\n", mvLights[0]->GetDiffuseColor().ToString().c_str());
 }
@@ -497,6 +553,8 @@ void iLuxProp::OnUpdate(float afTimeStep)
 
 void iLuxProp::BeforeEntityDestruction()
 {
+	msMoveLinearCallback.clear();
+	mbMoveLinearCallbackReady = false;
 	if(mbDissolveOnDestruction && mpMeshEntity)
 	{
 		mpMap->AddDissolveEntity(mpMeshEntity, mfDissolveTime);
@@ -677,8 +735,10 @@ void iLuxProp::SetDisableCollisionUntilOutSidePlayer(bool abX)
 
 //-------------------------------------------------------------------
 
-void iLuxProp::MoveLinearTo(const cVector3f& avGoal, float afAcc, float afMaxSpeed, float afSlowdownDist, bool abResetSpeed)
+void iLuxProp::MoveLinearTo(const cVector3f& avGoal, float afAcc, float afMaxSpeed, float afSlowdownDist, bool abResetSpeed, const tString& asCallback)
 {
+	msMoveLinearCallback = asCallback;
+	mbMoveLinearCallbackReady = false;
 	if(mbMoving == false && mfMoveStartCount <=0)
 	{
 		PlaySound("MoveStart", msMoveStartSound,true, true);
@@ -759,8 +819,12 @@ void iLuxProp::RotateAtSpeed(	float afAcc, float afGoalSpeed, const cVector3f& a
 
 //-------------------------------------------------------------------
 
-void iLuxProp::StopMove()
+void iLuxProp::StopMove(bool abCancelCallback)
 {
+	if(abCancelCallback) {
+		msMoveLinearCallback.clear();
+		mbMoveLinearCallbackReady = false;
+	}
 	mbMovingLinear=false;
 	mbMovingAngular=false;
 	mbMoving = false;
@@ -780,8 +844,47 @@ void iLuxProp::FadeInMeshEntity(float afTime)
 
 //-------------------------------------------------------------------
 
+void iLuxProp::SetMeshScaleMul(const cVector3f& avScale)
+{
+	if(mpMeshEntity==NULL || avScale == mvMeshScaleMul) { mvMeshScaleMul = avScale; return; }
+
+	if(mvBodies.empty())
+	{
+		// The mesh entity is the root and its matrix already carries the old multiplier
+		// (see the script SetMatrix binding): swap it for the new one.
+		cVector3f vRatio(1);
+		for(int i=0; i<3; ++i)
+			vRatio.v[i] = std::fabs(mvMeshScaleMul.v[i]) > kEpsilonf ? avScale.v[i] / mvMeshScaleMul.v[i] : 1.0f;
+		mpMeshEntity->SetMatrix(cMath::MatrixMul(mpMeshEntity->GetLocalMatrix(), cMath::MatrixScale(vRatio)));
+	}
+	else
+	{
+		// Mesh parts are children of the bodies: scale their loaded local transforms.
+		if(mvMeshScaleBaseLocal.empty())
+		{
+			if(mpMeshEntity->GetEntityParent())
+				mvMeshScaleBaseLocal.push_back({mpMeshEntity, mpMeshEntity->GetLocalMatrix()});
+			for(int i=0; i<mpMeshEntity->GetSubMeshEntityNum(); ++i)
+			{
+				cSubMeshEntity *pSub = mpMeshEntity->GetSubMeshEntity(i);
+				if(pSub->GetEntityParent())
+					mvMeshScaleBaseLocal.push_back({pSub, pSub->GetLocalMatrix()});
+			}
+		}
+		const cMatrixf mtxScale = cMath::MatrixScale(avScale);
+		for(auto& base : mvMeshScaleBaseLocal)
+			base.first->SetMatrix(cMath::MatrixMul(mtxScale, base.second));
+	}
+
+	mvMeshScaleMul = avScale;
+}
+
+//-------------------------------------------------------------------
+
 void iLuxProp::ResetProperties()
 {
+	msMoveLinearCallback.clear();
+	mbMoveLinearCallbackReady = false;
 	///////////////////////////////////
 	// Reset bodies
     for(size_t i=0; i<mvBodies.size(); ++i)
@@ -1644,7 +1747,7 @@ void iLuxProp::UpdateMoving(float afTimeStep)
 	// Stop movement
 	if(mbMovingLinear==false && mbMovingAngular==false)
 	{
-		StopMove();
+		StopMove(false);
 	}
 }
 
@@ -1652,7 +1755,7 @@ void iLuxProp::UpdateMoving(float afTimeStep)
 
 void iLuxProp::UpdateLinearMoving(float afTimeStep)
 {
-	if(mbMovingLinear==false) return;
+	if(mbMovingLinear==false || afTimeStep<=0) return;
 	
 	iPhysicsBody *pBody = GetMainBody();
 
@@ -1668,7 +1771,13 @@ void iLuxProp::UpdateLinearMoving(float afTimeStep)
 	{
 		mfMoveLinearSpeed =0;
 		vMoveVel = vDelta / afTimeStep;
-		mbMovingLinear = false;
+		// StaticLinearMove is applied by the physics step. Do not report
+		// arrival merely because this frame can reach the goal (collision may
+		// still prevent it). Confirm the resulting position on the next update.
+		if(fDist < 0.01f) {
+			mbMovingLinear = false;
+			mbMoveLinearCallbackReady = true;
+		}
 	}
 	/////////////
 	//Update speed

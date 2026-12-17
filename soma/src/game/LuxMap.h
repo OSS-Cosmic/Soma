@@ -19,6 +19,7 @@
 
 #ifndef LUX_MAP_H
 #define LUX_MAP_H
+#include <set>
 
 //----------------------------------------------
 
@@ -198,6 +199,8 @@ public:
 
 	void AddTimer(const tString& asName, float afTime, const tString& asFunction);
 	void RemoveTimer(const tString& asName);
+	void SetTimerPaused(const tString& asName, bool abPaused);
+	void RestartCurrentTimer(float afNewTime=-1);
 	cLuxEventTimer* GetTimer(const tString& asName);
 	
 	void AddDissolveEntity(cMeshEntity *apMeshEntity, float afTime);
@@ -239,6 +242,9 @@ private:
 	tString msDisplayNameEntry;
 
 	bool mbUpdatingTimers;
+	std::set<cLuxEventTimer*> msetPausedTimers;
+	std::map<cLuxEventTimer*, float> mmapTimerIntervals;
+	cLuxEventTimer* mpCurrentTimer = NULL;
 
 	bool mbDeletingAllWorldEntities;
 	

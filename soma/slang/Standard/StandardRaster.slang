@@ -9,6 +9,7 @@ import bindless;
 import GeometryStream;
 import Utils.Color.ColorHelpers;
 import SceneTypes;
+#include "../ForceField.slang"
 
 // Base game G-buffer colour: diffuse + cubemap reflection * fresnel, clipped by
 // its 8-bit target (deferred_gbuffer_solid_frag.glsl). Reflection cubemaps
@@ -93,6 +94,7 @@ public StandardRasterVertex fetchStandardRasterVertex(UniformObject obj, uint ve
     v.uv = obj.uv0Handle != 0ull
         ? asfloat(geometryLoad3(obj.uv0Handle, index * 12u)).xy
         : float2(0.0f);
+    v.position += forceFieldOffset(obj,mul(obj.modelMat,float4(v.position,1.0)).xyz);
     return v;
 }
 

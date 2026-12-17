@@ -1,0 +1,26 @@
+<Entity>
+    <ModelData>
+        <Entities>
+            <Billboard ID="17" Name="Billboard_1" GUID="3ffeb34c0654731e" WorldPos="-9.53674e-07 0.124296 0.203312" Rotation="-0.575689 -5.78867e-07 -7.17489e-07" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/Depth/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="2.5 0.5" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.1" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="18" Name="Billboard_2" GUID="284edc4231f663ec" WorldPos="0 0.124292 0.0313225" Rotation="0.267505 -5.78867e-07 -7.17489e-07" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/Depth/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="2.5 0.5" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.1" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <AreaLight ID="19" Name="AreaLight_1" GUID="533db6cd76b05a3d" WorldPos="0.00299978 0.338148 0.0854912" Rotation="3.33852e-10 -0.537171 -1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="0.05" Radius="4" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.589844 0.913482 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.666" SourceHeight="0.06" BarnDoorAngle="0.645772" BarnDoorLength="0.12" SourceTexture=""/>
+        </Entities>
+        <Mesh Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta.DAE">
+            <SubMesh ID="0" Name="desk_lamp_theta" GUID="fa764c280cac3e1b" WorldPos="0.00292472 0.348063 0.0848489" Rotation="-1.5708 -0 0" Scale="1 1 1" SubMeshID="0" Tag="" Active="true" Material=""/>
+        </Mesh>
+        <Bones/>
+        <Shapes/>
+        <Bodies>
+            <Body ID="16" Name="Body_1" GUID="0e4e3a45d09c9ac9" WorldPos="0.00366259 0.177881 0.0031929" Rotation="8.94069e-08 -5.78867e-07 -7.17489e-07" Scale="1 1 1" Tag="" Active="true" Material="" Mass="0" AngularDamping="0.1" LinearDamping="0.1" MaxAngularSpeed="20" MaxLinearSpeed="20" BuoyancyDensityMul="1" BlocksSound="false" ContinuousCollision="true" CanAttachCharacter="false" PushedByCharacterGravity="false" CollideCharacter="true" CollideNonCharacter="true" Volatile="false" UseSurfaceEffects="true" HasGravity="true">
+                <Children>
+                    <Child ID="17"/>
+                    <Child ID="18"/>
+                    <Child ID="0"/>
+                </Children>
+            </Body>
+        </Bodies>
+        <Joints/>
+        <Animations/>
+    </ModelData>
+    <UserDefinedVariables EntityType="StaticProp" EntitySubType=""/>
+</Entity>

@@ -439,6 +439,7 @@ namespace hpl {
 		if(pUserVarsRoot) userVars.LoadVariables(pUserVarsRoot);
 
 		pMatType->LoadVariables(pMat, &userVars);
+        pMat->SetForceFieldSway(userVars.GetVarBool("SwayActive",false) && userVars.GetVarBool("SwayForceFieldAffected",true),userVars.GetVarFloat("SwayForceFieldMul",0.3f),userVars.GetVarFloat("SwayForceFieldMax",0.6f));
 
 		if(sLowType=="projecteduv")
 		{

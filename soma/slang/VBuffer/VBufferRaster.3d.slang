@@ -45,6 +45,7 @@ struct GBufferOut
     float2 velocity : SV_TARGET1;
 };
 
+#include "../ForceField.slang"
 [shader("vertex")]
 VSOut vsMain(uint vertexID    : SV_VertexID,
              uint drawInst    : SV_InstanceID,
@@ -80,6 +81,7 @@ VSOut vsMain(uint vertexID    : SV_VertexID,
         ? asfloat(geometryLoad3(uv0Addr, idx * 12u)).xy
         : float2(0.0f);
 
+    aPos += forceFieldOffset(obj,mul(obj.modelMat,float4(aPos,1.0)).xyz);
     float4 worldP     = mul(obj.modelMat,     float4(aPos, 1.0f));
     float4 prevWorldP = mul(obj.prevModelMat, float4(aPos, 1.0f));
     // Category a: the primary raster sample uses the host-side jittered

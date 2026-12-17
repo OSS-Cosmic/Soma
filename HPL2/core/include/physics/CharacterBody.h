@@ -240,7 +240,14 @@ namespace hpl {
 		bool GetMovedLastUpdate(){ return mbActive && mbMovedLastUpdate;}
 
 		void SetMaxPushMass(float afX){ mfMaxPushMass = afX;}
-		void SetPushForce(float afX){ mfPushForce = afX;}
+		void SetPushForce(float afX){ mfPushForce = afX; mfPushImpulse = 0; mbMassScaledPush = false;}
+		void SetMaxPushForce(float afX){ mfPushForce = afX; mbMassScaledPush = true;}
+		void SetPushImpulse(float afX){ mfPushImpulse = afX; mbMassScaledPush = true;}
+		float GetMaxPushForce(){ return mfPushForce;}
+		float GetPushImpulse(){ return mfPushImpulse;}
+		float GetBodyPushForce(float afMass) const;
+		void SetGroundAngleMin(float afX);
+		float GetGroundAngleMin();
 		float GetMaxPushMass(){ return mfMaxPushMass;}
 		float GetPushForce(){ return mfPushForce;}
 		bool GetPushIn2D(){ return mbPushIn2D;}
@@ -438,6 +445,9 @@ namespace hpl {
 
 		float mfMaxPushMass;
 		float mfPushForce;
+		float mfPushImpulse;
+		bool mbMassScaledPush;
+		float mfGroundAngleMinCos;
 		bool mbPushIn2D;
 
 		float mfCharacterMaxPushMass;

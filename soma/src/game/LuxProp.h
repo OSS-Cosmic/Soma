@@ -308,19 +308,37 @@ public:
 	void GiveDamage(float afAmount, int alStrength);
 
 	void SetDisableCollisionUntilOutSidePlayer(bool abX);
+	void EnableCharCollisionUntilStopped();
+	void EnableBodyCollisionCallback();
+	void SetScriptCollisionCallbackActive(bool abX);
+	bool GetScriptCollisionCallbackActive() { return mbScriptCollisionCallbackActive; }
+	void DispatchPhysicsCollision(iPhysicsBody*, iPhysicsBody*, cPhysicsContactData*);
+private:
+	iPhysicsBodyCallback *mpGameplayBodyCallback = nullptr;
+	bool mbScriptCollisionCallbackActive = false;
+	bool mbCharCollisionUntilStopped = false;
+public:
 
 	/** HPL3 Entity_AttachToEntity: static bodies follow apParentBody (a prop's main body or an area body). */
 	void AttachToParentBody(iLuxEntity *apParent, iPhysicsBody *apParentBody, bool abUseRotation, bool abSnapToParent);
 	void DetachFromParent();
 	static iPhysicsBody* GetParentAttachBodyOf(iLuxEntity *apParent);
-	void MoveLinearTo(const cVector3f& avGoal, float afAcc, float afMaxSpeed, float afSlowdownDist, bool abResetSpeed);
+	void MoveLinearTo(const cVector3f& avGoal, float afAcc, float afMaxSpeed, float afSlowdownDist, bool abResetSpeed, const tString& asCallback="");
 	void MoveAngularTo(	const cMatrixf& a_mtxGoal, float afAcc, float afMaxSpeed, float afSlowdownDist, bool abResetSpeed, bool abUseOffset,
 						const cVector3f &avWorldOffset, const cVector3f &avLocalOffset);
 	void RotateAtSpeed(	float afAcc, float afGoalSpeed, const cVector3f& avAxis, bool abResetSpeed,
 						bool abUseOffset, const cVector3f &avWorldOffset, const cVector3f &avLocalOffset);
-	void StopMove();
+	void StopMove(bool abCancelCallback=true);
 	
 	void FadeInMeshEntity(float afTime);
+
+	/**
+	 * Scales the visible mesh without touching the bodies (HPL3 readables shrink their
+	 * close-up copy). Scale is applied in the space of the entity's root, so mesh
+	 * offsets from the body scale too. (1,1,1) restores the loaded size.
+	 */
+	void SetMeshScaleMul(const cVector3f& avScale);
+	const cVector3f& GetMeshScaleMul() const { return mvMeshScaleMul; }
 
 	void ResetProperties();
 
@@ -502,6 +520,8 @@ protected:
 	float mfMovingVolume;
 	float mfMoveStartCount;
 
+	tString msMoveLinearCallback;
+	bool mbMoveLinearCallbackReady = false;
 	bool mbMovingLinear;
 	float mfMoveLinearMaxSpeed;
 	float mfMoveLinearAcc;
@@ -540,6 +560,9 @@ protected:
 
 	float mfFadeInAlpha;
 	float mfFadeInSpeed;
+
+	cVector3f mvMeshScaleMul = cVector3f(1);
+	std::vector<std::pair<iEntity3D*, cMatrixf>> mvMeshScaleBaseLocal;
 
 	iLuxProp *mpAttachmentParent;
 	tLuxProp_AttachedPropList mlstAttachedProps;

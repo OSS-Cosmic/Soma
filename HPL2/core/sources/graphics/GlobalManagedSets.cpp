@@ -704,6 +704,8 @@ uint32_t GlobalManagedSets::submitObject(uint64_t objectCookie,
   // m_objectBuffer[slot].
   if (flags & kSubmitData) {
     UniformObject payload{};
+    for(int i=0;i<4;++i) { payload.forceFieldPositions[i]=desc.forceFieldPositions[i]; payload.forceFieldProperties[i]=desc.forceFieldProperties[i]; }
+    payload.forceFieldConfig=desc.forceFieldConfig;
     payload.dissolveAmount = desc.dissolveAmount;
     payload.materialID = desc.materialId;
     payload.illuminationAmount = desc.illuminationAmount;

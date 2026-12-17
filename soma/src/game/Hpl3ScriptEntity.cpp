@@ -129,9 +129,18 @@ iPhysicsBody *GetBodyFromName(iLuxEntity *e, const std::string &n) {
 }
 iEntity3D *GetAttachEntity(iLuxEntity *e) { return Ent(e) ? e->GetAttachEntity() : nullptr; }
 
+// Body-less props carry SetMeshScaleMul in their mesh entity's matrix; scripts see
+// and set the matrix without it.
+cVector3f MeshScaleMulOf(iLuxEntity *e) {
+  iLuxProp *p = AsProp(e);
+  return p && p->GetBodyNum() == 0 ? p->GetMeshScaleMul() : cVector3f(1);
+}
 ScriptMatrix GetMatrix(iLuxEntity *e) {
   iEntity3D *a = GetAttachEntity(e);
-  return a ? ScriptMatrix(a->GetWorldMatrix()) : ScriptMatrix(cMatrixf::Identity);
+  if (!a) return ScriptMatrix(cMatrixf::Identity);
+  const cVector3f s = MeshScaleMulOf(e);
+  if (s == cVector3f(1) || s.x == 0 || s.y == 0 || s.z == 0) return ScriptMatrix(a->GetWorldMatrix());
+  return ScriptMatrix(cMath::MatrixMul(a->GetWorldMatrix(), cMath::MatrixScale(cVector3f(1.0f / s.x, 1.0f / s.y, 1.0f / s.z))));
 }
 cVector3f GetPosition(iLuxEntity *e) {
   iEntity3D *a = GetAttachEntity(e);
@@ -140,7 +149,10 @@ cVector3f GetPosition(iLuxEntity *e) {
 void SetMatrix(iLuxEntity *e, const ScriptMatrix &m) {
   cMatrixf mtx = m;
   if (iPhysicsBody *b = GetMainBody(e)) { b->SetMatrix(mtx); return; }
-  if (iEntity3D *a = GetAttachEntity(e)) a->SetMatrix(mtx);
+  if (iEntity3D *a = GetAttachEntity(e)) {
+    const cVector3f s = MeshScaleMulOf(e);
+    a->SetMatrix(s == cVector3f(1) ? mtx : cMath::MatrixMul(mtx, cMath::MatrixScale(s)));
+  }
 }
 void SetPosition(iLuxEntity *e, const cVector3f &v) {
   if (iPhysicsBody *b = GetMainBody(e)) { b->SetPosition(v); return; }
@@ -723,6 +735,12 @@ void PreloadEntity(const std::string &asFile) {
 }
 
 // Grabbed props ignore the player until they are outside the character body.
+void PropSetMeshScaleMul(iLuxEntity *e, const cVector3f &v) {
+  if (iLuxProp *p = AsProp(e)) p->SetMeshScaleMul(v);
+}
+void PropFadeInMeshEntity(iLuxEntity *e, float t) {
+  if (iLuxProp *p = AsProp(e)) p->FadeInMeshEntity(t);
+}
 void PropSetDisableCollisionUntilOutSidePlayer(iLuxEntity *e, bool b) {
   if (iLuxProp *p = AsProp(e)) p->SetDisableCollisionUntilOutSidePlayer(b);
 }
@@ -1099,6 +1117,9 @@ void RegisterEntityFunctions(asIScriptEngine *) {
   RegisterJointMethods<iPhysicsJointHinge>("iPhysicsJointHinge");
   RegisterJointMethods<iPhysicsJointBall>("iPhysicsJointBall");
   RegisterJointMethods<iPhysicsJointSlider>("iPhysicsJointSlider");
+  for (const char *t : {"iLuxEntity", "cLuxProp"})
+    hpl::script::RegMethod(t, "void SetMeshScaleMul(const cVector3f&in avScale)", &hpl::script::GenObj<&PropSetMeshScaleMul>);
+  hpl::script::RegMethod("cLuxProp", "void FadeInMeshEntity(float afTime)", &hpl::script::GenObj<&PropFadeInMeshEntity>);
   hpl::script::RegMethod("cLuxProp", "void SetDisableCollisionUntilOutSidePlayer(bool abX)",
                          &hpl::script::GenObj<&PropSetDisableCollisionUntilOutSidePlayer>);
   hpl::script::RegMethod("cLuxMap", "bool DestroyEntity(iLuxEntity @apEntity)", &hpl::script::GenObj<&MapDestroyEntity>);

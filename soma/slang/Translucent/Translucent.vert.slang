@@ -56,6 +56,7 @@ struct TranslucentVSOut
     float4 posH                    : SV_POSITION;
 };
 
+#include "../ForceField.slang"
 [shader("vertex")]
 TranslucentVSOut vsMain(TranslucentVSIn vin,
                         uint drawInst : SV_InstanceID,
@@ -82,6 +83,7 @@ TranslucentVSOut vsMain(TranslucentVSIn vin,
     float3x3 invViewRot  = float3x3(gPerFrame.invViewMat);
     float3x3 normalMat   = mul(transpose(invViewRot), transpose(invModelRot));
 
+    vin.a_position += forceFieldOffset(obj,mul(obj.modelMat,float4(vin.a_position,1.0)).xyz);
     TranslucentVSOut vsOut;
     vsOut.viewPos   = mul(modelView, float4(vin.a_position, 1.0f)).xyz;
     vsOut.uv        = mul(obj.uvMat, float4(vin.a_texcoord, 0.0f, 1.0f)).xy;

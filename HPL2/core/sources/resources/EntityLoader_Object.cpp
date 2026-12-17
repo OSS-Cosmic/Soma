@@ -424,7 +424,6 @@ namespace hpl {
 				//////////////////////////
 				// Load the sub entity
 				tString sName = GetAttributeString(pSubMeshElem, "Name");
-				//tString sMaterialFile = cString::ToString(pSubMeshElem->Attribute("MaterialFile"),"");
 
 				cSubMeshEntity *pSubEntity = mpEntity->GetSubMeshEntityName(sName);
 				if(pSubEntity==NULL)
@@ -459,15 +458,28 @@ namespace hpl {
 
 				//////////////////////////
 				// Set material
-				//TODO:
-				/*if(sMaterialFile != "")
+				// A .ent can give a sub mesh another material than its mesh has
+				// (HPL3 "Material", HPL2 "MaterialFile"), e.g. one mesh shared by
+				// several ID cards. Only differing materials become custom ones.
+				tString sMaterialFile = GetAttributeString(pSubMeshElem, "Material");
+				if(sMaterialFile == "") sMaterialFile = GetAttributeString(pSubMeshElem, "MaterialFile");
+				if(sMaterialFile != "")
 				{
-				cMaterial *pMaterial = apWorld->GetResources()->GetMaterialManager()->CreateMaterial(sMaterialFile);
-				if(pMaterial)
-				{
-				pSubEntity->SetCustomMaterial(pMaterial);
+					cMaterial *pMeshMaterial = pSubEntity->GetSubMesh()->GetMaterial();
+					const tString sOverride = cString::ToLowerCase(cString::GetFileName(sMaterialFile));
+					const bool bSame = pMeshMaterial &&
+						cString::ToLowerCase(cString::GetFileName(pMeshMaterial->GetName())) == sOverride;
+					if(bSame == false)
+					{
+						SharedResourceHandle<cMaterial> pMaterial =
+							apWorld->GetResources()->GetMaterialManager()->CreateMaterial(sMaterialFile);
+						if(pMaterial)
+							pSubEntity->SetCustomMaterial(std::move(pMaterial));
+						else
+							Warning("Could not load material '%s' for sub mesh '%s' in '%ls'\n", sMaterialFile.c_str(),
+									sName.c_str(), asFullPath.c_str());
+					}
 				}
-				}*/
 			}
 		}
 

@@ -1,3 +1,4 @@
+#include "LuxEntityComponent.h"
 /*
  * Copyright © 2009-2020 Frictional Games
  * 
@@ -72,7 +73,9 @@ iLuxEntity::iLuxEntity(const tString &asName, int alID, cLuxMap *apMap, eLuxEnti
 
 iLuxEntity::~iLuxEntity()
 {
-	if(mpScriptComponent){ hplDelete(mpScriptComponent); mpScriptComponent = NULL; }
+	for(auto* component: mvComponents) delete component;
+ mvComponents.clear();
+ if(mpScriptComponent){ hplDelete(mpScriptComponent); mpScriptComponent = NULL; }
 
 	for(size_t i=0; i<mvPreloadedMeshes.size();++i)
 	{
@@ -112,12 +115,14 @@ void iLuxEntity::UpdateLogic(float afTimeStep)
 	// Update implemented 
 	OnUpdate(afTimeStep);
 
-	if(mpScriptComponent) mpScriptComponent->Update(afTimeStep);
+	for(size_t i=0, n=mvComponents.size(); i<n; ++i) mvComponents[i]->Update(afTimeStep);
+ if(mpScriptComponent) mpScriptComponent->Update(afTimeStep);
 }
 
 void iLuxEntity::PostUpdateLogic(float afTimeStep)
 {
-	if(mpScriptComponent) mpScriptComponent->PostUpdate(afTimeStep);
+	for(size_t i=0, n=mvComponents.size(); i<n; ++i) mvComponents[i]->PostUpdate(afTimeStep);
+ if(mpScriptComponent) mpScriptComponent->PostUpdate(afTimeStep);
 }
 
 void iLuxEntity::SetScriptComponent(cLuxEntityScript *apScript)
@@ -663,3 +668,10 @@ void iLuxEntity::SetupSaveData(iLuxEntity_SaveData *apSaveData)
 }
 
 //-----------------------------------------------------------------------
+
+void iLuxEntity::AddComponent(iLuxEntityComponent* component) {
+ if(component && component->GetEntity()==this) {
+ for(auto* existing: mvComponents) if(existing==component) return;
+ mvComponents.push_back(component);
+ }
+}

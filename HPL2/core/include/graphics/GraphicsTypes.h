@@ -629,6 +629,7 @@ namespace hpl {
 		eRenderableType_FogArea,
 		eRenderableType_Dummy,
 		eRenderableType_Decal,
+		eRenderableType_ForceField,
 		eRenderableType_LastEnum
 	};
 

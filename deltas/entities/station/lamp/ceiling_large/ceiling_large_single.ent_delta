@@ -1,0 +1,21 @@
+<EntDelta Version="1" Target="entities/station/lamp/ceiling_large/ceiling_large_single.ent">
+    <Modify Category="Mesh" ID="0" Name="ceiling_large_robot">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Modify Category="Entities" ID="1" Name="Billboard_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="2" Name="Billboard_2">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="3" Name="Billboard_3">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+</EntDelta>

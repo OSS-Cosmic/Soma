@@ -98,6 +98,7 @@ namespace hpl {
 		bool GetInifintiveFarPlane(){ return mbInfFarPlane;}
 
 		cFrustum* GetFrustum();
+		cFrustum* GetExtendedFrustum();
 
 		eCameraRotateMode GetRotateMode(){return mRotateMode;}
 		
@@ -137,6 +138,12 @@ namespace hpl {
 		////////// EULER ANGLES ROTATION /////////////////
 		//////////////////////////////////////////////////
 		
+		// Extended angles affect culling only; they are independent of rotation limits.
+		void SetExtendedPitch(float afAngle);
+		void SetExtendedYaw(float afAngle);
+		float GetExtendedPitch() const { return mfExtendedPitch; }
+		float GetExtendedYaw() const { return mfExtendedYaw; }
+
 		void SetPitch(float afAngle);
 		void SetYaw(float afAngle);
 		void SetRoll(float afAngle);
@@ -211,6 +218,8 @@ namespace hpl {
 
 		eProjectionType mProjectionType;
 
+		float mfExtendedPitch;
+		float mfExtendedYaw;
 		float mfPitch;
 		float mfYaw;
 		float mfRoll;
@@ -234,6 +243,7 @@ namespace hpl {
 		cNode3D mNode;
 
 		cFrustum mFrustum;
+		cFrustum mExtendedFrustum;
 
 		bool mbInfFarPlane;
 

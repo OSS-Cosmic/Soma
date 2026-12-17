@@ -447,9 +447,8 @@ void PropMoveLinearTo(const std::string &asName, const std::string &asTarget, fl
     Error("Could not find target entity '%s' for Prop_MoveLinearTo\n", asTarget.c_str());
     return;
   }
-  if (!asCallback.empty()) Warning("Prop_MoveLinearTo: callback '%s' is not supported yet\n", asCallback.c_str());
   const cVector3f vGoal = pTarget->GetAttachEntity()->GetWorldPosition();
-  for (iLuxProp *p : Props(asName, "Prop_MoveLinearTo")) p->MoveLinearTo(vGoal, afAcc, afMaxSpeed, afSlowDownDist, abResetSpeed);
+  for (iLuxProp *p : Props(asName, "Prop_MoveLinearTo")) p->MoveLinearTo(vGoal, afAcc, afMaxSpeed, afSlowDownDist, abResetSpeed, asCallback);
 }
 
 // Props named asName (wildcards allowed) follow the parent's body: a prop's

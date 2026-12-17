@@ -13,6 +13,7 @@
 
 #include "LuxBase.h"
 #include "LuxScriptObject.h"
+#include <memory>
 
 class iLuxEntity;
 
@@ -35,6 +36,7 @@ public:
 	bool Load(const tString& asFile, const tString& asClass, const tString& asBaseType);
 	bool IsLoaded() const { return mObject.IsLoaded(); }
 	const tString& GetClassName() const { return mObject.GetClassName(); }
+	std::weak_ptr<void> GetQueryLifetimeToken() const { return mpQueryLifetime; }
 	cLuxScriptObject* GetObject() { return &mObject; }
 
 	///////////////////////////
@@ -95,6 +97,7 @@ public:
 	static const tString& GetEntityClassName(iLuxEntity *apEntity);
 
 private:
+	std::shared_ptr<void> mpQueryLifetime = std::make_shared<int>(0);
 	void UpdateTimers(float afTimeStep);
 	void UpdateCheckCollision(float afTimeStep);
 

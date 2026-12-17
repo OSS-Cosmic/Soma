@@ -27,6 +27,7 @@
 //----------------------------------------------
 
 class iLuxEntity;
+class iLuxEntityComponent;
 
 //----------------------------------------------
 
@@ -196,6 +197,11 @@ public:
 	void SetScriptComponent(cLuxEntityScript *apScript);
 	cLuxEntityScript* GetScriptComponent() const { return mpScriptComponent; }
 	void PostUpdateLogic(float afTimeStep);
+ void AddComponent(iLuxEntityComponent* component);
+ const std::vector<iLuxEntityComponent*>& GetComponents() const { return mvComponents; }
+private:
+ std::vector<iLuxEntityComponent*> mvComponents;
+public:
 
 	void SetCallbackFunc(const tString& asFunc){ msCallbackFunc = asFunc;}
 	void SetConnectionStateChangeCallback(const tString& asFunc){ msConnectionStateChangeCallback = asFunc;}
