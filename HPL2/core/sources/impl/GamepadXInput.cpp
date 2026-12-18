@@ -197,23 +197,23 @@ namespace hpl {
 	cGamepadInputData cGamepadXInput::GetInputUpdate()
 	{
 		cGamepadInputData input = mlstInputUpdates.front();
-		mlstInputUpdates.pop_front();
+		mlstInputUpdates.erase(mlstInputUpdates.begin());
 
 		switch(input.mInputType)
 		{
 		case eGamepadInputType_Button:
 			{
 				if(input.mfInputValue==0.0f)
-					mlstButtonsReleased.remove(input);
+					std::erase(mlstButtonsReleased, input);
 				else
-					mlstButtonsPressed.remove(input);
+					std::erase(mlstButtonsPressed, input);
 			}
 			break;
 		case eGamepadInputType_Hat:
-			mlstHatStateChanges.remove(input);
+			std::erase(mlstHatStateChanges, input);
 			break;
 		case eGamepadInputType_Axis:
-			mlstAxisChanges.remove(input);
+			std::erase(mlstAxisChanges, input);
 			break;
 		}
 
@@ -233,8 +233,8 @@ namespace hpl {
 	cGamepadInputData cGamepadXInput::GetButton()
 	{
 		cGamepadInputData button = mlstButtonsPressed.front();
-		mlstButtonsPressed.pop_front();
-		mlstInputUpdates.remove(button);
+		mlstButtonsPressed.erase(mlstButtonsPressed.begin());
+		std::erase(mlstInputUpdates, button);
 
 		return button;
 	}
@@ -251,8 +251,8 @@ namespace hpl {
 	cGamepadInputData cGamepadXInput::GetReleasedButton()
 	{
 		cGamepadInputData button = mlstButtonsReleased.front();
-		mlstButtonsReleased.pop_front();
-		mlstInputUpdates.remove(button);
+		mlstButtonsReleased.erase(mlstButtonsReleased.begin());
+		std::erase(mlstInputUpdates, button);
 
 		return button;
 	}
@@ -284,8 +284,8 @@ namespace hpl {
 	cGamepadInputData cGamepadXInput::GetUpdatedAxis()
 	{
 		cGamepadInputData axis = mlstAxisChanges.front();
-		mlstAxisChanges.pop_front();
-		mlstInputUpdates.remove(axis);
+		mlstAxisChanges.erase(mlstAxisChanges.begin());
+		std::erase(mlstInputUpdates, axis);
 
 		return axis;
 	}
@@ -315,7 +315,7 @@ namespace hpl {
 	cGamepadInputData cGamepadXInput::GetHatState()
 	{
 		cGamepadInputData change = mlstHatStateChanges.front();
-		mlstHatStateChanges.pop_front();
+		mlstHatStateChanges.erase(mlstHatStateChanges.begin());
 		return change;
 	}
 	

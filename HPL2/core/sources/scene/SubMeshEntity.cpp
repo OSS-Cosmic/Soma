@@ -19,15 +19,11 @@
 
 #include "scene/SubMeshEntity.h"
 
-#include <tracy/Tracy.hpp>
-
 #include "scene/MeshEntity.h"
 
 #include "resources/MaterialManager.h"
 #include "resources/MeshManager.h"
 #include "graphics/VertexBuffer.h"
-#include "graphics/Graphics.h"
-#include "graphics/GpuSkinningPass.h"
 #include "graphics/Material.h"
 #include "graphics/Mesh.h"
 #include "graphics/SubMesh.h"
@@ -60,7 +56,6 @@ namespace hpl {
 
 		mpMaterialManager = apMaterialManager;
 
-		mbGraphicsUpdated = false;
 
 		if(mpMeshEntity->GetMesh()->GetSkeleton())
 		{
@@ -150,168 +145,6 @@ namespace hpl {
 	}
 
 	//-----------------------------------------------------------------------
-
-	// Set Src as private variable to give this a little boost! Or?
-	static inline void MatrixFloatTransformSet(float *pDest, const cMatrixf &a_mtxA, const float* pSrc, const float fWeight)
-	{
-		pDest[0] = ( a_mtxA.m[0][0] * pSrc[0] + a_mtxA.m[0][1] * pSrc[1] + a_mtxA.m[0][2] * pSrc[2] + a_mtxA.m[0][3] ) * fWeight;
-		pDest[1] = ( a_mtxA.m[1][0] * pSrc[0] + a_mtxA.m[1][1] * pSrc[1] + a_mtxA.m[1][2] * pSrc[2] + a_mtxA.m[1][3] ) * fWeight;
-		pDest[2] = ( a_mtxA.m[2][0] * pSrc[0] + a_mtxA.m[2][1] * pSrc[1] + a_mtxA.m[2][2] * pSrc[2] + a_mtxA.m[2][3] ) * fWeight;
-	}
-
-	static inline void MatrixFloatRotateSet(float *pDest, const cMatrixf &a_mtxA, const float* pSrc, const float fWeight)
-	{
-		pDest[0] = ( a_mtxA.m[0][0] * pSrc[0] + a_mtxA.m[0][1] * pSrc[1] + a_mtxA.m[0][2] * pSrc[2] ) * fWeight;
-		pDest[1] = ( a_mtxA.m[1][0] * pSrc[0] + a_mtxA.m[1][1] * pSrc[1] + a_mtxA.m[1][2] * pSrc[2] ) * fWeight;
-		pDest[2] = ( a_mtxA.m[2][0] * pSrc[0] + a_mtxA.m[2][1] * pSrc[1] + a_mtxA.m[2][2] * pSrc[2] ) * fWeight;
-	}
-
-	//-----------------------------------------------------------------------
-
-	// Set Src as private variable to give this a little boost!Or?
-	static inline void MatrixFloatTransformAdd(float *pDest, const cMatrixf &a_mtxA, const float* pSrc, const float fWeight)
-	{
-		pDest[0] += ( a_mtxA.m[0][0] * pSrc[0] + a_mtxA.m[0][1] * pSrc[1] + a_mtxA.m[0][2] * pSrc[2] + a_mtxA.m[0][3] ) * fWeight;
-		pDest[1] += ( a_mtxA.m[1][0] * pSrc[0] + a_mtxA.m[1][1] * pSrc[1] + a_mtxA.m[1][2] * pSrc[2] + a_mtxA.m[1][3] ) * fWeight;
-		pDest[2] += ( a_mtxA.m[2][0] * pSrc[0] + a_mtxA.m[2][1] * pSrc[1] + a_mtxA.m[2][2] * pSrc[2] + a_mtxA.m[2][3] ) * fWeight;
-	}
-
-	static inline void MatrixFloatRotateAdd(float *pDest, const cMatrixf &a_mtxA, const float* pSrc, const float fWeight)
-	{
-		pDest[0] += ( a_mtxA.m[0][0] * pSrc[0] + a_mtxA.m[0][1] * pSrc[1] + a_mtxA.m[0][2] * pSrc[2] ) * fWeight;
-		pDest[1] += ( a_mtxA.m[1][0] * pSrc[0] + a_mtxA.m[1][1] * pSrc[1] + a_mtxA.m[1][2] * pSrc[2] ) * fWeight;
-		pDest[2] += ( a_mtxA.m[2][0] * pSrc[0] + a_mtxA.m[2][1] * pSrc[1] + a_mtxA.m[2][2] * pSrc[2] ) * fWeight;
-	}
-
-	//-----------------------------------------------------------------------
-
-	void cSubMeshEntity::UpdateGraphicsForFrame(float afFrameTime)
-	{
-		ZoneScopedN("cSubMeshEntity::UpdateGraphicsForFrame");
-		////////////////////////////////////
-		//Update things in parent first.
-		mpMeshEntity->UpdateGraphicsForFrame(afFrameTime);
-
-		////////////////////////////////////
-		// If it has dynamic mesh, update it.
-		if(mpDynVtxBuffer)
-		{
-			// cGpuSkinningPass already skinned this pose on the GPU (in
-			// cWorld::PrepareFrame). Anything it missed -- an entity outside the
-			// world's mesh lists, or a pose that changed after PrepareFrame --
-			// falls through to the CPU loop below.
-			if(mlGpuSkinnedVersion == mpMeshEntity->mlBoneMatricesVersion)
-			{
-				cGpuSkinningPass *pGpuSkin = Interface<cGraphics>::Get()->gpuSkinning;
-				if(pGpuSkin && pGpuSkin->IsActive())
-					return;
-			}
-
-			if(mpMeshEntity->mbSkeletonPhysicsSleeping && mbGraphicsUpdated)
-			{
-				return;
-			}
-			
-			mbGraphicsUpdated = true;
-
-			const float *pBindPos = mpSubMesh->GetVertexBuffer()->GetFloatArray(eVertexBufferElement_Position);
-			const float *pBindNormal = mpSubMesh->GetVertexBuffer()->GetFloatArray(eVertexBufferElement_Normal);
-			const float *pBindTangent = mpSubMesh->GetVertexBuffer()->GetFloatArray(eVertexBufferElement_Texture1Tangent);
-
-			float *pSkinPos = mpDynVtxBuffer->GetFloatArray(eVertexBufferElement_Position);
-			float *pSkinNormal = mpDynVtxBuffer->GetFloatArray(eVertexBufferElement_Normal);
-			float *pSkinTangent = mpDynVtxBuffer->GetFloatArray(eVertexBufferElement_Texture1Tangent);
-
-			const int lVtxStride = mpDynVtxBuffer->GetElementNum(eVertexBufferElement_Position);
-			const int lVtxNum = mpDynVtxBuffer->GetVertexNum();
-
-			for(int vtx=0; vtx < lVtxNum; vtx++)
-			{
-				//To count the bone bindings
-				int lCount = 0;
-				//Get pointer to weights and bone index.
-				const float *pWeight = &mpSubMesh->mvVertexWeights[vtx*4];
-				if(*pWeight==0)
-				{
-					// Unweighted vertex keeps its bind pose. Advance the stream
-					// pointers too, or every later vertex is skinned off by one.
-					pBindPos += lVtxStride;
-					pSkinPos += lVtxStride;
-					pBindNormal += 3;
-					pSkinNormal += 3;
-					pBindTangent += 4;
-					pSkinTangent += 4;
-					continue;
-				}
-
-				const unsigned char *pBoneIdx = &mpSubMesh->mvVertexBones[vtx*4];
-
-				const cMatrixf &mtxTransform = mpMeshEntity->mvBoneMatrices[*pBoneIdx];
-				
-				
-				MatrixFloatTransformSet(pSkinPos,mtxTransform, pBindPos, *pWeight);
-
-				MatrixFloatRotateSet(pSkinNormal,mtxTransform, pBindNormal, *pWeight);
-
-				MatrixFloatRotateSet(pSkinTangent,mtxTransform, pBindTangent, *pWeight);
-
-				++pWeight; ++pBoneIdx; ++lCount;
-
-				//Iterate weights until 0 is found or count < 4
-				while(*pWeight != 0 && lCount < 4)
-				{
-					//Log("Boneidx: %d Count %d Weight: %f\n",(int)*pBoneIdx,lCount, *pWeight);				
-					const cMatrixf &mtxTransform = mpMeshEntity->mvBoneMatrices[*pBoneIdx];
-
-					//Transform with the local movement of the bone.
-					MatrixFloatTransformAdd(pSkinPos,mtxTransform, pBindPos, *pWeight);
-
-					MatrixFloatRotateAdd(pSkinNormal,mtxTransform, pBindNormal, *pWeight);
-
-					MatrixFloatRotateAdd(pSkinTangent,mtxTransform, pBindTangent, *pWeight);
-
-					++pWeight; ++pBoneIdx; ++lCount;
-				}
-
-				pBindPos += lVtxStride;
-				pSkinPos += lVtxStride;
-
-				pBindNormal += 3;
-				pSkinNormal += 3;
-
-				pBindTangent += 4;
-				pSkinTangent += 4;
-			}
-
-			//No stencil shadows:
-			/*float *pSkinPosArray = mpDynVtxBuffer->GetArray(eVertexElementFlag_Position);
-			if(mpMeshEntity->GetRenderFlagBit(eRenderableFlag_ShadowCaster))
-			{
-				//Update the shadow double
-				memcpy(&pSkinPosArray[lVtxStride*lVtxNum],pSkinPosArray,sizeof(float)*lVtxStride*lVtxNum);
-				for(int vtx=lVtxStride*lVtxNum + lVtxStride-1; vtx < lVtxStride*lVtxNum*2; vtx+=lVtxStride)
-				{
-					pSkinPosArray[vtx] = 0;
-				}
-			}*/
-
-			//Update buffer
-			mpDynVtxBuffer->UpdateData(eVertexElementFlag_Position | eVertexElementFlag_Normal | eVertexElementFlag_Texture1,false);
-			
-			//No stencil shadows:
-			/*if(mpMeshEntity->GetRenderFlagBit(eRenderableFlag_ShadowCaster))
-			{
-				//Update triangles
-				cMath::CreateTriangleData(mvDynTriangles,
-					mpDynVtxBuffer->GetIndices(), mpDynVtxBuffer->GetIndexNum(),
-					pSkinPosArray, lVtxStride, lVtxNum);
-			}*/
-		}
-		
-	}
-
-	//-----------------------------------------------------------------------
-
 
 	cVertexBuffer* cSubMeshEntity::GetVertexBuffer()
 	{

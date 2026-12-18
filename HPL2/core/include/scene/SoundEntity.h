@@ -50,7 +50,7 @@ namespace hpl {
 		virtual void OnStart(cSoundEntity *apSoundEntity)=0;
 	};
 
-	typedef std::list<iSoundEntityGlobalCallback*> tSoundEntityGlobalCallbackList;
+	typedef std::vector<iSoundEntityGlobalCallback*> tSoundEntityGlobalCallbackList;
 	typedef tSoundEntityGlobalCallbackList::iterator tSoundEntityGlobalCallbackListIt;
 
 	//------------------------------------------

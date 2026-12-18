@@ -291,7 +291,7 @@ namespace hpl {
 		tNodeStateVec mvTempBoneStates;
 
 		std::vector<cMatrixf> mvBoneMatrices;
-		// Bumped every time mvBoneMatrices is recomputed. cGpuSkinningPass and the
+		// Bumped only when the resulting bone matrices change. cGpuSkinningPass and the
 		// CPU fallback in cSubMeshEntity compare it to decide whether to re-skin.
 		uint32_t mlBoneMatricesVersion = 0;
 		// Bone matrices as 3x4 rows for cGpuSkinningPass. Deferred to

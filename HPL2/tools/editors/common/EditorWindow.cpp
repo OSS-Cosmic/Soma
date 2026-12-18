@@ -277,7 +277,7 @@ void iEditorWindow::DestroyInput(iEditorInput* apInput)
 {
 	if(apInput)
 	{
-		mlstInputs.remove(apInput);
+		std::erase(mlstInputs, apInput);
 		hplDelete(apInput);
 	}
 }

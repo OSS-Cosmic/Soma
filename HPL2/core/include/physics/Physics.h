@@ -20,7 +20,7 @@
 #ifndef HPL_Physics_H
 #define HPL_Physics_H
 
-#include <list>
+#include <vector>
 #include <map>
 #include "engine/Updateable.h"
 #include "system/SystemTypes.h"
@@ -38,7 +38,7 @@ namespace hpl {
 
 	//------------------------------------------------
 
-	typedef std::list<iPhysicsWorld*> tPhysicsWorldList;
+	typedef std::vector<iPhysicsWorld*> tPhysicsWorldList;
 	typedef tPhysicsWorldList::iterator tPhysicsWorldListIt;
 
 	typedef std::map<tString, cSurfaceData*> tSurfaceDataMap;
@@ -56,7 +56,7 @@ namespace hpl {
 		float mfCount;
 	};
 
-	typedef std::list<cPhysicsImpactCount> tPhysicsImpactCountList;
+	typedef std::vector<cPhysicsImpactCount> tPhysicsImpactCountList;
 	typedef tPhysicsImpactCountList::iterator tPhysicsImpactCountListIt;
 
 	//------------------------------------------------

@@ -26,6 +26,7 @@
 #include "scene/World.h"
 
 #include <tracy/Tracy.hpp>
+#include <unordered_map>
 
 #include <tinyxml2.h>
 
@@ -153,6 +154,20 @@ bool IsReallocBuffer(size_t len, size_t &reserved) {
 //////////////////////////////////////////////////////////////////////////
 
 //-----------------------------------------------------------------------
+
+struct cWorld::TlasScratch {
+  struct StaticInstance {
+    VkAccelerationStructureInstanceKHR record{};
+    cMatrixf model;
+    uint32_t flags = 0;
+    bool forceOpaque = false;
+    bool allShadows = false;
+    bool translucent = false;
+  };
+  std::vector<StaticInstance> statics;
+  bool builtEmpty = false;
+  std::vector<VkAccelerationStructureInstanceKHR> instances;
+};
 
 cWorld::cWorld(tString asName, cGraphics *apGraphics, cResources *apResources,
                cSound *apSound, cPhysics *apPhysics, cScene *apScene,
@@ -402,9 +417,7 @@ void cWorld::Compile(bool abCalcPhysicsWorldSize) {
     // combined static meshes) can extend well past them, and anything outside
     // the world box is dropped from the Newton broadphase, so the player falls
     // through it. Fold every body in.
-    cPhysicsBodyIterator bodyIt = mpPhysicsWorld->GetBodyIterator();
-    while (bodyIt.HasNext()) {
-      iPhysicsBody *pBody = bodyIt.Next();
+    for (iPhysicsBody *pBody : mpPhysicsWorld->GetBodies()) {
       const cVector3f vBodyMin = pBody->GetBoundingVolume()->GetMin();
       const cVector3f vBodyMax = pBody->GetBoundingVolume()->GetMax();
       if (bHasBounds) {
@@ -1386,8 +1399,15 @@ uint32_t cWorld::SubmitRenderableObject(iRenderable *pObject,
   if (materialId == UINT32_MAX)
     return UINT32_MAX; // material-slot pool exhausted — skip this object
 
+  return SubmitObjectData(pObject, pVB, pMat, materialId,
+                          pObject->GetModelMatrix(apFrustum), cookieSalt);
+}
+
+uint32_t cWorld::SubmitObjectData(iRenderable *pObject, cVertexBuffer *pVB,
+                                  cMaterial *pMat, uint32_t materialId,
+                                  cMatrixf *model, uint32_t cookieSalt) {
   ObjectSubmitDesc d;
-  d.modelMatrix = pObject->GetModelMatrix(apFrustum);
+  d.modelMatrix = model;
   d.materialId = materialId;
   // UV animation/transform is per material and must travel with the object
   // slot; a shared slot may be submitted by multiple viewport panes.
@@ -1411,7 +1431,8 @@ uint32_t cWorld::SubmitRenderableObject(iRenderable *pObject,
         d.emitterOwnerId = pMeshEnt->GetEmitterOwnerId();
     }
   }
-  FillForceFieldData(d, pMat, pObject->GetBoundingVolume());
+  if (pMat->GetForceFieldAffected())
+    FillForceFieldData(d, pMat, pObject->GetBoundingVolume());
   static_assert(kObjectFlagGiIgnoreIllumBrightness ==
                     eRenderableFlag_GiIgnoreIllumBrightness,
                 "shader flag mirrors GraphicsTypes.h");
@@ -1507,21 +1528,34 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
               (uint32_t)D3D12_RAYTRACING_INSTANCE_FLAG_FORCE_NON_OPAQUE,
       "RIAccelInstanceBits_e must match D3D12_RAYTRACING_INSTANCE_FLAG_*");
 #endif
-  std::vector<VkAccelerationStructureInstanceKHR> tlasInstances;
+  if (!mpTlasScratch)
+    mpTlasScratch = std::make_unique<TlasScratch>();
+  auto &tlasInstances = mpTlasScratch->instances;
+  auto &statics = mpTlasScratch->statics;
+  tlasInstances.clear();
+  size_t staticIndex = 0;
+  int64_t staticHits = 0, materialHits = 0, blasHits = 0;
+
+  // This walk is read-only with respect to materials. Limit reuse to this
+  // batch: editor and viewport passes can mutate texture slots later in-frame.
+  struct MaterialEntry {
+    uint32_t id;
+    bool opaque;
+  };
+  std::unordered_map<cMaterial *, MaterialEntry> materials;
 
   // Walk both containers with NO frustum cull. Only sub-meshes are ray-traced
   // (particles/billboards/beams/ropes/decals are never TLAS instances); opaque
   // meshes always enter, translucent meshes only when refractive/reflective
   // (matching the surfel ray-bounce set — plain additive/dissolve translucents
   // would feed a slot with no albedo into the ray cone).
-  auto handler = [&](iRenderable *pObject) {
+  auto handler = [&](iRenderable *pObject, bool staticSet) {
     if (!pObject || pObject->GetRenderType() != eRenderableType_SubMesh)
       return;
     const bool shadowOnly =
         pObject->GetRenderFlagBit(eRenderableFlag_ShadowOnly);
     if (!rendering::IsObjectIsVisible(
-            pObject, shadowOnly ? 0 : eRenderableFlag_VisibleInNonReflection,
-            {}))
+            pObject, eRenderableFlag_VisibleInNonReflection, {}))
       return;
     cMaterial *pMat = pObject->GetMaterial();
     if (!pMat)
@@ -1545,7 +1579,25 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
     // BuildBlas submits the VB geometry first (internal SubmitToGPU), so the
     // BLAS
     // + the submitObject payload (below) see the post-realloc index count.
-    vb->BuildBlas(&mpGraphics->blasSubmit.cmds[0], &mpGraphics->device, cntx);
+    if (vb->BlasCurrent())
+      ++blasHits;
+    else
+      vb->BuildBlas(&mpGraphics->blasSubmit.cmds[0], &mpGraphics->device, cntx);
+
+    auto [it, inserted] = materials.try_emplace(pMat);
+    if (inserted) {
+      it->second.id = mpGraphics->globalset
+                          ->submitMaterial(cntx, pMat, (uint32_t)mpGraphics->frameIndex)
+                          .materialId;
+      it->second.opaque = !translucent && !pMat->GetImage(eMaterialTexture_Alpha) &&
+                          !pMat->GetImage(eMaterialTexture_DissolveAlpha) &&
+                          !pMat->GetUseAlphaDissolveFilter();
+    } else {
+      ++materialHits;
+    }
+    const MaterialEntry &material = it->second;
+    if (material.id == UINT32_MAX)
+      return;
 
     // Submit the renderable into the bindless object pool, stamping its slot
     // into instanceCustomIndex. The opaque path keys on the raw unique cookie —
@@ -1553,8 +1605,9 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
     // slot. The translucent path salts the cookie so its TLAS slot stays
     // disjoint from the translucent mesh pass's slot for the same renderable
     // (it occupies both).
-    const uint32_t slot = SubmitRenderableObject(
-        pObject, cntx, apFrustum, translucent ? 0x71A57AA5u : 0u);
+    cMatrixf *pMtx = pObject->GetModelMatrix(apFrustum);
+    const uint32_t slot = SubmitObjectData(
+        pObject, vb, pMat, material.id, pMtx, translucent ? 0x71A57AA5u : 0u);
     if (slot == UINT32_MAX)
       return;
 
@@ -1564,44 +1617,56 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
     if (!blas || blas->isEmpty())
       return;
 
-    // VkAccelerationStructureInstanceKHR::transform is row-major 3x4; modelF4
-    // is column-major (GLSL mat4), so index it as [col*4 + row] to read
-    // row-by-row.
-    cMatrixf *pMtx = pObject->GetModelMatrix(apFrustum);
-    const ml::float4x4 modelF4 =
-        cMath::ToFloatTranspose4x4(pMtx ? *pMtx : cMatrixf::Identity);
-    VkAccelerationStructureInstanceKHR inst = {};
-    for (int r = 0; r < 3; ++r)
-      for (int c = 0; c < 4; ++c)
-        inst.transform.matrix[r][c] = modelF4.a[c * 4 + r];
-    inst.instanceCustomIndex = slot;
-    inst.mask =
-        shadowOnly ? 0 : (translucent ? kRayMaskTranslucent : kRayMaskOpaque);
-    // Apply the global shadow policy here so shadow queries always use the
-    // shadow bit. Proxies stay out of primary/GI/reflection rays, and the
-    // visible mesh they replace cannot seal the proxy's open windows.
-    if (!translucent &&
-        !pObject->GetRenderFlagBit(eRenderableFlag_ShadowReplaced) &&
-        (mpGraphics->allLightsCastShadows ||
-         pObject->GetRenderFlagBit(eRenderableFlag_ShadowCaster)))
-      inst.mask |= kRayMaskShadow;
-    inst.instanceShaderBindingTableRecordOffset = 0;
-    inst.flags = RI_ACCEL_INSTANCE_TRIANGLE_FLIP_FACING;
-    // Path-traced rays continue through glass, so they must hit its back faces
-    // on the way out even though the ray flags cull back faces for opaque hits.
-    if (translucent)
-      inst.flags |= RI_ACCEL_INSTANCE_TRIANGLE_CULL_DISABLE;
-    if (!translucent) {
-      const bool dissolveFlags =
-          pMat->GetImage(eMaterialTexture_DissolveAlpha) ||
-          pMat->GetUseAlphaDissolveFilter();
-      if (!pMat->GetImage(eMaterialTexture_Alpha) &&
-          pObject->GetCoverageAmount() >= 1.0f && !dissolveFlags)
-        inst.flags |= RI_ACCEL_INSTANCE_FORCE_OPAQUE;
-    }
     const uint64_t blasAddress = blas->getDeviceAddress(&mpGraphics->device);
     assert(blasAddress != 0);
-    inst.accelerationStructureReference = blasAddress;
+    const cMatrixf &model = pMtx ? *pMtx : cMatrixf::Identity;
+    const bool forceOpaque = material.opaque && pObject->GetCoverageAmount() >= 1.0f;
+    const uint32_t flags = pObject->GetRenderFlags();
+    // Cache the packed base record in traversal order. Validate all its inputs
+    // even on a hit: slots can be evicted and static sets can be reordered.
+    TlasScratch::StaticInstance *cached = nullptr;
+    if (staticSet) {
+      if (staticIndex == statics.size())
+        statics.emplace_back();
+      cached = &statics[staticIndex++];
+    }
+    VkAccelerationStructureInstanceKHR inst = {};
+    if (cached && cached->record.accelerationStructureReference == blasAddress &&
+        cached->record.instanceCustomIndex == slot && cached->flags == flags &&
+        cached->forceOpaque == forceOpaque && cached->translucent == translucent &&
+        cached->allShadows == mpGraphics->allLightsCastShadows &&
+        cached->model == model) {
+      inst = cached->record;
+      ++staticHits;
+    } else {
+      const ml::float4x4 modelF4 =
+          cMath::ToFloatTranspose4x4(model);
+      for (int r = 0; r < 3; ++r)
+        for (int c = 0; c < 4; ++c)
+          inst.transform.matrix[r][c] = modelF4.a[c * 4 + r];
+      inst.instanceCustomIndex = slot;
+      inst.mask =
+          shadowOnly ? 0 : (translucent ? kRayMaskTranslucent : kRayMaskOpaque);
+      // Apply the global shadow policy here so shadow queries always use the
+      // shadow bit. Proxies stay out of primary/GI/reflection rays, and the
+      // visible mesh they replace cannot seal the proxy's open windows.
+      if (!translucent &&
+          !pObject->GetRenderFlagBit(eRenderableFlag_ShadowReplaced) &&
+          (mpGraphics->allLightsCastShadows ||
+           pObject->GetRenderFlagBit(eRenderableFlag_ShadowCaster)))
+        inst.mask |= kRayMaskShadow;
+      inst.instanceShaderBindingTableRecordOffset = 0;
+      inst.flags = RI_ACCEL_INSTANCE_TRIANGLE_FLIP_FACING;
+      // Path-traced rays continue through glass, so they must hit its back faces
+      // on the way out even though the ray flags cull back faces for opaque hits.
+      if (translucent)
+        inst.flags |= RI_ACCEL_INSTANCE_TRIANGLE_CULL_DISABLE;
+      if (forceOpaque)
+        inst.flags |= RI_ACCEL_INSTANCE_FORCE_OPAQUE;
+      inst.accelerationStructureReference = blasAddress;
+      if (cached)
+        *cached = {inst, model, flags, forceOpaque, mpGraphics->allLightsCastShadows, translucent};
+    }
     // Two-sided shadow casters: shadow rays cull front faces, so a one-sided
     // wall only blocks light arriving on its visible side. A cull-disabled
     // shadow-only twin blocks both sides while primary/GI/reflection rays keep
@@ -1617,17 +1682,26 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
     if (inst.mask != 0)
       tlasInstances.push_back(inst);
   };
-  for (int i = 0; i < eWorldContainerType_LastEnum; ++i) {
-    ZoneScopedN("cWorld::BuildTlas walk set");
-    cRenderableSet *pSet = &mvRenderableSets[i];
-    {
-      ZoneScopedN("UpdateBeforeRendering");
-      pSet->UpdateBeforeRendering();
-    }
-    rendering::WalkAndPrepareRenderList(pSet, apFrustum, handler,
-                                        eRenderableFlag_VisibleInNonReflection,
-                                        /*abIgnoreFrustumCull=*/true);
+  // A whole-world walk never queries the frustum AABB array. The raster
+  // renderer refreshes that array before its own camera queries.
+  {
+    ZoneScopedN("TLAS static instances");
+    for (auto *object : mvRenderableSets[eWorldContainerType_Static].GetObjects())
+      handler(object, true);
   }
+  statics.resize(staticIndex);
+  const size_t staticCount = tlasInstances.size();
+  {
+    ZoneScopedN("TLAS dynamic instances");
+    for (auto *object : mvRenderableSets[eWorldContainerType_Dynamic].GetObjects())
+      handler(object, false);
+  }
+  TracyPlot("TLAS static instances", (int64_t)staticCount);
+  TracyPlot("TLAS dynamic instances", (int64_t)(tlasInstances.size() - staticCount));
+  TracyPlot("TLAS static records reused", staticHits);
+  TracyPlot("TLAS material hits", materialHits);
+  TracyPlot("TLAS material misses", (int64_t)materials.size());
+  TracyPlot("TLAS BLAS skipped", blasHits);
   // Light emitters: one procedural instance per lit light, the unit AABB
   // scaled + moved onto the emitter's bounds. Hit group 1 (the procedural
   // group: closest-hit + emitter intersection shader); only scatter rays carry
@@ -1661,7 +1735,7 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
   // Emit one TLAS build into the primary cmd buffer. Also runs once with zero
   // instances when no TLAS exists yet (empty editor world): every RT descriptor
   // push requires a valid handle, and rays into an empty TLAS just miss.
-  if (tlasInstances.empty() && !mpTlas.isEmpty())
+  if (tlasInstances.empty() && mpTlasScratch->builtEmpty && !mpTlas.isEmpty())
     return;
 
   const uint32_t instanceCount = (uint32_t)tlasInstances.size();
@@ -1781,6 +1855,7 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
     build.scratchBuffer = &scratchReq.block.buffer;
     build.scratchOffset = scratchReq.bufferOffset;
     mpGraphics->primary.cmds[0].buildTlas(&mpGraphics->device, &build, 1);
+    mpTlasScratch->builtEmpty = instanceCount == 0;
 
     // Consumed by both the RT pipelines and fragment-stage ray queries — one
     // barrier covers both.
@@ -2064,12 +2139,12 @@ cMeshEntity *cWorld::GetDynamicMeshEntity(const tString &asName) {
 
 //-----------------------------------------------------------------------
 
-cMeshEntityIterator cWorld::GetDynamicMeshEntityIterator() {
-  return cMeshEntityIterator(&mlstDynamicMeshEntities);
+const tMeshEntityList &cWorld::GetDynamicMeshEntities() const {
+  return mlstDynamicMeshEntities;
 }
 
-cMeshEntityIterator cWorld::GetStaticMeshEntityIterator() {
-  return cMeshEntityIterator(&mlstStaticMeshEntities);
+const tMeshEntityList &cWorld::GetStaticMeshEntities() const {
+  return mlstStaticMeshEntities;
 }
 
 //-----------------------------------------------------------------------
@@ -2220,6 +2295,7 @@ void cWorld::SetRendererBackend(eRendererBackend aBackend) {
     mpTlas = {};
     mpTlasStorage = {};
     mpTlasInstanceBuffer = {};
+    mpTlasScratch.reset();
     mTlasCapacity = 0;
   }
 
@@ -2290,8 +2366,8 @@ cBillboard *cWorld::GetBillboardFromUniqueID(int alID) {
 
 //-----------------------------------------------------------------------
 
-cBillboardIterator cWorld::GetBillboardIterator() {
-  return cBillboardIterator(&mlstBillboards);
+const tBillboardList &cWorld::GetBillboards() const {
+  return mlstBillboards;
 }
 
 //-----------------------------------------------------------------------
@@ -2330,7 +2406,7 @@ cBeam *cWorld::GetBeamFromUniqueID(int alID) {
 
 //-----------------------------------------------------------------------
 
-cBeamIterator cWorld::GetBeamIterator() { return cBeamIterator(&mlstBeams); }
+const tBeamList &cWorld::GetBeams() const { return mlstBeams; }
 
 //-----------------------------------------------------------------------
 
@@ -2498,8 +2574,8 @@ cGuiSetEntity *cWorld::GetGuiSetEntityFromUniqueID(int alID) {
   return NULL;
 }
 
-cGuiSetEntityIterator cWorld::GetGuiSetEntityIterator() {
-  return cGuiSetEntityIterator(&mlstGuiSetEntities);
+const tGuiSetEntityList &cWorld::GetGuiSetEntities() const {
+  return mlstGuiSetEntities;
 }
 
 //-----------------------------------------------------------------------
@@ -2534,8 +2610,8 @@ cRopeEntity *cWorld::GetRopeEntityFromUniqueID(int alID) {
   return NULL;
 }
 
-cRopeEntityIterator cWorld::GetRopeEntityIterator() {
-  return cRopeEntityIterator(&mlstRopeEntities);
+const tRopeEntityList &cWorld::GetRopeEntities() const {
+  return mlstRopeEntities;
 }
 
 //-----------------------------------------------------------------------
@@ -2571,8 +2647,8 @@ cFogArea *cWorld::GetFogAreaFromUniqueID(int alID) {
   return NULL;
 }
 
-cFogAreaIterator cWorld::GetFogAreaIterator() {
-  return cFogAreaIterator(&mlstFogAreas);
+const tFogAreaList &cWorld::GetFogAreas() const {
+  return mlstFogAreas;
 }
 
 //-----------------------------------------------------------------------
@@ -2651,16 +2727,12 @@ void cWorld::DestroySoundEntity(cSoundEntity *apEntity) {
 void cWorld::DestroyAllSoundEntities() {
   // Make sure no body has any sound entity
   if (mpPhysicsWorld) {
-    cPhysicsBodyIterator bodyIt = mpPhysicsWorld->GetBodyIterator();
-    while (bodyIt.HasNext()) {
-      iPhysicsBody *pBody = bodyIt.Next();
+    for (iPhysicsBody *pBody : mpPhysicsWorld->GetBodies()) {
       pBody->SetScrapeSoundEntity(NULL);
       pBody->SetRollSoundEntity(NULL);
     }
 
-    cPhysicsJointIterator jointIt = mpPhysicsWorld->GetJointIterator();
-    while (jointIt.HasNext()) {
-      iPhysicsJoint *pJoint = jointIt.Next();
+    for (iPhysicsJoint *pJoint : mpPhysicsWorld->GetJoints()) {
       pJoint->SetSound(NULL);
     }
   }
@@ -2906,8 +2978,8 @@ cDummyRenderable *cWorld::GetDummyRenderableFromUniqueID(int alID) {
   return NULL;
 }
 
-cDummyRenderableIterator cWorld::GetDummyRenderableIterator() {
-  return cDummyRenderableIterator(&mlstDummyRenderables);
+const tDummyRenderableList &cWorld::GetDummyRenderables() const {
+  return mlstDummyRenderables;
 }
 
 //-----------------------------------------------------------------------
@@ -2937,86 +3009,59 @@ void cWorld::RemoveRenderableFromContainer(iRenderable *apObject) {
 //-----------------------------------------------------------------------
 
 void cWorld::UpdateParticles(float afTimeStep) {
-  tParticleSystemListIt it = mlstParticleSystems.begin();
-
-  while (it != mlstParticleSystems.end()) {
-    cParticleSystem *pPS = *it;
+  for (size_t i = 0; i < mlstParticleSystems.size();) {
+    auto *pPS = mlstParticleSystems[i];
 
     pPS->UpdateLogic(afTimeStep);
 
     // Check if the system is alive, else destroy
     if (pPS->GetRemoveWhenDead() && pPS->IsDead()) {
-      it = mlstParticleSystems.erase(it);
+      mlstParticleSystems.erase(mlstParticleSystems.begin() + i);
       for (int i = 0; i < pPS->GetEmitterNum(); ++i) {
         RemoveRenderableFromContainer(pPS->GetEmitter(i));
       }
       hplDelete(pPS);
     } else {
-      it++;
+      ++i;
     }
   }
 }
 //-----------------------------------------------------------------------
 
 void cWorld::UpdateEntities(float afTimeStep) {
-  // static size_t lLastSize = 0;
-  // bool bRenderDebug = lLastSize != mlstDynamicMeshEntities.size() &&
-  // mlstDynamicMeshEntities.size()>=2; if(mlstDynamicMeshEntities.size()>=2)
-  // lLastSize = mlstDynamicMeshEntities.size();
-
-  tMeshEntityListIt MeshIt = mlstDynamicMeshEntities.begin();
-  tMeshEntityListIt endIt = mlstDynamicMeshEntities.end();
-  // if(bRenderDebug)Log("----\n");
-  for (; MeshIt != endIt; MeshIt++) {
-    cMeshEntity *pEntity = *MeshIt;
-
-    if (pEntity->IsActive()) {
-      // if(pEntity->IsStatic()==false)
-      // START_TIMING_EX(pEntity->GetName().c_str(),entity);
+  for (size_t i = 0; i < mlstDynamicMeshEntities.size(); ++i) {
+    auto *pEntity = mlstDynamicMeshEntities[i];
+    if (pEntity->IsActive())
       pEntity->UpdateLogic(afTimeStep);
-      // if(bRenderDebug) Log("Enitity '%s'. Pos: (%s), Matrix: (%s)\n",
-      // pEntity->GetName().c_str(),
-      // pEntity->GetWorldPosition().ToString().c_str(),
-      // pEntity->GetWorldMatrix().ToString().c_str());
-      // if(pEntity->IsStatic()==false) STOP_TIMING(entity);
-    }
   }
-  // if(bRenderDebug)Log("----\n");
 }
 
 //-----------------------------------------------------------------------
 
 void cWorld::UpdateLights(float afTimeStep) {
-  tLightListIt it = mlstLights.begin();
-
-  while (it != mlstLights.end()) {
-    iLight *pLight = *it;
-
+  for (size_t i = 0; i < mlstLights.size(); ++i) {
+    auto *pLight = mlstLights[i];
     if (pLight->IsActive())
       pLight->UpdateLogic(afTimeStep);
-
-    ++it;
   }
 }
 
 //-----------------------------------------------------------------------
 
 void cWorld::UpdateSoundEntities(float afTimeStep) {
-  tSoundEntityListIt it = mlstSoundEntities.begin();
-
-  while (it != mlstSoundEntities.end()) {
-    cSoundEntity *pSound = *it;
+  for (size_t i = 0; i < mlstSoundEntities.size();) {
+    auto *pSound = mlstSoundEntities[i];
 
     if (pSound->IsActive())
       pSound->UpdateLogic(afTimeStep);
 
     // Check if the system is stopped, else destroy
     if (pSound->IsStopped() && pSound->GetRemoveWhenOver()) {
-      it = mlstSoundEntities.erase(it);
+      mlstSoundEntities.erase(mlstSoundEntities.begin() + i);
       // mlstSoundEntityPool.push_back(pSound);
       hplDelete(pSound);
     } else {
-      it++;
+      ++i;
     }
   }
 }

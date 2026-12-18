@@ -1628,10 +1628,8 @@ void iLuxEnemy::UpdateCheckStuckAtDoor(float afTimeStep)
 
 	//////////////////////
 	// Iterate entities and look for a door overlapping
-    cLuxEntityIterator entIt = mpMap->GetEntityIterator();
-	while(entIt.HasNext())
+    for (iLuxEntity *pEntity : mpMap->GetEntities())
 	{
-		iLuxEntity *pEntity = entIt.Next();
 		if(pEntity->GetEntityType() != eLuxEntityType_Prop) continue;
 		if(pEntity->GetDestroyMe()) continue;
 
@@ -1834,7 +1832,7 @@ void iLuxEnemy::UpdateAlignEntityWithGroundRay(float afTimeStep)
 	// Add dist to list, pop oldest element if full
 	mlstGroundCheckDists.push_back(fDist);
 	if((int)mlstGroundCheckDists.size() > mlMaxGroundCheckDists)
-		mlstGroundCheckDists.pop_front();
+		mlstGroundCheckDists.erase(mlstGroundCheckDists.begin());
 
 	///////////////////////////////////
 	// Calculate avg dist.
@@ -2103,12 +2101,11 @@ cLuxProp_Object* iLuxEnemy::GetClosestFood(float afMaxDist, float afMaxHeightDis
 	cLuxProp_Object *pOutputFood=NULL;
 	float fShortestDist=-1;
 
-	cLuxEntityIterator it = mpMap->GetEntityIterator();
-	while(it.HasNext())
+	for (iLuxEntity *pEntity : mpMap->GetEntities())
 	{
 		///////////////////////////////////////////
 		// Check so type is correct
-		iLuxEntity *pEntity = it.Next();
+
         if(pEntity->GetEntityType() != eLuxEntityType_Prop) continue;
 		
 		iLuxProp *pProp = static_cast<iLuxProp*>(pEntity);

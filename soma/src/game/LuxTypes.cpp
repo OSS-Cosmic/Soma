@@ -159,10 +159,10 @@ void iLuxCollideCallbackContainer::CheckCollisionCallback(const tString& asName,
 	mbUpdatingCollideCallbacks = true;
     
 	/////////////////////
-	//Iterate the collide callbacks
-	for(tLuxCollideCallbackListIt it = mlstCollideCallbacks.begin(); it != mlstCollideCallbacks.end(); ++it)
+	// Scripts can add callbacks during dispatch. Removals are deferred.
+	for (size_t i = 0; i < mlstCollideCallbacks.size(); ++i)
 	{
-		cLuxCollideCallback *pCallback = *it;
+		cLuxCollideCallback *pCallback = mlstCollideCallbacks[i];
 		iLuxEntity *pEntity = pCallback->mpCollideEntity;
 		bool bCollide=false;
 
@@ -186,20 +186,7 @@ void iLuxCollideCallbackContainer::CheckCollisionCallback(const tString& asName,
 				// Auto remove
 				if(pCallback->mbDeleteWhenColliding)
 				{
-					// Check so it is not already in delete list
-					bool bCallbackExistInDeleteList = false;
-					for(tLuxCollideCallbackListIt it = mlstDeleteCallbacks.begin(); it != mlstDeleteCallbacks.end(); ++it)
-					{
-						cLuxCollideCallback *pTestCallback = *it;
-						if(pTestCallback == pCallback) 
-						{
-							bCallbackExistInDeleteList = true;
-							break;
-						}
-					}
-					
-					// Add to delete list (if not already there)
-					if(bCallbackExistInDeleteList==false)
+					if (std::find(mlstDeleteCallbacks.begin(), mlstDeleteCallbacks.end(), pCallback) == mlstDeleteCallbacks.end())
 					{
 						mlstDeleteCallbacks.push_back(pCallback);
 					}

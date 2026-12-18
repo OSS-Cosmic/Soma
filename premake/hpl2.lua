@@ -20,7 +20,6 @@ project(name)
     -- legacy OALWrapper layout put headers under include/OALWrapper/; the vendored
     -- layout puts them under HPL2/extern/OpenAL/OpenAL/, so the #else "OpenAL/"
     -- prefix is the correct one. Leave the macro undefined to take that branch.
-    defines { "USE_SDL2" }
 
     -- All source patterns are run through glob()/os.matchfiles; patterns matching
     -- nothing are silently dropped (several literal names in the impl list don't
@@ -39,7 +38,7 @@ project(name)
     local impl_patterns = {
         "SqScript.cpp",
         "BitmapLoader*", "*Newton.cpp", "LegacyVertexBuffer.cpp",
-        "GamepadSDL.cpp", "GamepadSDL2.cpp", "KeyboardSDL.cpp", "MouseSDL.cpp",
+        "GamepadSDL2.cpp", "KeyboardSDL.cpp", "MouseSDL.cpp",
         "TimerSDL.cpp", "LowLevelInputSDL.cpp",
         "LowLevelResourcesSDL.cpp", "LowLevelSystemSDL.cpp", "SDLEngineSetup.cpp",
         -- Its own TU on purpose: a static archive links object by object, so the

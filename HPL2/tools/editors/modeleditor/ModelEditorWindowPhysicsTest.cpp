@@ -107,11 +107,8 @@ void cPhysicsTestRenderCallback::OnPreWorldDraw()
 
 	if(mbDrawSkeleton && pEntity && pEntity->GetMesh()->GetSkeleton())
 	{
-		cNode3DIterator it = mpWindow->mpTestEntity->GetBoneStateRoot()->GetChildIterator();
-
-		while(it.HasNext())
+		for (cNode3D *pChild : mpWindow->mpTestEntity->GetBoneStateRoot()->GetChildren())
 		{
-			cNode3D *pChild = static_cast<cNode3D*>(it.Next());
 			DrawSkeletonRec(pDebugDraw ,pChild);
 		}
 	}
@@ -137,10 +134,8 @@ void cPhysicsTestRenderCallback::DrawSkeletonRec(DebugDraw* apDebugDraw, cNode3D
 	apDebugDraw->DebugDrawSphere(apBoneState->GetWorldPosition(),fSize,cColor(1,0,0,1), overlayOptions);
 	
 	
-	cNode3DIterator it = apBoneState->GetChildIterator();
-	while(it.HasNext())
+	for (cNode3D *pChild : apBoneState->GetChildren())
 	{
-		cNode3D *pChild = static_cast<cNode3D*>(it.Next());
 		apDebugDraw->DebugDrawLine(apBoneState->GetWorldPosition(), pChild->GetWorldPosition(), cColor(1,1), overlayOptions);
 		DrawSkeletonRec(apDebugDraw, pChild);
 	}
@@ -383,10 +378,8 @@ void cModelEditorWindowPhysicsTest::SetUpModel()
 	mpFloorBody->SetActive(true);
 	mpFloorBody->SetPosition(mpFloor->GetWorldPosition());
 
-	cPhysicsBodyIterator bodyIt = mpTestPhysicsWorld->GetBodyIterator();
-	while(bodyIt.HasNext())
+	for (iPhysicsBody *pBody : mpTestPhysicsWorld->GetBodies())
 	{
-		iPhysicsBody *pBody = bodyIt.Next();
 		pBody->Enable();
 		pBody->SetActive(true);
 	}
@@ -398,10 +391,8 @@ void cModelEditorWindowPhysicsTest::SetUpModel()
 
 void cModelEditorWindowPhysicsTest::UpdateBuoyancy()
 {
-	cPhysicsBodyIterator bodyIt = mpTestPhysicsWorld->GetBodyIterator();
-	while(bodyIt.HasNext())
+	for (iPhysicsBody *pBody : mpTestPhysicsWorld->GetBodies())
 	{
-		iPhysicsBody *pBody = bodyIt.Next();
 		if(pBody==mpFloorBody)
 			continue;
 
@@ -570,11 +561,8 @@ bool cModelEditorWindowPhysicsTest::OnViewportUpdate(const cGuiMessageData& aDat
 	}
 
 	/*
-	cPhysicsBodyIterator itBodies = mpTestPhysicsWorld->GetBodyIterator();
-	while(itBodies.HasNext())
+	for (iPhysicsBody* pBody : mpTestPhysicsWorld->GetBodies())
 	{
-		iPhysicsBody* pBody = itBodies.Next();
-
 		Log("Body %s matrix %s\n", pBody->GetName().c_str(), pBody->GetWorldMatrix().ToFileString().c_str());
 	}
 	*/

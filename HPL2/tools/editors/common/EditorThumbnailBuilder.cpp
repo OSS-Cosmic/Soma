@@ -314,7 +314,7 @@ void cEditorThumbnailBuilder::Pump(float afFrameTime)
 	cThumbnailJob job = mlstJobs.front();
 	if(job.mpEntity==NULL)
 	{
-		mlstJobs.pop_front();
+		mlstJobs.erase(mlstJobs.begin());
 		return;
 	}
 
@@ -331,7 +331,7 @@ void cEditorThumbnailBuilder::Pump(float afFrameTime)
 	singleImage.image = std::move(cacheTexture);
 	SharedResourceHandle<Image> pImage = AdoptStandaloneImage(new Image(std::move(singleImage)));
 
-	mlstJobs.pop_front();
+	mlstJobs.erase(mlstJobs.begin());
 
 	////////////////////////////////////////
 	// Place + evaluate headless: the entity is visible for exactly this draw.
@@ -356,7 +356,7 @@ void cEditorThumbnailBuilder::Pump(float afFrameTime)
 	if(mpActiveCopyDst != NULL)
 	{
 		mpActiveCopyDst = NULL;
-		mlstJobs.push_front(job);
+		mlstJobs.insert(mlstJobs.begin(), job);
 		return;
 	}
 

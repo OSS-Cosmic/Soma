@@ -33,7 +33,7 @@ namespace hpl {
 	typedef std::multimap<unsigned int, iResourceBase*> tResourceBaseMap;
 	typedef tResourceBaseMap::iterator tResourceBaseMapIt;
 
-	typedef std::list<iResourceBase*> tResourceBaseList;
+	typedef std::vector<iResourceBase*> tResourceBaseList;
 	typedef tResourceBaseList::iterator tResourceBaseListIt;
 
 	typedef cSTLMapIterator<iResourceBase*, tResourceBaseMap, tResourceBaseMapIt> cResourceBaseIterator;

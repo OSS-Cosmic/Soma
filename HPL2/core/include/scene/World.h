@@ -101,7 +101,7 @@ class cDummyRenderable;
 struct SceneConstants; // per-frame UBO (SceneTypes.slang); PrepareFrame fills
                        // the *Count fields
 
-typedef std::list<cEntFile *> tEntFileList;
+typedef std::vector<cEntFile *> tEntFileList;
 typedef tEntFileList::iterator tEntFileListIt;
 
 class cTempAiNode {
@@ -113,8 +113,8 @@ public:
   int mlID;
 };
 
-typedef std::list<cTempAiNode> tTempAiNodeList;
-typedef std::list<cTempAiNode>::iterator tTempAiNodeListIt;
+typedef std::vector<cTempAiNode> tTempAiNodeList;
+typedef std::vector<cTempAiNode>::iterator tTempAiNodeListIt;
 
 class cTempNodeContainer {
 public:
@@ -154,8 +154,8 @@ kSerializableClassInit(cStartPosEntity) public : cStartPosEntity() {}
   tString msName;
 };
 
-typedef std::list<cStartPosEntity *> tStartPosEntityList;
-typedef std::list<cStartPosEntity *>::iterator tStartPosEntityListIt;
+typedef std::vector<cStartPosEntity *> tStartPosEntityList;
+typedef std::vector<cStartPosEntity *>::iterator tStartPosEntityListIt;
 
 //-------------------------------------------------------------------
 
@@ -399,8 +399,8 @@ public:
   void MarkDecalAssociationsDirty() { mbDecalAssociationsDirty = true; }
   cMeshEntity *GetDynamicMeshEntity(const tString &asName);
 
-  cMeshEntityIterator GetDynamicMeshEntityIterator();
-  cMeshEntityIterator GetStaticMeshEntityIterator();
+  const tMeshEntityList &GetDynamicMeshEntities() const;
+  const tMeshEntityList &GetStaticMeshEntities() const;
 
   void DrawMeshBoundingBoxes(const cColor &aColor, bool abStatic) {} // STUB
 
@@ -448,8 +448,8 @@ public:
 
   tLightList *GetLightList() { return &mlstLights; }
 
-  cLightListIterator GetLightIterator() {
-    return cLightListIterator(&mlstLights);
+  const tLightList &GetLights() const {
+    return mlstLights;
   }
 
   ///// BILLBOARD METHODS ////////////////////
@@ -461,7 +461,7 @@ public:
   void DestroyBillboard(cBillboard *apObject);
   cBillboard *GetBillboard(const tString &asName);
   cBillboard *GetBillboardFromUniqueID(int alID);
-  cBillboardIterator GetBillboardIterator();
+  const tBillboardList &GetBillboards() const;
 
   ///// BEAM METHODS ////////////////////
 
@@ -469,7 +469,7 @@ public:
   void DestroyBeam(cBeam *apObject);
   cBeam *GetBeam(const tString &asName);
   cBeam *GetBeamFromUniqueID(int alID);
-  cBeamIterator GetBeamIterator();
+  const tBeamList &GetBeams() const;
 
   ///// PARTICLE METHODS ////////////////////
 
@@ -488,8 +488,8 @@ public:
 
   void DestroyAllParticleSystems();
 
-  cParticleSystemIterator GetParticleSystemIterator() {
-    return cParticleSystemIterator(&mlstParticleSystems);
+  const tParticleSystemList &GetParticleSystems() const {
+    return mlstParticleSystems;
   }
 
   ///// GUISET ENTITY METHODS ////////////////////
@@ -499,7 +499,7 @@ public:
   void DestroyGuiSetEntity(cGuiSetEntity *apObject);
   cGuiSetEntity *GetGuiSetEntity(const tString &asName);
   cGuiSetEntity *GetGuiSetEntityFromUniqueID(int alID);
-  cGuiSetEntityIterator GetGuiSetEntityIterator();
+  const tGuiSetEntityList &GetGuiSetEntities() const;
 
   ///// ROPE ENTITY METHODS ////////////////////
 
@@ -508,14 +508,14 @@ public:
   void DestroyRopeEntity(cRopeEntity *apRope);
   cRopeEntity *GetRopeEntity(const tString &asName);
   cRopeEntity *GetRopeEntityFromUniqueID(int alID);
-  cRopeEntityIterator GetRopeEntityIterator();
+  const tRopeEntityList &GetRopeEntities() const;
 
   ///// FOG AREA METHODS ////////////////////
   cFogArea *CreateFogArea(const tString &asName, bool abStatic = false);
   void DestroyFogArea(cFogArea *apRope);
   cFogArea *GetFogArea(const tString &asName);
   cFogArea *GetFogAreaFromUniqueID(int alID);
-  cFogAreaIterator GetFogAreaIterator();
+  const tFogAreaList &GetFogAreas() const;
 
   ///// SOUND ENTITY METHODS ////////////////////
 
@@ -528,8 +528,8 @@ public:
   void DestroyAllSoundEntities();
   bool SoundEntityExists(cSoundEntity *apEntity, int alCreationID);
 
-  cSoundEntityIterator GetSoundEntityIterator() {
-    return cSoundEntityIterator(&mlstSoundEntities);
+  const tSoundEntityList &GetSoundEntities() const {
+    return mlstSoundEntities;
   }
 
   ///// START POS ENTITY METHODS ////////////////
@@ -565,7 +565,7 @@ public:
   void DestroyDummyRenderable(cDummyRenderable *apDummy);
   cDummyRenderable *GetDummyRenderable(const tString &asName);
   cDummyRenderable *GetDummyRenderableFromUniqueID(int alID);
-  cDummyRenderableIterator GetDummyRenderableIterator();
+  const tDummyRenderableList &GetDummyRenderables() const;
 
   cForceField *CreateForceField(const tString &name, bool autoRemove,
                                 bool isStatic);
@@ -593,7 +593,7 @@ public:
                           cBoundingVolume *bounds);
 
 private:
-  std::list<cForceField *> mlstForceFields;
+  std::vector<cForceField *> mlstForceFields;
   float mForceFieldSwayTime = 0;
   int mCurrentIDSpace = 0;
   std::map<uint64_t, iEntity3D *> mWorldEntityIDs;
@@ -681,6 +681,8 @@ private:
   // cGraphics::frameIndex of the last PrepareFrame publish (once-per-frame
   // guard; UINT32_MAX = never).
   uint32_t mlPreparedFrameIndex = UINT32_MAX;
+  struct TlasScratch;
+  std::unique_ptr<TlasScratch> mpTlasScratch;
   uint32_t mTlasCapacity = 0;
   uint32_t mTlasStorageCapacity = 0;
   RISharedPointer<RIBuffer> mpTlasStorage;
@@ -688,6 +690,9 @@ private:
   // Gather this world's renderable BLAS instances (whole-scene, no cull) and
   // record the TLAS build; called at the end of PrepareFrame.
   void BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum);
+  uint32_t SubmitObjectData(iRenderable *object, cVertexBuffer *vb,
+                            cMaterial *material, uint32_t materialId,
+                            cMatrixf *model, uint32_t cookieSalt);
 
   // Light emitters in the TLAS (kRayMaskEmitter): every lit point/spot/rect
   // light is one procedural instance of a shared unit-AABB BLAS, scaled to

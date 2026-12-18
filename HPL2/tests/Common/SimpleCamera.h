@@ -88,7 +88,7 @@ private:
 
 	bool mbDrawFPS;
 
-	std::list<float> mlstFrameTimes;
+	std::vector<float> mlstFrameTimes;
 	float mfTakeFrameTimeCount;
 	float mfAvgFrameTime;
 };

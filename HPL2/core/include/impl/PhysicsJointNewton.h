@@ -64,6 +64,20 @@ namespace hpl {
 
 		//-------------------------------------------
 
+		// Constraint calculations run on workers. Limit notifications can call
+		// scripts or play sounds and must be delivered on the simulation thread.
+		void OnMinLimit() { QueueLimit([this] { T::OnMinLimit(); }); }
+		void OnMaxLimit() { QueueLimit([this] { T::OnMaxLimit(); }); }
+		void OnNoLimit() { QueueLimit([this] { T::OnNoLimit(); }); }
+
+		void QueueLimit(std::function<void()> callback)
+		{
+			auto *world = static_cast<cPhysicsWorldNewton*>(this->mpWorld);
+			world->QueueJointCallback([world, this, callback = std::move(callback)] {
+				if (world->JointExists(this)) callback();
+			});
+		}
+
 		void SetCollideBodies(bool abX)
 		{
 			NewtonJointSetCollisionState(mpNewtonJoint,abX ? 1: 0);

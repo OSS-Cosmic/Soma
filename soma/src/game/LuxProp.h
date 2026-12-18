@@ -259,7 +259,7 @@ public:
 	eLuxLampLightConnectionType mType = eLuxLampLightConnectionType_Add;
 };
 
-typedef std::list<cLuxLampLightConnection_Lamp*> tLuxLampLightConnection_LampList;
+typedef std::vector<cLuxLampLightConnection_Lamp*> tLuxLampLightConnection_LampList;
 typedef tLuxLampLightConnection_LampList::iterator tLuxLampLightConnection_LampListIt;
 
 class cLuxLampLightConnection
@@ -478,6 +478,7 @@ protected:
 	void UpdateEffectFading(float afTimeStep);
 	void UpdateEffectBaseColorFading(float afTimeStep);
 	void ApplyEffectBaseColor();
+	cColor EffectLightOnColor(const cColor& aBase) const;
 	
 	void UpdateMoveSoundVolume();
 

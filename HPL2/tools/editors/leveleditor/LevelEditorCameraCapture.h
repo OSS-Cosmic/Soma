@@ -37,7 +37,7 @@
 
 #include "LevelEditorMCPServer.h" // cMCPToolResult
 
-#include <list>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -172,8 +172,9 @@ private:
 	cPostEffectComposite*  mpPostEffectComposite;
 	iPostEffect*           mpPostEffectToneMap;
 
-	std::list<cCaptureJob> mlstJobs;
-	std::list<std::pair<int,cMCPToolResult>> mlstCompleted;
+	// Keep the active job's address stable while Evaluate invokes callbacks.
+	std::vector<std::unique_ptr<cCaptureJob>> mlstJobs;
+	std::vector<std::pair<int,cMCPToolResult>> mlstCompleted;
 
 	int mlNextJobId;
 

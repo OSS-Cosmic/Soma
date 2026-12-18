@@ -20,7 +20,6 @@
 #ifndef HPL_WIDGET_WINDOW_H
 #define HPL_WIDGET_WINDOW_H
 
-#include <list>
 #include <vector>
 
 #include "gui/Widget.h"

@@ -21,7 +21,6 @@
 #define HPL_HAPTIC_TYPES_H
 
 #include <vector>
-#include <list>
 
 namespace hpl {
 	
@@ -72,19 +71,18 @@ namespace hpl {
 	typedef std::vector<iHapticShape*> tHapticShapeVec;
 	typedef tHapticShapeVec::iterator tHapticShapeVecIt;
 
-	typedef std::list<iHapticShape*> tHapticShapeList;
+	typedef std::vector<iHapticShape*> tHapticShapeList;
 	typedef tHapticShapeList::iterator tHapticShapeListIt;
 
-	typedef std::list<iHapticForce*> tHapticForceList;
+	typedef std::vector<iHapticForce*> tHapticForceList;
 	typedef tHapticForceList::iterator tHapticForceListIt;
 
-	typedef std::list<iHapticSurface*> tHapticSurfaceList;
+	typedef std::vector<iHapticSurface*> tHapticSurfaceList;
 	typedef tHapticSurfaceList::iterator tHapticSurfaceListIt;
 
 	typedef std::map<tString, iHapticSurface*> tHapticSurfaceMap;
 	typedef tHapticSurfaceMap::iterator tHapticSurfaceMapIt;
 
-	typedef cSTLIterator<iHapticShape*, tHapticShapeList, tHapticShapeListIt> cHapticShapeIterator;
 
 	//----------------------------------------------
 

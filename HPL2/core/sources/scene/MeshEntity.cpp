@@ -322,10 +322,9 @@ namespace hpl {
 
 			apBoneState->SetMatrix(cMath::MatrixMul(mtxParentInv,mtxBoneWorld),false);
 
-			cNode3DIterator BoneIt = apBoneState->GetChildIterator();
-			while(BoneIt.HasNext())
+			for (auto *child : apBoneState->GetChildren())
 			{
-				cBoneState *pBoneState = static_cast<cBoneState*>(BoneIt.Next());
+				auto *pBoneState = static_cast<cBoneState *>(child);
 				SetBoneMatrixFromBodyRec(mtxBoneWorld, pBoneState);
 			}
 		}
@@ -334,10 +333,9 @@ namespace hpl {
 			apBoneState->UpdateWorldTransform();
 			const cMatrixf &mtxBoneWorld = apBoneState->GetWorldMatrix();
 			
-			cNode3DIterator BoneIt = apBoneState->GetChildIterator();
-			while(BoneIt.HasNext())
+			for (auto *child : apBoneState->GetChildren())
 			{
-				cBoneState *pBoneState = static_cast<cBoneState*>(BoneIt.Next());
+				auto *pBoneState = static_cast<cBoneState *>(child);
 
 				SetBoneMatrixFromBodyRec(mtxBoneWorld, pBoneState);
 			}
@@ -365,11 +363,8 @@ namespace hpl {
 		//apNode->UpdateWorldTransform();
 		//const cMatrixf& mtxWorld = apNode->GetWorldMatrix();
 
-		cNode3DIterator NodeIt = apNode->GetChildIterator();
-		while(NodeIt.HasNext())
+		for (cNode3D *pChildNode : apNode->GetChildren())
 		{
-			cNode3D *pChildNode = static_cast<cNode3D*>(NodeIt.Next());
-
 			UpdateNodeMatrixRec(pChildNode);
 		}
 	}
@@ -473,10 +468,9 @@ namespace hpl {
 				if(	mbSkeletonPhysics && (!mbSkeletonPhysicsSleeping || mbUpdatedBones==false))
 				{
 					mbUpdatedBones = true;
-					cNode3DIterator BoneIt = mpBoneStateRoot->GetChildIterator();
-					while(BoneIt.HasNext())
+					for (auto *child : mpBoneStateRoot->GetChildren())
 					{
-						cBoneState *pBoneState = static_cast<cBoneState*>(BoneIt.Next());
+						auto *pBoneState = static_cast<cBoneState *>(child);
 	                    
 						SetBoneMatrixFromBodyRec(mpBoneStateRoot->GetWorldMatrix(),pBoneState);
 					}
@@ -563,10 +557,8 @@ namespace hpl {
 				//Go through all states and update the matrices (and thereby adding the animations together).
 				if(bAnimationActive)
 				{
-					cNode3DIterator NodeIt = mpBoneStateRoot->GetChildIterator();
-					while(NodeIt.HasNext())
+					for (cNode3D *pBoneState : mpBoneStateRoot->GetChildren())
 					{
-						cNode3D *pBoneState = static_cast<cNode3D*>(NodeIt.Next());
 						UpdateNodeMatrixRec(pBoneState);
 					}
 
@@ -1022,7 +1014,6 @@ namespace hpl {
 	{
 		mbSkeletonPhysics = abX;
 
-		mbUpdatedBones = false;
 		ResetGraphicsUpdated();
 
 		mbSkeletonPhysicsFading = false;
@@ -1141,12 +1132,10 @@ namespace hpl {
 	cMatrixf cMeshEntity::CalculateTransformFromSkeleton(cVector3f *apPostion,cVector3f *apAngles)
 	{
 		//Root bone
-		cNode3DIterator StateIt = mpBoneStateRoot->GetChildIterator();
-		cBoneState *pBoneState = static_cast<cBoneState*>(StateIt.Next());
+		cBoneState *pBoneState = static_cast<cBoneState *>(mpBoneStateRoot->GetChildren().front());
 
 		//Get the root bone (should only be one)
-		cBoneIterator BoneIt = GetMesh()->GetSkeleton()->GetRootBone()->GetChildIterator();
-		cBone* pBone = BoneIt.Next();
+		cBone* pBone = GetMesh()->GetSkeleton()->GetRootBone()->GetChildren().front();
 
 		//Rotation and position
 		cMatrixf mtxInvBind = pBone->GetInvWorldTransform();
@@ -1213,10 +1202,7 @@ namespace hpl {
 
 	void cMeshEntity::ResetGraphicsUpdated()
 	{
-		for(size_t i=0; i< mvSubMeshes.size(); ++i)
-		{
-			mvSubMeshes[i]->mbGraphicsUpdated = false;
-		}
+		mbBoneMatricesNeedUpdate = true;
 		mbUpdatedBones = false;
 	}
 
@@ -1296,7 +1282,6 @@ namespace hpl {
 
 		mlBoneMatricesTransformCount = GetTransformUpdateCount();
 		mbBoneMatricesNeedUpdate = false;
-		++mlBoneMatricesVersion;
 
 		///////////////////////////////////
 		//Update the bone matrices
@@ -1309,17 +1294,23 @@ namespace hpl {
 				m_mtxInvWorldMatrix = cMath::MatrixInverse(GetWorldMatrix());
 			}
 			
+			// Logic updates can dirty a skeleton without deforming it. Only the
+			// final skinning matrices determine whether the GPU needs new vertices.
+			bool changed = mlBoneMatricesVersion == 0;
 			for(int i=0; i< pSkeleton->GetBoneNum(); i++)
 			{
 				cBone *pBone = pSkeleton->GetBoneByIndex(i);
 				cNode3D* pState = mvBoneStates[i];
-                
-				//Transform the movement of the bone into the
-				//Bind pose's local space.
 				cMatrixf mtxLocal = cMath::MatrixMul(m_mtxInvWorldMatrix,pState->GetWorldMatrix());
 				
-				mvBoneMatrices[i] = cMath::MatrixMul(mtxLocal,pBone->GetInvWorldTransform());
+				const cMatrixf skin = cMath::MatrixMul(mtxLocal, pBone->GetInvWorldTransform());
+				if(changed || mvBoneMatrices[i] != skin)
+				{
+					mvBoneMatrices[i] = skin;
+					changed = true;
+				}
 			}
+			if(changed) ++mlBoneMatricesVersion;
 		}
 	}
 
@@ -1571,10 +1562,8 @@ namespace hpl {
 			}
 
 			//Add children if there are any.
-			cNode3DIterator it = pMeshNode->GetChildIterator();
-			while(it.HasNext())
+			for (cNode3D* pChildNode : pMeshNode->GetChildren())
 			{
-				cNode3D* pChildNode = static_cast<cNode3D*>(it.Next());
 				pStateNode->AddChild(GetNodeStateFromName(pChildNode->GetName()));
 			}
 		}
@@ -1600,10 +1589,9 @@ namespace hpl {
 					//Node animated meshes have no skeleton, so no bone state root.
 					if(mpBoneStateRoot)
 					{
-						cNode3DIterator nodeIt = mpBoneStateRoot->GetChildIterator();
-						if(nodeIt.HasNext())
+						if (const auto &children = mpBoneStateRoot->GetChildren(); !children.empty())
 						{
-							cNode3D *pNode = nodeIt.Next();
+							cNode3D *pNode = children.front();
 							pNode->AddEntity(pSound);
 						}
 						else

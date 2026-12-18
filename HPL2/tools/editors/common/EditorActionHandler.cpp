@@ -68,7 +68,7 @@ void cEditorActionHandler::Do(iEditorAction* apAction)
 	if(mlMaxUndoListSize<(int)mlstDoneActions.size())
 	{
 		iEditorAction* pAction = mlstDoneActions.front();
-		mlstDoneActions.pop_front();
+		mlstDoneActions.erase(mlstDoneActions.begin());
 
 		hplDelete(pAction);
 	}

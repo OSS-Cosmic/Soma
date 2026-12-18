@@ -240,9 +240,9 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	cHapticShapeIterator iLowLevelHaptic::GetShapeIterator()
+	const tHapticShapeList &iLowLevelHaptic::GetShapes() const
 	{
-		return cHapticShapeIterator(&mlstShapes);
+		return mlstShapes;
 	}
 
 	//-----------------------------------------------------------------------

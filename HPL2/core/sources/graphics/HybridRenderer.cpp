@@ -1385,16 +1385,13 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   for (cFogArea *fog : m_rendererList.GetFogAreas()) {
     if (perFrame.fogAreaCount == kFogAreaCapacity)
       break;
-    auto worldFog = apWorld->GetFogAreaIterator();
-    uint32_t index = 0;
-    while (worldFog.HasNext()) {
-      if (worldFog.Next() == fog) {
-        const uint32_t slot = perFrame.fogAreaCount++;
-        perFrame.fogAreaIndices[slot >> 2][slot & 3] = index;
-        break;
-      }
-      ++index;
-    }
+    const auto &areas = apWorld->GetFogAreas();
+    const auto it = std::find(areas.begin(), areas.end(), fog);
+    if (it == areas.end())
+      continue;
+    const auto index = static_cast<uint32_t>(it - areas.begin());
+    const uint32_t slot = perFrame.fogAreaCount++;
+    perFrame.fogAreaIndices[slot >> 2][slot & 3] = index;
   }
   perFrame.decalCount = apWorld->GetDecalCount();
 

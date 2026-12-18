@@ -362,7 +362,7 @@ namespace hpl {
 	typedef std::multiset<cBitmapSubImageComb*,cFrameBitmapCompare> tFrameBitmapSortSet;
 	typedef tFrameBitmapSortSet::iterator tFrameBitmapSortSetIt;
 
-	typedef std::list<cBitmapSubImageComb*> tFrameBitmapCombList;
+	typedef std::vector<cBitmapSubImageComb*> tFrameBitmapCombList;
 	typedef tFrameBitmapCombList::iterator tFrameBitmapCombListIt;
 
 	//-----------------------------------------------------------------------

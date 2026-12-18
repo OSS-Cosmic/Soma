@@ -19,6 +19,8 @@
  * 3. This notice may not be removed or altered from any source distribution.
  */
 
+// SOMA port: park idle POSIX workers between fixed physics updates.
+#include <atomic>
 #include "dgStdafx.h"
 #include "dgTypes.h"
 #include "dgThreads.h"
@@ -51,7 +53,11 @@ static inline void dgSpinLock(dgInt32 *spin)
 
 inline void dgSpinUnlock(dgInt32 *spin)
 {
-  *spin = 0;
+#ifdef _WIN32
+  InterlockedExchange((long*)spin, 0);
+#else
+  __atomic_store_n(spin, 0, __ATOMIC_RELEASE);
+#endif
 }
 
 static inline void dgInterlockedIncrement(dgInt32* Addend)
@@ -223,7 +229,12 @@ void dgThreads::CreateThreaded(dgInt32 threads)
 #ifndef TARGET_OS_IPHONE
     for(dgInt32 i=0; i < m_numOfThreads; i++)
     {
-      pthread_create( &m_threadhandles[i], NULL, ThreadExecute, &m_localData[i]);
+      if (pthread_create(&m_threadhandles[i], NULL, ThreadExecute, &m_localData[i]) != 0)
+      {
+        m_numOfThreads = i;
+        if (i == 1) DestroydgThreads();
+        break;
+      }
     }
 #endif
   }
@@ -267,13 +278,13 @@ void dgThreads::DestroydgThreads()
   m_workInProgress = 0;
   m_numOfThreads = 0;
 #else
-  while(m_workInProgress > 0)
-  {
-    usleep(100000);
-  }
+  SynchronizationBarrier();
   dgSpinLock( &m_criticalSection );
   m_exit = true;
-  m_workToDo = DG_MAXQUEUE+1;
+  __atomic_store_n(&m_workToDo, DG_MAXQUEUE + 1, __ATOMIC_RELEASE);
+#if defined(__cpp_lib_atomic_wait) && defined(__cpp_lib_atomic_ref)
+  std::atomic_ref(m_workToDo).notify_all();
+#endif
   dgSpinUnlock( &m_criticalSection );
 
 #ifndef TARGET_OS_IPHONE
@@ -320,7 +331,7 @@ dgInt32 dgThreads::SubmitJob(dgWorkerThread* const job)
     LeaveCriticalSection(&m_criticalSection);
 #else
     dgInterlockedIncrement(&m_workInProgress);
-    while ( m_emptySlot == 0 )
+    while (__atomic_load_n(&m_emptySlot, __ATOMIC_ACQUIRE) == 0)
     {
       dgThreadYield();
     }
@@ -331,6 +342,9 @@ dgInt32 dgThreads::SubmitJob(dgWorkerThread* const job)
     m_topIndex = (m_topIndex + 1) % DG_MAXQUEUE;
     dgInterlockedIncrement( &m_workToDo );
     dgSpinUnlock( &m_criticalSection );
+#if defined(__cpp_lib_atomic_wait) && defined(__cpp_lib_atomic_ref)
+    std::atomic_ref(m_workToDo).notify_one();
+#endif
 #endif
   }
   return 1;
@@ -368,12 +382,16 @@ dgInt32 dgThreads::GetWork(dgWorkerThread** job)
 #else
   for (;;)
   {
-    while ( m_workToDo == 0 )
+#if defined(__cpp_lib_atomic_wait) && defined(__cpp_lib_atomic_ref)
+    std::atomic_ref(m_workToDo).wait(0, std::memory_order_acquire);
+#else
+    while (__atomic_load_n(&m_workToDo, __ATOMIC_ACQUIRE) == 0)
     {
       dgThreadYield();
     }
+#endif
     dgSpinLock( &m_workToDoSpinLock );
-    if ( m_workToDo > 0 )
+    if (__atomic_load_n(&m_workToDo, __ATOMIC_ACQUIRE) > 0)
     {
       break;
     }
@@ -441,7 +459,11 @@ void dgThreads::DoWork(dgInt32 mythreadIndex)
 
 void dgThreads::SynchronizationBarrier()
 {
-  while (m_workInProgress)
+#ifdef _WIN32
+  while (InterlockedCompareExchange((long*)&m_workInProgress, 0, 0))
+#else
+  while (__atomic_load_n(&m_workInProgress, __ATOMIC_ACQUIRE))
+#endif
   {
     dgThreadYield();
   }

@@ -690,6 +690,8 @@ void cLauncherHelper::SetInitialValues(cConfigFile* apConfig, cUserInterface* ap
 void cLauncherHelper::SetUpWidgetLabels(cUserInterface* apUI, tStringList& alstLabels)
 {
 	alstLabels.clear();
+	// FLTK borrows the strings below. Allocate all menu labels before exposing c_str().
+	alstLabels.reserve(21);
 
 	cLauncherHelper::SetWidgetLabel(apUI->TabGeneral, kTranslate("Launcher", "TabGeneral"));
 

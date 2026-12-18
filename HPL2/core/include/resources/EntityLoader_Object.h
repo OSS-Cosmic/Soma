@@ -82,7 +82,7 @@ namespace hpl {
 		void ApplyInstancePose(tinyxml2::XMLElement *apModelDataElem, cResourceVarsObject *apInstanceVars);
 		std::map<iPhysicsBody*, cMatrixf> m_mapPoseBodyDelta; // posed body * inverse(.ent body), per Load
 		void LoadAndAttachChildren(tinyxml2::XMLElement *apMainElem, iEntity3D *apEntityParent, cBoneState *apBoneStateParent,
-            						std::list<iEntity3D*>& a_lstChildList, tNodeStateMap &a_mapBoneStates,
+						std::vector<iEntity3D*>& a_lstChildList, tNodeStateMap &a_mapBoneStates,
 									bool abRemoveAttachedChild, bool abIsBody);
 
 		void SetBodyProperties(iPhysicsBody *apBody, tinyxml2::XMLElement *apPhysicsElem);

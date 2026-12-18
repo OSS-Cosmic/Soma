@@ -159,11 +159,8 @@ namespace hpl {
 			cVector3f vMin(1000000.0f);
 			cVector3f vMax(-1000000.0f);
 
-			cVerletParticleIterator it = mpRope->GetParticleIterator();
-			while(it.HasNext())
+			for (cVerletParticle *pPart : mpRope->GetParticles())
 			{
-				cVerletParticle *pPart = it.Next();
-				
 				cMath::ExpandAABB(vMin,vMax, pPart->GetPosition(), pPart->GetPosition());
 				// The rope is drawn from the smooth positions, so they must be inside the bounds too
 				cMath::ExpandAABB(vMin,vMax, pPart->GetSmoothPosition(), pPart->GetSmoothPosition());
@@ -227,15 +224,13 @@ namespace hpl {
 		vTexCoords[0].y *= mfLengthTileAmount;
 		vTexCoords[1].y *= mfLengthTileAmount;
 
-		cVerletParticleIterator it = mpRope->GetParticleIterator();
 		int lCount=0;
 		cVector3f vPrevPos;
-		while(it.HasNext())
+		for (cVerletParticle *pPart : mpRope->GetParticles())
 		{
 			if(lCount >= mlMaxSegments) break;
 			++lCount;
 
-			cVerletParticle *pPart = it.Next();
 
 			if(lCount == 1){
 				vPrevPos = pPart->GetSmoothPosition();

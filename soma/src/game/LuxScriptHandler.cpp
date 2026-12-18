@@ -122,10 +122,8 @@ bool cLuxScriptHandler::GetEntities(const tString& asName,tLuxEntityList &alstEn
 		tString sSepp = "*";
 		cString::GetStringVec(asName,vWantedStrings,&sSepp);
 
-        cLuxEntityIterator it = pMap->GetEntityIterator();
-		while(it.HasNext())
+        for (iLuxEntity *pEntity : pMap->GetEntities())
 		{
-			iLuxEntity *pEntity = it.Next();
 			if(LuxIsCorrectType(pEntity,aType, alSubType))
 			{
 				bool bContainsStrings = true;
@@ -325,10 +323,8 @@ void __stdcall cLuxScriptHandler::StopSound(std::string& asSoundName, float afFa
 	float fFadeSpeed = afFadeTime ==0 ? 0 : 1.0f/afFadeTime;
 	bool bFound = false;
 
-	cSoundEntityIterator it = pMap->GetWorld()->GetSoundEntityIterator();
-    while(it.HasNext())
+	for (cSoundEntity *pSound : pMap->GetWorld()->GetSoundEntities())
 	{
-		cSoundEntity *pSound = it.Next();
         if(pSound->GetName() == asSoundName)
 		{
 			if(fFadeSpeed <=0)	pSound->Stop(true);

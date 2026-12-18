@@ -82,10 +82,8 @@ void cEditorWindowSelect::AddFilter(eEditorEntityType aType)
 {
 	////////////////////////////////////////////////
 	// First check if the filter is already added
-	std::list<cWidgetButton*>::iterator it = mlstBFilters.begin();
-	for(;it!=mlstBFilters.end();++it)
+	for (auto *pButton : mlstBFilters)
 	{
-		cWidgetButton* pButton = *it;
 		if(pButton->GetUserValue()==aType)
 			return;
 	}
@@ -132,11 +130,8 @@ void cEditorWindowSelect::UpdateFilterButtons()
 	////////////////////////////////////////////////
 	// Position filter buttons according to the order they were added
 	cVector3f vPos = cVector3f(10,25,0.1f);
-	std::list<cWidgetButton*>::iterator it = mlstBFilters.begin();
-
-	for(;it!=mlstBFilters.end();++it)
+	for (auto *pB : mlstBFilters)
 	{
-		cWidgetButton* pB = *it;
 		if(pB==NULL) continue;
 
 		pB->SetPosition(vPos);
@@ -208,10 +203,8 @@ bool cEditorWindowSelect::FilterButtonPressed(iWidget* apWidget, const cGuiMessa
 	}
 	else
 	{
-		std::list<cWidgetButton*>::iterator it = mlstBFilters.begin();
-		for(;it!=mlstBFilters.end();++it)
+		for (auto *pButton : mlstBFilters)
 		{
-			cWidgetButton* pButton = *it;
 			int type = pButton->GetUserValue();
 
 			bool bFilterSet = false;
@@ -296,10 +289,8 @@ void cEditorWindowSelect::OnUpdate(float afTimeStep)
 	bool bAllPass = pFilter->GetAllPass();
 	mpCBSelectAll->SetChecked(bAllPass, false);
 
-	std::list<cWidgetButton*>::iterator it = mlstBFilters.begin();
-	for(;it!=mlstBFilters.end();++it)
+	for (auto *pButton : mlstBFilters)
 	{
-		cWidgetButton* pButton = *it;
 		pButton->SetPressed(pFilter->GetTypeFilter(pButton->GetUserValue()), false);
 		pButton->SetEnabled(bAllPass==false);
 	}

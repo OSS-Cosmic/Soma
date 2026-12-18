@@ -20,9 +20,9 @@
 #ifndef HPL_SYSTEM_TYPES_H
 #define HPL_SYSTEM_TYPES_H
 
+#include <algorithm>
 #include <stdio.h>
 #include <string>
-#include <list>
 #include <set>
 #include <vector>
 
@@ -83,7 +83,7 @@ namespace hpl {
 
 	typedef std::string tString;
 	
-	typedef std::list<tString> tStringList;
+	typedef std::vector<tString> tStringList;
 	typedef tStringList::iterator tStringListIt;
 
 	typedef std::vector<tString> tStringVec;
@@ -96,7 +96,7 @@ namespace hpl {
 	//--------------------------------------------------------
 
 	typedef std::wstring tWString;
-	typedef std::list<tWString> tWStringList;
+	typedef std::vector<tWString> tWStringList;
 	typedef tWStringList::iterator tWStringListIt;
 
 	typedef std::vector<tWString> tWStringVec;
@@ -117,31 +117,31 @@ namespace hpl {
 	typedef std::vector<int> tIntVec;
 	typedef tIntVec::iterator tIntVecIt;
 
-	typedef std::list<int> tIntList;
+	typedef std::vector<int> tIntList;
 	typedef tIntList::iterator tIntListIt;
 
 	typedef std::vector<float> tFloatVec;
 	typedef tFloatVec::iterator tFloatVecIt;
 
-	typedef std::list<float> tFloatList;
+	typedef std::vector<float> tFloatList;
 	typedef tFloatList::iterator tFloatListIt;
 
 	typedef std::vector<double> tDoubleVec;
 	typedef tDoubleVec::iterator tDoubleVecIt;
 
-	typedef std::list<double> tDoubleList;
+	typedef std::vector<double> tDoubleList;
 	typedef tDoubleList::iterator tDoubleListIt;
 
 	typedef std::vector<float*> tFloatPtrVec;
 	typedef tFloatPtrVec::iterator tFloatPtrVecIt;
 
-	typedef std::list<float*> tFloatPtrList;
+	typedef std::vector<float*> tFloatPtrList;
 	typedef tFloatPtrList::iterator tFloatPtrListIt;
 
-	typedef std::list<unsigned int> tUIntList;
+	typedef std::vector<unsigned int> tUIntList;
 	typedef tUIntList::iterator tUIntListIt;
 
-	typedef std::list<bool> tBoolList;
+	typedef std::vector<bool> tBoolList;
 	typedef tBoolList::iterator tBoolListIt;
 
 	typedef std::vector<bool> tBoolVec;
@@ -384,28 +384,16 @@ namespace hpl {
 	template <class CONT,class T>
 	void STLFindAndRemove(CONT &aCont, T* pObject)
 	{
-		typename CONT::iterator it = aCont.begin();
-		for(;it != aCont.end();it++)
-		{
-			if(*it == pObject)
-			{
-				it = aCont.erase(it);
-				return;
-			}
-		}
+		auto it = std::find(aCont.begin(), aCont.end(), pObject);
+		if (it != aCont.end()) aCont.erase(it);
 	}
 
 	template <class CONT,class T>
 	void STLMapFindAndRemove(CONT &aCont, T* pObject)
 	{
-		typename CONT::iterator it = aCont.begin();
-		for(;it != aCont.end();it++)
-		{
-			if(it->second == pObject){
-				aCont.erase(it);
-				return;
-			}
-		}
+		auto it = std::find_if(aCont.begin(), aCont.end(),
+			[pObject](const auto &entry) { return entry.second == pObject; });
+		if (it != aCont.end()) aCont.erase(it);
 	}
 
 	//--------------------------------------------------------
@@ -413,14 +401,7 @@ namespace hpl {
 	template <class CONT,class T>
 	void STLFindAndDelete(CONT &aCont, T* pObject)
 	{
-		typename CONT::iterator it = aCont.begin();
-		for(;it != aCont.end();it++)
-		{
-			if(*it == pObject){
-				aCont.erase(it);
-				break;
-			}
-		}
+		STLFindAndRemove(aCont, pObject);
 		hplDelete(pObject);
 	}
 
@@ -443,14 +424,9 @@ namespace hpl {
 	template <class CONT>
 	void* STLFindByName(CONT &aCont,const tString& asName )
 	{
-		typename CONT::iterator it = aCont.begin();
-		for(;it != aCont.end();it++)
-		{
-			if((*it)->GetName() == asName){
-				return *it;
-			}
-		}
-		return NULL;
+		auto it = std::find_if(aCont.begin(), aCont.end(),
+			[&asName](auto *object) { return object->GetName() == asName; });
+		return it == aCont.end() ? nullptr : *it;
 	}
 
 	//--------------------------------------------------------
@@ -458,14 +434,7 @@ namespace hpl {
 	template <class CONT>
 	bool STLContainsPointer(CONT &aCont, const void* apPointer)
 	{
-		typename CONT::iterator it = aCont.begin();
-		for(;it != aCont.end();++it)
-		{
-			if((*it)==apPointer)
-				return true;
-		}
-
-		return false;
+		return std::find(aCont.begin(), aCont.end(), apPointer) != aCont.end();
 	}
 
 	//--------------------------------------------------------
@@ -521,72 +490,6 @@ namespace hpl {
 		return aCont.find(apObject) != aCont.end();
 	}
 
-
-	//--------------------------------------------------------
-
-	template <class T, class CONT, class IT>
-	class cSTLIterator : public iContainerIterator
-	{
-	public:
-		///////////////////////////
-		cSTLIterator(CONT *apCont)
-		{
-			mpCont = apCont;
-			mIt = mpCont->begin();
-
-		}
-
-		///////////////////////////
-
-		bool HasNext()
-		{
-			return mIt != mpCont->end();
-		}
-
-		void* NextPtr()
-		{
-			if(mIt == mpCont->end())
-				return NULL;
-			else
-			{
-				T &temp = const_cast<T &> (*mIt);
-				mIt++;
-				return &temp;
-			}
-		}
-
-		///////////////////////////
-
-		T Next()
-		{
-			if(mIt == mpCont->end())
-				return NULL;
-			else
-			{
-				T &temp = const_cast<T &> (*mIt);
-				mIt++;
-				return temp;
-			}
-		}
-
-		///////////////////////////
-
-		T PeekNext()
-		{
-			if(mIt == mpCont->end())
-				return NULL;
-			else{
-				return *mIt;
-			}
-		}
-
-		///////////////////////////
-
-	private:
-		IT mIt;
-		CONT* mpCont;
-
-	};
 
 	//--------------------------------------------------------
 

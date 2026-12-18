@@ -17,6 +17,7 @@
  * along with Amnesia: The Dark Descent.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <numeric>
 #include "LuxPlayer.h"
 #include "LuxGlobalDataHandler.h"
 
@@ -1629,14 +1630,9 @@ void cLuxPlayer::UpdateAvgSpeed(float afTimeStep)
 	mlstPrevSpeeds.push_back(fSpeed);
 	// A missing/zero MaxPrevSpeedsSaved emptied the list and made the average divide by zero
 	int lMaxPrevSpeeds = mlMaxPrevSpeeds > 0 ? mlMaxPrevSpeeds : 1;
-	while((int)mlstPrevSpeeds.size() > lMaxPrevSpeeds) mlstPrevSpeeds.pop_front();
+	while((int)mlstPrevSpeeds.size() > lMaxPrevSpeeds) mlstPrevSpeeds.erase(mlstPrevSpeeds.begin());
 
-	mfAvgSpeed = 0;
-	std::list<float>::iterator it = mlstPrevSpeeds.begin();
-	for(; it != mlstPrevSpeeds.end(); ++it)
-	{
-		mfAvgSpeed += *it;
-	}
+	mfAvgSpeed = std::accumulate(mlstPrevSpeeds.begin(), mlstPrevSpeeds.end(), 0.0f);
 	mfAvgSpeed /= (float)mlstPrevSpeeds.size();
 }
 

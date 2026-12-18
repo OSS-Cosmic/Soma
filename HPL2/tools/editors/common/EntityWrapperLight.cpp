@@ -218,7 +218,7 @@ void iEntityWrapperDataLight::CopyFromEntity(iEntityWrapper* apEntity)
 	iEntityWrapperLight* pLight = (iEntityWrapperLight*)apEntity;
 
 	tEntityWrapperList lstBBs;
-	std::list<cEntityWrapperBillboard*>& lstConnectedBillboards = pLight->GetConnectedBillboards();
+	std::vector<cEntityWrapperBillboard*>& lstConnectedBillboards = pLight->GetConnectedBillboards();
 	lstBBs.insert(lstBBs.end(), lstConnectedBillboards.begin(), lstConnectedBillboards.end());
 
 	cEditorHelper::GetIDsFromEntityList(lstBBs, mlstConnectedBBIds);
@@ -389,10 +389,10 @@ iEntityWrapperLight::~iEntityWrapperLight()
 {
 	if(GetEditorWorld()->IsClearingEntities()==false)
 	{
-		std::list<cEntityWrapperBillboard*>::iterator it = mlstConnectedBBs.begin();
-		for(;it!=mlstConnectedBBs.end();++it)
+		// Updating a billboard can disconnect it from this light.
+		const auto billboards = std::move(mlstConnectedBBs);
+		for (auto *pBB : billboards)
 		{
-			cEntityWrapperBillboard* pBB = *it;
 			if(GetEditorWorld()->HasEntity(pBB))
 			{
 				pBB->SetConnectedLightName("");
@@ -1387,7 +1387,7 @@ void iEntityWrapperLight::AddConnectedBillboard(cEntityWrapperBillboard* apBB)
 {
 	if(apBB==NULL || apBB->GetEngineEntity()==NULL)return;
 
-	std::list<cEntityWrapperBillboard*>::iterator it = find(mlstConnectedBBs.begin(), mlstConnectedBBs.end(), apBB);
+	auto it = std::find(mlstConnectedBBs.begin(), mlstConnectedBBs.end(), apBB);
 	if(it!=mlstConnectedBBs.end()) return;
 
 	// The connection is editor/serialization state only — the engine ignores it
@@ -1400,7 +1400,7 @@ void iEntityWrapperLight::RemoveConnectedBillboard(cEntityWrapperBillboard* apBB
 {
 	if(apBB==NULL)return;
 
-	mlstConnectedBBs.remove(apBB);
+	std::erase(mlstConnectedBBs, apBB);
 }
 
 //------------------------------------------------------------------------------

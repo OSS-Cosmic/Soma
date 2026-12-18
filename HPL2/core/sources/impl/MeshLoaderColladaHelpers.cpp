@@ -622,10 +622,9 @@ namespace hpl {
 		}
 
 
-		cBoneIterator it = apBone->GetChildIterator();
-		while(it.HasNext())
+		for (auto *item : apBone->GetChildren())
 		{
-			CalcLocalMatrixAfterControllerBindMatrixRec(it.Next(),mtxGlobal,alDepth+1);
+			CalcLocalMatrixAfterControllerBindMatrixRec(item,mtxGlobal,alDepth+1);
 		}
 	}
 

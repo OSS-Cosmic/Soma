@@ -62,12 +62,12 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	bool cLogicTimer::WantUpdate()
+	bool cLogicTimer::WantUpdate(double afLoopStartMs)
 	{
 		++mlUpdateCount;
 		if(mlUpdateCount > mlMaxUpdates) return false;
 
-		if(mlLocalTime < cPlatform::GetApplicationTimeX() * 1000.0)
+		if(mlLocalTime < afLoopStartMs)
 		{
 			Update();
 			return true;

@@ -42,10 +42,10 @@ namespace hpl {
 		 */
 		void Reset();
 		/**
-		 * Check with the time if it is time for another logical update
+		 * Use the same loop start time in milliseconds for every check in a batch.
 		 * \return true if logic should be updated, else false.
 		 */
-		bool WantUpdate();
+		bool WantUpdate(double afLoopStartMs);
 
 		/**
 		 * Resets various variables that makes the graphics is never frozen.

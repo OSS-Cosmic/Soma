@@ -60,7 +60,7 @@ bool WildcardMatch(const tString &asName, const tStringVec &avParts, bool abAnch
 }
 
 // Collects every object of a world list whose name matches asName.
-template <class T, class It> std::vector<T *> Collect(const tString &asName, It it, T *(*apExact)(cWorld *, const tString &),
+template <class T> std::vector<T *> Collect(const tString &asName, const std::vector<T *> &objects, T *(*apExact)(cWorld *, const tString &),
                                                      const char *asWhat, const char *asFunc) {
   std::vector<T *> out;
   cWorld *w = CurrentWorld();
@@ -70,8 +70,7 @@ template <class T, class It> std::vector<T *> Collect(const tString &asName, It 
     tString sSep = "*";
     cString::GetStringVec(asName, parts, &sSep);
     bool anchor = asName[0] != '*';
-    while (it.HasNext()) {
-      T *p = it.Next();
+    for (T *p : objects) {
       if (WildcardMatch(p->GetName(), parts, anchor)) out.push_back(p);
     }
   } else if (T *p = apExact(w, asName)) {
@@ -87,7 +86,7 @@ cParticleSystem *ExactParticle(cWorld *w, const tString &n) { return w->GetParti
 
 std::vector<iLight *> Lights(const tString &n, const char *f) {
   cWorld *w = CurrentWorld();
-  return w ? Collect<iLight>(n, w->GetLightIterator(), &ExactLight, "lights", f) : std::vector<iLight *>();
+  return w ? Collect<iLight>(n, w->GetLights(), &ExactLight, "lights", f) : std::vector<iLight *>();
 }
 
 // Retail: flicker off, negative colour components / radius keep the light's
@@ -117,7 +116,7 @@ void LightFadeTo(const std::string &asName, const cColor &aCol, float afRadius, 
 void BillboardSetVisible(const std::string &asName, bool abX) {
   cWorld *w = CurrentWorld();
   if (!w) return;
-  for (cBillboard *b : Collect<cBillboard>(asName, w->GetBillboardIterator(), &ExactBillboard, "billboards",
+  for (cBillboard *b : Collect<cBillboard>(asName, w->GetBillboards(), &ExactBillboard, "billboards",
                                            "Billboard_SetVisible"))
     b->SetVisible(abX);
 }
@@ -125,7 +124,7 @@ void BillboardSetVisible(const std::string &asName, bool abX) {
 void BillboardSetBrightness(const std::string &asName, float afX) {
   cWorld *w = CurrentWorld();
   if (!w) return;
-  for (cBillboard *b : Collect<cBillboard>(asName, w->GetBillboardIterator(), &ExactBillboard, "billboards",
+  for (cBillboard *b : Collect<cBillboard>(asName, w->GetBillboards(), &ExactBillboard, "billboards",
                                            "Billboard_SetBrightness"))
     b->SetBrightness(afX);
 }
@@ -133,7 +132,7 @@ void BillboardSetBrightness(const std::string &asName, float afX) {
 void ParticleSystemSetVisible(const std::string &asName, bool abX) {
   cWorld *w = CurrentWorld();
   if (!w) return;
-  for (cParticleSystem *p : Collect<cParticleSystem>(asName, w->GetParticleSystemIterator(), &ExactParticle,
+  for (cParticleSystem *p : Collect<cParticleSystem>(asName, w->GetParticleSystems(), &ExactParticle,
                                                      "particle systems", "ParticleSystem_SetVisible"))
     p->SetVisible(abX);
 }
@@ -141,7 +140,7 @@ void ParticleSystemSetVisible(const std::string &asName, bool abX) {
 void ParticleSystemSetBrightness(const std::string &asName, float afX) {
   cWorld *w = CurrentWorld();
   if (!w) return;
-  for (cParticleSystem *p : Collect<cParticleSystem>(asName, w->GetParticleSystemIterator(), &ExactParticle,
+  for (cParticleSystem *p : Collect<cParticleSystem>(asName, w->GetParticleSystems(), &ExactParticle,
                                                      "particle systems", "ParticleSystem_SetBrightness"))
     p->SetBrightness(afX);
 }
@@ -361,7 +360,7 @@ void ParticleSystemAttachToEntity(const std::string &asPSName, const std::string
     return;
   }
   const cMatrixf mtxInvParent = cMath::MatrixInverse(pParent->GetWorldMatrix());
-  for (cParticleSystem *p : Collect<cParticleSystem>(asPSName, w->GetParticleSystemIterator(), &ExactParticle,
+  for (cParticleSystem *p : Collect<cParticleSystem>(asPSName, w->GetParticleSystems(), &ExactParticle,
                                                      "particle systems", "ParticleSystem_AttachToEntity")) {
     if (p->GetEntityParent()) continue;
     p->SetMatrix(cMath::MatrixMul(mtxInvParent, p->GetWorldMatrix()));
@@ -545,7 +544,7 @@ cParticleSystem *ParticleSystemCreateAtEntityExt(const std::string &asPSName, co
 void ParticleSystemSetActive(const std::string &asName, bool abActive) {
   cWorld *w = CurrentWorld();
   if (!w) return;
-  for (cParticleSystem *p : Collect<cParticleSystem>(asName, w->GetParticleSystemIterator(), &ExactParticle,
+  for (cParticleSystem *p : Collect<cParticleSystem>(asName, w->GetParticleSystems(), &ExactParticle,
                                                      "particle systems", "ParticleSystem_SetActive")) {
     if (!abActive) p->SetRemoveWhenDead(false);
     else p->SetVisible(true);
@@ -561,7 +560,7 @@ void ParticleSystemSetActive(const std::string &asName, bool abActive) {
 void ParticleSystemDestroy(const std::string &asName) {
   cWorld *w = CurrentWorld();
   if (!w) return;
-  for (cParticleSystem *p : Collect<cParticleSystem>(asName, w->GetParticleSystemIterator(), &ExactParticle,
+  for (cParticleSystem *p : Collect<cParticleSystem>(asName, w->GetParticleSystems(), &ExactParticle,
                                                      "particle systems", "ParticleSystem_Destroy"))
     p->Kill();
 }

@@ -537,7 +537,7 @@ void cLuxPlayerHands::UpdatePlayerHandsPos(float afTimeStep)
 
 	cVector3f vRotation(pCam->GetPitch(), pCam->GetYaw(), pCam->GetRoll());
 	mlstCamRotations.push_back(vRotation);
-	if(mlstCamRotations.size() > mlMaxCamRotations) mlstCamRotations.pop_front();
+	if(mlstCamRotations.size() > mlMaxCamRotations) mlstCamRotations.erase(mlstCamRotations.begin());
 	
 	////////////////////////////////////////
 	// Iterate all of the saved rotations and calculate a new

@@ -21,7 +21,6 @@
 #define HPL_CONTAINER_H
 
 #include <vector>
-#include <list>
 #include <map>
 
 #include "system/MemoryManager.h"
@@ -186,100 +185,9 @@ namespace hpl {
 
 	//---------------------------------
 
-	template<class T>
-	class cContainerListIterator : public iContainerIterator
-	{
-		void* NextPtr(){
-			return &Next();
-		}
-
-	public:
-		cContainerListIterator(std::list<T> *apVec)
-		{
-			mpVec = apVec;
-			mIt = apVec->begin();
-		}
-
-		bool HasNext()
-		{
-			return mIt != mpVec->end();
-		}
-
-		T& Next()
-		{
-			T &val = *mIt;
-			mIt++;
-			return val;
-		}
-
-		T& PeekNext()
-		{
-			return *mIt;
-		}
-
-		void Erase()
-		{
-			if(mIt != mpVec->end())
-				mIt = mpVec->erase(mIt);
-		}
-
-	private:
-		std::list<T> *mpVec;
-		typename std::list<T>::iterator mIt;
-	};
-
-	////////////////////////////
-
-	template<class T>
-	class cContainerList : public iContainer
-	{
-	private:
-		void AddVoidPtr(void **apPtr)
-		{
-			mvVector.push_back(*((T*)apPtr));
-		}
-		void AddVoidClass(void *apClass)
-		{
-			mvVector.push_back(*((T*)apClass));
-		}
-		iContainerIterator* CreateIteratorPtr()
-		{
-			return hplNew( cContainerListIterator<T>, (&mvVector) );
-		}
-
-	public:
-		cContainerList(){}
-
-		//////////////////////
-		size_t Size()
-		{
-			return mvVector.size();
-		}
-
-		void Clear()
-		{
-			mvVector.clear();
-		}
-		//////////////////////
-
-		void Add(T aVal)
-		{
-			mvVector.push_back(aVal);
-		}
-
-		//////////////////////
-
-		cContainerListIterator<T> GetIterator()
-		{
-			return cContainerListIterator<T>(&mvVector);
-		}
-
-		//////////////////////
-
-		std::list<T> mvVector;
-	};
-
-	//---------------------------------
+	// Retain the serialized container names with a single vector implementation.
+	template<class T> using cContainerListIterator = cContainerVecIterator<T>;
+	template<class T> using cContainerList = cContainerVec<T>;
 
 };
 #endif // HPL_CONTAINER_H

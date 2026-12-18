@@ -211,13 +211,6 @@ bool CanInteract(iLuxEntity *e, int alType, iPhysicsBody *apBody) {
 }
 bool OnInteract(iLuxEntity *e, int alType, iPhysicsBody *apBody, const cVector3f &avPos, const std::string &asData) {
   if (!Ent(e)) return false;
-  if (getenv("HPL_DEBUG_PLAYER")) {
-    cCamera *pCam = gpBase->mpPlayer ? gpBase->mpPlayer->GetCamera() : nullptr;
-    cVector3f vCam = pCam ? pCam->GetPosition() : cVector3f(0);
-    Log("[pdbg] OnInteract '%s' body '%s' focus %s cam %s dist %g bodypos %s\n", e->GetName().c_str(),
-        apBody ? apBody->GetName().c_str() : "", avPos.ToString().c_str(), vCam.ToString().c_str(),
-        cMath::Vector3Dist(avPos, vCam), apBody ? apBody->GetWorldPosition().ToString().c_str() : "");
-  }
   if (cLuxEntityScript *c = Comp(e)) {
     const bool bHadCallback = e->HasPlayerInteractCallback();
     e->RunInteractCallbackFunc();
@@ -413,9 +406,7 @@ iPhysicsBody *IdBody(uint64_t alId) {
   const hpl::script::tID id(alId);
   cLuxMap *m = IdMap();
   if (!m || !id.IsValid() || !m->GetPhysicsWorld()) return nullptr;
-  cPhysicsBodyIterator it = m->GetPhysicsWorld()->GetBodyIterator();
-  while (it.HasNext()) {
-    iPhysicsBody *b = it.Next();
+  for (iPhysicsBody *b : m->GetPhysicsWorld()->GetBodies()) {
     if ((uint64_t)(uintptr_t)b == id.mlValue) return b;
   }
   return nullptr;
@@ -432,9 +423,7 @@ iPhysicsJoint *IdJoint(uint64_t alId) {
   const hpl::script::tID id(alId);
   cLuxMap *m = IdMap();
   if (!m || !id.IsValid() || !m->GetPhysicsWorld()) return nullptr;
-  cPhysicsJointIterator it = m->GetPhysicsWorld()->GetJointIterator();
-  while (it.HasNext()) {
-    iPhysicsJoint *j = it.Next();
+  for (iPhysicsJoint *j : m->GetPhysicsWorld()->GetJoints()) {
     if ((uint64_t)(uintptr_t)j == id.mlValue) return j;
   }
   return nullptr;
@@ -654,19 +643,14 @@ void WorldGetBodiesInAABB(asIScriptGeneric *g) {
 }
 // TEMP_DRAWER: trace forces the slide state applies.
 void TempBodyAddForce(iPhysicsBody *b, const cVector3f &f) {
+  assert(b);
   if (IsNullObject(b) || !b) return;
-  static int n = 0;
-  if ((n++ % 20) == 0)
-    Log("TEMP_DRAWER AddForce '%s' force %s mass %g enabled %d vel %s joints %d pos %s\n", b->GetName().c_str(), f.ToString().c_str(), b->GetMass(), (int)b->GetEnabled(), b->GetLinearVelocity().ToString().c_str(), b->GetJointNum(), b->GetWorldPosition().ToString().c_str());
   b->AddForce(f);
 }
 // [pdbg] trace throw impulses.
 void PDbgBodyAddImpulse(iPhysicsBody *b, const cVector3f &v) {
   if (IsNullObject(b) || !b) return;
   b->AddImpulse(v);
-  if (getenv("HPL_DEBUG_PLAYER"))
-    Log("[pdbg] AddImpulse '%s' impulse %s mass %g vel after %s\n", b->GetName().c_str(), v.ToString().c_str(), b->GetMass(),
-        b->GetLinearVelocity().ToString().c_str());
 }
 // ------------------------------------------------------------ swing door support
 
@@ -686,21 +670,30 @@ void PropGetBodyExtraDataGeneric(asIScriptGeneric *g) {
   *static_cast<void **>(g->GetAddressOfReturnLocation()) = pData;
 }
 
-// Scripts hold cEntity3DIterator@ handles but HPL2's iterator is a value type:
-// hand out slots of a ring (iterators are used right away, one loop at a time).
-cEntity3DIterator *NewChildIterator(iEntity3D *apEntity) {
-  static std::vector<std::unique_ptr<cEntity3DIterator>> vRing(32);
-  static size_t lNext = 0;
-  std::unique_ptr<cEntity3DIterator> &slot = vRing[lNext++ % vRing.size()];
-  slot = std::make_unique<cEntity3DIterator>(apEntity->GetChildIterator());
-  return slot.get();
+// AngelScript exposes a cursor. Snapshot the children so reparenting during
+// iteration cannot invalidate the cursor when the parent's vector changes.
+struct ScriptChildCursor {
+  tEntity3DList children;
+  size_t index = 0;
+};
+template <class T> ScriptChildCursor *EntityGetChildIterator(T *e) {
+  if (!e || IsNullObject(e)) return nullptr;
+  static ScriptChildCursor ring[32];
+  static size_t next = 0;
+  auto &cursor = ring[next++ % std::size(ring)];
+  cursor.children = e->GetChildren();
+  cursor.index = 0;
+  return &cursor;
 }
-template <class T> cEntity3DIterator *EntityGetChildIterator(T *e) {
-  return IsNullObject(e) || !e ? nullptr : NewChildIterator(static_cast<iEntity3D *>(e));
+bool ChildItHasNext(ScriptChildCursor *it) {
+  return it && !IsNullObject(it) && it->index < it->children.size();
 }
-bool ChildItHasNext(cEntity3DIterator *it) { return !IsNullObject(it) && it && it->HasNext(); }
-iEntity3D *ChildItNext(cEntity3DIterator *it) { return IsNullObject(it) || !it ? nullptr : it->Next(); }
-iEntity3D *ChildItPeekNext(cEntity3DIterator *it) { return IsNullObject(it) || !it ? nullptr : it->PeekNext(); }
+iEntity3D *ChildItNext(ScriptChildCursor *it) {
+  return ChildItHasNext(it) ? it->children[it->index++] : nullptr;
+}
+iEntity3D *ChildItPeekNext(ScriptChildCursor *it) {
+  return ChildItHasNext(it) ? it->children[it->index] : nullptr;
+}
 
 // Plays the animation on top of the current ones (no fade-out of the others).
 void AppendAnimation(iLuxEntity *e, const std::string &asName, bool abLoop) {
@@ -824,9 +817,7 @@ cSoundEntity *IdSoundEntity(uint64_t alId) {
   const hpl::script::tID id(alId);
   cLuxMap *m = IdMap();
   if (!m || !id.IsValid() || !m->GetWorld()) return nullptr;
-  cSoundEntityIterator it = m->GetWorld()->GetSoundEntityIterator();
-  while (it.HasNext()) {
-    cSoundEntity *s = it.Next();
+  for (cSoundEntity *s : m->GetWorld()->GetSoundEntities()) {
     if ((uint64_t)(uintptr_t)s == id.mlValue) return s;
   }
   return nullptr;
@@ -840,9 +831,7 @@ cBillboard *IdBillboard(uint64_t alId) {
   const hpl::script::tID id(alId);
   cLuxMap *m = IdMap();
   if (!m || !id.IsValid() || !m->GetWorld()) return nullptr;
-  cBillboardIterator it = m->GetWorld()->GetBillboardIterator();
-  while (it.HasNext()) {
-    cBillboard *b = it.Next();
+  for (cBillboard *b : m->GetWorld()->GetBillboards()) {
     if ((uint64_t)(uintptr_t)b == id.mlValue) return b;
   }
   return nullptr;
@@ -858,9 +847,7 @@ iLight *IdLight(uint64_t alId) {
   const hpl::script::tID id(alId);
   cLuxMap *m = IdMap();
   if (!m || !id.IsValid() || !m->GetWorld()) return nullptr;
-  cLightListIterator it = m->GetWorld()->GetLightIterator();
-  while (it.HasNext()) {
-    iLight *l = it.Next();
+  for (iLight *l : m->GetWorld()->GetLights()) {
     if ((uint64_t)(uintptr_t)l == id.mlValue) return l;
   }
   return nullptr;

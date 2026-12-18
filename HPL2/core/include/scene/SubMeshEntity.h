@@ -72,8 +72,6 @@ namespace hpl {
 
 		cMaterial *GetMaterial();
 
-		void UpdateGraphicsForFrame(float afFrameTime);
-
 		cVertexBuffer* GetVertexBuffer();
 
 		cBoundingVolume* GetBoundingVolume();
@@ -127,13 +125,11 @@ namespace hpl {
 		cSubMeshEntityBodyUpdate* mpEntityCallback;
 		bool mbUpdateBody;
 
-		bool mbGraphicsUpdated;
-
-		// cMeshEntity::mlBoneMatricesVersion this submesh was last skinned to on
-		// the GPU, and the output Position buffer that skin landed in (a
-		// reallocated buffer holds the bind pose again).
+		// A skin is reusable only while its pose, input and output are current.
 		uint32_t mlGpuSkinnedVersion = UINT32_MAX;
-		const void *mpGpuSkinnedTarget = nullptr; // identity only, never dereferenced
+		uint32_t mlSkinBindGeneration = 0;
+		uint32_t mlSkinOutputGeneration = 0;
+		uint32_t mlSkinOutputAllocation = 0;
 
 		char mlStaticNullMatrixCount;
 		void *mpUserData;

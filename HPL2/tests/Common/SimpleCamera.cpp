@@ -173,8 +173,8 @@ void cSimpleCamera::Update(float afFrameTime)
 		mlstFrameTimes.push_back(mpEngine->GetAvgFrameTimeInMS());
 		
 		double fTotalFrame =0;
-		if(mlstFrameTimes.size() > 10) mlstFrameTimes.pop_front();
-		std::list<float>::iterator it = mlstFrameTimes.begin();
+		if(mlstFrameTimes.size() > 10) mlstFrameTimes.erase(mlstFrameTimes.begin());
+		std::vector<float>::iterator it = mlstFrameTimes.begin();
 		for(; it != mlstFrameTimes.end(); ++it)
 		{
 			fTotalFrame += *it;

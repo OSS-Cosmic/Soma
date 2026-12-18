@@ -18,7 +18,6 @@
 #include <tracy/Tracy.hpp>
 
 #include <array>
-#include <cstdlib>
 #include <cstring>
 #include <iterator>
 #include <optional>
@@ -88,12 +87,7 @@ RIDescriptor RawBuffer(cGraphics *apGraphics, RIBuffer *apBuffer,
 
 cGpuSkinningPass::cGpuSkinningPass(cGraphics *apGraphics,
                                    cResources *apResources)
-    : mpGraphics(apGraphics), mpResources(apResources) {
-  const char *env = std::getenv("HPL_CPU_SKINNING");
-  m_enabled = !(env && env[0] == '1');
-  Log("GPU skinning: %s\n",
-      m_enabled ? "enabled" : "disabled (HPL_CPU_SKINNING=1)");
-}
+    : mpGraphics(apGraphics), mpResources(apResources) {}
 
 cGpuSkinningPass::~cGpuSkinningPass() { DestroyData(); }
 
@@ -108,7 +102,7 @@ bool cGpuSkinningPass::EnsureLoaded() {
   const char *kName = "Standard.skin.cs";
   auto bin = RIProgram::loadShaderStage(mpResources->GetFileSearcher(), kName);
   if (bin.empty()) {
-    Error("cGpuSkinningPass: %s not found; using CPU skinning.\n", kName);
+    Error("cGpuSkinningPass: %s missing, skinned meshes cannot animate.\n", kName);
     m_loadFailed = true;
     return false;
   }
@@ -222,6 +216,14 @@ void cGpuSkinningPass::SkinMeshEntity(RICmd *apCmd, cMeshEntity *apMesh,
     if (!pBind)
       continue;
 
+    if (pSub->mlGpuSkinnedVersion == version &&
+        pSub->mlSkinBindGeneration == pBind->GeometryGeneration() &&
+        pSub->mlSkinOutputGeneration == pDyn->GeometryGeneration() &&
+        pSub->mlSkinOutputAllocation == pDyn->StreamAllocationVersion()) {
+      ++m_reusedCount;
+      continue;
+    }
+
     // Allocates on first use (uploading the bind-pose copy), then a no-op.
     pBind->SubmitToGPU(device);
     pDyn->SubmitToGPU(device);
@@ -229,12 +231,6 @@ void cGpuSkinningPass::SkinMeshEntity(RICmd *apCmd, cMeshEntity *apMesh,
     const auto *bindPos = pBind->GetElement(eVertexBufferElement_Position);
     const auto *dynPos = pDyn->GetElement(eVertexBufferElement_Position);
     if (!bindPos || !dynPos || !bindPos->GetBuffer() || !dynPos->GetBuffer())
-      continue;
-
-    // Re-skin when the pose changed, or when the output was (re)allocated --
-    // a fresh buffer holds the bind-pose upload, not the last skin.
-    if (pSub->mlGpuSkinnedVersion == version &&
-        pSub->mpGpuSkinnedTarget == dynPos->GetBuffer())
       continue;
 
     const uint32_t vtxNum = (uint32_t)pDyn->GetVertexNum();
@@ -336,14 +332,16 @@ void cGpuSkinningPass::SkinMeshEntity(RICmd *apCmd, cMeshEntity *apMesh,
       written |= eVertexElementFlag_Texture1;
     pDyn->MarkGpuWritten(written);
     pSub->mlGpuSkinnedVersion = version;
-    pSub->mpGpuSkinnedTarget = dynPos->GetBuffer();
+    pSub->mlSkinBindGeneration = pBind->GeometryGeneration();
+    pSub->mlSkinOutputGeneration = pDyn->GeometryGeneration();
+    pSub->mlSkinOutputAllocation = pDyn->StreamAllocationVersion();
   }
 }
 
 //-----------------------------------------------------------------------
 
 void cGpuSkinningPass::Run(cWorld *apWorld, float afFrameTime) {
-  if (!m_enabled || !apWorld)
+  if (!apWorld)
     return;
   if (!EnsureLoaded())
     return;
@@ -356,6 +354,7 @@ void cGpuSkinningPass::Run(cWorld *apWorld, float afFrameTime) {
                    ? &mpGraphics->blasSubmit.cmds[0]
                    : &mpGraphics->primary.cmds[0];
   m_dispatchCount = 0;
+  m_reusedCount = 0;
   bool issued = false;
 
   // GPU timing only on primary: blasSubmit is timed as a whole by the
@@ -364,12 +363,12 @@ void cGpuSkinningPass::Run(cWorld *apWorld, float afFrameTime) {
   if (!device->accelerationStructureEnabled)
     scope.emplace(&mpGraphics->profiler, cmd, "GpuSkinning");
 
-  auto walk = [&](cMeshEntityIterator it) {
-    while (it.HasNext())
-      SkinMeshEntity(cmd, it.Next(), afFrameTime, issued);
+  auto walk = [&](const tMeshEntityList &meshes) {
+    for (auto *mesh : meshes)
+      SkinMeshEntity(cmd, mesh, afFrameTime, issued);
   };
-  walk(apWorld->GetDynamicMeshEntityIterator());
-  walk(apWorld->GetStaticMeshEntityIterator());
+  walk(apWorld->GetDynamicMeshEntities());
+  walk(apWorld->GetStaticMeshEntities());
 
   if (issued) {
     uint32_t after = RI_RESOURCE_STATE_SHADER_RESOURCE |
@@ -383,6 +382,8 @@ void cGpuSkinningPass::Run(cWorld *apWorld, float afFrameTime) {
         {RI_RESOURCE_STATE_STORAGE_WRITE, after, RI_STAGE_COMPUTE, afterStages});
   }
   ZoneValue(m_dispatchCount);
+  TracyPlot("GPU skin dispatches", (int64_t)m_dispatchCount);
+  TracyPlot("GPU skins reused", (int64_t)m_reusedCount);
 }
 
 } // namespace hpl

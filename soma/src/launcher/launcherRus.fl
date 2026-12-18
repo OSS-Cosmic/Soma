@@ -493,7 +493,7 @@ if(lValue==-1)
 CBQPreset->value(lValue);} {}
   }
   decl {bool mbSettingPreset;} {}
-  decl {std::list<tString> mlstLabels;} {}
+  decl {std::vector<tString> mlstLabels;} {}
   decl {tString msTestString;} {}
   decl {tSoundDeviceVec mvSoundDevices;} {}
   decl {iSoundDeviceIdentifier* mpCurSndDev;} {}

@@ -144,6 +144,7 @@ public:
   // Uploads dirty vertex/index streams (allocates GPU buffers on first submit /
   // shadow-data growth). No-op when nothing changed since the last submit.
   void SubmitToGPU(RIDevice *device);
+  uint32_t StreamAllocationVersion() const { return m_streamAllocationVersion; }
   uint32_t GeometryGeneration() const { return m_generation; }
   // Revision of the CPU shadow data only: GeometryGeneration minus the
   // MarkGpuWritten bumps. For CPU-side readers of GetFloatArray (the radiance
@@ -159,6 +160,10 @@ public:
   // decals just use SubmitToGPU. The build is recorded into `cmd`; the caller
   // must ensure it completes before the BLAS is read (e.g. via the accel-build
   // barrier before the TLAS build).
+  bool BlasCurrent() const {
+    return m_generation == m_lastSubmitted && !m_blas.isEmpty() &&
+           m_blasGeneration == m_geometryGeneration;
+  }
   void BuildBlas(RICmd *cmd, RIDevice *device,
                  cGraphics::FrameContext *cntx);
 
@@ -239,6 +244,7 @@ protected:
 
   uint32_t m_generation = 0;
   uint32_t m_lastSubmitted = 0;
+  uint32_t m_streamAllocationVersion = 0;
   uint32_t m_gpuWriteCount = 0; // MarkGpuWritten calls, see CpuGeneration()
   // Bumped only when positions or indices change: colour / UV / normal-only
   // updates (billboard fades, beam colours, skinned normals) re-upload streams

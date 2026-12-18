@@ -39,10 +39,10 @@ typedef tLuxPosNodeMap::iterator tLuxPosNodeMapIt;
 typedef std::multimap<tString,cLuxNode_PlayerStart*> tLuxPlayerStartMap;
 typedef tLuxPlayerStartMap::iterator tLuxPlayerStartMapIt;
 
-typedef std::list<cLuxArea_Sticky*> tLuxArea_StickyList;
+typedef std::vector<cLuxArea_Sticky*> tLuxArea_StickyList;
 typedef tLuxArea_StickyList::iterator tLuxArea_StickyListIt;
 
-typedef std::list<cLuxLampLightConnection*> tLuxLampLightConnectionList;
+typedef std::vector<cLuxLampLightConnection*> tLuxLampLightConnectionList;
 typedef tLuxLampLightConnectionList::iterator tLuxLampLightConnectionListIt;
 
 //----------------------------------------------
@@ -60,7 +60,7 @@ public:
 	float mfAlpha;
 };
 
-typedef std::list<cLuxDissolveEntity*> tLuxDissolveEntityList;
+typedef std::vector<cLuxDissolveEntity*> tLuxDissolveEntityList;
 typedef tLuxDissolveEntityList::iterator tLuxDissolveEntityListIt;
 
 //----------------------------------------------
@@ -147,8 +147,8 @@ public:
 	void ResetLatestEntity(){ mpLatestAddedEntity=NULL;}
 	bool EntityExists(iLuxEntity *apEntity);
 	bool EntityWasDestroyed() const { return mbEntityWasDestroyed; }
-	cLuxEntityIterator GetEntityIterator();
-	cLuxEnemyIterator GetEnemyIterator();
+	const tLuxEntityList &GetEntities() const;
+	const tLuxEnemyList &GetEnemies() const;
 
 	void BroadcastEnemyMessage(eLuxEnemyMessage aType, bool abHasPosition, const cVector3f& avPos, float afRadius,
 								float afTime=0, bool abLocalScope=false, const cVector3f& avX=0,float afX=0, int alX=0);

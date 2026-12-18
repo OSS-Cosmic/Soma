@@ -469,7 +469,7 @@ void iLuxProp_CritterBase::UpdateMesh(float afTimeStep)
 	if(mvVel!=0)
 	{
 		mlstFwdDirs.push_back(cMath::Vector3Normalize(mvVel));
-		if(mlstFwdDirs.size() > 20) mlstFwdDirs.pop_front();
+		if(mlstFwdDirs.size() > 20) mlstFwdDirs.erase(mlstFwdDirs.begin());
 	}
 	
 	////////////////////////////
@@ -489,7 +489,7 @@ void iLuxProp_CritterBase::UpdateMesh(float afTimeStep)
 	////////////////////////////
 	// Get smooth up
 	mlstUpDirs.push_back(mvGroundNormal);
-	if(mlstUpDirs.size() > 40) mlstUpDirs.pop_front();
+	if(mlstUpDirs.size() > 40) mlstUpDirs.erase(mlstUpDirs.begin());
 	cVector3f vTotalUp=0;
 	for(tVector3fListIt it = mlstUpDirs.begin(); it != mlstUpDirs.end(); ++it)
 	{

@@ -21,6 +21,9 @@
 #define HPL_PHYSICS_WORLD_NEWTON_H
 
 #include "physics/PhysicsWorld.h"
+#include "physics/PhysicsMaterial.h"
+#include <functional>
+#include <mutex>
 
 #if defined(__linux__) || defined(__APPLE__)
 #include <unistd.h>
@@ -28,6 +31,8 @@
 #include <Newton.h>
 
 namespace hpl {
+	class cPhysicsBodyNewton;
+
 	class cPhysicsWorldNewton : public iPhysicsWorld
 	{
 	public:
@@ -105,7 +110,35 @@ namespace hpl {
 		void RenderDebugGeometry(DebugDraw *apDebugDraw, const cColor& aColor);
 
 		NewtonWorld* GetNewtonWorld(){ return mpNewtonWorld;}
+		void QueueJointCallback(std::function<void()> callback);
+
 	private:
+		friend class cPhysicsBodyNewton;
+		friend class cPhysicsMaterialNewton;
+
+		struct Contact {
+			cPhysicsBodyNewton *first, *second;
+			cPhysicsContactData data;
+			int count;
+		};
+		struct Transform {
+			cPhysicsBodyNewton *body;
+			cMatrixf matrix;
+		};
+		// Newton assigns each concurrent job a distinct index within a phase.
+		struct WorkerEvents {
+			std::vector<cPhysicsBodyNewton*> awake;
+			std::vector<Contact> contacts;
+			tCollidePointVec points;
+			std::vector<Transform> transforms;
+		};
+		std::vector<WorkerEvents> mvEvents;
+		std::mutex mJointMutex;
+		std::vector<std::function<void()>> mvJointCallbacks;
+		bool mbStepping = false;
+		bool mbDispatching = false;
+		void Step(float timestep);
+
 		NewtonWorld *mpNewtonWorld;
 
 		float* mpTempPoints;

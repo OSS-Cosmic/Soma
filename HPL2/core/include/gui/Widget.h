@@ -26,7 +26,6 @@
 #include "system/LowLevelSystem.h"
 #include <array>
 #include <functional>
-#include <list>
 #include <vector>
 
 namespace hpl {

@@ -158,7 +158,7 @@ void iEditorObjectIndex::AddFilesInDir(tWStringList& asFileList, const tWString&
 		tWString sFilter = mvFileFilters[i];
 		cPlatform::FindFilesInDir(lstFiles, asFolder, mvFileFilters[i]); 
 	}
-	lstFiles.sort();
+	std::stable_sort(lstFiles.begin(), lstFiles.end());
 
 	/////////////////////////////////////////////////////////////
 	// Add to file list

@@ -21,7 +21,6 @@
 #define HPL_KEYBOARD_SDL_H
 
 #include <vector>
-#include <list>
 #include "system/SystemTypes.h"
 #include "input/Keyboard.h"
 
@@ -51,14 +50,11 @@ namespace hpl {
         void ClearKeyList();
 		eKey AsciiToKey(int alChar);
 
-		void AddKeyToList(int alSDLMod, eKey aKey, int alUnicode, std::list<cKeyPress>& alstKeys);
+		void AddKeyToList(int alSDLMod, eKey aKey, int alUnicode, std::vector<cKeyPress>& alstKeys);
 
 		std::vector<bool> mvKeyArray;
-#if !USE_SDL2 && defined __APPLE__
-		std::vector<eKey> mvWorldKeyMap;
-#endif
-		std::list<cKeyPress> mlstKeysPressed;
-		std::list<cKeyPress> mlstKeysReleased;
+		std::vector<cKeyPress> mlstKeysPressed;
+		std::vector<cKeyPress> mlstKeysReleased;
 
 		cLowLevelInputSDL *mpLowLevelInputSDL;
 	};

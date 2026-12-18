@@ -88,7 +88,21 @@ namespace hpl {
 
 	void cPhysicsBodyNewton::DeleteLowLevel()
 	{
-		//Log(" Newton body %d\n", (size_t)mpNewtonBody);
+		// A gameplay callback may destroy a body with more events pending.
+		auto *world = static_cast<cPhysicsWorldNewton*>(mpWorld);
+		if (world->mbDispatching)
+		{
+			for (auto &events : world->mvEvents)
+			{
+				for (auto &body : events.awake) if (body == this) body = nullptr;
+				for (auto &event : events.transforms) if (event.body == this) event.body = nullptr;
+				for (auto &contact : events.contacts)
+				{
+					if (contact.first == this) contact.first = nullptr;
+					if (contact.second == this) contact.second = nullptr;
+				}
+			}
+		}
 		NewtonDestroyBody(mpNewtonWorld,mpNewtonBody);
 		//Log(" Callback\n");
 		hplDelete(mpCallback);
@@ -449,24 +463,35 @@ namespace hpl {
 	{
 		cPhysicsBodyNewton* pRigidBody = (cPhysicsBodyNewton*) NewtonBodyGetUserData(apBody);
 
-		pRigidBody->m_mtxLocalTransform.FromTranspose(apMatrix);
+		cMatrixf matrix;
+		matrix.FromTranspose(apMatrix);
+		auto *world = static_cast<cPhysicsWorldNewton*>(pRigidBody->GetWorld());
+		if (world->mbStepping)
+			world->mvEvents[alThreadIndex].transforms.push_back({pRigidBody, matrix});
+		else
+			pRigidBody->ApplyTransform(matrix);
+	}
+
+	void cPhysicsBodyNewton::ApplyTransform(const cMatrixf &matrix)
+	{
+		m_mtxLocalTransform = matrix;
 
 		mbUseCallback = false;
-		pRigidBody->SetTransformUpdated(true);
+		SetTransformUpdated(true);
 		mbUseCallback = true;
 	}
 
 	//-----------------------------------------------------------------------
 	
 	//callback for buoyancy
-	static cPlanef gSurfacePlane;
 	static int BuoyancyPlaneCallback (const int alCollisionID, void *apContext, 
 									const float* afGlobalSpaceMatrix, float* afGlobalSpacePlane)
 	{
-		afGlobalSpacePlane[0] = gSurfacePlane.a;
-		afGlobalSpacePlane[1] = gSurfacePlane.b;
-		afGlobalSpacePlane[2] = gSurfacePlane.c;
-		afGlobalSpacePlane[3] = gSurfacePlane.d;
+		const auto &plane = *static_cast<const cPlanef*>(apContext);
+		afGlobalSpacePlane[0] = plane.a;
+		afGlobalSpacePlane[1] = plane.b;
+		afGlobalSpacePlane[2] = plane.c;
+		afGlobalSpacePlane[3] = plane.d;
 		return 1;   
 	} 
 
@@ -489,7 +514,8 @@ namespace hpl {
 			//If not in update list, add body.
 			if(pRigidBody->IsInUpdateList()==false)
 			{
-				pRigidBody->GetWorld()->AddBodyToUpdateList(pRigidBody);	
+				auto *world = static_cast<cPhysicsWorldNewton*>(pRigidBody->GetWorld());
+				world->mvEvents[alThreadIndex].awake.push_back(pRigidBody);
 			}
 		}
 		
@@ -510,14 +536,12 @@ namespace hpl {
 		{
 			cVector3f vGravity = pRigidBody->mpWorld->GetGravity();
 
-			gSurfacePlane = pRigidBody->mBuoyancy.mSurface;
-			
 			NewtonBodyAddBuoyancyForce( apBody, 
 										pRigidBody->mBuoyancy.mfDensity * pRigidBody->mfBuoyancyDensityMul,
 										pRigidBody->mBuoyancy.mfLinearViscosity,
 										pRigidBody->mBuoyancy.mfAngularViscosity,
 										vGravity.v, BuoyancyPlaneCallback,
-										pRigidBody);
+										&pRigidBody->mBuoyancy.mSurface);
 		}
 
 		////////////////////////////

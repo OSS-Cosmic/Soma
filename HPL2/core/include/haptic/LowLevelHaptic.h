@@ -150,7 +150,7 @@ namespace hpl {
 		void DestroyShape(iHapticShape* apShape);
 		bool ShapeExists(iHapticShape* apShape);
 
-		cHapticShapeIterator GetShapeIterator();
+		const tHapticShapeList &GetShapes() const;
 
 		//! @}
 

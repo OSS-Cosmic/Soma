@@ -198,8 +198,8 @@ cLevelEditorCameraCapture::~cLevelEditorCameraCapture()
 {
 	// Drop any queued/in-flight jobs — free their GPU resources. Parked HTTP
 	// promises live in the MCP server and are error-fulfilled by its Stop().
-	for(cCaptureJob& job : mlstJobs)
-		FreeJobResources(job);
+	for (auto &job : mlstJobs)
+		FreeJobResources(*job);
 	mlstJobs.clear();
 	mlstCompleted.clear();
 
@@ -218,7 +218,7 @@ int cLevelEditorCameraCapture::Enqueue(const cCaptureRequest& aRequest)
 {
 	if(mpViewport == NULL) return -1; // headless setup failed
 
-	cCaptureJob job;
+	auto &job = *mlstJobs.emplace_back(std::make_unique<cCaptureJob>());
 	job.mlId     = mlNextJobId++;
 	job.mvPos    = aRequest.mvPos;
 	job.mvTarget = aRequest.mvTarget;
@@ -232,8 +232,7 @@ int cLevelEditorCameraCapture::Enqueue(const cCaptureRequest& aRequest)
 	job.mfGamma    = aRequest.mfGamma;
 	job.mState   = eCaptureState_Idle;
 
-	mlstJobs.push_back(std::move(job));
-	return mlstJobs.back().mlId;
+	return job.mlId;
 }
 
 //--------------------------------------------------------------------
@@ -249,8 +248,9 @@ void cLevelEditorCameraCapture::Pump(float afFrameTime)
 	//    done precisely once the GPU has reached that submit's timeline value —
 	//    no frame counting. Poll the graphics timeline the frame deferral uses.
 	const uint64_t lCompleted = pGfx->graphicsTimeline.completed(&pGfx->device);
-	for(cCaptureJob& job : mlstJobs)
+	for (auto &entry : mlstJobs)
 	{
+		auto &job = *entry;
 		if(job.mState == eCaptureState_Staged && lCompleted >= job.mStageValue)
 		{
 			job.mResult = BuildResultFromReadback(job);
@@ -261,17 +261,12 @@ void cLevelEditorCameraCapture::Pump(float afFrameTime)
 	//////////////////////////////////////////
 	// 2) Completed -> hand the result to the MCP server + free (deferred). Any
 	//    number may finish in one frame; these record no GPU work.
-	for(std::list<cCaptureJob>::iterator it = mlstJobs.begin(); it != mlstJobs.end(); )
-	{
-		if(it->mState == eCaptureState_Completed)
-		{
-			mlstCompleted.push_back(std::make_pair(it->mlId, it->mResult));
-			FreeJobResources(*it);
-			it = mlstJobs.erase(it);
-		}
-		else
-			++it;
-	}
+	std::erase_if(mlstJobs, [&](const auto &job) {
+		if (job->mState != eCaptureState_Completed) return false;
+		mlstCompleted.emplace_back(job->mlId, std::move(job->mResult));
+		FreeJobResources(*job);
+		return true;
+	});
 
 	//////////////////////////////////////////
 	// 3) Serialize: keep at most ONE capture in flight (Warming or Staged). The
@@ -279,10 +274,10 @@ void cLevelEditorCameraCapture::Pump(float afFrameTime)
 	//    time and is re-sized per job, so overlapping jobs would churn its render
 	//    targets while the GPU reads them.
 	cCaptureJob* pJob = NULL;
-	for(cCaptureJob& job : mlstJobs)
-		if(job.mState == eCaptureState_Warming || job.mState == eCaptureState_Staged)
+	for (const auto &job : mlstJobs)
+		if(job->mState == eCaptureState_Warming || job->mState == eCaptureState_Staged)
 		{
-			pJob = &job;
+			pJob = job.get();
 			break;
 		}
 
@@ -292,8 +287,8 @@ void cLevelEditorCameraCapture::Pump(float afFrameTime)
 	//    frames so temporal reprojection stays identity and history accumulates.
 	if(pJob == NULL)
 	{
-		for(cCaptureJob& job : mlstJobs)
-			if(job.mState == eCaptureState_Idle) { pJob = &job; break; }
+		for (const auto &job : mlstJobs)
+			if(job->mState == eCaptureState_Idle) { pJob = job.get(); break; }
 		if(pJob == NULL) return;
 
 		iEditorWorld* pEdWorld = mpEditor->GetEditorWorld();
@@ -308,8 +303,7 @@ void cLevelEditorCameraCapture::Pump(float afFrameTime)
 			err.mbIsError = true;
 			err.msContentJson = "[{\"type\":\"text\",\"text\":\"capture failed: camera capture is only supported on the Vulkan backend\"}]";
 			mlstCompleted.push_back(std::make_pair(pJob->mlId, err));
-			for(std::list<cCaptureJob>::iterator it = mlstJobs.begin(); it != mlstJobs.end(); ++it)
-				if(&(*it) == pJob) { mlstJobs.erase(it); break; }
+			std::erase_if(mlstJobs, [pJob](const auto &job) { return job.get() == pJob; });
 			return;
 		}
 
@@ -336,8 +330,7 @@ void cLevelEditorCameraCapture::Pump(float afFrameTime)
 			err.msContentJson = "[{\"type\":\"text\",\"text\":\"capture failed: could not allocate render target\"}]";
 			mlstCompleted.push_back(std::make_pair(pJob->mlId, err));
 			FreeJobResources(*pJob);
-			for(std::list<cCaptureJob>::iterator it = mlstJobs.begin(); it != mlstJobs.end(); ++it)
-				if(&(*it) == pJob) { mlstJobs.erase(it); break; }
+			std::erase_if(mlstJobs, [pJob](const auto &job) { return job.get() == pJob; });
 			return;
 		}
 
@@ -355,8 +348,7 @@ void cLevelEditorCameraCapture::Pump(float afFrameTime)
 			err.msContentJson = "[{\"type\":\"text\",\"text\":\"capture failed: could not allocate readback buffer\"}]";
 			mlstCompleted.push_back(std::make_pair(pJob->mlId, err));
 			FreeJobResources(*pJob);
-			for(std::list<cCaptureJob>::iterator it = mlstJobs.begin(); it != mlstJobs.end(); ++it)
-				if(&(*it) == pJob) { mlstJobs.erase(it); break; }
+			std::erase_if(mlstJobs, [pJob](const auto &job) { return job.get() == pJob; });
 			return;
 		}
 		pJob->mReadback = RISharedPointer<RIBuffer>(&pGfx->device, rb);
@@ -607,6 +599,6 @@ bool cLevelEditorCameraCapture::PopCompleted(int& alJobId, cMCPToolResult& aResu
 	if(mlstCompleted.empty()) return false;
 	alJobId = mlstCompleted.front().first;
 	aResult = mlstCompleted.front().second;
-	mlstCompleted.pop_front();
+	mlstCompleted.erase(mlstCompleted.begin());
 	return true;
 }

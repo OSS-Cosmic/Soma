@@ -42,6 +42,7 @@
 #include "resources/BinaryBuffer.h"
 
 #include <tracy/Tracy.hpp>
+#include <algorithm>
 
 namespace hpl {
 
@@ -54,7 +55,6 @@ namespace hpl {
 	cPhysicsWorldNewton::cPhysicsWorldNewton()
 		: iPhysicsWorld()
 	{
-		//mpNewtonWorld = NewtonCreate();
 		mpNewtonWorld = NewtonCreate();
 
 		if(mpNewtonWorld==NULL){
@@ -63,6 +63,9 @@ namespace hpl {
 		
 		/////////////////////////////////
         //Set default values to properties
+		NewtonSetPlatformArchitecture(mpNewtonWorld, 1);
+		SetNumberOfThreads(NewtonGetMaxThreadsCount(mpNewtonWorld));
+
 		mvWorldSizeMin = cVector3f(0,0,0);
 		mvWorldSizeMax = cVector3f(0,0,0);
 
@@ -102,24 +105,57 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	void cPhysicsWorldNewton::QueueJointCallback(std::function<void()> callback)
+	{
+		std::lock_guard lock(mJointMutex);
+		mvJointCallbacks.push_back(std::move(callback));
+	}
+
+	void cPhysicsWorldNewton::Step(float timestep)
+	{
+		{
+			ZoneScopedN("NewtonUpdate");
+			mbStepping = true;
+			NewtonUpdate(mpNewtonWorld, timestep);
+			mbStepping = false;
+		}
+
+		// All Newton jobs have joined. Scene, audio and gameplay code runs here
+		// on the caller thread before the next substep.
+		ZoneScopedN("Newton callbacks");
+		mbDispatching = true;
+		for (auto &events : mvEvents)
+		{
+			for (auto *body : events.awake) if (body) AddBodyToUpdateList(body);
+			events.awake.clear();
+			mvContactPoints.insert(mvContactPoints.end(), events.points.begin(), events.points.end());
+			events.points.clear();
+			for (auto &event : events.transforms)
+				if (event.body) event.body->ApplyTransform(event.matrix);
+			events.transforms.clear();
+		}
+		for (auto &events : mvEvents)
+		{
+			for (auto &contact : events.contacts)
+				if (contact.first && contact.second)
+					cPhysicsMaterialNewton::DispatchContact(contact.first, contact.second, contact.data, contact.count);
+			events.contacts.clear();
+		}
+		for (auto &callback : mvJointCallbacks) callback();
+		mvJointCallbacks.clear();
+		mbDispatching = false;
+	}
+
 	void cPhysicsWorldNewton::Simulate(float afTimeStep)
 	{
 		ZoneScopedN("PhysicsWorldNewton::Simulate");
-		//cPhysicsBodyNewton::SetUseCallback(false);
-		//static lUpdate =0;
-        //if(lUpdate % 30==0)
+		while (afTimeStep > mfMaxTimeStep)
 		{
-
-			while(afTimeStep>mfMaxTimeStep)
-			{
-				NewtonUpdate(mpNewtonWorld, mfMaxTimeStep);
-				afTimeStep -= mfMaxTimeStep;
-			}
-			NewtonUpdate(mpNewtonWorld, afTimeStep);
+			Step(mfMaxTimeStep);
+			afTimeStep -= mfMaxTimeStep;
 		}
-		//lUpdate++;
-		//cPhysicsBodyNewton::SetUseCallback(true);
-        			
+		Step(afTimeStep);
+
 		tPhysicsBodyListIt it = mlstBodies.begin();
 		for(;it != mlstBodies.end(); ++it)
 		{
@@ -209,7 +245,10 @@ namespace hpl {
 
 	void cPhysicsWorldNewton::SetNumberOfThreads(int alThreads)
 	{
-		NewtonSetThreadsCount(mpNewtonWorld, alThreads);
+		if (alThreads <= 0 || mbStepping || mbDispatching) return;
+		const int count = std::min(alThreads, NewtonGetMaxThreadsCount(mpNewtonWorld));
+		if (count != GetNumberOfThreads()) NewtonSetThreadsCount(mpNewtonWorld, count);
+		mvEvents.resize(GetNumberOfThreads());
 	}
 	
 	int cPhysicsWorldNewton::GetNumberOfThreads()

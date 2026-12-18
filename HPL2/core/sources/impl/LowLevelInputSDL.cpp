@@ -21,7 +21,6 @@
 
 #include "impl/MouseSDL.h"
 #include "impl/KeyboardSDL.h"
-#include "impl/GamepadSDL.h"
 #include "impl/GamepadSDL2.h"
 
 #include "system/LowLevelSystem.h"
@@ -32,10 +31,6 @@
 
 #include "SDL2/SDL.h"
 
-#if defined _WIN32 && !SDL_VERSION_ATLEAST(2,0,0)
-#include <Windows.h>
-#include <Dbt.h>
-#endif
 
 namespace hpl {
 
@@ -50,15 +45,7 @@ namespace hpl {
 	{
 		LockInput(true);
 		RelativeMouse(false);
-#if SDL_VERSION_ATLEAST(2, 0, 0)
         SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER);
-#else
-//		mlConnectedDevices = 0;
-//		mlCheckDeviceChange = 0;
-//		mbDirtyGamepads = true;
-//
-		SDL_EventState(SDL_SYSWMEVENT, SDL_ENABLE);
-#endif
 	}
 
 	//-----------------------------------------------------------------------
@@ -145,20 +132,6 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cLowLevelInputSDL::InitGamepadSupport()
-	{
-#if !SDL_VERSION_ATLEAST(2, 0, 0)
-		SDL_InitSubSystem(SDL_INIT_JOYSTICK);
-#endif
-	}
-
-	void cLowLevelInputSDL::DropGamepadSupport()
-	{
-#if !SDL_VERSION_ATLEAST(2, 0, 0)
-		SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
-#endif
-	}
-
 	int cLowLevelInputSDL::GetPluggedGamepadNum()
 	{
 #if USE_XINPUT
@@ -186,11 +159,7 @@ namespace hpl {
 
 	iGamepad* cLowLevelInputSDL::CreateGamepad(int alIndex)
 	{
-#if USE_SDL2
 		return hplNew( cGamepadSDL2, (this, alIndex) );
-#else
-		return hplNew( cGamepadSDL, (this, alIndex) );
-#endif
 	}
 	
 	//-----------------------------------------------------------------------

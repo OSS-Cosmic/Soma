@@ -329,7 +329,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------
 
-	typedef std::list<iParticleEmitter*> tParticleEmitterList;
+	typedef std::vector<iParticleEmitter*> tParticleEmitterList;
 	typedef tParticleEmitterList::iterator tParticleEmitterListIt;
 
 	//-----------------------------------------------------------------

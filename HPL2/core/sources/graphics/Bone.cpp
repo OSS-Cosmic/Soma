@@ -186,9 +186,9 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	cBoneIterator cBone::GetChildIterator()
+	const tBoneList &cBone::GetChildren() const
 	{
-		return cBoneIterator(&mlstChildren);
+		return mlstChildren;
 	}
 
 	//-----------------------------------------------------------------------

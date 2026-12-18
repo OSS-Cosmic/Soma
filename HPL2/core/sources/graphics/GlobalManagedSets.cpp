@@ -18,6 +18,7 @@
 #include <iterator>
 #include <limits>
 #include <span>
+#include <tracy/Tracy.hpp>
 
 namespace hpl {
 
@@ -417,6 +418,10 @@ GlobalManagedSets::MaterialSubmitResult
 GlobalManagedSets::submitMaterial(cGraphics::FrameContext *cntx, cMaterial *mat,
                                   uint32_t frameIndex) {
   cGraphics *pGraphics = Interface<cGraphics>::Get();
+  if (m_pinFrame != frameIndex) {
+    m_pinnedImages.clear();
+    m_pinFrame = frameIndex;
+  }
   // Read the Image's bindless slot (stamped by cTextureManager at load) and pin
   // the Image for this frame. Materials reference textures purely by slot, so an
   // entity destroyed mid-frame would otherwise free the image view while the
@@ -426,7 +431,8 @@ GlobalManagedSets::submitMaterial(cGraphics::FrameContext *cntx, cMaterial *mat,
     Image *img = mat->GetImage(type);
     if (!img)
       return kInvalidTextureIndex;
-    pGraphics->graphicsDefer.push(PinResource(img));
+    if (m_pinnedImages.insert(img).second)
+      pGraphics->graphicsDefer.push(PinResource(img));
     return img->GetBindlessSlot();
   };
 
@@ -684,7 +690,15 @@ uint32_t GlobalManagedSets::submitObject(uint64_t objectCookie,
   // that must invalidate (primitiveIndex >= triangleCount faults); a same-count
   // realloc just refreshes the BDA.
   const uint32_t indexCount = vb ? (uint32_t)vb->GetIndexNum() : 0u;
-  if (!req.found && vb) {
+  auto &state = *req.state;
+  const bool bufferChanged = !req.found || state.vertexBuffer != vb ||
+                             (vb && !state.onDestroy.IsConnected());
+  if (bufferChanged) {
+    state.onDestroy.Disconnect();
+    state.vertexBuffer = vb;
+    state.hasDerivedStreams = false;
+  }
+  if (bufferChanged && vb) {
     // On VB destroy, bump this slot's generation so cached references go stale
     // before dereferencing the freed BDA. Writes the CPU shadow only (may fire
     // off-frame); flushMirrors() stages it next frame.
@@ -694,7 +708,7 @@ uint32_t GlobalManagedSets::submitObject(uint64_t objectCookie,
     });
     req.state->onDestroy.Connect(vb->OnDestroyed());
   }
-  const bool bumpGeneration = !req.found || req.state->indexCount != indexCount;
+  const bool bumpGeneration = bufferChanged || req.state->indexCount != indexCount;
   req.state->indexCount = indexCount;
   if (bumpGeneration)
     m_bindlessSlotGenerationMirror.write<uint32_t>(slot,
@@ -709,8 +723,13 @@ uint32_t GlobalManagedSets::submitObject(uint64_t objectCookie,
     payload.dissolveAmount = desc.dissolveAmount;
     payload.materialID = desc.materialId;
     payload.illuminationAmount = desc.illuminationAmount;
-    payload.colorMul = DecodeDisplayTint(desc.colorMul);
-    payload.illumColor = DecodeDisplayIllum(desc.illumColor);
+    const auto &last = state.lastPayload;
+    payload.colorMul = req.found && state.displayTint == desc.colorMul
+                           ? last.colorMul : DecodeDisplayTint(desc.colorMul);
+    payload.illumColor = req.found && state.displayIllum == desc.illumColor
+                             ? last.illumColor : DecodeDisplayIllum(desc.illumColor);
+    state.displayTint = desc.colorMul;
+    state.displayIllum = desc.illumColor;
     payload.decalList = desc.decalList;
     payload.renderFlags = desc.renderFlags;
     payload.emitterOwnerId = desc.emitterOwnerId;
@@ -721,9 +740,13 @@ uint32_t GlobalManagedSets::submitObject(uint64_t objectCookie,
     const ml::float4x4 modelF4 = cMath::ToFloatTranspose4x4(
         desc.modelMatrix ? *desc.modelMatrix : cMatrixf::Identity);
     std::memcpy(payload.modelMat, modelF4.a, sizeof(payload.modelMat));
-    ml::float4x4 invF4 = modelF4;
-    invF4.Invert();
-    std::memcpy(payload.invModelMat, invF4.a, sizeof(payload.invModelMat));
+    if (req.found && std::memcmp(last.modelMat, modelF4.a, sizeof(last.modelMat)) == 0) {
+      std::memcpy(payload.invModelMat, last.invModelMat, sizeof(last.invModelMat));
+    } else {
+      ml::float4x4 invF4 = modelF4;
+      invF4.Invert();
+      std::memcpy(payload.invModelMat, invF4.a, sizeof(payload.invModelMat));
+    }
     // prevModelMat for motion vectors. Rotate prev<-cur once per frame per slot
     // (keyed on frameIndex): submitObject can run several times per frame for
     // one object (cWorld::PrepareFrame's scene submit + the raster loop), and
@@ -750,7 +773,16 @@ uint32_t GlobalManagedSets::submitObject(uint64_t objectCookie,
     // indices. Priority: explicit override (particles → scratch ring) > derive
     // from vb (absent stream/flag → 0) > carry forward the slot's existing
     // handles (data-only passes must not zero what a handle-reading pass set).
-    // Rewritten every frame so a SubmitToGPU realloc can't dangle them.
+    // A GPU skin or an in-place upload keeps the same stream allocations.
+    // Only reuse a complete set derived from this VB, never explicit overrides.
+    constexpr uint32_t both = kSubmitVertex | kSubmitIndex;
+    const bool deriveAll = vb && (flags & both) == both &&
+                           !desc.streamRefs.set && !desc.streamHandles.set;
+    const bool reuseStreams = deriveAll && state.hasDerivedStreams &&
+                              state.streamVersion == vb->StreamAllocationVersion();
+    state.hasDerivedStreams = deriveAll;
+    if (deriveAll)
+      state.streamVersion = vb->StreamAllocationVersion();
     if (desc.streamRefs.set) {
       payload.posHandle = explicitHandles[0];
       payload.normalHandle = explicitHandles[1];
@@ -767,7 +799,7 @@ uint32_t GlobalManagedSets::submitObject(uint64_t objectCookie,
       payload.colorHandle = desc.streamHandles.color;
       payload.indexHandle = desc.streamHandles.index;
 #endif
-    } else if (vb && (flags & (kSubmitVertex | kSubmitIndex))) {
+    } else if (!reuseStreams && vb && (flags & both)) {
       auto shaderHandleOf = [&](eVertexBufferElement type) -> uint64_t {
         const auto *element = vb->GetElement(type);
         RIBuffer *buf = element ? element->GetBuffer() : nullptr;
@@ -790,7 +822,7 @@ uint32_t GlobalManagedSets::submitObject(uint64_t objectCookie,
                 ? vb->GetIndexRIBuffer()->GetShaderResourceHandle(
                       &pGraphics->device)
                 : 0;
-    } else if (req.found) {
+    } else if (req.found && !bufferChanged) {
       payload.posHandle = req.state->lastPayload.posHandle;
       payload.normalHandle = req.state->lastPayload.normalHandle;
       payload.tangentHandle = req.state->lastPayload.tangentHandle;
@@ -820,12 +852,18 @@ uint32_t GlobalManagedSets::submitObject(uint64_t objectCookie,
       RI_ResourceEndCopyBuffer(&pGraphics->device, &pGraphics->uploader,
                                &trans);
       req.state->lastPayload = payload;
+      ++m_payloadUpdates;
+    } else {
+      ++m_payloadReuses;
     }
   }
   return slot;
 }
 
 void GlobalManagedSets::flushMirrors(RIDevice *device) {
+  TracyPlot("Object payload uploads", (int64_t)m_payloadUpdates);
+  TracyPlot("Object payload reuses", (int64_t)m_payloadReuses);
+  m_payloadUpdates = m_payloadReuses = 0;
   cGraphics *pGraphics = Interface<cGraphics>::Get();
   struct Item {
     RIBuffer *buf;
@@ -857,6 +895,7 @@ void GlobalManagedSets::flushMirrors(RIDevice *device) {
 }
 
 void GlobalManagedSets::destroy(RIDevice *device) {
+  m_pinnedImages.clear();
   // Everything initialize() created — a missed entry here trips the VMA
   // leak assert in vmaDestroyAllocator at device teardown.
   RIBuffer *ownedBuffers[] = {

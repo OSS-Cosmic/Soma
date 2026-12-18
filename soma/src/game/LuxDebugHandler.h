@@ -33,7 +33,7 @@ public:
 	float mfCount;
 };
 
-typedef std::list<cLuxDebugMessage> tLuxDebugMessageList;
+typedef std::vector<cLuxDebugMessage> tLuxDebugMessageList;
 typedef tLuxDebugMessageList::iterator tLuxDebugMessageListIt;
 
 //----------------------------------------------

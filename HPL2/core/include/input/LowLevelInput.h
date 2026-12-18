@@ -62,12 +62,6 @@ namespace hpl {
 		virtual bool isQuitMessagePosted()=0;
         virtual void resetQuitMessagePosted()=0;
 
-		/**
-		 * 
-		 */
-		virtual void InitGamepadSupport()=0;
-		virtual void DropGamepadSupport()=0;
-
 		virtual int GetPluggedGamepadNum()=0;
 
 		virtual iMouse* CreateMouse()=0;

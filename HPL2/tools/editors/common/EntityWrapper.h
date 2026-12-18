@@ -233,10 +233,10 @@ protected:
 
 //-----------------------------------------------------------------------
 
-typedef std::list<iProp*> tPropList;
+typedef std::vector<iProp*> tPropList;
 typedef tPropList::iterator tPropListIt;
 
-typedef std::list<iPropVal*> tPropValList;
+typedef std::vector<iPropVal*> tPropValList;
 typedef tPropValList::iterator tPropValListIt;
 
 //-----------------------------------------------------------------------

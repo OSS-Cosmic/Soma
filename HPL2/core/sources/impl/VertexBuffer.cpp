@@ -466,13 +466,12 @@ bool cVertexBuffer::Compile(tVertexCompileFlag aFlags) {
 }
 
 void cVertexBuffer::SubmitToGPU(RIDevice *device) {
+  if (m_generation == m_lastSubmitted)
+    return;
+
   ZoneScopedN("cVertexBuffer::SubmitToGPU");
   cGraphics* pGraphics = Interface<cGraphics>::Get();
   assert(device);
-
-  if (m_generation == m_lastSubmitted) {
-    return;
-  }
 
   // Allocate a fresh GPU buffer. Used only on the first submit, on shadow-data
   // growth (ResizeArray / ResizeIndices), or when a CreateCopy'd element still
@@ -543,6 +542,7 @@ void cVertexBuffer::SubmitToGPU(RIDevice *device) {
         hpl::FatalError("RI D3D12: failed to create buffer\n");
       reallocated = true;
       element.buffer = RISharedPointer<RIBuffer>(&pGraphics->device, created);
+      ++m_streamAllocationVersion;
       element.m_internalBufferSize = needed;
     }
     // Always upload on (re)alloc; otherwise only when the caller flagged this
@@ -570,6 +570,7 @@ void cVertexBuffer::SubmitToGPU(RIDevice *device) {
         hpl::FatalError("RI D3D12: failed to create index buffer\n");
       reallocated = true;
       m_indexBuffer = RISharedPointer<RIBuffer>(&pGraphics->device, created);
+      ++m_streamAllocationVersion;
       m_indexBufferCapacity = needed;
     }
     if (needsAlloc || m_updateIndices) {
@@ -593,8 +594,6 @@ void cVertexBuffer::SubmitToGPU(RIDevice *device) {
 
 void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
                                 cGraphics::FrameContext *cntx) {
-  ZoneScopedN("cVertexBuffer::BuildBlas");
-  cGraphics* pGraphics = Interface<cGraphics>::Get();
   // Streams must be current before any build — no-op if a prior submit (e.g.
   // the translucent/decal prepare) already uploaded this generation.
   SubmitToGPU(device);
@@ -608,6 +607,9 @@ void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
   if (!m_blas.isEmpty() && m_blasGeneration == m_geometryGeneration) {
     return;
   }
+
+  ZoneScopedN("cVertexBuffer::BuildBlas");
+  cGraphics* pGraphics = Interface<cGraphics>::Get();
 
   // Validate inputs BEFORE tearing down the cached BLAS. If we exit here we
   // want the previously-built BLAS to remain valid so the object stays in the

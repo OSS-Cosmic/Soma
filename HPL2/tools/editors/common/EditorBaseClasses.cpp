@@ -391,31 +391,16 @@ void iEditorBase::AddRecentFile(const tWString& asFilename)
 {
 	tWString sFilenameLowerCase = cString::ToLowerCaseW(asFilename);
 
-	//////////////////////////////////////////////////////////////////////////////////////
-	// Look for the entry in the recent file list and store positions for all appearances
-	tWStringListIt it = mlstRecentFiles.begin();
-	std::list<tWStringListIt> lstEntriesToErase;
+	std::erase_if(mlstRecentFiles, [&](const tWString& path) {
+		return cString::ToLowerCaseW(path) == sFilenameLowerCase;
+	});
 
-	for(;it!=mlstRecentFiles.end();++it)
-	{
-		tWString sRecentFilenameLowerCase = cString::ToLowerCaseW(*it);
-
-		if(sFilenameLowerCase==sRecentFilenameLowerCase)
-			lstEntriesToErase.push_back(it);
-	}
-	
-	////////////////////////////////////////////////////////////////////////////////////////
-	// Remove all appearances found
-	std::list<tWStringListIt>::iterator itEntriesToErase;
-	for(itEntriesToErase=lstEntriesToErase.begin(); itEntriesToErase!=lstEntriesToErase.end(); ++itEntriesToErase)
-		mlstRecentFiles.erase(*itEntriesToErase);
-	
 	// Add to back
 	mlstRecentFiles.push_back(asFilename);
 
 	// And cut if needed
 	if(mlstRecentFiles.size()>10)
-		mlstRecentFiles.pop_front();
+		mlstRecentFiles.erase(mlstRecentFiles.begin());
 }
 
 //-----------------------------------------------------------------------
@@ -1054,7 +1039,7 @@ void iEditorBase::AddWindow(iEditorWindow* apWindow)
 void iEditorBase::RemoveWindow(iEditorWindow* apWindow)
 {
 	if(apWindow && mbDestroyingEditor==false)
-		mlstWindows.remove(apWindow);
+		std::erase(mlstWindows, apWindow);
 }
 
 //-----------------------------------------------------------------------

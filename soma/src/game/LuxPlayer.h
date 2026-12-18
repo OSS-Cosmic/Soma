@@ -527,7 +527,7 @@ private:
 	cVector3f mvAvgMoveDir;
 
 	int mlMaxCameraTracking;
-	std::list<cVector2f> mlstCameraTracking;
+	std::vector<cVector2f> mlstCameraTracking;
 	cVector2f mvCameraTrackingAvg;
 	cVector2f mvLastCameraAngles;
 
@@ -652,7 +652,7 @@ private:
 
 	eLuxFocusIconStyle mFocusIconStyle;
 
-	std::list<float> mlstPrevSpeeds;
+	std::vector<float> mlstPrevSpeeds;
 	int mlMaxPrevSpeeds;
 	float mfAvgSpeed;
 

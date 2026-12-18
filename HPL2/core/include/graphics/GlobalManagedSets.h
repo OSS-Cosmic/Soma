@@ -16,6 +16,7 @@
 #include <cstring>
 #include <limits>
 #include <optional>
+#include <unordered_set>
 #include <vector>
 
 #include "Constants.h"
@@ -243,6 +244,11 @@ public:
   // assigned object slot, filled per-frame in Draw() from the object cache.
   struct RIBuffer m_objectBuffer;
 
+  uint32_t m_pinFrame = UINT32_MAX;
+  std::unordered_set<Image *> m_pinnedImages;
+  uint32_t m_payloadUpdates = 0;
+  uint32_t m_payloadReuses = 0;
+
   // Per-object-slot state in the object cache (m_objectSlots). The cache hands a
   // stable slot per object (keyed on the renderable's unique cookie); this rides
   // along so submitObject can detect a topology change (index count) and bump the
@@ -265,6 +271,10 @@ public:
     // the freshly-built payload against this and skips the upload when identical
     // (static objects: matrices + material never change frame-to-frame).
     UniformObject  lastPayload = {};
+    cVertexBuffer *vertexBuffer = nullptr;
+    uint32_t streamVersion = 0;
+    bool hasDerivedStreams = false;
+    cColor displayTint, displayIllum;
   };
   // Stable object-slot cache. frameInFlight = 0: a slot is reusable the frame
   // after its last use (the object-data path is synchronized), and is only

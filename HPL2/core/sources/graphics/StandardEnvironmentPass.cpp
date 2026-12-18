@@ -208,16 +208,15 @@ bool cStandardEnvironmentPass::PrepareFrame(
   for (cFogArea *area : visibleFogAreas) {
     if (frame.fogAreaCount >= kFogAreaCapacity)
       break;
-    uint32_t n = 0;
-    auto it = world->GetFogAreaIterator();
-    while (it.HasNext()) {
-      if (it.Next() == area && n < world->GetFogAreaCount()) {
-        const uint32_t slot = frame.fogAreaCount++;
-        frame.fogAreaIndices[slot >> 2][slot & 3] = n;
-        break;
-      }
-      ++n;
-    }
+    const auto &areas = world->GetFogAreas();
+    const auto it = std::find(areas.begin(), areas.end(), area);
+    if (it == areas.end())
+      continue;
+    const auto index = static_cast<uint32_t>(it - areas.begin());
+    if (index >= world->GetFogAreaCount())
+      continue;
+    const uint32_t slot = frame.fogAreaCount++;
+    frame.fogAreaIndices[slot >> 2][slot & 3] = index;
   }
   *frameBinding =
       RIProgram::DescriptorBinding("gPerFrame", RIDescriptor(), 0, false);

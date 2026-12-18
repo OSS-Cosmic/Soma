@@ -5,7 +5,6 @@ project "OALWrapper"
     set_output("static")
 
     files { DEPS_SOURCES .. "/OpenAL/*.cpp" }
-    defines { "USE_SDL2" }
     filter "system:windows"
         defines { "AL_LIBTYPE_STATIC" }
     filter {}

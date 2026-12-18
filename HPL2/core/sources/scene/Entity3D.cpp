@@ -289,9 +289,9 @@ namespace hpl {
 		return mpParent;
 	}
 
-	cEntity3DIterator iEntity3D::GetChildIterator()
+	const tEntity3DList &iEntity3D::GetChildren() const
 	{
-		return cEntity3DIterator(&mlstChildren);
+		return mlstChildren;
 	}
 	
 	//-----------------------------------------------------------------------

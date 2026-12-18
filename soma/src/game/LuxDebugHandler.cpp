@@ -229,7 +229,7 @@ void cLuxDebugHandler::Update(float afTimeStep)
 		cache.Create();
 
 		tString sMap = m_lstBatchMaps.front();
-		m_lstBatchMaps.pop_front();
+		m_lstBatchMaps.erase(m_lstBatchMaps.begin());
 
         gpBase->Reset();
 		gpBase->StartGame(sMap, "", "");
@@ -532,11 +532,8 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 	if(mbShowEntityInfo)
 	{
 		cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
-		cLuxEntityIterator entIt = pMap->GetEntityIterator();
-		while(entIt.HasNext())
+		for (iLuxEntity *pEntity : pMap->GetEntities())
 		{
-			iLuxEntity *pEntity = entIt.Next();
-
 			if(pEntity->IsActive())
 				fY = pEntity->DrawDebug(gpBase->mpGameDebugSet,gpBase->mpDefaultFont.Get(), fY);
 		}
@@ -696,7 +693,7 @@ void cLuxDebugHandler::AddErrorOrWarningMessage(const tWString& asText)
 	cLuxDebugMessage debugMessage;
 	debugMessage.mfCount = 4;
 	debugMessage.msText = asText;
-	mlstMessages.push_front(debugMessage);
+	mlstMessages.insert(mlstMessages.begin(), debugMessage);
 
 	if(mlstMessages.size()>100) mlstMessages.pop_back();
 }
@@ -723,7 +720,7 @@ void cLuxDebugHandler::AddMessage(const tWString& asText, bool abCheckForDuplica
 	cLuxDebugMessage debugMessage;
 	debugMessage.mfCount = 4;
 	debugMessage.msText = asText;
-	mlstMessages.push_front(debugMessage);
+	mlstMessages.insert(mlstMessages.begin(), debugMessage);
 
 	if(mlstMessages.size()>100) mlstMessages.pop_back();
 }

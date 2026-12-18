@@ -19,11 +19,7 @@
 
 #include "impl/MouseSDL.h"
 
-#if USE_SDL2
 #include "SDL2/SDL.h"
-#else
-#include "SDL/SDL.h"
-#endif
 
 #include "impl/LowLevelInputSDL.h"
 #include "math/Math.h"
@@ -83,16 +79,13 @@ namespace hpl {
 		mbWheelUpMoved = false;
 		mbWheelDownMoved = false;
 
-		std::list<SDL_Event>::iterator it = mpLowLevelInputSDL->mlstEvents.begin();
-		for(; it != mpLowLevelInputSDL->mlstEvents.end(); ++it)
+		for (auto &event : mpLowLevelInputSDL->mlstEvents)
 		{
-			SDL_Event *pEvent = &(*it);
+			SDL_Event *pEvent = &event;
 
 			if(	pEvent->type != SDL_MOUSEMOTION && 
 				pEvent->type != SDL_MOUSEBUTTONDOWN &&
-#if SDL_VERSION_ATLEAST(2, 0, 0)
                 pEvent->type != SDL_MOUSEWHEEL &&
-#endif
 				pEvent->type != SDL_MOUSEBUTTONUP)
 			{
 				continue;
@@ -110,7 +103,6 @@ namespace hpl {
 				if(buttonState & SDL_BUTTON(2)) mvMButtonArray[eMouseButton_Middle] = true;
 				if(buttonState & SDL_BUTTON(3)) mvMButtonArray[eMouseButton_Right] = true;*/
 			}
-#if SDL_VERSION_ATLEAST(2, 0, 0)
             else if(pEvent->type == SDL_MOUSEWHEEL)
             {
                 if (pEvent->wheel.y > 0) {
@@ -122,7 +114,6 @@ namespace hpl {
                 }
                 break;
             }
-#endif
 			else
 			{
 				bool bButtonIsDown = pEvent->type==SDL_MOUSEBUTTONDOWN;
@@ -136,16 +127,6 @@ namespace hpl {
 					case SDL_BUTTON_RIGHT: mvMButtonArray[eMouseButton_Right] = bButtonIsDown;break;
 					case SDL_BUTTON_X1: mvMButtonArray[eMouseButton_Button6] = bButtonIsDown;break;
 					case SDL_BUTTON_X2: mvMButtonArray[eMouseButton_Button7] = bButtonIsDown;break;
-#if !SDL_VERSION_ATLEAST(2, 0, 0)
-					case SDL_BUTTON_WHEELUP: 
-						mvMButtonArray[eMouseButton_WheelUp] = bButtonIsDown;
-						if(bButtonIsDown) mbWheelUpMoved = true;
-						break;
-					case SDL_BUTTON_WHEELDOWN: 
-						mvMButtonArray[eMouseButton_WheelDown] = bButtonIsDown;
-						if(bButtonIsDown) mbWheelDownMoved = true;
-						break;
-#endif
 				}
 			}
 		}

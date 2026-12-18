@@ -216,7 +216,7 @@ namespace hpl
 	{
 		tGamepadListIt it = mlstGamepads.begin();
 		for(; it!=mlstGamepads.end(); ++it)
-			mlstInputDevices.remove(*it);
+			std::erase(mlstInputDevices, *it);
 		STLDeleteAll(mlstGamepads);
 
 #if USE_XINPUT
@@ -236,11 +236,6 @@ namespace hpl
 			cGamepadXInput::SetWasConnected(i, bConnected);
 		}
 #else
-#ifndef USE_SDL2
-        // SDL2 supports hot plugging so no need to re-init
-		mpLowLevelInput->DropGamepadSupport();
-		mpLowLevelInput->InitGamepadSupport();
-#endif
 		for(int i=0; i<mpLowLevelInput->GetPluggedGamepadNum(); ++i)
 		{
 			iGamepad* pGamepad = mpLowLevelInput->CreateGamepad(i);

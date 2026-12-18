@@ -102,11 +102,8 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 	/////////////////////////////////
 	// Lights
 	{
-		cLightListIterator lightIt = pWorld->GetLightIterator();
-		while(lightIt.HasNext())
+		for (iLight *pLight : pWorld->GetLights())
 		{
-			iLight *pLight = lightIt.Next();
-
 			if(pLight->IsSaved() && pLight->GetEntityParent() == NULL && pLight->GetParent()==NULL)
 			{
 				cEngineLight_SaveData saveLight;
@@ -120,11 +117,8 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 	/////////////////////////////////
 	// Sounds
 	{
-		cSoundEntityIterator soundIt = pWorld->GetSoundEntityIterator();
-		while(soundIt.HasNext())
+		for (cSoundEntity *pSound : pWorld->GetSoundEntities())
 		{
-			cSoundEntity *pSound = soundIt.Next();
-
 			if(	pSound->IsSaved() && pSound->GetEntityParent() == NULL && pSound->GetParent()==NULL && pSound->GetData()->GetLoop() )
 			{
 				cEngineSound_SaveData saveSound;
@@ -138,11 +132,8 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 	/////////////////////////////////
 	// Particle systems
 	{
-		cParticleSystemIterator psIt = pWorld->GetParticleSystemIterator();
-		while(psIt.HasNext())
+		for (cParticleSystem *pPS : pWorld->GetParticleSystems())
 		{
-			cParticleSystem *pPS = psIt.Next();
-
 			if(	pPS->IsSaved() && pPS->GetEntityParent() == NULL && pPS->GetParent()==NULL && pPS->IsDying()==false)
 			{
 				cEnginePS_SaveData savePS;
@@ -155,10 +146,8 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 
 	/////////////////////////////////
 	// Entities
-    cLuxEntityIterator entityIt = apMap->GetEntityIterator();
-	while(entityIt.HasNext())
+    for (iLuxEntity *pEntity : apMap->GetEntities())
 	{
-		iLuxEntity *pEntity = entityIt.Next();
         if(pEntity->IsSaved() && pEntity->GetDestroyMe()==false)
 		{
 			iLuxEntity_SaveData *pSaveData = pEntity->CreateSaveData();
@@ -198,11 +187,8 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 	/////////////////////////////////
 	// Ropes
 	{
-		cRopeEntityIterator ropeIt = apMap->GetWorld()->GetRopeEntityIterator();
-		while(ropeIt.HasNext())
+		for (cRopeEntity *pRope : apMap->GetWorld()->GetRopeEntities())
 		{
-			cRopeEntity *pRope = ropeIt.Next();
-			
 			cEngineRope_SaveData saveRope;
             saveRope.FromRope(pRope);
 

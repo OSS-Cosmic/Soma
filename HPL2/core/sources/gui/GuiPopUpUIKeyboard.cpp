@@ -95,6 +95,7 @@ namespace hpl {
 	{
 		tGuiCallbackFunc pCallback;
 
+		apKeyWidget->SetUserValue(-1);
 		if(aKey==eKey_Return)
 		{
 			pCallback = kGuiCallback(Enter_OnPress);
@@ -108,7 +109,7 @@ namespace hpl {
 			pCallback = kGuiCallback(Key_OnPress);
 
 			mlstKeys.push_back( cUIKey(aKey, alUnicode, abShift?alUnicode+glUnicodeUpperCaseOffset:alUnicode));
-			apKeyWidget->SetUserData(&mlstKeys.back());
+			apKeyWidget->SetUserValue(static_cast<int>(mlstKeys.size() - 1));
 		}
 
 		apKeyWidget->AddCallback(eGuiMessage_ButtonPressed, this, pCallback);
@@ -120,7 +121,7 @@ namespace hpl {
 
 	bool cGuiPopUpUIKeyboard::Key_OnPress(iWidget* apWidget, const cGuiMessageData &aData)
 	{
-		cUIKey* pKey = static_cast<cUIKey*>(apWidget->GetUserData());
+		const auto *pKey = &mlstKeys[apWidget->GetUserValue()];
 
 		cKeyPress key(pKey->mKey, pKey->mvUnicode[mbShift], 0);
 		
@@ -397,9 +398,9 @@ namespace hpl {
 		for(;it!=mlstKeyWidgets.end(); ++it)
 		{
 			iWidget* pKeyWidget = *it;
-			cUIKey* pKey = static_cast<cUIKey*>(pKeyWidget->GetUserData());
+			const int index = pKeyWidget->GetUserValue();
 
-			if(pKey) pKeyWidget->SetText(tWString(1, pKey->mvUnicode[mbShift]));
+			if(index >= 0) pKeyWidget->SetText(tWString(1, mlstKeys[index].mvUnicode[mbShift]));
 		}
 	}
 

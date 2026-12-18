@@ -1285,6 +1285,15 @@ static cColor TintLightColor(const cColor& aBase, const cColor& aEffect)
 	return cColor(aBase.r*aEffect.r, aBase.g*aEffect.g, aBase.b*aEffect.b, aBase.a);
 }
 
+// A prop light's on-colour. Only a script colour (SetEffectBaseColor /
+// FadeEffectBaseColor) tints it: the map's EffectColorMul is often 0 on lit
+// lamps (e.g. fluorescent_tube_slidedoor_medium in 01_02_upsilon_inside) to
+// drop their halos while keeping the light, so it must not black the light out.
+cColor iLuxProp::EffectLightOnColor(const cColor& aBase) const
+{
+	return mbEffectColorTintsIllum ? TintLightColor(aBase, mEffectBaseColor) : aBase;
+}
+
 //-----------------------------------------------------------------------
 
 void iLuxProp::SetupEffectData()
@@ -1313,7 +1322,7 @@ void iLuxProp::SetupEffectData()
 		cLuxProp_LightData lightData;
 
 		lightData.mBaseOnColor = pLight->GetDiffuseColor();
-		lightData.mOnColor = TintLightColor(lightData.mBaseOnColor, mEffectBaseColor);
+		lightData.mOnColor = EffectLightOnColor(lightData.mBaseOnColor);
 		// Legacy radius or ray-traced intensity, whichever the light animates.
 		lightData.mfOnRadius = pLight->GetAnimatedValue();
 		lightData.mbFlickering = pLight->GetFlickerActive();
@@ -1388,7 +1397,7 @@ void iLuxProp::ApplyEffectBaseColor()
 	for(size_t i=0; i<mvLights.size() && i<mvEffectLightData.size(); ++i)
 	{
 		cLuxProp_LightData &lightData = mvEffectLightData[i];
-		lightData.mOnColor = TintLightColor(lightData.mBaseOnColor, mEffectBaseColor);
+		lightData.mOnColor = EffectLightOnColor(lightData.mBaseOnColor);
 
 		iLight *pLight = mvLights[i];
 		if(pLight==NULL || mbEffectsActive==false) continue;
@@ -2548,10 +2557,8 @@ void iLuxProp::ConnectLights(const tString &asNames, float afAmount, bool abUseO
 	cString::GetStringVec(asNames, vPatterns, &sSeparators);
 
 	bool bFound = false;
-	cLightListIterator lightIt = mpWorld->GetLightIterator();
-	while(lightIt.HasNext())
+	for (iLight *pLight : mpWorld->GetLights())
 	{
-		iLight *pLight = lightIt.Next();
 		if(pLight->GetEntityParent() != NULL) continue; // a light of some entity
 
 		for(const tString &sPattern : vPatterns)

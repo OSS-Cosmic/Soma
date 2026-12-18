@@ -139,7 +139,7 @@ namespace hpl {
 		pViewport->SetRenderer(mpGraphics->GetRenderer(eRenderer_Main));
 
 		if (abPushFront) {
-			mlstViewports.push_front(pViewport);
+			mlstViewports.insert(mlstViewports.begin(), pViewport);
 		} else {
 			mlstViewports.push_back(pViewport);
 		}

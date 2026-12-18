@@ -82,9 +82,7 @@ cVector3f cLuxCharMover::Steer(const cVector3f& direction) {
   }
  }
  if(mbDynamic && mfDynamicDistance>0) {
-  auto it=world->GetBodyIterator();
-  while(it.HasNext()) {
-   auto* other=it.Next();
+  for (auto* other : world->GetBodies()) {
    if(other==self || !other->GetCollide() || !other->GetCollideCharacter() || other->GetMass()<=0 || other->GetMass()<mfDynamicMass) continue;
    cVector3f delta=origin-other->GetWorldPosition();
    if(std::fabs(delta.y)>body->GetSize().y) continue;

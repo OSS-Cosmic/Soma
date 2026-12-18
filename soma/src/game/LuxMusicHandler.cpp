@@ -263,11 +263,8 @@ void cLuxMusicHandler::UpdateDangerMusic(float afTimeStep)
 	{
 		tString sMusic ="";
 		int lHighestPrio =-1;
-		cLuxEnemyIterator enemyIt = pMap->GetEnemyIterator();
-		while(enemyIt.HasNext())
+		for (iLuxEnemy *pEnemy : pMap->GetEnemies())
 		{
-			iLuxEnemy *pEnemy = enemyIt.Next();
-
 			if(pEnemy->GetHealth() <= 0 || pEnemy->IsActive()==false) continue;
 
 			if(pEnemy->GetPlayerInRange())
@@ -296,11 +293,8 @@ void cLuxMusicHandler::UpdateDangerMusic(float afTimeStep)
 	else
 	{
 		bool bFound=false;
-		cLuxEnemyIterator enemyIt = pMap->GetEnemyIterator();
-		while(enemyIt.HasNext())
+		for (iLuxEnemy *pEnemy : pMap->GetEnemies())
 		{
-			iLuxEnemy *pEnemy = enemyIt.Next();
-
 			if(pEnemy->GetHealth() <= 0 || pEnemy->IsActive()==false) continue;
 
 			if(pEnemy->GetPlayerInRange())

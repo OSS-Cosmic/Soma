@@ -145,10 +145,8 @@ void cLuxPlayerInsanityCollapse::Start()
 	/////////////////
 	//Attract enemies
 	cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
-	cLuxEnemyIterator enemyIt = pMap->GetEnemyIterator();
-	while(enemyIt.HasNext())
+	for (iLuxEnemy *pEnemy : pMap->GetEnemies())
 	{
-		iLuxEnemy *pEnemy = enemyIt.Next();
         if(pEnemy->IsActive()) pEnemy->AlertOfPlayerPresence();
 	}
 
@@ -397,7 +395,7 @@ void cLuxPlayerCamDirEffects::UpdateSway(float afTimeStep)
 
 	if((int)mlstPrevAdd.size() > mlMaxPositions)
 	{
-		mlstPrevAdd.pop_front();
+		mlstPrevAdd.erase(mlstPrevAdd.begin());
 	}
 	
 	////////////////////////////
@@ -912,7 +910,7 @@ void cLuxPlayerFlashback::Update(float afTimeStep)
 			if(mfFlashbackStartCount < 0)
 			{
 				cLuxFlashbackData data = mlstFlashbackQueue.front();
-				mlstFlashbackQueue.pop_front();
+				mlstFlashbackQueue.erase(mlstFlashbackQueue.begin());
 
 				Start(data.msFile, data.msCallback);
 			}
@@ -1386,10 +1384,8 @@ void cLuxPlayerSanity::UpdateCheckEnemySeen(float afTimeStep)
 	// Iterate critters
 	float fMinCritterDistSqrt = 3.0f * 3.0f;
 	bool bNearCritter = false;
-	cLuxEntityIterator entIt = pMap->GetEntityIterator();
-	while(entIt.HasNext())
+	for (iLuxEntity *pEntity : pMap->GetEntities())
 	{
-		iLuxEntity *pEntity = entIt.Next();
 		if(pEntity->IsActive()==false)continue;
 		if(pEntity->GetEntityType() != eLuxEntityType_Prop) continue;
 
@@ -1414,10 +1410,8 @@ void cLuxPlayerSanity::UpdateCheckEnemySeen(float afTimeStep)
 	
 	/////////////////////////////////////
 	// Iterate enemies
-	cLuxEnemyIterator it = pMap->GetEnemyIterator();
-    while(it.HasNext())
+	for (iLuxEnemy *pEnemy : pMap->GetEnemies())
 	{
-		iLuxEnemy *pEnemy = it.Next();
 		pEnemy->SetIsSeenByPlayer(false);
 		
 		if(pEnemy->IsActive()==false) continue;

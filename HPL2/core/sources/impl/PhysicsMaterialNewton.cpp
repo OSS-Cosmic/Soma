@@ -260,8 +260,8 @@ namespace hpl {
 		//													mpContactBody2->GetName().c_str());
 
 		//Thread lock
-		cNewtonLockBodyUntilReturn criticalLock1(apBody1);
-		cNewtonLockBodyUntilReturn criticalLock2(apBody2);
+		// Both bodies share one non-recursive world lock.
+		cNewtonLockBodyUntilReturn criticalLock(apBody1);
 		
 		//Call the callbacks
 		if(pContactBody1->OnAABBCollision(pContactBody2)==false) return 0;
@@ -329,35 +329,31 @@ namespace hpl {
 
 			if(pContactBody1->GetWorld()->GetSaveContactPoints())
 			{
-				//Thread lock
-				NewtonWorldCriticalSectionLock (NewtonBodyGetWorld (pBody0));
-
-				cCollidePoint collidePoint;
-				collidePoint.mfDepth = 1;
-				NewtonMaterialGetContactPositionAndNormal (pMaterial, pBody0, collidePoint.mvPoint.v, collidePoint.mvNormal.v);
-
-				pContactBody1->GetWorld()->GetContactPoints()->push_back(collidePoint);
-
-				//Thread unlock
-				NewtonWorldCriticalSectionUnlock (NewtonBodyGetWorld (pBody0));
+				cCollidePoint point;
+				point.mfDepth = 1;
+				point.mvPoint = vPos;
+				point.mvNormal = vNormal;
+				auto *world = static_cast<cPhysicsWorldNewton*>(pContactBody1->GetWorld());
+				world->mvEvents[alThreadIndex].points.push_back(point);
 			}
 
 			lContactNum++;
 		}
 
 		////////////////////////////////
-		//End contact process
+		if (!lContactNum) return;
+		contactData.mvContactNormal = contactData.mvContactNormal / (float)lContactNum;
+		contactData.mvContactPosition = contactData.mvContactPosition / (float)lContactNum;
+		auto *world = static_cast<cPhysicsWorldNewton*>(pContactBody1->GetWorld());
+		world->mvEvents[alThreadIndex].contacts.push_back({pContactBody1, pContactBody2, contactData, lContactNum});
+	}
+
+	void cPhysicsMaterialNewton::DispatchContact(cPhysicsBodyNewton *&pContactBody1, cPhysicsBodyNewton *&pContactBody2,
+												cPhysicsContactData &contactData, int lContactNum)
+	{
 		iPhysicsMaterial *pMaterial1 = pContactBody1->GetMaterial();
 		iPhysicsMaterial *pMaterial2 = pContactBody2->GetMaterial();
 
-		contactData.mvContactNormal = contactData.mvContactNormal / (float)lContactNum;
-		contactData.mvContactPosition = contactData.mvContactPosition / (float)lContactNum;
-
-		//Thread lock
-		NewtonWorldCriticalSectionLock (NewtonBodyGetWorld (pBody0));
-		NewtonWorldCriticalSectionLock (NewtonBodyGetWorld (pBody1));
-
-		////////////////////////////
 		//Surface data stuff
 		//Only do the effects if both bodies uses surfaces effects!
 		if(	pMaterial1->GetSurfaceData() && pMaterial2->GetSurfaceData() &&
@@ -398,13 +394,7 @@ namespace hpl {
 		}
 
 		pContactBody1->OnCollide(pContactBody2,&contactData);
-		pContactBody2->OnCollide(pContactBody1,&contactData);
-
-		//Thread unlock
-		NewtonWorldCriticalSectionUnlock (NewtonBodyGetWorld (pBody0));
-		NewtonWorldCriticalSectionUnlock (NewtonBodyGetWorld (pBody1));
-
-
+		if (pContactBody1 && pContactBody2) pContactBody2->OnCollide(pContactBody1,&contactData);
 	}
 
 	//-----------------------------------------------------------------------

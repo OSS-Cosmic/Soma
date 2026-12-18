@@ -148,14 +148,14 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	cNode3DIterator cNode3D::GetChildIterator()
+	const tNode3DList &cNode3D::GetChildren() const
 	{
-		return cNode3DIterator(&mlstNode);
+		return mlstNode;
 	}
 
-	cEntity3DIterator cNode3D::GetEntityIterator()
+	const tEntity3DList &cNode3D::GetEntities() const
 	{
-		return cEntity3DIterator(&mlstEntity);
+		return mlstEntity;
 	}	
 	
 

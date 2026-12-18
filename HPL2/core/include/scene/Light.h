@@ -444,7 +444,7 @@ namespace hpl {
 		float mfFlickerStateLength;
 	};
 
-	typedef std::list<iLight*> tLightList;
+	typedef std::vector<iLight*> tLightList;
 	typedef tLightList::iterator tLightListIt;
 };
 #endif // HPL_LIGHT_H

@@ -20,7 +20,6 @@
 #ifndef HPL_BINTREE_H
 #define HPL_BINTREE_H
 
-#include <list>
 #include <vector>
 
 namespace hpl {

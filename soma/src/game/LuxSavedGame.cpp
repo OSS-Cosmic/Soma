@@ -366,11 +366,8 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 	/////////////////////////////////
 	// Lights
 	{
-		cLightListIterator lightIt = pWorld->GetLightIterator();
-		while(lightIt.HasNext())
+		for (iLight *pLight : pWorld->GetLights())
 		{
-			iLight *pLight = lightIt.Next();
-
 			if(pLight->IsSaved() && pLight->GetEntityParent() == NULL && pLight->GetParent()==NULL)
 			{
 				cEngineLight_SaveData saveLight;
@@ -384,11 +381,8 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 	/////////////////////////////////
 	// Sounds
 	{
-		cSoundEntityIterator soundIt = pWorld->GetSoundEntityIterator();
-		while(soundIt.HasNext())
+		for (cSoundEntity *pSound : pWorld->GetSoundEntities())
 		{
-			cSoundEntity *pSound = soundIt.Next();
-
 			if(	pSound->IsSaved() && pSound->GetEntityParent() == NULL && pSound->GetParent()==NULL)
 			{
 				cEngineSound_SaveData saveSound;
@@ -402,11 +396,8 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 	/////////////////////////////////
 	// Particle systems
 	{
-		cParticleSystemIterator psIt = pWorld->GetParticleSystemIterator();
-		while(psIt.HasNext())
+		for (cParticleSystem *pPS : pWorld->GetParticleSystems())
 		{
-			cParticleSystem *pPS = psIt.Next();
-
 			if(	pPS->IsSaved() && pPS->GetEntityParent() == NULL && pPS->GetParent()==NULL && pPS->IsDying()==false)// && pPS->GetUniqueID()<0)
 			{
 				cEnginePS_SaveData savePS;
@@ -421,11 +412,8 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 	/////////////////////////////////
 	// Connect and Collide Entities
 	{
-		cLuxEntityIterator it = apMap->GetEntityIterator();
-		while(it.HasNext())
+		for (iLuxEntity *pEntity : apMap->GetEntities())
 		{
-			iLuxEntity *pEntity = it.Next();
-
 			eLuxEntityType entityType = pEntity->GetEntityType();
 			bool bAddedToColliderAndConnectEntities=false;
 
@@ -735,10 +723,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 
 		///////////////////
 		//Clear settings on not full game saved stuff
-		cLuxEntityIterator entIt = apMap->GetEntityIterator();
-		while(entIt.HasNext())
+		for (iLuxEntity *pEntity : apMap->GetEntities())
 		{
-			iLuxEntity *pEntity = entIt.Next();
 			if(pEntity->GetFullGameSave()) continue;
 
 			pEntity->SetPlayerLookAtCallback("", false);
@@ -880,11 +866,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 
 		///////////////////////////////
 		//Iterate all particle systems and destroy those that where not saved (they must have been destroyed)
-		cParticleSystemIterator psIt = pWorld->GetParticleSystemIterator();
-		while(psIt.HasNext())
+		for (cParticleSystem *pPS : pWorld->GetParticleSystems())
 		{
-			cParticleSystem *pPS = psIt.Next();
-
 			if(	pPS->IsSaved() && pPS->GetEntityParent() == NULL && pPS->GetParent()==NULL && pPS->GetUniqueID()>=0)
 			{
 				if(ExistsInSet(pPS->GetUniqueID(),setSavedPS)==false)
@@ -938,10 +921,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 
 		/////////////////////////////////////
 		//Any full game entities that do NOT exist in save data must be removed
-		cLuxEntityIterator entIt = apMap->GetEntityIterator();
-		while(entIt.HasNext())
+		for (iLuxEntity *pEntity : apMap->GetEntities())
 		{
-			iLuxEntity *pEntity = entIt.Next();
 			if(pEntity->GetFullGameSave() && EntitySaveDataExists(pWorld, pEntity->GetID())==false)
 			{
 				apMap->DestroyEntity(pEntity);
@@ -966,11 +947,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 		ListToSet(mlstUnlitLamps, setUnlitLamps);
 		
 		
-		cLuxEntityIterator it = apMap->GetEntityIterator();
-		while(it.HasNext())
+		for (iLuxEntity *pEntity : apMap->GetEntities())
 		{
-			iLuxEntity *pEntity = it.Next();
-			
 			int lID = pEntity->GetID();
 			eLuxEntityType entityType = pEntity->GetEntityType();
 

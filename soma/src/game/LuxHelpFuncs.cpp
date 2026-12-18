@@ -58,11 +58,8 @@ void cLuxModelCache::Create()
 
 	///////////////////////////////
 	// Meshes and animations
-	cLuxEntityIterator entIt = gpBase->mpMapHandler->GetCurrentMap()->GetEntityIterator();
-	while(entIt.HasNext())
+	for (iLuxEntity *pEntity : gpBase->mpMapHandler->GetCurrentMap()->GetEntities())
 	{
-		iLuxEntity *pEntity = entIt.Next();
-
 		//Add mesh to list and increase user count.
 		if(pEntity->GetMeshEntity())
 		{
@@ -89,19 +86,19 @@ void cLuxModelCache::Create()
 
 void cLuxModelCache::Destroy()
 {
-	for(std::list<cMesh*>::iterator it = mlstMeshCache.begin(); it != mlstMeshCache.end(); ++it)
+	for (auto *resource : mlstMeshCache)
 	{
-		gpBase->mpEngine->GetResources()->GetMeshManager()->Destroy(*it);
+		gpBase->mpEngine->GetResources()->GetMeshManager()->Destroy(resource);
 	}
     
-	for(std::list<cAnimation*>::iterator it = mlstAnimationCache.begin(); it != mlstAnimationCache.end(); ++it)
+	for (auto *resource : mlstAnimationCache)
 	{
-		gpBase->mpEngine->GetResources()->GetAnimationManager()->Destroy(*it);
+		gpBase->mpEngine->GetResources()->GetAnimationManager()->Destroy(resource);
 	}
 
-	for(std::list<iResourceBase*>::iterator it = mlstTextureCache.begin(); it != mlstTextureCache.end(); ++it)
+	for (auto *resource : mlstTextureCache)
 	{
-		gpBase->mpEngine->GetResources()->GetTextureManager()->Destroy(*it);
+		gpBase->mpEngine->GetResources()->GetTextureManager()->Destroy(resource);
 	}
 
 	mlstMeshCache.clear();

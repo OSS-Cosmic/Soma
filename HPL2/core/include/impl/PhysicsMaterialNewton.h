@@ -30,6 +30,7 @@
 namespace hpl {
 
 	class iPhysicsBody;
+	class cPhysicsBodyNewton;
 	
 	//------------------------------------------
 
@@ -72,6 +73,8 @@ namespace hpl {
 		static int OnAABBOverlapCallback(const NewtonMaterial* apMaterial,
 										const NewtonBody* apBody0, const NewtonBody* apBody1, int alThreadIndex);
 
+		friend class cPhysicsWorldNewton;
+		static void DispatchContact(cPhysicsBodyNewton *&first, cPhysicsBodyNewton *&second, cPhysicsContactData &data, int count);
 		static void ContactsProcessCallback(const NewtonJoint* apContactJoint, dFloat afTimestep, int alThreadIndex);
 
 		/*static int BeginContactCallback(const NewtonMaterial* apMaterial,

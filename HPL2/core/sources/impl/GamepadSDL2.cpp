@@ -141,10 +141,9 @@ namespace hpl {
 		bool bDeviceRemoved = false;
 		int lFlushed = 0;
 
-		std::list<SDL_Event>::iterator it = mpLowLevelInputSDL->mlstEvents.begin();
-		for(; it != mpLowLevelInputSDL->mlstEvents.end(); ++it)
+		for (auto &event : mpLowLevelInputSDL->mlstEvents)
 		{
-			SDL_Event *pEvent = &(*it);
+			SDL_Event *pEvent = &event;
 
 			switch (pEvent->type) {
 			case SDL_CONTROLLERDEVICEREMOVED:
@@ -227,21 +226,11 @@ namespace hpl {
 		// Keep track of when the gamepad was last used
 		if(mlstInputUpdates.empty() == false)
 		{
-			bool bValidInput = false;
-
-			for(std::list<cGamepadInputData>::iterator begin = mlstInputUpdates.begin(), end = mlstInputUpdates.end();
-				begin != end; ++begin)
-			{
-				cGamepadInputData input = *begin;
-
-				if(input.mInputType != eGamepadInputType_Axis ||
-					cMath::Abs(input.mfInputValue) > mfDeadZoneRadius * 0.5)
-				{
-					bValidInput = true;
-					break;
-				}
-			}
-
+			const bool bValidInput = std::any_of(mlstInputUpdates.begin(), mlstInputUpdates.end(),
+				[this](const cGamepadInputData &input) {
+					return input.mInputType != eGamepadInputType_Axis ||
+						cMath::Abs(input.mfInputValue) > mfDeadZoneRadius * 0.5;
+				});
 			if(bValidInput) mlLastTimeActive = cPlatform::GetApplicationTime();
 		}
 	}
@@ -284,20 +273,20 @@ namespace hpl {
 	cGamepadInputData cGamepadSDL2::GetInputUpdate()
 	{
 		cGamepadInputData input = mlstInputUpdates.front();
-		mlstInputUpdates.pop_front();
+		mlstInputUpdates.erase(mlstInputUpdates.begin());
 
 		switch(input.mInputType)
 		{
 		case eGamepadInputType_Button:
 			{
 				if(input.mfInputValue==0.0f)
-					mlstButtonsReleased.remove(input);
+					std::erase(mlstButtonsReleased, input);
 				else
-					mlstButtonsPressed.remove(input);
+					std::erase(mlstButtonsPressed, input);
 			}
 			break;
 		case eGamepadInputType_Axis:
-			mlstAxisChanges.remove(input);
+			std::erase(mlstAxisChanges, input);
 			break;
 		}
 
@@ -319,8 +308,8 @@ namespace hpl {
 	cGamepadInputData cGamepadSDL2::GetButton()
 	{
 		cGamepadInputData button = mlstButtonsPressed.front();
-		mlstButtonsPressed.pop_front();
-		mlstInputUpdates.remove(button);
+		mlstButtonsPressed.erase(mlstButtonsPressed.begin());
+		std::erase(mlstInputUpdates, button);
 
 		return button;
 	}
@@ -337,8 +326,8 @@ namespace hpl {
 	cGamepadInputData cGamepadSDL2::GetReleasedButton()
 	{
 		cGamepadInputData button = mlstButtonsReleased.front();
-		mlstButtonsReleased.pop_front();
-		mlstInputUpdates.remove(button);
+		mlstButtonsReleased.erase(mlstButtonsReleased.begin());
+		std::erase(mlstInputUpdates, button);
 
 		return button;
 	}
@@ -372,8 +361,8 @@ namespace hpl {
 	cGamepadInputData cGamepadSDL2::GetUpdatedAxis()
 	{
 		cGamepadInputData axis = mlstAxisChanges.front();
-		mlstAxisChanges.pop_front();
-		mlstInputUpdates.remove(axis);
+		mlstAxisChanges.erase(mlstAxisChanges.begin());
+		std::erase(mlstInputUpdates, axis);
 
 		return axis;
 	}

@@ -17,7 +17,6 @@ class cSubMesh;
 
 // Compute linear-blend skinning (Standard.skin.cs).
 //
-// Replaces the per-vertex CPU loop in cSubMeshEntity::UpdateGraphicsForFrame.
 // Once per world per frame, cWorld::PrepareFrame hands the pass its mesh
 // entities; for every visible skinned one whose bone matrices changed since
 // its last dispatch, the CPU computes the matrices (cMeshEntity::
@@ -30,8 +29,6 @@ class cSubMesh;
 // skin lands before this frame's BLAS refit (cWorld::BuildTlas), otherwise
 // into primary ahead of every viewport.
 //
-// Owned by cGraphics (like gpuParticles). HPL_CPU_SKINNING=1 forces the legacy
-// CPU path, as does a shader that fails to load.
 class cGpuSkinningPass {
 public:
   cGpuSkinningPass(cGraphics *apGraphics, cResources *apResources);
@@ -39,10 +36,6 @@ public:
 
   cGpuSkinningPass(const cGpuSkinningPass &) = delete;
   cGpuSkinningPass &operator=(const cGpuSkinningPass &) = delete;
-
-  // True when skinning runs on the GPU this frame. cSubMeshEntity checks this
-  // to skip its CPU loop. Settles on the first Run (lazy shader load).
-  bool IsActive() const { return m_enabled && m_program != nullptr; }
 
   // Drops the program; the next Run reloads it (shader hot-reload).
   void DestroyData();
@@ -60,10 +53,10 @@ private:
   cGraphics *mpGraphics = nullptr;
   cResources *mpResources = nullptr;
   std::shared_ptr<RIProgram> m_program;
-  bool m_enabled = true;
   bool m_loadFailed = false;
   std::vector<float> m_boneScratch;
   uint32_t m_dispatchCount = 0;
+  uint32_t m_reusedCount = 0;
 };
 
 } // namespace hpl

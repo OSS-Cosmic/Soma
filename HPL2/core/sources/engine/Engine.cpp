@@ -451,6 +451,7 @@ void cEngine::Run() {
   bool bIsUpdated = true;
   bool bBufferSwap = false;
   bool bSwappedOnce = false;
+  int64_t logicStepsSinceSubmit = 0;
 
   // cMemoryManager::SetLogCreation(true);
 
@@ -491,8 +492,11 @@ void cEngine::Run() {
       mpUpdater->RunMessage(eUpdateableMessage_OnPauseUpdate, 1.0f / 100.0f);
     } else {
       //////////////////////////
-      // Update logic.
-      while (mpLogicTimer->WantUpdate() && !GetGameIsDone()) {
+      // Update logic. Time spent simulating belongs to the next batch, so
+      // an expensive tick cannot extend its own catch-up loop.
+      const double loopStartMs = cPlatform::GetApplicationTimeX() * 1000.0;
+      while (mpLogicTimer->WantUpdate(loopStartMs) && !GetGameIsDone()) {
+        ++logicStepsSinceSubmit;
         /////////////////////////////////////////////
         // Run Update callback in updater
         ZoneScopedN("Engine::LogicStep");
@@ -568,6 +572,8 @@ void cEngine::Run() {
       }
       // One Tracy frame per engine frame boundary, whether or not the submit
       // and present succeeded (CloseAndSubmitActiveSet has early-out paths).
+      TracyPlot("Logic steps per frame", logicStepsSinceSubmit);
+      logicStepsSinceSubmit = 0;
       FrameMark;
       {
         ZoneScopedN("OnPostBufferSwap");

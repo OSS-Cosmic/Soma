@@ -40,10 +40,10 @@ namespace hpl {
 		
 		cNode3D* GetParent();
 		
-		cNode3DIterator GetChildIterator();
+		const tNode3DList &GetChildren() const;
 		tNode3DList* GetChildList(){ return &mlstNode;}
 
-		cEntity3DIterator GetEntityIterator();
+		const tEntity3DList &GetEntities() const;
 
 		cNode3D* CreateChild(const tString &asName="", bool abAutoDeleteChildren = true);
 		void RemoveChild(cNode3D* apNode);

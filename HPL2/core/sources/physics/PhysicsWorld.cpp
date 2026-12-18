@@ -212,9 +212,9 @@ namespace hpl {
 		return (iPhysicsBody*)STLFindByName(mlstBodies, asName);
 	}
 
-	cPhysicsBodyIterator iPhysicsWorld::GetBodyIterator()
+	const tPhysicsBodyList &iPhysicsWorld::GetBodies() const
 	{
-		return cPhysicsBodyIterator(&mlstBodies);
+		return mlstBodies;
 	}
 
 	//-----------------------------------------------------------------------
@@ -277,9 +277,9 @@ namespace hpl {
 		return false;
 	}
 
-	cPhysicsJointIterator iPhysicsWorld::GetJointIterator()
+	const tPhysicsJointList &iPhysicsWorld::GetJoints() const
 	{
-		return cPhysicsJointIterator(&mlstJoints);
+		return mlstJoints;
 	}
 
 	//-----------------------------------------------------------------------

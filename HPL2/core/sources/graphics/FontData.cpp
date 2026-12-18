@@ -240,7 +240,7 @@ namespace hpl {
 		unsigned int first_letter=0;
 		unsigned int last_space=0;
 
-		std::list<cRowLength> rowLengthList;
+		std::vector<cRowLength> rowLengthList;
 		cRowLength row;
 		float fTextLength;
 
@@ -316,12 +316,12 @@ namespace hpl {
 			first_letter=0;
 			unsigned int i=0;
 
-			for(std::list<cRowLength>::iterator it = rowLengthList.begin();it != rowLengthList.end();++it)
+			for (const auto &row : rowLengthList)
 			{
-				apRowVec->push_back(asString.substr(first_letter, it->mlPos -first_letter).c_str());
+				apRowVec->push_back(asString.substr(first_letter, row.mlPos -first_letter).c_str());
 				i++;
-				first_letter = it->mlPos;
-				if (it->mbIncr)
+				first_letter = row.mlPos;
+				if (row.mbIncr)
 					first_letter++;
 			}
 			apRowVec->push_back(asString.substr(first_letter).c_str());

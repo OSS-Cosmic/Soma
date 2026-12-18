@@ -106,9 +106,7 @@ void DeliverGameplayPhysicsQueries(cLuxMap *map) {
     // body (including an address reused for another body) becomes a miss.
     iPhysicsBody *body=nullptr;
     if(result.body && !result.bodyLifetime.expired()) {
-      auto it=map->GetPhysicsWorld()->GetBodyIterator();
-      while(it.HasNext()) {
-        auto *candidate=it.Next();
+      for (auto *candidate : map->GetPhysicsWorld()->GetBodies()) {
         if(candidate==result.body && candidate->GetUniqueID()==result.bodyID) { body=candidate; break; }
       }
     }

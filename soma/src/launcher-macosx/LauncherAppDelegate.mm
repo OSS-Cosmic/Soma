@@ -260,11 +260,8 @@ bool InitPaths(const hpl::tWString &asConfigfile) {
 	
 	
 	//Get the config file paths
-#if USE_SDL2
-	gsDefaultMainConfigPath = pInitCfg->GetStringW("ConfigFiles", "DefaultMainSettingsSDL2",_W(""));
-#else
-	gsDefaultMainConfigPath = pInitCfg->GetStringW("ConfigFiles", "DefaultMainSettings",_W(""));
-#endif
+	gsDefaultMainConfigPath = pInitCfg->GetStringW("ConfigFiles", "DefaultMainSettingsSDL2",
+		pInitCfg->GetStringW("ConfigFiles", "DefaultMainSettings", _W("")));
 	
 	// Get presets paths
 	gsDefaultMainConfigPathLow = pInitCfg->GetStringW("ConfigFiles", "DefaultMainSettingsLow",_W(""));

@@ -50,7 +50,7 @@ namespace hpl {
 		virtual void OnBodyCollide(iPhysicsBody *apBody, iPhysicsBody *apCollideBody,cPhysicsContactData* apContactData)=0;
 	};
 
-	typedef std::list<iPhysicsBodyCallback*> tPhysicsBodyCallbackList;
+	typedef std::vector<iPhysicsBodyCallback*> tPhysicsBodyCallbackList;
 	typedef tPhysicsBodyCallbackList::iterator tPhysicsBodyCallbackListIt;
 
 	//------------------------------------------
@@ -291,7 +291,7 @@ namespace hpl {
 
 		bool mbDestroying;
         
-		std::list<iCharacterBody*> mlstConnectedCharBodies;
+		std::vector<iCharacterBody*> mlstConnectedCharBodies;
 		        		
 		iPhysicsBody *mpScrapeBody;
 		cSoundEntity *mpScrapeSoundEntity;

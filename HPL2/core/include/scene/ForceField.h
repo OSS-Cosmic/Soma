@@ -66,7 +66,7 @@ private:
 };
 class cForceFieldIterator {
 public:
- explicit cForceFieldIterator(const std::list<cForceField*>& fields):mFields(fields.begin(),fields.end()) {}
+ explicit cForceFieldIterator(const std::vector<cForceField*>& fields):mFields(fields.begin(),fields.end()) {}
  void AddRef() { ++mRefs; }
  void Release() { if(--mRefs==0) hplDelete(this); }
  bool HasNext() const { return mIndex<mFields.size(); }

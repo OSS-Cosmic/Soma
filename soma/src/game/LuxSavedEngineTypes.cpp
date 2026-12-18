@@ -208,10 +208,8 @@ void cEngineRope_SaveData::FromRope(cRopeEntity *apRope)
 
 	/////////////////////
 	//Particles
-	cVerletParticleIterator partIt = pPhysicsRope->GetParticleIterator();
-	while(partIt.HasNext())
+	for (cVerletParticle *pPart : pPhysicsRope->GetParticles())
 	{
-		cVerletParticle *pPart = partIt.Next();
 		cEngineVerletParticle_SaveData savePart;
 
         savePart.FromParticle(pPart);
@@ -250,10 +248,8 @@ void cEngineRope_SaveData::ToRope(cRopeEntity *apRope, cLuxMap *apMap)
 	////////////////////////
 	//Set particles
 	int lPartCount=0;
-	cVerletParticleIterator partIt = pPhysicsRope->GetParticleIterator();
-	while(partIt.HasNext())
+	for (cVerletParticle *pPart : pPhysicsRope->GetParticles())
 	{
-		cVerletParticle *pPart = partIt.Next();
 		cEngineVerletParticle_SaveData& savePart = mvParticles[lPartCount];
 
 		savePart.ToParticle(pPart);

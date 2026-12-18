@@ -110,7 +110,7 @@ float cLuxPlayerState_InteractWheel::GetSpeedAdd(cCamera *apCam)
 	mlstMoveAdds.push_back(mvMouseAdd);
 
 	size_t lMaxMoveAdds = 10;
-	if(mlstMoveAdds.size() > lMaxMoveAdds) mlstMoveAdds.pop_front();
+	if(mlstMoveAdds.size() > lMaxMoveAdds) mlstMoveAdds.erase(mlstMoveAdds.begin());
 
 	if(mlstMoveAdds.size() < 4) return 0;
 
@@ -124,9 +124,8 @@ float cLuxPlayerState_InteractWheel::GetSpeedAdd(cCamera *apCam)
 	
 	//Iterate the latest 10 moveadds, get tanget (both dirs) and for each tangent dir calculate
 	//prev_pos + tan and add to that tan center vec accu,
-	for(std::list<cVector2f>::iterator it = mlstMoveAdds.begin(); it != mlstMoveAdds.end(); ++it)
+	for (auto vNormalPos : mlstMoveAdds)
 	{
-		cVector2f vNormalPos = *it;
 		vNormalPos.Normalize();
 
 		if(bFirst)

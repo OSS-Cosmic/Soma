@@ -49,6 +49,34 @@ local function add_utest()
     includedirs { ROOT .. "/tests/third_party/utest" }
 end
 
+project "NewtonWorldTests"
+    kind "ConsoleApp"
+    language "C++"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files { ROOT .. "/tests/physics/newton_world.cpp" }
+    includedirs { DEPS_SOURCES .. "/Newton" }
+    defines { "_NEWTON_STATIC_LIB" }
+    links { "Newton" }
+    filter "system:linux"
+        links { "pthread" }
+    filter {}
+    add_utest()
+    add_test_postbuild()
+
+project "LogicTimerTests"
+    kind "ConsoleApp"
+    language "C++"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files {
+        ROOT .. "/tests/system/logic_timer.cpp",
+        ROOT .. "/HPL2/core/sources/system/LogicTimer.cpp",
+    }
+    includedirs { ROOT .. "/HPL2/core/include" }
+    add_utest()
+    add_test_postbuild()
+
 project "TemporalCameraTests"
     kind "ConsoleApp"
     language "C++"
@@ -188,7 +216,6 @@ project "StandardWaterReflectionTests"
         ROOT .. "/HPL2/include",
         ROOT .. "/premake/config/common",
     }
-    defines { "USE_SDL2" }
     vulkan_includes()
     mathlib_use()
     add_utest()
@@ -215,7 +242,6 @@ project "ParticleCurveTests"
         ROOT .. "/HPL2/include",
         ROOT .. "/premake/config/common",
     }
-    defines { "USE_SDL2" }
     vulkan_includes()
     mathlib_use()
     add_utest()
@@ -234,7 +260,7 @@ project "RIDescriptorBuilderTests"
     targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
     files { ROOT .. "/tests/graphics/ri_descriptor_builders.cpp" }
     includedirs { ROOT .. "/HPL2/core/include" }
-    defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+    defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
     vulkan_includes()
     link_engine('tests')
     add_test_postbuild()
@@ -275,7 +301,6 @@ project "FileSearcherTests"
         ROOT .. "/HPL2/core/sources/graphics/Color.cpp",
     }
     includedirs { ROOT .. "/HPL2/core/include" }
-    defines { "USE_SDL2" }
     link_sdl2()
     add_utest()
     add_test_postbuild()
@@ -315,7 +340,6 @@ project "ResourceCacheTests"
         ROOT .. "/HPL2/core/sources/graphics/Color.cpp",
     }
     includedirs { ROOT .. "/HPL2/core/include" }
-    defines { "USE_SDL2" }
     link_sdl2()
     add_utest()
     add_test_postbuild()
@@ -489,7 +513,7 @@ if os.target() == "windows" then
         targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
         files { ROOT .. "/tests/graphics/ri_vulkan/mapped_buffer_flush_smoke.cpp" }
         includedirs { ROOT .. "/HPL2/core/include" }
-        defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+        defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
         vulkan_includes()
         link_engine('tests')
         -- No add_test_postbuild(): GPU smoke tests run manually.
@@ -532,7 +556,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
         files { ROOT .. "/tests/graphics/ri_d3d12/push_constant_smoke.cpp" }
         includedirs { ROOT .. "/HPL2/core/include", ROOT .. "/soma/slang" }
-        defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+        defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
         vulkan_includes()
         link_engine('tests')
         dependson { "RID3D12PushConstantShaderFixture" }
@@ -551,7 +575,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         -- Exercise RIProgram's descriptor-binding contract in the smoke path:
         -- the test must bind the output through DescriptorBinding, not a
         -- private shader-visible UAV heap.
-        defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN", "RI_D3D12_DESCRIPTOR_BINDING_CONTRACT" }
+        defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN", "RI_D3D12_DESCRIPTOR_BINDING_CONTRACT" }
         vulkan_includes()
         link_engine('tests')
         dependson { "RID3D12ShaderFixtures" }
@@ -570,7 +594,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         includedirs {
             ROOT .. "/HPL2/core/include",
         }
-        defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+        defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
         vulkan_includes()
         link_engine('tests')
         -- No add_test_postbuild(): GPU smoke tests run manually.
@@ -585,7 +609,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
         files { ROOT .. "/tests/graphics/ri_d3d12/global_managed_sets_smoke.cpp" }
         includedirs { ROOT .. "/HPL2/core/include", ROOT .. "/soma/slang" }
-        defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+        defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
         vulkan_includes()
         link_engine('tests')
         -- No add_test_postbuild(): this smoke requires a real D3D12 device.
@@ -605,7 +629,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         }
         -- IGNORE_HPL_MAIN keeps LowLevelSystemSDL from providing its own WinMain
         -- (which expects hplMain) so this test can use a plain main().
-        defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+        defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
         vulkan_includes()   -- RIPreamble.h still pulls in volk.h under DEVICE_SUPPORT_VULKAN
         link_engine('tests')       -- HPL2 + full dep set; carries d3d12/dxgi/dxguid via link_engine
         -- No add_test_postbuild(): GPU smoke tests run manually.
@@ -623,7 +647,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         includedirs {
             ROOT .. "/HPL2/core/include",
         }
-        defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+        defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
         vulkan_includes()
         link_engine('tests')
         -- No add_test_postbuild(): GPU smoke tests run manually.
@@ -641,7 +665,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         includedirs {
             ROOT .. "/HPL2/core/include",
         }
-        defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+        defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
         vulkan_includes()
         link_engine('tests')
         -- No add_test_postbuild(): GPU smoke tests run manually.
@@ -659,7 +683,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         includedirs {
             ROOT .. "/HPL2/core/include",
         }
-        defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+        defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
         vulkan_includes()
         link_engine('tests')
         -- No add_test_postbuild(): GPU smoke tests run manually.
@@ -681,7 +705,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         includedirs {
             ROOT .. "/HPL2/core/include",
         }
-        defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+        defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
         vulkan_includes()
         link_engine('tests')
         -- No add_test_postbuild(): GPU smoke tests run manually.
@@ -699,7 +723,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         includedirs {
             ROOT .. "/HPL2/core/include",
         }
-        defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+        defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
         vulkan_includes()
         link_engine('tests')
         -- No add_test_postbuild(): GPU smoke tests run manually.
@@ -715,7 +739,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
         files { ROOT .. "/tests/graphics/ri_d3d12/image_copy_smoke.cpp" }
         includedirs { ROOT .. "/HPL2/core/include" }
-        defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+        defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
         vulkan_includes()
         link_engine('tests')
         -- No add_test_postbuild(): GPU smoke tests run manually.
@@ -732,7 +756,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         files { ROOT .. "/tests/graphics/ri_d3d12/mip_generation_smoke.cpp" }
         includedirs { ROOT .. "/HPL2/core/include" }
         d3d12ma_includes()
-        defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+        defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
         vulkan_includes()
         link_engine('tests')
         -- No add_test_postbuild(): GPU smoke tests run manually.
@@ -750,7 +774,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         includedirs {
             ROOT .. "/HPL2/core/include",
         }
-        defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+        defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
         vulkan_includes()
         link_engine('tests')
         -- No add_test_postbuild(): GPU smoke tests run manually.
@@ -786,7 +810,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         includedirs {
             ROOT .. "/HPL2/core/include",
         }
-        defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+        defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
         vulkan_includes()
         link_engine('tests')
         dependson { "RID3D12DescriptorComputeShaderFixture" }
@@ -802,7 +826,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
         files { ROOT .. "/tests/graphics/ri_d3d12/external_bindless_compute_smoke.cpp" }
         includedirs { ROOT .. "/HPL2/core/include" }
-        defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+        defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
         vulkan_includes()
         link_engine('tests')
         dependson { "RID3D12ShaderFixtures" }
@@ -818,7 +842,7 @@ if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
         files { ROOT .. "/tests/graphics/ri_d3d12/ri_program_image_descriptors_smoke.cpp" }
         includedirs { ROOT .. "/HPL2/core/include" }
-        defines { "USE_SDL2", "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+        defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
         vulkan_includes()
         link_engine('tests')
         dependson { "RID3D12ShaderFixtures" }

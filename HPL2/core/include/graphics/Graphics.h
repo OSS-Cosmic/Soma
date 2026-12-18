@@ -79,10 +79,10 @@ class GlobalManagedSets;
 class cLightProbeQuery;
 class cGpuParticleSystem;
 
-typedef std::list<cPostEffectComposite *> tPostEffectCompositeList;
+typedef std::vector<cPostEffectComposite *> tPostEffectCompositeList;
 typedef tPostEffectCompositeList::iterator tPostEffectCompositeListIt;
 
-typedef std::list<iPostEffect *> tPostEffectList;
+typedef std::vector<iPostEffect *> tPostEffectList;
 typedef tPostEffectList::iterator tPostEffectListIt;
 
 typedef std::map<tString, iMaterialType *> tMaterialTypeMap;
@@ -412,8 +412,7 @@ public:
   cGpuParticleSystem *gpuParticles = nullptr;
 
   // Compute skinning for skinned mesh entities (see cGpuSkinningPass). Run per
-  // world from cWorld::PrepareFrame. Null until Init; HPL_CPU_SKINNING=1 leaves
-  // it inactive and skinned meshes use the CPU loop.
+  // world from cWorld::PrepareFrame. Null until Init.
   cGpuSkinningPass *gpuSkinning = nullptr;
 
   void IncrementFrame();

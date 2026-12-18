@@ -439,6 +439,14 @@ void dgBroadPhaseCollision::SetWorldSize(const dgVector& min,
     body = node->GetInfo().GetBody();
     Add(body);
     body->SetMatrix(body->GetMatrix());
+    // SOMA resizes the tree after loading the level. SetMatrix skips unchanged
+    // bounds and sleeping bodies, leaving them in the root after Add().
+    if (body->m_collisionCell.m_cell->m_layerIndex == 0 &&
+        body->m_collisionCell.m_cell != &m_inactiveList &&
+        body->m_collision->GetCollisionPrimityType() != m_nullCollision)
+    {
+      UpdateBodyBroadphase(body, 0);
+    }
   }
 
   m_boxSize = m_max - m_min;

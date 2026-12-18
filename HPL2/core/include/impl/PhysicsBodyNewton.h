@@ -97,6 +97,8 @@ namespace hpl {
 		static void SetUseCallback(bool abX){ mbUseCallback = abX;}
 	private:
 		
+		friend class cPhysicsWorldNewton;
+		void ApplyTransform(const cMatrixf &matrix);
 		static void OnTransformCallback(const NewtonBody* apBody, const dFloat* apMatrix, int alThreadIndex);
 		static void OnUpdateCallback(const NewtonBody* apBody, dFloat afTimestep, int alThreadIndex);
 

@@ -185,7 +185,7 @@ public:
 
 private:
 
-	std::list<cLuxEffect_ShakeScreen_Shake> mlstShakes;
+	std::vector<cLuxEffect_ShakeScreen_Shake> mlstShakes;
 };
 
 //----------------------------------------------
@@ -339,7 +339,7 @@ private:
 
 //----------------------------------------------
 
-typedef std::list<cLuxVoiceData> tLuxVoiceDataList;
+typedef std::vector<cLuxVoiceData> tLuxVoiceDataList;
 typedef tLuxVoiceDataList::iterator tLuxVoiceDataListIt;
 
 class cLuxEffect_PlayVoice : public iLuxEffect

@@ -1643,7 +1643,7 @@ void iEditorWorld::AddOutlierEntity(iEntityWrapper* apEnt)
 	if(apEnt==NULL)
 		return;
 
-	mlstOutliers.remove(apEnt);
+	std::erase(mlstOutliers, apEnt);
 	mlstOutliers.push_back(apEnt);
 }
 
