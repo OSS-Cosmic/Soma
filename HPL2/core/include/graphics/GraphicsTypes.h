@@ -647,10 +647,6 @@ namespace hpl {
 	// Blocks shadow rays from both faces, so single-sided walls also shade
 	// light arriving from behind (e.g. the sun on a room's outer wall).
 	#define eRenderableFlag_TwoSidedShadow			(0x00000040)
-	// Emissive mesh whose glow is already an analytic light (a lamp prop's
-	// bulb): GI probe rays skip its emission instead of counting it twice
-	// as a small, bright, noisy emitter.
-	#define eRenderableFlag_EmissionIsLight			(0x00000080)
 	// A prop's illumination brightness (map IllumBrightness, the IllumColor
 	// alpha) is display-only: GI glows in the tint's hue at full strength.
 	// Retail fills rooms with SH box lights the port lacks; the props' glow

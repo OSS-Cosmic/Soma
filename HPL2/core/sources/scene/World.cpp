@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include <atomic>
 /*
  * Copyright © 2009-2020 Frictional Games
@@ -736,6 +737,18 @@ static void ApplyBounceLight(iLight *pLight, T &aOut, ColorFn &&toLinear) {
       bLit && pLight->GetGoboType() != eLightGoboType_Specular ? fReach : 0.0f;
 }
 
+// Physical emitter size: every point/spot/tube light is a sphere/capsule that
+// path-tracer bounce rays can hit (ILight.slang), so none may be a zero-area
+// point. An authored SourceRadius wins; otherwise a fraction of the reach,
+// clamped to a lamp-bulb range.
+static float EmitterSourceRadius(iLight *pLight) {
+  const float fAuthored = pLight->GetSourceRadius();
+  if (fAuthored > 0.0f)
+    return std::max(fAuthored, kLightMinSourceRadius);
+  return std::clamp(kPointLightDefaultSourceRadiusFrac * pLight->GetRadius(),
+                    kLightMinSourceRadius, kLightMaxDefaultSourceRadius);
+}
+
 // Build one GPU light struct from a world light. All lights of a type get a
 // stable slot (slot = build order); invisible ones get radius 0 so
 // LightGridBuildPass skips them while their slot stays stable for ReSTIR DI
@@ -753,7 +766,8 @@ static PointLight BuildPointLight(iLight *pLight) {
   pl.color[2] = RetailLightColor(c.b);
   pl.intensity = pLight->GetIntensity();
   pl.radius = pLight->GetRadius();
-  pl.sourceRadius = pLight->GetSourceRadius();
+  pl.sourceRadius = EmitterSourceRadius(pLight);
+  pl.ownerId = pLight->GetEmitterOwnerId();
   pl.goboTextureIndex = PinnedBindlessSlot(pLight->GetGoboImage());
   pl.specularScale =
       std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
@@ -774,18 +788,31 @@ static PointLight BuildPointLight(iLight *pLight) {
   // Cylinder (tube) light: the segment runs along the light's local X axis
   // (world matrix column 0). Its length scales with the entity's X scale, the
   // same way a mesh tube would.
+  // Emitter shape (PointLight.shape tag + shared shape block; sphere = the
+  // zeroed default). A box emitter replaces the tube.
   const cLightPoint *pPoint = static_cast<const cLightPoint *>(pLight);
   const cVector3f vAxis(world.m[0][0], world.m[1][0], world.m[2][0]);
   const float fAxisScale = vAxis.Length();
-  if (pPoint->GetSourceLength() > 0.0f && fAxisScale > 1.0e-6f) {
-    pl.sourceLength = pPoint->GetSourceLength() * fAxisScale;
-    pl.axis[0] = vAxis.x / fAxisScale;
-    pl.axis[1] = vAxis.y / fAxisScale;
-    pl.axis[2] = vAxis.z / fAxisScale;
-    pl.capEnds = pPoint->GetCapEnds() ? 1u : 0u;
+  cVector3f vAxes[3], vHalf;
+  if (const_cast<cLightPoint *>(pPoint)->GetWorldSourceBox(vAxes, vHalf)) {
+    // Oriented box in the light's local axes (scaled with the entity).
+    pl.shape = kPointShapeBox;
+    for (int k = 0; k < 3; ++k) {
+      pl.shapeAxisX[k] = vAxes[0].v[k];
+      pl.shapeAxisY[k] = vAxes[1].v[k];
+      pl.shapeExtent[k] = std::max(vHalf.v[k], 1.0e-4f);
+    }
+  } else if (pPoint->GetSourceLength() > 0.0f && fAxisScale > 1.0e-6f) {
+    // Cylinder (tube): the segment runs along the light's local X axis (world
+    // matrix column 0); its length scales with the entity's X scale, the same
+    // way a mesh tube would.
+    pl.shape = kPointShapeCapsule | (pPoint->GetCapEnds() ? kPointShapeCapEnds : 0u);
+    pl.shapeAxisX[0] = vAxis.x / fAxisScale;
+    pl.shapeAxisX[1] = vAxis.y / fAxisScale;
+    pl.shapeAxisX[2] = vAxis.z / fAxisScale;
+    pl.shapeExtent[0] = 0.5f * pPoint->GetSourceLength() * fAxisScale;
   } else {
-    pl.sourceLength = 0.0f;
-    pl.axis[0] = 1.0f; // unused, kept a unit vector
+    pl.shape = kPointShapeSphere;
   }
   ApplyRetailLight(pLight, pl);
   if (!pLight->IsVisible())
@@ -822,7 +849,8 @@ static SpotLight BuildSpotLight(iLight *pLight) {
   sl.color[2] = RetailLightColor(c.b);
   sl.intensity = pSpot->GetIntensity();
   sl.radius = pSpot->GetRadius();
-  sl.sourceRadius = pSpot->GetSourceRadius();
+  sl.sourceRadius = EmitterSourceRadius(pSpot);
+  sl.ownerId = pSpot->GetEmitterOwnerId();
   sl.goboTextureIndex = PinnedBindlessSlot(pSpot->GetGoboImage());
   sl.specularScale =
       std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
@@ -860,6 +888,7 @@ static RectLight BuildRectLight(iLight *pLight) {
   al.sourceTextureIndex = PinnedBindlessSlot(pArea->GetGoboImage());
   al.specularScale =
       std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
+  al.ownerId = pArea->GetEmitterOwnerId();
   ApplyLightMask(pArea, al);
   al.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows ||
                       pArea->GetCastShadows())
@@ -1115,6 +1144,68 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
     StampLightChange(directionalLight, mvPrevDirectionalLight, unitScale);
   }
   {
+    // Emitter bounds for the TLAS's procedural light instances (BuildTlas).
+    // Light type ids match Scene.slang (kLightTypePoint 0, Spot 1, Area 2).
+    ZoneScopedN("cWorld: emitter bounds");
+    mvEmitterBounds.clear();
+    constexpr uint32_t kSlotLimit = 1u << kEmitterInstanceTypeShift;
+    auto push = [this](uint32_t type, uint32_t slot, const float3 &c,
+                       float hx, float hy, float hz) {
+      EmitterBounds b;
+      b.center[0] = c[0];
+      b.center[1] = c[1];
+      b.center[2] = c[2];
+      // A flat rect gets a sliver of thickness; AABBs must not be degenerate.
+      b.half[0] = std::max(hx, 1.0e-3f);
+      b.half[1] = std::max(hy, 1.0e-3f);
+      b.half[2] = std::max(hz, 1.0e-3f);
+      b.customIndex = (type << kEmitterInstanceTypeShift) | slot;
+      mvEmitterBounds.push_back(b);
+    };
+    for (uint32_t slot = 0; slot < pointLight.size() && slot < kSlotLimit; ++slot) {
+      const PointLight &l = pointLight[slot];
+      if (l.radius <= 0.0f || l.intensity <= 0.0f)
+        continue;
+      const uint32_t kind = l.shape & kPointShapeKindMask;
+      if (kind == kPointShapeBox) {
+        // Box emitter: world AABB of the OBB = sum |axis_i| * half_i.
+        const float ax[3] = {l.shapeAxisX[0], l.shapeAxisX[1], l.shapeAxisX[2]};
+        const float ay[3] = {l.shapeAxisY[0], l.shapeAxisY[1], l.shapeAxisY[2]};
+        const float az[3] = {ax[1] * ay[2] - ax[2] * ay[1],
+                             ax[2] * ay[0] - ax[0] * ay[2],
+                             ax[0] * ay[1] - ax[1] * ay[0]};
+        float h[3];
+        for (int k = 0; k < 3; ++k)
+          h[k] = std::fabs(ax[k]) * l.shapeExtent[0] +
+                 std::fabs(ay[k]) * l.shapeExtent[1] +
+                 std::fabs(az[k]) * l.shapeExtent[2];
+        push(0u, slot, l.position, h[0], h[1], h[2]);
+        continue;
+      }
+      if (l.sourceRadius <= 0.0f)
+        continue;
+      const float r = l.sourceRadius;
+      const float hl = kind == kPointShapeCapsule ? l.shapeExtent[0] : 0.0f;
+      push(0u, slot, l.position, r + hl * std::fabs(l.shapeAxisX[0]),
+           r + hl * std::fabs(l.shapeAxisX[1]), r + hl * std::fabs(l.shapeAxisX[2]));
+    }
+    for (uint32_t slot = 0; slot < spotLight.size() && slot < kSlotLimit; ++slot) {
+      const SpotLight &l = spotLight[slot];
+      if (l.radius <= 0.0f || l.intensity <= 0.0f || l.sourceRadius <= 0.0f)
+        continue;
+      push(1u, slot, l.position, l.sourceRadius, l.sourceRadius, l.sourceRadius);
+    }
+    for (uint32_t slot = 0; slot < rectLight.size() && slot < kSlotLimit; ++slot) {
+      const RectLight &l = rectLight[slot];
+      if (l.radius <= 0.0f || l.intensity <= 0.0f || l.width * l.height <= 0.0f)
+        continue;
+      float h[3];
+      for (int k = 0; k < 3; ++k)
+        h[k] = 0.5f * (l.width * std::fabs(l.right[k]) + l.height * std::fabs(l.up[k]));
+      push(2u, slot, l.position, h[0], h[1], h[2]);
+    }
+  }
+  {
     ZoneScopedN("cWorld: upload light buffers");
     SyncStorageBuffer(pointLight, mpPointLightBuffer, pointLightReserved);
     SyncStorageBuffer(spotLight, mpSpotLightBuffer, spotLightReserved);
@@ -1306,9 +1397,21 @@ uint32_t cWorld::SubmitRenderableObject(iRenderable *pObject,
   d.colorMul = pObject->GetColorMul();
   d.illumColor = pObject->GetIllumColor();
   d.renderFlags = pObject->GetRenderFlags();
+  if (pObject->IsStatic())
+    d.renderFlags |= kObjectFlagStatic;
+  if (pObject->GetRenderType() == eRenderableType_SubMesh) {
+    cMeshEntity *pMeshEnt =
+        static_cast<cSubMeshEntity *>(pObject)->GetMeshEntity();
+    if (pMeshEnt) {
+      // Per-entity lighting-only emission scale (IllumLightMul).
+      d.giEmissionMul = pMeshEnt->GetGiEmissionMul();
+      // Light-owning mesh (a lamp's bulb/shade): pair it with its lights so a
+      // path-tracer bounce ray that hits it continues to the emitter inside.
+      if (pMeshEnt->HasEmitterOwnerId())
+        d.emitterOwnerId = pMeshEnt->GetEmitterOwnerId();
+    }
+  }
   FillForceFieldData(d, pMat, pObject->GetBoundingVolume());
-  static_assert(kObjectFlagEmissionIsLight == eRenderableFlag_EmissionIsLight,
-                "shader flag mirrors GraphicsTypes.h");
   static_assert(kObjectFlagGiIgnoreIllumBrightness ==
                     eRenderableFlag_GiIgnoreIllumBrightness,
                 "shader flag mirrors GraphicsTypes.h");
@@ -1363,6 +1466,9 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
   mpGraphics->graphicsDefer.push(mpTlas);
   mpGraphics->graphicsDefer.push(mpTlasStorage);
   mpGraphics->graphicsDefer.push(mpTlasInstanceBuffer);
+  mpGraphics->graphicsDefer.push(mpEmitterBlas);
+  mpGraphics->graphicsDefer.push(mpEmitterBlasStorage);
+  mpGraphics->graphicsDefer.push(mpEmitterAabbBuffer);
 
   // One instance record serves both backends:
   // VkAccelerationStructureInstanceKHR and D3D12_RAYTRACING_INSTANCE_DESC are
@@ -1522,6 +1628,33 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
                                         eRenderableFlag_VisibleInNonReflection,
                                         /*abIgnoreFrustumCull=*/true);
   }
+  // Light emitters: one procedural instance per lit light, the unit AABB
+  // scaled + moved onto the emitter's bounds. Hit group 1 (the procedural
+  // group: closest-hit + emitter intersection shader); only scatter rays carry
+  // kRayMaskEmitter, so shadow / RC / reflection queries never see them.
+  // HPL_RT_EMITTERS=0 leaves the emitter instances out of the TLAS (debug A/B:
+  // the path tracer then sees no light shapes, only NEE).
+  static const bool kRtEmitters = [] {
+    const char *v = std::getenv("HPL_RT_EMITTERS");
+    return !(v && v[0] == '0' && v[1] == '\0');
+  }();
+  if (kRtEmitters && !mvEmitterBounds.empty() && EnsureEmitterBlas(cntx)) {
+    const uint64_t emitterBlasAddress =
+        mpEmitterBlas->getDeviceAddress(&mpGraphics->device);
+    for (const EmitterBounds &b : mvEmitterBounds) {
+      VkAccelerationStructureInstanceKHR inst = {};
+      for (int r = 0; r < 3; ++r) {
+        inst.transform.matrix[r][r] = b.half[r];
+        inst.transform.matrix[r][3] = b.center[r];
+      }
+      inst.instanceCustomIndex = b.customIndex;
+      inst.mask = kRayMaskEmitter;
+      inst.instanceShaderBindingTableRecordOffset = 1;
+      inst.flags = RI_ACCEL_INSTANCE_FORCE_OPAQUE;
+      inst.accelerationStructureReference = emitterBlasAddress;
+      tlasInstances.push_back(inst);
+    }
+  }
   ZoneValue(tlasInstances.size());
 
   // ---------- TLAS build ----------
@@ -1655,6 +1788,85 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
         {RI_RESOURCE_STATE_ACCEL_WRITE, RI_RESOURCE_STATE_ACCEL_READ,
          RI_STAGE_ACCEL_BUILD, RI_STAGE_FRAGMENT | RI_STAGE_RAY_TRACING});
   }
+}
+
+//-----------------------------------------------------------------------
+
+bool cWorld::EnsureEmitterBlas(cGraphics::FrameContext *cntx) {
+  if (!mpEmitterBlas.isEmpty())
+    return true;
+  RIDevice *device = &mpGraphics->device;
+
+  // One [-1,1]^3 AABB; each light instance scales it to its emitter.
+  RIAccelAabb unit;
+  unit.minX = unit.minY = unit.minZ = -1.0f;
+  unit.maxX = unit.maxY = unit.maxZ = 1.0f;
+  mpEmitterAabbBuffer = RISharedPointer<RIBuffer>(
+      device, RIBuffer::create(
+                  device, {(uint64_t)sizeof(RIAccelAabb),
+                           RI_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPT |
+                               RI_BUFFER_USAGE_DEVICE_ADDRESS,
+                           RI_MEMORY_HOST_UPLOAD, 16}));
+  if (mpEmitterAabbBuffer.isEmpty() || !mpEmitterAabbBuffer->mappedAddress) {
+    Error("emitter AABB buffer allocation failed; lights stay out of the TLAS\n");
+    mpEmitterAabbBuffer = {};
+    return false;
+  }
+  std::memcpy(mpEmitterAabbBuffer->mappedAddress, &unit, sizeof(unit));
+
+  RIAccelGeometryDesc geom;
+  geom.type = RI_ACCEL_GEOMETRY_TYPE_AABBS;
+  geom.flags = RI_ACCEL_GEOMETRY_OPAQUE;
+  geom.aabbs.buffer = mpEmitterAabbBuffer.Get();
+  geom.aabbs.offset = 0;
+  geom.aabbs.num = 1;
+  geom.aabbs.stride = sizeof(RIAccelAabb);
+
+  RIAccelStructureDesc asDesc = {};
+  asDesc.type = RI_ACCEL_STRUCTURE_TYPE_BOTTOM_LEVEL;
+  asDesc.flags = RI_ACCEL_BUILD_PREFER_FAST_TRACE;
+  asDesc.geometryOrInstanceNum = 1;
+  asDesc.geometries = &geom;
+  uint64_t storageSize = 0, buildScratchSize = 0;
+  asDesc.getMemoryReqs(device, &storageSize, &buildScratchSize, nullptr);
+
+  mpEmitterBlasStorage = RISharedPointer<RIBuffer>(
+      device, RIBuffer::create(
+                  device, {(uint64_t)storageSize,
+                           RI_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE |
+                               RI_BUFFER_USAGE_DEVICE_ADDRESS,
+                           RI_MEMORY_DEVICE, 0}));
+  if (mpEmitterBlasStorage.isEmpty()) {
+    Error("emitter BLAS storage allocation failed; lights stay out of the TLAS\n");
+    mpEmitterBlasStorage = {};
+    return false;
+  }
+  asDesc.storage = mpEmitterBlasStorage.Get();
+  asDesc.storageOffset = 0;
+  asDesc.storageSize = storageSize;
+
+  RIAccelStructure blas{};
+  if (blas.init(device, &asDesc) != RI_SUCCESS) {
+    Error("emitter BLAS init failed; lights stay out of the TLAS\n");
+    mpEmitterBlasStorage = {};
+    return false;
+  }
+  blas.setDebugObjectName(device, "World:EmitterBlas");
+  mpEmitterBlas = RISharedPointer<RIAccelStructure>(device, blas);
+
+  // Recorded into blasSubmit, which is submitted and synced ahead of the
+  // primary buffer that builds the TLAS (same as mesh BLAS builds).
+  RIBufferScratchAllocReq scratchReq = RIAllocBufferFromScratchAlloc(
+      device, &cntx->accelScratchAlloc, buildScratchSize);
+  RIBuildBlasDesc build = {};
+  build.dst = mpEmitterBlas.Get();
+  build.mode = RI_ACCEL_BUILD_MODE_BUILD;
+  build.geometries = &geom;
+  build.geometryNum = 1;
+  build.scratchBuffer = &scratchReq.block.buffer;
+  build.scratchOffset = scratchReq.bufferOffset;
+  mpGraphics->blasSubmit.cmds[0].buildBlas(device, &build, 1);
+  return true;
 }
 
 //-----------------------------------------------------------------------

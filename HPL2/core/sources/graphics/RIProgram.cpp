@@ -1392,10 +1392,14 @@ void RIProgram::bindRayTracingPipeline(struct RIDevice *device,
     }
     assert(stageIdx[0] >= 0 && "ray-tracing pipeline requires a raygen shader");
 
-    // Group layout: 1 raygen, 1 miss (optional), 1 hit group (optional),
-    // 1 callable (optional). Hit group is triangles if no intersection
-    // shader, procedural otherwise.
-    VkRayTracingShaderGroupCreateInfoKHR groups[4] = {};
+    // Group layout: 1 raygen, 1 miss (optional), hit groups (optional),
+    // 1 callable (optional). Hit group 0 is always the triangles group
+    // (closest-hit + any-hit). With an intersection shader a second,
+    // procedural group follows at hit index 1: the same closest-hit plus the
+    // intersection shader (no any-hit). TLAS instances pick it with
+    // instanceShaderBindingTableRecordOffset = 1; the closest-hit tells the
+    // two apart by HitKind(). D3D12 mirrors this (RID3D12Program.cpp).
+    VkRayTracingShaderGroupCreateInfoKHR groups[5] = {};
     uint32_t groupCount = 0;
     uint32_t raygenGroupOffset = 0, raygenGroupCount = 0;
     uint32_t missGroupOffset = 0, missGroupCount = 0;
@@ -1424,22 +1428,34 @@ void RIProgram::bindRayTracingPipeline(struct RIDevice *device,
     }
 
     hitGroupOffset = groupCount;
-    if (stageIdx[2] >= 0 || stageIdx[3] >= 0 || stageIdx[4] >= 0) {
+    if (stageIdx[2] >= 0 || stageIdx[3] >= 0) {
       groups[groupCount].sType =
           VK_STRUCTURE_TYPE_RAY_TRACING_SHADER_GROUP_CREATE_INFO_KHR;
       groups[groupCount].type =
-          (stageIdx[4] >= 0)
-              ? VK_RAY_TRACING_SHADER_GROUP_TYPE_PROCEDURAL_HIT_GROUP_KHR
-              : VK_RAY_TRACING_SHADER_GROUP_TYPE_TRIANGLES_HIT_GROUP_KHR;
+          VK_RAY_TRACING_SHADER_GROUP_TYPE_TRIANGLES_HIT_GROUP_KHR;
       groups[groupCount].generalShader = VK_SHADER_UNUSED_KHR;
       groups[groupCount].closestHitShader =
           stageIdx[2] >= 0 ? (uint32_t)stageIdx[2] : VK_SHADER_UNUSED_KHR;
       groups[groupCount].anyHitShader =
           stageIdx[3] >= 0 ? (uint32_t)stageIdx[3] : VK_SHADER_UNUSED_KHR;
-      groups[groupCount].intersectionShader =
-          stageIdx[4] >= 0 ? (uint32_t)stageIdx[4] : VK_SHADER_UNUSED_KHR;
+      groups[groupCount].intersectionShader = VK_SHADER_UNUSED_KHR;
       groupCount++;
-      hitGroupCount = 1;
+      hitGroupCount++;
+    }
+    if (stageIdx[4] >= 0) {
+      assert(hitGroupCount == 1 &&
+             "a procedural hit group needs the triangles group at hit index 0");
+      groups[groupCount].sType =
+          VK_STRUCTURE_TYPE_RAY_TRACING_SHADER_GROUP_CREATE_INFO_KHR;
+      groups[groupCount].type =
+          VK_RAY_TRACING_SHADER_GROUP_TYPE_PROCEDURAL_HIT_GROUP_KHR;
+      groups[groupCount].generalShader = VK_SHADER_UNUSED_KHR;
+      groups[groupCount].closestHitShader =
+          stageIdx[2] >= 0 ? (uint32_t)stageIdx[2] : VK_SHADER_UNUSED_KHR;
+      groups[groupCount].anyHitShader = VK_SHADER_UNUSED_KHR;
+      groups[groupCount].intersectionShader = (uint32_t)stageIdx[4];
+      groupCount++;
+      hitGroupCount++;
     }
 
     callableGroupOffset = groupCount;

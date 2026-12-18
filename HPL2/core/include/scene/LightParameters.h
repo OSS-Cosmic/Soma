@@ -34,6 +34,10 @@ namespace hpl {
         // A point light with a SourceLength: a fluorescent-tube emitter along
         // the light's local X axis (cLightPoint::SetSourceLength).
         eLightElementShape_Cylinder,
+        // A point light with a SourceSize: an oriented box emitter in the
+        // light's local axes, every face shining (cLightPoint::SetSourceBox).
+        // Not the retail BoxLight (ambient fill volume) above.
+        eLightElementShape_BoxEmitter,
     };
 
     struct cLightElementInfo

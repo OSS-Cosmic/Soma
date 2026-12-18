@@ -126,6 +126,8 @@ void cEntityWrapperLightPoint::DrawLightTypeSpecific(cEditorWindowViewport* apVi
 	if(abIsSelected==false) return;
 	
 	apFunctions->DebugDrawSphere(mvPosition, mfRadius, mcolDiffuseColor);
+	// The physical emitter: the sphere bounce rays hit (fit it inside the bulb).
+	apFunctions->DebugDrawSphere(mvPosition, GetEmitterRadius(), cColor(1, 1, 0, 1));
 
 	// Ray traced: the light grid culls at the reach, which differs from the retail radius.
 	// RT-only lights store the reach in mfRadius, so the sphere above already shows it.

@@ -40,7 +40,30 @@ SLANG_PUBLIC struct RcConstants {
     SLANG_PUBLIC uint pixelStride;
     SLANG_PUBLIC uint slots;
     SLANG_PUBLIC uint secondary;
+    SLANG_PUBLIC uint voxelCache; // 1: bounce hits on static geometry use RC/RcVoxel.h (HPL_RC_VOXEL=0 disables)
+    SLANG_PUBLIC uint pad0;
+    SLANG_PUBLIC uint pad1;
+    SLANG_PUBLIC uint pad2;
 };
+
+// ---- Static-surface voxel radiance cache (RC/RcVoxel.h) ---------------------
+// Open-addressed table of lit radiance per (voxel, facing axis) of static
+// geometry, filled by bounce hits. An entry is reused until it is
+// kRcVoxelRefresh..2*kRcVoxelRefresh-1 frames old, then reshaded and blended
+// in with weight 1/count (count capped at kRcVoxelMaxCount).
+SHARED_CONST uint kRcVoxelEntries = 1u << 18;   // power of two
+SHARED_CONST uint kRcVoxelWords = 8u;           // claim, check, rgb (f16), count, last shade, last use
+SHARED_CONST uint kRcVoxelProbes = 8u;          // linear probe attempts
+SHARED_CONST uint kRcVoxelMinCount = 4u;        // samples before an entry is trusted
+SHARED_CONST uint kRcVoxelMaxCount = 8u;
+SHARED_CONST uint kRcVoxelRefresh = 4u;
+SHARED_CONST uint kRcVoxelLifetime = 120u;      // frames unused before an entry is freed
+SHARED_CONST float kRcVoxelScale = 0.5f;        // voxel edge, in probe spacings (rcSpacing) of its LOD
+
+SLANG_PUBLIC inline bool rcVoxelFresh(uint count, uint age, uint entry)
+{
+    return count >= kRcVoxelMinCount && age < kRcVoxelRefresh + (entry & (kRcVoxelRefresh - 1u));
+}
 
 SLANG_PUBLIC inline uint rcSlots(uint c, uint base) {
     return base >> (c < 2u ? 2u*c : c+2u);

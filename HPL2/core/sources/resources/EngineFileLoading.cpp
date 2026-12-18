@@ -436,6 +436,16 @@ namespace hpl {
 			pLightPoint->SetCapEnds(attr.GetBool("CapEnds", false));
 		}
 		//////////////////////////
+		// Box emitter light: a point light whose source is an oriented box in
+		// its local axes. Everything else treats it as a point light.
+		else if(info.mShape == eLightElementShape_BoxEmitter)
+		{
+			cLightPoint *pLightPoint = apWorld->CreateLightPoint(asNamePrefix+sName,"", bStatic);
+			pLight = pLightPoint;
+
+			pLightPoint->SetSourceBox(attr.GetVec3("SourceSize", cVector3f(0.5f, 0.5f, 0.05f)));
+		}
+		//////////////////////////
 		// Point Light
 		else
 		{
@@ -541,9 +551,12 @@ namespace hpl {
 		}
 		else
 		{
+			// SourceRadius is the emitter's SIZE (physical sphere/capsule), not
+			// photometry: authoring it never switches a retail light to direct
+			// Re_ photometry, and it applies in both cases below.
 			const bool bAuthored =
 				HasPhotometry("Intensity") || HasPhotometry("Radius") ||
-				HasPhotometry("SourceRadius") || HasPhotometry("FlickerOffIntensity");
+				HasPhotometry("FlickerOffIntensity");
 
 			cRayTracedLightParameters params;
 			if(bAuthored)
@@ -577,7 +590,8 @@ namespace hpl {
 			rayTraced.mfOnValue = params.mfIntensity;
 			rayTraced.mfOffValue = params.mfFlickerOffIntensity;
 			rayTraced.mfReach = params.mfRadius;
-			rayTraced.mfSourceRadius = params.mfSourceRadius;
+			rayTraced.mfSourceRadius = HasPhotometry("SourceRadius")
+				? std::max(GetPhotometry("SourceRadius", 0.0f), 0.0f) : params.mfSourceRadius;
 		}
 
 		pLight->SetTuning(rayTraced);

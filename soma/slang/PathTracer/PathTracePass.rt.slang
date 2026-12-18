@@ -119,9 +119,23 @@ void ptAnyHit(inout ScatterPayload scatterPayload, BuiltInTriangleIntersectionAt
         IgnoreHit();
 }
 
+// Light emitters (procedural instances, kRayMaskEmitter): exact sphere /
+// capsule / rect test. Shares ptCloseHit through the second (procedural) hit
+// group, which dispatches on HitKind().
+[shader("intersection")]
+void ptEmitterIntersect()
+{
+    emitterIntersect();
+}
+
 [shader("closesthit")]
 void ptCloseHit(inout ScatterPayload scatterPayload, BuiltInTriangleIntersectionAttributes attribs)
 {
+    if (HitKind() == kEmitterHitKind)
+    {
+        pathTraceHandleEmitterHit(scatterPayload, InstanceID(), RayTCurrent());
+        return;
+    }
     TriangleHit triangleHit;
     triangleHit.instanceID     = InstanceID();
     triangleHit.primitiveIndex = PrimitiveIndex();
@@ -227,7 +241,7 @@ void rayGen()
 
         while (!((payload.status & kPathTraceStatusTerminated) != 0u) && payload.currStep <= kPathTraceMaxBounces)
             traceScatterRay(payload, kPathTraceOpaqueRayFlags,
-                            kRayMaskOpaque | kRayMaskTranslucent);
+                            kRayMaskOpaque | kRayMaskTranslucent | kRayMaskEmitter);
 
         // The traced ray IS the sampled lobe's ray, so its first-bounce distance
         // belongs to that lobe. The other lobe stays at zero this frame because

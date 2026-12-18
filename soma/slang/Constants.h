@@ -201,7 +201,17 @@ SHARED_CONST uint kRayMaskTranslucent        = 0x02u;
 // or the authored caster flag, excludes meshes with replacement hulls, and
 // includes shadow-only hulls without exposing them to primary/GI/reflection rays.
 SHARED_CONST uint kRayMaskShadow             = 0x04u;
+// Analytic light emitters (sphere / capsule / rect): one procedural AABB
+// instance per light (World.cpp BuildTlas), intersected exactly by the
+// emitter intersection shader (PathTraceCommon.slang emitterIntersect). Only
+// the path tracer and water reflection scatter rays include it; shadow, RC and
+// reflection queries do not, so lights never occlude anything.
+SHARED_CONST uint kRayMaskEmitter           = 0x08u;
 SHARED_CONST uint kRayMaskAll                = 0xffu;
+// Emitter instance custom index: (light type << shift) | slot (24 bits total).
+SHARED_CONST uint kEmitterInstanceTypeShift = 22u;
+// HitKind reported by the emitter intersection shader (triangles report 0xFE/0xFF).
+SHARED_CONST uint kEmitterHitKind           = 1u;
 
 // -----------------------------------------------------------------------------
 // Material-config flag bits packed into DiffuseMaterial.materialConfig by the
@@ -454,8 +464,11 @@ SHARED_CONST uint  kDefaultOverlayMode          = kOverlayModeIndirectLighting;
 // Per-object render flag bits mirrored from GraphicsTypes.h for shader-side
 // diagnostics. UniformObject.renderFlags stores the raw iRenderable flags.
 SHARED_CONST uint  kObjectFlagShadowCaster      = 0x00000001u;
-SHARED_CONST uint  kObjectFlagEmissionIsLight   = 0x00000080u; // eRenderableFlag_EmissionIsLight
 SHARED_CONST uint  kObjectFlagGiIgnoreIllumBrightness = 0x00000100u; // eRenderableFlag_GiIgnoreIllumBrightness
+// GPU-only (no iRenderable flag): the object is static geometry
+// (iRenderable::IsStatic), set by cWorld::SubmitRenderableObject. The RC
+// voxel cache (RC/RcVoxel.h) only caches lighting on static surfaces.
+SHARED_CONST uint  kObjectFlagStatic            = 0x80000000u;
 
 // Per-component lighting toggles. 0 = skip that term, 1 = add it. The host
 // used to drive these via a per-pass CB; they were always set to 1 there, so
@@ -543,12 +556,36 @@ SHARED_CONST float kLightReachMaxScale         = 3.0f;      // hard cap on bin r
 // kToneMapRadianceScale, so radiance = C * Brightness * atten * pi / kSceneRadianceUnit
 // reaches the curve at 1.5 * albedo * C * atten, exactly as retail.
 SHARED_CONST float kLegacyLightRadianceScale  = 3.14159265f / kSceneRadianceUnit;
+// Physical lights (gPerFrame.physicalLights) keep the retail light's energy:
+// a point/spot of retail intensity I, reach R, falloff f shades as a physical
+// intensity J = I * physicalIntensityScale(R, f) (ILight.slang), chosen so that
+// integral of radiance * 4 pi d^2 over the reach matches the retail curve.
+// This is the reach window's integral, int_0^1 (1 - x^4)^2 dx = 1 - 2/5 + 1/9.
+SHARED_CONST float kPhysicalReachWindowIntegral = 32.0f / 45.0f;
 SHARED_CONST float kPointLightSourceRadiusSq   = 0.25f;  // soft source radius² (0.5m) — near-field softening + on-source peak cap (caps on-lamp radiance at color·intensity/this instead of 1/d²→∞; raise to soften lamp hotspots further)
 // Default soft-shadow source radius when a light authors none (GetSourceRadius()==0):
 // a fraction of the authored reach radius, so the penumbra scales with the lamp and
 // lights are soft by default instead of hard. Host-only fallback in the point-light
 // upload; an explicitly authored sourceRadius always wins.
 SHARED_CONST float kPointLightDefaultSourceRadiusFrac = 0.05f;  // 5% of authored radius (e.g. 5m reach ⇒ 0.25m penumbra disk)
+// Physical emitters (ILight.slang): every point/spot/tube light is a sphere /
+// capsule of sourceRadius that path-tracer bounce rays can hit. A light with no
+// authored source size gets the default fraction above, clamped to this range
+// (cLight upload, World.cpp), so no emitter is ever a zero-area point.
+// PointLight.shape: emitter shape tag (bits 0-3) and flags.
+SHARED_CONST uint  kPointShapeSphere   = 0u;
+SHARED_CONST uint  kPointShapeCapsule  = 1u;
+SHARED_CONST uint  kPointShapeBox      = 2u;
+SHARED_CONST uint  kPointShapeKindMask = 0xFu;
+SHARED_CONST uint  kPointShapeCapEnds  = 0x10u; // capsule: unlit beyond its end planes
+SHARED_CONST float kLightMinSourceRadius     = 0.01f;   // 1 cm
+SHARED_CONST float kLightMaxDefaultSourceRadius = 0.25f; // 25 cm cap on the derived default
+// Path-tracer light estimator (PerFrame.ptLightEstimator, env HPL_PT_LIGHT_ESTIMATOR).
+// MIS combines NEE and BSDF-sampled emitter hits; NEE / BSDF run one alone (debug:
+// all three must converge to the same image).
+SHARED_CONST uint  kPtLightEstimatorMis  = 0u;
+SHARED_CONST uint  kPtLightEstimatorNee  = 1u;
+SHARED_CONST uint  kPtLightEstimatorBsdf = 2u;
 
 // Directional lights have no position or reach. This stands in for both: the
 // uploaded `radius` of a lit directional light (0 still means skip) and the

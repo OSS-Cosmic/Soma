@@ -82,9 +82,17 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 
 	pProp->mpMeshEntity = mpEntity;
 	// A prop with lights (lamps): its glowing mesh is already lit by them, so
-	// GI must not count the emission again (RcSplit.h rcShadeHit).
+	// by default the glow lights nothing (IllumLightMul 0; the instance var
+	// overrides it below).
 	if(mpEntity && mvLights.empty()==false)
-		mpEntity->SetRenderFlagBit(eRenderableFlag_EmissionIsLight, true);
+	{
+		mpEntity->SetGiEmissionMul(0.0f);
+		// Pair the mesh with its lights: a path-tracer bounce ray that hits the
+		// lamp's own mesh continues to the light's emitter shape inside it.
+		const uint32_t lOwnerId = mpEntity->GetEmitterOwnerId();
+		for(size_t i=0; i<mvLights.size(); ++i)
+			mvLights[i]->SetEmitterOwnerId(lOwnerId);
+	}
 
 	
 	//Set body userdata
@@ -184,6 +192,11 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 			// The brightness is display-only: GI glows in the tint's hue at full
 			// strength, so IllumBrightness 0 props still give the room its fill.
 			pProp->mpMeshEntity->SetRenderFlagBit(eRenderableFlag_GiIgnoreIllumBrightness, true);
+			// How much the glow lights the scene (GI / path tracer / probes);
+			// 0 for a lamp whose light is a separate light entity. Default:
+			// 0 for a prop with its own lights, else 1 (set at load above).
+			pProp->mpMeshEntity->SetGiEmissionMul(cMath::Max(apInstanceVars->GetVarFloat("IllumLightMul",
+										pProp->mpMeshEntity->GetGiEmissionMul()), 0.0f));
 		}
 
 		// Effect base colour: tints the lights, billboards and particles. Set
@@ -1267,6 +1280,13 @@ void iLuxProp::OnSetActive(bool abX)
 
 //-----------------------------------------------------------------------
 
+static cColor TintLightColor(const cColor& aBase, const cColor& aEffect)
+{
+	return cColor(aBase.r*aEffect.r, aBase.g*aEffect.g, aBase.b*aEffect.b, aBase.a);
+}
+
+//-----------------------------------------------------------------------
+
 void iLuxProp::SetupEffectData()
 {
 	/////////////////////
@@ -1292,7 +1312,8 @@ void iLuxProp::SetupEffectData()
 		iLight *pLight = mvLights[i];
 		cLuxProp_LightData lightData;
 
-		lightData.mOnColor = pLight->GetDiffuseColor();
+		lightData.mBaseOnColor = pLight->GetDiffuseColor();
+		lightData.mOnColor = TintLightColor(lightData.mBaseOnColor, mEffectBaseColor);
 		// Legacy radius or ray-traced intensity, whichever the light animates.
 		lightData.mfOnRadius = pLight->GetAnimatedValue();
 		lightData.mbFlickering = pLight->GetFlickerActive();
@@ -1359,6 +1380,29 @@ void iLuxProp::UpdateEffectBaseColorFading(float afTimeStep)
 // halos while keeping the light.
 void iLuxProp::ApplyEffectBaseColor()
 {
+	/////////////////////
+	// Lights: the prop's own lights (a lamp's .ent light) take the effect
+	// colour, as Lamp_lower_* turning red via Entity_FadeEffectBaseColor or an
+	// EffectColorMul instance tint expects. Lights that are off keep their off
+	// colour; a light fading on is retargeted to the tinted colour.
+	for(size_t i=0; i<mvLights.size() && i<mvEffectLightData.size(); ++i)
+	{
+		cLuxProp_LightData &lightData = mvEffectLightData[i];
+		lightData.mOnColor = TintLightColor(lightData.mBaseOnColor, mEffectBaseColor);
+
+		iLight *pLight = mvLights[i];
+		if(pLight==NULL || mbEffectsActive==false) continue;
+		if(pLight->IsFading())
+		{
+			const float fRemaining = mfEffectsOnTime * (1.0f - pLight->GetFadeProgress());
+			pLight->FadeTo(lightData.mOnColor, pLight->GetDestIntensity(), cMath::Max(fRemaining, 0.0001f));
+		}
+		else
+		{
+			pLight->SetDiffuseColor(lightData.mOnColor);
+		}
+	}
+
 	/////////////////////
 	// Mesh illumination (retail iLuxEntity::SetEffectBaseColor): script colours
 	// such as Prop_Button's ColorChangeOn/Off tint the illum texture.

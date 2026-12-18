@@ -312,6 +312,12 @@ namespace hpl {
 		void SetSourceRadius(float afX);
 		float GetSourceRadius() const { return Resolved().mfSourceRadius; }
 
+		// Emitter owner: the id of the mesh this light is the bulb of
+		// (cMeshEntity::GetEmitterOwnerId), 0 = none. Uploaded with the light so a
+		// path-tracer bounce ray that hits the owning mesh continues to the emitter.
+		void SetEmitterOwnerId(uint32_t alX) { mlEmitterOwnerId = alX; }
+		uint32_t GetEmitterOwnerId() const { return mlEmitterOwnerId; }
+
 		// A Redux light whose map gives no Radius derives its reach from the
 		// intensity and colour, and keeps deriving it as fades, flicker and
 		// scripts change them -- so a light a script turns up from zero reaches.
@@ -403,6 +409,7 @@ namespace hpl {
 		float mfBrightness;
 		float mfFalloffPow = 1.0f;
 		float mfRetailBrightness = 1.0f;
+		uint32_t mlEmitterOwnerId = 0;
 		bool mbIntensityFollowsRadius = false;
 		eLightGoboType mGoboType = eLightGoboType_Diffuse;
 		bool mbHasMask = false;

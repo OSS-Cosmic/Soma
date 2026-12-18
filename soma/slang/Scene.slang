@@ -286,8 +286,8 @@ public float lightLevelAt(float3 posW)
                 float3 toEmitter = lpos - posW;
                 float  dE        = length(toEmitter);
                 if (dE > 1e-6f)
-                    capFactor = tubeCapFactor(toEmitter / dE, gPointLights[slot].axis,
-                                              gPointLights[slot].sourceLength, gPointLights[slot].capEnds);
+                    capFactor = tubeCapFactor(toEmitter / dE, gPointLights[slot].shapeAxisX,
+                                              gPointLights[slot].tubeLength(), gPointLights[slot].capEndsFlag());
             }
             break;
         case kLightTypeSpot:

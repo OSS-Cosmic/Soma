@@ -1410,6 +1410,18 @@ namespace hpl {
 		}
 	}
 
+	uint32_t cMeshEntity::GetEmitterOwnerId()
+	{
+		// Main-thread allocation (entities are created and lit on the main thread).
+		static uint32_t sNextEmitterOwnerId = 0;
+		if(mlEmitterOwnerId == 0)
+		{
+			if(++sNextEmitterOwnerId == 0) ++sNextEmitterOwnerId; // never hand out 0
+			mlEmitterOwnerId = sNextEmitterOwnerId;
+		}
+		return mlEmitterOwnerId;
+	}
+
 	void cMeshEntity::SetIlluminationAmount(float afX)
 	{
 		if(mfIlluminationAmount == afX) return;

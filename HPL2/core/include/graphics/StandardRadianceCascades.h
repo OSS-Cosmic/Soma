@@ -37,13 +37,16 @@ struct StandardRadianceCascadeTargets {
   Image display;    // final a-trous output the resolve reads (same layout as history)
   // Indirect diffuse denoise (RcFilter.cs.slang rcIndirect*): RGBA16F x2,
   // layer 0 rgb + view depth, layer 1 world normal + history length.
-  Image indirectHistory[2]; // temporal result; [current] is next frame's history
+  Image indirectHistory[2]; // half resolution; temporal result; [current] is next frame's history
   Image indirectSpatial[2]; // a-trous ping-pong; [1] is the final image the resolve reads
   Image reservoir[2]; // RG32_UINT temporal light reservoir (RcTypes.h rcReservoirPack)
   uint32_t current = 0;
   std::shared_ptr<RcSoftwareTree> trees[2];
   RISharedPointer<RIBuffer> cache, directions, lights, dispatchArgs;
-  RISharedPointer<RIBuffer> rayCount; // rays handed out per base slot (rcPixelRays)
+  RISharedPointer<RIBuffer> rayCount; // rays handed out per base slot (rcPixelRayClaim)
+  RISharedPointer<RIBuffer> rayItems;  // one entry per claimed pixel ray (rcPixelRayTrace)
+  RISharedPointer<RIBuffer> pixelArgs; // rcPixelRayTrace indirect args + item count
+  RISharedPointer<RIBuffer> voxels;   // static-surface radiance cache (RC/RcVoxel.h)
   uint32_t allocatedCascades = 0;
   uint32_t allocatedBaseSlots = 0;
   // Probe-table statistics (active, failed inserts, light-list overflow, rays),
@@ -77,7 +80,7 @@ public:
     uint32_t rays = 8;        // per active base probe
     uint32_t baseSlots = kRcMaxBaseSlots; // cascade-0 hash slots, power of two
     float baseInterval = 0.08f;
-    float minEmitterRadius = 0.05f; // smallest light sphere (point lights have none)
+    float minEmitterRadius = 0.01f; // safety floor only: every light now uploads a real sourceRadius >= kLightMinSourceRadius (World.cpp EmitterSourceRadius), so RC visibility uses the same sphere the path tracer hits
     float screenThickness = 0.15f;  // assumed depth-buffer thickness, world units
   };
 
@@ -103,6 +106,7 @@ public:
     RITextureView *position = nullptr; // world position, w <= 0: no surface
     RITextureView *normal = nullptr;   // geometric view-space normal
     RITextureView *surface = nullptr;
+    RITextureView *shadingNormal = nullptr; // view-space shading normal, w = uv footprint
     RITextureView *velocity = nullptr;
     bool reset = false;
     uint32_t giQuality = 0;
@@ -146,8 +150,9 @@ private:
   bool m_loaded = false;
   ComputeProgram m_shadow, m_filter, m_spatial, m_shadowRQ;
   ComputeProgram m_indirectTemporal, m_indirectSpatial; // indirect diffuse denoise
+  ComputeProgram m_voxelAge; // RcVoxel.h upkeep; the cache is off without it
   ComputeProgram m_age, m_register, m_compact, m_lightGrid, m_deposit, m_depositRQ, m_merge, m_gather;
-  ComputeProgram m_pixelRays, m_pixelRaysRQ;
+  ComputeProgram m_pixelClaim, m_pixelTrace, m_pixelTraceRQ;
   ComputeProgram m_probe, m_probeRQ; // gameplay light sensor (RcProbe.cs)
 };
 

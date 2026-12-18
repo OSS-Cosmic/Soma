@@ -298,6 +298,16 @@ UTEST(LightElementInfo, CylinderLightIsDual) {
   ASSERT_FALSE(tube.mbRayTracedOnly);
 }
 
+UTEST(LightElementInfo, BoxEmitterLightIsDualAndNotRetailBox) {
+  // A box emitter is a point light with a SourceSize box: point-light schema,
+  // and a different shape from the retail BoxLight fill volume.
+  const cLightElementInfo box = GetLightElementInfo("BoxEmitterLight");
+  ASSERT_TRUE(box.mbValid);
+  ASSERT_EQ(eLightElementShape_BoxEmitter, box.mShape);
+  ASSERT_FALSE(box.mbRayTracedOnly);
+  ASSERT_EQ(eLightElementShape_Box, GetLightElementInfo("BoxLight").mShape);
+}
+
 UTEST(CylinderLight, CappedEndsFadeTowardAxis) {
   // Beside the tube (direction perpendicular to the axis): full light.
   ASSERT_TRUE(NearlyEqual(1.0f, CappedTubeFactor(0.0f)));

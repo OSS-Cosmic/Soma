@@ -164,6 +164,7 @@ public:
 	void Update();
 
 	void SetLightsActive(bool abX) { mbLightsActive = abX; }
+	const tLightVec& GetLights() const { return mvLights; }
 	void SetParticlesActive(bool abX) { mbParticleSystemsActive = abX; }
 	void SetBillboardsActive(bool abX) { mbBillboardsActive = abX; }
 

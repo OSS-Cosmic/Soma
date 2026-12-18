@@ -51,9 +51,21 @@ namespace hpl {
 		// direction to its emitter point (CappedTubeFactor).
 		float GetCapFactor(const cVector3f &avPos);
 
+		// Box emitter light: full size of an oriented box in the light's local
+		// axes, centred on its position. Every face emits (a light panel or a
+		// glowing block). Zero = no box. Scales with the entity like a tube's
+		// length. Exclusive with SourceLength: setting a box clears the tube.
+		void SetSourceBox(const cVector3f &avSize);
+		inline const cVector3f &GetSourceBox() const { return mvSourceBox; }
+		inline bool IsBox() const { return mvSourceBox.x > 0.0f && mvSourceBox.y > 0.0f && mvSourceBox.z > 0.0f; }
+		// World-space box: unit axes (columns of the light's world matrix) and
+		// half extents with the entity scale applied. False when not a box.
+		bool GetWorldSourceBox(cVector3f avAxes[3], cVector3f &avHalf);
+
 		// World-space point the light shines from as seen from avPos: its
-		// position, or for a tube the closest point on its segment. Mirrors
-		// PointLight.emitterPoint in ILight.slang.
+		// position, for a tube the closest point on its segment, for a box the
+		// closest point in the box. Mirrors PointLight.emitterPoint in
+		// ILight.slang.
 		cVector3f GetEmitterPoint(const cVector3f &avPos);
 
 	protected:
@@ -61,6 +73,7 @@ namespace hpl {
 
 		float mfSourceLength = 0.0f;
 		bool mbCapEnds = false;
+		cVector3f mvSourceBox = cVector3f(0.0f);
 	};
 
 	// The shape used to be split into an interface plus two classes; plenty of

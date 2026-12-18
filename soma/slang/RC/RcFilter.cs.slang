@@ -1,9 +1,14 @@
 #include "../HostDefinitions.h"
 #include "../BindlessAccess.h"
+#include "../Constants.h"
 import SceneTypes;
 import PerFrame.resource;
+import bindless;
+import MaterialRaster;    // loadDiffuseMaterial: specular gloss for the cascade choice
+import MaterialProjected; // materialIsProjected
+import Brdf;              // glossToGGXAlpha
 import RC.RcCommon;
-import RC.RcSample; // rcIndirect, for the indirect diffuse denoise below
+import RC.RcSample; // rcIndirectAndSpecular, for the indirect denoise below
 
 // Shadow denoiser for the 1-2 ray per pixel visibility (RcShadowCommon.h),
 // SVGF-style: temporal accumulation with a per-pixel history length, then
@@ -249,41 +254,90 @@ void rcSpatial(uint3 id : SV_DispatchThreadID)
 }
 
 // ---------------------------------------------------------------------------
-// Indirect diffuse denoise. rcIndirect interpolates the world-space probe
-// cache; probe-to-probe noise shows as blotches the size of a probe. Evaluate
-// it once per pixel, accumulate it temporally, then smooth it with depth- and
-// normal-aware a-trous passes (no luminance stop: the blotches ARE luminance
-// differences, and indirect light has no sharp edges of its own).
+// Indirect denoise. The probe cache is interpolated in world space;
+// probe-to-probe noise shows as blotches the size of a probe. Evaluate it at
+// half resolution (one G-buffer sample per 2x2 block), accumulate it
+// temporally, then smooth it with depth- and normal-aware a-trous passes (no
+// luminance stop: the blotches ARE luminance differences, and indirect light
+// has no sharp edges of its own). The resolve upsamples it bilaterally.
 //
-// Two-layer images: layer 0 rgb irradiance, a = view depth (0: no surface)
-//                   layer 1 world normal, a = history length in frames
+// Three-layer half-resolution images:
+//   layer 0 rgb diffuse irradiance, a = view depth (0: no surface)
+//   layer 1 world normal (geometric), a = history length in frames
+//   layer 2 rgb specular radiance along the reflection vector (rcSpecular)
 [vk::binding(69, 2)] Texture2DArray<float4> gRcIndirectPrev;
 [vk::binding(70, 2)] RWTexture2DArray<float4> gRcIndirectHistory;
 [vk::binding(71, 2)] Texture2DArray<float4> gRcIndirectIn;
 [vk::binding(72, 2)] RWTexture2DArray<float4> gRcIndirectOut;
+// Packed surface (object, material, uv) and the shading normal (view space,
+// w = uv footprint) the resolve lights with: the reflection vector and the
+// gloss that picks the specular cascade.
+[vk::binding(59, 2)] Texture2D<uint4> gRcSurface;
+[vk::binding(74, 2)] Texture2D<float4> gRcShadingNormal;
+
+uint2 rcHalfSize(uint2 full) { return (full + 1u) / 2u; }
+
+// Follow a real change (a lamp switched): keep the history within a factor of
+// this frame's value, in luminance, keeping its colour.
+float3 rcIndirectFollow(float3 history, float3 raw)
+{
+    float lumH = rcShadowLuminance(history.r, history.g, history.b);
+    float lumR = rcShadowLuminance(raw.r, raw.g, raw.b);
+    float bounded = clamp(lumH, lumR / kRcIndirectFollow - 0.002f, lumR * kRcIndirectFollow + 0.002f);
+    return lumH > 1e-5f ? history * (bounded / lumH) : float3(bounded);
+}
+
+// GGX alpha of the surface's specular map, only to choose the cascade
+// (rcSpecularCascade). Surfaces without a gloss map (or projected, or given
+// one by a decal) count as rough.
+float rcSurfaceAlpha(uint2 pixel, float footprint)
+{
+    uint4 packed = gRcSurface.Load(int3(pixel, 0));
+    DiffuseMaterial m = loadDiffuseMaterial(packed.y);
+    if (m.tex[3] == kInvalidTextureIndex || (m.materialConfig & kMaterialFlagEnableSpecular) == 0u ||
+        materialIsProjected(m))
+        return 1.0f;
+    float d = isfinite(footprint) ? max(footprint, 0.0f) : 0.0f;
+    float gloss = sampleBindless2DGrad(m.tex[3], asfloat(packed.zw), float2(d, 0), float2(0, d)).y;
+    return clamp(glossToGGXAlpha(gloss), kMinRough, 1.0f);
+}
 
 [shader("compute")]
 [numthreads(kRcGroupSize,kRcGroupSize,1)]
 void rcIndirectTemporal(uint3 id : SV_DispatchThreadID)
 {
-    uint2 size = uint2(gRc.screenWidth, gRc.screenHeight);
+    uint2 full = uint2(gRc.screenWidth, gRc.screenHeight);
+    uint2 size = rcHalfSize(full);
     if (any(id.xy >= size)) return;
-    RcSurface s = rcLoadSurface(id.xy, gPerFrame.invViewRotationMat);
+    // The block's first pixel with a surface represents it.
+    uint2 pixel = min(id.xy * 2u, full - 1u);
+    RcSurface s = rcLoadSurface(pixel, gPerFrame.invViewRotationMat);
+    for (uint k = 1u; k < 4u && !s.valid; ++k)
+    {
+        pixel = min(id.xy * 2u + uint2(k & 1u, k >> 1u), full - 1u);
+        s = rcLoadSurface(pixel, gPerFrame.invViewRotationMat);
+    }
     if (!s.valid)
     {
         gRcIndirectHistory[uint3(id.xy, 0)] = float4(0);
         gRcIndirectHistory[uint3(id.xy, 1)] = float4(0, 1, 0, 0);
+        gRcIndirectHistory[uint3(id.xy, 2)] = float4(0);
         return;
     }
-    float3 raw = rcIndirect(s.position, s.normal);
+    float4 shading = gRcShadingNormal.Load(int3(pixel, 0));
+    float3 N = rcSafeNormalize(mul((float3x3)gPerFrame.invViewRotationMat, shading.xyz), s.normal);
+    float3 V = rcSafeNormalize(gPerFrame.posW - s.position, N);
+    float3 raw, rawSpec;
+    rcIndirectAndSpecular(s.position, s.normal, reflect(-V, N), rcSurfaceAlpha(pixel, shading.w), raw, rawSpec);
     raw = select(isfinite(raw), max(raw, 0.0f), float3(0));
+    rawSpec = select(isfinite(rawSpec), max(rawSpec, 0.0f), float3(0));
     float depth = rcViewDepth(s.position);
 
-    float3 history = float3(0);
+    float3 history = float3(0), historySpec = float3(0);
     float length = 0, weight = 0;
     if (gRc.historyWeight > 0)
     {
-        float2 uv = (float2(id.xy) + 0.5f) / float2(size) - gRcMotion.Load(int3(id.xy, 0))
+        float2 uv = (float2(pixel) + 0.5f) / float2(full) - gRcMotion.Load(int3(pixel, 0))
                   + float2(gPerFrame.jitterX - gPerFrame.prevJitterX, gPerFrame.jitterY - gPerFrame.prevJitterY);
         float2 at = uv * float2(size) - 0.5f;
         int2 base = int2(floor(at));
@@ -301,34 +355,30 @@ void rcIndirectTemporal(uint3 id : SV_DispatchThreadID)
             float w = b.x * b.y * rcHistoryConfidence(old.a - expected, expected, dot(meta.xyz, s.normal), 0.0f);
             if (!(w > 0)) continue;
             history += w * old.rgb;
+            historySpec += w * gRcIndirectPrev.Load(int4(q, 2, 0)).rgb;
             length += w * meta.a;
             weight += w;
         }
     }
 
-    float3 result = raw;
+    float3 result = raw, resultSpec = rawSpec;
     float len = 1;
     if (weight > 0.05f)
     {
-        history /= weight;
-        // Follow a real change (a lamp switched): keep the history within a
-        // factor of this frame's value, in luminance, keeping its colour.
-        float lumH = rcShadowLuminance(history.r, history.g, history.b);
-        float lumR = rcShadowLuminance(raw.r, raw.g, raw.b);
-        float bounded = clamp(lumH, lumR / kRcIndirectFollow - 0.002f, lumR * kRcIndirectFollow + 0.002f);
-        history = lumH > 1e-5f ? history * (bounded / lumH) : float3(bounded);
         len = min(length / weight + 1.0f, kRcIndirectHistoryMax);
-        result = lerp(history, raw, 1.0f / len);
+        result = lerp(rcIndirectFollow(history / weight, raw), raw, 1.0f / len);
+        resultSpec = lerp(rcIndirectFollow(historySpec / weight, rawSpec), rawSpec, 1.0f / len);
     }
     gRcIndirectHistory[uint3(id.xy, 0)] = float4(result, min(depth, 65504.0f));
     gRcIndirectHistory[uint3(id.xy, 1)] = float4(s.normal, len);
+    gRcIndirectHistory[uint3(id.xy, 2)] = float4(min(resultSpec, 65504.0f), 0);
 }
 
 [shader("compute")]
 [numthreads(kRcGroupSize,kRcGroupSize,1)]
 void rcIndirectSpatial(uint3 id : SV_DispatchThreadID)
 {
-    uint2 size = uint2(gRc.screenWidth, gRc.screenHeight);
+    uint2 size = rcHalfSize(uint2(gRc.screenWidth, gRc.screenHeight));
     if (any(id.xy >= size)) return;
     float4 center = gRcIndirectIn.Load(int4(id.xy, 0, 0));
     float4 meta = gRcIndirectIn.Load(int4(id.xy, 1, 0));
@@ -336,14 +386,16 @@ void rcIndirectSpatial(uint3 id : SV_DispatchThreadID)
     if (center.a <= 0)
     {
         gRcIndirectOut[uint3(id.xy, 0)] = center;
+        gRcIndirectOut[uint3(id.xy, 2)] = float4(0);
         return;
     }
     float2 fsize = float2(size);
     float3 p = rcViewPosition(int2(id.xy), center.a, fsize);
     float3 n = mul((float3x3)gPerFrame.viewMat, meta.xyz);
     int step = int(max(gPushConstants.step, 1u));
-    float tolerance = 0.005f + center.a * 0.002f;
-    float3 sum = float3(0);
+    // Half-resolution taps sit twice as far apart in view space.
+    float tolerance = 0.01f + center.a * 0.004f;
+    float3 sum = float3(0), sumSpec = float3(0);
     float total = 0;
     for (int y = -1; y <= 1; ++y)
     for (int x = -1; x <= 1; ++x)
@@ -361,7 +413,9 @@ void rcIndirectSpatial(uint3 id : SV_DispatchThreadID)
         }
         if (!(w > 0)) continue;
         sum += w * v.rgb;
+        sumSpec += w * gRcIndirectIn.Load(int4(q, 2, 0)).rgb;
         total += w;
     }
     gRcIndirectOut[uint3(id.xy, 0)] = float4(total > 0 ? sum / total : center.rgb, center.a);
+    gRcIndirectOut[uint3(id.xy, 2)] = float4(total > 0 ? sumSpec / total : gRcIndirectIn.Load(int4(id.xy, 2, 0)).rgb, 0);
 }

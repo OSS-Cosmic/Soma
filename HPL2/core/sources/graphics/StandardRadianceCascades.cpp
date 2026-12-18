@@ -181,7 +181,7 @@ static bool UpdateRcTree(cGraphics *graphics, const cStandardRadianceCascades::I
   return true;
 }
 
-static_assert(sizeof(RcConstants) == 80, "RcConstants layout changed");
+static_assert(sizeof(RcConstants) == 96, "RcConstants layout changed");
 
 namespace {
 
@@ -193,6 +193,8 @@ void DeferProgram(cGraphics *graphics, std::shared_ptr<RIProgram> &program) {
 }
 
 uint32_t GroupCount(uint32_t n) { return (n + kRcGroupSize - 1u) / kRcGroupSize; }
+// Indirect images are half resolution (RcFilter.cs.slang rcHalfSize).
+uint32_t HalfSize(uint32_t n) { return (n + 1u) / 2u; }
 
 } // namespace
 
@@ -262,7 +264,7 @@ bool cStandardRadianceCascades::LoadProgram(ComputeProgram &out, const char *sha
 
 bool cStandardRadianceCascades::WantsTlas() const {
   // cGraphics::rcSoftwareRays starts from HPL_RC_TRACER; the debug window flips it.
-  return m_shadowRQ.program && m_depositRQ.program && m_pixelRaysRQ.program &&
+  return m_shadowRQ.program && m_depositRQ.program && m_pixelTraceRQ.program &&
          !(mpGraphics && mpGraphics->rcSoftwareRays);
 }
 
@@ -323,18 +325,21 @@ bool cStandardRadianceCascades::LoadData() {
     LoadProgram(m_shadowRQ, "RcShadowRQ.cs", "rcShadow");
   if (m_loaded) {
     LoadProgram(m_age, "RcPrepare.cs", "rcAge");
+    LoadProgram(m_voxelAge, "RcPrepare.cs", "rcVoxelAge");
     LoadProgram(m_register, "RcPrepare.cs", "rcRegisterProbes");
     LoadProgram(m_compact, "RcPrepare.cs", "rcCompact");
     LoadProgram(m_lightGrid, "RcPrepare.cs", "rcLightGrid");
     LoadProgram(m_deposit, "RcSplit.cs", "rcDepositRays");
-    LoadProgram(m_pixelRays, "RcSplit.cs", "rcPixelRays");
+    LoadProgram(m_pixelClaim, "RcSplit.cs", "rcPixelRayClaim");
+    LoadProgram(m_pixelTrace, "RcSplit.cs", "rcPixelRayTrace");
     LoadProgram(m_probe, "RcProbe.cs", "rcProbe");
     LoadProgram(m_merge, "RcResolve.cs", "rcMergeProbes");
     LoadProgram(m_gather, "RcGather.cs", "rcGather");
-    if (m_shadowRQ.program)
+    if (m_shadowRQ.program) {
       LoadProgram(m_depositRQ, "RcSplitRQ.cs", "rcDepositRays");
-      LoadProgram(m_pixelRaysRQ, "RcSplitRQ.cs", "rcPixelRays");
+      LoadProgram(m_pixelTraceRQ, "RcSplitRQ.cs", "rcPixelRayTrace");
       LoadProgram(m_probeRQ, "RcProbeRQ.cs", "rcProbe");
+    }
   } else {
     DestroyData();
   }
@@ -343,9 +348,9 @@ bool cStandardRadianceCascades::LoadData() {
 
 void cStandardRadianceCascades::DestroyData() {
   for (ComputeProgram *p : {&m_gather, &m_shadow, &m_filter, &m_spatial, &m_indirectTemporal,
-                            &m_indirectSpatial, &m_shadowRQ, &m_age, &m_register,
+                            &m_indirectSpatial, &m_shadowRQ, &m_voxelAge, &m_age, &m_register,
                             &m_compact, &m_lightGrid, &m_deposit, &m_depositRQ, &m_merge,
-                            &m_pixelRays, &m_pixelRaysRQ, &m_probe, &m_probeRQ})
+                            &m_pixelClaim, &m_pixelTrace, &m_pixelTraceRQ, &m_probe, &m_probeRQ})
     DeferProgram(mpGraphics, p->program);
   m_loaded = false;
 }
@@ -422,10 +427,11 @@ bool cStandardRadianceCascades::EnsureTargets(StandardRadianceCascadeTargets &ta
       !CreateImage(targets.display, RI_FORMAT_RGBA16_SFLOAT, width, height, 4, "RC.display") ||
       !CreateImage(targets.reservoir[0], RI_FORMAT_RG32_UINT, width, height, 1, "RC.reservoir0") ||
       !CreateImage(targets.reservoir[1], RI_FORMAT_RG32_UINT, width, height, 1, "RC.reservoir1") ||
-      !CreateImage(targets.indirectHistory[0], RI_FORMAT_RGBA16_SFLOAT, width, height, 2, "RC.indirectHistory0") ||
-      !CreateImage(targets.indirectHistory[1], RI_FORMAT_RGBA16_SFLOAT, width, height, 2, "RC.indirectHistory1") ||
-      !CreateImage(targets.indirectSpatial[0], RI_FORMAT_RGBA16_SFLOAT, width, height, 2, "RC.indirectSpatial0") ||
-      !CreateImage(targets.indirectSpatial[1], RI_FORMAT_RGBA16_SFLOAT, width, height, 2, "RC.indirectSpatial1")) {
+      // Indirect diffuse + specular: half resolution, three layers (RcFilter.cs.slang).
+      !CreateImage(targets.indirectHistory[0], RI_FORMAT_RGBA16_SFLOAT, HalfSize(width), HalfSize(height), 3, "RC.indirectHistory0") ||
+      !CreateImage(targets.indirectHistory[1], RI_FORMAT_RGBA16_SFLOAT, HalfSize(width), HalfSize(height), 3, "RC.indirectHistory1") ||
+      !CreateImage(targets.indirectSpatial[0], RI_FORMAT_RGBA16_SFLOAT, HalfSize(width), HalfSize(height), 3, "RC.indirectSpatial0") ||
+      !CreateImage(targets.indirectSpatial[1], RI_FORMAT_RGBA16_SFLOAT, HalfSize(width), HalfSize(height), 3, "RC.indirectSpatial1")) {
     ReleaseTargets(targets);
     return false;
   }
@@ -541,6 +547,11 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     return (v && v[0] == '0' && v[1] == '\0') ? 0u : 1u;
   }();
   constants.emissionEnabled = emission;
+  // HPL_RC_VOXEL=0: bounce hits always shade, no static-surface cache (A/B).
+  static const bool kVoxelAllowed = [] {
+    const char *v = std::getenv("HPL_RC_VOXEL");
+    return !(v && v[0] == '0');
+  }();
   const bool reuse = !inputs.reset && targets.constantsSnapshot.screenWidth == width &&
                      targets.constantsSnapshot.screenHeight == height &&
                      targets.constantsSnapshot.geometry.z == constants.geometry.z &&
@@ -553,21 +564,24 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
                      targets.constantsSnapshot.minEmitterRadius == constants.minEmitterRadius &&
                      targets.recordedFrame + 1 == mpGraphics->frameIndex;
   auto &deposit = tlas ? m_depositRQ : m_deposit;
-  auto &pixelRays = tlas ? m_pixelRaysRQ : m_pixelRays;
+  auto &pixelTrace = tlas ? m_pixelTraceRQ : m_pixelTrace;
   bool split = wantSplit && constants.geometry.z && m_age.program && m_register.program &&
-               m_compact.program && m_lightGrid.program && deposit.program && pixelRays.program &&
+               m_compact.program && m_lightGrid.program && deposit.program && m_pixelClaim.program && pixelTrace.program &&
                m_merge.program && m_gather.program;
   const uint32_t cacheBytes = 4u * rcCacheWords(constants.slots, constants.baseSlots);
   const uint32_t directionBytes =
       32u * rcDirectionStart(constants.cascadeCount, constants.baseSlots);
   const uint32_t lightBytes = 4u * kRcLightCells * (kRcLightCapacity + 1u);
   const bool useIndirect = !RIIsTargetSelected(RI_DEVICE_API_D3D12);
+  // One 8-byte item per claimed pixel ray; a base probe claims at most kRcMaxRays.
+  const uint32_t rayItemBytes = 8u * constants.baseSlots * kRcMaxRays;
   if (split) {
     if (targets.allocatedCascades != constants.cascadeCount ||
         targets.allocatedBaseSlots != constants.baseSlots) {
       targets.cache = {};
       targets.directions = {};
       targets.rayCount = {};
+      targets.rayItems = {};
       targets.allocatedCascades = constants.cascadeCount;
       targets.allocatedBaseSlots = constants.baseSlots;
       targets.cacheValid = false;
@@ -588,7 +602,16 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     split = ensure(targets.cache, cacheBytes, RI_BUFFER_USAGE_TRANSFER_SRC) && ensure(targets.directions, directionBytes) &&
             ensure(targets.lights, lightBytes) &&
             ensure(targets.rayCount, 4u * constants.baseSlots) &&
+            ensure(targets.rayItems, rayItemBytes) &&
+            ensure(targets.pixelArgs, 16, useIndirect ? RI_BUFFER_USAGE_INDIRECT : 0) &&
             ensure(targets.dispatchArgs, 16, useIndirect ? RI_BUFFER_USAGE_INDIRECT : 0);
+    // Always bound (the split shaders reflect it); used only when enabled.
+    // A fresh buffer holds garbage: run the reset path (geometry.w = 0) once.
+    const bool newVoxels = targets.voxels.isEmpty();
+    split = split && ensure(targets.voxels, 4u * kRcVoxelEntries * kRcVoxelWords);
+    constants.voxelCache = split && kVoxelAllowed && m_voxelAge.program ? 1u : 0u;
+    if (newVoxels)
+      targets.cacheValid = false;
   }
   constants.indirectEnabled = split ? 1u : 0u;
   constants.geometry.w = split && reuse && targets.cacheValid ? 1u : 0u;
@@ -652,6 +675,9 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     storage("gRcLights", targets.lights, lightBytes, 4);
     storage("gRcDispatch", targets.dispatchArgs, 16, 4);
     storage("gRcRayCount", targets.rayCount, 4u * constants.baseSlots, 4);
+    storage("gRcRayItems", targets.rayItems, rayItemBytes, 8);
+    storage("gRcPixelArgs", targets.pixelArgs, 16, 4);
+    storage("gRcVoxels", targets.voxels, 4u * kRcVoxelEntries * kRcVoxelWords, 4);
     if (!appendGeometry(b))
       return false;
     AppendWorldLightBindings(b, inputs.world);
@@ -660,6 +686,8 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
       RIGpuScope scope(&mpGraphics->profiler, cmd, "RC.Prepare");
       const uint32_t groups = rcProbeCount(constants.slots, 128);
       Dispatch(cmd, frameIndex, m_age, b, nullptr, 0, groups, 1);
+      if (constants.voxelCache)
+        Dispatch(cmd, frameIndex, m_voxelAge, b, nullptr, 0, kRcVoxelEntries / 128u, 1);
       uavBarrier(RI_STAGE_COMPUTE);
       uint32_t requests =
           rcProbeCount(width, constants.pixelStride) * rcProbeCount(height, constants.pixelStride);
@@ -680,11 +708,22 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     }
     {
       // Visible probes: rays from the pixels that see them (chandra compute_rays).
+      // Claim hands the rays out per pixel into a dense list; trace runs one
+      // thread per ray, so idle pixels don't hold lanes beside the tracing ones.
       RIGpuScope scope(&mpGraphics->profiler, cmd, "RC.PixelRays");
       const uint32_t pixelGroups = rcProbeCount(
           rcProbeCount(width, constants.pixelStride) * rcProbeCount(height, constants.pixelStride), 128);
-      Dispatch(cmd, frameIndex, pixelRays, b, nullptr, 0, std::min(pixelGroups, kRcRequestGroupsX),
+      Dispatch(cmd, frameIndex, m_pixelClaim, b, nullptr, 0, std::min(pixelGroups, kRcRequestGroupsX),
                rcProbeCount(pixelGroups, kRcRequestGroupsX));
+      uavBarrier(RI_STAGE_COMPUTE);
+      RIBuffer *pixelArgs = useIndirect ? targets.pixelArgs.Get() : nullptr;
+      if (pixelArgs)
+        cmd->vk_d3d12_bufferBarrier(RIBufferBarrier(pixelArgs, RI_RESOURCE_STATE_STORAGE_WRITE,
+                                                    RI_RESOURCE_STATE_INDIRECT_ARGUMENT,
+                                                    RI_STAGE_COMPUTE, RI_STAGE_DRAW_INDIRECT));
+      // Without indirect dispatch: the worst case, the tail exits on the item count.
+      Dispatch(cmd, frameIndex, pixelTrace, b, nullptr, 0,
+               rcProbeCount(constants.baseSlots * kRcMaxRays, 128), 1, pixelArgs);
     }
     {
       // Secondary probes: rays from last frame's hit records.
@@ -819,9 +858,9 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
       }
     }
   }
-  // Indirect diffuse: evaluate the probe cache once per pixel, accumulate it
-  // temporally, then smooth probe-sized blotches with depth/normal-aware
-  // a-trous passes. The resolve reads indirectSpatial[1]. The cache bindings
+  // Indirect diffuse and specular: evaluate the probe cache once per 2x2
+  // block, accumulate it temporally, then smooth probe-sized blotches with
+  // depth/normal-aware a-trous passes; the resolve upsamples it. The resolve reads indirectSpatial[1]. The cache bindings
   // are sized from constantsSnapshot, so it is updated first.
   targets.constantsSnapshot = constants;
   {
@@ -831,12 +870,18 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     if (!AppendSampleBindings(mpGraphics, &targets, ib))
       return false;
     ib.emplace_back("gRcMotion", RIDescriptor::sampledImage(dev, inputs.velocity));
+    ib.emplace_back("gRcSurface", RIDescriptor::sampledImage(dev, inputs.surface));
+    // Without a shading normal the geometric one gives the reflection vector.
+    ib.emplace_back("gRcShadingNormal",
+                    RIDescriptor::sampledImage(dev, inputs.shadingNormal ? inputs.shadingNormal
+                                                                         : inputs.normal));
     ib.emplace_back("gRcIndirectPrev",
                     RIDescriptor::sampledImage(dev, targets.indirectHistory[prevIndex].sampled.Get(),
                                                RI_RESOURCE_STATE_UNORDERED_ACCESS));
     ib.emplace_back("gRcIndirectHistory",
                     RIDescriptor::storageImage(dev, targets.indirectHistory[cur].storage.Get()));
-    Dispatch(cmd, frameIndex, m_indirectTemporal, ib, nullptr, 0, GroupCount(width), GroupCount(height));
+    const uint32_t halfGroupsX = GroupCount(HalfSize(width)), halfGroupsY = GroupCount(HalfSize(height));
+    Dispatch(cmd, frameIndex, m_indirectTemporal, ib, nullptr, 0, halfGroupsX, halfGroupsY);
     uavBarrier(RI_STAGE_COMPUTE);
     // history[cur] -> spatial[0] -> spatial[1] -> spatial[0] -> spatial[1]
     const StandardRadianceCascadeTargets::Image *source = &targets.indirectHistory[cur];
@@ -847,8 +892,8 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
                                                                   RI_RESOURCE_STATE_UNORDERED_ACCESS));
       sb.emplace_back("gRcIndirectOut", RIDescriptor::storageImage(dev, dest->storage.Get()));
       const uint32_t step = 1u << pass;
-      Dispatch(cmd, frameIndex, m_indirectSpatial, sb, &step, sizeof(step), GroupCount(width),
-               GroupCount(height));
+      Dispatch(cmd, frameIndex, m_indirectSpatial, sb, &step, sizeof(step), halfGroupsX,
+               halfGroupsY);
       uavBarrier(RI_STAGE_COMPUTE);
       source = dest;
     }

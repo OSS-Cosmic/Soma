@@ -56,6 +56,8 @@ The native Windows equivalents are:
 
 Game assets skip the retail `Soma.bin.*` / `ModLauncher.bin.*` binaries, `lib64/`, the GOG `goggame-*` metadata, and files ending in `.rar`, `.pdf`, `.dll`, or `.exe`; nothing is written into the game installation. Files the Redux step placed are listed in `<Config>/.redux_overlay_manifest`, and files no longer placed (deleted assets, or delta files after switching to `merge`) are removed on the next run.
 
+To regenerate an overlay from edited game files, run `python3 scripts/mapdelta.py diff <retail game> build-premake/soma/Release --out deltas --prune`. It writes the `.map_delta` / `.ent_delta` patches and copies files the retail game lacks (such as new `.ent` prefabs) beside them, so they deploy with the overlay. It skips files listed in the build's `.redux_overlay_manifest`, and records everything in `deltas/generation-report.json`. Pass `--no-new-files` to only report new files.
+
 ## 3. Linux build (containerized or native)
 
 The canonical Linux command is [`build-linux-docker.sh`](build-linux-docker.sh). It builds the [`Dockerfile`](Dockerfile) image, then runs the complete build inside the container:

@@ -450,6 +450,18 @@ bool iEntityWrapperLight::HasAnyReduxOverride()
 		   mmapReduxStr.empty()==false || mmapReduxCol.empty()==false;
 }
 
+bool iEntityWrapperLight::UsesDirectPhotometry()
+{
+	// SourceRadius is the emitter size, not photometry (EngineFileLoading):
+	// it never puts a light in Direct mode.
+	const int vKeys[] = { eLightFloat_Intensity, eLightFloat_Radius,
+						  eLightFloat_FlickerOffIntensity };
+	for(int lKey : vKeys)
+		if(mmapReduxFloat.find(lKey)!=mmapReduxFloat.end())
+			return true;
+	return false;
+}
+
 //------------------------------------------------------------------------------
 
 // What the ray-traced backend uses when nothing is authored: the retail values,
@@ -473,8 +485,12 @@ hpl::cRayTracedLightParameters iEntityWrapperLight::ResolvedPhotometry()
 	std::map<int,float>::iterator itFlickerOff = mmapReduxFloat.find(eLightFloat_FlickerOffIntensity);
 	const std::map<int,float>::iterator itEnd = mmapReduxFloat.end();
 
-	if(itIntensity==itEnd && itRadius==itEnd && itSource==itEnd && itFlickerOff==itEnd)
-		return PromotedLegacy();
+	if(UsesDirectPhotometry()==false)
+	{
+		hpl::cRayTracedLightParameters promoted = PromotedLegacy();
+		if(itSource!=itEnd) promoted.mfSourceRadius = std::max(itSource->second, 0.0f);
+		return promoted;
+	}
 
 	const cColor col = GetEffectiveDiffuseColor();
 	hpl::cRayTracedLightInput input;
@@ -515,6 +531,19 @@ float iEntityWrapperLight::GetEffectiveSourceRadius()
 {
 	if(IsRayTracedOnly()) return mfSourceRadius;
 	return ResolvedPhotometry().mfSourceRadius;
+}
+
+float iEntityWrapperLight::GetEmitterRadius()
+{
+	// Mirrors EmitterSourceRadius (World.cpp) with kLightMinSourceRadius 0.01,
+	// kPointLightDefaultSourceRadiusFrac 0.05, kLightMaxDefaultSourceRadius 0.25.
+	// A box emitter's size is its SourceSize: report its half diagonal.
+	iLight* pLight = mpEngineEntity ? static_cast<iLight*>(mpEngineEntity->GetEntity()) : NULL;
+	if(pLight && pLight->GetLightType()==eLightType_Point && static_cast<cLightPoint*>(pLight)->IsBox())
+		return (static_cast<cLightPoint*>(pLight)->GetSourceBox()*0.5f).Length();
+	const float fAuthored = GetEffectiveSourceRadius();
+	if(fAuthored > 0.0f) return std::max(fAuthored, 0.01f);
+	return std::clamp(0.05f * GetEffectiveReach(), 0.01f, 0.25f);
 }
 
 float iEntityWrapperLight::GetEffectiveFlickerOffValue()

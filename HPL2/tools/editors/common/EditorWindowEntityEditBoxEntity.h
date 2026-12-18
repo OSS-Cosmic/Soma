@@ -60,6 +60,8 @@ protected:
 
 	cEntityWrapperEntity* mpEntity;
 	cEditorInputFile* mpInpFile;
+	// IllumLightMul instance var: how much the mesh glow lights the scene.
+	cEditorInputNumber* mpInpIllumLightMul;
 	cWidgetButton* mpBOpenModelEditor;
 	cWidgetButton* mpBEditContents;
 };

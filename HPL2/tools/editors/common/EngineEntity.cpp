@@ -394,6 +394,19 @@ bool cEngineEntityLoadedMeshAggregate::Create(const tString& asName)
 
 	for(int i=0;i<(int)mvLights.size();++i)
 		mpEntity->AddChild(mvLights[i]);
+
+	// Same lamp pairing as the game (LuxProp): the mesh's glow is the camera's
+	// view of the light (IllumLightMul default 0, see
+	// cEntityWrapperEntity::GetDefaultIllumLightMul), and bounce rays hitting
+	// it reach the light's emitter.
+	cMeshEntity* pMeshEntity = mpEntity->GetEntityType()=="MeshEntity" ? static_cast<cMeshEntity*>(mpEntity) : NULL;
+	if(pMeshEntity && mvLights.empty()==false)
+	{
+		pMeshEntity->SetGiEmissionMul(0.0f);
+		const uint32_t lOwnerId = pMeshEntity->GetEmitterOwnerId();
+		for(int i=0;i<(int)mvLights.size();++i)
+			mvLights[i]->SetEmitterOwnerId(lOwnerId);
+	}
 	for(int i=0;i<(int)mvBillboards.size();++i)
 		mpEntity->AddChild(mvBillboards[i]);
 	for(int i=0;i<(int)mvParticleSystems.size();++i)

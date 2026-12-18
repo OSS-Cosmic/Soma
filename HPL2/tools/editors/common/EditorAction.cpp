@@ -191,6 +191,8 @@ cEditorActionUserDefinedObjectSetVariable::cEditorActionUserDefinedObjectSetVari
 	cEditorVarInstance* pVar = pEnt->GetVar(msVarName);
 	if(pVar)
 		msOldValue = pVar->GetValue();
+	else if(pEnt->GetClass())
+		pEnt->GetClass()->GetVarValue(msVarName, msOldValue); // undeclared (extra) var
 }
 
 //---------------------------------------------------------------------

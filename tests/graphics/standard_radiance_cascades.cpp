@@ -229,6 +229,23 @@ UTEST(StandardRadianceCascades, SpecularCascadeFollowsRoughness) {
   EXPECT_EQ(rcSpecularCascade(0.0f, 1u), 0u);
 }
 
+UTEST(StandardRadianceCascades, VoxelCacheFreshness) {
+  // Too few samples: always reshade, however recent.
+  EXPECT_FALSE(rcVoxelFresh(kRcVoxelMinCount - 1u, 0u, 0u));
+  EXPECT_TRUE(rcVoxelFresh(kRcVoxelMinCount, 0u, 0u));
+  // Every entry refreshes within [kRcVoxelRefresh, 2 * kRcVoxelRefresh) frames,
+  // staggered by entry so a filled region does not reshade all at once.
+  for (uint entry = 0; entry < 16u; ++entry) {
+    EXPECT_TRUE(rcVoxelFresh(kRcVoxelMaxCount, kRcVoxelRefresh - 1u, entry));
+    EXPECT_FALSE(rcVoxelFresh(kRcVoxelMaxCount, 2u * kRcVoxelRefresh, entry));
+  }
+  EXPECT_NE(rcVoxelFresh(kRcVoxelMaxCount, kRcVoxelRefresh, 0u),
+            rcVoxelFresh(kRcVoxelMaxCount, kRcVoxelRefresh, kRcVoxelRefresh - 1u));
+  // Entry index arithmetic masks with kRcVoxelEntries - 1.
+  EXPECT_EQ(kRcVoxelEntries & (kRcVoxelEntries - 1u), 0u);
+  EXPECT_EQ(kRcVoxelRefresh & (kRcVoxelRefresh - 1u), 0u);
+}
+
 UTEST(StandardRadianceCascades, DiskSamplesStayOnTheEmitter) {
   double sx = 0.0, sy = 0.0, inner = 0.0;
   const int n = 64;

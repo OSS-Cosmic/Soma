@@ -31,8 +31,47 @@ static const uint kStandardLightTypeArea = 2u;
 import RC.RcCommon;
 import RC.RcSample;
 [vk::binding(58,2)] Texture2DArray<float4> gRcVisibility;
-// Denoised indirect diffuse (RcFilter.cs.slang rcIndirect*), layer 0 rgb.
+// Denoised half-resolution indirect (RcFilter.cs.slang rcIndirect*): layer 0
+// rgb diffuse irradiance, a = view depth; layer 1 world normal; layer 2 rgb
+// specular radiance along the reflection vector.
 [vk::binding(73,2)] Texture2DArray<float4> gRcIndirect;
+
+// Depth- and normal-aware upsample of gRcIndirect to `pixel`: the bilinear
+// taps that lie on this surface. Returns diffuse (rgb) and specular.
+float3 standardRcIndirect(uint2 pixel, float depth, float3 normal, out float3 specular)
+{
+    uint w, h, layers;
+    gRcIndirect.GetDimensions(w, h, layers);
+    float2 at = (float2(pixel) + 0.5f) * 0.5f - 0.5f;
+    int2 base = int2(floor(at));
+    float2 f = at - float2(base);
+    float tolerance = depth * 0.02f + 0.02f;
+    float3 sum = float3(0), sumSpec = float3(0);
+    float total = 0;
+    // Fallback when no tap passes the edge test: the tap nearest in depth.
+    float3 nearest = float3(0), nearestSpec = float3(0);
+    float nearestError = 1e30f;
+    [unroll]
+    for (uint i = 0; i < 4; ++i)
+    {
+        int2 c = int2(i & 1u, i >> 1u);
+        int2 q = clamp(base + c, int2(0), int2(int(w) - 1, int(h) - 1));
+        float4 v = gRcIndirect.Load(int4(q, 0, 0));
+        if (v.a <= 0) continue;
+        float3 spec = gRcIndirect.Load(int4(q, 2, 0)).rgb;
+        float error = abs(v.a - depth);
+        if (error < nearestError) { nearestError = error; nearest = v.rgb; nearestSpec = spec; }
+        float2 b = lerp(1 - f, f, float2(c));
+        float wt = max(b.x * b.y, 1e-3f) * rcEdgeWeight(error, tolerance)
+                 * rcEdgeWeight(1 - dot(gRcIndirect.Load(int4(q, 1, 0)).xyz, normal), 0.5f);
+        if (!(wt > 0)) continue;
+        sum += wt * v.rgb;
+        sumSpec += wt * spec;
+        total += wt;
+    }
+    specular = total > 1e-5f ? sumSpec / total : nearestSpec;
+    return total > 1e-5f ? sum / total : nearest;
+}
 #endif
 [vk::binding(12,2)] Texture2D<float> standardAmbientOcclusionInput;
 // Type="Decal" mesh accumulators: multiply (cleared white), add (cleared black).
@@ -298,7 +337,12 @@ float4 standardLightPixel(V v)
 
 #if defined(STANDARD_RC)
     // Screen-space AO supplies contact occlusion below the cascade cell size.
-    float3 indirect = gRcIndirect.Load(int4(pixel, 0, 0)).rgb * surfaceAo;
+    float3 cascadeSpecular;
+    float3 indirect = standardRcIndirect(
+        pixel, abs(mul(gPerFrame.viewMat, float4(surface.position, 1.0f)).z),
+        standardSafeNormalize(mul((float3x3)gPerFrame.invViewRotationMat, normal.xyz),
+                              brdf.N),
+        cascadeSpecular) * surfaceAo;
     // Diffuse and specular visibility are separate ratios: an occluded light's
     // highlight must not survive on other lights' diffuse visibility.
     float3 visibility = float3(1), specularVisibility = float3(1);
@@ -317,7 +361,8 @@ float4 standardLightPixel(V v)
         float3 env = saturate(brdf.F0 * sb.x + sb.y);
         // Specular occlusion from AO (Lagarde & de Rousiers 2014).
         float specularAo = saturate(pow(noV + surfaceAo, exp2(-16.0f * sqrt(brdf.rough) - 1.0f)) - 1.0f + surfaceAo);
-        indirectSpecular = rcSpecular(surface.position, reflect(-V, brdf.N), brdf.rough) * env * specularAo;
+        // Radiance along R, evaluated with the indirect diffuse (RcFilter.cs).
+        indirectSpecular = cascadeSpecular * env * specularAo;
     }
     if (gRc.shadowDebug == 7u)
         return float4(float3(gRcVisibility.Load(int4(pixel, 1, 0)).a), 1.0f);

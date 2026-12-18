@@ -713,6 +713,8 @@ uint32_t GlobalManagedSets::submitObject(uint64_t objectCookie,
     payload.illumColor = DecodeDisplayIllum(desc.illumColor);
     payload.decalList = desc.decalList;
     payload.renderFlags = desc.renderFlags;
+    payload.emitterOwnerId = desc.emitterOwnerId;
+    payload.giEmissionMul = desc.giEmissionMul;
     payload.boundsCenterW =
         float4{desc.boundsCenter.x, desc.boundsCenter.y, desc.boundsCenter.z,
                desc.boundsCenterSet ? 1.0f : 0.0f};

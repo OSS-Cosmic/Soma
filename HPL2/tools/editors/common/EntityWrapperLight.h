@@ -350,6 +350,10 @@ public:
 		{ return ((iEntityWrapperTypeLight*)mpType)->GetReduxSetId(aType, alBaseId); }
 	void ClearReduxOverride(eVariableType aType, int alBaseId);
 	bool HasAnyReduxOverride();
+	// True when any Re_ photometry (Intensity, reach, SourceRadius, FlickerOffIntensity)
+	// is authored: the game then ignores the retail Radius / Brightness entirely
+	// ("Direct" mode). False = "Retail" mode: Radius x Brightness is promoted.
+	bool UsesDirectPhotometry();
 
 	// What the game uses: see ResolvedPhotometry. Once any Re_ photometry is
 	// authored the unauthored ones take ray-traced defaults, not retail values.
@@ -361,6 +365,9 @@ public:
 	hpl::cRayTracedLightParameters ResolvedPhotometry();
 	float GetEffectiveReach();
 	float GetEffectiveSourceRadius();
+	// The emitter sphere/capsule radius the renderer uploads: the authored
+	// source radius, else the engine default (World.cpp EmitterSourceRadius).
+	float GetEmitterRadius();
 	float GetEffectiveFlickerOffValue();
 	cColor GetEffectiveDiffuseColor();
 

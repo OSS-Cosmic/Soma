@@ -203,13 +203,16 @@ void binLights(uint3 dispatchThreadId: SV_DispatchThreadID)
             continue;
         // A tube reaches `reach` from any point of its segment: the bounding
         // sphere grows by half the length (the weight below does the exact test).
-        float halfLength = max(pl.sourceLength, 0.f) * 0.5f;
+        // A box emitter reaches `reach` from anywhere inside it: approximate it as
+        // a tube along its X axis with its half diagonal as the half length
+        // (conservative for the bin test; the weight only ranks lights).
+        float halfLength = pl.shapeHalfSpan();
         if (!sphereIntersectsGridCell(pl.position, reach + halfLength, cellPos, gridOrigin, kLightGridDim, kLightGridUnit))
             continue;
-        float w = cellTubeLightWeight(pl.position, pl.axis, halfLength, lightMaxChannel(pl.color) * pl.intensity, pl.radius, pl.falloff, cellCenter, pl.maskCenter, pl.maskHalfExtent);
+        float w = cellTubeLightWeight(pl.position, pl.shapeAxisX, halfLength, lightMaxChannel(pl.color) * pl.intensity, pl.radius, pl.falloff, cellCenter, pl.maskCenter, pl.maskHalfExtent);
         if (pl.radius > 0.f)
             top.insert(packLightId(kLightTypePoint, p), w);
-        change.add(w, cellTubeLightWeight(pl.position, pl.axis, halfLength, pl.prevPower, pl.prevRadius, pl.falloff, cellCenter, pl.maskCenter, pl.maskHalfExtent));
+        change.add(w, cellTubeLightWeight(pl.position, pl.shapeAxisX, halfLength, pl.prevPower, pl.prevRadius, pl.falloff, cellCenter, pl.maskCenter, pl.maskHalfExtent));
     }
 
     // Spot lights — reach sphere + the shading path's angular footprint.

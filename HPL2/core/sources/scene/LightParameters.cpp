@@ -121,6 +121,8 @@ namespace hpl {
             {"DirectionalLight", eLightElementShape_Directional, true},
             // Tube light: a point light stretched along local X. Both backends.
             {"CylinderLight", eLightElementShape_Cylinder, false},
+            // Box emitter: a point light whose source is an oriented box.
+            {"BoxEmitterLight", eLightElementShape_BoxEmitter, false},
         };
         cLightElementInfo info;
         if(asTag == nullptr) return info;

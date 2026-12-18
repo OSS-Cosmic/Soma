@@ -95,7 +95,10 @@ float3 probeOneBounceRadiance(float3 posW, float3 direction, ProbeLightFilter fi
                                          sd.detailWeights, sd.posW, sd.vertexNormalW,
                                          sd.surfaceFootprintW);
     diffuseShadingFinishBrdf(surface, sd); // object tint + world decals
-    float3 radiance = sd.emission;
+    // giEmissionMul (IllumLightMul) scales how much the glow lights the scene.
+    // A lamp whose light already reaches the probe (probeDirectLighting, NEE
+    // below) has 0, so the lamp is not read twice.
+    float3 radiance = sd.emission * BINDLESS_SCENE_OBJECTS(hit.instanceID).giEmissionMul;
     float3 origin = sd.posW + sd.normalW * 1.0e-3f;
     CellLights cl = getCellLights(sd.posW);
     const uint nDir = getDirectionalLightCount();

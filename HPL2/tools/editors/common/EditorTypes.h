@@ -201,6 +201,7 @@ enum eEditorEntityLightType
 	eEditorEntityLightType_Box,          // Standard only (no ray-traced box light)
 	eEditorEntityLightType_Directional,  // ray-traced only (sun / moon, no legacy class)
 	eEditorEntityLightType_Cylinder,     // tube light: a point light with a SourceLength along local X
+	eEditorEntityLightType_BoxEmitter,   // box emitter: a point light with an oriented SourceSize box
 
 	eEditorEntityLightType_LastEnum,
 };

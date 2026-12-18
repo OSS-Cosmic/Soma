@@ -397,6 +397,10 @@ std::wstring ri_d3d12_widen(const char *text) {
 // must not collide with a shader export, and a Slang identifier cannot
 // contain '.', so this cannot clash with an entry point.
 constexpr const wchar_t *kRtHitGroupName = L"ri.hitGroup";
+// Second, procedural hit group (closest-hit + intersection) at hit index 1;
+// present only when the program has an intersection shader. Mirrors the
+// Vulkan group layout in RIProgram.cpp.
+constexpr const wchar_t *kRtProceduralHitGroupName = L"ri.hitGroupProcedural";
 
 uint64_t ri_d3d12_alignUp(uint64_t value, uint64_t alignment) {
   return (value + alignment - 1) & ~(alignment - 1);
@@ -475,26 +479,32 @@ void RIProgram::createD3D12RayTracingPipeline(
     libraries[library].pExports = &exportDescs[first];
   }
 
-  // One triangles hit group, matching the Vulkan path's single hit group.
-  // None of the engine's ray-tracing shaders declare an intersection shader --
-  // shadow rays use inline RayQuery -- so a procedural group never arises, but
-  // an intersection export would make this one procedural by construction.
+  // Hit index 0: the triangles group (closest-hit + any-hit). Hit index 1,
+  // only with an intersection shader: a procedural group sharing the same
+  // closest-hit (it dispatches on HitKind()) -- the light emitters' AABB
+  // instances select it with InstanceContributionToHitGroupIndex = 1.
   D3D12_HIT_GROUP_DESC hitGroup = {};
   const bool hasHitGroup = stagePresent[kRtClosestHit] >= 0 ||
-                           stagePresent[kRtAnyHit] >= 0 ||
-                           stagePresent[kRtIntersection] >= 0;
+                           stagePresent[kRtAnyHit] >= 0;
   if (hasHitGroup) {
     hitGroup.HitGroupExport = kRtHitGroupName;
-    hitGroup.Type = stagePresent[kRtIntersection] >= 0
-                        ? D3D12_HIT_GROUP_TYPE_PROCEDURAL_PRIMITIVE
-                        : D3D12_HIT_GROUP_TYPE_TRIANGLES;
+    hitGroup.Type = D3D12_HIT_GROUP_TYPE_TRIANGLES;
     if (stagePresent[kRtClosestHit] >= 0)
       hitGroup.ClosestHitShaderImport = exportNames[kRtClosestHit].c_str();
     if (stagePresent[kRtAnyHit] >= 0)
       hitGroup.AnyHitShaderImport = exportNames[kRtAnyHit].c_str();
-    if (stagePresent[kRtIntersection] >= 0)
-      hitGroup.IntersectionShaderImport =
-          exportNames[kRtIntersection].c_str();
+  }
+  D3D12_HIT_GROUP_DESC proceduralHitGroup = {};
+  const bool hasProceduralHitGroup =
+      hasHitGroup && stagePresent[kRtIntersection] >= 0;
+  if (hasProceduralHitGroup) {
+    proceduralHitGroup.HitGroupExport = kRtProceduralHitGroupName;
+    proceduralHitGroup.Type = D3D12_HIT_GROUP_TYPE_PROCEDURAL_PRIMITIVE;
+    if (stagePresent[kRtClosestHit] >= 0)
+      proceduralHitGroup.ClosestHitShaderImport =
+          exportNames[kRtClosestHit].c_str();
+    proceduralHitGroup.IntersectionShaderImport =
+        exportNames[kRtIntersection].c_str();
   }
 
   // Payload and attribute sizes cannot be recovered from the DXIL the way
@@ -527,12 +537,15 @@ void RIProgram::createD3D12RayTracingPipeline(
   // config and one global root signature, that default is what we want, and
   // it saves the explicit association subobjects.
   std::vector<D3D12_STATE_SUBOBJECT> subobjects;
-  subobjects.reserve(libraryCount + 4);
+  subobjects.reserve(libraryCount + 5);
   for (uint32_t library = 0; library < libraryCount; ++library)
     subobjects.push_back(
         {D3D12_STATE_SUBOBJECT_TYPE_DXIL_LIBRARY, &libraries[library]});
   if (hasHitGroup)
     subobjects.push_back({D3D12_STATE_SUBOBJECT_TYPE_HIT_GROUP, &hitGroup});
+  if (hasProceduralHitGroup)
+    subobjects.push_back(
+        {D3D12_STATE_SUBOBJECT_TYPE_HIT_GROUP, &proceduralHitGroup});
   subobjects.push_back(
       {D3D12_STATE_SUBOBJECT_TYPE_RAYTRACING_SHADER_CONFIG, &shaderConfig});
   subobjects.push_back(
@@ -582,6 +595,10 @@ void RIProgram::createD3D12RayTracingPipeline(
           : nullptr;
   const void *hitGroupId =
       hasHitGroup ? properties->GetShaderIdentifier(kRtHitGroupName) : nullptr;
+  const void *proceduralHitGroupId =
+      hasProceduralHitGroup
+          ? properties->GetShaderIdentifier(kRtProceduralHitGroupName)
+          : nullptr;
   const void *callableId =
       stagePresent[kRtCallable] >= 0
           ? properties->GetShaderIdentifier(exportNames[kRtCallable].c_str())
@@ -593,6 +610,7 @@ void RIProgram::createD3D12RayTracingPipeline(
   // DispatchRays that reads a zeroed record.
   if (!raygenId || (stagePresent[kRtMiss] >= 0 && !missId) ||
       (hasHitGroup && !hitGroupId) ||
+      (hasProceduralHitGroup && !proceduralHitGroupId) ||
       (stagePresent[kRtCallable] >= 0 && !callableId))
     FatalError("RIProgram: state object '%s' is missing a shader identifier; "
                "an entry point name does not match the compiled library\n",
@@ -610,8 +628,11 @@ void RIProgram::createD3D12RayTracingPipeline(
   const uint64_t raygenRegionSize = ri_d3d12_alignUp(recordStride, kTableAlign);
   const uint64_t missRegionSize =
       missId ? ri_d3d12_alignUp(recordStride, kTableAlign) : 0;
+  const uint64_t hitRecordNum =
+      (hitGroupId ? 1u : 0u) + (proceduralHitGroupId ? 1u : 0u);
   const uint64_t hitRegionSize =
-      hitGroupId ? ri_d3d12_alignUp(recordStride, kTableAlign) : 0;
+      hitRecordNum ? ri_d3d12_alignUp(recordStride * hitRecordNum, kTableAlign)
+                   : 0;
   const uint64_t callableRegionSize =
       callableId ? ri_d3d12_alignUp(recordStride, kTableAlign) : 0;
   const uint64_t sbtSize =
@@ -645,6 +666,9 @@ void RIProgram::createD3D12RayTracingPipeline(
   const D3D12_GPU_VIRTUAL_ADDRESS sbtBase = slot.sbt.GetDeviceHandle(device);
   writeRecord(raygenId, raygenRegionSize);
   writeRecord(missId, missRegionSize);
+  if (proceduralHitGroupId)
+    memcpy(mapped + regionOffset + recordStride, proceduralHitGroupId,
+           static_cast<size_t>(kIdentifierSize));
   writeRecord(hitGroupId, hitRegionSize);
   writeRecord(callableId, callableRegionSize);
 

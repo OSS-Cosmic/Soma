@@ -389,6 +389,23 @@ void cLevelEditorCameraCapture::Pump(float afFrameTime)
 		static_cast<cPostEffect_ToneMap*>(mpPostEffectToneMap)->SetToneMapping(
 			pJob->mfExposure, kDefaultToneMapKey, kDefaultToneMapWhiteCut);
 
+		// Apply the map's colour grading exactly as the editor viewport does
+		// (iEditorViewport::UpdateMapToneMapping), so captures match what the
+		// user sees. Read-only: the focused viewport advances the shared state.
+		// Cleared when there is no world so a previous map's LUT never leaks.
+		{
+			iEditorWorld* pGradeEdWorld = mpEditor->GetEditorWorld();
+			cWorld* pGradeWorld = pGradeEdWorld ? pGradeEdWorld->GetWorld() : NULL;
+			cPostEffect_ToneMap* pToneMap = static_cast<cPostEffect_ToneMap*>(mpPostEffectToneMap);
+			if(pGradeWorld)
+			{
+				const cToneMapFrame frame = pGradeWorld->GetToneMapping().GetFrame();
+				pToneMap->SetColorGrading(frame.msGrading, frame.msTargetGrading, frame.mfGradingBlend);
+			}
+			else
+				pToneMap->SetColorGrading("", "", 0.0f);
+		}
+
 		pJob->mWarmRemaining = kCaptureAccumFrames;
 		pJob->mState         = eCaptureState_Warming;
 	}

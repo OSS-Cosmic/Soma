@@ -138,6 +138,10 @@ protected:
 	// Push the per-instance ColorMul / IllumColor / IllumBrightness vars onto
 	// the mesh, as the game does (iLuxProp loader in soma LuxProp.cpp).
 	void ApplyMeshTints();
+public:
+	// IllumLightMul when the var is unset: 0 for a prop with its own lights, else 1.
+	float GetDefaultIllumLightMul();
+protected:
 
 	bool SetEntityType(iEntityWrapperType* apType);
 

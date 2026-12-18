@@ -135,6 +135,8 @@ struct ObjectSubmitDesc {
   cColor          illumColor  = cColor(1.0f, 1.0f);
   uint32_t        decalList   = 0;
   uint32_t        renderFlags = 0;
+  float           giEmissionMul  = 1.0f; // cMeshEntity::GetGiEmissionMul: lighting-only emission scale
+  uint32_t        emitterOwnerId = 0; // cMeshEntity::GetEmitterOwnerId of a light-owning mesh, else 0
   // World-space bounding-volume center; boundsCenterSet gates UniformObject.boundsCenterW.w.
   cVector3f       boundsCenter = cVector3f(0.0f);
   bool            boundsCenterSet = false;

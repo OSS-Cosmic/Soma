@@ -250,7 +250,9 @@ void WaterReflectionPass::Initialize(cGraphics *graphics, cResources *resources)
 
   auto traceBin = RIProgram::loadShaderStage(
       resources->GetFileSearcher(), "WaterReflection.rt");
-  std::array<RIProgram::ModuleStage, 4> traceStages = {
+  // The intersection shader adds hit group 1 for the light emitters' AABB
+  // instances (see HybridRenderer's path tracer).
+  std::array<RIProgram::ModuleStage, 5> traceStages = {
       RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_RAYGEN, traceBin,
                              "waterReflRayGen"},
       RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_MISS, traceBin,
@@ -258,7 +260,9 @@ void WaterReflectionPass::Initialize(cGraphics *graphics, cResources *resources)
       RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_CLOSEST_HIT, traceBin,
                              "waterReflCloseHit"},
       RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_ANY_HIT, traceBin,
-                             "waterReflAnyHit"}};
+                             "waterReflAnyHit"},
+      RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_INTERSECTION, traceBin,
+                             "waterReflEmitterIntersect"}};
   m_trace.initialize(&graphics->device, traceStages, externalLayouts,
                      "Water.trace");
 

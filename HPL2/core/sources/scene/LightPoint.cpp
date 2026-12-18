@@ -63,9 +63,46 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	void cLightPoint::SetSourceBox(const cVector3f &avSize)
+	{
+		const cVector3f vSize(std::max(avSize.x, 0.0f), std::max(avSize.y, 0.0f), std::max(avSize.z, 0.0f));
+		if(vSize == mvSourceBox) return;
+		mvSourceBox = vSize;
+		if(IsBox()) mfSourceLength = 0.0f;
+		mbUpdateBoundingVolume = true;
+		SetTransformUpdated();
+	}
+
+	//-----------------------------------------------------------------------
+
+	bool cLightPoint::GetWorldSourceBox(cVector3f avAxes[3], cVector3f &avHalf)
+	{
+		if(IsBox()==false) return false;
+		const cMatrixf &mtx = GetWorldMatrix();
+		for(int i=0; i<3; ++i)
+		{
+			cVector3f vCol(mtx.m[0][i], mtx.m[1][i], mtx.m[2][i]);
+			const float fScale = vCol.Length();
+			avAxes[i] = fScale > 1.0e-6f ? vCol / fScale : cVector3f(i==0?1.0f:0.0f, i==1?1.0f:0.0f, i==2?1.0f:0.0f);
+			avHalf.v[i] = mvSourceBox.v[i] * 0.5f * (fScale > 1.0e-6f ? fScale : 1.0f);
+		}
+		return true;
+	}
+
+	//-----------------------------------------------------------------------
+
 	cVector3f cLightPoint::GetEmitterPoint(const cVector3f &avPos)
 	{
 		const cVector3f vCenter = GetWorldPosition();
+		cVector3f vAxes[3], vHalf;
+		if(GetWorldSourceBox(vAxes, vHalf))
+		{
+			const cVector3f vRel = avPos - vCenter;
+			cVector3f vOut = vCenter;
+			for(int i=0; i<3; ++i)
+				vOut += vAxes[i] * cMath::Clamp(cMath::Vector3Dot(vRel, vAxes[i]), -vHalf.v[i], vHalf.v[i]);
+			return vOut;
+		}
 		if(mfSourceLength <= 0.0f) return vCenter;
 
 		const cMatrixf &mtx = GetWorldMatrix();
@@ -102,7 +139,9 @@ namespace hpl {
 	void cLightPoint::UpdateBoundingVolume()
 	{
 		// A tube lights its radius from anywhere along its segment.
-		mBoundingVolume.SetSize((GetRadius() + mfSourceLength*0.5f)*2);
+		// A box lights its radius from anywhere inside it: grow by its half diagonal.
+		const float fSourceExtent = IsBox() ? (mvSourceBox*0.5f).Length() : mfSourceLength*0.5f;
+		mBoundingVolume.SetSize((GetRadius() + fSourceExtent)*2);
 		mBoundingVolume.SetPosition(GetWorldPosition());
 	}
 	//-----------------------------------------------------------------------

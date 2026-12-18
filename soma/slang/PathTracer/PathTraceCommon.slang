@@ -41,8 +41,8 @@ public static const uint kPathTraceStatusTerminated = 0x0002u;
 // Flags the opaque path tracer traces with. Kept here so the value stays with
 // the trace helper, but passed explicitly by the caller — a reflection producer
 // needs alpha-tested (non-FORCE_OPAQUE) visibility instead.
-public static const uint kPathTraceOpaqueRayFlags = RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES
-                                                 | RAY_FLAG_FORCE_OPAQUE
+// Procedural primitives are traced: they are the light emitters.
+public static const uint kPathTraceOpaqueRayFlags = RAY_FLAG_FORCE_OPAQUE
                                                  | RAY_FLAG_CULL_BACK_FACING_TRIANGLES;
 
 // [status]
@@ -61,6 +61,15 @@ public struct ScatterPayload
     public uint status;
     public uint rngHi;     // RNG state carried in the payload so sampling is consistent across recursion steps
     public uint rngLo;
+    // MIS state of the vertex this ray left (the ray origin), where NEE ran:
+    // the BSDF pdf of this ray's direction (0 = no NEE vertex behind it, so
+    // emitter hits are not counted: the primary vertex's direct light is
+    // ReSTIR's, and glass bends the ray off the NEE geometry), and that
+    // vertex's NEE candidate set: its light-grid cell (flat index) and packed
+    // counts (cell lights | candidates incl. directional << 8).
+    public float misBsdfPdf;
+    public uint  misCellFlat;
+    public uint  misCounts;
 
     public __init(uint2 rngState)
     {
@@ -76,6 +85,9 @@ public struct ScatterPayload
         this.status = 0x0000;
         this.rngHi = rngState.x;
         this.rngLo = rngState.y;
+        this.misBsdfPdf = 0.f;
+        this.misCellFlat = 0u;
+        this.misCounts = 0u;
     }
 }
 
@@ -107,8 +119,125 @@ public void traceScatterRay(inout ScatterPayload scatterPayload, uint rayFlags,
     );
 }
 
+// Power heuristic (beta 2).
+float misPowerWeight(float pA, float pB)
+{
+    float a = pA * pA;
+    float b = pB * pB;
+    return (a + b) > 0.f ? a / (a + b) : 0.f;
+}
+
+// BSDF-sampled half of the light estimator. Emitter shapes are procedural
+// instances in the TLAS (kRayMaskEmitter), so the traversal itself finds the
+// nearest emitter along a bounce ray: emitterIntersect reports it, and the
+// closest-hit hands it to pathTraceHandleEmitterHit. The radiance is MIS-
+// weighted against the NEE that ran at the ray's origin vertex, and lights are
+// opaque, so the path ends there.
+
+// Packed light id of an emitter instance (custom index, see World.cpp).
+public uint emitterInstanceLightId(uint customIndex)
+{
+    return packLightId(customIndex >> kEmitterInstanceTypeShift,
+                       customIndex & ((1u << kEmitterInstanceTypeShift) - 1u));
+}
+
+// Body of every scatter pipeline's intersection shader: the exact analytic
+// shape inside the instance's AABB. A dark emitter (outside its reach seen from
+// this origin, masked) reports nothing, so the ray passes through.
+public void emitterIntersect()
+{
+    ILight light = getLight(emitterInstanceLightId(InstanceID()));
+    float  t, pdfW;
+    float3 Le;
+    if (light.hitEmitter(WorldRayOrigin(), WorldRayDirection(), RayTCurrent(), t, Le, pdfW)
+        && t >= RayTMin())
+    {
+        BuiltInTriangleIntersectionAttributes attribs;
+        attribs.barycentrics = float2(0.f, 0.f);
+        ReportHit(t, kEmitterHitKind, attribs);
+    }
+}
+
+// Light the bounce ray reached: thp * Le * w_bsdf, then terminate.
+void addEmitterRadiance(inout ScatterPayload scatterPayload, float3 Le, float pdfW)
+{
+    const uint estimator = gPerFrame.ptLightEstimator;
+    const uint nCandidates = scatterPayload.misCounts >> 8;
+    if (scatterPayload.misBsdfPdf > 0.f && estimator != kPtLightEstimatorNee && nCandidates != 0u)
+    {
+        float w = 1.f;
+        if (estimator == kPtLightEstimatorMis && pdfW > 0.f)
+            w = misPowerWeight(scatterPayload.misBsdfPdf, pdfW / float(nCandidates));
+        scatterPayload.radiance += scatterPayload.thp * Le * w;
+    }
+    scatterPayload.status |= kPathTraceStatusTerminated;
+}
+
+// Closest-hit body for an emitter instance (HitKind() == kEmitterHitKind).
+public void pathTraceHandleEmitterHit(inout ScatterPayload scatterPayload, uint customIndex, float tHit)
+{
+    float3 hitPos = scatterPayload.origin + scatterPayload.direction * tHit;
+    FogResult segFog = computeFogSegment(scatterPayload.origin, hitPos);
+    scatterPayload.radiance += scatterPayload.thp * segFog.color / kSceneRadianceUnit;
+    scatterPayload.thp      *= segFog.visibility;
+    if (scatterPayload.currStep == 1u)
+        scatterPayload.firstRayLength += tHit;
+
+    // The origin vertex ran no NEE (misBsdfPdf 0: the primary vertex, whose
+    // direct light is ReSTIR's, or a ray bent by glass, whose light NEE took
+    // through the glass): the emitter is not this path's light source. Step
+    // through it; the caller's trace loop re-traces from just past the hit.
+    if (scatterPayload.misBsdfPdf <= 0.f)
+    {
+        scatterPayload.origin = hitPos + scatterPayload.direction * kRayEps;
+        return;
+    }
+
+    ILight light = getLight(emitterInstanceLightId(customIndex));
+    float  t, pdfW;
+    float3 Le;
+    if (!light.hitEmitter(scatterPayload.origin, scatterPayload.direction, 1e30f, t, Le, pdfW))
+    {
+        Le = float3(0.f); pdfW = 0.f;
+    }
+    addEmitterRadiance(scatterPayload, Le, pdfW);
+}
+
+// A lamp's emitter sits inside its own mesh, which the traversal hits first.
+// "Mesh hit = light hit": on a hit of a mesh that owns lights (emitterOwnerId),
+// continue the ray analytically to those lights' emitters behind it. Searched
+// in the origin vertex's NEE cell (the lights its NEE could pick).
+public bool accumulateOwnedEmitterHit(inout ScatterPayload scatterPayload, uint hitOwnerId)
+{
+    if (hitOwnerId == 0u || scatterPayload.misBsdfPdf <= 0.f) return false;
+    CellLights cl;
+    cl.flat   = scatterPayload.misCellFlat;
+    cl.count  = scatterPayload.misCounts & 0xFFu;
+    cl.change = 0.f;
+    cl.valid  = cl.count != 0u;
+
+    float  bestT   = 1e30f;
+    float3 bestLe  = float3(0.f);
+    float  bestPdf = 0.f;
+    for (uint k = 0u; k < cl.count; ++k)
+    {
+        ILight light = getLight(cellLightAt(cl, k));
+        if (light.getOwnerId() != hitOwnerId) continue;
+        float  t, pdfW;
+        float3 Le;
+        if (light.hitEmitter(scatterPayload.origin, scatterPayload.direction, bestT, t, Le, pdfW))
+        {
+            bestT = t; bestLe = Le; bestPdf = pdfW;
+        }
+    }
+    if (bestT >= 1e30f) return false;
+    addEmitterRadiance(scatterPayload, bestLe, bestPdf);
+    return true;
+}
+
 public void pathTraceHandleHit(TriangleHit triangleHit, inout ScatterPayload scatterPayload,
-                               uint maxPathVertices, bool enableAnalyticLights)
+                               uint maxPathVertices, bool enableAnalyticLights,
+                               bool keepLampGlowOnFirstHit = false)
 {
     float triLod;
     VertexData v = getVertexDataAndLodConstant(triangleHit, triLod);
@@ -136,6 +265,11 @@ public void pathTraceHandleHit(TriangleHit triangleHit, inout ScatterPayload sca
     // currStep at 1) reports the full distance to the first shaded vertex.
     if (scatterPayload.currStep == 1u)
         scatterPayload.firstRayLength += hitT;
+
+    // A lamp mesh hides its own emitter from the traversal: continue to it.
+    const UniformObject hitObj = BINDLESS_SCENE_OBJECTS(triangleHit.instanceID);
+    if (accumulateOwnedEmitterHit(scatterPayload, hitObj.emitterOwnerId))
+        return;
 
     RayCone cone;
     cone.width       = scatterPayload.coneWidth;
@@ -174,6 +308,9 @@ public void pathTraceHandleHit(TriangleHit triangleHit, inout ScatterPayload sca
 
         scatterPayload.transmitCount++;
         scatterPayload.thp *= ts.tint;
+        // The bent ray no longer leaves the NEE vertex in a straight line, so
+        // its emitter hits cannot be MIS-paired with that vertex's NEE.
+        scatterPayload.misBsdfPdf = 0.f;
         if (scatterPayload.transmitCount > kPathTraceMaxTransmissions || all(scatterPayload.thp <= 0.f))
         {
             scatterPayload.status |= kPathTraceStatusTerminated;
@@ -202,8 +339,14 @@ public void pathTraceHandleHit(TriangleHit triangleHit, inout ScatterPayload sca
     diffuseShadingFinishBrdf(s, sd); // object tint + world decals
 
     // Emission — emissive (illumination-map) surfaces add radiance directly into
-    // the path, so they bounce into the indirect term.
-    scatterPayload.radiance += scatterPayload.thp * sd.emission;
+    // the path, so they bounce into the indirect term, scaled by the object's
+    // giEmissionMul (IllumLightMul). A lamp whose light is counted by NEE and
+    // the emitter hit above has 0: its glow is only the camera's picture of the
+    // light (MainCompositePass). Water reflections keep the full glow on their
+    // first vertex, the mirror picture of it, so a lamp still shows in the water.
+    const bool mirrorGlow = keepLampGlowOnFirstHit && scatterPayload.currStep == 1u;
+    scatterPayload.radiance += scatterPayload.thp * sd.emission
+                             * (mirrorGlow ? 1.0f : hitObj.giEmissionMul);
 
     // Pull the RNG out of the payload, run NEE + bounce sample, push back.
     RNG rng;
@@ -218,42 +361,50 @@ public void pathTraceHandleHit(TriangleHit triangleHit, inout ScatterPayload sca
     // directional lights (which reach everywhere and are not binned): pick
     // uniformly among the cell's lights and the directional slots
     // (pdf = 1/count). Empty / out-of-grid cell and no sun → no contribution.
-    if (enableAnalyticLights)
+    // NEE: one light picked uniformly among the cell's lights and the
+    // directional slots (p_sel = 1/count), one point sampled on its emitter
+    // shape (ILight.sampleEmitter), MIS-weighted against the BSDF sampling the
+    // same shape (accumulateEmitterHit at the next vertex). Full BSDF (evalBrdf)
+    // on both halves so they integrate the same function.
+    float3 V = -scatterPayload.direction;
+    CellLights neeCell = getCellLights(sd.posW);
+    const uint nCandidates = enableAnalyticLights ? neeCell.count + getDirectionalLightCount() : 0u;
+    const uint estimator = gPerFrame.ptLightEstimator;
+    if (nCandidates != 0u)
     {
-        CellLights cl = getCellLights(sd.posW);
-        const uint nCandidates = cl.count + getDirectionalLightCount();
-        if (nCandidates != 0u)
+        uint   pick     = rng.next_uint(nCandidates);
+        uint   lightIdx = pick < neeCell.count ? cellLightAt(neeCell, pick)
+                                               : directionalLightId(pick - neeCell.count);
+        ILight light    = getLight(lightIdx);
+        float3 u        = float3(rng.next_float(), rng.next_float(), rng.next_float());
+        EmitterSample es;
+        if (light.sampleEmitter(sd.posW, sd.surfaceFootprintW, u, es))
         {
-            // Category (b): the outgoing view direction at a secondary hit is
-            // the negated incoming traced-ray direction, not a pixel-derived
-            // camera vector, so it must remain free of camera jitter.
-            float3 V        = -scatterPayload.direction;
-            uint   pick     = rng.next_uint(nCandidates);
-            uint   lightIdx = pick < cl.count ? cellLightAt(cl, pick)
-                                              : directionalLightId(pick - cl.count);
-            float  invPdf   = float(nCandidates);
-
-            // Shared shadow-ray gate (shadeAnalyticLightRadiance: sample →
-            // NdotL-cull → shadow ray → raw Li·NdotL, undemodulated and BRDF-free),
-            // weighted here by the full GGX BSDF. Albedo is inside evalBrdf — this
-            // is BOUNCE albedo; the primary hit's factor stays out of the diffuse
-            // estimator (see file header).
+            const bool isArea = es.pdfW > 0.f;
+            float NdotL = dot(sd.normalW, es.dir);
+            // BSDF-only debug: area emitters are reached by bounce rays alone.
+            bool skip = NdotL <= 0.f || (isArea && estimator == kPtLightEstimatorBsdf);
             float3 origin = sd.posW + sd.normalW * kRayEps;
-            float3 Ldir, LiNdotL;
-            if (shadeAnalyticLightRadiance(sd.posW, sd.normalW,
-                                           sd.surfaceFootprintW, lightIdx,
-                                           origin, Ldir, LiNdotL))
+            if (!skip && (gPerFrame.allLightsCastShadows != 0u || light.castsShadow()) &&
+                !traceShadowRay(origin, es.dir, max(es.distance - kRayEps, 0.f)))
+                skip = true;
+            if (!skip)
             {
-                // Diffuse lobe from evalBrdf with the specular lobe off; the
-                // light's highlight as the direct pass shades it (legacy
-                // per-light specular amount, no Fresnel).
-                SurfaceBRDF sDiffuse = s;
-                sDiffuse.hasSpecular = false;
-                float3 f = evalBrdf(sDiffuse, V, Ldir) +
-                           evalSpecularNoFresnel(s, V, Ldir) *
-                               getLight(lightIdx).getSpecularScale();
-                float3 perLight = f * LiNdotL;
-                scatterPayload.radiance += scatterPayload.thp * (perLight * invPdf);
+                float3 f = evalBrdf(s, V, es.dir);
+                float  invSel = float(nCandidates);
+                float3 contrib;
+                if (isArea)
+                {
+                    float pLight = es.pdfW / invSel;          // p_sel * pdfW
+                    float w = estimator == kPtLightEstimatorMis
+                            ? misPowerWeight(pLight, pdfBrdf(s, V, es.dir)) : 1.f;
+                    contrib = f * es.Le * NdotL * (w / pLight);
+                }
+                else
+                {
+                    contrib = f * es.Le * NdotL * invSel;     // delta light: NEE only
+                }
+                scatterPayload.radiance += scatterPayload.thp * contrib;
             }
         }
     }
@@ -280,6 +431,10 @@ public void pathTraceHandleHit(TriangleHit triangleHit, inout ScatterPayload sca
     scatterPayload.origin    = sd.posW + sd.normalW * kRayEps;
     scatterPayload.direction = bounceL;
     scatterPayload.thp      *= bounceWeight;
+    // MIS state for the emitter hit the next vertex tests (accumulateEmitterHit).
+    scatterPayload.misBsdfPdf  = nCandidates != 0u ? pdfBrdf(s, Vb, bounceL) : 0.f;
+    scatterPayload.misCellFlat = neeCell.flat;
+    scatterPayload.misCounts   = (enableAnalyticLights ? neeCell.count : 0u) | (nCandidates << 8);
     // `bounceSpecular` makes a near-mirror bounce barely widen while a diffuse
     // bounce widens to the hemisphere bound.
     scatterPayload.coneSpreadAngle =

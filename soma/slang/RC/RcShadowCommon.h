@@ -122,7 +122,8 @@ RcCandidate rcEvaluateLight(uint i, RcSurface s)
     {
         PointLight l = gPointLights[i];
         ok = l.sample(s.position,0,ls);
-        c.radius = max(l.sourceRadius,gRc.minEmitterRadius); c.reach = l.radius; c.steadyReach = l.bounceRadius; c.type = 0;
+        // A box emitter's soft visibility uses its bounding sphere.
+        c.radius = max(l.isBox() ? l.shapeHalfSpan() : l.sourceRadius, gRc.minEmitterRadius); c.reach = l.radius; c.steadyReach = l.bounceRadius; c.type = 0;
     }
     else if ((i -= gPerFrame.pointLightCount) < gPerFrame.spotLightCount)
     {

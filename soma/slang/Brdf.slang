@@ -278,6 +278,26 @@ public bool sampleBrdfLobe(SurfaceBRDF s, float3 V, float pSpec, float lobeU, in
     return true;
 }
 
+// Solid-angle pdf with which sampleBrdf (pSpec = brdfSpecularProbability with
+// kBrdfLobeProbMin) picks L: the lobe mixture pSpec * D*NoH/(4 VoH) +
+// (1 - pSpec) * NoL/pi. Used for MIS against light sampling.
+public float pdfBrdf(SurfaceBRDF s, float3 V, float3 L)
+{
+    float NoV = dot(s.N, V);
+    float NoL = dot(s.N, L);
+    if (NoV <= 0.0f || NoL <= 0.0f) return 0.0f;
+    float pSpec = brdfSpecularProbability(s, V, kBrdfLobeProbMin);
+    float pdf = (1.0f - pSpec) * NoL / kBrdfPi;
+    if (pSpec > 0.0f)
+    {
+        float3 H   = normalize(V + L);
+        float  NoH = saturate(dot(s.N, H));
+        float  VoH = max(dot(V, H), 1e-4f);
+        pdf += pSpec * distGGX(NoH, s.rough) * NoH / (4.0f * VoH);
+    }
+    return pdf;
+}
+
 public bool sampleBrdf(SurfaceBRDF s, float3 V, inout RNG rng, out float3 L, out float3 weight,
                        out bool sampledSpecular)
 {

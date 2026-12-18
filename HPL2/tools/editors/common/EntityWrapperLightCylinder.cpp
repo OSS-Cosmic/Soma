@@ -223,8 +223,9 @@ void cEntityWrapperLightCylinder::DrawLightTypeSpecific(cEditorWindowViewport* a
 	const cVector3f vA = mvPosition - vHalf;
 	const cVector3f vB = mvPosition + vHalf;
 
-	// A thin tube is invisible at its real radius: draw at least 2 cm.
-	const float fTubeRadius = cMath::Max(GetEffectiveSourceRadius(), 0.02f);
+	// The capsule bounce rays hit (engine default when none is authored); a
+	// thin tube is invisible at its real radius, so draw at least 2 cm.
+	const float fTubeRadius = cMath::Max(GetEmitterRadius(), 0.02f);
 
 	// End rings plus four lengthwise lines.
 	const int kSegments = 12;

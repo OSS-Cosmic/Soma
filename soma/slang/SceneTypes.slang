@@ -30,8 +30,10 @@ HOST_NAMESPACE_BEGIN
 // LightGridBuildPass binning. `color` is the linear diffuse
 // colour. `goboTextureIndex` points into
 // textures_cube[] (set 0, binding 1); when set, sample the cube in light-local
-// space using the worldToLight* rows — the rows of the light's world rotation (R),
-// which reconstruct R^T via `float3x3(worldToLightX, worldToLightY, worldToLightZ)`.
+// space using the worldToLight* rows — the rows of the light's world rotation (R).
+// `float3x3(worldToLightX, worldToLightY, worldToLightZ)` is R itself, so
+// world-to-light is mul(d, that) = R^T d (tube and box lights, ILight.slang);
+// point lights keep mul(that, d) = R d, as retail cube gobos expect.
 // -----------------------------------------------------------------------------
 SLANG_PUBLIC struct PointLight {
     SLANG_PUBLIC uint  goboTextureIndex;
@@ -56,9 +58,23 @@ SLANG_PUBLIC struct PointLight {
     // Cylinder (tube) light: the emitter is the segment position ± axis·sourceLength/2
     // (a capsule of sourceRadius). 0 ⇒ an ordinary point light. Shading, the reach and
     // the shadow source all measure from the closest point on that segment.
-    SLANG_PUBLIC float sourceLength;                 // tube length (world units); 0 ⇒ point
-    SLANG_PUBLIC float3  axis;                       // world-space unit tube direction (light local +X)
-    SLANG_PUBLIC uint  capEnds;                      // tube only: 1 ⇒ unlit beyond the planes through its ends
+    // Emitter ownership: the owning mesh's emitter id (cMeshEntity::GetEmitterOwnerId),
+    // 0 = none. A path-tracer bounce ray that hits a mesh with the same
+    // UniformObject.emitterOwnerId (the lamp's own bulb/shade) continues
+    // analytically to this light's emitter shape instead of stopping at the mesh.
+    SLANG_PUBLIC uint  ownerId;
+    // Emitter shape, a tagged union: `shape` bits 0-3 = kPointShapeSphere /
+    // Capsule / Box, bit 4 = kPointShapeCapEnds (capsule). The block below means
+    // what the tag says (read it through ILight.slang's PointLight accessors):
+    //   capsule: shapeAxisX = unit segment direction (light local +X),
+    //            shapeExtent.x = half length (radius is sourceRadius)
+    //   box:     shapeAxisX / shapeAxisY = unit local X / Y (Z = cross),
+    //            shapeExtent = half extents along X / Y / Z
+    //   sphere:  unused (radius is sourceRadius)
+    SLANG_PUBLIC uint  shape;
+    SLANG_PUBLIC float3  shapeAxisX;
+    SLANG_PUBLIC float3  shapeAxisY;
+    SLANG_PUBLIC float3  shapeExtent;
 };
 
 // Scalar-layout spot light. `intensity` = luminous power (same convention as
@@ -90,6 +106,7 @@ SLANG_PUBLIC struct SpotLight {
     SLANG_PUBLIC float3  bounceColor;                // recent peak, flicker ignored (iLight::GetSteadyLight): bounce shading
     SLANG_PUBLIC float bounceIntensity;              //   so radiance-cascade GI ignores flicker
     SLANG_PUBLIC float bounceRadius;                 //   steady reach; 0 ⇒ no bounce
+    SLANG_PUBLIC uint  ownerId;                      // owning mesh emitter id, 0 = none (see PointLight.ownerId)
 };
 
 // Scalar-layout rectangular area light, modeled on Unreal's Rect Light. The
@@ -131,6 +148,7 @@ SLANG_PUBLIC struct RectLight {
     SLANG_PUBLIC float3  bounceColor;                // recent peak, flicker ignored (iLight::GetSteadyLight): bounce shading
     SLANG_PUBLIC float bounceIntensity;              //   so radiance-cascade GI ignores flicker
     SLANG_PUBLIC float bounceRadius;                 //   steady reach; 0 ⇒ no bounce
+    SLANG_PUBLIC uint  ownerId;                      // owning mesh emitter id, 0 = none (see PointLight.ownerId)
 };
 
 // Scalar-layout directional (sun / moon) light. Ray-traced backend only. It has
@@ -343,6 +361,15 @@ SLANG_PUBLIC struct UniformObject {
     SLANG_PUBLIC uint64_t uv0Handle;
     SLANG_PUBLIC uint64_t colorHandle;
     SLANG_PUBLIC uint64_t indexHandle;
+    // Emitter owner id of the mesh this object belongs to (cMeshEntity::
+    // GetEmitterOwnerId), matched against PointLight/SpotLight/RectLight.ownerId.
+    // 0 = not a light-owning mesh. Pair-padded to keep the struct 8-byte sized.
+    SLANG_PUBLIC uint  emitterOwnerId;
+    // Lighting-only emission scale (instance var IllumLightMul): multiplies the
+    // illumination-map emission where it lights the scene (path-tracer
+    // bounces, radiance-cascade GI, light probes), never the on-screen glow.
+    // 1 = unchanged; 0 = the glow lights nothing (e.g. a separate light).
+    SLANG_PUBLIC float giEmissionMul;
 };
 
 // Clustered OOB decal. No geometry: invModelMat maps a world position into the
@@ -533,6 +560,14 @@ SLANG_PUBLIC struct SceneConstants {
     // Standard environment pass uses this only when skyBoxEnabled is zero;
     // skyBoxColor remains the active sky tint/cubemap multiplier.
     SLANG_PUBLIC float4 clearColor;
+    // Light model (graphics/LightingModel.h). physicalLights: 1 = point/spot/tube
+    // shade as physical sphere/capsule emitters (inverse square from the source
+    // surface); 0 = the retail SOMA falloff. ptLightEstimator: path-tracer light
+    // estimator debug switch (kPtLightEstimator*), MIS by default.
+    SLANG_PUBLIC uint physicalLights;
+    SLANG_PUBLIC uint ptLightEstimator;
+    SLANG_PUBLIC uint _padLightModel0;
+    SLANG_PUBLIC uint _padLightModel1;
 };
 
 // =============================================================================

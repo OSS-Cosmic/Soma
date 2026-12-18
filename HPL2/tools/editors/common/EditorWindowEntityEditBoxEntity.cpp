@@ -37,6 +37,7 @@ cEditorWindowEntityEditBoxEntity::cEditorWindowEntityEditBoxEntity(cEditorEditMo
 	mpEntity = apObject;
 	mpBOpenModelEditor = NULL;
 	mpBEditContents = NULL;
+	mpInpIllumLightMul = NULL;
 }
 
 //----------------------------------------------------------------------------
@@ -81,6 +82,16 @@ void cEditorWindowEntityEditBoxEntity::Create()
 	mpInpFile = CreateInputFile(vPos, _W("Entity File"), "", mpTabGeneral, 100);
 	mpInpFile->SetBrowserType(eEditorResourceType_EntityFile);
 	vPos.y += mpInpFile->GetSize().y+10;
+
+	// Lighting-only emission scale: how much the mesh's glow lights the scene
+	// (path tracer / GI / probes). The on-screen glow is unchanged. Set 0 for a
+	// lamp whose light is a separate light entity, so it is not counted twice.
+	mpInpIllumLightMul = CreateInputNumber(vPos, _W("Glow Light Mul"), "", mpTabGeneral, 50, 0.1f);
+	mpInpIllumLightMul->SetLowerBound(true, 0);
+	mpInpIllumLightMul->SetDecimals(2);
+	mpInpIllumLightMul->GetInputWidget()->SetToolTip(_W("IllumLightMul: how much the glow lights the scene (GI, path tracer, probes). 0 = glow lights nothing."));
+	mpInpIllumLightMul->GetInputWidget()->SetToolTipEnabled(true);
+	vPos.y += mpInpIllumLightMul->GetSize().y+10;
 
 	// LevelEditor-only host capabilities (external-editor launch + ent-file scope),
 	// discovered via the iEditorHostActions capability cast — NULL in editors that
@@ -130,6 +141,11 @@ bool cEditorWindowEntityEditBoxEntity::WindowSpecificInputCallback(iEditorInput*
 	if(apInput==mpInpFile)
 	{
 		mpEditor->AddAction(mpEntity->CreateSetPropertyActionString(eEntityStr_Filename, cString::To8Char(mpInpFile->GetFullPath())));
+	}
+	else if(apInput==mpInpIllumLightMul)
+	{
+		mpEditor->AddAction(mpEntity->CreateActionSetUserVariable(_W("IllumLightMul"),
+								cString::ToStringW(mpInpIllumLightMul->GetValue(), 3, true)));
 	}
 	else
 		return cEditorWindowEntityEditBox::WindowSpecificInputCallback(apInput);
@@ -188,6 +204,15 @@ void cEditorWindowEntityEditBoxEntity::OnUpdate(float afTimeStep)
 
 	mpInpFile->SetValue(cString::To16Char(mpEntity->GetFilename()), false);
 	mpInpFile->GetInputWidget()->SetToolTip(mpEditor->GetPathRelToWD(mpInpFile->GetFullPath()));
+
+	if(mpInpIllumLightMul)
+	{
+		tWString sVal;
+		float fVal = mpEntity->GetDefaultIllumLightMul();
+		if(mpEntity->GetClass() && mpEntity->GetClass()->GetVarValue(_W("IllumLightMul"), sVal))
+			fVal = cString::ToFloat(cString::To8Char(sVal).c_str(), fVal);
+		mpInpIllumLightMul->SetValue(fVal, false);
+	}
 }
 
 //----------------------------------------------------------------------------

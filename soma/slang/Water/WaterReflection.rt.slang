@@ -43,8 +43,9 @@ static const uint2 kWaterReflectionRngSalt = uint2(0x9E37u, 0x79B9u);
 
 // Water reflections retain the legacy reflection visibility policy: alpha-tested
 // geometry is traversable, and there is no FORCE_OPAQUE bit in these flags.
-static const uint kWaterReflectionRayFlags = RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES
-                                           | RAY_FLAG_CULL_BACK_FACING_TRIANGLES;
+// Procedural primitives are traced: they are the light emitters.
+static const uint kWaterReflectionRayFlags = RAY_FLAG_CULL_BACK_FACING_TRIANGLES;
+static const uint kWaterReflectionRayMask  = kRayMaskOpaque | kRayMaskEmitter;
 
 // The reflection hit is always shaded. A second vertex is allowed only when
 // indirect lighting is enabled.
@@ -101,9 +102,21 @@ void waterReflAnyHit(inout ScatterPayload payload, BuiltInTriangleIntersectionAt
         IgnoreHit();
 }
 
+// Light emitters (procedural instances): see ptEmitterIntersect.
+[shader("intersection")]
+void waterReflEmitterIntersect()
+{
+    emitterIntersect();
+}
+
 [shader("closesthit")]
 void waterReflCloseHit(inout ScatterPayload payload, BuiltInTriangleIntersectionAttributes attribs)
 {
+    if (HitKind() == kEmitterHitKind)
+    {
+        pathTraceHandleEmitterHit(payload, InstanceID(), RayTCurrent());
+        return;
+    }
     TriangleHit triangleHit;
     triangleHit.instanceID     = InstanceID();
     triangleHit.primitiveIndex = PrimitiveIndex();
@@ -117,7 +130,7 @@ void waterReflCloseHit(inout ScatterPayload payload, BuiltInTriangleIntersection
                               ? (kDefaultRenderDirectLighting != 0u)
                               : true;
     pathTraceHandleHit(triangleHit, payload, kWaterReflectionMaxPathVertices,
-                       enableAnalyticLights);
+                       enableAnalyticLights, /*keepLampGlowOnFirstHit=*/true);
 }
 
 [shader("raygeneration")]
@@ -197,7 +210,13 @@ void waterReflRayGen()
     payload.coneWidth = primaryCone.width;
     payload.coneSpreadAngle = primaryCone.spreadAngle;
 
-    traceScatterRay(payload, kWaterReflectionRayFlags);   // first reflected vertex
+    traceScatterRay(payload, kWaterReflectionRayFlags, kWaterReflectionRayMask);   // first reflected vertex
+    // Still at step 1 and live: the ray stepped through a light emitter (the
+    // water vertex runs no NEE, see pathTraceHandleEmitterHit). Trace on from
+    // past it so the first vertex is the surface behind.
+    for (uint pass = 0u; pass < 4u && payload.currStep == 1u
+                         && (payload.status & kPathTraceStatusTerminated) == 0u; ++pass)
+        traceScatterRay(payload, kWaterReflectionRayFlags, kWaterReflectionRayMask);
     float3 firstVertexRadiance = payload.radiance;        // emission + NEE at the reflection hit
     float  hitDistance = payload.firstRayLength;          // first hit, or distant environment
 
@@ -207,7 +226,7 @@ void waterReflRayGen()
     // permits exactly one indirect hit. RR or a miss can terminate earlier.
     while (((payload.status & kPathTraceStatusTerminated) == 0u)
            && payload.currStep <= kWaterReflectionMaxPathVertices)
-        traceScatterRay(payload, kWaterReflectionRayFlags);
+        traceScatterRay(payload, kWaterReflectionRayFlags, kWaterReflectionRayMask);
 
     float3 continuation = payload.radiance - firstVertexRadiance;
     float3 radiance = firstVertexRadiance + continuation * kWaterReflectionIndirectIntensity;

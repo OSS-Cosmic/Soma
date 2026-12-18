@@ -1,0 +1,75 @@
+// Exercise the production ForceField registration, including fallback precedence.
+#include "Hpl3ScriptApi.h"
+#include "LuxBase.h"
+#include "scene/World.h"
+#include "impl/ScriptTString.h"
+#include <cassert>
+#include <cstdio>
+
+cLuxBase* gpBase=nullptr;
+using namespace hpl;
+using namespace hpl::script;
+static cWorld* world=nullptr;
+static cForceField* field=nullptr;
+static uint64_t expectedID=0;
+static int stubCalls=0;
+static tID StubID(cForceField*) { ++stubCalls; return tID(); }
+static tID StubCreateID(cWorld*,const std::string&,bool,bool) { ++stubCalls; return tID(); }
+static void Register(asIScriptEngine* engine) {
+ RegisterMathTypes(engine);
+ RegType("cWorld",0,asOBJ_REF|asOBJ_NOCOUNT);
+ RegType("cForceField",0,asOBJ_REF|asOBJ_NOCOUNT);
+ RegType("iEntity3D",0,asOBJ_REF|asOBJ_NOCOUNT);
+ RegType("cForceFieldIterator",0,asOBJ_REF);
+ for(const char* name:{"eEntityType","eRenderableType","eIDSpace"}) {
+  RegEnum(name); RegEnumValue(name,"zero",0);
+ }
+ hpl3script::RegisterForceFieldFunctions(engine);
+ // Production registers implementations before its generated fallback table.
+ RegMethod("cForceField","tID GetID()",&GenObj<&StubID>);
+ RegMethod("cWorld","tID CreateForceFieldID(const tString&in asName, bool abAutoRemove, bool abStatic)",&GenObj<&StubCreateID>);
+ RegGlobalProp("cWorld@ world",&world);
+ RegGlobalProp("cForceField@ field",&field);
+ RegGlobalProp("const uint64 expectedID",&expectedID);
+}
+static void Message(const asSMessageInfo* message,void*) {
+ std::fprintf(stderr,"%s:%d: %s\n",message->section,message->row,message->message);
+}
+int main() {
+ cWorld owner("script-test",nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr);
+ world=&owner; field=owner.CreateForceField("probe",false,false); expectedID=field->GetID();
+ assert(expectedID>UINT32_MAX); // Catch truncation of the native 64-bit ID.
+ auto engine=asCreateScriptEngine(ANGELSCRIPT_VERSION);
+ engine->SetEngineProperty(asEP_HPL_LEGACY_COMPAT,true);
+ engine->SetEngineProperty(asEP_ALLOW_UNSAFE_REFERENCES,true);
+ engine->SetMessageCallback(asFUNCTION(Message),nullptr,asCALL_CDECL);
+ RegisterArrayType(engine); RegisterScriptTString(engine);
+ assert(RegisterWithProbe(engine,Register,"ForceField script test")==0);
+ auto type=engine->GetTypeInfoByDecl("cForceField");
+ auto method=type->GetMethodByDecl("tID GetID()");
+ assert(method && method->GetFuncType()==asFUNC_SYSTEM);
+ const char* script=R"(
+ bool Check() {
+   tID id=field.GetID();
+   if (!id.IsValid() || id.GetValue()!=expectedID) return false;
+   if (world.GetForceFieldFromID(id) !is field) return false;
+   if (world.GetEntityFromID(id) is null) return false;
+   tID created=world.CreateForceFieldID("created",false,false);
+   cForceField@ other=world.GetForceFieldFromID(created);
+   if (!created.IsValid() || other is null || other.GetID()!=created) return false;
+   world.DestroyForceField(other);
+   return world.GetForceFieldFromID(created) is null;
+ }
+ )";
+ auto module=engine->GetModule("forcefield",asGM_ALWAYS_CREATE);
+ assert(module->AddScriptSection("test",script)>=0);
+ assert(module->Build()>=0);
+ auto context=engine->CreateContext();
+ assert(context->Prepare(module->GetFunctionByDecl("bool Check()"))>=0);
+ int result=context->Execute();
+ if(result==asEXECUTION_EXCEPTION) std::fprintf(stderr,"%s\n",context->GetExceptionString());
+ assert(result==asEXECUTION_FINISHED && context->GetReturnByte()!=0);
+ assert(stubCalls==0);
+ context->Release(); engine->ShutDownAndRelease();
+ std::puts("ForceField AngelScript GetID/factory/lookup roundtrip passed (zero stub calls)");
+}

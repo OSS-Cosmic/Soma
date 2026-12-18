@@ -207,6 +207,18 @@ namespace hpl {
 		void SetIlluminationAmount(float afX);
 		float GetIlluminationAmount(){ return mfIlluminationAmount; }
 
+		// Process-unique id (allocated on first use, never 0) that pairs this mesh
+		// with the lights it owns (iLight::SetEmitterOwnerId), e.g. a lamp's bulb.
+		uint32_t GetEmitterOwnerId();
+		// True once lights were paired with this mesh (GetEmitterOwnerId called).
+		bool HasEmitterOwnerId() const { return mlEmitterOwnerId != 0; }
+
+		// Lighting-only emission scale (instance var IllumLightMul): how much
+		// the illumination-map glow lights the scene (path tracer, GI, probes).
+		// The on-screen glow is unaffected. 1 = unchanged.
+		void SetGiEmissionMul(float afX) { mfGiEmissionMul = afX > 0.0f ? afX : 0.0f; }
+		float GetGiEmissionMul() const { return mfGiEmissionMul; }
+
 		// Applied to every sub mesh (see iRenderable::SetColorMul).
 		void SetColorMul(const cColor& aX);
 		const cColor& GetColorMul() const { return mColorMul; }
@@ -250,6 +262,8 @@ namespace hpl {
 
 		bool mbIsVisible;
 		float mfIlluminationAmount;
+		uint32_t mlEmitterOwnerId = 0;
+		float mfGiEmissionMul = 1.0f;
 		cColor mColorMul = cColor(1,1);
 		cColor mIllumColor = cColor(1,1);
 		float mfCoverageAmount;

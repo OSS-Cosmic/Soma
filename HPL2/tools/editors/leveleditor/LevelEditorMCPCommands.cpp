@@ -45,6 +45,7 @@ using namespace hpl;
 #include "../common/EntityWrapper.h"
 #include "../common/EntityWrapperLight.h"         // iEntityWrapperTypeLight::IsStandardOnly
 #include "../common/EntityWrapperEntity.h"        // eEntityStr_Filename / eEntityInt_FileIndex
+#include "../common/EngineEntity.h"               // cEngineEntityLoadedMeshAggregate::GetLights (audit_lights)
 #include "../common/EntityWrapperStaticObject.h"  // eStaticObjectStr_Filename / eStaticObjectInt_FileIndex
 #include "../common/EntityWrapperPrimitive.h"      // ePrimitiveStr_Material (plane validation)
 #include "../common/EntityWrapperPrimitivePlane.h" // ePrimitivePlaneVec3f_Start/EndCorner
@@ -604,7 +605,7 @@ static cMCPToolResult MakeOk() { JDoc d; InitOk(d); return MakeDoc(d); }
 
 // 'type' resolves against the wrapper display name first ("Light", "Entity",
 // "Static Object", ...), then against the XML element name so subtypes like
-// "SpotLight", "AreaLight" and "CylinderLight" are reachable ("Light" alone = point light).
+// "SpotLight", "AreaLight", "CylinderLight" and "BoxEmitterLight" are reachable ("Light" alone = point light).
 //
 // A light is one object carrying both backends' values now, so the pre-merge
 // "Re_PointLight" / "Re_SpotLight" / "Re_AreaLight" spellings resolve to the
@@ -2207,6 +2208,118 @@ static const cMCPToolDef gvTools[] =
 	return MakeDoc(d);
   } },
 
+{ "audit_lights",
+  "Audit every light's physical EMITTER size (the sphere/capsule bounce rays hit and NEE samples): "
+  "map lights and lights inside placed .ent props. Each entry: where it lives (map entity id, or prop "
+  "instance id + .ent file + light name), light type, authored sourceRadius (0 = none), the emitter "
+  "radius the renderer uploads (authored, else 5% of the reach clamped to [1 cm, 25 cm]), and issues: "
+  "'no_source_radius' (running on the engine default) and, for prop lights, 'emitter_outside_mesh' "
+  "(the emitter sphere pokes out of the lamp mesh's bounds, so the bulb mesh no longer hides it). "
+  "Prop lights are fixed in the .ent (update_prefab, Re_SourceRadius / SourceRadius), map lights "
+  "with set_property. onlyIssues (default true) drops clean lights.",
+  R"json({"type":"object","properties":{
+	"onlyIssues":{"type":"boolean","description":"list only lights with an issue (default true)"}}})json",
+  [](cMCPToolCtx& c) {
+	const bool bOnlyIssues = JBoolArg(c.margs, "onlyIssues", true);
+	JDoc d; d.SetObject();
+	JAlloc& a = d.GetAllocator();
+	JValue arr(rapidjson::kArrayType);
+	int lTotal = 0, lNoSize = 0, lOutside = 0;
+
+	auto emitterRadius = [](float afAuthored, float afReach) {
+		if(afAuthored > 0.0f) return std::max(afAuthored, kLightMinSourceRadius);
+		return std::clamp(kPointLightDefaultSourceRadiusFrac * afReach,
+		                  kLightMinSourceRadius, kLightMaxDefaultSourceRadius);
+	};
+	auto lightTypeName = [](iLight* apLight) -> const char* {
+		switch(apLight->GetLightType())
+		{
+		case eLightType_Point: return "point";
+		case eLightType_Spot:  return "spot";
+		case eLightType_Box:   return "box";
+		default:               return "other";
+		}
+	};
+
+	tEntityWrapperMap& ents = c.mpWorld->GetEntities();
+	for(tEntityWrapperMapIt it=ents.begin(); it!=ents.end(); ++it)
+	{
+		iEntityWrapper* pEnt = it->second;
+		if(pEnt==NULL || pEnt->GetEngineEntity()==NULL) continue;
+		const int lType = pEnt->GetType()->GetID();
+
+		if(lType==eEditorEntityType_Light)
+		{
+			iEntityWrapperLight* pL = static_cast<iEntityWrapperLight*>(pEnt);
+			const float fAuthored = pL->GetEffectiveSourceRadius();
+			iLight* pEngLight = static_cast<iLight*>(pEnt->GetEngineEntity()->GetEntity());
+			const bool bBox = pEngLight && pEngLight->GetLightType()==eLightType_Point &&
+			                  static_cast<cLightPoint*>(pEngLight)->IsBox();
+			const bool bNoSize = fAuthored <= 0.0f && bBox==false;  // a box's size is its SourceSize
+			++lTotal; lNoSize += bNoSize ? 1 : 0;
+			if(bOnlyIssues && bNoSize==false) continue;
+			JValue e(rapidjson::kObjectType);
+			e.AddMember("entityId", pEnt->GetID(), a);
+			e.AddMember("name", JValue(pEnt->GetName().c_str(), a), a);
+			e.AddMember("type", JValue(cString::To8Char(pEnt->GetType()->GetName()), a), a);
+			e.AddMember("sourceRadius", fAuthored, a);
+			e.AddMember("emitterRadius", pL->GetEmitterRadius(), a);
+			JValue issues(rapidjson::kArrayType);
+			if(bNoSize) issues.PushBack("no_source_radius", a);
+			e.AddMember("issues", issues, a);
+			arr.PushBack(e, a);
+		}
+		else if(lType==eEditorEntityType_Entity)
+		{
+			cEngineEntityLoadedMeshAggregate* pAgg =
+				dynamic_cast<cEngineEntityLoadedMeshAggregate*>(pEnt->GetEngineEntity());
+			if(pAgg==NULL) continue;
+			const tLightVec& vLights = pAgg->GetLights();
+			if(vLights.empty()) continue;
+			iEntity3D* pMesh = pAgg->GetEntity();
+			cBoundingVolume* pBV = pMesh ? pMesh->GetBoundingVolume() : NULL;
+			for(size_t i=0; i<vLights.size(); ++i)
+			{
+				iLight* pLight = vLights[i];
+				const float fAuthored = pLight->GetSourceRadius();
+				const bool bBox = pLight->GetLightType()==eLightType_Point &&
+				                  static_cast<cLightPoint*>(pLight)->IsBox();
+				// A box emitter's extent is its half diagonal (SourceSize).
+				const float fEmitter  = bBox ? (static_cast<cLightPoint*>(pLight)->GetSourceBox()*0.5f).Length()
+				                             : emitterRadius(fAuthored, pLight->GetRadius());
+				const bool bNoSize = fAuthored <= 0.0f && bBox==false;
+				bool bOutside = false;
+				if(pBV)
+				{
+					const cVector3f vP = pLight->GetWorldPosition();
+					const cVector3f vMin = pBV->GetMin(), vMax = pBV->GetMax();
+					for(int k=0;k<3;++k)
+						if(vP.v[k]-fEmitter < vMin.v[k] || vP.v[k]+fEmitter > vMax.v[k]) bOutside = true;
+				}
+				++lTotal; lNoSize += bNoSize ? 1 : 0; lOutside += bOutside ? 1 : 0;
+				if(bOnlyIssues && bNoSize==false && bOutside==false) continue;
+				JValue e(rapidjson::kObjectType);
+				e.AddMember("entityId", pEnt->GetID(), a);
+				e.AddMember("file", JValue(pEnt->GetFilename().c_str(), a), a);
+				e.AddMember("light", JValue(pLight->GetName().c_str(), a), a);
+				e.AddMember("type", JValue(lightTypeName(pLight), a), a);
+				e.AddMember("sourceRadius", fAuthored, a);
+				e.AddMember("emitterRadius", fEmitter, a);
+				JValue issues(rapidjson::kArrayType);
+				if(bNoSize)  issues.PushBack("no_source_radius", a);
+				if(bOutside) issues.PushBack("emitter_outside_mesh", a);
+				e.AddMember("issues", issues, a);
+				arr.PushBack(e, a);
+			}
+		}
+	}
+	d.AddMember("lightCount", lTotal, a);
+	d.AddMember("noSourceRadius", lNoSize, a);
+	d.AddMember("emitterOutsideMesh", lOutside, a);
+	d.AddMember("lights", arr, a);
+	return MakeDoc(d);
+  } },
+
 { "get_map_info",
   "Current map filename, modified flag, entity counts (total and per type), skybox and fog settings.",
   R"json({"type":"object","properties":{}})json",
@@ -2679,7 +2792,7 @@ static const cMCPToolDef gvTools[] =
 
 { "create_entity",
   "Create one object; ONE undo step even with 'properties'. Lights need only 'type' ('Light'=point; "
-  "'SpotLight'/'AreaLight'/'CylinderLight' via xmlName; BoxLight is unused by the engine and refused). 'Entity'/'Static Object' need 'file'; 'file' also routes to "
+  "'SpotLight'/'AreaLight'/'CylinderLight'/'BoxEmitterLight' via xmlName; BoxLight is unused by the engine and refused). 'Entity'/'Static Object' need 'file'; 'file' also routes to "
   "Particle System (.ps), Sound (.snt) and Billboard (.mat). 'properties' sets typed properties at creation "
   "(names per list_properties). Type 'Plane' needs properties.Material and either corner props or 'scale' "
   "(unit quad x scale); corners left at zero default to a 1x1m floor. Undoable.",

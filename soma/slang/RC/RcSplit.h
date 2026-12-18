@@ -10,6 +10,7 @@ import ILight;
 import RC.RcCommon;
 #include "RcTriangles.h"
 #include "RcWork.h"
+#include "RcVoxel.h"
 
 // Unshadowed diffuse light at a ray hit. Shadowing is applied afterwards to
 // one picked light (rcShadeHit), not traced per light.
@@ -88,13 +89,11 @@ PointLight rcSteady(PointLight l) { l.color = l.bounceColor; l.intensity = l.bou
 SpotLight rcSteady(SpotLight l) { l.color = l.bounceColor; l.intensity = l.bounceIntensity; l.radius = l.bounceRadius; return l; }
 RectLight rcSteady(RectLight l) { l.color = l.bounceColor; l.intensity = l.bounceIntensity; l.radius = l.bounceRadius; return l; }
 
-float3 rcShadeHit(RcHit hit, float3 dir, float pickU, out RcSurface s)
+// World position and normal (facing the ray) of a hit, from its triangle.
+RcSurface rcHitSurface(UniformObject obj, RcHit hit, float3 dir,
+                       StandardRasterVertex a, StandardRasterVertex b, StandardRasterVertex c)
 {
-    UniformObject obj = BINDLESS_SCENE_OBJECTS(hit.slot);
-    uint i = hit.primitive * 3u;
-    StandardRasterVertex a = fetchStandardRasterVertex(obj,i);
-    StandardRasterVertex b = fetchStandardRasterVertex(obj,i+1);
-    StandardRasterVertex c = fetchStandardRasterVertex(obj,i+2);
+    RcSurface s;
     float3 ab = b.position-a.position, ac = c.position-a.position;
     s.valid = true;
     s.position = mul(obj.modelMat,float4(a.position+hit.bary.x*ab+hit.bary.y*ac,1)).xyz;
@@ -102,6 +101,21 @@ float3 rcShadeHit(RcHit hit, float3 dir, float pickU, out RcSurface s)
     // fixed-point deposits and spread through merge and secondary bounce.
     s.normal = rcSafeNormalize(cross(mul((float3x3)obj.modelMat,ab),mul((float3x3)obj.modelMat,ac)),-dir);
     if (dot(s.normal,dir) > 0) s.normal = -s.normal;
+    return s;
+}
+
+RcSurface rcHitSurface(RcHit hit, float3 dir)
+{
+    UniformObject obj = BINDLESS_SCENE_OBJECTS(hit.slot);
+    uint i = hit.primitive * 3u;
+    return rcHitSurface(obj, hit, dir, fetchStandardRasterVertex(obj,i),
+                        fetchStandardRasterVertex(obj,i+1), fetchStandardRasterVertex(obj,i+2));
+}
+
+// Shade a hit whose triangle (a, b, c) and surface s are already fetched.
+float3 rcShadeHit(UniformObject obj, RcHit hit, RcSurface s, StandardRasterVertex a,
+                  StandardRasterVertex b, StandardRasterVertex c, float pickU)
+{
     float2 uv = a.uv+(b.uv-a.uv)*hit.bary.x+(c.uv-a.uv)*hit.bary.y;
     uv = mul(obj.uvMat,float4(uv,0,1)).xy;
     DiffuseMaterial m = loadDiffuseMaterial(obj.materialID);
@@ -110,9 +124,10 @@ float3 rcShadeHit(RcHit hit, float3 dir, float pickU, out RcSurface s)
         : (m.tex[0] == kInvalidTextureIndex ? float3(0.5f) : sampleBindless2DLevel(m.tex[0],uv,2).rgb);
     albedo *= obj.colorMul.rgb;
     float3 emission = float3(0);
-    // A lamp's bulb glow is already its analytic light: a few rays hitting
-    // the small bright mesh, different ones every frame, crawled as splotches.
-    if (gRc.emissionEnabled != 0u && (obj.renderFlags & kObjectFlagEmissionIsLight) == 0u &&
+    // giEmissionMul (IllumLightMul) scales how much the glow lights the scene;
+    // a lamp's bulb (0) is already its analytic light: a few rays hitting the
+    // small bright mesh, different ones every frame, crawled as splotches.
+    if (gRc.emissionEnabled != 0u && obj.giEmissionMul > 0.0f &&
         m.tex[5] != kInvalidTextureIndex && obj.illuminationAmount > 0)
     {
         // illumColor: rgb = tint, a = brightness. A prop's brightness is
@@ -120,7 +135,8 @@ float3 rcShadeHit(RcHit hit, float3 dir, float pickU, out RcSurface s)
         // the tint's hue at full strength.
         float3 giIllumTint = (obj.renderFlags & kObjectFlagGiIgnoreIllumBrightness) != 0u
             ? obj.illumColor.rgb : obj.illumColor.rgb * obj.illumColor.a;
-        emission = sampleBindless2DLevel(m.tex[5],uv,2).rgb * obj.illuminationAmount * m.illuminationMul * giIllumTint / kSceneRadianceUnit;
+        emission = sampleBindless2DLevel(m.tex[5],uv,2).rgb * obj.illuminationAmount * m.illuminationMul * giIllumTint
+                 * obj.giEmissionMul / kSceneRadianceUnit;
     }
     float3 light = float3(0);
     LightSample ls;
@@ -210,6 +226,17 @@ float3 rcShadeHit(RcHit hit, float3 dir, float pickU, out RcSurface s)
     return clamp(emission + albedo * light, 0.0f, 16.0f);
 }
 
+float3 rcShadeHit(RcHit hit, float3 dir, float pickU, out RcSurface s)
+{
+    UniformObject obj = BINDLESS_SCENE_OBJECTS(hit.slot);
+    uint i = hit.primitive * 3u;
+    StandardRasterVertex a = fetchStandardRasterVertex(obj,i);
+    StandardRasterVertex b = fetchStandardRasterVertex(obj,i+1);
+    StandardRasterVertex c = fetchStandardRasterVertex(obj,i+2);
+    s = rcHitSurface(obj, hit, dir, a, b, c);
+    return rcShadeHit(obj, hit, s, a, b, c, pickU);
+}
+
 // Rays a base probe traces this frame: more where more pixels see it.
 uint rcRayBudget(uint demand) { return min(gRc.rays, 4u + 2u*demand); }
 
@@ -226,10 +253,23 @@ float3 rcProbeRayDir(uint slot, uint k, float3 normal)
     return dot(dir,normal) < 0 ? -dir : dir;
 }
 
+// Probe of each cascade above the base one that a cell deposits into, found
+// on first use and kept across the rays one thread traces from that cell.
+static const uint rcUnresolved = 0xfffffffeu;
+struct RcDepositProbes { uint probe[kRcMaxCascades]; };
+RcDepositProbes rcDepositProbes(uint slot)
+{
+    RcDepositProbes p;
+    [unroll]
+    for (uint c = 0; c < kRcMaxCascades; ++c) p.probe[c] = c == 0u ? slot : rcUnresolved;
+    return p;
+}
+
 // Trace one ray from surface s for base probe `slot` (LOD lod, cell) and
 // deposit it into every cascade it crosses. `record` stores the hit as next
 // frame's secondary bounce source.
-void rcTraceAndDeposit(uint slot, uint lod, int3 cell, RcSurface s, float3 dir, uint k, bool record)
+void rcTraceAndDeposit(uint slot, uint lod, int3 cell, RcSurface s, float3 dir, uint k, bool record,
+                       inout RcDepositProbes probes)
 {
     float r0 = rcSpacing(lod)*0.5f;
     float distance = rcIntervalEnd(gRc.cascadeCount-1u,r0);
@@ -238,10 +278,31 @@ void rcTraceAndDeposit(uint slot, uint lod, int3 cell, RcSurface s, float3 dir, 
     bool found = rcTraceGeometry(s.position+s.normal*0.001f,dir,distance,false,hit);
     if (found)
     {
-        RcSurface bounce;
-        energy = rcShadeHit(hit,dir,float(rcHash(slot*kRcMaxRays+k ^ gRc.tick*0x9e3779b9u))*(1.0f/4294967296.0f),bounce);
-        if (!all(isfinite(energy))) energy = float3(0);
-        if (record && gRc.secondary != 0u)
+        bool recordHit = record && gRc.secondary != 0u;
+        // Static surfaces reuse their voxel's cached radiance (RcVoxel.h).
+        // The ray that records next frame's secondary source needs the full
+        // hit surface, so it always shades.
+        // One vertex fetch serves both the voxel lookup and the shading.
+        UniformObject obj = BINDLESS_SCENE_OBJECTS(hit.slot);
+        uint i = hit.primitive * 3u;
+        StandardRasterVertex a = fetchStandardRasterVertex(obj,i);
+        StandardRasterVertex b = fetchStandardRasterVertex(obj,i+1);
+        StandardRasterVertex c = fetchStandardRasterVertex(obj,i+2);
+        RcSurface bounce = rcHitSurface(obj, hit, dir, a, b, c);
+        uint voxel = rcVoxelNone;
+        bool cached = false;
+        if (gRc.voxelCache != 0u && !recordHit && (obj.renderFlags & kObjectFlagStatic) != 0u)
+        {
+            voxel = rcVoxelFind(bounce.position,bounce.normal);
+            if (voxel != rcVoxelNone) cached = rcVoxelRead(voxel,energy);
+        }
+        if (!cached)
+        {
+            energy = rcShadeHit(obj,hit,bounce,a,b,c,float(rcHash(slot*kRcMaxRays+k ^ gRc.tick*0x9e3779b9u))*(1.0f/4294967296.0f));
+            if (!all(isfinite(energy))) energy = float3(0);
+            if (voxel != rcVoxelNone) rcVoxelWrite(voxel,energy);
+        }
+        if (recordHit)
         {
             uint at = rcSecondary(slot,gRc.tick&1u);
             uint2 n = uint2(round(rcOct(bounce.normal)*65535.0f));
@@ -254,7 +315,8 @@ void rcTraceAndDeposit(uint slot, uint lod, int3 cell, RcSurface s, float3 dir, 
     uint stop = rcHitLevel(distance,r0,gRc.cascadeCount);
     for (uint c=0; c<=stop; ++c)
     {
-        uint probe = c == 0 ? slot : rcFind(rcKey(cell>>c,lod),c);
+        if (probes.probe[c] == rcUnresolved) probes.probe[c] = rcFind(rcKey(cell>>c,lod),c);
+        uint probe = probes.probe[c];
         if (probe == rcMissing) continue;
         uint side = rcSide(c);
         uint2 d = min(uint2(rcOct(dir)*float(side)),side-1u);
@@ -264,7 +326,7 @@ void rcTraceAndDeposit(uint slot, uint lod, int3 cell, RcSurface s, float3 dir, 
 
 // Secondary probes (seeded by last frame's hits, no pixel sees them): rays
 // from their representative record. Visible probes take rays from
-// rcPixelRaysBody instead.
+// rcPixelRayClaimBody / rcPixelRayTraceBody instead.
 void rcSplitBody(uint3 group, uint lane)
 {
     if (group.x >= gRcCache[rcStats()]) return;
@@ -278,7 +340,8 @@ void rcSplitBody(uint3 group, uint lane)
     int3 cell = int3(floor(s.position/rcSpacing(lod)));
     if (!rcMatches(slot,rcKey(cell,lod))) return;
     if (lane == 0) InterlockedAdd(gRcCache[rcStats()+3],2u);
-    rcTraceAndDeposit(slot,lod,cell,s,rcProbeRayDir(slot,lane,s.normal),lane,false);
+    RcDepositProbes probes = rcDepositProbes(slot);
+    rcTraceAndDeposit(slot,lod,cell,s,rcProbeRayDir(slot,lane,s.normal),lane,false,probes);
 }
 
 // chandra trace.rs compute_rays: every request-grid pixel traces from its own
@@ -286,28 +349,94 @@ void rcSplitBody(uint3 group, uint lane)
 // probe hands out consecutive indices of its R2 sequence, so the rays of one
 // probe are stratified even though they leave different pixels. A probe seen
 // by few pixels gives each of them several rays to meet its budget.
-void rcPixelRaysBody(uint index)
+//
+// Two passes: rcPixelRayClaimBody hands out the rays per pixel and appends one
+// item per ray; rcPixelRayTraceBody traces one item per thread. Most pixels
+// get no ray (a probe's budget is spread over the first pixels to ask), so
+// tracing per pixel left most lanes of a wave idle beside the few that traced.
+static const uint kRcClaimGroup = 128u;
+static const uint kRcTraceGroup = 128u;
+groupshared uint gsRcClaimCount;
+groupshared uint gsRcClaimBase;
+
+uint rcRayItemCapacity() { return gRc.baseSlots * kRcMaxRays; }
+
+void rcPixelRayClaimBody(uint index, uint lane)
 {
-    if (index >= rcRequestGrid()) return;
-    RcSurface s = rcLoadSurface(rcRequestPixel(index),gPerFrame.invViewRotationMat);
-    if (!s.valid) return;
-    float2 band = rcLodBlend(rcLod(s.position));
-    uint levels = band.y > 0.0f ? 2u : 1u;
-    for (uint level=0; level<levels; ++level)
+    if (lane == 0u) gsRcClaimCount = 0u;
+    GroupMemoryBarrierWithGroupSync();
+
+    uint slots[2] = { rcMissing, rcMissing };
+    uint firsts[2] = { 0u, 0u };
+    uint lasts[2] = { 0u, 0u };
+    uint lods[2] = { 0u, 0u };
+    uint total = 0u;
+    if (index < rcRequestGrid())
     {
-        uint lod = uint(band.x)+level;
-        int3 cell = int3(floor(s.position/rcSpacing(lod)));
-        uint slot = rcFind(rcKey(cell,lod),0u);
-        if (slot == rcMissing || slot >= gRc.baseSlots) continue;
-        uint demand = max(gRcCache[slot*8+5],1u);
-        uint budget = rcRayBudget(demand);
-        uint share = (budget + demand - 1u) / demand;
-        uint first;
-        InterlockedAdd(gRcRayCount[slot],share,first);
-        if (first >= budget) continue;
-        uint last = min(first+share,budget);
-        InterlockedAdd(gRcCache[rcStats()+3],last-first);
-        for (uint k=first; k<last; ++k)
-            rcTraceAndDeposit(slot,lod,cell,s,rcProbeRayDir(slot,k,s.normal),k,k == 0u);
+        RcSurface s = rcLoadSurface(rcRequestPixel(index),gPerFrame.invViewRotationMat);
+        if (s.valid)
+        {
+            float2 band = rcLodBlend(rcLod(s.position));
+            uint levels = band.y > 0.0f ? 2u : 1u;
+            for (uint level=0; level<levels; ++level)
+            {
+                uint lod = uint(band.x)+level;
+                int3 cell = int3(floor(s.position/rcSpacing(lod)));
+                uint slot = rcFind(rcKey(cell,lod),0u);
+                if (slot == rcMissing || slot >= gRc.baseSlots) continue;
+                uint demand = max(gRcCache[slot*8+5],1u);
+                uint budget = rcRayBudget(demand);
+                uint share = (budget + demand - 1u) / demand;
+                uint first;
+                InterlockedAdd(gRcRayCount[slot],share,first);
+                if (first >= budget) continue;
+                slots[level] = slot;
+                firsts[level] = first;
+                lasts[level] = min(first+share,budget);
+                lods[level] = lod;
+                total += lasts[level]-first;
+            }
+        }
     }
+    uint offset = 0u;
+    if (total != 0u) InterlockedAdd(gsRcClaimCount,total,offset);
+    GroupMemoryBarrierWithGroupSync();
+    if (lane == 0u)
+    {
+        uint count = gsRcClaimCount;
+        uint base = 0u;
+        if (count != 0u)
+        {
+            InterlockedAdd(gRcPixelArgs[3],count,base);
+            uint end = min(base+count,rcRayItemCapacity());
+            InterlockedMax(gRcPixelArgs[0],(end+kRcTraceGroup-1u)/kRcTraceGroup);
+            InterlockedAdd(gRcCache[rcStats()+3],count);
+        }
+        gsRcClaimBase = base;
+    }
+    GroupMemoryBarrierWithGroupSync();
+    if (total == 0u) return;
+    uint at = gsRcClaimBase + offset;
+    uint capacity = rcRayItemCapacity();
+    [unroll]
+    for (uint level=0; level<2u; ++level)
+    {
+        if (slots[level] == rcMissing) continue;
+        for (uint k=firsts[level]; k<lasts[level]; ++k, ++at)
+            if (at < capacity)
+                gRcRayItems[at] = uint2(index, slots[level] | (k << 16u) | (lods[level] << 20u));
+    }
+}
+
+void rcPixelRayTraceBody(uint item)
+{
+    if (item >= min(gRcPixelArgs[3],rcRayItemCapacity())) return;
+    uint2 packed = gRcRayItems[item];
+    uint slot = packed.y & 0xffffu;
+    uint k = (packed.y >> 16u) & 15u;
+    uint lod = (packed.y >> 20u) & 7u;
+    RcSurface s = rcLoadSurface(rcRequestPixel(packed.x),gPerFrame.invViewRotationMat);
+    int3 cell = int3(floor(s.position/rcSpacing(lod)));
+    RcDepositProbes probes = rcDepositProbes(slot);
+    rcTraceAndDeposit(slot,lod,cell,s,rcProbeRayDir(slot,k,s.normal),k,k == 0u,probes);
 }

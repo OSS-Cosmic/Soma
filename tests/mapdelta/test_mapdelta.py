@@ -1,5 +1,6 @@
 """SOMA delta integration tests using the runtime converter."""
 import importlib.util
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -53,6 +54,48 @@ class SomaDeltaTests(unittest.TestCase):
             stats, _ = m.apply_delta(doc, delta, m.FIRST_ADD_ID)
             self.assertEqual(stats.skipped, 0)
             self.assertEqual(list(doc.objects('Entities').values())[0].tag, 'CylinderLight')
+
+    def test_diff_copies_new_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            base, work, out = root / 'base', root / 'work', root / 'out'
+            lamp = 'entities/lamp/lamp.ent'
+            for tree in (base, work):
+                (tree / 'entities/lamp').mkdir(parents=True)
+                (tree / lamp).write_text('<Entity><ModelData><Entities>'
+                                         '<PointLight ID="5" Name="light" Radius="1"/>'
+                                         '</Entities></ModelData></Entity>')
+            (work / lamp).write_text((work / lamp).read_text().replace('Radius="1"', 'Radius="2"'))
+            # A new prefab referencing a mesh nobody provides, and one deploy.sh placed.
+            new = 'entities/lamp/lamp_area.ent'
+            (work / new).write_text('<Entity><ModelData><Mesh Filename="entities/lamp/missing.dae"/>'
+                                    '</ModelData></Entity>')
+            (work / 'entities/lamp/overlay.ent').write_text('<Entity/>')
+            (work / '.redux_overlay_manifest').write_text('entities/lamp/overlay.ent\n')
+
+            self.assertEqual(m.main(['diff', str(base), str(work), '--out', str(out)]), 0)
+            self.assertTrue((out / 'entities/lamp/lamp.ent_delta').is_file())
+            self.assertEqual((out / new).read_bytes(), (work / new).read_bytes())
+            self.assertFalse((out / 'entities/lamp/overlay.ent').exists())
+            report = json.loads((out / 'generation-report.json').read_text())
+            self.assertEqual(report['new_files'], [new])
+            self.assertEqual(report['overlay_files_skipped'], ['entities/lamp/overlay.ent'])
+            self.assertEqual(report['patches'][0]['modified'], 1)
+
+            # A hand-placed file is never pruned; a copy that stopped being new is.
+            (out / 'entities/lamp/hand_placed.ent').write_text('<Entity/>')
+            (work / new).unlink()
+            self.assertEqual(m.main(['diff', str(base), str(work), '--out', str(out), '--prune']), 0)
+            self.assertFalse((out / new).exists())
+            self.assertTrue((out / 'entities/lamp/hand_placed.ent').exists())
+            self.assertEqual(json.loads((out / 'generation-report.json').read_text())['new_files'], [])
+
+            # --no-new-files only reports.
+            (work / new).write_text('<Entity/>')
+            self.assertEqual(m.main(['diff', str(base), str(work), '--out', str(out), '--no-new-files']), 0)
+            self.assertFalse((out / new).exists())
+            self.assertEqual(json.loads((out / 'generation-report.json').read_text())['new_files_not_included'],
+                             [new])
 
     def test_hpm_delta_suffix(self):
         self.assertEqual(m.delta_path_for('maps/example.hpm', 'out'), 'out/maps/example.map_delta')

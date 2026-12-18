@@ -1,3 +1,4 @@
+#include "graphics/LightingModel.h"
 #include "graphics/StandardEnvironmentPass.h"
 #include "graphics/Graphics.h"
 #include "graphics/GlobalManagedSets.h"
@@ -178,6 +179,8 @@ bool cStandardEnvironmentPass::PrepareFrame(
   frame.spotLightCount = world->GetSpotLightCount();
   frame.areaLightCount = world->GetAreaLightCount();
   frame.directionalLightCount = world->GetDirectionalLightCount();
+  frame.physicalLights = LightingModelPhysicalLights();
+  frame.ptLightEstimator = LightingModelPtLightEstimator();
   frame.afT = time;
   frame.totalFrames = mpGraphics->frameIndex;
 

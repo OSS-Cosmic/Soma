@@ -3,6 +3,24 @@ import SceneTypes;
 import bindless;
 import ILight;
 #include "RcWork.h"
+#include "RcVoxel.h"
+
+// Voxel radiance cache upkeep (RcVoxel.h): clear every entry when the probe
+// cache resets (world, settings or history change), else free entries no ray
+// has used for kRcVoxelLifetime frames. Freed entries are zeroed whole, which
+// ends probe runs through them early; a lookup that misses re-inserts.
+[shader("compute")]
+[numthreads(128,1,1)]
+void rcVoxelAge(uint3 id : SV_DispatchThreadID)
+{
+    uint entry = id.x;
+    if (entry >= kRcVoxelEntries) return;
+    uint at = entry * kRcVoxelWords;
+    // A reset clears unconditionally: a new buffer holds garbage.
+    if (gRc.geometry.w != 0u && (gRcVoxels[at] == 0u || gRc.tick - gRcVoxels[at + 6] < kRcVoxelLifetime))
+        return;
+    for (uint i = 0; i < kRcVoxelWords; ++i) gRcVoxels[at + i] = 0u;
+}
 
 [shader("compute")]
 [numthreads(128,1,1)]
@@ -14,6 +32,8 @@ void rcAge(uint3 id : SV_DispatchThreadID)
     {
         gRcDispatch[0] = 0;
         gRcDispatch[1] = gRcDispatch[2] = 1;
+        gRcPixelArgs[0] = gRcPixelArgs[3] = 0;
+        gRcPixelArgs[1] = gRcPixelArgs[2] = 1;
         for (uint i=0; i<4; ++i) gRcCache[rcStats()+i] = 0;
     }
     uint p = slot*8;
@@ -143,7 +163,7 @@ void rcLightGrid(uint3 id : SV_DispatchThreadID)
         // Bounce reach: these lists only feed bounce shading (rcShadeHit),
         // which uses each light's recent peak (SceneTypes bounce*).
         // A tube reaches its radius from anywhere on its segment: grow by half the length.
-        if (i < np) { PointLight l = gPointLights[i]; pos = l.position; radius = l.bounceRadius > 0 ? l.bounceRadius + max(l.sourceLength, 0.0f) * 0.5f : 0.0f; }
+        if (i < np) { PointLight l = gPointLights[i]; pos = l.position; radius = l.bounceRadius > 0 ? l.bounceRadius + l.shapeHalfSpan() : 0.0f; }
         else if (i < np+ns) { SpotLight l = gSpotLights[i-np]; pos = l.position; radius = l.bounceRadius; }
         else { RectLight l = gAreaLights[i-np-ns]; pos = l.position; radius = l.bounceRadius; }
         float3 d = max(abs(pos-center)-1,0.0f);

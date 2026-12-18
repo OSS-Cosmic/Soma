@@ -64,6 +64,7 @@ protected:
 	void AddPropertySetBox(cWidgetTab* apParentTab);
 	void AddPropertySetDirectional(cWidgetTab* apParentTab);
 	void AddPropertySetCylinder(cWidgetTab* apParentTab);
+	void AddPropertySetBoxEmitter(cWidgetTab* apParentTab);
 
 	
 	bool InputCallback(iWidget* apWidget, const cGuiMessageData& aData);
@@ -106,9 +107,12 @@ protected:
 	cEditorInputNumber* mpInpReduxReach;
 	cEditorInputBool* mpInpReduxReachDerived;
 	cEditorInputNumber* mpInpReduxSourceRadius;
-	// Checked while the intensity follows the retail Radius * Brightness
-	// (no Re_Intensity authored).
-	cEditorInputBool* mpInpReduxIntensityRetail;
+	// Photometry mode: 0 = Retail (Radius * Brightness promoted, no Re_
+	// photometry authored), 1 = Direct (authored Re_ Intensity / reach / source
+	// radius; the game then ignores Radius and Brightness).
+	cEditorInputEnum* mpInpPhotometryMode;
+	// "unused in Direct mode" hint under the retail rows.
+	cWidgetLabel* mpLabelRetailUnused;
 
 	// Retail SOMA photometry: intensity = Radius * Brightness, attenuation
 	// exponent FalloffPow, spot cone edge SpotFalloffPow.
@@ -192,6 +196,7 @@ protected:
 	// Cylinder (tube) light specific
 	cEditorInputNumber* mpInpCylinderLength;
 	cEditorInputBool* mpInpCylinderCapEnds;
+	cEditorInputVec3* mpInpBoxEmitterSize;
 };
 
 

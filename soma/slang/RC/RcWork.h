@@ -7,9 +7,14 @@
 [vk::binding(43,2)] RWStructuredBuffer<uint4> gRcDirections;
 [vk::binding(44,2)] RWStructuredBuffer<uint> gRcLights;
 [vk::binding(45,2)] RWStructuredBuffer<uint> gRcDispatch;
-// Rays handed out per base slot this frame (rcPixelRays); index k of a probe's
+// Rays handed out per base slot this frame (rcPixelRayClaim); index k of a probe's
 // R2 sequence, so rays from different pixels stay stratified.
 [vk::binding(46,2)] RWStructuredBuffer<uint> gRcRayCount;
+// Rays claimed by rcPixelRayClaim, one item per ray, traced by rcPixelRayTrace
+// (RcSplit.h). x: request index; y: slot | k << 16 | lod << 20.
+[vk::binding(51,2)] RWStructuredBuffer<uint2> gRcRayItems;
+// rcPixelRayTrace indirect args (x, y, z) and the item count in word 3.
+[vk::binding(52,2)] RWStructuredBuffer<uint> gRcPixelArgs;
 uint rcDirOffset(uint slot,uint c)
 {
     return rcDirectionStart(c,gRc.baseSlots)+(slot-rcSlotStart(c,gRc.baseSlots))*rcSide(c)*rcSide(c);
@@ -43,24 +48,26 @@ RcSurface rcSource(uint request)
 
 // Split one full-length ray into transparent intervals and a single hit.
 // Count in the low half and clear samples in the high half of the fourth
-// word. Reserve a sample before adding RGB to bound integer accumulation.
+// word. A sample is reserved with one add before its RGB is added, bounding
+// integer accumulation: past kRcDepositCap the add is taken back. (A cell the
+// merge never visits keeps accumulating, so the bound is needed.)
+static const uint kRcDepositCap = 32768u;
 void rcDeposit(uint at,bool clear,float3 energy)
 {
-    uint count;
-    InterlockedAdd(gRcDirections[at].w,0u,count);
-    for (;;)
+    uint add = clear ? 65537u : 1u;
+    uint prior;
+    InterlockedAdd(gRcDirections[at].w,add,prior);
+    if ((prior & 65535u) >= kRcDepositCap)
     {
-        if ((count & 65535u) == 65535u) return;
-        uint prior;
-        InterlockedCompareExchange(gRcDirections[at].w,count,count+(clear ? 65537u : 1u),prior);
-        if (prior == count) break;
-        count = prior;
+        InterlockedAdd(gRcDirections[at].w,0u-add);
+        return;
     }
     if (!clear)
     {
+        // Dark hits are common; skip the empty adds.
         uint3 q = uint3(round(energy*2048.0f));
-        InterlockedAdd(gRcDirections[at].x,q.x);
-        InterlockedAdd(gRcDirections[at].y,q.y);
-        InterlockedAdd(gRcDirections[at].z,q.z);
+        if (q.x != 0u) InterlockedAdd(gRcDirections[at].x,q.x);
+        if (q.y != 0u) InterlockedAdd(gRcDirections[at].y,q.y);
+        if (q.z != 0u) InterlockedAdd(gRcDirections[at].z,q.z);
     }
 }

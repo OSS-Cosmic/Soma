@@ -24,11 +24,12 @@ namespace hpl {
 //   float3 radiance, thp, origin, direction   12 floats
 //   float  firstRayLength, coneWidth, coneSpreadAngle
 //   uint   currStep, transmitCount, status, rngHi, rngLo
+//   float  misBsdfPdf; uint misCellFlat, misCounts
 //
-// 20 4-byte scalars. Keep in step with that struct; a field added there and
+// 23 4-byte scalars. Keep in step with that struct; a field added there and
 // not here is not a build break -- DXR rejects the state object at runtime
 // (CreateStateObject E_INVALIDARG) or the trace corrupts.
-constexpr uint32_t kScatterPayloadSize = 20u * 4u;
+constexpr uint32_t kScatterPayloadSize = 23u * 4u;
 
 // BuiltInTriangleIntersectionAttributes: the two barycentrics every triangle
 // hit group reports. None of the engine's ray-tracing shaders declare an

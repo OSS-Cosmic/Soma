@@ -1886,6 +1886,8 @@ namespace hpl {
 			const float fIllumBrightness = cMath::Max(GetAttributeFloat(apElement, "IllumBrightness", 1.0f), 0.0f);
 			pMeshEntity->SetIllumColor(cColor(illumColor.r * fIllumBrightness, illumColor.g * fIllumBrightness,
 											  illumColor.b * fIllumBrightness, 1.0f));
+			// Lighting-only emission scale (GI / path tracer / probes).
+			pMeshEntity->SetGiEmissionMul(cMath::Max(GetAttributeFloat(apElement, "IllumLightMul", 1.0f), 0.0f));
 		}
 
 		alstMeshEntities.push_back(pMeshEntity);

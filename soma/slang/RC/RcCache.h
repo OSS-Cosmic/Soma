@@ -109,21 +109,44 @@ float4 rcReadIrradiance(uint slot,float2 uv)
     return result;
 }
 
-float4 rcInterpolate(float3 pos,float3 normal,uint lod)
+// The eight probes of cascade c around pos (cascade 0: the base probes the
+// irradiance reads), looked up once so several directions can share them.
+struct RcCorners
 {
-    float3 grid = pos/rcSpacing(lod)-0.5f;
-    float3 f = frac(grid);
+    uint slot[8];
+    float3 f;
+};
+RcCorners rcCorners(float3 pos,uint lod,uint c)
+{
+    RcCorners k;
+    float3 grid = pos/(rcSpacing(lod)*float(1u<<c))-0.5f;
+    int3 base = int3(floor(grid));
+    k.f = grid-float3(base);
+    [unroll]
+    for (uint i = 0; i < 8; ++i)
+        k.slot[i] = rcFind(rcKey(base+int3(i&1u,(i>>1u)&1u,i>>2u),lod),c);
+    return k;
+}
+
+float4 rcInterpolateAt(RcCorners k,float3 normal)
+{
+    float2 uv = rcOct(normal);
     float4 result = float4(0);
+    [unroll]
     for (uint i = 0; i < 8; ++i)
     {
-        int3 corner = int3(i&1u,(i>>1u)&1u,i>>2u);
-        uint slot = rcFind(rcKey(int3(floor(grid))+corner,lod),0);
+        uint slot = k.slot[i];
         if (slot == rcMissing || gRcCache[8*slot+6] == 0u) continue;
-        float3 w = lerp(1-f,f,float3(corner));
-        float4 irr = rcReadIrradiance(slot,rcOct(normal));
+        float3 w = lerp(1-k.f,k.f,float3(int3(i&1u,(i>>1u)&1u,i>>2u)));
+        float4 irr = rcReadIrradiance(slot,uv);
         float age = float(gRc.tick-gRcCache[8*slot+3]);
         float weight = w.x*w.y*w.z*irr.a*rcAgeWeight(age,float(rcLifetime(gRc.pixelStride)));
         result += weight*float4(irr.rgb,1);
     }
     return result;
+}
+
+float4 rcInterpolate(float3 pos,float3 normal,uint lod)
+{
+    return rcInterpolateAt(rcCorners(pos,lod,0u),normal);
 }

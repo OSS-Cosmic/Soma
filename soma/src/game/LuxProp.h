@@ -192,6 +192,8 @@ public:
 class cLuxProp_LightData
 {
 public:
+	// mOnColor = mBaseOnColor * effect base colour (rgb; alpha = specular kept).
+	cColor mBaseOnColor;
 	cColor mOnColor;
 	float mfOnRadius;
 	bool mbFlickering;

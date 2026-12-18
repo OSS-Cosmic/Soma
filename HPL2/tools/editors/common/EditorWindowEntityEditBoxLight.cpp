@@ -29,10 +29,121 @@
 #include "EntityWrapperLightBox.h"
 #include "EntityWrapperLightDirectional.h"
 #include "EntityWrapperLightCylinder.h"
+#include "EntityWrapperLightBoxEmitter.h"
 
 #include "EditorAction.h"
 
 #include "EditorInput.h"
+
+//------------------------------------------------------------
+
+// Switches a Dual-schema light between Retail photometry (Radius * Brightness
+// promoted by the loader) and Direct photometry (authored Re_ values). One
+// undo step; Undo restores the exact authored Re_ values, which a plain
+// "_Set" flag toggle cannot (re-enabling a flag re-seeds from the inherited value).
+namespace
+{
+	// SourceRadius is the emitter size, shared by both modes: never switched here.
+	const int gvPhotometryKeys[] = { eLightFloat_Intensity, eLightFloat_Radius,
+									 eLightFloat_FlickerOffIntensity };
+	const int glPhotometryKeyNum = (int)(sizeof(gvPhotometryKeys)/sizeof(gvPhotometryKeys[0]));
+
+	struct sPhotometrySnapshot
+	{
+		bool mvAuthored[glPhotometryKeyNum];
+		float mvValue[glPhotometryKeyNum];
+	};
+}
+
+class cEditorActionLightPhotometryMode : public iEditorActionWorldModifier
+{
+public:
+	cEditorActionLightPhotometryMode(iEditorWorld* apWorld, int alID, bool abDirect)
+		: iEditorActionWorldModifier("Set light photometry mode", apWorld), mlID(alID), mbDirect(abDirect)
+	{
+		iEntityWrapperLight* pLight = GetLight();
+		mbValid = pLight!=NULL;
+		if(mbValid==false) return;
+
+		Snapshot(pLight, mOld);
+
+		// Direct: start from what the light currently resolves to, so the switch
+		// changes nothing visible until a value is edited.
+		hpl::cRayTracedLightParameters params = pLight->ResolvedPhotometry();
+		mfSeedIntensity = params.mfIntensity;
+		mfSeedReach = params.mfRadius;
+		mfSeedFlickerOff = params.mfFlickerOffIntensity;
+	}
+
+	bool IsValidAction() { return mbValid; }
+
+protected:
+	void DoModify()
+	{
+		iEntityWrapperLight* pLight = GetLight();
+		if(pLight==NULL) return;
+
+		if(mbDirect)
+		{
+			const float vSeed[] = { mfSeedIntensity, mfSeedReach, mfSeedFlickerOff };
+			for(int i=0;i<glPhotometryKeyNum;++i)
+				SetAuthored(pLight, gvPhotometryKeys[i], true, vSeed[i]);
+		}
+		else
+		{
+			for(int i=0;i<glPhotometryKeyNum;++i)
+				SetAuthored(pLight, gvPhotometryKeys[i], false, 0.0f);
+		}
+		pLight->UpdateEntity();
+	}
+
+	void UndoModify()
+	{
+		iEntityWrapperLight* pLight = GetLight();
+		if(pLight==NULL) return;
+
+		for(int i=0;i<glPhotometryKeyNum;++i)
+			SetAuthored(pLight, gvPhotometryKeys[i], mOld.mvAuthored[i], mOld.mvValue[i]);
+		pLight->UpdateEntity();
+	}
+
+private:
+	iEntityWrapperLight* GetLight()
+	{
+		iEntityWrapper* pEnt = mpEditorWorld->GetEntity(mlID);
+		if(pEnt==NULL || pEnt->GetTypeID()!=eEditorEntityType_Light) return NULL;
+		return static_cast<iEntityWrapperLight*>(pEnt);
+	}
+
+	static void Snapshot(iEntityWrapperLight* apLight, sPhotometrySnapshot& aOut)
+	{
+		for(int i=0;i<glPhotometryKeyNum;++i)
+		{
+			aOut.mvAuthored[i] = apLight->HasReduxOverride(eVariableType_Float, gvPhotometryKeys[i]);
+			aOut.mvValue[i] = 0.0f;
+			if(aOut.mvAuthored[i])
+				apLight->GetProperty(gvPhotometryKeys[i] + LightReduxPropIdOffset, aOut.mvValue[i]);
+		}
+	}
+
+	// Authored = the "_Set" flag on (seeds) plus the exact value; not authored =
+	// flag off (clears the override). Both go through the wrapper's property API,
+	// which re-applies the light's engine values.
+	static void SetAuthored(iEntityWrapperLight* apLight, int alKey, bool abAuthored, float afValue)
+	{
+		const int lSetId = apLight->GetReduxSetPropId(eVariableType_Float, alKey);
+		if(lSetId<0) return;
+		apLight->SetProperty(lSetId, abAuthored);
+		if(abAuthored)
+			apLight->SetProperty(alKey + LightReduxPropIdOffset, afValue);
+	}
+
+	int mlID;
+	bool mbDirect;
+	bool mbValid;
+	sPhotometrySnapshot mOld;
+	float mfSeedIntensity, mfSeedReach, mfSeedFlickerOff;
+};
 
 //------------------------------------------------------------
 
@@ -55,6 +166,7 @@ cEditorWindowEntityEditBoxLight::cEditorWindowEntityEditBoxLight(cEditorEditMode
 	mpInpDirectionalAngularRadius = NULL;
 	mpInpCylinderLength = NULL;
 	mpInpCylinderCapEnds = NULL;
+	mpInpBoxEmitterSize = NULL;
 
 	// Box and area lights never build the Raytraced group, but OnUpdate still
 	// tests these.
@@ -63,7 +175,8 @@ cEditorWindowEntityEditBoxLight::cEditorWindowEntityEditBoxLight(cEditorEditMode
 	mpInpReduxReach = NULL;
 	mpInpReduxReachDerived = NULL;
 	mpInpReduxSourceRadius = NULL;
-	mpInpReduxIntensityRetail = NULL;
+	mpInpPhotometryMode = NULL;
+	mpLabelRetailUnused = NULL;
 	mpInpBrightness = NULL;
 	mpInpFalloffPow = NULL;
 	mpInpSpotFalloffPow = NULL;
@@ -120,6 +233,11 @@ void cEditorWindowEntityEditBoxLight::Create()
 		pTab = mpTabs->AddTab(_W("Cylinder"));
 		AddPropertySetCylinder(pTab);
 	}
+	else if(lLightType==eEditorEntityLightType_BoxEmitter)
+	{
+		pTab = mpTabs->AddTab(_W("Box Emitter"));
+		AddPropertySetBoxEmitter(pTab);
+	}
 
 	mpTabFlicker = mpTabs->AddTab(_W("Flicker"));
 	AddPropertySetFlicker(mpTabFlicker);
@@ -166,7 +284,8 @@ void cEditorWindowEntityEditBoxLight::AddPropertyGobo(cWidgetTab *apParentTab)
 	mpInpGobo = CreateInputFile(vPos, _W("Gobo"), "", mpGroupGobo, 120);
 	mpInpGobo->SetInitialPath(mpEditor->GetMainLookUpDir(eDir_Lights));
 	mpInpGobo->SetBrowserType(eEditorResourceType_Texture);
-	if(mpLight->GetLightType()==eEditorEntityLightType_Point || mpLight->GetLightType()==eEditorEntityLightType_Cylinder)
+	if(mpLight->GetLightType()==eEditorEntityLightType_Point || mpLight->GetLightType()==eEditorEntityLightType_Cylinder ||
+	   mpLight->GetLightType()==eEditorEntityLightType_BoxEmitter)
 		mpInpGobo->SetBrowserSubType(eEditorTextureResourceType_CubeMap);
 	else
 		mpInpGobo->SetBrowserSubType(eEditorTextureResourceType_2D);
@@ -259,17 +378,24 @@ cVector3f cEditorWindowEntityEditBoxLight::AddPropertyRayTracedGroup(cWidgetTab*
 	mpGroupRayTraced = mpSet->CreateWidgetGroup(avPos, cVector2f(175, 175), _W("Lighting"), apParentTab);
 	mpGroupRayTraced->SetDefaultFontSize(iEditorInput::GetFontSize());
 
-	// Retail SOMA fields first: they are the light, and the engine promotes
-	// them for both renderers.
+	// One mode for the whole photometry, exactly the game loader's rule
+	// (cEngineFileLoading::LoadLight): any authored Re_ photometry value means
+	// the Re_ values alone are used and Radius / Brightness are ignored.
 	cVector3f vPos(10, 10, 0.1f);
+	mpInpPhotometryMode = CreateInputEnum(vPos, _W("Photometry"), "", tWStringList(), mpGroupRayTraced, 150);
+	mpInpPhotometryMode->AddValue(_W("Retail (Radius x Brightness)"));
+	mpInpPhotometryMode->AddValue(_W("Direct (Intensity / Reach)"));
+	vPos.y += mpInpPhotometryMode->GetSize().y + 5;
+
+	// Retail SOMA fields: promoted to the light's intensity and reach in Retail mode.
 	mpInpRadius = CreateInputNumber(vPos, _W("Radius"), "", mpGroupRayTraced, 50, 0.5f);
 	vPos.y += mpInpRadius->GetSize().y + 5;
 	vPos = AddPropertyRetailRows(mpGroupRayTraced, vPos);
+	mpLabelRetailUnused = mpSet->CreateWidgetLabel(vPos, 0, _W("Direct: Radius unused; Brightness only scales a derived Reach"), mpGroupRayTraced);
+	vPos.y += 15;
 	vPos.y += 5;
 
-	// Direct values (Re_): override the promoted ones when authored.
-	mpInpReduxIntensityRetail = CreateInputBool(vPos, _W("Intensity from retail"), "", mpGroupRayTraced);
-	vPos.y += mpInpReduxIntensityRetail->GetSize().y + 5;
+	// Direct values (Re_): used only in Direct mode.
 
 	mpInpReduxIntensity = CreateInputNumber(vPos, _W("Intensity"), "", mpGroupRayTraced, 50, 0.5f);
 	vPos.y += mpInpReduxIntensity->GetSize().y + 5;
@@ -295,12 +421,23 @@ cVector3f cEditorWindowEntityEditBoxLight::AddPropertyRayTracedGroup(cWidgetTab*
 
 void cEditorWindowEntityEditBoxLight::UpdateRayTracedGroupState()
 {
-	if(mpInpReduxReach==NULL) return;
-	// The reach is typed only when it is not derived from the intensity, and
-	// the intensity only when it does not follow the retail fields.
-	mpInpReduxReach->SetCanEdit(mpInpReduxReachDerived->GetValue()==false);
-	if(mpInpReduxIntensityRetail)
-		mpInpReduxIntensity->SetCanEdit(mpInpReduxIntensityRetail->GetValue()==false);
+	if(mpInpReduxReach==NULL || mpInpPhotometryMode==NULL) return;
+	// Only the rows the game actually reads in the current mode are editable.
+	// FalloffPow / SpotFalloffPow apply in both modes and stay editable.
+	const bool bDirect = mpInpPhotometryMode->GetValue()==1;
+	const bool bReachDerived = mpInpReduxReachDerived->GetValue();
+	mpInpRadius->SetCanEdit(bDirect==false);
+	// A derived reach is intensity / Brightness (iLight::Resolved), so Brightness
+	// still matters in Direct mode until a reach is authored.
+	if(mpInpBrightness) mpInpBrightness->SetCanEdit(bDirect==false || bReachDerived);
+	if(mpLabelRetailUnused) mpLabelRetailUnused->SetVisible(bDirect);
+
+	mpInpReduxIntensity->SetCanEdit(bDirect);
+	mpInpReduxReachDerived->GetHandle()->SetEnabled(bDirect);
+	mpInpReduxReach->SetCanEdit(bDirect && bReachDerived==false);
+	// The emitter size is shape, not photometry: editable in both modes
+	// (physical lights are spheres/capsules of this radius; 0 = engine default).
+	mpInpReduxSourceRadius->SetCanEdit(true);
 }
 
 //------------------------------------------------------------
@@ -571,6 +708,28 @@ void cEditorWindowEntityEditBoxLight::AddPropertySetCylinder(cWidgetTab* apParen
 
 //------------------------------------------------------------
 
+void cEditorWindowEntityEditBoxLight::AddPropertySetBoxEmitter(cWidgetTab* apParentTab)
+{
+	cVector3f vPos = cVector3f(10,10,0.1f);
+	// Rotation orients the box (its local X/Y/Z are the size axes).
+	AddPropertyRotation(apParentTab);
+	mpInpRotation->SetPosition(vPos);
+	vPos.y += mpInpRotation->GetSize().y+10;
+
+	// Full box size (world units) along the light's local X/Y/Z. Every face emits.
+	mpInpBoxEmitterSize = CreateInputVec3(vPos, _W("Source Size"), "", apParentTab, 50, tWStringList(),
+										  eEditorInputLayoutStyle_RowLabelOnTop, 0.05f);
+	vPos.y += mpInpBoxEmitterSize->GetSize().y + 5;
+
+	AddPropertyCastShadows(apParentTab);
+	mpGroupShadows->SetPosition(vPos);
+	vPos.y += mpGroupShadows->GetSize().y + 5;
+
+	vPos = AddPropertyLightValues(apParentTab, vPos);
+}
+
+//------------------------------------------------------------
+
 void cEditorWindowEntityEditBoxLight::AddPropertySetBox(cWidgetTab* apParentTab)
 {
 	cVector3f vPos = cVector3f(10,10,0.1f);
@@ -658,8 +817,8 @@ void cEditorWindowEntityEditBoxLight::OnUpdate(float afTimeStep)
 	if(mpInpFalloffPow) mpInpFalloffPow->SetValue(mpLight->GetFalloffPow(), false);
 	if(mpInpSpotFalloffPow)
 		mpInpSpotFalloffPow->SetValue(((cEntityWrapperLightSpot*)mpLight)->GetSpotFalloffPow(), false);
-	if(mpInpReduxIntensityRetail)
-		mpInpReduxIntensityRetail->SetValue(mpLight->HasReduxOverride(eVariableType_Float, eLightFloat_Intensity)==false, false);
+	if(mpInpPhotometryMode)
+		mpInpPhotometryMode->SetValue(mpLight->UsesDirectPhotometry() ? 1 : 0, false);
 
 	if(mpInpReduxIntensity)
 	{
@@ -713,6 +872,12 @@ void cEditorWindowEntityEditBoxLight::OnUpdate(float afTimeStep)
 		mpInpCylinderLength->SetValue(((cEntityWrapperLightCylinder*)mpLight)->GetSourceLength(), false);
 		mpInpCylinderCapEnds->SetValue(((cEntityWrapperLightCylinder*)mpLight)->GetCapEnds(), false);
 	}
+	////////////
+	// Box emitter
+	else if(lightType==eEditorEntityLightType_BoxEmitter)
+	{
+		mpInpBoxEmitterSize->SetValue(((cEntityWrapperLightBoxEmitter*)mpLight)->GetSourceSize(), false);
+	}
 }
 
 //------------------------------------------------------------
@@ -755,7 +920,8 @@ bool cEditorWindowEntityEditBoxLight::WindowSpecificInputCallback(iEditorInput* 
 		strFilename = cString::To8Char(mpInpGobo->GetValue());
 
 		eEditorTextureResourceType texType = (mpLight->GetLightType()==eEditorEntityLightType_Point ||
-											  mpLight->GetLightType()==eEditorEntityLightType_Cylinder)?
+											  mpLight->GetLightType()==eEditorEntityLightType_Cylinder ||
+											  mpLight->GetLightType()==eEditorEntityLightType_BoxEmitter)?
 										eEditorTextureResourceType_CubeMap :
 										eEditorTextureResourceType_2D;
 
@@ -904,12 +1070,11 @@ bool cEditorWindowEntityEditBoxLight::WindowSpecificInputCallback(iEditorInput* 
 		if(lSetId>=0)
 			pAction = mpEntity->CreateSetPropertyActionBool(lSetId, mpInpReduxReachDerived->GetValue()==false);
 	}
-	else if(apInput==mpInpReduxIntensityRetail)
+	else if(apInput==mpInpPhotometryMode)
 	{
-		// "From retail" is the absence of an authored Re_Intensity.
-		const int lSetId = mpLight->GetReduxSetPropId(eVariableType_Float, eLightFloat_Intensity);
-		if(lSetId>=0)
-			pAction = mpEntity->CreateSetPropertyActionBool(lSetId, mpInpReduxIntensityRetail->GetValue()==false);
+		const bool bDirect = mpInpPhotometryMode->GetValue()==1;
+		if(bDirect != mpLight->UsesDirectPhotometry())
+			pAction = hplNew(cEditorActionLightPhotometryMode,(mpEntity->GetEditorWorld(), lID, bDirect));
 	}
 	else if(apInput==mpInpBrightness)
 	{
@@ -1046,6 +1211,10 @@ bool cEditorWindowEntityEditBoxLight::WindowSpecificInputCallback(iEditorInput* 
 	else if(mpInpCylinderCapEnds && apInput==mpInpCylinderCapEnds)
 	{
 		pAction = mpEntity->CreateSetPropertyActionBool(eLightCylinderBool_CapEnds, mpInpCylinderCapEnds->GetValue());
+	}
+	else if(mpInpBoxEmitterSize && apInput==mpInpBoxEmitterSize)
+	{
+		pAction = mpEntity->CreateSetPropertyActionVector3f(eLightBoxEmitterVec3f_SourceSize, mpInpBoxEmitterSize->GetValue());
 	}
 	else if(mpInpCylinderLength && apInput==mpInpCylinderLength)
 	{

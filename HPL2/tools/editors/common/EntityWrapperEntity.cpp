@@ -471,7 +471,8 @@ void cEntityWrapperEntity::OnSetVar(const tWString& asName, const tWString& asVa
 		mbAffectedByDecal = bValue;
 	}
 
-	if(asName==_W("ColorMul") || asName==_W("IllumColor") || asName==_W("IllumBrightness"))
+	if(asName==_W("ColorMul") || asName==_W("IllumColor") || asName==_W("IllumBrightness") ||
+	   asName==_W("IllumLightMul"))
 		ApplyMeshTints();
 
 	if(bUpdateEnt) pEnt->Update();
@@ -500,6 +501,19 @@ void cEntityWrapperEntity::ApplyMeshTints()
 	pMeshEntity->SetIllumColor(cColor(illumColor.r, illumColor.g, illumColor.b, fIllumBrightness));
 	// Brightness is display-only; GI uses the tint at full strength (as in game).
 	pMeshEntity->SetRenderFlagBit(eRenderableFlag_GiIgnoreIllumBrightness, true);
+
+	// How much the glow lights the scene (GI / path tracer / probes), as LuxProp.
+	tWString sIllumLightMul;
+	const bool bIllumLightMul = mpClass->GetVarValue(_W("IllumLightMul"), sIllumLightMul);
+	const float fDefault = GetDefaultIllumLightMul();
+	pMeshEntity->SetGiEmissionMul(bIllumLightMul ? cMath::Max(cString::ToFloat(cString::To8Char(sIllumLightMul).c_str(), fDefault), 0.0f) : fDefault);
+}
+
+float cEntityWrapperEntity::GetDefaultIllumLightMul()
+{
+	// As LuxProp: a prop with its own lights glows for the camera only.
+	cEngineEntityLoadedMeshAggregate* pAgg = dynamic_cast<cEngineEntityLoadedMeshAggregate*>(mpEngineEntity);
+	return (pAgg && pAgg->GetLights().empty()==false) ? 0.0f : 1.0f;
 }
 
 void cEntityWrapperEntity::OnSetActive(bool abX)

@@ -689,6 +689,23 @@ private:
   // record the TLAS build; called at the end of PrepareFrame.
   void BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum);
 
+  // Light emitters in the TLAS (kRayMaskEmitter): every lit point/spot/rect
+  // light is one procedural instance of a shared unit-AABB BLAS, scaled to
+  // its emitter's bounds. The path tracer's intersection shader tests the
+  // exact sphere/capsule/rect (ILight.hitEmitter) inside it. Filled from the
+  // uploaded light structs in PrepareFrame, consumed by BuildTlas.
+  struct EmitterBounds {
+    float center[3];
+    float half[3];
+    uint32_t customIndex; // (light type << kEmitterInstanceTypeShift) | slot
+  };
+  std::vector<EmitterBounds> mvEmitterBounds;
+  RISharedPointer<RIAccelStructure> mpEmitterBlas;
+  RISharedPointer<RIBuffer> mpEmitterBlasStorage;
+  RISharedPointer<RIBuffer> mpEmitterAabbBuffer;
+  // Build the unit-AABB BLAS once (blasSubmit); false if it cannot be built.
+  bool EnsureEmitterBlas(cGraphics::FrameContext *cntx);
+
   // Fog + light buffers are dynamic: rebuilt + uploaded every frame by
   // PrepareFrame and grown on demand (reserved = doubling capacity; count =
   // elements the last submit wrote, slot = index). Each is pinned to the defer

@@ -294,6 +294,8 @@ void cEntityWrapperLightSpot::DrawLightTypeSpecific(cEditorWindowViewport* apVie
 		apFunctions->DebugDrawLine(pFrustum->GetVertex(i==4?7:i-1), pFrustum->GetVertex(i), frustumCol);
 	for(int i=0; i<4; ++i)
 		apFunctions->DebugDrawLine(pFrustum->GetVertex(i), pFrustum->GetVertex(i+4), frustumCol);
+	// The physical emitter: the sphere bounce rays hit (fit it inside the bulb).
+	apFunctions->DebugDrawSphere(mvPosition, GetEmitterRadius(), cColor(1, 1, 0, 1));
 }
 
 //---------------------------------------------------------------------------

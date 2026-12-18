@@ -1,3 +1,4 @@
+#include "graphics/LightingModel.h"
 #include "graphics/HybridRenderer.h"
 #include "graphics/Image.h" // Image::GetBindlessSlot (light gobos read the slot)
 #include "graphics/RITypes.h"
@@ -183,13 +184,15 @@ cHybridRenderer::cHybridRenderer(cGraphics *apGraphics, cResources *apResources)
     // packedHitInfoTexture and applies parallax-occlusion barycentric
     // correction for height-mapped diffuse surfaces.
     loadSlangCompute(m_vBufferPomBary, "VBufferPomBary.cs", "csMain");
-    // PathTracePass — per-pixel reference path tracer. One .spv, four entry
-    // points (rayGen / ptMiss / ptCloseHit / ptAnyHit). Shadow rays use inline
-    // RayQuery, so no second hit group is needed (SBT stays single-ray-type).
+    // PathTracePass — per-pixel reference path tracer. One .spv, five entry
+    // points (rayGen / ptMiss / ptCloseHit / ptAnyHit / ptEmitterIntersect).
+    // Shadow rays use inline RayQuery (single ray type). The intersection
+    // shader adds hit group 1 (procedural) for the light emitters' AABB
+    // instances; triangles stay on hit group 0.
     {
       auto pt_bin = RIProgram::loadShaderStage(apResources->GetFileSearcher(),
                                                "PathTracePass.rt");
-      std::array<RIProgram::ModuleStage, 4> stages = {
+      std::array<RIProgram::ModuleStage, 5> stages = {
           RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_RAYGEN, pt_bin,
                                  "rayGen"},
           RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_MISS, pt_bin,
@@ -197,7 +200,9 @@ cHybridRenderer::cHybridRenderer(cGraphics *apGraphics, cResources *apResources)
           RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_CLOSEST_HIT, pt_bin,
                                  "ptCloseHit"},
           RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_ANY_HIT, pt_bin,
-                                 "ptAnyHit"}};
+                                 "ptAnyHit"},
+          RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_INTERSECTION, pt_bin,
+                                 "ptEmitterIntersect"}};
       m_pathTrace.initialize(&mpGraphics->device, stages, externalLayouts,
                              "Hybrid.pathTrace");
     }
@@ -1269,6 +1274,8 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   perFrame.zNear = apFrustum->GetNearPlane();
   perFrame.zFar = apFrustum->GetFarPlane();
   perFrame.allLightsCastShadows = mpGraphics->allLightsCastShadows ? 1u : 0u;
+  perFrame.physicalLights = LightingModelPhysicalLights();
+  perFrame.ptLightEstimator = LightingModelPtLightEstimator();
   // invViewRotationMat = rotation part of the inverse view matrix (camera
   // world-space basis, translation zeroed). Translucent.frag rotates the
   // view-space cube-map reflection vector into world space with it (matching

@@ -2292,8 +2292,13 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
         RITextureBarrier(state->normalTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
                          RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE, RI_BARRIER_ASPECT_COLOR));
-    mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
-        RI_PogoShaderBarrier(state->shadingNormalTexture[index].Get(), false));
+    {
+      // RC's indirect pass (compute) reads the shading normal too.
+      RITextureBarrier shadingNormal =
+          RI_PogoShaderBarrier(state->shadingNormalTexture[index].Get(), false);
+      shadingNormal.afterStages |= RI_STAGE_COMPUTE;
+      mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(shadingNormal);
+    }
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
         state->surfaceTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
         RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE,
@@ -2330,9 +2335,12 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     // Render validates everything before recording, so a failure leaves the
     // targets as attachments; either way hand them back to shader-read (the
     // resolve then samples the identity material path).
-    for (RITexture *target : decalTargets)
-      mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
-          RI_PogoShaderBarrier(target, false));
+    for (RITexture *target : decalTargets) {
+      // The decal normal also feeds RC's indirect pass (compute).
+      RITextureBarrier toRead = RI_PogoShaderBarrier(target, false);
+      toRead.afterStages |= RI_STAGE_COMPUTE;
+      mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(toRead);
+    }
     state->decalColorInitialized[index] = true;
   }
 
@@ -2586,6 +2594,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     rcInputs.position = state->positionView[index].Get();
     rcInputs.normal = state->normalView[index].Get();
     rcInputs.surface = state->surfaceView[index].Get();
+    // The same shading normal the resolve lights with (decals may replace it).
+    rcInputs.shadingNormal = decalsRendered ? state->decalNormalView[index].Get()
+                                            : state->shadingNormalView[index].Get();
     rcInputs.velocity = state->velocityView[index].Get();
     rcInputs.reset = temporalFrame.historyReset || temporalFrame.projectionDiscontinuity;
     rcInputs.giQuality = giQuality;
