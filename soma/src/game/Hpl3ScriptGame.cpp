@@ -3,7 +3,7 @@
 // SOMA's scripts reach the game in two ways: global functions (cLux_*,
 // cScript_*, Entity_*, ...) and methods on engine objects (cLuxMap, cWorld,
 // cSoundEntity, ...). Methods whose C++ class and signature match are bound
-// automatically (kAutoBindings); this file covers what needs translation:
+// through class reflection. This file handles translations such as
 // entity lookup by HPL3 enum / tID, script globals, entity variables,
 // callbacks, and the '#include' resolver.
 

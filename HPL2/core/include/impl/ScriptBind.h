@@ -19,7 +19,6 @@
 
 #include <angelscript.h>
 
-
 #include <cstring>
 #include <new>
 #include <string>
@@ -43,7 +42,8 @@ namespace detail {
 // does not match (a reference for a by-value decl, a larger value type) leaves
 // the script's return slot unbuilt or writes past it.
 enum class RetKind { Void, Reference, Handle, Primitive, Value };
-void CheckReturn(asIScriptGeneric *g, RetKind kind, size_t size, const char *cppType);
+void CheckReturn(asIScriptGeneric *g, RetKind kind, size_t size,
+                 const char *cppType);
 
 template <class T> struct Arg {
   static T get(asIScriptGeneric *g, asUINT i) {
@@ -65,15 +65,22 @@ template <class T> struct Arg {
 };
 
 template <class R> constexpr RetKind KindOf() {
-  if constexpr (std::is_void_v<R>) return RetKind::Void;
-  else if constexpr (std::is_reference_v<R>) return RetKind::Reference;
-  else if constexpr (std::is_pointer_v<R>) return RetKind::Handle;
-  else if constexpr (std::is_arithmetic_v<R> || std::is_enum_v<R>) return RetKind::Primitive;
-  else return RetKind::Value;
+  if constexpr (std::is_void_v<R>)
+    return RetKind::Void;
+  else if constexpr (std::is_reference_v<R>)
+    return RetKind::Reference;
+  else if constexpr (std::is_pointer_v<R>)
+    return RetKind::Handle;
+  else if constexpr (std::is_arithmetic_v<R> || std::is_enum_v<R>)
+    return RetKind::Primitive;
+  else
+    return RetKind::Value;
 }
 template <class R> constexpr size_t SizeOf() {
-  if constexpr (std::is_void_v<R>) return 0;
-  else return sizeof(std::remove_reference_t<R>);
+  if constexpr (std::is_void_v<R>)
+    return 0;
+  else
+    return sizeof(std::remove_reference_t<R>);
 }
 
 template <class R> struct Ret {
@@ -103,14 +110,17 @@ template <class R, class... A> struct Traits<R (*)(A...)> {
 };
 
 template <auto F, size_t Offset, class R, class... A, size_t... I>
-void CallImpl(asIScriptGeneric *g, std::index_sequence<I...>, std::tuple<A...> *, void *self) {
+void CallImpl(asIScriptGeneric *g, std::index_sequence<I...>,
+              std::tuple<A...> *, void *self) {
   Ret<R>::set(g, [&]() -> R {
     if constexpr (Offset == 1) {
       using Self = std::tuple_element_t<0, std::tuple<A...>>;
       return F(static_cast<Self>(self),
-               Arg<std::tuple_element_t<I + 1, std::tuple<A...>>>::get(g, (asUINT)I)...);
+               Arg<std::tuple_element_t<I + 1, std::tuple<A...>>>::get(
+                   g, (asUINT)I)...);
     } else {
-      return F(Arg<std::tuple_element_t<I, std::tuple<A...>>>::get(g, (asUINT)I)...);
+      return F(
+          Arg<std::tuple_element_t<I, std::tuple<A...>>>::get(g, (asUINT)I)...);
     }
   });
 }
@@ -122,10 +132,12 @@ template <class R> void NullReturn(asIScriptGeneric *g) {
   if constexpr (std::is_void_v<R>) {
   } else if constexpr (std::is_reference_v<R>) {
     using V = std::remove_cv_t<std::remove_reference_t<R>>;
-    if constexpr (std::is_default_constructible_v<V> && !std::is_abstract_v<V>) {
+    if constexpr (std::is_default_constructible_v<V> &&
+                  !std::is_abstract_v<V>) {
       // A real default object: zeroed bytes are not a valid tString etc.
       static thread_local V v{};
-      if constexpr (std::is_move_assignable_v<V>) v = V{};
+      if constexpr (std::is_move_assignable_v<V>)
+        v = V{};
       g->SetReturnAddress((void *)&v);
     } else {
       g->SetReturnAddress(NullObject());
@@ -161,7 +173,8 @@ template <auto F> void GenObj(asIScriptGeneric *g) {
     detail::NullReturn<typename T::Ret>(g);
     return;
   }
-  detail::CallImpl<F, 1, typename T::Ret>(g, std::make_index_sequence<T::N - 1>{},
+  detail::CallImpl<F, 1, typename T::Ret>(g,
+                                          std::make_index_sequence<T::N - 1>{},
                                           (typename T::Args *)nullptr, self);
 }
 
@@ -177,19 +190,21 @@ bool RegEnum(const char *name);
 bool RegEnumValue(const char *type, const char *name, int value);
 bool RegFunc(const char *decl, asGENFUNC_t f);
 bool RegMethod(const char *type, const char *decl, asGENFUNC_t f);
-/** Registers array<T> (scriptarray add-on) plus the length() method SOMA's scripts use. */
+/** Registers array<T> (scriptarray add-on) plus the length() method SOMA's
+ * scripts use. */
 void RegisterArrayType(asIScriptEngine *engine);
-bool RegBehave(const char *type, asEBehaviours b, const char *decl, asGENFUNC_t f);
+bool RegBehave(const char *type, asEBehaviours b, const char *decl,
+               asGENFUNC_t f);
 bool RegProp(const char *type, const char *decl, int offset);
 bool RegGlobalProp(const char *decl, void *p);
 asIScriptEngine *RegEngine();
-
 
 // Runs `registerAll` against a throwaway probe engine (array + tString
 // add-ons, same language properties), then against `engine`, skipping every
 // registration that failed on the probe and global functions that would only
 // differ by return type from one already there. Logs counts and skips under
 // `tag`. Returns the number of registrations that still failed.
-int RegisterWithProbe(asIScriptEngine *engine, void (*registerAll)(asIScriptEngine *), const char *tag);
+int RegisterWithProbe(asIScriptEngine *engine,
+                      void (*registerAll)(asIScriptEngine *), const char *tag);
 
 } // namespace hpl::script

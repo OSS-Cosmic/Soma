@@ -1,10 +1,14 @@
 #ifndef LUX_ENTITY_COMPONENT_H
 #define LUX_ENTITY_COMPONENT_H
+
+namespace hpl { class ReflectContext; }
+
 #include "LuxBase.h"
 #include <vector>
 class iLuxEntity;
 class iLuxEntityComponent {
 public:
+  static void Reflect(hpl::ReflectContext& context);
  explicit iLuxEntityComponent(iLuxEntity* entity, int type): mpEntity(entity), mlType(type) {}
  virtual ~iLuxEntityComponent() {}
  iLuxEntity* GetEntity() const { return mpEntity; }
@@ -18,6 +22,7 @@ protected:
 // Iterator borrows the owning entity's component list; valid during its lifetime.
 class cLuxEntityComponentIterator {
 public:
+  static void Reflect(hpl::ReflectContext& context);
  explicit cLuxEntityComponentIterator(const std::vector<iLuxEntityComponent*>& items): mpItems(&items) {}
  bool HasNext() const { return mlIndex<mpItems->size(); }
  iLuxEntityComponent* PeekNext() const { return HasNext()?(*mpItems)[mlIndex]:nullptr; }
@@ -28,6 +33,7 @@ private:
 };
 class cLuxCharMover: public iLuxEntityComponent {
 public:
+  static void Reflect(hpl::ReflectContext& context);
  explicit cLuxCharMover(iLuxEntity* e): iLuxEntityComponent(e,2) {}
  void MoveToPos(const cVector3f& pos, bool slow=false) { mvGoal=pos; mbMoving=true; mbSlow=slow; }
  void TurnToAngle(float angle) { mfYaw=angle; mbTurning=true; }
@@ -58,6 +64,7 @@ private:
 };
 class cLuxHeadTracker: public iLuxEntityComponent {
 public:
+  static void Reflect(hpl::ReflectContext& context);
  explicit cLuxHeadTracker(iLuxEntity* e): iLuxEntityComponent(e,5) {}
  void SetActive(bool x) { mbActive=x; }
  bool IsActive() const { return mbActive; }

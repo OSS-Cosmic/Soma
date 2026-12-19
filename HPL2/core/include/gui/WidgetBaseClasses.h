@@ -23,6 +23,7 @@
 #include "gui/GuiTypes.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class cWidgetMultiPropertyItem;
 	class cWidgetItemProperty;
@@ -90,6 +91,7 @@ namespace hpl {
 	class cWidgetItem
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cWidgetItem(iWidgetItemContainer* apCont);
         ~cWidgetItem();
 

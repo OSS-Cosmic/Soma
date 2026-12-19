@@ -26,10 +26,12 @@
 #include "graphics/GraphicsTypes.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class cString
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		
 		/**
 		 * Converts local encoding (ascii, utf-8, etc, what ever printf and the like uses) to unicode. 

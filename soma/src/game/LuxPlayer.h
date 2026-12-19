@@ -20,6 +20,8 @@
 #ifndef LUX_PLAYER_H
 #define LUX_PLAYER_H
 
+namespace hpl { class ReflectContext; }
+
 //----------------------------------------------
 
 #include "LuxBase.h"
@@ -106,6 +108,7 @@ class cLuxPlayer : public iLuxUpdateable, public iLuxCollideCallbackContainer
 friend class cLuxPlayer_SaveData;
 friend class cLuxHelpFuncs;
 public:	
+  static void Reflect(hpl::ReflectContext& context);
 	cLuxPlayer();
 	~cLuxPlayer();
 	

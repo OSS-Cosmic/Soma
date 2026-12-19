@@ -27,11 +27,14 @@
 namespace tinyxml2 { class XMLDocument; }
 
 namespace hpl {
+  class ReflectContext;
+
 	class cFileSearcher;
 
 	class cConfigFile
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cConfigFile(const tWString& asFile,  const tWString& asAltPath = _W(""));
 		~cConfigFile();
 		

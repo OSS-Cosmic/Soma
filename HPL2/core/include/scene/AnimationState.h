@@ -27,6 +27,7 @@
 #include "engine/SaveGame.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class cAnimation;
 	class cAnimationManager;
@@ -61,6 +62,7 @@ namespace hpl {
 	class cAnimationState
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cAnimationState(cAnimation* apAnimation,const tString &asName,
 						cAnimationManager *apAnimationManager);
 		~cAnimationState();

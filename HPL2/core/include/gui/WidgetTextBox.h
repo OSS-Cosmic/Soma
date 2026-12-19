@@ -23,6 +23,7 @@
 #include "gui/Widget.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class cGuiSkinFont;
 	
@@ -33,6 +34,7 @@ namespace hpl {
 	{
 		friend class cGuiPopUpUIKeyboard;
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cWidgetTextBox(cGuiSet *apSet, cGuiSkin *apSkin, eWidgetTextBoxInputType aType);
 		virtual ~cWidgetTextBox();
 

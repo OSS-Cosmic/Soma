@@ -142,3 +142,37 @@ an absolute comparison (`|actual - expected| <= epsilon`) and reject NaN;
 preserve the original predicate for relative or strict comparisons. During
 future migrations preserve numeric tolerances exactly, including their
 comparison semantics.
+
+## AngelScript reflection
+
+After regenerating the Premake GNU makefiles and building HPL2 and Soma in
+release mode on Linux with GCC, run the following from the repository root.
+
+```sh
+python3 tests/script/run_reflection_test.py --dump-api /tmp/api.txt --dump-stubs /tmp/stubs.txt
+```
+
+The runner links the existing game objects with a test entry point. Rebuild
+after source changes. The test runs the probe and live registration passes,
+then executes AngelScript against a Newton world. It checks overloads,
+default arguments, properties, enums, virtual dispatch, vectors, matrices,
+arrays and handle casts. It rejects new invalid declarations and stub calls
+in the test script. Both dump flags are optional. Compare the sorted files
+before and after a binding change to spot lost overloads or new stubs.
+
+### Adding bindings
+
+Declare `static void Reflect(hpl::ReflectContext& context)` on the owning
+class and define it in the subsystem's `*Reflect.cpp`. Add the call to the
+subsystem registrar reached by `ReflectEngine` or `ReflectLux`. Both run twice
+per engine so types are declared before binding any signatures that use them.
+Use `context.Class<T>` for a new type and `context.Existing<T>` for a type
+whose layout and lifetime are already registered. Use `Method` for matching
+member pointers, `Adapter` for conversions, and `Generic` for raw AngelScript
+arguments. See [iPhysicsWorld](../HPL2/core/sources/physics/PhysicsWorldReflect.cpp)
+for all three.
+
+Run `python3 scripts/gen_hpl3_script_api.py path/to/hps_api.hps` when the
+retail declaration inventory or its supplement changes. This updates
+compatibility declarations and script data layouts. Native implementations
+are maintained directly in C++.

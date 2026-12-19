@@ -20,6 +20,8 @@
 #ifndef LUX_SAVE_HANDLER_H
 #define LUX_SAVE_HANDLER_H
 
+namespace hpl { class ReflectContext; }
+
 //----------------------------------------------
 
 #include "LuxBase.h"
@@ -57,6 +59,7 @@ protected:
 class cLuxSaveHandler : public iLuxUpdateable
 {
 public:	
+  static void Reflect(hpl::ReflectContext& context);
 	cLuxSaveHandler();
 	~cLuxSaveHandler();
 

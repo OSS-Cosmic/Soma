@@ -1,6 +1,6 @@
 // HPL3 ImGui script API: the hand-written part. Most cImGui methods are
-// auto-bound to hpl::cImGui by the generator (Hpl3ScriptApi_Generated.cpp);
-// this file covers constructors, array out-parameters and the cLux_ globals
+// registered in cImGui::Reflect. The remaining adapters cover constructors,
+// array out-parameters and the cLux_ globals
 // that reach the game's ImGui instances (cLuxGuiHandler).
 
 #include "Hpl3ScriptApi.h"

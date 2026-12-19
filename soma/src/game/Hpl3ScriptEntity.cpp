@@ -629,18 +629,6 @@ void PropSetAllowMapTransfer(iLuxEntity *, bool) {} // single-map port: nothing 
 // a body asleep in contact is not woken by the drawer starting to move.
 bool BodyGetFrozen(iPhysicsBody *b) { return !IsNullObject(b) && b && !b->GetEnabled(); }
 
-void WorldGetBodiesInAABB(asIScriptGeneric *g) {
-  auto *world = static_cast<iPhysicsWorld *>(g->GetObject());
-  const cVector3f &vMin = **static_cast<cVector3f **>(g->GetAddressOfArg(0));
-  const cVector3f &vMax = **static_cast<cVector3f **>(g->GetAddressOfArg(1));
-  auto *out = *static_cast<CScriptArray **>(g->GetAddressOfArg(2));
-  if (IsNullObject(world) || !world || !out) return;
-  cBoundingVolume bv;
-  bv.SetLocalMinMax(vMin, vMax);
-  std::vector<iPhysicsBody *> vBodies;
-  world->GetBodiesInBV(&bv, &vBodies);
-  for (iPhysicsBody *pBody : vBodies) out->InsertLast(&pBody);
-}
 // TEMP_DRAWER: trace forces the slide state applies.
 void TempBodyAddForce(iPhysicsBody *b, const cVector3f &f) {
   assert(b);
@@ -933,15 +921,6 @@ bool EntityCheckShapeCollision(iLuxEntity *e, iCollideShape *apShape, const Scri
   return false;
 }
 
-iCollideShape *WorldCreateSphereShape(iPhysicsWorld *w, const cVector3f &avRadii, const ScriptMatrix &a_mtx) {
-  cMatrixf mtx = a_mtx;
-  return w ? w->CreateSphereShape(avRadii, &mtx) : nullptr;
-}
-iCollideShape *WorldCreateCylinderShape(iPhysicsWorld *w, float afRadius, float afHeight, const ScriptMatrix &a_mtx) {
-  cMatrixf mtx = a_mtx;
-  return w ? w->CreateCylinderShape(afRadius, afHeight, &mtx) : nullptr;
-}
-
 struct M {
   const char *decl;
   asGENFUNC_t func;
@@ -1085,7 +1064,6 @@ void RegisterEntityFunctions(asIScriptEngine *) {
   hpl::script::RegMethod("iPhysicsBody", "bool GetFrozen()", &hpl::script::GenObj<&BodyGetFrozen>);
   hpl::script::RegMethod("iPhysicsBody", "void AddForce(const cVector3f &in avForce)", &hpl::script::GenObj<&TempBodyAddForce>); // TEMP_DRAWER
   hpl::script::RegMethod("iPhysicsBody", "void AddImpulse(const cVector3f &in avImpulse)", &hpl::script::GenObj<&PDbgBodyAddImpulse>); // [pdbg]
-  hpl::script::RegMethod("iPhysicsWorld", "void GetBodiesInAABB(const cVector3f&in avMin, const cVector3f&in avMax, array<iPhysicsBody@> &inout apBodyVec)", &WorldGetBodiesInAABB);
   hpl::script::RegMethod("cLuxProp", "cEntityBodyExtraData@ GetBodyExtraData(int alIdx)", &PropGetBodyExtraDataGeneric);
   hpl::script::RegMethod("iPhysicsBody", "cEntity3DIterator@ GetChildIterator()", &hpl::script::GenObj<&EntityGetChildIterator<iPhysicsBody>>);
   hpl::script::RegMethod("iEntity3D", "cEntity3DIterator@ GetChildIterator()", &hpl::script::GenObj<&EntityGetChildIterator<iEntity3D>>);
@@ -1180,10 +1158,6 @@ void RegisterEntityFunctions(asIScriptEngine *) {
     hpl::script::RegMethod(type, "bool CheckShapeCollision(iCollideShape @apShape, const cMatrixf &in a_mtxTransform, cLuxMap @apMap)",
                            &hpl::script::GenObj<&EntityCheckShapeCollision>);
   }
-  hpl::script::RegMethod("iPhysicsWorld", "iCollideShape@ CreateSphereShape(const cVector3f &in avRadii, cMatrixf&in a_mtxOffsetMtx)",
-                         &hpl::script::GenObj<&WorldCreateSphereShape>);
-  hpl::script::RegMethod("iPhysicsWorld", "iCollideShape@ CreateCylinderShape(float afRadius, float afHeight, cMatrixf&in a_mtxOffsetMtx)",
-                         &hpl::script::GenObj<&WorldCreateCylinderShape>);
   for (const char *type : kScriptEntityTypes) {
     const bool isArea = std::string(type) == "cLuxArea";
     for (const M &m : kEntityMethods) {

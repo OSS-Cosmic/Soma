@@ -1,0 +1,139 @@
+#include "graphics/BoneState.h"
+#include "graphics/FontData.h"
+#include "graphics/Material.h"
+#include "graphics/Mesh.h"
+#include "graphics/PostEffect.h"
+#include "graphics/PostEffectComposite.h"
+#include "graphics/PostEffect_ChromaticAberration.h"
+#include "graphics/PostEffect_ImageFadeFX.h"
+#include "graphics/PostEffect_ImageTrail.h"
+#include "graphics/PostEffect_RadialBlur.h"
+#include "graphics/PostEffect_VideoDistortion.h"
+#include "impl/ReflectContext.h"
+#include "impl/ScriptMathTypes.h"
+
+namespace hpl {
+
+void cBoneState::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cBoneState>("cBoneState");
+  binding.Method<&cBoneState::AddEntity>("bool AddEntity(iEntity3D@ apEntity)");
+  binding.Method<&cBoneState::RemoveEntity>("bool RemoveEntity(iEntity3D@ apEntity)");
+  binding.Method<&cBoneState::ClearEntities>("void ClearEntities()");
+  binding.Method<&cBoneState::GetParent>("cNode3D@ GetParent()");
+  binding.Method<&cBoneState::RemoveChild>("void RemoveChild(cNode3D@ apNode)");
+  binding.Method<&cBoneState::SetParent>("void SetParent(cNode3D@ apNode)");
+  binding.Method<&cBoneState::AddChild>("void AddChild(cNode3D@ apChild)");
+  binding.Method<&cBoneState::GetName>("const tString& GetName()");
+  binding.Method<&cBoneState::SetActive>("void SetActive(bool abX)");
+  binding.Method<&cBoneState::IsActive>("bool IsActive()");
+  binding.Method<&cBoneState::SetVisible>("int SetVisible(bool abX, bool abCascade)");
+  binding.Method<&cBoneState::GetLocalPosition>("cVector3f GetLocalPosition()");
+  binding.Adapter<[](cBoneState* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetLocalMatrix())); return m; }>("const cMatrixf& GetLocalMatrix()");
+  binding.Method<&cBoneState::GetWorldPosition>("cVector3f GetWorldPosition()");
+  binding.Adapter<[](cBoneState* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetWorldMatrix())); return m; }>("const cMatrixf& GetWorldMatrix()");
+  binding.Method<&cBoneState::SetPosition>("void SetPosition(const cVector3f&in avPos)");
+  binding.Adapter<[](cBoneState* self, const script::ScriptMatrix& a0, bool a1) -> void { self->SetMatrix(a0, a1); }>("void SetMatrix(const cMatrixf&in a_mtxTransform, bool abSetChildrenUpdated=true)");
+  binding.Method<&cBoneState::SetWorldPosition>("void SetWorldPosition(const cVector3f&in avWorldPos)");
+  binding.Adapter<[](cBoneState* self, const script::ScriptMatrix& a0) -> void { self->SetWorldMatrix(a0); }>("void SetWorldMatrix(const cMatrixf&in a_mtxWorldTransform)");
+  binding.Method<&cBoneState::AddScale>("void AddScale(const cVector3f&in avScale)");
+  binding.Method<&cBoneState::AddTranslation>("void AddTranslation(const cVector3f&in avTrans)");
+  binding.Method<&cBoneState::GetUsePreAnimTransform>("bool GetUsePreAnimTransform()");
+  binding.Method<&cBoneState::GetUsePostAnimTransform>("bool GetUsePostAnimTransform()");
+  binding.Adapter<[](cBoneState* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetPreAnimTransform())); return m; }>("const cMatrixf& GetPreAnimTransform()");
+  binding.Adapter<[](cBoneState* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetPostAnimTransform())); return m; }>("const cMatrixf& GetPostAnimTransform()");
+  binding.Method<&cBoneState::SetUsePreTransform>("void SetUsePreTransform(bool abX)");
+  binding.Method<&cBoneState::SetUsePostTransform>("void SetUsePostTransform(bool abX)");
+  binding.Adapter<[](cBoneState* self, const script::ScriptMatrix& a0) -> void { self->SetPreTransform(a0); }>("void SetPreTransform(const cMatrixf&in a_mtxTransform)");
+  binding.Adapter<[](cBoneState* self, const script::ScriptMatrix& a0) -> void { self->SetPostTransform(a0); }>("void SetPostTransform(const cMatrixf&in a_mtxTransform)");
+  binding.Method<&cBoneState::ApplyPreAnimTransform>("void ApplyPreAnimTransform(bool abSetChildrenUpdated)");
+  binding.Method<&cBoneState::ApplyPostAnimTransform>("void ApplyPostAnimTransform(bool abSetChildrenUpdated)");
+  binding.Method<&cBoneState::SetCustomFlags>("void SetCustomFlags(int alX)");
+  binding.Method<&cBoneState::GetCustomFlags>("int GetCustomFlags()");
+  binding.Method<&cBoneState::UpdateMatrix>("void UpdateMatrix(bool abSetChildrenUpdated)");
+  binding.Method<&cBoneState::UpdateEntityChildren>("void UpdateEntityChildren()");
+  binding.Method<&cBoneState::SetBody>("void SetBody(iPhysicsBody @apBody)");
+  binding.Method<&cBoneState::GetBody>("iPhysicsBody@ GetBody()");
+  binding.Method<&cBoneState::SetColliderBody>("void SetColliderBody(iPhysicsBody @apBody)");
+  binding.Method<&cBoneState::GetColliderBody>("iPhysicsBody@ GetColliderBody()");
+}
+
+void cMaterial::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cMaterial>("cMaterial");
+  binding.Method<&cMaterial::GetName>("const tString& GetName()");
+}
+
+void cMesh::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cMesh>("cMesh");
+  binding.Method<&cMesh::GetSubMeshIndex>("int GetSubMeshIndex(const tString &in asName)");
+  binding.Method<&cMesh::GetSubMeshNum>("int GetSubMeshNum()");
+  binding.Method<&cMesh::GetTriangleCount>("int GetTriangleCount()");
+  binding.Method<&cMesh::SetSkeleton>("void SetSkeleton(cSkeleton@ apSkeleton)");
+  binding.Method<&cMesh::GetSkeleton>("cSkeleton@ GetSkeleton()");
+  binding.Method<&cMesh::AddAnimation>("void AddAnimation(cAnimation @apAnimation)");
+  binding.Method<&cMesh::GetAnimation>("cAnimation@ GetAnimation(int alIndex)");
+  binding.Method<&cMesh::GetAnimationFromName>("cAnimation@ GetAnimationFromName(const tString&in asName)");
+  binding.Method<&cMesh::GetAnimationIndex>("int GetAnimationIndex(const tString&in asName)");
+  binding.Method<&cMesh::ClearAnimations>("void ClearAnimations(bool abDeleteAll)");
+  binding.Method<&cMesh::GetAnimationNum>("int GetAnimationNum()");
+  binding.Method<&cMesh::CompileBonesAndSubMeshes>("void CompileBonesAndSubMeshes()");
+  binding.Method<&cMesh::GetBoneBoundingRadius>("float GetBoneBoundingRadius(int alIdx)");
+  binding.Method<&cMesh::GetRootNode>("cNode3D@ GetRootNode()");
+  binding.Method<&cMesh::AddNode>("void AddNode(cNode3D@ apNode)");
+  binding.Method<&cMesh::GetNodeNum>("int GetNodeNum()");
+  binding.Method<&cMesh::GetNode>("cNode3D@ GetNode(int alIdx)");
+  binding.Method<&cMesh::GetNodeByName>("cNode3D@ GetNodeByName(const tString &in asName)");
+}
+
+void cPostEffectComposite::Reflect(ReflectContext& context) {
+  context.Class<cPostEffectComposite>("cPostEffectComposite");
+}
+
+void cPostEffect_ChromaticAberration::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cPostEffect_ChromaticAberration>("cPostEffect_ChromaticAberration");
+  binding.Cast<iPostEffect>("iPostEffect");
+}
+
+void cPostEffect_ImageFadeFX::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cPostEffect_ImageFadeFX>("cPostEffect_ImageFadeFX");
+  binding.Cast<iPostEffect>("iPostEffect");
+}
+
+void cPostEffect_ImageTrail::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cPostEffect_ImageTrail>("cPostEffect_ImageTrail");
+  binding.Cast<iPostEffect>("iPostEffect");
+}
+
+void cPostEffect_RadialBlur::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cPostEffect_RadialBlur>("cPostEffect_RadialBlur");
+  binding.Cast<iPostEffect>("iPostEffect");
+}
+
+void cPostEffect_VideoDistortion::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cPostEffect_VideoDistortion>("cPostEffect_VideoDistortion");
+  binding.Cast<iPostEffect>("iPostEffect");
+}
+
+void iFontData::Reflect(ReflectContext& context) {
+  auto binding = context.Class<iFontData>("iFontData");
+  binding.Method<&iFontData::GetHeight>("float GetHeight()");
+}
+
+void iPostEffect::Reflect(ReflectContext& context) {
+  context.Class<iPostEffect>("iPostEffect");
+}
+
+void ReflectGraphics(ReflectContext& context) {
+  cBoneState::Reflect(context);
+  cMaterial::Reflect(context);
+  cMesh::Reflect(context);
+  cPostEffectComposite::Reflect(context);
+  cPostEffect_ChromaticAberration::Reflect(context);
+  cPostEffect_ImageFadeFX::Reflect(context);
+  cPostEffect_ImageTrail::Reflect(context);
+  cPostEffect_RadialBlur::Reflect(context);
+  cPostEffect_VideoDistortion::Reflect(context);
+  iFontData::Reflect(context);
+  iPostEffect::Reflect(context);
+}
+
+} // namespace hpl

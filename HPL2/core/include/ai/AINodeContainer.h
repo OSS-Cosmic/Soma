@@ -26,6 +26,7 @@
 #include "physics/PhysicsWorld.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class cWorld;
 
@@ -58,6 +59,7 @@ namespace hpl {
 	{
 		friend class cAINodeContainer;
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cAINode();
 		~cAINode();
 
@@ -135,6 +137,7 @@ namespace hpl {
 	class cAINodeIterator
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cAINodeIterator(cAINodeContainer *apContainer, const cVector3f &avPos, float afRadius);
 		
 		bool HasNext();
@@ -160,6 +163,7 @@ namespace hpl {
 	{
 	friend class cAINodeIterator;
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cAINodeContainer(	const tString& asName,const tString &asNodeName,
 							cWorld *apWorld, const cVector3f &avCollideSize);
 		~cAINodeContainer();

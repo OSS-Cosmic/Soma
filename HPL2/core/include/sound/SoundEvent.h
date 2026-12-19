@@ -14,10 +14,12 @@
 #include "system/SystemTypes.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class iSoundEvent
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		virtual ~iSoundEvent(){}
 
 		virtual void Start()=0;

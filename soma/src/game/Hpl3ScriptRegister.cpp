@@ -2,7 +2,7 @@
 // HPL3 script API registration driver.
 //
 // Order: types, enums, interfaces, constants, hand-written implementations,
-// auto bindings (hpl::cMath / hpl::cString / math members), then a logging
+// class-owned reflection, then a logging
 // stub for every remaining declaration from hps_api.hps. Runs through
 // hpl::script::RegisterWithProbe, which skips registrations AngelScript
 // rejects.
@@ -10,6 +10,7 @@
 #include "Hpl3ScriptApi.h"
 #include "Hpl3ScriptApi_Structs.h"
 #include "impl/ScriptBind.h"
+#include "impl/ReflectContext.h"
 
 #include <scriptarray.h>
 
@@ -28,6 +29,8 @@
 #include "LuxEntity.h"
 
 using namespace hpl;
+
+void ReflectLux(ReflectContext&);
 
 namespace hpl3script {
 
@@ -234,13 +237,23 @@ bool SplitProp(const std::string &decl, std::string &type, std::string &name, bo
   return !name.empty() && !type.empty();
 }
 
+void ReflectAll(ReflectContext::Pass pass) {
+  ReflectContext context(pass);
+  ReflectEngine(context);
+  ReflectLux(context);
+}
+
 void RegisterAll(asIScriptEngine *engine) {
   // 1. Types. Engine classes are no-refcount references: scripts only ever
   // get handles to objects the engine owns.
   RegisterMathTypes(engine);
+  ReflectAll(ReflectContext::Pass::Declare);
   for (size_t i = 0; i < kTypeCount; ++i) {
     const TypeDecl &t = kTypes[i];
-    if (t.kind == TypeKind::Ref) RegType(t.name, 0, asOBJ_REF | (std::string(t.name)=="cForceFieldIterator"?0:asOBJ_NOCOUNT));
+    if (t.kind == TypeKind::Ref) {
+      // Only types without a native owner need a compatibility handle.
+      if (!engine->GetTypeInfoByName(t.name)) RegType(t.name, 0, asOBJ_REF | asOBJ_NOCOUNT);
+    }
     else if (t.kind == TypeKind::Struct) RegType(t.name, (int)t.size, asOBJ_VALUE | asOBJ_APP_CLASS_CDAK);
     else if (t.kind == TypeKind::RefStruct) RegType(t.name, 0, asOBJ_REF);
     else RegInterface(t.name);
@@ -282,33 +295,7 @@ void RegisterAll(asIScriptEngine *engine) {
   for (size_t i = 0; i < kInterfaceMethodCount; ++i)
     RegInterfaceMethod(kInterfaceMethods[i].type, kInterfaceMethods[i].decl);
 
-  // 5. Casts (native C++ ones first; generic pointer-preserving otherwise).
-  // AngelScript 2.31+ has no cast behaviours: an upcast is an opImplCast method
-  // on the derived type, a downcast an opCast method on the base type. The
-  // const forms keep casts working on const handles.
-  auto regCast = [](const char *derived, const char *base, asGENFUNC_t up, asGENFUNC_t down) {
-    std::string sUp = std::string(base) + "@ opImplCast()";
-    std::string sUpConst = std::string("const ") + base + "@ opImplCast() const";
-    std::string sDown = std::string(derived) + "@ opCast()";
-    std::string sDownConst = std::string("const ") + derived + "@ opCast() const";
-    RegMethod(derived, sUp.c_str(), up);
-    RegMethod(derived, sUpConst.c_str(), up);
-    RegMethod(base, sDown.c_str(), down);
-    RegMethod(base, sDownConst.c_str(), down);
-  };
-  std::set<std::string> nativeCasts;
-  for (size_t i = 0; i < kNativeCastCount; ++i) {
-    const NativeCast &c = kNativeCasts[i];
-    if (!c.ok) continue;
-    regCast(c.derived, c.base, c.up, c.down);
-    nativeCasts.insert(std::string(c.derived) + ">" + c.base);
-  }
-  for (size_t i = 0; i < kCastCount; ++i) {
-    const char *derived = kCasts[i].type, *base = kCasts[i].decl;
-    if (nativeCasts.count(std::string(derived) + ">" + base)) continue;
-    if (IsEntityCast(derived, base)) regCast(derived, base, &CastUpEntity, EntityDownCast(derived));
-    else regCast(derived, base, &CastUp, &CastDown);
-  }
+  // 5. Array extensions.
   RegMethod("array<T>", "void insertBack(const T&in)", &ArrayInsertBack);
   RegMethod("array<T>", "void push_back(const T&in)", &ArrayPushBack);
   RegMethod("array<T>", "void pop_back()", &ArrayPopBack);
@@ -322,14 +309,23 @@ void RegisterAll(asIScriptEngine *engine) {
   RegisterMathFunctions(engine);
   RegisterGameFunctions(engine);
 
-  // 7. Auto bindings onto hpl:: functions with matching signatures.
-  for (size_t i = 0; i < kAutoBindingCount; ++i) {
-    const AutoBinding &b = kAutoBindings[i];
-    if (!b.ok) continue;
-    if (b.type) RegMethod(b.type, b.decl, b.func);
-    else RegFunc(b.decl, b.func);
+  // 7. Native methods and casts precede the script-only fallback casts.
+  ReflectAll(ReflectContext::Pass::Bind);
+  auto regCast = [](const char *derived, const char *base, asGENFUNC_t up, asGENFUNC_t down) {
+    std::string sUp = std::string(base) + "@ opImplCast()";
+    std::string sUpConst = std::string("const ") + base + "@ opImplCast() const";
+    std::string sDown = std::string(derived) + "@ opCast()";
+    std::string sDownConst = std::string("const ") + derived + "@ opCast() const";
+    RegMethod(derived, sUp.c_str(), up);
+    RegMethod(derived, sUpConst.c_str(), up);
+    RegMethod(base, sDown.c_str(), down);
+    RegMethod(base, sDownConst.c_str(), down);
+  };
+  for (size_t i = 0; i < kCastCount; ++i) {
+    const char *derived = kCasts[i].type, *base = kCasts[i].decl;
+    if (IsEntityCast(derived, base)) regCast(derived, base, &CastUpEntity, EntityDownCast(derived));
+    else regCast(derived, base, &CastUp, &CastDown);
   }
-
   // 8. Stubs for the rest. HPL_LIST_STUBS logs each declaration that ends up a stub.
   static const bool bListStubs = std::getenv("HPL_LIST_STUBS") != nullptr;
   for (size_t i = 0; i < kMethodCount; ++i) {

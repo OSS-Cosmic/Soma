@@ -20,6 +20,8 @@
 #ifndef LUX_MUSIC_HANDLER_H
 #define LUX_MUSIC_HANDLER_H
 
+namespace hpl { class ReflectContext; }
+
 //----------------------------------------------
 
 #include "LuxBase.h"
@@ -48,6 +50,7 @@ class cLuxMusicHandler : public iLuxUpdateable
 {
 friend class cLuxMusicHandler_SaveData;
 public:	
+  static void Reflect(hpl::ReflectContext& context);
 	cLuxMusicHandler();
 	~cLuxMusicHandler();
 	

@@ -29,6 +29,7 @@
 #include <variant>
 
 namespace hpl {
+  class ReflectContext;
 
 	//---------------------------------------------------
 
@@ -210,6 +211,7 @@ namespace hpl {
 	class cMaterial : public iResourceBase
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		static constexpr bool IsTranslucent(MaterialID id) {
 			return id == MaterialID::Water ||
 				id == MaterialID::Translucent ||

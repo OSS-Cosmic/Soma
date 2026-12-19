@@ -24,10 +24,12 @@
 #include "math/Matrix.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class cQuaternion
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cVector3<float> v;
 		float w;
 		

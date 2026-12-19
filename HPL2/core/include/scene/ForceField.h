@@ -4,8 +4,11 @@
 #include <cstdint>
 #include <vector>
 namespace hpl {
+  class ReflectContext;
+
 class cForceField : public iRenderable {
 public:
+  static void Reflect(hpl::ReflectContext& context);
  explicit cForceField(const tString& name);
  tString GetEntityType() override { return "cForceField"; }
  uint64_t GetID() const { return mID; }
@@ -66,6 +69,7 @@ private:
 };
 class cForceFieldIterator {
 public:
+  static void Reflect(hpl::ReflectContext& context);
  explicit cForceFieldIterator(const std::vector<cForceField*>& fields):mFields(fields.begin(),fields.end()) {}
  void AddRef() { ++mRefs; }
  void Release() { if(--mRefs==0) hplDelete(this); }

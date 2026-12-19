@@ -1,0 +1,92 @@
+#include <atomic>
+#include "Newton.h"
+#include "utest.h"
+
+namespace {
+NewtonBody *Box(NewtonWorld *world, float x) {
+    float matrix[] = {1,0,0,0, 0,1,0,0, 0,0,1,0, x,4,4,1};
+    auto *shape = NewtonCreateBox(world, 1, 1, 1, 0, nullptr);
+    auto *body = NewtonCreateBody(world, shape, matrix);
+    NewtonReleaseCollision(world, shape);
+    return body;
+}
+
+int leftWorld;
+void RecordExit(const NewtonBody *, int) { ++leftWorld; }
+
+float Hit(const NewtonBody *, const float *, int, void *context, float fraction) {
+    *static_cast<bool *>(context) = true;
+    return fraction;
+}
+}
+
+UTEST(NewtonWorld, ResizeReindexesUnchangedStaticBounds) {
+    auto *world = NewtonCreate();
+    Box(world, 20);
+    NewtonUpdate(world, 1.0f / 60);
+    leftWorld = 0;
+    NewtonSetBodyLeaveWorldEvent(world, RecordExit);
+    const float small[] = {10,10,10}, large[] = {40,40,40}, min[] = {-40,-40,-40};
+    NewtonSetWorldSize(world, min, small);
+    EXPECT_EQ(1, leftWorld);
+    NewtonSetWorldSize(world, min, large);
+    NewtonUpdate(world, 1.0f / 60);
+    bool hit = false;
+    const float start[] = {18,4,4}, end[] = {22,4,4};
+    NewtonWorldRayCast(world, start, end, Hit, &hit, nullptr);
+    EXPECT_TRUE(hit);
+    NewtonDestroy(world);
+}
+
+UTEST(NewtonWorld, ContactsSurviveWorkerRestartAndResize) {
+    auto *world = NewtonCreate();
+    NewtonSetPlatformArchitecture(world, 1);
+    Box(world, 4);
+    auto *body = Box(world, 4.9f);
+    NewtonBodySetMassMatrix(body, 1, 1, 1, 1);
+    const float min[] = {-64,-64,-64}, max[] = {64,64,64};
+    for (int i = 0; i < 12; ++i) {
+        NewtonSetThreadsCount(world, i % 2 ? 1 : NewtonGetMaxThreadsCount(world));
+        float matrix[] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 4.9f,4,4,1};
+        NewtonBodySetMatrix(body, matrix);
+        NewtonSetWorldSize(world, min, max);
+        NewtonUpdate(world, 1.0f / 60);
+        EXPECT_TRUE(NewtonBodyGetFirstContactJoint(body) != nullptr);
+    }
+    NewtonDestroy(world);
+}
+
+namespace {
+std::atomic<int> forceCalls;
+std::atomic<bool> invalidIndex;
+int threadCount;
+void RecordForce(const NewtonBody *, float, int index) {
+    if (index < 0 || index >= threadCount) invalidIndex = true;
+    ++forceCalls;
+}
+}
+
+UTEST(NewtonWorld, WorkersFinishEachBatchBeforeReturning) {
+    auto *world = NewtonCreate();
+    constexpr int count = 128;
+    for (int i = 0; i < count; ++i) {
+        auto *body = Box(world, 2.0f * i);
+        NewtonBodySetMassMatrix(body, 1, 1, 1, 1);
+        NewtonBodySetAutoSleep(body, 0);
+        NewtonBodySetForceAndTorqueCallback(body, RecordForce);
+    }
+    invalidIndex = false;
+    for (int batch = 0; batch < 4; ++batch) {
+        NewtonSetThreadsCount(world, batch % 2 ? NewtonGetMaxThreadsCount(world) : 1);
+        threadCount = NewtonGetThreadsCount(world);
+        for (int i = 0; i < 60; ++i) {
+            forceCalls = 0;
+            NewtonUpdate(world, 1.0f / 60);
+            EXPECT_EQ(count, forceCalls.load());
+        }
+    }
+    EXPECT_FALSE(invalidIndex.load());
+    NewtonDestroy(world);
+}
+
+UTEST_MAIN();

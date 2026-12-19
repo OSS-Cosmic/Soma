@@ -25,10 +25,12 @@
 #include "math/MathTypes.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class iMouse : public iInputDevice
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		iMouse(tString asName);
 		virtual ~iMouse(){}
 

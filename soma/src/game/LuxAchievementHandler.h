@@ -20,6 +20,8 @@
 #ifndef LUX_ACHIEVEMENT_HANDLER_H
 #define LUX_ACHIEVEMENT_HANDLER_H
 
+namespace hpl { class ReflectContext; }
+
 //----------------------------------------------
 
 #include "LuxBase.h"
@@ -30,6 +32,7 @@
 class iLuxAchievementHandler : public iLuxUpdateable
 {
 public:
+  static void Reflect(hpl::ReflectContext& context);
 	iLuxAchievementHandler();
 	virtual ~iLuxAchievementHandler();
 

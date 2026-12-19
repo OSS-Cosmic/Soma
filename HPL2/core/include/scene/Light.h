@@ -30,6 +30,7 @@
 namespace tinyxml2 { class XMLElement; }
 
 namespace hpl {
+  class ReflectContext;
 
 	//------------------------------------------
 
@@ -114,6 +115,7 @@ namespace hpl {
 	class iLight : public iRenderable
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		iLight(tString asName, cResources *apResources);
 		virtual ~iLight();
 

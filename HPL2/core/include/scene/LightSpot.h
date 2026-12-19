@@ -24,6 +24,7 @@
 #include "scene/Light.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class cResources;
 	class Image;
@@ -34,6 +35,7 @@ namespace hpl {
 	class cLightSpot : public iLight
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cLightSpot(tString asName, cResources *apResources);
 		~cLightSpot();
 

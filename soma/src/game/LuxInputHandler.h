@@ -20,6 +20,8 @@
 #ifndef LUX_INPUT_HANDLER_H
 #define LUX_INPUT_HANDLER_H
 
+namespace hpl { class ReflectContext; }
+
 //----------------------------------------------
 
 #include "LuxBase.h"
@@ -73,6 +75,7 @@ class cLuxPlayer;
 class cLuxInputHandler : public iLuxUpdateable
 {
 public:	
+  static void Reflect(hpl::ReflectContext& context);
 	cLuxInputHandler();
 	~cLuxInputHandler();
 

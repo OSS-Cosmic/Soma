@@ -1,17 +1,9 @@
 #!/usr/bin/env python3
-"""Generate the HPL3 (SOMA) script API registration tables.
+"""Import the retail AngelScript declarations and script-only data layouts.
 
-Reads the `hps_api.hps` declaration dump that ships with retail SOMA
-(`<SOMA>/game/hps_api.hps`, also copied into the game data folder) and writes
-`soma/src/game/Hpl3ScriptApi_Generated.cpp`:
-
-  * every class / interface / enum name and its kind,
-  * C++ structs for the plain data classes (the cImGui*Data family etc.),
-  * every method, property and global function declaration, normalised to
-    AngelScript 2.28 syntax.
-
-The registration driver (Hpl3ScriptRegister.cpp) registers those tables;
-anything without a hand-written implementation becomes a logged stub.
+Native implementations live in class Reflect methods and explicit adapters.
+The declaration inventory keeps unimplemented methods available to scripts
+and provides the reference for API coverage checks.
 
 Usage: scripts/gen_hpl3_script_api.py [path/to/hps_api.hps]
 """
@@ -24,7 +16,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_API = os.path.join(ROOT, "build-premake", "soma", "Release", "hps_api.hps")
 SUPPLEMENT = os.path.join(ROOT, "scripts", "hpl3_api_supplement.hps")
-OUT = os.path.join(ROOT, "soma", "src", "game", "Hpl3ScriptApi_Generated.cpp")
+OUT = os.path.join(ROOT, "soma", "src", "game", "Hpl3ScriptDeclarations.cpp")
 # Data struct layouts, shared with the hand-written bindings (Hpl3ScriptImGui.cpp).
 OUT_STRUCTS = os.path.join(ROOT, "soma", "src", "game", "Hpl3ScriptApi_Structs.h")
 
@@ -36,11 +28,10 @@ def struct_member_init(struct, ctype, name):
 # Script value types backed by HPL2 engine classes with the same member layout
 # (HPL2/core/include/gui/ImGuiTypes.h); their S_ name aliases the engine class.
 ENGINE_VALUE_HEADER = os.path.join(ROOT, "HPL2", "core", "include", "gui", "ImGuiTypes.h")
-ENGINE_EASING_HEADER = os.path.join(ROOT, "HPL2", "core", "include", "math", "Easing.h")
+
 
 # Script structs that are HPL2 engine classes with methods (public data first, so
-# the script properties keep their offsets). Their methods auto-bind like the
-# hand-written value types'.
+# the script properties keep their offsets). Their methods live in MathReflect.cpp.
 ENGINE_STRUCT_ALIASES = {
     "cPidControllerf": "hpl::cPidControllerf",
     "cPidControllerVec3": "hpl::cPidControllerVec3",
@@ -52,18 +43,6 @@ def engine_value_types():
         return set()
     return set(re.findall(r"\bclass\s+(cImGui\w+)", open(ENGINE_VALUE_HEADER).read()))
 
-
-def engine_enum_types():
-    """Script enums whose hpl:: C++ enum has the same name and values."""
-    found = {"eFontAlign", "eGuiMaterial"}
-    # eEasing moved from ImGuiTypes.h to math/Easing.h; scan both.
-    for header in (ENGINE_VALUE_HEADER, ENGINE_EASING_HEADER):
-        if os.path.exists(header):
-            found |= set(re.findall(r"\benum\s+(e\w+)", open(header).read()))
-    return found
-
-
-ENGINE_ENUMS = set()  # filled in main
 
 # Engine classes (with a C++ class) that scripts also declare by value.
 NATIVE_REF_STRUCTS = {"cBoundingVolume"}
@@ -250,165 +229,6 @@ def parse_decl(d):
     return ret, name, params, d[close_i + 1:].strip() == "const"
 
 
-def cpp_type(t):
-    if t in CPP_SCALAR:
-        return CPP_SCALAR[t]
-    if t in CPP_VALUE:
-        return CPP_VALUE[t]
-    return None
-
-
-CPP_CLASS = {}  # script ref type -> qualified C++ class (filled in main)
-
-
-def cpp_param(const, t, mod, enums):
-    """C++ parameter type for an auto-binding, or None when unsupported."""
-    if t in enums:
-        if t in ENGINE_ENUMS and mod == "":
-            return "hpl::%s" % t
-        return None  # HPL3 and HPL2 enum values differ; bind by hand
-    if t in CPP_CLASS:
-        return "%s*" % CPP_CLASS[t] if mod in ("@", "@+") else None
-    ct = cpp_type(t)
-    if ct is None:
-        return None
-    if mod in ("&in",) or (mod == "&" and const):
-        return "const %s&" % ct
-    if mod in ("&out", "&inout", "&"):
-        return "%s&" % ct
-    if mod == "":
-        return ct
-    return None
-
-
-def cpp_ret(r, enums):
-    """(C++ return type, exact) or None. exact: the C++ function must return
-    precisely this type (references must not bind to temporaries)."""
-    r = r.strip()
-    if r == "void":
-        return ("void", False)
-    const = r.startswith("const ")
-    if const:
-        r = r[6:].strip()
-    if r.endswith("@"):
-        base = r[:-1].strip()
-        return ("%s*" % CPP_CLASS[base], False) if base in CPP_CLASS else None
-    if r.endswith("&"):
-        base = r[:-1].strip()
-        ct = cpp_type(base)
-        if ct is None:
-            return None
-        if base == "cMatrixf":
-            # hpl::cMatrixf is alignas(16) and scripts use the unaligned
-            # ScriptMatrix: return a per-thread copy instead of the engine's.
-            return ("%s&" % ct, "matrix")
-        return (("const %s&" if const else "%s&") % ct, True)
-    if r in enums:
-        return ("hpl::%s" % r, False) if r in ENGINE_ENUMS else None
-    ct = cpp_type(r)
-    return (ct, False) if ct else None
-
-
-# Same-named C++ classes that must not be bound (unrelated types).
-SKIP_CPP_CLASS = set()
-
-AUTO_PREFIXES = {"cMath_": "hpl::cMath", "cString_": "hpl::cString"}
-
-
-def emit_auto_bindings(w, classes, globs, enums, class_names):
-    """Bindings that forward to hpl::cMath / hpl::cString / value-type members
-    when a C++ function with a compatible signature exists (checked with a
-    requires-expression, so missing or mismatched ones fall back to stubs)."""
-    entries = []
-    n = 0
-    def build(decl, owner):
-        nonlocal n
-        pd = parse_decl(decl)
-        if not pd:
-            return
-        ret, name, params, is_const = pd
-        rr = cpp_ret(ret, enums)
-        if rr is None:
-            return
-        cr, exact = rr
-        cps = [cpp_param(c, t, m, enums) for c, t, m, _ in params]
-        if any(c is None for c in cps):
-            return
-        args = ", ".join("a%d" % i for i in range(len(cps)))
-        is_ref_owner = owner is not None and owner in CPP_CLASS
-        if owner is None:
-            pre = [p for p in AUTO_PREFIXES if name.startswith(p)]
-            if not pre:
-                return
-            ns = AUTO_PREFIXES[pre[0]]
-            call = "M::%s(%s)" % (name[len(pre[0]):], args)
-            sig = ", ".join("%s a%d" % (c, i) for i, c in enumerate(cps))
-        else:
-            ns = CPP_CLASS[owner] if is_ref_owner else (CPP_VALUE.get(owner) or ENGINE_STRUCT_ALIASES[owner])
-            # Engine objects are never const in practice; value types honour const.
-            selfp = "const M* self" if (is_const and not is_ref_owner) else "M* self"
-            sig = ", ".join([selfp] + ["%s a%d" % (c, i) for i, c in enumerate(cps)])
-            call = "self->%s(%s)" % (name, args)
-        if cr == "void":
-            req = "{ %s; }" % call
-            body = "%s;" % call
-        elif exact == "matrix":
-            req = "{ { %s } -> std::convertible_to<const hpl::cMatrixf&>; }" % call
-            body = "thread_local %s m; m = %s(static_cast<const hpl::cMatrixf&>(%s)); return m;" % (
-                cr[:-1], cr[:-1], call)
-        elif exact and cr.startswith("const "):
-            # A const reference may bind to a non-const C++ reference (HPL2's
-            # tString& GetName()), but never to a temporary.
-            base = cr[len("const "):-1]
-            req = ("{ requires std::same_as<std::remove_cvref_t<decltype(%s)>, %s> && "
-                   "std::is_lvalue_reference_v<decltype(%s)>; }" % (call, base, call))
-            body = "return %s;" % call
-        elif exact:
-            req = "{ { %s } -> std::same_as<%s>; }" % (call, cr)
-            body = "return %s;" % call
-        else:
-            req = "{ { %s } -> std::convertible_to<%s>; }" % (call, cr)
-            body = "return static_cast<%s>(%s);" % (cr, call)
-        if cr == "void":
-            fallback = "return;"
-        elif exact:
-            fallback = "static std::remove_cvref_t<%s> d{}; return d;" % cr
-        else:
-            fallback = "return {};"
-        guard = "if (IsNullObject(self)) { %s } " % fallback if is_ref_owner else ""
-        sname = "A%d" % n
-        n += 1
-        w("template <class M> struct %s {" % sname)
-        w("  static constexpr bool ok = requires(%s) %s;" % (sig, req) if sig else
-          "  static constexpr bool ok = requires %s;" % req)
-        w("  static %s f(%s) { if constexpr (ok) { %s%s } else { %s } }" % (cr, sig, guard, body, fallback))
-        w("};")
-        entries.append((owner, decl, sname, ns, owner is not None))
-    for g in globs:
-        build(normalise(g, class_names), None)
-    for owner in sorted(HANDWRITTEN_VALUE):
-        if owner in classes and owner in CPP_VALUE and owner not in ("tString", "tWString", "tID"):
-            for m in classes[owner][0]:
-                build(normalise(m, class_names), owner)
-    for owner in sorted(ENGINE_STRUCT_ALIASES):
-        if owner in classes:
-            for m in classes[owner][0]:
-                build(normalise(m, class_names), owner)
-    for owner in classes:
-        if owner in CPP_CLASS:
-            for m in classes[owner][0]:
-                build(normalise(m, class_names), owner)
-    w("")
-    w("const AutoBinding kAutoBindings[] = {")
-    for owner, decl, sname, ns, is_method in entries:
-        gen = "GenObj" if is_method else "Gen"
-        w('  {%s, "%s", %s<%s>::ok, &%s<&%s<%s>::f>},' % (
-            '"%s"' % owner if owner else "nullptr", decl.replace('"', '\\"'), sname, ns, gen, sname, ns))
-    w("};")
-    w("const size_t kAutoBindingCount = sizeof(kAutoBindings) / sizeof(kAutoBindings[0]);")
-    return len(entries)
-
-
 def enum_values(vals):
     out, cur, known = [], -1, {}
     for name, expr in vals:
@@ -500,12 +320,7 @@ def main():
     struct_set = set(structs)
     refs = [n for n in classes if n not in HANDWRITTEN_VALUE and n not in struct_set]
     ref_set = set(refs)
-    headers = set()
-    for r in refs:
-        if r in cpp_classes and r not in SKIP_CPP_CLASS:
-            CPP_CLASS[r] = cpp_classes[r][0]
-            headers.add(cpp_classes[r][1])
-    ENGINE_ENUMS.update(e for e in engine_enum_types() if e in enums)
+    native_refs = {r: cpp_classes[r][0] for r in refs if r in cpp_classes}
     for v in engine_value_types():
         if v in struct_set:
             CPP_VALUE[v] = "hpl::%s" % v
@@ -530,17 +345,7 @@ def main():
     w("// GENERATED by scripts/gen_hpl3_script_api.py from SOMA's hps_api.hps. Do not edit.")
     w("// Regenerate: python3 scripts/gen_hpl3_script_api.py [<SOMA>/game/hps_api.hps]")
     w('#include "Hpl3ScriptApi.h"')
-    w('#include "impl/ScriptBind.h"')
-    w("")
-    w("#include <concepts>")
-    w('#include "math/Math.h"')
-    w('#include "system/String.h"')
-    w("")
-    w("// Classes whose script methods may bind to same-named C++ classes.")
-    w('#include "hpl.h"')
-    for h in sorted(headers):
-        w('#include "%s"' % h.replace(os.sep, "/"))
-    w("")
+    w('#include "math/BoundingVolume.h"')
     w('#include "Hpl3ScriptApi_Structs.h"')
     w("")
     w("using namespace hpl;")
@@ -595,10 +400,10 @@ def main():
             kind = "RefStruct" if n in ref_structs else "Struct"
             w('  {"%s", TypeKind::%s, sizeof(S_%s), &StructOps<S_%s>::Construct, &StructOps<S_%s>::Destruct, &StructOps<S_%s>::Copy, &StructOps<S_%s>::Assign},'
               % (n, kind, n, n, n, n, n))
-        elif n in NATIVE_REF_STRUCTS and n in CPP_CLASS:
+        elif n in NATIVE_REF_STRUCTS and n in native_refs:
             # Engine class scripts also hold by value: refcounted copies of the
             # C++ object, so methods bound to the C++ class still apply.
-            c = CPP_CLASS[n]
+            c = native_refs[n]
             w('  {"%s", TypeKind::RefStruct, sizeof(%s), &StructOps<%s>::Construct, &StructOps<%s>::Destruct, &StructOps<%s>::Copy, &StructOps<%s>::Assign},'
               % (n, c, c, c, c, c))
         else:
@@ -637,7 +442,7 @@ def main():
     for n in refs:
         members = []
         for p in classes[n][1]:
-            cm = cpp_member(p, struct_set, enums, ref_set) if n not in CPP_CLASS else None
+            cm = cpp_member(p, struct_set, enums, ref_set) if n not in native_refs else None
             if cm:
                 members.append(cm)
             else:
@@ -706,40 +511,11 @@ def main():
     w("};")
     w("const size_t kCastCount = sizeof(kCasts) / sizeof(kCasts[0]);")
     w("")
-    w("// Casts between script types that are both C++ classes: real pointer")
-    w("// adjustment, and dynamic_cast for downcasts of polymorphic types.")
-    native = []
-    for d in refs:
-        for b in bases:
-            if b != d and msets[b] <= msets[d] and d in CPP_CLASS and b in CPP_CLASS:
-                native.append((d, b))
-    for i, (d, b) in enumerate(native):
-        w("template <class D, class B> struct NC%d {" % i)
-        w("  static constexpr bool ok = std::is_base_of_v<B, D>;")
-        w("  static B *up(D *d) { if constexpr (ok) { if (IsNullObject(d)) return reinterpret_cast<B *>(d); return d; } else { return nullptr; } }")
-        w("  static D *down(B *b) {")
-        w("    if constexpr (ok) {")
-        w("      if (IsNullObject(b)) return reinterpret_cast<D *>(b);")
-        w("      if constexpr (std::is_polymorphic_v<B>) return dynamic_cast<D *>(b); else return static_cast<D *>(b);")
-        w("    } else { return nullptr; }")
-        w("  }")
-        w("};")
-    w("const NativeCast kNativeCasts[] = {")
-    for i, (d, b) in enumerate(native):
-        w('  {"%s", "%s", NC%d<%s, %s>::ok, &GenObj<&NC%d<%s, %s>::up>, &GenObj<&NC%d<%s, %s>::down>},'
-          % (d, b, i, CPP_CLASS[d], CPP_CLASS[b], i, CPP_CLASS[d], CPP_CLASS[b], i, CPP_CLASS[d], CPP_CLASS[b]))
-    w("};")
-    w("const size_t kNativeCastCount = sizeof(kNativeCasts) / sizeof(kNativeCasts[0]);")
-    w("")
     w("const char *const kArrayMethods[] = {")
     for a in array_methods:
         w('  "%s",' % re.sub(r"\s+", " ", a))
     w("};")
     w("const size_t kArrayMethodCount = sizeof(kArrayMethods) / sizeof(kArrayMethods[0]);")
-    w("")
-    w("// ---------------------------------------------------------------- auto bindings")
-    nauto = emit_auto_bindings(w, classes, globs, enums, class_names)
-    print("auto-binding candidates: %d" % nauto)
     w("")
     w("} // namespace hpl3script")
     w("")

@@ -25,6 +25,7 @@
 #include "input/InputTypes.h"
 
 namespace hpl {
+  class ReflectContext;
 
 
 	class iWidgetMenu;
@@ -39,6 +40,7 @@ namespace hpl {
 	class cWidgetMenuItem : public iWidget
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cWidgetMenuItem(iWidgetMenu* apParent);
 		virtual ~cWidgetMenuItem();
 

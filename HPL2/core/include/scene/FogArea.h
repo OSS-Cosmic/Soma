@@ -24,6 +24,8 @@
 #include "graphics/Renderable.h"
 
 namespace hpl {
+  class ReflectContext;
+
 	
 	//------------------------------------------
 
@@ -36,6 +38,7 @@ namespace hpl {
 	class cFogArea : public iRenderable
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cFogArea(tString asName, cResources *apResources);
 		virtual ~cFogArea();
 

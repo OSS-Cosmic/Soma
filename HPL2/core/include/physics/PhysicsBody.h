@@ -26,6 +26,7 @@
 #include "physics/PhysicsTypes.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class DebugDraw;
 
@@ -74,6 +75,7 @@ namespace hpl {
 	class iPhysicsBody : public iEntity3D
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		std::weak_ptr<void> GetQueryLifetimeToken() const { return mpQueryLifetime; }
 		iPhysicsBody(const tString &asName, iPhysicsWorld *apWorld,iCollideShape *apShape);
 		virtual ~iPhysicsBody();

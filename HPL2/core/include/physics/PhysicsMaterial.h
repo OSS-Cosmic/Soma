@@ -25,6 +25,7 @@
 
 
 namespace hpl {
+  class ReflectContext;
 
 	class iPhysicsWorld;
 	class cSurfaceData;
@@ -75,6 +76,7 @@ namespace hpl {
 	class iPhysicsMaterial
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		iPhysicsMaterial(const tString &asName, iPhysicsWorld *apWorld) 
 				: msName(asName), mpWorld(apWorld),mpSurfaceData(NULL),
 					mbPreloaded(false){}

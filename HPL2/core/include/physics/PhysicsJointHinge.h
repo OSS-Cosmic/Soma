@@ -23,12 +23,14 @@
 #include "physics/PhysicsJoint.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	//-----------------------------------
 
 	class iPhysicsJointHinge : public iPhysicsJoint
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		iPhysicsJointHinge(const tString &asName, iPhysicsBody *apParentBody, iPhysicsBody *apChildBody,
 			iPhysicsWorld *apWorld,const cVector3f &avPivotPoint,const cVector3f &avPinDir)
 			: iPhysicsJoint(asName,apParentBody,apChildBody, apWorld,avPivotPoint,avPinDir){}

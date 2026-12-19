@@ -49,6 +49,8 @@
 #endif
 
 namespace hpl {
+  class ReflectContext;
+
 class WaterReflectionViewportState;
 struct StandardWaterReflectionState;
 struct StandardHaloQueryState;
@@ -182,6 +184,7 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 
 class cViewport {
 public:
+  static void Reflect(hpl::ReflectContext& context);
   enum class eRenderExtentOwner {
     Native,
     DevRenderScale,

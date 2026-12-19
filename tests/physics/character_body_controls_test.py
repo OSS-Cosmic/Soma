@@ -9,8 +9,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 class CharacterBodyControls(unittest.TestCase):
     def test_retail_calculations(self):
         source = (ROOT / 'HPL2/core/sources/physics/CharacterBody.cpp').read_text()
-        start = source.index('\tvoid iCharacterBody::SetGroundAngleMin')
-        end = source.index('\tvoid iCharacterBody::AlignPosAddAccordingToGroundNormal', start)
+        start = source.index('void iCharacterBody::SetGroundAngleMin')
+        end = source.index('void iCharacterBody::AlignPosAddAccordingToGroundNormal', start)
         program = '''#include <cmath>
 #include <cassert>
 using std::cos; using std::acos;

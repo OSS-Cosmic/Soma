@@ -12,6 +12,8 @@
 #ifndef LUX_VOICE_HANDLER_H
 #define LUX_VOICE_HANDLER_H
 
+namespace hpl { class ReflectContext; }
+
 #include "LuxBase.h"
 
 #include <deque>
@@ -193,6 +195,7 @@ class cLuxVoiceHandler : public iLuxUpdateable
 {
 	friend class cLuxVoiceSceneInstance;
 public:
+  static void Reflect(hpl::ReflectContext& context);
 	cLuxVoiceHandler();
 	~cLuxVoiceHandler();
 

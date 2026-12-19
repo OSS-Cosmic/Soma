@@ -19,6 +19,9 @@
 
 #ifndef LUX_MAP_H
 #define LUX_MAP_H
+
+namespace hpl { class ReflectContext; }
+
 #include <set>
 
 //----------------------------------------------
@@ -71,6 +74,7 @@ friend class cLuxDissolveEntity;
 friend class cLuxSavedMap;
 friend class cLuxSavedGameMap;
 public:	
+  static void Reflect(hpl::ReflectContext& context);
 	cLuxMap(const tString& asName);
 	~cLuxMap();
 

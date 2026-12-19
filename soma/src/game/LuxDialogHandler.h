@@ -7,6 +7,8 @@
 #ifndef LUX_DIALOG_HANDLER_H
 #define LUX_DIALOG_HANDLER_H
 
+namespace hpl { class ReflectContext; }
+
 #include "LuxBase.h"
 
 #include <map>
@@ -116,6 +118,7 @@ class cLuxDialogHandler : public iLuxUpdateable
 {
 	friend class cLuxDialogInstance;
 public:
+  static void Reflect(hpl::ReflectContext& context);
 	cLuxDialogHandler();
 	~cLuxDialogHandler();
 

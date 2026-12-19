@@ -20,6 +20,8 @@
 #ifndef LUX_ENTITY_H
 #define LUX_ENTITY_H
 
+namespace hpl { class ReflectContext; }
+
 //----------------------------------------------
 
 #include "LuxBase.h"
@@ -123,6 +125,7 @@ friend class cLuxMap;
 friend class cLuxSavedGameEntity;
 friend class cLuxSavedGameMap;
 public:	
+  static void Reflect(hpl::ReflectContext& context);
 	iLuxEntity(const tString &asName, int alID, cLuxMap *apMap,eLuxEntityType aEntityType);
 	virtual ~iLuxEntity();
 

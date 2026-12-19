@@ -33,6 +33,7 @@
 #include "math/MeshTypes.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class cMaterialManager;
 	class cMeshManager;
@@ -67,6 +68,7 @@ namespace hpl {
 		friend class cMeshEntity;
 		friend class cGpuSkinningPass;
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cSubMeshEntity(const tString &asName,cMeshEntity *apMeshEntity, cSubMesh * apSubMesh,cMaterialManager* apMaterialManager);
 		~cSubMeshEntity();
 

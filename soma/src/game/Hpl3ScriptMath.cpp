@@ -1,6 +1,5 @@
 // HPL3 cMath_ script functions that have no same-named hpl::cMath function,
-// so the generator's auto bindings fall back to stubs for them. Registered
-// before the auto bindings and stubs (RegisterMathFunctions), so these win.
+// registered before class reflection and compatibility stubs.
 
 #include "Hpl3ScriptApi.h"
 #include "impl/ScriptBind.h"

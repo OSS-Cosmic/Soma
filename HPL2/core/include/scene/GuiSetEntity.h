@@ -28,6 +28,7 @@
 #include "graphics/Renderable.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class cResources;
 	class cGraphics;
@@ -40,6 +41,7 @@ namespace hpl {
 	class cGuiSetEntity : public iRenderable
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cGuiSetEntity(const tString asName,cGuiSet *apSet);
 		~cGuiSetEntity();
 

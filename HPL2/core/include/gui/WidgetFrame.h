@@ -23,6 +23,7 @@
 #include "gui/Widget.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class cWidgetSlider;
 	class cGuiSkinFont;
@@ -30,6 +31,7 @@ namespace hpl {
 	class cWidgetFrame : public iWidget
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cWidgetFrame(cGuiSet *apSet, cGuiSkin *apSkin, bool abHScrollBar=false, bool abVScrollBar=false);
 		virtual ~cWidgetFrame();
 

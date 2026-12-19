@@ -24,12 +24,14 @@
 #include "input/InputTypes.h"
 
 namespace hpl {
+  class ReflectContext;
 
 
 	class iSubAction
 	{
 	friend class cAction;
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		virtual ~iSubAction(){}
 
 		void Update(float afTimeStep);
@@ -75,6 +77,7 @@ namespace hpl {
 	class cAction
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cAction(const tString& asName,int alId, cInput *apInput);
 		~cAction();
 

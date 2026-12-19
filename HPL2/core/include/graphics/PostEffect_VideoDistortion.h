@@ -15,6 +15,7 @@
 #include "math/MathTypes.h"
 
 namespace hpl {
+  class ReflectContext;
 
 // SOMA (HPL3) video distortion: glitching horizontal line offsets plus a
 // screen bend. Script params (SetParams_Script): amount, random seed, line
@@ -52,6 +53,7 @@ private:
 
 class cPostEffect_VideoDistortion : public iPostEffect {
 public:
+  static void Reflect(hpl::ReflectContext& context);
     cPostEffect_VideoDistortion(cGraphics *apGraphics, cResources *apResources,
                                 iPostEffectType *apType);
     ~cPostEffect_VideoDistortion();

@@ -25,6 +25,7 @@
 #include "math/PidController.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class iPhysicsWorld;
 	class iCollideShape;
@@ -98,6 +99,7 @@ namespace hpl {
 	{
 	friend class cCharacterBodyCollideGravity;
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		iCharacterBody(const tString &asName, iPhysicsWorld *apWorld, const cVector3f avSize);
 		virtual ~iCharacterBody();
 

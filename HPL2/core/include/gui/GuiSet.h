@@ -27,6 +27,7 @@
 
 
 namespace hpl {
+  class ReflectContext;
 
 	//---------------------------------------------
 
@@ -132,6 +133,7 @@ namespace hpl {
 	class cGuiGlobalShortcut
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cGuiGlobalShortcut(int alKeyModifiers, eKey aKey, iWidget* apWidget, eGuiMessage aMessage, bool abBypassVisiblity, bool abBypassEnabled);
 
 		const cKeyPress& GetKey() { return mKey; }
@@ -175,6 +177,7 @@ namespace hpl {
 	{
 	friend class iGuiPopUp;
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cGuiSet(const tString &asName, cGui *apGui,cGuiSkin *apSkin,
 				cResources *apResources, cGraphics* apGraphics,
 				cSound *apSound, cScene *apScene);

@@ -24,11 +24,13 @@
 #include "scene/SceneTypes.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class cNode3D
 	{
 		friend class iEntity3D;
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cNode3D(const tString &asName="", bool abAutoDeleteChildren = true);
 		virtual ~cNode3D();
 

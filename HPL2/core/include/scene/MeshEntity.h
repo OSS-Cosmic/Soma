@@ -36,6 +36,7 @@
 #include "scene/AnimationState.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class cMaterialManager;
 	class cMeshManager;
@@ -79,6 +80,7 @@ namespace hpl {
 	friend class cMeshEntityRootNodeUpdate;
 	friend class cMesh;
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cMeshEntity(const tString asName,cMesh* apMesh, cMaterialManager* apMaterialManager,
 					cMeshManager* apMeshManager, cAnimationManager *apAnimationManager);
 		~cMeshEntity();

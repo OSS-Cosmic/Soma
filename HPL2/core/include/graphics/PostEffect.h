@@ -28,6 +28,7 @@
 #include "graphics/RIPreamble.h"
 
 namespace hpl {
+  class ReflectContext;
 
 class cGraphics;
 class cResources;
@@ -105,6 +106,7 @@ protected:
 
 class iPostEffect {
 public:
+  static void Reflect(hpl::ReflectContext& context);
     iPostEffect(cGraphics *apGraphics, cResources *apResources,
                 iPostEffectType *apType);
     virtual ~iPostEffect();

@@ -29,12 +29,14 @@
 #include <vector>
 
 namespace hpl {
+  class ReflectContext;
 
 class cGraphics;
 class iPostEffect;
 
 class cPostEffectComposite {
 public:
+  static void Reflect(hpl::ReflectContext& context);
     cPostEffectComposite(cGraphics *apGraphics);
     ~cPostEffectComposite();
 

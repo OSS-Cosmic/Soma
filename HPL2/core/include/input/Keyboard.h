@@ -24,12 +24,14 @@
 #include "input/InputDevice.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	//------------------------------
 
 	class iKeyboard : public iInputDevice
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		iKeyboard(tString asName);
 		virtual ~iKeyboard(){}
 		

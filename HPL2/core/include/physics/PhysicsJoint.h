@@ -29,6 +29,7 @@
 #include "physics/PhysicsController.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class iPhysicsBody;
 	class iPhysicsWorld;
@@ -93,6 +94,7 @@ namespace hpl {
 	class iPhysicsJoint
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		iPhysicsJoint(	const tString &asName, iPhysicsBody *apParentBody, iPhysicsBody *apChildBody,
 						iPhysicsWorld *apWorld,const cVector3f &avPivotPoint, const cVector3f &avPinDir);
 		virtual ~iPhysicsJoint();

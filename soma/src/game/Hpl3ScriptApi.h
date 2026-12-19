@@ -4,8 +4,8 @@
 // SOMA's scripts are written against the HPL3 API: class based map / prop /
 // module scripts, `tString` strings, math value types and ~1000 global
 // functions. The declarations come from the `hps_api.hps` dump that ships with
-// the game (see scripts/gen_hpl3_script_api.py). Hand-written implementations
-// live in Hpl3Script*.cpp; every declaration without one is registered as a
+// the game (see scripts/gen_hpl3_script_api.py). Native classes own their Reflect methods.
+// Game-specific adapters live in Hpl3Script*.cpp; every declaration without one is registered as a
 // stub that logs its first call and returns a default value, so every script
 // compiles and runs while systems are filled in.
 
@@ -49,12 +49,7 @@ struct TypeDecl {
 struct EnumValueDecl { const char *enumName; const char *name; int value; };
 struct PropDecl { const char *type; const char *decl; size_t offset; };
 struct MemberDecl { const char *type; const char *decl; };
-// A declaration forwarded to an existing C++ function (hpl::cMath, hpl::cString
-// or a math type member) when `ok`; type is null for global functions.
-struct NativeCast { const char *derived; const char *base; bool ok; asGENFUNC_t up; asGENFUNC_t down; };
-struct AutoBinding { const char *type; const char *decl; bool ok; asGENFUNC_t func; };
-
-// Generated tables (Hpl3ScriptApi_Generated.cpp).
+// Compatibility declarations imported from the retail dump.
 extern const TypeDecl kTypes[];
 extern const size_t kTypeCount;
 extern const EnumValueDecl kEnumValues[];
@@ -77,10 +72,6 @@ extern const char *const kGlobalConsts[];
 extern const size_t kGlobalConstCount;
 extern const MemberDecl kCasts[]; // {derived, base}
 extern const size_t kCastCount;
-extern const NativeCast kNativeCasts[];
-extern const size_t kNativeCastCount;
-extern const AutoBinding kAutoBindings[];
-extern const size_t kAutoBindingCount;
 extern const char *const kArrayMethods[];
 extern const size_t kArrayMethodCount;
 

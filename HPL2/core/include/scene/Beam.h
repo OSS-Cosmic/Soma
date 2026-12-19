@@ -28,6 +28,7 @@
 #include "graphics/Renderable.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class cMaterialManager;
 	class cResources;
@@ -44,6 +45,7 @@ namespace hpl {
 	friend class cBeam;
 	friend class cBeamEnd_UpdateCallback;
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cBeamEnd(const tString asName, cBeam *apBeam) : iEntity3D(asName), 
 						mColor(1,1),mpBeam(apBeam) {}
 
@@ -72,6 +74,7 @@ namespace hpl {
 	{
 	friend class cBeamEnd;
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cBeam(const tString asName, cResources *apResources,cGraphics *apGraphics);
 		~cBeam();
 

@@ -7,7 +7,7 @@
 //
 // Scripts see these as the HPL3 types "cLuxPlayerState" / "cLuxMoveState". Their
 // field properties are registered at fixed offsets (R_cLuxPlayerState /
-// R_cLuxMoveState in Hpl3ScriptApi_Generated.cpp), so the pointer handed to
+// R_cLuxMoveState in Hpl3ScriptDeclarations.cpp), so the pointer handed to
 // scripts is the leading data block, which must keep that exact layout.
 
 #include "LuxBase.h"

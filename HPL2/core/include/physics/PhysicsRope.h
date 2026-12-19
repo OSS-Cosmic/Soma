@@ -28,6 +28,7 @@
 #include "physics/VerletParticle.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class iPhysicsWorld;
 	class iPhysicsBody;
@@ -53,6 +54,7 @@ namespace hpl {
 	class iPhysicsRope : public iVerletParticleContainer
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		iPhysicsRope(const tString &asName, iPhysicsWorld *apWorld, const cVector3f &avStartPos, const cVector3f &avEndPos);
 		virtual ~iPhysicsRope();
 

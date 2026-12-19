@@ -24,6 +24,7 @@
 #include "sound/SoundTypes.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class cSoundHandler;
 	class cSoundEntityData;
@@ -59,6 +60,7 @@ namespace hpl {
 	{
 	friend class cSoundEntityChannelCallback;
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cSoundEntity(const tString& asName,cSoundEntityData *apData,
 						cSoundEntityManager *apSoundEntityManager,
 						cWorld *apWorld,

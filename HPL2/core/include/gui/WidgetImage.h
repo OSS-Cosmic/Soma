@@ -23,12 +23,14 @@
 #include "gui/Widget.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	class cGuiSkinFont;
 
 	class cWidgetImage : public iWidget
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		cWidgetImage(cGuiSet *apSet, cGuiSkin *apSkin);
 		virtual ~cWidgetImage();
 

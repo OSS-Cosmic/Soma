@@ -26,12 +26,14 @@
 #include "math/MathTypes.h"
 
 namespace hpl {
+  class ReflectContext;
 
 	//------------------------------
 
 	class iGamepad : public iInputDevice
 	{
 	public:
+		static void Reflect(hpl::ReflectContext& context);
 		iGamepad(tString asName, int alIndex);
 		virtual ~iGamepad(){}
 		
