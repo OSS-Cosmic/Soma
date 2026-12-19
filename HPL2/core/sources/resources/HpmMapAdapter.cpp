@@ -22,6 +22,15 @@
 
 namespace hpl {
 
+	// Element names the Light track holds. AreaLight, CylinderLight,
+	// DirectionalLight and BoxEmitterLight are redux additions (no retail class).
+	static bool IsHpmLightType(const std::string& asType)
+	{
+		return asType == "PointLight" || asType == "SpotLight" || asType == "BoxLight" ||
+			   asType == "AreaLight" || asType == "CylinderLight" ||
+			   asType == "DirectionalLight" || asType == "BoxEmitterLight";
+	}
+
 	namespace {
 
 		using tinyxml2::XMLAttribute;
@@ -249,7 +258,7 @@ namespace hpl {
 				return NULL;
 			}
 			else if((asTrack == "Area" && sType == "Area") ||
-					(asTrack == "Light" && (sType == "PointLight" || sType == "SpotLight" || sType == "BoxLight" || sType == "AreaLight" || sType == "CylinderLight")) ||
+					(asTrack == "Light" && IsHpmLightType(sType)) ||
 					(asTrack == "Billboard" && sType == "Billboard") ||
 					(asTrack == "ParticleSystem" && sType == "ParticleSystem") ||
 					(asTrack == "Sound" && sType == "Sound") ||
@@ -510,7 +519,7 @@ namespace hpl {
 		std::string sType = apObj->Name();
 		if(asTrack == "Primitive") return true;
 		if(asTrack == "Sound") return sType == "Sound";
-		if(asTrack == "Light") return sType == "PointLight" || sType == "SpotLight" || sType == "BoxLight" || sType == "AreaLight" || sType == "CylinderLight";
+		if(asTrack == "Light") return IsHpmLightType(sType);
 		static const char* const vSame[] = {"StaticObject", "Decal", "Entity", "Area", "Billboard", "ParticleSystem", "FogArea"};
 		for(const char* pName : vSame)
 			if(asTrack == pName) return sType == pName;
@@ -869,8 +878,7 @@ namespace hpl {
 			if(asType == "Decal") return "Decal";
 			if(asType == "Entity") return "Entity";
 			if(asType == "Area") return "Area";
-			// AreaLight is a redux addition (no retail class) kept in the Light track.
-			if(asType == "PointLight" || asType == "SpotLight" || asType == "BoxLight" || asType == "AreaLight" || asType == "CylinderLight") return "Light";
+			if(IsHpmLightType(asType)) return "Light";
 			if(asType == "Billboard") return "Billboard";
 			if(asType == "ParticleSystem") return "ParticleSystem";
 			if(asType == "Sound") return "Sound";

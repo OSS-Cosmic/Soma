@@ -1,71 +1,71 @@
 <Entity>
     <EditorSession>
         <ViewportConfig Enlarged="true" Focused="3">
-            <Viewport CameraPos="0 0 200" CameraTarget="0 0 0" Controller="Ortho" GridHeights="0 0 0" GridPlane="2" LockToGrid="true" Mode="Front" OrthoZoom="7.38839" Renderer="Wireframe" ShowAxes="true" ShowGrid="true" />
-            <Viewport CameraPos="200 0 0" CameraTarget="0 0 0" Controller="Ortho" GridHeights="0 0 0" GridPlane="0" LockToGrid="true" Mode="Right" OrthoZoom="7.38839" Renderer="Wireframe" ShowAxes="true" ShowGrid="true" />
-            <Viewport CameraPos="0 200 0" CameraTarget="0 0 0" Controller="Ortho" GridHeights="0 0 0" GridPlane="1" LockToGrid="true" Mode="Top" OrthoZoom="7.38839" Renderer="Wireframe" ShowAxes="true" ShowGrid="true" />
-            <Viewport CameraPos="0.411465 1.05125 2.07895" CameraTarget="0 0 0" Controller="Maya" GridHeights="0 0 0" GridPlane="1" LockToGrid="true" Mode="Perspective" Renderer="Shaded" ShowAxes="true" ShowGrid="true" />
+            <Viewport CameraPos="0 0 200" CameraTarget="0 0 0" Controller="Ortho" GridHeights="0 0 0" GridPlane="2" LockToGrid="true" Mode="Front" OrthoZoom="7.38839" Renderer="Wireframe" ShowAxes="true" ShowGrid="true"/>
+            <Viewport CameraPos="200 0 0" CameraTarget="0 0 0" Controller="Ortho" GridHeights="0 0 0" GridPlane="0" LockToGrid="true" Mode="Right" OrthoZoom="7.38839" Renderer="Wireframe" ShowAxes="true" ShowGrid="true"/>
+            <Viewport CameraPos="0 200 0" CameraTarget="0 0 0" Controller="Ortho" GridHeights="0 0 0" GridPlane="1" LockToGrid="true" Mode="Top" OrthoZoom="7.38839" Renderer="Wireframe" ShowAxes="true" ShowGrid="true"/>
+            <Viewport CameraPos="0.411465 1.05125 2.07895" CameraTarget="0 0 0" Controller="Maya" GridHeights="0 0 0" GridPlane="1" LockToGrid="true" Mode="Perspective" Renderer="Shaded" ShowAxes="true" ShowGrid="true"/>
         </ViewportConfig>
     </EditorSession>
     <ModelData>
         <Entities>
-            <Billboard BillboardColor="1 1 1 1" BillboardOffset="0" BillboardSize="3.5 0.75" BillboardType="FixedAxis" Brightness="0.25" ConnectLight="" CulledByDistance="false" HaloSourceSize="0.3 0.3 0.3" ID="1" IsHalo="false" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_generic_square.mat" Name="Billboard_1" Rotation="1.5708 -0 0" Scale="1 1 1" WorldPos="0 -0.0277956 0" />
-            <Billboard BillboardColor="1 1 1 1" BillboardOffset="0" BillboardSize="6 1" BillboardType="FixedAxis" Brightness="0.1" ConnectLight="" CulledByDistance="false" HaloSourceSize="0.3 0.3 0.3" ID="2" IsHalo="false" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_cone01.mat" Name="Billboard_2" Rotation="-3.13602 0.229874 -3.14032" Scale="1 1 1" WorldPos="0 -0.250271 0" />
-            <Billboard BillboardColor="1 1 1 1" BillboardOffset="-0" BillboardSize="6 1" BillboardType="FixedAxis" Brightness="0.1" ConnectLight="" CulledByDistance="false" HaloSourceSize="0.3 0.3 0.3" ID="3" IsHalo="false" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_cone01.mat" Name="Billboard_3" Rotation="-3.13608 -0.18011 3.14061" Scale="1 1 1" WorldPos="0 -0.250271 0" />
-            <AreaLight ID="4" Name="AreaLight_1" WorldPos="0 -0.03 0" Rotation="0 0 -1.5708" Scale="1 1 1" CastShadows="true" ShadowResolution="High" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="8" Radius="5" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.427451 0.556863 0.529412 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="2.49" SourceHeight="0.45" BarnDoorAngle="0.785398" BarnDoorLength="0" SourceTexture="" />
+            <Billboard ID="1" Name="Billboard_1" GUID="a366b1c502fa1441" WorldPos="0 -0.0277956 0" Rotation="1.5708 3.6637e-06 6.60024e-15" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_generic_square.mat" IsHalo="false" BillboardSize="3.5 0.75" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.25" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="2" Name="Billboard_2" GUID="e44d2dbe67202cbe" WorldPos="0 -0.250271 0" Rotation="-3.13602 0.229874 -3.14032" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="6 1" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.1" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="3" Name="Billboard_3" GUID="5810c53242cef4e7" WorldPos="0 -0.250271 0" Rotation="-3.13608 -0.18011 3.14061" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="6 1" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.1" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <AreaLight ID="4" Name="AreaLight_1" GUID="559733504d4736ae" WorldPos="0 -0.03 0" Rotation="2.27374e-13 -4.37245e-08 -1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="10" Radius="11" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.427451 0.556863 0.529412 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="2.49" SourceHeight="0.45" BarnDoorAngle="1.20428" BarnDoorLength="0.1" SourceTexture=""/>
         </Entities>
         <Mesh Filename="entities/station/lamp/ceiling_large/ceiling_large_single.dae">
-            <SubMesh ID="0" Material="" Name="ceiling_large_robot" Rotation="0 0 0" Scale="1 1 1" TriCount="682" WorldPos="0 0 0" />
+            <SubMesh ID="0" Name="ceiling_large_robot" GUID="96e5e9358773c598" WorldPos="0 0 0" Rotation="0 0 0" Scale="1 1 1" SubMeshID="0" Tag="" Active="true" Material=""/>
         </Mesh>
-        <Bones />
-        <Shapes />
-        <Bodies />
-        <Joints />
-        <Animations />
+        <Bones/>
+        <Shapes/>
+        <Bodies/>
+        <Joints/>
+        <Animations/>
     </ModelData>
     <UserDefinedVariables EntityType="Prop_Lamp">
-        <Var Name="Health" Value="100" />
-        <Var Name="Toughness" Value="0" />
-        <Var Name="MaxInteractDistance" Value="0" />
-        <Var Name="EventTag" Value="" />
-        <Var Name="ShowHints" Value="true" />
-        <Var Name="LifeLength" Value="0" />
-        <Var Name="DissolveDuringLifeDecrease" Value="true" />
-        <Var Name="BlocksLineOfSight" Value="true" />
-        <Var Name="MainPhysicsBody" Value="" />
-        <Var Name="CustomScriptFile" Value="" />
-        <Var Name="CustomScriptClass" Value="" />
-        <Var Name="ShowMesh" Value="true" />
-        <Var Name="DissolveOnDestruction" Value="false" />
-        <Var Name="DissolveTime" Value="1.0" />
-        <Var Name="RandomizeAnimationStart" Value="true" />
-        <Var Name="EffectsOnSound" Value="level_amb_shared_machines/misc/lights/halogen_light_blink" />
-        <Var Name="EffectsOffSound" Value="" />
-        <Var Name="EffectsOnTime" Value="1" />
-        <Var Name="EffectsOffTime" Value="1" />
-        <Var Name="StaticMoveCheckCollision" Value="false" />
-        <Var Name="StaticMoveStartSound" Value="" />
-        <Var Name="StaticMoveStopSound" Value="" />
-        <Var Name="StaticMoveLoopSound" Value="" />
-        <Var Name="BreakActive" Value="false" />
-        <Var Name="BreakOnlyOnMainBody" Value="false" />
-        <Var Name="BreakDestroyJoints" Value="false" />
-        <Var Name="BreakMinEnergy" Value="100" />
-        <Var Name="BreakEntity" Value="" />
-        <Var Name="BreakEntityAlignBody" Value="" />
-        <Var Name="BreakSound" Value="" />
-        <Var Name="BreakParticleSystem" Value="" />
-        <Var Name="BreakImpulse" Value="4" />
-        <Var Name="CanBeLitByPlayer" Value="false" />
-        <Var Name="CanBeGrabbed" Value="false" />
-        <Var Name="FlickerMinOnTime" Value="0.05" />
-        <Var Name="FlickerMaxOnTime" Value="1" />
-        <Var Name="FlickerMinOffTime" Value="0.025" />
-        <Var Name="FlickerMaxOffTime" Value="0.3" />
-        <Var Name="FlickerFade" Value="true" />
-        <Var Name="FlickerOnSound" Value="" />
-        <Var Name="FlickerOffSound" Value="" />
-        <Var Name="FlickerOnPS" Value="" />
-        <Var Name="FlickerOffPS" Value="" />
+        <Var Name="Health" Value="100"/>
+        <Var Name="Toughness" Value="0"/>
+        <Var Name="MaxInteractDistance" Value="0"/>
+        <Var Name="EventTag" Value=""/>
+        <Var Name="ShowHints" Value="true"/>
+        <Var Name="LifeLength" Value="0"/>
+        <Var Name="DissolveDuringLifeDecrease" Value="true"/>
+        <Var Name="BlocksLineOfSight" Value="true"/>
+        <Var Name="MainPhysicsBody" Value=""/>
+        <Var Name="CustomScriptFile" Value=""/>
+        <Var Name="CustomScriptClass" Value=""/>
+        <Var Name="ShowMesh" Value="true"/>
+        <Var Name="DissolveOnDestruction" Value="false"/>
+        <Var Name="DissolveTime" Value="1.0"/>
+        <Var Name="RandomizeAnimationStart" Value="true"/>
+        <Var Name="EffectsOnSound" Value="level_amb_shared_machines/misc/lights/halogen_light_blink"/>
+        <Var Name="EffectsOffSound" Value=""/>
+        <Var Name="EffectsOnTime" Value="1"/>
+        <Var Name="EffectsOffTime" Value="1"/>
+        <Var Name="StaticMoveCheckCollision" Value="false"/>
+        <Var Name="StaticMoveStartSound" Value=""/>
+        <Var Name="StaticMoveStopSound" Value=""/>
+        <Var Name="StaticMoveLoopSound" Value=""/>
+        <Var Name="BreakActive" Value="false"/>
+        <Var Name="BreakOnlyOnMainBody" Value="false"/>
+        <Var Name="BreakDestroyJoints" Value="false"/>
+        <Var Name="BreakMinEnergy" Value="100"/>
+        <Var Name="BreakEntity" Value=""/>
+        <Var Name="BreakEntityAlignBody" Value=""/>
+        <Var Name="BreakSound" Value=""/>
+        <Var Name="BreakParticleSystem" Value=""/>
+        <Var Name="BreakImpulse" Value="4"/>
+        <Var Name="CanBeLitByPlayer" Value="false"/>
+        <Var Name="CanBeGrabbed" Value="false"/>
+        <Var Name="FlickerMinOnTime" Value="0.05"/>
+        <Var Name="FlickerMaxOnTime" Value="1"/>
+        <Var Name="FlickerMinOffTime" Value="0.025"/>
+        <Var Name="FlickerMaxOffTime" Value="0.3"/>
+        <Var Name="FlickerFade" Value="true"/>
+        <Var Name="FlickerOnSound" Value=""/>
+        <Var Name="FlickerOffSound" Value=""/>
+        <Var Name="FlickerOnPS" Value=""/>
+        <Var Name="FlickerOffPS" Value=""/>
     </UserDefinedVariables>
 </Entity>

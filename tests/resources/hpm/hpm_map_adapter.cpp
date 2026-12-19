@@ -693,4 +693,94 @@ UTEST(HpmEditor, RealMapUnchangedRoundTrip) {
   std::printf("round trip %s: %zu objects\n", path, loaded.size());
 }
 
+namespace {
+const char *kLightTrack = R"(<HPLMapTrack_Light>
+  <Section Name="a@pc">
+    <Objects>
+      <DirectionalLight ID="5" Name="sun" WorldPos="0 0 0" Rotation="0 0 0" Scale="1 1 1" AngularRadius="0.01" />
+      <BoxEmitterLight ID="6" Name="panel" WorldPos="1 2 3" Rotation="0 0 0" Scale="1 1 1" SourceSize="0.5 0.5 0.05" />
+    </Objects>
+  </Section>
+</HPLMapTrack_Light>)";
+
+struct LightRoundTrip {
+  XMLDocument main, light, editor;
+  std::set<std::string> loaded;
+
+  LightRoundTrip() {
+    main.Parse(kMain);
+    light.Parse(kLightTrack);
+    hpl::cHpmConvertOptions options;
+    options.mbIncludeDetailMeshes = false;
+    options.mbIncludeTerrain = false;
+    std::vector<std::pair<std::string, const XMLDocument *>> tracks = {{"Light", &light}};
+    hpl::ConvertHpmToHplMap(&main, tracks, editor, nullptr, &options);
+    for (XMLElement *e = Entities()->FirstChildElement(); e; e = e->NextSiblingElement())
+      if (e->Attribute("GUID")) loaded.insert(e->Attribute("GUID"));
+  }
+
+  XMLElement *Entities() {
+    return editor.FirstChildElement("Level")->FirstChildElement("MapData")->FirstChildElement("MapContents")
+        ->FirstChildElement("Entities");
+  }
+
+  bool Apply(hpl::cHpmApplyStats &stats) {
+    std::vector<std::pair<std::string, XMLDocument *>> tracks = {{"Light", &light}};
+    return hpl::ApplyHplMapToHpm(editor.RootElement(), &main, tracks, loaded, &stats);
+  }
+
+  XMLElement *Objects() { return light.RootElement()->FirstChildElement("Section")->FirstChildElement("Objects"); }
+};
+} // namespace
+
+UTEST(HpmEditor, DirectionalAndBoxEmitterLightsRoundTrip) {
+  LightRoundTrip rt;
+  XMLElement *sun = rt.Entities()->FirstChildElement("DirectionalLight");
+  XMLElement *panel = rt.Entities()->FirstChildElement("BoxEmitterLight");
+  ASSERT_TRUE(sun != nullptr);
+  ASSERT_TRUE(panel != nullptr);
+  EXPECT_TRUE(sun->Attribute("GUID") != nullptr);
+  EXPECT_TRUE(panel->Attribute("GUID") != nullptr);
+  EXPECT_EQ(2u, rt.loaded.size());
+
+  // Edit the box, delete the sun: the original track follows.
+  panel->SetAttribute("SourceSize", "1 1 0.1");
+  rt.Entities()->DeleteChild(sun);
+  hpl::cHpmApplyStats stats;
+  ASSERT_TRUE(rt.Apply(stats));
+  EXPECT_EQ(1, stats.mlUpdated);
+  EXPECT_EQ(1, stats.mlDeleted);
+  EXPECT_EQ(0, stats.mlUnroutable);
+  EXPECT_TRUE(rt.Objects()->FirstChildElement("DirectionalLight") == nullptr);
+  XMLElement *original = rt.Objects()->FirstChildElement("BoxEmitterLight");
+  ASSERT_TRUE(original != nullptr);
+  EXPECT_STREQ("1 1 0.1", original->Attribute("SourceSize"));
+}
+
+UTEST(HpmEditor, NewDirectionalAndBoxEmitterLightsGoToTheLightTrack) {
+  LightRoundTrip rt;
+  XMLElement *sun = rt.editor.NewElement("DirectionalLight");
+  sun->SetAttribute("Name", "moon");
+  sun->SetAttribute("AngularRadius", "0.02");
+  rt.Entities()->InsertEndChild(sun);
+  XMLElement *panel = rt.editor.NewElement("BoxEmitterLight");
+  panel->SetAttribute("Name", "strip");
+  panel->SetAttribute("SourceSize", "2 0.1 0.1");
+  rt.Entities()->InsertEndChild(panel);
+
+  hpl::cHpmApplyStats stats;
+  ASSERT_TRUE(rt.Apply(stats));
+  EXPECT_EQ(2, stats.mlAdded);
+  EXPECT_EQ(0, stats.mlUnroutable);
+  XMLElement *sec = rt.light.RootElement()->LastChildElement("Section");
+  EXPECT_STREQ(hpl::kHpmEditorSectionName, sec->Attribute("Name"));
+  XMLElement *objects = sec->FirstChildElement("Objects");
+  XMLElement *moon = objects->FirstChildElement("DirectionalLight");
+  XMLElement *strip = objects->FirstChildElement("BoxEmitterLight");
+  ASSERT_TRUE(moon != nullptr);
+  ASSERT_TRUE(strip != nullptr);
+  EXPECT_STREQ("0.02", moon->Attribute("AngularRadius"));
+  EXPECT_STREQ("2 0.1 0.1", strip->Attribute("SourceSize"));
+}
+
 UTEST_MAIN()

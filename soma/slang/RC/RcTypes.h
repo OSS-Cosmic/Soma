@@ -338,8 +338,9 @@ SLANG_PUBLIC inline bool rcCheckerTraced(uint x, uint y, uint tick)
 
 // ---- Debug views (HPL_RC_DEBUG) ---------------------------------------------
 // 1 contact shadows, 5 tracer, 6 tile load, 7 history length, 8 indirect
-// diffuse, 9 direct specular, 10 indirect specular; anything else: off.
-SHARED_CONST uint kRcDebugMax = 11u; // 11: probe confidence (white) / age (red)
+// diffuse, 9 direct specular, 10 indirect specular, 11 probe confidence
+// (white) / age (red), 12 directional (sun) visibility; anything else: off.
+SHARED_CONST uint kRcDebugMax = 12u;
 #ifdef __cplusplus
 SLANG_PUBLIC inline uint rcParseDebugView(const char *v)
 {

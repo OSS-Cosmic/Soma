@@ -520,6 +520,10 @@ SHARED_CONST float kLightChangeConfidenceMin       = 0.1f;
 SHARED_CONST int   kSpatialSamples                 = 6;       // spatial neighbours resampled
 SHARED_CONST float kSpatialRadius                  = 16.0f;   // spatial search radius (px)
 
+// Scales the tone map bloom (posteffect_tonemap.frag.slang) on top of the
+// retail BrightPass / BloomWidth / tint. 1 = retail strength.
+SHARED_CONST float kToneMapBloomIntensity = 0.5f;
+
 // PBR point/spot-light falloff — Falcor LightData semantics, no scale knobs:
 // `intensity` IS the light's radiance (the host uploads the authored engine
 // radius verbatim for both point and spot — one unit for every analytic light,

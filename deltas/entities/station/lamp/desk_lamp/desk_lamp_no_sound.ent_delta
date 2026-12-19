@@ -4,27 +4,27 @@
     </Modify>
     <Remove Category="Shapes" ID="1" Name="Shape_1" />
     <Add Category="Shapes">
-        <BodyShape Name="Shape_1" WorldPos="1.60753e-07 0.023407 0.0388711" Rotation="-1.38333e-20 -3.6637e-06 3.82137e-15" Scale="0.229888 0.0469427 0.19564" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 -0.22582 -0.0438773" RelativeRotation="0 -0 0" RelativeScale="0.229888 0.0469427 0.19564" />
+        <BodyShape Name="Shape_1" WorldPos="1.56917e-07 0.0234071 0.0388713" Rotation="1.38338e-20 -3.57628e-06 -3.8215e-15" Scale="0.229888 0.0469427 0.19564" ShapeType="Box" Tag="" Active="true" RelativeTranslation="2.55795e-13 -0.22582 -0.0438772" RelativeRotation="0 -0 -5.06811e-26" RelativeScale="0.229888 0.0469427 0.19564" />
     </Add>
     <Remove Category="Shapes" ID="2" Name="Shape_2" />
     <Add Category="Shapes">
-        <BodyShape Name="Shape_2" WorldPos="5.11148e-07 0.144803 -0.0567683" Rotation="-0.385972 -3.6637e-06 3.82137e-15" Scale="0.0736835 0.230432 0.0309246" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 -0.104423 -0.139517" RelativeRotation="-0.385972 -0 0" RelativeScale="0.0736835 0.230432 0.0309246" />
+        <BodyShape Name="Shape_2" WorldPos="4.98951e-07 0.144803 -0.0567681" Rotation="-0.385972 -3.57628e-06 -3.8215e-15" Scale="0.0736835 0.230432 0.0309246" ShapeType="Box" Tag="" Active="true" RelativeTranslation="1.22213e-12 -0.104424 -0.139517" RelativeRotation="-0.385972 -0 -5.06811e-26" RelativeScale="0.0736835 0.230432 0.0309246" />
     </Add>
     <Remove Category="Shapes" ID="3" Name="Shape_3" />
     <Add Category="Shapes">
-        <BodyShape Name="Shape_3" WorldPos="3.82116e-07 0.366515 -0.0215493" Rotation="0.624386 -3.6637e-06 3.82137e-15" Scale="0.0327513 0.230432 0.0309246" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0.117289 -0.104298" RelativeRotation="0.624386 -0 0" RelativeScale="0.0327513 0.230432 0.0309246" />
+        <BodyShape Name="Shape_3" WorldPos="3.72998e-07 0.366515 -0.0215491" Rotation="0.624386 -3.57628e-06 -3.8215e-15" Scale="0.0327513 0.230432 0.0309246" ShapeType="Box" Tag="" Active="true" RelativeTranslation="1.0516e-12 0.117289 -0.104298" RelativeRotation="0.624386 -0 -5.06811e-26" RelativeScale="0.0327513 0.230432 0.0309246" />
     </Add>
     <Remove Category="Shapes" ID="4" Name="Shape_4" />
     <Add Category="Shapes">
-        <BodyShape Name="Shape_4" WorldPos="6.13307e-07 0.256467 -0.0846525" Rotation="-1.38333e-20 -3.6637e-06 3.82137e-15" Scale="0.0720724 0.0469427 0.0553782" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0.00724056 -0.167401" RelativeRotation="0 -0 0" RelativeScale="0.0720724 0.0469427 0.0553782" />
+        <BodyShape Name="Shape_4" WorldPos="5.98673e-07 0.256467 -0.0846523" Rotation="1.38338e-20 -3.57628e-06 -3.8215e-15" Scale="0.0720724 0.0469427 0.0553782" ShapeType="Box" Tag="" Active="true" RelativeTranslation="8.52651e-13 0.0072405 -0.167401" RelativeRotation="0 -0 -5.06811e-26" RelativeScale="0.0720724 0.0469427 0.0553782" />
     </Add>
     <Remove Category="Shapes" ID="5" Name="Shape_5" />
     <Add Category="Shapes">
-        <BodyShape Name="Shape_5" WorldPos="5.5596e-08 0.469804 0.0675736" Rotation="-1.38333e-20 -3.6637e-06 3.82137e-15" Scale="0.0720724 0.0528914 0.0553782" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0.220578 -0.0151748" RelativeRotation="0 -0 0" RelativeScale="0.0720724 0.0528914 0.0553782" />
+        <BodyShape Name="Shape_5" WorldPos="5.42694e-08 0.469804 0.0675738" Rotation="1.38338e-20 -3.57628e-06 -3.8215e-15" Scale="0.0720724 0.0528914 0.0553782" ShapeType="Box" Tag="" Active="true" RelativeTranslation="5.96856e-13 0.220577 -0.0151747" RelativeRotation="0 -0 -5.06811e-26" RelativeScale="0.0720724 0.0528914 0.0553782" />
     </Add>
     <Remove Category="Shapes" ID="6" Name="Shape_6" />
     <Add Category="Shapes">
-        <BodyShape Name="Shape_6" WorldPos="-6.13307e-07 0.475046 0.250149" Rotation="-1.38333e-20 -3.6637e-06 3.82137e-15" Scale="0.150952 0.0541582 0.379644" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0.22582 0.167401" RelativeRotation="0 -0 0" RelativeScale="0.150952 0.0541582 0.379644" />
+        <BodyShape Name="Shape_6" WorldPos="-5.98673e-07 0.475046 0.250149" Rotation="1.38338e-20 -3.57628e-06 -3.8215e-15" Scale="0.150952 0.0541582 0.379644" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-8.81073e-13 0.225819 0.167401" RelativeRotation="9.32215e-28 -0 -5.06811e-26" RelativeScale="0.150952 0.0541582 0.379644" />
     </Add>
     <Modify Category="Bodies" ID="8" Name="Body_1">
         <SetAttr Active="true" Tag="" />
@@ -32,11 +32,11 @@
     </Modify>
     <Remove Category="Entities" ID="10" Name="PointLight_1" />
     <Modify Category="Entities" ID="11" Name="Billboard_1">
-        <SetAttr Active="true" Rotation="-2.68253 -1.5708 3.14159" Tag="" />
+        <SetAttr Active="true" Tag="" />
         <RemoveAttr Name="Scale" />
     </Modify>
     <Modify Category="Entities" ID="13" Name="Billboard_2">
-        <SetAttr Active="true" Rotation="-0.447671 -1.5708 0" Tag="" />
+        <SetAttr Active="true" Rotation="2.69392 -1.5708 3.14159" Tag="" />
         <RemoveAttr Name="Scale" />
     </Modify>
     <Modify Category="Entities" ID="18" Name="Billboard_4">
@@ -48,7 +48,7 @@
         <RemoveAttr Name="Scale" />
     </Modify>
     <Add Category="Entities">
-        <CylinderLight Name="CylinderLight_1" WorldPos="0.0349998 0.440002 0.25" Rotation="-3.12314 1.57031 -3.12314" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="4.5" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="0.306641 0.967499 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.3" FalloffPow="2.5" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="0.3" CapEnds="true" />
-        <CylinderLight Name="CylinderLight_2" WorldPos="-0.0350001 0.440002 0.25" Rotation="-3.12314 1.57031 -3.12314" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="4.5" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="0.306641 0.967499 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.3" FalloffPow="2.5" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="0.3" CapEnds="true" />
+        <CylinderLight Name="CylinderLight_1" WorldPos="0.0152748 0.478515 0.25" Rotation="-3.12314 1.57031 -3.12314" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="1" Re_Intensity="0.1" Re_Radius="7.72981" Re_SourceRadius="0.01" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="0.306641 0.967499 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.3" FalloffPow="2.1" Re_FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="0.3" CapEnds="true" />
+        <CylinderLight Name="CylinderLight_2" WorldPos="-0.0350001 0.440002 0.25" Rotation="-3.12314 1.57031 -3.12314" Scale="1 1 1" Tag="" Active="false" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="4.5" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="0.306641 0.967499 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.3" FalloffPow="2.5" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="0.3" CapEnds="true" />
     </Add>
 </EntDelta>

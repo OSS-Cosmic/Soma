@@ -27,7 +27,10 @@ __exported import MaterialRaster;
 // Loops while candidates remain, runs the diffuse alpha test on each
 // non-opaque triangle, and commits when alpha passes. Returns true
 // when [origin, origin + dir*tMax] is unoccluded — matches the GLSL
-// twin in amnesia/glsl/traceray_rq.glsl::AnyHit.
+// twin in amnesia/glsl/traceray_rq.glsl::AnyHit. Back faces are culled as
+// the rasteriser culls them: only a visible face occludes, so single-sided
+// interior shells block light from outside. Two-sided casters get a
+// cull-free shadow twin in the TLAS (World.cpp).
 public bool traceShadowRay(float3 origin, float3 dir, float tMax)
 {
     RayDesc ray;
@@ -38,7 +41,7 @@ public bool traceShadowRay(float3 origin, float3 dir, float tMax)
 
     RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH
            | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES
-           | RAY_FLAG_CULL_FRONT_FACING_TRIANGLES> q;
+           | RAY_FLAG_CULL_BACK_FACING_TRIANGLES> q;
     // The TLAS applies the global shadow policy and includes shadow-only hulls.
     q.TraceRayInline(gRtAccel, 0, kRayMaskShadow, ray);
 

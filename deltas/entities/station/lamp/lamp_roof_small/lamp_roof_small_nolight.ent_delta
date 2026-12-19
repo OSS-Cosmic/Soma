@@ -1,0 +1,13 @@
+<EntDelta Version="1" Target="entities/station/lamp/lamp_roof_small/lamp_roof_small_nolight.ent">
+    <Modify Category="Mesh" ID="0" Name="polySurface5">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+    </Modify>
+    <Remove Category="Shapes" ID="1" Name="Shape_1" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_1" WorldPos="0 -0.0236001 0" Rotation="0 -0 0" Scale="0.104246 0.05 0.26363" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0 0" RelativeRotation="0 -0 0" RelativeScale="0.104246 0.05 0.26363" />
+    </Add>
+    <Modify Category="Bodies" ID="2" Name="Body_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="BlocksLight" />
+    </Modify>
+</EntDelta>

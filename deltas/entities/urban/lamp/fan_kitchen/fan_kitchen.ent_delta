@@ -1,0 +1,25 @@
+<EntDelta Version="1" Target="entities/urban/lamp/fan_kitchen/fan_kitchen.ent">
+    <Modify Category="Mesh" ID="0" Name="fan_kitchen">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Remove Category="Shapes" ID="1" Name="Shape_1" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_1" WorldPos="0 0.0392514 0.00546932" Rotation="8.74226e-08 -0 -8.74228e-08" Scale="0.546607 0.0780656 0.278631" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0 0" RelativeRotation="0 -0 0" RelativeScale="0.546607 0.0780656 0.278631" />
+    </Add>
+    <Modify Category="Bodies" ID="2" Name="Body_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="BlocksLight" />
+        <RemoveAttr Name="ModStamp" />
+    </Modify>
+    <Modify Category="Entities" ID="4" Name="PointLight_1">
+        <SetAttr Active="true" FalloffMap="" GoboType="Diffuse" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+</EntDelta>

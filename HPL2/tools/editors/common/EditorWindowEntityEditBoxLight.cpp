@@ -330,6 +330,9 @@ void cEditorWindowEntityEditBoxLight::AddPropertyIntensity(cWidgetTab* apParentT
 	mpGroupIntensity = mpSet->CreateWidgetDummy(0, apParentTab);
 
 	mpInpIntensity = CreateInputNumber(cVector3f(0, 0, 0.1f), _W("Intensity"), "", mpGroupIntensity, 50, 0.5f);
+	// Ray-traced intensities are physical and often well below 1e-3; the
+	// default 3 decimals would round those to 0.
+	mpInpIntensity->SetDecimals(5);
 }
 
 //------------------------------------------------------------
@@ -398,6 +401,7 @@ cVector3f cEditorWindowEntityEditBoxLight::AddPropertyRayTracedGroup(cWidgetTab*
 	// Direct values (Re_): used only in Direct mode.
 
 	mpInpReduxIntensity = CreateInputNumber(vPos, _W("Intensity"), "", mpGroupRayTraced, 50, 0.5f);
+	mpInpReduxIntensity->SetDecimals(5);
 	vPos.y += mpInpReduxIntensity->GetSize().y + 5;
 
 	mpInpReduxReach = CreateInputNumber(vPos, _W("Reach"), "", mpGroupRayTraced, 50, 0.5f);
@@ -552,6 +556,8 @@ void cEditorWindowEntityEditBoxLight::AddPropertySetFlicker(cWidgetTab* apParent
 
 	// The ray-traced counterpart lives in the Raytraced group box.
 	mpInpFlickerOffRadius = CreateInputNumber(vPos, mpLight->IsRayTracedOnly() ? _W("Off Intensity") : _W("Off Radius"), "", mpGFlickerOff, 50, 0.1f);
+	if(mpLight->IsRayTracedOnly())
+		mpInpFlickerOffRadius->SetDecimals(5);
 	vPos.y += mpInpFlickerOffRadius->GetSize().y + 10;
 	mpInpFlickerOffColor = CreateInputColorFrame(vPos, _W("Off Color"), "", mpGFlickerOff);
 

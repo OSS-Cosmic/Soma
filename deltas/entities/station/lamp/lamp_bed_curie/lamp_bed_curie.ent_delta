@@ -1,0 +1,7 @@
+<EntDelta Version="1" Target="entities/station/lamp/lamp_bed_curie/lamp_bed_curie.ent">
+    <Remove Category="Entities" ID="5" Name="PointLight_1" />
+    <Remove Category="Entities" ID="6" Name="SpotLight_1" />
+    <Add Category="Entities">
+        <CylinderLight Name="TubeLight_1" WorldPos="0 -0.02 0.045" Rotation="1.5708 0 3.14159" Scale="1 1 1" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="2.5" Re_SourceRadius="0.01" FalloffMap="" Gobo="entities/station/lamp/lamp_bed_curie/lamp_bed_curie_button_glass_gobo_256d.dds" GoboAnimMode="None" GoboAnimFrameTime="0" GoboType="Diffuse" DiffuseColor="0.654297 1 0.975693 1" Brightness="0.6" FalloffPow="2" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="0.16" CapEnds="true" />
+    </Add>
+</EntDelta>

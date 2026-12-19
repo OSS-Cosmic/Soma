@@ -1667,8 +1667,8 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
       if (cached)
         *cached = {inst, model, flags, forceOpaque, mpGraphics->allLightsCastShadows, translucent};
     }
-    // Two-sided shadow casters: shadow rays cull front faces, so a one-sided
-    // wall only blocks light arriving on its visible side. A cull-disabled
+    // Two-sided shadow casters: shadow rays cull back faces, as the raster
+    // does, so a one-sided wall only blocks rays that meet its visible side. A cull-disabled
     // shadow-only twin blocks both sides while primary/GI/reflection rays keep
     // seeing through the back of the original instance.
     if ((inst.mask & kRayMaskShadow) &&

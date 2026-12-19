@@ -492,7 +492,8 @@ UTEST(StandardRadianceCascades, DebugViewParsing) {
   EXPECT_EQ(rcParseDebugView("9"), 9u);
   EXPECT_EQ(rcParseDebugView("10"), 10u);
   EXPECT_EQ(rcParseDebugView("11"), 11u);
-  EXPECT_EQ(rcParseDebugView("12"), 0u);
+  EXPECT_EQ(rcParseDebugView("12"), 12u);
+  EXPECT_EQ(rcParseDebugView("13"), 0u);
   EXPECT_EQ(rcParseDebugView("100"), 0u);
   EXPECT_EQ(rcParseDebugView("x"), 0u);
   EXPECT_EQ(rcParseDebugView("8a"), 0u);

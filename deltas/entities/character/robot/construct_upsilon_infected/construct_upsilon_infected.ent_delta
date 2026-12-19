@@ -1,0 +1,116 @@
+<EntDelta Version="1" Target="entities/character/robot/construct_upsilon_infected/construct_upsilon_infected.ent">
+    <Modify Category="Mesh" ID="0" Name="infected">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Modify Category="Bones" ID="5" Name="construct_head_flap_R">
+        <SetAttr Name="construct_head (2)" />
+    </Modify>
+    <Modify Category="Bones" ID="7" Name="construct_head_flap_L">
+        <SetAttr Name="construct_head_flap_R" />
+    </Modify>
+    <Modify Category="Bones" ID="9" Name="construct_leg_R">
+        <SetAttr Name="construct_head_flap_R (2)" />
+    </Modify>
+    <Modify Category="Bones" ID="13" Name="construct_leg_L">
+        <SetAttr Name="construct_head_flap_L" />
+    </Modify>
+    <Modify Category="Bones" ID="17" Name="construct_arm_R">
+        <SetAttr Name="construct_head_flap_L (2)" />
+    </Modify>
+    <Modify Category="Bones" ID="19" Name="construct_hand_R">
+        <SetAttr Name="construct_leg_R" />
+    </Modify>
+    <Modify Category="Bones" ID="22" Name="construct_arm_L">
+        <SetAttr Name="construct_leg_R (2)" />
+    </Modify>
+    <Modify Category="Bones" ID="24" Name="construct_hand_L">
+        <SetAttr Name="construct_leg_R (3)" />
+    </Modify>
+    <Modify Category="Bones" ID="27" Name="infected">
+        <SetAttr Name="construct_leg_R (4)" />
+    </Modify>
+    <Modify Category="Bones" ID="31" Name="construct_head (2)">
+        <SetAttr Name="construct_leg_L" />
+    </Modify>
+    <Modify Category="Bones" ID="32" Name="construct_head_flap_R (2)">
+        <SetAttr Name="construct_leg_L (2)" />
+    </Modify>
+    <Modify Category="Bones" ID="33" Name="construct_head_flap_L (2)">
+        <SetAttr Name="construct_leg_L (3)" />
+    </Modify>
+    <Modify Category="Bones" ID="34" Name="construct_leg_R (2)">
+        <SetAttr Name="construct_leg_L (4)" />
+    </Modify>
+    <Modify Category="Bones" ID="35" Name="construct_leg_R (3)">
+        <SetAttr Name="construct_arm_R" />
+    </Modify>
+    <Modify Category="Bones" ID="36" Name="construct_leg_R (4)">
+        <SetAttr Name="construct_arm_R (2)" />
+    </Modify>
+    <Modify Category="Bones" ID="37" Name="construct_leg_L (2)">
+        <SetAttr Name="construct_hand_R" />
+    </Modify>
+    <Modify Category="Bones" ID="38" Name="construct_leg_L (3)">
+        <SetAttr Name="construct_hand_R (2)" />
+    </Modify>
+    <Modify Category="Bones" ID="39" Name="construct_leg_L (4)">
+        <SetAttr Name="construct_hand_R (3)" />
+    </Modify>
+    <Modify Category="Bones" ID="40" Name="construct_arm_R (2)">
+        <SetAttr Name="construct_arm_L" />
+    </Modify>
+    <Modify Category="Bones" ID="41" Name="construct_hand_R (2)">
+        <SetAttr Name="construct_arm_L (2)" />
+    </Modify>
+    <Modify Category="Bones" ID="42" Name="construct_hand_R (3)">
+        <SetAttr Name="construct_hand_L" />
+    </Modify>
+    <Modify Category="Bones" ID="43" Name="construct_arm_L (2)">
+        <SetAttr Name="construct_hand_L (2)" />
+    </Modify>
+    <Modify Category="Bones" ID="44" Name="construct_hand_L (2)">
+        <SetAttr Name="construct_hand_L (3)" />
+    </Modify>
+    <Modify Category="Bones" ID="45" Name="construct_hand_L (3)">
+        <SetAttr Name="infected" />
+    </Modify>
+    <Modify Category="Entities" ID="28" Name="SpotLight_1">
+        <SetAttr Active="true" FalloffMap="" Rotation="3.00362 -7.25687e-06 3.14159" SpotFalloffMap="" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowFadeRange" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+    <Modify Category="Entities" ID="29" Name="Billboard_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="30" Name="Billboard_2">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+</EntDelta>

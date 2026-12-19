@@ -24,11 +24,12 @@ bool rcTraceGeometry(float3 origin, float3 dir, inout float end, bool shadow, ou
     ray.TMin = 0.0001f;
     ray.TMax = end;
     RayQuery<RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> q;
-    // Shadow rays cull front faces like Material.slang traceShadowRay: the
-    // receiver's own surface can't occlude it, and the TLAS adds a cull-free
-    // twin for two-sided casters.
+    // Shadow rays respect the mesh's own culling, like Material.slang
+    // traceShadowRay: only a face the camera would see occludes, so an
+    // interior shell (single-sided, facing into the room) blocks every light
+    // outside it. The TLAS adds a cull-free twin for two-sided casters.
     q.TraceRayInline(gRtAccel, shadow ? (RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH |
-                                         RAY_FLAG_CULL_FRONT_FACING_TRIANGLES) : 0u,
+                                         RAY_FLAG_CULL_BACK_FACING_TRIANGLES) : 0u,
                      shadow ? kRayMaskShadow : kRayMaskOpaque, ray);
     while (q.Proceed())
     {
@@ -56,7 +57,8 @@ struct RcNode {
 [vk::binding(40, 2)] StructuredBuffer<RcNode> gRcStatic;
 [vk::binding(41, 2)] StructuredBuffer<RcNode> gRcMoving;
 
-bool rcIntersect(RcNode node, float3 origin, float3 dir, bool shadow, inout float end, inout RcHit hit)
+bool rcIntersect(RcNode node, float3 origin, float3 dir, bool shadow,
+                 inout float end, inout RcHit hit)
 {
     UniformObject obj = BINDLESS_SCENE_OBJECTS(rcNodeSlot(node.slotPlusOne));
     uint i = node.primitiveOrSkip * 3u;
@@ -71,8 +73,9 @@ bool rcIntersect(RcNode node, float3 origin, float3 dir, bool shadow, inout floa
     // Match the hardware cull: instances carry TRIANGLE_FLIP_FACING, so a
     // triangle is front-facing when counter-clockwise from the ray origin in
     // object space (det > 0 here); a mirrored model matrix flips world winding.
+    // Shadow rays drop back faces, as the rasteriser does.
     if (shadow && (node.slotPlusOne & kRcNodeTwoSided) == 0u &&
-        det * determinant((float3x3)obj.modelMat) > 0.0f)
+        det * determinant((float3x3)obj.modelMat) < 0.0f)
         return false;
     float3 delta = origin - mul(obj.modelMat,float4(a.position,1)).xyz;
     float3 q = cross(delta,e1);
@@ -143,11 +146,19 @@ float rcTriangleVisibility(RcSurface s, LightSample ls, float reach, float radiu
         distance = length(toPoint);
         dir = toPoint / distance;
     }
-    // G-buffer positions lose precision with distance; culling front faces
-    // handles the receiver itself, this keeps neighbours from catching it.
+    // G-buffer positions lose precision with distance. Back faces are culled,
+    // so the offset alone keeps the receiver and its neighbours from catching
+    // the ray.
     float viewDepth = abs(mul(gPerFrame.viewMat, float4(s.position, 1)).z);
     float bias = max(max(0.0005f, viewDepth * 2e-4f),
                      max(abs(s.position.x),max(abs(s.position.y),abs(s.position.z))) * 1e-6f);
+    // Slope-scaled: s.normal is the interpolated vertex normal, so near the
+    // terminator the flat triangles around the receiver can face away from
+    // the light while it still faces it. Grazing rays then clip neighbouring
+    // faces and band per triangle. Up to 8x the base offset at grazing.
+    float cosine = saturate(dot(s.normal, dir));
+    float slope = cosine > 0.125f ? sqrt(max(1.0f - cosine * cosine, 0.0f)) / cosine : 7.0f;
+    bias *= 1.0f + min(slope, 7.0f);
     float3 segment = rcBiasedSegment(dir, distance, s.normal, bias);
     float len = length(segment);
     float end = len - rcPointShadowNear(reach);

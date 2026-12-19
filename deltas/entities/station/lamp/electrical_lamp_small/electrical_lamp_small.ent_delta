@@ -1,0 +1,18 @@
+<EntDelta Version="1" Target="entities/station/lamp/electrical_lamp_small/electrical_lamp_small.ent">
+    <Modify Category="Mesh" ID="0" Name="low">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Remove Category="Shapes" ID="2" Name="Shape_1" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_1" WorldPos="-1.49012e-08 0.017844 0" Rotation="-3.17864e-08 8.74228e-08 -4.54747e-13" Scale="0.0959365 0.0394052 0.0997245" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0 0" RelativeRotation="0 -0 0" RelativeScale="0.0959365 0.0394052 0.0997245" />
+    </Add>
+    <Modify Category="Bodies" ID="3" Name="Body_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="BlocksLight" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+    </Modify>
+</EntDelta>

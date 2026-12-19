@@ -1,0 +1,115 @@
+<MapDelta Version="1" Target="maps/chapter05/05_01_phi_inside/05_01_phi_inside.hpm">
+    <Remove Category="Entities" ID="268436224" Name="LowerFloor_pwoer_room_3" />
+    <Remove Category="Entities" ID="335545174" Name="pointlight_tunnels_16" />
+    <Remove Category="Entities" ID="335545181" Name="PointLight_86" />
+    <Remove Category="Entities" ID="335545182" Name="PointLight_87" />
+    <Remove Category="Entities" ID="335545183" Name="PointLight_88" />
+    <Remove Category="Entities" ID="335545184" Name="PointLight_90" />
+    <Remove Category="Entities" ID="335545185" Name="PointLight_91" />
+    <Remove Category="Entities" ID="335545186" Name="PointLight_92" />
+    <Remove Category="Entities" ID="335545187" Name="SpotLight_17" />
+    <Remove Category="Entities" ID="335545188" Name="SpotLight_27" />
+    <Remove Category="Entities" ID="335545189" Name="SpotLight_28" />
+    <Remove Category="Entities" ID="335545190" Name="SpotLight_29" />
+    <Remove Category="Entities" ID="335545191" Name="SpotLight_30" />
+    <Remove Category="Entities" ID="335545193" Name="SpotLight_32" />
+    <Remove Category="Entities" ID="335545214" Name="PointLight_94" />
+    <Remove Category="Entities" ID="335545216" Name="PointLight_96" />
+    <Remove Category="Entities" ID="335545219" Name="SpotLight_1" />
+    <Remove Category="Entities" ID="335545220" Name="PointLight_1" />
+    <Remove Category="Entities" ID="335545221" Name="PointLight_4" />
+    <Remove Category="Entities" ID="335545222" Name="SpotLight_18" />
+    <Remove Category="Entities" ID="335545223" Name="SpotLight_19" />
+    <Remove Category="Entities" ID="335545224" Name="SpotLight_20" />
+    <Remove Category="Entities" ID="335545225" Name="SpotLight_2" />
+    <Remove Category="Entities" ID="335545226" Name="SpotLight_3" />
+    <Remove Category="Entities" ID="335545227" Name="PointLight_81" />
+    <Remove Category="Entities" ID="335545228" Name="PointLight_82" />
+    <Remove Category="Entities" ID="335545229" Name="PointLight_84" />
+    <Remove Category="Entities" ID="335545230" Name="PointLight_85" />
+    <Remove Category="Entities" ID="335545231" Name="SpotLight_14" />
+    <Remove Category="Entities" ID="335545232" Name="SpotLight_15" />
+    <Remove Category="Entities" ID="335545233" Name="SpotLight_16" />
+    <Remove Category="Entities" ID="335545234" Name="PointLight_98" />
+    <Remove Category="Entities" ID="335545235" Name="PointLight_99" />
+    <Remove Category="Entities" ID="335545236" Name="SpotLight_22" />
+    <Remove Category="Entities" ID="335545238" Name="PointLight_100" />
+    <Remove Category="Entities" ID="335545239" Name="SpotLight_24" />
+    <Remove Category="Entities" ID="335545318" Name="LampUpperFloorEmer_47" />
+    <Remove Category="Entities" ID="335545320" Name="LampUpperFloorEmer_48" />
+    <Remove Category="Entities" ID="335545323" Name="LampUpperFloorEmer_50" />
+    <Remove Category="Entities" ID="335545338" Name="pointlight_airlock_2_2" />
+    <Remove Category="Entities" ID="335545339" Name="pointlight_airlock_2_1" />
+    <Remove Category="Entities" ID="335545342" Name="PointLight_149" />
+    <Remove Category="Entities" ID="335545369" Name="PointLight_160" />
+    <Remove Category="Entities" ID="335545370" Name="PointLight_161" />
+    <Remove Category="Entities" ID="335545371" Name="PointLight_162" />
+    <Remove Category="Entities" ID="335545372" Name="PointLight_163" />
+    <Remove Category="Entities" ID="335549187" Name="SpotLight_48" />
+    <Remove Category="Entities" ID="335549188" Name="PointLight_154" />
+    <Remove Category="Entities" ID="335549189" Name="PointLight_155" />
+    <Remove Category="Entities" ID="335549190" Name="SpotLight_49" />
+    <Remove Category="Entities" ID="335549192" Name="PointLight_156" />
+    <Remove Category="Entities" ID="335549193" Name="SpotLight_50" />
+    <Remove Category="Entities" ID="335549196" Name="SpotLight_51" />
+    <Remove Category="Entities" ID="335549197" Name="PointLight_157" />
+    <Remove Category="Entities" ID="335549199" Name="PointLight_17" />
+    <Remove Category="Entities" ID="335549200" Name="PointLight_158" />
+    <Remove Category="Entities" ID="335549201" Name="PointLight_159" />
+    <Remove Category="Entities" ID="335549202" Name="PointLight_198" />
+    <Modify Category="Entities" ID="335545207" Name="BoxLight_25">
+        <SetAttr Size="1 1 1" WorldPos="-44 2.75 14.5" />
+    </Modify>
+    <Modify Category="Entities" ID="335545240" Name="SH_lower_floor_power_pack">
+        <SetAttr Size="1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545569" Name="Billboard_3">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545570" Name="Billboard_4">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545571" Name="Billboard_5">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545572" Name="Billboard_6">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545574" Name="Billboard_8">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545596" Name="Billboard_21">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545597" Name="Billboard_22">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545616" Name="Billboard_40">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545617" Name="Billboard_42">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545618" Name="Billboard_44">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545619" Name="Billboard_45">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545620" Name="Billboard_46">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545621" Name="Billboard_47">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545622" Name="Billboard_48">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545623" Name="Billboard_49">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Add Category="Entities">
+        <CylinderLight Name="PointLight_4" WorldPos="-42.5548 6.0829 12.75" Rotation="-1.5708 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7.5" Re_SourceRadius="0.02" FalloffMap="" Gobo="entities/station/lamp/wall_medium/wall_medium_half_gobo.dds" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.742 0.982 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="1.2" FalloffPow="5" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="0.64" CapEnds="true" />
+        <CylinderLight Name="PointLight_1" WorldPos="-41.9693 6.0829 12.75" Rotation="-1.5708 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="4" FalloffMap="" Gobo="entities/station/lamp/wall_medium/wall_medium_half_gobo.dds" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.742 0.982 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="1" FalloffPow="2" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="0.64" CapEnds="true" />
+    </Add>
+</MapDelta>

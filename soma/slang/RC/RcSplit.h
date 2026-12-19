@@ -205,9 +205,11 @@ float3 rcShadeHit(UniformObject obj, RcHit hit, RcSurface s, StandardRasterVerte
             DirectionalLight l = gDirectionalLights[index-total];
             if (l.radius > 0 && l.sample(s.position,gRc.baseInterval,ls))
             {
-                contribution = rcBounceLight(s,ls);
-                light += contribution;
-                rcBouncePush(pick,chosen,strongest,ls,l.radius,contribution,l.castsShadow() || allCast);
+                // Own ray, outside the pool: a pooled sun is tested only when
+                // picked, and its unremoved share lit whole interiors.
+                if ((l.castsShadow() || allCast) && rcTriangleVisibility(s, ls, l.radius) == 0)
+                    continue;
+                light += rcBounceLight(s,ls);
             }
         }
     }

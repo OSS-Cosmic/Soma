@@ -1,0 +1,79 @@
+<MapDelta Version="1" Target="maps/chapter00/00_01_apartment/00_01_apartment.hpm">
+    <Remove Category="Entities" ID="268435665" Name="LivingRoom_SpotLight_2" />
+    <Remove Category="Entities" ID="268435704" Name="WindowLight_2" />
+    <Remove Category="Entities" ID="268435705" Name="WindowLight_PointLight_6" />
+    <Remove Category="Entities" ID="268435708" Name="BoxLight_3" />
+    <Remove Category="Entities" ID="268435709" Name="PointLight_10" />
+    <Remove Category="Entities" ID="268435710" Name="HallwayLight_Spot1" />
+    <Remove Category="Entities" ID="268435755" Name="BB_Light" />
+    <Remove Category="Entities" ID="268435757" Name="SpotLight_6" />
+    <Remove Category="Entities" ID="268435771" Name="WindowLight_3" />
+    <Remove Category="Entities" ID="268435772" Name="WindowLight_Main" />
+    <Remove Category="Entities" ID="268435795" Name="PointLight_12" />
+    <Remove Category="Entities" ID="268435807" Name="Bathroom_WindowLight_7" />
+    <Remove Category="Entities" ID="268435809" Name="Bathroom-WindowLight_8" />
+    <Remove Category="Entities" ID="268435858" Name="LivingRoom_PointLight_4" />
+    <Remove Category="Entities" ID="268435860" Name="bedlight_2" />
+    <Remove Category="Entities" ID="268435861" Name="bedlight_1" />
+    <Remove Category="Entities" ID="268436026" Name="PointLight_11" />
+    <Remove Category="Entities" ID="268436027" Name="PointLight_13" />
+    <Remove Category="Entities" ID="268436032" Name="PointLight_1" />
+    <Remove Category="Entities" ID="268436033" Name="PointLight_6" />
+    <Remove Category="Entities" ID="268436034" Name="PointLight_9" />
+    <Remove Category="Entities" ID="268436035" Name="PointLight_14" />
+    <Remove Category="Entities" ID="268436036" Name="PointLight_20" />
+    <Remove Category="Entities" ID="268436037" Name="PointLight_21" />
+    <Remove Category="Entities" ID="268436046" Name="WindowLight_PointLight_7" />
+    <Remove Category="Entities" ID="285212738" Name="SpotLight_1" />
+    <Remove Category="Entities" ID="285212745" Name="PointLight_4" />
+    <Remove Category="Entities" ID="285212749" Name="desk_light" />
+    <Remove Category="Entities" ID="285212750" Name="desk_light_1" />
+    <Remove Category="Entities" ID="285212752" Name="bedlight_sh_probe_1" />
+    <Remove Category="Entities" ID="285212754" Name="sh_probe_livingroom_2" />
+    <Remove Category="Entities" ID="285212755" Name="sh_probe_livingroom_3" />
+    <Remove Category="Entities" ID="285212757" Name="bedlight_3" />
+    <Remove Category="Entities" ID="285212758" Name="HallwayLight_gobo" />
+    <Remove Category="Entities" ID="285212760" Name="window_gobo" />
+    <Remove Category="Entities" ID="285212783" Name="HallwayLight_point_1" />
+    <Remove Category="Entities" ID="285212805" Name="WindowLight_sh_probe_1" />
+    <Remove Category="Entities" ID="285212849" Name="bathroom_spotlight_1" />
+    <Remove Category="Entities" ID="285212851" Name="bathroom_shower_point" />
+    <Remove Category="Entities" ID="285212853" Name="sh_probe_bathroom_1" />
+    <Remove Category="Entities" ID="285212854" Name="bathroom_gobo_1" />
+    <Remove Category="Entities" ID="285212855" Name="bathroom_gobo_2" />
+    <Remove Category="Entities" ID="285212856" Name="window_gobo_1" />
+    <Remove Category="Entities" ID="285212978" Name="bedlight_4" />
+    <Remove Category="Entities" ID="285213162" Name="SpotLight_3" />
+    <Remove Category="Entities" ID="285213165" Name="SpotLight_5" />
+    <Remove Category="Entities" ID="385875983" Name="HallwayLight_Spot2" />
+    <Modify Category="Entities" ID="268435668" Name="lamp_desk_1">
+        <SetVar Name="ConnectedLight" Value="lamp_desk_area_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268435672" Name="BathroomCeilingLight_Main">
+        <SetVar Name="ConnectedLight" Value="BathroomCeilingLight_Main_Box_1" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268435716" Name="Billboard_13">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="268435794" Name="fan_kitchen_1">
+        <SetAttr Filename="entities/urban/lamp/fan_kitchen/fan_kitchen_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268435842" Name="BathroomCeilingLight_Shower">
+        <SetVar Name="ConnectedLight" Value="BathroomCeilingLight_Shower_Box_1" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Add Category="Entities">
+        <DirectionalLight Name="SkyLight_Directional_1" WorldPos="-9.62717 2.37443 -2.21715" Rotation="-2.53467 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="1" Radius="1" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.822266 0.937515 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" AngularRadius="0.0255865" />
+        <DirectionalLight Name="SkyLight_Directional_amb" WorldPos="-4.15506 2.37443 -0.834594" Rotation="-1.05068 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="0.2" Radius="1" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.603745 0.717973 0.851562 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" AngularRadius="0.349066" />
+        <BoxEmitterLight Name="BathroomCeilingLight_Main_Box_1" WorldPos="-6.7729 3.418 2.7695" Rotation="-1.5708 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="6" Re_Intensity="0.09" FalloffMap="" Gobo="gobo_cube_ceiling_down.dds" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.952454 0.851563 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.3" FalloffPow="1.5" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceSize="0.48 0.48 0.04" />
+        <BoxEmitterLight Name="HallwayLight_1_Box_1" WorldPos="-5.9265 3.43121 9.0434" Rotation="-1.5708 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="6" Re_Intensity="7" FalloffMap="" Gobo="gobo_cube_ceiling_down.dds" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.913666 0.730469 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.3" FalloffPow="1.5" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceSize="0.48 0.48 0.04" />
+        <BoxEmitterLight Name="BathroomCeilingLight_Shower_Box_1" WorldPos="-4.4828 3.418 5.0047" Rotation="-1.5708 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="6" Re_SourceRadius="0.4" FalloffMap="" Gobo="gobo_cube_ceiling_down.dds" Re_Gobo="gobo_cube_ceiling_down.dds" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.895524 0.673828 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.3" FalloffPow="1.5" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceSize="0.48 0.48 0.04" />
+        <AreaLight Name="laptop_screen_area_1" WorldPos="-12.6015 1.25458 1.18629" Rotation="-2.31854 -1.07934 0.810681" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="0.01" Radius="0.4" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.585938 0.76709 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.4" SourceHeight="0.234" BarnDoorAngle="0.331613" BarnDoorLength="0.02" SourceTexture="" />
+        <AreaLight Name="lamp_desk_area_1" WorldPos="-11.7554 1.58701 0.782248" Rotation="0.125992 -0.277894 -1.60553" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="0.005" Radius="1.5" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.955513 0.767578 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.22" SourceHeight="0.08" BarnDoorAngle="0.785398" BarnDoorLength="0.02" SourceTexture="" />
+        <PointLight Name="LivingRoom_CeilingLamp_Element_1" WorldPos="-10.8288 2.6774 4.5964" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="4" Re_Intensity="5" Re_SourceRadius="0.03" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.956 0.852 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="1" FalloffPow="1.5" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" />
+        <PointLight Name="LivingRoom_CeilingLamp_Diffuser_1" WorldPos="-10.8288 2.73425 4.5964" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="6" Re_Intensity="2" Re_SourceRadius="0.38" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.956 0.852 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="1" FalloffPow="1.5" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" />
+        <CylinderLight Name="bedlight_cylinder_1" WorldPos="-13.2969 1.255 8.4763" Rotation="0 0 1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="4" Re_Intensity="9" Re_SourceRadius="0.02" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.875122 0.636719 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="2.1" FalloffPow="2.6" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="0.12" CapEnds="true" />
+    </Add>
+</MapDelta>

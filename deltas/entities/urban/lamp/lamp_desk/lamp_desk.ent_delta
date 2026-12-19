@@ -1,0 +1,39 @@
+<EntDelta Version="1" Target="entities/urban/lamp/lamp_desk/lamp_desk.ent">
+    <Modify Category="Mesh" ID="0" Name="lamp_desk">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+    </Modify>
+    <Remove Category="Shapes" ID="1" Name="Shape_1" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_1" WorldPos="0.0212905 0.254141 -0.00100371" Rotation="0 4.58497e-08 0" Scale="0.00664433 0.468069 0.00664433" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="0 3.61535e-41 -0.000139722" RelativeRotation="0 -1.00435e-40 0" RelativeScale="5.93856e-21 0.360053 6.26791e+09" />
+    </Add>
+    <Remove Category="Shapes" ID="2" Name="Shape_2" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_2" WorldPos="-0.0262554 0.254141 -0.00100371" Rotation="0 4.58497e-08 0" Scale="0.00665834 0.468069 0.00665834" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="0 1 0" RelativeRotation="-1.5708 -0.589838 0" RelativeScale="8.29209e+10 0 1" />
+    </Add>
+    <Remove Category="Shapes" ID="4" Name="Shape_3" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_3" WorldPos="-0.00381632 0.517234 0.012293" Rotation="0 4.58497e-08 0" Scale="0.252286 0.0577598 0.252286" ShapeType="Box" Tag="" Active="true" RelativeTranslation="1.37327e-43 1.4013e-43 1.41531e-43" RelativeRotation="0 -0 0" RelativeScale="0 0 0" />
+    </Add>
+    <Remove Category="Shapes" ID="5" Name="Shape_4" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_4" WorldPos="-0.00381632 0.0290303 0.00251169" Rotation="0 4.58497e-08 0" Scale="0.13436 0.00879388 0.13436" ShapeType="Box" Tag="" Active="true" RelativeTranslation="1.52742e-43 1.41531e-43 1.61149e-43" RelativeRotation="0 -0 0" RelativeScale="0 0 0" />
+    </Add>
+    <Remove Category="Shapes" ID="6" Name="Shape_5" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_5" WorldPos="-0.00381632 0.0170618 0.0639407" Rotation="0.454334 4.58497e-08 0" Scale="0.13436 0.00879388 0.13436" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.00102609 -0.192374 0.0498175" RelativeRotation="0.454334 -2.14839e-15 0" RelativeScale="0.103354 0.00676452 0.103354" />
+    </Add>
+    <Remove Category="Shapes" ID="7" Name="Shape_6" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_6" WorldPos="-0.00381633 0.0170618 -0.0655849" Rotation="-0.441214 4.58497e-08 0" Scale="0.13436 0.00879388 0.13436" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.00102608 -0.192374 -0.0498175" RelativeRotation="-0.441214 -2.14839e-15 0" RelativeScale="0.103354 0.00676452 0.103354" />
+    </Add>
+    <Modify Category="Bodies" ID="8" Name="Body_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="BlocksLight" />
+    </Modify>
+    <Remove Category="Entities" ID="9" Name="PointLight_1" />
+    <Modify Category="Entities" ID="11" Name="Billboard_1">
+        <SetAttr Active="true" ConnectLight="" Tag="" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+</EntDelta>

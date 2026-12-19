@@ -8,8 +8,11 @@ import ILight;
 import RC.RcCommon;
 #include "RcTriangles.h"
 
-// Layer 0: diffuse visibility ratio (rgb), a = shadowed light present.
-// Layer 1: specular visibility ratio (rgb).
+// Layer 0: diffuse visibility ratio (rgb) of the local lights, a = shadowed
+//          light (local or directional) present.
+// Layer 1: specular visibility ratio (rgb), a = directional (sun) visibility.
+// Directional lights are kept out of the local ratio: pooled with a lamp, an
+// occluded sun would leak by the lamp's share of the power.
 [vk::binding(57, 2)] RWTexture2DArray<float4> gRcVisibilityRW;
 [vk::binding(59, 2)] Texture2D<uint4> gRcSurface;
 // Temporal light reservoir (chandra algorithm/ris.rs): last frame's choice per
@@ -36,7 +39,9 @@ bool rcDepth(float3 p, out uint2 pixel, out float delta, out float3 scene)
     return hit.w > 0.0f;
 }
 
-float rcContact(RcSurface s, LightSample ls, float radius, float reach)
+// `jitter` in [0,1) offsets the march per pixel so the fixed step pattern
+// becomes noise the filter removes instead of regular bands.
+float rcContact(RcSurface s, LightSample ls, float radius, float reach, float jitter)
 {
     float bias = gRc.baseInterval * 0.25f;
     float3 origin = s.position + s.normal * bias;
@@ -49,7 +54,7 @@ float rcContact(RcSurface s, LightSample ls, float radius, float reach)
     float prev = bias;
     for (uint i = 1; i <= count; ++i)
     {
-        float t = lerp(bias, limit, float(i) / float(count));
+        float t = lerp(bias, limit, (float(i) - jitter) / float(count));
         uint2 pixel;
         float delta;
         float3 hit;
@@ -141,7 +146,11 @@ RcCandidate rcEvaluateLight(uint i, RcSurface s)
     {
         DirectionalLight l = gDirectionalLights[i - gPerFrame.areaLightCount];
         ok = l.sample(s.position,0,ls);
-        c.radius = 0; c.reach = 0; c.steadyReach = 0; c.type = 3;
+        // Sun disk kDirectionalLightReach away subtending the angular radius
+        // (ILight sampleSourcePoint): soft shadows, 0 when cosAngularRadius 1.
+        float cr = clamp(l.cosAngularRadius, 1.0e-3f, 1.0f);
+        c.radius = kDirectionalLightReach * sqrt(max(1.0f - cr * cr, 0.0f)) / cr;
+        c.reach = 0; c.steadyReach = 0; c.type = 3;
     }
     if (!ok) return c;
     c.ls = ls;
@@ -157,9 +166,11 @@ RcCandidate rcEvaluateLight(uint i, RcSurface s)
 
 float rcCandidateVisibility(RcSurface s, RcCandidate c, uint2 pixel)
 {
-    if (gRc.geometry.z == 0u || gRc.shadowDebug == 1u)
-        return rcContact(s, c.ls, c.radius, c.reach);
     float2 u = rcShadowSample(pixel.x, pixel.y, gRc.tick, c.index);
+    // Screen-space contact only reaches 32 units: without the triangle
+    // tracer a directional light is shadowed by nearby on-screen geometry only.
+    if (gRc.geometry.z == 0u || gRc.shadowDebug == 1u)
+        return rcContact(s, c.ls, c.radius, c.reach, u.x);
     return rcTriangleVisibility(s, c.ls, c.reach, c.radius, u);
 }
 
@@ -285,6 +296,8 @@ void rcShadowBody(uint3 id, uint lane)
     float glossWeight = 0;
     RcCandidate chosen = rcNoCandidate();
     RcPick pick = rcPickStart(rcShadowPickSample(pixel.x, pixel.y, gRc.tick));
+    // Directional lights: one ray each, every traced pixel, own visibility.
+    float sunTotal = 0, sunVisible = 0;
     if (s.valid)
     for (uint j = 0; j < lightCount; ++j)
     {
@@ -292,6 +305,12 @@ void rcShadowBody(uint3 id, uint lane)
         if (overflow && !rcCandidate(i,s.position,s.position)) continue;
         RcCandidate c = rcEvaluateLight(i, s);
         if (!c.valid) continue;
+        if (c.type == 3u)
+        {
+            sunTotal += c.weight;
+            sunVisible += c.weight * rcCandidateVisibility(s, c, pixel);
+            continue;
+        }
         total += c.power;
         totalSpec += c.spec;
         float g = rcShadowLuminance(c.spec.x, c.spec.y, c.spec.z);
@@ -337,7 +356,7 @@ void rcShadowBody(uint3 id, uint lane)
                 !(twoStrong && previous.light == glossiest.index) && previous.light < count)
             {
                 RcCandidate z = rcEvaluateLight(previous.light, s);
-                if (z.valid && rcLightHash(z.type, z.radius, z.steadyReach) == previous.hash)
+                if (z.valid && z.type != 3u && rcLightHash(z.type, z.radius, z.steadyReach) == previous.hash)
                 {
                     float w = z.weight * previous.ratio;
                     weightSum += w;
@@ -375,7 +394,9 @@ void rcShadowBody(uint3 id, uint lane)
     float3 vs = float3(rcVisibilityRatio(visibleSpec.x,totalSpec.x),rcVisibilityRatio(visibleSpec.y,totalSpec.y),
                        rcVisibilityRatio(visibleSpec.z,totalSpec.z));
     if (gRc.shadowDebug == 5u || gRc.shadowDebug == 6u) vs = v;
-    gRcVisibilityRW[uint3(pixel, 0)] = float4(v, any(total > 1e-6f) ? 1.0f : 0.0f);
-    gRcVisibilityRW[uint3(pixel, 1)] = float4(vs, 0.0f);
+    float sun = rcVisibilityRatio(sunVisible, sunTotal);
+    bool present = any(total > 1e-6f) || sunTotal > 1e-6f;
+    gRcVisibilityRW[uint3(pixel, 0)] = float4(v, present ? 1.0f : 0.0f);
+    gRcVisibilityRW[uint3(pixel, 1)] = float4(vs, sun);
 }
 

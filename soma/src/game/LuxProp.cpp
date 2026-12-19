@@ -129,7 +129,10 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 	pProp->mfEffectsOffTime = GetVarFloat("EffectsOffTime", 1);
 
 	pProp->mEffectsOffLightColor = GetVarColor("EffectsOffLightColor", cColor(0,0));
-	pProp->mfEffectsOffLightRadius = GetVarFloat("EffectsOffLightRadius", 1);
+	// -1 keeps each light's on value (EntityTypes.cfg's default). Lamp fades
+	// drive the ray-traced intensity, so a fixed 1 was 66x a 0.015 light's on
+	// value: turning it off parked it there and turning it on flashed.
+	pProp->mfEffectsOffLightRadius = GetVarFloat("EffectsOffLightRadius", -1);
 
 	//////////////////////////////
 	// Load move properties

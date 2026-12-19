@@ -3,6 +3,20 @@
   "modified": "build-premake/soma/Release",
   "patches": [
     {
+      "patch": "entities/character/robot/construct_upsilon_infected/construct_upsilon_infected.ent_delta",
+      "target": "entities/character/robot/construct_upsilon_infected/construct_upsilon_infected.ent",
+      "added": 0,
+      "modified": 28,
+      "removed": 0
+    },
+    {
+      "patch": "entities/station/gameplay/lever/lever.ent_delta",
+      "target": "entities/station/gameplay/lever/lever.ent",
+      "added": 11,
+      "modified": 6,
+      "removed": 11
+    },
+    {
       "patch": "entities/station/lamp/ceiling_large/ceiling_large_single.ent_delta",
       "target": "entities/station/lamp/ceiling_large/ceiling_large_single.ent",
       "added": 0,
@@ -12,7 +26,7 @@
     {
       "patch": "entities/station/lamp/desk_lamp/desk_lamp.ent_delta",
       "target": "entities/station/lamp/desk_lamp/desk_lamp.ent",
-      "added": 8,
+      "added": 7,
       "modified": 6,
       "removed": 7
     },
@@ -31,6 +45,13 @@
       "removed": 15
     },
     {
+      "patch": "entities/station/lamp/electrical_lamp_small/electrical_lamp_small.ent_delta",
+      "target": "entities/station/lamp/electrical_lamp_small/electrical_lamp_small.ent",
+      "added": 1,
+      "modified": 2,
+      "removed": 1
+    },
+    {
       "patch": "entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium.ent_delta",
       "target": "entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium.ent",
       "added": 4,
@@ -38,11 +59,39 @@
       "removed": 4
     },
     {
-      "patch": "entities/station/lamp/lamp_bed_curie/lamp_bed_curie_nobutton.ent_delta",
-      "target": "entities/station/lamp/lamp_bed_curie/lamp_bed_curie_nobutton.ent",
+      "patch": "entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_nospot.ent_delta",
+      "target": "entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_nospot.ent",
+      "added": 1,
+      "modified": 3,
+      "removed": 1
+    },
+    {
+      "patch": "entities/station/lamp/lamp_bed_curie/lamp_bed_curie.ent_delta",
+      "target": "entities/station/lamp/lamp_bed_curie/lamp_bed_curie.ent",
       "added": 1,
       "modified": 0,
-      "removed": 0
+      "removed": 2
+    },
+    {
+      "patch": "entities/station/lamp/lamp_bed_curie/lamp_bed_curie_nobutton.ent_delta",
+      "target": "entities/station/lamp/lamp_bed_curie/lamp_bed_curie_nobutton.ent",
+      "added": 2,
+      "modified": 2,
+      "removed": 1
+    },
+    {
+      "patch": "entities/station/lamp/lamp_roof_small/lamp_roof_small_nolight.ent_delta",
+      "target": "entities/station/lamp/lamp_roof_small/lamp_roof_small_nolight.ent",
+      "added": 1,
+      "modified": 2,
+      "removed": 1
+    },
+    {
+      "patch": "entities/station/lamp/wall_medium/wall_medium_white.ent_delta",
+      "target": "entities/station/lamp/wall_medium/wall_medium_white.ent",
+      "added": 1,
+      "modified": 3,
+      "removed": 2
     },
     {
       "patch": "entities/station/lamp/wall_small/wall_small_animated_effects.ent_delta",
@@ -59,11 +108,74 @@
       "removed": 1
     },
     {
+      "patch": "entities/station/tech/computer_panels/computer_panel_small_password_prompt_shake02.ent_delta",
+      "target": "entities/station/tech/computer_panels/computer_panel_small_password_prompt_shake02.ent",
+      "added": 2,
+      "modified": 4,
+      "removed": 2
+    },
+    {
+      "patch": "entities/station/tech/computer_pplant/computer_pplant_turn.ent_delta",
+      "target": "entities/station/tech/computer_pplant/computer_pplant_turn.ent",
+      "added": 3,
+      "modified": 2,
+      "removed": 3
+    },
+    {
+      "patch": "entities/urban/lamp/fan_kitchen/fan_kitchen.ent_delta",
+      "target": "entities/urban/lamp/fan_kitchen/fan_kitchen.ent",
+      "added": 1,
+      "modified": 3,
+      "removed": 1
+    },
+    {
+      "patch": "entities/urban/lamp/flourescent_ceiling_small/flourescent_ceiling_small.ent_delta",
+      "target": "entities/urban/lamp/flourescent_ceiling_small/flourescent_ceiling_small.ent",
+      "added": 1,
+      "modified": 3,
+      "removed": 2
+    },
+    {
+      "patch": "entities/urban/lamp/lamp_desk/lamp_desk.ent_delta",
+      "target": "entities/urban/lamp/lamp_desk/lamp_desk.ent",
+      "added": 6,
+      "modified": 3,
+      "removed": 7
+    },
+    {
+      "patch": "entities/urban/tech/alarm_clock_white/alarm_clock_white.ent_delta",
+      "target": "entities/urban/tech/alarm_clock_white/alarm_clock_white.ent",
+      "added": 1,
+      "modified": 2,
+      "removed": 2
+    },
+    {
+      "patch": "entities/urban/utility/light_switch/light_switch.ent_delta",
+      "target": "entities/urban/utility/light_switch/light_switch.ent",
+      "added": 5,
+      "modified": 4,
+      "removed": 5
+    },
+    {
+      "patch": "maps/chapter00/00_01_apartment/00_01_apartment.map_delta",
+      "target": "maps/chapter00/00_01_apartment/00_01_apartment.hpm",
+      "added": 10,
+      "modified": 5,
+      "removed": 47
+    },
+    {
       "patch": "maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.map_delta",
       "target": "maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hpm",
-      "added": 225,
-      "modified": 300,
-      "removed": 150
+      "added": 222,
+      "modified": 347,
+      "removed": 218
+    },
+    {
+      "patch": "maps/chapter05/05_01_phi_inside/05_01_phi_inside.map_delta",
+      "target": "maps/chapter05/05_01_phi_inside/05_01_phi_inside.hpm",
+      "added": 2,
+      "modified": 17,
+      "removed": 58
     }
   ],
   "new_files": [
@@ -73,12 +185,20 @@
     "entities/station/lamp/ceiling_large/ceiling_large_single_arealight.ent",
     "entities/station/lamp/ceiling_large/ceiling_large_single_arealight_orange.ent",
     "entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent",
+    "entities/station/lamp/desk_lamp/desk_lamp_dual_bulb.ent",
     "entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight.ent",
     "entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight_dim.ent",
     "entities/station/lamp/electrical_lamp_small/electrical_lamp_small_arealight.ent",
+    "entities/station/lamp/electrical_lamp_small/electrical_lamp_small_boxemitter.ent",
+    "entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_arealight.ent",
     "entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_red.ent",
+    "entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_nospot_cylinder.ent",
+    "entities/station/lamp/lamp_roof_small/lamp_roof_small_red_arealight.ent",
+    "entities/station/lamp/lamp_roof_small/lamp_roof_small_red_cylinder.ent",
     "entities/station/tech/cable_devise_soma/cable_device_soma_arealight.ent",
-    "entities/station/tech/cable_devise_soma/cable_device_soma_arealight_dim.ent"
+    "entities/station/tech/cable_devise_soma/cable_device_soma_arealight_dim.ent",
+    "entities/urban/lamp/fan_kitchen/fan_kitchen_arealight.ent",
+    "entities/urban/lamp/lamp_bedside/lamp_bedside_apartment.ent"
   ],
   "new_files_not_included": [],
   "overlay_files_skipped": [

@@ -17,12 +17,14 @@ import RC.RcSample; // rcIndirectAndSpecular, for the indirect denoise below
 // History and filtered images are four-layer arrays:
 //   layer 0: rgb visibility, a = view depth (0: no shadowed light here)
 //   layer 1: world normal, a = history length in frames
-//   layer 2: rgb specular visibility (separate ratio, RcShadowCommon.h)
+//   layer 2: rgb specular visibility (separate ratio, RcShadowCommon.h),
+//            a = directional (sun) visibility
 //   layer 3: x = luminance variance (SVGF), y = temporal second moment of the
-//            raw luminance (history only; the a-trous passes carry x)
+//            raw luminance (history only; the a-trous passes carry x),
+//            z = sun visibility variance, w = its temporal second moment
 
 [vk::binding(60, 2)] Texture2D<float2> gRcMotion;
-[vk::binding(61, 2)] Texture2DArray<float4> gRcRaw; // 0: diffuse ratio, 1: specular ratio
+[vk::binding(61, 2)] Texture2DArray<float4> gRcRaw; // 0: diffuse ratio, 1: specular ratio (a: sun)
 [vk::binding(62, 2)] Texture2DArray<float4> gRcPrevious;
 [vk::binding(63, 2)] RWTexture2DArray<float4> gRcFiltered;
 [vk::binding(64, 2)] Texture2DArray<float4> gRcSpatialIn;
@@ -38,6 +40,7 @@ static const int kRcApron = 2;
 static const int kRcTile = int(kRcGroupSize) + 2 * kRcApron;
 groupshared float rcRawTile[kRcTile * kRcTile];
 groupshared float rcRawSpecTile[kRcTile * kRcTile];
+groupshared float rcRawSunTile[kRcTile * kRcTile];
 
 // History clamped in luminance to mean +- k sigma, keeping its colour.
 float3 rcClampHistory(float3 history, float mean, float sigma, float k)
@@ -47,14 +50,15 @@ float3 rcClampHistory(float3 history, float mean, float sigma, float k)
     return lum > 1e-4f ? history * (bounded / lum) : float3(bounded);
 }
 
-void rcTileMoments(int2 local, bool specular, out float mean, out float sigma)
+// channel: 0 diffuse, 1 specular, 2 sun.
+void rcTileMoments(int2 local, uint channel, out float mean, out float sigma)
 {
     float sum = 0, m2 = 0, n = 0;
     for (int y = -2; y <= 2; ++y)
     for (int x = -2; x <= 2; ++x)
     {
         uint t = uint((local.y + y) * kRcTile + local.x + x);
-        float v = specular ? rcRawSpecTile[t] : rcRawTile[t];
+        float v = channel == 2u ? rcRawSunTile[t] : (channel == 1u ? rcRawSpecTile[t] : rcRawTile[t]);
         if (v < 0) continue;
         sum += v; m2 += v * v; n += 1;
     }
@@ -77,11 +81,14 @@ void rcTemporal(uint3 id : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint gi 
         bool fresh = v.a > 0 && rcCheckerTraced(uint(q.x), uint(q.y), gRc.tick);
         rcRawTile[t] = fresh ? rcShadowLuminance(v.r, v.g, v.b) : -1.0f;
         rcRawSpecTile[t] = fresh ? rcShadowLuminance(sp.r, sp.g, sp.b) : -1.0f;
+        rcRawSunTile[t] = fresh ? sp.a : -1.0f;
     }
     GroupMemoryBarrierWithGroupSync();
     if (any(id.xy >= size)) return;
     float4 raw = gRcRaw.Load(int4(id.xy, 0, 0));
-    float3 rawSpec = gRcRaw.Load(int4(id.xy, 1, 0)).rgb;
+    float4 rawSpecSun = gRcRaw.Load(int4(id.xy, 1, 0));
+    float3 rawSpec = rawSpecSun.rgb;
+    float rawSun = rawSpecSun.a;
     RcSurface s = rcLoadSurface(id.xy, gPerFrame.invViewRotationMat);
     // Not traced this frame (checkerboard): rebuild the sample from the four
     // traced cross neighbours on the same surface, and count it half.
@@ -89,7 +96,7 @@ void rcTemporal(uint3 id : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint gi 
     if (!traced && s.valid)
     {
         float3 sum = float3(0), sumSpec = float3(0);
-        float total = 0, present = 0;
+        float total = 0, present = 0, sumSun = 0;
         float tolerance = 0.005f + rcViewDepth(s.position) * 0.002f;
         const int2 cross[4] = { int2(1,0), int2(-1,0), int2(0,1), int2(0,-1) };
         for (uint k = 0; k < 4; ++k)
@@ -103,19 +110,22 @@ void rcTemporal(uint3 id : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint gi 
             float w = rcEdgeWeight(dot(o.position - s.position, s.normal), tolerance)
                     * rcEdgeWeight(1 - dot(o.normal, s.normal), 0.15f) + 1e-4f;
             sum += w * v.rgb;
-            sumSpec += w * gRcRaw.Load(int4(q, 1, 0)).rgb;
+            float4 sp = gRcRaw.Load(int4(q, 1, 0));
+            sumSpec += w * sp.rgb;
+            sumSun += w * sp.a;
             total += w;
             present = 1;
         }
         raw = float4(total > 0 ? sum / total : raw.rgb, present);
         rawSpec = total > 0 ? sumSpec / total : rawSpec;
+        rawSun = total > 0 ? sumSun / total : rawSun;
     }
     if (!s.valid || raw.a == 0)
     {
         gRcFiltered[uint3(id.xy, 0)] = float4(raw.rgb, 0);
         gRcFiltered[uint3(id.xy, 1)] = float4(s.normal, 0);
-        gRcFiltered[uint3(id.xy, 2)] = float4(rawSpec, 0);
-        gRcFiltered[uint3(id.xy, 3)] = float4(1, 0, 0, 0);
+        gRcFiltered[uint3(id.xy, 2)] = float4(rawSpec, rawSun);
+        gRcFiltered[uint3(id.xy, 3)] = float4(1, 0, 1, 0);
         return;
     }
     float depth = rcViewDepth(s.position);
@@ -124,13 +134,14 @@ void rcTemporal(uint3 id : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint gi 
     // 1-3 binary samples is often uniform (sigma 0) and would reset history
     // to this frame's noise every frame.
     int2 local = int2(id.xy) - origin;
-    float mean, sigma, meanSpec, sigmaSpec;
-    rcTileMoments(local, false, mean, sigma);
-    rcTileMoments(local, true, meanSpec, sigmaSpec);
+    float mean, sigma, meanSpec, sigmaSpec, meanSun, sigmaSun;
+    rcTileMoments(local, 0u, mean, sigma);
+    rcTileMoments(local, 1u, meanSpec, sigmaSpec);
+    rcTileMoments(local, 2u, meanSun, sigmaSun);
 
     // Bilinear reprojection; each tap must be the same surface.
     float3 history = float3(0), historySpec = float3(0);
-    float length = 0, weight = 0, moment2 = 0;
+    float length = 0, weight = 0, moment2 = 0, historySun = 0, moment2Sun = 0;
     if (gRc.historyWeight > 0)
     {
         float2 uv = (float2(id.xy) + 0.5f) / float2(size) - gRcMotion.Load(int3(id.xy, 0))
@@ -151,8 +162,12 @@ void rcTemporal(uint3 id : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint gi 
             float w = b.x * b.y * rcHistoryConfidence(old.a - expected, expected, dot(meta.xyz, s.normal), 0.0f);
             if (!(w > 0)) continue;
             history += w * old.rgb;
-            historySpec += w * gRcPrevious.Load(int4(q, 2, 0)).rgb;
-            moment2 += w * gRcPrevious.Load(int4(q, 3, 0)).y;
+            float4 oldSpec = gRcPrevious.Load(int4(q, 2, 0));
+            float4 oldMoments = gRcPrevious.Load(int4(q, 3, 0));
+            historySpec += w * oldSpec.rgb;
+            historySun += w * oldSpec.a;
+            moment2 += w * oldMoments.y;
+            moment2Sun += w * oldMoments.w;
             length += w * meta.a;
             weight += w;
         }
@@ -161,6 +176,7 @@ void rcTemporal(uint3 id : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint gi 
     float len = 1;
     float rawLum = rcShadowLuminance(raw.r, raw.g, raw.b);
     float m2 = rawLum * rawLum;
+    float resultSun = rawSun, m2Sun = rawSun * rawSun;
     if (weight > 0.05f)
     {
         float previousLength = length / weight;
@@ -172,15 +188,20 @@ void rcTemporal(uint3 id : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint gi 
         result = lerp(rcClampHistory(history / weight, mean, sigma, k), raw.rgb, a);
         resultSpec = lerp(rcClampHistory(historySpec / weight, meanSpec, sigmaSpec, k), rawSpec, a);
         m2 = lerp(moment2 / weight, rawLum * rawLum, a);
+        float sunHistory = clamp(historySun / weight, meanSun - k * sigmaSun - 0.02f,
+                                 meanSun + k * sigmaSun + 0.02f);
+        resultSun = lerp(sunHistory, rawSun, a);
+        m2Sun = lerp(moment2Sun / weight, rawSun * rawSun, a);
     }
     // SVGF: the temporal moments give the per-pixel noise once a few frames
     // are held; before that, the 5x5 spatial spread stands in.
     float resultLum = rcShadowLuminance(result.r, result.g, result.b);
     float variance = len < 4.0f ? sigma * sigma : max(m2 - resultLum * resultLum, 0.0f);
+    float varianceSun = len < 4.0f ? sigmaSun * sigmaSun : max(m2Sun - resultSun * resultSun, 0.0f);
     gRcFiltered[uint3(id.xy, 0)] = float4(result, min(depth, 65504.0f));
     gRcFiltered[uint3(id.xy, 1)] = float4(s.normal, len);
-    gRcFiltered[uint3(id.xy, 2)] = float4(resultSpec, 0);
-    gRcFiltered[uint3(id.xy, 3)] = float4(variance, m2, 0, 0);
+    gRcFiltered[uint3(id.xy, 2)] = float4(resultSpec, resultSun);
+    gRcFiltered[uint3(id.xy, 3)] = float4(variance, m2, varianceSun, m2Sun);
 }
 
 // View-space position of a pixel at view depth `depth` (the history's layer
@@ -201,19 +222,22 @@ void rcSpatial(uint3 id : SV_DispatchThreadID)
     if (any(id.xy >= size)) return;
     float4 center = gRcSpatialIn.Load(int4(id.xy, 0, 0));
     float4 meta = gRcSpatialIn.Load(int4(id.xy, 1, 0));
-    float3 centerSpec = gRcSpatialIn.Load(int4(id.xy, 2, 0)).rgb;
+    float4 centerSpecSun = gRcSpatialIn.Load(int4(id.xy, 2, 0));
+    float3 centerSpec = centerSpecSun.rgb;
+    float centerSun = centerSpecSun.a;
     float4 moments = gRcSpatialIn.Load(int4(id.xy, 3, 0));
     float variance = moments.x;
     gRcSpatialOut[uint3(id.xy, 1)] = meta;
     if (center.a <= 0)
     {
         gRcSpatialOut[uint3(id.xy, 0)] = center;
-        gRcSpatialOut[uint3(id.xy, 2)] = float4(centerSpec, 0);
+        gRcSpatialOut[uint3(id.xy, 2)] = centerSpecSun;
         gRcSpatialOut[uint3(id.xy, 3)] = moments;
         return;
     }
     float centerLum = rcShadowLuminance(center.r, center.g, center.b);
     float lumScale = 1.0f / (kRcLumSigma * sqrt(max(variance, 0.0f)) + 1e-3f);
+    float sunScale = 1.0f / (kRcLumSigma * sqrt(max(moments.z, 0.0f)) + 1e-3f);
     // Depth and normal come from the history itself (layer 0 a, layer 1 xyz).
     float2 fsize = float2(size);
     float3 p = rcViewPosition(int2(id.xy), center.a, fsize);
@@ -221,7 +245,7 @@ void rcSpatial(uint3 id : SV_DispatchThreadID)
     int step = int(max(gPushConstants.step, 1u));
     float tolerance = 0.005f + center.a * 0.002f;
     float3 sum = float3(0), sumSpec = float3(0);
-    float total = 0, sumVariance = 0;
+    float total = 0, sumVariance = 0, sumSun = 0, sumVarianceSun = 0;
     for (int y = -1; y <= 1; ++y)
     for (int x = -1; x <= 1; ++x)
     {
@@ -229,18 +253,25 @@ void rcSpatial(uint3 id : SV_DispatchThreadID)
         if (any(q < 0) || any(q >= int2(size))) continue;
         float4 v = gRcSpatialIn.Load(int4(q, 0, 0));
         if (v.a <= 0) continue;
+        float4 specSun = gRcSpatialIn.Load(int4(q, 2, 0));
         float w = rcAtrousTap3(x) * rcAtrousTap3(y);
         if (x != 0 || y != 0)
         {
             float3 o = gRcSpatialIn.Load(int4(q, 1, 0)).xyz;
+            // The sun has its own stop: with no local shadowed light the
+            // diffuse ratio is flat 1 and would blur sun shadow edges away.
             w *= rcEdgeWeight(dot(rcViewPosition(q, v.a, fsize) - p, n), tolerance)
                * rcEdgeWeight(1 - dot(o, meta.xyz), 0.15f)
-               * exp(-abs(rcShadowLuminance(v.r, v.g, v.b) - centerLum) * lumScale);
+               * exp(-abs(rcShadowLuminance(v.r, v.g, v.b) - centerLum) * lumScale
+                     - abs(specSun.a - centerSun) * sunScale);
         }
         if (!(w > 0)) continue;
+        float4 m = gRcSpatialIn.Load(int4(q, 3, 0));
         sum += w * v.rgb;
-        sumSpec += w * gRcSpatialIn.Load(int4(q, 2, 0)).rgb;
-        sumVariance += w * w * gRcSpatialIn.Load(int4(q, 3, 0)).x;
+        sumSpec += w * specSun.rgb;
+        sumSun += w * specSun.a;
+        sumVariance += w * w * m.x;
+        sumVarianceSun += w * w * m.z;
         total += w;
     }
     // Always filter (SVGF): the luminance stop keeps real edges, so converged
@@ -248,9 +279,11 @@ void rcSpatial(uint3 id : SV_DispatchThreadID)
     float3 filtered = total > 0 ? sum / total : center.rgb;
     float3 filteredSpec = total > 0 ? sumSpec / total : centerSpec;
     float filteredVariance = total > 0 ? sumVariance / (total * total) : variance;
+    float filteredSun = total > 0 ? sumSun / total : centerSun;
+    float filteredVarianceSun = total > 0 ? sumVarianceSun / (total * total) : moments.z;
     gRcSpatialOut[uint3(id.xy, 0)] = float4(filtered, center.a);
-    gRcSpatialOut[uint3(id.xy, 2)] = float4(filteredSpec, 0);
-    gRcSpatialOut[uint3(id.xy, 3)] = float4(filteredVariance, moments.y, 0, 0);
+    gRcSpatialOut[uint3(id.xy, 2)] = float4(filteredSpec, filteredSun);
+    gRcSpatialOut[uint3(id.xy, 3)] = float4(filteredVariance, moments.y, filteredVarianceSun, moments.w);
 }
 
 // ---------------------------------------------------------------------------

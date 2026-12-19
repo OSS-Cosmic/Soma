@@ -326,13 +326,32 @@ float4 standardLightPixel(V v)
         }
     }
 #undef STANDARD_SHADE_LOCAL_LIGHT
+    // Directional (sun / moon) lights get their own visibility: pooled with
+    // local lights, an occluded sun leaks by their share (RcShadowCommon.h).
+    LightAccum sunShadowed;
+    sunShadowed.diffuse = float3(0.0f);
+    sunShadowed.specular = float3(0.0f);
+    // Terminator fade on the vertex normal: the normal-mapped brdf.N can face
+    // the sun where the surface itself does not, and the shadow ray from
+    // there clips the receiver's own triangles.
+    float3 vertexNormalW = standardSafeNormalize(
+        mul((float3x3)gPerFrame.invViewRotationMat, normal.xyz), brdf.N);
     for (uint i = 0u; i < gPerFrame.directionalLightCount; ++i)
     {
         DirectionalLight light = gDirectionalLights[i];
         if (light.radius <= 0.0f || !light.sample(surface.position, footprint, ls))
             continue;
-        if (traceShadows && (allCast || light.castsShadow())) accumulateLight(shadowed, brdf, V, ls, 1.0f, light.getSpecularScale());
-        else accumulateLight(acc, brdf, V, ls, 1.0f, light.getSpecularScale());
+        float terminator = smoothstep(0.0f, 0.05f, dot(vertexNormalW, ls.dir));
+        bool casts = allCast || light.castsShadow();
+#if defined(STANDARD_RC)
+        if (casts) accumulateLight(sunShadowed, brdf, V, ls, terminator, light.getSpecularScale());
+        else accumulateLight(acc, brdf, V, ls, terminator, light.getSpecularScale());
+#else
+        // No tracer here: a shadow-casting sun would light every interior it
+        // faces. Directional lights are ray-traced only (LightParameters.h),
+        // so only non-shadowing fill directionals shade this variant.
+        if (!casts) accumulateLight(acc, brdf, V, ls, terminator, light.getSpecularScale());
+#endif
     }
 
 #if defined(STANDARD_RC)
@@ -346,10 +365,13 @@ float4 standardLightPixel(V v)
     // Diffuse and specular visibility are separate ratios: an occluded light's
     // highlight must not survive on other lights' diffuse visibility.
     float3 visibility = float3(1), specularVisibility = float3(1);
+    float sunVisibility = 1.0f;
     if (traceShadows)
     {
         visibility = saturate(gRcVisibility.Load(int4(pixel,0,0)).rgb);
-        specularVisibility = saturate(gRcVisibility.Load(int4(pixel,2,0)).rgb);
+        float4 specularSun = gRcVisibility.Load(int4(pixel,2,0));
+        specularVisibility = saturate(specularSun.rgb);
+        sunVisibility = saturate(specularSun.a);
     }
     // Indirect specular from the cascades along the reflection vector. Cubemap
     // materials already fold their reflection into the G-buffer colour.
@@ -367,12 +389,17 @@ float4 standardLightPixel(V v)
     if (gRc.shadowDebug == 7u)
         return float4(float3(gRcVisibility.Load(int4(pixel, 1, 0)).a), 1.0f);
     if (gRc.shadowDebug == 8u) return float4(indirect, 1.0f);
-    if (gRc.shadowDebug == 9u) return float4(shadowed.specular * specularVisibility + acc.specular, 1.0f);
+    if (gRc.shadowDebug == 9u)
+        return float4(shadowed.specular * specularVisibility + sunShadowed.specular * sunVisibility
+                      + acc.specular, 1.0f);
     if (gRc.shadowDebug == 10u) return float4(indirectSpecular, 1.0f);
     if (gRc.shadowDebug == 11u) return float4(rcConfidenceView(surface.position, brdf.N), 1.0f);
+    if (gRc.shadowDebug == 12u) return float4(float3(sunVisibility), 1.0f);
     if (gRc.shadowDebug != 0u) return float4(visibility, 1.0f);
     acc.specular += shadowed.specular * specularVisibility;
     acc.diffuse += shadowed.diffuse * visibility;
+    acc.specular += sunShadowed.specular * sunVisibility;
+    acc.diffuse += sunShadowed.diffuse * sunVisibility;
 
     acc.diffuse += indirect;
     acc.specular += indirectSpecular;

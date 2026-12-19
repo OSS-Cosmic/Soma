@@ -88,7 +88,7 @@ float4 psMain(PSIn pin) : SV_Target
         // Brightness check in normalised space, since values exceed 1.
         const float2 vMax = max(blur.xy, float2(blur.z, 0.001f));
         blur *= dot(blur / max(vMax.x, vMax.y), float3(0.3f, 0.58f, 0.12f));
-        hdr += blur * gPushConstants.bloomTint.rgb / scale;
+        hdr += blur * gPushConstants.bloomTint.rgb * kToneMapBloomIntensity / scale;
     }
     float3 linear;
     [unroll]
