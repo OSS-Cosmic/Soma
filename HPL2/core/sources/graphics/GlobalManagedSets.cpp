@@ -2,6 +2,7 @@
 
 #include "graphics/Image.h"
 #include "graphics/Material.h"
+#include "graphics/StandardOpaqueDraw.h"
 #include "graphics/MaterialType.h"
 #include "graphics/Graphics.h"
 #include "graphics/RIResourceUploader.h"
@@ -680,7 +681,36 @@ uint32_t GlobalManagedSets::submitObject(uint64_t objectCookie,
   }
   // Stable slot per object, keyed on the cookie only so a moving object keeps
   // its slot. Exhausted only if every slot is taken this frame.
-  auto req = m_objectSlots.request(objectCookie, frameIndex);
+  return submitToSlot(m_objectSlots.request(objectCookie, frameIndex), frameIndex,
+                      vb, desc, flags, explicitHandles);
+}
+
+uint32_t GlobalManagedSets::submitOpaqueMesh(uint64_t cookie, uint32_t frame,
+                                              cVertexBuffer *vb, iRenderable &mesh,
+                                              uint32_t materialId) {
+  // A hit must still touch the LRU or another draw could evict the slot.
+  auto req = m_objectSlots.request(cookie, frame);
+  if (req.exhausted) return UINT32_MAX;
+  auto &state = *req.state;
+  if (req.found && CanReuseOpaqueMesh(state, mesh, *vb, materialId)) {
+    state.lastSubmitFrame = frame;
+    ++m_payloadReuses;
+    return req.id;
+  }
+
+  const auto desc = BuildStandardObjectDesc(mesh, materialId);
+  submitToSlot(req, frame, vb, desc, kSubmitData | kSubmitVertex | kSubmitIndex, nullptr);
+  state.transformRevision = mesh.GetTransformUpdateCount();
+  state.drawRevision = mesh.GetDrawRevision();
+  state.meshMaterial = materialId;
+  state.meshReusable = OpaqueMotionSettled(state);
+  return req.id;
+}
+
+uint32_t GlobalManagedSets::submitToSlot(ObjectSlots::Req req, uint32_t frameIndex,
+                                         cVertexBuffer *vb, const ObjectSubmitDesc &desc,
+                                         uint32_t flags, const uint64_t *explicitHandles) {
+  cGraphics *pGraphics = Interface<cGraphics>::Get();
   if (req.exhausted)
     return UINT32_MAX;
   const uint32_t slot = req.id;
@@ -691,6 +721,7 @@ uint32_t GlobalManagedSets::submitObject(uint64_t objectCookie,
   // realloc just refreshes the BDA.
   const uint32_t indexCount = vb ? (uint32_t)vb->GetIndexNum() : 0u;
   auto &state = *req.state;
+  state.meshReusable = false;
   const bool bufferChanged = !req.found || state.vertexBuffer != vb ||
                              (vb && !state.onDestroy.IsConnected());
   if (bufferChanged) {

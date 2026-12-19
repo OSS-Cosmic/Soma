@@ -252,4 +252,21 @@ UTEST(LRUCacheState, FreeReleasesSlot) {
   ASSERT_EQ(*stillThere.state, 5);
 }
 
+UTEST(LRUCacheState, CustomBucketCountRetainsCollidingObjects) {
+  hpl::LRUCacheState<int, 2> cache(3, 0);
+  for (uint32_t cookie : {1u, 3u, 5u}) {
+    auto slot = cache.request(cookie, 1);
+    ASSERT_TRUE(slot.state != nullptr);
+    *slot.state = static_cast<int>(cookie);
+  }
+  cache.free(3);
+  for (uint32_t cookie : {1u, 5u}) {
+    auto slot = cache.request(cookie, 2);
+    ASSERT_TRUE(slot.found && slot.state != nullptr);
+    ASSERT_EQ(*slot.state, static_cast<int>(cookie));
+  }
+  cache.reset(3);
+  ASSERT_FALSE(cache.request(5, 3).found);
+}
+
 UTEST_MAIN();

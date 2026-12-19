@@ -20,6 +20,9 @@
 #include "scene/RenderableSet.h"
 
 #include "graphics/Renderable.h"
+#include "graphics/Mesh.h"
+#include "scene/MeshEntity.h"
+#include "scene/SubMeshEntity.h"
 #include "math/BoundingVolume.h"
 
 #include <algorithm>
@@ -35,6 +38,11 @@ namespace hpl {
 		cBoundingVolume *pBV = apObject->GetBoundingVolume();
 		mvAabbs.push_back({ cMath::ToFloat3(pBV->GetMin()), cMath::ToFloat3(pBV->GetMax()) });
 		mvObjects.push_back(apObject);
+		// Skinned meshes use the parent's bone bounds. Particles, lights and
+		// billboards can also change size without a transform notification.
+		const bool rigid = apObject->GetRenderType() == eRenderableType_SubMesh &&
+			!static_cast<cSubMeshEntity*>(apObject)->GetMeshEntity()->GetMesh()->GetSkeleton();
+		mvBoundsVersions.push_back({apObject->GetTransformUpdateCount(), rigid});
 	}
 
 	//-----------------------------------------------------------------------
@@ -51,9 +59,11 @@ namespace hpl {
 		{
 			mvObjects[lIdx] = mvObjects[lLast];
 			mvAabbs[lIdx] = mvAabbs[lLast];
+			mvBoundsVersions[lIdx] = mvBoundsVersions[lLast];
 		}
 		mvObjects.pop_back();
 		mvAabbs.pop_back();
+		mvBoundsVersions.pop_back();
 	}
 
 	//-----------------------------------------------------------------------
@@ -79,6 +89,13 @@ namespace hpl {
 	{
 		for(size_t i=0, n=mvObjects.size(); i<n; ++i)
 		{
+			auto &version = mvBoundsVersions[i];
+			if(version.rigid)
+			{
+				const int transform = mvObjects[i]->GetTransformUpdateCount();
+				if(version.transform == transform) continue;
+				version.transform = transform;
+			}
 			cBoundingVolume *pBV = mvObjects[i]->GetBoundingVolume();
 			mvAabbs[i].mvMin = cMath::ToFloat3(pBV->GetMin());
 			mvAabbs[i].mvMax = cMath::ToFloat3(pBV->GetMax());

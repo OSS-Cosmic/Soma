@@ -5,6 +5,7 @@
  */
 
 #include "graphics/StandardRenderer.h"
+#include "graphics/StandardOpaqueDraw.h"
 
 #include "graphics/DebugDraw.h"
 #include "graphics/Graphics.h"
@@ -224,33 +225,6 @@ static void NameStandardImage(cGraphics *graphics, RITexture &texture,
   texture.setDebugObjectName(&graphics->device, name);
 }
 
-
-// Build the per-object record the global set stores.
-//
-// apFrustum must never be null. cRopeEntity inverts the usual convention --
-// GetModelMatrix(nullptr) returns the world matrix while any non-null frustum
-// returns NULL (rope vertices are already world space) -- so passing nullptr
-// here would double-transform every rope.
-static ObjectSubmitDesc BuildStandardObjectDesc(iRenderable *apObject,
-                                                cMaterial *apMaterial,
-                                                cFrustum *apFrustum,
-                                                uint32_t alMaterialId) {
-  ObjectSubmitDesc object;
-  object.modelMatrix = apObject->GetModelMatrix(apFrustum);
-  object.uvMatrix = apMaterial->GetUvMatrix();
-  object.materialId = alMaterialId;
-  object.dissolveAmount = apObject->GetCoverageAmount();
-  object.illuminationAmount = apObject->GetIlluminationAmount();
-  object.colorMul = apObject->GetColorMul();
-  object.illumColor = apObject->GetIllumColor();
-  object.renderFlags = apObject->GetRenderFlags();
-  if (apObject->IsStatic())
-    object.renderFlags |= kStandardCullStaticBit;
-  object.decalList =
-      (static_cast<uint32_t>(apObject->GetDecalListOffset()) << 8) |
-      (static_cast<uint32_t>(apObject->GetDecalListCount()) & 0xffu);
-  return object;
-}
 
 // StandardCull.h has to mirror these by value: it is included from Slang,
 // which cannot see the C++-only headers that define them. Assert the mirrors
@@ -581,6 +555,7 @@ void cStandardRenderer::DisposeCullBuffers() {
   m_translucentCommandBuffer.Defer(mpGraphics);
   retire(&m_translucentCandidateBuffer);
   retire(&m_cameraCandidateBuffer);
+  m_cameraCandidateMirror.clear();
   retire(&m_cullVisibilityBuffer);
 }
 
@@ -1517,7 +1492,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     apSettings->mlNumberOfLightsRendered = renderedLights;
   }
   TracyCZoneN(tzRenderList, "Standard: build render list", 1);
-  m_rendererList.BeginAndReset(afFrameTime, apFrustum);
+  m_rendererList.BeginAndReset(afFrameTime, apFrustum, /*bindlessSolids=*/true);
   auto *dynamicContainer =
       apWorld->GetRenderableSet(eWorldContainerType_Dynamic);
   auto *staticContainer = apWorld->GetRenderableSet(eWorldContainerType_Static);
@@ -1530,11 +1505,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     dynamicContainer->UpdateBeforeRendering();
     staticContainer->UpdateBeforeRendering();
   }
-  auto add = [&](iRenderable *o) {
-    if (o && rendering::IsObjectIsVisible(
-                 o, eRenderableFlag_VisibleInNonReflection, {}))
-      m_rendererList.AddObject(o);
-  };
+  // The walker has already applied visibility, suppression and render flags.
+  auto add = [&](iRenderable *o) { m_rendererList.AddObject(o); };
   {
     ZoneScopedN("Standard: walk dynamic container");
     rendering::WalkAndPrepareRenderList(dynamicContainer, apFrustum, add,
@@ -1548,16 +1520,20 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   {
     ZoneScopedN("Standard: compile render list");
     m_rendererList.End(
-        eRenderListCompileFlag_Diffuse | eRenderListCompileFlag_FogArea |
+        eRenderListCompileFlag_FogArea |
         eRenderListCompileFlag_Translucent | eRenderListCompileFlag_Decal);
   }
   auto solids = m_rendererList.GetSolidObjects();
   {
     ZoneScopedN("Standard: vertex buffer SubmitToGPU");
+    m_solidDraws.clear();
+    m_solidDraws.reserve(solids.size());
     for (iRenderable *o : solids) {
-      if (o && o->GetVertexBuffer())
-        static_cast<cVertexBuffer *>(o->GetVertexBuffer())
-            ->SubmitToGPU(&mpGraphics->device);
+      auto *vb = o->GetVertexBuffer();
+      if (!vb) continue;
+      vb->SubmitToGPU(&mpGraphics->device);
+      if (auto *mat = o->GetMaterial())
+        m_solidDraws.push_back({o, vb, mat, UINT32_MAX});
     }
   }
   TracyCZoneValue(tzRenderList, solids.size());
@@ -1633,15 +1609,10 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         req.elementOffset * sizeof(VkDrawIndirectCommand));
   }
 
-  // Two-phase camera cull. Phase 1 replays what was visible last frame so the
-  // pyramid has something to be built from; phase 2 tests everything against
-  // that pyramid and draws whatever phase 1 missed. Both phases draw the SAME
-  // command list geometry, from two ranges whose instanceCount the kernel
-  // owns, so the host fills both identically here and never has to know the
-  // answer.
+  // Both opaque phases generate complete non-indexed commands on the GPU.
+  // Only the no-cull fallback needs a host-written command.
   RISegmentReq phaseTwoReq = {};
   RISegmentReq cameraCandidateReq = {};
-  VkDrawIndirectCommand *phaseTwoIndirect = nullptr;
   StandardCullCandidate *cameraCandidates = nullptr;
   const bool cameraCullReady =
       indirect != nullptr && m_hiZ && m_hiZLoaded &&
@@ -1652,9 +1623,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       m_cameraCandidateSegment.request(mpGraphics->frameIndex, solids.size(),
                                        &cameraCandidateReq);
   if (cameraCullReady) {
-    phaseTwoIndirect = reinterpret_cast<VkDrawIndirectCommand *>(
-        static_cast<uint8_t *>(m_indirectDrawBuffer.mapped()) +
-        phaseTwoReq.elementOffset * sizeof(VkDrawIndirectCommand));
+    m_cameraCandidateMirror.resize(kStandardCameraMaxDraws);
     cameraCandidates = reinterpret_cast<StandardCullCandidate *>(
         static_cast<uint8_t *>(m_cameraCandidateBuffer.mappedAddress) +
         cameraCandidateReq.elementOffset * sizeof(StandardCullCandidate));
@@ -1664,117 +1633,96 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   const uint32_t paneSalt =
       hash_u64(HASH_INITIAL_VALUE, reinterpret_cast<uintptr_t>(viewport));
   TracyCZoneN(tzCommands, "Standard: write draw commands", 1);
-  for (iRenderable *o : solids) {
-    if (!o || !o->GetVertexBuffer())
-      continue;
-    cVertexBuffer *vb = static_cast<cVertexBuffer *>(o->GetVertexBuffer());
-    cMaterial *mat = o->GetMaterial();
-    if (!vb || !mat || !indirect)
-      continue;
-    const uint32_t materialId =
-        mpGraphics->globalset
-            ->submitMaterial(cntx, mat,
-                             static_cast<uint32_t>(mpGraphics->frameIndex))
-            .materialId;
-    if (materialId == UINT32_MAX)
-      continue;
-    ObjectSubmitDesc object =
-        BuildStandardObjectDesc(o, mat, apFrustum, materialId);
-    apWorld->FillForceFieldData(object,mat,o->GetBoundingVolume());
-    const hash_t cookie =
-        hash_u32(hash_u64(HASH_INITIAL_VALUE, o->GetUniqueCookie()), paneSalt);
-    uint32_t slot = mpGraphics->globalset->submitObject(
-        cookie, static_cast<uint32_t>(mpGraphics->frameIndex), vb, object,
-        kSubmitData | kSubmitVertex | kSubmitIndex);
-    if (slot == UINT32_MAX)
-      continue;
-    const uint32_t vertexCount =
-        vb->GetIndexNum() > 0 ? static_cast<uint32_t>(vb->GetIndexNum())
-                              : static_cast<uint32_t>(vb->GetVertexNum());
-    if (cameraCullReady) {
-      cBoundingVolume *bounds = o->GetBoundingVolume();
-      if (bounds) {
-        const cVector3f boundsMin = bounds->GetMin();
-        const cVector3f boundsMax = bounds->GetMax();
-        StandardCullCandidate candidate{};
-        candidate.aabbMinX = boundsMin.x;
-        candidate.aabbMinY = boundsMin.y;
-        candidate.aabbMinZ = boundsMin.z;
-        candidate.aabbMaxX = boundsMax.x;
-        candidate.aabbMaxY = boundsMax.y;
-        candidate.aabbMaxZ = boundsMax.z;
-        candidate.objectSlot = slot;
-        candidate.vertexCount = vertexCount;
-        // The shared predicate gates on the caster bit and the variability
-        // mask before the frustum test; neither means anything for a camera
-        // tile, so the host sets the bits that let every candidate through.
-        candidate.renderFlags = kStandardCullShadowCasterBit |
-                                (o->IsStatic() ? kStandardCullStaticBit : 0u);
-        // NOT salted by pane: the table is persistent and shared, so a
-        // renderable should land on the same slot every frame from every
-        // camera. Collisions are benign by construction.
-        candidate.visibilityKey =
-            static_cast<uint32_t>(
-                hash_u64(HASH_INITIAL_VALUE, o->GetUniqueCookie())) %
-            kStandardCullVisibilityKeys;
-        candidate.commandWordOffset =
-            static_cast<uint32_t>(
-                (req.elementOffset + drawCount) *
-                (sizeof(VkDrawIndirectCommand) / sizeof(uint32_t))) +
-            1u;  // instanceCount
-        cameraCandidates[drawCount] = candidate;
-        // Identical geometry in both ranges; only instanceCount differs, and
-        // the kernel owns that.
-        phaseTwoIndirect[drawCount] = {vertexCount, 1, 0, slot};
-      } else {
-        // No bounds means nothing to test against. Give it a box that swallows
-        // any frustum and exempt it from occlusion, so the frustum test keeps
-        // it and one of the two phases always draws it. A zeroed candidate
-        // would fail the caster gate and be dropped by BOTH phases.
-        StandardCullCandidate candidate{};
-        const float huge = 3.0e38f;
-        candidate.aabbMinX = candidate.aabbMinY = candidate.aabbMinZ = -huge;
-        candidate.aabbMaxX = candidate.aabbMaxY = candidate.aabbMaxZ = huge;
-        candidate.objectSlot = slot;
-        candidate.vertexCount = vertexCount;
-        candidate.renderFlags = kStandardCullShadowCasterBit |
-                                (o->IsStatic() ? kStandardCullStaticBit : 0u);
-        candidate.cullFlags = kStandardCullFlagNeverOcclude;
-        candidate.visibilityKey =
-            static_cast<uint32_t>(
-                hash_u64(HASH_INITIAL_VALUE, o->GetUniqueCookie())) %
-            kStandardCullVisibilityKeys;
-        candidate.commandWordOffset =
-            static_cast<uint32_t>(
-                (req.elementOffset + drawCount) *
-                (sizeof(VkDrawIndirectCommand) / sizeof(uint32_t))) +
-            1u;
-        cameraCandidates[drawCount] = candidate;
-        phaseTwoIndirect[drawCount] = {vertexCount, 1, 0, slot};
+  if (indirect && mpGraphics->globalset) {
+    const auto frame = static_cast<uint32_t>(mpGraphics->frameIndex);
+    {
+      ZoneScopedN("Standard: submit opaque materials");
+      // Only reuse within this uninterrupted draw. A new frame must pin
+      // textures again, and another viewport may have edited the material.
+      struct Entry { cMaterial *material; uint32_t generation, id; };
+      std::array<Entry, 2048> cache{};
+      uint32_t submissions = 0;
+      for (auto &draw : m_solidDraws) {
+        cMaterial *mat = draw.material;
+        auto &entry = cache[mat->GetUniqueCookie() % cache.size()];
+        if (entry.material != mat || entry.generation != mat->Generation()) {
+          entry = {mat, mat->Generation(),
+                   mpGraphics->globalset->submitMaterial(cntx, mat, frame).materialId};
+          ++submissions;
+        }
+        draw.materialId = entry.id;
       }
+      ZoneValue(submissions);
     }
-    indirect[drawCount++] = {vertexCount, 1, 0, slot};
+
+    ZoneScopedN("Standard: submit opaque objects");
+    for (const auto &draw : m_solidDraws) {
+      if (draw.materialId == UINT32_MAX) continue;
+      auto *o = draw.object;
+      auto *vb = draw.vertices;
+      auto *mat = draw.material;
+      const hash_t key = hash_u64(HASH_INITIAL_VALUE, o->GetUniqueCookie());
+      const hash_t cookie = hash_u32(key, paneSalt);
+      uint32_t slot;
+      if (o->GetRenderType() == eRenderableType_SubMesh &&
+          !mat->HasUvAnimation() && !mat->GetForceFieldAffected()) {
+        slot = mpGraphics->globalset->submitOpaqueMesh(cookie, frame, vb, *o, draw.materialId);
+      } else {
+        ObjectSubmitDesc object = BuildStandardObjectDesc(*o, draw.materialId);
+        object.uvMatrix = mat->GetUvMatrix();
+        if (mat->GetForceFieldAffected())
+          apWorld->FillForceFieldData(object, mat, o->GetBoundingVolume());
+        slot = mpGraphics->globalset->submitObject(
+            cookie, frame, vb, object, kSubmitData | kSubmitVertex | kSubmitIndex);
+      }
+      if (slot == UINT32_MAX) continue;
+
+      const int indexCount = vb->GetIndexNum();
+      const uint32_t vertexCount = indexCount > 0 ? indexCount : vb->GetVertexNum();
+      if (cameraCullReady) {
+        StandardCullCandidate candidate{};
+        if (auto *bounds = o->GetBoundingVolume()) {
+          const auto &lo = bounds->GetMin();
+          const auto &hi = bounds->GetMax();
+          candidate.aabbMinX = lo.x;
+          candidate.aabbMinY = lo.y;
+          candidate.aabbMinZ = lo.z;
+          candidate.aabbMaxX = hi.x;
+          candidate.aabbMaxY = hi.y;
+          candidate.aabbMaxZ = hi.z;
+        } else {
+          // Missing bounds must survive both frustum and occlusion tests.
+          candidate.aabbMinX = candidate.aabbMinY = candidate.aabbMinZ = -3.0e38f;
+          candidate.aabbMaxX = candidate.aabbMaxY = candidate.aabbMaxZ = 3.0e38f;
+          candidate.cullFlags = kStandardCullFlagNeverOcclude;
+        }
+        candidate.objectSlot = slot;
+        candidate.vertexCount = vertexCount;
+        candidate.renderFlags = kStandardCullShadowCasterBit |
+                                (o->IsStatic() ? kStandardCullStaticBit : 0u);
+        candidate.visibilityKey = static_cast<uint32_t>(key) % kStandardCullVisibilityKeys;
+        // The tile owns the output offset. The read-only candidate can stay
+        // resident across ring reuse even when the indirect range moves.
+        auto &previous = m_cameraCandidateMirror[cameraCandidateReq.elementOffset + drawCount];
+        if (std::memcmp(&previous, &candidate, sizeof(candidate)) != 0) {
+          previous = candidate;
+          cameraCandidates[drawCount] = candidate;
+        }
+      }
+      if (!cameraCullReady || m_indirectDrawBuffer.staged)
+        indirect[drawCount] = {vertexCount, 1, 0, slot};
+      ++drawCount;
+    }
   }
   TracyCZoneValue(tzCommands, drawCount);
   TracyCZoneEnd(tzCommands);
-  // Every command for this Draw is now written on the host. Publish them to the
-  // device buffer once, here, rather than at each consumer: both the two-phase
-  // cull (which rewrites instanceCount) and the plain drawIndirect below read
-  // the device copy, and only one of the two paths runs. A no-op on Vulkan.
-  if (drawCount > 0) {
-    constexpr uint64_t kStride = sizeof(VkDrawIndirectCommand);
-    const uint64_t first =
-        cameraCullReady ? std::min(req.elementOffset, phaseTwoReq.elementOffset)
-                        : req.elementOffset;
-    const uint64_t last =
-        (cameraCullReady
-             ? std::max(req.elementOffset, phaseTwoReq.elementOffset)
-             : req.elementOffset) +
-        drawCount;
-    m_indirectDrawBuffer.Flush(&mpGraphics->device,
-                               &mpGraphics->primary.cmds[0], first * kStride,
-                               (last - first) * kStride, m_indirectDrawFirstUse,
-                               /*cullFollows*/ cameraCullReady);
+  // Staged backends retain a fallback copy and transition the buffer for
+  // compute. On directly mapped backends the GPU normally owns both ranges.
+  if (drawCount && m_indirectDrawBuffer.staged) {
+    constexpr uint64_t stride = sizeof(VkDrawIndirectCommand);
+    m_indirectDrawBuffer.Flush(&mpGraphics->device, &mpGraphics->primary.cmds[0],
+                               req.elementOffset * stride, drawCount * stride,
+                               m_indirectDrawFirstUse, cameraCullReady);
     m_indirectDrawFirstUse = false;
   }
   {
@@ -1956,6 +1904,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       tile.candidateBase =
           static_cast<uint32_t>(cameraCandidateReq.elementOffset);
       tile.candidateCount = drawCount;
+      tile.indirectBase = req.elementOffset;
       tile.cameraIndex = static_cast<uint32_t>(cameraReq.elementOffset);
       *tileSlot = tile;
 
@@ -1996,6 +1945,14 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
           cameraCullBuffers, static_cast<uint32_t>(cameraTileReq.elementOffset),
           1, static_cast<uint32_t>(cameraGroupReq.elementOffset), groupCount,
           kStandardCullModeVisibilityReplay);
+    }
+  }
+  // The tile/group rings can fill after candidate allocation. A failed
+  // dispatch still needs a complete, unculled first range.
+  if (cameraCullReady && !cameraCullDispatched && !m_indirectDrawBuffer.staged) {
+    for (uint32_t i = 0; i < drawCount; ++i) {
+      const auto &candidate = m_cameraCandidateMirror[cameraCandidateReq.elementOffset + i];
+      indirect[i] = {candidate.vertexCount, 1, 0, candidate.objectSlot};
     }
   }
   // The flush above left the commands as a cull's input. Without the replay

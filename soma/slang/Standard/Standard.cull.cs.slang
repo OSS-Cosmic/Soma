@@ -145,8 +145,13 @@ void cullShadowTiles(uint3 groupID : SV_GroupID, uint3 groupThreadID : SV_GroupT
         // No current pyramid exists yet. Replay the previous visible set
         // against this frame's frustum, then build depth from those draws.
         uint wasVisible = gCullVisibility[candidate.visibilityKey];
-        gCullIndirectWords[candidate.commandWordOffset] =
-            standardCullReplayInstanceCount(frustumKeep, wasVisible);
+        uint count = standardCullReplayInstanceCount(frustumKeep, wasVisible);
+        // Hybrid supplies explicit word offsets into host-written commands.
+        // Standard uses a tile-relative range and GPU-generated commands.
+        if (candidate.commandWordOffset != 0u)
+            gCullIndirectWords[candidate.commandWordOffset] = count;
+        else
+            gShadowIndirect[tile.indirectBase + local] = makeDrawCommand(candidate, count);
         return;
     }
 
@@ -156,9 +161,16 @@ void cullShadowTiles(uint3 groupID : SV_GroupID, uint3 groupThreadID : SV_GroupT
         // `keep` already carries the occlusion test against the pyramid phase 1
         // filled. Phase 2 draws what is visible now MINUS what phase 1 already
         // drew, so nothing is rasterized twice.
-        uint phaseOneDrawn = gCullIndirectWords[candidate.commandWordOffset];
-        gCullIndirectWords[candidate.commandWordOffset + gPushConstants.gCommandWordDelta] =
-            standardCullUpdateInstanceCount(keep, phaseOneDrawn);
+        if (candidate.commandWordOffset != 0u) {
+            uint phaseOneDrawn = gCullIndirectWords[candidate.commandWordOffset];
+            gCullIndirectWords[candidate.commandWordOffset + gPushConstants.gCommandWordDelta] =
+                standardCullUpdateInstanceCount(keep, phaseOneDrawn);
+        } else {
+            uint first = tile.indirectBase + local;
+            uint second = standardCullSecondCommand(first, gPushConstants.gCommandWordDelta);
+            uint count = standardCullUpdateInstanceCount(keep, gShadowIndirect[first].y);
+            gShadowIndirect[second] = makeDrawCommand(candidate, count);
+        }
         // Colliding candidates may publish different hints, but atomic writes
         // avoid a data race. The hint affects next frame's replay efficiency;
         // it cannot change this frame's per-command subtraction.

@@ -76,8 +76,10 @@ namespace hpl {
 
 	void iRenderable::SetRenderFlagBit(tRenderableFlag alFlagBit, bool abSet)
 	{
+		const auto old = mlRenderFlags;
 		if(abSet)	mlRenderFlags |= alFlagBit;
 		else		mlRenderFlags &= (~alFlagBit);
+		if (old != mlRenderFlags) ++mlDrawRevision;
 	}
 
 	//-----------------------------------------------------------------------
@@ -115,6 +117,7 @@ namespace hpl {
 		if(mfCoverageAmount == afX) return;
 
 		mfCoverageAmount = afX;
+		++mlDrawRevision;
 
         //A little hack so that shadows are updated
 		SetTransformUpdated(false);

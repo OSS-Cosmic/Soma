@@ -150,7 +150,8 @@ namespace hpl {
     cRenderList2::~cRenderList2() {
     }
 
-    void cRenderList2::BeginAndReset(float frameTime, cFrustum* frustum) {
+    void cRenderList2::BeginAndReset(float frameTime, cFrustum* frustum, bool bindlessSolids) {
+        m_bindlessSolids = bindlessSolids;
         m_frameTime = frameTime;
         m_frustum = frustum;
 
@@ -171,7 +172,8 @@ namespace hpl {
     void cRenderList2::End(tRenderListCompileFlag aFlags) {
         // Batch solids by sampler state so the bindless renderer can issue
         // contiguous draws without re-binding per-material descriptor sets.
-        std::sort(m_solidObjects.begin(), m_solidObjects.end(), SortFunc_Solid);
+        if (!m_bindlessSolids)
+            std::sort(m_solidObjects.begin(), m_solidObjects.end(), SortFunc_Solid);
 
         auto sortRenderType = [&](eRenderListType type) {
             switch (type) {
@@ -317,7 +319,6 @@ namespace hpl {
         ////////////////////////////////////////
         // Update material, if not already done this frame
         cMaterial* pMaterial = apObject->GetMaterial();
-        const bool isValidMaterial = pMaterial && pMaterial->GetMaterialID() != MaterialID::Unknown;
         if (pMaterial && pMaterial->GetRenderFrameCount() != iRenderer::GetRenderFrameCount()) {
             pMaterial->SetRenderFrameCount(iRenderer::GetRenderFrameCount());
             pMaterial->UpdateBeforeRendering(m_frameTime);
@@ -333,7 +334,10 @@ namespace hpl {
         ////////////////////////////////////////
         // Update per viewport specific and set amtrix point
         // Skip this for non-decal translucent! This is because the water rendering might mess it up otherwise!
-        if (!isValidMaterial || !cMaterial::IsTranslucent(pMaterial->GetMaterialID()) || pMaterial->GetMaterialID() == MaterialID::Decal) {
+        const MaterialID id = pMaterial ? pMaterial->GetMaterialID() : MaterialID::Unknown;
+        const bool translucent = id != MaterialID::Unknown && cMaterial::IsTranslucent(id);
+        const bool sortedTransparent = translucent && id != MaterialID::Decal;
+        if (!sortedTransparent) {
             // skip rendering if the update return false
             if (apObject->UpdateGraphicsForViewport(m_frustum, m_frameTime) == false) {
                 return;
@@ -349,7 +353,7 @@ namespace hpl {
         ////////////////////////////////////////
         // Calculate the View Z value
         //  For transparent and non decals!
-        if (isValidMaterial && cMaterial::IsTranslucent(pMaterial->GetMaterialID()) && pMaterial->GetMaterialID() != MaterialID::Decal) {
+        if (sortedTransparent) {
             cVector3f vIntersectionPos;
             cBoundingVolume* pBV = apObject->GetBoundingVolume();
 
@@ -361,7 +365,7 @@ namespace hpl {
 
             vIntersectionPos = cMath::MatrixMul(m_frustum->GetViewMatrix(), vIntersectionPos);
             apObject->SetViewSpaceZ(vIntersectionPos.z);
-        } else {
+        } else if (!m_bindlessSolids || translucent || renderType == eRenderableType_FogArea) {
             cVector3f vCameraPos = cMath::MatrixMul(m_frustum->GetViewMatrix(), apObject->GetBoundingVolume()->GetWorldCenter());
             apObject->SetViewSpaceZ(vCameraPos.z);
         }
@@ -389,8 +393,8 @@ namespace hpl {
 
             ////////////////////////
             // Transparent
-            if (cMaterial::IsTranslucent(pMaterial->GetMaterialID())) {
-                if (pMaterial->GetMaterialID() == MaterialID::Decal) {
+            if (translucent) {
+                if (id == MaterialID::Decal) {
                     m_decalObjects.push_back(apObject);
                 } else {
                     m_transObjects.push_back(apObject);
@@ -400,7 +404,7 @@ namespace hpl {
             // Solid
             else {
                 m_solidObjects.push_back(apObject);
-                if (pMaterial->GetImage(eMaterialTexture_Illumination) && apObject->GetIlluminationAmount() > 0) {
+                if (!m_bindlessSolids && pMaterial->GetImage(eMaterialTexture_Illumination) && apObject->GetIlluminationAmount() > 0) {
                     m_illumObjects.push_back(apObject);
                 }
             }

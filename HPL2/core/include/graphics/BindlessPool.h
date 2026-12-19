@@ -66,8 +66,9 @@ private:
 // vertex/index BDA. The handler's lifetime is bounded by this cache (a renderer
 // member), so it can never fire after the renderer is gone. T must be default-
 // constructible and move-assignable.
-template <typename T>
+template <typename T, size_t BucketCount = 1024>
 class LRUCacheState {
+  static_assert(BucketCount > 0);
 public:
   struct Slot {
     uint32_t frameIndex = 0;
@@ -244,7 +245,7 @@ private:
   uint32_t frameInFlight;
   IndexPool pool;
   ObjectPool<Slot> poolSlotPool;
-  std::array<Slot *, 1024> hashSlots;
+  std::array<Slot *, BucketCount> hashSlots;
   Slot *queueBegin = nullptr;
   Slot *queueEnd = nullptr;
 };

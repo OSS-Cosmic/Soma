@@ -22,6 +22,7 @@
 #include "graphics/StandardWaterPass.h"
 #include <memory>
 #include <unordered_map>
+#include <vector>
 
 namespace hpl {
 class cStandardEnvironmentPass;
@@ -61,6 +62,16 @@ private:
   // uploader. The RI layer has no fillBuffer, so this is a staged copy.
   void ZeroCullVisibility();
   cRenderList2 m_rendererList;
+  struct SolidDraw {
+    iRenderable *object;
+    cVertexBuffer *vertices;
+    cMaterial *material;
+    uint32_t materialId;
+  };
+  std::vector<SolidDraw> m_solidDraws;
+  // The GPU only reads these ring entries. Keep a CPU copy to avoid
+  // reading write-combined memory when checking for unchanged records.
+  std::vector<StandardCullCandidate> m_cameraCandidateMirror;
   RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS> m_indirectSegment;
   StagedIndirectBuffer m_indirectDrawBuffer;
   // Set once per (re)create: true until each staged buffer has been copied at

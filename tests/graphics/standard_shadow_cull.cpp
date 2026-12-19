@@ -724,6 +724,16 @@ UTEST(StandardShadowCull, OcclusionMipCoversTheWholeRect) {
 // neither of which a screenshot makes obvious.
 // ---------------------------------------------------------------------------
 
+UTEST(StandardShadowCull, PhaseTwoCommandsCanWrapBeforePhaseOne) {
+    for (uint32_t first : {0u, 1024u, 16000u}) {
+        for (uint32_t second : {0u, 32u, 8000u}) {
+            const uint32_t delta = (second - first) * 4u;
+            for (uint32_t i = 0; i < 32; ++i)
+                ASSERT_EQ(second + i, hpl::standardCullSecondCommand(first + i, delta));
+        }
+    }
+}
+
 UTEST(StandardShadowCull, TwoPhaseDrawsEveryVisibleObjectExactlyOnce) {
     for (uint32_t wasVisible = 0u; wasVisible <= 1u; ++wasVisible) {
         for (int frustum = 0; frustum < 2; ++frustum) {
@@ -736,7 +746,7 @@ UTEST(StandardShadowCull, TwoPhaseDrawsEveryVisibleObjectExactlyOnce) {
                 const uint32_t phaseOne =
                     hpl::standardCullReplayInstanceCount(frustumKeep, wasVisible);
                 const uint32_t phaseTwo =
-                    hpl::standardCullUpdateInstanceCount(visibleNow, wasVisible);
+                    hpl::standardCullUpdateInstanceCount(visibleNow, phaseOne);
 
                 // Never twice.
                 ASSERT_TRUE(phaseOne + phaseTwo <= 1u);

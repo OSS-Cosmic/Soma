@@ -85,15 +85,24 @@ namespace hpl {
 		bool GetVisibleVar(){ return mbIsVisible;}
 		virtual void OnChangeVisible(){}
 		
-		virtual void SetIlluminationAmount(float afX){ mfIlluminationAmount = afX;}
+		// Standard opaque mesh slots track transform and material separately.
+		// Bump this revision for changes to the other shader inputs.
+		uint32_t GetDrawRevision() const { return mlDrawRevision; }
+		virtual void SetIlluminationAmount(float afX) {
+			if (mfIlluminationAmount != afX) { mfIlluminationAmount = afX; ++mlDrawRevision; }
+		}
 		inline float GetIlluminationAmount()const { return mfIlluminationAmount;}
 
 		// SOMA per-object tints, authored in display space (white = none).
 		// ColorMul multiplies the diffuse albedo; IllumColor the illumination
 		// map's emission (SOMA IllumBrightness folded into its rgb).
-		void SetColorMul(const cColor& aX){ mColorMul = aX; }
+		void SetColorMul(const cColor& value) {
+			if (mColorMul != value) { mColorMul = value; ++mlDrawRevision; }
+		}
 		inline const cColor& GetColorMul() const { return mColorMul; }
-		void SetIllumColor(const cColor& aX){ mIllumColor = aX; }
+		void SetIllumColor(const cColor& value) {
+			if (mIllumColor != value) { mIllumColor = value; ++mlDrawRevision; }
+		}
 		inline const cColor& GetIllumColor() const { return mIllumColor; }
 		
 		void SetCoverageAmount(float afX);
@@ -121,7 +130,9 @@ namespace hpl {
 
 		const cVector3f& GetCalcScale();
 
-		void SetStatic(bool abX){ mbStatic = abX;}
+		void SetStatic(bool value) {
+			if (mbStatic != value) { mbStatic = value; ++mlDrawRevision; }
+		}
 		bool IsStatic() const { return mbStatic;}
 
 		inline int GetRenderFrameCount() const { return mlRenderFrameCount;}
@@ -137,7 +148,12 @@ namespace hpl {
 		// into cWorld::GetDecalObjectIndices(). count==0 means no decals (all
 		// dynamic objects, and statics no decal was clipped to). Uploaded into
 		// UniformObject.decalList; read by the decal-composite in the GI pass.
-		inline void SetDecalList(int alOffset, int alCount){ mlDecalListOffset = alOffset; mlDecalListCount = alCount; }
+		void SetDecalList(int alOffset, int alCount) {
+			if (mlDecalListOffset == alOffset && mlDecalListCount == alCount) return;
+			mlDecalListOffset = alOffset;
+			mlDecalListCount = alCount;
+			++mlDrawRevision;
+		}
 		inline int GetDecalListOffset() const { return mlDecalListOffset; }
 		inline int GetDecalListCount() const { return mlDecalListCount; }
 		// Which decals may project onto this object, as eDecalReceiver bits
@@ -160,6 +176,7 @@ namespace hpl {
 		int mlLastMatrixCount;
 
 		tRenderableFlag mlRenderFlags;
+		uint32_t mlDrawRevision = 0;
 		bool mbRenderSuppressed = false;
 
 		bool mbIsVisible;

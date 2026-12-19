@@ -56,7 +56,8 @@ namespace hpl {
 		std::span<cFogArea*> GetFogAreas();
 		std::span<iLight*> GetLights();
 
-		void BeginAndReset(float frameTime, cFrustum* frustum);
+		// Bindless opaque draws consume traversal order directly.
+		void BeginAndReset(float frameTime, cFrustum* frustum, bool bindlessSolids = false);
 		void End(tRenderListCompileFlag aFlags);
 
 		iLight* GetLight(int alIdx){ return m_lights[alIdx];}
@@ -75,6 +76,7 @@ namespace hpl {
 		iRenderable* GetTransObject(int alIdx){ return m_transObjects[alIdx];}
 
 	private:
+		bool m_bindlessSolids = false;
 		float m_frameTime = 0.0f;
 		cFrustum* m_frustum = nullptr;
 

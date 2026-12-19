@@ -28,6 +28,7 @@ class Image;
 class cMaterial;
 class cResources;
 class cVertexBuffer;
+class iRenderable;
 
 // CPU shadow of a device-local bindless slot buffer (m_opaque*Handles /
 // m_bindlessSlotGenerationBuffer). Those buffers have no mapped pointer, so
@@ -236,6 +237,11 @@ public:
                         cVertexBuffer *vb, const ObjectSubmitDesc &desc,
                         uint32_t flags = kSubmitData);
 
+  // Standard mesh draws with identity UVs and no force fields can keep
+  // their resident payload until a shader input or stream changes.
+  uint32_t submitOpaqueMesh(uint64_t cookie, uint32_t frame, cVertexBuffer *vb,
+                            iRenderable &mesh, uint32_t materialId);
+
   // === Public state (same names as the former cHybridRenderer members) ===
 
   RIBindlessDescriptorSet m_bindlessSet;
@@ -256,6 +262,14 @@ public:
   struct ObjectSlotState {
     EventHandler<> onDestroy;     // VB-destroy → bump this slot's generation
     uint32_t       indexCount = 0; // last-seen index count; change → bump generation
+    cVertexBuffer *vertexBuffer = nullptr;
+    uint32_t streamVersion = 0;
+    bool hasDerivedStreams = false;
+    bool meshReusable = false;
+    uint32_t drawRevision = 0;
+    int transformRevision = 0;
+    uint32_t meshMaterial = 0;
+    uint32_t lastSubmitFrame = UINT32_MAX;
     // Previous-frame GPU modelMat (row-major float4x4), staged into
     // UniformObject.prevModelMat for motion vectors. prevModelMat is the matrix
     // PUBLISHED as "previous" for the current frame; curModelMat is this frame's
@@ -266,20 +280,26 @@ public:
     // prev — rotating on every call would zero the velocity (temporal smear).
     float          prevModelMat[16] = {};
     float          curModelMat[16]  = {};
-    uint32_t       lastSubmitFrame  = UINT32_MAX;
     // Last UniformObject staged into m_objectBuffer[slot]. submitObject compares
     // the freshly-built payload against this and skips the upload when identical
     // (static objects: matrices + material never change frame-to-frame).
     UniformObject  lastPayload = {};
-    cVertexBuffer *vertexBuffer = nullptr;
-    uint32_t streamVersion = 0;
-    bool hasDerivedStreams = false;
     cColor displayTint, displayIllum;
   };
   // Stable object-slot cache. frameInFlight = 0: a slot is reusable the frame
   // after its last use (the object-data path is synchronized), and is only
   // "exhausted" when every slot is already taken within the current frame.
-  LRUCacheState<ObjectSlotState> m_objectSlots;
+  // One bucket per possible slot keeps a full scene near one lookup per
+  // object. Traversing chains here touches large, unrelated GPU payloads.
+  using ObjectSlots = LRUCacheState<ObjectSlotState, kObjectSlotCapacity>;
+  ObjectSlots m_objectSlots;
+
+private:
+  uint32_t submitToSlot(ObjectSlots::Req req, uint32_t frameIndex,
+                        cVertexBuffer *vb, const ObjectSubmitDesc &desc,
+                        uint32_t flags, const uint64_t *explicitHandles);
+
+public:
 
   // Point/spot/area light SSBOs and the fog-area SSBO are persistent per-world
   // buffers owned by cWorld (all world lights at stable slots; counts = world

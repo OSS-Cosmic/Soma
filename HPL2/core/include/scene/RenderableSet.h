@@ -99,6 +99,9 @@ namespace hpl {
 
 		std::vector<cAabb> mvAabbs;
 		std::vector<iRenderable*> mvObjects;
+		// Rigid submesh bounds only change with the entity transform.
+		struct BoundsVersion { int transform; bool rigid; };
+		std::vector<BoundsVersion> mvBoundsVersions;
 		bool mbCompiled = false;
 	};
 

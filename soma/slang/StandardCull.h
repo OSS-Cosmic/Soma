@@ -40,9 +40,9 @@ SLANG_PUBLIC struct StandardCullCandidate {
     SLANG_PUBLIC uint  renderFlags;     // eRenderableFlag_* | kStandardCullStaticBit
     SLANG_PUBLIC uint  visibilityKey;   // camera HiZ pass only; 0 for shadow tiles
     SLANG_PUBLIC uint  cullFlags;       // kStandardCullFlag*
-    // INSTANCE_MASK mode only: element index of this candidate's instanceCount
-    // word inside the indirect buffer, viewed as a uint array. Unused (0) for
-    // the shadow tiles, which get whole commands written for them instead.
+    // Instance-count word for a host-built command (Hybrid and translucent).
+    // Zero selects GPU command generation at tile.indirectBase + local for
+    // the Standard opaque visibility passes. Shadows ignore this field.
     SLANG_PUBLIC uint  commandWordOffset;
 };
 
@@ -362,6 +362,13 @@ SLANG_PUBLIC inline bool standardCullOccluded(StandardCullScreenRect rect,
 // visible is missed. The pair below is the whole of that logic, kept here so
 // the headless tests check the same arithmetic the kernel runs.
 // ---------------------------------------------------------------------------
+
+// The two non-indexed command ranges can straddle the end of the ring.
+// Apply the unsigned word delta before converting back to uint4 elements.
+SLANG_PUBLIC inline uint standardCullSecondCommand(uint first, uint wordDelta)
+{
+    return (first * 4u + wordDelta) / 4u;
+}
 
 // Phase 1. `frustumKeep` is the frustum test alone -- no pyramid exists yet
 // this frame, so there is no occlusion term.
