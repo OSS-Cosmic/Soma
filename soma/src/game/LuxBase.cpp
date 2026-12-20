@@ -1235,6 +1235,7 @@ bool cLuxBase::InitEngine()
 	
 	////renderer variables
 	iRenderer::SetIndirectLightingQuality(mpConfigHandler->mlIndirectLighting);
+	iRenderer::SetVolumetricFogQuality(mpConfigHandler->mlVolumetricFog);
 	//
 	//iRenderer::SetParallaxQuality((eParallaxQuality)mpConfigHandler->mlParallaxQuality);
 	//iRenderer::SetParallaxEnabled(mpConfigHandler->mbParallaxEnabled);

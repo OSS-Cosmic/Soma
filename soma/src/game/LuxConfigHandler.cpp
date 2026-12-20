@@ -102,6 +102,7 @@ void cLuxConfigHandler::LoadMainConfig()
 
 	// Lighting
 	mlIndirectLighting = gpBase->mpMainConfig->GetInt("Graphics", "IndirectLighting", 2);
+	mlVolumetricFog = gpBase->mpMainConfig->GetInt("Graphics", "VolumetricFog", 2);
 	
 	// Misc
 	mbWorldReflection = gpBase->mpMainConfig->GetBool("Graphics", "WorldReflection", true);
@@ -272,6 +273,7 @@ void cLuxConfigHandler::SaveMainConfig()
 	gpBase->mpMainConfig->SetFloat("Graphics", "RenderScale", mfRenderScale);
 	
 	gpBase->mpMainConfig->SetInt("Graphics","IndirectLighting", mlIndirectLighting);
+	gpBase->mpMainConfig->SetInt("Graphics","VolumetricFog", mlVolumetricFog);
 
 	gpBase->mpMainConfig->SetInt("Graphics","ParallaxQuality", mlParallaxQuality);
 	gpBase->mpMainConfig->SetBool("Graphics", "ParallaxEnabled", mbParallaxEnabled);

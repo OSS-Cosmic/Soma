@@ -293,6 +293,9 @@ namespace hpl {
 				mpCurrentWorld->SetFogUseSkybox(GetAttributeBool(fog, "UseSkybox", false));
 				mpCurrentWorld->SetFogApplyAfterFogAreas(GetAttributeBool(fog, "ApplyAfterFogAreas", false));
 				mpCurrentWorld->SetFogBrightness(GetAttributeFloat(fog, "Brightness", 1));
+				// Volumetric-only extensions; absent in retail maps.
+				mpCurrentWorld->SetFogPhaseG(GetAttributeFloat(fog, "PhaseG", -1));
+				mpCurrentWorld->SetFogAmbientColor(GetAttributeColor(fog, "AmbientColor", cColor(0, 0)));
 				mpCurrentWorld->SetSecondaryFogActive(GetAttributeBool(fog, "SecondaryActive", false));
 				mpCurrentWorld->SetSecondaryFogStart(GetAttributeFloat(fog, "SecondaryFadeStart", 0));
 				mpCurrentWorld->SetSecondaryFogEnd(GetAttributeFloat(fog, "SecondaryFadeEnd", 0));

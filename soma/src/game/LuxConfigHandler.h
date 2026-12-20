@@ -95,6 +95,7 @@ public:
 	float mfGamma;
 	// [Graphics] IndirectLighting: raster-tier GI, 0 off .. 3 high.
 	int mlIndirectLighting;
+	int mlVolumetricFog;
 
 	bool mbSSAOActive;
 	// [Graphics] SSAOQuality 1 low .. 3 high, SSAOStrength 0 low .. 2 high (Standard AO).

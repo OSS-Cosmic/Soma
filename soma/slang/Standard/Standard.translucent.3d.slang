@@ -5,7 +5,7 @@ import SceneTypes;
 #include "../ForceField.slang"
 import MaterialRaster;
 import StandardLighting;
-import Fog;
+import Volumetric.VolumetricFog; // froxel fog, falls back to Fog.slang
 import bindless;
 import BlendModes;
 import TranslucentFade;
@@ -224,7 +224,7 @@ float4 psMain(V v):SV_TARGET0
     if(!isfinite(footprint))footprint=0.0f;
     const bool litDiffuse=standardTranslucentLitDiffuse(m);
     // Fog tints the prepared source per blend mode (translucentApplyFog).
-    FogResult fog=computeFog(p,gPerFrame.posW, true);
+    FogResult fog=computeStandardFog(p,gPerFrame.posW, true);
     float opacity=gPushConstants.sceneAlpha;
     // SOMA AngleFadeActive / SoftParticleActive.
     if(translucentHasAngleFade(m))

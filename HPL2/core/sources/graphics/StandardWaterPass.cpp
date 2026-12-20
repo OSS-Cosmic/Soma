@@ -106,11 +106,11 @@ bool cStandardWaterPass::RecordSurface(
     cGraphics::FrameContext *frame, cViewport::StandardViewportState *state,
     uint32_t image, iRenderable *o, cFrustum *frustum, cWorld *world,
     RIProgram::DescriptorBinding *frameBinding,
-    RIProgram::DescriptorBinding *fogBinding,
+    std::span<const RIProgram::DescriptorBinding> fogBindings,
     std::span<cFogArea *> visibleFogAreas) {
   ZoneScopedN("cStandardWaterPass::RecordSurface");
   if (!m_loaded || !m_program || !m_reflection || !frame || !state ||
-      !frustum || !world || !frameBinding || !fogBinding ||
+      !frustum || !world || !frameBinding || fogBindings.empty() ||
       image >= RI_MAX_SWAPCHAIN_IMAGES ||
       state->renderTarget[image].isEmpty() ||
       state->renderTargetAttachmentView[image].isEmpty() ||
@@ -145,8 +145,8 @@ bool cStandardWaterPass::RecordSurface(
       eTextureWrap_ClampToEdge, eTextureFilter_Bilinear);
   if (!sampler)
     return false;
-  std::vector<RIProgram::DescriptorBinding> bindings = {*frameBinding,
-                                                        *fogBinding};
+  std::vector<RIProgram::DescriptorBinding> bindings = {*frameBinding};
+  bindings.insert(bindings.end(), fogBindings.begin(), fogBindings.end());
   bindings.emplace_back(
       "sceneColorInput",
       RIDescriptor::sampledImage(&mpGraphics->device,
@@ -156,7 +156,7 @@ bool cStandardWaterPass::RecordSurface(
   if (requestWorldReflection) {
     reflection = m_reflection->RecordSurface(
         frame, state, image, state->waterReflectionTexture[image].Get(), o,
-        frustum, world, frameBinding, fogBinding, visibleFogAreas);
+        frustum, world, frameBinding, fogBindings, visibleFogAreas);
   }
   bindings.emplace_back(
       "sceneDepthInput",

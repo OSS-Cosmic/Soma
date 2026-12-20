@@ -29,6 +29,7 @@ class cStandardEnvironmentPass;
 class cStandardDecalPass;
 class cStandardTranslucentPass;
 class cStandardAmbientOcclusionPass;
+class cStandardVolumetricFogPass;
 class cStandardDepthOfFieldPass;
 class cVertexBuffer;
 
@@ -128,6 +129,8 @@ private:
   bool m_depthOfFieldLoaded = false;
   // Shadows and indirect diffuse from radiance cascades
   std::unique_ptr<cStandardRadianceCascades> m_radianceCascades;
+  // Froxel single scattering for fog (replaces analytic fog when on).
+  std::unique_ptr<cStandardVolumetricFogPass> m_volumetricFog;
   bool m_forceFallback = false;
   float m_specularIntensity = 1.0f;
   bool m_visibilityLoaded = false;

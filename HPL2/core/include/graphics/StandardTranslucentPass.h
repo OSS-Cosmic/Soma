@@ -104,12 +104,12 @@ public:
   bool Draw(cGraphics::FrameContext *, const Targets &,
             std::span<iRenderable *>, cFrustum *, cWorld *,
             RIProgram::DescriptorBinding *frameBinding,
-            RIProgram::DescriptorBinding *fogBinding,
+            std::span<const RIProgram::DescriptorBinding> fogBindings,
             const OcclusionCull *cull = nullptr);
   // Main-viewport call shape, unchanged for existing callers.
   bool Draw(cGraphics::FrameContext *, cViewport::StandardViewportState *,
             uint32_t imageIndex, std::span<iRenderable *>, cFrustum *, cWorld *,
-            RIProgram::DescriptorBinding *, RIProgram::DescriptorBinding *,
+            RIProgram::DescriptorBinding *, std::span<const RIProgram::DescriptorBinding>,
             const OcclusionCull *cull = nullptr);
   // Borrowed from the renderer: lit translucents add its indirect diffuse.
   // Null leaves them direct-lit only. Its sampling bindings are required by

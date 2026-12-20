@@ -19,6 +19,11 @@ public float3 waterAbsorption(float3 tint, float amount)
 
 public float3 underwaterLightTransmission(float distance)
 {
+    // Standard volumetric fog: the light path crosses the same physical
+    // medium the froxel volume integrates (VolumetricMedium.h), so attenuate
+    // with its extinction instead of the legacy distance ramp.
+    if (gPerFrame.volumetricFog != 0u && gPerFrame.fogEnabled != 0u)
+        return exp(-(gPerFrame.fogSigmaT + gPerFrame.fogSigmaA) * max(distance, 0.0f));
     if ((gPerFrame.fogFlags & 1u) == 0u) return float3(1.0f);
     return waterAbsorption(gPerFrame.fogAbsorption,
         fogRamp(distance, gPerFrame.worldFogStart, gPerFrame.worldFogLength,

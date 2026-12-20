@@ -11,7 +11,7 @@ import Particle.ParticleFade;
 import SceneTypes;
 import PerFrame.resource;
 import MaterialRaster;
-import Fog;
+import Volumetric.VolumetricFog; // froxel fog, falls back to Fog.slang
 import BlendModes;
 import TranslucentFade;
 
@@ -169,7 +169,7 @@ float4 psMain(StandardParticleVertex input) : SV_TARGET
                                float4(input.viewPos, 1.0f)).xyz;
     FogResult fog = clearFog();
     if (gPerFrame.fogEnabled != 0u || gPerFrame.fogAreaCount != 0u)
-        fog = computeFog(worldPosition, gPerFrame.posW, true);
+        fog = computeStandardFog(worldPosition, gPerFrame.posW, true);
 
     // DepthTest=false materials (torch halos, nodepth fog) ignore scene depth
     // entirely, as the legacy renderer did; only depth-tested sprites soften

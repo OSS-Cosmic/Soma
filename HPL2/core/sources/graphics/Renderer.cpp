@@ -18,6 +18,8 @@
  */
 
 #include "graphics/Renderer.h"
+
+#include <cstdlib>
 #include "system/LowLevelSystem.h"
 #include "graphics/Graphics.h"
 #include "resources/Resources.h"
@@ -27,6 +29,11 @@ namespace hpl {
 	int iRenderer::mlRenderFrameCount = 0;
 	bool iRenderer::mbRefractionEnabled = true;
 	int iRenderer::mlIndirectLightingQuality = 2;
+	// HPL_VOLUMETRIC_FOG=0|1|2 overrides the default (tools and A/B captures).
+	int iRenderer::mlVolumetricFogQuality = [] {
+		const char *env = std::getenv("HPL_VOLUMETRIC_FOG");
+		return env && env[0] >= '0' && env[0] <= '2' ? env[0] - '0' : 2;
+	}();
 	
 	//-----------------------------------------------------------------------
 	

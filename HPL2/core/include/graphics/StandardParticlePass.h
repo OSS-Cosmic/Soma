@@ -47,7 +47,7 @@ public:
               std::span<iRenderable *> translucents, cWorld *world,
               uint32_t viewportSalt,
               RIProgram::DescriptorBinding *frameBinding,
-              const RIProgram::DescriptorBinding &fogBinding,
+              std::span<const RIProgram::DescriptorBinding> fogBindings,
               const Scope &scope);
 
 private:

@@ -69,6 +69,7 @@
 #include "scene/Decal.h"
 #include "scene/DummyRenderable.h"
 #include "scene/FogArea.h"
+#include "VolumetricMedium.h" // fog -> physical medium (Standard volumetric fog)
 #include "scene/GuiSetEntity.h"
 #include "scene/LightArea.h"
 #include "scene/LightBox.h"
@@ -693,6 +694,29 @@ static float4 FogScattering(const cColor &c, float brightness, bool underwater) 
 // Build the GPU struct for one fog area (mirrors the former per-frame fill in
 // HybridRenderer). invModelMat maps world → the fog box's unit cube; colour is
 // sRGB→linear like the box-light path; flags pack the backside-visibility bits.
+// Physical medium for the Standard renderer's volumetric fog, derived from
+// the authored fog (VolumetricMedium.h). `scatter` is FogScattering's linear
+// colour, `tint` FogAbsorption's water tint.
+struct FogMedium {
+  float3 sigmaS{0.0f}, sigmaA{0.0f};
+  float sigmaT = 0.0f, phaseG = 0.0f;
+};
+static FogMedium BuildFogMedium(const float4 &scatter, const float3 &tint, float alpha,
+                                float start, float end, bool underwater, float phaseG) {
+  FogMedium m;
+  const float span = end - start;
+  m.sigmaT = volumetricExtinction(alpha, span);
+  (void)scatter; // the authored colour is the far-field radiance (shader side)
+  const float albedo = volumetricAlbedo(kVolumetricDefaultAlbedo);
+  m.sigmaS = {albedo * m.sigmaT, albedo * m.sigmaT, albedo * m.sigmaT};
+  if (underwater)
+    m.sigmaA = {volumetricAbsorption(tint.x, span), volumetricAbsorption(tint.y, span),
+                volumetricAbsorption(tint.z, span)};
+  m.phaseG = phaseG >= 0.0f ? std::min(phaseG, 0.99f)
+                            : (underwater ? kVolumetricDefaultGWater : kVolumetricDefaultGAir);
+  return m;
+}
+
 static FogAreaParams BuildFogParams(cFogArea *apFogArea) {
   FogAreaParams fa{};
   // Use the computed model matrix (world × size-scale), not GetModelMatrixPtr()
@@ -710,6 +734,12 @@ static FogAreaParams BuildFogParams(cFogArea *apFogArea) {
   fa.start = apFogArea->GetStart();
   fa.end = apFogArea->GetEnd();
   fa.falloffExp = apFogArea->GetFalloffExp();
+  const FogMedium medium = BuildFogMedium(scatter, fa.absorption, c.a, fa.start, fa.end,
+                                         apFogArea->GetUnderwater(), apFogArea->GetPhaseG());
+  fa.sigmaS = medium.sigmaS;
+  fa.sigmaT = medium.sigmaT;
+  fa.sigmaA = medium.sigmaA;
+  fa.phaseG = medium.phaseG;
   fa.flags = (apFogArea->GetShowBacksideWhenInside() ? 1u : 0u) |
              (apFogArea->GetShowBacksideWhenOutside() ? 2u : 0u) |
              (apFogArea->GetUnderwater() ? 4u : 0u) |
@@ -758,6 +788,18 @@ void cWorld::FillFogConstants(SceneConstants &frame) const {
   frame.worldFogColor = FogScattering(mFogColor, mfFogBrightness, mbFogUnderwater);
   frame.fogAbsorption = FogAbsorption(mFogColor);
   frame.oneMinusFogAlpha = 1.0f - mFogColor.a;
+  {
+    const FogMedium medium =
+        BuildFogMedium(frame.worldFogColor, frame.fogAbsorption, mFogColor.a, mfFogStart,
+                       mfFogEnd, mbFogUnderwater, mfFogPhaseG);
+    frame.fogSigmaS = medium.sigmaS;
+    frame.fogSigmaT = medium.sigmaT;
+    frame.fogSigmaA = medium.sigmaA;
+    frame.fogPhaseG = medium.phaseG;
+    frame.fogAmbient = {sRGBToLinear(mFogAmbientColor.r) / kSceneRadianceUnit,
+                        sRGBToLinear(mFogAmbientColor.g) / kSceneRadianceUnit,
+                        sRGBToLinear(mFogAmbientColor.b) / kSceneRadianceUnit};
+  }
   if (mbSecondaryFogActive && mfSecondaryFogEnd > mfSecondaryFogStart) {
     frame.secondaryFogStart = mfSecondaryFogStart;
     frame.secondaryFogLength = mfSecondaryFogEnd - mfSecondaryFogStart;

@@ -157,7 +157,7 @@ bool cStandardParticlePass::Render(
     cFrustum *frustum, float frameTime, std::span<iRenderable *> translucents,
     cWorld *world, uint32_t viewportSalt,
     RIProgram::DescriptorBinding *frameBinding,
-    const RIProgram::DescriptorBinding &fogBinding, const Scope &scope) {
+    std::span<const RIProgram::DescriptorBinding> fogBindings, const Scope &scope) {
   ZoneScopedN("cStandardParticlePass::Render");
   if (!m_loaded || !m_program || !cmd || !target || !targetView ||
       !depthSampleView || !frustum || !frameBinding || !scope.begin ||
@@ -183,7 +183,7 @@ bool cStandardParticlePass::Render(
           &mpGraphics->device, depthSampleView,
           static_cast<RIResourceState_e>(RI_RESOURCE_STATE_DEPTH_READ |
                                          RI_RESOURCE_STATE_SHADER_RESOURCE)));
-  bindings.push_back(fogBinding);
+  bindings.insert(bindings.end(), fogBindings.begin(), fogBindings.end());
   bindings.emplace_back(
       "sceneColorInput",
       RIDescriptor::sampledImage(&mpGraphics->device, scope.sceneCopyView,

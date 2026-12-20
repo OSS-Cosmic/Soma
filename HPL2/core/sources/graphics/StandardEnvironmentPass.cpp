@@ -77,7 +77,33 @@ bool cStandardEnvironmentPass::LoadData() {
                        {sizeof(FogAreaParams),
                         RI_BUFFER_USAGE_SHADER_RESOURCE_STORAGE,
                         RI_MEMORY_DEVICE, 0}));
-  m_loaded = !m_dummyFog.isEmpty();
+  {
+    // Placeholder for the volumetric fog volumes when none ran this frame.
+    RITextureDesc td{};
+    td.type = RI_TEXTURE_3D;
+    td.format = RI_FORMAT_RGBA16_SFLOAT;
+    td.width = td.height = td.depth = 1;
+    td.layerNum = 1;
+    td.mipNum = 1;
+    td.sampleCount = 1;
+    td.usage = RI_USAGE_SHADER_RESOURCE | RI_USAGE_SHADER_RESOURCE_STORAGE |
+               RI_USAGE_SIMULTANEOUS_ACCESS;
+    RITexture volume = RITexture::create(&mpGraphics->device, td);
+    if (!volume.isEmpty()) {
+      m_dummyVolume = RISharedPointer<RITexture>(&mpGraphics->device, volume);
+      RITextureViewDesc vd{};
+      vd.format = td.format;
+      vd.mipNum = 1;
+      vd.layerNum = 1;
+      vd.viewType = RI_VIEWTYPE_SHADER_RESOURCE_3D;
+      RITextureView view =
+          RITextureView::create(&mpGraphics->device, m_dummyVolume.Get(), vd);
+      if (!view.isEmpty())
+        m_dummyVolumeView = RISharedPointer<RITextureView>(&mpGraphics->device, view);
+    }
+    m_dummyVolumeReady = false;
+  }
+  m_loaded = !m_dummyFog.isEmpty() && !m_dummyVolumeView.isEmpty();
   if (!m_loaded)
     DestroyData();
   return m_loaded;
@@ -86,6 +112,16 @@ bool cStandardEnvironmentPass::LoadData() {
 void cStandardEnvironmentPass::DestroyData() {
   auto old = std::move(m_program);
   auto dummyFog = std::move(m_dummyFog);
+  if (mpGraphics) {
+    if (!m_dummyVolumeView.isEmpty())
+      mpGraphics->graphicsDefer.push(m_dummyVolumeView);
+    if (!m_dummyVolume.isEmpty())
+      mpGraphics->graphicsDefer.push(m_dummyVolume);
+  }
+  m_dummyVolumeView = {};
+  m_dummyVolume = {};
+  m_dummyVolumeReady = false;
+  m_volumeBindings.clear();
   if (old && mpGraphics)
     mpGraphics->graphicsDefer.push(std::function<void()>(
         [old = std::move(old), dummyFog = std::move(dummyFog),
@@ -205,6 +241,14 @@ bool cStandardEnvironmentPass::PrepareFrame(
     const uint32_t slot = frame.fogAreaCount++;
     frame.fogAreaIndices[slot >> 2][slot & 3] = index;
   }
+  if (m_nextVolumetric.enabled && frame.orthographicCamera == 0u) {
+    frame.volumetricFog = 1u;
+    frame.volumetricGridX = m_nextVolumetric.grid[0];
+    frame.volumetricGridY = m_nextVolumetric.grid[1];
+    frame.volumetricGridZ = m_nextVolumetric.grid[2];
+    frame.volumetricFar = m_nextVolumetric.far;
+  }
+  m_nextVolumetric = {};
   *frameBinding =
       RIProgram::DescriptorBinding("gPerFrame", RIDescriptor(), 0, false);
   mpGraphics->UpdateFrameUBO(&frameBinding->descriptor, &frame, sizeof(frame));
@@ -225,6 +269,23 @@ void cStandardEnvironmentPass::AppendFogBindings(
                                         (world && world->GetFogAreaBuffer()
                                              ? std::max(count, 1u)
                                              : 1u)));
+  if (!m_volumeBindings.empty()) {
+    bindings.insert(bindings.end(), m_volumeBindings.begin(), m_volumeBindings.end());
+  } else if (!m_dummyVolumeView.isEmpty()) {
+    for (const char *name : {"gVolumetricInscatter", "gVolumetricTransmittance"})
+      bindings.emplace_back(
+          name, RIDescriptor::sampledImage(&mpGraphics->device, m_dummyVolumeView.Get(),
+                                           RI_RESOURCE_STATE_UNORDERED_ACCESS));
+  }
+}
+
+void cStandardEnvironmentPass::PrepareVolumePlaceholder(RICmd *cmd) {
+  if (m_dummyVolumeReady || !cmd || m_dummyVolume.isEmpty())
+    return;
+  cmd->vk_d3d12_textureBarrier(RITextureBarrier(
+      m_dummyVolume.Get(), RI_RESOURCE_STATE_UNDEFINED, RI_RESOURCE_STATE_UNORDERED_ACCESS,
+      RI_STAGE_NONE, RI_STAGE_COMPUTE | RI_STAGE_FRAGMENT));
+  m_dummyVolumeReady = true;
 }
 
 bool cStandardEnvironmentPass::Render(
@@ -236,6 +297,7 @@ bool cStandardEnvironmentPass::Render(
   if (!m_loaded || !m_program || !cmd || !sceneColor || !sceneColorView ||
       !positionView || !outputView || !frameBinding)
     return false;
+  PrepareVolumePlaceholder(cmd);
   // Fullscreen environment composite: no vertex input, no depth attachment,
   // one opaque colour target.
   RIGraphicsPipelineDesc pipelineDesc = {};

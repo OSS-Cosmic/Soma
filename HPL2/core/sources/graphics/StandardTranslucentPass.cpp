@@ -159,7 +159,7 @@ bool cStandardTranslucentPass::Draw(
     uint32_t imageIndex, std::span<iRenderable *> renderables,
     cFrustum *frustum, cWorld *world,
     RIProgram::DescriptorBinding *frameBinding,
-    RIProgram::DescriptorBinding *fogBinding,
+    std::span<const RIProgram::DescriptorBinding> fogBindings,
     const OcclusionCull *cullInput) {
   ZoneScopedN("cStandardTranslucentPass::Draw");
   if (!state || imageIndex >= RI_MAX_SWAPCHAIN_IMAGES ||
@@ -187,14 +187,14 @@ bool cStandardTranslucentPass::Draw(
   targets.slotSalt =
       hash_u64(HASH_INITIAL_VALUE, reinterpret_cast<uintptr_t>(state));
   return Draw(frame, targets, renderables, frustum, world, frameBinding,
-              fogBinding, cullInput);
+              fogBindings, cullInput);
 }
 
 bool cStandardTranslucentPass::Draw(
     cGraphics::FrameContext *frame, const Targets &targets,
     std::span<iRenderable *> renderables, cFrustum *frustum, cWorld *world,
     RIProgram::DescriptorBinding *frameBinding,
-    RIProgram::DescriptorBinding *fogBinding,
+    std::span<const RIProgram::DescriptorBinding> fogBindings,
     const OcclusionCull *cullInput) {
   ZoneScopedN("cStandardTranslucentPass::Draw");
   if (!m_loaded || !m_program || !frame || !frustum || !world ||
@@ -236,8 +236,8 @@ bool cStandardTranslucentPass::Draw(
 
   // Resolve every descriptor and sampler before recording any transition. A
   // failed pass must leave both attachments in the caller's readable state.
-  if (frameBinding->descriptor.isEmpty() || !fogBinding ||
-      fogBinding->descriptor.isEmpty())
+  if (frameBinding->descriptor.isEmpty() || fogBindings.empty() ||
+      fogBindings.front().descriptor.isEmpty())
     return false;
   auto sceneColorSampler = mpGraphics->resolve_filter_descriptor(
       eTextureWrap_ClampToEdge, eTextureWrap_ClampToEdge,
@@ -458,8 +458,7 @@ bool cStandardTranslucentPass::Draw(
   std::vector<RIProgram::DescriptorBinding> bindings;
   bindings.reserve(11);
   bindings.push_back(*frameBinding);
-  if (fogBinding)
-    bindings.push_back(*fogBinding);
+  bindings.insert(bindings.end(), fogBindings.begin(), fogBindings.end());
   bindings.push_back(sceneBinding);
   bindings.push_back(sceneDepthBinding);
   bindings.emplace_back("sceneColorSampler", *sceneColorSampler);

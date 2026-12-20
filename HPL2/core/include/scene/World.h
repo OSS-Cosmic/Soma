@@ -259,6 +259,13 @@ public:
   void SetSecondaryFogBrightness(float value) { mfSecondaryFogBrightness = value; }
   float GetSecondaryFogBrightness() { return mfSecondaryFogBrightness; }
   void SetFogSkyboxTexture(const tString &name);
+  // Volumetric (Standard renderer) medium: Henyey-Greenstein anisotropy, a
+  // negative value picks the default for the fog type, and the in-scatter
+  // radiance not coming from lights (linear colour, alpha unused).
+  void SetFogPhaseG(float value) { mfFogPhaseG = value; }
+  float GetFogPhaseG() const { return mfFogPhaseG; }
+  void SetFogAmbientColor(const cColor &value) { mFogAmbientColor = value; }
+  const cColor &GetFogAmbientColor() const { return mFogAmbientColor; }
   Image *GetFogSkyboxTexture() const;
   void FillFogConstants(SceneConstants &frame) const;
   void SetFogActive(bool abX) { mbFogActive = abX; }
@@ -692,6 +699,8 @@ private:
   float mfSecondaryFogFalloffExp = 1.0f;
   cColor mSecondaryFogColor = cColor(0, 0);
   float mfSecondaryFogBrightness = 1.0f;
+  float mfFogPhaseG = -1.0f;
+  cColor mFogAmbientColor = cColor(0, 0);
   SharedResourceHandle<Image> mFogSkybox;
   bool mbFogActive;
   bool mbDepthOfFieldActive = false;

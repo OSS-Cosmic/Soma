@@ -168,11 +168,11 @@ cStandardWaterReflection::Sample cStandardWaterReflection::RecordSurface(
     cGraphics::FrameContext *frame, cViewport::StandardViewportState *state,
     uint32_t image, RITexture *target, iRenderable *surface, cFrustum *main,
     cWorld *world, RIProgram::DescriptorBinding *frameBinding,
-    RIProgram::DescriptorBinding *fogBinding,
+    std::span<const RIProgram::DescriptorBinding> fogBindings,
     std::span<cFogArea *> visibleFogAreas) {
   Sample no;
   if (!frame || !state || image >= RI_MAX_SWAPCHAIN_IMAGES || !target ||
-      !surface || !main || !world || !frameBinding || !fogBinding ||
+      !surface || !main || !world || !frameBinding || fogBindings.empty() ||
       !LoadData() || surface->GetRenderType() != eRenderableType_SubMesh)
     return no;
   if (m_impl->capturing)
@@ -276,7 +276,8 @@ cStandardWaterReflection::Sample cStandardWaterReflection::RecordSurface(
           frame, &rf, width, height, 0, world, visibleFogAreas,
           world->GetSkyBoxColor(), &reflectedFrame))
     return no;
-  std::vector<RIProgram::DescriptorBinding> b = {reflectedFrame, *fogBinding};
+  std::vector<RIProgram::DescriptorBinding> b = {reflectedFrame};
+  b.insert(b.end(), fogBindings.begin(), fogBindings.end());
   for (auto &x : b)
     if (x.descriptor.isEmpty())
       return no;
@@ -499,7 +500,7 @@ cStandardWaterReflection::Sample cStandardWaterReflection::RecordSurface(
     t.clipPlane = surfacePlane;
     t.slotSalt = salt;
     m_impl->translucent->Draw(frame, t, translucents, &rf, world,
-                              &reflectedFrame, fogBinding, nullptr);
+                              &reflectedFrame, fogBindings, nullptr);
   }
   cache.captures++;
   cache.image = image;

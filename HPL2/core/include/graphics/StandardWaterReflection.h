@@ -36,7 +36,7 @@ public:
       cViewport::StandardViewportState *state, uint32_t image,
       RITexture *reflectionImage, iRenderable *surface, cFrustum *mainFrustum,
       cWorld *world, RIProgram::DescriptorBinding *mainFrameBinding = nullptr,
-      RIProgram::DescriptorBinding *fogBinding = nullptr,
+      std::span<const RIProgram::DescriptorBinding> fogBindings = {},
       std::span<cFogArea *> visibleFogAreas = {});
   // Borrowed, never owned: a second cStandardTranslucentPass would duplicate
   // the translucent program and its pipeline cache. Null skips the reflected

@@ -40,6 +40,7 @@
 #include "graphics/StandardDecalPass.h"
 #include "graphics/StandardTranslucentPass.h"
 #include "graphics/StandardAmbientOcclusionPass.h"
+#include "graphics/StandardVolumetricFogPass.h"
 #include "graphics/StandardDepthOfFieldPass.h"
 #include "graphics/TemporalCamera.h"
 #include "graphics/TemporalReactiveMask.h"
@@ -283,6 +284,8 @@ cStandardRenderer::cStandardRenderer(cGraphics *apGraphics,
       std::make_unique<cStandardDepthOfFieldPass>(mpGraphics, apResources);
   m_radianceCascades =
       std::make_unique<cStandardRadianceCascades>(mpGraphics, apResources);
+  m_volumetricFog =
+      std::make_unique<cStandardVolumetricFogPass>(mpGraphics, apResources);
   m_forceFallback = std::getenv("HPL_STANDARD_FORCE_FALLBACK") != nullptr;
   RISegmentAllocDesc desc = {};
   desc.numSegments = RI_NUMBER_FRAMES_FLIGHT;
@@ -607,6 +610,9 @@ bool cStandardRenderer::LoadData() {
     Warning("Standard renderer: depth of field pass failed to load; depth of "
             "field disabled\n");
   m_radianceCascadesLoaded = m_radianceCascades && m_radianceCascades->LoadData();
+  if (m_volumetricFog && !m_volumetricFog->LoadData())
+    Warning("Standard renderer: volumetric fog failed to load; analytic fog "
+            "used\n");
   if (m_indirectDrawBuffer.isEmpty()) {
     RISegmentAllocDesc desc = {};
     desc.numSegments = RI_NUMBER_FRAMES_FLIGHT;
@@ -748,6 +754,8 @@ void cStandardRenderer::DestroyData() {
   if (m_radianceCascades)
     m_radianceCascades->DestroyData();
   m_radianceCascadesLoaded = false;
+  if (m_volumetricFog)
+    m_volumetricFog->DestroyData();
   if (auto lightingRc = std::move(m_lightingRc))
     mpGraphics->graphicsDefer.push(std::function<void()>(
         [lightingRc = std::move(lightingRc), device = &mpGraphics->device]() mutable {
@@ -1748,6 +1756,24 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
 
   RIProgram::DescriptorBinding frameBinding;
   bool environmentPrepared = false;
+  // Volumetric fog decides before the frame constants are built: consumers
+  // read gPerFrame.volumetricFog to pick the froxel volume over analytic fog.
+  const int volumetricQuality = iRenderer::GetVolumetricFogQuality();
+  cStandardVolumetricFogPass::Frame volumetricFrame;
+  if (m_volumetricFog && m_environment) {
+    const bool fogVisible =
+        (apWorld->GetFogActive() && apWorld->GetFogEnd() > apWorld->GetFogStart()) ||
+        !m_rendererList.GetFogAreas().empty();
+    const bool perspective = apFrustum->GetProjectionType() != eProjectionType_Orthographic;
+    volumetricFrame = m_volumetricFog->Begin(state, apWorld, volumetricQuality,
+                                             fogVisible && perspective,
+                                             apFrustum->GetFarPlane());
+    cStandardEnvironmentPass::VolumetricFrame next;
+    next.enabled = volumetricFrame.enabled;
+    std::copy(volumetricFrame.grid, volumetricFrame.grid + 3, next.grid);
+    next.far = volumetricFrame.far;
+    m_environment->SetNextFrameVolumetric(next);
+  }
   {
     ZoneScopedN("Standard: environment PrepareFrame");
     environmentPrepared =
@@ -2565,6 +2591,22 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         &mpGraphics->primary.cmds[0], mpGraphics->frameIndex,
         *state->radianceCascades, state->width, state->height, rcInputs);
   }
+  // Volumetric fog after RC: its shadow rays reuse RC's geometry this frame.
+  if (m_environment) {
+    RICmd *cmd = &mpGraphics->primary.cmds[0];
+    m_environment->PrepareVolumePlaceholder(cmd);
+    std::vector<RIProgram::DescriptorBinding> volumes;
+    if (volumetricFrame.enabled) {
+      gpuSection("Standard.volumetricFog");
+      if (m_volumetricFog->Record(
+              cmd, mpGraphics->frameIndex, state, volumetricFrame, volumetricQuality,
+              frameBinding, apWorld,
+              radianceCascadesRecorded ? state->radianceCascades.get() : nullptr,
+              temporalFrame.historyReset || temporalFrame.projectionDiscontinuity))
+        m_volumetricFog->AppendSampleBindings(state, volumes);
+    }
+    m_environment->SetVolumeBindings(std::move(volumes));
+  }
   // PrepareFrame has already built this frame's TLAS. Request the next
   // one after recording so enabling RC cannot reuse a stale structure.
   apWorld->SetRasterTlasRequested(useRc && m_radianceCascades->WantsTlas());
@@ -2932,7 +2974,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
 
       m_translucent->Draw(cntx, state, index, segment, apFrustum, apWorld,
                           &frameBinding,
-                          fogBindings.empty() ? nullptr : &fogBindings.front(),
+                          fogBindings,
                           reserved ? &cull : nullptr);
     };
     // Billboard and beam streams are copied into this frame's scratch ring,
@@ -3000,7 +3042,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                           state->renderTargetView[index].Get(),
                           state->depthSampleView[index].Get(), apFrustum,
                           afFrameTime, segment, apWorld, particleSalt,
-                          &frameBinding, fogBindings.front(), scope);
+                          &frameBinding, fogBindings, scope);
       cmd->vk_d3d12_textureBarrier(
           RITextureBarrier(state->renderTarget[index].Get(),
                            RI_RESOURCE_STATE_RENDER_TARGET_READ,
@@ -3064,7 +3106,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                                 "Standard.translucent.water");
             m_water->RecordSurface(
                 cntx, state, index, object, apFrustum, apWorld, &frameBinding,
-                &fogBindings.front(),
+                fogBindings,
                 m_rendererList.GetFogAreas());
           }
         begin = i + 1;
