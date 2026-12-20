@@ -75,6 +75,9 @@ SLANG_PUBLIC struct PointLight {
     SLANG_PUBLIC float3  shapeAxisX;
     SLANG_PUBLIC float3  shapeAxisY;
     SLANG_PUBLIC float3  shapeExtent;
+    // LightExclude areas naming this light: (offset << 8) | count into
+    // gLightExcludeBoxes; 0 = none (LightExclude.h).
+    SLANG_PUBLIC uint  excludeList;
 };
 
 // Scalar-layout spot light. `intensity` = luminous power (same convention as
@@ -107,6 +110,9 @@ SLANG_PUBLIC struct SpotLight {
     SLANG_PUBLIC float bounceIntensity;              //   so radiance-cascade GI ignores flicker
     SLANG_PUBLIC float bounceRadius;                 //   steady reach; 0 ⇒ no bounce
     SLANG_PUBLIC uint  ownerId;                      // owning mesh emitter id, 0 = none (see PointLight.ownerId)
+    // LightExclude areas naming this light: (offset << 8) | count into
+    // gLightExcludeBoxes; 0 = none (LightExclude.h).
+    SLANG_PUBLIC uint  excludeList;
 };
 
 // Scalar-layout rectangular area light, modeled on Unreal's Rect Light. The
@@ -149,6 +155,9 @@ SLANG_PUBLIC struct RectLight {
     SLANG_PUBLIC float bounceIntensity;              //   so radiance-cascade GI ignores flicker
     SLANG_PUBLIC float bounceRadius;                 //   steady reach; 0 ⇒ no bounce
     SLANG_PUBLIC uint  ownerId;                      // owning mesh emitter id, 0 = none (see PointLight.ownerId)
+    // LightExclude areas naming this light: (offset << 8) | count into
+    // gLightExcludeBoxes; 0 = none (LightExclude.h).
+    SLANG_PUBLIC uint  excludeList;
 };
 
 // Scalar-layout directional (sun / moon) light. Ray-traced backend only. It has
@@ -170,6 +179,19 @@ SLANG_PUBLIC struct DirectionalLight {
     SLANG_PUBLIC float prevPower;                    // last frame's power (LightChange.h); 0 ⇒ was dark / hole
     SLANG_PUBLIC float prevRadius;                   // last frame's reach; 0 ⇒ was skipped
     SLANG_PUBLIC float specularScale;                // legacy diffuse-colour alpha: highlight amount, 0 = no specular
+    // LightExclude areas naming this light: (offset << 8) | count into
+    // gLightExcludeBoxes; 0 = none (LightExclude.h).
+    SLANG_PUBLIC uint  excludeList;
+};
+
+// One LightExclude area as the lights it names see it: a world AABB and
+// kLightExclude* flags. Shadow: the light's shadow rays pass geometry hit
+// inside the box. Bounce: surfaces inside the box get none of the light in GI.
+SLANG_PUBLIC struct LightExcludeBox {
+    SLANG_PUBLIC float3 boxMin;
+    SLANG_PUBLIC uint   flags;
+    SLANG_PUBLIC float3 boxMax;
+    SLANG_PUBLIC uint   pad;
 };
 
 // Per-fog-area params for the screen-space fog iteration. One entry per
@@ -184,6 +206,8 @@ SLANG_PUBLIC struct DirectionalLight {
 // GetColor().a (fog alpha — 1.0 means fully opaque fog at full distance).
 SLANG_PUBLIC struct FogAreaParams {
     SLANG_PUBLIC float4x4 invModelMat;     // 64 B
+    SLANG_PUBLIC float3 absorption;
+    SLANG_PUBLIC float _fogPad;
     SLANG_PUBLIC float3   color;           // 12 B (linear)
     SLANG_PUBLIC float    colorA;          //  4 B
     SLANG_PUBLIC float    start;           //  4
@@ -501,6 +525,13 @@ SLANG_PUBLIC struct SceneConstants {
     SLANG_PUBLIC float oneMinusFogAlpha;
     SLANG_PUBLIC float fogFalloffExp;
     SLANG_PUBLIC float4  worldFogColor;
+    SLANG_PUBLIC uint fogFlags; // 1 underwater, 2 use sky, 4 after areas
+    SLANG_PUBLIC uint fogCubeIndex;
+    SLANG_PUBLIC float secondaryFogStart;
+    SLANG_PUBLIC float secondaryFogLength;
+    SLANG_PUBLIC float4 secondaryFogColor;
+    SLANG_PUBLIC float3 fogAbsorption;
+    SLANG_PUBLIC float secondaryFogFalloffExp;
 
     SLANG_PUBLIC float2  viewTexel;
     SLANG_PUBLIC float2  viewportSize;

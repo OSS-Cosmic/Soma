@@ -765,7 +765,24 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	tString cString::ToString(const char* asString,tString asDefault)
+	bool cString::MatchWildcard(const char* asName, const char* asPattern)
+{
+	if(*asPattern == 0) return *asName == 0;
+	if(*asPattern == '*')
+	{
+		while(*asPattern == '*') ++asPattern;
+		if(*asPattern == 0) return true;
+		for(const char *pName = asName; *pName; ++pName)
+			if(MatchWildcard(pName, asPattern)) return true;
+		return false;
+	}
+	if(*asName == 0) return false;
+	return (*asPattern == '?' || *asName == *asPattern) && MatchWildcard(asName + 1, asPattern + 1);
+}
+
+//-----------------------------------------------------------------------
+
+tString cString::ToString(const char* asString,tString asDefault)
 	{
 		if(asString==NULL)return asDefault;
 

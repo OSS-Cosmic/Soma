@@ -36,6 +36,11 @@
 #include "engine/Engine.h"
 #include "scene/Scene.h"
 #include "scene/World.h"
+#include "scene/EnvironmentParticles.h"
+#include "graphics/TranslucentLightLevel.h"
+#include "resources/XmlHelper.h"
+#include <random>
+#include <algorithm>
 
 #include "scene/ParticleSystem.h"
 
@@ -159,11 +164,201 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	cEnvironmentParticles::cEnvironmentParticles(
+	    const tinyxml2::XMLElement *xml, int count, int iterations,
+	    SharedResourceHandle<cMaterial> material, cGraphics *graphics,
+	    cResources *resources)
+	    : iParticleEmitter(GetAttributeString(xml, "Name", "EnvParticles"),
+	                       nullptr, count * iterations, 1, graphics,
+	                       resources),
+	      mSystem(GetName(), nullptr, resources, graphics),
+	      mMaterial(std::move(material)), mMaterials{mMaterial.Get()},
+	      mLayers(iterations), mSeeds(count), mIterations(iterations) {
+	  mvMaterials = &mMaterials;
+	  SetSystem(&mSystem);
+	  mPEType = ePEType_Normal;
+	  mAffectedByLight = GetAttributeBool(xml, "AffectedByLight");
+	  mSize = GetAttributeFloat(xml, "BoxSize");
+	  mDistance = GetAttributeFloat(xml, "BoxDistance");
+	  mGravity = GetAttributeVector3f(xml, "GravityVelocity");
+	  mWind = GetAttributeVector3f(xml, "WindVelocity");
+	  mRotation = GetAttributeVector3f(xml, "RotateVelocity");
+	  mFadeInStart = GetAttributeFloat(xml, "FadeInStart");
+	  mFadeInEnd = GetAttributeFloat(xml, "FadeInEnd");
+	  mFadeOutStart = GetAttributeFloat(xml, "FadeOutStart", mSize);
+	  mFadeOutEnd = GetAttributeFloat(xml, "FadeOutEnd", mSize);
+	  SetColor(GetAttributeColor(xml, "Color", cColor(1, 1)));
+	  SetBrightness(GetAttributeFloat(xml, "Brightness", 1));
+	  mvDrawSize = GetAttributeVector2f(xml, "ParticleSize", 0.1f) * 0.5f;
+	  const auto grid = GetAttributeVector2f(xml, "SubDivUV", 1);
+	  SetSubDivUV(cVector2l(int(std::clamp(grid.x, 1.f, 256.f)),
+	                        int(std::clamp(grid.y, 1.f, 256.f))));
+
+	  // Keep the field independent of gameplay randomness and camera
+	  // motion.
+	  std::mt19937 rng(42);
+	  std::uniform_real_distribution<float> unit(0, 1);
+	  auto random = [&]() { return unit(rng); };
+	  auto vector = [&]() {
+	    return cVector3f{random(), random(), random()};
+	  };
+	  for (auto &seed : mSeeds)
+	    seed = (vector() - cVector3f(0.5f)) * mSize;
+	  for (auto &layer : mLayers) {
+	    layer.offset = vector() * mSize;
+	    layer.gravityScale =
+	        1 + (2 * random() - 1) *
+	                GetAttributeFloat(xml, "GravitySpeedRandomAmount");
+	    layer.windScale =
+	        1 + (2 * random() - 1) *
+	                GetAttributeFloat(xml, "WindSpeedRandomAmount");
+	    layer.windRotation = (vector() * 2 - cVector3f(1)) *
+	                         GetAttributeFloat(xml, "WindDirRandomAmount");
+	    layer.rotateScale =
+	        1 + (2 * random() - 1) *
+	                GetAttributeFloat(xml, "RotateSpeedRandomAmount");
+	    if (GetAttributeBool(xml, "RotateBothDirs") && random() < 0.5f)
+	      layer.rotateScale *= -1;
+	  }
+	  // The field follows each viewport, so no single camera's bounds can
+	  // cull it.
+	  mbUpdateBV = false;
+	  mBoundingVolume.SetSize(cVector3f(1e6f));
+	}
+
+	void cEnvironmentParticles::SetIterationNum(float value) {
+	  mIterations = std::clamp(value, 0.f, float(mLayers.size()));
+	}
+
+	void cEnvironmentParticles::UpdateMotion(float dt) {
+	  for (auto &layer : mLayers) {
+	    auto wind =
+	        cMath::MatrixMul(cMath::MatrixRotate(layer.windRotation,
+	                                             eEulerRotationOrder_XYZ),
+	                         mWind);
+	    layer.offset +=
+	        (wind * layer.windScale + mGravity * layer.gravityScale) * dt;
+	    layer.angles += mRotation * (layer.rotateScale * dt);
+	  }
+	}
+
+	void cEnvironmentParticles::SetSpotLight(cLightSpot *light, float mul) {
+	  // A flashlight may be destroyed or replaced between viewports.
+	  mSpotCookie = light ? light->GetUniqueCookie() : 0;
+	  mSpotMul = mul;
+	}
+
+	void cEnvironmentParticles::PrepareViewport(cFrustum *frustum) {
+	  mlNumOfParticles = 0;
+	  const auto centre =
+	      frustum->GetOrigin() - frustum->GetForward() * mDistance;
+	  const auto lower = centre - cVector3f(mSize * 0.5f);
+	  auto wrap = [&](float x) {
+	    return x - mSize * std::floor(x / mSize);
+	  };
+	  auto ramp = [](float z, float a, float b) {
+	    return b > a ? std::clamp((z - a) / (b - a), 0.f, 1.f)
+	                 : float(z >= b);
+	  };
+	  // Sample along the viewing direction and interpolate light levels at
+	  // each particle, as in deferred_env_particles_vtx. The field bounds
+	  // describe every viewport, so their centre cannot be used for
+	  // lighting.
+	  cVector3f probes[3];
+	  float levels[3];
+	  if (mAffectedByLight) {
+	    for (int i = 0; i < 3; ++i) {
+	      probes[i] = centre - frustum->GetForward() * (mSize * 0.25f * i);
+	      levels[i] = TranslucentLightLevelAt(mpWorld, probes[i]);
+	    }
+	  }
+	  cLightSpot *spot = nullptr;
+	  if (mSpotCookie) {
+	    for (auto *light : *mpWorld->GetLightList()) {
+	      if (light->GetUniqueCookie() == mSpotCookie &&
+	          light->GetLightType() == eLightType_Spot &&
+	          light->IsVisible() && light->GetRadius() > 0) {
+	        spot = static_cast<cLightSpot *>(light);
+	        break;
+	      }
+	    }
+	  }
+	  const float radius = std::sqrt(mvDrawSize.x * mvDrawSize.x +
+	                                 mvDrawSize.y * mvDrawSize.y);
+	  for (int i = 0; i < GetIterationNumInt(); ++i) {
+	    const auto &layer = mLayers[i];
+	    const auto rotation =
+	        cMath::MatrixRotate(layer.angles, eEulerRotationOrder_XYZ);
+	    for (size_t j = 0; j < mSeeds.size(); ++j) {
+	      const auto q =
+	          cMath::MatrixMul(rotation, mSeeds[j]) + layer.offset - lower;
+	      const auto pos =
+	          lower + cVector3f(wrap(q.x), wrap(q.y), wrap(q.z));
+	      const float depth =
+	          -cMath::MatrixMul(frustum->GetViewMatrix(), pos).z;
+	      const float fade = ramp(depth, mFadeInStart, mFadeInEnd) *
+	                         (1 - ramp(depth, mFadeOutStart, mFadeOutEnd));
+	      if (depth <= 0 || fade <= 0)
+	        continue;
+	      bool outside = false;
+	      for (int plane = 0; plane < 4; ++plane) {
+	        if (cMath::PlaneToPointDist(
+	                frustum->GetPlane(eFrustumPlane(plane)), pos) <
+	            -radius) {
+	          outside = true;
+	          break;
+	        }
+	      }
+	      if (outside)
+	        continue;
+	      float alpha = fade * std::min(1.f, mIterations - i);
+	      if (mAffectedByLight) {
+	        float total = 0, weight = 0;
+	        for (int k = 0; k < 3; ++k) {
+	          float w = std::max(0.f, mSize - (pos - probes[k]).Length());
+	          total += w * levels[k];
+	          weight += w;
+	        }
+	        alpha *= total / std::max(1e-6f, weight);
+	      }
+	      cColor tint(1, 1);
+	      if (spot && -cMath::MatrixMul(spot->GetViewMatrix(), pos).z >
+	                      spot->GetNearClipPlane()) {
+	        auto uv =
+	            cMath::MatrixMulDivideW(spot->GetViewProjMatrix(), pos);
+	        float x = 2 * uv.x - 1, y = 2 * uv.y - 1;
+	        float r = (pos - spot->GetWorldPosition()).Length() /
+	                  spot->GetRadius();
+	        if (x * x + y * y < 1 && r < 1) {
+	          float atten = std::pow(1 - r, spot->GetFalloffPow()) *
+	                        std::pow(1 - std::sqrt(x * x + y * y),
+	                                 spot->GetSpotFalloffPow());
+	          auto color =
+	              spot->GetColor() *
+	              (mSpotMul * atten / std::max(0.001f, GetColor().a));
+	          tint.r += color.r;
+	          tint.g += color.g;
+	          tint.b += color.b;
+	          alpha = std::min(1.f, alpha * (1 + atten));
+	        }
+	      }
+	      if (alpha <= 0)
+	        continue;
+	      auto *p = CreateParticle();
+	      p->mvPos = pos;
+	      p->mvOffset = 0;
+	      p->mlSubDivNum = mvSubDivUV.empty() ? 0 : j % mvSubDivUV.size();
+	      tint.a = alpha;
+	      p->mColor = tint;
+	    }
+	  }
+	}
+
 	void iParticleEmitter::SetSubDivUV(const cVector2l &avSubDiv)
 	{
 		//Check so that there is any subdivision and that no sub divison axis is
 		//equal or below zero
-		if( (avSubDiv.x > 1 || avSubDiv.x > 1) && (avSubDiv.x >0 && avSubDiv.y >0))
+		if( (avSubDiv.x > 1 || avSubDiv.y > 1) && (avSubDiv.x >0 && avSubDiv.y >0))
 		{
 			int lSubDivNum = avSubDiv.x * avSubDiv.y;
 
@@ -278,6 +473,7 @@ namespace hpl {
 	{
 		ParticleScratchGeometry geom;
 
+		PrepareViewport(apFrustum);
 		const int lNumParticles = GetParticleNum();
 		if(lNumParticles <= 0) return geom;
 

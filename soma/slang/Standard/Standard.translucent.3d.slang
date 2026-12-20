@@ -186,7 +186,7 @@ float3 standardTranslucentReflection(float3 env,float reflectMul,float opacity,f
                                      FogResult fog,float fogWeight)
 {
     float3 r=env*reflectMul*saturate(opacity)*max(vertexColor,0.0f);
-    return translucentApplyReflectionFog(r,fog.visibility,fog.color,fogWeight)/kSceneRadianceUnit;
+    return translucentApplyReflectionFog(r * fog.absorption,fog.visibility,fog.color,fogWeight)/kSceneRadianceUnit;
 }
 
 [shader("pixel")]
@@ -224,7 +224,7 @@ float4 psMain(V v):SV_TARGET0
     if(!isfinite(footprint))footprint=0.0f;
     const bool litDiffuse=standardTranslucentLitDiffuse(m);
     // Fog tints the prepared source per blend mode (translucentApplyFog).
-    FogResult fog=computeFog(p,gPerFrame.posW);
+    FogResult fog=computeFog(p,gPerFrame.posW, true);
     float opacity=gPushConstants.sceneAlpha;
     // SOMA AngleFadeActive / SoftParticleActive.
     if(translucentHasAngleFade(m))
@@ -255,7 +255,7 @@ float4 psMain(V v):SV_TARGET0
     // that scale (as in the ray-traced translucent pass). Then SOMA's fog tint.
     float4 modulated=applyBlendModulation(gPushConstants.blendMode,source,opacity,ll);
     if(!litDiffuse)modulated=encodeStandardBlendSource(gPushConstants.blendMode,modulated);
-    modulated.rgb=translucentApplyFog(gPushConstants.blendMode,modulated.rgb,fog.visibility,fog.color,m.fogWeight);
+    modulated.rgb=translucentApplyFog(gPushConstants.blendMode,modulated.rgb * fog.absorption,fog.visibility,fog.color,m.fogWeight);
     float4 out=encodeBlendOutputLinear(gPushConstants.blendMode,modulated);
     if(out.a<=0.0f||!isfinite(out.a))discard;
     if(!all(isfinite(out.rgb)))discard;

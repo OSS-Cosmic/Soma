@@ -262,6 +262,7 @@ namespace hpl {
 		// vertex; apColArray: 4 floats/vertex; apUvArray: 3 floats/vertex, NULL
 		// to skip — when given it is always filled). Returns false when
 		// distance-faded out.
+		virtual void PrepareViewport(cFrustum *) {}
 		bool BuildViewportVertices(cFrustum *apFrustum, float afFrameTime,
 								   float *apPosArray, int alPosStrideFloats,
 								   float *apColArray, float *apUvArray);

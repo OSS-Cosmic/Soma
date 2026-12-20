@@ -184,26 +184,13 @@ bool cStandardEnvironmentPass::PrepareFrame(
   frame.afT = time;
   frame.totalFrames = mpGraphics->frameIndex;
 
-  const cColor sky = world->GetSkyBoxColor();
   const bool active = world->IsActive() && world->GetSkyBoxActive();
   Image *cube = world->GetSkyBoxImage();
   const bool validCube = active && cube && cube->IsBindlessCube();
   frame.skyBoxEnabled = active ? 1u : 0u;
   frame.skyBoxTextureIndex =
       validCube ? EnvironmentTextureSlot(cube) : UINT32_MAX;
-  // Display-space tint, as authored: the base game multiplied the cube texel
-  // by it before anything was encoded. The shaders decode the product.
-  frame.skyBoxColor = {sky.r, sky.g, sky.b, sky.a};
-  if (world->GetFogActive()) {
-    const cColor fog = world->GetFogColor();
-    frame.fogEnabled = 1u;
-    frame.worldFogStart = world->GetFogStart();
-    frame.worldFogLength = world->GetFogEnd() - world->GetFogStart();
-    frame.fogFalloffExp = world->GetFogFalloffExp();
-    frame.worldFogColor = {sRGBToLinear(fog.r), sRGBToLinear(fog.g),
-                           sRGBToLinear(fog.b), fog.a};
-    frame.oneMinusFogAlpha = 1.0f - fog.a;
-  }
+  world->FillFogConstants(frame);
   frame.fogAreaCount = 0;
   for (cFogArea *area : visibleFogAreas) {
     if (frame.fogAreaCount >= kFogAreaCapacity)

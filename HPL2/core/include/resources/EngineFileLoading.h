@@ -39,6 +39,7 @@ namespace hpl {
 	class cWorld;
 	class cResources;
 	class cFogArea;
+	class cLightExcludeBox;
 	class cGraphics;
 	class cMesh;
 
@@ -92,6 +93,9 @@ namespace hpl {
 	{
 	public:
 		static cFogArea* LoadFogArea(tinyxml2::XMLElement* apElement, const tString& asNamePrefix, cWorld *apWorld, bool abStatic);
+		// <LightExclude>: an axis-aligned world box (WorldPos centre, Scale size)
+		// and the lights it excludes from shadow and/or GI bounce.
+		static cLightExcludeBox* LoadLightExclude(tinyxml2::XMLElement* apElement, const tString& asNamePrefix, cWorld *apWorld);
 		static cParticleSystem* LoadParticleSystem(tinyxml2::XMLElement* apElement, const tString& asNamePrefix, cWorld *apWorld);
 		static cSoundEntity* LoadSound(tinyxml2::XMLElement* apElement, const tString& asNamePrefix, cWorld *apWorld);
 		static cBillboard* LoadBillboard(	tinyxml2::XMLElement* apElement, const tString& asNamePrefix, cWorld *apWorld, cResources *apResources, bool abStatic,

@@ -104,6 +104,10 @@ enum eEditorEntityType
 	// Misc
 	eEditorEntityType_Compound,
 
+	////////////////////////////////////
+	// Level Editor (appended so existing ids keep their values)
+	eEditorEntityType_LightExclude,
+
 	eEditorEntityType_LastEnum
 };
 

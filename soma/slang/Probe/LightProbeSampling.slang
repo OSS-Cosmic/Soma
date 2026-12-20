@@ -67,7 +67,7 @@ float3 probeDirectLighting(float3 posW, ProbeLightFilter filter)
         // default every light casts, and the authored flag only decides in the
         // legacy opt-out mode. Each contribution uses one visibility ray.
         if ((gPerFrame.allLightsCastShadows != 0u || light.castsShadow()) &&
-            !traceShadowRay(posW, ls.dir, ls.distance))
+            !traceShadowRay(posW, ls.dir, ls.distance, light.getExcludeList()))
             continue;
 
         lighting += ls.Li;

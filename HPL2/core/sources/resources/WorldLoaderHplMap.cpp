@@ -282,7 +282,33 @@ namespace hpl {
 		////////////////////////////////////
 		// Load skybox
 		mpCurrentWorld->SetSkyBoxActive(GetAttributeBool(pXmlMapData, "SkyBoxActive", false) );
-		mpCurrentWorld->SetSkyBoxColor(GetAttributeColor(pXmlMapData, "SkyBoxColor", cColor(1,1)) );
+		cColor skyColor = GetAttributeColor(pXmlMapData, "SkyBoxColor", cColor(1,1));
+		if(auto* global = pXmlMapData->FirstChildElement("GlobalSettings"))
+		{
+			if(auto* particles = global->FirstChildElement("EnvParticles"))
+				mpCurrentWorld->LoadEnvironmentParticles(particles);
+			if(auto* fog = global->FirstChildElement("Fog"))
+			{
+				mpCurrentWorld->SetFogUnderwater(GetAttributeBool(fog, "Underwater", false));
+				mpCurrentWorld->SetFogUseSkybox(GetAttributeBool(fog, "UseSkybox", false));
+				mpCurrentWorld->SetFogApplyAfterFogAreas(GetAttributeBool(fog, "ApplyAfterFogAreas", false));
+				mpCurrentWorld->SetFogBrightness(GetAttributeFloat(fog, "Brightness", 1));
+				mpCurrentWorld->SetSecondaryFogActive(GetAttributeBool(fog, "SecondaryActive", false));
+				mpCurrentWorld->SetSecondaryFogStart(GetAttributeFloat(fog, "SecondaryFadeStart", 0));
+				mpCurrentWorld->SetSecondaryFogEnd(GetAttributeFloat(fog, "SecondaryFadeEnd", 0));
+				mpCurrentWorld->SetSecondaryFogFalloffExp(GetAttributeFloat(fog, "SecondaryFalloffExp", 1));
+				mpCurrentWorld->SetSecondaryFogColor(GetAttributeColor(fog, "SecondaryColor", cColor(0, 0)));
+				mpCurrentWorld->SetSecondaryFogBrightness(GetAttributeFloat(fog, "SecondaryBrightness", 1));
+			}
+			if(auto* sky = global->FirstChildElement("SkyBox"))
+			{
+				const float brightness = GetAttributeFloat(sky, "Brightness", 1.0f);
+				skyColor.r *= brightness;
+				skyColor.g *= brightness;
+				skyColor.b *= brightness;
+			}
+		}
+		mpCurrentWorld->SetSkyBoxColor(skyColor);
 
 		tString sSkyBoxTexture = GetAttributeString(pXmlMapData, "SkyBoxTexture","");
 		if(sSkyBoxTexture!="")
@@ -2392,9 +2418,8 @@ namespace hpl {
 				{
 					for(int x = 0; x < lQuadsX; ++x)
 					{
-						unsigned int i0 = z * lVtxX + x, i1 = i0 + 1, i2 = i0 + lVtxX, i3 = i2 + 1;
-						pVtxBuffer->AddIndex(i0); pVtxBuffer->AddIndex(i2); pVtxBuffer->AddIndex(i1);
-						pVtxBuffer->AddIndex(i1); pVtxBuffer->AddIndex(i2); pVtxBuffer->AddIndex(i3);
+						for(unsigned int index : HpmTerrainQuadIndices(z * lVtxX + x, lVtxX))
+							pVtxBuffer->AddIndex(index);
 					}
 				}
 				pVtxBuffer->Compile(eVertexCompileFlag_CreateTangents);
@@ -2672,6 +2697,12 @@ namespace hpl {
 		else if(sObjectType == "FogArea")
 		{
 			cEngineFileLoading::LoadFogArea(apElement,"", mpCurrentWorld, true);
+		}
+		//////////////////////////
+		//Light exclusion box
+		else if(sObjectType == "LightExclude")
+		{
+			cEngineFileLoading::LoadLightExclude(apElement,"", mpCurrentWorld);
 		}
 		//////////////////////////
 		//Particle System

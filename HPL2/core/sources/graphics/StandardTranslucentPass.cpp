@@ -1,7 +1,7 @@
 #include "graphics/StandardTranslucentPass.h"
 #include "graphics/WorldLightBindings.h"
 #include "graphics/StandardRadianceCascades.h"
-#include "scene/LightSpot.h"
+#include "graphics/TranslucentLightLevel.h"
 
 #include "graphics/GlobalManagedSets.h"
 #include "graphics/Material.h"
@@ -148,45 +148,10 @@ void cStandardTranslucentPass::DestroyData() {
   m_loaded = false;
 }
 
-// Per-object light level for AffectedByLightLevel materials, at the bounding
-// volume centre. One lighting model: the CPU twin of Scene.slang lightLevelAt,
-// which the ray-traced renderer uses -- the same lights the world uploads, the
-// retail-promoted intensity as the falloff distance, display-space peak colour,
-// spots only inside their cone, directional lights at full peak, capped at 1.
 float StandardTranslucentLightLevel(cWorld *world, iRenderable *object) {
   if (!world || !object || !object->GetBoundingVolume())
     return 0.0f;
-  const cVector3f centre = object->GetBoundingVolume()->GetWorldCenter();
-  float level = 0.0f;
-  for (iLight *light : *world->GetLightList()) {
-    if (!light || light->GetLightType() == eLightType_Box ||
-        !light->IsVisible())
-      continue;
-    const cColor color = light->GetDiffuseColor();
-    const float peak = std::max(std::max(color.r, color.g), color.b);
-    if (light->GetLightType() == eLightType_Directional) {
-      if (light->GetIntensity() > 0.0f)
-        level += peak;
-    } else {
-      const float falloff = light->GetIntensity();
-      if (!(falloff > 0.0f))
-        continue;
-      const cVector3f toPoint = centre - light->GetWorldPosition();
-      const float distance = toPoint.Length();
-      if (light->GetLightType() == eLightType_Spot && distance > 1e-4f) {
-        iLightSpot *spot = static_cast<iLightSpot *>(light);
-        const cMatrixf &m = spot->GetWorldMatrix();
-        const cVector3f forward(-m.m[0][2], -m.m[1][2], -m.m[2][2]);
-        if (cMath::Vector3Dot(toPoint / distance, forward) <
-            std::cos(spot->GetFOV() * 0.5f))
-          continue;
-      }
-      level += peak * std::max(1.0f - distance / falloff, 0.0f);
-    }
-    if (level >= 1.0f)
-      return 1.0f;
-  }
-  return std::max(level, 0.0f);
+  return TranslucentLightLevelAt(world, object->GetBoundingVolume()->GetWorldCenter());
 }
 
 bool cStandardTranslucentPass::Draw(

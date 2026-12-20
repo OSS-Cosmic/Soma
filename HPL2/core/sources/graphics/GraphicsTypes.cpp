@@ -106,6 +106,7 @@ namespace hpl {
 		case ePixelFormat_Luminance16:		return 1;
 		case ePixelFormat_LuminanceAlpha16:	return 2;
 		case ePixelFormat_RGB16:			return 3;
+		case ePixelFormat_RGBA16F:
 		case ePixelFormat_RGBA16:			return 4;
 		case ePixelFormat_Alpha32:			return 1;
 		case ePixelFormat_Luminance32:		return 1;
@@ -142,6 +143,7 @@ namespace hpl {
 		case ePixelFormat_Luminance16:		return 2;
 		case ePixelFormat_LuminanceAlpha16:	return 4;
 		case ePixelFormat_RGB16:			return 6;
+		case ePixelFormat_RGBA16F:
 		case ePixelFormat_RGBA16:			return 8;
 		case ePixelFormat_Alpha32:			return 4;
 		case ePixelFormat_Luminance32:		return 4;
@@ -218,6 +220,8 @@ namespace hpl {
     	return RI_FORMAT_RG16_UNORM;
     case ePixelFormat_RGB16:
     	return RI_FORMAT_RGB16_UNORM;
+    case ePixelFormat_RGBA16F:
+      return RI_FORMAT_RGBA16_SFLOAT;
     case ePixelFormat_RGBA16:
     	return RI_FORMAT_RGBA16_UNORM;
     case ePixelFormat_Alpha32:
@@ -250,6 +254,7 @@ namespace hpl {
 			case ePixelFormat_Luminance16:		return true;
 			case ePixelFormat_LuminanceAlpha16:	return true;
 			case ePixelFormat_RGB16:			return true;
+			case ePixelFormat_RGBA16F:
 			case ePixelFormat_RGBA16:			return true;
 			case ePixelFormat_Alpha32:			return true;
 			case ePixelFormat_Luminance32:		return true;

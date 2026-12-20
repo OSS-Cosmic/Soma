@@ -1,0 +1,64 @@
+#pragma once
+
+#include "graphics/Material.h"
+#include "scene/ParticleEmitter.h"
+#include "scene/ParticleSystem.h"
+
+namespace tinyxml2 {
+class XMLElement;
+}
+
+namespace hpl {
+class ReflectContext;
+class cLightSpot;
+
+// A camera-following field is one emitter, with independently moving copies
+// of a deterministic distribution. Viewports share motion but wrap separately.
+class cEnvironmentParticles final : public iParticleEmitter {
+public:
+  static void Reflect(ReflectContext &context);
+  cEnvironmentParticles(const tinyxml2::XMLElement *xml, int count,
+                        int iterations,
+                        SharedResourceHandle<cMaterial> material,
+                        cGraphics *graphics, cResources *resources);
+  void UpdateMotion(float dt) override;
+  void SetColor(const cColor &color) { mSystem.SetColor(color); }
+  cColor GetColor() { return mSystem.GetColor(); }
+  void SetBrightness(float value) { mSystem.SetBrightness(value); }
+  float GetBrightness() { return mSystem.GetBrightness(); }
+  void SetGravityVelocity(const cVector3f &value) { mGravity = value; }
+  cVector3f GetGravityVelocity() { return mGravity; }
+  void SetWindVelocity(const cVector3f &value) { mWind = value; }
+  cVector3f GetWindVelocity() { return mWind; }
+  void SetRotateVelocity(const cVector3f &value) { mRotation = value; }
+  cVector3f GetRotateVelocity() { return mRotation; }
+  void SetBoxDistance(float value) { mDistance = value; }
+  void SetFadeInStart(float value) { mFadeInStart = value; }
+  void SetFadeInEnd(float value) { mFadeInEnd = value; }
+  void SetFadeOutStart(float value) { mFadeOutStart = value; }
+  void SetFadeOutEnd(float value) { mFadeOutEnd = value; }
+  void SetSpotLight(cLightSpot *light, float mul);
+  void SetIterationNum(float value);
+  float GetIterationNum() { return mIterations; }
+  int GetIterationNumInt() { return int(std::ceil(mIterations)); }
+
+private:
+  void PrepareViewport(cFrustum *frustum) override;
+  void SetParticleDefaults(cParticle *) override {}
+  struct Layer {
+    cVector3f offset, angles, windRotation;
+    float gravityScale, windScale, rotateScale;
+  };
+  cParticleSystem mSystem;
+  SharedResourceHandle<cMaterial> mMaterial;
+  tMaterialVec mMaterials;
+  std::vector<Layer> mLayers;
+  std::vector<cVector3f> mSeeds;
+  cVector3f mGravity, mWind, mRotation;
+  bool mAffectedByLight;
+  uint64_t mSpotCookie = 0;
+  float mSpotMul = 0;
+  float mSize, mDistance, mIterations;
+  float mFadeInStart, mFadeInEnd, mFadeOutStart, mFadeOutEnd;
+};
+} // namespace hpl

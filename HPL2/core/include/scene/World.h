@@ -41,6 +41,8 @@
 #include <memory>
 #include <set>
 #include <vector>
+#include <list>
+#include "scene/LightExcludeBox.h"
 
 namespace tinyxml2 {
 class XMLElement;
@@ -77,6 +79,7 @@ class cLightSpot;
 class cImageEntity;
 class cParticleManager;
 class cParticleSystem;
+class cEnvironmentParticles;
 class iScript;
 class cPortalContainer;
 class cMeshEntity;
@@ -160,6 +163,7 @@ typedef std::vector<cStartPosEntity *>::iterator tStartPosEntityListIt;
 
 //-------------------------------------------------------------------
 
+
 class cWorld {
 public:
   static void Reflect(hpl::ReflectContext& context);
@@ -234,6 +238,29 @@ public:
 
   ///// FOG ////////////////////////////////
 
+  void SetFogUnderwater(bool value) { mbFogUnderwater = value; }
+  bool GetFogUnderwater() { return mbFogUnderwater; }
+  void SetFogUseSkybox(bool value) { mbFogUseSkybox = value; }
+  bool GetFogUseSkybox() { return mbFogUseSkybox; }
+  void SetFogApplyAfterFogAreas(bool value) { mbFogApplyAfterFogAreas = value; }
+  bool GetFogApplyAfterFogAreas() { return mbFogApplyAfterFogAreas; }
+  void SetFogBrightness(float value) { mfFogBrightness = value; }
+  float GetFogBrightness() { return mfFogBrightness; }
+  void SetSecondaryFogActive(bool value) { mbSecondaryFogActive = value; }
+  bool GetSecondaryFogActive() { return mbSecondaryFogActive; }
+  void SetSecondaryFogStart(float value) { mfSecondaryFogStart = value; }
+  float GetSecondaryFogStart() { return mfSecondaryFogStart; }
+  void SetSecondaryFogEnd(float value) { mfSecondaryFogEnd = value; }
+  float GetSecondaryFogEnd() { return mfSecondaryFogEnd; }
+  void SetSecondaryFogFalloffExp(float value) { mfSecondaryFogFalloffExp = value; }
+  float GetSecondaryFogFalloffExp() { return mfSecondaryFogFalloffExp; }
+  void SetSecondaryFogColor(const cColor & value) { mSecondaryFogColor = value; }
+  const cColor & GetSecondaryFogColor() { return mSecondaryFogColor; }
+  void SetSecondaryFogBrightness(float value) { mfSecondaryFogBrightness = value; }
+  float GetSecondaryFogBrightness() { return mfSecondaryFogBrightness; }
+  void SetFogSkyboxTexture(const tString &name);
+  Image *GetFogSkyboxTexture() const;
+  void FillFogConstants(SceneConstants &frame) const;
   void SetFogActive(bool abX) { mbFogActive = abX; }
   void SetFogStart(float afX) { mfFogStart = afX; }
   void SetFogEnd(float afX) { mfFogEnd = afX; }
@@ -475,6 +502,12 @@ public:
 
   ///// PARTICLE METHODS ////////////////////
 
+  void LoadEnvironmentParticles(const tinyxml2::XMLElement *xml);
+  cEnvironmentParticles *GetEnvironmentParticles(int index);
+  int GetEnvironmentParticleNum() { return mpEnvironmentParticles ? 1 : 0; }
+  void SetEnvironmentParticlesActive(bool active);
+  bool GetEnvironmentParticlesActive() { return mbEnvironmentParticlesActive; }
+
   cParticleSystem *CreateParticleSystem(const tString &asName,
                                         const tString &asType,
                                         const cVector3f &avSize,
@@ -511,6 +544,20 @@ public:
   cRopeEntity *GetRopeEntity(const tString &asName);
   cRopeEntity *GetRopeEntityFromUniqueID(int alID);
   const tRopeEntityList &GetRopeEntities() const;
+
+  ///// LIGHT EXCLUDE BOX METHODS ////////////////////
+  // Owned by the world; the pointer stays valid until destroyed.
+  cLightExcludeBox *CreateLightExcludeBox(const tString &asName);
+  void DestroyLightExcludeBox(cLightExcludeBox *apBox);
+  const std::list<cLightExcludeBox> &GetLightExcludeBoxes() const {
+    return mlstLightExcludeBoxes;
+  }
+  // Per-world LightExcludeBox[] (kBindingWorldLightExcludeBoxes): every
+  // light's matching boxes, back to back; lights index it by excludeList.
+  RIBuffer *GetLightExcludeBoxBuffer() const {
+    return mpLightExcludeBoxBuffer.Get();
+  }
+  uint32_t GetLightExcludeBoxCount() const { return mLightExcludeBoxCount; }
 
   ///// FOG AREA METHODS ////////////////////
   cFogArea *CreateFogArea(const tString &asName, bool abStatic = false);
@@ -635,6 +682,17 @@ private:
   bool mbSkyBoxActive;
   cColor mSkyBoxColor;
 
+  bool mbFogUnderwater = false;
+  bool mbFogUseSkybox = false;
+  bool mbFogApplyAfterFogAreas = false;
+  float mfFogBrightness = 1.0f;
+  bool mbSecondaryFogActive = false;
+  float mfSecondaryFogStart = 0.0f;
+  float mfSecondaryFogEnd = 0.0f;
+  float mfSecondaryFogFalloffExp = 1.0f;
+  cColor mSecondaryFogColor = cColor(0, 0);
+  float mfSecondaryFogBrightness = 1.0f;
+  SharedResourceHandle<Image> mFogSkybox;
   bool mbFogActive;
   bool mbDepthOfFieldActive = false;
   float mfDepthOfFieldFocusStart = 0.0f;
@@ -756,6 +814,10 @@ private:
   size_t directionalLightReserved = 0;
   uint32_t mDirectionalLightCount = 0;
   RISharedPointer<RIBuffer> mpDirectionalLightBuffer;
+  std::list<cLightExcludeBox> mlstLightExcludeBoxes;
+  size_t lightExcludeBoxReserved = 0;
+  uint32_t mLightExcludeBoxCount = 0;
+  RISharedPointer<RIBuffer> mpLightExcludeBoxBuffer;
   // Last uploaded power + grid reach per GPU slot (LightChange.h), per
   // type, so each light can carry what it looked like the previous frame.
   std::vector<GpuLightPrev> mvPrevPointLight;
@@ -765,6 +827,8 @@ private:
 
   tBillboardList mlstBillboards;
   tBeamList mlstBeams;
+  cEnvironmentParticles *mpEnvironmentParticles = nullptr;
+  bool mbEnvironmentParticlesActive = false;
   tParticleSystemList mlstParticleSystems;
   tGuiSetEntityList mlstGuiSetEntities;
   tRopeEntityList mlstRopeEntities;

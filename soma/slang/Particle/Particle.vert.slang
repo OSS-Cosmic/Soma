@@ -22,6 +22,7 @@
 
 import bindless;
 import GeometryStream;
+import Particle.ParticleFade;
 import SceneTypes;
 import PerFrame.resource;
 
@@ -79,6 +80,7 @@ ParticleVSOut vsMain(uint vertexId : SV_VertexID,
     vsOut.viewPos  = mul(modelView, float4(a_position, 1.0f)).xyz;
     vsOut.uv       = mul(obj.uvMat, float4(a_texcoord, 0.0f, 1.0f)).xy;
     vsOut.color    = a_color;
+    vsOut.color.a *= particleAngleFade(obj, vertexId, a_position, modelView, vsOut.viewPos);
     vsOut.objectId = instanceId;
     vsOut.posH     = mul(modelViewPrj, float4(a_position, 1.0f));
     return vsOut;

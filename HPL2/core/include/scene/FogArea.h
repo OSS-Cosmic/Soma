@@ -44,6 +44,13 @@ namespace hpl {
 
 		//////////////////////////////
 		//Properties
+		bool GetUnderwater() const { return mbUnderwater; }
+		void SetUnderwater(bool value) { mbUnderwater = value; }
+		bool GetUseSkybox() const { return mbUseSkybox; }
+		void SetUseSkybox(bool value) { mbUseSkybox = value; }
+		float GetBrightness() const { return mfBrightness; }
+		void SetBrightness(float value) { mfBrightness = value; }
+
 		const cColor& GetColor(){ return mColor; }
 		void SetColor(const cColor& aCol){ mColor = aCol; }
 		
@@ -79,6 +86,9 @@ namespace hpl {
 		cMatrixf* GetModelMatrix(cFrustum* apFrustum);
 		
 	private:
+		bool mbUnderwater = false;
+		bool mbUseSkybox = false;
+		float mfBrightness = 1.0f;
 		cColor mColor;
 		cVector3f mvSize;
 		float mfStart;

@@ -65,7 +65,7 @@ namespace hpl {
 	// signed-byte encoding could overflow (notably the Transept floor emblem).
 	// 219676932: per static mesh TwoSidedShadow bool after CastShadows.
 	// 219676933: +per-mesh ColorMul/IllumColor.
-	#define MAP_CACHE_FORMAT_VERSION			219676935 // per-mesh decal receiver category
+	#define MAP_CACHE_FORMAT_VERSION			219676936 // upward-facing terrain triangles
 	
 	//----------------------------------------
 	

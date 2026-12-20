@@ -15,7 +15,8 @@
 //   }
 
 #include "HostDefinitions.h"
-import SceneTypes;            // light struct fields + kInvalidTextureIndex sentinel
+import SceneTypes;
+import Underwater;            // light struct fields + kInvalidTextureIndex sentinel
 import bindless;             // gTextures2D, gTexturesCube, gMaterialSampler
 import Random;               // concentricDiskSample (soft-shadow source sampling)
 import RayCone;              // projected-light texture footprint helpers
@@ -58,6 +59,8 @@ public interface ILight
     // Whether this light casts shadows (GetCastShadows). When false the NEE
     // shadow ray is skipped — the light fully lights its targets, no occlusion.
     public bool castsShadow();
+    // LightExclude boxes naming this light (LightExclude.slang); 0 = none.
+    public uint getExcludeList();
 
     // Jittered point on the emitter for soft-shadow rays. `dirToLight` is the unit
     // direction from the shading point to the light (used to orient a perpendicular
@@ -493,6 +496,7 @@ public extension PointLight : ILight
     public float3 getPosition() { return position; }
     public float getRadius()       { return radius; }
     public bool castsShadow()   { return shadowEnabled != 0u; }
+    public uint getExcludeList() { return excludeList; }
     public float3 sampleSourcePoint(float3 shadingPosW, float3 dirToLight, float2 u)
     {
         if (isBox())
@@ -555,7 +559,7 @@ public extension PointLight : ILight
             gobo = sampleBindlessCubeCone(goboTextureIndex, lightLocalDir, lodBase).rgb;
         }
 
-        ls.Li       = color * intensity * gobo * atten;
+        ls.Li       = color * intensity * gobo * atten * underwaterLightTransmission(dist);
         ls.dir      = L;
         ls.distance = dist;
         return true;
@@ -712,6 +716,7 @@ public extension SpotLight : ILight
     public float3 getPosition() { return position; }
     public float getRadius()       { return radius; }
     public bool castsShadow()   { return shadowEnabled != 0u; }
+    public uint getExcludeList() { return excludeList; }
     // The source is the disk at the origin, but the shadow segment ends where
     // it crosses the near clip plane: like retail's shadow map, occluders
     // between the origin and the near plane cast nothing.
@@ -778,7 +783,7 @@ public extension SpotLight : ILight
             cone = smoothstep(cosOuterAngle, 1.0, cosTheta);
         }
 
-        ls.Li       = color * intensity * gobo * cone * atten;
+        ls.Li       = color * intensity * gobo * cone * atten * underwaterLightTransmission(dist);
         ls.dir      = L;
         // Shadow segment: receiver to the near plane along L (depth > nearClip
         // here, the z test above guarantees it).
@@ -843,6 +848,7 @@ public extension RectLight : ILight
     public float3 getPosition() { return position; }
     public float getRadius()       { return radius; }
     public bool castsShadow()   { return shadowEnabled != 0u; }
+    public uint getExcludeList() { return excludeList; }
     // Rect-local frame of a shading point: (x along right, y along up, z along the
     // emission normal). Shared by sample() and sampleSourcePoint() so both see the
     // same barn-door clip.
@@ -1026,6 +1032,7 @@ public extension DirectionalLight : ILight
     public float3 getPosition() { return -direction * kDirectionalLightReach; }
     public float getRadius()    { return radius; }
     public bool castsShadow()   { return shadowEnabled != 0u; }
+    public uint getExcludeList() { return excludeList; }
 
     // Soft shadows aim into the source cone: a disk kDirectionalLightReach away
     // whose radius subtends the angular radius. cosAngularRadius 1 ⇒ hard ray.
@@ -1041,7 +1048,7 @@ public extension DirectionalLight : ILight
     {
         ls.Li = float3(0.0); ls.pdf = 1.0; ls.dir = float3(0,0,1); ls.distance = 0.0;
         if (radius <= 0.0 || intensity <= 0.0) return false;
-        ls.Li       = color * intensity;
+        ls.Li       = color * intensity * underwaterDirectionalTransmission();
         ls.dir      = -direction;
         ls.distance = kDirectionalLightReach;
         return true;

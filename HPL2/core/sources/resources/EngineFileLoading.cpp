@@ -203,6 +203,9 @@ namespace hpl {
 
 		if(pFog)
 		{
+			pFog->SetUnderwater(GetAttributeBool(apElement, "Underwater", false));
+			pFog->SetUseSkybox(GetAttributeBool(apElement, "Skybox", false));
+			pFog->SetBrightness(GetAttributeFloat(apElement, "Brightness", 1.0f));
 			pFog->SetColor(GetAttributeColor(apElement, "Color",cColor(1,1)));
 			pFog->SetStart(GetAttributeFloat(apElement, "Start", 0));
 			pFog->SetEnd(GetAttributeFloat(apElement, "End", 0));
@@ -212,6 +215,24 @@ namespace hpl {
 		}
 
 		kEndWorldEntityLoad(pFog);
+	}
+
+	//-----------------------------------------------------------------------
+
+	cLightExcludeBox* cEngineFileLoading::LoadLightExclude(tinyxml2::XMLElement* apElement, const tString& asNamePrefix, cWorld *apWorld)
+	{
+		tString sName = GetAttributeString(apElement, "Name");
+		cVector3f vPos = GetAttributeVector3f(apElement, "WorldPos", 0);
+		cVector3f vSize = GetAttributeVector3f(apElement, "Scale", 1);
+
+		cLightExcludeBox* pBox = apWorld->CreateLightExcludeBox(asNamePrefix+sName);
+		cMatrixf mtxTransform = cMath::MatrixTranslate(vPos);
+		pBox->SetBox(mtxTransform, vSize);
+		pBox->SetLights(GetAttributeString(apElement, "Lights", ""));
+		pBox->SetExcludeShadow(GetAttributeBool(apElement, "ExcludeShadow", false));
+		pBox->SetExcludeBounce(GetAttributeBool(apElement, "ExcludeBounce", true));
+		pBox->SetActive(GetAttributeBool(apElement, "Active", true));
+		return pBox;
 	}
 
 	//-----------------------------------------------------------------------

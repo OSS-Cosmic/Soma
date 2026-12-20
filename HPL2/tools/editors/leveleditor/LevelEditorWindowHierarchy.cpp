@@ -46,6 +46,7 @@ static const int gvCategoryOrder[] =
 	eEditorEntityType_Primitive,
 	eEditorEntityType_Decal,
 	eEditorEntityType_FogArea,
+	eEditorEntityType_LightExclude,
 	eEditorEntityType_Compound,
 };
 static const int glCategoryOrderNum = (int)(sizeof(gvCategoryOrder)/sizeof(gvCategoryOrder[0]));
@@ -146,6 +147,7 @@ tWString cLevelEditorWindowHierarchy::GetCategoryLabel(int alTypeID)
 	case eEditorEntityType_Primitive:      return _W("Primitives");
 	case eEditorEntityType_Decal:          return _W("Decals");
 	case eEditorEntityType_FogArea:        return _W("Fog Areas");
+	case eEditorEntityType_LightExclude:   return _W("Light Excludes");
 	case eEditorEntityType_Compound:       return _W("Compounds");
 	case eEditorEntityType_Body:           return _W("Bodies");
 	case eEditorEntityType_BodyShape:      return _W("Body Shapes");

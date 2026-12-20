@@ -7,6 +7,7 @@
 
 import bindless;
 import GeometryStream;
+import Particle.ParticleFade;
 import SceneTypes;
 import PerFrame.resource;
 import MaterialRaster;
@@ -87,6 +88,8 @@ StandardParticleVertex vsMain(uint vertexId : SV_VertexID,
     result.viewPos = viewPosition.xyz;
     result.uv = mul(object.uvMat, float4(uv, 0.0f, 1.0f)).xy;
     result.color = color;
+    result.color.a *= particleAngleFade(object, vertexId, position,
+                                        mul(gPerFrame.viewMat, object.modelMat), result.viewPos);
     result.objectId = instanceId;
     result.positionH = mul(gPerFrame.projMat, viewPosition);
     return result;
@@ -164,23 +167,16 @@ float4 psMain(StandardParticleVertex input) : SV_TARGET
 
     float3 worldPosition = mul(gPerFrame.invViewMat,
                                float4(input.viewPos, 1.0f)).xyz;
-    FogResult fog;
-    fog.visibility = 1.0f;
-    fog.color = float3(0.0f);
+    FogResult fog = clearFog();
     if (gPerFrame.fogEnabled != 0u || gPerFrame.fogAreaCount != 0u)
-        fog = computeFog(worldPosition, gPerFrame.posW);
+        fog = computeFog(worldPosition, gPerFrame.posW, true);
 
     // DepthTest=false materials (torch halos, nodepth fog) ignore scene depth
     // entirely, as the legacy renderer did; only depth-tested sprites soften
     // where they meet geometry.
-    // Face normal from derivatives: billboards carry no normal stream, and
-    // only fixed-axis ones (SOMA AngleFadeActive cones) are ever edge-on.
-    float3 faceNormalV = cross(ddx(input.viewPos), ddy(input.viewPos));
     // Fog tints the prepared source per blend mode (translucentApplyFog).
     float opacity = gPushConstants.sceneAlpha *
                     saturate(material.particleOpacityScale);
-    if (translucentHasAngleFade(material))
-        opacity *= translucentAngleFade(faceNormalV, -input.viewPos);
     float softFade = 1.0f;
     if (gPushConstants.depthTest != 0u)
     {
@@ -214,7 +210,7 @@ float4 psMain(StandardParticleVertex input) : SV_TARGET
         discard;
 
     modulated = encodeStandardBlendSource(gPushConstants.blendMode, modulated);
-    modulated.rgb = translucentApplyFog(gPushConstants.blendMode, modulated.rgb,
+    modulated.rgb = translucentApplyFog(gPushConstants.blendMode, modulated.rgb * fog.absorption,
                                         fog.visibility, fog.color, material.fogWeight);
     float4 result = encodeBlendOutputLinear(gPushConstants.blendMode, modulated);
     if (gPushConstants.refractive != 0u)

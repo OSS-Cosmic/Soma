@@ -505,6 +505,7 @@ namespace hpl {
 			ePixelFormat_RGB32,
 			ePixelFormat_RGBA32,
 			ePixelFormat_BC5,	// two-channel BC4x2 ('ATI2'/'BC5U' DDS)
+			ePixelFormat_RGBA16F,
 			ePixelFormat_LastEnum,
 	};
 

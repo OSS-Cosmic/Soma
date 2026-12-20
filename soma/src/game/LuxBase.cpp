@@ -1587,9 +1587,8 @@ void cLuxBase::LoadEntityTypes(const tString& asFile)
 	}
 
 	/////////////////////////
-	// Critters and agents: meshes only for now (no animation / AI yet), except
-	// humanoid NPCs, which run their retail script on a cLuxAgent base
-	// (character body, animation, messages).
+	// Humanoid NPCs and infected robots use the scripted character body
+	// and mover. Keep the mesh fallback for other agents and critters.
 	const char* vGroups[2][2] = { {"CritterTypes","CritterType"}, {"AgentTypes","AgentType"} };
 	for(int g=0; g<2; ++g)
 	{
@@ -1599,7 +1598,7 @@ void cLuxBase::LoadEntityTypes(const tString& asFile)
 		{
 			tString sName = hpl::GetAttributeString(pElem, "Name", "");
 			if(sName.empty()) continue;
-			if(g==1 && sName == "Agent_Humanoid_NPC")
+			if(g==1 && (sName == "Agent_Humanoid_NPC" || sName == "Agent_Infected_Robot"))
 			{
 				pResources->AddEntityLoader(hplNew(cLuxPropLoader_Script, (sName,
 					hpl::GetAttributeString(pElem, "ScriptFile", ""), hpl::GetAttributeString(pElem, "ScriptClass", ""),

@@ -73,8 +73,7 @@ public ParameterBlock<BindlessSet0> gBindless;
 [vk::binding(kBindingTextures2D, 0)]
 public Texture2D gTextures2D[] HPL_REGISTER(t0, space32);
 
-[vk::binding(kBindingTexturesCube, 0)]
-public TextureCube gTexturesCube[] HPL_REGISTER(t0, space33);
+__exported import CubeBindings;
 
 // Animated images: one Texture2DArray per animated Image (N frames = N layers).
 // A texture index with kAnimatedTextureBit set selects this array; the bindless
@@ -86,8 +85,6 @@ public Texture2DArray gTextures2DArray[] HPL_REGISTER(t0, space34);
 [vk::binding(kBindingAnimTex, 0)]
 public StructuredBuffer<AnimTexRec> gAnimTex HPL_REGISTER(t0, space35);
 
-[vk::binding(kBindingMaterialSampler, 0)]
-public SamplerState gMaterialSampler HPL_REGISTER(s0, space41);
 #endif
 
 
@@ -308,6 +305,10 @@ public StructuredBuffer<GpuDecal> gDecals;
 
 [vk::binding(kBindingWorldObjectDecalIndices, kWorldSet)]
 public StructuredBuffer<uint> gObjectDecalIndices;
+
+// LightExclude boxes; lights index them through their excludeList.
+[vk::binding(kBindingWorldLightExcludeBoxes, kWorldSet)]
+public StructuredBuffer<LightExcludeBox> gLightExcludeBoxes;
 
 // -----------------------------------------------------------------------------
 // V-buffer. Written by VBufferPomBary.cs (fed by the raster VBufferRaster.3d

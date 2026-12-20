@@ -78,6 +78,9 @@
 #include "scene/MeshEntity.h"
 #include "scene/Node3D.h"
 #include "scene/ParticleEmitter.h"
+#include "scene/EnvironmentParticles.h"
+#include "resources/XmlHelper.h"
+#include "resources/HpmMapAdapter.h"
 #include "scene/ParticleSystem.h"
 #include "scene/RopeEntity.h"
 #include "scene/Scene.h"
@@ -258,6 +261,12 @@ void cWorld::DestroyAllEntities(tWorldDestroyAllFlag aFlags) {
   STLDeleteAll(mlstLights);
   STLDeleteAll(mlstBillboards);
   STLDeleteAll(mlstBeams);
+  if (mpEnvironmentParticles) {
+    RemoveRenderableFromContainer(mpEnvironmentParticles);
+    hplDelete(mpEnvironmentParticles);
+    mpEnvironmentParticles = nullptr;
+    mbEnvironmentParticlesActive = false;
+  }
   STLDeleteAll(mlstParticleSystems);
   STLDeleteAll(mlstGuiSetEntities);
   STLDeleteAll(mlstRopeEntities);
@@ -667,6 +676,20 @@ static GpuDecal BuildDecal(cDecal *pDecal) {
 
 //-----------------------------------------------------------------------
 
+// Retail SetupFogInstance uses squared, normalized RGB for absorption
+// and squared RGB scaled by brightness for scattering. They are independent.
+static float3 FogAbsorption(const cColor &c) {
+  const float inv = 1.0f / std::max(c.r*c.r + c.g*c.g + c.b*c.b, 1.0e-12f);
+  return {c.r*c.r*inv, c.g*c.g*inv, c.b*c.b*inv};
+}
+
+static float4 FogScattering(const cColor &c, float brightness, bool underwater) {
+  if (underwater)
+    return {c.r*c.r*brightness, c.g*c.g*brightness, c.b*c.b*brightness, c.a};
+  return {sRGBToLinear(c.r)*brightness, sRGBToLinear(c.g)*brightness,
+          sRGBToLinear(c.b)*brightness, c.a};
+}
+
 // Build the GPU struct for one fog area (mirrors the former per-frame fill in
 // HybridRenderer). invModelMat maps world → the fog box's unit cube; colour is
 // sRGB→linear like the box-light path; flags pack the backside-visibility bits.
@@ -680,13 +703,17 @@ static FogAreaParams BuildFogParams(cFogArea *apFogArea) {
   const ml::float4x4 invF4 = cMath::ToFloatTranspose4x4(inv);
   std::memcpy(fa.invModelMat, invF4.a, sizeof(fa.invModelMat));
   const cColor c = apFogArea->GetColor();
-  fa.color = float3{sRGBToLinear(c.r), sRGBToLinear(c.g), sRGBToLinear(c.b)};
+  const auto scatter = FogScattering(c, apFogArea->GetBrightness(), apFogArea->GetUnderwater());
+  fa.color = float3{scatter.x, scatter.y, scatter.z};
+  fa.absorption = FogAbsorption(c);
   fa.colorA = c.a;
   fa.start = apFogArea->GetStart();
   fa.end = apFogArea->GetEnd();
   fa.falloffExp = apFogArea->GetFalloffExp();
   fa.flags = (apFogArea->GetShowBacksideWhenInside() ? 1u : 0u) |
-             (apFogArea->GetShowBacksideWhenOutside() ? 2u : 0u);
+             (apFogArea->GetShowBacksideWhenOutside() ? 2u : 0u) |
+             (apFogArea->GetUnderwater() ? 4u : 0u) |
+             (apFogArea->GetUseSkybox() ? 8u : 0u);
   return fa;
 }
 
@@ -701,6 +728,42 @@ static uint32_t PinnedBindlessSlot(Image *img) {
     return kInvalidTextureIndex;
   Interface<cGraphics>::Get()->graphicsDefer.push(PinResource(img));
   return img->GetBindlessSlot();
+}
+
+void cWorld::SetFogSkyboxTexture(const tString &name) {
+  if (name.empty()) {
+    mFogSkybox = SharedResourceHandle<Image>();
+    return;
+  }
+  mFogSkybox = mpResources->GetTextureManager()->CreateCubeMapImage(name, false);
+}
+
+Image *cWorld::GetFogSkyboxTexture() const {
+  return mFogSkybox.Get() ? mFogSkybox.Get() : mpSkyBoxImage;
+}
+
+// Both backends start with zero-initialized constants. Local volumes can
+// still use the sky texture when global fog is disabled.
+void cWorld::FillFogConstants(SceneConstants &frame) const {
+  Image *cube = GetFogSkyboxTexture();
+  frame.fogCubeIndex = cube && cube->IsBindlessCube() ? PinnedBindlessSlot(cube) : kInvalidTextureIndex;
+  frame.skyBoxColor = {mSkyBoxColor.r, mSkyBoxColor.g, mSkyBoxColor.b, mSkyBoxColor.a};
+  if (!mbFogActive || mfFogEnd <= mfFogStart) return;
+  frame.fogEnabled = 1u;
+  frame.fogFlags = (mbFogUnderwater ? 1u : 0u) | (mbFogUseSkybox ? 2u : 0u) |
+                   (mbFogApplyAfterFogAreas ? 4u : 0u);
+  frame.worldFogStart = mfFogStart;
+  frame.worldFogLength = mfFogEnd - mfFogStart;
+  frame.fogFalloffExp = mfFogFalloffExp;
+  frame.worldFogColor = FogScattering(mFogColor, mfFogBrightness, mbFogUnderwater);
+  frame.fogAbsorption = FogAbsorption(mFogColor);
+  frame.oneMinusFogAlpha = 1.0f - mFogColor.a;
+  if (mbSecondaryFogActive && mfSecondaryFogEnd > mfSecondaryFogStart) {
+    frame.secondaryFogStart = mfSecondaryFogStart;
+    frame.secondaryFogLength = mfSecondaryFogEnd - mfSecondaryFogStart;
+    frame.secondaryFogFalloffExp = mfSecondaryFogFalloffExp;
+    frame.secondaryFogColor = FogScattering(mSecondaryFogColor, mfSecondaryFogBrightness, mbFogUnderwater);
+  }
 }
 
 // Point/spot lights shade with the retail SOMA (HPL3) model
@@ -1086,6 +1149,7 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
   mpGraphics->graphicsDefer.push(mpSpotLightBuffer);
   mpGraphics->graphicsDefer.push(mpAreaLightBuffer);
   mpGraphics->graphicsDefer.push(mpDirectionalLightBuffer);
+  mpGraphics->graphicsDefer.push(mpLightExcludeBoxBuffer);
   mpGraphics->graphicsDefer.push(mpFogAreaBuffer);
   mpGraphics->graphicsDefer.push(mpDecalBuffer);
   mpGraphics->graphicsDefer.push(mpDecalObjectIndexBuffer);
@@ -1109,10 +1173,20 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
   std::vector<SpotLight> spotLight;
   std::vector<RectLight> rectLight;
   std::vector<DirectionalLight> directionalLight;
-  auto scatter = [](auto &vec, uint32_t slot, auto &&built) {
+  // LightExclude boxes, copied per light into one pool: a light's
+  // excludeList = (offset << 8) | count, 0 = none (LightExclude.slang).
+  std::vector<LightExcludeBox> excludeBoxes;
+  auto excludeListFor = [&](iLight *light) -> uint32_t {
+    if (mlstLightExcludeBoxes.empty())
+      return 0u;
+    return AppendLightExcludeBoxes(mlstLightExcludeBoxes, light->GetName(),
+                                   excludeBoxes);
+  };
+  auto scatter = [&](auto &vec, uint32_t slot, auto &&built) {
     if (slot >= vec.size())
       vec.resize(slot + 1); // value-inits holes (radius 0)
     vec[slot] = built;
+    vec[slot].excludeList = 0u;
   };
   {
     ZoneScopedN("cWorld: scatter lights");
@@ -1132,15 +1206,19 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
       switch (light->GetLightType()) {
       case eLightType_Point:
         scatter(pointLight, slot, BuildPointLight(light));
+        pointLight[slot].excludeList = excludeListFor(light);
         break;
       case eLightType_Spot:
         scatter(spotLight, slot, BuildSpotLight(light));
+        spotLight[slot].excludeList = excludeListFor(light);
         break;
       case eLightType_Area:
         scatter(rectLight, slot, BuildRectLight(light));
+        rectLight[slot].excludeList = excludeListFor(light);
         break;
       case eLightType_Directional:
         scatter(directionalLight, slot, BuildDirectionalLight(light));
+        directionalLight[slot].excludeList = excludeListFor(light);
         break;
       default:
         break;
@@ -1225,7 +1303,10 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
     SyncStorageBuffer(rectLight, mpAreaLightBuffer, areaLightReserved);
     SyncStorageBuffer(directionalLight, mpDirectionalLightBuffer,
                       directionalLightReserved);
+    SyncStorageBuffer(excludeBoxes, mpLightExcludeBoxBuffer,
+                      lightExcludeBoxReserved);
   }
+  mLightExcludeBoxCount = (uint32_t)excludeBoxes.size();
 
   mPointLightCount = (uint32_t)pointLight.size();
   mSpotLightCount = (uint32_t)spotLight.size();
@@ -2410,6 +2491,36 @@ const tBeamList &cWorld::GetBeams() const { return mlstBeams; }
 
 //-----------------------------------------------------------------------
 
+void cWorld::LoadEnvironmentParticles(const tinyxml2::XMLElement *xml) {
+  if (mpEnvironmentParticles || !GetAttributeBool(xml, "Active")) return;
+  const int count = GetAttributeInt(xml, "NumParticles");
+  const int iterations = GetAttributeInt(xml, "NumIterations", 1);
+  if (iterations <= 0 || count <= 0 || count > 65536 / iterations ||
+      !(GetAttributeFloat(xml, "BoxSize") > 0)) return;
+  const auto texture = HpmNormalizeResourcePath(GetAttributeString(xml, "Texture"));
+  auto image = mpResources->GetTextureManager()->Create2DImage(texture, true);
+  auto *type = mpGraphics->GetMaterialType("translucent");
+  if (!image || !type) return;
+  auto material = mpResources->GetMaterialManager()->CreateCustomMaterial(
+      "EnvParticles/" + GetName() + "/" + texture, type);
+  material->SetBlendMode(eMaterialBlendMode_Alpha);
+  material->SetImage(eMaterialTexture_Diffuse, image.Release());
+  mpEnvironmentParticles = hplNew(cEnvironmentParticles,
+      (xml, count, iterations, std::move(material), mpGraphics, mpResources));
+  mpEnvironmentParticles->SetWorld(this);
+  AddRenderableToContainer(mpEnvironmentParticles);
+  SetEnvironmentParticlesActive(true);
+}
+
+cEnvironmentParticles *cWorld::GetEnvironmentParticles(int index) {
+  return index == 0 ? mpEnvironmentParticles : nullptr;
+}
+
+void cWorld::SetEnvironmentParticlesActive(bool active) {
+  mbEnvironmentParticlesActive = active && mpEnvironmentParticles;
+  if (mpEnvironmentParticles) mpEnvironmentParticles->SetActive(active);
+}
+
 cParticleSystem *cWorld::CreateParticleSystem(const tString &asName,
                                               const tString &asType,
                                               const cVector3f &avSize,
@@ -2612,6 +2723,18 @@ cRopeEntity *cWorld::GetRopeEntityFromUniqueID(int alID) {
 
 const tRopeEntityList &cWorld::GetRopeEntities() const {
   return mlstRopeEntities;
+}
+
+//-----------------------------------------------------------------------
+
+cLightExcludeBox *cWorld::CreateLightExcludeBox(const tString &asName) {
+  mlstLightExcludeBoxes.emplace_back(asName);
+  return &mlstLightExcludeBoxes.back();
+}
+
+void cWorld::DestroyLightExcludeBox(cLightExcludeBox *apBox) {
+  mlstLightExcludeBoxes.remove_if(
+      [apBox](const cLightExcludeBox &b) { return &b == apBox; });
 }
 
 //-----------------------------------------------------------------------
@@ -3009,6 +3132,7 @@ void cWorld::RemoveRenderableFromContainer(iRenderable *apObject) {
 //-----------------------------------------------------------------------
 
 void cWorld::UpdateParticles(float afTimeStep) {
+  if (mbEnvironmentParticlesActive) mpEnvironmentParticles->UpdateMotion(afTimeStep);
   for (size_t i = 0; i < mlstParticleSystems.size();) {
     auto *pPS = mlstParticleSystems[i];
 

@@ -205,7 +205,6 @@ project "StandardWaterReflectionTests"
         ROOT .. "/HPL2/core/sources/graphics/StandardWaterReflectionClip.cpp",
         ROOT .. "/HPL2/core/sources/graphics/StandardWaterReflectionSort.cpp",
         ROOT .. "/HPL2/core/sources/graphics/StandardWaterMath.cpp",
-        ROOT .. "/HPL2/core/sources/math/Math.cpp",
         ROOT .. "/HPL2/core/sources/math/MathTypes.cpp",
         ROOT .. "/HPL2/core/sources/math/Frustum.cpp",
         ROOT .. "/HPL2/core/sources/math/BoundingVolume.cpp",
@@ -231,7 +230,6 @@ project "ParticleCurveTests"
     files {
         ROOT .. "/tests/graphics/particlecurve/*.cpp",
         ROOT .. "/tests/graphics/waterreflection/reflection_link_stubs.cpp",
-        ROOT .. "/HPL2/core/sources/math/Math.cpp",
         ROOT .. "/HPL2/core/sources/math/MathTypes.cpp",
         ROOT .. "/HPL2/core/sources/math/Frustum.cpp",
         ROOT .. "/HPL2/core/sources/math/BoundingVolume.cpp",
@@ -306,6 +304,25 @@ project "FileSearcherTests"
     add_test_postbuild()
 
 -- HpmMapAdapterTests covers the SOMA split-map adapter; it only needs tinyxml2.
+-- LightExclude areas: wildcard light matching, the world AABB of an area and
+-- the per-light excludeList packing the shaders decode (LightExclude.slang).
+project "LightExcludeTests"
+    kind "ConsoleApp"
+    language "C++"
+    cppdialect "C++17"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files {
+        ROOT .. "/tests/scene/light_exclude/*.cpp",
+        ROOT .. "/HPL2/core/sources/scene/LightExcludeBox.cpp",
+        ROOT .. "/HPL2/core/sources/system/String.cpp",
+        ROOT .. "/HPL2/core/sources/graphics/Color.cpp",
+    }
+    includedirs { ROOT .. "/HPL2/core/include", ROOT .. "/soma/slang" }
+    link_sdl2()
+    add_utest()
+    add_test_postbuild()
+
 project "HpmMapAdapterTests"
     kind "ConsoleApp"
     language "C++"

@@ -2529,25 +2529,6 @@ void iLuxProp::SetupSaveData(iLuxEntity_SaveData *apSaveData)
 
 //-----------------------------------------------------------------------
 
-namespace {
-	// '*' matches any run of characters (retail cString::CheckWildcardStrings).
-	bool MatchLightWildcard(const char *apName, const char *apPattern)
-	{
-		if(*apPattern == 0) return *apName == 0;
-		if(*apPattern == '*')
-		{
-			for(const char *pName = apName; ; ++pName)
-			{
-				if(MatchLightWildcard(pName, apPattern + 1)) return true;
-				if(*pName == 0) return false;
-			}
-		}
-		return *apName == *apPattern && MatchLightWildcard(apName + 1, apPattern + 1);
-	}
-}
-
-//-----------------------------------------------------------------------
-
 // Retail cLuxProp::SetupLampLightConnection (0xa66690): connect every unparented
 // map light whose name matches any entry of the list.
 void iLuxProp::ConnectLights(const tString &asNames, float afAmount, bool abUseOnColor, bool abUseSpec,
@@ -2566,7 +2547,7 @@ void iLuxProp::ConnectLights(const tString &asNames, float afAmount, bool abUseO
 
 		for(const tString &sPattern : vPatterns)
 		{
-			if(MatchLightWildcard(pLight->GetName().c_str(), sPattern.c_str()) == false) continue;
+			if(cString::MatchWildcard(pLight->GetName().c_str(), sPattern.c_str()) == false) continue;
 
 			cLuxLampLightConnection *pConnection =
 				mpMap->AddLampLightConnection(this, pLight, afAmount, abUseOnColor, abUseSpec, (int)aType);

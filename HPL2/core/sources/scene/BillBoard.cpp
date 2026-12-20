@@ -90,16 +90,10 @@ namespace hpl {
 			mpVtxBuffer->AddVertexVec3f(eVertexBufferElement_Normal,cVector3f(0,0,1));
 		}
 
+		// Both particle pipelines disable face culling. Reversed indices
+		// would blend fixed-axis billboards twice.
 		for(int i=0;i<3;i++) mpVtxBuffer->AddIndex(i);
 		for(int i=2;i<5;i++) mpVtxBuffer->AddIndex(i==4?0:i);
-
-		//If the type is fixed, then we need a backside too
-		//To do this, just all all the same indices in reversed order.
-		if(mType == eBillboardType_FixedAxis)
-		{
-			for(int i=2; i>=0; i--) mpVtxBuffer->AddIndex(i);
-			for(int i=4; i>=2; i--) mpVtxBuffer->AddIndex(i==4?0:i);
-		}
 
 		mpVtxBuffer->Compile(eVertexCompileFlag_CreateTangents);
 

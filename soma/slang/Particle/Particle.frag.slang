@@ -75,17 +75,11 @@ float4 psMain(ParticleVSOut psIn) : SV_TARGET
     // falloff, and particles now fade inside fog areas like mesh
     // translucents — restoring legacy parity.)
     float3 surfacePosW = mul(gPerFrame.invViewMat, float4(psIn.viewPos, 1.0f)).xyz;
-    FogResult fog = computeFog(surfacePosW, gPerFrame.posW);
+    FogResult fog = computeFog(surfacePosW, gPerFrame.posW, true);
     // Opacity remains linear coverage, independent of the RGB blend space.
     // Opacity still controls both source coverage and destination transmission.
     // Fog tints the prepared source per blend mode (translucentApplyFog).
     float finalAlpha = gPushConstants.sceneAlpha * saturate(mat.particleOpacityScale);
-    // SOMA AngleFadeActive: face normal from derivatives (billboards carry no
-    // normal stream; camera-facing ones never fade).
-    float3 faceNormalV = cross(ddx(psIn.viewPos), ddy(psIn.viewPos));
-    if (translucentHasAngleFade(mat))
-        finalAlpha *= translucentAngleFade(faceNormalV, -psIn.viewPos);
-
     // Soft particles: fade alpha as this camera-facing fragment approaches the
     // opaque geometry behind it, replacing the hard intersection edge with a
     // smooth gradient. Sample the scene depth (opaque) at this pixel, linearize
@@ -143,7 +137,7 @@ float4 psMain(ParticleVSOut psIn) : SV_TARGET
     // Scene units (radiance sources / kSceneRadianceUnit, multipliers linear),
     // then premultiply straight alpha once for ONE / ONE_MINUS_SRC_ALPHA.
     modulated = encodeStandardBlendSource(gPushConstants.blendMode, modulated);
-    modulated.rgb = translucentApplyFog(gPushConstants.blendMode, modulated.rgb,
+    modulated.rgb = translucentApplyFog(gPushConstants.blendMode, modulated.rgb * fog.absorption,
                                         fog.visibility, fog.color, mat.fogWeight);
     return encodeBlendOutputLinear(gPushConstants.blendMode, modulated);
 }

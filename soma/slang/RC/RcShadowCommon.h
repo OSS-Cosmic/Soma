@@ -106,6 +106,7 @@ struct RcCandidate
     float3 spec;  // power * GGX D at kRcShadowSpecAlpha: specular ranking
     uint index;   // world light index, decorrelates the disk sample
     uint type;    // 0 point, 1 spot, 2 area, 3 directional
+    uint exclude; // the light's excludeList (LightExclude shadow boxes)
     bool valid;
 };
 
@@ -127,6 +128,7 @@ RcCandidate rcEvaluateLight(uint i, RcSurface s)
     {
         PointLight l = gPointLights[i];
         ok = l.sample(s.position,0,ls);
+        c.exclude = l.excludeList;
         // A box emitter's soft visibility uses its bounding sphere.
         c.radius = max(l.isBox() ? l.shapeHalfSpan() : l.sourceRadius, gRc.minEmitterRadius); c.reach = l.radius; c.steadyReach = l.bounceRadius; c.type = 0;
     }
@@ -134,18 +136,21 @@ RcCandidate rcEvaluateLight(uint i, RcSurface s)
     {
         SpotLight l = gSpotLights[i];
         ok = l.sample(s.position,0,ls);
+        c.exclude = l.excludeList;
         c.radius = max(l.sourceRadius,gRc.minEmitterRadius); c.reach = l.radius; c.steadyReach = l.bounceRadius; c.type = 1;
     }
     else if ((i -= gPerFrame.spotLightCount) < gPerFrame.areaLightCount)
     {
         RectLight l = gAreaLights[i];
         ok = l.sample(s.position,0,ls);
+        c.exclude = l.excludeList;
         c.radius = max(0.5f*length(float2(l.width,l.height)),gRc.minEmitterRadius); c.reach = l.radius; c.steadyReach = l.bounceRadius; c.type = 2;
     }
     else
     {
         DirectionalLight l = gDirectionalLights[i - gPerFrame.areaLightCount];
         ok = l.sample(s.position,0,ls);
+        c.exclude = l.excludeList;
         // Sun disk kDirectionalLightReach away subtending the angular radius
         // (ILight sampleSourcePoint): soft shadows, 0 when cosAngularRadius 1.
         float cr = clamp(l.cosAngularRadius, 1.0e-3f, 1.0f);
@@ -171,7 +176,7 @@ float rcCandidateVisibility(RcSurface s, RcCandidate c, uint2 pixel)
     // tracer a directional light is shadowed by nearby on-screen geometry only.
     if (gRc.geometry.z == 0u || gRc.shadowDebug == 1u)
         return rcContact(s, c.ls, c.radius, c.reach, u.x);
-    return rcTriangleVisibility(s, c.ls, c.reach, c.radius, u);
+    return rcTriangleVisibility(s, c.ls, c.reach, c.radius, u, c.exclude);
 }
 
 // Last frame's reservoir at the surface's previous pixel, if the surface was

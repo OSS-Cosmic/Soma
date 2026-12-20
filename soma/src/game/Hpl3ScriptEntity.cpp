@@ -528,10 +528,16 @@ void PropSetOnGuiFunction(iLuxEntity *e, const std::string &asFunc) {
 void PropSetGuiActive(iLuxEntity *e, bool abX, float afFadeTime) {
   if (AsProp(e) && gpGuiHandler) gpGuiHandler->SetPropGuiActive(e, abX, afFadeTime);
 }
-bool PropIsGuiActive(iLuxEntity *e) { return AsProp(e) && gpGuiHandler && gpGuiHandler->IsPropGuiActive(e); }
+bool PropIsGuiActive(iLuxEntity *e) {
+  bool b = AsProp(e) && gpGuiHandler && gpGuiHandler->IsPropGuiActive(e);
+  if (e && e->GetName().find("keypad") != tString::npos) Log("KEYPAD IsGuiActive '%s' prop=%d has=%d ret=%d\n", e->GetName().c_str(), AsProp(e)!=NULL, gpGuiHandler && gpGuiHandler->HasPropGui(e), b); // KEYPAD_DEBUG
+  return b;
+}
 bool PropHasActiveGui(iLuxEntity *e) { return PropIsGuiActive(e); }
 bool PropSetGuiIsFocused(iLuxEntity *e, bool abX, bool abShowMouse) {
-  return AsProp(e) && gpGuiHandler && gpGuiHandler->SetPropGuiFocused(e, abX, abShowMouse);
+  bool b = AsProp(e) && gpGuiHandler && gpGuiHandler->SetPropGuiFocused(e, abX, abShowMouse);
+  if (e && e->GetName().find("keypad") != tString::npos) Log("KEYPAD SetGuiIsFocused '%s' x=%d ret=%d\n", e->GetName().c_str(), abX, b); // KEYPAD_DEBUG
+  return b;
 }
 bool PropIsGuiFocused(iLuxEntity *e) { return AsProp(e) && gpGuiHandler && gpGuiHandler->IsPropGuiFocused(e); }
 void PropSetGuiUpdateWhenOutOfView(iLuxEntity *e, bool abX) {

@@ -257,7 +257,7 @@ namespace hpl {
 				++aStats.mlExposureAreas;
 				return NULL;
 			}
-			else if((asTrack == "Area" && sType == "Area") ||
+			else if((asTrack == "Area" && (sType == "Area" || sType == "LightExclude")) ||
 					(asTrack == "Light" && IsHpmLightType(sType)) ||
 					(asTrack == "Billboard" && sType == "Billboard") ||
 					(asTrack == "ParticleSystem" && sType == "ParticleSystem") ||
@@ -520,6 +520,8 @@ namespace hpl {
 		if(asTrack == "Primitive") return true;
 		if(asTrack == "Sound") return sType == "Sound";
 		if(asTrack == "Light") return IsHpmLightType(sType);
+		// Light exclusion boxes (port addition) share the Area track.
+		if(asTrack == "Area" && sType == "LightExclude") return true;
 		static const char* const vSame[] = {"StaticObject", "Decal", "Entity", "Area", "Billboard", "ParticleSystem", "FogArea"};
 		for(const char* pName : vSame)
 			if(asTrack == pName) return sType == pName;
@@ -878,6 +880,7 @@ namespace hpl {
 			if(asType == "Decal") return "Decal";
 			if(asType == "Entity") return "Entity";
 			if(asType == "Area") return "Area";
+			if(asType == "LightExclude") return "Area";
 			if(IsHpmLightType(asType)) return "Light";
 			if(asType == "Billboard") return "Billboard";
 			if(asType == "ParticleSystem") return "ParticleSystem";

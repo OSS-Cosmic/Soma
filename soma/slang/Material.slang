@@ -11,6 +11,7 @@ import SceneTypes;       // VertexData, TriangleHit
 import bindless;         // gSceneObjects, gRtAccel
 import Scene;            // getVertexData (vertex fetch for the RayQuery traces)
 import PerFrame.resource;
+import LightExclude;     // shadow-ray exclusion boxes
 __exported import MaterialRaster;
 
 // RayQuery helpers. Slang cannot target Metal ray tracing, so the Metal
@@ -31,7 +32,11 @@ __exported import MaterialRaster;
 // the rasteriser culls them: only a visible face occludes, so single-sided
 // interior shells block light from outside. Two-sided casters get a
 // cull-free shadow twin in the TLAS (World.cpp).
-public bool traceShadowRay(float3 origin, float3 dir, float tMax)
+//
+// `exclude` is the light's excludeList: hits inside its kLightExcludeShadow
+// boxes don't occlude. Opaque instances are forced through the candidate loop
+// only when the light has such a box.
+public bool traceShadowRay(float3 origin, float3 dir, float tMax, uint exclude = 0u)
 {
     RayDesc ray;
     ray.Origin    = origin;
@@ -43,12 +48,16 @@ public bool traceShadowRay(float3 origin, float3 dir, float tMax)
            | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES
            | RAY_FLAG_CULL_BACK_FACING_TRIANGLES> q;
     // The TLAS applies the global shadow policy and includes shadow-only hulls.
-    q.TraceRayInline(gRtAccel, 0, kRayMaskShadow, ray);
+    bool excluding = exclude != 0u && lightExcludeAny(exclude, kLightExcludeShadow);
+    q.TraceRayInline(gRtAccel, excluding ? RAY_FLAG_FORCE_NON_OPAQUE : 0u, kRayMaskShadow, ray);
 
     while (q.Proceed())
     {
         if (q.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE)
         {
+            if (excluding && lightExcluded(exclude, origin + dir * q.CandidateTriangleRayT(),
+                                           kLightExcludeShadow))
+                continue;
             TriangleHit hit;
             hit.instanceID     = q.CandidateInstanceID();
             hit.primitiveIndex = q.CandidatePrimitiveIndex();

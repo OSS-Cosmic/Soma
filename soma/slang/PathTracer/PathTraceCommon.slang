@@ -179,7 +179,7 @@ public void pathTraceHandleEmitterHit(inout ScatterPayload scatterPayload, uint 
     float3 hitPos = scatterPayload.origin + scatterPayload.direction * tHit;
     FogResult segFog = computeFogSegment(scatterPayload.origin, hitPos);
     scatterPayload.radiance += scatterPayload.thp * segFog.color / kSceneRadianceUnit;
-    scatterPayload.thp      *= segFog.visibility;
+    scatterPayload.thp      *= segFog.visibility * segFog.absorption;
     if (scatterPayload.currStep == 1u)
         scatterPayload.firstRayLength += tHit;
 
@@ -260,7 +260,7 @@ public void pathTraceHandleHit(TriangleHit triangleHit, inout ScatterPayload sca
     // `albedo *` cancels exactly as it does for any other radiance.
     FogResult segFog = computeFogSegment(scatterPayload.origin, v.posW);
     scatterPayload.radiance += scatterPayload.thp * segFog.color / kSceneRadianceUnit;
-    scatterPayload.thp      *= segFog.visibility;
+    scatterPayload.thp      *= segFog.visibility * segFog.absorption;
     // Summed so a first segment broken up by glass crossings (which keep
     // currStep at 1) reports the full distance to the first shaded vertex.
     if (scatterPayload.currStep == 1u)

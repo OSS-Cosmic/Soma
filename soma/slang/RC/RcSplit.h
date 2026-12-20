@@ -30,6 +30,7 @@ struct RcBounceLight
     float reach;
     float3 light;
     float weight;
+    uint exclude;   // the light's excludeList (shadow boxes)
     bool valid;
 };
 
@@ -46,11 +47,13 @@ void rcBouncePick(inout RcPick pick, inout RcBounceLight chosen, RcBounceLight c
 // whether the dominant light's shadow lands, which showed as blotchy,
 // crawling bounce light.
 void rcBouncePush(inout RcPick pick, inout RcBounceLight chosen, inout RcBounceLight strongest,
-                  LightSample ls, float reach, float3 contribution, bool shadowed)
+                  LightSample ls, float reach, float3 contribution, bool shadowed,
+                  uint exclude)
 {
     if (!shadowed) return;
     RcBounceLight candidate;
     candidate.ls = ls;
+    candidate.exclude = exclude;
     candidate.reach = reach;
     candidate.light = contribution;
     candidate.weight = rcShadowLuminance(contribution.x, contribution.y, contribution.z);
@@ -173,50 +176,58 @@ float3 rcShadeHit(UniformObject obj, RcHit hit, RcSurface s, StandardRasterVerte
         if (index < np)
         {
             PointLight l = rcSteady(gPointLights[index]);
-            if (l.radius > 0 && l.sample(s.position,gRc.baseInterval,ls))
+            if (l.radius > 0 && !lightExcluded(l.excludeList,s.position,kLightExcludeBounce) &&
+                l.sample(s.position,gRc.baseInterval,ls))
             {
                 contribution = rcBounceLight(s,ls);
                 light += contribution;
-                rcBouncePush(pick,chosen,strongest,ls,l.radius,contribution,l.castsShadow() || allCast);
+                rcBouncePush(pick,chosen,strongest,ls,l.radius,contribution,l.castsShadow() || allCast,
+                             l.excludeList);
             }
         }
         else if (index < np+ns)
         {
             SpotLight l = rcSteady(gSpotLights[index-np]);
-            if (l.radius > 0 && l.sample(s.position,gRc.baseInterval,ls))
+            if (l.radius > 0 && !lightExcluded(l.excludeList,s.position,kLightExcludeBounce) &&
+                l.sample(s.position,gRc.baseInterval,ls))
             {
                 contribution = rcBounceLight(s,ls);
                 light += contribution;
-                rcBouncePush(pick,chosen,strongest,ls,l.radius,contribution,l.castsShadow() || allCast);
+                rcBouncePush(pick,chosen,strongest,ls,l.radius,contribution,l.castsShadow() || allCast,
+                             l.excludeList);
             }
         }
         else if (index < total)
         {
             RectLight l = rcSteady(gAreaLights[index-np-ns]);
-            if (l.radius > 0 && l.sample(s.position,gRc.baseInterval,ls))
+            if (l.radius > 0 && !lightExcluded(l.excludeList,s.position,kLightExcludeBounce) &&
+                l.sample(s.position,gRc.baseInterval,ls))
             {
                 contribution = rcBounceLight(s,ls);
                 light += contribution;
-                rcBouncePush(pick,chosen,strongest,ls,l.radius,contribution,l.castsShadow() || allCast);
+                rcBouncePush(pick,chosen,strongest,ls,l.radius,contribution,l.castsShadow() || allCast,
+                             l.excludeList);
             }
         }
         else
         {
             DirectionalLight l = gDirectionalLights[index-total];
-            if (l.radius > 0 && l.sample(s.position,gRc.baseInterval,ls))
+            if (l.radius > 0 && !lightExcluded(l.excludeList,s.position,kLightExcludeBounce) &&
+                l.sample(s.position,gRc.baseInterval,ls))
             {
                 // Own ray, outside the pool: a pooled sun is tested only when
                 // picked, and its unremoved share lit whole interiors.
-                if ((l.castsShadow() || allCast) && rcTriangleVisibility(s, ls, l.radius) == 0)
+                if ((l.castsShadow() || allCast) &&
+                    rcTriangleVisibility(s, ls, l.radius, 0.0f, float2(0.5f), l.excludeList) == 0)
                     continue;
                 light += rcBounceLight(s,ls);
             }
         }
     }
     float3 occluded = float3(0);
-    if (strongest.valid && rcTriangleVisibility(s,strongest.ls,strongest.reach) == 0)
+    if (strongest.valid && rcTriangleVisibility(s,strongest.ls,strongest.reach,0.0f,float2(0.5f),strongest.exclude) == 0)
         occluded += strongest.light;
-    if (chosen.valid && rcTriangleVisibility(s,chosen.ls,chosen.reach) == 0)
+    if (chosen.valid && rcTriangleVisibility(s,chosen.ls,chosen.reach,0.0f,float2(0.5f),chosen.exclude) == 0)
         occluded += chosen.light * (pick.total / chosen.weight);
     light = max(light - occluded, 0.0f);
     if (gRc.secondary != 0u && gRc.geometry.w != 0u)

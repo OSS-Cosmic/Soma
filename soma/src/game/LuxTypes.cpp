@@ -23,6 +23,8 @@
 #include "LuxArea.h"
 #include "LuxProp.h"
 #include "LuxMap.h"
+#include "LuxMapHandler.h"
+#include "impl/SqScript.h"
 
 //////////////////////////////////////////////////////////////////////////
 // TYPE CONVERSIONS
@@ -154,6 +156,40 @@ void iLuxCollideCallbackContainer::DestroyCollideCallbacks()
 
 //-----------------------------------------------------------------------
 
+// SOMA callbacks return whether to keep listening. Legacy void callbacks
+// retain their existing removal policy. A private context allows nested calls.
+static bool RunCollisionCallback(cLuxMap *map, const tString &name,
+                                 tString parent, tString child, int state)
+{
+	if (map != gpBase->mpMapHandler->GetCurrentMap()) return true;
+	auto *script = map->HasScriptClass() ? dynamic_cast<cSqScript*>(map->GetScript()) : nullptr;
+	auto *object = script ? script->GetScriptObject() : nullptr;
+	const tString decl = "bool " + name + "(const tString&in, const tString&in, int)";
+	auto *method = object ? object->GetObjectType()->GetMethodByDecl(decl.c_str()) : nullptr;
+	if (!method)
+	{
+		map->RunScript(name + "(\"" + parent + "\", \"" + child + "\", " + cString::ToString(state) + ")");
+		return true;
+	}
+
+	auto *ctx = object->GetEngine()->CreateContext();
+	if (!ctx) return true;
+	bool keep = true;
+	if (ctx->Prepare(method) >= 0)
+	{
+		ctx->SetObject(object);
+		ctx->SetArgAddress(0, &parent);
+		ctx->SetArgAddress(1, &child);
+		ctx->SetArgDWord(2, state);
+		const int result = ctx->Execute();
+		if (result == asEXECUTION_FINISHED) keep = ctx->GetReturnByte() != 0;
+		else if (result == asEXECUTION_EXCEPTION)
+			Error("Script exception in collision callback '%s': %s\n", name.c_str(), ctx->GetExceptionString());
+	}
+	ctx->Release();
+	return keep;
+}
+
 void iLuxCollideCallbackContainer::CheckCollisionCallback(const tString& asName, cLuxMap *apMap)
 {
 	mbUpdatingCollideCallbacks = true;
@@ -179,12 +215,9 @@ void iLuxCollideCallbackContainer::CheckCollisionCallback(const tString& asName,
             pCallback->mbColliding = bCollide;
 			if(lState == pCallback->mlStates || pCallback->mlStates==0)
 			{
-				tString sCommand = pCallback->msCallbackFunc+"(\"" + asName + "\", \""+ pEntity->GetName()+"\", "+cString::ToString(lState)+")" ;
-				apMap->RunScript(sCommand);
-			
-				///////////////////////
-				// Auto remove
-				if(pCallback->mbDeleteWhenColliding)
+				const bool keep = RunCollisionCallback(apMap, pCallback->msCallbackFunc,
+				                                       asName, pEntity->GetName(), lState);
+				if(!keep || pCallback->mbDeleteWhenColliding)
 				{
 					if (std::find(mlstDeleteCallbacks.begin(), mlstDeleteCallbacks.end(), pCallback) == mlstDeleteCallbacks.end())
 					{

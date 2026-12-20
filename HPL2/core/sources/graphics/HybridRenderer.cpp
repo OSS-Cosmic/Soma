@@ -1005,6 +1005,8 @@ static void appendWorldLightFog(std::vector<RIProgram::DescriptorBinding> &bnd,
       apWorld->GetAreaLightCount(), sizeof(RectLight));
   add("gDirectionalLights", apWorld->GetDirectionalLightBuffer(),
       apWorld->GetDirectionalLightCount(), sizeof(DirectionalLight));
+  add("gLightExcludeBoxes", apWorld->GetLightExcludeBoxBuffer(),
+      apWorld->GetLightExcludeBoxCount(), sizeof(LightExcludeBox));
   add("gFogAreas", apWorld->GetFogAreaBuffer(), apWorld->GetFogAreaCount(),
       sizeof(FogAreaParams));
   // World decals, queried by every pass that shades through
@@ -1291,20 +1293,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     std::memcpy(perFrame.invViewRotationMat, invViewRot.a,
                 sizeof(perFrame.invViewRotationMat));
   }
-  // World fog — copy the per-world settings into the per-frame UBO so
-  // Fog.slang's world-fog block activates. Mirrors cWorld::BuildFogParams
-  // colour handling (sRGB->linear, alpha kept linear). Leaving worldFogLength
-  // at 0 (the default zero-init) disables world fog, matching the shader's
-  // `worldFogLength > 0` guard.
-  if (apWorld->GetFogActive()) {
-    const cColor fc = apWorld->GetFogColor();
-    perFrame.worldFogStart = apWorld->GetFogStart();
-    perFrame.worldFogLength = apWorld->GetFogEnd() - apWorld->GetFogStart();
-    perFrame.fogFalloffExp = apWorld->GetFogFalloffExp();
-    perFrame.worldFogColor = float4{sRGBToLinear(fc.r), sRGBToLinear(fc.g),
-                                    sRGBToLinear(fc.b), fc.a};
-    perFrame.oneMinusFogAlpha = 1.0f - fc.a;
-  }
+  apWorld->FillFogConstants(perFrame);
 
   // Pinhole camera basis from the view-inverse rows (camera world-space
   // right/up/back/origin). The -matrix-layout-column-major slangc flag makes

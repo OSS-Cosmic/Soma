@@ -30,6 +30,7 @@
 #include "graphics/PostEffect_VideoDistortion.h"
 #include "engine/Engine.h"
 #include "scene/Viewport.h"
+#include "graphics/Image.h"
 #include "scene/World.h"
 
 using namespace hpl;
@@ -60,6 +61,7 @@ ScriptTexture *GetScriptTexture(const tString &asName, int alDim) {
 
 ScriptTexture *ResCreateTexture2D(const tString &asName, bool) { return GetScriptTexture(asName, 2); }
 ScriptTexture *ResCreateTexture3D(const tString &asName, bool) { return GetScriptTexture(asName, 3); }
+ScriptTexture *ResCreateTextureCubeMap(const tString &name, bool) { return GetScriptTexture(name, 6); }
 void ResDestroyTexture(ScriptTexture *) {}
 
 const tString &TextureName(ScriptTexture *t) {
@@ -226,6 +228,13 @@ float WorldGetKey(cWorld *w) { auto *s = WTM(w); return s ? s->GetKey() : 0.5f; 
 float WorldGetWhiteCut(cWorld *w) { auto *s = WTM(w); return s ? s->GetWhiteCut() : 3.5f; }
 float WorldGetFadeTime(cWorld *w) { auto *s = WTM(w); return s ? s->GetFadeTime() : 0.0f; }
 void WorldFadeGrading(cWorld *w, const tString &asFile, float t) { if (auto *s = WTM(w)) s->FadeGrading(asFile, t); }
+void WorldSetFogSkybox(cWorld *world, ScriptTexture *texture) {
+  if (world && !IsNullObject(world)) world->SetFogSkyboxTexture(TextureName(texture));
+}
+ScriptTexture *WorldGetFogSkybox(cWorld *world) {
+  auto *image = world && !IsNullObject(world) ? world->GetFogSkyboxTexture() : nullptr;
+  return image ? GetScriptTexture(image->GetName(), 6) : nullptr;
+}
 void WorldSetDefaultGrading(cWorld *w, ScriptTexture *tex) { if (auto *s = WTM(w)) s->SetDefaultGrading(TextureName(tex)); }
 ScriptTexture *WorldGetDefaultGrading(cWorld *w) {
   auto *s = WTM(w);
@@ -243,6 +252,9 @@ void RegisterPostEffectFunctions(asIScriptEngine *) {
 
   RegFunc("iTexture@ cResources_CreateTexture2D(const tString&in asName, bool abUseMipMaps)", &Gen<&ResCreateTexture2D>);
   RegFunc("iTexture@ cResources_CreateTexture3D(const tString&in asName, bool abUseMipMaps)", &Gen<&ResCreateTexture3D>);
+  RegFunc("iTexture@ cResources_CreateTextureCubeMap(const tString&in asName, bool abUseMipMaps)", &Gen<&ResCreateTextureCubeMap>);
+  RegMethod("cWorld", "void SetFogSkyboxTexture(iTexture@ apTexture)", &GenObj<&WorldSetFogSkybox>);
+  RegMethod("cWorld", "iTexture@ GetFogSkyboxTexture()", &GenObj<&WorldGetFogSkybox>);
   RegFunc("void cResources_DestroyTexture(iTexture@ apTexture)", &Gen<&ResDestroyTexture>);
 
   RegFunc("cViewport@ cLux_GetViewport()", &Gen<&LuxGetViewport>);

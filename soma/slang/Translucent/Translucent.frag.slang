@@ -223,7 +223,7 @@ float4 psMain(TranslucentVSOut psIn) : SV_TARGET
     if (litDiffuse)
         diffuseColor.rgb *= translucentDiffuseLighting(psIn, mat, surfacePosW, footprintW)
                           * max(mat.litDiffuseScale, 0.0f);
-    FogResult fog = computeFog(surfacePosW, gPerFrame.posW);
+    FogResult fog = computeFog(surfacePosW, gPerFrame.posW, true);
     // Fog tints the source per blend mode further down (translucentApplyFog).
     float finalAlpha = gPushConstants.sceneAlpha;
     // SOMA AngleFadeActive / SoftParticleActive (view space here).
@@ -351,14 +351,14 @@ float4 psMain(TranslucentVSOut psIn) : SV_TARGET
     // scene units exactly like Standard; lit radiance is already on that scale.
     if (!litDiffuse)
         finalColor = encodeStandardBlendSource(gPushConstants.blendMode, finalColor);
-    finalColor.rgb = translucentApplyFog(gPushConstants.blendMode, finalColor.rgb,
+    finalColor.rgb = translucentApplyFog(gPushConstants.blendMode, finalColor.rgb * fog.absorption,
                                          fog.visibility, fog.color, mat.fogWeight);
     // SOMA: reflection * fReflectMul * alpha * vertex colour, fog-tinted, added
     // to the source (never into a Mul/MulX2 multiplier here).
     if (any(reflectionTerm > 0.0f) && gPushConstants.blendMode != kBlendModeMul &&
         gPushConstants.blendMode != kBlendModeMulX2)
         finalColor.rgb += translucentApplyReflectionFog(
-            reflectionTerm * finalAlpha * max(psIn.color.rgb, 0.0f),
+            reflectionTerm * finalAlpha * max(psIn.color.rgb, 0.0f) * fog.absorption,
             fog.visibility, fog.color, mat.fogWeight) / kSceneRadianceUnit;
     float4 source = encodeBlendOutputLinear(gPushConstants.blendMode, finalColor);
     if ((gPushConstants.options & TRANS_OPT_REFRACTION) != 0u)

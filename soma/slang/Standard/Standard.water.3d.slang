@@ -129,5 +129,5 @@ float4 psMain(V v):SV_TARGET0
         reflected*=transparency;
     }
     FogResult fog=computeFog(v.p,gPerFrame.posW);
-    return float4(waterCompose(scene,surface,reflected,fresnel,fog.visibility,fog.color),1.0f);
+    return float4(waterCompose(scene,surface * fog.absorption,reflected * fog.absorption,fresnel,fog.visibility,fog.color),1.0f);
 }

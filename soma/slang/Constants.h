@@ -111,6 +111,12 @@ SHARED_CONST uint kBindingWorldDirectionalLights      = 4u;  // RWStructuredBuff
 // prepareDiffuseShading) can query the receiver's decals.
 SHARED_CONST uint kBindingWorldDecals                 = 5u;  // StructuredBuffer<GpuDecal>  — baked OOB decals
 SHARED_CONST uint kBindingWorldObjectDecalIndices     = 6u;  // StructuredBuffer<uint>      — flat per-object decal-index pool
+// Light exclusion boxes (LightExclude areas), pooled per light: each light's
+// excludeList packs (offset << 8) | count into this buffer. See LightExclude.h.
+SHARED_CONST uint kBindingWorldLightExcludeBoxes      = 7u;  // StructuredBuffer<LightExcludeBox>
+SHARED_CONST uint kLightExcludeShadow                 = 1u;  // the light's shadow rays ignore geometry in the box
+SHARED_CONST uint kLightExcludeBounce                 = 2u;  // surfaces in the box get none of the light in GI bounce
+SHARED_CONST uint kLightExcludeMaxPerLight            = 255u; // excludeList count is 8 bits
 
 // -----------------------------------------------------------------------------
 // Bindless pool capacities + sentinel.

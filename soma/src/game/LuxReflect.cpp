@@ -18,6 +18,7 @@ using namespace hpl;
 void cLuxCharMover::Reflect(ReflectContext& context) {
   auto binding = context.Class<cLuxCharMover>("cLuxCharMover");
   binding.Cast<iLuxEntityComponent>("iLuxEntityComponent");
+  binding.Method<&cLuxCharMover::PlayAnimation>("int PlayAnimation(const tString&in asName, float afFadeTime=0.3f, bool abLoop=false, bool abPlayTransition=true, const tString&in asCallback=\"\")");
   binding.Method<&cLuxCharMover::GetMoveSpeed>("float GetMoveSpeed()");
 }
 
@@ -53,6 +54,13 @@ void cLuxInputHandler::Reflect(ReflectContext& context) {
 
 void cLuxMap::Reflect(ReflectContext& context) {
   auto binding = context.Class<cLuxMap>("cLuxMap");
+  binding.Adapter<[](cLuxMap *map, int type, const tString &name) -> iLuxEntityComponent* {
+    if (auto *entity = map->GetEntityByName(name)) {
+      for (auto *component : entity->GetComponents())
+        if (component->GetType() == type) return component;
+    }
+    return nullptr;
+  }>("iLuxEntityComponent@ GetEntityComponent(eLuxEntityComponentType aType, const tString&in asName)");
   binding.Method<&cLuxMap::GetWorld>("cWorld@ GetWorld()");
   binding.Method<&cLuxMap::GetPhysicsWorld>("iPhysicsWorld@ GetPhysicsWorld()");
   binding.Method<&cLuxMap::GetName>("const tString& GetName()");

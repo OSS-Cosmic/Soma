@@ -28,6 +28,7 @@
 #include "LuxMap.h"
 #include "LuxMapHandler.h"
 #include "LuxPlayer.h"
+#include "LuxProp_Script.h"
 #include "LuxScriptHandler.h"
 #include "LuxScriptInput.h"
 #include "LuxScriptObject.h"
@@ -108,7 +109,11 @@ void AddDebugMessage1(const std::string &s) { AddDebugMessage(s, false); }
 void AddTodoMessage(const std::string &s, bool abCheck) { AddDebugMessage("TODO: " + s, abCheck); }
 void AddTodoMessage1(const std::string &s) { AddTodoMessage(s, false); }
 bool ScriptDebugOn() { return gpBase && gpBase->mpDebugHandler && gpBase->mpDebugHandler->GetScriptDebugOn(); }
-cLuxMap *GetCurrentMap() { return CurrentMap(); }
+cLuxMap *GetCurrentMap() {
+  // On a direct start, Setup queries the world before SetCurrentMap runs.
+  if (auto *map = CurrentMap()) return map;
+  return gpBase ? gpBase->mpCurrentMapLoading : nullptr;
+}
 // No background map streaming: Map_ChangeMap loads synchronously, so a "preload"
 // is always complete. Returning false stalls retail scripts that poll it (the
 // subway end waits 15s for 00_03_laboratory).
@@ -382,18 +387,46 @@ bool IsPlayerName(const std::string &n) { return cString::ToLowerCase(n) == "pla
 bool PlayerTypeOk(int type) { return type == 6 || type == 7; }
 iLuxEntity *PlayerProxy() { return gpBase && gpBase->mpPlayer ? gpBase->mpPlayer->GetEntityProxy() : nullptr; }
 
+// Scripted agents have prop storage but expose the HPL3 agent type.
+cLuxProp_Script *ScriptAgent(iLuxEntity *entity) {
+  auto *prop = dynamic_cast<cLuxProp_Script *>(entity);
+  return prop && prop->GetAgentCharBody() ? prop : nullptr;
+}
+iLuxEntity *ToAgent(iLuxEntity *entity) { return ScriptAgent(entity); }
+void SetAgentSenses(iLuxEntity *entity, bool active) {
+  if (auto *agent = ScriptAgent(entity)) agent->SetSensesActive(active);
+}
+bool GetAgentSenses(iLuxEntity *entity) {
+  auto *agent = ScriptAgent(entity);
+  return agent && agent->GetSensesActive();
+}
+bool MatchesEntityType(iLuxEntity *entity, int type) {
+  if (!entity) return false;
+  if (type == 7) return true;
+  if ((type == 0 || type == 5) && ScriptAgent(entity)) return type == 5;
+  return entity->GetEntityType() == ToAmnesiaType(type);
+}
+
+iLuxEntity *FilterLookup(iLuxEntity *entity, int type, const std::string &cls) {
+  // Keep the previous unrestricted lookup for types with no native mapping.
+  if (ToAmnesiaType(type) != eLuxEntityType_LastEnum && !MatchesEntityType(entity, type)) return nullptr;
+  return FilterClass(entity, cls);
+}
+
 iLuxEntity *MapGetEntityByName(cLuxMap *m, const std::string &n, int type, const std::string &cls) {
   if (IsPlayerName(n) && PlayerTypeOk(type) && cls.empty()) return PlayerProxy();
-  return IsNullObject(m) ? nullptr : FilterClass(m->GetEntityByName(n, ToAmnesiaType(type)), cls);
+  auto *entity = IsNullObject(m) ? nullptr : m->GetEntityByName(n);
+  return FilterLookup(entity, type, cls);
 }
 iLuxEntity *MapGetEntityByID(cLuxMap *m, tID id, int type, const std::string &cls) {
   if (IsNullObject(m) || !id.IsValid()) return nullptr;
   if (id.mlValue == (uint64_t)cLuxPlayerEntityProxy::kID) return PlayerTypeOk(type) ? PlayerProxy() : nullptr;
-  return FilterClass(m->GetEntityByID((int)id.mlValue, ToAmnesiaType(type)), cls);
+  auto *entity = m->GetEntityByID((int)id.mlValue);
+  return FilterLookup(entity, type, cls);
 }
 tID MapGetEntityIDByName(cLuxMap *m, const std::string &n, int type, const std::string &) {
   if (IsPlayerName(n) && PlayerTypeOk(type)) return tID((uint64_t)cLuxPlayerEntityProxy::kID);
-  iLuxEntity *e = IsNullObject(m) ? nullptr : m->GetEntityByName(n, ToAmnesiaType(type));
+  iLuxEntity *e = MapGetEntityByName(m, n, type, "");
   return e ? tID((uint64_t)e->GetID()) : tID();
 }
 bool MapEntityExists(cLuxMap *m, iLuxEntity *e) { return !IsNullObject(m) && e && m->EntityExists(e); }
@@ -410,8 +443,8 @@ std::vector<iLuxEntity *> MapMatchEntities(cLuxMap *m, const std::string &name, 
   }
   if (IsNullObject(m)) return v;
   for (iLuxEntity *e : m->GetEntityList()) {
-    if (type != 7 && e->GetEntityType() != ToAmnesiaType(type)) continue;
     if (!WildcardMatch(name.c_str(), e->GetName().c_str())) continue;
+    if (!MatchesEntityType(e, type)) continue;
     if (!FilterClass(e, cls)) continue;
     v.push_back(e);
   }
@@ -444,8 +477,8 @@ void MapGetEntityArray(asIScriptGeneric *g) {
     // HPL3 matches names with wildcards ('*'); Amnesia entity names are exact.
     tLuxEntityList &lst = m->GetEntityList();
     for (iLuxEntity *e : lst) {
-      if (type != 7 && e->GetEntityType() != ToAmnesiaType(type)) continue;
       if (!WildcardMatch(name.c_str(), e->GetName().c_str())) continue;
+      if (!MatchesEntityType(e, type)) continue;
       out->InsertLast(&e);
       found = true;
     }
@@ -463,7 +496,7 @@ const tID &EntityGetID(iLuxEntity *e) {
 int EntityGetType(iLuxEntity *e) {
   if (IsNullObject(e)) return 7;
   if (dynamic_cast<cLuxPlayerEntityProxy *>(e)) return 6;
-  return ToHpl3Type(e->GetEntityType());
+  return ScriptAgent(e) ? 5 : ToHpl3Type(e->GetEntityType());
 }
 // The entity's own map: during map load it is not the current map yet.
 cLuxMap *EntityGetMap(iLuxEntity *e) { return !IsNullObject(e) && e->GetMap() ? e->GetMap() : CurrentMap(); }
@@ -828,6 +861,9 @@ void RegisterGameFunctions(asIScriptEngine *engine) {
             &GenObj<&MapGetEntityIDByName>);
   RegMethod("cLuxMap", "bool EntityExists(iLuxEntity @apEntity)", &GenObj<&MapEntityExists>);
   RegMethod("cLuxMap", "float GetTimerTime(const tString&in asName)", &GenObj<&MapGetTimerTime>);
+  RegFunc("cLuxAgent@ cLux_ToAgent(iLuxEntity @apEntity)", &Gen<&ToAgent>);
+  RegMethod("cLuxAgent", "void SetSensesActive(bool abX)", &GenObj<&SetAgentSenses>);
+  RegMethod("cLuxAgent", "bool GetSensesActive()", &GenObj<&GetAgentSenses>);
   RegMethod("cLuxMap", "bool GetEntityArray(const tString&in asName, eLuxEntityType aType, const tString&in asClassName, array<iLuxEntity@> &inout avOutEntities)",
             &MapGetEntityArray);
   RegMethod("cLuxMap", "bool GetEntityArrayID(const tString&in asName, eLuxEntityType aType, const tString&in asClassName, array<tID> &inout avOutEntities)",

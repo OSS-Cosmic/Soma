@@ -154,14 +154,11 @@ dofile "premake/deps/d3d12ma.lua"
 dofile "premake/deps/zlib.lua"
 dofile "premake/deps/ogg.lua"
 dofile "premake/deps/vorbis.lua"
-dofile "premake/deps/jpeg.lua"
-dofile "premake/deps/png.lua"
 dofile "premake/deps/tinyxml2.lua"
 dofile "premake/deps/fmt.lua"
 dofile "premake/deps/freealut.lua"
 dofile "premake/deps/newton.lua"
 dofile "premake/deps/angelscript.lua"
-dofile "premake/deps/devil.lua"
 if os.target() ~= "macosx" then
     dofile "premake/deps/volk.lua"   -- Vulkan loader; macOS builds are Metal-only
 end

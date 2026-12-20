@@ -46,6 +46,8 @@ public:
 	//animation (root motion) moves the character, as with retail's
 	//StaticCollider agents.
 	iCharacterBody* GetAgentCharBody() const { return mpAgentCharBody; }
+	bool GetSensesActive() const { return mbSensesActive; }
+	void SetSensesActive(bool active) { mbSensesActive = active; }
 	bool GetStaticCollider() const { return mbStaticCollider; }
 	void SetStaticCollider(bool abX) { mbStaticCollider = abX; }
 
@@ -69,6 +71,7 @@ protected:
 private:
 	iCharacterBody *mpAgentCharBody = NULL;
 	bool mbStaticCollider = true;
+	bool mbSensesActive = true;
 };
 
 //----------------------------------------------

@@ -129,7 +129,9 @@ bool cLuxEntityScript::CanInteract(int alType, iPhysicsBody *apBody, bool abDefa
 {
 	bool bRet = abDefault;
 	cLuxScriptObject::cArg vArgs[2] = { cLuxScriptObject::cArg::I(alType), cLuxScriptObject::cArg::O(apBody) };
-	if(mObject.CallArgs("bool CanInteract(int, iPhysicsBody@)", vArgs, 2, &bRet)==false) return abDefault;
+	bool bCalled = mObject.CallArgs("bool CanInteract(int, iPhysicsBody@)", vArgs, 2, &bRet); // KEYPAD_DEBUG
+	// if(apBody && apBody->GetName().find("keypad")!=tString::npos) Log("KEYPAD CanInteract body '%s' called=%d ret=%d\n", apBody->GetName().c_str(), bCalled, bRet); // KEYPAD_DEBUG
+	if(bCalled==false) return abDefault;
 	return bRet;
 }
 
@@ -138,7 +140,9 @@ bool cLuxEntityScript::OnInteract(int alType, iPhysicsBody *apBody, const cVecto
 	bool bRet = abDefault;
 	cLuxScriptObject::cArg vArgs[4] = { cLuxScriptObject::cArg::I(alType), cLuxScriptObject::cArg::O(apBody),
 										cLuxScriptObject::cArg::O(&avPos), cLuxScriptObject::cArg::O(&asData) };
-	if(mObject.CallArgs("bool OnInteract(int, iPhysicsBody@, const cVector3f&in, const tString&in)", vArgs, 4, &bRet)==false)
+	bool bCalled = mObject.CallArgs("bool OnInteract(int, iPhysicsBody@, const cVector3f&in, const tString&in)", vArgs, 4, &bRet); // KEYPAD_DEBUG
+	// if(apBody && apBody->GetName().find("keypad")!=tString::npos) Log("KEYPAD OnInteract body '%s' called=%d ret=%d\n", apBody->GetName().c_str(), bCalled, bRet); // KEYPAD_DEBUG
+	if(bCalled==false)
 		return abDefault;
 	return bRet;
 }

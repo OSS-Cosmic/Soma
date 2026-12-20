@@ -43,6 +43,7 @@ using namespace hpl;
 #include "../common/EditorEditModeDecals.h"
 #include "../common/EditorEditModeEntities.h"
 #include "../common/EditorEditModeFogAreas.h"
+#include "../common/EditorEditModeLightExclude.h"
 #include "../common/EditorEditModeLights.h"
 #include "../common/EditorEditModeParticleSystems.h"
 #include "../common/EditorEditModePrimitive.h"
@@ -1081,6 +1082,7 @@ void cLevelEditor::OnInit() {
   AddEditMode(hplNew(cEditorEditModePrimitives, (this, mpEditorWorld)));
   AddEditMode(hplNew(cEditorEditModeDecals, (this, mpEditorWorld)));
   AddEditMode(hplNew(cEditorEditModeFogAreas, (this, mpEditorWorld)));
+  AddEditMode(hplNew(cEditorEditModeLightExclude, (this, mpEditorWorld)));
   AddEditMode(hplNew(cEditorEditModeCombine, (this)));
 
   //////////////////////////////////////////////////

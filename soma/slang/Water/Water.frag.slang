@@ -78,7 +78,7 @@ float4 psMain(WaterVSOut psIn) : SV_TARGET
     // Transmission and reflection share visibility; the ADD pass contributes
     // fog once after the MUL/REPLACE pass attenuates the background.
     FogResult fog = computeFog(psIn.posW, gPerFrame.posW);
-    float fogTransmission = waterFogTransmission(fog.visibility);
+    float3 fogTransmission = fog.absorption * waterFogTransmission(fog.visibility);
 
     // Shared by refraction and reflection; derivatives were captured above.
     float3 eye = normalize(psIn.posW - gPerFrame.posW);

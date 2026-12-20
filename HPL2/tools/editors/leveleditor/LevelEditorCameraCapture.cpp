@@ -30,7 +30,7 @@ using namespace hpl;
 #include "scene/Viewport.h"
 #include "scene/World.h"
 
-#include <IL/il.h>
+#include "impl/ImageCodecs.h"
 #include <vk_mem_alloc.h>
 
 #include <cstring>
@@ -96,46 +96,13 @@ static std::string Base64Encode(const unsigned char* apData, size_t alSize)
 }
 
 // Encode tightly-packed RGBA8 pixels (top-row-first) to an in-memory PNG.
+// stb_image_write keeps row order, so the Vulkan readback goes in as is.
 static bool EncodePngRGBA(const unsigned char* apData, int alWidth, int alHeight, std::string& asOut)
 {
-	// DevIL is initialised by the resource bitmap loader at startup; guard a
-	// redundant init in case capture runs before any texture load.
-	static bool s_bIlInit = false;
-	if(s_bIlInit == false) { ilInit(); s_bIlInit = true; }
-
-	// Our readback rows are top-to-bottom (Vulkan framebuffer origin), but DevIL's
-	// PNG writer emits its in-memory image bottom-up — i.e. it flips vertically on
-	// save (IL_ORIGIN_SET / IL_IMAGE_ORIGIN only affect loading, verified). Hand
-	// it bottom-up rows so the flip lands us back at a correctly-oriented PNG.
-	const size_t rowBytes = (size_t)alWidth * 4;
-	std::vector<unsigned char> flipped((size_t)alHeight * rowBytes);
-	for(int y = 0; y < alHeight; ++y)
-		memcpy(&flipped[(size_t)(alHeight - 1 - y) * rowBytes],
-			   apData + (size_t)y * rowBytes, rowBytes);
-
-	ILuint lImg = 0;
-	ilGenImages(1, &lImg);
-	ilBindImage(lImg);
-
-	if(ilTexImage(alWidth, alHeight, 1, 4, IL_RGBA, IL_UNSIGNED_BYTE, flipped.data()) == 0)
-	{
-		ilDeleteImages(1, &lImg);
+	std::vector<unsigned char> vPng;
+	if(EncodeImage(eImageFileType_Png, apData, alWidth, alHeight, 4, vPng) == false)
 		return false;
-	}
-
-	// First call sizes the buffer, second fills it (DevIL in-memory save).
-	ILuint lSize = ilSaveL(IL_PNG, NULL, 0);
-	if(lSize == 0)
-	{
-		ilDeleteImages(1, &lImg);
-		return false;
-	}
-	asOut.resize(lSize);
-	ILuint lWritten = ilSaveL(IL_PNG, &asOut[0], lSize);
-	ilDeleteImages(1, &lImg);
-	if(lWritten == 0)
-		return false;
-	asOut.resize(lWritten);
+	asOut.assign(vPng.begin(), vPng.end());
 	return true;
 }
 

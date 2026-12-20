@@ -22,8 +22,8 @@
 #include "impl/MeshLoaderFBX.h"
 #include "impl/MeshLoaderCollada.h"
 #include "impl/MeshLoaderGLTF.h"
-#include "impl/BitmapLoaderDevilDDS.h"
-#include "impl/BitmapLoaderDevilMisc.h"
+#include "impl/BitmapLoaderDDS.h"
+#include "impl/BitmapLoaderStb.h"
 
 #include "system/String.h"
 
@@ -59,8 +59,8 @@ namespace hpl {
 
 	void cLowLevelResourcesSDL::AddBitmapLoaders(cBitmapLoaderHandler* apHandler)
 	{
-		apHandler->AddLoader(hplNew( cBitmapLoaderDevilDDS,()));
-		apHandler->AddLoader(hplNew( cBitmapLoaderDevilMisc,()));
+		apHandler->AddLoader(hplNew( cBitmapLoaderDDS,()));
+		apHandler->AddLoader(hplNew( cBitmapLoaderStb,()));
 	}
 
 	//-----------------------------------------------------------------------

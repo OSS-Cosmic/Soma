@@ -110,11 +110,15 @@ void cLuxGuiHandler::CreatePropGui(iLuxEntity* apEntity, const tString& asSubMes
 	gui.mpSet->SetActive(false);
 	// Retail cLuxGuiHandler::CreateGuiSet (0x80b980).
 	if(avScreenSize.x > 0 && avScreenSize.y > 0) gui.mpSet->SetVirtualSize(avScreenSize, -1024, 1024);
-	gui.mpImGui = hplNew(cImGui, (sName, pGui, gui.mpSet, gpBase->mpEngine->GetResources()));
+	// Retail scripts pass ImGui_GetName() to entity functions inside OnGui
+	// (Terminal_SetGuiActive, Entity_SetEffectsActive...): it is the prop's name.
+	gui.mpImGui = hplNew(cImGui, (apEntity->GetName(), pGui, gui.mpSet, gpBase->mpEngine->GetResources()));
 	gui.mpImGui->SetShowMouseAutomatically(false);
 
 	gui.mpScreen = hplNew(cLuxGuiScreen, (asSubMesh, aColorMul, aClearColor, aOfflineColor, avScreenSize));
-	if(gui.mpScreen->Setup(apEntity)==false)
+	bool bScreenOk = gui.mpScreen->Setup(apEntity); // KEYPAD_DEBUG
+	// if(apEntity->GetName().find("keypad")!=tString::npos) Log("KEYPAD CreatePropGui '%s' submesh '%s' screen=%d active=%d\n", apEntity->GetName().c_str(), asSubMesh.c_str(), bScreenOk, apEntity->IsActive()); // KEYPAD_DEBUG
+	if(bScreenOk==false)
 	{
 		hplDelete(gui.mpScreen);
 		gui.mpScreen = NULL;
@@ -279,6 +283,7 @@ void cLuxGuiHandler::RunPropGuis(float afFrameTime)
 			}
 			const tString sFunction = gui.msFunction;
 			cGuiSet* pSet = gui.mpSet;
+			{ static int sl = 0; if(pEntity->GetName().find("keypad")!=tString::npos && (sl++ % 30)==0) Log("KEYPAD RunPropGui focused=%d useinput=%d screen=%d mouse=%s\n", bFocused, gui.mbUseInput, gui.mpScreen!=NULL, gui.mvLastMousePos.ToString().c_str()); } // KEYPAD_DEBUG
 			if(bFocused && gui.mbUseInput) SendPropGuiInput(pEntity, gui);
 			pImGui->Begin(fTimeStep);
 			mpCurrentImGui = pImGui;

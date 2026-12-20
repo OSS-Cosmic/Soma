@@ -783,4 +783,46 @@ UTEST(HpmEditor, NewDirectionalAndBoxEmitterLightsGoToTheLightTrack) {
   EXPECT_STREQ("2 0.1 0.1", strip->Attribute("SourceSize"));
 }
 
+UTEST(HpmEditor, LightExcludeBoxesLiveInTheAreaTrack) {
+  // Saved by the editor: a new <LightExclude> is routed to the Area track.
+  XMLDocument main, area, editor;
+  main.Parse(kMain);
+  area.Parse(R"(<HPLMapTrack_Area ID="A" Version="1.00"><Section Name="a@pc"><Objects>
+  </Objects></Section></HPLMapTrack_Area>)");
+  hpl::cHpmConvertOptions options;
+  options.mbIncludeDetailMeshes = false;
+  options.mbIncludeTerrain = false;
+  std::vector<std::pair<std::string, const XMLDocument *>> in = {{"Area", &area}};
+  hpl::ConvertHpmToHplMap(&main, in, editor, nullptr, &options);
+  XMLElement *entities = editor.FirstChildElement("Level")->FirstChildElement("MapData")
+      ->FirstChildElement("MapContents")->FirstChildElement("Entities");
+  XMLElement *box = editor.NewElement("LightExclude");
+  box->SetAttribute("Name", "shade");
+  box->SetAttribute("Lights", "bedlight_*");
+  box->SetAttribute("ExcludeShadow", "false");
+  box->SetAttribute("ExcludeBounce", "true");
+  entities->InsertEndChild(box);
+
+  std::set<std::string> loaded;
+  std::vector<std::pair<std::string, XMLDocument *>> out = {{"Area", &area}};
+  hpl::cHpmApplyStats stats;
+  ASSERT_TRUE(hpl::ApplyHplMapToHpm(editor.RootElement(), &main, out, loaded, &stats));
+  EXPECT_EQ(1, stats.mlAdded);
+  EXPECT_EQ(0, stats.mlUnroutable);
+  XMLElement *saved = area.RootElement()->LastChildElement("Section")->FirstChildElement("Objects")
+      ->FirstChildElement("LightExclude");
+  ASSERT_TRUE(saved != nullptr);
+  EXPECT_STREQ("bedlight_*", saved->Attribute("Lights"));
+
+  // Loaded again: it comes back as an entity the world loader sees.
+  XMLDocument again;
+  in = {{"Area", &area}};
+  hpl::ConvertHpmToHplMap(&main, in, again, nullptr, &options);
+  XMLElement *loadedBox = again.FirstChildElement("Level")->FirstChildElement("MapData")
+      ->FirstChildElement("MapContents")->FirstChildElement("Entities")->FirstChildElement("LightExclude");
+  ASSERT_TRUE(loadedBox != nullptr);
+  EXPECT_STREQ("true", loadedBox->Attribute("ExcludeBounce"));
+  EXPECT_TRUE(loadedBox->Attribute("GUID") != nullptr);
+}
+
 UTEST_MAIN()

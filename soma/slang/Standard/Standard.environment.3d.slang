@@ -5,7 +5,7 @@ import Utils.Color.ColorHelpers;   // sRGBToLinear / linearToSRGB
 import PerFrame.resource;
 import SceneTypes;
 import Fog;
-import StandardEnvironmentBindings;
+import Standard.StandardEnvironmentBindings;
 
 [vk::binding(0,2)] Texture2D<float4> sceneColorInput;
 [vk::binding(1,2)] Texture2D<float4> positionInput;

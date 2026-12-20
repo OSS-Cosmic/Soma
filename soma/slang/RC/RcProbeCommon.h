@@ -38,30 +38,34 @@ float3 rcProbeLight(uint index, float3 pos)
     LightSample ls;
     bool ok = false, casts = false;
     float reach = 0;
-    uint type, slot;
+    uint type, slot, exclude;
     if (index < np)
     {
         type = 0u; slot = index;
         PointLight l = gPointLights[slot];
         ok = l.radius > 0 && l.sample(pos, 0.0f, ls); casts = l.castsShadow(); reach = l.radius;
+        exclude = l.excludeList;
     }
     else if (index < np + ns)
     {
         type = 1u; slot = index - np;
         SpotLight l = gSpotLights[slot];
         ok = l.radius > 0 && l.sample(pos, 0.0f, ls); casts = l.castsShadow(); reach = l.radius;
+        exclude = l.excludeList;
     }
     else if (index < total)
     {
         type = 2u; slot = index - np - ns;
         RectLight l = gAreaLights[slot];
         ok = l.radius > 0 && l.sample(pos, 0.0f, ls); casts = l.castsShadow(); reach = l.radius;
+        exclude = l.excludeList;
     }
     else
     {
         type = 3u; slot = index - total;
         DirectionalLight l = gDirectionalLights[slot];
         ok = l.radius > 0 && l.sample(pos, 0.0f, ls); casts = l.castsShadow(); reach = 0;
+        exclude = l.excludeList;
     }
     if (!ok || rcLightExcluded(type, slot)) return float3(0);
     float3 li = select(isfinite(ls.Li), max(ls.Li, 0.0f), float3(0));
@@ -72,7 +76,7 @@ float3 rcProbeLight(uint index, float3 pos)
         s.position = pos;
         s.normal = ls.dir;
         s.valid = true;
-        if (rcTriangleVisibility(s, ls, reach) == 0) return float3(0);
+        if (rcTriangleVisibility(s, ls, reach, 0.0f, float2(0.5f), exclude) == 0) return float3(0);
     }
     return li;
 }

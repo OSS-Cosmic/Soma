@@ -357,6 +357,7 @@ public:
 	int PlayAnimation(const tString& asName, float afFadeTime, bool abLoop, bool abPlayTransition, const tString& asCallback);
 	/** The animation started last by PlayAnimation (or its transition), -1 if none (retail iLuxEntity +0x3f8). */
 	int GetCurrentAnimIndex() const { return mlLastAnimIndex; }
+	bool HasPendingAnimation() const { return mlTransitionAnimIndex >= 0 || mlCurrentNonLoopAnimIndex >= 0; }
 	/** Forgets the current animation, as retail iLuxEntity::StopAllAnimations does. */
 	void ClearCurrentAnim()
 	{

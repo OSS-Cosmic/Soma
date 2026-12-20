@@ -167,6 +167,12 @@ namespace hpl {
 		*/
 		static tString ReplaceStringTo(const tString& aString, const tString& asOldString,const tString& asNewString);
 
+		/**
+		 * Wildcard match: '*' matches any run of characters (including none),
+		 * '?' any one character; everything else matches itself exactly.
+		 */
+		static bool MatchWildcard(const char* asName, const char* asPattern);
+
 		static tString ToString(const char* asString,tString asDefault);
 		static int ToInt(const char* asString,int alDefault);
 		static bool ToBool(const char* asString, bool abDefault);

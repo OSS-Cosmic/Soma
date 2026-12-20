@@ -119,6 +119,8 @@ RI_Format from_hpl_format(ePixelFormat format) {
     return RI_FORMAT_R16_UNORM;
   case ePixelFormat_LuminanceAlpha16:
     return RI_FORMAT_RG16_UNORM;
+  case ePixelFormat_RGBA16F:
+    return RI_FORMAT_RGBA16_SFLOAT;
   case ePixelFormat_RGBA16:
     return RI_FORMAT_RGBA16_UNORM;
   case ePixelFormat_RGB16:
@@ -192,6 +194,8 @@ RI_Format to_image_supported_format(ePixelFormat format) {
     return RI_FORMAT_R16_UNORM;
   case ePixelFormat_LuminanceAlpha16:
     return RI_FORMAT_RG16_UNORM;
+  case ePixelFormat_RGBA16F:
+    return RI_FORMAT_RGBA16_SFLOAT;
   case ePixelFormat_RGBA16:
   case ePixelFormat_RGB16:
     return RI_FORMAT_RGBA16_UNORM;
@@ -363,6 +367,14 @@ bool cTexture::LoadBitmap(
                           enum RIResourceState_e postState, uint32_t postStages,
                             cBitmap &bitmap,
                             const BitmapLoadOptions &options) {
+  if (options.use_cubemap &&
+      (bitmap.GetWidth() <= 0 || bitmap.GetWidth() != bitmap.GetHeight() ||
+       bitmap.GetNumOfImages() <= 0 || bitmap.GetNumOfImages() % 6 != 0 ||
+       (!options.use_array && bitmap.GetNumOfImages() != 6))) {
+    Warning("Invalid cubemap dimensions or face count for '%s'\n",
+            cString::To8Char(bitmap.GetFileName()).c_str());
+    return false;
+  }
   cGraphics* pGraphics = Interface<cGraphics>::Get();
   width = static_cast<uint16_t>(bitmap.GetWidth());
   height = static_cast<uint16_t>(bitmap.GetHeight());
@@ -378,17 +390,7 @@ bool cTexture::LoadBitmap(
   }
   const uint32_t sourceMipLevels =
       options.use_mipmaps ? bitmap.GetNumOfMipMaps() : 1;
-  uint32_t arrayLayers = options.use_array ? bitmap.GetNumOfImages() : 1;
-  if (options.use_cubemap) {
-    if (options.use_array) {
-      assert(bitmap.GetNumOfImages() % 6 == 0 &&
-             "Cube map array must have a multiple of 6 images");
-      arrayLayers = bitmap.GetNumOfImages();
-    } else {
-      assert(bitmap.GetNumOfImages() == 6 && "Cube map must have 6 images");
-      arrayLayers = 6;
-    }
-  }
+  const uint32_t arrayLayers = (options.use_array || options.use_cubemap) ? bitmap.GetNumOfImages() : 1;
   // Generate missing levels with a GPU blit for ordinary textures, or with the
   // seam-aware CPU generator for eligible cubes. For sRGB textures, both paths
   // decode to linear, filter, and re-encode, so mips are not darkened; per-layer
@@ -484,7 +486,7 @@ bool cTexture::LoadBitmap(
             cubeMipFallbackReason);
   }
 
-  // DevIL leaves BC data in the bitmap as raw blocks. A block-compressed image
+  // The DDS loader leaves BC data in the bitmap as raw blocks. A block-compressed image
   // cannot be the destination of vkCmdBlitImage, so decode the one source
   // level before the image is created. Authored BC mip chains never enter this
   // path and remain compressed. Cubes are excluded: they take the CPU

@@ -1,35 +1,86 @@
-/// Screen-space fog helper shared by the main composite pass and the
-/// translucent / particle / water fragment shaders. Replaces the legacy per-object fog-area
-/// visibility (RendererDeferred.cpp:365-478) with a per-pixel iteration
-/// that walks the gFogAreas SSBO and accumulates both a visibility scalar
-/// and an additive fog colour.
-///
-/// Returned visibility is multiplicative: 1 = no fog, 0 = fully fogged.
-/// Opaque consumers do `finalColor = visibility * sceneColor + fogColor`.
-/// Translucent consumers multiply visibility into their per-pixel alpha so
-/// translucent surfaces fade behind fog without painting fog colour.
-///
-/// World fog (gPerFrame.worldFogStart / worldFogLength / fogFalloffExp /
-/// worldFogColor) is folded into the same accumulator so both kinds of fog
-/// composite consistently.
-
+// Camera fog and ray segments use the same ordered layers. Visibility is
+// scalar for blend coverage. The RGB multiplier accounts for selective
+// absorption, which happens before the scattering pass in SOMA.
 #include "Constants.h"
 import SceneTypes;
 import FogBindings;
 import PerFrame.resource;
+import Standard.StandardEnvironmentBindings;
 import Utils.Color.ColorHelpers;
+import Underwater;
 
 struct FogResult {
-    float  visibility;  // 1 = no fog, 0 = fully fogged
-    float3 color;       // accumulated fog colour, premultiplied by its contribution weight
+    float visibility;
+    float3 absorption;
+    float3 color; // premultiplied in authored linear units
 };
 
-// Accumulates every fog area crossed by the segment originW + rayDir * [0, segLen]
-// into `visibility` / `color` (over-composite). `viewDepthScale` converts the
-// segment's world distance onto the view-Z metric the authored Start/End use.
-// Shared by computeFog (eye -> surface) and computeFogSegment (any path segment).
+FogResult clearFog()
+{
+    FogResult r;
+    r.visibility = 1.0f;
+    r.absorption = float3(1.0f);
+    r.color = float3(0.0f);
+    return r;
+}
+
+void compositeFog(inout FogResult r, float3 absorption, float3 scatter, float coverage)
+{
+    coverage = saturate(coverage);
+    r.color = lerp(r.color * absorption, scatter, coverage);
+    r.absorption *= absorption;
+    r.visibility *= 1.0f - coverage;
+}
+
+float3 fogSky(float3 rayDir)
+{
+    float3 texel = sampleEnvironmentCube(gPerFrame.fogCubeIndex, rayDir, 0.0f).rgb;
+    return sRGBToLinear(max(texel * gPerFrame.skyBoxColor.rgb, 0.0f));
+}
+
+void accumulateWorldFog(inout FogResult r, float3 rayDir, float nearDist, float farDist,
+                        bool transparent)
+{
+    if (gPerFrame.worldFogLength <= 0.0f || farDist <= nearDist) return;
+    bool water = (gPerFrame.fogFlags & 1u) != 0u;
+    bool smoothNear = water && !transparent;
+    float x0 = fogRamp(nearDist, gPerFrame.worldFogStart, gPerFrame.worldFogLength,
+                       gPerFrame.fogFalloffExp, smoothNear);
+    float x = fogRamp(farDist, gPerFrame.worldFogStart, gPerFrame.worldFogLength,
+                      gPerFrame.fogFalloffExp, smoothNear);
+    float4 fog = gPerFrame.worldFogColor;
+    float3 absorption = float3(1.0f);
+    if (water) {
+        // The transparent shader uses normalize(sqrt(linearTint))^2.64,
+        // equivalent to the normalized squared tint raised to 1.32.
+        absorption = waterAbsorption(gPerFrame.fogAbsorption, (x - x0) * (transparent ? 1.1f : 1.0f));
+    }
+
+    float4 secondary = gPerFrame.secondaryFogColor;
+    if ((gPerFrame.fogFlags & 2u) != 0u && gPerFrame.fogCubeIndex != kInvalidTextureIndex) {
+        float3 sky = fogSky(rayDir);
+        fog = lerp(fog, float4(sky, gPerFrame.skyBoxColor.a), x);
+        secondary.rgb = lerp(secondary.rgb, sky, x);
+    }
+
+    // For a secondary ray take only the fraction left after the near end.
+    float coverage = saturate((x - x0) * fog.a / max(1.0f - x0 * fog.a, 1.0e-6f));
+    if (gPerFrame.secondaryFogLength > 0.0f) {
+        float y0 = fogRamp(nearDist, gPerFrame.secondaryFogStart, gPerFrame.secondaryFogLength,
+                           gPerFrame.secondaryFogFalloffExp, smoothNear);
+        float y = fogRamp(farDist, gPerFrame.secondaryFogStart, gPerFrame.secondaryFogLength,
+                          gPerFrame.secondaryFogFalloffExp, smoothNear);
+        float other = saturate((y - y0) * secondary.a / max(1.0f - y0 * secondary.a, 1.0e-6f));
+        // deferred_fog_frag blends the two RGBA values before the alpha pass.
+        float4 combined = lerp(float4(secondary.rgb, other), float4(fog.rgb, coverage), coverage);
+        fog.rgb = combined.rgb;
+        coverage = combined.a;
+    }
+    compositeFog(r, absorption, fog.rgb, coverage);
+}
+
 void accumulateFogAreas(float3 originW, float3 rayDir, float segLen, float viewDepthScale,
-                        inout float visibility, inout float3 color)
+                        bool transparent, inout FogResult r)
 {
     uint count = gPerFrame.fogAreaCount;
     for (uint i = 0u; i < count; ++i) {
@@ -77,117 +128,56 @@ void accumulateFogAreas(float3 originW, float3 rayDir, float segLen, float viewD
                           : (segLen - tEntry);
         }
 
-        fogDist *= viewDepthScale;
-        if (fogDist <= 0.0f || fogDist < fa.start) continue;
 
-        float alpha;
-        if (fogDist > fa.end) {
-            alpha = 1.0f;
-        } else {
-            alpha = saturate((fogDist - fa.start) / max(fa.end - fa.start, 1.0e-6f));
-            if (fa.falloffExp != 1.0f) alpha = pow(alpha, fa.falloffExp);
-        }
-
-        float contribution = saturate(alpha * fa.colorA);
-        visibility *= (1.0f - contribution);
-        // Over-composite fog layers, just as the original alpha-blended
-        // passes did. Unattenuated addition made overlapping volumes brighter
-        // than either fog color and let bright fog leak through dark fog.
-        color = color * (1.0f - contribution) + contribution * fa.color;
+        bool water = (fa.flags & 4u) != 0u;
+        if (!water) fogDist *= viewDepthScale;
+        if (fogDist <= fa.start) continue;
+        float amount = fogRamp(fogDist, fa.start, fa.end - fa.start, fa.falloffExp,
+                               water && !transparent);
+        float3 absorption = water ? waterAbsorption(fa.absorption, amount) : float3(1.0f);
+        float3 scatter = fa.color;
+        if ((fa.flags & 8u) != 0u && gPerFrame.fogCubeIndex != kInvalidTextureIndex)
+            scatter = lerp(scatter, fogSky(rayDir), amount);
+        compositeFog(r, absorption, scatter, amount * fa.colorA);
     }
 }
 
-FogResult computeFog(float3 surfacePosW, float3 cameraPosW)
+FogResult fogOnRay(float3 origin, float3 ray, bool secondaryRay, bool transparent)
 {
-    FogResult r;
-    r.visibility = 1.0f;
-    r.color      = float3(0.0f);
-
-    // Category (b): `ray` is formed from the caller's world-space surface and
-    // camera positions. In the opaque composite the surface comes from the
-    // V-buffer, so this is not a pixel-derived camera ray; rayDir is jitter-
-    // independent by construction and must not receive a screen-space term.
-    float3 ray = surfacePosW - cameraPosW;
-    float cameraDist = length(ray);
-    if (cameraDist <= 0.0f) return r;
-    float3 rayDir = ray / cameraDist;
-    // Fog Start/End were authored against view-space Z in the original deferred
-    // fog pass: deferred_fog_fullscreen.frag.fsl:15 reads -position.z straight out
-    // of a view-space G-buffer, and the fog-area box pass does the same. Radial
-    // distance overstates density off-axis — at the 70 deg vertical FOV default
-    // (Camera.cpp:42) it exceeds view Z by 1.60x at the horizontal frame edge and
-    // 1.74x at the corners, so fog arrived far too early away from screen centre.
-    // Projecting the unit ray onto the view axis recovers the reference's metric.
-    float viewDepthScale = abs(mul(gPerFrame.viewMat, float4(rayDir, 0.0f)).z);
-    float viewDist       = cameraDist * viewDepthScale;
-
-    // World fog — view-space depth through the worldFogStart / worldFogLength
-    // band, raised to fogFalloffExp. Mirrors deferred_fog_fullscreen.frag.fsl:15-18
-    // and the translucency.frag.fsl world-fog block, both of which ramp on -viewZ.
-    if (gPerFrame.worldFogLength > 0.0f) {
-        float fogAmount = pow(
-            saturate((viewDist - gPerFrame.worldFogStart) / gPerFrame.worldFogLength),
-            gPerFrame.fogFalloffExp);
-        // gPerFrame.oneMinusFogAlpha = (1 - worldFogColor.a) — recover .a
-        float worldFogAlpha = 1.0f - gPerFrame.oneMinusFogAlpha;
-        float contribution  = fogAmount * worldFogAlpha;
-        r.visibility *= (1.0f - contribution);
-        r.color      += contribution * gPerFrame.worldFogColor.rgb;
-    }
-
-    // Per-fog-area iteration. The work per pixel is bounded by
-    // gPerFrame.fogAreaCount, which is typically a handful (capped at
-    // kFogAreaCapacity host-side).
-    accumulateFogAreas(cameraPosW, rayDir, cameraDist, viewDepthScale, r.visibility, r.color);
-
-    // Premultiplied authored linear fog color. Consumers that add it directly
-    // to scene radiance must divide by kSceneRadianceUnit.
-    return r;
-}
-
-// Fog along an arbitrary path segment a -> b, for the path tracer's secondary
-// rays. Light travelling b -> a is `L * visibility + color`; a caller walking a
-// path from the camera does `radiance += thp * color / kSceneRadianceUnit;
-// thp *= visibility;` before shading the hit at b.
-//
-// World fog is camera-distance based, not a medium, so a segment takes the
-// fraction of the remaining visibility the fog band removes between the two
-// endpoints' view depths (identical to computeFog when a is the camera).
-FogResult computeFogSegment(float3 a, float3 b)
-{
-    FogResult r;
-    r.visibility = 1.0f;
-    r.color      = float3(0.0f);
-    if (gPerFrame.fogEnabled == 0u && gPerFrame.fogAreaCount == 0u) return r;
-
-    float3 ray = b - a;
+    FogResult r = clearFog();
+    if (gPerFrame.worldFogLength <= 0.0f && gPerFrame.fogAreaCount == 0u) return r;
     float segLen = length(ray);
     if (segLen <= 0.0f) return r;
     float3 rayDir = ray / segLen;
-
-    if (gPerFrame.worldFogLength > 0.0f) {
-        float worldFogAlpha = 1.0f - gPerFrame.oneMinusFogAlpha;
-        float zA = abs(mul(gPerFrame.viewMat, float4(a, 1.0f)).z);
-        float zB = abs(mul(gPerFrame.viewMat, float4(b, 1.0f)).z);
-        float cA = pow(saturate((zA - gPerFrame.worldFogStart) / gPerFrame.worldFogLength),
-                       gPerFrame.fogFalloffExp) * worldFogAlpha;
-        float cB = pow(saturate((zB - gPerFrame.worldFogStart) / gPerFrame.worldFogLength),
-                       gPerFrame.fogFalloffExp) * worldFogAlpha;
-        // Fraction of the light still unfogged at a that is fogged by b.
-        float seg = saturate((cB - cA) / max(1.0f - cA, 1.0e-6f));
-        r.visibility *= (1.0f - seg);
-        r.color      += seg * gPerFrame.worldFogColor.rgb;
+    float viewScale = abs(mul(gPerFrame.viewMat, float4(rayDir, 0.0f)).z);
+    bool water = (gPerFrame.fogFlags & 1u) != 0u;
+    float nearDist = 0.0f;
+    float farDist = water ? segLen : segLen * viewScale;
+    if (secondaryRay) {
+        nearDist = water ? length(origin - gPerFrame.posW)
+                         : abs(mul(gPerFrame.viewMat, float4(origin, 1.0f)).z);
+        farDist = water ? length(origin + ray - gPerFrame.posW)
+                        : abs(mul(gPerFrame.viewMat, float4(origin + ray, 1.0f)).z);
     }
-
-    float viewDepthScale = abs(mul(gPerFrame.viewMat, float4(rayDir, 0.0f)).z);
-    accumulateFogAreas(a, rayDir, segLen, viewDepthScale, r.visibility, r.color);
+    bool afterAreas = (gPerFrame.fogFlags & 4u) != 0u;
+    if (!afterAreas) accumulateWorldFog(r, rayDir, nearDist, farDist, transparent);
+    accumulateFogAreas(origin, rayDir, segLen, viewScale, transparent, r);
+    if (afterAreas) accumulateWorldFog(r, rayDir, nearDist, farDist, transparent);
     return r;
 }
 
-// Blend fog linearly in HDR scene units, as HPL3's deferred_fog_frag does
-// (fog colour joins its x8 light buffer before the tone map).
+FogResult computeFog(float3 surfacePosW, float3 cameraPosW, bool transparent = false)
+{
+    return fogOnRay(cameraPosW, surfacePosW - cameraPosW, false, transparent);
+}
+
+FogResult computeFogSegment(float3 a, float3 b)
+{
+    return fogOnRay(a, b - a, true, false);
+}
+
 float3 applyFog(float3 sceneColor, float3 surfacePosW, float3 cameraPosW)
 {
     FogResult fog = computeFog(surfacePosW, cameraPosW);
-    return max(sceneColor, 0.0f) * fog.visibility + fog.color / kSceneRadianceUnit;
+    return max(sceneColor, 0.0f) * fog.absorption * fog.visibility + fog.color / kSceneRadianceUnit;
 }

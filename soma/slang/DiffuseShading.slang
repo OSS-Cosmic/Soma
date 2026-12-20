@@ -322,7 +322,7 @@ public DirectShade shadeDirectHard(DiffuseShading sd, float3 V, uint lightIndex,
     DirectShade shade;
     if (!sampleLightShadeSplit(lightIndex, sd, V, ls, shade)) return shade;
     if ((gPerFrame.allLightsCastShadows != 0u || getLight(lightIndex).castsShadow()) &&
-        !traceShadowRay(origin, ls.dir, ls.distance))
+        !traceShadowRay(origin, ls.dir, ls.distance, getLight(lightIndex).getExcludeList()))
     {
         shade.diffuse = float3(0.f);
         shade.specular = float3(0.f);
@@ -342,7 +342,7 @@ public DirectShade shadeDirectSoft(DiffuseShading sd, float3 V, uint lightIndex,
     float  sMax = length(toT);
     float3 sDir = toT / max(sMax, 1.0e-6f);
     if ((gPerFrame.allLightsCastShadows != 0u || getLight(lightIndex).castsShadow()) &&
-        !traceShadowRay(origin, sDir, sMax))
+        !traceShadowRay(origin, sDir, sMax, getLight(lightIndex).getExcludeList()))
     {
         shade.diffuse = float3(0.f);
         shade.specular = float3(0.f);
@@ -376,7 +376,7 @@ public float3 shadeAnalyticLight(float3 posW, float3 normalW, float3 V,
     // Default policy: every light is shadow-casting, so every light traces a
     // shadow ray. The authored flag only decides in the legacy opt-out mode.
     if ((gPerFrame.allLightsCastShadows != 0u || getLight(lightIndex).castsShadow()) &&
-        !traceShadowRay(origin, ls.dir, ls.distance)) return float3(0.f);
+        !traceShadowRay(origin, ls.dir, ls.distance, getLight(lightIndex).getExcludeList())) return float3(0.f);
     return contrib;
 }
 
@@ -409,7 +409,7 @@ public float3 shadeAnalyticLightSoft(float3 posW, float3 normalW, float3 V,
     // Default policy: every light is shadow-casting, so every light traces a
     // shadow ray. The authored flag only decides in the legacy opt-out mode.
     if ((gPerFrame.allLightsCastShadows != 0u || getLight(lightIndex).castsShadow()) &&
-        !traceShadowRay(origin, sDir, sMax)) return float3(0.f);
+        !traceShadowRay(origin, sDir, sMax, getLight(lightIndex).getExcludeList())) return float3(0.f);
     return contrib;
 }
 
@@ -438,7 +438,7 @@ public bool shadeAnalyticLightRadiance(float3 posW, float3 normalW,
     // Default policy: every light is shadow-casting, so every light traces a
     // shadow ray. The authored flag only decides in the legacy opt-out mode.
     if ((gPerFrame.allLightsCastShadows != 0u || getLight(lightIndex).castsShadow()) &&
-        !traceShadowRay(origin, ls.dir, ls.distance)) return false;
+        !traceShadowRay(origin, ls.dir, ls.distance, getLight(lightIndex).getExcludeList())) return false;
 
     L       = ls.dir;
     LiNdotL = ls.Li * NdotL;

@@ -49,7 +49,25 @@ void cLuxCharMover::Update(float dt) {
  UpdateAnimation(true);
 }
 
+int cLuxCharMover::PlayAnimation(const tString& name, float fade, bool loop,
+                                bool transition, const tString& callback) {
+ auto* prop = dynamic_cast<iLuxProp*>(mpEntity);
+ if (!prop) return -1;
+ // The prop owns transitions, animation events and the map callback.
+ const int index = prop->PlayAnimation(name, fade, loop, transition, callback);
+ if (index >= 0) {
+  mlScriptLoop = loop ? index : -1;
+  msCurrentAnim.clear();
+ }
+ return index;
+}
+
 void cLuxCharMover::UpdateAnimation(bool moving) {
+ if (auto* prop = dynamic_cast<iLuxProp*>(mpEntity)) {
+  if (prop->HasPendingAnimation()) return;
+  if (mlScriptLoop >= 0 && prop->GetCurrentAnimIndex() == mlScriptLoop) return;
+  mlScriptLoop = -1;
+ }
  auto* mesh=mpEntity->GetMeshEntity();
  const tString& name=moving?msWalkAnim:msIdleAnim;
  if(!mesh || name.empty() || name==msCurrentAnim) return;

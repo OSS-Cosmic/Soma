@@ -67,7 +67,11 @@ void cLuxPropLoader_Script::AfterLoad(tinyxml2::XMLElement *apRootElem, const cM
 		pBody->SetUserData(pAgent);
 		pBody->SetActive(false);
 		pAgent->mpAgentCharBody = pBody;
-		if(apInstanceVars) pAgent->mbStaticCollider = apInstanceVars->GetVarBool("StaticCollider", true);
+		if(apInstanceVars)
+		{
+			pAgent->mbStaticCollider = apInstanceVars->GetVarBool("StaticCollider", true);
+			pAgent->SetSensesActive(apInstanceVars->GetVarBool("SensesActive", true));
+		}
 		if(pAgent->GetScriptComponent())
 			pAgent->GetScriptComponent()->GetObject()->CallVoid("void SetupCharBody()");
 	}

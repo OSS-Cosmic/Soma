@@ -41,6 +41,8 @@ inline void AppendWorldLightBindings(std::vector<RIProgram::DescriptorBinding> &
       sizeof(RectLight));
   add("gDirectionalLights", world->GetDirectionalLightBuffer(),
       world->GetDirectionalLightCount(), sizeof(DirectionalLight));
+  add("gLightExcludeBoxes", world->GetLightExcludeBoxBuffer(),
+      world->GetLightExcludeBoxCount(), sizeof(LightExcludeBox));
   add("gDecals", world->GetDecalBuffer(),
       static_cast<uint32_t>(world->GetDecalCount()), sizeof(GpuDecal));
   add("gObjectDecalIndices", world->GetDecalObjectIndexBuffer(),

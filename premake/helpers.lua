@@ -9,7 +9,7 @@ BUILD_OUT    = "%{wks.location}"           -- build-premake/
 
 -- Public headers for the in-tree dependencies. Replaces the old aggregated
 -- HPL2/dependencies/include tree (removed): submodule libs (ogg, vorbis) expose
--- their own include/, vendored libs (DevIL, Newton, OALWrapper, freealut) expose
+-- their own include/, vendored libs (Newton, OALWrapper, freealut) expose
 -- headers next to their sources. openal-soft and SDL headers come separately via
 -- link_openal() / link_sdl2().
 function deps_public_includes()
@@ -17,7 +17,8 @@ function deps_public_includes()
         CONFIG_DIR .. "/common",            -- generated <ogg/config_types.h>
         DEPS_EXTERN .. "/ogg/include",      -- <ogg/*.h>
         DEPS_EXTERN .. "/vorbis/include",   -- <vorbis/*.h>
-        DEPS_SOURCES .. "/DevIL/include",   -- <IL/il.h>
+        DEPS_EXTERN .. "/stb",              -- <stb_image.h>, <stb_image_write.h> (ImageCodecs.cpp)
+        DEPS_EXTERN .. "/bcdec",            -- <bcdec.h>
         DEPS_SOURCES .. "/Newton",          -- <Newton.h>
         DEPS_SOURCES .. "/OpenAL",          -- "OpenAL/OAL_*.h" (OALWrapper public)
         DEPS_SOURCES .. "/freealut",        -- <AL/EFX-Util.h>, <AL/xram.h>
@@ -289,7 +290,7 @@ function link_engine(target_layout, product)
     links {
         engine_lib, "OALWrapper", angelscript_lib, "Newton", "tinyxml2", "fmt",
         "vorbisfile", "vorbis", "ogg", "freealut",
-        "zlib", gpu_loader, "IL", "png", "jpeg",
+        "zlib", gpu_loader,
     }
     if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         links { "D3D12MA" }

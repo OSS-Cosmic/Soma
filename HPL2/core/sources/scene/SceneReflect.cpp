@@ -15,6 +15,8 @@
 #include "scene/MeshEntity.h"
 #include "scene/Node3D.h"
 #include "scene/ParticleSystem.h"
+#include "scene/EnvironmentParticles.h"
+#include "scene/LightSpot.h"
 #include "scene/SoundEntity.h"
 #include "scene/SubMeshEntity.h"
 #include "scene/Viewport.h"
@@ -796,6 +798,31 @@ void cViewport::Reflect(ReflectContext& context) {
   binding.Method<&cViewport::RemoveGuiSet>("void RemoveGuiSet(cGuiSet @apSet)");
 }
 
+void cEnvironmentParticles::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cEnvironmentParticles>("cEnvironmentParticles");
+  binding.Adapter<[](cEnvironmentParticles* self) -> const std::string& { return self->GetName(); }>("const tString& GetName()");
+  binding.Adapter<[](cEnvironmentParticles* self, bool visible) { self->SetVisible(visible); return self->IsVisible(); }>("bool SetVisible(bool abX)");
+  binding.Method<&cEnvironmentParticles::GetColor>("cColor GetColor()");
+  binding.Method<&cEnvironmentParticles::GetGravityVelocity>("cVector3f GetGravityVelocity()");
+  binding.Method<&cEnvironmentParticles::GetRotateVelocity>("cVector3f GetRotateVelocity()");
+  binding.Method<&cEnvironmentParticles::GetWindVelocity>("cVector3f GetWindVelocity()");
+  binding.Method<&cEnvironmentParticles::GetBrightness>("float GetBrightness()");
+  binding.Method<&cEnvironmentParticles::GetIterationNum>("float GetIterationNum()");
+  binding.Method<&cEnvironmentParticles::GetIterationNumInt>("int GetIterationNumInt()");
+  binding.Method<&cEnvironmentParticles::SetBoxDistance>("void SetBoxDistance(float afDistance)");
+  binding.Method<&cEnvironmentParticles::SetBrightness>("void SetBrightness(float afX)");
+  binding.Method<&cEnvironmentParticles::SetColor>("void SetColor(const cColor&in aCol)");
+  binding.Method<&cEnvironmentParticles::SetFadeInEnd>("void SetFadeInEnd(float afX)");
+  binding.Method<&cEnvironmentParticles::SetFadeInStart>("void SetFadeInStart(float afX)");
+  binding.Method<&cEnvironmentParticles::SetFadeOutEnd>("void SetFadeOutEnd(float afX)");
+  binding.Method<&cEnvironmentParticles::SetFadeOutStart>("void SetFadeOutStart(float afX)");
+  binding.Method<&cEnvironmentParticles::SetGravityVelocity>("void SetGravityVelocity(const cVector3f&in avVel)");
+  binding.Method<&cEnvironmentParticles::SetIterationNum>("void SetIterationNum(float afNum)");
+  binding.Method<&cEnvironmentParticles::SetRotateVelocity>("void SetRotateVelocity(const cVector3f&in avVel)");
+  binding.Method<&cEnvironmentParticles::SetSpotLight>("void SetSpotLight(cLightSpot@ apSpotLight, float afMul)");
+  binding.Method<&cEnvironmentParticles::SetWindVelocity>("void SetWindVelocity(const cVector3f&in avVel)");
+}
+
 void cWorld::Reflect(ReflectContext& context) {
   auto binding = context.Class<cWorld>("cWorld");
   binding.Method<&cWorld::Update>("void Update(float afTimeStep)");
@@ -808,6 +835,26 @@ void cWorld::Reflect(ReflectContext& context) {
   binding.Method<&cWorld::SetSkyBoxActive>("void SetSkyBoxActive(bool abX)");
   binding.Method<&cWorld::SetSkyBoxColor>("void SetSkyBoxColor(const cColor&in aColor)");
   binding.Method<&cWorld::GetSkyBoxActive>("bool GetSkyBoxActive()");
+  binding.Method<&cWorld::SetFogUnderwater>("void SetFogUnderwater(bool abX)");
+  binding.Method<&cWorld::GetFogUnderwater>("bool GetFogUnderwater()");
+  binding.Method<&cWorld::SetFogUseSkybox>("void SetFogUseSkybox(bool abX)");
+  binding.Method<&cWorld::GetFogUseSkybox>("bool GetFogUseSkybox()");
+  binding.Method<&cWorld::SetFogApplyAfterFogAreas>("void SetFogApplyAfterFogAreas(bool abX)");
+  binding.Method<&cWorld::GetFogApplyAfterFogAreas>("bool GetFogApplyAfterFogAreas()");
+  binding.Method<&cWorld::SetFogBrightness>("void SetFogBrightness(float afX)");
+  binding.Method<&cWorld::GetFogBrightness>("float GetFogBrightness()");
+  binding.Method<&cWorld::SetSecondaryFogActive>("void SetSecondaryFogActive(bool abX)");
+  binding.Method<&cWorld::GetSecondaryFogActive>("bool GetSecondaryFogActive()");
+  binding.Method<&cWorld::SetSecondaryFogStart>("void SetSecondaryFogStart(float afX)");
+  binding.Method<&cWorld::GetSecondaryFogStart>("float GetSecondaryFogStart()");
+  binding.Method<&cWorld::SetSecondaryFogEnd>("void SetSecondaryFogEnd(float afX)");
+  binding.Method<&cWorld::GetSecondaryFogEnd>("float GetSecondaryFogEnd()");
+  binding.Method<&cWorld::SetSecondaryFogFalloffExp>("void SetSecondaryFogFalloffExp(float afX)");
+  binding.Method<&cWorld::GetSecondaryFogFalloffExp>("float GetSecondaryFogFalloffExp()");
+  binding.Method<&cWorld::SetSecondaryFogColor>("void SetSecondaryFogColor(const cColor&in aCol)");
+  binding.Method<&cWorld::GetSecondaryFogColor>("const cColor& GetSecondaryFogColor()");
+  binding.Method<&cWorld::SetSecondaryFogBrightness>("void SetSecondaryFogBrightness(float afX)");
+  binding.Method<&cWorld::GetSecondaryFogBrightness>("float GetSecondaryFogBrightness()");
   binding.Method<&cWorld::SetFogActive>("void SetFogActive(bool abX)");
   binding.Method<&cWorld::SetFogStart>("void SetFogStart(float afX)");
   binding.Method<&cWorld::SetFogEnd>("void SetFogEnd(float afX)");
@@ -831,6 +878,10 @@ void cWorld::Reflect(ReflectContext& context) {
   binding.Method<&cWorld::DestroyFogArea>("void DestroyFogArea(cFogArea@ apFogArea)");
   binding.Method<&cWorld::GetFogArea>("cFogArea@ GetFogArea(const tString&in asName)");
   binding.Method<&cWorld::DestroyParticleSystem>("void DestroyParticleSystem(cParticleSystem@ apPS)");
+  binding.Method<&cWorld::GetEnvironmentParticlesActive>("bool GetEnvironmentParticlesActive()");
+  binding.Method<&cWorld::GetEnvironmentParticles>("cEnvironmentParticles@ GetEnvironmentParticles(int i)");
+  binding.Method<&cWorld::GetEnvironmentParticleNum>("int GetEnvironmentParticleNum()");
+  binding.Method<&cWorld::SetEnvironmentParticlesActive>("void SetEnvironmentParticlesActive(bool abX)");
   binding.Method<&cWorld::GetParticleSystem>("cParticleSystem@ GetParticleSystem(const tString&in asName)");
   binding.Method<&cWorld::ParticleSystemExists>("bool ParticleSystemExists(cParticleSystem@ apPS)");
   binding.Method<&cWorld::DestroyAllParticleSystems>("void DestroyAllParticleSystems()");
@@ -916,6 +967,7 @@ void ReflectScene(ReflectContext& context) {
   cSoundEntity::Reflect(context);
   cSubMeshEntity::Reflect(context);
   cViewport::Reflect(context);
+  cEnvironmentParticles::Reflect(context);
   cWorld::Reflect(context);
   iEntity3D::Reflect(context);
   iLight::Reflect(context);

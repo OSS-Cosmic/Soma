@@ -33,6 +33,7 @@
 // This unit depends only on tinyxml2 and the standard library so it can be
 // unit tested without the engine.
 
+#include <array>
 #include <cstddef>
 #include <map>
 #include <set>
@@ -46,6 +47,14 @@ namespace tinyxml2 {
 }
 
 namespace hpl {
+
+	// Terrain columns advance along +X, rows along +Z. HPL's clockwise
+	// front face uses cross(edge2, edge1), and Newton reverses the indices.
+	inline std::array<unsigned int, 6> HpmTerrainQuadIndices(unsigned int first, unsigned int stride)
+	{
+		const unsigned int next = first + stride;
+		return {first, first + 1, next, first + 1, next + 1, next};
+	}
 
 	// Track suffixes, as in "<map>.hpm_<Track>".
 	const std::vector<std::string>& HpmTrackNames();

@@ -43,6 +43,7 @@ public:
  void SetupDynamicObjectAvoidance(float distance,float mass,float steer) { mfDynamicDistance=distance; mfDynamicMass=mass; mfDynamicSteer=steer; }
  void SetWallAvoidanceActive(bool x) { mbWall=x; }
  void SetDynamicObjectAvoidanceActive(bool x) { mbDynamic=x; }
+ int PlayAnimation(const tString& name, float fade, bool loop, bool transition, const tString& callback);
  void StopTurning() { mbTurning=false; }
  void SetMaxForwardSpeed(float x) { mfSpeed=x>0?x:0; }
  float GetMoveSpeed() const { return mbMoving?mfSpeed:0; }
@@ -57,6 +58,7 @@ private:
  float mfWallRadius=1, mfWallSteer=1, mfDynamicDistance=2, mfDynamicMass=0, mfDynamicSteer=1;
  int mlWallSamples=5;
  bool mbWall=false, mbDynamic=false;
+ int mlScriptLoop = -1;
  tString msIdleAnim, msWalkAnim, msRunAnim, msBackwardAnim, msCurrentAnim;
  cVector3f Steer(const cVector3f& direction);
  void UpdateAnimation(bool moving);

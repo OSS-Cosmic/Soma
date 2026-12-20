@@ -37,7 +37,7 @@ project(name)
     -- Implementation-specific sources.
     local impl_patterns = {
         "SqScript.cpp",
-        "BitmapLoader*", "*Newton.cpp", "LegacyVertexBuffer.cpp",
+        "BitmapLoader*", "ImageCodecs.cpp", "*Newton.cpp", "LegacyVertexBuffer.cpp",
         "GamepadSDL2.cpp", "KeyboardSDL.cpp", "MouseSDL.cpp",
         "TimerSDL.cpp", "LowLevelInputSDL.cpp",
         "LowLevelResourcesSDL.cpp", "LowLevelSystemSDL.cpp", "SDLEngineSetup.cpp",
@@ -118,7 +118,7 @@ project(name)
         dependson { "D3D12MA" }
         slang_d3d12_mips_prebuild()
     end
-    deps_public_includes()   -- ogg/vorbis/IL/Newton/OALWrapper public headers
+    deps_public_includes()   -- ogg/vorbis/stb/Newton/OALWrapper public headers
     vulkan_includes()
     metal_c_use()    -- Metal/Foundation C bindings (macOS only)
     link_sdl2()      -- SDL2 headers + link + dependson
@@ -137,7 +137,7 @@ project(name)
     links {
         "OALWrapper", "AngelScript", "Newton", "tinyxml2", "fmt",
         "vorbisfile", "vorbis", "ogg", "freealut",
-        "zlib", gpu_loader, "IL", "png", "jpeg",
+        "zlib", gpu_loader,
     }
 
     filter "system:linux"

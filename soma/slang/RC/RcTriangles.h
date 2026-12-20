@@ -1,6 +1,7 @@
 #pragma once
 import Standard.StandardRaster;
 import MaterialRaster;
+import LightExclude;
 
 // Both tracers use the raster UV transform and dissolve test.
 bool rcHole(UniformObject obj, StandardRasterVertex a, StandardRasterVertex b,
@@ -15,7 +16,8 @@ bool rcHole(UniformObject obj, StandardRasterVertex a, StandardRasterVertex b,
 struct RcHit { uint slot; uint primitive; float2 bary; };
 
 #ifdef RC_HARDWARE
-bool rcTraceGeometry(float3 origin, float3 dir, inout float end, bool shadow, out RcHit hit)
+bool rcTraceGeometry(float3 origin, float3 dir, inout float end, bool shadow, out RcHit hit,
+                     uint exclude = 0u)
 {
     hit = {};
     RayDesc ray;
@@ -28,12 +30,20 @@ bool rcTraceGeometry(float3 origin, float3 dir, inout float end, bool shadow, ou
     // traceShadowRay: only a face the camera would see occludes, so an
     // interior shell (single-sided, facing into the room) blocks every light
     // outside it. The TLAS adds a cull-free twin for two-sided casters.
+    // `exclude` (the light's excludeList, shadow rays only): hits inside its
+    // kLightExcludeShadow boxes don't occlude. Forcing non-opaque sends opaque
+    // instances through the candidate loop, so only such lights pay for it.
+    bool excluding = shadow && exclude != 0u && lightExcludeAny(exclude, kLightExcludeShadow);
     q.TraceRayInline(gRtAccel, shadow ? (RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH |
-                                         RAY_FLAG_CULL_BACK_FACING_TRIANGLES) : 0u,
+                                         RAY_FLAG_CULL_BACK_FACING_TRIANGLES |
+                                         (excluding ? RAY_FLAG_FORCE_NON_OPAQUE : 0u)) : 0u,
                      shadow ? kRayMaskShadow : kRayMaskOpaque, ray);
     while (q.Proceed())
     {
         if (q.CandidateType() != CANDIDATE_NON_OPAQUE_TRIANGLE) continue;
+        if (excluding && lightExcluded(exclude, origin + dir * q.CandidateTriangleRayT(),
+                                       kLightExcludeShadow))
+            continue;
         UniformObject obj = BINDLESS_SCENE_OBJECTS(q.CandidateInstanceID());
         uint i = q.CandidatePrimitiveIndex() * 3u;
         if (!rcHole(obj, fetchStandardRasterVertex(obj,i), fetchStandardRasterVertex(obj,i+1),
@@ -58,7 +68,7 @@ struct RcNode {
 [vk::binding(41, 2)] StructuredBuffer<RcNode> gRcMoving;
 
 bool rcIntersect(RcNode node, float3 origin, float3 dir, bool shadow,
-                 inout float end, inout RcHit hit)
+                 inout float end, inout RcHit hit, uint exclude = 0u)
 {
     UniformObject obj = BINDLESS_SCENE_OBJECTS(rcNodeSlot(node.slotPlusOne));
     uint i = node.primitiveOrSkip * 3u;
@@ -82,6 +92,7 @@ bool rcIntersect(RcNode node, float3 origin, float3 dir, bool shadow,
     float2 bary = float2(dot(delta,p),dot(q,dir))/det;
     float t = dot(e2,q)/det;
     if (t <= 0.0001f || t >= end || any(bary < 0) || bary.x+bary.y > 1) return false;
+    if (exclude != 0u && lightExcluded(exclude, origin + dir * t, kLightExcludeShadow)) return false;
     if (rcHole(obj,a,b,c,bary)) return false;
     hit.slot = rcNodeSlot(node.slotPlusOne);
     hit.primitive = node.primitiveOrSkip;
@@ -90,11 +101,13 @@ bool rcIntersect(RcNode node, float3 origin, float3 dir, bool shadow,
     return true;
 }
 
-bool rcTraceGeometry(float3 origin, float3 dir, inout float end, bool shadow, out RcHit hit)
+bool rcTraceGeometry(float3 origin, float3 dir, inout float end, bool shadow, out RcHit hit,
+                     uint exclude = 0u)
 {
     hit = {};
     bool found = false;
     uint mask = shadow ? kRcNodeShadow : kRcNodeBounce;
+    if (!shadow || !lightExcludeAny(exclude, kLightExcludeShadow)) exclude = 0u;
     float3 inv = select(dir < 0, float3(-1), float3(1)) / max(abs(dir),1e-15f);
     [unroll]
     for (uint tree = 0; tree < 2; ++tree)
@@ -114,7 +127,7 @@ bool rcTraceGeometry(float3 origin, float3 dir, inout float end, bool shadow, ou
             {
                 if (overlap && (node.slotPlusOne & mask) != 0u)
                 {
-                    if (rcIntersect(node,origin,dir,shadow,end,hit))
+                    if (rcIntersect(node,origin,dir,shadow,end,hit,exclude))
                     {
                         if (shadow) return true;
                         found = true;
@@ -130,9 +143,10 @@ bool rcTraceGeometry(float3 origin, float3 dir, inout float end, bool shadow, ou
 
 // Shadow ray from the surface to the emitter. With `radius` > 0 it aims at a
 // point of the emitter's disk (facing the receiver) chosen by `u`, so the
-// filtered result is a penumbra; radius 0 aims at the centre.
+// filtered result is a penumbra; radius 0 aims at the centre. `exclude` is the
+// light's excludeList: geometry in its kLightExcludeShadow boxes doesn't occlude.
 float rcTriangleVisibility(RcSurface s, LightSample ls, float reach, float radius = 0.0f,
-                           float2 u = float2(0.5f))
+                           float2 u = float2(0.5f), uint exclude = 0u)
 {
     float3 dir = ls.dir;
     float distance = ls.distance;
@@ -164,5 +178,5 @@ float rcTriangleVisibility(RcSurface s, LightSample ls, float reach, float radiu
     float end = len - rcPointShadowNear(reach);
     if (end <= bias || dot(segment,dir) <= 0) return 1;
     RcHit hit;
-    return rcTraceGeometry(s.position + bias*s.normal, segment / len, end, true, hit) ? 0.0f : 1.0f;
+    return rcTraceGeometry(s.position + bias*s.normal, segment / len, end, true, hit, exclude) ? 0.0f : 1.0f;
 }
