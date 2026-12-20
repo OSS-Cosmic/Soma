@@ -122,6 +122,8 @@ private:
   std::unique_ptr<cStandardHaloPass> m_halo;
   std::unique_ptr<cStandardDecalPass> m_decals;
   std::unique_ptr<cStandardTranslucentPass> m_translucent;
+  // Light level of AffectedByLightLevel translucents and particles.
+  std::unique_ptr<class cStandardLightLevelProbes> m_lightLevelProbes;
   std::unique_ptr<cStandardWaterPass> m_water;
   std::unique_ptr<cStandardAmbientOcclusionPass> m_ambientOcclusion;
   std::unique_ptr<cStandardDepthOfFieldPass> m_depthOfField;

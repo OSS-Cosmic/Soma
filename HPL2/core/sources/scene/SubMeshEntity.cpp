@@ -39,6 +39,9 @@
 #include "physics/PhysicsBody.h"
 
 #include "math/Math.h"
+#include "impl/ReflectContext.h"
+#include "impl/ScriptMathTypes.h"
+#include "impl/ScriptChildIterator.h"
 
 namespace hpl {
 	//////////////////////////////////////////////////////////////////////////
@@ -307,3 +310,55 @@ namespace hpl {
 	//-----------------------------------------------------------------------
 
 }
+
+//-----------------------------------------------------------------------
+// Script reflection
+
+namespace hpl {
+
+void cSubMeshEntity::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cSubMeshEntity>("cSubMeshEntity");
+  binding.Adapter<&script::GetChildIterator<cSubMeshEntity>>("cEntity3DIterator@ GetChildIterator()");
+  binding.Cast<iEntity3D>("iEntity3D");
+  binding.Method<&cSubMeshEntity::GetUniqueID>("int GetUniqueID()");
+  binding.Method<&cSubMeshEntity::UpdateLogic>("void UpdateLogic(float afTimeStep)");
+  binding.Adapter<[](cSubMeshEntity* self) -> const std::string& { return self->GetName(); }>("const tString& GetName() const");
+  binding.Method<&cSubMeshEntity::SetName>("void SetName(const tString&in asName)");
+  binding.Method<&cSubMeshEntity::HasParent>("bool HasParent()");
+  binding.Method<&cSubMeshEntity::IsActive>("bool IsActive() const");
+  binding.Method<&cSubMeshEntity::SetActive>("void SetActive(bool abActive)");
+  binding.Method<&cSubMeshEntity::GetLocalPosition>("cVector3f GetLocalPosition()");
+  binding.Adapter<[](cSubMeshEntity* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetLocalMatrix())); return m; }>("cMatrixf& GetLocalMatrix()");
+  binding.Method<&cSubMeshEntity::GetWorldPosition>("cVector3f GetWorldPosition()");
+  binding.Adapter<[](cSubMeshEntity* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetWorldMatrix())); return m; }>("cMatrixf& GetWorldMatrix()");
+  binding.Method<&cSubMeshEntity::SetPosition>("void SetPosition(const cVector3f&in avPos)");
+  binding.Adapter<[](cSubMeshEntity* self, const script::ScriptMatrix& a0) -> void { self->SetMatrix(a0); }>("void SetMatrix(const cMatrixf&in a_mtxTransform)");
+  binding.Method<&cSubMeshEntity::SetWorldPosition>("void SetWorldPosition(const cVector3f&in avWorldPos)");
+  binding.Adapter<[](cSubMeshEntity* self, const script::ScriptMatrix& a0) -> void { self->SetWorldMatrix(a0); }>("void SetWorldMatrix(const cMatrixf&in a_mtxWorldTransform)");
+  binding.Method<&cSubMeshEntity::GetTransformUpdateCount>("int GetTransformUpdateCount()");
+  binding.Method<&cSubMeshEntity::GetBoundingVolume>("cBoundingVolume@ GetBoundingVolume()");
+  binding.Method<&cSubMeshEntity::AddChild>("void AddChild(iEntity3D @apEntity)");
+  binding.Method<&cSubMeshEntity::RemoveChild>("void RemoveChild(iEntity3D @apEntity)");
+  binding.Method<&cSubMeshEntity::IsChild>("bool IsChild(iEntity3D @apEntity)");
+  binding.Method<&cSubMeshEntity::GetEntityParent>("iEntity3D@ GetEntityParent()");
+  binding.Method<&cSubMeshEntity::GetMaterial>("cMaterial@ GetMaterial()");
+  binding.Method<&cSubMeshEntity::CollidesWithBV>("bool CollidesWithBV(cBoundingVolume@ apBV)");
+  binding.Method<&cSubMeshEntity::CollidesWithFrustum>("bool CollidesWithFrustum(cFrustum @apFrustum)");
+  binding.Adapter<[](cSubMeshEntity* self, int a0, bool a1) -> void { self->SetRenderFlagBit(a0, a1); }>("void SetRenderFlagBit(int alFlagBit, bool abSet)");
+  binding.Adapter<[](cSubMeshEntity* self, int a0) -> bool { return self->GetRenderFlagBit(a0); }>("bool GetRenderFlagBit(int alFlagBit)");
+  binding.Adapter<[](cSubMeshEntity* self) -> int { return self->GetRenderFlags(); }>("int GetRenderFlags() const");
+  binding.Method<&cSubMeshEntity::IsStatic>("bool IsStatic()");
+  binding.Method<&cSubMeshEntity::IsVisible>("bool IsVisible()");
+  binding.Method<&cSubMeshEntity::SetVisible>("void SetVisible(bool abVisible)");
+  binding.Method<&cSubMeshEntity::GetVisibleVar>("bool GetVisibleVar()");
+  binding.Method<&cSubMeshEntity::SetCoverageAmount>("void SetCoverageAmount(float afX)");
+  binding.Method<&cSubMeshEntity::GetCoverageAmount>("float GetCoverageAmount() const");
+  binding.Method<&cSubMeshEntity::GetMatrixUpdateCount>("int GetMatrixUpdateCount()");
+  binding.Method<&cSubMeshEntity::GetRenderFrameCount>("int GetRenderFrameCount() const");
+  binding.Method<&cSubMeshEntity::SetRenderFrameCount>("void SetRenderFrameCount(int alCount)");
+  binding.Method<&cSubMeshEntity::SetLocalNode>("void SetLocalNode(cNode3D @apNode)");
+  binding.Method<&cSubMeshEntity::GetLocalNode>("cNode3D@ GetLocalNode()");
+  binding.Method<&cSubMeshEntity::GetCustomMaterial>("cMaterial@ GetCustomMaterial()");
+}
+
+} // namespace hpl

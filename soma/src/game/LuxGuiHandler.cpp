@@ -42,11 +42,11 @@ cLuxGuiHandler::cLuxGuiHandler() : iLuxUpdateable("LuxGuiHandler"),
 	gpGuiHandler = this;
 	for(bool& b : mbPrevDown) b = false;
 
-	mpGameHudImGui = hplNew(cImGui, ("GameHud", gpBase->mpEngine->GetGui(), gpBase->mpGameHudSet, gpBase->mpEngine->GetResources()));
+	mpGameHudImGui = hplNew(cImGui, ("GameHud", Interface<cEngine>::Get()->GetGui(), Interface<cLuxBase>::Get()->mpGameHudSet, Interface<cEngine>::Get()->GetResources()));
 	mpGameHudImGui->SetShowMouseAutomatically(false);
 
 	// The script half (default widget data). SOMA content only.
-	tString sFile = gpBase->mpGameCfg->GetString("ScriptFiles", "GuiHandler", "");
+	tString sFile = Interface<cLuxBase>::Get()->mpGameCfg->GetString("ScriptFiles", "GuiHandler", "");
 	if(sFile != "")
 	{
 		if(mScriptObject.Load("LuxGuiHandler", sFile, "cScrGuiHandler", "cLuxGuiHandler", this))
@@ -102,7 +102,7 @@ void cLuxGuiHandler::CreatePropGui(iLuxEntity* apEntity, const tString& asSubMes
 								   const cColor& aClearColor, const cColor& aOfflineColor, const cVector2f& avScreenSize)
 {
 	if(apEntity==NULL || GetPropGui(apEntity)) return;
-	cGui* pGui = gpBase->mpEngine->GetGui();
+	cGui* pGui = Interface<cEngine>::Get()->GetGui();
 	tString sName = "PropGui_" + cString::ToString(apEntity->GetID());
 	cPropGui gui;
 	gui.mpSet = pGui->CreateSet(sName, NULL);
@@ -112,7 +112,7 @@ void cLuxGuiHandler::CreatePropGui(iLuxEntity* apEntity, const tString& asSubMes
 	if(avScreenSize.x > 0 && avScreenSize.y > 0) gui.mpSet->SetVirtualSize(avScreenSize, -1024, 1024);
 	// Retail scripts pass ImGui_GetName() to entity functions inside OnGui
 	// (Terminal_SetGuiActive, Entity_SetEffectsActive...): it is the prop's name.
-	gui.mpImGui = hplNew(cImGui, (apEntity->GetName(), pGui, gui.mpSet, gpBase->mpEngine->GetResources()));
+	gui.mpImGui = hplNew(cImGui, (apEntity->GetName(), pGui, gui.mpSet, Interface<cEngine>::Get()->GetResources()));
 	gui.mpImGui->SetShowMouseAutomatically(false);
 
 	gui.mpScreen = hplNew(cLuxGuiScreen, (asSubMesh, aColorMul, aClearColor, aOfflineColor, avScreenSize));
@@ -215,12 +215,12 @@ void cLuxGuiHandler::DestroyPropGui(int alId)
 	if(mpPrevInputFocusImGui == it->second.mpImGui) mpPrevInputFocusImGui = NULL;
 	if(it->second.mpScreen)
 	{
-		cLuxMap* pMap = gpBase->mpMapHandler ? gpBase->mpMapHandler->GetCurrentMap() : NULL;
+		cLuxMap* pMap = Interface<cLuxBase>::Get()->mpMapHandler ? Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() : NULL;
 		it->second.mpScreen->Restore(pMap ? pMap->GetEntityByID(alId) : NULL);
 		hplDelete(it->second.mpScreen);
 	}
 	hplDelete(it->second.mpImGui);
-	gpBase->mpEngine->GetGui()->DestroySet(it->second.mpSet);
+	Interface<cEngine>::Get()->GetGui()->DestroySet(it->second.mpSet);
 	mmapPropGuis.erase(it);
 }
 
@@ -231,7 +231,7 @@ void cLuxGuiHandler::DestroyAllPropGuis()
 
 void cLuxGuiHandler::RunPropGuis(float afFrameTime)
 {
-	cLuxMap* pMap = gpBase->mpMapHandler ? gpBase->mpMapHandler->GetCurrentMap() : NULL;
+	cLuxMap* pMap = Interface<cLuxBase>::Get()->mpMapHandler ? Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() : NULL;
 	if(pMap==NULL) return;
 
 	// Copy the ids: an OnGui function may create or destroy screens.
@@ -328,7 +328,7 @@ void cLuxGuiHandler::SetImGuiInputFocus(cImGui* apImGui, bool abShowMouse)
 
 cImGui* cLuxGuiHandler::CreateScriptImGui(const tString& asName)
 {
-	cImGui* pImGui = hplNew(cImGui, (asName, gpBase->mpEngine->GetGui(), gpBase->mpGameHudSet, gpBase->mpEngine->GetResources()));
+	cImGui* pImGui = hplNew(cImGui, (asName, Interface<cEngine>::Get()->GetGui(), Interface<cLuxBase>::Get()->mpGameHudSet, Interface<cEngine>::Get()->GetResources()));
 	pImGui->SetShowMouseAutomatically(false);
 	SetDefaultData(pImGui);
 	mvScriptImGuis.push_back(pImGui);
@@ -344,7 +344,7 @@ void cLuxGuiHandler::SetDefaultData(cImGui* apImGui)
 
 void cLuxGuiHandler::SendInput(cImGui* apImGui, const cVector2f* apVirtualPos, const cVector2f& avVirtualRel)
 {
-	cInput* pInput = gpBase->mpEngine->GetInput();
+	cInput* pInput = Interface<cEngine>::Get()->GetInput();
 	iKeyboard* pKeyboard = pInput->GetKeyboard();
 	iMouse* pMouse = pInput->GetMouse();
 
@@ -358,9 +358,9 @@ void cLuxGuiHandler::SendInput(cImGui* apImGui, const cVector2f* apVirtualPos, c
 		cVector2f vWindow = Interface<cWindow>::Get()->GetSizeF();
 		cVector2l vAbs = pMouse->GetAbsPosition();
 		cVector2l vRel = pMouse->GetRelPosition();
-		cVector2f vVirtual = gpBase->mvHudVirtualSize;
+		cVector2f vVirtual = Interface<cLuxBase>::Get()->mvHudVirtualSize;
 		cVector2f vPos(vAbs.x / vWindow.x * vVirtual.x, vAbs.y / vWindow.y * vVirtual.y);
-		vPos -= gpBase->mvHudVirtualOffset;
+		vPos -= Interface<cLuxBase>::Get()->mvHudVirtualOffset;
 		cVector2f vRelPos(vRel.x / vWindow.x * vVirtual.x, vRel.y / vWindow.y * vVirtual.y);
 		apImGui->SendMouseVirtualPosition(vPos, vRelPos);
 	}
@@ -388,11 +388,11 @@ void cLuxGuiHandler::SendInput(cImGui* apImGui, const cVector2f* apVirtualPos, c
 // geometry, in the screen GUI's virtual space.
 void cLuxGuiHandler::SendPropGuiInput(iLuxEntity* apEntity, cPropGui& aGui)
 {
-	cCamera* pCamera = gpBase->mpPlayer ? gpBase->mpPlayer->GetCamera() : NULL;
+	cCamera* pCamera = Interface<cLuxBase>::Get()->mpPlayer ? Interface<cLuxBase>::Get()->mpPlayer->GetCamera() : NULL;
 	if(aGui.mpScreen==NULL || pCamera==NULL) { SendInput(aGui.mpImGui); return; }
 
 	cVector2f vWindow = Interface<cWindow>::Get()->GetSizeF();
-	cVector2l vAbs = gpBase->mpEngine->GetInput()->GetMouse()->GetAbsPosition();
+	cVector2l vAbs = Interface<cEngine>::Get()->GetInput()->GetMouse()->GetAbsPosition();
 	cVector3f vOrigin, vDir;
 	pCamera->UnProject(&vOrigin, &vDir, cVector2f((float)vAbs.x, (float)vAbs.y), vWindow);
 
@@ -420,7 +420,8 @@ void cLuxGuiHandler::Update(float afTimeStep)
 
 	mpCurrentImGui = mpGameHudImGui;
 	cLuxUserModule::RunOnGuiAll(afTimeStep);
-	cLuxMap* pMap = gpBase->mpMapHandler ? gpBase->mpMapHandler->GetCurrentMap() : NULL;
+	Interface<cLuxBase>::Get()->mpPlayer->OnGui(afTimeStep);
+	cLuxMap* pMap = Interface<cLuxBase>::Get()->mpMapHandler ? Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() : NULL;
 	if(pMap) pMap->RunScriptOnGui(afTimeStep);
 
 	if(pFocus && mbShowMouse && !bFocusIsProp)
@@ -432,7 +433,7 @@ void cLuxGuiHandler::Update(float afTimeStep)
 
 	{ // TEMP_AUTO_NEW_GAME
 		static bool bAuto = getenv("HPL_AUTO_NEW_GAME") != NULL; static float fT = 0; fT += afTimeStep;
-		if(bAuto && fT > 8.0f) { bAuto = false; Log("TEMP: auto new game\n"); gpBase->RequestStartNewGame(); }
+		if(bAuto && fT > 8.0f) { bAuto = false; Log("TEMP: auto new game\n"); Interface<cLuxBase>::Get()->RequestStartNewGame(); }
 	}
 
 	for(cImGui* pImGui : mvScriptImGuis) pImGui->End();
@@ -444,8 +445,8 @@ void cLuxGuiHandler::Update(float afTimeStep)
 void cLuxGuiHandler::OnDraw(float afFrameTime)
 {
 	// HPL3 map VariableUpdate runs once per rendered frame, before the GUI.
-	if(gpBase->mpMapHandler && gpBase->mpMapHandler->GetCurrentMap())
-		gpBase->mpMapHandler->GetCurrentMap()->RunScriptVariableUpdate(afFrameTime);
+	if(Interface<cLuxBase>::Get()->mpMapHandler && Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap())
+		Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()->RunScriptVariableUpdate(afFrameTime);
 
 	// The set's render list is per frame: replay what the last OnGui drew.
 	mpGameHudImGui->DrawAll();

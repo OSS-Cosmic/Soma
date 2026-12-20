@@ -407,6 +407,10 @@ void *NewEntityMessageData(int alX, const std::string &asX) {
   }
   return d;
 }
+void *RetainEntityMessageData(void *data) {
+  if (data) ++HeaderOf(FindType("cLuxEntityMessageData"), data)->refs;
+  return data;
+}
 void ReleaseEntityMessageData(void *apData) {
   const TypeDecl *t = FindType("cLuxEntityMessageData");
   if (!apData || !t || --HeaderOf(t, apData)->refs > 0) return;

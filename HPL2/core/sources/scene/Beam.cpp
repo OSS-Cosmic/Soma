@@ -40,6 +40,8 @@
 #include "scene/Scene.h"
 
 #include "engine/Engine.h"
+#include "impl/ReflectContext.h"
+#include "impl/ScriptMathTypes.h"
 
 namespace hpl {
 
@@ -508,3 +510,90 @@ namespace hpl {
 	//-----------------------------------------------------------------------
 
 }
+
+//-----------------------------------------------------------------------
+// Script reflection
+
+namespace hpl {
+
+void cBeam::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cBeam>("cBeam");
+  binding.Cast<iEntity3D>("iEntity3D");
+  binding.Method<&cBeam::GetUniqueID>("int GetUniqueID()");
+  binding.Method<&cBeam::UpdateLogic>("void UpdateLogic(float afTimeStep)");
+  binding.Adapter<[](cBeam* self) -> const std::string& { return self->GetName(); }>("const tString& GetName() const");
+  binding.Method<&cBeam::SetName>("void SetName(const tString&in asName)");
+  binding.Method<&cBeam::HasParent>("bool HasParent()");
+  binding.Method<&cBeam::IsActive>("bool IsActive() const");
+  binding.Method<&cBeam::SetActive>("void SetActive(bool abActive)");
+  binding.Method<&cBeam::GetLocalPosition>("cVector3f GetLocalPosition()");
+  binding.Adapter<[](cBeam* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetLocalMatrix())); return m; }>("cMatrixf& GetLocalMatrix()");
+  binding.Method<&cBeam::GetWorldPosition>("cVector3f GetWorldPosition()");
+  binding.Adapter<[](cBeam* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetWorldMatrix())); return m; }>("cMatrixf& GetWorldMatrix()");
+  binding.Method<&cBeam::SetPosition>("void SetPosition(const cVector3f&in avPos)");
+  binding.Adapter<[](cBeam* self, const script::ScriptMatrix& a0) -> void { self->SetMatrix(a0); }>("void SetMatrix(const cMatrixf&in a_mtxTransform)");
+  binding.Method<&cBeam::SetWorldPosition>("void SetWorldPosition(const cVector3f&in avWorldPos)");
+  binding.Adapter<[](cBeam* self, const script::ScriptMatrix& a0) -> void { self->SetWorldMatrix(a0); }>("void SetWorldMatrix(const cMatrixf&in a_mtxWorldTransform)");
+  binding.Method<&cBeam::GetTransformUpdateCount>("int GetTransformUpdateCount()");
+  binding.Method<&cBeam::GetBoundingVolume>("cBoundingVolume@ GetBoundingVolume()");
+  binding.Method<&cBeam::AddChild>("void AddChild(iEntity3D @apEntity)");
+  binding.Method<&cBeam::RemoveChild>("void RemoveChild(iEntity3D @apEntity)");
+  binding.Method<&cBeam::IsChild>("bool IsChild(iEntity3D @apEntity)");
+  binding.Method<&cBeam::GetEntityParent>("iEntity3D@ GetEntityParent()");
+  binding.Method<&cBeam::GetMaterial>("cMaterial@ GetMaterial()");
+  binding.Method<&cBeam::CollidesWithBV>("bool CollidesWithBV(cBoundingVolume@ apBV)");
+  binding.Method<&cBeam::CollidesWithFrustum>("bool CollidesWithFrustum(cFrustum @apFrustum)");
+  binding.Adapter<[](cBeam* self, int a0, bool a1) -> void { self->SetRenderFlagBit(a0, a1); }>("void SetRenderFlagBit(int alFlagBit, bool abSet)");
+  binding.Adapter<[](cBeam* self, int a0) -> bool { return self->GetRenderFlagBit(a0); }>("bool GetRenderFlagBit(int alFlagBit)");
+  binding.Adapter<[](cBeam* self) -> int { return self->GetRenderFlags(); }>("int GetRenderFlags() const");
+  binding.Method<&cBeam::IsStatic>("bool IsStatic()");
+  binding.Method<&cBeam::IsVisible>("bool IsVisible()");
+  binding.Method<&cBeam::SetVisible>("void SetVisible(bool abVisible)");
+  binding.Method<&cBeam::GetVisibleVar>("bool GetVisibleVar()");
+  binding.Method<&cBeam::SetCoverageAmount>("void SetCoverageAmount(float afX)");
+  binding.Method<&cBeam::GetCoverageAmount>("float GetCoverageAmount() const");
+  binding.Method<&cBeam::GetMatrixUpdateCount>("int GetMatrixUpdateCount()");
+  binding.Method<&cBeam::GetRenderFrameCount>("int GetRenderFrameCount() const");
+  binding.Method<&cBeam::SetRenderFrameCount>("void SetRenderFrameCount(int alCount)");
+  binding.Method<&cBeam::SetSize>("void SetSize(const cVector2f&in avSize)");
+  binding.Method<&cBeam::GetSize>("cVector2f GetSize()");
+  binding.Method<&cBeam::SetColor>("void SetColor(const cColor &in aColor)");
+  binding.Method<&cBeam::GetColor>("const cColor& GetColor()");
+  binding.Method<&cBeam::SetTileHeight>("void SetTileHeight(bool abX)");
+  binding.Method<&cBeam::GetTileHeight>("bool GetTileHeight()");
+  binding.Method<&cBeam::SetMultiplyAlphaWithColor>("void SetMultiplyAlphaWithColor(bool abX)");
+  binding.Method<&cBeam::GetMultiplyAlphaWithColor>("bool GetMultiplyAlphaWithColor()");
+  binding.Method<&cBeam::GetEnd>("cBeamEnd@ GetEnd()");
+  binding.Method<&cBeam::GetAxis>("cVector3f GetAxis()");
+  binding.Method<&cBeam::GetMidPosition>("cVector3f GetMidPosition()");
+}
+
+void cBeamEnd::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cBeamEnd>("cBeamEnd");
+  binding.Cast<iEntity3D>("iEntity3D");
+  binding.Method<&cBeamEnd::GetUniqueID>("int GetUniqueID()");
+  binding.Method<&cBeamEnd::UpdateLogic>("void UpdateLogic(float afTimeStep)");
+  binding.Adapter<[](cBeamEnd* self) -> const std::string& { return self->GetName(); }>("const tString& GetName() const");
+  binding.Method<&cBeamEnd::SetName>("void SetName(const tString&in asName)");
+  binding.Method<&cBeamEnd::HasParent>("bool HasParent()");
+  binding.Method<&cBeamEnd::IsActive>("bool IsActive() const");
+  binding.Method<&cBeamEnd::SetActive>("void SetActive(bool abActive)");
+  binding.Method<&cBeamEnd::GetLocalPosition>("cVector3f GetLocalPosition()");
+  binding.Adapter<[](cBeamEnd* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetLocalMatrix())); return m; }>("cMatrixf& GetLocalMatrix()");
+  binding.Method<&cBeamEnd::GetWorldPosition>("cVector3f GetWorldPosition()");
+  binding.Adapter<[](cBeamEnd* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetWorldMatrix())); return m; }>("cMatrixf& GetWorldMatrix()");
+  binding.Method<&cBeamEnd::SetPosition>("void SetPosition(const cVector3f&in avPos)");
+  binding.Adapter<[](cBeamEnd* self, const script::ScriptMatrix& a0) -> void { self->SetMatrix(a0); }>("void SetMatrix(const cMatrixf&in a_mtxTransform)");
+  binding.Method<&cBeamEnd::SetWorldPosition>("void SetWorldPosition(const cVector3f&in avWorldPos)");
+  binding.Adapter<[](cBeamEnd* self, const script::ScriptMatrix& a0) -> void { self->SetWorldMatrix(a0); }>("void SetWorldMatrix(const cMatrixf&in a_mtxWorldTransform)");
+  binding.Method<&cBeamEnd::GetTransformUpdateCount>("int GetTransformUpdateCount()");
+  binding.Method<&cBeamEnd::GetBoundingVolume>("cBoundingVolume@ GetBoundingVolume()");
+  binding.Method<&cBeamEnd::AddChild>("void AddChild(iEntity3D @apEntity)");
+  binding.Method<&cBeamEnd::RemoveChild>("void RemoveChild(iEntity3D @apEntity)");
+  binding.Method<&cBeamEnd::IsChild>("bool IsChild(iEntity3D @apEntity)");
+  binding.Method<&cBeamEnd::GetEntityParent>("iEntity3D@ GetEntityParent()");
+  binding.Method<&cBeamEnd::SetColor>("void SetColor(const cColor &in aColor)");
+  binding.Method<&cBeamEnd::GetColor>("const cColor& GetColor()");
+}
+
+} // namespace hpl

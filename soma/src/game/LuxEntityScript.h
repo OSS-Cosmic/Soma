@@ -24,11 +24,21 @@ enum eLuxEntityMessage
 	eLuxEntityMessage_StuckCounterIsAtMax = 1,
 	eLuxEntityMessage_EndOfPath = 2,
 	eLuxEntityMessage_AnimationOver = 3,
+    eLuxEntityMessage_PlayerDetected = 8,
+    eLuxEntityMessage_PlayerUndetected = 9,
+    eLuxEntityMessage_AtTrackNode = 11,
+    eLuxEntityMessage_EndOfTrack = 12,
 };
+
+namespace hpl { class ReflectContext; }
 
 class cLuxEntityScript
 {
 public:
+	static void Reflect(hpl::ReflectContext& context);
+	/** Retail iLuxEntity::OnInteract: runs the player interact callback, then the
+	 * script class's OnInteract; entities without a script use iLuxEntity::OnInteract. */
+	static bool EntityOnInteract(iLuxEntity *apEntity, int alType, iPhysicsBody *apBody, const cVector3f& avPos, const tString& asData);
 	cLuxEntityScript(iLuxEntity *apEntity);
 	~cLuxEntityScript();
 

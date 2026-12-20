@@ -10,6 +10,7 @@
 
 #include "graphics/Color.h"
 #include "gui/GuiTypes.h"
+#include "gui/ImGuiLayout.h"
 #include "math/MathTypes.h"
 #include "math/Easing.h"
 #include "system/SystemTypes.h"
@@ -59,7 +60,7 @@ namespace hpl {
 
 	enum eImGuiWrapMode { eImGuiWrapMode_Wrap, eImGuiWrapMode_Mirror, eImGuiWrapMode_LastEnum };
 
-	enum eImGuiLayout { eImGuiLayout_XY, eImGuiLayout_X, eImGuiLayout_X_Tabbed, eImGuiLayout_Y, eImGuiLayout_LastEnum };
+	// eImGuiLayout lives in gui/ImGuiLayout.h.
 
 	enum eImGuiWindowHeader { eImGuiWindowHeader_Full, eImGuiWindowHeader_FitCaption };
 

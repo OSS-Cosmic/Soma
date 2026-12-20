@@ -5,6 +5,7 @@ namespace hpl { class ReflectContext; }
 
 #include "LuxBase.h"
 #include <vector>
+#include <map>
 class iLuxEntity;
 class iLuxEntityComponent {
 public:
@@ -44,7 +45,29 @@ public:
  void SetWallAvoidanceActive(bool x) { mbWall=x; }
  void SetDynamicObjectAvoidanceActive(bool x) { mbDynamic=x; }
  int PlayAnimation(const tString& name, float fade, bool loop, bool transition, const tString& callback);
+ void SetUseMoveStateAnimations(bool enabled) {
+  if (mbUseMoveStateAnimations == enabled) return;
+  mbUseMoveStateAnimations = enabled;
+  mlMoveState = eMoveState_None;
+ }
+ bool GetUseMoveStateAnimations() const { return mbUseMoveStateAnimations; }
+ void StopMoving();
+ void AddSpeedState(int id) { mlConfigSpeed = id; mSpeeds[id] = mfSpeed; }
+ void SetSpeedState_Forward(float speed) { mSpeeds[mlConfigSpeed] = speed; }
+ void SetSpeedState(int id) {
+  auto it = mSpeeds.find(id);
+  if (it != mSpeeds.end()) SetMaxForwardSpeed(it->second);
+ }
  void StopTurning() { mbTurning=false; }
+ // Move-state animation thresholds (m/s, turning in rad/s), as retail cLuxCharMover.
+ void SetStoppedToWalkSpeed(float x) { mfStoppedToWalkSpeed=x; }
+ void SetWalkToRunSpeed(float x) { mfWalkToRunSpeed=x; }
+ void SetWalkToStoppedSpeed(float x) { mfWalkToStoppedSpeed=x; }
+ void SetRunToWalkSpeed(float x) { mfRunToWalkSpeed=x; }
+ void SetTurnStoppedToWalkSpeed(float x) { mfTurnStoppedToWalkSpeed=x; }
+ void SetTurnWalkToStoppedSpeed(float x) { mfTurnWalkToStoppedSpeed=x; }
+ void SetMoveSpeedAnimMul(float x) { mfMoveSpeedAnimMul=x; }
+ void SetVerticalMoveSpeedExtraAnimMul(float x) { mfVerticalMoveSpeedExtraAnimMul=x; }
  void SetMaxForwardSpeed(float x) { mfSpeed=x>0?x:0; }
  float GetMoveSpeed() const { return mbMoving?mfSpeed:0; }
  void SetCharacterBody(iCharacterBody* body) { mpCharBody=body; }
@@ -58,10 +81,24 @@ private:
  float mfWallRadius=1, mfWallSteer=1, mfDynamicDistance=2, mfDynamicMass=0, mfDynamicSteer=1;
  int mlWallSamples=5;
  bool mbWall=false, mbDynamic=false;
+ bool mbUseMoveStateAnimations = true;
+ int mlConfigSpeed = 0;
+ std::map<int, float> mSpeeds;
  int mlScriptLoop = -1;
- tString msIdleAnim, msWalkAnim, msRunAnim, msBackwardAnim, msCurrentAnim;
+ tString msIdleAnim, msWalkAnim, msRunAnim, msBackwardAnim;
+ // Retail move-state machine (cLuxCharMover::UpdateMoveAnimation): the state
+ // follows the body's measured speed with hysteresis, so re-paths and
+ // waypoint switches do not flip idle/walk.
+ enum { eMoveState_Backward, eMoveState_Idle, eMoveState_Walk, eMoveState_Run, eMoveState_None };
+ int mlMoveState = eMoveState_None;
+ float mfStoppedToWalkSpeed=0.05f, mfWalkToRunSpeed=1.0f, mfWalkToStoppedSpeed=0.1f, mfRunToWalkSpeed=0.9f;
+ float mfTurnStoppedToWalkSpeed=0.07f, mfTurnWalkToStoppedSpeed=0.03f;
+ float mfMoveSpeedAnimMul=1.0f, mfVerticalMoveSpeedExtraAnimMul=0.0f;
+ float mfTurnSpeed=0;
+ float mfGaitVerticalSpeed=0;
  cVector3f Steer(const cVector3f& direction);
- void UpdateAnimation(bool moving);
+ void UpdateMovement(iCharacterBody* body, float dt);
+ void UpdateMoveAnimation(float dt);
  bool mbMoving=false, mbTurning=false, mbSlow=false;
 };
 class cLuxHeadTracker: public iLuxEntityComponent {

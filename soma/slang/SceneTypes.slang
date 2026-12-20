@@ -283,6 +283,38 @@ SLANG_PUBLIC struct DiffuseMaterial {
     SLANG_PUBLIC float projNormalMapBlendImpact;
 };
 
+// SOMA terrain (MATERIAL_TYPE_TERRAIN). `base` is a complete DiffuseMaterial
+// filled from the terrain's base material, so consumers that do not know the
+// terrain type shade the base layer. The rest drives the per-pixel blend of
+// MaterialTerrain.slang (retail cache_terrain_diffuse_frag): layer slot
+// i = blendLayer * 4 + channel takes its weight from blendTex[i / 4].channel.
+// All layer UVs are the vertex UV (world xz) times the layer's tile amount.
+SLANG_PUBLIC struct TerrainLayer {
+    SLANG_PUBLIC uint  diffuseTex;                   // kInvalidTextureIndex = empty slot
+    SLANG_PUBLIC uint  normalTex;
+    SLANG_PUBLIC uint  specularTex;
+    SLANG_PUBLIC float tile;
+    SLANG_PUBLIC float oneMinusFadeStart;            // 1 - StartFadeValue
+    SLANG_PUBLIC uint  packed;                       // detail amount unorm8 x3 (bits 0-23), bit 24 = normal map BC5
+};
+
+SLANG_PUBLIC struct TerrainMaterial {
+    SLANG_PUBLIC DiffuseMaterial base;               // base.type = MATERIAL_TYPE_TERRAIN
+    SLANG_PUBLIC float baseTile;
+    SLANG_PUBLIC uint  basePacked;                   // as TerrainLayer.packed
+    SLANG_PUBLIC uint  blendTex[2];                  // RGBA weight maps, kInvalidTextureIndex when absent
+    SLANG_PUBLIC float blendUvScaleX;                // blend uv = worldxz * scale + offset
+    SLANG_PUBLIC float blendUvScaleZ;
+    SLANG_PUBLIC float blendUvOffsetX;
+    SLANG_PUBLIC float blendUvOffsetZ;
+    SLANG_PUBLIC uint  layerSlotCount;               // 0..kTerrainMaxLayers
+    SLANG_PUBLIC uint  detailTex[3];                 // <DetailTextures>, sampled at worldxz * detailScale
+    SLANG_PUBLIC float detailScale[3];
+    SLANG_PUBLIC float detailFadeStart;
+    SLANG_PUBLIC float detailFadeLength;
+    SLANG_PUBLIC TerrainLayer layers[8];             // kTerrainMaxLayers
+};
+
 // GPU twin of MaterialTranslucent (Material.h). All bool flags
 // (isAffectedByLightLevel, hasRefraction, refractionEdgeCheck,
 // refractionNormals) and the eMaterialBlendMode pack into materialConfig.
@@ -416,7 +448,8 @@ SLANG_PUBLIC struct GpuDecal {
     // facing away from it (matches DecalCreator's per-triangle backface cull).
     SLANG_PUBLIC float3   projAxisWS;
     // SOMA deferred_gbuffer_decal extras (kInvalidTextureIndex = absent).
-    // decalConfig: kMaterialFlagNormalMapBC5 for the normal map.
+    // decalConfig: kMaterialFlagNormalMapBC5 for the normal map,
+    // kDecalConfigUnlit for a translucent-type decal material.
     SLANG_PUBLIC uint     decalConfig;
     SLANG_PUBLIC uint     normalTexIndex;
     SLANG_PUBLIC uint     specularTexIndex;
@@ -440,10 +473,12 @@ SLANG_PUBLIC struct GpuDecal {
 // Both structs are 16 bytes under scalar layout.
 // -----------------------------------------------------------------------------
 
-// One world-space probe request; padding keeps the CPU/GPU stride explicit.
+// One world-space probe request. excludeId is one light the probe must not
+// see (packLightId), or kLightProbeNoExclude: the player's sensor hides the
+// lantern, a photocell in the same dispatch must still see it.
 SLANG_PUBLIC struct LightProbeRequest {
     SLANG_PUBLIC float3 posW;
-    SLANG_PUBLIC float  padding;
+    SLANG_PUBLIC uint   excludeId;
 };
 
 // Shadow-tested direct LightSample.Li plus the full-sphere integral of incoming

@@ -24,6 +24,8 @@
 #include "resources/AnimationManager.h"
 
 #include "system/LowLevelSystem.h"
+#include "impl/ReflectContext.h"
+#include "impl/ScriptMathTypes.h"
 
 
 namespace hpl {
@@ -403,3 +405,44 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 }
+
+//-----------------------------------------------------------------------
+// Script reflection
+
+namespace hpl {
+
+void cAnimationState::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cAnimationState>("cAnimationState");
+  binding.Method<&cAnimationState::GetName>("const tString& GetName()");
+  binding.Method<&cAnimationState::Update>("void Update(float afTimeStep)");
+  binding.Method<&cAnimationState::DataIsInMeshFile>("bool DataIsInMeshFile()");
+  binding.Method<&cAnimationState::IsFading>("bool IsFading()");
+  binding.Method<&cAnimationState::IsOver>("bool IsOver()");
+  binding.Method<&cAnimationState::FadeIn>("void FadeIn(float afTime)");
+  binding.Method<&cAnimationState::FadeOut>("void FadeOut(float afTime)");
+  binding.Method<&cAnimationState::SetLength>("void SetLength(float afLength)");
+  binding.Method<&cAnimationState::GetLength>("float GetLength()");
+  binding.Method<&cAnimationState::SetWeight>("void SetWeight(float afWeight)");
+  binding.Method<&cAnimationState::GetWeight>("float GetWeight()");
+  binding.Method<&cAnimationState::SetSpeed>("void SetSpeed(float afSpeed)");
+  binding.Method<&cAnimationState::GetSpeed>("float GetSpeed()");
+  binding.Method<&cAnimationState::SetBaseSpeed>("void SetBaseSpeed(float afSpeed)");
+  binding.Method<&cAnimationState::GetBaseSpeed>("float GetBaseSpeed()");
+  binding.Method<&cAnimationState::SetTimePosition>("void SetTimePosition(float afPosition)");
+  binding.Method<&cAnimationState::GetTimePosition>("float GetTimePosition()");
+  binding.Method<&cAnimationState::GetPreviousTimePosition>("float GetPreviousTimePosition()");
+  binding.Method<&cAnimationState::SetRelativeTimePosition>("void SetRelativeTimePosition(float afPosition)");
+  binding.Method<&cAnimationState::GetRelativeTimePosition>("float GetRelativeTimePosition()");
+  binding.Method<&cAnimationState::IsActive>("bool IsActive()");
+  binding.Method<&cAnimationState::SetActive>("void SetActive(bool abActive)");
+  binding.Method<&cAnimationState::IsLooping>("bool IsLooping()");
+  binding.Method<&cAnimationState::SetLoop>("void SetLoop(bool abLoop)");
+  binding.Method<&cAnimationState::IsPaused>("bool IsPaused()");
+  binding.Method<&cAnimationState::SetPaused>("void SetPaused(bool abPaused)");
+  binding.Method<&cAnimationState::AddTimePosition>("void AddTimePosition(float afAdd)");
+  binding.Method<&cAnimationState::GetAnimation>("cAnimation@ GetAnimation()");
+  binding.Method<&cAnimationState::GetFadeStep>("float GetFadeStep()");
+  binding.Method<&cAnimationState::SetFadeStep>("void SetFadeStep(float afX)");
+}
+
+} // namespace hpl

@@ -21,21 +21,11 @@
 
 #include "LuxMap.h"
 #include "LuxPlayer.h"
-#include "LuxPlayerHelpers.h"
-#include "LuxPlayerHands.h"
-#include "LuxHandObject.h"
-#include "LuxPlayerState.h"
-#include "LuxInventory.h"
 #include "LuxMapHandler.h"
 #include "LuxMusicHandler.h"
-#include "LuxEnemy.h"
-#include "LuxJournal.h"
 #include "LuxEffectHandler.h"
 #include "LuxGlobalDataHandler.h"
-#include "LuxHintHandler.h"
-#include "LuxInsanityHandler.h"
 #include "LuxLoadScreenHandler.h"
-#include "LuxMoveState_Normal.h"
 
 
 //////////////////////////////////////////////////////////////////////////
@@ -74,148 +64,6 @@ kSerializeVar(mlPrevTextNumBitFlags, eSerializeType_Int32)
 kEndSerialize()
 
 //-----------------------------------------------------------------------
-
-//////////////////////////////////////////////////////////////////////////
-// HINT HANDLER
-//////////////////////////////////////////////////////////////////////////
-
-//-----------------------------------------------------------------------
-
-void cLuxInsanityHandler_SaveData::FromInsanityHandler(cLuxInsanityHandler *apData)
-{
-	mfNewEventCount = apData->mfNewEventCount;
-
-	//Events
-    mvEvents.Resize(apData->mvEvents.size());
-	for(size_t i=0; i<mvEvents.Size(); ++i)
-	{
-		mvEvents[i].mbUsed = apData->mvEvents[i]->IsUsed();
-	}
-
-	//Disabled Events
-	for(tStringSetIt it = apData->m_setDisabledSets.begin(); it != apData->m_setDisabledSets.end(); ++it)
-	{
-		mvDisabledSets.Add(cLuxInsanityHandler_Set_SaveData(*it));
-	}
-}
-
-void cLuxInsanityHandler_SaveData::ToInsanityHandler(cLuxMap *apMap, cLuxInsanityHandler *apData)
-{
-	apData->mfNewEventCount = mfNewEventCount;
-
-	//Events
-	if(mvEvents.Size() == apData->mvEvents.size())
-	{
-		for(size_t i=0; i<mvEvents.Size(); ++i)
-		{
-			apData->mvEvents[i]->SetUsed(mvEvents[i].mbUsed);
-		}
-	}
-
-	//Disabled Events
-	apData->m_setDisabledSets.clear();
-	for(size_t i=0; i<mvDisabledSets.Size(); ++i)
-	{
-		apData->m_setDisabledSets.insert(mvDisabledSets[i].msName);
-	}
-}
-
-//-----------------------------------------------------------------------
-
-kBeginSerializeBase(cLuxInsanityHandler_Event_SaveData)
-
-kSerializeVar(mbUsed, eSerializeType_Bool)
-
-kEndSerialize()
-
-kBeginSerializeBase(cLuxInsanityHandler_Set_SaveData)
-
-kSerializeVar(msName, eSerializeType_String)
-
-kEndSerialize()
-
-kBeginSerializeBase(cLuxInsanityHandler_SaveData)
-
-kSerializeVar(mfNewEventCount, eSerializeType_Float32)
-kSerializeClassContainer(mvEvents, cLuxInsanityHandler_Event_SaveData, eSerializeType_Class)
-kSerializeClassContainer(mvDisabledSets, cLuxInsanityHandler_Set_SaveData, eSerializeType_Class)
-
-kEndSerialize()
-
-//////////////////////////////////////////////////////////////////////////
-// HINT HANDLER
-//////////////////////////////////////////////////////////////////////////
-
-//-----------------------------------------------------------------------
-void cLuxHintHandler_SaveData::FromHintHandler(cLuxHintHandler *apData)
-{
-	///////////////////////
-	// Hints given
-	tStringSetIt it = apData->m_setHintsGiven.begin();
-	for(; it != apData->m_setHintsGiven.end(); ++it)
-	{
-		cLuxHintHandler_Hint_SaveData hint;
-
-		hint.msName = *it;
-
-		mlstHintsGiven.Add(hint);
-	}
-
-	///////////////////////
-	// Hints blocked
-	it = apData->m_setHintsBlocked.begin();
-	for(; it != apData->m_setHintsBlocked.end(); ++it)
-	{
-		cLuxHintHandler_Hint_SaveData hint;
-
-		hint.msName = *it;
-
-		mlstHintsBlocked.Add(hint);
-	}
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxHintHandler_SaveData::ToHintHandler(cLuxMap *apMap, cLuxHintHandler *apData)
-{
-	///////////////////////
-	// Hints given
-	apData->m_setHintsGiven.clear();
-	cContainerListIterator<cLuxHintHandler_Hint_SaveData> it = mlstHintsGiven.GetIterator();
-	while(it.HasNext())
-	{
-		cLuxHintHandler_Hint_SaveData &hint = it.Next();
-		apData->m_setHintsGiven.insert(hint.msName);
-	}
-
-	///////////////////////
-	// Hints blocked
-	apData->m_setHintsBlocked.clear();
-	it = mlstHintsBlocked.GetIterator();
-	while(it.HasNext())
-	{
-		cLuxHintHandler_Hint_SaveData &hint = it.Next();
-		apData->m_setHintsBlocked.insert(hint.msName);
-	}
-}
-
-//-----------------------------------------------------------------------
-
-kBeginSerializeBase(cLuxHintHandler_Hint_SaveData)
-
-kSerializeVar(msName, eSerializeType_String)
-
-kEndSerialize()
-
-kBeginSerializeBase(cLuxHintHandler_SaveData)
-
-kSerializeClassContainer(mlstHintsGiven, cLuxHintHandler_Hint_SaveData, eSerializeType_Class)
-kSerializeClassContainer(mlstHintsBlocked, cLuxHintHandler_Hint_SaveData, eSerializeType_Class)
-
-kEndSerialize()
-
-//-----------------------------------------------------------------------
-
 
 //////////////////////////////////////////////////////////////////////////
 // GLOBAL DATA HANDLER
@@ -349,7 +197,7 @@ void cLuxEffectHandler_SaveData::FromEffectHandler(cLuxEffectHandler *apEffects)
 	
 	//////////////////////
 	// Sound volume and speed mul
-	cSoundHandler *pSoundHandler = gpBase->mpEngine->GetSound()->GetSoundHandler();
+	cSoundHandler *pSoundHandler = Interface<cEngine>::Get()->GetSound()->GetSoundHandler();
 	mvGlobalSoundVolumeMul.Resize(eLuxGlobalVolumeType_LastEnum);
 	mvGlobalSoundSpeedMul.Resize(eLuxGlobalVolumeType_LastEnum);
 	for(size_t i=0; i<eLuxGlobalVolumeType_LastEnum; ++i)
@@ -376,7 +224,7 @@ void cLuxEffectHandler_SaveData::ToEffectHandler(cLuxMap *apMap, cLuxEffectHandl
 	// ImageTrail
 	cLuxEffect_ImageTrail *pImageTrail = apEffects->GetImageTrail();
 
-	gpBase->mpMapHandler->GetPostEffect_ImageTrail()->SetActive(mbImageTrail_Active);
+	Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_ImageTrail()->SetActive(mbImageTrail_Active);
 	pImageTrail->mbActive = mbImageTrail_Active;
 	pImageTrail->mfAmount = mfImageTrail_Amount;
 	pImageTrail->mfAmountGoal = mfImageTrail_AmountGoal;
@@ -386,7 +234,7 @@ void cLuxEffectHandler_SaveData::ToEffectHandler(cLuxMap *apMap, cLuxEffectHandl
 	// Sepia COlor
 	cLuxEffect_SepiaColor *pSepiaColor = apEffects->GetSepiaColor();
 
-	gpBase->mpMapHandler->GetPostEffect_Sepia()->SetActive(mbSepiaColor_Active);
+	Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_Sepia()->SetActive(mbSepiaColor_Active);
 	pSepiaColor->mbActive = mbSepiaColor_Active;
 	pSepiaColor->mfAmount = mfSepiaColor_Amount;
 	pSepiaColor->mfAmountGoal = mfSepiaColor_AmountGoal;
@@ -396,7 +244,7 @@ void cLuxEffectHandler_SaveData::ToEffectHandler(cLuxMap *apMap, cLuxEffectHandl
 	// Radial blur
 	cLuxEffect_RadialBlur *pRadialBlur = apEffects->GetRadialBlur();
 
-	gpBase->mpMapHandler->GetPostEffect_RadialBlur()->SetActive(mbRadialBlur_Active);
+	Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_RadialBlur()->SetActive(mbRadialBlur_Active);
 	pRadialBlur->mbActive = mbRadialBlur_Active;
 	pRadialBlur->mfSize = mfRadialBlur_Size;
 	pRadialBlur->mfBlurStartDist = mfRadialBlur_BlurStartDist;
@@ -415,7 +263,7 @@ void cLuxEffectHandler_SaveData::ToEffectHandler(cLuxMap *apMap, cLuxEffectHandl
 	
 	//////////////////////
 	// Sound volume and speed mul
-	cSoundHandler *pSoundHandler = gpBase->mpEngine->GetSound()->GetSoundHandler();
+	cSoundHandler *pSoundHandler = Interface<cEngine>::Get()->GetSound()->GetSoundHandler();
 
 	for(size_t i=0; i<mvGlobalSoundVolumeMul.Size(); ++i)
 	{
@@ -505,9 +353,6 @@ void cLuxMusicHandler_SaveData::FromMusicHandler(cLuxMusicHandler *apMusic)
 	///////////////////
 	// Vars
 	mlCurrentMaxPrio = apMusic->mlCurrentMaxPrio;
-	mbEnemyClosePlaying = apMusic->mbEnemyClosePlaying;
-	mbAttackPlaying = apMusic->mbEnemyPlaying[eLuxEnemyMusic_Attack];
-	mbSearchPlaying = apMusic->mbEnemyPlaying[eLuxEnemyMusic_Search];
 
 	///////////////////
 	// Music
@@ -519,25 +364,6 @@ void cLuxMusicHandler_SaveData::FromMusicHandler(cLuxMusicHandler *apMusic)
 		mvMusic[i].mbResume = apMusic->mvGameMusic[i].mbResume;
 		mvMusic[i].mfVolume = apMusic->mvGameMusic[i].mfVolume;
 		mvMusic[i].mbSpecialEffect = apMusic->mvGameMusic[i].mbSpecialEffect;
-	}
-
-	///////////////////
-	// Enemies
-
-	//Attackers
-	tLuxEnemySetIt it = apMusic->m_setEnemies[eLuxEnemyMusic_Attack].begin();
-	for(; it != apMusic->m_setEnemies[eLuxEnemyMusic_Attack].end(); ++it)
-	{
-		iLuxEnemy *pEnemy = *it;
-		mvAttackerIDs.Add(pEnemy->GetID());
-	}
-
-	//Searchers
-	it = apMusic->m_setEnemies[eLuxEnemyMusic_Search].begin();
-	for(; it != apMusic->m_setEnemies[eLuxEnemyMusic_Search].end(); ++it)
-	{
-		iLuxEnemy *pEnemy = *it;
-		mvAttackerIDs.Add(pEnemy->GetID());
 	}
 }
 
@@ -567,9 +393,6 @@ void cLuxMusicHandler_SaveData::ToMusicHandler(cLuxMap *apMap, cLuxMusicHandler 
 	///////////////////
 	// Vars
 	apMusic->mlCurrentMaxPrio = mlCurrentMaxPrio;
-	apMusic->mbEnemyClosePlaying = mbEnemyClosePlaying;
-	apMusic->mbEnemyPlaying[eLuxEnemyMusic_Attack] = mbAttackPlaying;
-	apMusic->mbEnemyPlaying[eLuxEnemyMusic_Search] = mbSearchPlaying;
 
 	
 	///////////////////
@@ -581,39 +404,6 @@ void cLuxMusicHandler_SaveData::ToMusicHandler(cLuxMap *apMap, cLuxMusicHandler 
 		apMusic->mvGameMusic[i].mbResume = mvMusic[i].mbResume;
 		apMusic->mvGameMusic[i].mfVolume = mvMusic[i].mfVolume;
 		apMusic->mvGameMusic[i].mbSpecialEffect = mvMusic[i].mbSpecialEffect;
-	}
-
-	///////////////////
-	// Enemies
-
-	//Attackers
-	for(size_t i=0; i<mvAttackerIDs.Size(); ++i)
-	{
-		iLuxEntity *pEntity = apMap->GetEntityByID(mvAttackerIDs[i]);
-        if(pEntity && pEntity->GetEntityType() == eLuxEntityType_Enemy)
-		{
-			iLuxEnemy *pEnemy = static_cast<iLuxEnemy*>(pEntity);
-			apMusic->m_setEnemies[eLuxEnemyMusic_Attack].insert(pEnemy);
-		}
-		else
-		{
-			Warning("Could not find entity with id %d\n", mvAttackerIDs[i]);
-		}
-	}
-
-	//Searchers
-	for(size_t i=0; i<mvSearcherIDs.Size(); ++i)
-	{
-		iLuxEntity *pEntity = apMap->GetEntityByID(mvSearcherIDs[i]);
-		if(pEntity && pEntity->GetEntityType() == eLuxEntityType_Enemy)
-		{
-			iLuxEnemy *pEnemy = static_cast<iLuxEnemy*>(pEntity);
-			apMusic->m_setEnemies[eLuxEnemyMusic_Search].insert(pEnemy);
-		}
-		else
-		{
-			Warning("Could not find entity with id %d\n", mvAttackerIDs[i]);
-		}
 	}
 }
 
@@ -638,356 +428,11 @@ kSerializeVar(mfCurrentMusicTime, eSerializeType_Float32)
 kSerializeVar(mbCurrentMusicLoop, eSerializeType_Bool)
 
 kSerializeVar(mlCurrentMaxPrio, eSerializeType_Int32)
-kSerializeVar(mbEnemyClosePlaying, eSerializeType_Bool)
-kSerializeVar(mbAttackPlaying, eSerializeType_Bool)
-kSerializeVar(mbSearchPlaying, eSerializeType_Bool)
 
 kSerializeClassContainer(mvMusic,  cLuxMusicHandler_Music_SaveData, eSerializeType_Class)
-kSerializeVarContainer(mvAttackerIDs,eSerializeType_Int32)
-kSerializeVarContainer(mvSearcherIDs,eSerializeType_Int32)
 kEndSerialize()
 
 //-----------------------------------------------------------------------
-
-//////////////////////////////////////////////////////////////////////////
-// JOURNAL DIARY CONTAINER
-//////////////////////////////////////////////////////////////////////////
-
-//-----------------------------------------------------------------------
-
-kBeginSerializeBase(cLuxJournal_DiaryCont_SaveData)
-kSerializeVar(msType, eSerializeType_String)
-kSerializeClassContainer(mvDiaries, cLuxDiary, eSerializeType_Class)
-kEndSerialize()
-
-
-//-----------------------------------------------------------------------
-
-//////////////////////////////////////////////////////////////////////////
-// JOURNAL
-//////////////////////////////////////////////////////////////////////////
-
-//-----------------------------------------------------------------------
-
-cLuxJournal_SaveData::cLuxJournal_SaveData()
-{
-
-}
-
-//-----------------------------------------------------------------------
-
-cLuxJournal_SaveData::~cLuxJournal_SaveData()
-{
-
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxJournal_SaveData::FromJournal(cLuxJournal *apJournal)
-{
-	/////////////
-	//Vars
-	mlLastReadTextCat = apJournal->mlLastReadTextCat;
-	mlLastReadTextEntry = apJournal->mlLastReadTextEntry;
-	mlLastReadTextType = apJournal->mlLastReadTextType;
-
-	/////////////
-	//Notes
-    mvNotes.Resize(apJournal->mvNotes.size());
-	for(size_t i=0; i<mvNotes.Size(); ++i)
-	{
-		mvNotes[i] = *apJournal->mvNotes[i];
-	}
-
-	/////////////
-	//Diaries
-	mvDiaryConts.Resize(apJournal->mvDiaryContainers.size());
-	for(size_t cont=0; cont<mvDiaryConts.Size(); ++cont)
-	{
-		mvDiaryConts[cont].msType = apJournal->mvDiaryContainers[cont]->msType;
-		mvDiaryConts[cont].mvDiaries.Resize(apJournal->mvDiaryContainers[cont]->mvDiaries.size());
-		for(size_t i=0; i<mvDiaryConts[cont].mvDiaries.Size(); ++i)
-		{
-			mvDiaryConts[cont].mvDiaries[i] = *apJournal->mvDiaryContainers[cont]->mvDiaries[i];
-		}
-	}
-
-	/////////////
-	//Quest notes
-	mvQuestNotes.Resize(apJournal->mvQuestNotes.size());
-	for(size_t i=0; i<mvQuestNotes.Size(); ++i)
-	{
-		mvQuestNotes[i] = *apJournal->mvQuestNotes[i];
-	}
-}
-
-void cLuxJournal_SaveData::ToJournal(cLuxMap *apMap, cLuxJournal *apJournal)
-{
-	/////////////
-	//Vars
-	apJournal->mlLastReadTextCat = mlLastReadTextCat;
-	apJournal->mlLastReadTextEntry = mlLastReadTextEntry;
-	apJournal->mlLastReadTextType = mlLastReadTextType;
-
-	/////////////
-	//Notes
-	apJournal->mvNotes.resize(mvNotes.Size());
-	for(size_t i=0; i<mvNotes.Size(); ++i)
-	{
-		apJournal->mvNotes[i] = hplNew(cLuxNote, ());
-		*apJournal->mvNotes[i] = mvNotes[i];
-	}
-
-	/////////////
-	//Diaries
-	apJournal->mvDiaryContainers.resize(mvDiaryConts.Size());
-	for(size_t cont=0; cont<mvDiaryConts.Size(); ++cont)
-	{
-		apJournal->mvDiaryContainers[cont] = hplNew(cLuxDiaryContainer, ());
-		apJournal->mvDiaryContainers[cont]->msType = mvDiaryConts[cont].msType;
-		apJournal->mvDiaryContainers[cont]->mvDiaries.resize(mvDiaryConts[cont].mvDiaries.Size());
-		for(size_t i=0; i<mvDiaryConts[cont].mvDiaries.Size(); ++i)
-		{
-			apJournal->mvDiaryContainers[cont]->mvDiaries[i] = hplNew(cLuxDiary, ());
-			*apJournal->mvDiaryContainers[cont]->mvDiaries[i] = mvDiaryConts[cont].mvDiaries[i];
-		}
-	}
-
-	/////////////
-	//QuestNotes
-	apJournal->mvQuestNotes.resize(mvQuestNotes.Size());
-	for(size_t i=0; i<mvQuestNotes.Size(); ++i)
-	{
-		apJournal->mvQuestNotes[i] = hplNew(cLuxQuestNote, ());
-		*apJournal->mvQuestNotes[i] = mvQuestNotes[i];
-	}
-}
-
-//-----------------------------------------------------------------------
-
-kBeginSerializeBase(cLuxJournal_SaveData)
-kSerializeVar(mlLastReadTextCat, eSerializeType_Int32)
-kSerializeVar(mlLastReadTextEntry, eSerializeType_Int32)
-kSerializeVar(mlLastReadTextType, eSerializeType_Int32)
-kSerializeClassContainer(mvNotes, cLuxNote, eSerializeType_Class)
-kSerializeClassContainer(mvDiaryConts, cLuxJournal_DiaryCont_SaveData, eSerializeType_Class)
-kSerializeClassContainer(mvQuestNotes, cLuxQuestNote, eSerializeType_Class)
-kEndSerialize()
-
-//-----------------------------------------------------------------------
-
-
-//////////////////////////////////////////////////////////////////////////
-// INVENTORY ITEM
-//////////////////////////////////////////////////////////////////////////
-
-//-----------------------------------------------------------------------
-
-void cLuxInventory_Item_SaveData::FromItem(cLuxInventory_Item *apItem)
-{
-	msName = apItem->GetName();
-	msSubType = apItem->GetSubType();
-	mlType = apItem->GetType();
-	msVal = apItem->GetStringVal();
-	msExtraVal = apItem->GetExtraStringVal();
-
-	msImageFile = apItem->GetImageName();
-
-	mfAmount = apItem->GetAmount();
-	mlCount = apItem->GetCount();
-	msGameNameEntry = apItem->GetGameNameEntry();
-	msGameDescEntry = apItem->GetGameDescEntry();
-}
-
-//-----------------------------------------------------------------------
-
-kBeginSerializeBase(cLuxInventory_Item_SaveData)
-kSerializeVar(msName, eSerializeType_String)
-kSerializeVar(mlType, eSerializeType_Int32)
-kSerializeVar(msSubType, eSerializeType_String)
-kSerializeVar(msVal, eSerializeType_String)
-kSerializeVar(msExtraVal, eSerializeType_String)
-
-kSerializeVar(msImageFile, eSerializeType_String)
-
-kSerializeVar(mfAmount, eSerializeType_Float32)
-kSerializeVar(mlCount, eSerializeType_Int32)
-kSerializeVar(msGameNameEntry, eSerializeType_String)
-kSerializeVar(msGameDescEntry, eSerializeType_String)
-kEndSerialize()
-
-//-----------------------------------------------------------------------
-
-
-//////////////////////////////////////////////////////////////////////////
-// INVENTORY 
-//////////////////////////////////////////////////////////////////////////
-
-//-----------------------------------------------------------------------
-
-cLuxInventory_SaveData::cLuxInventory_SaveData()
-{
-
-}
-
-cLuxInventory_SaveData::~cLuxInventory_SaveData()
-{
-
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxInventory_SaveData::FromInventory(cLuxInventory *apInventory)
-{
-	///////////////////////////
-	//Variables
-	mbDisabled = apInventory->mbDisabled;
-	mlEquippedHandItem = apInventory->GetItemIndex(apInventory->GetEquippedHandItem());
-
-	///////////////////////////
-	//Items
-	mvItems.Resize(apInventory->mvItems.size());
-	for(size_t i=0; i<mvItems.Size(); ++i)
-	{
-		mvItems[i].FromItem(apInventory->mvItems[i]);
-	}
-
-	///////////////////////////
-	//Combine callbacks
-	{
-		tLuxCombineItemsCallbackListIt it = apInventory->mlstCombineCallbacks.begin();
-		for(; it != apInventory->mlstCombineCallbacks.end(); ++it)
-		{
-			cLuxCombineItemsCallback *pCallback = *it;
-			mvCombineCallbacks.Add(*pCallback);	
-		}
-	}
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxInventory_SaveData::ToInventory(cLuxMap *apMap, cLuxInventory *apInventory)
-{
-	///////////////////////////
-	//Variables
-	apInventory->mbDisabled = mbDisabled;
-	if(mlEquippedHandItem >0)
-	{
-		cLuxInventory_Item *pItem = apInventory->GetItem(mlEquippedHandItem);
-		apInventory->SetEquippedHandItem(pItem);
-	}
-	else
-	{
-		apInventory->SetEquippedHandItem(NULL);
-	}
-
-
-	///////////////////////////
-	//Items
-	for(size_t i=0; i<mvItems.Size(); ++i)
-	{
-		cLuxInventory_Item_SaveData& saveItem = mvItems[i];
-
-		cLuxInventory_Item *pItem = apInventory->AddItem(	saveItem.msName, (eLuxItemType)saveItem.mlType, saveItem.msSubType, 
-															saveItem.msImageFile, saveItem.mfAmount, saveItem.msVal, saveItem.msExtraVal);
-		pItem->SetGameNameEntry(saveItem.msGameNameEntry);
-		pItem->SetGameDescEntry(saveItem.msGameDescEntry);
-		pItem->SetCount(saveItem.mlCount);
-	}
-
-	///////////////////////////
-	//Combine callbacks
-	for(size_t i=0; i<mvCombineCallbacks.Size(); ++i)
-	{
-		cLuxCombineItemsCallback *pCallback = hplNew(cLuxCombineItemsCallback, ());
-		*pCallback = mvCombineCallbacks[i];
-		apInventory->mlstCombineCallbacks.push_back(pCallback);
-	}
-}
-
-//-----------------------------------------------------------------------
-
-kBeginSerializeBase(cLuxInventory_SaveData)
-kSerializeVar(mbDisabled, eSerializeType_Bool)
-kSerializeVar(mlEquippedHandItem, eSerializeType_Int32)
-kSerializeClassContainer(mvItems, cLuxInventory_Item_SaveData, eSerializeType_Class)
-kSerializeClassContainer(mvCombineCallbacks, cLuxCombineItemsCallback, eSerializeType_Class)
-kEndSerialize()
-
-//-----------------------------------------------------------------------
-
-//////////////////////////////////////////////////////////////////////////
-// PLAYER HANDS
-//////////////////////////////////////////////////////////////////////////
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayerHands_SaveData::FromPlayerHands(cLuxPlayerHands *apPlayerHands)
-{
-	mlState = apPlayerHands->mHandState;
-	
-	if(apPlayerHands->mpCurrentHandObject)
-		msCurrentHandObject = apPlayerHands->mpCurrentHandObject->GetName();
-	else
-		msCurrentHandObject = "";
-
-	msCurrentAnim = apPlayerHands->msCurrentAnim;
-
-    if(apPlayerHands->mpHandsEntity) mMesh.FromMeshEntity(apPlayerHands->mpHandsEntity);
-
-	mfHandObjectChargeCount = apPlayerHands->mfHandObjectChargeCount;
-	mlHandObjectState = apPlayerHands->mlHandObjectState;
-	mbHandObjectAttackDown = apPlayerHands->mbHandObjectAttackDown;
-	mbHandObjectInteractDown = apPlayerHands->mbHandObjectInteractDown;
-	mfHandObjectAlpha = apPlayerHands->mfHandObjectAlpha;
-}
-
-void cLuxPlayerHands_SaveData::ToPlayerHands(cLuxMap *apMap, cLuxPlayerHands *apPlayerHands)
-{
-	apPlayerHands->mHandState = (eLuxHandsState)mlState;
-
-	if(msCurrentHandObject != "")
-	{
-		apPlayerHands->mpCurrentHandObject = apPlayerHands->GetHandObject(msCurrentHandObject);
-		if(apPlayerHands->mpCurrentHandObject)
-			apPlayerHands->CreateAndAttachHandObject(apMap, apPlayerHands->mpCurrentHandObject);
-	}
-
-	apPlayerHands->msCurrentAnim = msCurrentAnim;
-
-	mMesh.ToMeshEntity(apPlayerHands->mpHandsEntity);
-
-	apPlayerHands->mfHandObjectChargeCount = mfHandObjectChargeCount;
-	apPlayerHands->mlHandObjectState = mlHandObjectState;
-	apPlayerHands->mbHandObjectAttackDown = mbHandObjectAttackDown;
-	apPlayerHands->mbHandObjectInteractDown = mbHandObjectInteractDown;
-	apPlayerHands->mfHandObjectAlpha = mfHandObjectAlpha;
-
-	//If hand object is active, set state as idle
-	if(apPlayerHands->mHandState == eLuxHandsState_HandObject && apPlayerHands->mpCurrentHandObject)
-	{
-		apPlayerHands->PlayAnim(apPlayerHands->mpCurrentHandObject->GetAnimIdle(),true);
-		apPlayerHands->mHandState = eLuxHandsState_Idle;
-	}
-}
-
-//-----------------------------------------------------------------------
-
-kBeginSerializeBase(cLuxPlayerHands_SaveData)
-kSerializeVar(mlState, eSerializeType_Int32)
-kSerializeVar(msCurrentHandObject, eSerializeType_String)
-kSerializeVar(msCurrentAnim, eSerializeType_String)
-kSerializeVar(mMesh, eSerializeType_Class)
-
-kSerializeVar(mfHandObjectChargeCount, eSerializeType_Float32)
-kSerializeVar(mlHandObjectState, eSerializeType_Int32)
-kSerializeVar(mbHandObjectAttackDown, eSerializeType_Bool)
-kSerializeVar(mbHandObjectInteractDown, eSerializeType_Bool)
-kSerializeVar(mfHandObjectAlpha, eSerializeType_Float32)
-kEndSerialize()
-
-//-----------------------------------------------------------------------
-
 
 //////////////////////////////////////////////////////////////////////////
 // PLAYER
@@ -995,137 +440,14 @@ kEndSerialize()
 
 //-----------------------------------------------------------------------
 
-cLuxPlayer_SaveData::cLuxPlayer_SaveData()
-{
-	mpStateData = NULL;
-
-	// Default values on new variables, to not break old saves
-	mfDarkness_Active = true;
-	mfScriptJumpForceMul = 1.0f;
-}
-
-cLuxPlayer_SaveData::~cLuxPlayer_SaveData()
-{
-	if(mpStateData) hplDelete(mpStateData);
-}
-
-//-----------------------------------------------------------------------
-
+// Native part of the player only. The script player (cScrPlayer) and its
+// states start from Reset() after a load.
 void cLuxPlayer_SaveData::FromPlayer(cLuxPlayer *apPlayer)
 {
-	//////////////////////
-	///State
-	iLuxPlayerState *pState = apPlayer->GetCurrentStateData();
-	if(pState && pState->IsSaved())
-	{
-		mlState = apPlayer->GetCurrentState();
-
-		mpStateData = pState->CreateSaveData();
-		pState->SaveToSaveData(mpStateData);
-	}
-	else
-	{
-		mlState = eLuxPlayerState_Normal;
-		mpStateData = NULL;
-	}
-
-	//////////////////////
-	///Variables
 	mbActive = apPlayer->mbActive;
-
 	mfHealth = apPlayer->mfHealth;
-	mfSanity = apPlayer->mfSanity;
-	mfLampOil = apPlayer->mfLampOil;
 
-	mfTerror = apPlayer->mfTerror;
-	mlCoins = apPlayer->mlCoins;
-	mlTinderboxes = apPlayer->mlTinderboxes;
-
-	mvHeadSpinSpeed = apPlayer->mvHeadSpinSpeed;
-
-	mbLanternOn = apPlayer->GetHelperLantern()->IsActive();
-	mbLanternDisabled = apPlayer->GetHelperLantern()->GetDisabled();
-
-	msDeathHintCat = apPlayer->GetHelperDeath()->GetHintCat();
-	msDeathHintEntry = apPlayer->GetHelperDeath()->GetHintEntry();
-
-	cLuxMoveState_Normal *pMoveNormal = static_cast<cLuxMoveState_Normal*>(apPlayer->GetMoveStateData(eLuxMoveState_Normal));
-    mbCrouching = pMoveNormal->mbCrouching;
-
-	//////////////////////
-	/// SpawnPS
-	mbSpawnPSActive = apPlayer->GetHelperSpawnPS()->IsActive();
-	mbSpawnPSFile = apPlayer->GetHelperSpawnPS()->GetFileName();
-	
-	//////////////////////
-	/// Flashback
-	mbFlashbackActive = apPlayer->GetHelperFlashback()->mbActive;
-	mfFlashbackStartCount =	apPlayer->GetHelperFlashback()->mfFlashbackStartCount;
-	mfFlashDelay = apPlayer->GetHelperFlashback()->mfFlashDelay;
-	msFlashbackFile = apPlayer->GetHelperFlashback()->msFlashbackFile;
-	msFlashbackCallback = apPlayer->GetHelperFlashback()->msCallback;
-	mlstFlashbackQueue.Clear();
-	tLuxFlashbackDataListIt flashIt = apPlayer->GetHelperFlashback()->mlstFlashbackQueue.begin();
-	for(; flashIt != apPlayer->GetHelperFlashback()->mlstFlashbackQueue.end(); ++flashIt)
-	{
-		cLuxFlashbackData& flashData = *flashIt;
-		cLuxFlashbackData_SaveData saveData;
-		saveData.msFile = flashData.msFile;
-		saveData.msCallback = flashData.msCallback;
-
-		mlstFlashbackQueue.Add(saveData);
-	}
-
-	//////////////////////
-	/// Insanity collapse
-	mbInsanityCollapse_Active = apPlayer->GetInsanityCollapse()->mbActive;
-	mlInsanityCollapse_State = apPlayer->GetInsanityCollapse()->mlState;
-	mfInsanityCollapse_HeightAdd = apPlayer->GetInsanityCollapse()->mfHeightAdd;
-	mfInsanityCollapse_Roll = apPlayer->GetInsanityCollapse()->mfRoll;
-	mfInsanityCollapse_T = apPlayer->GetInsanityCollapse()->mfT;;
-
-	//////////////////////
-	/// Sanity
-	mfSanity_AtLowSanityCount = apPlayer->GetHelperSanity()->mfAtLowSanityCount;
-
-	//////////////////////
-	// Look At
-	mbLookAt_Active = apPlayer->GetHelperLookAt()->mbActive;
-	mvLookAt_TargetPos = apPlayer->GetHelperLookAt()->mvTargetPos;
-	mvLookAt_CurrentSpeed = apPlayer->GetHelperLookAt()->mvCurrentSpeed;
-	mfLookAt_SpeedMul = apPlayer->GetHelperLookAt()->mfSpeedMul;
-	mfLookAt_MaxSpeed = apPlayer->GetHelperLookAt()->mfMaxSpeed;
-	msLookAt_AtTargetCallback = apPlayer->GetHelperLookAt()->msAtTargetCallback;
-	mfLookAt_DestFovMul = apPlayer->GetHelperLookAt()->mfDestFovMul;
-	mfLookAt_Fov = apPlayer->GetHelperLookAt()->mfFov;
-	mfLookAt_FovSpeed = apPlayer->GetHelperLookAt()->mfFovSpeed;
-	mfLookAt_FovMaxSpeed = apPlayer->GetHelperLookAt()->mfFovMaxSpeed;
-
-	//////////////////////
-	// Darkness
-	mfDarkness_Active = apPlayer->GetHelperInDarkness()->mbActive;
-
-	//////////////////////
-	/// Misc vars
-	kCopyFromVar(apPlayer, mbIsInWater);
-	kCopyFromVar(apPlayer, msWaterStepSound);
-	kCopyFromVar(apPlayer, mfWaterSpeedMul);
-
-	kCopyFromVar(apPlayer, mbJumpDisabled);
-	kCopyFromVar(apPlayer, mbCrouchDisabled);
-	kCopyFromVar(apPlayer, mbSanityDrainDisabled);
-	kCopyFromVar(apPlayer, mbGlobalSanityDrainDisabled);
-
-	kCopyFromVar(apPlayer, mfInteractionMoveSpeedMul);
-	kCopyFromVar(apPlayer, mfEventMoveSpeedMul);
-	kCopyFromVar(apPlayer, mfEventRunSpeedMul);
-	kCopyFromVar(apPlayer, mfScriptMoveSpeedMul);
-	kCopyFromVar(apPlayer, mfScriptRunSpeedMul);
 	kCopyFromVar(apPlayer, mfLookSpeedMul);
-	kCopyFromVar(apPlayer, mfHurtMoveSpeedMul);
-	kCopyFromVar(apPlayer, mfInsanityCollapseSpeedMul);
-
-	kCopyFromVar(apPlayer, mfScriptJumpForceMul);
 
 	kCopyFromVar(apPlayer, mfAspectMul);
 	kCopyFromVar(apPlayer, mfFOVMul);
@@ -1134,26 +456,10 @@ void cLuxPlayer_SaveData::FromPlayer(cLuxPlayer *apPlayer)
 	kCopyFromVar(apPlayer, mfAspectMulSpeed);
 	kCopyFromVar(apPlayer, mfFOVMulSpeed);
 
-	kCopyFromVar(apPlayer, mfRoll);
-	kCopyFromVar(apPlayer, mfRollGoal);
-	kCopyFromVar(apPlayer, mfRollSpeedMul);
-	kCopyFromVar(apPlayer, mfRollMaxSpeed);
-
-	kCopyFromVar(apPlayer, mvCamAnimPos);
-	kCopyFromVar(apPlayer, mvCamAnimPosGoal);
-	kCopyFromVar(apPlayer, mfCamAnimPosSpeedMul);
-	kCopyFromVar(apPlayer, mfCamAnimPosMaxSpeed);
-
-	kCopyFromVar(apPlayer, mbNoFallDamage);
-
-	kCopyFromVar(apPlayer, mbScriptShowFocusIconAndCrossHair);
-
-	//TODO: Get the correct move mode!?
-
 	//////////////////////
 	///Body
 	mCharBody.FromBody(apPlayer->mpCharBody);
-	
+
 	//////////////////////
 	///Camera
 	cCamera *pCam = apPlayer->GetCamera();
@@ -1163,24 +469,6 @@ void cLuxPlayer_SaveData::FromPlayer(cLuxPlayer *apPlayer)
 	mfPitchMinLimit = pCam->GetPitchMinLimit();
 	mfYawMaxLimit = pCam->GetYawMaxLimit();
 	mfYawMinLimit = pCam->GetYawMinLimit();
-
-	mvHeadPosAdds.Resize(apPlayer->mvHeadPosAdds.size());
-	for(size_t i=0; i<mvHeadPosAdds.Size(); ++i)
-		mvHeadPosAdds[i] = apPlayer->mvHeadPosAdds[i];
-
-	///////////////////
-	// Terror Enemies
-	tLuxEnemySetIt it = apPlayer->m_setTerrorEnemies.begin();
-	for(; it != apPlayer->m_setTerrorEnemies.end(); ++it)
-	{
-		iLuxEnemy *pEnemy = *it;
-		mvTerrorEnemyIDs.Add(pEnemy->GetID());
-	}
-
-	//////////////////////
-	///Player hands
-	// Script mode: the hands belong to the player script, not the legacy helper.
-	if(apPlayer->IsScriptMode()==false) mPlayerHands.FromPlayerHands(apPlayer->GetHands());
 
 	//////////////////////
 	///Collide callbacks
@@ -1198,114 +486,10 @@ void cLuxPlayer_SaveData::FromPlayer(cLuxPlayer *apPlayer)
 
 void cLuxPlayer_SaveData::ToPlayer(cLuxMap *apMap,cLuxPlayer *apPlayer)
 {
-	//////////////////////
-	///State
-	eLuxPlayerState playerState = (eLuxPlayerState)mlState;
-	iLuxPlayerState *pState = apPlayer->GetStateData(playerState);
-
-	if(mpStateData) pState->LoadFromSaveDataBeforeEnter(apMap, mpStateData);
-	apPlayer->ChangeState(playerState);
-	if(mpStateData) pState->LoadFromSaveDataAfterEnter(apMap, mpStateData);
-
-	//////////////////////
-	///Variables
 	apPlayer->mbActive = mbActive;
-
 	apPlayer->mfHealth = mfHealth;
-	apPlayer->mfSanity = mfSanity;
-	apPlayer->mfLampOil = mfLampOil;
-	
-	apPlayer->mfTerror = mfTerror;
-	apPlayer->mlCoins = mlCoins;
-	apPlayer->mlTinderboxes = mlTinderboxes;
 
-	apPlayer->mvHeadSpinSpeed = mvHeadSpinSpeed;
-
-	apPlayer->GetHelperLantern()->SetActive(mbLanternOn, false, false);
-	apPlayer->GetHelperLantern()->SetDisabled(mbLanternDisabled);
-
-	apPlayer->GetHelperDeath()->SetHint(msDeathHintCat, msDeathHintEntry);
-
-	cLuxMoveState_Normal *pMoveNormal = static_cast<cLuxMoveState_Normal*>(apPlayer->GetMoveStateData(eLuxMoveState_Normal));
-	pMoveNormal->mbCrouching = mbCrouching;
-
-	//////////////////////
-	/// SpawnPS
-	if(mbSpawnPSActive)
-	{
-		apPlayer->GetHelperSpawnPS()->Start(mbSpawnPSFile); 
-	}
-	else
-	{
-		apPlayer->GetHelperSpawnPS()->Stop();
-	}
-	 
-	//////////////////////
-	/// Flashback
-	apPlayer->GetHelperFlashback()->mbActive = mbFlashbackActive;
-	apPlayer->GetHelperFlashback()->mfFlashbackStartCount = mfFlashbackStartCount;
-	apPlayer->GetHelperFlashback()->mfFlashDelay = mfFlashDelay;
-	apPlayer->GetHelperFlashback()->msFlashbackFile = msFlashbackFile;
-	apPlayer->GetHelperFlashback()->msCallback = msFlashbackCallback;
-	
-	apPlayer->GetHelperFlashback()->mlstFlashbackQueue.clear();
-	cContainerListIterator<cLuxFlashbackData_SaveData> flashIt =mlstFlashbackQueue.GetIterator();
-	while(flashIt.HasNext())
-	{
-		cLuxFlashbackData_SaveData saveData = flashIt.Next();
-		apPlayer->GetHelperFlashback()->mlstFlashbackQueue.push_back(cLuxFlashbackData(saveData.msFile,saveData.msCallback) );
-	}
-
-	//////////////////////
-	/// Insanity collapse
-	apPlayer->GetInsanityCollapse()->mbActive = mbInsanityCollapse_Active;
-	apPlayer->GetInsanityCollapse()->mlState = mlInsanityCollapse_State;
-	apPlayer->GetInsanityCollapse()->mfHeightAdd = mfInsanityCollapse_HeightAdd;
-	apPlayer->GetInsanityCollapse()->mfRoll = mfInsanityCollapse_Roll;
-	apPlayer->GetInsanityCollapse()->mfT = mfInsanityCollapse_T;
-
-	//////////////////////
-	/// Sanity
-	apPlayer->GetHelperSanity()->mfAtLowSanityCount = mfSanity_AtLowSanityCount;
-
-	//////////////////////
-	// Look At
-	apPlayer->GetHelperLookAt()->mbActive = mbLookAt_Active;
-	apPlayer->GetHelperLookAt()->mvTargetPos = mvLookAt_TargetPos;
-	apPlayer->GetHelperLookAt()->mvCurrentSpeed = mvLookAt_CurrentSpeed;
-	apPlayer->GetHelperLookAt()->mfSpeedMul = mfLookAt_SpeedMul;
-	apPlayer->GetHelperLookAt()->mfMaxSpeed = mfLookAt_MaxSpeed;
-	apPlayer->GetHelperLookAt()->msAtTargetCallback = msLookAt_AtTargetCallback;
-	apPlayer->GetHelperLookAt()->mfDestFovMul = mfLookAt_DestFovMul;
-	apPlayer->GetHelperLookAt()->mfFov = mfLookAt_Fov;
-	apPlayer->GetHelperLookAt()->mfFovSpeed = mfLookAt_FovSpeed;
-	apPlayer->GetHelperLookAt()->mfFovMaxSpeed = mfLookAt_FovMaxSpeed;
-	
-	//////////////////////
-	// Darkness
-	apPlayer->GetHelperInDarkness()->SetActive(mfDarkness_Active);
-
-	//////////////////////
-	/// Misc vars
-	kCopyToVar(apPlayer, mbIsInWater);
-	kCopyToVar(apPlayer, msWaterStepSound);
-	kCopyToVar(apPlayer, mfWaterSpeedMul);
-
-	kCopyToVar(apPlayer, mbJumpDisabled);
-	kCopyToVar(apPlayer, mbCrouchDisabled);
-	kCopyToVar(apPlayer, mbSanityDrainDisabled);
-	kCopyToVar(apPlayer, mbGlobalSanityDrainDisabled);
-
-	kCopyToVar(apPlayer, mfInteractionMoveSpeedMul);
-	kCopyToVar(apPlayer, mfEventMoveSpeedMul);
-	kCopyToVar(apPlayer, mfEventRunSpeedMul);
-	kCopyToVar(apPlayer, mfScriptMoveSpeedMul);
-	kCopyToVar(apPlayer, mfScriptRunSpeedMul);
 	kCopyToVar(apPlayer, mfLookSpeedMul);
-	kCopyToVar(apPlayer, mfHurtMoveSpeedMul);
-	kCopyToVar(apPlayer, mfInsanityCollapseSpeedMul);
-
-	kCopyToVar(apPlayer, mfScriptJumpForceMul);
 
 	kCopyToVar(apPlayer, mfAspectMul);
 	kCopyToVar(apPlayer, mfFOVMul);
@@ -1314,63 +498,19 @@ void cLuxPlayer_SaveData::ToPlayer(cLuxMap *apMap,cLuxPlayer *apPlayer)
 	kCopyToVar(apPlayer, mfAspectMulSpeed);
 	kCopyToVar(apPlayer, mfFOVMulSpeed);
 
-	kCopyToVar(apPlayer, mfRoll);
-	kCopyToVar(apPlayer, mfRollGoal);
-	kCopyToVar(apPlayer, mfRollSpeedMul);
-	kCopyToVar(apPlayer, mfRollMaxSpeed);
-
-	kCopyToVar(apPlayer, mvCamAnimPos);
-	kCopyToVar(apPlayer, mvCamAnimPosGoal);
-	kCopyToVar(apPlayer, mfCamAnimPosSpeedMul);
-	kCopyToVar(apPlayer, mfCamAnimPosMaxSpeed);
-
-	kCopyToVar(apPlayer, mbNoFallDamage);
-
-	kCopyToVar(apPlayer, mbScriptShowFocusIconAndCrossHair);
-
-	//TODO: Set the correct move mode!
-
-
 	//////////////////////
 	///Body
 	mCharBody.ToBody(apPlayer->mpCharBody);
-
 
 	//////////////////////
 	///Camera
 	cCamera *pCam = apPlayer->GetCamera();
 	pCam->SetPitchLimits(mfPitchMinLimit, mfPitchMaxLimit);
 	pCam->SetYawLimits(mfYawMinLimit, mfYawMaxLimit);
-	
+
 	pCam->SetPitch(mvCameraAngles.x);
 	pCam->SetYaw(mvCameraAngles.y);
 	pCam->SetRoll(mvCameraAngles.z);
-
-	if(apPlayer->mvHeadPosAdds.size() == mvHeadPosAdds.Size())
-	{
-		for(size_t i=0; i<apPlayer->mvHeadPosAdds.size(); ++i)
-			apPlayer->mvHeadPosAdds[i] = mvHeadPosAdds[i];
-	}
-	
-	///////////////////
-	// Terror Enemies
-	for(size_t i=0; i<mvTerrorEnemyIDs.Size(); ++i)
-	{
-		iLuxEntity *pEntity = apMap->GetEntityByID(mvTerrorEnemyIDs[i]);
-		if(pEntity && pEntity->GetEntityType() == eLuxEntityType_Enemy)
-		{
-			iLuxEnemy *pEnemy = static_cast<iLuxEnemy*>(pEntity);
-			apPlayer->m_setTerrorEnemies.insert(pEnemy);
-		}
-		else
-		{
-			Warning("Could not find entity with id %d\n", mvTerrorEnemyIDs[i]);
-		}
-	}
-
-	//////////////////////
-	///Player hands
-	if(apPlayer->IsScriptMode()==false) mPlayerHands.ToPlayerHands(apMap, apPlayer->GetHands());
 
 	//////////////////////
 	///Collide callbacks
@@ -1387,49 +527,12 @@ void cLuxPlayer_SaveData::ToPlayer(cLuxMap *apMap,cLuxPlayer *apPlayer)
 
 //-----------------------------------------------------------------------
 
-kBeginSerializeBase(cLuxFlashbackData_SaveData)
-
-kSerializeVar(msFile,		eSerializeType_String)
-kSerializeVar(msCallback,	eSerializeType_String)
-
-kEndSerialize()
-
-
 kBeginSerializeBase(cLuxPlayer_SaveData)
 
-kSerializeVar(mlState, eSerializeType_Int32)
-kSerializeVar(mpStateData, eSerializeType_ClassPointer)
-
 kSerializeVar(mbActive, eSerializeType_Bool)
-
 kSerializeVar(mfHealth, eSerializeType_Float32)
-kSerializeVar(mfSanity, eSerializeType_Float32)
-kSerializeVar(mfLampOil, eSerializeType_Float32)
-kSerializeVar(mfTerror, eSerializeType_Float32)
-kSerializeVar(mlCoins, eSerializeType_Int32)
-kSerializeVar(mlTinderboxes, eSerializeType_Int32)
 
-kSerializeVar(mbIsInWater, eSerializeType_Bool)
-kSerializeVar(msWaterStepSound, eSerializeType_String)
-kSerializeVar(mfWaterSpeedMul, eSerializeType_Float32)
-
-kSerializeVar(mbJumpDisabled, eSerializeType_Bool)
-kSerializeVar(mbCrouchDisabled, eSerializeType_Bool)
-kSerializeVar(mbSanityDrainDisabled, eSerializeType_Bool)
-kSerializeVar(mbGlobalSanityDrainDisabled, eSerializeType_Bool)
-
-kSerializeVar(mbCrouching, eSerializeType_Bool)
-
-kSerializeVar(mfInteractionMoveSpeedMul, eSerializeType_Float32)
-kSerializeVar(mfEventMoveSpeedMul, eSerializeType_Float32)
-kSerializeVar(mfEventRunSpeedMul, eSerializeType_Float32)
-kSerializeVar(mfScriptMoveSpeedMul, eSerializeType_Float32)
-kSerializeVar(mfScriptRunSpeedMul, eSerializeType_Float32)
 kSerializeVar(mfLookSpeedMul, eSerializeType_Float32)
-kSerializeVar(mfHurtMoveSpeedMul, eSerializeType_Float32)
-kSerializeVar(mfInsanityCollapseSpeedMul, eSerializeType_Float32)
-
-kSerializeVar(mfScriptJumpForceMul, eSerializeType_Float32)
 
 kSerializeVar(mfAspectMul, eSerializeType_Float32)
 kSerializeVar(mfFOVMul, eSerializeType_Float32)
@@ -1437,59 +540,6 @@ kSerializeVar(mfAspectMulGoal, eSerializeType_Float32)
 kSerializeVar(mfFOVMulGoal, eSerializeType_Float32)
 kSerializeVar(mfAspectMulSpeed, eSerializeType_Float32)
 kSerializeVar(mfFOVMulSpeed, eSerializeType_Float32)
-
-kSerializeVar(mfRoll, eSerializeType_Float32)
-kSerializeVar(mfRollGoal, eSerializeType_Float32)
-kSerializeVar(mfRollSpeedMul, eSerializeType_Float32)
-kSerializeVar(mfRollMaxSpeed, eSerializeType_Float32)
-
-kSerializeVar(mvCamAnimPos, eSerializeType_Vector3f)
-kSerializeVar(mvCamAnimPosGoal, eSerializeType_Vector3f)
-kSerializeVar(mfCamAnimPosSpeedMul, eSerializeType_Float32)
-kSerializeVar(mfCamAnimPosMaxSpeed, eSerializeType_Float32)
-
-kSerializeVar(mvHeadSpinSpeed, eSerializeType_Vector2f)
-
-kSerializeVar(mbNoFallDamage, eSerializeType_Bool)
-
-kSerializeVar(mbScriptShowFocusIconAndCrossHair, eSerializeType_Bool)
-
-kSerializeVar(mbLanternOn, eSerializeType_Bool)
-kSerializeVar(mbLanternDisabled, eSerializeType_Bool)
-
-kSerializeVar(msDeathHintCat, eSerializeType_String)
-kSerializeVar(msDeathHintEntry, eSerializeType_String)
-
-kSerializeVar(mbSpawnPSActive, eSerializeType_Bool)
-kSerializeVar(mbSpawnPSFile, eSerializeType_String)
-
-kSerializeVar(mbFlashbackActive, eSerializeType_Bool)
-kSerializeVar(mfFlashbackStartCount, eSerializeType_Float32)
-kSerializeVar(mfFlashDelay, eSerializeType_Float32)
-kSerializeVar(msFlashbackFile, eSerializeType_String)
-kSerializeVar(msFlashbackCallback, eSerializeType_String)
-kSerializeClassContainer(mlstFlashbackQueue,cLuxFlashbackData_SaveData, eSerializeType_Class)
-
-kSerializeVar(mbInsanityCollapse_Active, eSerializeType_Bool)
-kSerializeVar(mlInsanityCollapse_State, eSerializeType_Int32)
-kSerializeVar(mfInsanityCollapse_HeightAdd, eSerializeType_Float32)
-kSerializeVar(mfInsanityCollapse_Roll, eSerializeType_Float32)
-kSerializeVar(mfInsanityCollapse_T, eSerializeType_Float32)
-
-kSerializeVar(mfSanity_AtLowSanityCount, eSerializeType_Float32)
-
-kSerializeVar(mbLookAt_Active, eSerializeType_Bool)
-kSerializeVar(mvLookAt_TargetPos, eSerializeType_Vector3f)
-kSerializeVar(mvLookAt_CurrentSpeed, eSerializeType_Vector3f)
-kSerializeVar(mfLookAt_SpeedMul, eSerializeType_Float32)
-kSerializeVar(mfLookAt_MaxSpeed, eSerializeType_Float32)
-kSerializeVar(msLookAt_AtTargetCallback, eSerializeType_String)
-kSerializeVar(mfLookAt_DestFovMul, eSerializeType_Float32)
-kSerializeVar(mfLookAt_Fov, eSerializeType_Float32)
-kSerializeVar(mfLookAt_FovSpeed, eSerializeType_Float32)
-kSerializeVar(mfLookAt_FovMaxSpeed, eSerializeType_Float32)
-	
-kSerializeVar(mfDarkness_Active, eSerializeType_Bool)
 
 kSerializeVar(mCharBody, eSerializeType_Class)
 
@@ -1499,12 +549,6 @@ kSerializeVar(mfPitchMaxLimit, eSerializeType_Float32)
 kSerializeVar(mfPitchMinLimit, eSerializeType_Float32)
 kSerializeVar(mfYawMaxLimit, eSerializeType_Float32)
 kSerializeVar(mfYawMinLimit, eSerializeType_Float32)
-
-kSerializeClassContainer(mvHeadPosAdds, cLuxHeadPosAdd, eSerializeType_Class)
-
-kSerializeVarContainer(mvTerrorEnemyIDs, eSerializeType_Int32)
-
-kSerializeVar(mPlayerHands, eSerializeType_Class)
 
 kSerializeClassContainer(mlstCollideCallbacks, cLuxCollideCallback_SaveData, eSerializeType_Class)
 
@@ -1537,14 +581,10 @@ kSerializeVar(mbHardmode, eSerializeType_Bool)
 
 kSerializeVar(msMapFolder, eSerializeType_String)
 kSerializeVar(mMap, eSerializeType_Class)
-kSerializeVar(mInventory, eSerializeType_Class)
-kSerializeVar(mJournal, eSerializeType_Class)
 kSerializeVar(mPlayer, eSerializeType_Class)
 kSerializeVar(mMusicHandler, eSerializeType_Class)
 kSerializeVar(mEffectHandler, eSerializeType_Class)
 kSerializeVar(mGlobalDataHandler, eSerializeType_Class)
-kSerializeVar(mHintHandler, eSerializeType_Class)
-kSerializeVar(mInsanityHandler, eSerializeType_Class)
 kSerializeVar(mLoadScreenHandler, eSerializeType_Class)
 
 kSerializeVar(mpSavedMaps, eSerializeType_ClassPointer)

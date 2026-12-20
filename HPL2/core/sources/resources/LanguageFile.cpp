@@ -324,6 +324,30 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	bool cLanguageFile::AddEntryIfMissing(const tString& asCat, const tString& asName, const tWString& asText)
+	{
+		tLanguageCategoryMapIt CatIt = m_mapCategories.find(asCat);
+		cLanguageCategory *pCategory = NULL;
+		if(CatIt == m_mapCategories.end())
+		{
+			pCategory = hplNew( cLanguageCategory, () );
+			m_mapCategories.insert(tLanguageCategoryMap::value_type(asCat, pCategory));
+		}
+		else
+		{
+			pCategory = CatIt->second;
+		}
+
+		if(pCategory->m_mapEntries.find(asName) != pCategory->m_mapEntries.end()) return false;
+
+		cLanguageEntry *pEntry = hplNew( cLanguageEntry, () );
+		pEntry->mwsText = asText;
+		pCategory->m_mapEntries.insert(tLanguageEntryMap::value_type(asName, pEntry));
+		return true;
+	}
+
+	//-----------------------------------------------------------------------
+
 	const tWString& cLanguageFile::Translate(const tString& asCat, const tString& asName)
 	{
 		tLanguageCategoryMapIt CatIt = m_mapCategories.find(asCat);

@@ -22,6 +22,9 @@
 #include "math/Math.h"
 
 #include "system/LowLevelSystem.h"
+#include "impl/ReflectContext.h"
+#include "impl/ScriptMathTypes.h"
+#include "impl/ScriptChildIterator.h"
 
 namespace hpl {
 
@@ -372,3 +375,46 @@ namespace hpl {
 	
 	//-----------------------------------------------------------------------
 }
+
+//-----------------------------------------------------------------------
+// Script reflection
+
+namespace hpl {
+
+// cEntity3DIterator: cursor over a snapshot of an entity's children (impl/ScriptChildIterator.h).
+static void ReflectEntity3DIterator(ReflectContext& context) {
+  using C = script::ScriptChildCursor;
+  auto binding = context.Class<C>("cEntity3DIterator");
+  binding.Adapter<[](C* it) { return it->index < it->children.size(); }>("bool HasNext()");
+  binding.Adapter<[](C* it) -> iEntity3D* { return it->index < it->children.size() ? it->children[it->index++] : nullptr; }>("iEntity3D@ Next()");
+  binding.Adapter<[](C* it) -> iEntity3D* { return it->index < it->children.size() ? it->children[it->index] : nullptr; }>("iEntity3D@ PeekNext()");
+}
+
+void iEntity3D::Reflect(ReflectContext& context) {
+  ReflectEntity3DIterator(context);
+  auto binding = context.Class<iEntity3D>("iEntity3D");
+  binding.Adapter<&script::GetChildIterator<iEntity3D>>("cEntity3DIterator@ GetChildIterator()");
+  binding.Method<&iEntity3D::GetUniqueID>("int GetUniqueID()");
+  binding.Method<&iEntity3D::UpdateLogic>("void UpdateLogic(float afTimeStep)");
+  binding.Adapter<[](iEntity3D* self) -> const std::string& { return self->GetName(); }>("const tString& GetName() const");
+  binding.Method<&iEntity3D::SetName>("void SetName(const tString&in asName)");
+  binding.Method<&iEntity3D::HasParent>("bool HasParent()");
+  binding.Method<&iEntity3D::IsActive>("bool IsActive() const");
+  binding.Method<&iEntity3D::SetActive>("void SetActive(bool abActive)");
+  binding.Method<&iEntity3D::GetLocalPosition>("cVector3f GetLocalPosition()");
+  binding.Adapter<[](iEntity3D* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetLocalMatrix())); return m; }>("cMatrixf& GetLocalMatrix()");
+  binding.Method<&iEntity3D::GetWorldPosition>("cVector3f GetWorldPosition()");
+  binding.Adapter<[](iEntity3D* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetWorldMatrix())); return m; }>("cMatrixf& GetWorldMatrix()");
+  binding.Method<&iEntity3D::SetPosition>("void SetPosition(const cVector3f&in avPos)");
+  binding.Adapter<[](iEntity3D* self, const script::ScriptMatrix& a0) -> void { self->SetMatrix(a0); }>("void SetMatrix(const cMatrixf&in a_mtxTransform)");
+  binding.Method<&iEntity3D::SetWorldPosition>("void SetWorldPosition(const cVector3f&in avWorldPos)");
+  binding.Adapter<[](iEntity3D* self, const script::ScriptMatrix& a0) -> void { self->SetWorldMatrix(a0); }>("void SetWorldMatrix(const cMatrixf&in a_mtxWorldTransform)");
+  binding.Method<&iEntity3D::GetTransformUpdateCount>("int GetTransformUpdateCount()");
+  binding.Method<&iEntity3D::GetBoundingVolume>("cBoundingVolume@ GetBoundingVolume()");
+  binding.Method<&iEntity3D::AddChild>("void AddChild(iEntity3D @apEntity)");
+  binding.Method<&iEntity3D::RemoveChild>("void RemoveChild(iEntity3D @apEntity)");
+  binding.Method<&iEntity3D::IsChild>("bool IsChild(iEntity3D @apEntity)");
+  binding.Method<&iEntity3D::GetEntityParent>("iEntity3D@ GetEntityParent()");
+}
+
+} // namespace hpl

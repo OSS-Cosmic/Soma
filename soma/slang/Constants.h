@@ -138,10 +138,10 @@ SHARED_CONST uint kTextureSlotCapacity       = 16384u;
 // into the concrete material struct (DiffuseMaterial / TranslucentMaterial /
 // WaterMaterial). Adding a material type only needs a new enum value + struct +
 // IMaterial conformance — no new buffer/binding/range. kMaterialBlobUints must be
-// >= the largest material struct in uints (DiffuseMaterial is currently 36 → 144B;
-// the headroom is for the SOMA sway block).
+// >= the largest material struct in uints (TerrainMaterial is currently 101 →
+// 404B; DiffuseMaterial is 36).
 SHARED_CONST uint kMaterialCapacity          = 4096u;   // material table slot count
-SHARED_CONST uint kMaterialBlobUints         = 48u;     // uint32s per blob (192B; >= largest material struct)
+SHARED_CONST uint kMaterialBlobUints         = 104u;    // uint32s per blob (416B; >= largest material struct)
 SHARED_CONST uint kPointSlotLightCapacity    = 256u;
 SHARED_CONST uint kSpotSlotLightCapacity     = 256u;
 SHARED_CONST uint kAreaSlotLightCapacity     = 64u;     // rectangular area lights (rarer than point/spot)
@@ -238,6 +238,9 @@ SHARED_CONST uint kMaterialFlagEnableDissolveAlpha      = 1u << 7;
 SHARED_CONST uint kMaterialFlagEnableCubeMapAlpha       = 1u << 8;
 SHARED_CONST uint kMaterialFlagIsHeightMapSingleChannel = 1u << 9;   // parallax samples .r vs .a
 SHARED_CONST uint kMaterialFlagIsAlphaSingleChannel     = 1u << 10;
+// The CubeMapAlpha mask (tex[7]) is a one-channel texture (SOMA ships most of
+// them as 8-bit luminance DDS, uploaded as R8): the mask is in .r, not .a.
+SHARED_CONST uint kMaterialFlagIsCubeMapAlphaSingleChannel = 1u << 30;
 // Water surface — drives the V-buffer RT wave-animated refraction +
 // reflection bounce and the GIRenderPass refraction swap (water also sets
 // HasRefraction). Not a texture-presence flag; set host-side per MaterialID.
@@ -285,32 +288,19 @@ static_assert(((kMaterialFlagEnableDissolveAlpha | kMaterialFlagUseDissolveFilte
               "Dissolve flags must not overlap refraction or blend-mode bits");
 #endif
 
-// Soft particles: world-space view-depth band (meters) over which a particle
-// fades to zero alpha as it approaches the opaque geometry behind it. Larger =
-// softer/wider fade; smaller = closer to the old hard intersection edge.
-// Amnesia is meter-scale.
-SHARED_CONST float kSoftParticleFadeDistance = 0.35f;
-
-// Particle alpha rejection, ported from the original engine's
-// translucency_particle.frag (`if(finalColor.a < 0.01) { discard; }`).
-// NOT redundant with the blend state: applyBlendModulation scales .rgb only
-// and leaves .a untouched for Add/Mul/MulX2, so for those three modes this
-// test is the ONLY consumer of texture alpha. Without it, a texture whose
-// cutout lives in alpha (retail ps_glass_piece on Add, ps_glass_shards on
-// MulX2) emits its transparent-region RGB across the whole quad and reads as
-// a solid square. 0.01 rather than 0: DXT5 alpha interpolates to small
-// nonzero values in the empty region, which a `<= 0` test would let through.
-SHARED_CONST float kParticleAlphaDiscard = 0.01f;
-
 // Decal alpha rejection, from the original RendererDeferred::RenderDecals
 // (SetAlphaMode(Trans) + SetAlphaLimit(0.01) around every decal draw: a
-// fixed-function alpha test on texture * vertex colour). As with particles,
-// the Mul/MulX2/Add blends never read alpha, so this test is the only thing
+// fixed-function alpha test on texture * vertex colour).
+// The Mul/MulX2/Add blends never read alpha, so this test is the only thing
 // that cuts a decal's shape: retail dirt_coal.dds is uniformly dark RGB with
 // the stain in alpha and reads as a dark square without it. Shared by the
 // mesh-decal raster (Decal.frag) and both clustered projections
 // (Decal/DecalSurface.slang decalRejected, both renderers).
 SHARED_CONST float kDecalAlphaReject = 0.01f;
+// GpuDecal.decalConfig: the decal's material is a translucent type. HPL3 drew
+// those in the translucent pass, unlit; on a translucent receiver they stay
+// unlit, the solid and decal types are lit like the G-buffer decals they were.
+SHARED_CONST uint kDecalConfigUnlit = 1u << 31;
 
 // Blend-mode value families (see BlendModes.slang for the shared math).
 // Two DIFFERENT encodings of the same modes — do not mix them up:
@@ -358,9 +348,16 @@ SHARED_CONST uint  kLightsPerCellMax   = 32u; // candle-heavy rooms put >8 light
 
 // Gameplay light probe (LightProbePass.cs) — an off-screen, world-space
 // illumination sensor read back on the CPU. Each probe uses one workgroup to
-// gather surrounding one-bounce lighting (the player sensor uses five probes).
-SHARED_CONST uint kMaxLightProbes        = 16u;
-SHARED_CONST uint kMaxLightProbeExcludes = 4u;   // lights the sensor must not see (the player's own ambient/lantern)
+// gather surrounding one-bounce lighting. Shared by every gameplay sensor: the
+// player (five probes), enemies, photocells, scripts, the particle field.
+SHARED_CONST uint kMaxLightProbes        = 64u;
+// LightProbeRequest.excludeId when the probe sees every light.
+SHARED_CONST uint kLightProbeNoExclude   = 0xffffffffu;
+// Standard translucent / particle push constant in place of a light level
+// probe index (cStandardLightLevelProbes): nothing measures the object, so it
+// draws at full level; or its first answer arrives next frame, so it draws dark.
+SHARED_CONST uint kLightLevelProbeNone    = 0xffffffffu;
+SHARED_CONST uint kLightLevelProbePending = 0xfffffffeu;
 // Must be a power of two for the shared-memory reduction.
 SHARED_CONST uint kLightProbeSampleCount = 64u;
 

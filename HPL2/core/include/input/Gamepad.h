@@ -36,6 +36,7 @@ namespace hpl {
 		static void Reflect(hpl::ReflectContext& context);
 		iGamepad(tString asName, int alIndex);
 		virtual ~iGamepad(){}
+		virtual void SetRumble(float, int) {}
 		
 		/**
 		 * 

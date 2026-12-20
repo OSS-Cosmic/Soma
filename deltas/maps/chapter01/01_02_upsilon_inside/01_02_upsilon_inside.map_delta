@@ -151,6 +151,7 @@
     <Remove Category="Entities" ID="318769701" Name="SpotLight_9" />
     <Remove Category="Entities" ID="318770464" Name="SH_generator_room_1" />
     <Remove Category="Entities" ID="318770934" Name="SH_generator_room_2" />
+    <Remove Category="Entities" ID="318771151" Name="SH_generator_room_5" />
     <Remove Category="Entities" ID="318771440" Name="SpotLight_13" />
     <Remove Category="Entities" ID="318771445" Name="lamp_storage" />
     <Remove Category="Entities" ID="318771459" Name="storage_room_spot_1" />
@@ -169,6 +170,8 @@
     <Remove Category="Entities" ID="318772447" Name="PointLight_47" />
     <Remove Category="Entities" ID="318773097" Name="block_box_static_17" />
     <Remove Category="Entities" ID="318773438" Name="HubRoom_spot_1" />
+    <Remove Category="Entities" ID="318773805" Name="SpotLight_19" />
+    <Remove Category="Entities" ID="318773806" Name="SpotLight_20" />
     <Remove Category="Entities" ID="318774577" Name="upsilon_sign_spot_1" />
     <Remove Category="Entities" ID="318774578" Name="upsilon_sign_spot_2" />
     <Remove Category="Entities" ID="318774740" Name="control_room_spot_1" />
@@ -1049,6 +1052,15 @@
         <SetVar Name="ConnectedLight" Value="transformer_sphere_lamp_4_glow" />
         <SetVar Name="ConnectionLightType" Value="Mul" />
         <SetVar Name="IllumLightMul" Value="0" />
+    </Modify>
+    <Modify Category="Entities" ID="318770534" Name="transformers_ceiling_lamp_5">
+        <SetAttr Rotation="3.14159 1.5708 0" />
+    </Modify>
+    <Modify Category="Entities" ID="318770535" Name="transformers_ceiling_lamp_6">
+        <SetAttr Rotation="3.14159 1.5708 0" />
+    </Modify>
+    <Modify Category="Entities" ID="318770536" Name="transformers_ceiling_lamp_7">
+        <SetAttr Rotation="3.14159 1.5708 0" />
     </Modify>
     <Modify Category="Entities" ID="318771398" Name="Billboard_28">
         <SetAttr ConnectLight="" />

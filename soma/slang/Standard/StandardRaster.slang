@@ -43,8 +43,12 @@ float3 standardCubeMapFoldImpl(DiffuseMaterial material, float3 albedoLinear,
                         pow(abs(facing), material.frenselPow), 0.0f);
     if ((material.materialConfig & kMaterialFlagEnableCubeMapAlpha) != 0u &&
         material.tex[7] != kInvalidTextureIndex)
-        reflection *= (explicitFootprint ? sampleBindless2DGrad(material.tex[7], uv, uvDx, uvDy)
-                                         : sampleBindless2D(material.tex[7], uv)).a;
+    {
+        float4 envAlpha = explicitFootprint ? sampleBindless2DGrad(material.tex[7], uv, uvDx, uvDy)
+                                            : sampleBindless2D(material.tex[7], uv);
+        reflection *= (material.materialConfig & kMaterialFlagIsCubeMapAlphaSingleChannel) != 0u
+                          ? envAlpha.r : envAlpha.a;
+    }
     return sRGBToLinear(saturate(linearToSRGB(max(albedoLinear, 0.0f)) + reflection.rgb * fresnel));
 }
 
@@ -173,8 +177,12 @@ float3 standardSolidCubeReflectionImpl(DiffuseMaterial material, float3 albedo,
               .Sample(BINDLESS_MATERIAL_SAMPLER, dirW);
     if ((material.materialConfig & kMaterialFlagEnableCubeMapAlpha) != 0u &&
         material.tex[7] != kInvalidTextureIndex)
-        reflection *= (explicitFootprint ? sampleBindless2DGrad(material.tex[7], uv, uvDx, uvDy)
-                                         : sampleBindless2D(material.tex[7], uv)).a;
+    {
+        float4 envAlpha = explicitFootprint ? sampleBindless2DGrad(material.tex[7], uv, uvDx, uvDy)
+                                            : sampleBindless2D(material.tex[7], uv);
+        reflection *= (material.materialConfig & kMaterialFlagIsCubeMapAlphaSingleChannel) != 0u
+                          ? envAlpha.r : envAlpha.a;
+    }
     float eDotN = max(dot(-eyeV, shadingNormalV), 0.0f);
     float fresnel = max(material.frenselBias + (1.0f - material.frenselBias) *
                         pow(max(abs(1.0f - eDotN), 1.0e-6f), material.frenselPow), 0.0f);

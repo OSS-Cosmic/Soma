@@ -26,3 +26,19 @@ public float particleAngleFade(UniformObject obj, uint vertex, float3 position,
                           mul(modelView, float4(b, 0.0f)).xyz);
     return translucentAngleFade(normal, -viewPosition);
 }
+
+// The retail transparent pass rejects negligible changes to the framebuffer.
+// Additive and multiplicative textures can carry visible RGB at zero alpha.
+public bool particleContributes(uint mode, float4 source, float opacity, float lightLevel)
+{
+    const float epsilon = 1.0e-4f;
+    if (mode == kBlendModeAdd)
+        return max(source.r, max(source.g, source.b)) * opacity * lightLevel >= epsilon;
+    if (mode == kBlendModeMul || mode == kBlendModeMulX2)
+    {
+        float3 delta = abs(source.rgb - (mode == kBlendModeMul ? 1.0f : 0.5f));
+        float weight = mode == kBlendModeMul ? opacity : opacity * lightLevel;
+        return weight >= epsilon && max(delta.r, max(delta.g, delta.b)) >= epsilon;
+    }
+    return (mode == kBlendModeAlpha ? source.a * opacity : opacity) >= epsilon;
+}

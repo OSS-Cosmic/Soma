@@ -21,6 +21,8 @@ import TranslucentFade;
 // everything drawn before that emitter.
 [vk::binding(1, 2)] Texture2D<float4> sceneColorInput;
 [vk::binding(2, 2)] SamplerState sceneColorSampler;
+// One physical probe per AffectedByLightLevel emitter (cStandardLightLevelProbes).
+[vk::binding(80, 2)] StructuredBuffer<LightProbeResult> gLightLevelProbes;
 
 struct StandardParticleVertex
 {
@@ -35,12 +37,14 @@ struct StandardParticlePushConstants
 {
     uint blendMode;
     float sceneAlpha;
-    // Legacy per-object CPU level (StandardTranslucentLightLevel).
-    float lightLevel;
+    // gLightLevelProbes index, or kLightLevelProbeNone / kLightLevelProbePending.
+    uint lightProbeIndex;
     // Material DepthTest; zero skips the soft-depth fade (legacy nodepth sprites).
-    uint depthTest;
     // Nonzero: blending is disabled; compose against sceneColorInput.
     uint refractive;
+    uint environment;
+    float focusEnd;
+    float focusScale;
 };
 
 [vk::push_constant]
@@ -50,22 +54,6 @@ StandardParticlePushConstants gPushConstants HPL_PUSH_CONSTANT_REGISTER;
 // near plane and one is the far plane. Perspective depth needs the usual
 // reciprocal reconstruction; orthographic depth is already affine in view
 // distance and must not go through the perspective reciprocal.
-public float standardParticleSceneLinearDepth(float deviceDepth)
-{
-    if (gPerFrame.orthographicCamera != 0u)
-        return lerp(gPerFrame.zNear, gPerFrame.zFar, deviceDepth);
-
-    return gPerFrame.zNear * gPerFrame.zFar /
-        (gPerFrame.zFar - deviceDepth * (gPerFrame.zFar - gPerFrame.zNear));
-}
-
-public float standardParticleSoftIntersection(float sceneLinearDepth,
-                                              float particleLinearDepth)
-{
-    return saturate((sceneLinearDepth - particleLinearDepth) /
-                    kSoftParticleFadeDistance);
-}
-
 [shader("vertex")]
 StandardParticleVertex vsMain(uint vertexId : SV_VertexID,
                              uint drawInst : SV_InstanceID,
@@ -88,8 +76,18 @@ StandardParticleVertex vsMain(uint vertexId : SV_VertexID,
     result.viewPos = viewPosition.xyz;
     result.uv = mul(object.uvMat, float4(uv, 0.0f, 1.0f)).xy;
     result.color = color;
-    result.color.a *= particleAngleFade(object, vertexId, position,
-                                        mul(gPerFrame.viewMat, object.modelMat), result.viewPos);
+    if (gPushConstants.environment != 0u)
+    {
+        float scale = gPushConstants.focusScale;
+        if (scale != 0.0f)
+        {
+            float farWeight = saturate((-result.viewPos.z - gPushConstants.focusEnd) * abs(scale));
+            result.color.a *= scale > 0.0f ? farWeight : 1.0f - farWeight;
+        }
+    }
+    else
+        result.color.a *= particleAngleFade(object, vertexId, position,
+                                            mul(gPerFrame.viewMat, object.modelMat), result.viewPos);
     result.objectId = instanceId;
     result.positionH = mul(gPerFrame.projMat, viewPosition);
     return result;
@@ -162,8 +160,12 @@ float4 psMain(StandardParticleVertex input) : SV_TARGET
     // HPL3 Mul particles (all heat-refraction emitters): vertex alpha weights the
     // multiply toward neutral white, so fading colours (rgb 0 at alpha 0) do not
     // darken the scene.
-    if (gPushConstants.blendMode == kBlendModeMul)
-        source.rgb = lerp(float3(1.0f), source.rgb, saturate(input.color.a));
+
+    // The environment vertex path already supplies distance fade and lighting.
+    // Retail uses a simple textured colour here, without transparent-material fog.
+    if (gPushConstants.environment != 0u)
+        return encodeBlendOutputLinear(kBlendModeAlpha,
+            encodeStandardBlendSource(kBlendModeAlpha, source));
 
     float3 worldPosition = mul(gPerFrame.invViewMat,
                                float4(input.viewPos, 1.0f)).xyz;
@@ -177,38 +179,33 @@ float4 psMain(StandardParticleVertex input) : SV_TARGET
     // Fog tints the prepared source per blend mode (translucentApplyFog).
     float opacity = gPushConstants.sceneAlpha *
                     saturate(material.particleOpacityScale);
-    float softFade = 1.0f;
-    if (gPushConstants.depthTest != 0u)
-    {
-        float sceneDepth = standardSceneDepth.Load(
-            int3(int2(input.positionH.xy), 0)).r;
-        float sceneLinearDepth = standardParticleSceneLinearDepth(sceneDepth);
-        float particleLinearDepth = -input.viewPos.z;
-        // SOMA SoftParticleActive materials carry their own fade distances.
-        softFade = translucentHasSoftFade(material)
-            ? translucentSoftFade(material, particleLinearDepth, sceneLinearDepth,
-                                  source.a * opacity, gPerFrame.zNear)
-            : standardParticleSoftIntersection(sceneLinearDepth, particleLinearDepth);
-    }
-    opacity *= softFade;
-
     float lightLevel = 1.0f;
-    if ((material.materialConfig & kMaterialFlagAffectedByLightLevel) != 0u)
-        lightLevel = saturate(gPushConstants.lightLevel);
+    uint probe = gPushConstants.lightProbeIndex;
+    if ((material.materialConfig & kMaterialFlagAffectedByLightLevel) != 0u &&
+        probe != kLightLevelProbeNone)
+    {
+        // Retail GetLightLevelAtBV: luminance of the light reaching the
+        // emitter, each light's distance term halved.
+        float3 rgb = probe == kLightLevelProbePending ? float3(0) : gLightLevelProbes[probe].irradiance;
+        rgb = select(isfinite(rgb), max(rgb, 0.0f), float3(0));
+        lightLevel = saturate(0.5f * dot(rgb, float3(0.2126f, 0.7153f, 0.0721f)));
+    }
     lightLevel *= max(material.particleBrightnessScale, 0.0f);
 
-    float4 modulated = applyBlendModulation(gPushConstants.blendMode, source, opacity,
-                                            lightLevel);
-
-    // Alpha and premultiplied-alpha blending already fade coverage to zero.
-    // Cutting them off at 0.01 creates a visible contour over dark backgrounds
-    // after linear HDR blending and display encoding. Keep the legacy cutout
-    // only for modes whose RGB blending does not consume texture alpha.
-    if (gPushConstants.blendMode != kBlendModeAlpha &&
-        gPushConstants.blendMode != kBlendModePremulAlpha &&
-        modulated.a < kParticleAlphaDiscard)
+    if (!particleContributes(gPushConstants.blendMode, source, opacity, lightLevel))
+        discard;
+    if (translucentHasSoftFade(material))
+    {
+        float deviceDepth = standardSceneDepth.Load(int3(int2(input.positionH.xy), 0)).r;
+        float sceneDepth = translucentLinearDepth(deviceDepth, gPerFrame.zNear,
+            gPerFrame.zFar, gPerFrame.orthographicCamera != 0u);
+        opacity *= translucentSoftFade(material, -input.viewPos.z, sceneDepth,
+                                       source.a * opacity, gPerFrame.zNear);
+    }
+    else if (opacity <= 0.01f)
         discard;
 
+    float4 modulated = applyBlendModulation(gPushConstants.blendMode, source, opacity, lightLevel);
     modulated = encodeStandardBlendSource(gPushConstants.blendMode, modulated);
     modulated.rgb = translucentApplyFog(gPushConstants.blendMode, modulated.rgb * fog.absorption,
                                         fog.visibility, fog.color, material.fogWeight);

@@ -62,7 +62,7 @@ cLuxScriptEffect* cLuxScriptEffect::GetFromID(int alId)
 
 void cLuxScriptEffect::CreateEffectsFromFile(const tString& asFile)
 {
-	cResources *pResources = gpBase->mpEngine->GetResources();
+	cResources *pResources = Interface<cEngine>::Get()->GetResources();
 	if(pResources->GetFileSearcher()->GetFilePath(cString::GetFileName(asFile)).empty())
 		return; // Amnesia data: no script effects
 
@@ -84,7 +84,7 @@ void cLuxScriptEffect::CreateEffectsFromFile(const tString& asFile)
 		if(sName.empty() || sFile.empty() || sClass.empty() || lId < 0) continue;
 
 		cLuxScriptEffect *pEffect = hplNew(cLuxScriptEffect, ("Effect_" + sName, lId));
-		gpBase->AddGlobalModule(pEffect);
+		Interface<cLuxBase>::Get()->AddGlobalModule(pEffect);
 		if(pEffect->Load(sFile, sClass)) ++lCount;
 	}
 

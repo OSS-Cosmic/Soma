@@ -109,7 +109,7 @@ bool cLuxDialogInstance::PlayCurrentSubject()
 	}
 	mbInPause = false;
 
-	cLuxVoiceHandler *pVoice = gpBase->mpVoiceHandler;
+	cLuxVoiceHandler *pVoice = Interface<cLuxBase>::Get()->mpVoiceHandler;
 	if(!pVoice->Play(s->msSubject, -1, "", 100)) return false; // retail: the instance stalls
 	RunCurrentSubjectCallback(true);
 	cLuxVoiceSubject *vs = pVoice->GetSubject(s->msSubject);
@@ -221,13 +221,13 @@ bool cLuxDialogInstance::CheckEvents(bool abEnd)
 bool cLuxDialogInstance::CheckBranchEvent(cLuxDialogBranchEvent& aEvent)
 {
 	int v = (int)std::round(aEvent.mfValue);
-	cLuxVoiceHandler *pVoice = gpBase->mpVoiceHandler;
-	cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
+	cLuxVoiceHandler *pVoice = Interface<cLuxBase>::Get()->mpVoiceHandler;
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
 	switch(aEvent.mlType)
 	{
 	case eLuxDialogBranchEvent_OutOfRange:
 	{
-		cCamera *pCam = gpBase->mpPlayer ? gpBase->mpPlayer->GetCamera() : NULL;
+		cCamera *pCam = Interface<cLuxBase>::Get()->mpPlayer ? Interface<cLuxBase>::Get()->mpPlayer->GetCamera() : NULL;
 		if(pMap==NULL || pCam==NULL) return false;
 		int n = 0, lFar = 0;
 		for(cLuxDialogCharacter& c : mvCharacters)
@@ -282,12 +282,12 @@ bool cLuxDialogInstance::CheckBranchEvent(cLuxDialogBranchEvent& aEvent)
 
 void cLuxDialogInstance::UpdatePlayerLooking(float afStep)
 {
-	cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
-	cCamera *pCam = gpBase->mpPlayer ? gpBase->mpPlayer->GetCamera() : NULL;
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
+	cCamera *pCam = Interface<cLuxBase>::Get()->mpPlayer ? Interface<cLuxBase>::Get()->mpPlayer->GetCamera() : NULL;
 	if(pMap==NULL || pCam==NULL) return;
 	for(cLuxDialogCharacter& c : mvCharacters)
 	{
-		cLuxVoiceSource *pSrc = gpBase->mpVoiceHandler->GetVoiceSource(c.msName);
+		cLuxVoiceSource *pSrc = Interface<cLuxBase>::Get()->mpVoiceHandler->GetVoiceSource(c.msName);
 		iLuxEntity *pEnt = pSrc ? pMap->GetEntityByName(pSrc->msEntity) : NULL;
 		if(pEnt==NULL) continue;
 		cMeshEntity *pMesh = pEnt->GetMeshEntity();
@@ -298,7 +298,7 @@ void cLuxDialogInstance::UpdatePlayerLooking(float afStep)
 		if(pCam->GetFrustum()->CollideBoundingVolume(pBV) != eCollision_Outside)
 		{
 			// Retail casts five async rays (centre, +-up, +-right); one sync ray to the centre here.
-			bSeen = gpBase->mpMapHelper->CheckLineOfSight(pCam->GetPosition(), pBV->GetWorldCenter(), false);
+			bSeen = Interface<cLuxBase>::Get()->mpMapHelper->CheckLineOfSight(pCam->GetPosition(), pBV->GetWorldCenter(), false);
 		}
 		if(bSeen) c.mfNotLookingTime = 0;
 		else c.mfNotLookingTime += afStep;
@@ -355,7 +355,7 @@ bool cLuxDialogInstance::CheckResponseSelection()
 		if(s->mvOptions[idx].msEntry == "") break;
 		hpl3script::SetGlobalFuncArgString(2 + k++, s->mvOptions[idx].msEntry);
 	}
-	const tString sState = gpBase->mpPlayer ? gpBase->mpPlayer->GetCurrentStateName() : tString("");
+	const tString sState = Interface<cLuxBase>::Get()->mpPlayer ? Interface<cLuxBase>::Get()->mpPlayer->GetCurrentStateName() : tString("");
 	if(cLuxScriptObject::RunGlobalFunc(sState, "", "_Global_StartResponseSelection"))
 	{
 		mbWaitingForResponse = true;
@@ -459,7 +459,7 @@ void cLuxDialogHandler::End(const tString& asStartBranch)
 		return;
 	}
 	cLuxDialogInstance *inst = mpBuildInstance;
-	cLuxVoiceHandler *pVoice = gpBase->mpVoiceHandler;
+	cLuxVoiceHandler *pVoice = Interface<cLuxBase>::Get()->mpVoiceHandler;
 
 	for(auto& b : inst->mvBranches)
 		for(auto& s : b->mvSubjects)
@@ -589,7 +589,7 @@ void cLuxDialogHandler::GetCharactersInSubject(const tString& asSubject, CScript
 {
 	if(apOut==NULL) return;
 	apOut->Resize(0);
-	cLuxVoiceSubject *vs = gpBase->mpVoiceHandler->GetSubject(asSubject);
+	cLuxVoiceSubject *vs = Interface<cLuxBase>::Get()->mpVoiceHandler->GetSubject(asSubject);
 	if(vs==NULL){ Error("Dialog subject '%s' does not exist!\n", asSubject.c_str()); return; }
 	std::vector<tString> vAdded;
 	for(auto& l : vs->mvLines)

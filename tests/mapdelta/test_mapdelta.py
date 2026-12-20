@@ -101,5 +101,81 @@ class SomaDeltaTests(unittest.TestCase):
         self.assertEqual(m.delta_path_for('maps/example.hpm', 'out'), 'out/maps/example.map_delta')
 
 
+class TextPatchTests(unittest.TestCase):
+    BASE = b''.join(b'line %d\r\n' % i for i in range(1, 41))
+
+    def trees(self, folder, modified):
+        root = Path(folder)
+        base, work, patches = root / 'base', root / 'work', root / 'patches'
+        for tree, data in ((base, self.BASE), (work, modified)):
+            (tree / 'script').mkdir(parents=True)
+            (tree / 'script' / 'menu.hps').write_bytes(data)
+        return base, work, patches
+
+    def edited(self):
+        return (self.BASE.replace(b'line 5\r\n', b'line five\r\n')
+                         .replace(b'line 30\r\n', b'line 30\r\nline 30b\r\n'))
+
+    def test_round_trip_keeps_crlf_and_backs_up(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base, work, patches = self.trees(folder, self.edited())
+            self.assertEqual(m.main(['diff', str(base), str(work), '--out', str(patches)]), 0)
+            patch = patches / 'script' / 'menu.hps_patch'
+            text = patch.read_bytes()
+            self.assertNotIn(b'\r', text)
+            # Only the edits and their context travel, never the whole script.
+            self.assertNotIn(b'line 15', text)
+            report = json.loads((patches / m.REPORT_NAME).read_text())
+            self.assertEqual(report['text_patches'], [dict(
+                patch='script/menu.hps_patch', target='script/menu.hps', added_lines=2, removed_lines=1)])
+
+            script = base / 'script' / 'menu.hps'
+            args = ['apply', str(base), str(patches), '--in-place', '--backup', '--text-only']
+            self.assertEqual(m.main(args), 0)
+            self.assertEqual(script.read_bytes(), self.edited())
+            self.assertEqual(Path(str(script) + m.BACKUP_SUFFIX).read_bytes(), self.BASE)
+            # Re-running is a no-op, and a patched folder still diffs against its stash.
+            self.assertEqual(m.main(args), 0)
+            self.assertEqual(script.read_bytes(), self.edited())
+            self.assertEqual(m.main(['diff', str(base), str(base), '--out', str(patches)]), 0)
+            self.assertEqual(patch.read_bytes(), text)
+
+    def test_line_ending_only_change_is_not_a_patch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base, work, patches = self.trees(folder, self.edited().replace(b'\r\n', b'\n'))
+            self.assertEqual(m.main(['diff', str(base), str(work), '--out', str(patches)]), 0)
+            patch = m.TextPatch(patches / 'script' / 'menu.hps_patch')
+            self.assertEqual((patch.added, patch.removed), (2, 1))
+            (work / 'script' / 'menu.hps').write_bytes(self.BASE.replace(b'\r\n', b'\n'))
+            self.assertEqual(m.main(['diff', str(base), str(work), '--out', str(patches), '--prune']), 0)
+            self.assertFalse((patches / 'script' / 'menu.hps_patch').exists())
+
+    def test_shifted_base_applies_by_context_and_mismatch_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base, work, patches = self.trees(folder, self.edited())
+            self.assertEqual(m.main(['diff', str(base), str(work), '--out', str(patches)]), 0)
+            script = base / 'script' / 'menu.hps'
+
+            shifted = b'new first line\r\n' + self.BASE
+            script.write_bytes(shifted)
+            self.assertEqual(m.main(['apply', str(base), str(patches), '--in-place']), 0)
+            self.assertEqual(script.read_bytes(), b'new first line\r\n' + self.edited())
+
+            broken = self.BASE.replace(b'line 29\r\n', b'something else\r\n')
+            script.write_bytes(broken)
+            self.assertEqual(m.main(['apply', str(base), str(patches), '--in-place', '--backup']), 1)
+            self.assertEqual(script.read_bytes(), broken)
+            self.assertFalse(Path(str(script) + m.BACKUP_SUFFIX).exists())
+
+    def test_missing_final_newline(self):
+        with tempfile.TemporaryDirectory() as folder:
+            modified = self.BASE + b'tail without newline'
+            base, work, patches = self.trees(folder, modified)
+            preview = Path(folder) / 'preview'
+            self.assertEqual(m.main(['diff', str(base), str(work), '--out', str(patches)]), 0)
+            self.assertEqual(m.main(['apply', str(base), str(patches), '--out', str(preview)]), 0)
+            self.assertEqual((preview / 'script' / 'menu.hps').read_bytes(), modified)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -234,8 +234,12 @@ public:
 	bool AnySceneIsActive();
 	void AddCharacterSpeakingCallback(const tString& asCharacter, const tString& asCallback);
 	void RemoveCharacterSpeakingCallback(const tString& asCharacter);
-	bool GetUnderwaterEffectsActive(){ return mbUnderwaterEffects; }
-	void SetUnderwaterEffectsActive(bool abX){ mbUnderwaterEffects = abX; }
+	void AddUnderwaterUser() { ++mlUnderwaterUsers; }
+    void RemoveUnderwaterUser() { if (mlUnderwaterUsers > 0) --mlUnderwaterUsers; }
+    bool HasUnderwaterUsers() const { return mlUnderwaterUsers > 0; }
+    void SwitchUnderwater(bool active, bool transitions);
+    bool GetUnderwaterEffectsActive(){ return mbUnderwaterEffects; }
+	void SetUnderwaterEffectsActive(bool abX){ SwitchUnderwater(abX, false); }
 
 	// Voice sources (cLuxMap::SetVoiceSource / GetVoiceSource in retail)
 	void SetVoiceSource(const tString& asCharacter, const tString& asEntity, float afMinDist, float afMaxDist,
@@ -287,7 +291,9 @@ private:
 	int mlActiveCount=0;
 	int mlFocusScene=-1, mlForcedFocusScene=-1;
 	float mfFocusTimer=0;
-	bool mbUnderwaterEffects=false;
+	void ResetVoiceData();
+    int mlUnderwaterUsers = 0;
+    bool mbUnderwaterEffects=false;
 
 	struct cCharCallback { tString msChar, msFunc; bool mbSpeaking=false, mbRemove=false; };
 	std::vector<cCharCallback> mvCharCallbacks;

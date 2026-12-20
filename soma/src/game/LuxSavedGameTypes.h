@@ -29,16 +29,10 @@
 //----------------------------------------------
 
 class cLuxPlayer;
-class cLuxPlayerHands;
-class cLuxInventory;
-class cLuxInventory_Item;
 class cLuxMap;
-class iLuxPlayerState_SaveData;
 class cLuxMusicHandler;
 class cLuxGlobalDataHandler;
-class cLuxHintHandler;
 class cLuxSavedGameMapCollection;
-class cLuxSanityHandler;
 class cLuxLoadScreenHandler;
 
 //----------------------------------------------
@@ -55,62 +49,6 @@ public:
 	tString msLoadTextImage;
 	int mlTextRandomNum;
 	int mlPrevTextNumBitFlags;
-};
-
-//----------------------------------------------
-
-class cLuxInsanityHandler_Event_SaveData : public iSerializable
-{
-	kSerializableClassInit(cLuxInsanityHandler_Event_SaveData)
-public:
-	bool mbUsed;
-};
-
-//----------------------------------------------
-
-class cLuxInsanityHandler_Set_SaveData : public iSerializable
-{
-	kSerializableClassInit(cLuxInsanityHandler_Set_SaveData)
-public:
-	cLuxInsanityHandler_Set_SaveData(){}
-	cLuxInsanityHandler_Set_SaveData(const tString& asName) : msName(asName){}
-
-	tString msName;
-};
-
-//----------------------------------------------
-
-class cLuxInsanityHandler_SaveData : public iSerializable
-{
-   kSerializableClassInit(cLuxInsanityHandler_SaveData)
-public:
-	void FromInsanityHandler(cLuxInsanityHandler *apData);
-	void ToInsanityHandler(cLuxMap *apMap, cLuxInsanityHandler *apData);
-	
-	float mfNewEventCount;
-	cContainerVec<cLuxInsanityHandler_Event_SaveData> mvEvents;
-	cContainerVec<cLuxInsanityHandler_Set_SaveData> mvDisabledSets;
-};
-
-
-//----------------------------------------------
-
-class cLuxHintHandler_Hint_SaveData : public iSerializable
-{
-	kSerializableClassInit(cLuxHintHandler_Hint_SaveData)
-public:
-	tString msName;
-};
-
-class cLuxHintHandler_SaveData : public iSerializable
-{
-	kSerializableClassInit(cLuxHintHandler_SaveData)
-public:
-	void FromHintHandler(cLuxHintHandler *apData);
-	void ToHintHandler(cLuxMap *apMap, cLuxHintHandler *apData);
-
-	cContainerList<cLuxHintHandler_Hint_SaveData> mlstHintsGiven;
-	cContainerList<cLuxHintHandler_Hint_SaveData> mlstHintsBlocked;
 };
 
 //----------------------------------------------
@@ -210,162 +148,22 @@ public:
 	bool mbCurrentMusicLoop;
 	
 	int mlCurrentMaxPrio;
-	bool mbEnemyClosePlaying;
-	bool mbAttackPlaying;
-	bool mbSearchPlaying;
 
 	cContainerVec<cLuxMusicHandler_Music_SaveData> mvMusic;
-	cContainerVec<int> mvAttackerIDs;
-	cContainerVec<int> mvSearcherIDs;
 };
 
 
 //----------------------------------------------
-
-class cLuxJournal_DiaryCont_SaveData : public iSerializable
-{
-	kSerializableClassInit(cLuxJournal_DiaryCont_SaveData)
-public:
-	tString msType;
-	cContainerVec<cLuxDiary> mvDiaries;
-};
-
-//----------------------------------------------
-
-class cLuxJournal_SaveData : public iSerializable
-{
-	kSerializableClassInit(cLuxJournal_SaveData)
-public:
-	cLuxJournal_SaveData();
-	~cLuxJournal_SaveData();
-
-	void FromJournal(cLuxJournal *apJournal);
-	void ToJournal(cLuxMap *apMap, cLuxJournal *apJournal);
-
-	int mlLastReadTextCat;
-	int mlLastReadTextEntry;
-	int mlLastReadTextType;
-
-	cContainerVec<cLuxNote> mvNotes;
-	cContainerVec<cLuxJournal_DiaryCont_SaveData>  mvDiaryConts;
-	cContainerVec<cLuxQuestNote> mvQuestNotes;
-};
-
-//----------------------------------------------
-
-class cLuxInventory_Item_SaveData : public iSerializable
-{
-	kSerializableClassInit(cLuxInventory_Item_SaveData)
-public:
-	void FromItem(cLuxInventory_Item *apItem);
-	
-	tString msName;	
-	int mlType;
-	tString msSubType;	
-	tString msVal;
-	tString msExtraVal;
-
-	tString msImageFile;
-
-	float mfAmount;
-	int mlCount;
-	tString msGameNameEntry;
-	tString msGameDescEntry;
-};
-
-//----------------------------------------------
-
-class cLuxInventory_SaveData : public iSerializable
-{
-	kSerializableClassInit(cLuxInventory_SaveData)
-public:
-	cLuxInventory_SaveData();
-	~cLuxInventory_SaveData();
-
-	void FromInventory(cLuxInventory *apInventory);
-	void ToInventory(cLuxMap *apMap, cLuxInventory *apInventory);
-
-	bool mbDisabled;
-
-	int mlEquippedHandItem;
-
-	cContainerVec<cLuxInventory_Item_SaveData> mvItems;
-	cContainerVec<cLuxCombineItemsCallback> mvCombineCallbacks;
-};
-
-//----------------------------------------------
-
-class cLuxPlayerHands_SaveData : public iSerializable
-{
-	kSerializableClassInit(cLuxPlayerHands_SaveData)
-public:
-	void FromPlayerHands(cLuxPlayerHands *apPlayerHands);
-	void ToPlayerHands(cLuxMap *apMap, cLuxPlayerHands *apPlayerHands);
-	
-	int mlState;
-	tString msCurrentHandObject;
-	tString msCurrentAnim;
-	cEngineMeshEntity_SaveData mMesh;
-
-	float mfHandObjectChargeCount;
-	int mlHandObjectState;
-	bool mbHandObjectAttackDown;
-	bool mbHandObjectInteractDown;
-	float mfHandObjectAlpha;
-};
-
-//----------------------------------------------
-
-class cLuxFlashbackData_SaveData : public iSerializable
-{
-	kSerializableClassInit(cLuxFlashbackData_SaveData)
-public:
-	tString msFile;
-	tString msCallback;
-};
 
 class cLuxPlayer_SaveData : public iSerializable
 {
 	kSerializableClassInit(cLuxPlayer_SaveData)
 public:
-	cLuxPlayer_SaveData();
-	~cLuxPlayer_SaveData();
-
 	void FromPlayer(cLuxPlayer *apPlayer);
 	void ToPlayer(cLuxMap *apMap, cLuxPlayer *apPlayer);
 
-	int mlState;
-	iLuxPlayerState_SaveData *mpStateData;
-
 	bool mbActive;
-
 	float mfHealth;
-	float mfTerror;
-	float mfSanity;
-	float mfLampOil;
-	int mlCoins;
-	int mlTinderboxes;
-
-	bool mbIsInWater;
-	tString msWaterStepSound;
-	float mfWaterSpeedMul;
-
-	bool mbCrouching;
-
-	bool mbJumpDisabled;
-	bool mbCrouchDisabled;
-	bool mbSanityDrainDisabled;
-	bool mbGlobalSanityDrainDisabled = false; // default for saves made before this field existed
-
-	float mfInteractionMoveSpeedMul;
-	float mfEventMoveSpeedMul;
-	float mfEventRunSpeedMul;
-	float mfScriptMoveSpeedMul;
-	float mfScriptRunSpeedMul;
-	float mfHurtMoveSpeedMul;
-	float mfInsanityCollapseSpeedMul;
-
-	float mfScriptJumpForceMul;
 
 	float mfLookSpeedMul;
 
@@ -376,59 +174,6 @@ public:
 	float mfAspectMulSpeed;
 	float mfFOVMulSpeed;
 
-	float mfRoll;
-	float mfRollGoal;
-	float mfRollSpeedMul;
-	float mfRollMaxSpeed;
-
-	cVector3f mvCamAnimPos;
-	cVector3f mvCamAnimPosGoal;
-	float mfCamAnimPosSpeedMul;
-	float mfCamAnimPosMaxSpeed;
-
-	cVector2f mvHeadSpinSpeed;
-
-	bool mbScriptShowFocusIconAndCrossHair;
-
-	bool mbNoFallDamage;
-
-	bool mbLanternOn;
-	bool mbLanternDisabled;
-
-	tString msDeathHintCat;
-	tString msDeathHintEntry;
-
-	bool mbSpawnPSActive;
-	tString mbSpawnPSFile;
-
-	bool mbFlashbackActive;
-	float mfFlashbackStartCount;
-	float mfFlashDelay;
-	tString msFlashbackFile;
-	tString msFlashbackCallback;
-	cContainerList<cLuxFlashbackData_SaveData> mlstFlashbackQueue;
-
-	bool mbInsanityCollapse_Active;
-	int mlInsanityCollapse_State;
-	float mfInsanityCollapse_HeightAdd;
-	float mfInsanityCollapse_Roll;
-	float mfInsanityCollapse_T;
-
-	float mfSanity_AtLowSanityCount;
-
-	bool mbLookAt_Active;
-	cVector3f mvLookAt_TargetPos;
-	cVector3f mvLookAt_CurrentSpeed;
-	float mfLookAt_SpeedMul;
-	float mfLookAt_MaxSpeed;
-	tString msLookAt_AtTargetCallback;
-	float mfLookAt_DestFovMul;
-	float mfLookAt_Fov;
-	float mfLookAt_FovSpeed;
-	float mfLookAt_FovMaxSpeed;
-
-	bool mfDarkness_Active;
-
 	cVector3f mvCameraAngles;
 	cEngineCharacterBody_SaveData mCharBody;
 
@@ -437,11 +182,6 @@ public:
 	float mfYawMaxLimit;
 	float mfYawMinLimit;
 
-	cContainerVec<cLuxHeadPosAdd> mvHeadPosAdds;
-
-	cContainerVec<int> mvTerrorEnemyIDs;
-	
-	cLuxPlayerHands_SaveData mPlayerHands;
 	cContainerList<cLuxCollideCallback_SaveData> mlstCollideCallbacks;
 };
 
@@ -460,14 +200,10 @@ public:
     tString msMapFolder;
 	cLuxSavedMap mMap;
 
-	cLuxInventory_SaveData mInventory;
-	cLuxJournal_SaveData mJournal;
     cLuxPlayer_SaveData mPlayer;
 	cLuxMusicHandler_SaveData mMusicHandler;
 	cLuxEffectHandler_SaveData mEffectHandler;
 	cLuxGlobalDataHandler_SaveData mGlobalDataHandler;
-	cLuxHintHandler_SaveData mHintHandler;
-	cLuxInsanityHandler_SaveData mInsanityHandler;
 	cLuxLoadScreenHandler_SaveData mLoadScreenHandler;
 
 	cLuxSavedGameMapCollection *mpSavedMaps;

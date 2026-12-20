@@ -66,6 +66,84 @@ public struct DirectShade
     public float3 specular;
 };
 
+// SOMA world decals (deferred_gbuffer_decal): blended over the finished
+// G-buffer-equivalent surface — albedo (after the object tint), and for
+// Alpha decals the shading normal and specular.
+void diffuseShadingApplyDecals(inout DiffuseShading sd, UniformObject obj, float surfaceFootprintW,
+                               bool receiverHasSpec, float2 receiverSpec)
+{
+    sd.decalTouched = false;
+    sd.decalSpecular = false;
+    if ((obj.decalList & 0xFFu) != 0u)
+    {
+        float4 decalSpec = float4(0.0f);
+        sd.decalTouched = decalApplyToShading(obj.decalList, sd.posW, sd.vertexNormalW,
+                                              surfaceFootprintW,
+                                              -mul(gPerFrame.viewMat, float4(sd.posW, 1.0f)).z,
+                                              sd.albedo, sd.normalW, decalSpec);
+        float2 spec = receiverSpec;
+        if (decalResolveSpecular(decalSpec, receiverHasSpec, spec))
+        {
+            sd.specF0 = float3(0.04f * saturate(spec.x));
+            sd.specAlpha = clamp(glossToGGXAlpha(spec.y), kMinRough, 1.0f);
+            sd.hasSpecular = spec.x > 0.f;
+            sd.decalSpecular = true;
+        }
+    }
+}
+
+// SOMA terrain (MATERIAL_TYPE_TERRAIN): the layer blend of MaterialTerrain.slang
+// at the ray-cone LOD. The vertex UV is world xz.
+DiffuseShading prepareTerrainShading(VertexData v, uint materialID, UniformObject obj,
+                                     float texLodBase, float surfaceFootprintW,
+                                     bool decodeRoughness, bool applyNormalMap)
+{
+    DiffuseShading sd;
+    sd.posW    = v.posW;
+    sd.normalW = normalize(v.normalW);
+    sd.vertexNormalW = sd.normalW;
+    sd.surfaceFootprintW = surfaceFootprintW;
+    sd.detailWeights = float3(0.0f);
+    TerrainMaterial m = loadTerrainMaterial(materialID);
+    TerrainSurface ts = evalTerrain(m, v.texC, -mul(gPerFrame.viewMat, float4(v.posW, 1.0f)).z,
+                                    terrainLodCone(texLodBase),
+                                    /*sampleAlbedo=*/true, /*sampleNormal=*/applyNormalMap,
+                                    /*sampleSpecular=*/true);
+    if (applyNormalMap)
+    {
+        float3 N = sd.normalW;
+        float3 T = v.tangentW - N * dot(N, v.tangentW);
+        if (dot(T, T) > 1e-8f)
+        {
+            T = normalize(T);
+            float3 B = cross(N, T);
+            sd.normalW = normalize(ts.normalTS.x * T + ts.normalTS.y * B + ts.normalTS.z * N);
+        }
+    }
+    sd.albedoMul = obj.colorMul.rgb;
+    sd.albedo = ts.albedo * sd.albedoMul;
+    sd.emission = float3(0.0f);
+    sd.hasSpecular = ts.hasSpecular;
+    sd.specF0 = float3(0.f);
+    sd.specAlpha = 1.0f;
+    sd.specFresnelPow = max(m.base.frenselPow, 1.0f);
+    sd.rough = decodeRoughness && ts.hasSpecular
+        ? clamp(sqrt(glossToGGXAlpha(ts.specular.y)), kMinRough, 1.0f)
+        : kDefaultDiffuseRoughness;
+    if (ts.hasSpecular)
+    {
+        sd.specF0 = float3(0.04f * saturate(ts.specular.x));
+        sd.specAlpha = clamp(glossToGGXAlpha(ts.specular.y), kMinRough, 1.0f);
+        sd.hasSpecular = ts.specular.x > 0.f;
+    }
+    diffuseShadingApplyDecals(sd, obj, surfaceFootprintW, ts.hasSpecular, ts.specular);
+    // Brdf.prepareSurface re-samples the DiffuseMaterial view (the base layer
+    // only); diffuseShadingFinishBrdf takes the blended values from sd instead.
+    sd.decalTouched = true;
+    sd.decalSpecular = true;
+    return sd;
+}
+
 // emission = illumination-map texel (DiffuseMaterial slot 5) * per-object glow
 // scalar (UniformObject.illuminationAmount) * illumColor. Without this the
 // composite pass ignores illumination entirely and glowing textures render dark.
@@ -90,6 +168,9 @@ public DiffuseShading prepareDiffuseShading(VertexData v, uint materialID,
                                             bool decodeRoughness = false,
                                             bool applyNormalMap   = false)
 {
+    if (loadMaterialHeader(materialID).type == MATERIAL_TYPE_TERRAIN)
+        return prepareTerrainShading(v, materialID, obj, texLodBase, surfaceFootprintW,
+                                     decodeRoughness, applyNormalMap);
     DiffuseShading sd;
     sd.posW    = v.posW;
     sd.normalW = normalize(v.normalW);
@@ -188,27 +269,7 @@ public DiffuseShading prepareDiffuseShading(VertexData v, uint materialID,
         sd.hasSpecular = spec.x > 0.f;
     }
 
-    // SOMA world decals (deferred_gbuffer_decal): blended over the finished
-    // G-buffer-equivalent surface — albedo (after the object tint), and for
-    // Alpha decals the shading normal and specular.
-    sd.decalTouched = false;
-    sd.decalSpecular = false;
-    if ((obj.decalList & 0xFFu) != 0u)
-    {
-        float4 decalSpec = float4(0.0f);
-        sd.decalTouched = decalApplyToShading(obj.decalList, v.posW, sd.vertexNormalW,
-                                              surfaceFootprintW,
-                                              -mul(gPerFrame.viewMat, float4(v.posW, 1.0f)).z,
-                                              sd.albedo, sd.normalW, decalSpec);
-        float2 spec = receiverSpec;
-        if (decalResolveSpecular(decalSpec, receiverHasSpec, spec))
-        {
-            sd.specF0 = float3(0.04f * saturate(spec.x));
-            sd.specAlpha = clamp(glossToGGXAlpha(spec.y), kMinRough, 1.0f);
-            sd.hasSpecular = spec.x > 0.f;
-            sd.decalSpecular = true;
-        }
-    }
+    diffuseShadingApplyDecals(sd, obj, surfaceFootprintW, receiverHasSpec, receiverSpec);
     return sd;
 }
 
@@ -259,7 +320,11 @@ public float3 rtCubeMapFold(uint materialID, float3 albedoLinear, float3 posW,
                         pow(abs(facing), m.frenselPow), 0.0f);
     if ((m.materialConfig & kMaterialFlagEnableCubeMapAlpha) != 0u &&
         m.tex[7] != kInvalidTextureIndex)
-        reflection *= sampleBindless2DCone(m.tex[7], uv, texLodBase).a;
+    {
+        float4 envAlpha = sampleBindless2DCone(m.tex[7], uv, texLodBase);
+        reflection *= (m.materialConfig & kMaterialFlagIsCubeMapAlphaSingleChannel) != 0u
+                          ? envAlpha.r : envAlpha.a;
+    }
     return sRGBToLinear(saturate(linearToSRGB(max(albedoLinear, 0.0f)) +
                                  reflection.rgb * fresnel));
 }

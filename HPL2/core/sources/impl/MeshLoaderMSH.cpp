@@ -116,10 +116,9 @@ namespace hpl {
 			return NULL;
 		}
 		const bool bHpl3 = lVersion == MSH_FORMAT_VERSION_HPL3;
-		if(bHpl3)
-		{
-			binBuff.GetInt32(); // Unknown header field (0, 1 or 3 in retail data).
-		}
+		// Bit 1 selects the same bounds table used by standalone v10 animations.
+		const int meshFlags = bHpl3 ? binBuff.GetInt32() : 0;
+		const int animationVersion = (meshFlags & 2) ? MSH_ANIM_FORMAT_VERSION_HPL3_BOUNDS : lVersion;
 
 		/////////////////////////////////////////////////
 		// General properties
@@ -363,16 +362,9 @@ namespace hpl {
 		{
             int lAnimationNum = binBuff.GetInt32();
 			if(gbLogMSHLoad) Log(" Animation num: %d\n",lAnimationNum);
-			if(bHpl3 && lAnimationNum > 0)
-			{
-				// The embedded HPL3 animation layout is not decoded yet.
-				Warning("Skipping %d embedded animation(s) in HPL3 mesh '%s'\n", lAnimationNum, cString::To8Char(asFile).c_str());
-				lAnimationNum = 0;
-			}
-
 			for(int i=0; i<lAnimationNum; ++i)
 			{
-				cAnimation *pAnim = GetAnimation(&binBuff, asFile);
+				cAnimation *pAnim = GetAnimation(&binBuff, asFile, animationVersion);
 				pMesh->AddAnimation(pAnim);
 			}
 		}
@@ -687,6 +679,10 @@ namespace hpl {
 		const int lBoundsNum = alVersion == MSH_ANIM_FORMAT_VERSION_HPL3_BOUNDS ? apBuffer->GetInt32() : 0;
 		
 		cAnimation *pAnimation = hplNew(cAnimation, (cString::To8Char(asFullPath), asFullPath, cString::GetFileName(cString::To8Char(asFullPath))));
+		// Single-pose exports can carry the exporter's negative time sentinel.
+		// Keep a positive interval for looping, fades and relative time queries.
+		if (alVersion != MSH_FORMAT_VERSION && !(fLength > 0))
+			fLength = 1.0f / 24.0f;
 		pAnimation->SetLength(fLength);
 
 		if(gbLogMSHLoad) Log(" Animation %s: %f %d\n", pAnimation->GetName().c_str(), pAnimation->GetLength(), lTrackNum);

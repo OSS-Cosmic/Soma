@@ -385,6 +385,11 @@ bool cEngineEntityLoadedMeshAggregate::Create(const tString& asName)
 	mvLights = pLoader->GetLights();
 	mvBillboards = pLoader->GetBillboards();
 	mvParticleSystems = pLoader->GetParticleSystems();
+	// The editor owns these and destroys them in the destructor. With the
+	// default RemoveWhenDead the world deletes a finished one-shot system,
+	// leaving these pointers dangling (crash on the next visibility toggle).
+	for(int i=0;i<(int)mvParticleSystems.size();++i)
+		mvParticleSystems[i]->SetRemoveWhenDead(false);
 	mvSounds = pLoader->GetSounds();
 
 	// "ShowMesh"=false marks a blocker entity — its mesh follows the Blockers
@@ -411,12 +416,39 @@ bool cEngineEntityLoadedMeshAggregate::Create(const tString& asName)
 		mpEntity->AddChild(mvBillboards[i]);
 	for(int i=0;i<(int)mvParticleSystems.size();++i)
 		mpEntity->AddChild(mvParticleSystems[i]);
+
+	mvBillboardBaseColors.clear();
+	for(cBillboard* pBB : mvBillboards) mvBillboardBaseColors.push_back(pBB->GetColor());
+	mvLightBaseColors.clear();
+	for(iLight* pLight : mvLights) mvLightBaseColors.push_back(pLight->GetDiffuseColor());
+	mvParticleBaseColors.clear();
+	for(cParticleSystem* pPS : mvParticleSystems) mvParticleBaseColors.push_back(pPS->GetColor());
 	for(int i=0;i<(int)mvSounds.size();++i)
 		mpEntity->AddChild(mvSounds[i]);
 
 	SetUpMesh();
 
 	return IsCreated();
+}
+
+//-----------------------------------------------------------------------
+
+void cEngineEntityLoadedMeshAggregate::SetEffectColor(const cColor& aColor)
+{
+	for(size_t i=0; i<mvBillboards.size() && i<mvBillboardBaseColors.size(); ++i)
+		mvBillboards[i]->SetColor(mvBillboardBaseColors[i] * aColor);
+
+	for(size_t i=0; i<mvParticleSystems.size() && i<mvParticleBaseColors.size(); ++i)
+		mvParticleSystems[i]->SetColor(mvParticleBaseColors[i] * aColor);
+
+	// A black tint only hides the halos; the game keeps the light (see
+	// iLuxProp::EffectLightOnColor). Alpha (specular) is never tinted.
+	const bool bTintLights = aColor.r > 0 || aColor.g > 0 || aColor.b > 0;
+	for(size_t i=0; i<mvLights.size() && i<mvLightBaseColors.size(); ++i)
+	{
+		const cColor& base = mvLightBaseColors[i];
+		mvLights[i]->SetDiffuseColor(bTintLights ? cColor(base.r*aColor.r, base.g*aColor.g, base.b*aColor.b, base.a) : base);
+	}
 }
 
 //-----------------------------------------------------------------------

@@ -1,7 +1,7 @@
 #include "graphics/StandardTranslucentPass.h"
 #include "graphics/WorldLightBindings.h"
 #include "graphics/StandardRadianceCascades.h"
-#include "graphics/TranslucentLightLevel.h"
+#include "graphics/StandardLightLevelProbes.h"
 
 #include "graphics/GlobalManagedSets.h"
 #include "graphics/Material.h"
@@ -148,12 +148,6 @@ void cStandardTranslucentPass::DestroyData() {
   m_loaded = false;
 }
 
-float StandardTranslucentLightLevel(cWorld *world, iRenderable *object) {
-  if (!world || !object || !object->GetBoundingVolume())
-    return 0.0f;
-  return TranslucentLightLevelAt(world, object->GetBoundingVolume()->GetWorldCenter());
-}
-
 bool cStandardTranslucentPass::Draw(
     cGraphics::FrameContext *frame, cViewport::StandardViewportState *state,
     uint32_t imageIndex, std::span<iRenderable *> renderables,
@@ -259,7 +253,8 @@ bool cStandardTranslucentPass::Draw(
     uint32_t materialId;
     uint32_t slot;
     bool refractive;
-    float lightLevel;
+    // cStandardLightLevelProbes index, or one of its kNoSensor / kPending.
+    uint32_t lightProbeIndex;
     // Filled by the cull pre-pass below. kNoCommand means "draw directly",
     // which is what every item gets when there is no cull this frame.
     uint32_t commandSlot = UINT32_MAX;
@@ -298,16 +293,18 @@ bool cStandardTranslucentPass::Draw(
       continue;
     const MaterialTranslucent *translucentData =
         std::get_if<MaterialTranslucent>(&material->Data());
-    const float lightLevel =
-        translucentData && translucentData->m_isAffectedByLightLevel
-            ? StandardTranslucentLightLevel(world, object)
-            : 1.0f;
+    // One probe per object, shared by every pane that draws it.
+    uint32_t lightProbeIndex = cStandardLightLevelProbes::kNoSensor;
+    if (m_lightLevelProbes && translucentData && translucentData->m_isAffectedByLightLevel &&
+        object->GetBoundingVolume())
+      lightProbeIndex = m_lightLevelProbes->Acquire(
+          object->GetUniqueCookie(), object->GetBoundingVolume()->GetWorldCenter());
     // Honour the global refraction setting, as the legacy renderer did.
     const bool refractive = copy != nullptr &&
                             iRenderer::GetRefractionEnabled() &&
                             material->HasRefraction();
     items.push_back(
-        {object, material, materialId, slot, refractive, lightLevel});
+        {object, material, materialId, slot, refractive, lightProbeIndex});
   }
   if (items.empty())
     return true;
@@ -474,6 +471,10 @@ bool cStandardTranslucentPass::Draw(
   // Appended after the check above, whose empty-descriptor rule they opt out of.
   AppendWorldLightBindings(bindings, world);
   if (!cStandardRadianceCascades::AppendSampleBindings(mpGraphics, m_rcTargets, bindings)) return false;
+  if (m_lightLevelProbes)
+    m_lightLevelProbes->AppendBinding(bindings);
+  else
+    cStandardLightLevelProbes(mpGraphics).AppendBinding(bindings);
   transition(mpGraphics, target, RI_RESOURCE_STATE_SHADER_RESOURCE,
              RI_RESOURCE_STATE_RENDER_TARGET_READ, RI_STAGE_FRAGMENT,
              RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR);
@@ -572,7 +573,7 @@ bool cStandardTranslucentPass::Draw(
       uint32_t blendMode;
       float sceneAlpha;
       uint32_t refractive;
-      float lightLevel;
+      uint32_t lightProbeIndex;
       uint32_t reflectionOnly;
       // Appended, never reordered: the slang Push must match field for field.
       float clipPlane[4];
@@ -597,7 +598,7 @@ bool cStandardTranslucentPass::Draw(
       Push push{static_cast<uint32_t>(remapBlend(blendMode)),
                 1.0f,
                 refractive ? 1u : 0u,
-                item.lightLevel,
+                item.lightProbeIndex,
                 (reflectionOnly ? 1u : 0u) | (mpGraphics->translucentDebugMask << 1),
                 {targets.clipPlane.a, targets.clipPlane.b, targets.clipPlane.c,
                  targets.clipPlane.d}};

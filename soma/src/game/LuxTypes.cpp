@@ -100,7 +100,7 @@ cLuxIdPair LuxGetIdPairFromBody(iPhysicsBody *apBody)
 
 void iLuxUpdateable::ClearFonts()
 {
-	cFontManager* pFontManager = gpBase->mpEngine->GetResources()->GetFontManager();
+	cFontManager* pFontManager = Interface<cEngine>::Get()->GetResources()->GetFontManager();
 	for(int i=0;i<(int)mvFonts.size();++i)
 		pFontManager->Destroy(mvFonts[i]);
 
@@ -116,10 +116,10 @@ iFontData* iLuxUpdateable::LoadFont(const tString& asFile)
 {
 	iFontData* pFont = NULL;
 	if(asFile != "")
-		pFont = gpBase->mpEngine->GetResources()->GetFontManager()->CreateFontData(asFile).Release();
+		pFont = Interface<cEngine>::Get()->GetResources()->GetFontManager()->CreateFontData(asFile).Release();
 	// Menu config fonts are absent in HPL3 data: use a font retail SOMA ships.
 	if(pFont==NULL)
-		pFont = gpBase->mpEngine->GetResources()->GetFontManager()->CreateFontData("sansation_medium.fnt").Release();
+		pFont = Interface<cEngine>::Get()->GetResources()->GetFontManager()->CreateFontData("sansation_medium.fnt").Release();
 
 	if(pFont)
 		mvFonts.push_back(pFont);
@@ -161,7 +161,7 @@ void iLuxCollideCallbackContainer::DestroyCollideCallbacks()
 static bool RunCollisionCallback(cLuxMap *map, const tString &name,
                                  tString parent, tString child, int state)
 {
-	if (map != gpBase->mpMapHandler->GetCurrentMap()) return true;
+	if (map != Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()) return true;
 	auto *script = map->HasScriptClass() ? dynamic_cast<cSqScript*>(map->GetScript()) : nullptr;
 	auto *object = script ? script->GetScriptObject() : nullptr;
 	const tString decl = "bool " + name + "(const tString&in, const tString&in, int)";

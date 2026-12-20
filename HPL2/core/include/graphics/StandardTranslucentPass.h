@@ -115,8 +115,12 @@ public:
   // Null leaves them direct-lit only. Its sampling bindings are required by
   // the shader, so the renderer only hands over a loaded instance.
   void SetIndirectLighting(struct StandardRadianceCascadeTargets *gi) { m_rcTargets = gi; }
+  // Borrowed from the renderer: the light level of AffectedByLightLevel
+  // materials. Null draws them at full level.
+  void SetLightLevelProbes(class cStandardLightLevelProbes *probes) { m_lightLevelProbes = probes; }
 private:
   struct StandardRadianceCascadeTargets *m_rcTargets = nullptr;
+  class cStandardLightLevelProbes *m_lightLevelProbes = nullptr;
   cGraphics *mpGraphics;
   cResources *mpResources;
   std::shared_ptr<RIProgram> m_program;

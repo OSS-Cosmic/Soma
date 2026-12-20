@@ -111,6 +111,8 @@
 #include <algorithm>
 #include <cstdint>
 #include <utility>
+#include "impl/ReflectContext.h"
+#include "impl/ScriptMathTypes.h"
 
 namespace hpl {
 
@@ -245,7 +247,7 @@ void cWorld::DestroyAllEntities(tWorldDestroyAllFlag aFlags) {
       ++it;
       continue;
     }
-    mWorldEntityIDs.erase(field->GetID());
+    mWorldEntityIDs.erase(field->mID);
     it = mlstForceFields.erase(it);
     hplDelete(field);
   }
@@ -295,8 +297,8 @@ void cWorld::Update(float afTimeStep) {
     cForceField *f = *it;
     if (f->IsActive())
       f->UpdateLogic(afTimeStep);
-    if (f->GetAutoRemove() && f->IsDead()) {
-      mWorldEntityIDs.erase(f->GetID());
+    if (f->mAutoRemove && f->IsDead()) {
+      mWorldEntityIDs.erase(f->mID);
       it = mlstForceFields.erase(it);
       hplDelete(f);
     } else
@@ -637,6 +639,8 @@ static GpuDecal BuildDecal(cDecal *pDecal) {
                    nmap->GetTexture()->format == RI_FORMAT_BC5_RG_UNORM)
                       ? kMaterialFlagNormalMapBC5
                       : 0u;
+  if (pMat && cMaterial::IsTranslucent(pMat->GetMaterialID()))
+    d.decalConfig |= kDecalConfigUnlit;
   d.detailWeight = 0.0f;
   d.detailUvMul = float2{4.0f, 4.0f};
   if (const MaterialDecal *decalData =
@@ -2797,6 +2801,9 @@ cSoundEntity *cWorld::CreateSoundEntity(const tString &asName,
       mlstSoundEntities.push_back(pSound);
       return pSound;
     }
+    // The event is in a project but could not be created: no .snt fallback.
+    Error("Could not create FMOD event '%s'\n", asSoundEntity.c_str());
+    return NULL;
   }
 
   cSoundEntityData *pData =
@@ -3220,21 +3227,21 @@ cForceField *cWorld::CreateForceField(const tString &name, bool remove,
   cForceField *f = hplNew(cForceField, (name));
   // Reserve a process-wide ID range disjoint from legacy pointer and Lux IDs.
   static std::atomic<uint64_t> nextID{uint64_t(1) << 63};
-  f->SetID(nextID.fetch_add(1) | (uint64_t(mCurrentIDSpace) << 48));
-  mWorldEntityIDs[f->GetID()] = f;
-  f->SetAutoRemove(remove);
+  f->mID = nextID.fetch_add(1) | (uint64_t(mCurrentIDSpace) << 48);
+  mWorldEntityIDs[f->mID] = f;
+  f->mAutoRemove = remove;
   f->SetStatic(isStatic);
   f->SetIsSaved(true);
   mlstForceFields.push_back(f);
   return f;
 }
 uint64_t cWorld::CreateForceFieldID(const tString &n, bool r, bool s) {
-  return CreateForceField(n, r, s)->GetID();
+  return CreateForceField(n, r, s)->mID;
 }
 void cWorld::DestroyForceField(cForceField *f) {
   for (auto it = mlstForceFields.begin(); it != mlstForceFields.end(); ++it)
     if (*it == f) {
-      mWorldEntityIDs.erase(f->GetID());
+      mWorldEntityIDs.erase(f->mID);
       mlstForceFields.erase(it);
       hplDelete(f);
       return;
@@ -3302,8 +3309,8 @@ uint64_t cWorld::SetEntityID(iEntity3D *entity, uint64_t id) {
   auto existing = mWorldEntityIDs.find(id);
   if (existing != mWorldEntityIDs.end() && existing->second != entity)
     return UINT64_MAX;
-  mWorldEntityIDs.erase(f->GetID());
-  f->SetID(id);
+  mWorldEntityIDs.erase(f->mID);
+  f->mID = id;
   mWorldEntityIDs[id] = entity;
   return id;
 }
@@ -3314,4 +3321,131 @@ uint64_t cWorld::SetEntityID(iEntity3D *entity, int space, unsigned location,
   return SetEntityID(entity, (uint64_t(space) << 56) |
                                  (uint64_t(location) << 24) | inner);
 }
+} // namespace hpl
+
+//-----------------------------------------------------------------------
+// Script reflection
+
+namespace hpl {
+
+// Retail script lights start at Brightness 1 with intensity = radius * Brightness;
+// HPL2 lights start dark, so let SetRadius drive the intensity.
+static cLightSpot* CreateScriptLightSpot(cWorld* w, const tString& asName, const tString& asGobo, bool abStatic) {
+  cLightSpot* l = w->CreateLightSpot(asName, asGobo, abStatic);
+  if (l) l->SetIntensityFollowsRadius(true);
+  return l;
+}
+static cLightPoint* CreateScriptLightPoint(cWorld* w, const tString& asName, const tString& asGobo, bool abStatic) {
+  cLightPoint* l = w->CreateLightPoint(asName, asGobo, abStatic);
+  if (l) l->SetIntensityFollowsRadius(true);
+  return l;
+}
+
+void cWorld::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cWorld>("cWorld");
+  // Retail script lights start at Brightness 1 with intensity = radius * Brightness;
+  // HPL2 lights start dark, so let SetRadius drive the intensity.
+  binding.Adapter<&CreateScriptLightSpot>("cLightSpot@ CreateLightSpot(const tString &in asName, const tString &in asGobo, bool abStatic)");
+  binding.Adapter<&CreateScriptLightPoint>("cLightPoint@ CreateLightPoint(const tString &in asName, const tString &in asGobo, bool abStatic)");
+  binding.Adapter<[](cWorld* w, const tString& n, const tString& g, bool st) { return script::tID::FromAddress(CreateScriptLightSpot(w, n, g, st)); }>(
+      "tID CreateLightSpotID(const tString &in asName, const tString &in asGobo, bool abStatic)");
+
+  // Force fields and 64-bit entity ids.
+  binding.Method<&cWorld::CreateForceField>("cForceField@ CreateForceField(const tString&in asName, bool abAutoRemove, bool abStatic)");
+  binding.Adapter<[](cWorld* w, const tString& n, bool r, bool st) { return script::tID(w->CreateForceFieldID(n, r, st)); }>(
+      "tID CreateForceFieldID(const tString&in asName, bool abAutoRemove, bool abStatic)");
+  binding.Method<&cWorld::GetForceField>("cForceField@ GetForceField(const tString&in asName)");
+  binding.Adapter<[](cWorld* w, script::tID id) { return w->GetForceFieldFromID(id.mlValue); }>("cForceField@ GetForceFieldFromID(tID alID)");
+  binding.Method<&cWorld::DestroyForceField>("void DestroyForceField(cForceField@ apForce)");
+  binding.Method<&cWorld::GetForceFieldIteratorScript>("cForceFieldIterator@ GetForceFieldIterator()");
+  binding.Adapter<[](cWorld* w, script::tID id) { return w->GetEntityFromID(id.mlValue); }>("iEntity3D@ GetEntityFromID(tID aID)");
+  binding.Adapter<[](cWorld* w, iEntity3D* e, script::tID id) { return script::tID(w->SetEntityID(e, id.mlValue)); }>(
+      "tID SetEntityID(iEntity3D@ apEntity, tID alID)");
+  binding.Adapter<[](cWorld* w, iEntity3D* e, int space, unsigned location, unsigned inner) { return script::tID(w->SetEntityID(e, space, location, inner)); }>(
+      "tID SetEntityID(iEntity3D@ apEntity, eIDSpace aSpace, uint alLocation, uint alInner)");
+  binding.Method<&cWorld::GetCurrentIDSpace>("eIDSpace GetCurrentIDSpace()");
+  binding.Method<&cWorld::SetCurrentIDSpace>("void SetCurrentIDSpace(eIDSpace aSpace)");
+  binding.Adapter<[](cWorld* w, const tString& n, const tString& g, bool st) { return script::tID::FromAddress(CreateScriptLightPoint(w, n, g, st)); }>(
+      "tID CreateLightPointID(const tString &in asName, const tString &in asGobo, bool abStatic)");
+  binding.Method<&cWorld::Update>("void Update(float afTimeStep)");
+  binding.Method<&cWorld::SetActive>("void SetActive(bool abX)");
+  binding.Method<&cWorld::IsActive>("bool IsActive() const");
+  binding.Method<&cWorld::GetName>("tString GetName()");
+  binding.Method<&cWorld::Compile>("void Compile(bool abCalcPhysicsWorldSize)");
+  binding.Method<&cWorld::SetPhysicsWorld>("void SetPhysicsWorld(iPhysicsWorld@ apWorld, bool abAutoDelete)");
+  binding.Method<&cWorld::GetPhysicsWorld>("iPhysicsWorld@ GetPhysicsWorld()");
+  binding.Method<&cWorld::SetSkyBoxActive>("void SetSkyBoxActive(bool abX)");
+  binding.Method<&cWorld::SetSkyBoxColor>("void SetSkyBoxColor(const cColor&in aColor)");
+  binding.Method<&cWorld::GetSkyBoxActive>("bool GetSkyBoxActive()");
+  binding.Method<&cWorld::SetFogUnderwater>("void SetFogUnderwater(bool abX)");
+  binding.Method<&cWorld::GetFogUnderwater>("bool GetFogUnderwater()");
+  binding.Method<&cWorld::SetFogUseSkybox>("void SetFogUseSkybox(bool abX)");
+  binding.Method<&cWorld::GetFogUseSkybox>("bool GetFogUseSkybox()");
+  binding.Method<&cWorld::SetFogApplyAfterFogAreas>("void SetFogApplyAfterFogAreas(bool abX)");
+  binding.Method<&cWorld::GetFogApplyAfterFogAreas>("bool GetFogApplyAfterFogAreas()");
+  binding.Method<&cWorld::SetFogBrightness>("void SetFogBrightness(float afX)");
+  binding.Method<&cWorld::GetFogBrightness>("float GetFogBrightness()");
+  binding.Method<&cWorld::SetSecondaryFogActive>("void SetSecondaryFogActive(bool abX)");
+  binding.Method<&cWorld::GetSecondaryFogActive>("bool GetSecondaryFogActive()");
+  binding.Method<&cWorld::SetSecondaryFogStart>("void SetSecondaryFogStart(float afX)");
+  binding.Method<&cWorld::GetSecondaryFogStart>("float GetSecondaryFogStart()");
+  binding.Method<&cWorld::SetSecondaryFogEnd>("void SetSecondaryFogEnd(float afX)");
+  binding.Method<&cWorld::GetSecondaryFogEnd>("float GetSecondaryFogEnd()");
+  binding.Method<&cWorld::SetSecondaryFogFalloffExp>("void SetSecondaryFogFalloffExp(float afX)");
+  binding.Method<&cWorld::GetSecondaryFogFalloffExp>("float GetSecondaryFogFalloffExp()");
+  binding.Method<&cWorld::SetSecondaryFogColor>("void SetSecondaryFogColor(const cColor&in aCol)");
+  binding.Method<&cWorld::GetSecondaryFogColor>("const cColor& GetSecondaryFogColor()");
+  binding.Method<&cWorld::SetSecondaryFogBrightness>("void SetSecondaryFogBrightness(float afX)");
+  binding.Method<&cWorld::GetSecondaryFogBrightness>("float GetSecondaryFogBrightness()");
+  binding.Method<&cWorld::SetFogActive>("void SetFogActive(bool abX)");
+  binding.Method<&cWorld::SetFogStart>("void SetFogStart(float afX)");
+  binding.Method<&cWorld::SetFogEnd>("void SetFogEnd(float afX)");
+  binding.Method<&cWorld::SetFogFalloffExp>("void SetFogFalloffExp(float afX)");
+  binding.Method<&cWorld::SetFogColor>("void SetFogColor(const cColor&in aCol)");
+  binding.Method<&cWorld::SetFogCulling>("void SetFogCulling(bool abX)");
+  binding.Method<&cWorld::GetFogActive>("bool GetFogActive()");
+  binding.Method<&cWorld::GetFogStart>("float GetFogStart()");
+  binding.Method<&cWorld::GetFogEnd>("float GetFogEnd()");
+  binding.Method<&cWorld::GetFogFalloffExp>("float GetFogFalloffExp()");
+  binding.Method<&cWorld::GetFogColor>("const cColor& GetFogColor()");
+  binding.Method<&cWorld::GetFogCulling>("bool GetFogCulling()");
+  binding.Method<&cWorld::CreateMeshEntity>("cMeshEntity@ CreateMeshEntity(const tString &in asName, cMesh@ apMesh, bool abStatic)");
+  binding.Method<&cWorld::DestroyMeshEntity>("void DestroyMeshEntity(cMeshEntity@ apMesh)");
+  binding.Method<&cWorld::GetDynamicMeshEntity>("cMeshEntity@ GetDynamicMeshEntity(const tString&in asName)");
+  binding.Method<&cWorld::DestroyLight>("void DestroyLight(iLight@ apLight)");
+  binding.Method<&cWorld::GetLight>("iLight@ GetLight(const tString&in asName)");
+  binding.Method<&cWorld::DestroyBillboard>("void DestroyBillboard(cBillboard@ apObject)");
+  binding.Method<&cWorld::GetBillboard>("cBillboard@ GetBillboard(const tString&in asName)");
+  binding.Method<&cWorld::CreateFogArea>("cFogArea@ CreateFogArea(const tString&in asName, bool abStatic)");
+  binding.Method<&cWorld::DestroyFogArea>("void DestroyFogArea(cFogArea@ apFogArea)");
+  binding.Method<&cWorld::GetFogArea>("cFogArea@ GetFogArea(const tString&in asName)");
+  binding.Method<&cWorld::DestroyParticleSystem>("void DestroyParticleSystem(cParticleSystem@ apPS)");
+  binding.Method<&cWorld::GetEnvironmentParticlesActive>("bool GetEnvironmentParticlesActive()");
+  binding.Method<&cWorld::GetEnvironmentParticles>("cEnvironmentParticles@ GetEnvironmentParticles(int i)");
+  binding.Method<&cWorld::GetEnvironmentParticleNum>("int GetEnvironmentParticleNum()");
+  binding.Method<&cWorld::SetEnvironmentParticlesActive>("void SetEnvironmentParticlesActive(bool abX)");
+  binding.Method<&cWorld::GetParticleSystem>("cParticleSystem@ GetParticleSystem(const tString&in asName)");
+  binding.Method<&cWorld::ParticleSystemExists>("bool ParticleSystemExists(cParticleSystem@ apPS)");
+  binding.Method<&cWorld::DestroyAllParticleSystems>("void DestroyAllParticleSystems()");
+  binding.Method<&cWorld::CreateBeam>("cBeam@ CreateBeam(const tString&in asName, bool abStatic)");
+  binding.Method<&cWorld::DestroyBeam>("void DestroyBeam(cBeam@ apObject)");
+  binding.Method<&cWorld::GetBeam>("cBeam@ GetBeam(const tString&in asName)");
+  binding.Method<&cWorld::CreateGuiSetEntity>("cGuiSetEntity@ CreateGuiSetEntity(const tString&in asName, cGuiSet @apSet, bool abStatic)");
+  binding.Method<&cWorld::DestroyGuiSetEntity>("void DestroyGuiSetEntity(cGuiSetEntity@ apObject)");
+  binding.Method<&cWorld::GetGuiSetEntity>("cGuiSetEntity@ GetGuiSetEntity(const tString&in asName)");
+  binding.Method<&cWorld::CreateSoundEntity>("cSoundEntity@ CreateSoundEntity(const tString &in asName, const tString &in asSoundDataFile, bool abRemoveWhenOver)");
+  binding.Method<&cWorld::DestroySoundEntity>("void DestroySoundEntity(cSoundEntity@ apEntity)");
+  binding.Method<&cWorld::GetSoundEntity>("cSoundEntity@ GetSoundEntity(const tString&in asName)");
+  binding.Method<&cWorld::DestroyAllSoundEntities>("void DestroyAllSoundEntities()");
+  binding.Method<&cWorld::SoundEntityExists>("bool SoundEntityExists(cSoundEntity@ apEntity, int alCreationID)");
+  binding.Method<&cWorld::SetDepthOfFieldActive>("void SetDepthOfFieldActive(bool abX)");
+  binding.Method<&cWorld::SetDepthOfFieldFocusStart>("void SetDepthOfFieldFocusStart(float afX)");
+  binding.Method<&cWorld::SetDepthOfFieldFocusEnd>("void SetDepthOfFieldFocusEnd(float afX)");
+  binding.Method<&cWorld::GetDepthOfFieldFocusStart>("float GetDepthOfFieldFocusStart()");
+  binding.Method<&cWorld::GetDepthOfFieldFocusEnd>("float GetDepthOfFieldFocusEnd()");
+  binding.Method<&cWorld::IsDepthOfFieldActive>("bool IsDepthOfFieldActive()");
+  binding.Method<&cWorld::SetDepthOfFieldFalloff>("void SetDepthOfFieldFalloff(float afX)");
+  binding.Method<&cWorld::GetDepthOfFieldFalloff>("float GetDepthOfFieldFalloff()");
+}
+
 } // namespace hpl

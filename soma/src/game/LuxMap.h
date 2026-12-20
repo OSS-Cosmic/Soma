@@ -32,9 +32,7 @@ namespace hpl { class ReflectContext; }
 
 class cLuxNode_Pos;
 class cLuxNode_PlayerStart;
-class cLuxArea_Sticky;
 class cLuxLampLightConnection;
-class cLuxProp_Lamp;
 
 typedef std::multimap<tString,cLuxNode_Pos*> tLuxPosNodeMap;
 typedef tLuxPosNodeMap::iterator tLuxPosNodeMapIt;
@@ -42,8 +40,6 @@ typedef tLuxPosNodeMap::iterator tLuxPosNodeMapIt;
 typedef std::multimap<tString,cLuxNode_PlayerStart*> tLuxPlayerStartMap;
 typedef tLuxPlayerStartMap::iterator tLuxPlayerStartMapIt;
 
-typedef std::vector<cLuxArea_Sticky*> tLuxArea_StickyList;
-typedef tLuxArea_StickyList::iterator tLuxArea_StickyListIt;
 
 typedef std::vector<cLuxLampLightConnection*> tLuxLampLightConnectionList;
 typedef tLuxLampLightConnectionList::iterator tLuxLampLightConnectionListIt;
@@ -148,30 +144,12 @@ public:
 	void GetEntityArray(const tString& asPattern, std::vector<iLuxEntity*>& avOutEntities);
 	static bool NameMatches(const char *apPattern, const char *apName);
 	iLuxEntity *GetLatestEntity(){ return mpLatestAddedEntity;}
-	void ResetLatestEntity(){ mpLatestAddedEntity=NULL;}
+	bool GetIsUnderwater() const { return mbIsUnderwater; }
+    void SetIsUnderwater(bool active) { mbIsUnderwater = active; }
+    void ResetLatestEntity(){ mpLatestAddedEntity=NULL;}
 	bool EntityExists(iLuxEntity *apEntity);
 	bool EntityWasDestroyed() const { return mbEntityWasDestroyed; }
 	const tLuxEntityList &GetEntities() const;
-	const tLuxEnemyList &GetEnemies() const;
-
-	void BroadcastEnemyMessage(eLuxEnemyMessage aType, bool abHasPosition, const cVector3f& avPos, float afRadius,
-								float afTime=0, bool abLocalScope=false, const cVector3f& avX=0,float afX=0, int alX=0);
-	void BroadcastEnemySoundMessage(const cVector3f& avPos, float afVolume ,float afMinDist, float afMaxDist);
-	/**
-	 * Gets number of enemies that are in range of player
-	 */
-	int GetInRangeEnemyNum();
-
-	bool AINodeIsUsedAsGoal(cAINode *apNode);
-	bool DoorIsBroken(int alID);
-	bool DoorIsClosed(int alID);
-	/**
-	* -1 = angle is close to 0, 1=angle is 70% or higher of max, 0=inbetween -1 and 1.
-	*/
-	int GetDoorState(int alID);
-
-	bool BodyIsInDetachableStickyArea(iPhysicsBody* apBody);
-	bool DetachBodyFromStickyArea(iPhysicsBody* apBody);
 
     void DestroyAllRopes();
 
@@ -223,14 +201,10 @@ public:
 	// Properties	
 	void SetNumberOfQuests(int alX){mlNumberOfQuests = alX;}
 	int GetNumberOfQuests(){ return mlNumberOfQuests;}
-	void AddCompletionAmount(int alAmount, float afDelay=0.0f);
 
-	void SetLanternLitCallback(const tString& asCallback){ msLanternLitCallback = asCallback;}
-	const tString& GetLanternLitCallback(){ return msLanternLitCallback;}
 	
 	
 private:
-	void CalculateTotalCompletionAmount();
 
 	int GetFreeEntityID();
 
@@ -260,7 +234,6 @@ private:
 	bool mbScriptClass = false;
 	float mfMaxInteractDistance = 3.0f;
 
-	tString msLanternLitCallback;
 
 	int mlNumberOfQuests;
 	int mlTotalCompletionAmount;
@@ -284,11 +257,10 @@ private:
 	tLuxEntityNameMap m_mapEntitiesByName;
 	tLuxEntityIDMap m_mapEntitiesByID;
 	tLuxEntityList mlstEntities;
-	tLuxEnemyList mlstEnemies;
 	tLuxEntityList mlstToBeDestroyedEntities;
 	bool mbEntityWasDestroyed = false;
+	bool mbIsUnderwater = false;
 	iLuxEntity *mpLatestAddedEntity;
-	tLuxArea_StickyList mlstStickyAreas;
 
 	tLuxPlayerStartMap m_mapPlayerStartNodes;
 	std::vector<cLuxNode_PlayerStart*> mvPlayerStartNodes;

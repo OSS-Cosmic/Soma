@@ -121,11 +121,7 @@ private:
 	bool PressTelportPlayer(iWidget* apWidget,const cGuiMessageData& aData);
 	kGuiCallbackDeclarationEnd(PressTelportPlayer);
 
-	bool PressReloadInsanityEffect(iWidget* apWidget,const cGuiMessageData& aData);
-	kGuiCallbackDeclarationEnd(PressReloadInsanityEffect);
 
-	bool PressStartInsanityEffect(iWidget* apWidget,const cGuiMessageData& aData);
-	kGuiCallbackDeclarationEnd(PressStartInsanityEffect);
 
 	bool PressRecompileScript(iWidget* apWidget,const cGuiMessageData& aData);
 	kGuiCallbackDeclarationEnd(PressRecompileScript);
@@ -161,7 +157,6 @@ private:
 	cGuiSkin *mpGuiSkin;
 	cGuiSet *mpGuiSet;
 
-	cWidgetComboBox *mpCBInsanityEvents;
 	cWidgetComboBox *mpCBPlayerStarts;
 
 	cWidgetWindow *mpDebugWindow;

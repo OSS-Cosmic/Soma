@@ -4,6 +4,7 @@
 #include "graphics/RIVK.h"
 #include "graphics/VertexBuffer.h"
 #include "graphics/Material.h"
+#include "graphics/StandardLightLevelProbes.h"
 #include "graphics/GlobalManagedSets.h"
 #include "scene/ParticleEmitter.h"
 #include "scene/World.h"
@@ -23,11 +24,14 @@ namespace {
 struct PushBlock {
   uint32_t blendMode;
   float sceneAlpha;
-  float lightLevel;
-  uint32_t depthTest;
+  // cStandardLightLevelProbes index, or one of its kNoSensor / kPending.
+  uint32_t lightProbeIndex;
   // Nonzero: blending is disabled and the shader composes against the scene
   // copy (legacy refraction draw). Kept in lockstep with the slang push block.
   uint32_t refractive;
+  uint32_t environment;
+  float focusEnd;
+  float focusScale;
 };
 
 static void transition(RICmd *cmd, RITexture *texture, uint32_t before,
@@ -169,7 +173,7 @@ bool cStandardParticlePass::Render(
   if (!sceneColorSampler)
     return false;
   const bool refractionEnabled = iRenderer::GetRefractionEnabled();
-  // Particles take the per-object light level; the shader reads no light buffers.
+  // Particles take the per-object light level probe; the shader reads no light buffers.
 
   std::vector<RIProgram::DescriptorBinding> bindings;
   bindings.push_back(*frameBinding);
@@ -189,6 +193,10 @@ bool cStandardParticlePass::Render(
       RIDescriptor::sampledImage(&mpGraphics->device, scope.sceneCopyView,
                                  RI_RESOURCE_STATE_SHADER_RESOURCE));
   bindings.emplace_back("sceneColorSampler", *sceneColorSampler);
+  if (m_lightLevelProbes)
+    m_lightLevelProbes->AppendBinding(bindings);
+  else
+    cStandardLightLevelProbes(mpGraphics).AppendBinding(bindings);
 
   // The copy is bound for every draw; give a never-written copy a defined
   // layout before the scope opens.
@@ -203,7 +211,6 @@ bool cStandardParticlePass::Render(
   for (iRenderable *object : translucents) {
     if (!object)
       continue;
-    ScratchGeometry geometry;
     // Some beam implementations dereference their material while updating
     // their dynamic geometry.  Reject an incomplete renderable before any
     // type-specific update/build work.
@@ -211,59 +218,69 @@ bool cStandardParticlePass::Render(
     if (!material || material->GetBlendMode() == eMaterialBlendMode_None ||
         material->GetBlendMode() >= eMaterialBlendMode_LastEnum)
       continue;
-    if (object->GetRenderType() == eRenderableType_ParticleEmitter) {
-      const auto particle =
-          static_cast<iParticleEmitter *>(object)->BuildScratchGeometry(
-              frustum, frameTime, true);
-      geometry.valid = particle.valid;
-      geometry.indexCount = particle.indexCount;
-      geometry.pos = particle.posByteOffset;
-      geometry.color = particle.colByteOffset;
-      geometry.uv = particle.uvByteOffset;
-      geometry.index = particle.idxByteOffset;
-    } else if (object->GetRenderType() == eRenderableType_Billboard ||
-               object->GetRenderType() == eRenderableType_Beam) {
-      object->UpdateGraphicsForFrame(frameTime);
-      if (!object->UpdateGraphicsForViewport(frustum, frameTime))
+    uint32_t slot, indexCount;
+    if (scope.environment && scope.environment->indexCount) {
+      slot = scope.environment->slot;
+      indexCount = scope.environment->indexCount;
+    } else {
+      ScratchGeometry geometry;
+      if (object->GetRenderType() == eRenderableType_ParticleEmitter) {
+        const auto particle =
+            static_cast<iParticleEmitter *>(object)->BuildScratchGeometry(
+                frustum, frameTime, true);
+        geometry.valid = particle.valid;
+        geometry.indexCount = particle.indexCount;
+        geometry.pos = particle.posByteOffset;
+        geometry.color = particle.colByteOffset;
+        geometry.uv = particle.uvByteOffset;
+        geometry.index = particle.idxByteOffset;
+      } else if (object->GetRenderType() == eRenderableType_Billboard ||
+                 object->GetRenderType() == eRenderableType_Beam) {
+        object->UpdateGraphicsForFrame(frameTime);
+        if (!object->UpdateGraphicsForViewport(frustum, frameTime))
+          continue;
+        geometry = copyVertexBuffer(mpGraphics, frame, object->GetVertexBuffer());
+      } else
         continue;
-      geometry = copyVertexBuffer(mpGraphics, frame, object->GetVertexBuffer());
-    } else
-      continue;
-    if (!geometry.valid)
-      continue;
-    const uint32_t materialId =
-        mpGraphics->globalset->submitMaterial(frame, material, frameIndex)
-            .materialId;
-    if (materialId == UINT32_MAX)
-      continue;
-    ObjectSubmitDesc objectData;
-    objectData.modelMatrix = object->GetModelMatrix(frustum);
-    objectData.uvMatrix = material->GetUvMatrix();
-    objectData.materialId = materialId;
-    // Backend-neutral buffer references: submitObject resolves them to Vulkan
-    // device addresses or D3D12 raw-SRV geometry handles. (Packed
-    // streamHandles are Vulkan-only and rejected on D3D12.)
-    objectData.streamRefs.pos = {mpGraphics->translucentVtxBuffer.Get(),
-                                 geometry.pos};
-    objectData.streamRefs.color = {mpGraphics->translucentVtxBuffer.Get(),
-                                   geometry.color};
-    objectData.streamRefs.uv0 = {mpGraphics->translucentVtxBuffer.Get(),
-                                 geometry.uv};
-    objectData.streamRefs.index = {mpGraphics->translucentIdxBuffer.Get(),
-                                   geometry.index};
-    objectData.streamRefs.set = true;
-    const hash_t cookie = hash_u32(
-        hash_u64(HASH_INITIAL_VALUE, object->GetUniqueCookie()), viewportSalt);
-    const uint32_t slot = mpGraphics->globalset->submitObject(
-        cookie, frameIndex, nullptr, objectData, kSubmitData);
-    if (slot == UINT32_MAX) {
-      static bool warned = false;
-      if (!warned) {
-        warned = true;
-        Warning("Standard particle pass: object submit rejected (slot pool "
-                "exhausted or stream reference invalid); particle skipped\n");
+      if (!geometry.valid)
+        continue;
+      const uint32_t materialId =
+          mpGraphics->globalset->submitMaterial(frame, material, frameIndex)
+              .materialId;
+      if (materialId == UINT32_MAX)
+        continue;
+      ObjectSubmitDesc objectData;
+      objectData.modelMatrix = object->GetModelMatrix(frustum);
+      objectData.uvMatrix = material->GetUvMatrix();
+      objectData.materialId = materialId;
+      // Backend-neutral buffer references: submitObject resolves them to Vulkan
+      // device addresses or D3D12 raw-SRV geometry handles. (Packed
+      // streamHandles are Vulkan-only and rejected on D3D12.)
+      objectData.streamRefs.pos = {mpGraphics->translucentVtxBuffer.Get(),
+                                   geometry.pos};
+      objectData.streamRefs.color = {mpGraphics->translucentVtxBuffer.Get(),
+                                     geometry.color};
+      objectData.streamRefs.uv0 = {mpGraphics->translucentVtxBuffer.Get(),
+                                   geometry.uv};
+      objectData.streamRefs.index = {mpGraphics->translucentIdxBuffer.Get(),
+                                     geometry.index};
+      objectData.streamRefs.set = true;
+      const hash_t cookie = hash_u32(
+          hash_u64(HASH_INITIAL_VALUE, object->GetUniqueCookie()), viewportSalt);
+      slot = mpGraphics->globalset->submitObject(
+          cookie, frameIndex, nullptr, objectData, kSubmitData);
+      if (slot == UINT32_MAX) {
+        static bool warned = false;
+        if (!warned) {
+          warned = true;
+          Warning("Standard particle pass: object submit rejected (slot pool "
+                  "exhausted or stream reference invalid); particle skipped\n");
+        }
+        continue;
       }
-      continue;
+      indexCount = geometry.indexCount;
+      if (scope.environment)
+        *scope.environment = {slot, indexCount};
     }
     const auto mode = remapBlend(material->GetBlendMode());
     // Legacy RendererDeferred keys particle pipelines by material DepthTest.
@@ -303,15 +320,17 @@ bool cStandardParticlePass::Render(
                                static_cast<uint32_t>(bindings.size()));
     const MaterialTranslucent *translucentData =
         std::get_if<MaterialTranslucent>(&material->Data());
-    const float lightLevel =
-        translucentData && translucentData->m_isAffectedByLightLevel
-            ? StandardTranslucentLightLevel(world, object)
-            : 1.0f;
-    PushBlock push{static_cast<uint32_t>(mode), 1.0f, lightLevel,
-                   depthTest ? 1u : 0u, refractive ? 1u : 0u};
+    uint32_t lightProbeIndex = cStandardLightLevelProbes::kNoSensor;
+    if (m_lightLevelProbes && translucentData && translucentData->m_isAffectedByLightLevel &&
+        object->GetBoundingVolume())
+      lightProbeIndex = m_lightLevelProbes->Acquire(
+          object->GetUniqueCookie(), object->GetBoundingVolume()->GetWorldCenter());
+    PushBlock push{static_cast<uint32_t>(mode), 1.0f, lightProbeIndex,
+                   refractive ? 1u : 0u, scope.environment ? 1u : 0u,
+                   scope.focusEnd, scope.focusScale};
     cmd->vk_d3d12_setPushConstants(&mpGraphics->device, *m_program, 0,
                                    sizeof(push), &push);
-    cmd->draw(&mpGraphics->device, geometry.indexCount, 1, 0, slot);
+    cmd->draw(&mpGraphics->device, indexCount, 1, 0, slot);
   }
   scope.end();
   return true;

@@ -149,10 +149,6 @@ private:
 	cWidgetCheckBox *mpChBShowSubtitles;
 	cWidgetCheckBox *mpChBShowEffectSubtitles;
 	cWidgetComboBox *mpCBLanguage;
-	cWidgetCheckBox *mpChBShowHints;
-	cWidgetCheckBox *mpChBShowDeathHints;
-	cWidgetCheckBox *mpChBShowCrosshair;
-	cWidgetComboBox *mpCBFocusIconStyle;
 	cWidgetLabel	*mpLFlash;
 	cWidgetSlider	*mpSFlash;
 	float mfFlashMin;

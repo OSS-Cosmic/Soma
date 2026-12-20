@@ -96,7 +96,7 @@ void cLuxAreaLoader_SomaScript::SetupArea(iLuxArea *apArea, cWorld *apWorld)
 
 void cLuxAreaLoader_SomaScript::Load(const tString &asName, int alID, bool abActive, const cVector3f &avSize, const cMatrixf &a_mtxTransform,cWorld *apWorld)
 {
-	cLuxMap *pMap = gpBase->mpCurrentMapLoading;
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpCurrentMapLoading;
 	if(pMap) pMap->ResetLatestEntity();
 
 	iLuxAreaLoader::Load(asName, alID, abActive, avSize, a_mtxTransform, apWorld);
@@ -117,7 +117,7 @@ void cLuxAreaLoader_SomaScript::Load(const tString &asName, int alID, bool abAct
 
 cLuxArea_Script::cLuxArea_Script(const tString &asName, int alID, cLuxMap *apMap)  : iLuxArea(asName,alID,apMap, eLuxAreaType_Script)
 {
-	mfMaxFocusDistance = gpBase->mpGameCfg->GetFloat("Player_Interaction","ScriptArea_MaxFocusDist", 2.0f);
+	mfMaxFocusDistance = Interface<cLuxBase>::Get()->mpGameCfg->GetFloat("Player_Interaction","ScriptArea_MaxFocusDist", 2.0f);
 }
 
 //-----------------------------------------------------------------------

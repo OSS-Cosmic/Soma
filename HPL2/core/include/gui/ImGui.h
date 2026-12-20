@@ -299,22 +299,6 @@ namespace hpl {
 			cVector3f mvPos = 0;
 			cVector2f mvSize = 0;
 		};
-		struct cGroup
-		{
-			cVector3f mvPos;
-			cVector2f mvSize;
-			bool mbClip = false;
-			int mlPrevClip = -1;
-		};
-		struct cLayout
-		{
-			eImGuiLayout mType;
-			cVector3f mvStart;
-			cVector2f mvSize;
-			cVector2f mvSpacing;
-			cVector3f mvCursor;
-			float mfRowSize = 0;
-		};
 		struct cFade
 		{
 			int mlType = 0; // 0 float, 1 vector, 2 color
@@ -327,10 +311,9 @@ namespace hpl {
 			bool mbDown = false, mbTriggered = false, mbUsed = false;
 		};
 
-		// Turns a widget-local position into an absolute one (group, layout,
-		// alignment) and advances the layout cursor.
-		cVector3f ToAbsolute(const cVector3f& avPos, const cVector2f& avSize);
-		cVector2f ResolveSize(const cVector2f& avArgSize, const cVector2f& avDefaultSize, const cVector2f& avContentSize);
+		// Retail cImGui::GetFinalPosition: a widget-local position to an
+		// absolute one (current group or layout cursor); advances the layout.
+		cVector3f GetFinalPosition(const cVector3f& avPos, const cVector2f& avSize);
 		bool UpdateWidget(const tString& asName, const cVector3f& avPos, const cVector2f& avSize, bool abFocusable = true);
 		cColor Mul(const cColor& aA, const cColor& aB) const;
 
@@ -383,9 +366,10 @@ namespace hpl {
 		std::vector<cModifiers> mvModStack;
 		cPrevData mPrev;
 
-		cGroup mRootGroup;
-		std::vector<cGroup> mvGroups;
-		std::vector<cLayout> mvLayouts;
+		// Groups, layouts and the offset mode (retail positioning core).
+		cImGuiLayoutState mUI;
+		// Draw clip to go back to at the end of each open clipping group.
+		std::vector<int> mvGroupPrevClips;
 		std::vector<int> mvClipStack;
 
 		// Recorded draws. A clip is a rectangle inside its parent clip (-1 =

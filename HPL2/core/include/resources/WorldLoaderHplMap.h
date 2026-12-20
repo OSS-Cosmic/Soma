@@ -26,6 +26,7 @@
 #include "resources/WorldLoader.h"
 
 #include "resources/ResourcesTypes.h"
+#include "resources/ResourceBase.h"
 #include "scene/SceneTypes.h"
 #include "graphics/GraphicsTypes.h"
 #include "physics/PhysicsTypes.h"
@@ -42,6 +43,30 @@ namespace hpl {
 	class cResourceVarsObject;
 	class iPhysicsBody;
 	class cWorld;
+	class cMesh;
+	class cQuaternion;
+	class cMaterial;
+	class cResources;
+	class cGraphics;
+	struct cHpmDdsImage;
+
+	// One terrain geometry patch built by cWorldLoaderHplMap::BuildHpmTerrain:
+	// a world-space mesh (one reference, owned by the caller) and the physics
+	// material of its dominant terrain material ("" for none).
+	struct cHpmTerrainPatch {
+		cMesh* mpMesh = nullptr;
+		tString msPhysicsMaterial;
+	};
+
+	// One terrain material as read from the Terrain track: slot = blend layer
+	// * 4 + channel (-1 for the base material).
+	struct cTerrainMaterialDesc {
+		tString msFile;
+		float mfTile = 1;
+		float mfFadeStart = 0;
+		cVector3f mvDetailAmount = cVector3f(0);
+		int mlSlot = -1;
+	};
 
 	// SOMA per-map tone mapping: GlobalSettings/PostEffects (exposure, key,
 	// white cut, colour grading) under apMapData, and the ExposureAreas list
@@ -65,7 +90,12 @@ namespace hpl {
 	// signed-byte encoding could overflow (notably the Transept floor emblem).
 	// 219676932: per static mesh TwoSidedShadow bool after CastShadows.
 	// 219676933: +per-mesh ColorMul/IllumColor.
-	#define MAP_CACHE_FORMAT_VERSION			219676936 // upward-facing terrain triangles
+	// 219676936: upward-facing terrain triangles.
+	// 219676937: detail mesh RotationQuat/DetailRadius (older caches baked
+	//            detail meshes unrotated and unscaled).
+	// 219676938: terrain patches share one blended composite material with
+	//            world-xz UVs.
+	#define MAP_CACHE_FORMAT_VERSION			219676938
 	
 	//----------------------------------------
 	
@@ -144,6 +174,27 @@ namespace hpl {
 			
 		cWorld* LoadWorld(const tWString& asFile, tWorldLoadFlag aFlags);
 
+		/**
+		 * World matrix of a SOMA detail mesh instance: rotation from the stored
+		 * quaternion, uniform scale = afRadius (instance world bounding radius)
+		 * over the mesh's own radius (half-diagonal of its local bounds), then
+		 * the position. afRadius <= 0 keeps scale 1.
+		 */
+		static cMatrixf DetailMeshMatrix(cMesh* apMesh, const cVector3f& avPos, const cQuaternion& aqRot, float afRadius);
+		/** The uniform scale part of DetailMeshMatrix. */
+		static float DetailMeshScale(cMesh* apMesh, float afRadius);
+
+		/**
+		 * Builds a SOMA terrain (the <Terrain> element of a .hpm_Terrain track)
+		 * as world-space patch meshes, without a world or physics: the game
+		 * loader adds collision, the editor only displays them. asMapFile is
+		 * the .hpm path; the height and blend maps sit beside it. Returns false
+		 * when the terrain is inactive, missing or has no patches.
+		 */
+		static bool BuildHpmTerrain(cResources* apResources, cGraphics* apGraphics,
+									tinyxml2::XMLElement* apTerrain, const tWString& asMapFile,
+									bool abFastLoad, std::vector<cHpmTerrainPatch>& avPatches);
+
 	private:
 		bool LoadHpmAsHplMap(const tWString& asFile, tinyxml2::XMLDocument& aDoc);
 		unsigned long long ApplyMapDeltas(const tWString& asFile, tinyxml2::XMLElement* apXmlMapData);
@@ -161,6 +212,13 @@ namespace hpl {
 							cRenderableContainer_BoxTree *apContainer);
 		void CreateTerrain(	tinyxml2::XMLElement* apXmlContents, tMeshEntityList& alstMeshEntities,
 							cRenderableContainer_BoxTree *apContainer);
+		// The per-pixel blended terrain material (null when the base material
+		// is missing). Fills avPhysicsMaterials per input material.
+		static SharedResourceHandle<cMaterial> CreateTerrainMaterial(cResources* apResources, cGraphics* apGraphics,
+							const tWString& asMapFile, tinyxml2::XMLElement* apTerrain,
+							const std::vector<cTerrainMaterialDesc>& avMaterials,
+							const std::vector<cHpmDdsImage>& avBlendLayers, int alSize, int alSizeZ,
+							float afUnitSize, std::vector<tString>& avPhysicsMaterials);
 		void AddStaticMeshEntity(cMeshEntity* apMeshEntity, bool abCollides, tMeshEntityList& alstMeshEntities,
 								cRenderableContainer_BoxTree *apContainer);
 		void CreateDecal(	tinyxml2::XMLElement* apElement, tMeshEntityList& alstMeshEntities,

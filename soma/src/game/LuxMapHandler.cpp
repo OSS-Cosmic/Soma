@@ -38,73 +38,7 @@
 #include "LuxMainMenu.h"
 #include "LuxPostEffects.h"
 
-#include "LuxEnemy.h"
 #include "LuxAchievementHandler.h"
-
-//////////////////////////////////////////////////////////////////////////
-// SOUND ENTITY CALLBACK
-//////////////////////////////////////////////////////////////////////////
-
-//-----------------------------------------------------------------------
-
-cMapHandlerSoundCallback::cMapHandlerSoundCallback()
-{
-	///////////////////////
-	//Load document
-	tString sFile = "sounds/EnemySounds.dat";
-	tinyxml2::XMLElement* pXmlDoc = gpBase->mpEngine->GetResources()->LoadXmlDocument(sFile);
-	if(pXmlDoc ==NULL)
-	{
-		Error("Couldn't load XML file '%s'!\n",sFile.c_str());
-		return;
-	}
-
-	//////////////////////
-	// Load data
-	for(tinyxml2::XMLElement* pChildElem = pXmlDoc->FirstChildElement(); pChildElem != NULL; pChildElem = pChildElem->NextSiblingElement())
-	{
-		tString sName = hpl::GetAttributeString(pChildElem, "name");
-		mvEnemyHearableSounds.push_back(sName);
-	}
-
-	gpBase->mpEngine->GetResources()->DestroyXmlDocument( pXmlDoc );
-}
-
-//-----------------------------------------------------------------------
-
-void cMapHandlerSoundCallback::OnStart(cSoundEntity *apSoundEntity)
-{
-	cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
-	if(pMap==NULL) return;
-	
-	///////////////////////////
-	//Check if the sound is something to worry bout
-	tString sTypeName = apSoundEntity->GetData()->GetName();
-
-	bool bUsed=false;
-	for(size_t i=0; i< mvEnemyHearableSounds.size(); ++i)
-	{
-		tString &sName = mvEnemyHearableSounds[i];
-		if(sTypeName.size() >= sName.size() && sName == sTypeName.substr(0,sName.size()))
-		{
-			bUsed = true;
-			break;
-		}
-	}
-	if(bUsed == false) return;
-	
-	///////////////////////////
-	//Iterate enemies and send sound message to those close enough
-	float fMaxDist = apSoundEntity->GetMaxDistance();
-	float fMinDist = apSoundEntity->GetMaxDistance();
-	float fVolume = apSoundEntity->GetVolume();
-	cVector3f vPos = apSoundEntity->GetWorldPosition();
-	
-	pMap->BroadcastEnemySoundMessage(vPos, fVolume, fMinDist, fMaxDist);
-}	
-
-//-----------------------------------------------------------------------
-
 
 //////////////////////////////////////////////////////////////////////////
 // CONSTRUCTORS
@@ -116,12 +50,12 @@ cLuxMapHandler::cLuxMapHandler() : iLuxUpdateable("LuxMapHandler")
 {
 	//////////////////////////
 	//Create and setup view port
-	mpViewport = gpBase->mpEngine->GetScene()->CreateViewport();
-	gpBase->mpEngine->GetScene()->SetCurrentListener(mpViewport);
+	mpViewport = Interface<cEngine>::Get()->GetScene()->CreateViewport();
+	Interface<cEngine>::Get()->GetScene()->SetCurrentListener(mpViewport);
 
 	//////////////////////////
 	//Set up post effects
-	cGraphics *pGraphics = gpBase->mpEngine->GetGraphics();
+	cGraphics *pGraphics = Interface<cEngine>::Get()->GetGraphics();
 	cPostEffectComposite *pPostEffectComp = pGraphics->CreatePostEffectComposite();
 	mpViewport->SetPostEffectComposite(pPostEffectComp);
 
@@ -133,7 +67,7 @@ cLuxMapHandler::cLuxMapHandler() : iLuxUpdateable("LuxMapHandler")
 	//The legacy color lookup, image trail and menu backdrop run after it
 	//(negative priorities), in display space.
 	cPostEffectParams_ToneMap tonemapParams;
-	tonemapParams.mfGamma = gpBase->mpConfigHandler->GetGamma();
+	tonemapParams.mfGamma = Interface<cLuxBase>::Get()->mpConfigHandler->GetGamma();
 	mpPostEffect_ToneMap = pGraphics->CreatePostEffect(&tonemapParams);
 	pPostEffectComp->AddPostEffect(mpPostEffect_ToneMap, 0);
 	mpViewport->SetToneMappingEffect(mpPostEffect_ToneMap); // HPL3 cViewport::GetToneMappingEffect
@@ -171,7 +105,7 @@ cLuxMapHandler::cLuxMapHandler() : iLuxUpdateable("LuxMapHandler")
 	//Run after the image trail too, so opening a menu cannot feed its blur
 	//back into the gameplay history.
 	//Game-owned (not a registered cGraphics type), so we hplDelete it ourselves.
-	mpPostEffect_MenuBackdrop = hplNew(cLuxPostEffect_MenuBackdrop, (pGraphics, gpBase->mpEngine->GetResources()));
+	mpPostEffect_MenuBackdrop = hplNew(cLuxPostEffect_MenuBackdrop, (pGraphics, Interface<cEngine>::Get()->GetResources()));
 	pPostEffectComp->AddPostEffect(mpPostEffect_MenuBackdrop, -20);
 	mpPostEffect_MenuBackdrop->SetActive(false);
 
@@ -182,8 +116,6 @@ cLuxMapHandler::cLuxMapHandler() : iLuxUpdateable("LuxMapHandler")
 	
 	//////////////////////////
 	//Callbacks
-	mpSoundCallback = hplNew( cMapHandlerSoundCallback, () );
-	cSoundEntity::AddGlobalCallback(mpSoundCallback);
 
 	//////////////////////////
 	//Threading
@@ -203,7 +135,6 @@ cLuxMapHandler::~cLuxMapHandler()
 {
 	hplDelete(mpSavedGame);
 	hplDelete(mpSavedGameMutex);
-	hplDelete(mpSoundCallback);
 	hplDelete(mpPostEffect_MenuBackdrop);
 	STLDeleteAll(mlstMaps);
 }
@@ -220,10 +151,10 @@ void cLuxMapHandler::OnStart()
 {
 	//////////////////////
 	//Set up viewport 	
-	mpViewport->SetCamera(gpBase->mpPlayer->GetCamera());
+	mpViewport->SetCamera(Interface<cLuxBase>::Get()->mpPlayer->GetCamera());
 
-	mpViewport->AddGuiSet(gpBase->mpGameDebugSet);
-	mpViewport->AddGuiSet(gpBase->mpGameHudSet);
+	mpViewport->AddGuiSet(Interface<cLuxBase>::Get()->mpGameDebugSet);
+	mpViewport->AddGuiSet(Interface<cLuxBase>::Get()->mpGameHudSet);
 
 	// RI path: enqueue all game debug overlays into the global DebugDraw
 	// batcher right before the renderer Draw — the Hybrid renderer never
@@ -233,7 +164,7 @@ void cLuxMapHandler::OnStart()
 
 	// cLuxEffectRenderer composites the hover outline / pickup flash / enemy
 	// glow over the final lit image via its own OnPostWorldDraw handler.
-	gpBase->mpEffectRenderer->AttachViewport(mpViewport);
+	Interface<cLuxBase>::Get()->mpEffectRenderer->AttachViewport(mpViewport);
 
 	UpdateViewportRenderProperties();
 }
@@ -242,12 +173,11 @@ void cLuxMapHandler::OnStart()
 
 void cLuxMapHandler::OnPreWorldDraw()
 {
-	DebugDraw* pDebugDraw = gpBase->mpEngine->GetGraphics()->GetDebugDraw();
+	DebugDraw* pDebugDraw = Interface<cEngine>::Get()->GetGraphics()->GetDebugDraw();
 	if(pDebugDraw==NULL) return;
 
-	gpBase->mpDebugHandler->RenderSolid(pDebugDraw);
+	Interface<cLuxBase>::Get()->mpDebugHandler->RenderSolid(pDebugDraw);
 	RenderSolid(pDebugDraw);
-	gpBase->mpPlayer->RenderSolid(pDebugDraw);
 	// NOTE: cLuxEffectRenderer (flash/glow/outline) is a real translucent
 	// effects pass, not debug shapes — ported separately.
 }
@@ -257,12 +187,12 @@ void cLuxMapHandler::OnPreWorldDraw()
 void cLuxMapHandler::UpdateViewportRenderProperties()
 {
 	cRenderSettings *pRenderSettings = mpViewport->GetRenderSettings();
-	pRenderSettings->mbRenderWorldReflection = gpBase->mpConfigHandler->mbWorldReflection;
-	pRenderSettings->mbSSAOActive = gpBase->mpConfigHandler->mbSSAOActive;
-	pRenderSettings->mlSSAOQuality = gpBase->mpConfigHandler->mlSSAOQuality;
-	pRenderSettings->mlSSAOStrength = gpBase->mpConfigHandler->mlSSAOStrength;
+	pRenderSettings->mbRenderWorldReflection = Interface<cLuxBase>::Get()->mpConfigHandler->mbWorldReflection;
+	pRenderSettings->mbSSAOActive = Interface<cLuxBase>::Get()->mpConfigHandler->mbSSAOActive;
+	pRenderSettings->mlSSAOQuality = Interface<cLuxBase>::Get()->mpConfigHandler->mlSSAOQuality;
+	pRenderSettings->mlSSAOStrength = Interface<cLuxBase>::Get()->mpConfigHandler->mlSSAOStrength;
 	// The viewport resolves provider availability itself; unavailable providers fall back to native extent and are reported via cViewport::GetTemporalUpscalerStatus().
-	mpViewport->SetTemporalUpscalerSettings(gpBase->mpConfigHandler->mSuperSampling);
+	mpViewport->SetTemporalUpscalerSettings(Interface<cLuxBase>::Get()->mpConfigHandler->mSuperSampling);
 
 }
 
@@ -275,7 +205,7 @@ void cLuxMapHandler::RefreshToneMapGamma()
 	// Only the gamma lives in the params; per-map tone mapping is set each
 	// frame in Update.
 	cPostEffectParams_ToneMap tonemapParams;
-	tonemapParams.mfGamma = gpBase->mpConfigHandler->GetGamma();
+	tonemapParams.mfGamma = Interface<cLuxBase>::Get()->mpConfigHandler->GetGamma();
 	mpPostEffect_ToneMap->SetParams(&tonemapParams);
 }
 
@@ -284,19 +214,19 @@ void cLuxMapHandler::RefreshToneMapGamma()
 void cLuxMapHandler::Update(float afTimeStep)
 {
 	//TODO: Bad placement! Moooove!
-	gpBase->mpEffectRenderer->ClearRenderLists();
+	Interface<cLuxBase>::Get()->mpEffectRenderer->ClearRenderLists();
 
 	// New game requested by script: resets everything (including this map) and
 	// loads the start map, so nothing else runs this frame.
-	if(gpBase->IsStartNewGamePending())
+	if(Interface<cLuxBase>::Get()->IsStartNewGamePending())
 	{
-		gpBase->ProcessPendingStartNewGame();
+		Interface<cLuxBase>::Get()->ProcessPendingStartNewGame();
 		return;
 	}
 
 	CheckMapChange(afTimeStep);
 
-	if(mpCurrentMap && mMapChangeData.mbActive==false && gpBase->mbGamePaused==false)
+	if(mpCurrentMap && mMapChangeData.mbActive==false && Interface<cLuxBase>::Get()->mbGamePaused==false)
 		mpCurrentMap->Update(afTimeStep);
 
 	// SOMA per-map tone mapping: exposure / white cut (faded through exposure
@@ -308,7 +238,7 @@ void cLuxMapHandler::Update(float afTimeStep)
 		if(mpCurrentMap && mMapChangeData.mbActive==false)
 		{
 			cToneMappingState& toneMapping = mpCurrentMap->GetWorld()->GetToneMapping();
-			toneMapping.Update(gpBase->mpPlayer->GetCamera()->GetPosition(), afTimeStep);
+			toneMapping.Update(Interface<cLuxBase>::Get()->mpPlayer->GetCamera()->GetPosition(), afTimeStep);
 			const cToneMapFrame frame = toneMapping.GetFrame();
 			pToneMap->SetToneMapping(frame.mfExposure, frame.mfKey, frame.mfWhiteCut);
 			pToneMap->SetColorGrading(frame.msGrading, frame.msTargetGrading, frame.mfGradingBlend);
@@ -326,7 +256,7 @@ void cLuxMapHandler::Update(float afTimeStep)
 void cLuxMapHandler::Reset()
 {
 	// Stop all sounds (deleting maps will stop world entries, but will let GUI ones live)
-	cSound *pSound = gpBase->mpEngine->GetSound();
+	cSound *pSound = Interface<cEngine>::Get()->GetSound();
 	pSound->GetSoundHandler()->StopAll(eSoundEntryType_All);
 
 	STLDeleteAll(mlstMaps);
@@ -342,7 +272,7 @@ void cLuxMapHandler::Reset()
 
 	mpSavedGame->Reset();
 
-	gpBase->mpHelpFuncs->CleanupData();
+	Interface<cLuxBase>::Get()->mpHelpFuncs->CleanupData();
 
 	DestroyDataCache();
 }
@@ -352,10 +282,10 @@ void cLuxMapHandler::Reset()
 void cLuxMapHandler::OnQuit()
 {
     //Save
-    if(mpCurrentMap) gpBase->mpSaveHandler->AutoSave();
+    if(mpCurrentMap) Interface<cLuxBase>::Get()->mpSaveHandler->AutoSave();
 
     //Start up the SOMA main menu map again (resets the game)
-    gpBase->RequestReturnToMainMenu();
+    Interface<cLuxBase>::Get()->RequestReturnToMainMenu();
 }
 
 
@@ -370,12 +300,12 @@ void cLuxMapHandler::OnAction(int alAction, bool abPressed)
 
 void cLuxMapHandler::LoadUserConfig()
 {
-	mbShowCommentary = gpBase->mpUserConfig->GetBool("Game","ShowCommentary", false);
+	mbShowCommentary = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Game","ShowCommentary", false);
 }
 
 void cLuxMapHandler::SaveUserConfig()
 {
-	gpBase->mpUserConfig->SetBool("Game","ShowCommentary", mbShowCommentary);
+	Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Game","ShowCommentary", mbShowCommentary);
 }
 
 //-----------------------------------------------------------------------
@@ -421,8 +351,8 @@ void cLuxMapHandler::OnEnterContainer(const tString& asOldContainer)
 
 	// Back in gameplay: restore the HUD and resume world simulation. The live
 	// menu backdrop is disabled by the closing menu state itself.
-	if(gpBase->mpGameHudSet)   gpBase->mpGameHudSet->SetActive(true);
-	if(gpBase->mpGameDebugSet) gpBase->mpGameDebugSet->SetActive(true);
+	if(Interface<cLuxBase>::Get()->mpGameHudSet)   Interface<cLuxBase>::Get()->mpGameHudSet->SetActive(true);
+	if(Interface<cLuxBase>::Get()->mpGameDebugSet) Interface<cLuxBase>::Get()->mpGameDebugSet->SetActive(true);
 
 	if(mpCurrentMap) mpCurrentMap->GetWorld()->SetActive(true);
 
@@ -449,8 +379,8 @@ void cLuxMapHandler::OnLeaveContainer(const tString& asNewContainer)
 
 	if(bOverlayMenu)
 	{
-		if(gpBase->mpGameHudSet)   gpBase->mpGameHudSet->SetActive(false);
-		if(gpBase->mpGameDebugSet) gpBase->mpGameDebugSet->SetActive(false);
+		if(Interface<cLuxBase>::Get()->mpGameHudSet)   Interface<cLuxBase>::Get()->mpGameHudSet->SetActive(false);
+		if(Interface<cLuxBase>::Get()->mpGameDebugSet) Interface<cLuxBase>::Get()->mpGameDebugSet->SetActive(false);
 	}
 	else
 	{
@@ -493,11 +423,11 @@ void cLuxMapHandler::ChangeMap(const tString& asMapName, const tString& asStartP
 	mMapChangeData.msStartPos = asStartPos;
     mMapChangeData.msSound = asEndSound;
 
-    gpBase->mpHelpFuncs->PlayGuiSoundData(asStartSound, eSoundEntryType_Gui);
+    Interface<cLuxBase>::Get()->mpHelpFuncs->PlayGuiSoundData(asStartSound, eSoundEntryType_Gui);
 
-	gpBase->mpEffectHandler->GetFade()->FadeOut(1.5f);
+	Interface<cLuxBase>::Get()->mpEffectHandler->GetFade()->FadeOut(1.5f);
 
-	gpBase->mpPlayer->SetActive(false);
+	Interface<cLuxBase>::Get()->mpPlayer->SetActive(false);
 }
 
 //-----------------------------------------------------------------------
@@ -536,8 +466,8 @@ void cLuxMapHandler::SetCurrentMap(cLuxMap* apMap, bool abRunScript, bool abFirs
 		mpCurrentMap->OnLeave(abRunScript);
 		
 		//Leave callback for modules
-		gpBase->RunModuleMessage(eLuxUpdateableMessage_DestroyWorldEntities, mpCurrentMap);
-		gpBase->RunModuleMessage(eLuxUpdateableMessage_OnMapLeave, mpCurrentMap);
+		Interface<cLuxBase>::Get()->RunModuleMessage(eLuxUpdateableMessage_DestroyWorldEntities, mpCurrentMap);
+		Interface<cLuxBase>::Get()->RunModuleMessage(eLuxUpdateableMessage_OnMapLeave, mpCurrentMap);
 	}
 
 	mpCurrentMap = apMap;
@@ -547,8 +477,8 @@ void cLuxMapHandler::SetCurrentMap(cLuxMap* apMap, bool abRunScript, bool abFirs
 	if(mpCurrentMap)
 	{
 		//Enter callback for modules
-		gpBase->RunModuleMessage(eLuxUpdateableMessage_CreateWorldEntities, mpCurrentMap);
-		gpBase->RunModuleMessage(eLuxUpdateableMessage_OnMapEnter, mpCurrentMap);
+		Interface<cLuxBase>::Get()->RunModuleMessage(eLuxUpdateableMessage_CreateWorldEntities, mpCurrentMap);
+		Interface<cLuxBase>::Get()->RunModuleMessage(eLuxUpdateableMessage_OnMapEnter, mpCurrentMap);
 
 		//Set the player position
 		mpCurrentMap->PlacePlayerAtStartPos(asPlayerPos);
@@ -575,7 +505,7 @@ void cLuxMapHandler::PauseSoundsAndMusic()
 {
 	if(mbPausedSoundsAndMusic) return;
 
-	cSound *pSound = gpBase->mpEngine->GetSound();
+	cSound *pSound = Interface<cEngine>::Get()->GetSound();
 	pSound->GetSoundHandler()->PauseAll(eSoundEntryType_All);
 	pSound->GetMusicHandler()->Pause();
 	mbPausedSoundsAndMusic = true;
@@ -585,7 +515,7 @@ void cLuxMapHandler::ResumeSoundsAndMusic()
 {
 	if(mbPausedSoundsAndMusic)
 	{
-		cSound *pSound = gpBase->mpEngine->GetSound();
+		cSound *pSound = Interface<cEngine>::Get()->GetSound();
 		pSound->GetSoundHandler()->ResumeAll(eSoundEntryType_All);
 		pSound->GetMusicHandler()->Resume();
 		mbPausedSoundsAndMusic = false;
@@ -638,23 +568,23 @@ void cLuxMapHandler::AppGotInputFocus()
 
 void cLuxMapHandler::LoadMainConfig()
 {
-	mpPostEffect_ImageTrail->SetDisabled(gpBase->mpMainConfig->GetBool("Graphics", "PostEffectImageTrail", true)==false);
-	mpPostEffect_Sepia->SetDisabled(gpBase->mpMainConfig->GetBool("Graphics", "PostEffectSepia", true)==false);
-	mpPostEffect_RadialBlur->SetDisabled(gpBase->mpMainConfig->GetBool("Graphics", "PostEffectRadialBlur", true)==false);
+	mpPostEffect_ImageTrail->SetDisabled(Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Graphics", "PostEffectImageTrail", true)==false);
+	mpPostEffect_Sepia->SetDisabled(Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Graphics", "PostEffectSepia", true)==false);
+	mpPostEffect_RadialBlur->SetDisabled(Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Graphics", "PostEffectRadialBlur", true)==false);
 	// SOMA bloom is part of the tone map (posteffect_tonemapping UseBloom).
 	if(mpPostEffect_ToneMap)
 		static_cast<cPostEffect_ToneMap*>(mpPostEffect_ToneMap)->SetBloomActive(
-			gpBase->mpMainConfig->GetBool("Graphics", "PostEffectBloom", true));
+			Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Graphics", "PostEffectBloom", true));
 
 	cRenderSettings *pRenderSettings = mpViewport->GetRenderSettings();
-	pRenderSettings->mbUseEdgeSmooth = gpBase->mpConfigHandler->mbEdgeSmooth; //This is saved in config handler!
+	pRenderSettings->mbUseEdgeSmooth = Interface<cLuxBase>::Get()->mpConfigHandler->mbEdgeSmooth; //This is saved in config handler!
 }
 
 void cLuxMapHandler::SaveMainConfig()
 {
-	/* gpBase->mpMainConfig->SetBool("Graphics", "PostEffectImageTrail", mpPostEffect_ImageTrail->IsDisabled()==false);
-	gpBase->mpMainConfig->SetBool("Graphics", "PostEffectSepia", mpPostEffect_Sepia->IsDisabled()==false);
-	gpBase->mpMainConfig->SetBool("Graphics", "PostEffectRadialBlur", mpPostEffect_RadialBlur->IsDisabled()==false); */
+	/* Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Graphics", "PostEffectImageTrail", mpPostEffect_ImageTrail->IsDisabled()==false);
+	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Graphics", "PostEffectSepia", mpPostEffect_Sepia->IsDisabled()==false);
+	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Graphics", "PostEffectRadialBlur", mpPostEffect_RadialBlur->IsDisabled()==false); */
 }
 
 //-----------------------------------------------------------------------
@@ -672,7 +602,7 @@ void cLuxMapHandler::SetShowCommentary(bool abX)
 
 	if(mbShowCommentary==false)
 	{
-		gpBase->mpEffectHandler->GetPlayCommentary()->Stop();
+		Interface<cLuxBase>::Get()->mpEffectHandler->GetPlayCommentary()->Stop();
 	}
 }
 
@@ -681,7 +611,7 @@ void cLuxMapHandler::SetShowCommentary(bool abX)
 void cLuxMapHandler::CheckMapChange(float afTimeStep)
 {
 	if(mMapChangeData.mbActive==false) return;
-	if(gpBase->mpEffectHandler->GetFade()->IsFading()) return;
+	if(Interface<cLuxBase>::Get()->mpEffectHandler->GetFade()->IsFading()) return;
 
 	///////////////////////////////////////
 	// Setup variables
@@ -690,19 +620,19 @@ void cLuxMapHandler::CheckMapChange(float afTimeStep)
 	///////////////////////////////////////
 	// Fade out and disable player
 	mMapChangeData.mbActive = false;
-	gpBase->mpEffectHandler->GetFade()->FadeIn(2.0f);
-	gpBase->mpPlayer->SetActive(true);
+	Interface<cLuxBase>::Get()->mpEffectHandler->GetFade()->FadeIn(2.0f);
+	Interface<cLuxBase>::Get()->mpPlayer->SetActive(true);
 
 	///////////////////////////////////////
 	// Write pending savegame queries
-	cLuxSaveHandlerThreadClass* pThreadClass = gpBase->mpSaveHandler->GetThreadClass();
+	cLuxSaveHandlerThreadClass* pThreadClass = Interface<cLuxBase>::Get()->mpSaveHandler->GetThreadClass();
 	if(pThreadClass->IsRunning())
 		pThreadClass->ProcessPendingSaves();
 
 	//////////////////////////////////
 	//Clean up
 	// Must do this before OnEnter!
-	gpBase->mpHelpFuncs->CleanupData();
+	Interface<cLuxBase>::Get()->mpHelpFuncs->CleanupData();
 
 	///////////////////////
 	// Load map
@@ -718,7 +648,7 @@ void cLuxMapHandler::CheckMapChange(float afTimeStep)
 		///////////////////////////////////////
 		// Draw loading screen
 		unsigned long lLoadStartTime = cPlatform::GetApplicationTime();
-		gpBase->mpLoadScreenHandler->DrawGameScreen();
+		Interface<cLuxBase>::Get()->mpLoadScreenHandler->DrawGameScreen();
 
 		//////////////////////
 		// Save old map
@@ -726,7 +656,7 @@ void cLuxMapHandler::CheckMapChange(float afTimeStep)
 
 		//////////////////////
 		// Fadeout sounds and disable stop (meaning they will fade even when sound entities are destroyed)
-		gpBase->mpEngine->GetSound()->GetSoundHandler()->FadeOutAll(eSoundEntryType_World, 0.5f, true);
+		Interface<cEngine>::Get()->GetSound()->GetSoundHandler()->FadeOutAll(eSoundEntryType_World, 0.5f, true);
 		
 		//////////////////////
 		// Load new map
@@ -742,21 +672,15 @@ void cLuxMapHandler::CheckMapChange(float afTimeStep)
 		{
 			if (pLastMap->GetName() == "08_cellar_maze" && pMap->GetName() == "09_back_hall")
 			{
-				gpBase->mpAchievementHandler->UnlockAchievement(eLuxAchievement_EscapeArtist);
+				Interface<cLuxBase>::Get()->mpAchievementHandler->UnlockAchievement(eLuxAchievement_EscapeArtist);
 			}
 
 			if (pLastMap->GetName() == "14_elevator" && pMap->GetName() == "15_prison_south")
 			{
-				gpBase->mpAchievementHandler->UnlockAchievement(eLuxAchievement_Descendant);
+				Interface<cLuxBase>::Get()->mpAchievementHandler->UnlockAchievement(eLuxAchievement_Descendant);
 			}
 
-			//////////////
-			// HARDMODE
-			if (gpBase->mbHardMode &&
-				pLastMap->GetName() == "27_torture_chancel_redux" && pMap->GetName() == "28_inner_sanctum")
-			{
-				gpBase->mpPlayer->AddSanity(100.f, true);
-			}
+
 		}
 
 		//////////////////////
@@ -795,12 +719,12 @@ void cLuxMapHandler::CheckMapChange(float afTimeStep)
 	// Check if text should be left on a bit longer
 	if(fTimeTaken>0)
 	{
-		gpBase->mpLoadScreenHandler->GameScreenLoadDone(mMapChangeData.msSound, fTimeTaken);
+		Interface<cLuxBase>::Get()->mpLoadScreenHandler->GameScreenLoadDone(mMapChangeData.msSound, fTimeTaken);
 	}
 	else
 	{
 		//Play finished sound
-		gpBase->mpHelpFuncs->PlayGuiSoundData(mMapChangeData.msSound, eSoundEntryType_Gui);
+		Interface<cLuxBase>::Get()->mpHelpFuncs->PlayGuiSoundData(mMapChangeData.msSound, eSoundEntryType_Gui);
 
 	}
 }

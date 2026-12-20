@@ -56,6 +56,9 @@
 #include "graphics/MaterialType.h"
 #include "graphics/SubMesh.h"
 #include "graphics/Renderer.h"
+#include "impl/ReflectContext.h"
+#include "impl/ScriptMathTypes.h"
+#include "scene/LightReflect.h"
 
 
 
@@ -824,57 +827,6 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void iLight::AddShadowCaster(iRenderable *apObject)
-	{
-		m_mapShadowCasterCache.insert(tShadowCasterCacheMap::value_type(apObject, apObject->GetTransformUpdateCount()));
-	}
-	
-	bool iLight::ShadowCasterIsValid(iRenderable *apObject)
-	{
-		tShadowCasterCacheMapIt it = m_mapShadowCasterCache.find(apObject);
-		if(it == m_mapShadowCasterCache.end()) return false;
-
-		return it->second == apObject->GetTransformUpdateCount();
-	}
-	
-	bool iLight::ShadowCastersAreUnchanged(const tRenderableVec &avObjects)
-	{
-		size_t lDynObjectCount=0;
-		for(size_t i=0; i<avObjects.size(); ++i)
-		{
-			iRenderable *pObject = avObjects[i];
-			if(pObject->IsStatic()==false)
-			{
-				lDynObjectCount++;
-				if(ShadowCasterIsValid(avObjects[i])==false)
-				{
-					return false;
-				}
-			}
-		}
-		
-		if(lDynObjectCount != m_mapShadowCasterCache.size()) return false;
-		
-		return true;
-	}
-
-	void iLight::SetShadowCasterCacheFromVec(const tRenderableVec &avObjects)
-	{
-		m_mapShadowCasterCache.clear();
-
-		for(size_t i=0; i<avObjects.size(); ++i)
-		{
-			if(avObjects[i]->IsStatic()==false) AddShadowCaster(avObjects[i]);
-		}
-	}
-	
-	void iLight::ClearShadowCasterCache()
-	{
-		m_mapShadowCasterCache.clear();
-	}
-
-	//-----------------------------------------------------------------------
-
 	void iLight::LoadXMLProperties(const tString asFile)
 	{
 		tWString sPath = mpFileSearcher->GetFilePath(asFile);
@@ -1011,3 +963,28 @@ namespace hpl {
 	//-----------------------------------------------------------------------
 
 }
+
+//-----------------------------------------------------------------------
+// Script reflection
+
+namespace hpl {
+
+void iLight::Reflect(ReflectContext& context) {
+  auto binding = context.Class<iLight>("iLight");
+  binding.Adapter<[](iLight* p) { return script::tID::FromAddress(p); }>("tID GetID()");
+  binding.Cast<iEntity3D>("iEntity3D");
+  BindLightMethods(binding);
+  binding.Adapter<[](iLight* self) -> const std::string& { return self->GetName(); }>("const tString& GetName() const");
+  binding.Adapter<[](iLight* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetLocalMatrix())); return m; }>("cMatrixf& GetLocalMatrix()");
+  binding.Adapter<[](iLight* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetWorldMatrix())); return m; }>("cMatrixf& GetWorldMatrix()");
+  binding.Adapter<[](iLight* self, const script::ScriptMatrix& a0) -> void { self->SetMatrix(a0); }>("void SetMatrix(const cMatrixf&in a_mtxTransform)");
+  binding.Adapter<[](iLight* self, const script::ScriptMatrix& a0) -> void { self->SetWorldMatrix(a0); }>("void SetWorldMatrix(const cMatrixf&in a_mtxWorldTransform)");
+  binding.Adapter<[](iLight* self, int a0, bool a1) -> void { self->SetRenderFlagBit(a0, a1); }>("void SetRenderFlagBit(int alFlagBit, bool abSet)");
+  binding.Adapter<[](iLight* self, int a0) -> bool { return self->GetRenderFlagBit(a0); }>("bool GetRenderFlagBit(int alFlagBit)");
+  binding.Adapter<[](iLight* self) -> int { return self->GetRenderFlags(); }>("int GetRenderFlags() const");
+  binding.Adapter<[](iLight* self, const cColor& a0) -> void { self->SetDiffuseColor(a0); }>("void SetDiffuseColor(const cColor&in aColor)");
+  binding.Adapter<[](iLight* self) -> int { return self->GetShadowCastersAffected(); }>("int GetShadowCastersAffected()");
+  binding.Adapter<[](iLight* self, int a0) -> void { self->SetShadowCastersAffected(a0); }>("void SetShadowCastersAffected(int alX)");
+}
+
+} // namespace hpl

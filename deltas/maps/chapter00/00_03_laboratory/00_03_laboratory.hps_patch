@@ -1,0 +1,46 @@
+# mapdelta-text-patch 1
+# target maps/chapter00/00_03_laboratory/00_03_laboratory.hps
+# eol crlf
+# base-sha256 b704218e5dd6ddabe68a78131db5b18cc99401e68dd2d45cc301e42441c50b7b
+# result-sha256 c5938541764adbc9e194139ebad4250bf9964d1c53ce0059d4e0866ae698c82c
+--- a/maps/chapter00/00_03_laboratory/00_03_laboratory.hps
++++ b/maps/chapter00/00_03_laboratory/00_03_laboratory.hps
+@@ -120,8 +120,30 @@
+ 	
+ 	////////////////////////////
+ 	// Run first time starting map
++
++	// KEYPAD_DEBUG begin
++	void KeypadDebug_Teleport(const tString &in asTimer)
++	{
++		cLux_GetPlayer().GetCharacterBody().SetFeetPosition(cVector3f(3.626, 0.91, -25.0), false);
++		Map_AddTimer("kpdbg2", 2.0f, "KeypadDebug_Interact");
++	}
++	void KeypadDebug_Interact(const tString &in asTimer)
++	{
++		iLuxEntity@ e = cLux_GetCurrentMap().GetEntityByName("security_keypad_1", eLuxEntityType_LastEnum, "");
++		if (e is null) { cLux_AddDebugMessage("KPDBG no entity"); return; }
++		cVector3f vCam = cLux_GetPlayer().GetCamera().GetPosition();
++		cLux_AddDebugMessage("KPDBG bodies " + e.GetBodyNum() + " cam " + vCam.x + " " + vCam.y + " " + vCam.z + " onground " + cLux_GetPlayer().GetCharacterBody().IsOnGround());
++		iPhysicsBody@ b = e.GetBodyNum() > 0 ? e.GetBody(0) : null;
++		bool bCan = e.CanInteract(0, b);
++		cLux_AddDebugMessage("KPDBG CanInteract " + bCan);
++		bool bOn = e.OnInteract(0, b, cVector3f(3.626, 1.5, -24.36), "");
++		cLux_AddDebugMessage("KPDBG OnInteract " + bOn);
++	}
++	// KEYPAD_DEBUG end
++
+ 	void OnStart()
+ 	{
++		Map_AddTimer("kpdbg", 3.0f, "KeypadDebug_Teleport"); // KEYPAD_DEBUG
+ 		/////////////////////////
+ 		//INIT VISUALS
+ 		Effect_Fade_Out(0);		
+@@ -904,6 +926,7 @@
+ 		
+ 		///////////////////////
+ 		// Append digit to code
++		cLux_AddDebugMessage("KPDBG digit " + asDigit + " imgui " + ImGui_GetName()); // KEYPAD_DEBUG
+ 		msPadCode = msPadCode + asDigit; 
+ 		if (msPadCode != cString_Sub(gsKeypadCode, 0, msPadCode.length()))
+ 		{

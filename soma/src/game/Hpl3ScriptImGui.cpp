@@ -120,15 +120,15 @@ const cVector2f &GuiSetGetVirtualSize(cGuiSet *apSet) {
   return vSize;
 }
 // Legacy gui gfx (player crosshair etc. draw with cGuiSet::DrawGfx).
-cGuiSet *GameHudSet() { return gpBase->mpGameHudSet; }
+cGuiSet *GameHudSet() { return Interface<cLuxBase>::Get()->mpGameHudSet; }
 cGuiGfxElement *GuiCreateGfxImage(const std::string &asFile, int aMaterial) {
-  return gpBase->mpEngine->GetGui()->CreateGfxImage(asFile, (eGuiMaterial)aMaterial);
+  return Interface<cEngine>::Get()->GetGui()->CreateGfxImage(asFile, (eGuiMaterial)aMaterial);
 }
 cGuiGfxElement *GuiCreateGfxImageColor(const std::string &asFile, int aMaterial, const cColor &aColor) {
-  return gpBase->mpEngine->GetGui()->CreateGfxImage(asFile, (eGuiMaterial)aMaterial, aColor);
+  return Interface<cEngine>::Get()->GetGui()->CreateGfxImage(asFile, (eGuiMaterial)aMaterial, aColor);
 }
 cGuiGfxElement *GuiCreateGfxFilledRect(const cColor &aColor, int aMaterial) {
-  return gpBase->mpEngine->GetGui()->CreateGfxFilledRect(aColor, (eGuiMaterial)aMaterial);
+  return Interface<cEngine>::Get()->GetGui()->CreateGfxFilledRect(aColor, (eGuiMaterial)aMaterial);
 }
 const cVector2f &GfxElementGetImageSize(cGuiGfxElement *apGfx) {
   static thread_local cVector2f vSize;
@@ -146,7 +146,7 @@ void LowLevelGraphicsGetScreenSizeFloat(asIScriptGeneric *g) {
 // Same inert-object reason: the options brightness slider sets the gamma
 // live through the config handler (saved as Graphics.Brightness).
 void LowLevelGraphicsSetBrightness(asIScriptGeneric *g) {
-  if (gpBase && gpBase->mpConfigHandler) gpBase->mpConfigHandler->SetGamma(g->GetArgFloat(0));
+  if (Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpConfigHandler) Interface<cLuxBase>::Get()->mpConfigHandler->SetGamma(g->GetArgFloat(0));
 }
 
 } // namespace

@@ -85,6 +85,10 @@ public:
 	void OnStart();
 	void Update(float afTimeStep);
 	void Reset();
+    void SetRumble(int device, float strength, float seconds);
+    void AppLostInputFocus() override;
+    void AppGotInputFocus() override { mbRumbleFocused = true; }
+    void OnMapLeave(cLuxMap*) override { StopRumble(); }
 	void OnPostRender(float afFrameTime);
 
 	tWString GetInputName(const tString& asActionName);
@@ -139,8 +143,6 @@ private:
 	
 	void UpdatePreMenuInput();
 	void UpdateMainMenuInput();
-	void UpdateInventoryInput();
-	void UpdateJournalInput();
 	void UpdateDebugInput();
 	void UpdateCreditsInput();
 	void UpdateDemoEndInput();
@@ -163,7 +165,9 @@ private:
 #endif
 
 	cGraphics *mpGraphics;
-	cInput *mpInput;
+	void StopRumble();
+    bool mbRumbleFocused = true;
+    cInput *mpInput;
 
 	cLuxPlayer *mpPlayer;
 

@@ -30,7 +30,7 @@ namespace {
 constexpr unsigned kHpl3World = 1, kHpl3WorldClean = 2, kHpl3Gui = 4, kHpl3GuiWorld = 8;
 
 cSoundHandler *Handler() {
-  return gpBase && gpBase->mpEngine ? gpBase->mpEngine->GetSound()->GetSoundHandler() : nullptr;
+  return Interface<cLuxBase>::Get() && Interface<cEngine>::Get() ? Interface<cEngine>::Get()->GetSound()->GetSoundHandler() : nullptr;
 }
 
 tFlag ToHplTypes(unsigned aTypes) {

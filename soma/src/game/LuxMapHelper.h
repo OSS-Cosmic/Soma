@@ -103,12 +103,6 @@ public:
 	void Update(float afTimeStep);
 	void Reset();
 
-	bool ShapeDamage(	iCollideShape *apShape, const cMatrixf& a_mtxTransform, const cVector3f &avOrigin,
-						float afMinDamage, float afMaxDamage, float afForce, float afMaxImpulse,
-						int alStrength, float afHitSpeed, eLuxDamageType aDamageType,eLuxWeaponHitType aWeaponHitType,
-						bool abCheckEnemies, bool abCheckPlayer, bool abCheckProps, bool abLethalForPlayer,
-						bool *apHitPlayer=NULL);
-
 	bool CheckLineOfSight(const cVector3f& avStart, const cVector3f& avEnd, bool abCheckShadows);
 
 	bool GetClosestEntity(	const cVector3f& avStart,const cVector3f& avDir, float afRayLength,
@@ -117,7 +111,12 @@ public:
 	bool GetClosestCharCollider(const cVector3f& avStart,const cVector3f& avDir, float afRayLength,
 								float *afDistance, cVector3f *avNormal, iPhysicsBody** apBody);
 
-	float GetLightLevelAtPos(const cVector3f& avPos, std::vector<iLight*>* apSkipLightsVec=NULL, float afRadiusAdd=0);
+	// How lit a world point is, on the base game's 0..1 scale, measured by the
+	// renderer's light sensor (cLightProbeQuery) with shadows and bounce light.
+	// alKey names the caller's sensor (cLightProbeQuery::Key); ask with the
+	// same key each time. The answer is a few frames old. False while there is
+	// none yet: leave afLevel's consumer as it was.
+	bool SenseLightLevel(uint64_t alKey, const cVector3f& avPos, iLight *apSkipLight, float& afLevel);
 
 private:
 	cLuxLineOfSightCallback mLineOfSightCallback;

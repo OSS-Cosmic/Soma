@@ -51,6 +51,54 @@ def main():
     skipped = {line.split("skipped: ", 1)[1] for line in log if line.startswith("[hpl3 script]   skipped: ")}
     if not api or not stubs:
         raise SystemExit("Missing script registration diagnostics")
+    # The vent sequence and underwater maps need these bindings to dispatch to the game.
+    for owner, signature in (
+        ("cWorld", "void SetFogUnderwater("),
+        ("cWorld", "int GetEnvironmentParticleNum("),
+        ("cWorld", "cEnvironmentParticles@ GetEnvironmentParticles("),
+        ("cEnvironmentParticles", "void SetGravityVelocity("),
+        ("cEnvironmentParticles", "void SetWindVelocity("),
+        ("cEnvironmentParticles", "void SetSpotLight("),
+        ("cWorld", "void SetSecondaryFogColor("),
+        ("cWorld", "void SetFogSkyboxTexture("),
+        ("cWorld", "iTexture@ GetFogSkyboxTexture("),
+        ("GLOBAL", "iTexture@ cResources_CreateTextureCubeMap("),
+        ("GLOBAL", "cLuxInputHandler@ cLux_GetInputHandler("),
+        ("cLuxInputHandler", "void SetRumble("),
+        ("iGamepad", "void SetRumble("),
+        ("GLOBAL", "void cLux_IncUnderwaterEffectUserCount("),
+        ("GLOBAL", "void cLux_DecUnderwaterEffectUserCount("),
+        ("GLOBAL", "bool cLux_HasUnderwaterEffectUsers("),
+        ("GLOBAL", "bool cLux_GetUnderwaterEffectsActive("),
+        ("GLOBAL", "void cLux_SetUnderwaterEffectsActive("),
+        ("cLuxMap", "bool GetIsUnderwater("),
+        ("cLuxMap", "void SetIsUnderwater("),
+        ("cLuxMap", "bool IsActive("),
+        ("GLOBAL", "cLuxStateMachine@ cLux_CreateEntityComponent_StateMachine("),
+        ("cLuxStateMachine", "void ChangeState("),
+        ("GLOBAL", "cLuxPathfinder@ cLux_CreateEntityComponent_Pathfinder("),
+        ("cLuxPathfinder", "void MoveTo("),
+        ("cLuxPathfinder", "void StartTrack("),
+        ("cLuxPathfinder", "cAINode@ GetNodeFromName("),
+        ("cLuxCharMover", "void SetSpeedState("),
+        ("cLuxAgent", "float GetDistanceToPlayer("),
+        ("cLuxAgent", "float GetAngleToPlayer2D("),
+        ("cLuxCharMover", "void TurnToPos("),
+        ("cLuxCharMover", "void SetUseMoveStateAnimations("),
+        ("cLuxCharMover", "bool GetUseMoveStateAnimations("),
+        ("cLuxAgent", "bool PlayerIsDetected("),
+        ("cLuxAgent", "bool GetPlayerIsInLineOfSight("),
+        ("cLuxCharMover", "int PlayAnimation("),
+        ("cLuxMap", "iLuxEntityComponent@ GetEntityComponent("),
+        ("GLOBAL", "cLuxAgent@ cLux_ToAgent("),
+        ("cLuxAgent", "void SetSensesActive("),
+        ("cLuxAgent", "bool GetSensesActive("),
+        ("GLOBAL", "cVector3f cMath_MatrixToEulerAngles("),
+    ):
+        prefix = "" if owner == "GLOBAL" else owner + "::"
+        if (not any(line.startswith(f"{owner} {signature}") for line in api)
+                or any(line.startswith(prefix + signature) for line in stubs)):
+            raise SystemExit(f"Missing native binding for {prefix}{signature}")
     if skipped - KNOWN_SKIPS:
         raise SystemExit(f"New invalid declarations: {sorted(skipped - KNOWN_SKIPS)}")
     for line in log:

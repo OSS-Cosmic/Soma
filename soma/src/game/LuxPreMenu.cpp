@@ -173,8 +173,8 @@ cLuxPreMenu::cLuxPreMenu() : iLuxUpdateable("LuxPreMenu")
 {
 	///////////////////////////////
 	//Get Engine
-	mpGraphics = gpBase->mpEngine->GetGraphics();
-	mpGui = gpBase->mpEngine->GetGui();
+	mpGraphics = Interface<cEngine>::Get()->GetGraphics();
+	mpGui = Interface<cEngine>::Get()->GetGui();
 	mpGuiSet = mpGui->CreateSet("PreMenu", NULL);
 	mpGuiSet->SetDrawMouse(false);//Init
 
@@ -195,7 +195,7 @@ cLuxPreMenu::cLuxPreMenu() : iLuxUpdateable("LuxPreMenu")
 
 	///////////////////////////////
 	//Create Viewport
-	mpViewport = gpBase->mpEngine->GetScene()->CreateViewport();
+	mpViewport = Interface<cEngine>::Get()->GetScene()->CreateViewport();
 	mpViewport->SetActive(false);
 	mpViewport->SetVisible(false);
 	mpGuiSet->SetActive(false);
@@ -274,7 +274,7 @@ cLuxPreMenu::cLuxPreMenu() : iLuxUpdateable("LuxPreMenu")
 		mpSGamma->SetBarValueSize(cMath::RoundToInt(0.25f*(float)lMaxValue));
 
 		// Set initial value
-		SetGammaValueToInput(gpBase->mpConfigHandler->GetGamma(), true);
+		SetGammaValueToInput(Interface<cLuxBase>::Get()->mpConfigHandler->GetGamma(), true);
 
 		mpSGamma->SetVisible(false);
 		mpSGamma->SetEnabled(false);
@@ -315,14 +315,14 @@ cLuxPreMenu::~cLuxPreMenu()
 void cLuxPreMenu::OnEnterContainer(const tString& asOldContainer)
 {
 	//Unlock input if not in window
-	if(gpBase->mpConfigHandler->mbFullscreen==false) {
-		gpBase->mpEngine->GetInput()->GetLowLevel()->LockInput(false);
+	if(Interface<cLuxBase>::Get()->mpConfigHandler->mbFullscreen==false) {
+		Interface<cEngine>::Get()->GetInput()->GetLowLevel()->LockInput(false);
 	}
-	gpBase->mpEngine->GetInput()->GetLowLevel()->RelativeMouse(false);
+	Interface<cEngine>::Get()->GetInput()->GetLowLevel()->RelativeMouse(false);
 
 	////////////////////////////
 	//Set up states and viewport
-	gpBase->mpInputHandler->ChangeState(eLuxInputState_PreMenu);
+	Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_PreMenu);
 
 	mpViewport->SetActive(true);
 	mpViewport->SetVisible(true);
@@ -344,13 +344,13 @@ void cLuxPreMenu::OnEnterContainer(const tString& asOldContainer)
 void cLuxPreMenu::OnLeaveContainer(const tString& asNewContainer)
 {
 	//Unlock input if not in window
-	if (gpBase->mpDebugHandler->GetDebugWindowActive()==false)
+	if (Interface<cLuxBase>::Get()->mpDebugHandler->GetDebugWindowActive()==false)
 	{
-		if(	gpBase->mpConfigHandler->mbFullscreen==false)
+		if(	Interface<cLuxBase>::Get()->mpConfigHandler->mbFullscreen==false)
 		{
-			gpBase->mpEngine->GetInput()->GetLowLevel()->LockInput(true);
+			Interface<cEngine>::Get()->GetInput()->GetLowLevel()->LockInput(true);
 		}
-		gpBase->mpEngine->GetInput()->GetLowLevel()->RelativeMouse(true);
+		Interface<cEngine>::Get()->GetInput()->GetLowLevel()->RelativeMouse(true);
 	}
 	
 	//Turn off viewport and sets
@@ -359,7 +359,7 @@ void cLuxPreMenu::OnLeaveContainer(const tString& asNewContainer)
 
 	mpGuiSet->SetActive(false);
 
-	gpBase->mpLoadScreenHandler->DrawMenuScreen();
+	Interface<cLuxBase>::Get()->mpLoadScreenHandler->DrawMenuScreen();
 }
 
 //-----------------------------------------------------------------------
@@ -373,30 +373,30 @@ void cLuxPreMenu::Update(float afTimeStep)
 	// Exit premenu
 	if(mbExitPreMenu)
 	{
-		if(gpBase->mbShowMenu)
+		if(Interface<cLuxBase>::Get()->mbShowMenu)
 		{
-			gpBase->mpEngine->GetUpdater()->SetContainer("MainMenu");
+			Interface<cEngine>::Get()->GetUpdater()->SetContainer("MainMenu");
 		}
 		else
 		{
-			gpBase->mpInputHandler->ChangeState(eLuxInputState_Game);
+			Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_Game);
 
 			//Create (if not existing) and set profile.
-			gpBase->CreateProfile(gpBase->msDefaultProfileName);
-			gpBase->SetProfile(gpBase->msDefaultProfileName);
+			Interface<cLuxBase>::Get()->CreateProfile(Interface<cLuxBase>::Get()->msDefaultProfileName);
+			Interface<cLuxBase>::Get()->SetProfile(Interface<cLuxBase>::Get()->msDefaultProfileName);
 
 			//Load user config
-			if(gpBase->InitUserConfig()==false)
+			if(Interface<cLuxBase>::Get()->InitUserConfig()==false)
 			{
-				gpBase->Exit();
+				Interface<cLuxBase>::Get()->Exit();
 				return;
 			}
 
-			gpBase->mpEngine->GetUpdater()->SetContainer("Default");
+			Interface<cEngine>::Get()->GetUpdater()->SetContainer("Default");
 
 			//Load map and start game.
 			//By using "" user config values are used.
-			gpBase->StartGame("", "", "");
+			Interface<cLuxBase>::Get()->StartGame("", "", "");
 		}
 	}
 }
@@ -425,7 +425,7 @@ bool cLuxPreMenu::Gamma_ChangeValue(iWidget* apWidget, const cGuiMessageData& aD
 	float fGamma = mfGammaMinValue + fRange*fSliderRelValue;
 
 	mpLGamma->SetText(kTranslate("OptionsMenu","Gamma") + _W(": ") + cString::ToStringW(fGamma, 2, true));
-	gpBase->mpConfigHandler->SetGamma(fGamma);
+	Interface<cLuxBase>::Get()->mpConfigHandler->SetGamma(fGamma);
 
 	return true;
 }
@@ -504,9 +504,9 @@ void cLuxPreMenu::OnDraw(float afFrameTime)
 
 void cLuxPreMenu::AppLostInputFocus()
 {
-	if(gpBase->mpMapHandler->MapIsLoaded()==false)
+	if(Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded()==false)
 	{
-		cMusicHandler* pMusHdlr = gpBase->mpEngine->GetSound()->GetMusicHandler();
+		cMusicHandler* pMusHdlr = Interface<cEngine>::Get()->GetSound()->GetMusicHandler();
 		pMusHdlr->Pause();
 	}
 }
@@ -515,9 +515,9 @@ void cLuxPreMenu::AppLostInputFocus()
 
 void cLuxPreMenu::AppGotInputFocus()
 {
-	if(gpBase->mpMapHandler->MapIsLoaded()==false)
+	if(Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded()==false)
 	{
-		cMusicHandler* pMusHdlr = gpBase->mpEngine->GetSound()->GetMusicHandler();
+		cMusicHandler* pMusHdlr = Interface<cEngine>::Get()->GetSound()->GetMusicHandler();
 		pMusHdlr->Resume();
 	}
 }
@@ -590,7 +590,7 @@ void cLuxPreMenu::UpdateActions(float afTimeStep)
 
 void cLuxPreMenu::UpdateState()
 {
-	cTextureManager* pTexMgr = gpBase->mpEngine->GetResources()->GetTextureManager();
+	cTextureManager* pTexMgr = Interface<cEngine>::Get()->GetResources()->GetTextureManager();
 	//////////////////////////////////////////////////////////////
 	// Set next state according to conditions and current state
 	switch(mCurrentState)
@@ -638,7 +638,7 @@ void cLuxPreMenu::UpdateState()
 				++mlCurrentSectionIdx;
 
 				//If not first start, skip any sections that are only shown on firs start.
-				if(gpBase->mpConfigHandler->mbFirstStart==false)
+				if(Interface<cLuxBase>::Get()->mpConfigHandler->mbFirstStart==false)
 				{
 					while(	mlCurrentSectionIdx<(int)mvSections.size() &&
 							mvSections[mlCurrentSectionIdx]->ShowFirstStartOnly() )
@@ -704,7 +704,7 @@ void cLuxPreMenu::UpdateState()
 						// Play music
 						if(mpCurrentSection->msMusic != "")
 						{
-							cMusicHandler* pMusHandler = gpBase->mpEngine->GetSound()->GetMusicHandler();
+							cMusicHandler* pMusHandler = Interface<cEngine>::Get()->GetSound()->GetMusicHandler();
 
 							float fFadeSpeed = mpCurrentSection->mfMusicFadeTime ==0 ? 100.0f : 1.0f / mpCurrentSection->mfMusicFadeTime;
 							pMusHandler->Play(mpCurrentSection->msMusic, mpCurrentSection->mfMusicVolume, fFadeSpeed, true, false);
@@ -734,15 +734,15 @@ void cLuxPreMenu::LoadPreMenuSections()
 {
 	///////////////////////////////////////////////
 	// First clear any previously loaded stuff
-	cResources* pRes = gpBase->mpEngine->GetResources();
+	cResources* pRes = Interface<cEngine>::Get()->GetResources();
 
 	//////////////////////////////////////////////////////////////////////////////
 	// Check file pointed by config file and retrieve image files from there
-	tWString sConfigPath = gpBase->msPreMenuConfigPath;
+	tWString sConfigPath = Interface<cLuxBase>::Get()->msPreMenuConfigPath;
 #ifdef USERDIR_RESOURCES
-	if (gpBase->msUserResourceDir.length()
-		&& cPlatform::FileExists(gpBase->msUserResourceDir + sConfigPath)) {
-		sConfigPath = gpBase->msUserResourceDir + sConfigPath;
+	if (Interface<cLuxBase>::Get()->msUserResourceDir.length()
+		&& cPlatform::FileExists(Interface<cLuxBase>::Get()->msUserResourceDir + sConfigPath)) {
+		sConfigPath = Interface<cLuxBase>::Get()->msUserResourceDir + sConfigPath;
 	}
 #endif
 	// Default skin; the PreMenu config (absent in HPL3 data) may override it.

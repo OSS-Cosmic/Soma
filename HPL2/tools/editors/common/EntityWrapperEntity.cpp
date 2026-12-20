@@ -471,8 +471,19 @@ void cEntityWrapperEntity::OnSetVar(const tWString& asName, const tWString& asVa
 		mbAffectedByDecal = bValue;
 	}
 
+	// SOMA lamps (Prop_Lamp) have no EntityTypes.cfg type, so no linked
+	// AffectLightsVar: preview "Lit" here as the game does (LuxProp_Lamp
+	// SetLit): an unlit lamp shows no lights, glow, particles or billboards.
+	if(pAffectLights==NULL && asName==_W("Lit") && pEnt && pEnt->GetLights().empty()==false)
+	{
+		bUpdateEnt = true;
+		pEnt->SetLightsActive(bValue);
+		pEnt->SetParticlesActive(bValue);
+		pEnt->SetBillboardsActive(bValue);
+	}
+
 	if(asName==_W("ColorMul") || asName==_W("IllumColor") || asName==_W("IllumBrightness") ||
-	   asName==_W("IllumLightMul"))
+	   asName==_W("IllumLightMul") || asName==_W("EffectColorMul") || asName==_W("EffectBrightnessMul"))
 		ApplyMeshTints();
 
 	if(bUpdateEnt) pEnt->Update();
@@ -507,6 +518,19 @@ void cEntityWrapperEntity::ApplyMeshTints()
 	const bool bIllumLightMul = mpClass->GetVarValue(_W("IllumLightMul"), sIllumLightMul);
 	const float fDefault = GetDefaultIllumLightMul();
 	pMeshEntity->SetGiEmissionMul(bIllumLightMul ? cMath::Max(cString::ToFloat(cString::To8Char(sIllumLightMul).c_str(), fDefault), 0.0f) : fDefault);
+
+	// Effect tint (lights, billboards, particles), as the game's prop loader.
+	cEngineEntityLoadedMeshAggregate* pAgg = dynamic_cast<cEngineEntityLoadedMeshAggregate*>(mpEngineEntity);
+	if(pAgg)
+	{
+		tWString sEffectColor, sEffectBrightness;
+		const bool bEffectColor = mpClass->GetVarValue(_W("EffectColorMul"), sEffectColor);
+		const bool bEffectBrightness = mpClass->GetVarValue(_W("EffectBrightnessMul"), sEffectBrightness);
+		const cColor effectColor = bEffectColor ? cString::ToColor(cString::To8Char(sEffectColor).c_str(), cColor(1,1)) : cColor(1,1);
+		const float fEffectBrightness = bEffectBrightness ? cMath::Max(cString::ToFloat(cString::To8Char(sEffectBrightness).c_str(), 1.0f), 0.0f) : 1.0f;
+		pAgg->SetEffectColor(cColor(effectColor.r*fEffectBrightness, effectColor.g*fEffectBrightness,
+									effectColor.b*fEffectBrightness, effectColor.a));
+	}
 }
 
 float cEntityWrapperEntity::GetDefaultIllumLightMul()

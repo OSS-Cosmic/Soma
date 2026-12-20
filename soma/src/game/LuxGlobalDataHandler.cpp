@@ -22,7 +22,6 @@
 #include "LuxMap.h"
 #include "LuxMapHandler.h"
 #include "LuxPlayer.h"
-#include "LuxEnemy.h"
 
 
 //////////////////////////////////////////////////////////////////////////
@@ -39,8 +38,6 @@ cLuxGlobalDataHandler::cLuxGlobalDataHandler() : iLuxUpdateable("LuxGlobalDataHa
 
 	mpScript = {};
 
-	mfLightLampMinSanityIncrease = gpBase->mpGameCfg->GetFloat("Player_Sanity", "LightLampMinSanityIncrease",0);
-	mfLightLampMaxSanityIncrease = gpBase->mpGameCfg->GetFloat("Player_Sanity", "LightLampMaxSanityIncrease",0);
 }
 
 //-----------------------------------------------------------------------
@@ -61,8 +58,8 @@ cLuxGlobalDataHandler::~cLuxGlobalDataHandler()
 // Amnesia maps ship "global.hps" (OnGameStart); SOMA ships "global_init.hps" (Init).
 static tString GetGlobalScriptFile()
 {
-	tString sFolder = gpBase->mpMapHandler->GetMapFolder();
-	cFileSearcher *pSearcher = gpBase->mpEngine->GetResources()->GetFileSearcher();
+	tString sFolder = Interface<cLuxBase>::Get()->mpMapHandler->GetMapFolder();
+	cFileSearcher *pSearcher = Interface<cEngine>::Get()->GetResources()->GetFileSearcher();
 	if(pSearcher->GetFilePath("global.hps").empty() && pSearcher->GetFilePath("global_init.hps").empty()==false)
 		return sFolder + "global_init.hps";
 	return sFolder + "global.hps";
@@ -136,7 +133,7 @@ void cLuxGlobalDataHandler::LoadScript()
 	/////////////////////
 	// Load script
 	tString sFile = GetGlobalScriptFile();
-	mpScript  = gpBase->mpEngine->GetResources()->GetScriptManager()->CreateScript(sFile);
+	mpScript  = Interface<cEngine>::Get()->GetResources()->GetScriptManager()->CreateScript(sFile);
 	if(!mpScript)
 	{
 		Error("Global script '%s' could not be created!\n", sFile.c_str());
@@ -148,7 +145,7 @@ bool cLuxGlobalDataHandler::RecompileScript(tString *apOutput)
 	mpScript = {}; // release old script
 
 	tString sFile = GetGlobalScriptFile();
-	mpScript = gpBase->mpEngine->GetResources()->GetScriptManager()->CreateScript(sFile, apOutput);
+	mpScript = Interface<cEngine>::Get()->GetResources()->GetScriptManager()->CreateScript(sFile, apOutput);
 
 	return mpScript.IsValid();
 }
@@ -186,11 +183,11 @@ void cLuxGlobalDataHandler::SetInsanityRingSoundEnabled(bool abX)
 	mbInsanityRingSoundEnabled = abX;
 
 	// The ear ringing is the insanity collapse sleep loop sound; block it in the sound handler
-	tString sSound = gpBase->mpGameCfg->GetString("Player_General", "InsanityCollapse_SleepLoopSound", "");
+	tString sSound = Interface<cLuxBase>::Get()->mpGameCfg->GetString("Player_General", "InsanityCollapse_SleepLoopSound", "");
 	sSound = cString::SetFileExt(cString::GetFileName(sSound), "");
 	if(sSound == "") return;
 
-	cSoundHandler *pSoundHandler = gpBase->mpEngine->GetSound()->GetSoundHandler();
+	cSoundHandler *pSoundHandler = Interface<cEngine>::Get()->GetSound()->GetSoundHandler();
 	if(msBlockedInsanityRingSound != "" && msBlockedInsanityRingSound != sSound)
 		pSoundHandler->SetSoundBlocked(msBlockedInsanityRingSound, false);
 	pSoundHandler->SetSoundBlocked(sSound, abX==false);
@@ -202,16 +199,16 @@ void cLuxGlobalDataHandler::SetInsanityRingSoundEnabled(bool abX)
 
 void cLuxGlobalDataHandler::LoadUserConfig()
 {
-	mbEnemyActivateSoundEnabled = gpBase->mpUserConfig->GetBool("Sound", "EnemyActivateSound", true);
-	SetInsanityRingSoundEnabled(gpBase->mpUserConfig->GetBool("Sound", "InsanityRingSound", true));
-	mbTerrorSoundEnabled = gpBase->mpUserConfig->GetBool("Sound", "TerrorSound", true);
+	mbEnemyActivateSoundEnabled = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Sound", "EnemyActivateSound", true);
+	SetInsanityRingSoundEnabled(Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Sound", "InsanityRingSound", true));
+	mbTerrorSoundEnabled = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Sound", "TerrorSound", true);
 }
 
 void cLuxGlobalDataHandler::SaveUserConfig()
 {
-	gpBase->mpUserConfig->SetBool("Sound", "EnemyActivateSound", mbEnemyActivateSoundEnabled);
-	gpBase->mpUserConfig->SetBool("Sound", "InsanityRingSound", mbInsanityRingSoundEnabled);
-	gpBase->mpUserConfig->SetBool("Sound", "TerrorSound", mbTerrorSoundEnabled);
+	Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Sound", "EnemyActivateSound", mbEnemyActivateSoundEnabled);
+	Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Sound", "InsanityRingSound", mbInsanityRingSoundEnabled);
+	Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Sound", "TerrorSound", mbTerrorSoundEnabled);
 }
 
 //-----------------------------------------------------------------------

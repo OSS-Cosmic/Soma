@@ -68,7 +68,6 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 	msFileName = apMap->GetFileName();
 	msDisplayNameEntry = apMap->GetDisplayNameEntry();
 
-	msLanternLitCallback = apMap->msLanternLitCallback;
 
 	mlNumberOfQuests = apMap->mlNumberOfQuests;
 	mlTotalCompletionAmount = apMap->mlTotalCompletionAmount;
@@ -220,7 +219,6 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 
 	apMap->SetDisplayNameEntry(msDisplayNameEntry);
 
-	apMap->msLanternLitCallback = msLanternLitCallback;
 
 	apMap->mlNumberOfQuests = mlNumberOfQuests;
 	apMap->mlTotalCompletionAmount = mlTotalCompletionAmount;
@@ -244,7 +242,7 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 	}
 	else
 	{
-		Image *pImage = gpBase->mpEngine->GetResources()->GetTextureManager()->CreateCubeMapImage(msSkyboxTexture, true).Release();
+		Image *pImage = Interface<cEngine>::Get()->GetResources()->GetTextureManager()->CreateCubeMapImage(msSkyboxTexture, true).Release();
 		pWorld->SetSkyBox(pImage, true);
 	}
 
@@ -323,7 +321,7 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 	// Entities
 	tLuxEntityList lstEntities;
 	{
-		gpBase->mpCurrentMapLoading = apMap;	
+		Interface<cLuxBase>::Get()->mpCurrentMapLoading = apMap;	
 
 		/////////////////////
 		//Create entities
@@ -340,7 +338,7 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 			}
 		}
 
-		gpBase->mpCurrentMapLoading = NULL;
+		Interface<cLuxBase>::Get()->mpCurrentMapLoading = NULL;
 	}
 	
 	/////////////////////////////////
@@ -391,7 +389,7 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 	/////////////////////
 	//Entities Setup
 	{
-		gpBase->mpCurrentMapLoading = apMap;
+		Interface<cLuxBase>::Get()->mpCurrentMapLoading = apMap;
 
 		for(tLuxEntityListIt it = lstEntities.begin(); it != lstEntities.end(); ++it)
 		{
@@ -402,7 +400,7 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 				pEntity->UpdateLogic(0.001f); 
 		}
 
-		gpBase->mpCurrentMapLoading = NULL;
+		Interface<cLuxBase>::Get()->mpCurrentMapLoading = NULL;
 	}
 
 	/////////////////////////////////
@@ -444,7 +442,6 @@ kBeginSerializeBase(cLuxSavedMap)
 kSerializeVar(msFileName, eSerializeType_String)
 kSerializeVar(msDisplayNameEntry, eSerializeType_String)
 
-kSerializeVar(msLanternLitCallback, eSerializeType_String)
 
 kSerializeVar(mlNumberOfQuests, eSerializeType_Int32)
 kSerializeVar(mlTotalCompletionAmount, eSerializeType_Int32)

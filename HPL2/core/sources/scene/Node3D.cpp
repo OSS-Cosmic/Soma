@@ -21,6 +21,8 @@
 #include "scene/Entity3D.h"
 #include "system/LowLevelSystem.h"
 #include "math/Math.h"
+#include "impl/ReflectContext.h"
+#include "impl/ScriptMathTypes.h"
 
 namespace hpl {
 
@@ -439,3 +441,49 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 }
+
+//-----------------------------------------------------------------------
+// Script reflection
+
+namespace hpl {
+
+void cNode3D::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cNode3D>("cNode3D");
+  binding.Method<&cNode3D::AddEntity>("bool AddEntity(iEntity3D@ apEntity)");
+  binding.Method<&cNode3D::RemoveEntity>("bool RemoveEntity(iEntity3D@ apEntity)");
+  binding.Method<&cNode3D::ClearEntities>("void ClearEntities()");
+  binding.Method<&cNode3D::GetParent>("cNode3D@ GetParent()");
+  binding.Method<&cNode3D::RemoveChild>("void RemoveChild(cNode3D@ apNode)");
+  binding.Method<&cNode3D::SetParent>("void SetParent(cNode3D@ apNode)");
+  binding.Method<&cNode3D::AddChild>("void AddChild(cNode3D@ apChild)");
+  binding.Method<&cNode3D::GetName>("const tString& GetName()");
+  binding.Method<&cNode3D::SetActive>("void SetActive(bool abX)");
+  binding.Method<&cNode3D::IsActive>("bool IsActive()");
+  binding.Method<&cNode3D::SetVisible>("int SetVisible(bool abX, bool abCascade)");
+  binding.Method<&cNode3D::GetLocalPosition>("cVector3f GetLocalPosition()");
+  binding.Adapter<[](cNode3D* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetLocalMatrix())); return m; }>("const cMatrixf& GetLocalMatrix()");
+  binding.Method<&cNode3D::GetWorldPosition>("cVector3f GetWorldPosition()");
+  binding.Adapter<[](cNode3D* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetWorldMatrix())); return m; }>("const cMatrixf& GetWorldMatrix()");
+  binding.Method<&cNode3D::SetPosition>("void SetPosition(const cVector3f&in avPos)");
+  binding.Adapter<[](cNode3D* self, const script::ScriptMatrix& a0, bool a1) -> void { self->SetMatrix(a0, a1); }>("void SetMatrix(const cMatrixf&in a_mtxTransform, bool abSetChildrenUpdated=true)");
+  binding.Method<&cNode3D::SetWorldPosition>("void SetWorldPosition(const cVector3f&in avWorldPos)");
+  binding.Adapter<[](cNode3D* self, const script::ScriptMatrix& a0) -> void { self->SetWorldMatrix(a0); }>("void SetWorldMatrix(const cMatrixf&in a_mtxWorldTransform)");
+  binding.Method<&cNode3D::AddScale>("void AddScale(const cVector3f&in avScale)");
+  binding.Method<&cNode3D::AddTranslation>("void AddTranslation(const cVector3f&in avTrans)");
+  binding.Method<&cNode3D::GetUsePreAnimTransform>("bool GetUsePreAnimTransform()");
+  binding.Method<&cNode3D::GetUsePostAnimTransform>("bool GetUsePostAnimTransform()");
+  binding.Adapter<[](cNode3D* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetPreAnimTransform())); return m; }>("const cMatrixf& GetPreAnimTransform()");
+  binding.Adapter<[](cNode3D* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetPostAnimTransform())); return m; }>("const cMatrixf& GetPostAnimTransform()");
+  binding.Method<&cNode3D::SetUsePreTransform>("void SetUsePreTransform(bool abX)");
+  binding.Method<&cNode3D::SetUsePostTransform>("void SetUsePostTransform(bool abX)");
+  binding.Adapter<[](cNode3D* self, const script::ScriptMatrix& a0) -> void { self->SetPreTransform(a0); }>("void SetPreTransform(const cMatrixf&in a_mtxTransform)");
+  binding.Adapter<[](cNode3D* self, const script::ScriptMatrix& a0) -> void { self->SetPostTransform(a0); }>("void SetPostTransform(const cMatrixf&in a_mtxTransform)");
+  binding.Method<&cNode3D::ApplyPreAnimTransform>("void ApplyPreAnimTransform(bool abSetChildrenUpdated)");
+  binding.Method<&cNode3D::ApplyPostAnimTransform>("void ApplyPostAnimTransform(bool abSetChildrenUpdated)");
+  binding.Method<&cNode3D::SetCustomFlags>("void SetCustomFlags(int alX)");
+  binding.Method<&cNode3D::GetCustomFlags>("int GetCustomFlags()");
+  binding.Method<&cNode3D::UpdateMatrix>("void UpdateMatrix(bool abSetChildrenUpdated)");
+  binding.Method<&cNode3D::UpdateEntityChildren>("void UpdateEntityChildren()");
+}
+
+} // namespace hpl

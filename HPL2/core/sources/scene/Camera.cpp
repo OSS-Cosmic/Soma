@@ -25,6 +25,8 @@
 #include "math/Math.h"
 
 #include "scene/Entity3D.h"
+#include "impl/ReflectContext.h"
+#include "impl/ScriptMathTypes.h"
 
 
 namespace hpl {
@@ -601,3 +603,73 @@ namespace hpl {
 	//-----------------------------------------------------------------------
 
 }
+
+//-----------------------------------------------------------------------
+// Script reflection
+
+namespace hpl {
+
+void cCamera::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cCamera>("cCamera");
+  // HPL3 cCamera::GetMatrix is the camera's world transform (inverse view).
+  binding.Adapter<[](cCamera* c) { return script::ScriptMatrix(cMath::MatrixInverse(c->GetViewMatrix())); }>("cMatrixf GetMatrix()");
+  binding.Adapter<[](cCamera* c) { return script::ScriptMatrix(c->GetRotationMatrix()); }>("cMatrixf GetRotationMatrix()");
+  binding.Adapter<[](cCamera*, const cVector3f&) {}>("void SetVelocity(const cVector3f&in avVel)"); // motion blur input; unused
+  binding.Adapter<[](cCamera* c, int m) { c->SetRotateMode((eCameraRotateMode)m); }>("void SetRotateMode(eCameraRotateMode aMode)");
+  binding.Adapter<[](cCamera* c) { return (int)c->GetRotateMode(); }>("eCameraRotateMode GetRotateMode()");
+  binding.Adapter<[](cCamera* c, const script::ScriptMatrix& m) { c->SetRotationMatrix(cMatrixf(m)); }>("void SetRotationMatrix(const cMatrixf&in a_mtxRot)");
+  binding.Method<&cCamera::GetPosition>("const cVector3f& GetPosition() const");
+  binding.Method<&cCamera::SetPosition>("void SetPosition(const cVector3f&in avPos)");
+  binding.Method<&cCamera::MoveForward>("void MoveForward(float afDist)");
+  binding.Method<&cCamera::MoveRight>("void MoveRight(float afDist)");
+  binding.Method<&cCamera::MoveUp>("void MoveUp(float afDist)");
+  binding.Method<&cCamera::SetFOV>("void SetFOV(float afAngle)");
+  binding.Method<&cCamera::GetFOV>("float GetFOV()");
+  binding.Method<&cCamera::SetAspect>("void SetAspect(float afSpect)");
+  binding.Method<&cCamera::GetAspect>("float GetAspect()");
+  binding.Method<&cCamera::SetFarClipPlane>("void SetFarClipPlane(float afX)");
+  binding.Method<&cCamera::GetFarClipPlane>("float GetFarClipPlane()");
+  binding.Method<&cCamera::SetNearClipPlane>("void SetNearClipPlane(float afX)");
+  binding.Method<&cCamera::GetNearClipPlane>("float GetNearClipPlane()");
+  binding.Method<&cCamera::SetOrthoViewSize>("void SetOrthoViewSize(const cVector2f &in avSize)");
+  binding.Method<&cCamera::GetOrthoViewSize>("const cVector2f& GetOrthoViewSize()");
+  binding.Method<&cCamera::SetInifintiveFarPlane>("void SetInifintiveFarPlane(bool abX)");
+  binding.Method<&cCamera::GetInifintiveFarPlane>("bool GetInifintiveFarPlane()");
+  binding.Method<&cCamera::GetFrustum>("cFrustum@ GetFrustum()");
+  binding.Method<&cCamera::GetExtendedFrustum>("cFrustum@ GetExtendedFrustum()");
+  binding.Method<&cCamera::ResetRotation>("void ResetRotation()");
+  binding.Method<&cCamera::AttachEntity>("void AttachEntity(iEntity3D@ aEntity)");
+  binding.Method<&cCamera::RemoveEntity>("void RemoveEntity(iEntity3D@ aEntity)");
+  binding.Method<&cCamera::GetAttachmentNode>("cNode3D@ GetAttachmentNode()");
+  binding.Method<&cCamera::ClearAttachedEntities>("void ClearAttachedEntities()");
+  binding.Method<&cCamera::SetPitch>("void SetPitch(float afAngle)");
+  binding.Method<&cCamera::SetYaw>("void SetYaw(float afAngle)");
+  binding.Method<&cCamera::SetRoll>("void SetRoll(float afAngle)");
+  binding.Method<&cCamera::AddPitch>("void AddPitch(float afAngle)");
+  binding.Method<&cCamera::AddYaw>("void AddYaw(float afAngle)");
+  binding.Method<&cCamera::AddRoll>("void AddRoll(float afAngle)");
+  binding.Method<&cCamera::GetPitch>("float GetPitch() const");
+  binding.Method<&cCamera::GetYaw>("float GetYaw() const");
+  binding.Method<&cCamera::GetRoll>("float GetRoll() const");
+  binding.Method<&cCamera::SetPitchLimits>("void SetPitchLimits(float afMin, float afMax)");
+  binding.Method<&cCamera::GetPitchMinLimit>("float GetPitchMinLimit()");
+  binding.Method<&cCamera::GetPitchMaxLimit>("float GetPitchMaxLimit()");
+  binding.Method<&cCamera::SetYawLimits>("void SetYawLimits(float afMin, float afMax)");
+  binding.Method<&cCamera::GetYawMinLimit>("float GetYawMinLimit()");
+  binding.Method<&cCamera::GetYawMaxLimit>("float GetYawMaxLimit()");
+  binding.Method<&cCamera::SetExtendedPitch>("void SetExtendedPitch(float afAngle)");
+  binding.Method<&cCamera::SetExtendedYaw>("void SetExtendedYaw(float afAngle)");
+  binding.Method<&cCamera::GetExtendedPitch>("float GetExtendedPitch() const");
+  binding.Method<&cCamera::GetExtendedYaw>("float GetExtendedYaw() const");
+  binding.Method<&cCamera::SetForward>("void SetForward(const cVector3f&in avX)");
+  binding.Method<&cCamera::SetRight>("void SetRight(const cVector3f&in avX)");
+  binding.Method<&cCamera::SetUp>("void SetUp(const cVector3f&in avX)");
+  binding.Method<&cCamera::GetForward>("cVector3f GetForward()");
+  binding.Method<&cCamera::GetRight>("cVector3f GetRight()");
+  binding.Method<&cCamera::GetUp>("cVector3f GetUp()");
+  binding.Adapter<[](cCamera* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetViewMatrix())); return m; }>("const cMatrixf& GetViewMatrix()");
+  binding.Adapter<[](cCamera* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetProjectionMatrix())); return m; }>("const cMatrixf& GetProjectionMatrix()");
+  binding.Adapter<[](cCamera* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetMoveMatrix())); return m; }>("const cMatrixf& GetMoveMatrix()");
+}
+
+} // namespace hpl

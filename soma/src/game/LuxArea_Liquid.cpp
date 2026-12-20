@@ -21,8 +21,6 @@
 
 #include "LuxMap.h"
 #include "LuxPlayer.h"
-#include "LuxPlayerState.h"
-#include "LuxEnemy.h"
 
 
 //////////////////////////////////////////////////////////////////////////
@@ -121,7 +119,7 @@ void cLuxArea_Liquid::SetupAfterLoad(cWorld *apWorld)
 void cLuxArea_Liquid::OnUpdate(float afTimeStep)
 {
 	//Do not update this unless it is a proper game update (when eveything is 100% intialized)
-	if(afTimeStep < gpBase->mpEngine->GetStepSize()*0.8f) return;
+	if(afTimeStep < Interface<cEngine>::Get()->GetStepSize()*0.8f) return;
 
 	///////////////////////////
 	// Get data
@@ -207,11 +205,7 @@ void cLuxArea_Liquid::DoBuoyancyOnBody(iPhysicsBody *apBody, float afSurfaceY, b
 
 	/////////////////////////
 	//Interaction check
-	if(gpBase->mpPlayer->GetCurrentStateData() && gpBase->mpPlayer->GetCurrentStateData()->AllowBuoyancy(apBody)==false)
-	{
-		apBody->SetBuoyancyActive(false);
-		return;
-	}
+
 
 	///////////////////////////////
 	//Add Buoyancy
@@ -229,7 +223,7 @@ void cLuxArea_Liquid::DoBuoyancyOnBody(iPhysicsBody *apBody, float afSurfaceY, b
 
 	////////////////////////
 	// Add waves
-	cVector3f vCamPos = gpBase->mpPlayer->GetCamera()->GetPosition();
+	cVector3f vCamPos = Interface<cLuxBase>::Get()->mpPlayer->GetCamera()->GetPosition();
 	float fDistSqr = cMath::Vector3DistSqr(vCamPos, apBody->GetLocalPosition());
 	if(mbHasWaves && fDistSqr < mfMaxWaveDistanceSqr)
 	{
@@ -250,54 +244,20 @@ void cLuxArea_Liquid::DoBuoyancyOnBody(iPhysicsBody *apBody, float afSurfaceY, b
 
 void cLuxArea_Liquid::DoBuoyancyOnCharBody(iCharacterBody *apCharBody, float afSurfaceY, bool abInsideWater)
 {
-	cLuxPlayer *pPlayer = gpBase->mpPlayer;
+	// Retail 0x8244b0: only the player is handled; it keeps a list of the
+	// liquid areas it is in and splashes when it enters one.
+	cLuxPlayer *pPlayer = Interface<cLuxBase>::Get()->mpPlayer;
+	if(apCharBody != pPlayer->GetCharacterBody()) return;
 
-	//////////////////////////////////
-	// Player
-	if(apCharBody == pPlayer->GetCharacterBody())
+	bool bUsed = pPlayer->GetIsLiquidAreaUsed(this);
+	if(abInsideWater && bUsed==false)
 	{
-		////////////////////
-		//In water
-		if(abInsideWater)
-		{
-			if(pPlayer->IsInWater()==false)
-			{
-				pPlayer->SetIsInWater(true);
-				pPlayer->SetWaterSpeedMul(mfPlayerSpeedMul);
-				if(mpPhysicsMaterial)
-				{
-					pPlayer->SetWaterStepSound(mpPhysicsMaterial->GetSurfaceData()->GetStepType());
-				}
-				SplashEffect(apCharBody->GetCurrentBody(), afSurfaceY);
-			}
-		}
-		////////////////////
-		//Out of water
-		else
-		{
-			pPlayer->SetIsInWater(false);
-		}
+		SplashEffect(apCharBody->GetCurrentBody(), afSurfaceY);
+		pPlayer->AddUsedLiquidArea(this);
 	}
-	//////////////////////////////////
-	// Enemy
-	else
+	else if(abInsideWater==false && bUsed)
 	{
-		iLuxEnemy *pEnemy = (iLuxEnemy*)apCharBody->GetUserData();
-		if(pEnemy==NULL) return;
-
-        if(abInsideWater)
-		{
-			if(pEnemy->IsInWater()==false)
-			{
-				pEnemy->SetInWater(true);
-				pEnemy->SetWaterSurfaceY(afSurfaceY);
-				pEnemy->SetWaterSurfaceData(mpPhysicsMaterial->GetSurfaceData());
-			}
-		}
-		else
-		{
-			pEnemy->SetInWater(false);
-		}
+		pPlayer->RemoveUsedLiquidArea(this);
 	}
 }
 

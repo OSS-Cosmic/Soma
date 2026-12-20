@@ -26,7 +26,9 @@
 #include "resources/ResourceBase.h"
 
 #include <cstdint>
+#include <memory>
 #include <variant>
+#include <vector>
 
 namespace hpl {
   class ReflectContext;
@@ -49,6 +51,35 @@ namespace hpl {
 	// Pipeline-side settings (blend/alpha/depth, sampler, refraction/reflection
 	// routing, physics material, UV animation) are NOT material data and live on
 	// cMaterial — they feed pipeline state, sorting and physics, not the buffer.
+
+	// SOMA terrain blend (the terrain composite material built by
+	// cWorldLoaderHplMap::CreateTerrain). The owning MaterialDiffuseSolid's own
+	// diffuse / nmap / specular are the base material's, so renderers that do
+	// not know terrain still draw the base layer; the GPU packs this into
+	// TerrainMaterial (SceneTypes.slang, MaterialTerrain.slang).
+	struct MaterialTerrainLayer {
+		SharedResourceHandle<Image> m_diffuse;	// empty = unused slot
+		SharedResourceHandle<Image> m_nmap;
+		SharedResourceHandle<Image> m_specular;
+		float m_tile = 1.0f;			// TileAmount (uv = world xz * tile)
+		float m_fadeStart = 0.0f;		// StartFadeValue
+		cVector3f m_detailAmount = cVector3f(0.0f); // DetailTextureAmount
+	};
+
+	struct MaterialTerrainData {
+		float m_baseTile = 1.0f;
+		cVector3f m_baseDetailAmount = cVector3f(0.0f);
+		// Slot = blend layer * 4 + channel (R,G,B,A of that layer's blend map).
+		std::vector<MaterialTerrainLayer> m_layers;
+		SharedResourceHandle<Image> m_blend[2];
+		// Blend-map uv = world xz * scale + offset.
+		float m_blendUvScale[2] = {1.0f, 1.0f};
+		float m_blendUvOffset[2] = {0.0f, 0.0f};
+		SharedResourceHandle<Image> m_detail[3];
+		float m_detailScale[3] = {1.0f, 1.0f, 1.0f};
+		float m_detailFadeStart = 10.0f;
+		float m_detailFadeEnd = 20.0f;
+	};
 
 	struct MaterialDiffuseSolid final {
 		SharedResourceHandle<Image> m_diffuse;
@@ -94,6 +125,9 @@ namespace hpl {
 		float m_projScaleBottom = 1.0f;
 		float m_projBlendSmoothness = 0.5f;
 		float m_projNormalMapBlendImpact = 0.0f;
+
+		// SOMA terrain composite (null for every ordinary material).
+		std::shared_ptr<MaterialTerrainData> m_terrain;
 	};
 
 	struct MaterialTranslucent final {

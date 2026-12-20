@@ -33,13 +33,6 @@ namespace hpl {
 	class cParticleSystem;
 	class cParticleSystemData;
 
-	//----------------------------------------------------
-	
-	typedef std::map<tString, cParticleSystemData*> tParticleSystemData3DMap;
-	typedef tParticleSystemData3DMap::iterator tParticleSystemData3DMapIt;
-
-
-	//----------------------------------------------------
 
 	class cParticleManager : public iResourceManager
 	{

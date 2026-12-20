@@ -18,18 +18,13 @@
  */
 
 #include "LuxSavedGame.h"
+
+#include "LuxEntity.h"
+#include "LuxProp.h"
 #include "graphics/Image.h"
 
 #include "LuxMapHandler.h"
 #include "LuxMap.h"
-#include "LuxEnemy.h"
-#include "LuxEnemyPathfinder.h"
-#include "LuxProp_SwingDoor.h"
-#include "LuxProp_LevelDoor.h"
-#include "LuxProp_Item.h"
-#include "LuxProp_Object.h"
-#include "LuxProp_Chest.h"
-#include "LuxProp_Lamp.h"
 #include "LuxPlayer.h"
 #include "LuxInteractConnections.h"
 
@@ -158,53 +153,6 @@ void cLuxSavedGameEntity::ToEntity(cLuxMap *apMap,iLuxEntity *apEntity)
 }
 
 //////////////////////////////////////////////////////////////////////////
-// ENEMY
-//////////////////////////////////////////////////////////////////////////
-
-//-----------------------------------------------------------------------
-
-void cLuxSavedGameEnemy::FromEnemy(iLuxEnemy *apEnemy)
-{
-	mlID = apEnemy->GetID();
-	mbActive = false; //apEnemy->IsActive();
-	if(apEnemy->GetHealth() <=0) mbActive = false;
-
-	///////////////////////
-	//Patrol nodes
-	mvPatrolNodes.Resize(apEnemy->GetPatrolNodeNum());
-	for(size_t i=0; i<mvPatrolNodes.Size(); ++i)
-	{
-		mvPatrolNodes[i].mlNodeId = 	apEnemy->GetPatrolNode(i)->mpNode->GetID();
-		mvPatrolNodes[i].mfWaitTime = 	apEnemy->GetPatrolNode(i)->mfWaitTime;
-		mvPatrolNodes[i].msAnimation = 	apEnemy->GetPatrolNode(i)->msAnimation;
-	}
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxSavedGameEnemy::ToEnemy(cLuxMap *apMap, iLuxEnemy *apEnemy)
-{
-	apEnemy->SetActive(mbActive);
-
-	///////////////////////
-	//Patrol nodes
-	apEnemy->ClearPatrolNodes();
-	if(apEnemy->GetPathFinder())
-	{
-		for(size_t i=0; i<mvPatrolNodes.Size(); ++i)
-		{
-			cAINode* pNode = apEnemy->GetPathFinder()->GetNodeContainer()->GetNodeFromID(mvPatrolNodes[i].mlNodeId);
-			if(pNode==NULL) continue;
-
-			apEnemy->AddPatrolNode(pNode, mvPatrolNodes[i].mfWaitTime, mvPatrolNodes[i].msAnimation);
-		}
-	}
-}
-
-//-----------------------------------------------------------------------
-
-
-//////////////////////////////////////////////////////////////////////////
 // SAVED MAP
 //////////////////////////////////////////////////////////////////////////
 
@@ -248,17 +196,6 @@ void cLuxSavedGameMap::DestroyAll()
 	}
 
 	///////////////////
-	// Enemies
-	{
-		cContainerListIterator<cLuxSavedGameEnemy*> it = mlstEnemies.GetIterator();
-		while(it.HasNext())
-		{
-			hplDelete(it.Next());
-		}
-		mlstEnemies.Clear();
-	}
-
-	///////////////////
 	//Other
 	mlstVars.Clear();
 	mlstTimers.Clear();
@@ -276,13 +213,6 @@ void cLuxSavedGameMap::DestroyAll()
 	mlstPS.Clear();
 
 	mlstDisabledEntities.Clear();
-	mlstLockedDoors.Clear();
-	mlstLockedLevelDoors.Clear();
-	mlstActiveItems.Clear();
-	mlstOpenChests.Clear();
-	mlstUnbrokenItemContainers.Clear();
-	mlstBrokenContainersWithActiveItem.Clear();
-	mlstUnlitLamps.Clear();
 }
 
 //-----------------------------------------------------------------------
@@ -352,7 +282,7 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 	/////////////////////////////////
 	// Player callbacks
 	{
-		tLuxCollideCallbackList *pCallbackList = gpBase->mpPlayer->GetCollideCallbackList();
+		tLuxCollideCallbackList *pCallbackList = Interface<cLuxBase>::Get()->mpPlayer->GetCollideCallbackList();
 		for(tLuxCollideCallbackListIt it = pCallbackList->begin(); it != pCallbackList->end(); ++it)
 		{
 			cLuxCollideCallback *pCallback = *it;
@@ -467,23 +397,10 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 			
 			
 			///////////////////////////////////
-			//Enemy
-			if(entityType == eLuxEntityType_Enemy)
-			{
-				iLuxEnemy *pEnemy = static_cast<iLuxEnemy*>(pEntity);
-				
-				cLuxSavedGameEnemy *pSavedEnemy = hplNew(cLuxSavedGameEnemy, () );
-				pSavedEnemy->FromEnemy(pEnemy);	
-
-				mlstEnemies.Add(pSavedEnemy);
-			}
-			///////////////////////////////////
 			//Prop
-			else if(entityType == eLuxEntityType_Prop)
+			if(entityType == eLuxEntityType_Prop)
 			{
 				iLuxProp *pProp = static_cast<iLuxProp*>(pEntity);
-				eLuxPropType propType = pProp->GetPropType();
-
 				//////////////
 				// If has attached prop (and is not yet added) add to collide and connect!
 				if(	bAddedToColliderAndConnectEntities==false && 
@@ -492,67 +409,6 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 					cLuxSavedGameEntity *pSavedEnt = hplNew(cLuxSavedGameEntity, () );
 					pSavedEnt->FromEntity(pEntity);
 					mlstCollideAndConnectEntities.Add(pSavedEnt);
-				}
-
-				//////////////
-				//Swing door
-				if(propType == eLuxPropType_SwingDoor)
-				{
-					cLuxProp_SwingDoor *pSwingDoor = static_cast<cLuxProp_SwingDoor*>(pProp);
-					
-					if(pSwingDoor->GetLocked()) mlstLockedDoors.Add(pSwingDoor->GetID());					
-				}
-				//////////////
-				//Level door
-				else if(propType == eLuxPropType_LevelDoor)
-				{
-					cLuxProp_LevelDoor *pLevelDoor = static_cast<cLuxProp_LevelDoor*>(pProp);
-
-					if(pLevelDoor->GetLocked()) mlstLockedLevelDoors.Add(pLevelDoor->GetID());					
-				}
-				//////////////
-				//Item
-				else if(propType == eLuxPropType_Item)
-				{
-					cLuxProp_Item *pItem = static_cast<cLuxProp_Item*>(pProp);
-					
-					//Item was spawned from object
-					if(pItem->GetSpawnContainerID() >= 0)
-					{
-						mlstBrokenContainersWithActiveItem.Add(pItem->GetSpawnContainerID());
-					}
-					//Item placed in editor
-					else
-					{
-						mlstActiveItems.Add(pEntity->GetID());
-					}
-				}
-				//////////////
-				//Object
-				else if(propType == eLuxPropType_Object)
-				{
-					cLuxProp_Object *pObject = static_cast<cLuxProp_Object*>(pProp);
-
-					if(pObject->GetContainedItem() != "")
-					{
-						mlstUnbrokenItemContainers.Add(pEntity->GetID());
-					}
-				}
-				//////////////
-				//Chest
-				else if(propType == eLuxPropType_Chest)
-				{
-					cLuxProp_Chest *pChest = static_cast<cLuxProp_Chest*>(pProp);
-					
-					if(pChest->GetLocked()==false) mlstOpenChests.Add(pEntity->GetID()); 
-				}
-				//////////////
-				//Lamp
-				else if(propType == eLuxPropType_Lamp)
-				{
-					cLuxProp_Lamp *pLamp = static_cast<cLuxProp_Lamp*>(pProp);
-
-					if(pLamp->GetLit()==false) mlstUnlitLamps.Add(pEntity->GetID()); 
 				}
 			}
 		}
@@ -604,7 +460,7 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 	}
 	else
 	{
-		Image *pImage = gpBase->mpEngine->GetResources()->GetTextureManager()->CreateCubeMapImage(msSkyboxTexture, true).Release();
+		Image *pImage = Interface<cEngine>::Get()->GetResources()->GetTextureManager()->CreateCubeMapImage(msSkyboxTexture, true).Release();
 		pWorld->SetSkyBox(pImage, true);
 	}
 
@@ -681,29 +537,9 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 	}
 
 	/////////////////////////////////
-	// Enemies
-	{
-		cContainerListIterator<cLuxSavedGameEnemy*> it = mlstEnemies.GetIterator();
-		while(it.HasNext())
-		{
-			cLuxSavedGameEnemy *pSavedEnemy = it.Next();
-
-			iLuxEntity *pEntity = apMap->GetEntityByID(pSavedEnemy->mlID);
-			if(pEntity==NULL || pEntity->GetEntityType() != eLuxEntityType_Enemy)
-			{
-				Error("Saved enemy with ID %d does not exist!\n", pSavedEnemy->mlID);
-				continue;
-			}
-			iLuxEnemy *pEnemy = static_cast<iLuxEnemy*>(pEntity);
-
-			pSavedEnemy->ToEnemy(apMap, pEnemy);
-		}
-	}
-
-	/////////////////////////////////
 	// Player collide callbacks
 	{
-		tLuxCollideCallbackList *pPlayerCallbackList = gpBase->mpPlayer->GetCollideCallbackList();
+		tLuxCollideCallbackList *pPlayerCallbackList = Interface<cLuxBase>::Get()->mpPlayer->GetCollideCallbackList();
 		
 		cContainerListIterator<cLuxCollideCallback_SaveData> it = mlstPlayerCollideCallbacks.GetIterator();
 		while(it.HasNext())
@@ -711,7 +547,7 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 			cLuxCollideCallback_SaveData& saveCallback = it.Next();
 			cLuxCollideCallback *pCallback = hplNew(cLuxCollideCallback, ());
 
-			saveCallback.ToCallback(apMap,gpBase->mpPlayer , pCallback);
+			saveCallback.ToCallback(apMap,Interface<cLuxBase>::Get()->mpPlayer , pCallback);
 			pPlayerCallbackList->push_back(pCallback);
 		}
 	}
@@ -883,7 +719,7 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 	// Full Game Entities
 	tLuxEntityList lstSetupEntities;
 	{
-		gpBase->mpCurrentMapLoading = apMap;
+		Interface<cLuxBase>::Get()->mpCurrentMapLoading = apMap;
 
 		/////////////////////////////////////
 		//Create (if needed) and Load data for entities
@@ -930,21 +766,14 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 		}
 		apMap->UpdateToBeDesotroyedEntities(false);
 
-		gpBase->mpCurrentMapLoading = NULL;
+		Interface<cLuxBase>::Get()->mpCurrentMapLoading = NULL;
 	}
 
 	/////////////////////////////////
 	// Entities setting
 	{
-		std::set<int> setDisabledEntities, setLockedDoors,setLockedLevelDoors, setActiveItems, setUnbrokenItemContainers, setBrokenContainersWithActiveItem, setOpenChests, setUnlitLamps;
+		std::set<int> setDisabledEntities;
 		ListToSet(mlstDisabledEntities, setDisabledEntities);
-		ListToSet(mlstLockedDoors, setLockedDoors);
-		ListToSet(mlstLockedLevelDoors, setLockedLevelDoors);
-		ListToSet(mlstActiveItems, setActiveItems);
-		ListToSet(mlstOpenChests, setOpenChests); 
-		ListToSet(mlstUnbrokenItemContainers, setUnbrokenItemContainers);
-		ListToSet(mlstBrokenContainersWithActiveItem, setBrokenContainersWithActiveItem);
-		ListToSet(mlstUnlitLamps, setUnlitLamps);
 		
 		
 		for (iLuxEntity *pEntity : apMap->GetEntities())
@@ -952,7 +781,7 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 			int lID = pEntity->GetID();
 			eLuxEntityType entityType = pEntity->GetEntityType();
 
-			if(pEntity->GetFullGameSave() || entityType == eLuxEntityType_Enemy)
+			if(pEntity->GetFullGameSave())
 			{
 				continue;
 			}
@@ -963,89 +792,13 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 				pEntity->SetActive(false);
 			else
 				pEntity->SetActive(true);
-			
-			///////////////////////////
-			// Props
-			if(entityType == eLuxEntityType_Prop)
-			{
-				iLuxProp *pProp = static_cast<iLuxProp*>(pEntity);
-                eLuxPropType propType = pProp->GetPropType();
-
-				////////////////
-				//Swing door
-				if(propType == eLuxPropType_SwingDoor)
-				{
-					cLuxProp_SwingDoor *pSwingDoor = static_cast<cLuxProp_SwingDoor*>(pProp);
-					if(ExistsInSet(lID, setLockedDoors))
-						pSwingDoor->SetLocked(true, false);
-					else
-						pSwingDoor->SetLocked(false, false);
-				}
-				////////////////
-				//Level door
-				else if(propType == eLuxPropType_LevelDoor)
-				{
-					cLuxProp_LevelDoor *pLevelDoor = static_cast<cLuxProp_LevelDoor*>(pProp);
-					if(ExistsInSet(lID, setLockedLevelDoors))
-						pLevelDoor->SetLocked(true);
-					else
-						pLevelDoor->SetLocked(false);
-				}	
-				////////////////
-				//Item
-                else if(propType == eLuxPropType_Item)
-				{
-					//Need to check if saved, else we might delete an item that is attached to a prop!
-					if(pEntity->IsSaved() && ExistsInSet(lID, setActiveItems)==false)
-					{
-						apMap->DestroyEntity(pEntity);
-					}
-				}
-				//////////////
-				//Object
-				else if(propType == eLuxPropType_Object)
-				{
-					cLuxProp_Object *pObject = static_cast<cLuxProp_Object*>(pProp);
-
-					if(pObject->GetContainedItem() != "")
-					{
-						//If the object is broken and has not any unpicked item remove
-						if(ExistsInSet(lID, setUnbrokenItemContainers)==false && ExistsInSet(lID, setBrokenContainersWithActiveItem)==false)
-						{
-							pObject->SetContainedItem("");
-						}
-					}
-				}
-				//////////////
-				//Chest
-				else if(propType == eLuxPropType_Chest)
-				{
-					cLuxProp_Chest *pChest = static_cast<cLuxProp_Chest*>(pProp);
-
-					if(ExistsInSet(lID, setOpenChests))
-						pChest->SetLocked(false, false);
-					else
-						pChest->SetLocked(true, false);
-				}
-				//////////////
-				//Lamp
-				else if(propType == eLuxPropType_Lamp)
-				{
-					cLuxProp_Lamp *pLamp = static_cast<cLuxProp_Lamp*>(pProp);
-
-					if(ExistsInSet(lID, setUnlitLamps))
-						pLamp->SetLit(false, false);
-					else
-						pLamp->SetLit(true, false);
-				}
-			}
 		}
 	}
 
 	/////////////////////
 	//Entities Setup
 	{
-		gpBase->mpCurrentMapLoading = apMap;
+		Interface<cLuxBase>::Get()->mpCurrentMapLoading = apMap;
 
 		for(tLuxEntityListIt it = lstSetupEntities.begin(); it != lstSetupEntities.end(); ++it)
 		{
@@ -1056,7 +809,7 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 				pEntity->UpdateLogic(0.001f);
 		}
 
-		gpBase->mpCurrentMapLoading = NULL;
+		Interface<cLuxBase>::Get()->mpCurrentMapLoading = NULL;
 	}
 
 }
@@ -1187,16 +940,6 @@ kEndSerialize()
 
 //-----------------------------------------------------------------------
 
-kBeginSerializeBase(cLuxSavedGameEnemy)
-
-kSerializeVar(mlID, eSerializeType_Int32)
-kSerializeVar(mbActive, eSerializeType_Bool)
-
-kSerializeClassContainer(mvPatrolNodes, cLuxEnemyPatrolNode_SaveData, eSerializeType_Class)
-
-kEndSerialize()
-
-
 kBeginSerializeBase(cLuxSavedGameEntityFunc)
 
 kSerializeVar(mlID, eSerializeType_Int32)
@@ -1232,7 +975,6 @@ kSerializeVar(mFogColor, eSerializeType_Color)
 kSerializeClassContainer(mlstFullEntities, iLuxEntity_SaveData, eSerializeType_ClassPointer)
 
 kSerializeClassContainer(mlstCollideAndConnectEntities, cLuxSavedGameEntity, eSerializeType_ClassPointer)
-kSerializeClassContainer(mlstEnemies, cLuxSavedGameEnemy, eSerializeType_ClassPointer)
 
 kSerializeClassContainer(mlstTimers, cLuxEventTimer, eSerializeType_Class)
 
@@ -1251,13 +993,6 @@ kSerializeClassContainer(mlstEntityFunc_Callback, cLuxSavedGameEntityFunc, eSeri
 kSerializeClassContainer(mlstEntityFunc_StateChange, cLuxSavedGameEntityFunc, eSerializeType_Class)
 
 kSerializeVarContainer(mlstDisabledEntities, eSerializeType_Int32)
-kSerializeVarContainer(mlstLockedDoors, eSerializeType_Int32)
-kSerializeVarContainer(mlstLockedLevelDoors, eSerializeType_Int32)
-kSerializeVarContainer(mlstActiveItems, eSerializeType_Int32)
-kSerializeVarContainer(mlstOpenChests, eSerializeType_Int32)
-kSerializeVarContainer(mlstUnbrokenItemContainers, eSerializeType_Int32)
-kSerializeVarContainer(mlstBrokenContainersWithActiveItem, eSerializeType_Int32)
-kSerializeVarContainer(mlstUnlitLamps, eSerializeType_Int32)
 
 kEndSerialize()
 

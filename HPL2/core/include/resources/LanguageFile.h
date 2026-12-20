@@ -66,6 +66,8 @@ namespace hpl {
 		const tWString& Translate(const tString& asCat, const tString& asName);
 		/** Returns NULL (and logs nothing) if the entry does not exist. */
 		const tWString* FindTranslation(const tString& asCat, const tString& asName);
+		/** Adds an entry unless the loaded files already provide it. Returns true if added. */
+		bool AddEntryIfMissing(const tString& asCat, const tString& asName, const tWString& asText);
 
 		tLanguageCategoryMap* GetCategoryMap(){ return &m_mapCategories;}
         

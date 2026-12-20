@@ -123,7 +123,7 @@ void iLuxAchievementHandler::OnUnlockedAchievement(int alID)
 {
 	if(GetAchievementUnlocked(alID) == false)
 	{
-		gpBase->mpDebugHandler->AddMessage(_W("Activated Achievement: ") + cString::To16Char(m_mapAchievements.find(alID)->second), false);
+		Interface<cLuxBase>::Get()->mpDebugHandler->AddMessage(_W("Activated Achievement: ") + cString::To16Char(m_mapAchievements.find(alID)->second), false);
 		m_setDebugActivatedAchievements.insert(alID);
 	}
 }

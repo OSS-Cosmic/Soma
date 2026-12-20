@@ -113,7 +113,7 @@ cLuxInputMenuEntry::~cLuxInputMenuEntry()
 
 void cLuxInputMenuEntry::RetrieveDefaultValue()
 {
-	tLuxInputVec vDefaultInputs = gpBase->mpInputHandler->GetDefaultInputsByActionId(mlActionId);
+	tLuxInputVec vDefaultInputs = Interface<cLuxBase>::Get()->mpInputHandler->GetDefaultInputsByActionId(mlActionId);
 	
 	size_t i=0;
 	for(;i<vDefaultInputs.size();++i)
@@ -150,7 +150,7 @@ void cLuxInputMenuEntry::RetrieveDefaultValue()
 
 void cLuxInputMenuEntry::RetrieveInitialValue()
 {
-	cInput* pInput = gpBase->mpEngine->GetInput();
+	cInput* pInput = Interface<cEngine>::Get()->GetInput();
 	cAction* pAction = pInput->GetAction(mlActionId);
 
 	size_t i=0;
@@ -178,7 +178,7 @@ void cLuxInputMenuEntry::UpdateAction()
 	if(mbChanged==false)
 		return;
 
-	cInput* pInp = gpBase->mpEngine->GetInput();
+	cInput* pInp = Interface<cEngine>::Get()->GetInput();
 	cAction* pAction = pInp->GetAction(mlActionId);
 
 	pAction->ClearSubActions();
@@ -204,7 +204,7 @@ void cLuxInputMenuEntry::UpdateAction()
 
 void cLuxInputMenuEntry::UpdateGamepadAction(cAction* pAction, const cSubActionWrapper& aSubAction)
 {
-	cInput* pInp = gpBase->mpEngine->GetInput();
+	cInput* pInp = Interface<cEngine>::Get()->GetInput();
 	switch(aSubAction.mGamepadInputType)
 	{
 		case eGamepadInputType_Button:
@@ -457,7 +457,7 @@ void cLuxInputMenuEntry::SetColor(eInputMenuEntryPos aPos, const cColor& aCol)
 
 tString cLuxInputMenuEntry::GetStringFromSubAction(const cSubActionWrapper& aSubAction)
 {
-    cInput* pInput = gpBase->mpEngine->GetInput();
+    cInput* pInput = Interface<cEngine>::Get()->GetInput();
 	switch(aSubAction.mType)
 	{
 	case eInputDeviceType_Keyboard:
@@ -525,7 +525,7 @@ cSubActionWrapper cLuxInputMenuEntry::GetSubActionWrapperFromString(const tStrin
 
 cSubActionWrapper cLuxInputMenuEntry::GetSubActionWrapperFromStringVecKeyboard(const tStringVec& avX, int alValue)
 {
-	iKeyboard* pKB = gpBase->mpEngine->GetInput()->GetKeyboard();
+	iKeyboard* pKB = Interface<cEngine>::Get()->GetInput()->GetKeyboard();
 	
 	eKey key;
 	if(alValue!=-1)
@@ -538,7 +538,7 @@ cSubActionWrapper cLuxInputMenuEntry::GetSubActionWrapperFromStringVecKeyboard(c
 
 cSubActionWrapper cLuxInputMenuEntry::GetSubActionWrapperFromStringVecMouse(const tStringVec& avX, int alValue)
 {
-	iMouse* pMouse = gpBase->mpEngine->GetInput()->GetMouse();
+	iMouse* pMouse = Interface<cEngine>::Get()->GetInput()->GetMouse();
 
 	eMouseButton button;
 	if(alValue!=-1)
@@ -749,7 +749,7 @@ bool cLuxInputMenuEntry::InputEntryMouseMove(iWidget* apWidget, const cGuiMessag
 	if(apWidget->GetMouseIsOver()==false)
 		return true;
 
-	cInput* pInput = gpBase->mpEngine->GetInput();
+	cInput* pInput = Interface<cEngine>::Get()->GetInput();
 	cAction* pAction = pInput->GetAction(mlActionId);
 	mpWindow->SetCurrentToolTipText(kTranslate("Actions", pAction->GetName() + "Tooltip"));
 
@@ -782,7 +782,7 @@ bool cLuxInputMenuEntry::InputEntryClick(iWidget* apWidget, const cGuiMessageDat
 	{
 		SaveSubAction(GetPosFromInput(apWidget),
 					  eInputDeviceType_Mouse, 
-					  gpBase->mpEngine->GetGui()->TranslateGuiMouseToMouse((eGuiMouseButton)aData.mlVal));
+					  Interface<cEngine>::Get()->GetGui()->TranslateGuiMouseToMouse((eGuiMouseButton)aData.mlVal));
 	}
 	return true; 
 }
@@ -981,7 +981,7 @@ void cLuxMainMenu_KeyConfig::CreateGui()
 		tInputEntryVec vInputs;
 
 		cWidgetDummy* pGroup = mpGuiSet->CreateWidgetDummy(vPos, mpWindow);
-		tLuxActionVec vActions = gpBase->mpInputHandler->GetActionsByCategory((eLuxActionCategory)cat);
+		tLuxActionVec vActions = Interface<cLuxBase>::Get()->mpInputHandler->GetActionsByCategory((eLuxActionCategory)cat);
 
 		cVector3f vPosInGroup = cVector3f(0,0,0.1f);
 
@@ -1099,7 +1099,7 @@ void cLuxMainMenu_KeyConfig::ExitPressed()
 		return;
 	}
 
-	gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_Options);
+	Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_Options);
 }
 
 //-----------------------------------------------------------------------
@@ -1127,7 +1127,7 @@ void cLuxMainMenu_KeyConfig::OnSetActive(bool abX)
 	{
 		//mpGuiSet->SetDrawMouse(true);
 #ifdef USE_GAMEPAD
-		if(gpBase->mpInputHandler->IsGamepadPresent() == false)
+		if(Interface<cLuxBase>::Get()->mpInputHandler->IsGamepadPresent() == false)
 			mpGuiSet->SetDrawMouse(true);
 #endif
 	}
@@ -1159,7 +1159,7 @@ void cLuxMainMenu_KeyConfig::SetCurrentToolTipEntry(cLuxInputMenuEntry* apEntry)
 
 	if(mpCurrentTipEntry)
 	{
-		cInput* pInput = gpBase->mpEngine->GetInput();
+		cInput* pInput = Interface<cEngine>::Get()->GetInput();
 		cAction* pAction = pInput->GetAction(apEntry->mlActionId);
 		sTip = kTranslate("Actions", pAction->GetName() + "Tooltip");
 
@@ -1184,7 +1184,7 @@ void cLuxMainMenu_KeyConfig::SetCurrentToolTipEntry(cLuxInputMenuEntry* apEntry)
 
 void cLuxMainMenu_KeyConfig::ApplyChanges()
 {
-	cInput* pInput = gpBase->mpEngine->GetInput();
+	cInput* pInput = Interface<cEngine>::Get()->GetInput();
 	for(size_t i=0; i<mvInputs.size(); ++i)
 	{
 		tInputEntryVecIt it = mvInputs[i].begin();
@@ -1337,7 +1337,7 @@ void cLuxMainMenu_KeyConfig::CheckEmptyAndDuplicateInputs()
 bool cLuxMainMenu_KeyConfig::WindowOnUpdate(iWidget* apWidget, const cGuiMessageData& aData)
 {
 	//mpGuiSet->SetDrawMouse(mpWaitingInput==NULL);
-	//gpBase->SetDrawOnLiveCursor(mpWaitingInput==NULL);
+	//Interface<cLuxBase>::Get()->SetDrawOnLiveCursor(mpWaitingInput==NULL);
 	
 	if(mpWaitingInput == NULL)
 		mbWasWaitingOnInput = false;
@@ -1474,7 +1474,7 @@ kGuiCallbackDeclaredFuncEnd(cLuxMainMenu_KeyConfig, PressOK);
 
 bool cLuxMainMenu_KeyConfig::PressCancel(iWidget* apWidget, const cGuiMessageData& aData)
 {
-	gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_Options);
+	Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_Options);
 
 	return true; 
 }
@@ -1491,7 +1491,7 @@ bool cLuxMainMenu_KeyConfig::UIPressCancel(iWidget* apWidget, const cGuiMessageD
 
 	if(aData.mlVal == eUIButton_Secondary)
 	{
-		gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_Options);
+		Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_Options);
 		return true;
 	}
 
@@ -1520,7 +1520,7 @@ bool cLuxMainMenu_KeyConfig::ExitCallback(iWidget* apWidget, const cGuiMessageDa
 	{
 		ApplyChanges();
 
-		gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_Options);
+		Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_Options);
 	}
 
 	return true; 

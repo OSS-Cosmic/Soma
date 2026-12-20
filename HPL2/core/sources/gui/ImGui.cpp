@@ -65,15 +65,13 @@ namespace hpl {
 		for(auto& osc : m_mapOscillate) osc.second += afTimeStep;
 
 		// Root group covers the whole set.
-		mRootGroup.mvPos = 0;
-		mRootGroup.mvSize = mpSet ? mpSet->GetVirtualSize() : cVector2f(800, 600);
+		mUI.Reset(mpSet ? mpSet->GetVirtualSize() : cVector2f(800, 600));
+		mvGroupPrevClips.clear();
 		// A script exception can leave groups/clips open. The set frees its
 		// child clip regions at buffer swap, so never keep drawing through one.
 		// Draws are recorded from here to End() and replayed by DrawAll().
 		ClearDrawInstances();
 		mvItems.clear();
-		mvGroups.clear();
-		mvLayouts.clear();
 		mvClipStack.clear();
 		mvWindowStack.clear();
 		mMods = cModifiers();
@@ -114,8 +112,8 @@ namespace hpl {
 	void cImGui::End()
 	{
 		mlCurrentClip = -1;
-		mvGroups.clear();
-		mvLayouts.clear();
+		mUI.CloseAll();
+		mvGroupPrevClips.clear();
 		mvClipStack.clear();
 		mvWindowStack.clear();
 		mvModStack.clear();
@@ -409,40 +407,39 @@ namespace hpl {
 
 	const cVector3f& cImGui::GetCurrentGroupPos()
 	{
-		return mvGroups.empty() ? mRootGroup.mvPos : mvGroups.back().mvPos;
+		return mUI.mGroup.mvPos;
 	}
 
 	const cVector2f& cImGui::GetCurrentGroupSize()
 	{
-		if(mvGroups.empty())
-		{
-			if(mbInFrame == false && mpSet) mRootGroup.mvSize = mpSet->GetVirtualSize();
-			return mRootGroup.mvSize;
-		}
-		return mvGroups.back().mvSize;
+		// Outside a frame the root group follows the set (scripts size things
+		// before the first Begin).
+		if(mbInFrame == false && mUI.IsRoot() && mpSet) mUI.mGroup.mvSize = mpSet->GetVirtualSize();
+		return mUI.mGroup.mvSize;
+	}
+
+	cVector3f cImGui::GetFinalPosition(const cVector3f& avPos, const cVector2f& avSize)
+	{
+		return mUI.GetFinalPosition(avPos, avSize);
 	}
 
 	void cImGui::GroupBegin(const cVector3f& avPos, const cVector2f& avSize, bool abClip)
 	{
-		cVector2f vParentSize = GetCurrentGroupSize();
-		cGroup group;
-		group.mvPos = GetCurrentGroupPos() + avPos;
-		group.mvSize = cVector2f(avSize.x > 0 ? avSize.x : vParentSize.x - avPos.x,
-								 avSize.y > 0 ? avSize.y : vParentSize.y - avPos.y);
+		mUI.GroupBegin(avPos, avSize, abClip);
 		if(abClip)
 		{
-			group.mbClip = true;
-			group.mlPrevClip = mlCurrentClip;
-			PushClip(group.mvPos, group.mvSize);
+			mvGroupPrevClips.push_back(mlCurrentClip);
+			PushClip(mUI.mGroup.mvPos, mUI.mGroup.mvSize);
 		}
-		mvGroups.push_back(group);
 	}
 
 	void cImGui::GroupEnd()
 	{
-		if(mvGroups.empty()) return;
-		if(mvGroups.back().mbClip) mlCurrentClip = mvGroups.back().mlPrevClip;
-		mvGroups.pop_back();
+		if(mUI.GroupEnd() && mvGroupPrevClips.empty() == false)
+		{
+			mlCurrentClip = mvGroupPrevClips.back();
+			mvGroupPrevClips.pop_back();
+		}
 	}
 
 	void cImGui::ClipAreaBegin(const cVector3f& avPos, const cVector2f& avSize)
@@ -466,68 +463,14 @@ namespace hpl {
 
 	void cImGui::LayoutBegin(eImGuiLayout aType, const cVector3f& avPos, const cVector2f& avSize, const cVector2f& avSpacing)
 	{
-		cLayout layout;
-		layout.mType = aType;
-		layout.mvStart = GetCurrentGroupPos() + avPos;
-		cVector2f vGroup = GetCurrentGroupSize();
-		layout.mvSize = cVector2f(avSize.x > 0 ? avSize.x : vGroup.x - avPos.x, avSize.y > 0 ? avSize.y : vGroup.y - avPos.y);
-		layout.mvSpacing = avSpacing;
-		layout.mvCursor = layout.mvStart;
-		mvLayouts.push_back(layout);
+		mUI.LayoutBegin(aType, avPos, avSize, avSpacing);
 	}
 
-	void cImGui::LayoutEnd()
-	{
-		if(mvLayouts.empty() == false) mvLayouts.pop_back();
-	}
+	void cImGui::LayoutEnd() { mUI.LayoutEnd(); }
 
-	void cImGui::AddLayoutHorizontalSpace(float afWidth, float afHeight)
-	{
-		if(mvLayouts.empty()) return;
-		cLayout& l = mvLayouts.back();
-		l.mvCursor.x += afWidth;
-		l.mfRowSize = std::max(l.mfRowSize, afHeight);
-	}
+	void cImGui::AddLayoutHorizontalSpace(float afWidth, float afHeight) { mUI.AddHorizontalSpace(afWidth, afHeight); }
 
-	void cImGui::AddLayoutVerticalSpace(float afHeight)
-	{
-		if(mvLayouts.empty()) return;
-		cLayout& l = mvLayouts.back();
-		l.mvCursor.y += afHeight;
-	}
-
-	cVector3f cImGui::ToAbsolute(const cVector3f& avPos, const cVector2f& avSize)
-	{
-		cVector3f vPos;
-		if(mvLayouts.empty())
-		{
-			vPos = GetCurrentGroupPos() + avPos;
-		}
-		else
-		{
-			cLayout& l = mvLayouts.back();
-			if(l.mType == eImGuiLayout_XY && l.mvCursor.x + avSize.x > l.mvStart.x + l.mvSize.x && l.mvCursor.x > l.mvStart.x)
-			{
-				l.mvCursor.x = l.mvStart.x;
-				l.mvCursor.y += l.mfRowSize + l.mvSpacing.y;
-				l.mfRowSize = 0;
-			}
-			vPos = l.mvCursor + avPos;
-			switch(l.mType)
-			{
-			case eImGuiLayout_Y:
-				l.mvCursor.y += avSize.y + l.mvSpacing.y + avPos.y;
-				break;
-			default:
-				l.mvCursor.x += avSize.x + l.mvSpacing.x + avPos.x;
-				l.mfRowSize = std::max(l.mfRowSize, avSize.y);
-				break;
-			}
-		}
-		cVector3f vAligned;
-		SetUpAlignment(vPos, avSize, vAligned, mAlignment);
-		return vAligned;
-	}
+	void cImGui::AddLayoutVerticalSpace(float afHeight) { mUI.AddVerticalSpace(afHeight); }
 
 	void cImGui::SetUpAlignment(const cVector3f& avPos, const cVector2f& avSize, cVector3f& avAlignedPos, eImGuiAlign aAlign)
 	{
@@ -546,26 +489,28 @@ namespace hpl {
 		}
 	}
 
-	cVector2f cImGui::ResolveSize(const cVector2f& avArgSize, const cVector2f& avDefaultSize, const cVector2f& avContentSize)
-	{
-		cVector2f vSize = CalcWidgetSize(avArgSize, avDefaultSize);
-		if(vSize.x < 0) vSize.x = avContentSize.x;
-		if(vSize.y < 0) vSize.y = avContentSize.y;
-		vSize.x += mMods.mvHoriExpansion.x + mMods.mvHoriExpansion.y;
-		vSize.y += mMods.mvVertExpansion.x + mMods.mvVertExpansion.y;
-		return vSize;
-	}
-
 	cVector2f cImGui::CalcWidgetSize(const cVector2f& avArgSize, const cVector2f& avDefaultSize)
 	{
 		return cVector2f(avArgSize.x >= 0 ? avArgSize.x : avDefaultSize.x, avArgSize.y >= 0 ? avArgSize.y : avDefaultSize.y);
 	}
 
+	// Retail 0xc5a1a0: the gfx gives the size only when neither the argument
+	// nor the default has one (both components negative). Fills mPrev.
 	void cImGui::SetupWidgetRect(const cVector3f& avInPos, const cVector2f& avInSize, cVector3f& avOutPos, cVector2f& avOutSize,
 								 const cVector2f& avDefaultSize, const cImGuiGfx& aGfx)
 	{
-		avOutSize = ResolveSize(avInSize, avDefaultSize, GetGfxSize(aGfx));
-		avOutPos = ToAbsolute(avInPos, avOutSize);
+		avOutSize = CalcWidgetSize(avInSize, avDefaultSize);
+		if(avOutSize.x < 0 && avOutSize.y < 0)
+		{
+			cGuiGfxElement* pGfx = aGfx.msFile.empty() ? nullptr : GetGfxElement(aGfx);
+			avOutSize = pGfx ? pGfx->GetImageSize() : cVector2f(0, 0);
+		}
+		const cVector3f vPos = GetFinalPosition(avInPos, avOutSize);
+		SetUpAlignment(vPos, avOutSize, avOutPos, mAlignment);
+		mPrev = cPrevData();
+		mPrev.mvPos = avOutPos;
+		mPrev.mvSize = avOutSize;
+		mPrev.mbUpdated = true;
 	}
 
 	bool cImGui::CheckMouseOver(const cVector3f& avPos, const cVector2f& avSize)
@@ -811,8 +756,8 @@ namespace hpl {
 	void cImGui::DrawGfx(const cImGuiGfx& aGfx, const cVector3f& avPos, const cVector2f& avSize, const cColor& aCol)
 	{
 		cVector2f vSize = GetUsedGfxSize(aGfx, avSize);
-		cVector3f vPos = mMods.mbUseUIPos ? GetCurrentGroupPos() + avPos : avPos;
-		DrawRawGfx(GetGfxElement(aGfx), aGfx, vPos, vSize, aCol);
+		// Retail 0xc534d0: the position is absolute (scripts add the group themselves).
+		DrawRawGfx(GetGfxElement(aGfx), aGfx, avPos, vSize, aCol);
 	}
 
 	void cImGui::DrawAlignedGfx(const cImGuiGfx& aGfx, const cVector3f& avPos, eImGuiAlign aAlign, const cVector2f& avSize, const cColor& aCol)
@@ -840,7 +785,7 @@ namespace hpl {
 			if(aAlign == eFontAlign_Center) vPos.x += avSize.x * 0.5f;
 			else if(aAlign == eFontAlign_Right) vPos.x += avSize.x;
 			vPos.y += (avSize.y - vCharSize.y) * 0.5f;
-			vPos.z += 0.01f;
+			vPos.z += 0.2f;
 		}
 		++mlDrawCount;
 		cDrawInstance inst;
@@ -857,7 +802,7 @@ namespace hpl {
 		cVector2f vSize = FontSize(aFont);
 		vSize = cVector2f(vSize.x * avSizeMul.x, vSize.y * avSizeMul.y);
 		cColor col = Mul(Mul(Mul(aFont.mColor, aColMul), mMods.mTextColorMul), mMods.mColorMul);
-		cVector3f vPos = mMods.mbUseUIPos ? GetCurrentGroupPos() + avPos : avPos;
+		const cVector3f& vPos = avPos; // absolute, as retail 0xc60b20
 		++mlDrawCount;
 		cDrawInstance inst;
 		inst.mpFont = pFont; inst.msText = asText; inst.mvPos = vPos; inst.mvSize = vSize; inst.mColor = col;
@@ -875,7 +820,7 @@ namespace hpl {
 		// background), and counts as 2 units thick.
 		// Not ported: retail blends the frame's mColorCorner* per vertex; the
 		// set takes one colour per quad (the corner colours default to white).
-		const cVector3f vPos = mMods.mbUseUIPos ? GetCurrentGroupPos() + avPos : avPos;
+		const cVector3f& vPos = avPos; // absolute
 		const float W = avSize.x, H = avSize.y;
 		auto size = [&](const cImGuiGfx& g) {
 			cVector2f v = g.msFile.empty() ? cVector2f(0, 0) : GetGfxSize(g);
@@ -924,7 +869,7 @@ namespace hpl {
 	{
 		cGuiGfxElement* pGfx = GetGfxElement(aGfx);
 		if(pGfx == nullptr || mpSet == nullptr) return;
-		cVector3f vOrigin = mMods.mbUseUIPos ? GetCurrentGroupPos() : cVector3f(0);
+		cVector3f vOrigin(0); // absolute
 		cVector2f vDir = avEnd - avStart;
 		float fLength = vDir.Length();
 		if(fLength <= 0) return;
@@ -991,8 +936,9 @@ namespace hpl {
 	{
 		cVector2f vFont = FontSize(aData.mFont) * afFontSizeMul;
 		cVector2f vContent(GetFontLength(aData.mFont, afFontSizeMul, asText), vFont.y);
-		cVector2f vSize = ResolveSize(avSize, aData.mvDefaultSize, vContent);
-		cVector3f vPos = ToAbsolute(avPos, vSize);
+		cVector3f vPos;
+		cVector2f vSize;
+		SetupWidgetRect(avPos, avSize, vPos, vSize, vContent, aData.mGfxBackground);
 		mPrev = cPrevData();
 		mPrev.mvPos = vPos;
 		mPrev.mvSize = vSize;
@@ -1005,8 +951,9 @@ namespace hpl {
 	void cImGui::DoImage(const cImGuiGfx& aGfx, const cVector3f& avPos, const cVector2f& avSize)
 	{
 		const cImGuiGfx& gfx = mMods.mbUseGfx ? mMods.mGfx : aGfx;
-		cVector2f vSize = ResolveSize(avSize, cVector2f(-1, -1), GetGfxSize(gfx));
-		cVector3f vPos = ToAbsolute(avPos, vSize);
+		cVector3f vPos;
+		cVector2f vSize;
+		SetupWidgetRect(avPos, avSize, vPos, vSize, cVector2f(-1, -1), gfx);
 		mPrev = cPrevData();
 		mPrev.mvPos = vPos;
 		mPrev.mvSize = vSize;
@@ -1018,10 +965,9 @@ namespace hpl {
 	bool cImGui::DoButton(const tString& asName, const tWString& asText, const cImGuiButtonData& aData, const cVector3f& avPos, const cVector2f& avSize)
 	{
 		cVector2f vFont = FontSize(aData.mFont);
-		cVector2f vContent(GetFontLength(aData.mFont, 1, asText) + vFont.y, vFont.y * 1.5f);
-		if(aData.mbUseBackgroundGfx) vContent = GetUsedGfxSize(aData.mGfxBackground, cVector2f(-1, -1));
-		cVector2f vSize = ResolveSize(avSize, aData.mvDefaultSize, vContent);
-		cVector3f vPos = ToAbsolute(avPos, vSize);
+		cVector3f vPos;
+		cVector2f vSize;
+		SetupWidgetRect(avPos, avSize, vPos, vSize, aData.mvDefaultSize, aData.mGfxBackground);
 		bool bTriggered = UpdateWidget(asName, vPos, vSize);
 
 		bool bFocus = mPrev.mbInFocus;
@@ -1037,7 +983,7 @@ namespace hpl {
 		else if(bFocus && aData.mbUseInFocusGfx) pBg = &aData.mGfxInFocus;
 		if(aData.mbUseBackgroundGfx || pBg != &aData.mGfxBackground)
 			DrawRawGfx(GetGfxElement(*pBg), *pBg, vPos, vSize, colBase);
-		if(aData.mbUseFrame) DrawFrame(aData.mGfxFrame, vPos - GetCurrentGroupPos(), vSize, colBase);
+		if(aData.mbUseFrame) DrawFrame(aData.mGfxFrame, vPos, vSize, colBase);
 
 		cColor colText = aData.mColorText;
 		if(mMods.mbUseInput == false && aData.mbUseDisabledColor) colText = aData.mColorDisabled;
@@ -1077,9 +1023,9 @@ namespace hpl {
 
 		cVector2f vBox = aData.mvBoxSize.x > 0 ? aData.mvBoxSize : GetGfxSize(aData.mGfxBox);
 		cVector2f vFont = FontSize(aData.mFont);
-		cVector2f vContent(vBox.x + vFont.y * 0.5f + GetFontLength(aData.mFont, 1, asText), std::max(vBox.y, vFont.y));
-		cVector2f vSize = ResolveSize(avSize, aData.mvDefaultSize, vContent);
-		cVector3f vPos = ToAbsolute(avPos, vSize);
+		cVector3f vPos;
+		cVector2f vSize;
+		SetupWidgetRect(avPos, avSize, vPos, vSize, aData.mvDefaultSize, aData.mGfxBackground);
 		if(UpdateWidget(asName, vPos, vSize))
 		{
 			bChecked = !bChecked;
@@ -1107,8 +1053,9 @@ namespace hpl {
 	{
 		uint64_t lDef = NameToId(asName + "#valuedef"), lCur = NameToId(asName + "#value");
 		float fValue = GetDefaultOrCurrentFloat(lDef, lCur, afDefault);
-		cVector2f vSize = ResolveSize(avSize, aData.mvDefaultSize, cVector2f(200, 20));
-		cVector3f vPos = ToAbsolute(avPos, vSize);
+		cVector3f vPos;
+		cVector2f vSize;
+		SetupWidgetRect(avPos, avSize, vPos, vSize, aData.mvDefaultSize, aData.mGfxBackground);
 		UpdateWidget(asName, vPos, vSize);
 		float fStep = afStepSize > 0 ? afStepSize : (aData.mfDefaultStepSize > 0 ? aData.mfDefaultStepSize : (afMax - afMin) * 0.05f);
 		if(mPrev.mbInFocus)
@@ -1136,8 +1083,9 @@ namespace hpl {
 	{
 		uint64_t lDef = NameToId(asName + "#valuedef"), lCur = NameToId(asName + "#value");
 		float fValue = GetDefaultOrCurrentFloat(lDef, lCur, afDefault);
-		cVector2f vSize = ResolveSize(avSize, aData.mvDefaultSize, cVector2f(20, 200));
-		cVector3f vPos = ToAbsolute(avPos, vSize);
+		cVector3f vPos;
+		cVector2f vSize;
+		SetupWidgetRect(avPos, avSize, vPos, vSize, aData.mvDefaultSize, aData.mGfxBackground);
 		UpdateWidget(asName, vPos, vSize);
 		float fStep = afStepSize > 0 ? afStepSize : (aData.mfDefaultStepSize > 0 ? aData.mfDefaultStepSize : (afMax - afMin) * 0.05f);
 		if(mPrev.mbInFocus || mPrev.mbMouseOver)
@@ -1174,9 +1122,12 @@ namespace hpl {
 		if(lCols == 0) lCols = 1;
 		const unsigned int lRows = lCount > 0 ? (lCount + lCols - 1) / lCols : 1;
 		const cVector2f vItemSize((avSize.x - (lCols - 1) * avSpacing.x) / lCols, (avSize.y - (lRows - 1) * avSpacing.y) / lRows);
-		cVector3f vBase = ToAbsolute(avPos, avSize) - GetCurrentGroupPos();
-		std::vector<cLayout> vLayouts;
-		vLayouts.swap(mvLayouts);
+		cVector3f vBase;
+		SetUpAlignment(GetFinalPosition(avPos, avSize), avSize, vBase, mAlignment);
+		vBase = vBase - mUI.mGroup.mvPos;
+		// The buttons are placed in the grid, not by an enclosing layout.
+		const cImGuiLayoutState::eOffset offset = mUI.mOffset;
+		mUI.mOffset = cImGuiLayoutState::eOffset_Group;
 		eImGuiAlign align = mAlignment;
 		mAlignment = eImGuiAlign_TopLeft;
 		for(size_t i = 0; i < vItems.size(); ++i)
@@ -1188,7 +1139,7 @@ namespace hpl {
 			if(DoButton(asName + "#" + cString::ToString((int)i), vItems[i].msText, data, vPos, vItemSize)) lSelected = int(i);
 		}
 		mAlignment = align;
-		vLayouts.swap(mvLayouts);
+		mUI.mOffset = offset;
 		SetStateInt(lCur, lSelected);
 		return lSelected;
 	}
@@ -1199,8 +1150,9 @@ namespace hpl {
 		int lSelected = GetDefaultOrCurrentInt(lDef, lCur, alDefaultSelected);
 		int lCount = int(mvItems.size());
 		cVector2f vFont = FontSize(aData.mFont);
-		cVector2f vSize = ResolveSize(avSize, aData.mvDefaultSize, cVector2f(200, vFont.y * 1.5f));
-		cVector3f vPos = ToAbsolute(avPos, vSize);
+		cVector3f vPos;
+		cVector2f vSize;
+		SetupWidgetRect(avPos, avSize, vPos, vSize, aData.mvDefaultSize, aData.mGfxBackground);
 		UpdateWidget(asName, vPos, vSize);
 		cVector2f vArrow = aData.mvArrowSize.x > 0 ? aData.mvArrowSize : cVector2f(vSize.y, vSize.y);
 		bool bFocus = mPrev.mbInFocus;
@@ -1229,42 +1181,54 @@ namespace hpl {
 		return lSelected;
 	}
 
+	// Retail 0xc65720: a clipped group holds the rows. Returns how many rows
+	// do not fit (scripts scroll by it).
 	float cImGui::DoTextFrame(const tWString& asText, const cVector2f& avEdgeSpacing, float afRowSpace, float afStartRowOffset,
 							  const cImGuiTextFrameData& aData, const cVector3f& avPos, const cVector2f& avSize)
 	{
-		cVector2f vFont = FontSize(aData.mFont);
-		cVector2f vSize = ResolveSize(avSize, aData.mvDefaultSize, cVector2f(300, 100));
-		cVector3f vPos = ToAbsolute(avPos, vSize);
-		mPrev = cPrevData();
-		mPrev.mvPos = vPos;
-		mPrev.mvSize = vSize;
-		mPrev.mbUpdated = true;
-		if(aData.mbUseBackgroundGfx) DrawRawGfx(GetGfxElement(aData.mGfxBackground), aData.mGfxBackground, vPos, vSize, aData.mColorBase);
+		if(GetFont(aData.mFont) == nullptr) return 0;
+		const cVector2f vFont = FontSize(aData.mFont);
+		GroupBegin(avPos, avSize, true);
+		const cVector3f vPos = mUI.mGroup.mvPos;
+		if(aData.mbUseBackgroundGfx) DrawRawGfx(GetGfxElement(aData.mGfxBackground), aData.mGfxBackground, vPos, avSize, aData.mColorBase);
 
 		std::vector<tWString> vLines;
 		std::vector<bool> vNewLine;
-		GetFontWordWrapRows(aData.mFont, 1, asText, vSize.x - avEdgeSpacing.x * 2, vLines, vNewLine);
-		float fRowHeight = vFont.y + afRowSpace;
-		cVector3f vRow(vPos.x + avEdgeSpacing.x, vPos.y + avEdgeSpacing.y - afStartRowOffset * fRowHeight, vPos.z + 0.01f);
+		GetFontWordWrapRows(aData.mFont, 1, asText, avSize.x - avEdgeSpacing.x * 2, vLines, vNewLine);
+		const float fRowHeight = vFont.y + afRowSpace;
+		cVector3f vRow(vPos.x, vPos.y + avEdgeSpacing.y - afStartRowOffset * fRowHeight, vPos.z + 0.1f);
+		if(aData.mFontAlign == eFontAlign_Left) vRow.x += avEdgeSpacing.x;
+		else if(aData.mFontAlign == eFontAlign_Right) vRow.x += avSize.x - avEdgeSpacing.x;
+		else if(aData.mFontAlign == eFontAlign_Center) vRow.x += avSize.x * 0.5f;
 		for(const tWString& sLine : vLines)
 		{
-			if(vRow.y + vFont.y > vPos.y && vRow.y < vPos.y + vSize.y)
-				DrawText(sLine, aData.mFont, vRow, cVector2f(vSize.x - avEdgeSpacing.x * 2, vFont.y), aData.mFontAlign, aData.mColorText, 1);
+			// A zero rect: the row is drawn at the point, the group clips it.
+			DrawText(sLine, aData.mFont, vRow, cVector2f(0, 0), aData.mFontAlign, aData.mColorText, 1);
 			vRow.y += fRowHeight;
 		}
-		return vLines.size() * fRowHeight;
+		GroupEnd();
+		mPrev = cPrevData();
+		mPrev.mvPos = vPos;
+		mPrev.mvSize = avSize;
+		mPrev.mbUpdated = true;
+
+		if(vLines.empty() || fRowHeight == 0) return 0;
+		const float fRows = (float)vLines.size();
+		const float fOverflow = (fRows * vFont.y + fRows * afRowSpace - (avSize.y - avEdgeSpacing.y)) / fRowHeight;
+		return std::max(fOverflow, 0.0f);
 	}
 
 	void cImGui::DoFrame(const cImGuiFrameData& aData, const cVector3f& avPos, const cVector2f& avSize)
 	{
-		cVector2f vSize = ResolveSize(avSize, aData.mvDefaultSize, GetGfxSize(aData.mGfxBackground));
-		cVector3f vPos = ToAbsolute(avPos, vSize);
+		cVector3f vPos;
+		cVector2f vSize;
+		SetupWidgetRect(avPos, avSize, vPos, vSize, aData.mvDefaultSize, aData.mGfxBackground);
 		mPrev = cPrevData();
 		mPrev.mvPos = vPos;
 		mPrev.mvSize = vSize;
 		mPrev.mbUpdated = true;
 		if(aData.mbUseBackgroundGfx) DrawRawGfx(GetGfxElement(aData.mGfxBackground), aData.mGfxBackground, vPos, vSize, aData.mColorBase);
-		DrawFrame(aData.mFrameGfx, vPos - GetCurrentGroupPos(), vSize, aData.mColorBase);
+		DrawFrame(aData.mFrameGfx, vPos, vSize, aData.mColorBase);
 	}
 
 	void cImGui::DoWindowStart(const tWString& asCaption, const cImGuiWindowData& aData, const cVector3f& avPos, const cVector2f& avSize, bool abClip)
@@ -1273,9 +1237,10 @@ namespace hpl {
 		// the label frame and caption, then the content group below the
 		// header. mGfxBackground only feeds the size fallback; it is never
 		// drawn (the frame's own background fills the window).
-		cVector2f vSize = ResolveSize(avSize, aData.mvDefaultSize, GetGfxSize(aData.mGfxBackground));
-		cVector3f vPos = ToAbsolute(avPos, vSize);
-		DrawFrame(aData.mGfxWindowData, vPos - GetCurrentGroupPos(), vSize, aData.mColorBase);
+		cVector3f vPos;
+		cVector2f vSize;
+		SetupWidgetRect(avPos, avSize, vPos, vSize, aData.mvDefaultSize, aData.mGfxBackground);
+		DrawFrame(aData.mGfxWindowData, vPos, vSize, aData.mColorBase);
 
 		float fHeaderH = 0;
 		if(aData.mbUseHeader)
@@ -1291,7 +1256,7 @@ namespace hpl {
 				vHeaderSize.x = std::max(GetFontLength(aData.mFont, m, asCaption) + padR + padL, aData.mfLabelMinWidth);
 			else
 				vHeaderSize.x = vSize.x - 2 * lo.x;
-			DrawFrame(aData.mGfxLabelData, vHeaderPos - GetCurrentGroupPos(), vHeaderSize, aData.mColorBase);
+			DrawFrame(aData.mGfxLabelData, vHeaderPos, vHeaderSize, aData.mColorBase);
 
 			cVector3f vText(vHeaderPos.x + padL, vHeaderPos.y + padT, vHeaderPos.z);
 			const float fAvail = vHeaderSize.x - (padL + padR + 2 * lo.x);
@@ -1304,18 +1269,17 @@ namespace hpl {
 			}
 			if(asCaption.empty() == false)
 			{
-				// DrawFont adds the group position under mbUseUIPos.
-				cVector3f vTextPos = mMods.mbUseUIPos ? vText - GetCurrentGroupPos() : vText;
-				DrawFont(asCaption, aData.mFont, vTextPos, aData.mFontAlign, cVector2f(m, m), aData.mColorText);
+				DrawFont(asCaption, aData.mFont, vText, aData.mFontAlign, cVector2f(m, m), aData.mColorText);
 			}
 			fHeaderH = vHeaderSize.y;
 		}
 
-		cVector3f vInner(vPos.x + aData.mfPaddingLeft, vPos.y + aData.mfPaddingTop + fHeaderH, vPos.z);
+		// Retail passes the caller's position on, not the aligned rect.
+		cVector3f vInner(avPos.x + aData.mfPaddingLeft, avPos.y + aData.mfPaddingTop + fHeaderH, avPos.z);
 		cVector2f vInnerSize(vSize.x - aData.mfPaddingLeft - aData.mfPaddingRight,
 							 vSize.y - aData.mfPaddingTop - aData.mfPaddingBottom - fHeaderH);
 		mvWindowStack.push_back(std::make_pair(vPos, vSize));
-		GroupBegin(vInner - GetCurrentGroupPos(), vInnerSize, abClip);
+		GroupBegin(vInner, vInnerSize, abClip);
 	}
 
 	void cImGui::DoWindowEnd()
@@ -1326,8 +1290,9 @@ namespace hpl {
 
 	void cImGui::DoGauge(const cImGuiGaugeData& aData, float afFillAmount, const cVector3f& avPos, const cVector2f& avSize)
 	{
-		cVector2f vSize = ResolveSize(avSize, aData.mvDefaultSize, GetGfxSize(aData.mGfxBackground));
-		cVector3f vPos = ToAbsolute(avPos, vSize);
+		cVector3f vPos;
+		cVector2f vSize;
+		SetupWidgetRect(avPos, avSize, vPos, vSize, aData.mvDefaultSize, aData.mGfxBackground);
 		if(aData.mbUseBackgroundGfx) DrawRawGfx(GetGfxElement(aData.mGfxBackground), aData.mGfxBackground, vPos, vSize, aData.mColorBase);
 		float fFill = cMath::Clamp(afFillAmount, 0.0f, 1.0f);
 		cVector3f vFillPos(vPos.x + aData.mvPadding.x, vPos.y + aData.mvPadding.y, vPos.z + 0.01f);
@@ -1335,7 +1300,7 @@ namespace hpl {
 		if(aData.mOrientation == eImGuiGaugeOrientation_Hori) vFillSize.x *= fFill;
 		else { vFillPos.y += vFillSize.y * (1 - fFill); vFillSize.y *= fFill; }
 		DrawRawGfx(GetGfxElement(aData.mGfxFill), aData.mGfxFill, vFillPos, vFillSize, aData.mColorBase);
-		if(aData.mbUseFrame) DrawFrame(aData.mGfxFrame, vPos - GetCurrentGroupPos(), vSize, aData.mColorBase);
+		if(aData.mbUseFrame) DrawFrame(aData.mGfxFrame, vPos, vSize, aData.mColorBase);
 	}
 
 }

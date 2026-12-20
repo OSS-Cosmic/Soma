@@ -20,6 +20,35 @@ float Hit(const NewtonBody *, const float *, int, void *context, float fraction)
 }
 }
 
+UTEST(NewtonWorld, FloorRayHitsAcrossSharedTriangleEdge) {
+    const float a[] = {6.75f,0,-2.25f, 0,0,-2.25f, 0,0,6.75f};
+    const float b[] = {0,0,6.75f, 6.75f,0,6.75f, 6.75f,0,-2.25f};
+    const float identity[] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    for (int arch = 0; arch <= 1; ++arch) {
+        auto *world = NewtonCreate();
+        NewtonSetPlatformArchitecture(world, arch);
+        auto *tree = NewtonCreateTreeCollision(world, 0);
+        NewtonTreeCollisionBeginBuild(tree);
+        NewtonTreeCollisionAddFace(tree, 3, a, 3 * sizeof(float), 1);
+        NewtonTreeCollisionAddFace(tree, 3, b, 3 * sizeof(float), 1);
+        NewtonTreeCollisionEndBuild(tree, 0);
+        NewtonCreateBody(world, tree, identity);
+        NewtonReleaseCollision(world, tree);
+        NewtonUpdate(world, 1.0f / 60);
+        auto hits = [&](float x, float z) {
+            const float start[] = {x,1.94134f,z}, end[] = {x,1.94134f - 100,z};
+            bool hit = false;
+            NewtonWorldRayCast(world, start, end, Hit, &hit, nullptr);
+            return hit;
+        };
+        EXPECT_TRUE(hits(1.3023f, 5.01319f));
+        EXPECT_TRUE(hits(1.3023f, 5.0136f));
+        EXPECT_TRUE(hits(1.3023f, 5.014f));
+        EXPECT_FALSE(hits(-0.05f, 5.01319f));
+        NewtonDestroy(world);
+    }
+}
+
 UTEST(NewtonWorld, ResizeReindexesUnchangedStaticBounds) {
     auto *world = NewtonCreate();
     Box(world, 20);

@@ -77,6 +77,22 @@ project "LogicTimerTests"
     add_utest()
     add_test_postbuild()
 
+-- The cImGui positioning core is header only (gui/ImGuiLayout.h).
+project "ImGuiLayoutTests"
+    kind "ConsoleApp"
+    language "C++"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files { ROOT .. "/tests/gui/imgui_layout.cpp" }
+    includedirs {
+        ROOT .. "/HPL2/core/include",
+        ROOT .. "/HPL2/include",
+        ROOT .. "/premake/config/common",
+    }
+    mathlib_use()
+    add_utest()
+    add_test_postbuild()
+
 project "TemporalCameraTests"
     kind "ConsoleApp"
     language "C++"
@@ -229,6 +245,7 @@ project "ParticleCurveTests"
     targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
     files {
         ROOT .. "/tests/graphics/particlecurve/*.cpp",
+        ROOT .. "/HPL2/core/sources/math/Math.cpp",
         ROOT .. "/tests/graphics/waterreflection/reflection_link_stubs.cpp",
         ROOT .. "/HPL2/core/sources/math/MathTypes.cpp",
         ROOT .. "/HPL2/core/sources/math/Frustum.cpp",

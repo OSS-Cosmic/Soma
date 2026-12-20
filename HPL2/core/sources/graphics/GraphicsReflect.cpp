@@ -65,6 +65,9 @@ void cMaterial::Reflect(ReflectContext& context) {
 void cMesh::Reflect(ReflectContext& context) {
   auto binding = context.Class<cMesh>("cMesh");
   binding.Method<&cMesh::GetSubMeshIndex>("int GetSubMeshIndex(const tString &in asName)");
+  binding.Adapter<[](cMesh* m, unsigned int alIdx) {
+    return alIdx < (unsigned int)m->GetSubMeshNum() ? m->GetSubMesh(alIdx) : nullptr;
+  }>("cSubMesh@ GetSubMesh(uint alIdx)");
   binding.Method<&cMesh::GetSubMeshNum>("int GetSubMeshNum()");
   binding.Method<&cMesh::GetTriangleCount>("int GetTriangleCount()");
   binding.Method<&cMesh::SetSkeleton>("void SetSkeleton(cSkeleton@ apSkeleton)");
@@ -85,7 +88,9 @@ void cMesh::Reflect(ReflectContext& context) {
 }
 
 void cPostEffectComposite::Reflect(ReflectContext& context) {
-  context.Class<cPostEffectComposite>("cPostEffectComposite");
+  auto binding = context.Class<cPostEffectComposite>("cPostEffectComposite");
+  binding.Adapter<[](cPostEffectComposite* c, iPostEffect* p, int prio) { if (p) c->AddPostEffect(p, prio); }>(
+      "void AddPostEffect(iPostEffect@ apPostEffect, int alPrio)");
 }
 
 void cPostEffect_ChromaticAberration::Reflect(ReflectContext& context) {

@@ -33,18 +33,18 @@
 
 cLuxMessageHandler::cLuxMessageHandler() : iLuxUpdateable("LuxMusicHandler")
 {
-	cGui *pGui = gpBase->mpEngine->GetGui();
+	cGui *pGui = Interface<cEngine>::Get()->GetGui();
 
 	mpBlackGfx 	= pGui->CreateGfxFilledRect(cColor(0,1),eGuiMaterial_Alpha);
 
 	mpFont = NULL;
 
-	msQuestAddedSound = gpBase->mpMenuCfg->GetString("Messages", "QuestAddedSound","");
-	tString sQuestAddedImage = gpBase->mpMenuCfg->GetString("Messages", "QuestAddedIcon","");
+	msQuestAddedSound = Interface<cLuxBase>::Get()->mpMenuCfg->GetString("Messages", "QuestAddedSound","");
+	tString sQuestAddedImage = Interface<cLuxBase>::Get()->mpMenuCfg->GetString("Messages", "QuestAddedIcon","");
 	if(sQuestAddedImage != "")	mpQuestAddedIcon = pGui->CreateGfxImage(sQuestAddedImage, eGuiMaterial_Alpha);
 	else					mpQuestAddedIcon = NULL;
 
-	mvFontSize = gpBase->mpMenuCfg->GetVector2f("Messages", "GameMessageFontSize",0);
+	mvFontSize = Interface<cLuxBase>::Get()->mpMenuCfg->GetVector2f("Messages", "GameMessageFontSize",0);
 }
 
 //-----------------------------------------------------------------------
@@ -97,16 +97,16 @@ void cLuxMessageHandler::Reset()
 
 void cLuxMessageHandler::LoadUserConfig()
 {
-	mbShowSubtitles = gpBase->mpUserConfig->GetBool("Game", "ShowSubtitles", true);
-	mbShowEffectSubtitles = gpBase->mpUserConfig->GetBool("Game", "ShowEffectSubtitles", false);
+	mbShowSubtitles = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Game", "ShowSubtitles", true);
+	mbShowEffectSubtitles = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Game", "ShowEffectSubtitles", false);
 }
 
 //-----------------------------------------------------------------------
 
 void cLuxMessageHandler::SaveUserConfig()
 {
-	gpBase->mpUserConfig->SetBool("Game", "ShowSubtitles", mbShowSubtitles);
-	gpBase->mpUserConfig->SetBool("Game", "ShowEffectSubtitles", mbShowEffectSubtitles);
+	Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Game", "ShowSubtitles", mbShowSubtitles);
+	Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Game", "ShowEffectSubtitles", mbShowEffectSubtitles);
 }
 
 //-----------------------------------------------------------------------
@@ -139,7 +139,7 @@ void cLuxMessageHandler::StartPauseMessage(const tWString& asText, bool abYesNo,
 {
 	mvLines.clear();
 	
-    mpFont->GetWordWrapRows(500,mvFontSize.y+2,mvFontSize, gpBase->mpHelpFuncs->ParseString(asText),&mvLines);
+    mpFont->GetWordWrapRows(500,mvFontSize.y+2,mvFontSize, Interface<cLuxBase>::Get()->mpHelpFuncs->ParseString(asText),&mvLines);
 	mbMessageYesNo = abYesNo;
 	mpCallback = apCallback;
 
@@ -150,9 +150,9 @@ void cLuxMessageHandler::StartPauseMessage(const tWString& asText, bool abYesNo,
 
 void cLuxMessageHandler::SetMessage(const tWString& asText, float afTime)
 {
-	tWString sParsedText = gpBase->mpHelpFuncs->ParseString(asText);
+	tWString sParsedText = Interface<cLuxBase>::Get()->mpHelpFuncs->ParseString(asText);
 	mfMessageAlpha =0.0f;
-	mfMessageTime = afTime <=0 ? gpBase->mpHelpFuncs->GetStringDuration(sParsedText) : afTime;
+	mfMessageTime = afTime <=0 ? Interface<cLuxBase>::Get()->mpHelpFuncs->GetStringDuration(sParsedText) : afTime;
 	
 	mvMessageRows.clear();
 
@@ -186,7 +186,7 @@ void cLuxMessageHandler::Update(float afTimeStep)
 		{
 			mfQuestMessageAlpha += afTimeStep;
 			if(mfQuestMessageAlpha >= 0.1)
-				gpBase->mpHelpFuncs->PlayGuiSoundData(msQuestAddedSound, eSoundEntryType_Gui); //Have it here so that is not played directly!
+				Interface<cLuxBase>::Get()->mpHelpFuncs->PlayGuiSoundData(msQuestAddedSound, eSoundEntryType_Gui); //Have it here so that is not played directly!
 		}
 		else if(mfQuestMessageAlpha < 1)
 		{
@@ -266,7 +266,7 @@ void cLuxMessageHandler::SetPauseMessageActive(bool abX)
 
 	mbPauseMessageActive = abX;
 
-	gpBase->mpMapHandler->SetUpdateActive(mbPauseMessageActive? false : true);
+	Interface<cLuxBase>::Get()->mpMapHandler->SetUpdateActive(mbPauseMessageActive? false : true);
 }
 
 //-----------------------------------------------------------------------
@@ -281,14 +281,14 @@ void cLuxMessageHandler::DrawQuestAdded()
 {
 	if(mfQuestMessageAlpha <= 0 || mpQuestAddedIcon==NULL) return;
 
-	cVector2f vPos2D = gpBase->mvHudVirtualCenterSize - mpQuestAddedIcon->GetActiveSize() - cVector2f(20,20);
+	cVector2f vPos2D = Interface<cLuxBase>::Get()->mvHudVirtualCenterSize - mpQuestAddedIcon->GetActiveSize() - cVector2f(20,20);
 	cVector3f vPos(vPos2D.x, vPos2D.y, 10);
-	vPos -= gpBase->mvHudVirtualStartPos;//minus since coordinates are negative!
+	vPos -= Interface<cLuxBase>::Get()->mvHudVirtualStartPos;//minus since coordinates are negative!
 
-	gpBase->mpGameHudSet->DrawGfx(mpQuestAddedIcon, vPos, -1, cColor(1, mfQuestMessageAlpha));
+	Interface<cLuxBase>::Get()->mpGameHudSet->DrawGfx(mpQuestAddedIcon, vPos, -1, cColor(1, mfQuestMessageAlpha));
 	
 	for(int i=0; i<2; ++i)
-		gpBase->mpGameHudSet->DrawGfx(mpQuestAddedIcon, vPos+cVector3f(0,0,1), -1, cColor(mfQuestMessageAlpha*mQuestOscill.val, 1), eGuiMaterial_Additive);
+		Interface<cLuxBase>::Get()->mpGameHudSet->DrawGfx(mpQuestAddedIcon, vPos+cVector3f(0,0,1), -1, cColor(mfQuestMessageAlpha*mQuestOscill.val, 1), eGuiMaterial_Additive);
 }
 
 //-----------------------------------------------------------------------
@@ -306,7 +306,7 @@ void cLuxMessageHandler::DrawMessage()
 	cVector3f vTextPos = cVector3f(400, 345, 4);
 	for(size_t i=0; i<mvMessageRows.size(); ++i)
 	{
-		gpBase->mpGameHudSet->DrawFont(mvMessageRows[i], mpFont,vTextPos,mvFontSize, cColor(1, fAlpha),eFontAlign_Center);
+		Interface<cLuxBase>::Get()->mpGameHudSet->DrawFont(mvMessageRows[i], mpFont,vTextPos,mvFontSize, cColor(1, fAlpha),eFontAlign_Center);
 		vTextPos.y += mvFontSize.y+2;
 	}
 	
@@ -320,14 +320,14 @@ void cLuxMessageHandler::DrawPauseMessage()
 
 	////////////////////////
 	// Black background
-	gpBase->mpGameHudSet->DrawGfx(mpBlackGfx,cVector3f(0,0,3),cVector2f(800,600),cColor(1, mfPauseMessageAlpha*0.5f));
+	Interface<cLuxBase>::Get()->mpGameHudSet->DrawGfx(mpBlackGfx,cVector3f(0,0,3),cVector2f(800,600),cColor(1, mfPauseMessageAlpha*0.5f));
 
 	////////////////////////
 	// Text
 	cVector3f vTextPos = cVector3f(150, 200, 4);
 	for(size_t i=0; i< mvLines.size(); ++i)
 	{
-		gpBase->mpGameHudSet->DrawFont(mvLines[i], mpFont,vTextPos,mvFontSize, cColor(1, mfPauseMessageAlpha));
+		Interface<cLuxBase>::Get()->mpGameHudSet->DrawFont(mvLines[i], mpFont,vTextPos,mvFontSize, cColor(1, mfPauseMessageAlpha));
 
 		vTextPos.y += mvFontSize.y+2;
 	}
@@ -339,18 +339,18 @@ void cLuxMessageHandler::DrawPauseMessage()
 		vTextPos.y += 10.0f;
 		vTextPos.x = 170;
 
-		gpBase->mpGameHudSet->DrawFont(mpFont,vTextPos,mvFontSize, cColor(1, mfPauseMessageAlpha),_W("Yes"));
+		Interface<cLuxBase>::Get()->mpGameHudSet->DrawFont(mpFont,vTextPos,mvFontSize, cColor(1, mfPauseMessageAlpha),_W("Yes"));
 
 		vTextPos.x += 80;
-		gpBase->mpGameHudSet->DrawFont(mpFont,vTextPos,mvFontSize-cVector2f(1), cColor(1, mfPauseMessageAlpha),_W("(%ls)"), gpBase->mpInputHandler->GetInputName("Interact").c_str());
+		Interface<cLuxBase>::Get()->mpGameHudSet->DrawFont(mpFont,vTextPos,mvFontSize-cVector2f(1), cColor(1, mfPauseMessageAlpha),_W("(%ls)"), Interface<cLuxBase>::Get()->mpInputHandler->GetInputName("Interact").c_str());
 
 
 		vTextPos.x = 170;
 		vTextPos.y += mvFontSize.y+4;
-		gpBase->mpGameHudSet->DrawFont(mpFont,vTextPos,mvFontSize, cColor(1, mfPauseMessageAlpha),_W("No"));
+		Interface<cLuxBase>::Get()->mpGameHudSet->DrawFont(mpFont,vTextPos,mvFontSize, cColor(1, mfPauseMessageAlpha),_W("No"));
 
 		vTextPos.x += 80;
-		gpBase->mpGameHudSet->DrawFont(mpFont,vTextPos,mvFontSize-cVector2f(1), cColor(1, mfPauseMessageAlpha),_W("(%ls)"), gpBase->mpInputHandler->GetInputName("Attack").c_str());
+		Interface<cLuxBase>::Get()->mpGameHudSet->DrawFont(mpFont,vTextPos,mvFontSize-cVector2f(1), cColor(1, mfPauseMessageAlpha),_W("(%ls)"), Interface<cLuxBase>::Get()->mpInputHandler->GetInputName("Attack").c_str());
 
 	}
 }

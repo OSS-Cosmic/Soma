@@ -14,6 +14,7 @@ import bindless;         // gMaterials, gMaterialSampler, gDissolveMap, sampleBi
 __exported import NormalMap; // decodeNormalMap (RGB vs two-channel BC5 normal maps)
 __exported import MaterialDetail; // SOMA detail layer weights / blend math
 __exported import MaterialProjected; // SOMA projectedUV triplanar sampling
+__exported import MaterialTerrain; // SOMA terrain per-pixel layer blend
 
 // Typed material reads. gMaterials[materialID] is a fixed-size MaterialDataBlob;
 // reinterpret<T> turns it into the concrete struct (the host memcpys the struct

@@ -98,11 +98,6 @@ enum eShadowVolumeType {
 
 //------------------------------------------
 
-typedef std::map<iRenderable *, int> tShadowCasterCacheMap;
-typedef tShadowCasterCacheMap::iterator tShadowCasterCacheMapIt;
-
-//------------------------------------------
-
 // eLightGoboType (HPL3 map "GoboType") lives in scene/LightParameters.h so
 // the map loader and the editor share one parser (ParseLightGoboType).
 
@@ -175,14 +170,6 @@ public:
   std::vector<cLightBillboardConnection> *GetBillboardVec() {
     return &mvBillboards;
   }
-
-  //////////////////////////
-  // Shadow caster cache
-  void AddShadowCaster(iRenderable *apObject);
-  bool ShadowCasterIsValid(iRenderable *apObject);
-  bool ShadowCastersAreUnchanged(const tRenderableVec &avObjects);
-  void SetShadowCasterCacheFromVec(const tRenderableVec &avObjects);
-  void ClearShadowCasterCache();
 
   //////////////////////////
   // Fading
@@ -419,8 +406,6 @@ protected:
   float mfBounceHoldTimer = 0.0f;
   bool mbBounceValid = false;
   tObjectVariabilityFlag mlShadowCastersAffected;
-
-  tShadowCasterCacheMap m_mapShadowCasterCache;
 
   ///////////////////////////
   // Fading.

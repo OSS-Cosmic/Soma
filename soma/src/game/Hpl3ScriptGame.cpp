@@ -37,6 +37,7 @@
 
 #include "impl/SqScript.h"
 #include "graphics/GraphicsTypes.h"
+#include "graphics/TemporalUpscaler.h"
 #include "graphics/Window.h"
 #include "resources/Resources.h"
 #include "system/Platform.h"
@@ -75,7 +76,7 @@ namespace hpl3script {
 
 namespace {
 
-cLuxMap *CurrentMap() { return gpBase && gpBase->mpMapHandler ? gpBase->mpMapHandler->GetCurrentMap() : nullptr; }
+cLuxMap *CurrentMap() { return Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpMapHandler ? Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() : nullptr; }
 iLuxEntity *EntityByName(const std::string &s) { return CurrentMap() ? Hpl3ScriptAccess::GetEntity(s) : nullptr; }
 
 // HPL3 eLuxEntityType: Prop, Area, LiquidArea, ReverbArea, Critter, Agent, Player, LastEnum.
@@ -103,29 +104,29 @@ int ToHpl3Type(eLuxEntityType aType) {
 
 void AddDebugMessage(const std::string &s, bool abCheck) {
   Log("[script] %s\n", s.c_str());
-  if (gpBase && gpBase->mpDebugHandler) gpBase->mpDebugHandler->AddMessage(cString::To16Char(s), abCheck);
+  if (Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpDebugHandler) Interface<cLuxBase>::Get()->mpDebugHandler->AddMessage(cString::To16Char(s), abCheck);
 }
 void AddDebugMessage1(const std::string &s) { AddDebugMessage(s, false); }
 void AddTodoMessage(const std::string &s, bool abCheck) { AddDebugMessage("TODO: " + s, abCheck); }
 void AddTodoMessage1(const std::string &s) { AddTodoMessage(s, false); }
-bool ScriptDebugOn() { return gpBase && gpBase->mpDebugHandler && gpBase->mpDebugHandler->GetScriptDebugOn(); }
+bool ScriptDebugOn() { return Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpDebugHandler && Interface<cLuxBase>::Get()->mpDebugHandler->GetScriptDebugOn(); }
 cLuxMap *GetCurrentMap() {
   // On a direct start, Setup queries the world before SetCurrentMap runs.
   if (auto *map = CurrentMap()) return map;
-  return gpBase ? gpBase->mpCurrentMapLoading : nullptr;
+  return Interface<cLuxBase>::Get() ? Interface<cLuxBase>::Get()->mpCurrentMapLoading : nullptr;
 }
 // No background map streaming: Map_ChangeMap loads synchronously, so a "preload"
 // is always complete. Returning false stalls retail scripts that poll it (the
 // subway end waits 15s for 00_03_laboratory).
 bool IsReadyToChangeMap() { return true; }
 void SetMapPreloadPriority(int) {}
-cLuxPlayer *GetPlayer() { return gpBase ? gpBase->mpPlayer : nullptr; }
+cLuxPlayer *GetPlayer() { return Interface<cLuxBase>::Get() ? Interface<cLuxBase>::Get()->mpPlayer : nullptr; }
 // Retail cGlobalScriptFuncs::GetMainMenuFile returns <MainMenu File> from
 // main_init.cfg; StartMap is a scripted map change to it (MenuHandler's
 // "exit to main menu").
 const std::string &GetMainMenuFile() {
   static const std::string sEmpty;
-  return gpBase ? gpBase->GetMainMenuFile() : sEmpty;
+  return Interface<cLuxBase>::Get() ? Interface<cLuxBase>::Get()->GetMainMenuFile() : sEmpty;
 }
 // Script user modules (config/Modules.cfg). SetReturnObject AddRefs the handle.
 asIScriptObject *GetUserModuleFromID(int alId) {
@@ -137,42 +138,53 @@ asIScriptObject *GetUserModuleFromName(const std::string &asName) {
   return pModule ? pModule->GetScriptInstance() : nullptr;
 }
 void StartMap(const std::string &asFile) {
-  if (gpBase && gpBase->mpMapHandler && asFile.empty() == false)
-    gpBase->mpMapHandler->ChangeMap(asFile, "", "", "");
+  if (Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpMapHandler && asFile.empty() == false)
+    Interface<cLuxBase>::Get()->mpMapHandler->ChangeMap(asFile, "", "", "");
 }
 bool IsChangingMap() {
-  return gpBase && (gpBase->IsStartNewGamePending() || (gpBase->mpMapHandler && gpBase->mpMapHandler->IsChangingMap()));
+  return Interface<cLuxBase>::Get() && (Interface<cLuxBase>::Get()->IsStartNewGamePending() || (Interface<cLuxBase>::Get()->mpMapHandler && Interface<cLuxBase>::Get()->mpMapHandler->IsChangingMap()));
 }
 void StartNewGame() {
-  if (gpBase) gpBase->RequestStartNewGame();
+  if (Interface<cLuxBase>::Get()) Interface<cLuxBase>::Get()->RequestStartNewGame();
 }
+bool explorationMode = false;
+bool GetExplorationMode() { return explorationMode; }
+void SetExplorationMode(bool enabled) { explorationMode = enabled; }
 // Retail cGlobalScriptFuncs::GetSupportExplorationMode reads game.cfg.
 bool GetSupportExplorationMode() {
-  return gpBase && gpBase->mpGameCfg && gpBase->mpGameCfg->GetBool("General", "SupportExplorationMode", false);
+  return Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpGameCfg && Interface<cLuxBase>::Get()->mpGameCfg->GetBool("General", "SupportExplorationMode", false);
 }
 
-// Retail cGlobalScriptFuncs config getters return the gpBase config files.
+// Retail cGlobalScriptFuncs config getters return the Interface<cLuxBase>::Get() config files.
 // Before a profile is chosen (menu start) there is no user config yet, but
 // player and module scripts read it in Init: hand out the default settings,
 // read only and never saved.
 cConfigFile *GetUserConfig() {
-  if (gpBase == nullptr) return nullptr;
-  if (gpBase->mpUserConfig) return gpBase->mpUserConfig;
+  if (Interface<cLuxBase>::Get() == nullptr) return nullptr;
+  if (Interface<cLuxBase>::Get()->mpUserConfig) return Interface<cLuxBase>::Get()->mpUserConfig;
   static cConfigFile *pDefault = nullptr;
-  if (pDefault == nullptr) pDefault = gpBase->LoadConfigFile(gpBase->msDefaultUserConfigPath, _W(""), true);
+  if (pDefault == nullptr) pDefault = Interface<cLuxBase>::Get()->LoadConfigFile(Interface<cLuxBase>::Get()->msDefaultUserConfigPath, _W(""), true);
   return pDefault;
 }
-cConfigFile *GetKeyConfig() { return gpBase ? gpBase->mpUserKeyConfig : nullptr; }
-cConfigFile *GetGameConfig() { return gpBase ? gpBase->mpGameCfg : nullptr; }
+cConfigFile *GetKeyConfig() { return Interface<cLuxBase>::Get() ? Interface<cLuxBase>::Get()->mpUserKeyConfig : nullptr; }
+cConfigFile *GetGameConfig() { return Interface<cLuxBase>::Get() ? Interface<cLuxBase>::Get()->mpGameCfg : nullptr; }
 // Retail cGlobalScriptFuncs::ApplyUserConfig: push the user config to the
 // engine, then let every module (player FOV, input, script modules) reload
 // it. Returns true when a restart is needed. Saving is the script's job
 // (MenuHandler::ApplySettings saves when cLux_GetSaveConfigAtExit()).
 bool ApplyUserConfig() {
-  if (gpBase == nullptr || gpBase->mpUserConfig == nullptr || gpBase->mpConfigHandler == nullptr) return false;
-  const bool bRestart = gpBase->mpConfigHandler->ApplyUserConfig();
-  gpBase->RunModuleMessage(eLuxUpdateableMessage_LoadUserConfig);
+  if (Interface<cLuxBase>::Get() == nullptr || Interface<cLuxBase>::Get()->mpUserConfig == nullptr || Interface<cLuxBase>::Get()->mpConfigHandler == nullptr) return false;
+  const bool bRestart = Interface<cLuxBase>::Get()->mpConfigHandler->ApplyUserConfig();
+  Interface<cLuxBase>::Get()->RunModuleMessage(eLuxUpdateableMessage_LoadUserConfig);
   return bRestart;
+}
+// Redux addition: lets the options menu list only the temporal upscalers this
+// build and device can run. asProvider is a Graphics/SuperSamplingProvider
+// value ("off", "fsr", "xess"); "off" is always available.
+bool IsSuperSamplingProviderAvailable(const std::string &asProvider) {
+  const hpl::TemporalUpscalerProvider provider = cLuxConfigHandler::SuperSamplingProviderFromString(asProvider);
+  if (provider == hpl::TemporalUpscalerProvider::Off) return true;
+  return hpl::TemporalUpscalerAvailable(provider);
 }
 // Retail returns a cLuxBase flag that is set unless saving is disabled; the
 // port always saves.
@@ -185,12 +197,12 @@ bool HasConfigLoadError(std::string &asError) {
 
 // Pause: the map logic stops while the in-game menu is up.
 void SetGamePaused(bool abX) {
-  if (gpBase) gpBase->mbGamePaused = abX;
+  if (Interface<cLuxBase>::Get()) Interface<cLuxBase>::Get()->mbGamePaused = abX;
 }
-bool GetGamePaused() { return gpBase && gpBase->mbGamePaused; }
+bool GetGamePaused() { return Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mbGamePaused; }
 
 // Music: HPL3 adds frequency and its fade time; the port's handler has neither.
-cLuxMusicHandler *GetMusicHandler() { return gpBase ? gpBase->mpMusicHandler : nullptr; }
+cLuxMusicHandler *GetMusicHandler() { return Interface<cLuxBase>::Get() ? Interface<cLuxBase>::Get()->mpMusicHandler : nullptr; }
 void MusicPlay(cLuxMusicHandler *h, const std::string &asFile, bool abLoop, float afVolume, float, float afVolumeFadeTime,
                float, int alPrio, bool abResume, bool abSpecialEffect) {
   if (h) h->Play(asFile, abLoop, afVolume, afVolumeFadeTime, alPrio, abResume, abSpecialEffect);
@@ -206,21 +218,21 @@ hpl::eSoundEntryType ToHplSoundEntryType(int alType) {
   return (alType & 0xc) ? hpl::eSoundEntryType_Gui : hpl::eSoundEntryType_World;
 }
 bool PlayGuiSoundData(const std::string &asName, int alType, float afVolMul, bool abSkipPreviousRandom) {
-  if (!gpBase || !gpBase->mpHelpFuncs) return false;
-  return gpBase->mpHelpFuncs->PlayGuiSoundData(asName, ToHplSoundEntryType(alType), afVolMul, eSoundEntityType_Main,
+  if (!Interface<cLuxBase>::Get() || !Interface<cLuxBase>::Get()->mpHelpFuncs) return false;
+  return Interface<cLuxBase>::Get()->mpHelpFuncs->PlayGuiSoundData(asName, ToHplSoundEntryType(alType), afVolMul, eSoundEntityType_Main,
                                                abSkipPreviousRandom);
 }
 // cLux_ChangeMap: the transfer area (SOMA seamless transfers) is not supported;
 // the change goes through the regular fade-out / load path.
 void ChangeMap(const std::string &asMap, const std::string &asStartPos, const std::string &,
                const std::string &asStartSound, const std::string &asEndSound) {
-  if (gpBase && gpBase->mpMapHandler && asMap.empty() == false)
-    gpBase->mpMapHandler->ChangeMap(asMap, asStartPos, asStartSound, asEndSound);
+  if (Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpMapHandler && asMap.empty() == false)
+    Interface<cLuxBase>::Get()->mpMapHandler->ChangeMap(asMap, asStartPos, asStartSound, asEndSound);
 }
 
 // cLuxEffectHandler: the full-screen fade. Effects SOMA implements in script
 // (GetEffect) stay stubs.
-cLuxEffectHandler *GetEffectHandler() { return gpBase ? gpBase->mpEffectHandler : nullptr; }
+cLuxEffectHandler *GetEffectHandler() { return Interface<cLuxBase>::Get() ? Interface<cLuxBase>::Get()->mpEffectHandler : nullptr; }
 cLuxEffect_Fade *Fade(cLuxEffectHandler *h) { return h ? h->GetFade() : nullptr; }
 // TEMP_BLACK_TRACE: who fades the screen (the "screen goes black" hunt).
 void EffectFadeIn(cLuxEffectHandler *h, float afTime) {
@@ -385,7 +397,7 @@ iLuxEntity *FilterClass(iLuxEntity *e, const std::string &cls) {
 // also spell it "player".
 bool IsPlayerName(const std::string &n) { return cString::ToLowerCase(n) == "player"; }
 bool PlayerTypeOk(int type) { return type == 6 || type == 7; }
-iLuxEntity *PlayerProxy() { return gpBase && gpBase->mpPlayer ? gpBase->mpPlayer->GetEntityProxy() : nullptr; }
+iLuxEntity *PlayerProxy() { return Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpPlayer ? Interface<cLuxBase>::Get()->mpPlayer->GetEntityProxy() : nullptr; }
 
 // Scripted agents have prop storage but expose the HPL3 agent type.
 cLuxProp_Script *ScriptAgent(iLuxEntity *entity) {
@@ -590,15 +602,15 @@ void MoveStateSetAutoUpdateSpeedSettings(cLuxScriptMoveStateData *d, bool b) {
 // cInput_* by SOMA eAction id, mapped onto the Amnesia actions.
 bool InputIsTriggered(int id) {
   int l = hpl3input::ScriptActionToLuxAction(id);
-  return l >= 0 && gpBase && gpBase->mpEngine->GetInput()->IsTriggerd(l);
+  return l >= 0 && Interface<cLuxBase>::Get() && Interface<cEngine>::Get()->GetInput()->IsTriggerd(l);
 }
 bool InputWasTriggered(int id) {
   int l = hpl3input::ScriptActionToLuxAction(id);
-  return l >= 0 && gpBase && gpBase->mpEngine->GetInput()->WasTriggerd(l);
+  return l >= 0 && Interface<cLuxBase>::Get() && Interface<cEngine>::Get()->GetInput()->WasTriggerd(l);
 }
 bool InputBecameTriggered(int id) {
   int l = hpl3input::ScriptActionToLuxAction(id);
-  return l >= 0 && gpBase && gpBase->mpEngine->GetInput()->BecameTriggerd(l);
+  return l >= 0 && Interface<cLuxBase>::Get() && Interface<cEngine>::Get()->GetInput()->BecameTriggerd(l);
 }
 
 // ------------------------------------------------------------------ save handler
@@ -610,24 +622,24 @@ void SaveHandlerGetSaveFiles(asIScriptGeneric *g) { g->SetReturnByte(1); }
 
 // ------------------------------------------------------------------ hud / language
 
-const cVector2f &HudVirtualSize() { return gpBase->mvHudVirtualSize; }
-const cVector2f &HudVirtualCenterSize() { return gpBase->mvHudVirtualCenterSize; }
-const cVector2f &HudVirtualOffset() { return gpBase->mvHudVirtualOffset; }
-const cVector3f &HudVirtualStartPos() { return gpBase->mvHudVirtualStartPos; }
+const cVector2f &HudVirtualSize() { return Interface<cLuxBase>::Get()->mvHudVirtualSize; }
+const cVector2f &HudVirtualCenterSize() { return Interface<cLuxBase>::Get()->mvHudVirtualCenterSize; }
+const cVector2f &HudVirtualOffset() { return Interface<cLuxBase>::Get()->mvHudVirtualOffset; }
+const cVector3f &HudVirtualStartPos() { return Interface<cLuxBase>::Get()->mvHudVirtualStartPos; }
 // The visible screen in hud coordinates: the whole virtual size, starting at
 // the (negative) letterbox offset.
-const cVector2f &HudVirtualCenterScreenSize() { return gpBase->mvHudVirtualSize; }
-const cVector3f &HudVirtualCenterScreenStartPos() { return gpBase->mvHudVirtualStartPos; }
+const cVector2f &HudVirtualCenterScreenSize() { return Interface<cLuxBase>::Get()->mvHudVirtualSize; }
+const cVector3f &HudVirtualCenterScreenStartPos() { return Interface<cLuxBase>::Get()->mvHudVirtualStartPos; }
 
 const tWString &ResourcesTranslate(const tString &asCat, const tString &asName) {
-  return gpBase->mpEngine->GetResources()->Translate(asCat, asName);
+  return Interface<cEngine>::Get()->GetResources()->Translate(asCat, asName);
 }
 const tString &GetCurrentLanguage() {
   static thread_local tString sLang;
-  sLang = gpBase->GetCurrentLanguage();
+  sLang = Interface<cLuxBase>::Get()->GetCurrentLanguage();
   return sLang;
 }
-tString GetDefaultGameLanguage() { return gpBase->msDefaultGameLanguage; }
+tString GetDefaultGameLanguage() { return Interface<cLuxBase>::Get()->msDefaultGameLanguage; }
 
 // void cSystem_GetAvailableVideoModes(array<cVector2l>&, array<int>&, array<int>&, int, int, bool)
 void SystemGetAvailableVideoModes(asIScriptGeneric *g) {
@@ -667,9 +679,9 @@ void SystemGetAvailableVideoModes(asIScriptGeneric *g) {
 // ------------------------------------------------------------------ includes
 
 tString GameIncludeResolver(const tString &asInclude, const tString &) {
-  if (!gpBase || !gpBase->mpEngine) return "";
+  if (!Interface<cLuxBase>::Get() || !Interface<cEngine>::Get()) return "";
   // HPL3 finds includes by file name anywhere in the resource directories.
-  tWString sPath = gpBase->mpEngine->GetResources()->GetFileSearcher()->GetFilePath(cString::GetFileName(asInclude));
+  tWString sPath = Interface<cEngine>::Get()->GetResources()->GetFileSearcher()->GetFilePath(cString::GetFileName(asInclude));
   return cString::To8Char(sPath);
 }
 
@@ -796,10 +808,13 @@ void RegisterGameFunctions(asIScriptEngine *engine) {
   RegFunc("void cLux_StartMap(const tString&in asFile)", &Gen<&StartMap>);
   RegFunc("void cLux_StartNewGame()", &Gen<&StartNewGame>);
   RegFunc("bool cLux_GetSupportExplorationMode()", &Gen<&GetSupportExplorationMode>);
+  RegFunc("bool cLux_GetExplorationModeActive()", &Gen<&GetExplorationMode>);
+  RegFunc("void cLux_SetExplorationModeActive(bool abX)", &Gen<&SetExplorationMode>);
   RegFunc("cConfigFile@ cLux_GetUserConfig()", &Gen<&GetUserConfig>);
   RegFunc("cConfigFile@ cLux_GetKeyConfig()", &Gen<&GetKeyConfig>);
   RegFunc("cConfigFile@ cLux_GetGameConfig()", &Gen<&GetGameConfig>);
   RegFunc("bool cLux_ApplyUserConfig()", &Gen<&ApplyUserConfig>);
+  RegFunc("bool cLux_IsSuperSamplingProviderAvailable(const tString &in asProvider)", &Gen<&IsSuperSamplingProviderAvailable>);
   RegFunc("bool cLux_GetSaveConfigAtExit()", &Gen<&GetSaveConfigAtExit>);
   RegFunc("bool cLux_HasConfigLoadError(tString&out asError)", &Gen<&HasConfigLoadError>);
   RegFunc("void cLux_SetGamePaused(bool abX)", &Gen<&SetGamePaused>);
@@ -890,14 +905,11 @@ void RegisterGameFunctions(asIScriptEngine *engine) {
     RegMethod(type, "cLuxMap@ GetMap()", &GenObj<&EntityGetMap>);
   }
   RegisterGameplayPhysicsFunctions(engine);
-  RegisterComponentFunctions(engine);
   RegisterTimers();
   RegisterForceFieldFunctions(engine);
-  RegisterEntityFunctions(engine);
   RegisterPostEffectFunctions(engine);
   RegisterSoundFunctions(engine);
   RegisterWorldFxFunctions(engine);
-  RegisterVoiceFunctions(engine);
   RegisterMapCallFunctions(engine);
 }
 

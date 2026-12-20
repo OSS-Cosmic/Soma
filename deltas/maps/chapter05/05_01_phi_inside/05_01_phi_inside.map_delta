@@ -1,5 +1,6 @@
 <MapDelta Version="1" Target="maps/chapter05/05_01_phi_inside/05_01_phi_inside.hpm">
     <Remove Category="Entities" ID="268436224" Name="LowerFloor_pwoer_room_3" />
+    <Remove Category="Entities" ID="335545144" Name="LampUpperFloorEmer_29" />
     <Remove Category="Entities" ID="335545174" Name="pointlight_tunnels_16" />
     <Remove Category="Entities" ID="335545181" Name="PointLight_86" />
     <Remove Category="Entities" ID="335545182" Name="PointLight_87" />
@@ -63,6 +64,9 @@
     <Modify Category="Entities" ID="335545240" Name="SH_lower_floor_power_pack">
         <SetAttr Size="1 1 1" />
     </Modify>
+    <Modify Category="Entities" ID="335545551" Name="LampUpperFloorEmer_103">
+        <SetAttr ConnectLight="" />
+    </Modify>
     <Modify Category="Entities" ID="335545569" Name="Billboard_3">
         <SetAttr ConnectLight="" />
     </Modify>
@@ -107,6 +111,36 @@
     </Modify>
     <Modify Category="Entities" ID="335545623" Name="Billboard_49">
         <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="335549282" Name="lamp_lower_special_lowpower_1">
+        <SetVar Name="EffectColorMul" Value="1.5 0 0 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335549286" Name="lamp_lower_special_lowpower_2">
+        <SetVar Name="EffectColorMul" Value="1.5 0 0 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335549288" Name="lamp_lower_special_lowpower_3">
+        <SetVar Name="EffectColorMul" Value="1.5 0 0 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335549290" Name="lamp_lower_special_lowpower_4">
+        <SetVar Name="EffectColorMul" Value="1.5 0 0 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335549292" Name="lamp_lower_special_lowpower_5">
+        <SetVar Name="EffectColorMul" Value="1.5 0 0 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335549293" Name="lamp_lower_special_lowpower_6">
+        <SetVar Name="EffectColorMul" Value="1.5 0 0 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335549296" Name="lamp_lower_special_lowpower_7">
+        <SetVar Name="EffectColorMul" Value="1.5 0 0 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335549298" Name="lamp_lower_special_lowpower_8">
+        <SetVar Name="EffectColorMul" Value="1.5 0 0 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335549300" Name="lamp_lower_special_lowpower_9">
+        <SetVar Name="EffectColorMul" Value="1.5 0 0 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335549302" Name="lamp_lower_special_lowpower_10">
+        <SetVar Name="EffectColorMul" Value="1.5 0 0 1" />
     </Modify>
     <Add Category="Entities">
         <CylinderLight Name="PointLight_4" WorldPos="-42.5548 6.0829 12.75" Rotation="-1.5708 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7.5" Re_SourceRadius="0.02" FalloffMap="" Gobo="entities/station/lamp/wall_medium/wall_medium_half_gobo.dds" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.742 0.982 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="1.2" FalloffPow="5" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="0.64" CapEnds="true" />

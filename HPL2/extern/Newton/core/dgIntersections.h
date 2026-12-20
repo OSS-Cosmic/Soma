@@ -70,7 +70,6 @@ class dgFastRayTest
 	dgInt32 m_isParallel[4];
 
 	dgFloat32 m_dirError;
-	dgFloat32 m_magRayTest;
 }DG_GCC_VECTOR_ALIGMENT;
 
 

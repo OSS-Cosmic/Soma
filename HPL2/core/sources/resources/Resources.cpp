@@ -387,6 +387,12 @@ namespace hpl {
 		return pText ? *pText : asFallback;
 	}
 
+	void cResources::AddTranslationFallback(const tString& asCat, const tString& asName, const tWString& asText)
+	{
+		if(mpLanguageFile == NULL) mpLanguageFile = hplNew( cLanguageFile, (this) );
+		mpLanguageFile->AddEntryIfMissing(asCat, asName, asText);
+	}
+
 	bool cResources::HasTranslation(const tString& asCat, const tString& asName)
 	{
 		return mpLanguageFile && mpLanguageFile->FindTranslation(asCat, asName) != NULL;

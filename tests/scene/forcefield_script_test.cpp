@@ -2,11 +2,11 @@
 #include "Hpl3ScriptApi.h"
 #include "LuxBase.h"
 #include "scene/World.h"
+#include "impl/ReflectContext.h"
 #include "impl/ScriptTString.h"
 #include <cassert>
 #include <cstdio>
 
-cLuxBase* gpBase=nullptr;
 using namespace hpl;
 using namespace hpl::script;
 static cWorld* world=nullptr;
@@ -24,6 +24,15 @@ static void Register(asIScriptEngine* engine) {
  for(const char* name:{"eEntityType","eRenderableType","eIDSpace"}) {
   RegEnum(name); RegEnumValue(name,"zero",0);
  }
+ // Types referenced by the reflected cForceField/cWorld declarations.
+ for(const char* name:{"cBoundingVolume","cMaterial","cFrustum","cLightSpot","cLightPoint","iLight"})
+  RegType(name,0,asOBJ_REF|asOBJ_NOCOUNT);
+ {
+  ReflectContext context(ReflectContext::Pass::Bind);
+  cForceField::Reflect(context);
+  cForceFieldIterator::Reflect(context);
+  cWorld::Reflect(context);
+ }
  hpl3script::RegisterForceFieldFunctions(engine);
  // Production registers implementations before its generated fallback table.
  RegMethod("cForceField","tID GetID()",&GenObj<&StubID>);
@@ -37,7 +46,7 @@ static void Message(const asSMessageInfo* message,void*) {
 }
 int main() {
  cWorld owner("script-test",nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr);
- world=&owner; field=owner.CreateForceField("probe",false,false); expectedID=field->GetID();
+ world=&owner; field=owner.CreateForceField("probe",false,false); expectedID=field->mID;
  assert(expectedID>UINT32_MAX); // Catch truncation of the native 64-bit ID.
  auto engine=asCreateScriptEngine(ANGELSCRIPT_VERSION);
  engine->SetEngineProperty(asEP_HPL_LEGACY_COMPAT,true);

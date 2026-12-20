@@ -37,8 +37,8 @@ cLuxCredits::cLuxCredits() : iLuxUpdateable("LuxCredits")
 {
 	///////////////////////////////
 	//Get Engine
-	mpGraphics = gpBase->mpEngine->GetGraphics();
-	mpGui = gpBase->mpEngine->GetGui();
+	mpGraphics = Interface<cEngine>::Get()->GetGraphics();
+	mpGui = Interface<cEngine>::Get()->GetGui();
 	mpGuiSet = mpGui->CreateSet("Credits", NULL);
 
 	///////////////////////
@@ -58,7 +58,7 @@ cLuxCredits::cLuxCredits() : iLuxUpdateable("LuxCredits")
 
 	///////////////////////////////
 	//Create Viewport
-	mpViewport = gpBase->mpEngine->GetScene()->CreateViewport();
+	mpViewport = Interface<cEngine>::Get()->GetScene()->CreateViewport();
 	mpViewport->SetActive(false);
 	mpViewport->SetVisible(false);
 	mpGuiSet->SetActive(false);
@@ -71,14 +71,14 @@ cLuxCredits::cLuxCredits() : iLuxUpdateable("LuxCredits")
 
 	///////////////////////////////
 	//Load Data
-	mvNormalFontSize = gpBase->mpMenuCfg->GetVector2f("Credits","NormalFontSize",0);
-	mvHeaderFontSize = gpBase->mpMenuCfg->GetVector2f("Credits","HeaderFontSize",0);
-	mvTheEndFontSize = gpBase->mpMenuCfg->GetVector2f("Credits","TheEndFontSize",0);
+	mvNormalFontSize = Interface<cLuxBase>::Get()->mpMenuCfg->GetVector2f("Credits","NormalFontSize",0);
+	mvHeaderFontSize = Interface<cLuxBase>::Get()->mpMenuCfg->GetVector2f("Credits","HeaderFontSize",0);
+	mvTheEndFontSize = Interface<cLuxBase>::Get()->mpMenuCfg->GetVector2f("Credits","TheEndFontSize",0);
 
 	mpBlackGfx = mpGui->CreateGfxFilledRect(cColor(0,1), eGuiMaterial_Alpha);
 
-	mfScrollSpeed = gpBase->mpMenuCfg->GetFloat("Credits","ScrollSpeed",0);
-	mfFadeSpeed = gpBase->mpMenuCfg->GetFloat("Credits","FadeSpeed",0);
+	mfScrollSpeed = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("Credits","ScrollSpeed",0);
+	mfFadeSpeed = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("Credits","FadeSpeed",0);
 
 	///////////////////////////////
 	//Setup variables
@@ -101,8 +101,8 @@ cLuxCredits::~cLuxCredits()
 
 void cLuxCredits::LoadFonts()
 {
-	tString sFontNormal = gpBase->mpMenuCfg->GetString("Credits","NormalFont","");
-	tString sFontHeader = gpBase->mpMenuCfg->GetString("Credits","HeaderFont","");
+	tString sFontNormal = Interface<cLuxBase>::Get()->mpMenuCfg->GetString("Credits","NormalFont","");
+	tString sFontHeader = Interface<cLuxBase>::Get()->mpMenuCfg->GetString("Credits","HeaderFont","");
 	mpFontNormal = LoadFont(sFontNormal);
 	mpFontHeader = LoadFont(sFontHeader);
 }
@@ -131,7 +131,7 @@ void cLuxCredits::OnEnterContainer(const tString& asOldContainer)
 {
 	////////////////////////////
 	//Set up states and viewport
-	gpBase->mpInputHandler->ChangeState(eLuxInputState_Credits);
+	Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_Credits);
 
 	mpViewport->SetActive(true);
 	mpViewport->SetVisible(true);
@@ -143,7 +143,7 @@ void cLuxCredits::OnEnterContainer(const tString& asOldContainer)
 	//Play music
 	if(msMusic != "")
 	{
-		cMusicHandler* pMusHandler = gpBase->mpEngine->GetSound()->GetMusicHandler();
+		cMusicHandler* pMusHandler = Interface<cEngine>::Get()->GetSound()->GetMusicHandler();
 		pMusHandler->Play(msMusic, 1.0f, 1.0f, mbLoopMusic, false);
 	}
 }
@@ -187,7 +187,7 @@ void cLuxCredits::Update(float afTimeStep)
 		//Almost done, fade out song.
 		if(fY < -120)
 		{
-			cMusicHandler *pMusicHandler = gpBase->mpEngine->GetSound()->GetMusicHandler();
+			cMusicHandler *pMusicHandler = Interface<cEngine>::Get()->GetSound()->GetMusicHandler();
 			pMusicHandler->Stop(0.1f);
 		}
 
@@ -211,10 +211,10 @@ void cLuxCredits::Update(float afTimeStep)
 			//Last fae out, end game
 			if(mlState==4)
 			{
-				gpBase->mpEngine->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
+				Interface<cEngine>::Get()->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
 
-				gpBase->mpLoadScreenHandler->DrawMenuScreen();
-				gpBase->mpEngine->GetUpdater()->SetContainer("MainMenu");
+				Interface<cLuxBase>::Get()->mpLoadScreenHandler->DrawMenuScreen();
+				Interface<cEngine>::Get()->GetUpdater()->SetContainer("MainMenu");
 			}
 			//NExt state
 			else
@@ -276,7 +276,7 @@ void cLuxCredits::ExitPressed()
 	//If start scroll fade out, stop music.
 	if(mlState==1)
 	{
-		cMusicHandler *pMusicHandler = gpBase->mpEngine->GetSound()->GetMusicHandler();
+		cMusicHandler *pMusicHandler = Interface<cEngine>::Get()->GetSound()->GetMusicHandler();
 		pMusicHandler->Stop(0.1f);
 	}
 
@@ -349,7 +349,7 @@ void cLuxCredits::OnDraw(float afFrameTime)
 		mpGuiSet->DrawFont(kTranslate("General", "TheEnd"), mpFontHeader, cVector3f(400,290,10),mvTheEndFontSize,cColor(1,1),eFontAlign_Center);
 
 		//Secret code
-		if(mlEndNum >=0 && mlEndNum<=2 && gpBase->mbPTestActivated==false)
+		if(mlEndNum >=0 && mlEndNum<=2 && Interface<cLuxBase>::Get()->mbPTestActivated==false)
 		{
 			tWString sCode = _W("");
 			if(mlEndNum==0)	sCode = _W("tyr299");
@@ -365,7 +365,7 @@ void cLuxCredits::OnDraw(float afFrameTime)
 
 void cLuxCredits::AppLostInputFocus()
 {
-	cMusicHandler* pMusHdlr = gpBase->mpEngine->GetSound()->GetMusicHandler();
+	cMusicHandler* pMusHdlr = Interface<cEngine>::Get()->GetSound()->GetMusicHandler();
 	pMusHdlr->Pause();
 }
 
@@ -373,7 +373,7 @@ void cLuxCredits::AppLostInputFocus()
 
 void cLuxCredits::AppGotInputFocus()
 {
-	cMusicHandler* pMusHdlr = gpBase->mpEngine->GetSound()->GetMusicHandler();
+	cMusicHandler* pMusHdlr = Interface<cEngine>::Get()->GetSound()->GetMusicHandler();
 	pMusHdlr->Resume();
 }
 

@@ -25,23 +25,16 @@
 
 #include "LuxMap.h"
 #include "LuxPlayer.h"
-#include "LuxPlayerHands.h"
-#include "LuxPlayerHelpers.h"
 #include "LuxMapHandler.h"
 #include "LuxInputHandler.h"
-#include "LuxMoveState_Normal.h"
 #include "LuxSaveHandler.h"
-#include "LuxPlayerState.h"
 #include "LuxEntity.h"
-#include "LuxJournal.h"
 #include "LuxConfigHandler.h"
 #include "LuxSavedGame.h"
-#include "LuxInsanityHandler.h"
 #include "LuxHelpFuncs.h"
 #include "LuxAreaNodes.h"
 #include "LuxConfigHandler.h"
 #include "LuxGlobalDataHandler.h"
-#include "LuxInventory.h"
 #include "LuxLoadScreenHandler.h"
 
 
@@ -56,7 +49,7 @@ static void LogMessageCallback(eLogOutputType aType, const char* asMessage)
 {
 	if (aType == eLogOutputType_Normal) return;
 
-	gpBase->mpDebugHandler->AddErrorOrWarningMessage(cString::To16Char(asMessage));
+	Interface<cLuxBase>::Get()->mpDebugHandler->AddErrorOrWarningMessage(cString::To16Char(asMessage));
 }
 
 //-----------------------------------------------------------------------
@@ -71,9 +64,9 @@ cLuxDebugHandler::cLuxDebugHandler() : iLuxUpdateable("LuxDebugHandler")
 {
 	///////////////////////////////
 	//Setup GUI stuff
-	mpGui = gpBase->mpEngine->GetGui();
+	mpGui = Interface<cEngine>::Get()->GetGui();
 
-	if(gpBase->mpConfigHandler->mbLoadDebugMenu)
+	if(Interface<cLuxBase>::Get()->mpConfigHandler->mbLoadDebugMenu)
 		mpGuiSkin = mpGui->CreateSkin("gui_default.skin");
 	else
 		mpGuiSkin = NULL;
@@ -122,23 +115,23 @@ void cLuxDebugHandler::LoadUserConfig()
 
 	//////////////////////
 	//Load from config
-	mbShowFPS = gpBase->mpUserConfig->GetBool("Debug", "ShowFPS", true);
-	mbShowSoundPlaying = gpBase->mpUserConfig->GetBool("Debug", "ShowSoundPlaying", true);
-	mbShowPlayerInfo = gpBase->mpUserConfig->GetBool("Debug", "ShowPlayerInfo", true);
-	mbShowEntityInfo = gpBase->mpUserConfig->GetBool("Debug", "ShowEntityInfo", true);
-	mbShowDebugMessages = gpBase->mpUserConfig->GetBool("Debug", "ShowDebugMessages", true);
-	mbShowErrorMessages = gpBase->mpUserConfig->GetBool("Debug", "ShowErrorsAndWarnings", false);
-	mbScriptDebugOn = gpBase->mpUserConfig->GetBool("Debug", "ScriptDebugOn", false);
-	mbInspectionMode = gpBase->mpUserConfig->GetBool("Debug", "InspectionMode", false);
-	mbDisableFlashBacks = gpBase->mpUserConfig->GetBool("Debug", "DisableFlashBacks", false);
-	mbDrawPhysics = gpBase->mpUserConfig->GetBool("Debug", "DrawPhysics", false);
+	mbShowFPS = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "ShowFPS", true);
+	mbShowSoundPlaying = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "ShowSoundPlaying", true);
+	mbShowPlayerInfo = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "ShowPlayerInfo", true);
+	mbShowEntityInfo = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "ShowEntityInfo", true);
+	mbShowDebugMessages = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "ShowDebugMessages", true);
+	mbShowErrorMessages = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "ShowErrorsAndWarnings", false);
+	mbScriptDebugOn = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "ScriptDebugOn", false);
+	mbInspectionMode = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "InspectionMode", false);
+	mbDisableFlashBacks = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "DisableFlashBacks", false);
+	mbDrawPhysics = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "DrawPhysics", false);
 
-	mbReloadFromCurrentPosition = gpBase->mpUserConfig->GetBool("Debug", "ReloadFromCurrentPosition", true);
+	mbReloadFromCurrentPosition = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "ReloadFromCurrentPosition", true);
 
-	mbAllowQuickSave = gpBase->mpUserConfig->GetBool("Debug", "AllowQuickSave", false);
+	mbAllowQuickSave = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "AllowQuickSave", false);
 
 
-	if(gpBase->mbPTestActivated)
+	if(Interface<cLuxBase>::Get()->mbPTestActivated)
 	{
 		#ifndef SKIP_PTEST_TESTS
 			mbShowFPS = false;
@@ -164,20 +157,20 @@ void cLuxDebugHandler::LoadUserConfig()
 
 void cLuxDebugHandler::SaveUserConfig()
 {
-	 gpBase->mpUserConfig->SetBool("Debug", "ShowFPS", mbShowFPS);
-	 gpBase->mpUserConfig->SetBool("Debug", "ShowSoundPlaying", mbShowSoundPlaying);
-	 gpBase->mpUserConfig->SetBool("Debug", "ShowPlayerInfo", mbShowPlayerInfo);
-	 gpBase->mpUserConfig->SetBool("Debug", "ShowEntityInfo", mbShowEntityInfo);
-	 gpBase->mpUserConfig->SetBool("Debug", "ShowDebugMessages", mbShowDebugMessages);
-	 gpBase->mpUserConfig->SetBool("Debug", "ShowErrorsAndWarnings", mbShowErrorMessages);
-	 gpBase->mpUserConfig->SetBool("Debug", "ScriptDebugOn", mbScriptDebugOn);
-	 gpBase->mpUserConfig->SetBool("Debug", "InspectionMode", mbInspectionMode);
-	 gpBase->mpUserConfig->SetBool("Debug", "DisableFlashBacks", mbDisableFlashBacks);
-	 gpBase->mpUserConfig->SetBool("Debug", "DrawPhysics", mbDrawPhysics);
+	 Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "ShowFPS", mbShowFPS);
+	 Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "ShowSoundPlaying", mbShowSoundPlaying);
+	 Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "ShowPlayerInfo", mbShowPlayerInfo);
+	 Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "ShowEntityInfo", mbShowEntityInfo);
+	 Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "ShowDebugMessages", mbShowDebugMessages);
+	 Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "ShowErrorsAndWarnings", mbShowErrorMessages);
+	 Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "ScriptDebugOn", mbScriptDebugOn);
+	 Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "InspectionMode", mbInspectionMode);
+	 Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "DisableFlashBacks", mbDisableFlashBacks);
+	 Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "DrawPhysics", mbDrawPhysics);
 
-	 gpBase->mpUserConfig->SetBool("Debug", "ReloadFromCurrentPosition", mbReloadFromCurrentPosition);
+	 Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "ReloadFromCurrentPosition", mbReloadFromCurrentPosition);
 
-	 gpBase->mpUserConfig->SetBool("Debug", "AllowQuickSave", mbAllowQuickSave);
+	 Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "AllowQuickSave", mbAllowQuickSave);
 }
 
 //-----------------------------------------------------------------------
@@ -186,7 +179,7 @@ void cLuxDebugHandler::OnStart()
 {
 	//////////////////////
 	//Init the gui
-	gpBase->mpMapHandler->GetViewport()->AddGuiSet(mpGuiSet);
+	Interface<cLuxBase>::Get()->mpMapHandler->GetViewport()->AddGuiSet(mpGuiSet);
 	mpGuiSet->SetActive(false);
 }
 
@@ -203,16 +196,16 @@ void cLuxDebugHandler::Reset()
 
 void cLuxDebugHandler::Update(float afTimeStep)
 {
-	iCharacterBody *pCharBody = gpBase->mpPlayer->GetCharacterBody();
+	iCharacterBody *pCharBody = Interface<cLuxBase>::Get()->mpPlayer->GetCharacterBody();
 
 	if(mbFirstUpdateOnMap)// && mlTempCount>0)
 	{
 		mbFirstUpdateOnMap = false;
 
 		//DEBUG:
-		//gpBase->mpEngine->GetUpdater()->SetContainer("Journal");
-		//gpBase->mpJournal->OpenNote(gpBase->mpJournal->GetNote(0));
-		//gpBase->mpEngine->GetUpdater()->SetContainer("Inventory");
+		//Interface<cEngine>::Get()->GetUpdater()->SetContainer("Journal");
+		//Interface<cLuxBase>::Get()->mpJournal->OpenNote(Interface<cLuxBase>::Get()->mpJournal->GetNote(0));
+		//Interface<cEngine>::Get()->GetUpdater()->SetContainer("Inventory");
 	}
 	mlTempCount++;
 
@@ -231,8 +224,8 @@ void cLuxDebugHandler::Update(float afTimeStep)
 		tString sMap = m_lstBatchMaps.front();
 		m_lstBatchMaps.erase(m_lstBatchMaps.begin());
 
-        gpBase->Reset();
-		gpBase->StartGame(sMap, "", "");
+        Interface<cLuxBase>::Get()->Reset();
+		Interface<cLuxBase>::Get()->StartGame(sMap, "", "");
 
 		cache.Destroy();
 	}
@@ -254,7 +247,7 @@ void cLuxDebugHandler::OnMapEnter(cLuxMap *apMap)
 	{
 		mpCBPlayerStarts->ClearItems();
 		mpCBPlayerStarts->SetSelectedItem(-1);
-		cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
+		cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
 		for(int i=0; i<pMap->GetPlayerStartNodeNum(); ++i)
 		{
 			cLuxNode_PlayerStart *pNode = pMap->GetPlayerStartNode(i);
@@ -282,7 +275,7 @@ void cLuxDebugHandler::OnMapLeave(cLuxMap *apMap)
 
 void cLuxDebugHandler::SetDebugWindowActive(bool abActive)
 {
-	if(gpBase->mpConfigHandler->mbLoadDebugMenu==false) return;
+	if(Interface<cLuxBase>::Get()->mpConfigHandler->mbLoadDebugMenu==false) return;
 
 	//////////////////
 	// Active
@@ -291,11 +284,11 @@ void cLuxDebugHandler::SetDebugWindowActive(bool abActive)
 		Log("-------- Debug window open!\n");
 		mpGui->SetFocus(mpGuiSet);
 		mpGuiSet->SetActive(true);
-		gpBase->mpInputHandler->ChangeState(eLuxInputState_Debug);
+		Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_Debug);
 
-		if(gpBase->mpConfigHandler->mbFullscreen==false) {
-			gpBase->mpEngine->GetInput()->GetLowLevel()->LockInput(false);
-			gpBase->mpEngine->GetInput()->GetLowLevel()->RelativeMouse(false);
+		if(Interface<cLuxBase>::Get()->mpConfigHandler->mbFullscreen==false) {
+			Interface<cEngine>::Get()->GetInput()->GetLowLevel()->LockInput(false);
+			Interface<cEngine>::Get()->GetInput()->GetLowLevel()->RelativeMouse(false);
 		}
 	}
 	//////////////////
@@ -305,11 +298,11 @@ void cLuxDebugHandler::SetDebugWindowActive(bool abActive)
 		Log("-------- Debug window closed!\n");
 		mpGui->SetFocus(NULL);
 		mpGuiSet->SetActive(false);
-		gpBase->mpInputHandler->ChangeState(eLuxInputState_Game);
+		Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_Game);
 
-		if(gpBase->mpConfigHandler->mbFullscreen==false) {
-			gpBase->mpEngine->GetInput()->GetLowLevel()->LockInput(true);
-			gpBase->mpEngine->GetInput()->GetLowLevel()->RelativeMouse(true);
+		if(Interface<cLuxBase>::Get()->mpConfigHandler->mbFullscreen==false) {
+			Interface<cEngine>::Get()->GetInput()->GetLowLevel()->LockInput(true);
+			Interface<cEngine>::Get()->GetInput()->GetLowLevel()->RelativeMouse(true);
 		}
 	}
 }
@@ -359,8 +352,8 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 	// FPS
 	if(mbShowFPS)
 	{
-		gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
-			_W("FrameTime: %.1fms FPS: %.1f\n"),gpBase->mpEngine->GetAvgFrameTimeInMS(), gpBase->mpEngine->GetFPS());
+		Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
+			_W("FrameTime: %.1fms FPS: %.1f\n"),Interface<cEngine>::Get()->GetAvgFrameTimeInMS(), Interface<cEngine>::Get()->GetFPS());
 		fY+=13.0f;
 
 		// Per-pass GPU timing from RIGpuProfiler (timestamp queries, resolved each
@@ -370,7 +363,7 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 		if(!vGpuTimings.empty())
 		{
 			const float fGpuTotal = hpl::Interface<cGraphics>::Get()->profiler.lastTotalMs();
-			gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1,0,1),
+			Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1,0,1),
 				_W("GPU total: %.2f ms  idle gap: %.2f ms  blas: %.2f ms"), fGpuTotal,
 				hpl::Interface<cGraphics>::Get()->profiler.lastGapMs(),
 				hpl::Interface<cGraphics>::Get()->profiler.lastBlasMs());
@@ -379,7 +372,7 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 			const std::string sGpuMemory = hpl::Interface<cGraphics>::Get()->GpuMemoryDiagnostics();
 			if(!sGpuMemory.empty())
 			{
-				gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(15,fY,10),13,cColor(0.6f,1,1,1),
+				Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(15,fY,10),13,cColor(0.6f,1,1,1),
 					_W("%ls"), cString::To16Char(sGpuMemory).c_str());
 				fY+=12.0f;
 			}
@@ -387,7 +380,7 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 			{
 				const float fPct = fGpuTotal > 0.0f ? (gpuPass.ms / fGpuTotal * 100.0f) : 0.0f;
 				const float fIndent = 15.0f + 8.0f * (float)gpuPass.depth;
-				gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(fIndent,fY,10),13,cColor(1,1),
+				Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(fIndent,fY,10),13,cColor(1,1),
 					_W("%ls: %.3f ms (%4.1f%%)"), cString::To16Char(gpuPass.name).c_str(), gpuPass.ms, fPct);
 				fY+=12.0f;
 			}
@@ -403,7 +396,7 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 		{
 			cLuxDebugMessage& debugMessage = *it;
 			
-			gpBase->mpGameDebugSet->DrawFont(debugMessage.msText,gpBase->mpDefaultFont.Get(),cVector3f(5,fY,10),14,cColor(1,1));
+			Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(debugMessage.msText,Interface<cLuxBase>::Get()->mpDefaultFont.Get(),cVector3f(5,fY,10),14,cColor(1,1));
 			fY -= 17;
 		}
 	}
@@ -413,129 +406,49 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 	// Player Info
 	if(mbShowPlayerInfo)
 	{
-		cLuxPlayer *pPlayer = gpBase->mpPlayer;
+		cLuxPlayer *pPlayer = Interface<cLuxBase>::Get()->mpPlayer;
 		iCharacterBody *pCharBody = pPlayer->GetCharacterBody();
 
-		gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
+		Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
 			_W("Position: %ls OnGround: %d Moved: %d Mass: %f ActiveSize: %d\n"),cString::To16Char(pCharBody->GetPosition().ToString()).c_str(), 
 															pCharBody->IsOnGround(),pCharBody->GetMovedLastUpdate(),
 															pCharBody->GetMass(),
 															pCharBody->GetActiveSize());
 		fY+=15.0f;
-		gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
-			_W("MoveSpeed: %f, %f (%f) Mul: %f AvgSpeed: %f\n"), pCharBody->GetMoveSpeed(eCharDir_Forward), pCharBody->GetMoveSpeed(eCharDir_Right),
-																	pCharBody->GetVelocity(gpBase->mpEngine->GetStepSize()).Length(),
-																	pPlayer->GetInteractionMoveSpeedMul(),
-																	pPlayer->GetAvgSpeed());
+		Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
+			_W("MoveSpeed: %f, %f (%f)\n"), pCharBody->GetMoveSpeed(eCharDir_Forward), pCharBody->GetMoveSpeed(eCharDir_Right),
+																	pCharBody->GetVelocity(Interface<cEngine>::Get()->GetStepSize()).Length());
 		fY+=15.0f;
 
-		gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
+		Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
 			_W("Climbing: %d\n"), pCharBody->IsClimbing());
 		fY+=15.0f;
 
-		if(pPlayer->GetCurrentMoveState()==eLuxMoveState_Normal)
-		{
-			cLuxMoveState_Normal *pMoveNormal = static_cast<cLuxMoveState_Normal*>(pPlayer->GetCurrentMoveStateData());
-			gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
-				_W("Crouching: %d Running: %d MoveSpeedMul %f RunSpeedMul %f\n"), pMoveNormal->IsCrouching(), pMoveNormal->IsRunning(), 
-								pMoveNormal->GetMoveSpeedMul(), pMoveNormal->GetRunSpeedMul());
-			fY+=15.0f;
-		}
-
-		gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
+		Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
 			_W("ForceVel: %ls\n"), cString::To16Char(pCharBody->GetForceVelocity().ToString()).c_str());
 		fY+=15.0f;
-		//gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,0),12,cColor(1,1),
-		//							_W("Force Vel: %ls\n"), cString::To16Char(pCharBody->GetForceVelocity().ToString()).c_str() );
-
-		//fY+=13.0f;
-		gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
-							_W("ExtLightLevel: %f NormalLightlevel: %f\n"), pPlayer->GetHelperLightLevel()->GetExtendedLightLevel(), pPlayer->GetHelperLightLevel()->GetNormalLightLevel() );
-		fY+=15.0f;
-
-		//Physical luminance before gain, and GPU result availability.
-		gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
-							_W("LightSensor: %ls Linear luminance: %f level: %f \n"),
-							pPlayer->GetHelperLightLevel()->IsUsingProbe() ? _W("GPU") : _W("Held/default"),
-							pPlayer->GetHelperLightLevel()->GetProbeIrradiance(),  pPlayer->GetHelperLightLevel()->GetLevel());
-		fY+=15.0f;
-
-		gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
-							_W("Health: %f Terror: %f\n"), pPlayer->GetHealth(), pPlayer->GetTerror() );
-		fY+=15.0f;
-
-		gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
-							_W("Oil: %f Sanity: %f Tinderboxes: %d"), pPlayer->GetLampOil() , pPlayer->GetSanity(), pPlayer->GetTinderboxes());
-		fY+=15.0f;
-
-		//Insanity as the player experiences it, next to the sanity number that
-		//drives it: which hallucination is running, and how loud the post
-		//effect's wave is after the sanity ramp AND the light term
-		//(Player_Sanity/Insanity*Mul) - so a wave that drops while the sanity
-		//number holds still means the player just stepped into light.
-		{
-			int lEvent = gpBase->mpInsanityHandler->GetCurrentEvent();
-			tString sEvent = lEvent >= 0 ? gpBase->mpInsanityHandler->GetEvent(lEvent)->GetName() : "none";
-
-			gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
-								_W("Insanity event: '%ls' Wave: %f"),
-								cString::To16Char(sEvent).c_str(),
-								pPlayer->GetHelperSanity()->GetInsaneWaveAlpha());
-			fY+=15.0f;
-		}
-
-
-		//gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,0),12,cColor(1,1),
-		//					_W("FlashbackCount: %f Pulse: %f"), pPlayer->GetFlashbackCount() , pPlayer->GetFlashbackPulseCount());
-		//fY+=13.0f;
-
-		gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
-										_W("State: %d\n"), pPlayer->GetCurrentState() );
-		fY+=15.0f;
-
-		tString sHandAnim = pPlayer->GetHands()->GetCurrentAnimation();
-		cAnimationState *pAnim = pPlayer->GetHands()->GetHandsEntity()->GetAnimationStateFromName(sHandAnim);
-		if(pAnim)
-		{
-			gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
-				_W("HandAnim: '%ls' Time: %f/%f\n"), cString::To16Char(sHandAnim).c_str(), pAnim->GetTimePosition(), pAnim->GetRelativeTimePosition() );
-			fY+=15.0f;
-		}
-
-
-		eLuxMoveState moveState = pPlayer->GetCurrentMoveState();
-		if(moveState == eLuxMoveState_Normal)
-		{
-			cLuxMoveState_Normal* pNormalMoveState = static_cast<cLuxMoveState_Normal*>(pPlayer->GetMoveStateData(moveState));
-
-			float fBob = pNormalMoveState->GetHeadBobCount();
-			gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
-									_W("HeadBob: %f cos: %f sin: %f\n"), fBob, cos(fBob), sin(fBob) );
-			fY+=15.0f;
-		}
-
-		gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
-			_W("Sanity Between event time: %f AtLowSanityCount: %f\n"), gpBase->mpInsanityHandler->GetNewEventCount() , pPlayer->GetHelperSanity()->GetAtLowSanityCount());
+		Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
+							_W("Health: %f State: %d '%ls' MoveState: %d\n"), pPlayer->GetHealth(), pPlayer->GetCurrentStateId(),
+							cString::To16Char(pPlayer->GetCurrentStateName()).c_str(), pPlayer->GetCurrentMoveStateId());
 		fY+=15.0f;
 
 		////////////////////
 		// HARDMODE
-		gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
-			_W("Hardcore mode: %d "), gpBase->mbHardMode);
+		Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),
+			_W("Hardcore mode: %d "), Interface<cLuxBase>::Get()->mbHardMode);
 		fY+=15.0f;
 
-        fY = pPlayer->GetStateData(pPlayer->GetCurrentState())->DrawDebug(gpBase->mpGameDebugSet,gpBase->mpDefaultFont.Get(), fY);		
 	}
 
 	////////////////////
 	// Entity Info
 	if(mbShowEntityInfo)
 	{
-		cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
+		cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
 		for (iLuxEntity *pEntity : pMap->GetEntities())
 		{
 			if(pEntity->IsActive())
-				fY = pEntity->DrawDebug(gpBase->mpGameDebugSet,gpBase->mpDefaultFont.Get(), fY);
+				fY = pEntity->DrawDebug(Interface<cLuxBase>::Get()->mpGameDebugSet,Interface<cLuxBase>::Get()->mpDefaultFont.Get(), fY);
 		}
 	}
 
@@ -546,8 +459,8 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 		tStringVec vSoundNames;
 		std::vector<cSoundEntry*> vEntries;
 
-		cSoundHandler *pSoundHandler = gpBase->mpEngine->GetSound()->GetSoundHandler();
-		cMusicHandler *pMusicHandler = gpBase->mpEngine->GetSound()->GetMusicHandler();
+		cSoundHandler *pSoundHandler = Interface<cEngine>::Get()->GetSound()->GetSoundHandler();
+		cMusicHandler *pMusicHandler = Interface<cEngine>::Get()->GetSound()->GetMusicHandler();
 
 		//////////////////////////////
 		//Music
@@ -556,7 +469,7 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 		{
 			fY+=5.0f;
 			iSoundChannel *pChannel = pMusic->mpStream;
-			gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(),cVector3f(5,fY,10),14,cColor(1,1),
+			Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(),cVector3f(5,fY,10),14,cColor(1,1),
 				_W("Music: '%ls' vol: %.2f playing: %d prio: %d elapsed: %.2f total time: %.2f %ls"),
 				cString::To16Char(pChannel->GetData()->GetName()).c_str(),
 				pChannel->GetVolume(),
@@ -583,7 +496,7 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 		}
 		
 		//Draw number of sounds
-		gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),_W("Num of sounds: %d"),vSoundNames.size());
+		Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),_W("Num of sounds: %d"),vSoundNames.size());
 		fY+=15.0f;
 
 		//Iterate sound entries and names
@@ -597,7 +510,7 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 				continue;
 			}
 			iSoundChannel* pChannel = pEntry->GetChannel();
-			gpBase->mpGameDebugSet->DrawFont(gpBase->mpDefaultFont.Get(),cVector3f((float)lCol*250,fY+(float)lRow*15,10),14,cColor(1,1),
+			Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(),cVector3f((float)lCol*250,fY+(float)lRow*15,10),14,cColor(1,1),
 				_W("%ls%ls%ls(%.2f)(%d) (%.2f/%.2f)"),
 				cString::To16Char(vSoundNames[i]).c_str(),
 				pChannel->GetData()->IsStream()? _W("*st*") : _W(""),
@@ -623,18 +536,18 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 	// InspectMode
 	if(mbInspectionMode && mpInspectMeshEntity)
 	{
-		cGuiSet *pSet = gpBase->mpGameDebugSet;
+		cGuiSet *pSet = Interface<cLuxBase>::Get()->mpGameDebugSet;
 
 		/////////////////////////////
 		// Add text for the mesh entity
 		cMaterial *pMaterial = mpInspectMeshEntity->GetMaterial();
-		pSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),_W("EntityName: '%ls'"), cString::To16Char(mpInspectMeshEntity->GetName()).c_str()); 
+		pSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),_W("EntityName: '%ls'"), cString::To16Char(mpInspectMeshEntity->GetName()).c_str()); 
 		fY += 15;
 		
-		pSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),_W("MaterialFile: '%ls'"), pMaterial->GetFullPath().c_str()); 
+		pSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),_W("MaterialFile: '%ls'"), pMaterial->GetFullPath().c_str()); 
 		fY += 15;
 
-		pSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),_W("---------------------")); 
+		pSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),_W("---------------------")); 
 		fY += 15;
 
 		//for(int i=0; i<eMaterialTexture_LastEnum; ++i)
@@ -645,7 +558,7 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 		//	//TODO: memory statstics ....
 		//	//float fMemSize = ((float)pTex->GetMemorySize()) / (1024*1024);
 
-		//	//pSet->DrawFont(gpBase->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),_W(" %d size: %d x %d x %d mem: %.2fmb type: %ls file: '%ls'"), 
+		//	//pSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(5,fY,10),14,cColor(1,1),_W(" %d size: %d x %d x %d mem: %.2fmb type: %ls file: '%ls'"), 
 		//	//	i, pTex->GetSize().x, pTex->GetSize().y, pTex->GetSize().z, fMemSize,
 		//	//	cString::To16Char(PixelFormatToString(pTex->GetPixelFormat())).c_str(),
 		//	//	pTex->GetFullPath().c_str()); 
@@ -670,7 +583,7 @@ void cLuxDebugHandler::RenderSolid(DebugDraw* apDebugDraw)
 
 	if(mbDrawPhysics)
 	{
-		gpBase->mpMapHandler->GetCurrentMap()->GetPhysicsWorld()->RenderDebugGeometry(apDebugDraw, cColor(0.5f));
+		Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()->GetPhysicsWorld()->RenderDebugGeometry(apDebugDraw, cColor(0.5f));
 	}
 }
 
@@ -735,9 +648,9 @@ void cLuxDebugHandler::SetFastForward(bool abX)
 
 	if(mpCBFastForward) mpCBFastForward->SetChecked(mbFastForward, false);
 
-	gpBase->mpEngine->SetSpeedMul(mbFastForward ? 4.0f : 1.0f);
+	Interface<cEngine>::Get()->SetSpeedMul(mbFastForward ? 4.0f : 1.0f);
 
-	gpBase->mpEngine->GetSound()->GetSoundHandler()->SetGlobalSpeed(mbFastForward ? 4.0f : 1.0f,eSoundEntryType_All, eLuxGlobalVolumeType_DebugMenu);
+	Interface<cEngine>::Get()->GetSound()->GetSoundHandler()->SetGlobalSpeed(mbFastForward ? 4.0f : 1.0f,eSoundEntryType_All, eLuxGlobalVolumeType_DebugMenu);
 }
 
 //-----------------------------------------------------------------------
@@ -794,7 +707,7 @@ void cLuxDebugHandler::UpdateInspectionMeshEntity(float afTimeStep)
 
 	/////////////////////////////
 	// Set up line
-	cCamera *pCam = gpBase->mpPlayer->GetCamera();
+	cCamera *pCam = Interface<cLuxBase>::Get()->mpPlayer->GetCamera();
 	cVector3f vStart = pCam->GetPosition();
 	cVector3f vEnd = vStart + pCam->GetForward()*15;
 	
@@ -808,7 +721,7 @@ void cLuxDebugHandler::UpdateInspectionMeshEntity(float afTimeStep)
 	
 	/////////////////////////////
 	// Get renderable sets
-    cWorld *pWorld = gpBase->mpMapHandler->GetCurrentMap()->GetWorld();
+    cWorld *pWorld = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()->GetWorld();
 	cRenderableSet *pSets[2] ={
 		pWorld->GetRenderableSet(eWorldContainerType_Dynamic),
 		pWorld->GetRenderableSet(eWorldContainerType_Static),
@@ -846,7 +759,7 @@ void cLuxDebugHandler::UpdateMessages(float afTimeStep)
 
 void cLuxDebugHandler::CreateScriptOutputWindow()
 {
-	if(gpBase->mpConfigHandler->mbLoadDebugMenu==false) return;
+	if(Interface<cLuxBase>::Get()->mpConfigHandler->mbLoadDebugMenu==false) return;
 
 	//////////////////////////
 	//Set up variables
@@ -885,7 +798,7 @@ void cLuxDebugHandler::CreateScriptOutputWindow()
 
 void cLuxDebugHandler::CreateScriptOutputWindowText(const tWString& asOutput)
 {
-	if(gpBase->mpConfigHandler->mbLoadDebugMenu==false) return;
+	if(Interface<cLuxBase>::Get()->mpConfigHandler->mbLoadDebugMenu==false) return;
 
 	//////////////////////////
 	// Destroy all widgets
@@ -932,7 +845,7 @@ void cLuxDebugHandler::CreateScriptOutputWindowText(const tWString& asOutput)
 
 void cLuxDebugHandler::CreateGuiWindow()
 {
-	if(gpBase->mpConfigHandler->mbLoadDebugMenu==false) return;
+	if(Interface<cLuxBase>::Get()->mpConfigHandler->mbLoadDebugMenu==false) return;
 
 	//////////////////////////
 	//Set up variables
@@ -1015,7 +928,7 @@ void cLuxDebugHandler::CreateGuiWindow()
 
 		//Occlusion culling
 		pCheckBox = mpGuiSet->CreateWidgetCheckBox(vGroupPos,vSize,_W("Occlusion Culling"),pGroup);
-		pCheckBox->SetChecked(gpBase->mpMapHandler->GetViewport()->GetRenderSettings()->mbUseOcclusionCulling);
+		pCheckBox->SetChecked(Interface<cLuxBase>::Get()->mpMapHandler->GetViewport()->GetRenderSettings()->mbUseOcclusionCulling);
 		pCheckBox->SetUserValue(6);
 		pCheckBox->AddCallback(eGuiMessage_CheckChange,this, kGuiCallback(ChangeDebugText));
 		vGroupPos.y += 22;
@@ -1067,7 +980,7 @@ void cLuxDebugHandler::CreateGuiWindow()
 		vGroupPos.y += 22;
 
 		pCheckBox = mpGuiSet->CreateWidgetCheckBox(vGroupPos, vSize, _W("Fast Physics Load"), pGroup);
-		pCheckBox->SetChecked(gpBase->mpConfigHandler->mbFastPhysicsLoad, false);
+		pCheckBox->SetChecked(Interface<cLuxBase>::Get()->mpConfigHandler->mbFastPhysicsLoad, false);
 		pCheckBox->SetUserValue(9);
 		pCheckBox->AddCallback(eGuiMessage_CheckChange,this, kGuiCallback(ChangeDebugText));
 		vGroupPos.y += 22;
@@ -1117,23 +1030,6 @@ void cLuxDebugHandler::CreateGuiWindow()
 		pCheckBox->AddCallback(eGuiMessage_CheckChange,this, kGuiCallback(ChangeDebugText));
 		vGroupPos.y += 22;
 		
-		pButton = mpGuiSet->CreateWidgetButton(vGroupPos,vSize,_W("Reload Insanity Effects"),pGroup);
-		pButton->AddCallback(eGuiMessage_ButtonPressed,this, kGuiCallback(PressReloadInsanityEffect));
-		vGroupPos.y += 22;
-
-		pButton = mpGuiSet->CreateWidgetButton(vGroupPos,vSize,_W("Start Insanity Effect"),pGroup);
-		pButton->AddCallback(eGuiMessage_ButtonPressed,this, kGuiCallback(PressStartInsanityEffect));
-		vGroupPos.y += 22;
-
-		mpCBInsanityEvents = mpGuiSet->CreateWidgetComboBox(vGroupPos,vSize,_W(""),pGroup);
-		for(int i=0; i<gpBase->mpInsanityHandler->GetEventNum(); ++i)
-		{
-			iLuxInstanityEvent *pEvent = gpBase->mpInsanityHandler->GetEvent(i);
-			mpCBInsanityEvents->AddItem(pEvent->GetName());            
-		}
-		if(gpBase->mpInsanityHandler->GetEventNum()>0) mpCBInsanityEvents->SetSelectedItem(0);
-		vGroupPos.y += 22;
-
 		mpCBFastForward = mpGuiSet->CreateWidgetCheckBox(vGroupPos, vSize, _W("Fast Forward (F3)"), pGroup);
 		mpCBFastForward->SetChecked(mbFastForward, false);
 		mpCBFastForward->AddCallback(eGuiMessage_CheckChange,this, kGuiCallback(ChangeDebugText));
@@ -1167,7 +1063,7 @@ void cLuxDebugHandler::CreateGuiWindow()
 		vGroupPos = cVector3f(5, 10, 0.1f);
 		pGroup = mpGuiSet->CreateWidgetGroup(vPos, 100, _W("Renderer"), mpDebugWindow);
 
-		cGraphics *pGraphics = gpBase->mpEngine->GetGraphics();
+		cGraphics *pGraphics = Interface<cEngine>::Get()->GetGraphics();
 
 		// User values carry the backend so selection never depends on item order.
 		mpCBRendererBackend = mpGuiSet->CreateWidgetComboBox(vGroupPos, vSize, _W(""), pGroup);
@@ -1268,7 +1164,7 @@ void cLuxDebugHandler::ShowScriptOutputWindow(const tWString& asName, const tStr
 
 bool cLuxDebugHandler::RecompileScript()
 {
-	cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
 	
 	tString sOutput;
 	if(pMap->RecompileScript(&sOutput)==false)
@@ -1276,12 +1172,7 @@ bool cLuxDebugHandler::RecompileScript()
 		ShowScriptOutputWindow(_W("Map"), sOutput);
 		return false;
 	}
-	if(gpBase->mpInventory->RecompileScript(&sOutput)==false)
-	{
-		ShowScriptOutputWindow(_W("Inventory"), sOutput);
-		return false;
-	}
-	if(gpBase->mpGlobalDataHandler->RecompileScript(&sOutput)==false)
+	if(Interface<cLuxBase>::Get()->mpGlobalDataHandler->RecompileScript(&sOutput)==false)
 	{
 		ShowScriptOutputWindow(_W("Global"), sOutput);
 		return false;
@@ -1292,8 +1183,8 @@ bool cLuxDebugHandler::RecompileScript()
 
 void cLuxDebugHandler::ReloadTranslations()
 {
-	gpBase->mpEngine->GetResources()->ClearTranslations();
-	gpBase->LoadLanguage(gpBase->mpMainConfig->GetString("Game", "StartLanguage", gpBase->msDefaultGameLanguage), true);
+	Interface<cEngine>::Get()->GetResources()->ClearTranslations();
+	Interface<cLuxBase>::Get()->LoadLanguage(Interface<cLuxBase>::Get()->mpMainConfig->GetString("Game", "StartLanguage", Interface<cLuxBase>::Get()->msDefaultGameLanguage), true);
 }
 
 //-----------------------------------------------------------------------
@@ -1302,9 +1193,9 @@ void cLuxDebugHandler::ReloadMap()
 {
 	///////////////////
 	// Reload all resources
-	gpBase->mpEngine->GetResources()->LoadResourceDirsFile(gpBase->msResourceConfigPath
+	Interface<cEngine>::Get()->GetResources()->LoadResourceDirsFile(Interface<cLuxBase>::Get()->msResourceConfigPath
 #ifdef USERDIR_RESOURCES
-														   ,gpBase->msUserResourceDir
+														   ,Interface<cLuxBase>::Get()->msUserResourceDir
 #endif
 														   );
 
@@ -1321,32 +1212,32 @@ void cLuxDebugHandler::ReloadMap()
 
 	///////////////////
 	// Stop music
-	gpBase->mpEngine->GetSound()->GetMusicHandler()->Stop(10);
+	Interface<cEngine>::Get()->GetSound()->GetMusicHandler()->Stop(10);
 
 	///////////////////
 	//Get char variables
-	iCharacterBody *pCharBody = gpBase->mpPlayer->GetCharacterBody();
+	iCharacterBody *pCharBody = Interface<cLuxBase>::Get()->mpPlayer->GetCharacterBody();
 	cVector3f vPlayerPos = pCharBody->GetPosition();
-	cCamera *pCam = gpBase->mpPlayer->GetCamera();
+	cCamera *pCam = Interface<cLuxBase>::Get()->mpPlayer->GetCamera();
 	cVector3f vCameraAngles = cVector3f(pCam->GetPitch(),pCam->GetYaw(), 0);
 
 	///////////////////
 	//Reload map
-	tString sMapFile = gpBase->mpMapHandler->GetCurrentMap()->GetFileName();
-	gpBase->Reset();
+	tString sMapFile = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()->GetFileName();
+	Interface<cLuxBase>::Get()->Reset();
 	
-	gpBase->mpEngine->GetResources()->GetSoundManager()->DestroyUnused(0);
-	gpBase->mpEngine->GetResources()->GetParticleManager()->DestroyUnused(0);
-	gpBase->mpEngine->GetResources()->GetSoundEntityManager()->DestroyUnused(0);
+	Interface<cEngine>::Get()->GetResources()->GetSoundManager()->DestroyUnused(0);
+	Interface<cEngine>::Get()->GetResources()->GetParticleManager()->DestroyUnused(0);
+	Interface<cEngine>::Get()->GetResources()->GetSoundEntityManager()->DestroyUnused(0);
 
-	gpBase->StartGame(sMapFile, "", "");
+	Interface<cLuxBase>::Get()->StartGame(sMapFile, "", "");
 
 	///////////////////
 	//Set char variables
 	if(mbReloadFromCurrentPosition)
 	{
-		pCharBody = gpBase->mpPlayer->GetCharacterBody();
-		pCam = gpBase->mpPlayer->GetCamera();
+		pCharBody = Interface<cLuxBase>::Get()->mpPlayer->GetCharacterBody();
+		pCam = Interface<cLuxBase>::Get()->mpPlayer->GetCamera();
 
 		pCam->SetPitch(vCameraAngles.x);
 		pCam->SetYaw(vCameraAngles.y);
@@ -1379,13 +1270,13 @@ void cLuxDebugHandler::QuickReloadMap()
 
 void cLuxDebugHandler::TestChangeMapSave()
 {
-	gpBase->mpLoadScreenHandler->DrawMenuScreen();
+	Interface<cLuxBase>::Get()->mpLoadScreenHandler->DrawMenuScreen();
 
 	///////////////////
 	//Get char variables
-	iCharacterBody *pCharBody = gpBase->mpPlayer->GetCharacterBody();
+	iCharacterBody *pCharBody = Interface<cLuxBase>::Get()->mpPlayer->GetCharacterBody();
 	cVector3f vPlayerPos = pCharBody->GetPosition();
-	cCamera *pCam = gpBase->mpPlayer->GetCamera();
+	cCamera *pCam = Interface<cLuxBase>::Get()->mpPlayer->GetCamera();
 	cVector3f vCameraAngles = cVector3f(pCam->GetPitch(),pCam->GetYaw(), 0);
 
 	///////////////////
@@ -1393,14 +1284,14 @@ void cLuxDebugHandler::TestChangeMapSave()
 	cLuxModelCache cache;
 	cache.Create();
 
-	cLuxSavedGameMapCollection *pSavedMaps = gpBase->mpMapHandler->GetSavedMapCollection();
-	cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
+	cLuxSavedGameMapCollection *pSavedMaps = Interface<cLuxBase>::Get()->mpMapHandler->GetSavedMapCollection();
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
 	tString sMapFile = pMap->GetFileName();
 
 	pSavedMaps->SaveMap(pMap);
 
 	//No need to call destroy or leave, as this in done in destroy!
-	gpBase->mpMapHandler->DestroyMap(pMap, false);
+	Interface<cLuxBase>::Get()->mpMapHandler->DestroyMap(pMap, false);
 
 	//Save, reset, and the load the saved maps so the saved data format is tested too!
 	tWString sFile = _W("_debug_test_change_map.save");
@@ -1408,9 +1299,9 @@ void cLuxDebugHandler::TestChangeMapSave()
 	pSavedMaps->Reset();
 	cSerializeClass::LoadFromFile(pSavedMaps, sFile);
 
-	pMap = gpBase->mpMapHandler->LoadMap(sMapFile,true);
+	pMap = Interface<cLuxBase>::Get()->mpMapHandler->LoadMap(sMapFile,true);
 	
-	gpBase->mpMapHandler->SetCurrentMap(pMap, false, false, "");
+	Interface<cLuxBase>::Get()->mpMapHandler->SetCurrentMap(pMap, false, false, "");
 	
 	pSavedMaps->LoadMap(pMap);
 
@@ -1424,8 +1315,8 @@ void cLuxDebugHandler::TestChangeMapSave()
 	//Set char variables
 	if(mbReloadFromCurrentPosition)
 	{
-		pCharBody = gpBase->mpPlayer->GetCharacterBody();
-		pCam = gpBase->mpPlayer->GetCamera();
+		pCharBody = Interface<cLuxBase>::Get()->mpPlayer->GetCharacterBody();
+		pCam = Interface<cLuxBase>::Get()->mpPlayer->GetCamera();
 
 		pCam->SetPitch(vCameraAngles.x);
 		pCam->SetYaw(vCameraAngles.y);
@@ -1455,7 +1346,7 @@ void cLuxDebugHandler::LoadBatchLoadFile(const tWString& asFilePath)
 
 void cLuxDebugHandler::DrawDynamicContainerDebugInfo()
 {
-	cRenderableSet* pDynSet = gpBase->mpMapHandler->GetCurrentMap()->GetWorld()->GetRenderableSet(eWorldContainerType_Dynamic);
+	cRenderableSet* pDynSet = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()->GetWorld()->GetRenderableSet(eWorldContainerType_Dynamic);
 	pDynSet->UpdateBeforeRendering();
 
 	////////////////////////////////////////
@@ -1491,16 +1382,16 @@ bool cLuxDebugHandler::ChangeDebugText(iWidget* apWidget, const cGuiMessageData&
 	else if(lNum == 3)	 mbShowSoundPlaying = bActive;
 	else if(lNum == 4)	 mbShowDebugMessages = bActive;
 	else if(lNum == 5)	 mbInspectionMode = bActive;
-	else if(lNum == 6)	 gpBase->mpMapHandler->GetViewport()->GetRenderSettings()->mbUseOcclusionCulling = bActive;
+	else if(lNum == 6)	 Interface<cLuxBase>::Get()->mpMapHandler->GetViewport()->GetRenderSettings()->mbUseOcclusionCulling = bActive;
 	else if(lNum == 7)	 iResourceBase::SetLogCreateAndDelete(bActive);
 	else if(lNum == 8)	 mbReloadFromCurrentPosition = bActive;
-	else if(lNum == 9)	 gpBase->mpConfigHandler->mbFastPhysicsLoad = bActive;
+	else if(lNum == 9)	 Interface<cLuxBase>::Get()->mpConfigHandler->mbFastPhysicsLoad = bActive;
 	else if(lNum == 10)	 mbDisableFlashBacks = bActive;
 	else if(lNum == 11)  mbDrawPhysics = bActive;
 	else if(lNum == 12)  mbShowErrorMessages = bActive;
 
-	else if(lNum == 13)  gpBase->mpPlayer->SetFreeCamActive(bActive);
-	else if(lNum == 14)  gpBase->mpPlayer->SetFreeCamSpeed( cMath::Max((float)aData.mlVal/ 100.0f, 0.001f) );
+	else if(lNum == 13)  Interface<cLuxBase>::Get()->mpPlayer->SetFreeCamActive(bActive);
+	else if(lNum == 14)  Interface<cLuxBase>::Get()->mpPlayer->SetFreeCamSpeed( cMath::Max((float)aData.mlVal/ 100.0f, 0.001f) );
 
 	else if(lNum == 17)  SetFastForward(bActive);
 
@@ -1570,8 +1461,8 @@ bool cLuxDebugHandler::LoadWorldFromFilePicker(iWidget* apWidget,const cGuiMessa
 	msCurrentFilePath = cString::GetFilePathW(sFilePath);
 	
 	tString sMapFile = cString::To8Char(cString::GetFileNameW(sFilePath));
-	gpBase->Reset();
-	gpBase->StartGame(sMapFile, "", "");
+	Interface<cLuxBase>::Get()->Reset();
+	Interface<cLuxBase>::Get()->StartGame(sMapFile, "", "");
 	
 	return true;		
 }
@@ -1583,7 +1474,7 @@ bool cLuxDebugHandler::PressTelportPlayer(iWidget* apWidget,const cGuiMessageDat
 {
 	if(mpCBPlayerStarts->GetSelectedItem()<0) return true;
 
-    cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
+    cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
 	
 	const cWidgetItem *pItem = mpCBPlayerStarts->GetItem(mpCBPlayerStarts->GetSelectedItem());
 	pMap->PlacePlayerAtStartPos(cString::To8Char(pItem->GetText()));
@@ -1607,36 +1498,9 @@ kGuiCallbackDeclaredFuncEnd(cLuxDebugHandler, PressRecompileScript);
 
 //-----------------------------------------------------------------------
 
-bool cLuxDebugHandler::PressReloadInsanityEffect(iWidget* apWidget,const cGuiMessageData& aData)
-{
-	mpCBInsanityEvents->ClearItems();
-	mpCBInsanityEvents->SetSelectedItem(-1);
-
-	gpBase->mpInsanityHandler->ReloadEvents();
-
-	for(int i=0; i<gpBase->mpInsanityHandler->GetEventNum(); ++i)
-	{
-		iLuxInstanityEvent *pEvent = gpBase->mpInsanityHandler->GetEvent(i);
-		mpCBInsanityEvents->AddItem(pEvent->GetName());            
-	}
-	if(gpBase->mpInsanityHandler->GetEventNum()>0) 
-		mpCBInsanityEvents->SetSelectedItem(0);	
-
-	return true;
-}
-kGuiCallbackDeclaredFuncEnd(cLuxDebugHandler, PressReloadInsanityEffect); 
 
 //-----------------------------------------------------------------------
 
-bool cLuxDebugHandler::PressStartInsanityEffect(iWidget* apWidget,const cGuiMessageData& aData)
-{
-	if(mpCBInsanityEvents->GetSelectedItem() <0) return true;
-
-	gpBase->mpInsanityHandler->StartEvent(mpCBInsanityEvents->GetSelectedItem());
-
-	return true;
-}
-kGuiCallbackDeclaredFuncEnd(cLuxDebugHandler, PressStartInsanityEffect); 
 
 //-----------------------------------------------------------------------
 
@@ -1700,10 +1564,10 @@ bool cLuxDebugHandler::ChangeRendererBackend(iWidget* apWidget, const cGuiMessag
 									eRendererBackend_RayTraced : eRendererBackend_Standard;
 
 	// Saved on exit, same as the Options menu.
-	gpBase->mpConfigHandler->mRendererBackend = backend;
+	Interface<cLuxBase>::Get()->mpConfigHandler->mRendererBackend = backend;
 	// Deferred to the next frame boundary: this runs mid-frame and the switch
 	// destroys a renderer.
-	gpBase->mpEngine->GetGraphics()->RequestRendererBackend(backend);
+	Interface<cEngine>::Get()->GetGraphics()->RequestRendererBackend(backend);
 
 	return true;
 }
@@ -1715,7 +1579,7 @@ void cLuxDebugHandler::SyncRendererBackendCombo()
 {
 	if(mpCBRendererBackend == NULL) return;
 
-	eRendererBackend current = gpBase->mpEngine->GetGraphics()->GetRendererBackend();
+	eRendererBackend current = Interface<cEngine>::Get()->GetGraphics()->GetRendererBackend();
 	if(current == mLastSeenRendererBackend) return;
 
 	mLastSeenRendererBackend = current;
@@ -1731,7 +1595,7 @@ bool cLuxDebugHandler::ChangeIndirectLighting(iWidget* apWidget, const cGuiMessa
 	// The raster renderer reads the preset on the next frame.
 	iRenderer::SetIndirectLightingQuality(aData.mlVal);
 	// Saved on exit, same as the Options menu.
-	gpBase->mpConfigHandler->mlIndirectLighting = aData.mlVal;
+	Interface<cLuxBase>::Get()->mpConfigHandler->mlIndirectLighting = aData.mlVal;
 	mlLastSeenIndirectLighting = aData.mlVal;
 
 	return true;
@@ -1743,7 +1607,7 @@ kGuiCallbackDeclaredFuncEnd(cLuxDebugHandler, ChangeIndirectLighting);
 bool cLuxDebugHandler::ChangeRcSoftwareRays(iWidget* apWidget, const cGuiMessageData& aData)
 {
 	// The Standard renderer picks the tracer each frame; switching resets RC history.
-	gpBase->mpEngine->GetGraphics()->rcSoftwareRays = aData.mlVal != 0;
+	Interface<cEngine>::Get()->GetGraphics()->rcSoftwareRays = aData.mlVal != 0;
 	return true;
 }
 kGuiCallbackDeclaredFuncEnd(cLuxDebugHandler, ChangeRcSoftwareRays);
@@ -1751,7 +1615,7 @@ kGuiCallbackDeclaredFuncEnd(cLuxDebugHandler, ChangeRcSoftwareRays);
 bool cLuxDebugHandler::ChangeTranslucentDebug(iWidget* apWidget, const cGuiMessageData& aData)
 {
 	const uint32_t lBit = 1u << apWidget->GetUserValue();
-	uint32_t &lMask = gpBase->mpEngine->GetGraphics()->translucentDebugMask;
+	uint32_t &lMask = Interface<cEngine>::Get()->GetGraphics()->translucentDebugMask;
 	lMask = aData.mlVal != 0 ? (lMask | lBit) : (lMask & ~lBit);
 	return true;
 }

@@ -68,7 +68,7 @@ namespace hpl {
 		bool HasParent(){ return mpParentNode!=NULL;}
 
 		bool IsActive(){ return mbIsActive; }
-		void SetActive(bool abActive){ mbIsActive = abActive; }
+		virtual void SetActive(bool abActive){ mbIsActive = abActive; }
 
 		cVector3f GetLocalPosition();
 		cMatrixf& GetLocalMatrix();

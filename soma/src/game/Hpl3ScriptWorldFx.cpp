@@ -39,7 +39,7 @@ namespace hpl3script {
 
 namespace {
 
-cLuxMap *CurrentMap() { return gpBase && gpBase->mpMapHandler ? gpBase->mpMapHandler->GetCurrentMap() : nullptr; }
+cLuxMap *CurrentMap() { return Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpMapHandler ? Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() : nullptr; }
 cWorld *CurrentWorld() {
   cLuxMap *m = CurrentMap();
   return m ? m->GetWorld() : nullptr;
@@ -391,7 +391,7 @@ void PropAlignRotation(const std::string &asName, const std::string &asTarget, f
 bool EntityIsInPlayerFOV(const std::string &asName) {
   cLuxMap *m = CurrentMap();
   iLuxEntity *e = m ? m->GetEntityByName(asName) : nullptr;
-  cCamera *pCam = gpBase->mpPlayer ? gpBase->mpPlayer->GetCamera() : nullptr;
+  cCamera *pCam = Interface<cLuxBase>::Get()->mpPlayer ? Interface<cLuxBase>::Get()->mpPlayer->GetCamera() : nullptr;
   if (!e || !pCam) return false;
   iEntity3D *pEnt = e->GetMeshEntity() ? static_cast<iEntity3D *>(e->GetMeshEntity()) : e->GetAttachEntity();
   if (!pEnt) return false;
@@ -458,22 +458,7 @@ bool EntityAttachToEntity(const std::string &asName, const std::string &asParent
                           bool abUseRotation, bool abSnapToParent, bool) {
   cLuxMap *m = CurrentMap();
   iLuxEntity *pParent = m ? m->GetEntityByName(asParentName) : nullptr;
-  iPhysicsBody *pParentBody = iLuxProp::GetParentAttachBodyOf(pParent);
-  if (pParent && !asParentBodyName.empty()) {
-    pParentBody = nullptr;
-    for (int i = 0; i < pParent->GetBodyNum(); ++i) {
-      iPhysicsBody *b = pParent->GetBody(i);
-      if (!b) continue;
-      const tString &sName = b->GetName();
-      if (sName == asParentBodyName ||
-          (sName.size() > asParentBodyName.size() &&
-           sName.compare(sName.size() - asParentBodyName.size(), asParentBodyName.size(), asParentBodyName) == 0 &&
-           sName[sName.size() - asParentBodyName.size() - 1] == '_')) {
-        pParentBody = b;
-        break;
-      }
-    }
-  }
+  iPhysicsBody *pParentBody = iLuxProp::FindParentAttachBody(pParent, asParentBodyName);
   if (!pParentBody) {
     Error("Could not find parent entity '%s' (body '%s') for Entity_AttachToEntity\n", asParentName.c_str(),
           asParentBodyName.c_str());
@@ -520,7 +505,7 @@ cParticleSystem *ParticleSystemCreateAtEntity(const std::string &asPSName, const
     if (abAttach) pAttach->AddChild(pPS);
     else pPS->SetMatrix(pAttach->GetWorldMatrix());
   } else {
-    pPS->SetPosition(gpBase->mpPlayer->GetCharacterBody()->GetPosition());
+    pPS->SetPosition(Interface<cLuxBase>::Get()->mpPlayer->GetCharacterBody()->GetPosition());
   }
   return pPS;
 }

@@ -20,9 +20,20 @@
 #ifndef HPL_PARTICLE_LIFE_CURVE_H
 #define HPL_PARTICLE_LIFE_CURVE_H
 
+#include "graphics/Color.h"
 #include "math/Math.h"
 
 namespace hpl {
+
+	// Retail converts the interpolated colour and the system tint independently.
+	// Start brightness is stored as sqrt(brightness) in the authored RGB.
+	inline cColor ParticleLinearColor(cColor color, float brightness = 1.0f)
+	{
+		color.r *= color.r * brightness;
+		color.g *= color.g * brightness;
+		color.b *= color.b * brightness;
+		return color;
+	}
 
 	// Start -> middle -> end curve over a particle's normalized age afT (0..1),
 	// as used for size, colour and velocity. The middle value holds from

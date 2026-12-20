@@ -23,6 +23,9 @@
 #include "math/Math.h"
 
 #include "Constants.h"
+#include "impl/ReflectContext.h"
+#include "impl/ScriptMathTypes.h"
+#include "scene/LightReflect.h"
 
 namespace hpl {
 
@@ -93,3 +96,29 @@ namespace hpl {
 	//-----------------------------------------------------------------------
 
 }
+
+//-----------------------------------------------------------------------
+// Script reflection
+
+namespace hpl {
+
+void cLightDirectional::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cLightDirectional>("cLightDirectional");
+  binding.Adapter<[](cLightDirectional* p) { return script::tID::FromAddress(p); }>("tID GetID()");
+  binding.Cast<iEntity3D>("iEntity3D");
+  binding.Cast<iLight>("iLight");
+  BindLightMethods(binding);
+  binding.Adapter<[](cLightDirectional* self) -> const std::string& { return self->GetName(); }>("const tString& GetName() const");
+  binding.Adapter<[](cLightDirectional* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetLocalMatrix())); return m; }>("cMatrixf& GetLocalMatrix()");
+  binding.Adapter<[](cLightDirectional* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetWorldMatrix())); return m; }>("cMatrixf& GetWorldMatrix()");
+  binding.Adapter<[](cLightDirectional* self, const script::ScriptMatrix& a0) -> void { self->SetMatrix(a0); }>("void SetMatrix(const cMatrixf&in a_mtxTransform)");
+  binding.Adapter<[](cLightDirectional* self, const script::ScriptMatrix& a0) -> void { self->SetWorldMatrix(a0); }>("void SetWorldMatrix(const cMatrixf&in a_mtxWorldTransform)");
+  binding.Adapter<[](cLightDirectional* self, int a0, bool a1) -> void { self->SetRenderFlagBit(a0, a1); }>("void SetRenderFlagBit(int alFlagBit, bool abSet)");
+  binding.Adapter<[](cLightDirectional* self, int a0) -> bool { return self->GetRenderFlagBit(a0); }>("bool GetRenderFlagBit(int alFlagBit)");
+  binding.Adapter<[](cLightDirectional* self) -> int { return self->GetRenderFlags(); }>("int GetRenderFlags() const");
+  binding.Adapter<[](cLightDirectional* self, const cColor& a0) -> void { self->SetDiffuseColor(a0); }>("void SetDiffuseColor(const cColor&in aColor)");
+  binding.Adapter<[](cLightDirectional* self) -> int { return self->GetShadowCastersAffected(); }>("int GetShadowCastersAffected()");
+  binding.Adapter<[](cLightDirectional* self, int a0) -> void { self->SetShadowCastersAffected(a0); }>("void SetShadowCastersAffected(int alX)");
+}
+
+} // namespace hpl

@@ -2,6 +2,8 @@
 
 #include "impl/ScriptBind.h"
 
+#include <type_traits>
+
 namespace hpl {
 namespace script::detail {
 // Keep the script-visible receiver even for inherited methods. C++ then
@@ -18,6 +20,16 @@ struct Member<T, Method, R (C::*)(Args...)> {
 template<class T, auto Method, class C, class R, class... Args>
 struct Member<T, Method, R (C::*)(Args...) const>
     : Member<T, Method, R (C::*)(Args...)> {};
+
+// Public data members exposed through script getter/setter methods.
+template<class T, auto Field, class Signature = decltype(Field)> struct DataMember;
+
+template<class T, auto Field, class C, class R>
+struct DataMember<T, Field, R C::*> {
+  using Arg = std::conditional_t<std::is_scalar_v<R>, R, const R &>;
+  static Arg Get(T *self) { return self->*Field; }
+  static void Set(T *self, Arg value) { self->*Field = value; }
+};
 } // namespace script::detail
 
 // One context per pass inside RegisterWithProbe. No static registration or
@@ -33,6 +45,14 @@ public:
 
     template<auto F> ClassBinding &Method(const char *decl) {
       return Generic(decl, &script::GenObj<&script::detail::Member<T, F>::Invoke>);
+    }
+
+    // Getter/setter pair backed by a public field: Getter<&T::mX>("float GetX()").
+    template<auto F> ClassBinding &Getter(const char *decl) {
+      return Generic(decl, &script::GenObj<&script::detail::DataMember<T, F>::Get>);
+    }
+    template<auto F> ClassBinding &Setter(const char *decl) {
+      return Generic(decl, &script::GenObj<&script::detail::DataMember<T, F>::Set>);
     }
 
     // Use a typed adapter when script and native representations differ.

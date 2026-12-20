@@ -72,7 +72,7 @@ const tString &TextureName(ScriptTexture *t) {
 // ------------------------------------------------------------------ composite
 
 // Retail cGlobalScriptFuncs::GetViewport: the map handler's viewport.
-cViewport *LuxGetViewport() { return gpBase && gpBase->mpMapHandler ? gpBase->mpMapHandler->GetViewport() : nullptr; }
+cViewport *LuxGetViewport() { return Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpMapHandler ? Interface<cLuxBase>::Get()->mpMapHandler->GetViewport() : nullptr; }
 
 // Scripts call methods on the result without null checks; hand out the inert
 // object when there is no tone map so they keep running.
@@ -115,7 +115,7 @@ bool TMGetGrading(cPostEffect_ToneMap *t) { return TM(t) && t->GetColorGradingAc
 void TMSetSRGB(cPostEffect_ToneMap *t, bool x) { if (TM(t)) t->SetSRGBGamma(x); }
 float TMGetExposure(cPostEffect_ToneMap *t) { return TM(t) ? t->GetExposure() : 0.0f; }
 float TMGetTransitionTime(cPostEffect_ToneMap *) {
-  cLuxMap *m = gpBase && gpBase->mpMapHandler ? gpBase->mpMapHandler->GetCurrentMap() : nullptr;
+  cLuxMap *m = Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpMapHandler ? Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() : nullptr;
   return m ? m->GetWorld()->GetToneMapping().GetFadeTime() : 0.0f;
 }
 
@@ -137,7 +137,7 @@ void TMSetParams(cPostEffect_ToneMap *t, float key, float gamma, float grain, fl
 
 // Effect-level fades (retail drives these from cWorld); route to the map state.
 cToneMappingState *CurrentToneMapping() {
-  cLuxMap *m = gpBase && gpBase->mpMapHandler ? gpBase->mpMapHandler->GetCurrentMap() : nullptr;
+  cLuxMap *m = Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpMapHandler ? Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() : nullptr;
   return m ? &m->GetWorld()->GetToneMapping() : nullptr;
 }
 void TMFadeExposure(cPostEffect_ToneMap *, float exposure, float whiteCut, float time) {
@@ -154,9 +154,9 @@ void TMFadeGradingTexture(cPostEffect_ToneMap *, ScriptTexture *tex, float time)
 // effect that adds it to the viewport composite (as in retail).
 
 template <class TParams> iPostEffect *CreateEffect() {
-  if (!gpBase || !gpBase->mpEngine) return nullptr;
+  if (!Interface<cLuxBase>::Get() || !Interface<cEngine>::Get()) return nullptr;
   TParams params;
-  return gpBase->mpEngine->GetGraphics()->CreatePostEffect(&params);
+  return Interface<cEngine>::Get()->GetGraphics()->CreatePostEffect(&params);
 }
 iPostEffect *CreateChromaticAberration() { return CreateEffect<cPostEffectParams_ChromaticAberration>(); }
 iPostEffect *CreateRadialBlur() { return CreateEffect<cPostEffectParams_RadialBlur>(); }

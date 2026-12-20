@@ -35,6 +35,8 @@
 #include "engine/Engine.h"
 #include "scene/Scene.h"
 #include "scene/World.h"
+#include "impl/ReflectContext.h"
+#include "impl/ScriptMathTypes.h"
 
 namespace hpl {
 
@@ -733,6 +735,28 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	// The world only updates active entities: an event sound has to stop with its
+	// entity, and start over (as at load) when the entity is activated again.
+	void cSoundEntity::SetActive(bool abActive)
+	{
+		if(mpEvent && abActive != IsActive())
+		{
+			if(abActive)
+			{
+				mbStopped = false;
+				mbFadingOut = false;
+				mbEventStarted = false;
+				mfEventFadeVolume = mfEventFadeTarget = 1;
+				mfEventFadeSpeed = 0;
+			}
+			else
+			{
+				mpEvent->Stop(true);
+			}
+		}
+		iEntity3D::SetActive(abActive);
+	}
+
 	void cSoundEntity::SetupEvent(iSoundEvent *apEvent)
 	{
 		mpEvent = apEvent;
@@ -782,3 +806,49 @@ namespace hpl {
 	//-----------------------------------------------------------------------
 
 }
+
+//-----------------------------------------------------------------------
+// Script reflection
+
+namespace hpl {
+
+void cSoundEntity::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cSoundEntity>("cSoundEntity");
+  binding.Adapter<[](cSoundEntity* p) { return script::tID::FromAddress(p); }>("tID GetID()");
+  binding.Cast<iEntity3D>("iEntity3D");
+  binding.Method<&cSoundEntity::GetUniqueID>("int GetUniqueID()");
+  binding.Method<&cSoundEntity::UpdateLogic>("void UpdateLogic(float afTimeStep)");
+  binding.Adapter<[](cSoundEntity* self) -> const std::string& { return self->GetName(); }>("const tString& GetName() const");
+  binding.Method<&cSoundEntity::SetName>("void SetName(const tString&in asName)");
+  binding.Method<&cSoundEntity::HasParent>("bool HasParent()");
+  binding.Method<&cSoundEntity::IsActive>("bool IsActive() const");
+  binding.Method<&cSoundEntity::SetActive>("void SetActive(bool abActive)");
+  binding.Method<&cSoundEntity::GetLocalPosition>("cVector3f GetLocalPosition()");
+  binding.Adapter<[](cSoundEntity* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetLocalMatrix())); return m; }>("cMatrixf& GetLocalMatrix()");
+  binding.Method<&cSoundEntity::GetWorldPosition>("cVector3f GetWorldPosition()");
+  binding.Adapter<[](cSoundEntity* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetWorldMatrix())); return m; }>("cMatrixf& GetWorldMatrix()");
+  binding.Method<&cSoundEntity::SetPosition>("void SetPosition(const cVector3f&in avPos)");
+  binding.Adapter<[](cSoundEntity* self, const script::ScriptMatrix& a0) -> void { self->SetMatrix(a0); }>("void SetMatrix(const cMatrixf&in a_mtxTransform)");
+  binding.Method<&cSoundEntity::SetWorldPosition>("void SetWorldPosition(const cVector3f&in avWorldPos)");
+  binding.Adapter<[](cSoundEntity* self, const script::ScriptMatrix& a0) -> void { self->SetWorldMatrix(a0); }>("void SetWorldMatrix(const cMatrixf&in a_mtxWorldTransform)");
+  binding.Method<&cSoundEntity::GetTransformUpdateCount>("int GetTransformUpdateCount()");
+  binding.Method<&cSoundEntity::GetBoundingVolume>("cBoundingVolume@ GetBoundingVolume()");
+  binding.Method<&cSoundEntity::AddChild>("void AddChild(iEntity3D @apEntity)");
+  binding.Method<&cSoundEntity::RemoveChild>("void RemoveChild(iEntity3D @apEntity)");
+  binding.Method<&cSoundEntity::IsChild>("bool IsChild(iEntity3D @apEntity)");
+  binding.Method<&cSoundEntity::GetEntityParent>("iEntity3D@ GetEntityParent()");
+  binding.Adapter<[](cSoundEntity* self) -> void { self->Play(); }>("void Play()");
+  binding.Method<&cSoundEntity::Stop>("void Stop(bool abPlayEndSound)");
+  binding.Method<&cSoundEntity::FadeIn>("void FadeIn(float afSpeed)");
+  binding.Method<&cSoundEntity::FadeOut>("void FadeOut(float afSpeed)");
+  binding.Method<&cSoundEntity::IsStopped>("bool IsStopped()");
+  binding.Method<&cSoundEntity::IsFadingOut>("bool IsFadingOut()");
+  binding.Method<&cSoundEntity::GetRemoveWhenOver>("bool GetRemoveWhenOver()");
+  binding.Method<&cSoundEntity::SetVolume>("void SetVolume(float afX)");
+  binding.Method<&cSoundEntity::GetVolume>("float GetVolume()");
+  binding.Method<&cSoundEntity::GetMinDistance>("float GetMinDistance()");
+  binding.Method<&cSoundEntity::GetMaxDistance>("float GetMaxDistance()");
+  binding.Method<&cSoundEntity::GetCreationID>("int GetCreationID()");
+}
+
+} // namespace hpl

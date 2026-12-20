@@ -93,7 +93,7 @@ bool cLuxScriptObject::Load(const tString& asObjName, const tString& asFile, con
 	tString sFile = cString::GetFileName(asFile);
 
 	tString sMessages;
-	mpScriptHandle = gpBase->mpEngine->GetResources()->GetScriptManager()->CreateScript(sFile, &sMessages);
+	mpScriptHandle = Interface<cEngine>::Get()->GetResources()->GetScriptManager()->CreateScript(sFile, &sMessages);
 	mpScript = dynamic_cast<cSqScript*>(mpScriptHandle.Get());
 	if(mpScript==NULL)
 	{
@@ -360,7 +360,7 @@ bool cLuxScriptObject::RunGlobalFunc(const tString& asObjName, const tString& as
 	if(pObj==NULL)
 	{
 		// HPL3 map scripts are script objects named after the map.
-		cLuxMap *pMap = gpBase->mpMapHandler ? gpBase->mpMapHandler->GetCurrentMap() : NULL;
+		cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler ? Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() : NULL;
 		if(pMap && pMap->GetName()==asObjName && pMap->RunScriptMethodVoidNested("void " + asFunc + "()"))
 			return true;
 

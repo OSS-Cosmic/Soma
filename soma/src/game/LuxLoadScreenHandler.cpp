@@ -34,9 +34,9 @@ cLuxLoadScreenHandler::cLuxLoadScreenHandler() : iLuxUpdateable("LuxLoadScreenHa
 {
 	///////////////////////////////
 	//Get Engine
-	mpGui = gpBase->mpEngine->GetGui();
-	mpScene = gpBase->mpEngine->GetScene();
-	mpGraphics = gpBase->mpEngine->GetGraphics();
+	mpGui = Interface<cEngine>::Get()->GetGui();
+	mpScene = Interface<cEngine>::Get()->GetScene();
+	mpGraphics = Interface<cEngine>::Get()->GetGraphics();
 
 	///////////////////////////////
 	//Setup GUI stuff
@@ -70,20 +70,20 @@ cLuxLoadScreenHandler::cLuxLoadScreenHandler() : iLuxUpdateable("LuxLoadScreenHa
 
 	///////////////////////////////
 	//Load config
-	cConfigFile *pMenuCfg = gpBase->mpMenuCfg;
+	cConfigFile *pMenuCfg = Interface<cLuxBase>::Get()->mpMenuCfg;
 
 	mpFontDefault = NULL;
 
-	mvLoadingFontSize = gpBase->mpMenuCfg->GetVector2f("LoadScreen","LoadingFontSize", 0);
-	mvTextFontSize = gpBase->mpMenuCfg->GetVector2f("LoadScreen","TextFontSize", 0);
-	mfLoadingY = gpBase->mpMenuCfg->GetFloat("LoadScreen","LoadingY", 0);
-	mfTextWithImageY = gpBase->mpMenuCfg->GetFloat("LoadScreen","TextWithImageY", 0);
-	mfTextAloneY = gpBase->mpMenuCfg->GetFloat("LoadScreen","TextAloneY", 0);
-	mfImageY = gpBase->mpMenuCfg->GetFloat("LoadScreen","ImageY", 0);
-	mfTextMaxWidth = gpBase->mpMenuCfg->GetFloat("LoadScreen","TextMaxWidth", 0);
+	mvLoadingFontSize = Interface<cLuxBase>::Get()->mpMenuCfg->GetVector2f("LoadScreen","LoadingFontSize", 0);
+	mvTextFontSize = Interface<cLuxBase>::Get()->mpMenuCfg->GetVector2f("LoadScreen","TextFontSize", 0);
+	mfLoadingY = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("LoadScreen","LoadingY", 0);
+	mfTextWithImageY = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("LoadScreen","TextWithImageY", 0);
+	mfTextAloneY = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("LoadScreen","TextAloneY", 0);
+	mfImageY = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("LoadScreen","ImageY", 0);
+	mfTextMaxWidth = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("LoadScreen","TextMaxWidth", 0);
 
-	mfFadeOutTime = gpBase->mpMenuCfg->GetFloat("LoadScreen","FadeOutTime", 0);
-	mfTextDurationMul = gpBase->mpMenuCfg->GetFloat("LoadScreen","TextDurationMul", 0);
+	mfFadeOutTime = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("LoadScreen","FadeOutTime", 0);
+	mfTextDurationMul = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("LoadScreen","TextDurationMul", 0);
 }
 
 //-----------------------------------------------------------------------
@@ -102,7 +102,7 @@ cLuxLoadScreenHandler::~cLuxLoadScreenHandler()
 
 void cLuxLoadScreenHandler::LoadFonts()
 {
-	tString sFontFile = gpBase->mpMenuCfg->GetString("LoadScreen","DefaultFont","");
+	tString sFontFile = Interface<cLuxBase>::Get()->mpMenuCfg->GetString("LoadScreen","DefaultFont","");
 	mpFontDefault = LoadFont(sFontFile);
 }
 
@@ -156,7 +156,7 @@ void cLuxLoadScreenHandler::Update(float afTimeStep)
 
 void cLuxLoadScreenHandler::OnEnterContainer(const tString& asOldContainer)
 {
-	gpBase->mpInputHandler->ChangeState(eLuxInputState_LoadScreen);
+	Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_LoadScreen);
 
 	mpViewport->SetActive(true);
 	mpViewport->SetVisible(true);
@@ -197,7 +197,7 @@ void cLuxLoadScreenHandler::GameScreenLoadDone(const tString& asEndSound ,float 
 	if(msCurrentGameScreenTextEntry!="")
 	{
 		tWString sLoadText = kTranslate(msLoadTextCat, msCurrentGameScreenTextEntry);
-		float fTimeWanted = gpBase->mpHelpFuncs->GetStringDuration(sLoadText)*mfTextDurationMul;
+		float fTimeWanted = Interface<cLuxBase>::Get()->mpHelpFuncs->GetStringDuration(sLoadText)*mfTextDurationMul;
 		if(fTimeWanted > afLoadTime)
 		{
 			mfExtraTime = fTimeWanted - afLoadTime;
@@ -209,7 +209,7 @@ void cLuxLoadScreenHandler::GameScreenLoadDone(const tString& asEndSound ,float 
 	
 	/////////////////////////////
 	// Change State
-	gpBase->mpEngine->GetUpdater()->SetContainer("LoadScreen");
+	Interface<cEngine>::Get()->GetUpdater()->SetContainer("LoadScreen");
 
 }
 
@@ -237,9 +237,9 @@ void cLuxLoadScreenHandler::DrawGameScreen()
 	msCurrentGameScreenImage = msLoadTextImage;
 
 	mfLoadingAlpha = 1.0f;
-	DrawGameScreen(gpBase->mpHelpFuncs->GetSet());
+	DrawGameScreen(Interface<cLuxBase>::Get()->mpHelpFuncs->GetSet());
 
-	gpBase->mpHelpFuncs->DrawSetToScreen();
+	Interface<cLuxBase>::Get()->mpHelpFuncs->DrawSetToScreen();
 
 }
 
@@ -249,13 +249,13 @@ void cLuxLoadScreenHandler::DrawMenuScreen()
 {
 	tWString sLoading = kTranslate("General", "Loading");
 
-	cGuiSet *pSet = gpBase->mpHelpFuncs->GetSet();
+	cGuiSet *pSet = Interface<cLuxBase>::Get()->mpHelpFuncs->GetSet();
 
 	//////////////////////
 	//Load Image
 	// SOMA: game.cfg General/SplashScreen (retail cLuxLoadHandler draws it
 	// full screen while booting). Amnesia: menu_loading_screen.jpg, centered.
-	tString sSplash = gpBase->mpGameCfg ? gpBase->mpGameCfg->GetString("General", "SplashScreen", "") : "";
+	tString sSplash = Interface<cLuxBase>::Get()->mpGameCfg ? Interface<cLuxBase>::Get()->mpGameCfg->GetString("General", "SplashScreen", "") : "";
 	cGuiGfxElement *pImage = mpGui->CreateGfxTexture(sSplash.empty() ? "menu_loading_screen.jpg" : sSplash,
 													 eGuiMaterial_Alpha, eTextureType_Rect);
 
@@ -263,7 +263,7 @@ void cLuxLoadScreenHandler::DrawMenuScreen()
 	//Draw Image
 	if(pImage && sSplash.empty()==false)
 	{
-		pSet->DrawGfx(pImage, cVector3f(-gpBase->mvHudVirtualOffset.x, -gpBase->mvHudVirtualOffset.y, 0), gpBase->mvHudVirtualSize);
+		pSet->DrawGfx(pImage, cVector3f(-Interface<cLuxBase>::Get()->mvHudVirtualOffset.x, -Interface<cLuxBase>::Get()->mvHudVirtualOffset.y, 0), Interface<cLuxBase>::Get()->mvHudVirtualSize);
 	}
 	else if(pImage)
 	{
@@ -277,7 +277,7 @@ void cLuxLoadScreenHandler::DrawMenuScreen()
 	cVector3f vPos(400, 530,1);
 	if(mpFontDefault) pSet->DrawFont(sLoading, mpFontDefault, vPos, vSize, cColor(1,1), eFontAlign_Center);
 
-	gpBase->mpHelpFuncs->DrawSetToScreen();
+	Interface<cLuxBase>::Get()->mpHelpFuncs->DrawSetToScreen();
 
 	//////////////////////
 	//Destroy Image
@@ -319,12 +319,12 @@ void cLuxLoadScreenHandler::Exit()
 		msCurrentImage = "";
 	}
 
-	gpBase->mpEngine->GetUpdater()->SetContainer("Default");
-	gpBase->mpInputHandler->ChangeState(eLuxInputState_Game);
+	Interface<cEngine>::Get()->GetUpdater()->SetContainer("Default");
+	Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_Game);
 
 	if(mState == eLuxLoadScreenState_Game)
 	{
-		gpBase->mpHelpFuncs->PlayGuiSoundData(msGameScreenEndSound, eSoundEntryType_Gui);
+		Interface<cLuxBase>::Get()->mpHelpFuncs->PlayGuiSoundData(msGameScreenEndSound, eSoundEntryType_Gui);
 	}
 }
 

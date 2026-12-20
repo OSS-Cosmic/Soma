@@ -13,6 +13,8 @@
 #include "graphics/RIResourceUploader.h"
 #include "graphics/RIVK.h"
 #include "graphics/GlobalManagedSets.h"
+#include "graphics/LightProbeQuery.h"
+#include "graphics/StandardLightLevelProbes.h"
 #include "graphics/GBufferMRTPipelineDesc.h"
 #include "graphics/StandardShadowCull.h"
 #include "graphics/DecalPipelineDesc.h"
@@ -24,6 +26,7 @@
 #include "graphics/VertexBuffer.h"
 #include "scene/Viewport.h"
 #include "scene/World.h"
+#include "scene/EnvironmentParticles.h"
 #include "graphics/PostEffectComposite.h"
 #include "graphics/PostEffect_ToneMap.h"
 #include "graphics/WorldLightBindings.h"
@@ -277,6 +280,7 @@ cStandardRenderer::cStandardRenderer(cGraphics *apGraphics,
   m_translucent =
       std::make_unique<cStandardTranslucentPass>(mpGraphics, apResources);
   m_water = std::make_unique<cStandardWaterPass>(mpGraphics, apResources);
+  m_lightLevelProbes = std::make_unique<cStandardLightLevelProbes>(mpGraphics);
   m_ambientOcclusion =
       std::make_unique<cStandardAmbientOcclusionPass>(mpGraphics, apResources);
   m_depthOfField =
@@ -582,6 +586,11 @@ bool cStandardRenderer::LoadData() {
     return false;
   if (!loadPass(m_water && m_water->LoadData(), "water"))
     return false;
+  // Optional: without it AffectedByLightLevel materials draw at full level.
+  if (m_lightLevelProbes && m_lightLevelProbes->Init()) {
+    m_translucent->SetLightLevelProbes(m_lightLevelProbes.get());
+    m_particles->SetLightLevelProbes(m_lightLevelProbes.get());
+  }
   if (!loadPass(m_occlusionCull && m_occlusionCull->LoadData(), "occlusion cull"))
     return false;
   // The pyramid is held in a combined SHADER_RESOURCE + UNORDERED_ACCESS state
@@ -688,7 +697,9 @@ bool cStandardRenderer::LoadData() {
     m_lightingRcLoaded =
         load(m_lightingRc, "Standard.lightRc.3d", "Standard.lightRc");
   if (!m_radianceCascadesLoaded || !m_lightingRcLoaded)
-    Warning("Standard renderer could not load RC lighting. Direct lighting will be unshadowed.\n");
+    Warning("Standard renderer could not load RC lighting. Direct lighting will be unshadowed, "
+            "and the gameplay light sensor is off: darkness, photocells and enemy glow keep "
+            "their startup readings.\n");
   if (!m_lightGridLoaded) {
     auto bin = RIProgram::loadShaderStage(mpResources->GetFileSearcher(),
                                           "LightGridBuildPass.cs", "binLights");
@@ -739,6 +750,12 @@ bool cStandardRenderer::LoadData() {
 }
 
 void cStandardRenderer::DestroyData() {
+  if (m_translucent)
+    m_translucent->SetLightLevelProbes(nullptr);
+  if (m_particles)
+    m_particles->SetLightLevelProbes(nullptr);
+  if (m_lightLevelProbes)
+    m_lightLevelProbes->Dispose();
   if (m_hiZ)
     m_hiZ->DestroyData();
   m_hiZLoaded = false;
@@ -2539,9 +2556,11 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   gpuSectionEnd();
   // RC also traces direct visibility, so it runs even at GI quality zero.
   const bool useRc = m_radianceCascadesLoaded && m_lightingRcLoaded;
-  // The RC light sensor re-arms this when it records; without RC this frame,
-  // gameplay darkness falls back to the legacy CPU estimate.
-  mpGraphics->standardProbeSensor = false;
+  // Collect the gameplay light sensor's finished answers. Every frame, even
+  // one that records no cascades: an answer may still be in flight.
+  if (mpGraphics->lightProbe)
+    mpGraphics->lightProbe->Poll(&mpGraphics->device,
+                                 mpGraphics->graphicsTimeline.completed(&mpGraphics->device));
   if (useRc) {
     if (!state->radianceCascades)
       state->radianceCascades = std::make_shared<StandardRadianceCascadeTargets>();
@@ -2561,6 +2580,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     rcInputs.frustum = apFrustum;
     rcInputs.world = apWorld;
     rcInputs.frameBinding = frameBinding;
+    rcInputs.lightLevelProbes = m_lightLevelProbes.get();
     radianceCascadesRecorded = m_radianceCascades->Record(
         &mpGraphics->primary.cmds[0], mpGraphics->frameIndex,
         *state->radianceCascades, state->width, state->height, rcInputs);
@@ -2937,7 +2957,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     };
     // Billboard and beam streams are copied into this frame's scratch ring,
     // keeping every viewport independent.
-    auto drawParticles = [&](std::span<iRenderable *> segment) {
+    auto drawParticles = [&](std::span<iRenderable *> segment,
+                             cStandardParticlePass::EnvironmentDraw *field = nullptr,
+                             float focusScale = 0.f) {
       RIGpuScope _gsSegment(&mpGraphics->profiler, &mpGraphics->primary.cmds[0],
                             "Standard.translucent.particles");
       if (segment.empty() || !particlesReady)
@@ -2958,6 +2980,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       // The pass opens and closes this scope itself: a refractive emitter
       // closes it to copy the scene, then reopens it.
       cStandardParticlePass::Scope scope;
+      scope.environment = field;
+      scope.focusEnd = field ? apWorld->GetDepthOfFieldFocusEnd() : 0.f;
+      scope.focusScale = focusScale;
       scope.begin = [&]() {
         RIRenderingAttachment color = {};
         // renderTargetView is the SHADER_RESOURCE_2D view; D3D12 needs the
@@ -3043,10 +3068,26 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
 
     // Script depth of field (cWorld::SetDepthOfField*), on the finished opaque
     // HDR scene before any translucent, as retail RenderDOF placed it.
-    if (m_depthOfFieldLoaded)
-      m_depthOfField->Render(&mpGraphics->primary.cmds[0],
-                             mpGraphics->frameIndex, state, index, apFrustum,
-                             apWorld);
+    const bool dof = m_depthOfFieldLoaded && m_depthOfField->Render(
+        &mpGraphics->primary.cmds[0], mpGraphics->frameIndex, state, index,
+        apFrustum, apWorld);
+
+    // A camera-following field has no useful translucent sort depth. Retail
+    // places it before the sorted list and splits off a near layer under DoF.
+    auto *field = apWorld->GetEnvironmentParticles(0);
+    iRenderable *fieldDraw[] = {field};
+    cStandardParticlePass::EnvironmentDraw environmentDraw;
+    float focusScale = 0.f;
+    if (field && particlesReady && apWorld->GetEnvironmentParticlesActive() &&
+        field->IsVisible()) {
+      if (dof) {
+        const float width = apWorld->GetDepthOfFieldFocusEnd() -
+                            apWorld->GetDepthOfFieldFocusStart();
+        focusScale = 2.f * std::max(apWorld->GetDepthOfFieldFalloff(), 1e-15f) /
+                     std::max(width, 1e-5f);
+      }
+      drawParticles(fieldDraw, &environmentDraw, focusScale);
+    }
 
     auto translucent =
         m_rendererList.GetRenderableItems(eRenderListType_Translucent);
@@ -3054,6 +3095,11 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     bool currentParticleRun = false;
     for (size_t i = 0; i < translucent.size(); ++i) {
       iRenderable *object = translucent[i];
+      if (field && object == field) {
+        flush(currentParticleRun, translucent.subspan(begin, i - begin));
+        begin = i + 1;
+        continue;
+      }
       if (object && object->GetMaterial() &&
           object->GetMaterial()->GetMaterialID() == MaterialID::Water) {
         flush(currentParticleRun, translucent.subspan(begin, i - begin));
@@ -3078,6 +3124,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       }
     }
     flush(currentParticleRun, translucent.subspan(begin));
+    if (environmentDraw.indexCount && dof)
+      drawParticles(fieldDraw, &environmentDraw, -focusScale);
   }
 
   // Every Standard pass above leaves the render depth in SHADER_RESOURCE.

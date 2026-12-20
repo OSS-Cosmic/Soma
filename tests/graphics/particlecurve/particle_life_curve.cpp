@@ -9,6 +9,14 @@
 
 using namespace hpl;
 
+UTEST(ParticleColor, LinearizesBeforeBrightnessAndPreservesCoverage) {
+  const cColor result = ParticleLinearColor(cColor(0.5f, 0.25f, 2.0f, 0.25f), 2.0f);
+  EXPECT_NEAR(0.5f, result.r, 1e-6f);
+  EXPECT_NEAR(0.125f, result.g, 1e-6f);
+  EXPECT_NEAR(8.0f, result.b, 1e-6f);
+  EXPECT_NEAR(0.25f, result.a, 1e-6f);
+}
+
 UTEST(ParticleEasing, NamesParseCaseInsensitively) {
   EXPECT_EQ((int)eEasing_Linear, (int)cMath::ToEasing("Linear"));
   EXPECT_EQ((int)eEasing_SineIn, (int)cMath::ToEasing("SineIn"));

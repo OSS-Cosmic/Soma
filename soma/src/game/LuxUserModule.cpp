@@ -110,7 +110,7 @@ void cLuxUserModule::CreateModulesFromFile(const tString& asFile)
 		return;
 	}
 
-	cResources *pResources = gpBase->mpEngine->GetResources();
+	cResources *pResources = Interface<cEngine>::Get()->GetResources();
 	if(pResources->GetFileSearcher()->GetFilePath(cString::GetFileName(asFile)).empty())
 		return; // Amnesia data: no user modules
 
@@ -138,8 +138,8 @@ void cLuxUserModule::CreateModulesFromFile(const tString& asFile)
 
 		Log("  Creating user module '%s' (%s, id %d)\n", sName.c_str(), sClass.c_str(), lId);
 		cLuxUserModule *pModule = hplNew(cLuxUserModule, (sName, lId));
-		if(bGlobal) gpBase->AddGlobalModule(pModule);
-		else		gpBase->AddModule(pModule, sContainer);
+		if(bGlobal) Interface<cLuxBase>::Get()->AddGlobalModule(pModule);
+		else		Interface<cLuxBase>::Get()->AddModule(pModule, sContainer);
 
 		// A failed load stays registered as an inert module so ids still resolve.
 		pModule->Load(sFile, sClass);

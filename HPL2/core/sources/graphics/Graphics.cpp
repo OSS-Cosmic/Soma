@@ -35,6 +35,7 @@
 #include "graphics/DecalCreator.h"
 #include "graphics/HybridRenderer.h"
 #include "graphics/StandardRenderer.h"
+#include "graphics/GlobalManagedSets.h"
 #include "graphics/GpuParticles.h"
 #include "graphics/GpuSkinningPass.h"
 #include "graphics/LightProbeQuery.h"
@@ -146,7 +147,7 @@ cGraphics::~cGraphics() {
   Log("--------------------------------------------------------\n");
 
   // Interface<cGraphics> is still registered here (cEngine unregisters
-  // everything at the very end of ~cEngine): InitGlobalManagedSets and
+  // everything at the very end of ~cEngine): the global managed set and
   // GPU-resource destructors reach this object via
   // Interface<cGraphics>::Get() throughout its lifetime, including the
   // teardown drains below.
@@ -219,7 +220,11 @@ void cGraphics::DestroyRenderObjects() {
 
   // Destroy the global managed set after the renderers (which only borrow
   // its layout). Idempotent.
-  ShutdownGlobalManagedSets(&device);
+  if (globalset) {
+    globalset->destroy(&device);
+    delete globalset;
+    globalset = nullptr;
+  }
 
   STLDeleteAll(mlstPostEffectComposites);
   STLDeleteAll(mlstPostEffects);
@@ -778,7 +783,12 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
   // Build the engine-lifetime global managed set (set 0) before any renderer
   // or texture needs it. cTextureManager (already constructed with cResources)
   // writes texture descriptors into it; renderers borrow its layout.
-  InitGlobalManagedSets(&device, apResources);
+  globalset = new GlobalManagedSets();
+  if (!globalset->initialize(&device, apResources)) {
+    delete globalset;
+    globalset = nullptr;
+    FatalError("Failed to initialize global managed scene buffers\n");
+  }
 
   // Gameplay illumination sensor. Lives for the life of the device: its buffers
   // are a few hundred bytes and the alternative (allocating per map) would make

@@ -13,6 +13,7 @@
 #include "system/LowLevelSystem.h"
 #include "graphics/GraphicUtils.h"
 #include "graphics/LightProbeQuery.h"
+#include "graphics/StandardLightLevelProbes.h"
 #include "graphics/Material.h"
 #include "graphics/Renderable.h"
 #include "graphics/VertexBuffer.h"
@@ -333,12 +334,14 @@ bool cStandardRadianceCascades::LoadData() {
     LoadProgram(m_pixelClaim, "RcSplit.cs", "rcPixelRayClaim");
     LoadProgram(m_pixelTrace, "RcSplit.cs", "rcPixelRayTrace");
     LoadProgram(m_probe, "RcProbe.cs", "rcProbe");
+    LoadProgram(m_probeDirect, "RcProbeDirect.cs", "rcProbeDirect");
     LoadProgram(m_merge, "RcResolve.cs", "rcMergeProbes");
     LoadProgram(m_gather, "RcGather.cs", "rcGather");
     if (m_shadowRQ.program) {
       LoadProgram(m_depositRQ, "RcSplitRQ.cs", "rcDepositRays");
       LoadProgram(m_pixelTraceRQ, "RcSplitRQ.cs", "rcPixelRayTrace");
       LoadProgram(m_probeRQ, "RcProbeRQ.cs", "rcProbe");
+      LoadProgram(m_probeDirectRQ, "RcProbeDirectRQ.cs", "rcProbeDirect");
     }
   } else {
     DestroyData();
@@ -350,7 +353,8 @@ void cStandardRadianceCascades::DestroyData() {
   for (ComputeProgram *p : {&m_gather, &m_shadow, &m_filter, &m_spatial, &m_indirectTemporal,
                             &m_indirectSpatial, &m_shadowRQ, &m_voxelAge, &m_age, &m_register,
                             &m_compact, &m_lightGrid, &m_deposit, &m_depositRQ, &m_merge,
-                            &m_pixelClaim, &m_pixelTrace, &m_pixelTraceRQ, &m_probe, &m_probeRQ})
+                            &m_pixelClaim, &m_pixelTrace, &m_pixelTraceRQ, &m_probe, &m_probeRQ,
+                            &m_probeDirect, &m_probeDirectRQ})
     DeferProgram(mpGraphics, p->program);
   m_loaded = false;
 }
@@ -467,9 +471,6 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
                                        StandardRadianceCascadeTargets &targets, uint32_t width,
                                        uint32_t height, const Inputs &inputs) {
   ZoneScopedN("cStandardRadianceCascades::Record");
-  // Re-armed below when this frame's sensor can answer; gameplay falls back otherwise.
-  if (mpGraphics)
-    mpGraphics->standardProbeSensor = false;
   if (!m_loaded || !cmd || width == 0 || height == 0 || !inputs.position || !inputs.normal ||
       !inputs.surface || !inputs.velocity || !inputs.world)
     return false;
@@ -662,6 +663,44 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     return true;
   };
 
+  // The light sensor: world points measured with the traced shadows the frame
+  // shows, plus the cascade bounce light when this frame has it. `base` is the
+  // binding set of the pass it rides on. Without scene geometry it stays
+  // silent, rather than handing out unoccluded readings.
+  const auto dispatchSensor = [&](const std::vector<RIProgram::DescriptorBinding> &base,
+                                  ComputeProgram &program) {
+    if (!program.program || !constants.geometry.z)
+      return;
+    const auto run = [&](RIBuffer *requests, uint64_t requestRange, RIBuffer *results,
+                         uint64_t resultRange, uint32_t count) {
+      std::vector<RIProgram::DescriptorBinding> pb = base;
+      pb.emplace_back("gProbeRequests", RIDescriptor::storageBuffer(dev, requests, 0, requestRange));
+      pb.emplace_back("gProbeResults", RIDescriptor::storageBuffer(dev, results, 0, resultRange));
+      const cLightProbeQuery::cPushConstants push = {0u, count};
+      Dispatch(cmd, frameIndex, program, pb, &push, sizeof(push), count, 1);
+    };
+    // Gameplay (cLightProbeQuery): darkness, photocells, enemy glow. Read back.
+    cLightProbeQuery *query = mpGraphics->lightProbe;
+    RIBuffer *requests = query ? query->GetRequestBuffer(mpGraphics->frameIndex) : nullptr;
+    RIBuffer *results = query ? query->GetResultBuffer(mpGraphics->frameIndex) : nullptr;
+    if (requests && results && query->WantsDispatch() && query->BeginFrame(mpGraphics->frameIndex)) {
+      RIGpuScope scope(&mpGraphics->profiler, cmd, "RC.LightProbe");
+      run(requests, query->GetRequestBufferRange(), results, query->GetResultBufferRange(),
+          query->GetPushConstants().mlProbeCount);
+      query->RecordReadback(dev, cmd, mpGraphics->frameIndex, mpGraphics->graphicsTimeline.pending() + 1);
+    }
+    // AffectedByLightLevel translucents and particles. Stays on the GPU.
+    uint32_t count = 0;
+    if (inputs.lightLevelProbes && inputs.lightLevelProbes->BeginDispatch(cmd, count)) {
+      RIGpuScope scope(&mpGraphics->profiler, cmd, "RC.LightLevelProbes");
+      run(inputs.lightLevelProbes->GetRequestBuffer(),
+          inputs.lightLevelProbes->GetRequestBufferRange(),
+          inputs.lightLevelProbes->GetResultBuffer(),
+          inputs.lightLevelProbes->GetResultBufferRange(), count);
+      inputs.lightLevelProbes->EndDispatch(cmd);
+    }
+  };
+
   if (split) {
     std::vector<RIProgram::DescriptorBinding> b = {inputs.frameBinding, targets.constants, position,
                                                    normal};
@@ -748,27 +787,7 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     }
     RecordStats(cmd, targets, frameIndex, constants.slots, constants.baseSlots);
 
-    // Gameplay light sensor (cLightProbeQuery): the darkness/sanity reading
-    // from the same traced shadows and cascade bounce light the frame shows.
-    auto &probe = tlas ? m_probeRQ : m_probe;
-    cLightProbeQuery *query = mpGraphics->lightProbe;
-    if (query && probe.program) {
-      mpGraphics->standardProbeSensor = true;
-      query->Poll(dev, mpGraphics->graphicsTimeline.completed(dev));
-      RIBuffer *requests = query->GetRequestBuffer(mpGraphics->frameIndex);
-      RIBuffer *results = query->GetResultBuffer(mpGraphics->frameIndex);
-      if (query->WantsDispatch() && requests && results && query->BeginFrame(mpGraphics->frameIndex)) {
-        RIGpuScope scope(&mpGraphics->profiler, cmd, "RC.LightProbe");
-        std::vector<RIProgram::DescriptorBinding> pb = b;
-        pb.emplace_back("gProbeRequests",
-                        RIDescriptor::storageBuffer(dev, requests, 0, query->GetRequestBufferRange()));
-        pb.emplace_back("gProbeResults",
-                        RIDescriptor::storageBuffer(dev, results, 0, query->GetResultBufferRange()));
-        const cLightProbeQuery::cPushConstants push = query->GetPushConstants();
-        Dispatch(cmd, frameIndex, probe, pb, &push, sizeof(push), push.mlProbeCount, 1);
-        query->RecordReadback(dev, cmd, mpGraphics->frameIndex, mpGraphics->graphicsTimeline.pending() + 1);
-      }
-    }
+    dispatchSensor(b, tlas ? m_probeRQ : m_probe);
   }
 
   // Trace direct visibility at full resolution independently of the GI cache.
@@ -818,6 +837,10 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     AppendWorldLightBindings(b, inputs.world);
     if (!appendGeometry(b))
       return false;
+    // No cascade cache this frame (GI quality 0): the sensor still answers,
+    // from direct light alone.
+    if (!split)
+      dispatchSensor(b, tlas ? m_probeDirectRQ : m_probeDirect);
     {
       RIGpuScope shadow(&mpGraphics->profiler, cmd, "RC.Shadow");
       // Half width: each thread traces one pixel of this frame's checkerboard.

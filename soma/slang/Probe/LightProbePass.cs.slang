@@ -34,13 +34,8 @@ RWStructuredBuffer<LightProbeResult> gProbeResults;
 
 struct LightProbePC
 {
+    uint probeBase;
     uint probeCount;
-    uint excludeCount;
-    // Packed light ids (packLightId(type, slot)) the probe must ignore. The
-    // player carries its own lights — the darkness "eye adaptation" ambient
-    // light follows the camera and brightens *because* the player is in the
-    // dark, so sensing it would cancel the very darkness that turned it on.
-    uint excludeIds[kMaxLightProbeExcludes];
 };
 
 [vk::push_constant]
@@ -50,16 +45,18 @@ LightProbePC gPushConstants HPL_PUSH_CONSTANT_REGISTER;
 [numthreads(kLightProbeSampleCount, 1, 1)]
 void csMain(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
 {
-    uint probe = group.x;
     // Uniform across the group, so no lane can skip a reduction barrier.
-    if (probe >= gPushConstants.probeCount || probe >= kMaxLightProbes)
+    if (group.x >= gPushConstants.probeCount)
+        return;
+    uint probe = gPushConstants.probeBase + group.x;
+    if (probe >= kMaxLightProbes)
         return;
 
     float3 posW = gProbeRequests[probe].posW;
+    // The light this sensor must ignore. The player carries its own: sensing
+    // the lantern would count a gameplay bonus as the environment.
     ProbeLightFilter filter;
-    filter.excludeCount = gPushConstants.excludeCount;
-    for (uint i = 0u; i < kMaxLightProbeExcludes; ++i)
-        filter.excludeIds[i] = gPushConstants.excludeIds[i];
+    filter.excludeId = gProbeRequests[probe].excludeId;
     float3 irradiance = sampleLightProbe(posW, lane, filter);
 
     if (lane == 0u)

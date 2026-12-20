@@ -20,6 +20,7 @@
 
 #include "graphics/GraphicUtils.h"
 #include "LuxMap.h"
+#include "LuxProp.h"
 
 #include "impl/SqScript.h"
 #include <angelscript.h>
@@ -31,21 +32,13 @@
 #include "LuxAreaNodes.h"
 
 #include "LuxPlayer.h"
-#include "LuxPlayerState.h"
 #include "LuxDebugHandler.h"
-#include "LuxCompletionCountHandler.h"
 #include "LuxMusicHandler.h"
 #include "LuxProgressLogHandler.h"
 #include "LuxEffectHandler.h"
 #include "LuxMapHandler.h"
 
-#include "LuxEnemy.h"
-#include "LuxEnemyPathfinder.h"
 
-#include "LuxProp_SwingDoor.h"
-#include "LuxProp_Item.h"
-#include "LuxProp_Lamp.h"
-#include "LuxArea_Sticky.h"
 
 #include <sstream>
 
@@ -75,7 +68,7 @@ cLuxDissolveEntity::~cLuxDissolveEntity()
 
 cLuxMap::cLuxMap(const tString& asName)
 {
-	mpEngine = gpBase->mpEngine;
+	mpEngine = Interface<cEngine>::Get();
 
 	msName = asName;
 
@@ -85,7 +78,6 @@ cLuxMap::cLuxMap(const tString& asName)
 
 	mpScript = {};
 
-	msLanternLitCallback = "";
 
 	mlNumberOfQuests = 0;
 	mlTotalCompletionAmount = 0;
@@ -141,7 +133,7 @@ bool cLuxMap::LoadFromFile(const tString & asFile, bool abLoadEntities)
 {
 	msFileName = asFile;
 
-	gpBase->mpCurrentMapLoading = this;	
+	Interface<cLuxBase>::Get()->mpCurrentMapLoading = this;	
 
 	//////////////////////////////
 	//Extra demo check!
@@ -156,21 +148,21 @@ bool cLuxMap::LoadFromFile(const tString & asFile, bool abLoadEntities)
 	tWorldLoadFlag lFlags =0;
 	//if(abLoadEntities==false) lFlags |= eWorldLoadFlag_NoGameEntities;
 	if(abLoadEntities==false) lFlags |= eWorldLoadFlag_NoDynamicGameEntities;
-	if(gpBase->mpConfigHandler->mbFastPhysicsLoad) lFlags |= eWorldLoadFlag_FastPhysicsLoad;
-	if(gpBase->mpConfigHandler->mbFastStaticLoad) lFlags |= eWorldLoadFlag_FastStaticLoad;
-	if(gpBase->mpConfigHandler->mbFastEntityLoad) lFlags |= eWorldLoadFlag_FastEntityLoad;
+	if(Interface<cLuxBase>::Get()->mpConfigHandler->mbFastPhysicsLoad) lFlags |= eWorldLoadFlag_FastPhysicsLoad;
+	if(Interface<cLuxBase>::Get()->mpConfigHandler->mbFastStaticLoad) lFlags |= eWorldLoadFlag_FastStaticLoad;
+	if(Interface<cLuxBase>::Get()->mpConfigHandler->mbFastEntityLoad) lFlags |= eWorldLoadFlag_FastEntityLoad;
 
 	//Script file
 	bool bScriptExists = false;
 	tString sScriptFile = cString::SetFileExt(asFile,"hps");
-	if(gpBase->mpEngine->GetResources()->GetFileSearcher()->GetFilePath(sScriptFile)!=_W("")) 
+	if(Interface<cEngine>::Get()->GetResources()->GetFileSearcher()->GetFilePath(sScriptFile)!=_W("")) 
 	{
 		bScriptExists = true;
 	}
 	else if(cResources::GetCreateAndLoadCompressedMaps())
 	{
 		sScriptFile = cString::SetFileExt(asFile,"chps");
-		if(gpBase->mpEngine->GetResources()->GetFileSearcher()->GetFilePath(sScriptFile)!=_W("")) 
+		if(Interface<cEngine>::Get()->GetResources()->GetFileSearcher()->GetFilePath(sScriptFile)!=_W("")) 
 		{
 			bScriptExists = true;
 		}
@@ -215,119 +207,8 @@ bool cLuxMap::LoadFromFile(const tString & asFile, bool abLoadEntities)
 
 	SetupScriptClass();
 
-	gpBase->mpCurrentMapLoading = NULL;
-	
+	Interface<cLuxBase>::Get()->mpCurrentMapLoading = NULL;
 
-	//////////////////
-	// HARDMODE
-	if (gpBase->mbHardMode)
-	{
-		std::vector<iLuxEntity*> vEntitiesToDestroy;
-			
-		int lNumTotalTinderboxes = 0;
-		int lNumRemovedTinderboxes = 0;
-		
-
-		float fMin = 7.0f / 10.0f;
-		float fMax = 9.5f / 10.0f;
-
-		float fCurrentNumTinderBoxes = static_cast<float>(gpBase->mpPlayer->GetTinderboxes());
-		float fMaxNumTinderboxes = 6;
-
-		float fT = fCurrentNumTinderBoxes / fMaxNumTinderboxes;
-
-		float fTinderBoxRemoveEvery = (1.0f - fT)*fMin + fT*fMax;
-
-		float fTinderBoxCounter = 0.0f;
-		//float fTinderBoxRemoveEvery = 8.5f / 10.0f;
-
-		int lNumTotalOil = 0;
-		int lNumRemovedOil = 0;
-
-		float fLampOilCounter = 0.0f;
-		float fLampOilRemoveEvery = 6.5f / 10.0f;
-		
-		/////////////////////
-		// Go through all entities
-		for (tLuxEntityListIt entityIt = mlstEntities.begin(); entityIt != mlstEntities.end(); ++entityIt)
-		{
-			iLuxEntity *pEntity = *entityIt;
-
-			eLuxEntityType entityType = pEntity->GetEntityType();
-
-			/////////////////////
-			// Check if entity is right type
-			if (entityType == eLuxEntityType_Prop)
-			{
-				iLuxProp *pProp = static_cast<iLuxProp*>(pEntity);
-				eLuxPropType propType = pProp->GetPropType();
-
-
-				if (propType == eLuxPropType_Item)
-				{
-					cLuxProp_Item *pItem = static_cast<cLuxProp_Item*>(pProp);
-					eLuxItemType itemType = pItem->GetItemType();
-					
-					/////////////////////
-					// Tinderbox
-					if (itemType == eLuxItemType_Tinderbox)
-					{
-						lNumTotalTinderboxes++;
-						fTinderBoxCounter += fTinderBoxRemoveEvery; 
-
-						if (fTinderBoxCounter >= 1.0f)
-						{
-							fTinderBoxCounter -= 1.0f;
-							vEntitiesToDestroy.push_back(pEntity);
-							lNumRemovedTinderboxes++;
-							continue;
-						}
-					}
-
-					/////////////////////
-					// Lamp oil
-					if (itemType == eLuxItemType_LampOil)
-					{
-						fLampOilCounter += fLampOilRemoveEvery;
-						lNumTotalOil++;
-						if (fLampOilCounter >= 1.0f)
-						{
-							fLampOilCounter -= 1.0f;
-							vEntitiesToDestroy.push_back(pEntity);
-							lNumRemovedOil++;
-							continue;
-						}
-					}
-				}
-			}
-		}
-
-#if 0
-		//////////////////////////
-		// Print what i've done
-		#if not MAC_OS && not LINUX
-		sDebugMsg += L" of ";
-		sDebugMsg += std::to_wstring(static_cast<long long>(lNumTotalTinderboxes));
-		sDebugMsg += L" tinderboxes removed, ";
-		sDebugMsg += std::to_wstring(static_cast<long double>(fTinderBoxRemoveEvery));
-		gpBase->mpDebugHandler->AddMessage(sDebugMsg, false);
-
-		sDebugMsg = std::to_wstring(static_cast<long long>(lNumRemovedOil));
-		sDebugMsg += L" of ";
-		sDebugMsg += std::to_wstring(static_cast<long long>(lNumTotalOil));
-		sDebugMsg += L" oil removed";
-
-		gpBase->mpDebugHandler->AddMessage(sDebugMsg, false);
-        #endif
-#endif
-
-		//////////////////////////
-		// Remove the entities from above
-		for (size_t i = 0; i < vEntitiesToDestroy.size(); ++i)
-		{
-			DestroyEntity(vEntitiesToDestroy[i]);
-		}
-	}
 
 	return true;
 }
@@ -396,7 +277,6 @@ void cLuxMap::OnEnter(bool abRunScript, bool abFirstTime)
 			if(abFirstTime)
 			{
 				mpScript->Run("OnStart()");
-				CalculateTotalCompletionAmount();
 			}
 
 			mpScript->Run("OnEnter()");
@@ -457,7 +337,7 @@ void cLuxMap::Update(float afTimeStep)
 void cLuxMap::RunTimer(const tString& asTimerFunc, const tString& asTimerName)
 {
 	if(!mpScript) return;
-	if(this != gpBase->mpMapHandler->GetCurrentMap()) return;
+	if(this != Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()) return;
 
 	// Call the function directly instead of compiling a line of script for every timer.
 	// Fall back to the old way for anything that is not a plain void Func(string) callback.
@@ -470,7 +350,7 @@ void cLuxMap::RunTimer(const tString& asTimerFunc, const tString& asTimerName)
 void cLuxMap::RunUpdateCallback(float afTimeStep)
 {
 	if(!mpScript) return;
-	if(this != gpBase->mpMapHandler->GetCurrentMap()) return;
+	if(this != Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()) return;
 
 	// Optional per-frame map script callback: void OnUpdate(float afStep)
 	mpScript->RunFuncFloat("OnUpdate", afTimeStep);
@@ -520,7 +400,7 @@ bool cLuxMap::RunScriptMethodVoidNested(const tString& asDecl)
 
 void cLuxMap::RunScriptVariableUpdate(float afFrameTime)
 {
-	if(this != gpBase->mpMapHandler->GetCurrentMap()) return;
+	if(this != Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()) return;
 	RunScriptMethodFloat("void VariableUpdate(float)", afFrameTime);
 }
 
@@ -529,7 +409,7 @@ void cLuxMap::RunScriptVariableUpdate(float afFrameTime)
 void cLuxMap::RunScript(const tString& asCommand)
 {
 	if(!mpScript) return;
-	if(this != gpBase->mpMapHandler->GetCurrentMap()) return;
+	if(this != Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()) return;
 
     mpScript->Run(asCommand);
 }
@@ -591,7 +471,7 @@ bool cLuxMap::RecompileScript(tString *apOutput)
 	mpScript = {}; // release old script
 
 	tString sScriptFile = cString::SetFileExt(msFileName,"hps");
-	if(gpBase->mpEngine->GetResources()->GetFileSearcher()->GetFilePath(sScriptFile)!=_W(""))
+	if(Interface<cEngine>::Get()->GetResources()->GetFileSearcher()->GetFilePath(sScriptFile)!=_W(""))
 	{
 		mpScript = mpEngine->GetResources()->GetScriptManager()->CreateScript(sScriptFile, apOutput);
 		mbScriptClass = false;
@@ -610,7 +490,7 @@ bool cLuxMap::RecompileScript(tString *apOutput)
 
 void cLuxMap::OnRenderSolid(DebugDraw* apDebugDraw)
 {
-	if(gpBase->mpDebugHandler->GetShowEntityInfo()==false) return;
+	if(Interface<cLuxBase>::Get()->mpDebugHandler->GetShowEntityInfo()==false) return;
 
 	for (size_t i = 0; i < mlstEntities.size(); ++i)
 	{
@@ -634,7 +514,7 @@ void cLuxMap::PlacePlayerAtStartPos(const tString& asPosName)
 	}
 	if(pNode)
 	{
-		gpBase->mpPlayer->PlaceAtStartNode(pNode);
+		Interface<cLuxBase>::Get()->mpPlayer->PlaceAtStartNode(pNode);
 	}
 }
 
@@ -652,9 +532,9 @@ void cLuxMap::SetCheckPoint(const tString& asName, const tString& asStartPos, co
 	////////////////////////////////////
 	// Get the highest prio looping music playing
 	msCheckPointMusic = "";
-	for(int i= gpBase->mpMusicHandler->GetMaxPrio();i>=0; --i)
+	for(int i= Interface<cLuxBase>::Get()->mpMusicHandler->GetMaxPrio();i>=0; --i)
 	{
-		cLuxMusic *pMusic = gpBase->mpMusicHandler->GetMusic(i);
+		cLuxMusic *pMusic = Interface<cLuxBase>::Get()->mpMusicHandler->GetMusic(i);
 		if(pMusic->msFile != "" && pMusic->mbLoop && pMusic->mbSpecialEffect==false)
 		{
 			msCheckPointMusic = pMusic->msFile;
@@ -664,14 +544,14 @@ void cLuxMap::SetCheckPoint(const tString& asName, const tString& asStartPos, co
 			mfCheckPointMusicVolume = pMusic->mfVolume;
 			
 			//When music handler plays music, it multiplies it to get a new volume. Need to change that back when storing.
-			float fMusicVolumeMul =gpBase->mpMusicHandler->GetVolumeMul();
+			float fMusicVolumeMul =Interface<cLuxBase>::Get()->mpMusicHandler->GetVolumeMul();
 			if(fMusicVolumeMul>0) mfCheckPointMusicVolume /= fMusicVolumeMul;
 
 			break;
 		}
 	}
 	
-	gpBase->mpDebugHandler->AddMessage(	_W("Setting check point ") + cString::To16Char(msCheckPointName) +
+	Interface<cLuxBase>::Get()->mpDebugHandler->AddMessage(	_W("Setting check point ") + cString::To16Char(msCheckPointName) +
 										_W(" Music: '") + cString::To16Char(msCheckPointMusic)+_W("'"), 
 										false);
 
@@ -682,36 +562,22 @@ void cLuxMap::SetCheckPoint(const tString& asName, const tString& asStartPos, co
 
 void cLuxMap::LoadCheckPoint()
 {
-	gpBase->mpDebugHandler->AddMessage(_W("Loading check point ") + cString::To16Char(msCheckPointName) +_W(" Count: ") + cString::ToStringW(mlCheckPointCount), false);
-	gpBase->mpProgressLogHandler->AddLog(eLuxProgressLogLevel_High, "Loading checkpoint "+msCheckPointName+" count: "+cString::ToString(mlCheckPointCount));
+	Interface<cLuxBase>::Get()->mpDebugHandler->AddMessage(_W("Loading check point ") + cString::To16Char(msCheckPointName) +_W(" Count: ") + cString::ToStringW(mlCheckPointCount), false);
+	Interface<cLuxBase>::Get()->mpProgressLogHandler->AddLog(eLuxProgressLogLevel_High, "Loading checkpoint "+msCheckPointName+" count: "+cString::ToString(mlCheckPointCount));
 
 	//////////////////////////////
 	// Place player
 	PlacePlayerAtStartPos(msCheckPointStartPos);
 
 	//////////////////////////////
-	// Enemies
-	tLuxEnemyListIt it = mlstEnemies.begin(); 
-	for(; it != mlstEnemies.end(); ++it)
-	{
-		iLuxEnemy *pEnemy = *it;
-		pEnemy->SetActive(false);
-		pEnemy->ResetProperties();
-	}
-
-	//////////////////////////////
-	// Player
-	gpBase->mpPlayer->ClearTerrorEnemies();
-
-	//////////////////////////////
 	// Effects
-    gpBase->mpEffectHandler->GetFade()->FadeIn(0.2f);
+    Interface<cLuxBase>::Get()->mpEffectHandler->GetFade()->FadeIn(0.2f);
     
 	//////////////////////////////
 	// Music
-	gpBase->mpMusicHandler->Reset();
+	Interface<cLuxBase>::Get()->mpMusicHandler->Reset();
 	if(msCheckPointMusic != "")
-		gpBase->mpMusicHandler->Play(msCheckPointMusic, true, mfCheckPointMusicVolume, 1, mlCheckPointMusicPrio,mbCheckPointMusicResume, false);
+		Interface<cLuxBase>::Get()->mpMusicHandler->Play(msCheckPointMusic, true, mfCheckPointMusicVolume, 1, mlCheckPointMusicPrio,mbCheckPointMusicResume, false);
 
 
 	//////////////////////////////
@@ -726,13 +592,13 @@ void cLuxMap::LoadCheckPoint()
 void cLuxMap::CreateEntity(const tString& asName, const tString& asFile, const cMatrixf& a_mtxTransform,const cVector3f& avScale)
 {
 	//Only set var if not already set!
-	bool bSetCurrentMapLoading = gpBase->mpCurrentMapLoading==NULL;
+	bool bSetCurrentMapLoading = Interface<cLuxBase>::Get()->mpCurrentMapLoading==NULL;
 	
-	if(bSetCurrentMapLoading)	gpBase->mpCurrentMapLoading = this;
+	if(bSetCurrentMapLoading)	Interface<cLuxBase>::Get()->mpCurrentMapLoading = this;
 
 	mpWorld->CreateEntity(asName, a_mtxTransform, asFile,GetFreeEntityID() , true, avScale);
 
-	if(bSetCurrentMapLoading)	gpBase->mpCurrentMapLoading = NULL;
+	if(bSetCurrentMapLoading)	Interface<cLuxBase>::Get()->mpCurrentMapLoading = NULL;
 }
 //-----------------------------------------------------------------------
 
@@ -754,8 +620,6 @@ void cLuxMap::DestroyAllEntities()
 	m_mapEntitiesByName.clear();
 	mlstToBeDestroyedEntities.clear();
 	mpLatestAddedEntity = NULL;
-	mlstEnemies.clear();
-	mlstStickyAreas.clear();
 
 	mbCommentaryIconsActive = false;//Can reset this since all commentary icons are destroyed
 }
@@ -774,20 +638,6 @@ void cLuxMap::AddEntity(iLuxEntity *apEntity)
 	mlstEntities.push_back(apEntity);
 
 	mpLatestAddedEntity = apEntity;
-
-	if(apEntity->GetEntityType() == eLuxEntityType_Enemy)
-	{
-		iLuxEnemy *pEnemy = static_cast<iLuxEnemy*>(apEntity);
-		mlstEnemies.push_back(pEnemy);
-	}
-	else if(apEntity->GetEntityType() == eLuxEntityType_Area)
-	{
-		iLuxArea *pArea = static_cast<iLuxArea*>(apEntity);
-		if(pArea->GetAreaType() == eLuxAreaType_Sticky)
-		{
-			mlstStickyAreas.push_back(static_cast<cLuxArea_Sticky*>(pArea));
-		}
-	}
 }
 
 void cLuxMap::DestroyEntity(iLuxEntity *apEntity)
@@ -864,179 +714,20 @@ const tLuxEntityList &cLuxMap::GetEntities() const
 
 //-----------------------------------------------------------------------
 
-const tLuxEnemyList &cLuxMap::GetEnemies() const
-{
-	return mlstEnemies;
-}
-
 //-----------------------------------------------------------------------
 
-void cLuxMap::BroadcastEnemyMessage(eLuxEnemyMessage aType, bool abHasPosition, const cVector3f& avPos, float afRadius,
-									float afTime, bool abLocalScope, const cVector3f& avX,float afX, int alX)
-{
-	tLuxEnemyListIt it = mlstEnemies.begin();
-	for(; it != mlstEnemies.end(); ++it)
-	{
-		iLuxEnemy *pEnemy = *it;
-		if(pEnemy->IsActive()==false) continue;
-
-		////////////////////////////////
-		// Check if the enemy is in range
-		if(abHasPosition)
-		{
-			cBoundingVolume *pBv = pEnemy->GetCharacterBody()->GetCurrentBody()->GetBoundingVolume();
-			if(cMath::CheckSphereIntersection(avPos, afRadius, pBv->GetWorldCenter(), pBv->GetRadius())==false)
-			{
-				continue;
-			}
-		}
-
-		////////////////////////////////
-		// Send message
-        pEnemy->SendMessage(aType, afTime,abLocalScope,avX, afX, alX);
-	}
-}
-
 //-----------------------------------------------------------------------
-
-void cLuxMap::BroadcastEnemySoundMessage(const cVector3f& avPos, float afVolume ,float afMinDist, float afMaxDist)
-{
-	for (iLuxEnemy *pEnemy : GetEnemies())
-	{
-		if(pEnemy->IsActive()==false) continue;
-
-		/////////////////////////
-		//Check intersection
-		cBoundingVolume *pBv = pEnemy->GetCharacterBody()->GetCurrentBody()->GetBoundingVolume();
-		if(cMath::CheckSphereIntersection(avPos, afMaxDist, pBv->GetWorldCenter(), pBv->GetRadius())==false)
-		{
-			continue;
-		}
-
-		/////////////////////////
-		//Calculate volume
-		float fDistance = cMath::Vector3Dist(pBv->GetWorldCenter(), avPos);
-		if(fDistance < 2.0f) continue; //Skip sounds that are too close!
-
-		float fHearVolume = 1.0f - cMath::Clamp( (fDistance - afMinDist)/(afMaxDist - afMinDist), 0.0f ,1.0f);
-		fHearVolume *= afVolume;
-
-		/////////////////////////
-		//Send message
-		pEnemy->SendMessage(eLuxEnemyMessage_SoundHeard, 0, false, avPos, fHearVolume,0);
-	}
-}
 
 //-----------------------------------------------------------------------
 
 
-int cLuxMap::GetInRangeEnemyNum()
-{
-	int lNum =0;
-	for (iLuxEnemy *pEnemy : GetEnemies())
-	{
-		if(pEnemy->IsActive()==false) continue;
-		if(pEnemy->GetPlayerInRange()==false) continue;
-		
-		++lNum;
-	}
-
-	return lNum;
-}
+//-----------------------------------------------------------------------
 
 //-----------------------------------------------------------------------
 
-bool cLuxMap::AINodeIsUsedAsGoal(cAINode *apNode)
-{
-	for (iLuxEnemy *pEnemy : GetEnemies())
-	{
-		tAINodeList *pNodeList = pEnemy->GetPathFinder()->GetNodeList();
-		if(pNodeList->empty()) continue;
-
-		if(pNodeList->front() == apNode) return true;
-	}
-	return false;
-}
-
 //-----------------------------------------------------------------------
 
-bool cLuxMap::DoorIsBroken(int alID)
-{
-	iLuxEntity *pEntity = GetEntityByID(alID);
-	if(pEntity==NULL) return false;
-	if(pEntity->GetEntityType() != eLuxEntityType_Prop) return false;
-
-	iLuxProp *pProp = static_cast<iLuxProp*>(pEntity);
-	if(pProp->GetPropType() != eLuxPropType_SwingDoor) return false;
-
-    cLuxProp_SwingDoor *pDoor = static_cast<cLuxProp_SwingDoor*>(pProp);
-	return pDoor->IsBroken();
-}
-
-bool cLuxMap::DoorIsClosed(int alID)
-{
-	iLuxEntity *pEntity = GetEntityByID(alID);
-	if(pEntity==NULL) return false;
-	if(pEntity->GetEntityType() != eLuxEntityType_Prop) return false;
-
-	iLuxProp *pProp = static_cast<iLuxProp*>(pEntity);
-	if(pProp->GetPropType() != eLuxPropType_SwingDoor) return false;
-
-	cLuxProp_SwingDoor *pDoor = static_cast<cLuxProp_SwingDoor*>(pProp);
-	return pDoor->GetClosed();	
-}
-
-int cLuxMap::GetDoorState(int alID)
-{
-	iLuxEntity *pEntity = GetEntityByID(alID);
-	if(pEntity==NULL) return false;
-	if(pEntity->GetEntityType() != eLuxEntityType_Prop) return false;
-
-	iLuxProp *pProp = static_cast<iLuxProp*>(pEntity);
-	if(pProp->GetPropType() != eLuxPropType_SwingDoor) return false;
-
-	cLuxProp_SwingDoor *pDoor = static_cast<cLuxProp_SwingDoor*>(pProp);
-	return pDoor->GetDoorState();
-}
-
 //-----------------------------------------------------------------------
-
-bool cLuxMap::BodyIsInDetachableStickyArea(iPhysicsBody* apBody)
-{
-	for(tLuxArea_StickyListIt it = mlstStickyAreas.begin(); it != mlstStickyAreas.end(); ++it)
-	{
-		cLuxArea_Sticky *pStickyArea = *it;
-
-		if(pStickyArea->GetAttachedBody() == apBody)
-		{
-			return pStickyArea->CanDetach();
-		}
-	}
-	return false;
-}
-
-//-----------------------------------------------------------------------
-
-bool cLuxMap::DetachBodyFromStickyArea(iPhysicsBody* apBody)
-{
-	for(tLuxArea_StickyListIt it = mlstStickyAreas.begin(); it != mlstStickyAreas.end(); ++it)
-	{
-		cLuxArea_Sticky *pStickyArea = *it;
-		if(pStickyArea->GetAttachedBody() == apBody)
-		{
-			if(pStickyArea->CanDetach())
-			{
-				pStickyArea->DetachBody();
-				return true;
-			}
-			else
-			{
-				return false;
-			}
-		}
-	}
-	return false;
-}
 
 //-----------------------------------------------------------------------
 
@@ -1285,21 +976,6 @@ cLuxEventTimer* cLuxMap::GetTimer(const tString& asName)
 
 //-----------------------------------------------------------------------
 
-void cLuxMap::AddCompletionAmount(int alAmount, float afDelay)
-{
-	float fPrevious = mlTotalCompletionAmount==0 ? 0 : (float)mlCurrentCompletionAmount/(float)mlTotalCompletionAmount;
-	mlCurrentCompletionAmount += alAmount;
-	float fNew = mlTotalCompletionAmount==0 ? 0 : (float)mlCurrentCompletionAmount/(float)mlTotalCompletionAmount;
-
-	gpBase->mpCompletionCountHandler->ShowCompletionIncrease(fPrevious, fNew, afDelay);
-
-	//float fPercent = (float)mlCurrentCompletionAmount/(float)mlTotalCompletionAmount;
-	//gpBase->mpDebugHandler->AddMessage(_W("Completion value: ")+cString::ToStringW(mlCurrentCompletionAmount) + _W(" / ")+
-	//															cString::ToStringW(mlTotalCompletionAmount) + _W(" Percent: ")+
-	//															cString::ToStringW(fPercent),
-	//															false);
-}
-
 //-----------------------------------------------------------------------
 
 void cLuxMap::AddDissolveEntity(cMeshEntity *apMeshEntity, float afTime)
@@ -1396,59 +1072,6 @@ cLuxScriptVar* cLuxMap::GetVar(const tString &asName)
 
 //-----------------------------------------------------------------------
 
-void cLuxMap::CalculateTotalCompletionAmount()
-{
-	////////////////
-	//Quests
-	mlTotalCompletionAmount += mlNumberOfQuests * gpBase->mpCompletionCountHandler->mlQuestCompletionValue;
-
-	////////////////
-	//Entities
-	for(tLuxEntityListIt entityIt = mlstEntities.begin(); entityIt != mlstEntities.end(); ++entityIt)
-	{
-		iLuxEntity *pEntity = *entityIt;
-		
-		eLuxEntityType entityType = pEntity->GetEntityType();
-		
-		/////////////////////////
-		// Prop
-        if(entityType == eLuxEntityType_Prop)
-		{
-			iLuxProp *pProp = static_cast<iLuxProp*>(pEntity);
-            eLuxPropType propType = pProp->GetPropType();
-
-			/////////////////////////
-			// Item
-			if(propType == eLuxPropType_Item)
-			{
-				cLuxProp_Item *pItem = static_cast<cLuxProp_Item*>(pProp);
-				eLuxItemType itemType = pItem->GetItemType();
-				
-                if(itemType == eLuxItemType_Puzzle) mlTotalCompletionAmount += gpBase->mpCompletionCountHandler->mlItemCompletionValue;
-				if(itemType == eLuxItemType_Note) mlTotalCompletionAmount += gpBase->mpCompletionCountHandler->mlNoteCompletionValue;
-				if(itemType == eLuxItemType_Diary) mlTotalCompletionAmount += gpBase->mpCompletionCountHandler->mlDiaryCompletionValue;
-			}
-			/////////////////////////
-			// Chest
-			else if(propType == eLuxPropType_Chest)
-			{
-				mlTotalCompletionAmount += gpBase->mpCompletionCountHandler->mlChestCompletionValue;
-			}
-		}
-		/////////////////////////
-		// Area
-		else if(entityType == eLuxEntityType_Area)
-		{
-			iLuxArea *pArea = static_cast<iLuxArea*>(pEntity);
-			eLuxAreaType areaType = pArea->GetAreaType();
-
-            if(areaType == eLuxAreaType_Flashback) mlTotalCompletionAmount += gpBase->mpCompletionCountHandler->mlFlashbackCompletionValue;
-		}
-	}
-
-	gpBase->mpDebugHandler->AddMessage(_W("Total completion value: ")+cString::ToStringW(mlTotalCompletionAmount), false);
-}
-
 //-----------------------------------------------------------------------
 
 int cLuxMap::GetFreeEntityID()
@@ -1481,7 +1104,6 @@ void cLuxMap::UpdateToBeDesotroyedEntities(bool abUseCallbacks)
 
 		if(abUseCallbacks)
 		{
-			if(gpBase->mpPlayer->GetCurrentStateData()) gpBase->mpPlayer->GetCurrentStateData()->OnDestroyEntity(pEntity);
 			pEntity->BeforeEntityDestruction();
 			if(pEntity->GetScriptComponent()) pEntity->GetScriptComponent()->BeforeEntityDestruction();
 		}
@@ -1489,22 +1111,6 @@ void cLuxMap::UpdateToBeDesotroyedEntities(bool abUseCallbacks)
 		STLFindAndRemove(mlstEntities, pEntity);
 		STLMapFindAndRemove(m_mapEntitiesByName, pEntity);
 		STLMapFindAndRemove(m_mapEntitiesByID, pEntity);
-
-		//Extra remove for enemies
-		if(pEntity->GetEntityType() == eLuxEntityType_Enemy)
-		{
-			iLuxEnemy *pEnemy = static_cast<iLuxEnemy*>(pEntity);
-			STLFindAndRemove(mlstEnemies, pEnemy);
-		}
-		//Extra remove for sticky areas
-		else if(pEntity->GetEntityType() == eLuxEntityType_Area)
-		{
-			iLuxArea *pArea = static_cast<iLuxArea*>(pEntity);
-			if(pArea->GetAreaType() == eLuxAreaType_Sticky)
-			{
-				STLFindAndRemove(mlstStickyAreas, static_cast<cLuxArea_Sticky*>(pArea));
-			}
-		}
 
 		hplDelete(pEntity);
 	}
@@ -1618,9 +1224,9 @@ void cLuxMap::UpdateLampLightConnections(float afTimeStep)
 
 void cLuxMap::UpdateCheckCommentaryIconActive(float afTimeStep)
 {
-	if(mbCommentaryIconsActive == gpBase->mpMapHandler->GetShowCommentary()) return;
+	if(mbCommentaryIconsActive == Interface<cLuxBase>::Get()->mpMapHandler->GetShowCommentary()) return;
 
-	mbCommentaryIconsActive = gpBase->mpMapHandler->GetShowCommentary();
+	mbCommentaryIconsActive = Interface<cLuxBase>::Get()->mpMapHandler->GetShowCommentary();
 
 	//////////////////////////////
 	//Go through all entities and set commentary icons with proper active value

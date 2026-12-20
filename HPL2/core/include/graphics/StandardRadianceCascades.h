@@ -114,6 +114,8 @@ public:
     cFrustum *frustum = nullptr;
     cWorld *world = nullptr;
     RIProgram::DescriptorBinding frameBinding;
+    // Optional: probes of AffectedByLightLevel objects to evaluate this frame.
+    class cStandardLightLevelProbes *lightLevelProbes = nullptr;
   };
 
   // Records trace, merge and gather for one viewport. Returns false (nothing
@@ -153,7 +155,8 @@ private:
   ComputeProgram m_voxelAge; // RcVoxel.h upkeep; the cache is off without it
   ComputeProgram m_age, m_register, m_compact, m_lightGrid, m_deposit, m_depositRQ, m_merge, m_gather;
   ComputeProgram m_pixelClaim, m_pixelTrace, m_pixelTraceRQ;
-  ComputeProgram m_probe, m_probeRQ; // gameplay light sensor (RcProbe.cs)
+  // Gameplay light sensor (RcProbe.cs); the direct pair runs without a cascade cache.
+  ComputeProgram m_probe, m_probeRQ, m_probeDirect, m_probeDirectRQ;
 };
 
 } // namespace hpl

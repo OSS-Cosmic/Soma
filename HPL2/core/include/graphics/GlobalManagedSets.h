@@ -359,11 +359,9 @@ public:
 };
 
 // === Engine-lifetime set, owned by cGraphics as globalset ===
-// Construct/cleanup happen once, in cGraphics::Init / teardown (after the
+// Construct/cleanup happen once, in cGraphics::Init / ~cGraphics (after the
 // RIDevice + cResources exist, before the device is destroyed). Reach the set
 // through Interface<cGraphics>::Get()->globalset everywhere.
-void InitGlobalManagedSets(RIDevice *device, cResources *resources);
-void ShutdownGlobalManagedSets(RIDevice *device);
 
 } // namespace hpl
 

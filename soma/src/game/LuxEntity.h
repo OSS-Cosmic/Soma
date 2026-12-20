@@ -202,6 +202,14 @@ public:
 	void PostUpdateLogic(float afTimeStep);
  void AddComponent(iLuxEntityComponent* component);
  const std::vector<iLuxEntityComponent*>& GetComponents() const { return mvComponents; }
+ // Returns the entity's existing component of type T, or creates and adds one.
+ template<class T> T* GetOrCreateComponent() {
+  for (auto* c : mvComponents)
+   if (auto* found = dynamic_cast<T*>(c)) return found;
+  auto* c = new T(this);
+  AddComponent(c);
+  return c;
+ }
 private:
  std::vector<iLuxEntityComponent*> mvComponents;
 public:

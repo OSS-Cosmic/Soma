@@ -3,6 +3,7 @@
 #include <dlfcn.h>
 #include <cstring>
 #include <algorithm>
+#include <filesystem>
 
 #include "sound/LowLevelSound.h"
 #include "sound/Sound.h"
@@ -23,6 +24,7 @@ namespace
 	const unsigned kInitFlags = 0x80;            // retail cLowLevelSoundFmod::Init
 	const unsigned kEventModeDefault = 0x0;
 	const unsigned kEventModeInfoOnly = 0x4;
+	const FMOD_RESULT kErrInvalidHandle = 36;    // FMOD_ERR_INVALID_HANDLE (instance stolen)
 
 	// FMOD_EVENT_STATE
 	const unsigned kStateLoading = 0x2;
@@ -61,7 +63,16 @@ struct cFmodApi
 	FMOD_RESULT (*Event_GetParameter)(void*, const char*, void**);
 	FMOD_RESULT (*EventParameter_SetValue)(void*, float);
 	FMOD_RESULT (*EventSystem_GetSystemObject)(void*, void**);
-	FMOD_RESULT (*System_SetOutput)(void*, int);
+	FMOD_RESULT (*System_CreateDSPByType)(void*, int, void**);
+    FMOD_RESULT (*System_AddDSP)(void*, void*, void**);
+    FMOD_RESULT (*DSP_SetParameter)(void*, int, float);
+    FMOD_RESULT (*DSP_Remove)(void*);
+    FMOD_RESULT (*DSP_Release)(void*);
+    FMOD_RESULT (*System_GetMasterChannelGroup)(void*, void**);
+    FMOD_RESULT (*ChannelGroup_SetPitch)(void*, float);
+    FMOD_RESULT (*ChannelGroup_GetPitch)(void*, float*);
+    bool hasFilter = false, hasPitch = false;
+    FMOD_RESULT (*System_SetOutput)(void*, int);
 	FMOD_RESULT (*System_GetOutput)(void*, int*);
 	FMOD_RESULT (*System_GetNumDrivers)(void*, int*);
 	FMOD_RESULT (*System_GetDriverInfo)(void*, int, char*, int, void*);
@@ -118,7 +129,15 @@ struct cFmodApi
 		bOk &= Get(System_SetDriver, "FMOD_System_SetDriver");
 		bOk &= Get(System_SetSpeakerMode, "FMOD_System_SetSpeakerMode");
 		bOk &= Get(System_SetDSPBufferSize, "FMOD_System_SetDSPBufferSize");
-		return bOk;
+		// Optional mixer functions must not prevent event playback.
+        hasFilter = Get(System_CreateDSPByType, "FMOD_System_CreateDSPByType") &&
+            Get(System_AddDSP, "FMOD_System_AddDSP") &&
+            Get(DSP_SetParameter, "FMOD_DSP_SetParameter") &&
+            Get(DSP_Remove, "FMOD_DSP_Remove") && Get(DSP_Release, "FMOD_DSP_Release");
+        hasPitch = Get(System_GetMasterChannelGroup, "FMOD_System_GetMasterChannelGroup") &&
+            Get(ChannelGroup_GetPitch, "FMOD_ChannelGroup_GetPitch") &&
+            Get(ChannelGroup_SetPitch, "FMOD_ChannelGroup_SetPitch");
+        return bOk;
 	}
 };
 
@@ -129,16 +148,20 @@ struct cFmodApi
 class cLuxFmodEvent : public iSoundEvent
 {
 public:
-	cLuxFmodEvent(cLuxFmodEventSystem *apSystem, const tString& asName, void *apEvent, bool abGui)
-		: mpSystem(apSystem), msName(asName), mpEvent(apEvent), mbGui(abGui)
+	// apInfo is an info-only handle: properties are read from it, while the
+	// playable instance is taken from the event's pool when the event starts.
+	// Taking instances at creation lets entities that share an event steal
+	// each other's instance before any of them plays.
+	cLuxFmodEvent(cLuxFmodEventSystem *apSystem, const tString& asName, void *apInfo, bool abGui)
+		: mpSystem(apSystem), msName(asName), mbGui(abGui)
 	{
 		cFmodApi *api = mpSystem->mpApi.get();
 		unsigned lMode = 0, lPos = 0;
 		float fMin = 0, fMax = 0;
-		api->Event_GetPropertyByIndex(mpEvent, kPropMode, &lMode, 0);
-		api->Event_GetPropertyByIndex(mpEvent, kProp3DPosition, &lPos, 0);
-		api->Event_GetPropertyByIndex(mpEvent, kProp3DMinDistance, &fMin, 0);
-		api->Event_GetPropertyByIndex(mpEvent, kProp3DMaxDistance, &fMax, 0);
+		api->Event_GetPropertyByIndex(apInfo, kPropMode, &lMode, 0);
+		api->Event_GetPropertyByIndex(apInfo, kProp3DPosition, &lPos, 0);
+		api->Event_GetPropertyByIndex(apInfo, kProp3DMinDistance, &fMin, 0);
+		api->Event_GetPropertyByIndex(apInfo, kProp3DMaxDistance, &fMax, 0);
 		mb3D = (lMode & kMode3D) && (lPos & k3DHeadRelative)==0 && mbGui==false;
 		mfMinDist = fMin;
 		mfMaxDist = fMax;
@@ -146,18 +169,37 @@ public:
 
 	void Start()
 	{
-		if(mb3D) ApplyPosition();
-		ApplyVolume();
-		FMOD_RESULT r = mpSystem->mpApi->Event_Start(mpEvent);
+		FMOD_RESULT r = kErrInvalidHandle;
+		// Restart the current instance if it is still ours, else take a new one
+		// (once more if that one is stolen before it starts).
+		for(int i = 0; i < 2 && r == kErrInvalidHandle; ++i)
+		{
+			if(mpEvent==NULL || HandleValid()==false)
+			{
+				mpEvent = mpSystem->GetRawEvent(msName, kEventModeDefault);
+				if(mpEvent==NULL)
+				{
+					// No instance (GetRawEvent logged why, e.g. max playbacks reached).
+					mbStarted = false;
+					return;
+				}
+				ApplyInstanceState();
+			}
+			if(mb3D) ApplyPosition();
+			ApplyVolume();
+			r = mpSystem->mpApi->Event_Start(mpEvent);
+			if(r == kErrInvalidHandle) mpEvent = NULL;
+		}
 		if(r != FMOD_OK) Log("FMOD: could not start '%s' (%d)\n", msName.c_str(), r);
 		mbStarted = (r == FMOD_OK);
 	}
 	void Stop(bool abImmediate)
 	{
-		mpSystem->mpApi->Event_Stop(mpEvent, abImmediate ? 1 : 0);
+		if(mpEvent) mpSystem->mpApi->Event_Stop(mpEvent, abImmediate ? 1 : 0);
 	}
 	bool IsPlaying()
 	{
+		if(mpEvent==NULL) return false;
 		unsigned lState = 0;
 		if(mpSystem->mpApi->Event_GetState(mpEvent, &lState) != FMOD_OK) return false; // stolen / invalid
 		return (lState & (kStatePlaying | kStateLoading | kStateChannelsActive)) != 0;
@@ -168,23 +210,42 @@ public:
 	void SetPosition(const cVector3f& avPos)
 	{
 		mvPos = avPos;
-		if(mb3D) ApplyPosition();
+		if(mb3D && mpEvent) ApplyPosition();
 	}
 	void SetVolume(float afVolume){ mfVolume = afVolume; ApplyVolume(); }
-	void SetPaused(bool abX){ mpSystem->mpApi->Event_SetPaused(mpEvent, abX ? 1 : 0); }
+	void SetPaused(bool abX)
+	{
+		mbPaused = abX;
+		if(mpEvent) mpSystem->mpApi->Event_SetPaused(mpEvent, abX ? 1 : 0);
+	}
 	void SetParam(const tString& asName, float afValue)
 	{
-		void *pParam = NULL;
-		if(mpSystem->mpApi->Event_GetParameter(mpEvent, asName.c_str(), &pParam) == FMOD_OK && pParam)
-			mpSystem->mpApi->EventParameter_SetValue(pParam, afValue);
+		m_mapParams[asName] = afValue;
+		if(mpEvent) ApplyParam(asName, afValue);
 	}
 	float GetMinDistance(){ return mfMinDist; }
 	float GetMaxDistance(){ return mfMaxDist; }
 	const tString& GetName(){ return msName; }
 
+	bool HandleValid()
+	{
+		unsigned lState = 0;
+		return mpSystem->mpApi->Event_GetState(mpEvent, &lState) == FMOD_OK;
+	}
+	void ApplyInstanceState()
+	{
+		for(auto& it : m_mapParams) ApplyParam(it.first, it.second);
+		if(mbPaused) mpSystem->mpApi->Event_SetPaused(mpEvent, 1);
+	}
+	void ApplyParam(const tString& asName, float afValue)
+	{
+		void *pParam = NULL;
+		if(mpSystem->mpApi->Event_GetParameter(mpEvent, asName.c_str(), &pParam) == FMOD_OK && pParam)
+			mpSystem->mpApi->EventParameter_SetValue(pParam, afValue);
+	}
 	void ApplyVolume()
 	{
-		mpSystem->mpApi->Event_SetVolume(mpEvent, mfVolume * mpSystem->GetVolumeMul(mbGui));
+		if(mpEvent) mpSystem->mpApi->Event_SetVolume(mpEvent, mfVolume * mpSystem->GetVolumeMul(mbGui));
 	}
 	void ApplyPosition()
 	{
@@ -195,11 +256,12 @@ public:
 
 	cLuxFmodEventSystem *mpSystem;
 	tString msName;
-	void *mpEvent;
+	void *mpEvent = NULL;
 	bool mbGui;
-	bool mb3D = false, mbStarted = false;
+	bool mb3D = false, mbStarted = false, mbPaused = false;
 	float mfVolume = 1, mfMinDist = 0, mfMaxDist = 0;
 	cVector3f mvPos = 0;
+	std::map<tString, float> m_mapParams;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -220,6 +282,7 @@ cLuxFmodEventSystem::cLuxFmodEventSystem() : iLuxUpdateable("LuxFmodEventSystem"
 
 cLuxFmodEventSystem::~cLuxFmodEventSystem()
 {
+	ReleaseUnderwater();
 	if(Interface<iSoundEventSystem>::Get() == this) Interface<iSoundEventSystem>::UnRegister(this);
 	for(cLuxFmodEvent *e : mvOneShots) delete e;
 	mvOneShots.clear();
@@ -304,28 +367,57 @@ bool cLuxFmodEventSystem::LoadLibraries()
 
 //-----------------------------------------------------------------------
 
+// Number of wave banks (<project>*.fsb) next to a project file. Some
+// projects ship twice (sounds/entities and sounds/level both hold
+// Entities_Station.fev); the copy that has its banks beside it is the one
+// the game loads.
+static int CountProjectBanks(const tString& asDir, const tString& asProject)
+{
+	int lCount = 0;
+	tString sProjectLow = cString::ToLowerCase(asProject);
+	std::error_code ec;
+	for(const auto& entry : std::filesystem::directory_iterator(asDir, ec))
+	{
+		tString sName = cString::ToLowerCase(entry.path().filename().string());
+		if(cString::GetFileExt(sName) == "fsb" && sName.compare(0, sProjectLow.size(), sProjectLow) == 0) ++lCount;
+	}
+	return lCount;
+}
+
 bool cLuxFmodEventSystem::LoadProject(const tString& asName)
 {
 	tString sLow = cString::ToLowerCase(asName);
 	auto it = m_mapProjects.find(sLow);
-	if(it != m_mapProjects.end()) return it->second;
+	if(it != m_mapProjects.end()) return it->second.mbLoaded;
 
-	bool bOk = false;
-	tWString sPath = gpBase->mpEngine->GetResources()->GetFileSearcher()->GetFilePath(asName + ".fev");
-	if(sPath != _W(""))
+	cFmodProject project;
+	tWStringVec vPaths;
+	Interface<cEngine>::Get()->GetResources()->GetFileSearcher()->GetAllFilePaths(asName + ".fev", vPaths);
+
+	tString sFile;
+	int lBestBanks = -1;
+	for(const tWString& sPath : vPaths)
 	{
-		tString sFile = cString::To8Char(sPath);
-		tString sDir = cString::GetFilePath(sFile);
-		if(sDir != "" && sDir[sDir.size()-1] != '/') sDir += "/";
-		mpApi->EventSystem_SetMediaPath(mpSystem, sDir.c_str());
+		tString sCandidate = cString::To8Char(sPath);
+		int lBanks = CountProjectBanks(cString::GetFilePath(sCandidate), asName);
+		if(lBanks > lBestBanks){ lBestBanks = lBanks; sFile = sCandidate; }
+	}
+	if(vPaths.size() > 1) Log("FMOD: %d copies of project '%s', using '%s'\n", (int)vPaths.size(), asName.c_str(), sFile.c_str());
+
+	if(sFile != "")
+	{
+		project.msDir = cString::GetFilePath(sFile);
+		if(project.msDir != "" && project.msDir[project.msDir.size()-1] != '/') project.msDir += "/";
+		mpApi->EventSystem_SetMediaPath(mpSystem, project.msDir.c_str());
+		msMediaPath = project.msDir;
 		void *pProject = NULL;
 		FMOD_RESULT r = mpApi->EventSystem_Load(mpSystem, cString::GetFileName(sFile).c_str(), NULL, &pProject);
-		bOk = (r == FMOD_OK);
-		if(bOk) Log("FMOD: loaded project '%s'\n", sFile.c_str());
+		project.mbLoaded = (r == FMOD_OK);
+		if(project.mbLoaded) Log("FMOD: loaded project '%s'\n", sFile.c_str());
 		else Error("FMOD: could not load project '%s' (%d)\n", sFile.c_str(), r);
 	}
-	m_mapProjects[sLow] = bOk;
-	return bOk;
+	m_mapProjects[sLow] = project;
+	return project.mbLoaded;
 }
 
 void *cLuxFmodEventSystem::GetRawEvent(const tString& asName, unsigned alMode)
@@ -333,10 +425,29 @@ void *cLuxFmodEventSystem::GetRawEvent(const tString& asName, unsigned alMode)
 	if(mpSystem==NULL) return NULL;
 	size_t lSlash = asName.find('/');
 	if(lSlash == tString::npos || lSlash == 0) return NULL;
-	if(LoadProject(asName.substr(0, lSlash))==false) return NULL;
+	tString sProject = asName.substr(0, lSlash);
+	if(LoadProject(sProject)==false) return NULL;
+
+	// FMOD opens a project's wave banks when an event of it is first got, from
+	// the media path at that time: point it at this project's folder.
+	if(alMode != kEventModeInfoOnly)
+	{
+		const tString& sDir = m_mapProjects[cString::ToLowerCase(sProject)].msDir;
+		if(sDir != msMediaPath)
+		{
+			mpApi->EventSystem_SetMediaPath(mpSystem, sDir.c_str());
+			msMediaPath = sDir;
+		}
+	}
 
 	void *pEvent = NULL;
-	if(mpApi->EventSystem_GetEvent(mpSystem, asName.c_str(), alMode, &pEvent) != FMOD_OK) return NULL;
+	FMOD_RESULT r = mpApi->EventSystem_GetEvent(mpSystem, asName.c_str(), alMode, &pEvent);
+	if(r != FMOD_OK)
+	{
+		if(m_setGetEventErrors.insert(cString::ToLowerCase(asName)).second)
+			Log("FMOD: GetEvent '%s' failed (%d)\n", asName.c_str(), r);
+		return NULL;
+	}
 	return pEvent;
 }
 
@@ -360,7 +471,7 @@ void cLuxFmodEventSystem::PreloadProject(const tString& asName)
 
 iSoundEvent* cLuxFmodEventSystem::CreateEvent(const tString& asName, bool abGui)
 {
-	void *pRaw = GetRawEvent(asName, kEventModeDefault);
+	void *pRaw = GetRawEvent(asName, kEventModeInfoOnly); // instance taken on Start
 	if(pRaw==NULL) return NULL;
 	cLuxFmodEvent *pEvent = new cLuxFmodEvent(this, asName, pRaw, abGui);
 	mvEvents.push_back(pEvent);
@@ -396,10 +507,10 @@ void cLuxFmodEventSystem::StopAll()
 
 float cLuxFmodEventSystem::GetVolumeMul(bool abGui)
 {
-	cSound *pSound = gpBase->mpEngine->GetSound();
+	cSound *pSound = Interface<cEngine>::Get()->GetSound();
 	float fMaster = pSound->GetLowLevel()->GetVolume();
 	cSoundHandler *pHandler = pSound->GetSoundHandler();
-	return fMaster * pHandler->GetGlobalVolume(abGui ? eSoundEntryType_Gui : eSoundEntryType_World);
+	return (1.f + mfWaterMix * (mfWaterVolume-1.f)) * fMaster * pHandler->GetGlobalVolume(abGui ? eSoundEntryType_Gui : eSoundEntryType_World);
 }
 
 void cLuxFmodEventSystem::UpdateSystem()
@@ -407,7 +518,7 @@ void cLuxFmodEventSystem::UpdateSystem()
 	if(mpSystem==NULL) return;
 
 	// Listener, as retail SetListenerAttributes: forward and up negated.
-	iLowLevelSound *pLowLevel = gpBase->mpEngine->GetSound()->GetLowLevel();
+	iLowLevelSound *pLowLevel = Interface<cEngine>::Get()->GetSound()->GetLowLevel();
 	const cVector3f& vPos = pLowLevel->GetListenerPosition();
 	const cVector3f& vVel = pLowLevel->GetListenerVelocity();
 	const cVector3f& vFwd = pLowLevel->GetListenerForward();
@@ -419,7 +530,7 @@ void cLuxFmodEventSystem::UpdateSystem()
 	mpApi->EventSystem_Set3DListenerAttributes(mpSystem, 0, &pos, &vel, &fwd, &up);
 
 	// World events pause with the game (menus run in other containers).
-	bool bPause = gpBase->mbGamePaused || gpBase->mpEngine->GetUpdater()->GetCurrentContainerName() != "Default";
+	bool bPause = Interface<cLuxBase>::Get()->mbGamePaused || Interface<cEngine>::Get()->GetUpdater()->GetCurrentContainerName() != "Default";
 	if(bPause != mbPaused)
 	{
 		mbPaused = bPause;
@@ -442,10 +553,95 @@ void cLuxFmodEventSystem::UpdateSystem()
 	mpApi->EventSystem_Update(mpSystem);
 }
 
-void cLuxFmodEventSystem::Update(float afTimeStep) { UpdateSystem(); }
+void cLuxFmodEventSystem::Update(float afTimeStep) {
+    UpdateUnderwater(afTimeStep);
+    UpdateSystem();
+}
 
 void cLuxFmodEventSystem::OnMapLeave(cLuxMap *apMap)
 {
+	Reset();
 	// Map sound entities destroy their events; stop leftover one shots.
 	for(cLuxFmodEvent *e : mvOneShots) if(e->mbGui==false) e->Stop(true);
 }
+
+void cLuxFmodEventSystem::SetUnderwater(bool active, bool transitions)
+{
+    if (!mpSystem || active == mbUnderwater) return;
+    mbUnderwater = active;
+    auto *cfg = Interface<cLuxBase>::Get()->mpGameCfg;
+    constexpr auto section = "UnderwaterEffect";
+    mfWaterFade = cfg->GetFloat(section, "FadeTime", 0.1f);
+    if (transitions) {
+        auto name = cfg->GetString(section, active ? "StartSound" : "EndSound", "");
+        if (!name.empty()) PlayOneShot(name, 1, true, 0);
+    }
+    if (active) {
+        mfWaterVolume = cfg->GetFloat(section,"VolumeMul",1);
+        mfWaterPitch = cfg->GetFloat(section,"FreqMul",1);
+        mfWaterCutoff = std::clamp(cfg->GetFloat(section,"LowPass_CutOff",800),10.f,22000.f);
+        auto loop = cfg->GetString(section,"LoopSound","");
+        if (!mpHelmet && !loop.empty()) {
+            mpHelmet = CreateEvent(loop, true);
+            if (mpHelmet) {
+                mpHelmet->SetVolume(mfWaterMix);
+                mpHelmet->Start();
+            }
+        }
+        void *system = nullptr;
+        if (mpApi->EventSystem_GetSystemObject(mpSystem,&system)==FMOD_OK && system) {
+            if (!mpWaterGroup && mfWaterPitch != 1 && mpApi->hasPitch) {
+                void *group = nullptr;
+                if (mpApi->System_GetMasterChannelGroup(system,&group)==FMOD_OK &&
+                    mpApi->ChannelGroup_GetPitch(group,&mfOriginalPitch)==FMOD_OK)
+                    mpWaterGroup = group;
+            }
+            if (!mpWaterFilter && mpApi->hasFilter && cfg->GetBool(section,"LowPass_Active",true)) {
+                constexpr int lowPass = 3; // FMOD Ex 4.44 FMOD_DSP_TYPE_LOWPASS
+                void *filter = nullptr;
+                if (mpApi->System_CreateDSPByType(system,lowPass,&filter)==FMOD_OK) {
+                    float resonance=cfg->GetFloat(section,"LowPass_Resonance",1);
+                    if (mpApi->DSP_SetParameter(filter,0,22000)==FMOD_OK &&
+                        mpApi->DSP_SetParameter(filter,1,resonance)==FMOD_OK &&
+                        mpApi->System_AddDSP(system,filter,nullptr)==FMOD_OK)
+                        mpWaterFilter=filter;
+                    else {
+                        Warning("FMOD: could not attach underwater low pass\n");
+                        mpApi->DSP_Release(filter);
+                    }
+                }
+            }
+        }
+    }
+    UpdateUnderwater(0);
+}
+
+void cLuxFmodEventSystem::UpdateUnderwater(float dt)
+{
+    float goal = mbUnderwater ? 1.f : 0.f;
+    if (goal != mfWaterMix) {
+        float step = mfWaterFade > 0 ? dt/mfWaterFade : 1.f;
+        mfWaterMix += std::clamp(goal-mfWaterMix,-step,step);
+        if (mpHelmet) mpHelmet->SetVolume(mfWaterMix);
+        if (mpWaterGroup) mpApi->ChannelGroup_SetPitch(mpWaterGroup,mfOriginalPitch*(1+(mfWaterPitch-1)*mfWaterMix));
+        if (mpWaterFilter) mpApi->DSP_SetParameter(mpWaterFilter,0,22000+(mfWaterCutoff-22000)*mfWaterMix);
+    }
+    if (!mbUnderwater && mfWaterMix == 0 && (mpHelmet || mpWaterFilter || mpWaterGroup))
+        ReleaseUnderwater();
+}
+
+void cLuxFmodEventSystem::ReleaseUnderwater()
+{
+    if (mpHelmet) DestroyEvent(mpHelmet,false);
+    if (mpWaterGroup) mpApi->ChannelGroup_SetPitch(mpWaterGroup,mfOriginalPitch);
+    if (mpWaterFilter) {
+        mpApi->DSP_Remove(mpWaterFilter);
+        mpApi->DSP_Release(mpWaterFilter);
+    }
+    mpHelmet = nullptr;
+    mpWaterFilter = mpWaterGroup = nullptr;
+    mfWaterMix = 0;
+    mbUnderwater = false;
+}
+
+void cLuxFmodEventSystem::Reset() { ReleaseUnderwater(); }

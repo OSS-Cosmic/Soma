@@ -41,7 +41,7 @@
 
 iLuxPropLoader::iLuxPropLoader(const tString& asName) : cEntityLoader_Object(asName)
 {
-	mfDefaultMaxFocusDistance = gpBase->mpGameCfg->GetFloat("Player_Interaction", "Default_DefaultMaxFocusDist",0);
+	mfDefaultMaxFocusDistance = Interface<cLuxBase>::Get()->mpGameCfg->GetFloat("Player_Interaction", "Default_DefaultMaxFocusDist",0);
 
 	mbForceFullGameSave = false;
 }
@@ -57,7 +57,7 @@ void iLuxPropLoader::BeforeLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf
 
 void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf &a_mtxTransform,cWorld *apWorld, cResourceVarsObject *apInstanceVars)
 {
-	cLuxMap *pMap = gpBase->mpCurrentMapLoading;
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpCurrentMapLoading;
 	if(pMap==NULL)	return;
 
 	iLuxProp *pProp = CreateProp(mpEntity->GetName(), mlID,pMap);
@@ -141,9 +141,9 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 	pProp->msMoveStopSound = GetVarString("StaticMoveStopSound", "");
 	pProp->msMoveLoopSound = GetVarString("StaticMoveLoopSound", "");
 
-	gpBase->PreloadSound(pProp->msMoveStartSound);
-	gpBase->PreloadSound(pProp->msMoveStopSound);
-	gpBase->PreloadSound(pProp->msMoveLoopSound);
+	Interface<cLuxBase>::Get()->PreloadSound(pProp->msMoveStartSound);
+	Interface<cLuxBase>::Get()->PreloadSound(pProp->msMoveStopSound);
+	Interface<cLuxBase>::Get()->PreloadSound(pProp->msMoveLoopSound);
 
 	//////////////////////////////
 	// Load misc properties
@@ -210,6 +210,11 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 			// Not SetEffectBaseColor: as in retail, the loader's tint leaves the mesh illumination alone.
 			pProp->mEffectBaseColor = cColor(effectColor.r * fEffectBrightness, effectColor.g * fEffectBrightness,
 											 effectColor.b * fEffectBrightness, effectColor.a);
+			// A coloured tint recolours the lights as well (red emergency lamps in
+			// 05_01_phi_inside). A black one only hides the halos: those lamps
+			// keep their light (see EffectLightOnColor).
+			pProp->mbEffectColorTintsLights =
+				pProp->mEffectBaseColor.r > 0 || pProp->mEffectBaseColor.g > 0 || pProp->mEffectBaseColor.b > 0;
 			pProp->ApplyEffectBaseColor();
 		}
 
@@ -228,7 +233,9 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 
 		pProp->SetStaticPhysics(apInstanceVars->GetVarBool("StaticPhysics", false));
 		pProp->msParentAttachEntity = apInstanceVars->GetVarString("ParentAttachEntity", "");
+		pProp->msParentAttachBody = apInstanceVars->GetVarString("ParentAttachBody", "");
 		pProp->mbParentAttachUseRotation = apInstanceVars->GetVarBool("ParentAttachUseRotation", true);
+		pProp->mbParentAttachSnap = apInstanceVars->GetVarBool("ParentAttachSnap", false);
 
 		// HPL3 collide groups ("-player -agent", "+General", ...). Only the player
 		// group is supported: "-player" keeps the bodies from colliding with the
@@ -300,7 +307,9 @@ iLuxProp::iLuxProp(const tString &asName, int alID, cLuxMap *apMap, eLuxPropType
 
 	mbStaticPhysics = false;
 	mbParentAttachUseRotation = true;
+	mbParentAttachSnap = false;
 	mbParentAttachResolved = false;
+	m_mtxParentAttachMeshOffset = cMatrixf::Identity;
 	mpParentAttachBody = NULL;
 
 	mpMainBody = NULL;
@@ -1288,13 +1297,15 @@ static cColor TintLightColor(const cColor& aBase, const cColor& aEffect)
 	return cColor(aBase.r*aEffect.r, aBase.g*aEffect.g, aBase.b*aEffect.b, aBase.a);
 }
 
-// A prop light's on-colour. Only a script colour (SetEffectBaseColor /
-// FadeEffectBaseColor) tints it: the map's EffectColorMul is often 0 on lit
-// lamps (e.g. fluorescent_tube_slidedoor_medium in 01_02_upsilon_inside) to
-// drop their halos while keeping the light, so it must not black the light out.
+// A prop light's on-colour. A script colour (SetEffectBaseColor /
+// FadeEffectBaseColor) always tints it. The map's EffectColorMul tints it unless
+// it is black: maps set 0 on lit lamps (e.g. fluorescent_tube_slidedoor_medium
+// in 01_02_upsilon_inside) to drop their halos while keeping the light, so it
+// must not black the light out; a coloured tint (lamp_lower_special_lowpower_*
+// in 05_01_phi_inside, 1.5 0 0) is meant to recolour it.
 cColor iLuxProp::EffectLightOnColor(const cColor& aBase) const
 {
-	return mbEffectColorTintsIllum ? TintLightColor(aBase, mEffectBaseColor) : aBase;
+	return (mbEffectColorTintsIllum || mbEffectColorTintsLights) ? TintLightColor(aBase, mEffectBaseColor) : aBase;
 }
 
 //-----------------------------------------------------------------------
@@ -1543,6 +1554,28 @@ iPhysicsBody* iLuxProp::GetParentAttachBodyOf(iLuxEntity *apParent)
 
 //-----------------------------------------------------------------------
 
+iPhysicsBody* iLuxProp::FindParentAttachBody(iLuxEntity *apParent, const tString &asBodyName)
+{
+	if(apParent==NULL) return NULL;
+	if(asBodyName.empty()) return GetParentAttachBodyOf(apParent);
+
+	// Body names are prefixed with the entity name ("swingdoor_Body_1").
+	for(int i=0; i<apParent->GetBodyNum(); ++i)
+	{
+		iPhysicsBody *pBody = apParent->GetBody(i);
+		if(pBody==NULL) continue;
+		const tString &sName = pBody->GetName();
+		if(sName == asBodyName) return pBody;
+		if(sName.size() > asBodyName.size() &&
+		   sName.compare(sName.size() - asBodyName.size(), asBodyName.size(), asBodyName) == 0 &&
+		   sName[sName.size() - asBodyName.size() - 1] == '_')
+			return pBody;
+	}
+	return NULL;
+}
+
+//-----------------------------------------------------------------------
+
 void iLuxProp::AttachToParentBody(iLuxEntity *apParent, iPhysicsBody *apParentBody, bool abUseRotation, bool abSnapToParent)
 {
 	if(apParent==NULL || apParentBody==NULL) return;
@@ -1574,6 +1607,23 @@ void iLuxProp::AttachToParentBody(iLuxEntity *apParent, iPhysicsBody *apParentBo
 		if(mvBodies[i] != mpParentAttachBody)
 			mvBodies[i]->SetNoCollideBody(mpParentAttachBody);
 	}
+
+	// No bodies: the mesh entity (with its billboards etc. as children) follows.
+	if(mvBodies.empty() && mpMeshEntity)
+	{
+		const cMatrixf &mtxMesh = mpMeshEntity->GetLocalMatrix();
+		if(abSnapToParent)
+		{
+			// Sit on the parent, keeping only the mesh's own scale.
+			// Axes are the rotation-part columns (translation is m[*][3]).
+			cVector3f vScale;
+			for(int c=0; c<3; ++c)
+				vScale.v[c] = cVector3f(mtxMesh.m[0][c], mtxMesh.m[1][c], mtxMesh.m[2][c]).Length();
+			m_mtxParentAttachMeshOffset = cMath::MatrixScale(vScale);
+		}
+		else
+			m_mtxParentAttachMeshOffset = cMath::MatrixMul(mtxInvParent, mtxMesh);
+	}
 }
 
 //-----------------------------------------------------------------------
@@ -1584,6 +1634,8 @@ void iLuxProp::DetachFromParent()
 	mbParentAttachResolved = false;
 	mpParentAttachBody = NULL;
 	mvParentAttachOffsets.clear();
+	msParentAttachBody = "";
+	m_mtxParentAttachMeshOffset = cMatrixf::Identity;
 }
 
 //-----------------------------------------------------------------------
@@ -1598,14 +1650,15 @@ void iLuxProp::UpdateParentAttach()
 	{
 		mbParentAttachResolved = true;
 		iLuxEntity *pParent = mpMap ? mpMap->GetEntityByName(msParentAttachEntity) : NULL;
-		iPhysicsBody *pParentBody = GetParentAttachBodyOf(pParent);
+		iPhysicsBody *pParentBody = FindParentAttachBody(pParent, msParentAttachBody);
 		if(pParentBody==NULL)
 		{
-			Warning("Prop '%s': parent attach entity '%s' not found or has no body\n", msName.c_str(), msParentAttachEntity.c_str());
+			Warning("Prop '%s': parent attach entity '%s' (body '%s') not found or has no body\n",
+					msName.c_str(), msParentAttachEntity.c_str(), msParentAttachBody.c_str());
 			msParentAttachEntity = "";
 			return;
 		}
-		AttachToParentBody(pParent, pParentBody, mbParentAttachUseRotation, false);
+		AttachToParentBody(pParent, pParentBody, mbParentAttachUseRotation, mbParentAttachSnap);
 	}
 	if(mpParentAttachBody==NULL) return;
 
@@ -1619,6 +1672,8 @@ void iLuxProp::UpdateParentAttach()
 		if(pBody->GetMass() != 0) continue;
 		pBody->SetMatrix(cMath::MatrixMul(mtxParent, mvParentAttachOffsets[i]));
 	}
+	if(mvBodies.empty() && mpMeshEntity)
+		mpMeshEntity->SetMatrix(cMath::MatrixMul(mtxParent, m_mtxParentAttachMeshOffset));
 }
 
 //-----------------------------------------------------------------------
@@ -2001,7 +2056,7 @@ void iLuxProp::UpdateCheckIfOutsidePlayer(float afTimeStep)
     bool bNotColliding = true;
 	iPhysicsWorld *pPhysicsWorld = mpWorld->GetPhysicsWorld();
 
-	cLuxPlayer *pPlayer = gpBase->mpPlayer;
+	cLuxPlayer *pPlayer = Interface<cLuxBase>::Get()->mpPlayer;
 	iPhysicsBody *pPlayerBody = pPlayer->GetCharacterBody()->GetCurrentBody();
 
 	cCollideData collideData;
@@ -2528,6 +2583,118 @@ void iLuxProp::SetupSaveData(iLuxEntity_SaveData *apSaveData)
 //////////////////////////////////////////////////////////////////////////
 
 //-----------------------------------------------------------------------
+
+//////////////////////////////////////////////////////////////////////////
+// LAMP LIGHT CONNECTION
+//////////////////////////////////////////////////////////////////////////
+
+//-----------------------------------------------------------------------
+
+cLuxLampLightConnection::cLuxLampLightConnection(iLight *apLight)
+{
+	mpLight = apLight;
+}
+
+cLuxLampLightConnection::~cLuxLampLightConnection()
+{
+	tLuxLampLightConnection_LampListIt it = mlstLamps.begin();
+	for(; it != mlstLamps.end(); ++it)
+	{
+		cLuxLampLightConnection_Lamp *pLampConnection = *it;
+		std::vector<cLuxLampLightConnection*> &vConnections = pLampConnection->mpProp->mvLightConnections;
+		vConnections.erase(std::remove(vConnections.begin(), vConnections.end(), this), vConnections.end());
+	}
+
+	STLDeleteAll(mlstLamps);
+}
+
+//-----------------------------------------------------------------------
+
+// Retail SOMA cLuxPropLightConnection::Update (0xa3fc70):
+//   Add entries: colorSum += (useOnColor ? onColor * alpha : lamp light colour) * amount
+//   Mul entries: mulSum += amount, litSum += amount * alpha
+//   final = default * (any Mul ? 1 - mulSum + litSum : 1) + colorSum
+void cLuxLampLightConnection::Update(float afTimeStep)
+{
+	const cColor defaultColor = mpLight->GetDefaultDiffuseColor();
+	cColor colorSum(0, 0);
+	float fMulSum = 0;
+	float fLitSum = 0;
+	bool bHasMul = false;
+
+	tLuxLampLightConnection_LampListIt it = mlstLamps.begin();
+	for(; it != mlstLamps.end(); ++it)
+	{
+		cLuxLampLightConnection_Lamp *pLampConnection = *it;
+		iLuxProp *pLamp = pLampConnection->mpProp;
+		const float fAlpha = pLamp->GetEffectsAlpha();
+
+		if(pLampConnection->mType == eLuxLampLightConnectionType_Mul)
+		{
+			fMulSum += pLampConnection->mfAmount;
+			fLitSum += pLampConnection->mfAmount * fAlpha;
+			bHasMul = true;
+			continue;
+		}
+
+		if(pLamp->mvLights.empty()) continue;
+
+		cColor lightColor = pLampConnection->mbUseLightOnColor && pLamp->mvEffectLightData.empty()==false
+								? pLamp->mvEffectLightData[0].mOnColor * fAlpha
+								: pLamp->mvLights[0]->GetDiffuseColor();
+		if(pLampConnection->mbUseLightSpec==false) lightColor.a = 0;
+
+		colorSum = colorSum + lightColor * pLampConnection->mfAmount;
+	}
+
+	const float fDefaultMul = bHasMul ? 1.0f - fMulSum + fLitSum : 1.0f;
+	mpLight->SetDiffuseColor(defaultColor * fDefaultMul + colorSum);
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxLampLightConnection::AddLamp(iLuxProp *apProp, float afAmount, bool abUseOnColor, bool abUseSpec,
+									  eLuxLampLightConnectionType aType)
+{
+	// One entry per prop and type: setup runs again after a save load.
+	cLuxLampLightConnection_Lamp *pLampConnection = NULL;
+	for(cLuxLampLightConnection_Lamp *pEntry : mlstLamps)
+		if(pEntry->mpProp == apProp && pEntry->mType == aType) pLampConnection = pEntry;
+
+	if(pLampConnection == NULL)
+	{
+		pLampConnection = hplNew( cLuxLampLightConnection_Lamp, () );
+		mlstLamps.push_back(pLampConnection);
+	}
+	pLampConnection->mpProp = apProp;
+	pLampConnection->mfAmount = afAmount;
+	pLampConnection->mbUseLightOnColor = abUseOnColor;
+	pLampConnection->mbUseLightSpec = abUseSpec;
+	pLampConnection->mType = aType;
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxLampLightConnection::RemoveLamp(iLuxProp *apLamp)
+{
+	tLuxLampLightConnection_LampListIt it = mlstLamps.begin();
+	for(; it != mlstLamps.end(); )
+	{
+		cLuxLampLightConnection_Lamp *pLampConnection = *it;
+		if(pLampConnection->mpProp == apLamp)
+		{
+			hplDelete(pLampConnection);
+			it = mlstLamps.erase(it);
+        }
+		else
+		{
+			++it;
+		}
+	}
+}
+
+//-----------------------------------------------------------------------
+
 
 // Retail cLuxProp::SetupLampLightConnection (0xa66690): connect every unparented
 // map light whose name matches any entry of the list.

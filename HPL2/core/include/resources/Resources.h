@@ -202,6 +202,8 @@ namespace hpl {
 		/** Like Translate, but returns asFallback (without a warning) if the entry is missing. */
 		tWString TranslateOr(const tString& asCat, const tString& asName, const tWString& asFallback);
 		bool HasTranslation(const tString& asCat, const tString& asName);
+		/** Adds a translation the loaded language files do not provide; an existing entry wins. */
+		void AddTranslationFallback(const tString& asCat, const tString& asName, const tWString& asText);
 
 		void AddEntityLoader(iEntityLoader* apLoader, bool abSetAsDefault=false);
 		iEntityLoader* GetEntityLoader(const tString& asName);

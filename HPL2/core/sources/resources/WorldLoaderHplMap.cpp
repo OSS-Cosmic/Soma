@@ -50,6 +50,10 @@
 #include "scene/RenderableContainer_BoxTree.h"
 
 #include "graphics/Graphics.h"
+#include "graphics/Bitmap.h"
+#include "graphics/Material.h"
+#include "graphics/Texture.h"
+#include "HostDefinitions.h"
 #include "graphics/Image.h"
 #include "graphics/Mesh.h"
 #include "graphics/SubMesh.h"
@@ -1797,6 +1801,37 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	float cWorldLoaderHplMap::DetailMeshScale(cMesh* apMesh, float afRadius)
+	{
+		if(apMesh==NULL || afRadius <= 0.0f) return 1.0f;
+		// The mesh's own radius: half-diagonal of its local bounds, as
+		// cBoundingVolume measures it.
+		cVector3f vMin(1e30f), vMax(-1e30f);
+		bool bHasBounds = false;
+		for(int i = 0; i < apMesh->GetSubMeshNum(); ++i)
+		{
+			cVertexBuffer* pVtxBuffer = apMesh->GetSubMesh(i)->GetVertexBuffer();
+			if(pVtxBuffer == NULL) continue;
+			cBoundingVolume bv = pVtxBuffer->CreateBoundingVolume();
+			vMin = cMath::Vector3Min(vMin, bv.GetMin());
+			vMax = cMath::Vector3Max(vMax, bv.GetMax());
+			bHasBounds = true;
+		}
+		const float fMeshRadius = bHasBounds ? (vMax - vMin).Length() * 0.5f : 0.0f;
+		return fMeshRadius > 1e-6f ? afRadius / fMeshRadius : 1.0f;
+	}
+
+	cMatrixf cWorldLoaderHplMap::DetailMeshMatrix(cMesh* apMesh, const cVector3f& avPos, const cQuaternion& aqRot, float afRadius)
+	{
+		cQuaternion qRot = aqRot;
+		qRot.Normalize();
+		cMatrixf mtx = cMath::MatrixMul(cMath::MatrixQuaternion(qRot), cMath::MatrixScale(cVector3f(DetailMeshScale(apMesh, afRadius))));
+		mtx.SetTranslation(avPos);
+		return mtx;
+	}
+
+	//-----------------------------------------------------------------------
+
 	void cWorldLoaderHplMap::CreateStaticObjectEntity(tinyxml2::XMLElement* apElement, tMeshEntityList& alstMeshEntities,
 														cRenderableContainer_BoxTree *apContainer)
 	{
@@ -1837,7 +1872,9 @@ namespace hpl {
 			cString::GetFloatVec(sRotationQuat, vQuat);
 			if(vQuat.size() == 4)
 			{
-				cQuaternion qRot(vQuat[0], cVector3f(vQuat[1], vQuat[2], vQuat[3]));
+				// The four-float constructor (w x y z); the (float, cVector3f)
+				// one is angle-axis.
+				cQuaternion qRot(vQuat[0], vQuat[1], vQuat[2], vQuat[3]);
 				qRot.Normalize();
 				mtxRotation = cMath::MatrixQuaternion(qRot);
 			}
@@ -1864,29 +1901,10 @@ namespace hpl {
 		}
 		
 		// SOMA detail meshes store the instance's world bounding radius, not a
-		// scale: the uniform scale is that radius over the mesh's own radius
-		// (half-diagonal of its local bounds, as cBoundingVolume measures it).
+		// scale (see DetailMeshMatrix).
 		const float fDetailRadius = GetAttributeFloat(apElement, "DetailRadius", 0.0f);
 		if(fDetailRadius > 0.0f)
-		{
-			cVector3f vMin(1e30f), vMax(-1e30f);
-			bool bHasBounds = false;
-			for(int i = 0; i < pMesh->GetSubMeshNum(); ++i)
-			{
-				cVertexBuffer* pVtxBuffer = pMesh->GetSubMesh(i)->GetVertexBuffer();
-				if(pVtxBuffer == NULL) continue;
-				cBoundingVolume bv = pVtxBuffer->CreateBoundingVolume();
-				vMin = cMath::Vector3Min(vMin, bv.GetMin());
-				vMax = cMath::Vector3Max(vMax, bv.GetMax());
-				bHasBounds = true;
-			}
-			const float fMeshRadius = bHasBounds ? (vMax - vMin).Length() * 0.5f : 0.0f;
-			if(fMeshRadius > 1e-6f)
-			{
-				const float fScale = fDetailRadius / fMeshRadius;
-				vScale = cVector3f(fScale);
-			}
-		}
+			vScale = cVector3f(DetailMeshScale(pMesh, fDetailRadius));
 		
 		//////////////////////
 		//RENDER_DEBUG
@@ -2300,26 +2318,69 @@ namespace hpl {
 											cRenderableContainer_BoxTree *apContainer)
 	{
 		tinyxml2::XMLElement* pTerrain = apXmlContents->FirstChildElement("Terrain");
-		if(pTerrain==NULL || GetAttributeBool(pTerrain, "Active", false)==false) return;
+		const bool bFastLoad = (mlCurrentFlags & eWorldLoadFlag_FastStaticLoad) != 0;
+		std::vector<cHpmTerrainPatch> vPatches;
+		if(BuildHpmTerrain(mpResources, mpGraphics, pTerrain, msCurrentMapFile, bFastLoad, vPatches)==false) return;
+
+		for(const cHpmTerrainPatch& patch : vPatches)
+		{
+			cMesh *pMesh = patch.mpMesh;
+			const tString& sName = pMesh->GetName();
+			cMeshEntity* pMeshEntity = hplNew( cMeshEntity, (sName, pMesh,
+															mpResources->GetMaterialManager(),
+															mpResources->GetMeshManager(),
+															mpResources->GetAnimationManager()) );
+			pMeshEntity->SetRenderFlagBit(eRenderableFlag_ShadowCaster, true);
+
+			// Collision: one static body per patch. Letting the static
+			// combiner merge patches builds one Newton polygon soup per leaf,
+			// and a large terrain overflows Newton's AABB tree builder.
+			iCollideShape *pShape = mpCurrentPhysicsWorld->CreateMeshShape(pMesh->GetSubMesh(0)->GetVertexBuffer());
+			iPhysicsBody *pBody = mpCurrentPhysicsWorld->CreateBody(sName, pShape);
+			pBody->SetMass(0);
+			pBody->SetBlocksLight(true);
+			if(patch.msPhysicsMaterial!="")
+			{
+				iPhysicsMaterial *pPhysicsMat = mpCurrentPhysicsWorld->GetMaterialFromName(patch.msPhysicsMaterial);
+				if(pPhysicsMat) pBody->SetMaterial(pPhysicsMat);
+			}
+			mlstStaticMeshBodies.push_back(pBody);
+			mlStaticMeshBodiesCreated++;
+
+			AddStaticMeshEntity(pMeshEntity, false, alstMeshEntities, apContainer);
+		}
+	}
+
+	//-----------------------------------------------------------------------
+
+	bool cWorldLoaderHplMap::BuildHpmTerrain(cResources* apResources, cGraphics* apGraphics,
+											 tinyxml2::XMLElement* apTerrain, const tWString& asMapFile,
+											 bool abFastLoad, std::vector<cHpmTerrainPatch>& avPatches)
+	{
+		tinyxml2::XMLElement* pTerrain = apTerrain;
+		if(pTerrain==NULL || GetAttributeBool(pTerrain, "Active", false)==false) return false;
 
 		const float fMaxHeight = GetAttributeFloat(pTerrain, "MaxHeight", 1);
 		const float fUnitSize = GetAttributeFloat(pTerrain, "UnitSize", 1);
 		const int lPatchQuads = cMath::Max(GetAttributeInt(pTerrain, "GeometryPatchSize", 32), 1);
 
 		cHpmDdsImage heightMap;
-		tWString sHeightFile = msCurrentMapFile + _W("_Terrain_heightmap.dds");
+		tWString sHeightFile = asMapFile + _W("_Terrain_heightmap.dds");
 		if(LoadHpmDds(sHeightFile, heightMap)==false)
 		{
 			Error("Could not load terrain height map '%s'\n", cString::To8Char(sHeightFile).c_str());
-			return;
+			return false;
 		}
 
 		//////////////////////////////
 		// Materials: slot 0 is the base material, then 4 per blend layer.
-		struct cTerrainMaterial { tString msFile; float mfTile; int mlLayer; int mlChannel; };
+		struct cTerrainMaterial { tString msFile; float mfTile; int mlLayer; int mlChannel;
+								  float mfFadeStart; cVector3f mvDetailAmount; };
 		std::vector<cTerrainMaterial> vMaterials;
 		vMaterials.push_back({GetAttributeString(pTerrain, "BaseMaterialFile", ""),
-							  GetAttributeFloat(pTerrain, "BaseMaterialTileAmount", 1), -1, -1});
+							  GetAttributeFloat(pTerrain, "BaseMaterialTileAmount", 1), -1, -1,
+							  GetAttributeFloat(pTerrain, "BaseMaterialStartFadeValue", 0),
+							  GetAttributeVector3f(pTerrain, "BaseMaterialDetailTextureAmount", 0)});
 
 		std::vector<cHpmDdsImage> vBlendLayers;
 		tinyxml2::XMLElement* pLayers = pTerrain->FirstChildElement("BlendLayers");
@@ -2328,7 +2389,7 @@ namespace hpl {
 		{
 			int lLayer = (int)vBlendLayers.size();
 			vBlendLayers.push_back(cHpmDdsImage());
-			tWString sLayerFile = msCurrentMapFile + _W("_Terrain_blendlayer_") + cString::To16Char(cString::ToString(lLayer)) + _W(".dds");
+			tWString sLayerFile = asMapFile + _W("_Terrain_blendlayer_") + cString::To16Char(cString::ToString(lLayer)) + _W(".dds");
 			if(LoadHpmDds(sLayerFile, vBlendLayers.back())==false) continue;
 
 			int lChannel = 0;
@@ -2337,7 +2398,9 @@ namespace hpl {
 			{
 				tString sFile = GetAttributeString(pMat, "File", "");
 				if(sFile=="") continue;
-				vMaterials.push_back({sFile, GetAttributeFloat(pMat, "TileAmount", 1), lLayer, lChannel});
+				vMaterials.push_back({sFile, GetAttributeFloat(pMat, "TileAmount", 1), lLayer, lChannel,
+									  GetAttributeFloat(pMat, "StartFadeValue", 0),
+									  GetAttributeVector3f(pMat, "DetailTextureAmount", 0)});
 			}
 		}
 
@@ -2352,6 +2415,26 @@ namespace hpl {
 			int lz = (int)((z + 0.5f) * layer.mlHeight / lSizeZ);
 			return layer.Channel(lx, lz, aMat.mlChannel);
 		};
+
+		//////////////////////////////
+		// Terrain composite material: the GPU blends the painted layers per
+		// pixel (MaterialTerrain.slang). The individual materials are only
+		// loaded for their textures and physics materials.
+		const bool bFastLoad = abFastLoad;
+		std::vector<tString> vPhysicsMaterials(vMaterials.size());
+		SharedResourceHandle<cMaterial> terrainMaterial;
+		if(bFastLoad==false)
+		{
+			std::vector<cTerrainMaterialDesc> vDescs(vMaterials.size());
+			for(size_t m = 0; m < vMaterials.size(); ++m)
+			{
+				const cTerrainMaterial& mat = vMaterials[m];
+				vDescs[m] = {mat.msFile, mat.mfTile, mat.mfFadeStart, mat.mvDetailAmount,
+							 mat.mlLayer < 0 ? -1 : mat.mlLayer * 4 + mat.mlChannel};
+			}
+			terrainMaterial = CreateTerrainMaterial(apResources, apGraphics, asMapFile, pTerrain, vDescs,
+													vBlendLayers, lSize, lSizeZ, fUnitSize, vPhysicsMaterials);
+		}
 
 		int lPatches = 0;
 		for(int pz = 0; pz < lSizeZ - 1; pz += lPatchQuads)
@@ -2384,10 +2467,14 @@ namespace hpl {
 					if(vMaterials[lBest].msFile=="" || (vMaterials[m].msFile!="" && vWeights[m] > vWeights[lBest])) lBest = m;
 				}
 				const cTerrainMaterial& material = vMaterials[lBest];
-				if(material.msFile=="") continue;
+				if(material.msFile=="" && !terrainMaterial) continue;
 				tString sMaterial = material.msFile;
-				if(mlCurrentFlags & eWorldLoadFlag_FastStaticLoad)
-					sMaterial = mpResources->GetMeshManager()->GetFastloadMaterial();
+				if(bFastLoad)
+					sMaterial = apResources->GetMeshManager()->GetFastloadMaterial();
+				// With the composite every patch shares it and the vertex UV is
+				// world xz (each layer applies its own tile); the dominant
+				// material only picks the patch's physics material.
+				const float fUvMul = terrainMaterial ? 1.0f : material.mfTile;
 
 				//////////////////////////////
 				// Geometry (world space)
@@ -2411,7 +2498,7 @@ namespace hpl {
 						pVtxBuffer->AddVertexVec3f(eVertexBufferElement_Normal, vNormal);
 						pVtxBuffer->AddVertexColor(eVertexBufferElement_Color0, cColor(1,1));
 						pVtxBuffer->AddVertexVec3f(eVertexBufferElement_Texture0,
-												   cVector3f(vPos.x * material.mfTile, vPos.z * material.mfTile, 0));
+												   cVector3f(vPos.x * fUvMul, vPos.z * fUvMul, 0));
 					}
 				}
 				for(int z = 0; z < lQuadsZ; ++z)
@@ -2425,41 +2512,164 @@ namespace hpl {
 				pVtxBuffer->Compile(eVertexCompileFlag_CreateTangents);
 
 				tString sName = "Terrain_" + cString::ToString(px) + "_" + cString::ToString(pz);
-				cMesh *pMesh = hplNew( cMesh, (sName, _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager()) );
+				cMesh *pMesh = hplNew( cMesh, (sName, _W(""), apResources->GetMaterialManager(), apResources->GetAnimationManager()) );
 				pMesh->AddReference();
 				cSubMesh *pSubMesh = pMesh->CreateSubMesh("Main");
-				pSubMesh->SetMaterial(mpResources->GetMaterialManager()->CreateMaterial(sMaterial));
-				pSubMesh->SetMaterialName(material.msFile);
+				if(terrainMaterial)
+				{
+					pSubMesh->SetMaterial(terrainMaterial);
+					pSubMesh->SetMaterialName(terrainMaterial->GetName());
+				}
+				else
+				{
+					pSubMesh->SetMaterial(apResources->GetMaterialManager()->CreateMaterial(sMaterial));
+					pSubMesh->SetMaterialName(material.msFile);
+				}
 				pSubMesh->SetVertexBuffer(pVtxBuffer);
 
-				cMeshEntity* pMeshEntity = hplNew( cMeshEntity, (sName, pMesh,
-																mpResources->GetMaterialManager(),
-																mpResources->GetMeshManager(),
-																mpResources->GetAnimationManager()) );
-				pMeshEntity->SetRenderFlagBit(eRenderableFlag_ShadowCaster, true);
-
-				// Collision: one static body per patch. Letting the static
-				// combiner merge patches builds one Newton polygon soup per leaf,
-				// and a large terrain overflows Newton's AABB tree builder.
-				iCollideShape *pShape = mpCurrentPhysicsWorld->CreateMeshShape(pVtxBuffer);
-				iPhysicsBody *pBody = mpCurrentPhysicsWorld->CreateBody(sName, pShape);
-				pBody->SetMass(0);
-				pBody->SetBlocksLight(true);
+				tString sPhysicsMaterial = vPhysicsMaterials[lBest];
 				cMaterial *pMaterial = pSubMesh->GetMaterial();
-				if(pMaterial)
-				{
-					iPhysicsMaterial *pPhysicsMat = mpCurrentPhysicsWorld->GetMaterialFromName(pMaterial->GetPhysicsMaterial());
-					if(pPhysicsMat) pBody->SetMaterial(pPhysicsMat);
-				}
-				mlstStaticMeshBodies.push_back(pBody);
-				mlStaticMeshBodiesCreated++;
-
-				AddStaticMeshEntity(pMeshEntity, false, alstMeshEntities, apContainer);
+				if(sPhysicsMaterial=="" && pMaterial && !terrainMaterial)
+					sPhysicsMaterial = pMaterial->GetPhysicsMaterial();
+				avPatches.push_back({pMesh, sPhysicsMaterial});
 				++lPatches;
 			}
 		}
 
-		Log("  Terrain: %dx%d height map, %d patches, %d materials\n", lSize, lSizeZ, lPatches, (int)vMaterials.size());
+		Log("  Terrain: %dx%d height map, %d patches, %d materials, %s\n", lSize, lSizeZ, lPatches, (int)vMaterials.size(),
+			terrainMaterial ? "blended" : "dominant material per patch");
+		return avPatches.empty()==false;
+	}
+
+	//-----------------------------------------------------------------------
+
+	// Blend-layer weights (B,G,R,A .dds pixels) as an RGBA texture.
+	static SharedResourceHandle<Image> CreateTerrainBlendImage(cResources* apResources, const cHpmDdsImage& aLayer,
+															   const tString& asName)
+	{
+		if(aLayer.mlWidth <= 0 || aLayer.mlHeight <= 0) return {};
+		cBitmap bitmap;
+		bitmap.CreateData(cVector3l(aLayer.mlWidth, aLayer.mlHeight, 1), ePixelFormat_RGBA, 0, 0);
+		unsigned char* pDst = bitmap.GetData(0, 0)->mpData;
+		for(int y = 0; y < aLayer.mlHeight; ++y)
+		{
+			for(int x = 0; x < aLayer.mlWidth; ++x)
+			{
+				unsigned char* pPixel = &pDst[((size_t)y * aLayer.mlWidth + x) * 4];
+				for(int c = 0; c < 4; ++c)
+					pPixel[c] = (unsigned char)std::lround(aLayer.Channel(x, y, c) * 255.0f);
+			}
+		}
+		Image::SingleImage single = {};
+		single.image.emplace();
+		cTexture::BitmapLoadOptions opts = {};
+		opts.use_mipmaps = false;
+		opts.generate_mipmaps = false;
+		opts.sRGB = false;
+		if(!single.image->LoadBitmap(RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, bitmap, opts))
+		{
+			Error("Couldn't create terrain blend texture '%s'\n", asName.c_str());
+			return {};
+		}
+		single.image->setDebugName(asName.c_str());
+		SharedResourceHandle<Image> image = AdoptStandaloneImage(new Image(std::move(single)));
+		apResources->GetTextureManager()->RegisterRuntimeImage(image.Get());
+		return image;
+	}
+
+	SharedResourceHandle<cMaterial> cWorldLoaderHplMap::CreateTerrainMaterial(
+		cResources* apResources, cGraphics* apGraphics, const tWString& asMapFile,
+		tinyxml2::XMLElement* apTerrain, const std::vector<cTerrainMaterialDesc>& avMaterials,
+		const std::vector<cHpmDdsImage>& avBlendLayers, int alSize, int alSizeZ, float afUnitSize,
+		std::vector<tString>& avPhysicsMaterials)
+	{
+		cMaterialManager* pMatMgr = apResources->GetMaterialManager();
+
+		// Load each material for its textures and physics material. The layer
+		// textures are kept by the composite's own image handles, so these
+		// materials are released when this function returns.
+		std::vector<SharedResourceHandle<cMaterial>> vLoaded(avMaterials.size());
+		for(size_t m = 0; m < avMaterials.size(); ++m)
+		{
+			if(avMaterials[m].msFile=="") continue;
+			vLoaded[m] = pMatMgr->CreateMaterial(avMaterials[m].msFile);
+			if(vLoaded[m]) avPhysicsMaterials[m] = vLoaded[m]->GetPhysicsMaterial();
+		}
+		if(avMaterials.empty() || !vLoaded[0])
+		{
+			Warning("Terrain has no base material; using the dominant material per patch\n");
+			return {};
+		}
+		cMaterial* pBase = vLoaded[0].Get();
+
+		iMaterialType* pType = apGraphics->GetMaterialType("soliddiffuse");
+		if(pType == NULL) return {};
+		tString sName = "terrain_composite_" + cString::To8Char(cString::GetFileNameW(asMapFile));
+		SharedResourceHandle<cMaterial> composite = pMatMgr->CreateCustomMaterial(sName, pType);
+		if(!composite) return {};
+		MaterialDiffuseSolid* pSolid = std::get_if<MaterialDiffuseSolid>(&composite->Data());
+		if(pSolid == NULL) return {};
+
+		auto CopyImage = [](cMaterial* apMat, eMaterialTexture aType) -> SharedResourceHandle<Image> {
+			SharedResourceHandle<Image>* pSlot = apMat ? apMat->SlotForTexture(aType) : NULL;
+			return pSlot ? *pSlot : SharedResourceHandle<Image>();
+		};
+		// Base layer = the composite's own textures, which is what renderers
+		// that do not know terrain draw.
+		pSolid->m_diffuse = CopyImage(pBase, eMaterialTexture_Diffuse);
+		pSolid->m_nmap = CopyImage(pBase, eMaterialTexture_NMap);
+		pSolid->m_specular = CopyImage(pBase, eMaterialTexture_Specular);
+		composite->SetPhysicsMaterial(pBase->GetPhysicsMaterial());
+
+		auto terrain = std::make_shared<MaterialTerrainData>();
+		terrain->m_baseTile = avMaterials[0].mfTile;
+		terrain->m_baseDetailAmount = avMaterials[0].mvDetailAmount;
+		const size_t lSlots = std::min<size_t>(avBlendLayers.size() * 4, kTerrainMaxLayers);
+		terrain->m_layers.resize(lSlots);
+		for(size_t m = 1; m < avMaterials.size(); ++m)
+		{
+			const cTerrainMaterialDesc& desc = avMaterials[m];
+			if(!vLoaded[m] || desc.mlSlot < 0 || (size_t)desc.mlSlot >= lSlots) continue;
+			MaterialTerrainLayer& layer = terrain->m_layers[desc.mlSlot];
+			layer.m_diffuse = CopyImage(vLoaded[m].Get(), eMaterialTexture_Diffuse);
+			layer.m_nmap = CopyImage(vLoaded[m].Get(), eMaterialTexture_NMap);
+			layer.m_specular = CopyImage(vLoaded[m].Get(), eMaterialTexture_Specular);
+			layer.m_tile = desc.mfTile;
+			layer.m_fadeStart = desc.mfFadeStart;
+			layer.m_detailAmount = desc.mvDetailAmount;
+		}
+		for(size_t l = 0; l < avBlendLayers.size() && l < 2; ++l)
+			terrain->m_blend[l] = CreateTerrainBlendImage(apResources, avBlendLayers[l],
+														  sName + "_blend" + cString::ToString((int)l));
+
+		// The terrain is centred on the origin: height-map vertex x sits at
+		// world (x - size/2) * unit, as in the CPU weight lookup above.
+		terrain->m_blendUvScale[0] = 1.0f / (afUnitSize * alSize);
+		terrain->m_blendUvScale[1] = 1.0f / (afUnitSize * alSizeZ);
+		terrain->m_blendUvOffset[0] = (alSize * 0.5f + 0.5f) / alSize;
+		terrain->m_blendUvOffset[1] = (alSizeZ * 0.5f + 0.5f) / alSizeZ;
+
+		tinyxml2::XMLElement* pDetails = apTerrain->FirstChildElement("DetailTextures");
+		if(pDetails)
+		{
+			terrain->m_detailFadeStart = GetAttributeFloat(pDetails, "DetailFadeStart", 10);
+			terrain->m_detailFadeEnd = GetAttributeFloat(pDetails, "DetailFadeEnd", 20);
+			for(tinyxml2::XMLElement* pDetail = pDetails->FirstChildElement("DetailTexture"); pDetail;
+				pDetail = pDetail->NextSiblingElement("DetailTexture"))
+			{
+				int lId = GetAttributeInt(pDetail, "ID", -1);
+				tString sFile = GetAttributeString(pDetail, "File", "");
+				if(lId < 0 || lId > 2 || sFile=="") continue;
+				terrain->m_detail[lId] = apResources->GetTextureManager()->Create2DImage(sFile, true);
+				terrain->m_detailScale[lId] = GetAttributeFloat(pDetail, "Scale", 1);
+				if(!terrain->m_detail[lId])
+					Warning("Couldn't load terrain detail texture '%s'\n", sFile.c_str());
+			}
+		}
+
+		pSolid->m_terrain = terrain;
+		composite->IncreaseGeneration();
+		return composite;
 	}
 
 	//-----------------------------------------------------------------------

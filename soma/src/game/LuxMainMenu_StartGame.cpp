@@ -171,7 +171,7 @@ void cLuxMainMenu_StartGame::ExitPressed()
 {
 	if (mpGuiSet->PopUpIsActive()) return;
 
-	gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
+	Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
 }
 
 //-----------------------------------------------------------------------
@@ -201,7 +201,7 @@ bool cLuxMainMenu_StartGame::PressNormalMode(iWidget* apWidget, const cGuiMessag
 	mpHardModeButton->SetDefaultFontColor(cColor(1.f, 1.0f));
 	mpLDescription->SetText(kTranslate("MainMenu", "NormalModeDescription"));
 
-	gpBase->mbHardMode = false;
+	Interface<cLuxBase>::Get()->mbHardMode = false;
 
 	return true;
 }
@@ -216,9 +216,9 @@ bool cLuxMainMenu_StartGame::ClickedStartGamePopup(iWidget* apWidget, const cGui
 
 	if (bStartGame)
 	{
-		gpBase->SetCustomStory(NULL);
-		gpBase->mpMainMenu->ExitMenu(eLuxMainMenuExit_StartGame);
-		gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
+		Interface<cLuxBase>::Get()->SetCustomStory(NULL);
+		Interface<cLuxBase>::Get()->mpMainMenu->ExitMenu(eLuxMainMenuExit_StartGame);
+		Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
 	}
 
 	return true;
@@ -229,9 +229,9 @@ kGuiCallbackDeclaredFuncEnd(cLuxMainMenu_StartGame, ClickedStartGamePopup);
 
 bool cLuxMainMenu_StartGame::PressStartGame(iWidget* apWidget, const cGuiMessageData& aData)
 {
-	mpGuiSet->SetDrawFocus(gpBase->mpInputHandler->IsGamepadPresent());
+	mpGuiSet->SetDrawFocus(Interface<cLuxBase>::Get()->mpInputHandler->IsGamepadPresent());
 
-	tWString sDesciption = gpBase->mbHardMode == false ? kTranslate("MainMenu", "Start a new game?") : kTranslate("MainMenu", "HardModeStartNewGame");
+	tWString sDesciption = Interface<cLuxBase>::Get()->mbHardMode == false ? kTranslate("MainMenu", "Start a new game?") : kTranslate("MainMenu", "HardModeStartNewGame");
 
 	cGuiPopUpMessageBox *pPopUp = mpGuiSet->CreatePopUpMessageBox(_W(""), sDesciption,
 		kTranslate("MainMenu", "Yes"), kTranslate("MainMenu", "No"),
@@ -251,7 +251,7 @@ kGuiCallbackDeclaredFuncEnd(cLuxMainMenu_StartGame, PressStartGame);
 bool cLuxMainMenu_StartGame::PressCancel(iWidget* apWidget, const cGuiMessageData& aData)
 {
 	// Hard mode may have been picked before cancelling; don't let it leak into the next game
-	gpBase->mbHardMode = false;
+	Interface<cLuxBase>::Get()->mbHardMode = false;
 
 	ExitCallback(NULL, cGuiMessageData(0));
 	return true; 
@@ -266,10 +266,10 @@ bool cLuxMainMenu_StartGame::ExitCallback(iWidget* apWidget, const cGuiMessageDa
 	if (bOkPressed == false)
 		return true;
 
-	if (gpBase->mpCustomStory == NULL)
-		gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
+	if (Interface<cLuxBase>::Get()->mpCustomStory == NULL)
+		Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
 	else
-		gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_CustomStory);
+		Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_CustomStory);
 
 	return true;
 }
@@ -335,7 +335,7 @@ bool cLuxMainMenu_StartGame::PressHardMode(iWidget* apWidget, const cGuiMessageD
 	mpNormalModeButton->SetDefaultFontColor(cColor(1.f, 1.0f));
 	mpHardModeButton->SetDefaultFontColor(cColor(232.0f / 255.0f, 201.0f / 255.0f, 28.0f / 255.0f, 1.0f));
 	mpLDescription->SetText(kTranslate("MainMenu", "HardModeDescription"));
-	gpBase->mbHardMode = true;
+	Interface<cLuxBase>::Get()->mbHardMode = true;
 
 	return true;
 }

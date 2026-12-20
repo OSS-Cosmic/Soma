@@ -36,7 +36,7 @@
 
 void cLuxAreaRopeLoader::Load(const tString &asName, int alID, bool abActive, const cVector3f &avSize, const cMatrixf &a_mtxTransform,cWorld *apWorld)
 {
-	cLuxMap *pMap = gpBase->mpCurrentMapLoading;
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpCurrentMapLoading;
 	if(pMap==NULL) return;
 	
 	cLuxRope *pRope = hplNew(cLuxRope, (asName, alID,pMap));
@@ -62,7 +62,7 @@ void cLuxAreaRopeLoader::Load(const tString &asName, int alID, bool abActive, co
 	tinyxml2::XMLElement *pDoc = NULL;
     if(sFile != "")
 	{
-		pDoc = gpBase->mpEngine->GetResources()->LoadXmlDocument(sFile);
+		pDoc = Interface<cEngine>::Get()->GetResources()->LoadXmlDocument(sFile);
 		if(pDoc==NULL)
 			Error("Could not load '%s' for rope '%s'. Using set variables instead!\n", sFile.c_str(), asName.c_str());
 	}
@@ -82,7 +82,7 @@ void cLuxAreaRopeLoader::Load(const tString &asName, int alID, bool abActive, co
 		pRope->mfSoundStartSpeed = hpl::GetAttributeFloat(pDoc, "SoundStartSpeed",0);
 		pRope->mfSoundStopSpeed = hpl::GetAttributeFloat(pDoc, "SoundStopSpeed",0);
 
-		gpBase->mpEngine->GetResources()->DestroyXmlDocument(pDoc);
+		Interface<cEngine>::Get()->GetResources()->DestroyXmlDocument(pDoc);
 	}
 	//From Area variables
 	else
@@ -218,7 +218,7 @@ void cLuxRope::AfterWorldLoad()
 	
 	/////////////////////////
 	// Create Graphical Rope
-	cResources *pResources = gpBase->mpEngine->GetResources();
+	cResources *pResources = Interface<cEngine>::Get()->GetResources();
 
 	int lMaxSegments = (int)(mfMaxTotalLength / mfSegmentLength)+4;
 	mpRopeGfx = mpMap->GetWorld()->CreateRopeEntity(msName, mpRope, lMaxSegments);

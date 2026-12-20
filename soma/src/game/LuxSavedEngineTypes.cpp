@@ -20,7 +20,6 @@
 #include "LuxSavedEngineTypes.h"
 
 #include "LuxPlayer.h"
-#include "LuxPlayerState.h"
 #include "LuxMap.h"
 
 //////////////////////////////////////////////////////////////////////////
@@ -137,7 +136,7 @@ cRopeEntity* cEngineRope_SaveData::CreateRope(cLuxMap *apMap)
 	pRope->SetLengthTileAmount(mfLengthTileAmount);
 	pRope->SetLengthTileSize(mfLengthTileSize);
 	
-	SharedResourceHandle<cMaterial> pMaterial = gpBase->mpEngine->GetResources()->GetMaterialManager()->CreateMaterial(msMaterial);
+	SharedResourceHandle<cMaterial> pMaterial = Interface<cEngine>::Get()->GetResources()->GetMaterialManager()->CreateMaterial(msMaterial);
 	if(pMaterial) pRope->SetMaterial(std::move(pMaterial));
 
 	return pRope;
@@ -531,11 +530,6 @@ void cEngineBody_SaveData::FromBody(iPhysicsBody *apBody)
 	mvAngularVelocity = apBody->GetAngularVelocity();
 	m_mtxTransform = apBody->GetWorldMatrix();
 
-	//This updates the variables mass and collide characters (that are saved) according to
-	// the current state (that might have changed these in some manner)
-	// Script mode has no legacy state object.
-	iLuxPlayerState *pState = gpBase->mpPlayer->GetCurrentStateData();
-	if(pState) pState->OnSaveBody(apBody, mfMass, mbCollideCharacter);
 }
 
 //------------------------------------------------------------------------

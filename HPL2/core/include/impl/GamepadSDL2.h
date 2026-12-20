@@ -74,7 +74,7 @@ namespace hpl {
 		cVector2l GetBallAbsPos(eGamepadBall aBall);
 		cVector2l GetBallRelPos(eGamepadBall aBall);
 
-		void SetRumble(float afValue, int alMillisec);
+		void SetRumble(float afValue, int alMillisec) override;
 		//void SetColorLED(const cColor& aColor){}
 		//cColor GetColorLED(){ return cColor(0,0); }
 	private:

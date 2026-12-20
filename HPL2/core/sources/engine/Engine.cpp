@@ -222,7 +222,7 @@ void cEngine::GameInit(iLowLevelEngineSetup *apGameSetup, tFlag alHplSetupFlags,
   // Create the modules that game connects to and init them!
   //  Each module registers with Interface<T> right after creation —
   //  before any of the Init calls below — so it is globally reachable
-  //  from the moment it exists (cGraphics::Init and InitGlobalManagedSets
+  //  from the moment it exists (cGraphics::Init and its global managed set
   //  already rely on Interface<cGraphics>::Get()). All are unregistered
   //  in one block at the very end of ~cEngine.
   Log(" Creating graphics module\n");

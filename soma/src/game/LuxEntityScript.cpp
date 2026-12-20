@@ -1,10 +1,13 @@
+#include "LuxStateMachine.h"
 #include "LuxEntityScript.h"
 
 #include "LuxEntity.h"
 #include "LuxArea.h"
 #include "LuxMap.h"
+#include "impl/ReflectContext.h"
 
 #include <cstdio>
+#include <string_view>
 
 namespace hpl3script {
 void *NewEntityMessageData(int alX, const std::string &asX);
@@ -163,6 +166,8 @@ void cLuxEntityScript::OnRecieveMessage(int alMessageId, int alX, const tString&
 	void *pData = hpl3script::NewEntityMessageData(alX, asX);
 	cLuxScriptObject::cArg vArgs[2] = { cLuxScriptObject::cArg::I(alMessageId), cLuxScriptObject::cArg::O(pData) };
 	mObject.CallArgs("void OnRecieveMessage(int, cLuxEntityMessageData@)", vArgs, 2);
+	for (auto *c : mpEntity->GetComponents())
+		if (auto *machine = dynamic_cast<cLuxStateMachine*>(c)) machine->Message(alMessageId, pData);
 	hpl3script::ReleaseEntityMessageData(pData);
 }
 
@@ -341,4 +346,85 @@ const tString& cLuxEntityScript::GetEntityClassName(iLuxEntity *apEntity)
 	static const tString sEmpty;
 	if(apEntity==NULL || apEntity->GetScriptComponent()==NULL) return sEmpty;
 	return apEntity->GetScriptComponent()->GetClassName();
+}
+
+//-----------------------------------------------------------------------
+
+bool cLuxEntityScript::EntityOnInteract(iLuxEntity *apEntity, int alType, iPhysicsBody *apBody, const cVector3f& avPos, const tString& asData)
+{
+	if (cLuxEntityScript *pScript = apEntity->GetScriptComponent()) {
+		const bool bHadCallback = apEntity->HasPlayerInteractCallback();
+		apEntity->RunInteractCallbackFunc();
+		return pScript->OnInteract(alType, apBody, avPos, asData, bHadCallback);
+	}
+	return apEntity->OnInteract(apBody, avPos);
+}
+
+// Entity script types expose their script component's state and timers as
+// entity methods. Entities without a script class get the inert defaults.
+void cLuxEntityScript::Reflect(hpl::ReflectContext &context)
+{
+	using S = cLuxEntityScript;
+	using E = iLuxEntity;
+	for (const char *type : {"iLuxEntity", "cLuxArea", "cLuxProp", "cLuxCritter", "cLuxAgent"}) {
+		auto b = context.Existing<E>(type);
+		b.Adapter<[](E *e, bool x) { if (S *s = e->GetScriptComponent()) s->SetIsInteractedWith(x); }>("void SetIsInteractedWith(bool abX)");
+		b.Adapter<[](E *e) { S *s = e->GetScriptComponent(); return s && s->IsInteractedWith(); }>("bool IsInteractedWith()");
+		// Retail iLuxEntity::CanInteract/OnInteract/GetInteractIconId (0xb4da30/0xb4db70/0xb4dfb0).
+		b.Adapter<[](E *e, int type, iPhysicsBody *body) {
+			if (S *s = e->GetScriptComponent()) return s->CanInteract(type, body, e->HasPlayerInteractCallback());
+			return e->CanInteract(body);
+		}>("bool CanInteract(int alType, iPhysicsBody@ apBody)");
+		b.Adapter<&S::EntityOnInteract>("bool OnInteract(int alType, iPhysicsBody@ apBody, const cVector3f &in avFocusPos, const tString&in asData)");
+		b.Adapter<[](E *e, int type, iPhysicsBody *body) {
+			S *s = e->GetScriptComponent();
+			return s ? s->GetInteractIconId(type, body, -1) : -1;
+		}>("int GetInteractIconId(int alType, iPhysicsBody@ apBody)");
+
+		b.Adapter<[](E *e) { if (S *s = e->GetScriptComponent()) s->WakeUp(); }>("void WakeUp()");
+		b.Adapter<[](E *e, bool x) { if (S *s = e->GetScriptComponent()) s->SetAutoSleep(x); }>("void SetAutoSleep(bool abX)");
+		b.Adapter<[](E *e) { S *s = e->GetScriptComponent(); return s && s->GetAutoSleep(); }>("bool GetAutoSleep()");
+		b.Adapter<[](E *e) { S *s = e->GetScriptComponent(); return s && s->IsSleeping(); }>("bool IsSleeping()");
+		b.Adapter<[](E *e, float x) { if (S *s = e->GetScriptComponent()) s->SetVariableUpdateRate(x); }>("void SetVariableUpdateRate(float afX)");
+
+		b.Adapter<[](E *e) { if (S *s = e->GetScriptComponent()) s->TimerClearAll(); }>("void Timer_ClearAll()");
+		b.Adapter<[](E *e, uint64_t id, float t, const tString &f, bool create, bool repeat) {
+			if (S *s = e->GetScriptComponent()) s->TimerAdd(NumericTimerId(id), true, id, t, f, create, repeat);
+		}>("void Timer_Add(uint64 alID, float afTime, const tString&in asFunc=\"\", bool abCreateIfExist=true, bool abRepeat=false)");
+		b.Adapter<[](E *e, uint64_t id) { if (S *s = e->GetScriptComponent()) s->TimerRemove(NumericTimerId(id)); }>("void Timer_Remove(uint64 alID)");
+		b.Adapter<[](E *e, uint64_t id) { S *s = e->GetScriptComponent(); return s && s->TimerExists(NumericTimerId(id)); }>("bool Timer_Exists(uint64 alID)");
+		b.Adapter<[](E *e, uint64_t id) { S *s = e->GetScriptComponent(); return s ? s->TimerGetTimeLeft(NumericTimerId(id)) : 0.0f; }>("float Timer_GetTimeLeft(uint64 alID)");
+		b.Adapter<[](E *e, uint64_t id, bool x) { if (S *s = e->GetScriptComponent()) s->TimerSetPaused(NumericTimerId(id), x); }>("void Timer_SetPaused(uint64 alID, bool abX)");
+		b.Adapter<[](E *e, uint64_t id, float l) {
+			S *s = e->GetScriptComponent();
+			return !s || s->TimerTimeHasPassed(NumericTimerId(id), true, id, l);
+		}>("bool Timer_TimeHasPassed(uint64 alID, float afLength)");
+		b.Adapter<[](E *e, uint64_t id, float a, float c, int, bool) {
+			S *s = e->GetScriptComponent();
+			return s ? s->TimerGetValue(NumericTimerId(id), a, c) : c;
+		}>("float Timer_GetValue(uint64 alID, float afMin=0, float afMax=1, eEasing aEasing=eEasing_Linear, bool abAbsValue=false)");
+		b.Adapter<[](E *e, const tString &id, float t, const tString &f, bool create, bool repeat) {
+			if (S *s = e->GetScriptComponent()) s->TimerAdd(id, false, 0, t, f, create, repeat);
+		}>("void Timer_Add(const tString&in asID, float afTime, const tString&in asFunc=\"\", bool abCreateIfExist=true, bool abRepeat=false)");
+		b.Adapter<[](E *e, const tString &id) { if (S *s = e->GetScriptComponent()) s->TimerRemove(id); }>("void Timer_Remove(const tString&in asID)");
+		b.Adapter<[](E *e, const tString &id) { S *s = e->GetScriptComponent(); return s && s->TimerExists(id); }>("bool Timer_Exists(const tString&in asID)");
+		b.Adapter<[](E *e, const tString &id) { S *s = e->GetScriptComponent(); return s ? s->TimerGetTimeLeft(id) : 0.0f; }>("float Timer_GetTimeLeft(const tString&in asID)");
+		b.Adapter<[](E *e, const tString &id, bool x) { if (S *s = e->GetScriptComponent()) s->TimerSetPaused(id, x); }>("void Timer_SetPaused(const tString&in asID, bool abX)");
+		b.Adapter<[](E *e, const tString &id, float l) {
+			S *s = e->GetScriptComponent();
+			return !s || s->TimerTimeHasPassed(id, false, 0, l);
+		}>("bool Timer_TimeHasPassed(const tString&in asID, float afLength)");
+		b.Adapter<[](E *e, const tString &id, float a, float c, int, bool) {
+			S *s = e->GetScriptComponent();
+			return s ? s->TimerGetValue(id, a, c) : c;
+		}>("float Timer_GetValue(const tString&in asID, float afMin=0, float afMax=1, eEasing aEasing=eEasing_Linear, bool abAbsValue=false)");
+
+		if (std::string_view(type) == "cLuxArea") {
+			b.Adapter<[](E *e, bool x) { if (S *s = e->GetScriptComponent()) s->SetCheckCollision(x); }>("void SetCheckCollision(bool abX)");
+			b.Adapter<[](E *e) { S *s = e->GetScriptComponent(); return s && s->GetCheckCollision(); }>("bool GetCheckCollision()");
+			b.Adapter<[](E *e, bool center, bool dyn, bool stat, bool chars) {
+				if (S *s = e->GetScriptComponent()) s->SetupCheckCollision(center, dyn, stat, chars);
+			}>("void SetupCheckCollision(bool abCheckIfCenterInSide, bool abCheckDynamic, bool abCheckStatic, bool abCheckCharacters)");
+		}
+	}
 }

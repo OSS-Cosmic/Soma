@@ -46,7 +46,7 @@ cLuxAreaNodeLoader_PlayerStart::cLuxAreaNodeLoader_PlayerStart(const tString& as
 
 void cLuxAreaNodeLoader_PlayerStart::Load(const tString &asName, int alID, bool abActive, const cVector3f &avSize, const cMatrixf &a_mtxTransform,cWorld *apWorld)
 {
-	cLuxMap *pMap = gpBase->mpCurrentMapLoading;
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpCurrentMapLoading;
 	if(pMap==NULL)
 	{
 		cStartPosEntity* pPos = apWorld->CreateStartPos(asName);
@@ -107,7 +107,7 @@ cLuxAreaNodeLoader_PosNode::cLuxAreaNodeLoader_PosNode(const tString& asName) : 
 
 void cLuxAreaNodeLoader_PosNode::Load(const tString &asName, int alID, bool abActive, const cVector3f &avSize, const cMatrixf &a_mtxTransform,cWorld *apWorld)
 {
-	cLuxMap *pMap = gpBase->mpCurrentMapLoading;
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpCurrentMapLoading;
 
 	cLuxNode_Pos *pNode = hplNew(cLuxNode_Pos, (asName));
 	pNode->mvPos = a_mtxTransform.GetTranslation();

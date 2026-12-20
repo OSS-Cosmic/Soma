@@ -45,7 +45,7 @@ cLuxGuiScreen::cLuxGuiScreen(const tString &asSubMesh, const cColor &aColorMul,
 
 cLuxGuiScreen::~cLuxGuiScreen() {
   if (mpFadeGfx)
-    gpBase->mpEngine->GetGui()->DestroyGfx(mpFadeGfx);
+    Interface<cEngine>::Get()->GetGui()->DestroyGfx(mpFadeGfx);
   // In-flight frames may still sample the screen texture or draw with the
   // material: keep them (and the attachment view) alive until those retire.
   cGraphics *pGraphics = Interface<cGraphics>::Get();
@@ -125,7 +125,7 @@ bool cLuxGuiScreen::CreateTarget() {
   Image::SingleImage single = {};
   single.image = std::move(texture);
   mpImage = AdoptStandaloneImage(new Image(std::move(single)));
-  gpBase->mpEngine->GetResources()->GetTextureManager()->RegisterRuntimeImage(
+  Interface<cEngine>::Get()->GetResources()->GetTextureManager()->RegisterRuntimeImage(
       mpImage.Get());
   mAttachmentView =
       RISharedPointer<RITextureView>(&pGraphics->device, attachmentView);
@@ -152,7 +152,7 @@ bool cLuxGuiScreen::Setup(iLuxEntity *apEntity) {
   // Per-screen copy of the submesh's material, diffuse = screen texture.
   if (mpMaterial.Get() == NULL) {
     cMaterialManager *pMatMgr =
-        gpBase->mpEngine->GetResources()->GetMaterialManager();
+        Interface<cEngine>::Get()->GetResources()->GetMaterialManager();
     tString sName = "PropScreen_" + apEntity->GetName() + "_" + msSubMesh;
     mpMaterial = pMatMgr->CreateCustomMaterial(sName, pSource->GetType());
     cMaterial *pMat = mpMaterial.Get();
@@ -237,7 +237,7 @@ void cLuxGuiScreen::Render(cGuiSet *apSet) {
   const float fFadeAlpha = mbVisible ? 1.0f - mfFade * mfFade : 1.0f;
   if (fFadeAlpha > 0) {
     if (mpFadeGfx == NULL)
-      mpFadeGfx = gpBase->mpEngine->GetGui()->CreateGfxFilledRect(
+      mpFadeGfx = Interface<cEngine>::Get()->GetGui()->CreateGfxFilledRect(
           cColor(1, 1), eGuiMaterial_Alpha, false);
     apSet->DrawGfx(
         mpFadeGfx, cVector3f(0, 0, kFadeZ), apSet->GetVirtualSize(),

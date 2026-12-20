@@ -46,6 +46,7 @@ namespace hpl {
 		LockInput(true);
 		RelativeMouse(false);
         SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER);
+        SDL_InitSubSystem(SDL_INIT_HAPTIC);
 	}
 
 	//-----------------------------------------------------------------------

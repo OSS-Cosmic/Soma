@@ -69,19 +69,15 @@ void rcBouncePush(inout RcPick pick, inout RcBounceLight chosen, inout RcBounceL
 }
 
 // Reconstruct the actual triangle hit, including animated material UVs.
-// Lights a caller must not see at bounce hits: the gameplay light sensor
-// (RcProbe.cs) hides the player's own darkness-assist light and lantern, or
-// they would light the walls and cancel their own darkness penalty. Ids are
-// packed as Scene.slang packLightId (type << 30 | GPU slot).
-static uint gRcExcludeCount = 0u;
-static uint gRcExcludeIds[4];
+// The light a caller must not see at bounce hits: the player's light sensor
+// (RcProbe.cs) hides the lantern, or it would light the walls and count as the
+// environment. Packed as Scene.slang packLightId (type << 30 | GPU slot);
+// kLightProbeNoExclude for everyone else.
+static uint gRcExcludeId = kLightProbeNoExclude;
 
 bool rcLightExcluded(uint type, uint slot)
 {
-    uint id = (type << 30u) | (slot & 0x3fffffffu);
-    for (uint k = 0u; k < gRcExcludeCount && k < 4u; ++k)
-        if (gRcExcludeIds[k] == id) return true;
-    return false;
+    return gRcExcludeId == ((type << 30u) | (slot & 0x3fffffffu));
 }
 
 // Bounce lighting uses each light's recent peak (SceneTypes bounce*,
@@ -167,7 +163,7 @@ float3 rcShadeHit(UniformObject obj, RcHit hit, RcSurface s, StandardRasterVerte
         else if (full) index = j;
         else index = gRcLights[offset+1+j];
         bool allCast = gPerFrame.allLightsCastShadows != 0u;
-        if (gRcExcludeCount != 0u)
+        if (gRcExcludeId != kLightProbeNoExclude)
         {
             uint type = index < np ? 0u : (index < np+ns ? 1u : (index < total ? 2u : 3u));
             uint slot = index - (type == 0u ? 0u : (type == 1u ? np : (type == 2u ? np+ns : total)));

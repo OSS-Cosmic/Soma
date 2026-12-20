@@ -32,6 +32,9 @@
 #include "engine/Engine.h"
 
 #include "system/String.h"
+#include "impl/ReflectContext.h"
+#include "impl/ScriptMathTypes.h"
+#include "scene/LightReflect.h"
 
 namespace hpl {
 	
@@ -271,3 +274,43 @@ namespace hpl {
 	//-----------------------------------------------------------------------
 	
 }
+
+//-----------------------------------------------------------------------
+// Script reflection
+
+namespace hpl {
+
+void cLightSpot::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cLightSpot>("cLightSpot");
+  binding.Adapter<[](cLightSpot* p) { return script::tID::FromAddress(p); }>("tID GetID()");
+  binding.Cast<iEntity3D>("iEntity3D");
+  binding.Cast<iLight>("iLight");
+  BindLightMethods(binding);
+  binding.Adapter<[](cLightSpot* self) -> const std::string& { return self->GetName(); }>("const tString& GetName() const");
+  binding.Adapter<[](cLightSpot* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetLocalMatrix())); return m; }>("cMatrixf& GetLocalMatrix()");
+  binding.Adapter<[](cLightSpot* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetWorldMatrix())); return m; }>("cMatrixf& GetWorldMatrix()");
+  binding.Adapter<[](cLightSpot* self, const script::ScriptMatrix& a0) -> void { self->SetMatrix(a0); }>("void SetMatrix(const cMatrixf&in a_mtxTransform)");
+  binding.Adapter<[](cLightSpot* self, const script::ScriptMatrix& a0) -> void { self->SetWorldMatrix(a0); }>("void SetWorldMatrix(const cMatrixf&in a_mtxWorldTransform)");
+  binding.Adapter<[](cLightSpot* self, int a0, bool a1) -> void { self->SetRenderFlagBit(a0, a1); }>("void SetRenderFlagBit(int alFlagBit, bool abSet)");
+  binding.Adapter<[](cLightSpot* self, int a0) -> bool { return self->GetRenderFlagBit(a0); }>("bool GetRenderFlagBit(int alFlagBit)");
+  binding.Adapter<[](cLightSpot* self) -> int { return self->GetRenderFlags(); }>("int GetRenderFlags() const");
+  binding.Adapter<[](cLightSpot* self, const cColor& a0) -> void { self->SetDiffuseColor(a0); }>("void SetDiffuseColor(const cColor&in aColor)");
+  binding.Adapter<[](cLightSpot* self) -> int { return self->GetShadowCastersAffected(); }>("int GetShadowCastersAffected()");
+  binding.Adapter<[](cLightSpot* self, int a0) -> void { self->SetShadowCastersAffected(a0); }>("void SetShadowCastersAffected(int alX)");
+  binding.Adapter<[](cLightSpot* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetViewMatrix())); return m; }>("const cMatrixf& GetViewMatrix()");
+  binding.Adapter<[](cLightSpot* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetProjectionMatrix())); return m; }>("const cMatrixf& GetProjectionMatrix()");
+  binding.Adapter<[](cLightSpot* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetViewProjMatrix())); return m; }>("const cMatrixf& GetViewProjMatrix()");
+  binding.Method<&cLightSpot::SetFOV>("void SetFOV(float afAngle)");
+  binding.Method<&cLightSpot::GetFOV>("float GetFOV() const");
+  binding.Method<&cLightSpot::GetTanHalfFOV>("float GetTanHalfFOV() const");
+  binding.Method<&cLightSpot::GetCosHalfFOV>("float GetCosHalfFOV() const");
+  binding.Method<&cLightSpot::SetAspect>("void SetAspect(float afAngle)");
+  binding.Method<&cLightSpot::GetAspect>("float GetAspect()");
+  binding.Method<&cLightSpot::SetNearClipPlane>("void SetNearClipPlane(float afX)");
+  binding.Method<&cLightSpot::GetNearClipPlane>("float GetNearClipPlane()");
+  binding.Method<&cLightSpot::GetFrustum>("cFrustum@ GetFrustum()");
+  binding.Method<&cLightSpot::SetSpotFalloffPow>("void SetSpotFalloffPow(float afX)");
+  binding.Method<&cLightSpot::GetSpotFalloffPow>("float GetSpotFalloffPow()");
+}
+
+} // namespace hpl

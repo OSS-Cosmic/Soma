@@ -149,7 +149,25 @@ float4 standardLightPixel(V v)
     // derivatives taken before any material-dependent branch.
     float3 projPosDx = ddx(position.xyz);
     float3 projPosDy = ddy(position.xyz);
-    if (readsSpecular && materialIsProjected(material))
+    bool isTerrain = material.type == MATERIAL_TYPE_TERRAIN;
+    if (isTerrain)
+    {
+        // SOMA terrain blends the layers' spec maps like their albedo. The
+        // stored surface UV is world xz.
+        float footprintX = normal.w;
+        float footprintY = standardShadingNormalInput.Load(int3(pixel, 0)).w;
+        uvDx = float2(isfinite(footprintX) ? max(footprintX, 0.0f) : 0.0f, 0.0f);
+        uvDy = float2(0.0f, isfinite(footprintY) ? max(footprintY, 0.0f) : 0.0f);
+        TerrainSurface ts = evalTerrain(loadTerrainMaterial(materialID), uv,
+                                        -mul(gPerFrame.viewMat, float4(position.xyz, 1.0f)).z,
+                                        terrainLodGrad(uvDx, uvDy),
+                                        /*sampleAlbedo=*/false, /*sampleNormal=*/false,
+                                        /*sampleSpecular=*/true);
+        readsSpecular = ts.hasSpecular;
+        specular = ts.specular;
+        readsEmission = false;
+    }
+    else if (readsSpecular && materialIsProjected(material))
     {
         float3 vertexNormalW = mul((float3x3)gPerFrame.invViewRotationMat, normal.xyz);
         float3 shadingNormalW = mul((float3x3)gPerFrame.invViewRotationMat,
@@ -210,9 +228,10 @@ float4 standardLightPixel(V v)
     surface.position = position.xyz;
     surface.uv = uv;
     surface.specular = specular;
-    surface.specularScale =
-        ((material.materialConfig & kMaterialFlagEnableSpecular) != 0u &&
-         material.tex[3] != kInvalidTextureIndex) ? 1.0f : 0.0f;
+    surface.specularScale = isTerrain
+        ? (readsSpecular ? 1.0f : 0.0f)
+        : (((material.materialConfig & kMaterialFlagEnableSpecular) != 0u &&
+            material.tex[3] != kInvalidTextureIndex) ? 1.0f : 0.0f);
     // SOMA Alpha decals blend their specular map over the receiver's.
     if (standardLightCounts.decalSurface != 0u)
     {

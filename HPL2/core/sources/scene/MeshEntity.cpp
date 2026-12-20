@@ -52,6 +52,9 @@
 #include "math/Math.h"
 
 #include "engine/Engine.h"
+#include "impl/ReflectContext.h"
+#include "impl/ScriptMathTypes.h"
+#include "impl/ScriptChildIterator.h"
 
 namespace hpl {
 
@@ -1675,3 +1678,81 @@ namespace hpl {
 	
 	//-----------------------------------------------------------------------
 }
+
+//-----------------------------------------------------------------------
+// Script reflection
+
+namespace hpl {
+
+void cMeshEntity::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cMeshEntity>("cMeshEntity");
+  binding.Adapter<&script::GetChildIterator<cMeshEntity>>("cEntity3DIterator@ GetChildIterator()");
+  binding.Cast<iEntity3D>("iEntity3D");
+  binding.Method<&cMeshEntity::GetUniqueID>("int GetUniqueID()");
+  binding.Method<&cMeshEntity::UpdateLogic>("void UpdateLogic(float afTimeStep)");
+  binding.Adapter<[](cMeshEntity* self) -> const std::string& { return self->GetName(); }>("const tString& GetName() const");
+  binding.Method<&cMeshEntity::SetName>("void SetName(const tString&in asName)");
+  binding.Method<&cMeshEntity::HasParent>("bool HasParent()");
+  binding.Method<&cMeshEntity::IsActive>("bool IsActive() const");
+  binding.Method<&cMeshEntity::SetActive>("void SetActive(bool abActive)");
+  binding.Method<&cMeshEntity::GetLocalPosition>("cVector3f GetLocalPosition()");
+  binding.Adapter<[](cMeshEntity* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetLocalMatrix())); return m; }>("cMatrixf& GetLocalMatrix()");
+  binding.Method<&cMeshEntity::GetWorldPosition>("cVector3f GetWorldPosition()");
+  binding.Adapter<[](cMeshEntity* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetWorldMatrix())); return m; }>("cMatrixf& GetWorldMatrix()");
+  binding.Method<&cMeshEntity::SetPosition>("void SetPosition(const cVector3f&in avPos)");
+  binding.Adapter<[](cMeshEntity* self, const script::ScriptMatrix& a0) -> void { self->SetMatrix(a0); }>("void SetMatrix(const cMatrixf&in a_mtxTransform)");
+  binding.Method<&cMeshEntity::SetWorldPosition>("void SetWorldPosition(const cVector3f&in avWorldPos)");
+  binding.Adapter<[](cMeshEntity* self, const script::ScriptMatrix& a0) -> void { self->SetWorldMatrix(a0); }>("void SetWorldMatrix(const cMatrixf&in a_mtxWorldTransform)");
+  binding.Method<&cMeshEntity::GetTransformUpdateCount>("int GetTransformUpdateCount()");
+  binding.Method<&cMeshEntity::GetBoundingVolume>("cBoundingVolume@ GetBoundingVolume()");
+  binding.Method<&cMeshEntity::AddChild>("void AddChild(iEntity3D @apEntity)");
+  binding.Method<&cMeshEntity::RemoveChild>("void RemoveChild(iEntity3D @apEntity)");
+  binding.Method<&cMeshEntity::IsChild>("bool IsChild(iEntity3D @apEntity)");
+  binding.Method<&cMeshEntity::GetEntityParent>("iEntity3D@ GetEntityParent()");
+  binding.Method<&cMeshEntity::GetMesh>("cMesh@ GetMesh()");
+  binding.Method<&cMeshEntity::GetSubMeshEntity>("cSubMeshEntity@ GetSubMeshEntity(uint alIdx)");
+  binding.Method<&cMeshEntity::GetSubMeshEntityName>("cSubMeshEntity@ GetSubMeshEntityName(const tString &in asName)");
+  binding.Method<&cMeshEntity::GetSubMeshEntityNum>("int GetSubMeshEntityNum()");
+  binding.Method<&cMeshEntity::GetAnimationState>("cAnimationState@ GetAnimationState(int alIndex)");
+  binding.Method<&cMeshEntity::GetAnimationStateIndex>("int GetAnimationStateIndex(const tString &in asName)");
+  binding.Method<&cMeshEntity::GetAnimationStateFromName>("cAnimationState@ GetAnimationStateFromName(const tString &in asName)");
+  binding.Method<&cMeshEntity::GetAnimationStateNum>("int GetAnimationStateNum()");
+  binding.Method<&cMeshEntity::Play>("void Play(int alIndex, bool abLoop, bool bStopPrev)");
+  binding.Method<&cMeshEntity::PlayName>("void PlayName(const tString &in asName, bool abLoop, bool bStopPrev)");
+  binding.Method<&cMeshEntity::Stop>("void Stop()");
+  binding.Method<&cMeshEntity::PlayFadeTo>("void PlayFadeTo(int alIndex, bool abLoop, float afTime)");
+  binding.Method<&cMeshEntity::PlayFadeToName>("void PlayFadeToName(const tString &in asName, bool abLoop, float afTime)");
+  binding.Method<&cMeshEntity::AnimationIsOver>("bool AnimationIsOver(const tString &in asName)");
+  binding.Method<&cMeshEntity::SetNormalizeAnimationWeights>("void SetNormalizeAnimationWeights(bool abX)");
+  binding.Method<&cMeshEntity::GetNormalizeAnimationWeights>("bool GetNormalizeAnimationWeights()");
+  binding.Method<&cMeshEntity::GetBoneStateRoot>("cNode3D@ GetBoneStateRoot()");
+  binding.Method<&cMeshEntity::GetBoneState>("cBoneState@ GetBoneState(int alIndex)");
+  binding.Method<&cMeshEntity::GetBoneStateIndex>("int GetBoneStateIndex(const tString &in asName)");
+  binding.Method<&cMeshEntity::GetBoneStateIndexFromPtr>("int GetBoneStateIndexFromPtr(cBoneState@ apBoneState)");
+  binding.Method<&cMeshEntity::GetBoneStateFromName>("cBoneState@ GetBoneStateFromName(const tString &in asName)");
+  binding.Method<&cMeshEntity::GetBoneStateNum>("int GetBoneStateNum()");
+  binding.Method<&cMeshEntity::SetSkeletonPhysicsActive>("void SetSkeletonPhysicsActive(bool abX)");
+  binding.Method<&cMeshEntity::GetSkeletonPhysicsActive>("bool GetSkeletonPhysicsActive()");
+  binding.Method<&cMeshEntity::SetSkeletonPhysicsCanSleep>("void SetSkeletonPhysicsCanSleep(bool abX)");
+  binding.Method<&cMeshEntity::GetSkeletonPhysicsCanSleep>("bool GetSkeletonPhysicsCanSleep()");
+  binding.Method<&cMeshEntity::GetSkeletonPhysicsWeight>("float GetSkeletonPhysicsWeight()");
+  binding.Method<&cMeshEntity::SetSkeletonPhysicsWeight>("void SetSkeletonPhysicsWeight(float afX)");
+  binding.Method<&cMeshEntity::FadeSkeletonPhysicsWeight>("void FadeSkeletonPhysicsWeight(float afTime)");
+  binding.Method<&cMeshEntity::SetSkeletonCollidersActive>("void SetSkeletonCollidersActive(bool abX)");
+  binding.Method<&cMeshEntity::GetSkeletonCollidersActive>("bool GetSkeletonCollidersActive()");
+  binding.Method<&cMeshEntity::AlignBodiesToSkeleton>("void AlignBodiesToSkeleton(bool abCalculateSpeed)");
+  binding.Method<&cMeshEntity::ResetGraphicsUpdated>("void ResetGraphicsUpdated()");
+  binding.Method<&cMeshEntity::GetNodeState>("cNode3D@ GetNodeState(int alIndex)");
+  binding.Method<&cMeshEntity::GetNodeStateIndex>("int GetNodeStateIndex(const tString &in asName)");
+  binding.Method<&cMeshEntity::GetNodeStateFromName>("cNode3D@ GetNodeStateFromName(const tString &in asName)");
+  binding.Method<&cMeshEntity::GetNodeStateNum>("int GetNodeStateNum()");
+  binding.Method<&cMeshEntity::IsVisible>("bool IsVisible()");
+  binding.Method<&cMeshEntity::SetVisible>("void SetVisible(bool abVisible)");
+  binding.Method<&cMeshEntity::SetStatic>("void SetStatic(bool abX)");
+  binding.Method<&cMeshEntity::IsStatic>("bool IsStatic()");
+  binding.Adapter<[](cMeshEntity* self, int a0, bool a1) -> void { self->SetRenderFlagBit(a0, a1); }>("void SetRenderFlagBit(int alFlagBit, bool abSet)");
+  binding.Method<&cMeshEntity::SetCoverageAmount>("void SetCoverageAmount(float afX)");
+  binding.Method<&cMeshEntity::GetCoverageAmount>("float GetCoverageAmount()");
+}
+
+} // namespace hpl

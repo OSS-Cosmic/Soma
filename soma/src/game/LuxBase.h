@@ -25,6 +25,7 @@
 #include "StdAfx.h"
 
 #include "LuxTypes.h"
+#include "engine/Interface.h"
 
 //----------------------------------------------
 
@@ -43,18 +44,13 @@ class cLuxMusicHandler;
 class cLuxMessageHandler;
 class cLuxVoiceHandler;
 class cLuxDialogHandler;
-class cLuxJournal;
-class cLuxCompletionCountHandler;
 class cLuxGlobalDataHandler;
-class cLuxHintHandler;
 class cLuxConfigHandler;
 class cLuxPostEffectHandler;
-class cLuxInsanityHandler;
 class cLuxProgressLogHandler;
 class cLuxLoadScreenHandler;
 class iLuxAchievementHandler;
 
-class cLuxInventory;
 
 class cLuxCredits;
 
@@ -248,7 +244,6 @@ public:
 	cLuxScriptHandler *mpScriptHandler;
 	cLuxHelpFuncs *mpHelpFuncs;
 	cLuxEffectRenderer *mpEffectRenderer;
-	cLuxInventory *mpInventory;
 	cLuxPreMenu *mpPreMenu;
 	cLuxMainMenu *mpMainMenu;
 	cLuxPlayer *mpPlayer;
@@ -256,12 +251,8 @@ public:
 	cLuxMessageHandler *mpMessageHandler;
 	cLuxVoiceHandler *mpVoiceHandler;
 	cLuxDialogHandler *mpDialogHandler;
-	cLuxJournal *mpJournal;
-	cLuxCompletionCountHandler *mpCompletionCountHandler;
 	cLuxGlobalDataHandler *mpGlobalDataHandler;
-	cLuxHintHandler *mpHintHandler;
 	cLuxPostEffectHandler *mpPostEffectHandler;
-	cLuxInsanityHandler *mpInsanityHandler;
 	cLuxProgressLogHandler *mpProgressLogHandler;
 	cLuxLoadScreenHandler *mpLoadScreenHandler;
 	cLuxCredits *mpCredits;
@@ -354,7 +345,6 @@ public:
 
 //----------------------------------------------
 
-extern cLuxBase* gpBase;
 
 //----------------------------------------------
 

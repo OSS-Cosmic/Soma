@@ -1,0 +1,86 @@
+# mapdelta-text-patch 1
+# target maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hps
+# eol crlf
+# base-sha256 7a5d0a3e7d5a0c446bcd4331e7813a1231b5dc3e98993ae4087f6831bba52e13
+# result-sha256 a0eccc5797fa7d9af5cd70aac443c93868e9a88720c97355c70efd36ab2c035c
+--- a/maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hps
++++ b/maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hps
+@@ -1645,6 +1645,7 @@
+ 		
+ 	void StartFirstContactDialog()
+ 	{	
++		cLux_AddDebugMessage("[pwrdbg] StartFirstContactDialog");
+ 		//Pause quakes and duck world for VO
+ 		Audio_PauseQuakes(true);
+ 		Map_AddTimer("DuckLight", 0.1f, "Audio_ConversationDucking");
+@@ -1667,6 +1668,7 @@
+ 	// Triggers static sound when part 1 of Catherine's call is over
+ 	void FirstContactPart1End(const tString &in asSubject, bool abStartOfSubject)
+ 	{
++		cLux_AddDebugMessage("[pwrdbg] FirstContactPart1End start=" + (abStartOfSubject ? "1" : "0"));
+ 		if (abStartOfSubject) 
+ 			return;
+ 		
+@@ -1786,6 +1788,10 @@
+ 			StationGuiBG_Scanlines();
+ 			StationGuiBG_Backdrop();
+ 			
++			{
++				tString sDbg = "commOn=" + (mbControlRoomCommOn ? "1" : "0") + " convOver=" + (mbControlRoomConversationOver ? "1" : "0") + " state=" + ImGui_GetStateInt("State", 0);
++				if (sDbg != msPwrDbgRP) { msPwrDbgRP = sDbg; cLux_AddDebugMessage("[pwrdbg] RadioPanel " + sDbg); }
++			}
+ 			if (!mbControlRoomCommOn||mbControlRoomConversationOver)
+ 			{
+ 				tString sMessage = mbControlRoomConversationOver ? 
+@@ -1799,6 +1805,7 @@
+ 			
+ 			if (ImGui_TimerOver("ConnectionEstablished"))
+ 			{
++				cLux_AddDebugMessage("[pwrdbg] ConnectionEstablished");
+ 				ImGui_SetStateInt("State", 1);
+ 				Terminal_SetUpdateWhenOutOfView("RadioPanelMonitor_GUI", false);
+ 				ImGui_AddTimer("DotFadeTimer", 1.5f);
+@@ -1825,6 +1832,7 @@
+ 				ImGui_SetStateBool("FirstConnectionStart", false);
+ 				ImGui_IncStateInt("StationIndex", 1);
+ 				lStationIndex++;
++				cLux_AddDebugMessage("[pwrdbg] Radio station index " + lStationIndex);
+ 				
+ 				// Select connection sound
+ 				tString sSound = "01_02_upsilon_inside_02/sfx/comm_room_terminal/";
+@@ -2031,6 +2039,10 @@
+ 			labelData.mFont.mvSize = cVector2f(48, 48);
+ 			ImGui_SetDefaultLabel(labelData);
+ 			
++			{
++				tString sDbg = "panelOn=" + (mbControlPanelOn ? "1" : "0") + " power1=" + (mbPowerOn_1 ? "1" : "0");
++				if (sDbg != msPwrDbgCP) { msPwrDbgCP = sDbg; cLux_AddDebugMessage("[pwrdbg] ControlPanel " + sDbg); }
++			}
+ 			if (!mbControlPanelOn)
+ 			{
+ 				StationGui_BigStatusMessage_Old("ControlRoomPrompt", gStationGuiColor_Warning, 1.25f);
+@@ -2157,6 +2169,8 @@
+ 	
+ 	//-------------------------------------------------------
+ 	bool mbControlRoomCommOn = false;
++	tString msPwrDbgCP = "";
++	tString msPwrDbgRP = "";
+ 	void OnGuiControlPanel_StatusScreen(const tString&in asEntityName, float afTimeStep)
+ 	{
+ 		///////////////////////////////////
+@@ -2176,6 +2190,7 @@
+ 		if (ImGui_GetStateInt("BootStarted", 0)==0)
+ 		{
+ 			ImGui_SetStateInt("BootStarted", 1);
++			cLux_AddDebugMessage("[pwrdbg] StatusScreen boot started");
+ 
+ 			ImGui_SetStateFloat("MainPower", 0);
+ 			ImGui_AddTimer("MainPowerStart", 7);
+@@ -2209,6 +2224,7 @@
+ 		if (ImGui_TimerOver("CommStart"))
+ 		{
+ 			mbControlRoomCommOn = true;
++			cLux_AddDebugMessage("[pwrdbg] CommStart fired, comm on");
+ 			ImGui_SetStateInt("CommSystems", 1);
+ 			Terminal_SetUpdateWhenOutOfView(asEntityName, false);
+ 		}

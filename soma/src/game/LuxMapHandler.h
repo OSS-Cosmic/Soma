@@ -47,19 +47,6 @@ typedef tLuxMapList::iterator tLuxMapListIt;
 
 //----------------------------------------------
 
-class cMapHandlerSoundCallback : public iSoundEntityGlobalCallback
-{
-public:
-	cMapHandlerSoundCallback();
-
-	void OnStart(cSoundEntity *apSoundEntity);
-
-private:
-	tStringVec mvEnemyHearableSounds;
-};
-
-//----------------------------------------------
-
 class cLuxMapHandler_ChangeMap
 {
 public:
@@ -75,7 +62,6 @@ public:
 
 class cLuxMapHandler : public iLuxUpdateable
 {
-friend class cMapHandlerSoundCallback;
 public:	
 	cLuxMapHandler();
 	~cLuxMapHandler();
@@ -172,7 +158,6 @@ private:
 	tLuxMapList mlstMaps;
 
 	cViewport *mpViewport;
-	cMapHandlerSoundCallback* mpSoundCallback;
 
 	bool mbPausedSoundsAndMusic;
 

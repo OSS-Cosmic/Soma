@@ -138,9 +138,8 @@ cHybridRenderer::cHybridRenderer(cGraphics *apGraphics, cResources *apResources)
     : iRenderer("Hybrid", apGraphics, apResources) {
   {
     // The global bindless descriptor set (set 0) and every buffer bound to it
-    // are an engine-lifetime singleton, constructed in cGraphics::Init via
-    // InitGlobalManagedSets() before any renderer exists. We just borrow its
-    // layout here.
+    // are an engine-lifetime singleton, built in cGraphics::Init before any
+    // renderer exists. We just borrow its layout here.
     const RIBindlessLayout externalLayouts[] = {
         mpGraphics->globalset->m_bindlessSet.layout()};
     {
@@ -3897,7 +3896,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
             &mpGraphics->device, &mpGraphics->primary.cmds[0],
             HASH_INITIAL_VALUE, "Particle",
             MakeParticlePipelineDesc(particleTargetFormat,
-                                     cGraphics::DepthFormat, mode));
+                                     cGraphics::DepthFormat, mode, pMat->GetDepthTest()));
 
         // Fog (world + per-area) is applied per-pixel in Particle.frag.slang
         // by walking gFogAreas. sceneAlpha is now the unmodified per-object
@@ -4394,8 +4393,8 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
 cHybridRenderer::~cHybridRenderer() {
   // The ray-tracing TLAS + its storage/instance buffers now live on cWorld and
   // are disposed with the world.
-  // The global managed set is engine-lifetime; ShutdownGlobalManagedSets()
-  // (cGraphics teardown) destroys it after the device is idle.
+  // The global managed set is engine-lifetime; ~cGraphics
+  // destroys it after the device is idle.
   // Fallback vertex streams are cGraphics members (process-lifetime, like
   // Interface<cGraphics>::Get()->nulVertexBuffer); not freed here.
   // Every pipeline program owned by the renderer. dispose() frees the pipelines,

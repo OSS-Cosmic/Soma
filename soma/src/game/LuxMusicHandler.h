@@ -71,18 +71,8 @@ public:
 	void Play(const tString &asFile, bool abLoop,float afVolume, float afFadeTime, int alPrio, bool abResume, bool abSpecialEffect);
 	void Stop(float afFadeTime, int alPrio);
 
-	void AddEnemy(eLuxEnemyMusic aType, iLuxEnemy *apEnemy);
-	void RemoveEnemy(eLuxEnemyMusic aType, iLuxEnemy *apEnemy);
-	bool EnemyExist(eLuxEnemyMusic aType, iLuxEnemy *apEnemy);
-	
-	void AddSearcher(iLuxEnemy *apEnemy);
-	void RemoveSearcher(iLuxEnemy *apEnemy);
-	bool SearcherExist(iLuxEnemy *apEnemy);
  
 private:
-	void UpdateDangerMusic(float afTimeStep);
-	void UpdateEnemyMusic(float afTimeStep, eLuxEnemyMusic aType);
-
 	void PlayHighestPriority();
 
 	//////////////////
@@ -93,22 +83,10 @@ private:
 
 	//////////////////
 	// Variables
-	float mfUpdateDangerCount;
-	float mfUpdateAttackCount;
-
 	std::vector<cLuxMusic> mvGameMusic;
 	
 	int mlCurrentMaxPrio;
 
-	tLuxEnemySet m_setEnemies[eLuxEnemyMusic_LastEnum];
-	
-	bool mbEnemyPlaying[eLuxEnemyMusic_LastEnum];
-	float mfEnemyPlayCount[eLuxEnemyMusic_LastEnum];
-	float mfEnemyStopCount[eLuxEnemyMusic_LastEnum];
-
-	bool mbEnemyClosePlaying;
-	float mfEnemyCloseCount;
-	float mfEnemyGoneCount;
 };
 
 //----------------------------------------------

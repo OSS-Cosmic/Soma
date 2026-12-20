@@ -369,11 +369,6 @@ public:
   };
   uint32_t translucentDebugMask = 0;
 
-  // Set each frame by the Standard renderer: true when its radiance-cascade
-  // light sensor (RcProbe.cs) answers cLightProbeQuery, so gameplay darkness
-  // reads traced shadows and bounce light instead of the legacy CPU estimate.
-  bool standardProbeSensor = false;
-
   // Ray-traced backend: multiplier on the legacy box lights' flat global fill
   // (MainCompositePass). 1 reproduces Standard's box-light term; 0 disables it.
   float boxFillScale = 1.0f;
@@ -393,7 +388,7 @@ public:
   struct RIResourceUploader uploader = {};
 
   // Engine-lifetime set-0 tables (bindless / object / material / light);
-  // built by InitGlobalManagedSets, freed by ShutdownGlobalManagedSets.
+  // built and freed in cGraphics::Init / ~cGraphics.
   GlobalManagedSets *globalset = nullptr;
 
   // Engine-lifetime gameplay illumination sensor. Gameplay submits world points

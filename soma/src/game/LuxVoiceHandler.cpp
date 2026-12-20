@@ -1,4 +1,6 @@
 #include "LuxVoiceHandler.h"
+#include "LuxFmodEventSystem.h"
+#include "engine/Interface.h"
 
 #include <algorithm>
 #include <cmath>
@@ -27,12 +29,12 @@ namespace
 
 	cLuxMap* CurrentMap()
 	{
-		return gpBase && gpBase->mpMapHandler ? gpBase->mpMapHandler->GetCurrentMap() : NULL;
+		return Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpMapHandler ? Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() : NULL;
 	}
 
 	cSoundHandler* SoundHandler()
 	{
-		return gpBase->mpEngine->GetSound()->GetSoundHandler();
+		return Interface<cEngine>::Get()->GetSound()->GetSoundHandler();
 	}
 
 	tString Pad3(int n)
@@ -345,7 +347,7 @@ void cLuxVoiceSceneInstance::PlaySoundVoice(cLuxVoiceSound *apSound)
 {
 	if(!apSound->mbHasVoice) return;
 	tString sFile = mpHandler->GetSoundFileName(apSound);
-	bool bFound = gpBase->mpEngine->GetResources()->GetFileSearcher()->GetFilePath(cString::GetFileName(sFile)) != _W("");
+	bool bFound = Interface<cEngine>::Get()->GetResources()->GetFileSearcher()->GetFilePath(cString::GetFileName(sFile)) != _W("");
 	cLuxVoiceCharacter *c = apSound->mpLine->mpCharacter;
 	float fVol = apSound->mfVolume * (c ? c->mfVolume : 1.0f) * mpScene->mfVolume;
 	if(bFound && StartSound(mVoice, apSound, cString::GetFileName(sFile), fVol)) return;
@@ -597,18 +599,18 @@ void cLuxVoiceSceneInstance::OnDraw()
 	cLuxVoiceCharacter *c = mpCurLine->mpCharacter;
 	cLuxVoiceSource *pSrc = c ? h->GetVoiceSource(c->msName) : NULL;
 	iLuxEntity *pSrcEnt = pSrc ? h->GetSourceEntity(pSrc) : NULL;
-	if(pSrcEnt && pSrcEnt->GetAttachEntity() && gpBase->mpPlayer && gpBase->mpPlayer->GetCamera() && pSrc->mfMaxListeningDist > 0)
+	if(pSrcEnt && pSrcEnt->GetAttachEntity() && Interface<cLuxBase>::Get()->mpPlayer && Interface<cLuxBase>::Get()->mpPlayer->GetCamera() && pSrc->mfMaxListeningDist > 0)
 	{
-		float fDist = cMath::Vector3Dist(gpBase->mpPlayer->GetCamera()->GetPosition(), pSrcEnt->GetAttachEntity()->GetWorldPosition());
+		float fDist = cMath::Vector3Dist(Interface<cLuxBase>::Get()->mpPlayer->GetCamera()->GetPosition(), pSrcEnt->GetAttachEntity()->GetWorldPosition());
 		if(fDist > pSrc->mfMaxListeningDist) return; // too far to hear
 	}
 
-	cGuiSet *pSet = gpBase->mpGameHudSet;
+	cGuiSet *pSet = Interface<cLuxBase>::Get()->mpGameHudSet;
 	iFontData *pFont = h->mpFont;
 	float fs = (h->mbUseLargeFont ? h->mfLargeFontSize : h->mfFontSize) * kHudScale;
 	float fTextY = (h->mbUseLargeFont ? h->mfLargeFontTextY : h->mfTextY) * kHudScale;
 	float fShadow = h->mfFontShadowOffset;
-	float fCenterX = gpBase->mvHudVirtualCenterSize.x * 0.5f;
+	float fCenterX = Interface<cLuxBase>::Get()->mvHudVirtualCenterSize.x * 0.5f;
 	size_t lRows = mvTextRows.size();
 	float fYOff = lRows >= 2 ? -(fs + 2) : 0;
 
@@ -675,7 +677,7 @@ void cLuxVoiceSceneInstance::OnDraw()
 
 cLuxVoiceHandler::cLuxVoiceHandler() : iLuxUpdateable("LuxVoiceHandler")
 {
-	cConfigFile *pCfg = gpBase->mpGameCfg;
+	cConfigFile *pCfg = Interface<cLuxBase>::Get()->mpGameCfg;
 	mbGraduallyDisplaySubtitles = pCfg->GetBool("Voice", "GraduallyDisplaySubtitles", true);
 	mfVoiceFadeOutSpeed = pCfg->GetFloat("Voice", "VoiceFadeOutSpeed", 2);
 	mfExtraEffectFadeOutSpeed = pCfg->GetFloat("Voice", "ExtraEffectFadeOutSpeed", 2);
@@ -703,34 +705,50 @@ void cLuxVoiceHandler::OnStart() {}
 
 void cLuxVoiceHandler::LoadFonts()
 {
-	tString sLang = gpBase->mpUserConfig ? cString::SetFileExt(gpBase->mpUserConfig->GetString("Main", "StartLanguage", ""), "") : "";
-	tString sFont = sLang != "" ? gpBase->mpGameCfg->GetString("Voice", "Font_" + sLang, "") : "";
+	tString sLang = Interface<cLuxBase>::Get()->mpUserConfig ? cString::SetFileExt(Interface<cLuxBase>::Get()->mpUserConfig->GetString("Main", "StartLanguage", ""), "") : "";
+	tString sFont = sLang != "" ? Interface<cLuxBase>::Get()->mpGameCfg->GetString("Voice", "Font_" + sLang, "") : "";
 	if(sFont == "") sFont = msFontFile;
 	mpFont = LoadFont(sFont);
 	if(mpFont==NULL)
 	{
 		Error("Could not create font '%s' for voice handler!\n", sFont.c_str());
-		mpFont = gpBase->mpDefaultFont.Get();
+		mpFont = Interface<cLuxBase>::Get()->mpDefaultFont.Get();
 	}
 }
 
 void cLuxVoiceHandler::LoadUserConfig()
 {
-	mbForceShowCharName = gpBase->mpUserConfig->GetBool("Sound", "ForceShowSubtitleCharacterName", false);
-	mbShowSubtitles = gpBase->mpUserConfig->GetBool("Sound", "ShowSubtitles", true);
-	mbUseLargeFont = gpBase->mpUserConfig->GetBool("Sound", "UseLargeFont", false);
+	mbForceShowCharName = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Sound", "ForceShowSubtitleCharacterName", false);
+	mbShowSubtitles = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Sound", "ShowSubtitles", true);
+	mbUseLargeFont = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Sound", "UseLargeFont", false);
 }
 
 void cLuxVoiceHandler::SaveUserConfig()
 {
-	gpBase->mpUserConfig->SetBool("Sound", "ForceShowSubtitleCharacterName", mbForceShowCharName);
-	gpBase->mpUserConfig->SetBool("Sound", "ShowSubtitles", mbShowSubtitles);
-	gpBase->mpUserConfig->SetBool("Sound", "UseLargeFont", mbUseLargeFont);
+	Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Sound", "ForceShowSubtitleCharacterName", mbForceShowCharName);
+	Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Sound", "ShowSubtitles", mbShowSubtitles);
+	Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Sound", "UseLargeFont", mbUseLargeFont);
 }
 
 //-----------------------------------------------------------------------
 
+void cLuxVoiceHandler::SwitchUnderwater(bool active, bool transitions)
+{
+    if (!active && HasUnderwaterUsers()) return;
+    mbUnderwaterEffects = active;
+    if (auto *events = dynamic_cast<cLuxFmodEventSystem*>(Interface<iSoundEventSystem>::Get()))
+        events->SetUnderwater(active, transitions);
+    if (Interface<cLuxBase>::Get()->mpPlayer) Interface<cLuxBase>::Get()->mpPlayer->OnUnderwaterEffectActive(active, transitions);
+}
+
 void cLuxVoiceHandler::Reset()
+{
+    mlUnderwaterUsers = 0;
+    SwitchUnderwater(false, false);
+    ResetVoiceData();
+}
+
+void cLuxVoiceHandler::ResetVoiceData()
 {
 	mvSceneInstances.clear();
 	mvCharCallbacks.clear();
@@ -762,8 +780,8 @@ void cLuxVoiceHandler::OnMapLeave(cLuxMap *apMap)
 
 bool cLuxVoiceHandler::LoadFromFile(const tString& asMapFile)
 {
-	Reset();
-	cFileSearcher *pSearcher = gpBase->mpEngine->GetResources()->GetFileSearcher();
+	ResetVoiceData();
+	cFileSearcher *pSearcher = Interface<cEngine>::Get()->GetResources()->GetFileSearcher();
 
 	bool bOk = false;
 	tString sVoiceFile = cString::SetFileExt(cString::GetFileName(asMapFile), "voice");
@@ -955,7 +973,7 @@ bool cLuxVoiceHandler::LoadFromSpecificFile(const tString& asPath, const tString
 	tString sLangPath = cString::SetFileExt(asPath, "lang");
 	if(m_setAddedLangFiles.count(sLangPath)==0)
 	{
-		if(gpBase->mpEngine->GetResources()->AddLanguageFile(sLangPath, false))
+		if(Interface<cEngine>::Get()->GetResources()->AddLanguageFile(sLangPath, false))
 			m_setAddedLangFiles.insert(sLangPath);
 	}
 	return true;

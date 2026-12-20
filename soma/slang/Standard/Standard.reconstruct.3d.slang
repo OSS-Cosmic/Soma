@@ -1,4 +1,5 @@
 #include "BindlessAccess.h"
+#include "HostDefinitions.h"
 // Fullscreen graphics reconstruction from the packed raster TriangleHit.
 // BDA triangle fetch makes this path equivalent to interpolated raster data,
 // including inverse-transpose normals and material UV transforms.
@@ -110,6 +111,28 @@ void triangleUVGradients(float4 c0, float4 c1, float4 c2,
                         standardTransformUV(obj, v2.uv), uv,
                         mul(clipFromLocal, float4(localPosition, 1.0f)).w,
                         float2(width, height), uvDx, uvDy);
+
+    if (loadMaterialHeader(obj.materialID).type == MATERIAL_TYPE_TERRAIN)
+    {
+        // SOMA terrain: per-pixel blend of the painted layers. The terrain
+        // vertex UV is world xz, so uvDx/uvDy are its world footprint.
+        TerrainMaterial terrain = loadTerrainMaterial(obj.materialID);
+        TerrainSurface ts = evalTerrain(terrain, uv, -mul(gPerFrame.viewMat, worldPosition).z,
+                                        terrainLodGrad(uvDx, uvDy),
+                                        /*sampleAlbedo=*/true, /*sampleNormal=*/true,
+                                        /*sampleSpecular=*/false);
+        O t;
+        t.albedo = float4(ts.albedo * obj.colorMul.rgb, 1.0f);
+        t.position = float4(worldPosition.xyz, 1.0f);
+        t.normal = float4(standardSafeNormalize(viewNormal, float3(0, 0, 1)), length(uvDx));
+        float3 basis = standardSafeNormalize(shadingNormalView, float3(0, 0, 1));
+        float3 terrainNormal = standardSafeNormalize(ts.normalTS.x * viewTangent +
+                                                     ts.normalTS.y * viewBitangent +
+                                                     ts.normalTS.z * shadingNormalView, basis);
+        t.shadingNormal = float4(terrainNormal, length(uvDy));
+        t.surface = uint4(hit.instanceID, obj.materialID, asuint(uv.x), asuint(uv.y));
+        return t;
+    }
 
     DiffuseMaterial material = loadDiffuseMaterial(obj.materialID);
     // Legacy solid_diffuse parallax shifts every material lookup and the

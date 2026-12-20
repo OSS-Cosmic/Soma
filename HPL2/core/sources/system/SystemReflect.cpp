@@ -13,6 +13,25 @@ void cString::Reflect(ReflectContext& context) {
   context.Function<[](int a0, int a1) -> std::string { return cString::ToString(a0, a1); }>("tString cString_ToString(int alX, int alPaddingZeros)");
   context.Function<[](float a0, int a1, bool a2) -> std::wstring { return cString::ToStringW(a0, a1, a2); }>("tWString cString_ToStringW(float afX, int alNumOfDecimals=-1, bool abRemoveZeros=false)");
   context.Function<[](int a0, int a1) -> std::wstring { return cString::ToStringW(a0, a1); }>("tWString cString_ToStringW(int alX, int alPaddingZeros)");
+  // Parse family. Retail scripts depend on these (e.g. 03_03 seats read their
+  // number with cString_ToInt(cString_GetLastChar(name), -1)).
+  context.Function<[](const std::string& s, float d) -> float { return cString::ToFloat(s.c_str(), d); }>("float cString_ToFloat(const tString&in asStr, float afDefault)");
+  context.Function<[](const std::string& s, int d) -> int { return cString::ToInt(s.c_str(), d); }>("int cString_ToInt(const tString&in asStr, int alDefault)");
+  context.Function<[](const std::string& s, bool d) -> bool { return cString::ToBool(s.c_str(), d); }>("bool cString_ToBool(const tString&in asStr, bool abDefault)");
+  context.Function<[](const std::string& s, const cVector2l& d) -> cVector2l { return cString::ToVector2l(s.c_str(), d); }>("cVector2l cString_ToVector2l(const tString&in asStr, const cVector2l&in avDefault)");
+  context.Function<[](const std::string& s, const cVector2f& d) -> cVector2f { return cString::ToVector2f(s.c_str(), d); }>("cVector2f cString_ToVector2f(const tString&in asStr, const cVector2f&in avDefault)");
+  context.Function<[](const std::string& s, const cVector3l& d) -> cVector3l { return cString::ToVector3l(s.c_str(), d); }>("cVector3l cString_ToVector3l(const tString&in asStr, const cVector3l&in avDefault)");
+  context.Function<[](const std::string& s, const cVector3f& d) -> cVector3f { return cString::ToVector3f(s.c_str(), d); }>("cVector3f cString_ToVector3f(const tString&in asStr, const cVector3f&in avDefault)");
+  context.Function<[](const std::string& s, const script::cVector4f& d) -> script::cVector4f {
+    tFloatVec v;
+    cString::GetFloatVec(s, v);
+    if (v.size() < 4) return d;
+    return script::cVector4f{v[0], v[1], v[2], v[3]};
+  }>("cVector4f cString_ToVector4f(const tString&in asStr, const cVector4f&in avDefault)");
+  context.Function<[](const std::string& s, const cColor& d) -> cColor { return cString::ToColor(s.c_str(), d); }>("cColor cString_ToColor(const tString&in asStr, const cColor&in aDefault)");
+  context.Function<[](const std::string& s, const script::ScriptMatrix& d) -> script::ScriptMatrix {
+    return script::ScriptMatrix(cString::ToMatrixf(s.c_str(), d));
+  }>("cMatrixf cString_ToMatrixf(const tString&in asStr, const cMatrixf&in a_mtxDefault)");
   context.Function<&cString::Sub>("tString cString_Sub(const tString&in asString, int alStart, int alCount=-1)");
   context.Function<&cString::SubW>("tWString cString_SubW(const tWString&in asString, int alStart, int alCount=-1)");
   context.Function<&cString::ToLowerCase>("tString cString_ToLowerCase(const tString&in aString)");

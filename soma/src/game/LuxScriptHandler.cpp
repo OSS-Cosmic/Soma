@@ -34,7 +34,7 @@
 
 cLuxScriptHandler::cLuxScriptHandler() : iLuxUpdateable("LuxScriptHandler")
 {
-	mpLowLevelSystem = gpBase->mpEngine->GetSystem()->GetLowLevel();
+	mpLowLevelSystem = Interface<cEngine>::Get()->GetSystem()->GetLowLevel();
 
 	// SOMA (HPL3) script API. The Amnesia script functions are no longer
 	// registered; the statics kept here back Hpl3ScriptAccess (Hpl3ScriptGame.cpp).
@@ -94,7 +94,7 @@ static iLuxProp* ToProp(iLuxEntity *apEntity)
 
 bool cLuxScriptHandler::GetEntities(const tString& asName,tLuxEntityList &alstEntities, eLuxEntityType aType, int alSubType)
 {
-	cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
 	if(pMap==NULL)
 	{
 		Error("GetEntities(..) failed! No map was set!\n");
@@ -158,7 +158,7 @@ bool cLuxScriptHandler::GetEntities(const tString& asName,tLuxEntityList &alstEn
 
 iLuxEntity* cLuxScriptHandler::GetEntity(const tString& asName, eLuxEntityType aType, int alSubType)
 {
-	cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
 	if(pMap==NULL)
 	{
 		Error("GetEntity(..) failed! No map was set!\n");
@@ -200,7 +200,7 @@ iLuxEntity* cLuxScriptHandler::GetEntity(const tString& asName, eLuxEntityType a
 
 void __stdcall cLuxScriptHandler::ChangeMap(std::string& asMapName, std::string& asStartPos, std::string& asStartSound, std::string& asEndSound)
 {
-	gpBase->mpMapHandler->ChangeMap(asMapName, asStartPos, asStartSound, asEndSound);
+	Interface<cLuxBase>::Get()->mpMapHandler->ChangeMap(asMapName, asStartPos, asStartSound, asEndSound);
 }
 
 //-----------------------------------------------------------------------
@@ -215,7 +215,7 @@ void __stdcall cLuxScriptHandler::CreateParticleSystemAtEntityExt(	std::string& 
 																	bool abFadeAtDistance, float afFadeMinEnd, float afFadeMinStart, 
 																	float afFadeMaxStart, float afFadeMaxEnd)
 {
-	cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
 	if(pMap==NULL) return;
 
 	cParticleSystem *pPS=NULL;
@@ -227,9 +227,9 @@ void __stdcall cLuxScriptHandler::CreateParticleSystemAtEntityExt(	std::string& 
 		pPS = pMap->GetWorld()->CreateParticleSystem(asPSName,asPSFile,1.0f);
 		if(pPS)
 		{
-			pPS->SetPosition(gpBase->mpPlayer->GetCharacterBody()->GetPosition());
+			pPS->SetPosition(Interface<cLuxBase>::Get()->mpPlayer->GetCharacterBody()->GetPosition());
 			pPS->SetIsSaved(abSavePS);
-			//gpBase->mpPlayer->GetCharacterBody()->
+			//Interface<cLuxBase>::Get()->mpPlayer->GetCharacterBody()->
 		}
 	}
 	//////////////////////////
@@ -273,7 +273,7 @@ void __stdcall cLuxScriptHandler::PlaySoundAtEntity(std::string& asSoundName, st
 	// Player
 	if(asEntity == "Player")
 	{
-		cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
+		cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
 		if(pMap==NULL) return;
 
 		cSoundEntity *pSound= pMap->GetWorld()->CreateSoundEntity(asSoundName, asSoundFile,bRemoveWhenOver);
@@ -292,7 +292,7 @@ void __stdcall cLuxScriptHandler::PlaySoundAtEntity(std::string& asSoundName, st
 		iLuxEntity* pEntity = GetEntity(asEntity, eLuxEntityType_LastEnum, -1);
 		if(pEntity==NULL) return;
 
-		cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
+		cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
 		if(pMap==NULL) return;
 
 		cSoundEntity *pSound= pMap->GetWorld()->CreateSoundEntity(asSoundName, asSoundFile,bRemoveWhenOver);
@@ -317,7 +317,7 @@ void __stdcall cLuxScriptHandler::PlaySoundAtEntity(std::string& asSoundName, st
 
 void __stdcall cLuxScriptHandler::StopSound(std::string& asSoundName, float afFadeTime)
 {
-	cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
 	if(pMap==NULL) return;
 
 	float fFadeSpeed = afFadeTime ==0 ? 0 : 1.0f/afFadeTime;
@@ -390,7 +390,7 @@ void __stdcall cLuxScriptHandler::AddEntityCollideCallback(std::string& asName, 
 	if(pChild==NULL) return;
 	if(asName == "Player")
 	{
-		gpBase->mpPlayer->AddCollideCallback(pChild, asFunction, abDeleteOnCollide,alStates);	
+		Interface<cLuxBase>::Get()->mpPlayer->AddCollideCallback(pChild, asFunction, abDeleteOnCollide,alStates);	
 	}
 	else
 	{

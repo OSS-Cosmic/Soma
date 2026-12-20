@@ -31,6 +31,7 @@ import Material;             // load*Material / materialAlphaTest / traceShadowR
 import BlendModes;
 import Utils.Color.ColorHelpers;
 import DiffuseShading;
+import Decal.DecalSurface;
 
 [vk::binding(0, 2)] Texture2D<float4> sceneColorInput;
 [vk::binding(1, 2)] Texture2D<float> sceneDepthInput;
@@ -169,7 +170,8 @@ float4 psMain(TranslucentVSOut psIn) : SV_TARGET
     {
         textureConfig &= (kMaterialFlagEnableNormal
                         | kMaterialFlagEnableCubeMap
-                        | kMaterialFlagEnableCubeMapAlpha);
+                        | kMaterialFlagEnableCubeMapAlpha
+                        | kMaterialFlagIsCubeMapAlphaSingleChannel);
     }
 
     float4 diffuseColor = float4(0.0f, 0.0f, 0.0f, 1.0f);
@@ -324,8 +326,10 @@ float4 psMain(TranslucentVSOut psIn) : SV_TARGET
             uint cubeAlphaTex = mat.tex[7];
             if (cubeAlphaTex != kInvalidTextureIndex)
             {
+                float4 envMapAlpha = sampleBindless2D(cubeAlphaTex, psIn.uv);
                 float fEnvMapAlpha =
-                    sampleBindless2D(cubeAlphaTex, psIn.uv).w;
+                    (textureConfig & kMaterialFlagIsCubeMapAlphaSingleChannel) != 0u
+                        ? envMapAlpha.r : envMapAlpha.a;
                 reflectionColor *= fEnvMapAlpha;
             }
         }
@@ -339,7 +343,9 @@ float4 psMain(TranslucentVSOut psIn) : SV_TARGET
                                       mat.rimLightPow) * mat.rimLightMul);
             reflectMul = lerp(reflectMul, rim, rim);
         }
-        reflectionTerm = reflectionColor.rgb * reflectMul;
+        // SOMA lights the reflection with the object's light probe
+        // (vReflectionColor.xyz *= vEnvMapLit): a dark room dims its glass.
+        reflectionTerm = reflectionColor.rgb * reflectMul * lightLevel;
     }
 
     // Opacity modulation keeps additive fades and multiplicative neutrals.
@@ -361,6 +367,26 @@ float4 psMain(TranslucentVSOut psIn) : SV_TARGET
             reflectionTerm * finalAlpha * max(psIn.color.rgb, 0.0f) * fog.absorption,
             fog.visibility, fog.color, mat.fogWeight) / kSceneRadianceUnit;
     float4 source = encodeBlendOutputLinear(gPushConstants.blendMode, finalColor);
+    // World decals on glass and screens (Decal/DecalSurface.slang). Only the
+    // coverage blends have a premultiplied output to stack them on; the
+    // additive reflection redraw skips them.
+    if ((obj.decalList & 0xFFu) != 0u &&
+        (gPushConstants.options & TRANS_OPT_USE_ILLUMINATION) == 0u &&
+        (gPushConstants.blendMode == kBlendModeAlpha ||
+         gPushConstants.blendMode == kBlendModePremulAlpha))
+    {
+        float3 faceNormalW = normalize(mul((float3x3)gPerFrame.invViewMat, psIn.normal));
+        DecalTranslucentLayer decals = decalGatherTranslucent(
+            obj.decalList, surfacePosW, faceNormalW, gPerFrame.posW, footprintW,
+            -psIn.viewPos.z);
+        if (decals.touched)
+        {
+            float3 irradiance = float3(0.0f);
+            if (decals.needsLighting())
+                irradiance = translucentDiffuseLighting(psIn, mat, surfacePosW, footprintW);
+            source = decalComposeTranslucent(decals, source, irradiance, fog.absorption);
+        }
+    }
     if ((gPushConstants.options & TRANS_OPT_REFRACTION) != 0u)
     {
         float2 uv = psIn.posH.xy * gPerFrame.viewTexel;

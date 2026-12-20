@@ -168,8 +168,18 @@ public:
 	void SetParticlesActive(bool abX) { mbParticleSystemsActive = abX; }
 	void SetBillboardsActive(bool abX) { mbBillboardsActive = abX; }
 
+	// The instance's EffectColorMul x EffectBrightnessMul, applied as the game
+	// does (iLuxProp::ApplyEffectBaseColor): billboards and particle systems
+	// take the full colour, lights only a non-black one.
+	void SetEffectColor(const cColor& aColor);
+
 protected:
 	tString msFilename;
+
+	// Colours as loaded from the .ent, before SetEffectColor.
+	std::vector<cColor> mvBillboardBaseColors;
+	std::vector<cColor> mvLightBaseColors;
+	std::vector<cColor> mvParticleBaseColors;
 
 	bool mbLightsActive;
 	bool mbParticleSystemsActive;

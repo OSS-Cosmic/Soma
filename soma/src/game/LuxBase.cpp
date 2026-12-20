@@ -36,17 +36,12 @@
 #include "LuxVoiceHandler.h"
 #include "LuxFmodEventSystem.h"
 #include "LuxDialogHandler.h"
-#include "LuxJournal.h"
-#include "LuxCompletionCountHandler.h"
 #include "LuxGlobalDataHandler.h"
-#include "LuxHintHandler.h"
 #include "LuxConfigHandler.h"
 #include "LuxPostEffects.h"
-#include "LuxInsanityHandler.h"
 #include "LuxProgressLogHandler.h"
 #include "LuxLoadScreenHandler.h"
 
-#include "LuxInventory.h"
 
 #include "LuxCredits.h"
 
@@ -64,37 +59,13 @@
 #include "LuxStaticProp.h"
 #include <tinyxml2.h>
 
-#include "LuxProp_Object.h"
 #include "LuxProp_Script.h"
-#include "LuxProp_SwingDoor.h"
-#include "LuxProp_Lever.h"
-#include "LuxProp_Wheel.h"
-#include "LuxProp_Lamp.h"
-#include "LuxProp_Photocell.h"
-#include "LuxProp_MoveObject.h"
-#include "LuxProp_Item.h"
-#include "LuxProp_Chest.h"
-#include "LuxProp_LevelDoor.h"
-#include "LuxProp_Button.h"
-#include "LuxProp_OilBarrel.h"
-#include "LuxProp_EmotionStone.h"
-#include "LuxProp_NPC.h"
-#include "LuxProp_MultiSlider.h"
 
-#include "LuxCritter_Bug.h"
-#include "LuxCritter_Spider.h"
 
 #include "LuxAreaNodes.h"
 #include "LuxArea_Script.h"
-#include "LuxArea_Flashback.h"
-#include "LuxArea_Ladder.h"
 #include "LuxArea_Liquid.h"
-#include "LuxArea_Sticky.h"
-#include "LuxArea_Insanity.h"
-#include "LuxArea_Examine.h"
-#include "LuxArea_Sign.h"
 #include "LuxArea_Rope.h"
-#include "LuxArea_SlimeDamage.h"
 
 #include "LuxCommentaryIcon.h"
 #include "LuxAchievementHandler.h"
@@ -168,7 +139,7 @@ void LuxCalcGuiSetScreenOffset(const cVector2f &avVirtualSizeIn, cVector2f& avOu
 
 void ProgLog(eLuxProgressLogLevel aLevel, const tString& asMessage)
 {
-	gpBase->mpProgressLogHandler->AddLog(aLevel, asMessage);
+	Interface<cLuxBase>::Get()->mpProgressLogHandler->AddLog(aLevel, asMessage);
 }
 
 //-----------------------------------------------------------------------
@@ -255,7 +226,7 @@ bool cLuxCustomStorySettings::CreateFromPath(const tWString& asPath)
 		this->msImgFile = pCustomStoryCfg->GetString("Main", "ImgFile", "");
 
 		msExtraLangFilePrefix = pCustomStoryCfg->GetString("Main", "ExtraLangFilePrefix", "extra_");
-		msDefaultExtraLanguage = pCustomStoryCfg->GetString("Main", "DefaultExtraLangFile", gpBase->msDefaultGameLanguage);
+		msDefaultExtraLanguage = pCustomStoryCfg->GetString("Main", "DefaultExtraLangFile", Interface<cLuxBase>::Get()->msDefaultGameLanguage);
 	}
 	else
 	{
@@ -276,7 +247,7 @@ void cLuxCustomStorySettings::SetActive()
 {
 	cLuxCustomStorySettings* pStory = hplNew(cLuxCustomStorySettings,(this));
 	
-	gpBase->SetCustomStory(pStory);
+	Interface<cLuxBase>::Get()->SetCustomStory(pStory);
 }
 
 //-----------------------------------------------------------------------
@@ -285,18 +256,18 @@ bool cLuxCustomStorySettings::StartGame(bool abHardMode)
 {
 	// Custom stories are not made for hard mode: never inherit it from an earlier session,
 	// only use it when the player ticked it in the custom story window.
-	gpBase->mbHardMode = abHardMode;
+	Interface<cLuxBase>::Get()->mbHardMode = abHardMode;
 
-	if(gpBase->mpMainMenu) gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
+	if(Interface<cLuxBase>::Get()->mpMainMenu) Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
 
-	gpBase->mpInputHandler->ChangeState(eLuxInputState_Game);
+	Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_Game);
 
-	gpBase->mpEngine->GetUpdater()->SetContainer("Default");
-	gpBase->mpEngine->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
+	Interface<cEngine>::Get()->GetUpdater()->SetContainer("Default");
+	Interface<cEngine>::Get()->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
 
-	gpBase->mpProgressLogHandler->CreateAndResetLogFile();
+	Interface<cLuxBase>::Get()->mpProgressLogHandler->CreateAndResetLogFile();
 
-	return gpBase->StartGame(msStartMap, msMapsFolder, msStartPos);
+	return Interface<cLuxBase>::Get()->StartGame(msStartMap, msMapsFolder, msStartPos);
 }
 
 
@@ -367,7 +338,7 @@ cLuxBase::cLuxBase()
 	mpEngine = NULL;
 
 	// PreMenu's gamma slider fires SetGamma during InitGame (before MainMenu is
-	// created), which reads gpBase->mpMainMenu — must be NULL until then.
+	// created), which reads Interface<cLuxBase>::Get()->mpMainMenu — must be NULL until then.
 	mpMainMenu = NULL;
 
 	mbShowMapMainMenu = false;
@@ -644,7 +615,7 @@ bool cLuxBase::StartGame(const tString& asFile, const tString& asFolder, const t
 
 	///////////////////
 	//Special ptest setup
-	if(gpBase->mbPTestActivated)
+	if(Interface<cLuxBase>::Get()->mbPTestActivated)
 	{
 		#ifndef SKIP_PTEST_TESTS
 			sMapFile = DecryptString((char*)gv_start_map_str);
@@ -1372,8 +1343,6 @@ bool cLuxBase::InitGame()
 	// Create updater containers
 	mpEngine->GetUpdater()->AddContainer("PreMenu");
 	mpEngine->GetUpdater()->AddContainer("MainMenu");	
-	mpEngine->GetUpdater()->AddContainer("Inventory");
-	mpEngine->GetUpdater()->AddContainer("Journal");
 	mpEngine->GetUpdater()->AddContainer("Credits");
 	mpEngine->GetUpdater()->AddContainer("LoadScreen");
 #ifdef LUX_DEMO_VERSION
@@ -1395,7 +1364,6 @@ bool cLuxBase::InitGame()
 	mpMapHandler = CreateModule( cLuxMapHandler, "Default");
 	mpMapHelper = CreateModule( cLuxMapHelper, "Default");
 	mpPlayer = CreateModule( cLuxPlayer, "Default");
-	mpInsanityHandler = CreateModule( cLuxInsanityHandler, "Default"); 
 	mpDebugHandler = CreateModule( cLuxDebugHandler, "Default");
 	mpEffectRenderer = CreateModule( cLuxEffectRenderer, "Default");
 	mpMusicHandler = CreateModule( cLuxMusicHandler, "Default");
@@ -1403,9 +1371,7 @@ bool cLuxBase::InitGame()
 	mpEffectHandler = CreateModule( cLuxEffectHandler, "Default");
 	mpVoiceHandler = CreateModule( cLuxVoiceHandler, "Default");
 	mpDialogHandler = CreateModule( cLuxDialogHandler, "Default");
-	mpCompletionCountHandler = CreateModule( cLuxCompletionCountHandler, "Default"); 
 	mpGlobalDataHandler = CreateModule( cLuxGlobalDataHandler, "Default"); 
-	mpHintHandler = CreateModule( cLuxHintHandler, "Default"); 
 	mpPostEffectHandler = CreateModule( cLuxPostEffectHandler, "Default"); 
 	mpAchievementHandler = CreateModule( iLuxAchievementHandler, "Default");
 
@@ -1416,11 +1382,7 @@ bool cLuxBase::InitGame()
 	mpPreMenu = NULL;
 	mpMainMenu = NULL;
 
-	//Inventory
-	mpInventory = CreateModule( cLuxInventory, "Inventory");
 
-	//Journal
-	mpJournal = CreateModule( cLuxJournal, "Journal");
 
 	//Credits: Amnesia credits screen, not used by SOMA (credits are a map).
 	mpCredits = NULL;
@@ -1448,31 +1410,9 @@ bool cLuxBase::InitGame()
 	// Create and Add Loaders
 	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxStaticPropLoader, ("StaticProp")));
 
-    mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxPropLoader_Object, ("Object")));
-	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxPropLoader_SwingDoor, ("SwingDoor")));
-	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxPropLoader_Lever, ("Lever")));
-	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxPropLoader_Wheel, ("Wheel")));
-	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxPropLoader_Lamp, ("Lamp")));
-	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxPropLoader_Photocell, ("Photocell")));
-	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxPropLoader_MoveObject, ("MoveObject")));
-	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxPropLoader_Item, ("Item")));
-	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxPropLoader_Chest, ("Chest")));
-	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxPropLoader_LevelDoor, ("LevelDoor")));
-	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxPropLoader_Button, ("Button")));
-	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxPropLoader_OilBarrel, ("OilBarrel")));
 	
-#ifndef LUX_DEMO_VERSION
-	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxPropLoader_EmotionStone, ("EmotionStone")));
-	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxPropLoader_NPC, ("NPC")));
-	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxPropLoader_MultiSlider, ("MultiSlider")));
-#endif
 	
-	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxPropLoader_Critter_Bug, ("CritterBug")));
-	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxPropLoader_Critter_Spider, ("CritterSpider")));
 
- // mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxEnemyLoader_Grunt, ("Enemy_Grunt")));
- // mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxEnemyLoader_WaterLurker, ("Enemy_WaterLurker")));
- // mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxEnemyLoader_ManPig, ("Enemy_ManPig")));
 
 #ifndef LUX_DEMO_VERSION
 	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxCommentaryIconLoader, ("CommentaryIcon")));
@@ -1483,18 +1423,7 @@ bool cLuxBase::InitGame()
 	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaNodeLoader_PosNode, ("PosNode")));
 
 	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaLoader_Script, ("Script")));
-	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaLoader_Flashback, ("Flashback")));
-#ifndef LUX_DEMO_VERSION
-	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaLoader_Ladder, ("Ladder")));
-#endif
 	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaLoader_Liquid, ("Liquid")));
-#ifndef LUX_DEMO_VERSION
-	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaLoader_Sticky, ("Sticky")));
-#endif
-	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaLoader_Insanity, ("Insanity")));
-	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaLoader_Examine, ("Examine")));
-	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaLoader_Sign, ("Sign")));
-	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaLoader_SlimeDamage, ("SlimeDamage")));
 	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaRopeLoader, ("Rope")));
 
 	// SOMA: data-driven entity / area types from config/EntityTypes.cfg
@@ -1513,32 +1442,13 @@ bool cLuxBase::InitGame()
 //-----------------------------------------------------------------------
 
 namespace {
-	// SOMA prop types are script classes on top of one generic C++ prop.
-	// Until those script classes run, every SOMA prop that has no closer
-	// Amnesia equivalent loads as a cLuxProp_Object. SOMA .ent files carry
-	// no entity subtype, so the object behaviour (grab, push, slide or
-	// static) is fixed per type here.
-	class cLuxPropLoader_SomaObject : public cLuxPropLoader_Object
+	// Critters and agents whose script classes do not run yet: the mesh and
+	// its bodies only, no script.
+	class cLuxPropLoader_SomaMesh : public cLuxPropLoader_Script
 	{
 	public:
-		cLuxPropLoader_SomaObject(const tString& asName, const tString& asObjectType,
-								  const tString& asScriptFile, const tString& asScriptClass)
-			: cLuxPropLoader_Object(asName), msObjectType(asObjectType),
-			  msScriptFile(asScriptFile), msScriptClass(asScriptClass) {}
-
-		void LoadVariables(iLuxProp *apProp, tinyxml2::XMLElement *apRootElem)
-		{
-			msEntitySubType = msObjectType;
-			cLuxPropLoader_Object::LoadVariables(apProp, apRootElem);
-		}
-
-		const tString& GetScriptFile() const { return msScriptFile; }
-		const tString& GetScriptClass() const { return msScriptClass; }
-
-	private:
-		tString msObjectType;
-		tString msScriptFile;
-		tString msScriptClass;
+		cLuxPropLoader_SomaMesh(const tString& asName) : cLuxPropLoader_Script(asName, "", "", "cLuxProp", false) {}
+		void LoadVariables(iLuxProp *apProp, tinyxml2::XMLElement *apRootElem) {}
 	};
 
 	// Area types the port does not implement yet (visibility culling): the
@@ -1606,8 +1516,7 @@ void cLuxBase::LoadEntityTypes(const tString& asFile)
 				++lAgents;
 				continue;
 			}
-			pResources->AddEntityLoader(hplNew(cLuxPropLoader_SomaObject, (sName, "Static",
-				hpl::GetAttributeString(pElem, "ScriptFile", ""), hpl::GetAttributeString(pElem, "ScriptClass", ""))));
+			pResources->AddEntityLoader(hplNew(cLuxPropLoader_SomaMesh, (sName)));
 			if(g==0) ++lCritters; else ++lAgents;
 		}
 	}
@@ -1624,14 +1533,6 @@ void cLuxBase::LoadEntityTypes(const tString& asFile)
 		{
 			tString sName = hpl::GetAttributeString(pElem, "Name", "");
 			if(sName.empty() || sName == "Liquid") continue;
-			// Sticky runs the retail script (cScrAreaSticky): map and helper scripts
-			// call its _Global_* functions (StickyArea_AttachBody ...) and the player
-			// interact states detach through it, which the Amnesia C++ area can't serve.
-			if(sName == "Sticky") pResources->RemoveAreaLoader(sName);
-			// Ladder runs the retail script (cScrAreaLadder): it gives the climb icon,
-			// works through InteractAux areas and enters the script State_Ladder,
-			// which map scripts check by name.
-			if(sName == "Ladder") pResources->RemoveAreaLoader(sName);
 			pResources->AddAreaLoader(hplNew(cLuxAreaLoader_SomaScript, (sName,
 				hpl::GetAttributeString(pElem, "ScriptFile", ""), hpl::GetAttributeString(pElem, "ScriptClass", ""))));
 			++lAreas;
@@ -1669,7 +1570,7 @@ void cLuxBase::ExitGame()
 void cLuxBase::InitOver()
 {
 	//Set proper caption when loading is done.
-    gpBase->mpEngine->GetGraphics()->GetWindow()->SetCaption(msGameName);
+    Interface<cEngine>::Get()->GetGraphics()->GetWindow()->SetCaption(msGameName);
 
 }
 
@@ -1722,13 +1623,13 @@ void cLuxBase::SetProfile(const tWString& asName)
 void cLuxBase::PreloadSound(const tString &asFile)
 {
 	if(asFile=="") return;
-	gpBase->mpEngine->GetResources()->GetSoundEntityManager()->Preload(asFile);
+	Interface<cEngine>::Get()->GetResources()->GetSoundEntityManager()->Preload(asFile);
 }
 
 void cLuxBase::PreloadParticleSystem(const tString &asFile)
 {
 	if(asFile=="") return;
-	gpBase->mpEngine->GetResources()->GetParticleManager()->Preload(asFile);	
+	Interface<cEngine>::Get()->GetResources()->GetParticleManager()->Preload(asFile);	
 }
 
 //-----------------------------------------------------------------------
@@ -1827,7 +1728,7 @@ bool cLuxBase::LoadLanguage(const tString& asName, bool abForceReload)
 	if(mpCustomStory && mpCustomStory->msExtraLangFilePrefix!="")
 	{
 		tString sExtraLangFileName = cString::To8Char(mpCustomStory->msStoryRootFolder) + mpCustomStory->msExtraLangFilePrefix + sGameFileName;
-		if(gpBase->mpEngine->GetResources()->GetFileSearcher()->GetFilePath(sExtraLangFileName)!=_W(""))
+		if(Interface<cEngine>::Get()->GetResources()->GetFileSearcher()->GetFilePath(sExtraLangFileName)!=_W(""))
 			pResources->AddLanguageFile(sExtraLangFileName, true, _W(""), "story-language");
 	}
 	
@@ -1865,6 +1766,27 @@ bool cLuxBase::LoadLanguage(const tString& asName, bool abForceReload)
 #else
 		pResources->AddLanguageFile(msBaseLanguageFolder + msDefaultBaseLanguage, false);
 #endif
+
+	////////////////////////////////////////////
+	// Options the Redux patch of MenuHandler.hps adds. The retail language files
+	// have no entries for them, so supply English text; a language file that
+	// does define one wins.
+	{
+		static const struct { const char* name; const wchar_t* text; } kMenuFallbacks[] = {
+			{"IndirectLighting", L"INDIRECT LIGHTING"},
+			{"SSAOStrength", L"SSAO STRENGTH"},
+			{"RenderScale", L"RENDER SCALE"},
+			{"Upscaler", L"UPSCALER"},
+			{"UpscalerQuality", L"UPSCALER QUALITY"},
+			{"NativeAA", L"NATIVE AA"},
+			{"Quality", L"QUALITY"},
+			{"Balanced", L"BALANCED"},
+			{"Performance", L"PERFORMANCE"},
+			{"UltraPerformance", L"ULTRA PERF."},
+		};
+		for(const auto& fallback : kMenuFallbacks)
+			pResources->AddTranslationFallback("Menu", fallback.name, fallback.text);
+	}
 
 	// Refresh all modules with new translation
 	//RunModuleMessage(eLuxUpdateableMessage_LoadFonts, NULL);

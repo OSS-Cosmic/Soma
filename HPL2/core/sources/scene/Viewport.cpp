@@ -52,6 +52,9 @@
 #include <functional>
 
 #include <tracy/Tracy.hpp>
+#include "impl/ReflectContext.h"
+#include "impl/ScriptMathTypes.h"
+#include "impl/ScriptBind.h"
 
 namespace hpl {
 
@@ -2017,3 +2020,35 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 	//-----------------------------------------------------------------------
 
 }
+
+//-----------------------------------------------------------------------
+// Script reflection
+
+namespace hpl {
+
+void cViewport::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cViewport>("cViewport");
+  // SOMA effect scripts look up post effects this renderer lacks; hand out the
+  // inert object instead of null so they keep running with no visible effect.
+  binding.Adapter<[](cViewport* v) -> void* {
+    cPostEffectComposite* c = v->GetPostEffectComposite();
+    return c ? (void*)c : script::NullObject();
+  }>("cPostEffectComposite@ GetPostEffectComposite()");
+  binding.Method<&cViewport::SetActive>("void SetActive(bool abX)");
+  binding.Method<&cViewport::SetVisible>("void SetVisible(bool abX)");
+  binding.Method<&cViewport::IsActive>("bool IsActive()");
+  binding.Method<&cViewport::IsVisible>("bool IsVisible()");
+  binding.Method<&cViewport::SetIsListener>("void SetIsListener(bool abX)");
+  binding.Method<&cViewport::IsListener>("bool IsListener()");
+  binding.Method<&cViewport::SetCamera>("void SetCamera(cCamera @apCamera)");
+  binding.Method<&cViewport::GetCamera>("cCamera@ GetCamera()");
+  binding.Method<&cViewport::GetWorld>("cWorld@ GetWorld()");
+  binding.Method<&cViewport::SetRenderer>("void SetRenderer(iRenderer @apRenderer)");
+  binding.Method<&cViewport::GetRenderer>("iRenderer@ GetRenderer()");
+  binding.Method<&cViewport::GetRenderSettings>("cRenderSettings@ GetRenderSettings()");
+  binding.Method<&cViewport::SetPostEffectComposite>("void SetPostEffectComposite(cPostEffectComposite @apPostEffectComposite)");
+  binding.Method<&cViewport::AddGuiSet>("void AddGuiSet(cGuiSet @apSet)");
+  binding.Method<&cViewport::RemoveGuiSet>("void RemoveGuiSet(cGuiSet @apSet)");
+}
+
+} // namespace hpl

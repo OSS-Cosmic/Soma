@@ -29,7 +29,7 @@
 
 void iLuxAreaLoader::Load(const tString &asName, int alID, bool abActive, const cVector3f &avSize, const cMatrixf &a_mtxTransform,cWorld *apWorld)
 {
-	cLuxMap *pMap = gpBase->mpCurrentMapLoading;
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpCurrentMapLoading;
 	if(pMap==NULL) return;
 
 	iLuxArea *pArea = CreateArea(asName, alID,pMap);

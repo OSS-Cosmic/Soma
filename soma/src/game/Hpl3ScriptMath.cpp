@@ -168,6 +168,9 @@ bool CheckAABBSphereCollision(const cVector3f &avMin, const cVector3f &avMax, co
 template <eEulerRotationOrder O> ScriptMatrix MatrixRotateOrder(const cVector3f &avRot) {
   return ScriptMatrix(cMath::MatrixRotate(avRot, O));
 }
+cVector3f MatrixToEulerAnglesXYZ(const ScriptMatrix &m) {
+  return cMath::MatrixToEulerAngles(cMatrixf(m), eEulerRotationOrder_XYZ);
+}
 cVector3f MatrixToEulerAnglesMultiSolution(const ScriptMatrix &m, cVector3f &s1, cVector3f &s2) {
   cVector3f v = cMath::MatrixToEulerAngles(cMatrixf(m), eEulerRotationOrder_XYZ);
   s1 = v;
@@ -287,6 +290,7 @@ void RegisterMathExtraFunctions(asIScriptEngine *) {
           &Gen<&MatrixRotateOrder<eEulerRotationOrder_ZXY>>);
   RegFunc("cMatrixf cMath_MatrixRotateZYX(const cVector3f&in avRot)",
           &Gen<&MatrixRotateOrder<eEulerRotationOrder_ZYX>>);
+  RegFunc("cVector3f cMath_MatrixToEulerAngles(const cMatrixf &in a_mtxA)", &Gen<&MatrixToEulerAnglesXYZ>);
   RegFunc("cVector3f cMath_MatrixToEulerAnglesMultiSolution(const cMatrixf &in a_mtxA, cVector3f &out avSolution1, "
           "cVector3f &out avSolution2)",
           &Gen<&MatrixToEulerAnglesMultiSolution>);

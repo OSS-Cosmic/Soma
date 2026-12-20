@@ -184,6 +184,8 @@ void csMain(uint3 gid : SV_GroupID, uint3 gtid : SV_GroupThreadID)
     // to the particle colour inside particleEvalColor and again to colorMul
     // here, exactly as the host applies it in both places.
     float4 colorMul = inst.parentColor;
+    color.rgb *= color.rgb;
+    colorMul.rgb *= colorMul.rgb;
     colorMul.a *= fade;
     if ((p.flags & kGpuEmitterFlagMulRGBWithAlpha) != 0u)
         colorMul = float4(colorMul.rgb * colorMul.a, colorMul.a);

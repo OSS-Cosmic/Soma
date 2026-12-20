@@ -45,7 +45,7 @@ struct ClosestRay : iPhysicsRayCallback {
 };
 iPhysicsBody *ClosestBody(const cVector3f &start, const cVector3f &dir, float length, float &distance, cVector3f &normal) {
   distance=0; normal=cVector3f(0);
-  auto *map = gpBase && gpBase->mpMapHandler ? gpBase->mpMapHandler->GetCurrentMap() : nullptr;
+  auto *map = Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpMapHandler ? Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() : nullptr;
   if(!map || length<=0) return nullptr;
   ClosestRay ray;
   map->GetPhysicsWorld()->CastRay(&ray,start,start+dir*length,true,true,false,true);
@@ -73,11 +73,11 @@ bool BodyCollision(iLuxEntity *e,iPhysicsBody *b,cLuxMap *m) {
   return b && !IsNullObject(b) && ShapeCollision(e,b->GetShape(),ScriptMatrix(b->GetWorldMatrix()),m);
 }
 bool CharacterCollision(iLuxEntity *e,iCharacterBody *b,cLuxMap *m) { return b && !IsNullObject(b) && BodyCollision(e,b->GetCurrentBody(),m); }
-bool PlayerCollision(iLuxEntity *e) { return gpBase && gpBase->mpPlayer && CharacterCollision(e,gpBase->mpPlayer->GetCharacterBody(),nullptr); }
+bool PlayerCollision(iLuxEntity *e) { return Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpPlayer && CharacterCollision(e,Interface<cLuxBase>::Get()->mpPlayer->GetCharacterBody(),nullptr); }
 bool ClosestChar(const cVector3f &start,const cVector3f &dir,float length,bool dynamic,S_cLuxClosestCharCollider *out) {
   if(!out || IsNullObject(out)) return false;
   *out={};
-  auto *map=gpBase && gpBase->mpMapHandler ? gpBase->mpMapHandler->GetCurrentMap() : nullptr;
+  auto *map=Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpMapHandler ? Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() : nullptr;
   if(!map || length<=0) return false;
   ClosestRay ray; ray.characterCollider=true; ray.dynamic=dynamic;
   map->GetPhysicsWorld()->CastRay(&ray,start,start+dir*length,true,true,false,true);

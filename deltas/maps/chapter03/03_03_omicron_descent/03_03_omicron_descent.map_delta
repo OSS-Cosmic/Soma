@@ -1,0 +1,6 @@
+<MapDelta Version="1" Target="maps/chapter03/03_03_omicron_descent/03_03_omicron_descent.hpm">
+    <Remove Category="Entities" ID="285213982" Name="PointLight_1" />
+    <Remove Category="Entities" ID="285214280" Name="PointLight_22" />
+    <Remove Category="Entities" ID="285214311" Name="PointLight_23" />
+    <Remove Category="Entities" ID="285214312" Name="PointLight_24" />
+</MapDelta>

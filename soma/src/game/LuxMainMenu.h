@@ -227,24 +227,6 @@ private:
 	kGuiCallbackDeclarationEnd(PressOptions);
 
 
-	/////////////////////
-	// HARDMODE
-	// Callbacks
-	bool PressSaveGame(iWidget* apWidget, const cGuiMessageData& aData);
-	kGuiCallbackDeclarationEnd(PressSaveGame);
-
-	bool ClickedSaveGamePopup(iWidget* apWidget, const cGuiMessageData& aData);
-	kGuiCallbackDeclarationEnd(ClickedSaveGamePopup);
-
-	bool HardModeTextDraw(iWidget* apWidget, const cGuiMessageData& aData);
-	kGuiCallbackDeclarationEnd(HardModeTextDraw);
-
-	float mfDescriptionAlpha;
-	bool mbFadeInDescription;
-
-	cWidgetLabel * mpSaveCost;
-	cWidgetLabel * mpNumTinderboxes;
-
 	///////////////////////
 	// Settings
 	float mfMainFadeInTime;

@@ -828,7 +828,7 @@ namespace hpl {
 			col.b *= fBrightMul;
 			apParticle->mStartColor = col;
 		}
-		apParticle->mColor = apParticle->mStartColor * mpData->mStartRelColor;
+		apParticle->mColor = ParticleLinearColor(apParticle->mStartColor * mpData->mStartRelColor);
 
 		///////////////////////////////////
 		//Start Size
@@ -1171,6 +1171,7 @@ namespace hpl {
 				pParticle->mColor.g *= pParticle->mColor.a;
 				pParticle->mColor.b *= pParticle->mColor.a;
 			}
+			pParticle->mColor = ParticleLinearColor(pParticle->mColor);
 
 			////////////
 			//Size Update

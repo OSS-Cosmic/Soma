@@ -72,6 +72,8 @@ namespace hpl {
 		void Play(bool abPlayStart=true);
 		void Stop(bool abPlayEnd=true);
 
+		void SetActive(bool abActive) override;
+
 		void FadeIn(float afSpeed);
 		void FadeOut(float afSpeed);
 

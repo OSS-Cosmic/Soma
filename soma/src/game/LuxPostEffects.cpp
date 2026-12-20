@@ -435,8 +435,8 @@ void cLuxPostEffect_MenuBackdrop::RenderBlur(const hpl::PostEffectRenderCtx &ctx
 
 cLuxPostEffectHandler::cLuxPostEffectHandler() : iLuxUpdateable("LuxPostEffectHandler")
 {
-	cGraphics *pGraphics = gpBase->mpEngine->GetGraphics();
-	cResources *pResources = gpBase->mpEngine->GetResources();
+	cGraphics *pGraphics = Interface<cEngine>::Get()->GetGraphics();
+	cResources *pResources = Interface<cEngine>::Get()->GetResources();
 
 	///////////////////////
 	// Create post effects
@@ -482,7 +482,7 @@ void cLuxPostEffectHandler::Reset()
 
 void cLuxPostEffectHandler::LoadMainConfig()
 {
-	cConfigFile *pMainCfg = gpBase->mpMainConfig;
+	cConfigFile *pMainCfg = Interface<cLuxBase>::Get()->mpMainConfig;
 
 	mpInsanity->SetDisabled(pMainCfg->GetBool("Graphics", "PostEffectInsanity", true)==false);
 
@@ -492,7 +492,7 @@ void cLuxPostEffectHandler::LoadMainConfig()
 
 void cLuxPostEffectHandler::SaveMainConfig()
 {
-	cConfigFile *pMainCfg = gpBase->mpMainConfig;
+	cConfigFile *pMainCfg = Interface<cLuxBase>::Get()->mpMainConfig;
 
 	pMainCfg->SetBool("Graphics", "PostEffectInsanity", mpInsanity->IsDisabled()==false);
 }
@@ -503,7 +503,7 @@ void cLuxPostEffectHandler::AddEffect(iLuxPostEffect *apPostEffect, int alPrio)
 {
 	mvPostEffects.push_back(apPostEffect);
 	apPostEffect->SetActive(false);
-	gpBase->mpMapHandler->GetViewport()->GetPostEffectComposite()->AddPostEffect(apPostEffect, alPrio);
+	Interface<cLuxBase>::Get()->mpMapHandler->GetViewport()->GetPostEffectComposite()->AddPostEffect(apPostEffect, alPrio);
 }
 
 //-----------------------------------------------------------------------

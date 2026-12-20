@@ -67,35 +67,33 @@ static void TempCrashInstallNow() {}
 
 //---------------------------------------
 
-cLuxBase* gpBase = NULL;
-
-//---------------------------------------
-
 int hplMain(const tString &asCommandline)
 {
 	//////////////////////////
 	// Game creation and exit
-	gpBase = hplNew( cLuxBase, ());
+	cLuxBase *pBase = hplNew( cLuxBase, ());
+	Interface<cLuxBase>::Register(pBase);
 
 	//Init and run if all okay
-	if(gpBase->Init(asCommandline))
+	if(pBase->Init(asCommandline))
 	{
 		TempCrashInstallNow();
-		gpBase->Run();
-		gpBase->Exit();
+		pBase->Run();
+		pBase->Exit();
 	}
 	//Error occurred
 	else
 	{
-		if(gpBase->msErrorMessage==_W(""))
-			gpBase->msErrorMessage = _W("Error occured");
+		if(pBase->msErrorMessage==_W(""))
+			pBase->msErrorMessage = _W("Error occured");
 
-		Error("Init failed: %s\n", cString::To8Char(gpBase->msErrorMessage).c_str());
-		cPlatform::CreateMessageBox(_W("Error!"),gpBase->msErrorMessage.c_str());
+		Error("Init failed: %s\n", cString::To8Char(pBase->msErrorMessage).c_str());
+		cPlatform::CreateMessageBox(_W("Error!"),pBase->msErrorMessage.c_str());
 		//No Exit, since it was not sure everything was created as it should.
 	}
 
-	hplDelete(gpBase);
+	Interface<cLuxBase>::UnRegister(pBase);
+	hplDelete(pBase);
 
 	cMemoryManager::LogResults();
 

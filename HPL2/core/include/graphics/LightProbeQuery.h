@@ -21,6 +21,7 @@
 #define HPL_LIGHT_PROBE_QUERY_H
 
 #include "graphics/HPLGraphicsConfig.h"
+#include "graphics/LightProbeSlotTable.h"
 #include "graphics/RIBuffer.h"
 #include "math/MathTypes.h"
 
@@ -48,7 +49,8 @@ class iLight;
 // This replaces the base game's CPU sensor (cLuxMapHelper::GetLightLevelAtPos),
 // which walked every light in the world and never occlusion-tested point lights
 // at all, so a player standing behind cover inside a lamp's radius still read as
-// fully lit.
+// fully lit. There is no CPU estimate left: the player, enemies, photocells,
+// scripts and the environment particle field all read this.
 //
 // Timing: the result is the GPU's answer from a couple of frames ago
 // (RI_NUMBER_FRAMES_FLIGHT), because the CPU only reads a readback slot once the
@@ -56,16 +58,15 @@ class iLight;
 // consumer of this is a slow sensor (the player's light level updates twice a
 // second), so the latency does not matter; what matters is that a caller must
 // cope with having NO result yet, which is the state on the first frames after a
-// map load and forever on a device that never dispatched the pass. GetResult
+// map load and forever on a device that never dispatched the pass. Sense
 // reports that honestly so callers can retain their last reading or startup default.
 //------------------------------------------------------------------------
 
 class cLightProbeQuery {
 public:
-  // Mirrors kMaxLightProbes / kMaxLightProbeExcludes in soma/slang/Constants.h.
-  // A static_assert in the .cpp keeps them in lockstep.
-  static const int kMaxProbes = 16;
-  static const int kMaxExcludes = 4;
+  // Mirrors kMaxLightProbes in soma/slang/Constants.h. A static_assert in the
+  // .cpp keeps them in lockstep.
+  static const int kMaxProbes = cLightProbeSlotTable::kCapacity;
 
   cLightProbeQuery();
   ~cLightProbeQuery();
@@ -76,24 +77,27 @@ public:
   /////////////////////////////////////////////////
   // Gameplay side
 
-  // Replace the world-space probe positions. Results arrive asynchronously.
-  void SetProbes(const cVector3f *apPositions, int alCount);
+  // Names one sensor: its owner and the owner's own numbering of its points.
+  static uint64_t Key(const void *apOwner, uint32_t alIndex);
 
-  // Lights the probe must not see. The player carries lights of his own — the
-  // darkness "eye adaptation" ambient light follows the camera and brightens
-  // BECAUSE the player is in the dark, so sensing it would cancel the darkness
-  // that switched it on. Lights with no GPU slot yet are skipped.
-  void SetExcludedLights(iLight **apLights, int alCount);
+  // Measure `avPos` for the sensor `alKey`, and fetch that sensor's newest
+  // answer. Call it every time a reading is wanted; a sensor nobody asked
+  // about for a couple of seconds is dropped.
+  //
+  // `apExclude` is one light the sensor must not see, at the point and at the
+  // surfaces around it. The player's lantern is the case: it is a gameplay
+  // bonus added on top, so it may not also count as the environment. A light
+  // with no GPU slot yet is ignored.
+  //
+  // False when no answer has landed for this sensor yet (the first frames after
+  // it is created or after a map load, or a device that never dispatched) or
+  // when all kMaxProbes sensors are taken. The caller keeps what it had.
+  bool Sense(uint64_t alKey, const cVector3f &avPos, iLight *apExclude,
+             cVector3f &avIrradiance);
 
-  // Newest completed answer for probe `alIndex`. False when no readback has
-  // landed yet (first frames after a map load, or a build that never
-  // dispatched) or when the index is beyond the submitted probe count — the
-  // caller retains its last reading or startup default.
-  bool GetResult(int alIndex, cVector3f &avIrradiance) const;
-
-  // Drop every pending and completed result. Call on map change: the answers
-  // describe a world that no longer exists, and a stale "you are lit" would
-  // suppress the first darkness tick in the new one.
+  // Drop every sensor and every pending answer. Call on map change: the
+  // answers describe a world that no longer exists, and a stale "you are lit"
+  // would suppress the first darkness tick in the new one.
   void Reset();
 
   /////////////////////////////////////////////////
@@ -105,7 +109,7 @@ public:
 
   // True when there is something to evaluate this frame. The renderer skips the
   // whole pass otherwise, so menu and load frames cost nothing.
-  bool WantsDispatch() const { return mlProbeCount > 0; }
+  bool WantsDispatch() const { return !mTable.Empty(); }
 
   // Upload this frame's requests into the frame's slot. Returns false (nothing
   // recorded) if the buffers are not up. Call before binding descriptors.
@@ -116,11 +120,11 @@ public:
   uint64_t GetRequestBufferRange() const;
   uint64_t GetResultBufferRange() const;
 
-  // Push-constant payload, matching LightProbePC in LightProbePass.cs.slang.
+  // Push-constant payload, matching LightProbePC in LightProbePass.cs.slang
+  // and RcProbePush in RcProbeCommon.h. Valid after BeginFrame.
   struct cPushConstants {
+    uint32_t mlProbeBase;
     uint32_t mlProbeCount;
-    uint32_t mlExcludeCount;
-    uint32_t mvExcludeIds[kMaxExcludes];
   };
   cPushConstants GetPushConstants() const;
 
@@ -133,10 +137,7 @@ public:
 private:
   // Matches LightProbeRequest / LightProbeResult in SceneTypes.slang under
   // scalar layout (16 bytes each).
-  struct cGpuRequest {
-    float mvPos[3];
-    float mfPadding;
-  };
+  typedef cLightProbeSlotTable::cRequest cGpuRequest;
   struct cGpuResult {
     float mvIrradiance[3];
     float mfPadding;
@@ -153,21 +154,16 @@ private:
     // will have passed once the GPU has executed it.
     uint64_t mlStageValue = 0;
     int mlProbeCount = 0;
+    // Which sensor each packed request belongs to.
+    std::array<cLightProbeSlotTable::cPacked, kMaxProbes> mvPacked = {};
   };
 
   bool mbInitialized = false;
   std::array<cFrameSlot, RI_NUMBER_FRAMES_FLIGHT> mvSlots;
 
-  // Pending request set, owned by the gameplay thread.
-  std::array<cGpuRequest, kMaxProbes> mvRequests = {};
-  int mlProbeCount = 0;
-  std::array<uint32_t, kMaxExcludes> mvExcludeIds = {};
-  int mlExcludeCount = 0;
-
-  // Newest harvested answers.
-  std::array<cGpuResult, kMaxProbes> mvResults = {};
-  int mlResultCount = 0;
-  bool mbHasResult = false;
+  cLightProbeSlotTable mTable;
+  // Requests packed by the last BeginFrame.
+  int mlPackedCount = 0;
 };
 
 } // namespace hpl

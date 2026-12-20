@@ -15,6 +15,7 @@
 #include "sound/SoundEvent.h"
 
 #include <map>
+#include <set>
 #include <memory>
 #include <vector>
 
@@ -41,6 +42,8 @@ public:
 	void PreloadProject(const tString& asName);
 	bool PlayOneShot(const tString& asName, float afVolume, bool abGui, const cVector3f& avPos);
 	void StopAll();
+    void SetUnderwater(bool active, bool transitions);
+    void Reset() override;
 
 private:
 	void ConfigureOutput(void *apLowSystem);
@@ -48,12 +51,26 @@ private:
 	bool LoadProject(const tString& asName);
 	void *GetRawEvent(const tString& asName, unsigned alMode);
 	void UpdateSystem();
+    void UpdateUnderwater(float dt);
+    void ReleaseUnderwater();
+    iSoundEvent *mpHelmet = nullptr;
+    void *mpWaterFilter = nullptr, *mpWaterGroup = nullptr;
+    float mfWaterMix = 0, mfWaterFade = 0.1f, mfWaterCutoff = 800;
+    float mfWaterVolume = 1, mfWaterPitch = 1, mfOriginalPitch = 1;
+    bool mbUnderwater = false;
 	float GetVolumeMul(bool abGui);
 
 	std::unique_ptr<cFmodApi> mpApi;
 	void *mpSystem = NULL;
 
-	std::map<tString, bool> m_mapProjects;     // lower case name -> loaded
+	struct cFmodProject
+	{
+		bool mbLoaded = false;
+		tString msDir;                          // folder of the .fev, '/' terminated
+	};
+	std::map<tString, cFmodProject> m_mapProjects; // lower case name -> project
+	std::set<tString> m_setGetEventErrors;     // events whose GetEvent failure was logged
+	tString msMediaPath;                       // media path currently set
 	std::map<tString, bool> m_mapEventExists;  // lower case name -> exists
 	std::vector<cLuxFmodEvent*> mvEvents;      // live wrappers
 	std::vector<cLuxFmodEvent*> mvOneShots;    // owned fire-and-forget events

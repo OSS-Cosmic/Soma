@@ -38,6 +38,8 @@
 #include "engine/Engine.h"
 
 #include <algorithm>
+#include "impl/ReflectContext.h"
+#include "impl/ScriptMathTypes.h"
 
 namespace hpl {
 
@@ -419,3 +421,61 @@ namespace hpl {
 	//-----------------------------------------------------------------------
 
 }
+
+//-----------------------------------------------------------------------
+// Script reflection
+
+namespace hpl {
+
+void cBillboard::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cBillboard>("cBillboard");
+  binding.Adapter<[](cBillboard* p) { return script::tID::FromAddress(p); }>("tID GetID()");
+  binding.Cast<iEntity3D>("iEntity3D");
+  binding.Method<&cBillboard::GetUniqueID>("int GetUniqueID()");
+  binding.Method<&cBillboard::UpdateLogic>("void UpdateLogic(float afTimeStep)");
+  binding.Adapter<[](cBillboard* self) -> const std::string& { return self->GetName(); }>("const tString& GetName() const");
+  binding.Method<&cBillboard::SetName>("void SetName(const tString&in asName)");
+  binding.Method<&cBillboard::HasParent>("bool HasParent()");
+  binding.Method<&cBillboard::IsActive>("bool IsActive() const");
+  binding.Method<&cBillboard::SetActive>("void SetActive(bool abActive)");
+  binding.Method<&cBillboard::GetLocalPosition>("cVector3f GetLocalPosition()");
+  binding.Adapter<[](cBillboard* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetLocalMatrix())); return m; }>("cMatrixf& GetLocalMatrix()");
+  binding.Method<&cBillboard::GetWorldPosition>("cVector3f GetWorldPosition()");
+  binding.Adapter<[](cBillboard* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetWorldMatrix())); return m; }>("cMatrixf& GetWorldMatrix()");
+  binding.Method<&cBillboard::SetPosition>("void SetPosition(const cVector3f&in avPos)");
+  binding.Adapter<[](cBillboard* self, const script::ScriptMatrix& a0) -> void { self->SetMatrix(a0); }>("void SetMatrix(const cMatrixf&in a_mtxTransform)");
+  binding.Method<&cBillboard::SetWorldPosition>("void SetWorldPosition(const cVector3f&in avWorldPos)");
+  binding.Adapter<[](cBillboard* self, const script::ScriptMatrix& a0) -> void { self->SetWorldMatrix(a0); }>("void SetWorldMatrix(const cMatrixf&in a_mtxWorldTransform)");
+  binding.Method<&cBillboard::GetTransformUpdateCount>("int GetTransformUpdateCount()");
+  binding.Method<&cBillboard::GetBoundingVolume>("cBoundingVolume@ GetBoundingVolume()");
+  binding.Method<&cBillboard::AddChild>("void AddChild(iEntity3D @apEntity)");
+  binding.Method<&cBillboard::RemoveChild>("void RemoveChild(iEntity3D @apEntity)");
+  binding.Method<&cBillboard::IsChild>("bool IsChild(iEntity3D @apEntity)");
+  binding.Method<&cBillboard::GetEntityParent>("iEntity3D@ GetEntityParent()");
+  binding.Method<&cBillboard::GetMaterial>("cMaterial@ GetMaterial()");
+  binding.Method<&cBillboard::CollidesWithBV>("bool CollidesWithBV(cBoundingVolume@ apBV)");
+  binding.Method<&cBillboard::CollidesWithFrustum>("bool CollidesWithFrustum(cFrustum @apFrustum)");
+  binding.Adapter<[](cBillboard* self, int a0, bool a1) -> void { self->SetRenderFlagBit(a0, a1); }>("void SetRenderFlagBit(int alFlagBit, bool abSet)");
+  binding.Adapter<[](cBillboard* self, int a0) -> bool { return self->GetRenderFlagBit(a0); }>("bool GetRenderFlagBit(int alFlagBit)");
+  binding.Adapter<[](cBillboard* self) -> int { return self->GetRenderFlags(); }>("int GetRenderFlags() const");
+  binding.Method<&cBillboard::IsStatic>("bool IsStatic()");
+  binding.Method<&cBillboard::IsVisible>("bool IsVisible()");
+  binding.Method<&cBillboard::SetVisible>("void SetVisible(bool abVisible)");
+  binding.Method<&cBillboard::GetVisibleVar>("bool GetVisibleVar()");
+  binding.Method<&cBillboard::SetCoverageAmount>("void SetCoverageAmount(float afX)");
+  binding.Method<&cBillboard::GetCoverageAmount>("float GetCoverageAmount() const");
+  binding.Method<&cBillboard::GetMatrixUpdateCount>("int GetMatrixUpdateCount()");
+  binding.Method<&cBillboard::GetRenderFrameCount>("int GetRenderFrameCount() const");
+  binding.Method<&cBillboard::SetRenderFrameCount>("void SetRenderFrameCount(int alCount)");
+  binding.Method<&cBillboard::SetAxis>("void SetAxis(const cVector3f&in avAxis)");
+  binding.Method<&cBillboard::SetForwardOffset>("void SetForwardOffset(float afOffset)");
+  binding.Method<&cBillboard::GetForwardOffset>("float GetForwardOffset()");
+  binding.Method<&cBillboard::SetColor>("void SetColor(const cColor &in aColor)");
+  binding.Method<&cBillboard::GetColor>("const cColor& GetColor()");
+  binding.Method<&cBillboard::SetHaloAlpha>("void SetHaloAlpha(float afX)");
+  binding.Method<&cBillboard::GetHaloAlpha>("float GetHaloAlpha()");
+  binding.Method<&cBillboard::SetBrightness>("void SetBrightness(float afX)");
+  binding.Method<&cBillboard::GetBrightness>("float GetBrightness()");
+}
+
+} // namespace hpl

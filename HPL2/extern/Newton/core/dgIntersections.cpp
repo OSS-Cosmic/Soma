@@ -29,7 +29,6 @@
 
 
 #define DG_RAY_TOL_ERROR (dgFloat32 (-1.0e-3f))
-#define DG_RAY_TOL_ADAPTIVE_ERROR (dgFloat32 (1.0e-1f))
 
 
 dgFastRayTest::dgFastRayTest(const dgVector& l0, const dgVector& l1) :
@@ -65,7 +64,6 @@ dgFastRayTest::dgFastRayTest(const dgVector& l0, const dgVector& l1) :
 
   dgFloat32 mag = dgSqrt (m_diff % m_diff);
   m_dirError = -dgFloat32(0.0175f) * mag;
-  m_magRayTest = GetMax (mag, dgFloat32 (1.0f));
 }
 
 dgInt32 dgFastRayTest::BoxTestSimd(const dgVector& minBox,
@@ -254,7 +252,8 @@ dgFloat32 dgFastRayTest::PolygonIntersectSimd(const dgVector& normal,
       dgInt32 i1 = indexCount - 3;
       dgInt32 i0 = (indexCount > 3) ? indexCount - 4 : 2;
 
-	  simd_type tolerance = simd_set1 (m_magRayTest * DG_RAY_TOL_ADAPTIVE_ERROR);
+      // A positive threshold opens gaps between adjacent faces. Retail uses -0.001 per lane.
+      const simd_type tolerance = simd_set1 (DG_RAY_TOL_ERROR);
       for (dgInt32 i4 = 0; i4 < indexCount; i4 += 4)
       {
 //				dgVector v1 (&polygon[i2]);
@@ -342,7 +341,7 @@ dgFloat32 dgFastRayTest::PolygonIntersect (const dgVector& normal, const dgFloat
 
 
 	#ifndef __USE_DOUBLE_PRECISION__
-	dgFloat32 unrealible = dgFloat32 (1.0e10f);
+	bool retryInDouble = false;
 	#endif
 
   dgFloat32 dist = normal % m_diff;
@@ -353,7 +352,6 @@ dgFloat32 dgFastRayTest::PolygonIntersect (const dgVector& normal, const dgFloat
     dgVector v0(&polygon[indexArray[indexCount - 1] * stride]);
     dgVector p0v0(v0 - m_p0);
     dgFloat32 tOut = normal % p0v0;
-		dgFloat32 tolerance = m_magRayTest * DG_RAY_TOL_ERROR;
     // this only work for convex polygons and for single side faces
     // walk the polygon around the edges and calculate the volume
 		if ((tOut < dgFloat32 (0.0f)) && (tOut > dist)) {
@@ -364,11 +362,14 @@ dgFloat32 dgFastRayTest::PolygonIntersect (const dgVector& normal, const dgFloat
         // calculate the volume formed by the line and the edge of the polygon
         dgFloat32 alpha = (m_diff * p0v1) % p0v0;
         // if a least one volume is negative it mean the line cross the polygon outside this edge and do not hit the face
-				if (alpha < tolerance) {
+				if (alpha < DG_RAY_TOL_ERROR) {
 					#ifdef __USE_DOUBLE_PRECISION__
           return 1.2f;
 					#else
-						unrealible = alpha;
+						if (alpha <= DG_RAY_TOL_ERROR * dgFloat32 (10.0f)) {
+							return 1.2f;
+						}
+						retryInDouble = true;
 						break;
 					#endif
         }
@@ -376,7 +377,7 @@ dgFloat32 dgFastRayTest::PolygonIntersect (const dgVector& normal, const dgFloat
       }
 
 			#ifndef __USE_DOUBLE_PRECISION__ 
-				if ((unrealible  < dgFloat32 (0.0f)) && (unrealible > (DG_RAY_TOL_ERROR * dgFloat32 (10.0f)))) {
+				if (retryInDouble) {
 					// the edge is too close to an edge float is not reliable, do the calculation with double
 					dgBigVector v0_ (v0);
 					dgBigVector m_p0_ (m_p0);

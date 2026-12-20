@@ -26,6 +26,13 @@ public:
   bool LoadData();
   void DestroyData();
 
+  // Per viewport, shared by the two environment layers within one frame.
+  // Cache the submitted slot, since later draws can grow the scratch buffers.
+  struct EnvironmentDraw {
+    uint32_t slot = UINT32_MAX;
+    uint32_t indexCount = 0;
+  };
+
   // Refraction source and the caller's rendering scope. Render opens the
   // scope with begin() and closes it with end(); a refractive emitter closes
   // it, copies the target into sceneCopy and reopens it, as the mesh
@@ -38,6 +45,9 @@ public:
     RITexture *sceneCopy = nullptr;
     RITextureView *sceneCopyView = nullptr;
     bool *sceneCopyInitialized = nullptr;
+    EnvironmentDraw *environment = nullptr;
+    float focusEnd = 0;
+    float focusScale = 0; // positive for the far layer, negative for the near layer
   };
 
   bool Render(cGraphics::FrameContext *frame, RICmd *cmd, uint32_t frameIndex,
@@ -50,7 +60,12 @@ public:
               const RIProgram::DescriptorBinding &fogBinding,
               const Scope &scope);
 
+  // Borrowed from the renderer: the light level of AffectedByLightLevel
+  // materials. Null draws them at full level.
+  void SetLightLevelProbes(class cStandardLightLevelProbes *probes) { m_lightLevelProbes = probes; }
+
 private:
+  class cStandardLightLevelProbes *m_lightLevelProbes = nullptr;
   cGraphics *mpGraphics;
   cResources *mpResources;
   std::shared_ptr<RIProgram> m_program;

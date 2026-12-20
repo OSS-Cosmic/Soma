@@ -37,9 +37,19 @@ its .redux_overlay_manifest were placed there by deploy.sh and are not copied.
 diff also writes generation-report.json into the delta tree. Added objects can
 include asset-derived values; review generated patches before redistribution.
 
+Edited game scripts (.hps) are carried as text patches: diff writes a unified
+diff beside the deltas as <script>.hps_patch, holding only the changed lines
+and their context, never the whole script. apply patches the script itself
+(there is no runtime loader for these), so deploy.sh bakes them in every mode;
+`apply --text-only` handles the text patches and leaves the map/entity deltas
+alone. A patch records the SHA-256 of the script it was made from: a different
+base is patched by context where every hunk still matches, and refused, with
+the script left untouched, where one does not.
+
 """
 
 import argparse
+import difflib
 import filecmp
 import hashlib
 import json
@@ -849,6 +859,35 @@ def delta_path_for(relative_path, delta_dir):
     return os.path.join(delta_dir, base + "." + PATCHABLE[ext.lower()])
 
 
+# Text files carried as unified-diff patches instead of XML deltas.
+TEXT_PATCHABLE = {".hps": "hps_patch"}
+
+
+def walk_text_patchable(root_dir):
+    """{path relative to root_dir: absolute path} for every text-patchable file."""
+    found = {}
+    for dirpath, _, filenames in os.walk(root_dir):
+        for filename in sorted(filenames):
+            if os.path.splitext(filename)[1].lower() in TEXT_PATCHABLE:
+                full = os.path.join(dirpath, filename)
+                found[os.path.relpath(full, root_dir)] = full
+    return found
+
+
+def text_patch_path_for(relative_path, delta_dir):
+    base, ext = os.path.splitext(relative_path)
+    return os.path.join(delta_dir, base + "." + TEXT_PATCHABLE[ext.lower()])
+
+
+def text_source_path_for(patch_relative_path):
+    """script/x/y.hps_patch -> script/x/y.hps, None for anything else."""
+    base, ext = os.path.splitext(patch_relative_path)
+    for source_ext, patch_ext in TEXT_PATCHABLE.items():
+        if ext == "." + patch_ext:
+            return base + source_ext
+    return None
+
+
 # Suffix of the pristine copy `apply --in-place --backup` stashes beside a file
 # before overwriting it. It is the base every later diff and re-apply reads from,
 # which is what keeps in-place patching repeatable.
@@ -873,6 +912,219 @@ def source_path_for(delta_relative_path):
         if ext == "." + delta_ext:
             return base + source_ext
     return None
+
+
+# --------------------------------------------------------------------------
+# Text patches
+# --------------------------------------------------------------------------
+
+TEXT_PATCH_MAGIC = "# mapdelta-text-patch"
+TEXT_PATCH_VERSION = 1
+TEXT_PATCH_CONTEXT = 3
+NO_NEWLINE_MARKER = "\\ No newline at end of file"
+
+
+def read_text_bytes(path):
+    """A file as (text, sha256). latin-1 maps every byte to one character, so a
+    script in any single-byte or UTF-8 encoding survives the round trip."""
+    with open(path, "rb") as f:
+        data = f.read()
+    return data.decode("latin-1"), hashlib.sha256(data).hexdigest()
+
+
+def split_text_lines(text):
+    """Lines with their terminators, split on "\n" only (str.splitlines also
+    breaks on form feeds and other bytes a script may hold mid-line)."""
+    parts = text.split("\n")
+    lines = [part + "\n" for part in parts[:-1]]
+    if parts[-1]:
+        lines.append(parts[-1])
+    return lines
+
+
+def _text_eol(lines):
+    """'crlf' when every terminated line ends in CRLF, so the patch can drop the
+    carriage returns; otherwise 'raw', which keeps each line's bytes as they are."""
+    terminated = [line for line in lines if line.endswith("\n")]
+    if terminated and all(line.endswith("\r\n") for line in terminated):
+        return "crlf"
+    return "raw"
+
+
+def make_text_patch(base_path, modified_path, target):
+    """The patch text turning base into modified, or None when they are equal.
+    Returns (patch_text, added_lines, removed_lines)."""
+    base_text, base_hash = read_text_bytes(base_path)
+    modified_text, _ = read_text_bytes(modified_path)
+
+    # An editor that rewrote the line endings changed every line without
+    # changing the script. The patch keeps the base file's convention, so such
+    # a file diffs as its real edits (or as nothing) instead of as a whole.
+    base_lines = split_text_lines(base_text)
+    if _text_eol(base_lines) == "crlf":
+        modified_text = re.sub("\r?\n", "\r\n", modified_text)
+    elif "\r\n" not in base_text:
+        modified_text = modified_text.replace("\r\n", "\n")
+    if base_text == modified_text:
+        return None, 0, 0
+    modified_hash = hashlib.sha256(modified_text.encode("latin-1")).hexdigest()
+
+    modified_lines = split_text_lines(modified_text)
+    eol = "crlf" if _text_eol(base_lines) == _text_eol(modified_lines) == "crlf" else "raw"
+    terminator = "\r\n" if eol == "crlf" else "\n"
+
+    def body(prefix, line):
+        if line.endswith(terminator):
+            return [prefix + line[:-len(terminator)]]
+        if line.endswith("\n"):
+            # A bare LF inside a CRLF file cannot be told apart once stripped.
+            raise DeltaError("%s mixes line endings in a changed region" % target)
+        return [prefix + line, NO_NEWLINE_MARKER]
+
+    out = ["%s %d" % (TEXT_PATCH_MAGIC, TEXT_PATCH_VERSION),
+           "# target %s" % target,
+           "# eol %s" % eol,
+           "# base-sha256 %s" % base_hash,
+           "# result-sha256 %s" % modified_hash,
+           "--- a/%s" % target,
+           "+++ b/%s" % target]
+    added = removed = 0
+    matcher = difflib.SequenceMatcher(None, base_lines, modified_lines, autojunk=False)
+    for group in matcher.get_grouped_opcodes(TEXT_PATCH_CONTEXT):
+        a0, a1 = group[0][1], group[-1][2]
+        b0, b1 = group[0][3], group[-1][4]
+        out.append("@@ -%d,%d +%d,%d @@" % (a0 + 1, a1 - a0, b0 + 1, b1 - b0))
+        for tag, i1, i2, j1, j2 in group:
+            if tag == "equal":
+                for line in base_lines[i1:i2]:
+                    out.extend(body(" ", line))
+                continue
+            if tag in ("replace", "delete"):
+                for line in base_lines[i1:i2]:
+                    out.extend(body("-", line))
+                    removed += 1
+            if tag in ("replace", "insert"):
+                for line in modified_lines[j1:j2]:
+                    out.extend(body("+", line))
+                    added += 1
+    return "\n".join(out) + "\n", added, removed
+
+
+class TextPatch:
+    """A parsed text patch: header fields plus hunks of (old_start, old, new),
+    where old and new are the full lines, terminators included."""
+
+    def __init__(self, path):
+        with open(path, "rb") as f:
+            lines = f.read().decode("latin-1").split("\n")
+        if lines and lines[-1] == "":
+            lines.pop()
+        if not lines or not lines[0].startswith(TEXT_PATCH_MAGIC):
+            raise DeltaError("%s is not a mapdelta text patch" % path)
+        try:
+            version = int(lines[0][len(TEXT_PATCH_MAGIC):])
+        except ValueError:
+            raise DeltaError("%s has a malformed header" % path)
+        if version != TEXT_PATCH_VERSION:
+            raise DeltaError("%s is text patch version %d; this tool reads version %d"
+                             % (path, version, TEXT_PATCH_VERSION))
+
+        self.fields, self.hunks = {}, []
+        self.added = self.removed = 0
+        index = 1
+        while index < len(lines) and lines[index].startswith("# "):
+            key, _, value = lines[index][2:].partition(" ")
+            self.fields[key] = value
+            index += 1
+        terminator = "\r\n" if self.fields.get("eol") == "crlf" else "\n"
+
+        hunk = None
+        for line in lines[index:]:
+            if line.startswith("@@"):
+                match = re.match(r"@@ -(\d+),(\d+) \+(\d+),(\d+) @@", line)
+                if not match:
+                    raise DeltaError("%s: malformed hunk header '%s'" % (path, line))
+                hunk = (int(match.group(1)), [], [])
+                self.hunks.append(hunk)
+            elif hunk is None:
+                if not line.startswith(("--- ", "+++ ")):
+                    raise DeltaError("%s: unexpected line before the first hunk" % path)
+            elif line == NO_NEWLINE_MARKER:
+                # Belongs to the line just read: take its terminator back off.
+                for side in self._last_sides:
+                    side[-1] = side[-1][:-len(terminator)]
+            elif line[:1] in (" ", "-", "+"):
+                text = line[1:] + terminator
+                sides = {" ": [hunk[1], hunk[2]], "-": [hunk[1]], "+": [hunk[2]]}[line[0]]
+                for side in sides:
+                    side.append(text)
+                self._last_sides = sides
+                self.added += line[0] == "+"
+                self.removed += line[0] == "-"
+            else:
+                raise DeltaError("%s: malformed patch line '%s'" % (path, line))
+
+    def apply(self, text):
+        """The patched text. Each hunk is placed where its old lines match:
+        at the recorded line, or failing that at the nearest place they do."""
+        lines = split_text_lines(text)
+        result, cursor, offset = [], 0, 0
+        for number, (old_start, old, new) in enumerate(self.hunks, 1):
+            expected = old_start - 1 + offset
+            position = self._locate(lines, old, expected, cursor)
+            if position is None:
+                raise DeltaError("hunk %d (line %d) does not match the script"
+                                 % (number, old_start))
+            result.extend(lines[cursor:position])
+            result.extend(new)
+            cursor = position + len(old)
+            offset = position - (old_start - 1)
+        result.extend(lines[cursor:])
+        return "".join(result)
+
+    @staticmethod
+    def _locate(lines, old, expected, minimum):
+        def matches(position):
+            return (minimum <= position <= len(lines) - len(old)
+                    and lines[position:position + len(old)] == old)
+        if matches(expected):
+            return expected
+        if not old:
+            return None
+        for distance in range(1, len(lines) + 1):
+            for position in (expected - distance, expected + distance):
+                if matches(position):
+                    return position
+        return None
+
+
+def apply_text_patch(base_path, patch_path, out_path, current_path=None):
+    """Patch base_path with patch_path and write out_path. current_path is the
+    file an in-place run is about to replace: when it already holds the
+    patch's result nothing is written and "already applied" is returned.
+    Otherwise returns a description of what was done."""
+    patch = TextPatch(patch_path)
+    result_hash = patch.fields.get("result-sha256")
+    if current_path and os.path.isfile(current_path):
+        if read_text_bytes(current_path)[1] == result_hash:
+            return "already applied"
+
+    text, base_hash = read_text_bytes(base_path)
+    note = ""
+    if patch.fields.get("base-sha256") != base_hash:
+        if base_hash == result_hash:
+            patched = text
+            note = " (base already patched)"
+        else:
+            note = " (base differs from the one the patch was made from; matched by context)"
+            patched = patch.apply(text)
+    else:
+        patched = patch.apply(text)
+
+    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+    with open(out_path, "wb") as f:
+        f.write(patched.encode("latin-1"))
+    return "+%d -%d line(s)%s" % (patch.added, patch.removed, note)
 
 
 # --------------------------------------------------------------------------
@@ -1030,6 +1282,47 @@ def command_diff(args):
                                    target=relative.replace(os.sep, "/"),
                                    **count_delta_ops(root)))
 
+    # Scripts: a unified diff per changed file.
+    report_text_patches = []
+    base_texts = walk_text_patchable(args.base_dir)
+    modified_texts = walk_text_patchable(args.modified_dir)
+    for relative in sorted(set(base_texts) | set(modified_texts)):
+        if relative not in modified_texts:
+            only_base.append(relative)
+            continue
+        if relative not in base_texts:
+            only_modified.append(relative)
+            continue
+
+        base_path = pristine_path_for(base_texts[relative])
+        out_path = text_patch_path_for(relative, args.out)
+        target = relative.replace(os.sep, "/")
+        patch_text = None
+        if not filecmp.cmp(base_path, modified_texts[relative], shallow=False):
+            try:
+                patch_text, added, removed = make_text_patch(base_path, modified_texts[relative], target)
+            except DeltaError as e:
+                skipped.append((relative, str(e)))
+                continue
+        if patch_text is None:
+            unchanged += 1
+            if os.path.isfile(out_path):
+                if args.prune:
+                    os.remove(out_path)
+                    print("  removed stale %s" % os.path.relpath(out_path, args.out))
+                else:
+                    warn("%s describes no changes any more but still exists "
+                         "(pass --prune to delete it)" % os.path.relpath(out_path, args.out))
+            continue
+
+        os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+        with open(out_path, "wb") as f:
+            f.write(patch_text.encode("latin-1"))
+        patch_relative = os.path.relpath(out_path, args.out)
+        print("  %-60s +%d -%d line(s)" % (patch_relative, added, removed))
+        report_text_patches.append(dict(patch=patch_relative.replace(os.sep, "/"),
+                                        target=target, added_lines=added, removed_lines=removed))
+
     for relative, ops in written:
         print("  %-60s %d op(s)" % (relative, ops))
     for relative, reason in skipped:
@@ -1090,6 +1383,7 @@ def command_diff(args):
         "base": args.base_dir,
         "modified": args.modified_dir,
         "patches": sorted(report_patches, key=lambda p: p["patch"]),
+        "text_patches": sorted(report_text_patches, key=lambda p: p["patch"]),
         "new_files": slash(copied),
         "new_files_not_included": slash(not_copied),
         "overlay_files_skipped": slash(overlay_skipped),
@@ -1101,9 +1395,10 @@ def command_diff(args):
         json.dump(report, f, indent=2)
         f.write("\n")
 
-    print("%d delta(s) written to '%s', %d unchanged, %d new (%d copied), %d missing, %d skipped"
-          % (len(written), args.out, unchanged, len(only_modified), len(copied),
-             len(only_base), len(skipped)))
+    print("%d delta(s) and %d text patch(es) written to '%s', %d unchanged, %d new (%d copied), "
+          "%d missing, %d skipped"
+          % (len(written), len(report_text_patches), args.out, unchanged, len(only_modified),
+             len(copied), len(only_base), len(skipped)))
     return 1 if skipped else 0
 
 
@@ -1118,6 +1413,42 @@ def command_apply(args):
         for filename in sorted(filenames):
             full = os.path.join(dirpath, filename)
             delta_relative = os.path.relpath(full, args.delta_dir)
+
+            text_relative = text_source_path_for(delta_relative)
+            if text_relative is not None:
+                target_path = os.path.join(args.base_dir, text_relative)
+                base_path = pristine_path_for(target_path)
+                if not os.path.isfile(base_path):
+                    warn("skipped %s: '%s' does not exist in the base folder"
+                         % (delta_relative, text_relative))
+                    failed += 1
+                    continue
+                out_path = target_path if args.in_place else os.path.join(args.out, text_relative)
+                try:
+                    # Patch into a scratch file first: a hunk that does not fit
+                    # must leave both the script and its stash as they were.
+                    scratch = out_path + ".mapdelta-tmp"
+                    try:
+                        outcome = apply_text_patch(base_path, full, scratch,
+                                                   target_path if args.in_place else None)
+                        if outcome != "already applied":
+                            if args.in_place and args.backup and not os.path.isfile(backup_path_for(target_path)):
+                                shutil.copy2(target_path, backup_path_for(target_path))
+                                backed_up += 1
+                            os.replace(scratch, out_path)
+                    finally:
+                        if os.path.isfile(scratch):
+                            os.remove(scratch)
+                except (DeltaError, OSError) as error:
+                    warn("skipped %s: %s" % (delta_relative, error))
+                    failed += 1
+                    continue
+                print("  %-60s %s" % (text_relative, outcome))
+                applied += 1
+                continue
+
+            if args.text_only:
+                continue
 
             source_relative = source_path_for(delta_relative)
             if source_relative is None:
@@ -1208,12 +1539,20 @@ def command_show(args):
     if os.path.isdir(args.delta):
         for dirpath, _, filenames in os.walk(args.delta):
             for filename in sorted(filenames):
-                if source_path_for(filename):
+                if source_path_for(filename) or text_source_path_for(filename):
                     paths.append(os.path.join(dirpath, filename))
     else:
         paths.append(args.delta)
 
     for path in paths:
+        if text_source_path_for(path):
+            patch = TextPatch(path)
+            print("%s  [TextPatch Version=%d Target='%s']"
+                  % (path, TEXT_PATCH_VERSION, patch.fields.get("target", "")))
+            print("    --- %d hunk(s), +%d -%d line(s)"
+                  % (len(patch.hunks), patch.added, patch.removed))
+            continue
+
         root = parse_xml(path).getroot()
         print("%s  [%s Version=%s Target='%s' Name='%s' Priority=%s]"
               % (path, root.tag, root.get("Version", "1"), root.get("Target", ""),
@@ -1282,6 +1621,10 @@ def main(argv):
                         "re-running --in-place idempotent and lets "
                         "'diff <dir> <dir>' work against a single folder."
                         % BACKUP_SUFFIX)
+    p.add_argument("--text-only", action="store_true",
+                   help="apply only the script text patches, leaving map and "
+                        "entity deltas alone (deploy.sh uses this when the deltas "
+                        "are loaded at runtime)")
     p.set_defaults(func=command_apply)
 
     p = sub.add_parser("show", help="summarise a delta file or a whole delta tree")

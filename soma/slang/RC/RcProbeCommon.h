@@ -6,16 +6,31 @@
 // surface cosine: a point sensor integrates the sphere). Indirect: 64 fixed
 // Fibonacci rays shaded like a cascade ray hit (rcShadeHit), times 4pi/64.
 // Fixed directions and pick keep a still sensor still.
+//
+// RC_PROBE_DIRECT (RcProbeDirect.cs) is the same sensor without the indirect
+// term, for frames with no cascade cache (GI quality 0): it needs only the
+// shadow pass's inputs, so gameplay keeps a reading at every quality.
+#ifdef RC_PROBE_DIRECT
+#include "../BindlessAccess.h"
+#include "../HostDefinitions.h"
+#include "../Constants.h"
+import SceneTypes;
+import bindless;
+import PerFrame.resource;
+import ILight;
+import RC.RcCommon;
+#include "RcTriangles.h"
+#else
 #include "RcSplit.h"
+#endif
 
 [vk::binding(0, 2)] StructuredBuffer<LightProbeRequest> gProbeRequests;
 [vk::binding(1, 2)] RWStructuredBuffer<LightProbeResult> gProbeResults;
 
 struct RcProbePush
 {
+    uint probeBase;
     uint probeCount;
-    uint excludeCount;
-    uint excludeIds[kMaxLightProbeExcludes];
 };
 [vk::push_constant] RcProbePush gPushConstants HPL_PUSH_CONSTANT_REGISTER;
 
@@ -30,8 +45,9 @@ float3 rcProbeDirection(uint i)
 }
 
 // Light `index` in RC order (points, spots, areas, directionals) as seen from
-// `pos`, shadow-tested with one centre ray. Zero when excluded or culled.
-float3 rcProbeLight(uint index, float3 pos)
+// `pos`, shadow-tested with one centre ray. Zero when it is the sensor's
+// excluded light (packLightId) or culled.
+float3 rcProbeLight(uint index, float3 pos, uint excludeId)
 {
     uint np = gPerFrame.pointLightCount, ns = gPerFrame.spotLightCount;
     uint total = np + ns + gPerFrame.areaLightCount;
@@ -67,7 +83,7 @@ float3 rcProbeLight(uint index, float3 pos)
         ok = l.radius > 0 && l.sample(pos, 0.0f, ls); casts = l.castsShadow(); reach = 0;
         exclude = l.excludeList;
     }
-    if (!ok || rcLightExcluded(type, slot)) return float3(0);
+    if (!ok || excludeId == ((type << 30u) | (slot & 0x3fffffffu))) return float3(0);
     float3 li = select(isfinite(ls.Li), max(ls.Li, 0.0f), float3(0));
     if ((gPerFrame.allLightsCastShadows != 0u || casts) && gRc.geometry.z != 0u)
     {
@@ -84,20 +100,22 @@ float3 rcProbeLight(uint index, float3 pos)
 void rcProbeBody(uint probe, uint lane)
 {
     // Uniform across the group, so no lane skips a barrier.
-    if (probe >= gPushConstants.probeCount || probe >= kMaxLightProbes) return;
-    gRcExcludeCount = min(gPushConstants.excludeCount, kMaxLightProbeExcludes);
-    for (uint k = 0u; k < kMaxLightProbeExcludes; ++k) gRcExcludeIds[k] = gPushConstants.excludeIds[k];
+    if (probe >= gPushConstants.probeCount) return;
+    probe += gPushConstants.probeBase;
     float3 pos = gProbeRequests[probe].posW;
+    uint excludeId = gProbeRequests[probe].excludeId;
 
     // Direct: lanes split the world's lights.
     float3 sum = float3(0);
     uint lights = gPerFrame.pointLightCount + gPerFrame.spotLightCount +
                   gPerFrame.areaLightCount + gPerFrame.directionalLightCount;
     for (uint i = lane; i < lights; i += kLightProbeSampleCount)
-        sum += rcProbeLight(i, pos);
+        sum += rcProbeLight(i, pos, excludeId);
 
+#ifndef RC_PROBE_DIRECT
     // Indirect: one fixed direction per lane, shaded like a cascade hit. Needs
     // this frame's RC light grid (indirect enabled).
+    gRcExcludeId = excludeId;
     if (gRc.indirectEnabled != 0u && gRc.geometry.z != 0u)
     {
         float3 dir = rcProbeDirection(lane);
@@ -111,6 +129,7 @@ void rcProbeBody(uint probe, uint lane)
                 sum += radiance * (12.566370614359172f / float(kLightProbeSampleCount));
         }
     }
+#endif
     rcProbeSamples[lane] = select(isfinite(sum), max(sum, 0.0f), float3(0));
     GroupMemoryBarrierWithGroupSync();
     for (uint stride = kLightProbeSampleCount / 2u; stride > 0u; stride >>= 1u)

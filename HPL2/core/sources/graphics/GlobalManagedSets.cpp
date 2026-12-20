@@ -428,13 +428,15 @@ GlobalManagedSets::submitMaterial(cGraphics::FrameContext *cntx, cMaterial *mat,
   // entity destroyed mid-frame would otherwise free the image view while the
   // GPU's bindless set still references it (VUID-vkDestroyImageView-imageView-01026).
   // The pin parks the Image in graphicsDefer until the GPU passes this frame.
-  auto slotFor = [&](eMaterialTexture type) -> uint32_t {
-    Image *img = mat->GetImage(type);
+  auto slotForImage = [&](Image *img) -> uint32_t {
     if (!img)
       return kInvalidTextureIndex;
     if (m_pinnedImages.insert(img).second)
       pGraphics->graphicsDefer.push(PinResource(img));
     return img->GetBindlessSlot();
+  };
+  auto slotFor = [&](eMaterialTexture type) -> uint32_t {
+    return slotForImage(mat->GetImage(type));
   };
 
   // tex[] order must match the DiffuseMaterial struct in SceneTypes.slang.
@@ -512,6 +514,9 @@ GlobalManagedSets::submitMaterial(cGraphics::FrameContext *cntx, cMaterial *mat,
            : 0) |
       (mat->GetImage(eMaterialTexture_CubeMapAlpha)
            ? kMaterialFlagEnableCubeMapAlpha
+           : 0) |
+      (isSingleChannel(mat->GetImage(eMaterialTexture_CubeMapAlpha))
+           ? kMaterialFlagIsCubeMapAlphaSingleChannel
            : 0);
 
   // Each alternative builds its typed GPU struct and packs it into a fixed-size
@@ -625,8 +630,60 @@ GlobalManagedSets::submitMaterial(cGraphics::FrameContext *cntx, cMaterial *mat,
               gpu.projNormalMapBlendImpact =
                   std::clamp(data.m_projNormalMapBlendImpact, 0.0f, 1.0f);
             }
+            if (data.m_terrain) {
+              // SOMA terrain composite: base = this material's DiffuseMaterial
+              // view (base layer textures), then the painted layer blend.
+              const MaterialTerrainData &terrain = *data.m_terrain;
+              auto packLayer = [&](const cVector3f &amount, const Image *nmap) {
+                auto unorm8 = [](float v) {
+                  return (uint32_t)std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f);
+                };
+                return unorm8(amount.x) | (unorm8(amount.y) << 8) |
+                       (unorm8(amount.z) << 16) | (isBC5(nmap) ? (1u << 24) : 0u);
+              };
+              TerrainMaterial t = {};
+              t.base = gpu;
+              t.base.type = MATERIAL_TYPE_TERRAIN;
+              t.baseTile = terrain.m_baseTile;
+              t.basePacked = packLayer(terrain.m_baseDetailAmount,
+                                       mat->GetImage(eMaterialTexture_NMap));
+              for (int i = 0; i < 2; ++i)
+                t.blendTex[i] = slotForImage(terrain.m_blend[i].Get());
+              t.blendUvScaleX = terrain.m_blendUvScale[0];
+              t.blendUvScaleZ = terrain.m_blendUvScale[1];
+              t.blendUvOffsetX = terrain.m_blendUvOffset[0];
+              t.blendUvOffsetZ = terrain.m_blendUvOffset[1];
+              t.layerSlotCount = (uint32_t)std::min<size_t>(terrain.m_layers.size(),
+                                                            kTerrainMaxLayers);
+              for (int i = 0; i < 3; ++i) {
+                t.detailTex[i] = slotForImage(terrain.m_detail[i].Get());
+                t.detailScale[i] = terrain.m_detailScale[i];
+              }
+              t.detailFadeStart = terrain.m_detailFadeStart;
+              t.detailFadeLength = terrain.m_detailFadeEnd - terrain.m_detailFadeStart;
+              for (uint32_t i = 0; i < t.layerSlotCount; ++i) {
+                const MaterialTerrainLayer &layer = terrain.m_layers[i];
+                TerrainLayer &g = t.layers[i];
+                g.diffuseTex = slotForImage(layer.m_diffuse.Get());
+                g.normalTex = slotForImage(layer.m_nmap.Get());
+                g.specularTex = slotForImage(layer.m_specular.Get());
+                g.tile = layer.m_tile;
+                g.oneMinusFadeStart = 1.0f - std::clamp(layer.m_fadeStart, 0.0f, 0.999f);
+                g.packed = packLayer(layer.m_detailAmount, layer.m_nmap.Get());
+              }
+              for (uint32_t i = t.layerSlotCount; i < kTerrainMaxLayers; ++i) {
+                t.layers[i].diffuseTex = t.layers[i].normalTex =
+                    t.layers[i].specularTex = kInvalidTextureIndex;
+              }
+              static_assert(sizeof(MaterialDataBlob) >= sizeof(TerrainMaterial),
+                            "MaterialDataBlob must hold TerrainMaterial");
+              std::memcpy(blob.data, &t, sizeof(t));
+            } else {
+              std::memcpy(blob.data, &gpu, sizeof(gpu));
+            }
+          } else {
+            std::memcpy(blob.data, &gpu, sizeof(gpu));
           }
-          std::memcpy(blob.data, &gpu, sizeof(gpu));
         }
 
         // Keyed by a cookie over the blob plus material generation, so edits
@@ -940,30 +997,6 @@ void GlobalManagedSets::destroy(RIDevice *device) {
     *buf = {};
   }
   m_bindlessSet.destroy(device);
-}
-
-// === Engine-lifetime set, owned by cGraphics (the globalset member) ===
-// One global set 0 for the whole engine. Held by pointer (not value) on
-// cGraphics to keep GlobalManagedSets.h's include of Graphics.h cycle-free.
-void InitGlobalManagedSets(RIDevice *device, cResources *resources) {
-  cGraphics *pGraphics = Interface<cGraphics>::Get();
-  // Runs in cGraphics::Init before any managed texture exists, so textures
-  // write their descriptors directly at load.
-  pGraphics->globalset = new GlobalManagedSets();
-  if (!pGraphics->globalset->initialize(device, resources)) {
-    delete pGraphics->globalset;
-    pGraphics->globalset = nullptr;
-    FatalError("Failed to initialize global managed scene buffers\n");
-  }
-}
-
-void ShutdownGlobalManagedSets(RIDevice *device) {
-  cGraphics *pGraphics = Interface<cGraphics>::Get();
-  if (pGraphics->globalset) {
-    pGraphics->globalset->destroy(device);
-    delete pGraphics->globalset;
-    pGraphics->globalset = nullptr;
-  }
 }
 
 } // namespace hpl

@@ -7,8 +7,8 @@
 
 #include "Constants.h" // kLightProbeBaseGammaBias, kLightProbeGammaBias
 
-// Shared brightness state for CPU Legacy sensing and asynchronous physical
-// probes. Keep the environment separate so the lantern bonus never feeds back.
+// The player's brightness from the asynchronous physical probes. Keep the
+// environment separate so the lantern bonus never feeds back.
 //
 // The physical probe level goes through the display-gamma lift the ray-traced
 // tonemap used to apply on screen (kLightProbeBaseGammaBias), so the darkness thresholds
@@ -36,15 +36,6 @@ public:
                                   hpl::kLightProbeGammaBias)));
     }
 
-    // Publish the legacy CPU environmental level without applying the GPU
-    // probe's overdrive gain or its normalized-level clamp. CPU sums can be
-    // greater than one and are not physical irradiance measurements.
-    void UpdateLegacy(float level) {
-        if (!std::isfinite(level) || level < 0.0f) return;
-        mfEnvironment = level;
-        mfLuminance = 0.0f;
-    }
-
     void SetLantern(bool active) { mbLantern = active; }
     float GetLevel() const { return mfEnvironment + (mbLantern ? 1.0f : 0.0f); }
     float GetLuminance() const { return mfLuminance; }
@@ -57,5 +48,18 @@ private:
     float mfEnvironment = 1.0f;
     bool mbLantern = false;
 };
+
+// Physical probe irradiance as the base game's light level, for the callers
+// whose thresholds were authored against it (photocells, enemy glow, scripts):
+// display-space and max-channel, capped at one. The same re-encode the
+// translucent shader applies to its probe (Translucent.frag.slang).
+inline float LuxLightLevelFromIrradiance(float r, float g, float b) {
+    float peak = 0.0f;
+    for (float c : {r, g, b})
+        if (std::isfinite(c) && c > peak) peak = c;
+    if (peak >= 1.0f) return 1.0f;
+    return peak <= 0.0031308f ? peak * 12.92f
+                              : 1.055f * std::pow(peak, 1.0f / 2.4f) - 0.055f;
+}
 
 #endif

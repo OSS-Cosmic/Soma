@@ -10,6 +10,13 @@
       "removed": 0
     },
     {
+      "patch": "entities/oceanbottom/special/03_03_elevator_cage/03_03_elevator_cage_spot.ent_delta",
+      "target": "entities/oceanbottom/special/03_03_elevator_cage/03_03_elevator_cage_spot.ent",
+      "added": 3,
+      "modified": 8,
+      "removed": 4
+    },
+    {
       "patch": "entities/station/gameplay/lever/lever.ent_delta",
       "target": "entities/station/gameplay/lever/lever.ent",
       "added": 11,
@@ -167,15 +174,42 @@
       "patch": "maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.map_delta",
       "target": "maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hpm",
       "added": 222,
-      "modified": 347,
-      "removed": 218
+      "modified": 350,
+      "removed": 221
+    },
+    {
+      "patch": "maps/chapter03/03_03_omicron_descent/03_03_omicron_descent.map_delta",
+      "target": "maps/chapter03/03_03_omicron_descent/03_03_omicron_descent.hpm",
+      "added": 0,
+      "modified": 0,
+      "removed": 4
     },
     {
       "patch": "maps/chapter05/05_01_phi_inside/05_01_phi_inside.map_delta",
       "target": "maps/chapter05/05_01_phi_inside/05_01_phi_inside.hpm",
       "added": 2,
-      "modified": 17,
-      "removed": 58
+      "modified": 28,
+      "removed": 59
+    }
+  ],
+  "text_patches": [
+    {
+      "patch": "maps/chapter00/00_03_laboratory/00_03_laboratory.hps_patch",
+      "target": "maps/chapter00/00_03_laboratory/00_03_laboratory.hps",
+      "added_lines": 23,
+      "removed_lines": 0
+    },
+    {
+      "patch": "maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hps_patch",
+      "target": "maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hps",
+      "added_lines": 16,
+      "removed_lines": 0
+    },
+    {
+      "patch": "script/modules/MenuHandler.hps_patch",
+      "target": "script/modules/MenuHandler.hps",
+      "added_lines": 135,
+      "removed_lines": 9
     }
   ],
   "new_files": [

@@ -26,11 +26,9 @@
 #include "LuxMap.h"
 #include "LuxMapHandler.h"
 #include "LuxInputHandler.h"
-#include "LuxHintHandler.h"
 #include "LuxConfigHandler.h"
 #include "LuxPostEffects.h"
 #include "LuxMessageHandler.h"
-#include "LuxPlayerHelpers.h"
 #include "LuxPlayer.h"
 #include "LuxHelpFuncs.h"
 #include "graphics/PostEffect_ToneMap.h"
@@ -237,7 +235,7 @@ cLuxMainMenu_Options::cLuxMainMenu_Options(cGuiSet *apGuiSet, cGuiSkin *apGuiSki
 	mfVolumeStep = 0.1f;
 	mfVolumeMax = 1.0f;
 
-	mbShowCommentary = gpBase->mpMenuCfg->GetBool("Options","ShowCommentary", false);
+	mbShowCommentary = Interface<cLuxBase>::Get()->mpMenuCfg->GetBool("Options","ShowCommentary", false);
 
 	mbSettingInitialValues = false;
 	mbRebuildingTemporalUpscaler = false;
@@ -292,7 +290,7 @@ void cLuxMainMenu_Options::ExitPressed()
 {
 	if(mpGuiSet->PopUpIsActive()) return;
 
-    gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
+    Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
 }
 
 //-----------------------------------------------------------------------
@@ -440,35 +438,6 @@ void cLuxMainMenu_Options::AddGameOptions(cWidgetTab* apTab)
 	vPos.y += mpChBShowSubtitles->GetSize().y + 15;
 
 	///////////////////////////////////////////////
-	// Hints Checkbox
-	mpChBShowHints = mpGuiSet->CreateWidgetCheckBox(vPos, 0, kTranslate("OptionsMenu","ShowHints"), apTab);
-	SetUpInput(NULL, mpChBShowHints, false, kTranslate("OptionsMenu", "ShowHintsTip"));
-
-	vPos.y += mpChBShowHints->GetSize().y + 15;
-
-	///////////////////////////////////////////////
-	// Death Hints subtitles Checkbox
-	mpChBShowDeathHints = mpGuiSet->CreateWidgetCheckBox(vPos, 0, kTranslate("OptionsMenu","ShowDeathHints"), apTab);
-	SetUpInput(NULL, mpChBShowDeathHints, false, kTranslate("OptionsMenu", "ShowDeathHintsTip"));
-
-	vPos.y += mpChBShowDeathHints->GetSize().y + 15;
-
-	///////////////////////////////////////////////
-	// Crosshair Checkbox
-	mpChBShowCrosshair = mpGuiSet->CreateWidgetCheckBox(vPos, 0, kTranslate("OptionsMenu", "ShowCrosshair"), apTab);
-	SetUpInput(NULL, mpChBShowCrosshair, false, kTranslate("OptionsMenu", "ShowCrosshairTip"));
-	vPos.y += mpChBShowCrosshair->GetSize().y + 15;
-
-	///////////////////////////////////////////////
-	// Focus Icon style Combobox
-	pLabel = mpGuiSet->CreateWidgetLabel(vPos, -1, kTranslate("OptionsMenu","FocusIconStyle"), apTab);
-	mpCBFocusIconStyle = mpGuiSet->CreateWidgetComboBox(vPos + cVector3f(pLabel->GetSize().x + 5,-2,0), cVector2f(150, 25), _W(""), apTab);
-	SetUpInput(pLabel, mpCBFocusIconStyle, false, kTranslate("OptionsMenu", "FocusIconStyleTip"));
-	mpCBFocusIconStyle->AddItem(kTranslate("OptionsMenu", "FocusIconStyleDefault"));
-	mpCBFocusIconStyle->AddItem(kTranslate("OptionsMenu", "FocusIconStyleSimple"));
-	vPos.y += pLabel->GetSize().y + 15;
-
-	///////////////////////////////////////////////
 	// Field of view (per profile, in game only; menu cameras keep theirs)
 	pLabel = mpGuiSet->CreateWidgetLabel(vPos, -1, kTranslateOr("OptionsMenu", "FieldOfView", _W("Field of view")), apTab);
 	mpSFOV = mpGuiSet->CreateWidgetSlider(eWidgetSliderOrientation_Horizontal, cVector3f(pLabel->GetSize().x + 5, -1, 0), cVector2f(150, 20), 0, pLabel);
@@ -506,12 +475,8 @@ void cLuxMainMenu_Options::AddGameOptions(cWidgetTab* apTab)
 
 	// Down
 	mpCBLanguage->SetFocusNavigation(eUIArrow_Down, mpChBShowSubtitles);
-	mpChBShowSubtitles->SetFocusNavigation(eUIArrow_Down, mpChBShowHints);
-	mpChBShowEffectSubtitles->SetFocusNavigation(eUIArrow_Down, mpChBShowHints);
-	mpChBShowHints->SetFocusNavigation(eUIArrow_Down, mpChBShowDeathHints);
-	mpChBShowDeathHints->SetFocusNavigation(eUIArrow_Down, mpChBShowCrosshair);
-	mpChBShowCrosshair->SetFocusNavigation(eUIArrow_Down, mpCBFocusIconStyle);
-	mpCBFocusIconStyle->SetFocusNavigation(eUIArrow_Down, mpSFOV);
+	mpChBShowSubtitles->SetFocusNavigation(eUIArrow_Down, mpSFOV);
+	mpChBShowEffectSubtitles->SetFocusNavigation(eUIArrow_Down, mpSFOV);
 	mpSFOV->SetFocusNavigation(eUIArrow_Down, mpSFlash);
 	if(mbShowCommentary)
 	{
@@ -534,11 +499,7 @@ void cLuxMainMenu_Options::AddGameOptions(cWidgetTab* apTab)
 	// Up
 	mpChBShowSubtitles->SetFocusNavigation(eUIArrow_Up, mpCBLanguage);
 	mpChBShowEffectSubtitles->SetFocusNavigation(eUIArrow_Up, mpCBLanguage);
-	mpChBShowHints->SetFocusNavigation(eUIArrow_Up, mpChBShowSubtitles);
-	mpChBShowDeathHints->SetFocusNavigation(eUIArrow_Up, mpChBShowHints);
-	mpChBShowCrosshair->SetFocusNavigation(eUIArrow_Up, mpChBShowDeathHints);
-	mpCBFocusIconStyle->SetFocusNavigation(eUIArrow_Up, mpChBShowCrosshair);
-	mpSFOV->SetFocusNavigation(eUIArrow_Up, mpCBFocusIconStyle);
+	mpSFOV->SetFocusNavigation(eUIArrow_Up, mpChBShowSubtitles);
 	mpSFlash->SetFocusNavigation(eUIArrow_Up, mpSFOV);
 	if(mbShowCommentary)
 		mpChBShowCommentary->SetFocusNavigation(eUIArrow_Up, mpSFlash);
@@ -688,7 +649,7 @@ void cLuxMainMenu_Options::AddBasicGfxOptions(cWidgetDummy* apDummy)
 	mpCBTextureSizeLevel = mpGuiSet->CreateWidgetComboBox(pLabel->GetLocalPosition() + cVector3f(0,pLabel->GetSize().y +5,0), cVector2f(100,25), _W(""), pMainFrame);
 	SetUpInput(pLabel, mpCBTextureSizeLevel, true, kTranslate("OptionsMenu","TexQualityTip"));
 
-	cMaterialManager* pMatMgr = gpBase->mpEngine->GetResources()->GetMaterialManager();
+	cMaterialManager* pMatMgr = Interface<cEngine>::Get()->GetResources()->GetMaterialManager();
 	tWStringVec vTexQualityStrings;
 	vTexQualityStrings.push_back(kTranslate("OptionsMenu","Low"));
 	vTexQualityStrings.push_back(kTranslate("OptionsMenu","Medium"));
@@ -1263,7 +1224,7 @@ void cLuxMainMenu_Options::AddSoundOptions(cWidgetTab* apTab)
 	mpChBHRTF = mpGuiSet->CreateWidgetCheckBox(vPos, 0, _W("OpenAL Soft HRTF"), apTab);
 
 	// Tip translations (This is not ideal, but it prevents needing to ship the external language files.)
-	tString sCurrentLang = gpBase->GetCurrentLanguage();
+	tString sCurrentLang = Interface<cLuxBase>::Get()->GetCurrentLanguage();
 	tWString sHRTFTip;
 
 	if (sCurrentLang == "brazilian_portuguese.lang")
@@ -1332,16 +1293,10 @@ void cLuxMainMenu_Options::SetInputValues(cResourceVarsObject& aObj)
 		// Show hints
 		mpChBShowSubtitles->SetChecked(aObj.GetVarBool("ShowSubtitles"),false);
 		mpChBShowEffectSubtitles->SetChecked(aObj.GetVarBool("ShowEffectSubtitles"), false);
-		mpChBShowHints->SetChecked(aObj.GetVarBool("ShowHints"), false);
-		mpChBShowDeathHints->SetChecked(aObj.GetVarBool("ShowDeathHints"), false);
 
-		mpChBShowCrosshair->SetChecked(aObj.GetVarBool("ShowCrosshair"), false);
 
-		mpCBFocusIconStyle->SetSelectedItem(aObj.GetVarInt("FocusIconStyle"), false, false);
-		if(mpCBFocusIconStyle->GetSelectedItem()==-1)
-			mpCBFocusIconStyle->SetSelectedItem(0, false, true);
 
-		float fFOV = aObj.GetVarFloat("FOV", gpBase->mpPlayer->GetDefaultFOVDegrees());
+		float fFOV = aObj.GetVarFloat("FOV", Interface<cLuxBase>::Get()->mpPlayer->GetDefaultFOVDegrees());
 		SetSliderValue(mpSFOV, fFOV, false, mfFOVMin, mfFOVMax);
 		SetFOVLabelString(fFOV);
 
@@ -1356,7 +1311,7 @@ void cLuxMainMenu_Options::SetInputValues(cResourceVarsObject& aObj)
 
 		// Language
 		{
-			tString sLang = aObj.GetVarString("Language", gpBase->msDefaultGameLanguage);
+			tString sLang = aObj.GetVarString("Language", Interface<cLuxBase>::Get()->msDefaultGameLanguage);
 			int lLangIndex=0;
 			for(int i=0;i<(int)mvLangFiles.size();++i)
 			{
@@ -1634,8 +1589,8 @@ void cLuxMainMenu_Options::SetInputValues(cResourceVarsObject& aObj)
 		/////////////////
 		// PostEffects
 		{
-			cLuxMapHandler* pMapHdlr = gpBase->mpMapHandler;
-			cLuxPostEffectHandler *pPostEffects = gpBase->mpPostEffectHandler;
+			cLuxMapHandler* pMapHdlr = Interface<cLuxBase>::Get()->mpMapHandler;
+			cLuxPostEffectHandler *pPostEffects = Interface<cLuxBase>::Get()->mpPostEffectHandler;
 			// Bloom
 			mpChBBloom->SetChecked(aObj.GetVarBool("BloomActive"), false);
 			// ImageTrail
@@ -1798,9 +1753,9 @@ void cLuxMainMenu_Options::RefreshTemporalUpscalerStatusLabel()
 	aSelected.provider = mSuperSamplingRequestedProvider;
 	aSelected.quality = mSuperSamplingRequestedQuality;
 
-	bool bAppliedMode = gpBase != NULL && gpBase->mpConfigHandler != NULL &&
-		mSuperSamplingRequestedProvider == gpBase->mpConfigHandler->mSuperSampling.provider &&
-		mSuperSamplingRequestedQuality == gpBase->mpConfigHandler->mSuperSampling.quality;
+	bool bAppliedMode = Interface<cLuxBase>::Get() != NULL && Interface<cLuxBase>::Get()->mpConfigHandler != NULL &&
+		mSuperSamplingRequestedProvider == Interface<cLuxBase>::Get()->mpConfigHandler->mSuperSampling.provider &&
+		mSuperSamplingRequestedQuality == Interface<cLuxBase>::Get()->mpConfigHandler->mSuperSampling.quality;
 	TemporalUpscalerStatus aStatus = {};
 	TemporalUpscalerStatus aCapabilityStatus = {};
 	bool bStatusUsable = false;
@@ -1808,7 +1763,7 @@ void cLuxMainMenu_Options::RefreshTemporalUpscalerStatusLabel()
 
 	if(bAppliedMode)
 	{
-		cViewport* pViewport = gpBase->mpMainMenu ? gpBase->mpMainMenu->GetBackgroundViewport() : NULL;
+		cViewport* pViewport = Interface<cLuxBase>::Get()->mpMainMenu ? Interface<cLuxBase>::Get()->mpMainMenu->GetBackgroundViewport() : NULL;
 		if(pViewport)
 		{
 			aStatus = pViewport->GetTemporalUpscalerStatus();
@@ -1954,7 +1909,7 @@ void cLuxMainMenu_Options::RefreshRendererBackendControl()
 
 	// The engine already started Standard on a GPU without ray tracing, so lock
 	// the choice there and say why instead of offering a backend that can't run.
-	bool bRayTracedSupported = gpBase->mpEngine->GetGraphics()->IsRayTracedSupported();
+	bool bRayTracedSupported = Interface<cEngine>::Get()->GetGraphics()->IsRayTracedSupported();
 	if(bRayTracedSupported == false)
 		SelectRendererBackend(mpCBRendererBackend, hpl::eRendererBackend_Standard, false);
 	mpCBRendererBackend->SetEnabled(bRayTracedSupported);
@@ -2044,36 +1999,32 @@ void cLuxMainMenu_Options::ApplyChanges()
 	mInitialValues.AddVarBool("InitialValuesSet", false);
 
 
-	cLuxConfigHandler* pCfgHdr = gpBase->mpConfigHandler;
+	cLuxConfigHandler* pCfgHdr = Interface<cLuxBase>::Get()->mpConfigHandler;
 	///////////////////////////
 	// Game
 	{
 		pCfgHdr->msLangFile = cString::To8Char(mvLangFiles[mpCBLanguage->GetSelectedItem()]);
-		gpBase->mpMessageHandler->SetShowSubtitles(mpChBShowSubtitles->IsChecked());
-		gpBase->mpMessageHandler->SetShowEffectSubtitles(mpChBShowEffectSubtitles->IsChecked());
-		gpBase->mpHintHandler->SetActive(mpChBShowHints->IsChecked());
-		gpBase->mpPlayer->GetHelperDeath()->SetShowHint(mpChBShowDeathHints->IsChecked());
+		Interface<cLuxBase>::Get()->mpMessageHandler->SetShowSubtitles(mpChBShowSubtitles->IsChecked());
+		Interface<cLuxBase>::Get()->mpMessageHandler->SetShowEffectSubtitles(mpChBShowEffectSubtitles->IsChecked());
 
 		if(mbShowCommentary)
 		{
-			gpBase->mpMapHandler->SetShowCommentary(mpChBShowCommentary->IsChecked());
+			Interface<cLuxBase>::Get()->mpMapHandler->SetShowCommentary(mpChBShowCommentary->IsChecked());
 		}
 
-		gpBase->mpPlayer->SetShowCrosshair(mpChBShowCrosshair->IsChecked());
 
-		gpBase->mpPlayer->SetFocusIconStyle((eLuxFocusIconStyle)mpCBFocusIconStyle->GetSelectedItem());
 
-		gpBase->mpPlayer->SetFOVDegrees(GetFOV());
-		gpBase->mpEffectHandler->SetFlashIntensity(GetFlash());
+		Interface<cLuxBase>::Get()->mpPlayer->SetFOVDegrees(GetFOV());
+		Interface<cLuxBase>::Get()->mpEffectHandler->SetFlashIntensity(GetFlash());
 	}
 
 
 	///////////////////////////
 	// Graphics
 	{
-		cGraphics* pGfx = gpBase->mpEngine->GetGraphics();
-		cRenderSettings* pRenderSettings = gpBase->mpMapHandler->GetViewport()->GetRenderSettings();
-		cMaterialManager* pMatMgr = gpBase->mpEngine->GetResources()->GetMaterialManager();
+		cGraphics* pGfx = Interface<cEngine>::Get()->GetGraphics();
+		cRenderSettings* pRenderSettings = Interface<cLuxBase>::Get()->mpMapHandler->GetViewport()->GetRenderSettings();
+		cMaterialManager* pMatMgr = Interface<cEngine>::Get()->GetResources()->GetMaterialManager();
 
         const cVideoMode vidMode = mvScreenSizes[mpCBResolution->GetSelectedItem()];
 		pCfgHdr->mvScreenSize = vidMode.mvScreenSize;
@@ -2081,7 +2032,7 @@ void cLuxMainMenu_Options::ApplyChanges()
 		pCfgHdr->mbFullscreen = mpChBFullScreen->IsChecked();
 		pCfgHdr->mbVSync = mpChBVSync->IsChecked();
 //		pCfgHdr->mbAdaptiveVSync = mpChBAdaptiveVSync->IsChecked();
-		gpBase->mpConfigHandler->SetGamma(GetGamma());
+		Interface<cLuxBase>::Get()->mpConfigHandler->SetGamma(GetGamma());
 
 		// Apply resolution / fullscreen / vsync live: resize the OS window, then
 		// recreate the swapchain at the actual new size. Viewports (via
@@ -2143,12 +2094,12 @@ void cLuxMainMenu_Options::ApplyChanges()
 		pCfgHdr->SetRenderScale(mfRenderScaleRequested);
 
 		//Update the viewport stuff
-		gpBase->mpMapHandler->UpdateViewportRenderProperties();
+		Interface<cLuxBase>::Get()->mpMapHandler->UpdateViewportRenderProperties();
 
 		// The main-menu background scene has its own viewport, so it needs the
 		// new upscaler setting too; both write through to their render settings.
-		if(gpBase->mpMainMenu)
-			gpBase->mpMainMenu->RefreshSuperSamplingSettings();
+		if(Interface<cLuxBase>::Get()->mpMainMenu)
+			Interface<cLuxBase>::Get()->mpMainMenu->RefreshSuperSamplingSettings();
 
 		/////////////////////////
 		// Smoothing
@@ -2160,13 +2111,13 @@ void cLuxMainMenu_Options::ApplyChanges()
 		/////////////////////
 		// PostEffects
 		{
-			cLuxMapHandler* pMapHdlr = gpBase->mpMapHandler;
-			cLuxPostEffectHandler *pPostEffects = gpBase->mpPostEffectHandler;
+			cLuxMapHandler* pMapHdlr = Interface<cLuxBase>::Get()->mpMapHandler;
+			cLuxPostEffectHandler *pPostEffects = Interface<cLuxBase>::Get()->mpPostEffectHandler;
 
 			// Bloom: SOMA's bloom is part of the tone map.
 			if(pMapHdlr->GetPostEffect_ToneMap())
 				static_cast<cPostEffect_ToneMap*>(pMapHdlr->GetPostEffect_ToneMap())->SetBloomActive(mpChBBloom->IsChecked());
-			gpBase->mpMainConfig->SetBool("Graphics", "PostEffectBloom", mpChBBloom->IsChecked());
+			Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Graphics", "PostEffectBloom", mpChBBloom->IsChecked());
 			// ImageTrail
 			pMapHdlr->GetPostEffect_ImageTrail()->SetDisabled(mpChBImageTrail->IsChecked()==false);
 			// Sepia
@@ -2181,37 +2132,37 @@ void cLuxMainMenu_Options::ApplyChanges()
 
 	//////////////////////////////
 	// Input
-	gpBase->mpInputHandler->SetInvertMouse(mpChBInvertMouse->IsChecked());
-	gpBase->mpInputHandler->SetSmoothMouse(mpChBSmoothMouse->IsChecked());
+	Interface<cLuxBase>::Get()->mpInputHandler->SetInvertMouse(mpChBInvertMouse->IsChecked());
+	Interface<cLuxBase>::Get()->mpInputHandler->SetSmoothMouse(mpChBSmoothMouse->IsChecked());
 
-	gpBase->mpInputHandler->SetMouseSensitivity(GetSensitivity());
+	Interface<cLuxBase>::Get()->mpInputHandler->SetMouseSensitivity(GetSensitivity());
 
 #ifdef USE_GAMEPAD
-	gpBase->mpInputHandler->SetGamepadLookSensitivity(GetGamepadLookSensitivity());
-	gpBase->mpInputHandler->SetInvertGamepadLook(mpChBGamepadInvertLook->IsChecked());
+	Interface<cLuxBase>::Get()->mpInputHandler->SetGamepadLookSensitivity(GetGamepadLookSensitivity());
+	Interface<cLuxBase>::Get()->mpInputHandler->SetInvertGamepadLook(mpChBGamepadInvertLook->IsChecked());
 #endif
 
 	/////////////////////////////
     // Sound
 	pCfgHdr->mbHRTFActive = mpChBHRTF->IsChecked();
 
-	gpBase->mpGlobalDataHandler->SetEnemyActivateSoundEnabled(mpChBEnemyActivateSound->IsChecked());
-	gpBase->mpGlobalDataHandler->SetInsanityRingSoundEnabled(mpChBInsanityRingSound->IsChecked());
-	gpBase->mpGlobalDataHandler->SetTerrorSoundEnabled(mpChBTerrorSound->IsChecked());
+	Interface<cLuxBase>::Get()->mpGlobalDataHandler->SetEnemyActivateSoundEnabled(mpChBEnemyActivateSound->IsChecked());
+	Interface<cLuxBase>::Get()->mpGlobalDataHandler->SetInsanityRingSoundEnabled(mpChBInsanityRingSound->IsChecked());
+	Interface<cLuxBase>::Get()->mpGlobalDataHandler->SetTerrorSoundEnabled(mpChBTerrorSound->IsChecked());
 
-	/* gpBase->mpEngine->GetSound()->GetLowLevel()->SetVolume(GetVolume());
+	/* Interface<cEngine>::Get()->GetSound()->GetLowLevel()->SetVolume(GetVolume());
 	cWidgetItem* pItem = mpCBSndDevice->GetItem(mpCBSndDevice->GetSelectedItem());
 	if(pItem)
 	{
 		iSoundDeviceIdentifier* pSndDev = (iSoundDeviceIdentifier*)pItem->GetUserData();
-		gpBase->mpConfigHandler->mlSoundDevID = pSndDev->GetID();
+		Interface<cLuxBase>::Get()->mpConfigHandler->mlSoundDevID = pSndDev->GetID();
 	}
 	*/
 
 	//////////////////////////////////////////////////////////////
 	//--- REMOVED - Language is now loaded only at startup
-	//if(gpBase->LoadLanguage(cString::To8Char(mvLangFiles[mpCBLanguage->GetSelectedItem()])))
-	//	gpBase->mpMainMenu->RecreateGui();
+	//if(Interface<cLuxBase>::Get()->LoadLanguage(cString::To8Char(mvLangFiles[mpCBLanguage->GetSelectedItem()])))
+	//	Interface<cLuxBase>::Get()->mpMainMenu->RecreateGui();
 }
 
 
@@ -2270,8 +2221,8 @@ bool cLuxMainMenu_Options::ChangeLanguage(iWidget* apWidget, const cGuiMessageDa
 
 	//DumpCurrentValues(mCurrentValues);
 
-	//gpBase->LoadLanguage(cString::To8Char(mvLangFiles[mpCBLanguage->GetSelectedItem()]));
-	//gpBase->mpMainMenu->RecreateGui();
+	//Interface<cLuxBase>::Get()->LoadLanguage(cString::To8Char(mvLangFiles[mpCBLanguage->GetSelectedItem()]));
+	//Interface<cLuxBase>::Get()->mpMainMenu->RecreateGui();
 
 	return true;
 }
@@ -2285,7 +2236,7 @@ void cLuxMainMenu_Options::PopulateLanguageList()
 	mvLangFiles.clear();
 
 	tWStringList lstLangs;
-	tWString sPath = cString::To16Char(gpBase->msGameLanguageFolder);
+	tWString sPath = cString::To16Char(Interface<cLuxBase>::Get()->msGameLanguageFolder);
 	cPlatform::FindFilesInDir(lstLangs, sPath, _W("*.lang"));
 
 	tWStringListIt it = lstLangs.begin();
@@ -2305,7 +2256,7 @@ void cLuxMainMenu_Options::PopulateLanguageList()
 
 void cLuxMainMenu_Options::PopulateSoundDevices()
 {
-	iLowLevelSound* pLowLevelSound = gpBase->mpEngine->GetSound()->GetLowLevel();
+	iLowLevelSound* pLowLevelSound = Interface<cEngine>::Get()->GetSound()->GetLowLevel();
 	iSoundDeviceIdentifier* pCurSndDev = pLowLevelSound->GetCurrentSoundDevice();
 
 	mpCBSndDevice->ClearItems();
@@ -2420,69 +2371,65 @@ void cLuxMainMenu_Options::DumpInitialValues(cResourceVarsObject &aObj)
 	// Game options
 	{
 		// Show hints
-		aObj.AddVarBool("ShowHints", gpBase->mpHintHandler->IsActive());
-		aObj.AddVarBool("ShowDeathHints", gpBase->mpPlayer->GetHelperDeath()->ShowHint());
-		aObj.AddVarBool("ShowSubtitles", gpBase->mpMessageHandler->ShowSubtitles());
-		aObj.AddVarBool("ShowEffectSubtitles", gpBase->mpMessageHandler->ShowEffectSubtitles());
+		aObj.AddVarBool("ShowSubtitles", Interface<cLuxBase>::Get()->mpMessageHandler->ShowSubtitles());
+		aObj.AddVarBool("ShowEffectSubtitles", Interface<cLuxBase>::Get()->mpMessageHandler->ShowEffectSubtitles());
 
-		aObj.AddVarBool("ShowCrosshair", gpBase->mpPlayer->GetShowCrosshair());
-		aObj.AddVarInt("FocusIconStyle", gpBase->mpPlayer->GetFocusIconStyle());
-		aObj.AddVarFloat("FOV", (float)cMath::RoundToInt(gpBase->mpPlayer->GetFOVDegrees()));
-		aObj.AddVarFloat("FlashIntensity", gpBase->mpEffectHandler->GetFlashIntensity());
-		aObj.AddVarBool("ShowCommentary", gpBase->mpMapHandler->GetShowCommentary());
+		aObj.AddVarFloat("FOV", (float)cMath::RoundToInt(Interface<cLuxBase>::Get()->mpPlayer->GetFOVDegrees()));
+		aObj.AddVarFloat("FlashIntensity", Interface<cLuxBase>::Get()->mpEffectHandler->GetFlashIntensity());
+		aObj.AddVarBool("ShowCommentary", Interface<cLuxBase>::Get()->mpMapHandler->GetShowCommentary());
 
 		// Language
-		aObj.AddVarString("Language", gpBase->mpConfigHandler->msLangFile);
+		aObj.AddVarString("Language", Interface<cLuxBase>::Get()->mpConfigHandler->msLangFile);
 	}
 	////////////////////////////////
 	// Graphics options
 	{
 		/////////////////////////
 		// Resolution
-		const cVector2l& vResolution = gpBase->mpConfigHandler->mvScreenSize;
+		const cVector2l& vResolution = Interface<cLuxBase>::Get()->mpConfigHandler->mvScreenSize;
 		cVector2f vResolutionf = cVector2f((float)vResolution.x, (float)vResolution.y);
 		aObj.AddVarVector2f("Resolution", vResolutionf);
-        aObj.AddVarInt("Display", gpBase->mpConfigHandler->mlDisplay);
+        aObj.AddVarInt("Display", Interface<cLuxBase>::Get()->mpConfigHandler->mlDisplay);
 
 		/////////////////////////
 		// Fullscreen & vsync
-		aObj.AddVarBool("FullScreen", gpBase->mpConfigHandler->mbFullscreen);
-		aObj.AddVarBool("VSync", gpBase->mpConfigHandler->mbVSync);
-		aObj.AddVarBool("AdaptiveVsync", gpBase->mpConfigHandler->mbAdaptiveVSync);
+		aObj.AddVarBool("FullScreen", Interface<cLuxBase>::Get()->mpConfigHandler->mbFullscreen);
+		aObj.AddVarBool("VSync", Interface<cLuxBase>::Get()->mpConfigHandler->mbVSync);
+		aObj.AddVarBool("AdaptiveVsync", Interface<cLuxBase>::Get()->mpConfigHandler->mbAdaptiveVSync);
 
 		/////////////////////////
 		// Texture quality and filtering
-		aObj.AddVarInt("TextureQuality", gpBase->mpConfigHandler->mlTextureQuality);
-		aObj.AddVarInt("TextureFilter", gpBase->mpConfigHandler->mlTextureFilter);
-		aObj.AddVarFloat("TextureAnisotropy", gpBase->mpConfigHandler->mfTextureAnisotropy);
-		aObj.AddVarString("SuperSamplingProvider", cLuxConfigHandler::SuperSamplingProviderToString(gpBase->mpConfigHandler->mSuperSampling.provider));
-		aObj.AddVarString("SuperSamplingQuality", cLuxConfigHandler::SuperSamplingQualityToString(gpBase->mpConfigHandler->mSuperSampling.quality));
-		aObj.AddVarString("RendererBackend", cLuxConfigHandler::RendererBackendToString(gpBase->mpConfigHandler->mRendererBackend));
-		aObj.AddVarFloat("RenderScale", gpBase->mpConfigHandler->GetRenderScale());
+		aObj.AddVarInt("TextureQuality", Interface<cLuxBase>::Get()->mpConfigHandler->mlTextureQuality);
+		aObj.AddVarInt("TextureFilter", Interface<cLuxBase>::Get()->mpConfigHandler->mlTextureFilter);
+		aObj.AddVarFloat("TextureAnisotropy", Interface<cLuxBase>::Get()->mpConfigHandler->mfTextureAnisotropy);
+		aObj.AddVarString("SuperSamplingProvider", cLuxConfigHandler::SuperSamplingProviderToString(Interface<cLuxBase>::Get()->mpConfigHandler->mSuperSampling.provider));
+		aObj.AddVarString("SuperSamplingQuality", cLuxConfigHandler::SuperSamplingQualityToString(Interface<cLuxBase>::Get()->mpConfigHandler->mSuperSampling.quality));
+		aObj.AddVarString("RendererBackend", cLuxConfigHandler::RendererBackendToString(Interface<cLuxBase>::Get()->mpConfigHandler->mRendererBackend));
+		aObj.AddVarFloat("RenderScale", Interface<cLuxBase>::Get()->mpConfigHandler->GetRenderScale());
 
 		/////////////////////////
 		// Smoothing
-		aObj.AddVarBool("EdgeSmooth", gpBase->mpConfigHandler->mbEdgeSmooth);
+		aObj.AddVarBool("EdgeSmooth", Interface<cLuxBase>::Get()->mpConfigHandler->mbEdgeSmooth);
 
 		/////////////////////////
 		// Lighting & Parallax
-		aObj.AddVarInt("IndirectLighting", gpBase->mpConfigHandler->mlIndirectLighting);
-		aObj.AddVarBool("SSAOActive", gpBase->mpConfigHandler->mbSSAOActive);
-		aObj.AddVarInt("SSAOQuality", gpBase->mpConfigHandler->mlSSAOQuality);
-		aObj.AddVarInt("SSAOStrength", gpBase->mpConfigHandler->mlSSAOStrength);
-		aObj.AddVarBool("ParallaxEnabled", gpBase->mpConfigHandler->mbParallaxEnabled);
-		aObj.AddVarInt("ParallaxQuality", gpBase->mpConfigHandler->mlParallaxQuality);
+		aObj.AddVarInt("IndirectLighting", Interface<cLuxBase>::Get()->mpConfigHandler->mlIndirectLighting);
+		aObj.AddVarBool("SSAOActive", Interface<cLuxBase>::Get()->mpConfigHandler->mbSSAOActive);
+		aObj.AddVarInt("SSAOQuality", Interface<cLuxBase>::Get()->mpConfigHandler->mlSSAOQuality);
+		aObj.AddVarInt("SSAOStrength", Interface<cLuxBase>::Get()->mpConfigHandler->mlSSAOStrength);
+		aObj.AddVarBool("ParallaxEnabled", Interface<cLuxBase>::Get()->mpConfigHandler->mbParallaxEnabled);
+		aObj.AddVarInt("ParallaxQuality", Interface<cLuxBase>::Get()->mpConfigHandler->mlParallaxQuality);
 
 		/////////////////////////
 		// Water
-		aObj.AddVarBool("WorldReflection", gpBase->mpConfigHandler->mbWorldReflection);
-		aObj.AddVarBool("Refraction", gpBase->mpConfigHandler->mbRefraction);
+		aObj.AddVarBool("WorldReflection", Interface<cLuxBase>::Get()->mpConfigHandler->mbWorldReflection);
+		aObj.AddVarBool("Refraction", Interface<cLuxBase>::Get()->mpConfigHandler->mbRefraction);
 
 		/////////////////
 		// PostEffects
-		cLuxMapHandler* pMapHdlr = gpBase->mpMapHandler;
-		cLuxPostEffectHandler *pPostEffects = gpBase->mpPostEffectHandler;
-		aObj.AddVarBool("BloomActive", gpBase->mpMainConfig->GetBool("Graphics", "PostEffectBloom", true));
+		cLuxMapHandler* pMapHdlr = Interface<cLuxBase>::Get()->mpMapHandler;
+		cLuxPostEffectHandler *pPostEffects = Interface<cLuxBase>::Get()->mpPostEffectHandler;
+		aObj.AddVarBool("BloomActive", Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Graphics", "PostEffectBloom", true));
 		aObj.AddVarBool("ImageTrailActive", pMapHdlr->GetPostEffect_ImageTrail()->IsDisabled()==false);
 		aObj.AddVarBool("SepiaActive", pMapHdlr->GetPostEffect_Sepia()->IsDisabled()==false);
 		aObj.AddVarBool("RadialBlurActive", pMapHdlr->GetPostEffect_RadialBlur()->IsDisabled()==false);
@@ -2491,28 +2438,28 @@ void cLuxMainMenu_Options::DumpInitialValues(cResourceVarsObject &aObj)
 
 		///////////////////
 		// Gamma
-		aObj.AddVarFloat("Gamma", gpBase->mpConfigHandler->GetGamma());
+		aObj.AddVarFloat("Gamma", Interface<cLuxBase>::Get()->mpConfigHandler->GetGamma());
 	}
 
 	////////////////////////////////
 	// Input
-	aObj.AddVarBool("InvertMouse", gpBase->mpInputHandler->GetInvertMouse());
-	aObj.AddVarBool("SmoothMouse", gpBase->mpInputHandler->GetSmoothMouse());
-	aObj.AddVarFloat("MouseSensitivity", gpBase->mpInputHandler->GetMouseSensitivity());
+	aObj.AddVarBool("InvertMouse", Interface<cLuxBase>::Get()->mpInputHandler->GetInvertMouse());
+	aObj.AddVarBool("SmoothMouse", Interface<cLuxBase>::Get()->mpInputHandler->GetSmoothMouse());
+	aObj.AddVarFloat("MouseSensitivity", Interface<cLuxBase>::Get()->mpInputHandler->GetMouseSensitivity());
 
 #ifdef USE_GAMEPAD
-	aObj.AddVarBool("GamepadInvertLook", gpBase->mpInputHandler->GetInvertGamepadLook());
-	aObj.AddVarFloat("GamepadLookSensitivity", gpBase->mpInputHandler->GetGamepadLookSensitivity());
+	aObj.AddVarBool("GamepadInvertLook", Interface<cLuxBase>::Get()->mpInputHandler->GetInvertGamepadLook());
+	aObj.AddVarFloat("GamepadLookSensitivity", Interface<cLuxBase>::Get()->mpInputHandler->GetGamepadLookSensitivity());
 #endif
 
 	////////////////////////////////
 	// Sound
-	aObj.AddVarFloat("SoundVolume", gpBase->mpEngine->GetSound()->GetLowLevel()->GetVolume());
-	aObj.AddVarInt("SoundDeviceID", gpBase->mpConfigHandler->mlSoundDevID);
-	aObj.AddVarBool("HRTFActive", gpBase->mpConfigHandler->mbHRTFActive);
-	aObj.AddVarBool("EnemyActivateSound", gpBase->mpGlobalDataHandler->GetEnemyActivateSoundEnabled());
-	aObj.AddVarBool("InsanityRingSound", gpBase->mpGlobalDataHandler->GetInsanityRingSoundEnabled());
-	aObj.AddVarBool("TerrorSound", gpBase->mpGlobalDataHandler->GetTerrorSoundEnabled());
+	aObj.AddVarFloat("SoundVolume", Interface<cEngine>::Get()->GetSound()->GetLowLevel()->GetVolume());
+	aObj.AddVarInt("SoundDeviceID", Interface<cLuxBase>::Get()->mpConfigHandler->mlSoundDevID);
+	aObj.AddVarBool("HRTFActive", Interface<cLuxBase>::Get()->mpConfigHandler->mbHRTFActive);
+	aObj.AddVarBool("EnemyActivateSound", Interface<cLuxBase>::Get()->mpGlobalDataHandler->GetEnemyActivateSoundEnabled());
+	aObj.AddVarBool("InsanityRingSound", Interface<cLuxBase>::Get()->mpGlobalDataHandler->GetInsanityRingSoundEnabled());
+	aObj.AddVarBool("TerrorSound", Interface<cLuxBase>::Get()->mpGlobalDataHandler->GetTerrorSoundEnabled());
 }
 
 //-----------------------------------------------------------------------
@@ -2522,13 +2469,9 @@ void cLuxMainMenu_Options::DumpCurrentValues(cResourceVarsObject &aObj)
 	////////////////////////////////
 	// Game options
 	{
-		aObj.AddVarBool("ShowHints",		mpChBShowHints->IsChecked());
-		aObj.AddVarBool("ShowDeathHints",	mpChBShowDeathHints->IsChecked());
 		aObj.AddVarBool("ShowSubtitles",	mpChBShowSubtitles->IsChecked());
 		aObj.AddVarBool("ShowEffectSubtitles", mpChBShowEffectSubtitles->IsChecked());
 
-		aObj.AddVarBool("ShowCrosshair",	mpChBShowCrosshair->IsChecked());
-		aObj.AddVarInt("FocusIconStyle",	mpCBFocusIconStyle->GetSelectedItem());
 		aObj.AddVarFloat("FOV",				GetFOV());
 		aObj.AddVarFloat("FlashIntensity",	GetFlash());
 
@@ -2568,7 +2511,7 @@ void cLuxMainMenu_Options::DumpCurrentValues(cResourceVarsObject &aObj)
 		// Lighting & Parallax
 		aObj.AddVarInt("IndirectLighting", mpCBIndirectLighting->GetSelectedItem());
 		aObj.AddVarBool("SSAOActive", mpCBSSAO->GetSelectedItem() != 0);
-		aObj.AddVarInt("SSAOQuality", mpCBSSAO->GetSelectedItem() > 0 ? mpCBSSAO->GetSelectedItem() : gpBase->mpConfigHandler->mlSSAOQuality);
+		aObj.AddVarInt("SSAOQuality", mpCBSSAO->GetSelectedItem() > 0 ? mpCBSSAO->GetSelectedItem() : Interface<cLuxBase>::Get()->mpConfigHandler->mlSSAOQuality);
 		aObj.AddVarInt("SSAOStrength", mpCBSSAOStrength->GetSelectedItem());
 		aObj.AddVarBool("ParallaxEnabled", mpCBParallaxQuality->GetSelectedItem()==1);
 		//aObj.AddVarInt("ParallaxQuality",  mpCBParallaxQuality->GetSelectedItem()-1);
@@ -2741,7 +2684,7 @@ bool cLuxMainMenu_Options::Option_OnChangeValue(iWidget* apWidget, const cGuiMes
 	{
 		cLuxOption_ExtData* pData = (cLuxOption_ExtData*)apWidget->GetUserData();
 		if(pData->mbNeedsRestart)
-			gpBase->mpConfigHandler->SetGameNeedsRestart();
+			Interface<cLuxBase>::Get()->mpConfigHandler->SetGameNeedsRestart();
 	}
 	return true;
 }
@@ -2840,7 +2783,7 @@ bool cLuxMainMenu_Options::GammaSlider_OnMove(iWidget* apWidget, const cGuiMessa
 	float fGamma = GetGamma();
 	SetGammaLabelString(fGamma);
 
-	gpBase->mpConfigHandler->SetGamma(fGamma);
+	Interface<cLuxBase>::Get()->mpConfigHandler->SetGamma(fGamma);
 
 	return true;
 }
@@ -2871,7 +2814,7 @@ bool cLuxMainMenu_Options::MouseSensitivitySlider_OnMove(iWidget* apWidget, cons
 	float fSensitivity = GetSensitivity();
 	SetSensitivityLabelString(fSensitivity);
 
-	gpBase->mpInputHandler->SetMouseSensitivity(fSensitivity);
+	Interface<cLuxBase>::Get()->mpInputHandler->SetMouseSensitivity(fSensitivity);
 
 	return true;
 }
@@ -2885,7 +2828,7 @@ bool cLuxMainMenu_Options::GamepadLookSensitivitySlider_OnMove(iWidget* apWidget
 	float fSensitivity = GetGamepadLookSensitivity();
 	SetGamepadLookSensitivityLabelString(fSensitivity);
 
-	gpBase->mpInputHandler->SetGamepadLookSensitivity(fSensitivity);
+	Interface<cLuxBase>::Get()->mpInputHandler->SetGamepadLookSensitivity(fSensitivity);
 
 	return true;
 }
@@ -2899,7 +2842,7 @@ bool cLuxMainMenu_Options::SoundSlider_OnMove(iWidget* apWidget, const cGuiMessa
 	float fSndVol = GetVolume();
 	SetVolumeLabelString(fSndVol);
 
-	cSound *pSound = gpBase->mpEngine->GetSound();
+	cSound *pSound = Interface<cEngine>::Get()->GetSound();
 
 	pSound->GetLowLevel()->SetVolume(fSndVol);
 	pSound->GetSoundHandler()->PlayGui("ui_use_sanity.ogg", false, 1);
@@ -2947,7 +2890,7 @@ kGuiCallbackDeclaredFuncEnd(cLuxMainMenu_Options, PressToggleShowGfxOptions);
 bool cLuxMainMenu_Options::PressKeyConfig(iWidget* apWidget, const cGuiMessageData& aData)
 {
 	mbKeyConfigOpen = true;
-	gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_KeyConfig);
+	Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_KeyConfig);
 
 	return true;
 }
@@ -2958,10 +2901,10 @@ kGuiCallbackDeclaredFuncEnd(cLuxMainMenu_Options, PressKeyConfig);
 bool cLuxMainMenu_Options::PressOK(iWidget* apWidget, const cGuiMessageData& aData)
 {
 	ApplyChanges();
-	gpBase->SaveConfig();
+	Interface<cLuxBase>::Get()->SaveConfig();
 	//If some major stuff (that needs restart) have been changed. Then say so!
-	if(gpBase->mpConfigHandler->ShowRestartWarning(mpGuiSet, this, kGuiCallback(MessageBoxCallback))==false)
-		gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
+	if(Interface<cLuxBase>::Get()->mpConfigHandler->ShowRestartWarning(mpGuiSet, this, kGuiCallback(MessageBoxCallback))==false)
+		Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
 
 	return true;
 }
@@ -2975,17 +2918,17 @@ bool cLuxMainMenu_Options::PressCancel(iWidget* apWidget, const cGuiMessageData&
 
 	/////////////////////////////////////////////////////////////
 	// --- REMOVED - Language is now loaded only at startup
-	//if(gpBase->msCurrentLanguage!=mInitialValues.GetVarString("Language"))
+	//if(Interface<cLuxBase>::Get()->msCurrentLanguage!=mInitialValues.GetVarString("Language"))
 	//{
-	//	gpBase->LoadLanguage(mInitialValues.GetVarString("Language"));
-	//	gpBase->mpMainMenu->RecreateGui();
+	//	Interface<cLuxBase>::Get()->LoadLanguage(mInitialValues.GetVarString("Language"));
+	//	Interface<cLuxBase>::Get()->mpMainMenu->RecreateGui();
 	//}
-	gpBase->mpConfigHandler->SetGamma(mInitialValues.GetVarFloat("Gamma"));
-	gpBase->mpInputHandler->SetMouseSensitivity(mInitialValues.GetVarFloat("MouseSensitivity"));
+	Interface<cLuxBase>::Get()->mpConfigHandler->SetGamma(mInitialValues.GetVarFloat("Gamma"));
+	Interface<cLuxBase>::Get()->mpInputHandler->SetMouseSensitivity(mInitialValues.GetVarFloat("MouseSensitivity"));
 #ifdef USE_GAMEPAD
-	gpBase->mpInputHandler->SetGamepadLookSensitivity(mInitialValues.GetVarFloat("GamepadLookSensitivity"));
+	Interface<cLuxBase>::Get()->mpInputHandler->SetGamepadLookSensitivity(mInitialValues.GetVarFloat("GamepadLookSensitivity"));
 #endif
-	gpBase->mpEngine->GetSound()->GetLowLevel()->SetVolume(mInitialValues.GetVarFloat("SoundVolume"));
+	Interface<cEngine>::Get()->GetSound()->GetLowLevel()->SetVolume(mInitialValues.GetVarFloat("SoundVolume"));
 
 	MessageBoxCallback(apWidget, aData);
 
@@ -3039,8 +2982,8 @@ void cLuxMainMenu_Options::OnSetActive(bool abX)
 #ifdef USE_GAMEPAD
 	if(mpShoulderHint[0])
 	{
-		mpShoulderHint[0]->SetVisible(gpBase->mpInputHandler->IsGamepadPresent());
-		mpShoulderHint[1]->SetVisible(gpBase->mpInputHandler->IsGamepadPresent());
+		mpShoulderHint[0]->SetVisible(Interface<cLuxBase>::Get()->mpInputHandler->IsGamepadPresent());
+		mpShoulderHint[1]->SetVisible(Interface<cLuxBase>::Get()->mpInputHandler->IsGamepadPresent());
 	}
 #endif
 }
@@ -3049,7 +2992,7 @@ void cLuxMainMenu_Options::OnSetActive(bool abX)
 
 bool cLuxMainMenu_Options::MessageBoxCallback(iWidget* apWidget, const cGuiMessageData& aData)
 {
-	gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
+	Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
 
 	return true;
 }

@@ -37,8 +37,8 @@ cLuxDemoEnd::cLuxDemoEnd() : iLuxUpdateable("LuxDemoEnd")
 {
 	///////////////////////////////
 	//Get Engine
-	mpGraphics = gpBase->mpEngine->GetGraphics();
-	mpGui = gpBase->mpEngine->GetGui();
+	mpGraphics = Interface<cEngine>::Get()->GetGraphics();
+	mpGui = Interface<cEngine>::Get()->GetGui();
 	mpGuiSet = mpGui->CreateSet("DemoEnd", NULL);
 
 	///////////////////////
@@ -58,7 +58,7 @@ cLuxDemoEnd::cLuxDemoEnd() : iLuxUpdateable("LuxDemoEnd")
 
 	///////////////////////////////
 	//Create Viewport
-	mpViewport = gpBase->mpEngine->GetScene()->CreateViewport();
+	mpViewport = Interface<cEngine>::Get()->GetScene()->CreateViewport();
 	mpViewport->SetActive(false);
 	mpViewport->SetVisible(false);
 	mpGuiSet->SetActive(false);
@@ -75,35 +75,35 @@ cLuxDemoEnd::cLuxDemoEnd() : iLuxUpdateable("LuxDemoEnd")
 
 	///////////////////////////////
 	//Load Data
-	tString sSkinFile = gpBase->mpDemoCfg->GetString("DemoEnd", "Skin", "gui_default.skin");
+	tString sSkinFile = Interface<cLuxBase>::Get()->mpDemoCfg->GetString("DemoEnd", "Skin", "gui_default.skin");
 	mpGuiSet->SetSkin(mpGui->CreateSkin(sSkinFile));
 
-	msBackgroundFile = gpBase->mpDemoCfg->GetString("DemoEnd", "BackgroundImage", "");
+	msBackgroundFile = Interface<cLuxBase>::Get()->mpDemoCfg->GetString("DemoEnd", "BackgroundImage", "");
 
-	mvMessageFontSize = gpBase->mpDemoCfg->GetVector2f("DemoEnd", "MessageFontSize" ,0);
-	mMessageFontColor = gpBase->mpDemoCfg->GetColor("DemoEnd", "MessageFontColor", cColor(1,1));
+	mvMessageFontSize = Interface<cLuxBase>::Get()->mpDemoCfg->GetVector2f("DemoEnd", "MessageFontSize" ,0);
+	mMessageFontColor = Interface<cLuxBase>::Get()->mpDemoCfg->GetColor("DemoEnd", "MessageFontColor", cColor(1,1));
 
-	mvAvailableAtFontSize = gpBase->mpDemoCfg->GetVector2f("DemoEnd", "AvailableAtFontSize" ,0);
-	mAvailableAtFontColor = gpBase->mpDemoCfg->GetColor("DemoEnd", "AvailableAtFontColor", cColor(1,1));
+	mvAvailableAtFontSize = Interface<cLuxBase>::Get()->mpDemoCfg->GetVector2f("DemoEnd", "AvailableAtFontSize" ,0);
+	mAvailableAtFontColor = Interface<cLuxBase>::Get()->mpDemoCfg->GetColor("DemoEnd", "AvailableAtFontColor", cColor(1,1));
 
-	mvButtonFontSize = gpBase->mpDemoCfg->GetVector2f("DemoEnd", "ButtonFontSize", 0);
-	mButtonFontColor = gpBase->mpDemoCfg->GetColor("DemoEnd", "ButtonFontColor", cColor(1,1));
+	mvButtonFontSize = Interface<cLuxBase>::Get()->mpDemoCfg->GetVector2f("DemoEnd", "ButtonFontSize", 0);
+	mButtonFontColor = Interface<cLuxBase>::Get()->mpDemoCfg->GetColor("DemoEnd", "ButtonFontColor", cColor(1,1));
 
-	mfTextWidth = gpBase->mpDemoCfg->GetFloat("DemoEnd", "TextWidth",0);
-	mfTextY = gpBase->mpDemoCfg->GetFloat("DemoEnd", "TextY",0);
+	mfTextWidth = Interface<cLuxBase>::Get()->mpDemoCfg->GetFloat("DemoEnd", "TextWidth",0);
+	mfTextY = Interface<cLuxBase>::Get()->mpDemoCfg->GetFloat("DemoEnd", "TextY",0);
 
-	mfAvailableAtY = gpBase->mpDemoCfg->GetFloat("DemoEnd", "AvailableAtY",0);
+	mfAvailableAtY = Interface<cLuxBase>::Get()->mpDemoCfg->GetFloat("DemoEnd", "AvailableAtY",0);
 
-	mfBuyButtonY = gpBase->mpDemoCfg->GetFloat("DemoEnd", "BuyButtonY",0);
-	mfExitButtonY = gpBase->mpDemoCfg->GetFloat("DemoEnd", "ExitButtonY",0);
+	mfBuyButtonY = Interface<cLuxBase>::Get()->mpDemoCfg->GetFloat("DemoEnd", "BuyButtonY",0);
+	mfExitButtonY = Interface<cLuxBase>::Get()->mpDemoCfg->GetFloat("DemoEnd", "ExitButtonY",0);
 	
-	msDestinationURL = gpBase->mpDemoCfg->GetString("DemoEnd", "DestinationURL", "");
+	msDestinationURL = Interface<cLuxBase>::Get()->mpDemoCfg->GetString("DemoEnd", "DestinationURL", "");
 
 	mpBlackGfx = mpGui->CreateGfxFilledRect(cColor(0,1), eGuiMaterial_Alpha);
 
-	mfFadeSpeed = gpBase->mpDemoCfg->GetFloat("DemoEnd","FadeSpeed",0);
+	mfFadeSpeed = Interface<cLuxBase>::Get()->mpDemoCfg->GetFloat("DemoEnd","FadeSpeed",0);
 
-	mbShowOnAllExit = gpBase->mpDemoCfg->GetBool("DemoEnd","ShowOnAllExit",false);
+	mbShowOnAllExit = Interface<cLuxBase>::Get()->mpDemoCfg->GetBool("DemoEnd","ShowOnAllExit",false);
 	
 	//Create buttons label buttons
 	cVector2f vButtonSize = cVector2f(150, mvButtonFontSize.y);
@@ -142,8 +142,8 @@ cLuxDemoEnd::~cLuxDemoEnd()
 
 void cLuxDemoEnd::LoadFonts()
 {
-	tString sFontMessage = gpBase->mpDemoCfg->GetString("DemoEnd","MessageFont","");
-	tString sFontButton = gpBase->mpDemoCfg->GetString("DemoEnd", "ButtonFont", "");
+	tString sFontMessage = Interface<cLuxBase>::Get()->mpDemoCfg->GetString("DemoEnd","MessageFont","");
+	tString sFontButton = Interface<cLuxBase>::Get()->mpDemoCfg->GetString("DemoEnd", "ButtonFont", "");
 	mpFontMessage = LoadFont(sFontMessage);
 	mpFontButton = LoadFont(sFontButton);
 
@@ -168,7 +168,7 @@ void cLuxDemoEnd::OnEnterContainer(const tString& asOldContainer)
 {
 	////////////////////////////
 	//Set up states and viewport
-	gpBase->mpInputHandler->ChangeState(eLuxInputState_DemoEnd);
+	Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_DemoEnd);
 
 	mpViewport->SetActive(true);
 	mpViewport->SetVisible(true);
@@ -179,11 +179,11 @@ void cLuxDemoEnd::OnEnterContainer(const tString& asOldContainer)
 
 	///////////////////////////////
 	//Fade out music
-	cMusicHandler* pMusHandler = gpBase->mpEngine->GetSound()->GetMusicHandler();
+	cMusicHandler* pMusHandler = Interface<cEngine>::Get()->GetSound()->GetMusicHandler();
 	pMusHandler->Stop(0.3f);
 	
 	// Load background
-	Image* pTex = gpBase->mpEngine->GetResources()->GetTextureManager()->Create2DImage(msBackgroundFile, false, eTextureType_Rect).Release();
+	Image* pTex = Interface<cEngine>::Get()->GetResources()->GetTextureManager()->Create2DImage(msBackgroundFile, false, eTextureType_Rect).Release();
 	if(pTex) mpGfxBackground = mpGui->CreateGfxTexture(pTex, true, eGuiMaterial_Alpha);
 
 	// Set up message text
@@ -222,7 +222,7 @@ void cLuxDemoEnd::Update(float afTimeStep)
 		if(mfFadeAlpha>1)
 		{
 			mfFadeAlpha =1;
-			gpBase->mpEngine->Exit();
+			Interface<cEngine>::Get()->Exit();
 			if(mbGotoWebsiteAtExit)
 				cPlatform::OpenBrowserWindow(cString::To16Char(msDestinationURL));
 		}
@@ -243,7 +243,7 @@ void cLuxDemoEnd::Exit(bool abShowWebsite)
 {
 	mbExiting = true;
 	mbGotoWebsiteAtExit = abShowWebsite;
-	gpBase->mpInputHandler->ChangeState(eLuxInputState_Null);
+	Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_Null);
 	mpGuiSet->SetDrawMouse(false);
 }
 
@@ -298,7 +298,7 @@ void cLuxDemoEnd::OnDraw(float afFrameTime)
 
 void cLuxDemoEnd::AppLostInputFocus()
 {
-	cMusicHandler* pMusHdlr = gpBase->mpEngine->GetSound()->GetMusicHandler();
+	cMusicHandler* pMusHdlr = Interface<cEngine>::Get()->GetSound()->GetMusicHandler();
 	pMusHdlr->Pause();
 }
 
@@ -306,7 +306,7 @@ void cLuxDemoEnd::AppLostInputFocus()
 
 void cLuxDemoEnd::AppGotInputFocus()
 {
-	cMusicHandler* pMusHdlr = gpBase->mpEngine->GetSound()->GetMusicHandler();
+	cMusicHandler* pMusHdlr = Interface<cEngine>::Get()->GetSound()->GetMusicHandler();
 	pMusHdlr->Resume();
 }
 

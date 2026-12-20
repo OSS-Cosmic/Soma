@@ -81,13 +81,10 @@ void RegisterGameFunctions(asIScriptEngine *engine); // cLux_, cScript_, Entity_
 void RegisterImGuiFunctions(asIScriptEngine *engine);
 void RegisterScreenTextFunctions(asIScriptEngine *engine); // cLux_ParseString*, cLux_DrawHint/ScreenText (Hpl3ScriptScreenText.cpp)
 void RegisterPostEffectFunctions(asIScriptEngine *engine); // post effects + tone mapping (Hpl3ScriptPostEffect.cpp)
-void RegisterComponentFunctions(asIScriptEngine *engine);
 void RegisterTimers();
 void RegisterGameplayPhysicsFunctions(asIScriptEngine *engine);
 void RegisterForceFieldFunctions(asIScriptEngine *engine);
-void RegisterEntityFunctions(asIScriptEngine *engine); // entity base-object methods (Hpl3ScriptEntity.cpp)
 void RegisterSoundFunctions(asIScriptEngine *engine); // cSound_ globals + cSoundEntry (Hpl3ScriptSound.cpp)
-void RegisterVoiceFunctions(asIScriptEngine *engine); // voice + dialog handlers (Hpl3ScriptVoice.cpp)
 // cScript_SetGlobalArgString from engine code (dialog response selection).
 void SetGlobalFuncArgString(int i, const std::string &x);
 void SetGlobalFuncArgBool(int i, bool x);

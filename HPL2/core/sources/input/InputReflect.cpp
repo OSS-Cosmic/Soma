@@ -20,6 +20,7 @@ void cAction::Reflect(ReflectContext& context) {
 
 void iGamepad::Reflect(ReflectContext& context) {
   auto binding = context.Class<iGamepad>("iGamepad");
+  binding.Method<&iGamepad::SetRumble>("void SetRumble(float afValue, int alMillisec)");
   binding.Method<&iGamepad::GetGamepadName>("tString GetGamepadName()");
   binding.Method<&iGamepad::GetNumButtons>("int GetNumButtons()");
   binding.Method<&iGamepad::GetNumAxes>("int GetNumAxes()");

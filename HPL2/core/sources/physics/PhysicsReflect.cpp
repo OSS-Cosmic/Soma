@@ -1,6 +1,8 @@
 #include "physics/PhysicsWorld.h"
 #include "impl/ReflectContext.h"
 #include "impl/ScriptMathTypes.h"
+#include "impl/ScriptBind.h"
+#include "impl/ScriptChildIterator.h"
 #include "physics/CharacterBody.h"
 #include "physics/CollideShape.h"
 #include "physics/PhysicsBody.h"
@@ -46,7 +48,26 @@ static void BindPhysicsJointMethods(ReflectContext::ClassBinding<T> binding) {
   binding.template Method<&T::IsBroken>("bool IsBroken()");
   binding.template Method<&T::SetMoveSound>("void SetMoveSound(tString&in asName)");
   binding.template Method<&T::SetMinMoveSpeed>("void SetMinMoveSpeed(float afX)");
+  // Joint ids from .ent files repeat between entities, so a joint's script id is its address.
+  binding.template Adapter<[](T* j) { return script::tID::FromAddress(j); }>("tID GetID()");
+  binding.template Adapter<[](T* j, int t) { j->SetMoveSpeedType((ePhysicsJointSpeed)t); }>("void SetMoveSpeedType(ePhysicsJointSpeed aType)");
+  binding.template Adapter<[](T* j, const tString& s, float afMinSpeed) {
+    j->GetMaxLimit()->msSound = s;
+    j->GetMaxLimit()->mfMinSpeed = afMinSpeed;
+  }>("void SetMaxLimitSound(const tString&in asSound, float afMinSpeed)");
+  binding.template Adapter<[](T* j, const tString& s, float afMinSpeed) {
+    j->GetMinLimit()->msSound = s;
+    j->GetMinLimit()->mfMinSpeed = afMinSpeed;
+  }>("void SetMinLimitSound(const tString&in asSound, float afMinSpeed)");
+  binding.template Adapter<[](T*, bool) {}>("void SetAllowPositionReset(bool abX)"); // HPL2 joints have no position reset
+  binding.template Adapter<[](T* j) {
+    const ePhysicsJointType t = j->GetType();
+    return t == ePhysicsJointType_Screw ? (int)ePhysicsJointType_LastEnum : (int)t; // HPL3 has no screw joint
+  }>("ePhysicsJointType GetType()");
 }
+
+// iCharacterBody methods taking eCharDir; out-of-range directions are ignored.
+static bool CharDirOk(int d) { return d >= 0 && d < eCharDir_LastEnum; }
 
 void cSurfaceData::Reflect(ReflectContext& context) {
   auto binding = context.Class<cSurfaceData>("cSurfaceData");
@@ -207,6 +228,39 @@ void iCharacterBody::Reflect(ReflectContext& context) {
   binding.Method<&iCharacterBody::SetEntitySmoothYPosNum>("void SetEntitySmoothYPosNum(int alX)");
   binding.Method<&iCharacterBody::GetUseEntitySmoothYPos>("bool GetUseEntitySmoothYPos()");
   binding.Method<&iCharacterBody::GetEntitySmoothYPosNum>("int GetEntitySmoothYPosNum()");
+  binding.Adapter<[](iCharacterBody* b, int d, float f) { if (CharDirOk(d)) b->Move((eCharDir)d, f); }>("void Move(eCharDir aDir, float afMul)");
+  binding.Adapter<[](iCharacterBody* b, int d, float f) { if (CharDirOk(d)) b->SetMaxPositiveMoveSpeed((eCharDir)d, f); }>("void SetMaxPositiveMoveSpeed(eCharDir aDir, float afX)");
+  binding.Adapter<[](iCharacterBody* b, int d) { return CharDirOk(d) ? b->GetMaxPositiveMoveSpeed((eCharDir)d) : 0.0f; }>("float GetMaxPositiveMoveSpeed(eCharDir aDir)");
+  binding.Adapter<[](iCharacterBody* b, int d, float f) { if (CharDirOk(d)) b->SetMaxNegativeMoveSpeed((eCharDir)d, f); }>("void SetMaxNegativeMoveSpeed(eCharDir aDir, float afX)");
+  binding.Adapter<[](iCharacterBody* b, int d) { return CharDirOk(d) ? b->GetMaxNegativeMoveSpeed((eCharDir)d) : 0.0f; }>("float GetMaxNegativeMoveSpeed(eCharDir aDir)");
+  binding.Adapter<[](iCharacterBody* b, int d, float f) { if (CharDirOk(d)) b->SetMoveSpeed((eCharDir)d, f); }>("void SetMoveSpeed(eCharDir aDir, float afX)");
+  binding.Adapter<[](iCharacterBody* b, int d) { return CharDirOk(d) ? b->GetMoveSpeed((eCharDir)d) : 0.0f; }>("float GetMoveSpeed(eCharDir aDir)");
+  binding.Adapter<[](iCharacterBody* b, int d, float f) { if (CharDirOk(d)) b->SetMoveAcc((eCharDir)d, f); }>("void SetMoveAcc(eCharDir aDir, float afX)");
+  binding.Adapter<[](iCharacterBody* b, int d) { return CharDirOk(d) ? b->GetMoveAcc((eCharDir)d) : 0.0f; }>("float GetMoveAcc(eCharDir aDir)");
+  binding.Adapter<[](iCharacterBody* b, int d, float f) { if (CharDirOk(d)) b->SetMoveDeacc((eCharDir)d, f); }>("void SetMoveDeacc(eCharDir aDir, float afX)");
+  binding.Adapter<[](iCharacterBody* b, int d) { return CharDirOk(d) ? b->GetMoveDeacc((eCharDir)d) : 0.0f; }>("float GetMoveDeacc(eCharDir aDir)");
+  binding.Adapter<[](iCharacterBody* b, int d, float f) { if (CharDirOk(d)) b->SetMoveOppositeDirAccMul((eCharDir)d, f); }>("void SetMoveOppositeDirAccMul(eCharDir aDir, float afX)");
+  binding.Adapter<[](iCharacterBody* b, int d) { return CharDirOk(d) ? b->GetMoveOppositeDirAccMul((eCharDir)d) : 0.0f; }>("float GetMoveOppositeDirAccMul(eCharDir aDir)");
+  // HPL2 signatures differ from HPL3's (pointer out-params, by-value returns).
+  binding.Adapter<[](iCharacterBody* b) -> const cVector3f& {
+    thread_local cVector3f v;
+    v = b->GetSize();
+    return v;
+  }>("const cVector3f& GetSize()");
+  binding.Adapter<[](iCharacterBody* b, const cVector3f& avPos, bool abFeet, int alSizeIdx, cVector3f& avOutPush) {
+    avOutPush = cVector3f(0);
+    return b->CheckCharacterFits(avPos, abFeet, alSizeIdx, &avOutPush);
+  }>("bool CheckCharacterFits(const cVector3f &in avPosition, bool abFeetPosition, int alSizeIdx, cVector3f &out avOutPushBackVec)");
+  binding.Adapter<[](iCharacterBody* b, const cVector3f& avStart, const cVector3f& avEnd, float& afOutDist, cVector3f& avOutNormal) {
+    afOutDist = 0;
+    avOutNormal = cVector3f(0);
+    return b->CheckRayIntersection(avStart, avEnd, &afOutDist, &avOutNormal);
+  }>("bool CheckRayIntersection(const cVector3f &in avStart, const cVector3f &in avEnd, float &out afOutDistance, cVector3f &out avOutNormalVec)");
+  binding.Adapter<[](iCharacterBody* b) -> const script::ScriptMatrix& {
+    thread_local script::ScriptMatrix m;
+    m = script::ScriptMatrix(b->GetMoveMatrix());
+    return m;
+  }>("const cMatrixf& GetMoveMatrix()");
 }
 
 void iCollideShape::Reflect(ReflectContext& context) {
@@ -334,11 +388,23 @@ void iPhysicsBody::Reflect(ReflectContext& context) {
   binding.Method<&iPhysicsBody::GetGravityCanAttachCharacter>("bool GetGravityCanAttachCharacter()");
   binding.Method<&iPhysicsBody::GetGravityAttachmentRotation>("bool GetGravityAttachmentRotation()");
   binding.Method<&iPhysicsBody::GetGravityAttachmentVelocity>("bool GetGravityAttachmentVelocity()");
+  // .ent body ids repeat between entities and areas have -1, so the script id is the address.
+  binding.Adapter<[](iPhysicsBody* b) { return script::tID::FromAddress(b); }>("tID GetID()");
+  // HPL2 spells it GetMassCentre (local space, as in HPL3).
+  binding.Adapter<[](iPhysicsBody* b) { return b->GetMassCentre(); }>("cVector3f GetMassCenter() const");
+  // HPL3 "frozen" is Newton's sleep state.
+  binding.Adapter<[](iPhysicsBody* b) { return !b->GetEnabled(); }>("bool GetFrozen()");
+  binding.Method<&iPhysicsBody::AddForce>("void AddForce(const cVector3f &in avForce)");
+  binding.Method<&iPhysicsBody::AddImpulse>("void AddImpulse(const cVector3f &in avImpulse)");
+  binding.Adapter<&script::GetChildIterator<iPhysicsBody>>("cEntity3DIterator@ GetChildIterator()");
 }
 
 void iPhysicsJoint::Reflect(ReflectContext& context) {
   auto binding = context.Class<iPhysicsJoint>("iPhysicsJoint");
   BindPhysicsJointMethods(binding);
+  context.Function<[](iPhysicsJoint* j) { return dynamic_cast<iPhysicsJointBall*>(j); }>("iPhysicsJointBall@ cPhysics_ToJointBall(iPhysicsJoint@ apJoint)");
+  context.Function<[](iPhysicsJoint* j) { return dynamic_cast<iPhysicsJointHinge*>(j); }>("iPhysicsJointHinge@ cPhysics_ToJointHinge(iPhysicsJoint@ apJoint)");
+  context.Function<[](iPhysicsJoint* j) { return dynamic_cast<iPhysicsJointSlider*>(j); }>("iPhysicsJointSlider@ cPhysics_ToJointSlider(iPhysicsJoint@ apJoint)");
 }
 
 void iPhysicsJointBall::Reflect(ReflectContext& context) {

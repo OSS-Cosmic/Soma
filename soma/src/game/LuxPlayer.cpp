@@ -17,41 +17,42 @@
  * along with Amnesia: The Dark Descent.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <numeric>
+// Retail SOMA (HPL3) cLuxPlayer.
+//
+// Behaviour follows retail Soma.bin.x86_64 (REA/Hopper decompile):
+//   cLuxPlayer::LoadScript           0x8e7730
+//   cLuxPlayer::Update               0x8ffde0
+//   cLuxPlayer::PostUpdate           0x900d60
+//   cLuxPlayer::OnAction             0x902070
+//   cLuxPlayer::OnAnalogInput        0x9021a0
+//   cLuxPlayer::ChangeState          0x8efce0
+//   cLuxPlayer::ResetBasicProperties 0x8ef660
+//   cLuxPlayer::Reset                0x8ff430
+//   cLuxPlayer::CreateWorldEntities  0x901bb0
+//   cLuxPlayer::PlaceAtStartNode     0x9022c0
+//   cLuxPlayer::GiveDamage           0x8f0340
+//   cLuxPlayer::AddHealth            0x8f13a0
+//   cLuxPlayer::SetHealth            0x8f1260
+//   cLuxPlayer::UpdateCameraPosAdd   0x900370
+//   cLuxPlayer::MoveCameraPosAdd     0x8f0730, cLuxMoveVector::Update 0xac8700
+//   cLuxPlayer::UpdateCameraPropertyFading 0x900ad0
+//
+// Camera rotate / automove / tracking are approximations: their retail bodies
+// were not decompiled yet.
+
 #include "LuxPlayer.h"
-#include "LuxGlobalDataHandler.h"
-
-#include "LuxMap.h"
-#include "LuxInventory.h"
-#include "LuxMessageHandler.h"
-#include "LuxMapHandler.h"
-#include "LuxHelpFuncs.h"
-
-#include "LuxPlayerState_Normal.h"
-#include "LuxPlayerState_HandObject.h"
-#include "LuxPlayerState_UseItem.h"
-#include "LuxPlayerState_InteractGrab.h"
-#include "LuxPlayerState_InteractPush.h"
-#include "LuxPlayerState_InteractSlide.h"
-#include "LuxPlayerState_InteractSwingDoor.h"
-#include "LuxPlayerState_InteractLever.h"
-#include "LuxPlayerState_InteractWheel.h"
-#include "LuxPlayerState_Ladder.h"
-#include "LuxHintHandler.h"
-#include "LuxEffectHandler.h"
-
-#include "LuxEntity.h"
-
-#include "LuxMoveState_Normal.h"
-#include "LuxMoveState_ClimbLedge.h"
-
-#include "LuxPlayerHelpers.h"
-#include "LuxPlayerHands.h"
 
 #include "LuxAreaNodes.h"
+#include "LuxComponentMath.h"
+#include "LuxEntity.h"
+#include "LuxMap.h"
+#include "LuxMapHandler.h"
 #include "LuxScriptObject.h"
 #include "LuxScriptPlayerState.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
 
 //////////////////////////////////////////////////////////////////////////
 // CONSTRUCTORS
@@ -74,8 +75,8 @@ cLuxPlayerEntityProxy::cLuxPlayerEntityProxy() : iLuxEntity("Player", kID, NULL,
 
 void cLuxPlayerEntityProxy::Sync()
 {
-	mpMap = gpBase->mpMapHandler ? gpBase->mpMapHandler->GetCurrentMap() : NULL;
-	iCharacterBody *pBody = gpBase->mpPlayer ? gpBase->mpPlayer->GetCharacterBody() : NULL;
+	mpMap = Interface<cLuxBase>::Get()->mpMapHandler ? Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() : NULL;
+	iCharacterBody *pBody = Interface<cLuxBase>::Get()->mpPlayer ? Interface<cLuxBase>::Get()->mpPlayer->GetCharacterBody() : NULL;
 	if(pBody==NULL) return;
 	cMatrixf mtx = cMath::MatrixRotateY(-pBody->GetYaw());
 	mtx.SetTranslation(pBody->GetPosition());
@@ -84,12 +85,12 @@ void cLuxPlayerEntityProxy::Sync()
 
 int cLuxPlayerEntityProxy::GetBodyNum()
 {
-	return gpBase->mpPlayer && gpBase->mpPlayer->GetCharacterBody() ? 1 : 0;
+	return Interface<cLuxBase>::Get()->mpPlayer && Interface<cLuxBase>::Get()->mpPlayer->GetCharacterBody() ? 1 : 0;
 }
 
 iPhysicsBody* cLuxPlayerEntityProxy::GetBody(int alIdx)
 {
-	iCharacterBody *pBody = gpBase->mpPlayer ? gpBase->mpPlayer->GetCharacterBody() : NULL;
+	iCharacterBody *pBody = Interface<cLuxBase>::Get()->mpPlayer ? Interface<cLuxBase>::Get()->mpPlayer->GetCharacterBody() : NULL;
 	return pBody && alIdx==0 ? pBody->GetCurrentBody() : NULL;
 }
 
@@ -97,309 +98,40 @@ iPhysicsBody* cLuxPlayerEntityProxy::GetBody(int alIdx)
 
 cLuxPlayer::cLuxPlayer() : iLuxUpdateable("LuxPlayer"), iLuxCollideCallbackContainer()
 {
-	//////////////////////////////////
-	// Init data pointers
 	mpCharBody = NULL;
 	mpEntityProxy = hplNew(cLuxPlayerEntityProxy, ());
-	mpTerrorSound = NULL;
-
-	ScriptInitMembers();
-
-	//////////////////////////////////
-	// Create and setup camera
-	mpCamera = gpBase->mpEngine->GetScene()->CreateCamera(eCameraMoveMode_Walk);
-
+	mbActive = true;
+	mfHealth = 1.0f;
+	mfLookSpeedMul = 1.0f;
+	mfAspectMul = mfAspectMulGoal = 1.0f;
+	mfFOVMul = mfFOVMulGoal = 1.0f;
+	mfAspectMulSpeed = mfFOVMulSpeed = 0;
 	mbFreeCameraActive = false;
 	mfFreeCameraSpeed = 0.1f;
+	InitMembers();
 
-	//TODO: More setup?
+	mpCamera = Interface<cEngine>::Get()->GetScene()->CreateCamera(eCameraMoveMode_Walk);
+
 	// game.cfg's FOV is the default; the options menu can override it per profile (LoadUserConfig)
-	mfDefaultFOVDegrees = gpBase->mpGameCfg->GetFloat("Player_General","FOV", 0);
-	if(mfDefaultFOVDegrees <= 0) mfDefaultFOVDegrees = gpBase->mpGameCfg->GetFloat("Player","FOV", 0); // SOMA game.cfg
+	mfDefaultFOVDegrees = Interface<cLuxBase>::Get()->mpGameCfg->GetFloat("Player","FOV", 0);
 	if(mfDefaultFOVDegrees <= 0) mfDefaultFOVDegrees = 70.0f;
 	mfFOV = cMath::ToRad(mfDefaultFOVDegrees);
 	mfUserFOV = mfFOV;
-	mbFOVFading = false;
-	mfFOVMul = 1.0f; // Reset() sets it again, but LoadUserConfig() may run first
 
 	mpCamera->SetFOV(mfFOV);
 	mpCamera->SetAspect(GetScreenAspect());
-	mpCamera->SetFarClipPlane(gpBase->mpGameCfg->GetFloat("Player_General","FarClipPlane",
-		gpBase->mpGameCfg->GetFloat("Player","FarClipPlane",0)));
-	mpCamera->SetNearClipPlane(gpBase->mpGameCfg->GetFloat("Player_General","NearClipPlane",
-		gpBase->mpGameCfg->GetFloat("Player","NearClipPlane",0)));
+	mpCamera->SetFarClipPlane(Interface<cLuxBase>::Get()->mpGameCfg->GetFloat("Player","FarClipPlane",0));
+	mpCamera->SetNearClipPlane(Interface<cLuxBase>::Get()->mpGameCfg->GetFloat("Player","NearClipPlane",0));
 	mpCamera->SetPitchLimits(-cMath::ToRad(90), cMath::ToRad(90) );
-
-	//////////////////////////////////
-	// Init General properties
-	mfHeadSpinDamageSpeed = gpBase->mpGameCfg->GetFloat("Player_General","HeadSpinDamageSpeed",0);
-	mfHeadSpinDeacc = gpBase->mpGameCfg->GetFloat("Player_General","HeadSpinDeacc",0);
-
-	msTerrorSound = gpBase->mpGameCfg->GetString("Player_General","TerrorSound","");
-
-	mfTerrorIncSpeed = gpBase->mpGameCfg->GetFloat("Player_General","TerrorIncSpeed",0);
-	mfTerrorDecSpeed = gpBase->mpGameCfg->GetFloat("Player_General","TerrorDecSpeed",0);
-
-	mlMaxPrevSpeeds = gpBase->mpGameCfg->GetInt("Player_General","MaxPrevSpeedsSaved",0);
-
-	mfAutoKillYPos = gpBase->mpGameCfg->GetFloat("Player_General","AutoKillYPos",0);
-
-	//////////////////////////////////
-	// Init body properties
-	mvBodySize = gpBase->mpGameCfg->GetVector3f("Player_Body","Size",0);
-	mvBodyCrouchSize = gpBase->mpGameCfg->GetVector3f("Player_Body","CrouchSize",0);
-	
-	mvCameraPosAdd = gpBase->mpGameCfg->GetVector3f("Player_Body","CameraPosAdd",0);
-
-	mfDefaultMass = gpBase->mpGameCfg->GetFloat("Player_Body","Mass",0);
-
-
-	//////////////////////////////////
-	// Init some other variables
-	mbUsePermaDeath = gpBase->mbPTestActivated;
-	
-	//////////////////////////////////
-	// Create states
-	mvStates.resize(eLuxPlayerState_LastEnum);
-
-	mvStates[eLuxPlayerState_Normal] = hplNew( cLuxPlayerState_Normal, (this) );
-	mvStates[eLuxPlayerState_HandObject] = hplNew( cLuxPlayerState_HandObject, (this) );
-	mvStates[eLuxPlayerState_UseItem] = hplNew( cLuxPlayerState_UseItem, (this) );
-	mvStates[eLuxPlayerState_InteractGrab] = hplNew( cLuxPlayerState_InteractGrab, (this) );
-	mvStates[eLuxPlayerState_InteractPush] = hplNew( cLuxPlayerState_InteractPush, (this) );
-	mvStates[eLuxPlayerState_InteractSlide] = hplNew( cLuxPlayerState_InteractSlide, (this) );
-	mvStates[eLuxPlayerState_InteractSwingDoor] = hplNew( cLuxPlayerState_InteractSwingDoor, (this) );
-	mvStates[eLuxPlayerState_InteractLever] = hplNew( cLuxPlayerState_InteractLever, (this) );
-	mvStates[eLuxPlayerState_InteractWheel] = hplNew( cLuxPlayerState_InteractWheel, (this) );
-	mvStates[eLuxPlayerState_Ladder] = hplNew( cLuxPlayerState_Ladder, (this) );
-
-	//////////////////////////////////
-	// Create move states
-	mvMoveStates.resize(eLuxMoveState_LastEnum);
-
-	mvMoveStates[eLuxMoveState_Normal] = hplNew( cLuxMoveState_Normal, (this) );
-	mvMoveStates[eLuxMoveState_ClimbLedge] = hplNew( cLuxMoveState_ClimbLedge, (this) );
-
-	//////////////////////////////////
-	// Create head pos adds
-	mvHeadPosAdds.resize(eLuxHeadPosAdd_LastEnum);
-
-
-	//////////////////////////////////
-	// Create graphics
-	mpFocusFont = NULL;
-	
-	//////////////////////////////////
-	// Create helpers
-	mpHudEffect = hplNew( cLuxPlayerHudEffect, (this) );
-	mvHelpers.push_back(mpHudEffect);
-
-	mpHelperLightLevel = hplNew( cLuxPlayerLightLevel, (this) );
-	mvHelpers.push_back(mpHelperLightLevel);
-
-	mpHelperInDarkness = hplNew( cLuxPlayerInDarkness, (this) );
-	mvHelpers.push_back(mpHelperInDarkness);
-
-	mpLean = hplNew( cLuxPlayerLean, (this) );
-	mvHelpers.push_back(mpLean);
-
-	mpDeath = hplNew( cLuxPlayerDeath, (this) );
-	mvHelpers.push_back(mpDeath);
-
-	mpHands = hplNew( cLuxPlayerHands, (this) );
-	mvHelpers.push_back(mpHands);
-
-	mpLantern = hplNew( cLuxPlayerLantern, (this) );
-	mvHelpers.push_back(mpLantern);
-
-	mpSanity = hplNew( cLuxPlayerSanity, (this) );
-	mvHelpers.push_back(mpSanity);
-
-	mpLookAt = hplNew( cLuxPlayerLookAt, (this) );
-	mvHelpers.push_back(mpLookAt);
-
-	mpFlashback = hplNew( cLuxPlayerFlashback, (this) );
-	mvHelpers.push_back(mpFlashback);
-
-	mpHurt = hplNew( cLuxPlayerHurt, (this) );
-	mvHelpers.push_back(mpHurt);
-
-	mpSpawnPS = hplNew( cLuxPlayerSpawnPS, (this) );
-	mvHelpers.push_back(mpSpawnPS);
-
-	mpCamDirEffects = hplNew( cLuxPlayerCamDirEffects, (this));
-	mvHelpers.push_back(mpCamDirEffects);
-
-	mpInsanityCollapse = hplNew( cLuxPlayerInsanityCollapse, (this));
-	mvHelpers.push_back(mpInsanityCollapse);
 }
-
-//-----------------------------------------------------------------------
 
 cLuxPlayer::~cLuxPlayer()
 {
 	DestroyCollideCallbacks();
 	hplDelete(mpEntityProxy);
-
-	ScriptDestroyStates();
+	DestroyStates();
 	if(mpScriptPlayer) hplDelete(mpScriptPlayer);
-
-	STLDeleteAll(mvHelpers);
-	STLDeleteAll(mvStates);
-	STLDeleteAll(mvMoveStates);
-}
-
-//-----------------------------------------------------------------------
-
-//////////////////////////////////////////////////////////////////////////
-// PUBLIC METHODS
-//////////////////////////////////////////////////////////////////////////
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::LoadFonts()
-{
-	tString sFontFile = gpBase->mpGameCfg->GetString("Player_General","FocusTextFont","");
-	mpFocusFont = LoadFont(sFontFile);
-
-	RunHelperLuxMessage(eLuxUpdateableMessage_LoadFonts,NULL);
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::Reset()
-{
-	if(mbScriptMode==false && mpScriptPlayer==NULL) LoadScript();
-	if(mbScriptMode)
-	{
-		ScriptReset();
-		return;
-	}
-
-	////////////////////////
-	// Reset variables
-	mbActive = true;
-
-	mMoveState = eLuxMoveState_Normal;
-	mvMoveStates[mMoveState]->OnEnterState(eLuxMoveState_LastEnum);
-	
-	mState = eLuxPlayerState_Normal;
-	mvStates[mState]->OnEnterState(eLuxPlayerState_LastEnum);
-	
-	mbPressedMove = false;
-	mbPressingRun = false;
-	mbPressingJump = false;
-
-	mbJumpDisabled = false;
-	mbCrouchDisabled = false;
-	mbSanityDrainDisabled = false;
-	mbGlobalSanityDrainDisabled = false;
-
-	mbIsInWater = false;
-	msWaterStepSound = "";
-	mfWaterSpeedMul = 1.0f;
-
-	mvHeadSpeed =0;
-	mvHeadSpinSpeed =0;
-
-	mfInteractionMoveSpeedMul = 1.0f;
-
-	mfLookSpeedMul = 1.0f;
-
-	mfEventMoveSpeedMul = 1.0f;
-	mfEventRunSpeedMul = 1.0f;
-
-	mfScriptMoveSpeedMul = 1.0f;
-	mfScriptRunSpeedMul = 1.0f;
-
-	mfHurtMoveSpeedMul = 1.0f;
-
-	mfInsanityCollapseSpeedMul = 1.0f;
-
-	mfScriptJumpForceMul = 1.0f;
-
-	mfCurrentFocusDistance = 0;
-	mpEntityInFocus = NULL;
-	mpBodyInFocus = NULL;
-
-	mpCharBody = NULL;
-
-	msCurrentPermaDeathSound = "";
-
-	mfHealth = 100;
-	mfSanity = 100;
-	mfLampOil = 100;
-	mlTinderboxes =0;
-
-	mvHeadPosAddSum =0;
-
-	mfTerror =0;
-
-	mlCoins =0;
-
-	mfAvgSpeed =0;
-	mlstPrevSpeeds.clear();
-
-	msFocusText = _W("");
-	msLastFocusText = _W("");
-	mfFocusTextAlpha =0;
-
-	cSoundHandler *pSoundHandler = gpBase->mpEngine->GetSound()->GetSoundHandler();
-	if(mpTerrorSound && pSoundHandler->IsValid(mpTerrorSound, mlTerrorSoundID)) mpTerrorSound->Stop();
-	mpTerrorSound = NULL;
-	mlTerrorSoundID = -1;
-
-	mfAspectMul = 1.0f;
-	mfFOVMul = 1.0f;
-	mfAspectMulGoal = 1.0f;
-	mfFOVMulGoal = 1.0f;
-	mfAspectMulSpeed = 0.0f;
-	mfFOVMulSpeed = 0.0f;
-	mfRoll=0;
-	mfRollGoal=0;
-	mfRollSpeedMul=0;
-	mfRollMaxSpeed=0;
-
-	mfLeanRoll=0;
-	mfLeanRollGoal=0;
-	mfLeanRollSpeedMul=0;
-	mfLeanRollMaxSpeed=0;
-
-	mvCamAnimPos =0;
-	mvCamAnimPosGoal=0;
-	mfRollSpeedMul=0;
-	mfRollMaxSpeed=0;
-
-	mbNoFallDamage = false;
-
-	mbScriptShowFocusIconAndCrossHair = true;
-
-	for(size_t i=0; i<mvHeadPosAdds.size(); ++i)
-	{
-		mvHeadPosAdds[i].mbMoving = false;
-		mvHeadPosAdds[i].mvAdd = 0;
-	}
-
-	DestroyCollideCallbacks();
-
-	m_setTerrorEnemies.clear();
-
-	////////////////////////
-	//Reset camera
-	mpCamera->SetRoll(0.0f);
-	mpCamera->SetPitch(0.0f);
-	mpCamera->SetYaw(0.0f);
-	mpCamera->SetFOV(mfFOV*mfFOVMul);
-	mpCamera->SetAspect(GetScreenAspect()*mfAspectMul);
-
-	///////////////
-	// Free camera
-	mbFreeCameraActive = false;
-	mfFreeCameraSpeed = 0.1f;
-
-	////////////////////////
-	// Reset Helpers
-	RunHelperMessage(eUpdateableMessage_Reset,0);
+	if(mpCharBodyCallback) hplDelete(mpCharBodyCallback);
 }
 
 //-----------------------------------------------------------------------
@@ -407,150 +139,43 @@ void cLuxPlayer::Reset()
 void cLuxPlayer::OnStart()
 {
 	if(mpScriptPlayer==NULL) LoadScript();
-	if(mbScriptMode) mpScriptPlayer->CallVoid("void OnStart()");
+	mpScriptPlayer->CallVoid("void OnStart()");
 }
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::Update(float afTimeStep)
-{
-	if(mbScriptMode)
-	{
-		ScriptUpdate(afTimeStep);
-		return;
-	}
-
-	////////////////////////
-	// Update current move state
-	mvMoveStates[mMoveState]->Update(afTimeStep);
-
-	////////////////////////
-	// Update current state
-	mvStates[mState]->Update(afTimeStep);
-
-	////////////////////////
-	// Update head
-	UpdateHeadPosAdd(afTimeStep);
-	UpdateHeadSpin(afTimeStep);
-
-	//mpCamera->AddYaw(afTimeStep * kPif);
-	//mpCharBody->AddYaw(afTimeStep * kPif * 0.5f);
-
-	////////////////////////
-	// Run Helper message
-	RunHelperMessage(eUpdateableMessage_Update,afTimeStep);
-
-	////////////////////////
-	//Clear some variables
-	mbPressedMove = false;
-
-	////////////////////////
-	//Check if too far down
-	if(mpCharBody->GetPosition().y < mfAutoKillYPos) SetHealth(0);
-			
-	////////////////////////
-	// Update misc
-	CheckCollisionCallback("Player", gpBase->mpMapHandler->GetCurrentMap());
-	UpdateCamera(afTimeStep);
-	UpdateTerror(afTimeStep);
-	UpdateFocusText(afTimeStep);
-	UpdateAvgSpeed(afTimeStep);
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::PostUpdate(float afTimeStep)
-{
-	if(mbScriptMode)
-	{
-		ScriptPostUpdate(afTimeStep);
-		return;
-	}
-
-	////////////////////////
-	// Run Helper message
-	RunHelperMessage(eUpdateableMessage_PostUpdate,afTimeStep);
-
-	////////////////////////
-	// Post Update current state
-	mvStates[mState]->PostUpdate(afTimeStep);
-}
-
-//-----------------------------------------------------------------------
 
 void cLuxPlayer::OnDraw(float afFrameTime)
 {
-	if(mbScriptMode)
-	{
-		if(gpBase->mpMapHandler->GetCurrentMap()==NULL) return;
-		// HPL3 VariableUpdate runs once per rendered frame.
-		mpScriptPlayer->CallFloat("void VariableUpdate(float)", afFrameTime);
-		if(mpCurrentScriptState) mpCurrentScriptState->VariableUpdate(afFrameTime);
-		if(mpCurrentScriptMoveState) mpCurrentScriptMoveState->VariableUpdate(afFrameTime);
+	if(Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()==NULL) return;
 
-		mpScriptPlayer->CallFloat("void OnDraw(float)", afFrameTime);
-		if(mpCurrentScriptState) mpCurrentScriptState->OnDraw(afFrameTime);
-		if(mpCurrentScriptMoveState) mpCurrentScriptMoveState->OnDraw(afFrameTime);
-		return;
-	}
+	// HPL3 VariableUpdate runs once per rendered frame.
+	mpScriptPlayer->CallFloat("void VariableUpdate(float)", afFrameTime);
+	if(mpCurrentScriptState) mpCurrentScriptState->VariableUpdate(afFrameTime);
+	if(mpCurrentScriptMoveState) mpCurrentScriptMoveState->VariableUpdate(afFrameTime);
 
-	////////////////////////
-	// Draw with current move state
-	mvMoveStates[mMoveState]->OnDraw(afFrameTime);
-
-	////////////////////////
-	// Draw with current state
-	mvStates[mState]->OnDraw(gpBase->mpGameHudSet, afFrameTime);
-
-	////////////////////////
-	// Run Helper message
-	RunHelperMessage(eUpdateableMessage_OnDraw,afFrameTime);
-
-	////////////////////////
-	// Draw player HUD
-	DrawHud(afFrameTime);
+	mpScriptPlayer->CallFloat("void OnDraw(float)", afFrameTime);
+	if(mpCurrentScriptState) mpCurrentScriptState->OnDraw(afFrameTime);
+	if(mpCurrentScriptMoveState) mpCurrentScriptMoveState->OnDraw(afFrameTime);
 }
-
-//-----------------------------------------------------------------------
 
 void cLuxPlayer::LoadUserConfig()
 {
-	mbShowCrossHair = gpBase->mpUserConfig->GetBool("Game", "ShowCrossHair", true);
-	mFocusIconStyle = StringToFocusIconStyle(gpBase->mpUserConfig->GetString("Game", "FocusIconStyle", "Default"));
-
 	// 0 (or missing) = use the game's default FOV
-	float fFOV = gpBase->mpUserConfig->GetFloat("Game", "FOV", 0);
+	float fFOV = Interface<cLuxBase>::Get()->mpUserConfig->GetFloat("Game", "FOV", 0);
 	SetFOVDegrees(fFOV > 0 ? fFOV : mfDefaultFOVDegrees);
 
-	if(mbScriptMode)
-	{
-		mpScriptPlayer->CallVoid("void LoadUserConfig()");
-		for(auto& it : m_mapScriptMoveStates) it.second->LoadUserConfig();
-		for(auto& it : m_mapScriptStates) it.second->LoadUserConfig();
-		return;
-	}
-
-	RunHelperLuxMessage(eLuxUpdateableMessage_LoadUserConfig,0);
+	mpScriptPlayer->CallVoid("void LoadUserConfig()");
+	for(auto& it : m_mapScriptMoveStates) it.second->LoadUserConfig();
+	for(auto& it : m_mapScriptStates) it.second->LoadUserConfig();
 }
 
 void cLuxPlayer::SaveUserConfig()
 {
-	gpBase->mpUserConfig->SetBool("Game", "ShowCrossHair", mbShowCrossHair);
-	gpBase->mpUserConfig->SetString("Game", "FocusIconStyle", FocusIconStyleToString(mFocusIconStyle));
-
 	// Only store an FOV the player picked, so a mod with its own game.cfg FOV still gets it
 	float fFOV = GetFOVDegrees();
-	gpBase->mpUserConfig->SetFloat("Game", "FOV", cMath::Abs(fFOV - mfDefaultFOVDegrees) < 0.5f ? 0.0f : (float)cMath::RoundToInt(fFOV));
+	Interface<cLuxBase>::Get()->mpUserConfig->SetFloat("Game", "FOV", cMath::Abs(fFOV - mfDefaultFOVDegrees) < 0.5f ? 0.0f : (float)cMath::RoundToInt(fFOV));
 
-	if(mbScriptMode)
-	{
-		mpScriptPlayer->CallVoid("void SaveUserConfig()");
-		for(auto& it : m_mapScriptMoveStates) it.second->SaveUserConfig();
-		for(auto& it : m_mapScriptStates) it.second->SaveUserConfig();
-		return;
-	}
-
-	RunHelperLuxMessage(eLuxUpdateableMessage_SaveUserConfig,0);
+	mpScriptPlayer->CallVoid("void SaveUserConfig()");
+	for(auto& it : m_mapScriptMoveStates) it.second->SaveUserConfig();
+	for(auto& it : m_mapScriptStates) it.second->SaveUserConfig();
 }
 
 //-----------------------------------------------------------------------
@@ -576,1103 +201,1088 @@ float cLuxPlayer::GetFOVDegrees()
 
 //-----------------------------------------------------------------------
 
-void cLuxPlayer::OnMapEnter(cLuxMap *apMap)
-{
-	if(mbScriptMode)
-	{
-		ScriptOnMapEnter(apMap);
-		return;
-	}
-
-	////////////////////////////////
-	//Init all move states 
-	for(int i=0; i<eLuxMoveState_LastEnum; ++i) mvMoveStates[i]->OnMapEnter();
-	
-
-	////////////////////////////////
-	//Init current move state
-	mvMoveStates[mMoveState]->OnEnterState(mMoveState);
-
-	////////////////////////////////
-	//Call current state
-	mvStates[mState]->OnMapEnter(apMap);
-
-	////////////////////////
-	// Run Helper message
-	RunHelperLuxMessage(eLuxUpdateableMessage_OnMapEnter, apMap);
-	
-	////////////////////////////////
-	//Reset focus text
-	msFocusText = _W("");
-	msLastFocusText = _W("");
-	mfFocusTextAlpha =0;
-
-	////////////////////////////////
-	//Reset variables
-	mbIsInWater = false;
-	mpEntityInFocus = NULL;
-	mpBodyInFocus = NULL;
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::OnMapLeave(cLuxMap *apMap)
-{
-	if(mbScriptMode)
-	{
-		ScriptOnMapLeave(apMap);
-		return;
-	}
-
-	////////////////////////
-	// Set default state
-	ChangeState(eLuxPlayerState_Normal);
-	
-	////////////////////////////////
-	//Call current state
-	mvStates[mState]->OnMapLeave(apMap);
-
-	////////////////////////
-	// Clear collide callbacks
-	DestroyCollideCallbacks();
-
-	////////////////////////
-	// Run Helper message
-	RunHelperLuxMessage(eLuxUpdateableMessage_OnMapLeave, apMap);
-
-	/////////////////////
-	// Reset stuff
-	m_setTerrorEnemies.clear();
-	
-	mfAspectMulGoal = 1.0f;
-	mfAspectMul = 1.0f;
-	mfFOVMulGoal = 1.0f;
-	mfFOVMul = 1.0f;
-	mfRollGoal=0;
-	mfRoll=0;
-
-	mfLeanRoll=0;
-	mfLeanRollGoal=0;
-	mfLeanRollSpeedMul=0;
-	mfLeanRollMaxSpeed=0;
-
-	mpCamera->SetRoll(0.0f);
-	mpCamera->SetFOV(mfFOV*mfFOVMul);
-	mpCamera->SetAspect(GetScreenAspect()*mfAspectMul);
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::CreateWorldEntities(cLuxMap *apMap)
-{
-	if(mbScriptMode)
-	{
-		ScriptCreateWorldEntities(apMap);
-		return;
-	}
-
-	////////////////////////////////
-	//Create and Init character body
-	CreateCharacterBody(apMap->GetPhysicsWorld());
-	
-	////////////////////////
-	// Run Helper message
-	for(size_t i=0; i<mvHelpers.size(); ++i) mvHelpers[i]->CreateWorldEntities(apMap);
-}
-
-void cLuxPlayer::DestroyWorldEntities(cLuxMap *apMap)
-{
-	if(mbScriptMode)
-	{
-		ScriptDestroyWorldEntities(apMap);
-		return;
-	}
-
-	////////////////////////////////
-	//Destroy character body
-	if(mpCharBody)
-	{
-		apMap->GetPhysicsWorld()->DestroyCharacterBody(mpCharBody);
-		mpCharBody = NULL;
-	}
-
-	////////////////////////
-	// Run Helper message
-	for(size_t i=0; i<mvHelpers.size(); ++i) mvHelpers[i]->DestroyWorldEntities(apMap);
-}
-//-----------------------------------------------------------------------
-
 void cLuxPlayer::OnEnterContainer(const tString& asOldContainer)
 {
-	if(mbScriptMode) mpScriptPlayer->CallString("void OnEnterContainer(const tString&in)", asOldContainer);
+	mpScriptPlayer->CallString("void OnEnterContainer(const tString&in)", asOldContainer);
 }
 
 void cLuxPlayer::OnLeaveContainer(const tString& asNewContainer)
 {
-	if(mbScriptMode)
-	{
-		mpScriptPlayer->CallString("void OnLeaveContainer(const tString&in)", asNewContainer);
-		return;
-	}
-
-	//Reset some variables
-	mbPressingRun = false;
-	mbPressingJump = false;
-
-	//Do not be in an interaction mode 
-	if(	mState == eLuxPlayerState_InteractGrab || 
-		mState == eLuxPlayerState_InteractSlide ||
-		mState == eLuxPlayerState_InteractPush ||
-		mState == eLuxPlayerState_InteractWheel ||
-		mState == eLuxPlayerState_InteractLever)
-	{
-		ChangeState(eLuxPlayerState_Normal);
-	}
+	mpScriptPlayer->CallString("void OnLeaveContainer(const tString&in)", asNewContainer);
 }
 
 //-----------------------------------------------------------------------
 
-void cLuxPlayer::RenderSolid(DebugDraw* apDebugDraw)
-{
-	if(mbScriptMode) return;
-
-	mvStates[mState]->RenderSolid(apDebugDraw);
-
-	for(size_t i=0; i<mvHelpers.size(); ++i) mvHelpers[i]->RenderSolid(apDebugDraw);
-}
-
-void cLuxPlayer::RenderTrans(cRendererCallbackFunctions* apFunctions)
-{
-	if(mbScriptMode) return;
-
-	mvStates[mState]->RenderTrans(apFunctions);
-}
-
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::GiveDamage(float afAmount, int alStrength, eLuxDamageType aType, bool abSpinHead, bool abLethal)
-{
-	if(mbScriptMode)
-	{
-		// Amnesia callers use a 0..100 health scale; SOMA uses 0..1.
-		GiveDamage(afAmount / 100.0f, alStrength, (int)aType, abLethal ? 0.0f : 0.1f, "");
-		return;
-	}
-
-	if(mfHealth <=0) return;
-
-	mfHealth -= afAmount;
-
-	mpHudEffect->AddDamageSplash(aType);
-	mpHudEffect->Flash(cColor(0.6f,0,0, 0.5f),eGuiMaterial_Alpha,0,0.25f);
-	if(abSpinHead) SpinHead(mfHeadSpinDamageSpeed);
-
-	if(abLethal==false && mfHealth < 10)
-	{
-		mfHealth = 10;
-	}
-
-	if(mfHealth <=0)
-	{
-		mpDeath->Start();
-	}
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::GiveSanityDamage(float afAmount)
-{
-	if(mbGlobalSanityDrainDisabled) return;
-
-	gpBase->mpHintHandler->Add("SanityHit", kTranslate("Hints", "SanityHit"), 0);
-
-	LowerSanity(afAmount, true);
-
-	mpSanity->StartHit();
-}
-
-
-void cLuxPlayer::LowerSanity(float afAmount, bool abUseEffect)
-{
-	if(mbGlobalSanityDrainDisabled) return;
-	if(mfHealth <=0) return;
-
-	mfSanity -= afAmount;
-	if(mfSanity < 0)
-	{
-		mfSanity =0;
-
-
-		mpInsanityCollapse->Start();
-
-		//////////////////
-		// HARDMODE
-		if (gpBase->mbHardMode)
-		{
-			SetHealth(0.f);
-		}
-	}
-
-	if(abUseEffect)
-		mpSanity->SetSanityLost();
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::Move(eCharDir aDir, float afMul)
-{
-	if(mbScriptMode) return; // legacy states only exist outside script mode	
-	if (mbFreeCameraActive)
-	{
-		if (aDir == eCharDir_Forward)
-		{
-			mpCamera->MoveForward(mfFreeCameraSpeed * afMul);
-		}
-		else if (aDir == eCharDir_Right)
-		{
-			mpCamera->MoveRight(mfFreeCameraSpeed * afMul);
-		}
-
-		return;
-	}
-
-	mbPressedMove = true;
-	if(mvStates[mState]->OnMove(aDir, afMul))
-	{
-		if(mvMoveStates[mMoveState]->OnMove(aDir, afMul))
-		{
-			mpCharBody->Move(aDir, afMul);
-		}
-	}
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::AddYaw(float afAmount)
-{
-	if(mbScriptMode) return; // legacy states only exist outside script mode
-	if (mbFreeCameraActive)
-	{
-		mpCamera->AddYaw(mpCamDirEffects->AddAndGetYawAdd(afAmount * 2.0f));
-		return;
-	}
-
-	afAmount = afAmount * mfLookSpeedMul;
-
-	if(mvStates[mState]->OnAddYaw(afAmount))
-	{
-		if(mvMoveStates[mMoveState]->OnAddYaw(afAmount))
-		{
-			//must do like this or else limits will fail!
-			mpCamera->AddYaw( mpCamDirEffects->AddAndGetYawAdd(afAmount * 2.0f) );
-			mpCharBody->SetYaw(mpCamera->GetYaw());
-		}
-	}
-}
-
-void cLuxPlayer::AddPitch(float afAmount)
-{
-	if(mbScriptMode) return; // legacy states only exist outside script mode
-	if (mbFreeCameraActive)
-	{
-		mpCamera->AddPitch(mpCamDirEffects->AddAndGetPitchAdd(afAmount * 2.0f));
-		return;
-	}
-
-	afAmount = afAmount * mfLookSpeedMul;
-
-	if(mvStates[mState]->OnAddPitch(afAmount))
-	{
-		if(mvMoveStates[mMoveState]->OnAddPitch(afAmount))
-		{
-			mpCamera->AddPitch( mpCamDirEffects->AddAndGetPitchAdd(afAmount * 2.0f) );
-		}
-	}
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::SetLean(float afMul)
-{
-	mpLean->SetLean(afMul);
-}
-
-void cLuxPlayer::AddLean(float afAdd)
-{
-	mpLean->AddLean(afAdd);
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::Scroll(float afAmount)
-{
-	if(mbScriptMode) return; // legacy states only exist outside script mode
-	mvStates[mState]->OnScroll(afAmount);
-}
-
-//-----------------------------------------------------------------------
-
-
-void cLuxPlayer::DoAction(eLuxPlayerAction aAction, bool abPressed)
-{
-	if(mbScriptMode) return; // legacy states only exist outside script mode
-	if(mvStates[mState]->OnDoAction(aAction, abPressed))
-	{
-		if(aAction== eLuxPlayerAction_Lantern && abPressed)
-		{
-			mpLantern->SetActive(!mpLantern->IsActive(), true);
-		}
-
-	}
-}
-
-//-----------------------------------------------------------------------
-
-
-void cLuxPlayer::Run(bool abPressed)
-{
-	if(mbScriptMode) return; // legacy states only exist outside script mode
-	mbPressingRun = abPressed;
-	if(mvStates[mState]->OnRun(abPressed))
-	{
-		mvMoveStates[mMoveState]->OnRun(abPressed);
-	}
-}
-
-void cLuxPlayer::Jump(bool abPressed)
-{
-	if(mbScriptMode) return; // legacy states only exist outside script mode
-	if(abPressed && (mbJumpDisabled || mpInsanityCollapse->IsActive()) ) return;
-
-	mbPressingJump = abPressed;
-	if(mvStates[mState]->OnJump(abPressed))
-	{
-		mvMoveStates[mMoveState]->OnJump(abPressed);
-	}
-}
-
-void cLuxPlayer::Crouch(bool abPressed)
-{
-	if(mbScriptMode) return; // legacy states only exist outside script mode
-	if(abPressed && (mbCrouchDisabled || mpInsanityCollapse->IsActive()) ) return;
-
-	if(mvStates[mState]->OnCrouch(abPressed))
-	{
-		mvMoveStates[mMoveState]->OnCrouch(abPressed);
-	}
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::ChangeState(eLuxPlayerState aState)
-{
-	if(mbScriptMode) return; // legacy states only exist outside script mode
-	if(mState == aState) return;
-
-	mvStates[mState]->OnLeaveState(aState);
-
-	eLuxPlayerState prevState = mState;
-	mState = aState;
-
-	mvStates[mState]->SetPreviousState(prevState);
-	mvStates[mState]->OnEnterState(prevState);
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::ChangeMoveState(eLuxMoveState aState)
-{
-	if(mMoveState == aState) return;
-
-	mvMoveStates[mMoveState]->OnLeaveState(aState);
-
-	eLuxMoveState prevState = mMoveState;
-	mMoveState = aState;
-
-	mvMoveStates[mMoveState]->OnEnterState(prevState);
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::MoveHeadPosAdd(eLuxHeadPosAdd aType, const cVector3f& avGoal, float afSpeed, float afSlowdownDist)
-{
-	mvHeadPosAdds[aType].mbMoving = true;
-	mvHeadPosAdds[aType].mvMoveGoal = avGoal;
-	mvHeadPosAdds[aType].mfMoveSpeed = afSpeed;
-	mvHeadPosAdds[aType].mfMoveSlowDownDist = afSlowdownDist;
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::PlaceAtStartNode(cLuxNode_PlayerStart *apNode)
-{
-	if(mbScriptMode)
-	{
-		ScriptPlaceAtStartNode(apNode);
-		return;
-	}
-
-	ChangeState(eLuxPlayerState_Normal);
-
-	SetIsInWater(false);//Needs to rest this or else player will spalsh when walking on the ground.
-	if(mpSpawnPS->IsActive())
-		mpSpawnPS->RespawnAll(); //Needs to respawn all!
-
-	mpCharBody->SetFeetPosition(apNode->GetPosition());
-	mpCharBody->SetYaw(apNode->GetAngle());
-	mpCamera->SetYaw(apNode->GetAngle());
-	mpCamera->SetPitch(0);
-	mpCharBody->Update(0.001f);
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::SetHeadPosAdd(eLuxHeadPosAdd aType, const cVector3f& avVector)
-{
-	mvHeadPosAdds[aType].mvAdd = avVector;
-}
-
-const cVector3f& cLuxPlayer::GetHeadPosAdd(eLuxHeadPosAdd aType)
-{
-	return mvHeadPosAdds[aType].mvAdd;
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::SetActive(bool abX)
-{
-	mbActive = abX;
-}
-
-//-----------------------------------------------------------------------
-
+// Retail 0x8f1260: clamp to max, dead callback when crossing zero.
 void cLuxPlayer::SetHealth(float afX)
 {
-	if(mbScriptMode)
-	{
-		// Retail 0x8f1260: clamp to max, dead callback when crossing zero.
-		float fPrev = mfHealth;
-		mfHealth = cMath::Min(afX, mfMaxHealth);
-		if(mfHealth <= 0 && fPrev > 0) CallPlayerDeadCallback(-1, "");
-		return;
-	}
-
-	if(mfHealth <=0 && afX <= 0) return;
-
-	mfHealth = afX;
-
-	if(mfHealth <=0)
-	{
-		mpDeath->Start();
-	}
+	float fPrev = mfHealth;
+	mfHealth = cMath::Min(afX, mfMaxHealth);
+	if(mfHealth <= 0 && fPrev > 0) CallPlayerDeadCallback(-1, "");
 }
-
-void cLuxPlayer::SetSanity(float afX)
-{
-	mfSanity = afX;
-
-	//////////////////
-	// HARDMODE
-	if (gpBase->mbHardMode)
-	{
-		if (mfSanity <= 0)
-		{
-			SetHealth(0.f);
-		}
-	}
-
-}
-
-void cLuxPlayer::SetLampOil(float afX)
-{
-	mfLampOil = afX;
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::AddHealth(float afX)
-{
-	if( (mfHealth >= 100 && afX>0) || mfHealth<0) return;
-	
-	mfHealth += afX;
-	if(mfHealth > 100) mfHealth = 100;
-
-	if(mfHealth <=0)
-	{
-		mpDeath->Start();
-	}
-}
-
-void cLuxPlayer::AddSanity(float afX, bool abShowEffect)
-{
-	if(mfSanity >= 100 && afX>0) return;
-
-	mfSanity += afX;
-	if(mfSanity > 100) mfSanity = 100;
-	if(mfSanity < 0)
-	{
-		mfSanity = 0;
-		mpInsanityCollapse->Start();
-
-		//////////////////
-		// HARDMODE
-		if (gpBase->mbHardMode)
-		{
-			SetHealth(0.f);
-		}
-	}
-
-	if(afX >0 && abShowEffect)
-	{
-		gpBase->mpEffectHandler->GetSanityGainFlash()->Start();
-	}
-}
-
-void cLuxPlayer::AddLampOil(float afX)
-{
-	if(mfLampOil >= 100 && afX>0) return;
-
-	mfLampOil += afX;
-	if(mfLampOil > 100) mfLampOil = 100;
-	if(mfLampOil < 0) mfLampOil = 0;
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::AddTerrorEnemy(iLuxEnemy *apEnemy)
-{
-	m_setTerrorEnemies.insert(apEnemy);
-}
-
-void cLuxPlayer::RemoveTerrorEnemy(iLuxEnemy *apEnemy)
-{
-	m_setTerrorEnemies.erase(apEnemy);
-}
-
-void cLuxPlayer::ClearTerrorEnemies()
-{
-	m_setTerrorEnemies.clear();
-}
-
-void cLuxPlayer::StopTerrorSound()
-{
-	if(mpTerrorSound && gpBase->mpEngine->GetSound()->GetSoundHandler()->IsValid(mpTerrorSound, mlTerrorSoundID))
-	{
-		mpTerrorSound->Stop();
-		mpTerrorSound = NULL;
-		mlTerrorSoundID = -1;
-	}
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::SetFocusText(const tWString &asText)
-{
-	if(msFocusText == asText) return;
-
-	msLastFocusText = msFocusText;
-	msFocusText = asText;
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::AddCoins(int alX)
-{
-	mlCoins += alX;
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::SetCurrentHandObjectDrawn(bool abX)
-{
-	cLuxInventory_Item *pItem = gpBase->mpInventory->GetEquippedHandItem();
-	if(pItem == NULL) return;
-
-	////////////////
-	// Draw
-    if(abX)
-	{
-		mpHands->SetActiveHandObject(pItem->GetSubType());
-	}
-	////////////////
-	// Holster
-	else
-	{
-		mpHands->SetActiveHandObject("");
-	}
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::FadeFOVMulTo(float afX, float afSpeed)
-{
-	mfFOVMulGoal = afX;
-	mfFOVMulSpeed = afSpeed;
-}
-
-void cLuxPlayer::FadeAspectMulTo(float afX, float afSpeed)
-{
-	mfAspectMulGoal = afX;
-	mfAspectMulSpeed = afSpeed;
-}
-
-void cLuxPlayer::FadeRollTo(float afX, float afSpeedMul, float afMaxSpeed)
-{
-	mfRollGoal = afX;
-	mfRollSpeedMul = afSpeedMul;
-	mfRollMaxSpeed = afMaxSpeed;
-}
-
-void cLuxPlayer::FadeLeanRollTo(float afX, float afSpeedMul, float afMaxSpeed)
-{
-	mfLeanRollGoal = afX;
-	mfLeanRollSpeedMul = afSpeedMul;
-	mfLeanRollMaxSpeed = afMaxSpeed;
-}
-
-void cLuxPlayer::SetRoll(float afX)
-{
-	mfRoll = afX;
-	mfRollGoal = afX;
-
-}
-
-//-----------------------------------------------------------------------
-
-eLuxFocusIconStyle cLuxPlayer::StringToFocusIconStyle(const tString& asX)
-{
-	tString sLowCase = cString::ToLowerCase(asX);
-	
-	if(sLowCase=="default")
-		return eLuxFocusIconStyle_Default;
-	else if(sLowCase=="simple")
-		return eLuxFocusIconStyle_Simple;
-	else
-		Log("Error converting string to FocusIconStyle : '%s'\n", asX.c_str());
-
-	return eLuxFocusIconStyle_Default;
-}
-
-tString cLuxPlayer::FocusIconStyleToString(eLuxFocusIconStyle aX)
-{
-	if(aX==eLuxFocusIconStyle_Default)
-		return "Default";
-	else if(aX==eLuxFocusIconStyle_Simple)
-		return "Simple";
-
-	return "Default";
-}
-
-//-----------------------------------------------------------------------
-
-//////////////////////////////////////////////////////////////////////////
-// Free cam
-//////////////////////////////////////////////////////////////////////////
-
-//-----------------------------------------------------------------------
 
 void cLuxPlayer::SetFreeCamActive(bool abX)
 {
 	mbFreeCameraActive = abX;
-
-	if (abX)
-	{
-		mpCharBody->SetCamera(NULL);
-	}
-	else
-	{
-		mpCharBody->SetCamera(mpCamera);
-	}
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxPlayer::SetFreeCamSpeed(float afSpeed)
-{
-	mfFreeCameraSpeed = afSpeed;
+	if(mpCharBody) mpCharBody->SetCamera(abX ? NULL : mpCamera);
 }
 
 //-----------------------------------------------------------------------
 
 //////////////////////////////////////////////////////////////////////////
-// PRIVATE METHODS
+// SETUP
 //////////////////////////////////////////////////////////////////////////
 
 //-----------------------------------------------------------------------
 
-bool cLuxPlayer::CanDrawCrossHair()
-{
-	if(gpBase->mpMessageHandler->IsPauseMessageActive()) return false;
-	if(mbScriptShowFocusIconAndCrossHair==false) return false;
-	if(mbShowCrossHair==false && mState != eLuxPlayerState_UseItem)
-	{
-		if(mpEntityInFocus)
-		{
-			if(mpEntityInFocus->CanInteract(mpBodyInFocus) && mpEntityInFocus->GetInteractionDisabled()==false && mfCurrentFocusDistance <= mpEntityInFocus->GetMaxFocusDistance()) 
-				return true;
-			else
-				return false;
-		}
-		else
-		{
-			return false;
-		}
-	}
-	return true;
+void cLuxPlayer::InitMembers() {
+  mpScriptPlayer = NULL;
+  mpCurrentScriptState = NULL;
+  mpCurrentScriptMoveState = NULL;
+
+  mfMaxHealth = 1.0f;
+  mlLiquidCheckCount = 0;
+  mpCharBodyCallback = NULL;
+
+  mvBaseCameraPosAdd = 0;
+  mvCameraPosAddSum = 0;
+
+  mfFOVGoal = -1;
+  mfFOVSpeed = 0;
+  mbFOVFading = false;
+
+  mbCameraLockActive = false;
+
+  mbCameraRotateActive = false;
+  mvCameraRotateTarget = 0;
+  mbCameraRotateLocal = false;
+  mfCameraRotateAcc = 0;
+  mfCameraRotateSpeedMul = 0;
+  mfCameraRotateMaxSpeed = 0;
+  mvCameraRotateSpeed = 0;
+
+  mbAutomoveActive = false;
+  mvAutomoveTarget = 0;
+  mfAutomoveAcc = 0;
+  mfAutomoveSpeedMul = 0;
+  mfAutomoveMaxSpeed = 0;
+
+  mvAvgSpeedSamples.assign(20, 0.0f);
+  mlAvgSpeedCount = 0;
+  mlAvgSpeedPos = 0;
+  mfAvgMoveSpeed = 0;
+  mvAvgDirSamples.assign(20, cVector3f(0));
+  mlAvgDirCount = 0;
+  mlAvgDirPos = 0;
+  mvAvgMoveDir = cVector3f(0, 0, -1);
+
+  mvCameraTracking.assign(10, cVector2f(0));
+  mlCameraTrackingCount = 0;
+  mlCameraTrackingPos = 0;
+  mvCameraTrackingAvg = 0;
+  mvLastCameraAngles = 0;
+
+  mfTimeSincePhysicsInteraction = 99999.0f;
 }
 
 //-----------------------------------------------------------------------
 
-void cLuxPlayer::DrawHud(float afFrameTime)
-{
-	cVector2f vSetSize = gpBase->mvHudVirtualCenterSize;
+bool cLuxPlayer::LoadScript() {
+  tString sFile = Interface<cLuxBase>::Get()->mpGameCfg->GetString("ScriptFiles", "Player", "");
+  if (sFile == "")
+    FatalError("game.cfg has no ScriptFiles/Player entry.\n");
 
-	/////////////////////////////////////////
-	// Cross hair
-	if(CanDrawCrossHair())
-	{
-        cGuiGfxElement *pCrossGfx = GetCurrentStateData() ? GetCurrentStateData()->GetCrosshair() : NULL;
-		if(pCrossGfx)
-		{
-			cVector2f vGfxSize = pCrossGfx->GetImageSize();
-			cVector2f vPos = (vSetSize - vGfxSize)/2.0f;
-			cVector3f vFinalPos = cVector3f(vPos.x, vPos.y,1);
+  DestroyStates();
 
-			if(mvStates[mState]->OnDrawCrossHair(pCrossGfx,vFinalPos, vGfxSize))
-			{
-				//Log("Drawcrosshair: %p\n", pCrossGfx);
-				gpBase->mpGameHudSet->DrawGfx(pCrossGfx,vFinalPos,vGfxSize,cColor(1,1));
-			}
-		}
-	}
-	
-	/////////////////////////////////////////
-	// Focus text
-	float fFocusTextY = 450;
-	if(msFocusText != _W(""))
-	{
-		tWStringVec vRows;
-		mpFocusFont->GetWordWrapRows(500, 22, 22, msFocusText,&vRows);
-        
-		for(size_t i=0; i<vRows.size(); ++i)
-			gpBase->mpGameHudSet->DrawFont(vRows[i],mpFocusFont,cVector3f(400, fFocusTextY+i*24,1),22,cColor(1,mfFocusTextAlpha),	eFontAlign_Center);
-	}
-	else if(mfFocusTextAlpha >0)
-	{
-		tWStringVec vRows;
-		mpFocusFont->GetWordWrapRows(500, 22, 22, msLastFocusText,&vRows);
+  if (mpScriptPlayer == NULL)
+    mpScriptPlayer = hplNew(cLuxScriptObject, ());
 
-		for(size_t i=0; i<vRows.size(); ++i)
-			gpBase->mpGameHudSet->DrawFont(vRows[i],mpFocusFont,cVector3f(400, fFocusTextY+i*24,1),22,cColor(1,mfFocusTextAlpha),	eFontAlign_Center);
-	}
+  // Init() calls AddState / AddMoveState.
+  if (mpScriptPlayer->Load("LuxPlayer", sFile, "cScrPlayer", "cLuxPlayer",
+                           this) == false)
+    FatalError("Could not load player script '%s'.\n", sFile.c_str());
+
+  Log("Loaded script player '%s': %d states, %d move states\n", sFile.c_str(),
+      (int)m_mapScriptStates.size(), (int)m_mapScriptMoveStates.size());
+  return true;
 }
 
 //-----------------------------------------------------------------------
 
-void cLuxPlayer::RunHelperMessage(eUpdateableMessage aMessage, float afX)
-{
-	// Script mode never resets the legacy helpers; they must stay idle.
-	if(mbScriptMode) return;
-	for(size_t i=0; i<mvHelpers.size(); ++i)
-	{
-		iLuxPlayerHelper *pHelper = mvHelpers[i];
-		pHelper->RunMessage(aMessage, afX);
-	}
+void cLuxPlayer::DestroyStates() {
+  mpCurrentScriptState = NULL;
+  mpCurrentScriptMoveState = NULL;
+  for (auto &it : m_mapScriptStates)
+    hplDelete(it.second);
+  for (auto &it : m_mapScriptMoveStates)
+    hplDelete(it.second);
+  m_mapScriptStates.clear();
+  m_mapScriptMoveStates.clear();
 }
 
 //-----------------------------------------------------------------------
 
-void cLuxPlayer::RunHelperLuxMessage(eLuxUpdateableMessage aMessage, void *apData)
-{
-	for(size_t i=0; i<mvHelpers.size(); ++i)
-	{
-		iLuxPlayerHelper *pHelper = mvHelpers[i];
-		pHelper->LuxRunMessage(aMessage, apData);
-	}
+void cLuxPlayer::AddState(const tString &asName, int alId,
+                          const tString &asScriptFile,
+                          const tString &asScriptClass) {
+  if (m_mapScriptStates.find(alId) != m_mapScriptStates.end()) {
+    Error("Player state id %d ('%s') added twice!\n", alId, asName.c_str());
+    return;
+  }
+  cLuxScriptPlayerState *pState = hplNew(
+      cLuxScriptPlayerState, (asName, asScriptFile, asScriptClass, alId, this));
+  m_mapScriptStates[alId] = pState;
+  pState->LoadScript();
+}
+
+void cLuxPlayer::AddMoveState(const tString &asName, int alId,
+                              const tString &asScriptFile,
+                              const tString &asScriptClass) {
+  if (m_mapScriptMoveStates.find(alId) != m_mapScriptMoveStates.end()) {
+    Error("Player move state id %d ('%s') added twice!\n", alId,
+          asName.c_str());
+    return;
+  }
+  cLuxScriptMoveState *pState = hplNew(
+      cLuxScriptMoveState, (asName, asScriptFile, asScriptClass, alId, this));
+  m_mapScriptMoveStates[alId] = pState;
+  pState->LoadScript();
+}
+
+//////////////////////////////////////////////////////////////////////////
+// STATES
+//////////////////////////////////////////////////////////////////////////
+
+//-----------------------------------------------------------------------
+
+void cLuxPlayer::ChangeState(int alId) {
+  auto it = m_mapScriptStates.find(alId);
+  if (it == m_mapScriptStates.end()) {
+    Error("Could not change to state id %d. It does not exist!\n", alId);
+    return;
+  }
+  cLuxScriptPlayerState *pNew = it->second;
+  if (pNew == mpCurrentScriptState)
+    return;
+
+  int lPrevId = -1;
+  if (mpCurrentScriptState) {
+    lPrevId = mpCurrentScriptState->GetId();
+    mpCurrentScriptState->OnLeaveState(alId);
+  }
+  mpCurrentScriptState = pNew;
+  mpCurrentScriptState->OnEnterState(lPrevId);
+}
+
+int cLuxPlayer::GetCurrentStateId() {
+  return mpCurrentScriptState ? mpCurrentScriptState->GetId() : -1;
+}
+
+const tString &cLuxPlayer::GetCurrentStateName() {
+  static const tString sEmpty;
+  return mpCurrentScriptState ? mpCurrentScriptState->GetName() : sEmpty;
+}
+
+void cLuxPlayer::ChangeMoveState(int alId) {
+  auto it = m_mapScriptMoveStates.find(alId);
+  if (it == m_mapScriptMoveStates.end()) {
+    Error("Could not change to move state id %d. It does not exist!\n", alId);
+    return;
+  }
+  cLuxScriptMoveState *pNew = it->second;
+  if (pNew == mpCurrentScriptMoveState)
+    return;
+
+  int lPrevId = -1;
+  if (mpCurrentScriptMoveState) {
+    lPrevId = mpCurrentScriptMoveState->GetId();
+    mpCurrentScriptMoveState->OnLeaveState(alId);
+  }
+  mpCurrentScriptMoveState = pNew;
+  mpCurrentScriptMoveState->OnEnterState(lPrevId);
+}
+
+int cLuxPlayer::GetCurrentMoveStateId() {
+  return mpCurrentScriptMoveState ? mpCurrentScriptMoveState->GetId() : -1;
+}
+
+const tString &cLuxPlayer::GetCurrentMoveStateName() {
+  static const tString sEmpty;
+  return mpCurrentScriptMoveState ? mpCurrentScriptMoveState->GetName()
+                                  : sEmpty;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// MAIN CALLBACKS
+//////////////////////////////////////////////////////////////////////////
+
+//-----------------------------------------------------------------------
+
+// Retail ResetBasicProperties: health, camera, fades, then state 0 / move state
+// 0.
+void cLuxPlayer::ResetBasicProperties() {
+  mbActive = true;
+  mfMaxHealth = 1.0f;
+  mfHealth = 1.0f;
+  mfTimeSincePhysicsInteraction = 99999.0f;
+
+  mfFOVGoal = -1;
+  mfFOVSpeed = 0;
+  mbFOVFading = false;
+  mfFOV = mfUserFOV;
+  if (mpCamera)
+    mpCamera->SetFOV(mfFOV);
+  mfFOVMul = 1.0f;
+  mfFOVMulGoal = 1.0f;
+  mfAspectMul = 1.0f;
+  mfAspectMulGoal = 1.0f;
+  mvCameraRolls.clear();
+
+  mbCameraLockActive = false;
+  mbCameraRotateActive = false;
+  mbAutomoveActive = false;
+
+  mpCamera->SetRoll(0);
+  mpCamera->SetPitch(0);
+  mpCamera->SetYaw(0);
+  mpCamera->SetFOV(mfFOV * mfFOVMul);
+  mpCamera->SetAspect(GetScreenAspect() * mfAspectMul);
+
+  float fPitchMin =
+      Interface<cLuxBase>::Get()->mpGameCfg->GetFloat("Player", "CameraPitchLimit_Min", -70);
+  float fPitchMax =
+      Interface<cLuxBase>::Get()->mpGameCfg->GetFloat("Player", "CameraPitchLimit_Max", 70);
+  mpCamera->SetPitchLimits(cMath::ToRad(fPitchMin), cMath::ToRad(fPitchMax));
+
+  EnterDefaultStates();
+
+  m_mapVisibilityRangeMul.clear();
+  m_mapVisibilityMaxRange.clear();
+}
+
+// Enter state 0 and move state 0 without a leave call (retail does the same).
+void cLuxPlayer::EnterDefaultStates() {
+  if (mpScriptPlayer == NULL)
+    return;
+  mpCurrentScriptState = NULL;
+  auto itS = m_mapScriptStates.find(0);
+  if (itS != m_mapScriptStates.end()) {
+    mpCurrentScriptState = itS->second;
+    mpCurrentScriptState->OnEnterState(-1);
+  }
+  mpCurrentScriptMoveState = NULL;
+  auto itM = m_mapScriptMoveStates.find(0);
+  if (itM != m_mapScriptMoveStates.end()) {
+    mpCurrentScriptMoveState = itM->second;
+    mpCurrentScriptMoveState->OnEnterState(-1);
+  }
+}
+
+// Retail 0x8ff510: runs on Reset and at the start of OnMapEnter.
+void cLuxPlayer::ResetMapSpecifics() {
+  mvUsedLiquidAreas.clear();
+  mlCameraTrackingCount = mlCameraTrackingPos = 0;
+  mvCameraTrackingAvg = 0;
+  mfFOVMul = mfFOVMulGoal = 1.0f;
+  mfAspectMul = mfAspectMulGoal = 1.0f;
+  mvCameraRolls.clear();
+  m_mapVisibilityRangeMul.clear();
+  m_mapVisibilityMaxRange.clear();
+  EnterDefaultStates();
+  mbAutomoveActive = false;
 }
 
 //-----------------------------------------------------------------------
 
-void cLuxPlayer::UpdateHeadPosAdd(float afTimeStep)
-{
-	cVector3f vAdd = mvCameraPosAdd;
+void cLuxPlayer::Reset() {
+  if (mpScriptPlayer == NULL)
+    LoadScript();
+  mpCharBody = NULL;
+  mfLookSpeedMul = 1.0f;
+  mvCameraPosAddSum = 0;
+  m_mapCameraPosAdds.clear();
+  mlAvgSpeedCount = mlAvgSpeedPos = 0;
+  mlAvgDirCount = mlAvgDirPos = 0;
+  mfAvgMoveSpeed = 0;
+  mbFreeCameraActive = false;
+  mfFreeCameraSpeed = 0.1f;
 
-	/////////////////////////
-	// Iterate different head offsets and add
-    for(size_t i=0; i<mvHeadPosAdds.size(); ++i)
-	{
-		cLuxHeadPosAdd *pPosAdd = &mvHeadPosAdds[i];
+  DestroyCollideCallbacks();
 
-		/////////////////////
-		// Movement
-		if(pPosAdd->mbMoving)
-		{
-			cVector3f vDir = pPosAdd->mvMoveGoal - pPosAdd->mvAdd;
-			float fDist = vDir.Length();
-			vDir = vDir / fDist;
-			
-			//If close enough to goal, slow down.
-            float fSpeed = pPosAdd->mfMoveSpeed;
-			if(fDist < pPosAdd->mfMoveSlowDownDist)
-			{
-				fSpeed *= fDist / pPosAdd->mfMoveSlowDownDist;
-			}
+  ResetBasicProperties();
+  ResetMapSpecifics();
 
-			pPosAdd->mvAdd += vDir * fSpeed * afTimeStep;
-
-			if(fDist < 0.001f)
-			{
-				pPosAdd->mbMoving = false;
-				pPosAdd->mvAdd = pPosAdd->mvMoveGoal;
-			}
-		}
-
-		vAdd += pPosAdd->mvAdd;
-	}
-	mvHeadPosAddSum = vAdd - mvCameraPosAdd;
-
-	
-	mpCharBody->SetCameraPosAdd(vAdd);
+  mpScriptPlayer->CallVoid("void Reset()");
+  for (auto &it : m_mapScriptMoveStates)
+    it.second->Reset();
+  for (auto &it : m_mapScriptStates)
+    it.second->Reset();
 }
 
 //-----------------------------------------------------------------------
 
-void cLuxPlayer::UpdateCamera(float afTimeStep)
-{
-	if (mbFreeCameraActive) return;
+void cLuxPlayer::Update(float afTimeStep) {
+  cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
+  if (pMap == NULL)
+    return;
 
+  mpScriptPlayer->CallFloat("void Update(float)", afTimeStep);
+  if (mpCurrentScriptState)
+    mpCurrentScriptState->Update(afTimeStep);
+  if (mpCurrentScriptMoveState)
+    mpCurrentScriptMoveState->Update(afTimeStep);
 
-	////////////////
-	// FOV
-	if(mfFOVMul != mfFOVMulGoal)
-	{
-		float fSpeed = (mfFOVMulGoal - mfFOVMul) * mfFOVMulSpeed;
-		mfFOVMul += afTimeStep * fSpeed;
-		
-		if(cMath::Abs(mfFOVMulGoal - mfFOVMul) < 0.004f) 
-			mfFOVMul = mfFOVMulGoal;
+  CheckCollisionCallback("Player", pMap);
 
-		mpCamera->SetFOV(mfFOV*mfFOVMul);
-	}
+  UpdateAverageMovement(afTimeStep);
 
-	////////////////
-	// Aspect
-	if(mfAspectMul != mfAspectMulGoal)
-	{
-		float fSpeed = (mfAspectMulGoal - mfAspectMul) * mfAspectMulSpeed;
-		mfAspectMul += afTimeStep * fSpeed;
-		
-		if(cMath::Abs(mfAspectMulGoal - mfAspectMul) < 0.004f) mfAspectMul = mfAspectMulGoal;
+  if (mfTimeSincePhysicsInteraction < 99999.0f)
+    mfTimeSincePhysicsInteraction += afTimeStep;
 
-		mpCamera->SetAspect(GetScreenAspect()*mfAspectMul);
-	}
+  UpdateCameraPosAdd(afTimeStep);
+  UpdateCameraRotate(afTimeStep);
+  UpdateAutomoveCharBody(afTimeStep);
+  UpdateCameraMovementTracking(afTimeStep);
+  UpdateCameraPropertyFading(afTimeStep);
+}
 
-	bool bUpdatedRoll = false;
-	////////////////
-	// Roll
-	if(mfRoll != mfRollGoal)
-	{
-		float fSpeed = (mfRollGoal - mfRoll) * mfRollSpeedMul;
-		if(fSpeed > mfRollMaxSpeed) fSpeed = mfRollMaxSpeed;
-		if(fSpeed < -mfRollMaxSpeed) fSpeed = -mfRollMaxSpeed;
-		
-		mfRoll += afTimeStep * fSpeed;
+void cLuxPlayer::PostUpdate(float afTimeStep) {
+  if (Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() == NULL)
+    return;
 
-		if(cMath::Abs(mfRollGoal - mfRoll) < 0.004f) mfRoll = mfRollGoal;
-
-		bUpdatedRoll = true;
-	}
-
-	////////////////
-	// Lean Roll
-	if(mfLeanRoll != mfLeanRollGoal)
-	{
-		float fSpeed = (mfLeanRollGoal - mfLeanRoll) * mfLeanRollSpeedMul;
-		if(fSpeed > mfLeanRollMaxSpeed) fSpeed = mfLeanRollMaxSpeed;
-		if(fSpeed < -mfLeanRollMaxSpeed) fSpeed = -mfLeanRollMaxSpeed;
-
-		mfLeanRoll += afTimeStep * fSpeed;
-
-		if(cMath::Abs(mfLeanRollGoal - mfLeanRoll) < 0.004f) mfLeanRoll = mfLeanRollGoal;
-
-		bUpdatedRoll = true;
-	}
-
-	if(bUpdatedRoll)
-		mpCamera->SetRoll(mfRoll + mfLeanRoll);
-
-	////////////////
-	// Cam pos
-	if(mvCamAnimPos != mvCamAnimPosGoal)
-	{
-		cVector3f vDir = mvCamAnimPosGoal - mvCamAnimPos;
-		float fSpeed = vDir.Length() * mfCamAnimPosSpeedMul;
-		if(fSpeed > mfCamAnimPosMaxSpeed) fSpeed = mfCamAnimPosMaxSpeed;
-		vDir.Normalize();
-
-        mvCamAnimPos += vDir * fSpeed;
-	}
-
+  mpScriptPlayer->CallFloat("void PostUpdate(float)", afTimeStep);
+  if (mpCurrentScriptState)
+    mpCurrentScriptState->PostUpdate(afTimeStep);
+  if (mpCurrentScriptMoveState)
+    mpCurrentScriptMoveState->PostUpdate(afTimeStep);
 }
 
 //-----------------------------------------------------------------------
 
-void cLuxPlayer::UpdateTerror(float afTimeStep)
-{
-	if(m_setTerrorEnemies.empty() || IsDead())
-	{
-		mfTerror -= mfTerrorDecSpeed * afTimeStep;
-		if(mfTerror < 0) mfTerror =0;
-	}
-	else
-	{
-		float fSpeed = mpCharBody->GetVelocity(afTimeStep).Length();
+void cLuxPlayer::OnMapEnter(cLuxMap *apMap) {
+  ResetMapSpecifics();
+  mpScriptPlayer->CallObject("void OnMapEnter(cLuxMap@)", apMap);
+  for (auto &it : m_mapScriptMoveStates)
+    it.second->OnMapEnter(apMap);
+  for (auto &it : m_mapScriptStates)
+    it.second->OnMapEnter(apMap);
+}
 
-		mfTerror += mfTerrorIncSpeed * afTimeStep; //+ fSpeed * afTimeStep * 0.1f;
-		if(mfTerror > 1) mfTerror = 1;
-	}
+void cLuxPlayer::OnMapLeave(cLuxMap *apMap) {
+  mpScriptPlayer->CallObject("void OnMapLeave(cLuxMap@)", apMap);
+  for (auto &it : m_mapScriptMoveStates)
+    it.second->OnMapLeave(apMap);
+  for (auto &it : m_mapScriptStates)
+    it.second->OnMapLeave(apMap);
 
-
-	cSoundHandler *pSoundHandler = gpBase->mpEngine->GetSound()->GetSoundHandler();
-
-	// Terror sound turned off in Options > Sound
-	if(gpBase->mpGlobalDataHandler->GetTerrorSoundEnabled()==false)
-	{
-		if(mpTerrorSound && pSoundHandler->IsValid(mpTerrorSound, mlTerrorSoundID))
-			mpTerrorSound->GetChannel()->Stop();
-		mpTerrorSound = NULL;
-		mlTerrorSoundID = -1;
-		return;
-	}
-
-	if(mfTerror > 0)
-	{
-		if(mpTerrorSound == NULL)
-		{
-			mpTerrorSound = pSoundHandler->PlayGui(msTerrorSound,true,1.0f);
-			if(mpTerrorSound)
-			{
-				mpTerrorSound->SetVolumeMul(0.0f);
-				mlTerrorSoundID = mpTerrorSound->GetId();
-			}
-		}
-	}
-	if(mpTerrorSound && pSoundHandler->IsValid(mpTerrorSound, mlTerrorSoundID))
-	{
-		mpTerrorSound->SetVolumeMul(mfTerror);
-		if(mfTerror <= 0)
-		{
-			mpTerrorSound->GetChannel()->Stop();
-			mpTerrorSound = NULL;
-			mlTerrorSoundID = -1;
-		}
-	}
+  DestroyCollideCallbacks();
+  m_mapCameraPosAdds.clear();
+  mvCameraRolls.clear();
+  mfFOVMul = mfFOVMulGoal = 1.0f;
+  mfAspectMul = mfAspectMulGoal = 1.0f;
+  mpCamera->SetRoll(0);
+  mpCamera->SetFOV(mfFOV * mfFOVMul);
+  mpCamera->SetAspect(GetScreenAspect() * mfAspectMul);
 }
 
 //-----------------------------------------------------------------------
 
-void cLuxPlayer::SpinHead(float afSpeed)
-{
-	mvHeadSpinSpeed = cVector2f(cMath::RandRectf(-1,1), cMath::RandRectf(0,0.5f));
-	if(mvHeadSpinSpeed.x == 0 && mvHeadSpinSpeed.y == 0) mvHeadSpinSpeed.x = 1;
-	else mvHeadSpinSpeed.Normalize();
+// The script creates the character body (cScrPlayer.CreateWorldEntities ->
+// SetCharacterBody); then the states run, then the body gets player collide
+// flags.
+void cLuxPlayer::CreateWorldEntities(cLuxMap *apMap) {
+  mpScriptPlayer->CallObject("void PreloadData(cLuxMap@)", apMap);
+  mpScriptPlayer->CallObject("void CreateWorldEntities(cLuxMap@)", apMap);
+  if (mpCurrentScriptState)
+    mpCurrentScriptState->CreateWorldEntities(apMap);
+  if (mpCurrentScriptMoveState)
+    mpCurrentScriptMoveState->CreateWorldEntities(apMap);
 
-	mvHeadSpinSpeed *= afSpeed;
+  if (mpCharBody == NULL)
+    Error("Player script created no character body!\n");
+}
 
+void cLuxPlayer::DestroyWorldEntities(cLuxMap *apMap) {
+  mpScriptPlayer->CallObject("void DestroyWorldEntities(cLuxMap@)", apMap);
+  for (auto &it : m_mapScriptMoveStates)
+    it.second->DestroyWorldEntities(apMap);
+  for (auto &it : m_mapScriptStates)
+    it.second->DestroyWorldEntities(apMap);
+
+  if (mpCharBody) {
+    apMap->GetPhysicsWorld()->DestroyCharacterBody(mpCharBody);
+    mpCharBody = NULL;
+  }
 }
 
 //-----------------------------------------------------------------------
 
-void cLuxPlayer::UpdateHeadSpin(float afTimeStep)
-{
-	if(mvHeadSpinSpeed == 0)
-	{
-		return;
-	}
-	
-	mpCamera->AddPitch(mvHeadSpinSpeed.y * afTimeStep);
-	mpCamera->AddYaw(mvHeadSpinSpeed.x * afTimeStep);
-	mpCharBody->SetYaw(mpCamera->GetYaw());
+// Retail calls cScrPlayer.SetupStartPos(pos, angle, crouching); the script
+// places the body.
+void cLuxPlayer::PlaceAtStartNode(cLuxNode_PlayerStart *apNode) {
+  cVector3f vPos = apNode->GetPosition();
+  float fAngle = apNode->GetAngle();
 
-	float fLength = mvHeadSpinSpeed.Length();
-	cVector2f vDir = mvHeadSpinSpeed;
-	vDir.Normalize();
-	
-	fLength -= afTimeStep * mfHeadSpinDeacc;
-	if(fLength < 0) fLength = 0;
-    mvHeadSpinSpeed = vDir * fLength;	
+  mpCamera->SetPitch(0);
+  if (mpScriptPlayer->CallVector3FloatBool(
+          "void SetupStartPos(const cVector3f&in, float, bool)", vPos, fAngle,
+          apNode->GetCrouching()) == false) {
+    if (mpCharBody) {
+      mpCharBody->SetFeetPosition(vPos, false);
+      mpCharBody->SetYaw(fAngle);
+      mpCharBody->Update(0);
+    }
+  }
+  mpCamera->SetYaw(fAngle);
+}
+
+//////////////////////////////////////////////////////////////////////////
+// INPUT
+//////////////////////////////////////////////////////////////////////////
+
+//-----------------------------------------------------------------------
+
+// Chain of responsibility: state, move state, player script. Each step returns
+// true to pass the input on.
+void cLuxPlayer::OnAction(int alAction, bool abPressed) {
+  if (mpScriptPlayer == NULL || mbActive == false) {
+    return;
+  }
+
+  if (mpCurrentScriptState &&
+      mpCurrentScriptState->OnSubAction(alAction, abPressed) == false) {
+    return;
+  }
+  if (mpCurrentScriptMoveState &&
+      mpCurrentScriptMoveState->OnSubAction(alAction, abPressed) == false) {
+    return;
+  }
+  mpScriptPlayer->CallIntBool("void OnAction(int, bool)", alAction, abPressed);
+}
+
+void cLuxPlayer::OnAnalogInput(int alAnalogId, const cVector3f &avAmount) {
+  if (mpScriptPlayer == NULL || mbActive == false)
+    return;
+
+  if (mpCurrentScriptState &&
+      mpCurrentScriptState->OnSubAnalogInput(alAnalogId, avAmount) == false)
+    return;
+  if (mpCurrentScriptMoveState &&
+      mpCurrentScriptMoveState->OnSubAnalogInput(alAnalogId, avAmount) == false)
+    return;
+  mpScriptPlayer->CallIntVector3("void OnAnalogInput(int, const cVector3f&in)",
+                                 alAnalogId, avAmount);
+}
+
+void cLuxPlayer::OnExitPressed() {
+  if (mpScriptPlayer == NULL)
+    return;
+  if (mpCurrentScriptState && mpCurrentScriptState->OnSubExitPressed() == false)
+    return;
+  mpScriptPlayer->CallVoid("void OnExitPressed()");
+}
+
+//////////////////////////////////////////////////////////////////////////
+// HEALTH
+//////////////////////////////////////////////////////////////////////////
+
+//-----------------------------------------------------------------------
+
+void cLuxPlayer::GiveDamage(float afAmount, int alStrength, int aType,
+                            float afMinHealth, const tString &asSource) {
+  if (mfHealth <= 0)
+    return;
+  if (mpScriptPlayer)
+    mpScriptPlayer->CallFloatIntString(
+        "void OnDamageTaken(float, int, const tString&in)", afAmount, aType,
+        asSource);
+  AddHealth(-afAmount, afMinHealth);
+}
+
+void cLuxPlayer::AddHealth(float afX, float afMinHealth) {
+  float fPrev = mfHealth;
+  mfHealth = cMath::Max(afMinHealth, mfHealth + afX);
+  if (mfHealth > mfMaxHealth)
+    mfHealth = mfMaxHealth;
+  if (mfHealth <= 0 && fPrev > 0)
+    CallPlayerDeadCallback(-1, "");
+}
+
+void cLuxPlayer::CallPlayerDeadCallback(int alType, const tString &asSource) {
+  if (mpScriptPlayer)
+    mpScriptPlayer->CallIntString("void OnPlayerDead(int, const tString&in)",
+                                  alType, asSource);
+}
+
+//////////////////////////////////////////////////////////////////////////
+// BODY / COLLISION
+//////////////////////////////////////////////////////////////////////////
+
+//-----------------------------------------------------------------------
+
+// Retail cLuxPlayer_CharBodyCallback (0x8e57c0, 0x8e5990): the player script,
+// then the current state, then the current move state.
+class cLuxPlayer_CharBodyCallback : public iCharacterBodyCallback {
+public:
+  cLuxPlayer_CharBodyCallback(cLuxPlayer *apPlayer) : mpPlayer(apPlayer) {}
+
+  void OnGravityCollide(iCharacterBody *apCharBody, iPhysicsBody *apBody,
+                        cCollideData *apCollideData) override {
+    using A = cLuxScriptObject::cArg;
+    A vArgs[] = {A::O(apCharBody), A::O(apBody), A::O(apCollideData)};
+    Call("void CharBody_GravityCollide(iCharacterBody@, iPhysicsBody@, "
+         "cCollideData@)",
+         vArgs, 3);
+  }
+  void OnHitGround(iCharacterBody *apCharBody,
+                   const cVector3f &avVel) override {
+    using A = cLuxScriptObject::cArg;
+    A vArgs[] = {A::O(apCharBody), A::O(&avVel)};
+    Call("void CharBody_HitGround(iCharacterBody@, const cVector3f&in)", vArgs,
+         2);
+  }
+
+private:
+  void Call(const char *asDecl, const cLuxScriptObject::cArg *apArgs,
+            int alNum) {
+    if (mpPlayer->GetScriptPlayer() == NULL)
+      return;
+    mpPlayer->GetScriptPlayer()->CallArgs(asDecl, apArgs, alNum);
+    if (cLuxScriptPlayerState *pState = mpPlayer->GetCurrentScriptState())
+      pState->GetScript()->CallArgs(asDecl, apArgs, alNum);
+    if (cLuxScriptMoveState *pState = mpPlayer->GetCurrentScriptMoveState())
+      pState->GetScript()->CallArgs(asDecl, apArgs, alNum);
+  }
+  cLuxPlayer *mpPlayer;
+};
+
+void cLuxPlayer::SetCharacterBody(iCharacterBody *apBody) {
+  mpCharBody = apBody;
+  if (mpCharBody == NULL)
+    return;
+  mpCharBody->SetCamera(mpCamera);
+  if (mpCharBodyCallback == NULL)
+    mpCharBodyCallback = hplNew(cLuxPlayer_CharBodyCallback, (this));
+  mpCharBody->SetCallback(mpCharBodyCallback);
 }
 
 //-----------------------------------------------------------------------
 
-void cLuxPlayer::UpdateFocusText(float afTimeStep)
-{
-	if(	gpBase->mpMessageHandler->IsPauseMessageActive() || 
-		//gpBase->mpMessageHandler->IsMessageActive() || <- this interfeere with signs and stuff so not a good thing to have!
-		msFocusText == _W(""))
-	{
-		mfFocusTextAlpha -= afTimeStep*2.0f;
-		if(mfFocusTextAlpha < 0.0f) mfFocusTextAlpha =0;
-	}
-	else
-	{
-		mfFocusTextAlpha += afTimeStep*2.0f;
-		if(mfFocusTextAlpha > 1.0f) mfFocusTextAlpha =1;
-	}
+void cLuxPlayer::AddUsedLiquidArea(iLuxEntity *apArea) {
+  if (apArea && GetIsLiquidAreaUsed(apArea) == false)
+    mvUsedLiquidAreas.push_back(apArea->GetID());
+}
+
+void cLuxPlayer::RemoveUsedLiquidArea(iLuxEntity *apArea) {
+  if (apArea)
+    std::erase(mvUsedLiquidAreas, apArea->GetID());
+}
+
+bool cLuxPlayer::GetIsLiquidAreaUsed(iLuxEntity *apArea) {
+  return apArea && std::find(mvUsedLiquidAreas.begin(), mvUsedLiquidAreas.end(),
+                             apArea->GetID()) != mvUsedLiquidAreas.end();
+}
+
+// Retail 0x8ef080: true while the first used area is active. Areas that are
+// gone or inactive are dropped; every 100th call also drops areas the body no
+// longer touches.
+bool cLuxPlayer::IsInLiquid() {
+  cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
+  if (pMap == NULL)
+    return false;
+
+  bool bCheckBounds = mlLiquidCheckCount >= 100;
+  mlLiquidCheckCount = mlLiquidCheckCount > 99 ? 0 : mlLiquidCheckCount + 1;
+
+  while (mvUsedLiquidAreas.empty() == false) {
+    iLuxEntity *pArea =
+        pMap->GetEntityByID(mvUsedLiquidAreas.front(), eLuxEntityType_Area);
+    bool bKeep = pArea && pArea->IsActive();
+    if (bKeep && bCheckBounds && mpCharBody && pArea->GetBodyNum() > 0) {
+      bKeep = cMath::CheckBVIntersection(
+          *mpCharBody->GetCurrentBody()->GetBoundingVolume(),
+          *pArea->GetBody(0)->GetBoundingVolume());
+    }
+    if (bKeep)
+      return true;
+    mvUsedLiquidAreas.front() = mvUsedLiquidAreas.back();
+    mvUsedLiquidAreas.pop_back();
+  }
+  return false;
+}
+
+// Retail 0x8ef400
+float cLuxPlayer::GetLiquidHeight() {
+  cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
+  if (pMap == NULL || mpCharBody == NULL)
+    return 0;
+
+  float fSurface = -100000.0f;
+  for (int lID : mvUsedLiquidAreas) {
+    iLuxEntity *pArea = pMap->GetEntityByID(lID, eLuxEntityType_Area);
+    if (pArea == NULL || pArea->GetBodyNum() <= 0)
+      continue;
+    iPhysicsBody *pBody = pArea->GetBody(0);
+    fSurface = cMath::Max(fSurface, pBody->GetLocalPosition().y +
+                                        pBody->GetShape()->GetSize().y * 0.5f);
+  }
+  return fSurface - mpCharBody->GetFeetPosition().y;
 }
 
 //-----------------------------------------------------------------------
 
-void cLuxPlayer::UpdateAvgSpeed(float afTimeStep)
-{
-	float fSpeed = mpCharBody->GetVelocity(afTimeStep).Length();
-	mlstPrevSpeeds.push_back(fSpeed);
-	// A missing/zero MaxPrevSpeedsSaved emptied the list and made the average divide by zero
-	int lMaxPrevSpeeds = mlMaxPrevSpeeds > 0 ? mlMaxPrevSpeeds : 1;
-	while((int)mlstPrevSpeeds.size() > lMaxPrevSpeeds) mlstPrevSpeeds.erase(mlstPrevSpeeds.begin());
+bool cLuxPlayer::CheckEntityCollision(iLuxEntity *apEntity) {
+  cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
+  return apEntity && pMap && mpCharBody && CheckEntityCollision(apEntity, pMap);
+}
 
-	mfAvgSpeed = std::accumulate(mlstPrevSpeeds.begin(), mlstPrevSpeeds.end(), 0.0f);
-	mfAvgSpeed /= (float)mlstPrevSpeeds.size();
+bool cLuxPlayer::CheckBodyCollision(iPhysicsBody *apBody, cLuxMap *apMap) {
+  if (apMap == NULL)
+    apMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
+  if (apBody == NULL || apMap == NULL || mpCharBody == NULL)
+    return false;
+  iPhysicsBody *pOwn = mpCharBody->GetCurrentBody();
+  if (cMath::CheckBVIntersection(*pOwn->GetBoundingVolume(),
+                                 *apBody->GetBoundingVolume()) == false)
+    return false;
+  cCollideData collideData;
+  collideData.SetMaxSize(1);
+  return apMap->GetPhysicsWorld()->CheckShapeCollision(
+      pOwn->GetShape(), pOwn->GetLocalMatrix(), apBody->GetShape(),
+      apBody->GetLocalMatrix(), collideData, 1, false);
+}
+
+bool cLuxPlayer::CheckCharacterCollision(iCharacterBody *apBody,
+                                         cLuxMap *apMap) {
+  return apBody && CheckBodyCollision(apBody->GetCurrentBody(), apMap);
 }
 
 //-----------------------------------------------------------------------
 
-void cLuxPlayer::CreateCharacterBody(iPhysicsWorld *apPhysicsWorld)
-{
-	mpCharBody = apPhysicsWorld->CreateCharacterBody("Player",mvBodySize);
-	
-	//TODO: Use config here.
-	mpCharBody->SetCustomGravity(	gpBase->mpGameCfg->GetVector3f("Player_Body","GravityForce",0) );
-	mpCharBody->SetCustomGravityActive(true);
-	mpCharBody->SetMass(mfDefaultMass);
-
-	mpCharBody->SetAccurateClimbing(	gpBase->mpGameCfg->GetBool("Player_Body","AccurateClimbing",false) );
-	mpCharBody->SetMaxNoSlideSlopeAngle(cMath::ToRad(gpBase->mpGameCfg->GetFloat("Player_Body","MaxNoSlideSlopeAngle",0) ) );
-	mpCharBody->SetMaxPushMass(			gpBase->mpGameCfg->GetFloat("Player_Body","MaxPushMass",0) );
-	mpCharBody->SetPushForce(			gpBase->mpGameCfg->GetFloat("Player_Body","PushForce",0) );
-	mpCharBody->SetCharacterMaxPushMass(gpBase->mpGameCfg->GetFloat("Player_Body","CharacterMaxPushMass",0) );
-	mpCharBody->SetCharacterPushForce(	gpBase->mpGameCfg->GetFloat("Player_Body","CharacterPushForce",0) );
-	mpCharBody->SetMaxStepSize(			gpBase->mpGameCfg->GetFloat("Player_Body","MaxStepSize",0) );
-	mpCharBody->SetMaxStepSizeInAir(	gpBase->mpGameCfg->GetFloat("Player_Body","MaxStepSizeInAir",0) );
-	mpCharBody->SetStepClimbSpeed(		gpBase->mpGameCfg->GetFloat("Player_Body","StepClimbSpeed",0) );
-	
-	mpCharBody->SetCamera(mpCamera);
-	mpCharBody->SetCameraPosAdd(mvCameraPosAdd);
-	mpCharBody->SetCameraSmoothPosNum(	gpBase->mpGameCfg->GetInt("Player_Body","CameraSmoothPosNum",0) );
-
-	//Create crouch extra
-	mpCharBody->AddExtraSize(mvBodyCrouchSize);
-
-	//temp placement!
-	mpCharBody->SetFeetPosition(cVector3f(8.5f, 5.2f, 9.25f));
-	mpCharBody->Update(0.001f);
-
-	//mpCharBody->SetActive(false);
+void cLuxPlayer::MoveToPosition(const cVector3f &avPos, float afAngle,
+                                bool abCrouching) {
+  mpScriptPlayer->CallVector3FloatBool(
+      "void SetupStartPos(const cVector3f&in, float, bool)", avPos, afAngle,
+      abCrouching);
 }
 
+void cLuxPlayer::OnUnderwaterEffectActive(bool abX,
+                                          bool abUseStartAndEndEffects) {
+  if (mpScriptPlayer == NULL)
+    return;
+  using A = cLuxScriptObject::cArg;
+  A vArgs[] = {A::B(abX), A::B(abUseStartAndEndEffects)};
+  mpScriptPlayer->CallArgs("void OnUnderwaterEffectActive(bool, bool)", vArgs,
+                           2);
+}
+
+int cLuxPlayer::GetCharacterState() {
+  int lState = 0;
+  if (mpScriptPlayer)
+    mpScriptPlayer->CallArgs("int GetCharacterState()", NULL, 0, NULL, &lState);
+  return lState;
+}
+
+void cLuxPlayer::SetCharacterState(int alState) {
+  if (mpScriptPlayer)
+    mpScriptPlayer->CallInt("void SetCharacterState(int)", alState);
+}
+
+// Retail 0x9011d0
+void cLuxPlayer::OnGui(float afTimeStep) {
+  if (mpScriptPlayer == NULL || mbActive == false)
+    return;
+  mpScriptPlayer->CallFloat("void OnGui(float)", afTimeStep);
+  if (mpCurrentScriptState)
+    mpCurrentScriptState->OnGui(afTimeStep);
+  if (mpCurrentScriptMoveState)
+    mpCurrentScriptMoveState->OnGui(afTimeStep);
+}
+
+void cLuxPlayer::AddCollideCallback(iLuxEntity *apEntity,
+                                    const tString &asCallbackFunc) {
+  AddCollideCallback(apEntity, asCallbackFunc, false, 0);
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CAMERA
+//////////////////////////////////////////////////////////////////////////
 
 //-----------------------------------------------------------------------
 
+void cLuxPlayer::cScriptMoveVector::Update(float afTimeStep) {
+  if (mbMoving == false)
+    return;
 
+  cVector3f vDelta = mvGoal - mvPos;
+  float fDist = vDelta.Length();
 
+  float fWantedSpeed = mfMaxSpeed;
+  if (mfSlowdownDist > fDist && mfSlowdownDist > 0)
+    fWantedSpeed = fDist / mfSlowdownDist * mfMaxSpeed;
+
+  float fStep = mfAcc * afTimeStep;
+  if (mfSpeed < fWantedSpeed) {
+    mfSpeed += fStep;
+    if (mfSpeed > fWantedSpeed)
+      mfSpeed = fWantedSpeed;
+  } else {
+    mfSpeed -= fStep;
+    if (mfSpeed < fWantedSpeed)
+      mfSpeed = fWantedSpeed;
+  }
+
+  if (fDist > 0)
+    mvPos += vDelta / fDist * mfSpeed * afTimeStep;
+
+  if (fDist < 0.001f) {
+    mbMoving = false;
+    mvPos = mvGoal;
+  }
+}
+
+void cLuxPlayer::SetCameraPosAdd(int alType, const cVector3f &avVector) {
+  cScriptMoveVector &vec = m_mapCameraPosAdds[alType];
+  vec.mvPos = avVector;
+  vec.mbMoving = false;
+}
+
+const cVector3f &cLuxPlayer::GetCameraPosAdd(int alType) {
+  return m_mapCameraPosAdds[alType].mvPos;
+}
+
+const cVector3f &cLuxPlayer::GetCameraPosAddGoal(int alType) {
+  return m_mapCameraPosAdds[alType].mvGoal;
+}
+
+void cLuxPlayer::MoveCameraPosAdd(int alType, const cVector3f &avGoal,
+                                  float afAcc, float afSpeed,
+                                  float afSlowdownDist) {
+  cScriptMoveVector &vec = m_mapCameraPosAdds[alType];
+  vec.mbMoving = true;
+  vec.mvGoal = avGoal;
+  vec.mfAcc = afAcc;
+  vec.mfMaxSpeed = afSpeed;
+  vec.mfSlowdownDist = afSlowdownDist;
+}
+
+void cLuxPlayer::UpdateCameraPosAdd(float afTimeStep) {
+  if (mpCharBody == NULL || mpCharBody->GetCamera() == NULL)
+    return;
+
+  cVector3f vSum = mvBaseCameraPosAdd;
+  for (auto &it : m_mapCameraPosAdds) {
+    it.second.Update(afTimeStep);
+    vSum += it.second.mvPos;
+  }
+  mvCameraPosAddSum = vSum - mvBaseCameraPosAdd;
+  mpCharBody->SetCameraPosAdd(vSum);
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxPlayer::FadeCameraRollTo(int alId, float afX, float afSpeedMul,
+                                  float afMaxSpeed) {
+  if (alId < 0)
+    return;
+  if ((size_t)alId >= mvCameraRolls.size())
+    mvCameraRolls.resize(alId + 1);
+  mvCameraRolls[alId].mfGoal = afX;
+  mvCameraRolls[alId].mfSpeedMul = afSpeedMul;
+  mvCameraRolls[alId].mfMaxSpeed = afMaxSpeed;
+}
+
+void cLuxPlayer::SetCameraRoll(int alId, float afX) {
+  if (alId < 0)
+    return;
+  if ((size_t)alId >= mvCameraRolls.size())
+    mvCameraRolls.resize(alId + 1);
+  mvCameraRolls[alId].mfRoll = afX;
+  mvCameraRolls[alId].mfGoal = afX;
+}
+
+void cLuxPlayer::UpdateCameraPropertyFading(float afTimeStep) {
+  // Base FOV (FadeCameraFOVTo: radians, -1 = the user's FOV; speed in radians
+  // per second)
+  bool bSetFOV = false;
+  if (mbFOVFading) {
+    const float fGoal = mfFOVGoal < 0 ? mfUserFOV : mfFOVGoal;
+    const float fStep = mfFOVSpeed * afTimeStep;
+    if (cMath::Abs(fGoal - mfFOV) <= fStep || mfFOVSpeed <= 0) {
+      mfFOV = fGoal;
+      if (mfFOVGoal < 0)
+        mbFOVFading = false;
+    } else
+      mfFOV += fGoal > mfFOV ? fStep : -fStep;
+    bSetFOV = true;
+  }
+
+  // FOV multiplier
+  if (mfFOVMul != mfFOVMulGoal) {
+    float fNew =
+        mfFOVMul + (mfFOVMulGoal - mfFOVMul) * mfFOVMulSpeed * afTimeStep;
+    mfFOVMul = cMath::Abs(mfFOVMulGoal - fNew) < 0.004f ? mfFOVMulGoal : fNew;
+    bSetFOV = true;
+  }
+  if (bSetFOV)
+    mpCamera->SetFOV(mfFOV * mfFOVMul);
+
+  // Aspect multiplier
+  if (mfAspectMul != mfAspectMulGoal) {
+    float fNew = mfAspectMul + (mfAspectMulGoal - mfAspectMul) *
+                                   mfAspectMulSpeed * afTimeStep;
+    mfAspectMul =
+        cMath::Abs(mfAspectMulGoal - fNew) < 0.004f ? mfAspectMulGoal : fNew;
+    mpCamera->SetAspect(GetScreenAspect() * mfAspectMul);
+  }
+
+  // Roll channels, summed
+  float fRoll = 0;
+  for (cScriptRoll &roll : mvCameraRolls) {
+    if (roll.mfRoll != roll.mfGoal) {
+      float fSpeed = cMath::Clamp((roll.mfGoal - roll.mfRoll) * roll.mfSpeedMul,
+                                  -roll.mfMaxSpeed, roll.mfMaxSpeed);
+      roll.mfRoll += fSpeed * afTimeStep;
+      if (cMath::Abs(roll.mfGoal - roll.mfRoll) < 0.0001f)
+        roll.mfRoll = roll.mfGoal;
+    }
+    fRoll += roll.mfRoll;
+  }
+  mpCamera->SetRoll(fRoll);
+}
+
+//-----------------------------------------------------------------------
+
+// Retail 0x8f0850: limits are relative to the current angles; a 0,0 pair
+// leaves that axis alone.
+void cLuxPlayer::EnableCameraLock(float afLocalYawMin, float afLocalYawMax,
+                                  float afLocalPitchMin,
+                                  float afLocalPitchMax) {
+  mbCameraLockActive = true;
+  if (afLocalYawMin != 0 || afLocalYawMax != 0)
+    mpCamera->SetYawLimits(mpCamera->GetYaw() + afLocalYawMin,
+                           mpCamera->GetYaw() + afLocalYawMax);
+  if (afLocalPitchMin != 0 || afLocalPitchMax != 0)
+    mpCamera->SetPitchLimits(mpCamera->GetPitch() + afLocalPitchMin,
+                             mpCamera->GetPitch() + afLocalPitchMax);
+}
+
+// Retail 0x8f08c0: pitch limits return to the config values, yaw is unlimited.
+void cLuxPlayer::DisableCameraLock() {
+  mbCameraLockActive = false;
+  float fPitchMin =
+      Interface<cLuxBase>::Get()->mpGameCfg->GetFloat("Player", "CameraPitchLimit_Min", -70);
+  float fPitchMax =
+      Interface<cLuxBase>::Get()->mpGameCfg->GetFloat("Player", "CameraPitchLimit_Max", 70);
+  mpCamera->SetPitchLimits(cMath::ToRad(fPitchMin), cMath::ToRad(fPitchMax));
+  mpCamera->SetYawLimits(0, 0);
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxPlayer::RotateCameraTowards(float afAcc, float afSpeedMul,
+                                     float afMaxSpeed,
+                                     const cVector3f &avLookAtPos,
+                                     bool abLocalCoord) {
+  mbCameraRotateActive = true;
+  mfCameraRotateAcc = afAcc;
+  mfCameraRotateSpeedMul = afSpeedMul;
+  mfCameraRotateMaxSpeed = afMaxSpeed;
+  SetRotateCameraTarget(avLookAtPos, abLocalCoord);
+}
+
+void cLuxPlayer::SetRotateCameraTarget(const cVector3f &avLookAtPos,
+                                       bool abLocalCoord) {
+  mvCameraRotateTarget = avLookAtPos;
+  mbCameraRotateLocal = abLocalCoord;
+}
+
+// Pitch (x) and yaw (y) still to turn before the camera looks at the target.
+static cVector2f CameraRotateDistance(cCamera *apCamera,
+                                      const cVector3f &avTarget, bool abLocal) {
+  cVector3f vTarget = abLocal ? apCamera->GetPosition() + avTarget : avTarget;
+  cVector3f vAngle =
+      cMath::GetAngleFromPoints3D(apCamera->GetPosition(), vTarget);
+  return cVector2f(
+      cMath::GetAngleDistanceRad(apCamera->GetPitch(), vAngle.x),
+      cMath::GetAngleDistanceRad(apCamera->GetYaw(), vAngle.y));
+}
+
+// Retail 0x8f0cf0
+float cLuxPlayer::GetRotateCameraTargetDistance() {
+  return CameraRotateDistance(mpCamera, mvCameraRotateTarget,
+                              mbCameraRotateLocal)
+      .Length();
+}
+
+// Retail 0x8f0dd0: the speed then falls to zero by afDeacc per update.
+void cLuxPlayer::StopCameraRotate(float afDeacc) {
+  mfCameraRotateAcc = afDeacc;
+  mbCameraRotateActive = false;
+  if (afDeacc == 0)
+    mvCameraRotateSpeed = 0;
+}
+
+// Retail 0x9004d0. The acceleration is applied per update, not per second.
+void cLuxPlayer::UpdateCameraRotate(float afTimeStep) {
+  if (mpCharBody == NULL)
+    return;
+
+  cVector2f vGoal(0);
+  if (mbCameraRotateActive) {
+    vGoal = luxcomponent::CameraRotateGoal(
+        CameraRotateDistance(mpCamera, mvCameraRotateTarget,
+                             mbCameraRotateLocal),
+        mfCameraRotateSpeedMul, mfCameraRotateMaxSpeed);
+  } else if (mvCameraRotateSpeed.x == 0 && mvCameraRotateSpeed.y == 0) {
+    return;
+  }
+
+  mvCameraRotateSpeed.x =
+      cMath::IncreaseTo(mvCameraRotateSpeed.x, mfCameraRotateAcc, vGoal.x);
+  mvCameraRotateSpeed.y =
+      cMath::IncreaseTo(mvCameraRotateSpeed.y, mfCameraRotateAcc, vGoal.y);
+
+  mpCamera->AddPitch(mvCameraRotateSpeed.x * afTimeStep);
+  if (mpCharBody->GetCamera() == mpCamera)
+    mpCharBody->AddYaw(mvCameraRotateSpeed.y * afTimeStep);
+  else
+    mpCamera->AddYaw(mvCameraRotateSpeed.y * afTimeStep);
+
+  if (mbCameraRotateActive == false && mvCameraRotateSpeed.SqrLength() < 0.001f)
+    mvCameraRotateSpeed = 0;
+}
+
+//-----------------------------------------------------------------------
+
+// Retail 0x8f1190
+void cLuxPlayer::AutomoveCharBodyTo(float afAcc, float afSpeedMul,
+                                    float afMaxSpeed,
+                                    const cVector3f &avPosition) {
+  if (mpCharBody == NULL)
+    return;
+  mbAutomoveActive = true;
+  mfAutomoveAcc = afAcc;
+  mfAutomoveSpeedMul = afSpeedMul;
+  mfAutomoveMaxSpeed = afMaxSpeed;
+  mvAutomoveTarget = avPosition;
+}
+
+// Retail 0x8f1210 returns the squared XZ distance.
+float cLuxPlayer::GetAutoMoveTargetDistance() {
+  if (mpCharBody == NULL)
+    return 0;
+  return cMath::Vector2DistSqrXZ(mpCharBody->GetPosition(), mvAutomoveTarget);
+}
+
+// Retail 0x900710: steers the body's XZ velocity, leaves Y to gravity.
+void cLuxPlayer::UpdateAutomoveCharBody(float afTimeStep) {
+  if (mbAutomoveActive == false || mpCharBody == NULL)
+    return;
+
+  const cVector3f &vPos = mpCharBody->GetPosition();
+  float vGoal[2];
+  if (luxcomponent::AutomoveGoalVelocity(
+          mvAutomoveTarget.x - vPos.x, mvAutomoveTarget.z - vPos.z,
+          mfAutomoveSpeedMul, mfAutomoveMaxSpeed, vGoal) == false) {
+    mbAutomoveActive = false;
+    return;
+  }
+
+  cVector3f vVel = mpCharBody->GetVelocity(afTimeStep);
+  mpCharBody->SetForceVelocity(
+      cVector3f(cMath::IncreaseTo(vVel.x, mfAutomoveAcc, vGoal[0]), vVel.y,
+                cMath::IncreaseTo(vVel.z, mfAutomoveAcc, vGoal[1])));
+}
+
+//-----------------------------------------------------------------------
+
+// Retail 0x9031e0
+void cLuxPlayer::SetMaxCameraTrackingAmount(int alSize) {
+  if (alSize <= 0 || (size_t)alSize == mvCameraTracking.size())
+    return;
+  mvCameraTracking.assign(alSize, cVector2f(0));
+  mlCameraTrackingCount = 0;
+  mlCameraTrackingPos = 0;
+}
+
+// Retail 0x900980: average yaw/pitch speed over the last samples.
+void cLuxPlayer::UpdateCameraMovementTracking(float afTimeStep) {
+  cVector2f vAngles(mpCamera->GetYaw(), mpCamera->GetPitch());
+  if (afTimeStep <= 0)
+    return;
+  mvCameraTracking[mlCameraTrackingPos] =
+      (vAngles - mvLastCameraAngles) / afTimeStep;
+  mvLastCameraAngles = vAngles;
+
+  if (mlCameraTrackingCount < mvCameraTracking.size())
+    ++mlCameraTrackingCount;
+  mlCameraTrackingPos = (mlCameraTrackingPos + 1) % mvCameraTracking.size();
+
+  cVector2f vSum(0);
+  for (size_t i = 0; i < mlCameraTrackingCount; ++i)
+    vSum += mvCameraTracking[i];
+  mvCameraTrackingAvg = vSum / (float)mlCameraTrackingCount;
+}
+
+//-----------------------------------------------------------------------
+
+// Ring buffers of body speed and direction (retail Update 0x8ffde0).
+void cLuxPlayer::UpdateAverageMovement(float afTimeStep) {
+  if (mpCharBody == NULL)
+    return;
+
+  cVector3f vVel = mpCharBody->GetVelocity(afTimeStep);
+  float fSpeed = vVel.Length();
+
+  mvAvgSpeedSamples[mlAvgSpeedPos] = fSpeed;
+  if (mlAvgSpeedCount < mvAvgSpeedSamples.size())
+    ++mlAvgSpeedCount;
+  mlAvgSpeedPos = (mlAvgSpeedPos + 1) % mvAvgSpeedSamples.size();
+  float fSum = 0;
+  for (size_t i = 0; i < mlAvgSpeedCount; ++i)
+    fSum += mvAvgSpeedSamples[i];
+  mfAvgMoveSpeed = fSum / (float)mlAvgSpeedCount;
+
+  cVector3f vDir = fSpeed > 1e-5f ? vVel / fSpeed : mpCharBody->GetForward();
+  mvAvgDirSamples[mlAvgDirPos] = vDir;
+  if (mlAvgDirCount < mvAvgDirSamples.size())
+    ++mlAvgDirCount;
+  mlAvgDirPos = (mlAvgDirPos + 1) % mvAvgDirSamples.size();
+  cVector3f vSum = 0;
+  for (size_t i = 0; i < mlAvgDirCount; ++i)
+    vSum += mvAvgDirSamples[i];
+  mvAvgMoveDir = vSum / (float)mlAvgDirCount;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// VISIBILITY
+//////////////////////////////////////////////////////////////////////////
+
+//-----------------------------------------------------------------------
+
+float cLuxPlayer::GetVisibilityRangeMul() {
+  float fMul = 1.0f;
+  for (auto &it : m_mapVisibilityRangeMul)
+    fMul *= it.second;
+  return fMul;
+}
+
+void cLuxPlayer::SetVisibilityRangeMul(int alId, float afX) {
+  m_mapVisibilityRangeMul[alId] = afX;
+}
+
+void cLuxPlayer::SetVisibilityMaxRange(int alId, float afX) {
+  if (afX < 0)
+    m_mapVisibilityMaxRange.erase(alId);
+  else
+    m_mapVisibilityMaxRange[alId] = afX;
+}
+
+float cLuxPlayer::GetVisibilityMaxRange() {
+  float fMax = -1;
+  for (auto &it : m_mapVisibilityMaxRange)
+    if (fMax < 0 || it.second < fMax)
+      fMax = it.second;
+  return fMax;
+}

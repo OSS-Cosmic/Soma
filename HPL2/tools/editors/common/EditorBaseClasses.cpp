@@ -307,6 +307,8 @@ void iEditorBase::Reset()
 	///////////////////////////////////////
 	// Clear Scene data
 	DestroyMapSunLight();
+	DestroyHpmDetailMeshes();
+	DestroyHpmTerrain();
 	if(mpEditorWorld)
 	{
 		// Back to neutral tone mapping until a map brings its own.
@@ -439,6 +441,101 @@ void iEditorBase::DestroyMapSunLight()
 	mpMapSunLight = NULL;
 }
 
+void iEditorBase::DestroyHpmDetailMeshes()
+{
+	cWorld* pWorld = mpEditorWorld ? mpEditorWorld->GetWorld() : NULL;
+	if(pWorld)
+		for(cMeshEntity* pEnt : mvHpmDetailMeshEntities) pWorld->DestroyMeshEntity(pEnt);
+	mvHpmDetailMeshEntities.clear();
+	for(cMesh* pMesh : mvHpmDetailMeshes) mpEngine->GetResources()->GetMeshManager()->Destroy(pMesh);
+	mvHpmDetailMeshes.clear();
+}
+
+void iEditorBase::LoadHpmDetailMeshes()
+{
+	DestroyHpmDetailMeshes();
+
+	cWorld* pWorld = mpEditorWorld ? mpEditorWorld->GetWorld() : NULL;
+	if(pWorld==NULL) return;
+
+	cHpmDocuments docs;
+	if(docs.Load(msSaveFilename)==false) return;
+	std::vector<cHpmDetailMeshInstance> vInstances;
+	for(const auto& track : docs.GetLoadedTracks())
+	{
+		if(track.first != "DetailMeshes" || track.second==NULL || track.second->RootElement()==NULL) continue;
+		HpmReadDetailMeshInstances(track.second->RootElement()->FirstChildElement("DetailMeshes"), vInstances);
+	}
+	if(vInstances.empty()) return;
+
+	cMeshManager* pMeshManager = mpEngine->GetResources()->GetMeshManager();
+	std::map<tString, cMesh*> mapMeshes;
+	int lCount = 0;
+	for(const cHpmDetailMeshInstance& inst : vInstances)
+	{
+		cMesh*& pMesh = mapMeshes[inst.msFile];
+		if(pMesh==NULL)
+		{
+			pMesh = pMeshManager->CreateMesh(inst.msFile);
+			if(pMesh==NULL) continue;
+			mvHpmDetailMeshes.push_back(pMesh);
+		}
+		cMeshEntity* pEnt = pWorld->CreateMeshEntity("HpmDetailMesh_" + cString::ToString(lCount++), pMesh);
+		if(pEnt==NULL) continue;
+		pEnt->SetRenderFlagBit(eRenderableFlag_ShadowCaster, false);
+		const cQuaternion qRot(inst.mvQuat[0], inst.mvQuat[1], inst.mvQuat[2], inst.mvQuat[3]);
+		const cVector3f vPos(inst.mvPos[0], inst.mvPos[1], inst.mvPos[2]);
+		pEnt->SetMatrix(cWorldLoaderHplMap::DetailMeshMatrix(pMesh, vPos, qRot, inst.mfRadius));
+		mvHpmDetailMeshEntities.push_back(pEnt);
+	}
+	Log("Detail meshes: %d instances shown (display only)\n", (int)mvHpmDetailMeshEntities.size());
+}
+
+void iEditorBase::DestroyHpmTerrain()
+{
+	cWorld* pWorld = mpEditorWorld ? mpEditorWorld->GetWorld() : NULL;
+	if(pWorld)
+		for(cMeshEntity* pEnt : mvHpmTerrainEntities) pWorld->DestroyMeshEntity(pEnt);
+	mvHpmTerrainEntities.clear();
+	// BuildHpmTerrain allocates the patch meshes itself; no manager owns them.
+	for(cMesh* pMesh : mvHpmTerrainMeshes) hplDelete(pMesh);
+	mvHpmTerrainMeshes.clear();
+}
+
+void iEditorBase::LoadHpmTerrain()
+{
+	DestroyHpmTerrain();
+
+	cWorld* pWorld = mpEditorWorld ? mpEditorWorld->GetWorld() : NULL;
+	if(pWorld==NULL) return;
+
+	cHpmDocuments docs;
+	if(docs.Load(msSaveFilename)==false) return;
+	tinyxml2::XMLElement* pTerrain = NULL;
+	for(const auto& track : docs.GetAllTracks())
+	{
+		if(track.first != "Terrain" || track.second==NULL || track.second->RootElement()==NULL) continue;
+		pTerrain = track.second->RootElement()->FirstChildElement("Terrain");
+	}
+	if(pTerrain==NULL) return;
+
+	std::vector<cHpmTerrainPatch> vPatches;
+	if(cWorldLoaderHplMap::BuildHpmTerrain(mpEngine->GetResources(), mpEngine->GetGraphics(), pTerrain,
+										   msSaveFilename, false, vPatches)==false)
+		return;
+
+	for(const cHpmTerrainPatch& patch : vPatches)
+	{
+		mvHpmTerrainMeshes.push_back(patch.mpMesh);
+		// The patch vertices are in world space: identity transform.
+		cMeshEntity* pEnt = pWorld->CreateMeshEntity("HpmTerrain_" + patch.mpMesh->GetName(), patch.mpMesh);
+		if(pEnt==NULL) continue;
+		pEnt->SetRenderFlagBit(eRenderableFlag_ShadowCaster, true);
+		mvHpmTerrainEntities.push_back(pEnt);
+	}
+	Log("Terrain: %d patches shown (display only)\n", (int)mvHpmTerrainEntities.size());
+}
+
 void iEditorBase::LoadMapLevelLighting(tinyxml2::XMLElement* apLevel)
 {
 	DestroyMapSunLight();
@@ -534,7 +631,15 @@ void iEditorBase::Load()
 
 	//////////////////////////////////
 	// Load Scene data
+	DestroyHpmDetailMeshes();
+	DestroyHpmTerrain();
 	mpEditorWorld->Load(pDoc);
+
+	if(bHpm)
+	{
+		LoadHpmDetailMeshes();
+		LoadHpmTerrain();
+	}
 
 	if(bHpm)
 	{

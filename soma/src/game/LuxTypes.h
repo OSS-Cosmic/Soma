@@ -32,9 +32,9 @@ using namespace hpl;
 
 //----------------------------------------------
 
-#define kTranslate(sCategory, sEntry) gpBase->mpEngine->GetResources()->Translate(sCategory, sEntry)
+#define kTranslate(sCategory, sEntry) Interface<cEngine>::Get()->GetResources()->Translate(sCategory, sEntry)
 // For strings added by this port that the retail .lang files do not have
-#define kTranslateOr(sCategory, sEntry, sFallback) gpBase->mpEngine->GetResources()->TranslateOr(sCategory, sEntry, sFallback)
+#define kTranslateOr(sCategory, sEntry, sFallback) Interface<cEngine>::Get()->GetResources()->TranslateOr(sCategory, sEntry, sFallback)
 
 #define kCopyToVar(aVar, aVal)	(aVar->aVal = aVal)
 #define kCopyFromVar(aVar, aVal)(aVal = aVar->aVal)
@@ -100,8 +100,6 @@ enum eLuxInputState
 	eLuxInputState_Null,
 	eLuxInputState_Game,
 	eLuxInputState_MainMenu,
-	eLuxInputState_Inventory,
-	eLuxInputState_Journal,
 	eLuxInputState_Debug,
 	eLuxInputState_PreMenu,
 	eLuxInputState_Credits,
@@ -191,24 +189,6 @@ enum eLuxMoveObjectType
 	eLuxMoveObjectType_Angular,
 
 	eLuxMoveObjectType_LastEnum
-};
-
-//----------------------------------------------
-
-enum eLuxItemType
-{
-	eLuxItemType_Puzzle,
-	eLuxItemType_Coins,
-	eLuxItemType_Note,
-	eLuxItemType_Diary,
-	eLuxItemType_Lantern,
-	eLuxItemType_Health,
-	eLuxItemType_Sanity,
-	eLuxItemType_LampOil,
-	eLuxItemType_Tinderbox,
-	eLuxItemType_HandObject,
-	
-	eLuxItemType_LastEnum
 };
 
 //----------------------------------------------

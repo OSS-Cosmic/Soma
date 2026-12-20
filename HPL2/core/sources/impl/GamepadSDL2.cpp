@@ -65,7 +65,7 @@ namespace hpl {
 
 			mpHaptic = SDL_HapticOpenFromJoystick(joy);
 
-			if(SDL_HapticRumbleInit(mpHaptic) != 0)
+			if(mpHaptic && SDL_HapticRumbleInit(mpHaptic) != 0)
 			{
 				if(mpHaptic) SDL_HapticClose(mpHaptic);
 				mpHaptic = NULL;
@@ -80,7 +80,12 @@ namespace hpl {
 			SDL_HapticRumbleStop(mpHaptic);
 			SDL_HapticClose(mpHaptic);
 		}
-		if(mpHandle) SDL_GameControllerClose(mpHandle);
+		if(mpHandle) {
+#if SDL_VERSION_ATLEAST(2,0,9)
+            SDL_GameControllerRumble(mpHandle, 0, 0, 0);
+#endif
+            SDL_GameControllerClose(mpHandle);
+        }
 	}
 
 
@@ -410,9 +415,16 @@ namespace hpl {
 
 	void cGamepadSDL2::SetRumble(float afValue, int alMillisec)
 	{
-		if(mpHaptic)
-		{
-			if(afValue > 0) SDL_HapticRumblePlay(mpHaptic, afValue, alMillisec);
+		if (!(afValue > 0) || alMillisec <= 0) { afValue = 0; alMillisec = 0; }
+        if (afValue > 1) afValue = 1;
+#if SDL_VERSION_ATLEAST(2,0,9)
+        const Uint16 strength = static_cast<Uint16>(afValue * 65535.f);
+        if (mpHandle && SDL_GameControllerRumble(mpHandle, strength, strength, alMillisec) == 0)
+            return;
+#endif
+        if(mpHaptic)
+        {
+            if(afValue > 0) SDL_HapticRumblePlay(mpHaptic, afValue, alMillisec);
 			else			SDL_HapticRumbleStop(mpHaptic);
 		}
 	}

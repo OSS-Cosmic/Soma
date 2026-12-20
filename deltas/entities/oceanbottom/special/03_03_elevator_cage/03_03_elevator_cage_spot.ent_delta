@@ -1,0 +1,65 @@
+<EntDelta Version="1" Target="entities/oceanbottom/special/03_03_elevator_cage/03_03_elevator_cage_spot.ent">
+    <Modify Category="Mesh" ID="16" Name="lamp_spot">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Modify Category="Mesh" ID="17" Name="lamp_spot_glass">
+        <SetAttr Active="true" SubMeshID="1" Tag="" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Modify Category="Mesh" ID="18" Name="lamp_cable1">
+        <SetAttr Active="true" SubMeshID="2" Tag="" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Remove Category="Shapes" ID="2" Name="ShapeBox_1" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeBox_1" WorldPos="-2.38045 4.8238 -2.37911" Rotation="0.253263 -0.75188 -0.362218" Scale="0.252431 0.150011 0.69021" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 3.3861e-41 -0.14923" RelativeRotation="1.5708 -1.20858 -1.5708" RelativeScale="0.184377 0.147477 8.70234e+11" />
+    </Add>
+    <Remove Category="Shapes" ID="11" Name="ShapeBox_2" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeBox_2" WorldPos="-2.0817 4.73111 -2.22167" Rotation="2.87979 -0.785397 -3.14159" Scale="0.0413148 0.0678446 0.454299" ShapeType="Box" Tag="" Active="true" RelativeTranslation="1.47136e-43 1.55544e-43 1.21913e-43" RelativeRotation="0 -0 0" RelativeScale="0 0 0" />
+    </Add>
+    <Remove Category="Shapes" ID="12" Name="ShapeBox_3" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeBox_3" WorldPos="-2.22272 4.73111 -2.08065" Rotation="2.87979 -0.785397 -3.14159" Scale="0.0413148 0.0678446 0.454299" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.00835514 -0.0463452 0.14923" RelativeRotation="2.87979 -0.785398 -3.14159" RelativeScale="0.0413148 0.0678446 0.454299" />
+    </Add>
+    <Modify Category="Bodies" ID="13" Name="Body_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="BlocksLight" />
+        <RemoveAttr Name="ModStamp" />
+    </Modify>
+    <Remove Category="Entities" ID="8" Name="PointLight_1" />
+    <Modify Category="Entities" ID="4" Name="SpotLight_1">
+        <SetAttr Active="true" Brightness="1" FalloffMap="" GoboType="Diffuse" Radius="20" SpotFalloffMap="" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+    <Modify Category="Entities" ID="5" Name="SpotLight_2">
+        <SetAttr Active="true" FalloffMap="" GoboType="Diffuse" SpotFalloffMap="" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+    <Modify Category="Entities" ID="6" Name="Billboard_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="7" Name="Billboard_2">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+</EntDelta>

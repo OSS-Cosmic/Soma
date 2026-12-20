@@ -116,7 +116,7 @@ void cLuxMainMenu_LoadGame::ExitPressed()
 {
 	if(mpGuiSet->PopUpIsActive()) return;
 
-	gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
+	Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
 }
 
 //-----------------------------------------------------------------------
@@ -160,13 +160,13 @@ void cLuxMainMenu_LoadGame::PopulateSavedGameList()
 	tLoadGameFileListMap mapSortedFiles;
 
 	tWStringList lstSavedGameFiles;
-	cPlatform::FindFilesInDir(lstSavedGameFiles, gpBase->msProfileSavePath, _W("*.sav"));
+	cPlatform::FindFilesInDir(lstSavedGameFiles, Interface<cLuxBase>::Get()->msProfileSavePath, _W("*.sav"));
 	
 	tWStringListIt it = lstSavedGameFiles.begin();
 	for(;it!=lstSavedGameFiles.end();++it)
 	{
 		const tWString& sSavedGameFile = *it;
-		tWString sPath = gpBase->msProfileSavePath + sSavedGameFile;
+		tWString sPath = Interface<cLuxBase>::Get()->msProfileSavePath + sSavedGameFile;
 
 		cDate date = cPlatform::FileModifiedDate(sPath);
 		mapSortedFiles.insert(tLoadGameFileListMap::value_type(date, sSavedGameFile));
@@ -178,7 +178,7 @@ void cLuxMainMenu_LoadGame::PopulateSavedGameList()
 	{
 		const tWString& sSavedGameFile = it->second;
 
-		mpLBSavedGames->AddItem(gpBase->mpSaveHandler->GetProperSaveName(sSavedGameFile));
+		mpLBSavedGames->AddItem(Interface<cLuxBase>::Get()->mpSaveHandler->GetProperSaveName(sSavedGameFile));
 		mvSavedGameFileNames.push_back(sSavedGameFile);
 	}
 }
@@ -189,15 +189,15 @@ void cLuxMainMenu_LoadGame::LoadGame(int alIdx)
 {
 	ExitCallback(NULL, cGuiMessageData(0));
 
-	gpBase->mpInputHandler->ChangeState(eLuxInputState_Game);
+	Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_Game);
 
-	gpBase->mpEngine->GetUpdater()->SetContainer("Default");
-	gpBase->mpEngine->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
+	Interface<cEngine>::Get()->GetUpdater()->SetContainer("Default");
+	Interface<cEngine>::Get()->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
 
-	gpBase->mpProgressLogHandler->CreateAndResetLogFile();
+	Interface<cLuxBase>::Get()->mpProgressLogHandler->CreateAndResetLogFile();
 
-	if(gpBase->mpSaveHandler->LoadGameFromFile(gpBase->msProfileSavePath+mvSavedGameFileNames[alIdx])==false)
-		gpBase->mpSaveHandler->ReturnToMainMenuAfterFailedLoad();
+	if(Interface<cLuxBase>::Get()->mpSaveHandler->LoadGameFromFile(Interface<cLuxBase>::Get()->msProfileSavePath+mvSavedGameFileNames[alIdx])==false)
+		Interface<cLuxBase>::Get()->mpSaveHandler->ReturnToMainMenuAfterFailedLoad();
 }
 
 //-----------------------------------------------------------------------
@@ -298,10 +298,10 @@ bool cLuxMainMenu_LoadGame::ExitCallback(iWidget* apWidget, const cGuiMessageDat
 	if(bOkPressed==false)
 		return true;
 
-	if(gpBase->mpCustomStory==NULL)
-        gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
+	if(Interface<cLuxBase>::Get()->mpCustomStory==NULL)
+        Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
 	else
-		gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_CustomStory);
+		Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_CustomStory);
 
 	return true; 
 }

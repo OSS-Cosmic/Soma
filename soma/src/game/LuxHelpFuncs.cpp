@@ -44,11 +44,11 @@ cLuxModelCache::~cLuxModelCache()
 
 void cLuxModelCache::Create()
 {
-	if(gpBase->mpMapHandler->GetCurrentMap()==NULL) return;
+	if(Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()==NULL) return;
 
 	///////////////////////////////
 	// Textures
-	cResourceBaseIterator texIt = gpBase->mpEngine->GetResources()->GetTextureManager()->GetResourceBaseIterator();
+	cResourceBaseIterator texIt = Interface<cEngine>::Get()->GetResources()->GetTextureManager()->GetResourceBaseIterator();
 	while(texIt.HasNext())
 	{
 		iResourceBase *pTex = texIt.Next();
@@ -58,7 +58,7 @@ void cLuxModelCache::Create()
 
 	///////////////////////////////
 	// Meshes and animations
-	for (iLuxEntity *pEntity : gpBase->mpMapHandler->GetCurrentMap()->GetEntities())
+	for (iLuxEntity *pEntity : Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()->GetEntities())
 	{
 		//Add mesh to list and increase user count.
 		if(pEntity->GetMeshEntity())
@@ -88,17 +88,17 @@ void cLuxModelCache::Destroy()
 {
 	for (auto *resource : mlstMeshCache)
 	{
-		gpBase->mpEngine->GetResources()->GetMeshManager()->Destroy(resource);
+		Interface<cEngine>::Get()->GetResources()->GetMeshManager()->Destroy(resource);
 	}
     
 	for (auto *resource : mlstAnimationCache)
 	{
-		gpBase->mpEngine->GetResources()->GetAnimationManager()->Destroy(resource);
+		Interface<cEngine>::Get()->GetResources()->GetAnimationManager()->Destroy(resource);
 	}
 
 	for (auto *resource : mlstTextureCache)
 	{
-		gpBase->mpEngine->GetResources()->GetTextureManager()->Destroy(resource);
+		Interface<cEngine>::Get()->GetResources()->GetTextureManager()->Destroy(resource);
 	}
 
 	mlstMeshCache.clear();
@@ -116,15 +116,15 @@ void cLuxModelCache::Destroy()
 
 cLuxHelpFuncs::cLuxHelpFuncs() : iLuxUpdateable("LuxHelpFuncs")
 {
-	mpSet = gpBase->mpEngine->GetGui()->CreateSet("DirectToScree", NULL);
+	mpSet = Interface<cEngine>::Get()->GetGui()->CreateSet("DirectToScree", NULL);
 	mpSet->SetActive(false);
-	mpSet->SetVirtualSize(gpBase->mvHudVirtualSize,-1000, 1000, gpBase->mvHudVirtualOffset);
+	mpSet->SetVirtualSize(Interface<cLuxBase>::Get()->mvHudVirtualSize,-1000, 1000, Interface<cLuxBase>::Get()->mvHudVirtualOffset);
 
 	mpFontDefault = NULL;
 
-	mfTextDuration_StartTime = gpBase->mpMenuCfg->GetFloat("General", "TextDuration_StartTime",0);
-	mfTextDuration_MinTime = gpBase->mpMenuCfg->GetFloat("General", "TextDuration_MinTime",0);
-	mfTextDuration_CharTime = gpBase->mpMenuCfg->GetFloat("General", "TextDuration_CharTime",0);
+	mfTextDuration_StartTime = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("General", "TextDuration_StartTime",0);
+	mfTextDuration_MinTime = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("General", "TextDuration_MinTime",0);
+	mfTextDuration_CharTime = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("General", "TextDuration_CharTime",0);
 
 	Reset();
 }
@@ -134,7 +134,7 @@ cLuxHelpFuncs::cLuxHelpFuncs() : iLuxUpdateable("LuxHelpFuncs")
 void cLuxHelpFuncs::RefreshHudVirtualSize()
 {
 	if(mpSet)
-		mpSet->SetVirtualSize(gpBase->mvHudVirtualSize,-1000, 1000, gpBase->mvHudVirtualOffset);
+		mpSet->SetVirtualSize(Interface<cLuxBase>::Get()->mvHudVirtualSize,-1000, 1000, Interface<cLuxBase>::Get()->mvHudVirtualOffset);
 }
 
 //-----------------------------------------------------------------------
@@ -163,8 +163,8 @@ bool cLuxHelpFuncs::PlayGuiSoundData(const tString& asName,eSoundEntryType aDest
 {
 	if(asName=="") return false;
 
-	cSoundHandler *pSoundHandler = gpBase->mpEngine->GetSound()->GetSoundHandler();
-	cResources *pResources = gpBase->mpEngine->GetResources();
+	cSoundHandler *pSoundHandler = Interface<cEngine>::Get()->GetSound()->GetSoundHandler();
+	cResources *pResources = Interface<cEngine>::Get()->GetResources();
 	
 	cSoundEntityData *pSoundData = pResources->GetSoundEntityManager()->CreateSoundEntity(asName);
 	if(pSoundData == NULL) return false;
@@ -237,7 +237,7 @@ void cLuxHelpFuncs::DrawSetToScreen(bool abClearScreen, const cColor &aCol,
   // predicate below.
   const uint32_t swapchainWidth = Interface<cGraphics>::Get()->swapchain->width;
   const uint32_t swapchainHeight = Interface<cGraphics>::Get()->swapchain->height;
-  cViewport *pViewport = gpBase->mpEngine->GetScene()->GetPrimaryViewport();
+  cViewport *pViewport = Interface<cEngine>::Get()->GetScene()->GetPrimaryViewport();
   struct RITextureView *pDepthView =
       pViewport ? pViewport->GetDepthViewForExtent(swapchainWidth, swapchainHeight) : NULL;
 
@@ -284,8 +284,8 @@ void cLuxHelpFuncs::DrawSetToScreen(bool abClearScreen, const cColor &aCol,
 void cLuxHelpFuncs::CleanupData()
 {
 	//Destroy particle systems and sounds that are not in use.
-	gpBase->mpEngine->GetResources()->GetSoundManager()->DestroyUnused(20);
-	gpBase->mpEngine->GetResources()->GetParticleManager()->DestroyUnused(10);
+	Interface<cEngine>::Get()->GetResources()->GetSoundManager()->DestroyUnused(20);
+	Interface<cEngine>::Get()->GetResources()->GetParticleManager()->DestroyUnused(10);
 
 }
 
@@ -351,29 +351,28 @@ float cLuxHelpFuncs::GetStringDuration(const tWString& asStr)
 
 void cLuxHelpFuncs::RenderBackgroundScreen(bool abDrawFullHUD)
 {
-	gpBase->mpMapHandler->GetViewport()->SetVisible(true);
-	gpBase->mpGameHudSet->ClearRenderObjects();
+	Interface<cLuxBase>::Get()->mpMapHandler->GetViewport()->SetVisible(true);
+	Interface<cLuxBase>::Get()->mpGameHudSet->ClearRenderObjects();
 
 	if(abDrawFullHUD==false)
 	{
-		gpBase->mpPlayer->RunHelperMessage(eUpdateableMessage_OnDraw,0.0001f);
 	}
 	else
 	{
-		gpBase->mpPlayer->OnDraw(0.01f);
-		gpBase->mpEffectHandler->OnDraw(0.01f);
+		Interface<cLuxBase>::Get()->mpPlayer->OnDraw(0.01f);
+		Interface<cLuxBase>::Get()->mpEffectHandler->OnDraw(0.01f);
 	}
 	
     tFlag lFlags = tSceneRenderFlag_World | tSceneRenderFlag_PostEffects;
 	if(abDrawFullHUD) lFlags |= tSceneRenderFlag_Gui;
 	
-	gpBase->mpEngine->GetScene()->Render(0.0001f, lFlags);
+	Interface<cEngine>::Get()->GetScene()->Render(0.0001f, lFlags);
 	
 	if(abDrawFullHUD==false)
-		gpBase->mpGameHudSet->Render(NULL, gpBase->mpMapHandler->GetViewport());
+		Interface<cLuxBase>::Get()->mpGameHudSet->Render(NULL, Interface<cLuxBase>::Get()->mpMapHandler->GetViewport());
 
-	gpBase->mpGameHudSet->ClearRenderObjects();
-	gpBase->mpMapHandler->GetViewport()->SetVisible(false);
+	Interface<cLuxBase>::Get()->mpGameHudSet->ClearRenderObjects();
+	Interface<cLuxBase>::Get()->mpMapHandler->GetViewport()->SetVisible(false);
 }
 
 //-----------------------------------------------------------------------
@@ -398,7 +397,7 @@ tWString cLuxHelpFuncs::ParseStringCommand(const tWString& asCommand)
 
 		///////////////////////////
 		// Get action
-        cAction *pAction = gpBase->mpEngine->GetInput()->GetAction(sAction);
+        cAction *pAction = Interface<cEngine>::Get()->GetInput()->GetAction(sAction);
 		if(pAction==NULL || pAction->GetSubActionNum()==0)
 		{
 			Error("String parser could not find action '%s' invalid!\n", sAction.c_str());
@@ -467,7 +466,7 @@ tWString cLuxHelpFuncs::ParseStringCommand(const tWString& asCommand)
 #ifdef USE_GAMEPAD
 		sOutput += kTranslate("Hints", "Mouse");
 
-		if(gpBase->mpInputHandler->IsGamepadPresent())
+		if(Interface<cLuxBase>::Get()->mpInputHandler->IsGamepadPresent())
 		{
 			sOutput += +_W(" / ")+kTranslate("Hints", "Thumbstick");
 		}

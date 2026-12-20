@@ -759,7 +759,9 @@ namespace hpl {
 		{
 			tWString sMSHFile = cString::SetFileExtW(asFile, _W("msh"));
 			
-			mpMeshLoaderMSH->SaveMesh(pMesh, sMSHFile);
+			// Never overwrite an existing .msh: it may be shipped game data.
+			if(cPlatform::FileExists(sMSHFile)==false)
+				mpMeshLoaderMSH->SaveMesh(pMesh, sMSHFile);
 		}
 
 
@@ -811,12 +813,13 @@ namespace hpl {
 		// TRY USING MSH LOADER
 		if(mbLoadAndSaveMSHFormat)
 		{
+			// SOMA ships a compiled .anm beside every .dae_anim, and the install
+			// often leaves the .anm a few ms older than its source. The .msh
+			// skeletons are always used (see LoadMesh), so the .anm must be too:
+			// keyframes parsed from the .dae_anim do not match the shipped
+			// skeleton. Any existing .anm is used regardless of modification dates.
 			tWString sMSHFile = cString::SetFileExtW(asFile, _W("anm"));
-			cDate currentDate = cPlatform::FileModifiedDate(asFile);
-			cDate mshDate = cPlatform::FileModifiedDate(sMSHFile);
-
-			if(	cResources::GetForceCacheLoadingAndSkipSaving() ||
-				mshDate > currentDate || cPlatform::FileExists(asFile)==false)
+			if(cPlatform::FileExists(sMSHFile))
 			{
 				cAnimation *pAnim = mpMeshLoaderMSH->LoadAnimation(sMSHFile);
 				if(pAnim)
@@ -978,7 +981,9 @@ namespace hpl {
 		{
 			tWString sMSHFile = cString::SetFileExtW(asFile, _W("anm"));
 
-			mpMeshLoaderMSH->SaveAnimation(pAnimation, sMSHFile);
+			// Never overwrite an existing .anm: it may be shipped game data.
+			if(cPlatform::FileExists(sMSHFile)==false)
+				mpMeshLoaderMSH->SaveAnimation(pAnimation, sMSHFile);
 		}
 
 		return pAnimation;

@@ -286,6 +286,9 @@ namespace hpl {
 		cSoundEntity *pSound = apWorld->CreateSoundEntity(asNamePrefix+sName,sSoundFile,false);
 		if(pSound==NULL) return NULL;
 
+		// Inactive sounds stay silent until a script activates them.
+		pSound->SetActive(GetAttributeBool(apElement, "Active", true));
+
 		if(bUseDefault==false)
 		{
 			pSound->SetMinDistance(GetAttributeFloat(apElement, "MinDistance"));

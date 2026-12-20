@@ -24,7 +24,8 @@ void csMain(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
         return;
     uint probe = gPushConstants.probeBase + group.x;
     // Physical scene lighting includes the lantern and darkness assist light.
-    ProbeLightFilter filter = {};
+    ProbeLightFilter filter;
+    filter.excludeId = kLightProbeNoExclude;
     float3 irradiance = sampleLightProbe(gProbeRequests[probe].posW, lane, filter);
     if (lane == 0u)
     {

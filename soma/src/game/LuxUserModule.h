@@ -54,7 +54,7 @@ public:
 
 	/**
 	 * Reads asFile (config/Modules.cfg) and creates every listed module through
-	 * gpBase->AddModule / AddGlobalModule.
+	 * Interface<cLuxBase>::Get()->AddModule / AddGlobalModule.
 	 */
 	static void CreateModulesFromFile(const tString& asFile);
 

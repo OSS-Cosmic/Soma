@@ -46,7 +46,6 @@ public:
 
 	tString msDisplayNameEntry;
 
-	tString msLanternLitCallback;
 
 	int mlNumberOfQuests;
 	int mlTotalCompletionAmount;

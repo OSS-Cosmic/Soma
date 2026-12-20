@@ -325,6 +325,8 @@ public:
 	void AttachToParentBody(iLuxEntity *apParent, iPhysicsBody *apParentBody, bool abUseRotation, bool abSnapToParent);
 	void DetachFromParent();
 	static iPhysicsBody* GetParentAttachBodyOf(iLuxEntity *apParent);
+	/** Body of apParent named asBodyName (exact or "<entity>_<asBodyName>"); empty name gives GetParentAttachBodyOf. */
+	static iPhysicsBody* FindParentAttachBody(iLuxEntity *apParent, const tString &asBodyName);
 	void MoveLinearTo(const cVector3f& avGoal, float afAcc, float afMaxSpeed, float afSlowdownDist, bool abResetSpeed, const tString& asCallback="");
 	void MoveAngularTo(	const cMatrixf& a_mtxGoal, float afAcc, float afMaxSpeed, float afSlowdownDist, bool abResetSpeed, bool abUseOffset,
 						const cVector3f &avWorldOffset, const cVector3f &avLocalOffset);
@@ -510,6 +512,9 @@ protected:
 	cColor mEffectBaseColor;
 	cColor mBaseIllumColor = cColor(1,1); // IllumColor/IllumBrightness from the map
 	bool mbEffectColorTintsIllum = false; // set once a script colours the effects
+	// The map's EffectColorMul tints the prop's lights too. Set at load unless the
+	// tint is black (see EffectLightOnColor); derived from the map, not saved.
+	bool mbEffectColorTintsLights = false;
 	cColor mEffectBaseColorFadeStart;
 	cColor mEffectBaseColorFadeGoal;
 	float mfEffectBaseColorFadeTime;
@@ -571,9 +576,14 @@ protected:
 	iLuxProp *mpAttachmentParent;
 	tLuxProp_AttachedPropList mlstAttachedProps;
 
-	// HPL3 map attachment (instance vars ParentAttachEntity/ParentAttachUseRotation):
-	// static bodies ride the parent's main body, e.g. items in a drawer.
+	// HPL3 map attachment (instance vars ParentAttachEntity/ParentAttachBody/
+	// ParentAttachUseRotation/ParentAttachSnap): static bodies ride the parent's
+	// body (named, or its main body), e.g. items in a drawer. A prop without
+	// bodies moves its mesh entity instead (a whiteboard on a swing door).
 	tString msParentAttachEntity;
+	tString msParentAttachBody;
+	bool mbParentAttachSnap;
+	cMatrixf m_mtxParentAttachMeshOffset; // body-less props; parent-body space
 	bool mbParentAttachUseRotation;
 	bool mbParentAttachResolved;
 	iPhysicsBody *mpParentAttachBody;

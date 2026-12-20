@@ -131,6 +131,19 @@ namespace hpl {
 							cHpmConvertStats* apStats = NULL,
 							const cHpmConvertOptions* apOptions = NULL);
 
+	// One SOMA detail mesh instance (.hpm_DetailMeshes). The rotation is a
+	// quaternion stored w x y z; the radius is the instance's world bounding
+	// radius, not a scale (see cWorldLoaderHplMap::DetailMeshMatrix).
+	struct cHpmDetailMeshInstance {
+		std::string msFile;	// resource-relative mesh path
+		float mvPos[3] = {0, 0, 0};
+		float mvQuat[4] = {1, 0, 0, 0};
+		float mfRadius = 0;	// <= 0: none stored
+	};
+	// apDetailMeshes is the <DetailMeshes> element. Appends every instance.
+	void HpmReadDetailMeshInstances(const tinyxml2::XMLElement* apDetailMeshes,
+									std::vector<cHpmDetailMeshInstance>& avOut);
+
 	struct cHpmApplyStats {
 		int mlUpdated = 0;	// original objects whose attributes changed
 		int mlDeleted = 0;

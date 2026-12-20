@@ -25,10 +25,10 @@
 #include "LuxBase.h"
 #include "LuxSavedEngineTypes.h"
 #include "LuxSavedGameTypes.h"
+#include "LuxEntity.h"
 
 //----------------------------------------------
 
-#include "LuxEnemy.h"	//<- This is a bit bad... but what u gonna do?
 
 //----------------------------------------------
 
@@ -56,21 +56,6 @@ public:
 	//General
 	cContainerVec<cLuxEntityConnection_SaveData> mvConnections;
 	cContainerList<cLuxCollideCallback_SaveData> mlstCollideCallbacks;
-};
-
-//----------------------------------------------
-
-class cLuxSavedGameEnemy : public iSerializable
-{
-	kSerializableClassInit(cLuxSavedGameEnemy)
-public:
-	void FromEnemy(iLuxEnemy *apEnemy);
-	void ToEnemy(cLuxMap *apMap, iLuxEnemy *apEnemy);
-
-	int mlID;
-	bool mbActive;
-
-	cContainerVec<cLuxEnemyPatrolNode_SaveData> mvPatrolNodes;
 };
 
 //----------------------------------------------
@@ -123,7 +108,6 @@ public:
 	cContainerList<iLuxEntity_SaveData*> mlstFullEntities;
 	
 	cContainerList<cLuxSavedGameEntity*> mlstCollideAndConnectEntities;
-	cContainerList<cLuxSavedGameEnemy*> mlstEnemies;
 
 	cContainerList<cEngineLight_SaveData> mlstLights;
 	cContainerList<cEngineSound_SaveData> mlstSounds;
@@ -142,13 +126,6 @@ public:
 	cContainerList<cLuxSavedGameEntityFunc> mlstEntityFunc_StateChange;
 
     cContainerList<int> mlstDisabledEntities;
-	cContainerList<int> mlstLockedDoors;
-	cContainerList<int> mlstLockedLevelDoors;
-	cContainerList<int> mlstActiveItems;
-	cContainerList<int> mlstOpenChests;
-	cContainerList<int> mlstUnbrokenItemContainers;
-	cContainerList<int> mlstBrokenContainersWithActiveItem;
-	cContainerList<int> mlstUnlitLamps;
 private:
 	bool EntitySaveDataExists(cWorld *apWorld, int alID);
 };

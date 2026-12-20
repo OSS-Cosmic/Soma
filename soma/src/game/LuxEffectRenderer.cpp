@@ -419,7 +419,7 @@ void cLuxEffectRenderer::AddEnemyGlow(iRenderable *apObject, float afAlpha)
 void cLuxEffectRenderer::EnsurePrograms()
 {
 	if (mbProgramsLoaded) return;
-	cResources *pResources = gpBase->mpEngine->GetResources();
+	cResources *pResources = Interface<cEngine>::Get()->GetResources();
 
 	LoadSlangGraphics(&Interface<cGraphics>::Get()->device, mGeomProgram, pResources,
 					  "outline_geom.vert", "outline_geom.frag");

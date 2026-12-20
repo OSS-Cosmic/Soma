@@ -12,6 +12,7 @@ import TranslucentFade;
 import ILight;
 import Brdf;
 import RC.RcSample;
+import Decal.DecalSurface;
 import Utils.Color.ColorHelpers;
 
 // Set 2 is owned by StandardTranslucentPass. The copy is made immediately
@@ -19,6 +20,8 @@ import Utils.Color.ColorHelpers;
 [vk::binding(0,2)] Texture2D<float4> sceneColorInput;
 [vk::binding(4,2)] Texture2D<float> sceneDepthInput;
 [vk::binding(5,2)] SamplerState sceneColorSampler;
+// One physical probe per AffectedByLightLevel object (cStandardLightLevelProbes).
+[vk::binding(80,2)] StructuredBuffer<LightProbeResult> gLightLevelProbes;
 // Lights are the world's light buffers (kWorldSet), the same ones the
 // ray-traced translucent pass reads.
 
@@ -32,12 +35,23 @@ struct V { float3 viewPos:VIEWPOS; float2 uv:TEXCRD; float3 n:NORMAL; float3 t:T
 #if defined(METAL)
 // Metal lays out push constants with natural rules (float4 16-aligned), which
 // would move clipPlane from the C++ offset 20 to 32; a float[4] keeps it at 20.
-struct Push { uint blendMode; float sceneAlpha; uint refractive; float lightLevel; uint reflectionOnly; float clipPlaneData[4];
+struct Push { uint blendMode; float sceneAlpha; uint refractive; uint lightProbeIndex; uint reflectionOnly; float clipPlaneData[4];
     property float4 clipPlane { get { return float4(clipPlaneData[0], clipPlaneData[1], clipPlaneData[2], clipPlaneData[3]); } } };
 #else
-struct Push { uint blendMode; float sceneAlpha; uint refractive; float lightLevel; uint reflectionOnly; float4 clipPlane; };
+struct Push { uint blendMode; float sceneAlpha; uint refractive; uint lightProbeIndex; uint reflectionOnly; float4 clipPlane; };
 #endif
 [vk::push_constant] Push gPushConstants HPL_PUSH_CONSTANT_REGISTER;
+
+// Base-game afLightLevel is display-space and max-channel: re-encode the
+// linear probe sum to match, as Translucent.frag does for its probe.
+float standardLightLevel(uint probe)
+{
+    if (probe == kLightLevelProbeNone) return 1.0f;
+    if (probe == kLightLevelProbePending) return 0.0f;
+    float3 rgb = gLightLevelProbes[probe].irradiance;
+    rgb = select(isfinite(rgb), max(rgb, 0.0f), float3(0));
+    return saturate(linearToSRGB(max(rgb.x, max(rgb.y, rgb.z))));
+}
 
 float3 safeN(float3 x, float3 fallback)
 {
@@ -168,7 +182,7 @@ bool standardTranslucentEnvironment(V v,TranslucentMaterial m,uint cfg,float3 n,
     float3 dirW=mul((float3x3)gPerFrame.invViewRotationMat,reflect(eye,nV));
     float4 sampled=BINDLESS_TEXCUBE(NonUniformResourceIndex(m.cubeMapTextureIndex)).Sample(BINDLESS_MATERIAL_SAMPLER,dirW);
     env=sRGBToLinear(sampled.rgb);
-    if((cfg&kMaterialFlagEnableCubeMapAlpha)!=0u&&m.tex[7]!=kInvalidTextureIndex)env*=sampleBindless2D(m.tex[7],v.uv).a;
+    if((cfg&kMaterialFlagEnableCubeMapAlpha)!=0u&&m.tex[7]!=kInvalidTextureIndex){float4 ea=sampleBindless2D(m.tex[7],v.uv);env*=(cfg&kMaterialFlagIsCubeMapAlphaSingleChannel)!=0u?ea.r:ea.a;}
     if(m.rimLightMul>0.0f&&(dbg&2u)==0u)
     {
         float rim=min(1.0f,pow(max((1.0f-abs(nV.z))*0.95f,1.0e-6f),m.rimLightPow)*m.rimLightMul);
@@ -239,9 +253,12 @@ float4 psMain(V v):SV_TARGET0
         source.rgb*=transLighting(p,n,footprint)*max(m.litDiffuseScale,0.0f);
     float ll=1.0f;
     if ((cfg&kMaterialFlagAffectedByLightLevel)!=0u&&!litDiffuse)
-        ll=saturate(gPushConstants.lightLevel); // legacy per-object CPU level (StandardTranslucentPass)
+        ll=standardLightLevel(gPushConstants.lightProbeIndex);
     float3 env;float envReflectMul;
     const bool hasEnvironment=standardTranslucentEnvironment(v,m,cfg,n,env,envReflectMul);
+    // SOMA lights the reflection with the object's light probe
+    // (vReflectionColor.xyz *= vEnvMapLit): a dark room dims its glass.
+    env*=ll;
     if((gPushConstants.reflectionOnly&1u)!=0u)
     {
         // Legacy UseIlluminationTrans pass: the object is drawn again with
@@ -257,6 +274,22 @@ float4 psMain(V v):SV_TARGET0
     if(!litDiffuse)modulated=encodeStandardBlendSource(gPushConstants.blendMode,modulated);
     modulated.rgb=translucentApplyFog(gPushConstants.blendMode,modulated.rgb * fog.absorption,fog.visibility,fog.color,m.fogWeight);
     float4 out=encodeBlendOutputLinear(gPushConstants.blendMode,modulated);
+    // World decals on glass and screens. Only the coverage blends have a
+    // premultiplied output to stack them on.
+    if((o.decalList&0xFFu)!=0u&&
+        (gPushConstants.blendMode==kBlendModeAlpha||gPushConstants.blendMode==kBlendModePremulAlpha))
+    {
+        float3 toCamera=gPerFrame.posW-p;
+        float3 faceN=safeN(v.n,float3(0,0,1));
+        DecalTranslucentLayer decals=decalGatherTranslucent(o.decalList,p,faceN,gPerFrame.posW,footprint,-v.viewPos.z);
+        if(decals.touched)
+        {
+            float3 irradiance=float3(0);
+            if(decals.needsLighting())
+                irradiance=transLighting(p,dot(faceN,toCamera)<0.0f?-faceN:faceN,footprint);
+            out=decalComposeTranslucent(decals,out,irradiance,fog.absorption);
+        }
+    }
     if(out.a<=0.0f||!isfinite(out.a))discard;
     if(!all(isfinite(out.rgb)))discard;
     if(gPushConstants.refractive!=0u)

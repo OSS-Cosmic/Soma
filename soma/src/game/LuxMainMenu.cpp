@@ -49,24 +49,6 @@
 
 static const bool gbDebug_SkipBGScene = false;
 static const bool gbDebug_FastLoadOptions = false;
-const int glHardMode_SaveCost = 4;
-
-#if MAC_OS || LINUX
-std::wstring LongToWString(const long long &l)
-{
-    std::string s;
-    std::stringstream strstream;
-    strstream << l;
-    strstream >> s;
-    std::wstring temp(s.length(),L' ');
-    std::copy(s.begin(),s.end(), temp.begin());
-    return temp;
-}
-
-const tWString gsHardMode_SaveCostString = tWString(LongToWString((static_cast<long long>(glHardMode_SaveCost))));
-#else
-const tWString gsHardMode_SaveCostString = tWString(std::to_wstring(static_cast<long long>(glHardMode_SaveCost)));
-#endif
 //--------------------------------------------------------------------------------
 
 //////////////////////////////////////////////////////////////////////////
@@ -77,7 +59,7 @@ const tWString gsHardMode_SaveCostString = tWString(std::to_wstring(static_cast<
 
 iLuxMainMenuWindow::iLuxMainMenuWindow(cGuiSet *apGuiSet, cGuiSkin *apGuiSkin)
 {
-	mpGui = gpBase->mpEngine->GetGui();
+	mpGui = Interface<cEngine>::Get()->GetGui();
 
 	mpGuiSet = apGuiSet;
 	mpGuiSkin = apGuiSkin;
@@ -114,9 +96,9 @@ cLuxMainMenu::cLuxMainMenu() : iLuxUpdateable("LuxDebugHandler")
 {
 	///////////////////////////////
 	//Get Engine
-	mpGui = gpBase->mpEngine->GetGui();
-	mpScene = gpBase->mpEngine->GetScene();
-	mpGraphics = gpBase->mpEngine->GetGraphics();
+	mpGui = Interface<cEngine>::Get()->GetGui();
+	mpScene = Interface<cEngine>::Get()->GetScene();
+	mpGraphics = Interface<cEngine>::Get()->GetGraphics();
 
 	///////////////////////////////
 	//Setup GUI stuff
@@ -126,7 +108,7 @@ cLuxMainMenu::cLuxMainMenu() : iLuxUpdateable("LuxDebugHandler")
 	
 	//////////////////////////////
 	// Make skin font size a bit bigger if its chinese
-	if (gpBase->msCurrentLanguage == "chinese.lang")
+	if (Interface<cLuxBase>::Get()->msCurrentLanguage == "chinese.lang")
 	{
 		mpGuiSet->GetSkin()->GetFont(eGuiSkinFont_Default)->mvSize *= 1.4f;
 		mpGuiSet->GetSkin()->GetFont(eGuiSkinFont_Disabled)->mvSize *= 1.4f;
@@ -150,7 +132,7 @@ cLuxMainMenu::cLuxMainMenu() : iLuxUpdateable("LuxDebugHandler")
 	RefreshSuperSamplingSettings();
 
 	cPostEffectParams_ToneMap tonemapParams;
-	tonemapParams.mfGamma      = gpBase->mpConfigHandler->GetGamma();
+	tonemapParams.mfGamma      = Interface<cLuxBase>::Get()->mpConfigHandler->GetGamma();
 	mpPostEffect_ToneMap = mpGraphics->CreatePostEffect(&tonemapParams);
 	pPostEffectComp->AddPostEffect(mpPostEffect_ToneMap, 0);
 	mpViewport->SetToneMappingEffect(mpPostEffect_ToneMap);
@@ -173,12 +155,12 @@ cLuxMainMenu::cLuxMainMenu() : iLuxUpdateable("LuxDebugHandler")
 	///////////////////////
 	// Load settings
 
-	mfMainFadeInTime = gpBase->mpMenuCfg->GetFloat("Main","MainFadeInTime", 0);
-	mfMainFadeOutTimeFast = gpBase->mpMenuCfg->GetFloat("Main","MainFadeOutTimeFast", 0);
-	mfMainFadeOutTimeSlow = gpBase->mpMenuCfg->GetFloat("Main","MainFadeOutTimeSlow", 0);
+	mfMainFadeInTime = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("Main","MainFadeInTime", 0);
+	mfMainFadeOutTimeFast = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("Main","MainFadeOutTimeFast", 0);
+	mfMainFadeOutTimeSlow = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("Main","MainFadeOutTimeSlow", 0);
 	 
-	mfTopMenuFadeInTime = gpBase->mpMenuCfg->GetFloat("Main","TopMenuFadeInTime", 0);
-	mfTopMenuFadeOutTime = gpBase->mpMenuCfg->GetFloat("Main","TopMenuFadeOutTime", 0);
+	mfTopMenuFadeInTime = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("Main","TopMenuFadeInTime", 0);
+	mfTopMenuFadeOutTime = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("Main","TopMenuFadeOutTime", 0);
 
 	//Null before RecalcLayout: it now reads mpLogoGfx to apply the aspect
 	//correction, and the gfx is only created later in CreateBackground.
@@ -186,11 +168,11 @@ cLuxMainMenu::cLuxMainMenu() : iLuxUpdateable("LuxDebugHandler")
 
 	RecalcLayout();
 
-	msMusic = gpBase->mpMenuCfg->GetString("Main", "Music", "");
-	msZoomSound = gpBase->mpMenuCfg->GetString("Main", "ZoomSound", "");
+	msMusic = Interface<cLuxBase>::Get()->mpMenuCfg->GetString("Main", "Music", "");
+	msZoomSound = Interface<cLuxBase>::Get()->mpMenuCfg->GetString("Main", "ZoomSound", "");
 
-	mfBgCamera_FOV= cMath::ToRad(gpBase->mpMenuCfg->GetFloat("Main", "BGCamera_FOV", 0.1f));
-	mfBgCamera_ZoomedFOV = cMath::ToRad(gpBase->mpMenuCfg->GetFloat("Main", "BGCamera_ZoomedFOV", 1)); 
+	mfBgCamera_FOV= cMath::ToRad(Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("Main", "BGCamera_FOV", 0.1f));
+	mfBgCamera_ZoomedFOV = cMath::ToRad(Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("Main", "BGCamera_ZoomedFOV", 1)); 
 	
 	///////////////////////////////
 	//Load data
@@ -212,8 +194,6 @@ cLuxMainMenu::cLuxMainMenu() : iLuxUpdateable("LuxDebugHandler")
 	mCurrentWindow = eLuxMainMenuWindow_LastEnum;
 
 	mpLastFocusedItem = NULL;
-	mpSaveCost = NULL;
-	mpNumTinderboxes = NULL;
 
 	//////////////////////////////
 	// React to swapchain resizes: menu layout is snapshotted from the screen
@@ -242,36 +222,36 @@ void cLuxMainMenu::RefreshToneMapGamma()
 	if(mpPostEffect_ToneMap == NULL) return;
 
 	cPostEffectParams_ToneMap tonemapParams;
-	tonemapParams.mfGamma      = gpBase->mpConfigHandler->GetGamma();
+	tonemapParams.mfGamma      = Interface<cLuxBase>::Get()->mpConfigHandler->GetGamma();
 	mpPostEffect_ToneMap->SetParams(&tonemapParams);
 }
 
 void cLuxMainMenu::RefreshSuperSamplingSettings()
 {
 	if(mpViewport == NULL) return;
-	mpViewport->SetTemporalUpscalerSettings(gpBase->mpConfigHandler->mSuperSampling);
+	mpViewport->SetTemporalUpscalerSettings(Interface<cLuxBase>::Get()->mpConfigHandler->mSuperSampling);
 }
 
 cViewport* cLuxMainMenu::GetBackgroundViewport() const
 {
-	if(gpBase && gpBase->mpMapHandler && gpBase->mpMapHandler->MapIsLoaded())
-		return gpBase->mpMapHandler->GetViewport();
+	if(Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpMapHandler && Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded())
+		return Interface<cLuxBase>::Get()->mpMapHandler->GetViewport();
 	return mpViewport;
 }
 
 void cLuxMainMenu::OnQuit()
 {
-    cLuxMapHandler *mpMapHandler = gpBase->mpMapHandler;
+    cLuxMapHandler *mpMapHandler = Interface<cLuxBase>::Get()->mpMapHandler;
     if(mpMapHandler->GetCurrentMap())
     {
         //Save
-        gpBase->mpSaveHandler->AutoSave();
+        Interface<cLuxBase>::Get()->mpSaveHandler->AutoSave();
         // Destroy Map
         mpMapHandler->DestroyMap(mpMapHandler->GetCurrentMap(),false);
 
         //Reset game
-        gpBase->mpEngine->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
-        gpBase->SetCustomStory(NULL);
+        Interface<cEngine>::Get()->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
+        Interface<cLuxBase>::Get()->SetCustomStory(NULL);
     }
     
     //Quit Game
@@ -302,7 +282,7 @@ void cLuxMainMenu::OnClearFonts()
 
 void cLuxMainMenu::LoadFonts()
 {
-	tString sFontFile = gpBase->mpMenuCfg->GetString("Main","TopMenuFont","");
+	tString sFontFile = Interface<cLuxBase>::Get()->mpMenuCfg->GetString("Main","TopMenuFont","");
 	mpFont = LoadFont(sFontFile);
 }
 
@@ -335,52 +315,52 @@ void cLuxMainMenu::Reset()
 void cLuxMainMenu::OnEnterContainer(const tString& asOldContainer)
 {
 	//Unlock input if not in window
-	if(gpBase->mpConfigHandler->mbFullscreen==false) {
-		gpBase->mpEngine->GetInput()->GetLowLevel()->LockInput(false);
+	if(Interface<cLuxBase>::Get()->mpConfigHandler->mbFullscreen==false) {
+		Interface<cEngine>::Get()->GetInput()->GetLowLevel()->LockInput(false);
 	}
-	gpBase->mpEngine->GetInput()->GetLowLevel()->RelativeMouse(false);
+	Interface<cEngine>::Get()->GetInput()->GetLowLevel()->RelativeMouse(false);
 
 	////////////////////////////
 	//Set up states and viewport
-	gpBase->mpInputHandler->ChangeState(eLuxInputState_MainMenu);
+	Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_MainMenu);
 
 	// Startup main menu renders its own 3D background world in this viewport.
 	// The in-game (escape) menu instead renders our UI on the still-visible
 	// gameplay viewport (see CreateBackground), so keep our own viewport hidden
 	// there — only one viewport may target the swapchain at a time.
-	if(gpBase->mpMapHandler->MapIsLoaded()==false)
+	if(Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded()==false)
 	{
 		// Returning to the main menu from an in-game menu destroys the map but
 		// leaves the gameplay viewport visible; hide it so this menu's own
 		// viewport is the sole swapchain-compositing viewport.
-		gpBase->mpMapHandler->GetViewport()->SetVisible(false);
+		Interface<cLuxBase>::Get()->mpMapHandler->GetViewport()->SetVisible(false);
 
 		mpViewport->SetActive(true);
 		mpViewport->SetVisible(true);
 	}
 
-//	gpBase->SetDrawOnLiveCursor(false);
+//	Interface<cLuxBase>::Get()->SetDrawOnLiveCursor(false);
 
 	mpGuiSet->SetActive(true);
 	mpGui->SetFocus(mpGuiSet);
 
-	if(gpBase->mpMapHandler->MapIsLoaded()==false)
+	if(Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded()==false)
 	{
-		cMusicHandler* pMusHandler = gpBase->mpEngine->GetSound()->GetMusicHandler();
+		cMusicHandler* pMusHandler = Interface<cEngine>::Get()->GetSound()->GetMusicHandler();
 		pMusHandler->Play(msMusic, 1.0f, 0.35f, true, false);
 	}
 	else
 	{
 		ProgLog(eLuxProgressLogLevel_Low, "Enter main menu.");
-		gpBase->mpMapHandler->PauseSoundsAndMusic();
+		Interface<cLuxBase>::Get()->mpMapHandler->PauseSoundsAndMusic();
 	}
 #ifdef USE_GAMEPAD
-	if(gpBase->mpInputHandler->IsGamepadPresent() == false)
+	if(Interface<cLuxBase>::Get()->mpInputHandler->IsGamepadPresent() == false)
 	{
 		mpGuiSet->SetDrawMouse(true);
 		mpGuiSet->SetMouseMovementEnabled(true);
 	}
-	else if(gpBase->mpInputHandler->IsGamepadPresent())
+	else if(Interface<cLuxBase>::Get()->mpInputHandler->IsGamepadPresent())
 	{
 		mpGuiSet->SetDrawMouse(false);
 		mpGuiSet->SetMouseMovementEnabled(false);
@@ -402,7 +382,7 @@ void cLuxMainMenu::OnEnterContainer(const tString& asOldContainer)
 
 	////////////////////////////////////
 	//No User Config, start with Profiles
-	if(gpBase->mpUserConfig==NULL)
+	if(Interface<cLuxBase>::Get()->mpUserConfig==NULL)
 	{
 		SetWindowActive(eLuxMainMenuWindow_Profiles);
 	}
@@ -417,9 +397,9 @@ void cLuxMainMenu::OnEnterContainer(const tString& asOldContainer)
 	//Debug
 	if(gbDebug_FastLoadOptions)
 	{
-		gpBase->SetProfile(gpBase->msDefaultProfileName);
-		gpBase->InitUserConfig();
-		gpBase->mpMainMenu->RecreateGui();
+		Interface<cLuxBase>::Get()->SetProfile(Interface<cLuxBase>::Get()->msDefaultProfileName);
+		Interface<cLuxBase>::Get()->InitUserConfig();
+		Interface<cLuxBase>::Get()->mpMainMenu->RecreateGui();
 
 		SetWindowActive(eLuxMainMenuWindow_Options);
 	}
@@ -430,20 +410,20 @@ void cLuxMainMenu::OnEnterContainer(const tString& asOldContainer)
 void cLuxMainMenu::OnLeaveContainer(const tString& asNewContainer)
 {
 	//Unlock input if not in window
-	if (gpBase->mpDebugHandler->GetDebugWindowActive()==false)
+	if (Interface<cLuxBase>::Get()->mpDebugHandler->GetDebugWindowActive()==false)
 	{
-		if(	gpBase->mpConfigHandler->mbFullscreen==false)
+		if(	Interface<cLuxBase>::Get()->mpConfigHandler->mbFullscreen==false)
 		{
-			gpBase->mpEngine->GetInput()->GetLowLevel()->LockInput(true);
+			Interface<cEngine>::Get()->GetInput()->GetLowLevel()->LockInput(true);
 		}
-		gpBase->mpEngine->GetInput()->GetLowLevel()->RelativeMouse(true);
+		Interface<cEngine>::Get()->GetInput()->GetLowLevel()->RelativeMouse(true);
 	}
 
 	////////////////////////////
 	//Turn off music
-	if(gpBase->mpMapHandler->MapIsLoaded()==false)
+	if(Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded()==false)
 	{
-		cMusicHandler* pMusHandler = gpBase->mpEngine->GetSound()->GetMusicHandler();
+		cMusicHandler* pMusHandler = Interface<cEngine>::Get()->GetSound()->GetMusicHandler();
 		pMusHandler->Stop(0.33f);
 	}
 	
@@ -494,7 +474,7 @@ void cLuxMainMenu::OnDraw(float afFrameTime)
 	/////////////////////////////////
 	//In-game escape menu: backdrop is the live blurred gameplay viewport (via
 	//the menu-backdrop post-effect); just draw the exit fade + top-menu backing.
-	if(gpBase->mpMapHandler->MapIsLoaded())
+	if(Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded())
 	{
 		if(	mfMenuFadeAlpha > 0 && mbExiting && mExitMessage != eLuxMainMenuExit_ReturnToGame )
 		{
@@ -525,7 +505,7 @@ void cLuxMainMenu::SetWindowActive(eLuxMainMenuWindow aWindow)
 	if(mCurrentWindow == aWindow) return;
 
 #ifdef USE_GAMEPAD
-	bool bHasGamepad = gpBase->mpInputHandler->IsGamepadPresent();
+	bool bHasGamepad = Interface<cLuxBase>::Get()->mpInputHandler->IsGamepadPresent();
 
 	switch(aWindow)
 	{
@@ -568,7 +548,7 @@ void cLuxMainMenu::ExitPressed()
 	//Top menu is active
 	if(mCurrentWindow == eLuxMainMenuWindow_LastEnum)
 	{
-		if(gpBase->mpMapHandler->MapIsLoaded())
+		if(Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded())
 		{
 			ExitMenu(eLuxMainMenuExit_ReturnToGame);
 		}
@@ -587,9 +567,9 @@ void cLuxMainMenu::ExitPressed()
 
 void cLuxMainMenu::AppLostInputFocus()
 {
-	if(gpBase->mpMapHandler->MapIsLoaded()==false)
+	if(Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded()==false)
 	{
-		cMusicHandler* pMusHdlr = gpBase->mpEngine->GetSound()->GetMusicHandler();
+		cMusicHandler* pMusHdlr = Interface<cEngine>::Get()->GetSound()->GetMusicHandler();
 		pMusHdlr->Pause();
 	}
 }
@@ -598,9 +578,9 @@ void cLuxMainMenu::AppLostInputFocus()
 
 void cLuxMainMenu::AppGotInputFocus()
 {
-	if(gpBase->mpMapHandler->MapIsLoaded()==false)
+	if(Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded()==false)
 	{
-		cMusicHandler* pMusHdlr = gpBase->mpEngine->GetSound()->GetMusicHandler();
+		cMusicHandler* pMusHdlr = Interface<cEngine>::Get()->GetSound()->GetMusicHandler();
 		pMusHdlr->Resume();
 	}
 }
@@ -609,7 +589,7 @@ void cLuxMainMenu::AppGotInputFocus()
 #ifdef USE_GAMEPAD
 void cLuxMainMenu::AppDeviceWasPlugged()
 {
-	bool bHasGamepad = gpBase->mpInputHandler->IsGamepadPresent();
+	bool bHasGamepad = Interface<cLuxBase>::Get()->mpInputHandler->IsGamepadPresent();
 	mpGuiSet->SetDrawFocus(bHasGamepad);
 }
 
@@ -633,7 +613,7 @@ void cLuxMainMenu::ExitMenu(eLuxMainMenuExit aMessage)
 	SetTopMenuVisible(false);
 	mbExiting = true;
 	mExitMessage = aMessage;
-	gpBase->mpInputHandler->ChangeState(eLuxInputState_Null);
+	Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_Null);
 
 	mpGuiSet->SetDrawMouse(false);
 	mpGui->SetFocus(NULL);
@@ -642,15 +622,15 @@ void cLuxMainMenu::ExitMenu(eLuxMainMenuExit aMessage)
 		aMessage == eLuxMainMenuExit_StartGame)
 	{
 		if(msZoomSound != "")
-			gpBase->mpEngine->GetSound()->GetSoundHandler()->PlayGui(msZoomSound, false,1.0f);
+			Interface<cEngine>::Get()->GetSound()->GetSoundHandler()->PlayGui(msZoomSound, false,1.0f);
 	}
 
 	if (aMessage == eLuxMainMenuExit_QuitToMenu || aMessage == eLuxMainMenuExit_QuitAndSave)
 	{
-		tString mapName = gpBase->mpMapHandler->GetCurrentMap()->GetName();
+		tString mapName = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()->GetName();
 		if (mapName == "00_rainy_hall" || mapName == "01_old_archives")
 		{
-			gpBase->mpAchievementHandler->UnlockAchievement(eLuxAchievement_NOPE);
+			Interface<cLuxBase>::Get()->mpAchievementHandler->UnlockAchievement(eLuxAchievement_NOPE);
 		}
 	}
 }
@@ -665,10 +645,10 @@ void cLuxMainMenu::OnMenuExit()
 	// Quit Game
 	case eLuxMainMenuExit_QuitGame:
 
-		if(gpBase->mpDemoEnd && gpBase->mpDemoEnd->ShowOnAllExit())
-			gpBase->mpEngine->GetUpdater()->SetContainer("DemoEnd");
+		if(Interface<cLuxBase>::Get()->mpDemoEnd && Interface<cLuxBase>::Get()->mpDemoEnd->ShowOnAllExit())
+			Interface<cEngine>::Get()->GetUpdater()->SetContainer("DemoEnd");
 		else
-			gpBase->mpEngine->Exit();
+			Interface<cEngine>::Get()->Exit();
 		
 		break;
 	////////////////
@@ -677,29 +657,29 @@ void cLuxMainMenu::OnMenuExit()
 		
 		ProgLog(eLuxProgressLogLevel_Low, "Return to game from menu");
 
-		gpBase->mpInputHandler->ChangeState(eLuxInputState_Game);
-		gpBase->mpEngine->GetUpdater()->SetContainer("Default");
+		Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_Game);
+		Interface<cEngine>::Get()->GetUpdater()->SetContainer("Default");
 
 		break;
 	////////////////
 	// Start Game
 	case eLuxMainMenuExit_StartGame:
 
-		gpBase->mpInputHandler->ChangeState(eLuxInputState_Game);
+		Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_Game);
 
 		//THIS IS VERY TEMP!
 		//TODO: FIX!
 		{
-			if(gpBase->mpUserConfig==NULL)
+			if(Interface<cLuxBase>::Get()->mpUserConfig==NULL)
 			{
-				gpBase->CreateProfile(gpBase->msDefaultProfileName);
-				gpBase->SetProfile(gpBase->msDefaultProfileName);
-				gpBase->InitUserConfig();
+				Interface<cLuxBase>::Get()->CreateProfile(Interface<cLuxBase>::Get()->msDefaultProfileName);
+				Interface<cLuxBase>::Get()->SetProfile(Interface<cLuxBase>::Get()->msDefaultProfileName);
+				Interface<cLuxBase>::Get()->InitUserConfig();
 			}
 			
-			gpBase->mpEngine->GetUpdater()->SetContainer("Default");
+			Interface<cEngine>::Get()->GetUpdater()->SetContainer("Default");
 
-			gpBase->StartGame("", "", ""); //""= using user config values.
+			Interface<cLuxBase>::Get()->StartGame("", "", ""); //""= using user config values.
 		}
 		break;
 
@@ -708,31 +688,31 @@ void cLuxMainMenu::OnMenuExit()
 	case eLuxMainMenuExit_ContinueGame:
 		{
 
-			gpBase->mpInputHandler->ChangeState(eLuxInputState_Game);
+			Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_Game);
 
-			if(gpBase->mpUserConfig==NULL)
+			if(Interface<cLuxBase>::Get()->mpUserConfig==NULL)
 			{
-				gpBase->CreateProfile(gpBase->msDefaultProfileName);
-				gpBase->SetProfile(gpBase->msDefaultProfileName);
-				gpBase->InitUserConfig();
+				Interface<cLuxBase>::Get()->CreateProfile(Interface<cLuxBase>::Get()->msDefaultProfileName);
+				Interface<cLuxBase>::Get()->SetProfile(Interface<cLuxBase>::Get()->msDefaultProfileName);
+				Interface<cLuxBase>::Get()->InitUserConfig();
 			}
 
-			gpBase->mpEngine->GetUpdater()->SetContainer("Default");
-			gpBase->mpEngine->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
+			Interface<cEngine>::Get()->GetUpdater()->SetContainer("Default");
+			Interface<cEngine>::Get()->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
 
-			if(gpBase->mpSaveHandler->AutoLoad(true)==false)
-				gpBase->mpSaveHandler->ReturnToMainMenuAfterFailedLoad();
+			if(Interface<cLuxBase>::Get()->mpSaveHandler->AutoLoad(true)==false)
+				Interface<cLuxBase>::Get()->mpSaveHandler->ReturnToMainMenuAfterFailedLoad();
 		}
 		break;
 	////////////////
 	// Quit To Menu
 	case eLuxMainMenuExit_QuitToMenu:
 		{
-			gpBase->mpLoadScreenHandler->DrawMenuScreen();
+			Interface<cLuxBase>::Get()->mpLoadScreenHandler->DrawMenuScreen();
 
 			//Reset game
-			gpBase->mpEngine->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
-			gpBase->SetCustomStory(NULL);
+			Interface<cEngine>::Get()->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
+			Interface<cLuxBase>::Get()->SetCustomStory(NULL);
 
 			//Start up menu again
 			OnLeaveContainer("");
@@ -744,21 +724,21 @@ void cLuxMainMenu::OnMenuExit()
 	// Quit And Save
 	case eLuxMainMenuExit_QuitAndSave:
 		{
-			gpBase->mpLoadScreenHandler->DrawMenuScreen();
+			Interface<cLuxBase>::Get()->mpLoadScreenHandler->DrawMenuScreen();
 
 			//Save
-			gpBase->mpSaveHandler->AutoSave();
+			Interface<cLuxBase>::Get()->mpSaveHandler->AutoSave();
 
 			//Destroy map
-			cLuxMapHandler *mpMapHandler = gpBase->mpMapHandler;
+			cLuxMapHandler *mpMapHandler = Interface<cLuxBase>::Get()->mpMapHandler;
 			if(mpMapHandler->GetCurrentMap())
 			{
 				mpMapHandler->DestroyMap(mpMapHandler->GetCurrentMap(),false);
 			}
 			
 			//Reset game
-			gpBase->mpEngine->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
-			gpBase->SetCustomStory(NULL);
+			Interface<cEngine>::Get()->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
+			Interface<cLuxBase>::Get()->SetCustomStory(NULL);
 
 			//Start up menu again
 			OnLeaveContainer("");
@@ -800,7 +780,7 @@ void cLuxMainMenu::UpdateBase(float afTimeStep)
 			mfMenuFadeAlpha += afTimeStep * (1.0f/fFadeSpeed);
 			if(mfMenuFadeAlpha > 1.0f) mfMenuFadeAlpha =1.0f;
 
-			//gpBase->mpEngine->GetSound()->GetLowLevel()->SetVolume(1-mfMenuFadeAlpha);
+			//Interface<cEngine>::Get()->GetSound()->GetLowLevel()->SetVolume(1-mfMenuFadeAlpha);
 		}
 		else
 		{
@@ -820,8 +800,8 @@ void cLuxMainMenu::UpdateBase(float afTimeStep)
 
 	// In-game escape menu: crossfade the live backdrop blur with the menu fade
 	// (mfMenuFadeAlpha 1 -> 0 = sharp -> blurred; reversed while exiting).
-	if(gpBase->mpMapHandler->MapIsLoaded())
-		gpBase->mpMapHandler->SetBackdropStrength(1.0f - mfMenuFadeAlpha);
+	if(Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded())
+		Interface<cLuxBase>::Get()->mpMapHandler->SetBackdropStrength(1.0f - mfMenuFadeAlpha);
 }
 
 //-----------------------------------------------------------------------
@@ -866,37 +846,6 @@ void cLuxMainMenu::UpdateTopMenu(float afTimeStep)
 			pLabel->SetDefaultFontColor(cColor(col.r, col.g, col.b, mfTopMenuAlpha));
 		}
 	}
-
-	for (size_t i = 0; i < mvTopMenuLabels.size(); ++i)
-	{
-		cWidgetLabel *pLabel = mvTopMenuLabels[i];
-		if (pLabel->GetName() == "Save")
-		{
-			if (pLabel->HasFocus())
-			{
-				mbFadeInDescription = true;
-			}
-			else
-			{
-				mbFadeInDescription = false;
-			}
-			break;
-		}
-	}
-
-
-	if (mbFadeInDescription)
-	{
-		mfDescriptionAlpha += afTimeStep;
-		if (mfDescriptionAlpha > 1.0f)
-			mfDescriptionAlpha = 1.0f;
-	}
-	else
-	{
-		mfDescriptionAlpha -= afTimeStep;
-		if (mfDescriptionAlpha < 0.5f)
-			mfDescriptionAlpha = 0.5f;
-	}
 }
 
 //-----------------------------------------------------------------------
@@ -938,18 +887,18 @@ void cLuxMainMenu::RecalcLayout()
 {
 	const cVector2f mvScreenSize = ScreenSizeF();
 
-	mvTopMenuStartPos = gpBase->mpMenuCfg->GetVector2f("Main","TopMenuStartRelativePos", 0) * mvScreenSize;
+	mvTopMenuStartPos = Interface<cLuxBase>::Get()->mpMenuCfg->GetVector2f("Main","TopMenuStartRelativePos", 0) * mvScreenSize;
 	mvTopMenuStartPos.z = 2;
-	mvTopMenuFontSize = gpBase->mpMenuCfg->GetVector2f("Main","TopMenuFontRelativeSize", 0) * mvScreenSize;
+	mvTopMenuFontSize = Interface<cLuxBase>::Get()->mpMenuCfg->GetVector2f("Main","TopMenuFontRelativeSize", 0) * mvScreenSize;
 
-	mvTopMenuStartPosInGame = gpBase->mpMenuCfg->GetVector2f("Main", "TopMenuStartRelativePosInGame", 0) * mvScreenSize;
+	mvTopMenuStartPosInGame = Interface<cLuxBase>::Get()->mpMenuCfg->GetVector2f("Main", "TopMenuStartRelativePosInGame", 0) * mvScreenSize;
 	mvTopMenuStartPosInGame.z = 2;
 
 	mvTopMenuFontSize.x  *= (mvScreenSize.y / mvScreenSize.x) / (3.0f/4.0f);//Make font more narrow to compensate for wide screen.
 
-	mvLogoPos = gpBase->mpMenuCfg->GetVector2f("Main", "MainMenuLogoStartRelativePos", 0) * mvScreenSize;
+	mvLogoPos = Interface<cLuxBase>::Get()->mpMenuCfg->GetVector2f("Main", "MainMenuLogoStartRelativePos", 0) * mvScreenSize;
 	mvLogoPos.z = 2;
-	mvLogoSize = gpBase->mpMenuCfg->GetVector2f("Main", "MainMenuLogoRelativeSize", 0) * mvScreenSize;
+	mvLogoSize = Interface<cLuxBase>::Get()->mpMenuCfg->GetVector2f("Main", "MainMenuLogoRelativeSize", 0) * mvScreenSize;
 
 	//The config only drives the logo height; the width must follow the image
 	//aspect. Re-apply it here so a resize keeps the logo undistorted (the
@@ -1044,7 +993,7 @@ void cLuxMainMenu::CreateTopMenuGui()
 	float fWidthMul = fInvScreenRatio / (3.0f/4.0f);
 	
 	cVector2f vSize(mvScreenSize.x*0.15f, mvTopMenuFontSize.y);
-	cVector3f vPos = gpBase->mpMapHandler->MapIsLoaded() ? mvTopMenuStartPosInGame : mvTopMenuStartPos;
+	cVector3f vPos = Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded() ? mvTopMenuStartPosInGame : mvTopMenuStartPos;
 
 
 	///////////////////
@@ -1112,7 +1061,7 @@ void cLuxMainMenu::CreateTopMenuGui()
 	}
 
 	float fRowAdd = mvTopMenuFontSize.y*mfTopMenuFontSizeMul*1.3f;
-	if(gpBase->mpMapHandler->MapIsLoaded()==false)
+	if(Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded()==false)
 	{
 		cWidgetLabel *pVersion = mpGuiSet->CreateWidgetLabel(
 			cVector3f(0, 0, 0), 0, L"VERSION: " SOMA_VERSION);
@@ -1125,8 +1074,8 @@ void cLuxMainMenu::CreateTopMenuGui()
 
 	///////////////
 	//Continue
-	if(	gpBase->mbPTestActivated==false &&
-		gpBase->mpMapHandler->MapIsLoaded()==false && gpBase->mpSaveHandler->SaveFileExists()) 
+	if(	Interface<cLuxBase>::Get()->mbPTestActivated==false &&
+		Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded()==false && Interface<cLuxBase>::Get()->mpSaveHandler->SaveFileExists()) 
 	{
 		pLabel = mpGuiSet->CreateWidgetLabel(vPos,0,kTranslate("MainMenu","Continue"));
 		pLabel->AddCallback(eGuiMessage_MouseDown,this, kGuiCallback(PressContinue));
@@ -1136,7 +1085,7 @@ void cLuxMainMenu::CreateTopMenuGui()
 	
 	///////////////
 	//Start game
-	if(gpBase->mpMapHandler->MapIsLoaded()) 
+	if(Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded()) 
 	{
 		pLabel = mpGuiSet->CreateWidgetLabel(vPos,0,kTranslate("MainMenu","Back To Game"));
 		pLabel->AddCallback(eGuiMessage_MouseDown,this, kGuiCallback(PressBackToGame));
@@ -1151,8 +1100,8 @@ void cLuxMainMenu::CreateTopMenuGui()
 
 	///////////////
 	//Load game
-	if(	gpBase->mbPTestActivated==false &&
-		gpBase->mpSaveHandler->SaveFileExists() && gpBase->mpMapHandler->MapIsLoaded()==false)
+	if(	Interface<cLuxBase>::Get()->mbPTestActivated==false &&
+		Interface<cLuxBase>::Get()->mpSaveHandler->SaveFileExists() && Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded()==false)
 	{
 		pLabel = mpGuiSet->CreateWidgetLabel(vPos,0,kTranslate("MainMenu","Load Game"));
 		pLabel->AddCallback(eGuiMessage_MouseDown,this,kGuiCallback(PressLoadGame));
@@ -1161,98 +1110,11 @@ void cLuxMainMenu::CreateTopMenuGui()
 	}
 
 	///////////////
-	// HARDMODE
-	// Save game
-	if (gpBase->mbPTestActivated == false && 
-		gpBase->mbHardMode && 
-		gpBase->mpMapHandler->MapIsLoaded() == true)
-	{
-		////////////////////////////
-		// Get translation and insert cost
-		pLabel = mpGuiSet->CreateWidgetLabel(vPos, 0, kTranslate("MainMenu", "Save"), NULL, "Save");
-		pLabel->AddCallback(eGuiMessage_MouseDown, this, kGuiCallback(PressSaveGame));
-		pSaveLabel = pLabel;
-		
-		SetupTopMenuLabel(pLabel);
-
-																					  
-		////////////////////////////
-		// Set enabled to false if player does not have enough resources  
-		pLabel->SetEnabled(gpBase->mpPlayer->GetTinderboxes() >= 4);
-
-		////////////////////////////
-		// Save cost label
-		tWString sText = kTranslate("MainMenu", "HardModeSaveCost");
-		size_t lNumIndex = sText.find(L"#");
-		
-		if (lNumIndex != std::wstring::npos)
-		{
-			tWString sSubString = sText.substr(lNumIndex + 1, sText.size() - lNumIndex);
-			sText = sText.substr(0, lNumIndex);
-			sText.replace(lNumIndex, gsHardMode_SaveCostString.size(), gsHardMode_SaveCostString);
-			sText += sSubString;
-		}
-
-		cVector3f vSaveDescriptionPosition = 0;
-		vSaveDescriptionPosition.x = (mvScreenSize.x / 16.0f);
-		vSaveDescriptionPosition.x = pLabel->GetGlobalPosition().x + pLabel->GetSize().x + 100;
-		vSaveDescriptionPosition.y = mvTopMenuStartPosInGame.y - (2.5f * fRowAdd);
-		vSaveDescriptionPosition.z = 2.0f;
-
-		vSaveDescriptionPosition.x = mvTopMenuStartPosInGame.x;
-
-		mpSaveCost = mpGuiSet->CreateWidgetLabel(vSaveDescriptionPosition, 0, sText, NULL, "SaveDescription");
-		mpSaveCost->SetTextAlign(eFontAlign_Center);
-		mpSaveCost->SetDefaultFontColor(cColor(0.5f, 0));
-		mpSaveCost->SetDefaultFontSize(mvTopMenuFontSize*mfTopMenuFontSizeMul * 0.85f);
-		mpSaveCost->SetDefaultFontType(mpFont);
-		mpSaveCost->SetAutogenerateSize(true);
-		mpSaveCost->AddCallback(eGuiMessage_OnDraw, this, kGuiCallback(HardModeTextDraw));
-		mpSaveCost->SetAutogenerateSize(true);
-		mpSaveCost->SetPosition(mpSaveCost->GetLocalPosition() - cVector3f(mpSaveCost->GetSize().x*0.5f, 0, 0));
-
-		vSaveDescriptionPosition.y += fRowAdd * 0.65f;
-
-		//////////////////////////////////
-		// Tinder inventory label
-		sText = kTranslate("MainMenu", "HardModeTinderboxInInventory");
-		lNumIndex = sText.find(L"#");
-
-		if (lNumIndex != std::wstring::npos)
-		{
-#if MAC_OS || LINUX
-            tWString sNumTinderboxes = tWString(LongToWString(static_cast<long long>(gpBase->mpPlayer->GetTinderboxes())));
-#else
-            tWString sNumTinderboxes = tWString(std::to_wstring(static_cast<long long>(gpBase->mpPlayer->GetTinderboxes())));
-#endif
-            
-			tWString sSubString = sText.substr(lNumIndex + 1, sText.size() - lNumIndex);
-			sText = sText.substr(0, lNumIndex);
-			sText.replace(lNumIndex, sNumTinderboxes.size(), sNumTinderboxes);
-			sText += sSubString;
-		}
-
-		mpNumTinderboxes = mpGuiSet->CreateWidgetLabel(vSaveDescriptionPosition, 0, sText, NULL, "NumTinderboxes");
-		mpNumTinderboxes->SetTextAlign(eFontAlign_Center);
-		mpNumTinderboxes->SetDefaultFontColor(cColor(0.5f, 0));
-		mpNumTinderboxes->SetDefaultFontSize(mvTopMenuFontSize*mfTopMenuFontSizeMul * 0.75f);
-		mpNumTinderboxes->SetDefaultFontType(mpFont);
-		mpNumTinderboxes->SetAutogenerateSize(true);
-		mpNumTinderboxes->AddCallback(eGuiMessage_OnDraw, this, kGuiCallback(HardModeTextDraw));
-		mpNumTinderboxes->SetAutogenerateSize(true);
-		mpNumTinderboxes->SetPosition(mpNumTinderboxes->GetLocalPosition() - cVector3f(mpNumTinderboxes->GetSize().x*0.5f, 0, 0));
-
-		mbFadeInDescription = true;
-		mfDescriptionAlpha = 0.0f;
-		vPos.y += fRowAdd;
-	}
-
-	///////////////
 	//Custom map
 	
 	#ifndef LUX_DEMO_VERSION
-		if(	gpBase->mbPTestActivated==false &&
-			gpBase->mpMapHandler->MapIsLoaded()==false) 
+		if(	Interface<cLuxBase>::Get()->mbPTestActivated==false &&
+			Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded()==false) 
 		{
 			pLabel = mpGuiSet->CreateWidgetLabel(vPos,0,kTranslate("MainMenu","Custom Map"));
 			pLabel->AddCallback(eGuiMessage_MouseDown, this, kGuiCallback(PressCustomStory));
@@ -1271,7 +1133,7 @@ void cLuxMainMenu::CreateTopMenuGui()
 
 	///////////////
 	//Change profile
-	if(gpBase->mpMapHandler->MapIsLoaded()==false) 
+	if(Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded()==false) 
 	{
 		pLabel = mpGuiSet->CreateWidgetLabel(vPos,0,kTranslate("MainMenu","Change Profile"));
 		pLabel->AddCallback(eGuiMessage_MouseDown,this, kGuiCallback(PressChangeProfile));
@@ -1281,7 +1143,7 @@ void cLuxMainMenu::CreateTopMenuGui()
 
 	///////////////
 	//Exit
-	if(gpBase->mpMapHandler->MapIsLoaded()==false || gpBase->mbExitMenuDirectly) 
+	if(Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded()==false || Interface<cLuxBase>::Get()->mbExitMenuDirectly) 
 	{
 		pLabel = mpGuiSet->CreateWidgetLabel(vPos,0,kTranslate("MainMenu","Exit"));
 		pLabel->AddCallback(eGuiMessage_MouseDown,this, kGuiCallback(PressExit));
@@ -1291,7 +1153,7 @@ void cLuxMainMenu::CreateTopMenuGui()
 		pLabel = mpGuiSet->CreateWidgetLabel(vPos,0,kTranslate("MainMenu","ExitToMainMenu"));
 		pLabel->AddCallback(eGuiMessage_MouseDown,this, kGuiCallback(PressExitToMainMenu));
 
-		if(gpBase->mbPTestActivated==false && gpBase->mpPlayer->IsDead()==false && gpBase->mbHardMode == false)
+		if(Interface<cLuxBase>::Get()->mbPTestActivated==false && Interface<cLuxBase>::Get()->mpPlayer->IsDead()==false && Interface<cLuxBase>::Get()->mbHardMode == false)
 		{
 			// Set up label right above
 			SetupTopMenuLabel(pLabel);
@@ -1334,16 +1196,16 @@ void cLuxMainMenu::CreateBackground()
 	// A map is loaded (in-game escape menu): the backdrop is the live (paused)
 	// gameplay viewport, blurred by a post-effect instead of a frozen snapshot.
 	// Render our UI on that viewport and switch the blur on.
-	if(gpBase->mpMapHandler->MapIsLoaded())
+	if(Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded())
 	{
-		gpBase->mpMapHandler->GetViewport()->AddGuiSet(mpGuiSet);
-		gpBase->mpMapHandler->EnableBackdrop(eLuxMenuBackdrop_Blur);
+		Interface<cLuxBase>::Get()->mpMapHandler->GetViewport()->AddGuiSet(mpGuiSet);
+		Interface<cLuxBase>::Get()->mpMapHandler->EnableBackdrop(eLuxMenuBackdrop_Blur);
 	}
 	////////////////////////////
 	// No map is loaded, create scene.
 	else
 	{
-		mpLogoGfx = mpGui->CreateGfxImage(gpBase->mpMenuCfg->GetString("Main", "MenuLogo", "menu_logo.tga"), eGuiMaterial_Alpha);
+		mpLogoGfx = mpGui->CreateGfxImage(Interface<cLuxBase>::Get()->mpMenuCfg->GetString("Main", "MenuLogo", "menu_logo.tga"), eGuiMaterial_Alpha);
 		if(mpLogoGfx)
 		{
 			float fLogoAspect = mpLogoGfx->GetActiveSize().x/mpLogoGfx->GetActiveSize().y;
@@ -1352,7 +1214,7 @@ void cLuxMainMenu::CreateBackground()
 
 		/////////////////////////////////////
 		// World set up (from menu config)
-		tString sBGWorldFile = gpBase->mpMenuCfg->GetString("Main", "BGScene", "");
+		tString sBGWorldFile = Interface<cLuxBase>::Get()->mpMenuCfg->GetString("Main", "BGScene", "");
 		if(gbDebug_SkipBGScene) sBGWorldFile = "";
 		
 		if(sBGWorldFile != "")	mpBgWorld = mpScene->LoadWorld(sBGWorldFile, 0);
@@ -1415,8 +1277,8 @@ void cLuxMainMenu::DestroyBackground()
 	//gameplay viewport with the live blur backdrop; undo both.
 	else
 	{
-		gpBase->mpMapHandler->GetViewport()->RemoveGuiSet(mpGuiSet);
-		gpBase->mpMapHandler->DisableBackdrop();
+		Interface<cLuxBase>::Get()->mpMapHandler->GetViewport()->RemoveGuiSet(mpGuiSet);
+		Interface<cLuxBase>::Get()->mpMapHandler->DisableBackdrop();
 	}
 }
 
@@ -1483,7 +1345,7 @@ bool cLuxMainMenu::PressContinue(iWidget* apWidget, const cGuiMessageData& aData
 
 	SetTopMenuVisible(false);
 	
-	mpGuiSet->SetDrawFocus(gpBase->mpInputHandler->IsGamepadPresent());
+	mpGuiSet->SetDrawFocus(Interface<cLuxBase>::Get()->mpInputHandler->IsGamepadPresent());
 	cGuiPopUpMessageBox *pPopUp = mpGuiSet->CreatePopUpMessageBox(_W(""),kTranslate("MainMenu","Continue old game?"),
 										kTranslate("MainMenu","Yes"), kTranslate("MainMenu","No"),
 										this,
@@ -1524,17 +1386,17 @@ bool cLuxMainMenu::PressStartGame(iWidget* apWidget, const cGuiMessageData& aDat
 	/////////////
 	//HARDMODE
 
-    if (gpBase->mbAllowHardmode == true && gpBase->mpCustomStory == 0)
+    if (Interface<cLuxBase>::Get()->mbAllowHardmode == true && Interface<cLuxBase>::Get()->mpCustomStory == 0)
 	{
 		SetWindowActive(eLuxMainMenuWindow_StartGame);
-		gpBase->mbHardMode = false;
+		Interface<cLuxBase>::Get()->mbHardMode = false;
 		return true;
 	}
 	else
 	{
 		SetTopMenuVisible(false);
 	
-		mpGuiSet->SetDrawFocus(gpBase->mpInputHandler->IsGamepadPresent());
+		mpGuiSet->SetDrawFocus(Interface<cLuxBase>::Get()->mpInputHandler->IsGamepadPresent());
 		cGuiPopUpMessageBox *pPopUp = mpGuiSet->CreatePopUpMessageBox(_W(""), kTranslate("MainMenu", "Start a new game?"),
 			kTranslate("MainMenu", "Yes"), kTranslate("MainMenu", "No"),
 			this,
@@ -1556,7 +1418,7 @@ bool cLuxMainMenu::ClickedStartGamePopup(iWidget* apWidget, const cGuiMessageDat
 	
 	if(bStartGame)
 	{
-		gpBase->SetCustomStory(NULL);
+		Interface<cLuxBase>::Get()->SetCustomStory(NULL);
 		ExitMenu(eLuxMainMenuExit_StartGame);
 	}
 	else
@@ -1623,7 +1485,7 @@ bool cLuxMainMenu::PressExit(iWidget* apWidget, const cGuiMessageData& aData)
 
 	SetTopMenuVisible(false);
 	
-	mpGuiSet->SetDrawFocus(gpBase->mpInputHandler->IsGamepadPresent());
+	mpGuiSet->SetDrawFocus(Interface<cLuxBase>::Get()->mpInputHandler->IsGamepadPresent());
 	cGuiPopUpMessageBox *pPopUp = mpGuiSet->CreatePopUpMessageBox(_W(""),kTranslate("MainMenu", "Sure you want to quit?"),
 									kTranslate("MainMenu", "Yes"), kTranslate("MainMenu", "No"),
 									this,
@@ -1662,7 +1524,7 @@ bool cLuxMainMenu::PressExitToMainMenu(iWidget* apWidget, const cGuiMessageData&
 
 	SetTopMenuVisible(false);
 
-	mpGuiSet->SetDrawFocus(gpBase->mpInputHandler->IsGamepadPresent());
+	mpGuiSet->SetDrawFocus(Interface<cLuxBase>::Get()->mpInputHandler->IsGamepadPresent());
 	cGuiPopUpMessageBox *pPopUp = mpGuiSet->CreatePopUpMessageBox(_W(""),kTranslate("MainMenu", "Sure you want to exit to main menu?"),
 																kTranslate("MainMenu", "Yes"), kTranslate("MainMenu", "No"),
 																this,
@@ -1701,7 +1563,7 @@ bool cLuxMainMenu::PressExitAndSave(iWidget* apWidget, const cGuiMessageData& aD
 
 	SetTopMenuVisible(false);
 	
-	mpGuiSet->SetDrawFocus(gpBase->mpInputHandler->IsGamepadPresent());
+	mpGuiSet->SetDrawFocus(Interface<cLuxBase>::Get()->mpInputHandler->IsGamepadPresent());
 	cGuiPopUpMessageBox *pPopUp = mpGuiSet->CreatePopUpMessageBox(_W(""),kTranslate("MainMenu", "Sure you want to exit and save?"),
 		kTranslate("MainMenu", "Yes"), kTranslate("MainMenu", "No"),
 		this,
@@ -1761,123 +1623,7 @@ kGuiCallbackDeclaredFuncEnd(cLuxMainMenu, PressOptions);
 
 //////////////////////
 // HARDMODE
-bool cLuxMainMenu::PressSaveGame(iWidget* apWidget, const cGuiMessageData& aData)
-{
-	if (mbTopMenuVisible == false)
-		return true;
-
-	SetTopMenuVisible(false);
-
-	////////////////////////////
-	// Get translation and insert cost
-	tWString sText = kTranslate("MainMenu", "HardModeSavePopup");
-	size_t lNumIndex = sText.find(L"#");
-	sText.replace(lNumIndex, gsHardMode_SaveCostString.size(), gsHardMode_SaveCostString);
-
-	mpGuiSet->SetDrawFocus(gpBase->mpInputHandler->IsGamepadPresent());
-	cGuiPopUpMessageBox *pPopUp = mpGuiSet->CreatePopUpMessageBox(_W(""), sText,
-		kTranslate("MainMenu", "Save"), kTranslate("Global", "Cancel"),
-		this,
-		kGuiCallback(ClickedSaveGamePopup));
-	
-	pPopUp->GetGuiSet()->SetDrawFocus(mpGuiSet->GetDrawFocus());
-	pPopUp->SetKillOnEscapeKey(false);
-
-	return true;
-}
-kGuiCallbackDeclaredFuncEnd(cLuxMainMenu, PressSaveGame);
+//-----------------------------------------------------------------------
 
 //-----------------------------------------------------------------------
 
-bool cLuxMainMenu::ClickedSaveGamePopup(iWidget* apWidget, const cGuiMessageData& aData)
-{
-	bool bSave = aData.mlVal == 0 ? true : false;
-	
-	mpGuiSet->SetDrawFocus(false);
-	SetTopMenuVisible(true);
-
-	if (bSave == false)
-		return true;
-
-	///////////////////////////
-	// Get num tinderboxes
-	int lNumTinderboxes = gpBase->mpPlayer->GetTinderboxes();
-
-	///////////////////////////
-	// decrement tinderboxes
-	if (lNumTinderboxes < 4)
-		return true;
-
-	gpBase->mpPlayer->SetTinderboxes(cMath::Max(0, lNumTinderboxes - 4));
-
-	///////////////////////////
-	// Save game
-	gpBase->mpSaveHandler->HardModeSave();
-
-	//////////////////////////
-	// Update Labels
-	tWString sText = kTranslate("MainMenu", "HardModeTinderboxInInventory");
-	size_t lNumIndex = sText.find(L"#");
-
-	if (lNumIndex != std::wstring::npos)
-	{
-#if MAC_OS || LINUX
-        tWString sNumTinderboxes = tWString(LongToWString(static_cast<long long>(gpBase->mpPlayer->GetTinderboxes())));
-
-#else
-        tWString sNumTinderboxes = tWString(std::to_wstring(static_cast<long long>(gpBase->mpPlayer->GetTinderboxes())));
-
-#endif
-		tWString sSubString = sText.substr(lNumIndex + 1, sText.size() - lNumIndex);
-		sText = sText.substr(0, lNumIndex);
-		sText.replace(lNumIndex, sNumTinderboxes.size(), sNumTinderboxes);
-		sText += sSubString;
-	}
-	cVector3f vGlobalPos = mpNumTinderboxes->GetGlobalPosition();
-	vGlobalPos.x = mvTopMenuStartPosInGame.x;
-	mpNumTinderboxes->SetText(sText);
-	mpNumTinderboxes->SetGlobalPosition(vGlobalPos);
-	mpNumTinderboxes->SetPosition(mpNumTinderboxes->GetLocalPosition() - cVector3f(mpNumTinderboxes->GetSize().x*0.5f, 0, 0));
-
-	///////////////////////////
-	// Get save label
-#if MAC_OS || LINUX
-    cWidgetLabel* pSaveLabel = 0;
-#else
-    cWidgetLabel* pSaveLabel = nullptr;
-#endif
-	for (size_t i = 0; i < mvTopMenuLabels.size(); ++i)
-	{
-		if (mvTopMenuLabels[i]->GetName() == "Save")
-		{
-			pSaveLabel = mvTopMenuLabels[i];
-			break;
-		}
-	}
-
-	if (pSaveLabel)
-	{
-		///////////////////////////
-		// Set save label disabled
-		pSaveLabel->SetEnabled(false);
-
-		iWidget* pWidgetAbove = pSaveLabel->GetFocusNavigation(eUIArrow_Up);
-		iWidget* pWidgetBelow = pSaveLabel->GetFocusNavigation(eUIArrow_Down);
-
-		pWidgetAbove->SetFocusNavigation(eUIArrow_Down, pWidgetBelow);
-		pWidgetBelow->SetFocusNavigation(eUIArrow_Up, pWidgetAbove);
-
-	}
-
-	return true;
-}
-kGuiCallbackDeclaredFuncEnd(cLuxMainMenu, ClickedSaveGamePopup);
-
-//-----------------------------------------------------------------------
-
-bool cLuxMainMenu::HardModeTextDraw(iWidget* apWidget, const cGuiMessageData& aData)
-{
-	apWidget->SetDefaultFontColor(cColor(mfDescriptionAlpha, mfTopMenuAlpha));
-	return false;
-}
-kGuiCallbackDeclaredFuncEnd(cLuxMainMenu, HardModeTextDraw);

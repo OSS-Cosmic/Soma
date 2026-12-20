@@ -37,12 +37,12 @@ cLuxMainMenu_Profile::cLuxMainMenu_Profile(cGuiSet *apGuiSet, cGuiSkin *apGuiSki
 	mlLastPickedProfile = -1;
 	msDefaultProfileName = kTranslate("MainMenu","New Player");
 
-	mvWindowSize = gpBase->mpMenuCfg->GetVector2f("Profiles","WindowSize",0);
-	mfInformationWidth = gpBase->mpMenuCfg->GetFloat("Profiles","InformationWidth",0);
-	mvListFontSize = gpBase->mpMenuCfg->GetVector2f("Profiles","ListFontSize",0);
+	mvWindowSize = Interface<cLuxBase>::Get()->mpMenuCfg->GetVector2f("Profiles","WindowSize",0);
+	mfInformationWidth = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("Profiles","InformationWidth",0);
+	mvListFontSize = Interface<cLuxBase>::Get()->mpMenuCfg->GetVector2f("Profiles","ListFontSize",0);
 
-	mvEnterNameWindowSize = gpBase->mpMenuCfg->GetVector2f("Profiles","EnterNameWindowSize",0);
-	mfEnterNameButtonLength = gpBase->mpMenuCfg->GetFloat("Profiles","EnterNameButtonLength",0);
+	mvEnterNameWindowSize = Interface<cLuxBase>::Get()->mpMenuCfg->GetVector2f("Profiles","EnterNameWindowSize",0);
+	mfEnterNameButtonLength = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("Profiles","EnterNameButtonLength",0);
 }
 
 //-----------------------------------------------------------------------
@@ -285,7 +285,7 @@ void cLuxMainMenu_Profile::AddProfilesInListBox()
 
 	tWStringList lstFolders;
 
-	cPlatform::FindFoldersInDir(lstFolders,gpBase->msBaseSavePath,false,false);
+	cPlatform::FindFoldersInDir(lstFolders,Interface<cLuxBase>::Get()->msBaseSavePath,false,false);
 
 	//Add the profile combos to list
 	tWStringListIt it = lstFolders.begin();
@@ -293,7 +293,7 @@ void cLuxMainMenu_Profile::AddProfilesInListBox()
 	{
 		cLuxGameProfile* pProfile = hplNew(cLuxGameProfile, ());
 		pProfile->msName = *it;
-		pProfile->mCreationDate = cPlatform::FileCreationDate(gpBase->msBaseSavePath+pProfile->msName);
+		pProfile->mCreationDate = cPlatform::FileCreationDate(Interface<cLuxBase>::Get()->msBaseSavePath+pProfile->msName);
 		//Log("%s: %d:%d:%d %d/%d-%d\n",cString::To8Char(combo.msFolder).c_str(), 
 		//							combo.mCreationDate.hours,combo.mCreationDate.minutes,combo.mCreationDate.seconds,
 		//							combo.mCreationDate.month_day,combo.mCreationDate.month,combo.mCreationDate.year);
@@ -325,10 +325,10 @@ bool cLuxMainMenu_Profile::WindowCloses(iWidget* apWidget, const cGuiMessageData
 {
 	/////////
 	//User config is loaded just return to menu
-	if(gpBase->mpUserConfig)
+	if(Interface<cLuxBase>::Get()->mpUserConfig)
 	{
-		gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
-		gpBase->mpMainMenu->SetTopMenuAlpha(0.01f);
+		Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
+		Interface<cLuxBase>::Get()->mpMainMenu->SetTopMenuAlpha(0.01f);
 
 		mpWindow->SetEnabled(false);
 		mpWindow->SetVisible(false);
@@ -382,7 +382,7 @@ bool cLuxMainMenu_Profile::ClickedExitPopup(iWidget* apWidget, const cGuiMessage
 
 	if(bExit)
 	{
-		gpBase->mpEngine->Exit();
+		Interface<cEngine>::Get()->Exit();
 	}
 	else
 	{
@@ -416,13 +416,13 @@ void cLuxMainMenu_Profile::SelectProfile(int alNum)
 	//TODO: Make sure to clear stuff the other profile might have set
 	//		Especially language resources!
 
-	gpBase->SetProfile(pProfile->msName);
+	Interface<cLuxBase>::Get()->SetProfile(pProfile->msName);
 	
-	gpBase->InitUserConfig();
+	Interface<cLuxBase>::Get()->InitUserConfig();
 
-	gpBase->mpMainMenu->RecreateGui();
-	gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
-	gpBase->mpMainMenu->SetTopMenuAlpha(0.01f);
+	Interface<cLuxBase>::Get()->mpMainMenu->RecreateGui();
+	Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
+	Interface<cLuxBase>::Get()->mpMainMenu->SetTopMenuAlpha(0.01f);
 }
 
 bool cLuxMainMenu_Profile::DoubleClickSelection(iWidget* apWidget, const cGuiMessageData& aData)
@@ -494,10 +494,10 @@ bool cLuxMainMenu_Profile::PressDeleteProfilePopupClose(iWidget* apWidget, const
 
 	///////////////////////////////////////////////////////////////
 	// Check if profile is in use
-	if(gpBase->mpUserConfig)
+	if(Interface<cLuxBase>::Get()->mpUserConfig)
 	{
-		tWString sCurrentProfile = gpBase->mpUserConfig->GetFileLocation();
-		sCurrentProfile = cString::SubW(sCurrentProfile, (int)gpBase->msBaseSavePath.length());
+		tWString sCurrentProfile = Interface<cLuxBase>::Get()->mpUserConfig->GetFileLocation();
+		sCurrentProfile = cString::SubW(sCurrentProfile, (int)Interface<cLuxBase>::Get()->msBaseSavePath.length());
 
 		tWString sSeparators = _W("/\\");
 		tWStringVec vCurrentProfilePath;
@@ -508,15 +508,15 @@ bool cLuxMainMenu_Profile::PressDeleteProfilePopupClose(iWidget* apWidget, const
 		if(vCurrentProfilePath[0]==sFolder)
 		{
 			// Set a blank profile and config
-			gpBase->SetProfile(_W(""));
+			Interface<cLuxBase>::Get()->SetProfile(_W(""));
 	
-			gpBase->InitUserConfig();
+			Interface<cLuxBase>::Get()->InitUserConfig();
 		}
 	}
 
 	int lNewSelection = mpListProfiles->GetSelectedItem()-1;
 
-	if(cPlatform::RemoveFolder(gpBase->msBaseSavePath+sFolder, true,true)==false)
+	if(cPlatform::RemoveFolder(Interface<cLuxBase>::Get()->msBaseSavePath+sFolder, true,true)==false)
 	{
 		cGuiPopUpMessageBox* pPopUp =  mpGuiSet->CreatePopUpMessageBox(_W(""),kTranslate("MainMenu","Could not remove profile"), kTranslate("MainMenu", "OK"),_W(""),NULL,NULL);
 		pPopUp->GetGuiSet()->SetDrawFocus(mpGuiSet->GetDrawFocus());
@@ -550,7 +550,7 @@ bool cLuxMainMenu_Profile::PressEnterNameCreate(iWidget* apWidget, const cGuiMes
 		return true;
 	}
 
-	if(gpBase->CreateProfile(sProfileName)==false)
+	if(Interface<cLuxBase>::Get()->CreateProfile(sProfileName)==false)
 	{
 		cGuiPopUpMessageBox* pPopUp = mpGuiSet->CreatePopUpMessageBox(_W(""),kTranslate("MainMenu","The profile name already exists"), kTranslate("MainMenu", "OK"),_W(""),NULL,NULL);
 		pPopUp->GetGuiSet()->SetDrawFocus(mpGuiSet->GetDrawFocus());

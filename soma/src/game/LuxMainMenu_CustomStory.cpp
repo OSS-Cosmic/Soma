@@ -107,7 +107,7 @@ void cLuxMainMenu_CustomStory::CreateGui()
 	float fButtonHeight = 30.0f;
 	float fButtonSepp = 3;
 
-	bool bSaveGameExists = gpBase->mpSaveHandler->SaveFileExists();
+	bool bSaveGameExists = Interface<cLuxBase>::Get()->mpSaveHandler->SaveFileExists();
 
 	vPos.x = mpWindow->GetSize().x - fButtonWidth-fButtonSepp-5;
 	vPos.y = mpWindow->GetSize().y*0.5f - 25 - 10;
@@ -174,7 +174,7 @@ void cLuxMainMenu_CustomStory::SetCurrentStory(cLuxCustomStorySettings* apStory)
 
 	if(apStory==NULL)
 	{
-		gpBase->SetCustomStory(NULL);
+		Interface<cLuxBase>::Get()->SetCustomStory(NULL);
 		return;
 	}
 
@@ -215,7 +215,7 @@ void cLuxMainMenu_CustomStory::SetCurrentStory(cLuxCustomStorySettings* apStory)
 	{
 		cGuiGfxElement* pGfx = NULL;
 
-		Image* pTex = gpBase->mpEngine->GetResources()->GetTextureManager()->Create2DImage(GetStoryImageFile(mpStory), false, eTextureType_Rect).Release();
+		Image* pTex = Interface<cEngine>::Get()->GetResources()->GetTextureManager()->Create2DImage(GetStoryImageFile(mpStory), false, eTextureType_Rect).Release();
 		if(pTex)
 			pGfx = mpGui->CreateGfxTexture(pTex, true, eGuiMaterial_Alpha);
 
@@ -233,7 +233,7 @@ void cLuxMainMenu_CustomStory::SetCurrentStory(cLuxCustomStorySettings* apStory)
 		return;
 
 	float fButtonSep = 3.0f;
-	bool bSaveFileExists = gpBase->mpSaveHandler->SaveFileExists();
+	bool bSaveFileExists = Interface<cLuxBase>::Get()->mpSaveHandler->SaveFileExists();
 	tBoolVec vButtonAffectedBySave;
 	// Continue button
 	vButtonAffectedBySave.push_back(true);
@@ -282,20 +282,20 @@ void cLuxMainMenu_CustomStory::OnSetActive(bool abX)
 
 bool cLuxMainMenu_CustomStory::PressContinue(iWidget* apWidget, const cGuiMessageData& aData)
 {
-	gpBase->mpInputHandler->ChangeState(eLuxInputState_Game);
+	Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_Game);
 
-	if(gpBase->mpUserConfig==NULL)
+	if(Interface<cLuxBase>::Get()->mpUserConfig==NULL)
 	{
-		gpBase->CreateProfile(gpBase->msDefaultProfileName);
-		gpBase->SetProfile(gpBase->msDefaultProfileName);
-		gpBase->InitUserConfig();
+		Interface<cLuxBase>::Get()->CreateProfile(Interface<cLuxBase>::Get()->msDefaultProfileName);
+		Interface<cLuxBase>::Get()->SetProfile(Interface<cLuxBase>::Get()->msDefaultProfileName);
+		Interface<cLuxBase>::Get()->InitUserConfig();
 	}
 
-	gpBase->mpEngine->GetUpdater()->SetContainer("Default");
-	gpBase->mpEngine->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
+	Interface<cEngine>::Get()->GetUpdater()->SetContainer("Default");
+	Interface<cEngine>::Get()->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
 
-	if(gpBase->mpSaveHandler->AutoLoad(true)==false)
-		gpBase->mpSaveHandler->ReturnToMainMenuAfterFailedLoad();
+	if(Interface<cLuxBase>::Get()->mpSaveHandler->AutoLoad(true)==false)
+		Interface<cLuxBase>::Get()->mpSaveHandler->ReturnToMainMenuAfterFailedLoad();
 
 	return true; 
 }
@@ -339,23 +339,23 @@ void cLuxMainMenu_CustomStory::StartStory(bool abHardMode)
 {
 	//////////////////////////////////////////////////////
 	// Create save folder if not already present
-	tWString sProfileCustomSaveFolder = gpBase->msMainProfileSavePath + _W("custom");
+	tWString sProfileCustomSaveFolder = Interface<cLuxBase>::Get()->msMainProfileSavePath + _W("custom");
 	if(cPlatform::FolderExists(sProfileCustomSaveFolder)==false)
 		cPlatform::CreateFolder(sProfileCustomSaveFolder);
 	else
 	{
-		if(cPlatform::FolderExists(gpBase->msProfileSavePath)==false)
-			cPlatform::CreateFolder(gpBase->msProfileSavePath);
+		if(cPlatform::FolderExists(Interface<cLuxBase>::Get()->msProfileSavePath)==false)
+			cPlatform::CreateFolder(Interface<cLuxBase>::Get()->msProfileSavePath);
 	}
 
-	gpBase->StartCustomStory(abHardMode);
+	Interface<cLuxBase>::Get()->StartCustomStory(abHardMode);
 }
 
 //-----------------------------------------------------------------------
 
 bool cLuxMainMenu_CustomStory::PressLoadGame(iWidget* apWidget, const cGuiMessageData& aData)
 {
-	gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LoadGame);
+	Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LoadGame);
 	return true; 
 }
 kGuiCallbackDeclaredFuncEnd(cLuxMainMenu_CustomStory, PressLoadGame);
@@ -365,7 +365,7 @@ kGuiCallbackDeclaredFuncEnd(cLuxMainMenu_CustomStory, PressLoadGame);
 bool cLuxMainMenu_CustomStory::PressBack(iWidget* apWidget, const cGuiMessageData& aData)
 {
 	SetCurrentStory(NULL);
-	gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_CustomStoryList);
+	Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_CustomStoryList);
 
 	return true; 
 }
@@ -441,7 +441,7 @@ void cLuxMainMenu_CustomStoryList::ExitPressed()
 {
 	if(mpGuiSet->PopUpIsActive()) return;
 
-	gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
+	Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
 }
 
 //-----------------------------------------------------------------------
@@ -472,7 +472,7 @@ void cLuxMainMenu_CustomStoryList::PopulateStoryList()
 	PopulateUserDirStoryList();
 #endif
 
-	tWString sPath = cString::AddSlashAtEndW(cString::To16Char(gpBase->msCustomStoryPath));
+	tWString sPath = cString::AddSlashAtEndW(cString::To16Char(Interface<cLuxBase>::Get()->msCustomStoryPath));
 
 	tWStringList lstStoryDirs;
 	cPlatform::FindFoldersInDir(lstStoryDirs, sPath, false);
@@ -501,7 +501,7 @@ void cLuxMainMenu_CustomStoryList::PopulateStoryList()
 #ifdef USERDIR_RESOURCES
 void cLuxMainMenu_CustomStoryList::PopulateUserDirStoryList()
 {
-	tWString sPath = cString::AddSlashAtEndW(gpBase->msUserResourceDir + cString::To16Char(gpBase->msCustomStoryPath));
+	tWString sPath = cString::AddSlashAtEndW(Interface<cLuxBase>::Get()->msUserResourceDir + cString::To16Char(Interface<cLuxBase>::Get()->msCustomStoryPath));
 
 	tWStringList lstStoryDirs;
 	cPlatform::FindFoldersInDir(lstStoryDirs, sPath, false);
@@ -551,16 +551,16 @@ void cLuxMainMenu_CustomStoryList::LoadStory(int alIdx)
 	if(pItem==NULL)
 		return;
 
-	gpBase->mpInputHandler->ChangeState(eLuxInputState_Game);
+	Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_Game);
 
-	gpBase->mpEngine->GetUpdater()->SetContainer("Default");
-	gpBase->mpEngine->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
+	Interface<cEngine>::Get()->GetUpdater()->SetContainer("Default");
+	Interface<cEngine>::Get()->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
 
-	gpBase->mpProgressLogHandler->CreateAndResetLogFile();
+	Interface<cLuxBase>::Get()->mpProgressLogHandler->CreateAndResetLogFile();
 
 	ExitCallback(NULL, cGuiMessageData(0));
 
-	gpBase->StartGame("", "", "");
+	Interface<cLuxBase>::Get()->StartGame("", "", "");
 	*/
 }
 
@@ -603,7 +603,7 @@ bool cLuxMainMenu_CustomStoryList::PressOK(iWidget* apWidget, const cGuiMessageD
 		cLuxCustomStorySettings* pStory = (cLuxCustomStorySettings*)pItem->GetUserData();
 		mpStoryWindow->SetCurrentStory(pStory);
 
-		gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_CustomStory);
+		Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_CustomStory);
 	}
 
 	return true; 
@@ -640,11 +640,11 @@ bool cLuxMainMenu_CustomStoryList::ExitCallback(iWidget* apWidget, const cGuiMes
 	bool bOkPressed = aData.mlVal==0? true : false;
 	if(bOkPressed==false)
 	{
-		gpBase->SetCustomStory(NULL);
+		Interface<cLuxBase>::Get()->SetCustomStory(NULL);
 		return true;
 	}
 
-	gpBase->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
+	Interface<cLuxBase>::Get()->mpMainMenu->SetWindowActive(eLuxMainMenuWindow_LastEnum);
 
 	return true; 
 }

@@ -18,6 +18,7 @@
  */
 
 #include "scene/ParticleEmitter.h"
+#include "scene/ParticleLifeCurve.h"
 
 #include "system/LowLevelSystem.h"
 
@@ -36,16 +37,26 @@
 #include "engine/Engine.h"
 #include "scene/Scene.h"
 #include "scene/World.h"
+#include "scene/LightSpot.h"
+#include <cmath>
 #include "scene/EnvironmentParticles.h"
-#include "graphics/TranslucentLightLevel.h"
+#include "graphics/LightProbeQuery.h"
 #include "resources/XmlHelper.h"
 #include <random>
 #include <algorithm>
 
 #include "scene/ParticleSystem.h"
+#include "impl/ReflectContext.h"
+#include "impl/ScriptMathTypes.h"
 
 
 namespace hpl {
+
+// Retail cLightSpot starts with SpotFalloffPow = 1. Here 0 means the spot
+// never had one set (script-created lights such as the flashlight).
+static float RetailSpotFalloffPow(cLightSpot *spot) {
+  return spot->GetSpotFalloffPow() > 0.0f ? spot->GetSpotFalloffPow() : 1.0f;
+}
 
 	//////////////////////////////////////////////////////////////////////////
 	// DATA LOADER
@@ -121,6 +132,7 @@ namespace hpl {
 		//Setup vars
 		mlSleepCount = 60*5; //Start with high sleep count to make sure a looping particle system reaches equilibrium. 5 secs should eb enough!
 
+		mbMultiplyRGBWithAlpha = false;
 		mbDying = false;
 		mfFrame =0;
 
@@ -265,11 +277,22 @@ namespace hpl {
 	  // describe every viewport, so their centre cannot be used for
 	  // lighting.
 	  cVector3f probes[3];
-	  float levels[3];
+	  float *levels = mLightLevels;
 	  if (mAffectedByLight) {
+	    constexpr float offsets[] = {0.f, 0.3f, 0.75f};
+	    for (int i = 0; i < 3; ++i)
+	      probes[i] = frustum->GetOrigin() - frustum->GetForward() * (mSize * offsets[i]);
+	    // The renderer's light sensor (radiance cascades or ray tracing)
+	    // measures the three points with shadows and bounce light. Its answer
+	    // is a few frames old; until one arrives the field keeps its last
+	    // levels, dark at first, so it fades in rather than flashing bright in
+	    // a dark room. Retail halves each light's distance term
+	    // (GetLightLevelAtBV), hence the 0.5.
+	    auto *query = Interface<cGraphics>::Get()->lightProbe;
 	    for (int i = 0; i < 3; ++i) {
-	      probes[i] = centre - frustum->GetForward() * (mSize * 0.25f * i);
-	      levels[i] = TranslucentLightLevelAt(mpWorld, probes[i]);
+	      cVector3f light;
+	      if (query && query->Sense(cLightProbeQuery::Key(this, i), probes[i], nullptr, light))
+	        levels[i] = 0.5f * (0.2126f * light.x + 0.7153f * light.y + 0.0721f * light.z);
 	    }
 	  }
 	  cLightSpot *spot = nullptr;
@@ -294,8 +317,10 @@ namespace hpl {
 	          cMath::MatrixMul(rotation, mSeeds[j]) + layer.offset - lower;
 	      const auto pos =
 	          lower + cVector3f(wrap(q.x), wrap(q.y), wrap(q.z));
-	      const float depth =
-	          -cMath::MatrixMul(frustum->GetViewMatrix(), pos).z;
+	      // deferred_env_particles_vtx fades on projected Z before dividing by W.
+	      const auto &projection = frustum->GetProjectionMatrix();
+	      const float depth = projection.m[2][2] *
+	          cMath::MatrixMul(frustum->GetViewMatrix(), pos).z + projection.m[2][3];
 	      const float fade = ramp(depth, mFadeInStart, mFadeInEnd) *
 	                         (1 - ramp(depth, mFadeOutStart, mFadeOutEnd));
 	      if (depth <= 0 || fade <= 0)
@@ -315,11 +340,11 @@ namespace hpl {
 	      if (mAffectedByLight) {
 	        float total = 0, weight = 0;
 	        for (int k = 0; k < 3; ++k) {
-	          float w = std::max(0.f, mSize - (pos - probes[k]).Length());
+	          float w = mSize - (pos - probes[k]).Length();
 	          total += w * levels[k];
 	          weight += w;
 	        }
-	        alpha *= total / std::max(1e-6f, weight);
+	        alpha *= weight > 1e-6f ? total / weight : 0.f;
 	      }
 	      cColor tint(1, 1);
 	      if (spot && -cMath::MatrixMul(spot->GetViewMatrix(), pos).z >
@@ -330,12 +355,16 @@ namespace hpl {
 	        float r = (pos - spot->GetWorldPosition()).Length() /
 	                  spot->GetRadius();
 	        if (x * x + y * y < 1 && r < 1) {
-	          float atten = std::pow(1 - r, spot->GetFalloffPow()) *
+	          // SetupProgramBase passes both exponents doubled.
+	          float atten = std::pow(1 - r, 2.f * spot->GetFalloffPow()) *
 	                        std::pow(1 - std::sqrt(x * x + y * y),
-	                                 spot->GetSpotFalloffPow());
-	          auto color =
-	              spot->GetColor() *
-	              (mSpotMul * atten / std::max(0.001f, GetColor().a));
+	                                 2.f * RetailSpotFalloffPow(spot));
+	          // The texture-space fix biases Z by 0.5 even on the [0,1] projection.
+	          const float z = std::clamp(2.f * uv.z - 1.f, 0.f, 1.f);
+	          atten *= z * std::min(1.f, (1.f - z) * 128.f);
+	          const auto color = ParticleLinearColor(spot->GetDiffuseColor(),
+	              spot->GetRetailBrightness() * mSpotMul * atten /
+	              std::max(0.001f, GetColor().a));
 	          tint.r += color.r;
 	          tint.g += color.g;
 	          tint.b += color.b;
@@ -530,10 +559,7 @@ namespace hpl {
 
 		//////////////////////////
 		// Set up color mul
-        cColor colorMul = mpParentSystem->mColor;
-		colorMul.r *= mpParentSystem->mfBrightness;
-		colorMul.g *= mpParentSystem->mfBrightness;
-		colorMul.b *= mpParentSystem->mfBrightness;
+		cColor colorMul = ParticleLinearColor(mpParentSystem->mColor, mpParentSystem->mfBrightness);
 		
 		//Set alpha based on fade distance.
 		if(mpParentSystem->mbFadeAtDistance)
@@ -1075,3 +1101,35 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 }
+
+//-----------------------------------------------------------------------
+// Script reflection
+
+namespace hpl {
+
+void cEnvironmentParticles::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cEnvironmentParticles>("cEnvironmentParticles");
+  binding.Adapter<[](cEnvironmentParticles* self) -> const std::string& { return self->GetName(); }>("const tString& GetName()");
+  binding.Adapter<[](cEnvironmentParticles* self, bool visible) { self->SetVisible(visible); return self->IsVisible(); }>("bool SetVisible(bool abX)");
+  binding.Method<&cEnvironmentParticles::GetColor>("cColor GetColor()");
+  binding.Method<&cEnvironmentParticles::GetGravityVelocity>("cVector3f GetGravityVelocity()");
+  binding.Method<&cEnvironmentParticles::GetRotateVelocity>("cVector3f GetRotateVelocity()");
+  binding.Method<&cEnvironmentParticles::GetWindVelocity>("cVector3f GetWindVelocity()");
+  binding.Method<&cEnvironmentParticles::GetBrightness>("float GetBrightness()");
+  binding.Method<&cEnvironmentParticles::GetIterationNum>("float GetIterationNum()");
+  binding.Method<&cEnvironmentParticles::GetIterationNumInt>("int GetIterationNumInt()");
+  binding.Method<&cEnvironmentParticles::SetBoxDistance>("void SetBoxDistance(float afDistance)");
+  binding.Method<&cEnvironmentParticles::SetBrightness>("void SetBrightness(float afX)");
+  binding.Method<&cEnvironmentParticles::SetColor>("void SetColor(const cColor&in aCol)");
+  binding.Method<&cEnvironmentParticles::SetFadeInEnd>("void SetFadeInEnd(float afX)");
+  binding.Method<&cEnvironmentParticles::SetFadeInStart>("void SetFadeInStart(float afX)");
+  binding.Method<&cEnvironmentParticles::SetFadeOutEnd>("void SetFadeOutEnd(float afX)");
+  binding.Method<&cEnvironmentParticles::SetFadeOutStart>("void SetFadeOutStart(float afX)");
+  binding.Method<&cEnvironmentParticles::SetGravityVelocity>("void SetGravityVelocity(const cVector3f&in avVel)");
+  binding.Method<&cEnvironmentParticles::SetIterationNum>("void SetIterationNum(float afNum)");
+  binding.Method<&cEnvironmentParticles::SetRotateVelocity>("void SetRotateVelocity(const cVector3f&in avVel)");
+  binding.Method<&cEnvironmentParticles::SetSpotLight>("void SetSpotLight(cLightSpot@ apSpotLight, float afMul)");
+  binding.Method<&cEnvironmentParticles::SetWindVelocity>("void SetWindVelocity(const cVector3f&in avVel)");
+}
+
+} // namespace hpl

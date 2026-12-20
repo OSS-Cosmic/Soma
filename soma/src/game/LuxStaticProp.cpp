@@ -63,7 +63,7 @@ static void ApplyCollideGroup(cResourceVarsObject *apInstanceVars, std::vector<i
 
 void cLuxStaticPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf &a_mtxTransform,cWorld *apWorld, cResourceVarsObject *apInstanceVars)
 {
-	cLuxMap *pMap = gpBase->mpCurrentMapLoading;
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpCurrentMapLoading;
 	if(pMap==NULL) return;
 
 	ApplyCollideGroup(apInstanceVars, mvBodies);

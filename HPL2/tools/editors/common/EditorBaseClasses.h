@@ -652,6 +652,20 @@ protected:
 	iLight* mpMapSunLight = NULL;
 	// Destroys mpMapSunLight; called on reset and before each load.
 	void DestroyMapSunLight();
+
+	// SOMA .hpm_DetailMeshes instances (barnacles, debris), shown as the game
+	// places them. Display only: not editor objects, so never selected or
+	// saved (HPM write-back keeps the DetailMeshes track untouched).
+	std::vector<cMeshEntity*> mvHpmDetailMeshEntities;
+	std::vector<cMesh*> mvHpmDetailMeshes;
+	void LoadHpmDetailMeshes();
+	void DestroyHpmDetailMeshes();
+	// SOMA .hpm_Terrain ground, built as the game builds it (minus collision).
+	// Display only for the same reasons: the Terrain track is kept untouched.
+	std::vector<cMeshEntity*> mvHpmTerrainEntities;
+	std::vector<cMesh*> mvHpmTerrainMeshes;
+	void LoadHpmTerrain();
+	void DestroyHpmTerrain();
 	// Pulls the map-level lighting the game applies out of the loaded document
 	// before the editor world sees it: tone mapping + exposure areas, and the
 	// HPM sun. Removes those elements so they never become editor objects.

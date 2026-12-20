@@ -69,8 +69,6 @@ public:
 
 	/////////////////////////////
 	// Misc settings
-	float GetLightLampMinSanityIncrease(){return mfLightLampMinSanityIncrease;}
-	float GetLightLampMaxSanityIncrease(){return mfLightLampMaxSanityIncrease;}
 
 private:
 	tLuxScriptVarMap m_mapVars;
@@ -83,8 +81,6 @@ private:
 	bool mbTerrorSoundEnabled;
 	tString msBlockedInsanityRingSound;
 
-	float mfLightLampMinSanityIncrease;
-	float mfLightLampMaxSanityIncrease;
 };
 
 //----------------------------------------------

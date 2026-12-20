@@ -79,7 +79,7 @@ iLuxEntity::~iLuxEntity()
 
 	for(size_t i=0; i<mvPreloadedMeshes.size();++i)
 	{
-		gpBase->mpEngine->GetResources()->GetMeshManager()->Destroy(mvPreloadedMeshes[i]);
+		Interface<cEngine>::Get()->GetResources()->GetMeshManager()->Destroy(mvPreloadedMeshes[i]);
 	}
 
 	tLuxCollideCallbackContainerListIt it = mlstCollideCallbackParents.begin();
@@ -267,7 +267,7 @@ void iLuxEntity::SetupEntityConnection()
 		if(cString::ToLowerCase(sChild) == "player")
 		{
 			// The player keeps its own callback list (parent/child arrive swapped).
-			gpBase->mpPlayer->iLuxCollideCallbackContainer::AddCollideCallback(this, sFunc, false, 0);
+			Interface<cLuxBase>::Get()->mpPlayer->iLuxCollideCallbackContainer::AddCollideCallback(this, sFunc, false, 0);
 			continue;
 		}
 		vEntities.clear();
@@ -312,7 +312,7 @@ void iLuxEntity::UpdatePlayerLookAt(float afTimeStep)
 	//////////////////////////////////////
 	// Iterate bodies and check frustum and then line of sight
 	bool bLookingAt=false;
-	cCamera *pCamera = gpBase->mpPlayer->GetCamera();
+	cCamera *pCamera = Interface<cLuxBase>::Get()->mpPlayer->GetCamera();
 	cFrustum *pFrustum = pCamera->GetFrustum();
 	for(int i = 0; i < GetBodyNum(); i++)
 	{
@@ -368,7 +368,7 @@ void iLuxEntity::UpdatePlayerLookAt(float afTimeStep)
 				
 		for(int i=0; i<5; ++i)
 		{
-			if(gpBase->mpMapHelper->CheckLineOfSight(vStart, vLineOfSightTestPos[i], false))
+			if(Interface<cLuxBase>::Get()->mpMapHelper->CheckLineOfSight(vStart, vLineOfSightTestPos[i], false))
 			{
 				bLookingAt = true;
 				break;
@@ -448,7 +448,7 @@ void iLuxEntity::PreloadEntityModel(const tString &asFile)
 
 cMesh* iLuxEntity::LoadEntityModelMesh(const tString &asFile)
 {
-	cResources *pResources = gpBase->mpEngine->GetResources();
+	cResources *pResources = Interface<cEngine>::Get()->GetResources();
 
 	tString sFileName = cString::SetFileExt(asFile,"ent");
 
@@ -484,7 +484,7 @@ bool iLuxEntity::CollidesWithPlayer()
 	cCollideData collideData;
 	collideData.SetMaxSize(1);
 
-	iPhysicsBody *pPlayerBody = gpBase->mpPlayer->GetCharacterBody()->GetCurrentBody();
+	iPhysicsBody *pPlayerBody = Interface<cLuxBase>::Get()->mpPlayer->GetCharacterBody()->GetCurrentBody();
 
 	for(int i=0; i<GetBodyNum(); ++i)
 	{

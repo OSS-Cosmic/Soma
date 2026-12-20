@@ -138,8 +138,8 @@ bool GetClosestEntity(const cVector3f &avStart, const cVector3f &avDir, float af
   float fDist = 0;
   iPhysicsBody *pBody = nullptr;
   iLuxEntity *pEntity = nullptr;
-  bool bRet = gpBase && gpBase->mpMapHelper &&
-              gpBase->mpMapHelper->GetClosestEntity(avStart, avDir, afRayLength, &fDist, &pBody, &pEntity);
+  bool bRet = Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpMapHelper &&
+              Interface<cLuxBase>::Get()->mpMapHelper->GetClosestEntity(avStart, avDir, afRayLength, &fDist, &pBody, &pEntity);
   if (apOut && !IsNullObject(apOut)) {
     apOut->mfDistance = fDist;
     apOut->mpBody = pBody;

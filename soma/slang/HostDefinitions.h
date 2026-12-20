@@ -198,3 +198,5 @@ typedef float float4x4[16];
 #define MATERIAL_TYPE_TRANSLUCENT   1u
 #define MATERIAL_TYPE_WATER         2u
 #define MATERIAL_TYPE_DECAL         3u
+#define MATERIAL_TYPE_TERRAIN       4u   // TerrainMaterial (SceneTypes.slang)
+#define kTerrainMaxLayers           8u

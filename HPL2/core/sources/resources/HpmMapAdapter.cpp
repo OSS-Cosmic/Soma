@@ -318,52 +318,33 @@ namespace hpl {
 			return sOut;
 		}
 
-		// <DetailMeshes><Sections><Section><DetailMesh File NumOfInstances>
-		//   <DetailMeshEntityIDs/Positions(3)/Rotations(4: w x y z)/Radii(1)>
-		// becomes one non-colliding, non-shadowing StaticObject per instance.
+		// Each detail mesh instance becomes one non-colliding, non-shadowing
+		// StaticObject.
 		void ConvertDetailMeshes(cOutput& aOut, const XMLElement* apDetailMeshes, cHpmConvertStats& aStats)
 		{
-			const XMLElement* pSections = apDetailMeshes->FirstChildElement("Sections");
-			if(pSections == NULL) return;
+			std::vector<cHpmDetailMeshInstance> vInstances;
+			HpmReadDetailMeshInstances(apDetailMeshes, vInstances);
 			int lCount = 0;
-			for(const XMLElement* pSection = pSections->FirstChildElement("Section"); pSection;
-				pSection = pSection->NextSiblingElement("Section"))
+			for(const cHpmDetailMeshInstance& inst : vInstances)
 			{
-				for(const XMLElement* pMesh = pSection->FirstChildElement("DetailMesh"); pMesh;
-					pMesh = pMesh->NextSiblingElement("DetailMesh"))
-				{
-					const char* pFile = pMesh->Attribute("File");
-					if(pFile == NULL || pFile[0] == 0) continue;
-					int lFileIdx = aOut.mStaticFiles.Add(HpmNormalizeResourcePath(pFile));
-
-					std::vector<float> vPos = ParseFloats(pMesh->FirstChildElement("DetailMeshEntityPositions"));
-					std::vector<float> vRot = ParseFloats(pMesh->FirstChildElement("DetailMeshEntityRotations"));
-					std::vector<float> vRad = ParseFloats(pMesh->FirstChildElement("DetailMeshEntityRadii"));
-					size_t lNum = vPos.size() / 3;
-					for(size_t i = 0; i < lNum; ++i)
-					{
-						XMLElement* pObj = aOut.mpDoc->NewElement("StaticObject");
-						// Instances are never referenced by ID (combos only list
-						// editor objects), so they share the "no ID" value.
-						pObj->SetAttribute("ID", -1);
-						std::string sName = "DetailMesh_" + std::to_string(lCount++);
-						pObj->SetAttribute("Name", sName.c_str());
-						pObj->SetAttribute("FileIndex", lFileIdx);
-						pObj->SetAttribute("WorldPos", FormatFloats(&vPos[i * 3], 3).c_str());
-						if(vRot.size() >= (i + 1) * 4)
-							pObj->SetAttribute("RotationQuat", FormatFloats(&vRot[i * 4], 4).c_str());
-						// DetailMeshEntityRadii is the instance's world bounding
-						// radius, not a scale: the loader divides it by the mesh's
-						// own bounding radius once the mesh is loaded.
-						pObj->SetAttribute("Scale", "1 1 1");
-						if(i < vRad.size() && vRad[i] > 0)
-							pObj->SetAttribute("DetailRadius", FormatFloats(&vRad[i], 1).c_str());
-						pObj->SetAttribute("Collides", false);
-						pObj->SetAttribute("CastShadows", false);
-						aOut.mpStaticObjects->InsertEndChild(pObj);
-						++aStats.mlDetailMeshes;
-					}
-				}
+				int lFileIdx = aOut.mStaticFiles.Add(inst.msFile);
+				XMLElement* pObj = aOut.mpDoc->NewElement("StaticObject");
+				// Instances are never referenced by ID (combos only list
+				// editor objects), so they share the "no ID" value.
+				pObj->SetAttribute("ID", -1);
+				std::string sName = "DetailMesh_" + std::to_string(lCount++);
+				pObj->SetAttribute("Name", sName.c_str());
+				pObj->SetAttribute("FileIndex", lFileIdx);
+				pObj->SetAttribute("WorldPos", FormatFloats(inst.mvPos, 3).c_str());
+				pObj->SetAttribute("RotationQuat", FormatFloats(inst.mvQuat, 4).c_str());
+				// The loader turns the radius into a scale once the mesh is loaded.
+				pObj->SetAttribute("Scale", "1 1 1");
+				if(inst.mfRadius > 0)
+					pObj->SetAttribute("DetailRadius", FormatFloats(&inst.mfRadius, 1).c_str());
+				pObj->SetAttribute("Collides", false);
+				pObj->SetAttribute("CastShadows", false);
+				aOut.mpStaticObjects->InsertEndChild(pObj);
+				++aStats.mlDetailMeshes;
 			}
 		}
 
@@ -491,6 +472,42 @@ namespace hpl {
 					XMLElement* pCopy = ConvertObject(aOut, asTrack, pObj, vStaticMap, vEntityMap, vDecalMap, aStats);
 					if(pCopy && aOptions.mbEmitGuids)
 						pCopy->SetAttribute("GUID", HpmObjectKey(asTrack, lSection, pSectionName, lOrdinal).c_str());
+				}
+			}
+		}
+	}
+
+	//-----------------------------------------------------------------------
+
+	// <DetailMeshes><Sections><Section><DetailMesh File NumOfInstances>
+	//   <DetailMeshEntityIDs/Positions(3)/Rotations(4: w x y z)/Radii(1)>
+	void HpmReadDetailMeshInstances(const XMLElement* apDetailMeshes, std::vector<cHpmDetailMeshInstance>& avOut)
+	{
+		const XMLElement* pSections = apDetailMeshes ? apDetailMeshes->FirstChildElement("Sections") : NULL;
+		if(pSections == NULL) return;
+		for(const XMLElement* pSection = pSections->FirstChildElement("Section"); pSection;
+			pSection = pSection->NextSiblingElement("Section"))
+		{
+			for(const XMLElement* pMesh = pSection->FirstChildElement("DetailMesh"); pMesh;
+				pMesh = pMesh->NextSiblingElement("DetailMesh"))
+			{
+				const char* pFile = pMesh->Attribute("File");
+				if(pFile == NULL || pFile[0] == 0) continue;
+				const std::string sFile = HpmNormalizeResourcePath(pFile);
+
+				std::vector<float> vPos = ParseFloats(pMesh->FirstChildElement("DetailMeshEntityPositions"));
+				std::vector<float> vRot = ParseFloats(pMesh->FirstChildElement("DetailMeshEntityRotations"));
+				std::vector<float> vRad = ParseFloats(pMesh->FirstChildElement("DetailMeshEntityRadii"));
+				const size_t lNum = vPos.size() / 3;
+				for(size_t i = 0; i < lNum; ++i)
+				{
+					cHpmDetailMeshInstance inst;
+					inst.msFile = sFile;
+					for(int k = 0; k < 3; ++k) inst.mvPos[k] = vPos[i * 3 + k];
+					if(vRot.size() >= (i + 1) * 4)
+						for(int k = 0; k < 4; ++k) inst.mvQuat[k] = vRot[i * 4 + k];
+					if(i < vRad.size()) inst.mfRadius = vRad[i];
+					avOut.push_back(inst);
 				}
 			}
 		}

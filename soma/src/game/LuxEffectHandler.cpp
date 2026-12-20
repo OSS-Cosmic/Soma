@@ -18,6 +18,8 @@
  */
 
 #include "LuxEffectHandler.h"
+#include "LuxScriptEffect.h"
+#include "impl/ReflectContext.h"
 
 #include "LuxMapHandler.h"
 #include "LuxMap.h"
@@ -31,6 +33,9 @@
 // CONSTRUCTORS
 //////////////////////////////////////////////////////////////////////////
 
+// Camera offset slot of the screen shake; outside the ids the scripts use.
+static const int kScreenShakePosAdd = 0x7FFF0001;
+
 //-----------------------------------------------------------------------
 
 cLuxEffectHandler::cLuxEffectHandler() : iLuxUpdateable("LuxEffectHandler")
@@ -43,8 +48,6 @@ cLuxEffectHandler::cLuxEffectHandler() : iLuxUpdateable("LuxEffectHandler")
 	mpFlash = hplNew( cLuxEffect_Flash, () );
 	mvEffects.push_back(mpFlash);
 
-	mpSanityGainFlash = hplNew( cLuxEffect_SanityGainFlash, () );
-	mvEffects.push_back(mpSanityGainFlash);
 
 	mpScreenImage = hplNew( cLuxEffect_ScreenImage, () );
 	mvEffects.push_back(mpScreenImage);
@@ -89,8 +92,8 @@ cLuxEffectHandler::~cLuxEffectHandler()
 
 cLuxEffect_PlayCommentary::cLuxEffect_PlayCommentary()
 {
-	mpSoundHandler = gpBase->mpEngine->GetSound()->GetSoundHandler();
-	mpMusicHandler = gpBase->mpEngine->GetSound()->GetMusicHandler();
+	mpSoundHandler = Interface<cEngine>::Get()->GetSound()->GetSoundHandler();
+	mpMusicHandler = Interface<cEngine>::Get()->GetSound()->GetMusicHandler();
 
 	mpSoundEntry = NULL;
 	mlSoundEntryID = -1;
@@ -111,9 +114,9 @@ void cLuxEffect_PlayCommentary::Start(const tString &asTalker,const tString &asT
 		Stop();
 
 		//Set the icon as not playing
-		if(gpBase->mpMapHandler->GetCurrentMap())
+		if(Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap())
 		{
-			iLuxEntity *pEntity = gpBase->mpMapHandler->GetCurrentMap()->GetEntityByID(mlIconID, eLuxEntityType_CommentaryIcon);
+			iLuxEntity *pEntity = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()->GetEntityByID(mlIconID, eLuxEntityType_CommentaryIcon);
 			if(pEntity)
 			{
 				cLuxCommentaryIcon *mpIcon = static_cast<cLuxCommentaryIcon*>(pEntity);
@@ -134,7 +137,7 @@ void cLuxEffect_PlayCommentary::Start(const tString &asTalker,const tString &asT
 		
 		mpSoundHandler->FadeGlobalVolume(0.15f,0.5f,  eSoundEntryType_World, eLuxGlobalVolumeType_Commentary, false);
 		mpMusicHandler->FadeVolumeMul(0.15f, 0.5f);
-		gpBase->mpEffectHandler->GetPlayVoice()->SetVolumeMul(0.1f);
+		Interface<cLuxBase>::Get()->mpEffectHandler->GetPlayVoice()->SetVolumeMul(0.1f);
 	}
 	
 }
@@ -150,7 +153,7 @@ void cLuxEffect_PlayCommentary::Stop()
 
 	mpSoundHandler->FadeGlobalVolume(1.0f,0.5f,  eSoundEntryType_World, eLuxGlobalVolumeType_Commentary, false);
 	mpMusicHandler->FadeVolumeMul(1.0f, 0.5f);
-	gpBase->mpEffectHandler->GetPlayVoice()->SetVolumeMul(1.0f);
+	Interface<cLuxBase>::Get()->mpEffectHandler->GetPlayVoice()->SetVolumeMul(1.0f);
 
 	mbActive = false;
 }
@@ -163,9 +166,9 @@ void cLuxEffect_PlayCommentary::Update(float afTimeStep)
 	if(mpSoundHandler->IsValid(mpSoundEntry, mlSoundEntryID)) return;
 
 	//Set the icon as not playing
-	if(gpBase->mpMapHandler->GetCurrentMap())
+	if(Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap())
 	{
-		iLuxEntity *pEntity = gpBase->mpMapHandler->GetCurrentMap()->GetEntityByID(mlIconID, eLuxEntityType_CommentaryIcon);
+		iLuxEntity *pEntity = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()->GetEntityByID(mlIconID, eLuxEntityType_CommentaryIcon);
 		if(pEntity)
 		{
 			cLuxCommentaryIcon *mpIcon = static_cast<cLuxCommentaryIcon*>(pEntity);
@@ -177,7 +180,7 @@ void cLuxEffect_PlayCommentary::Update(float afTimeStep)
 
 	mpSoundHandler->FadeGlobalVolume(1.0f,0.5f,  eSoundEntryType_World, eLuxGlobalVolumeType_Commentary, false);
 	mpMusicHandler->FadeVolumeMul(1.0f, 0.5f);
-	gpBase->mpEffectHandler->GetPlayVoice()->SetVolumeMul(1.0f);
+	Interface<cLuxBase>::Get()->mpEffectHandler->GetPlayVoice()->SetVolumeMul(1.0f);
 	
 	mbActive = false;
 }
@@ -213,7 +216,7 @@ void cLuxEffect_PlayCommentary::Reset()
 
 cLuxEffect_EmotionFlash::cLuxEffect_EmotionFlash()
 {
-	mpWhiteGfx = gpBase->mpEngine->GetGui()->CreateGfxFilledRect(cColor(1,1), eGuiMaterial_Additive);
+	mpWhiteGfx = Interface<cEngine>::Get()->GetGui()->CreateGfxFilledRect(cColor(1,1), eGuiMaterial_Additive);
 
 	mpFont = NULL;
 
@@ -229,7 +232,7 @@ cLuxEffect_EmotionFlash::~cLuxEffect_EmotionFlash()
 void cLuxEffect_EmotionFlash::ClearFonts()
 {
 	if(mpFont)
-		gpBase->mpEngine->GetResources()->GetFontManager()->Destroy(mpFont);
+		Interface<cEngine>::Get()->GetResources()->GetFontManager()->Destroy(mpFont);
 
 	mpFont = NULL;
 }
@@ -237,7 +240,7 @@ void cLuxEffect_EmotionFlash::ClearFonts()
 void cLuxEffect_EmotionFlash::LoadFonts()
 {
 	tString sFontFile = "sansation_medium.fnt";
-	mpFont = gpBase->mpEngine->GetResources()->GetFontManager()->CreateFontData(sFontFile).Release();
+	mpFont = Interface<cEngine>::Get()->GetResources()->GetFontManager()->CreateFontData(sFontFile).Release();
 }
 
 //-----------------------------------------------------------------------
@@ -250,7 +253,7 @@ void cLuxEffect_EmotionFlash::Start(const tString &asTextCat, const tString &asT
 
 	mfAlpha =0;
 
-	gpBase->mpHelpFuncs->PlayGuiSoundData(asSound, eSoundEntryType_Gui);
+	Interface<cLuxBase>::Get()->mpHelpFuncs->PlayGuiSoundData(asSound, eSoundEntryType_Gui);
 
 	tWString sText = kTranslate(asTextCat, asTextEntry);
 	mvTextRows.clear();
@@ -259,13 +262,10 @@ void cLuxEffect_EmotionFlash::Start(const tString &asTextCat, const tString &asT
 	mfTextTime = 3.0f + 0.15f * (float)sText.length();
 	mfTextAlpha =0;
 
-	gpBase->mpEffectHandler->SetPlayerIsPaused(true);
-	gpBase->mpPlayer->FadeFOVMulTo(0.5f, 0.5f);
-	gpBase->mpEffectHandler->GetRadialBlur()->FadeTo(0.15f, 3);
-	gpBase->mpEffectHandler->GetRadialBlur()->SetBlurStartDist(0.6f);
-
-	//Disable enemies
-	gpBase->mpMapHandler->GetCurrentMap()->BroadcastEnemyMessage(eLuxEnemyMessage_Reset, false,0,0);
+	Interface<cLuxBase>::Get()->mpEffectHandler->SetPlayerIsPaused(true);
+	Interface<cLuxBase>::Get()->mpPlayer->FadeCameraFOVMulTo(0.5f, 0.5f);
+	Interface<cLuxBase>::Get()->mpEffectHandler->GetRadialBlur()->FadeTo(0.15f, 3);
+	Interface<cLuxBase>::Get()->mpEffectHandler->GetRadialBlur()->SetBlurStartDist(0.6f);
 
 }
 
@@ -297,10 +297,10 @@ void cLuxEffect_EmotionFlash::Update(float afTimeStep)
 		mfTextTime -= afTimeStep;
 		if(mfTextTime < 0)
 		{
-			gpBase->mpPlayer->FadeFOVMulTo(1.0f, 0.33f);
-			gpBase->mpEffectHandler->SetPlayerIsPaused(false);
+			Interface<cLuxBase>::Get()->mpPlayer->FadeCameraFOVMulTo(1.0f, 0.33f);
+			Interface<cLuxBase>::Get()->mpEffectHandler->SetPlayerIsPaused(false);
 
-			gpBase->mpEffectHandler->GetRadialBlur()->FadeTo(0, 1);
+			Interface<cLuxBase>::Get()->mpEffectHandler->GetRadialBlur()->FadeTo(0, 1);
 			
 			mlStep = 2;
 		}
@@ -322,8 +322,8 @@ void cLuxEffect_EmotionFlash::Update(float afTimeStep)
 
 void cLuxEffect_EmotionFlash::OnDraw(float afFrameTime)
 {
-	float fIntensity = gpBase->mpEffectHandler->GetFlashIntensity();
-	gpBase->mpGameHudSet->DrawGfx(mpWhiteGfx,gpBase->mvHudVirtualStartPos + cVector3f(0,0,3.2f),gpBase->mvHudVirtualSize,cColor(mfAlpha * fIntensity, 1));
+	float fIntensity = Interface<cLuxBase>::Get()->mpEffectHandler->GetFlashIntensity();
+	Interface<cLuxBase>::Get()->mpGameHudSet->DrawGfx(mpWhiteGfx,Interface<cLuxBase>::Get()->mvHudVirtualStartPos + cVector3f(0,0,3.2f),Interface<cLuxBase>::Get()->mvHudVirtualSize,cColor(mfAlpha * fIntensity, 1));
 
 	if(mfTextAlpha > 0)
 	{
@@ -331,14 +331,14 @@ void cLuxEffect_EmotionFlash::OnDraw(float afFrameTime)
 
 		if(mvTextRows.size() == 1)
 		{
-			gpBase->mpGameHudSet->DrawFont(mvTextRows[0], mpFont, cVector3f(400,fStartY, 4), mvFontSize, cColor(0, mfTextAlpha), eFontAlign_Center);
+			Interface<cLuxBase>::Get()->mpGameHudSet->DrawFont(mvTextRows[0], mpFont, cVector3f(400,fStartY, 4), mvFontSize, cColor(0, mfTextAlpha), eFontAlign_Center);
 		}
 		else
 		{
 			float fY = fStartY;
 			for(size_t i=0; i<mvTextRows.size(); ++i)
 			{
-				gpBase->mpGameHudSet->DrawFont(mvTextRows[i], mpFont, cVector3f(150,fY, 4), mvFontSize, cColor(0, mfTextAlpha), eFontAlign_Left);
+				Interface<cLuxBase>::Get()->mpGameHudSet->DrawFont(mvTextRows[i], mpFont, cVector3f(150,fY, 4), mvFontSize, cColor(0, mfTextAlpha), eFontAlign_Left);
 				fY += mvFontSize.y + 2.0f;
 			}
 		}
@@ -379,7 +379,7 @@ void cLuxEffect_RadialBlur::SetBlurStartDist(float afDist)
 	cPostEffectParams_RadialBlur radialBlurParams;
 	radialBlurParams.mfSize = mfSize;
 	radialBlurParams.mfBlurStartDist = mfBlurStartDist;
-	gpBase->mpMapHandler->GetPostEffect_RadialBlur()->SetParams(&radialBlurParams);
+	Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_RadialBlur()->SetParams(&radialBlurParams);
 
 }
 
@@ -390,7 +390,7 @@ void cLuxEffect_RadialBlur::FadeTo(float afSize, float afSpeed)
 	mfSizeGoal = afSize;
 	mfFadeSpeed = afSpeed;
 	SetActive(true);
-	gpBase->mpMapHandler->GetPostEffect_RadialBlur()->SetActive(true);
+	Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_RadialBlur()->SetActive(true);
 }
 
 //-----------------------------------------------------------------------
@@ -419,11 +419,11 @@ void cLuxEffect_RadialBlur::Update(float afTimeStep)
 	cPostEffectParams_RadialBlur radialBlurParams;
 	radialBlurParams.mfSize = mfSize;
 	radialBlurParams.mfBlurStartDist = mfBlurStartDist;
-	gpBase->mpMapHandler->GetPostEffect_RadialBlur()->SetParams(&radialBlurParams);
+	Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_RadialBlur()->SetParams(&radialBlurParams);
 
 	if(mfSize <=0)
 	{
-		gpBase->mpMapHandler->GetPostEffect_RadialBlur()->SetActive(false);
+		Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_RadialBlur()->SetActive(false);
 	}
 }
 
@@ -435,8 +435,8 @@ void cLuxEffect_RadialBlur::Reset()
 	mfSizeGoal =0;
 	mfBlurStartDist =0;
 
-	gpBase->mpMapHandler->GetPostEffect_RadialBlur()->Reset();
-	gpBase->mpMapHandler->GetPostEffect_RadialBlur()->SetActive(false);
+	Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_RadialBlur()->Reset();
+	Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_RadialBlur()->SetActive(false);
 }
 
 //-----------------------------------------------------------------------
@@ -458,7 +458,7 @@ void cLuxEffect_SepiaColor::FadeTo(float afAmount, float afSpeed)
 	mfAmountGoal = afAmount;
 	mfFadeSpeed = afSpeed;
 	SetActive(true);
-	gpBase->mpMapHandler->GetPostEffect_Sepia()->SetActive(true);
+	Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_Sepia()->SetActive(true);
 }
 
 void cLuxEffect_SepiaColor::Update(float afTimeStep)
@@ -484,11 +484,11 @@ void cLuxEffect_SepiaColor::Update(float afTimeStep)
 
 	cPostEffectParams_ColorConvTex sepiaParams;
 	sepiaParams.mfFadeAlpha = mfAmount;
-	gpBase->mpMapHandler->GetPostEffect_Sepia()->SetParams(&sepiaParams);
+	Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_Sepia()->SetParams(&sepiaParams);
 	
 	if(mfAmount <=0)
 	{
-		gpBase->mpMapHandler->GetPostEffect_Sepia()->SetActive(false);
+		Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_Sepia()->SetActive(false);
 	}
 }
 
@@ -496,8 +496,8 @@ void cLuxEffect_SepiaColor::Reset()
 {
 	mfAmount =0;
 	mfAmountGoal =0;
-	gpBase->mpMapHandler->GetPostEffect_Sepia()->Reset();
-	gpBase->mpMapHandler->GetPostEffect_Sepia()->SetActive(false);
+	Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_Sepia()->Reset();
+	Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_Sepia()->SetActive(false);
 }
 
 //-----------------------------------------------------------------------
@@ -575,7 +575,7 @@ void cLuxEffect_ShakeScreen::Update(float afTimeStep)
 			if(mlstShakes.empty())
 			{
 				SetActive(false);
-				gpBase->mpPlayer->SetHeadPosAdd(eLuxHeadPosAdd_ScreenShake,0);
+				Interface<cLuxBase>::Get()->mpPlayer->SetCameraPosAdd(kScreenShakePosAdd,0);
 				return;
 			}
 		}
@@ -590,7 +590,7 @@ void cLuxEffect_ShakeScreen::Update(float afTimeStep)
 	vAdd.y = cMath::RandRectf(-fLargest,fLargest);
 	vAdd.z = cMath::RandRectf(-fLargest,fLargest);
 
-	gpBase->mpPlayer->SetHeadPosAdd(eLuxHeadPosAdd_ScreenShake, vAdd);
+	Interface<cLuxBase>::Get()->mpPlayer->SetCameraPosAdd(kScreenShakePosAdd, vAdd);
 }
 
 //-----------------------------------------------------------------------
@@ -621,7 +621,7 @@ void cLuxEffect_ImageTrail::FadeTo(float afAmount, float afSpeed)
 	mfAmountGoal = afAmount;
 	mfFadeSpeed = afSpeed;
 	SetActive(true);
-	gpBase->mpMapHandler->GetPostEffect_ImageTrail()->SetActive(true);
+	Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_ImageTrail()->SetActive(true);
 }
 
 void cLuxEffect_ImageTrail::Update(float afTimeStep)
@@ -647,11 +647,11 @@ void cLuxEffect_ImageTrail::Update(float afTimeStep)
 	
 	cPostEffectParams_ImageTrail imageTrailParams;
 	imageTrailParams.mfAmount = mfAmount;
-	gpBase->mpMapHandler->GetPostEffect_ImageTrail()->SetParams(&imageTrailParams);
+	Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_ImageTrail()->SetParams(&imageTrailParams);
 	
 	if(mfAmount <=0)
 	{
-		gpBase->mpMapHandler->GetPostEffect_ImageTrail()->SetActive(false);
+		Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_ImageTrail()->SetActive(false);
 	}
 }
 
@@ -659,8 +659,8 @@ void cLuxEffect_ImageTrail::Reset()
 {
 	mfAmount =0;
 	mfAmountGoal =0;
-	gpBase->mpMapHandler->GetPostEffect_ImageTrail()->Reset();
-	gpBase->mpMapHandler->GetPostEffect_ImageTrail()->SetActive(false);
+	Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_ImageTrail()->Reset();
+	Interface<cLuxBase>::Get()->mpMapHandler->GetPostEffect_ImageTrail()->SetActive(false);
 }
 
 //-----------------------------------------------------------------------
@@ -673,7 +673,7 @@ void cLuxEffect_ImageTrail::Reset()
 
 cLuxEffect_Fade::cLuxEffect_Fade()
 {
-	mpWhiteGfx = gpBase->mpEngine->GetGui()->CreateGfxFilledRect(cColor(1,1), eGuiMaterial_Modulative);
+	mpWhiteGfx = Interface<cEngine>::Get()->GetGui()->CreateGfxFilledRect(cColor(1,1), eGuiMaterial_Modulative);
 
 	Reset();
 }
@@ -756,7 +756,7 @@ void cLuxEffect_Fade::OnDraw(float afFrameTime)
 {
 	if(mfAlpha <=0) return;
 
-	gpBase->mpGameHudSet->DrawGfx(mpWhiteGfx,gpBase->mvHudVirtualStartPos+cVector3f(0,0,3.2f),gpBase->mvHudVirtualSize,cColor(1-mfAlpha, 1));
+	Interface<cLuxBase>::Get()->mpGameHudSet->DrawGfx(mpWhiteGfx,Interface<cLuxBase>::Get()->mvHudVirtualStartPos+cVector3f(0,0,3.2f),Interface<cLuxBase>::Get()->mvHudVirtualSize,cColor(1-mfAlpha, 1));
 }
 
 //-----------------------------------------------------------------------
@@ -779,12 +779,12 @@ void cLuxEffect_Fade::Reset()
 
 cLuxEffect_ScreenImage::cLuxEffect_ScreenImage()
 {
-	cGui * pGui = gpBase->mpEngine->GetGui();
+	cGui * pGui = Interface<cEngine>::Get()->GetGui();
 	mpGuiSet = pGui->CreateSet( "Effect_ScreenImage", NULL );
 	mpGuiSet->SetRendersBeforePostEffects( false );
 	mpGuiSet->SetDrawMouse( false );
 	mpGuiSet->SetDrawPriority(3);
-	gpBase->mpMapHandler->GetViewport()->AddGuiSet( mpGuiSet );
+	Interface<cLuxBase>::Get()->mpMapHandler->GetViewport()->AddGuiSet( mpGuiSet );
     mpTextureGfx = NULL;
 	mbActive = false;
 
@@ -801,13 +801,13 @@ cLuxEffect_ScreenImage::~cLuxEffect_ScreenImage()
 {
     if ( mpTextureGfx != NULL )
     {
-        gpBase->mpEngine->GetGui()->DestroyGfx(mpTextureGfx);
+        Interface<cEngine>::Get()->GetGui()->DestroyGfx(mpTextureGfx);
         mpTextureGfx = NULL;
     }
 
     if ( mpGuiSet != NULL )
     {
-        gpBase->mpEngine->GetGui()->DestroySet(mpGuiSet);
+        Interface<cEngine>::Get()->GetGui()->DestroySet(mpGuiSet);
         mpGuiSet = NULL;
     }
 }
@@ -817,15 +817,15 @@ void cLuxEffect_ScreenImage::ShowImage(const tString & asImageName, float afX, f
 {
     if ( mpTextureGfx != NULL )
     {
-        gpBase->mpEngine->GetGui()->DestroyGfx(mpTextureGfx);
+        Interface<cEngine>::Get()->GetGui()->DestroyGfx(mpTextureGfx);
         mpTextureGfx = NULL;
     }
 
-    mpTextureGfx = gpBase->mpEngine->GetGui()->CreateGfxTexture(asImageName,eGuiMaterial_Alpha);
+    mpTextureGfx = Interface<cEngine>::Get()->GetGui()->CreateGfxTexture(asImageName,eGuiMaterial_Alpha);
 
     // coordinates are centered around origin, if relative in terms of screen size
 
-    cVector2f screen_size = gpBase->mpEngine->GetGraphics()->GetWindow()->GetSizeF();
+    cVector2f screen_size = Interface<cEngine>::Get()->GetGraphics()->GetWindow()->GetSizeF();
     
     if ( abUseRelativeCoordinates )
     {
@@ -851,7 +851,7 @@ void cLuxEffect_ScreenImage::ShowImage(const tString & asImageName, float afX, f
     }
 
 	mbActive = true;
-	mvPosition = cVector3f(afX, afY, gpBase->mvHudVirtualStartPos.z + 10.0f);
+	mvPosition = cVector3f(afX, afY, Interface<cLuxBase>::Get()->mvHudVirtualStartPos.z + 10.0f);
 	mfScale = afScale;
 
 }
@@ -863,7 +863,7 @@ void cLuxEffect_ScreenImage::HideImmediately()
 
     if ( mpTextureGfx != NULL )
     {
-        gpBase->mpEngine->GetGui()->DestroyGfx(mpTextureGfx);
+        Interface<cEngine>::Get()->GetGui()->DestroyGfx(mpTextureGfx);
         mpTextureGfx = NULL;
     }
 }
@@ -912,106 +912,10 @@ void cLuxEffect_ScreenImage::Update(float afTimeStep)
 
 void cLuxEffect_ScreenImage::OnDraw(float afFrameTime)
 {
-    if ( gpBase->mpGameHudSet && mpTextureGfx )
+    if ( Interface<cLuxBase>::Get()->mpGameHudSet && mpTextureGfx )
     {
         mpGuiSet->DrawGfx(mpTextureGfx, mvPosition, mfScale, cColor(1.0f,mfCurrentFade));
     }
-}
-
-//-----------------------------------------------------------------------
-
-//////////////////////////////////////////////////////////////////////////
-// SANITY GAIN FLASH
-//////////////////////////////////////////////////////////////////////////
-
-//-----------------------------------------------------------------------
-
-cLuxEffect_SanityGainFlash::cLuxEffect_SanityGainFlash()
-{
-	mpWhiteGfx = gpBase->mpEngine->GetGui()->CreateGfxFilledRect(cColor(1,1), eGuiMaterial_Additive);
-
-	mColor = gpBase->mpGameCfg->GetColor("Player_General","SanityGain_Color", 0);
-	msSound = gpBase->mpGameCfg->GetString("Player_General","SanityGain_Sound", "");
-	mfFadeInTime = gpBase->mpGameCfg->GetFloat("Player_General","SanityGain_FadeInTime", 0);
-	mfFadeOutTime = gpBase->mpGameCfg->GetFloat("Player_General","SanityGain_FadeOutTime", 0);
-
-	Reset();
-}
-cLuxEffect_SanityGainFlash::~cLuxEffect_SanityGainFlash()
-{
-
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxEffect_SanityGainFlash::Reset()
-{
-	mfAlpha =0;
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxEffect_SanityGainFlash::Start()
-{
-	if(msSound != "")
-		gpBase->mpHelpFuncs->PlayGuiSoundData(msSound, eSoundEntryType_Gui);
-	
-	mbActive = true;
-
-	mlStep = 0;
-
-	mfAlpha =0;
-
-	mfFadeInSpeed = 1 / mfFadeInTime;
-	mfWhiteSpeed = 1 / 0.05f;
-	mfFadeOutSpeed = 1 / mfFadeOutTime;
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxEffect_SanityGainFlash::Update(float afTimeStep)
-{
-	if(mlStep ==0)
-	{
-		mfAlpha += mfFadeInSpeed * afTimeStep;
-		if(mfAlpha >= 1.0f)
-		{
-			mfAlpha = 1.0f;
-			mlStep=1;
-			mfCount = 1;
-		}
-	}
-	else if(mlStep ==1)
-	{
-		mfCount -= mfWhiteSpeed * afTimeStep;
-		if(mfCount <= 0)
-		{
-			mlStep = 2;
-		}
-	}
-	else if(mlStep ==2)
-	{
-		mfAlpha -= mfFadeOutSpeed * afTimeStep;
-		if(mfAlpha <= 0.0f)
-		{
-			mbActive = false;
-		}
-	}
-
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxEffect_SanityGainFlash::OnDraw(float afFrameTime)
-{
-	DrawFlash(gpBase->mpGameHudSet, afFrameTime);
-}	
-
-//-----------------------------------------------------------------------
-
-void cLuxEffect_SanityGainFlash::DrawFlash(cGuiSet *apSet ,float afTimeStep)
-{
-	apSet->DrawGfx(mpWhiteGfx,gpBase->mvHudVirtualStartPos+cVector3f(0,0,3.2f),gpBase->mvHudVirtualSize,mColor*mfAlpha);
 }
 
 //-----------------------------------------------------------------------
@@ -1024,7 +928,7 @@ void cLuxEffect_SanityGainFlash::DrawFlash(cGuiSet *apSet ,float afTimeStep)
 
 cLuxEffect_Flash::cLuxEffect_Flash()
 {
-	mpWhiteGfx = gpBase->mpEngine->GetGui()->CreateGfxFilledRect(cColor(1,1), eGuiMaterial_Additive);
+	mpWhiteGfx = Interface<cEngine>::Get()->GetGui()->CreateGfxFilledRect(cColor(1,1), eGuiMaterial_Additive);
 	Reset();
 }
 cLuxEffect_Flash::~cLuxEffect_Flash()
@@ -1098,8 +1002,8 @@ void cLuxEffect_Flash::Update(float afTimeStep)
 
 void cLuxEffect_Flash::OnDraw(float afFrameTime)
 {
-	float fIntensity = gpBase->mpEffectHandler->GetFlashIntensity();
-	gpBase->mpGameHudSet->DrawGfx(mpWhiteGfx,gpBase->mvHudVirtualStartPos+cVector3f(0,0,3.2f),gpBase->mvHudVirtualSize,cColor(mfAlpha * fIntensity, 1));
+	float fIntensity = Interface<cLuxBase>::Get()->mpEffectHandler->GetFlashIntensity();
+	Interface<cLuxBase>::Get()->mpGameHudSet->DrawGfx(mpWhiteGfx,Interface<cLuxBase>::Get()->mvHudVirtualStartPos+cVector3f(0,0,3.2f),Interface<cLuxBase>::Get()->mvHudVirtualSize,cColor(mfAlpha * fIntensity, 1));
 }	
 
 
@@ -1111,10 +1015,10 @@ void cLuxEffect_Flash::OnDraw(float afFrameTime)
 
 cLuxEffect_PlayVoice::cLuxEffect_PlayVoice()
 {
-	mpSoundHandler = gpBase->mpEngine->GetSound()->GetSoundHandler();
+	mpSoundHandler = Interface<cEngine>::Get()->GetSound()->GetSoundHandler();
 
-	mvFontSize = gpBase->mpGameCfg->GetVector2f("Effects","VoiceTextFontSize",1);
-	mfRowWidth = gpBase->mpGameCfg->GetFloat("Effects","VoiceTextRowWidth",1);
+	mvFontSize = Interface<cLuxBase>::Get()->mpGameCfg->GetVector2f("Effects","VoiceTextFontSize",1);
+	mfRowWidth = Interface<cLuxBase>::Get()->mpGameCfg->GetFloat("Effects","VoiceTextRowWidth",1);
 
 	mpVoiceEntry = NULL;
 	mlVoiceEntryID = -1;
@@ -1243,7 +1147,7 @@ void cLuxEffect_PlayVoice::Update(float afTimeStep)
 		SetActive(false);
 
 		if(sCallback!="")
-			gpBase->mpMapHandler->GetCurrentMap()->RunScript(sCallback+"()");
+			Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()->RunScript(sCallback+"()");
 		
 		return;
 	}
@@ -1283,7 +1187,7 @@ void cLuxEffect_PlayVoice::Update(float afTimeStep)
 	//Text
 	mvCurrentTextRows.clear();
 	if(voiceData.msText != _W(""))
-		gpBase->mpDefaultFont.Get()->GetWordWrapRows(mfRowWidth,mvFontSize.y+2,mvFontSize, voiceData.msText, &mvCurrentTextRows);
+		Interface<cLuxBase>::Get()->mpDefaultFont.Get()->GetWordWrapRows(mfRowWidth,mvFontSize.y+2,mvFontSize, voiceData.msText, &mvCurrentTextRows);
 
 	//////////////////////
 	//Pop!
@@ -1298,7 +1202,7 @@ void cLuxEffect_PlayVoice::Update(float afTimeStep)
 		SetActive(false);
 		
 		if(msOverCallback!="")
-			gpBase->mpMapHandler->GetCurrentMap()->RunScript(msOverCallback+"()");
+			Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()->RunScript(msOverCallback+"()");
 	}
 }
 
@@ -1306,14 +1210,14 @@ void cLuxEffect_PlayVoice::Update(float afTimeStep)
 
 void cLuxEffect_PlayVoice::OnDraw(float afFrameTime)
 {
-	if(gpBase->mpMessageHandler->ShowSubtitles()==false) return;
+	if(Interface<cLuxBase>::Get()->mpMessageHandler->ShowSubtitles()==false) return;
 	if(mvCurrentTextRows.empty()) return;
     
 	cVector3f vStartPos(400-mfRowWidth/2, 580 - (mvCurrentTextRows.size()*(mvFontSize.y+2)), 4);
 	
     for(size_t i=0; i<mvCurrentTextRows.size(); ++i)
 	{
-		gpBase->mpGameHudSet->DrawFont(mvCurrentTextRows[i],gpBase->mpDefaultFont.Get(), vStartPos, mvFontSize,cColor(1,1));
+		Interface<cLuxBase>::Get()->mpGameHudSet->DrawFont(mvCurrentTextRows[i],Interface<cLuxBase>::Get()->mpDefaultFont.Get(), vStartPos, mvFontSize,cColor(1,1));
 		vStartPos.y+= mvFontSize.y+2;
 	}
 }
@@ -1402,8 +1306,8 @@ void cLuxEffectHandler::Reset()
 	// World sound mul
     for(int i=0; i<eLuxGlobalVolumeType_LastEnum; ++i)
 	{
-		gpBase->mpEngine->GetSound()->GetSoundHandler()->SetGlobalSpeed(1, eSoundEntryType_World, i);
-		gpBase->mpEngine->GetSound()->GetSoundHandler()->SetGlobalVolume(1, eSoundEntryType_World, i);
+		Interface<cEngine>::Get()->GetSound()->GetSoundHandler()->SetGlobalSpeed(1, eSoundEntryType_World, i);
+		Interface<cEngine>::Get()->GetSound()->GetSoundHandler()->SetGlobalVolume(1, eSoundEntryType_World, i);
 	}
 
 	mbPlayerIsPaused = false;
@@ -1466,12 +1370,12 @@ void cLuxEffectHandler::DoAction(eLuxPlayerAction aAction, bool abPressed)
 
 void cLuxEffectHandler::LoadUserConfig()
 {
-	SetFlashIntensity(gpBase->mpUserConfig->GetFloat("Game", "FlashIntensity", 1.0f));
+	SetFlashIntensity(Interface<cLuxBase>::Get()->mpUserConfig->GetFloat("Game", "FlashIntensity", 1.0f));
 }
 
 void cLuxEffectHandler::SaveUserConfig()
 {
-	gpBase->mpUserConfig->SetFloat("Game", "FlashIntensity", mfFlashIntensity);
+	Interface<cLuxBase>::Get()->mpUserConfig->SetFloat("Game", "FlashIntensity", mfFlashIntensity);
 }
 
 //-----------------------------------------------------------------------
@@ -1479,7 +1383,7 @@ void cLuxEffectHandler::SaveUserConfig()
 void cLuxEffectHandler::SetPlayerIsPaused(bool abX)
 {
 	mbPlayerIsPaused = abX;
-	gpBase->mpPlayer->SetActive(!abX);
+	Interface<cLuxBase>::Get()->mpPlayer->SetActive(!abX);
 }
 
 //-----------------------------------------------------------------------
@@ -1495,3 +1399,18 @@ void cLuxEffectHandler::SetPlayerIsPaused(bool abX)
 
 
 
+
+//-----------------------------------------------------------------------
+
+void cLuxEffectHandler::Reflect(hpl::ReflectContext& context)
+{
+	auto effect = context.Existing<cLuxScriptEffectBase>("cLuxEffect");
+	effect.Adapter<[](cLuxScriptEffectBase* b, bool x) { b->mbActive = x; }>("void SetActive(bool abX)");
+	effect.Adapter<[](cLuxScriptEffectBase* b) { return b->mbActive; }>("bool IsActive()");
+
+	auto handler = context.Existing<cLuxEffectHandler>("cLuxEffectHandler");
+	handler.Adapter<[](cLuxEffectHandler*, int alId) -> asIScriptObject* {
+		cLuxScriptEffect* pEffect = cLuxScriptEffect::GetFromID(alId);
+		return pEffect ? pEffect->GetScriptInstance() : nullptr;
+	}>("iScrEffect_Interface@ GetEffect(int alId)");
+}

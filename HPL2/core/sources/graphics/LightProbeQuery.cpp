@@ -25,6 +25,7 @@
 #include "scene/Light.h"
 #include "system/LowLevelSystem.h" // Error
 
+#include <chrono>
 #include <cstring>
 
 // The shared host/shader header; on a C++ translation unit it emits the
@@ -39,18 +40,14 @@ namespace hpl {
 static_assert(
     cLightProbeQuery::kMaxProbes == (int)kMaxLightProbes,
     "kMaxProbes must match kMaxLightProbes in soma/slang/Constants.h");
-static_assert(cLightProbeQuery::kMaxExcludes == (int)kMaxLightProbeExcludes,
-              "kMaxExcludes must match kMaxLightProbeExcludes in "
-              "soma/slang/Constants.h");
 static_assert(kLightProbeSampleCount > 0u && kLightProbeSampleCount <= 1024u &&
                   (kLightProbeSampleCount & (kLightProbeSampleCount - 1u)) ==
                       0u,
               "Light probe reduction needs a power-of-two workgroup size");
 
-// Scalar layout: probeCount, excludeCount, then kMaxExcludes ids, all uint.
+// Scalar layout: probeBase, probeCount.
 static_assert(
-    sizeof(cLightProbeQuery::cPushConstants) ==
-        sizeof(uint32_t) * (2 + cLightProbeQuery::kMaxExcludes),
+    sizeof(cLightProbeQuery::cPushConstants) == sizeof(uint32_t) * 2,
     "cPushConstants must match LightProbePC in LightProbePass.cs.slang");
 
 // packLightId in Scene.slang: top 2 bits type, low 30 bits the light's stable
@@ -61,6 +58,37 @@ static const uint32_t kLightSlotMask = (1u << kLightSlotBits) - 1u;
 
 static uint32_t PackLightId(uint32_t alType, uint32_t alSlot) {
   return (alType << kLightSlotBits) | (alSlot & kLightSlotMask);
+}
+
+// The id the light grid stores for `apLight`, or kNoExclude when the light has
+// none: never uploaded (no slot, so nothing in the grid to exclude either), or
+// a box light, which is never binned.
+static uint32_t ExcludeIdOf(iLight *apLight) {
+  if (apLight == NULL)
+    return cLightProbeSlotTable::kNoExclude;
+  const uint32_t lSlot = apLight->GetGpuLightSlot();
+  if (lSlot == UINT32_MAX)
+    return cLightProbeSlotTable::kNoExclude;
+  switch (apLight->GetLightType()) {
+  case eLightType_Point:
+    return PackLightId(0u, lSlot);
+  case eLightType_Spot:
+    return PackLightId(1u, lSlot);
+  case eLightType_Area:
+    return PackLightId(2u, lSlot);
+  case eLightType_Directional:
+    return PackLightId(3u, lSlot);
+  default:
+    return cLightProbeSlotTable::kNoExclude;
+  }
+}
+
+// Sensors expire on wall time, not frames: gameplay asks at its own fixed
+// rates (the player twice a second), whatever the frame rate.
+static uint64_t NowMs() {
+  return (uint64_t)std::chrono::duration_cast<std::chrono::milliseconds>(
+             std::chrono::steady_clock::now().time_since_epoch())
+      .count();
 }
 
 //------------------------------------------------------------------------
@@ -113,7 +141,7 @@ void cLightProbeQuery::Init(RIDevice *apDevice) {
     slot.mReadback = RIBuffer::create(apDevice, backDesc);
 
     // A failed allocation leaves the whole service off rather than half-armed:
-    // every entry point checks mbInitialized, and GetResult then reports "no
+    // every entry point checks mbInitialized, and Sense then reports "no
     // answer", which every caller already has to handle. Name the buffer that
     // failed -- disabling the sensor silently makes the player read as
     // permanently lit (cLuxLightProbeBrightness resets to fully lit), with
@@ -121,7 +149,7 @@ void cLightProbeQuery::Init(RIDevice *apDevice) {
     if (slot.mRequests.isEmpty() || slot.mResults.isEmpty() ||
         slot.mReadback.isEmpty()) {
       Error("cLightProbeQuery: frame slot %d failed to allocate its %s buffer; "
-            "the GPU light sensor is disabled for this run and every GetResult "
+            "the GPU light sensor is disabled for this run and every Sense "
             "will report 'no answer'. See the RI warning above for the backend "
             "reason.\n",
             (int)i,
@@ -161,80 +189,33 @@ void cLightProbeQuery::Dispose(RIDevice *apDevice) {
 
 //------------------------------------------------------------------------
 
-void cLightProbeQuery::SetProbes(const cVector3f *apPositions, int alCount) {
-  if (apPositions == NULL)
-    alCount = 0;
-  if (alCount < 0)
-    alCount = 0;
-  if (alCount > kMaxProbes)
-    alCount = kMaxProbes;
-
-  for (int i = 0; i < alCount; ++i) {
-    mvRequests[i].mvPos[0] = apPositions[i].x;
-    mvRequests[i].mvPos[1] = apPositions[i].y;
-    mvRequests[i].mvPos[2] = apPositions[i].z;
-    mvRequests[i].mfPadding = 0.0f;
-  }
-  mlProbeCount = alCount;
+uint64_t cLightProbeQuery::Key(const void *apOwner, uint32_t alIndex) {
+  // Objects are at least 8-byte aligned and user-space addresses fit in 48
+  // bits, so the owner's low bits and the top 16 are free for the index.
+  return ((uint64_t)(uintptr_t)apOwner << 13) ^ (uint64_t)alIndex;
 }
 
 //------------------------------------------------------------------------
 
-void cLightProbeQuery::SetExcludedLights(iLight **apLights, int alCount) {
-  mlExcludeCount = 0;
-  if (apLights == NULL)
-    return;
-
-  for (int i = 0; i < alCount && mlExcludeCount < kMaxExcludes; ++i) {
-    iLight *pLight = apLights[i];
-    if (pLight == NULL)
-      continue;
-
-    // A light that has never been uploaded has no slot, so there is no id for
-    // the probe to compare against — and nothing in the grid to exclude either.
-    const uint32_t lSlot = pLight->GetGpuLightSlot();
-    if (lSlot == UINT32_MAX)
-      continue;
-
-    uint32_t lType;
-    switch (pLight->GetLightType()) {
-    case eLightType_Point:
-      lType = 0u;
-      break;
-    case eLightType_Spot:
-      lType = 1u;
-      break;
-    case eLightType_Area:
-      lType = 2u;
-      break;
-    case eLightType_Directional:
-      lType = 3u;
-      break;
-    default:
-      continue; // box lights are never uploaded, so never binned
-    }
-
-    mvExcludeIds[mlExcludeCount++] = PackLightId(lType, lSlot);
-  }
-}
-
-//------------------------------------------------------------------------
-
-bool cLightProbeQuery::GetResult(int alIndex, cVector3f &avIrradiance) const {
-  if (!mbHasResult || alIndex < 0 || alIndex >= mlResultCount)
+bool cLightProbeQuery::Sense(uint64_t alKey, const cVector3f &avPos,
+                             iLight *apExclude, cVector3f &avIrradiance) {
+  if (!mbInitialized)
     return false;
 
-  const cGpuResult &res = mvResults[alIndex];
-  avIrradiance =
-      cVector3f(res.mvIrradiance[0], res.mvIrradiance[1], res.mvIrradiance[2]);
+  const float vPos[3] = {avPos.x, avPos.y, avPos.z};
+  const int lSlot = mTable.Touch(alKey, vPos, ExcludeIdOf(apExclude), NowMs());
+  float vResult[3];
+  if (!mTable.GetResult(lSlot, vResult))
+    return false;
+  avIrradiance = cVector3f(vResult[0], vResult[1], vResult[2]);
   return true;
 }
 
 //------------------------------------------------------------------------
 
 void cLightProbeQuery::Reset() {
-  mbHasResult = false;
-  mlResultCount = 0;
+  mTable.Clear();
+  mlPackedCount = 0;
   for (size_t i = 0; i < mvSlots.size(); ++i) {
     // Drop the in-flight copies too. Their results describe the old world; the
     // buffers themselves stay and are simply overwritten by the next frame.
@@ -251,7 +232,7 @@ void cLightProbeQuery::Poll(RIDevice *apDevice,
     return;
 
   // Harvest every slot whose copy has executed, newest last so the freshest
-  // answer is the one left in mvResults.
+  // answer is the one each sensor keeps.
   uint64_t lNewest = 0;
   for (size_t i = 0; i < mvSlots.size(); ++i) {
     cFrameSlot &slot = mvSlots[i];
@@ -260,8 +241,8 @@ void cLightProbeQuery::Poll(RIDevice *apDevice,
 
     if (slot.mlStageValue >= lNewest && slot.mReadback.mappedAddress != NULL) {
       lNewest = slot.mlStageValue;
-      mlResultCount = slot.mlProbeCount;
-      if (mlResultCount > 0) {
+      const int lTotal = slot.mlProbeCount;
+      if (lTotal > 0) {
         // The readback allocation may have landed in HOST_CACHED memory, where
         // the mapped pointer alone would hand back stale cache lines. Routed
         // through RIBuffer so the active backend's invalidate runs: Vulkan is
@@ -271,13 +252,12 @@ void cLightProbeQuery::Poll(RIDevice *apDevice,
         // unmap/remap on D3D12.
         slot.mReadback.invalidateMappedRange(apDevice, 0, 0);
         // D3D12's invalidate republishes mappedAddress and leaves it null if
-        // the remap failed, so re-check rather than memcpy from null.
+        // the remap failed, so re-check rather than read from null.
         if (slot.mReadback.mappedAddress != NULL) {
-          std::memcpy(mvResults.data(), slot.mReadback.mappedAddress,
-                      sizeof(cGpuResult) * (size_t)mlResultCount);
-          mbHasResult = true;
-        } else {
-          mlResultCount = 0;
+          const cGpuResult *pSrc =
+              static_cast<const cGpuResult *>(slot.mReadback.mappedAddress);
+          for (int p = 0; p < lTotal; ++p)
+            mTable.Store(slot.mvPacked[p], pSrc[p].mvIrradiance);
         }
       }
     }
@@ -288,7 +268,8 @@ void cLightProbeQuery::Poll(RIDevice *apDevice,
 //------------------------------------------------------------------------
 
 bool cLightProbeQuery::BeginFrame(uint32_t alFrameIndex) {
-  if (!mbInitialized || mlProbeCount <= 0)
+  mlPackedCount = 0;
+  if (!mbInitialized)
     return false;
 
   cFrameSlot &slot = mvSlots[alFrameIndex % RI_NUMBER_FRAMES_FLIGHT];
@@ -298,10 +279,11 @@ bool cLightProbeQuery::BeginFrame(uint32_t alFrameIndex) {
   // Overwriting this slot is safe: the frame that last used it is the one
   // RI_NUMBER_FRAMES_FLIGHT frames back, which the frame fence has already
   // retired before the engine handed us this frame index.
-  std::memcpy(slot.mRequests.mappedAddress, mvRequests.data(),
-              sizeof(cGpuRequest) * (size_t)mlProbeCount);
-  slot.mlProbeCount = mlProbeCount;
-  return true;
+  slot.mlProbeCount =
+      mTable.Pack(NowMs(), static_cast<cGpuRequest *>(slot.mRequests.mappedAddress),
+                  slot.mvPacked.data());
+  mlPackedCount = slot.mlProbeCount;
+  return mlPackedCount > 0;
 }
 
 //------------------------------------------------------------------------
@@ -330,10 +312,8 @@ uint64_t cLightProbeQuery::GetResultBufferRange() const {
 
 cLightProbeQuery::cPushConstants cLightProbeQuery::GetPushConstants() const {
   cPushConstants push = {};
-  push.mlProbeCount = (uint32_t)mlProbeCount;
-  push.mlExcludeCount = (uint32_t)mlExcludeCount;
-  for (int i = 0; i < kMaxExcludes; ++i)
-    push.mvExcludeIds[i] = (i < mlExcludeCount) ? mvExcludeIds[i] : 0u;
+  push.mlProbeBase = 0u;
+  push.mlProbeCount = (uint32_t)mlPackedCount;
   return push;
 }
 

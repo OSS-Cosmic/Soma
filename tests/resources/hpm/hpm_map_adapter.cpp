@@ -294,6 +294,19 @@ UTEST(HpmConvert, UnsupportedTypesAreSkipped) {
   EXPECT_EQ(2u, f.stats.mvSkippedTypes.size());
 }
 
+UTEST(HpmTerrain, BothTrianglesFaceUpForFullAndPartialPatches) {
+  for (int stride : {33, 32, 2}) {
+    const auto indices = hpl::HpmTerrainQuadIndices(stride, stride);
+    for (int i : {0, 3}) {
+      const int a = indices[i], b = indices[i + 1], c = indices[i + 2];
+      const int dx1 = b % stride - a % stride, dz1 = b / stride - a / stride;
+      const int dx2 = c % stride - a % stride, dz2 = c / stride - a / stride;
+      EXPECT_EQ(1, dz2 * dx1 - dx2 * dz1);
+    }
+    EXPECT_EQ(4u, std::set<unsigned int>(indices.begin(), indices.end()).size());
+  }
+}
+
 UTEST(HpmConvert, TerrainIsCopiedAfterLoaderSections) {
   Fixture f;
   ASSERT_TRUE(f.ok);

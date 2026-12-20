@@ -34,7 +34,7 @@
 
 cLuxCommentaryIconLoader::cLuxCommentaryIconLoader(const tString& asName) : cEntityLoader_Object(asName)
 {
-	mfDefaultMaxFocusDistance = gpBase->mpGameCfg->GetFloat("Player_Interaction", "Commentary_MaxFocusDist", 2.0f);
+	mfDefaultMaxFocusDistance = Interface<cLuxBase>::Get()->mpGameCfg->GetFloat("Player_Interaction", "Commentary_MaxFocusDist", 2.0f);
 }
 
 //-----------------------------------------------------------------------
@@ -48,7 +48,7 @@ void cLuxCommentaryIconLoader::BeforeLoad(tinyxml2::XMLElement *apRootElem, cons
 
 void cLuxCommentaryIconLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf &a_mtxTransform,cWorld *apWorld, cResourceVarsObject *apInstanceVars)
 {
-	cLuxMap *pMap = gpBase->mpCurrentMapLoading;
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpCurrentMapLoading;
 	if(pMap==NULL)	return;
 
 	cLuxCommentaryIcon *pCommentaryIcon = hplNew(cLuxCommentaryIcon, (mpEntity->GetName(), mlID,pMap));
@@ -206,11 +206,11 @@ bool cLuxCommentaryIcon::OnInteract(iPhysicsBody *apBody, const cVector3f &avPos
 {
 	if(mbPlayingSound)
 	{
-		gpBase->mpEffectHandler->GetPlayCommentary()->Stop();
+		Interface<cLuxBase>::Get()->mpEffectHandler->GetPlayCommentary()->Stop();
 	}
 	else
 	{
-		gpBase->mpEffectHandler->GetPlayCommentary()->Start(msTalker, msTopic, msSoundFile, mlID);
+		Interface<cLuxBase>::Get()->mpEffectHandler->GetPlayCommentary()->Start(msTalker, msTopic, msSoundFile, mlID);
 	}
 	SetPlayingSound(!mbPlayingSound);
 	
@@ -312,7 +312,7 @@ void cLuxCommentaryIcon::OnSetActive(bool abX)
 void cLuxCommentaryIcon::LoadCommentaryFile(const tString& asFile)
 {
 	tString sFile = cString::SetFileExt(asFile,"comment");
-	cResources *pResources = gpBase->mpEngine->GetResources();
+	cResources *pResources = Interface<cEngine>::Get()->GetResources();
 
 	tinyxml2::XMLElement *pXmlDoc = pResources->LoadXmlDocument(sFile);
 	if(pXmlDoc==NULL)

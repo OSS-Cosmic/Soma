@@ -21,7 +21,6 @@ class iRenderable;
 // Per-object light level for AffectedByLightLevel translucent meshes and
 // particles: the CPU twin of Scene.slang lightLevelAt. Defined in
 // StandardTranslucentPass.cpp.
-float StandardTranslucentLightLevel(cWorld *world, iRenderable *object);
 
 } // namespace hpl
 

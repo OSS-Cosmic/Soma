@@ -56,6 +56,8 @@ private:
   std::vector<cVector3f> mSeeds;
   cVector3f mGravity, mWind, mRotation;
   bool mAffectedByLight;
+  // Last light-sensor readings along the view direction (see the .cpp).
+  float mLightLevels[3] = {};
   uint64_t mSpotCookie = 0;
   float mSpotMul = 0;
   float mSize, mDistance, mIterations;

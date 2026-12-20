@@ -34,6 +34,8 @@
 
 #include "scene/Scene.h"
 #include "scene/World.h"
+#include "impl/ReflectContext.h"
+#include "impl/ScriptMathTypes.h"
 
 namespace hpl {
 
@@ -344,3 +346,55 @@ namespace hpl {
 	
 	//-----------------------------------------------------------------------
 }
+
+//-----------------------------------------------------------------------
+// Script reflection
+
+namespace hpl {
+
+void cParticleSystem::Reflect(ReflectContext& context) {
+  auto binding = context.Class<cParticleSystem>("cParticleSystem");
+  binding.Cast<iEntity3D>("iEntity3D");
+  binding.Method<&cParticleSystem::GetUniqueID>("int GetUniqueID()");
+  binding.Method<&cParticleSystem::UpdateLogic>("void UpdateLogic(float afTimeStep)");
+  binding.Adapter<[](cParticleSystem* self) -> const std::string& { return self->GetName(); }>("const tString& GetName() const");
+  binding.Method<&cParticleSystem::SetName>("void SetName(const tString&in asName)");
+  binding.Method<&cParticleSystem::HasParent>("bool HasParent()");
+  binding.Method<&cParticleSystem::IsActive>("bool IsActive() const");
+  binding.Method<&cParticleSystem::SetActive>("void SetActive(bool abActive)");
+  binding.Method<&cParticleSystem::GetLocalPosition>("cVector3f GetLocalPosition()");
+  binding.Adapter<[](cParticleSystem* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetLocalMatrix())); return m; }>("cMatrixf& GetLocalMatrix()");
+  binding.Method<&cParticleSystem::GetWorldPosition>("cVector3f GetWorldPosition()");
+  binding.Adapter<[](cParticleSystem* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetWorldMatrix())); return m; }>("cMatrixf& GetWorldMatrix()");
+  binding.Method<&cParticleSystem::SetPosition>("void SetPosition(const cVector3f&in avPos)");
+  binding.Adapter<[](cParticleSystem* self, const script::ScriptMatrix& a0) -> void { self->SetMatrix(a0); }>("void SetMatrix(const cMatrixf&in a_mtxTransform)");
+  binding.Method<&cParticleSystem::SetWorldPosition>("void SetWorldPosition(const cVector3f&in avWorldPos)");
+  binding.Adapter<[](cParticleSystem* self, const script::ScriptMatrix& a0) -> void { self->SetWorldMatrix(a0); }>("void SetWorldMatrix(const cMatrixf&in a_mtxWorldTransform)");
+  binding.Method<&cParticleSystem::GetTransformUpdateCount>("int GetTransformUpdateCount()");
+  binding.Method<&cParticleSystem::GetBoundingVolume>("cBoundingVolume@ GetBoundingVolume()");
+  binding.Method<&cParticleSystem::AddChild>("void AddChild(iEntity3D @apEntity)");
+  binding.Method<&cParticleSystem::RemoveChild>("void RemoveChild(iEntity3D @apEntity)");
+  binding.Method<&cParticleSystem::IsChild>("bool IsChild(iEntity3D @apEntity)");
+  binding.Method<&cParticleSystem::GetEntityParent>("iEntity3D@ GetEntityParent()");
+  binding.Method<&cParticleSystem::IsVisible>("bool IsVisible()");
+  binding.Method<&cParticleSystem::SetVisible>("void SetVisible(bool abVisible)");
+  binding.Method<&cParticleSystem::GetRemoveWhenDead>("bool GetRemoveWhenDead()");
+  binding.Method<&cParticleSystem::SetRemoveWhenDead>("void SetRemoveWhenDead(bool abX)");
+  binding.Method<&cParticleSystem::Kill>("void Kill()");
+  binding.Method<&cParticleSystem::KillInstantly>("void KillInstantly()");
+  binding.Method<&cParticleSystem::SetColor>("void SetColor(const cColor&in aColor)");
+  binding.Method<&cParticleSystem::SetFadeAtDistance>("void SetFadeAtDistance(bool abX)");
+  binding.Method<&cParticleSystem::SetMinFadeDistanceStart>("void SetMinFadeDistanceStart(float afX)");
+  binding.Method<&cParticleSystem::SetMinFadeDistanceEnd>("void SetMinFadeDistanceEnd(float afX)");
+  binding.Method<&cParticleSystem::SetMaxFadeDistanceStart>("void SetMaxFadeDistanceStart(float afX)");
+  binding.Method<&cParticleSystem::SetMaxFadeDistanceEnd>("void SetMaxFadeDistanceEnd(float afX)");
+  binding.Method<&cParticleSystem::SetBrightness>("void SetBrightness(float afX)");
+  binding.Method<&cParticleSystem::GetFadeAtDistance>("bool GetFadeAtDistance()");
+  binding.Method<&cParticleSystem::GetMinFadeDistanceStart>("float GetMinFadeDistanceStart()");
+  binding.Method<&cParticleSystem::GetMinFadeDistanceEnd>("float GetMinFadeDistanceEnd()");
+  binding.Method<&cParticleSystem::GetMaxFadeDistanceStart>("float GetMaxFadeDistanceStart()");
+  binding.Method<&cParticleSystem::GetMaxFadeDistanceEnd>("float GetMaxFadeDistanceEnd()");
+  binding.Method<&cParticleSystem::GetBrightness>("float GetBrightness()");
+}
+
+} // namespace hpl

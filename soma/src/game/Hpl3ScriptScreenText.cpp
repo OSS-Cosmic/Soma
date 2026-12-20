@@ -51,10 +51,10 @@ tWString KeyNamesForAction(const tString &asScriptAction) {
   for (const ActionAlias &a : gvActionAliases)
     if (asScriptAction == a.mpScript) { sLux = a.mpLux; break; }
 
-  cAction *pAction = gpBase && gpBase->mpEngine ? gpBase->mpEngine->GetInput()->GetAction(sLux) : nullptr;
+  cAction *pAction = Interface<cLuxBase>::Get() && Interface<cEngine>::Get() ? Interface<cEngine>::Get()->GetInput()->GetAction(sLux) : nullptr;
   if (pAction == nullptr) return cString::To16Char(asScriptAction);
 
-  cResources *pResources = gpBase->mpEngine->GetResources();
+  cResources *pResources = Interface<cEngine>::Get()->GetResources();
   tWString sOut;
   for (int i = 0; i < pAction->GetSubActionNum(); ++i) {
     iSubAction *pSub = pAction->GetSubAction(i);
@@ -103,7 +103,7 @@ tWString ParseString(const tWString &asInput) {
 }
 
 bool HasTranslation(const tString &asCat, const tString &asEntry) {
-  return gpBase && gpBase->mpEngine && gpBase->mpEngine->GetResources()->HasTranslation(asCat, asEntry);
+  return Interface<cLuxBase>::Get() && Interface<cEngine>::Get() && Interface<cEngine>::Get()->GetResources()->HasTranslation(asCat, asEntry);
 }
 
 // Wraps text to lines of at most afWidth; explicit newlines always break.
@@ -157,7 +157,7 @@ void ParseStringIntoScreenText(asIScriptGeneric *g) {
   }
   if (pMaxLineHeight) *pMaxLineHeight = params.mLabelText.mFont.mvSize.y;
   if (pDisplayTime)
-    *pDisplayTime = gpBase && gpBase->mpHelpFuncs ? gpBase->mpHelpFuncs->GetStringDuration(sText) : 3.0f;
+    *pDisplayTime = Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpHelpFuncs ? Interface<cLuxBase>::Get()->mpHelpFuncs->GetStringDuration(sText) : 3.0f;
 }
 
 // cLux_DrawScreenText / cLux_DrawHint(cImGui@, float, const cImGuiLabelData &in, const cVector3f &in, float afLineWidth,

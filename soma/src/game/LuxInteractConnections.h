@@ -28,8 +28,6 @@
 
 class iLuxEntity;
 class iLuxProp;
-class cLuxProp_SwingDoor;
-class cLuxProp_MoveObject;
 class cLuxMap;
 
 //----------------------------------------------
@@ -144,46 +142,6 @@ private:
 
 //----------------------------------------------
 
-class cLuxInteractConnection_MoveObject_SaveData :  public iLuxInteractConnection_SaveData
-{
-	kSerializableClassInit(cLuxInteractConnection_MoveObject_SaveData)
-public:
-	iLuxInteractConnection* CreateConnection(cLuxMap *apMap);
-	void FromConnection(iLuxInteractConnection* apConnection);
-
-	int mlMoveObjectId;
-};
-//----------------------------------------------
-
-class cLuxInteractConnection_MoveObject : public iLuxInteractConnection
-{
-friend class cLuxInteractConnection_MoveObject_SaveData;
-public:
-
-	/**
-	* lStatesUsed, 0=max and min, 1=max only, -1=min only.
-	*/
-	cLuxInteractConnection_MoveObject(const tString& asName, iLuxProp *apProp, cLuxProp_MoveObject *apMoveObject, bool abInvert, int alStatesUsed);
-	~cLuxInteractConnection_MoveObject();
-
-	///////////////
-	//General
-	void Update(float afTimeStep);
-	void UpdateProp(float afTimeStep);
-
-	///////////////
-	//Callbacks
-	void OnTurn(float afAngleAdd, float afT);
-	void OnLimit(int alState);
-
-	///////////////
-	//Script
-	iLuxInteractConnection_SaveData* CreateSaveData();
-
-private:
-	cLuxProp_MoveObject *mpMoveObject;
-	bool mbPropNeedsUpdate;
-};
 
 //----------------------------------------------
 

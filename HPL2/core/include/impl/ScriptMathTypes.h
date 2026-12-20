@@ -22,6 +22,8 @@ struct tID {
   explicit tID(uint64_t alX) : mlValue(alX) {}
   bool operator==(const tID &o) const { return mlValue == o.mlValue; }
   bool IsValid() const { return mlValue != 0xFFFFFFFFFFFFFFFFull; }
+  // Objects with no engine id (bodies, joints, lights, sounds, billboards) use their address.
+  static tID FromAddress(const void *p) { return p ? tID((uint64_t)(uintptr_t)p) : tID(); }
 };
 inline const tID kInvalidID{};
 

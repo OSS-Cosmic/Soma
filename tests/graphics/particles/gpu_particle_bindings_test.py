@@ -1,6 +1,6 @@
 """Lock the GPU particle shader <-> C++ descriptor-binding contract.
 
-cGpuParticlePass builds its descriptor bindings by REFLECTED NAME
+The simulation and draw passes build their descriptor bindings by REFLECTED NAME
 (RIProgram::bindDescriptors matches on a hash of the name). A typo or a rename
 on either side therefore does not fail the build -- it produces a binding that
 is never written, which in a release build means the shader reads zeros. That
@@ -30,10 +30,15 @@ OP_DECORATE = 71
 DECORATION_BINDING = 33
 DECORATION_DESCRIPTOR_SET = 34
 
-# The names cGpuParticlePass passes to RIProgram::DescriptorBinding, and the
+# The names the particle passes provide to RIProgram::DescriptorBinding, and the
 # (set, binding) each shader declares. Set 2 is the per-pass set by convention;
 # set 0 is the engine bindless table and set 1 is gPerFrame.
 EXPECTED = {
+    "Standard.particle.3d.spv": {
+        "standardSceneDepth": (2, 0),
+        "sceneColorInput": (2, 1),
+        "sceneColorSampler": (2, 2),
+    },
     "Standard.particleSpawn.cs.spv": {
         "gParticleState": (2, 0),
         "gParticleEmitters": (2, 1),
@@ -126,7 +131,7 @@ class GpuParticleBindingsTest(unittest.TestCase):
                     binding_name,
                     actual,
                     f"{shader_name} does not declare {binding_name}; "
-                    "cGpuParticlePass binds by reflected name, so a mismatch "
+                    "the renderer binds by reflected name, so a mismatch "
                     "silently leaves the descriptor unwritten",
                 )
                 self.assertEqual(
@@ -159,7 +164,7 @@ class GpuParticleBindingsTest(unittest.TestCase):
                     binding_name,
                     expected,
                     f"{shader_name} declares {binding_name} at set 2 binding "
-                    f"{binding_index}, which cGpuParticlePass never writes",
+                    f"{binding_index}, which the renderer never writes",
                 )
 
 

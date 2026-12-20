@@ -27,6 +27,12 @@ class LightProbeShaderValidation(unittest.TestCase):
                 "Probe/LightProbePass.cs",
                 "Probe/TranslucentLightProbe.cs",
                 "Translucent/Translucent.frag",
+                "RC/RcProbe.cs",
+                "RC/RayQuery/RcProbeRQ.cs",
+                "RC/RcProbeDirect.cs",
+                "RC/RayQuery/RcProbeDirectRQ.cs",
+                "Standard/Standard.translucent.3d",
+                "Standard/Standard.particle.3d",
             ):
                 output = Path(cls.temp.name) / f"{product}-{Path(shader).name}.spv"
                 command = [
@@ -76,7 +82,7 @@ class LightProbeShaderValidation(unittest.TestCase):
             with self.subTest(shader=key):
                 text = self.disassemble(output)
                 self.assertIn("OpExecutionMode %csMain LocalSize 64 1 1", text)
-                self.assert_offsets(text, "LightProbeRequest", {"posW": 0, "padding": 12})
+                self.assert_offsets(text, "LightProbeRequest", {"posW": 0, "excludeId": 12})
                 self.assert_offsets(text, "LightProbeResult", {"irradiance": 0, "padding": 12})
                 for record in ("LightProbeRequest", "LightProbeResult"):
                     self.assertRegex(text, rf"OpDecorate %_runtimearr_{record}\w* ArrayStride 16")
@@ -89,9 +95,26 @@ class LightProbeShaderValidation(unittest.TestCase):
                 if "Translucent" in key[1]:
                     self.assert_offsets(text, "TranslucentProbePC", {"probeBase": 0, "probeCount": 4})
                 else:
-                    self.assert_offsets(text, "LightProbePC", {
-                        "probeCount": 0, "excludeCount": 4, "excludeIds": 8,
-                    })
+                    self.assert_offsets(text, "LightProbePC", {"probeBase": 0, "probeCount": 4})
+
+    def test_standard_sensor_shares_the_probe_contract(self):
+        for key, output in self.outputs.items():
+            if not key[1].startswith("RC/"):
+                continue
+            with self.subTest(shader=key):
+                text = self.disassemble(output)
+                self.assert_offsets(text, "LightProbeRequest", {"posW": 0, "excludeId": 12})
+                self.assert_offsets(text, "RcProbePush", {"probeBase": 0, "probeCount": 4})
+                self.assertIn("OpDecorate %gProbeRequests NonWritable", text)
+                # The direct sensor runs on frames with no cascade cache.
+                self.assertEqual("gRcCache" in text, "Direct" not in key[1])
+
+    def test_standard_fragments_read_the_light_level_probes(self):
+        for shader in ("Standard/Standard.translucent.3d", "Standard/Standard.particle.3d"):
+            with self.subTest(shader=shader):
+                text = self.disassemble(self.outputs["soma", shader])
+                for decoration in ("Binding 80", "DescriptorSet 2", "NonWritable"):
+                    self.assertIn(f"OpDecorate %gLightLevelProbes {decoration}", text)
 
     def test_fragment_result_binding_and_push_layout(self):
         for product in ("soma",):

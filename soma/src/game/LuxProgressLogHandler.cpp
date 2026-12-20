@@ -55,13 +55,13 @@ cLuxProgressLogHandler::~cLuxProgressLogHandler()
 
 void cLuxProgressLogHandler::LoadUserConfig()
 {
-	mbActive = gpBase->mpUserConfig->GetBool("Debug", "UseProgLog", false);
+	mbActive = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "UseProgLog", false);
 	Reset();
 }
 
 void cLuxProgressLogHandler::SaveUserConfig()
 {
-	gpBase->mpUserConfig->SetBool("Debug", "UseProgLog", mbActive);
+	Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "UseProgLog", mbActive);
 }
 
 //-----------------------------------------------------------------------
@@ -94,7 +94,7 @@ void cLuxProgressLogHandler::CreateAndResetLogFile()
 	/////////////////////////////
 	// Get file name of log
 	cDate currentDate =  cPlatform::GetDate();
-	tWString sFileName =	_W("ProgLog_") + gpBase->msProfileName + _W("_") +
+	tWString sFileName =	_W("ProgLog_") + Interface<cLuxBase>::Get()->msProfileName + _W("_") +
 		cString::ToStringW(currentDate.year,4)+_W("_") +
 		cString::ToStringW(currentDate.month+1,2)+_W("_") +
 		cString::ToStringW(currentDate.month_day,2)+_W("_") +
@@ -106,7 +106,7 @@ void cLuxProgressLogHandler::CreateAndResetLogFile()
 
 	/////////////////////////////
 	// Open file
-	tWString sPath = gpBase->msBaseSavePath + sFileName;
+	tWString sPath = Interface<cLuxBase>::Get()->msBaseSavePath + sFileName;
 #ifdef _WIN32
 	mpFile = _wfopen(sPath.c_str(),_W("w"));
 #else
@@ -118,7 +118,7 @@ void cLuxProgressLogHandler::CreateAndResetLogFile()
 	else
 	{
 		fprintf(mpFile, "--- Amnesia Progress Logger ----\n");
-		fprintf(mpFile, "Player: %s Date: %d/%d - %d\n", cString::To8Char(gpBase->msProfileName).c_str(), currentDate.month_day, currentDate.month+1, currentDate.year);
+		fprintf(mpFile, "Player: %s Date: %d/%d - %d\n", cString::To8Char(Interface<cLuxBase>::Get()->msProfileName).c_str(), currentDate.month_day, currentDate.month+1, currentDate.year);
 		fprintf(mpFile, "---------------------------------\n");
 	}
 
@@ -149,17 +149,13 @@ void cLuxProgressLogHandler::AddLog(eLuxProgressLogLevel aLevel, const tString& 
 	char sTemp[1024];
 	sprintf(sTemp, "%02d:%02d:%02d", lHour, lMin, lSec);
 
-	cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
 	tString sMapName = pMap ? pMap->GetName() : "NoMap";
-	cLuxPlayer *pPlayer = gpBase->mpPlayer;
+	cLuxPlayer *pPlayer = Interface<cLuxBase>::Get()->mpPlayer;
 	tString sHealth = cString::ToString(pPlayer->GetHealth(),0);
-	tString sSanity = cString::ToString(pPlayer->GetSanity(),0);
-	tString sTinderboxes = cString::ToString(pPlayer->GetTinderboxes());
-	tString sOil = cString::ToString(pPlayer->GetLampOil(),0);
-	tString sCoins = cString::ToString(pPlayer->GetCoins());
 	
 	tString sFinalMess = "# "+LevelToString(aLevel)+" # "+ sTemp;
-	sFinalMess += " | "+sMapName + " | H:"+sHealth+ " | S:"+sSanity+ " | O:"+sOil+ " | T:"+sTinderboxes+ " | C:"+sCoins +" \n > ";
+	sFinalMess += " | "+sMapName + " | H:"+sHealth+" \n > ";
 	for(size_t i=0; i<asMessage.size(); ++i)
 	{
 		char c = asMessage[i];

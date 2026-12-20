@@ -25,16 +25,12 @@
 #include "LuxEntity.h"
 #include "LuxProp.h"
 #include "LuxPlayer.h"
-#include "LuxInventory.h"
-#include "LuxJournal.h"
 #include "LuxMusicHandler.h"
 #include "LuxMessageHandler.h"
 #include "LuxSavedGameTypes.h"
 #include "LuxEffectHandler.h"
 #include "LuxGlobalDataHandler.h"
-#include "LuxHintHandler.h"
 #include "LuxHelpFuncs.h"
-#include "LuxInsanityHandler.h"
 #include "LuxProgressLogHandler.h"
 #include "LuxLoadScreenHandler.h"
 #include "LuxSavedGame.h"
@@ -120,7 +116,7 @@ void cLuxSaveHandlerThreadClass::ProcessPendingSaves()
 	mpSaveMutex->Unlock();
 
 	// Force a wait until all saves are processed
-	iMutex* pMutex = gpBase->mpMapHandler->mpSavedGameMutex;
+	iMutex* pMutex = Interface<cLuxBase>::Get()->mpMapHandler->mpSavedGameMutex;
 	pMutex->Lock();
 	{
 		for(int i=0;i<(int)vSaveDataCopy.size();++i)
@@ -129,7 +125,7 @@ void cLuxSaveHandlerThreadClass::ProcessPendingSaves()
 			const tWString& sFile = vSaveFileNamesCopy[i];
 
 			//Need to set saved maps before saving!
-			pData->mpSavedMaps = gpBase->mpMapHandler->GetSavedMapCollection();
+			pData->mpSavedMaps = Interface<cLuxBase>::Get()->mpMapHandler->GetSavedMapCollection();
 
 			cSerializeClass::SaveToFile(pData,sFile,"SaveGame");
 
@@ -159,7 +155,7 @@ cLuxSaveHandler::cLuxSaveHandler() : iLuxUpdateable("LuxSaveHandler")
 	mbInitialized = false;
 	mbStartThread = false;
 
-	mlMaxAutoSaves =  gpBase->mpGameCfg->GetInt("Saving","MaxAutoSaves",20);
+	mlMaxAutoSaves =  Interface<cLuxBase>::Get()->mpGameCfg->GetInt("Saving","MaxAutoSaves",20);
 	mlSaveNameCount =0;
 }
 
@@ -211,7 +207,7 @@ void cLuxSaveHandler::SaveGameToFile(const tWString& asFile, bool abSaveSnapshot
 		mSaveHandlerThreadClass.Save(pData, asFile);
 	else
 	{
-		pData->mpSavedMaps = gpBase->mpMapHandler->GetSavedMapCollection();
+		pData->mpSavedMaps = Interface<cLuxBase>::Get()->mpMapHandler->GetSavedMapCollection();
 		cSerializeClass::SaveToFile(pData,asFile,"SaveGame");
 		hplDelete(pData);
 	}
@@ -252,7 +248,7 @@ bool cLuxSaveHandler::LoadGameFromFile(const tWString& asFile)
 
 void cLuxSaveHandler::ReturnToMainMenuAfterFailedLoad()
 {
-	gpBase->RequestReturnToMainMenu();
+	Interface<cLuxBase>::Get()->RequestReturnToMainMenu();
 }
 
 //-----------------------------------------------------------------------
@@ -261,13 +257,13 @@ bool cLuxSaveHandler::AutoSave()
 {
 	//////////////////////
 	// HARDMODE
-	if (gpBase->mbHardMode)
+	if (Interface<cLuxBase>::Get()->mbHardMode)
 		return true;
 
 
-	DeleteOldestSaveFiles(gpBase->msProfileSavePath, mlMaxAutoSaves);
+	DeleteOldestSaveFiles(Interface<cLuxBase>::Get()->msProfileSavePath, mlMaxAutoSaves);
 	
-	SaveGameToFile(gpBase->msProfileSavePath+GetSaveName(_W("AutoSave")));
+	SaveGameToFile(Interface<cLuxBase>::Get()->msProfileSavePath+GetSaveName(_W("AutoSave")));
 
 	return true;
 }
@@ -282,20 +278,20 @@ bool cLuxSaveHandler::AutoLoad(bool abResetProgressLogger)
 		mSaveHandlerThreadClass.ProcessPendingSaves();
 	
 	//Get newest file (if any!)
-	tWString sFile = GetNewestSaveFile(gpBase->msProfileSavePath);
+	tWString sFile = GetNewestSaveFile(Interface<cLuxBase>::Get()->msProfileSavePath);
 	if(sFile == _W(""))
 	{
-		Error("Could not find a save file in '%s'!\n", cString::To8Char(gpBase->msProfileSavePath).c_str());
+		Error("Could not find a save file in '%s'!\n", cString::To8Char(Interface<cLuxBase>::Get()->msProfileSavePath).c_str());
 		return false;
 	}
 	
 	////////////////////////////////
 	// HARDMODE
-	if (gpBase->mbHardMode)
+	if (Interface<cLuxBase>::Get()->mbHardMode)
 	{
 		if (sFile.find(_W("HardMode")) == tWString::npos)
 		{
-			Error("Could not find a hard mode save file in '%s'!\n", cString::To8Char(gpBase->msProfileSavePath).c_str());
+			Error("Could not find a hard mode save file in '%s'!\n", cString::To8Char(Interface<cLuxBase>::Get()->msProfileSavePath).c_str());
 			return false;
 		}
 	}
@@ -304,20 +300,20 @@ bool cLuxSaveHandler::AutoLoad(bool abResetProgressLogger)
 	//Reset the progress logger.
 	if(abResetProgressLogger)
 	{
-		gpBase->mpProgressLogHandler->CreateAndResetLogFile();
+		Interface<cLuxBase>::Get()->mpProgressLogHandler->CreateAndResetLogFile();
 	}
 
 
-	return LoadGameFromFile(gpBase->msProfileSavePath+sFile);
+	return LoadGameFromFile(Interface<cLuxBase>::Get()->msProfileSavePath+sFile);
 }
 
 //-----------------------------------------------------------------------
 
 bool cLuxSaveHandler::SaveFileExists()
 {
-	if(gpBase->msProfileSavePath==_W("")) return false;
+	if(Interface<cLuxBase>::Get()->msProfileSavePath==_W("")) return false;
 
-	return GetNewestSaveFile(gpBase->msProfileSavePath)!=_W("");
+	return GetNewestSaveFile(Interface<cLuxBase>::Get()->msProfileSavePath)!=_W("");
 }
 
 //-----------------------------------------------------------------------
@@ -326,7 +322,7 @@ bool cLuxSaveHandler::SaveFileExists()
 // HARDMODE
 bool cLuxSaveHandler::HardModeSave()
 {
-	SaveGameToFile(gpBase->msProfileSavePath + GetSaveName(_W("HardMode")));
+	SaveGameToFile(Interface<cLuxBase>::Get()->msProfileSavePath + GetSaveName(_W("HardMode")));
 	return true;
 }
 
@@ -339,22 +335,18 @@ cLuxSaveGame_SaveData *cLuxSaveHandler::CreateSaveGameData()
 	/////////////////////
 	// HARDMODE
 
-	pSave->mbHardmode = gpBase->mbHardMode;
+	pSave->mbHardmode = Interface<cLuxBase>::Get()->mbHardMode;
 
 	////////////////////
 
-	pSave->msMapFolder = gpBase->mpMapHandler->GetMapFolder();
+	pSave->msMapFolder = Interface<cLuxBase>::Get()->mpMapHandler->GetMapFolder();
 
-	pSave->mInventory.FromInventory(gpBase->mpInventory);
-	pSave->mJournal.FromJournal(gpBase->mpJournal);
-    pSave->mPlayer.FromPlayer(gpBase->mpPlayer);
-	pSave->mMap.FromMap(gpBase->mpMapHandler->GetCurrentMap());
-	pSave->mMusicHandler.FromMusicHandler(gpBase->mpMusicHandler);
-	pSave->mEffectHandler.FromEffectHandler(gpBase->mpEffectHandler);
-	pSave->mGlobalDataHandler.FromGlobalDataHandler(gpBase->mpGlobalDataHandler);
-	pSave->mHintHandler.FromHintHandler(gpBase->mpHintHandler);
-	pSave->mInsanityHandler.FromInsanityHandler(gpBase->mpInsanityHandler);
-	pSave->mLoadScreenHandler.FromLoadScreenHandler(gpBase->mpLoadScreenHandler);
+    pSave->mPlayer.FromPlayer(Interface<cLuxBase>::Get()->mpPlayer);
+	pSave->mMap.FromMap(Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap());
+	pSave->mMusicHandler.FromMusicHandler(Interface<cLuxBase>::Get()->mpMusicHandler);
+	pSave->mEffectHandler.FromEffectHandler(Interface<cLuxBase>::Get()->mpEffectHandler);
+	pSave->mGlobalDataHandler.FromGlobalDataHandler(Interface<cLuxBase>::Get()->mpGlobalDataHandler);
+	pSave->mLoadScreenHandler.FromLoadScreenHandler(Interface<cLuxBase>::Get()->mpLoadScreenHandler);
 
 	return pSave;
 }
@@ -366,36 +358,32 @@ void cLuxSaveHandler::LoadSaveGameData(cLuxSaveGame_SaveData *apSave)
 	Log("LOADING SAVE GAME!\n");
 
 	cLuxMap *pOldMap = NULL;
-	cLuxMap *pCurrentMap = gpBase->mpMapHandler->GetCurrentMap();
+	cLuxMap *pCurrentMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
 
 	//////////////////////////////////////
 	// Draw loading screen
-	gpBase->mpLoadScreenHandler->DrawMenuScreen();
+	Interface<cLuxBase>::Get()->mpLoadScreenHandler->DrawMenuScreen();
 
 	//////////////////////////////////////
 	// Destroy cache data
-	gpBase->mpMapHandler->DestroyDataCache();
+	Interface<cLuxBase>::Get()->mpMapHandler->DestroyDataCache();
 
 	///////////////////
 	// Reset stuff (A better way to do this? Some weak reset that can be broadcasted?)
 	if(pCurrentMap)
 	{
-		gpBase->RunModuleMessage(eLuxUpdateableMessage_DestroyWorldEntities, pCurrentMap);
+		Interface<cLuxBase>::Get()->RunModuleMessage(eLuxUpdateableMessage_DestroyWorldEntities, pCurrentMap);
 
-		gpBase->mpPlayer->Reset();
-		gpBase->mpInventory->Reset();
-		gpBase->mpJournal->Reset();
-		gpBase->mpMusicHandler->Reset();
-		gpBase->mpMessageHandler->Reset();
-		gpBase->mpEffectHandler->Reset();
-		gpBase->mpGlobalDataHandler->Reset();
-		gpBase->mpHintHandler->Reset();
-		gpBase->mpInsanityHandler->Reset();
-		gpBase->mpLoadScreenHandler->Reset();
-		gpBase->mpMapHandler->GetSavedMapCollection()->Reset();
+		Interface<cLuxBase>::Get()->mpPlayer->Reset();
+		Interface<cLuxBase>::Get()->mpMusicHandler->Reset();
+		Interface<cLuxBase>::Get()->mpMessageHandler->Reset();
+		Interface<cLuxBase>::Get()->mpEffectHandler->Reset();
+		Interface<cLuxBase>::Get()->mpGlobalDataHandler->Reset();
+		Interface<cLuxBase>::Get()->mpLoadScreenHandler->Reset();
+		Interface<cLuxBase>::Get()->mpMapHandler->GetSavedMapCollection()->Reset();
 
-		gpBase->mpEngine->GetSound()->GetSoundHandler()->StopAll(eSoundEntryType_World | eSoundEntryType_Gui);
-		gpBase->mpEngine->GetSound()->GetMusicHandler()->Stop(100.0f);
+		Interface<cEngine>::Get()->GetSound()->GetSoundHandler()->StopAll(eSoundEntryType_World | eSoundEntryType_Gui);
+		Interface<cEngine>::Get()->GetSound()->GetMusicHandler()->Stop(100.0f);
 	}
 
 
@@ -406,27 +394,26 @@ void cLuxSaveHandler::LoadSaveGameData(cLuxSaveGame_SaveData *apSave)
 
 	///////////////////
 	// Setup variables
-	tString msOldMapFolder = gpBase->mpMapHandler->GetMapFolder();
-    gpBase->mpMapHandler->SetMapFolder(apSave->msMapFolder);
+	tString msOldMapFolder = Interface<cLuxBase>::Get()->mpMapHandler->GetMapFolder();
+    Interface<cLuxBase>::Get()->mpMapHandler->SetMapFolder(apSave->msMapFolder);
 
 	///////////////////
 	// Load script files
 
-	gpBase->mpInventory->LoadScript();
-	gpBase->mpGlobalDataHandler->LoadScript();
+	Interface<cLuxBase>::Get()->mpGlobalDataHandler->LoadScript();
 	
 	///////////////////
 	// Load new map
 	if(	pCurrentMap==NULL || 
-		msOldMapFolder != gpBase->mpMapHandler->GetMapFolder() || 
+		msOldMapFolder != Interface<cLuxBase>::Get()->mpMapHandler->GetMapFolder() || 
 		pCurrentMap->GetFileName() != apSave->mMap.msFileName)
 	{
-		cLuxMap *pNewMap = gpBase->mpMapHandler->LoadMap(apSave->mMap.msFileName, false);
+		cLuxMap *pNewMap = Interface<cLuxBase>::Get()->mpMapHandler->LoadMap(apSave->mMap.msFileName, false);
 		if(pNewMap==NULL) FatalError("Could not load quicksave map '%s'\n", apSave->mMap.msFileName.c_str());
 	
 		// Destroy old and set new
-		if(pCurrentMap) gpBase->mpMapHandler->DestroyMap(pCurrentMap, false);
-		gpBase->mpMapHandler->SetCurrentMap(pNewMap, false, false,"");
+		if(pCurrentMap) Interface<cLuxBase>::Get()->mpMapHandler->DestroyMap(pCurrentMap, false);
+		Interface<cLuxBase>::Get()->mpMapHandler->SetCurrentMap(pNewMap, false, false,"");
 
 		pCurrentMap = pNewMap;
 
@@ -451,33 +438,29 @@ void cLuxSaveHandler::LoadSaveGameData(cLuxSaveGame_SaveData *apSave)
 		//TODO: Destroy all special in player (???)
 		
 		// Create map data
-		gpBase->RunModuleMessage(eLuxUpdateableMessage_CreateWorldEntities, pCurrentMap);
+		Interface<cLuxBase>::Get()->RunModuleMessage(eLuxUpdateableMessage_CreateWorldEntities, pCurrentMap);
 	}
 	
 	///////////////////
 	// Load save data
 	apSave->mMap.ToMap(pCurrentMap);
-	apSave->mHintHandler.ToHintHandler(pCurrentMap, gpBase->mpHintHandler);
-	apSave->mPlayer.ToPlayer(pCurrentMap, gpBase->mpPlayer);
-	apSave->mInventory.ToInventory(pCurrentMap, gpBase->mpInventory);
-	apSave->mJournal.ToJournal(pCurrentMap, gpBase->mpJournal);
-	apSave->mMusicHandler.ToMusicHandler(pCurrentMap, gpBase->mpMusicHandler);
-	apSave->mEffectHandler.ToEffectHandler(pCurrentMap, gpBase->mpEffectHandler);
-	apSave->mGlobalDataHandler.ToGlobalDataHandler(pCurrentMap, gpBase->mpGlobalDataHandler);
-	apSave->mInsanityHandler.ToInsanityHandler(pCurrentMap, gpBase->mpInsanityHandler);
-	apSave->mLoadScreenHandler.ToLoadScreenHandler(pCurrentMap, gpBase->mpLoadScreenHandler);
+	apSave->mPlayer.ToPlayer(pCurrentMap, Interface<cLuxBase>::Get()->mpPlayer);
+	apSave->mMusicHandler.ToMusicHandler(pCurrentMap, Interface<cLuxBase>::Get()->mpMusicHandler);
+	apSave->mEffectHandler.ToEffectHandler(pCurrentMap, Interface<cLuxBase>::Get()->mpEffectHandler);
+	apSave->mGlobalDataHandler.ToGlobalDataHandler(pCurrentMap, Interface<cLuxBase>::Get()->mpGlobalDataHandler);
+	apSave->mLoadScreenHandler.ToLoadScreenHandler(pCurrentMap, Interface<cLuxBase>::Get()->mpLoadScreenHandler);
 							 
 	///////////////////
 	// Load saved maps
-	gpBase->mpMapHandler->SetSavedMapCollection(apSave->mpSavedMaps);
+	Interface<cLuxBase>::Get()->mpMapHandler->SetSavedMapCollection(apSave->mpSavedMaps);
 	
 	///////////////////
 	//Hardmode
-	gpBase->mbHardMode = apSave->mbHardmode;
+	Interface<cLuxBase>::Get()->mbHardMode = apSave->mbHardmode;
 
 	//////////////////////////////////
 	//Clean up
-	gpBase->mpHelpFuncs->CleanupData();
+	Interface<cLuxBase>::Get()->mpHelpFuncs->CleanupData();
 	
 	///////////////////
 	// Destroy cache
@@ -527,7 +510,7 @@ tWString cLuxSaveHandler::GetProperSaveName(const tWString &asFile)
 
 tWString cLuxSaveHandler::GetSaveName(const tWString &asPrefix)
 {
-	cLuxMap *pCurrentMap = gpBase->mpMapHandler->GetCurrentMap();
+	cLuxMap *pCurrentMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
 
 	tString sMapName = pCurrentMap->GetDisplayNameEntry();
 	if(sMapName == "") sMapName = "NULL";

@@ -209,3 +209,99 @@ public bool decalApplyToShading(uint decalList, float3 posW, float3 vertexNormal
     }
     return touched;
 }
+
+// ---------------------------------------------------------------------------
+// Decals on translucent receivers (window glass, GUI screens). HPL3 baked each
+// decal as a mesh on whatever it hit, glass included, and drew it as its own
+// geometry; the box projection here only reaches opaque shading, so the
+// forward translucent shaders gather the receiver's decal list themselves and
+// fold the result into their premultiplied output.
+//
+// The stack of decals over the receiver is kept as a lit colour (to be scaled
+// by the receiver's irradiance), an unlit colour (authored linear) and the
+// transmission left for what is underneath.
+public struct DecalTranslucentLayer
+{
+    public float3 lit;
+    public float3 unlit;
+    public float3 transmission;
+    public bool touched;
+    public bool needsLighting() { return any(lit > 0.0f); }
+};
+
+public DecalTranslucentLayer decalGatherTranslucent(uint decalList, float3 posW,
+                                                    float3 normalW, float3 cameraW,
+                                                    float surfaceFootprintW,
+                                                    float viewDepth)
+{
+    DecalTranslucentLayer layer;
+    layer.lit = float3(0.0f);
+    layer.unlit = float3(0.0f);
+    layer.transmission = float3(1.0f);
+    layer.touched = false;
+    uint count = decalList & 0xFFu;
+    uint offset = decalList >> 8;
+    for (uint k = 0u; k < count; ++k)
+    {
+        GpuDecal d = gDecals[gObjectDecalIndices[offset + k]];
+        float3 lp;
+        if (d.diffuseTexIndex == kInvalidTextureIndex ||
+            !decalBoxHit(d, posW, normalW, lp))
+            continue;
+        // A pane is seen from both sides and carries one decal per side (the
+        // second mirrored). The baked meshes were single sided: keep the decal
+        // only for a camera in front of it along the projection axis.
+        if (mul(d.invModelMat, float4(cameraW, 1.0f)).y <= lp.y)
+            continue;
+        float2 uv = decalApplyUvMatrix(d, saturate(decalAtlasUVRaw(d, lp)));
+        float lodBase = decalTexLodBase(d.invModelMat, d.subDivX, d.subDivY,
+                                        surfaceFootprintW);
+        float4 texel = sampleBindless2DCone(d.diffuseTexIndex, uv, lodBase);
+        float detailWeight = decalDetailWeight(d, viewDepth);
+        float3 detail = float3(0.5f);
+        if (detailWeight > 0.0f)
+            detail = sampleBindless2DCone(d.detailTexIndex, uv * d.detailUvMul,
+                                          lodBase + decalDetailLodOffset(d)).rgb;
+        float4 source = decalSourceDisplay(d, texel, detail, detailWeight);
+        if (decalRejected(source))
+            continue;
+        float3 c = sRGBToLinear(saturate(source.rgb));
+        float a = saturate(source.a);
+        // A translucent-type decal went through HPL3's translucent shader:
+        // linear texel times the raw decal colour, no display-space product.
+        if ((d.decalConfig & kDecalConfigUnlit) != 0u)
+            c = max(texel.rgb, 0.0f) * d.color.rgb;
+        float3 keep = float3(1.0f);
+        float3 add = float3(0.0f);
+        switch (d.blendMode)
+        {
+            case kMaterialBlendModeAdd:         add = c; break;
+            case kMaterialBlendModeMul:         keep = c; break;
+            case kMaterialBlendModeMulX2:       keep = sRGBToLinear(saturate(2.0f * source.rgb)); break;
+            case kMaterialBlendModeAlpha:       keep = float3(1.0f - a); add = c * a; break;
+            case kMaterialBlendModePremulAlpha: keep = float3(1.0f - a); add = c; break;
+            default:                            continue;
+        }
+        layer.lit *= keep;
+        layer.unlit *= keep;
+        layer.transmission *= keep;
+        if ((d.decalConfig & kDecalConfigUnlit) != 0u)
+            layer.unlit += add;
+        else
+            layer.lit += add;
+        layer.touched = true;
+    }
+    return layer;
+}
+
+// Put the decal stack over a premultiplied (rgb, coverage) translucent output.
+// `irradiance` is the receiver's albedo-demodulated irradiance on the scene
+// scale; unlit colour goes to scene units like any unlit translucent.
+public float4 decalComposeTranslucent(DecalTranslucentLayer layer, float4 premultiplied,
+                                      float3 irradiance, float3 absorption)
+{
+    float3 colour = (layer.unlit / kSceneRadianceUnit + layer.lit * irradiance) * absorption;
+    float t = dot(layer.transmission, float3(1.0f / 3.0f));
+    return float4(premultiplied.rgb * layer.transmission + colour,
+                  1.0f - (1.0f - saturate(premultiplied.a)) * t);
+}

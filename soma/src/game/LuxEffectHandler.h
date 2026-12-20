@@ -278,40 +278,6 @@ private:
 
 //----------------------------------------------
 
-class cLuxEffect_SanityGainFlash : public iLuxEffect
-{
-public:
-	cLuxEffect_SanityGainFlash();
-	~cLuxEffect_SanityGainFlash();
-
-	void Start();
-
-	void Update(float afTimeStep);
-	void OnDraw(float afFrameTime);
-	void Reset();
-
-	void DrawFlash(cGuiSet *apSet ,float afTimeStep);
-
-private:
-	cGuiGfxElement *mpWhiteGfx;
-
-	float mfAlpha;
-
-	int mlStep;
-	float mfCount;
-
-	float mfFadeInSpeed;
-	float mfWhiteSpeed;
-	float mfFadeOutSpeed;
-
-	cColor mColor;
-	tString msSound;
-	float mfFadeInTime;
-	float mfFadeOutTime;
-};
-
-//----------------------------------------------
-
 class cLuxEffect_Flash : public iLuxEffect
 {
 public:
@@ -394,9 +360,12 @@ private:
 
 //----------------------------------------------
 
+namespace hpl { class ReflectContext; }
+
 class cLuxEffectHandler : public iLuxUpdateable
 {
 public:	
+	static void Reflect(hpl::ReflectContext& context);
 	cLuxEffectHandler();
 	~cLuxEffectHandler();
 
@@ -431,7 +400,6 @@ public:
 	// Effects
 	cLuxEffect_Fade *GetFade(){ return mpFade;}
 	cLuxEffect_Flash *GetFlash(){ return mpFlash;}
-	cLuxEffect_SanityGainFlash *GetSanityGainFlash(){ return mpSanityGainFlash;}
 	cLuxEffect_ScreenImage *GetScreenImage(){ return mpScreenImage;}
 	cLuxEffect_PlayVoice *GetPlayVoice(){ return mpPlayVoice;}
 	cLuxEffect_ImageTrail *GetImageTrail(){ return mpImageTrail;}
@@ -444,7 +412,6 @@ public:
 private:
 	cLuxEffect_Fade *mpFade;
 	cLuxEffect_Flash *mpFlash;
-	cLuxEffect_SanityGainFlash *mpSanityGainFlash;
 	cLuxEffect_ScreenImage *mpScreenImage;
 	cLuxEffect_PlayVoice *mpPlayVoice;
 	cLuxEffect_ImageTrail *mpImageTrail;

@@ -14,18 +14,13 @@ import PerFrame.resource;       // gPerFrame.allLightsCastShadows
 
 public struct ProbeLightFilter
 {
-    public uint excludeCount;
-    public uint excludeIds[kMaxLightProbeExcludes];
+    // Packed light id the probe ignores, or kLightProbeNoExclude.
+    public uint excludeId;
 };
 
 bool probeLightExcluded(uint packedId, ProbeLightFilter filter)
 {
-    for (uint i = 0u; i < filter.excludeCount && i < kMaxLightProbeExcludes; ++i)
-    {
-        if (filter.excludeIds[i] == packedId)
-            return true;
-    }
-    return false;
+    return filter.excludeId != kLightProbeNoExclude && filter.excludeId == packedId;
 }
 
 // Equal-solid-angle Fibonacci sphere. No frame/camera seed: a stationary

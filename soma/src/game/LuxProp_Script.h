@@ -46,6 +46,19 @@ public:
 	//animation (root motion) moves the character, as with retail's
 	//StaticCollider agents.
 	iCharacterBody* GetAgentCharBody() const { return mpAgentCharBody; }
+    static void ReflectAgent(hpl::ReflectContext& context);
+    cVector3f EyePosition();
+    const cVector3f& PlayerPosition();
+    cVector3f PlayerFeet();
+    bool InView(const cVector3f& point,float fov,const cVector3f& forward);
+    bool HasSight(float fov,const cVector3f& forward,bool checkFov);
+    bool HasPlayerSight();
+    bool InPlayerView();
+    float PlayerDistance(bool planar);
+    void Detect(bool detected);
+    void ResetDetection();
+    void EnableNavigation();
+    void ImplementedOnSetActive(bool active) override;
 	bool GetSensesActive() const { return mbSensesActive; }
 	void SetSensesActive(bool active) { mbSensesActive = active; }
 	bool GetStaticCollider() const { return mbStaticCollider; }
@@ -71,7 +84,15 @@ protected:
 private:
 	iCharacterBody *mpAgentCharBody = NULL;
 	bool mbStaticCollider = true;
+	// .ent MeshPositionOffset / MeshRotationOffset (degrees) / MeshScaleOffset.
+	cVector3f mvMeshPositionOffset = 0;
+	cVector3f mvMeshRotationOffset = 0;
+	cVector3f mvMeshScaleOffset = 1;
 	bool mbSensesActive = true;
+    bool mbUpdateDetection=false, mbDetected=false, mbSeen=false;
+    float mfSight=20, mfSightMul=1, mfEye=0.9f, mfViewAngle=1.3962634f, mfViewMul=1;
+    float mfDetectionTime=0, mfMinDetectionTime=0;
+    cVector3f mvLastSeen=0;
 };
 
 //----------------------------------------------
