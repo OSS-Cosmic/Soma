@@ -131,6 +131,11 @@ public:
   // Legacy spotlight shadow filter: Low (single compare), Medium, High.
   // Raster-tier indirect lighting (SDF probe GI): 0 off, 1 low, 2 medium,
   // 3 high. The ray-traced tier computes its own indirect light and ignores it.
+  // Standard renderer volumetric fog: 0 off (analytic fog), 1 low, 2 high.
+  static int GetVolumetricFogQuality() { return mlVolumetricFogQuality; }
+  static void SetVolumetricFogQuality(int quality) {
+    mlVolumetricFogQuality = quality < 0 ? 0 : (quality > 2 ? 2 : quality);
+  }
   static int GetIndirectLightingQuality() { return mlIndirectLightingQuality; }
   static void SetIndirectLightingQuality(int quality) {
     mlIndirectLightingQuality = quality < 0 ? 0 : (quality > 3 ? 3 : quality);
@@ -165,6 +170,7 @@ protected:
   static int mlRenderFrameCount;
   static bool mbRefractionEnabled;
   static int mlIndirectLightingQuality;
+  static int mlVolumetricFogQuality;
   float mfTimeCount;
 
   // Static variables

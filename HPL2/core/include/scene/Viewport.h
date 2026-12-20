@@ -55,6 +55,7 @@ class WaterReflectionViewportState;
 struct StandardWaterReflectionState;
 struct StandardHaloQueryState;
 struct StandardRadianceCascadeTargets;
+struct StandardVolumetricFogTargets;
 }
 
 namespace std {
@@ -631,6 +632,8 @@ public:
     // Radiance-cascade storage (cStandardRadianceCascades); created on first
     // use at the viewport's size, shared by its swapchain images.
     std::shared_ptr<StandardRadianceCascadeTargets> radianceCascades;
+    // Froxel volumes of the volumetric fog (cStandardVolumetricFogPass).
+    std::shared_ptr<StandardVolumetricFogTargets> volumetricFog;
     bool environmentInitialized[RI_MAX_SWAPCHAIN_IMAGES] = {};
     RISharedPointer<RITexture> aoPreparedDepthTexture[RI_MAX_SWAPCHAIN_IMAGES];
     RISharedPointer<RITextureView> aoPreparedDepthStorageView[RI_MAX_SWAPCHAIN_IMAGES];

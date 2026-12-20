@@ -19,7 +19,7 @@ public:
   void DestroyData();
   bool RecordSurface(cGraphics::FrameContext *, cViewport::StandardViewportState *,
                      uint32_t, iRenderable *, cFrustum *, cWorld *,
-                     RIProgram::DescriptorBinding *, RIProgram::DescriptorBinding *,
+                     RIProgram::DescriptorBinding *, std::span<const RIProgram::DescriptorBinding>,
                      std::span<cFogArea *> visibleFogAreas = {});
   // cRenderSettings::mbRenderWorldReflection. Off disables cube and planar
   // reflection, as the legacy renderer did.

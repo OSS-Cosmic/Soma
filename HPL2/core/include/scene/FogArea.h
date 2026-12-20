@@ -49,6 +49,9 @@ namespace hpl {
 		bool GetUseSkybox() const { return mbUseSkybox; }
 		void SetUseSkybox(bool value) { mbUseSkybox = value; }
 		float GetBrightness() const { return mfBrightness; }
+		// Volumetric anisotropy; negative picks the default for the fog type.
+		float GetPhaseG() const { return mfPhaseG; }
+		void SetPhaseG(float value) { mfPhaseG = value; }
 		void SetBrightness(float value) { mfBrightness = value; }
 
 		const cColor& GetColor(){ return mColor; }
@@ -89,6 +92,7 @@ namespace hpl {
 		bool mbUnderwater = false;
 		bool mbUseSkybox = false;
 		float mfBrightness = 1.0f;
+		float mfPhaseG = -1.0f;
 		cColor mColor;
 		cVector3f mvSize;
 		float mfStart;

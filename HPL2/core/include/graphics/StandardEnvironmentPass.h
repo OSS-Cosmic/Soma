@@ -35,8 +35,28 @@ public:
                     RIProgram::DescriptorBinding *frameBinding,
                     const hpl::TemporalFrameSnapshot *temporalSnapshot = nullptr,
                     uint32_t displayWidth = 0, uint32_t displayHeight = 0);
+  // gFogAreas plus the volumetric fog volumes (VolumetricFog.slang): the
+  // ones handed to SetVolumeBindings, or 1x1x1 placeholders.
   void AppendFogBindings(cWorld *world,
                          std::vector<RIProgram::DescriptorBinding> &bindings);
+
+  // Volumetric fog of the next PrepareFrame only (the main view; reflection
+  // captures keep the analytic fog). Grid and far plane as recorded by
+  // cStandardVolumetricFogPass.
+  struct VolumetricFrame {
+    bool enabled = false;
+    uint32_t grid[3] = {};
+    float far = 0.0f;
+  };
+  void SetNextFrameVolumetric(const VolumetricFrame &frame) { m_nextVolumetric = frame; }
+  // This frame's integrated volumes (gVolumetricInscatter/Transmittance);
+  // empty binds the placeholders.
+  void SetVolumeBindings(std::vector<RIProgram::DescriptorBinding> bindings) {
+    m_volumeBindings = std::move(bindings);
+  }
+  // Moves the placeholder volume into UNORDERED_ACCESS once. Outside any
+  // rendering scope; Render calls it too.
+  void PrepareVolumePlaceholder(RICmd *cmd);
   bool Render(cGraphics::FrameContext *frame, RICmd *cmd, uint32_t frameIndex,
               uint32_t width, uint32_t height, RITexture *sceneColor,
               RITextureView *sceneColorView, RITextureView *positionView,
@@ -48,6 +68,11 @@ private:
   cResources *mpResources;
   std::shared_ptr<RIProgram> m_program;
   RISharedPointer<RIBuffer> m_dummyFog;
+  RISharedPointer<RITexture> m_dummyVolume;
+  RISharedPointer<RITextureView> m_dummyVolumeView;
+  bool m_dummyVolumeReady = false;
+  VolumetricFrame m_nextVolumetric;
+  std::vector<RIProgram::DescriptorBinding> m_volumeBindings;
   bool m_loaded = false;
 };
 }

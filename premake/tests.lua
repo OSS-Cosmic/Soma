@@ -323,6 +323,20 @@ project "LightExcludeTests"
     add_utest()
     add_test_postbuild()
 
+-- Volumetric fog medium: authored fog to physical coefficients, the phase
+-- function and the froxel integration (soma/slang/VolumetricMedium.h).
+project "VolumetricMediumTests"
+    kind "ConsoleApp"
+    language "C++"
+    cppdialect "C++17"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files { ROOT .. "/tests/graphics/volumetric_medium/*.cpp" }
+    includedirs { ROOT .. "/HPL2/core/include", ROOT .. "/soma/slang" }
+    link_sdl2()
+    add_utest()
+    add_test_postbuild()
+
 project "HpmMapAdapterTests"
     kind "ConsoleApp"
     language "C++"

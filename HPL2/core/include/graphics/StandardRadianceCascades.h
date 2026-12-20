@@ -69,6 +69,9 @@ struct StandardRadianceCascadeTargets {
   bool initialized = false; // images moved into UNORDERED_ACCESS
   RIProgram::DescriptorBinding constants;
   uint64_t recordedFrame = UINT64_MAX;
+  // Geometry the frame's shadow rays traced (rcTraceGeometry): the TLAS, or
+  // null when the software trees were used. Valid for recordedFrame.
+  struct RIAccelStructure *tlas = nullptr;
 };
 
 // Sparse world-space indirect illumination and optional direct triangle shadows.
@@ -96,6 +99,12 @@ public:
   bool WantsTlas() const;
   static bool AppendSampleBindings(cGraphics *graphics, StandardRadianceCascadeTargets *targets,
                                    std::vector<RIProgram::DescriptorBinding> &bindings);
+  // rcTraceGeometry inputs for another pass recorded after Record this
+  // frame (gRc + gRtAccel, or gRc + gRcStatic/gRcMoving). False when this
+  // frame recorded no RC work. `hardware` says which tracer to compile.
+  static bool AppendTraceBindings(cGraphics *graphics, StandardRadianceCascadeTargets *targets,
+                                  std::vector<RIProgram::DescriptorBinding> &bindings,
+                                  bool &hardware);
   void DestroyData();
   bool IsLoaded() const { return m_loaded; }
 

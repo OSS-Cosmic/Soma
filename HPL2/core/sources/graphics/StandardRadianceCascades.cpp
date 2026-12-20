@@ -463,6 +463,49 @@ void cStandardRadianceCascades::Dispatch(RICmd *cmd, uint32_t frameIndex, Comput
     cmd->dispatch(&mpGraphics->device, x, y, 1);
 }
 
+// Shadow-ray geometry for rcTraceGeometry: the TLAS when RC traced with ray
+// queries this frame, otherwise its two software BVHs.
+static bool AppendGeometryBindings(cGraphics *graphics, StandardRadianceCascadeTargets &targets,
+                                   std::vector<RIProgram::DescriptorBinding> &b) {
+  RIDevice *dev = &graphics->device;
+  if (targets.tlas) {
+    b.emplace_back("gRtAccel", RIDescriptor::accelerationStructure(dev, targets.tlas));
+    return true;
+  }
+  for (int i = 0; i < 2; ++i) {
+    if (!targets.trees[i])
+      targets.trees[i] = std::make_shared<RcSoftwareTree>();
+    auto &tree = *targets.trees[i];
+    if (tree.buffer.isEmpty()) {
+      // Provide a legal empty descriptor even in screen-only fallback.
+      RISharedPointer<RIBuffer> empty(
+          dev, RIBuffer::create(dev, {sizeof(RcBvhNode), RI_BUFFER_USAGE_SHADER_RESOURCE_STORAGE,
+                                      RI_MEMORY_DEVICE, 0}));
+      if (empty.isEmpty())
+        return false;
+      tree.buffer = std::move(empty);
+    }
+    graphics->graphicsDefer.push(tree.buffer);
+    b.emplace_back(i ? "gRcMoving" : "gRcStatic",
+                   RIDescriptor::storageBuffer(dev, tree.buffer.Get(), 0,
+                                               sizeof(RcBvhNode) * std::max(1u, tree.count),
+                                               sizeof(RcBvhNode), false, true));
+  }
+  return true;
+}
+
+bool cStandardRadianceCascades::AppendTraceBindings(
+    cGraphics *graphics, StandardRadianceCascadeTargets *targets,
+    std::vector<RIProgram::DescriptorBinding> &bindings, bool &hardware) {
+  hardware = false;
+  if (!graphics || !targets || targets->recordedFrame != graphics->frameIndex ||
+      targets->constants.descriptor.isEmpty())
+    return false;
+  hardware = targets->tlas != nullptr;
+  bindings.push_back(targets->constants);
+  return AppendGeometryBindings(graphics, *targets, bindings);
+}
+
 bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
                                        StandardRadianceCascadeTargets &targets, uint32_t width,
                                        uint32_t height, const Inputs &inputs) {
@@ -637,29 +680,9 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
                                                 after));
   };
 
+  targets.tlas = tlas;
   const auto appendGeometry = [&](std::vector<RIProgram::DescriptorBinding> &b) {
-    if (tlas) {
-      b.emplace_back("gRtAccel", RIDescriptor::accelerationStructure(dev, tlas));
-    } else {
-      for (int i = 0; i < 2; ++i) {
-        auto &tree = *targets.trees[i];
-        if (tree.buffer.isEmpty()) {
-          // Provide a legal empty descriptor even in screen-only fallback.
-          RISharedPointer<RIBuffer> empty(
-              dev, RIBuffer::create(dev, {sizeof(RcBvhNode), RI_BUFFER_USAGE_SHADER_RESOURCE_STORAGE,
-                                          RI_MEMORY_DEVICE, 0}));
-          if (empty.isEmpty())
-            return false;
-          tree.buffer = std::move(empty);
-        }
-        mpGraphics->graphicsDefer.push(tree.buffer);
-        b.emplace_back(i ? "gRcMoving" : "gRcStatic",
-                       RIDescriptor::storageBuffer(dev, tree.buffer.Get(), 0,
-                                                   sizeof(RcBvhNode) * std::max(1u, tree.count),
-                                                   sizeof(RcBvhNode), false, true));
-      }
-    }
-    return true;
+    return AppendGeometryBindings(mpGraphics, targets, b);
   };
 
   if (split) {
