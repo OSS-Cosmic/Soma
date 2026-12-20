@@ -4,7 +4,7 @@
 import Utils.Color.ColorHelpers;   // sRGBToLinear / linearToSRGB
 import PerFrame.resource;
 import SceneTypes;
-import Fog;
+import Volumetric.VolumetricFog; // froxel fog, falls back to Fog.slang
 import Standard.StandardEnvironmentBindings;
 
 [vk::binding(0,2)] Texture2D<float4> sceneColorInput;
@@ -64,7 +64,7 @@ float environmentBackgroundAlpha(float clearAlpha, float skyAlpha,
                     float2(pixel), gPerFrame.viewTexel, gPerFrame.projMat,
                     gPerFrame.invProjMat, gPerFrame.invViewMat, gPerFrame.posW,
                     gPerFrame.orthographicCamera).origin;
-            color = applyFog(color, position.xyz, cameraOrigin);
+            color = applyStandardFog(color, position.xyz, cameraOrigin);
         }
     } else {
         // The negative viewport used by this pass makes fragment coordinates
@@ -94,9 +94,10 @@ float environmentBackgroundAlpha(float clearAlpha, float skyAlpha,
         // so the sky box overwrites fogged background and is never fogged.
         // Without a sky box the cleared background keeps its fog, evaluated
         // at the finite far plane.
-        if (gPerFrame.skyBoxEnabled == 0u &&
+        // Volumetric fog is a physical medium: the sky is seen through it too.
+        if ((gPerFrame.skyBoxEnabled == 0u || gPerFrame.volumetricFog != 0u) &&
             (gPerFrame.fogEnabled != 0u || gPerFrame.fogAreaCount != 0u))
-            color = applyFog(color, reconstructed.farPoint, cameraOrigin);
+            color = applyStandardFog(color, reconstructed.farPoint, cameraOrigin);
         O o; o.color = float4(color, alpha); return o;
     }
     O o; o.color = float4(color, source.a); return o;

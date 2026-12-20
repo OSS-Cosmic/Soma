@@ -4,7 +4,7 @@ import PerFrame.resource;
 import SceneTypes;
 import MaterialRaster;
 import bindless;
-import Fog;
+import Volumetric.VolumetricFog; // froxel fog, falls back to Fog.slang
 import Translucent.WaterCommon;
 import Utils.Color.ColorHelpers;
 
@@ -56,7 +56,7 @@ public float3 waterCompose(float3 sampledScene, float3 surface, float3 reflected
                            float fresnel, float visibility, float3 fogColor)
 {
     // SOMA water_surface_frag: (refraction * surface + reflection * fresnel),
-    // then fog, all in linear HDR scene units (computeFog's colour premultiplied).
+    // then fog, all in linear HDR scene units (computeStandardFog colour premultiplied).
     return waterSurfaceColor(sampledScene,surface,reflected,fresnel)*saturate(visibility)
          + max(fogColor,0.0f)/kSceneRadianceUnit;
 }
@@ -128,6 +128,6 @@ float4 psMain(V v):SV_TARGET0
             reflected=max(waterReflectionInput.SampleLevel(waterSampler,distorted,0).rgb,0.0f);
         reflected*=transparency;
     }
-    FogResult fog=computeFog(v.p,gPerFrame.posW);
+    FogResult fog=computeStandardFog(v.p,gPerFrame.posW);
     return float4(waterCompose(scene,surface * fog.absorption,reflected * fog.absorption,fresnel,fog.visibility,fog.color),1.0f);
 }

@@ -214,6 +214,11 @@ SLANG_PUBLIC struct FogAreaParams {
     SLANG_PUBLIC float    end;             //  4
     SLANG_PUBLIC float    falloffExp;      //  4
     SLANG_PUBLIC uint     flags;           //  4
+    // Volumetric medium of the box (VolumetricMedium.h); Standard froxel fog.
+    SLANG_PUBLIC float3   sigmaS;          // scattering (rgb, per world unit)
+    SLANG_PUBLIC float    sigmaT;          // scalar extinction
+    SLANG_PUBLIC float3   sigmaA;          // extra (water) absorption (rgb)
+    SLANG_PUBLIC float    phaseG;          // Henyey-Greenstein anisotropy
 };
 
 // Per-2D-array-slot animation record (gAnimTex, kBindingAnimTex). Written once by
@@ -599,6 +604,20 @@ SLANG_PUBLIC struct SceneConstants {
     SLANG_PUBLIC uint ptLightEstimator;
     SLANG_PUBLIC uint _padLightModel0;
     SLANG_PUBLIC uint _padLightModel1;
+    // Physically based world medium for the Standard renderer's volumetric
+    // fog (VolumetricMedium.h, soma/slang/Volumetric). Extinction per world
+    // unit is fogSigmaT + fogSigmaA (rgb). Only read when volumetricFog != 0,
+    // which the Standard renderer sets when the froxel volumes are bound.
+    SLANG_PUBLIC float3 fogSigmaS;                    // scattering (rgb)
+    SLANG_PUBLIC float fogPhaseG;                     // Henyey-Greenstein anisotropy
+    SLANG_PUBLIC float3 fogSigmaA;                    // extra (water) absorption (rgb)
+    SLANG_PUBLIC float fogSigmaT;                     // scalar extinction
+    SLANG_PUBLIC float3 fogAmbient;                   // far-field radiance override, scene units (0: fog colour)
+    SLANG_PUBLIC uint volumetricFog;                  // 1: froxel volumes bound and valid
+    SLANG_PUBLIC uint volumetricGridX;                // froxel grid size
+    SLANG_PUBLIC uint volumetricGridY;
+    SLANG_PUBLIC uint volumetricGridZ;
+    SLANG_PUBLIC float volumetricFar;                 // view depth of the last slice
 };
 
 // =============================================================================
