@@ -18,6 +18,7 @@
  */
 
 #include <hpl.h>
+#include "system/Trace.h"
 
 #include "graphics/DebugDraw.h"
 
@@ -331,11 +332,11 @@ public:
 		gpParticleSystem->SetPosition(cVector3f(0,3,0));
 		
 
-		Log("--------- PARTICLE SYSTEM INFO --------\n");
+		HPL_Info("Editor", "--------- PARTICLE SYSTEM INFO --------");
 
 		
 
-		Log("---------------------------------------\n");
+		HPL_Info("Editor", "---------------------------------------");
 
 	}
 	
@@ -705,7 +706,7 @@ int hplMain(const tString &asCommandline)
 
 	if(asCommandline != "")
 	{
-		Log("Command line: %s\n", asCommandline.c_str());
+		HPL_Info("Editor", "Command line: %s", asCommandline.c_str());
 		gsParticleFile = asCommandline;
 		gsParticleFile = cString::ReplaceCharTo(gsParticleFile,"\"","");
 

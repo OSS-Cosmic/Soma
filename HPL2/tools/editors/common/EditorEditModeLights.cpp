@@ -28,6 +28,7 @@
 #include "EntityWrapperLightArea.h"
 #include "EntityWrapperLightCylinder.h"
 #include "EntityWrapperLightBoxEmitter.h"
+#include "EntityWrapperLightBaked.h"
 #include "EntityWrapperLightDirectional.h"
 #include "EntityWrapperLightBox.h"
 
@@ -182,6 +183,9 @@ void cEditorEditModeLights::CreateTypes()
 	mvShapeCreators.push_back(NULL);
 
 	mvTypes.push_back(hplNew(cEntityWrapperTypeLightBoxEmitter,()));
+	mvShapeCreators.push_back(NULL);
+
+	mvTypes.push_back(hplNew(cEntityWrapperTypeLightBaked,()));
 	mvShapeCreators.push_back(NULL);
 }
 

@@ -114,7 +114,7 @@ namespace hpl {
 		
 		iAIState *pState = GetState(alId);
 		if(pState==NULL){
-			Warning("State %d does not exist!\n",alId); return;
+			HPL_Warning("AI", false, "State %d does not exist!",alId); return;
 		}
 
 		if(mpCurrentState) mpCurrentState->OnLeaveState(pState->GetId());

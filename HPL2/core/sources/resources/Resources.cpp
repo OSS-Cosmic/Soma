@@ -84,8 +84,8 @@ namespace hpl {
 
 	cResources::~cResources()
 	{
-		Log("Exiting Resources Module\n");
-		Log("--------------------------------------------------------\n");
+		HPL_Info("Resources", "Exiting Resources Module");
+		HPL_Info("Resources", "--------------------------------------------------------");
 
 		STLMapDeleteAll(m_mEntityLoaders);
 		STLMapDeleteAll(m_mAreaLoaders);
@@ -105,7 +105,7 @@ namespace hpl {
 		hplDelete(mpAnimationManager);
 		hplDelete(mpEntFileManager);
 		
-		Log(" All resources deleted\n");
+		HPL_Info("Resources", " All resources deleted");
 
 		hplDelete(mpFileSearcher);
 		
@@ -116,7 +116,7 @@ namespace hpl {
 		if(mpLanguageFile) hplDelete(mpLanguageFile);
 		
 		mlstManagers.clear();
-		Log("--------------------------------------------------------\n\n");
+		HPL_Info("Resources", "--------------------------------------------------------\n\n");
 	}
 
 	//-----------------------------------------------------------------------
@@ -263,18 +263,18 @@ namespace hpl {
 	void cResources::Init(	cGraphics* apGraphics,cSystem *apSystem, cSound* apSound, cScene *apScene,
 							cGui *apGui, cPhysics *apPhysics)
 	{
-		Log("Initializing Resources Module\n");
-		Log("--------------------------------------------------------\n");
+		HPL_Info("Resources", "Initializing Resources Module");
+		HPL_Info("Resources", "--------------------------------------------------------");
 
 		mpLowLevelSystem = apSystem->GetLowLevel();
 
-		Log(" Creating loader handlers \n");
+		HPL_Info("Resources", " Creating loader handlers ");
 
 		mpMeshLoaderHandler = hplNew( cMeshLoaderHandler,(this, apScene) );
 		mpBitmapLoaderHandler = hplNew( cBitmapLoaderHandler,(this, apGraphics) );
 		mpWorldLoaderHandler = hplNew( cWorldLoaderHandler,(this, apGraphics,apScene,apPhysics) );
 
-		Log(" Creating resource managers\n");
+		HPL_Info("Resources", " Creating resource managers");
 
 		mpImageManager = hplNew( cImageManager,(this,mpLowLevelSystem) );
 		mlstManagers.push_back(mpImageManager);
@@ -299,7 +299,7 @@ namespace hpl {
 		mpEntFileManager = hplNew( cEntFileManager,(this) );
 		mlstManagers.push_back(mpEntFileManager);
 
-		Log(" Adding loaders to handlers \n");
+		HPL_Info("Resources", " Adding loaders to handlers ");
 
 		//Low level resources will load non-propitary formats.
 		mpLowLevelResources->AddBitmapLoaders(mpBitmapLoaderHandler);
@@ -308,7 +308,7 @@ namespace hpl {
 		//Add properitary formats directly
         mpWorldLoaderHandler->AddLoader(hplNew(cWorldLoaderHplMap, () ));		
 		
-		Log("--------------------------------------------------------\n\n");
+		HPL_Info("Resources", "--------------------------------------------------------\n\n");
 	}
 	
 	//-----------------------------------------------------------------------
@@ -346,7 +346,7 @@ namespace hpl {
 	{
 		mpFileSearcher->AddDirectory(asDir, asMask, abAddSubDirectories, alPriority, asScope);
 		if(iResourceBase::GetLogCreateAndDelete())
-			Log(" Added resource directory '%s'\n",cString::To8Char(asDir).c_str());
+			HPL_Info("Resources", " Added resource directory '%s'",cString::To8Char(asDir).c_str());
 		return true;
 	}
 
@@ -427,10 +427,10 @@ namespace hpl {
 	{
 		tEntityLoaderMapIt it = m_mEntityLoaders.find(asName);
 		if(it == m_mEntityLoaders.end()){
-			Warning("No loader for type '%s' found!\n",asName.c_str());
+			HPL_Warning("Resources", false, "No loader for type '%s' found!",asName.c_str());
 			
 			if(mpDefaultEntityLoader){
-				Log("Using default loader!\n");
+				HPL_Info("Resources", "Using default loader!");
 				return mpDefaultEntityLoader;
 			}
 			else {
@@ -469,10 +469,10 @@ namespace hpl {
 	{
 		tAreaLoaderMapIt it = m_mAreaLoaders.find(asName);
 		if(it == m_mAreaLoaders.end()){
-			Warning("No loader for area type '%s' found!\n",asName.c_str());
+			HPL_Warning("Resources", false, "No loader for area type '%s' found!",asName.c_str());
 
 			if(mpDefaultAreaLoader){
-				Log("Using default loader!\n");
+				HPL_Info("Resources", "Using default loader!");
 				return mpDefaultAreaLoader;
 			}
 			else {
@@ -490,7 +490,7 @@ namespace hpl {
 		tinyxml2::XMLDocument xmlDoc;
 		if(LoadXmlFile(xmlDoc, cString::To16Char(asFile))==false)
 		{
-			Error("Couldn't load XML file '%s'!\n",asFile.c_str());
+			HPL_Error("Resources", false, "Couldn't load XML file '%s'!",asFile.c_str());
 			return false;
 		}
 
@@ -559,7 +559,7 @@ namespace hpl {
 			tinyxml2::XMLDocument xmlDoc;
 			if(LoadXmlFile(xmlDoc, vCandidatePaths[i])==false)
 			{
-				Error("Could not parse delta file '%s'!\n", cString::To8Char(vCandidatePaths[i]).c_str());
+				HPL_Error("Resources", false, "Could not parse delta file '%s'!", cString::To8Char(vCandidatePaths[i]).c_str());
 				continue;
 			}
 
@@ -583,14 +583,14 @@ namespace hpl {
 	{
 		tWString sPath = mpFileSearcher->GetFilePath(asFile);
 		if(sPath == _W("")){
-			Error("Could not load XML document '%s'\n",asFile.c_str());
+			HPL_Error("Resources", false, "Could not load XML document '%s'",asFile.c_str());
 			return NULL;
 		}
 
 		tinyxml2::XMLDocument *pDoc = hplNew( tinyxml2::XMLDocument, () );
 		if(LoadXmlFile(*pDoc, sPath)==false || pDoc->RootElement()==NULL)
 		{
-			Error("Could not parse/load XML from %s\n",cString::To8Char(sPath).c_str());
+			HPL_Error("Resources", false, "Could not parse/load XML from %s",cString::To8Char(sPath).c_str());
 			hplDelete( pDoc );
 			return NULL;
 		}
@@ -612,14 +612,14 @@ namespace hpl {
 	{
 		tWString sPath = mpFileSearcher->GetFilePath(asFile);
 		if(sPath == _W("")){
-			Error("Could not find filepath for binary buffer '%s'\n",asFile.c_str());
+			HPL_Error("Resources", false, "Could not find filepath for binary buffer '%s'",asFile.c_str());
 			return NULL;
 		}
 
 		cBinaryBuffer *pFile = hplNew(cBinaryBuffer, (sPath) );
 		if(pFile->Load()==false)
 		{
-			Error("Could not load binary file from %s\n",cString::To8Char(sPath).c_str());
+			HPL_Error("Resources", false, "Could not load binary file from %s",cString::To8Char(sPath).c_str());
 			hplDelete( pFile );
 			return NULL;
 		}

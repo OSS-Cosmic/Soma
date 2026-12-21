@@ -14,6 +14,7 @@
 //       if (light.sample(worldPos, surfaceFootprintW, ls)) { ... }
 //   }
 
+#include "BindlessAccess.h"
 #include "HostDefinitions.h"
 import SceneTypes;
 import Underwater;            // light struct fields + kInvalidTextureIndex sentinel
@@ -313,6 +314,33 @@ public float tubeCapFactor(float3 L, float3 axis, float tubeLength, uint capEnds
 
 static const float kBrdfPiL = 3.14159265f;
 
+// Cylinder light emission profile coordinates: a 2D capsule map indexed by the
+// closest point on the tube and the azimuth around it. `axial` is the
+// receiver's offset along the tube from its centre, `yz` its offset along the
+// light's local Y and Z, `tubeLength` the segment length.
+//   v = atan2(z, y) / 2pi + 0.5 (wraps)
+//   u = [0, 1/8] past the -X end (0 on the axis), [1/8, 7/8] along the body,
+//       [7/8, 1] past the +X end.
+// Mirrors TubeProfileUV (LightParameters.h) and tube_profile_uv
+// (scripts/bake_fixture_profile.py).
+public float2 tubeProfileUV(float axial, float2 yz, float tubeLength)
+{
+    float rho  = length(yz);
+    float over = abs(axial) - 0.5 * tubeLength;
+    float u;
+    if (over > 0.0)
+    {
+        float end = 0.125 * (1.0 - atan2(over, rho) / (0.5 * kBrdfPiL));
+        u = axial < 0.0 ? end : 1.0 - end;
+    }
+    else
+    {
+        u = 0.125 + 0.75 * (tubeLength > 0.0 ? axial / tubeLength + 0.5 : 0.5);
+    }
+    float v = rho > 0.0 ? atan2(yz.y, yz.x) / (2.0 * kBrdfPiL) + 0.5 : 0.5;
+    return float2(u, v);
+}
+
 // -----------------------------------------------------------------------------
 // Box emitter (oriented box, every face shining). Axes X (PointLight.shapeAxisX), Y
 // (shapeAxisY), Z = cross(X, Y); h = half extents along them.
@@ -369,7 +397,7 @@ float obbVisibleArea(float3 c, float3 X, float3 Y, float3 h, float3 x, out float
 // Uniform point over the faces visible from x (area-weighted face choice by
 // u.z, uniform on the face by u.xy). Out: point y, outward normal n, the
 // visible area aVis (pdfA = 1 / aVis).
-bool obbSampleVisibleFace(float3 c, float3 X, float3 Y, float3 h, float3 x, float3 u,
+public bool obbSampleVisibleFace(float3 c, float3 X, float3 Y, float3 h, float3 x, float3 u,
                           out float3 y, out float3 n, out float aVis)
 {
     y = c; n = X;
@@ -402,7 +430,7 @@ bool obbSampleVisibleFace(float3 c, float3 X, float3 Y, float3 h, float3 x, floa
 
 // Ray (from outside) against the box: entry distance t and the entry face's
 // outward normal n.
-bool rayObb(float3 ro, float3 rd, float3 c, float3 X, float3 Y, float3 h, out float t, out float3 n)
+public bool rayObb(float3 ro, float3 rd, float3 c, float3 X, float3 Y, float3 h, out float t, out float3 n)
 {
     t = 0.0; n = X;
     float3 Z  = cross(X, Y);
@@ -423,6 +451,20 @@ bool rayObb(float3 ro, float3 rd, float3 c, float3 X, float3 Y, float3 h, out fl
     else if (tNear == tn.y) n = Y * (d.y > 0.0 ? -1.0 : 1.0);
     else                    n = Z * (d.z > 0.0 ? -1.0 : 1.0);
     return true;
+}
+
+// Solid-angle density at x of the direction dir under obbSampleVisibleFace:
+// 0 when dir misses the box or x is inside it.
+public float obbFacePdf(float3 c, float3 X, float3 Y, float3 h, float3 x, float3 dir)
+{
+    float t;
+    float3 n;
+    if (!rayObb(x, dir, c, X, Y, h, t, n)) return 0.0;
+    float3 q, w;
+    float aVis = obbVisibleArea(c, X, Y, h, x, q, w);
+    float cosY = dot(n, -dir);
+    if (aVis <= 0.0 || cosY <= 1.0e-6) return 0.0;
+    return t * t / (aVis * cosY);
 }
 
 // Emitter area of a sphere / capsule seen from direction L (unit, receiver ->
@@ -470,6 +512,32 @@ public extension PointLight : ILight
     public float tubeLength() { return isCapsule() ? 2.0 * shapeExtent.x : 0.0; }
     // Capsule only: 1 ⇒ unlit beyond the planes through its ends.
     public uint capEndsFlag() { return (isCapsule() && (shape & kPointShapeCapEnds) != 0u) ? 1u : 0u; }
+    // Capsule only: the emission profile is a 2D capsule map, not a cube.
+    public bool hasTubeProfile() { return isCapsule() && (shape & kPointShapeProfile2D) != 0u; }
+    // Fixture transmission toward `shadingPosW` from the capsule map. `dist` is
+    // the distance to the closest point on the tube.
+    public float3 tubeProfileAt(float3 shadingPosW, float dist, float surfaceFootprintW)
+    {
+        float3 d      = shadingPosW - position;
+        float  len    = tubeLength();
+        float  axial  = dot(d, shapeAxisX);
+        // Azimuth in the housing's frame: the light's local Y and Z axes are
+        // the second and third columns of the world rotation.
+        float2 yz     = mul(d, float3x3(worldToLightX, worldToLightY, worldToLightZ)).yz;
+        float  rho    = length(d - shapeAxisX * axial);
+        float2 uv     = tubeProfileUV(axial, yz, len);
+        // Surface footprint in map space: along the body the map spans the
+        // tube's length over 3/4 of u; past an end, a quarter turn over 1/8.
+        // Azimuth spans a full turn at radius rho.
+        float  f      = (surfaceFootprintW > 0.0 && isfinite(surfaceFootprintW)) ? surfaceFootprintW : 0.0;
+        bool   onBody = abs(axial) <= 0.5 * len;
+        float  du     = onBody ? 0.75 * f / max(len, 1.0e-6)
+                               : 0.125 * f / (max(dist, 1.0e-6) * 0.5 * kBrdfPiL);
+        float  dv     = f / (2.0 * kBrdfPiL * max(rho, 1.0e-6));
+        // Far field: the receiver sees a longer stretch of the tube.
+        float  duFar  = 0.75 * kTubeProfileFarBlur * dist / max(len, 1.0e-6);
+        return sampleBindlessTubeProfile(emissionProfileIndex, uv, float2(du, dv), duFar).rgb;
+    }
     // How far the shape reaches from `position`, sourceRadius aside: box half
     // diagonal, capsule half length, 0 for a sphere.
     public float shapeHalfSpan()
@@ -532,6 +600,21 @@ public extension PointLight : ILight
         float  dist    = length(toLight);
         if (dist <= 0.0) return false;
         float3 L      = toLight / dist;
+        if ((shape & kPointShapeEmissivePatch) != 0u)
+        {
+            // Each patch is oriented with its emitting side along local +Z.
+            float facing = dot(cross(shapeAxisX, shapeAxisY), -L);
+            if (facing <= 0.0f || dist >= radius || emissionProfileIndex == kInvalidTextureIndex) return false;
+            float rootArea = BINDLESS_TEX2D(NonUniformResourceIndex(emissionProfileIndex)).Load(int3(0,0,0)).g;
+            float areaOverPi = rootArea * rootArea / 3.14159265f;
+            // Cap the solid angle using geometry only. Changing strength
+            // must remain linear even right beside the emitter.
+            float d2 = dist * dist + 4.0f * shapeExtent.x * shapeExtent.y / 3.14159265f;
+            ls.Li = fixtureScale(shadingPosW) * (areaOverPi * facing / max(d2, 1e-8f));
+            ls.dir = L;
+            ls.distance = dist;
+            return true;
+        }
         float  radial = isBox()
                       ? boxLightRadial(dist, L, radius, falloff, shapeAxisX, shapeAxisY, shapeExtent)
                       : pointLightRadial(dist, L, radius, falloff,         // zero at the reach radius
@@ -559,6 +642,21 @@ public extension PointLight : ILight
             gobo = sampleBindlessCubeCone(goboTextureIndex, lightLocalDir, lodBase).rgb;
         }
 
+        // A fixture rotates with its housing. Unlike legacy point gobos,
+        // profile directions always use the inverse rotation.
+        if (emissionProfileIndex != kInvalidTextureIndex && hasTubeProfile())
+        {
+            gobo *= tubeProfileAt(shadingPosW, dist, surfaceFootprintW);
+        }
+        else if (emissionProfileIndex != kInvalidTextureIndex)
+        {
+            float3 d = shadingPosW - position;
+            float3 localDir = mul(d, float3x3(worldToLightX, worldToLightY, worldToLightZ));
+            if (dot(localDir, localDir) <= 1.0e-12f) return false;
+            localDir = normalize(localDir);
+            float lod = cubeGoboTexLodBase(surfaceFootprintW, length(d), localDir);
+            gobo *= sampleBindlessCubeCone(emissionProfileIndex, localDir, lod).rgb;
+        }
         ls.Li       = color * intensity * gobo * atten * underwaterLightTransmission(dist);
         ls.dir      = L;
         ls.distance = dist;
@@ -566,6 +664,20 @@ public extension PointLight : ILight
     }
 
     public uint getOwnerId() { return ownerId; }
+
+    // The box emitter's centre and half size (isBox()).
+    public float3 boxCenter() { return position; }
+    public float3 boxHalfSize() { return shapeExtent; }
+
+    // What the glass emission maps of this light's fixture are scaled by at x
+    // (RcShadowCommon.h rcFixtureLight): the physical intensity, windowed to
+    // the reach and masked as sample() is. The maps carry the falloff.
+    public float3 fixtureScale(float3 x)
+    {
+        float dist = length(emitterPoint(x) - x);
+        return color * (intensity * physicalIntensityScale(radius, falloff) * lightReachWindow(dist, radius)
+                        * lightMaskFactor(x, maskCenter, maskHalfExtent)) * underwaterLightTransmission(dist);
+    }
 
     // Uniform radiance of the sphere/capsule toward x: what sample() shades,
     // divided by the emitter's projected solid angle (projected area / dist^2,
@@ -783,6 +895,13 @@ public extension SpotLight : ILight
             cone = smoothstep(cosOuterAngle, 1.0, cosTheta);
         }
 
+        if (emissionProfileIndex != kInvalidTextureIndex)
+        {
+            float2 uv = lc.xy / lc.w;
+            if (any(uv < float2(0)) || any(uv > float2(1))) return false;
+            float lod = projectedTexLodBase(viewProjection, lc, surfaceFootprintW);
+            gobo *= sampleBindless2DCone(emissionProfileIndex, uv, lod).rgb;
+        }
         ls.Li       = color * intensity * gobo * cone * atten * underwaterLightTransmission(dist);
         ls.dir      = L;
         // Shadow segment: receiver to the near plane along L (depth > nearClip
@@ -858,6 +977,24 @@ public extension RectLight : ILight
         return float3(dot(d, right), dot(d, up), dot(d, normal));
     }
 
+    // Angular transmission is independent of the source's spatial texture
+    // and shadow visibility. The bake uses +X forward, +Y right, +Z up.
+    float3 profileAt(float3 local, float surfaceFootprintForProfile)
+    {
+        if (emissionProfileIndex == kInvalidTextureIndex) return float3(1);
+        float3 dir = normalize(local.zxy);
+        return sampleBindlessCubeCone(emissionProfileIndex, dir,
+            cubeGoboTexLodBase(surfaceFootprintForProfile, length(local), dir)).rgb;
+    }
+
+    float areaScale() { return disk != 0u ? kBrdfPiL * 0.25f : 1.0f; }
+
+    float2 samplePlane(BarnRect br, float2 u)
+    {
+        if (disk != 0u) return concentricDiskSample(u) * float2(width, height) * 0.5f;
+        return lerp(br.lo, br.hi, u);
+    }
+
     // Soft shadows sample the actual rectangle: a uniform point across the visible
     // (barn-door clipped) part of the width×height plane. The area itself IS the
     // source, so there is no disk radius — a larger source rectangle casts a softer
@@ -868,7 +1005,7 @@ public extension RectLight : ILight
         if (l.z <= 0.0) return position;
         BarnRect br = barnClipRect(l, width * 0.5, height * 0.5, barnDoorAngle, barnDoorLength);
         if (!br.valid) return position;                    // fully occluded: aim at the centre
-        float2 p = lerp(br.lo, br.hi, u);
+        float2 p = samplePlane(br, u);
         return position + p.x * right + p.y * up;
     }
 
@@ -907,6 +1044,12 @@ public extension RectLight : ILight
         // Closest point on the VISIBLE rect: clamp to the clipped span.
         float  cx = clamp(lx, br.lo.x, br.hi.x);
         float  cy = clamp(ly, br.lo.y, br.hi.y);
+        if (disk != 0u)
+        {
+            float scale = max(1.0f, length(l.xy / max(float2(hw, hh), float2(1.0e-6f))));
+            cx = lx / scale;
+            cy = ly / scale;
+        }
         float3 Q  = position + right * cx + up * cy;
 
         float3 toLight = Q - shadingPosW;
@@ -924,7 +1067,7 @@ public extension RectLight : ILight
         float atten = window / (d2 + kPointLightSourceRadiusSq);
 
         // Intensity is averaged over the emitter surface (UE semantics).
-        float area = max(width * height, 1.0e-4);
+        float area = max(width * height * areaScale(), 1.0e-4);
 
         float3 srcTex = float3(1.0);
         if (sourceTextureIndex != kInvalidTextureIndex)
@@ -941,9 +1084,9 @@ public extension RectLight : ILight
         // Visible fraction of the emitter after clipping. The closest-point model has
         // no notion of a partly hidden source, so scale the contribution by the area
         // that survives the flaps — this is what dims the beam edge.
-        float coverage = saturate(((br.hi.x - br.lo.x) * (br.hi.y - br.lo.y)) / area);
+        float coverage = disk != 0u ? 1.0f : saturate(((br.hi.x - br.lo.x) * (br.hi.y - br.lo.y)) / area);
 
-        ls.Li       = color * (intensity / area) * srcTex * atten * coverage;
+        ls.Li       = color * (intensity / area) * srcTex * profileAt(l, surfaceFootprintW) * atten * coverage;
         ls.dir      = L;
         ls.distance = dist;
         return true;
@@ -959,7 +1102,7 @@ public extension RectLight : ILight
         Le = float3(0.0);
         float window = lightReachWindow(d, radius) * lightMaskFactor(x, maskCenter, maskHalfExtent);
         if (window <= 0.0) return false;
-        float area = max(width * height, 1.0e-4);
+        float area = max(width * height * areaScale(), 1.0e-4);
         float3 srcTex = float3(1.0);
         if (sourceTextureIndex != kInvalidTextureIndex)
         {
@@ -967,7 +1110,7 @@ public extension RectLight : ILight
             float lodBase = areaLightSourceTexLodBase(surfaceFootprintW, d, width, height);
             srcTex = sampleBindless2DCone(sourceTextureIndex, uv, lodBase).rgb;
         }
-        Le = color * (intensity / area) * srcTex * window;
+        Le = color * (intensity / area) * srcTex * profileAt(toLightLocal(x), surfaceFootprintW) * window;
         return any(Le > 0.0);
     }
 
@@ -980,9 +1123,9 @@ public extension RectLight : ILight
         BarnRect br = barnClipRect(l, width * 0.5, height * 0.5, barnDoorAngle, barnDoorLength);
         if (!br.valid) return false;
         float2 ext = br.hi - br.lo;
-        float  aClip = ext.x * ext.y;
+        float  aClip = ext.x * ext.y * areaScale();
         if (aClip <= 1.0e-8) return false;
-        float2 p   = lerp(br.lo, br.hi, u.xy);
+        float2 p   = samplePlane(br, u.xy);
         float3 y   = position + p.x * right + p.y * up;
         float3 toY = y - x;
         float  d   = length(toY);
@@ -1011,9 +1154,10 @@ public extension RectLight : ILight
         if (!br.valid) return false;
         float3 y = o + dir * t;
         float2 p = float2(dot(y - position, right), dot(y - position, up));
+        if (disk != 0u && length(p * 2.0f / max(float2(width,height), float2(1.0e-6f))) > 1.0f) return false;
         if (any(p < br.lo) || any(p > br.hi)) return false;           // outside the visible part
         float2 ext = br.hi - br.lo;
-        float  aClip = ext.x * ext.y;
+        float  aClip = ext.x * ext.y * areaScale();
         if (aClip <= 1.0e-8) return false;
         pdfW = t * t / (aClip * -denom);
         return rectRadiance(o, p, t, 0.0, Le);

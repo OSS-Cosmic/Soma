@@ -181,7 +181,7 @@ namespace hpl {
 		mSymbolIt = mlstSymbols.begin();
 		if(mSymbolIt == mlstSymbols.end())
 		{
-			Error("Parser failed: No symbols to parse!\n");
+			HPL_Error("System", false, "Parser failed: No symbols to parse!");
 		}
 		mpCurrentSymbol = *mSymbolIt;
 
@@ -484,7 +484,7 @@ namespace hpl {
 
 		if(apSymbol==NULL)
 		{
-			Error("Parser failed: Symbol passed as nullpointer!\n");
+			HPL_Error("System", false, "Parser failed: Symbol passed as nullpointer!");
 			return false;
 		}
 
@@ -496,7 +496,7 @@ namespace hpl {
 		case eParserSymbol_Keyword:		return ParseKeyword(apSymbol->ToKeyword());
 		}
 		
-		Error("Parser failed: Invalid symbol type %d on row %d!\n",apSymbol->GetType() ,apSymbol->mlRow);
+		HPL_Error("System", false, "Parser failed: Invalid symbol type %d on row %d!",apSymbol->GetType() ,apSymbol->mlRow);
 
 		return false;
 	}
@@ -523,7 +523,7 @@ namespace hpl {
 		}
 		else
 		{
-			Warning("Parser warning: Variable '%s' on row %d was not found!\n", apVar->msName.c_str(), apVar->mlRow);
+			HPL_Warning("System", false, "Parser warning: Variable '%s' on row %d was not found!", apVar->msName.c_str(), apVar->mlRow);
 		}
 
 		GetNextSymbol();
@@ -535,7 +535,7 @@ namespace hpl {
 	
 	bool cPreprocessParser::ParseOperator(cParserSymbolOperator *apOp)
 	{
-		Error("Parser failed: Unexpected operator on row %d!\n", apOp->mlRow);
+		HPL_Error("System", false, "Parser failed: Unexpected operator on row %d!", apOp->mlRow);
 		GetNextSymbol();
 
 		return true;
@@ -560,7 +560,7 @@ namespace hpl {
 			//This value must be a variable
 			if(EndOfSymbols() || mpCurrentSymbol->GetType() != eParserSymbol_Variable)
 			{
-				Error("Parser failed: Invalid symbol type %d at row %d!\n", mpCurrentSymbol->GetType(), mpCurrentSymbol->mlRow);
+				HPL_Error("System", false, "Parser failed: Invalid symbol type %d at row %d!", mpCurrentSymbol->GetType(), mpCurrentSymbol->mlRow);
 				return false;
 			}
 
@@ -704,7 +704,7 @@ namespace hpl {
 				GetNextSymbol();
 				if(mpCurrentSymbol->GetType() != eParserSymbol_Variable)
 				{
-					Error("Parser failed: Keyword define at row %d does not meet syntax: '@define var value'!\n", apKeyword->mlRow);
+					HPL_Error("System", false, "Parser failed: Keyword define at row %d does not meet syntax: '@define var value'!", apKeyword->mlRow);
 					return false;
 				}
 				if(i==0)				
@@ -723,7 +723,7 @@ namespace hpl {
 			GetNextSymbol();
 			if(mpCurrentSymbol->GetType() != eParserSymbol_Variable)
 			{
-				Error("Parser failed: Keyword include at row %d does not meet syntax: '@include file.ext'!\n", apKeyword->mlRow);
+				HPL_Error("System", false, "Parser failed: Keyword include at row %d does not meet syntax: '@include file.ext'!", apKeyword->mlRow);
 				return false;
 			}
 			tString sFile = mpCurrentSymbol->ToVariable()->msName;
@@ -744,7 +744,7 @@ namespace hpl {
 			}
 			else
 			{
-				Error("Parser failed: Could not find include file '%s' in path: '%s' at line %d!\n",sFile.c_str(),cString::To8Char(sPath).c_str(),
+				HPL_Error("System", false, "Parser failed: Could not find include file '%s' in path: '%s' at line %d!",sFile.c_str(),cString::To8Char(sPath).c_str(),
 																									apKeyword->mlRow);
 				return false;
 			}
@@ -755,7 +755,7 @@ namespace hpl {
 		//Anything else
 		else
 		{
-			Error("Parser failed: Keyword %d at row %d is not valid!\n", lKeyword, apKeyword->mlRow);
+			HPL_Error("System", false, "Parser failed: Keyword %d at row %d is not valid!", lKeyword, apKeyword->mlRow);
 			return false;
 		}
 		

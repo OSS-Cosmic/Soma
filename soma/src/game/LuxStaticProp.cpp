@@ -18,6 +18,7 @@
  */
 
 #include "LuxStaticProp.h"
+#include "system/Trace.h"
 
 #include "LuxMap.h"
 #include "LuxPlayer.h"
@@ -216,7 +217,7 @@ void cLuxStaticColliderLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const
 	if(sMaterial != "" && apWorld)
 	{
 		pMaterial = apWorld->GetPhysicsWorld()->GetMaterialFromName(sMaterial);
-		if(pMaterial == NULL) Error("StaticCollider '%s': physics material '%s' does not exist!\n", msName.c_str(), sMaterial.c_str());
+		if(pMaterial == NULL) HPL_Error("Game", false, "StaticCollider '%s': physics material '%s' does not exist!", msName.c_str(), sMaterial.c_str());
 	}
 
 	for(iPhysicsBody *pBody : mvBodies)

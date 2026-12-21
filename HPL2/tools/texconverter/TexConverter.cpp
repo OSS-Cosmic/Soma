@@ -18,6 +18,7 @@
  */
 
 #include "hpl.h"
+#include "system/Trace.h"
 
 using namespace hpl;
 
@@ -93,7 +94,7 @@ bool ConvertFile(const tWString &asFile)
 	//Check so file exists
 	if(cPlatform::FileExists(asFile)==false)
 	{
-		Error("Could not find file %s\n", cString::To8Char(asFile).c_str());
+		HPL_Error("Editor", false, "Could not find file %s", cString::To8Char(asFile).c_str());
 		return false;
 	}
 

@@ -303,7 +303,7 @@ namespace hpl {
 		if(abLog && iResourceBase::GetLogCreateAndDelete())
 		{
 			unsigned long lTime = cPlatform::GetApplicationTime() - mlTimeStart;
-            Log("%sLoaded resource %s in %d ms\n",GetTabs().c_str(), apResource->GetName().c_str(),lTime);
+            HPL_Info("Resources", "%sLoaded resource %s in %d ms",GetTabs().c_str(), apResource->GetName().c_str(),lTime);
 			apResource->SetLogDestruction(true);
 		}
 		
@@ -316,7 +316,7 @@ namespace hpl {
 	{
 		if(apResource == NULL) return;
 		if(apResource->HasReferences())
-			Warning("Deleting resource '%s' that still has %d reference(s)\n",
+			HPL_Warning("Resources", false, "Deleting resource '%s' that still has %d reference(s)",
 					apResource->GetName().c_str(), apResource->GetReferenceCount());
 		//Log("Removing resource name: '%s' path: '%s' ", apResource->GetName().c_str(), cString::To8Char(apResource->GetFullPath()).c_str());
 

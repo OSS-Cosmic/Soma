@@ -20,6 +20,7 @@
 #ifndef HPLEDITOR_ENTITY_WRAPPER_LIGHT_H
 #define HPLEDITOR_ENTITY_WRAPPER_LIGHT_H
 
+#include "EmissionProfileConfig.h"
 #include "EntityWrapper.h"
 #include "EngineEntity.h"
 #include "scene/LightParameters.h"
@@ -92,6 +93,7 @@ enum eLightBool
 	eLightBool_ShadowsAffectStatic,
 	eLightBool_ShadowsAffectDynamic,
 	eLightBool_RadiusDerived,     // Redux lights: no Radius in the file, reach follows intensity
+	eLightBool_BakeSource,        // replaced by a glass bake: not loaded while the entity has a baked light
 
 	eLightBool_LastEnum,
 };
@@ -138,6 +140,11 @@ enum eLightStr
 	eLightStr_FlickerOffPS,
 	eLightStr_GoboType,            // HPL3 GoboType: Specular lights are skipped by the renderer
 
+	eLightStr_EmissionProfile,
+	// Glass emission bake (scripts/fixture_profiles.md), on the proxy light.
+	eLightStr_GlassEmission,       // glow map
+	eLightStr_GlassLobe,           // lobe map
+	eLightStr_GlassSource,         // name of the bulb the maps were baked from
 	eLightStr_LastEnum,
 };
 
@@ -147,6 +154,10 @@ enum eLightVec3f
 	// connected LightMaskBox on every HPM load, so it is read but never saved.
 	eLightVec3f_MaskCenter = LightPropIdStart,
 	eLightVec3f_MaskSize,
+	eLightVec3f_ShadowExcludeCenter,
+	eLightVec3f_ShadowExcludeSize,
+	eLightVec3f_GlassBulbCenter,
+	eLightVec3f_GlassBulbSize,
 
 	eLightVec3f_LastEnum,
 };
@@ -167,6 +178,10 @@ public:
 	const tIntList& GetConnectedBBIDS();
 protected:
 	tIntList mlstConnectedBBIds;
+
+	// The <EmissionBake> child element, see iEntityWrapperLight::GetEmissionBake.
+	bool mbHasEmissionBake = false;
+	emission::LightConfig mEmissionBake;
 
 };
 
@@ -219,6 +234,12 @@ public:
 
 		AddLightString(eLightStr_FalloffMap, "FalloffMap");
 		AddLightString(eLightStr_Gobo, "Gobo");
+		AddString(eLightStr_EmissionProfile, "EmissionProfile");
+		// Left out of the file while empty, as the fixture box below.
+		AddString(eLightStr_GlassEmission, "GlassEmission");
+		AddString(eLightStr_GlassLobe, "GlassLobe");
+		AddString(eLightStr_GlassSource, "GlassSource");
+		AddBool(eLightBool_BakeSource, "BakeSource", false);
 		AddLightString(eLightStr_GoboAnimMode, "GoboAnimMode", "None");
 		AddLightFloat(eLightFloat_GoboAnimFrameTime, "GoboAnimFrameTime");
 		AddLightColor(eLightCol_Diffuse, "DiffuseColor", cColor(1));
@@ -255,6 +276,12 @@ public:
 		AddString(eLightStr_GoboType, "GoboType", "Diffuse");
 		AddVec3f(eLightVec3f_MaskCenter, "LightMaskCenter", 0, ePropCopyStep_PostEnt, false);
 		AddVec3f(eLightVec3f_MaskSize, "LightMaskSize", 0, ePropCopyStep_PostEnt, false);
+		// The fixture box an emission bake sets; left out of the file while empty.
+		AddVec3f(eLightVec3f_ShadowExcludeCenter, "ShadowExcludeCenter", 0);
+		AddVec3f(eLightVec3f_ShadowExcludeSize, "ShadowExcludeSize", 0);
+		// Where the bulb of a glass emission bake sits, in this light's space.
+		AddVec3f(eLightVec3f_GlassBulbCenter, "GlassBulbCenter", 0);
+		AddVec3f(eLightVec3f_GlassBulbSize, "GlassBulbSize", 0);
 		AddLightFloat(eLightFloat_FlickerOnFadeMinLength, "FlickerOnFadeMinLength");
 		AddLightFloat(eLightFloat_FlickerOnFadeMaxLength, "FlickerOnFadeMaxLength");
 		AddLightFloat(eLightFloat_FlickerOffFadeMinLength, "FlickerOffFadeMinLength");
@@ -268,6 +295,8 @@ public:
 	// No ray-traced class exists, so Re_ values would never be read (box light).
 	bool IsStandardOnly() { return mSchema==eLightSchema_StandardOnly; }
 	bool SupportsReduxOverrides() { return mSchema==eLightSchema_Dual; }
+	// Offered when placing lights: not what the engine never shades, nor what only a bake makes.
+	bool IsCreatable() { return IsStandardOnly()==false && mlSubType!=eEditorEntityLightType_Baked; }
 
 	const tLightReduxLinkVec& GetReduxLinks() { return mvReduxLinks; }
 	const cLightReduxLink* GetReduxLinkByReduxId(eVariableType aType, int alID);
@@ -390,6 +419,20 @@ public:
 	bool GetShadowsAffectDynamic() { return mbShadowsAffectDynamic; }
 	void SetShadowsAffectDynamic(bool abX);
 
+	const tString& GetEmissionProfile() const { return msEmissionProfile; }
+	const tString& GetGlassSource() const { return msGlassSource; }
+	bool IsBakeSource() const { return mbBakeSource; }
+	// A light that stands for this one after a glass bake, or NULL: any baked
+	// light of the entity, or a box emitter proxy older bakes made of this bulb.
+	iEntityWrapperLight* GetGlassProxy();
+	// Lights with BakeSource go dark and come back with the baked lights.
+	void OnAddToWorld();
+	// Settings the emission profile is baked from, saved with the light as an
+	// <EmissionBake> element. NULL when the light has none; pass NULL to drop them.
+	const emission::LightConfig* GetEmissionBake() const { return mbHasEmissionBake ? &mEmissionBake : NULL; }
+	void SetEmissionBake(const emission::LightConfig* apConfig);
+	// The same without counting as an edit, for loading.
+	void LoadEmissionBake(const emission::LightConfig* apConfig);
 	virtual void SetGobo(const tString& asGoboFilename);
 	const tString& GetGoboFilename() { return msGoboFilename; }
 
@@ -526,14 +569,23 @@ protected:
 	std::map<int,cColor> mmapReduxCol;
 
 	bool mbCastShadows;
+	bool mbHasEmissionBake = false;
+	emission::LightConfig mEmissionBake;
 	bool mbShadowsAffectStatic;
 	bool mbShadowsAffectDynamic;
 
 	tString msGoboFilename;
+	tString msEmissionProfile;
+	tString msGlassEmission, msGlassLobe, msGlassSource;
+	bool mbBakeSource = false;
 	tString msGoboAnimMode;
 	tString msGoboType = "Diffuse";
 	cVector3f mvMaskCenter = cVector3f(0);
 	cVector3f mvMaskSize = cVector3f(0);
+	cVector3f mvShadowExcludeCenter = cVector3f(0);
+	cVector3f mvShadowExcludeSize = cVector3f(0);
+	cVector3f mvGlassBulbCenter = cVector3f(0);
+	cVector3f mvGlassBulbSize = cVector3f(0);
 	float mfGoboAnimFrameTime;
 
 	float mfIntensity;

@@ -815,6 +815,50 @@ namespace hpl {
 		return m_falloffMap.Get();
 	}
 
+	void iLight::SetEmissionProfile(const tString &file)
+	{
+		mEmissionProfile = SharedResourceHandle<Image>();
+		if(file.empty()) return;
+		// Spot: 2D. Area: cube. Point: a cube, or a 2D capsule map, which only a
+		// cylinder uses (TubeProfileUV). SourceLength may be set after the
+		// profile, so the file decides here and the upload checks the shape.
+		bool bCube = mLightType != eLightType_Spot;
+		if(mLightType == eLightType_Point) bCube = mpTextureManager->IsCubeMapFile(file);
+		if(mLightType == eLightType_Spot || (mLightType == eLightType_Point && !bCube))
+			mEmissionProfile = mpTextureManager->Create2DImage(file, true);
+		else if(mLightType == eLightType_Point || mLightType == eLightType_Area)
+			mEmissionProfile = mpTextureManager->CreateCubeMapImage(file, true);
+		if(!mEmissionProfile || mEmissionProfile.Get()->IsBindlessCube() != bCube)
+		{
+			HPL_Warning("Scene", false, "Invalid emission profile '%s' on light '%s'", file.c_str(), GetName().c_str());
+			mEmissionProfile = SharedResourceHandle<Image>();
+		}
+	}
+
+	void iLight::SetFaceStrengthMap(const tString &file)
+	{
+		mFaceStrengthMap = SharedResourceHandle<Image>();
+		if(file.empty()) return;
+		mFaceStrengthMap = mpTextureManager->Create2DImage(file, false);
+		if(!mFaceStrengthMap)
+			HPL_Warning("Scene", false, "Missing face strengths '%s' on '%s'", file.c_str(), GetName().c_str());
+	}
+
+	void iLight::SetGlassEmission(const tString &asGlow, const tString &asLobe)
+	{
+		mGlassGlow = SharedResourceHandle<Image>();
+		mGlassLobe = SharedResourceHandle<Image>();
+		if(asGlow.empty() || asLobe.empty()) return;
+		mGlassGlow = mpTextureManager->Create2DImage(asGlow, false);
+		mGlassLobe = mpTextureManager->Create2DImage(asLobe, false);
+		if(!mGlassGlow || !mGlassLobe)
+		{
+			HPL_Warning("Scene", false, "Invalid glass emission maps '%s', '%s' on light '%s'", asGlow.c_str(), asLobe.c_str(), GetName().c_str());
+			mGlassGlow = SharedResourceHandle<Image>();
+			mGlassLobe = SharedResourceHandle<Image>();
+		}
+	}
+
 	void iLight::SetGoboTexture(Image* apImage)
 	{
 		m_goboImage = SharedResourceHandle<Image>(mpTextureManager, apImage); // adopt transferred ref
@@ -851,22 +895,23 @@ namespace hpl {
 					if(pImage) SetFalloffMap(pImage);
 
 
+					SetEmissionProfile(GetAttributeString(pMainElem, "EmissionProfile"));
 					ExtraXMLProperties(pMainElem);
 				}
 				else
 				{
-					Error("Cannot find main element in %s\n",asFile.c_str());
+					HPL_Error("Scene", false, "Cannot find main element in %s",asFile.c_str());
 				}
 			}
 			else
 			{
-				Error("Couldn't load file '%s'\n",asFile.c_str());
+				HPL_Error("Scene", false, "Couldn't load file '%s'",asFile.c_str());
 			}
 			hplDelete(pDoc);
 		}
 		else
 		{
-			Error("Couldn't find file '%s'\n",asFile.c_str());
+			HPL_Error("Scene", false, "Couldn't find file '%s'",asFile.c_str());
 		}
 
 	}

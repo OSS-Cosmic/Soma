@@ -18,6 +18,11 @@
  */
 
 #include "ModelEditor.h"
+#include "EditorEditModeEmission.h"
+#include "EmissionBakeScene.h"
+#include "EntityWrapperLight.h"
+#include <filesystem>
+#include "system/Trace.h"
 
 #include <tinyxml2.h>
 
@@ -305,6 +310,7 @@ void cModelEditor::OnInit()
 	AddEditMode(hplNew(cEditorEditModeSounds,(this, mpEditorWorld)));
 	AddEditMode(hplNew(cEditorEditModeBodies,(this, mpEditorWorld)));
 	AddEditMode(hplNew(cEditorEditModeJoints,(this, mpEditorWorld)));
+	AddEditMode(hplNew(cEditorEditModeEmission,(this, (cModelEditorWorld*)mpEditorWorld)));
 
 	cEditorEditModeSelect* pEditMode = (cEditorEditModeSelect*)GetEditMode("Select");
 	pEditMode->AddEntityFilter(eEditorEntityType_SubMesh);
@@ -555,26 +561,185 @@ void cModelEditor::OpenStartupFile()
 	// path for the loader, falling back to a literal path if it isn't indexed.
 	tWString sFull = GetEngine()->GetResources()->GetFileSearcher()->GetFilePath(msStartupFile);
 	if(sFull.empty())
-		sFull = cString::To16Char(msStartupFile);
+	{
+		// A path typed in a shell is relative to where it was typed; the
+		// process has since moved to the game directory.
+		std::error_code ec;
+		std::filesystem::path path(msStartupFile);
+		const char* pPwd = getenv("PWD");
+		if(path.is_relative() && std::filesystem::exists(path, ec)==false && pPwd &&
+		   std::filesystem::exists(std::filesystem::path(pPwd) / path, ec))
+			path = std::filesystem::path(pPwd) / path;
+		sFull = cString::To16Char(path.generic_string());
+	}
 
-	Log("[ModelEditor] opening startup file '%s'\n", msStartupFile.c_str());
+	HPL_Info("Editor", "[ModelEditor] opening startup file '%s'", msStartupFile.c_str());
 
 	mvLoadFilenames.clear();
+	// A command-line entity can be outside the game's indexed directories.
+	// Index its sibling baked maps before the light wrappers are loaded.
+	if (!sFull.empty() && cPlatform::FileExists(sFull))
+		GetEngine()->GetResources()->AddResourceDir(cString::GetFilePathW(sFull), false);
 	mvLoadFilenames.push_back(sFull);
 	Load();
 }
 
 //--------------------------------------------------------------------
 
+int cModelEditor::BakeEmission(const tString& asLight, bool abInit, bool abJson, const tString& asQuality)
+{
+	const emission::QualityPreset* pQuality = emission::FindPreset(asQuality);
+	if(asQuality.empty()==false && pQuality==NULL)
+	{
+		tString sNames;
+		for(const emission::QualityPreset& preset : emission::QualityPresets())
+			sNames += tString(sNames.empty() ? "" : ", ") + preset.name;
+		printf("error: unknown quality '%s'; it is one of %s\n", asQuality.c_str(), sNames.c_str());
+		return 1;
+	}
+	cModelEditorWorld* pWorld = (cModelEditorWorld*)mpEditorWorld;
+	if(msSaveFilename.empty() || pWorld->GetMesh()==NULL)
+	{
+		printf("error: could not open '%s' as an entity with a mesh\n", msStartupFile.c_str());
+		return 1;
+	}
+
+	cEmissionBakeScene scene;
+	scene.Refresh(pWorld);
+	std::vector<tString> vLights;
+	for(const cEmissionLight& light : scene.GetLights())
+	{
+		iEntityWrapperLight* pWrapper = scene.GetWrapper(light);
+		if(asLight.empty() ? (abInit || pWrapper->GetEmissionBake()) && scene.BakedWith(light.msName).empty() : light.msName==asLight)
+			vLights.push_back(light.msName);
+	}
+	if(vLights.empty())
+	{
+		if(asLight.empty())
+			printf("error: no light has emission bake settings; --init adds the defaults\n");
+		else
+			printf("error: the entity has no light named '%s'\n", asLight.c_str());
+		return 1;
+	}
+
+	auto quote = [](const std::string& s) {
+		std::string sOut = "\"";
+		for(char c : s)
+		{
+			if(c=='"' || c=='\\') sOut += '\\';
+			sOut += c;
+		}
+		return sOut + "\"";
+	};
+	int lResult = 0;
+	std::string sJson;
+	for(const tString& sLight : vLights)
+	{
+		// The bake before went through an action; read the world again.
+		scene.Refresh(pWorld);
+		cEmissionBakeOutput out;
+		std::string sError;
+		const bool bOk = scene.BakeLight(this, msSaveFilename, sLight, abInit, pQuality, out, sError);
+		if(bOk==false)
+			lResult = 1;
+		if(abJson)
+		{
+			sJson += sJson.empty() ? "" : ",";
+			sJson += "{\"light\":" + quote(sLight);
+			if(bOk)
+			{
+				char sMean[32];
+				snprintf(sMean, sizeof(sMean), "%.6g", out.MeanTransmission());
+				sJson += ",\"profile\":" + quote(out.msProfile) + ",\"changed\":" + (out.mbChanged ? "true" : "false") +
+						 ",\"meanTransmission\":" + sMean;
+				if(out.mbEmissive) sJson += ",\"mode\":\"Emissive\"";
+				if(out.mbEmissive || !out.mvBaked.empty())
+				{
+					char sFlux[32];
+					snprintf(sFlux, sizeof(sFlux), "%.6g", out.mfGlassFlux);
+					sJson += std::string(",\"glassFlux\":") + sFlux + ",\"bakedLights\":[";
+					for(size_t i=0; i<out.mvBaked.size(); ++i)
+					{
+						const cEmissionBakedLight& baked = out.mvBaked[i];
+						if(out.mbEmissive)
+						{
+							sJson += (i ? ",{\"name\":" : "{\"name\":") + quote(baked.msName) +
+								",\"subMesh\":" + quote(baked.msSubMesh) + ",\"firstTriangle\":" + std::to_string(baked.mlPatch) +
+								",\"weightedArea\":" + std::to_string(baked.mfWeightedArea) +
+								",\"faceStrengthMap\":" + quote(baked.msGlow) + "}";
+							continue;
+						}
+						snprintf(sFlux, sizeof(sFlux), "%.6g", baked.mfGlassFlux);
+						sJson += (i ? ",{\"name\":" : "{\"name\":") + quote(baked.msName) + ",\"subMesh\":" + quote(baked.msSubMesh) +
+								 ",\"subMeshIndex\":" + std::to_string(baked.mlSubMesh) + ",\"profile\":" + quote(baked.msProfile) +
+								 ",\"glow\":" + quote(baked.msGlow) + ",\"lobe\":" + quote(baked.msLobe) + ",\"glassFlux\":" + sFlux + "}";
+					}
+					sJson += "],\"bakedTogether\":[";
+					for(size_t i=0; i<out.mvTogether.size(); ++i)
+						sJson += (i ? "," : "") + quote(out.mvTogether[i]);
+					sJson += "],\"otherLightsOn\":[";
+					for(size_t i=0; i<out.mvStillOn.size(); ++i)
+						sJson += (i ? "," : "") + quote(out.mvStillOn[i]);
+					sJson += "]";
+				}
+				sJson += ",\"warnings\":[";
+				for(size_t i=0; i<out.mvWarnings.size(); ++i)
+					sJson += (i ? "," : "") + quote(out.mvWarnings[i]);
+				sJson += "]";
+			}
+			else
+				sJson += ",\"error\":" + quote(sError);
+			sJson += "}";
+		}
+		else if(bOk)
+		{
+			if(out.mbEmissive)
+				printf("%s: %zu emissive patches%s\n", sLight.c_str(), out.mvBaked.size(), out.mbChanged ? "" : " (unchanged)");
+			else printf("%s: %s%s, %.1f%% of the light gets out\n", sLight.c_str(), out.mvBaked.empty() ? out.msProfile.c_str() : "glass",
+				   out.mbChanged ? "" : " (unchanged)", out.MeanTransmission()*100);
+			for(const cEmissionBakedLight& baked : out.mvBaked)
+				if(out.mbEmissive)
+					printf("%s: %s, first triangle %d, weighted area %.6g\n", baked.msName.c_str(), baked.msSubMesh.c_str(), baked.mlPatch, baked.mfWeightedArea);
+				else printf("%s: light %s, sub mesh '%s' (%d): %.1f%% of the light leaves through it\n", sLight.c_str(),
+					   baked.msName.c_str(), baked.msSubMesh.c_str(), baked.mlSubMesh, baked.mfGlassFlux*100);
+			for(const tString& sOther : out.mvTogether)
+				printf("%s: baked together with %s\n", sLight.c_str(), sOther.c_str());
+			for(const tString& sOther : out.mvStillOn)
+				printf("%s: other light %s stays on\n", sLight.c_str(), sOther.c_str());
+			for(const std::string& sWarning : out.mvWarnings)
+				printf("warning: %s: %s\n", sLight.c_str(), sWarning.c_str());
+		}
+		else
+			printf("error: %s: %s\n", sLight.c_str(), sError.c_str());
+	}
+
+	// Only a changed profile or new settings touch the file.
+	const bool bSaved = mpEditorWorld->IsModified();
+	if(bSaved)
+		Save();
+	if(abJson)
+		printf("{\"entity\":%s,\"saved\":%s,\"lights\":[%s]}\n", quote(cString::To8Char(msSaveFilename)).c_str(),
+			   bSaved ? "true" : "false", sJson.c_str());
+	else if(bSaved)
+		printf("saved %s\n", cString::To8Char(msSaveFilename).c_str());
+	fflush(stdout);
+	return lResult;
+}
+
+//--------------------------------------------------------------------
+
 void cModelEditor::OnPostSave()
 {
+	// Bakes the saved lights no longer name are of no use to anyone.
+	cEmissionBakeScene::RemoveStaleBakes((cModelEditorWorld*)mpEditorWorld, msSaveFilename);
+
 	if(mlNotifyPort<=0 || msStartupFile.empty())
 		return;
 
 	// Tell the LevelEditor that launched us to reload this .ent live. We notify
 	// with the resource-relative path it originally handed us (what its
 	// reload_entity_file tool matches placed instances against).
-	Log("[ModelEditor] notifying LevelEditor (127.0.0.1:%d) to reload '%s'\n",
+	HPL_Info("Editor", "[ModelEditor] notifying LevelEditor (127.0.0.1:%d) to reload '%s'",
 		mlNotifyPort, msStartupFile.c_str());
 
 	ModelEditorNotifyReload("127.0.0.1", mlNotifyPort, msNotifyToken, msStartupFile);

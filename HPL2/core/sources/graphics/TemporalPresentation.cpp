@@ -91,8 +91,8 @@ void cTemporalPresentation::InvalidateDisplayDepth() {
 
 void cTemporalPresentation::LatchProviderFailure() {
   if (!m_providerFailureReported) {
-    Log("TemporalPresentation: temporal provider failed; the next frame "
-        "must use native extent and zero jitter\n");
+    HPL_Info("Graphics", "TemporalPresentation: temporal provider failed; the next frame "
+        "must use native extent and zero jitter");
     m_providerFailureReported = true;
   }
   m_providerFailureLatched = true;

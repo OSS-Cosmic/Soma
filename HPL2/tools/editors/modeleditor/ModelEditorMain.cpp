@@ -33,9 +33,14 @@ int hplMain(const tString& asCommandLine)
 	//cMemoryManager::SetLogCreation(true);
 
 	cModelEditor* pEditor = hplNew(cModelEditor, ());
+	bool bBake = false, bBakeInit = false, bBakeJson = false;
+	tString sBakeLight;
+	tString sBakeQuality;
 
 	////////////////////////////////////////////////////////////////////
-	// Optional launch args: "<ent-file> [--mcp-port N] [--mcp-token T]".
+	// Optional launch args: "<ent-file> [--mcp-port N] [--mcp-token T]", or
+	// "<ent-file> --bake-emission [--light NAME] [--init] [--json] [--quality NAME]" to bake
+	// emission profiles and exit.
 	// The LevelEditor's "Edit in Model Editor" button passes these so we open
 	// the file on startup and can push live-reload notifications back on save.
 	{
@@ -55,6 +60,16 @@ int hplMain(const tString& asCommandLine)
 				lPort = cString::ToInt(vArgs[++i].c_str(), 0);
 			else if(sArg=="--mcp-token" && i+1<vArgs.size())
 				sToken = vArgs[++i];
+			else if(sArg=="--bake-emission")
+				bBake = true;
+			else if(sArg=="--init")
+				bBakeInit = true;
+			else if(sArg=="--json")
+				bBakeJson = true;
+			else if(sArg=="--light" && i+1<vArgs.size())
+				sBakeLight = vArgs[++i];
+			else if(sArg=="--quality" && i+1<vArgs.size())
+				sBakeQuality = vArgs[++i];
 			else if(sArg.size()>=2 && sArg[0]=='-' && sArg[1]=='-')
 				continue; // unknown flag, ignore
 			else if(sFile.empty())
@@ -71,11 +86,15 @@ int hplMain(const tString& asCommandLine)
 
 	pEditor->OpenStartupFile();
 
-    pEditor->Run();
+	int lResult = 0;
+	if(bBake)
+		lResult = pEditor->BakeEmission(sBakeLight, bBakeInit, bBakeJson, sBakeQuality);
+	else
+		pEditor->Run();
 
 	hplDelete(pEditor);
 
 	cMemoryManager::LogResults();
 
-	return 0;
+	return lResult;
 }

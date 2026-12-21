@@ -12,6 +12,7 @@
 // is not anchored. Every match is processed.
 
 #include "Hpl3ScriptApi.h"
+#include "system/Trace.h"
 #include "impl/ScriptBind.h"
 
 #include <string>
@@ -76,7 +77,7 @@ template <class T> std::vector<T *> Collect(const tString &asName, const std::ve
   } else if (T *p = apExact(w, asName)) {
     out.push_back(p);
   }
-  if (out.empty()) Error("Could not find %s '%s' for function '%s'\n", asWhat, asName.c_str(), asFunc);
+  if (out.empty()) HPL_Error("Game", false, "Could not find %s '%s' for function '%s'", asWhat, asName.c_str(), asFunc);
   return out;
 }
 
@@ -160,7 +161,7 @@ std::vector<iLuxEntity *> Entities(const tString &asName, const char *asFunc) {
   } else if (iLuxEntity *e = m->GetEntityByName(asName)) {
     out.push_back(e);
   }
-  if (out.empty()) Error("Could not find any entities with name '%s' for %s\n", asName.c_str(), asFunc);
+  if (out.empty()) HPL_Error("Game", false, "Could not find any entities with name '%s' for %s", asName.c_str(), asFunc);
   return out;
 }
 
@@ -189,7 +190,7 @@ void EntitySetMaxInteractionDistance(const std::string &asName, float afDist) {
 
 bool RunPropGlobal(const std::string &asName, const char *asClass, const char *asFunc, const char *asCaller) {
   if (cLuxScriptObject::RunGlobalFunc(asName, asClass, asFunc)) return true;
-  Error("Could not find prop with name '%s' for %s\n", asName.c_str(), asCaller);
+  HPL_Error("Game", false, "Could not find prop with name '%s' for %s", asName.c_str(), asCaller);
   return false;
 }
 
@@ -213,7 +214,7 @@ bool RunPropGlobalAll(const std::string &asName, const char *asClass, const char
   bool bAny = false;
   for (iLuxEntity *e : Entities(asName, asCaller))
     if (cLuxScriptObject::RunGlobalFunc(e->GetName(), asClass, asFunc)) bAny = true;
-  if (!bAny) Error("Could not find prop with name '%s' for %s\n", asName.c_str(), asCaller);
+  if (!bAny) HPL_Error("Game", false, "Could not find prop with name '%s' for %s", asName.c_str(), asCaller);
   return bAny;
 }
 
@@ -356,7 +357,7 @@ void ParticleSystemAttachToEntity(const std::string &asPSName, const std::string
   iLuxEntity *e = m->GetEntityByName(asEntity);
   iEntity3D *pParent = e ? e->GetAttachEntity() : nullptr;
   if (!pParent) {
-    Error("Could not find entity '%s' for ParticleSystem_AttachToEntity\n", asEntity.c_str());
+    HPL_Error("Game", false, "Could not find entity '%s' for ParticleSystem_AttachToEntity", asEntity.c_str());
     return;
   }
   const cMatrixf mtxInvParent = cMath::MatrixInverse(pParent->GetWorldMatrix());
@@ -374,7 +375,7 @@ void PropAlignRotation(const std::string &asName, const std::string &asTarget, f
   cLuxMap *m = CurrentMap();
   iLuxEntity *pTarget = m ? m->GetEntityByName(asTarget) : nullptr;
   if (!pTarget || !pTarget->GetAttachEntity()) {
-    Error("Could not find target entity '%s' for Prop_AlignRotation\n", asTarget.c_str());
+    HPL_Error("Game", false, "Could not find target entity '%s' for Prop_AlignRotation", asTarget.c_str());
     return;
   }
   const cMatrixf mtxRot = pTarget->GetAttachEntity()->GetWorldMatrix().GetRotation();
@@ -408,7 +409,7 @@ void EntityPlaceAtEntity(const std::string &asName, const std::string &asTarget,
   cLuxMap *m = CurrentMap();
   iLuxEntity *pTarget = m ? m->GetEntityByName(asTarget) : nullptr;
   if (!pTarget || !pTarget->GetAttachEntity()) {
-    Error("Could not find target entity '%s' for Entity_PlaceAtEntity\n", asTarget.c_str());
+    HPL_Error("Game", false, "Could not find target entity '%s' for Entity_PlaceAtEntity", asTarget.c_str());
     return;
   }
   const cMatrixf mtxTarget = pTarget->GetAttachEntity()->GetWorldMatrix();
@@ -443,7 +444,7 @@ void PropMoveLinearTo(const std::string &asName, const std::string &asTarget, fl
   cLuxMap *m = CurrentMap();
   iLuxEntity *pTarget = m ? m->GetEntityByName(asTarget) : nullptr;
   if (!pTarget || !pTarget->GetAttachEntity()) {
-    Error("Could not find target entity '%s' for Prop_MoveLinearTo\n", asTarget.c_str());
+    HPL_Error("Game", false, "Could not find target entity '%s' for Prop_MoveLinearTo", asTarget.c_str());
     return;
   }
   const cVector3f vGoal = pTarget->GetAttachEntity()->GetWorldPosition();
@@ -460,7 +461,7 @@ bool EntityAttachToEntity(const std::string &asName, const std::string &asParent
   iLuxEntity *pParent = m ? m->GetEntityByName(asParentName) : nullptr;
   iPhysicsBody *pParentBody = iLuxProp::FindParentAttachBody(pParent, asParentBodyName);
   if (!pParentBody) {
-    Error("Could not find parent entity '%s' (body '%s') for Entity_AttachToEntity\n", asParentName.c_str(),
+    HPL_Error("Game", false, "Could not find parent entity '%s' (body '%s') for Entity_AttachToEntity", asParentName.c_str(),
           asParentBodyName.c_str());
     return false;
   }
@@ -494,7 +495,7 @@ cParticleSystem *ParticleSystemCreateAtEntity(const std::string &asPSName, const
   } else {
     iLuxEntity *e = m->GetEntityByName(asEntity);
     if (!e || !e->GetAttachEntity()) {
-      Error("Could not find entity '%s' for ParticleSystem_CreateAtEntity\n", asEntity.c_str());
+      HPL_Error("Game", false, "Could not find entity '%s' for ParticleSystem_CreateAtEntity", asEntity.c_str());
       return nullptr;
     }
     pAttach = e->GetAttachEntity();

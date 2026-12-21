@@ -8,6 +8,7 @@
 // RIPhysicalAdapter by value) and RIDescriptor.h (the RISampler /
 // RIAccelStructure isEmpty() bodies); RIDeviceDesc is used by pointer only.
 #include "graphics/RIPreamble.h"
+#include "system/Trace.h"
 #include "graphics/RIBuffer.h"
 #include "graphics/RITexture.h"
 #include "graphics/RITextureView.h"
@@ -562,7 +563,7 @@ inline bool RITexture::isEmpty() const {
   if (RIIsTargetSelected(RI_DEVICE_API_MTL))
     return mtlc_texture_is_nil(mtl.texture);
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
   return true;
 }
 
@@ -579,7 +580,7 @@ inline bool RIBuffer::isEmpty() const {
   if (RIIsTargetSelected(RI_DEVICE_API_MTL))
     return mtlc_buffer_is_nil(mtl.buffer);
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
   return true;
 }
 
@@ -596,7 +597,7 @@ inline bool RITextureView::isEmpty() const {
   if (RIIsTargetSelected(RI_DEVICE_API_MTL))
     return mtlc_texture_is_nil(mtl.texture);
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
   return true;
 }
 
@@ -613,7 +614,7 @@ inline bool RICmd::isEmpty() const {
   if (RIIsTargetSelected(RI_DEVICE_API_MTL))
     return mtlc_command_queue_is_nil(mtl.queue);
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
   return true;
 }
 
@@ -630,7 +631,7 @@ inline bool RISampler::isEmpty() const {
   if (RIIsTargetSelected(RI_DEVICE_API_MTL))
     return mtlc_sampler_state_is_nil(mtl.sampler);
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
   return true;
 }
 
@@ -647,7 +648,7 @@ inline bool RIAccelStructure::isEmpty() const {
   if (RIIsTargetSelected(RI_DEVICE_API_MTL))
     return true; // no Metal ray tracing
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
   return true;
 }
 

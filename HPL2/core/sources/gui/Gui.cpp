@@ -18,6 +18,7 @@
  */
 
 #include "gui/Gui.h"
+#include "system/Trace.h"
 
 #include "graphics/Graphics.h"
 #include "graphics/Window.h"
@@ -65,15 +66,15 @@ namespace hpl {
 
 	cGui::~cGui()
 	{
-		Log("Exiting Gui Module\n");
-		Log("--------------------------------------------------------\n");
+		HPL_Info("Gui", "Exiting Gui Module");
+		HPL_Info("Gui", "--------------------------------------------------------");
 		
-		Log(" Deleting all sets\n");
+		HPL_Info("Gui", " Deleting all sets");
 		STLMapDeleteAll(m_mapSets);
-		Log(" Deleting all skins\n");
+		HPL_Info("Gui", " Deleting all skins");
 		STLMapDeleteAll(m_mapSkins);
 		
-		Log(" Deleting all gfx elements\n");
+		HPL_Info("Gui", " Deleting all gfx elements");
 		//STLDeleteAll(mlstGfxElements);
 		for(tGuiGfxElementListIt it = mlstGfxElements.begin(); it != mlstGfxElements.end(); ++it)
 		{
@@ -83,13 +84,13 @@ namespace hpl {
 		}
 		STLDeleteAll(mlstToBeDestroyedGfxElements);
 
-		Log(" Deleting all materials\n");
+		HPL_Info("Gui", " Deleting all materials");
 		for(int i=0; i< eGuiMaterial_LastEnum; ++i)
 		{
 			if(mvMaterials[i]) hplDelete(mvMaterials[i]);
 		}
 
-		Log("--------------------------------------------------------\n\n");
+		HPL_Info("Gui", "--------------------------------------------------------\n\n");
 	}
 
 	//-----------------------------------------------------------------------
@@ -217,7 +218,7 @@ namespace hpl {
 			// fall back to the default so widgets never get a NULL skin.
 			if(sName != "gui_default")
 			{
-				Warning("Could not load skin '%s', using gui_default.skin\n", asFile.c_str());
+				HPL_Warning("Gui", false, "Could not load skin '%s', using gui_default.skin", asFile.c_str());
 				return CreateSkin("gui_default.skin");
 			}
 			return NULL;
@@ -234,7 +235,7 @@ namespace hpl {
 		tGuiSkinGfxMapIt it = m_mapSkinGfxStrings.find(asType);
 		if(it == m_mapSkinGfxStrings.end())
 		{
-			Warning("Skin gfx type '%s' does not exist!\n",asType.c_str());
+			HPL_Warning("Gui", false, "Skin gfx type '%s' does not exist!",asType.c_str());
 			return eGuiSkinGfx_LastEnum;
 		}
 
@@ -246,7 +247,7 @@ namespace hpl {
 		tGuiSkinFontMapIt it = m_mapSkinFontStrings.find(asType);
 		if(it == m_mapSkinFontStrings.end())
 		{
-			Warning("Skin Font type '%s' does not exist!\n",asType.c_str());
+			HPL_Warning("Gui", false, "Skin Font type '%s' does not exist!",asType.c_str());
 			return eGuiSkinFont_LastEnum;
 		}
 
@@ -258,7 +259,7 @@ namespace hpl {
 		tGuiSkinAttributeMapIt it = m_mapSkinAttributeStrings.find(asType);
 		if(it == m_mapSkinAttributeStrings.end())
 		{
-			Warning("Skin Attribute type '%s' does not exist!\n",asType.c_str());
+			HPL_Warning("Gui", false, "Skin Attribute type '%s' does not exist!",asType.c_str());
 			return eGuiSkinAttribute_LastEnum;
 		}
 
@@ -373,7 +374,7 @@ namespace hpl {
 		// Load image
 		cFrameSubImage *pImage = mpResources->GetImageManager()->CreateImage(asFile);
 		if(pImage==NULL){
-			Error("Could not load image '%s'!\n",asFile.c_str());
+			HPL_Error("Gui", false, "Could not load image '%s'!",asFile.c_str());
 			return NULL;
 		}
 
@@ -404,7 +405,7 @@ namespace hpl {
 		// Error check
 		if( aTextureType != eTextureType_2D && aTextureType != eTextureType_Rect )
 		{
-			Error("Texture %s could not be loaded because texture type param was not valid!\n",asFile.c_str());
+			HPL_Error("Gui", false, "Texture %s could not be loaded because texture type param was not valid!",asFile.c_str());
 			return NULL;
 		}
 
@@ -413,7 +414,7 @@ namespace hpl {
 		Image *pTexture = mpResources->GetTextureManager()->Create2DImage(asFile,abMipMaps,aTextureType).Release();
 		if(pTexture==NULL)
 		{
-			Error("Could not load texture '%s'!\n",asFile.c_str());
+			HPL_Error("Gui", false, "Could not load texture '%s'!",asFile.c_str());
 			return NULL;
 		}
 		
@@ -476,7 +477,7 @@ namespace hpl {
 
 		if(vImages.empty())
 		{
-			Error("Could not load any images with '%s' as base!\n",asFile.c_str());
+			HPL_Error("Gui", false, "Could not load any images with '%s' as base!",asFile.c_str());
 			return NULL;
 		}
 

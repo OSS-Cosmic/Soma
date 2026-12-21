@@ -123,6 +123,8 @@ namespace hpl {
             {"CylinderLight", eLightElementShape_Cylinder, false},
             // Box emitter: a point light whose source is an oriented box.
             {"BoxEmitterLight", eLightElementShape_BoxEmitter, false},
+            // The glass of one sub mesh, from a glass emission bake.
+            {"BakedLight", eLightElementShape_Baked, false},
         };
         cLightElementInfo info;
         if(asTag == nullptr) return info;

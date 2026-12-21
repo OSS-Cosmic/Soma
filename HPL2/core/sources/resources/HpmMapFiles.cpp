@@ -43,7 +43,7 @@ namespace hpl {
 		msFile = asHpmFile;
 		if(LoadXmlFile(mMain, asHpmFile) == false || mMain.RootElement() == NULL)
 		{
-			Error("Could not load SOMA map '%s'!\n", cString::To8Char(asHpmFile).c_str());
+			HPL_Error("Resources", false, "Could not load SOMA map '%s'!", cString::To8Char(asHpmFile).c_str());
 			return false;
 		}
 		mNewestDate = cPlatform::FileModifiedDate(asHpmFile);
@@ -62,7 +62,7 @@ namespace hpl {
 
 			if(LoadXmlFile(*pDoc, sTrackFile) == false)
 			{
-				Warning("Skipping unreadable map track '%s'\n", cString::To8Char(sTrackFile).c_str());
+				HPL_Warning("Resources", false, "Skipping unreadable map track '%s'", cString::To8Char(sTrackFile).c_str());
 				pDoc->Clear();
 			}
 		}
@@ -124,12 +124,12 @@ namespace hpl {
 	{
 		if(BackupOnce(asFile) == false)
 		{
-			Error("Could not back up '%s'; not overwriting it\n", cString::To8Char(asFile).c_str());
+			HPL_Error("Resources", false, "Could not back up '%s'; not overwriting it", cString::To8Char(asFile).c_str());
 			return false;
 		}
 		if(SaveXmlFile(aDoc, asFile) == false)
 		{
-			Error("Could not write '%s'\n", cString::To8Char(asFile).c_str());
+			HPL_Error("Resources", false, "Could not write '%s'", cString::To8Char(asFile).c_str());
 			return false;
 		}
 		return true;
@@ -164,7 +164,7 @@ namespace hpl {
 		cHpmConvertStats stats;
 		bool bRet = ConvertHpmToHplMap(docs.GetMain(), docs.GetLoadedTracks(), aOutDoc, &stats, apOptions);
 
-		Log(" SOMA map '%s': %d static objects, %d detail meshes, %d primitives, %d decals, %d entities, %d combos, %d skipped\n",
+		HPL_Info("Resources", " SOMA map '%s': %d static objects, %d detail meshes, %d primitives, %d decals, %d entities, %d combos, %d skipped",
 			cString::To8Char(cString::GetFileNameW(asHpmFile)).c_str(),
 			stats.mlStaticObjects, stats.mlDetailMeshes, stats.mlPrimitives, stats.mlDecals, stats.mlEntities, stats.mlCombos, stats.mlSkipped);
 		if(stats.mvSkippedTypes.empty() == false)
@@ -172,10 +172,10 @@ namespace hpl {
 			tString sTypes;
 			for(size_t i = 0; i < stats.mvSkippedTypes.size(); ++i)
 				sTypes += (i ? ", " : "") + stats.mvSkippedTypes[i];
-			Log("  Unsupported object types skipped: %s\n", sTypes.c_str());
+			HPL_Info("Resources", "  Unsupported object types skipped: %s", sTypes.c_str());
 		}
 		if(stats.mlBadFileIndex > 0)
-			Warning("  %d objects reference a missing file index\n", stats.mlBadFileIndex);
+			HPL_Warning("Resources", false, "  %d objects reference a missing file index", stats.mlBadFileIndex);
 		return bRet;
 	}
 }

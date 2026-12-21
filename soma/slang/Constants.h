@@ -116,6 +116,8 @@ SHARED_CONST uint kBindingWorldObjectDecalIndices     = 6u;  // StructuredBuffer
 SHARED_CONST uint kBindingWorldLightExcludeBoxes      = 7u;  // StructuredBuffer<LightExcludeBox>
 SHARED_CONST uint kLightExcludeShadow                 = 1u;  // the light's shadow rays ignore geometry in the box
 SHARED_CONST uint kLightExcludeBounce                 = 2u;  // surfaces in the box get none of the light in GI bounce
+SHARED_CONST uint kLightExcludeEmissivePatch          = 16u; // glowIndex is a primitive lookup, lobeIndex is its first triangle
+SHARED_CONST uint kLightExcludeFixture                = 4u;  // the light's own fixture box, with its glass emission maps
 SHARED_CONST uint kLightExcludeMaxPerLight            = 255u; // excludeList count is 8 bits
 
 // -----------------------------------------------------------------------------
@@ -585,6 +587,13 @@ SHARED_CONST uint  kPointShapeCapsule  = 1u;
 SHARED_CONST uint  kPointShapeBox      = 2u;
 SHARED_CONST uint  kPointShapeKindMask = 0xFu;
 SHARED_CONST uint  kPointShapeCapEnds  = 0x10u; // capsule: unlit beyond its end planes
+SHARED_CONST uint  kPointShapeEmissivePatch = 0x80u; // box: emissionProfileIndex is an unfiltered triangle lookup
+SHARED_CONST uint  kPointShapeProfile2D = 0x20u; // capsule: emissionProfileIndex is a 2D capsule map (tubeProfileUV), not a cube
+// Capsule-map far field: a receiver `dist` from the tube sees a stretch of it
+// about this fraction of `dist` long, so the map is blurred along the tube by
+// that much. The blur stops while the map still has this many azimuth texels.
+SHARED_CONST float kTubeProfileFarBlur        = 0.5f;
+SHARED_CONST float kTubeProfileMinAzimuthTexels = 8.0f;
 SHARED_CONST float kLightMinSourceRadius     = 0.01f;   // 1 cm
 SHARED_CONST float kLightMaxDefaultSourceRadius = 0.25f; // 25 cm cap on the derived default
 // Path-tracer light estimator (PerFrame.ptLightEstimator, env HPL_PT_LIGHT_ESTIMATOR).

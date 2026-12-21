@@ -57,9 +57,7 @@ bool cIconEntityLightBoxEmitter::Create(const tString& asName)
 // BOX EMITTER LIGHT TYPE
 /////////////////////////////////////////////////////////////////////////////
 
-cEntityWrapperTypeLightBoxEmitter::cEntityWrapperTypeLightBoxEmitter() : iEntityWrapperTypeLight("BoxEmitterLight",
-																								  eEditorEntityLightType_BoxEmitter,
-																								  eLightSchema_Dual)
+cEntityWrapperTypeLightBoxEmitter::cEntityWrapperTypeLightBoxEmitter(const tString& asElement, int alSubType) : iEntityWrapperTypeLight(asElement, alSubType, eLightSchema_Dual)
 {
 	// Rotation orients the box; its size is a property, not a scale.
 	mScaleType = eScaleType_None;

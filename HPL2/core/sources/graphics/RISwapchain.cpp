@@ -50,7 +50,7 @@ __priority_BT2020_G2084_10BIT(const VkSurfaceFormatKHR *surface) {
 
 VkSurfaceKHR RICreateWindowSurface(const struct RIWindowHandle *handle) {
 #if (DEVICE_IMPL_VULKAN)
-  assert(handle);
+  HPL_Assert(handle);
   VkSurfaceKHR surface = VK_NULL_HANDLE;
   VkResult result = VK_SUCCESS;
   switch (handle->type) {
@@ -163,7 +163,7 @@ static RI_Format ri_mtl_swapchain_format(RISwapchainFormat_e format) {
   case RI_SWAPCHAIN_BT2020_G2084_10BIT:
     // HDR10 needs an EDR colour space on the layer; until that is wired up
     // present the same bits as SDR 10-bit.
-    hpl::Warning("RI MTL: HDR10 swapchain not supported yet; using SDR 10-bit\n");
+    HPL_Warning("Graphics", false, "RI MTL: HDR10 swapchain not supported yet; using SDR 10-bit");
     return RI_FORMAT_R10_G10_B10_A2_UNORM;
   case RI_SWAPCHAIN_BT709_G22_8BIT:
   default:
@@ -185,7 +185,7 @@ static void ri_mtl_swapchain_bind(RISwapchain &sc, uint32_t index,
 RISwapchain RISwapchain::create(struct RIDevice *device,
                                 const struct RISwapchainDesc &desc) {
   RISwapchain sc = {};
-  assert(desc.requestImageCount <= RI_MAX_SWAPCHAIN_IMAGES &&
+  HPL_Assert(desc.requestImageCount <= RI_MAX_SWAPCHAIN_IMAGES &&
          desc.requestImageCount > 0);
   sc.width = desc.width;
   sc.height = desc.height;
@@ -204,7 +204,7 @@ RISwapchain RISwapchain::create(struct RIDevice *device,
         layer = (*pOld)->mtl.layer;
     }
     if (ca_metal_layer_is_nil(layer)) {
-      hpl::Error("RI MTL: swapchain needs a CAMetalLayer window handle\n");
+      HPL_Error("Graphics", false, "RI MTL: swapchain needs a CAMetalLayer window handle");
       return sc;
     }
     const RI_Format format = ri_mtl_swapchain_format(RISwapchainFormat_e(desc.format));
@@ -254,7 +254,7 @@ RISwapchain RISwapchain::create(struct RIDevice *device,
       view.mtl.borrowed = 1;
       // The slot is re-pointed at a live drawable texture on every acquire.
     }
-    hpl::Log("RI MTL: swapchain %ux%u, %u drawables, vsync %s\n", sc.width,
+    HPL_Info("Graphics", "RI MTL: swapchain %ux%u, %u drawables, vsync %s", sc.width,
              sc.height, imageCount, desc.vsync ? "on" : "off");
     return sc;
   }
@@ -343,8 +343,8 @@ RISwapchain RISwapchain::create(struct RIDevice *device,
           // The default SDR colour space is implicit; nothing to fall back to.
           break;
         }
-        hpl::Warning("RI D3D12: swapchain colour space %d not presentable; "
-                     "falling back to 8-bit sRGB\n",
+        HPL_Warning("Graphics", false, "RI D3D12: swapchain colour space %d not presentable; "
+                     "falling back to 8-bit sRGB",
                      int(format.colorSpace));
         sc.d3d12.swapchain->Release();
         sc.d3d12.swapchain = nullptr;
@@ -565,7 +565,7 @@ RISwapchain RISwapchain::create(struct RIDevice *device,
         priorityHandler = __priority_BT2020_G2084_10BIT;
         break;
       }
-      assert(priorityHandler);
+      HPL_Assert(priorityHandler);
 
       uint32_t selectedPriority = priorityHandler(selectedSurf);
 
@@ -637,7 +637,7 @@ RISwapchain RISwapchain::create(struct RIDevice *device,
         used += (size_t)snprintf(supported + used, sizeof(supported) - used,
                                  "%s%s", i ? "," : "",
                                  presentModeName(supportedPresentMode[i]));
-      hpl::Log("RI VK: present mode %s (vsync %d; supported: %s)\n",
+      HPL_Info("Graphics", "RI VK: present mode %s (vsync %d; supported: %s)",
                presentModeName(presentMode), (int)desc.vsync, supported);
     }
     {
@@ -720,7 +720,7 @@ RISwapchain RISwapchain::create(struct RIDevice *device,
       uint32_t imageNum = 0;
       vkGetSwapchainImagesKHR(device->vk.device, sc.vk.swapchain, &imageNum,
                               NULL);
-      assert(imageNum <= sc.MAX_IMAGE_COUNT);
+      HPL_Assert(imageNum <= sc.MAX_IMAGE_COUNT);
       vkGetSwapchainImagesKHR(device->vk.device, sc.vk.swapchain, &imageNum,
                               sc.vk.images);
       for (size_t i = 0; i < imageNum; i++) {
@@ -864,7 +864,7 @@ void RISwapchain::dispose(struct RIDevice *device) {
 RISwapchainStatus_e RISwapchainAcquireNextTexture(struct RIDevice *dev,
                                                   RISwapchain *swapchain,
                                                   uint32_t *outTextureIndex) {
-  assert(swapchain->imageCount > 0);
+  HPL_Assert(swapchain->imageCount > 0);
 #if (DEVICE_IMPL_MTL)
   if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
     (void)dev;
@@ -879,7 +879,7 @@ RISwapchainStatus_e RISwapchainAcquireNextTexture(struct RIDevice *dev,
     if (ca_metal_drawable_is_nil(drawable)) {
       // Timed out (1 s): every drawable is still queued behind GPU work.
       const RIQueue *q = swapchain->presentQueue;
-      hpl::Warning("RI MTL: nextDrawable timed out (queue completed %llu of %llu)\n",
+      HPL_Warning("Graphics", false, "RI MTL: nextDrawable timed out (queue completed %llu of %llu)",
                    q ? (unsigned long long)mtlc_shared_event_signaled_value(q->mtl.event) : 0ull,
                    q ? (unsigned long long)q->mtl.nextValue : 0ull);
       return RI_SWAPCHAIN_STATUS_NOT_READY;
@@ -944,8 +944,8 @@ RISwapchainStatus_e RISwapchainAcquireNextTexture(struct RIDevice *dev,
     // isn't success is genuinely unexpected, so log it.
     if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
       VK_WrapResult(result);
-      hpl::FatalError("Vulkan swapchain image acquisition failed (VkResult %i). "
-                      "See hpl.log for details.\n", int(result));
+      HPL_Fatal("Graphics", "Vulkan swapchain image acquisition failed (VkResult %i). "
+                      "See hpl.log for details.", int(result));
     }
     if (outTextureIndex)
       *outTextureIndex = swapchain->vk.textureIndex;

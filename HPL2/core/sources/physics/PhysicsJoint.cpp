@@ -255,7 +255,7 @@ namespace hpl {
 					pCtrl->SetActive(false);
 					iPhysicsController *pNextCtrl = GetController(pCtrl->GetNextController());
 					if(pNextCtrl) pNextCtrl->SetActive(true);
-					else Warning("Controller '%s' does not exist in joint '%s'\n",pCtrl->GetNextController().c_str(),msName.c_str());
+					else HPL_Warning("Physics", false, "Controller '%s' does not exist in joint '%s'",pCtrl->GetNextController().c_str(),msName.c_str());
 				}
 			}
 		}
@@ -289,7 +289,7 @@ namespace hpl {
 					pCtrl->SetActive(false);
 					iPhysicsController *pNextCtrl = GetController(pCtrl->GetNextController());
 					if(pNextCtrl) pNextCtrl->SetActive(true);
-					else Warning("Controller '%s' does not exist in joint '%s'\n",pCtrl->GetNextController().c_str(),msName.c_str());
+					else HPL_Warning("Physics", false, "Controller '%s' does not exist in joint '%s'",pCtrl->GetNextController().c_str(),msName.c_str());
 				}
 			}
 		}

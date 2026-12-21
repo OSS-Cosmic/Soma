@@ -559,7 +559,7 @@ namespace hpl {
 			}
 
 			if(pathLeadsOutside)
-				Error("Path '%S' leads outside the system root directory\n", asPath.c_str());
+				HPL_Error("Gui", false, "Path '%S' leads outside the system root directory", asPath.c_str());
 		}
 	}
 

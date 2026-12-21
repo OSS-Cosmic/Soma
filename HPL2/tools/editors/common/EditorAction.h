@@ -21,6 +21,7 @@
 #define HPLEDITOR_EDITOR_ACTION
 
 #include "../common/StdAfx.h"
+#include "system/Trace.h"
 
 #include "../common/EditorTypes.h"
 
@@ -99,7 +100,7 @@ public:
 	{
 		if(apProp==NULL)
 		{
-			Log("Error creating property set action : NULL property passed\n");
+			HPL_Info("Editor", "Error creating property set action : NULL property passed");
 			mbValidProperty = false;
 			return;
 		}

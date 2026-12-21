@@ -28,15 +28,16 @@ import numpy as np
 from PIL import Image
 
 
-def load_dae(path):
-    s = open(path).read()
+def load_dae(path, *, per_vertex=False):
+    with open(path) as f:
+        s = f.read()
 
     def arr(suffix):
         m = re.search(r'<float_array id="([^"]*%s[^"]*)"[^>]*>([^<]*)<' % suffix, s)
         return np.array(m.group(2).split(), dtype=float)
 
     pos = arr('positions').reshape(-1, 3)
-    uvs = arr('map1').reshape(-1, 2)
+    uvs = arr('(?:map1|Texture)').reshape(-1, 2)
     prim = re.search(r'<(?:triangles|polylist)[^>]*>(.*?)</(?:triangles|polylist)>', s, re.S).group(1)
     inputs = re.findall(r'<input semantic="(\w+)"[^>]*offset="(\d+)"', prim)
     stride = max(int(o) for _, o in inputs) + 1
@@ -46,8 +47,8 @@ def load_dae(path):
         assert set(vcount.group(1).split()) == {'3'}, 'only triangulated meshes'
     idx = np.array(re.search(r'<p>([^<]*)</p>', prim).group(1).split(), dtype=int).reshape(-1, 3, stride)
     tris = pos[idx[:, :, off['VERTEX']]]
-    tuv = uvs[idx[:, :, off['TEXCOORD']]].mean(axis=1)
-    return tris, tuv
+    tuv = uvs[idx[:, :, off['TEXCOORD']]]
+    return tris, tuv if per_vertex else tuv.mean(axis=1)
 
 
 def glass_mask(tuv, illum_path, threshold):
@@ -84,7 +85,7 @@ def parse_map(text):
     return m  # model = light @ m
 
 
-def nearest_hit(origins, dirs, tris, tmax, chunk=2048):
+def nearest_hit(origins, dirs, tris, tmax, chunk=2048, *, hits=None):
     """Nearest hit distance of rays (origin, unit dir, max t per ray) against triangles
     (both sides); inf where nothing is hit before tmax."""
     out = np.full(len(dirs), np.inf)
@@ -105,7 +106,12 @@ def nearest_hit(origins, dirs, tris, tmax, chunk=2048):
         v = np.einsum('rtk,rtk->rt', d, q) * inv
         t = np.einsum('rtk,tk->rt', q, e2) * inv
         h = ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-5) & (t < tmax[s:s + chunk, None])
-        out[s:s + chunk] = np.where(h, t, np.inf).min(axis=1)
+        valid = np.where(h, t, np.inf)
+        out[s:s + chunk] = valid.min(axis=1)
+        if hits is not None:
+            rows = np.arange(len(valid))
+            ids = valid.argmin(axis=1)
+            hits[s:s + chunk] = np.column_stack((ids, u[rows, ids], v[rows, ids]))
     return out
 
 
@@ -120,8 +126,10 @@ def lit(origins, dirs, glass, opaque, tmax):
 
 
 def downsample(img):
+    # Halve each dimension that is still above one texel (non-square chains).
     h, w = img.shape[:2]
-    return img.reshape(h // 2, 2, w // 2, 2).mean(axis=(1, 3))
+    fh, fw = min(h, 2), min(w, 2)
+    return img.reshape(h // fh, fh, w // fw, fw, *img.shape[2:]).mean(axis=(1, 3))
 
 
 def write_dds(path, faces_mips, size):
@@ -130,15 +138,19 @@ def write_dds(path, faces_mips, size):
     pf = struct.pack('<II4sIIIII', 32, 0x41, b'\0\0\0\0', 32,
                      0x00FF0000, 0x0000FF00, 0x000000FF, 0xFF000000)
     caps = 0x1000 | 0x8 | 0x400000
-    caps2 = 0x200 | 0xFC00
-    header = struct.pack('<4sIIIIIII', b'DDS ', 124, flags, size, size, size * 4, 0, mips)
+    caps2 = (0x200 | 0xFC00) if len(faces_mips) == 6 else 0
+    # `size` is the width; the height comes from the top mip (cube faces are square).
+    height = faces_mips[0][0].shape[0]
+    header = struct.pack('<4sIIIIIII', b'DDS ', 124, flags, height, size, size * 4, 0, mips)
     header += b'\0' * 44 + pf + struct.pack('<IIIII', caps, caps2, 0, 0, 0)
     with open(path, 'wb') as f:
         f.write(header)
         for face in faces_mips:
             for m in face:
                 g = np.clip(np.round(m * 255.0), 0, 255).astype(np.uint8)
-                f.write(np.stack([g, g, g, np.full_like(g, 255)], axis=-1).tobytes())
+                rgb = np.repeat(g[..., None], 3, axis=-1) if g.ndim == 2 else g
+                alpha = np.full((*g.shape[:2], 1), 255, dtype=np.uint8)
+                f.write(np.concatenate((rgb[..., ::-1], alpha), axis=-1).tobytes())
 
 
 def main():

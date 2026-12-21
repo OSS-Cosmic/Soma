@@ -18,6 +18,7 @@
  */
 
 #include "hpl.h"
+#include "system/Trace.h"
 
 #include "graphics/DebugDraw.h"
 
@@ -597,13 +598,13 @@ public:
 		// Get the paths
 		tWString sPath = Interface<cEngine>::Get()->GetResources()->GetFileSearcher()->GetFilePath(pMesh->GetName());		
 		if(sPath == _W("")){
-			FatalError("Could not find path for mesh file '%s'\n", pMesh->GetName().c_str());
+			HPL_Fatal("Editor", "Could not find path for mesh file '%s'", pMesh->GetName().c_str());
 		}
 		
 		tWString sDir = cString::GetFilePathW(sPath);
 		tWString sMatPath = cString::SetFilePathW(cString::To16Char(asName), sDir);
 
-		Log("Creating material file: '%s'\n", cString::To8Char(sMatPath).c_str());
+		HPL_Info("Editor", "Creating material file: '%s'", cString::To8Char(sMatPath).c_str());
 		
 		/////////////////////////
 		// Create Xml document
@@ -654,7 +655,7 @@ public:
 			}
 			if(bFoundFile==false)
 			{
-				Log("No file for '%s' texture type found\n",sElementName.c_str());
+				HPL_Info("Editor", "No file for '%s' texture type found",sElementName.c_str());
 				continue;
 			}
 
@@ -704,7 +705,7 @@ public:
 		tWString sFileName = cString::To16Char(cString::SetFilePath(cString::SetFileExt(asMatName,""),""));
 		tWString sFilePath = cString::SetFilePathW(sFileName, asPath);
 
-		Log(" Searching for textures in dir: '%s'\n", cString::To8Char(asPath).c_str());
+		HPL_Info("Editor", " Searching for textures in dir: '%s'", cString::To8Char(asPath).c_str());
 		tStringVec *apFileFormatsVec = Interface<cEngine>::Get()->GetResources()->GetBitmapLoaderHandler()->GetSupportedTypes();
 		for(tStringVecIt it = apFileFormatsVec->begin();it!=apFileFormatsVec->end();++it)
 		{
@@ -712,7 +713,7 @@ public:
 			
 			if(cPlatform::FileExists(sNewName))
 			{
-				Log("  Found texture '%s'\n", cString::To8Char(sNewName).c_str());
+				HPL_Info("Editor", "  Found texture '%s'", cString::To8Char(sNewName).c_str());
 				return true;
 			}
 		}
@@ -733,7 +734,7 @@ public:
 			cMaterial *pMat = pSubMesh->GetMaterial();
 			tString sMatName = pSubMesh->GetMaterialName();
 
-			Log("Loading material data for '%s'\n", pSubMesh->GetName().c_str());
+			HPL_Info("Editor", "Loading material data for '%s'", pSubMesh->GetName().c_str());
 
 			///////////////////////
 			//If a material is found, then make sure that it is valid. Meaning:
@@ -744,7 +745,7 @@ public:
 				tWString sMathPath = cString::GetFilePathW(pMat->GetFullPath());
 				if(sMathPath != sMeshPath && DirectoryHasImageFile(sMeshPath, sMatName))
 				{
-					Log(" Material path: '%s' and mesh path '%s' does not match! Valid textures also found in mesh path!\n",
+					HPL_Info("Editor", " Material path: '%s' and mesh path '%s' does not match! Valid textures also found in mesh path!",
 						cString::To8Char(sMathPath).c_str(), cString::To8Char(sMeshPath).c_str());
 					pSubMesh->SetMaterial(NULL);
 					pMat = NULL;
@@ -756,7 +757,7 @@ public:
 			cMaterialData *pExistingMatData = GetMaterialData(sMatName, false);
 			if(pExistingMatData)
 			{
-				Log(" Already found material data!\n");
+				HPL_Info("Editor", " Already found material data!");
 				if(pMat==NULL) 
 				{
 					pExistingMatData->mpMat->AddReference();
@@ -773,7 +774,7 @@ public:
 
 			if(pMat)
 			{
-				Log(" Using existing material!\n");
+				HPL_Info("Editor", " Using existing material!");
 				//CreateDefaultMaterial(pMesh, sMatName+"_temp");
 
 				pMatData->mpMat = pMat;
@@ -784,14 +785,14 @@ public:
 			}
 			else
 			{
-				Log(" Create default material!\n");
+				HPL_Info("Editor", " Create default material!");
 				CreateDefaultMaterial(pMesh, sMatName);
 
 				tString sMeshPath = cString::GetFilePath(cString::To8Char(pMesh->GetFullPath()));
 				tString sMatPath = cString::SetFilePath(sMatName, sMeshPath);
 				
 				pMat = Interface<cEngine>::Get()->GetResources()->GetMaterialManager()->CreateMaterial(sMatPath);
-				if(pMat==NULL) FatalError("Created material '%s' could not be loaded!\n",sMatPath.c_str());
+				if(pMat==NULL) HPL_Fatal("Editor", "Created material '%s' could not be loaded!",sMatPath.c_str());
 
 				pMatData->mpMat = pMat;
 				pSubMesh->SetMaterial(pMat);
@@ -859,7 +860,7 @@ public:
 		if(sExt == "dae" || sExt == "dae_anim" || sExt == "msh"/* || sExt == "fbx"*/)
 		{
 			pMesh = Interface<cEngine>::Get()->GetResources()->GetMeshManager()->CreateMesh(asFileName);
-			if(pMesh==NULL) FatalError("Could not load '%s'\n", asFileName.c_str());
+			if(pMesh==NULL) HPL_Fatal("Editor", "Could not load '%s'", asFileName.c_str());
 			gpEntity = mpWorld->CreateMeshEntity("Model",pMesh,false);
 			gpEntity->SetRenderFlagBit(eRenderableFlag_ShadowCaster, true);
 			
@@ -883,7 +884,7 @@ public:
 			//mtxTransform.SetTranslation(cVector3f(0,1,0));
 			
 			gpEntity = (cMeshEntity*)mpWorld->CreateEntity("Model",mtxTransform,asFileName,-1,true, cVector3f(1.0f) );
-			if(gpEntity==NULL) FatalError("Could not load '%s'\n", asFileName.c_str());
+			if(gpEntity==NULL) HPL_Fatal("Editor", "Could not load '%s'", asFileName.c_str());
 			pMesh = gpEntity->GetMesh();
 		}
 
@@ -917,14 +918,14 @@ public:
 
 		mpWindow->SetCaption("ModelView - "+cString::GetFileName(asFileName));
 
-		Log("--------- MODEL INFO ------------------\n");
+		HPL_Info("Editor", "--------- MODEL INFO ------------------");
 
 		//gpEntity->SetNormalizeAnimationWeights(false);
 
 		//MESH data
-		Log(" MESH\n");
-		Log("  Mesh path: '%s'\n", cString::To8Char(pMesh->GetFullPath()).c_str());
-		Log("  Submeshes: %d\n", pMesh->GetSubMeshNum());
+		HPL_Info("Editor", " MESH");
+		HPL_Info("Editor", "  Mesh path: '%s'", cString::To8Char(pMesh->GetFullPath()).c_str());
+		HPL_Info("Editor", "  Submeshes: %d", pMesh->GetSubMeshNum());
 		int lTotalPolygons =0;
 		for(int i=0; i<pMesh->GetSubMeshNum(); ++i)
 		{
@@ -932,41 +933,41 @@ public:
 			cSubMesh *pSubMesh = pMesh->GetSubMesh(i);
 			int lPolygons = pSubMesh->GetVertexBuffer()->GetVertexNum()/3;
 			
-			Log("   Name: '%s' \n", pSubMesh->GetName().c_str());
-			Log("   Material: '%s' \n", pSubMesh->GetMaterialName().c_str());
-			Log("   Polycount: %d\n", lPolygons);
-			Log("   -----\n");
+			HPL_Info("Editor", "   Name: '%s' ", pSubMesh->GetName().c_str());
+			HPL_Info("Editor", "   Material: '%s' ", pSubMesh->GetMaterialName().c_str());
+			HPL_Info("Editor", "   Polycount: %d", lPolygons);
+			HPL_Info("Editor", "   -----");
 			
 			lTotalPolygons += lPolygons;
 		}
-		Log("  Total Polycount: %d\n", lTotalPolygons);
-		Log("  Nodes: %d\n", pMesh->GetNodeNum());
+		HPL_Info("Editor", "  Total Polycount: %d", lTotalPolygons);
+		HPL_Info("Editor", "  Nodes: %d", pMesh->GetNodeNum());
 		for(int i=0; i<pMesh->GetNodeNum(); ++i)
 		{
 			cNode3D *pNode = pMesh->GetNode(i);
 			cNode3D *pParent = pNode->GetParent();
-			Log("   Name: '%s' Parent: '%s'\n",pNode->GetName().c_str(), pParent ? pParent->GetName().c_str() : "None");
-			Log("    Local Transform: %s\n", pNode->GetLocalMatrix().ToString().c_str());
+			HPL_Info("Editor", "   Name: '%s' Parent: '%s'",pNode->GetName().c_str(), pParent ? pParent->GetName().c_str() : "None");
+			HPL_Info("Editor", "    Local Transform: %s", pNode->GetLocalMatrix().ToString().c_str());
 		}
 		
 		//ANIMATION DATA
         if(pMesh->GetAnimationNum() > 0)
 		{
-			Log("\n");
+			HPL_Info("Editor", "");
 
-			Log(" ANIMATION\n");
+			HPL_Info("Editor", " ANIMATION");
 			for(int i=0; i<pMesh->GetAnimationNum(); ++i)
 			{
 				cAnimation *pAnim = pMesh->GetAnimation(i);
 				
-				Log("  Name: '%s'\n", pAnim->GetName().c_str());
-				Log("  Tracks: %d\n", pAnim->GetTrackNum());
-				Log("  Length: %f\n", pAnim->GetLength());
+				HPL_Info("Editor", "  Name: '%s'", pAnim->GetName().c_str());
+				HPL_Info("Editor", "  Tracks: %d", pAnim->GetTrackNum());
+				HPL_Info("Editor", "  Length: %f", pAnim->GetLength());
 
 				for(int track =0; track < pAnim->GetTrackNum(); ++track)
 				{
 					cAnimationTrack *pTrack = pAnim->GetTrack(track);
-					Log("   Name: '%s' Keyframes: %d\n",pTrack->GetName().c_str(),pTrack->GetKeyFrameNum());
+					HPL_Info("Editor", "   Name: '%s' Keyframes: %d",pTrack->GetName().c_str(),pTrack->GetKeyFrameNum());
 
 					//if(	cString::GetFirstStringPos(pTrack->GetName(),"joint5") >= 0 ||
 					//	cString::GetFirstStringPos(pTrack->GetName(),"joint6") >= 0)
@@ -976,11 +977,11 @@ public:
 						for(int frame =0; frame <pTrack->GetKeyFrameNum(); ++frame)
 						{
 							cKeyFrame *pFrame = pTrack->GetKeyFrame(frame);
-							Log("    %f (%s) | (%f %f %f %f)\n", pFrame->time,pFrame->trans.ToString().c_str(),
+							HPL_Info("Editor", "    %f (%s) | (%f %f %f %f)", pFrame->time,pFrame->trans.ToString().c_str(),
 												pFrame->rotation.v.x, pFrame->rotation.v.y, pFrame->rotation.v.z,
 												pFrame->rotation.w);
 						}
-						Log("-------\n\n");
+						HPL_Info("Editor", "-------\n\n");
 					}
 					else if(pTrack->GetKeyFrameNum()>0)
 					{
@@ -993,10 +994,10 @@ public:
 						}*/
 					}
 				}
-				Log(" -----\n");
+				HPL_Info("Editor", " -----");
 
 
-				Log(" - ANIM DEBUG:\n");
+				HPL_Info("Editor", " - ANIM DEBUG:");
 				//ANIMATION DEBUG
 				/*cAnimationTrack *pKnee1 = pAnim->GetTrackByName("servant_grunt_A_joint5");
 				cAnimationTrack *pKnee2 = pAnim->GetTrackByName("servant_grunt_A_joint6");
@@ -1039,7 +1040,7 @@ public:
 				
 
 
-				Log(" -----\n");
+				HPL_Info("Editor", " -----");
 			}
 
 			
@@ -1053,16 +1054,16 @@ public:
 		//SKELETON DATA
 		if(pMesh->GetSkeleton())
 		{
-			Log("\n");
+			HPL_Info("Editor", "");
 
-			Log(" SKELETON\n");
+			HPL_Info("Editor", " SKELETON");
 			cSkeleton *pSkeleton = pMesh->GetSkeleton();
-			Log("  Bones: %d\n", pSkeleton->GetBoneNum());
+			HPL_Info("Editor", "  Bones: %d", pSkeleton->GetBoneNum());
 			for(int bone = 0; bone != pSkeleton->GetBoneNum(); ++bone)
 			{
 				cBone *pBone = pSkeleton->GetBoneByIndex(bone);
 
-				Log("   Name: '%s' Pos: (%s)\n", pBone->GetName().c_str(), pBone->GetLocalTransform().GetTranslation().ToString().c_str());
+				HPL_Info("Editor", "   Name: '%s' Pos: (%s)", pBone->GetName().c_str(), pBone->GetLocalTransform().GetTranslation().ToString().c_str());
 				//Log("   BindPos: %s\n", pBone->GetLocalTransform().ToString().c_str());
 			
 				//Log(" -----\n");
@@ -1071,7 +1072,7 @@ public:
 		
 
 
-		Log("---------------------------------------\n");
+		HPL_Info("Editor", "---------------------------------------");
 
 	}
 	

@@ -203,10 +203,10 @@ int RIMTL_InitRenderer(struct RIRenderer &renderer, const struct RIBackendInit *
   RIMTLAutoreleasePool pool;
   renderer.mtl.device = mtlc_create_system_default_device();
   if (mtlc_device_is_nil(renderer.mtl.device)) {
-    hpl::Error("RI MTL: MTLCreateSystemDefaultDevice returned nil\n");
+    HPL_Error("Graphics", false, "RI MTL: MTLCreateSystemDefaultDevice returned nil");
     return RI_FAIL;
   }
-  hpl::Log("RI MTL: system device %s (API validation: MTL_DEBUG_LAYER=1)\n",
+  HPL_Info("Graphics", "RI MTL: system device %s (API validation: MTL_DEBUG_LAYER=1)",
            ns_string_utf8(mtlc_device_name(renderer.mtl.device)));
   return RI_SUCCESS;
 }
@@ -366,8 +366,8 @@ int RIMTL_EnumerateAdapters(struct RIRenderer &renderer, struct RIPhysicalAdapte
   // the engine targets nothing else on macOS.
   if (adapters && *numAdapters >= 1) {
     ri_mtl_populate_adapter(renderer.mtl.device, adapters[0]);
-    hpl::Log("RI MTL: adapter '%s' registry=%llx unified=%u metal3=%u apple=%u argbuf-tier=%u "
-             "working-set=%llu MiB\n",
+    HPL_Info("Graphics", "RI MTL: adapter '%s' registry=%llx unified=%u metal3=%u apple=%u argbuf-tier=%u "
+             "working-set=%llu MiB",
              adapters[0].name, (unsigned long long)adapters[0].luid,
              adapters[0].mtl.hasUnifiedMemory,
              adapters[0].mtl.isMetal3, adapters[0].mtl.isAppleGPU,
@@ -441,7 +441,7 @@ int RIMTL_InitDevice(struct RIDevice &device, const struct RIDeviceDesc *init) {
   device.mtl.visibilityCapacity = RI_MTL_VISIBILITY_CAPACITY;
   device.mtl.residency = new RIMTLResidency();
   device.mtl.visibilityUsed = 0;
-  hpl::Log("RI MTL: device ready (single serial queue, unified=%u)\n",
+  HPL_Info("Graphics", "RI MTL: device ready (single serial queue, unified=%u)",
            device.mtl.hasUnifiedMemory);
   return RI_SUCCESS;
 }
@@ -508,7 +508,7 @@ static void ri_mtl_cmd_completed(void *ctx) {
     fprintf(stderr, "RI MTL: command buffer failed: %s\n",
             ns_error_is_nil(err) ? "unknown error"
                                  : ns_string_utf8(ns_error_localized_description(err)));
-    hpl::Error("RI MTL: command buffer failed: %s\n",
+    HPL_Error("Graphics", false, "RI MTL: command buffer failed: %s",
                ns_error_is_nil(err) ? "unknown error"
                                     : ns_string_utf8(ns_error_localized_description(err)));
   }
@@ -628,7 +628,7 @@ int RIMTL_CreateBuffer(struct RIDevice &device, const struct RIBufferDesc &desc,
   const uint64_t size = desc.size ? desc.size : 4;
   out.mtl.buffer = mtlc_device_new_buffer(device.mtl.device, (mtlc_uinteger)size, options);
   if (mtlc_buffer_is_nil(out.mtl.buffer)) {
-    hpl::Error("RI MTL: newBufferWithLength(%llu) failed\n", (unsigned long long)size);
+    HPL_Error("Graphics", false, "RI MTL: newBufferWithLength(%llu) failed", (unsigned long long)size);
     return RI_FAIL;
   }
   out.mtl.storageMode = (uint8_t)mode;
@@ -742,7 +742,7 @@ int RIMTL_CreateTexture(struct RIDevice &device, const struct RITextureDesc &des
   RIMTLAutoreleasePool pool;
   const enum mtlc_pixel_format format = RIFormatToMTL(desc.format);
   if (format == MTLC_PIXEL_FORMAT_INVALID) {
-    hpl::Error("RI MTL: texture format %u (%s) has no Metal equivalent\n", desc.format,
+    HPL_Error("Graphics", false, "RI MTL: texture format %u (%s) has no Metal equivalent", desc.format,
                GetRIFormatProps(desc.format)->name);
     return RI_FAIL;
   }
@@ -785,7 +785,7 @@ int RIMTL_CreateTexture(struct RIDevice &device, const struct RITextureDesc &des
   out.mtl.texture = mtlc_device_new_texture(device.mtl.device, td);
   mtlc_texture_descriptor_release(td);
   if (mtlc_texture_is_nil(out.mtl.texture)) {
-    hpl::Error("RI MTL: newTextureWithDescriptor failed (%ux%u fmt %u)\n", desc.width,
+    HPL_Error("Graphics", false, "RI MTL: newTextureWithDescriptor failed (%ux%u fmt %u)", desc.width,
                desc.height, desc.format);
     return RI_FAIL;
   }
@@ -886,7 +886,7 @@ int RIMTL_CreateTextureView(struct RIDevice &device, const struct RITexture &tex
   struct ns_range slices = {parent3D ? 0u : desc.baseLayer, parent3D ? 1u : layerCount};
   out.mtl.texture = mtlc_texture_new_texture_view(tex.mtl.texture, format, type, levels, slices);
   if (mtlc_texture_is_nil(out.mtl.texture)) {
-    hpl::Error("RI MTL: newTextureView failed (fmt %u type %u mips %u+%u layers %u+%u)\n",
+    HPL_Error("Graphics", false, "RI MTL: newTextureView failed (fmt %u type %u mips %u+%u layers %u+%u)",
                (unsigned)format, (unsigned)type, desc.baseMip, mipCount, desc.baseLayer,
                layerCount);
     return RI_FAIL;
@@ -972,7 +972,7 @@ void RIMTL_CmdEnd(struct RIDevice &device, struct RICmd &cmd) {
   (void)device;
   RIMTLAutoreleasePool pool;
   if (!mtlc_render_command_encoder_is_nil(cmd.mtl.render)) {
-    hpl::Warning("RI MTL: command buffer ended inside a rendering scope\n");
+    HPL_Warning("Graphics", false, "RI MTL: command buffer ended inside a rendering scope");
     mtlc_render_command_encoder_end_encoding(cmd.mtl.render);
     mtlc_render_command_encoder_release(cmd.mtl.render);
     cmd.mtl.render = mtlc_render_command_encoder_from_id(nullptr);
@@ -1002,8 +1002,7 @@ void RIMTL_CloseTransientEncoder(struct RICmd &cmd) {
 }
 
 struct mtlc_compute_command_encoder RIMTL_ComputeEncoder(struct RICmd &cmd) {
-  assert(mtlc_render_command_encoder_is_nil(cmd.mtl.render) &&
-         "compute work recorded inside a rendering scope");
+  HPL_Assert(mtlc_render_command_encoder_is_nil(cmd.mtl.render), "compute work recorded inside a rendering scope");
   if (!mtlc_compute_command_encoder_is_nil(cmd.mtl.compute))
     return cmd.mtl.compute;
   RIMTL_CloseTransientEncoder(cmd);
@@ -1016,8 +1015,7 @@ struct mtlc_compute_command_encoder RIMTL_ComputeEncoder(struct RICmd &cmd) {
 }
 
 struct mtlc_blit_command_encoder RIMTL_BlitEncoder(struct RICmd &cmd) {
-  assert(mtlc_render_command_encoder_is_nil(cmd.mtl.render) &&
-         "blit work recorded inside a rendering scope");
+  HPL_Assert(mtlc_render_command_encoder_is_nil(cmd.mtl.render), "blit work recorded inside a rendering scope");
   if (!mtlc_blit_command_encoder_is_nil(cmd.mtl.blit))
     return cmd.mtl.blit;
   RIMTL_CloseTransientEncoder(cmd);

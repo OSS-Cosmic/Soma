@@ -469,7 +469,7 @@ static struct mtlc_library ri_mtl_library(RIDevice &device, const char *source, 
       device.mtl.device, ns_string_from_utf8_slice(source, size), options, &err);
   mtlc_compile_options_release(options);
   if (mtlc_library_is_nil(lib)) {
-    hpl::Error("RI MTL: MSL compile failed for '%s': %s\n", debugName ? debugName : "<program>",
+    HPL_Error("Graphics", false, "RI MTL: MSL compile failed for '%s': %s", debugName ? debugName : "<program>",
                ns_error_is_nil(err) ? "unknown error"
                                     : ns_string_utf8(ns_error_localized_description(err)));
     return lib;
@@ -495,14 +495,14 @@ RIMTLProgramState *RIMTL_ProgramCreate(struct RIDevice &device, const RIMTLProgr
     if (st.stage != hpl::RIProgram::PROGRAM_STAGE_VERTEX &&
         st.stage != hpl::RIProgram::PROGRAM_STAGE_FRAGMENT &&
         st.stage != hpl::RIProgram::PROGRAM_STAGE_COMPUTE) {
-      hpl::FatalError("RI MTL: program '%s' uses a ray-tracing stage, which Metal "
-                      "does not support\n",
+      HPL_Fatal("Graphics", "RI MTL: program '%s' uses a ray-tracing stage, which Metal "
+                      "does not support",
                       state->debugName.c_str());
       return nullptr;
     }
     struct mtlc_library lib = ri_mtl_library(device, st.source, st.sourceSize, debugName);
     if (mtlc_library_is_nil(lib))
-      hpl::FatalError("RI MTL: could not build the MSL library for '%s'\n",
+      HPL_Fatal("Graphics", "RI MTL: could not build the MSL library for '%s'",
                       state->debugName.c_str());
     // slangc renames entries that collide with MSL reserved names (a literal
     // `main` becomes `main_0`), so fall back to the suffixed spelling.
@@ -514,12 +514,12 @@ RIMTLProgramState *RIMTL_ProgramCreate(struct RIDevice &device, const RIMTLProgr
       state->functions[st.stage] = mtlc_library_new_function(lib, ri_mtl_str(fn.c_str()));
     }
     if (mtlc_function_is_nil(state->functions[st.stage]))
-      hpl::FatalError("RI MTL: program '%s' has no function '%s'\n", state->debugName.c_str(),
+      HPL_Fatal("Graphics", "RI MTL: program '%s' has no function '%s'", state->debugName.c_str(),
                       fn.c_str());
     if (!st.reflectionJson ||
         !ri_mtl_parse_reflection(*state, *st.reflectionJson, entry,
                                  st.stage == hpl::RIProgram::PROGRAM_STAGE_COMPUTE))
-      hpl::FatalError("RI MTL: program '%s' has unusable reflection for '%s'\n",
+      HPL_Fatal("Graphics", "RI MTL: program '%s' has unusable reflection for '%s'",
                       state->debugName.c_str(), entry);
   }
   for (const RIMTLSlot &s : state->slots) {
@@ -527,14 +527,14 @@ RIMTLProgramState *RIMTL_ProgramCreate(struct RIDevice &device, const RIMTLProgr
                            : s.kind == RI_MTL_SLOT_TEXTURE ? RI_MTL_MAX_TEXTURE_SLOTS
                                                            : RI_MTL_MAX_SAMPLER_SLOTS;
     if (s.index >= limit)
-      hpl::FatalError("RI MTL: program '%s' binds '%s' at slot %u, past the backend's "
-                      "budget of %u\n",
+      HPL_Fatal("Graphics", "RI MTL: program '%s' binds '%s' at slot %u, past the backend's "
+                      "budget of %u",
                       state->debugName.c_str(), s.name.c_str(), s.index, limit);
   }
   if (state->pushSlot >= (int32_t)RI_MTL_MAX_BUFFER_SLOTS ||
       state->bindlessSlot >= (int32_t)RI_MTL_MAX_BUFFER_SLOTS)
-    hpl::FatalError("RI MTL: program '%s' places push constants or gBindless past "
-                    "buffer slot %u\n",
+    HPL_Fatal("Graphics", "RI MTL: program '%s' places push constants or gBindless past "
+                    "buffer slot %u",
                     state->debugName.c_str(), RI_MTL_MAX_BUFFER_SLOTS);
   return state.release();
 }
@@ -671,7 +671,7 @@ static bool ri_mtl_build_pipeline(RIDevice &device, RIMTLProgramState &p, const 
   out.pso = mtlc_device_new_render_pipeline_state(device.mtl.device, pd, &err);
   mtlc_render_pipeline_descriptor_release(pd);
   if (mtlc_render_pipeline_state_is_nil(out.pso)) {
-    hpl::Error("RI MTL: render pipeline '%s' failed: %s\n", debugName ? debugName : p.debugName.c_str(),
+    HPL_Error("Graphics", false, "RI MTL: render pipeline '%s' failed: %s", debugName ? debugName : p.debugName.c_str(),
                ns_error_is_nil(err) ? "unknown error"
                                     : ns_string_utf8(ns_error_localized_description(err)));
     return false;
@@ -748,7 +748,7 @@ void RIMTL_ProgramBindComputePipeline(struct RIDevice &device, RIMTLProgramState
         device.mtl.device, p->functions[hpl::RIProgram::PROGRAM_STAGE_COMPUTE], &err);
     if (mtlc_compute_pipeline_state_is_nil(p->compute)) {
       p->computeFailed = true;
-      hpl::Error("RI MTL: compute pipeline '%s' failed: %s\n",
+      HPL_Error("Graphics", false, "RI MTL: compute pipeline '%s' failed: %s",
                  debugName ? debugName : p->debugName.c_str(),
                  ns_error_is_nil(err) ? "unknown error"
                                       : ns_string_utf8(ns_error_localized_description(err)));
@@ -813,7 +813,7 @@ void RIMTL_ProgramSetPushConstants(RIMTLProgramState *p, struct RICmd &cmd, uint
   if (!p || !s || !size || p->pushSlot < 0)
     return;
   if (offset + size > RI_MTL_MAX_PUSH_BYTES) {
-    assert(false && "push constants beyond the set*Bytes limit");
+    HPL_Assert(false, "push constants beyond the set*Bytes limit");
     return;
   }
   memcpy(s->push + offset, data, size);
@@ -841,9 +841,9 @@ bool RIMTL_ProgramBindBindless(RIMTLProgramState *p, struct RICmd &cmd, RIMTLBin
     for (size_t i = 0; match && i < b->ranges.size(); ++i)
       match = p->bindlessOffsets[i] == b->ranges[i].offset;
     if (!match)
-      hpl::Error("RI MTL: program '%s' expects a gBindless layout that differs from the "
+      HPL_Error("Graphics", false, "RI MTL: program '%s' expects a gBindless layout that differs from the "
                  "bindless set (%zu vs %zu members); shader and host bindings are out of "
-                 "step\n",
+                 "step",
                  p->debugName.c_str(), p->bindlessOffsets.size(), b->ranges.size());
   }
   if (s->bindless != b) {
@@ -887,13 +887,13 @@ RIMTLBindlessState *RIMTL_BindlessCreate(struct RIDevice &device,
   state->argumentBuffer =
       mtlc_device_new_buffer(device.mtl.device, state->size, MTLC_RESOURCE_STORAGE_MODE_SHARED);
   if (mtlc_buffer_is_nil(state->argumentBuffer)) {
-    hpl::Error("RI MTL: could not allocate the %u-byte bindless argument buffer\n", state->size);
+    HPL_Error("Graphics", false, "RI MTL: could not allocate the %u-byte bindless argument buffer", state->size);
     return nullptr;
   }
   mtlc_buffer_set_label(state->argumentBuffer, ri_mtl_str("RI bindless argument buffer"));
   state->cpu = (uint8_t *)mtlc_buffer_contents(state->argumentBuffer);
   memset(state->cpu, 0, state->size);
-  hpl::Log("RI MTL: bindless argument buffer %u bytes, %zu members\n", state->size,
+  HPL_Info("Graphics", "RI MTL: bindless argument buffer %u bytes, %zu members", state->size,
            state->ranges.size());
   return state.release();
 }

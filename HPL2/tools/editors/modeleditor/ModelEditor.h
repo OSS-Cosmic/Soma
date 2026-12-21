@@ -90,6 +90,12 @@ public:
 	// resource-relative path through the file searcher, then loads it.
 	void OpenStartupFile();
 
+	// For "--bake-emission": bakes the emission profile of the lights that have
+	// bake settings (of every light with abInit, which adds the defaults; of
+	// one light if named), saves the entity if that changed it and prints what
+	// it did. Call after OpenStartupFile(). Returns the process exit code.
+	int BakeEmission(const tString& asLight, bool abInit, bool abJson, const tString& asQuality);
+
 protected:
 	///////////////////////////
 	// Own functions

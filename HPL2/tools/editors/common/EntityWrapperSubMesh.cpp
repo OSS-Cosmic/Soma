@@ -208,6 +208,10 @@ bool cEntityWrapperTypeSubMesh::SetMesh(const tString& asFilename, bool abDelete
 		std::map<cBone*, int> mapBoneIDs;
 		iEntityWrapperType* pBoneType = mpWorld->GetEntityTypeByID(eEditorEntityType_Bone);
 
+		// Pair stored <Bone> data BY NAME, as for the submeshes above: the skeleton's
+		// order can differ from the .ent's, and index pairing hands a bone's ID, and
+		// with it the lights and billboards attached to it, to another bone.
+		std::vector<bool> vBoneDataUsed(avBoneData.size(), false);
 		tIntList::const_iterator itBoneIDs = alstBoneIDs.begin();
 		for(int i=0;i<pSkeleton->GetBoneNum();i++)
 		{
@@ -215,12 +219,28 @@ bool cEntityWrapperTypeSubMesh::SetMesh(const tString& asFilename, bool abDelete
 			
 			iEntityWrapperData* pData = NULL;
 			
-			if(bBoneDataEmpty || i>=(int)avBoneData.size())
+			if(bBoneDataEmpty==false)
+				for(size_t j=0;j<avBoneData.size();++j)
+					if(vBoneDataUsed[j]==false && avBoneData[j]->GetName()==pBone->GetName())
+					{ pData = avBoneData[j]; vBoneDataUsed[j]=true; break; }
+
+			if(pData==NULL)
 			{
 				pData = pBoneType->CreateData();
 				int lBoneID;
 				if(bBoneIDsEmpty)
-					lBoneID = mpWorld->GetFreeID();
+				{
+					// Not one a stored bone still to come has.
+					bool bTaken;
+					do
+					{
+						lBoneID = mpWorld->GetFreeID();
+						bTaken = false;
+						for(size_t j=0;j<avBoneData.size();++j)
+							bTaken = bTaken || avBoneData[j]->GetID()==lBoneID;
+					}
+					while(bTaken);
+				}
 				else
 				{
 					lBoneID = *itBoneIDs;
@@ -228,10 +248,7 @@ bool cEntityWrapperTypeSubMesh::SetMesh(const tString& asFilename, bool abDelete
 				}
 
 				pData->SetID(lBoneID);
-				avBoneData.push_back(pData);
 			}
-			else
-				pData = avBoneData[i];
 
 			pData->SetName(pBone->GetName());
 			pData->SetVec3f(eObjVec3f_Position, pBone->GetWorldTransform().GetTranslation());

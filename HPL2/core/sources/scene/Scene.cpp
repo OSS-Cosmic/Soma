@@ -96,14 +96,14 @@ namespace hpl {
 
 	cScene::~cScene()
 	{
-		Log("Exiting Scene Module\n");
-		Log("--------------------------------------------------------\n");
+		HPL_Info("Scene", "Exiting Scene Module");
+		HPL_Info("Scene", "--------------------------------------------------------");
 
 		STLDeleteAll(mlstViewports);
 		STLDeleteAll(mlstWorlds);
 		STLDeleteAll(mlstCameras);
 
-		Log("--------------------------------------------------------\n\n");
+		HPL_Info("Scene", "--------------------------------------------------------\n\n");
 	}
 
 	//-----------------------------------------------------------------------
@@ -180,8 +180,7 @@ namespace hpl {
 			if(pViewPort->IsVisible()==false) continue;
 			if(std::holds_alternative<cViewport::TargetSwapchain>(pViewPort->GetTarget())==false) continue;
 
-			assert(pPrimary == NULL &&
-				   "multiple visible swapchain-compositing viewports");
+			HPL_Assert(pPrimary == NULL, "multiple visible swapchain-compositing viewports");
 			pPrimary = pViewPort;
 #ifdef NDEBUG
 			break;
@@ -277,7 +276,7 @@ namespace hpl {
 			// block runs here (needs the scene's gui sets / Render3DGui).
 			if(std::holds_alternative<cViewport::TargetSwapchain>(pViewPort->GetTarget()))
 			{
-				assert(pViewPort == GetPrimaryViewport());
+				HPL_Assert(pViewPort == GetPrimaryViewport());
 
 				cCamera* pCamera = pViewPort->GetCamera();
 				cFrustum* pFrustum = pCamera ? pCamera->GetFrustum() : NULL;
@@ -389,13 +388,13 @@ namespace hpl {
 		tWString asPath = mpResources->GetFileSearcher()->GetFilePath(asFile);
 		if(asPath == _W(""))
 		{
-			Error("World '%s' doesn't exist\n",asFile.c_str());
+			HPL_Error("Scene", false, "World '%s' doesn't exist",asFile.c_str());
 			return NULL;
 		}
 
 		cWorld* pWorld = mpResources->GetWorldLoaderHandler()->LoadWorld(asPath, aFlags);
 		if(pWorld==NULL){
-			Error("Couldn't load world from '%s'\n",cString::To8Char(asPath).c_str());
+			HPL_Error("Scene", false, "Couldn't load world from '%s'",cString::To8Char(asPath).c_str());
 			return NULL;
 		}
 

@@ -36,6 +36,19 @@ newoption {
 }
 
 newoption {
+    trigger = "with-asserts",
+    value = "default/yes/no",
+    description = "HPL_Assert / HPL_Verify checks (system/Trace.h). default: on in Debug, "
+        .. "off in Release. yes: forced on in every configuration. no: compiled out everywhere.",
+    allowed = {
+        { "default", "Follow the configuration (on in Debug, off in Release)" },
+        { "yes", "Force asserts on (HPL_ENABLE_ASSERTS=1)" },
+        { "no", "Force asserts off (HPL_ENABLE_ASSERTS=0)" },
+    },
+    default = "default",
+}
+
+newoption {
     trigger = "with-fsr",
     value = "yes/no",
     description = "Build and link the FidelityFX Super Resolution SDK (default yes; "

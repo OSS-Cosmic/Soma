@@ -18,6 +18,7 @@
  */
 
 #include "EditorWindowEntityEditBoxEntity.h"
+#include "system/Trace.h"
 
 #include "EntityWrapperEntity.h"
 
@@ -160,11 +161,11 @@ bool cEditorWindowEntityEditBoxEntity::OpenModelEditorCallback(iWidget* apWidget
 	tString sFile = mpEntity->GetFilename();
 	if(sFile.empty())
 	{
-		Warning("[ModelEditor] selected entity has no .ent file to edit\n");
+		HPL_Warning("Editor", false, "[ModelEditor] selected entity has no .ent file to edit");
 		return true;
 	}
 
-	Log("[ModelEditor] launch requested for '%s'\n", sFile.c_str());
+	HPL_Info("Editor", "[ModelEditor] launch requested for '%s'", sFile.c_str());
 	if(iEditorHostActions* pHost = dynamic_cast<iEditorHostActions*>(mpEditor))
 		pHost->OpenInModelEditor(sFile);
 
@@ -179,7 +180,7 @@ bool cEditorWindowEntityEditBoxEntity::EditContentsCallback(iWidget* apWidget, c
 	tString sFile = mpEntity->GetFilename();
 	if(sFile.empty())
 	{
-		Warning("[EntFileScope] selected entity has no .ent file to edit\n");
+		HPL_Warning("Editor", false, "[EntFileScope] selected entity has no .ent file to edit");
 		return true;
 	}
 

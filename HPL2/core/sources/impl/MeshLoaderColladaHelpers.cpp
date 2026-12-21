@@ -165,7 +165,7 @@ namespace hpl {
 		cColladaNode* pNode = apScene->GetNode(aAnim.msTargetNode);
 		if(pNode==NULL)
 		{
-			Error("Couldn't find node '%s' for animation id '%s'\n",aAnim.msTargetNode.c_str(), aAnim.msId.c_str());
+			HPL_Error("System", false, "Couldn't find node '%s' for animation id '%s'",aAnim.msTargetNode.c_str(), aAnim.msId.c_str());
 			return NULL;
 		}
 
@@ -176,7 +176,7 @@ namespace hpl {
 			pBone = apSkeleton->GetBoneByName(aAnim.msTargetNode);
 			if(pBone == NULL)
 			{
-				Error("Couldn't find bone '%s'\n",aAnim.msTargetNode.c_str());
+				HPL_Error("System", false, "Couldn't find bone '%s'",aAnim.msTargetNode.c_str());
 				return NULL;
 			}
 		}
@@ -193,7 +193,7 @@ namespace hpl {
 
 			tFloatVec *pValueVec = aAnim.GetSourceVec(Sampler.msTimeArray);
 			if(pValueVec == NULL){
-				Error("Time array not found in sampler '%s'!\n",Sampler.msId.c_str());
+				HPL_Error("System", false, "Time array not found in sampler '%s'!",Sampler.msId.c_str());
 				return NULL;
 			}
 			
@@ -229,7 +229,7 @@ namespace hpl {
 			//Get the times
 			tFloatVec *pTimeVec = aAnim.GetSourceVec(Sampler.msTimeArray);
 			if(pTimeVec == NULL){
-				Error("Time array not found!\n");
+				HPL_Error("System", false, "Time array not found!");
 				return NULL;
 			}
 			
@@ -249,7 +249,7 @@ namespace hpl {
 			//Get the values for the transformation
 			tFloatVec *pValueVec = aAnim.GetSourceVec(Sampler.msValueArray);
 			if(pValueVec == NULL){
-				Error("Value array not found!\n");
+				HPL_Error("System", false, "Value array not found!");
 				return NULL;
 			}
 			
@@ -270,7 +270,7 @@ namespace hpl {
 
 					//Get the temp data:
 					cTempAnimData * pTempData = GetTempAnimData((*pTimeVec)[j], vTempData);
-					if(pTempData==NULL){ Error("Code error at %d\n",__LINE__); return NULL;}
+					if(pTempData==NULL){ HPL_Error("System", false, "Code error at %d",__LINE__); return NULL;}
 
 					// XYZ
 					if(sExt=="")
@@ -364,7 +364,7 @@ namespace hpl {
 				{	
 					//Get the temp data:
 					cTempAnimData * pTempData = GetTempAnimData((*pTimeVec)[j], vTempData);
-					if(pTempData==NULL){ Error("Code error at %d\n",__LINE__); return NULL;}
+					if(pTempData==NULL){ HPL_Error("System", false, "Code error at %d",__LINE__); return NULL;}
 
 					pTempData->mvRot += (cVector3f(pTrans->mvValues[0],
 																  pTrans->mvValues[1],
@@ -438,7 +438,7 @@ namespace hpl {
 				{	
 					//Get the temp data:
 					cTempAnimData * pTempData = GetTempAnimData((*pTimeVec)[j], vTempData);
-					if(pTempData==NULL){ Error("Code error at %d\n",__LINE__); return NULL;}
+					if(pTempData==NULL){ HPL_Error("System", false, "Code error at %d",__LINE__); return NULL;}
 
 					cMatrixf mtxFrame = GetMatrix(cMatrixf(&(*pValueVec)[j*16]));
 
@@ -721,7 +721,7 @@ namespace hpl {
 			{
 				tinyxml2::XMLElement *pTypeElem = pTechniqueCommonElem->FirstChildElement();
 				if(pTypeElem==NULL){
-					Log("No Type element found!\n");
+					HPL_Info("System", "No Type element found!");
 					continue;
 				}
 				
@@ -832,7 +832,7 @@ namespace hpl {
 			/////////////////////////////////////////////
 			//Check what animation to use.
 			tinyxml2::XMLElement *pTestChannelElem = pAnimElem->FirstChildElement("channel");
-			if(pTestChannelElem==NULL){Warning("Animation missing channel!\n");	continue;}
+			if(pTestChannelElem==NULL){HPL_Warning("System", false, "Animation missing channel!");	continue;}
 			
 			//Get target node name
 			tString sTestTarget = cString::ToString(pTestChannelElem->Attribute("target"),"");
@@ -1125,7 +1125,7 @@ namespace hpl {
 			///////////////////////////////////////
 			// Get Skin element.
 			tinyxml2::XMLElement *pSkinElem = pCtrlElem->FirstChildElement("skin");
-			if(pSkinElem==NULL){ Error("No Skin found in controller!\n"); continue;}
+			if(pSkinElem==NULL){ HPL_Error("System", false, "No Skin found in controller!"); continue;}
 			
 			Controller.msTarget = cString::ToString(pSkinElem->Attribute("source"),"");
 			GetAdress(Controller.msTarget);
@@ -1142,7 +1142,7 @@ namespace hpl {
 			}
 			else
 			{
-				Warning("No bind matrix in controller '%s' using identity\n",Controller.msId.c_str());
+				HPL_Warning("System", false, "No bind matrix in controller '%s' using identity",Controller.msId.c_str());
 				Controller.m_mtxBindShapeMatrix = cMatrixf::Identity;
 			}
 			
@@ -1158,7 +1158,7 @@ namespace hpl {
 			// Load Joint information
 			{
 				tinyxml2::XMLElement *pJointsElem = pSkinElem->FirstChildElement("joints");
-				if(pJointsElem==NULL){ Warning("Couldn't find joint element for controller!\n"); continue;}
+				if(pJointsElem==NULL){ HPL_Warning("System", false, "Couldn't find joint element for controller!"); continue;}
 				
 				tinyxml2::XMLElement *pInputElem = pJointsElem->FirstChildElement("input");
 				for(; pInputElem != NULL; pInputElem = pInputElem->NextSiblingElement("input"))
@@ -1183,7 +1183,7 @@ namespace hpl {
 			// Load Joint weight info
 			{
 				tinyxml2::XMLElement *pJointWeightElem = pSkinElem->FirstChildElement("vertex_weights");
-				if(pJointWeightElem==NULL){ Warning("Couldn't find vertex_weights element for controller!\n"); continue;}
+				if(pJointWeightElem==NULL){ HPL_Warning("System", false, "Couldn't find vertex_weights element for controller!"); continue;}
 
 				tinyxml2::XMLElement *pInputElem = pJointWeightElem->FirstChildElement("input");
 				for(; pInputElem != NULL; pInputElem = pInputElem->NextSiblingElement("input"))
@@ -1219,7 +1219,7 @@ namespace hpl {
 				if(sId == sJointNameSource)
 				{
 					tinyxml2::XMLElement *pNameArrayElem = pSourceElem->FirstChildElement("Name_array");
-					if(pNameArrayElem==NULL){ Warning("Couldn't find name array!\n"); continue;}
+					if(pNameArrayElem==NULL){ HPL_Warning("System", false, "Couldn't find name array!"); continue;}
                     
 					int lCount = cString::ToInt(pNameArrayElem->Attribute("count"),0);
 
@@ -1227,7 +1227,7 @@ namespace hpl {
 					Controller.mvJoints.reserve(lCount);
 					
 					tinyxml2::XMLText *pNameText = pNameArrayElem->FirstChild()->ToText();
-					if(pNameText==NULL){ Error("No joint name data found!\n"); continue;}
+					if(pNameText==NULL){ HPL_Error("System", false, "No joint name data found!"); continue;}
 					
 					tStringVec vJoints;
 
@@ -1275,13 +1275,13 @@ namespace hpl {
 				else if(sId == sJointWeightSource || sId == sJointMatrixSource)
 				{
 					tinyxml2::XMLElement *pFloatArrayElem = pSourceElem->FirstChildElement("float_array");
-					if(pFloatArrayElem==NULL){ Warning("Couldn't find name array!\n"); continue;}
+					if(pFloatArrayElem==NULL){ HPL_Warning("System", false, "Couldn't find name array!"); continue;}
 					
 					int lCount = cString::ToInt(pFloatArrayElem->Attribute("count"),0);
 
 					//Get the text data
 					tinyxml2::XMLText *pText = pFloatArrayElem->FirstChild()->ToText();
-					if(pText==NULL){ Error("No value data found!\n"); return;}
+					if(pText==NULL){ HPL_Error("System", false, "No value data found!"); return;}
 					
 					//Convert text to floats
 					tFloatVec vValVec;
@@ -1313,16 +1313,16 @@ namespace hpl {
 			// Get joint - vertex pairs.
 			{
 				tinyxml2::XMLElement *pJointWeightElem = pSkinElem->FirstChildElement("vertex_weights");
-				if(pJointWeightElem==NULL){ Warning("Couldn't find vertex_weights element for controller!\n"); continue;}
+				if(pJointWeightElem==NULL){ HPL_Warning("System", false, "Couldn't find vertex_weights element for controller!"); continue;}
 				
 				////////////////////////////
 				// Vcount - get the number of joints for each vertex.
 				tinyxml2::XMLElement *pVCountElem = pJointWeightElem->FirstChildElement("vcount");
-				if(pVCountElem==NULL){ Warning("Couldn't find vertex_weights vcount element for controller!\n"); continue;}
+				if(pVCountElem==NULL){ HPL_Warning("System", false, "Couldn't find vertex_weights vcount element for controller!"); continue;}
 
 				//Get the text data
 				tinyxml2::XMLText *pVCountText = pVCountElem->FirstChild()->ToText();
-				if(pVCountText==NULL){ Error("No value data found!\n"); continue;}
+				if(pVCountText==NULL){ HPL_Error("System", false, "No value data found!"); continue;}
 
                 tIntVec vVCount;
 				cString::GetIntVec(pVCountText->Value(),vVCount);
@@ -1330,11 +1330,11 @@ namespace hpl {
 				/////////////////////////////
 				//V - Get the pairs
 				tinyxml2::XMLElement *pVElem = pJointWeightElem->FirstChildElement("v");
-				if(pVElem==NULL){ Warning("Couldn't find vertex_weights v element for controller!\n"); continue;}
+				if(pVElem==NULL){ HPL_Warning("System", false, "Couldn't find vertex_weights v element for controller!"); continue;}
 
 				//Get the text data
 				tinyxml2::XMLText *pVText = pVElem->FirstChild()->ToText();
-				if(pVText==NULL){ Error("No value data found!\n"); continue;}
+				if(pVText==NULL){ HPL_Error("System", false, "No value data found!"); continue;}
 
 				tIntVec vV;
 				cString::GetIntVec(pVText->Value(),vV);
@@ -1508,7 +1508,7 @@ namespace hpl {
 			//Get the "real" name for the vertices
 			//This always includes postions and can include normals and tex coords aswell.
 			tinyxml2::XMLElement* pVerticesElem = pMeshElem->FirstChildElement("vertices");
-			if(pVerticesElem==NULL){ Error("Vertices not found!\n"); return;}
+			if(pVerticesElem==NULL){ HPL_Error("System", false, "Vertices not found!"); return;}
 
 			//Iterate the inputs
 			tinyxml2::XMLElement* pVtxInput = pVerticesElem->FirstChildElement("input");
@@ -1561,13 +1561,13 @@ namespace hpl {
 			{
 				pTriElem = pMeshElem->FirstChildElement("polylist");
 				if(pTriElem && pTriElem->NextSiblingElement("polylist"))
-					Warning("Geometry '%s' seem to have multitexturing!\n",Geometry.msName.c_str());
+					HPL_Warning("System", false, "Geometry '%s' seem to have multitexturing!",Geometry.msName.c_str());
 
 			}
 			else
 			{
 				if(pTriElem->NextSiblingElement("triangles"))
-					Warning("Geometry '%s' seem to have multitexturing!\n",Geometry.msName.c_str());
+					HPL_Warning("System", false, "Geometry '%s' seem to have multitexturing!",Geometry.msName.c_str());
 				
 			}
 
@@ -1576,7 +1576,7 @@ namespace hpl {
 				//Warning("No triangle or polylist element found, testing polygons.\n");
 				pTriElem = pMeshElem->FirstChildElement("polygons");
 				if(pTriElem==NULL){ 
-					Error("No Polygons found!\n"); return;
+					HPL_Error("System", false, "No Polygons found!"); return;
 				}
 			}
 			int lTriElements =0;
@@ -1650,11 +1650,11 @@ namespace hpl {
 
 			//Check so that none of the arrays are missing
 			if(Geometry.mlNormArrayIdx<0){
-				Warning("No normals for geometry '%s'\n",Geometry.msName.c_str());
+				HPL_Warning("System", false, "No normals for geometry '%s'",Geometry.msName.c_str());
 				continue;
 			}
 			if(Geometry.mlTexArrayIdx<0 && Geometry.msName[0] != '_'){
-				Warning("No tex coords for geometry '%s'\n",Geometry.msName.c_str());
+				HPL_Warning("System", false, "No tex coords for geometry '%s'",Geometry.msName.c_str());
 				continue;
 			}
 			if(Geometry.mlTexIdxNum < 0) Geometry.mlTexIdxNum = 0;
@@ -1691,7 +1691,7 @@ namespace hpl {
 			while(pPElem)
 			{
 				tinyxml2::XMLText *pText = pPElem->FirstChild()->ToText();
-				if(pText==NULL){ Error("No tri data found!\n"); return;}
+				if(pText==NULL){ HPL_Error("System", false, "No tri data found!"); return;}
 
 				//Get the indices for the triangle
 				tIntVec vIndexArray;
@@ -1799,11 +1799,11 @@ namespace hpl {
 		//Get some info on the build up of the array
 		tinyxml2::XMLElement* pTechniqueElem = apSourceElem->FirstChildElement("technique_common");
 		if(pTechniqueElem==NULL) pTechniqueElem = apSourceElem->FirstChildElement("technique");
-		if(pTechniqueElem==NULL){ Warning("No technique or technique_common element found!\n"); return;}
+		if(pTechniqueElem==NULL){ HPL_Warning("System", false, "No technique or technique_common element found!"); return;}
 
 		//Get some attributes from the accessor
 		tinyxml2::XMLElement* pAccessor = pTechniqueElem->FirstChildElement("accessor");
-		if(pAccessor==NULL){ Warning("No accessor element for source data found!\n"); return;}
+		if(pAccessor==NULL){ HPL_Warning("System", false, "No accessor element for source data found!"); return;}
 
 		int lElements = cString::ToInt(pAccessor->Attribute("stride"),0);
 		int lVtxCount = cString::ToInt(pAccessor->Attribute("count"),0);
@@ -1817,12 +1817,12 @@ namespace hpl {
 			//try with array as well.
 			pDataElem = apSourceElem->FirstChildElement("array");
 			if(pDataElem==NULL){
-				Warning("No data found!\n"); return;
+				HPL_Warning("System", false, "No data found!"); return;
 			}
 		}
 
 		tinyxml2::XMLText* pTextElem = pDataElem->FirstChild()->ToText();
-		if(pTextElem==NULL){ Warning("No text found!\n"); return;}
+		if(pTextElem==NULL){ HPL_Warning("System", false, "No text found!"); return;}
 
 		const char* pChars = pTextElem->Value();
 
@@ -1934,7 +1934,7 @@ namespace hpl {
 						}
 						else
 						{
-							Warning("Data element '%s' missing from newparam '%s'\n",sDataName.c_str(),
+							HPL_Warning("System", false, "Data element '%s' missing from newparam '%s'",sDataName.c_str(),
 																				newParam.msId.c_str());
 						}
 					}
@@ -1946,19 +1946,19 @@ namespace hpl {
 				//Get the first technique
 				tinyxml2::XMLElement *pTechniqueElem = pProfileCommon->FirstChildElement("technique");
 				if(pTechniqueElem==NULL){
-					Warning("No effect technique element found!\n");
+					HPL_Warning("System", false, "No effect technique element found!");
 					continue;
 				}
 
 				tinyxml2::XMLElement *pTypeElem = pTechniqueElem->FirstChildElement();
 				if(pTypeElem==NULL){
-					Warning("No effect type element found!\n");
+					HPL_Warning("System", false, "No effect type element found!");
 					continue;
 				}
 				if(cString::ToString(pTypeElem->Value(), "") == "extra"){
 					pTypeElem = pTypeElem->NextSiblingElement();
 					if(pTypeElem==NULL){
-						Warning("No effect type element found!\n");
+						HPL_Warning("System", false, "No effect type element found!");
 						continue;
 					}
 				}
@@ -1983,7 +1983,7 @@ namespace hpl {
 				}
 				else
 				{
-					Warning("No diffuse effect element!\n");
+					HPL_Warning("System", false, "No diffuse effect element!");
 				}
 			}
 			/////////////////////////////////////////
@@ -2066,13 +2066,13 @@ namespace hpl {
 				//Just gonna look for a texture.
 
 				tinyxml2::XMLElement* pShaderElem = pMaterialElem->FirstChildElement("shader");
-				if(pShaderElem==NULL){ Warning("No shader found!\n"); continue;}
+				if(pShaderElem==NULL){ HPL_Warning("System", false, "No shader found!"); continue;}
 
 				tinyxml2::XMLElement* pTechElem = pShaderElem->FirstChildElement("technique");
-				if(pTechElem==NULL){ Warning("No technique found!\n"); continue;}
+				if(pTechElem==NULL){ HPL_Warning("System", false, "No technique found!"); continue;}
 
 				tinyxml2::XMLElement* pPassElem = pTechElem->FirstChildElement("pass");
-				if(pPassElem==NULL){ Warning("No pass found!\n"); continue;}
+				if(pPassElem==NULL){ HPL_Warning("System", false, "No pass found!"); continue;}
 
 				//Iterate through the inputs and try to find a texture
 				tinyxml2::XMLElement* pInputElem = pPassElem->FirstChildElement("input");
@@ -2224,7 +2224,7 @@ namespace hpl {
 		int lLoadedVtxNum = (int)vFloatData.size() / alElements;
 		if(lLoadedVtxNum != alVtxCount)
 		{
-			Warning("Vertex array in does not have correct number of values stored. %d instead of %d\n", vFloatData.size(), alElements * alVtxCount);
+			HPL_Warning("System", false, "Vertex array in does not have correct number of values stored. %d instead of %d", vFloatData.size(), alElements * alVtxCount);
 		}
 		
 		for(int i=0; i<alVtxCount; ++i)
@@ -2322,7 +2322,7 @@ namespace hpl {
 
 		if(sTexId == "")
 		{
-			Warning("Material '%s' was not found!\n",asMaterial.c_str());
+			HPL_Warning("System", false, "Material '%s' was not found!",asMaterial.c_str());
 			return "";
 		}
 
@@ -2340,7 +2340,7 @@ namespace hpl {
 
 		if(sFileId == "")
 		{
-			Warning("Texture '%s' was not found!\n",sTexId.c_str());
+			HPL_Warning("System", false, "Texture '%s' was not found!",sTexId.c_str());
 			return "";
 		}
 
@@ -2353,7 +2353,7 @@ namespace hpl {
 			}
 		}
 
-		Warning("Couldn't file image file id '%s'\n",sFileId.c_str());
+		HPL_Warning("System", false, "Couldn't file image file id '%s'",sFileId.c_str());
 
 		return "";
 	}

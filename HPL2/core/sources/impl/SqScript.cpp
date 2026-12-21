@@ -93,7 +93,7 @@ namespace hpl {
 		}
 		if(builder->AddSectionFromFile(sPath.c_str()) < 0)
 		{
-			Error("Couldn't include script '%s' (from '%s')\n", include, from);
+			HPL_Error("System", false, "Couldn't include script '%s' (from '%s')", include, from);
 			return -1;
 		}
 		return 0;
@@ -124,7 +124,7 @@ namespace hpl {
 		{
 			pCharBuffer = LoadCharBuffer(asFileName,lLength);
 			if(pCharBuffer==NULL){
-				Error("Couldn't load script '%s'!\n",asFileName.c_str());
+				HPL_Error("System", false, "Couldn't load script '%s'!",asFileName.c_str());
 				return false;
 			}
 		}
@@ -186,7 +186,7 @@ namespace hpl {
 		builder.SetIncludeCallback(IncludeCallback, NULL);
 		if(builder.StartNewModule(mpScriptEngine, msModuleName.c_str()) < 0)
 		{
-			Error("Couldn't start script module '%s'!\n", msModuleName.c_str());
+			HPL_Error("System", false, "Couldn't start script module '%s'!", msModuleName.c_str());
 			hplDeleteArray(pCharBuffer);
 			return false;
 		}
@@ -196,7 +196,7 @@ namespace hpl {
 		tString sScriptData(pCharBuffer, lLength);
 		if(builder.AddSectionFromMemory(sScriptData.c_str(), sSectionName.c_str()) < 0)
 		{
-			Error("Couldn't add script '%s'!\n", sSectionName.c_str());
+			HPL_Error("System", false, "Couldn't add script '%s'!", sSectionName.c_str());
 			if(apCompileMessages) *apCompileMessages = mpScriptOutput->GetMessage();
 			mpScriptOutput->Display();
 			mpScriptOutput->Clear();
@@ -209,11 +209,11 @@ namespace hpl {
 
 		if(lBuildOutput<0)
 		{
-			Error("Couldn't build script '%s'!\n",cString::To8Char(asFileName).c_str());
-			Log("------- SCRIPT OUTPUT BEGIN --------------------------\n");
+			HPL_Error("System", false, "Couldn't build script '%s'!",cString::To8Char(asFileName).c_str());
+			HPL_Info("System", "------- SCRIPT OUTPUT BEGIN --------------------------");
 			mpScriptOutput->Display();
 			mpScriptOutput->Clear();
-			Log("------- SCRIPT OUTPUT END ----------------------------\n");
+			HPL_Info("System", "------- SCRIPT OUTPUT END ----------------------------");
 			
 			hplDeleteArray(pCharBuffer);
 			return false;
@@ -277,7 +277,7 @@ namespace hpl {
 			const char *pSection = NULL;
 			int lLine = pCtx->GetExceptionLineNumber(NULL, &pSection);
 			const tString sExFunc = pExFunc ? pExFunc->GetDeclaration() : "?";
-			Error("Script exception in '%s' (%s): %s [at '%s' %s:%d]\n", asLabel.c_str(), msModuleName.c_str(),
+			HPL_Error("System", false, "Script exception in '%s' (%s): %s [at '%s' %s:%d]", asLabel.c_str(), msModuleName.c_str(),
 				  pCtx->GetExceptionString() ? pCtx->GetExceptionString() : "",
 				  sExFunc.c_str(), pSection ? pSection : "?", lLine);
 		}
@@ -371,7 +371,7 @@ namespace hpl {
 		if(pType==NULL || (pType->GetFlags() & asOBJ_SCRIPT_OBJECT)==0) return NULL;
 		asIScriptObject *pObject = static_cast<asIScriptObject*>(mpScriptEngine->CreateScriptObject(pType));
 		if(pObject==NULL)
-			Error("Couldn't create script object '%s' in '%s'\n", asClassName.c_str(), msModuleName.c_str());
+			HPL_Error("System", false, "Couldn't create script object '%s' in '%s'", asClassName.c_str(), msModuleName.c_str());
 		return pObject;
 	}
 
@@ -387,7 +387,7 @@ namespace hpl {
 		mpObject = static_cast<asIScriptObject*>(mpScriptEngine->CreateScriptObject(pType));
 		if(mpObject==NULL)
 		{
-			Error("Couldn't create script object '%s' in '%s'\n", asClassName.c_str(), msModuleName.c_str());
+			HPL_Error("System", false, "Couldn't create script object '%s' in '%s'", asClassName.c_str(), msModuleName.c_str());
 			return false;
 		}
 
@@ -430,7 +430,7 @@ namespace hpl {
 			asIScriptFunction *pExFunc = mpContext->GetExceptionFunction();
 			const char *pSection = NULL;
 			int lLine = mpContext->GetExceptionLineNumber(NULL, &pSection);
-			Error("Script exception in '%s' (%s): %s [at '%s' %s:%d]\n", asFuncName.c_str(), msModuleName.c_str(),
+			HPL_Error("System", false, "Script exception in '%s' (%s): %s [at '%s' %s:%d]", asFuncName.c_str(), msModuleName.c_str(),
 				  mpContext->GetExceptionString() ? mpContext->GetExceptionString() : "",
 				  pExFunc ? pExFunc->GetDeclaration() : "?", pSection ? pSection : "?", lLine);
 		}

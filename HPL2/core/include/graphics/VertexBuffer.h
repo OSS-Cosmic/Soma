@@ -21,6 +21,7 @@
 #define HPL_VERTEXBUFFER_H
 
 #include "graphics/GraphicsTypes.h"
+#include "system/Trace.h"
 #include "math/MathTypes.h"
 #include "system/SystemTypes.h"
 #include "math/BoundingVolume.h"
@@ -66,7 +67,7 @@ public:
     size_t NumElements() const;
 
     template <typename TData> std::span<TData> GetElements() {
-      assert(sizeof(TData) == Stride() && "Data must be same size as stride");
+      HPL_Assert(sizeof(TData) == Stride(), "Data must be same size as stride");
       return std::span<TData *>(reinterpret_cast<TData *>(m_shadowData.data()),
                                 m_shadowData.size() / Stride());
     }
@@ -74,14 +75,12 @@ public:
     std::span<uint8_t> Data() const { return m_shadowData; }
 
     template <typename TData> TData &GetElement(size_t index) {
-      assert(sizeof(TData) <= Stride() &&
-             "Date must be less than or equal to stride");
+      HPL_Assert(sizeof(TData) <= Stride(), "Date must be less than or equal to stride");
       return *reinterpret_cast<TData *>(m_shadowData.data() + index * Stride());
     }
 
     template <typename TData> const TData &GetElement(size_t index) const {
-      assert(sizeof(TData) <= Stride() &&
-             "Date must be less than or equal to stride");
+      HPL_Assert(sizeof(TData) <= Stride(), "Date must be less than or equal to stride");
       return *reinterpret_cast<TData *>(m_shadowData.data() + index * Stride());
     }
 

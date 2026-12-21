@@ -1,4 +1,5 @@
 #include "graphics/BindlessPool.h"
+#include "system/Trace.h"
 #include <cassert>
 #include <cstring>
 
@@ -36,7 +37,7 @@ void LRUCache::free(hash_t cookie) {
 }
 
 void LRUCache::detachSlot(struct BindlessPoolSlot *slot) {
-  assert(slot);
+  HPL_Assert(slot);
   // Queue. The head/tail updates are independent tests, not an if/else chain:
   // a single-element queue has the slot as BOTH queueBegin and queueEnd, and
   // an else-if would clear only one of them, leaving the other dangling at a
@@ -74,7 +75,7 @@ void LRUCache::detachSlot(struct BindlessPoolSlot *slot) {
   }
 }
 void LRUCache::attachSlot(struct BindlessPoolSlot *slot) {
-  assert(slot);
+  HPL_Assert(slot);
   {
     slot->quNext = NULL;
     slot->quPrev = queueEnd;

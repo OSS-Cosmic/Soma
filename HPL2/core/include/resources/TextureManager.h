@@ -100,6 +100,11 @@ namespace hpl {
 		// slot is returned when the Image is destroyed (ReleaseImageBindlessSlot).
 		void RegisterRuntimeImage(Image* apImage) { AssignBindlessSlot(apImage, false); }
 
+		// True when the texture file holds six cube faces. Reads only the bitmap,
+		// or the already loaded Image, so the caller can pick Create2DImage or
+		// CreateCubeMapImage without a failed load being cached under the name.
+		bool IsCubeMapFile(const tString& asName);
+
 	private:
 		SharedResourceHandle<Image> _wrapperImageResource(const tString& asName, std::function<Image*(const tString& asName, const tWString& path, cBitmap* bitmap)> createImageHandler);
 		Image* FindImageResource(const tString &asName, tWString &asFilePath);

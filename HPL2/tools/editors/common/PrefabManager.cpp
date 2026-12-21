@@ -18,10 +18,12 @@
  */
 
 #include "PrefabManager.h"
+#include "system/Trace.h"
 
 #include "EditorBaseClasses.h"
 
 #include <tinyxml2.h>
+#include <filesystem>
 #include "resources/XmlHelper.h"
 
 //----------------------------------------------------------------------------
@@ -191,20 +193,42 @@ void cPrefabManager::SetPendingDoc(const tString& asEntFile, tinyxml2::XMLDocume
 
 //----------------------------------------------------------------------------
 
-void cPrefabManager::OnExternalFileChange(const tString& asEntFile, bool abBroadcast)
+static long long FileStamp(const tString& asPath)
+{
+	std::error_code ec;
+	auto time = std::filesystem::last_write_time(std::filesystem::path(asPath), ec);
+	return ec ? 0 : (long long)time.time_since_epoch().count();
+}
+
+bool cPrefabManager::SameFile(const tString& asA, const tString& asB)
+{
+	return PrefabKey(asA)==PrefabKey(asB);
+}
+
+bool cPrefabManager::OnExternalFileChange(const tString& asEntFile, bool abBroadcast)
 {
 	cPrefabResource* pRes = GetPrefab(asEntFile);
+	// The manager's own flush reaches the watcher too: the file then still
+	// carries the time stamp that write left.
+	const bool bForeign = pRes==NULL || pRes->mlWrittenStamp==0 || FileStamp(pRes->msDiskPath)!=pRes->mlWrittenStamp;
+	const tString sFile = asEntFile;
 	if(pRes==NULL || pRes->mpDoc==NULL)
-		return;	// nothing shadows the disk file
+	{
+		// Nothing shadows the disk file.
+		if(bForeign && mOnForeignChange) mOnForeignChange(sFile);
+		return bForeign;
+	}
 
 	if(pRes->mbDirty)
 	{
-		// Unsaved MCP edit AND an external disk edit: keep the in-memory edit
-		// (it is the only copy of that work) but make the conflict visible.
-		Warning("Prefab '%s' has unsaved in-memory edits AND changed on disk — keeping the "
-				"in-memory edit. update_prefab persist:true overwrites the disk version.\n",
+		// Edited again since our own flush: that edit is still to be written.
+		if(bForeign==false)
+			return false;
+		// Someone else wrote the file. What is on disk is what every tool and
+		// the game see, so it replaces the edit that was never written.
+		HPL_Warning("Editor", false, "Prefab '%s' changed on disk: its unsaved in-memory edits are discarded",
 				pRes->GetName().c_str());
-		return;
+		pRes->mbDirty = false;
 	}
 
 	// Persisted (or never-edited) doc: the disk version is now the truth —
@@ -223,6 +247,9 @@ void cPrefabManager::OnExternalFileChange(const tString& asEntFile, bool abBroad
 	tString sKey = PrefabKey(asEntFile);
 	mmapPendingPins.erase(sKey);
 	pRes = NULL;
+
+	if(bForeign && mOnForeignChange) mOnForeignChange(sFile);
+	return bForeign;
 }
 
 //----------------------------------------------------------------------------
@@ -337,8 +364,8 @@ bool cPrefabManager::WritePrefabToDisk(cPrefabResource& aRes)
 		tWString wFull = mpFileSearcher->GetFilePath(sPath);
 		if(wFull.empty())
 		{
-			Error("Cannot write prefab '%s': no full path known and the name does not "
-				  "resolve in the resource index\n", sPath.c_str());
+			HPL_Error("Editor", false, "Cannot write prefab '%s': no full path known and the name does not "
+				  "resolve in the resource index", sPath.c_str());
 			return false;
 		}
 		sPath = cString::To8Char(wFull);
@@ -349,7 +376,7 @@ bool cPrefabManager::WritePrefabToDisk(cPrefabResource& aRes)
 	CreatePrefabParentFolders(wPath);
 	if(hpl::SaveXmlFile(*aRes.mpDoc, wPath)==false)
 	{
-		Error("Could not write prefab file '%s'\n", sPath.c_str());
+		HPL_Error("Editor", false, "Could not write prefab file '%s'", sPath.c_str());
 		return false;						// stays dirty for the next save
 	}
 
@@ -360,6 +387,7 @@ bool cPrefabManager::WritePrefabToDisk(cPrefabResource& aRes)
 		mpEditor->GetEngine()->GetResources()->AddResourceDir(wDir, true);
 
 	aRes.mbDirty = false;
+	aRes.mlWrittenStamp = FileStamp(sPath);
 	return true;
 }
 

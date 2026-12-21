@@ -10,6 +10,7 @@
 
 
 #include <cstdint>
+#include "system/Trace.h"
 #include <functional>
 #include <queue>
 #include <stack>
@@ -245,13 +246,13 @@ namespace hpl
     {
         // Cannot add an unbound event handle (no function callback) to an event, this is a programmer error
         // We explicitly do not support binding the callback after the handler has been constructed so we can just reject the event handle here
-        assert(m_callback &&  "Handler callback is null");
+        HPL_Assert(m_callback, "Handler callback is null");
         if (!m_callback)
         {
             return;
         }
 
-        assert(!m_event &&  "Handler is already registered to an event, binding a handler to multiple events is unsupported");
+        HPL_Assert(!m_event, "Handler is already registered to an event, binding a handler to multiple events is unsupported");
         m_event = &event;
 
         event.Connect(*this);
@@ -293,12 +294,12 @@ namespace hpl
             // The index can then be converted to the add list index in which it lives
             if (m_index < 0)
             {
-                assert(m_event->m_addList[-(m_index + 1)] == &from &&  "From handle does not match");
+                HPL_Assert(m_event->m_addList[-(m_index + 1)] == &from, "From handle does not match");
                 m_event->m_addList[-(m_index + 1)] = this;
             }
             else
             {
-                assert(m_event->m_handlers[m_index] == &from &&  "From handle does not match");
+                HPL_Assert(m_event->m_handlers[m_index] == &from, "From handle does not match");
                 m_event->m_handlers[m_index] = this;
             }
         }
@@ -396,7 +397,7 @@ namespace hpl
         {
             if (handler)
             {
-                assert(handler->m_event == this && "Entry event does not match");
+                HPL_Assert(handler->m_event == this, "Entry event does not match");
                 handler->Disconnect();
             }
         }
@@ -404,8 +405,8 @@ namespace hpl
         // Clear any handlers still pending registration
         for (Handler* handler : m_addList)
         {
-            assert(handler && "NULL handler encountered in Event addList");
-            assert(handler->m_event == this && "Entry event does not match");
+            HPL_Assert(handler, "NULL handler encountered in Event addList");
+            HPL_Assert(handler->m_event == this, "Entry event does not match");
             handler->Disconnect();
         }
 
@@ -439,7 +440,7 @@ namespace hpl
         {
             for (Handler* handler : m_addList)
             {
-                assert(handler &&  "NULL handler encountered in Event addList");
+                HPL_Assert(handler, "NULL handler encountered in Event addList");
                 if (m_freeList.empty())
                 {
                     handler->m_index = static_cast<int32_t>(m_handlers.size());
@@ -450,7 +451,7 @@ namespace hpl
                     handler->m_index = static_cast<int32_t>(m_freeList.top());
                     m_freeList.pop();
 
-                    assert(m_handlers[handler->m_index] == nullptr &&  "Callback already registered");
+                    HPL_Assert(m_handlers[handler->m_index] == nullptr, "Callback already registered");
                     m_handlers[handler->m_index] = handler;
                 }
             }
@@ -469,7 +470,7 @@ namespace hpl
             if (handler)
             {
                 // This should have happened as part of a move so none of the pointers should refer to this event (they should also all refer to the same event)
-                assert(handler->m_event != this &&  "Should not refer to this");
+                HPL_Assert(handler->m_event != this, "Should not refer to this");
                 handler->m_event = this;
             }
         }
@@ -477,8 +478,8 @@ namespace hpl
         for (Handler* handler : m_addList)
         {
             // This should have happened as part of a move so none of the pointers should refer to this event (they should also all refer to the same event)
-            assert(handler &&  "NULL handler encountered in Event addList");
-            assert(handler->m_event != this &&  "Should not refer to this");
+            HPL_Assert(handler, "NULL handler encountered in Event addList");
+            HPL_Assert(handler->m_event != this, "Should not refer to this");
             handler->m_event = this;
         }
     }
@@ -505,7 +506,7 @@ namespace hpl
             handler.m_index = static_cast<int32_t>(m_freeList.top());
             m_freeList.pop();
 
-            assert(m_handlers[handler.m_index] == nullptr &&  "Replacing non nullptr event");
+            HPL_Assert(m_handlers[handler.m_index] == nullptr, "Replacing non nullptr event");
             m_handlers[handler.m_index] = &handler;
         }
     }
@@ -515,17 +516,17 @@ namespace hpl
     inline void Event<Params...>::Disconnect(Handler& eventHandle) const
     {
         std::lock_guard<std::recursive_mutex> lk(m_mutex);
-        assert(eventHandle.m_event == this &&  "Trying to remove a handler bound to a different event");
+        HPL_Assert(eventHandle.m_event == this, "Trying to remove a handler bound to a different event");
 
         int32_t index = eventHandle.m_index;
         if (index < 0)
         {
-            assert(m_addList[-(index + 1)] == &eventHandle &&  "Entry does not refer to handle");
+            HPL_Assert(m_addList[-(index + 1)] == &eventHandle, "Entry does not refer to handle");
             m_addList[-(index + 1)] = nullptr;
         }
         else
         {
-            assert(m_handlers[index] == &eventHandle &&  "Entry does not refer to handle");
+            HPL_Assert(m_handlers[index] == &eventHandle, "Entry does not refer to handle");
             m_handlers[index] = nullptr;
             m_freeList.push(index);
         }

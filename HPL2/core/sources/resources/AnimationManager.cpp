@@ -48,7 +48,7 @@ namespace hpl {
 	{
 		DestroyAll();
 
-		Log(" Done with animations\n");
+		HPL_Info("Resources", " Done with animations");
 	}
 
 	//-----------------------------------------------------------------------
@@ -86,7 +86,7 @@ namespace hpl {
 			}
 
 			if(bFound == false){
-				Error("Couldn't find animation file '%s' in any supported format!\n",asName.c_str());
+				HPL_Error("Resources", false, "Couldn't find animation file '%s' in any supported format!",asName.c_str());
 				EndLoad();
 				return {};
 			}
@@ -103,7 +103,7 @@ namespace hpl {
 		}
 
 		if(pAnimation==NULL)
-			Error("Couldn't create animation '%s'\n",asNewName.c_str());
+			HPL_Error("Resources", false, "Couldn't create animation '%s'",asNewName.c_str());
 
 		EndLoad();
 		return AcquireResource<cAnimation>(this, pAnimation); // handle takes the reference (empty if null)

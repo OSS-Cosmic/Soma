@@ -18,6 +18,7 @@
  */
 
 #include "EditorThumbnailBuilder.h"
+#include "system/Trace.h"
 
 #include "EditorBaseClasses.h"
 
@@ -55,7 +56,7 @@ static std::optional<cTexture> CreateThumbnailCacheTexture()
 	texture.handle = RITexture::create(&pGraphics->device, desc);
 	if(texture.handle.isEmpty())
 	{
-		Error("ThumbnailBuilder: failed to create cache image\n");
+		HPL_Error("Editor", false, "ThumbnailBuilder: failed to create cache image");
 		return std::nullopt;
 	}
 
@@ -67,7 +68,7 @@ static std::optional<cTexture> CreateThumbnailCacheTexture()
 	texture.view = RITextureView::create(&pGraphics->device, &texture.handle, viewDesc);
 	if(texture.view.isEmpty())
 	{
-		Error("ThumbnailBuilder: failed to create cache image view\n");
+		HPL_Error("Editor", false, "ThumbnailBuilder: failed to create cache image view");
 		texture.handle.dispose(&pGraphics->device);
 		return std::nullopt;
 	}
@@ -121,7 +122,7 @@ cEditorThumbnailBuilder::cEditorThumbnailBuilder(iEditorBase* apEditor)
 	if(!CreateViewportColorAttachmentView(&Interface<cGraphics>::Get()->device, &mTargetTexture,
 										  RI_FORMAT_RGBA8_SRGB, &mTargetAttachmentView))
 	{
-		Error("ThumbnailBuilder: failed to create target attachment view\n");
+		HPL_Error("Editor", false, "ThumbnailBuilder: failed to create target attachment view");
 		Interface<cGraphics>::Get()->graphicsDefer.push(mTargetAttachmentView);
 		mTargetAttachmentView = {};
 		ReleaseViewportAttachmentTexture(&mTargetTexture, &mTargetView);

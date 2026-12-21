@@ -40,6 +40,7 @@
 #define Q_STRING_H_INCLUDED
 
 #include <cassert>
+#include "system/Trace.h"
 #include <cstddef>
 #include <cstring>
 #include <stdarg.h>
@@ -73,7 +74,7 @@ static inline struct QStrSpan qToStrRef(struct QStr str) {
 }
 
 static inline struct QStrSpan qSubStrSpan(struct QStrSpan slice, size_t a, size_t b) {
-    assert((b - a) <= slice.len);
+    HPL_Assert((b - a) <= slice.len);
     struct QStrSpan result;
     result.buf = slice.buf + a;
     result.len = b - a;

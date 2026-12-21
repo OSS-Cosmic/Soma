@@ -18,6 +18,7 @@
  */
 
 #include "EditorWindowEntityEditBoxParticleSystem.h"
+#include "system/Trace.h"
 #include "EntityWrapperParticleSystem.h"
 #include "EditorEditModeSelect.h"
 
@@ -242,11 +243,11 @@ bool cEditorWindowEntityEditBoxParticleSystem::OpenParticleEditorCallback(iWidge
 	tString sFile = mpEntity->GetFile();
 	if(sFile.empty())
 	{
-		Warning("[ParticleEditor] selected particle system has no .ps file to edit\n");
+		HPL_Warning("Editor", false, "[ParticleEditor] selected particle system has no .ps file to edit");
 		return true;
 	}
 
-	Log("[ParticleEditor] launch requested for '%s'\n", sFile.c_str());
+	HPL_Info("Editor", "[ParticleEditor] launch requested for '%s'", sFile.c_str());
 	if(iEditorHostActions* pHost = dynamic_cast<iEditorHostActions*>(mpEditor))
 		pHost->OpenInParticleEditor(sFile);
 

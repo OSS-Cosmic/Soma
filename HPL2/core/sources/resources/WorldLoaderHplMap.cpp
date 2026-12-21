@@ -202,7 +202,7 @@ namespace hpl {
 			xmlDoc.RootElement() ? xmlDoc.RootElement()->FirstChildElement("MapData") : NULL;
 		if(pXmlMapData==NULL)
 		{
-			Error("File '%s' has no MapData element!\n", cString::To8Char(asFile).c_str());
+			HPL_Error("Resources", false, "File '%s' has no MapData element!", cString::To8Char(asFile).c_str());
 			return NULL;
 		}
 
@@ -253,7 +253,7 @@ namespace hpl {
 		mlCombineBodyTimeTotal=0;
 		
 		
-		if(gbLogTiming) Log(" -------- Loading map '%s' ---------\n", cString::To8Char(cString::GetFileNameW(asFile)).c_str());
+		if(gbLogTiming) HPL_Info("Resources", " -------- Loading map '%s' ---------", cString::To8Char(cString::GetFileNameW(asFile)).c_str());
 
 		///////////////////////
 		//Create world and set up physics world with default values
@@ -345,7 +345,7 @@ namespace hpl {
 			lStartTime = cPlatform::GetApplicationTime();
 			LoadStaticObjects(pXmlContents);
 			lDeltaTime = cPlatform::GetApplicationTime() - lStartTime;
-			if(gbLogTiming) Log("  Static Objects: %d ms\n", lDeltaTime);
+			if(gbLogTiming) HPL_Info("Resources", "  Static Objects: %d ms", lDeltaTime);
 		}
 		
 		
@@ -356,7 +356,7 @@ namespace hpl {
 			lStartTime = cPlatform::GetApplicationTime();
 			LoadEntities(pXmlContents);
 			lDeltaTime = cPlatform::GetApplicationTime() - lStartTime;
-			if(gbLogTiming) Log("  Entities: %d ms\n", lDeltaTime);
+			if(gbLogTiming) HPL_Info("Resources", "  Entities: %d ms", lDeltaTime);
 		}
 			
 		//////////////////////////////
@@ -364,7 +364,7 @@ namespace hpl {
 		lStartTime = cPlatform::GetApplicationTime();
 		mpCurrentWorld->Compile(true);
 		lDeltaTime = cPlatform::GetApplicationTime() - lStartTime;
-		if(gbLogTiming) Log("  Compilation: %d ms\n", lDeltaTime);
+		if(gbLogTiming) HPL_Info("Resources", "  Compilation: %d ms", lDeltaTime);
 
 		//////////////////////////////
 		// Save cache
@@ -375,12 +375,12 @@ namespace hpl {
 		STLDeleteAll(mlstStaticShapeBodies);
 
 		lDeltaTime = cPlatform::GetApplicationTime() - lLoadStartTime;
-		if(gbLogTiming) Log("  Total: %d ms\n", lDeltaTime);
+		if(gbLogTiming) HPL_Info("Resources", "  Total: %d ms", lDeltaTime);
 
-		if(gbLogTiming) Log("  Meshes created: %d\n", mlStaticMeshEntitiesCreated);
-		if(gbLogTiming) Log("  Bodies created: %d\n", mlStaticMeshBodiesCreated);
+		if(gbLogTiming) HPL_Info("Resources", "  Meshes created: %d", mlStaticMeshEntitiesCreated);
+		if(gbLogTiming) HPL_Info("Resources", "  Bodies created: %d", mlStaticMeshBodiesCreated);
 	
-		if(gbLogTiming) Log(" -------- Loading complete ---------\n");
+		if(gbLogTiming) HPL_Info("Resources", " -------- Loading complete ---------");
 
 		return mpCurrentWorld;
 	}
@@ -402,7 +402,7 @@ namespace hpl {
 		case eVertexBufferElementFormat_Byte:		return (void*)apVtxBuffer->GetByteArray(aElement);
 		}
 
-		Error("Vertex buffer has incorrect format when getting vertexbuffer data during loading of MSH file!\n");
+		HPL_Error("Resources", false, "Vertex buffer has incorrect format when getting vertexbuffer data during loading of MSH file!");
 		return NULL;
 	}
 
@@ -422,7 +422,7 @@ namespace hpl {
 			apBuffer->AddCharArray((char*)apSrcData, alSize);
 			break;
 		default:
-			Error("Vertex buffer has incorrect format when adding binary data during loading of MSH file!\n");
+			HPL_Error("Resources", false, "Vertex buffer has incorrect format when adding binary data during loading of MSH file!");
 			break;
 		}
 	}
@@ -443,7 +443,7 @@ namespace hpl {
 			apBuffer->GetCharArray((char*)apDestData, alSize);
 			break;
 		default:
-			Error("Vertex buffer has incorrect format when getting binary data during loading of MSH file!\n");
+			HPL_Error("Resources", false, "Vertex buffer has incorrect format when getting binary data during loading of MSH file!");
 			break;
 		}
 	}
@@ -464,18 +464,18 @@ namespace hpl {
 			tinyxml2::XMLDocument deltaDoc;
 			if(LoadXmlFile(deltaDoc, vDeltaFiles[i])==false)
 			{
-				Error("Could not load map delta '%s'!\n", cString::To8Char(vDeltaFiles[i]).c_str());
+				HPL_Error("Resources", false, "Could not load map delta '%s'!", cString::To8Char(vDeltaFiles[i]).c_str());
 				continue;
 			}
 
 			cXmlDeltaStats stats;
 			if(ApplyXmlDelta(apXmlMapData, deltaDoc.RootElement(), lNextAddID, stats)==false)
 			{
-				Error("Could not apply map delta '%s'!\n", cString::To8Char(vDeltaFiles[i]).c_str());
+				HPL_Error("Resources", false, "Could not apply map delta '%s'!", cString::To8Char(vDeltaFiles[i]).c_str());
 				continue;
 			}
 
-			Log("  Map delta '%s': %d added, %d modified, %d removed, %d skipped\n",
+			HPL_Info("Resources", "  Map delta '%s': %d added, %d modified, %d removed, %d skipped",
 				cString::To8Char(cString::GetFileNameW(vDeltaFiles[i])).c_str(),
 				stats.mlAdded, stats.mlModified, stats.mlRemoved, stats.mlSkipped);
 
@@ -485,7 +485,7 @@ namespace hpl {
 
 		if(lApplied==0) return 0;
 
-		Log(" Applied %d map delta(s) to '%s': %d added, %d modified, %d removed, %d skipped\n",
+		HPL_Info("Resources", " Applied %d map delta(s) to '%s': %d added, %d modified, %d removed, %d skipped",
 			lApplied, cString::To8Char(cString::GetFileNameW(asFile)).c_str(),
 			totalStats.mlAdded, totalStats.mlModified, totalStats.mlRemoved, totalStats.mlSkipped);
 
@@ -575,7 +575,7 @@ namespace hpl {
 		cBinaryBuffer binBuff(sCacheFile);
 		if(binBuff.Load()==false)
 		{
-			Error("Could not map cache file '%s'.", cString::To8Char(asFile).c_str());
+			HPL_Error("Resources", false, "Could not map cache file '%s'.", cString::To8Char(asFile).c_str());
 			return;
 		}
 
@@ -587,14 +587,14 @@ namespace hpl {
 		//Check magic number
 		if(lMagicNum != MAP_CACHE_FORMAT_MAGIC_NUMBER)
 		{
-			Error("File '%s' does not have right MAP_CACHE magic number (%X instead of %X)! Invalid header!\n", cString::To8Char(asFile).c_str(),lMagicNum,MAP_CACHE_FORMAT_MAGIC_NUMBER);
+			HPL_Error("Resources", false, "File '%s' does not have right MAP_CACHE magic number (%X instead of %X)! Invalid header!", cString::To8Char(asFile).c_str(),lMagicNum,MAP_CACHE_FORMAT_MAGIC_NUMBER);
 			return;
 		}
 
 		//Check so file has he right version
 		if(lVersion != MAP_CACHE_FORMAT_VERSION)
 		{
-			Error("File '%s' does not have right MAP_CACHE version! Is %d, newest is %d\n", cString::To8Char(asFile).c_str(),lVersion,MAP_CACHE_FORMAT_VERSION);
+			HPL_Error("Resources", false, "File '%s' does not have right MAP_CACHE version! Is %d, newest is %d", cString::To8Char(asFile).c_str(),lVersion,MAP_CACHE_FORMAT_VERSION);
 			return;
 		}
 		
@@ -679,7 +679,7 @@ namespace hpl {
 			binBuff.GetColor(&illumColor);
 			const int lDecalCategory = binBuff.GetInt32();
 
-			if(gbLogCacheLoad) Log("Mesh %d: '%s' '%s'\n", mesh, sName.c_str(), sMaterial.c_str());
+			if(gbLogCacheLoad) HPL_Info("Resources", "Mesh %d: '%s' '%s'", mesh, sName.c_str(), sMaterial.c_str());
 
 			//////////////////////////////
 			// Create mesh and submesh
@@ -706,7 +706,7 @@ namespace hpl {
 				int lVtxNum = binBuff.GetInt32();
 				int lVtxTypeNum = binBuff.GetInt32();
 
-				if(gbLogCacheLoad) Log(" VertexBuffers num: %d typenum: %d\n",lVtxNum, lVtxTypeNum);
+				if(gbLogCacheLoad) HPL_Info("Resources", " VertexBuffers num: %d typenum: %d",lVtxNum, lVtxTypeNum);
 
 				////////////////////
 				// Get vertex arrays
@@ -719,7 +719,7 @@ namespace hpl {
 					int lElementNum = binBuff.GetInt32();
 					int lCompressionType = binBuff.GetInt32();
 
-					if(gbLogCacheLoad) Log("   Vtx %d: %d %d %d\n", i, arrayType, lProgramVarIndex, lElementNum);
+					if(gbLogCacheLoad) HPL_Info("Resources", "   Vtx %d: %d %d %d", i, arrayType, lProgramVarIndex, lElementNum);
 
 					//Create the array
 					pVtxBuff->CreateElementArray(arrayType, elementFormat, lElementNum, lProgramVarIndex);
@@ -733,7 +733,7 @@ namespace hpl {
 						size_t lDataCount = (size_t)(lVtxNum * lElementNum);
 						if(pData == NULL)
 						{
-							Error("Vertex array for element %d is empty or invalid in '%s' - skipping data\n",
+							HPL_Error("Resources", false, "Vertex array for element %d is empty or invalid in '%s' - skipping data",
 								arrayType, cString::To8Char(asFile).c_str());
 							// Skip the bytes so the rest of the cache stays in sync
 							size_t lElementSize = elementFormat == eVertexBufferElementFormat_Byte ? 1 : 4;
@@ -798,7 +798,7 @@ namespace hpl {
 			{
 				int lIdxNum =  binBuff.GetInt32();
 
-				if(gbLogCacheLoad) Log("Indices: %d\n", lIdxNum);
+				if(gbLogCacheLoad) HPL_Info("Resources", "Indices: %d", lIdxNum);
 
 				if(lIdxNum > 0)
 				{
@@ -832,7 +832,7 @@ namespace hpl {
 
 		////////////////////////////////////////
 		// Done loading
-		Log("    Cache Loading: %d ms\n", cPlatform::GetApplicationTime() - lStartTime);
+		HPL_Info("Resources", "    Cache Loading: %d ms", cPlatform::GetApplicationTime() - lStartTime);
 	}
 	
 	//-----------------------------------------------------------------------
@@ -845,7 +845,7 @@ namespace hpl {
 		if(mbLoadedCache) return; //No need to save if cache was loaded!
 		if(cResources::GetForceCacheLoadingAndSkipSaving() && mlDeltaHash==0) return;
 
-		Log("Saving cache file for '%s'\n", cString::To8Char(asFile).c_str());
+		HPL_Info("Resources", "Saving cache file for '%s'", cString::To8Char(asFile).c_str());
 
         size_t iNewtonTotal = 0;
 		tWString sCacheFile = cString::SetFileExtW(asFile, msCacheFileExt);
@@ -880,9 +880,9 @@ namespace hpl {
 			mpCurrentPhysicsWorld->SaveMeshShapeToBuffer(pBody->GetShape(), &binBuff);
             //binBuff.SetInt32(binBuff.GetPos()-iNewtonStart, iNewtonStart-4);
             iNewtonTotal += binBuff.GetPos()-iNewtonStart;
-            if (gbLog) Log("Newton: %d, %d\n", iNewtonStart, binBuff.GetPos()-iNewtonStart);
+            if (gbLog) HPL_Info("Resources", "Newton: %d, %d", iNewtonStart, binBuff.GetPos()-iNewtonStart);
 		}
-        if (gbLog) Log("Newton Total: %d\n",iNewtonTotal);
+        if (gbLog) HPL_Info("Resources", "Newton Total: %d",iNewtonTotal);
 
 		////////////////////////////////////////
 		// Iterate Mesh Bodies
@@ -981,7 +981,7 @@ namespace hpl {
 						size_t lDataCount = (size_t)(lVtxNum * lElementNum);
 						if(pData == NULL)
 						{
-							Error("Vertex array for element %d is empty or invalid in '%s' - writing zeros\n",
+							HPL_Error("Resources", false, "Vertex array for element %d is empty or invalid in '%s' - writing zeros",
 								arrayType, cString::To8Char(asFile).c_str());
 							// Write placeholder bytes so the header written above still matches the data
 							size_t lElementSize = elementFormat == eVertexBufferElementFormat_Byte ? 1 : 4;
@@ -1045,7 +1045,7 @@ namespace hpl {
 		////////////////////////////////////////
 		// Save
 		bool bRet = binBuff.Save();
-		if(bRet==false) 	Error("Couldn't save map cache to '%s'", cString::To8Char(sCacheFile).c_str());
+		if(bRet==false) 	HPL_Error("Resources", false, "Couldn't save map cache to '%s'", cString::To8Char(sCacheFile).c_str());
 	}
 	
 	//-----------------------------------------------------------------------
@@ -1143,7 +1143,7 @@ namespace hpl {
 				CreateStaticObjectEntity(pXmlEntity, lstMeshEntities, pTempContainer);
 			}
 			lDeltaTime = cPlatform::GetApplicationTime() - lStartTime;
-			if(gbLogTiming) Log("    MeshEntity Loading: %d ms\n", lDeltaTime);
+			if(gbLogTiming) HPL_Info("Resources", "    MeshEntity Loading: %d ms", lDeltaTime);
 		}
 
 		///////////////////////////////////////
@@ -1157,7 +1157,7 @@ namespace hpl {
 				CreatePrimitive(pXmlEntity, lstMeshEntities, pTempContainer);
 			}
 			lDeltaTime = cPlatform::GetApplicationTime() - lStartTime;
-			if(gbLogTiming) Log("    Primitive Loading: %d ms\n", lDeltaTime);
+			if(gbLogTiming) HPL_Info("Resources", "    Primitive Loading: %d ms", lDeltaTime);
 		}
 
 		///////////////////////////////////////
@@ -1175,7 +1175,7 @@ namespace hpl {
 				CreateDecal(pXmlEntity, lstMeshEntities, pTempContainer);
 			}
 			lDeltaTime = cPlatform::GetApplicationTime() - lStartTime;
-			if(gbLogTiming) Log("    Decal Loading: %d ms\n", lDeltaTime);
+			if(gbLogTiming) HPL_Info("Resources", "    Decal Loading: %d ms", lDeltaTime);
 		}
 		
 
@@ -1193,7 +1193,7 @@ namespace hpl {
 				CreateStaticObjectCombo(pXmlCombo, lstMeshEntities, pTempContainer);
 			}
 			lDeltaTime = cPlatform::GetApplicationTime() - lStartTime;
-			if(gbLogTiming) Log("    Object Combining: %d ms\n", lDeltaTime);
+			if(gbLogTiming) HPL_Info("Resources", "    Object Combining: %d ms", lDeltaTime);
 		}
 
 		///////////////////////////////////////
@@ -1202,7 +1202,7 @@ namespace hpl {
 		lStartTime = cPlatform::GetApplicationTime();
 		pTempContainer->Compile();
 		lDeltaTime = cPlatform::GetApplicationTime() - lStartTime;
-		if(gbLogTiming) Log("    Compilation: %d ms\n", lDeltaTime);
+		if(gbLogTiming) HPL_Info("Resources", "    Compilation: %d ms", lDeltaTime);
 		//Log(" ==================== COMPILING END ===========================\n");
 
 		/////////////////////////////////
@@ -1212,10 +1212,10 @@ namespace hpl {
 		lDeltaTime = cPlatform::GetApplicationTime() - lStartTime;
 		if(gbLogTiming)
 		{
-			Log("    Combining: %d ms\n", lDeltaTime);
-			Log("     Sorting: %d ms\n", mlSortingTimeTotal);
-			Log("     Meshes: %d ms\n", mlCombineMeshTimeTotal);
-			Log("     Bodies: %d ms\n", mlCombineBodyTimeTotal);
+			HPL_Info("Resources", "    Combining: %d ms", lDeltaTime);
+			HPL_Info("Resources", "     Sorting: %d ms", mlSortingTimeTotal);
+			HPL_Info("Resources", "     Meshes: %d ms", mlCombineMeshTimeTotal);
+			HPL_Info("Resources", "     Bodies: %d ms", mlCombineBodyTimeTotal);
 		}
 		
 		/////////////////////////////////
@@ -1344,7 +1344,7 @@ namespace hpl {
 		if(bCreateBodies)
 			vPhysicsObjects.resize(apObjectList->size());
 
-		if(gbLog) Log("Trying to combine %d objects for list %d\n",vMeshObjects.size(),apObjectList);
+		if(gbLog) HPL_Info("Resources", "Trying to combine %d objects for list %d",vMeshObjects.size(),apObjectList);
 
 		////////////////////
 		//Iterate the objects and add to vector
@@ -1353,7 +1353,7 @@ namespace hpl {
 		{
 			iRenderable *pObject = *it;
 
-			if(gbLog) Log("  Adding '%s'\n",pObject->GetName().c_str());
+			if(gbLog) HPL_Info("Resources", "  Adding '%s'",pObject->GetName().c_str());
 
 			/////////////////////
 			//Preload and save physics material
@@ -1384,7 +1384,7 @@ namespace hpl {
 
 		////////////////////
 		//Sort the objects
-		if(gbLog) Log(" Sorting objects!\n");
+		if(gbLog) HPL_Info("Resources", " Sorting objects!");
 		std::sort(vMeshObjects.begin(), vMeshObjects.end(), SortStaticSubMeshesForMeshes);
 		std::sort(vPhysicsObjects.begin(), vPhysicsObjects.end(), SortStaticSubMeshesForBodies);
 
@@ -1394,7 +1394,7 @@ namespace hpl {
 		// Create Meshes
 		//  Iterate and combine when a found of combinable objects are found
 		lStartTime = cPlatform::GetApplicationTime();
-		if(gbLog) Log(" Check for mesh combination sequences!\n");
+		if(gbLog) HPL_Info("Resources", " Check for mesh combination sequences!");
 
 		int lFirstInSequence = 0; //Index of first object to be combined.
 		for(size_t i=0; i< vMeshObjects.size(); ++i)
@@ -1402,7 +1402,7 @@ namespace hpl {
 			iRenderable *pMeshObject = vMeshObjects[i];
 
 
-			if(gbLog) Log("  %d Checking '%s', material: %d, cast shadows: %d\n",i,pMeshObject->GetName().c_str(),
+			if(gbLog) HPL_Info("Resources", "  %d Checking '%s', material: %d, cast shadows: %d",i,pMeshObject->GetName().c_str(),
 				pMeshObject->GetMaterial(),
 				pMeshObject->GetRenderFlagBit(eRenderableFlag_ShadowCaster));
 
@@ -1447,7 +1447,7 @@ namespace hpl {
 		const int lIndexCountLimit = 50000;
 		int lIndexCount =0;
 		lStartTime = cPlatform::GetApplicationTime();
-		if(gbLog) Log(" Check for body combination sequences!\n");
+		if(gbLog) HPL_Info("Resources", " Check for body combination sequences!");
 		lFirstInSequence = 0;
 		for(size_t i=0; i< vPhysicsObjects.size(); ++i)
 		{
@@ -1456,7 +1456,7 @@ namespace hpl {
 			if(physicsObject.mpUserData->mbCollides)
 				lIndexCount += physicsObject.mpObject->GetVertexBuffer()->GetIndexNum();
 
-			if(gbLog) Log("  %d Checking '%s', physics material: %d\n",i,physicsObject.mpObject->GetName().c_str(),
+			if(gbLog) HPL_Info("Resources", "  %d Checking '%s', physics material: %d",i,physicsObject.mpObject->GetName().c_str(),
 				physicsObject.mpPhysicsMaterial);
 
 			////////////////////////
@@ -1498,7 +1498,7 @@ namespace hpl {
 
 	void cWorldLoaderHplMap::CombineObjectsAndCreateMeshEntity(tRenderableVec &avObjects, int alFirstIdx, int alLastIdx)
 	{
-		if(gbLog) Log("  Combining objects %d -> %d\n", alFirstIdx, alLastIdx);
+		if(gbLog) HPL_Info("Resources", "  Combining objects %d -> %d", alFirstIdx, alLastIdx);
 
 		///////////////////////////////////////////
 		//Iterate objects to get the total amount of vertex data
@@ -1518,16 +1518,16 @@ namespace hpl {
 			//would produce a position-less CreateCopy() below and assert.
 			if(HasPositionStream(pVtxBuffer)==false)
 			{
-				Warning("Static object '%s' has no position vertex stream — discarding from combined mesh\n", avObjects[i]->GetName().c_str());
+				HPL_Warning("Resources", false, "Static object '%s' has no position vertex stream — discarding from combined mesh", avObjects[i]->GetName().c_str());
 				continue;
 			}
 
 			lTotalVtxAmount += pVtxBuffer->GetVertexNum();
 			lTotalIdxAmount += pVtxBuffer->GetIndexNum();
 
-			if(gbLog) Log("   '%s' has %d vtx and %d idx\n",avObjects[i]->GetName().c_str(),pVtxBuffer->GetVertexNum(),pVtxBuffer->GetIndexNum());
+			if(gbLog) HPL_Info("Resources", "   '%s' has %d vtx and %d idx",avObjects[i]->GetName().c_str(),pVtxBuffer->GetVertexNum(),pVtxBuffer->GetIndexNum());
 		}
-		if(gbLog) Log("   Total amount %d vtx and %d idx\n",lTotalVtxAmount, lTotalIdxAmount);
+		if(gbLog) HPL_Info("Resources", "   Total amount %d vtx and %d idx",lTotalVtxAmount, lTotalIdxAmount);
 
 		///////////////////////////////////////////
 		//If no vertices, return and skip creation
@@ -1579,7 +1579,7 @@ namespace hpl {
 
 			iRenderable *pObject = avObjects[vtxbuffer];
 
-			if(gbLog) Log("   Copying data from '%s'\n", pObject->GetName().c_str());
+			if(gbLog) HPL_Info("Resources", "   Copying data from '%s'", pObject->GetName().c_str());
 
 			/////////////////////////////////////
 			// Create a copy of the vertex buffer and transform it according to object
@@ -1598,7 +1598,7 @@ namespace hpl {
             for(int i=0; i<lDataArrayNum;++i)
 			{
 				int lAmount = lDataArrayTypes[i].mlElementNum * pTransformedVtxBuffer->GetVertexNum();
-				if(gbLog) Log("    copy from data %d: %d elements\n", i, lAmount);
+				if(gbLog) HPL_Info("Resources", "    copy from data %d: %d elements", i, lAmount);
 				
 				memcpy(pDataArray[i], pTransformedVtxBuffer->GetFloatArray(lDataArrayTypes[i].mType), lAmount * sizeof(float));
 
@@ -1668,7 +1668,7 @@ namespace hpl {
 
 	void cWorldLoaderHplMap::CombineObjectsAndCreatePhysics(std::vector<cHplMapPhysicsObject> &avObjects, int alFirstIdx, int alLastIdx)
 	{
-		if(gbLog) Log("  Combining objects %d -> %d\n", alFirstIdx, alLastIdx);
+		if(gbLog) HPL_Info("Resources", "  Combining objects %d -> %d", alFirstIdx, alLastIdx);
 		const int lMaxIndices= 30;
 
 		///////////////////////////////////////////
@@ -1686,7 +1686,7 @@ namespace hpl {
 			//HasPositionStream) — a position-less CreateCopy() below would assert.
 			if(HasPositionStream(pVtxBuffer)==false)
 			{
-				Warning("Static physics object '%s' has no position vertex stream — discarding from combined body\n", avObjects[i].mpObject->GetName().c_str());
+				HPL_Warning("Resources", false, "Static physics object '%s' has no position vertex stream — discarding from combined body", avObjects[i].mpObject->GetName().c_str());
 				continue;
 			}
 
@@ -1697,9 +1697,9 @@ namespace hpl {
 			lTotalVtxAmount += pVtxBuffer->GetVertexNum();
 			lTotalIdxAmount += pVtxBuffer->GetIndexNum();
 
-			if(gbLog) Log("   '%s' has %d vtx and %d idx\n",avObjects[i].mpObject->GetName().c_str(),pVtxBuffer->GetVertexNum(),pVtxBuffer->GetIndexNum());
+			if(gbLog) HPL_Info("Resources", "   '%s' has %d vtx and %d idx",avObjects[i].mpObject->GetName().c_str(),pVtxBuffer->GetVertexNum(),pVtxBuffer->GetIndexNum());
 		}
-		if(gbLog) Log("   Total amount %d vtx and %d idx\n",lTotalVtxAmount, lTotalIdxAmount);
+		if(gbLog) HPL_Info("Resources", "   Total amount %d vtx and %d idx",lTotalVtxAmount, lTotalIdxAmount);
 
 		///////////////////////////////////////////
 		//If no vertex buffers, then just exit
@@ -1739,7 +1739,7 @@ namespace hpl {
 			//Do a special debug test and skip highpoly entities, loading the map faster.
 			if((mlCurrentFlags & eWorldLoadFlag_FastPhysicsLoad) && pSubMesh->GetVertexBuffer()->GetIndexNum() > lMaxIndices) continue;
 			
-			if(gbLog) Log("   Copying position data from '%s'\n", pObject->GetName().c_str());
+			if(gbLog) HPL_Info("Resources", "   Copying position data from '%s'", pObject->GetName().c_str());
 
 			////////////////////////
 			//Get vertex copy and transform
@@ -1756,7 +1756,7 @@ namespace hpl {
 			//Copy the data
 			int lAmount = pTransformedVtxBuffer->GetVertexNum() * 4;
 
-			if(gbLog) Log("    Amount: %d\n", lAmount);
+			if(gbLog) HPL_Info("Resources", "    Amount: %d", lAmount);
 
 			memcpy(pDataArray, pTransformedVtxBuffer->GetFloatArray(eVertexBufferElement_Position), lAmount * sizeof(float));
 			pDataArray += lAmount;
@@ -1855,7 +1855,7 @@ namespace hpl {
 			}
 			else
 			{
-				Error("Could not load static object '%s', File index: %d does is out of bounds!\n", sName.c_str(), lFileNameIdx);
+				HPL_Error("Resources", false, "Could not load static object '%s', File index: %d does is out of bounds!", sName.c_str(), lFileNameIdx);
 				return;
 			}
 		}
@@ -1896,7 +1896,7 @@ namespace hpl {
 		//Create mesh entity
 		cMesh* pMesh = mpResources->GetMeshManager()->CreateMesh(sFileName);
 		if(pMesh == NULL){
-			Error("Could not load mesh '%s'\n", sFileName.c_str());
+			HPL_Error("Resources", false, "Could not load mesh '%s'", sFileName.c_str());
 			return;
 		}
 		
@@ -2368,7 +2368,7 @@ namespace hpl {
 		tWString sHeightFile = asMapFile + _W("_Terrain_heightmap.dds");
 		if(LoadHpmDds(sHeightFile, heightMap)==false)
 		{
-			Error("Could not load terrain height map '%s'\n", cString::To8Char(sHeightFile).c_str());
+			HPL_Error("Resources", false, "Could not load terrain height map '%s'", cString::To8Char(sHeightFile).c_str());
 			return false;
 		}
 
@@ -2536,7 +2536,7 @@ namespace hpl {
 			}
 		}
 
-		Log("  Terrain: %dx%d height map, %d patches, %d materials, %s\n", lSize, lSizeZ, lPatches, (int)vMaterials.size(),
+		HPL_Info("Resources", "  Terrain: %dx%d height map, %d patches, %d materials, %s", lSize, lSizeZ, lPatches, (int)vMaterials.size(),
 			terrainMaterial ? "blended" : "dominant material per patch");
 		return avPatches.empty()==false;
 	}
@@ -2568,7 +2568,7 @@ namespace hpl {
 		opts.sRGB = false;
 		if(!single.image->LoadBitmap(RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, bitmap, opts))
 		{
-			Error("Couldn't create terrain blend texture '%s'\n", asName.c_str());
+			HPL_Error("Resources", false, "Couldn't create terrain blend texture '%s'", asName.c_str());
 			return {};
 		}
 		single.image->setDebugName(asName.c_str());
@@ -2597,7 +2597,7 @@ namespace hpl {
 		}
 		if(avMaterials.empty() || !vLoaded[0])
 		{
-			Warning("Terrain has no base material; using the dominant material per patch\n");
+			HPL_Warning("Resources", false, "Terrain has no base material; using the dominant material per patch");
 			return {};
 		}
 		cMaterial* pBase = vLoaded[0].Get();
@@ -2663,7 +2663,7 @@ namespace hpl {
 				terrain->m_detail[lId] = apResources->GetTextureManager()->Create2DImage(sFile, true);
 				terrain->m_detailScale[lId] = GetAttributeFloat(pDetail, "Scale", 1);
 				if(!terrain->m_detail[lId])
-					Warning("Couldn't load terrain detail texture '%s'\n", sFile.c_str());
+					HPL_Warning("Resources", false, "Couldn't load terrain detail texture '%s'", sFile.c_str());
 			}
 		}
 
@@ -2700,7 +2700,7 @@ namespace hpl {
 			}
 			else
 			{
-				Error("Could not load decal '%s'! File index %d is out of bounds!\n", sName.c_str(), lFileNameIdx);
+				HPL_Error("Resources", false, "Could not load decal '%s'! File index %d is out of bounds!", sName.c_str(), lFileNameIdx);
 				return;
 			}
 			
@@ -2782,7 +2782,7 @@ namespace hpl {
 			cMeshEntity *pMeshEnt = GetAndRemoveMeshEntity(alstMeshEntities, lID);
 			if(pMeshEnt==NULL)
 			{
-				Warning(" Object id %d in group %d does not exist!\n", lID, lGroupID);
+				HPL_Warning("Resources", false, " Object id %d in group %d does not exist!", lID, lGroupID);
 				continue;
 			}
 		
@@ -2849,7 +2849,7 @@ namespace hpl {
 			// missing one is a genuinely broken reference.
 			if(pLight==NULL)
 			{
-				Warning("Light '%s' connected to billboard with id '%d' does not exist!\n",
+				HPL_Warning("Resources", false, "Light '%s' connected to billboard with id '%d' does not exist!",
 						lightConnect.msLightName.c_str(), lightConnect.msBillboardID);
 				continue;
 			}
@@ -2944,7 +2944,7 @@ namespace hpl {
 		// Unknown
 		else
 		{
-			Error("Unknown entity type '%s'\n", sObjectType.c_str());
+			HPL_Error("Resources", false, "Unknown entity type '%s'", sObjectType.c_str());
 			return;
 		}
 	}
@@ -2972,7 +2972,7 @@ namespace hpl {
 			}
 			else
 			{
-				Error("Could not load entity '%s'!\n File index %d is out of bounds!\n", asName.c_str(), lFileNameIdx);
+				HPL_Error("Resources", false, "Could not load entity '%s'!\n File index %d is out of bounds!", asName.c_str(), lFileNameIdx);
 				return;
 			}
 			
@@ -3021,7 +3021,7 @@ namespace hpl {
 	{
 		if(cMath::Abs(avPos.x)>10000.0f || cMath::Abs(avPos.y)>10000.0f || cMath::Abs(avPos.z)>10000.0f)
 		{
-			Warning("The object %s has an invalid position: (%s)!\n", asName.c_str(), avPos.ToString().c_str());
+			HPL_Warning("Resources", false, "The object %s has an invalid position: (%s)!", asName.c_str(), avPos.ToString().c_str());
 			return false;
 		}
 		return true;

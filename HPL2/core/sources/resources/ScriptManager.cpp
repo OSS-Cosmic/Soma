@@ -45,7 +45,7 @@ namespace hpl {
 	cScriptManager::~cScriptManager()
 	{
 		DestroyAll();
-		Log(" Done with scripts\n");
+		HPL_Info("Resources", " Done with scripts");
 	}
 
 	//-----------------------------------------------------------------------
@@ -85,7 +85,7 @@ namespace hpl {
 		}
 
 		if(pScript==NULL)
-			Error("Couldn't create script '%s'\n",asNewName.c_str());
+			HPL_Error("Resources", false, "Couldn't create script '%s'",asNewName.c_str());
 
 		EndLoad();
 		return AcquireResource<iScript>(this, pScript); // handle takes the reference (empty if null)

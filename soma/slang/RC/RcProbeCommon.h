@@ -31,10 +31,13 @@ struct RcProbePush
 {
     uint probeBase;
     uint probeCount;
+    uint resultsPerProbe;
 };
 [vk::push_constant] RcProbePush gPushConstants HPL_PUSH_CONSTANT_REGISTER;
 
-groupshared float3 rcProbeSamples[kLightProbeSampleCount];
+// First-order RGB spherical harmonics in Cartesian form. Keep the
+// unweighted integral first so particles and gameplay retain their readings.
+groupshared float3 rcProbeSamples[4][kLightProbeSampleCount];
 
 float3 rcProbeDirection(uint i)
 {
@@ -47,8 +50,9 @@ float3 rcProbeDirection(uint i)
 // Light `index` in RC order (points, spots, areas, directionals) as seen from
 // `pos`, shadow-tested with one centre ray. Zero when it is the sensor's
 // excluded light (packLightId) or culled.
-float3 rcProbeLight(uint index, float3 pos, uint excludeId)
+float3 rcProbeLight(uint index, float3 pos, uint excludeId, out float3 direction)
 {
+    direction = float3(0);
     uint np = gPerFrame.pointLightCount, ns = gPerFrame.spotLightCount;
     uint total = np + ns + gPerFrame.areaLightCount;
     LightSample ls;
@@ -94,6 +98,7 @@ float3 rcProbeLight(uint index, float3 pos, uint excludeId)
         s.valid = true;
         if (rcTriangleVisibility(s, ls, reach, 0.0f, float2(0.5f), exclude) == 0) return float3(0);
     }
+    direction = ls.dir;
     return li;
 }
 
@@ -106,11 +111,23 @@ void rcProbeBody(uint probe, uint lane)
     uint excludeId = gProbeRequests[probe].excludeId;
 
     // Direct: lanes split the world's lights.
+    const bool directional = gPushConstants.resultsPerProbe == 4u;
     float3 sum = float3(0);
+    float3 mx = float3(0), my = float3(0), mz = float3(0);
     uint lights = gPerFrame.pointLightCount + gPerFrame.spotLightCount +
                   gPerFrame.areaLightCount + gPerFrame.directionalLightCount;
     for (uint i = lane; i < lights; i += kLightProbeSampleCount)
-        sum += rcProbeLight(i, pos, excludeId);
+    {
+        float3 dir;
+        float3 li = rcProbeLight(i, pos, excludeId, dir);
+        sum += li;
+        if (directional)
+        {
+            mx += li * dir.x;
+            my += li * dir.y;
+            mz += li * dir.z;
+        }
+    }
 
 #ifndef RC_PROBE_DIRECT
     // Indirect: one fixed direction per lane, shaded like a cascade hit. Needs
@@ -126,22 +143,39 @@ void rcProbeBody(uint probe, uint lane)
             RcSurface bounce;
             float3 radiance = rcShadeHit(hit, dir, 0.5f, bounce);
             if (all(isfinite(radiance)))
-                sum += radiance * (12.566370614359172f / float(kLightProbeSampleCount));
+            {
+                float3 li = radiance * (12.566370614359172f / float(kLightProbeSampleCount));
+                sum += li;
+                if (directional)
+                {
+                    mx += li * dir.x;
+                    my += li * dir.y;
+                    mz += li * dir.z;
+                }
+            }
         }
     }
 #endif
-    rcProbeSamples[lane] = select(isfinite(sum), max(sum, 0.0f), float3(0));
+    if (directional)
+    {
+        rcProbeSamples[1][lane] = mx;
+        rcProbeSamples[2][lane] = my;
+        rcProbeSamples[3][lane] = mz;
+    }
+    rcProbeSamples[0][lane] = select(isfinite(sum), max(sum, 0.0f), float3(0));
     GroupMemoryBarrierWithGroupSync();
     for (uint stride = kLightProbeSampleCount / 2u; stride > 0u; stride >>= 1u)
     {
-        if (lane < stride) rcProbeSamples[lane] += rcProbeSamples[lane + stride];
+        if (lane < stride)
+            for (uint j = 0; j < gPushConstants.resultsPerProbe; ++j)
+                rcProbeSamples[j][lane] += rcProbeSamples[j][lane + stride];
         GroupMemoryBarrierWithGroupSync();
     }
-    if (lane == 0u)
+    if (lane < gPushConstants.resultsPerProbe)
     {
         LightProbeResult r;
-        r.irradiance = rcProbeSamples[0];
+        r.irradiance = rcProbeSamples[lane][0];
         r.padding = 0.0f;
-        gProbeResults[probe] = r;
+        gProbeResults[probe * gPushConstants.resultsPerProbe + lane] = r;
     }
 }

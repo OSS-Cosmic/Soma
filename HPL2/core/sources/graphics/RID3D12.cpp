@@ -42,7 +42,7 @@ static void ri_d3d12_diag(const char *fmt, ...) {
   text[sizeof(text) - 1] = '\0';
   fputs(text, stderr);
   fflush(stderr);
-  hpl::Log("%s", text);
+  HPL_Info("Graphics", "%s", text);
 }
 
 static void CALLBACK ri_d3d12_info_queue_callback(
@@ -116,8 +116,8 @@ static bool ri_d3d12_feature_level(IDXGIAdapter4 *adapter,
 // the driver reported, which is what tells a bug report apart from a mapping
 // bug in the saturating RT value beside it.
 static void ri_d3d12_log_adapter(const struct RIPhysicalAdapter &adapter) {
-  hpl::Log("RI D3D12 adapter: %s vendor=%u type=%u FL=%u.%u SM=%u.%u "
-           "RT=%u (dxr=%u)\n",
+  HPL_Info("Graphics", "RI D3D12 adapter: %s vendor=%u type=%u FL=%u.%u SM=%u.%u "
+           "RT=%u (dxr=%u)",
            adapter.name, adapter.vendor, adapter.type,
            adapter.d3d12.highestFeatureLevelMajor,
            adapter.d3d12.highestFeatureLevelMinor,
@@ -292,15 +292,15 @@ int RID3D12_InitRenderer(struct RIRenderer &renderer,
               sizeof(utf8Path) - 1, nullptr, nullptr);
           if (utf8Length > 0) {
             utf8Path[utf8Length] = '\0';
-            hpl::Log("RI D3D12: d3d12SDKLayers.dll loaded from %s\n", utf8Path);
+            HPL_Info("Graphics", "RI D3D12: d3d12SDKLayers.dll loaded from %s", utf8Path);
           } else {
-            hpl::Log("RI D3D12: d3d12SDKLayers.dll loaded (path conversion failed)\n");
+            HPL_Info("Graphics", "RI D3D12: d3d12SDKLayers.dll loaded (path conversion failed)");
           }
         } else {
-          hpl::Log("RI D3D12: d3d12SDKLayers.dll loaded (path unavailable)\n");
+          HPL_Info("Graphics", "RI D3D12: d3d12SDKLayers.dll loaded (path unavailable)");
         }
       } else {
-        hpl::Log("RI D3D12: d3d12SDKLayers.dll not loaded\n");
+        HPL_Info("Graphics", "RI D3D12: d3d12SDKLayers.dll not loaded");
       }
 
       HMODULE process = GetModuleHandleW(nullptr);
@@ -308,9 +308,9 @@ int RID3D12_InitRenderer(struct RIRenderer &renderer,
           ? reinterpret_cast<const UINT *>(GetProcAddress(process, "D3D12SDKVersion"))
           : nullptr;
       if (sdkVersion)
-        hpl::Log("RI D3D12: current process D3D12SDKVersion=%u\n", *sdkVersion);
+        HPL_Info("Graphics", "RI D3D12: current process D3D12SDKVersion=%u", *sdkVersion);
       else
-        hpl::Log("RI D3D12: current process D3D12SDKVersion unavailable\n");
+        HPL_Info("Graphics", "RI D3D12: current process D3D12SDKVersion unavailable");
 
       renderer.d3d12.enableGpuValidation = 0;
       if (validationLevel >= RI_D3D12_VALIDATION_LEVEL_GPU_BASED) {
@@ -321,11 +321,11 @@ int RID3D12_InitRenderer(struct RIRenderer &renderer,
           renderer.d3d12.enableGpuValidation = 1;
           debug1->Release();
         } else {
-          hpl::Warning("RI D3D12: GPU-based validation unavailable; continuing without it\n");
+          HPL_Warning("Graphics", false, "RI D3D12: GPU-based validation unavailable; continuing without it");
         }
       }
     } else {
-      hpl::Warning("RI D3D12: debug layer unavailable\n");
+      HPL_Warning("Graphics", false, "RI D3D12: debug layer unavailable");
       renderer.d3d12.debug = nullptr;
     }
   }
@@ -337,7 +337,7 @@ int RID3D12_InitRenderer(struct RIRenderer &renderer,
       g_riD3D12EnableDebugLayer ? DXGI_CREATE_FACTORY_DEBUG : 0;
   hr = CreateDXGIFactory2(factoryFlags, IID_PPV_ARGS(&renderer.d3d12.factory));
   if (FAILED(hr) && factoryFlags != 0) {
-    hpl::Warning("RI D3D12: DXGI debug factory unavailable (hr=0x%08x); using a plain factory\n",
+    HPL_Warning("Graphics", false, "RI D3D12: DXGI debug factory unavailable (hr=0x%08x); using a plain factory",
                  unsigned(hr));
     hr = CreateDXGIFactory2(0, IID_PPV_ARGS(&renderer.d3d12.factory));
   }
@@ -347,7 +347,7 @@ int RID3D12_InitRenderer(struct RIRenderer &renderer,
     memset(&renderer.d3d12, 0, sizeof(renderer.d3d12));
     return RI_FAIL;
   }
-  hpl::Log("RI D3D12: factory created (D3D12 debug=%u, GPU validation=%u)\n",
+  HPL_Info("Graphics", "RI D3D12: factory created (D3D12 debug=%u, GPU validation=%u)",
            renderer.d3d12.enableDebugLayer, renderer.d3d12.enableGpuValidation);
   return RI_SUCCESS;
 }
@@ -368,7 +368,7 @@ void RID3D12_ShutdownRenderer(struct RIRenderer &renderer) {
   if (reportLiveObjects) {
     IDXGIDebug1 *dxgiDebug = nullptr;
     if (SUCCEEDED(DXGIGetDebugInterface1(0, IID_PPV_ARGS(&dxgiDebug)))) {
-      hpl::Log("RI D3D12: reporting live DXGI/D3D12 objects to the debugger\n");
+      HPL_Info("Graphics", "RI D3D12: reporting live DXGI/D3D12 objects to the debugger");
       dxgiDebug->ReportLiveObjects(
           DXGI_DEBUG_ALL, DXGI_DEBUG_RLO_FLAGS(DXGI_DEBUG_RLO_SUMMARY |
                                                DXGI_DEBUG_RLO_IGNORE_INTERNAL));
@@ -436,7 +436,7 @@ int RID3D12_EnumerateAdapters(struct RIRenderer &renderer,
 
   enumerate_pass();
   if (count == 0) {
-    hpl::Warning("RI D3D12: adapter enumeration returned 0; retrying after IDXGIFactory reset\n");
+    HPL_Warning("Graphics", false, "RI D3D12: adapter enumeration returned 0; retrying after IDXGIFactory reset");
     renderer.d3d12.factory->Release();
     renderer.d3d12.factory = nullptr;
     const UINT factoryFlags =
@@ -450,7 +450,7 @@ int RID3D12_EnumerateAdapters(struct RIRenderer &renderer,
     enumerate_pass();
   }
   *numAdapters = adapters ? (count < capacity ? count : capacity) : count;
-  hpl::Log("RI D3D12: enumerated %u adapters\n", count);
+  HPL_Info("Graphics", "RI D3D12: enumerated %u adapters", count);
   return RI_SUCCESS;
 }
 
@@ -485,7 +485,7 @@ static void ri_d3d12_enable_dred() {
       g_riD3D12DredEnabled = true;
     }
   }
-  hpl::Log("RI D3D12: DRED %s\n",
+  HPL_Info("Graphics", "RI D3D12: DRED %s",
            g_riD3D12DredEnabled ? "enabled" : "unavailable");
 }
 
@@ -522,8 +522,8 @@ int RID3D12_InitDevice(struct RIDevice &device, const struct RIDeviceDesc *init)
   {
     const uint8_t tier = device.physicalAdapter.d3d12.rayTracingTier;
     if (init->requestRayTracing && !device.d3d12.device5) {
-      hpl::Log("ERROR: RI D3D12: adapter reports ray tracing tier %u but "
-               "ID3D12Device5 is unavailable\n",
+      HPL_Info("Graphics", "ERROR: RI D3D12: adapter reports ray tracing tier %u but "
+               "ID3D12Device5 is unavailable",
                tier);
       RID3D12_DisposeDevice(device);
       return RI_INCOMPLETE_DEVICE;
@@ -674,7 +674,7 @@ int RID3D12_InitDevice(struct RIDevice &device, const struct RIDeviceDesc *init)
         }
       }
     } else {
-      hpl::Warning("RI D3D12: ID3D12InfoQueue unavailable; debug-layer messages will not be drained\n");
+      HPL_Warning("Graphics", false, "RI D3D12: ID3D12InfoQueue unavailable; debug-layer messages will not be drained");
       device.d3d12.infoQueue = nullptr;
     }
   }
@@ -902,7 +902,7 @@ bool RID3D12_CheckDeviceRemoved(struct RIDevice &device, const char *where) {
     ri_d3d12_diag("RI D3D12: rerun with HPL_D3D12_VALIDATION=1 (and "
                   "HPL_D3D12_BREAK_ON_ERROR=1 under a debugger) to identify "
                   "the offending API call\n");
-  hpl::FatalError("RI D3D12: device removed (detected at %s, reason 0x%08lX %s)\n",
+  HPL_Fatal("Graphics", "RI D3D12: device removed (detected at %s, reason 0x%08lX %s)",
                   where ? where : "<unknown>", static_cast<unsigned long>(reason),
                   ri_d3d12_removed_reason_name(reason));
   return true;

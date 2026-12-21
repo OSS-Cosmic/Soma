@@ -1,4 +1,5 @@
 #include "LuxGameplayQueryQueue.h"
+#include "system/Trace.h"
 /*
  * Copyright © 2009-2020 Frictional Games
  * 
@@ -30,6 +31,7 @@
 #include "LuxEntity.h"
 #include "LuxEntityScript.h"
 #include "LuxAreaNodes.h"
+#include "LuxArea.h"
 
 #include "LuxPlayer.h"
 #include "LuxDebugHandler.h"
@@ -94,6 +96,7 @@ cLuxMap::cLuxMap(const tString& asName)
 
 cLuxMap::~cLuxMap()
 {
+	StopSoundscapes();
 	hpl3script::ClearGameplayPhysicsQueries(this);
 	msetPausedTimers.clear();
 	mmapTimerIntervals.clear();
@@ -140,7 +143,7 @@ bool cLuxMap::LoadFromFile(const tString & asFile, bool abLoadEntities)
 	#ifdef LUX_DEMO_VERSION
 		if(cString::GetFirstStringPos(asFile, "demo")<0)
 		{
-			FatalError("Do not use demo exe to run full game!\n");
+			HPL_Fatal("Game", "Do not use demo exe to run full game!");
 		}
 		static int lDemoCount;
 	#endif
@@ -188,18 +191,18 @@ bool cLuxMap::LoadFromFile(const tString & asFile, bool abLoadEntities)
 				}
 			}
 
-			FatalError("Could not load script file '%s'!\n%s", sScriptFile.c_str(), sErrorMess.c_str());
+			HPL_Fatal("Game", "Could not load script file '%s'!\n%s", sScriptFile.c_str(), sErrorMess.c_str());
 		}
 	}
 	else
 	{
-		Error("Script file %s does not exist!\n", sScriptFile.c_str());
+		HPL_Error("Game", false, "Script file %s does not exist!", sScriptFile.c_str());
 	}
 
 	//Load the world
 	mpWorld = mpEngine->GetScene()->LoadWorld(asFile,lFlags);
 	if(mpWorld==NULL) 
-		FatalError("Could not load world file '%s'\n", asFile.c_str());
+		HPL_Fatal("Game", "Could not load world file '%s'", asFile.c_str());
 
 	mpPhysicsWorld = mpWorld->GetPhysicsWorld();
 
@@ -290,9 +293,131 @@ void cLuxMap::OnEnter(bool abRunScript, bool abFirstTime)
 
 void cLuxMap::OnLeave(bool abRunScript)
 {
+	StopSoundscapes();
 	if(abRunScript)
 	{
 		if(mpScript) mpScript->Run("OnLeave()");
+	}
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxMap::StopSoundscapes()
+{
+	if(auto *system = Interface<iSoundEventSystem>::Get())
+		for(auto &entry : mBackgrounds) system->DestroyEvent(entry.second.event, false);
+	mBackgrounds.clear();
+	for(auto &entry : mActiveSpots)
+		if(auto *sound = mpWorld->GetSoundEntity(entry.first)) sound->SetActive(false);
+	mActiveSpots.clear();
+	mlCurrentRoom = -1;
+}
+
+void cLuxMap::UpdateSoundscapes(float dt)
+{
+	if(mvRooms.empty()) return;
+	auto *system = Interface<iSoundEventSystem>::Get();
+	if(!system) return;
+
+	const cVector3f listener = Interface<cLuxBase>::Get()->mpPlayer->GetCamera()->GetPosition();
+	int next = -1;
+	float smallest = 0;
+	for(int i = 0; i < (int)mvRooms.size(); ++i)
+	{
+		const auto &room = mvRooms[i];
+		auto *area = static_cast<iLuxArea*>(GetEntityByID(room.id, eLuxEntityType_Area));
+		if(!area || !area->IsActive() || !area->GetBody()) continue;
+		const auto local = cMath::MatrixMul(cMath::MatrixInverse(area->GetBody()->GetLocalMatrix()), listener);
+		const auto half = area->GetSize() * 0.5f;
+		if(std::abs(local.x) > half.x || std::abs(local.y) > half.y || std::abs(local.z) > half.z) continue;
+		const float size = half.x * half.y * half.z;
+		if(next < 0 || room.priority > mvRooms[next].priority ||
+		   (room.priority == mvRooms[next].priority && size < smallest))
+		{
+			next = i;
+			smallest = size;
+		}
+	}
+
+	if(next != mlCurrentRoom)
+	{
+		const auto *old = mlCurrentRoom < 0 ? nullptr : &mvRooms[mlCurrentRoom];
+		const auto *room = next < 0 ? nullptr : &mvRooms[next];
+		mlCurrentRoom = next;
+		auto missing = [this](const tString &name) {
+			if(mMissingSounds.insert(name).second)
+				HPL_Warning("Game", false, "Missing soundscape event or entity '%s'", name.c_str());
+		};
+		if(old && !old->background.empty())
+		{
+			auto it = mBackgrounds.find(old->background);
+			if(it != mBackgrounds.end())
+			{
+				auto &bg = it->second;
+				bg.target = 0;
+				bg.rate = old->fadeOut > 0 ? bg.volume / old->fadeOut : 0;
+			}
+		}
+		if(room && !room->background.empty())
+		{
+			auto it = mBackgrounds.find(room->background);
+			if(it == mBackgrounds.end())
+			{
+				if(auto *event = system->CreateEvent(room->background, false))
+				{
+					event->SetPosition(listener);
+					event->SetVolume(0);
+					event->Start();
+					it = mBackgrounds.emplace(room->background, Background{event, 0, 0, 0}).first;
+				}
+				else missing(room->background);
+			}
+			if(it != mBackgrounds.end())
+			{
+				auto &bg = it->second;
+				bg.target = room->volume;
+				bg.rate = room->fadeIn > 0 ? std::abs(bg.target - bg.volume) / room->fadeIn : 0;
+			}
+		}
+
+		// Diff by name so adjacent rooms sharing a waterfall keep its playback cursor.
+		std::map<tString, float> desired;
+		auto include = [&](const tStringVec &names, float fadeIn, float fadeOut) {
+			for(const auto &name : names)
+			{
+				if(!desired.emplace(name, fadeOut).second || mActiveSpots.count(name)) continue;
+				if(auto *sound = mpWorld->GetSoundEntity(name))
+				{
+					sound->SetActive(true);
+					sound->FadeIn(fadeIn > 0 ? 1 / fadeIn : 0);
+				}
+				else missing(name);
+			}
+		};
+		if(room) include(room->inside, room->spotIn, room->spotOut);
+		if(old) include(old->outside, old->spotIn, old->spotOut);
+		for(const auto &spot : mActiveSpots)
+			if(!desired.count(spot.first))
+				if(auto *sound = mpWorld->GetSoundEntity(spot.first))
+					sound->FadeOut(spot.second > 0 ? 1 / spot.second : 0);
+		mActiveSpots.swap(desired);
+	}
+
+	for(auto it = mBackgrounds.begin(); it != mBackgrounds.end(); )
+	{
+		auto &bg = it->second;
+		const float step = bg.rate * dt;
+		if(bg.rate == 0 || std::abs(bg.target - bg.volume) <= step) bg.volume = bg.target;
+		else bg.volume += bg.target > bg.volume ? step : -step;
+		if(bg.volume == 0 && bg.target == 0)
+		{
+			system->DestroyEvent(bg.event, false);
+			it = mBackgrounds.erase(it);
+			continue;
+		}
+		bg.event->SetPosition(listener);
+		bg.event->SetVolume(bg.volume);
+		++it;
 	}
 }
 
@@ -327,6 +452,7 @@ void cLuxMap::Update(float afTimeStep)
 	}
 
 	UpdateLampLightConnections(afTimeStep);
+	UpdateSoundscapes(afTimeStep);
 
 	RunUpdateCallback(afTimeStep);
 	hpl3script::DeliverGameplayPhysicsQueries(this);
@@ -391,7 +517,7 @@ bool cLuxMap::RunScriptMethodVoidNested(const tString& asDecl)
 	{
 		pCtx->SetObject(pObject);
 		if(pCtx->Execute()==asEXECUTION_EXCEPTION)
-			Error("Script exception in '%s' (map %s): %s\n", asDecl.c_str(), msName.c_str(),
+			HPL_Error("Game", false, "Script exception in '%s' (map %s): %s", asDecl.c_str(), msName.c_str(),
 				  pCtx->GetExceptionString() ? pCtx->GetExceptionString() : "");
 	}
 	if(bOwned && pCtx) pCtx->Release();
@@ -481,7 +607,7 @@ bool cLuxMap::RecompileScript(tString *apOutput)
 	}
 	else
 	{
-		Error("Script file %s does not exist!\n", sScriptFile.c_str());
+		HPL_Error("Game", false, "Script file %s does not exist!", sScriptFile.c_str());
 		return true;
 	}
 }
@@ -509,7 +635,7 @@ void cLuxMap::PlacePlayerAtStartPos(const tString& asPosName)
 
 	if(pNode == NULL)
 	{
-		Error("StartPos '%s' does not exist!\n", asPosName.c_str());
+		HPL_Error("Game", false, "StartPos '%s' does not exist!", asPosName.c_str());
 		pNode = GetFirstPlayerStart();
 	}
 	if(pNode)
@@ -631,7 +757,7 @@ void cLuxMap::AddEntity(iLuxEntity *apEntity)
 	tString sLowerName = cString::ToLowerCase(apEntity->GetName());
 	// A duplicate name makes lookups by name pick either entity.
 	if(sLowerName != "" && m_mapEntitiesByName.find(sLowerName) != m_mapEntitiesByName.end())
-		Warning("Map '%s': more than one entity is named '%s'; lookups by name pick one of them.\n",
+		HPL_Warning("Game", false, "Map '%s': more than one entity is named '%s'; lookups by name pick one of them.",
 				msName.c_str(), apEntity->GetName().c_str());
 	m_mapEntitiesByName.insert(tLuxEntityNameMap::value_type(sLowerName, apEntity));
 	m_mapEntitiesByID.insert(tLuxEntityIDMap::value_type(apEntity->GetID(), apEntity));
@@ -642,7 +768,7 @@ void cLuxMap::AddEntity(iLuxEntity *apEntity)
 
 void cLuxMap::DestroyEntity(iLuxEntity *apEntity)
 {
-	if(mbDeletingAllWorldEntities) Warning("Trying to delete entity '%s' when Map is destroying all entities!\n", apEntity->GetName().c_str());
+	if(mbDeletingAllWorldEntities) HPL_Warning("Game", false, "Trying to delete entity '%s' when Map is destroying all entities!", apEntity->GetName().c_str());
 
 	if(apEntity->GetDestroyMe()) return;
 
@@ -802,7 +928,7 @@ cLuxNode_PlayerStart * cLuxMap::GetPlayerStart(const tString & asName)
 {
 	tLuxPlayerStartMapIt it = m_mapPlayerStartNodes.find(asName);
 	if(it == m_mapPlayerStartNodes.end()){
-		Warning("Could not find player start node '%s'\n", asName.c_str());
+		HPL_Warning("Game", false, "Could not find player start node '%s'", asName.c_str());
 		return NULL;
 	}
 
@@ -830,7 +956,7 @@ cLuxNode_Pos *cLuxMap::GetPosNode(const tString & asName)
 {
 	tLuxPosNodeMapIt it = m_mapPosNodes.find(asName);
 	if(it == m_mapPosNodes.end()){
-		Warning("Could not find pos node '%s'\n", asName.c_str());
+		HPL_Warning("Game", false, "Could not find pos node '%s'", asName.c_str());
 		return NULL;
 	}
 
@@ -868,7 +994,7 @@ void cLuxMap::RemoveUseItemCallback( const tString& asName)
 		}
 	}
 
-	Warning("Could not find use item callback '%s'!\n", asName.c_str());
+	HPL_Warning("Game", false, "Could not find use item callback '%s'!", asName.c_str());
 }
 
 void cLuxMap::RemoveUseItemCallback(cLuxUseItemCallback * apCallback, const tString& asName)

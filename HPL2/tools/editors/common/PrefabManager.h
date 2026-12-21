@@ -30,6 +30,7 @@
 
 using namespace hpl;
 
+#include <functional>
 #include <map>
 #include <vector>
 
@@ -93,6 +94,9 @@ public:
   tinyxml2::XMLDocument
       *mpDoc;   // owned in-memory definition (NULL = on-disk only)
   bool mbDirty; // edited via MCP, awaiting a disk flush
+  // The file's time stamp after the manager last wrote it, 0 if it never did:
+  // tells the manager's own write from someone else's when the watcher fires.
+  long long mlWrittenStamp = 0;
 
 private:
   Event<ePrefabEvent> mOnModified;
@@ -167,14 +171,20 @@ public:
   void SetPendingDoc(const tString &asEntFile, tinyxml2::XMLDocument *apDoc,
                      bool abBroadcast = true);
 
-  // The file changed on disk OUTSIDE the manager (ModelEditor save, hand edit,
-  // reload_entity_file). If a NON-dirty pending doc shadows it, drop the doc
-  // (+ its pin) so the disk becomes truth again (broadcasts Removed unless
+  // The file changed on disk (ModelEditor save, baker, hand edit,
+  // reload_entity_file, or the manager's own flush). The disk is the truth: a
+  // pending doc that shadows it is dropped (+ its pin), with a Warning if it
+  // held unsaved edits, so reloads read the file (broadcasts Removed unless
   // abBroadcast=false — the file watcher / reload_entity_file already trigger
-  // their own reload). A DIRTY pending doc is kept (unsaved MCP edit wins)
-  // with a conflict Warning. Instance references keep the resource itself
-  // alive either way — only the shadowing doc goes.
-  void OnExternalFileChange(const tString &asEntFile, bool abBroadcast = true);
+  // their own reload). Only when the change is the manager's own flush does a
+  // doc edited again since then survive. Instance references keep the resource
+  // itself alive either way — only the shadowing doc goes.
+  // Returns true when someone else wrote the file; mOnForeignChange is then
+  // called with asEntFile, for holders of a copy of the definition.
+  bool OnExternalFileChange(const tString &asEntFile, bool abBroadcast = true);
+  std::function<void(const tString &)> mOnForeignChange;
+  // True when both name the same prefab.
+  static bool SameFile(const tString &asA, const tString &asB);
 
   ////////////////////////////////////////////////////////
   // Persistence

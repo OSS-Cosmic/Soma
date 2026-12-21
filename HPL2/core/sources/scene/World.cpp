@@ -567,8 +567,8 @@ void cWorld::CompileDecals() {
             continue;
           if (lCount >= 255) // 8-bit count in UniformObject.decalList
           {
-            Warning("cWorld::Compile: object exceeded 255 overlapping "
-                    "decals; clipping\n");
+            HPL_Warning("Scene", false, "cWorld::Compile: object exceeded 255 overlapping "
+                    "decals; clipping");
             break;
           }
           mvDecalObjectIndices.push_back((uint32_t)i);
@@ -848,6 +848,7 @@ static PointLight BuildPointLight(iLight *pLight) {
   pl.radius = pLight->GetRadius();
   pl.sourceRadius = EmitterSourceRadius(pLight);
   pl.ownerId = pLight->GetEmitterOwnerId();
+  pl.emissionProfileIndex = PinnedBindlessSlot(pLight->GetEmissionProfile());
   pl.goboTextureIndex = PinnedBindlessSlot(pLight->GetGoboImage());
   pl.specularScale =
       std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
@@ -894,6 +895,24 @@ static PointLight BuildPointLight(iLight *pLight) {
   } else {
     pl.shape = kPointShapeSphere;
   }
+  // A 2D emission profile is a capsule map and only means something on a tube;
+  // on any other point light it is ignored rather than read as a cube.
+  if (const Image *pProfile = pLight->GetEmissionProfile();
+      pProfile && !pProfile->IsBindlessCube()) {
+    if ((pl.shape & kPointShapeKindMask) == kPointShapeCapsule)
+      pl.shape |= kPointShapeProfile2D;
+    else
+      pl.emissionProfileIndex = kInvalidTextureIndex;
+  }
+  if (pLight->GetEmissivePatch() >= 0) {
+    pl.shape |= kPointShapeEmissivePatch;
+    pl.emissionProfileIndex = PinnedBindlessSlot(pLight->GetFaceStrengthMap());
+    pl.shadowEnabled = 1;
+    // Never fall back to an unmasked box when the asset is missing.
+    if (pl.emissionProfileIndex == kInvalidTextureIndex ||
+        !pLight->GetBakedSubMeshSlot() || !pl.ownerId)
+      return {};
+  }
   ApplyRetailLight(pLight, pl);
   if (!pLight->IsVisible())
     pl.radius = 0.0f; // grid skips radius <= 0
@@ -931,6 +950,7 @@ static SpotLight BuildSpotLight(iLight *pLight) {
   sl.radius = pSpot->GetRadius();
   sl.sourceRadius = EmitterSourceRadius(pSpot);
   sl.ownerId = pSpot->GetEmitterOwnerId();
+  sl.emissionProfileIndex = PinnedBindlessSlot(pSpot->GetEmissionProfile());
   sl.goboTextureIndex = PinnedBindlessSlot(pSpot->GetGoboImage());
   sl.specularScale =
       std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
@@ -964,7 +984,10 @@ static RectLight BuildRectLight(iLight *pLight) {
   al.intensity = pArea->GetIntensity();
   al.radius = pArea->GetRadius();
   al.barnDoorAngle = pArea->GetBarnDoorAngle();
-  al.barnDoorLength = pArea->GetBarnDoorLength();
+  // Barn doors describe a rectangular source only.
+  al.disk = pArea->IsDisk() ? 1u : 0u;
+  al.barnDoorLength = al.disk ? 0.0f : pArea->GetBarnDoorLength();
+  al.emissionProfileIndex = PinnedBindlessSlot(pArea->GetEmissionProfile());
   al.sourceTextureIndex = PinnedBindlessSlot(pArea->GetGoboImage());
   al.specularScale =
       std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
@@ -1181,10 +1204,80 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
   // excludeList = (offset << 8) | count, 0 = none (LightExclude.slang).
   std::vector<LightExcludeBox> excludeBoxes;
   auto excludeListFor = [&](iLight *light) -> uint32_t {
-    if (mlstLightExcludeBoxes.empty())
-      return 0u;
-    return AppendLightExcludeBoxes(mlstLightExcludeBoxes, light->GetName(),
-                                   excludeBoxes);
+    uint32_t list = mlstLightExcludeBoxes.empty()
+                        ? 0u
+                        : AppendLightExcludeBoxes(mlstLightExcludeBoxes,
+                                                  light->GetName(), excludeBoxes);
+    // The light's own fixture box follows the areas' boxes, in the same run.
+    const cVector3f &vSize = light->GetShadowExcludeSize();
+    if (vSize.x > 0.0f && vSize.y > 0.0f && vSize.z > 0.0f &&
+        (list & 0xFFu) < kLightExcludeMaxPerLight) {
+      cLightExcludeBox box("");
+      box.SetBox(cMath::MatrixMul(light->GetWorldMatrix(),
+                                  cMath::MatrixTranslate(light->GetShadowExcludeCenter())),
+                 vSize);
+      LightExcludeBox gpu = {};
+      for (int k = 0; k < 3; ++k) {
+        gpu.boxMin[k] = box.GetMin().v[k];
+        gpu.boxMax[k] = box.GetMax().v[k];
+      }
+      gpu.flags = kLightExcludeShadow;
+      // A glass emission bake: the fixture's glass is the emitter, read where
+      // a ray aimed at this box meets the light's own mesh (RcShadowCommon.h
+      // rcFixtureLight). Needs the mesh the light is paired with.
+      // A baked light whose sub mesh is missing keeps its profile only.
+      const bool painted = light->GetEmissivePatch() >= 0;
+      if ((painted ? light->GetFaceStrengthMap() != nullptr :
+                     light->GetGlassGlow() && light->GetGlassLobe()) &&
+          (!light->IsBaked() || light->GetBakedSubMeshSlot() != 0u) &&
+          light->GetEmitterOwnerId() != 0u) {
+        const cMatrixf &mtxLight = light->GetWorldMatrix();
+        cVector3f vAxisX = cMath::MatrixMul3x3(mtxLight, cVector3f(1, 0, 0));
+        cVector3f vAxisY = cMath::MatrixMul3x3(mtxLight, cVector3f(0, 1, 0));
+        // A lamp placed with a scale: the box grows with it, and the same
+        // light leaves through a larger area of glass.
+        const cVector3f vScale(
+            vAxisX.Length(), vAxisY.Length(),
+            cMath::MatrixMul3x3(mtxLight, cVector3f(0, 0, 1)).Length());
+        vAxisX.Normalize();
+        vAxisY.Normalize();
+        const cVector3f vCenter =
+            cMath::MatrixMul(mtxLight, light->GetShadowExcludeCenter());
+        for (int k = 0; k < 3; ++k) {
+          gpu.center[k] = vCenter.v[k];
+          gpu.axisX[k] = vAxisX.v[k];
+          gpu.axisY[k] = vAxisY.v[k];
+          gpu.halfSize[k] = vSize.v[k] * 0.5f * vScale.v[k];
+        }
+        const cVector3f vBulb =
+            cMath::MatrixMul(mtxLight, light->GetGlassBulbCenter());
+        for (int k = 0; k < 3; ++k) {
+          gpu.bulbCenter[k] = vBulb.v[k];
+          gpu.bulbHalfSize[k] =
+              light->GetGlassBulbSize().v[k] * 0.5f * vScale.v[k];
+        }
+        const float fAreaScale =
+            (vScale.x * vScale.y + vScale.y * vScale.z + vScale.x * vScale.z) / 3.0f;
+        gpu.glowScale = fAreaScale > 1.0e-8f ? 1.0f / fAreaScale : 1.0f;
+        gpu.glowIndex = PinnedBindlessSlot(light->GetGlassGlow());
+        gpu.lobeIndex = PinnedBindlessSlot(light->GetGlassLobe());
+        gpu.ownerId = light->GetEmitterOwnerId();
+        gpu.subMesh = light->GetBakedSubMeshSlot();
+        if (painted) {
+          gpu.glowIndex = PinnedBindlessSlot(light->GetFaceStrengthMap());
+          gpu.lobeIndex = uint32_t(light->GetEmissivePatch());
+          gpu.glowScale = 1;
+          gpu.flags = kLightExcludeFixture | kLightExcludeEmissivePatch;
+        } else if (gpu.glowIndex != kInvalidTextureIndex &&
+                   gpu.lobeIndex != kInvalidTextureIndex)
+          gpu.flags |= kLightExcludeFixture;
+      }
+      if (list == 0u)
+        list = (uint32_t)excludeBoxes.size() << 8;
+      excludeBoxes.push_back(gpu);
+      list += 1u;
+    }
+    return list;
   };
   auto scatter = [&](auto &vec, uint32_t slot, auto &&built) {
     if (slot >= vec.size())
@@ -1234,7 +1327,7 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
     StampLightChange(pointLight, mvPrevPointLight, unitScale);
     StampLightChange(spotLight, mvPrevSpotLight, unitScale);
     StampLightChange(rectLight, mvPrevAreaLight, [](const RectLight &al) {
-      return 1.0f / std::max(al.width * al.height, 1.0e-4f);
+      return 1.0f / std::max(al.width * al.height * (al.disk ? 0.78539816f : 1.0f), 1.0e-4f);
     });
     StampLightChange(directionalLight, mvPrevDirectionalLight, unitScale);
   }
@@ -1512,8 +1605,11 @@ uint32_t cWorld::SubmitObjectData(iRenderable *pObject, cVertexBuffer *pVB,
       d.giEmissionMul = pMeshEnt->GetGiEmissionMul();
       // Light-owning mesh (a lamp's bulb/shade): pair it with its lights so a
       // path-tracer bounce ray that hits it continues to the emitter inside.
-      if (pMeshEnt->HasEmitterOwnerId())
+      if (pMeshEnt->HasEmitterOwnerId()) {
         d.emitterOwnerId = pMeshEnt->GetEmitterOwnerId();
+        d.emitterSubMesh =
+            static_cast<cSubMeshEntity *>(pObject)->GetEmitterSlot();
+      }
     }
   }
   if (pMat->GetForceFieldAffected())
@@ -1703,7 +1799,7 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
       return;
 
     const uint64_t blasAddress = blas->getDeviceAddress(&mpGraphics->device);
-    assert(blasAddress != 0);
+    HPL_Assert(blasAddress != 0);
     const cMatrixf &model = pMtx ? *pMtx : cMatrixf::Identity;
     const bool forceOpaque = material.opaque && pObject->GetCoverageAmount() >= 1.0f;
     const uint32_t flags = pObject->GetRenderFlags();
@@ -1913,8 +2009,8 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
       // treating the failed storage as a usable TLAS allocation. Drop mpTlas
       // too: on a grow it still addresses the storage just replaced (already
       // deferred above), which must not outlive that defer.
-      Warning("TLAS init failed (instances=%u, storage=%llu); RT passes see no "
-              "TLAS\n",
+      HPL_Warning("Scene", false, "TLAS init failed (instances=%u, storage=%llu); RT passes see no "
+              "TLAS",
               instanceCount, (unsigned long long)tlasStorageSize);
       mpTlas = {};
       mpTlasStorage = {};
@@ -1968,7 +2064,7 @@ bool cWorld::EnsureEmitterBlas(cGraphics::FrameContext *cntx) {
                                RI_BUFFER_USAGE_DEVICE_ADDRESS,
                            RI_MEMORY_HOST_UPLOAD, 16}));
   if (mpEmitterAabbBuffer.isEmpty() || !mpEmitterAabbBuffer->mappedAddress) {
-    Error("emitter AABB buffer allocation failed; lights stay out of the TLAS\n");
+    HPL_Error("Scene", false, "emitter AABB buffer allocation failed; lights stay out of the TLAS");
     mpEmitterAabbBuffer = {};
     return false;
   }
@@ -1997,7 +2093,7 @@ bool cWorld::EnsureEmitterBlas(cGraphics::FrameContext *cntx) {
                                RI_BUFFER_USAGE_DEVICE_ADDRESS,
                            RI_MEMORY_DEVICE, 0}));
   if (mpEmitterBlasStorage.isEmpty()) {
-    Error("emitter BLAS storage allocation failed; lights stay out of the TLAS\n");
+    HPL_Error("Scene", false, "emitter BLAS storage allocation failed; lights stay out of the TLAS");
     mpEmitterBlasStorage = {};
     return false;
   }
@@ -2007,7 +2103,7 @@ bool cWorld::EnsureEmitterBlas(cGraphics::FrameContext *cntx) {
 
   RIAccelStructure blas{};
   if (blas.init(device, &asDesc) != RI_SUCCESS) {
-    Error("emitter BLAS init failed; lights stay out of the TLAS\n");
+    HPL_Error("Scene", false, "emitter BLAS init failed; lights stay out of the TLAS");
     mpEmitterBlasStorage = {};
     return false;
   }
@@ -2103,8 +2199,8 @@ iEntity3D *cWorld::CreateEntity(const tString &asName,
   tinyxml2::XMLElement *pVarRootElem =
       pDoc->FirstChildElement("UserDefinedVariables");
   if (pVarRootElem == NULL) {
-    Warning("Can not find a UserDefinedVariables element in '%s'. Using "
-            "default entity type\n",
+    HPL_Warning("Scene", false, "Can not find a UserDefinedVariables element in '%s'. Using "
+            "default entity type",
             asFile.c_str());
   } else {
     sEntityType = GetAttributeString(pVarRootElem, "EntityType");
@@ -2122,7 +2218,7 @@ iEntity3D *cWorld::CreateEntity(const tString &asName,
         pEntity->SetSourceFile(pEntFile->GetName());
     }
   } else {
-    Error("Couldn't find loader for type '%s' in file '%s'\n",
+    HPL_Error("Scene", false, "Couldn't find loader for type '%s' in file '%s'",
           sEntityType.c_str(), pEntFile->GetName().c_str());
   }
 
@@ -2258,7 +2354,7 @@ static void LoadPointLightGobo(cResources *apResources, iLight *apLight,
   if (pImage != NULL)
     apLight->SetGoboTexture(pImage);
   else
-    Warning("Couldn't load gobo texture '%s' for light '%s'", asGobo.c_str(),
+    HPL_Warning("Scene", false, "Couldn't load gobo texture '%s' for light '%s'", asGobo.c_str(),
             asName.c_str());
 }
 
@@ -2271,7 +2367,7 @@ static void LoadSpotLightGobo(cResources *apResources, iLight *apLight,
   if (pImage != NULL)
     apLight->SetGoboTexture(pImage);
   else
-    Warning("Couldn't load gobo texture '%s' for light '%s'", asGobo.c_str(),
+    HPL_Warning("Scene", false, "Couldn't load gobo texture '%s' for light '%s'", asGobo.c_str(),
             asName.c_str());
 }
 
@@ -2425,7 +2521,7 @@ void cWorld::DestroyBillboard(cBillboard *apObject) {
   if (!apObject) {
     // Retail derefs null here too. A null from script usually means a stubbed
     // lookup handed out the inert object (see the "unimplemented" log line).
-    Error("cWorld::DestroyBillboard: null billboard\n");
+    HPL_Error("Scene", false, "cWorld::DestroyBillboard: null billboard");
     return;
   }
   RemoveRenderableFromContainer(apObject);
@@ -2532,7 +2628,7 @@ cParticleSystem *cWorld::CreateParticleSystem(const tString &asName,
   cParticleSystem *pPS =
       mpResources->GetParticleManager()->CreatePS(asName, asType, avSize);
   if (pPS == NULL) {
-    Error("Couldn't create particle system '%s' of type '%s'\n", asName.c_str(),
+    HPL_Error("Scene", false, "Couldn't create particle system '%s' of type '%s'", asName.c_str(),
           asType.c_str());
     return NULL;
   }
@@ -2575,7 +2671,7 @@ cParticleSystem *cWorld::CreateParticleSystem(const tString &asName,
   cParticleSystem *pPS = mpResources->GetParticleManager()->CreatePS(
       asName, asDataName, apElement, avSize);
   if (pPS == NULL) {
-    Error("Couldn't create particle system '%s' of type '%s'\n", asName.c_str(),
+    HPL_Error("Scene", false, "Couldn't create particle system '%s' of type '%s'", asName.c_str(),
           asDataName.c_str());
     return NULL;
   }
@@ -2802,14 +2898,14 @@ cSoundEntity *cWorld::CreateSoundEntity(const tString &asName,
       return pSound;
     }
     // The event is in a project but could not be created: no .snt fallback.
-    Error("Could not create FMOD event '%s'\n", asSoundEntity.c_str());
+    HPL_Error("Scene", false, "Could not create FMOD event '%s'", asSoundEntity.c_str());
     return NULL;
   }
 
   cSoundEntityData *pData =
       mpResources->GetSoundEntityManager()->CreateSoundEntity(asSoundEntity);
   if (pData == NULL) {
-    Error("Cannot find sound entity '%s'\n", asSoundEntity.c_str());
+    HPL_Error("Scene", false, "Cannot find sound entity '%s'", asSoundEntity.c_str());
     return NULL;
   }
 
@@ -2963,7 +3059,7 @@ cWorld::CreateAINodeContainer(const tString &asName, const tString &asNodeName,
   if (pContainer == NULL) {
     tTempNodeContainerMapIt ContIt = m_mapTempNodes.find(asNodeName);
     if (ContIt == m_mapTempNodes.end()) {
-      Warning("AI node type '%s' does not exist!\n", asNodeName.c_str());
+      HPL_Warning("Scene", false, "AI node type '%s' does not exist!", asNodeName.c_str());
       return NULL;
     }
     cTempNodeContainer *pTempCont = ContIt->second;
@@ -3001,7 +3097,7 @@ cWorld::CreateAINodeContainer(const tString &asName, const tString &asNodeName,
     }
 
     if (bLoadedFromFile == false) {
-      Log("Rebuilding node connections and saving to '%s'\n",
+      HPL_Info("Scene", "Rebuilding node connections and saving to '%s'",
           cString::To8Char(sAiFileName).c_str());
 
       // Compile

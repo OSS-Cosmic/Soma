@@ -75,7 +75,7 @@ namespace hpl {
 			cBinaryBuffer buff;
 			if(buff.Load(msFile)==false)
 			{
-				Error("Unable to open binary config file '%s'!\n", cString::To8Char(msFile).c_str());
+				HPL_Error("Resources", false, "Unable to open binary config file '%s'!", cString::To8Char(msFile).c_str());
 				return false;
 			}
 
@@ -83,7 +83,7 @@ namespace hpl {
 			// CRC
 			if(buff.CheckInternalCRC(kCRCKey)==false)
 			{
-				Error("CRC check for binary config file '%s' failed!\n", cString::To8Char(msFile).c_str());
+				HPL_Error("Resources", false, "CRC check for binary config file '%s' failed!", cString::To8Char(msFile).c_str());
 				return false;
 			}
 
@@ -93,7 +93,7 @@ namespace hpl {
 
 			if(mpXmlDoc->Error())
 			{
-				Error("Parsing binary config file '%s' failed!\n", cString::To8Char(msFile).c_str());
+				HPL_Error("Resources", false, "Parsing binary config file '%s' failed!", cString::To8Char(msFile).c_str());
 				return false;
 			}
 
@@ -107,7 +107,7 @@ namespace hpl {
 
 			if(pFile==NULL)
 			{
-				Error("Unable to open config file '%s'! Invalid filepointer returned!\n", cString::To8Char(msFile).c_str());
+				HPL_Error("Resources", false, "Unable to open config file '%s'! Invalid filepointer returned!", cString::To8Char(msFile).c_str());
 				return false;
 			}
 		
@@ -146,7 +146,7 @@ namespace hpl {
 			// Save the file
 			if(buff.Save(msFile)==false)
 			{
-				Error("Unable to save bin config file '%s'!\n", cString::To8Char(msFile).c_str());
+				HPL_Error("Resources", false, "Unable to save bin config file '%s'!", cString::To8Char(msFile).c_str());
 				return false;
 			}
 
@@ -165,7 +165,7 @@ namespace hpl {
 
 			if(pFile==NULL)
 			{
-				Error("Unable to save config file '%s'! Invalid filepointer returned!\n", cString::To8Char(msFile).c_str());
+				HPL_Error("Resources", false, "Unable to save config file '%s'! Invalid filepointer returned!", cString::To8Char(msFile).c_str());
 				return false;
 			}
 

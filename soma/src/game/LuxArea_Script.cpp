@@ -21,8 +21,6 @@
 #include "LuxEntityScript.h"
 #include "LuxMap.h"
 
-#include "LuxMap.h"
-
 //////////////////////////////////////////////////////////////////////////
 // LOADER
 //////////////////////////////////////////////////////////////////////////
@@ -73,6 +71,23 @@ void cLuxAreaLoader_Script::SetupArea(iLuxArea *apArea, cWorld *apWorld)
 }
 
 //-----------------------------------------------------------------------
+
+void cLuxAreaLoader_Soundscape::SetupArea(iLuxArea *area, cWorld *)
+{
+	cLuxSoundscapeRoom room;
+	room.id = area->GetID();
+	room.priority = GetVarInt("Prio", 0);
+	room.background = GetVarString("BG_Sound", "");
+	room.volume = GetVarFloat("BG_Volume", 1);
+	room.fadeIn = GetVarFloat("BG_FadeInTime", 0);
+	room.fadeOut = GetVarFloat("BG_FadeOutTime", 0);
+	room.spotIn = GetVarFloat("SoundEnt_FadeInTime", 0);
+	room.spotOut = GetVarFloat("SoundEnt_FadeOutTime", 0);
+	tString separators = ", \t";
+	cString::GetStringVec(GetVarString("SoundEnt_InNames", ""), room.inside, &separators);
+	cString::GetStringVec(GetVarString("SoundEnt_OutNames", ""), room.outside, &separators);
+	area->GetMap()->AddSoundscape(room);
+}
 
 cLuxAreaLoader_SomaScript::cLuxAreaLoader_SomaScript(const tString& asName, const tString& asScriptFile, const tString& asScriptClass)
 	: cLuxAreaLoader_Script(asName), msScriptFile(asScriptFile), msScriptClass(asScriptClass)

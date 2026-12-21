@@ -102,7 +102,7 @@ bool cGpuSkinningPass::EnsureLoaded() {
   const char *kName = "Standard.skin.cs";
   auto bin = RIProgram::loadShaderStage(mpResources->GetFileSearcher(), kName);
   if (bin.empty()) {
-    Error("cGpuSkinningPass: %s missing, skinned meshes cannot animate.\n", kName);
+    HPL_Error("Graphics", false, "cGpuSkinningPass: %s missing, skinned meshes cannot animate.", kName);
     m_loadFailed = true;
     return false;
   }

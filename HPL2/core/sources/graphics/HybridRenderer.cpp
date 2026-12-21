@@ -97,7 +97,7 @@ static inline bool BindVertexStreams(struct RICmd *cmd, cVertexBuffer *pVB,
   RIBuffer *pos = bufOf(eVertexBufferElement_Position);
   RIBuffer *idx = vbri->GetIndexRIBuffer();
   if (!pos || !idx) {
-    Warning("%s mesh missing position / index — skipping", passLabel);
+    HPL_Warning("Graphics", false, "%s mesh missing position / index — skipping", passLabel);
     return false;
   }
   // Optional streams: bind the real buffer when present, else the global
@@ -397,8 +397,8 @@ cHybridRenderer::cHybridRenderer(cGraphics *apGraphics, cResources *apResources)
     // did before, just without occlusion culling.
     m_cullLoaded = m_hiZ->LoadData() && m_cull->LoadData();
     if (!m_cullLoaded)
-      Error("Hybrid renderer: HiZ/cull passes failed to load; translucent "
-            "occlusion culling is off this run\n");
+      HPL_Error("Graphics", false, "Hybrid renderer: HiZ/cull passes failed to load; translucent "
+            "occlusion culling is off this run");
   }
 }
 
@@ -1339,7 +1339,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   RISegmentReq indirectReq = {};
   const bool indirectOk = m_indirectSegment.request(
       mpGraphics->frameIndex, solids.size(), &indirectReq);
-  assert(indirectOk);
+  HPL_Assert(indirectOk);
   auto *indirectDst = reinterpret_cast<VkDrawIndirectCommand *>(
       static_cast<uint8_t *>(m_indirectDrawBuffer.mapped()) +
       (size_t)indirectReq.elementOffset * sizeof(VkDrawIndirectCommand));
@@ -1486,8 +1486,8 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       static bool warnedIndirectFull = false;
       if (!warnedIndirectFull) {
         warnedIndirectFull = true;
-        Warning("Hybrid renderer: indirect draw ring full at %u draws; "
-                "geometry beyond this is not drawn\n",
+        HPL_Warning("Graphics", false, "Hybrid renderer: indirect draw ring full at %u draws; "
+                "geometry beyond this is not drawn",
                 writtenDraws);
       }
     }
@@ -2990,7 +2990,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                   ->submitMaterial(cntx, pMat, (uint32_t)mpGraphics->frameIndex)
                   .materialId;
           if (materialId == UINT32_MAX) {
-            Warning("Material Slot exhausted (decal)");
+            HPL_Warning("Graphics", false, "Material Slot exhausted (decal)");
             continue;
           }
 
@@ -3005,7 +3005,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
               pObj->GetUniqueCookie(), (uint32_t)mpGraphics->frameIndex,
               static_cast<cVertexBuffer *>(pVB), d);
           if (slot == UINT32_MAX) {
-            Warning("bindless pool exhausted (decal)");
+            HPL_Warning("Graphics", false, "bindless pool exhausted (decal)");
             continue;
           }
 
@@ -3418,7 +3418,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         const auto mat = mpGraphics->globalset->submitMaterial(
             cntx, pMat, (uint32_t)mpGraphics->frameIndex);
         if (mat.materialId == UINT32_MAX) {
-          Warning("Material Slot exhausted (water)");
+          HPL_Warning("Graphics", false, "Material Slot exhausted (water)");
           continue;
         }
         ObjectSubmitDesc d;
@@ -3432,7 +3432,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
             pObj->GetUniqueCookie(), (uint32_t)mpGraphics->frameIndex,
             static_cast<cVertexBuffer *>(pVB), d);
         if (slot == UINT32_MAX) {
-          Warning("bindless pool exhausted (water)");
+          HPL_Warning("Graphics", false, "bindless pool exhausted (water)");
           continue;
         }
 
@@ -3721,7 +3721,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
               ->submitMaterial(cntx, pMat, (uint32_t)mpGraphics->frameIndex)
               .materialId;
       if (materialId == UINT32_MAX) {
-        Warning("Material Slot exhausted (particle)");
+        HPL_Warning("Graphics", false, "Material Slot exhausted (particle)");
         continue;
       }
 
@@ -3748,7 +3748,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
           pEmitter->GetUniqueCookie(), (uint32_t)mpGraphics->frameIndex,
           nullptr, d, kSubmitData);
       if (slot == UINT32_MAX) {
-        Warning("bindless pool exhausted (particle)");
+        HPL_Warning("Graphics", false, "bindless pool exhausted (particle)");
         continue;
       }
 
@@ -4018,7 +4018,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
               ->submitMaterial(cntx, pMat, (uint32_t)mpGraphics->frameIndex)
               .materialId;
       if (materialId == UINT32_MAX) {
-        Warning("Material Slot exhausted (translucent mesh)");
+        HPL_Warning("Graphics", false, "Material Slot exhausted (translucent mesh)");
         continue;
       }
       const bool probeObject = probesAvailable && needsProbe(pObj);
@@ -4036,7 +4036,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
           pObj->GetUniqueCookie(), (uint32_t)mpGraphics->frameIndex,
           static_cast<cVertexBuffer *>(pVB), d);
       if (slot == UINT32_MAX) {
-        Warning("bindless pool exhausted (translucent mesh)");
+        HPL_Warning("Graphics", false, "bindless pool exhausted (translucent mesh)");
         continue;
       }
 

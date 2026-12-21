@@ -27,6 +27,15 @@ namespace hpl { class ReflectContext; }
 //----------------------------------------------
 
 #include "LuxBase.h"
+#include "sound/SoundEvent.h"
+
+struct cLuxSoundscapeRoom
+{
+	int id, priority;
+	tString background;
+	float volume, fadeIn, fadeOut, spotIn, spotOut;
+	tStringVec inside, outside;
+};
 
 //----------------------------------------------
 
@@ -86,6 +95,7 @@ public:
 	
 	void OnEnter(bool abRunScript, bool abFirstTime);
 	void OnLeave(bool abRunScript);
+	void AddSoundscape(const cLuxSoundscapeRoom& room) { mvRooms.push_back(room); }
 	
 	void Update(float afTimeStep);
 
@@ -205,6 +215,17 @@ public:
 	
 	
 private:
+	void UpdateSoundscapes(float dt);
+	void StopSoundscapes();
+	struct Background {
+		iSoundEvent* event;
+		float volume, target, rate;
+	};
+	std::vector<cLuxSoundscapeRoom> mvRooms;
+	std::map<tString, Background> mBackgrounds;
+	std::map<tString, float> mActiveSpots;
+	std::set<tString> mMissingSounds;
+	int mlCurrentRoom = -1;
 
 	int GetFreeEntityID();
 

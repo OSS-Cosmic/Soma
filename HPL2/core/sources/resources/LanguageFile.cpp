@@ -77,11 +77,11 @@ namespace hpl {
 		if (!bRet)
 		{
 			hplDelete(pDoc);
-			Error("Couldn't load language file '%ls'\n",asFile.c_str());
+			HPL_Error("Resources", false, "Couldn't load language file '%ls'",asFile.c_str());
 			return false;
 		}
 
-		if(bLog) Log("Loading lang file '%ls'\n---------------------\n",asFile.c_str());
+		if(bLog) HPL_Info("Resources", "Loading lang file '%ls'\n---------------------",asFile.c_str());
 
 		tinyxml2::XMLElement *pRootElem = pDoc->FirstChildElement();
 
@@ -114,7 +114,7 @@ namespace hpl {
 			}
 			else
 			{
-				Warning("No resources element found in '%ls'\n",asFile.c_str());
+				HPL_Warning("Resources", false, "No resources element found in '%ls'",asFile.c_str());
 			}
 		}
 
@@ -135,13 +135,13 @@ namespace hpl {
 				pCategory = hplNew( cLanguageCategory, () );
 				m_mapCategories.insert(tLanguageCategoryMap::value_type(sCatName, pCategory));
 				
-				if(bLog) Log("Creating category '%s'\n",sCatName.c_str());
+				if(bLog) HPL_Info("Resources", "Creating category '%s'",sCatName.c_str());
 			}
 			else
 			{
 				pCategory = CatIt->second;
 
-				if(bLog) Log("Got existing category '%s'\n",sCatName.c_str());
+				if(bLog) HPL_Info("Resources", "Got existing category '%s'",sCatName.c_str());
 			}
 
 			
@@ -156,7 +156,7 @@ namespace hpl {
 				//Check if the entry already exists, if so, just continue.
 				if(pCategory->m_mapEntries.find(sEntryName) != pCategory->m_mapEntries.end())
 				{
-					if(bLog) Log("Entry '%s' already exist!\n",sEntryName.c_str());
+					if(bLog) HPL_Info("Resources", "Entry '%s' already exist!",sEntryName.c_str());
 
 					continue;
 				}
@@ -165,7 +165,7 @@ namespace hpl {
 				//Create entry
 				cLanguageEntry *pEntry = hplNew( cLanguageEntry, () );
 				
-				if(bLog) Log("Creating Entry '%s'\n",sEntryName.c_str());
+				if(bLog) HPL_Info("Resources", "Creating Entry '%s'",sEntryName.c_str());
 
 
 				////////////////////////
@@ -279,7 +279,7 @@ namespace hpl {
 
 				std::pair<tLanguageEntryMap::iterator,bool> ret = pCategory->m_mapEntries.insert(tLanguageEntryMap::value_type(sEntryName,pEntry));
 				if(ret.second==false){
-					Warning("Language entry '%s' in category '%s' already exists!\n",sEntryName.c_str(), sCatName.c_str());
+					HPL_Warning("Resources", false, "Language entry '%s' in category '%s' already exists!",sEntryName.c_str(), sCatName.c_str());
 					hplDelete(pEntry);
 				}
 			}
@@ -353,7 +353,7 @@ namespace hpl {
 		tLanguageCategoryMapIt CatIt = m_mapCategories.find(asCat);
 		if(CatIt == m_mapCategories.end())
 		{
-			Warning("Could not find language file category '%s'\n",asCat.c_str());
+			HPL_Warning("Resources", false, "Could not find language file category '%s'",asCat.c_str());
 			return mwsEmpty;
 		}
 		
@@ -361,7 +361,7 @@ namespace hpl {
 		tLanguageEntryMapIt EntryIt = pCategory->m_mapEntries.find(asName);
 		if(EntryIt == pCategory->m_mapEntries.end())
 		{
-			Warning("Could not find language file entry '%s'\n",asName.c_str());
+			HPL_Warning("Resources", false, "Could not find language file entry '%s'",asName.c_str());
 			return mwsEmpty;
 		}
 

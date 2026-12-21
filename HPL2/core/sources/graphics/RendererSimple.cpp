@@ -18,6 +18,7 @@
  */
 
 #include "graphics/RendererSimple.h"
+#include "system/Trace.h"
 
 #include "math/Frustum.h"
 #include "math/Math.h"
@@ -588,7 +589,7 @@ namespace hpl {
 					pMat ? pMat->GetTextureWrap() : eTextureWrap_Repeat,
 					pMat ? pMat->GetTextureWrap() : eTextureWrap_Repeat,
 					pMat ? pMat->GetTextureFilter() : eTextureFilter_Bilinear);
-				assert(samplerDesc);
+				HPL_Assert(samplerDesc);
 
 				RIProgram::DescriptorBinding bindings[3] = {};
 				mpGraphics->UpdateFrameUBO(&bindings[0].descriptor, (void*)&uniformBlock, sizeof(uniformBlock));

@@ -127,7 +127,7 @@ namespace hpl {
 		if(sLowType == "sphere") return eCollideShapeType_Sphere;
 		if(sLowType == "capsule") return eCollideShapeType_Capsule;
 
-		Error("CollideShape '%s' does not exist!\n", asType.c_str());
+		HPL_Error("Resources", false, "CollideShape '%s' does not exist!", asType.c_str());
 
 		return eCollideShapeType_Null;
 	}
@@ -145,7 +145,7 @@ namespace hpl {
 		for(int i=0; i<3; ++i)
 		{
 			if(std::isfinite(vSize.v[i]) && std::isfinite(vPos.v[i]) && std::isfinite(vRot.v[i])) continue;
-			Error("Collide shape '%s' has a non-finite size, offset or rotation; skipping it\n",
+			HPL_Error("Resources", false, "Collide shape '%s' has a non-finite size, offset or rotation; skipping it",
 				  GetAttributeString(apShapeElem, "Name").c_str());
 			return NULL;
 		}
@@ -189,7 +189,7 @@ namespace hpl {
 		if(sLowType == "jointslider")	return ePhysicsJointType_Slider;
 		if(sLowType == "joinscrew")		return ePhysicsJointType_Screw;
 
-		Error("Joint type '%s' does not exist!\n", asType.c_str());
+		HPL_Error("Resources", false, "Joint type '%s' does not exist!", asType.c_str());
 
 		return ePhysicsJointType_Ball;
 	}
@@ -251,7 +251,7 @@ namespace hpl {
 
 		if(pChildBody==NULL)
 		{
-			Error("Could not find child body with ID %d for joint '%s'\n", lChildID, sJointName.c_str());
+			HPL_Error("Resources", false, "Could not find child body with ID %d for joint '%s'", lChildID, sJointName.c_str());
 			return NULL;
 		}
 		
@@ -326,7 +326,7 @@ namespace hpl {
         if(sLowType == "playsound")	return eAnimationEventType_PlaySound;
 		if(sLowType == "step")		return eAnimationEventType_Step;
 
-		Error("No animation event named '%s'\n", asType.c_str());
+		HPL_Error("Resources", false, "No animation event named '%s'", asType.c_str());
 		return eAnimationEventType_LastEnum;
 	}
 	
@@ -370,7 +370,7 @@ namespace hpl {
 		// Load ModelData
 		tinyxml2::XMLElement* pModelDataElem = apRootElem->FirstChildElement("ModelData");
 		if(pModelDataElem==NULL){
-			Error("Couldn't load element ModelData"); return NULL;
+			HPL_Error("Resources", false, "Couldn't load element ModelData"); return NULL;
 		}
 
 		//msName = cString::ToString(pModelDataElem->Attribute("Name"),"");
@@ -387,7 +387,7 @@ namespace hpl {
 		{
 			pMeshElem  = pModelDataElem->FirstChildElement("Mesh");
 			if(pMeshElem==NULL){
-				Error("Couldn't load element Mesh"); return NULL;
+				HPL_Error("Resources", false, "Couldn't load element Mesh"); return NULL;
 			}
 
 			// Create mesh
@@ -428,7 +428,7 @@ namespace hpl {
 				cSubMeshEntity *pSubEntity = mpEntity->GetSubMeshEntityName(sName);
 				if(pSubEntity==NULL)
 				{
-					Warning("Sub mesh '%s' does not exist in mesh '%s'!\n",sName.c_str(), mpMesh->GetName().c_str());
+					HPL_Warning("Resources", false, "Sub mesh '%s' does not exist in mesh '%s'!",sName.c_str(), mpMesh->GetName().c_str());
 					continue;
 				}
 				if(bHasSkeleton==false)
@@ -476,7 +476,7 @@ namespace hpl {
 						if(pMaterial)
 							pSubEntity->SetCustomMaterial(std::move(pMaterial));
 						else
-							Warning("Could not load material '%s' for sub mesh '%s' in '%ls'\n", sMaterialFile.c_str(),
+							HPL_Warning("Resources", false, "Could not load material '%s' for sub mesh '%s' in '%ls'", sMaterialFile.c_str(),
 									sName.c_str(), asFullPath.c_str());
 					}
 				}
@@ -549,6 +549,8 @@ namespace hpl {
 		{
 			//List that contain light and billboard connections
 			tEFL_LightBillboardConnectionList lstLightBillboardListConnections;
+			// Lights with BakeSource, and the baked light made from each ("" for none).
+			std::map<tString, tString> mapReplacedLights;
 
             tinyxml2::XMLElement *pEntitiesElem  = pModelDataElem->FirstChildElement("Entities");
 			if(pEntitiesElem)
@@ -600,6 +602,12 @@ namespace hpl {
 					{
 						if(mbLoadLights)
 						{
+							const tString sLightName = asName +"_"+ GetAttributeString(pEntityElem, "Name");
+							if(GetAttributeBool(pEntityElem, "BakeSource", false))
+								mapReplacedLights.insert(std::make_pair(sLightName, tString()));
+							if(sEntityType == "BakedLight")
+								mapReplacedLights[asName +"_"+ GetAttributeString(pEntityElem, "GlassSource")] = sLightName;
+
 							iLight *pLight = cEngineFileLoading::LoadLight(pEntityElem,asName +"_", apWorld, apWorld->GetResources(),mbLoadAsStatic);
 							if(pLight)	mvLights.push_back(pLight);
 							pEntity = pLight;
@@ -614,7 +622,7 @@ namespace hpl {
 					// Unknown
 					else
 					{
-						Error("Entity world entity type '%s' is unknown!\n", sEntityType.c_str());
+						HPL_Error("Resources", false, "Entity world entity type '%s' is unknown!", sEntityType.c_str());
 					}
 
 					/////////////////////////
@@ -628,6 +636,28 @@ namespace hpl {
 						lstEntities.push_back(pEntity);
 					}
 				}
+			}
+
+			/////////////////////////////////////
+			// Baked lights: find the sub mesh each one is the glass of. The name
+			// decides; the index does when the name is empty, gone or not unique.
+			for(iLight *pLight : mvLights)
+			{
+				if(pLight->IsBaked()==false) continue;
+
+				const tString& sName = pLight->GetBakedSubMeshName();
+				cSubMeshEntity *pByIndex = pLight->GetBakedSubMeshIndex() < 0 ? NULL : mpEntity->GetSubMeshEntity(pLight->GetBakedSubMeshIndex());
+				cSubMeshEntity *pSub = pByIndex && pByIndex->GetSubMesh()->GetName() == sName ? pByIndex : NULL;
+				if(pSub==NULL && sName!="") pSub = mpEntity->GetSubMeshEntityName(sName);
+				if(pSub==NULL)
+				{
+					HPL_Warning("Resources", false, "Sub mesh '%s' (%d) of baked light '%s' does not exist in mesh '%s': bake it again",
+							sName.c_str(), pLight->GetBakedSubMeshIndex(), pLight->GetName().c_str(), mpMesh->GetName().c_str());
+					continue;
+				}
+				pLight->SetBakedSubMeshSlot(pSub->GetEmitterSlot());
+				if(pLight->GetEmissivePatch() >= 0)
+					pLight->SetEmitterOwnerId(mpEntity->GetEmitterOwnerId());
 			}
 
 			/////////////////////////////////////
@@ -645,11 +675,22 @@ namespace hpl {
 
 				if(pBB==NULL) continue;
 
+				// A light a glass bake replaced: its baked light, or the lamp's first one.
+				if(pLight==NULL)
+				{
+					const auto itBaked = mapReplacedLights.find(lightConnect.msLightName);
+					if(itBaked != mapReplacedLights.end())
+					{
+						for(iLight *pOther : mvLights)
+							if(pOther->IsBaked() && (pLight==NULL || pOther->GetName()==itBaked->second)) pLight = pOther;
+					}
+				}
+
 				// Every light is created regardless of its renderer mask, so a
 				// missing one is a genuinely broken reference.
 				if(pLight==NULL)
 				{
-					Warning("Light '%s' connected to billboard with id '%d' does not exist!\n",
+					HPL_Warning("Resources", false, "Light '%s' connected to billboard with id '%d' does not exist!",
 							lightConnect.msLightName.c_str(), lightConnect.msBillboardID);
 					continue;
 				}
@@ -681,7 +722,7 @@ namespace hpl {
 
 					cBoneState *pBoneState = mpEntity->GetBoneStateFromName(sName);
 					if(pBoneState==NULL){
-						Error("Could not find bone '%s' in model '%s'\n", sName.c_str(), cString::To8Char(asFullPath).c_str());
+						HPL_Error("Resources", false, "Could not find bone '%s' in model '%s'", sName.c_str(), cString::To8Char(asFullPath).c_str());
 						continue;
 					}
 
@@ -712,7 +753,7 @@ namespace hpl {
 					iCollideShape *pCollideShape = CreateCollideShape(pBodyShapeElem, pPhysicsWorld, mvScale);
 					if(pCollideShape == NULL)
 					{
-						Warning("  in entity '%s' (%ls)\n", asName.c_str(), asFullPath.c_str());
+						HPL_Warning("Resources", false, "  in entity '%s' (%ls)", asName.c_str(), asFullPath.c_str());
 						continue;
 					}
 					int lID = GetAttributeInt(pBodyShapeElem, "ID");
@@ -745,7 +786,7 @@ namespace hpl {
 					// Get shape
 					iCollideShape *pShape = GetBodyShape(pBodyElem,pPhysicsWorld,setShapes);
 					if(pShape==NULL){
-						Error("No shapes found for body '%s'\n", sBodyName.c_str());
+						HPL_Error("Resources", false, "No shapes found for body '%s'", sBodyName.c_str());
 						continue;
 					}
 
@@ -780,7 +821,7 @@ namespace hpl {
 			{
 				if(mapBoneStates.size() != mpEntity->GetBoneStateNum())
 				{
-					Error("Loading entity %s: Skeletons in mesh file (%ls) and .ent file (%ls) differ! Probably caused by .ent not being up to date with mesh\n",
+					HPL_Error("Resources", false, "Loading entity %s: Skeletons in mesh file (%ls) and .ent file (%ls) differ! Probably caused by .ent not being up to date with mesh",
 						asName.c_str(),
 						mpMesh->GetFullPath().c_str(),
 						asFullPath.c_str());
@@ -807,6 +848,21 @@ namespace hpl {
 		// Add all remaining entities directly to first body
 		if(mvBodies.empty()==false)
 		{
+			// A baked light is the glass of its sub mesh, so it rides on the body
+			// that carries that sub mesh unless the .ent attached it elsewhere.
+			for(tEntity3DListIt it = lstTempEntities.begin(); it != lstTempEntities.end();)
+			{
+				iLight *pLight = (*it)->GetEntityType() == "iLight" ? static_cast<iLight*>(*it) : NULL;
+				cSubMeshEntity *pSub = pLight && pLight->GetBakedSubMeshSlot() != 0 ? mpEntity->GetSubMeshEntity(pLight->GetBakedSubMeshSlot()-1) : NULL;
+				iPhysicsBody *pCarrier = NULL;
+				for(size_t i=0; pSub && i<mvBodies.size(); ++i)
+					if(pSub->GetEntityParent() == mvBodies[i]) pCarrier = mvBodies[i];
+				if(pCarrier==NULL) { ++it; continue; }
+
+				AttachEntityChild(pCarrier, cMath::MatrixInverse(pCarrier->GetLocalMatrix()), pLight);
+				it = lstTempEntities.erase(it);
+			}
+
 			iPhysicsBody *pMainBody = mvBodies[0];
 			cMatrixf mtxInvParent = cMath::MatrixInverse(pMainBody->GetLocalMatrix());
 
@@ -1101,9 +1157,9 @@ namespace hpl {
 			if(bFound == false)
 			{
 				if(apEntityParent)
-					Warning("Could not find child with unique ID %d to attach to entity '%s' in '%s'\n", lID, apEntityParent->GetName().c_str(), msFileName.c_str());
+					HPL_Warning("Resources", false, "Could not find child with unique ID %d to attach to entity '%s' in '%s'", lID, apEntityParent->GetName().c_str(), msFileName.c_str());
 				else
-					Warning("Could not find child with unique ID %d to attach to bone '%s' in '%s'\n", lID, apBoneStateParent->GetName().c_str(), msFileName.c_str());
+					HPL_Warning("Resources", false, "Could not find child with unique ID %d to attach to bone '%s' in '%s'", lID, apBoneStateParent->GetName().c_str(), msFileName.c_str());
 			}
 		}
 	}
@@ -1355,7 +1411,7 @@ namespace hpl {
 			return eAnimationEventType_PlaySound;
 		}
 
-		Warning("Animation event type '%s' does not exist!\n",apString);
+		HPL_Warning("Resources", false, "Animation event type '%s' does not exist!",apString);
 		return eAnimationEventType_LastEnum;
 	}
 	
@@ -1365,7 +1421,7 @@ namespace hpl {
 	{
 		tinyxml2::XMLElement *pVarRootElem = apRootElem->FirstChildElement("UserDefinedVariables");
 		if(pVarRootElem==NULL){
-			Warning("Can not find a use variable root element!\n");
+			HPL_Warning("Resources", false, "Can not find a use variable root element!");
 			return;
 		}
 

@@ -83,6 +83,13 @@ public:
 
 //----------------------------------------------
 
+class cLuxAreaLoader_Soundscape : public cLuxAreaLoader_Script
+{
+public:
+	cLuxAreaLoader_Soundscape() : cLuxAreaLoader_Script("Soundscape") {}
+	void SetupArea(iLuxArea *area, cWorld *world) override;
+};
+
 // SOMA area type (EntityTypes.cfg AreaType): a script area that also runs the
 // type's HPL3 script class (or the area's CustomScriptFile / CustomScriptClass).
 class cLuxAreaLoader_SomaScript : public cLuxAreaLoader_Script

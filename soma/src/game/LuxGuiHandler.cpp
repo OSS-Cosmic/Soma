@@ -1,4 +1,5 @@
 #include <cstdlib>
+#include "system/Trace.h"
 #include "LuxGuiHandler.h"
 
 #include "LuxMap.h"
@@ -283,7 +284,7 @@ void cLuxGuiHandler::RunPropGuis(float afFrameTime)
 			}
 			const tString sFunction = gui.msFunction;
 			cGuiSet* pSet = gui.mpSet;
-			{ static int sl = 0; if(pEntity->GetName().find("keypad")!=tString::npos && (sl++ % 30)==0) Log("KEYPAD RunPropGui focused=%d useinput=%d screen=%d mouse=%s\n", bFocused, gui.mbUseInput, gui.mpScreen!=NULL, gui.mvLastMousePos.ToString().c_str()); } // KEYPAD_DEBUG
+			{ static int sl = 0; if(pEntity->GetName().find("keypad")!=tString::npos && (sl++ % 30)==0) HPL_Info("Game", "KEYPAD RunPropGui focused=%d useinput=%d screen=%d mouse=%s", bFocused, gui.mbUseInput, gui.mpScreen!=NULL, gui.mvLastMousePos.ToString().c_str()); } // KEYPAD_DEBUG
 			if(bFocused && gui.mbUseInput) SendPropGuiInput(pEntity, gui);
 			pImGui->Begin(fTimeStep);
 			mpCurrentImGui = pImGui;
@@ -433,7 +434,7 @@ void cLuxGuiHandler::Update(float afTimeStep)
 
 	{ // TEMP_AUTO_NEW_GAME
 		static bool bAuto = getenv("HPL_AUTO_NEW_GAME") != NULL; static float fT = 0; fT += afTimeStep;
-		if(bAuto && fT > 8.0f) { bAuto = false; Log("TEMP: auto new game\n"); Interface<cLuxBase>::Get()->RequestStartNewGame(); }
+		if(bAuto && fT > 8.0f) { bAuto = false; HPL_Info("Game", "TEMP: auto new game"); Interface<cLuxBase>::Get()->RequestStartNewGame(); }
 	}
 
 	for(cImGui* pImGui : mvScriptImGuis) pImGui->End();

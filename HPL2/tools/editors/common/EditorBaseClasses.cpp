@@ -18,6 +18,7 @@
  */
 
 #include "EditorBaseClasses.h"
+#include "system/Trace.h"
 
 #include "EditorWindowFactory.h"
 #include "EditorWindow.h"
@@ -84,7 +85,7 @@ static cVector2f gvZeroVec2f = cVector2f(0,0);
 
 cEditorEntityLoader::cEditorEntityLoader(iEditorBase* apEditor) : cEntityLoader_Object("EditorEntityLoader")
 {
-	Log("Created Entity Loader\n");
+	HPL_Info("Editor", "Created Entity Loader");
 	mpEditor = apEditor;
 }
 
@@ -281,9 +282,9 @@ iEditorBase::~iEditorBase()
 
 void iEditorBase::Reset()
 {
-	Log("\n/////////////////////////////////////////////////////////////////\n");
-	Log("// Resetting scene\n");
-	Log("/////////////////////////////////////////////////////////////////\n\n");
+	HPL_Info("Editor", "\n/////////////////////////////////////////////////////////////////");
+	HPL_Info("Editor", "// Resetting scene");
+	HPL_Info("Editor", "/////////////////////////////////////////////////////////////////\n\n");
 
 	mpSelection->ClearEntities();
 	SetLayoutNeedsUpdate(true);
@@ -480,6 +481,9 @@ void iEditorBase::LoadHpmDetailMeshes()
 			if(pMesh==NULL) continue;
 			mvHpmDetailMeshes.push_back(pMesh);
 		}
+		// Every mesh entity drops one reference when destroyed; the one from
+		// CreateMesh stays with mvHpmDetailMeshes.
+		pMesh->AddReference();
 		cMeshEntity* pEnt = pWorld->CreateMeshEntity("HpmDetailMesh_" + cString::ToString(lCount++), pMesh);
 		if(pEnt==NULL) continue;
 		pEnt->SetRenderFlagBit(eRenderableFlag_ShadowCaster, false);
@@ -488,7 +492,7 @@ void iEditorBase::LoadHpmDetailMeshes()
 		pEnt->SetMatrix(cWorldLoaderHplMap::DetailMeshMatrix(pMesh, vPos, qRot, inst.mfRadius));
 		mvHpmDetailMeshEntities.push_back(pEnt);
 	}
-	Log("Detail meshes: %d instances shown (display only)\n", (int)mvHpmDetailMeshEntities.size());
+	HPL_Info("Editor", "Detail meshes: %d instances shown (display only)", (int)mvHpmDetailMeshEntities.size());
 }
 
 void iEditorBase::DestroyHpmTerrain()
@@ -497,9 +501,6 @@ void iEditorBase::DestroyHpmTerrain()
 	if(pWorld)
 		for(cMeshEntity* pEnt : mvHpmTerrainEntities) pWorld->DestroyMeshEntity(pEnt);
 	mvHpmTerrainEntities.clear();
-	// BuildHpmTerrain allocates the patch meshes itself; no manager owns them.
-	for(cMesh* pMesh : mvHpmTerrainMeshes) hplDelete(pMesh);
-	mvHpmTerrainMeshes.clear();
 }
 
 void iEditorBase::LoadHpmTerrain()
@@ -526,14 +527,14 @@ void iEditorBase::LoadHpmTerrain()
 
 	for(const cHpmTerrainPatch& patch : vPatches)
 	{
-		mvHpmTerrainMeshes.push_back(patch.mpMesh);
+		// The entity takes over the patch mesh's only reference and frees it.
 		// The patch vertices are in world space: identity transform.
 		cMeshEntity* pEnt = pWorld->CreateMeshEntity("HpmTerrain_" + patch.mpMesh->GetName(), patch.mpMesh);
 		if(pEnt==NULL) continue;
 		pEnt->SetRenderFlagBit(eRenderableFlag_ShadowCaster, true);
 		mvHpmTerrainEntities.push_back(pEnt);
 	}
-	Log("Terrain: %d patches shown (display only)\n", (int)mvHpmTerrainEntities.size());
+	HPL_Info("Editor", "Terrain: %d patches shown (display only)", (int)mvHpmTerrainEntities.size());
 }
 
 void iEditorBase::LoadMapLevelLighting(tinyxml2::XMLElement* apLevel)
@@ -577,9 +578,9 @@ void iEditorBase::Load()
 	Reset();
 
 	msSaveFilename = mvLoadFilenames.front();
-	Log("\n/////////////////////////////////////////////////////////////////\n");
-	Log("// Loading file %ls\n", msSaveFilename.c_str());
-	Log("/////////////////////////////////////////////////////////////////\n\n");
+	HPL_Info("Editor", "\n/////////////////////////////////////////////////////////////////");
+	HPL_Info("Editor", "// Loading file %ls", msSaveFilename.c_str());
+	HPL_Info("Editor", "/////////////////////////////////////////////////////////////////\n\n");
 
 	const bool bHpm = IsHpmFile(msSaveFilename);
 	msetHpmLoadedGuids.clear();
@@ -650,9 +651,9 @@ void iEditorBase::Load()
 
 	OnPostWorldLoad();
 
-	Log("\n/////////////////////////////////////////////////////////////////\n");
-	Log("// Loaded successfully\n");
-	Log("/////////////////////////////////////////////////////////////////\n\n");
+	HPL_Info("Editor", "\n/////////////////////////////////////////////////////////////////");
+	HPL_Info("Editor", "// Loaded successfully");
+	HPL_Info("Editor", "/////////////////////////////////////////////////////////////////\n\n");
 }
 
 //-----------------------------------------------------------------------
@@ -709,13 +710,13 @@ bool iEditorBase::SaveHpm(tinyxml2::XMLElement* apLevel)
 	}
 	else if(docs.Load(msSaveFilename)==false)
 	{
-		Error("Save cancelled: could not read SOMA map '%ls'\n", msSaveFilename.c_str());
+		HPL_Error("Editor", false, "Save cancelled: could not read SOMA map '%ls'", msSaveFilename.c_str());
 		return false;
 	}
 	cHpmApplyStats stats;
 	if(ApplyHplMapToHpm(apLevel, docs.GetMain(), docs.GetAllTracks(), msetHpmLoadedGuids, &stats)==false)
 	{
-		Error("Save cancelled: editor data for '%ls' has no MapContents\n", msSaveFilename.c_str());
+		HPL_Error("Editor", false, "Save cancelled: editor data for '%ls' has no MapContents", msSaveFilename.c_str());
 		return false;
 	}
 	int lWritten = docs.SaveChanged(stats);
@@ -746,7 +747,7 @@ bool iEditorBase::SaveHpm(tinyxml2::XMLElement* apLevel)
 		hpl::SaveXmlFile(sessionDoc, HpmSessionFile(msSaveFilename));
 	}
 
-	Log("Saved SOMA map '%ls': %d updated, %d deleted, %d added (%d not placeable), %d file(s) written\n",
+	HPL_Info("Editor", "Saved SOMA map '%ls': %d updated, %d deleted, %d added (%d not placeable), %d file(s) written",
 		msSaveFilename.c_str(), stats.mlUpdated, stats.mlDeleted, stats.mlAdded, stats.mlUnroutable, lWritten);
 	return true;
 }
@@ -1046,7 +1047,7 @@ void iEditorBase::Init(cEngine* apEngine, const char* asName, const char* asBuil
 #endif
 	}
 
-	Log("-----------------------------------------------------\n%s Build ID: %s\n-----------------------------------------------------\n", 
+	HPL_Info("Editor", "-----------------------------------------------------\n%s Build ID: %s\n-----------------------------------------------------", 
 		asName, asBuildDate);
 	
 	/////////////////////////
@@ -1348,7 +1349,7 @@ void iEditorBase::ApplyLitRendererBackendRequest()
 
 	if(pGfx->SetRendererBackend(mRequestedLitBackend)==false)
 	{
-		Warning("Renderer backend switch to %s refused: that renderer was not built\n",
+		HPL_Warning("Editor", false, "Renderer backend switch to %s refused: that renderer was not built",
 				mRequestedLitBackend==eRendererBackend_RayTraced ? "Ray Traced" : "Standard");
 		return;
 	}
@@ -1384,7 +1385,7 @@ void iEditorBase::ApplyLitRendererBackendRequest()
 	SetSettingValue("RendererBackend",
 					mRequestedLitBackend==eRendererBackend_RayTraced ? "raytraced" : "standard");
 
-	Log("[Editor] Renderer backend switched to %s\n",
+	HPL_Info("Editor", "[Editor] Renderer backend switched to %s",
 		mRequestedLitBackend==eRendererBackend_RayTraced ? "Ray Traced" : "Standard");
 }
 

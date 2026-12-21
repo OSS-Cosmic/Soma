@@ -2,6 +2,7 @@
 #define RI_RINAGE_ALLOC_H
 
 #include "RITypes.h"
+#include "system/Trace.h"
 #include "system/Types.h"
 #include <array>
 #include <cassert>
@@ -43,16 +44,16 @@ template <size_t N> struct RISegmentAlloc {
 
 template <size_t N>
 RISegmentAlloc<N>::RISegmentAlloc(struct RISegmentAllocDesc *desc) {
-  assert(desc);
+  HPL_Assert(desc);
   segment.fill(Segment{0, 0});
   elementStride = desc->elementStride;
   tail = 0;
   head = 1;
   numSegments = desc->numSegments;
   maxElements = desc->maxElements;
-  assert(numSegments != 0);
-  assert(numSegments <= N);
-  assert(elementStride > 0);
+  HPL_Assert(numSegments != 0);
+  HPL_Assert(numSegments <= N);
+  HPL_Assert(elementStride > 0);
 }
 template <size_t N>
 bool RISegmentAlloc<N>::request(uint32_t frameIndex, size_t reqElements,
@@ -61,7 +62,7 @@ bool RISegmentAlloc<N>::request(uint32_t frameIndex, size_t reqElements,
     return false;
   // reclaim segments that are unused
   while (tail != head && frameIndex >= (segment[tail].frameNum + numSegments)) {
-    assert(numElements >= segment[tail].numElements);
+    HPL_Assert(numElements >= segment[tail].numElements);
     numElements -= static_cast<uint32_t>(segment[tail].numElements);
     elementOffset = (elementOffset + segment[tail].numElements) % maxElements;
     segment[tail].numElements = 0;
@@ -74,15 +75,15 @@ bool RISegmentAlloc<N>::request(uint32_t frameIndex, size_t reqElements,
     head = (head + 1) % segment.size();
     segment[head].frameNum = frameIndex;
     segment[head].numElements = 0;
-    assert(head != tail); // this shouldn't happen
+    HPL_Assert(head != tail); // this shouldn't happen
   }
 
   if (reqElements > maxElements)
     return false;
 
   size_t elmentEndOffset = (elementOffset + numElements) % maxElements;
-  assert(elementOffset < maxElements);
-  assert(elmentEndOffset < maxElements);
+  HPL_Assert(elementOffset < maxElements);
+  HPL_Assert(elmentEndOffset < maxElements);
 
   // Free space comes from the live element count, NOT from comparing the head
   // and tail offsets. When the ring is exactly full those two offsets are
@@ -108,11 +109,11 @@ bool RISegmentAlloc<N>::request(uint32_t frameIndex, size_t reqElements,
     segment[head].numElements += forfeited;
     numElements += static_cast<uint32_t>(forfeited);
     elmentEndOffset = 0;
-    assert((elementOffset + numElements) % maxElements == 0);
+    HPL_Assert((elementOffset + numElements) % maxElements == 0);
   }
   segment[head].numElements += reqElements;
   numElements += static_cast<uint32_t>(reqElements);
-  assert(numElements <= maxElements);
+  HPL_Assert(numElements <= maxElements);
 
   req->elementOffset = static_cast<uint32_t>(elmentEndOffset);
   req->elementStride = elementStride;

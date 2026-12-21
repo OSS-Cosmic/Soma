@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0
 #include "graphics/StandardLightLevelProbes.h"
+#include "system/Trace.h"
 
 #include "graphics/GlobalManagedSets.h"
 #include "graphics/Graphics.h"
@@ -34,12 +35,12 @@ bool cStandardLightLevelProbes::Init() {
                                                RI_BUFFER_USAGE_SHADER_RESOURCE, false,
                                                "Standard.lightLevelProbeRequests");
   mResults = detail::CreateBindlessSlotBuffer(
-      device, kCapacity, kResultStride,
+      device, kCapacity * kResultsPerProbe, kResultStride,
       RI_BUFFER_USAGE_SHADER_RESOURCE_STORAGE | RI_BUFFER_USAGE_SHADER_RESOURCE, true,
       "Standard.lightLevelProbeResults");
   if (mRequests.isEmpty() || mResults.isEmpty() || !mRequests.mappedAddress) {
-    Error("Standard renderer: light level probe buffers failed to allocate; "
-          "AffectedByLightLevel translucents and particles draw at full level\n");
+    HPL_Error("Graphics", false, "Standard renderer: light level probe buffers failed to allocate; "
+          "AffectedByLightLevel translucents and particles draw at full level");
     Dispose();
     return false;
   }
@@ -100,7 +101,7 @@ uint32_t cStandardLightLevelProbes::Acquire(uint64_t cookie, const cVector3f &ce
   request.mlExcludeId = cLightProbeSlotTable::kNoExclude;
   std::memcpy(static_cast<uint8_t *>(mRequests.mappedAddress) + uint64_t(index) * sizeof(Request),
               &request, sizeof(request));
-  return slot.answered ? index : kPending;
+  return slot.answered ? index * kResultsPerProbe : kPending;
 }
 
 void cStandardLightLevelProbes::AppendBinding(
@@ -168,7 +169,7 @@ uint64_t cStandardLightLevelProbes::GetRequestBufferRange() const {
 }
 
 uint64_t cStandardLightLevelProbes::GetResultBufferRange() const {
-  return uint64_t(kCapacity) * kResultStride;
+  return uint64_t(kCapacity) * kResultsPerProbe * kResultStride;
 }
 
 } // namespace hpl

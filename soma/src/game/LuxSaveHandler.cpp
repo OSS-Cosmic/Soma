@@ -18,6 +18,7 @@
  */
 
 #include "LuxSaveHandler.h"
+#include "system/Trace.h"
 #include "LuxMainMenu.h"
 
 #include "LuxMapHandler.h"
@@ -199,7 +200,7 @@ void cLuxSaveHandler::Reset()
 
 void cLuxSaveHandler::SaveGameToFile(const tWString& asFile, bool abSaveSnapshot)
 {
-	Log("-------- BEGIN SAVE TO: %s ---------\n", cString::To8Char(asFile).c_str());
+	HPL_Info("Game", "-------- BEGIN SAVE TO: %s ---------", cString::To8Char(asFile).c_str());
 
 	cLuxSaveGame_SaveData* pData = CreateSaveGameData();
 
@@ -212,7 +213,7 @@ void cLuxSaveHandler::SaveGameToFile(const tWString& asFile, bool abSaveSnapshot
 		hplDelete(pData);
 	}
 
-	Log("-------- END SAVE ---------\n");
+	HPL_Info("Game", "-------- END SAVE ---------");
 
 }
 
@@ -220,7 +221,7 @@ void cLuxSaveHandler::SaveGameToFile(const tWString& asFile, bool abSaveSnapshot
 
 bool cLuxSaveHandler::LoadGameFromFile(const tWString& asFile)
 {
-	Log("-------- BEGIN LOAD FROM %s ---------\n", cString::To8Char(asFile).c_str());
+	HPL_Info("Game", "-------- BEGIN LOAD FROM %s ---------", cString::To8Char(asFile).c_str());
 
 	cLuxSaveGame_SaveData * pSaveGame = hplNew(cLuxSaveGame_SaveData, ());
 
@@ -231,8 +232,8 @@ bool cLuxSaveHandler::LoadGameFromFile(const tWString& asFile)
 	if(bSaveIsLoaded==false)
 	{
 		hplDelete(pSaveGame);
-		Error("Could not load save game from '%s'! Save file is missing or corrupt\n", cString::To8Char(asFile).c_str());
-		Log("-------- END LOAD ---------\n");
+		HPL_Error("Game", false, "Could not load save game from '%s'! Save file is missing or corrupt", cString::To8Char(asFile).c_str());
+		HPL_Info("Game", "-------- END LOAD ---------");
 		return false;
 	}
 	
@@ -240,7 +241,7 @@ bool cLuxSaveHandler::LoadGameFromFile(const tWString& asFile)
 
 	hplDelete(pSaveGame);
 
-	Log("-------- END LOAD ---------\n");
+	HPL_Info("Game", "-------- END LOAD ---------");
 	return true;
 }
 
@@ -281,7 +282,7 @@ bool cLuxSaveHandler::AutoLoad(bool abResetProgressLogger)
 	tWString sFile = GetNewestSaveFile(Interface<cLuxBase>::Get()->msProfileSavePath);
 	if(sFile == _W(""))
 	{
-		Error("Could not find a save file in '%s'!\n", cString::To8Char(Interface<cLuxBase>::Get()->msProfileSavePath).c_str());
+		HPL_Error("Game", false, "Could not find a save file in '%s'!", cString::To8Char(Interface<cLuxBase>::Get()->msProfileSavePath).c_str());
 		return false;
 	}
 	
@@ -291,7 +292,7 @@ bool cLuxSaveHandler::AutoLoad(bool abResetProgressLogger)
 	{
 		if (sFile.find(_W("HardMode")) == tWString::npos)
 		{
-			Error("Could not find a hard mode save file in '%s'!\n", cString::To8Char(Interface<cLuxBase>::Get()->msProfileSavePath).c_str());
+			HPL_Error("Game", false, "Could not find a hard mode save file in '%s'!", cString::To8Char(Interface<cLuxBase>::Get()->msProfileSavePath).c_str());
 			return false;
 		}
 	}
@@ -355,7 +356,7 @@ cLuxSaveGame_SaveData *cLuxSaveHandler::CreateSaveGameData()
 
 void cLuxSaveHandler::LoadSaveGameData(cLuxSaveGame_SaveData *apSave)
 {
-	Log("LOADING SAVE GAME!\n");
+	HPL_Info("Game", "LOADING SAVE GAME!");
 
 	cLuxMap *pOldMap = NULL;
 	cLuxMap *pCurrentMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
@@ -409,7 +410,7 @@ void cLuxSaveHandler::LoadSaveGameData(cLuxSaveGame_SaveData *apSave)
 		pCurrentMap->GetFileName() != apSave->mMap.msFileName)
 	{
 		cLuxMap *pNewMap = Interface<cLuxBase>::Get()->mpMapHandler->LoadMap(apSave->mMap.msFileName, false);
-		if(pNewMap==NULL) FatalError("Could not load quicksave map '%s'\n", apSave->mMap.msFileName.c_str());
+		if(pNewMap==NULL) HPL_Fatal("Game", "Could not load quicksave map '%s'", apSave->mMap.msFileName.c_str());
 	
 		// Destroy old and set new
 		if(pCurrentMap) Interface<cLuxBase>::Get()->mpMapHandler->DestroyMap(pCurrentMap, false);

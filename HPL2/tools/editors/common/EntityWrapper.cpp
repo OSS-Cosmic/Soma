@@ -18,6 +18,7 @@
  */
 
 #include "EntityWrapper.h"
+#include "system/Trace.h"
 
 #include "EditorBaseClasses.h"
 #include "EditorWorld.h"
@@ -821,7 +822,7 @@ iEntityWrapper* iEntityWrapperData::CreateEntity()
 	iEntityWrapper* pEnt = CreateSpecificEntity();
 	if(pEnt->Create())return pEnt;
 
-	Error("Failed creation of Entity named %s of type %s.\n", GetName().c_str(), mpType->GetXmlElementName().c_str());
+	HPL_Error("Editor", false, "Failed creation of Entity named %s of type %s.", GetName().c_str(), mpType->GetXmlElementName().c_str());
 
 	hplDelete(pEnt);
 	return NULL;
@@ -1136,7 +1137,7 @@ bool iEntityWrapper::Create()
 		mpIcon==NULL && 
 		mpEngineEntity==NULL && mpType->AllowNullEngineEntity()==false)
 	{
-		Error("Could not create entity '%s' id: %d of type '%s'\n", 
+		HPL_Error("Editor", false, "Could not create entity '%s' id: %d of type '%s'", 
 				msName.c_str(), 
 				mlID, 
 				mpType->GetXmlElementName().c_str());
@@ -1858,7 +1859,7 @@ void iEntityWrapper::Save(tinyxml2::XMLElement* apParentElement)
 {
 	if(apParentElement==NULL)
 	{
-		Error("Failed saving of entity named %s of type %s - no parent element found\n", 
+		HPL_Error("Editor", false, "Failed saving of entity named %s of type %s - no parent element found", 
 				GetName().c_str(), mpType->GetXmlElementName().c_str());
 		return;
 	}
@@ -1877,7 +1878,7 @@ void iEntityWrapper::Save(tinyxml2::XMLElement* apParentElement)
 
 	iEntityWrapperData* pData = CreateCopyData();
 	if(pData->Save(apParentElement)==false)
-		Error("Failed saving of entity named %s of type %s\n", 
+		HPL_Error("Editor", false, "Failed saving of entity named %s of type %s", 
 				pData->GetName().c_str(), mpType->GetXmlElementName().c_str());
 
 	hplDelete(pData);
@@ -2134,7 +2135,7 @@ iEditorAction* iEntityWrapper::SetUpAction(iEditorAction* apAction)
 {
 	if(apAction && apAction->IsValidAction()==false)
 	{
-		Error("Entity %s with type %s created invalid action \"%s\"\n", GetName().c_str(), GetType()->ToString().c_str(), apAction->GetName().c_str());
+		HPL_Error("Editor", false, "Entity %s with type %s created invalid action \"%s\"", GetName().c_str(), GetType()->ToString().c_str(), apAction->GetName().c_str());
 		hplDelete(apAction);
 		return NULL;
 	}
@@ -2300,7 +2301,7 @@ bool iEntityWrapperDataUserDefinedEntity::Load(tinyxml2::XMLElement* apElement)
 	}
 
 	if(bSuccess==false)
-		Log("Error loading user variables for object with type %ls, named %s, with ID %d - %s.\n", mpType->GetName().c_str(), GetName().c_str(), GetID(), sError.c_str());
+		HPL_Info("Editor", "Error loading user variables for object with type %ls, named %s, with ID %d - %s.", mpType->GetName().c_str(), GetName().c_str(), GetID(), sError.c_str());
 
 	return bSuccess;
 }

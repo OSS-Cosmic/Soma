@@ -158,15 +158,16 @@ bool cStandardAmbientOcclusionPass::Render(
   mpGraphics->UpdateFrameUBO(&constBinding.descriptor, &aoConst,
                              sizeof(aoConst));
 
-  auto barrier = [cmd](RITexture *texture, uint32_t before, uint32_t after) {
-    RITextureBarrier b(texture, before, after);
+  auto barrier = [cmd](RITexture *texture, uint32_t before, uint32_t after,
+                       uint32_t beforeStages = RI_STAGE_NONE) {
+    RITextureBarrier b(texture, before, after, beforeStages);
     cmd->vk_d3d12_resourceBarrier<0, 0, 1>(0, nullptr, 0, nullptr, 1, &b);
   };
   // Storage write -> storage read hazard between two consecutive dispatches on
   // the SAME texture. Vulkan's vkCmdPipelineBarrier carries a global execution
   // dependency, so a barrier naming any resource happens to order the
-  // dispatches; D3D12 orders only the resource the barrier names, and a
-  // transition out of UNDEFINED is an explicit discard that waits for nothing.
+  // dispatches; D3D12 orders only the resource the barrier names, so the
+  // discard of the next texture says nothing about the one just written.
   // Each producer/consumer pair therefore needs its own barrier here.
   auto storageHazard = [cmd](RITexture *texture) {
     RITextureBarrier b(texture, RI_RESOURCE_STATE_GENERAL,
@@ -185,7 +186,8 @@ bool cStandardAmbientOcclusionPass::Render(
   {
     RIGpuScope _gs(&mpGraphics->profiler, cmd, "StandardAO.prepareDepths");
     barrier(state->aoPreparedDepthTexture[image].Get(),
-            RI_RESOURCE_STATE_UNDEFINED, RI_RESOURCE_STATE_GENERAL);
+            RI_RESOURCE_STATE_UNDEFINED, RI_RESOURCE_STATE_GENERAL,
+            RI_STAGE_ALL_COMMANDS);
 
     const hash_t kHash = hash_u32(HASH_INITIAL_VALUE, /*variant=*/0u);
     m_programs[0]->bindComputePipeline(&mpGraphics->device, cmd, kHash,
@@ -215,7 +217,7 @@ bool cStandardAmbientOcclusionPass::Render(
   {
     RIGpuScope _gs(&mpGraphics->profiler, cmd, "StandardAO.coarse");
     barrier(state->aoQuarterTexture[image].Get(), RI_RESOURCE_STATE_UNDEFINED,
-            RI_RESOURCE_STATE_GENERAL);
+            RI_RESOURCE_STATE_GENERAL, RI_STAGE_ALL_COMMANDS);
     // prepareDepths wrote aoPreparedDepthTexture; this dispatch reads it.
     storageHazard(state->aoPreparedDepthTexture[image].Get());
 
@@ -257,7 +259,7 @@ bool cStandardAmbientOcclusionPass::Render(
     // pre-clear is needed, which also avoids requiring a standalone UAV-clear
     // descriptor on D3D12.
     barrier(state->aoTexture[image].Get(), RI_RESOURCE_STATE_UNDEFINED,
-            RI_RESOURCE_STATE_GENERAL);
+            RI_RESOURCE_STATE_GENERAL, RI_STAGE_ALL_COMMANDS);
     // The coarse pass wrote aoQuarterTexture; this dispatch reads it.
     // aoPreparedDepthTexture is read by both dispatches and written by neither,
     // so the barrier before the coarse pass still covers it.

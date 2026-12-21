@@ -167,20 +167,20 @@ namespace hpl {
 		cgltf_result result = cgltf_parse_file(&options, sFile.c_str(), &pData);
 		if(result != cgltf_result_success)
 		{
-			Error("glTF: failed to parse '%s' (error %d)\n", sFile.c_str(), (int)result);
+			HPL_Error("System", false, "glTF: failed to parse '%s' (error %d)", sFile.c_str(), (int)result);
 			return NULL;
 		}
 
 		result = cgltf_load_buffers(&options, pData, sFile.c_str());
 		if(result != cgltf_result_success)
 		{
-			Error("glTF: failed to load buffers for '%s' (error %d)\n", sFile.c_str(), (int)result);
+			HPL_Error("System", false, "glTF: failed to load buffers for '%s' (error %d)", sFile.c_str(), (int)result);
 			cgltf_free(pData);
 			return NULL;
 		}
 
 		if(cgltf_validate(pData) != cgltf_result_success)
-			Warning("glTF: validation reported issues for '%s' (continuing)\n", sFile.c_str());
+			HPL_Warning("System", false, "glTF: validation reported issues for '%s' (continuing)", sFile.c_str());
 
 		/////////////////////////////////////////////////
 		// CREATE MESH
@@ -234,7 +234,7 @@ namespace hpl {
 					const cgltf_accessor* pPos = GetAttributeAccessor(pPrim, cgltf_attribute_type_position);
 					if(pPos == NULL)
 					{
-						Warning("glTF: collider node '%s' has no POSITION; skipping.\n", sNodeName.c_str());
+						HPL_Warning("System", false, "glTF: collider node '%s' has no POSITION; skipping.", sNodeName.c_str());
 						continue;
 					}
 
@@ -288,14 +288,14 @@ namespace hpl {
 				const cgltf_primitive* pPrim = &pGltfMesh->primitives[prim];
 				if(pPrim->type != cgltf_primitive_type_triangles)
 				{
-					Warning("glTF: node '%s' primitive %d is not a triangle list; skipping.\n", sNodeName.c_str(), (int)prim);
+					HPL_Warning("System", false, "glTF: node '%s' primitive %d is not a triangle list; skipping.", sNodeName.c_str(), (int)prim);
 					continue;
 				}
 
 				const cgltf_accessor* pPos = GetAttributeAccessor(pPrim, cgltf_attribute_type_position);
 				if(pPos == NULL)
 				{
-					Warning("glTF: node '%s' primitive %d has no POSITION; skipping.\n", sNodeName.c_str(), (int)prim);
+					HPL_Warning("System", false, "glTF: node '%s' primitive %d has no POSITION; skipping.", sNodeName.c_str(), (int)prim);
 					continue;
 				}
 				const cgltf_accessor* pNrm = GetAttributeAccessor(pPrim, cgltf_attribute_type_normal);
@@ -386,7 +386,7 @@ namespace hpl {
 					{
 						SharedResourceHandle<cMaterial> pMaterial = mpMaterialManager->CreateMaterial(cString::SetFileExt(sMatName, "mat"));
 						if(!pMaterial)
-							Error("glTF: couldn't create material '%s' for object '%s'\n", sMatName.c_str(), sSubName.c_str());
+							HPL_Error("System", false, "glTF: couldn't create material '%s' for object '%s'", sMatName.c_str(), sSubName.c_str());
 						pSubMesh->SetMaterial(std::move(pMaterial));
 					}
 				}
@@ -416,7 +416,7 @@ namespace hpl {
 					pSubMesh = pMesh->GetSubMeshName(meshCollider.msGroup);
 					if(pSubMesh==NULL)
 					{
-						Log("glTF: sub mesh '%s' for collider was not found; using submesh 0.\n", meshCollider.msGroup.c_str());
+						HPL_Info("System", "glTF: sub mesh '%s' for collider was not found; using submesh 0.", meshCollider.msGroup.c_str());
 						pSubMesh = pMesh->GetSubMesh(0);
 					}
 				}

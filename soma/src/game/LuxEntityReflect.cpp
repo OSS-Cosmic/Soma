@@ -1,4 +1,5 @@
 #include <cstring>
+#include "system/Trace.h"
 #include <cstdlib>
 // HPL3 script API: entity base-object methods (iLuxEntity / cLuxArea /
 // cLuxProp / cLuxCritter / cLuxAgent).
@@ -339,12 +340,12 @@ void CallEntityInteract(const std::string &asEntity, const std::string &asBody, 
   cLuxMap *m = IdMap();
   iLuxEntity *e = m ? m->GetEntityByName(asEntity) : nullptr;
   if (!e) {
-    Error("Entity_CallEntityInteract: could not find entity '%s'\n", asEntity.c_str());
+    HPL_Error("Game", false, "Entity_CallEntityInteract: could not find entity '%s'", asEntity.c_str());
     return;
   }
   iPhysicsBody *b = asBody.empty() ? GetMainBody(e) : GetBodyFromName(e, asBody);
   if (!asBody.empty() && !b) {
-    Error("Entity_CallEntityInteract: entity '%s' has no body '%s'\n", asEntity.c_str(), asBody.c_str());
+    HPL_Error("Game", false, "Entity_CallEntityInteract: entity '%s' has no body '%s'", asEntity.c_str(), asBody.c_str());
     return;
   }
   const cVector3f vPos = (b ? b->GetWorldPosition() : GetPosition(e)) + avPos;
@@ -366,13 +367,13 @@ void PropSetGuiActive(iLuxEntity *e, bool abX, float afFadeTime) {
 }
 bool PropIsGuiActive(iLuxEntity *e) {
   bool b = AsProp(e) && gpGuiHandler && gpGuiHandler->IsPropGuiActive(e);
-  if (e && e->GetName().find("keypad") != tString::npos) Log("KEYPAD IsGuiActive '%s' prop=%d has=%d ret=%d\n", e->GetName().c_str(), AsProp(e)!=NULL, gpGuiHandler && gpGuiHandler->HasPropGui(e), b); // KEYPAD_DEBUG
+  if (e && e->GetName().find("keypad") != tString::npos) HPL_Info("Game", "KEYPAD IsGuiActive '%s' prop=%d has=%d ret=%d", e->GetName().c_str(), AsProp(e)!=NULL, gpGuiHandler && gpGuiHandler->HasPropGui(e), b); // KEYPAD_DEBUG
   return b;
 }
 bool PropHasActiveGui(iLuxEntity *e) { return PropIsGuiActive(e); }
 bool PropSetGuiIsFocused(iLuxEntity *e, bool abX, bool abShowMouse) {
   bool b = AsProp(e) && gpGuiHandler && gpGuiHandler->SetPropGuiFocused(e, abX, abShowMouse);
-  if (e && e->GetName().find("keypad") != tString::npos) Log("KEYPAD SetGuiIsFocused '%s' x=%d ret=%d\n", e->GetName().c_str(), abX, b); // KEYPAD_DEBUG
+  if (e && e->GetName().find("keypad") != tString::npos) HPL_Info("Game", "KEYPAD SetGuiIsFocused '%s' x=%d ret=%d", e->GetName().c_str(), abX, b); // KEYPAD_DEBUG
   return b;
 }
 bool PropIsGuiFocused(iLuxEntity *e) { return AsProp(e) && gpGuiHandler && gpGuiHandler->IsPropGuiFocused(e); }
@@ -427,7 +428,7 @@ void AttachToSocket(iLuxEntity *e, iLuxEntity *apParent, const std::string &asSo
   if (!Ent(e) || !Ent(apParent)) return;
   cBoneState *pBone = FindSocketBone(apParent, asSocket);
   if (!pBone) {
-    Error("AttachToSocket: '%s' has no socket '%s'\n", apParent->GetName().c_str(), asSocket.c_str());
+    HPL_Error("Game", false, "AttachToSocket: '%s' has no socket '%s'", apParent->GetName().c_str(), asSocket.c_str());
     return;
   }
   auto *att = FindAttachment(e);
@@ -449,7 +450,7 @@ bool EntityAttachToSocketByName(const std::string &asName, const std::string &as
   iLuxEntity *e = m ? m->GetEntityByName(asName) : nullptr;
   iLuxEntity *pParent = m ? m->GetEntityByName(asParent) : nullptr;
   if (!e || !pParent || !FindSocketBone(pParent, asSocket)) {
-    Error("Entity_AttachToSocket: could not attach '%s' to socket '%s' of '%s'\n", asName.c_str(), asSocket.c_str(),
+    HPL_Error("Game", false, "Entity_AttachToSocket: could not attach '%s' to socket '%s' of '%s'", asName.c_str(), asSocket.c_str(),
           asParent.c_str());
     return false;
   }
@@ -501,7 +502,7 @@ void AppendAnimation(iLuxEntity *e, const std::string &asName, bool abLoop) {
   if (!pMesh) return;
   const int lIdx = pMesh->GetAnimationStateIndex(asName);
   if (lIdx < 0) {
-    Error("Could not find animation '%s' for entity '%s'\n", asName.c_str(), p->GetName().c_str());
+    HPL_Error("Game", false, "Could not find animation '%s' for entity '%s'", asName.c_str(), p->GetName().c_str());
     return;
   }
   pMesh->Play(lIdx, abLoop, false);

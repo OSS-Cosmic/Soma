@@ -18,6 +18,7 @@
  */
 
 #include "EntityWrapperLight.h"
+#include "EntityWrapperLightBaked.h"
 
 #include "scene/LightParameters.h"
 #include "scene/LightDirectional.h"
@@ -42,6 +43,20 @@ bool iEntityWrapperTypeLight::mbLightsActive = true;
 
 //------------------------------------------------------------------------------
 
+// A light standing for others came or went: who lights the scene changes.
+static void UpdateBakeSources(iEditorWorld* apWorld, iEntityWrapper* apSkip)
+{
+	tEntityWrapperMap& mapEntities = apWorld->GetEntities();
+	for(tEntityWrapperMapIt it = mapEntities.begin(); it!=mapEntities.end(); ++it)
+	{
+		iEntityWrapper* pEnt = it->second;
+		if(pEnt!=apSkip && pEnt->GetTypeID()==eEditorEntityType_Light && static_cast<iEntityWrapperLight*>(pEnt)->IsBakeSource())
+			pEnt->UpdateEntity();
+	}
+}
+
+//------------------------------------------------------------------------------
+
 iIconEntityLight::iIconEntityLight(iEntityWrapper* apParent, const tString& asIconFile) : iIconEntity(apParent, "Light" + asIconFile)
 {
 }
@@ -60,7 +75,9 @@ void iIconEntityLight::Update()
 	iEditorWorld* pWorld = mpParent->GetEditorWorld();
 	iLight* pLight = (iLight*)mpEntity;
 	iEntityWrapperLight* pParent = (iEntityWrapperLight*)mpParent;
-	pLight->SetVisible(mpParent->IsVisible() && mpParent->IsActive() && mpParent->GetType()->IsActive());
+	// A light a glass bake replaced is dark while the baked one exists, as in the game.
+	pLight->SetVisible(mpParent->IsVisible() && mpParent->IsActive() && mpParent->GetType()->IsActive() &&
+					   pParent->GetGlassProxy()==NULL);
 	
 	pParent->UpdateFlickerParams();
 
@@ -222,6 +239,10 @@ void iEntityWrapperDataLight::CopyFromEntity(iEntityWrapper* apEntity)
 	lstBBs.insert(lstBBs.end(), lstConnectedBillboards.begin(), lstConnectedBillboards.end());
 
 	cEditorHelper::GetIDsFromEntityList(lstBBs, mlstConnectedBBIds);
+
+	mbHasEmissionBake = pLight->GetEmissionBake()!=NULL;
+	if(mbHasEmissionBake)
+		mEmissionBake = *pLight->GetEmissionBake();
 }
 
 
@@ -231,6 +252,9 @@ void iEntityWrapperDataLight::CopyToEntity(iEntityWrapper* apEntity, int alCopyF
 {
 	iEntityWrapperData::CopyToEntity(apEntity,alCopyFlags);
 	iEntityWrapperLight* pLight = (iEntityWrapperLight*)apEntity;
+
+	if(alCopyFlags==ePropCopyStep_PreEnt)
+		pLight->LoadEmissionBake(mbHasEmissionBake ? &mEmissionBake : NULL);
 
 	if(alCopyFlags==ePropCopyStep_PostDeployAll)
 	{
@@ -248,6 +272,16 @@ void iEntityWrapperDataLight::CopyToEntity(iEntityWrapper* apEntity, int alCopyF
 bool iEntityWrapperDataLight::Load(tinyxml2::XMLElement* apElement)
 {
 	bool bRet = iEntityWrapperData::Load(apElement);
+
+	mbHasEmissionBake = false;
+	if(const tinyxml2::XMLElement* pBake = apElement->FirstChildElement("EmissionBake"))
+	{
+		std::string sError;
+		mbHasEmissionBake = emission::LoadLightConfig(pBake, mEmissionBake, sError);
+		if(mbHasEmissionBake==false)
+			HPL_Error("Editor", false, "Light '%s': emission bake settings dropped, %s",
+					  GetString(eObjStr_Name).c_str(), sError.c_str());
+	}
 
 	iEntityWrapperTypeLight* pType = static_cast<iEntityWrapperTypeLight*>(mpType);
 
@@ -356,6 +390,32 @@ bool iEntityWrapperDataLight::SaveSpecific(tinyxml2::XMLElement* apElement)
 	if(GetBool(eLightBool_RadiusDerived))
 		apElement->DeleteAttribute(pType->IsRayTracedOnly() ? "Radius" : "Re_Radius");
 
+	const cVector3f& vExclude = GetVec3f(eLightVec3f_ShadowExcludeSize);
+	if(vExclude.x<=0 || vExclude.y<=0 || vExclude.z<=0)
+	{
+		apElement->DeleteAttribute("ShadowExcludeCenter");
+		apElement->DeleteAttribute("ShadowExcludeSize");
+	}
+	const cVector3f& vBulb = GetVec3f(eLightVec3f_GlassBulbSize);
+	if(vBulb.x<=0 || vBulb.y<=0 || vBulb.z<=0)
+	{
+		apElement->DeleteAttribute("GlassBulbCenter");
+		apElement->DeleteAttribute("GlassBulbSize");
+	}
+
+	if(GetString(eLightStr_GlassEmission).empty()) apElement->DeleteAttribute("GlassEmission");
+	if(GetString(eLightStr_GlassLobe).empty()) apElement->DeleteAttribute("GlassLobe");
+	if(GetString(eLightStr_GlassSource).empty()) apElement->DeleteAttribute("GlassSource");
+	if(GetBool(eLightBool_BakeSource)==false) apElement->DeleteAttribute("BakeSource");
+
+	if(apElement->IntAttribute("EmissivePatch",-1)<0)
+	{
+		apElement->DeleteAttribute("EmissivePatch");
+		apElement->DeleteAttribute("FaceStrengthMap");
+	}
+	if(mbHasEmissionBake)
+		emission::SaveLightConfig(apElement, mEmissionBake);
+
 	return bRet;
 }
 
@@ -400,8 +460,18 @@ iEntityWrapperLight::~iEntityWrapperLight()
 			}
 		}
 		mlstConnectedBBs.clear();
+
+		if(msGlassSource.empty()==false)
+			UpdateBakeSources(GetEditorWorld(), this);
 	}
 
+}
+
+void iEntityWrapperLight::OnAddToWorld()
+{
+	iEntityWrapper::OnAddToWorld();
+	if(msGlassSource.empty()==false && GetEditorWorld()->IsClearingEntities()==false)
+		UpdateBakeSources(GetEditorWorld(), this);
 }
 
 //------------------------------------------------------------------------------
@@ -804,6 +874,18 @@ bool iEntityWrapperLight::GetProperty(int alPropID, tString& asX)
 
 	switch(alPropID)
 	{
+	case eLightStr_EmissionProfile:
+		asX = msEmissionProfile;
+		break;
+	case eLightStr_GlassEmission:
+		asX = msGlassEmission;
+		break;
+	case eLightStr_GlassLobe:
+		asX = msGlassLobe;
+		break;
+	case eLightStr_GlassSource:
+		asX = msGlassSource;
+		break;
 	case eLightStr_Gobo:
 		asX = GetGoboFilename();
 		break;
@@ -845,6 +927,18 @@ bool iEntityWrapperLight::GetProperty(int alPropID, cVector3f& avX)
 	case eLightVec3f_MaskSize:
 		avX = GetMaskSize();
 		break;
+	case eLightVec3f_ShadowExcludeCenter:
+		avX = mvShadowExcludeCenter;
+		break;
+	case eLightVec3f_ShadowExcludeSize:
+		avX = mvShadowExcludeSize;
+		break;
+	case eLightVec3f_GlassBulbCenter:
+		avX = mvGlassBulbCenter;
+		break;
+	case eLightVec3f_GlassBulbSize:
+		avX = mvGlassBulbSize;
+		break;
 	default:
 		return iEntityWrapper::GetProperty(alPropID, avX);
 	}
@@ -861,6 +955,16 @@ bool iEntityWrapperLight::SetProperty(int alPropID, const cVector3f& avX)
 		break;
 	case eLightVec3f_MaskSize:
 		SetMaskSize(avX);
+		break;
+	case eLightVec3f_ShadowExcludeCenter:
+	case eLightVec3f_ShadowExcludeSize:
+		(alPropID==eLightVec3f_ShadowExcludeCenter ? mvShadowExcludeCenter : mvShadowExcludeSize) = avX;
+		static_cast<iLight*>(mpEngineEntity->GetEntity())->SetShadowExcludeBox(mvShadowExcludeCenter, mvShadowExcludeSize);
+		break;
+	case eLightVec3f_GlassBulbCenter:
+	case eLightVec3f_GlassBulbSize:
+		(alPropID==eLightVec3f_GlassBulbCenter ? mvGlassBulbCenter : mvGlassBulbSize) = avX;
+		static_cast<iLight*>(mpEngineEntity->GetEntity())->SetGlassBulbBox(mvGlassBulbCenter, mvGlassBulbSize);
 		break;
 	default:
 		return iEntityWrapper::SetProperty(alPropID, avX);
@@ -892,6 +996,9 @@ bool iEntityWrapperLight::GetProperty(int alPropID, bool& abX)
 		break;
 	case eLightBool_RadiusDerived:
 		abX = IsRadiusDerived();
+		break;
+	case eLightBool_BakeSource:
+		abX = mbBakeSource;
 		break;
 	default:
 		return iEntityWrapper::GetProperty(alPropID, abX);
@@ -991,6 +1098,21 @@ bool iEntityWrapperLight::SetProperty(int alPropID, const tString& asX)
 
 	switch(alPropID)
 	{
+	case eLightStr_EmissionProfile:
+		msEmissionProfile = asX;
+		static_cast<iLight*>(mpEngineEntity->GetEntity())->SetEmissionProfile(asX);
+		break;
+	case eLightStr_GlassEmission:
+	case eLightStr_GlassLobe:
+		(alPropID==eLightStr_GlassEmission ? msGlassEmission : msGlassLobe) = asX;
+		static_cast<iLight*>(mpEngineEntity->GetEntity())->SetGlassEmission(msGlassEmission, msGlassLobe);
+		break;
+	case eLightStr_GlassSource:
+	{
+		msGlassSource = asX;
+		UpdateBakeSources(GetEditorWorld(), this);
+		break;
+	}
 	case eLightStr_Gobo:
 		this->SetGobo(asX);
 		break;
@@ -1047,11 +1169,48 @@ bool iEntityWrapperLight::SetProperty(int alPropID, const bool& abX)
 	case eLightBool_RadiusDerived:
 		SetRadiusDerived(abX);
 		break;
+	case eLightBool_BakeSource:
+		mbBakeSource = abX;
+		mpEngineEntity->Update();
+		break;
 	default:
 		return iEntityWrapper::SetProperty(alPropID, abX);
 	}
 
 	return true;
+}
+
+//------------------------------------------------------------------------------
+
+iEntityWrapperLight* iEntityWrapperLight::GetGlassProxy()
+{
+	if(mbBakeSource==false)
+		return NULL;
+	tEntityWrapperMap& mapEntities = GetEditorWorld()->GetEntities();
+	for(tEntityWrapperMapIt it = mapEntities.begin(); it!=mapEntities.end(); ++it)
+	{
+		iEntityWrapper* pEnt = it->second;
+		if(pEnt==this || pEnt->GetTypeID()!=eEditorEntityType_Light)
+			continue;
+		iEntityWrapperLight* pLight = static_cast<iEntityWrapperLight*>(pEnt);
+		if(pLight->GetGlassSource()==GetName() ||
+		   (pLight->GetLightType()==eEditorEntityLightType_Baked &&
+		    static_cast<cEntityWrapperLightBaked*>(pLight)->GetEmissivePatch()<0))
+			return pLight;
+	}
+	return NULL;
+}
+
+void iEntityWrapperLight::LoadEmissionBake(const emission::LightConfig* apConfig)
+{
+	mbHasEmissionBake = apConfig!=NULL;
+	mEmissionBake = apConfig ? *apConfig : emission::LightConfig();
+}
+
+void iEntityWrapperLight::SetEmissionBake(const emission::LightConfig* apConfig)
+{
+	LoadEmissionBake(apConfig);
+	GetEditorWorld()->IncModifications();
 }
 
 //------------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 // D3D12 texture lifecycle helpers, paralleling RID3D12Buffer.cpp.
 #include "graphics/RID3D12.h"
+#include "system/Trace.h"
 
 #if DEVICE_IMPL_D3D12
 
@@ -211,21 +212,21 @@ int RID3D12_CreateTexture(struct RIDevice &device,
       (desc.type != RI_TEXTURE_3D && desc.depth > 1) ||
       (desc.mipNum > UINT16_MAX) || (desc.layerNum > UINT16_MAX) ||
       (desc.type == RI_TEXTURE_3D && desc.depth > UINT16_MAX)) {
-    hpl::Warning("RI D3D12: texture dimensions must be non-zero\n");
+    HPL_Warning("Graphics", false, "RI D3D12: texture dimensions must be non-zero");
     return RI_FAIL;
   }
   if (!device.d3d12.device) {
-    hpl::Warning("RI D3D12: cannot create texture without a device\n");
+    HPL_Warning("Graphics", false, "RI D3D12: cannot create texture without a device");
     return RI_FAIL;
   }
   if (!device.d3d12.allocator) {
-    hpl::Warning("RI D3D12: cannot create texture without a memory allocator\n");
+    HPL_Warning("Graphics", false, "RI D3D12: cannot create texture without a memory allocator");
     return RI_FAIL;
   }
 
   const DXGI_FORMAT format = RIFormatToD3D12(desc.format);
   if (format == DXGI_FORMAT_UNKNOWN) {
-    hpl::Warning("RI D3D12: texture format is unsupported\n");
+    HPL_Warning("Graphics", false, "RI D3D12: texture format is unsupported");
     return RI_FAIL;
   }
 
@@ -393,7 +394,7 @@ int RID3D12_CreateTextureView(struct RIDevice &device,
 
   const DXGI_FORMAT format = RIFormatToD3D12(desc.format);
   if (format == DXGI_FORMAT_UNKNOWN) {
-    hpl::Warning("RI D3D12: texture view format is unsupported\n");
+    HPL_Warning("Graphics", false, "RI D3D12: texture view format is unsupported");
     return RI_FAIL;
   }
   out.d3d12 = {tex.d3d12.resource, tex.d3d12.allocation, uint32_t(format),

@@ -281,7 +281,7 @@ namespace hpl {
 
 	bool cBitmapLoaderDDS::SaveBitmap(cBitmap* apBitmap, const tWString& asFile, tBitmapSaveFlag aFlags)
 	{
-		Error("Saving DDS is not supported ('%s')\n", cString::To8Char(asFile).c_str());
+		HPL_Error("System", false, "Saving DDS is not supported ('%s')", cString::To8Char(asFile).c_str());
 		return false;
 	}
 
@@ -291,7 +291,7 @@ namespace hpl {
 											  tBitmapLoadFlag aFlags, const tWString& asName)
 	{
 		auto Fail = [&](const char* asReason) -> cBitmap* {
-			Warning("Could not load DDS '%s': %s\n", cString::To8Char(asName).c_str(), asReason);
+			HPL_Warning("System", false, "Could not load DDS '%s': %s", cString::To8Char(asName).c_str(), asReason);
 			return NULL;
 		};
 

@@ -1,4 +1,5 @@
 #include "LuxFmodEventSystem.h"
+#include "system/Trace.h"
 
 #include <dlfcn.h>
 #include <cstring>
@@ -88,7 +89,7 @@ struct cFmodApi
 	template<class T> bool Get(T& aFunc, const char *asName)
 	{
 		aFunc = (T)dlsym(mpLibEvent, asName);
-		if(aFunc==NULL) Error("FMOD: missing symbol %s\n", asName);
+		if(aFunc==NULL) HPL_Error("Game", false, "FMOD: missing symbol %s", asName);
 		return aFunc != NULL;
 	}
 
@@ -98,9 +99,9 @@ struct cFmodApi
 		// event library's dependency resolve to it. The executable's
 		// RUNPATH ($ORIGIN/libs) is searched.
 		mpLibEx = dlopen("libfmodex64-4.44.62.so", RTLD_NOW | RTLD_GLOBAL);
-		if(mpLibEx==NULL){ Log("FMOD: %s\n", dlerror()); return false; }
+		if(mpLibEx==NULL){ HPL_Info("Game", "FMOD: %s", dlerror()); return false; }
 		mpLibEvent = dlopen("libfmodevent64-4.44.62.so", RTLD_NOW | RTLD_GLOBAL);
-		if(mpLibEvent==NULL){ Log("FMOD: %s\n", dlerror()); return false; }
+		if(mpLibEvent==NULL){ HPL_Info("Game", "FMOD: %s", dlerror()); return false; }
 
 		bool bOk = true;
 		bOk &= Get(EventSystem_Create, "FMOD_EventSystem_Create");
@@ -190,7 +191,7 @@ public:
 			r = mpSystem->mpApi->Event_Start(mpEvent);
 			if(r == kErrInvalidHandle) mpEvent = NULL;
 		}
-		if(r != FMOD_OK) Log("FMOD: could not start '%s' (%d)\n", msName.c_str(), r);
+		if(r != FMOD_OK) HPL_Info("Game", "FMOD: could not start '%s' (%d)", msName.c_str(), r);
 		mbStarted = (r == FMOD_OK);
 	}
 	void Stop(bool abImmediate)
@@ -273,7 +274,7 @@ cLuxFmodEventSystem::cLuxFmodEventSystem() : iLuxUpdateable("LuxFmodEventSystem"
 	if(std::getenv("HPL_NO_FMOD")) return;
 	if(LoadLibraries()==false)
 	{
-		Log("FMOD event runtime not available: SOMA sound events are silent. Put libfmodex64-4.44.62.so and libfmodevent64-4.44.62.so (from the game's lib64/) in libs/.\n");
+		HPL_Info("Game", "FMOD event runtime not available: SOMA sound events are silent. Put libfmodex64-4.44.62.so and libfmodevent64-4.44.62.so (from the game's lib64/) in libs/.");
 		mpApi.reset();
 		return;
 	}
@@ -334,7 +335,7 @@ void cLuxFmodEventSystem::ConfigureOutput(void *apLowSystem)
 		if(lCaps & 0x2) // FMOD_CAPS_HARDWARE_EMULATED
 			mpApi->System_SetDSPBufferSize(apLowSystem, 1024, 10);
 	}
-	Log("FMOD: output %d, driver %d, speaker mode %d, caps 0x%x\n", lOutput, lDriver, lSpeakerMode, lCaps);
+	HPL_Info("Game", "FMOD: output %d, driver %d, speaker mode %d, caps 0x%x", lOutput, lDriver, lSpeakerMode, lCaps);
 }
 
 bool cLuxFmodEventSystem::LoadLibraries()
@@ -343,7 +344,7 @@ bool cLuxFmodEventSystem::LoadLibraries()
 	if(mpApi->Load()==false) return false;
 
 	FMOD_RESULT r = mpApi->EventSystem_Create(&mpSystem);
-	if(r != FMOD_OK || mpSystem==NULL){ Error("FMOD: EventSystem_Create failed (%d)\n", r); mpSystem = NULL; return false; }
+	if(r != FMOD_OK || mpSystem==NULL){ HPL_Error("Game", false, "FMOD: EventSystem_Create failed (%d)", r); mpSystem = NULL; return false; }
 	void *pLowSystem = NULL;
 	if(mpApi->EventSystem_GetSystemObject(mpSystem, &pLowSystem) == FMOD_OK && pLowSystem)
 		ConfigureOutput(pLowSystem);
@@ -352,16 +353,16 @@ bool cLuxFmodEventSystem::LoadLibraries()
 	{
 		int lOutput = -1;
 		mpApi->System_GetOutput(pLowSystem, &lOutput);
-		Log("FMOD: output type %d\n", lOutput);
+		HPL_Info("Game", "FMOD: output type %d", lOutput);
 	}
 	if(r != FMOD_OK)
 	{
-		Error("FMOD: EventSystem_Init failed (%d)\n", r);
+		HPL_Error("Game", false, "FMOD: EventSystem_Init failed (%d)", r);
 		mpApi->EventSystem_Release(mpSystem);
 		mpSystem = NULL;
 		return false;
 	}
-	Log("FMOD event system initialized (FMOD Ex 4.44.62)\n");
+	HPL_Info("Game", "FMOD event system initialized (FMOD Ex 4.44.62)");
 	return true;
 }
 
@@ -402,7 +403,7 @@ bool cLuxFmodEventSystem::LoadProject(const tString& asName)
 		int lBanks = CountProjectBanks(cString::GetFilePath(sCandidate), asName);
 		if(lBanks > lBestBanks){ lBestBanks = lBanks; sFile = sCandidate; }
 	}
-	if(vPaths.size() > 1) Log("FMOD: %d copies of project '%s', using '%s'\n", (int)vPaths.size(), asName.c_str(), sFile.c_str());
+	if(vPaths.size() > 1) HPL_Info("Game", "FMOD: %d copies of project '%s', using '%s'", (int)vPaths.size(), asName.c_str(), sFile.c_str());
 
 	if(sFile != "")
 	{
@@ -413,8 +414,8 @@ bool cLuxFmodEventSystem::LoadProject(const tString& asName)
 		void *pProject = NULL;
 		FMOD_RESULT r = mpApi->EventSystem_Load(mpSystem, cString::GetFileName(sFile).c_str(), NULL, &pProject);
 		project.mbLoaded = (r == FMOD_OK);
-		if(project.mbLoaded) Log("FMOD: loaded project '%s'\n", sFile.c_str());
-		else Error("FMOD: could not load project '%s' (%d)\n", sFile.c_str(), r);
+		if(project.mbLoaded) HPL_Info("Game", "FMOD: loaded project '%s'", sFile.c_str());
+		else HPL_Error("Game", false, "FMOD: could not load project '%s' (%d)", sFile.c_str(), r);
 	}
 	m_mapProjects[sLow] = project;
 	return project.mbLoaded;
@@ -445,7 +446,7 @@ void *cLuxFmodEventSystem::GetRawEvent(const tString& asName, unsigned alMode)
 	if(r != FMOD_OK)
 	{
 		if(m_setGetEventErrors.insert(cString::ToLowerCase(asName)).second)
-			Log("FMOD: GetEvent '%s' failed (%d)\n", asName.c_str(), r);
+			HPL_Info("Game", "FMOD: GetEvent '%s' failed (%d)", asName.c_str(), r);
 		return NULL;
 	}
 	return pEvent;
@@ -606,7 +607,7 @@ void cLuxFmodEventSystem::SetUnderwater(bool active, bool transitions)
                         mpApi->System_AddDSP(system,filter,nullptr)==FMOD_OK)
                         mpWaterFilter=filter;
                     else {
-                        Warning("FMOD: could not attach underwater low pass\n");
+                        HPL_Warning("Game", false, "FMOD: could not attach underwater low pass");
                         mpApi->DSP_Release(filter);
                     }
                 }

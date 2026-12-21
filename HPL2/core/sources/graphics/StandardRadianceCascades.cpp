@@ -553,6 +553,12 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     const char *v = std::getenv("HPL_RC_VOXEL");
     return !(v && v[0] == '0');
   }();
+  // HPL_RC_ADAPTIVE=0: every probe keeps its full ray budget (A/B).
+  static const uint32_t adaptive = [] {
+    const char *v = std::getenv("HPL_RC_ADAPTIVE");
+    return (v && v[0] == '0') ? 0u : 1u;
+  }();
+  constants.adaptive = adaptive;
   const bool reuse = !inputs.reset && targets.constantsSnapshot.screenWidth == width &&
                      targets.constantsSnapshot.screenHeight == height &&
                      targets.constantsSnapshot.geometry.z == constants.geometry.z &&
@@ -672,11 +678,13 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     if (!program.program || !constants.geometry.z)
       return;
     const auto run = [&](RIBuffer *requests, uint64_t requestRange, RIBuffer *results,
-                         uint64_t resultRange, uint32_t count) {
+                         uint64_t resultRange, uint32_t count, uint32_t resultsPerProbe) {
       std::vector<RIProgram::DescriptorBinding> pb = base;
       pb.emplace_back("gProbeRequests", RIDescriptor::storageBuffer(dev, requests, 0, requestRange));
       pb.emplace_back("gProbeResults", RIDescriptor::storageBuffer(dev, results, 0, resultRange));
-      const cLightProbeQuery::cPushConstants push = {0u, count};
+      // RcProbePush. Gameplay reads back just the integral. Object probes
+      // also retain the first moments for directional translucent lighting.
+      const uint32_t push[] = {0u, count, resultsPerProbe};
       Dispatch(cmd, frameIndex, program, pb, &push, sizeof(push), count, 1);
     };
     // Gameplay (cLightProbeQuery): darkness, photocells, enemy glow. Read back.
@@ -686,7 +694,7 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     if (requests && results && query->WantsDispatch() && query->BeginFrame(mpGraphics->frameIndex)) {
       RIGpuScope scope(&mpGraphics->profiler, cmd, "RC.LightProbe");
       run(requests, query->GetRequestBufferRange(), results, query->GetResultBufferRange(),
-          query->GetPushConstants().mlProbeCount);
+          query->GetPushConstants().mlProbeCount, 1u);
       query->RecordReadback(dev, cmd, mpGraphics->frameIndex, mpGraphics->graphicsTimeline.pending() + 1);
     }
     // AffectedByLightLevel translucents and particles. Stays on the GPU.
@@ -696,7 +704,8 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
       run(inputs.lightLevelProbes->GetRequestBuffer(),
           inputs.lightLevelProbes->GetRequestBufferRange(),
           inputs.lightLevelProbes->GetResultBuffer(),
-          inputs.lightLevelProbes->GetResultBufferRange(), count);
+          inputs.lightLevelProbes->GetResultBufferRange(), count,
+          cStandardLightLevelProbes::kResultsPerProbe);
       inputs.lightLevelProbes->EndDispatch(cmd);
     }
   };
@@ -950,17 +959,17 @@ void cStandardRadianceCascades::HarvestStats(StandardRadianceCascadeTargets &tar
   const uint32_t *v = targets.lastStats;
   static const bool log = std::getenv("HPL_RC_DEBUG") != nullptr;
   if (log && mpGraphics->frameIndex % 120 == 0)
-    Log("StandardRC: active=%u failedInserts=%u lightOverflow=%u rays=%u slots=%u\n", v[0], v[1],
+    HPL_Info("Graphics", "StandardRC: active=%u failedInserts=%u lightOverflow=%u rays=%u slots=%u", v[0], v[1],
         v[2], v[3], m_settings.baseSlots);
   // Failed inserts leave holes in the indirect light; an overflowing light
   // cell falls back to the full list (correct but slower).
   if (v[1] && !targets.warnedFailed) {
-    Warning("StandardRC: %u probe inserts failed (base slots %u); indirect light has holes\n",
+    HPL_Warning("Graphics", false, "StandardRC: %u probe inserts failed (base slots %u); indirect light has holes",
             v[1], m_settings.baseSlots);
     targets.warnedFailed = true;
   }
   if (v[2] && !targets.warnedLights) {
-    Warning("StandardRC: %u light cells overflowed %u entries\n", v[2], kRcLightCapacity);
+    HPL_Warning("Graphics", false, "StandardRC: %u light cells overflowed %u entries", v[2], kRcLightCapacity);
     targets.warnedLights = true;
   }
 }

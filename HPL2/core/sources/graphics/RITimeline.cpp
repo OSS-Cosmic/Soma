@@ -29,7 +29,7 @@ void RITimeline::init(RIDevice *device) {
     d3d12.event = CreateEventEx(nullptr, nullptr, CREATE_EVENT_MANUAL_RESET,
                                 EVENT_MODIFY_STATE | SYNCHRONIZE);
     if (!d3d12.event) {
-      hpl::Log("RI: failed to create D3D12 timeline event\n");
+      HPL_Info("Graphics", "RI: failed to create D3D12 timeline event");
       d3d12.fence->Release();
       d3d12.fence = nullptr;
     }
@@ -101,7 +101,7 @@ uint64_t RITimeline::completed(RIDevice *device) const {
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     uint64_t value = d3d12.fence ? d3d12.fence->GetCompletedValue() : 0;
     if (value == UINT64_MAX)
-      hpl::Warning("RI: D3D12 timeline detected device removal\n");
+      HPL_Warning("Graphics", false, "RI: D3D12 timeline detected device removal");
     return value;
   }
 #endif
@@ -129,7 +129,7 @@ void RITimeline::wait(RIDevice *device, uint64_t value) const {
     uint32_t slices = 0;
     while (!mtlc_shared_event_wait_until_signaled_value(mtl.event, value, 1000))
       if (++slices % 5 == 0)
-        hpl::Warning("RI MTL: timeline wait for %llu still pending after %us\n",
+        HPL_Warning("Graphics", false, "RI MTL: timeline wait for %llu still pending after %us",
                      (unsigned long long)value, slices);
     return;
   }
@@ -140,7 +140,7 @@ void RITimeline::wait(RIDevice *device, uint64_t value) const {
       return;
     if (!D3D12_WrapResult(
             d3d12.fence->SetEventOnCompletion(value, d3d12.event))) {
-      hpl::Warning("RI: failed to set D3D12 timeline wait event\n");
+      HPL_Warning("Graphics", false, "RI: failed to set D3D12 timeline wait event");
       return;
     }
     WaitForSingleObject(d3d12.event, INFINITE);

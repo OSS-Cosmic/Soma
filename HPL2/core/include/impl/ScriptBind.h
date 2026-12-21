@@ -17,6 +17,7 @@
 // Return mapping: void, arithmetic, T& (reference), T* (handle), or T by
 // value (constructed in the return location).
 
+#include <memory>
 #include <angelscript.h>
 
 #include <cstring>
@@ -134,8 +135,10 @@ template <class R> void NullReturn(asIScriptGeneric *g) {
     using V = std::remove_cv_t<std::remove_reference_t<R>>;
     if constexpr (std::is_default_constructible_v<V> &&
                   !std::is_abstract_v<V>) {
-      // A real default object: zeroed bytes are not a valid tString etc.
-      static thread_local V v{};
+      // Keep only a pointer in static TLS. Large UI fallback objects otherwise
+      // exhaust the stack budget of FMOD Ex's Linux streaming threads.
+      static thread_local auto storage = std::make_unique<V>();
+      V &v = *storage;
       if constexpr (std::is_move_assignable_v<V>)
         v = V{};
       g->SetReturnAddress((void *)&v);

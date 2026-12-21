@@ -48,7 +48,7 @@ namespace hpl {
 	cFontManager::~cFontManager()
 	{
 		DestroyAll();
-		Log(" Done with fonts\n");
+		HPL_Info("Resources", " Done with fonts");
 	}
 
 	//-----------------------------------------------------------------------
@@ -99,7 +99,7 @@ namespace hpl {
 			}
 			else
 			{
-				Error("Font '%s' has an unkown extension!\n",asName.c_str());
+				HPL_Error("Resources", false, "Font '%s' has an unkown extension!",asName.c_str());
 				hplDelete(pFont);
 				EndLoad();
 				return {};
@@ -110,7 +110,7 @@ namespace hpl {
 		}
 
 		if(pFont)pFont->AddReference();
-		else Error("Couldn't create font '%s'\n",asNewName.c_str());
+		else HPL_Error("Resources", false, "Couldn't create font '%s'",asNewName.c_str());
 
 		EndLoad();
 		return SharedResourceHandle<iFontData>(this, pFont); // adopt the reference taken above

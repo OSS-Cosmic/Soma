@@ -8,6 +8,7 @@
 // RIRenderer / RIProgram and the BLAS/TLAS descs are forward-declared to keep
 // this below RIDevice/RIDescriptor in the include layering.
 #include "graphics/RIPreamble.h"
+#include "system/Trace.h"
 #include "graphics/RIBarrier.h"     // RIMemoryBarrier/…, ScratchBuffer, ri_vk_*
 #include "graphics/RIBuffer.h"      // RIBuffer (bind / barrier / copy)
 #include "graphics/RITexture.h"     // RITexture (copy / barrier)
@@ -442,11 +443,11 @@ struct RICmd {
       bool valid = true;
       dst.srcStageMask = ri_vk_RIStageBitsToVK(src.beforeStages, src.before, barrierCapabilities, &valid);
       if (!valid)
-        hpl::FatalError("RI: unsupported memory barrier source state/stage\n");
-      dst.srcAccessMask = ri_vk_RIResourceStateToAccess(src.before);
+        HPL_Fatal("Graphics", "RI: unsupported memory barrier source state/stage");
+      dst.srcAccessMask = ri_vk_RISourceAccess(src.before, src.beforeStages);
       dst.dstStageMask = ri_vk_RIStageBitsToVK(src.afterStages, src.after, barrierCapabilities, &valid);
       if (!valid)
-        hpl::FatalError("RI: unsupported memory barrier destination state/stage\n");
+        HPL_Fatal("Graphics", "RI: unsupported memory barrier destination state/stage");
       dst.dstAccessMask = ri_vk_RIResourceStateToAccess(src.after);
     }
 
@@ -457,11 +458,11 @@ struct RICmd {
       bool valid = true;
       dst.srcStageMask = ri_vk_RIStageBitsToVK(src.beforeStages, src.before, barrierCapabilities, &valid);
       if (!valid)
-        hpl::FatalError("RI: unsupported buffer barrier source state/stage\n");
-      dst.srcAccessMask = ri_vk_RIResourceStateToAccess(src.before);
+        HPL_Fatal("Graphics", "RI: unsupported buffer barrier source state/stage");
+      dst.srcAccessMask = ri_vk_RISourceAccess(src.before, src.beforeStages);
       dst.dstStageMask = ri_vk_RIStageBitsToVK(src.afterStages, src.after, barrierCapabilities, &valid);
       if (!valid)
-        hpl::FatalError("RI: unsupported buffer barrier destination state/stage\n");
+        HPL_Fatal("Graphics", "RI: unsupported buffer barrier destination state/stage");
       dst.dstAccessMask = ri_vk_RIResourceStateToAccess(src.after);
       dst.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
       dst.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
@@ -477,11 +478,11 @@ struct RICmd {
       bool valid = true;
       dst.srcStageMask = ri_vk_RIStageBitsToVK(src.beforeStages, src.before, barrierCapabilities, &valid);
       if (!valid)
-        hpl::FatalError("RI: unsupported image barrier source state/stage\n");
-      dst.srcAccessMask = ri_vk_RIResourceStateToAccess(src.before);
+        HPL_Fatal("Graphics", "RI: unsupported image barrier source state/stage");
+      dst.srcAccessMask = ri_vk_RISourceAccess(src.before, src.beforeStages);
       dst.dstStageMask = ri_vk_RIStageBitsToVK(src.afterStages, src.after, barrierCapabilities, &valid);
       if (!valid)
-        hpl::FatalError("RI: unsupported image barrier destination state/stage\n");
+        HPL_Fatal("Graphics", "RI: unsupported image barrier destination state/stage");
       dst.dstAccessMask = ri_vk_RIResourceStateToAccess(src.after);
       dst.oldLayout =
           ri_vk_RIResourceStateToImageLayout(src.before, src.aspect);
@@ -560,8 +561,8 @@ struct RICmd {
   void bindVertexBuffers(uint32_t firstBinding, uint32_t count,
                          struct RIBuffer *const *buffers,
                          const RIDeviceSize *offsets) {
-    assert(count <= N);
-    assert(buffers || count == 0);
+    HPL_Assert(count <= N);
+    HPL_Assert(buffers || count == 0);
 #if (DEVICE_IMPL_VULKAN)
     if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
       VkBuffer vkBufs[N];
@@ -584,7 +585,7 @@ struct RICmd {
       return;
     }
 #endif
-    assert(false && "unhandled backend");
+    HPL_Assert(false, "unhandled backend");
   }
 
   // Convenience overload binding `count` streams at offset 0.

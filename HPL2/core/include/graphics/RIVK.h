@@ -5,6 +5,7 @@
 // RI vocabulary onto Vulkan enums. RID3D12.h holds the symmetric D3D12 set.
 
 #include "RITypes.h"
+#include "system/Trace.h"
 #include "RIFormat.h"
 #include "graphics/GraphicsTypes.h"
 #include <cassert>
@@ -29,7 +30,7 @@ static inline VkSamplerAddressMode RI_VK_TextureWrap(eTextureWrap wrap) {
   case eTextureWrap_LastEnum:
     break;
   }
-  assert(false);
+  HPL_Assert(false);
   return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
 }
 } // namespace hpl
@@ -106,7 +107,7 @@ ri_vk_RITextureViewTypeToVK(enum RITextureViewType_e v) {
   case RI_VIEWTYPE_SHADER_RESOURCE_STORAGE_3D:
     return VK_IMAGE_VIEW_TYPE_3D;
   }
-  assert(false);
+  HPL_Assert(false);
   return VK_IMAGE_VIEW_TYPE_2D;
 }
 
@@ -131,7 +132,7 @@ RI_VK_AccelStructureType(enum RIAccelStructureType_e type) {
   case RI_ACCEL_STRUCTURE_TYPE_TOP_LEVEL:
     return VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
   }
-  assert(false);
+  HPL_Assert(false);
   return VK_ACCELERATION_STRUCTURE_TYPE_GENERIC_KHR;
 }
 
@@ -269,7 +270,7 @@ static inline VkCompareOp ri_vk_RICompareOpToVK(enum RICompareFunc_e func) {
   default:
     break;
   }
-  assert(false);
+  HPL_Assert(false);
   return VK_COMPARE_OP_NEVER;
 }
 
@@ -280,7 +281,7 @@ static inline VkIndexType ri_vk_RIIndexTypeToVK(enum RIIndexType_e type) {
   case RI_INDEX_TYPE_32:
     return VK_INDEX_TYPE_UINT32;
   }
-  assert(false);
+  HPL_Assert(false);
   return VK_INDEX_TYPE_UINT32;
 }
 
@@ -336,7 +337,7 @@ ri_vk_RITopologyToVK(enum RITopology_e topology) {
     return VK_PRIMITIVE_TOPOLOGY_PATCH_LIST;
   }
   // this shouldn't happen
-  assert(false);
+  HPL_Assert(false);
   return VK_PRIMITIVE_TOPOLOGY_MAX_ENUM;
 }
 
@@ -398,7 +399,7 @@ static inline VkBlendOp ri_vk_RIBlendOpToVK(enum RIBlendOp_e op) {
   case RI_BLEND_OP_MAX:
     return VK_BLEND_OP_MAX;
   }
-  assert(false);
+  HPL_Assert(false);
   return VK_BLEND_OP_ADD;
 }
 
@@ -421,7 +422,7 @@ static inline VkStencilOp ri_vk_RIStencilOpToVK(enum RIStencilOp_e op) {
   case RI_STENCIL_OP_DECREMENT_AND_WRAP:
     return VK_STENCIL_OP_DECREMENT_AND_WRAP;
   }
-  assert(false);
+  HPL_Assert(false);
   return VK_STENCIL_OP_KEEP;
 }
 
@@ -432,7 +433,7 @@ static inline VkPolygonMode ri_vk_RIPolygonModeToVK(enum RIPolygonMode_e mode) {
   case RI_POLYGON_MODE_LINE:
     return VK_POLYGON_MODE_LINE;
   }
-  assert(false);
+  HPL_Assert(false);
   return VK_POLYGON_MODE_FILL;
 }
 
@@ -443,7 +444,7 @@ static inline VkFrontFace ri_vk_RIFrontFaceToVK(enum RIFrontFace_e face) {
   case RI_FRONT_FACE_CLOCKWISE:
     return VK_FRONT_FACE_CLOCKWISE;
   }
-  assert(false);
+  HPL_Assert(false);
   return VK_FRONT_FACE_CLOCKWISE;
 }
 
@@ -455,7 +456,7 @@ ri_vk_RIVertexInputRateToVK(enum RIVertexInputRate_e rate) {
   case RI_VERTEX_INPUT_RATE_INSTANCE:
     return VK_VERTEX_INPUT_RATE_INSTANCE;
   }
-  assert(false);
+  HPL_Assert(false);
   return VK_VERTEX_INPUT_RATE_VERTEX;
 }
 
@@ -476,7 +477,7 @@ ri_vk_RISampleCountToVK(uint32_t sampleCount) {
   case 16:
     return VK_SAMPLE_COUNT_16_BIT;
   }
-  assert(false);
+  HPL_Assert(false);
   return VK_SAMPLE_COUNT_1_BIT;
 }
 
@@ -491,7 +492,7 @@ ri_vk_RITextureTypeToVKImageType(enum RITextureType_e e) {
     return VK_IMAGE_TYPE_3D;
   }
   // this shouldn't happen
-  assert(false);
+  HPL_Assert(false);
   return VK_IMAGE_TYPE_MAX_ENUM;
 }
 

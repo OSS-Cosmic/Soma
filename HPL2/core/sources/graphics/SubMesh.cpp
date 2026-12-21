@@ -18,6 +18,7 @@
  */
 
 #include "graphics/SubMesh.h"
+#include "system/Trace.h"
 
 #include "system/String.h"
 
@@ -297,7 +298,7 @@ namespace hpl {
 			}
 			//If no place was found there are too many bones on the vertex.
 			if(lPos==-1){
-				if (bWarn) Warning("More than 4 bones on a vertex in submesh '%s' in mesh '%s' !\n",GetName().c_str(), mpParent->GetName().c_str());
+				if (bWarn) HPL_Warning("Graphics", false, "More than 4 bones on a vertex in submesh '%s' in mesh '%s' !",GetName().c_str(), mpParent->GetName().c_str());
 				bWarn = false;
 				continue;
 			}
@@ -338,7 +339,7 @@ namespace hpl {
 		// Check if any unconnected vertices
 		if(bUnconnectedVertexes)
 		{
-			Warning("Some vertices in sub mesh '%s' in mesh '%s' are not connected to a bone!\n",GetName().c_str(), mpParent->GetName().c_str());
+			HPL_Warning("Graphics", false, "Some vertices in sub mesh '%s' in mesh '%s' are not connected to a bone!",GetName().c_str(), mpParent->GetName().c_str());
 		}
 	}
 

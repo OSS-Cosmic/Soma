@@ -18,6 +18,7 @@
  */
 
 #include "LuxCommentaryIcon.h"
+#include "system/Trace.h"
 
 #include "LuxMap.h"
 #include "LuxEffectHandler.h"
@@ -317,7 +318,7 @@ void cLuxCommentaryIcon::LoadCommentaryFile(const tString& asFile)
 	tinyxml2::XMLElement *pXmlDoc = pResources->LoadXmlDocument(sFile);
 	if(pXmlDoc==NULL)
 	{
-		Error("Could not load flashback file: '%s'\n", sFile.c_str());
+		HPL_Error("Game", false, "Could not load flashback file: '%s'", sFile.c_str());
 		return;
 	}
 

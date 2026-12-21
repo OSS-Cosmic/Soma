@@ -1,4 +1,5 @@
 #include "LuxEntityComponent.h"
+#include "system/Trace.h"
 /*
  * Copyright © 2009-2020 Frictional Games
  * 
@@ -249,7 +250,7 @@ void iLuxEntity::SetupEntityConnection()
 		mpMap->GetEntityArray(sName, vEntities);
 		if(vEntities.empty())
 		{
-			Error("Could not find any entity '%s' to connect with '%s'\n", sName.c_str(), msName.c_str());
+			HPL_Error("Game", false, "Could not find any entity '%s' to connect with '%s'", sName.c_str(), msName.c_str());
 			continue;
 		}
 		for(iLuxEntity *pEntity : vEntities)
@@ -273,7 +274,7 @@ void iLuxEntity::SetupEntityConnection()
 		vEntities.clear();
 		mpMap->GetEntityArray(sChild, vEntities);
 		if(vEntities.empty())
-			Error("Could not find any entity '%s' for collide callback '%s' on '%s'\n", sChild.c_str(), sFunc.c_str(), msName.c_str());
+			HPL_Error("Game", false, "Could not find any entity '%s' for collide callback '%s' on '%s'", sChild.c_str(), sFunc.c_str(), msName.c_str());
 		for(iLuxEntity *pEntity : vEntities)
 			AddCollideCallback(pEntity, sFunc, false, 0);
 	}
@@ -456,7 +457,7 @@ cMesh* iLuxEntity::LoadEntityModelMesh(const tString &asFile)
 	// Load XML document
 	tinyxml2::XMLElement *pEntityDoc = pResources->LoadXmlDocument(sFileName);
 	if(pEntityDoc==NULL){
-		Error("Could not load xml file '%s'\n", sFileName.c_str());
+		HPL_Error("Game", false, "Could not load xml file '%s'", sFileName.c_str());
 		return NULL;
 	}
 
@@ -470,7 +471,7 @@ cMesh* iLuxEntity::LoadEntityModelMesh(const tString &asFile)
 	// Load Mesh
 	cMesh *pMesh = sModelFile=="" ? NULL : pResources->GetMeshManager()->CreateMesh(sModelFile);
 	if(pMesh==NULL)
-		Error("Could not load mesh '%s' when preloading '%s'!\n",sModelFile.c_str(), sFileName.c_str());
+		HPL_Error("Game", false, "Could not load mesh '%s' when preloading '%s'!",sModelFile.c_str(), sFileName.c_str());
 
 	pResources->DestroyXmlDocument(pEntityDoc);
 	return pMesh;
@@ -535,7 +536,7 @@ void cLuxEntityConnection_SaveData::ToConnection(cLuxEntityConnection *apConnect
 	apConnection->mpEntity = apMap->GetEntityByID(mlEntityId);
 	if(apConnection->mpEntity ==NULL)
 	{
-		Error("Could not find entity  with id %d for connection '%s'\n", mlEntityId, msName.c_str());
+		HPL_Error("Game", false, "Could not find entity  with id %d for connection '%s'", mlEntityId, msName.c_str());
 	}
 
 	kCopyToVar(apConnection, msName);

@@ -91,7 +91,7 @@ namespace hpl {
 	{
         DestroyAll();
 
-		Log(" Done with materials\n");
+		HPL_Info("Resources", " Done with materials");
 	}
 
 	//-----------------------------------------------------------------------
@@ -122,7 +122,7 @@ namespace hpl {
 			pMaterial = LoadFromFile(asNewName,sPath);
 
 			if(pMaterial==NULL){
-				Error("Couldn't load material '%s'\n",asNewName.c_str());
+				HPL_Error("Resources", false, "Couldn't load material '%s'",asNewName.c_str());
 				EndLoad();
 				return {};
 			}
@@ -131,7 +131,7 @@ namespace hpl {
 		}
 
 		if(!pMaterial)
-			Error("Couldn't create material '%s'\n",asNewName.c_str());
+			HPL_Error("Resources", false, "Couldn't create material '%s'",asNewName.c_str());
 
 		EndLoad();
 		return AcquireResource<cMaterial>(this, pMaterial); // handle takes the reference (empty if null)
@@ -191,7 +191,7 @@ namespace hpl {
 
 			tinyxml2::XMLElement *pMain = pRoot->FirstChildElement("Main");
 			if(pMain==NULL){
-				Error("Main child not found in '%s'\n",sPath.c_str());
+				HPL_Error("Resources", false, "Main child not found in '%s'",sPath.c_str());
 				return "";
 			}
 
@@ -236,14 +236,14 @@ namespace hpl {
 		tinyxml2::XMLElement* pMain = pDoc->FirstChildElement("Main");
 		if(pMain==NULL)
 		{
-			Error("Main child not found.\n");
+			HPL_Error("Resources", false, "Main child not found.");
 			return NULL;
 		}
 
 		tString sType = GetAttributeString(pMain, "Type");
 		if(sType=="")
 		{
-			Error("Type not found.\n");
+			HPL_Error("Resources", false, "Type not found.");
 			return NULL;
 		}
 
@@ -278,7 +278,7 @@ namespace hpl {
 		}
 		if(pMatType ==NULL)
 		{
-			Error("Invalid material type '%s'!\n",sType.c_str());
+			HPL_Error("Resources", false, "Invalid material type '%s'!",sType.c_str());
 			return NULL;
 		}
 		cMaterial* pMat = hplNew( cMaterial, (asName, asPath, mpGraphics, mpResources, pMatType) );
@@ -302,7 +302,7 @@ namespace hpl {
 		//Textures
 		tinyxml2::XMLElement* pTexRoot = pDoc->FirstChildElement("TextureUnits");
 		if(pTexRoot==NULL){
-			Error("TextureUnits child not found.\n");
+			HPL_Error("Resources", false, "TextureUnits child not found.");
 			return NULL;
 		}
 
@@ -530,7 +530,7 @@ namespace hpl {
 		if(sLow == "alpha")	return eMaterialBlendMode_Alpha;
 		if(sLow == "premulalpha")	return eMaterialBlendMode_PremulAlpha;
 
-		Warning("Material BlendMode '%s' does not exist!\n",asType.c_str());
+		HPL_Warning("Resources", false, "Material BlendMode '%s' does not exist!",asType.c_str());
 
 		return eMaterialBlendMode_Add;
 	}
@@ -540,7 +540,7 @@ namespace hpl {
 	eMaterialUvAnimation cMaterialManager::GetUvAnimType(const char* apString)
 	{
 		if(apString==NULL){ 
-			Error("Uv animation attribute Type does not exist!\n");
+			HPL_Error("Resources", false, "Uv animation attribute Type does not exist!");
 			return eMaterialUvAnimation_LastEnum;
 		}
 		
@@ -550,14 +550,14 @@ namespace hpl {
 		if(sLow == "sin") return eMaterialUvAnimation_Sin;
 		if(sLow == "rotate") return eMaterialUvAnimation_Rotate;
 		
-		Error("Invalid uv animation type %s\n",apString);
+		HPL_Error("Resources", false, "Invalid uv animation type %s",apString);
 		return eMaterialUvAnimation_LastEnum;
 	}
 	
 	eMaterialAnimationAxis cMaterialManager::GetAnimAxis(const char* apString)
 	{
 		if(apString==NULL){ 
-			Error("Uv animation attribute Axis does not exist!\n");
+			HPL_Error("Resources", false, "Uv animation attribute Axis does not exist!");
 			return eMaterialAnimationAxis_LastEnum;
 		}
 
@@ -567,7 +567,7 @@ namespace hpl {
 		if(sLow == "y") return eMaterialAnimationAxis_Y;
 		if(sLow == "z") return eMaterialAnimationAxis_Z;
 
-		Error("Invalid animation axis %s\n",apString);
+		HPL_Error("Resources", false, "Invalid animation axis %s",apString);
 		return eMaterialAnimationAxis_LastEnum;
 	}
 

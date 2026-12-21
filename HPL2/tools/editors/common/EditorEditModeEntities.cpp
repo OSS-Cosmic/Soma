@@ -18,6 +18,7 @@
  */
 
 #include "EditorEditModeEntities.h"
+#include "system/Trace.h"
 
 #include "EditorBaseClasses.h"
 #include "EditorActionHandler.h"
@@ -150,7 +151,7 @@ iEntityWrapperType* cEditorEditModeEntities::GetTypeFromEntFile(const tString& a
 	{
 		cEntityWrapperTypeEntity* pType = (cEntityWrapperTypeEntity*)iEditorEditModeObjectCreator::GetType(0);
 
-		Log("Using type %s for typeless entity file %s\n", pType->ToString().c_str(), asFile.c_str());
+		HPL_Info("Editor", "Using type %s for typeless entity file %s", pType->ToString().c_str(), asFile.c_str());
 		return pType;
 		
 	}
@@ -168,17 +169,17 @@ iEntityWrapperType* cEditorEditModeEntities::GetTypeFromEntFile(const tString& a
 			{
 				if(pUserTypeParent->GetSubTypeNum()==1)
 				{
-					Log("Using type %s for badly saved file %s\n", pType->ToString().c_str(), asFile.c_str());
+					HPL_Info("Editor", "Using type %s for badly saved file %s", pType->ToString().c_str(), asFile.c_str());
 					return pType;
 				}
 			}
 		}
 	}
 
-	Error("EditModeEntities : Could not find type %s %s, either %s is badly saved, or was saved using a different EntityTypes.cfg file.", sType.c_str(), sSubType.c_str(), asFile.c_str());
+	HPL_Error("Editor", false, "EditModeEntities : Could not find type %s %s, either %s is badly saved, or was saved using a different EntityTypes.cfg file.", sType.c_str(), sSubType.c_str(), asFile.c_str());
 	cEntityWrapperTypeEntity* pType = (cEntityWrapperTypeEntity*)iEditorEditModeObjectCreator::GetType(0);
 
-	Log("Using type %s instead\n", pType->ToString().c_str(), asFile.c_str());
+	HPL_Info("Editor", "Using type %s instead", pType->ToString().c_str(), asFile.c_str());
 	return pType;
 
 	//return NULL;

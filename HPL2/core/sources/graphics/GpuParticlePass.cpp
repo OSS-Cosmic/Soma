@@ -69,7 +69,7 @@ bool cGpuParticlePass::LoadData() {
   auto load = [&](std::shared_ptr<RIProgram> &target, const char *name) {
     auto bin = RIProgram::loadShaderStage(mpResources->GetFileSearcher(), name);
     if (bin.empty()) {
-      Error("cGpuParticlePass: %s not found.\n", name);
+      HPL_Error("Graphics", false, "cGpuParticlePass: %s not found.", name);
       return false;
     }
     auto program = std::make_shared<RIProgram>();

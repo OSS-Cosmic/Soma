@@ -104,7 +104,7 @@ class LightProbeShaderValidation(unittest.TestCase):
             with self.subTest(shader=key):
                 text = self.disassemble(output)
                 self.assert_offsets(text, "LightProbeRequest", {"posW": 0, "excludeId": 12})
-                self.assert_offsets(text, "RcProbePush", {"probeBase": 0, "probeCount": 4})
+                self.assert_offsets(text, "RcProbePush", {"probeBase": 0, "probeCount": 4, "resultsPerProbe": 8})
                 self.assertIn("OpDecorate %gProbeRequests NonWritable", text)
                 # The direct sensor runs on frames with no cascade cache.
                 self.assertEqual("gRcCache" in text, "Direct" not in key[1])

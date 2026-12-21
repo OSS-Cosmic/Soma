@@ -655,3 +655,30 @@ UTEST(StandardRadianceCascades, ProbeHistoryResetIgnoresSparseNoise) {
   EXPECT_NEAR(rcMergeChangedHistory(30.0f, 4.0f), 15.0f, 1e-6f);
   EXPECT_NEAR(rcMergeChangedHistory(6.0f, 4.0f), 4.0f, 1e-6f);
 }
+
+UTEST(StandardRadianceCascades, SettledProbesTraceHalfWithHysteresis) {
+  const float cap = rcMergeCap(0u);
+  // Unseen and settling probes keep the whole budget.
+  EXPECT_EQ(rcAdaptiveBudget(16u, 0u), 16u);
+  EXPECT_EQ(rcAdaptiveBudget(16u, kRcProbeSettling), 16u);
+  EXPECT_EQ(rcAdaptiveBudget(16u, kRcProbeSettled), 8u);
+  EXPECT_EQ(rcAdaptiveBudget(16u, kRcProbeSettled | kRcProbeChanged), 8u);
+  EXPECT_EQ(rcAdaptiveBudget(3u, kRcProbeSettled), 2u);
+  EXPECT_EQ(rcAdaptiveBudget(1u, kRcProbeSettled), 1u);
+
+  EXPECT_EQ(rcProbeClass(0u, 0.0f, cap, true), kRcProbeSettling);
+  EXPECT_EQ(rcProbeClass(kRcProbeSettling, 0.8f * cap, cap, false), kRcProbeSettled);
+  // Between the thresholds a probe keeps its class.
+  EXPECT_EQ(rcProbeClass(kRcProbeSettling, 0.5f * cap, cap, false), kRcProbeSettling);
+  EXPECT_EQ(rcProbeClass(kRcProbeSettled, 0.5f * cap, cap, false), kRcProbeSettled);
+  EXPECT_EQ(rcProbeClass(0u, 0.5f * cap, cap, false), kRcProbeSettling);
+  EXPECT_EQ(rcProbeClass(kRcProbeSettled, 0.2f * cap, cap, false), kRcProbeSettling);
+  // A new slot or a light change returns it to the full budget at once.
+  EXPECT_EQ(rcProbeClass(kRcProbeSettled, cap, cap, true), kRcProbeSettling);
+  // The class never reads as "no irradiance" (0) and never keeps the flag.
+  for (uint previous : {0u, 1u, 2u, 5u, 6u})
+    for (float q : {0.0f, 0.5f * cap, cap}) {
+      const uint k = rcProbeClass(previous, q, cap, false);
+      EXPECT_TRUE(k == kRcProbeSettling || k == kRcProbeSettled);
+    }
+}

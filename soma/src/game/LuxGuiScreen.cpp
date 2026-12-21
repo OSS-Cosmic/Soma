@@ -1,4 +1,5 @@
 #include "LuxGuiScreen.h"
+#include "system/Trace.h"
 
 #include "LuxEntity.h"
 
@@ -91,7 +92,7 @@ bool cLuxGuiScreen::CreateTarget() {
   desc.clearValue = clear;
   texture.handle = RITexture::create(&pGraphics->device, desc);
   if (texture.handle.isEmpty()) {
-    Error("Prop screen: could not create %ux%u screen texture\n", mlWidth,
+    HPL_Error("Game", false, "Prop screen: could not create %ux%u screen texture", mlWidth,
           mlHeight);
     return false;
   }
@@ -109,7 +110,7 @@ bool cLuxGuiScreen::CreateTarget() {
   RITextureView attachmentView =
       RITextureView::create(&pGraphics->device, &texture.handle, viewDesc);
   if (texture.view.isEmpty() || attachmentView.isEmpty()) {
-    Error("Prop screen: could not create screen texture views\n");
+    HPL_Error("Game", false, "Prop screen: could not create screen texture views");
     if (attachmentView.isEmpty() == false)
       pGraphics->graphicsDefer.push(
           RISharedPointer<RITextureView>(&pGraphics->device, attachmentView));
@@ -138,7 +139,7 @@ bool cLuxGuiScreen::CreateTarget() {
 bool cLuxGuiScreen::Setup(iLuxEntity *apEntity) {
   cSubMeshEntity *pSubMesh = GetSubMesh(apEntity);
   if (pSubMesh == NULL) {
-    Error("Could not find submesh '%s' for screen in '%s'\n", msSubMesh.c_str(),
+    HPL_Error("Game", false, "Could not find submesh '%s' for screen in '%s'", msSubMesh.c_str(),
           apEntity ? apEntity->GetName().c_str() : "?");
     return false;
   }

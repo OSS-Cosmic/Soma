@@ -1,4 +1,5 @@
 #include "graphics/RIDescriptorSetAllocator.h"
+#include "system/Trace.h"
 #include "graphics/RID3D12.h"
 #include "system/stb_ds.h"
 #include <cassert>
@@ -174,7 +175,7 @@ struct RIDescriptorSetSlot *allocDescriptorSetSlot( struct RIDescriptorSetAlloc 
 
 void attachDescriptorSlot( struct RIDescriptorSetAlloc *alloc, struct RIDescriptorSetSlot *slot )
 {
-	assert( slot );
+	HPL_Assert( slot );
 	{
 		slot->quNext = NULL;
 		slot->quPrev = alloc->queue_end;
@@ -200,7 +201,7 @@ void attachDescriptorSlot( struct RIDescriptorSetAlloc *alloc, struct RIDescript
 
 void detachDescriptorSlot( struct RIDescriptorSetAlloc *alloc, struct RIDescriptorSetSlot *slot )
 {
-	assert( slot );
+	HPL_Assert( slot );
 	// remove from queue
 	{
 		if( alloc->queue_begin == slot ) {
@@ -274,7 +275,7 @@ struct RIDescriptorSetResult resolveDescriptorSetAlloc( struct RIDevice *device,
 			c->frameCount = frameCount;
 			result.set = c;
 			result.found = true;
-			assert(result.set);
+			HPL_Assert(result.set);
 			return result;
 		}
 	}
@@ -287,13 +288,13 @@ struct RIDescriptorSetResult resolveDescriptorSetAlloc( struct RIDevice *device,
 		attachDescriptorSlot( alloc, slot );
 		result.set = slot;
 		result.found = false;
-		assert(result.set);
+		HPL_Assert(result.set);
 		return result;
 	}
 
 	if( arrlen( alloc->reservedSlots ) == 0 ) {
 		alloc->descriptor_alloc_handle(device, alloc);
-		assert(arrlen(alloc->reservedSlots) > 0); // we didn't reserve any slots ...
+		HPL_Assert(arrlen(alloc->reservedSlots) > 0); // we didn't reserve any slots ...
 	}
 	struct RIDescriptorSetSlot *slot = arrpop( alloc->reservedSlots );
 	slot->hash = hash;
@@ -301,7 +302,7 @@ struct RIDescriptorSetResult resolveDescriptorSetAlloc( struct RIDevice *device,
 	attachDescriptorSlot( alloc, slot );
 	result.set = slot;
 	result.found = false;
-	assert(result.set);
+	HPL_Assert(result.set);
 	return result;
 }
 
@@ -455,13 +456,11 @@ bool acquireSamplerTableArena( struct RIDevice *device,
 		return false;
 #ifndef NDEBUG
 	for( const RIDescriptorArenaAllocation &other : arena->live )
-		assert( !( other.samplerCount && offset < other.samplerOffset + other.samplerCount &&
-			other.samplerOffset < offset + count ) &&
-			"shared sampler table overlaps a live sampler range" );
+		HPL_Assert( !( other.samplerCount && offset < other.samplerOffset + other.samplerCount &&
+			other.samplerOffset < offset + count ), "shared sampler table overlaps a live sampler range" );
 	for( const auto &other : arena->samplerTables )
-		assert( !( offset < other.second.offset + other.second.count &&
-			other.second.offset < offset + count ) &&
-			"shared sampler table overlaps another shared table" );
+		HPL_Assert( !( offset < other.second.offset + other.second.count &&
+			other.second.offset < offset + count ), "shared sampler table overlaps another shared table" );
 #endif
 	const UINT stride = device->d3d12.device->GetDescriptorHandleIncrementSize(
 		D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER );
@@ -549,14 +548,11 @@ bool allocateDescriptorArena( struct RIDevice *device, uint32_t resourceCount,
 			uint64_t( bOffset ) < uint64_t( aOffset ) + aCount;
 	};
 	for( const RIDescriptorArenaAllocation &other : arena->live ) {
-		assert( !overlaps( resourceOffset, resourceCount, other.resourceOffset, other.resourceCount ) &&
-			"descriptor arena resource range handed out twice" );
-		assert( !overlaps( samplerOffset, samplerCount, other.samplerOffset, other.samplerCount ) &&
-			"descriptor arena sampler range handed out twice" );
+		HPL_Assert( !overlaps( resourceOffset, resourceCount, other.resourceOffset, other.resourceCount ), "descriptor arena resource range handed out twice" );
+		HPL_Assert( !overlaps( samplerOffset, samplerCount, other.samplerOffset, other.samplerCount ), "descriptor arena sampler range handed out twice" );
 	}
 	for( const auto &table : arena->samplerTables )
-		assert( !overlaps( samplerOffset, samplerCount, table.second.offset, table.second.count ) &&
-			"descriptor arena sampler range overlaps a shared sampler table" );
+		HPL_Assert( !overlaps( samplerOffset, samplerCount, table.second.offset, table.second.count ), "descriptor arena sampler range overlaps a shared sampler table" );
 #endif
 	arena->live.push_back(*out);
 	return true;

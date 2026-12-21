@@ -83,7 +83,7 @@ namespace hpl {
 
 			if(mpStream == NULL )//mpSoundData==NULL){
 			{ 
-				Error("Couldn't load sound stream '%s'\n", cString::To8Char(asFile).c_str());
+				HPL_Error("System", false, "Couldn't load sound stream '%s'", cString::To8Char(asFile).c_str());
 				return false;
 			}
 			else
@@ -98,7 +98,7 @@ namespace hpl {
 //			mpSoundData = OAL_Sample_Load ( asFile.c_str() );
 			if(mpSample == NULL)//mpSoundData==NULL){
 			{
-				Error("Couldn't load sound data '%s'\n", cString::To8Char(asFile).c_str());
+				HPL_Error("System", false, "Couldn't load sound data '%s'", cString::To8Char(asFile).c_str());
 				return false;
 			}
 			else

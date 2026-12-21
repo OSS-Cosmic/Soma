@@ -207,6 +207,29 @@ void RunBarrierCycle(bool vulkan, bool enableDebugLayer) {
                       RI_RESOURCE_STATE_UNDEFINED));
   Require(true, "single buffer barrier records");
 
+  // Discard a target twice in one list, the way consecutive frames sharing one
+  // image do. ALL_COMMANDS must be a legal source for an UNDEFINED before-state
+  // on both backends, even once the image has already been accessed.
+  RITextureDesc targetDesc = {};
+  targetDesc.type = RI_TEXTURE_2D;
+  targetDesc.format = RI_FORMAT_RGBA16_SFLOAT;
+  targetDesc.width = targetDesc.height = 16;
+  targetDesc.depth = targetDesc.layerNum = targetDesc.mipNum = 1;
+  targetDesc.sampleCount = 1;
+  targetDesc.usage = RI_USAGE_COLOR_ATTACHMENT | RI_USAGE_SHADER_RESOURCE;
+  RITexture target = RITexture::create(&device, targetDesc);
+  Require(!target.isEmpty(), "discard target is created");
+  for (int frame = 0; frame < 2; ++frame) {
+    cmd.vk_d3d12_textureBarrier(RITextureBarrier(
+        &target, RI_RESOURCE_STATE_UNDEFINED, RI_RESOURCE_STATE_RENDER_TARGET,
+        RI_STAGE_ALL_COMMANDS, RI_STAGE_FRAGMENT));
+    cmd.vk_d3d12_textureBarrier(RITextureBarrier(
+        &target, RI_RESOURCE_STATE_RENDER_TARGET,
+        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT,
+        RI_STAGE_FRAGMENT));
+  }
+  Require(true, "repeated ALL_COMMANDS discards record");
+
   cmd.end(&device);
   RICmd *commands[] = {&cmd};
   RISubmitDesc submit = {};
@@ -228,6 +251,7 @@ void RunBarrierCycle(bool vulkan, bool enableDebugLayer) {
 
   cmd.dispose(&device);
   pool.dispose(&device);
+  target.dispose(&device);
   readbackBuf.dispose(&device);
   uploadBuf.dispose(&device);
   bufB.dispose(&device);

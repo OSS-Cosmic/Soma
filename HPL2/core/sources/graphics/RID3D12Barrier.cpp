@@ -63,7 +63,7 @@ static bool ri_d3d12_GetBarrierSubresourceRange(
     out.planeCount = 2;
     break;
   default:
-    assert(false);
+    HPL_Assert(false);
     return false;
   }
 
@@ -90,9 +90,9 @@ static void ri_d3d12_WarnBarrierDropped(const RITextureBarrier &src) {
   if (sbWarned)
     return;
   sbWarned = true;
-  hpl::Warning("RI D3D12: dropped a texture barrier (aspect %u, format %u, "
+  HPL_Warning("Graphics", false, "RI D3D12: dropped a texture barrier (aspect %u, format %u, "
                "baseMip %u mipCount %u baseLayer %u layerCount %u); the "
-               "resource will not be transitioned\n",
+               "resource will not be transitioned",
                unsigned(src.aspect), unsigned(src.texture->format),
                src.baseMip, src.mipCount, src.baseLayer, src.layerCount);
 }
@@ -119,10 +119,10 @@ static void ri_d3d12_WarnBarrierSubsumed(const RITextureBarrier &src,
   if (sbWarned)
     return;
   sbWarned = true;
-  hpl::Warning("RI D3D12: two barriers in one batch cover the same "
+  HPL_Warning("Graphics", false, "RI D3D12: two barriers in one batch cover the same "
                "subresources of format %u with different after-states "
                "(aspect %u -> state %u, then aspect %u -> state %u); the "
-               "first one wins\n",
+               "first one wins",
                unsigned(src.texture->format), unsigned(earlier.aspect),
                earlier.after, unsigned(src.aspect), src.after);
 }

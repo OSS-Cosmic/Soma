@@ -366,11 +366,11 @@ void RID3D12_BindVertexBuffers(RICmd &cmd, uint32_t firstBinding,
   if (firstBinding >= D3D12_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT ||
       count > D3D12_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT - firstBinding)
     return;
-  assert(firstBinding <= D3D12_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT &&
+  HPL_Assert(firstBinding <= D3D12_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT &&
          count <= D3D12_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT - firstBinding);
   if (!buffers || !offsets || !strides)
     return;
-  assert(buffers && offsets && strides);
+  HPL_Assert(buffers && offsets && strides);
   D3D12_VERTEX_BUFFER_VIEW views[D3D12_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT] =
       {};
   uint32_t changedMask = 0;
@@ -532,8 +532,8 @@ enum RIResult_e RID3D12_QueueSubmit(struct RIDevice &device,
     const int listType = desc.lists[i] ? int(desc.lists[i]->GetType()) : -1;
     const int queueType = int(queue.d3d12.type);
     if (!desc.lists[i] || listType != queueType) {
-      hpl::Warning("RI D3D12: queue submit command list %u has mismatched type "
-                   "(list=%d queue=%d)\n",
+      HPL_Warning("Graphics", false, "RI D3D12: queue submit command list %u has mismatched type "
+                   "(list=%d queue=%d)",
                    i, listType, queueType);
       return RI_FAIL;
     }

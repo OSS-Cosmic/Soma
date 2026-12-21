@@ -196,9 +196,9 @@ void cStandardHaloPass::Record(cGraphics::FrameContext *frame,
     return;
   if (!LoadProgram()) {
     if (!m_warnedUnavailable) {
-      Warning("Standard renderer: Decal.vert/frag missing; billboard halo "
+      HPL_Warning("Graphics", false, "Standard renderer: Decal.vert/frag missing; billboard halo "
               "occlusion "
-              "unavailable, halos stay hidden\n");
+              "unavailable, halos stay hidden");
       m_warnedUnavailable = true;
     }
     return;
@@ -215,8 +215,8 @@ void cStandardHaloPass::Record(cGraphics::FrameContext *frame,
                                   StandardHaloQueryState::kMaxHalos * 2};
     if (!slot.pool.init(&mpGraphics->device, desc)) {
       if (!m_warnedUnavailable) {
-        Warning("Standard renderer: occlusion query pool creation failed; "
-                "halos stay hidden\n");
+        HPL_Warning("Graphics", false, "Standard renderer: occlusion query pool creation failed; "
+                "halos stay hidden");
         m_warnedUnavailable = true;
       }
       return;

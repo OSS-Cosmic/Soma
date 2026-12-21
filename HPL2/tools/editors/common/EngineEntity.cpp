@@ -18,6 +18,7 @@
  */
 
 #include "EngineEntity.h"
+#include "system/Trace.h"
 
 #include "EntityIcon.h"
 #include "EntityWrapper.h"
@@ -136,7 +137,7 @@ void iEngineEntityMesh::SetUpMesh()
 {
 	cMeshEntity* pMeshEntity = GetMeshEntity();
 	if(pMeshEntity==NULL){
-		Error("Engine entity had a NULL MeshEntity during SetUpMesh\n");
+		HPL_Error("Editor", false, "Engine entity had a NULL MeshEntity during SetUpMesh");
 		return;
 	}
 

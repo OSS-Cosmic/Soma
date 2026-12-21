@@ -93,7 +93,7 @@ namespace hpl {
 		//DeleteAllBitmapFrames();
 		DestroyAll();
 
-		Log(" Done with images\n");
+		HPL_Info("Resources", " Done with images");
 	}
 
 	//-----------------------------------------------------------------------
@@ -126,7 +126,7 @@ namespace hpl {
 			{
 				cBitmap *pBmp = mpBitmapLoaderHandler->LoadBitmap(sPath, eBitmapLoadFlag_ForceNoCompression);
 				if(pBmp==NULL){
-					Error("Imagemanager Couldn't load bitmap '%s'\n", cString::To8Char(sPath).c_str());
+					HPL_Error("Resources", false, "Imagemanager Couldn't load bitmap '%s'", cString::To8Char(sPath).c_str());
 					EndLoad();
 					return NULL;
 				}
@@ -136,7 +136,7 @@ namespace hpl {
 				hplDelete(pBmp);
 
 				if(pImage==NULL){
-					Error("Imagemanager couldn't create image '%s'\n", asName.c_str());
+					HPL_Error("Resources", false, "Imagemanager couldn't create image '%s'", asName.c_str());
 				}
 				
 				if(pImage) AddResource(pImage);
@@ -148,7 +148,7 @@ namespace hpl {
 		}
 
 		if(pImage)pImage->AddReference();
-		else Error("Couldn't load image '%s'\n",asName.c_str());
+		else HPL_Error("Resources", false, "Couldn't load image '%s'",asName.c_str());
 
 		//Log("Loaded image %s, it has %d users!\n", pImage->GetName().c_str(),pImage->GetReferenceCount());
 		//Log(" frame has %d pics\n", pImage->GetFrameTexture()->GetReferenceCount());
@@ -363,7 +363,7 @@ namespace hpl {
 					pImage = pFrame->AddBitmap(apBmp, asFullPath, NULL);
 					if(pImage==NULL)
 					{
-						Log("No fit in new frame!\n");
+						HPL_Info("Resources", "No fit in new frame!");
 					}
 				}
 			}
@@ -381,7 +381,7 @@ namespace hpl {
 				it++;
 			}
 			if(pImage==NULL)
-				Error("Image didn't fit frame %d!\n", alFrameHandle);
+				HPL_Error("Resources", false, "Image didn't fit frame %d!", alFrameHandle);
 		}
 
 		return pImage;
@@ -403,7 +403,7 @@ namespace hpl {
 		std::pair<tFrameTextureMap::iterator, bool> ret = m_mapTextureFrames.insert(tFrameTextureMap::value_type(mlFrameHandle, pTFrame));
 		if(ret.second == false)
 		{
-			Error("Could not add texture frame %d with handle %d! Handle already exist!\n",pTFrame, mlFrameHandle);
+			HPL_Error("Resources", false, "Could not add texture frame %d with handle %d! Handle already exist!",pTFrame, mlFrameHandle);
 		}
 		else
 		{

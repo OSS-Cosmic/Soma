@@ -23,6 +23,7 @@
 #define HPL_GRAPHICS_H
 
 #include "engine/Interface.h"
+#include "system/Trace.h"
 #include "engine/Updateable.h"
 #include "graphics/RIResourceUploader.h"
 #include "math/MathTypes.h"
@@ -222,7 +223,7 @@ public:
     void seal(uint64_t value) {
       if (pendingCount == 0)
         return;
-      assert(batchCount < CAPACITY && "FrameDeferral ring overflow");
+      HPL_Assert(batchCount < CAPACITY, "FrameDeferral ring overflow");
       batches[(head + batchCount) % CAPACITY] = {value, pendingCount};
       pendingCount = 0;
       ++batchCount;

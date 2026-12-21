@@ -92,7 +92,7 @@ namespace hpl {
 	{
 		if(msFile == _W(""))
 		{
-			Error("Could not save binary file. File not set!\n");
+			HPL_Error("Resources", false, "Could not save binary file. File not set!");
 			return false;
 		}
 
@@ -110,7 +110,7 @@ namespace hpl {
 		FILE *pFile = cPlatform::OpenFile(asFile,_W("rb"));
 		if(pFile==NULL)
 		{
-			Error("Could not open binary file '%s'\n", cString::To8Char(asFile).c_str());
+			HPL_Error("Resources", false, "Could not open binary file '%s'", cString::To8Char(asFile).c_str());
 			return false;
 		}
 
@@ -126,7 +126,7 @@ namespace hpl {
 		mpData = (char*)hplMalloc(lFileSize);
 		if (mpData == NULL)
 		{
-			Error("Failed to allocate %zu bytes\n", lFileSize);
+			HPL_Error("Resources", false, "Failed to allocate %zu bytes", lFileSize);
 			return false;
 		}
 		mlDataSize = lFileSize;
@@ -141,7 +141,7 @@ namespace hpl {
 		//No bytes written
 		if(lOut == 0)
 		{
-			Error("Could not read from binary file '%s'\n", cString::To8Char(asFile).c_str());
+			HPL_Error("Resources", false, "Could not read from binary file '%s'", cString::To8Char(asFile).c_str());
 			return false;
 		}
 		
@@ -154,7 +154,7 @@ namespace hpl {
 	{
 		if(msFile == _W(""))
 		{
-			Error("Could not save binary file. File not set!\n");
+			HPL_Error("Resources", false, "Could not save binary file. File not set!");
 			return false;
 		}
 
@@ -168,7 +168,7 @@ namespace hpl {
 		FILE *pFile = cPlatform::OpenFile(asFile,_W("wb"));
 		if(pFile==NULL)
 		{
-			Error("Could not open binary file '%s'\n", cString::To8Char(asFile).c_str());
+			HPL_Error("Resources", false, "Could not open binary file '%s'", cString::To8Char(asFile).c_str());
 			return false;
 		}
 		
@@ -178,7 +178,7 @@ namespace hpl {
 		//No bytes written
 		if(lOut == 0)
 		{
-			Error("Could not write to binary file '%s'\n", cString::To8Char(asFile).c_str());
+			HPL_Error("Resources", false, "Could not write to binary file '%s'", cString::To8Char(asFile).c_str());
 			return false;
 		}
 				
@@ -919,7 +919,7 @@ namespace hpl {
 			char* newData = (char*)hplRealloc(mpData, lNewDataSize);
 			if (newData == NULL)
 			{
-				Error("Failed to allocate %zu bytes\n", lNewDataSize);
+				HPL_Error("Resources", false, "Failed to allocate %zu bytes", lNewDataSize);
 				return;
 			}
 			mpData = newData;

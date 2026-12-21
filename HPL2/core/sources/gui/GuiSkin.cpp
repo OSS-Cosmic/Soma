@@ -101,7 +101,7 @@ namespace hpl {
 		if(sLow == "random") return eGuiGfxAnimationType_Random;
 		if(sLow == "stop_at_end") return eGuiGfxAnimationType_StopAtEnd;
 
-		Warning("Animation type '%s' does not exist!\n",sLow.c_str());
+		HPL_Warning("Gui", false, "Animation type '%s' does not exist!",sLow.c_str());
 
 		return eGuiGfxAnimationType_Loop;
 	}
@@ -119,7 +119,7 @@ namespace hpl {
 		if(sLow=="modulative") return eGuiMaterial_Modulative;
 		if(sLow=="premulalpha") return eGuiMaterial_PremulAlpha;
 
-		Warning("Material type '%s' does not exist!\n",sLow.c_str());
+		HPL_Warning("Gui", false, "Material type '%s' does not exist!",sLow.c_str());
 
 		return eGuiMaterial_Alpha;
 	}
@@ -130,13 +130,13 @@ namespace hpl {
 		//Open document
 		FILE *pFile = cPlatform::OpenFile(asFile, _W("rb"));
 		if (!pFile) {
-			Error("Couldn't load skin file '%s'!\n",asFile.c_str());
+			HPL_Error("Gui", false, "Couldn't load skin file '%s'!",asFile.c_str());
 			return false;
 		}
 		tinyxml2::XMLDocument* pXmlDoc = hplNew( tinyxml2::XMLDocument, () );
 		if(pXmlDoc->LoadFile(pFile)!=tinyxml2::XML_SUCCESS)
 		{
-			Error("Couldn't load skin file '%s'!\n",asFile.c_str());
+			HPL_Error("Gui", false, "Couldn't load skin file '%s'!",asFile.c_str());
 			fclose(pFile);
 			hplDelete(pXmlDoc);
 			return false;
@@ -182,7 +182,7 @@ namespace hpl {
 		// Error checking, see so all elements are there
 		for(int i=0; i<eGuiSkinAttribute_LastEnum; ++i)
 		{
-			if(vAttribLoaded[i]==false) Error("Could not find gui skin '%s' attribute %s!\n", msName.c_str(),mpGui->GetSkinAttributeString((eGuiSkinAttribute)i).c_str());
+			if(vAttribLoaded[i]==false) HPL_Error("Gui", false, "Could not find gui skin '%s' attribute %s!", msName.c_str(),mpGui->GetSkinAttributeString((eGuiSkinAttribute)i).c_str());
 		}
 
 
@@ -217,7 +217,7 @@ namespace hpl {
 		// Error checking, see so all elements are there
 		for(int i=0; i<eGuiSkinFont_LastEnum; ++i)
 		{
-			if(mvFonts[i]==NULL) Error("Could not find gui skin '%s' font %s!\n", msName.c_str(),mpGui->GetSkinFontString((eGuiSkinFont)i).c_str());
+			if(mvFonts[i]==NULL) HPL_Error("Gui", false, "Could not find gui skin '%s' font %s!", msName.c_str(),mpGui->GetSkinFontString((eGuiSkinFont)i).c_str());
 		}
 
 
@@ -283,7 +283,7 @@ namespace hpl {
 		// Error checking, see so all elements are there
 		for(int i=0; i<eGuiSkinGfx_LastEnum; ++i)
 		{
-			if(mvGfxElements[i]==NULL) Error("Could not find gui skin '%s' gfx %s!\n", msName.c_str(),mpGui->GetSkinGfxString((eGuiSkinGfx)i).c_str());
+			if(mvGfxElements[i]==NULL) HPL_Error("Gui", false, "Could not find gui skin '%s' gfx %s!", msName.c_str(),mpGui->GetSkinGfxString((eGuiSkinGfx)i).c_str());
 		}
 
 		hplDelete(pXmlDoc);

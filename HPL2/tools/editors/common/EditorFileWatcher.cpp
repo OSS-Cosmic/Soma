@@ -18,6 +18,7 @@
  */
 
 #include "EditorFileWatcher.h"
+#include "system/Trace.h"
 
 #include "system/FileWatcher.h"
 
@@ -49,9 +50,9 @@ cEditorFileWatcher::cEditorFileWatcher()
 
 	mpOSWatcher = cPlatform::CreateFileWatcher();
 	if(mpOSWatcher == NULL)
-		Error("[FileWatch] could not create an OS file watcher - live reload disabled\n");
+		HPL_Error("Editor", false, "[FileWatch] could not create an OS file watcher - live reload disabled");
 	else
-		Log("[FileWatch] OS file watcher ready\n");
+		HPL_Info("Editor", "[FileWatch] OS file watcher ready");
 }
 
 //----------------------------------------------------------------------------
@@ -81,7 +82,7 @@ void cEditorFileWatcher::AddDirRef(const tWString& asFullPath)
 		// First watched file in this directory - start the OS watch. Even if the
 		// watch fails we keep the refcount so bookkeeping stays consistent.
 		if(mpOSWatcher && mpOSWatcher->AddDirectory(sDir) && mbVerbose)
-			Log("[FileWatch] watching dir %ls\n", sDir.c_str());
+			HPL_Info("Editor", "[FileWatch] watching dir %ls", sDir.c_str());
 	}
 	++lRef;
 }
@@ -103,7 +104,7 @@ void cEditorFileWatcher::RemoveDirRef(const tWString& asFullPath)
 			if(mpOSWatcher)
 				mpOSWatcher->RemoveDirectory(sDir);
 			if(mbVerbose)
-				Log("[FileWatch] unwatching dir %ls\n", sDir.c_str());
+				HPL_Info("Editor", "[FileWatch] unwatching dir %ls", sDir.c_str());
 
 			mmapWatchedDirs.erase(itR);
 		}
@@ -195,7 +196,7 @@ void cEditorFileWatcher::Poll(float afTimeStep)
 			continue;
 
 		if(mbVerbose)
-			Log("[FileWatch] %s %ls\n", ActionName(vEvents[i].mAction),
+			HPL_Info("Editor", "[FileWatch] %s %ls", ActionName(vEvents[i].mAction),
 				cString::GetFileNameW(vEvents[i].msPath).c_str());
 
 		itW->second.mbPending = true;
@@ -239,7 +240,7 @@ void cEditorFileWatcher::Poll(float afTimeStep)
 	//    the maps we just iterated), so it must happen after the loop.
 	if(setReloadIDs.empty()==false)
 	{
-		Log("[FileWatch] change detected, reloading %d entit%s\n",
+		HPL_Info("Editor", "[FileWatch] change detected, reloading %d entit%s",
 			(int)setReloadIDs.size(), setReloadIDs.size()==1 ? "y" : "ies");
 		m_onReloadEntities.Signal(setReloadIDs);
 	}

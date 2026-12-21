@@ -18,6 +18,7 @@
  */
 
 #include "EditorIndex.h"
+#include "system/Trace.h"
 
 #include "EditorBaseClasses.h"
 #include "EditorThumbnailBuilder.h"
@@ -393,7 +394,7 @@ bool iEditorObjectIndexDir::Refresh(tinyxml2::XMLElement* apElement, bool abAddS
 					mmapSubDirs.insert(std::pair<tWString,iEditorObjectIndexDir*>(sRelPath, pDir));
 					tWStringListIt it = find(lstDirs.begin(),lstDirs.end(), sRelPath);
 					if (it == lstDirs.end()) {
-						Warning("Error finding Directory %ls in list for path %ls\n",sRelPath.c_str(), sFullPath.c_str());
+						HPL_Warning("Editor", false, "Error finding Directory %ls in list for path %ls",sRelPath.c_str(), sFullPath.c_str());
 					} else {
 						lstDirs.erase(it);
 					}

@@ -85,13 +85,13 @@ namespace hpl {
 
 	cMesh* cMeshLoaderMSH::LoadMesh(const tWString& asFile,tMeshLoadFlag aFlags)
 	{
-		if(gbLogMSHLoad) Log("------ Loading ---------\n");
+		if(gbLogMSHLoad) HPL_Info("System", "------ Loading ---------");
 		/////////////////////////////////////////////////
 		// Load file
 		cBinaryBuffer binBuff(asFile);
 		if(binBuff.Load()==false)
 		{
-			Error("Could not load file '%s' in MSH loader.", cString::To8Char(asFile).c_str());
+			HPL_Error("System", false, "Could not load file '%s' in MSH loader.", cString::To8Char(asFile).c_str());
 			return NULL;
 		}
 
@@ -103,7 +103,7 @@ namespace hpl {
 		//Check magic number
 		if(lMagicNum != MSH_FORMAT_MAGIC_NUMBER)
 		{
-			Error("File '%s' does not have right MSH magic number! Invalid header!\n", cString::To8Char(asFile).c_str());
+			HPL_Error("System", false, "File '%s' does not have right MSH magic number! Invalid header!", cString::To8Char(asFile).c_str());
 			return NULL;
 		}
 
@@ -112,7 +112,7 @@ namespace hpl {
 		//(always 1 in retail data) before the indices plus one trailing int.
 		if(lVersion != MSH_FORMAT_VERSION && lVersion != MSH_FORMAT_VERSION_HPL3)
 		{
-			Error("File '%s' does not have right MSH version!\n", cString::To8Char(asFile).c_str());
+			HPL_Error("System", false, "File '%s' does not have right MSH version!", cString::To8Char(asFile).c_str());
 			return NULL;
 		}
 		const bool bHpl3 = lVersion == MSH_FORMAT_VERSION_HPL3;
@@ -126,7 +126,7 @@ namespace hpl {
 		int lAnimationNum = binBuff.GetInt32();
 		bool bSkeleton = binBuff.GetBool();
 
-		if(gbLogMSHLoad) Log("General: %d %d %d\n", lSubMeshNum, lAnimationNum, bSkeleton);
+		if(gbLogMSHLoad) HPL_Info("System", "General: %d %d %d", lSubMeshNum, lAnimationNum, bSkeleton);
 		
 		// Create the mesh
 		tString sMeshName = cString::GetFileName(cString::To8Char(asFile));
@@ -153,7 +153,7 @@ namespace hpl {
 			cNode3D *pRootNode = pMesh->GetRootNode();
 			
 			int lRootChildNum = binBuff.GetInt32();
-			if(gbLogMSHLoad) Log("Nodes num: %d\n", lRootChildNum);
+			if(gbLogMSHLoad) HPL_Info("System", "Nodes num: %d", lRootChildNum);
 
 			for(int i=0; i<lRootChildNum; ++i)
 			{
@@ -198,14 +198,14 @@ namespace hpl {
 				pSubMesh->SetMaterial(mpMaterialManager->CreateMaterial(sMaterial));
 			}
 
-			if(gbLogMSHLoad) Log("Submesh %d: '%s' '%s'\n", sub, sName.c_str(), sMaterial.c_str());
+			if(gbLogMSHLoad) HPL_Info("System", "Submesh %d: '%s' '%s'", sub, sName.c_str(), sMaterial.c_str());
 
 			////////////////////
 			// Colliders
 			{
 				int lColliderNum = binBuff.GetInt32();
 
-				if(gbLogMSHLoad) Log(" Colliders: %d\n",lColliderNum);
+				if(gbLogMSHLoad) HPL_Info("System", " Colliders: %d",lColliderNum);
 				
 				for(int i=0; i<lColliderNum; ++i)
 				{
@@ -216,7 +216,7 @@ namespace hpl {
 					binBuff.GetVector3f(&pCollider->mvSize);
 					pCollider->mbCharCollider = binBuff.GetBool();
 
-					if(gbLogMSHLoad) Log("  Collider%d: %d %s %s %d\n",i,	type, pCollider->m_mtxOffset.ToString().c_str(), 
+					if(gbLogMSHLoad) HPL_Info("System", "  Collider%d: %d %s %s %d",i,	type, pCollider->m_mtxOffset.ToString().c_str(), 
 																			pCollider->mvSize.ToString().c_str(), pCollider->mbCharCollider);
 				}
 			}
@@ -227,7 +227,7 @@ namespace hpl {
 				int lVtxBonePairNum = binBuff.GetInt32();
 				pSubMesh->ResizeVertexBonePairs(lVtxBonePairNum);
 
-				if(gbLogMSHLoad) Log(" VertexBonePairs: %d\n",pSubMesh->GetVertexBonePairNum(), lVtxBonePairNum);
+				if(gbLogMSHLoad) HPL_Info("System", " VertexBonePairs: %d",pSubMesh->GetVertexBonePairNum(), lVtxBonePairNum);
 
 				for(int i=0; i<pSubMesh->GetVertexBonePairNum(); ++i)
 				{
@@ -247,7 +247,7 @@ namespace hpl {
 				int lVtxNum = binBuff.GetInt32();
 				int lVtxTypeNum = binBuff.GetInt32();
 				
-				if(gbLogMSHLoad) Log(" VertexBuffers num: %d typenum: %d\n",lVtxNum, lVtxTypeNum);
+				if(gbLogMSHLoad) HPL_Info("System", " VertexBuffers num: %d typenum: %d",lVtxNum, lVtxTypeNum);
 				
 				////////////////////
 				// Get vertex arrays
@@ -265,7 +265,7 @@ namespace hpl {
 					if(arrayType == eVertexBufferElement_Texture2 && lElementNum == 3)
 						arrayType = eVertexBufferElement_Texture0;
 
-					if(gbLogMSHLoad) Log("   Vtx %d: %d %d %d\n", i, arrayType, lProgramVarIndex, lElementNum);
+					if(gbLogMSHLoad) HPL_Info("System", "   Vtx %d: %d %d %d", i, arrayType, lProgramVarIndex, lElementNum);
 
 					//Create the array
 					pVtxBuff->CreateElementArray(arrayType, elementFormat, lElementNum, lProgramVarIndex);
@@ -276,7 +276,7 @@ namespace hpl {
 					size_t lDataCount = (size_t)(lVtxNum * lElementNum);
 					if(pData == NULL || lDataCount == 0)
 					{
-						Error("Vertex array for element %d is empty or invalid while loading '%s' - skipping data\n",
+						HPL_Error("System", false, "Vertex array for element %d is empty or invalid while loading '%s' - skipping data",
 							  arrayType, cString::To8Char(asFile).c_str());
 						// Skip the bytes so the rest of the stream stays in sync
 						size_t lElementSize = elementFormat == eVertexBufferElementFormat_Byte ? 1 : 4;
@@ -307,7 +307,7 @@ namespace hpl {
 					int lIndexSets = binBuff.GetInt32();
 					if(lIndexSets != 1)
 					{
-						Error("MSH file '%s' has %d index sets; only 1 is supported!\n", cString::To8Char(asFile).c_str(), lIndexSets);
+						HPL_Error("System", false, "MSH file '%s' has %d index sets; only 1 is supported!", cString::To8Char(asFile).c_str(), lIndexSets);
 						delete pVtxBuff;
 						hplDelete(pMesh);
 						return NULL;
@@ -318,7 +318,7 @@ namespace hpl {
 				// every shipped SOMA mesh), not after them.
 				if(bHpl3) binBuff.GetInt32();
 
-				if(gbLogMSHLoad) Log("Indices: %d\n", lIdxNum);
+				if(gbLogMSHLoad) HPL_Info("System", "Indices: %d", lIdxNum);
 
 				if(lIdxNum > 0)
 				{
@@ -361,7 +361,7 @@ namespace hpl {
 		// Animations
 		{
             int lAnimationNum = binBuff.GetInt32();
-			if(gbLogMSHLoad) Log(" Animation num: %d\n",lAnimationNum);
+			if(gbLogMSHLoad) HPL_Info("System", " Animation num: %d",lAnimationNum);
 			for(int i=0; i<lAnimationNum; ++i)
 			{
 				cAnimation *pAnim = GetAnimation(&binBuff, asFile, animationVersion);
@@ -379,7 +379,7 @@ namespace hpl {
 	{
 		cBinaryBuffer binBuff(asFile);
 
-		if(gbLogMSHLoad) Log("------ Saving ---------\n");
+		if(gbLogMSHLoad) HPL_Info("System", "------ Saving ---------");
 
 		////////////////////////////////////////
 		// Header
@@ -412,7 +412,7 @@ namespace hpl {
 			cNode3D *pRootNode = apMesh->GetRootNode();
 			binBuff.AddInt32((int)pRootNode->GetChildList()->size());
 
-			if(gbLogMSHLoad) Log("Nodes num: %d\n", pRootNode->GetChildList()->size());
+			if(gbLogMSHLoad) HPL_Info("System", "Nodes num: %d", pRootNode->GetChildList()->size());
 
 			//Iterate child nodes
 			for (auto *item : pRootNode->GetChildren())
@@ -438,14 +438,14 @@ namespace hpl {
 			binBuff.AddBool(pSubMesh->IsCollideShape());
 
 
-			if(gbLogMSHLoad) Log("Submesh %d: '%s' '%s'\n", sub, pSubMesh->GetName().c_str(), pSubMesh->GetMaterialName().c_str());
+			if(gbLogMSHLoad) HPL_Info("System", "Submesh %d: '%s' '%s'", sub, pSubMesh->GetName().c_str(), pSubMesh->GetMaterialName().c_str());
 
 			////////////////////
 			// Colliders
 			{
 				binBuff.AddInt32(pSubMesh->GetColliderNum());
 
-				if(gbLogMSHLoad) Log(" Colliders: %d\n",pSubMesh->GetColliderNum());
+				if(gbLogMSHLoad) HPL_Info("System", " Colliders: %d",pSubMesh->GetColliderNum());
 
 				for(int i=0; i<pSubMesh->GetColliderNum(); ++i)
 				{
@@ -456,7 +456,7 @@ namespace hpl {
 					binBuff.AddVector3f(pCollider->mvSize);
 					binBuff.AddBool(pCollider->mbCharCollider);
 
-					if(gbLogMSHLoad) Log("  Collider%d: %d %s %s %d\n",i, pCollider->mType, pCollider->m_mtxOffset.ToString().c_str(), 
+					if(gbLogMSHLoad) HPL_Info("System", "  Collider%d: %d %s %s %d",i, pCollider->mType, pCollider->m_mtxOffset.ToString().c_str(), 
 																		pCollider->mvSize.ToString().c_str(), pCollider->mbCharCollider);
 				}
 			}
@@ -464,7 +464,7 @@ namespace hpl {
 			////////////////////
 			// Vertex Bone Pairs
 			{
-				if(gbLogMSHLoad) Log(" VertexBonePairs: %d\n",pSubMesh->GetVertexBonePairNum());
+				if(gbLogMSHLoad) HPL_Info("System", " VertexBonePairs: %d",pSubMesh->GetVertexBonePairNum());
 
 				binBuff.AddInt32(pSubMesh->GetVertexBonePairNum());
 
@@ -492,7 +492,7 @@ namespace hpl {
 				}
 				binBuff.AddInt32(lVtxTypeNum);
 				
-				if(gbLogMSHLoad) Log(" VertexBuffers num: %d typenum: %d\n",lVtxNum, lVtxTypeNum);
+				if(gbLogMSHLoad) HPL_Info("System", " VertexBuffers num: %d typenum: %d",lVtxNum, lVtxTypeNum);
 			
 				//////////////////////////////
 				// Iterate the Vertices
@@ -510,7 +510,7 @@ namespace hpl {
 					binBuff.AddInt32(pVtxBuff->GetElementProgramVarIndex(arrayType));
 					binBuff.AddInt32(lElementNum);
 
-					if(gbLogMSHLoad) Log("  Vtx %d: %d %d %d\n", i, arrayType, pVtxBuff->GetElementProgramVarIndex(arrayType), lElementNum);
+					if(gbLogMSHLoad) HPL_Info("System", "  Vtx %d: %d %d %d", i, arrayType, pVtxBuff->GetElementProgramVarIndex(arrayType), lElementNum);
 
 					void *pData = GetVertexBufferWithFormat(pVtxBuff, arrayType, elementFormat);
 					AddBinaryBufferDataWithFormat(&binBuff, pData, (size_t)(lVtxNum * lElementNum), elementFormat);
@@ -522,7 +522,7 @@ namespace hpl {
 			{
 				int lIdxNum =  pVtxBuff->GetIndexNum();
 
-				if(gbLogMSHLoad) Log("Indices: %d\n", lIdxNum);
+				if(gbLogMSHLoad) HPL_Info("System", "Indices: %d", lIdxNum);
 
 				binBuff.AddInt32(lIdxNum);
 				binBuff.AddInt32Array((int*)pVtxBuff->GetIndices(), lIdxNum);
@@ -534,7 +534,7 @@ namespace hpl {
 		// Animations
 		{
 			binBuff.AddInt32(apMesh->GetAnimationNum());
-			if(gbLogMSHLoad) Log(" Animation num: %d\n",apMesh->GetAnimationNum());
+			if(gbLogMSHLoad) HPL_Info("System", " Animation num: %d",apMesh->GetAnimationNum());
 
             for(int i=0; i<apMesh->GetAnimationNum(); ++i)
 			{
@@ -545,7 +545,7 @@ namespace hpl {
 		////////////////////////////
 		// Save data
 		bool bRet = binBuff.Save();
-		if(bRet==false) 	Error("Couldn't save mesh to '%s'", cString::To8Char(asFile).c_str());
+		if(bRet==false) 	HPL_Error("System", false, "Couldn't save mesh to '%s'", cString::To8Char(asFile).c_str());
 		
 		return bRet;
 	}
@@ -554,13 +554,13 @@ namespace hpl {
 
 	cAnimation* cMeshLoaderMSH::LoadAnimation(const tWString& asFile)
 	{
-		if(gbLogMSHLoad) Log("------ Loading Anim ---------\n");
+		if(gbLogMSHLoad) HPL_Info("System", "------ Loading Anim ---------");
 		/////////////////////////////////////////////////
 		// Load file
 		cBinaryBuffer binBuff(asFile);
 		if(binBuff.Load()==false)
 		{
-			Error("Could not load file '%s' in MSH loader.", cString::To8Char(asFile).c_str());
+			HPL_Error("System", false, "Could not load file '%s' in MSH loader.", cString::To8Char(asFile).c_str());
 			return NULL;
 		}
 
@@ -572,7 +572,7 @@ namespace hpl {
 		//Check magic number
 		if(lMagicNum != MSH_FORMAT_MAGIC_NUMBER)
 		{
-			Error("File '%s' does not have right MSH magic number! Invalid header!\n", cString::To8Char(asFile).c_str());
+			HPL_Error("System", false, "File '%s' does not have right MSH magic number! Invalid header!", cString::To8Char(asFile).c_str());
 			return NULL;
 		}
 
@@ -580,7 +580,7 @@ namespace hpl {
 		if(lVersion != MSH_FORMAT_VERSION && lVersion != MSH_ANIM_FORMAT_VERSION_HPL3 &&
 		   lVersion != MSH_ANIM_FORMAT_VERSION_HPL3_BOUNDS)
 		{
-			Warning("File '%s' does not have right MSH version!\n", cString::To8Char(asFile).c_str());
+			HPL_Warning("System", false, "File '%s' does not have right MSH version!", cString::To8Char(asFile).c_str());
 			return NULL;
 		}
 
@@ -597,7 +597,7 @@ namespace hpl {
 	{
 		cBinaryBuffer binBuff(asFile);
 
-		if(gbLogMSHLoad) Log("------ Saving ---------\n");
+		if(gbLogMSHLoad) HPL_Info("System", "------ Saving ---------");
 
 		////////////////////////////////////////
 		// Header
@@ -611,7 +611,7 @@ namespace hpl {
 		////////////////////////////
 		// Save data
 		bool bRet = binBuff.Save();
-		if(bRet==false) 	Error("Couldn't save animation to '%s'", asFile.c_str());
+		if(bRet==false) 	HPL_Error("System", false, "Couldn't save animation to '%s'", asFile.c_str());
 
 		return bRet;
 	}
@@ -632,7 +632,7 @@ namespace hpl {
 		apBuffer->AddFloat32(apAnimation->GetLength());
 		apBuffer->AddInt32(apAnimation->GetTrackNum());
 
-		if(gbLogMSHLoad) Log(" Animation %s: %f %d\n", apAnimation->GetName().c_str(), apAnimation->GetLength(), apAnimation->GetTrackNum());
+		if(gbLogMSHLoad) HPL_Info("System", " Animation %s: %f %d", apAnimation->GetName().c_str(), apAnimation->GetLength(), apAnimation->GetTrackNum());
 
 		////////////////////////
 		// Tracks
@@ -646,7 +646,7 @@ namespace hpl {
 			apBuffer->AddShort16(pTrack->GetTransformFlags());
 			apBuffer->AddInt32(pTrack->GetKeyFrameNum());
 
-			if(gbLogMSHLoad) Log("  Track %d %s: %d %d\n", track, pTrack->GetName().c_str(), pTrack->GetTransformFlags(), pTrack->GetKeyFrameNum());
+			if(gbLogMSHLoad) HPL_Info("System", "  Track %d %s: %d %d", track, pTrack->GetName().c_str(), pTrack->GetTransformFlags(), pTrack->GetKeyFrameNum());
 
 			/////////////////////////
 			// Key Frames
@@ -685,7 +685,7 @@ namespace hpl {
 			fLength = 1.0f / 24.0f;
 		pAnimation->SetLength(fLength);
 
-		if(gbLogMSHLoad) Log(" Animation %s: %f %d\n", pAnimation->GetName().c_str(), pAnimation->GetLength(), lTrackNum);
+		if(gbLogMSHLoad) HPL_Info("System", " Animation %s: %f %d", pAnimation->GetName().c_str(), pAnimation->GetLength(), lTrackNum);
 
 		////////////////////////
 		// Tracks
@@ -701,7 +701,7 @@ namespace hpl {
 
 			cAnimationTrack *pTrack = pAnimation->CreateTrack(sTrackName,transFlag);
 			
-			if(gbLogMSHLoad) Log("  Track %d %s: %d %d\n", track, pTrack->GetName().c_str(), pTrack->GetTransformFlags(), lFrameNum);
+			if(gbLogMSHLoad) HPL_Info("System", "  Track %d %s: %d %d", track, pTrack->GetName().c_str(), pTrack->GetTransformFlags(), lFrameNum);
 
 			/////////////////////////
 			// Key Frames
@@ -744,7 +744,7 @@ namespace hpl {
 		
 		apBuffer->AddInt32((int)apNode->GetChildList()->size());
 		
-		if(gbLogMSHLoad) Log("%s Node '%s' %d %d (%s)\n",	GetLevelSpaces(alLevel), apNode->GetName().c_str(),apNode->GetCustomFlags(), 
+		if(gbLogMSHLoad) HPL_Info("System", "%s Node '%s' %d %d (%s)",	GetLevelSpaces(alLevel), apNode->GetName().c_str(),apNode->GetCustomFlags(), 
 															apNode->GetChildList()->size(), apNode->GetLocalMatrix().ToString().c_str());
 
 		for (auto *item : apNode->GetChildren())
@@ -774,7 +774,7 @@ namespace hpl {
 		pNode->SetMatrix(mtxTransform);
 		pNode->SetCustomFlags(lCustomFlags);
 
-		if(gbLogMSHLoad) Log("%s Node '%s' %d %d (%s)\n",	GetLevelSpaces(alLevel), pNode->GetName().c_str(), pNode->GetCustomFlags(), 
+		if(gbLogMSHLoad) HPL_Info("System", "%s Node '%s' %d %d (%s)",	GetLevelSpaces(alLevel), pNode->GetName().c_str(), pNode->GetCustomFlags(), 
 															lChildNum, pNode->GetLocalMatrix().ToString().c_str());
 
 		///////////////////////////////
@@ -793,7 +793,7 @@ namespace hpl {
 		apBuffer->AddMatrixf(apBone->GetLocalTransform());
 		apBuffer->AddInt32((int)apBone->GetChildList()->size());
 
-		if(gbLogMSHLoad) Log("%s Bone '%s' '%s' %d (%s)\n",	GetLevelSpaces(alLevel), apBone->GetName().c_str(), apBone->GetSid().c_str(), 
+		if(gbLogMSHLoad) HPL_Info("System", "%s Bone '%s' '%s' %d (%s)",	GetLevelSpaces(alLevel), apBone->GetName().c_str(), apBone->GetSid().c_str(), 
 															apBone->GetChildList()->size(), apBone->GetLocalTransform().ToString().c_str());
 
 		for (auto *item : apBone->GetChildren())
@@ -817,7 +817,7 @@ namespace hpl {
 		cBone *pBone = apParentBone->CreateChildBone(sName, sSid);
 		pBone->SetTransform(mtxTransform);
 		
-		if(gbLogMSHLoad) Log("%s Bone '%s' '%s' %d (%s)\n",	GetLevelSpaces(alLevel), pBone->GetName().c_str(), pBone->GetSid().c_str(), 
+		if(gbLogMSHLoad) HPL_Info("System", "%s Bone '%s' '%s' %d (%s)",	GetLevelSpaces(alLevel), pBone->GetName().c_str(), pBone->GetSid().c_str(), 
 															lChildNum, pBone->GetLocalTransform().ToString().c_str());
 
         for(int i=0; i<lChildNum; ++i)
@@ -837,7 +837,7 @@ namespace hpl {
 		case eVertexBufferElementFormat_Byte:		return (void*)apVtxBuffer->GetByteArray(aElement);
 		}
 		
-		Error("Vertex buffer has incorrect format when getting vertexbuffer data during loading of MSH file!\n");
+		HPL_Error("System", false, "Vertex buffer has incorrect format when getting vertexbuffer data during loading of MSH file!");
 		return NULL;
 	}
 
@@ -857,7 +857,7 @@ namespace hpl {
 			apBuffer->AddCharArray((char*)apSrcData, alSize);
 			break;
 		default:
-			Error("Vertex buffer has incorrect format when adding binary data during loading of MSH file!\n");
+			HPL_Error("System", false, "Vertex buffer has incorrect format when adding binary data during loading of MSH file!");
 			break;
 		}
 	}
@@ -878,7 +878,7 @@ namespace hpl {
 			apBuffer->GetCharArray((char*)apDestData, alSize);
 			break;
 		default:
-			Error("Vertex buffer has incorrect format when getting binary data during loading of MSH file!\n");
+			HPL_Error("System", false, "Vertex buffer has incorrect format when getting binary data during loading of MSH file!");
 			break;
 		}
 	}

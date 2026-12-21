@@ -79,7 +79,7 @@ void cEditorWindowLights::OnInitLayout()
 	for(int i=0;i<pEditMode->GetTypeNum();++i)
 	{
 		iEntityWrapperTypeLight* pType = (iEntityWrapperTypeLight*)pEditMode->GetType(i);
-		if(pType->IsStandardOnly()) continue;
+		if(pType->IsCreatable()==false) continue;
 		mvLightTypeIndices.push_back(i);
 		mpInpLightType->AddValue(cString::To16Char(pType->GetXmlElementName()));
 	}

@@ -18,6 +18,7 @@
  */
 
 #include "LuxHelpFuncs.h"
+#include "system/Trace.h"
 
 #include "LuxMapHandler.h"
 #include "LuxPlayer.h"
@@ -201,7 +202,7 @@ void cLuxHelpFuncs::DrawSetToScreen(bool abClearScreen, const cColor &aCol,
 
 	  if (Interface<cGraphics>::Get()->primary.pool == NULL || Interface<cGraphics>::Get()->primary.cmds == NULL)
 	  {
-		  FatalError("Failed to acquire the primary command buffer!\n");
+		  HPL_Fatal("Game", "Failed to acquire the primary command buffer!");
 		  return;
 	  }
 
@@ -214,7 +215,7 @@ void cLuxHelpFuncs::DrawSetToScreen(bool abClearScreen, const cColor &aCol,
   // ID3D12GraphicsCommandList pointer as a VkCommandBuffer.
   if (Interface<cGraphics>::Get()->primary.cmds[0].isEmpty())
   {
-	  FatalError("Primary command buffer is null!\n");
+	  HPL_Fatal("Game", "Primary command buffer is null!");
 	  return;
   }
 
@@ -400,7 +401,7 @@ tWString cLuxHelpFuncs::ParseStringCommand(const tWString& asCommand)
         cAction *pAction = Interface<cEngine>::Get()->GetInput()->GetAction(sAction);
 		if(pAction==NULL || pAction->GetSubActionNum()==0)
 		{
-			Error("String parser could not find action '%s' invalid!\n", sAction.c_str());
+			HPL_Error("Game", false, "String parser could not find action '%s' invalid!", sAction.c_str());
 			return _W("BADACTION");			
 		}
 
@@ -478,7 +479,7 @@ tWString cLuxHelpFuncs::ParseStringCommand(const tWString& asCommand)
 
 	////////////////////////////////
 	// Unknown Command
-	Error("String parser command prefix '%s' in command '%s' invalid!\n", cString::To8Char(sPrefix).c_str(), cString::To8Char(asCommand).c_str());
+	HPL_Error("Game", false, "String parser command prefix '%s' in command '%s' invalid!", cString::To8Char(sPrefix).c_str(), cString::To8Char(asCommand).c_str());
 	return _W("BADCOMMAND");
 }
 

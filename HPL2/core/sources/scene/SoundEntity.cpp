@@ -18,6 +18,7 @@
  */
 
 #include "scene/SoundEntity.h"
+#include "system/Trace.h"
 #include "engine/Interface.h"
 
 #include <algorithm>
@@ -111,12 +112,12 @@ namespace hpl {
 		}
 
 		//if( mpData->GetName() == "scrape_wood.snt") mbLog = true;
-		if(mbLog)Log("Created %d\n", this);
+		if(mbLog)HPL_Info("Scene", "Created %d", this);
 	}
 	
 	cSoundEntity::~cSoundEntity()
 	{
-		if(mbLog)Log("Deleting %d\n", this);
+		if(mbLog)HPL_Info("Scene", "Deleting %d", this);
 		if(mpEvent)
 		{
 			if(iSoundEventSystem *pSystem = Interface<iSoundEventSystem>::Get()) pSystem->DestroyEvent(mpEvent, false);
@@ -277,7 +278,7 @@ namespace hpl {
 			return;
 		}
 
-		if(mbLog)Log("Playing %d\n", this);
+		if(mbLog)HPL_Info("Scene", "Playing %d", this);
 		mbStopped =false;
 		mbOutOfRange = false;
 		mbFadingOut = false;
@@ -320,7 +321,7 @@ namespace hpl {
 		
 		if(mvSoundEntries[eSoundEntityType_Main]==NULL) return;
 
-		if(mbLog)Log("Stopping %d\n", this);
+		if(mbLog)HPL_Info("Scene", "Stopping %d", this);
 
 		if(mpData->GetLoop())
 		{
@@ -351,7 +352,7 @@ namespace hpl {
 	{
 		if(mpSoundHandler->GetSilent())	return;
 
-        if(mbLog)Log("Fade in %d\n", this);
+        if(mbLog)HPL_Info("Scene", "Fade in %d", this);
 
 		if(mpEvent)
 		{
@@ -383,7 +384,7 @@ namespace hpl {
 	
 		if(mpSoundHandler->GetSilent())	return;
 
-		if(mbLog)Log("Fading out %d\n", this);
+		if(mbLog)HPL_Info("Scene", "Fading out %d", this);
 
 		if(mpEvent)
 		{
@@ -464,7 +465,7 @@ namespace hpl {
 		{
 			if(CheckIsOutOfRange()==false)
 			{
-				if(mbLog)Log("%d Inside range stop!\n", this);
+				if(mbLog)HPL_Info("Scene", "%d Inside range stop!", this);
 				Play(false);
 				mbOutOfRange = false;
 			}
@@ -594,7 +595,7 @@ namespace hpl {
 						{
 							if(mpSoundHandler->IsValid(mvSoundEntries[eSoundEntityType_Main], mvSoundEntryID[eSoundEntityType_Main]))
 							{
-								if(mbLog)Log("%d Out of range stop!\n", this);
+								if(mbLog)HPL_Info("Scene", "%d Out of range stop!", this);
 								mvSoundEntries[eSoundEntityType_Main]->Stop();
 							}
 							
@@ -694,7 +695,7 @@ namespace hpl {
 		{
 			// Sound entry could not be loaded
 			if(bNotEnoughChannels==false)
-				Error("Couldn't play sound '%s' for sound entity %s\n",sSoundName.c_str(),msName.c_str());
+				HPL_Error("Scene", false, "Couldn't play sound '%s' for sound entity %s",sSoundName.c_str(),msName.c_str());
 			
 			//If could not be loaded and main or not enough channels and non loop: Stop the entity!
 			if(	(aType == eSoundEntityType_Main && bNotEnoughChannels==false) ||

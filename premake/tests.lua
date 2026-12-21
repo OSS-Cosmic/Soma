@@ -77,6 +77,21 @@ project "LogicTimerTests"
     add_utest()
     add_test_postbuild()
 
+-- HPL_ trace macros and the Interface<ITrace> override point. Links only the
+-- platform-independent half (system/Trace.cpp), not the engine tracer.
+project "TraceTests"
+    kind "ConsoleApp"
+    language "C++"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files {
+        ROOT .. "/tests/system/trace/*.cpp",
+        ROOT .. "/HPL2/core/sources/system/Trace.cpp",
+    }
+    includedirs { ROOT .. "/HPL2/core/include" }
+    add_utest()
+    add_test_postbuild()
+
 -- The cImGui positioning core is header only (gui/ImGuiLayout.h).
 project "ImGuiLayoutTests"
     kind "ConsoleApp"
@@ -101,6 +116,7 @@ project "TemporalCameraTests"
     files {
         ROOT .. "/tests/graphics/*.cpp",
         ROOT .. "/HPL2/core/sources/graphics/TemporalCamera.cpp",
+        ROOT .. "/HPL2/core/sources/system/Trace.cpp",
         ROOT .. "/HPL2/core/sources/graphics/TemporalUpscalerPolicy.cpp",
         ROOT .. "/HPL2/core/sources/graphics/TemporalReactiveMaskMath.cpp",
         ROOT .. "/HPL2/core/sources/graphics/WaterReflectionJitterMath.cpp",
@@ -218,6 +234,7 @@ project "StandardWaterReflectionTests"
     targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
     files {
         ROOT .. "/tests/graphics/waterreflection/*.cpp",
+        ROOT .. "/HPL2/core/sources/system/Trace.cpp",
         ROOT .. "/HPL2/core/sources/graphics/StandardWaterReflectionClip.cpp",
         ROOT .. "/HPL2/core/sources/graphics/StandardWaterReflectionSort.cpp",
         ROOT .. "/HPL2/core/sources/graphics/StandardWaterMath.cpp",
@@ -247,6 +264,7 @@ project "ParticleCurveTests"
         ROOT .. "/tests/graphics/particlecurve/*.cpp",
         ROOT .. "/HPL2/core/sources/math/Math.cpp",
         ROOT .. "/tests/graphics/waterreflection/reflection_link_stubs.cpp",
+        ROOT .. "/HPL2/core/sources/system/Trace.cpp",
         ROOT .. "/HPL2/core/sources/math/MathTypes.cpp",
         ROOT .. "/HPL2/core/sources/math/Frustum.cpp",
         ROOT .. "/HPL2/core/sources/math/BoundingVolume.cpp",
@@ -293,6 +311,7 @@ project "BindlessPoolTests"
     files {
         ROOT .. "/tests/graphics/bindless/*.cpp",
         ROOT .. "/HPL2/core/sources/graphics/BindlessPool.cpp",
+        ROOT .. "/HPL2/core/sources/system/Trace.cpp",
         ROOT .. "/HPL2/core/sources/graphics/IndexPool.cpp",
     }
     includedirs { ROOT .. "/HPL2/core/include" }
@@ -355,6 +374,27 @@ project "HpmMapAdapterTests"
     add_utest()
     add_test_postbuild()
 
+-- The emission profile baker's engine-free core: bake math, settings element, DDS writer.
+project "EmissionBakeTests"
+    kind "ConsoleApp"
+    language "C++"
+    cppdialect "C++17"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files {
+        ROOT .. "/tests/graphics/emission/emission_bake.cpp",
+        ROOT .. "/HPL2/tools/editors/common/EmissionBakeCore.cpp",
+        ROOT .. "/HPL2/tools/editors/common/EmissionProfileConfig.cpp",
+        ROOT .. "/HPL2/tools/editors/common/EmissionDdsWriter.cpp",
+    }
+    includedirs { ROOT .. "/HPL2/tools/editors/common", DEPS_EXTERN .. "/tinyxml2" }
+    links { "tinyxml2" }
+    filter "system:linux"
+        links { "pthread" }
+    filter {}
+    add_utest()
+    add_test_postbuild()
+
 -- ResourceCacheTests deliberately links only the CPU resource seams.  In
 -- particular, do not pull in TextureManager/ImageManager: their constructors
 -- require live graphics resources and would turn this into a GPU test.
@@ -366,6 +406,7 @@ project "ResourceCacheTests"
     targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
     files {
         ROOT .. "/tests/resources/cache/cache.cpp",
+        ROOT .. "/HPL2/core/sources/system/Trace.cpp",
         ROOT .. "/HPL2/core/sources/resources/ResourceManager.cpp",
         ROOT .. "/HPL2/core/sources/resources/ResourceBase.cpp",
         ROOT .. "/HPL2/core/sources/resources/FileSearcher.cpp",
@@ -428,6 +469,7 @@ project "HplMemoryManagerTests"
         ROOT .. "/tests/memory/hpl_memory_manager_macro_contract_test.cpp",
         ROOT .. "/tests/memory/hpl_memory_manager_attribution_tests.cpp",
         ROOT .. "/tests/memory/hpl_memory_log_stub.cpp",
+        ROOT .. "/HPL2/core/sources/system/Trace.cpp",
         ROOT .. "/HPL2/core/sources/system/MemoryManager.cpp",
     }
     includedirs {
@@ -459,6 +501,7 @@ project "HplMemoryManagerDisabledFacadeTests"
     files {
         ROOT .. "/tests/memory/hpl_memory_manager_disabled_compile_test.cpp",
         ROOT .. "/tests/memory/hpl_memory_log_stub.cpp",
+        ROOT .. "/HPL2/core/sources/system/Trace.cpp",
         ROOT .. "/HPL2/core/sources/system/MemoryManager.cpp",
         -- The disabled facade has no consumer helper sources; retain an
         -- explicit empty operator TU as its compile/link contract.

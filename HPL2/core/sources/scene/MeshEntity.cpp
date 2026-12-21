@@ -18,6 +18,7 @@
  */
 
 #include "scene/MeshEntity.h"
+#include "system/Trace.h"
 
 #include <tracy/Tracy.hpp>
 
@@ -120,6 +121,7 @@ namespace hpl {
 			cSubMeshEntity* pSub = hplNew( cSubMeshEntity, (asName + "_" + pSubMesh->GetName(),this,pSubMesh,mpMaterialManager) );
 
 			mvSubMeshes.push_back(pSub);
+			pSub->mlEmitterSlot = (uint32_t)mvSubMeshes.size();
 			m_mapSubMeshes.insert(tSubMeshEntityMap::value_type(mpMesh->GetSubMesh(i)->GetName(), pSub));
 			
 			cVertexBuffer *pVtxBuffer = mpMesh->GetSubMesh(i)->GetVertexBuffer();
@@ -129,7 +131,7 @@ namespace hpl {
 			//tolerates position-less buffers (HybridRenderer skips the draw).
 			if(pVtxBuffer==NULL || (pVtxBuffer->GetVertexElementFlags() & eVertexElementFlag_Position)==0)
 			{
-				Warning("Mesh entity '%s' submesh '%s' has no position vertex stream — skipping geometry\n", asName.c_str(), pSubMesh->GetName().c_str());
+				HPL_Warning("Scene", false, "Mesh entity '%s' submesh '%s' has no position vertex stream — skipping geometry", asName.c_str(), pSubMesh->GetName().c_str());
 				continue;
 			}
 
@@ -261,7 +263,7 @@ namespace hpl {
 					if(pNode)
 						pSubEnt->SetMatrix(pNode->GetWorldMatrix());
 					else
-						Error("Cannot find node '%s' in mesh '%s'\n",pSubMesh->GetName().c_str(), mpMesh->GetName().c_str());
+						HPL_Error("Scene", false, "Cannot find node '%s' in mesh '%s'",pSubMesh->GetName().c_str(), mpMesh->GetName().c_str());
 				}
 				//Attach the submesh
 				AddChild(pSubEnt);
@@ -735,7 +737,7 @@ namespace hpl {
 	{
 		if(apAnimation == NULL)
 		{
-			Error("Cannot add NULL animation '%s'!\n", asName.c_str());
+			HPL_Error("Scene", false, "Cannot add NULL animation '%s'!", asName.c_str());
 			return NULL;
 		}
 
@@ -819,7 +821,7 @@ namespace hpl {
 		}
 		else
 		{
-			Warning("Can not find animation '%s' in meshentity '%s'\n",asName.c_str(),
+			HPL_Warning("Scene", false, "Can not find animation '%s' in meshentity '%s'",asName.c_str(),
 																	msName.c_str());
 		}
 	}
@@ -903,7 +905,7 @@ namespace hpl {
 		}
 		else
 		{
-			Warning("Can not find animation '%s' in mesh entity '%s'\n",asName.c_str(), msName.c_str());
+			HPL_Warning("Scene", false, "Can not find animation '%s' in mesh entity '%s'",asName.c_str(), msName.c_str());
 		}
 	}
 
@@ -930,7 +932,7 @@ namespace hpl {
 		}
 		else
 		{
-			Warning("Can not find animation '%s' in mesh entity '%s'\n",asName.c_str(), msName.c_str());
+			HPL_Warning("Scene", false, "Can not find animation '%s' in mesh entity '%s'",asName.c_str(), msName.c_str());
 			return false;
 		}
 	}

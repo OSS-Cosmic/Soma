@@ -60,7 +60,7 @@ static VkCommandBuffer __AcquireCmd(struct RIDevice *device,
   }
   return group->cmd[group->active_set].vk.cmd;
 #else
-  assert(false && "Vulkan not selected");
+  HPL_Assert(false, "Vulkan not selected");
 #endif
   return VK_NULL_HANDLE;
 }
@@ -315,7 +315,7 @@ static void __ResolveStageMemory(struct RIDevice *device,
 
 void RI_InitResourceUploader(struct RIDevice *device,
                              struct RIResourceUploader *res) {
-  assert(res);
+  HPL_Assert(res);
   // RIResourceUploader owns RID3D12MipGeneration, which in turn owns
   // std::vectors. Clearing the complete object as raw bytes corrupts those
   // containers before the first mip-generation scratch allocation.
@@ -336,13 +336,13 @@ void RI_InitResourceUploader(struct RIDevice *device,
   res->upload_resource.d3d12_mip_owner = &res->d3d12_mip_generation;
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12) &&
       !res->d3d12_mip_generation.init(*device))
-    hpl::Warning("RI: failed to initialize D3D12 mip generation\n");
+    HPL_Warning("Graphics", false, "RI: failed to initialize D3D12 mip generation");
 #endif
 }
 
 void RI_FreeResourceUploader(struct RIDevice *device,
                              struct RIResourceUploader *res) {
-  assert(res);
+  HPL_Assert(res);
   __FreeTransferCommandGroup(device, &res->upload_resource);
   __FreeTransferCommandGroup(device, &res->copy_resource);
 #if (DEVICE_IMPL_D3D12)
@@ -691,7 +691,7 @@ void RI_ResourceGenerateMips(struct RIDevice *device,
 #endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
-    assert(desc);
+    HPL_Assert(desc);
     if (!desc || desc->mipNum <= 1)
       return;
     if (!res->d3d12_mip_generation.isReady())
@@ -700,14 +700,14 @@ void RI_ResourceGenerateMips(struct RIDevice *device,
     if (!res->d3d12_mip_generation.generate(
             *device, res->upload_resource.cmd[res->upload_resource.active_set],
             uint32_t(res->upload_resource.active_set), *desc))
-      hpl::Warning("RI: D3D12 mip generation could not be recorded\n");
+      HPL_Warning("Graphics", false, "RI: D3D12 mip generation could not be recorded");
     return;
   }
 #endif
 #if (DEVICE_IMPL_VULKAN)
   if (!RIIsTargetSelected(RI_DEVICE_API_VK))
     return;
-  assert(desc);
+  HPL_Assert(desc);
   if (!desc || desc->mipNum <= 1)
     return;
 
@@ -804,7 +804,7 @@ struct RIResourceUploaderVKResult
 RI_VKFlushResourceUpdate(struct RIDevice *device,
                          struct RIResourceUploader *res, size_t num_semaphores,
                          VkSemaphoreSubmitInfo *wait_semaphore_info) {
-  assert(RIIsTargetSelected(RI_DEVICE_API_VK));
+  HPL_Assert(RIIsTargetSelected(RI_DEVICE_API_VK));
   struct RITransferCommandGroup *group = &res->upload_resource;
   const size_t active_set = group->active_set;
 
@@ -839,7 +839,7 @@ RI_VKFlushResourceUpdate(struct RIDevice *device,
   submitInfo.pSignalSemaphoreInfos = &signalSem;
 
   /* Fence must already be signalled before we reset it; assert to catch bugs. */
-  assert(vkGetFenceStatus(device->vk.device, group->vk.fences[active_set]) ==
+  HPL_Assert(vkGetFenceStatus(device->vk.device, group->vk.fences[active_set]) ==
          VK_SUCCESS);
   VK_WrapResult(
       vkResetFences(device->vk.device, 1, &group->vk.fences[active_set]));
@@ -861,7 +861,7 @@ RI_VKFlushResourceUpdate(struct RIDevice *device,
 struct RIResourceUploaderD3D12Result
 RI_D3D12FlushResourceUpdate(struct RIDevice *device,
                             struct RIResourceUploader *res) {
-  assert(ri_upl_timeline_backend());
+  HPL_Assert(ri_upl_timeline_backend());
   struct RITransferCommandGroup *group = &res->upload_resource;
   const size_t active = group->active_set;
   if (!group->is_recording)
@@ -877,7 +877,7 @@ RI_D3D12FlushResourceUpdate(struct RIDevice *device,
   desc.signals = &signal;
   desc.signalCount = 1;
   if (group->queue->submit(device, desc) == RI_FAIL) {
-    hpl::Warning("RI: D3D12 resource upload submission failed\n");
+    HPL_Warning("Graphics", false, "RI: D3D12 resource upload submission failed");
     return {false, false, nullptr, 0};
   }
 

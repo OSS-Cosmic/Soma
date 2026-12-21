@@ -375,14 +375,14 @@ cStandardWaterReflection::Sample cStandardWaterReflection::RecordSurface(
   state->waterReflectionInitialized[image] = true;
   cmd->vk_d3d12_textureBarrier(
       RITextureBarrier(opaque.Get(), RI_RESOURCE_STATE_UNDEFINED,
-                       RI_RESOURCE_STATE_RENDER_TARGET, RI_STAGE_NONE,
+                       RI_RESOURCE_STATE_RENDER_TARGET, RI_STAGE_ALL_COMMANDS,
                        RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR));
   cmd->vk_d3d12_textureBarrier(RITextureBarrier(
       pos.Get(), RI_RESOURCE_STATE_UNDEFINED, RI_RESOURCE_STATE_RENDER_TARGET,
-      RI_STAGE_NONE, RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR));
+      RI_STAGE_ALL_COMMANDS, RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR));
   cmd->vk_d3d12_textureBarrier(RITextureBarrier(
       depth.Get(), RI_RESOURCE_STATE_UNDEFINED, RI_RESOURCE_STATE_DEPTH_WRITE,
-      RI_STAGE_NONE, RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_DEPTH));
+      RI_STAGE_ALL_COMMANDS, RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_DEPTH));
   RIRenderingAttachment ca[2]{};
   ca[0].view = *opaqueAttachment;
   ca[1].view = *posAttachment;

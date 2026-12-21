@@ -247,7 +247,12 @@ float3 rcShadeHit(RcHit hit, float3 dir, float pickU, out RcSurface s)
 }
 
 // Rays a base probe traces this frame: more where more pixels see it.
-uint rcRayBudget(uint demand) { return min(gRc.rays, 4u + 2u*demand); }
+// Settled probes (rcProbeClass, slot word 6 as rcGather left it) trace half.
+uint rcRayBudget(uint demand, uint probeClass)
+{
+    uint budget = min(gRc.rays, 4u + 2u*demand);
+    return gRc.adaptive != 0u ? rcAdaptiveBudget(budget, probeClass) : budget;
+}
 
 // Direction k of a probe's scrambled R2 sequence this frame, on the hemisphere
 // of `normal`.
@@ -394,7 +399,7 @@ void rcPixelRayClaimBody(uint index, uint lane)
                 uint slot = rcFind(rcKey(cell,lod),0u);
                 if (slot == rcMissing || slot >= gRc.baseSlots) continue;
                 uint demand = max(gRcCache[slot*8+5],1u);
-                uint budget = rcRayBudget(demand);
+                uint budget = rcRayBudget(demand,gRcCache[slot*8+6]);
                 uint share = (budget + demand - 1u) / demand;
                 uint first;
                 InterlockedAdd(gRcRayCount[slot],share,first);

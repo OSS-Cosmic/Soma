@@ -36,6 +36,7 @@ HOST_NAMESPACE_BEGIN
 // point lights keep mul(that, d) = R d, as retail cube gobos expect.
 // -----------------------------------------------------------------------------
 SLANG_PUBLIC struct PointLight {
+    SLANG_PUBLIC uint  emissionProfileIndex;
     SLANG_PUBLIC uint  goboTextureIndex;
     SLANG_PUBLIC float3  position;
     SLANG_PUBLIC float intensity;                    // luminous power (CPU-derived)
@@ -64,7 +65,8 @@ SLANG_PUBLIC struct PointLight {
     // analytically to this light's emitter shape instead of stopping at the mesh.
     SLANG_PUBLIC uint  ownerId;
     // Emitter shape, a tagged union: `shape` bits 0-3 = kPointShapeSphere /
-    // Capsule / Box, bit 4 = kPointShapeCapEnds (capsule). The block below means
+    // Capsule / Box, bit 4 = kPointShapeCapEnds (capsule), bit 5 =
+    // kPointShapeProfile2D (capsule: emissionProfileIndex is a 2D capsule map). The block below means
     // what the tag says (read it through ILight.slang's PointLight accessors):
     //   capsule: shapeAxisX = unit segment direction (light local +X),
     //            shapeExtent.x = half length (radius is sourceRadius)
@@ -88,6 +90,7 @@ SLANG_PUBLIC struct PointLight {
 // shadow bit, and the light's view-projection matrix (gobo / future shadow-map
 // UVs).
 SLANG_PUBLIC struct SpotLight {
+    SLANG_PUBLIC uint  emissionProfileIndex;
     SLANG_PUBLIC uint  goboTextureIndex;
     SLANG_PUBLIC float3  position;
     SLANG_PUBLIC float intensity;                    // luminous power (CPU-derived)
@@ -133,6 +136,8 @@ SLANG_PUBLIC struct SpotLight {
 // dims at its edge, and its penumbra matches. Angle → 90° or length 0 leaves the
 // flaps open (no-op).
 SLANG_PUBLIC struct RectLight {
+    SLANG_PUBLIC uint  emissionProfileIndex;         // angular transmission cube in light-local coordinates
+    SLANG_PUBLIC uint  disk;                         // ellipse inscribed in width x height
     SLANG_PUBLIC uint  sourceTextureIndex;           // textures_2d[]; kInvalidTextureIndex when absent
     SLANG_PUBLIC float3 position;                   // rect center, world space
     SLANG_PUBLIC float intensity;                    // total energy (radiance = intensity / area)
@@ -187,11 +192,28 @@ SLANG_PUBLIC struct DirectionalLight {
 // One LightExclude area as the lights it names see it: a world AABB and
 // kLightExclude* flags. Shadow: the light's shadow rays pass geometry hit
 // inside the box. Bounce: surfaces inside the box get none of the light in GI.
+// Fixture (the light's own box after a glass emission bake, last of its list):
+// the oriented box the light's rays are aimed at, the baked glow and lobe maps
+// read where such a ray meets the owning mesh, and that mesh's emitter id
+// (UniformObject.emitterOwnerId), and where the baked bulb sits. Sizes and
+// glowScale follow the scale the lamp is placed with. Unused, and zero, on every other box.
 SLANG_PUBLIC struct LightExcludeBox {
     SLANG_PUBLIC float3 boxMin;
     SLANG_PUBLIC uint   flags;
     SLANG_PUBLIC float3 boxMax;
-    SLANG_PUBLIC uint   pad;
+    SLANG_PUBLIC uint   glowIndex;
+    SLANG_PUBLIC float3 center;
+    SLANG_PUBLIC uint   lobeIndex;
+    SLANG_PUBLIC float3 axisX;
+    SLANG_PUBLIC uint   ownerId;
+    SLANG_PUBLIC float3 axisY;
+    SLANG_PUBLIC float  glowScale;   // 1 / area scale of the placed mesh: the glow map is per baked area
+    SLANG_PUBLIC float3 halfSize;
+    SLANG_PUBLIC uint   subMesh;      // the owning mesh's sub mesh the maps are of (UniformObject.emitterSubMesh); 0: any
+    SLANG_PUBLIC float3 bulbCenter;   // the bulb's box, in the same axes; zero size: none
+    SLANG_PUBLIC uint   pad2;
+    SLANG_PUBLIC float3 bulbHalfSize;
+    SLANG_PUBLIC uint   pad3;
 };
 
 // Per-fog-area params for the screen-space fog iteration. One entry per
@@ -426,6 +448,10 @@ SLANG_PUBLIC struct UniformObject {
     // bounces, radiance-cascade GI, light probes), never the on-screen glow.
     // 1 = unchanged; 0 = the glow lights nothing (e.g. a separate light).
     SLANG_PUBLIC float giEmissionMul;
+    // Which sub mesh of the light-owning mesh this is, index + 1
+    // (cSubMeshEntity::GetEmitterSlot), matched against LightExcludeBox.subMesh.
+    SLANG_PUBLIC uint  emitterSubMesh;
+    SLANG_PUBLIC uint  emitterPad;
 };
 
 // Clustered OOB decal. No geometry: invModelMat maps a world position into the

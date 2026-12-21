@@ -18,6 +18,7 @@
  */
 
 #include "LuxArea_Rope.h"
+#include "system/Trace.h"
 
 #include "LuxMap.h"
 
@@ -64,7 +65,7 @@ void cLuxAreaRopeLoader::Load(const tString &asName, int alID, bool abActive, co
 	{
 		pDoc = Interface<cEngine>::Get()->GetResources()->LoadXmlDocument(sFile);
 		if(pDoc==NULL)
-			Error("Could not load '%s' for rope '%s'. Using set variables instead!\n", sFile.c_str(), asName.c_str());
+			HPL_Error("Game", false, "Could not load '%s' for rope '%s'. Using set variables instead!", sFile.c_str(), asName.c_str());
 	}
 
 	// From XML
@@ -153,10 +154,10 @@ void cLuxRope::AfterWorldLoad()
 		if(mpRopeGfx==NULL && mpRope==NULL)
 		{
 			mpRope = mpMap->GetPhysicsWorld()->GetRopeFromUniqueID(mlID);
-			if(mpRope==NULL) Error("Cannot find rope physics entity with ID %d for lux rope '%s'\n", mlID, msName.c_str());
+			if(mpRope==NULL) HPL_Error("Game", false, "Cannot find rope physics entity with ID %d for lux rope '%s'", mlID, msName.c_str());
 
 			mpRopeGfx = mpMap->GetWorld()->GetRopeEntityFromUniqueID(mlID);
-			if(mpRopeGfx==NULL) Error("Cannot find rope gfx entity with ID %d for lux rope '%s'\n", mlID, msName.c_str());
+			if(mpRopeGfx==NULL) HPL_Error("Game", false, "Cannot find rope gfx entity with ID %d for lux rope '%s'", mlID, msName.c_str());
 		}
 
 		return; 
@@ -169,7 +170,7 @@ void cLuxRope::AfterWorldLoad()
 	cLuxNode_Pos *pPosNode = mpMap->GetPosNode(msEndPosNode);
 	if(pPosNode == NULL)
 	{
-		Error("Could not find end pos '%s' for rope '%s'\n", msEndPosNode.c_str(), msName.c_str());
+		HPL_Error("Game", false, "Could not find end pos '%s' for rope '%s'", msEndPosNode.c_str(), msName.c_str());
 		return;
 	}
 	
@@ -268,7 +269,7 @@ iPhysicsBody* cLuxRope::GetBody(const tString& asName)
 		iLuxEntity *pEntity = mpMap->GetEntityByName(asName, eLuxEntityType_Prop);
         if(pEntity==NULL)
 		{
-			Error("Could not find body or entity with the name '%s'\n", asName.c_str());
+			HPL_Error("Game", false, "Could not find body or entity with the name '%s'", asName.c_str());
 			return NULL;
 		}
 		iLuxProp *pProp = static_cast<iLuxProp*>(pEntity);

@@ -115,7 +115,7 @@ namespace hpl {
 
 	static void __stdcall Print(std::string asText)
 	{
-		Log(asText.c_str());
+		HPL_Info("Engine", "%s", asText.c_str());
 	}
 	
 	static std::string __stdcall FloatToString(float afX)
@@ -187,7 +187,7 @@ namespace hpl {
 		cScriptVar* pVar = gpGame->GetLocalVar(asName);
 		if(pVar==NULL)
 		{
-			Error("Couldn't find local var '%s'\n",asName.c_str());
+			HPL_Error("Engine", false, "Couldn't find local var '%s'",asName.c_str());
 			return 0;
 		}
 		return pVar->mlVal;
@@ -226,7 +226,7 @@ namespace hpl {
 		cScriptVar* pVar = gpGame->GetGlobalVar(asName);
 		if(pVar==NULL)
 		{
-			Error("Couldn't find global var '%s'\n",asName.c_str());
+			HPL_Error("Engine", false, "Couldn't find global var '%s'",asName.c_str());
 			return 0;
 		}
 		return pVar->mlVal;

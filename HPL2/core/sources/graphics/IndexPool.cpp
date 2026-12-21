@@ -1,4 +1,5 @@
 #include "graphics/IndexPool.h"
+#include "system/Trace.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdlib>
@@ -76,7 +77,7 @@ namespace hpl {
 
         if (it != m_avaliable.begin()) {
             auto prev = std::prev(it);
-            assert(prev->m_end < start && "returnRange overlaps a free range");
+            HPL_Assert(prev->m_end < start, "returnRange overlaps a free range");
             if (prev->m_end + 1 == start) {
                 prev->m_end = it->m_end;
                 it = std::prev(m_avaliable.erase(it));
@@ -84,7 +85,7 @@ namespace hpl {
         }
         auto nxt = std::next(it);
         if (nxt != m_avaliable.end()) {
-            assert(it->m_end < nxt->m_start && "returnRange overlaps a free range");
+            HPL_Assert(it->m_end < nxt->m_start, "returnRange overlaps a free range");
             if (it->m_end + 1 == nxt->m_start) {
                 it->m_end = nxt->m_end;
                 m_avaliable.erase(nxt);

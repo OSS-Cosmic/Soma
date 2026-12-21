@@ -68,7 +68,7 @@ bool cSDLFontData::CreateFromBitmapFile(const tWString &asFileName) {
 
   tinyxml2::XMLDocument xmlDoc;
   if (xmlDoc.LoadFile(pFile) != tinyxml2::XML_SUCCESS) {
-    Error("Couldn't load angle code font file '%s'\n", asFileName.c_str());
+    HPL_Error("System", false, "Couldn't load angle code font file '%s'", asFileName.c_str());
     fclose(pFile);
     return false;
   }
@@ -131,7 +131,7 @@ bool cSDLFontData::CreateFromBitmapFile(const tWString &asFileName) {
     cBitmap *pBitmap =
         mpResources->GetBitmapLoaderHandler()->LoadBitmap(sFilePath, 0);
     if (pBitmap == NULL) {
-      Error("Couldn't load bitmap %s for FNT file '%s'\n",
+      HPL_Error("System", false, "Couldn't load bitmap %s for FNT file '%s'",
             cString::To8Char(sFilePath).c_str(),
             cString::To8Char(asFileName).c_str());
       fclose(pFile);
@@ -156,7 +156,7 @@ bool cSDLFontData::CreateFromBitmapFile(const tWString &asFileName) {
       }
       hplDelete(pBitmap);
       pBitmap = pRgba;
-      Log("Font '%s': expanded alpha-only page %d\n",
+      HPL_Info("System", "Font '%s': expanded alpha-only page %d",
           cString::To8Char(asFileName).c_str(), lCount);
     }
 
@@ -190,7 +190,7 @@ bool cSDLFontData::CreateFromBitmapFile(const tWString &asFileName) {
     opts.generate_mipmaps = false; // Drawn at 1:1; mips risk bleeding between packed atlas entries.
     if (!singleImage.image->LoadBitmap(RI_RESOURCE_STATE_SHADER_RESOURCE,
                                        RI_STAGE_FRAGMENT, *pBitmap, opts)) {
-      Error("Texture manager Couldn't load SDLFontData '%s'\n", sName.c_str());
+      HPL_Error("System", false, "Texture manager Couldn't load SDLFontData '%s'", sName.c_str());
       hplDelete(pBitmap); // Bitmap no longer needed
       continue;
     }
@@ -226,8 +226,8 @@ bool cSDLFontData::CreateFromBitmapFile(const tWString &asFileName) {
     int lPage = cString::ToInt(pCharElem->Attribute("page"), 0);
 
     if (lId < 0 || lId >= (int)mvGlyphs.size()) {
-      Warning("Font '%s' contain glyph with invalid id: %d. Skipping loading "
-              "of it!\n",
+      HPL_Warning("System", false, "Font '%s' contain glyph with invalid id: %d. Skipping loading "
+              "of it!",
               cString::To8Char(asFileName).c_str(), lId);
       continue;
     }

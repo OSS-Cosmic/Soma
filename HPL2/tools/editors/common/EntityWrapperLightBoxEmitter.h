@@ -54,7 +54,8 @@ enum eLightBoxEmitterVec3f
 class cEntityWrapperTypeLightBoxEmitter : public iEntityWrapperTypeLight
 {
 public:
-	cEntityWrapperTypeLightBoxEmitter();
+	// The baked light is a box emitter under another element name.
+	cEntityWrapperTypeLightBoxEmitter(const tString& asElement="BoxEmitterLight", int alSubType=eEditorEntityLightType_BoxEmitter);
 
 protected:
 	iEntityWrapperData* CreateSpecificData();

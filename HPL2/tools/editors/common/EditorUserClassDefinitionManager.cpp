@@ -18,6 +18,7 @@
  */
 
 #include "EditorUserClassDefinitionManager.h"
+#include "system/Trace.h"
 #include "EditorWindow.h"
 
 #include <tinyxml2.h>
@@ -507,7 +508,7 @@ bool cEditorUserClassDefinition::Create(const tString& asFilename, int alLoadFla
 		tString sError = (pDoc==NULL)?"file not found":"error found in file";
 		pRes->DestroyXmlDocument(pDoc);
 
-		FatalError("Failed compilation of Custom Variable definition %s: %s\n",
+		HPL_Fatal("Editor", "Failed compilation of Custom Variable definition %s: %s",
 					cString::GetFileName(asFilename).c_str(),
 					sError.c_str());
 

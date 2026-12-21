@@ -1,4 +1,5 @@
 #include "graphics/PostEffectHelpers.h"
+#include "system/Trace.h"
 
 #include "graphics/Graphics.h"
 #include "graphics/RIRenderer.h"
@@ -50,8 +51,8 @@ void CreatePostEffectColorTarget(PostEffectColorTarget &out, uint32_t width,
       RITextureView::create(&pGraphics->device, &out.texture, viewDesc);
 
   if (out.view.isEmpty() || out.attachmentView.isEmpty()) {
-    Error("CreatePostEffectColorTarget: failed to create %s views for '%s' "
-          "(%ux%u)\n",
+    HPL_Error("Graphics", false, "CreatePostEffectColorTarget: failed to create %s views for '%s' "
+          "(%ux%u)",
           out.view.isEmpty() ? "sampled" : "attachment",
           debugName ? debugName : "<unnamed>", width, height);
     DestroyPostEffectColorTarget(out);

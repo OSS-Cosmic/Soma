@@ -1,4 +1,5 @@
 #include "LuxUserModule.h"
+#include "system/Trace.h"
 
 #include <tinyxml2.h>
 
@@ -38,7 +39,7 @@ bool cLuxUserModule::Load(const tString& asScriptFile, const tString& asScriptCl
 
 	if(mScriptObject.Load(GetName(), asScriptFile, asScriptClass, "cLuxUserModule", this)==false)
 	{
-		Error("Could not load user module '%s' (%s / %s)\n", GetName().c_str(), asScriptFile.c_str(), asScriptClass.c_str());
+		HPL_Error("Game", false, "Could not load user module '%s' (%s / %s)", GetName().c_str(), asScriptFile.c_str(), asScriptClass.c_str());
 		return false;
 	}
 	return true;
@@ -106,7 +107,7 @@ void cLuxUserModule::CreateModulesFromFile(const tString& asFile)
 {
 	if(std::getenv("HPL_DIAGNOSTIC_SKIP_USER_MODULES"))
 	{
-		Log("Skipping user modules (HPL_DIAGNOSTIC_SKIP_USER_MODULES)\n");
+		HPL_Info("Game", "Skipping user modules (HPL_DIAGNOSTIC_SKIP_USER_MODULES)");
 		return;
 	}
 
@@ -117,7 +118,7 @@ void cLuxUserModule::CreateModulesFromFile(const tString& asFile)
 	tinyxml2::XMLElement *pRoot = pResources->LoadXmlDocument(asFile);
 	if(pRoot==NULL)
 	{
-		Error("Could not load user module file '%s'\n", asFile.c_str());
+		HPL_Error("Game", false, "Could not load user module file '%s'", asFile.c_str());
 		return;
 	}
 
@@ -132,11 +133,11 @@ void cLuxUserModule::CreateModulesFromFile(const tString& asFile)
 
 		if(sName.empty() || sFile.empty() || sClass.empty())
 		{
-			Warning("User module entry missing Name/ScriptFile/ScriptClass in '%s'\n", asFile.c_str());
+			HPL_Warning("Game", false, "User module entry missing Name/ScriptFile/ScriptClass in '%s'", asFile.c_str());
 			continue;
 		}
 
-		Log("  Creating user module '%s' (%s, id %d)\n", sName.c_str(), sClass.c_str(), lId);
+		HPL_Info("Game", "  Creating user module '%s' (%s, id %d)", sName.c_str(), sClass.c_str(), lId);
 		cLuxUserModule *pModule = hplNew(cLuxUserModule, (sName, lId));
 		if(bGlobal) Interface<cLuxBase>::Get()->AddGlobalModule(pModule);
 		else		Interface<cLuxBase>::Get()->AddModule(pModule, sContainer);

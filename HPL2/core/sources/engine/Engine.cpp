@@ -158,7 +158,7 @@ bool cSetupVarContainer::GetBool(const tString &asName, bool abDefault) {
 cEngine *CreateHPLEngine(eHplAPI aApi, tFlag alHplModuleFlags,
                          cEngineInitVars *apVars) {
   if (apVars == NULL)
-    FatalError("CreateHPLEngine called with NULL init vars!\n");
+    HPL_Fatal("Engine", "CreateHPLEngine called with NULL init vars!");
 
   iLowLevelEngineSetup *pGameSetup = NULL;
 
@@ -167,7 +167,7 @@ cEngine *CreateHPLEngine(eHplAPI aApi, tFlag alHplModuleFlags,
     pGameSetup = hplNew(cSDLEngineSetup, (alHplModuleFlags));
     break;
   default:
-    FatalError("CreateHPLEngine called with unknown API %d!\n", aApi);
+    HPL_Fatal("Engine", "CreateHPLEngine called with unknown API %d!", aApi);
   }
 
   return hplNew(cEngine, (pGameSetup, alHplModuleFlags, apVars));
@@ -216,8 +216,8 @@ void cEngine::GameInit(iLowLevelEngineSetup *apGameSetup, tFlag alHplSetupFlags,
                        cEngineInitVars *apVars) {
   mpGameSetup = apGameSetup;
 
-  Log("Creating Engine Modules\n");
-  Log("--------------------------------------------------------\n");
+  HPL_Info("Engine", "Creating Engine Modules");
+  HPL_Info("Engine", "--------------------------------------------------------");
 
   // Create the modules that game connects to and init them!
   //  Each module registers with Interface<T> right after creation —
@@ -225,7 +225,7 @@ void cEngine::GameInit(iLowLevelEngineSetup *apGameSetup, tFlag alHplSetupFlags,
   //  from the moment it exists (cGraphics::Init and its global managed set
   //  already rely on Interface<cGraphics>::Get()). All are unregistered
   //  in one block at the very end of ~cEngine.
-  Log(" Creating graphics module\n");
+  HPL_Info("Engine", " Creating graphics module");
   mpGraphics = mpGameSetup->CreateGraphics();
   Interface<cGraphics>::Register(mpGraphics);
   // The window (owned by the engine setup, created before the cGraphics
@@ -235,38 +235,38 @@ void cEngine::GameInit(iLowLevelEngineSetup *apGameSetup, tFlag alHplSetupFlags,
   // resize event (cEngine is already Interface-registered above).
   mpGraphics->GetWindow()->ConnectToEventBus();
 
-  Log(" Creating system module\n");
+  HPL_Info("Engine", " Creating system module");
   mpSystem = mpGameSetup->CreateSystem();
   Interface<cSystem>::Register(mpSystem);
 
-  Log(" Creating resource module\n");
+  HPL_Info("Engine", " Creating resource module");
   mpResources = mpGameSetup->CreateResources(mpGraphics);
   Interface<cResources>::Register(mpResources);
 
-  Log(" Creating input module\n");
+  HPL_Info("Engine", " Creating input module");
   mpInput = mpGameSetup->CreateInput(mpGraphics);
   Interface<cInput>::Register(mpInput);
   // Subscribe the low-level input to the OS-event bus; it classifies device
   // events into its per-frame list for the keyboard/mouse/gamepad devices.
   mpInput->GetLowLevel()->ConnectToEventBus();
 
-  Log(" Creating sound module\n");
+  HPL_Info("Engine", " Creating sound module");
   mpSound = mpGameSetup->CreateSound();
   Interface<cSound>::Register(mpSound);
 
-  Log(" Creating physics module\n");
+  HPL_Info("Engine", " Creating physics module");
   mpPhysics = mpGameSetup->CreatePhysics();
   Interface<cPhysics>::Register(mpPhysics);
 
-  Log(" Creating ai module\n");
+  HPL_Info("Engine", " Creating ai module");
   mpAI = mpGameSetup->CreateAI();
   Interface<cAI>::Register(mpAI);
 
-  Log(" Creating gui module\n");
+  HPL_Info("Engine", " Creating gui module");
   mpGui = hplNew(cGui, ());
   Interface<cGui>::Register(mpGui);
 
-  Log(" Creating haptic module\n");
+  HPL_Info("Engine", " Creating haptic module");
 #ifdef INCLUDE_HAPTIC
   mpHaptic = mpGameSetup->CreateHaptic();
   if (mpHaptic)
@@ -275,13 +275,13 @@ void cEngine::GameInit(iLowLevelEngineSetup *apGameSetup, tFlag alHplSetupFlags,
   mpHaptic = NULL;
 #endif
 
-  Log(" Creating scene module\n");
+  HPL_Info("Engine", " Creating scene module");
   mpScene =
       mpGameSetup->CreateScene(mpGraphics, mpResources, mpSound, mpPhysics,
                                mpSystem, mpAI, mpGui, mpHaptic);
   Interface<cScene>::Register(mpScene);
 
-  Log("--------------------------------------------------------\n\n");
+  HPL_Info("Engine", "--------------------------------------------------------\n\n");
 
   // Init the resources
   mpResources->Init(mpGraphics, mpSystem, mpSound, mpScene, mpGui, mpPhysics);
@@ -305,10 +305,10 @@ void cEngine::GameInit(iLowLevelEngineSetup *apGameSetup, tFlag alHplSetupFlags,
   if (mpHaptic)
     mpHaptic->Init(mpResources);
 
-  Log("Initializing Game Module\n");
-  Log("--------------------------------------------------------\n");
+  HPL_Info("Engine", "Initializing Game Module");
+  HPL_Info("Engine", "--------------------------------------------------------");
   // Create the updatehandler
-  Log(" Adding engine updates\n");
+  HPL_Info("Engine", " Adding engine updates");
   mpUpdater = hplNew(cUpdater, (mpSystem->GetLowLevel()));
   Interface<cUpdater>::Register(mpUpdater);
 
@@ -332,7 +332,7 @@ void cEngine::GameInit(iLowLevelEngineSetup *apGameSetup, tFlag alHplSetupFlags,
   mpLogicTimer = mpSystem->CreateLogicTimer(apVars->mGame.mlUpdateRate);
 
   // Init some standard script funcs
-  Log(" Initializing script functions\n");
+  HPL_Info("Engine", " Initializing script functions");
   cScriptFuncs::Init(mpGraphics, mpResources, mpSystem, mpInput, mpScene,
                      mpSound, this);
 
@@ -340,16 +340,16 @@ void cEngine::GameInit(iLowLevelEngineSetup *apGameSetup, tFlag alHplSetupFlags,
 
   mpFPSCounter = hplNew(cFPSCounter, (mpSystem->GetLowLevel()));
   mpFrameTimer = cPlatform::CreateTimer();
-  Log("--------------------------------------------------------\n\n");
+  HPL_Info("Engine", "--------------------------------------------------------\n\n");
 
-  Log("User Initialization\n");
-  Log("--------------------------------------------------------\n");
+  HPL_Info("Engine", "User Initialization");
+  HPL_Info("Engine", "--------------------------------------------------------");
 }
 
 //-----------------------------------------------------------------------
 
 cEngine::~cEngine() {
-  Log("--------------------------------------------------------\n\n");
+  HPL_Info("Engine", "--------------------------------------------------------\n\n");
 
   // Capture the window pointer while cGraphics is still alive; the deletes
   // below free cGraphics (and the setup that owns the window), so the
@@ -385,7 +385,7 @@ cEngine::~cEngine() {
   hplDelete(mpAI);
   hplDelete(mpSystem);
 
-  Log(" Deleting game setup provided by user\n");
+  HPL_Info("Engine", " Deleting game setup provided by user");
   hplDelete(mpGameSetup);
 
   // Unregister everything only now, after all deletes: unregistering
@@ -410,7 +410,7 @@ cEngine::~cEngine() {
   Interface<cGraphics>::UnRegister(mpGraphics);
   Interface<cEngine>::UnRegister(this);
 
-  Log("HPL Exit was successful!\n");
+  HPL_Info("Engine", "HPL Exit was successful!");
 }
 
 //-----------------------------------------------------------------------
@@ -430,7 +430,7 @@ static const int kBackgroundThrottleSleepMs = 5;
 
 void cEngine::Run() {
   // Log line that ends user init.
-  Log("--------------------------------------------------------\n\n");
+  HPL_Info("Engine", "--------------------------------------------------------\n\n");
 
   double fNumOfTimes = 0;
   double fMediumTime = 0;
@@ -442,8 +442,8 @@ void cEngine::Run() {
   // Loop the game... fix the var...
   double fTempTime = cPlatform::GetApplicationTimeX();
 
-  Log("Game Running\n");
-  Log("--------------------------------------------------------\n");
+  HPL_Info("Engine", "Game Running");
+  HPL_Info("Engine", "--------------------------------------------------------");
 
   mfFrameTime = 0;
   mpFrameTimer->Start();
@@ -636,19 +636,19 @@ void cEngine::Run() {
 
     // if(GetGameIsDone()) Log("4\n");
   }
-  Log("--------------------------------------------------------\n\n");
+  HPL_Info("Engine", "--------------------------------------------------------\n\n");
 
-  Log("Statistics\n");
-  Log("--------------------------------------------------------\n");
+  HPL_Info("Engine", "Statistics");
+  HPL_Info("Engine", "--------------------------------------------------------");
 
   double fTime = cPlatform::GetApplicationTimeX() - fTempTime;
   fMediumTime = fNumOfTimes / fTime;
 
-  Log(" Medium framerate: %f\n", fMediumTime);
-  Log("--------------------------------------------------------\n\n");
+  HPL_Info("Engine", " Medium framerate: %f", fMediumTime);
+  HPL_Info("Engine", "--------------------------------------------------------\n\n");
 
-  Log("User Exit\n");
-  Log("--------------------------------------------------------\n");
+  HPL_Info("Engine", "User Exit");
+  HPL_Info("Engine", "--------------------------------------------------------");
 
   mpUpdater->BroadcastMessageToAll(eUpdateableMessage_OnExit);
 }
@@ -717,7 +717,7 @@ cScriptVar *cEngine::CreateLocalVar(const tString &asName) {
         tScriptVarMap::value_type(cString::ToLowerCase(asName), Var));
     pVar = GetLocalVar(asName);
     if (pVar == NULL)
-      FatalError("Very strange error when creating script var!\n");
+      HPL_Fatal("Engine", "Very strange error when creating script var!");
   }
   return pVar;
 }
@@ -748,7 +748,7 @@ cScriptVar *cEngine::CreateGlobalVar(const tString &asName) {
         tScriptVarMap::value_type(cString::ToLowerCase(asName), Var));
     pVar = GetGlobalVar(asName);
     if (pVar == NULL)
-      FatalError("Very strange error when creating script var!\n");
+      HPL_Fatal("Engine", "Very strange error when creating script var!");
   }
   return pVar;
 }

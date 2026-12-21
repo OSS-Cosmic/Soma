@@ -18,6 +18,7 @@
  */
 
 #include "hpl.h"
+#include "system/Trace.h"
 using namespace hpl;
 
 #include "ParticleEditor.h"
@@ -105,7 +106,7 @@ void cParticleEditor::OpenStartupFile()
 	if(sFull.empty())
 		sFull = cString::To16Char(msStartupFile);
 
-	Log("[ParticleEditor] opening startup file '%s'\n", msStartupFile.c_str());
+	HPL_Info("Editor", "[ParticleEditor] opening startup file '%s'", msStartupFile.c_str());
 
 	mvLoadFilenames.clear();
 	mvLoadFilenames.push_back(sFull);
@@ -122,7 +123,7 @@ void cParticleEditor::OnPostSave()
 	// Tell the LevelEditor that launched us to reload this .ps live. We notify
 	// with the resource-relative path it originally handed us (what its
 	// reload_particle_system tool matches placed instances against).
-	Log("[ParticleEditor] notifying LevelEditor (127.0.0.1:%d) to reload '%s'\n",
+	HPL_Info("Editor", "[ParticleEditor] notifying LevelEditor (127.0.0.1:%d) to reload '%s'",
 		mlNotifyPort, msStartupFile.c_str());
 
 	ParticleEditorNotifyReload("127.0.0.1", mlNotifyPort, msNotifyToken, msStartupFile);

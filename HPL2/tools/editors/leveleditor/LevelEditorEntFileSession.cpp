@@ -18,6 +18,7 @@
  */
 
 #include "LevelEditorEntFileSession.h"
+#include "system/Trace.h"
 
 #include "LevelEditor.h"
 
@@ -208,7 +209,7 @@ bool cLevelEditorEntFileSession::Load()
 				tinyxml2::XMLElement* pNext = pEl->NextSiblingElement();
 				if(IsUnsupportedEntityElement(mpWorld, pEl))
 				{
-					Log("[EntFileScope] '%s': <%s> \"%s\" is not editable here; kept as-is\n",
+					HPL_Info("Editor", "[EntFileScope] '%s': <%s> \"%s\" is not editable here; kept as-is",
 						msFile.c_str(), pEl->Value(), pEl->Attribute("Name") ? pEl->Attribute("Name") : "");
 					pEntities->DeleteChild(pEl);
 				}

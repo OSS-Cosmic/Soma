@@ -22,6 +22,7 @@
 
 #include "system/MemoryManager.h"
 #include "system/SystemTypes.h"
+#include "system/Trace.h"
 
 #include <cassert>
 #include <cstdarg>
@@ -60,10 +61,8 @@ namespace hpl {
 	//--------------------------------------------------------
 
 	extern void SetLogFile(const tWString &asFile);
-	extern void FatalError(const char* fmt,... ) NORETURN;
-	extern void Error(const char* fmt, ...);
-	extern void Warning(const char* fmt, ...);
-	extern void Log(const char* fmt, ...);
+	// FatalError/Error/Warning/Log are gone: use HPL_Fatal, HPL_Error,
+	// HPL_Warning and HPL_Info from system/Trace.h.
 
 	//--------------------------------------------------------
 
@@ -75,15 +74,17 @@ namespace hpl {
 	// an invalid NRD image view presented, as "nothing bound root parameter 0"
 	// pages away from the descriptor that actually caused it.
 	//
-	// Debug builds log and then assert, so the debugger stops at the failing
-	// call with the stack intact; release builds terminate through FatalError.
-	// Fatal either way, only the mechanism differs. The message is formatted
-	// first because assert cannot carry one.
+	// With asserts enabled this reports through the trace assert path, so the
+	// debugger stops at the failing call with the stack intact (or the process
+	// aborts when none is attached); otherwise it terminates through Fatal.
+	// Fatal either way, only the mechanism differs.
 	//
-	// Deliberately NOT NORETURN: the debug arm does return if the assert is
-	// stepped over or compiled against a no-op handler, so call sites must still
-	// yield a value afterwards. That also keeps the code that follows reachable
-	// as far as the compiler is concerned, avoiding unreachable-code warnings.
+	// Deliberately NOT noreturn: the assert arm does return if it is stepped
+	// over in the debugger or a test installs a tracer that records instead of
+	// stopping, so call sites must still yield a value afterwards. That also
+	// keeps the code that follows reachable as far as the compiler is
+	// concerned, avoiding unreachable-code warnings.
+	static inline void ValidationFailed(const char* fmt, ...) HPL_TRACE_PRINTF_FORMAT(1, 2);
 	static inline void ValidationFailed(const char* fmt, ...)
 	{
 		char message[1024];
@@ -91,11 +92,11 @@ namespace hpl {
 		va_start(args, fmt);
 		vsnprintf(message, sizeof(message), fmt, args);
 		va_end(args);
-#if !defined(NDEBUG)
-		Error("%s", message);
-		assert(false && "validation failure");
+		::hpl::Debug::ITrace& trace = ::hpl::Debug::ITrace::Instance();
+#if HPL_ENABLE_ASSERTS
+		trace.Assert(nullptr, 0, nullptr, "validation failure", "%s", message);
 #else
-		FatalError("%s", message);
+		trace.Fatal(nullptr, 0, nullptr, ::hpl::Debug::NoWindow, "%s", message);
 #endif
 	}
 

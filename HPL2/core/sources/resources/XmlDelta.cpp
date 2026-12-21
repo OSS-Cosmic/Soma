@@ -238,14 +238,14 @@ namespace hpl {
 
 		if(asCategory=="" || alID<0)
 		{
-			Warning("Map delta: <%s> needs both a Category and an ID.\n", asOpName.c_str());
+			HPL_Warning("Resources", false, "Map delta: <%s> needs both a Category and an ID.", asOpName.c_str());
 			return NULL;
 		}
 
 		tinyxml2::XMLElement* pObj = aContext.GetObject(asCategory, alID);
 		if(pObj==NULL)
 		{
-			Warning("Map delta: <%s> target %s ID %d does not exist in the base file.\n",
+			HPL_Warning("Resources", false, "Map delta: <%s> target %s ID %d does not exist in the base file.",
 					asOpName.c_str(), asCategory.c_str(), alID);
 			return NULL;
 		}
@@ -256,7 +256,7 @@ namespace hpl {
 			tString sActualName = GetAttributeString(pObj, "Name", "");
 			if(cString::ToLowerCase(sActualName) != cString::ToLowerCase(sWantedName))
 			{
-				Warning("Map delta: <%s> target %s ID %d is named '%s', delta expected '%s'. Skipping.\n",
+				HPL_Warning("Resources", false, "Map delta: <%s> target %s ID %d is named '%s', delta expected '%s'. Skipping.",
 						asOpName.c_str(), asCategory.c_str(), alID, sActualName.c_str(), sWantedName.c_str());
 				return NULL;
 			}
@@ -268,7 +268,7 @@ namespace hpl {
 			tString sActualGUID = GetAttributeString(pObj, "GUID", "");
 			if(sActualGUID!="" && cString::ToLowerCase(sActualGUID) != cString::ToLowerCase(sWantedGUID))
 			{
-				Warning("Map delta: <%s> target %s ID %d has GUID '%s', delta expected '%s'. Skipping.\n",
+				HPL_Warning("Resources", false, "Map delta: <%s> target %s ID %d has GUID '%s', delta expected '%s'. Skipping.",
 						asOpName.c_str(), asCategory.c_str(), alID, sActualGUID.c_str(), sWantedGUID.c_str());
 				return NULL;
 			}
@@ -339,7 +339,7 @@ namespace hpl {
 				tString sName = GetAttributeString(pSub, "Name", "");
 				if(sName=="")
 				{
-					Warning("Map delta: <SetVar> without a Name.\n");
+					HPL_Warning("Resources", false, "Map delta: <SetVar> without a Name.");
 					continue;
 				}
 				tString sValue = GetAttributeString(pSub, "Value", "");
@@ -395,7 +395,7 @@ namespace hpl {
 		int lVersion = GetAttributeInt(apDeltaRoot, "Version", 1);
 		if(lVersion > 1)
 		{
-			Error("Map delta '%s' has format version %d, this build understands 1.\n",
+			HPL_Error("Resources", false, "Map delta '%s' has format version %d, this build understands 1.",
 					GetAttributeString(apDeltaRoot, "Name", "?").c_str(), lVersion);
 			return false;
 		}
@@ -467,7 +467,7 @@ namespace hpl {
 					tString sAttrName = GetAttributeString(pSub, "Name", "");
 					if(sAttrName=="" || sAttrName=="ID")
 					{
-						Warning("Map delta: <RemoveAttr> needs a Name, and cannot remove ID.\n");
+						HPL_Warning("Resources", false, "Map delta: <RemoveAttr> needs a Name, and cannot remove ID.");
 						continue;
 					}
 					pObj->DeleteAttribute(sAttrName.c_str());
@@ -484,7 +484,7 @@ namespace hpl {
 				tString sCategory = GetAttributeString(pOp, "Category", "");
 				if(sCategory=="")
 				{
-					Warning("Map delta: <Add> without a Category.\n");
+					HPL_Warning("Resources", false, "Map delta: <Add> without a Category.");
 					++aStats.mlSkipped;
 					continue;
 				}
@@ -500,7 +500,7 @@ namespace hpl {
 				{
 					pInsertAfter = context.GetObject(sCategory, GetAttributeInt(pOp, "After", -1));
 					if(pInsertAfter==NULL)
-						Warning("Map delta: <Add After=\"%s\"> names no object in %s. Appending instead.\n",
+						HPL_Warning("Resources", false, "Map delta: <Add After=\"%s\"> names no object in %s. Appending instead.",
 								GetAttributeString(pOp, "After", "").c_str(), sCategory.c_str());
 				}
 
@@ -512,7 +512,7 @@ namespace hpl {
 					// absent or negative.
 					if(pNew->Attribute("FileIndex") || pNew->Attribute("MaterialIndex"))
 					{
-						Warning("Map delta: added '%s' uses FileIndex/MaterialIndex; use a literal Filename/MeshFilename/Material instead. Skipping.\n",
+						HPL_Warning("Resources", false, "Map delta: added '%s' uses FileIndex/MaterialIndex; use a literal Filename/MeshFilename/Material instead. Skipping.",
 								GetAttributeString(pNew, "Name", "?").c_str());
 						++aStats.mlSkipped;
 						continue;
@@ -521,7 +521,7 @@ namespace hpl {
 					tString sName = GetAttributeString(pNew, "Name", "");
 					if(context.IsNameInUse(sName))
 					{
-						Error("Map delta: added object name '%s' is already used in the base map. Skipping.\n", sName.c_str());
+						HPL_Error("Resources", false, "Map delta: added object name '%s' is already used in the base map. Skipping.", sName.c_str());
 						++aStats.mlSkipped;
 						continue;
 					}
@@ -550,7 +550,7 @@ namespace hpl {
 			// Unknown
 			else
 			{
-				Warning("Map delta: unknown operation <%s>.\n", sOp.c_str());
+				HPL_Warning("Resources", false, "Map delta: unknown operation <%s>.", sOp.c_str());
 				++aStats.mlSkipped;
 			}
 		}

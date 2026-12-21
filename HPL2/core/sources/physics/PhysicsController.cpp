@@ -102,7 +102,7 @@ namespace hpl {
 		}
 		
 		if(mbLogInfo)
-			Log("%s | Input: %f Dest: %f Error: %f OutPut: %f\n",msName.c_str(),fValue,mfDestValue,fError,fOutput);
+			HPL_Info("Physics", "%s | Input: %f Dest: %f Error: %f OutPut: %f",msName.c_str(),fValue,mfDestValue,fError,fOutput);
 
 		AddOutputValue(mOutputType,mOutputAxis,fOutput);
 		

@@ -312,7 +312,7 @@ namespace hpl {
     }
 
     void cRenderList2::AddObject(iRenderable* apObject) {
-        assert(m_frustum && "call begin with frustum");
+        HPL_Assert(m_frustum, "call begin with frustum");
 
         eRenderableType renderType = apObject->GetRenderType();
 
@@ -428,40 +428,40 @@ namespace hpl {
     }
 
     void cRenderList2::PrintAllObjects() {
-        Log("---------------------------------\n");
-        Log("------ RENDER LIST CONTENTS -----\n");
+        HPL_Info("Graphics", "---------------------------------");
+        HPL_Info("Graphics", "------ RENDER LIST CONTENTS -----");
 
-        Log("Trans Objects:\n");
+        HPL_Info("Graphics", "Trans Objects:");
         for (size_t i = 0; i < m_transObjects.size(); ++i)
-            Log(" '%s' ViewspaceZ: %f LargeSurfacePlacement: %d Mat: '%s' RenderCount: %d\n",
+            HPL_Info("Graphics", " '%s' ViewspaceZ: %f LargeSurfacePlacement: %d Mat: '%s' RenderCount: %d",
                 m_transObjects[i]->GetName().c_str(),
                 m_transObjects[i]->GetViewSpaceZ(),
                 m_transObjects[i]->GetLargePlaneSurfacePlacement(),
                 m_transObjects[i]->GetMaterial()->GetName().c_str(),
                 m_transObjects[i]->GetRenderFrameCount());
 
-        Log("Solid Objects:\n");
+        HPL_Info("Graphics", "Solid Objects:");
         for (size_t i = 0; i < m_solidObjects.size(); ++i)
-            Log(" '%s' Mat: '%s' RenderCount: %d\n",
+            HPL_Info("Graphics", " '%s' Mat: '%s' RenderCount: %d",
                 m_solidObjects[i]->GetName().c_str(),
                 m_solidObjects[i]->GetMaterial()->GetName().c_str(),
                 m_solidObjects[i]->GetRenderFrameCount());
 
-        Log("Decal Objects:\n");
+        HPL_Info("Graphics", "Decal Objects:");
         for (size_t i = 0; i < m_decalObjects.size(); ++i)
-            Log(" '%s' Mat: '%s' RenderCount: %d\n",
+            HPL_Info("Graphics", " '%s' Mat: '%s' RenderCount: %d",
                 m_decalObjects[i]->GetName().c_str(),
                 m_decalObjects[i]->GetMaterial()->GetName().c_str(),
                 m_solidObjects[i]->GetRenderFrameCount());
 
-        Log("Illum Objects:\n");
+        HPL_Info("Graphics", "Illum Objects:");
         for (size_t i = 0; i < m_illumObjects.size(); ++i)
-            Log(" '%s' Mat: '%s' RenderCount: %d\n",
+            HPL_Info("Graphics", " '%s' Mat: '%s' RenderCount: %d",
                 m_illumObjects[i]->GetName().c_str(),
                 m_illumObjects[i]->GetMaterial()->GetName().c_str(),
                 m_solidObjects[i]->GetRenderFrameCount());
 
-        Log("---------------------------------\n");
+        HPL_Info("Graphics", "---------------------------------");
     }
 
     bool cRenderList2::ArrayHasObjects(eRenderListType aType) {

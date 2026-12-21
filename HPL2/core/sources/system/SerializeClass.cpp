@@ -190,12 +190,12 @@ namespace hpl {
 
 		cSerializeMemberFieldIterator classIt = GetMemberFieldIterator(apData);
 
-		Log("Members of class '%s':\n", apData->Serialize_GetTopClass().c_str());
+		HPL_Info("System", "Members of class '%s':", apData->Serialize_GetTopClass().c_str());
 		while(classIt.HasNext())
 		{
 			cSerializeMemberField *pField = classIt.GetNext();
 
-			Log(" '%s':'%s' type: %d offset: %d\n",pField->msName.c_str(),
+			HPL_Info("System", " '%s':'%s' type: %d offset: %d",pField->msName.c_str(),
 				ValueToString(apData,pField->mlOffset,pField->mType),
 				pField->mType, pField->mlOffset);
 		}
@@ -224,7 +224,7 @@ namespace hpl {
 			FILE *pFile = cPlatform::OpenFile(asFile, _W("w+"));
 			if(pFile==NULL)
 			{
-				Error("Unable to open serialized file '%s' as w+! Invalid filepointer returned!\n", cString::To8Char(asFile).c_str());
+				HPL_Error("System", false, "Unable to open serialized file '%s' as w+! Invalid filepointer returned!", cString::To8Char(asFile).c_str());
 				return false;
 			}
 
@@ -234,7 +234,7 @@ namespace hpl {
 
 			bool bRet = pXmlDoc->SaveFile(pFile) == tinyxml2::XML_SUCCESS;
 			if(bRet==false)
-				Error("Couldn't save class to '%s'\n", asFile.c_str());
+				HPL_Error("System", false, "Couldn't save class to '%s'", asFile.c_str());
 
 			if(pFile) fclose(pFile);
 
@@ -259,7 +259,7 @@ namespace hpl {
 
 			if(destBuffer.CompressAndAdd(&sData[0], sData.size()+1)==false)
 			{
-				Error("Unable to compress data for serialized data '%s'!\n", cString::To8Char(asFile).c_str());
+				HPL_Error("System", false, "Unable to compress data for serialized data '%s'!", cString::To8Char(asFile).c_str());
 				return false;
 			}
 
@@ -269,7 +269,7 @@ namespace hpl {
 			// Save the file
 			if(destBuffer.Save(asFile)==false)
 			{
-				Error("Unable to save serialized file '%s'!\n", cString::To8Char(asFile).c_str());
+				HPL_Error("System", false, "Unable to save serialized file '%s'!", cString::To8Char(asFile).c_str());
 				return false;
 			}
 
@@ -306,7 +306,7 @@ namespace hpl {
 		pClassElem->SetAttribute("type",apData->Serialize_GetTopClass().c_str());
 		pClassElem->SetAttribute("name",asName.c_str());
 
-		if(gbLog) Log("---Saving class '%s' Begin---\n",apData->Serialize_GetTopClass().c_str());
+		if(gbLog) HPL_Info("System", "---Saving class '%s' Begin---",apData->Serialize_GetTopClass().c_str());
 
 		cSerializeMemberFieldIterator classIt = GetMemberFieldIterator(apData);
 		
@@ -314,7 +314,7 @@ namespace hpl {
 		{
 			cSerializeMemberField *pField = classIt.GetNext();
 		
-			if(gbLog) Log(" Field : '%s', MainType: %d Type: %d\n",pField->msName.c_str(), pField->mMainType, pField->mType);
+			if(gbLog) HPL_Info("System", " Field : '%s', MainType: %d Type: %d",pField->msName.c_str(), pField->mMainType, pField->mType);
 
 			switch(pField->mMainType)
 			{
@@ -339,7 +339,7 @@ namespace hpl {
 			}
 		}
 
-		if(gbLog) Log("---Done saving class '%s' ---\n",apData->Serialize_GetTopClass().c_str());
+		if(gbLog) HPL_Info("System", "---Done saving class '%s' ---",apData->Serialize_GetTopClass().c_str());
   	}
 
 	//-----------------------------------------------------------------------
@@ -365,13 +365,13 @@ namespace hpl {
 
 			if(pFile==NULL)
 			{
-				Error("Unable to open serialized file '%s' as rb! Invalid filepointer returned!\n", cString::To8Char(asFile).c_str());
+				HPL_Error("System", false, "Unable to open serialized file '%s' as rb! Invalid filepointer returned!", cString::To8Char(asFile).c_str());
 				hplDelete(pXmlDoc);
 				return false;
 			}
 			if(pXmlDoc->LoadFile(pFile)!=tinyxml2::XML_SUCCESS)
 			{
-				Error("Couldn't load saved class file '%s' from %s!\n",
+				HPL_Error("System", false, "Couldn't load saved class file '%s' from %s!",
 										cString::To8Char(asFile).c_str(),
 										pXmlDoc->ErrorStr());
 				if(pFile) fclose(pFile);
@@ -390,7 +390,7 @@ namespace hpl {
 			if(compBuffer.Load(asFile)==false)
 			{
 				hplDelete(pXmlDoc);	
-				Error("Unable to open serialized file '%s'!\n", cString::To8Char(asFile).c_str());
+				HPL_Error("System", false, "Unable to open serialized file '%s'!", cString::To8Char(asFile).c_str());
 				return false;
 			}
 
@@ -399,7 +399,7 @@ namespace hpl {
 			if(compBuffer.CheckInternalCRC(kSavedDataCRCKey)==false)
 			{
 				hplDelete(pXmlDoc);	
-				Error("CRC check for serialized file '%s' failed!\n", cString::To8Char(asFile).c_str());
+				HPL_Error("System", false, "CRC check for serialized file '%s' failed!", cString::To8Char(asFile).c_str());
 				return false;
 			}
 
@@ -409,7 +409,7 @@ namespace hpl {
 			if(textBuffer.DecompressAndAddFromBuffer(&compBuffer, false)==false)
 			{
 				hplDelete(pXmlDoc);
-				Error("Unable to decompress serialized data '%s'!\n", cString::To8Char(asFile).c_str());
+				HPL_Error("System", false, "Unable to decompress serialized data '%s'!", cString::To8Char(asFile).c_str());
 				return false;
 			}
 
@@ -423,7 +423,7 @@ namespace hpl {
 		tinyxml2::XMLElement* pRootElem = pXmlDoc->RootElement();
 		if(pRootElem == NULL)
 		{
-			Error("Serialized file '%s' has no root element!\n", cString::To8Char(asFile).c_str());
+			HPL_Error("System", false, "Serialized file '%s' has no root element!", cString::To8Char(asFile).c_str());
 			hplDelete(pXmlDoc);
 			return false;
 		}
@@ -432,7 +432,7 @@ namespace hpl {
 		tinyxml2::XMLElement* pClassElem = pRootElem->FirstChildElement("class");
 		if(pClassElem == NULL)
 		{
-			Error("Serialized file '%s' has no class element!\n", cString::To8Char(asFile).c_str());
+			HPL_Error("System", false, "Serialized file '%s' has no class element!", cString::To8Char(asFile).c_str());
 			hplDelete(pXmlDoc);
 			return false;
 		}
@@ -457,7 +457,7 @@ namespace hpl {
 		if(pClass==NULL) return;
 
 		if(gbLog) {
-			Log("%sBegin class %s\n",GetTabs(),pClass->msName);
+			HPL_Info("System", "%sBegin class %s",GetTabs(),pClass->msName);
 			++glTabs;
 		}
 
@@ -466,7 +466,7 @@ namespace hpl {
 		{
 			tString sMainType = pMemberElem->Value();
 
-			if(gbLog) Log("%sMember field type %s\n",GetTabs(),sMainType.c_str());
+			if(gbLog) HPL_Info("System", "%sMember field type %s",GetTabs(),sMainType.c_str());
 
 			if(sMainType == "var")
 			{
@@ -492,7 +492,7 @@ namespace hpl {
 
 		if(gbLog) {
 			--glTabs;
-			Log("%sEnd class %s\n",GetTabs(),pClass->msName);
+			HPL_Info("System", "%sEnd class %s",GetTabs(),pClass->msName);
 		}
 	}
 
@@ -504,7 +504,7 @@ namespace hpl {
 		
 		tSerializeSavedClassMapIt it = m_mapSavedClasses.find(asName);
 		if(it == m_mapSavedClasses.end()) {
-			Warning("Serialize class '%s' not found!\n",asName.c_str());
+			HPL_Warning("System", false, "Serialize class '%s' not found!",asName.c_str());
 			return NULL;
 		}
         
@@ -894,7 +894,7 @@ namespace hpl {
 			iSerializable ** pClassDataPtr = (iSerializable **)pArrayData;
 
 			if(*pClassDataPtr==NULL){
-				Warning("Array %s is NULL!\n",apField->msName.c_str());
+				HPL_Warning("System", false, "Array %s is NULL!",apField->msName.c_str());
 				return;
 			}
 
@@ -988,7 +988,7 @@ namespace hpl {
 		const char* sVal = apElement->Attribute("val");
 		eSerializeType type = cString::ToInt(apElement->Attribute("type"),eSerializeMainType_NULL);
 
-		if(gbLog) Log("%s Saving variable: %s val: %s type: %d\n",GetTabs(),sName.c_str(),sVal,(int)type);
+		if(gbLog) HPL_Info("System", "%s Saving variable: %s val: %s type: %d",GetTabs(),sName.c_str(),sVal,(int)type);
 
 		cSerializeMemberField *pField = GetMemberField(sName,apClass);
 		if(pField==NULL) return;
@@ -1006,7 +1006,7 @@ namespace hpl {
 		size_t lSize = cString::ToInt(apElement->Attribute("size"),0);
 
 		if(gbLog) {
-			Log("%s Begin Saving array: '%s' classtype: %s type %d\n",GetTabs(),sName.c_str(),sClassType.c_str(),type);
+			HPL_Info("System", "%s Begin Saving array: '%s' classtype: %s type %d",GetTabs(),sName.c_str(),sClassType.c_str(),type);
 			++glTabs;
 		}
 
@@ -1044,7 +1044,7 @@ namespace hpl {
 				cSerializeSavedClass *pSavedClass = GetClass(sClassType);
 				if(pSavedClass==NULL) continue;
 
-				if(gbLog) Log("%s Element Class pointer: %s\n",GetTabs(),sClassType.c_str());
+				if(gbLog) HPL_Info("System", "%s Element Class pointer: %s",GetTabs(),sClassType.c_str());
 
 				//If NULL, then just create else delete and then create-
 				//virtual pointers here...yes yes...
@@ -1068,7 +1068,7 @@ namespace hpl {
 			{
 				const char* sVal = pVarElem->Attribute("val");
 
-				if(gbLog) Log("%s Element variable val '%s'\n",GetTabs(),sVal);
+				if(gbLog) HPL_Info("System", "%s Element variable val '%s'",GetTabs(),sVal);
 
 				StringToValue(pArrayData,lCount * SizeOfType(type),type,sVal);
 			}
@@ -1076,7 +1076,7 @@ namespace hpl {
 
 		if(gbLog) {
 			--glTabs;
-			Log("%s End Saving array: %s\n",GetTabs(),sName.c_str());
+			HPL_Info("System", "%s End Saving array: %s",GetTabs(),sName.c_str());
 		}
 	}
 
@@ -1091,7 +1091,7 @@ namespace hpl {
 
 		iSerializable *pClassData = (iSerializable*)ValuePointer(apData,pField->mlOffset);
 
-		if(gbLog) Log("%s Saving class name: '%s' top class: '%s'\n",GetTabs(),sName.c_str(),pClassData->Serialize_GetTopClass().c_str());
+		if(gbLog) HPL_Info("System", "%s Saving class name: '%s' top class: '%s'",GetTabs(),sName.c_str(),pClassData->Serialize_GetTopClass().c_str());
 
 		LoadFromElement(pClassData,apElement);
 	}
@@ -1109,7 +1109,7 @@ namespace hpl {
 
 		iSerializable **pClassDataPtr = (iSerializable**)ValuePointer(apData,pField->mlOffset);
 
-		if(gbLog) Log("%s Saving classpointer name: '%s' type: '%s' null: %d\n",GetTabs(),sName.c_str(),
+		if(gbLog) HPL_Info("System", "%s Saving classpointer name: '%s' type: '%s' null: %d",GetTabs(),sName.c_str(),
 																				sType.c_str(),bNull?1:0);
 
 		//TODO: Question is here if previous data should be deleted.
@@ -1142,7 +1142,7 @@ namespace hpl {
 		iContainer *pCont = (iContainer*)ValuePointer(apData,pField->mlOffset);
 
 		if(gbLog){
-			Log("%s Begin save container name: '%s' type %d\n",GetTabs(),sName.c_str(),type);
+			HPL_Info("System", "%s Begin save container name: '%s' type %d",GetTabs(),sName.c_str(),type);
 			++glTabs;
 		}
 
@@ -1158,7 +1158,7 @@ namespace hpl {
 			tinyxml2::XMLElement *pVarElem = apElement->FirstChildElement();
 			for(; pVarElem != NULL; pVarElem = pVarElem->NextSiblingElement())
 			{
-				if(gbLog) Log("%sCreating element class %s\n",GetTabs(),sClassType.c_str());
+				if(gbLog) HPL_Info("System", "%sCreating element class %s",GetTabs(),sClassType.c_str());
 
 				iSerializable *pData = pSavedClass->mpCreateFunc();
 
@@ -1173,7 +1173,7 @@ namespace hpl {
 		{
 			//This should really be smart pointers.
 			//Delete all and clear
-			if(gbLog) Log("%sClearing container and deleting elements\n",GetTabs());
+			if(gbLog) HPL_Info("System", "%sClearing container and deleting elements",GetTabs());
 
 			iContainerIterator *pContIt = pCont->CreateIteratorPtr();
 			while(pContIt->HasNext()){
@@ -1193,7 +1193,7 @@ namespace hpl {
 				cSerializeSavedClass *pSavedClass = GetClass(sClassType);
 				if(pSavedClass==NULL) continue;
 
-				if(gbLog) Log("%s Container member class pointer '%s'\n",GetTabs(),sClassType.c_str());
+				if(gbLog) HPL_Info("System", "%s Container member class pointer '%s'",GetTabs(),sClassType.c_str());
 
 				iSerializable *pData = pSavedClass->mpCreateFunc();
 
@@ -1212,7 +1212,7 @@ namespace hpl {
 				const char* sVal = pVarElem->Attribute("val");
 				void *pData = hplMalloc(SizeOfType(type));
 
-				if(gbLog) Log("%s Element var val '%s' type: %d\n",GetTabs(),sVal,type);
+				if(gbLog) HPL_Info("System", "%s Element var val '%s' type: %d",GetTabs(),sVal,type);
 
 				StringToValue(pData,0,type,sVal);
 				pCont->AddVoidClass(pData);
@@ -1223,7 +1223,7 @@ namespace hpl {
 
 		if(gbLog){
 			--glTabs;
-			Log("%s End save container name: '%s'\n",GetTabs(),sName.c_str());
+			HPL_Info("System", "%s End save container name: '%s'",GetTabs(),sName.c_str());
 		}
 	}
 
@@ -1240,7 +1240,7 @@ namespace hpl {
 			if(asName == pField->msName) return pField;
 		}
 
-		Warning("Couldn't find member field '%s' in class '%s'\n",asName.c_str(), apClass->msName);
+		HPL_Warning("System", false, "Couldn't find member field '%s' in class '%s'",asName.c_str(), apClass->msName);
 		return NULL;
 	}
 

@@ -88,7 +88,7 @@ namespace hpl {
 				return pLoader;
 			}
 		}
-		Error("No loader for file extension '%s' found!\n",sLowExt.c_str());
+		HPL_Error("Resources", false, "No loader for file extension '%s' found!",sLowExt.c_str());
 		return NULL;
 	}
 

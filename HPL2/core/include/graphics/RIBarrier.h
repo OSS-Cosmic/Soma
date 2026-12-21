@@ -2,6 +2,7 @@
 #define RI_BARRIER_H
 
 #include "graphics/RIDefines.h"
+#include "system/Trace.h"
 #include <cassert>
 #include <cstring>
 #include <stdint.h>
@@ -63,6 +64,10 @@ enum RIStageBits_e {
   RI_STAGE_BLIT          = 0x0040,
   RI_STAGE_CLEAR         = 0x0080,
   RI_STAGE_ACCEL_BUILD   = 0x0100,
+  // Waits for all earlier work on the queue. Use as the source stage when
+  // discarding (UNDEFINED) a target that earlier frames may still be using;
+  // UNDEFINED with RI_STAGE_NONE waits for nothing.
+  RI_STAGE_ALL_COMMANDS  = 0x0200,
   RI_STAGE_ALL_GRAPHICS  = RI_STAGE_VERTEX | RI_STAGE_FRAGMENT,
   RI_STAGE_ALL_SHADER    = RI_STAGE_VERTEX | RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE | RI_STAGE_RAY_TRACING,
 };
@@ -140,7 +145,7 @@ struct RIMemoryBarrier {
 
 template <typename T, uint32_t N> struct ScratchBuffer {
   T *get(uint32_t count) {
-    assert(count <= N);
+    HPL_Assert(count <= N);
     (void)count;
     return data;
   }
@@ -180,7 +185,7 @@ static inline VkImageLayout ri_vk_RIResourceStateToImageLayout(uint32_t state) {
   if (state & RI_RESOURCE_STATE_PRESENT)
     return VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
   // buffer-only / accel states have no image layout
-  assert(false);
+  HPL_Assert(false);
   return VK_IMAGE_LAYOUT_UNDEFINED;
 }
 
@@ -259,6 +264,17 @@ static inline VkAccessFlags2 ri_vk_RIResourceStateToAccess(uint32_t state) {
   return access;
 }
 
+// Source access for a barrier. UNDEFINED names no access, which orders a
+// discard after earlier reads but leaves an earlier write (depth, whose last
+// use can be a write) unavailable, so ALL_COMMANDS adds every write.
+static inline VkAccessFlags2 ri_vk_RISourceAccess(uint32_t state,
+                                                  uint32_t stageBits) {
+  VkAccessFlags2 access = ri_vk_RIResourceStateToAccess(state);
+  if (stageBits & RI_STAGE_ALL_COMMANDS)
+    access |= VK_ACCESS_2_MEMORY_WRITE_BIT;
+  return access;
+}
+
 static inline bool ri_vk_RIBarrierStateSupported(
     uint32_t state, const RIBarrierCapabilities &capabilities) {
   const uint32_t accelStates = RI_RESOURCE_STATE_ACCEL_READ |
@@ -322,6 +338,8 @@ ri_vk_RIStageBitsToVK(uint32_t stageBits, uint32_t stateFallback,
     return VK_PIPELINE_STAGE_2_NONE;
   if (stageBits == RI_STAGE_NONE)
     return ri_vk_RIStageMaskFromState(stateFallback, capabilities, valid);
+  if (stageBits & RI_STAGE_ALL_COMMANDS)
+    return VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
   VkPipelineStageFlags2 flags = VK_PIPELINE_STAGE_2_NONE;
   // RIStageBits_e has no attachment-output / depth-test bits, so an explicit
   // hint can never name the fixed-function stages that attachment accesses in
@@ -408,7 +426,7 @@ ri_vk_RIBarrierAspectToVK(enum RIBarrierAspect_e aspect) {
   case RI_BARRIER_ASPECT_DEPTH_STENCIL:
     return VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
   }
-  assert(false);
+  HPL_Assert(false);
   return VK_IMAGE_ASPECT_COLOR_BIT;
 }
 
@@ -611,6 +629,8 @@ static inline D3D12_BARRIER_SYNC
 ri_d3d12_RIStageBitsToBarrierSync(uint32_t stageBits, uint32_t stateFallback) {
   if (stageBits == RI_STAGE_NONE)
     return ri_d3d12_RIStageMaskFromStateBarrier(stateFallback);
+  if (stageBits & RI_STAGE_ALL_COMMANDS)
+    return D3D12_BARRIER_SYNC_ALL;
   D3D12_BARRIER_SYNC sync = D3D12_BARRIER_SYNC_NONE;
   if (stateFallback & (RI_RESOURCE_STATE_RENDER_TARGET | RI_RESOURCE_STATE_RENDER_TARGET_READ))
     sync |= D3D12_BARRIER_SYNC_RENDER_TARGET;
@@ -656,7 +676,7 @@ ri_d3d12_RIBarrierAspectToPlane(enum RIBarrierAspect_e aspect) {
   case RI_BARRIER_ASPECT_STENCIL:
     return 1;
   }
-  assert(false);
+  HPL_Assert(false);
   return 0;
 }
 

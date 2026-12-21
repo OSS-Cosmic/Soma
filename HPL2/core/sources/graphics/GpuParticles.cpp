@@ -58,7 +58,7 @@ bool cGpuParticleSystem::CreateBuffers() {
     desc.location = RI_MEMORY_DEVICE;
     RIBuffer buffer = RIBuffer::create(&mpGraphics->device, desc);
     if (buffer.isEmpty()) {
-      Error("cGpuParticleSystem: failed to allocate %s (%llu bytes).\n", name,
+      HPL_Error("Graphics", false, "cGpuParticleSystem: failed to allocate %s (%llu bytes).", name,
             (unsigned long long)size);
       return false;
     }
@@ -112,7 +112,7 @@ bool cGpuParticleSystem::SeedQuadIndexBuffer() {
   RI_ResourceBeginCopyBuffer(&mpGraphics->device, &mpGraphics->uploader,
                              &transaction);
   if (!transaction.mapped.data) {
-    Error("cGpuParticleSystem: could not stage the shared quad index buffer.\n");
+    HPL_Error("Graphics", false, "cGpuParticleSystem: could not stage the shared quad index buffer.");
     return false;
   }
 
@@ -165,8 +165,8 @@ cGpuParticleSystem::Slice cGpuParticleSystem::AcquireSlice(uint32_t alCount) {
     return slice;
   }
 
-  Warning("cGpuParticleSystem: pool exhausted, %u particles requested; this "
-          "emitter falls back to the CPU path.\n",
+  HPL_Warning("Graphics", false, "cGpuParticleSystem: pool exhausted, %u particles requested; this "
+          "emitter falls back to the CPU path.",
           alCount);
   return slice;
 }
@@ -229,7 +229,7 @@ void cGpuParticleSystem::ClearSlice(const Slice &aSlice) {
   RI_ResourceBeginCopyBuffer(&mpGraphics->device, &mpGraphics->uploader,
                              &transaction);
   if (!transaction.mapped.data) {
-    Error("cGpuParticleSystem: could not stage a slice clear (%zu bytes).\n",
+    HPL_Error("Graphics", false, "cGpuParticleSystem: could not stage a slice clear (%zu bytes).",
           bytes);
     return;
   }
@@ -243,7 +243,7 @@ void cGpuParticleSystem::ClearSlice(const Slice &aSlice) {
 
 uint32_t cGpuParticleSystem::RegisterParams(const GpuEmitterParams &aParams) {
   if (!m_ready || m_paramCount >= kGpuEmitterParamCapacity) {
-    Warning("cGpuParticleSystem: emitter parameter table full (%u).\n",
+    HPL_Warning("Graphics", false, "cGpuParticleSystem: emitter parameter table full (%u).",
             kGpuEmitterParamCapacity);
     return UINT32_MAX;
   }
@@ -264,7 +264,7 @@ uint32_t cGpuParticleSystem::RegisterParams(const GpuEmitterParams &aParams) {
   RI_ResourceBeginCopyBuffer(&mpGraphics->device, &mpGraphics->uploader,
                              &transaction);
   if (!transaction.mapped.data) {
-    Error("cGpuParticleSystem: could not stage emitter params %u.\n", index);
+    HPL_Error("Graphics", false, "cGpuParticleSystem: could not stage emitter params %u.", index);
     --m_paramCount;
     return UINT32_MAX;
   }

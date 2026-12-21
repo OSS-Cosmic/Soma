@@ -42,13 +42,13 @@ namespace hpl {
 
 	cSound::~cSound()
 	{
-		Log("Exiting Sound Module\n");
-		Log("--------------------------------------------------------\n");
+		HPL_Info("Sound", "Exiting Sound Module");
+		HPL_Info("Sound", "--------------------------------------------------------");
 
 		hplDelete(mpSoundHandler);
 		hplDelete(mpMusicHandler);
 
-		Log("--------------------------------------------------------\n\n");
+		HPL_Info("Sound", "--------------------------------------------------------\n\n");
 	}
 
 	//-----------------------------------------------------------------------
@@ -73,8 +73,8 @@ namespace hpl {
 	{
 		mpResources = apResources;
 
-		Log("Initializing Sound Module\n");
-		Log("--------------------------------------------------------\n");
+		HPL_Info("Sound", "Initializing Sound Module");
+		HPL_Info("Sound", "--------------------------------------------------------");
 
 		mpLowLevelSound->Init(	aVars.mlSoundDeviceID, aVars.mbUseEnvironmentalAudio, aVars.mbUseHRTF,
 								aVars.mlMaxChannels, aVars.mlStreamUpdateFreq, aVars.mbUseThreading,
@@ -84,7 +84,7 @@ namespace hpl {
 		mpSoundHandler = hplNew( cSoundHandler, (mpLowLevelSound, mpResources) );
 		mpMusicHandler = hplNew( cMusicHandler, (mpLowLevelSound, mpResources) );
 
-		Log("--------------------------------------------------------\n\n");
+		HPL_Info("Sound", "--------------------------------------------------------\n\n");
 	}
 	
 	//-----------------------------------------------------------------------

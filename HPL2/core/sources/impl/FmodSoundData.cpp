@@ -77,7 +77,7 @@ namespace hpl {
 				mpStream = FSOUND_Stream_Open(cString::To8Char(asFile).c_str(), FSOUND_NORMAL,0,0);
 
 			if(mpStream==NULL){
-				Error("Couldn't load sound stream '%s'\n", cString::To8Char(asFile).c_str());
+				HPL_Error("System", false, "Couldn't load sound stream '%s'", cString::To8Char(asFile).c_str());
 				return false;
 			}
 
@@ -87,7 +87,7 @@ namespace hpl {
 			mpSample = FSOUND_Sample_Load(FSOUND_FREE,cString::To8Char(asFile).c_str(), lFlags,0,0);
 			//mpSample = FSOUND_Sample_Load(FSOUND_FREE,asFile.c_str(), FSOUND_HW3D,0,0);
 			if(mpSample==NULL){
-				Error("Couldn't load sound data '%s'\n", asFile.c_str());
+				HPL_Error("System", false, "Couldn't load sound data '%s'", asFile.c_str());
 				return false;
 			}
 			FSOUND_Sample_SetMinMaxDistance(mpSample, 4.0f, 10000.0f);    

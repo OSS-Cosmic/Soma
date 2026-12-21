@@ -428,7 +428,7 @@ namespace hpl {
 	{
 		bool bLog=false;
 
-		if(bLog)Log("Nodes: %d\n",mvNodes.size());
+		if(bLog)HPL_Info("AI", "Nodes: %d",mvNodes.size());
 
 		////////////////////////////////////
 		// Calculate min and max
@@ -453,7 +453,7 @@ namespace hpl {
 		// Determine size of grids 
 		int lGridNum = (int)(sqrt((float)mvNodes.size() / (float)mlNodesPerGrid)+0.5f)+1;
 
-		if(bLog)Log("Grid Num: %d\n",lGridNum);
+		if(bLog)HPL_Info("AI", "Grid Num: %d",lGridNum);
 
 		mvGridMapSize.x = lGridNum;
 		mvGridMapSize.y = lGridNum;
@@ -465,9 +465,9 @@ namespace hpl {
 		mvGridSize.x /= (float)mvGridMapSize.x;
 		mvGridSize.y /= (float)mvGridMapSize.y;
 
-		if(bLog)Log("GridSize: %f : %f\n",mvGridSize.x,mvGridSize.y);
-		if(bLog)Log("MinPos: %s\n",mvMinGridPos.ToString().c_str());
-		if(bLog)Log("MaxPos: %s\n",mvMaxGridPos.ToString().c_str());
+		if(bLog)HPL_Info("AI", "GridSize: %f : %f",mvGridSize.x,mvGridSize.y);
+		if(bLog)HPL_Info("AI", "MinPos: %s",mvMinGridPos.ToString().c_str());
+		if(bLog)HPL_Info("AI", "MaxPos: %s",mvMaxGridPos.ToString().c_str());
 		
 		////////////////////////////////////
 		// Add nodes to grid
@@ -485,7 +485,7 @@ namespace hpl {
 			if(mvGridSize.y >0)
 				vGridPos.y = (int)(vLocalPos.y / mvGridSize.y);
 
-			if(false)Log("Adding node %d, world: (%s) local (%s), at %d : %d\n",i,
+			if(false)HPL_Info("AI", "Adding node %d, world: (%s) local (%s), at %d : %d",i,
 												pNode->GetPosition().ToString().c_str(),
 												vLocalPos.ToString().c_str(),
 												vGridPos.x,vGridPos.y);
@@ -590,7 +590,7 @@ namespace hpl {
 
 		if(hpl::SaveXmlFile(xmlDoc, asFile)==false)
 		{
-			Error("Couldn't save XML file %s\n",asFile.c_str());
+			HPL_Error("AI", false, "Couldn't save XML file %s",asFile.c_str());
 			return;
 		}
 	}
@@ -604,7 +604,7 @@ namespace hpl {
 		tinyxml2::XMLDocument xmlDoc;
 		if(hpl::LoadXmlFile(xmlDoc, asFile)==false || xmlDoc.RootElement()==NULL)
 		{
-			Warning("Couldn't open XML file %s\n",cString::To8Char(asFile).c_str());
+			HPL_Warning("AI", false, "Couldn't open XML file %s",cString::To8Char(asFile).c_str());
 			return;
 		}
 
@@ -619,7 +619,7 @@ namespace hpl {
 			cAINode *pNode = GetNodeFromID(alID);
 			if(pNode==NULL)
 			{
-				Error("Could not find node with id %d in node container cache '%s'\n", alID, cString::To8Char(asFile).c_str());
+				HPL_Error("AI", false, "Could not find node with id %d in node container cache '%s'", alID, cString::To8Char(asFile).c_str());
 				continue;
 			}
 
@@ -630,7 +630,7 @@ namespace hpl {
 				cAINode *pEdgeNode = GetNodeFromName(sNodeName);
 				if(pEdgeNode == NULL)
 				{
-					Error("Could not find edge node in node %d with name '%s' in node container cache '%s'\n", alID, sNodeName.c_str(), cString::To8Char(asFile).c_str());
+					HPL_Error("AI", false, "Could not find edge node in node %d with name '%s' in node container cache '%s'", alID, sNodeName.c_str(), cString::To8Char(asFile).c_str());
 					continue;
 				}
 

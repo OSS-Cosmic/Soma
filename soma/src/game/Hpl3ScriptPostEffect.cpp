@@ -10,6 +10,7 @@
 // so the effect scripts run without effect.
 
 #include "Hpl3ScriptApi.h"
+#include "system/Trace.h"
 #include "impl/ScriptBind.h"
 
 #include <map>
@@ -141,7 +142,7 @@ cToneMappingState *CurrentToneMapping() {
   return m ? &m->GetWorld()->GetToneMapping() : nullptr;
 }
 void TMFadeExposure(cPostEffect_ToneMap *, float exposure, float whiteCut, float time) {
-  Log("TEMP_BLACK_TRACE: ToneMap FadeExposure(%g, whitecut %g, %g) from %s\n", exposure, whiteCut, time, ScriptCallerInfo().c_str());
+  HPL_Info("Game", "TEMP_BLACK_TRACE: ToneMap FadeExposure(%g, whitecut %g, %g) from %s", exposure, whiteCut, time, ScriptCallerInfo().c_str());
   if (cToneMappingState *s = CurrentToneMapping()) { s->FadeExposure(exposure, time); s->FadeWhiteCut(whiteCut, time); }
 }
 void TMFadeWindowExposure(cPostEffect_ToneMap *t, float exposure, float whiteCut) { TMFadeExposure(t, exposure, whiteCut, 0.0f); }
@@ -218,7 +219,7 @@ void IFGetParams(iPostEffect *e, float &amount) {
 cToneMappingState *WTM(cWorld *w) { return (IsNullObject(w) || !w) ? nullptr : &w->GetToneMapping(); }
 
 void WorldFadeExposure(cWorld *w, float x, float t) {
-  Log("TEMP_BLACK_TRACE: World FadeToneMappingExposure(%g, %g) from %s\n", x, t, ScriptCallerInfo().c_str());
+  HPL_Info("Game", "TEMP_BLACK_TRACE: World FadeToneMappingExposure(%g, %g) from %s", x, t, ScriptCallerInfo().c_str());
   if (auto *s = WTM(w)) s->FadeExposure(x, t);
 }
 void WorldFadeWhiteCut(cWorld *w, float x, float t) { if (auto *s = WTM(w)) s->FadeWhiteCut(x, t); }

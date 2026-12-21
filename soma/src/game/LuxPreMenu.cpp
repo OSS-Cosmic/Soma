@@ -18,6 +18,7 @@
  */
 
 #include "LuxPreMenu.h"
+#include "system/Trace.h"
 
 #include "LuxMapHandler.h"
 #include "LuxInputHandler.h"
@@ -41,7 +42,7 @@ static eFontAlign ToFontAlign(const tString& asX)
 	else if(sLowerCase == "left")
 		return eFontAlign_Left;
 
-	Error("The font alignment '%s' does not exist!\n", asX.c_str());
+	HPL_Error("Game", false, "The font alignment '%s' does not exist!", asX.c_str());
 	return eFontAlign_Left;
 }
 

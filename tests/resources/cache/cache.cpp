@@ -289,8 +289,6 @@ void cPlatform::FindFilesInDir(tWStringList &out, const tWString &dir, const tWS
 void cPlatform::FindFoldersInDir(tWStringList &, const tWString &, bool, bool) {}
 tWString cPlatform::GetFullFilePath(const tWString &path) { return path; }
 unsigned long cPlatform::GetApplicationTime() { return 1; }
-void Log(const char *, ...) {}
-void Warning(const char *, ...) {}
 } // namespace hpl
 
 struct ResourceCacheFixture {};

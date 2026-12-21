@@ -469,6 +469,10 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 
 	cMaterial* iParticleEmitter::GetMaterial()
 	{
+		// Empty when the .ps names a material that doesn't exist (retail's
+		// elec_spark_bolt_oneshot.ps): renderers skip objects without a material.
+		if(mvMaterials == NULL || mvMaterials->empty()) return NULL;
+
 		return (*mvMaterials)[(int)mfFrame];
 	}
 

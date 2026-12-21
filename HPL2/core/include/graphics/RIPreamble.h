@@ -146,7 +146,7 @@ enum RIResult_e {
 static inline bool __D3D12_WrapResult(HRESULT result, const char *sourceFilename,
                                       const char *functionName, int sourceLine) {
   if (FAILED(result)) {
-    hpl::Log("RI: D3D12 HRESULT 0x%08lX, file %s:%i (%s)\n",
+    HPL_Info("Graphics", "RI: D3D12 HRESULT 0x%08lX, file %s:%i (%s)",
              (unsigned long)result, sourceFilename, sourceLine, functionName);
     return false;
   }
@@ -166,7 +166,7 @@ static inline bool __MTL_WrapError(struct ns_error err, const char *what,
                                    const char *functionName, int sourceLine) {
   if (err.obj != NULL) {
     const char *desc = ns_string_utf8(ns_error_localized_description(err));
-    hpl::Log("RI: MTL %s failed: %s, file %s:%i (%s)\n", what ? what : "call",
+    HPL_Info("Graphics", "RI: MTL %s failed: %s, file %s:%i (%s)", what ? what : "call",
              desc ? desc : "(no description)", sourceFilename, sourceLine,
              functionName);
     return false;
@@ -191,11 +191,11 @@ static inline bool __MTL_WrapError(struct ns_error err, const char *what,
 static inline bool __VK_WrapResult(VkResult result, const char *sourceFilename,
                                    const char *functionName, int sourceLine) {
   if (result != VK_SUCCESS) {
-    hpl::Log("RI: VK %i, file %s:%i (%s)\n", result, sourceFilename, sourceLine,
+    HPL_Info("Graphics", "RI: VK %i, file %s:%i (%s)", result, sourceFilename, sourceLine,
              functionName);
     if (result == VK_ERROR_DEVICE_LOST)
-      hpl::FatalError("Vulkan device lost in %s (%s:%i). Rendering cannot "
-                      "continue. See hpl.log for details.\n",
+      HPL_Fatal("Graphics", "Vulkan device lost in %s (%s:%i). Rendering cannot "
+                      "continue. See hpl.log for details.",
                       functionName, sourceFilename, sourceLine);
     return false;
   }

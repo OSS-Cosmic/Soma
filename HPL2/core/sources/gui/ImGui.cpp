@@ -650,7 +650,7 @@ namespace hpl {
 		}
 		if(pGfx == nullptr && aGfx.mType != eImGuiGfx_Special)
 		{
-			Warning("ImGui '%s': could not load gfx '%s'\n", msName.c_str(), sFile.c_str());
+			HPL_Warning("Gui", false, "ImGui '%s': could not load gfx '%s'", msName.c_str(), sFile.c_str());
 			// Retail cImGui::GetGfx falls back to the filled rect.
 			pGfx = mpGui->CreateGfxFilledRect(cColor(1, 1), aGfx.mMaterial, false);
 		}
@@ -665,7 +665,7 @@ namespace hpl {
 		auto it = m_mapFonts.find(sFile);
 		if(it != m_mapFonts.end()) return it->second.Get();
 		SharedResourceHandle<iFontData> font = mpResources->GetFontManager()->CreateFontData(sFile);
-		if(font.Get() == nullptr) Warning("ImGui '%s': could not load font '%s'\n", msName.c_str(), sFile.c_str());
+		if(font.Get() == nullptr) HPL_Warning("Gui", false, "ImGui '%s': could not load font '%s'", msName.c_str(), sFile.c_str());
 		iFontData* pFont = font.Get();
 		m_mapFonts[sFile] = std::move(font);
 		return pFont;

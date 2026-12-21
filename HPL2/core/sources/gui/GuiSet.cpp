@@ -552,7 +552,7 @@ namespace hpl {
 		  } while( segmentAllocDesc.maxElements < m_setRenderObjects.size() * 4);
 		  mpGraphics->guiVertexAlloc = RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS>( &segmentAllocDesc );
 		  bool res = mpGraphics->guiVertexAlloc.request( mpGraphics->frameIndex, numVerts, &vtxReq);
-			assert(res);
+			HPL_Assert(res);
 
 			if(!mpGraphics->guiVertexBuffer.isEmpty()) {
 				mpGraphics->graphicsDefer.push(mpGraphics->guiVertexBuffer);
@@ -573,7 +573,7 @@ namespace hpl {
 			} while( segmentAllocDesc.maxElements < m_setRenderObjects.size() * 6);
 			mpGraphics->guiIndexAlloc = RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS>( &segmentAllocDesc );
 			bool res = mpGraphics->guiIndexAlloc.request( mpGraphics->frameIndex, numIndecies, &idxReq);
-			assert(res);
+			HPL_Assert(res);
 			
 			if(!mpGraphics->guiIndexBuffer.isEmpty()) {
 				mpGraphics->graphicsDefer.push(mpGraphics->guiIndexBuffer);
@@ -725,7 +725,7 @@ namespace hpl {
 			bindings[numBindings++].handle = DescriptorBindingID::Create("pass");
 
 			auto desc = 	mpGraphics->resolve_filter_descriptor(eTextureWrap_ClampToEdge, eTextureWrap_ClampToEdge, eTextureWrap_ClampToEdge, eTextureFilter_Bilinear);
-			assert(desc);
+			HPL_Assert(desc);
 			bindings[numBindings].descriptor = *desc;
 			bindings[numBindings++].handle = DescriptorBindingID::Create("diffuseSampler");
 

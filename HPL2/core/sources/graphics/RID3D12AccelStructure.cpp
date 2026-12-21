@@ -190,21 +190,21 @@ int RID3D12_InitAccelStructure(struct RIDevice &device,
                                const struct RIAccelStructureDesc *desc) {
   memset(&as.d3d12, 0, sizeof(as.d3d12));
   if (!ri_d3d12_dxrAvailable(device)) {
-    hpl::Error("RI D3D12: acceleration structure requested on an adapter "
-               "without DXR support\n");
+    HPL_Error("Graphics", false, "RI D3D12: acceleration structure requested on an adapter "
+               "without DXR support");
     return RI_FAIL;
   }
   if (!desc || !desc->storage || desc->storage->isEmpty() ||
       desc->storageSize == 0) {
-    hpl::Error("RI D3D12: acceleration structure needs a non-empty storage "
-               "buffer and a storageSize from getMemoryReqs\n");
+    HPL_Error("Graphics", false, "RI D3D12: acceleration structure needs a non-empty storage "
+               "buffer and a storageSize from getMemoryReqs");
     return RI_FAIL;
   }
 
   const uint64_t base = desc->storage->GetDeviceHandle(&device);
   if (base == 0) {
-    hpl::Error("RI D3D12: acceleration-structure storage buffer has no GPU "
-               "virtual address\n");
+    HPL_Error("Graphics", false, "RI D3D12: acceleration-structure storage buffer has no GPU "
+               "virtual address");
     return RI_FAIL;
   }
   const uint64_t address = base + desc->storageOffset;
@@ -212,8 +212,8 @@ int RID3D12_InitAccelStructure(struct RIDevice &device,
   // is already aligned by RID3D12_CreateBuffer; a misaligned storageOffset is
   // a caller bug that the debug layer would otherwise report as a build error.
   if (address % D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BYTE_ALIGNMENT != 0) {
-    hpl::Error("RI D3D12: acceleration-structure storage offset is not "
-               "%u-byte aligned\n",
+    HPL_Error("Graphics", false, "RI D3D12: acceleration-structure storage offset is not "
+               "%u-byte aligned",
                (unsigned)D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BYTE_ALIGNMENT);
     return RI_FAIL;
   }
@@ -274,20 +274,19 @@ void RID3D12_BuildBlas(struct RIDevice &device, struct RICmd &cmd,
                        const struct RIBuildBlasDesc *descs, uint32_t numDescs) {
   if (numDescs == 0)
     return;
-  assert(descs);
-  assert(cmd.d3d12.cmdList7 &&
-         "DXR builds need ID3D12GraphicsCommandList4 or newer");
+  HPL_Assert(descs);
+  HPL_Assert(cmd.d3d12.cmdList7, "DXR builds need ID3D12GraphicsCommandList4 or newer");
   if (!ri_d3d12_dxrAvailable(device) || !cmd.d3d12.cmdList7)
     return;
 
   std::vector<D3D12_RAYTRACING_GEOMETRY_DESC> geometries;
   for (uint32_t i = 0; i < numDescs; ++i) {
     const struct RIBuildBlasDesc *d = &descs[i];
-    assert(d->dst);
-    assert(d->dst->d3d12.deviceAddress != 0); // dst must be init()'d
-    assert(d->scratchBuffer);
-    assert(d->geometryNum > 0);
-    assert(d->geometries);
+    HPL_Assert(d->dst);
+    HPL_Assert(d->dst->d3d12.deviceAddress != 0); // dst must be init()'d
+    HPL_Assert(d->scratchBuffer);
+    HPL_Assert(d->geometryNum > 0);
+    HPL_Assert(d->geometries);
 
     geometries.clear();
     geometries.resize(d->geometryNum);
@@ -299,9 +298,9 @@ void RID3D12_BuildBlas(struct RIDevice &device, struct RICmd &cmd,
       // structure whose address later faults the TLAS build that references
       // it. Catch it here rather than at the driver. Mirrors the Vulkan
       // asserts in RICmd::buildBlas.
-      assert(maxPrims > 0);
+      HPL_Assert(maxPrims > 0);
       if (geometries[g].Type == D3D12_RAYTRACING_GEOMETRY_TYPE_TRIANGLES)
-        assert(geometries[g].Triangles.VertexBuffer.StartAddress != 0);
+        HPL_Assert(geometries[g].Triangles.VertexBuffer.StartAddress != 0);
     }
 
     D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC build = {};
@@ -314,14 +313,14 @@ void RID3D12_BuildBlas(struct RIDevice &device, struct RICmd &cmd,
     if (d->mode == RI_ACCEL_BUILD_MODE_UPDATE) {
       build.Inputs.Flags |=
           D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PERFORM_UPDATE;
-      assert(d->src && "UPDATE mode needs a source acceleration structure");
+      HPL_Assert(d->src, "UPDATE mode needs a source acceleration structure");
     }
     build.DestAccelerationStructureData = d->dst->d3d12.deviceAddress;
     build.SourceAccelerationStructureData =
         d->src ? d->src->d3d12.deviceAddress : 0;
     build.ScratchAccelerationStructureData =
         d->scratchBuffer->GetDeviceHandle(&device) + d->scratchOffset;
-    assert(build.ScratchAccelerationStructureData %
+    HPL_Assert(build.ScratchAccelerationStructureData %
                D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BYTE_ALIGNMENT ==
            0);
 
@@ -335,18 +334,17 @@ void RID3D12_BuildTlas(struct RIDevice &device, struct RICmd &cmd,
                        const struct RIBuildTlasDesc *descs, uint32_t numDescs) {
   if (numDescs == 0)
     return;
-  assert(descs);
-  assert(cmd.d3d12.cmdList7 &&
-         "DXR builds need ID3D12GraphicsCommandList4 or newer");
+  HPL_Assert(descs);
+  HPL_Assert(cmd.d3d12.cmdList7, "DXR builds need ID3D12GraphicsCommandList4 or newer");
   if (!ri_d3d12_dxrAvailable(device) || !cmd.d3d12.cmdList7)
     return;
 
   for (uint32_t i = 0; i < numDescs; ++i) {
     const struct RIBuildTlasDesc *d = &descs[i];
-    assert(d->dst);
-    assert(d->dst->d3d12.deviceAddress != 0); // dst must be init()'d
-    assert(d->scratchBuffer);
-    assert(d->instanceBuffer);
+    HPL_Assert(d->dst);
+    HPL_Assert(d->dst->d3d12.deviceAddress != 0); // dst must be init()'d
+    HPL_Assert(d->scratchBuffer);
+    HPL_Assert(d->instanceBuffer);
     // instanceNum == 0 is a legal build: HybridRenderer emits an empty TLAS
     // for worlds with no RT geometry so the RT descriptor pushes always have a
     // valid handle. Matches the Vulkan branch.
@@ -359,20 +357,20 @@ void RID3D12_BuildTlas(struct RIDevice &device, struct RICmd &cmd,
     if (d->instanceNum) {
       const uint64_t instanceAddress =
           d->instanceBuffer->GetDeviceHandle(&device);
-      assert(instanceAddress != 0);
+      HPL_Assert(instanceAddress != 0);
       build.Inputs.InstanceDescs = instanceAddress + d->instanceOffset;
     }
     if (d->mode == RI_ACCEL_BUILD_MODE_UPDATE) {
       build.Inputs.Flags |=
           D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PERFORM_UPDATE;
-      assert(d->src && "UPDATE mode needs a source acceleration structure");
+      HPL_Assert(d->src, "UPDATE mode needs a source acceleration structure");
     }
     build.DestAccelerationStructureData = d->dst->d3d12.deviceAddress;
     build.SourceAccelerationStructureData =
         d->src ? d->src->d3d12.deviceAddress : 0;
     build.ScratchAccelerationStructureData =
         d->scratchBuffer->GetDeviceHandle(&device) + d->scratchOffset;
-    assert(build.ScratchAccelerationStructureData %
+    HPL_Assert(build.ScratchAccelerationStructureData %
                D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BYTE_ALIGNMENT ==
            0);
 

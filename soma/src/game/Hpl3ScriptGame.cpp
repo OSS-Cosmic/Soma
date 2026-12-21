@@ -8,6 +8,7 @@
 // callbacks, and the '#include' resolver.
 
 #include "Hpl3ScriptApi.h"
+#include "system/Trace.h"
 #include "impl/ScriptBind.h"
 
 #include <scriptarray.h>
@@ -103,7 +104,7 @@ int ToHpl3Type(eLuxEntityType aType) {
 // ------------------------------------------------------------------ cLux_
 
 void AddDebugMessage(const std::string &s, bool abCheck) {
-  Log("[script] %s\n", s.c_str());
+  HPL_Info("Game", "[script] %s", s.c_str());
   if (Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpDebugHandler) Interface<cLuxBase>::Get()->mpDebugHandler->AddMessage(cString::To16Char(s), abCheck);
 }
 void AddDebugMessage1(const std::string &s) { AddDebugMessage(s, false); }
@@ -236,11 +237,11 @@ cLuxEffectHandler *GetEffectHandler() { return Interface<cLuxBase>::Get() ? Inte
 cLuxEffect_Fade *Fade(cLuxEffectHandler *h) { return h ? h->GetFade() : nullptr; }
 // TEMP_BLACK_TRACE: who fades the screen (the "screen goes black" hunt).
 void EffectFadeIn(cLuxEffectHandler *h, float afTime) {
-  Log("TEMP_BLACK_TRACE: FadeIn(%g) from %s\n", afTime, ScriptCallerInfo().c_str());
+  HPL_Info("Game", "TEMP_BLACK_TRACE: FadeIn(%g) from %s", afTime, ScriptCallerInfo().c_str());
   if (cLuxEffect_Fade *f = Fade(h)) f->FadeIn(afTime);
 }
 void EffectFadeOut(cLuxEffectHandler *h, float afTime) {
-  Log("TEMP_BLACK_TRACE: FadeOut(%g) from %s\n", afTime, ScriptCallerInfo().c_str());
+  HPL_Info("Game", "TEMP_BLACK_TRACE: FadeOut(%g) from %s", afTime, ScriptCallerInfo().c_str());
   if (cLuxEffect_Fade *f = Fade(h)) f->FadeOut(afTime);
 }
 bool EffectIsFading(cLuxEffectHandler *h) {
@@ -251,9 +252,9 @@ float EffectGetFadeAlpha(cLuxEffectHandler *h) {
   cLuxEffect_Fade *f = Fade(h);
   return f ? f->GetAlpha() : 0.0f;
 }
-void ScriptError(const std::string &s) { Error("[script] %s\n", s.c_str()); }
-void ScriptWarning(const std::string &s) { Warning("[script] %s\n", s.c_str()); }
-void ScriptLog(const std::string &s) { Log("[script] %s\n", s.c_str()); }
+void ScriptError(const std::string &s) { HPL_Error("Game", false, "[script] %s", s.c_str()); }
+void ScriptWarning(const std::string &s) { HPL_Warning("Game", false, "[script] %s", s.c_str()); }
+void ScriptLog(const std::string &s) { HPL_Info("Game", "[script] %s", s.c_str()); }
 
 // ------------------------------------------------------------------ cScript_ globals
 
@@ -366,7 +367,7 @@ void EntitySetInteractionDisabled(const std::string &s, bool b) {
   if (!pMap) return;
   std::vector<iLuxEntity *> vEntities;
   pMap->GetEntityArray(s, vEntities);
-  if (vEntities.empty()) Error("Could not find entity '%s' for Entity_SetInteractionDisabled\n", s.c_str());
+  if (vEntities.empty()) HPL_Error("Game", false, "Could not find entity '%s' for Entity_SetInteractionDisabled", s.c_str());
   for (iLuxEntity *e : vEntities) e->SetInteractionDisabled(b);
 }
 void EntitySetPlayerInteractCallback(const std::string &s, const std::string &cb, bool r) {

@@ -91,7 +91,7 @@ namespace hpl {
 				apColladaScene);	
 		}
 
-		Log("Cache out of date! Reloading collada file '%s'\n",cString::To8Char(asFile).c_str());
+		HPL_Info("System", "Cache out of date! Reloading collada file '%s'",cString::To8Char(asFile).c_str());
 
 		/////////////////////////////////////////////////
 		// LOAD THE DOCUMENT
@@ -103,7 +103,7 @@ namespace hpl {
 		tinyxml2::XMLDocument* pXmlDoc = hplNew(tinyxml2::XMLDocument, (true, tinyxml2::COLLAPSE_WHITESPACE) );
 		if(pXmlDoc->LoadFile(pFile)!=tinyxml2::XML_SUCCESS)
 		{
-			Error("Couldn't load Collada XML file '%s'!\n",asFile.c_str());
+			HPL_Error("System", false, "Couldn't load Collada XML file '%s'!",asFile.c_str());
 			fclose(pFile);
 			hplDelete(pXmlDoc);
 			return false;
@@ -191,7 +191,7 @@ namespace hpl {
 		}
 		else
 		{
-			Error("Couldn't find asset element!\n");
+			HPL_Error("System", false, "Couldn't find asset element!");
 		}
 		
 		//mbZToY = false;
@@ -224,14 +224,14 @@ namespace hpl {
 			tinyxml2::XMLElement* pSceneElem = pRootElem->FirstChildElement("library_visual_scenes");
 			if(pSceneElem){
 				pSceneElem = pSceneElem->FirstChildElement("visual_scene");
-				if(pSceneElem==NULL) Warning("No visual scene element found!\n");
+				if(pSceneElem==NULL) HPL_Warning("System", false, "No visual scene element found!");
 			}
 
 			if(pSceneElem==NULL) pSceneElem = pRootElem->FirstChildElement("scene");
 
 			if(pSceneElem==NULL)
 			{ 
-				Warning("No scene element found!\n");
+				HPL_Warning("System", false, "No scene element found!");
 			}
 			else
 			{
@@ -277,7 +277,7 @@ namespace hpl {
 					apColladaScene->mfStartTime = 0;
 					apColladaScene->mfEndTime = 0;
 					apColladaScene->mfDeltaTime = -1;
-					Warning("No 'extra scene' element found!\n");
+					HPL_Warning("System", false, "No 'extra scene' element found!");
 				}
 
 				//Load all nodes in the scene.
@@ -403,7 +403,7 @@ namespace hpl {
 		FILE *pFile = cPlatform::OpenFile(asFile, _W("w+"));
 		if(pFile==NULL || pXmlDoc->SaveFile(pFile)!=tinyxml2::XML_SUCCESS)
 		{
-			Error("Couldn't save XML file %s\n",asFile.c_str());
+			HPL_Error("System", false, "Couldn't save XML file %s",asFile.c_str());
 			hplDelete(pXmlDoc);		
 			return false;	
 		}
@@ -923,7 +923,7 @@ namespace hpl {
 		tinyxml2::XMLDocument* pXmlDoc = hplNew(tinyxml2::XMLDocument, (true, tinyxml2::COLLAPSE_WHITESPACE) );
 		if(pXmlDoc->LoadFile(pFile)!=tinyxml2::XML_SUCCESS)
 		{
-			Warning("Couldn't open XML file %s\n",cString::To8Char(asFile).c_str());
+			HPL_Warning("System", false, "Couldn't open XML file %s",cString::To8Char(asFile).c_str());
 			fclose(pFile);
 			hplDelete(pXmlDoc);
 			return false;
@@ -1271,7 +1271,7 @@ namespace hpl {
 			if(pGeometry->msName.empty())
 			{
 				pGeometry->msName = pGeometry->msId;
-				Warning("ColladaGeometry object with id '%s' has empty name! Setting id as name\n", pGeometry->msId.c_str());
+				HPL_Warning("System", false, "ColladaGeometry object with id '%s' has empty name! Setting id as name", pGeometry->msId.c_str());
 			}
 
 			/////////////////////////////////

@@ -48,6 +48,8 @@ enum eLightAreaFloat
 	eLightAreaFloat_LastEnum,
 };
 
+enum { eLightAreaBool_Disk = LightAreaPropIdStart };
+
 enum eLightAreaStr
 {
 	eLightAreaStr_SourceTexture = LightAreaPropIdStart,
@@ -88,6 +90,10 @@ public:
 	cEntityWrapperLightArea(iEntityWrapperData*);
 	~cEntityWrapperLightArea();
 
+	bool SetProperty(int, const bool&);
+	bool GetProperty(int, bool&);
+	bool IsDisk() const { return mbDisk; }
+
 	bool SetProperty(int, const float&);
 	bool SetProperty(int, const tString&);
 	bool GetProperty(int, float&);
@@ -115,6 +121,7 @@ protected:
 
 	//////////////////////
 	// Data
+	bool mbDisk = false;
 	tString msSourceTexture;
 	float mfWidth;
 	float mfHeight;

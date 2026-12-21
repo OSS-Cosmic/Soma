@@ -387,9 +387,10 @@ float4 standardLightPixel(V v)
     float sunVisibility = 1.0f;
     if (traceShadows)
     {
-        visibility = saturate(gRcVisibility.Load(int4(pixel,0,0)).rgb);
+        // Up to kRcVisibilityMax where a light's fixture glass is the emitter.
+        visibility = clamp(gRcVisibility.Load(int4(pixel,0,0)).rgb, 0.0f, kRcVisibilityMax);
         float4 specularSun = gRcVisibility.Load(int4(pixel,2,0));
-        specularVisibility = saturate(specularSun.rgb);
+        specularVisibility = clamp(specularSun.rgb, 0.0f, kRcVisibilityMax);
         sunVisibility = saturate(specularSun.a);
     }
     // Indirect specular from the cascades along the reflection vector. Cubemap

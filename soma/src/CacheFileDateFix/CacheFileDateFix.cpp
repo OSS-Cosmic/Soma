@@ -18,6 +18,7 @@
  */
 
 #include "hpl.h"
+#include "system/Trace.h"
 
 #include <sys/stat.h>
 #include <fstream>
@@ -71,7 +72,7 @@ void IterateFiles(const tWString & asDir)
 		
 		if(cPlatform::FileExists(sPath)==false)
 		{
-			Warning("%s does not exist!\n", cString::To8Char(sPath).c_str());
+			HPL_Warning("Game", false, "%s does not exist!", cString::To8Char(sPath).c_str());
 			glNumOfProblems++;
 			continue;
 		}
@@ -84,7 +85,7 @@ void IterateFiles(const tWString & asDir)
 
 			if(cPlatform::FileExists(sParentPath)==false)
 			{
-				Warning("%s does not exist!\n", cString::To8Char(sParentPath).c_str());
+				HPL_Warning("Game", false, "%s does not exist!", cString::To8Char(sParentPath).c_str());
 				glNumOfProblems++;
 				continue;
 			}
@@ -99,7 +100,7 @@ void IterateFiles(const tWString & asDir)
 		unsigned long lFileSize = cPlatform::GetFileSize(sPath);
 		if(lFileSize <= 0) 
 		{
-			Warning("%s has zero size!\n", cString::To8Char(sPath).c_str());
+			HPL_Warning("Game", false, "%s has zero size!", cString::To8Char(sPath).c_str());
 			glNumOfProblems++;
 			continue;
 		}
@@ -119,7 +120,7 @@ void IterateFiles(const tWString & asDir)
 		}
 		else
 		{	
-			Warning("%s could not be opened!\n", cString::To8Char(sPath).c_str());
+			HPL_Warning("Game", false, "%s could not be opened!", cString::To8Char(sPath).c_str());
 			glNumOfProblems++;
 		}
 
@@ -149,9 +150,9 @@ int main(int argc, const char* argv[])
 
 	IterateFiles(_W("./"));
 
-	Log("Number of files fixed: %d\n", glNumOfFiles);
-	Log("Number of files skipped: %d\n", glNumOfSkippedFiles);
-	Log("Number of problems: %d\n", glNumOfProblems);
+	HPL_Info("Game", "Number of files fixed: %d", glNumOfFiles);
+	HPL_Info("Game", "Number of files skipped: %d", glNumOfSkippedFiles);
+	HPL_Info("Game", "Number of problems: %d", glNumOfProblems);
 
 	DestroyHPLEngine(gpEngine);
 	

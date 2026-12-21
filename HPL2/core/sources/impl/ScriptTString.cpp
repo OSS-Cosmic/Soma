@@ -5,6 +5,7 @@
 // declarations written with `string` are rewritten by
 // cLowLevelSystemSDL::AddScriptFunc).
 #include "impl/ScriptTString.h"
+#include "system/Trace.h"
 #include <assert.h> // assert()
 #include <sstream>  // std::stringstream
 #include <string.h> // strstr()
@@ -490,78 +491,78 @@ void RegisterScriptTString_Native(asIScriptEngine *engine)
 
 
 	// Register the string type
-	r = engine->RegisterObjectType("tString", sizeof(string), asOBJ_VALUE | asOBJ_APP_CLASS_CDAK); assert( r >= 0 );
+	r = engine->RegisterObjectType("tString", sizeof(string), asOBJ_VALUE | asOBJ_APP_CLASS_CDAK); HPL_Assert( r >= 0 );
 
-	r = engine->RegisterStringFactory("tString", GetTStringFactory()); assert( r >= 0 );
+	r = engine->RegisterStringFactory("tString", GetTStringFactory()); HPL_Assert( r >= 0 );
 
 	// Register the object operator overloads
-	r = engine->RegisterObjectBehaviour("tString", asBEHAVE_CONSTRUCT,  "void f()",                    asFUNCTION(ConstructString), asCALL_CDECL_OBJLAST); assert( r >= 0 );
-	r = engine->RegisterObjectBehaviour("tString", asBEHAVE_CONSTRUCT,  "void f(const tString &in)",    asFUNCTION(CopyConstructString), asCALL_CDECL_OBJLAST); assert( r >= 0 );
-	r = engine->RegisterObjectBehaviour("tString", asBEHAVE_DESTRUCT,   "void f()",                    asFUNCTION(DestructString),  asCALL_CDECL_OBJLAST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString &opAssign(const tString &in)", asMETHODPR(string, operator =, (const string&), string&), asCALL_THISCALL); assert( r >= 0 );
+	r = engine->RegisterObjectBehaviour("tString", asBEHAVE_CONSTRUCT,  "void f()",                    asFUNCTION(ConstructString), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectBehaviour("tString", asBEHAVE_CONSTRUCT,  "void f(const tString &in)",    asFUNCTION(CopyConstructString), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectBehaviour("tString", asBEHAVE_DESTRUCT,   "void f()",                    asFUNCTION(DestructString),  asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAssign(const tString &in)", asMETHODPR(string, operator =, (const string&), string&), asCALL_THISCALL); HPL_Assert( r >= 0 );
 	// Need to use a wrapper on Mac OS X 10.7/XCode 4.3 and CLang/LLVM, otherwise the linker fails
-	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(const tString &in)", asFUNCTION(AddAssignStringToString), asCALL_CDECL_OBJLAST); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(const tString &in)", asFUNCTION(AddAssignStringToString), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
 //	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(const tString &in)", asMETHODPR(string, operator+=, (const string&), string&), asCALL_THISCALL); assert( r >= 0 );
 
 	// Need to use a wrapper for operator== otherwise gcc 4.7 fails to compile
-	r = engine->RegisterObjectMethod("tString", "bool opEquals(const tString &in) const", asFUNCTIONPR(StringEquals, (const string &, const string &), bool), asCALL_CDECL_OBJFIRST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "int opCmp(const tString &in) const", asFUNCTION(StringCmp), asCALL_CDECL_OBJFIRST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString opAdd(const tString &in) const", asFUNCTIONPR(operator +, (const string &, const string &), string), asCALL_CDECL_OBJFIRST); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "bool opEquals(const tString &in) const", asFUNCTIONPR(StringEquals, (const string &, const string &), bool), asCALL_CDECL_OBJFIRST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "int opCmp(const tString &in) const", asFUNCTION(StringCmp), asCALL_CDECL_OBJFIRST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString opAdd(const tString &in) const", asFUNCTIONPR(operator +, (const string &, const string &), string), asCALL_CDECL_OBJFIRST); HPL_Assert( r >= 0 );
 
 	// The string length can be accessed through methods or through virtual property
-	r = engine->RegisterObjectMethod("tString", "uint length() const", asFUNCTION(StringLength), asCALL_CDECL_OBJLAST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "void resize(uint)", asFUNCTION(StringResize), asCALL_CDECL_OBJLAST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "uint get_length() const", asFUNCTION(StringLength), asCALL_CDECL_OBJLAST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "void set_length(uint)", asFUNCTION(StringResize), asCALL_CDECL_OBJLAST); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "uint length() const", asFUNCTION(StringLength), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "void resize(uint)", asFUNCTION(StringResize), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "uint get_length() const", asFUNCTION(StringLength), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "void set_length(uint)", asFUNCTION(StringResize), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
 	// Need to use a wrapper on Mac OS X 10.7/XCode 4.3 and CLang/LLVM, otherwise the linker fails
 //	r = engine->RegisterObjectMethod("tString", "bool isEmpty() const", asMETHOD(string, empty), asCALL_THISCALL); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "bool isEmpty() const", asFUNCTION(StringIsEmpty), asCALL_CDECL_OBJLAST); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "bool isEmpty() const", asFUNCTION(StringIsEmpty), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
 
 	// Register the index operator, both as a mutator and as an inspector
 	// Note that we don't register the operator[] directly, as it doesn't do bounds checking
-	r = engine->RegisterObjectMethod("tString", "uint8 &opIndex(uint)", asFUNCTION(StringCharAt), asCALL_CDECL_OBJLAST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "const uint8 &opIndex(uint) const", asFUNCTION(StringCharAt), asCALL_CDECL_OBJLAST); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "uint8 &opIndex(uint)", asFUNCTION(StringCharAt), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "const uint8 &opIndex(uint) const", asFUNCTION(StringCharAt), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
 
 	// Automatic conversion from values
-	r = engine->RegisterObjectMethod("tString", "tString &opAssign(double)", asFUNCTION(AssignDoubleToString), asCALL_CDECL_OBJLAST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(double)", asFUNCTION(AddAssignDoubleToString), asCALL_CDECL_OBJLAST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString opAdd(double) const", asFUNCTION(AddStringDouble), asCALL_CDECL_OBJFIRST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString opAdd_r(double) const", asFUNCTION(AddDoubleString), asCALL_CDECL_OBJLAST); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAssign(double)", asFUNCTION(AssignDoubleToString), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(double)", asFUNCTION(AddAssignDoubleToString), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString opAdd(double) const", asFUNCTION(AddStringDouble), asCALL_CDECL_OBJFIRST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString opAdd_r(double) const", asFUNCTION(AddDoubleString), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
 
-	r = engine->RegisterObjectMethod("tString", "tString &opAssign(int)", asFUNCTION(AssignIntToString), asCALL_CDECL_OBJLAST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(int)", asFUNCTION(AddAssignIntToString), asCALL_CDECL_OBJLAST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString opAdd(int) const", asFUNCTION(AddStringInt), asCALL_CDECL_OBJFIRST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString opAdd_r(int) const", asFUNCTION(AddIntString), asCALL_CDECL_OBJLAST); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAssign(int)", asFUNCTION(AssignIntToString), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(int)", asFUNCTION(AddAssignIntToString), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString opAdd(int) const", asFUNCTION(AddStringInt), asCALL_CDECL_OBJFIRST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString opAdd_r(int) const", asFUNCTION(AddIntString), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
 
-	r = engine->RegisterObjectMethod("tString", "tString &opAssign(uint)", asFUNCTION(AssignUIntToString), asCALL_CDECL_OBJLAST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(uint)", asFUNCTION(AddAssignUIntToString), asCALL_CDECL_OBJLAST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString opAdd(uint) const", asFUNCTION(AddStringUInt), asCALL_CDECL_OBJFIRST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString opAdd_r(uint) const", asFUNCTION(AddUIntString), asCALL_CDECL_OBJLAST); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAssign(uint)", asFUNCTION(AssignUIntToString), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(uint)", asFUNCTION(AddAssignUIntToString), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString opAdd(uint) const", asFUNCTION(AddStringUInt), asCALL_CDECL_OBJFIRST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString opAdd_r(uint) const", asFUNCTION(AddUIntString), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
 
-	r = engine->RegisterObjectMethod("tString", "tString &opAssign(bool)", asFUNCTION(AssignBoolToString), asCALL_CDECL_OBJLAST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(bool)", asFUNCTION(AddAssignBoolToString), asCALL_CDECL_OBJLAST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString opAdd(bool) const", asFUNCTION(AddStringBool), asCALL_CDECL_OBJFIRST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString opAdd_r(bool) const", asFUNCTION(AddBoolString), asCALL_CDECL_OBJLAST); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAssign(bool)", asFUNCTION(AssignBoolToString), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(bool)", asFUNCTION(AddAssignBoolToString), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString opAdd(bool) const", asFUNCTION(AddStringBool), asCALL_CDECL_OBJFIRST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString opAdd_r(bool) const", asFUNCTION(AddBoolString), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
 
 	// Utilities
-	r = engine->RegisterObjectMethod("tString", "tString substr(uint start = 0, int count = -1) const", asFUNCTION(StringSubString), asCALL_CDECL_OBJLAST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "int findFirst(const tString &in, uint start = 0) const", asFUNCTION(StringFindFirst), asCALL_CDECL_OBJLAST); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "int findLast(const tString &in, int start = -1) const", asFUNCTION(StringFindLast), asCALL_CDECL_OBJLAST); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString substr(uint start = 0, int count = -1) const", asFUNCTION(StringSubString), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "int findFirst(const tString &in, uint start = 0) const", asFUNCTION(StringFindFirst), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "int findLast(const tString &in, int start = -1) const", asFUNCTION(StringFindLast), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
 
-	r = engine->RegisterGlobalFunction("tString formatInt(int64 val, const tString &in options, uint width = 0)", asFUNCTION(formatInt), asCALL_CDECL); assert(r >= 0);
-	r = engine->RegisterGlobalFunction("tString formatFloat(double val, const tString &in options, uint width = 0, uint precision = 0)", asFUNCTION(formatFloat), asCALL_CDECL); assert(r >= 0);
-	r = engine->RegisterGlobalFunction("int64 parseInt(const tString &in, uint base = 10, uint &out byteCount = 0)", asFUNCTION(parseInt), asCALL_CDECL); assert(r >= 0);
-	r = engine->RegisterGlobalFunction("double parseFloat(const tString &in, uint &out byteCount = 0)", asFUNCTION(parseFloat), asCALL_CDECL); assert(r >= 0);
+	r = engine->RegisterGlobalFunction("tString formatInt(int64 val, const tString &in options, uint width = 0)", asFUNCTION(formatInt), asCALL_CDECL); HPL_Assert(r >= 0);
+	r = engine->RegisterGlobalFunction("tString formatFloat(double val, const tString &in options, uint width = 0, uint precision = 0)", asFUNCTION(formatFloat), asCALL_CDECL); HPL_Assert(r >= 0);
+	r = engine->RegisterGlobalFunction("int64 parseInt(const tString &in, uint base = 10, uint &out byteCount = 0)", asFUNCTION(parseInt), asCALL_CDECL); HPL_Assert(r >= 0);
+	r = engine->RegisterGlobalFunction("double parseFloat(const tString &in, uint &out byteCount = 0)", asFUNCTION(parseFloat), asCALL_CDECL); HPL_Assert(r >= 0);
 
 #if AS_USE_STLNAMES == 1
 	// Same as length
-	r = engine->RegisterObjectMethod("tString", "uint size() const", asFUNCTION(StringLength), asCALL_CDECL_OBJLAST); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "uint size() const", asFUNCTION(StringLength), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
 	// Same as isEmpty
-	r = engine->RegisterObjectMethod("tString", "bool empty() const", asFUNCTION(StringIsEmpty), asCALL_CDECL_OBJLAST); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "bool empty() const", asFUNCTION(StringIsEmpty), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
 	// Same as findFirst
-	r = engine->RegisterObjectMethod("tString", "int find(const tString &in, uint start = 0) const", asFUNCTION(StringFindFirst), asCALL_CDECL_OBJLAST); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "int find(const tString &in, uint start = 0) const", asFUNCTION(StringFindFirst), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
 	// Same as findLast
-	r = engine->RegisterObjectMethod("tString", "int rfind(const tString &in, int start = -1) const", asFUNCTION(StringFindLast), asCALL_CDECL_OBJLAST); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "int rfind(const tString &in, int start = -1) const", asFUNCTION(StringFindLast), asCALL_CDECL_OBJLAST); HPL_Assert( r >= 0 );
 #endif
 
 	// TODO: Implement the following
@@ -896,61 +897,61 @@ void RegisterScriptTString_Generic(asIScriptEngine *engine)
 	int r;
 
 	// Register the string type
-	r = engine->RegisterObjectType("tString", sizeof(string), asOBJ_VALUE | asOBJ_APP_CLASS_CDAK); assert( r >= 0 );
+	r = engine->RegisterObjectType("tString", sizeof(string), asOBJ_VALUE | asOBJ_APP_CLASS_CDAK); HPL_Assert( r >= 0 );
 
-	r = engine->RegisterStringFactory("tString", GetTStringFactory()); assert( r >= 0 );
+	r = engine->RegisterStringFactory("tString", GetTStringFactory()); HPL_Assert( r >= 0 );
 
 	// Register the object operator overloads
-	r = engine->RegisterObjectBehaviour("tString", asBEHAVE_CONSTRUCT,  "void f()",                    asFUNCTION(ConstructStringGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectBehaviour("tString", asBEHAVE_CONSTRUCT,  "void f(const tString &in)",    asFUNCTION(CopyConstructStringGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectBehaviour("tString", asBEHAVE_DESTRUCT,   "void f()",                    asFUNCTION(DestructStringGeneric),  asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString &opAssign(const tString &in)", asFUNCTION(AssignStringGeneric),    asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(const tString &in)", asFUNCTION(AddAssignStringGeneric), asCALL_GENERIC); assert( r >= 0 );
+	r = engine->RegisterObjectBehaviour("tString", asBEHAVE_CONSTRUCT,  "void f()",                    asFUNCTION(ConstructStringGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectBehaviour("tString", asBEHAVE_CONSTRUCT,  "void f(const tString &in)",    asFUNCTION(CopyConstructStringGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectBehaviour("tString", asBEHAVE_DESTRUCT,   "void f()",                    asFUNCTION(DestructStringGeneric),  asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAssign(const tString &in)", asFUNCTION(AssignStringGeneric),    asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(const tString &in)", asFUNCTION(AddAssignStringGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
 
-	r = engine->RegisterObjectMethod("tString", "bool opEquals(const tString &in) const", asFUNCTION(StringEqualsGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "int opCmp(const tString &in) const", asFUNCTION(StringCmpGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString opAdd(const tString &in) const", asFUNCTION(StringAddGeneric), asCALL_GENERIC); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "bool opEquals(const tString &in) const", asFUNCTION(StringEqualsGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "int opCmp(const tString &in) const", asFUNCTION(StringCmpGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString opAdd(const tString &in) const", asFUNCTION(StringAddGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
 
 	// Register the object methods
-	r = engine->RegisterObjectMethod("tString", "uint length() const", asFUNCTION(StringLengthGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "void resize(uint)",   asFUNCTION(StringResizeGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "uint get_length() const", asFUNCTION(StringLengthGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "void set_length(uint)", asFUNCTION(StringResizeGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "bool isEmpty() const", asFUNCTION(StringIsEmptyGeneric), asCALL_GENERIC); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "uint length() const", asFUNCTION(StringLengthGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "void resize(uint)",   asFUNCTION(StringResizeGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "uint get_length() const", asFUNCTION(StringLengthGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "void set_length(uint)", asFUNCTION(StringResizeGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "bool isEmpty() const", asFUNCTION(StringIsEmptyGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
 
 	// Register the index operator, both as a mutator and as an inspector
-	r = engine->RegisterObjectMethod("tString", "uint8 &opIndex(uint)", asFUNCTION(StringCharAtGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "const uint8 &opIndex(uint) const", asFUNCTION(StringCharAtGeneric), asCALL_GENERIC); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "uint8 &opIndex(uint)", asFUNCTION(StringCharAtGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "const uint8 &opIndex(uint) const", asFUNCTION(StringCharAtGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
 
 	// Automatic conversion from values
-	r = engine->RegisterObjectMethod("tString", "tString &opAssign(double)", asFUNCTION(AssignDouble2StringGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(double)", asFUNCTION(AddAssignDouble2StringGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString opAdd(double) const", asFUNCTION(AddString2DoubleGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString opAdd_r(double) const", asFUNCTION(AddDouble2StringGeneric), asCALL_GENERIC); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAssign(double)", asFUNCTION(AssignDouble2StringGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(double)", asFUNCTION(AddAssignDouble2StringGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString opAdd(double) const", asFUNCTION(AddString2DoubleGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString opAdd_r(double) const", asFUNCTION(AddDouble2StringGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
 
-	r = engine->RegisterObjectMethod("tString", "tString &opAssign(int)", asFUNCTION(AssignInt2StringGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(int)", asFUNCTION(AddAssignInt2StringGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString opAdd(int) const", asFUNCTION(AddString2IntGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString opAdd_r(int) const", asFUNCTION(AddInt2StringGeneric), asCALL_GENERIC); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAssign(int)", asFUNCTION(AssignInt2StringGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(int)", asFUNCTION(AddAssignInt2StringGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString opAdd(int) const", asFUNCTION(AddString2IntGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString opAdd_r(int) const", asFUNCTION(AddInt2StringGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
 
-	r = engine->RegisterObjectMethod("tString", "tString &opAssign(uint)", asFUNCTION(AssignUInt2StringGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(uint)", asFUNCTION(AddAssignUInt2StringGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString opAdd(uint) const", asFUNCTION(AddString2UIntGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString opAdd_r(uint) const", asFUNCTION(AddUInt2StringGeneric), asCALL_GENERIC); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAssign(uint)", asFUNCTION(AssignUInt2StringGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(uint)", asFUNCTION(AddAssignUInt2StringGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString opAdd(uint) const", asFUNCTION(AddString2UIntGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString opAdd_r(uint) const", asFUNCTION(AddUInt2StringGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
 
-	r = engine->RegisterObjectMethod("tString", "tString &opAssign(bool)", asFUNCTION(AssignBool2StringGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(bool)", asFUNCTION(AddAssignBool2StringGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString opAdd(bool) const", asFUNCTION(AddString2BoolGeneric), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "tString opAdd_r(bool) const", asFUNCTION(AddBool2StringGeneric), asCALL_GENERIC); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAssign(bool)", asFUNCTION(AssignBool2StringGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString &opAddAssign(bool)", asFUNCTION(AddAssignBool2StringGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString opAdd(bool) const", asFUNCTION(AddString2BoolGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString opAdd_r(bool) const", asFUNCTION(AddBool2StringGeneric), asCALL_GENERIC); HPL_Assert( r >= 0 );
 
-	r = engine->RegisterObjectMethod("tString", "tString substr(uint start = 0, int count = -1) const", asFUNCTION(StringSubString_Generic), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "int findFirst(const tString &in, uint start = 0) const", asFUNCTION(StringFindFirst_Generic), asCALL_GENERIC); assert( r >= 0 );
-	r = engine->RegisterObjectMethod("tString", "int findLast(const tString &in, int start = -1) const", asFUNCTION(StringFindLast_Generic), asCALL_GENERIC); assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "tString substr(uint start = 0, int count = -1) const", asFUNCTION(StringSubString_Generic), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "int findFirst(const tString &in, uint start = 0) const", asFUNCTION(StringFindFirst_Generic), asCALL_GENERIC); HPL_Assert( r >= 0 );
+	r = engine->RegisterObjectMethod("tString", "int findLast(const tString &in, int start = -1) const", asFUNCTION(StringFindLast_Generic), asCALL_GENERIC); HPL_Assert( r >= 0 );
 
-	r = engine->RegisterGlobalFunction("tString formatInt(int64 val, const tString &in options, uint width = 0)", asFUNCTION(formatInt_Generic), asCALL_GENERIC); assert(r >= 0);
-	r = engine->RegisterGlobalFunction("tString formatFloat(double val, const tString &in options, uint width = 0, uint precision = 0)", asFUNCTION(formatFloat_Generic), asCALL_GENERIC); assert(r >= 0);
-	r = engine->RegisterGlobalFunction("int64 parseInt(const tString &in, uint base = 10, uint &out byteCount = 0)", asFUNCTION(parseInt_Generic), asCALL_GENERIC); assert(r >= 0);
-	r = engine->RegisterGlobalFunction("double parseFloat(const tString &in, uint &out byteCount = 0)", asFUNCTION(parseFloat_Generic), asCALL_GENERIC); assert(r >= 0);
+	r = engine->RegisterGlobalFunction("tString formatInt(int64 val, const tString &in options, uint width = 0)", asFUNCTION(formatInt_Generic), asCALL_GENERIC); HPL_Assert(r >= 0);
+	r = engine->RegisterGlobalFunction("tString formatFloat(double val, const tString &in options, uint width = 0, uint precision = 0)", asFUNCTION(formatFloat_Generic), asCALL_GENERIC); HPL_Assert(r >= 0);
+	r = engine->RegisterGlobalFunction("int64 parseInt(const tString &in, uint base = 10, uint &out byteCount = 0)", asFUNCTION(parseInt_Generic), asCALL_GENERIC); HPL_Assert(r >= 0);
+	r = engine->RegisterGlobalFunction("double parseFloat(const tString &in, uint &out byteCount = 0)", asFUNCTION(parseFloat_Generic), asCALL_GENERIC); HPL_Assert(r >= 0);
 }
 
 void RegisterScriptTString(asIScriptEngine * engine)

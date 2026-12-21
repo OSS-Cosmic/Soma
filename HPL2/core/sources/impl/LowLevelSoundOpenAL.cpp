@@ -220,7 +220,7 @@ namespace hpl {
 
 		mbLogSounds = abEnableLowLevelLog;
 		
-		Log(" Initializing OpenAL\n");
+		HPL_Info("System", " Initializing OpenAL");
 
 		cOAL_Init_Params initParams;
 		initParams.mbVoiceManagement = abUseVoiceManagement;
@@ -236,20 +236,20 @@ namespace hpl {
 		initParams.mbUseEFX = abUseEnvAudio;
 
 		if(mbLogSounds)
-			Log("  Sound logging enabled\n");
+			HPL_Info("System", "  Sound logging enabled");
 
 		/////////////////////////////////////////////////////////
 		// List all available devices
-		Log("  Available OpenAL devices:\n");
+		HPL_Info("System", "  Available OpenAL devices:");
 		const tSoundDeviceVec& vSndDevices = GetAvailableSoundDevices();
 		if(vSndDevices.empty())
-			FatalError("   No sound devices available! Check your OpenAL installation\n");
+			HPL_Fatal("System", "   No sound devices available! Check your OpenAL installation");
 
 		for(int i=0;i<(int)vSndDevices.size();++i)
 		{
 			iSoundDeviceIdentifier* pSndDev = vSndDevices[i];
-			Log("   %i. %s", pSndDev->GetID(), pSndDev->GetName().c_str());
-			Log("%s\n", pSndDev->IsDefault()?"(OpenAL default)":"");
+			HPL_Info("System", "   %i. %s%s", pSndDev->GetID(), pSndDev->GetName().c_str(),
+				pSndDev->IsDefault()?" (OpenAL default)":"");
 		}
 
 		/////////////////////////////////////////////////////////
@@ -257,7 +257,7 @@ namespace hpl {
 		const tSoundDeviceVec& vValidSndDevices = GetFilteredSoundDevices();
 		if(vValidSndDevices.empty())
 		{
-			Warning("  No valid sound devices available! Using implementation default\n");
+			HPL_Warning("System", false, "  No valid sound devices available! Using implementation default");
 			alSoundDeviceID = -2;
 		}
 
@@ -300,7 +300,7 @@ namespace hpl {
 			}
 		}
 
-		Log("  Trying to open device \'%s\'... ", initParams.msDeviceName.c_str());
+		HPL_Info("System", "  Trying to open device \'%s\'... ", initParams.msDeviceName.c_str());
 		tString sLogFileName = cString::ReplaceCharTo(initParams.msDeviceName, " ", "_");
 		OAL_SetupLogging(mbLogSounds, eOAL_LogOutput_File, eOAL_LogVerbose_High, "HPL_OpenAL_" + sLogFileName);
 
@@ -310,7 +310,7 @@ namespace hpl {
 		// If the above failed, try to get first valid device that works
 		if(mbInitialized==false)
 		{
-			Log("Failed\n  Finding first device matching filter that works... ");
+			HPL_Info("System", "Failed\n  Finding first device matching filter that works... ");
 
 			for(int i=0;i<(int)vValidSndDevices.size();++i)
 			{
@@ -322,7 +322,7 @@ namespace hpl {
 				if(mbInitialized)
 				{
 					alSoundDeviceID = pDev->GetID();
-					Log("  Device name: %s\n", pDev->GetName().c_str() );
+					HPL_Info("System", "  Device name: %s", pDev->GetName().c_str() );
 
 					break;
 				}
@@ -333,7 +333,7 @@ namespace hpl {
 		// If all the above fails, try default device out of all available
 		if(mbInitialized==false)
 		{
-			Log("Failed\n  Trying with default device... ");
+			HPL_Info("System", "Failed\n  Trying with default device... ");
 
 			for(int i=0;i<(int)vSndDevices.size();++i)
 			{
@@ -347,7 +347,7 @@ namespace hpl {
 				if(mbInitialized)
 				{
 					alSoundDeviceID = pDev->GetID();
-					Log("  Device name: %s\n", pDev->GetName().c_str() );
+					HPL_Info("System", "  Device name: %s", pDev->GetName().c_str() );
 
 					break;
 				}
@@ -358,7 +358,7 @@ namespace hpl {
 		// If the above fails, let OpenAL choose
 		if(mbInitialized==false)
 		{
-			Log("Failed\n  Trying to let your OpenAL driver pick the device... ");
+			HPL_Info("System", "Failed\n  Trying to let your OpenAL driver pick the device... ");
 
 			initParams.msDeviceName = "";
 			mbInitialized = OAL_Init(initParams);
@@ -375,7 +375,7 @@ namespace hpl {
 						break;
 					}
 				}
-				Log("  Device name: %s\n", sDeviceName.c_str());
+				HPL_Info("System", "  Device name: %s", sDeviceName.c_str());
 			}
 		}
 
@@ -383,19 +383,19 @@ namespace hpl {
 		// If none of the above worked, then we are pretty much screwed
 		if(mbInitialized==false)
 		{
-			FatalError("Failed! Check your OpenAL installation\n");
+			HPL_Fatal("System", "Failed! Check your OpenAL installation");
 			return;
 		}
 
 		mlCurrentSoundDevID = alSoundDeviceID;
-		Log("Success!\n");
+		HPL_Info("System", "Success!");
 	
 		OAL_SetDistanceModel(eOAL_DistanceModel_None);
 
 		
 		//Log("  Device name: %s\n", OAL_Info_GetDeviceName() );
-		Log("  Number of mono sources: %d\n", OAL_Info_GetNumSources());
-		Log("  Streaming setup: %d Buffers x %d bytes each\n", OAL_Info_GetStreamBufferCount(), OAL_Info_GetStreamBufferSize());
+		HPL_Info("System", "  Number of mono sources: %d", OAL_Info_GetNumSources());
+		HPL_Info("System", "  Streaming setup: %d Buffers x %d bytes each", OAL_Info_GetStreamBufferCount(), OAL_Info_GetStreamBufferSize());
 
         //Log(" Vendor name: %s\n", pDeviceInfo->sVendorName );
 		//Log(" Renderer: %s\n", pDeviceInfo->sRenderer );
@@ -417,10 +417,10 @@ namespace hpl {
 
 				SetEnvVolume(1.0f);
 
-				Log("  Setting up Environmental Audio...Success.\n");
+				HPL_Info("System", "  Setting up Environmental Audio...Success.");
 			}
 			else
-				Log("  Setting up Environmental Audio...Failed.\n");
+				HPL_Info("System", "  Setting up Environmental Audio...Failed.");
 		}
 		#endif
 			      

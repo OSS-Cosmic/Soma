@@ -112,7 +112,7 @@ namespace hpl {
 		//Get the interface
 		mpInterface = HaptX::GetHaptXInterface();
 		if (!mpInterface){ 
-			Error("Failed to retrieve HaptX interface\n");
+			HPL_Error("System", false, "Failed to retrieve HaptX interface");
 			return false;
 		}
 		gpInterface = mpInterface;
@@ -124,7 +124,7 @@ namespace hpl {
 									_W("Windows 32 bit"),
 									_W("4VTJ-W7EH-DQUF-JADW")) != HX_SUCCESS)
 		{
-			Error("HaptXInit failed\n");
+			HPL_Error("System", false, "HaptXInit failed");
 			HaptX::ReleaseHaptXInterface();
 			return false;
 		}
@@ -135,7 +135,7 @@ namespace hpl {
 		mpInterface->AllDevicesEnum(HapticDeviceEnumFunc);
 		mDeviceID = gDeviceID;
 		if (mDeviceID < 0){
-			Error("Failed to create a device. Please make sure the Touch Controller is connected.\n");
+			HPL_Error("System", false, "Failed to create a device. Please make sure the Touch Controller is connected.");
 			HaptX::ReleaseHaptXInterface();
 			return false;
 		}
@@ -680,7 +680,7 @@ namespace hpl {
 		////////////////////////////////
 		//Box
 		pMesh = pMeshHandler->LoadMesh(_W("core/haptx/haptx_shape_box.dae"),0);
-		if(pMesh==NULL) FatalError("Could not load mesh core/haptx/haptx_shape_box.dae!\n");
+		if(pMesh==NULL) HPL_Fatal("System", "Could not load mesh core/haptx/haptx_shape_box.dae!");
 
 		mvShapeModels[eHaptXShapeModelType_Box] = CreateShapeModelFromMesh(pMesh);
 		hplDelete(pMesh);
@@ -688,7 +688,7 @@ namespace hpl {
 		////////////////////////////////
 		//Cylinder
 		pMesh = pMeshHandler->LoadMesh(_W("core/haptx/haptx_shape_cylinder.dae"),0);
-		if(pMesh==NULL) FatalError("Could not load mesh core/haptx/haptx_shape_cylinder.dae!\n");
+		if(pMesh==NULL) HPL_Fatal("System", "Could not load mesh core/haptx/haptx_shape_cylinder.dae!");
 
 		mvShapeModels[eHaptXShapeModelType_Cylinder] = CreateShapeModelFromMesh(pMesh);
 		hplDelete(pMesh);
@@ -696,7 +696,7 @@ namespace hpl {
 		////////////////////////////////
 		//Capsule
 		pMesh = pMeshHandler->LoadMesh(_W("core/haptx/haptx_shape_cylinder.dae"),0);
-		if(pMesh==NULL) FatalError("Could not load mesh core/haptx/haptx_shape_cylinder.dae!\n");
+		if(pMesh==NULL) HPL_Fatal("System", "Could not load mesh core/haptx/haptx_shape_cylinder.dae!");
 
 		mvShapeModels[eHaptXShapeModelType_Capsule] = CreateShapeModelFromMesh(pMesh);
 		hplDelete(pMesh);
@@ -704,7 +704,7 @@ namespace hpl {
 		////////////////////////////////
 		//Sphere
 		pMesh = pMeshHandler->LoadMesh(_W("core/haptx/haptx_shape_sphere.dae"),0);
-		if(pMesh==NULL) FatalError("Could not load mesh core/haptx/haptx_shape_sphere.dae!\n");
+		if(pMesh==NULL) HPL_Fatal("System", "Could not load mesh core/haptx/haptx_shape_sphere.dae!");
 
 		mvShapeModels[eHaptXShapeModelType_Sphere] = CreateShapeModelFromMesh(pMesh);
 		hplDelete(pMesh);
@@ -728,7 +728,7 @@ namespace hpl {
 
 	void cLowLevelHapticHaptX::HaptXMsgCallback(int alSeverity, std::wstring asMessage)
 	{
-		Log("%s", cString::To8Char(asMessage).c_str());
+		HPL_Info("System", "%s", cString::To8Char(asMessage).c_str());
 	}
 	
 	//-----------------------------------------------------------------------

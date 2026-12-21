@@ -19,6 +19,7 @@
 
 #ifndef LUX_PROP_H
 #define LUX_PROP_H
+#include <atomic>
 
 //----------------------------------------------
 
@@ -318,6 +319,11 @@ public:
 private:
 	iPhysicsBodyCallback *mpGameplayBodyCallback = nullptr;
 	bool mbScriptCollisionCallbackActive = false;
+	bool mbBreakOnImpact = false;
+	bool mbBreakOnlyMain = false;
+	float mfBreakMinEnergy = 0;
+	tString msBreakCallback;
+	std::atomic<bool> mbBreakPending{false};
 	bool mbCharCollisionUntilStopped = false;
 public:
 
@@ -513,8 +519,10 @@ protected:
 	cColor mBaseIllumColor = cColor(1,1); // IllumColor/IllumBrightness from the map
 	bool mbEffectColorTintsIllum = false; // set once a script colours the effects
 	// The map's EffectColorMul tints the prop's lights too. Set at load unless the
-	// tint is black (see EffectLightOnColor); derived from the map, not saved.
+	// tint is black on a glowing mesh (see EffectLightOnColor); derived from the
+	// map, not saved.
 	bool mbEffectColorTintsLights = false;
+	bool IsEffectBaseColorBlack() const { return mEffectBaseColor.r <= 0 && mEffectBaseColor.g <= 0 && mEffectBaseColor.b <= 0; }
 	cColor mEffectBaseColorFadeStart;
 	cColor mEffectBaseColorFadeGoal;
 	float mfEffectBaseColorFadeTime;

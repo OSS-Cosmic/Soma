@@ -18,6 +18,7 @@
  */
 
 #include "EntityWrapperStaticObject.h"
+#include "system/Trace.h"
 
 #include "EditorBaseClasses.h"
 #include "EditorWorld.h"
@@ -298,7 +299,7 @@ iEngineEntity* cEntityWrapperStaticObject::CreateSpecificEngineEntity()
 			mpData->SetString(eStaticObjectStr_Filename, msFilename);
 		}
 		else
-			Log("Error creating Entity named %s, ID %d\n", msName.c_str(), mlID);
+			HPL_Info("Editor", "Error creating Entity named %s, ID %d", msName.c_str(), mlID);
 	}
 
 	return hplNew(cEngineEntityLoadedMesh,(this, msFilename));

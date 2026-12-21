@@ -1,4 +1,5 @@
 #include "graphics/WaterReflectionPass.h"
+#include "system/Trace.h"
 
 #include "graphics/Graphics.h"
 #include "graphics/GlobalManagedSets.h"
@@ -221,8 +222,8 @@ WaterReflectionViewportState::~WaterReflectionViewportState() {
 }
 
 void WaterReflectionPass::Initialize(cGraphics *graphics, cResources *resources) {
-  assert(graphics != nullptr);
-  assert(resources != nullptr);
+  HPL_Assert(graphics != nullptr);
+  HPL_Assert(resources != nullptr);
   m_graphics = graphics;
 
   const RIBindlessLayout externalLayouts[] = {
@@ -276,7 +277,7 @@ void WaterReflectionPass::Initialize(cGraphics *graphics, cResources *resources)
 }
 
 void WaterReflectionPass::Dispose(cGraphics *graphics) {
-  assert(graphics != nullptr);
+  HPL_Assert(graphics != nullptr);
   m_guide.dispose(&graphics->device);
   m_reduce.dispose(&graphics->device);
   m_trace.dispose(&graphics->device);
@@ -285,7 +286,7 @@ void WaterReflectionPass::Dispose(cGraphics *graphics) {
 
 void WaterReflectionPass::BeginFrame(WaterReflectionViewportState &state,
                                      const WaterReflectionFrameDesc &desc) {
-  assert(m_graphics != nullptr);
+  HPL_Assert(m_graphics != nullptr);
   WaterReflectionViewportState::Impl &impl = *state.m_impl;
   impl.graphics = m_graphics;
   impl.frameBarrierIssued = false;
@@ -347,7 +348,7 @@ bool WaterReflectionViewportState::Impl::ensureScratch() {
   if (hasScratch())
     return true;
 
-  assert(graphics != nullptr);
+  HPL_Assert(graphics != nullptr);
   if (!createScratchImage(
           graphics, width, height, RI_FORMAT_RGBA32_SFLOAT,
           RI_USAGE_COLOR_ATTACHMENT | RI_USAGE_SHADER_RESOURCE,
@@ -458,7 +459,7 @@ WaterReflectionResult WaterReflectionPass::RecordSurface(
     return result;
 
   cGraphics *graphics = impl.graphics;
-  assert(graphics != nullptr);
+  HPL_Assert(graphics != nullptr);
 
   {
     RIGpuScope scope(&graphics->profiler, cmd, "Water.Guide");

@@ -1,4 +1,5 @@
 #include "graphics/RITypes.h"
+#include "system/Trace.h"
 #include "graphics/RID3D12.h"
 #include <cassert>
 
@@ -39,7 +40,7 @@ void RIAccelStructure::setDebugObjectName(struct RIDevice *device,
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 

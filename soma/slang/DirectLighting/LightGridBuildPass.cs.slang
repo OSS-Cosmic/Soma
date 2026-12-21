@@ -259,7 +259,7 @@ void binLights(uint3 dispatchThreadId: SV_DispatchThreadID)
             continue;
         // RectLight.sample divides intensity by the emitter area (UE semantics),
         // so rank on the same quantity or a large panel outranks everything.
-        float area = max(al.width * al.height, 1.0e-4f);
+        float area = max(al.width * al.height * (al.disk != 0u ? 0.78539816f : 1.0f), 1.0e-4f);
         float w = cellLightWeight(al.position, lightMaxChannel(al.color) * al.intensity / area, al.radius, cellCenter);
         if (al.radius > 0.f)
             top.insert(packLightId(kLightTypeArea, a), w);

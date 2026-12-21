@@ -707,7 +707,7 @@ bool CreateViewportColorTexture(struct RIDevice *device, uint32_t width,
 	desc.usage = usage;
 	RITexture t = RITexture::create(device, desc);
 	if (t.isEmpty()) {
-		Error("%s: failed to create %ux%u color image\n", what, width, height);
+		HPL_Error("Scene", false, "%s: failed to create %ux%u color image", what, width, height);
 		*tex = {};
 		return false;
 	}
@@ -719,7 +719,7 @@ bool CreateViewportColorTexture(struct RIDevice *device, uint32_t width,
 	viewDesc.layerNum = 1;
 	RITextureView v = RITextureView::create(device, &t, viewDesc);
 	if (v.isEmpty()) {
-		Error("%s: failed to create image view\n", what);
+		HPL_Error("Scene", false, "%s: failed to create image view", what);
 		t.dispose(device);
 		*tex = {};
 		*view = {};
@@ -750,7 +750,7 @@ bool CreateViewportAttachmentTexture(struct RIDevice *device, uint32_t width,
 	desc.usage = usage;
 	RITexture t = RITexture::create(device, desc);
 	if (t.isEmpty()) {
-		Error("%s: failed to create %ux%u image\n", what, width, height);
+		HPL_Error("Scene", false, "%s: failed to create %ux%u image", what, width, height);
 		*tex = {};
 		return false;
 	}
@@ -762,7 +762,7 @@ bool CreateViewportAttachmentTexture(struct RIDevice *device, uint32_t width,
 	viewDesc.layerNum = layerNum;
 	RITextureView v = RITextureView::create(device, &t, viewDesc);
 	if (v.isEmpty()) {
-		Error("%s: failed to create image view\n", what);
+		HPL_Error("Scene", false, "%s: failed to create image view", what);
 		t.dispose(device);
 		*tex = {};
 		return false;
@@ -903,7 +903,7 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 		if(RIIsTargetSelected(RI_DEVICE_API_D3D12) &&
 		   aView.d3d12.viewType != RI_VIEWTYPE_COLOR_ATTACHMENT)
 		{
-			Warning("%s: target view is not a COLOR_ATTACHMENT view; skipping delivery\n", asLabel);
+			HPL_Warning("Scene", false, "%s: target view is not a COLOR_ATTACHMENT view; skipping delivery", asLabel);
 			return;
 		}
 #endif
@@ -1127,7 +1127,7 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 			latchFailure(reason);
 			if (!mpTemporalProviderUnavailableReasonLogged ||
 					std::strcmp(mpTemporalProviderUnavailableReasonLogged, reason) != 0) {
-				Warning("cViewport: temporal upscaler unavailable: %s\n", reason);
+				HPL_Warning("Scene", false, "cViewport: temporal upscaler unavailable: %s", reason);
 				mpTemporalProviderUnavailableReasonLogged = reason;
 			}
 			ReleaseTemporalProvider();
@@ -1166,7 +1166,7 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 			if (!mpTemporalUpscalerProvider) {
 				latchFailure(kTemporalProviderCreationFailed);
 				ReleaseTemporalProvider();
-				Warning("cViewport: temporal upscaler preparation failed: %s\n",
+				HPL_Warning("Scene", false, "cViewport: temporal upscaler preparation failed: %s",
 						kTemporalProviderCreationFailed);
 				return false;
 			}
@@ -1181,7 +1181,7 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 					renderExtent, displayExtent, effective.quality)) {
 			latchFailure(kTemporalProviderInvalidRenderExtent);
 			ReleaseTemporalProvider();
-			Warning("cViewport: temporal upscaler preparation failed: %s\n",
+			HPL_Warning("Scene", false, "cViewport: temporal upscaler preparation failed: %s",
 					kTemporalProviderInvalidRenderExtent);
 			return false;
 		}
@@ -1190,7 +1190,7 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 					effective, renderExtent, displayExtent, cntx)) {
 			latchFailure(kTemporalProviderPreparationFailed);
 			ReleaseTemporalProvider();
-			Warning("cViewport: temporal upscaler preparation failed: %s\n",
+			HPL_Warning("Scene", false, "cViewport: temporal upscaler preparation failed: %s",
 					kTemporalProviderPreparationFailed);
 			return false;
 		}
@@ -1226,7 +1226,7 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 		// swapchain-image backbuffer would race this evaluation's feed blit.
 		if(mlLastEvaluatedFrame == pGraphics->frameIndex)
 		{
-			assert(false && "cViewport::Evaluate called twice in one frame");
+			HPL_Assert(false, "cViewport::Evaluate called twice in one frame");
 			return false;
 		}
 		mlLastEvaluatedFrame = pGraphics->frameIndex;
@@ -1280,8 +1280,8 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 			mTemporalHistoryReset = true;
 		if (extentDecision.devRenderScaleIgnored &&
 				!mbDevRenderScaleIgnoredLogged) {
-				Warning("cViewport: development render scale %.3f ignored because "
-						"the temporal upscaler owns the render extent\n",
+				HPL_Warning("Scene", false, "cViewport: development render scale %.3f ignored because "
+						"the temporal upscaler owns the render extent",
 						fDevScale);
 				mbDevRenderScaleIgnoredLogged = true;
 			}
@@ -2000,7 +2000,7 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 
 	void cViewport::AddGuiSet(cGuiSet *apSet)
 	{
-		assert(std::find(m_guiSets.begin(), m_guiSets.end(), apSet) == m_guiSets.end() && "cViewport::AddGuiSet called twice with the same set");
+		HPL_Assert(std::find(m_guiSets.begin(), m_guiSets.end(), apSet) == m_guiSets.end(), "cViewport::AddGuiSet called twice with the same set");
 		m_guiSets.push_back(apSet);
 	}
 	void cViewport::RemoveGuiSet(cGuiSet *apSet)

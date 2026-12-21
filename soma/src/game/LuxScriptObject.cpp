@@ -1,4 +1,5 @@
 #include <cstdlib>
+#include "system/Trace.h"
 #include "LuxScriptObject.h"
 #include "LuxMap.h"
 #include "LuxMapHandler.h"
@@ -51,7 +52,7 @@ struct cLuxScriptObject::cCall
 			// GetDeclaration returns a shared buffer: copy each before formatting.
 			const tString sFunc = mpFunc->GetDeclaration();
 			const tString sExFunc = pExFunc ? pExFunc->GetDeclaration() : "?";
-			Error("Script exception in '%s' (%s): %s [at '%s' %s:%d]\n", sFunc.c_str(), msModule.c_str(),
+			HPL_Error("Game", false, "Script exception in '%s' (%s): %s [at '%s' %s:%d]", sFunc.c_str(), msModule.c_str(),
 				  mpCtx->GetExceptionString() ? mpCtx->GetExceptionString() : "",
 				  sExFunc.c_str(), pSection ? pSection : "?", lLine);
 			return false;
@@ -97,7 +98,7 @@ bool cLuxScriptObject::Load(const tString& asObjName, const tString& asFile, con
 	mpScript = dynamic_cast<cSqScript*>(mpScriptHandle.Get());
 	if(mpScript==NULL)
 	{
-		Error("Could not load script '%s' for class '%s'\n%s\n", asFile.c_str(), asClass.c_str(), sMessages.c_str());
+		HPL_Error("Game", false, "Could not load script '%s' for class '%s'\n%s", asFile.c_str(), asClass.c_str(), sMessages.c_str());
 		mpScriptHandle = {};
 		return false;
 	}
@@ -113,7 +114,7 @@ bool cLuxScriptObject::Load(const tString& asObjName, const tString& asFile, con
 	}
 	if(mpObject==NULL)
 	{
-		Error("Could not create script class '%s' in '%s'\n", asClass.c_str(), asFile.c_str());
+		HPL_Error("Game", false, "Could not create script class '%s' in '%s'", asClass.c_str(), asFile.c_str());
 		mpScript = NULL;
 		mpScriptHandle = {};
 		return false;
@@ -364,7 +365,7 @@ bool cLuxScriptObject::RunGlobalFunc(const tString& asObjName, const tString& as
 		if(pMap && pMap->GetName()==asObjName && pMap->RunScriptMethodVoidNested("void " + asFunc + "()"))
 			return true;
 
-		Warning("cScript_RunGlobalFunc: no script object '%s' (func '%s')\n", asObjName.c_str(), asFunc.c_str());
+		HPL_Warning("Game", false, "cScript_RunGlobalFunc: no script object '%s' (func '%s')", asObjName.c_str(), asFunc.c_str());
 		return false;
 	}
 	// Retail cScript::RunGlobalFunc (0xd97a30) also accepts a base class name,
@@ -381,7 +382,7 @@ bool cLuxScriptObject::RunGlobalFunc(const tString& asObjName, const tString& as
 	tString sDecl = "void " + asFunc + "()";
 	if(pObj->CallVoid(sDecl.c_str())==false)
 	{
-		Warning("cScript_RunGlobalFunc: '%s' has no '%s'\n", asObjName.c_str(), sDecl.c_str());
+		HPL_Warning("Game", false, "cScript_RunGlobalFunc: '%s' has no '%s'", asObjName.c_str(), sDecl.c_str());
 		return false;
 	}
 	return true;

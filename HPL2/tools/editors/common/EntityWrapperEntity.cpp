@@ -18,6 +18,7 @@
  */
 
 #include "EntityWrapperEntity.h"
+#include "system/Trace.h"
 
 #include "EditorBaseClasses.h"
 #include "EditorWorld.h"
@@ -106,7 +107,7 @@ bool cEntityWrapperTypeEntity::ResolveEntFileTypes(const tString& asFilename,
 		}
 		else
 		{
-			Log("Could not read entity file '%s' to find its type\n", asFilename.c_str());
+			HPL_Info("Editor", "Could not read entity file '%s' to find its type", asFilename.c_str());
 		}
 	}
 
@@ -150,7 +151,7 @@ bool cEntityWrapperTypeEntity::IsAppropriateType(tinyxml2::XMLElement* apElement
 		else
 		{
 			if(sCheckedSubType!="")
-				Log("Inconsistency found in file %s : no subtype %s in type %s\n", sFilename.c_str(), sCheckedSubType.c_str(), sType.c_str());
+				HPL_Info("Editor", "Inconsistency found in file %s : no subtype %s in type %s", sFilename.c_str(), sCheckedSubType.c_str(), sType.c_str());
 
 			return true;
 		}
@@ -184,7 +185,7 @@ bool cEntityWrapperTypeEntity::IsAppropriateDefaultType(tinyxml2::XMLElement* ap
 	if(mpUserType->GetDefinition()->GetType(sCheckedType)==NULL)
 	{
 		mpWorld->SetShowLoadErrorPopUp();
-		Log("Inconsistency found in file %s : no entity type %s is defined\n", sFilename.c_str(), sCheckedType.c_str());
+		HPL_Info("Editor", "Inconsistency found in file %s : no entity type %s is defined", sFilename.c_str(), sCheckedType.c_str());
 		return true;
 	}
 
@@ -662,7 +663,7 @@ iEngineEntity* cEntityWrapperEntity::CreateSpecificEngineEntity()
 			mpData->SetString(eEntityStr_Filename, msFilename);
 		}
 		else
-			Log("Error creating Entity named %s, ID %d\n", msName.c_str(), mlID);
+			HPL_Info("Editor", "Error creating Entity named %s, ID %d", msName.c_str(), mlID);
 	}
 
 	// Map-load path: msFilename can be resolved from the file index right here,

@@ -48,7 +48,7 @@ namespace hpl {
 	iResourceBase::~iResourceBase()
 	{
 		if(mbLogDestruction && mbLogCreateAndDelete)
-			Log("  Destroyed resource '%s'\n",msName.c_str());
+			HPL_Info("Resources", "  Destroyed resource '%s'",msName.c_str());
 	}
 	//-----------------------------------------------------------------------
 

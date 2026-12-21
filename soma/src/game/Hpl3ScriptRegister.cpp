@@ -68,7 +68,7 @@ void StubCall(asIScriptGeneric *g) {
   {
     std::lock_guard<std::mutex> lock(gStubMutex);
     if (gStubCalls[f->GetId()]++ == 0) {
-      Log("[hpl3 script] unimplemented: %s\n", f->GetDeclaration(true, true));
+      HPL_Info("Game", "[hpl3 script] unimplemented: %s", f->GetDeclaration(true, true));
     }
   }
   asDWORD flags = 0;
@@ -333,13 +333,13 @@ void RegisterAll(asIScriptEngine *engine) {
     const bool bExisted = ot && ot->GetMethodByDecl(kMethods[i].decl);
     RegMethod(kMethods[i].type, kMethods[i].decl, &StubCall);
     if (bListStubs && !bExisted && ot && ot->GetMethodByDecl(kMethods[i].decl))
-      Log("[hpl3 script] stub: %s::%s\n", kMethods[i].type, kMethods[i].decl);
+      HPL_Info("Game", "[hpl3 script] stub: %s::%s", kMethods[i].type, kMethods[i].decl);
   }
   for (size_t i = 0; i < kGlobalFunctionCount; ++i) {
     const bool bExisted = bListStubs && engine->GetGlobalFunctionByDecl(kGlobalFunctions[i]);
     RegFunc(kGlobalFunctions[i], &StubCall);
     if (bListStubs && !bExisted && engine->GetGlobalFunctionByDecl(kGlobalFunctions[i]))
-      Log("[hpl3 script] stub: %s\n", kGlobalFunctions[i]);
+      HPL_Info("Game", "[hpl3 script] stub: %s", kGlobalFunctions[i]);
   }
   for (size_t i = 0; i < kRefPropCount; ++i) {
     std::string type, name;
@@ -379,7 +379,7 @@ int RegisterHpl3ScriptApi(asIScriptEngine *engine) {
 
 void LogStubSummary() {
   std::lock_guard<std::mutex> lock(gStubMutex);
-  Log("[hpl3 script] %d distinct unimplemented functions called\n", (int)gStubCalls.size());
+  HPL_Info("Game", "[hpl3 script] %d distinct unimplemented functions called", (int)gStubCalls.size());
 }
 
 std::string ScriptCallerInfo() {

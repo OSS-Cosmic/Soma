@@ -18,6 +18,7 @@
  */
 
 #include "stdafx.h"
+#include "system/Trace.h"
 #include "SimpleCamera.h"
 
 cSimpleCamera::cSimpleCamera(const tString& asAppName,cEngine *apGame, cWorld *apWorld, float afSpeed,cVector3f avStartPos,bool abShowFPS, bool abLoadSkin)
@@ -149,10 +150,10 @@ cSimpleCamera::~cSimpleCamera()
 
 void cSimpleCamera::ListContainerData(cRenderableSet *apSet)
 {
-	Log("Objects: %d\n", apSet->Size());
+	HPL_Info("Test", "Objects: %d", apSet->Size());
 	for(iRenderable *pObject : apSet->GetObjects())
 	{
-		Log("  '%s' Size: (%s) Pos: (%s)\n", pObject->GetName().c_str(), pObject->GetBoundingVolume()->GetSize().ToString().c_str(),
+		HPL_Info("Test", "  '%s' Size: (%s) Pos: (%s)", pObject->GetName().c_str(), pObject->GetBoundingVolume()->GetSize().ToString().c_str(),
 											pObject->GetBoundingVolume()->GetWorldCenter().ToString().c_str());
 	}
 }
@@ -193,20 +194,20 @@ void cSimpleCamera::Update(float afFrameTime)
 	{
 		//Log("Pos: %s Pitch: %f Yaw: %f\n", pCam->GetPosition().ToString().c_str(), pCam->GetPitch(),pCam->GetYaw());
 		cVector3f vPos = mpCamera->GetPosition();
-		Log("---- Camera Information -----------\n");
-		Log("Position(cVector3f(%f, %f, %f))\n",vPos.x, vPos.y, vPos.z);
-		Log("Pitch(%f)\n", mpCamera->GetPitch());
-		Log("Yaw(%f)\n", mpCamera->GetYaw());
-		Log("-----------------------------------\n");
+		HPL_Info("Test", "---- Camera Information -----------");
+		HPL_Info("Test", "Position(cVector3f(%f, %f, %f))",vPos.x, vPos.y, vPos.z);
+		HPL_Info("Test", "Pitch(%f)", mpCamera->GetPitch());
+		HPL_Info("Test", "Yaw(%f)", mpCamera->GetYaw());
+		HPL_Info("Test", "-----------------------------------");
 
 		mpViewport->GetRenderSettings()->mbLog =true;
 	}
 
 	if(mpEngine->GetInput()->BecameTriggerd("ListContainerInfo"))
 	{
-		Log("---------- DYNAMIC SET BEGIN --------------\n");
+		HPL_Info("Test", "---------- DYNAMIC SET BEGIN --------------");
 		ListContainerData(mpViewport->GetWorld()->GetRenderableSet(eWorldContainerType_Dynamic));
-		Log("---------- DYNAMIC SET END --------------\n");
+		HPL_Info("Test", "---------- DYNAMIC SET END --------------");
 	}
 
 	if(mbActive== false) return;

@@ -106,7 +106,7 @@ namespace hpl {
 	{
 		if(avCorner1==avCorner2)
 		{
-			Error("CreatePlane failed: plane corners are coincident. Plane name: %s\n", asName.c_str());
+			HPL_Error("Graphics", false, "CreatePlane failed: plane corners are coincident. Plane name: %s", asName.c_str());
 			return NULL;
 		}
 
@@ -125,7 +125,7 @@ namespace hpl {
 		}
 		if(lPlaneNormalAxis<0 || lNumSameCoords>1)
 		{
-			Error("CreatePlane failed: plane corners are not coplanar. Plane name: %s\n", asName.c_str());
+			HPL_Error("Graphics", false, "CreatePlane failed: plane corners are not coplanar. Plane name: %s", asName.c_str());
 			return NULL;
 		}
 

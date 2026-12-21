@@ -313,7 +313,7 @@ namespace hpl {
 
 		if(hpl::SaveXmlFile(xmlDoc, sSaveFile)==false)
 		{
-			Error("Couldn't save XML file %s\n",sSaveFile.c_str());
+			HPL_Error("AI", false, "Couldn't save XML file %s",sSaveFile.c_str());
 			return;
 		}
 	}
@@ -334,7 +334,7 @@ namespace hpl {
 		tinyxml2::XMLDocument xmlDoc;
 		if(hpl::LoadXmlFile(xmlDoc, sSaveFile)==false || xmlDoc.RootElement()==NULL)
 		{
-			Warning("Couldn't open XML file %s\n",cString::To8Char(sSaveFile).c_str());
+			HPL_Warning("AI", false, "Couldn't open XML file %s",cString::To8Char(sSaveFile).c_str());
 			return;
 		}
 

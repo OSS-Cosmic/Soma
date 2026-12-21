@@ -18,6 +18,7 @@
  */
 
 #include "EditorViewport.h"
+#include "system/Trace.h"
 
 #include "EditorBaseClasses.h"
 #include "EditorGrid.h"
@@ -897,7 +898,7 @@ static std::optional<cTexture> CreatePaneTexture(uint32_t alWidth, uint32_t alHe
 	texture.handle = RITexture::create(&pGraphics->device, desc);
 	if(texture.handle.isEmpty())
 	{
-		Error("EditorViewport: failed to create %ux%u pane image\n", alWidth, alHeight);
+		HPL_Error("Editor", false, "EditorViewport: failed to create %ux%u pane image", alWidth, alHeight);
 		return std::nullopt;
 	}
 
@@ -909,7 +910,7 @@ static std::optional<cTexture> CreatePaneTexture(uint32_t alWidth, uint32_t alHe
 	texture.view = RITextureView::create(&pGraphics->device, &texture.handle, viewDesc);
 	if(texture.view.isEmpty())
 	{
-		Error("EditorViewport: failed to create pane image view\n");
+		HPL_Error("Editor", false, "EditorViewport: failed to create pane image view");
 		texture.handle.dispose(&pGraphics->device);
 		return std::nullopt;
 	}
@@ -983,7 +984,7 @@ void iEditorViewport::UpdateViewport()
 			RITextureView::create(&pGraphics->device, &pPaneTex->handle, viewDesc);
 		if(attachmentView.isEmpty())
 		{
-			Error("EditorViewport: failed to create pane attachment view\n");
+			HPL_Error("Editor", false, "EditorViewport: failed to create pane attachment view");
 			return; // retry next update
 		}
 		mPaneAttachmentView = RISharedPointer<RITextureView>(&pGraphics->device, attachmentView);

@@ -20,6 +20,7 @@
  */
 
 #include "hpl.h"
+#include "system/Trace.h"
 using namespace hpl;
 
 #include "LevelEditor.h"
@@ -589,7 +590,7 @@ void cLevelEditor::OnPostSave() {
 
   int lWritten = FlushPendingEntFiles();
   if (lWritten > 0)
-    Log("[MCP] flushed %d pending entity file(s) to disk on map save\n",
+    HPL_Info("Editor", "[MCP] flushed %d pending entity file(s) to disk on map save",
         lWritten);
 }
 
@@ -633,11 +634,11 @@ void cLevelEditor::OpenInModelEditor(const tString &asEntFile) {
       sParams += " --mcp-token " + msMCPToken;
   }
 
-  Log("[ModelEditor] launching '%ls' with params '%s'\n", sExe.c_str(),
+  HPL_Info("Editor", "[ModelEditor] launching '%ls' with params '%s'", sExe.c_str(),
       sParams.c_str());
 
   if (cPlatform::RunProgram(sExe, cString::To16Char(sParams)) == false)
-    Error("[ModelEditor] failed to launch '%ls'\n", sExe.c_str());
+    HPL_Error("Editor", false, "[ModelEditor] failed to launch '%ls'", sExe.c_str());
 }
 
 //--------------------------------------------------------------------
@@ -662,11 +663,11 @@ void cLevelEditor::OpenInParticleEditor(const tString &asPsFile) {
       sParams += " --mcp-token " + msMCPToken;
   }
 
-  Log("[ParticleEditor] launching '%ls' with params '%s'\n", sExe.c_str(),
+  HPL_Info("Editor", "[ParticleEditor] launching '%ls' with params '%s'", sExe.c_str(),
       sParams.c_str());
 
   if (cPlatform::RunProgram(sExe, cString::To16Char(sParams)) == false)
-    Error("[ParticleEditor] failed to launch '%ls'\n", sExe.c_str());
+    HPL_Error("Editor", false, "[ParticleEditor] failed to launch '%ls'", sExe.c_str());
 }
 
 //--------------------------------------------------------------------
@@ -1201,6 +1202,20 @@ void cLevelEditor::OnUpdate(float afTimeStep) {
   // Keep the scoped shadow world in sync with the scene: poll the session for edits
   // and push them to every placed instance on a short debounce. Driven here (not from
   // a GUI window) so scoped modifications are ALWAYS persisted while scoped.
+  // Another tool rewrote the scoped entity's file. The session's copy is old;
+  // saving it would put the old definition back, so leave without saving.
+  if (mpScopedSession && mbScopeStale) {
+    HPL_Warning("Editor", false, "'%s' changed on disk while being edited in place: leaving the entity, its unsaved edits are dropped",
+                mpScopedSession->GetFile().c_str());
+    TeardownScope(false, true);
+  }
+  mbScopeStale = false;
+  if (GetPrefabManager() && !GetPrefabManager()->mOnForeignChange)
+    GetPrefabManager()->mOnForeignChange = [this](const tString &asFile) {
+      if (mpScopedSession && cPrefabManager::SameFile(asFile, mpScopedSession->GetFile()))
+        mbScopeStale = true;
+    };
+
   if (mpScopedSession)
     mpScopedSession->Update(afTimeStep);
 
@@ -1396,7 +1411,7 @@ void cLevelEditor::OnLoadConfig() {
     if (cPlatform::FolderExists(sExtraDir)) {
       mvExtraSODirs.push_back(sExtraDir);
     } else {
-      Log("Extra StaticObject Directory %ls does not exist\n",
+      HPL_Info("Editor", "Extra StaticObject Directory %ls does not exist",
           sExtraDir.c_str());
     }
 
@@ -1416,7 +1431,7 @@ void cLevelEditor::OnLoadConfig() {
     if (cPlatform::FolderExists(sExtraDir))
       mvExtraEntDirs.push_back(sExtraDir);
     else
-      Log("Extra Entity Directory %ls does not exist\n", sExtraDir.c_str());
+      HPL_Info("Editor", "Extra Entity Directory %ls does not exist", sExtraDir.c_str());
 
     ++j;
   }

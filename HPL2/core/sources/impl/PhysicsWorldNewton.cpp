@@ -58,7 +58,7 @@ namespace hpl {
 		mpNewtonWorld = NewtonCreate();
 
 		if(mpNewtonWorld==NULL){
-			Warning("Couldn't create newton world!\n");
+			HPL_Warning("System", false, "Couldn't create newton world!");
 		}
 		
 		/////////////////////////////////

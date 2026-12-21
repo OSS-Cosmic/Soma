@@ -41,7 +41,7 @@ SLANG_PUBLIC struct RcConstants {
     SLANG_PUBLIC uint slots;
     SLANG_PUBLIC uint secondary;
     SLANG_PUBLIC uint voxelCache; // 1: bounce hits on static geometry use RC/RcVoxel.h (HPL_RC_VOXEL=0 disables)
-    SLANG_PUBLIC uint pad0;
+    SLANG_PUBLIC uint adaptive; // 1: settled probes trace fewer rays (HPL_RC_ADAPTIVE=0 disables)
     SLANG_PUBLIC uint pad1;
     SLANG_PUBLIC uint pad2;
 };
@@ -167,11 +167,19 @@ SLANG_PUBLIC inline float4 rcMergeInterval(float4 nearRadiance, float4 farRadian
                   nearRadiance.w * farRadiance.w);
 }
 
+// Above 1 only where a light with glass emission maps is shadowed
+// (RcShadowCommon.h rcFixtureLight): there the ratio also carries what the
+// fixture's glass sends compared with the light's analytic estimate, and one
+// ray that meets glass stands for those that meet housing.
+SHARED_CONST float kRcVisibilityMax = 8.0f;
+// Rays a pixel sends at a fixture's glass each frame (rcFixtureLight).
+SHARED_CONST uint kRcFixtureRays = 4u;
+
 SLANG_PUBLIC inline float rcVisibilityRatio(float visible, float total)
 {
     if (!(total > 1.0e-6f)) return 1.0f;
     float v = visible / total;
-    return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+    return v < 0.0f ? 0.0f : (v > kRcVisibilityMax ? kRcVisibilityMax : v);
 }
 
 SHARED_CONST uint kRcTileSize = 16u;
@@ -534,6 +542,38 @@ SLANG_PUBLIC inline float rcMergeChangedHistory(float previous, float count)
 {
     float half = previous * 0.5f;
     return half > count ? half : count;
+}
+
+// ---- Convergence-adaptive ray budget ----------------------------------------
+// A base probe whose direction cells hold a long history gains little from
+// more rays, so it traces half of them; a new probe, or one whose light just
+// changed, keeps the full budget. The class lives in slot word 6 (0: no
+// irradiance gathered yet). Two thresholds, so a probe near one does not flip
+// class every frame and pulse.
+SHARED_CONST uint kRcProbeSettling = 1u;
+SHARED_CONST uint kRcProbeSettled = 2u;
+SHARED_CONST uint kRcProbeClassMask = 3u;
+// Set by rcMergeProbes when this frame's rays disagree with the probe's
+// history as a whole; consumed by rcGather.
+SHARED_CONST uint kRcProbeChanged = 4u;
+SHARED_CONST float kRcSettleQuality = 0.75f;   // of rcMergeCap(0): becomes settled
+SHARED_CONST float kRcUnsettleQuality = 0.25f; // of rcMergeCap(0): settling again
+
+// `quality`: mean sample count of the probe's fed direction cells.
+// `disturbed`: the slot is new or its light changed this frame.
+SLANG_PUBLIC inline uint rcProbeClass(uint previous, float quality, float cap, bool disturbed)
+{
+    if (disturbed || quality < kRcUnsettleQuality * cap) return kRcProbeSettling;
+    if (quality >= kRcSettleQuality * cap) return kRcProbeSettled;
+    return (previous & kRcProbeClassMask) == kRcProbeSettled ? kRcProbeSettled : kRcProbeSettling;
+}
+
+SLANG_PUBLIC inline uint rcAdaptiveBudget(uint budget, uint probeClass)
+{
+    if ((probeClass & kRcProbeClassMask) != kRcProbeSettled) return budget;
+    uint half = budget / 2u;
+    uint floorRays = budget < 2u ? budget : 2u;
+    return half < floorRays ? floorRays : half;
 }
 
 // ---- Probe lifetime ---------------------------------------------------------

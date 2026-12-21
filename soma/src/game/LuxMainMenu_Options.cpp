@@ -18,6 +18,7 @@
  */
 
 #include "LuxMainMenu_Options.h"
+#include "system/Trace.h"
 
 #include <algorithm>
 #include "LuxEffectHandler.h"
@@ -1465,7 +1466,7 @@ void cLuxMainMenu_Options::SetInputValues(cResourceVarsObject& aObj)
 			if(mbTemporalUpscalerFsrAvailable == false)
 			{
 				msTemporalUpscalerFsrUnavailableReason = pReason ? pReason : "unavailable";
-				Warning("Temporal upscaler %s unavailable: %s\n",
+				HPL_Warning("Game", false, "Temporal upscaler %s unavailable: %s",
 					cString::To8Char(TemporalUpscalerProviderToDisplay(TemporalUpscalerProvider::Fsr)).c_str(),
 					msTemporalUpscalerFsrUnavailableReason.c_str());
 			}
@@ -1475,7 +1476,7 @@ void cLuxMainMenu_Options::SetInputValues(cResourceVarsObject& aObj)
 			if(mbTemporalUpscalerXeSSAvailable == false)
 			{
 				msTemporalUpscalerXeSSUnavailableReason = pReason ? pReason : "unavailable";
-				Warning("Temporal upscaler %s unavailable: %s\n",
+				HPL_Warning("Game", false, "Temporal upscaler %s unavailable: %s",
 					cString::To8Char(TemporalUpscalerProviderToDisplay(TemporalUpscalerProvider::XeSS)).c_str(),
 					msTemporalUpscalerXeSSUnavailableReason.c_str());
 			}
@@ -1805,7 +1806,7 @@ void cLuxMainMenu_Options::RefreshTemporalUpscalerStatusLabel()
 		if(bReasonChanged && pUnavailableReason != NULL && mpSuperSamplingLoggedReason != NULL)
 			bReasonChanged = std::strcmp(pUnavailableReason, mpSuperSamplingLoggedReason) != 0;
 		if(bReasonChanged)
-			Warning("Temporal upscaler status: %s\n", pUnavailableReason);
+			HPL_Warning("Game", false, "Temporal upscaler status: %s", pUnavailableReason);
 		mpSuperSamplingLoggedReason = pUnavailableReason;
 	}
 	else

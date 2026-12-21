@@ -148,10 +148,10 @@ void cLightProbeQuery::Init(RIDevice *apDevice) {
     // nothing in the log to say why the darkness never arrived.
     if (slot.mRequests.isEmpty() || slot.mResults.isEmpty() ||
         slot.mReadback.isEmpty()) {
-      Error("cLightProbeQuery: frame slot %d failed to allocate its %s buffer; "
+      HPL_Error("Graphics", false, "cLightProbeQuery: frame slot %d failed to allocate its %s buffer; "
             "the GPU light sensor is disabled for this run and every Sense "
             "will report 'no answer'. See the RI warning above for the backend "
-            "reason.\n",
+            "reason.",
             (int)i,
             slot.mRequests.isEmpty() ? "request (host-upload, shader-resource)"
             : slot.mResults.isEmpty()

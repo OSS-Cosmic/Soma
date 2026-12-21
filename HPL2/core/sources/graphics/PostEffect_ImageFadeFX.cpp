@@ -8,6 +8,7 @@
  */
 
 #include "graphics/PostEffect_ImageFadeFX.h"
+#include "system/Trace.h"
 
 #include "graphics/Graphics.h"
 #include "graphics/PostEffectHelpers.h"
@@ -87,7 +88,7 @@ cTexture *cPostEffect_ImageFadeFX::GetFadeTexture() {
     // A gradient, sampled raw (no sRGB decode), no mips.
     SharedResourceHandle<Image> image = mpResources->GetTextureManager()->Create2DImage(sFile, false);
     if (!image.Get())
-      Warning("ImageFadeFX: could not load fade texture '%s'\n", sFile.c_str());
+      HPL_Warning("Graphics", false, "ImageFadeFX: could not load fade texture '%s'", sFile.c_str());
     it = m_images.emplace(sFile, std::move(image)).first;
   }
   return it->second.Get() ? it->second.Get()->GetTexture() : nullptr;

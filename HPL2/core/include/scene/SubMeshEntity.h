@@ -109,6 +109,10 @@ namespace hpl {
 
 		cMeshEntity* GetMeshEntity(){ return mpMeshEntity; }
 
+		// Index in the mesh entity + 1: which of its sub meshes a baked light's
+		// maps belong to (iLight::GetBakedSubMeshSlot).
+		uint32_t GetEmitterSlot() const { return mlEmitterSlot; }
+
 	private:
 		void OnTransformUpdated();
 
@@ -126,6 +130,7 @@ namespace hpl {
 
 		cSubMeshEntityBodyUpdate* mpEntityCallback;
 		bool mbUpdateBody;
+		uint32_t mlEmitterSlot = 0;
 
 		// A skin is reusable only while its pose, input and output are current.
 		uint32_t mlGpuSkinnedVersion = UINT32_MAX;

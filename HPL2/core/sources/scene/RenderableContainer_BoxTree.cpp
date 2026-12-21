@@ -332,9 +332,9 @@ namespace hpl {
 		{
 			if(bLog)
 			{
-				Log("%s==================\n",GetSpaces(alLevel));
-				Log("%s Skipping Node %d because largest side is to short (only %f)\n",GetSpaces(alLevel),apNode,fLongestSide);
-				Log("%s==================\n",GetSpaces(alLevel));
+				HPL_Info("Scene", "%s==================",GetSpaces(alLevel));
+				HPL_Info("Scene", "%s Skipping Node %d because largest side is to short (only %f)",GetSpaces(alLevel),apNode,fLongestSide);
+				HPL_Info("Scene", "%s==================",GetSpaces(alLevel));
 			}
 			return;
 		}
@@ -348,9 +348,9 @@ namespace hpl {
 		{
 			if(bLog)
 			{
-				Log("%s==================\n",GetSpaces(alLevel));
-				Log("%s Skipping Node %d because of too few objects (only %d)\n",GetSpaces(alLevel),apNode, lNumOfObjects);
-				Log("%s==================\n",GetSpaces(alLevel));
+				HPL_Info("Scene", "%s==================",GetSpaces(alLevel));
+				HPL_Info("Scene", "%s Skipping Node %d because of too few objects (only %d)",GetSpaces(alLevel),apNode, lNumOfObjects);
+				HPL_Info("Scene", "%s==================",GetSpaces(alLevel));
 			}
 			return;
 		}
@@ -368,8 +368,8 @@ namespace hpl {
 		
 		if(bLog)
 		{
-			Log("%sNode %d Parent: %d level %d. Axis: %d Size: (%s) Objects: %d\n",GetSpaces(alLevel),apNode,apNode->mpParent, alLevel,lAxis,vNodeSize.ToString().c_str(), lNumOfObjects);
-			Log("%s==================================\n",GetSpaces(alLevel));
+			HPL_Info("Scene", "%sNode %d Parent: %d level %d. Axis: %d Size: (%s) Objects: %d",GetSpaces(alLevel),apNode,apNode->mpParent, alLevel,lAxis,vNodeSize.ToString().c_str(), lNumOfObjects);
+			HPL_Info("Scene", "%s==================================",GetSpaces(alLevel));
 		}
 
 
@@ -411,7 +411,7 @@ namespace hpl {
 		////////////////////////////////////////
 		//Add objects to children depending on where they are in the clipping plane
 		
-		if(bLog) Log("%s ---------------\n",GetSpaces(alLevel));
+		if(bLog) HPL_Info("Scene", "%s ---------------",GetSpaces(alLevel));
         
 		cBoxTreeTempNode *pHighChild=NULL;			//For objects above fCutPlaneVal
 		cBoxTreeTempNode *pLowChild=NULL;			//For objects below fCutPlaneVal
@@ -420,7 +420,7 @@ namespace hpl {
 		for(size_t i=0; i<vSortedObjects.size(); ++i)
 		{
 			iRenderable *pObject = vSortedObjects[i];
-			if(bLog) Log("%s object: '%s', pos: (%s)",GetSpaces(alLevel), pObject->GetName().c_str(), 
+			if(bLog) HPL_Info("Scene", "%s object: '%s', pos: (%s)",GetSpaces(alLevel), pObject->GetName().c_str(), 
 													pObject->GetBoundingVolume()->GetWorldCenter().ToString().c_str());
 			
 			int lGroup = GetSplitGroup(pObject,fCutPlaneVal,lAxis,vNodeSize);
@@ -429,21 +429,21 @@ namespace hpl {
 			//Above cut plane
 			if(lGroup==0)
 			{
-				if(bLog) Log("  adding above...\n");
+				if(bLog) HPL_Info("Scene", "  adding above...");
 				CreateNodeIfNeeded(apNode, pHighChild)->mlstObjects.push_back(pObject);
 			}
 			//////////////////////////
 			//Below cut plane
 			else if(lGroup==1)
 			{
-				if(bLog) Log("  adding below...\n");
+				if(bLog) HPL_Info("Scene", "  adding below...");
 				CreateNodeIfNeeded(apNode, pLowChild)->mlstObjects.push_back(pObject);
 			}
 			//////////////////////////
 			//Intersection
 			else
 			{
-				if(bLog) Log("  adding intersect...\n");
+				if(bLog) HPL_Info("Scene", "  adding intersect...");
 				CreateNodeIfNeeded(apNode, pIntersectChild)->mlstObjects.push_back(pObject);
 			}
 		}
@@ -462,9 +462,9 @@ namespace hpl {
 
 		if(bLog)
 		{
-			if(pHighChild) Log("%s objects above: %d Longest side: %f\n",GetSpaces(alLevel), pHighChild->mlstObjects.size(), fHigh_LongestSide);
-			if(pLowChild) Log("%s objects below: %d Longest side: %f\n",GetSpaces(alLevel), pLowChild->mlstObjects.size(), fLow_LongestSide);
-			if(pIntersectChild) Log("%s objects intersected: %d Longest side: %f\n",GetSpaces(alLevel), pIntersectChild->mlstObjects.size(), fIntersect_LongestSide);
+			if(pHighChild) HPL_Info("Scene", "%s objects above: %d Longest side: %f",GetSpaces(alLevel), pHighChild->mlstObjects.size(), fHigh_LongestSide);
+			if(pLowChild) HPL_Info("Scene", "%s objects below: %d Longest side: %f",GetSpaces(alLevel), pLowChild->mlstObjects.size(), fLow_LongestSide);
+			if(pIntersectChild) HPL_Info("Scene", "%s objects intersected: %d Longest side: %f",GetSpaces(alLevel), pIntersectChild->mlstObjects.size(), fIntersect_LongestSide);
 		}
 		
 		/////////////////////////////////////
@@ -499,7 +499,7 @@ namespace hpl {
 				//If object is in more in the high child, move it there
 				else if( pHighChild && (fAboveDist > fBelowDist || pLowChild==NULL) )
 				{
-					if(bLog) Log("%s  moving '%s' to high!\n",GetSpaces(alLevel),pObject->GetName().c_str());
+					if(bLog) HPL_Info("Scene", "%s  moving '%s' to high!",GetSpaces(alLevel),pObject->GetName().c_str());
 					pHighChild->mlstObjects.push_back(pObject);	
 					it = pIntersectChild->mlstObjects.erase(it);
 					bMovedObjects = true;
@@ -507,7 +507,7 @@ namespace hpl {
 				//If objects is more the lower child, move it there
 				else if(pLowChild)
 				{
-					if(bLog) Log("%s  moving '%s' to low!\n",GetSpaces(alLevel),pObject->GetName().c_str());
+					if(bLog) HPL_Info("Scene", "%s  moving '%s' to low!",GetSpaces(alLevel),pObject->GetName().c_str());
 					pLowChild->mlstObjects.push_back(pObject);	
 					it = pIntersectChild->mlstObjects.erase(it);
 					bMovedObjects = true;
@@ -530,7 +530,7 @@ namespace hpl {
 		// Above:
 		if(pHighChild && (int)pHighChild->mlstObjects.size() < mlMinLeafObjects && pIntersectChild && fHigh_LongestSide < mfMaxSideLength)
 		{
-			if(bLog) Log("%s moving high to intersected!\n",GetSpaces(alLevel));
+			if(bLog) HPL_Info("Scene", "%s moving high to intersected!",GetSpaces(alLevel));
 			pIntersectChild->mlstObjects.insert(pIntersectChild->mlstObjects.begin(),pHighChild->mlstObjects.begin(),pHighChild->mlstObjects.end());
 			STLFindAndDelete(apNode->mlstChildren, pHighChild);
 			pHighChild = NULL;
@@ -539,7 +539,7 @@ namespace hpl {
 		// Below
 		if(pLowChild && (int)pLowChild->mlstObjects.size() < mlMinLeafObjects && pIntersectChild && fLow_LongestSide < mfMaxSideLength)
 		{
-			if(bLog) Log("%s moving low to intersected!\n",GetSpaces(alLevel));
+			if(bLog) HPL_Info("Scene", "%s moving low to intersected!",GetSpaces(alLevel));
 			pIntersectChild->mlstObjects.insert(pIntersectChild->mlstObjects.begin(),pLowChild->mlstObjects.begin(),pLowChild->mlstObjects.end());
 			STLFindAndDelete(apNode->mlstChildren, pLowChild);
 			pLowChild = NULL;
@@ -548,12 +548,12 @@ namespace hpl {
 		
 		if(bLog && bMovedObjects)
 		{
-			if(pHighChild) Log("%s objects above: %d\n",GetSpaces(alLevel), pHighChild->mlstObjects.size());
-			if(pLowChild) Log("%s objects below: %d\n",GetSpaces(alLevel), pLowChild->mlstObjects.size());
-			if(pIntersectChild) Log("%s objects intersected: %d\n",GetSpaces(alLevel), pIntersectChild->mlstObjects.size());
+			if(pHighChild) HPL_Info("Scene", "%s objects above: %d",GetSpaces(alLevel), pHighChild->mlstObjects.size());
+			if(pLowChild) HPL_Info("Scene", "%s objects below: %d",GetSpaces(alLevel), pLowChild->mlstObjects.size());
+			if(pIntersectChild) HPL_Info("Scene", "%s objects intersected: %d",GetSpaces(alLevel), pIntersectChild->mlstObjects.size());
 		}
 		
-		if(bLog) Log("%s ---------------\n",GetSpaces(alLevel));
+		if(bLog) HPL_Info("Scene", "%s ---------------",GetSpaces(alLevel));
 		
 		///////////////////////////////////////
 		//If only one child node was created, try splitting on another axis
@@ -561,7 +561,7 @@ namespace hpl {
 		// when all axes have been tried
 		if(apNode->mlstChildren.size() <= 1)
 		{
-			if(bLog) Log("%s==================================\n",GetSpaces(alLevel));
+			if(bLog) HPL_Info("Scene", "%s==================================",GetSpaces(alLevel));
 
 			STLDeleteAll(apNode->mlstChildren);
 			
@@ -594,7 +594,7 @@ namespace hpl {
 			CompileTempNode(pIntersectChild,alLevel+1, -1);
 		}
 
-		if(bLog) Log("%s==================================\n",GetSpaces(alLevel));
+		if(bLog) HPL_Info("Scene", "%s==================================",GetSpaces(alLevel));
 	}
 
 	//-----------------------------------------------------------------------
@@ -607,13 +607,13 @@ namespace hpl {
 
 		if(bLog)
 		{
-			Log("%s-----------------------------------\n",GetSpaces(alLevel));
-			Log("%sTempNode level %d Children: %d Objects: %d\n",GetSpaces(alLevel), alLevel,apTempNode->mlstChildren.size(),apTempNode->mlstObjects.size() );
+			HPL_Info("Scene", "%s-----------------------------------",GetSpaces(alLevel));
+			HPL_Info("Scene", "%sTempNode level %d Children: %d Objects: %d",GetSpaces(alLevel), alLevel,apTempNode->mlstChildren.size(),apTempNode->mlstObjects.size() );
 			tRenderableListIt it = apTempNode->mlstObjects.begin();
 			for(; it != apTempNode->mlstObjects.end(); ++it)
 			{
 				iRenderable *pObject = *it;
-				Log("%s   '%s'\n",GetSpaces(alLevel), pObject->GetName().c_str());
+				HPL_Info("Scene", "%s   '%s'",GetSpaces(alLevel), pObject->GetName().c_str());
 			}
 		}
 
@@ -629,8 +629,8 @@ namespace hpl {
 		if(bIsLeaf)
 		{
 			if(bLog) {
-                Log("%sIs leaf so adding all objects to it!\n",GetSpaces(alLevel));
-				Log("%s-----------------------------------\n",GetSpaces(alLevel));
+                HPL_Info("Scene", "%sIs leaf so adding all objects to it!",GetSpaces(alLevel));
+				HPL_Info("Scene", "%s-----------------------------------",GetSpaces(alLevel));
 			}
 			
 			tRenderableListIt it = apTempNode->mlstObjects.begin();

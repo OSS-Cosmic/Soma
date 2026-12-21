@@ -57,6 +57,37 @@ bool rcTraceGeometry(float3 origin, float3 dir, inout float end, bool shadow, ou
     end = q.CommittedRayT();
     return true;
 }
+
+// The first surface of anything along the segment, either face: opaque,
+// translucent or shadow-only. For the short stretch inside a light's fixture
+// box (RcShadowCommon.h rcFixtureLight).
+bool rcTraceFirstSurface(float3 origin, float3 dir, inout float end, out RcHit hit)
+{
+    hit = {};
+    RayDesc ray;
+    ray.Origin = origin;
+    ray.Direction = dir;
+    ray.TMin = 0.0f;
+    ray.TMax = end;
+    RayQuery<RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> q;
+    q.TraceRayInline(gRtAccel, RAY_FLAG_FORCE_NON_OPAQUE,
+                     kRayMaskOpaque | kRayMaskTranslucent | kRayMaskShadow, ray);
+    while (q.Proceed())
+    {
+        if (q.CandidateType() != CANDIDATE_NON_OPAQUE_TRIANGLE) continue;
+        UniformObject obj = BINDLESS_SCENE_OBJECTS(q.CandidateInstanceID());
+        uint i = q.CandidatePrimitiveIndex() * 3u;
+        if (!rcHole(obj, fetchStandardRasterVertex(obj,i), fetchStandardRasterVertex(obj,i+1),
+                    fetchStandardRasterVertex(obj,i+2), q.CandidateTriangleBarycentrics()))
+            q.CommitNonOpaqueTriangleHit();
+    }
+    if (q.CommittedStatus() != COMMITTED_TRIANGLE_HIT) return false;
+    hit.slot = q.CommittedInstanceID();
+    hit.primitive = q.CommittedPrimitiveIndex();
+    hit.bary = q.CommittedTriangleBarycentrics();
+    end = q.CommittedRayT();
+    return true;
+}
 #else
 struct RcNode {
     float3 lo;
@@ -133,6 +164,39 @@ bool rcTraceGeometry(float3 origin, float3 dir, inout float end, bool shadow, ou
                         found = true;
                     }
                 }
+                ++i;
+            }
+        }
+    }
+    return found;
+}
+
+// As the hardware twin above. The trees hold no translucent meshes, so glass
+// with a translucent material is not found here.
+bool rcTraceFirstSurface(float3 origin, float3 dir, inout float end, out RcHit hit)
+{
+    hit = {};
+    bool found = false;
+    float3 inv = select(dir < 0, float3(-1), float3(1)) / max(abs(dir),1e-15f);
+    [unroll]
+    for (uint tree = 0; tree < 2; ++tree)
+    {
+        uint i = 0;
+        while (i < gRc.geometry[tree])
+        {
+            RcNode node;
+            if (tree == 0u) node = gRcStatic[i];
+            else node = gRcMoving[i];
+            float3 a = (node.lo-origin)*inv;
+            float3 b = (node.hi-origin)*inv;
+            float3 lo = min(a,b), hi = max(a,b);
+            bool overlap = max(max(lo.x,lo.y),max(lo.z,0.0f)) <= min(min(hi.x,hi.y),min(hi.z,end));
+            if (!overlap && node.slotPlusOne == 0u) i = node.primitiveOrSkip;
+            else
+            {
+                if (overlap && (node.slotPlusOne & (kRcNodeShadow | kRcNodeBounce)) != 0u &&
+                    rcIntersect(node,origin,dir,false,end,hit))
+                    found = true;
                 ++i;
             }
         }

@@ -36,7 +36,7 @@ static enum mtlc_store_action ri_mtl_store(uint8_t op) {
 void RIMTL_BeginRendering(struct RIDevice &device, struct RICmd &cmd,
                           const struct RIBeginRenderingDesc &desc) {
   (void)device;
-  assert(mtlc_render_command_encoder_is_nil(cmd.mtl.render) && "nested beginRendering");
+  HPL_Assert(mtlc_render_command_encoder_is_nil(cmd.mtl.render), "nested beginRendering");
   RIMTL_CloseTransientEncoder(cmd);
   RIMTLAutoreleasePool pool;
   RIMTLCmdState &s = cmd.mtl;
@@ -199,7 +199,7 @@ void RIMTL_BindVertexBuffers(struct RICmd &cmd, uint32_t firstBinding, uint32_t 
   for (uint32_t i = 0; i < count; ++i) {
     const uint32_t slot = firstBinding + i;
     if (slot >= RI_MTL_MAX_VERTEX_BUFFERS) {
-      assert(false && "vertex binding beyond Metal slot budget");
+      HPL_Assert(false, "vertex binding beyond Metal slot budget");
       break;
     }
     cmd.mtl.vertexBuffers[slot] =
@@ -219,7 +219,7 @@ void RIMTL_BindIndexBuffer(struct RICmd &cmd, struct RIBuffer *buffer, uint64_t 
 static bool ri_mtl_prepare_draw(RICmd &cmd) {
   RIMTLCmdState &s = cmd.mtl;
   if (mtlc_render_command_encoder_is_nil(s.render)) {
-    assert(false && "draw outside a rendering scope");
+    HPL_Assert(false, "draw outside a rendering scope");
     return false;
   }
   for (uint32_t mask = s.vertexDirtyMask; mask; mask &= mask - 1) {
@@ -407,8 +407,7 @@ void RIMTL_ClearStorageImage(struct RIDevice &device, struct RICmd &cmd, struct 
   (void)device;
   if (!image || mtlc_texture_is_nil(image->mtl.texture))
     return;
-  assert(mtlc_render_command_encoder_is_nil(cmd.mtl.render) &&
-         "clearStorageImage inside a rendering scope");
+  HPL_Assert(mtlc_render_command_encoder_is_nil(cmd.mtl.render), "clearStorageImage inside a rendering scope");
   RIMTL_CloseTransientEncoder(cmd);
   RIMTLAutoreleasePool pool;
   // Storage textures carry RenderTarget usage (see RIMTL_CreateTexture) so a
@@ -442,7 +441,7 @@ bool RIMTL_QueryPoolInit(struct RIDevice &device, struct RIQueryPool &pool, uint
   const uint64_t bytes = (uint64_t)queryCount * sizeof(uint64_t);
   if (mtlc_buffer_is_nil(device.mtl.visibilityBuffer) || !queryCount ||
       device.mtl.visibilityUsed + bytes > device.mtl.visibilityCapacity) {
-    hpl::Warning("RI MTL: visibility buffer exhausted (%u queries requested)\n", queryCount);
+    HPL_Warning("Graphics", false, "RI MTL: visibility buffer exhausted (%u queries requested)", queryCount);
     return false;
   }
   pool.mtl.base = device.mtl.visibilityUsed;

@@ -53,13 +53,13 @@ namespace hpl {
 
 	cPhysics::~cPhysics()
 	{
-		Log("Exiting Physics Module\n");
-		Log("--------------------------------------------------------\n");
+		HPL_Info("Physics", "Exiting Physics Module");
+		HPL_Info("Physics", "--------------------------------------------------------");
 
 		STLDeleteAll(mlstWorlds);
 		STLMapDeleteAll(m_mapSurfaceData);
 
-		Log("--------------------------------------------------------\n\n");
+		HPL_Info("Physics", "--------------------------------------------------------\n\n");
 	}
 
 	//-----------------------------------------------------------------------
@@ -150,7 +150,7 @@ namespace hpl {
 		tinyxml2::XMLDocument xmlDoc;
 		if(xmlDoc.LoadFile(asFile.c_str())!=tinyxml2::XML_SUCCESS)
 		{
-			Error("Couldn't load XML file '%s'!\n",asFile.c_str());
+			HPL_Error("Physics", false, "Couldn't load XML file '%s'!",asFile.c_str());
 			return false;
 		}
 
@@ -317,7 +317,7 @@ namespace hpl {
 		if(sMode == "frictional")	return eHapticSurfaceType_Frictional;
 		if(sMode == "rough")		return eHapticSurfaceType_Rough;
 		if(sMode == "sticky")		return eHapticSurfaceType_Sticky;
-		Warning("Could not find haptic surface type '%s'\n",apName);
+		HPL_Warning("Physics", false, "Could not find haptic surface type '%s'",apName);
 
         return eHapticSurfaceType_Simple;
 	}

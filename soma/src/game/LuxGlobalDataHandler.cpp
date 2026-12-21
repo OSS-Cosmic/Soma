@@ -18,6 +18,7 @@
  */
 
 #include "LuxGlobalDataHandler.h"
+#include "system/Trace.h"
 
 #include "LuxMap.h"
 #include "LuxMapHandler.h"
@@ -136,7 +137,7 @@ void cLuxGlobalDataHandler::LoadScript()
 	mpScript  = Interface<cEngine>::Get()->GetResources()->GetScriptManager()->CreateScript(sFile);
 	if(!mpScript)
 	{
-		Error("Global script '%s' could not be created!\n", sFile.c_str());
+		HPL_Error("Game", false, "Global script '%s' could not be created!", sFile.c_str());
 	}
 }
 

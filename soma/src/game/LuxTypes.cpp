@@ -18,6 +18,7 @@
  */
 
 #include "LuxTypes.h"
+#include "system/Trace.h"
 
 #include "LuxEntity.h"
 #include "LuxArea.h"
@@ -184,7 +185,7 @@ static bool RunCollisionCallback(cLuxMap *map, const tString &name,
 		const int result = ctx->Execute();
 		if (result == asEXECUTION_FINISHED) keep = ctx->GetReturnByte() != 0;
 		else if (result == asEXECUTION_EXCEPTION)
-			Error("Script exception in collision callback '%s': %s\n", name.c_str(), ctx->GetExceptionString());
+			HPL_Error("Game", false, "Script exception in collision callback '%s': %s", name.c_str(), ctx->GetExceptionString());
 	}
 	ctx->Release();
 	return keep;
@@ -285,7 +286,7 @@ void iLuxCollideCallbackContainer::AddCollideCallback(iLuxEntity *apEntity, cons
 		cLuxCollideCallback *pCallback = *it;
 		if(pCallback->mpCollideEntity == apEntity)
 		{
-			Warning("A callback with entity '%s' already exists!\n", apEntity->GetName().c_str());	
+			HPL_Warning("Game", false, "A callback with entity '%s' already exists!", apEntity->GetName().c_str());	
 			return;
 		}
 	}
@@ -554,7 +555,7 @@ void cLuxCollideCallback_SaveData::ToCallback(cLuxMap *apMap, iLuxCollideCallbac
 	apCallback->mpCollideEntity = apMap->GetEntityByID(mlCollideEntity);
 	if(apCallback->mpCollideEntity==NULL)
 	{
-		Error("Could not find entity with ID %d when loading saved collide callback.\n", mlCollideEntity);
+		HPL_Error("Game", false, "Could not find entity with ID %d when loading saved collide callback.", mlCollideEntity);
 	}
 	else
 	{

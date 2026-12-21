@@ -1,4 +1,5 @@
 #include "graphics/RID3D12.h"
+#include "system/Trace.h"
 #if (DEVICE_IMPL_MTL)
 #include "graphics/RIMTL.h"
 #endif
@@ -34,7 +35,7 @@ void RIBuffer::setDebugObjectName(struct RIDevice *device, const char *name) {
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 void RIBuffer::dispose(struct RIDevice *device) {
 #if (DEVICE_IMPL_MTL)
@@ -126,7 +127,7 @@ struct RIBuffer RIBuffer::create(struct RIDevice *device,
 #endif
   (void)device;
   (void)desc;
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
   return RIBuffer{};
 }
 
@@ -151,7 +152,7 @@ uint64_t RIBuffer::GetDeviceHandle(struct RIDevice *device) {
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12))
     return RID3D12_BufferGpuAddress(*device, *this);
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
   return 0;
 }
 
@@ -180,7 +181,7 @@ uint64_t RIBuffer::GetShaderResourceHandle(struct RIDevice *device) const {
     return (uint64_t(d3d12.shaderResourceIndex) + 1ull) << 32;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
   return 0;
 }
 

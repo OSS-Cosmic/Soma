@@ -304,8 +304,8 @@ cStandardRenderer::cStandardRenderer(cGraphics *apGraphics,
   // Like cRendererSimple: cGraphics::Init no longer loads renderers, and Draw
   // returns immediately until the fallback and lighting programs exist.
   if (!LoadData())
-    Error("Standard renderer failed to load its shaders; nothing will render. "
-          "See log.\n");
+    HPL_Error("Graphics", false, "Standard renderer failed to load its shaders; nothing will render. "
+          "See log.");
 }
 
 // GPU cull buffers. Created here rather than in LoadData's body so both the
@@ -528,8 +528,8 @@ void cStandardRenderer::ZeroCullVisibility() {
   RI_ResourceBeginCopyBuffer(&mpGraphics->device, &mpGraphics->uploader,
                              &transaction);
   if (!transaction.mapped.data) {
-    Error("Standard renderer: could not stage the cull visibility seed (%zu "
-          "bytes); occlusion culling is off this run\n",
+    HPL_Error("Graphics", false, "Standard renderer: could not stage the cull visibility seed (%zu "
+          "bytes); occlusion culling is off this run",
           bytes);
     return;
   }
@@ -567,13 +567,12 @@ cStandardRenderer::~cStandardRenderer() { DestroyData(); }
 
 bool cStandardRenderer::LoadData() {
   if (!mpResources || !mpGraphics->globalset) {
-    Error(
-        "Standard renderer: resources or global managed sets are not ready\n");
+    HPL_Error("Graphics", false, "Standard renderer: resources or global managed sets are not ready");
     return false;
   }
   auto loadPass = [](bool loaded, const char *name) {
     if (!loaded)
-      Error("Standard renderer: %s pass failed to load\n", name);
+      HPL_Error("Graphics", false, "Standard renderer: %s pass failed to load", name);
     return loaded;
   };
   if (!loadPass(m_environment && m_environment->LoadData(), "environment"))
@@ -602,19 +601,19 @@ bool cStandardRenderer::LoadData() {
   m_hiZLoaded = m_hiZ && HiZBarriersUsable(mpGraphics->device) &&
                 m_hiZ->LoadData();
   if (!m_hiZLoaded)
-    Warning("Standard renderer: HiZ pass unavailable; camera occlusion "
-            "culling is off this run\n");
+    HPL_Warning("Graphics", false, "Standard renderer: HiZ pass unavailable; camera occlusion "
+            "culling is off this run");
   // AO is optional: without it the light pass reads a cleared fallback.
   m_ambientOcclusionLoaded =
       m_ambientOcclusion && m_ambientOcclusion->LoadData();
   if (!m_ambientOcclusionLoaded)
-    Warning("Standard renderer: ambient occlusion pass failed to load; AO "
-            "disabled\n");
+    HPL_Warning("Graphics", false, "Standard renderer: ambient occlusion pass failed to load; AO "
+            "disabled");
   // Depth of field is optional: scripts that turn it on get a sharp image.
   m_depthOfFieldLoaded = m_depthOfField && m_depthOfField->LoadData();
   if (!m_depthOfFieldLoaded)
-    Warning("Standard renderer: depth of field pass failed to load; depth of "
-            "field disabled\n");
+    HPL_Warning("Graphics", false, "Standard renderer: depth of field pass failed to load; depth of "
+            "field disabled");
   m_radianceCascadesLoaded = m_radianceCascades && m_radianceCascades->LoadData();
   if (m_indirectDrawBuffer.isEmpty()) {
     RISegmentAllocDesc desc = {};
@@ -697,9 +696,9 @@ bool cStandardRenderer::LoadData() {
     m_lightingRcLoaded =
         load(m_lightingRc, "Standard.lightRc.3d", "Standard.lightRc");
   if (!m_radianceCascadesLoaded || !m_lightingRcLoaded)
-    Warning("Standard renderer could not load RC lighting. Direct lighting will be unshadowed, "
+    HPL_Warning("Graphics", false, "Standard renderer could not load RC lighting. Direct lighting will be unshadowed, "
             "and the gameplay light sensor is off: darkness, photocells and enemy glow keep "
-            "their startup readings.\n");
+            "their startup readings.");
   if (!m_lightGridLoaded) {
     auto bin = RIProgram::loadShaderStage(mpResources->GetFileSearcher(),
                                           "LightGridBuildPass.cs", "binLights");
@@ -741,8 +740,8 @@ bool cStandardRenderer::LoadData() {
       m_meshDecal = std::move(replacement);
       m_meshDecalLoaded = true;
     } else if (!m_meshDecalWarned) {
-      Warning("Standard renderer: Decal.vert/frag missing; Type=\"Decal\" "
-              "meshes disabled\n");
+      HPL_Warning("Graphics", false, "Standard renderer: Decal.vert/frag missing; Type=\"Decal\" "
+              "meshes disabled");
       m_meshDecalWarned = true;
     }
   }
@@ -1484,8 +1483,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   if (!m_fallback || !m_fallbackLoaded || !m_lighting || !m_lightingLoaded) {
     static bool sLoggedNotLoaded = false;
     if (!sLoggedNotLoaded) {
-      Error("Standard renderer: Draw skipped because its shaders are not "
-            "loaded\n");
+      HPL_Error("Graphics", false, "Standard renderer: Draw skipped because its shaders are not "
+            "loaded");
       sLoggedNotLoaded = true;
     }
     return;
@@ -1787,23 +1786,27 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       !state->visibilityTexture[index].isEmpty() &&
       !state->visibilityView[index].isEmpty() &&
       !state->visibilityAttachmentView[index].isEmpty();
+  // Every discard of a per-frame target below waits for all earlier work: a
+  // previous frame may still be reading or writing the same image.
   RITextureBarrier barriers[8] = {};
   barriers[0] =
       RI_PogoAttachmentBarrier(state->renderTarget[index].Get(), true);
+  barriers[0].beforeStages = RI_STAGE_ALL_COMMANDS;
   barriers[1].texture = state->depthTextures[index].Get();
   barriers[1].before = RI_RESOURCE_STATE_UNDEFINED;
   barriers[1].after = RI_RESOURCE_STATE_DEPTH_WRITE;
+  barriers[1].beforeStages = RI_STAGE_ALL_COMMANDS;
   barriers[1].aspect = RI_BARRIER_ASPECT_DEPTH;
   barriers[1].mipCount = 1;
   barriers[1].layerCount = 1;
   uint32_t barrierCount = 2;
   auto appendColorBarrier = [&](RITexture *texture) {
     RITextureBarrier b(texture, RI_RESOURCE_STATE_UNDEFINED,
-                       RI_RESOURCE_STATE_RENDER_TARGET, RI_STAGE_NONE,
+                       RI_RESOURCE_STATE_RENDER_TARGET, RI_STAGE_ALL_COMMANDS,
                        RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR);
     b.mipCount = 1;
     b.layerCount = 1;
-    assert(barrierCount < std::size(barriers));
+    HPL_Assert(barrierCount < std::size(barriers));
     barriers[barrierCount++] = b;
   };
   // The MRT images are newly allocated and must be made attachment
@@ -1820,9 +1823,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     appendColorBarrier(state->materialColorTexture[index].Get());
   }
   appendColorBarrier(state->velocityTexture[index].Get());
-  assert(barrierCount == (packedVisibility ? 5u : 8u));
+  HPL_Assert(barrierCount == (packedVisibility ? 5u : 8u));
   for (uint32_t i = 0; i < barrierCount; ++i)
-    assert(barriers[i].texture != nullptr);
+    HPL_Assert(barriers[i].texture != nullptr);
   mpGraphics->primary.cmds[0].vk_d3d12_textureBarriers<8>(barrierCount,
                                                           barriers);
 
@@ -2185,16 +2188,16 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         RI_RESOURCE_STATE_RENDER_TARGET, RI_STAGE_FRAGMENT);
     reconInputs[2] =
         makeReconOutputBarrier(state->positionTexture[index].Get(),
-                               RI_RESOURCE_STATE_UNDEFINED, RI_STAGE_NONE);
+                               RI_RESOURCE_STATE_UNDEFINED, RI_STAGE_ALL_COMMANDS);
     reconInputs[3] =
         makeReconOutputBarrier(state->normalTexture[index].Get(),
-                               RI_RESOURCE_STATE_UNDEFINED, RI_STAGE_NONE);
+                               RI_RESOURCE_STATE_UNDEFINED, RI_STAGE_ALL_COMMANDS);
     reconInputs[4] =
         makeReconOutputBarrier(state->shadingNormalTexture[index].Get(),
-                               RI_RESOURCE_STATE_UNDEFINED, RI_STAGE_NONE);
+                               RI_RESOURCE_STATE_UNDEFINED, RI_STAGE_ALL_COMMANDS);
     reconInputs[5] =
         makeReconOutputBarrier(state->surfaceTexture[index].Get(),
-                               RI_RESOURCE_STATE_UNDEFINED, RI_STAGE_NONE);
+                               RI_RESOURCE_STATE_UNDEFINED, RI_STAGE_ALL_COMMANDS);
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarriers<6>(6, reconInputs);
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
         state->depthTextures[index].Get(), RI_RESOURCE_STATE_DEPTH_WRITE,
@@ -2394,7 +2397,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                           const std::vector<MeshDecalDraw> &draws) {
       cmd->vk_d3d12_textureBarrier(RITextureBarrier(
           texture, RI_RESOURCE_STATE_UNDEFINED, RI_RESOURCE_STATE_RENDER_TARGET,
-          RI_STAGE_NONE, RI_STAGE_NONE, RI_BARRIER_ASPECT_COLOR));
+          RI_STAGE_ALL_COMMANDS, RI_STAGE_NONE, RI_BARRIER_ASPECT_COLOR));
       RIRenderingAttachment color = {};
       color.view = *attachment;
       color.loadOp = RI_ATTACHMENT_LOAD_OP_CLEAR;

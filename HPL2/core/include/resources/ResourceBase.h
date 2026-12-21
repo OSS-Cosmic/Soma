@@ -94,7 +94,7 @@ public:
   void DropReference() {
     // Dropping a reference that was never held is a refcount bug (e.g. a double
     // release). Catch it in debug; the guard still prevents underflow in release.
-    assert(mlUserCount.load() > 0 && "DropReference on a resource with zero references");
+    HPL_Assert(mlUserCount.load() > 0, "DropReference on a resource with zero references");
     // Single-threaded acquire/release assumed; the atomic guards against torn
     // reads, the guarded decrement is not a lock-free CAS.
     if (mlUserCount.load() > 0)

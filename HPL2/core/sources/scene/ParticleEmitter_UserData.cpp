@@ -19,6 +19,7 @@
 
 // NEW
 #include "graphics/Graphics.h"
+#include "system/Trace.h"
 // ---
 #include "scene/ParticleEmitter_UserData.h"
 //#include "graphics/Mesh.h"
@@ -735,7 +736,7 @@ namespace hpl {
 			// A death system that respawns would live forever, once per dead particle.
 			if(pPS->GetData() && pPS->GetData()->HasRespawningEmitters())
 			{
-				Warning("Death particle system '%s' has respawning emitters; not spawned.\n", mpData->msDeathPS.c_str());
+				HPL_Warning("Scene", false, "Death particle system '%s' has respawning emitters; not spawned.", mpData->msDeathPS.c_str());
 				pPS->KillInstantly();
 			}
 		}

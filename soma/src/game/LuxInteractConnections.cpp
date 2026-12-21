@@ -18,6 +18,7 @@
  */
 
 #include "LuxInteractConnections.h"
+#include "system/Trace.h"
 
 #include "LuxEntity.h"
 #include "LuxProp.h"
@@ -161,14 +162,14 @@ iLuxInteractConnection* cLuxInteractConnection_Rope_SaveData::CreateConnection(c
 	//Get the rope!
 	iPhysicsRope *pRope = apMap->GetPhysicsWorld()->GetRopeFromUniqueID(mlRopeId);
 	if(pRope==NULL){
-		Error("Rope with ID %d was not found when creating saved connection '%s'!\n", mlRopeId, msName.c_str());
+		HPL_Error("Game", false, "Rope with ID %d was not found when creating saved connection '%s'!", mlRopeId, msName.c_str());
 		return NULL;
 	}
 
 	//Get the prop
 	iLuxProp *pProp = static_cast<iLuxProp*>(apMap->GetEntityByID(mlPropId, eLuxEntityType_Prop));
 	if(pProp==NULL){
-		Error("Prop with ID %d was not found when creating saved connection '%s'!\n", mlPropId, msName.c_str());
+		HPL_Error("Game", false, "Prop with ID %d was not found when creating saved connection '%s'!", mlPropId, msName.c_str());
 		return NULL;
 	}
 

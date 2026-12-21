@@ -71,7 +71,7 @@ namespace hpl {
 		cTexture::BitmapLoadOptions opts = {0};
 		if(!singleImage.image->LoadBitmap(RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, *apBmp, opts))
 		{
-			Error("ColorPicker: couldn't create image '%s'\n", asDebugName);
+			HPL_Error("Gui", false, "ColorPicker: couldn't create image '%s'", asDebugName);
 			return {};
 		}
 		singleImage.image->setDebugName(asDebugName);

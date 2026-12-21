@@ -118,17 +118,17 @@ namespace hpl {
 			}
 		}
 
-		if(bGuess) Warning("No controller for for geometry %s, guessing on %s target = ''\n",
+		if(bGuess) HPL_Warning("System", false, "No controller for for geometry %s, guessing on %s target = ''",
 							asGeomId.c_str(), sControlId.c_str());
 
 		if(sControlId==""){
-			Warning("No controller refered to the geometry!\n");
+			HPL_Warning("System", false, "No controller refered to the geometry!");
 			return NULL;
 		}
 
 		cColladaNode* pNode = aColladaScene.GetNodeFromSource(sControlId);
 		if(pNode==NULL){
-			Warning("No node for controller '%s'\n",sControlId.c_str());
+			HPL_Warning("System", false, "No node for controller '%s'",sControlId.c_str());
 		}
 
 		return pNode;
@@ -286,7 +286,7 @@ namespace hpl {
 					}
 					else
 					{
-						Log("Bone '%s' does not exist\n",Ctrl.mvJoints[j].c_str());
+						HPL_Info("System", "Bone '%s' does not exist",Ctrl.mvJoints[j].c_str());
 					}
 				}
 			}
@@ -320,7 +320,7 @@ namespace hpl {
 			{
 				pGeomNode = GetNodeFromController(Geom.msId,vColladaControllers,ColladaScene);
 				if(pGeomNode==NULL){
-					Error("No node with geometry id '%s'\n",Geom.msId.c_str());
+					HPL_Error("System", false, "No node with geometry id '%s'",Geom.msId.c_str());
 					continue;
 				}
 			}
@@ -389,7 +389,7 @@ namespace hpl {
 					meshCollider.mbCharCollider = sSpecialName == "charcollider";
 
 					cColladaNode *pNode = ColladaScene.GetNodeFromSource(Geom.msId);
-					if(pNode==NULL){Warning("No node for geometry '%s' when creating collider!\n",Geom.msId.c_str()); continue;}
+					if(pNode==NULL){HPL_Warning("System", false, "No node for geometry '%s' when creating collider!",Geom.msId.c_str()); continue;}
 
 					//Set the name of the group it is in.
 					if(pNode->pParent)
@@ -515,7 +515,7 @@ namespace hpl {
 					SharedResourceHandle<cMaterial> pMaterial = mpMaterialManager->CreateMaterial(sMatName);
 					if(!pMaterial)
 					{
-						Error("Couldn't create material '%s' for object '%s'\n",sMatName.c_str(), Geom.msName.c_str());
+						HPL_Error("System", false, "Couldn't create material '%s' for object '%s'",sMatName.c_str(), Geom.msName.c_str());
 						//NOTE: Even if the material is null we still want to load the model!
 					}
 					pSubMesh->SetMaterial(std::move(pMaterial));
@@ -541,7 +541,7 @@ namespace hpl {
 				for(size_t j=0; j<vColladaControllers.size(); j++){
 					if(vColladaControllers[j].msTarget == ""){
 						pCtrl = &vColladaControllers[j];
-						Warning("Guessing controller as target=''!\n");
+						HPL_Warning("System", false, "Guessing controller as target=''!");
 						break;
 					}
 				}
@@ -623,7 +623,7 @@ namespace hpl {
 				{
 					pSubMesh = pMesh->GetSubMeshName(meshCollider.msGroup);
 					if(pSubMesh==NULL){
-						Log("Sub mesh '%s' for collider was not found!\n",meshCollider.msGroup.c_str());
+						HPL_Info("System", "Sub mesh '%s' for collider was not found!",meshCollider.msGroup.c_str());
 						continue;
 					}
 				}
@@ -667,7 +667,7 @@ namespace hpl {
 				else if(pMeshNode->GetName() != "" && pMeshNode->GetName()[0] != '_' &&
 						pMeshNode->GetCustomFlags() != 0)
 				{
-					Error("Cannot find submesh '%s' in node!\n",pMeshNode->GetName().c_str());
+					HPL_Error("System", false, "Cannot find submesh '%s' in node!",pMeshNode->GetName().c_str());
 				}
 
 				pMeshNode->SetMatrix(mtxNode);
@@ -888,7 +888,7 @@ namespace hpl {
 					}
 					else
 					{
-						Log("Bone '%s' does not exist.\n",Ctrl.mvJoints[j].c_str());
+						HPL_Info("System", "Bone '%s' does not exist.",Ctrl.mvJoints[j].c_str());
 					}
 				}
 			}
@@ -1036,7 +1036,7 @@ namespace hpl {
 					}
 					else
 					{
-						Warning("Couldn't find node for bone '%s'\n",pBone->GetName().c_str());
+						HPL_Warning("System", false, "Couldn't find node for bone '%s'",pBone->GetName().c_str());
 					}
 				}
 			}

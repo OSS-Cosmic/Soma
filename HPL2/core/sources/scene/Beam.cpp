@@ -18,6 +18,7 @@
  */
 
 #include "scene/Beam.h"
+#include "system/Trace.h"
 
 #include <tinyxml2.h>
 #include "resources/XmlHelper.h"
@@ -315,7 +316,7 @@ namespace hpl {
 		if(vUp == vForward)
 		{
 			vRight = cMath::Vector3Cross(vUp, vCameraForward);
-			Warning("Beam Right vector is not correct! Contact programmer!\n");
+			HPL_Warning("Scene", false, "Beam Right vector is not correct! Contact programmer!");
 		}
 		else
 			vRight = cMath::Vector3Cross(vUp, vCameraForward);
@@ -394,27 +395,27 @@ namespace hpl {
 						SetMaterial(std::move(pMat));
 					}
 					else{
-						Error("Couldn't load material '%s' in Beam file '%s'",
+						HPL_Error("Scene", false, "Couldn't load material '%s' in Beam file '%s'",
 											sMaterial.c_str(), sNewFile.c_str());
 						return false;
 					}
 				}
 				else
 				{
-					Error("Cannot find main element in %s\n",sNewFile.c_str());
+					HPL_Error("Scene", false, "Cannot find main element in %s",sNewFile.c_str());
 					return false;
 				}
 			}
 			else
 			{
-				Error("Couldn't load file '%s'\n",sNewFile.c_str());
+				HPL_Error("Scene", false, "Couldn't load file '%s'",sNewFile.c_str());
 			}
 			if(pFile) fclose(pFile);
 			hplDelete(pDoc);
 		}
 		else
 		{
-			Error("Couldn't find file '%s'\n",sNewFile.c_str());
+			HPL_Error("Scene", false, "Couldn't find file '%s'",sNewFile.c_str());
 			return false;
 		}
 		

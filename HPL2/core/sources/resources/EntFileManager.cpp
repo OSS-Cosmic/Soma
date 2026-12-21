@@ -64,18 +64,18 @@ namespace hpl {
 			tinyxml2::XMLDocument deltaDoc;
 			if(LoadXmlFile(deltaDoc, vDeltaFiles[i])==false)
 			{
-				Error("Could not load ent delta '%s'!\n", cString::To8Char(vDeltaFiles[i]).c_str());
+				HPL_Error("Resources", false, "Could not load ent delta '%s'!", cString::To8Char(vDeltaFiles[i]).c_str());
 				continue;
 			}
 
 			cXmlDeltaStats stats;
 			if(ApplyXmlDelta(mpXmlDoc->RootElement(), deltaDoc.RootElement(), lNextAddID, stats)==false)
 			{
-				Error("Could not apply ent delta '%s'!\n", cString::To8Char(vDeltaFiles[i]).c_str());
+				HPL_Error("Resources", false, "Could not apply ent delta '%s'!", cString::To8Char(vDeltaFiles[i]).c_str());
 				continue;
 			}
 
-			Log("  Ent delta '%s' on '%s': %d added, %d modified, %d removed, %d skipped\n",
+			HPL_Info("Resources", "  Ent delta '%s' on '%s': %d added, %d modified, %d removed, %d skipped",
 				cString::To8Char(cString::GetFileNameW(vDeltaFiles[i])).c_str(), GetName().c_str(),
 				stats.mlAdded, stats.mlModified, stats.mlRemoved, stats.mlSkipped);
 		}
@@ -106,7 +106,7 @@ namespace hpl {
 	cEntFileManager::~cEntFileManager()
 	{
 		DestroyAll();
-		Log(" Done with ent files\n");
+		HPL_Info("Resources", " Done with ent files");
 	}
 
 	//-----------------------------------------------------------------------
@@ -132,7 +132,7 @@ namespace hpl {
 			pEntFile = hplNew(cEntFile, (asNewName, sPath.c_str(), mpResources));
 			if(pEntFile->CreateFromFile()==false)
 			{
-				Error("Couldn't load entity file '%s'!\n",cString::To8Char(sPath).c_str());
+				HPL_Error("Resources", false, "Couldn't load entity file '%s'!",cString::To8Char(sPath).c_str());
 				hplDelete(pEntFile);
 
 				EndLoad();
@@ -143,7 +143,7 @@ namespace hpl {
 		}
 
 		if(pEntFile==NULL)
-			Error("Couldn't create ent file '%s'\n",asNewName.c_str());
+			HPL_Error("Resources", false, "Couldn't create ent file '%s'",asNewName.c_str());
 
 		EndLoad();
 		return AcquireResource<cEntFile>(this, pEntFile); // handle takes the reference (empty if null)

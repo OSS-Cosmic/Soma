@@ -1,5 +1,6 @@
 // Exercise the production ForceField registration, including fallback precedence.
 #include "Hpl3ScriptApi.h"
+#include "system/Trace.h"
 #include "LuxBase.h"
 #include "scene/World.h"
 #include "impl/ReflectContext.h"
@@ -47,16 +48,16 @@ static void Message(const asSMessageInfo* message,void*) {
 int main() {
  cWorld owner("script-test",nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr);
  world=&owner; field=owner.CreateForceField("probe",false,false); expectedID=field->mID;
- assert(expectedID>UINT32_MAX); // Catch truncation of the native 64-bit ID.
+ HPL_Assert(expectedID>UINT32_MAX); // Catch truncation of the native 64-bit ID.
  auto engine=asCreateScriptEngine(ANGELSCRIPT_VERSION);
  engine->SetEngineProperty(asEP_HPL_LEGACY_COMPAT,true);
  engine->SetEngineProperty(asEP_ALLOW_UNSAFE_REFERENCES,true);
  engine->SetMessageCallback(asFUNCTION(Message),nullptr,asCALL_CDECL);
  RegisterArrayType(engine); RegisterScriptTString(engine);
- assert(RegisterWithProbe(engine,Register,"ForceField script test")==0);
+ HPL_Assert(RegisterWithProbe(engine,Register,"ForceField script test")==0);
  auto type=engine->GetTypeInfoByDecl("cForceField");
  auto method=type->GetMethodByDecl("tID GetID()");
- assert(method && method->GetFuncType()==asFUNC_SYSTEM);
+ HPL_Assert(method && method->GetFuncType()==asFUNC_SYSTEM);
  const char* script=R"(
  bool Check() {
    tID id=field.GetID();
@@ -71,14 +72,14 @@ int main() {
  }
  )";
  auto module=engine->GetModule("forcefield",asGM_ALWAYS_CREATE);
- assert(module->AddScriptSection("test",script)>=0);
- assert(module->Build()>=0);
+ HPL_Assert(module->AddScriptSection("test",script)>=0);
+ HPL_Assert(module->Build()>=0);
  auto context=engine->CreateContext();
- assert(context->Prepare(module->GetFunctionByDecl("bool Check()"))>=0);
+ HPL_Assert(context->Prepare(module->GetFunctionByDecl("bool Check()"))>=0);
  int result=context->Execute();
  if(result==asEXECUTION_EXCEPTION) std::fprintf(stderr,"%s\n",context->GetExceptionString());
- assert(result==asEXECUTION_FINISHED && context->GetReturnByte()!=0);
- assert(stubCalls==0);
+ HPL_Assert(result==asEXECUTION_FINISHED && context->GetReturnByte()!=0);
+ HPL_Assert(stubCalls==0);
  context->Release(); engine->ShutDownAndRelease();
  std::puts("ForceField AngelScript GetID/factory/lookup roundtrip passed (zero stub calls)");
 }

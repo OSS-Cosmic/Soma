@@ -30,6 +30,7 @@
 #include "EntityWrapperLightDirectional.h"
 #include "EntityWrapperLightCylinder.h"
 #include "EntityWrapperLightBoxEmitter.h"
+#include "EntityWrapperLightBaked.h"
 
 #include "EditorAction.h"
 
@@ -238,6 +239,11 @@ void cEditorWindowEntityEditBoxLight::Create()
 		pTab = mpTabs->AddTab(_W("Box Emitter"));
 		AddPropertySetBoxEmitter(pTab);
 	}
+	else if(lLightType==eEditorEntityLightType_Baked)
+	{
+		pTab = mpTabs->AddTab(_W("Baked"));
+		AddPropertySetBaked(pTab);
+	}
 
 	mpTabFlicker = mpTabs->AddTab(_W("Flicker"));
 	AddPropertySetFlicker(mpTabFlicker);
@@ -281,11 +287,19 @@ void cEditorWindowEntityEditBoxLight::AddPropertyGobo(cWidgetTab *apParentTab)
 	cVector3f vPos = cVector3f(0,0,0.1f);
 
 
+	mpInpEmissionProfile = CreateInputFile(vPos, _W("Emission profile"), "", mpGroupGobo, 120);
+	mpInpEmissionProfile->SetInitialPath(mpEditor->GetMainLookUpDir(eDir_Lights));
+	mpInpEmissionProfile->SetBrowserType(eEditorResourceType_Texture);
+	// Spot: 2D projection. Cylinder: 2D capsule map (a cube still loads if typed in).
+	mpInpEmissionProfile->SetBrowserSubType(
+		(mpLight->GetLightType()==eEditorEntityLightType_Spot || mpLight->GetLightType()==eEditorEntityLightType_Cylinder) ?
+		eEditorTextureResourceType_2D : eEditorTextureResourceType_CubeMap);
+	vPos.y += mpInpEmissionProfile->GetSize().y + 5;
 	mpInpGobo = CreateInputFile(vPos, _W("Gobo"), "", mpGroupGobo, 120);
 	mpInpGobo->SetInitialPath(mpEditor->GetMainLookUpDir(eDir_Lights));
 	mpInpGobo->SetBrowserType(eEditorResourceType_Texture);
 	if(mpLight->GetLightType()==eEditorEntityLightType_Point || mpLight->GetLightType()==eEditorEntityLightType_Cylinder ||
-	   mpLight->GetLightType()==eEditorEntityLightType_BoxEmitter)
+	   mpLight->GetLightType()==eEditorEntityLightType_BoxEmitter || mpLight->GetLightType()==eEditorEntityLightType_Baked)
 		mpInpGobo->SetBrowserSubType(eEditorTextureResourceType_CubeMap);
 	else
 		mpInpGobo->SetBrowserSubType(eEditorTextureResourceType_2D);
@@ -661,6 +675,9 @@ void cEditorWindowEntityEditBoxLight::AddPropertySetArea(cWidgetTab* apParentTab
 	mpInpAreaSourceTex = CreateInputFile(vPos, _W("Source Texture"), "", apParentTab);
 	mpInpAreaSourceTex->SetInitialPath(mpEditor->GetMainLookUpDir(eDir_Lights));
 	mpInpAreaSourceTex->SetBrowserSubType(eEditorTextureResourceType_2D);
+	vPos.y += mpInpAreaSourceTex->GetSize().y + 5;
+	mpInpAreaDisk = CreateInputBool(vPos, _W("Disk emitter"), "", apParentTab);
+
 }
 
 //------------------------------------------------------------
@@ -736,6 +753,33 @@ void cEditorWindowEntityEditBoxLight::AddPropertySetBoxEmitter(cWidgetTab* apPar
 
 //------------------------------------------------------------
 
+void cEditorWindowEntityEditBoxLight::AddPropertySetBaked(cWidgetTab* apParentTab)
+{
+	// Where the light is and what it comes from are the bake's to decide, so
+	// they are shown and not edited.
+	cEntityWrapperLightBaked* pBaked = (cEntityWrapperLightBaked*)mpLight;
+	cVector3f vPos = cVector3f(10,10,0.1f);
+	tString sSubMesh = pBaked->GetSubMeshName();
+	if(sSubMesh.empty()) sSubMesh = "#" + cString::ToString(pBaked->GetSubMeshIndex());
+	mpSet->CreateWidgetLabel(vPos, 0, _W("Sub mesh: ") + cString::To16Char(sSubMesh), apParentTab);
+	vPos.y += 18;
+	mpSet->CreateWidgetLabel(vPos, 0, _W("Baked from: ") + cString::To16Char(pBaked->GetGlassSource()), apParentTab);
+	vPos.y += 18;
+	const cVector3f& vSize = pBaked->GetSourceSize();
+	char sSize[64];
+	snprintf(sSize, sizeof(sSize), "Glass box: %.3g x %.3g x %.3g", vSize.x, vSize.y, vSize.z);
+	mpSet->CreateWidgetLabel(vPos, 0, cString::To16Char(sSize), apParentTab);
+	vPos.y += 22;
+
+	AddPropertyCastShadows(apParentTab);
+	mpGroupShadows->SetPosition(vPos);
+	vPos.y += mpGroupShadows->GetSize().y + 5;
+
+	vPos = AddPropertyLightValues(apParentTab, vPos);
+}
+
+//------------------------------------------------------------
+
 void cEditorWindowEntityEditBoxLight::AddPropertySetBox(cWidgetTab* apParentTab)
 {
 	cVector3f vPos = cVector3f(10,10,0.1f);
@@ -769,6 +813,7 @@ void cEditorWindowEntityEditBoxLight::OnUpdate(float afTimeStep)
 
 	if(mpGroupGobo)
 	{
+		mpInpEmissionProfile->SetValue(cString::To16Char(mpLight->GetEmissionProfile()), false);
 		mpInpGobo->SetValue(cString::To16Char(mpLight->GetGoboFilename()),false);
 		((iEditorInput*)mpInpGoboAnimMode)->SetValue(cString::To16Char(mpLight->GetGoboAnimMode()), false);
 		mpInpGoboAnimFrameTime->SetValue(mpLight->GetGoboAnimFrameTime(), false);
@@ -852,6 +897,7 @@ void cEditorWindowEntityEditBoxLight::OnUpdate(float afTimeStep)
 	else if(lightType==eEditorEntityLightType_Area)
 	{
 		cEntityWrapperLightArea* pLight = (cEntityWrapperLightArea*)mpLight;
+		mpInpAreaDisk->SetValue(pLight->IsDisk(), false);
 		mpInpAreaWidth->SetValue(pLight->GetWidth(), false);
 		mpInpAreaHeight->SetValue(pLight->GetHeight(), false);
 		mpInpAreaBarnDoorAngle->SetValue(cMath::ToDeg(pLight->GetBarnDoorAngle()), false);
@@ -927,7 +973,8 @@ bool cEditorWindowEntityEditBoxLight::WindowSpecificInputCallback(iEditorInput* 
 
 		eEditorTextureResourceType texType = (mpLight->GetLightType()==eEditorEntityLightType_Point ||
 											  mpLight->GetLightType()==eEditorEntityLightType_Cylinder ||
-											  mpLight->GetLightType()==eEditorEntityLightType_BoxEmitter)?
+											  mpLight->GetLightType()==eEditorEntityLightType_BoxEmitter ||
+											  mpLight->GetLightType()==eEditorEntityLightType_Baked)?
 										eEditorTextureResourceType_CubeMap :
 										eEditorTextureResourceType_2D;
 
@@ -1229,6 +1276,19 @@ bool cEditorWindowEntityEditBoxLight::WindowSpecificInputCallback(iEditorInput* 
 	else if(mpInpDirectionalAngularRadius && apInput==mpInpDirectionalAngularRadius)
 	{
 		pAction = mpEntity->CreateSetPropertyActionFloat(eLightDirectionalFloat_AngularRadius, cMath::ToRad(mpInpDirectionalAngularRadius->GetValue()));
+	}
+	else if(apInput==mpInpAreaDisk)
+		pAction = mpEntity->CreateSetPropertyActionBool(eLightAreaBool_Disk, mpInpAreaDisk->GetValue());
+	else if(apInput==mpInpEmissionProfile)
+	{
+		strFilename = cString::To8Char(mpInpEmissionProfile->GetValue());
+		eEditorTextureResourceType profileType = mpLight->GetLightType()==eEditorEntityLightType_Spot ? eEditorTextureResourceType_2D : eEditorTextureResourceType_CubeMap;
+		// A cylinder takes a cube or a 2D capsule map; the file says which.
+		if(mpLight->GetLightType()==eEditorEntityLightType_Cylinder && !strFilename.empty() &&
+		   !mpEditor->GetEngine()->GetResources()->GetTextureManager()->IsCubeMapFile(strFilename))
+			profileType = eEditorTextureResourceType_2D;
+		if(strFilename.empty() || cEditorHelper::LoadTextureResource(profileType, strFilename, NULL))
+			pAction = mpEntity->CreateSetPropertyActionString(eLightStr_EmissionProfile, strFilename);
 	}
 	// Source texture
 	else if(apInput==mpInpAreaSourceTex)

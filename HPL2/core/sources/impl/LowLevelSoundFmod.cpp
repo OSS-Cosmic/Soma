@@ -45,7 +45,7 @@ namespace hpl {
 		mvFormats[3] = "";
 
 		
-		Log(" Initializing FMOD.\n");
+		HPL_Info("System", " Initializing FMOD.");
 		FSOUND_SetDriver(0);
 		FSOUND_SetMixer(FSOUND_MIXER_AUTODETECT);
 
@@ -57,9 +57,9 @@ namespace hpl {
 		//Setup channel limit.
 		int lChannels2D, lChannels3d, lChannelsTotal;
 		FSOUND_GetNumHWChannels(&lChannels2D,&lChannels3d,&lChannelsTotal);
-		Log(" Number of hardware 2D channels: %d\n",lChannels2D);
-		Log(" Number of hardware 3D channels: %d\n",lChannels3d);
-		Log(" Number of total hardware channels: %d\n",lChannelsTotal);
+		HPL_Info("System", " Number of hardware 2D channels: %d",lChannels2D);
+		HPL_Info("System", " Number of hardware 3D channels: %d",lChannels3d);
+		HPL_Info("System", " Number of total hardware channels: %d",lChannelsTotal);
         
 		FSOUND_SetMinHardwareChannels(32);
 		FSOUND_SetMaxHardwareChannels(32);

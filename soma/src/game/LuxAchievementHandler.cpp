@@ -18,6 +18,7 @@
  */
 
 #include "StdAfx.h"
+#include "system/Trace.h"
 
 #include "LuxBase.h"
 #include "LuxAchievementHandler.h"
@@ -74,7 +75,7 @@ void iLuxAchievementHandler::CreateAchievement(int alID, const tString& asName)
 
 	if(it != m_mapAchievements.end())
 	{
-		Error("Failed to add Achievement '%s' at id '%d'. Another Achievement already added to that ID '%s'\n", asName.c_str(), alID, it->second.c_str());
+		HPL_Error("Game", false, "Failed to add Achievement '%s' at id '%d'. Another Achievement already added to that ID '%s'", asName.c_str(), alID, it->second.c_str());
 	}
 	else
 	{
@@ -86,7 +87,7 @@ void iLuxAchievementHandler::UnlockAchievement(int alID)
 {
 	if(mbRegistered == false)
 	{
-		Error("Failed to activate Achievement %d. iLuxAchievementHandler::RegisterAchievements() has not been called\n", alID);
+		HPL_Error("Game", false, "Failed to activate Achievement %d. iLuxAchievementHandler::RegisterAchievements() has not been called", alID);
 		return;
 	}
 
@@ -94,7 +95,7 @@ void iLuxAchievementHandler::UnlockAchievement(int alID)
 
 	if(it == m_mapAchievements.end())
 	{
-		Error("Failed to activate Achievement %d. No achievement with that id\n", alID);
+		HPL_Error("Game", false, "Failed to activate Achievement %d. No achievement with that id", alID);
 	}
 	else
 	{
@@ -110,7 +111,7 @@ tString iLuxAchievementHandler::GetAchievementName(int alID)
 
 	if(it == m_mapAchievements.end())
 	{
-		Error("GetAchievementActivated failed, no Achievement with id '%d'\n", alID);
+		HPL_Error("Game", false, "GetAchievementActivated failed, no Achievement with id '%d'", alID);
 		return "";
 	}
 	else

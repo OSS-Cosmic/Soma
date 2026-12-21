@@ -224,7 +224,7 @@ namespace hpl {
 	bool cUpdater::AddUpdate(tString asContainer, iUpdateable* apUpdate)
 	{
 		if(apUpdate==NULL){
-			Error("Couldn't add NULL updatable!");
+			HPL_Error("Engine", false, "Couldn't add NULL updatable!");
 			return false;
 		}
 

@@ -84,6 +84,7 @@ namespace hpl {
 
 	void cLightArea::ExtraXMLProperties(tinyxml2::XMLElement *apMainElem)
 	{
+		SetDisk(GetAttributeBool(apMainElem, "Disk", false));
 		mfWidth = GetAttributeFloat(apMainElem, "SourceWidth", mfWidth);
 		mfHeight = GetAttributeFloat(apMainElem, "SourceHeight", mfHeight);
 		mfBarnDoorAngle = GetAttributeFloat(apMainElem, "BarnDoorAngle", mfBarnDoorAngle);

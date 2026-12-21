@@ -18,6 +18,7 @@
  */
 
 #include "LuxDebugHandler.h"
+#include "system/Trace.h"
 
 #include "graphics/DebugDraw.h"
 #include "graphics/Graphics.h"
@@ -281,7 +282,7 @@ void cLuxDebugHandler::SetDebugWindowActive(bool abActive)
 	// Active
 	if(abActive)
 	{
-		Log("-------- Debug window open!\n");
+		HPL_Info("Game", "-------- Debug window open!");
 		mpGui->SetFocus(mpGuiSet);
 		mpGuiSet->SetActive(true);
 		Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_Debug);
@@ -295,7 +296,7 @@ void cLuxDebugHandler::SetDebugWindowActive(bool abActive)
 	// Disabled
 	else
 	{
-		Log("-------- Debug window closed!\n");
+		HPL_Info("Game", "-------- Debug window closed!");
 		mpGui->SetFocus(NULL);
 		mpGuiSet->SetActive(false);
 		Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_Game);
@@ -1351,16 +1352,16 @@ void cLuxDebugHandler::DrawDynamicContainerDebugInfo()
 
 	////////////////////////////////////////
 	// Dynamic set output
-	Log("---------- BEGIN DYNAMIC SET OUTPUT (%d objects) ---------------\n", pDynSet->Size());
+	HPL_Info("Game", "---------- BEGIN DYNAMIC SET OUTPUT (%d objects) ---------------", pDynSet->Size());
 
 	for(iRenderable *pObject : pDynSet->GetObjects())
 	{
 		cBoundingVolume *pBV = pObject->GetBoundingVolume();
-		Log(" %s (%s) AABB: (%s)-(%s)\n", pObject->GetName().c_str(), pObject->GetEntityType().c_str(),
+		HPL_Info("Game", " %s (%s) AABB: (%s)-(%s)", pObject->GetName().c_str(), pObject->GetEntityType().c_str(),
 											pBV->GetMin().ToString().c_str(), pBV->GetMax().ToString().c_str());
 	}
 
-	Log("---------- END DYNAMIC SET OUTPUT ---------------\n");
+	HPL_Info("Game", "---------- END DYNAMIC SET OUTPUT ---------------");
 }
 
 //-----------------------------------------------------------------------

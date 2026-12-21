@@ -95,7 +95,7 @@ eLuxAxis StringToAxis(const tString &asAxis)
 	if(sLowAxis == "y") return eLuxAxis_Y;
 	if(sLowAxis == "z") return eLuxAxis_Z;
 
-	Error("Axis '%s' does not exist!\n", asAxis.c_str());
+	HPL_Error("Game", false, "Axis '%s' does not exist!", asAxis.c_str());
 
 	return eLuxAxis_X;
 }
@@ -234,7 +234,7 @@ bool cLuxCustomStorySettings::CreateFromPath(const tWString& asPath)
 	}
 
 	if(bValid==false)
-		Log("Error creating custom story from path \"%ls\" : %s.\n", asPath.c_str(), sErrorMsg.c_str());
+		HPL_Info("Game", "Error creating custom story from path \"%ls\" : %s.", asPath.c_str(), sErrorMsg.c_str());
 
 	hplDelete(pCustomStoryCfg);
 
@@ -406,9 +406,9 @@ bool cLuxBase::Init(const tString &asCommandline)
 	// Load the config files
 	if(InitMainConfig()==false) return false;
 
-	Log("Version %d.%d \n",kCurrentVersion_Main, kCurrentVersion_Minor);
-	Log("Redux version %s, commit %s\n", SOMA_VERSION, SOMA_TAG);
-	Log("\n");
+	HPL_Info("Game", "Version %d.%d ",kCurrentVersion_Main, kCurrentVersion_Minor);
+	HPL_Info("Game", "Redux version %s, commit %s", SOMA_VERSION, SOMA_TAG);
+	HPL_Info("Game", "");
 	
 	/////////////////////////////
 	// Init the engine
@@ -722,7 +722,7 @@ bool cLuxBase::ParseCommandLine(const tString &asCommandline)
 		// through exactly as they did before.
 		if(sToken.compare(0, 2, "--") == 0)
 		{
-			Warning("Unknown command line option '%s', ignoring.\n", sToken.c_str());
+			HPL_Warning("Game", false, "Unknown command line option '%s', ignoring.", sToken.c_str());
 			continue;
 		}
 
@@ -761,6 +761,7 @@ bool cLuxBase::ParseCommandLine(const tString &asCommandline)
 //-----------------------------------------------------------------------
 
 #include "LuxBasePersonal.h"
+#include "system/Trace.h"
 
 //-----------------------------------------------------------------------
 
@@ -939,7 +940,7 @@ cConfigFile* cLuxBase::LoadConfigFile(const tWString& asDefaultPath, const tWStr
 
 		// HPL3 main_init.cfg has no DefaultMainSettings entry: start from an empty
 		// config (every Get* passes a default); Save() writes the wanted file later.
-		Warning("Could not load default config '%s'; using built-in defaults for '%s'\n",
+		HPL_Warning("Game", false, "Could not load default config '%s'; using built-in defaults for '%s'",
 				cString::To8Char(asDefaultPath).c_str(), cString::To8Char(asWantedPath).c_str());
 		hplDelete(pConfig);
 		pConfig = hplNew( cConfigFile, (asWantedPath) );
@@ -1015,7 +1016,7 @@ bool cLuxBase::InitMainConfig()
 	if(msMenuConfigPath.empty())
 	{
 		// HPL3 main_init.cfg has no ConfigFiles/Menu: every Get* passes a default.
-		Warning("No menu config file set in init file; using built-in defaults\n");
+		HPL_Warning("Game", false, "No menu config file set in init file; using built-in defaults");
 	}
 	else if(mpMenuCfg->Load()==false)
 	{
@@ -1054,7 +1055,7 @@ bool cLuxBase::InitMainConfig()
 			if(userConfig.Load())
 			{
 				mpConfigHandler->LoadUserConfig(&userConfig);
-				Log("Read user settings '%s': %dx%d fullscreen %d vsync %d\n", cString::To8Char(sUserSettings).c_str(),
+				HPL_Info("Game", "Read user settings '%s': %dx%d fullscreen %d vsync %d", cString::To8Char(sUserSettings).c_str(),
 					mpConfigHandler->mvScreenSize.x, mpConfigHandler->mvScreenSize.y,
 					mpConfigHandler->mbFullscreen, mpConfigHandler->mbVSync);
 			}
@@ -1124,7 +1125,7 @@ bool cLuxBase::InitUserConfig()
 void cLuxBase::ExitConfig()
 {
 	hplDelete(mpConfigHandler);
-	Log(" Deleting config files.\n");
+	HPL_Info("Game", " Deleting config files.");
 	hplDelete(mpMainConfig);
 	if(mpUserConfig) hplDelete(mpUserConfig);
 	if(mpUserKeyConfig) hplDelete(mpUserKeyConfig);
@@ -1164,11 +1165,11 @@ void cLuxBase::SaveConfig()
 	
 	///////////////////////
 	//Save the config files
-	Log(" Saving main config.\n");
+	HPL_Info("Game", " Saving main config.");
 	mpMainConfig->Save();
 	if(mpUserConfig)
 	{
-		Log(" Saving user config.\n");
+		HPL_Info("Game", " Saving user config.");
 		mpUserConfig->Save();
 		if(mpUserKeyConfig)
 			mpUserKeyConfig->Save();
@@ -1306,7 +1307,7 @@ bool cLuxBase::InitGame()
 	///////////////////////////////////////
 	// Demo output
 	#ifdef LUX_DEMO_VERSION
-		Log("- DEMO VERSION -\n");
+		HPL_Info("Game", "- DEMO VERSION -");
 	#endif
 
 	///////////////////////////////////////
@@ -1472,7 +1473,7 @@ void cLuxBase::LoadEntityTypes(const tString& asFile)
 	tinyxml2::XMLElement *pRoot = pResources->LoadXmlDocument(asFile);
 	if(pRoot==NULL)
 	{
-		Error("Could not load entity types file '%s'\n", asFile.c_str());
+		HPL_Error("Game", false, "Could not load entity types file '%s'", asFile.c_str());
 		return;
 	}
 
@@ -1542,13 +1543,13 @@ void cLuxBase::LoadEntityTypes(const tString& asFile)
 	/////////////////////////
 	// Fixed SOMA types that are not listed in the file
 	pResources->AddEntityLoader(hplNew(cLuxStaticColliderLoader, ("StaticCollider")));
-	pResources->AddAreaLoader(hplNew(cLuxAreaLoader_Script, ("Soundscape")));
+	pResources->AddAreaLoader(hplNew(cLuxAreaLoader_Soundscape, ()));
 	pResources->AddAreaLoader(hplNew(cLuxAreaLoader_Ignore, ("VisibilityArea")));
 	pResources->AddAreaLoader(hplNew(cLuxAreaLoader_Ignore, ("VisibilityPortal")));
 
 	pResources->DestroyXmlDocument(pRoot);
 
-	Log("EntityTypes: %d props (%d scripted), %d critters, %d agents, %d areas registered\n",
+	HPL_Info("Game", "EntityTypes: %d props (%d scripted), %d critters, %d agents, %d areas registered",
 		lProps, lObjects, lCritters, lAgents, lAreas);
 }
 
@@ -1557,10 +1558,10 @@ void cLuxBase::LoadEntityTypes(const tString& asFile)
 
 void cLuxBase::ExitGame()
 {
-	Log(" Deleting game modules.\n");
+	HPL_Info("Game", " Deleting game modules.");
 	for(size_t i=0; i<mvModules.size(); ++i)
 	{
-		Log("   '%s'\n", mvModules[i]->GetName().c_str());
+		HPL_Info("Game", "   '%s'", mvModules[i]->GetName().c_str());
 		hplDelete( mvModules[i]);
 	}
 }
@@ -1598,7 +1599,7 @@ void cLuxBase::SetProfile(const tWString& asName)
 		//mpUserConfig->SetString("Game", "Language",msCurrentLanguage);
 		
 		//Save the config files
-		Log(" Saving user config.\n");
+		HPL_Info("Game", " Saving user config.");
 		mpUserConfig->Save();
 		if(mpUserKeyConfig)
 			mpUserKeyConfig->Save();
@@ -1609,7 +1610,7 @@ void cLuxBase::SetProfile(const tWString& asName)
 	{
 		msMainProfileSavePath = cString::AddSlashAtEndW(msBaseSavePath + asName,_W('/'));
 		msProfileSavePath = msMainProfileSavePath;
-		Log(" Setting profile: '%s' Path: '%s'\n",cString::To8Char(asName).c_str(), cString::To8Char(msMainProfileSavePath).c_str());
+		HPL_Info("Game", " Setting profile: '%s' Path: '%s'",cString::To8Char(asName).c_str(), cString::To8Char(msMainProfileSavePath).c_str());
 	}
 	else
 	{

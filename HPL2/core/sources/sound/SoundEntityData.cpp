@@ -179,7 +179,7 @@ namespace hpl {
 		tinyxml2::XMLDocument xmlDoc;
 		if(hpl::LoadXmlFile(xmlDoc, asFile)==false || xmlDoc.RootElement()==NULL)
 		{
-			Error("Couldn't load sound entity data '%s'!\n",cString::To8Char(asFile).c_str());
+			HPL_Error("Sound", false, "Couldn't load sound entity data '%s'!",cString::To8Char(asFile).c_str());
 			return false;
 		}
 		tinyxml2::XMLElement *pDoc = xmlDoc.RootElement();
@@ -188,7 +188,7 @@ namespace hpl {
 		// SOUNDS
 		tinyxml2::XMLElement *pSoundsElem = pDoc->FirstChildElement("SOUNDS");
 		if(pSoundsElem==NULL){
-			Error("Couldn't find SOUNDS element in '%s'!\n",asFile.c_str());
+			HPL_Error("Sound", false, "Couldn't find SOUNDS element in '%s'!",asFile.c_str());
 			return false;
 		}
 
@@ -201,7 +201,7 @@ namespace hpl {
 		// PROPERTIES
 		tinyxml2::XMLElement *pPropElem = pDoc->FirstChildElement("PROPERTIES");
 		if(pPropElem==NULL){
-			Error("Couldn't find PROPERTIES element in '%s'!\n",asFile.c_str());
+			HPL_Error("Sound", false, "Couldn't find PROPERTIES element in '%s'!",asFile.c_str());
 			return false;
 		}
 

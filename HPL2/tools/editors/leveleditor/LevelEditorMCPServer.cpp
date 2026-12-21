@@ -178,7 +178,7 @@ bool cLevelEditorMCPServer::Start()
 
 	if(mpServer->bind_to_port(msBindAddr, mlPort)==false)
 	{
-		Log("LevelEditor MCP: FAILED to bind %s:%d (port in use?)\n", msBindAddr.c_str(), mlPort);
+		HPL_Info("Editor", "LevelEditor MCP: FAILED to bind %s:%d (port in use?)", msBindAddr.c_str(), mlPort);
 		delete mpServer;
 		mpServer = NULL;
 		return false;
@@ -190,7 +190,7 @@ bool cLevelEditorMCPServer::Start()
 		mpServer->listen_after_bind();
 	});
 
-	Log("LevelEditor MCP: listening on http://%s:%d/mcp\n", msBindAddr.c_str(), mlPort);
+	HPL_Info("Editor", "LevelEditor MCP: listening on http://%s:%d/mcp", msBindAddr.c_str(), mlPort);
 	return true;
 }
 
@@ -238,7 +238,7 @@ void cLevelEditorMCPServer::Stop()
 	delete mpServer;
 	mpServer = NULL;
 
-	Log("LevelEditor MCP: server stopped\n");
+	HPL_Info("Editor", "LevelEditor MCP: server stopped");
 }
 
 //--------------------------------------------------------------------
@@ -258,7 +258,7 @@ void cLevelEditorMCPServer::DrainQueue()
 	{
 		// Log the tool name up front so a handler that crashes mid-call still
 		// leaves a breadcrumb in the editor log.
-		Log("LevelEditor MCP: tool '%s'\n", call.msTool.c_str());
+		HPL_Info("Editor", "LevelEditor MCP: tool '%s'", call.msTool.c_str());
 
 		cMCPToolResult result;
 		try
@@ -278,7 +278,7 @@ void cLevelEditorMCPServer::DrainQueue()
 
 		if(result.mbDeferred)
 		{
-			Log("LevelEditor MCP: tool '%s' deferred (job %d)\n", call.msTool.c_str(), result.mlDeferJobId);
+			HPL_Info("Editor", "LevelEditor MCP: tool '%s' deferred (job %d)", call.msTool.c_str(), result.mlDeferJobId);
 			// The tool started an async job (e.g. a camera capture render). Park
 			// the caller's promise keyed by job id; FulfillDeferred() completes it
 			// when the job finishes a few frames later. The worker thread stays
@@ -288,7 +288,7 @@ void cLevelEditorMCPServer::DrainQueue()
 		else
 		{
 			if(result.mbIsError)
-				Warning("LevelEditor MCP: tool '%s' failed: %s\n", call.msTool.c_str(),
+				HPL_Warning("Editor", false, "LevelEditor MCP: tool '%s' failed: %s", call.msTool.c_str(),
 					FirstTextBlock(result.msContentJson).c_str());
 			try { call.mResult.set_value(result); } catch(...) {}
 		}
@@ -303,7 +303,7 @@ void cLevelEditorMCPServer::FulfillDeferred(int alJobId, const cMCPToolResult& a
 	if(it == mDeferred.end()) return; // unknown / already fulfilled (e.g. by Stop)
 	try { it->second.set_value(aResult); } catch(...) {}
 	mDeferred.erase(it);
-	Log("LevelEditor MCP: deferred job %d done\n", alJobId);
+	HPL_Info("Editor", "LevelEditor MCP: deferred job %d done", alJobId);
 }
 
 //--------------------------------------------------------------------

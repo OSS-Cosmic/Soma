@@ -47,7 +47,7 @@ namespace hpl {
 	{
         DestroyAll();
 
-		Log(" Done with sound entities\n");
+		HPL_Info("Resources", " Done with sound entities");
 	}
 
 	//-----------------------------------------------------------------------
@@ -71,7 +71,7 @@ namespace hpl {
 		cSoundEntityData *pData = CreateSoundEntity(asFile);
 		if(pData == NULL) {
 			if(IsFmodEventName(asFile)) return;
-			Warning("Couldn't preload sound entity '%s'\n",asFile.c_str());
+			HPL_Warning("Resources", false, "Couldn't preload sound entity '%s'",asFile.c_str());
 			return;
 		}
 
@@ -115,11 +115,11 @@ namespace hpl {
 			static bool bLogged = false;
 			if(bLogged==false)
 			{
-				Log("  Sound '%s' looks like an FMOD event; FMOD sounds are not supported and are skipped\n", asName.c_str());
+				HPL_Info("Resources", "  Sound '%s' looks like an FMOD event; FMOD sounds are not supported and are skipped", asName.c_str());
 				bLogged = true;
 			}
 		}
-		else Error("Couldn't create SoundEntity '%s'\n",asNewName.c_str());
+		else HPL_Error("Resources", false, "Couldn't create SoundEntity '%s'",asNewName.c_str());
 		
 		EndLoad();
 		return pSoundEntity;

@@ -18,6 +18,7 @@
  */
 
 #include "LuxSavedGame.h"
+#include "system/Trace.h"
 
 #include "LuxEntity.h"
 #include "LuxProp.h"
@@ -62,7 +63,7 @@ void cLuxSavedGameEntity::FromEntity(iLuxEntity *apEntity)
 		{
 			cLuxProp_AttachedProp attachProp = *(*attachIt);
 			attachProp.mpProp = NULL;
-			Log("Saving attached prop: '%s' '%s' (%s)\n", attachProp.msName.c_str(), attachProp.msFileName.c_str(), attachProp.m_mtxOffset.ToString().c_str());
+			HPL_Info("Game", "Saving attached prop: '%s' '%s' (%s)", attachProp.msName.c_str(), attachProp.msFileName.c_str(), attachProp.m_mtxOffset.ToString().c_str());
 			mvAttachedProps.Add(attachProp);
 		}
 
@@ -114,7 +115,7 @@ void cLuxSavedGameEntity::ToEntity(cLuxMap *apMap,iLuxEntity *apEntity)
 		{
 			cLuxProp_AttachedProp &attachProp = mvAttachedProps[i];
 
-			Log("Loading attached prop: '%s' '%s' (%s)\n", attachProp.msName.c_str(), attachProp.msFileName.c_str(), attachProp.m_mtxOffset.ToString().c_str());
+			HPL_Info("Game", "Loading attached prop: '%s' '%s' (%s)", attachProp.msName.c_str(), attachProp.msFileName.c_str(), attachProp.m_mtxOffset.ToString().c_str());
 
 			pProp->AddAndAttachProp(attachProp.msName, attachProp.msFileName, attachProp.m_mtxOffset);
 		}
@@ -528,7 +529,7 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 			iLuxEntity *pEntity = apMap->GetEntityByID(pSavedEnt->mlID);
 			if(pEntity==NULL)
 			{
-				Error("Saved entity with ID %d does not exist!\n", pSavedEnt->mlID);
+				HPL_Error("Game", false, "Saved entity with ID %d does not exist!", pSavedEnt->mlID);
 				continue;
 			}
 
@@ -630,7 +631,7 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 			}
 			else
 			{
-				Warning("Could not find saved light '%s'\n", saveLight.msName.c_str());
+				HPL_Warning("Game", false, "Could not find saved light '%s'", saveLight.msName.c_str());
 			}
 		}
 	}
@@ -656,7 +657,7 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 			}
 			else
 			{
-				Warning("Could not create or find sound '%s' of file '%s'\n",saveSound.msName.c_str(), saveSound.msSoundDataName.c_str());
+				HPL_Warning("Game", false, "Could not create or find sound '%s' of file '%s'",saveSound.msName.c_str(), saveSound.msSoundDataName.c_str());
 			}
 		}
 	}
@@ -695,7 +696,7 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 				}
 				else
 				{
-					Warning("Could not create particle system '%s'\n", savePS.msType.c_str());
+					HPL_Warning("Game", false, "Could not create particle system '%s'", savePS.msType.c_str());
 				}
 			}
 		}
@@ -738,12 +739,12 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 				{
 					pEntity = apMap->GetEntityByName(pSavedEntity->msName);
 					if(pEntity && static_cast<int>(pEntity->GetEntityType()) != pSavedEntity->mlEntityType) pEntity = NULL;
-					if(pEntity) Warning("Saved entity '%s' could not be recreated from its file. Using the map's entity.\n", pSavedEntity->msName.c_str());
+					if(pEntity) HPL_Warning("Game", false, "Saved entity '%s' could not be recreated from its file. Using the map's entity.", pSavedEntity->msName.c_str());
 				}
 			}
 			else if(pEntity->GetID() != pSavedEntity->mlID && static_cast<int>(pEntity->GetEntityType()) != pSavedEntity->mlEntityType)
 			{
-				Warning("Saved entity '%s' is a different kind of entity on this renderer backend. Keeping its map state.\n", pSavedEntity->msName.c_str());
+				HPL_Warning("Game", false, "Saved entity '%s' is a different kind of entity on this renderer backend. Keeping its map state.", pSavedEntity->msName.c_str());
 				continue;
 			}
 

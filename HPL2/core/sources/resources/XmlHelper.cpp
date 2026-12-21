@@ -127,7 +127,7 @@ namespace hpl {
 
 		if(bRet==false)
 		{
-			Warning("Failed parsing of XML document '%s' at line %d: %s\n",
+			HPL_Warning("Resources", false, "Failed parsing of XML document '%s' at line %d: %s",
 					cString::To8Char(asPath).c_str(), aDoc.ErrorLineNum(), aDoc.ErrorStr());
 			return false;
 		}
@@ -135,7 +135,7 @@ namespace hpl {
 		// tinyxml2 accepts declaration/comment-only files; callers deref the root.
 		if(aDoc.RootElement()==NULL)
 		{
-			Warning("XML document '%s' has no root element\n", cString::To8Char(asPath).c_str());
+			HPL_Warning("Resources", false, "XML document '%s' has no root element", cString::To8Char(asPath).c_str());
 			return false;
 		}
 

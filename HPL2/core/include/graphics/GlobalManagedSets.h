@@ -2,6 +2,7 @@
 #define HPL_GLOBAL_MANAGED_SETS_H
 
 #include "graphics/BindlessPool.h"
+#include "system/Trace.h"
 #include "graphics/Graphics.h"
 #include "graphics/RIProgram.h"
 #include "graphics/RIBuffer.h"
@@ -99,12 +100,12 @@ CreateBindlessSlotBuffer(RIDevice *device, uint64_t slotCount,
   if (elementStride == 0 ||
       slotCount > std::numeric_limits<uint64_t>::max() /
                       uint64_t(elementStride)) {
-    Warning("Bindless slot buffer size overflows the RI size contract\n");
+    HPL_Warning("Graphics", false, "Bindless slot buffer size overflows the RI size contract");
     return out;
   }
   const uint64_t size = slotCount * uint64_t(elementStride);
   if (size == 0) {
-    Warning("Bindless slot buffer size must be non-zero\n");
+    HPL_Warning("Graphics", false, "Bindless slot buffer size must be non-zero");
     return out;
   }
   out = RIBuffer::create(device, {size, usage,
@@ -139,6 +140,7 @@ struct ObjectSubmitDesc {
   uint32_t        renderFlags = 0;
   float           giEmissionMul  = 1.0f; // cMeshEntity::GetGiEmissionMul: lighting-only emission scale
   uint32_t        emitterOwnerId = 0; // cMeshEntity::GetEmitterOwnerId of a light-owning mesh, else 0
+  uint32_t        emitterSubMesh = 0; // cSubMeshEntity::GetEmitterSlot, with emitterOwnerId
   // World-space bounding-volume center; boundsCenterSet gates UniformObject.boundsCenterW.w.
   cVector3f       boundsCenter = cVector3f(0.0f);
   bool            boundsCenterSet = false;

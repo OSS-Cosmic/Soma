@@ -1,6 +1,7 @@
 #pragma once
 
 #include "graphics/IndexPool.h"
+#include "system/Trace.h"
 #include "graphics/ObjectPool.h"
 #include "system/Hasher.h"
 #include <cstdint>
@@ -198,7 +199,7 @@ private:
   }
 
   void detachSlot(Slot *slot) {
-    assert(slot);
+    HPL_Assert(slot);
     // Independent head/tail tests, not an if/else chain: a single-element queue
     // has the slot as BOTH queueBegin and queueEnd, and an else-if would leave
     // one of them dangling at the detached slot (see LRUCache::detachSlot).
@@ -224,7 +225,7 @@ private:
   }
 
   void attachSlot(Slot *slot) {
-    assert(slot);
+    HPL_Assert(slot);
     slot->quNext = nullptr;
     slot->quPrev = queueEnd;
     if (queueEnd)

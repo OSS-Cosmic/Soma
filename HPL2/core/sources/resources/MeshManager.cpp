@@ -52,7 +52,7 @@ namespace hpl {
 	{
 		DestroyAll();
 
-		Log(" Done with meshes\n");
+		HPL_Info("Resources", " Done with meshes");
 	}
 
 	//-----------------------------------------------------------------------
@@ -90,7 +90,7 @@ namespace hpl {
 			}
 
 			if(bFound == false){
-				Error("Couldn't find mesh file '%s' in any supported format!\n",asName.c_str());
+				HPL_Error("Resources", false, "Couldn't find mesh file '%s' in any supported format!",asName.c_str());
 				EndLoad();
 				return NULL;
 			}
@@ -124,7 +124,7 @@ namespace hpl {
 		}
 
 		if(pMesh)pMesh->AddReference();
-		else Error("Couldn't load mesh '%s'\n",asNewName.c_str());
+		else HPL_Error("Resources", false, "Couldn't load mesh '%s'",asNewName.c_str());
 		
 		EndLoad();
 		return pMesh;

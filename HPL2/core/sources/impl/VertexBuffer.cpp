@@ -45,7 +45,7 @@ size_t cVertexBuffer::GetSizeFromHPL(eVertexBufferElementFormat format) {
   default:
     break;
   }
-  assert(false && "Unknown vertex attribute type.");
+  HPL_Assert(false, "Unknown vertex attribute type.");
   return 0;
 }
 
@@ -179,9 +179,8 @@ void cVertexBuffer::Transform(const cMatrixf &mtxTransform) {
                      return element.type == eVertexBufferElement_Position;
                    });
   if (positionElement != m_vertexElements.end()) {
-    assert(positionElement->format == eVertexBufferElementFormat_Float &&
-           "Only float format supported");
-    assert(positionElement->num >= 3 && "Only 3 component format supported");
+    HPL_Assert(positionElement->format == eVertexBufferElementFormat_Float, "Only float format supported");
+    HPL_Assert(positionElement->num >= 3, "Only 3 component format supported");
     struct PackedVec3 {
       float x;
       float y;
@@ -201,9 +200,8 @@ void cVertexBuffer::Transform(const cMatrixf &mtxTransform) {
                      return element.type == eVertexBufferElement_Normal;
                    });
   if (normalElement != m_vertexElements.end()) {
-    assert(normalElement->format == eVertexBufferElementFormat_Float &&
-           "Only float format supported");
-    assert(normalElement->num >= 3 && "Only 3 component format supported");
+    HPL_Assert(normalElement->format == eVertexBufferElementFormat_Float, "Only float format supported");
+    HPL_Assert(normalElement->num >= 3, "Only 3 component format supported");
     struct PackedVec3 {
       float x;
       float y;
@@ -227,9 +225,8 @@ void cVertexBuffer::Transform(const cMatrixf &mtxTransform) {
         return element.type == eVertexBufferElement_Texture1Tangent;
       });
   if (tangentElement != m_vertexElements.end()) {
-    assert(tangentElement->format == eVertexBufferElementFormat_Float &&
-           "Only float format supported");
-    assert(tangentElement->num >= 3 && "Only 4 component format supported");
+    HPL_Assert(tangentElement->format == eVertexBufferElementFormat_Float, "Only float format supported");
+    HPL_Assert(tangentElement->num >= 3, "Only 4 component format supported");
     struct PackedVec3 {
       float x;
       float y;
@@ -313,26 +310,18 @@ bool cVertexBuffer::Compile(tVertexCompileFlag aFlags) {
           return element.type == eVertexBufferElement_Texture1Tangent;
         });
 
-    assert(positionElement != m_vertexElements.end() &&
-           "No position element found");
-    assert(normalElement != m_vertexElements.end() &&
-           "No normal element found");
-    assert(textureElement != m_vertexElements.end() &&
-           "No texture element found");
-    assert(tangentElement != m_vertexElements.end() &&
-           "No tangent element found");
-    assert(positionElement->format == eVertexBufferElementFormat_Float &&
-           "Only float format supported");
-    assert(normalElement->format == eVertexBufferElementFormat_Float &&
-           "Only float format supported");
-    assert(textureElement->format == eVertexBufferElementFormat_Float &&
-           "Only float format supported");
-    assert(tangentElement->format == eVertexBufferElementFormat_Float &&
-           "Only float format supported");
-    assert(positionElement->num >= 3 && "Only 3 component format supported");
-    assert(normalElement->num >= 3 && "Only 3 component format supported");
-    assert(textureElement->num >= 2 && "Only 2 component format supported");
-    assert(tangentElement->num >= 4 && "Only 4 component format supported");
+    HPL_Assert(positionElement != m_vertexElements.end(), "No position element found");
+    HPL_Assert(normalElement != m_vertexElements.end(), "No normal element found");
+    HPL_Assert(textureElement != m_vertexElements.end(), "No texture element found");
+    HPL_Assert(tangentElement != m_vertexElements.end(), "No tangent element found");
+    HPL_Assert(positionElement->format == eVertexBufferElementFormat_Float, "Only float format supported");
+    HPL_Assert(normalElement->format == eVertexBufferElementFormat_Float, "Only float format supported");
+    HPL_Assert(textureElement->format == eVertexBufferElementFormat_Float, "Only float format supported");
+    HPL_Assert(tangentElement->format == eVertexBufferElementFormat_Float, "Only float format supported");
+    HPL_Assert(positionElement->num >= 3, "Only 3 component format supported");
+    HPL_Assert(normalElement->num >= 3, "Only 3 component format supported");
+    HPL_Assert(textureElement->num >= 2, "Only 2 component format supported");
+    HPL_Assert(tangentElement->num >= 4, "Only 4 component format supported");
 
     ResizeArray(eVertexBufferElement_Texture1Tangent, GetVertexNum() * 4);
 
@@ -471,7 +460,7 @@ void cVertexBuffer::SubmitToGPU(RIDevice *device) {
 
   ZoneScopedN("cVertexBuffer::SubmitToGPU");
   cGraphics* pGraphics = Interface<cGraphics>::Get();
-  assert(device);
+  HPL_Assert(device);
 
   // Allocate a fresh GPU buffer. Used only on the first submit, on shadow-data
   // growth (ResizeArray / ResizeIndices), or when a CreateCopy'd element still
@@ -539,7 +528,7 @@ void cVertexBuffer::SubmitToGPU(RIDevice *device) {
         pGraphics->graphicsDefer.push(element.buffer);
       RIBuffer created = allocBuffer(needed, usage, elementTypeName(element.type));
       if(created.isEmpty())
-        hpl::FatalError("RI D3D12: failed to create buffer\n");
+        HPL_Fatal("System", "RI D3D12: failed to create buffer");
       reallocated = true;
       element.buffer = RISharedPointer<RIBuffer>(&pGraphics->device, created);
       ++m_streamAllocationVersion;
@@ -567,7 +556,7 @@ void cVertexBuffer::SubmitToGPU(RIDevice *device) {
         pGraphics->graphicsDefer.push(m_indexBuffer);
       RIBuffer created = allocBuffer(needed, idxUsage, "Index");
       if(created.isEmpty())
-        hpl::FatalError("RI D3D12: failed to create index buffer\n");
+        HPL_Fatal("System", "RI D3D12: failed to create index buffer");
       reallocated = true;
       m_indexBuffer = RISharedPointer<RIBuffer>(&pGraphics->device, created);
       ++m_streamAllocationVersion;
@@ -601,8 +590,8 @@ void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
   if (!device->accelerationStructureEnabled)
     return;
 
-  assert(cmd);
-  assert(cntx);
+  HPL_Assert(cmd);
+  HPL_Assert(cntx);
 
   if (!m_blas.isEmpty() && m_blasGeneration == m_geometryGeneration) {
     return;
@@ -741,10 +730,9 @@ void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
   // vk.buffer null. Building the BLAS on a null storage buffer produces an AS
   // with an invalid device address (the 0xffff8001... value the TLAS rejects),
   // so bail here instead, keeping any previously-built BLAS for this object.
-  assert(!m_blasStorage.isEmpty() &&
-         "BLAS storage allocation failed");
+  HPL_Assert(!m_blasStorage.isEmpty(), "BLAS storage allocation failed");
   if (m_blasStorage.isEmpty()) {
-    Error("BLAS storage allocation failed (size=%llu) for VB[%p]; skipping build",
+    HPL_Error("System", false, "BLAS storage allocation failed (size=%llu) for VB[%p]; skipping build",
           (unsigned long long)storageSize, static_cast<void *>(this));
     m_blasStorage = {};
     return;
@@ -767,7 +755,7 @@ void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
     // address is 0, and every TLAS instance referencing it would be invalid.
     // Drop the storage and keep any previously-built BLAS, exactly as the
     // storage-allocation failure above does.
-    Error("failed to construct acceleration structure for VB[%p]; skipping build",
+    HPL_Error("System", false, "failed to construct acceleration structure for VB[%p]; skipping build",
           static_cast<void *>(this));
     m_blasStorage = {};
     return;
@@ -778,8 +766,8 @@ void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
   // If the address is zero/garbage every TLAS instance referencing it is
   // invalid. isEmpty()/getDeviceAddress() dispatch per backend; reading
   // blas.vk.* directly would read D3D12 union storage on a D3D12 device.
-  assert(!blas.isEmpty());
-  assert(blas.getDeviceAddress(device) != 0);
+  HPL_Assert(!blas.isEmpty());
+  HPL_Assert(blas.getDeviceAddress(device) != 0);
   m_blas = RISharedPointer<RIAccelStructure>(device, blas);
 
   struct RIBufferScratchAllocReq scratchReq = RIAllocBufferFromScratchAlloc(
@@ -923,7 +911,7 @@ void cVertexBuffer::CreateElementArray(eVertexBufferElement aType,
                                          int alProgramVarIndex) {
   tVertexElementFlag elementFlag = GetVertexElementFlagFromEnum(aType);
   if (elementFlag & mVertexFlags) {
-    Error("Vertex element of type %d already present in buffer %d!\n", aType,
+    HPL_Error("System", false, "Vertex element of type %d already present in buffer %d!", aType,
           this);
     return;
   }
@@ -944,8 +932,7 @@ int cVertexBuffer::GetVertexNum() {
                    [](const auto &element) {
                      return element.type == eVertexBufferElement_Position;
                    });
-  assert(positionElement != m_vertexElements.end() &&
-         "No position element found");
+  HPL_Assert(positionElement != m_vertexElements.end(), "No position element found");
   return static_cast<int>(positionElement->NumElements());
 }
 
@@ -954,8 +941,8 @@ int cVertexBuffer::GetIndexNum() { return static_cast<int>(m_indices.size()); }
 cBoundingVolume cVertexBuffer::CreateBoundingVolume() {
   cBoundingVolume bv;
   if ((mVertexFlags & eVertexElementFlag_Position) == 0) {
-    Warning("Could not create bounding volume from buffer %d  because no "
-            "position element was present!\n",
+    HPL_Warning("System", false, "Could not create bounding volume from buffer %d  because no "
+            "position element was present!",
             this);
     return bv;
   }
@@ -971,8 +958,8 @@ cBoundingVolume cVertexBuffer::CreateBoundingVolume() {
   }
 
   if (positionElement->format != eVertexBufferElementFormat_Float) {
-    Warning("Could not breate bounding volume since postion was not for format "
-            "float in buffer %d!\n",
+    HPL_Warning("System", false, "Could not breate bounding volume since postion was not for format "
+            "float in buffer %d!",
             this);
     return bv;
   }

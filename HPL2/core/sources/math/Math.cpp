@@ -2081,7 +2081,7 @@ namespace hpl {
 		}
 		else
 		{
-			Error("Error in GetAngle 3D code! ARGHHH run in terror\n");
+			HPL_Error("Math", false, "Error in GetAngle 3D code! ARGHHH run in terror");
 			return -1000;
 		}
 	}
@@ -3470,35 +3470,35 @@ namespace hpl {
 		for(int idx=0; idx < alIndexNum; idx++)
 		{
 			cVector3f vVtx = GetVector3(apVertexArray,apIndexArray[idx],alVtxStride);
-			if(bLog)Log("Checking idx: %d with vec: %s, ",idx,vVtx.ToString().c_str());
+			if(bLog)HPL_Info("Math", "Checking idx: %d with vec: %s, ",idx,vVtx.ToString().c_str());
 
 			tVtxIdxMapIt it = mapVtxIndices.find(vVtx);
 			//If vertex already exist just add the index
 			if(it != mapVtxIndices.end())
 			{
-				if(bLog)Log("Allready added, appending.!\n");
+				if(bLog)HPL_Info("Math", "Allready added, appending.!");
 				it->second.mlstIndices.push_back(idx);
 			}
 			//if vertex is not added create new vertex and add.
 			else
 			{
-				if(bLog)Log("Adding as new!\n");
+				if(bLog)HPL_Info("Math", "Adding as new!");
 				mapVtxIndices.insert(tVtxIdxMap::value_type(vVtx, cVertexIndices(idx)));
 			}
 		}
 		if(bLog){
-			Log("FINAL VTX MAP:\n");
+			HPL_Info("Math", "FINAL VTX MAP:");
 			tVtxIdxMapIt VtxIt = mapVtxIndices.begin();
 			for(; VtxIt != mapVtxIndices.end(); ++VtxIt)
 			{
 				const cVector3f &vVtx = VtxIt->first;
 				const cVertexIndices &Data = VtxIt->second;
-				Log("Vtx: %s Idx: ",vVtx.ToString().c_str());
+				tString sIndices;
 				for(tUIntList::const_iterator it = Data.mlstIndices.begin(); it != Data.mlstIndices.end(); ++it)
 				{
-					Log("%d, ",*it);
+					sIndices += cString::ToString((int)*it) + ", ";
 				}
-				Log("\n");
+				HPL_Info("Math", "Vtx: %s Idx: %s",vVtx.ToString().c_str(), sIndices.c_str());
 			}
 		}
 
@@ -3548,13 +3548,13 @@ namespace hpl {
 			}
 		}
 		if(bLog){
-			Log("FINAL EDGE MAP:\n");
+			HPL_Info("Math", "FINAL EDGE MAP:");
 			tTriEdgeListMapIt EdgeIt = mapTriEdgeLists.begin();
 			for(;EdgeIt != mapTriEdgeLists.end(); ++EdgeIt)
 			{
 				cTriEdge &Edge = const_cast<cTriEdge&>(*EdgeIt);
 
-				Log("P1: %d P2: %d Tri1: %d Tri2: %d\n",Edge.point1,Edge.point2,Edge.tri1,Edge.tri2);
+				HPL_Info("Math", "P1: %d P2: %d Tri1: %d Tri2: %d",Edge.point1,Edge.point2,Edge.tri1,Edge.tri2);
 			}
 		}
 

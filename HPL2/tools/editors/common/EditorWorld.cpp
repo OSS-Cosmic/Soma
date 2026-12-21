@@ -18,6 +18,7 @@
  */
 
 #include "EditorWorld.h"
+#include "system/Trace.h"
 #include "EditorBaseClasses.h"
 #include "EntityWrapper.h"
 #include "EntityWrapperParticleSystem.h"
@@ -312,10 +313,10 @@ void iEditorWorld::ClearEntities()
 
 void iEditorWorld::OnWatcherReload(const std::set<int>& asetIDs)
 {
-	// The watcher fires only for ON-DISK changes. A pending prefab doc that is
-	// not dirty was persisted by us (content == old disk), so dropping it makes
-	// the rebuild below read the NEW disk content. Dirty docs are unsaved MCP
-	// edits — kept (OnExternalFileChange warns about the conflict).
+	// The watcher fires only for ON-DISK changes, and the disk is the truth:
+	// dropping the pending prefab doc makes the rebuild below read the new
+	// content. Unsaved in-memory edits lose to a write by another tool
+	// (OnExternalFileChange warns).
 	if(cPrefabManager* pMgr = mpEditor->GetPrefabManager())
 	{
 		for(std::set<int>::const_iterator it=asetIDs.begin(); it!=asetIDs.end(); ++it)
@@ -324,6 +325,26 @@ void iEditorWorld::OnWatcherReload(const std::set<int>& asetIDs)
 			if(pEnt && cString::ToLowerCase(cString::GetFileExt(pEnt->GetFilename()))=="ent")
 				pMgr->OnExternalFileChange(pEnt->GetFilename(), false);
 		}
+	}
+
+	// A tool that rewrote the file may have written new files beside it (the
+	// emission baker names each .dds after its content). Index them, or the
+	// reloaded entity cannot find what it now refers to.
+	{
+		cResources* pResources = mpEditor->GetEngine()->GetResources();
+		std::set<tWString> setDirs;
+		for(std::set<int>::const_iterator it=asetIDs.begin(); it!=asetIDs.end(); ++it)
+		{
+			iEntityWrapper* pEnt = GetEntity(*it);
+			if(pEnt==NULL || pEnt->GetFilename().empty())
+				continue;
+			tWString sFull = pResources->GetFileSearcher()->GetFilePath(pEnt->GetFilename());
+			if(sFull.empty()==false)
+				setDirs.insert(cString::GetFilePathW(sFull));
+		}
+		for(std::set<tWString>::const_iterator it=setDirs.begin(); it!=setDirs.end(); ++it)
+			if(cPlatform::FolderExists(*it))
+				pResources->AddResourceDir(*it, false);
 	}
 
 	ReloadEntities(asetIDs);
@@ -400,7 +421,7 @@ void iEditorWorld::ReloadEntities(const std::set<int>& asetIDs)
 		hplDelete(pData);
 	}
 
-	Log("[FileWatch] reloaded %d entit%s from disk\n",
+	HPL_Info("Editor", "[FileWatch] reloaded %d entit%s from disk",
 		(int)vEnts.size(), vEnts.size()==1 ? "y" : "ies");
 
 	// A live external reload must NOT dirty the map or push an undo action,
@@ -478,7 +499,7 @@ void iEditorWorld::ReloadParticleSystems(const std::set<int>& asetIDs)
 		pPS->RegisterFileWatches();
 	}
 
-	Log("[FileWatch] reloaded %d particle system%s from disk\n",
+	HPL_Info("Editor", "[FileWatch] reloaded %d particle system%s from disk",
 		(int)vPS.size(), vPS.size()==1 ? "" : "s");
 
 	// A live external reload must NOT dirty the map or push an undo action.
@@ -661,13 +682,13 @@ void iEditorWorld::SaveWorldObjects(tinyxml2::XMLElement* apWorldObjectsElement,
 
 
 
-		Log("Outlier entities found: \n");
+		HPL_Info("Editor", "Outlier entities found: ");
 		tEntityWrapperListIt it = mlstOutliers.begin();
 		for(;it!=mlstOutliers.end();++it)
 		{
 			iEntityWrapper* pEnt = *it;
 
-			Log("\t %s \n", pEnt->GetName().c_str());
+			HPL_Info("Editor", "\t %s ", pEnt->GetName().c_str());
 		}
 	}
 
@@ -861,7 +882,7 @@ void iEditorWorld::AddEntityType(iEntityWrapperType* apType)
 	//mmapEntityTypes.insert(pair<tString, iEntityWrapperType*>(apType->GetXmlElementName(), apType));
 	mlstEntityTypes.push_back(apType);
 
-	Log("Added object type: %s\n", apType->ToString().c_str());
+	HPL_Info("Editor", "Added object type: %s", apType->ToString().c_str());
 }
 
 //----------------------------------------------------------------------------
@@ -878,7 +899,7 @@ iEntityWrapperType* iEditorWorld::GetEntityTypeByName(const tString& asX)
 			return pType;
 	}
 	
-	Log("Type %s not created.\n", asX.c_str());
+	HPL_Info("Editor", "Type %s not created.", asX.c_str());
 
 	return NULL;
 }
@@ -895,7 +916,7 @@ iEntityWrapperType* iEditorWorld::GetEntityTypeByID(int alID)
 			return pType;
 	}
 
-	Error("Type with ID %d not created.\n", alID);
+	HPL_Error("Editor", false, "Type with ID %d not created.", alID);
 
 	return NULL;
 
@@ -930,15 +951,15 @@ iEntityWrapperType* iEditorWorld::GetEntityTypeByElement(tinyxml2::XMLElement* a
 	}
 
 	SetShowLoadErrorPopUp();
-	Error("No appropriate type found for %s \"%s\" with ID %d\n", apElement->Value(), GetAttributeString(apElement, "Name").c_str(),
+	HPL_Error("Editor", false, "No appropriate type found for %s \"%s\" with ID %d", apElement->Value(), GetAttributeString(apElement, "Name").c_str(),
 																GetAttributeInt(apElement, "ID"));
 	if(pDefaultType)
 	{
-		Log("Trying default...%s\n", pDefaultType->ToString().c_str());
+		HPL_Info("Editor", "Trying default...%s", pDefaultType->ToString().c_str());
 		return pDefaultType;
 	}
 	else
-		Log("No default type found\n");
+		HPL_Info("Editor", "No default type found");
 
 
 	return NULL;
@@ -1336,9 +1357,9 @@ void iEditorWorld::SanitizeFileIndex(tStringVec& avFileIndices, int alTypeID)
 
 	// DEBUG
 	
-	Log("File index after removing empty entries:\n");
+	HPL_Info("Editor", "File index after removing empty entries:");
 	for(int i=0;i<(int)avFileIndices.size();++i)
-		Log(" %s - used %d times\n", avFileIndices[i].c_str(), vFileUsage[i]);
+		HPL_Info("Editor", " %s - used %d times", avFileIndices[i].c_str(), vFileUsage[i]);
 }
 
 //----------------------------------------------------------------------------
@@ -1599,7 +1620,7 @@ iEntityWrapper* iEditorWorld::CreateEntityWrapperFromXMLElement(tinyxml2::XMLEle
 	}
 
 	if(pEnt==NULL)
-		Log("Failed loading entity of type %s named %s with ID %d\n", apElement->Value(),
+		HPL_Info("Editor", "Failed loading entity of type %s named %s with ID %d", apElement->Value(),
 																	  GetAttributeString(apElement, "Name").c_str(),
 																	  GetAttributeInt(apElement, "ID"));
 

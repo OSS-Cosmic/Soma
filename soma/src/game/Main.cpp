@@ -18,6 +18,7 @@
  */
 
 #include "LuxBase.h"
+#include "system/Trace.h"
 
 // TEMP_CRASH_TRACE: backtrace on fatal signals (resolve with addr2line).
 #if defined(__linux__)
@@ -87,7 +88,7 @@ int hplMain(const tString &asCommandline)
 		if(pBase->msErrorMessage==_W(""))
 			pBase->msErrorMessage = _W("Error occured");
 
-		Error("Init failed: %s\n", cString::To8Char(pBase->msErrorMessage).c_str());
+		HPL_Error("Game", false, "Init failed: %s", cString::To8Char(pBase->msErrorMessage).c_str());
 		cPlatform::CreateMessageBox(_W("Error!"),pBase->msErrorMessage.c_str());
 		//No Exit, since it was not sure everything was created as it should.
 	}

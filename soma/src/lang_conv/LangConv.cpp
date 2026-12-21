@@ -18,6 +18,7 @@
  */
 
 #include "hpl.h"
+#include "system/Trace.h"
 
 using namespace hpl;
 
@@ -172,7 +173,7 @@ void ConverLangToText()
 	if(pLangFile->AddFromFile(cString::To8Char(gsFilePath), false)==false)
 	{
 		hplDelete(pLangFile);
-		Error("Could not load '%s'!\n", cString::To8Char(gsFilePath).c_str());
+		HPL_Error("Game", false, "Could not load '%s'!", cString::To8Char(gsFilePath).c_str());
 		return;
 	}
 
@@ -216,7 +217,7 @@ void ConverLangToText()
 	printf("Saving to %s\n", cString::To8Char(sOutputFile).c_str());
 	if(binBuff.Save(sOutputFile)==false)
 	{
-		Error("Could not save to '%s'\n", cString::To8Char(sOutputFile).c_str());
+		HPL_Error("Game", false, "Could not save to '%s'", cString::To8Char(sOutputFile).c_str());
 	}
 }
 
@@ -230,7 +231,7 @@ void ConverTextToLang()
 	printf("Loading file %s\n", cString::To8Char(gsFilePath).c_str());
 	if(langBuff.Load(gsFilePath)==false)
 	{
-		Error("Could not load text file '%s'\n", cString::To8Char(gsFilePath).c_str());
+		HPL_Error("Game", false, "Could not load text file '%s'", cString::To8Char(gsFilePath).c_str());
 		return;
 	}
 	
@@ -305,7 +306,7 @@ void ConverTextToLang()
 	printf("Saving to %s\n", cString::To8Char(sOutputFile).c_str());
 	if(binBuff.Save(sOutputFile)==false)
 	{
-		Error("Could not save to '%s'\n", cString::To8Char(sOutputFile).c_str());
+		HPL_Error("Game", false, "Could not save to '%s'", cString::To8Char(sOutputFile).c_str());
 	}
 }
 

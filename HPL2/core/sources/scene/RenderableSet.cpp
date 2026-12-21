@@ -18,6 +18,7 @@
  */
 
 #include "scene/RenderableSet.h"
+#include "system/Trace.h"
 
 #include "graphics/Renderable.h"
 #include "graphics/Mesh.h"
@@ -34,7 +35,7 @@ namespace hpl {
 
 	void cRenderableSet::Add(iRenderable *apObject)
 	{
-		assert(apObject);
+		HPL_Assert(apObject);
 		cBoundingVolume *pBV = apObject->GetBoundingVolume();
 		mvAabbs.push_back({ cMath::ToFloat3(pBV->GetMin()), cMath::ToFloat3(pBV->GetMax()) });
 		mvObjects.push_back(apObject);

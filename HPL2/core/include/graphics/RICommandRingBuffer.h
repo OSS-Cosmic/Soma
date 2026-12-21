@@ -5,6 +5,7 @@
 // RIIsTargetSelected / VK_WrapResult) directly, not the umbrella — RITypes.h
 // includes THIS header, so pulling the umbrella back in would be a cycle.
 #include "graphics/RICommand.h"
+#include "system/Trace.h"
 #include "graphics/RIDevice.h"
 #include <cassert>
 #include <cstring>
@@ -113,8 +114,8 @@ template <uint32_t MaxPoolCount, uint32_t CmdPerPool>
 inline void RICommandRingBuffer<MaxPoolCount, CmdPerPool>::init(
     struct RIDevice *device, struct RIQueue *queue, uint32_t poolCount,
     uint32_t cmdPerPool, bool syncPrimitives) {
-  assert(poolCount > 0 && poolCount <= MaxPoolCount);
-  assert(cmdPerPool > 0 && cmdPerPool <= CmdPerPool);
+  HPL_Assert(poolCount > 0 && poolCount <= MaxPoolCount);
+  HPL_Assert(cmdPerPool > 0 && cmdPerPool <= CmdPerPool);
   memset(this, 0, sizeof(*this));
   this->poolCount = poolCount;
   this->cmdPerPool = cmdPerPool;
@@ -180,8 +181,8 @@ RICommandRingBuffer<MaxPoolCount, CmdPerPool>::acquire(struct RIDevice *device,
   struct RICommandRingElement result;
   memset(&result, 0, sizeof(struct RICommandRingElement));
 
-  assert(numCmds <= cmdPerPool);
-  assert(numCmds + cmdIndex <= cmdPerPool);
+  HPL_Assert(numCmds <= cmdPerPool);
+  HPL_Assert(numCmds + cmdIndex <= cmdPerPool);
 
   result.cmds = &cmds[poolIndex][cmdIndex];
   result.numCmds = numCmds;

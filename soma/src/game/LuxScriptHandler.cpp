@@ -18,6 +18,7 @@
  */
 
 #include "LuxScriptHandler.h"
+#include "system/Trace.h"
 
 #include "Hpl3ScriptApi.h"
 
@@ -97,7 +98,7 @@ bool cLuxScriptHandler::GetEntities(const tString& asName,tLuxEntityList &alstEn
 	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
 	if(pMap==NULL)
 	{
-		Error("GetEntities(..) failed! No map was set!\n");
+		HPL_Error("Game", false, "GetEntities(..) failed! No map was set!");
 		return false;
 	}
 
@@ -108,7 +109,7 @@ bool cLuxScriptHandler::GetEntities(const tString& asName,tLuxEntityList &alstEn
 		iLuxEntity *pEntity = pMap->GetEntityByName(asName,aType, alSubType);
 		if(pEntity==NULL)
 		{
-			Warning("Entity '%s' with type %d and subtype %d does not exist!\n", asName.c_str(), aType, alSubType);
+			HPL_Warning("Game", false, "Entity '%s' with type %d and subtype %d does not exist!", asName.c_str(), aType, alSubType);
 			return false;
 		}
 		        
@@ -146,7 +147,7 @@ bool cLuxScriptHandler::GetEntities(const tString& asName,tLuxEntityList &alstEn
 
 		if(alstEntities.empty())
 		{
-			Warning("Could not find any entities with string '%s'\n", asName.c_str());
+			HPL_Warning("Game", false, "Could not find any entities with string '%s'", asName.c_str());
 			return false;
 		}
 	}
@@ -161,20 +162,20 @@ iLuxEntity* cLuxScriptHandler::GetEntity(const tString& asName, eLuxEntityType a
 	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
 	if(pMap==NULL)
 	{
-		Error("GetEntity(..) failed! No map was set!\n");
+		HPL_Error("Game", false, "GetEntity(..) failed! No map was set!");
 		return NULL;
 	}
 
 	iLuxEntity *pEntity = pMap->GetEntityByName(asName);
 	if(pEntity==NULL)
 	{
-		Warning("Entity '%s' does not exist!\n", asName.c_str());
+		HPL_Warning("Game", false, "Entity '%s' does not exist!", asName.c_str());
 		return NULL;
 	}
 
 	if(LuxIsCorrectType(pEntity,aType, alSubType)==false)
 	{
-		Warning("Entity '%s' is not correct type! (%d %d)\n", asName.c_str(), aType, alSubType);
+		HPL_Warning("Game", false, "Entity '%s' is not correct type! (%d %d)", asName.c_str(), aType, alSubType);
 		return NULL;
 	}
 
@@ -333,7 +334,7 @@ void __stdcall cLuxScriptHandler::StopSound(std::string& asSoundName, float afFa
 			bFound = true;
 		}
 	}
-	if(bFound==false) Error("Could not find sound entity '%s'\n", asSoundName.c_str());
+	if(bFound==false) HPL_Error("Game", false, "Could not find sound entity '%s'", asSoundName.c_str());
 }
 
 //-----------------------------------------------------------------------

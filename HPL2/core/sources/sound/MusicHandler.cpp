@@ -403,7 +403,7 @@ namespace hpl {
 		// Create data
 		iSoundData* pData = mpResources->GetSoundManager()->CreateSoundData(asFileName,true,abLoop);
 		if(pData==NULL){
-			Error("Couldn't load music '%s'\n",asFileName.c_str());
+			HPL_Error("Sound", false, "Couldn't load music '%s'",asFileName.c_str());
 			return false;
 		}
 		
@@ -416,7 +416,7 @@ namespace hpl {
 			//Need to destroy channel else it will never be deleted!
 			mpResources->GetSoundManager()->Destroy(pData); 
 			
-			Error("Couldn't stream music '%s'!\n",asFileName.c_str());
+			HPL_Error("Sound", false, "Couldn't stream music '%s'!",asFileName.c_str());
 			return false;
 		}
 		

@@ -1,4 +1,5 @@
 #include "LuxVoiceHandler.h"
+#include "system/Trace.h"
 #include "LuxFmodEventSystem.h"
 #include "engine/Interface.h"
 
@@ -56,7 +57,7 @@ namespace
 		if(s == "world") return 1;
 		if(s == "worldclean") return 2;
 		if(s == "gui" || s == "guiworld") return 4;
-		Error("Sound entry type '%s', loaded by VoiceHandler, is not valid!\n", asType.c_str());
+		HPL_Error("Game", false, "Sound entry type '%s', loaded by VoiceHandler, is not valid!", asType.c_str());
 		return 1;
 	}
 
@@ -100,7 +101,7 @@ bool LuxCallMapScript(const tString& asRet, const tString& asFunc, const tString
 	}
 	if(pFunc==NULL)
 	{
-		Error("Could not find script callback '%s' in map '%s'\n", sDecl.c_str(), pMap->GetName().c_str());
+		HPL_Error("Game", false, "Could not find script callback '%s' in map '%s'", sDecl.c_str(), pMap->GetName().c_str());
 		return false;
 	}
 
@@ -124,7 +125,7 @@ bool LuxCallMapScript(const tString& asRet, const tString& asFunc, const tString
 		}
 		else if(lRet==asEXECUTION_EXCEPTION)
 		{
-			Error("Script exception in '%s' (map %s): %s\n", sDecl.c_str(), pMap->GetName().c_str(),
+			HPL_Error("Game", false, "Script exception in '%s' (map %s): %s", sDecl.c_str(), pMap->GetName().c_str(),
 				  pCtx->GetExceptionString() ? pCtx->GetExceptionString() : "");
 		}
 	}
@@ -352,7 +353,7 @@ void cLuxVoiceSceneInstance::PlaySoundVoice(cLuxVoiceSound *apSound)
 	float fVol = apSound->mfVolume * (c ? c->mfVolume : 1.0f) * mpScene->mfVolume;
 	if(bFound && StartSound(mVoice, apSound, cString::GetFileName(sFile), fVol)) return;
 
-	Log("Missing voice file: '%s'\n", sFile.c_str());
+	HPL_Info("Game", "Missing voice file: '%s'", sFile.c_str());
 	mbVoiceMissing = true;
 	mfFakeDuration = (float)mpHandler->GetText(apSound).length() * 0.09f + 0.5f;
 	mfFakeElapsed = 0;
@@ -711,7 +712,7 @@ void cLuxVoiceHandler::LoadFonts()
 	mpFont = LoadFont(sFont);
 	if(mpFont==NULL)
 	{
-		Error("Could not create font '%s' for voice handler!\n", sFont.c_str());
+		HPL_Error("Game", false, "Could not create font '%s' for voice handler!", sFont.c_str());
 		mpFont = Interface<cLuxBase>::Get()->mpDefaultFont.Get();
 	}
 }
@@ -793,14 +794,14 @@ bool cLuxVoiceHandler::LoadFromFile(const tString& asMapFile)
 	}
 	else
 	{
-		Log("Skipping map specific voice file '%s', not found!\n", sVoiceFile.c_str());
+		HPL_Info("Game", "Skipping map specific voice file '%s', not found!", sVoiceFile.c_str());
 	}
 
 	if(msGlobalFileName != "")
 	{
 		tWString sGlobalPath = pSearcher->GetFilePath(msGlobalFileName);
 		if(sGlobalPath == _W("") || !LoadFromSpecificFile(cString::To8Char(sGlobalPath), "global"))
-			Error("Could not load global voice file '%s'\n", msGlobalFileName.c_str());
+			HPL_Error("Game", false, "Could not load global voice file '%s'", msGlobalFileName.c_str());
 	}
 
 	mvLastRandomLine.assign(mvSubjects.size(), -1);
@@ -814,7 +815,7 @@ bool cLuxVoiceHandler::LoadFromSpecificFile(const tString& asPath, const tString
 	tinyxml2::XMLDocument doc;
 	if(LoadXmlFile(doc, cString::To16Char(asPath))==false || doc.RootElement()==NULL)
 	{
-		Error("Could not load voice file '%s'\n", asPath.c_str());
+		HPL_Error("Game", false, "Could not load voice file '%s'", asPath.c_str());
 		return false;
 	}
 	tinyxml2::XMLElement *pRoot = doc.RootElement();
@@ -849,7 +850,7 @@ bool cLuxVoiceHandler::LoadFromSpecificFile(const tString& asPath, const tString
 			c->mlFreqFilter = ParseFreqFilter(GetAttributeString(e, "FrequencyFilter", "None"));
 			if(m_mapCharacters.count(c->mlId))
 			{
-				Error("Voice character \"%s\" uses a duplicate ID (%d), discarding...\n", c->msName.c_str(), c->mlId);
+				HPL_Error("Game", false, "Voice character \"%s\" uses a duplicate ID (%d), discarding...", c->msName.c_str(), c->mlId);
 				continue;
 			}
 			if(c->msEntitySource != "" && CurrentMap())
@@ -873,7 +874,7 @@ bool cLuxVoiceHandler::LoadFromSpecificFile(const tString& asPath, const tString
 			s->mfReverbVolume = GetAttributeFloat(e, "ReverbVolume", 1);
 			if(m_mapScenes.count(s->mlId))
 			{
-				Error("Voice scene \"%s\" uses a duplicate ID (%d), discarding...\n", s->msName.c_str(), s->mlId);
+				HPL_Error("Game", false, "Voice scene \"%s\" uses a duplicate ID (%d), discarding...", s->msName.c_str(), s->mlId);
 				continue;
 			}
 			int lId = s->mlId;
@@ -902,7 +903,7 @@ bool cLuxVoiceHandler::LoadFromSpecificFile(const tString& asPath, const tString
 			auto sceneIt = m_mapScenes.find(lSceneId);
 			if(sceneIt == m_mapScenes.end())
 			{
-				Error("Scene id %d for subject '%s' does not exist! Subject not loaded\n", lSceneId, s->msName.c_str());
+				HPL_Error("Game", false, "Scene id %d for subject '%s' does not exist! Subject not loaded", lSceneId, s->msName.c_str());
 				continue;
 			}
 			s->mpScene = sceneIt->second.get();
@@ -919,7 +920,7 @@ bool cLuxVoiceHandler::LoadFromSpecificFile(const tString& asPath, const tString
 				auto charIt = m_mapCharacters.find(lCharId);
 				if(charIt == m_mapCharacters.end())
 				{
-					Error("Character id %d for line %d in subject %s does not exist! Subject not loaded\n", lCharId, lLineIdx, s->msName.c_str());
+					HPL_Error("Game", false, "Character id %d for line %d in subject %s does not exist! Subject not loaded", lCharId, lLineIdx, s->msName.c_str());
 					bOk = false;
 					break;
 				}
@@ -1093,13 +1094,13 @@ bool cLuxVoiceHandler::Play(const tString& asSubject, int alSpecificLine, const 
 	cLuxVoiceSubject *s = GetSubject(asSubject);
 	if(s==NULL)
 	{
-		Error("Voice  subject '%s' could not be found in voicehandler\n", asSubject.c_str());
+		HPL_Error("Game", false, "Voice  subject '%s' could not be found in voicehandler", asSubject.c_str());
 		return false;
 	}
 	cLuxVoiceSceneInstance *pInst = GetSceneInstance(s->mpScene->mlId);
 	if(pInst==NULL) return false;
 	bool bRet = pInst->Play(s, alSpecificLine, asCallback, alPrio);
-	Log("Voice: play '%s' (scene '%s', prio %d) %s\n", asSubject.c_str(), s->mpScene->msName.c_str(), alPrio, bRet ? "started" : "refused");
+	HPL_Info("Game", "Voice: play '%s' (scene '%s', prio %d) %s", asSubject.c_str(), s->mpScene->msName.c_str(), alPrio, bRet ? "started" : "refused");
 	return bRet;
 }
 
@@ -1108,7 +1109,7 @@ int cLuxVoiceHandler::GetSubjectLineNumber(const tString& asSubject)
 	cLuxVoiceSubject *s = GetSubject(asSubject);
 	if(s==NULL)
 	{
-		Error("Voice  subject '%s' could not be found in voicehandler\n", asSubject.c_str());
+		HPL_Error("Game", false, "Voice  subject '%s' could not be found in voicehandler", asSubject.c_str());
 		return 0;
 	}
 	return (int)s->mvLines.size();
@@ -1120,7 +1121,7 @@ const tString& cLuxVoiceHandler::GetSubjectSceneName(const tString& asSubject)
 	cLuxVoiceSubject *s = GetSubject(asSubject);
 	if(s==NULL)
 	{
-		Error("Voice  subject '%s' could not be found in voicehandler\n", asSubject.c_str());
+		HPL_Error("Game", false, "Voice  subject '%s' could not be found in voicehandler", asSubject.c_str());
 		return sEmpty;
 	}
 	return s->mpScene->msName;
@@ -1140,7 +1141,7 @@ void cLuxVoiceHandler::StopAll()
 void cLuxVoiceHandler::Stop(const tString& asScene)
 {
 	cLuxVoiceSceneInstance *pInst = GetInstanceByName(asScene);
-	if(pInst==NULL){ Log("Could not find voice scene '%s' for Stop\n", asScene.c_str()); return; }
+	if(pInst==NULL){ HPL_Info("Game", "Could not find voice scene '%s' for Stop", asScene.c_str()); return; }
 	if(pInst->mbActive) pInst->Stop();
 }
 
@@ -1153,7 +1154,7 @@ void cLuxVoiceHandler::SkipCurrentLine(const tString& asScene)
 void cLuxVoiceHandler::SkipCurrentSound(const tString& asScene)
 {
 	cLuxVoiceSceneInstance *pInst = GetInstanceByName(asScene);
-	if(pInst==NULL){ Log("Could not find voice scene '%s' for SkipCurrentSound\n", asScene.c_str()); return; }
+	if(pInst==NULL){ HPL_Info("Game", "Could not find voice scene '%s' for SkipCurrentSound", asScene.c_str()); return; }
 	if(pInst->mbActive) pInst->SkipCurrentSound();
 }
 
@@ -1168,7 +1169,7 @@ void cLuxVoiceHandler::AdvanceFromCurrentSound(const tString& asScene)
 void cLuxVoiceHandler::SetPaused(const tString& asScene, bool abX)
 {
 	cLuxVoiceSceneInstance *pInst = GetInstanceByName(asScene);
-	if(pInst==NULL){ Log("Could not find voice scene '%s' for SetPaused\n", asScene.c_str()); return; }
+	if(pInst==NULL){ HPL_Info("Game", "Could not find voice scene '%s' for SetPaused", asScene.c_str()); return; }
 	if(pInst->mbActive) pInst->SetPaused(abX);
 }
 
@@ -1186,14 +1187,14 @@ void cLuxVoiceHandler::SetFocusScene(const tString& asScene)
 		return;
 	}
 	cLuxVoiceSceneInstance *pInst = GetInstanceByName(asScene);
-	if(pInst==NULL){ Error("Could not find voice scene '%s' for SetFocusScene\n", asScene.c_str()); return; }
+	if(pInst==NULL){ HPL_Error("Game", false, "Could not find voice scene '%s' for SetFocusScene", asScene.c_str()); return; }
 	mlForcedFocusScene = mlFocusScene = pInst->mpScene->mlId;
 }
 
 void cLuxVoiceHandler::FadeSceneVolumeTo(const tString& asScene, float afVolume, float afTime)
 {
 	cLuxVoiceSceneInstance *pInst = GetInstanceByName(asScene);
-	if(pInst==NULL){ Error("Could not find voice scene '%s' for FadeSceneVolumeTo\n", asScene.c_str()); return; }
+	if(pInst==NULL){ HPL_Error("Game", false, "Could not find voice scene '%s' for FadeSceneVolumeTo", asScene.c_str()); return; }
 	pInst->FadeVolumeTo(afVolume, afTime);
 }
 
@@ -1210,7 +1211,7 @@ bool cLuxVoiceHandler::CharacterIsSpeaking(const tString& asName)
 	cLuxVoiceCharacter *c = GetCharacterByName(asName);
 	if(c==NULL)
 	{
-		Log("Character with name %s does not exist in voice handler!\n", asName.c_str());
+		HPL_Info("Game", "Character with name %s does not exist in voice handler!", asName.c_str());
 		return false;
 	}
 	return CharacterIsSpeakingById(c->mlId);
@@ -1235,7 +1236,7 @@ bool cLuxVoiceHandler::SceneInvolvingCharacterIsActive(const tString& asCharacte
 	cLuxVoiceCharacter *c = GetCharacterByName(asCharacter);
 	if(c==NULL)
 	{
-		Log("Character with name %s does not exist in voice handler!\n", asCharacter.c_str());
+		HPL_Info("Game", "Character with name %s does not exist in voice handler!", asCharacter.c_str());
 		return false;
 	}
 	for(auto& inst : mvSceneInstances)
@@ -1263,7 +1264,7 @@ void cLuxVoiceHandler::AddCharacterSpeakingCallback(const tString& asCharacter, 
 		if(cb.msChar == asCharacter){ cb.msFunc = asCallback; cb.mbRemove = false; return; }
 	if(GetCharacterByName(asCharacter)==NULL)
 	{
-		Log("Character with name '%s' does not exist in voice handler!\n", asCharacter.c_str());
+		HPL_Info("Game", "Character with name '%s' does not exist in voice handler!", asCharacter.c_str());
 		return;
 	}
 	cCharCallback cb;
@@ -1276,7 +1277,7 @@ void cLuxVoiceHandler::RemoveCharacterSpeakingCallback(const tString& asCharacte
 {
 	for(cCharCallback& cb : mvCharCallbacks)
 		if(cb.msChar == asCharacter){ cb.mbRemove = true; return; }
-	Error("Couldn't find character speaking callback for character '%s'\n", asCharacter.c_str());
+	HPL_Error("Game", false, "Couldn't find character speaking callback for character '%s'", asCharacter.c_str());
 }
 
 //-----------------------------------------------------------------------
@@ -1286,7 +1287,7 @@ void cLuxVoiceHandler::SetVoiceSource(const tString& asCharacter, const tString&
 {
 	cLuxMap *pMap = CurrentMap();
 	if(pMap && pMap->GetEntityByName(asEntity)==NULL)
-		Error("Entity '%s' does not exist and could not be set as voice source for character '%s'\n", asEntity.c_str(), asCharacter.c_str());
+		HPL_Error("Game", false, "Entity '%s' does not exist and could not be set as voice source for character '%s'", asEntity.c_str(), asCharacter.c_str());
 
 	cLuxVoiceSource& src = m_mapVoiceSources[cString::ToLowerCase(asCharacter)];
 	src.msEntity = asEntity;

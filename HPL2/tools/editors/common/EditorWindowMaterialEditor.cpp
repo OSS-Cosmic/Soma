@@ -18,6 +18,7 @@
  */
 
 #include "EditorWindowMaterialEditor.h"
+#include "system/Trace.h"
 #include "EditorWorld.h"
 
 #include "EditorInput.h"
@@ -237,13 +238,13 @@ void cTextureWrapper::Reload()
 		cBitmapLoaderHandler* pLoader = pRes->GetBitmapLoaderHandler();
 
 		tWString sFullPath = pSearcher->GetFilePath(cString::To8Char(msFile));
-		Log("Loading texture %s...", cString::To8Char(sFullPath).c_str());
+		HPL_Info("Editor", "Loading texture %s...", cString::To8Char(sFullPath).c_str());
 		// The bitmap is loaded only to detect the texture type (1D/2D/Rect/
 		// 3D/CubeMap) — the Image itself comes from the texture manager below.
 		cBitmap* pBmp = pLoader->LoadBitmap(sFullPath, 0);
 		if(pBmp==NULL)
 		{
-			Log("failed\n");
+			HPL_Info("Editor", "failed");
 			return;
 		}
 
@@ -285,14 +286,14 @@ void cTextureWrapper::Reload()
 		mbValid = (mpTexture!=NULL);
 		if(mbValid)
 		{
-			Log("success\n");
+			HPL_Info("Editor", "success");
 			mbNeedsReload = false;
 			mType = type;
 			msType = gsTextureTypeStrings[type];
 		}
 		else
 		{
-			Log("failed\n");
+			HPL_Info("Editor", "failed");
 		}
 	}
 }
@@ -770,7 +771,7 @@ bool cMaterialWrapper::ReloadTextures()
 		cTextureWrapper* pTex = mvTextures[i];
 		if(pTex->CheckFileIsUpdated())
 		{
-			Log("Texture %s was update outside editor, updating...\n", cString::To8Char(pTex->GetFile()).c_str());
+			HPL_Info("Editor", "Texture %s was update outside editor, updating...", cString::To8Char(pTex->GetFile()).c_str());
 			pTex->Update();
 			SetUpdated();
 

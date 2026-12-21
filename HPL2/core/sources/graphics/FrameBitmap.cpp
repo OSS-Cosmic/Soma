@@ -110,45 +110,45 @@ namespace hpl {
 		//Debug
 		int node=0;
 
-		if(DEBUG_BTREE)Log("**** Image %d *****\n",mlPicCount);
+		if(DEBUG_BTREE)HPL_Info("Graphics", "**** Image %d *****",mlPicCount);
 
 		//Get the leaves of the tree and search it for a good pos.
 		const tRectTreeNodeVec& lstNodes =  mRects.GetLeafList();
 		tRectTreeNodeVecConstIt it;
 		for(it = lstNodes.begin();it!=lstNodes.end();++it)
 		{
-			if(DEBUG_BTREE)Log("Checking node %d:\n",node++);
+			if(DEBUG_BTREE)HPL_Info("Graphics", "Checking node %d:",node++);
 			tRectTreeNode *TopNode = *it;
 			cFBitmapRect* pData = TopNode->GetData();
 			
 			//Check if the space is free
 			if(pData->mlHandle<0)
 			{
-				if(DEBUG_BTREE)Log("Found free node\n");
+				if(DEBUG_BTREE)HPL_Info("Graphics", "Found free node");
 				bFoundEmptyNode = true; //An empty node was found.. bitmap not full yet.
 				
 				//Check if the Image fits in the rect
 				cRect2l NewRect = cRect2l(pData->mRect.x,pData->mRect.y,lSW, lSH);
-				if(DEBUG_BTREE)Log("Fit: [%d:%d:%d:%d] in [%d:%d:%d:%d]\n",
+				if(DEBUG_BTREE)HPL_Info("Graphics", "Fit: [%d:%d:%d:%d] in [%d:%d:%d:%d]",
 						NewRect.x,NewRect.y,NewRect.w,NewRect.h,
 						pData->mRect.x,pData->mRect.y,pData->mRect.w,pData->mRect.h);
 				
 				if(cMath::CheckRectFit(NewRect, pData->mRect))
 				{
-					if(DEBUG_BTREE)Log("The node fits!\n");
+					if(DEBUG_BTREE)HPL_Info("Graphics", "The node fits!");
 					bFoundNode = true;
 
                     //If the bitmap fits perfectly add the node without splitting
 					if(MinimumFit(NewRect,pData->mRect))
 					{
-						if(DEBUG_BTREE)Log("Minimum fit!\n");
+						if(DEBUG_BTREE)HPL_Info("Graphics", "Minimum fit!");
 						pData->mRect = NewRect;
 						pData->mlHandle = 1;
 					}
 					//If there is still space left, make new nodes.
 					else
 					{
-						if(DEBUG_BTREE)Log("Normal fit!\n");
+						if(DEBUG_BTREE)HPL_Info("Graphics", "Normal fit!");
 						//Insert 2 children for the top node (lower and upper part.
 						tRectTreeNode* UpperNode;
 						//Upper
@@ -245,7 +245,7 @@ namespace hpl {
 		/// LAST DEBUG ///
 		if(DEBUG_BTREE)
 		{
-			Log("Current Tree begin:\n");
+			HPL_Info("Graphics", "Current Tree begin:");
 			const tRectTreeNodeVec& lstNodes =  mRects.GetNodeList();
 			tRectTreeNodeVecConstIt it;
 			int node=0;
@@ -253,24 +253,24 @@ namespace hpl {
 			{
 				cRect2l Rect = (*it)->GetData()->mRect;
 				int h = (*it)->GetData()->mlHandle;
-				Log(" %d: [%d:%d:%d:%d]:%d\n",node,Rect.x,Rect.y,Rect.w,Rect.h,h);
+				HPL_Info("Graphics", " %d: [%d:%d:%d:%d]:%d",node,Rect.x,Rect.y,Rect.w,Rect.h,h);
 				node++;
 			}
-			Log("Current Tree end:\n");
-			Log("-----------------\n");
+			HPL_Info("Graphics", "Current Tree end:");
+			HPL_Info("Graphics", "-----------------");
 
-			Log("Current Leaves begin:\n");
+			HPL_Info("Graphics", "Current Leaves begin:");
 			const tRectTreeNodeVec& lstLeafNodes =  mRects.GetLeafList();
 			node=0;
 			for(it = lstLeafNodes.begin();it!=lstLeafNodes.end();++it)
 			{
 				cRect2l Rect = (*it)->GetData()->mRect;
 				int h = (*it)->GetData()->mlHandle;
-				Log(" %d: [%d:%d:%d:%d]: %d\n",node,Rect.x,Rect.y,Rect.w,Rect.h,h);
+				HPL_Info("Graphics", " %d: [%d:%d:%d:%d]: %d",node,Rect.x,Rect.y,Rect.w,Rect.h,h);
 				node++;
 			}
-			Log("Current Tree end:\n");
-			Log("-----------------\n");
+			HPL_Info("Graphics", "Current Tree end:");
+			HPL_Info("Graphics", "-----------------");
 		}
 
 		
@@ -400,7 +400,7 @@ namespace hpl {
 			setSortedBitmaps.insert(pBmpComb);
 			lstBitmaps.push_back(pBmpComb);
 		}
-		if(mbLogTime)Log(" getting image data took: %dms\n",cPlatform::GetApplicationTime()-lStartTime);
+		if(mbLogTime)HPL_Info("Graphics", " getting image data took: %dms",cPlatform::GetApplicationTime()-lStartTime);
         
 
 		///////////////////////////////////////
@@ -409,7 +409,7 @@ namespace hpl {
 
 		ClearAddedImages();//Clears the tree and image list.
 
-		if(mbLogTime)Log(" clearing data took: %dms\n",cPlatform::GetApplicationTime()-lStartTime);
+		if(mbLogTime)HPL_Info("Graphics", " clearing data took: %dms",cPlatform::GetApplicationTime()-lStartTime);
 
 
 		lStartTime = cPlatform::GetApplicationTime();
@@ -440,14 +440,14 @@ namespace hpl {
 				bool bFit = false;
 				AddBitmap(pComb->mpBitmap, pComb->mpSubImage->GetFullPath(), pComb->mpSubImage, &bFit);
 				if(bFit==false){
-					Error("When reorganizing images according to previous order an image still does not fit!!!\n");
+					HPL_Error("Graphics", false, "When reorganizing images according to previous order an image still does not fit!!!");
 					pComb->mpSubImage->mpFrameBitmapImage = NULL;
 				}
 			}
 		}
 
 
-		if(mbLogTime)Log(" adding again took: %dms\n",cPlatform::GetApplicationTime()-lStartTime);
+		if(mbLogTime)HPL_Info("Graphics", " adding again took: %dms",cPlatform::GetApplicationTime()-lStartTime);
 
 		
 		//Do this on demand instead...
@@ -480,7 +480,7 @@ namespace hpl {
 			opts.use_mipmaps = true;
 			opts.generate_mipmaps = false; // Drawn at 1:1; mips risk bleeding between packed atlas entries.
 			if(!singleImage.image->LoadBitmap(RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, *mpBitmap, opts)) {
-				Error("Failed to load bitmap");
+				HPL_Error("Graphics", false, "Failed to load bitmap");
 				return false;
 			}
 			mpFrameTexture->GetTexture()->SetImage(std::move(singleImage));	

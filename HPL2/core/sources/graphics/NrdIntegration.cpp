@@ -41,8 +41,8 @@ constexpr RI_Format_e NrdOutputFormat = RI_FORMAT_RGBA16_SFLOAT;
 
 static void NrdRequire(bool condition, const char *message) {
   if (!condition) {
-    assert(condition && message);
-    FatalError("NrdIntegration: %s\n", message);
+    HPL_Assert(condition && message);
+    HPL_Fatal("Graphics", "NrdIntegration: %s", message);
   }
 }
 
@@ -153,8 +153,8 @@ static RI_Format_e NrdFormatToRI(nrd::Format format) {
     break;
   }
 
-  assert(false && "NrdIntegration: unmapped NRD format");
-  FatalError("NrdIntegration: no RI format mapping for NRD format %u\n",
+  HPL_Assert(false, "NrdIntegration: unmapped NRD format");
+  HPL_Fatal("Graphics", "NrdIntegration: no RI format mapping for NRD format %u",
              static_cast<unsigned>(format));
   return RI_FORMAT_UNKNOWN;
 }
@@ -332,11 +332,11 @@ static const NrdApi &Nrd() {
     NrdApi loaded;
     NrdLoadApi(loaded);
     if (loaded.available)
-      Log("NrdIntegration: NRD %u.%u loaded\n",
+      HPL_Info("Graphics", "NrdIntegration: NRD %u.%u loaded",
           static_cast<unsigned>(NRD_VERSION_MAJOR),
           static_cast<unsigned>(NRD_VERSION_MINOR));
     else
-      Warning("NrdIntegration: %s\n", loaded.unavailableReason);
+      HPL_Warning("Graphics", false, "NrdIntegration: %s", loaded.unavailableReason);
     return loaded;
   }();
   return api;
@@ -729,8 +729,8 @@ struct NrdIntegration::Impl {
     default:
       break;
     }
-    assert(false && "NrdIntegration: unsupported resource type");
-    FatalError("NrdIntegration: unsupported NRD resource type %u (%s)\n",
+    HPL_Assert(false, "NrdIntegration: unsupported resource type");
+    HPL_Fatal("Graphics", "NrdIntegration: unsupported NRD resource type %u (%s)",
                static_cast<unsigned>(type), Nrd().GetResourceTypeString(type));
     return nullptr;
   }
@@ -814,8 +814,8 @@ struct NrdIntegration::Impl {
         filter = eTextureFilter_Bilinear;
         break;
       case nrd::Sampler::MAX_NUM:
-        assert(false && "NrdIntegration: invalid NRD sampler");
-        FatalError("NrdIntegration: invalid NRD sampler %u\n",
+        HPL_Assert(false, "NrdIntegration: invalid NRD sampler");
+        HPL_Fatal("Graphics", "NrdIntegration: invalid NRD sampler %u",
                    static_cast<unsigned>(instanceDesc.samplers[i]));
       }
       std::optional<RIDescriptor> sampler = graphics->resolve_filter_descriptor(

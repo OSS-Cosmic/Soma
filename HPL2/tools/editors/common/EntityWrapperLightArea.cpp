@@ -69,6 +69,7 @@ cEntityWrapperTypeLightArea::cEntityWrapperTypeLightArea() : iEntityWrapperTypeL
 	AddFloat(eLightAreaFloat_SourceHeight, "SourceHeight", 1.0f);
 	AddFloat(eLightAreaFloat_BarnDoorAngle, "BarnDoorAngle", cMath::ToRad(45.0f));
 	AddFloat(eLightAreaFloat_BarnDoorLength, "BarnDoorLength", 0.0f);
+	AddBool(eLightAreaBool_Disk, "Disk", false);
 	AddString(eLightAreaStr_SourceTexture, "SourceTexture");
 }
 
@@ -129,6 +130,21 @@ cEntityWrapperLightArea::~cEntityWrapperLightArea()
 /////////////////////////////////////////////////////////////////////////////
 
 //---------------------------------------------------------------------------
+
+bool cEntityWrapperLightArea::SetProperty(int id, const bool& value)
+{
+	if(id != eLightAreaBool_Disk) return iEntityWrapperLight::SetProperty(id, value);
+	mbDisk = value;
+	static_cast<cLightArea*>(mpEngineEntity->GetEntity())->SetDisk(value);
+	return true;
+}
+
+bool cEntityWrapperLightArea::GetProperty(int id, bool& value)
+{
+	if(id != eLightAreaBool_Disk) return iEntityWrapperLight::GetProperty(id, value);
+	value = mbDisk;
+	return true;
+}
 
 bool cEntityWrapperLightArea::SetProperty(int alPropID, const float& afX)
 {
@@ -270,6 +286,20 @@ void cEntityWrapperLightArea::DrawLightTypeSpecific(cEditorWindowViewport* apVie
 
 	cVector3f vHW = vRight * (mfWidth * 0.5f);
 	cVector3f vHH = vUp * (mfHeight * 0.5f);
+
+	if(mbDisk)
+	{
+		cVector3f prev = mvPosition + vHW;
+		for(int i=1; i<=32; ++i)
+		{
+			float angle = cMath::ToRad(360.0f * i / 32);
+			cVector3f next = mvPosition + vHW * std::cos(angle) + vHH * std::sin(angle);
+			apFunctions->DebugDrawLine(prev, next, mcolDiffuseColor);
+			prev = next;
+		}
+		apFunctions->DebugDrawLine(mvPosition, mvPosition + vNormal * 0.5f, mcolDiffuseColor);
+		return;
+	}
 
 	cVector3f vC0 = mvPosition - vHW - vHH;
 	cVector3f vC1 = mvPosition + vHW - vHH;

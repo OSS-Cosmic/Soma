@@ -1,4 +1,5 @@
 #include "graphics/RIVK.h"
+#include "system/Trace.h"
 
 #if DEVICE_IMPL_VULKAN
 
@@ -96,7 +97,7 @@ const VkFormat RIFormatToVK(uint32_t format) {
 		case RI_FORMAT_ETC2_EAC_R11G11_SNORM: return VK_FORMAT_EAC_R11G11_SNORM_BLOCK;
 		default: {
 			const struct RIFormatProps* fmt =  GetRIFormatProps(format);
-			hpl::FatalError("Unhandled RI_Format to VK %s!\n", fmt->name);
+			HPL_Fatal("Graphics", "Unhandled RI_Format to VK %s!", fmt->name);
 			break;
 		}
 	}
@@ -205,7 +206,7 @@ switch (format) {
 		case VK_FORMAT_EAC_R11G11_SNORM_BLOCK: return  RI_FORMAT_ETC2_EAC_R11G11_SNORM;
 		default: {
 			const struct RIFormatProps* fmt =  GetRIFormatProps(format);
-			hpl::FatalError("Unhandled RI_Format to VK %s!\n", fmt->name);
+			HPL_Fatal("Graphics", "Unhandled RI_Format to VK %s!", fmt->name);
 			break;
 		}
 	}

@@ -8,6 +8,9 @@ struct RcMergePush { uint cascade; };
 // Far probes are shared by all directions in this workgroup.
 groupshared uint parents[8];
 groupshared float weights[8];
+// Cascade 0, per direction cell: this frame's luminance sum and ray count, and
+// the history's luminance and sample count weighted by that ray count.
+groupshared float4 frameStats[16];
 
 [shader("compute")]
 [numthreads(64,1,1)]
@@ -41,6 +44,12 @@ void rcMergeProbes(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
         float4 interval = rcUnpack(old.xy);
         float previous = rcMergeHistory(rcDecodeQuality(rcUnpack(old.zw).a),rcMergeCap(c));
         float count = float(sum.w & 65535u);
+        if (c == 0u)
+        {
+            float3 frameSum = float3(sum.xyz)/2048.0f;
+            frameStats[i] = float4(rcShadowLuminance(frameSum.r,frameSum.g,frameSum.b),count,
+                                   rcShadowLuminance(interval.r,interval.g,interval.b)*count,previous*count);
+        }
         if (count > 0)
         {
             float4 frameSum = float4(float3(sum.xyz)/2048.0f,float(sum.w>>16));
@@ -83,5 +92,20 @@ void rcMergeProbes(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
         }
         float3 color = rcMergeInterval(interval,float4(far.rgb/max(far.a,1e-5f),1)).rgb;
         gRcDirections[at+1] = uint4(rcPack(interval),rcPack(float4(color,rcEncodeQuality(min(quality,rcMergeCap(c))))));
+    }
+    // A single cell seldom gets the four rays rcMergeChanged asks for, less so
+    // once the probe is settled and traces half. The probe's rays together do:
+    // when they disagree with the history of the cells they landed in, flag
+    // the probe so rcGather returns it to the full budget.
+    if (c == 0u)
+    {
+        GroupMemoryBarrierWithGroupSync();
+        if (lane == 0u)
+        {
+            float4 total = float4(0);
+            for (uint j=0; j<16; ++j) total += frameStats[j];
+            if (total.y > 0 && rcMergeChanged(total.z/total.y,total.x/total.y,total.y,total.w/total.y))
+                InterlockedOr(gRcCache[p+6],kRcProbeChanged);
+        }
     }
 }

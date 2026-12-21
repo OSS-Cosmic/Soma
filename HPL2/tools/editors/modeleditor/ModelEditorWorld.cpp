@@ -18,6 +18,7 @@
  */
 
 #include "ModelEditorWorld.h"
+#include "system/Trace.h"
 
 #include "../common/EditorBaseClasses.h"
 #include "../common/EntityWrapperFactory.h"
@@ -333,7 +334,7 @@ void cModelEditorWorld::LoadWorldData(tinyxml2::XMLElement* apWorldDataElement)
 		{
 			// Not in EntityTypes.cfg (SOMA/HPL3 classes such as Prop_Lamp): keep
 			// the variables verbatim and write them back unchanged on save.
-			Warning("Model type '%s' - '%s' is not in EntityTypes.cfg; its user variables are kept as-is\n",
+			HPL_Warning("Editor", false, "Model type '%s' - '%s' is not in EntityTypes.cfg; its user variables are kept as-is",
 					sType.c_str(), sSubType.c_str());
 			mbUseRawUserVars = true;
 		}

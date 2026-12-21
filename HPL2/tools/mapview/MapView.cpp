@@ -18,6 +18,7 @@
  */
 
 #include "hpl.h"
+#include "system/Trace.h"
 #include "graphics/DebugDraw.h"
 
 #include "../../tests/Common/SimpleCamera.h"
@@ -660,7 +661,7 @@ public:
 			//lFlags |= eWorldLoadFlag_NoGameEntities;
 
 			mpWorld = Interface<cEngine>::Get()->GetScene()->LoadWorld(asFileName, lFlags);
-			if(mpWorld == NULL)FatalError("Could not load world '%s'\n", asFileName.c_str());
+			if(mpWorld == NULL)HPL_Fatal("Editor", "Could not load world '%s'", asFileName.c_str());
 		}
 		//Dae level (non proper)
 		else if(sExt=="dae")
@@ -668,7 +669,7 @@ public:
 			mpWorld = Interface<cEngine>::Get()->GetScene()->CreateWorld(asFileName);
 
 			cMesh *pMesh = Interface<cEngine>::Get()->GetResources()->GetMeshManager()->CreateMesh(asFileName);
-			if(pMesh==NULL)FatalError("Could not load world '%s'\n", asFileName.c_str());
+			if(pMesh==NULL)HPL_Fatal("Editor", "Could not load world '%s'", asFileName.c_str());
 			
 			cMeshEntity* pEntity = mpWorld->CreateMeshEntity("Level",pMesh,true);
 
@@ -678,7 +679,7 @@ public:
 		}
 		else
 		{
-			FatalError("Invalid map format!\n");
+			HPL_Fatal("Editor", "Invalid map format!");
 		}
 		
 		mpPhysicsWorld = mpWorld->GetPhysicsWorld();
@@ -718,12 +719,12 @@ public:
 		//////////////////////////////////
 		//Debug output
 		return;
-		Log("--- Static bodies -----\n");
+		HPL_Info("Editor", "--- Static bodies -----");
 		for (iPhysicsBody *pBody : mpPhysicsWorld->GetBodies())
 		{
 			if(pBody->GetMass()!=0) continue;
 
-			Log(" '%s' Material: '%s'\n", pBody->GetName().c_str(), pBody->GetMaterial()->GetName().c_str());
+			HPL_Info("Editor", " '%s' Material: '%s'", pBody->GetName().c_str(), pBody->GetMaterial()->GetName().c_str());
 		}
 		
 		
@@ -734,18 +735,18 @@ public:
 
 	void PrintDynamicSetContents()
 	{
-		Log("---------- BEGIN DYNAMIC SET OUTPUT ---------------\n");
+		HPL_Info("Editor", "---------- BEGIN DYNAMIC SET OUTPUT ---------------");
 		cRenderableSet* pSet = mpWorld->GetRenderableSet(eWorldContainerType_Dynamic);
 
 		pSet->UpdateBeforeRendering();
 		for(iRenderable *pObject : pSet->GetObjects())
 		{
 			cBoundingVolume *pBV = pObject->GetBoundingVolume();
-			Log(" %s (%s) AABB: (%s)-(%s)\n", pObject->GetName().c_str(), pObject->GetEntityType().c_str(),
+			HPL_Info("Editor", " %s (%s) AABB: (%s)-(%s)", pObject->GetName().c_str(), pObject->GetEntityType().c_str(),
 												pBV->GetMin().ToString().c_str(), pBV->GetMax().ToString().c_str());
 		}
 
-		Log("---------- STOP DYNAMIC SET OUTPUT ---------------\n");
+		HPL_Info("Editor", "---------- STOP DYNAMIC SET OUTPUT ---------------");
 	}
 
 	//--------------------------------------------------------------

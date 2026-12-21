@@ -9,8 +9,10 @@
 //                        so a lamp shade need not block its own bulb.
 //   kLightExcludeBounce: surfaces inside it get none of the light in GI
 //                        bounce, so a shade lit from inside does not glow.
+//   kLightExcludeFixture: the light's own box after a glass or emissive bake.
 // Direct shading of what the camera sees is unchanged either way.
 
+#include "BindlessAccess.h"
 #include "HostDefinitions.h"
 #include "Constants.h"
 
@@ -41,4 +43,27 @@ public bool lightExcludeAny(uint list, uint flag)
         if ((gLightExcludeBoxes[offset + i].flags & flag) != 0u)
             return true;
     return false;
+}
+
+// The light's own fixture box (kLightExcludeFixture), which is the last of its
+// list. False when the light has none.
+public bool lightFixtureBox(uint list, out LightExcludeBox box)
+{
+    box = {};
+    uint count = list & 0xFFu;
+    if (count == 0u) return false;
+    box = gLightExcludeBoxes[(list >> 8) + count - 1u];
+    return (box.flags & kLightExcludeFixture) != 0u;
+}
+
+// A cropped lookup by triangle index keeps UV seams and overlapping UVs
+// independent. Unmarked triangles inside the range have zero strength.
+public float paintedFaceStrength(LightExcludeBox box, uint primitive)
+{
+    if (primitive < box.lobeIndex || box.glowIndex == kInvalidTextureIndex) return 0.0f;
+    uint id = primitive - box.lobeIndex;
+    uint w, h;
+    BINDLESS_TEX2D(NonUniformResourceIndex(box.glowIndex)).GetDimensions(w, h);
+    if (id >= w*h) return 0.0f;
+    return BINDLESS_TEX2D(NonUniformResourceIndex(box.glowIndex)).Load(int3(id % w, id / w, 0)).r;
 }

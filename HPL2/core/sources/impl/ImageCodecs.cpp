@@ -54,7 +54,7 @@ namespace hpl {
 		FILE* pFile = cPlatform::OpenFile(asFile, _W("rb"));
 		if(pFile == NULL)
 		{
-			Error("Could not open file %s for reading!\n", cString::To8Char(asFile).c_str());
+			HPL_Error("System", false, "Could not open file %s for reading!", cString::To8Char(asFile).c_str());
 			return false;
 		}
 		bool bOk = fseek(pFile, 0, SEEK_END) == 0;
@@ -67,7 +67,7 @@ namespace hpl {
 		}
 		fclose(pFile);
 		if(bOk == false)
-			Error("Could not read file %s!\n", cString::To8Char(asFile).c_str());
+			HPL_Error("System", false, "Could not read file %s!", cString::To8Char(asFile).c_str());
 		return bOk;
 	}
 
@@ -122,7 +122,7 @@ namespace hpl {
 		const eImageFileType type = ImageFileTypeFromName(asFile);
 		if(type == eImageFileType_Unknown)
 		{
-			Error("Filename %s has not a valid image extension!\n", cString::To8Char(asFile).c_str());
+			HPL_Error("System", false, "Filename %s has not a valid image extension!", cString::To8Char(asFile).c_str());
 			return false;
 		}
 
@@ -146,7 +146,7 @@ namespace hpl {
 		if(lChannels == 0 || apBitmap->IsCompressed() || pData == NULL || pData->mpData == NULL ||
 		   lWidth <= 0 || lHeight <= 0 || (size_t)pData->mlSize < lBytes)
 		{
-			Error("Could not save image to '%s'! Pixel format of bitmap was not valid!\n", cString::To8Char(asFile).c_str());
+			HPL_Error("System", false, "Could not save image to '%s'! Pixel format of bitmap was not valid!", cString::To8Char(asFile).c_str());
 			return false;
 		}
 
@@ -160,20 +160,20 @@ namespace hpl {
 		std::vector<unsigned char> vEncoded;
 		if(EncodeImage(type, vPixels.data(), lWidth, lHeight, lChannels, vEncoded) == false)
 		{
-			Error("Error when saving image '%s' to file!\n", cString::To8Char(asFile).c_str());
+			HPL_Error("System", false, "Error when saving image '%s' to file!", cString::To8Char(asFile).c_str());
 			return false;
 		}
 
 		FILE* pFile = cPlatform::OpenFile(asFile, _W("wb"));
 		if(pFile == NULL)
 		{
-			Error("Could not open file %s for writing!\n", cString::To8Char(asFile).c_str());
+			HPL_Error("System", false, "Could not open file %s for writing!", cString::To8Char(asFile).c_str());
 			return false;
 		}
 		const bool bOk = fwrite(vEncoded.data(), 1, vEncoded.size(), pFile) == vEncoded.size();
 		fclose(pFile);
 		if(bOk == false)
-			Error("Error when saving image '%s' to file!\n", cString::To8Char(asFile).c_str());
+			HPL_Error("System", false, "Error when saving image '%s' to file!", cString::To8Char(asFile).c_str());
 		return bOk;
 	}
 }

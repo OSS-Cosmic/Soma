@@ -1,4 +1,6 @@
+#include "LuxImpact.h"
 #include "LuxEntityScript.h"
+#include "system/Trace.h"
 #include "physics/PhysicsMaterial.h"
 /*
  * Copyright © 2009-2020 Frictional Games
@@ -161,6 +163,20 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 	// Load type specific properties
 	LoadVariables(pProp, apRootElem);
 
+	// Scripted breaks leave the replacement entity and effects to the map.
+	if(GetVarBool("BreakActive", false) && apInstanceVars &&
+	   !apInstanceVars->GetVarBool("DisableBreakable", false))
+	{
+		pProp->msBreakCallback = apInstanceVars->GetVarString("OnBreakCallbackFunc", "");
+		if(!pProp->msBreakCallback.empty())
+		{
+			pProp->mbBreakOnImpact = true;
+			pProp->mbBreakOnlyMain = GetVarBool("BreakOnlyOnMainBody", false);
+			pProp->mfBreakMinEnergy = GetVarFloat("BreakMinEnergy", 0);
+			pProp->EnableBodyCollisionCallback();
+		}
+	}
+
 	//////////////////////////////
 	// Extra setup
 
@@ -211,10 +227,12 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 			pProp->mEffectBaseColor = cColor(effectColor.r * fEffectBrightness, effectColor.g * fEffectBrightness,
 											 effectColor.b * fEffectBrightness, effectColor.a);
 			// A coloured tint recolours the lights as well (red emergency lamps in
-			// 05_01_phi_inside). A black one only hides the halos: those lamps
-			// keep their light (see EffectLightOnColor).
-			pProp->mbEffectColorTintsLights =
-				pProp->mEffectBaseColor.r > 0 || pProp->mEffectBaseColor.g > 0 || pProp->mEffectBaseColor.b > 0;
+			// 05_01_phi_inside). A black one on a glowing lamp only hides the halos:
+			// that lamp keeps its light (see EffectLightOnColor). With IllumBrightness
+			// 0 as well the lamp is meant to look dead (HubRoomLamp_13 in
+			// 01_02_upsilon_inside), so its lights go black too, as in retail.
+			const bool bDarkMesh = pProp->mpMeshEntity && apInstanceVars->GetVarFloat("IllumBrightness", 1.0f) <= 0;
+			pProp->mbEffectColorTintsLights = pProp->IsEffectBaseColorBlack()==false || bDarkMesh;
 			pProp->ApplyEffectBaseColor();
 		}
 
@@ -357,6 +375,12 @@ void iLuxProp::SetScriptCollisionCallbackActive(bool active) {
 	if(active) EnableBodyCollisionCallback();
 }
 void iLuxProp::DispatchPhysicsCollision(iPhysicsBody *a, iPhysicsBody *b, cPhysicsContactData *d) {
+	if(mbBreakOnImpact && d && b && !b->IsCharacter() && IsActive() &&
+	   (!mbBreakOnlyMain || a == GetMainBody()))
+	{
+		const float energy = LuxImpactEnergy(a->GetMass(), b->GetMass(), d->mfMaxContactNormalSpeed);
+		if(energy > 0 && energy >= mfBreakMinEnergy) mbBreakPending.store(true);
+	}
 	if(!mbScriptCollisionCallbackActive || !d || !GetScriptComponent()) return;
 	using A = cLuxScriptObject::cArg;
 	A args[] = {A::O(a), A::O(b), A::O(d)};
@@ -494,7 +518,7 @@ void iLuxProp::SetupAfterLoad(cWorld *apWorld)
 		mpMainBody = (iPhysicsBody*)STLFindByName(mvBodies,msName + "_"+ msMainBodyName);
         if(mpMainBody == NULL)
 		{
-			Warning("Could not find main physics body '%s'\n", msName.c_str());
+			HPL_Warning("Game", false, "Could not find main physics body '%s'", msName.c_str());
 		}
 	}
 	
@@ -519,6 +543,12 @@ void iLuxProp::SetupAfterLoad(cWorld *apWorld)
 
 void iLuxProp::OnUpdate(float afTimeStep)
 {
+	if(mbBreakOnImpact && mbBreakPending.exchange(false))
+	{
+		mbBreakOnImpact = false;
+		mpMap->RunTimer(msBreakCallback, msName);
+		if(!IsActive()) return;
+	}
 	if(mbCharCollisionUntilStopped && !mbCheckOutsidePlayer) {
 		bool moving = false;
 		for(size_t i=0; i<mvBodies.size(); ++i) {
@@ -952,7 +982,7 @@ int iLuxProp::PlayAnimation(const tString& asName, float afFadeTime, bool abLoop
 	int lIdx = mpMeshEntity->GetAnimationStateIndex(asName);
 	if(lIdx<0)
 	{
-		Error("Could not find animation '%s' for entity '%s'\n", asName.c_str(), msName.c_str());
+		HPL_Error("Game", false, "Could not find animation '%s' for entity '%s'", asName.c_str(), msName.c_str());
 		return -1;
 	}
 
@@ -1037,7 +1067,7 @@ void iLuxProp::AddAndAttachProp(const tString& asName, const tString& asFileName
 {
 	if(GetMainBody()==NULL)
 	{
-		Error("Could not attach prop %s to %s because it does not have a main body!\n", msName.c_str(), asFileName.c_str());
+		HPL_Error("Game", false, "Could not attach prop %s to %s because it does not have a main body!", msName.c_str(), asFileName.c_str());
 		return;
 	}
 
@@ -1049,7 +1079,7 @@ void iLuxProp::AddAndAttachProp(const tString& asName, const tString& asFileName
 	iLuxEntity *pEntity = mpMap->GetLatestEntity();
 	if(pEntity==NULL || pEntity->GetEntityType() != eLuxEntityType_Prop || pEntity->GetName() != asName)
 	{
-		Error("Could not create attach entity '%s' for prop '%s'\n", asFileName.c_str(), msName.c_str());
+		HPL_Error("Game", false, "Could not create attach entity '%s' for prop '%s'", asFileName.c_str(), msName.c_str());
 		return;
 	}
 
@@ -1226,6 +1256,7 @@ void iLuxProp::OnSetActive(bool abX)
 {	
 	///////////////
 	//Bodies
+	if(!abX) mbBreakPending.store(false);
 	for(size_t i=0; i<mvBodies.size(); ++i)
 	{
 		mvBodies[i]->SetActive(abX);
@@ -1299,7 +1330,7 @@ static cColor TintLightColor(const cColor& aBase, const cColor& aEffect)
 
 // A prop light's on-colour. A script colour (SetEffectBaseColor /
 // FadeEffectBaseColor) always tints it. The map's EffectColorMul tints it unless
-// it is black: maps set 0 on lit lamps (e.g. fluorescent_tube_slidedoor_medium
+// it is black on a lamp whose mesh still glows: maps set 0 on lit lamps (e.g. fluorescent_tube_slidedoor_medium
 // in 01_02_upsilon_inside) to drop their halos while keeping the light, so it
 // must not black the light out; a coloured tint (lamp_lower_special_lowpower_*
 // in 05_01_phi_inside, 1.5 0 0) is meant to recolour it.
@@ -1653,7 +1684,7 @@ void iLuxProp::UpdateParentAttach()
 		iPhysicsBody *pParentBody = FindParentAttachBody(pParent, msParentAttachBody);
 		if(pParentBody==NULL)
 		{
-			Warning("Prop '%s': parent attach entity '%s' (body '%s') not found or has no body\n",
+			HPL_Warning("Game", false, "Prop '%s': parent attach entity '%s' (body '%s') not found or has no body",
 					msName.c_str(), msParentAttachEntity.c_str(), msParentAttachBody.c_str());
 			msParentAttachEntity = "";
 			return;
@@ -2350,7 +2381,7 @@ void iLuxProp::SaveToSaveData(iLuxEntity_SaveData* apSaveData)
 		if(pWorld->ParticleSystemExists(mvParticleSystems[i])==false)
 		{
 			mvParticleSystems[i] = NULL;
-			Warning("particle system %d in %s does not exist anymore!\n",i,GetName().c_str());
+			HPL_Warning("Game", false, "particle system %d in %s does not exist anymore!",i,GetName().c_str());
 		}
 
 		pData->mvPS[i].FromPS(mvParticleSystems[i]);
@@ -2639,9 +2670,15 @@ void cLuxLampLightConnection::Update(float afTimeStep)
 
 		if(pLamp->mvLights.empty()) continue;
 
-		cColor lightColor = pLampConnection->mbUseLightOnColor && pLamp->mvEffectLightData.empty()==false
-								? pLamp->mvEffectLightData[0].mOnColor * fAlpha
-								: pLamp->mvLights[0]->GetDiffuseColor();
+		cColor lightColor = pLamp->mvLights[0]->GetDiffuseColor();
+		if(pLampConnection->mbUseLightOnColor && pLamp->mvEffectLightData.empty()==false)
+		{
+			// A lamp the map blacked out still drives its connected light with its
+			// own colour (CommRoomLamp_1 in 01_03_upsilon_outside).
+			const cLuxProp_LightData &lightData = pLamp->mvEffectLightData[0];
+			const bool bMapBlack = pLamp->mbEffectColorTintsIllum==false && pLamp->IsEffectBaseColorBlack();
+			lightColor = (bMapBlack ? lightData.mBaseOnColor : lightData.mOnColor) * fAlpha;
+		}
 		if(pLampConnection->mbUseLightSpec==false) lightColor.a = 0;
 
 		colorSum = colorSum + lightColor * pLampConnection->mfAmount;
@@ -2726,7 +2763,7 @@ void iLuxProp::ConnectLights(const tString &asNames, float afAmount, bool abUseO
 	}
 
 	if(bFound == false)
-		Error("Light '%s' that is connected to prop '%s' does not exist!\n", asNames.c_str(), msName.c_str());
+		HPL_Error("Game", false, "Light '%s' that is connected to prop '%s' does not exist!", asNames.c_str(), msName.c_str());
 }
 
 //-----------------------------------------------------------------------

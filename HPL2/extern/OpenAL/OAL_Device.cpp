@@ -334,7 +334,7 @@ cOAL_Stream* cOAL_Device::LoadStream(const std::wstring &asFilename)
 	}
 	else
 	{
-		hpl::Error("File '%s' does not have ogg as extension!\n", hpl::cString::To8Char(asFilename).c_str());
+		HPL_Error("Sound", false, "File '%s' does not have ogg as extension!", hpl::cString::To8Char(asFilename).c_str());
 		return NULL;
 	}
 	

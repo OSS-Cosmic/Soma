@@ -131,7 +131,7 @@ static bool ri_d3d12_buffer_range_is_valid(const RIBuffer &buffer,
     return true;
   if (offset > buffer.d3d12.requestedSize ||
       size > buffer.d3d12.requestedSize - offset) {
-    hpl::Warning("RI D3D12: buffer range (%llu, %llu) exceeds requested size %llu\n",
+    HPL_Warning("Graphics", false, "RI D3D12: buffer range (%llu, %llu) exceeds requested size %llu",
                  (unsigned long long)offset, (unsigned long long)size,
                  (unsigned long long)buffer.d3d12.requestedSize);
     return false;
@@ -169,41 +169,36 @@ int RID3D12_CreateBuffer(struct RIDevice &device, const struct RIBufferDesc &des
       RI_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE | RI_BUFFER_USAGE_SCRATCH;
   [[maybe_unused]] constexpr uint32_t rawViewUsage =
       RI_BUFFER_USAGE_SHADER_RESOURCE_STORAGE | RI_BUFFER_USAGE_DEVICE_ADDRESS;
-  assert(desc.size != 0 && "RI D3D12: buffer size must be non-zero");
-  assert((desc.alignment == 0 ||
+  HPL_Assert(desc.size != 0, "RI D3D12: buffer size must be non-zero");
+  HPL_Assert((desc.alignment == 0 ||
           ((desc.alignment & (desc.alignment - 1)) == 0 &&
            desc.alignment <= kRiD3D12BufferGpuVaAlignment)) &&
          "RI D3D12: buffer alignment must be a power of two no larger than "
          "the D3D12MA buffer GPU-VA alignment contract (256 bytes)");
-  assert((desc.location == RI_MEMORY_DEVICE ||
+  HPL_Assert((desc.location == RI_MEMORY_DEVICE ||
           desc.location == RI_MEMORY_HOST_UPLOAD ||
-          desc.location == RI_MEMORY_HOST_READBACK) &&
-         "RI D3D12: invalid buffer memory location");
-  assert(!(desc.location == RI_MEMORY_HOST_UPLOAD &&
+          desc.location == RI_MEMORY_HOST_READBACK), "RI D3D12: invalid buffer memory location");
+  HPL_Assert(!(desc.location == RI_MEMORY_HOST_UPLOAD &&
            (desc.usage & forbiddenHostUsage)) &&
          "RI D3D12: upload buffers cannot use acceleration-structure or "
          "scratch usage");
-  assert(!(desc.location == RI_MEMORY_HOST_READBACK &&
+  HPL_Assert(!(desc.location == RI_MEMORY_HOST_READBACK &&
            (desc.usage & ~(RI_BUFFER_USAGE_TRANSFER_SRC |
                            RI_BUFFER_USAGE_TRANSFER_DST))) &&
          "RI D3D12: readback buffers may only use transfer source/destination "
          "usage");
-  assert(!(desc.location != RI_MEMORY_DEVICE &&
-           (desc.usage & RI_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE)) &&
-         "RI D3D12: acceleration-structure storage requires device memory");
+  HPL_Assert(!(desc.location != RI_MEMORY_DEVICE &&
+           (desc.usage & RI_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE)), "RI D3D12: acceleration-structure storage requires device memory");
   // DEVICE_ADDRESS is published as the same raw ByteAddressBuffer SRV on
   // D3D12.  Raw views address DWORDs, so the complete registered resource
   // must satisfy the raw-view alignment/range contract as well.
-  assert(!((desc.usage & rawViewUsage) &&
-           (desc.size < 4 || (desc.size % 4) != 0)) &&
-         "RI D3D12: raw geometry buffers must be a multiple of 4 bytes");
-  assert(!((desc.usage & rawViewUsage) && desc.size / 4ull > UINT_MAX) &&
-         "RI D3D12: raw geometry buffer is too large for a D3D12 SRV");
-  assert(!((desc.usage & RI_BUFFER_USAGE_CONSTANT_BUFFER) &&
-           desc.size > UINT64_MAX - 255ull) &&
-         "RI D3D12: constant buffer size overflows 256-byte alignment");
-  assert(device.d3d12.device);
-  assert(device.d3d12.allocator);
+  HPL_Assert(!((desc.usage & rawViewUsage) &&
+           (desc.size < 4 || (desc.size % 4) != 0)), "RI D3D12: raw geometry buffers must be a multiple of 4 bytes");
+  HPL_Assert(!((desc.usage & rawViewUsage) && desc.size / 4ull > UINT_MAX), "RI D3D12: raw geometry buffer is too large for a D3D12 SRV");
+  HPL_Assert(!((desc.usage & RI_BUFFER_USAGE_CONSTANT_BUFFER) &&
+           desc.size > UINT64_MAX - 255ull), "RI D3D12: constant buffer size overflows 256-byte alignment");
+  HPL_Assert(device.d3d12.device);
+  HPL_Assert(device.d3d12.allocator);
 
   D3D12_RESOURCE_DESC rd = {};
   rd.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
@@ -252,18 +247,16 @@ int RID3D12_CreateBuffer(struct RIDevice &device, const struct RIBufferDesc &des
     HRESULT reason = hr;
     if (hr == DXGI_ERROR_DEVICE_REMOVED)
       reason = device.d3d12.device->GetDeviceRemovedReason();
-    hpl::FatalError(
-        "RI D3D12: failed to create buffer (size %llu, usage 0x%x, location %u): "
-        "HRESULT 0x%08lX (reason 0x%08lX)\n",
+    HPL_Fatal("Graphics", "RI D3D12: failed to create buffer (size %llu, usage 0x%x, location %u): "
+        "HRESULT 0x%08lX (reason 0x%08lX)",
         (unsigned long long)desc.size, desc.usage, (unsigned)desc.location,
         (unsigned long)hr, (unsigned long)reason);
   }
 
   if (desc.alignment != 0 &&
       out.d3d12.resource->GetGPUVirtualAddress() % desc.alignment != 0)
-    hpl::FatalError(
-        "RI D3D12: allocator buffer GPU address does not satisfy requested "
-        "alignment of %llu bytes\n",
+    HPL_Fatal("Graphics", "RI D3D12: allocator buffer GPU address does not satisfy requested "
+        "alignment of %llu bytes",
         (unsigned long long)desc.alignment);
 
   out.d3d12.requestedSize = desc.size;
@@ -281,8 +274,7 @@ int RID3D12_CreateBuffer(struct RIDevice &device, const struct RIBufferDesc &des
         0, desc.location == RI_MEMORY_HOST_UPLOAD ? &readRange : nullptr,
         &mapped);
     if (FAILED(hr))
-      hpl::FatalError(
-          "RI D3D12: failed to map host buffer (size %llu): HRESULT 0x%08lX\n",
+      HPL_Fatal("Graphics", "RI D3D12: failed to map host buffer (size %llu): HRESULT 0x%08lX",
           (unsigned long long)desc.size, (unsigned long)hr);
     out.mappedAddress = mapped;
   }
@@ -293,8 +285,7 @@ int RID3D12_CreateBuffer(struct RIDevice &device, const struct RIBufferDesc &des
   // are recycled once retired, so running out means a leak.
   if ((desc.usage & rawViewUsage) &&
       !RID3D12_RegisterBufferShaderResource(device, out))
-    hpl::FatalError(
-        "RI D3D12: failed to register geometry SRV for buffer (size %llu)\n",
+    HPL_Fatal("Graphics", "RI D3D12: failed to register geometry SRV for buffer (size %llu)",
         (unsigned long long)desc.size);
   return RI_SUCCESS;
 }
@@ -440,7 +431,7 @@ bool RID3D12_RegisterBufferShaderResource(struct RIDevice &device,
     static bool warned = false;
     if (!warned) {
       warned = true;
-      hpl::Warning("RI D3D12: geometry descriptor namespace exhausted (%u slots)\n",
+      HPL_Warning("Graphics", false, "RI D3D12: geometry descriptor namespace exhausted (%u slots)",
                    RI_D3D12_GEOMETRY_DESCRIPTOR_CAPACITY);
     }
     return false;
@@ -512,7 +503,7 @@ void RID3D12_InvalidateBufferRange(struct RIDevice &device,
     void *mapped = nullptr;
     HRESULT hr = buffer.d3d12.resource->Map(0, nullptr, &mapped);
     if (!D3D12_WrapResult(hr)) {
-      hpl::Warning("RI D3D12: readback buffer remap failed with HRESULT 0x%08lX\n",
+      HPL_Warning("Graphics", false, "RI D3D12: readback buffer remap failed with HRESULT 0x%08lX",
                    static_cast<unsigned long>(hr));
       return;
     }

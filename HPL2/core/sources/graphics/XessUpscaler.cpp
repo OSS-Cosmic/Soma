@@ -70,7 +70,7 @@ static bool MapQuality(TemporalUpscalerQuality quality,
 }
 
 static void LogXessFailure(const char *operation, xess_result_t result) {
-  Log("XeSS: %s failed with result %d\n", operation, static_cast<int>(result));
+  HPL_Info("Graphics", "XeSS: %s failed with result %d", operation, static_cast<int>(result));
 }
 
 static bool Is2DBinding(const TemporalUpscalerTextureBinding &binding) {
@@ -91,8 +91,8 @@ static bool FillImageViewInfo(const TemporalUpscalerTextureBinding &binding,
   if (!info || !Is2DBinding(binding) || binding.texture->isEmpty() ||
       binding.view->isEmpty() || binding.texture->vk.image == VK_NULL_HANDLE ||
       binding.view->vk.image == VK_NULL_HANDLE) {
-    Log("XeSS: invalid %s image/view binding (XeSS requires a 2D view and "
-        "one mip/layer)\n",
+    HPL_Info("Graphics", "XeSS: invalid %s image/view binding (XeSS requires a 2D view and "
+        "one mip/layer)",
         name);
     return false;
   }
@@ -109,8 +109,8 @@ static bool FillImageViewInfo(const TemporalUpscalerTextureBinding &binding,
   info->width = binding.extent.width;
   info->height = binding.extent.height;
   if (info->format == VK_FORMAT_UNDEFINED) {
-    Log("XeSS: invalid %s image/view binding: RI format has no Vulkan "
-        "mapping\n",
+    HPL_Info("Graphics", "XeSS: invalid %s image/view binding: RI format has no Vulkan "
+        "mapping",
         name);
     return false;
   }
@@ -136,8 +136,8 @@ BindingResource(const TemporalUpscalerTextureBinding &binding,
   // reinterprets the other backend's pointer and passes any null check.
   if (!Is2DBinding(binding) || binding.texture->isEmpty() ||
       binding.texture->d3d12.resource == nullptr) {
-    Log("XeSS: invalid %s resource binding (XeSS requires a 2D texture with "
-        "one mip/layer)\n",
+    HPL_Info("Graphics", "XeSS: invalid %s resource binding (XeSS requires a 2D texture with "
+        "one mip/layer)",
         name);
     return nullptr;
   }
@@ -399,7 +399,7 @@ bool XessMergeFeatureChain(void *userData, void **featureChain) {
   if (result != XESS_RESULT_SUCCESS) {
     // RI only learns that the query failed, so the SDK's code is logged here
     // or it is lost.
-    Log("XeSS: required device feature query failed (%d)\n", (int)result);
+    HPL_Info("Graphics", "XeSS: required device feature query failed (%d)", (int)result);
     return false;
   }
   return true;
@@ -417,7 +417,7 @@ bool XessVkInstanceRequirements(RIVkInstanceRequirements *out) {
   // The renderer has not selected a backend yet, so ask for the Vulkan verdict
   // specifically rather than the active-backend one.
   if (!support.IsAvailableFor(RI_DEVICE_API_VK)) {
-    Log("XeSS: instance preflight unavailable: %s\n",
+    HPL_Info("Graphics", "XeSS: instance preflight unavailable: %s",
         support.UnavailableReasonFor(RI_DEVICE_API_VK));
     return false;
   }
@@ -427,7 +427,7 @@ bool XessVkInstanceRequirements(RIVkInstanceRequirements *out) {
   if (!getRequiredInstanceExtensions) {
     support.SetVulkanUnavailable(
         "required instance query entry point is unavailable");
-    Log("XeSS: %s\n", support.UnavailableReasonFor(RI_DEVICE_API_VK));
+    HPL_Info("Graphics", "XeSS: %s", support.UnavailableReasonFor(RI_DEVICE_API_VK));
     return false;
   }
 
@@ -441,13 +441,13 @@ bool XessVkInstanceRequirements(RIVkInstanceRequirements *out) {
     snprintf(reason, sizeof(reason),
              "required instance extension query failed (%d)", (int)result);
     support.SetVulkanUnavailable(reason);
-    Log("XeSS: %s\n", support.UnavailableReasonFor(RI_DEVICE_API_VK));
+    HPL_Info("Graphics", "XeSS: %s", support.UnavailableReasonFor(RI_DEVICE_API_VK));
     return false;
   }
   if (extensionCount && !extensionNames) {
     support.SetVulkanUnavailable(
         "required instance extension query returned no names");
-    Log("XeSS: %s\n", support.UnavailableReasonFor(RI_DEVICE_API_VK));
+    HPL_Info("Graphics", "XeSS: %s", support.UnavailableReasonFor(RI_DEVICE_API_VK));
     return false;
   }
 
@@ -472,14 +472,14 @@ bool XessVkDeviceRequirements(RIVkDeviceRequirements *out, VkInstance instance,
 #if defined(HPL2_XESS_AVAILABLE) && HPL2_XESS_AVAILABLE
   cXessSupport &support = XessSupportInstance();
   if (!support.IsAvailableFor(RI_DEVICE_API_VK)) {
-    Log("XeSS: device preflight unavailable: %s\n",
+    HPL_Info("Graphics", "XeSS: device preflight unavailable: %s",
         support.UnavailableReasonFor(RI_DEVICE_API_VK));
     return false;
   }
   if (instance == VK_NULL_HANDLE || physicalDevice == VK_NULL_HANDLE) {
     support.SetVulkanUnavailable(
         "device preflight has no instance or adapter to query");
-    Log("XeSS: %s\n", support.UnavailableReasonFor(RI_DEVICE_API_VK));
+    HPL_Info("Graphics", "XeSS: %s", support.UnavailableReasonFor(RI_DEVICE_API_VK));
     return false;
   }
 
@@ -488,7 +488,7 @@ bool XessVkDeviceRequirements(RIVkDeviceRequirements *out, VkInstance instance,
   if (!getRequiredDeviceExtensions || !support.VKGetRequiredDeviceFeatures()) {
     support.SetVulkanUnavailable(
         "required device query entry point is unavailable");
-    Log("XeSS: %s\n", support.UnavailableReasonFor(RI_DEVICE_API_VK));
+    HPL_Info("Graphics", "XeSS: %s", support.UnavailableReasonFor(RI_DEVICE_API_VK));
     return false;
   }
 
@@ -501,13 +501,13 @@ bool XessVkDeviceRequirements(RIVkDeviceRequirements *out, VkInstance instance,
     snprintf(reason, sizeof(reason),
              "required device extension query failed (%d)", (int)result);
     support.SetVulkanUnavailable(reason);
-    Log("XeSS: %s\n", support.UnavailableReasonFor(RI_DEVICE_API_VK));
+    HPL_Info("Graphics", "XeSS: %s", support.UnavailableReasonFor(RI_DEVICE_API_VK));
     return false;
   }
   if (extensionCount && !extensionNames) {
     support.SetVulkanUnavailable(
         "required device extension query returned no names");
-    Log("XeSS: %s\n", support.UnavailableReasonFor(RI_DEVICE_API_VK));
+    HPL_Info("Graphics", "XeSS: %s", support.UnavailableReasonFor(RI_DEVICE_API_VK));
     return false;
   }
 
@@ -619,8 +619,8 @@ TemporalUpscalerExtent cXessUpscaler::GetRecommendedRenderExtent(
   xess_2d_t maximum = {};
   const auto getOptimal = support.GetOptimalInputResolution();
   if (!getOptimal) {
-    Log("XeSS: xessGetOptimalInputResolution entry point is unavailable; "
-        "using native render extent\n");
+    HPL_Info("Graphics", "XeSS: xessGetOptimalInputResolution entry point is unavailable; "
+        "using native render extent");
     return output;
   }
 
@@ -664,11 +664,11 @@ bool cXessUpscaler::PrepareContext(const TemporalUpscalerSettings &settings,
                                    TemporalUpscalerExtent output,
                                    cGraphics::FrameContext *frame) {
   if (!frame) {
-    Log("XeSS: PrepareContext failed: frame context is null\n");
+    HPL_Info("Graphics", "XeSS: PrepareContext failed: frame context is null");
     return false;
   }
   if (!IsNonZeroExtent(render) || !IsNonZeroExtent(output)) {
-    Log("XeSS: PrepareContext failed: render/output extent is zero\n");
+    HPL_Info("Graphics", "XeSS: PrepareContext failed: render/output extent is zero");
     return false;
   }
 
@@ -680,8 +680,8 @@ bool cXessUpscaler::PrepareContext(const TemporalUpscalerSettings &settings,
     const char *reason = nullptr;
     if (DeviceIsUsable(graphics, &reason))
       reason = XessSupportInstance().UnavailableReason();
-    Log("XeSS: PrepareContext failed: provider/quality/device is unavailable: "
-        "%s\n",
+    HPL_Info("Graphics", "XeSS: PrepareContext failed: provider/quality/device is unavailable: "
+        "%s",
         reason ? reason : "unknown reason");
     RetireContext();
     return false;
@@ -701,13 +701,13 @@ bool cXessUpscaler::PrepareContext(const TemporalUpscalerSettings &settings,
     RetireContext();
 
   if (!EnsureContextForQuery()) {
-    Log("XeSS: PrepareContext failed: could not create a XeSS context\n");
+    HPL_Info("Graphics", "XeSS: PrepareContext failed: could not create a XeSS context");
     return false;
   }
 
   if (!InitializeContext(render, output, settings.quality,
                          XESS_INIT_FLAG_NONE)) {
-    Log("XeSS: PrepareContext failed: XeSS initialization did not complete\n");
+    HPL_Info("Graphics", "XeSS: PrepareContext failed: XeSS initialization did not complete");
     RetireContext();
     return false;
   }
@@ -720,8 +720,8 @@ bool cXessUpscaler::PrepareContext(const TemporalUpscalerSettings &settings,
   (void)settings;
   (void)render;
   (void)output;
-  Log("XeSS: PrepareContext failed: XeSS support is not compiled into this "
-      "build\n");
+  HPL_Info("Graphics", "XeSS: PrepareContext failed: XeSS support is not compiled into this "
+      "build");
   return false;
 #endif
 }
@@ -734,7 +734,7 @@ cXessUpscaler::RecordResolve(TemporalUpscalerExtent render,
 
 #if defined(HPL2_XESS_AVAILABLE) && HPL2_XESS_AVAILABLE
   auto fail = [&failure](const char *reason) {
-    Log("XeSS: RecordResolve failed: %s\n", reason);
+    HPL_Info("Graphics", "XeSS: RecordResolve failed: %s", reason);
     return failure;
   };
 
@@ -972,8 +972,8 @@ cXessUpscaler::RecordResolve(TemporalUpscalerExtent render,
   (void)render;
   (void)output;
   (void)input;
-  Log("XeSS: RecordResolve failed: XeSS support is not compiled into this "
-      "build\n");
+  HPL_Info("Graphics", "XeSS: RecordResolve failed: XeSS support is not compiled into this "
+      "build");
   return failure;
 #endif
 }
@@ -986,14 +986,14 @@ bool cXessUpscaler::EnsureContextForQuery() const {
 
   cGraphics *graphics = Graphics();
   if (!graphics) {
-    Log("XeSS: context creation failed: graphics interface is unavailable\n");
+    HPL_Info("Graphics", "XeSS: context creation failed: graphics interface is unavailable");
     return false;
   }
 
   const cXessSupport &support = XessSupportInstance();
   const char *deviceReason = nullptr;
   if (!support.IsAvailable() || !DeviceIsUsable(graphics, &deviceReason)) {
-    Log("XeSS: context creation failed: device preflight is unavailable: %s\n",
+    HPL_Info("Graphics", "XeSS: context creation failed: device preflight is unavailable: %s",
         deviceReason ? deviceReason : support.UnavailableReason());
     return false;
   }
@@ -1010,8 +1010,8 @@ bool cXessUpscaler::EnsureContextForQuery() const {
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     const auto createContext = support.VKCreateContext();
     if (!createContext) {
-      Log("XeSS: context creation failed: xessVKCreateContext entry point is "
-          "unavailable\n");
+      HPL_Info("Graphics", "XeSS: context creation failed: xessVKCreateContext entry point is "
+          "unavailable");
       return false;
     }
     entryPoint = "xessVKCreateContext";
@@ -1024,12 +1024,12 @@ bool cXessUpscaler::EnsureContextForQuery() const {
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     const auto createContext = support.D3D12CreateContext();
     if (!createContext) {
-      Log("XeSS: context creation failed: xessD3D12CreateContext entry point "
-          "is unavailable\n");
+      HPL_Info("Graphics", "XeSS: context creation failed: xessD3D12CreateContext entry point "
+          "is unavailable");
       return false;
     }
     if (graphics->device.d3d12.device == nullptr) {
-      Log("XeSS: context creation failed: Direct3D 12 device is unavailable\n");
+      HPL_Info("Graphics", "XeSS: context creation failed: Direct3D 12 device is unavailable");
       return false;
     }
     entryPoint = "xessD3D12CreateContext";
@@ -1038,8 +1038,8 @@ bool cXessUpscaler::EnsureContextForQuery() const {
 #endif
 
   if (!entryPoint) {
-    Log("XeSS: context creation failed: XeSS has no backend for the active "
-        "renderer\n");
+    HPL_Info("Graphics", "XeSS: context creation failed: XeSS has no backend for the active "
+        "renderer");
     return false;
   }
   if (result != XESS_RESULT_SUCCESS || !context) {
@@ -1056,21 +1056,21 @@ bool cXessUpscaler::InitializeContext(TemporalUpscalerExtent render,
                                       TemporalUpscalerQuality quality,
                                       uint32_t initFlags) {
   if (!m_context || !IsNonZeroExtent(render) || !IsNonZeroExtent(output)) {
-    Log("XeSS: initialization failed: context or output extent is invalid\n");
+    HPL_Info("Graphics", "XeSS: initialization failed: context or output extent is invalid");
     return false;
   }
 
   xess_quality_settings_t mappedQuality = XESS_QUALITY_SETTING_QUALITY;
   if (!MapQuality(quality, &mappedQuality)) {
-    Log("XeSS: initialization failed: quality has no XeSS mapping\n");
+    HPL_Info("Graphics", "XeSS: initialization failed: quality has no XeSS mapping");
     return false;
   }
 
   const cXessSupport &support = XessSupportInstance();
   const auto setVelocityScale = support.SetVelocityScale();
   if (!setVelocityScale) {
-    Log("XeSS: initialization failed: xessSetVelocityScale entry point is "
-        "unavailable\n");
+    HPL_Info("Graphics", "XeSS: initialization failed: xessSetVelocityScale entry point is "
+        "unavailable");
     return false;
   }
 
@@ -1084,8 +1084,8 @@ bool cXessUpscaler::InitializeContext(TemporalUpscalerExtent render,
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     const auto init = support.VKInit();
     if (!init) {
-      Log("XeSS: initialization failed: xessVKInit entry point is "
-          "unavailable\n");
+      HPL_Info("Graphics", "XeSS: initialization failed: xessVKInit entry point is "
+          "unavailable");
       return false;
     }
     xess_vk_init_params_t params = {};
@@ -1100,8 +1100,8 @@ bool cXessUpscaler::InitializeContext(TemporalUpscalerExtent render,
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     const auto init = support.D3D12Init();
     if (!init) {
-      Log("XeSS: initialization failed: xessD3D12Init entry point is "
-          "unavailable\n");
+      HPL_Info("Graphics", "XeSS: initialization failed: xessD3D12Init entry point is "
+          "unavailable");
       return false;
     }
     xess_d3d12_init_params_t params = {};
@@ -1114,8 +1114,8 @@ bool cXessUpscaler::InitializeContext(TemporalUpscalerExtent render,
 #endif
 
   if (!entryPoint) {
-    Log("XeSS: initialization failed: XeSS has no backend for the active "
-        "renderer\n");
+    HPL_Info("Graphics", "XeSS: initialization failed: XeSS has no backend for the active "
+        "renderer");
     return false;
   }
   if (initResult != XESS_RESULT_SUCCESS) {
@@ -1150,8 +1150,8 @@ void cXessUpscaler::RetireContext() {
   cGraphics *graphics = Graphics();
   const auto destroyContext = XessSupportInstance().DestroyContext();
   if (!graphics || !destroyContext) {
-    Log("XeSS: context retirement failed: graphics deferral or destroy entry "
-        "point is unavailable; retaining the live context\n");
+    HPL_Info("Graphics", "XeSS: context retirement failed: graphics deferral or destroy entry "
+        "point is unavailable; retaining the live context");
     return;
   }
 

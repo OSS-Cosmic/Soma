@@ -18,6 +18,7 @@
  */
 
 #include "impl/SDLEngineSetup.h"
+#include "system/Trace.h"
 
 #include "system/System.h"
 #include "input/Input.h"
@@ -59,7 +60,7 @@ namespace hpl {
 		if(alHplSetupFlags & (eHplSetup_Screen | eHplSetup_Video))
 		{
 			if(SDL_Init( SDL_INIT_VIDEO | SDL_INIT_TIMER ) < 0) {
-				FatalError("Error Initializing Display: %s",SDL_GetError()); 
+				HPL_Fatal("System", "Error Initializing Display: %s",SDL_GetError()); 
 				exit(1);
 			}
             SDL_DisableScreenSaver();
@@ -107,21 +108,21 @@ namespace hpl {
 
 	cSDLEngineSetup::~cSDLEngineSetup()
 	{
-		Log("- Deleting lowlevel stuff.\n");
+		HPL_Info("System", "- Deleting lowlevel stuff.");
 		
-		Log("  Physics\n");
+		HPL_Info("System", "  Physics");
 		hplDelete(mpLowLevelPhysics);
-		Log("  Sound\n");
+		HPL_Info("System", "  Sound");
 		hplDelete(mpLowLevelSound);
-		Log("  Input\n");
+		HPL_Info("System", "  Input");
 		hplDelete(mpLowLevelInput);
-		Log("  Resources\n");
+		HPL_Info("System", "  Resources");
 		hplDelete(mpLowLevelResources);
-		Log("  System\n");
+		HPL_Info("System", "  System");
 		hplDelete(mpLowLevelSystem);
-		Log("  Window\n");
+		HPL_Info("System", "  Window");
 		hplDelete(mpWindow);
-		Log("  Haptic\n");
+		HPL_Info("System", "  Haptic");
 #ifdef INCLUDE_HAPTIC 	
 		hplDelete(mpLowLevelHaptic);
 #endif

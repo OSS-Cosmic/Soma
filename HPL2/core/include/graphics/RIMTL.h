@@ -13,6 +13,7 @@
 // acceleration structures, ray-tracing pipelines and ray query are reported
 // unsupported and the engine runs the Standard renderer.
 #include "graphics/RIPreamble.h"
+#include "system/Trace.h"
 #include "graphics/RIPipeline.h" // RIBlendFactor_e, RICompareFunc_e, ...
 
 #include <cassert>
@@ -175,7 +176,7 @@ static inline enum mtlc_blend_factor ri_mtl_RIBlendFactorToMTL(enum RIBlendFacto
   case RI_BLEND_SRC1_ALPHA: return MTLC_BLEND_FACTOR_SOURCE1_ALPHA;
   case RI_BLEND_ONE_MINUS_SRC1_ALPHA: return MTLC_BLEND_FACTOR_ONE_MINUS_SOURCE1_ALPHA;
   }
-  assert(false);
+  HPL_Assert(false);
   return MTLC_BLEND_FACTOR_ZERO;
 }
 
@@ -187,7 +188,7 @@ static inline enum mtlc_blend_operation ri_mtl_RIBlendOpToMTL(enum RIBlendOp_e o
   case RI_BLEND_OP_MIN: return MTLC_BLEND_OPERATION_MIN;
   case RI_BLEND_OP_MAX: return MTLC_BLEND_OPERATION_MAX;
   }
-  assert(false);
+  HPL_Assert(false);
   return MTLC_BLEND_OPERATION_ADD;
 }
 
@@ -203,7 +204,7 @@ static inline enum mtlc_compare_function ri_mtl_RICompareFuncToMTL(enum RICompar
   case RI_COMPARE_GREATER: return MTLC_COMPARE_FUNCTION_GREATER;
   case RI_COMPARE_GREATER_EQUAL: return MTLC_COMPARE_FUNCTION_GREATER_EQUAL;
   }
-  assert(false);
+  HPL_Assert(false);
   return MTLC_COMPARE_FUNCTION_ALWAYS;
 }
 
@@ -218,7 +219,7 @@ static inline enum mtlc_stencil_operation ri_mtl_RIStencilOpToMTL(enum RIStencil
   case RI_STENCIL_OP_INCREMENT_AND_WRAP: return MTLC_STENCIL_OPERATION_INCREMENT_WRAP;
   case RI_STENCIL_OP_DECREMENT_AND_WRAP: return MTLC_STENCIL_OPERATION_DECREMENT_WRAP;
   }
-  assert(false);
+  HPL_Assert(false);
   return MTLC_STENCIL_OPERATION_KEEP;
 }
 
@@ -231,7 +232,7 @@ static inline enum mtlc_cull_mode ri_mtl_RICullModeToMTL(enum RICullMode_e mode)
   case RI_CULL_MODE_BACK: return MTLC_CULL_MODE_BACK;
   case RI_CULL_MODE_BOTH: break;
   }
-  assert(false);
+  HPL_Assert(false);
   return MTLC_CULL_MODE_NONE;
 }
 
@@ -259,7 +260,7 @@ static inline enum mtlc_primitive_type ri_mtl_RITopologyToMTL(enum RITopology_e 
   case RI_TOPOLOGY_TRIANGLE_STRIP: return MTLC_PRIMITIVE_TYPE_TRIANGLE_STRIP;
   default: break;
   }
-  assert(false && "topology has no Metal equivalent");
+  HPL_Assert(false, "topology has no Metal equivalent");
   return MTLC_PRIMITIVE_TYPE_TRIANGLE;
 }
 

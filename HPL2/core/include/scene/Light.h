@@ -137,6 +137,50 @@ public:
 
   void SetGoboTexture(Image *apImage);
   Image *GetGoboImage() const;
+  // A static fixture filter, independent of the authored (possibly animated) gobo.
+  void SetEmissionProfile(const tString &file);
+  Image *GetEmissionProfile() const { return mEmissionProfile.Get(); }
+  // Glass emission bake of the fixture this light stands for: what leaves each
+  // point of its glass (glow) and in which directions (lobe), in the owning
+  // mesh's UVs. Both or neither. See scripts/fixture_profiles.md.
+  void SetGlassEmission(const tString &asGlow, const tString &asLobe);
+  void SetFaceStrengthMap(const tString &file);
+  Image *GetFaceStrengthMap() const { return mFaceStrengthMap.Get(); }
+  void SetEmissivePatch(int id) { mlEmissivePatch = id; }
+  int GetEmissivePatch() const { return mlEmissivePatch; }
+  Image *GetGlassGlow() const { return mGlassGlow.Get(); }
+  Image *GetGlassLobe() const { return mGlassLobe.Get(); }
+  // A box in the light's own space whose geometry does not block this light's
+  // shadow rays: the fixture a baked emission profile already accounts for.
+  // A zero size means none.
+  void SetShadowExcludeBox(const cVector3f &avCenter, const cVector3f &avSize) {
+    mvShadowExcludeCenter = avCenter;
+    mvShadowExcludeSize = avSize;
+  }
+  // Where the bulb of a glass emission bake sits, in the light's space: half
+  // of this light's fixture rays are aimed there, the rest at its own box.
+  // A zero size means none.
+  void SetGlassBulbBox(const cVector3f &avCenter, const cVector3f &avSize) {
+    mvGlassBulbCenter = avCenter;
+    mvGlassBulbSize = avSize;
+  }
+  // The sub mesh of the owning mesh whose glass the maps are of, as the .ent
+  // names it (a BakedLight). The entity loader resolves it to a slot.
+  void SetBakedSubMesh(const tString &asName, int alIndex) {
+    msBakedSubMesh = asName;
+    mlBakedSubMeshIndex = alIndex;
+    mbBaked = true;
+  }
+  bool IsBaked() const { return mbBaked; }
+  const tString &GetBakedSubMeshName() const { return msBakedSubMesh; }
+  int GetBakedSubMeshIndex() const { return mlBakedSubMeshIndex; }
+  // cSubMeshEntity::GetEmitterSlot of that sub mesh; 0 = any of the mesh.
+  void SetBakedSubMeshSlot(uint32_t alX) { mlBakedSubMeshSlot = alX; }
+  uint32_t GetBakedSubMeshSlot() const { return mlBakedSubMeshSlot; }
+  const cVector3f &GetGlassBulbCenter() const { return mvGlassBulbCenter; }
+  const cVector3f &GetGlassBulbSize() const { return mvGlassBulbSize; }
+  const cVector3f &GetShadowExcludeCenter() const { return mvShadowExcludeCenter; }
+  const cVector3f &GetShadowExcludeSize() const { return mvShadowExcludeSize; }
 
   ///////////////////////////////
   // iEntity implementation
@@ -382,6 +426,19 @@ protected:
   // Image* texture storage.
   SharedResourceHandle<Image> m_falloffMap;
   SharedResourceHandle<Image> m_goboImage;
+  SharedResourceHandle<Image> mEmissionProfile;
+  int mlEmissivePatch = -1;
+  SharedResourceHandle<Image> mFaceStrengthMap;
+  SharedResourceHandle<Image> mGlassGlow;
+  SharedResourceHandle<Image> mGlassLobe;
+  cVector3f mvShadowExcludeCenter = cVector3f(0);
+  cVector3f mvShadowExcludeSize = cVector3f(0);
+  cVector3f mvGlassBulbCenter = cVector3f(0);
+  cVector3f mvGlassBulbSize = cVector3f(0);
+  tString msBakedSubMesh;
+  int mlBakedSubMeshIndex = -1;
+  uint32_t mlBakedSubMeshSlot = 0;
+  bool mbBaked = false;
 
   float mfShadowMapBlurAmount;
   bool mbOcclusionCullShadowCasters;

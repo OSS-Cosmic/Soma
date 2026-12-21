@@ -163,7 +163,7 @@ namespace hpl {
 		{
 			wchar_t sTempString[2048];
 			FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM,0,GetLastError(),0,sTempString,2048,NULL);
-			Error("Could not remove folder: '%s': %s",cString::To8Char(sPath).c_str(), cString::To8Char(sTempString).c_str());
+			HPL_Error("System", false, "Could not remove folder: '%s': %s",cString::To8Char(sPath).c_str(), cString::To8Char(sTempString).c_str());
 			return false;
 		}
 		return true;
@@ -752,7 +752,7 @@ namespace hpl {
 				FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, NULL);
 			if(hDir == INVALID_HANDLE_VALUE)
 			{
-				Warning("CreateFileW watch failed for '%ls'\n", asDir.c_str());
+				HPL_Warning("System", false, "CreateFileW watch failed for '%ls'", asDir.c_str());
 				return false;
 			}
 

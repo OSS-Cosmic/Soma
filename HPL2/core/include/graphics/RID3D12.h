@@ -5,6 +5,7 @@
 // paths in RIRenderer.cpp when the active backend is RI_DEVICE_API_D3D12. Only
 // visible when DEVICE_SUPPORT_D3D12 is defined by the premake build.
 #include "graphics/RIPreamble.h"
+#include "system/Trace.h"
 #include "graphics/RIPipeline.h" // RIBlendFactor_e, RICompareFunc_e, ... (ri_d3d12_*ToD3D12)
 
 #include <atomic>
@@ -223,7 +224,7 @@ static inline D3D12_BLEND ri_d3d12_RIBlendFactorToD3D12(enum RIBlendFactor_e fac
   case RI_BLEND_ONE_MINUS_CONSTANT_ALPHA:
     return D3D12_BLEND_INV_BLEND_FACTOR;
   }
-  assert(false);
+  HPL_Assert(false);
   return D3D12_BLEND_ZERO;
 }
 
@@ -237,12 +238,11 @@ static inline D3D12_BLEND ri_d3d12_RIBlendFactorToD3D12(enum RIBlendFactor_e fac
 static inline D3D12_BLEND
 ri_d3d12_RIBlendFactorToD3D12Alpha(enum RIBlendFactor_e factor) {
   const D3D12_BLEND blend = ri_d3d12_RIBlendFactorToD3D12(factor);
-  assert(blend != D3D12_BLEND_SRC_COLOR && blend != D3D12_BLEND_INV_SRC_COLOR &&
+  HPL_Assert((blend != D3D12_BLEND_SRC_COLOR && blend != D3D12_BLEND_INV_SRC_COLOR &&
          blend != D3D12_BLEND_DEST_COLOR &&
          blend != D3D12_BLEND_INV_DEST_COLOR &&
          blend != D3D12_BLEND_SRC1_COLOR &&
-         blend != D3D12_BLEND_INV_SRC1_COLOR &&
-         "D3D12 forbids a colour blend factor in an alpha blend slot");
+         blend != D3D12_BLEND_INV_SRC1_COLOR), "D3D12 forbids a colour blend factor in an alpha blend slot");
   return blend;
 }
 
@@ -259,7 +259,7 @@ static inline D3D12_BLEND_OP ri_d3d12_RIBlendOpToD3D12(enum RIBlendOp_e op) {
   case RI_BLEND_OP_MAX:
     return D3D12_BLEND_OP_MAX;
   }
-  assert(false);
+  HPL_Assert(false);
   return D3D12_BLEND_OP_ADD;
 }
 
@@ -288,7 +288,7 @@ ri_d3d12_RICompareFuncToD3D12(enum RICompareFunc_e func) {
   case RI_COMPARE_GREATER_EQUAL:
     return D3D12_COMPARISON_FUNC_GREATER_EQUAL;
   }
-  assert(false);
+  HPL_Assert(false);
   return D3D12_COMPARISON_FUNC_ALWAYS;
 }
 
@@ -311,7 +311,7 @@ static inline D3D12_STENCIL_OP ri_d3d12_RIStencilOpToD3D12(enum RIStencilOp_e op
   case RI_STENCIL_OP_DECREMENT_AND_WRAP:
     return D3D12_STENCIL_OP_DECR;
   }
-  assert(false);
+  HPL_Assert(false);
   return D3D12_STENCIL_OP_KEEP;
 }
 
@@ -322,7 +322,7 @@ static inline D3D12_FILL_MODE ri_d3d12_RIPolygonModeToD3D12(enum RIPolygonMode_e
   case RI_POLYGON_MODE_LINE:
     return D3D12_FILL_MODE_WIREFRAME;
   }
-  assert(false);
+  HPL_Assert(false);
   return D3D12_FILL_MODE_SOLID;
 }
 
@@ -339,7 +339,7 @@ static inline D3D12_CULL_MODE ri_d3d12_RICullModeToD3D12(enum RICullMode_e mode)
     // triangles. Callers wanting that must disable the draw instead.
     break;
   }
-  assert(false);
+  HPL_Assert(false);
   return D3D12_CULL_MODE_NONE;
 }
 
@@ -363,7 +363,7 @@ ri_d3d12_RITopologyTypeToD3D12(enum RITopology_e topology) {
   case RI_TOPOLOGY_PATCH_LIST:
     return D3D12_PRIMITIVE_TOPOLOGY_TYPE_PATCH;
   }
-  assert(false);
+  HPL_Assert(false);
   return D3D12_PRIMITIVE_TOPOLOGY_TYPE_UNDEFINED;
 }
 
@@ -395,7 +395,7 @@ ri_d3d12_RITopologyToD3D12(enum RITopology_e topology) {
     // must extend the RI vocabulary before it can express this.
     break;
   }
-  assert(false);
+  HPL_Assert(false);
   return D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
 }
 
@@ -420,7 +420,7 @@ ri_d3d12_RIVertexInputRateToD3D12(enum RIVertexInputRate_e rate) {
   case RI_VERTEX_INPUT_RATE_INSTANCE:
     return D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA;
   }
-  assert(false);
+  HPL_Assert(false);
   return D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA;
 }
 

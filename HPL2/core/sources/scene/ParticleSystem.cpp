@@ -18,6 +18,7 @@
  */
 
 #include "scene/ParticleSystem.h"
+#include "system/Trace.h"
 
 #include <tinyxml2.h>
 
@@ -73,7 +74,7 @@ namespace hpl {
 	{
 		if(mvEmitterData.empty())
 		{
-			Warning("Particle system '%s' has no emitters.\n",msName.c_str());
+			HPL_Warning("Scene", false, "Particle system '%s' has no emitters.",msName.c_str());
 			return NULL;
 		}
 

@@ -21,6 +21,7 @@
  */
 
 #include "graphics/PostEffect_ToneMap.h"
+#include "system/Trace.h"
 
 #include "graphics/Graphics.h"
 #include "graphics/PostEffectHelpers.h"
@@ -105,7 +106,7 @@ cPostEffectType_ToneMap::cPostEffectType_ToneMap(cGraphics *apGraphics,
   m_identityLut.emplace();
   if (!m_identityLut->LoadBitmap(RI_RESOURCE_STATE_SHADER_RESOURCE,
                                  RI_STAGE_FRAGMENT, bitmap, opts)) {
-    Error("ToneMap: could not create the identity grading LUT\n");
+    HPL_Error("Graphics", false, "ToneMap: could not create the identity grading LUT");
     m_identityLut.reset();
   } else {
     m_identityLut->setDebugName("ToneMap identity grading LUT");
@@ -336,7 +337,7 @@ cTexture *cPostEffect_ToneMap::GetGradingTexture(const tString &asFile) {
             asFile, false, eTextureUsage_Normal, 0, false);
     cTexture *pTexture = image.Get() ? image.Get()->GetTexture() : nullptr;
     if (pTexture == nullptr || pTexture->depth <= 1) {
-      Warning("ToneMap: '%s' is not a 3D colour grading table, grading off\n",
+      HPL_Warning("Graphics", false, "ToneMap: '%s' is not a 3D colour grading table, grading off",
               asFile.c_str());
       image = SharedResourceHandle<Image>();
     }

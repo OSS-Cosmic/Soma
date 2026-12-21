@@ -42,8 +42,14 @@ struct Push { uint blendMode; float sceneAlpha; uint refractive; uint lightProbe
 #endif
 [vk::push_constant] Push gPushConstants HPL_PUSH_CONSTANT_REGISTER;
 
-// Base-game afLightLevel is display-space and max-channel: re-encode the
-// linear probe sum to match, as Translucent.frag does for its probe.
+// Limit the directional path to additive glass. Other blend modes retain
+// their existing scalar light-level and opacity rules.
+bool standardLitGlass(uint cfg)
+{
+    const uint flags=kMaterialFlagAffectedByLightLevel|kMaterialFlagHasRefraction;
+    return (cfg&flags)==flags && gPushConstants.blendMode==kBlendModeAdd;
+}
+
 float standardLightLevel(uint probe)
 {
     if (probe == kLightLevelProbeNone) return 1.0f;
@@ -51,6 +57,21 @@ float standardLightLevel(uint probe)
     float3 rgb = gLightLevelProbes[probe].irradiance;
     rgb = select(isfinite(rgb), max(rgb, 0.0f), float3(0));
     return saturate(linearToSRGB(max(rgb.x, max(rgb.y, rgb.z))));
+}
+
+// Retail Lit evaluates the RGB probe on the geometric world normal. The
+// first two bands of the clamped cosine are 1/4 + (N dot L)/2. Convert
+// Lambertian irradiance to authored linear units before blend encoding.
+float3 standardSurfaceLighting(uint probe, float3 normal)
+{
+    if (probe == kLightLevelProbeNone) return float3(1);
+    if (probe == kLightLevelProbePending) return float3(0);
+    float3 integral = gLightLevelProbes[probe].irradiance;
+    float3 moment = normal.x * gLightLevelProbes[probe+1u].irradiance
+                  + normal.y * gLightLevelProbes[probe+2u].irradiance
+                  + normal.z * gLightLevelProbes[probe+3u].irradiance;
+    float3 lit = (0.25f * integral + 0.5f * moment) * (kSceneRadianceUnit / 3.14159265f);
+    return select(isfinite(lit), max(lit, 0.0f), float3(0));
 }
 
 float3 safeN(float3 x, float3 fallback)
@@ -137,8 +158,12 @@ float3 transLighting(float3 p,float3 n,float footprint)
     return irradiance;
 }
 
-float fresnel(float e,float bias,float power)
-{ return saturate(bias+(1.0f-bias)*pow(max(1.0f-e,1.0e-6f),power)); }
+float fresnel(float e,float bias,float power,uint cfg)
+{
+    float value=bias+(1.0f-bias)*pow(max(1.0f-e,1.0e-6f),power);
+    // Retail uses an HDR multiplier here. Theta's glass authors a bias of 5.
+    return standardLitGlass(cfg) ? max(value,0.0f) : saturate(value);
+}
 
 // Refractive draws use a blend-disabled pipeline, so the prepared, encoded
 // source is composed here against the per-draw scene copy with the legacy
@@ -178,7 +203,7 @@ bool standardTranslucentEnvironment(V v,TranslucentMaterial m,uint cfg,float3 n,
         return false;
     float3 nV=safeN(mul((float3x3)gPerFrame.viewMat,n),float3(0,0,1));float3 eye=safeN(v.viewPos,nV);
     const uint dbg=gPushConstants.reflectionOnly>>1;
-    reflectMul=(dbg&4u)!=0u?0.0f:fresnel(max(abs(dot(-eye,nV)),0.05f),m.frenselBias,m.frenselPow);
+    reflectMul=(dbg&4u)!=0u?0.0f:fresnel(max(abs(dot(-eye,nV)),0.05f),m.frenselBias,m.frenselPow,cfg);
     float3 dirW=mul((float3x3)gPerFrame.invViewRotationMat,reflect(eye,nV));
     float4 sampled=BINDLESS_TEXCUBE(NonUniformResourceIndex(m.cubeMapTextureIndex)).Sample(BINDLESS_MATERIAL_SAMPLER,dirW);
     env=sRGBToLinear(sampled.rgb);
@@ -252,13 +277,22 @@ float4 psMain(V v):SV_TARGET0
     if(litDiffuse)
         source.rgb*=transLighting(p,n,footprint)*max(m.litDiffuseScale,0.0f);
     float ll=1.0f;
-    if ((cfg&kMaterialFlagAffectedByLightLevel)!=0u&&!litDiffuse)
+    float3 probeLight=float3(1);
+    if (standardLitGlass(cfg))
+    {
+        probeLight=standardSurfaceLighting(gPushConstants.lightProbeIndex,safeN(v.n,n));
+        source.rgb*=probeLight;
+    }
+    else if ((cfg&kMaterialFlagAffectedByLightLevel)!=0u&&!litDiffuse)
+    {
         ll=standardLightLevel(gPushConstants.lightProbeIndex);
+        probeLight=float3(ll);
+    }
     float3 env;float envReflectMul;
     const bool hasEnvironment=standardTranslucentEnvironment(v,m,cfg,n,env,envReflectMul);
     // SOMA lights the reflection with the object's light probe
     // (vReflectionColor.xyz *= vEnvMapLit): a dark room dims its glass.
-    env*=ll;
+    env*=probeLight;
     if((gPushConstants.reflectionOnly&1u)!=0u)
     {
         // Legacy UseIlluminationTrans pass: the object is drawn again with

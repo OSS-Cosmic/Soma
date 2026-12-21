@@ -55,7 +55,7 @@ namespace hpl {
 
 		DestroyUnused(0);
 
-		Log(" Done with particles\n");
+		HPL_Info("Resources", " Done with particles");
 
 		
 	}
@@ -82,7 +82,7 @@ namespace hpl {
 		{
 			if(sPath == _W(""))
 			{
-				Error("Couldn't find particle system file '%s'\n",sFile.c_str());
+				HPL_Error("Resources", false, "Couldn't find particle system file '%s'",sFile.c_str());
 				EndLoad();
 				return NULL;
 			}
@@ -91,7 +91,7 @@ namespace hpl {
 
 			if(pPSData->LoadFromFile(sPath)==false)
 			{
-				Error("Can't load data from particle system file '%s'\n",cString::To8Char(sPath).c_str());
+				HPL_Error("Resources", false, "Can't load data from particle system file '%s'",cString::To8Char(sPath).c_str());
 				hplDelete(pPSData);
 				EndLoad();
 				return NULL;
@@ -129,7 +129,7 @@ namespace hpl {
             pPSData = hplNew( cParticleSystemData,(asDataName,mpResources,mpGraphics) );
 			if(pPSData->LoadFromElement(apElement)==false)
 			{
-				Error("Can't load particle system data '%s'\n",asDataName.c_str());
+				HPL_Error("Resources", false, "Can't load particle system data '%s'",asDataName.c_str());
 				hplDelete(pPSData);
 				EndLoad();
 				return NULL;
@@ -168,7 +168,7 @@ namespace hpl {
 		{
 			if(sPath == _W(""))
 			{
-				Error("Couldn't find particle system file '%s'\n",sFile.c_str());
+				HPL_Error("Resources", false, "Couldn't find particle system file '%s'",sFile.c_str());
 				return;
 			}
 
@@ -176,7 +176,7 @@ namespace hpl {
 
 			if(pPSData->LoadFromFile(sPath)==false)
 			{
-				Error("Can't load data from particle system file '%s'\n",cString::To8Char(sPath).c_str());
+				HPL_Error("Resources", false, "Can't load data from particle system file '%s'",cString::To8Char(sPath).c_str());
 				hplDelete(pPSData);
 				return;
 			}

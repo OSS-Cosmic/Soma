@@ -1,4 +1,5 @@
 #include "LuxDialogHandler.h"
+#include "system/Trace.h"
 
 #include <algorithm>
 #include <cmath>
@@ -60,7 +61,7 @@ cLuxDialogBranch* cLuxDialogInstance::CurrentBranch()
 {
 	if(mlCurrentBranch < 0 || mlCurrentBranch >= (int)mvBranches.size())
 	{
-		Error("Invalid branch index %d in dialog '%s'\n", mlCurrentBranch, msName.c_str());
+		HPL_Error("Game", false, "Invalid branch index %d in dialog '%s'", mlCurrentBranch, msName.c_str());
 		return NULL;
 	}
 	return mvBranches[mlCurrentBranch].get();
@@ -72,7 +73,7 @@ cLuxDialogSubject* cLuxDialogInstance::CurrentSubject()
 	if(b==NULL) return NULL;
 	if(mlCurrentSubject < 0 || mlCurrentSubject >= (int)b->mvSubjects.size())
 	{
-		Error("Invalid subject index %d in branch '%s' in dialog '%s'\n", mlCurrentSubject, b->msName.c_str(), msName.c_str());
+		HPL_Error("Game", false, "Invalid subject index %d in branch '%s' in dialog '%s'", mlCurrentSubject, b->msName.c_str(), msName.c_str());
 		return NULL;
 	}
 	return b->mvSubjects[mlCurrentSubject].get();
@@ -140,7 +141,7 @@ void cLuxDialogInstance::SwitchToBranch(const tString& asName)
 	int lIdx = FindBranch(asName);
 	if(lIdx < 0)
 	{
-		Error("Could not find branch '%s' in dialog instance '%s'\n", asName.c_str(), msName.c_str());
+		HPL_Error("Game", false, "Could not find branch '%s' in dialog instance '%s'", asName.c_str(), msName.c_str());
 		EndDialog();
 		return;
 	}
@@ -186,7 +187,7 @@ void cLuxDialogInstance::Update(float afTimeStep)
 	cLuxDialogBranch *b = CurrentBranch();
 	if(b==NULL || b->mvSubjects.empty())
 	{
-		Error("Branch '%s' in dialog '%s' is empty. Stopping dialog.\n", b ? b->msName.c_str() : "", msName.c_str());
+		HPL_Error("Game", false, "Branch '%s' in dialog '%s' is empty. Stopping dialog.", b ? b->msName.c_str() : "", msName.c_str());
 		EndDialog();
 		return;
 	}
@@ -371,7 +372,7 @@ void cLuxDialogInstance::ReturnResponseSelectChoice(int alChoice)
 	if(s==NULL) return;
 	if(alChoice >= (int)mvVisibleResponses.size())
 	{
-		Error("Selected response option %d for subject '%s' in dialog '%s' is out of bounds!\n", alChoice, s->msSubject.c_str(), msName.c_str());
+		HPL_Error("Game", false, "Selected response option %d for subject '%s' in dialog '%s' is out of bounds!", alChoice, s->msSubject.c_str(), msName.c_str());
 		return;
 	}
 	cLuxDialogResponseOption *pOpt = NULL;
@@ -443,7 +444,7 @@ void cLuxDialogHandler::Begin(const tString& asName)
 {
 	if(mpBuildInstance)
 	{
-		Error("Cannot call another DialogHandler::Begin before DialogHandler::End has been called!\n");
+		HPL_Error("Game", false, "Cannot call another DialogHandler::Begin before DialogHandler::End has been called!");
 		return;
 	}
 	mvInstances.push_back(std::make_unique<cLuxDialogInstance>(asName, this));
@@ -455,7 +456,7 @@ void cLuxDialogHandler::End(const tString& asStartBranch)
 {
 	if(mpBuildInstance==NULL)
 	{
-		Error("Cannot call DialogHandler::End without DialogHandler::Begin!\n");
+		HPL_Error("Game", false, "Cannot call DialogHandler::End without DialogHandler::Begin!");
 		return;
 	}
 	cLuxDialogInstance *inst = mpBuildInstance;
@@ -468,7 +469,7 @@ void cLuxDialogHandler::End(const tString& asStartBranch)
 			cLuxVoiceSubject *vs = pVoice->GetSubject(s->msSubject);
 			if(vs==NULL)
 			{
-				Error("Subject '%s' used in dialog '%s' branch '%s' does not exist!\n", s->msSubject.c_str(), inst->msName.c_str(), b->msName.c_str());
+				HPL_Error("Game", false, "Subject '%s' used in dialog '%s' branch '%s' does not exist!", s->msSubject.c_str(), inst->msName.c_str(), b->msName.c_str());
 				continue;
 			}
 			for(auto& l : vs->mvLines) if(l->mpCharacter) inst->AddCharacter(l->mpCharacter->msName);
@@ -478,7 +479,7 @@ void cLuxDialogHandler::End(const tString& asStartBranch)
 	{
 		int lIdx = inst->FindBranch(asStartBranch);
 		if(lIdx >= 0){ inst->mlCurrentBranch = lIdx; inst->mlCurrentSubject = 0; }
-		else Error("Could not find branch '%s' in dialog instance '%s'\n", asStartBranch.c_str(), inst->msName.c_str());
+		else HPL_Error("Game", false, "Could not find branch '%s' in dialog instance '%s'", asStartBranch.c_str(), inst->msName.c_str());
 	}
 
 	mpBuildInstance = NULL;
@@ -490,14 +491,14 @@ void cLuxDialogHandler::End(const tString& asStartBranch)
 
 void cLuxDialogHandler::AddBranch(const tString& asName, const tString& asNextBranch)
 {
-	if(mpBuildInstance==NULL){ Error("DialogHandler::AddBranch called outside Begin/End!\n"); return; }
+	if(mpBuildInstance==NULL){ HPL_Error("Game", false, "DialogHandler::AddBranch called outside Begin/End!"); return; }
 	mpBuildBranch = mpBuildInstance->AddBranch(asName, asNextBranch);
 	mpBuildSubject = NULL;
 }
 
 void cLuxDialogHandler::AddBranchSubject(const tString& asSubject, const tString& asCallback)
 {
-	if(mpBuildBranch==NULL){ Error("DialogHandler::AddBranchSubject called without a branch!\n"); return; }
+	if(mpBuildBranch==NULL){ HPL_Error("Game", false, "DialogHandler::AddBranchSubject called without a branch!"); return; }
 	auto s = std::make_unique<cLuxDialogSubject>();
 	s->msSubject = asSubject;
 	s->msCallback = asCallback;
@@ -507,7 +508,7 @@ void cLuxDialogHandler::AddBranchSubject(const tString& asSubject, const tString
 
 void cLuxDialogHandler::AddBranchPause(float afTime, const tString& asCallback)
 {
-	if(mpBuildBranch==NULL){ Error("DialogHandler::AddBranchPause called without a branch!\n"); return; }
+	if(mpBuildBranch==NULL){ HPL_Error("Game", false, "DialogHandler::AddBranchPause called without a branch!"); return; }
 	auto s = std::make_unique<cLuxDialogSubject>();
 	s->msCallback = asCallback;
 	s->mfPauseTime = afTime;
@@ -517,7 +518,7 @@ void cLuxDialogHandler::AddBranchPause(float afTime, const tString& asCallback)
 
 void cLuxDialogHandler::AddBranchEvent(int alType, float afVar, const tString& asVar, const tString& asNewBranch, bool abOnlyCheckEndOfSubject)
 {
-	if(mpBuildSubject==NULL){ Error("DialogHandler::AddBranchEvent called without a subject!\n"); return; }
+	if(mpBuildSubject==NULL){ HPL_Error("Game", false, "DialogHandler::AddBranchEvent called without a subject!"); return; }
 	cLuxDialogBranchEvent ev;
 	ev.mlType = alType;
 	ev.mfValue = afVar;
@@ -529,13 +530,13 @@ void cLuxDialogHandler::AddBranchEvent(int alType, float afVar, const tString& a
 
 void cLuxDialogHandler::SetResponseTimeLimit(float afTime)
 {
-	if(mpBuildSubject==NULL){ Error("DialogHandler::SetResponseTimeLimit called without a subject!\n"); return; }
+	if(mpBuildSubject==NULL){ HPL_Error("Game", false, "DialogHandler::SetResponseTimeLimit called without a subject!"); return; }
 	mpBuildSubject->mfResponseTimeLimit = afTime;
 }
 
 void cLuxDialogHandler::AddResponseOption(const tString& asEntry, const tString& asBranch, int alId, const tString& asCallback)
 {
-	if(mpBuildSubject==NULL){ Error("DialogHandler::AddResponseOption called without a subject!\n"); return; }
+	if(mpBuildSubject==NULL){ HPL_Error("Game", false, "DialogHandler::AddResponseOption called without a subject!"); return; }
 	cLuxDialogResponseOption opt;
 	opt.msEntry = asEntry;
 	opt.msBranch = asBranch;
@@ -546,13 +547,13 @@ void cLuxDialogHandler::AddResponseOption(const tString& asEntry, const tString&
 
 void cLuxDialogHandler::AddResponseCondition(int alCondition, const tString& asVarName, int alValue)
 {
-	if(mpBuildSubject==NULL || mpBuildSubject->mvOptions.empty()){ Error("DialogHandler::AddResponseCondition called without a response option!\n"); return; }
+	if(mpBuildSubject==NULL || mpBuildSubject->mvOptions.empty()){ HPL_Error("Game", false, "DialogHandler::AddResponseCondition called without a response option!"); return; }
 	mpBuildSubject->mvOptions.back().mvConditions.push_back({alCondition, asVarName, alValue});
 }
 
 void cLuxDialogHandler::AddResponseEvent(int alEvent, const tString& asVarName, int alValue)
 {
-	if(mpBuildSubject==NULL || mpBuildSubject->mvOptions.empty()){ Error("DialogHandler::AddResponseEvent called without a response option!\n"); return; }
+	if(mpBuildSubject==NULL || mpBuildSubject->mvOptions.empty()){ HPL_Error("Game", false, "DialogHandler::AddResponseEvent called without a response option!"); return; }
 	mpBuildSubject->mvOptions.back().mvEvents.push_back({alEvent, asVarName, alValue});
 }
 
@@ -590,7 +591,7 @@ void cLuxDialogHandler::GetCharactersInSubject(const tString& asSubject, CScript
 	if(apOut==NULL) return;
 	apOut->Resize(0);
 	cLuxVoiceSubject *vs = Interface<cLuxBase>::Get()->mpVoiceHandler->GetSubject(asSubject);
-	if(vs==NULL){ Error("Dialog subject '%s' does not exist!\n", asSubject.c_str()); return; }
+	if(vs==NULL){ HPL_Error("Game", false, "Dialog subject '%s' does not exist!", asSubject.c_str()); return; }
 	std::vector<tString> vAdded;
 	for(auto& l : vs->mvLines)
 	{
@@ -606,7 +607,7 @@ void cLuxDialogHandler::ReturnResponseSelectChoice(int alSelectedOption)
 {
 	for(auto& inst : mvInstances)
 		if(inst->mbWaitingForResponse){ inst->ReturnResponseSelectChoice(alSelectedOption); return; }
-	Error("Calling DialogHandler::ReturnResponseSelectChoice when there is no dialog instance waiting for response!\n");
+	HPL_Error("Game", false, "Calling DialogHandler::ReturnResponseSelectChoice when there is no dialog instance waiting for response!");
 }
 
 int cLuxDialogHandler::GetVar(const tString& asName)

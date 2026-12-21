@@ -34,6 +34,7 @@
  */
 
 #include "system/QStr.h"
+#include "system/Trace.h"
 #include <algorithm>
 #include <climits>
 #include <cstdint>
@@ -164,7 +165,7 @@ bool qStrUpdateLen(struct QStr* str)
 {
     size_t len = strlen(str->buf);
     str->len = len;
-    assert(str->len < str->alloc); // the buffer has overrun
+    HPL_Assert(str->len < str->alloc); // the buffer has overrun
     
     return true;
 }
@@ -192,7 +193,7 @@ void qStrFree( struct QStr *str )
 void qStrSetNullTerm(struct QStr* str) {
     qStrMakeRoomFor(str,  1);
     if(str->buf) {
-        assert(str->len + 1 <= str->alloc); // we've overrun the buffer
+        HPL_Assert(str->len + 1 <= str->alloc); // we've overrun the buffer
         str->buf[str->len] = '\0';
     }
 }
@@ -212,7 +213,7 @@ bool qStrSetResv(struct QStr* str, size_t reserveLen)
 
 struct QStr qStrDup(const struct QStr* str)
 {
-    assert(str);
+    HPL_Assert(str);
     struct QStr result = { 0 };
     if (str->buf == NULL)
         return result;
@@ -341,7 +342,7 @@ bool qstrcatfmt(struct QStr* s, char const* fmt, ...)
             if (!qStrMakeRoomFor(s, 1))
                 return false;
         }
-        assert(s->len <= s->alloc);
+        HPL_Assert(s->len <= s->alloc);
 
         switch (*f)
         {
@@ -454,7 +455,7 @@ bool qstrcatfmt(struct QStr* s, char const* fmt, ...)
 
 static inline size_t readNumberSign(const char* buf, size_t pos, size_t len, int* result_sign)
 {
-    assert(result_sign);
+    HPL_Assert(result_sign);
     if (pos + 1 < len)
     {
         switch (buf[pos])
@@ -472,7 +473,7 @@ static inline size_t readNumberSign(const char* buf, size_t pos, size_t len, int
 
 static inline size_t readNumberBase(const char* buf, size_t pos, size_t len, int* base)
 {
-    assert(base);
+    HPL_Assert(base);
     (*base) = 10;
     if (pos + 2 < len && buf[pos] == '0')
     {
@@ -494,7 +495,7 @@ static inline size_t readNumberBase(const char* buf, size_t pos, size_t len, int
 
 bool qStrReadull(struct QStrSpan slice, unsigned long long* result)
 {
-    assert(result);
+    HPL_Assert(result);
     if (qStrEmpty(slice))
         return false;
 
@@ -518,7 +519,7 @@ bool qStrReadull(struct QStrSpan slice, unsigned long long* result)
 }
 bool qStrReadll(struct QStrSpan slice, long long* result)
 {
-    assert(result);
+    HPL_Assert(result);
     if (qStrEmpty(slice))
         return false;
 
@@ -545,7 +546,7 @@ bool qStrReadll(struct QStrSpan slice, long long* result)
 }
 
 bool qStrReadFloat(struct QStrSpan slice, float* result) {
-    assert(result);
+    HPL_Assert(result);
     if (qStrEmpty(slice))
         return false;
     size_t pos = 0;
@@ -581,7 +582,7 @@ bool qStrReadFloat(struct QStrSpan slice, float* result) {
     return true;
 }
 bool qStrReadDouble(struct QStrSpan slice, double* result) {
-    assert(result);
+    HPL_Assert(result);
     if (qStrEmpty(slice))
         return false;
     size_t pos = 0;
@@ -709,7 +710,7 @@ bool qstrcatprintf(struct QStr* s, const char* fmt, ...)
 
 bool qStrInsertSlice(struct QStr* str, size_t offset, const struct QStrSpan slice)
 {
-    assert(offset <= str->len);
+    HPL_Assert(offset <= str->len);
     if (!qStrMakeRoomFor(str, slice.len + 1))
         return false;
     memmove(str->buf + offset + slice.len, str->buf + offset, str->len - offset);
@@ -755,8 +756,8 @@ bool qStrMakeRoomFor(struct QStr* str, size_t addlen)
 
 struct QStrSpan qStrSplitIter(struct qStrSplitIterable* iterable)
 {
-    assert(!qStrEmpty(iterable->buffer));
-    assert(!qStrEmpty(iterable->delim));
+    HPL_Assert(!qStrEmpty(iterable->buffer));
+    HPL_Assert(!qStrEmpty(iterable->delim));
     if (iterable->cursor == iterable->buffer.len)
         return QStrSpan{ 0 };
 
@@ -774,8 +775,8 @@ struct QStrSpan qStrSplitIter(struct qStrSplitIterable* iterable)
 
 struct QStrSpan qStrSplitRevIter(struct qStrSplitIterable* iterable)
 {
-    assert(!qStrEmpty(iterable->buffer));
-    assert(!qStrEmpty(iterable->delim));
+    HPL_Assert(!qStrEmpty(iterable->buffer));
+    HPL_Assert(!qStrEmpty(iterable->delim));
     if (iterable->cursor == 0)
         return QStrSpan { 0 };
 
@@ -786,7 +787,7 @@ struct QStrSpan qStrSplitRevIter(struct qStrSplitIterable* iterable)
         iterable->cursor = 0; // move the cursor to the very beginning of the buffer
         return res;
     }
-    assert(offset + iterable->delim.len <= iterable->cursor);
+    HPL_Assert(offset + iterable->delim.len <= iterable->cursor);
     struct QStrSpan res = qSubStrSpan(iterable->buffer, offset + iterable->delim.len, iterable->cursor);
     iterable->cursor = offset;
     return res;
@@ -926,14 +927,14 @@ static inline int qstrLastIndexOfCmp(const struct QStrSpan haystack, size_t offs
     if (needle.len > haystack.len || needle.len == 0)
         return -1;
 
-    assert(offset <= haystack.len);
+    HPL_Assert(offset <= haystack.len);
     const size_t startIndex = (offset <= (haystack.len - needle.len)) ? offset : (haystack.len - needle.len);
 
     if (haystack.len < 52 && needle.len <= 4)
     {
         for (size_t i = startIndex;; i--)
         {
-            assert(i < haystack.len);
+            HPL_Assert(i < haystack.len);
             for (size_t j = 0; j < needle.len; j++)
             {
                 if (handle(QStrSpan{ haystack.buf + i, needle.len }, needle))
@@ -1035,8 +1036,8 @@ int qStrIndexOfAny(const struct QStrSpan haystack, const struct QStrSpan charact
 bool qstrcatjoin(struct QStr* str, struct QStrSpan* slices, size_t numSlices, struct QStrSpan sep)
 {
     {
-        assert(str);
-        assert(slices);
+        HPL_Assert(str);
+        HPL_Assert(slices);
         if (numSlices == 0)
             return true; // there is nothing to join just exit
 
@@ -1062,7 +1063,7 @@ bool qstrcatjoin(struct QStr* str, struct QStrSpan* slices, size_t numSlices, st
     }
     str->buf[str->len] = '\0';
 
-    assert(str->len <= str->alloc); // we've overrun the buffer
+    HPL_Assert(str->len <= str->alloc); // we've overrun the buffer
     return true;
 }
 
@@ -1082,7 +1083,7 @@ bool qstrcatjoinCStr(struct QStr* str, const char** argv, size_t argc, struct QS
         }
     }
     str->buf[str->len] = '\0';
-    assert(str->len <= str->alloc); // we've overrun the buffer
+    HPL_Assert(str->len <= str->alloc); // we've overrun the buffer
     return true;
 }
 

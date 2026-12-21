@@ -9,6 +9,7 @@
 // inside a running script.
 
 #include "Hpl3ScriptApi.h"
+#include "system/Trace.h"
 #include "impl/ScriptBind.h"
 
 #include <algorithm>
@@ -72,7 +73,7 @@ bool MapScriptPrepare(cLuxMap *m, const std::string &asDecl) {
   asIScriptObject *pObj = nullptr;
   asIScriptFunction *f = FindMapFunction(m, asDecl, &pObj);
   if (f == nullptr) {
-    Log("Map script callback not found: '%s'\n", asDecl.c_str());
+    HPL_Info("Game", "Map script callback not found: '%s'", asDecl.c_str());
     return false;
   }
   asIScriptContext *ctx = f->GetEngine()->CreateContext();
@@ -105,7 +106,7 @@ bool MapScriptExecute(cLuxMap *m) {
   }
   if (r == asEXECUTION_EXCEPTION) {
     asIScriptFunction *f = ctx->GetExceptionFunction();
-    Error("Script exception in map callback '%s' (map %s): %s\n", f ? f->GetDeclaration() : "",
+    HPL_Error("Game", false, "Script exception in map callback '%s' (map %s): %s", f ? f->GetDeclaration() : "",
           m ? m->GetName().c_str() : "", ctx->GetExceptionString() ? ctx->GetExceptionString() : "");
   }
   return r == asEXECUTION_FINISHED;

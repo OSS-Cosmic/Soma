@@ -1,4 +1,5 @@
 #include "graphics/RICommand.h"
+#include "system/Trace.h"
 #include "graphics/RID3D12.h"
 #include "graphics/RIDevice.h"
 #include "graphics/RIProgram.h"
@@ -18,17 +19,17 @@ void RIProgram::bindD3D12Pipeline(struct RIDevice *device, struct RICmd *cmd,
                                   hash_t pipelineHash, const char *debugName,
                                   const RIGraphicsPipelineDesc &pipelineDesc) {
   if (!device || !cmd || !cmd->d3d12.cmdList)
-    FatalError("RIProgram: invalid D3D12 graphics pipeline bind arguments\n");
+    HPL_Fatal("Graphics", "RIProgram: invalid D3D12 graphics pipeline bind arguments");
   if (!impl.d3d12.rootSignature)
-    FatalError("RIProgram: D3D12 graphics pipeline has no initialized root "
-               "signature\n");
+    HPL_Fatal("Graphics", "RIProgram: D3D12 graphics pipeline has no initialized root "
+               "signature");
 
   const RIRenderTargetDesc &rt = pipelineDesc.renderTarget;
   if (rt.colorCount > RI_MAX_COLOR_ATTACHMENTS)
-    FatalError("RIProgram: too many color attachments for D3D12 PSO\n");
+    HPL_Fatal("Graphics", "RIProgram: too many color attachments for D3D12 PSO");
   if (pipelineDesc.blendCount != rt.colorCount)
-    FatalError("RIProgram: blend attachment count (%u) does not match "
-               "render-target count (%u)\n",
+    HPL_Fatal("Graphics", "RIProgram: blend attachment count (%u) does not match "
+               "render-target count (%u)",
                pipelineDesc.blendCount, rt.colorCount);
 
   // The caller-supplied hash is only a variant tag; RIProgram::bindPipeline has
@@ -44,8 +45,7 @@ void RIProgram::bindD3D12Pipeline(struct RIDevice *device, struct RICmd *cmd,
     const auto &vs = shaderBin[PROGRAM_STAGE_VERTEX];
     const auto &ps = shaderBin[PROGRAM_STAGE_FRAGMENT];
     if (vs.buf.empty() || ps.buf.empty())
-      FatalError(
-          "RIProgram: D3D12 graphics PSO requires vertex and fragment DXIL\n");
+      HPL_Fatal("Graphics", "RIProgram: D3D12 graphics PSO requires vertex and fragment DXIL");
 
     D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {};
     PipelineSlot slot = {};
@@ -65,11 +65,11 @@ void RIProgram::bindD3D12Pipeline(struct RIDevice *device, struct RICmd *cmd,
       const RIVertexInputDesc &in = pipelineDesc.vertexInput;
       if (in.bindingCount > RI_MAX_VERTEX_BINDINGS ||
           in.attributeCount > RI_MAX_VERTEX_ATTRIBUTES)
-        FatalError("RIProgram: D3D12 vertex input exceeds RI capacity\n");
+        HPL_Fatal("Graphics", "RIProgram: D3D12 vertex input exceeds RI capacity");
       for (uint32_t b = 0; b < in.bindingCount; ++b) {
         const RIVertexBindingDesc &binding = in.bindings[b];
         if (binding.binding >= MAX_VERTEX_ATTRIBUTES)
-          FatalError("RIProgram: D3D12 vertex binding index is out of range\n");
+          HPL_Fatal("Graphics", "RIProgram: D3D12 vertex binding index is out of range");
         slot.d3d12.vertexBindingStrides[binding.binding] = binding.stride;
         slot.d3d12.vertexBindingCount =
             std::max(slot.d3d12.vertexBindingCount, binding.binding + 1);
@@ -82,11 +82,9 @@ void RIProgram::bindD3D12Pipeline(struct RIDevice *device, struct RICmd *cmd,
           if (in.bindings[b].binding == a.binding)
             binding = &in.bindings[b];
         if (!binding)
-          FatalError(
-              "RIProgram: D3D12 vertex attribute references missing binding\n");
+          HPL_Fatal("Graphics", "RIProgram: D3D12 vertex attribute references missing binding");
         if (!vs.reflection)
-          FatalError(
-              "RIProgram: D3D12 vertex shader has no reflection metadata\n");
+          HPL_Fatal("Graphics", "RIProgram: D3D12 vertex shader has no reflection metadata");
         const auto semantic = std::find_if(
             vs.reflection->vertexInputs.begin(),
             vs.reflection->vertexInputs.end(),
@@ -94,12 +92,12 @@ void RIProgram::bindD3D12Pipeline(struct RIDevice *device, struct RICmd *cmd,
         if (semantic == vs.reflection->vertexInputs.end() ||
             semantic->semanticName.empty() ||
             semantic->semanticName.rfind("SV_", 0) == 0)
-          FatalError("RIProgram: D3D12 vertex attribute location %u has no "
-                     "reflected user semantic\n",
+          HPL_Fatal("Graphics", "RIProgram: D3D12 vertex attribute location %u has no "
+                     "reflected user semantic",
                      a.location);
         const DXGI_FORMAT format = RIFormatToD3D12(a.format);
         if (format == DXGI_FORMAT_UNKNOWN)
-          FatalError("RIProgram: unsupported RI vertex format %u for D3D12\n",
+          HPL_Fatal("Graphics", "RIProgram: unsupported RI vertex format %u for D3D12",
                      static_cast<unsigned>(a.format));
         const bool perInstance =
             binding->inputRate == RI_VERTEX_INPUT_RATE_INSTANCE;
@@ -129,10 +127,10 @@ void RIProgram::bindD3D12Pipeline(struct RIDevice *device, struct RICmd *cmd,
                             return a.location == input.location;
                           });
           if (!covered)
-            FatalError("RIProgram: D3D12 input layout for '%s' omits vertex "
+            HPL_Fatal("Graphics", "RIProgram: D3D12 input layout for '%s' omits vertex "
                        "shader input '%s%u' (location %u); D3D12 requires an "
                        "element for every input-signature entry, including one "
-                       "the shader never reads\n",
+                       "the shader never reads",
                        debugName ? debugName : "<unnamed>",
                        input.semanticName.c_str(), input.semanticIndex,
                        input.location);
@@ -156,7 +154,7 @@ void RIProgram::bindD3D12Pipeline(struct RIDevice *device, struct RICmd *cmd,
     const uint32_t sampleCount =
         pipelineDesc.sampleCount ? pipelineDesc.sampleCount : 1u;
     if ((sampleCount & (sampleCount - 1)) || sampleCount > 16)
-      FatalError("RIProgram: unsupported sample count %u for D3D12\n",
+      HPL_Fatal("Graphics", "RIProgram: unsupported sample count %u for D3D12",
                  sampleCount);
     desc.RasterizerState.MultisampleEnable = sampleCount != 1;
     desc.SampleDesc.Count = sampleCount;
@@ -181,7 +179,7 @@ void RIProgram::bindD3D12Pipeline(struct RIDevice *device, struct RICmd *cmd,
     for (uint32_t i = 0; i < rt.colorCount; ++i) {
       desc.RTVFormats[i] = RIFormatToD3D12(rt.colorFormats[i]);
       if (desc.RTVFormats[i] == DXGI_FORMAT_UNKNOWN)
-        FatalError("RIProgram: unsupported D3D12 render-target format %u\n",
+        HPL_Fatal("Graphics", "RIProgram: unsupported D3D12 render-target format %u",
                    static_cast<unsigned>(rt.colorFormats[i]));
     }
     // D3D12 has one DSV format for both aspects; a depth format wins when
@@ -193,7 +191,7 @@ void RIProgram::bindD3D12Pipeline(struct RIDevice *device, struct RICmd *cmd,
                          ? DXGI_FORMAT_UNKNOWN
                          : RIFormatToD3D12(dsFormat);
     if (dsFormat != RI_FORMAT_UNKNOWN && desc.DSVFormat == DXGI_FORMAT_UNKNOWN)
-      FatalError("RIProgram: unsupported D3D12 depth/stencil format %u\n",
+      HPL_Fatal("Graphics", "RIProgram: unsupported D3D12 depth/stencil format %u",
                  static_cast<unsigned>(dsFormat));
 
     const RIDepthStencilDesc &d = pipelineDesc.depthStencil;
@@ -266,11 +264,11 @@ void RIProgram::createD3D12GraphicsPipeline(
       layout += std::to_string(e.SemanticIndex);
       layout += "@slot" + std::to_string(e.InputSlot);
     }
-    FatalError("RIProgram: CreateGraphicsPipelineState failed for '%s' "
+    HPL_Fatal("Graphics", "RIProgram: CreateGraphicsPipelineState failed for '%s' "
                "(HRESULT 0x%08lX, RTs=%u [%s], DSV=%u, samples=%u, "
                "topology=%u, inputs=%u [%s])\n"
                "RI D3D12: rerun with HPL_D3D12_VALIDATION=1 for the "
-               "debug-layer message naming the rejected field\n",
+               "debug-layer message naming the rejected field",
                debugName ? debugName : "<unnamed>",
                static_cast<unsigned long>(psoResult), desc.NumRenderTargets,
                rtvFormats.c_str(), static_cast<unsigned>(desc.DSVFormat),
@@ -315,7 +313,7 @@ void RIProgram::bindD3D12ComputePipeline(struct RIDevice *device,
                                          hash_t pipelineHash,
                                          const char *debugName) {
   if (!device || !cmd || !cmd->d3d12.cmdList || !impl.d3d12.rootSignature)
-    FatalError("RIProgram: invalid D3D12 compute pipeline bind state\n");
+    HPL_Fatal("Graphics", "RIProgram: invalid D3D12 compute pipeline bind state");
   // The shader size is folded in purely as a domain tag, so a compute key
   // cannot collide with a graphics one in this program's shared pipeline map.
   // The DXIL itself stays out for the same reason as the graphics path: the
@@ -326,7 +324,7 @@ void RIProgram::bindD3D12ComputePipeline(struct RIDevice *device,
   if (it == pipeline.end()) {
     const auto &cs = shaderBin[PROGRAM_STAGE_COMPUTE];
     if (cs.buf.empty())
-      FatalError("RIProgram: D3D12 compute PSO requires DXIL\n");
+      HPL_Fatal("Graphics", "RIProgram: D3D12 compute PSO requires DXIL");
     D3D12_COMPUTE_PIPELINE_STATE_DESC desc = {};
     desc.pRootSignature = impl.d3d12.rootSignature;
     desc.CS = {cs.buf.data(), cs.buf.size()};
@@ -336,7 +334,7 @@ void RIProgram::bindD3D12ComputePipeline(struct RIDevice *device,
       RID3D12_DrainDeviceMessages(*device);
       RID3D12_CheckDeviceRemoved(
           *device, debugName ? debugName : "CreateComputePipelineState");
-      FatalError("RIProgram: CreateComputePipelineState failed for '%s'\n",
+      HPL_Fatal("Graphics", "RIProgram: CreateComputePipelineState failed for '%s'",
                  debugName ? debugName : "<unnamed>");
     }
     if (debugName && slot.d3d12.handle) {
@@ -449,16 +447,16 @@ void RIProgram::createD3D12RayTracingPipeline(
     }
     exportNames[i] = ri_d3d12_widen(bin.entryPoint.c_str());
     if (exportNames[i].empty())
-      FatalError("RIProgram: D3D12 ray-tracing stage of '%s' has no entry "
-                 "point name to export\n",
+      HPL_Fatal("Graphics", "RIProgram: D3D12 ray-tracing stage of '%s' has no entry "
+                 "point name to export",
                  debugName ? debugName : "<unnamed>");
     libraryOfStage[i] = library;
     exportsPerLibrary[library]++;
     stagePresent[i] = static_cast<int32_t>(i);
   }
   if (stagePresent[kRtRaygen] < 0)
-    FatalError("RIProgram: D3D12 ray-tracing pipeline '%s' requires a raygen "
-               "shader\n",
+    HPL_Fatal("Graphics", "RIProgram: D3D12 ray-tracing pipeline '%s' requires a raygen "
+               "shader",
                debugName ? debugName : "<unnamed>");
 
   // Flatten the exports so each library points at a contiguous run.
@@ -515,9 +513,9 @@ void RIProgram::createD3D12RayTracingPipeline(
       desc.maxAttributeSize ? desc.maxAttributeSize
                             : D3D12_RAYTRACING_MAX_ATTRIBUTE_SIZE_IN_BYTES;
   if (shaderConfig.MaxPayloadSizeInBytes == 0)
-    FatalError("RIProgram: D3D12 ray-tracing pipeline '%s' declares a zero "
+    HPL_Fatal("Graphics", "RIProgram: D3D12 ray-tracing pipeline '%s' declares a zero "
                "payload size; set RIRayTracingPipelineDesc::maxPayloadSize to "
-               "the size of the payload struct the shaders use\n",
+               "the size of the payload struct the shaders use",
                debugName ? debugName : "<unnamed>");
 
   D3D12_RAYTRACING_PIPELINE_CONFIG pipelineConfig = {};
@@ -567,9 +565,9 @@ void RIProgram::createD3D12RayTracingPipeline(
     RID3D12_DrainDeviceMessages(*device);
     RID3D12_CheckDeviceRemoved(*device,
                                debugName ? debugName : "CreateStateObject");
-    FatalError("RIProgram: CreateStateObject failed for '%s' (HRESULT "
+    HPL_Fatal("Graphics", "RIProgram: CreateStateObject failed for '%s' (HRESULT "
                "0x%08lX, libraries=%u, exports=%u, payload=%u, attribs=%u, "
-               "recursion=%u)\n",
+               "recursion=%u)",
                debugName ? debugName : "<unnamed>",
                static_cast<unsigned long>(stateObjectResult), libraryCount,
                exportCursor, shaderConfig.MaxPayloadSizeInBytes,
@@ -584,7 +582,7 @@ void RIProgram::createD3D12RayTracingPipeline(
   if (!D3D12_WrapResult(
           slot.d3d12.handle->QueryInterface(IID_PPV_ARGS(&properties))) ||
       !properties)
-    FatalError("RIProgram: ID3D12StateObjectProperties unavailable for '%s'\n",
+    HPL_Fatal("Graphics", "RIProgram: ID3D12StateObjectProperties unavailable for '%s'",
                debugName ? debugName : "<unnamed>");
 
   const void *raygenId =
@@ -612,8 +610,8 @@ void RIProgram::createD3D12RayTracingPipeline(
       (hasHitGroup && !hitGroupId) ||
       (hasProceduralHitGroup && !proceduralHitGroupId) ||
       (stagePresent[kRtCallable] >= 0 && !callableId))
-    FatalError("RIProgram: state object '%s' is missing a shader identifier; "
-               "an entry point name does not match the compiled library\n",
+    HPL_Fatal("Graphics", "RIProgram: state object '%s' is missing a shader identifier; "
+               "an entry point name does not match the compiled library",
                debugName ? debugName : "<unnamed>");
 
   // SBT layout: one record per group, each padded to the record alignment,
@@ -647,8 +645,8 @@ void RIProgram::createD3D12RayTracingPipeline(
       device, {sbtSize, RI_BUFFER_USAGE_BINDING_TABLE, RI_MEMORY_HOST_UPLOAD,
                kTableAlign});
   if (slot.sbt.isEmpty() || !slot.sbt.mappedAddress)
-    FatalError("RIProgram: failed to allocate a %llu-byte shader binding "
-               "table for '%s'\n",
+    HPL_Fatal("Graphics", "RIProgram: failed to allocate a %llu-byte shader binding "
+               "table for '%s'",
                static_cast<unsigned long long>(sbtSize),
                debugName ? debugName : "<unnamed>");
   if (debugName)
@@ -694,13 +692,13 @@ void RIProgram::bindD3D12RayTracingPipeline(
     struct RIDevice *device, struct RICmd *cmd, hash_t pipelineHash,
     const char *debugName, const RIRayTracingPipelineDesc &desc) {
   if (!device || !cmd || !cmd->d3d12.cmdList || !impl.d3d12.rootSignature)
-    FatalError("RIProgram: invalid D3D12 ray-tracing pipeline bind state\n");
+    HPL_Fatal("Graphics", "RIProgram: invalid D3D12 ray-tracing pipeline bind state");
   // SetPipelineState1 and DispatchRays arrived with ID3D12GraphicsCommandList4,
   // which cmdList7 subsumes -- the same handle the acceleration-structure
   // builds use.
   if (!ri_d3d12_dxrAvailable(*device) || !cmd->d3d12.cmdList7)
-    FatalError("RIProgram: ray-tracing pipeline '%s' bound on a device without "
-               "DXR support\n",
+    HPL_Fatal("Graphics", "RIProgram: ray-tracing pipeline '%s' bound on a device without "
+               "DXR support",
                debugName ? debugName : "<unnamed>");
 
   // What the state object is actually built from. The map stays keyed by the
@@ -751,12 +749,11 @@ void RIProgram::traceD3D12Rays(struct RICmd *cmd, hash_t pipelineHash,
                                uint32_t width, uint32_t height,
                                uint32_t depth) {
   auto it = rtPipeline.find(pipelineHash);
-  assert(it != rtPipeline.end() &&
-         "traceRays called before bindRayTracingPipeline");
+  HPL_Assert(it != rtPipeline.end(), "traceRays called before bindRayTracingPipeline");
   if (it == rtPipeline.end())
-    FatalError("RIProgram: traceRays called before bindRayTracingPipeline\n");
+    HPL_Fatal("Graphics", "RIProgram: traceRays called before bindRayTracingPipeline");
   if (!cmd->d3d12.cmdList7)
-    FatalError("RIProgram: traceRays requires a DXR-capable command list\n");
+    HPL_Fatal("Graphics", "RIProgram: traceRays requires a DXR-capable command list");
   const auto &slot = it->second.d3d12;
   D3D12_DISPATCH_RAYS_DESC dispatch = {};
   dispatch.RayGenerationShaderRecord = slot.raygenRange;

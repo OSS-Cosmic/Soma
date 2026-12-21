@@ -173,6 +173,28 @@ public float4 sampleBindlessCubeCone(uint idx, float3 dir, float lodBase)
     return BINDLESS_TEXCUBE(NonUniformResourceIndex(idx)).SampleLevel(BINDLESS_MATERIAL_SAMPLER, dir, lod);
 }
 
+// Cylinder light capsule map (tubeProfileUV, ILight.slang): u runs along the
+// tube and must not wrap, v is the azimuth and does. gMaterialSampler repeats
+// both, so u is clamped to the texel centres of the coarser mip in use.
+// `duv` is the surface footprint in UV, `duFar` the extra blur along u for a
+// distant receiver; that blur stops while kTubeProfileMinAzimuthTexels remain.
+// Profiles are static, so there is no animated variant.
+public float4 sampleBindlessTubeProfile(uint idx, float2 uv, float2 duv, float duFar)
+{
+    if (idx == kInvalidTextureIndex || (idx & kAnimatedTextureBit) != 0u) return float4(1.0f);
+    uint w;
+    uint h;
+    BINDLESS_TEX2D(NonUniformResourceIndex(idx)).GetDimensions(w, h);
+    float texels = max(duv.x * float(w), duv.y * float(h));
+    float lod    = texels > 1.0f ? log2(texels) + gPerFrame.materialMipBias : 0.0f;
+    float farTexels = min(duFar * float(w), float(h) / kTubeProfileMinAzimuthTexels);
+    if (farTexels > 1.0f) lod = max(lod, log2(farTexels));
+    lod = max(lod, 0.0f);
+    float mipW = max(float(w) * exp2(-ceil(lod)), 1.0f);
+    uv.x = clamp(uv.x, 0.5f / mipW, 1.0f - 0.5f / mipW);
+    return BINDLESS_TEX2D(NonUniformResourceIndex(idx)).SampleLevel(BINDLESS_MATERIAL_SAMPLER, uv, lod);
+}
+
 // Auto-mip variant for fragment passes (gradient-based LOD), applying
 // gPerFrame.materialMipBias, the temporal-upscaling material bias; zero on
 // native-extent frames.

@@ -81,7 +81,7 @@ static void FsrMessageCallback(uint32_t type, const wchar_t *message) {
   (void)type;
   const std::string converted =
       cString::To8Char(std::wstring(message != nullptr ? message : L""));
-  Warning("FSR SDK: %s\n", converted.c_str());
+  HPL_Warning("Graphics", false, "FSR SDK: %s", converted.c_str());
 }
 
 static bool MapQuality(TemporalUpscalerQuality quality, uint32_t *mapped) {
@@ -167,7 +167,7 @@ static FfxApiResource MakeApiResource(RITexture *texture, RI_Format_e format,
     return ffxApiGetResourceDX12(texture->d3d12.resource, state, usage);
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
   return FfxApiResource{};
 }
 
@@ -187,7 +187,7 @@ static void AppendBindingBarrier(
   if (!barriers || !count || !binding.texture || before == after)
     return;
 
-  assert(*count < barriers->size());
+  HPL_Assert(*count < barriers->size());
   RITextureBarrier barrier(binding.texture, before, after, beforeStage,
                            afterStage, aspect);
   barrier.baseMip = static_cast<uint16_t>(binding.mipOffset);
@@ -244,7 +244,7 @@ static bool CreateImage(cGraphics *graphics, FsrImage *image,
 
   RITexture texture = RITexture::create(&graphics->device, textureDesc);
   if (texture.isEmpty()) {
-    Warning("FSR: could not allocate %s image\n", name ? name : "owned");
+    HPL_Warning("Graphics", false, "FSR: could not allocate %s image", name ? name : "owned");
     return false;
   }
   image->texture = RISharedPointer<RITexture>(&graphics->device, texture);
@@ -260,7 +260,7 @@ static bool CreateImage(cGraphics *graphics, FsrImage *image,
   RITextureView view =
       RITextureView::create(&graphics->device, image->texture.Get(), viewDesc);
   if (view.isEmpty()) {
-    Warning("FSR: could not allocate %s view\n", name ? name : "owned");
+    HPL_Warning("Graphics", false, "FSR: could not allocate %s view", name ? name : "owned");
     return false;
   }
   image->view =
@@ -290,7 +290,7 @@ static void AppendOwnedBarrier(std::array<RITextureBarrier, 16> *barriers,
   if (!barriers || !count || !image || !image->texture ||
       image->state == after)
     return;
-  assert(*count < barriers->size());
+  HPL_Assert(*count < barriers->size());
   (*barriers)[(*count)++] = RITextureBarrier(
       image->texture.Get(), image->state, after, beforeStage, afterStage,
       RI_BARRIER_ASPECT_COLOR);
@@ -398,7 +398,7 @@ static void *ActiveCommandList(RICmd *cmd) {
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12))
     return cmd->d3d12.cmdList;
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
   return nullptr;
 }
 
@@ -458,7 +458,7 @@ struct cFsrUpscaler::Impl {
   void LogSupportFailure(const char *reason) const {
     if (supportFailure.empty()) {
       supportFailure = reason ? reason : "unknown FSR requirement";
-      Log("FSR: unavailable: %s\n", supportFailure.c_str());
+      HPL_Info("Graphics", "FSR: unavailable: %s", supportFailure.c_str());
     }
   }
 
@@ -468,7 +468,7 @@ struct cFsrUpscaler::Impl {
         const ffxReturnCode_t result =
             state.destroyContext(&state.context, nullptr);
         if (result != FFX_API_RETURN_OK)
-          Log("FSR: context destruction failed (%d)\n",
+          HPL_Info("Graphics", "FSR: context destruction failed (%d)",
               static_cast<int>(result));
         state.contextCreated = false;
       }
@@ -487,7 +487,7 @@ struct cFsrUpscaler::Impl {
             const ffxReturnCode_t result =
                 parked->destroyContext(&parked->context, nullptr);
             if (result != FFX_API_RETURN_OK)
-              Log("FSR: deferred context destruction failed (%d)\n",
+              HPL_Info("Graphics", "FSR: deferred context destruction failed (%d)",
                   static_cast<int>(result));
             parked->contextCreated = false;
           }
@@ -619,7 +619,7 @@ bool cFsrUpscaler::Supports(TemporalUpscalerProvider provider,
   return true;
 #else
   (void)quality;
-  Log("FSR: Supports failed: FSR support is not compiled in\n");
+  HPL_Info("Graphics", "FSR: Supports failed: FSR support is not compiled in");
   return false;
 #endif
 }
@@ -632,13 +632,13 @@ TemporalUpscalerExtent cFsrUpscaler::GetRecommendedRenderExtent(
 #if defined(HPL2_FSR_AVAILABLE) && HPL2_FSR_AVAILABLE
   uint32_t mappedQuality = FFX_UPSCALE_QUALITY_MODE_QUALITY;
   if (!MapQuality(quality, &mappedQuality)) {
-    Log("FSR: invalid quality for resolution query\n");
+    HPL_Info("Graphics", "FSR: invalid quality for resolution query");
     return {};
   }
 
   const hpl::FfxApi &api = hpl::FfxApiActive();
   if (!api.available) {
-    Log("FSR: resolution query failed: %s\n", api.unavailableReason);
+    HPL_Info("Graphics", "FSR: resolution query failed: %s", api.unavailableReason);
     return {};
   }
 
@@ -660,13 +660,13 @@ TemporalUpscalerExtent cFsrUpscaler::GetRecommendedRenderExtent(
   if (result != FFX_API_RETURN_OK || renderWidth == 0 || renderHeight == 0 ||
       renderWidth > output.width || renderHeight > output.height ||
       renderWidth > 16384u || renderHeight > 16384u) {
-    Log("FSR: SDK returned an invalid render resolution\n");
+    HPL_Info("Graphics", "FSR: SDK returned an invalid render resolution");
     return {};
   }
   return {renderWidth, renderHeight};
 #else
   (void)quality;
-  Log("FSR: GetRecommendedRenderExtent failed: FSR support is not compiled in\n");
+  HPL_Info("Graphics", "FSR: GetRecommendedRenderExtent failed: FSR support is not compiled in");
   return {};
 #endif
 }
@@ -678,12 +678,12 @@ uint32_t cFsrUpscaler::GetJitterPhaseCount(
 
 #if defined(HPL2_FSR_AVAILABLE) && HPL2_FSR_AVAILABLE
   if (render.width > output.width || render.height > output.height) {
-    Log("FSR: invalid render/output extent for jitter query\n");
+    HPL_Info("Graphics", "FSR: invalid render/output extent for jitter query");
     return 0;
   }
   const hpl::FfxApi &api = hpl::FfxApiActive();
   if (!api.available) {
-    Log("FSR: jitter query failed: %s\n", api.unavailableReason);
+    HPL_Info("Graphics", "FSR: jitter query failed: %s", api.unavailableReason);
     return 0;
   }
 
@@ -695,14 +695,14 @@ uint32_t cFsrUpscaler::GetJitterPhaseCount(
   query.displayWidth = output.width;
   query.pOutPhaseCount = &phaseCount;
   if (api.Query(nullptr, &query.header) != FFX_API_RETURN_OK || phaseCount <= 0) {
-    Log("FSR: SDK returned zero jitter phases\n");
+    HPL_Info("Graphics", "FSR: SDK returned zero jitter phases");
     return 0;
   }
   return static_cast<uint32_t>(phaseCount);
 #else
   (void)render;
   (void)output;
-  Log("FSR: GetJitterPhaseCount failed: FSR support is not compiled in\n");
+  HPL_Info("Graphics", "FSR: GetJitterPhaseCount failed: FSR support is not compiled in");
   return 0;
 #endif
 }
@@ -713,17 +713,17 @@ bool cFsrUpscaler::PrepareContext(const TemporalUpscalerSettings &settings,
                                   cGraphics::FrameContext *frame) {
   if (!frame || !IsValidExtent(render) || !IsValidExtent(output) ||
       render.width > output.width || render.height > output.height) {
-    Log("FSR: PrepareContext failed: invalid frame or extent\n");
+    HPL_Info("Graphics", "FSR: PrepareContext failed: invalid frame or extent");
     return false;
   }
 
 #if defined(HPL2_FSR_AVAILABLE) && HPL2_FSR_AVAILABLE
   if (settings.provider != TemporalUpscalerProvider::Fsr) {
-    Log("FSR: PrepareContext failed: settings select another provider\n");
+    HPL_Info("Graphics", "FSR: PrepareContext failed: settings select another provider");
     return false;
   }
   if (!Supports(settings.provider, settings.quality)) {
-    Log("FSR: PrepareContext failed: device or quality is unsupported\n");
+    HPL_Info("Graphics", "FSR: PrepareContext failed: device or quality is unsupported");
     return false;
   }
 
@@ -743,7 +743,7 @@ bool cFsrUpscaler::PrepareContext(const TemporalUpscalerSettings &settings,
 
   uint32_t mappedQuality = FFX_UPSCALE_QUALITY_MODE_QUALITY;
   if (!MapQuality(settings.quality, &mappedQuality)) {
-    Log("FSR: PrepareContext failed: quality has no SDK mapping\n");
+    HPL_Info("Graphics", "FSR: PrepareContext failed: quality has no SDK mapping");
     m_impl->DeferPrepared(std::move(*candidate));
     return false;
   }
@@ -751,14 +751,14 @@ bool cFsrUpscaler::PrepareContext(const TemporalUpscalerSettings &settings,
 
   std::string reason;
   if (!DeviceIsUsable(m_impl->graphics, &reason)) {
-    Log("FSR: PrepareContext failed: %s\n", reason.c_str());
+    HPL_Info("Graphics", "FSR: PrepareContext failed: %s", reason.c_str());
     m_impl->DeferPrepared(std::move(*candidate));
     return false;
   }
 
   const hpl::FfxApi &api = hpl::FfxApiActive();
   if (!api.available) {
-    Log("FSR: PrepareContext failed: %s\n", api.unavailableReason);
+    HPL_Info("Graphics", "FSR: PrepareContext failed: %s", api.unavailableReason);
     m_impl->DeferPrepared(std::move(*candidate));
     return false;
   }
@@ -803,7 +803,7 @@ bool cFsrUpscaler::PrepareContext(const TemporalUpscalerSettings &settings,
                         &dx12Backend,
 #endif
                         &backendApi, &reason)) {
-    Log("FSR: PrepareContext failed: %s\n", reason.c_str());
+    HPL_Info("Graphics", "FSR: PrepareContext failed: %s", reason.c_str());
     m_impl->DeferPrepared(std::move(*candidate));
     return false;
   }
@@ -811,7 +811,7 @@ bool cFsrUpscaler::PrepareContext(const TemporalUpscalerSettings &settings,
   const ffxReturnCode_t contextResult =
       api.CreateContext(&candidate->context, &description.header, nullptr);
   if (contextResult != FFX_API_RETURN_OK) {
-    Log("FSR: PrepareContext failed: SDK context creation error %d\n",
+    HPL_Info("Graphics", "FSR: PrepareContext failed: SDK context creation error %d",
         static_cast<int>(contextResult));
     m_impl->DeferPrepared(std::move(*candidate));
     return false;
@@ -830,7 +830,7 @@ bool cFsrUpscaler::PrepareContext(const TemporalUpscalerSettings &settings,
                        RI_USAGE_TRANSFER_SRC | RI_USAGE_TRANSFER_DST,
                    RI_VIEWTYPE_SHADER_RESOURCE_STORAGE_2D,
                    "FSR.reactiveMask")) {
-    Log("FSR: PrepareContext failed: automatic reactive resource was not created\n");
+    HPL_Info("Graphics", "FSR: PrepareContext failed: automatic reactive resource was not created");
     m_impl->DeferPrepared(std::move(*candidate));
     return false;
   }
@@ -844,7 +844,7 @@ bool cFsrUpscaler::PrepareContext(const TemporalUpscalerSettings &settings,
                        RI_USAGE_TRANSFER_SRC | RI_USAGE_TRANSFER_DST,
                    RI_VIEWTYPE_SHADER_RESOURCE_STORAGE_2D,
                    "FSR.deviceDepth")) {
-    Log("FSR: PrepareContext failed: device-depth copy resource was not created\n");
+    HPL_Info("Graphics", "FSR: PrepareContext failed: device-depth copy resource was not created");
     m_impl->DeferPrepared(std::move(*candidate));
     return false;
   }
@@ -865,7 +865,7 @@ bool cFsrUpscaler::PrepareContext(const TemporalUpscalerSettings &settings,
   (void)settings;
   (void)render;
   (void)output;
-  Log("FSR: PrepareContext failed: FSR support is not compiled in\n");
+  HPL_Info("Graphics", "FSR: PrepareContext failed: FSR support is not compiled in");
   return false;
 #endif
 }
@@ -877,7 +877,7 @@ TemporalUpscalerOutput cFsrUpscaler::RecordResolve(
 
 #if defined(HPL2_FSR_AVAILABLE) && HPL2_FSR_AVAILABLE
   auto fail = [&failure](const char *reason) {
-    Log("FSR: RecordResolve failed: %s\n", reason);
+    HPL_Info("Graphics", "FSR: RecordResolve failed: %s", reason);
     return failure;
   };
 
@@ -894,7 +894,7 @@ TemporalUpscalerOutput cFsrUpscaler::RecordResolve(
   // TemporalPresentation calls providers after closing its dynamic-rendering
   // scope. RI has no public query for that scope, so the command-buffer
   // contract is asserted here and remains explicit at the call boundary.
-  assert(!input.cmd->isEmpty());
+  HPL_Assert(!input.cmd->isEmpty());
 
   if (!input.color.IsValid() || !input.depth.IsValid() ||
       !input.motionVectors.IsValid() || !input.output.IsValid())
@@ -938,7 +938,7 @@ TemporalUpscalerOutput cFsrUpscaler::RecordResolve(
     if (!present)
       return true;
     if (!SameExtent(binding.extent, render) || !Is2DBinding(binding)) {
-      Log("FSR: RecordResolve failed: %s binding is invalid\n", name);
+      HPL_Info("Graphics", "FSR: RecordResolve failed: %s binding is invalid", name);
       return false;
     }
     return true;
@@ -1205,7 +1205,7 @@ TemporalUpscalerOutput cFsrUpscaler::RecordResolve(
   (void)render;
   (void)output;
   (void)input;
-  Log("FSR: RecordResolve failed: FSR support is not compiled in\n");
+  HPL_Info("Graphics", "FSR: RecordResolve failed: FSR support is not compiled in");
   return failure;
 #endif
 }

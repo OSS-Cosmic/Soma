@@ -206,6 +206,7 @@ enum eEditorEntityLightType
 	eEditorEntityLightType_Directional,  // ray-traced only (sun / moon, no legacy class)
 	eEditorEntityLightType_Cylinder,     // tube light: a point light with a SourceLength along local X
 	eEditorEntityLightType_BoxEmitter,   // box emitter: a point light with an oriented SourceSize box
+	eEditorEntityLightType_Baked,        // the baked glass of one sub mesh; made by the emission bake only
 
 	eEditorEntityLightType_LastEnum,
 };

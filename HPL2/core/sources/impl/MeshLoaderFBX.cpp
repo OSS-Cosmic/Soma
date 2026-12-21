@@ -81,11 +81,11 @@ namespace hpl {
 		tString sError;
 		if(fbx::Import(sFile, aFlags, aScene, sError) == false)
 		{
-			Error("FBX: failed to load '%s': %s\n", sFile.c_str(), sError.c_str());
+			HPL_Error("System", false, "FBX: failed to load '%s': %s", sFile.c_str(), sError.c_str());
 			return false;
 		}
 		for(const std::string& sWarning : aScene.warnings)
-			Warning("FBX: '%s': %s\n", sFile.c_str(), sWarning.c_str());
+			HPL_Warning("System", false, "FBX: '%s': %s", sFile.c_str(), sWarning.c_str());
 		return true;
 	}
 
@@ -197,7 +197,7 @@ namespace hpl {
 				{
 					SharedResourceHandle<cMaterial> pMaterial = mpMaterialManager->CreateMaterial(sMaterial);
 					if(!pMaterial)
-						Error("FBX: couldn't create material '%s' for object '%s'\n", sMaterial.c_str(), subData.name.c_str());
+						HPL_Error("System", false, "FBX: couldn't create material '%s' for object '%s'", sMaterial.c_str(), subData.name.c_str());
 					pSubMesh->SetMaterial(std::move(pMaterial));
 				}
 			}
@@ -237,7 +237,7 @@ namespace hpl {
 
 		if(scene.hasAnimation == false)
 		{
-			Error("FBX: '%s' has no animation\n", cString::To8Char(asFile).c_str());
+			HPL_Error("System", false, "FBX: '%s' has no animation", cString::To8Char(asFile).c_str());
 			return NULL;
 		}
 

@@ -28,5 +28,17 @@ void rcGather(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
     uint at = rcIrr(slot)+2*lane;
     gRcCache[at] = packed.x;
     gRcCache[at+1] = packed.y;
-    if (lane == 0) gRcCache[slot*8+6] = 1;
+    if (lane == 0)
+    {
+        // Ray budget class (rcProbeClass): mean history of the cells rays reach.
+        float quality = 0, fed = 0;
+        for (uint j=0; j<16; ++j)
+        {
+            float q = rcDecodeQuality(samples[j].a);
+            if (q > 0) { quality += q; fed += 1; }
+        }
+        uint previous = gRcCache[slot*8+6];
+        bool disturbed = gRcCache[slot*8+7] <= 2u || (previous & kRcProbeChanged) != 0u;
+        gRcCache[slot*8+6] = rcProbeClass(previous,quality/max(fed,1.0f),rcMergeCap(0u),disturbed);
+    }
 }

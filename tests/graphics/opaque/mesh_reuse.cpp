@@ -1,4 +1,5 @@
 #include "graphics/StandardOpaqueDraw.h"
+#include "system/Trace.h"
 #include "scene/DummyRenderable.h"
 
 #include <cassert>
@@ -18,19 +19,19 @@ int main() {
   state.transformRevision = mesh.GetTransformUpdateCount();
   state.drawRevision = mesh.GetDrawRevision();
   auto reusable = [&] { return CanReuseOpaqueMesh(state, mesh, vb, 7); };
-  assert(!reusable());
+  HPL_Assert(!reusable());
   state.meshReusable = true;
-  assert(reusable());
-  assert(!CanReuseOpaqueMesh(state, mesh, vb, 8));
+  HPL_Assert(reusable());
+  HPL_Assert(!CanReuseOpaqueMesh(state, mesh, vb, 8));
 
   auto checkEdit = [&](auto edit) {
     edit();
-    assert(!reusable());
+    HPL_Assert(!reusable());
     state.transformRevision = mesh.GetTransformUpdateCount();
     state.drawRevision = mesh.GetDrawRevision();
-    assert(reusable());
+    HPL_Assert(reusable());
     edit();
-    assert(reusable());
+    HPL_Assert(reusable());
   };
   checkEdit([&] { mesh.SetStatic(true); });
   checkEdit([&] { mesh.SetIlluminationAmount(0.5f); });
@@ -40,31 +41,31 @@ int main() {
   checkEdit([&] { mesh.SetDecalList(123, 4); });
   checkEdit([&] { mesh.SetRenderFlagBit(eRenderableFlag_ShadowCaster, false); });
   const auto desc = BuildStandardObjectDesc(mesh, 7);
-  assert(desc.materialId == 7 && desc.decalList == (123u << 8 | 4u));
-  assert((desc.renderFlags & kObjectFlagStatic) != 0);
-  assert(desc.dissolveAmount == 0.75f && desc.illuminationAmount == 0.5f);
-  assert(desc.colorMul == mesh.GetColorMul() && desc.illumColor == mesh.GetIllumColor());
+  HPL_Assert(desc.materialId == 7 && desc.decalList == (123u << 8 | 4u));
+  HPL_Assert((desc.renderFlags & kObjectFlagStatic) != 0);
+  HPL_Assert(desc.dissolveAmount == 0.75f && desc.illuminationAmount == 0.5f);
+  HPL_Assert(desc.colorMul == mesh.GetColorMul() && desc.illumColor == mesh.GetIllumColor());
 
   mesh.SetWorldPosition(cVector3f(1, 2, 3));
-  assert(!reusable());
+  HPL_Assert(!reusable());
   state.transformRevision = mesh.GetTransformUpdateCount();
-  assert(reusable());
-  assert(OpaqueMotionSettled(state));
+  HPL_Assert(reusable());
+  HPL_Assert(OpaqueMotionSettled(state));
   state.curModelMat[3] = 1;
   state.lastPayload.modelMat[3] = 1;
-  assert(!OpaqueMotionSettled(state));
+  HPL_Assert(!OpaqueMotionSettled(state));
   state.prevModelMat[3] = 1;
-  assert(OpaqueMotionSettled(state));
+  HPL_Assert(OpaqueMotionSettled(state));
   state.lastPayload.modelMat[3] = 2;
-  assert(!OpaqueMotionSettled(state));
+  HPL_Assert(!OpaqueMotionSettled(state));
 
   ++state.streamVersion;
-  assert(!reusable());
+  HPL_Assert(!reusable());
   --state.streamVersion;
   vb.AddIndex(0);
-  assert(!reusable());
+  HPL_Assert(!reusable());
   state.indexCount = 1;
-  assert(reusable());
+  HPL_Assert(reusable());
   state.onDestroy.Disconnect();
-  assert(!reusable());
+  HPL_Assert(!reusable());
 }

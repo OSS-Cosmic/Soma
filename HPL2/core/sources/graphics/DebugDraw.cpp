@@ -15,6 +15,7 @@
  */
 
 #include "graphics/DebugDraw.h"
+#include "system/Trace.h"
 
 #include "graphics/Texture.h"
 #include "graphics/Image.h"
@@ -57,7 +58,7 @@ namespace hpl {
 			case DebugDraw::DebugDepthTest::Always:       return RI_COMPARE_ALWAYS;
 			default: break;
 			}
-			assert(false && "unhandled DebugDepthTest");
+			HPL_Assert(false, "unhandled DebugDepthTest");
 			return RI_COMPARE_ALWAYS;
 		}
 
@@ -429,7 +430,7 @@ namespace hpl {
 		default:
 			break;
 		}
-		assert(false && "invalid projection type");
+		HPL_Assert(false, "invalid projection type");
 		return 0.0f;
 	}
 
@@ -451,7 +452,7 @@ namespace hpl {
 			} while(segmentAllocDesc.maxElements < alNumVertices);
 			m_vertexAlloc = RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS>(&segmentAllocDesc);
 			bool res = m_vertexAlloc.request(pGraphics->frameIndex, alNumVertices, apVtxReq);
-			assert(res);
+			HPL_Assert(res);
 
 			if(!m_vertexBuffer.isEmpty()) {
 				pGraphics->graphicsDefer.push(m_vertexBuffer);
@@ -473,7 +474,7 @@ namespace hpl {
 			} while(segmentAllocDesc.maxElements < alNumIndices);
 			m_indexAlloc = RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS>(&segmentAllocDesc);
 			bool res = m_indexAlloc.request(pGraphics->frameIndex, alNumIndices, apIdxReq);
-			assert(res);
+			HPL_Assert(res);
 
 			if(!m_indexBuffer.isEmpty()) {
 				pGraphics->graphicsDefer.push(m_indexBuffer);
@@ -750,7 +751,7 @@ namespace hpl {
 				auto samplerDesc = pGraphics->resolve_filter_descriptor(
 					eTextureWrap_ClampToEdge, eTextureWrap_ClampToEdge,
 					eTextureWrap_ClampToEdge, eTextureFilter_Bilinear);
-				assert(samplerDesc);
+				HPL_Assert(samplerDesc);
 
 				RIProgram::DescriptorBinding bindings[3] = {};
 				bindings[0].descriptor = passDescriptor;
@@ -837,7 +838,7 @@ namespace hpl {
 			drawRun(m_color2DProgram, runVertexStart, runIndexStart, runIndexCount, bindings, 1);
 		}
 
-		assert(vertexCursor == numVertices && indexCursor == numIndices);
+		HPL_Assert(vertexCursor == numVertices && indexCursor == numIndices);
 		Reset();
 	}
 

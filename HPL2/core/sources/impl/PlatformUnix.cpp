@@ -491,9 +491,9 @@ namespace hpl {
 			execlp("xdg-open", "xdg-open", cString::To8Char(asURL).c_str(), (char *)0);
 			exit(1);
 		} else if (pID < 0) { // Failed
-			Error("Could not Open URL %ls\n", asURL.c_str());
+			HPL_Error("System", false, "Could not Open URL %ls", asURL.c_str());
 		} else { // Parent
-			Log("Opened URL %ls\n", asURL.c_str());
+			HPL_Info("System", "Opened URL %ls", asURL.c_str());
 		}
 #endif
 	}
@@ -509,10 +509,10 @@ namespace hpl {
 			execlp("/bin/bash", "xdg-open", "xdg-open", cString::To8Char(asPath).c_str(), (char *)0);
 			exit(1);
 		} else if (pID < 0) { // Failed
-			Error("Could not Open File %ls\n", asPath.c_str());
+			HPL_Error("System", false, "Could not Open File %ls", asPath.c_str());
 			return false;
 		} else { // Parent
-			Log("Opened File %ls\n", asPath.c_str());
+			HPL_Info("System", "Opened File %ls", asPath.c_str());
 			return true;
 		}
 #endif
@@ -545,10 +545,10 @@ namespace hpl {
 			}
 			exit(1);
 		} else if (pID < 0) { // Failed
-			Error("Could not Launch program %ls\n", asPath.c_str());
+			HPL_Error("System", false, "Could not Launch program %ls", asPath.c_str());
             ret = false;
 		} else { // Parent
-			Log("Launched Program %ls\n", asPath.c_str());
+			HPL_Info("System", "Launched Program %ls", asPath.c_str());
 		}
 #endif
         return ret;
@@ -575,7 +575,7 @@ namespace hpl {
 		{
 			mlFd = inotify_init1(IN_NONBLOCK);
 			if(mlFd < 0)
-				Error("inotify_init1 failed (errno %d) - editor file watching disabled\n", errno);
+				HPL_Error("System", false, "inotify_init1 failed (errno %d) - editor file watching disabled", errno);
 		}
 
 		~cFileWatcherInotify()
@@ -597,7 +597,7 @@ namespace hpl {
 				IN_MOVE_SELF | IN_DELETE_SELF | IN_ONLYDIR);
 			if(lWd < 0)
 			{
-				Warning("inotify_add_watch failed for '%ls' (errno %d)\n", asDir.c_str(), errno);
+				HPL_Warning("System", false, "inotify_add_watch failed for '%ls' (errno %d)", asDir.c_str(), errno);
 				return false;
 			}
 

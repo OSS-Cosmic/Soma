@@ -18,6 +18,7 @@
  */
 
 #include "resources/EngineFileLoading.h"
+#include "system/Trace.h"
 
 #include "engine/Interface.h"
 #include "sound/SoundEvent.h"
@@ -186,9 +187,9 @@ namespace hpl {
 			const tString sSuffix = sName.substr(lPrefixLen);
 			if(IsOverridableLightAttribute(sSuffix)) continue;
 
-			Warning("Light '%s' has attribute '%s', which the loader never reads."
+			HPL_Warning("Resources", false, "Light '%s' has attribute '%s', which the loader never reads."
 					" Only photometry, CastShadows and DiffuseColor differ per"
-					" renderer; everything else is shared by both.\n",
+					" renderer; everything else is shared by both.",
 					asLightName.c_str(), sName.c_str());
 		}
 	}
@@ -364,11 +365,23 @@ namespace hpl {
 		{
 			// Re_PointLight and friends were the pre-merge twin elements; one
 			// light is one element now, with Re_-prefixed ray-traced overrides.
-			Error("Unknown light type '%s'%s\n", apElement->Value(),
+			HPL_Error("Resources", false, "Unknown light type '%s'%s", apElement->Value(),
 				strncmp(apElement->Value(), kLightOverrideAttributePrefix,
 						strlen(kLightOverrideAttributePrefix))==0
 					? " (pre-merge twin element -- use one light element with Re_ tuning attributes)" : "");
 			return NULL;
+		}
+
+		// The lights a glass emission bake replaced stand aside for the baked
+		// ones (scripts/fixture_profiles.md): for any BakedLight of the entity, or
+		// for the box emitter older bakes made of this bulb. Without one they
+		// load as any light.
+		if(GetAttributeBool(apElement, "BakeSource", false) && apElement->Parent())
+		{
+			for(tinyxml2::XMLElement* pOther = apElement->Parent()->FirstChildElement(); pOther; pOther = pOther->NextSiblingElement())
+				if(pOther!=apElement && ((GetLightElementInfo(pOther->Value()).mShape==eLightElementShape_Baked && pOther->IntAttribute("EmissivePatch",-1)<0) ||
+										 (sName!="" && GetAttributeString(pOther, "GlassSource")==sName)))
+					return NULL;
 		}
 
 		// One lighting model: a box light has no place in it and is never shaded
@@ -395,6 +408,7 @@ namespace hpl {
 			cLightArea *pLightArea = apWorld->CreateLightArea(asNamePrefix+sName, bStatic);
 			pLight = pLightArea;
 
+			pLightArea->SetDisk(attr.GetBool("Disk", false));
 			pLightArea->SetWidth(attr.GetFloat("SourceWidth", 1.0f));
 			pLightArea->SetHeight(attr.GetFloat("SourceHeight", 1.0f));
 			pLightArea->SetBarnDoorAngle(attr.GetFloat("BarnDoorAngle", cMath::ToRad(45.0f)));
@@ -462,12 +476,18 @@ namespace hpl {
 		//////////////////////////
 		// Box emitter light: a point light whose source is an oriented box in
 		// its local axes. Everything else treats it as a point light.
-		else if(info.mShape == eLightElementShape_BoxEmitter)
+		else if(info.mShape == eLightElementShape_BoxEmitter || info.mShape == eLightElementShape_Baked)
 		{
 			cLightPoint *pLightPoint = apWorld->CreateLightPoint(asNamePrefix+sName,"", bStatic);
 			pLight = pLightPoint;
 
 			pLightPoint->SetSourceBox(attr.GetVec3("SourceSize", cVector3f(0.5f, 0.5f, 0.05f)));
+			if(info.mShape == eLightElementShape_Baked)
+			{
+				pLightPoint->SetBakedSubMesh(attr.GetStr("SubMesh"), attr.GetInt("SubMeshIndex", -1));
+				pLightPoint->SetEmissivePatch(attr.GetInt("EmissivePatch", -1));
+				pLightPoint->SetFaceStrengthMap(attr.GetStr("FaceStrengthMap"));
+			}
 		}
 		//////////////////////////
 		// Point Light
@@ -480,6 +500,10 @@ namespace hpl {
 		// General properties
 		eLightType lightType = pLight->GetLightType();
 		const bool bSpotLight = lightType == eLightType_Spot;
+		pLight->SetEmissionProfile(attr.GetStr("EmissionProfile"));
+		pLight->SetGlassEmission(attr.GetStr("GlassEmission"), attr.GetStr("GlassLobe"));
+		pLight->SetShadowExcludeBox(attr.GetVec3("ShadowExcludeCenter", cVector3f(0)), attr.GetVec3("ShadowExcludeSize", cVector3f(0)));
+		pLight->SetGlassBulbBox(attr.GetVec3("GlassBulbCenter", cVector3f(0)), attr.GetVec3("GlassBulbSize", cVector3f(0)));
 
 		//Spot and point
 		if(lightType == eLightType_Point || bSpotLight)
@@ -712,7 +736,7 @@ namespace hpl {
 
 		if(lNumOfIdx <=0 || lNumOfVtx<=0)
 		{
-			Warning("Decal %s is missing geometry, skipping!\n", asName.c_str());
+			HPL_Warning("Resources", false, "Decal %s is missing geometry, skipping!", asName.c_str());
 			return NULL;
 		}
 

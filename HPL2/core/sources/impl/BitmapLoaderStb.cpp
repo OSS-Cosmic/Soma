@@ -68,7 +68,7 @@ namespace hpl {
 		stbi_uc* pPixels = stbi_load_from_memory(vData.data(), (int)vData.size(), &lWidth, &lHeight, &lChannels, 0);
 		if(pPixels == NULL)
 		{
-			Error("Could not decode image '%s': %s\n", cString::To8Char(asFile).c_str(), stbi_failure_reason());
+			HPL_Error("System", false, "Could not decode image '%s': %s", cString::To8Char(asFile).c_str(), stbi_failure_reason());
 			return NULL;
 		}
 

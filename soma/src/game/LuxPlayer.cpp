@@ -41,6 +41,7 @@
 // were not decompiled yet.
 
 #include "LuxPlayer.h"
+#include "system/Trace.h"
 
 #include "LuxAreaNodes.h"
 #include "LuxComponentMath.h"
@@ -290,7 +291,7 @@ void cLuxPlayer::InitMembers() {
 bool cLuxPlayer::LoadScript() {
   tString sFile = Interface<cLuxBase>::Get()->mpGameCfg->GetString("ScriptFiles", "Player", "");
   if (sFile == "")
-    FatalError("game.cfg has no ScriptFiles/Player entry.\n");
+    HPL_Fatal("Game", "game.cfg has no ScriptFiles/Player entry.");
 
   DestroyStates();
 
@@ -300,9 +301,9 @@ bool cLuxPlayer::LoadScript() {
   // Init() calls AddState / AddMoveState.
   if (mpScriptPlayer->Load("LuxPlayer", sFile, "cScrPlayer", "cLuxPlayer",
                            this) == false)
-    FatalError("Could not load player script '%s'.\n", sFile.c_str());
+    HPL_Fatal("Game", "Could not load player script '%s'.", sFile.c_str());
 
-  Log("Loaded script player '%s': %d states, %d move states\n", sFile.c_str(),
+  HPL_Info("Game", "Loaded script player '%s': %d states, %d move states", sFile.c_str(),
       (int)m_mapScriptStates.size(), (int)m_mapScriptMoveStates.size());
   return true;
 }
@@ -326,7 +327,7 @@ void cLuxPlayer::AddState(const tString &asName, int alId,
                           const tString &asScriptFile,
                           const tString &asScriptClass) {
   if (m_mapScriptStates.find(alId) != m_mapScriptStates.end()) {
-    Error("Player state id %d ('%s') added twice!\n", alId, asName.c_str());
+    HPL_Error("Game", false, "Player state id %d ('%s') added twice!", alId, asName.c_str());
     return;
   }
   cLuxScriptPlayerState *pState = hplNew(
@@ -339,7 +340,7 @@ void cLuxPlayer::AddMoveState(const tString &asName, int alId,
                               const tString &asScriptFile,
                               const tString &asScriptClass) {
   if (m_mapScriptMoveStates.find(alId) != m_mapScriptMoveStates.end()) {
-    Error("Player move state id %d ('%s') added twice!\n", alId,
+    HPL_Error("Game", false, "Player move state id %d ('%s') added twice!", alId,
           asName.c_str());
     return;
   }
@@ -358,7 +359,7 @@ void cLuxPlayer::AddMoveState(const tString &asName, int alId,
 void cLuxPlayer::ChangeState(int alId) {
   auto it = m_mapScriptStates.find(alId);
   if (it == m_mapScriptStates.end()) {
-    Error("Could not change to state id %d. It does not exist!\n", alId);
+    HPL_Error("Game", false, "Could not change to state id %d. It does not exist!", alId);
     return;
   }
   cLuxScriptPlayerState *pNew = it->second;
@@ -386,7 +387,7 @@ const tString &cLuxPlayer::GetCurrentStateName() {
 void cLuxPlayer::ChangeMoveState(int alId) {
   auto it = m_mapScriptMoveStates.find(alId);
   if (it == m_mapScriptMoveStates.end()) {
-    Error("Could not change to move state id %d. It does not exist!\n", alId);
+    HPL_Error("Game", false, "Could not change to move state id %d. It does not exist!", alId);
     return;
   }
   cLuxScriptMoveState *pNew = it->second;
@@ -599,7 +600,7 @@ void cLuxPlayer::CreateWorldEntities(cLuxMap *apMap) {
     mpCurrentScriptMoveState->CreateWorldEntities(apMap);
 
   if (mpCharBody == NULL)
-    Error("Player script created no character body!\n");
+    HPL_Error("Game", false, "Player script created no character body!");
 }
 
 void cLuxPlayer::DestroyWorldEntities(cLuxMap *apMap) {

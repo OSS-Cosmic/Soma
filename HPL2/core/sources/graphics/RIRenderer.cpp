@@ -210,7 +210,7 @@ void VK_FillQueueFamilies(struct RIDevice *dev, uint32_t *queueFamilies,
     if (dev->queues[i].vk.queue) {
       const uint32_t queueBit = (1 << dev->queues[i].vk.queueFamilyIdx);
       if ((uniqueQueue & queueBit) > 0) {
-        assert((*queueFamiliesIdx) < reservedLen);
+        HPL_Assert((*queueFamiliesIdx) < reservedLen);
         queueFamilies[(*queueFamiliesIdx)++] = dev->queues[i].vk.queueFamilyIdx;
       }
       uniqueQueue |= queueBit;
@@ -233,23 +233,23 @@ VkBool32 VKAPI_PTR __VK_DebugUtilsMessenger(
     // program's leftover registry key is never right. Warn and continue.
     if ((messageType & VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT) == 0 &&
         (messageType & VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT) == 0) {
-      hpl::Warning("VK LOADER: %s\n", callbackData->pMessage);
+      HPL_Warning("Graphics", false, "VK LOADER: %s", callbackData->pMessage);
       break;
     }
     // assert(callbackData->messageIdNumber ==0xc1c74a9c );
-    hpl::FatalError("VK ERROR: %s\n", callbackData->pMessage);
+    HPL_Fatal("Graphics", "VK ERROR: %s", callbackData->pMessage);
     if (callbackData->messageIdNumber != 0xcc9c32be &&
         callbackData->messageIdNumber != 0x4DAE5635 &&
         callbackData->messageIdNumber != 0x2C8C6E7D)
-      assert(false);
+      HPL_Assert(false);
     break;
   case VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT:
-    hpl::Warning("VK WARNING: %s\n", callbackData->pMessage);
+    HPL_Warning("Graphics", false, "VK WARNING: %s", callbackData->pMessage);
     break;
   default:
 
     printf("VK INFO: %s\n", callbackData->pMessage);
-    hpl::Log("VK INFO: %s\n", callbackData->pMessage);
+    HPL_Info("Graphics", "VK INFO: %s", callbackData->pMessage);
     break;
   }
   return VK_FALSE;
@@ -297,7 +297,7 @@ static bool __VK_ForeignFeatureBitsSupported(const VkBool32 *requested,
                                              const char *debugName) {
   for (size_t i = 0; i < count; i++) {
     if (requested[i] != VK_FALSE && supported[i] == VK_FALSE) {
-      hpl::Log("%s: required device feature is unsupported in %s (field %u)\n",
+      HPL_Info("Graphics", "%s: required device feature is unsupported in %s (field %u)",
                debugName, name, (unsigned)i);
       return false;
     }
@@ -335,7 +335,7 @@ static bool __VK_ValidateForeignFeatureChain(
       }
     }
     if (!isEngineNode) {
-      hpl::Log("RI: foreign feature structure sType %d\n", (int)node->sType);
+      HPL_Info("Graphics", "RI: foreign feature structure sType %d", (int)node->sType);
       if (reason)
         *reason = "returned a feature structure not owned by the engine";
       return false;
@@ -406,7 +406,7 @@ int EnumerateRIAdapters(struct RIPhysicalAdapter *adapters,
         free(physicalDeviceGroupProperties);
         return RI_FAIL;
       }
-      assert((*numAdapters) >= deviceGroupNum);
+      HPL_Assert((*numAdapters) >= deviceGroupNum);
       for (size_t i = 0; i < deviceGroupNum; i++) {
         struct RIPhysicalAdapter *physicalAdapter = &adapters[i];
         memset(physicalAdapter, 0, sizeof(struct RIPhysicalAdapter));
@@ -540,7 +540,7 @@ int EnumerateRIAdapters(struct RIPhysicalAdapter *adapters,
         physicalAdapter->deviceId = properties.properties.deviceID;
         memcpy(physicalAdapter->name, properties.properties.deviceName,
                sizeof(properties.properties.deviceName));
-        assert(sizeof(physicalAdapter->name) >=
+        HPL_Assert(sizeof(physicalAdapter->name) >=
                sizeof(properties.properties.deviceName));
         physicalAdapter->vendor = VendorFromID(properties.properties.vendorID);
         physicalAdapter->vk.apiVersion = properties.properties.apiVersion;
@@ -997,10 +997,10 @@ __VK_findQueueCreateInfo(VkDeviceQueueCreateInfo *queues, size_t numQueues,
 }
 
 int RIDevice::init(struct RIDeviceDesc *init) {
-  assert(init->physicalAdapter);
+  HPL_Assert(init->physicalAdapter);
   // Ray query traces the structures ray tracing provides, so asking for it
   // without the foundation is a caller error rather than an adapter shortfall.
-  assert(!init->requestRayQuery || init->requestRayTracing);
+  HPL_Assert(!init->requestRayQuery || init->requestRayTracing);
   // Whether the adapter can service a request is deliberately NOT asserted:
   // this builds whatever the adapter can give and publishes what it actually
   // enabled below. Deciding an adapter is unfit for a particular renderer
@@ -1060,7 +1060,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
         qCToStrRef(VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME));
 
     for (size_t i = 0; i < extensionNum; i++) {
-      hpl::Log("VK Extension %s - %u\n", extensionProperties[i].extensionName,
+      HPL_Info("Graphics", "VK Extension %s - %u", extensionProperties[i].extensionName,
                extensionProperties[i].specVersion);
     }
 
@@ -1109,7 +1109,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
               qCToStrRef("VK_QUEUE_OPTICAL_FLOW_BIT_NV");
         qstrcatprintf(&str, "VK Queue - %u: ", (unsigned)i);
         qstrcatjoin(&str, queueFeatures, numFeatures, qCToStrRef(","));
-        hpl::Log("%.*s\n", (int)str.len, str.buf);
+        HPL_Info("Graphics", "%.*s", (int)str.len, str.buf);
       }
       qStrFree(&str);
     }
@@ -1309,7 +1309,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
     for (size_t idx = 0; idx < ARRAY_COUNT(DefaultDeviceExtension); idx++) {
       if (__VK_SupportExtension(extensionProperties, extensionNum,
                                 qCToStrRef(DefaultDeviceExtension[idx]))) {
-        hpl::Log("Enabled Extension: %s\n", DefaultDeviceExtension[idx]);
+        HPL_Info("Graphics", "Enabled Extension: %s", DefaultDeviceExtension[idx]);
         arrpush(enabledExtensionNames, DefaultDeviceExtension[idx]);
       }
     }
@@ -1317,12 +1317,12 @@ int RIDevice::init(struct RIDeviceDesc *init) {
       for (size_t idx = 0; idx < ARRAY_COUNT(RayTracingDeviceExtension); idx++) {
         if (__VK_SupportExtension(extensionProperties, extensionNum,
                                   qCToStrRef(RayTracingDeviceExtension[idx]))) {
-          hpl::Log("Enabled Extension: %s\n", RayTracingDeviceExtension[idx]);
+          HPL_Info("Graphics", "Enabled Extension: %s", RayTracingDeviceExtension[idx]);
           arrpush(enabledExtensionNames, RayTracingDeviceExtension[idx]);
         }
       }
     } else {
-      hpl::Log("Ray tracing extensions skipped: raster capability mode\n");
+      HPL_Info("Graphics", "Ray tracing extensions skipped: raster capability mode");
     }
 
     VkPhysicalDeviceFeatures2 features = {
@@ -1617,7 +1617,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
         [&](const struct RIVkDeviceRequirements &req) -> bool {
       const char *debugName = req.debugName ? req.debugName : "device requirement";
       auto decline = [&](const char *reason) {
-        hpl::Log("%s: %s\n", debugName, reason);
+        HPL_Info("Graphics", "%s: %s", debugName, reason);
         if (req.onRejected)
           req.onRejected(req.userData, reason);
       };
@@ -1657,12 +1657,12 @@ int RIDevice::init(struct RIDeviceDesc *init) {
                                             enabledExtensionNames,
                                             arrlen(enabledExtensionNames))) {
           arrpush(enabledExtensionNames, requiredName);
-          hpl::Log("%s: enabled device extension %s\n", debugName, requiredName);
+          HPL_Info("Graphics", "%s: enabled device extension %s", debugName, requiredName);
         }
       }
 
       if (!req.mergeFeatureChain) {
-        hpl::Log("%s: device extension requirements accepted\n", debugName);
+        HPL_Info("Graphics", "%s: device extension requirements accepted", debugName);
         return true;
       }
 
@@ -1774,7 +1774,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
           decline("required device feature unsupported");
         return false;
       }
-      hpl::Log("%s: device extensions and feature requirements accepted\n",
+      HPL_Info("Graphics", "%s: device extensions and feature requirements accepted",
                debugName);
       return true;
     };
@@ -1815,8 +1815,8 @@ int RIDevice::init(struct RIDeviceDesc *init) {
     // SSBO/UBO reads land at the wrong offsets and validation layers emit
     // VUID-...-Layout errors.
     if (!features12.scalarBlockLayout) {
-      hpl::Log("ERROR: Vulkan device does not advertise scalarBlockLayout — "
-               "required by SceneTypes.slang scalar layout\n");
+      HPL_Info("Graphics", "ERROR: Vulkan device does not advertise scalarBlockLayout — "
+               "required by SceneTypes.slang scalar layout");
       riResult = RI_FAIL;
       goto vk_done;
     }
@@ -1842,7 +1842,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
       for (size_t i = 0; i < mergedRequirementCount; i++) {
         const struct RIVkDeviceRequirements &dropped =
             init->optionalRequirements[i];
-        hpl::Log("%s: %s\n",
+        HPL_Info("Graphics", "%s: %s",
                  dropped.debugName ? dropped.debugName : "device requirement",
                  reason);
         if (dropped.onRejected)
@@ -1913,14 +1913,14 @@ int RIDevice::init(struct RIDeviceDesc *init) {
     device->vk.deviceCoherentMemoryEnabled =
         amdCoherentMemoryExtensionEnabled &&
         amdCoherentMemoryFeatures.deviceCoherentMemory != 0;
-    hpl::Log("Device coherent memory enabled: %u\n",
+    HPL_Info("Graphics", "Device coherent memory enabled: %u",
              (unsigned)device->vk.deviceCoherentMemoryEnabled);
     // The device came up with everything the contributors asked for. None of
     // them was told otherwise, so each is free to assume its requirements hold.
     for (size_t i = 0; i < mergedRequirementCount; i++) {
       const struct RIVkDeviceRequirements &merged =
           init->optionalRequirements[i];
-      hpl::Log("%s: Vulkan device created with contributed requirements\n",
+      HPL_Info("Graphics", "%s: Vulkan device created with contributed requirements",
                merged.debugName ? merged.debugName : "device requirement");
     }
 
@@ -2138,7 +2138,7 @@ int InitRIRenderer(const struct RIBackendInit *init) {
     VkExtensionProperties *extProperties = NULL;
     uint32_t extensionNum = 0;
     {
-      assert(1 <= ARRAY_COUNT(enabledLayerNames));
+      HPL_Assert(1 <= ARRAY_COUNT(enabledLayerNames));
       uint32_t enumInstanceLayers = 0;
       vkEnumerateInstanceLayerProperties(&enumInstanceLayers, NULL);
       layerProperties = (VkLayerProperties *)malloc(enumInstanceLayers *
@@ -2149,11 +2149,11 @@ int InitRIRenderer(const struct RIBackendInit *init) {
         useLayer |= (init->vk.enableValidationLayer &&
                      strcmp(layerProperties[i].layerName,
                             "VK_LAYER_KHRONOS_validation") == 0);
-        hpl::Log("Instance Layer: %s(%d): %s\n", layerProperties[i].layerName,
+        HPL_Info("Graphics", "Instance Layer: %s(%d): %s", layerProperties[i].layerName,
                  layerProperties[i].specVersion,
                  useLayer ? "ENABLED" : "DISABLED");
         if (useLayer) {
-          assert(instanceCreateInfo.enabledLayerCount <
+          HPL_Assert(instanceCreateInfo.enabledLayerCount <
                  ARRAY_COUNT(enabledLayerNames));
           enabledLayerNames[instanceCreateInfo.enabledLayerCount++] =
               layerProperties[i].layerName;
@@ -2197,7 +2197,7 @@ int InitRIRenderer(const struct RIBackendInit *init) {
                     VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME) == 0);
         useExtension |= (strcmp(extProperties[i].extensionName,
                                 VK_EXT_DEBUG_UTILS_EXTENSION_NAME) == 0);
-        hpl::Log("Instance Extensions: %s(%d): %s\n",
+        HPL_Info("Graphics", "Instance Extensions: %s(%d): %s",
                  extProperties[i].extensionName, extProperties[i].specVersion,
                  useExtension ? "ENABLED" : "DISABLED");
         if (useExtension) {
@@ -2218,7 +2218,7 @@ int InitRIRenderer(const struct RIBackendInit *init) {
       const char *debugName =
           req.debugName ? req.debugName : "instance requirement";
       auto decline = [&](const char *reason) {
-        hpl::Log("%s: %s\n", debugName, reason);
+        HPL_Info("Graphics", "%s: %s", debugName, reason);
         if (req.onRejected)
           req.onRejected(req.userData, reason);
       };
@@ -2263,11 +2263,11 @@ int InitRIRenderer(const struct RIBackendInit *init) {
                                             arrlen(enabledExtensionNames))) {
           arrpush(enabledExtensionNames, requiredName);
           instanceCreateInfo.enabledExtensionCount++;
-          hpl::Log("%s: enabled instance extension %s\n", debugName,
+          HPL_Info("Graphics", "%s: enabled instance extension %s", debugName,
                    requiredName);
         }
       }
-      hpl::Log("%s: instance requirements accepted\n", debugName);
+      HPL_Info("Graphics", "%s: instance requirements accepted", debugName);
     }
 
     // stb_ds may relocate the extension array while the instance extensions
@@ -2620,7 +2620,7 @@ void RITexture::setDebugObjectName(struct RIDevice *device, const char *name) {
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 struct RITexture RITexture::create(struct RIDevice *device,
@@ -2682,7 +2682,7 @@ struct RITexture RITexture::create(struct RIDevice *device,
     return tex;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
   return RITexture{};
 }
 
@@ -2757,7 +2757,7 @@ struct RITextureView RITextureView::create(struct RIDevice *device,
     return view;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
   return RITextureView{};
 }
 
@@ -2807,7 +2807,7 @@ void RIPool::init(struct RIDevice *device, struct RIQueue *queue) {
     return;
   }
 #endif
-  assert(false);
+  HPL_Assert(false);
 }
 
 void RIPool::dispose(struct RIDevice *device) {
@@ -2830,7 +2830,7 @@ void RIPool::dispose(struct RIDevice *device) {
     return;
   }
 #endif
-  assert(false);
+  HPL_Assert(false);
 }
 
 void RIPool::reset(struct RIDevice *device) {
@@ -3421,7 +3421,7 @@ void RIAccelStructureDesc::getMemoryReqs(struct RIDevice *dev,
 #endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
-    assert(dev);
+    HPL_Assert(dev);
     RID3D12_AccelStructureGetMemoryReqs(*dev, this, outStorageSize,
                                         outBuildScratchSize,
                                         outUpdateScratchSize);
@@ -3429,7 +3429,7 @@ void RIAccelStructureDesc::getMemoryReqs(struct RIDevice *dev,
   }
 #endif
 #if (DEVICE_IMPL_VULKAN)
-  assert(dev);
+  HPL_Assert(dev);
   const struct RIAccelStructureDesc *desc = this;
 
   VkAccelerationStructureBuildGeometryInfoKHR buildInfo = {
@@ -3505,11 +3505,11 @@ int RIAccelStructure::init(struct RIDevice *device,
     return RID3D12_InitAccelStructure(*device, *this, desc);
 #endif
 #if (DEVICE_IMPL_VULKAN)
-  assert(device);
-  assert(desc);
-  assert(desc->storage);
-  assert(!desc->storage->isEmpty());
-  assert(desc->storageSize > 0);
+  HPL_Assert(device);
+  HPL_Assert(desc);
+  HPL_Assert(desc->storage);
+  HPL_Assert(!desc->storage->isEmpty());
+  HPL_Assert(desc->storageSize > 0);
 
   type = desc->type;
   flags = desc->flags;
@@ -3562,13 +3562,13 @@ void RICmd::buildBlas(struct RIDevice *device,
   struct RIDevice *dev = device;
 #if (DEVICE_IMPL_MTL)
   if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    assert(numDescs == 0 && "acceleration structures are unsupported on Metal");
+    HPL_Assert(numDescs == 0, "acceleration structures are unsupported on Metal");
     return;
   }
 #endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
-    assert(dev);
+    HPL_Assert(dev);
     RID3D12_BuildBlas(*dev, *this, descs, numDescs);
     return;
   }
@@ -3577,8 +3577,8 @@ void RICmd::buildBlas(struct RIDevice *device,
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     if (numDescs == 0)
       return;
-    assert(dev);
-    assert(descs);
+    HPL_Assert(dev);
+    HPL_Assert(descs);
 
     // Each build needs: a geometry array (one entry per BLAS geometry), a range
     // array (one entry per geometry) and a build-geometry-info that points to
@@ -3596,13 +3596,13 @@ void RICmd::buildBlas(struct RIDevice *device,
 
     for (uint32_t i = 0; i < numDescs; ++i) {
       const struct RIBuildBlasDesc *d = &descs[i];
-      assert(d->dst);
-      assert(
+      HPL_Assert(d->dst);
+      HPL_Assert(
           d->dst->vk.handle !=
           VK_NULL_HANDLE); // dst BLAS must be created (RIAccelStructure::init)
-      assert(d->scratchBuffer);
-      assert(d->geometryNum > 0);
-      assert(d->geometries);
+      HPL_Assert(d->scratchBuffer);
+      HPL_Assert(d->geometryNum > 0);
+      HPL_Assert(d->geometries);
 
       geomStorage[i].resize(d->geometryNum);
       rangeStorage[i].resize(d->geometryNum);
@@ -3614,9 +3614,9 @@ void RICmd::buildBlas(struct RIDevice *device,
         // or zero primitives) produces an invalid acceleration structure whose
         // device address later trips vkCmdBuildAccelerationStructures when a
         // TLAS instance references it. Catch it at the source instead.
-        assert(maxPrims > 0);
+        HPL_Assert(maxPrims > 0);
         if (geomStorage[i][g].geometryType == VK_GEOMETRY_TYPE_TRIANGLES_KHR)
-          assert(
+          HPL_Assert(
               geomStorage[i][g].geometry.triangles.vertexData.deviceAddress !=
               0);
         rangeStorage[i][g].primitiveCount = maxPrims;
@@ -3646,7 +3646,7 @@ void RICmd::buildBlas(struct RIDevice *device,
       {
         const uint64_t scratchAddr =
             RI_VK_BufferDeviceAddress(dev, d->scratchBuffer) + d->scratchOffset;
-        assert((scratchAddr %
+        HPL_Assert((scratchAddr %
                 dev->physicalAdapter
                     .accelerationStructureScratchOffsetAlignment) == 0);
         bi->scratchData.deviceAddress = scratchAddr;
@@ -3658,7 +3658,7 @@ void RICmd::buildBlas(struct RIDevice *device,
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 void RICmd::buildTlas(struct RIDevice *device,
@@ -3666,13 +3666,13 @@ void RICmd::buildTlas(struct RIDevice *device,
   struct RIDevice *dev = device;
 #if (DEVICE_IMPL_MTL)
   if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    assert(numDescs == 0 && "acceleration structures are unsupported on Metal");
+    HPL_Assert(numDescs == 0, "acceleration structures are unsupported on Metal");
     return;
   }
 #endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
-    assert(dev);
+    HPL_Assert(dev);
     RID3D12_BuildTlas(*dev, *this, descs, numDescs);
     return;
   }
@@ -3681,8 +3681,8 @@ void RICmd::buildTlas(struct RIDevice *device,
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     if (numDescs == 0)
       return;
-    assert(dev);
-    assert(descs);
+    HPL_Assert(dev);
+    HPL_Assert(descs);
 
     std::vector<VkAccelerationStructureBuildGeometryInfoKHR> buildInfos(
         numDescs);
@@ -3693,10 +3693,10 @@ void RICmd::buildTlas(struct RIDevice *device,
 
     for (uint32_t i = 0; i < numDescs; ++i) {
       const struct RIBuildTlasDesc *d = &descs[i];
-      assert(d->dst);
-      assert(d->dst->vk.handle != VK_NULL_HANDLE); // dst TLAS must be created
-      assert(d->scratchBuffer);
-      assert(d->instanceBuffer);
+      HPL_Assert(d->dst);
+      HPL_Assert(d->dst->vk.handle != VK_NULL_HANDLE); // dst TLAS must be created
+      HPL_Assert(d->scratchBuffer);
+      HPL_Assert(d->instanceBuffer);
       // instanceNum == 0 is a legal build (HybridRenderer emits an empty
       // TLAS for worlds with no RT geometry — e.g. a fresh editor scene —
       // so the RT descriptor pushes always have a valid handle).
@@ -3710,7 +3710,7 @@ void RICmd::buildTlas(struct RIDevice *device,
       g->geometry.instances.arrayOfPointers = VK_FALSE;
       VkDeviceAddress instanceAddress =
           RI_VK_BufferDeviceAddress(dev, d->instanceBuffer);
-      assert(instanceAddress != 0);
+      HPL_Assert(instanceAddress != 0);
       g->geometry.instances.data.deviceAddress =
           instanceAddress + d->instanceOffset;
 
@@ -3745,7 +3745,7 @@ void RICmd::buildTlas(struct RIDevice *device,
                 : scratchAddr;
         // VUID-vkCmdBuildAccelerationStructuresKHR-pInfos-03710 (matches the
         // BLAS assert).
-        assert(scratchAlign == 0 ||
+        HPL_Assert(scratchAlign == 0 ||
                (bi->scratchData.deviceAddress % scratchAlign) == 0);
       }
     }
@@ -3755,7 +3755,7 @@ void RICmd::buildTlas(struct RIDevice *device,
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 void RICmd::dispatch(struct RIDevice *device, uint32_t groupCountX,
@@ -3774,13 +3774,13 @@ void RICmd::dispatch(struct RIDevice *device, uint32_t groupCountX,
 #endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
-    assert(d3d12.cmdList);
+    HPL_Assert(d3d12.cmdList);
     RID3D12_CheckRootArguments(*this, "dispatch");
     d3d12.cmdList->Dispatch(groupCountX, groupCountY, groupCountZ);
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 void RICmd::dispatchIndirect(struct RIDevice *device, struct RIBuffer *buffer,
@@ -3805,11 +3805,11 @@ void RICmd::dispatchIndirect(struct RIDevice *device, struct RIBuffer *buffer,
     // lands.
     (void)buffer;
     (void)offset;
-    assert(false && "d3d12 dispatchIndirect not implemented");
+    HPL_Assert(false, "d3d12 dispatchIndirect not implemented");
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 void RICmd::draw(struct RIDevice *device, uint32_t vertexCount,
@@ -3837,7 +3837,7 @@ void RICmd::draw(struct RIDevice *device, uint32_t vertexCount,
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 void RICmd::drawIndexed(struct RIDevice *device, uint32_t indexCount,
@@ -3867,7 +3867,7 @@ void RICmd::drawIndexed(struct RIDevice *device, uint32_t indexCount,
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 void RICmd::drawIndirect(struct RIDevice *device, struct RIBuffer *buffer,
@@ -3907,7 +3907,7 @@ void RICmd::drawIndirect(struct RIDevice *device, struct RIBuffer *buffer,
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 void RICmd::drawIndirectCount(struct RIDevice *device, struct RIBuffer *buffer,
@@ -3917,14 +3917,13 @@ void RICmd::drawIndirectCount(struct RIDevice *device, struct RIBuffer *buffer,
 #if (DEVICE_IMPL_MTL)
   if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
     // isDrawIndirectCountSupported is 0 on Metal; callers must not get here.
-    assert(false && "drawIndirectCount is unsupported on Metal");
+    HPL_Assert(false, "drawIndirectCount is unsupported on Metal");
     return;
   }
 #endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
-    assert(device->physicalAdapter.isDrawIndirectCountSupported &&
-           "drawIndirectCount used on a device that does not support it");
+    HPL_Assert(device->physicalAdapter.isDrawIndirectCountSupported, "drawIndirectCount used on a device that does not support it");
     vkCmdDrawIndirectCount(vk.cmd, buffer->vk.buffer, offset,
                            countBuffer->vk.buffer, countOffset, maxDrawCount,
                            stride);
@@ -3968,7 +3967,7 @@ void RICmd::drawIndirectCount(struct RIDevice *device, struct RIBuffer *buffer,
   (void)countOffset;
   (void)maxDrawCount;
   (void)stride;
-  assert(false && "drawIndirectCount unsupported on this backend");
+  HPL_Assert(false, "drawIndirectCount unsupported on this backend");
 }
 
 void RICmd::drawIndexedIndirect(struct RIDevice *device,
@@ -4007,7 +4006,7 @@ void RICmd::drawIndexedIndirect(struct RIDevice *device,
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 void RICmd::bindIndexBuffer(struct RIDevice *device, struct RIBuffer *buffer,
@@ -4043,7 +4042,7 @@ void RICmd::bindIndexBuffer(struct RIDevice *device, struct RIBuffer *buffer,
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 void RICmd::copyBuffer(struct RIDevice *device, struct RIBuffer *src,
@@ -4067,13 +4066,13 @@ void RICmd::copyBuffer(struct RIDevice *device, struct RIBuffer *src,
 #endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
-    assert(d3d12.cmdList && src && dst && src->d3d12.resource && dst->d3d12.resource);
+    HPL_Assert(d3d12.cmdList && src && dst && src->d3d12.resource && dst->d3d12.resource);
     d3d12.cmdList->CopyBufferRegion(dst->d3d12.resource, dstOffset,
                                     src->d3d12.resource, srcOffset, size);
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 void RICmd::vk_d3d12_resetQueryPool(struct RIDevice *device,
@@ -4100,7 +4099,7 @@ void RICmd::vk_d3d12_resetQueryPool(struct RIDevice *device,
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 void RICmd::vk_d3d12_beginQuery(struct RIDevice *device,
@@ -4132,7 +4131,7 @@ void RICmd::vk_d3d12_beginQuery(struct RIDevice *device,
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 void RICmd::vk_d3d12_endQuery(struct RIDevice *device,
@@ -4163,7 +4162,7 @@ void RICmd::vk_d3d12_endQuery(struct RIDevice *device,
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 void RICmd::vk_d3d12_resolveQueryPool(struct RIDevice *device,
@@ -4202,7 +4201,7 @@ void RICmd::vk_d3d12_resolveQueryPool(struct RIDevice *device,
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 void RICmd::copyBufferToTexture(struct RIDevice *device, struct RIBuffer *src,
@@ -4237,7 +4236,7 @@ void RICmd::copyBufferToTexture(struct RIDevice *device, struct RIBuffer *src,
 #endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
-    assert(d3d12.cmdList && src && dst && src->d3d12.resource &&
+    HPL_Assert(d3d12.cmdList && src && dst && src->d3d12.resource &&
            dst->d3d12.resource);
 
     uint32_t rowPitch = desc.bytesPerRow;
@@ -4282,14 +4281,14 @@ void RICmd::copyBufferToTexture(struct RIDevice *device, struct RIBuffer *src,
     // destination untouched, which is both visible and reportable.
     if (rowPitch == 0 ||
         rowPitch % D3D12_TEXTURE_DATA_PITCH_ALIGNMENT != 0) {
-      hpl::Warning("RI D3D12: copyBufferToTexture rejected: row pitch %u is "
-                   "zero or not a multiple of %u\n",
+      HPL_Warning("Graphics", false, "RI D3D12: copyBufferToTexture rejected: row pitch %u is "
+                   "zero or not a multiple of %u",
                    rowPitch, unsigned(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT));
       return;
     }
     if (desc.bufferOffset % D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT != 0) {
-      hpl::Warning("RI D3D12: copyBufferToTexture rejected: buffer offset "
-                   "%llu is not a multiple of %u\n",
+      HPL_Warning("Graphics", false, "RI D3D12: copyBufferToTexture rejected: buffer offset "
+                   "%llu is not a multiple of %u",
                    (unsigned long long)desc.bufferOffset,
                    unsigned(D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT));
       return;
@@ -4319,7 +4318,7 @@ void RICmd::copyBufferToTexture(struct RIDevice *device, struct RIBuffer *src,
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 // [vk/d3d12/mtl] Image-to-image 1:1 region copy. Not valid inside a rendering
@@ -4353,7 +4352,7 @@ void RICmd::copyImage(struct RIDevice *device, struct RITexture *src,
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     (void)device;
     auto reject = [](const char *reason) {
-      hpl::Warning("RI D3D12: copyImage rejected: %s\n", reason);
+      HPL_Warning("Graphics", false, "RI D3D12: copyImage rejected: %s", reason);
     };
 
     if (!d3d12.cmdList || !src || !dst || !src->d3d12.resource ||
@@ -4546,7 +4545,7 @@ void RICmd::copyImage(struct RIDevice *device, struct RITexture *src,
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 // [vk/mtl] Clear a storage image (full color subresource, GENERAL layout).
@@ -4578,15 +4577,15 @@ void RICmd::clearStorageImage(struct RIDevice *device, struct RITexture *image,
     // be combined. Say so rather than letting the debug layer report it as an
     // incompatible layout far from the cause.
     if (image->d3d12.usage & RI_USAGE_SIMULTANEOUS_ACCESS) {
-      hpl::Error("D3D12 clearStorageImage: a RI_USAGE_SIMULTANEOUS_ACCESS "
+      HPL_Error("Graphics", false, "D3D12 clearStorageImage: a RI_USAGE_SIMULTANEOUS_ACCESS "
                  "texture cannot be UAV-cleared (its layout is pinned to "
-                 "COMMON); initialize it with a copy or a shader write\n");
+                 "COMMON); initialize it with a copy or a shader write");
       return;
     }
     if (!d3d12.uavClearCpuHeap || !d3d12.uavClearGpuHeap ||
         d3d12.uavClearCount >= RI_D3D12_UAV_CLEAR_DESCRIPTOR_CAPACITY) {
-      hpl::Error("D3D12 clearStorageImage: no UAV-clear descriptor slot "
-                 "available (%u used of %u)\n",
+      HPL_Error("Graphics", false, "D3D12 clearStorageImage: no UAV-clear descriptor slot "
+                 "available (%u used of %u)",
                  d3d12.uavClearCount, RI_D3D12_UAV_CLEAR_DESCRIPTOR_CAPACITY);
       return;
     }
@@ -4647,7 +4646,7 @@ void RICmd::clearStorageImage(struct RIDevice *device, struct RITexture *image,
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 #if (DEVICE_IMPL_VULKAN)
@@ -4823,8 +4822,8 @@ static bool ri_d3d12_validOp(uint8_t loadOp, uint8_t storeOp) {
 }
 
 static void ri_d3d12_reject(const char *reason) {
-  hpl::Error("D3D12 beginRendering rejected: %s\n", reason);
-  assert(false && "D3D12 beginRendering rejected");
+  HPL_Error("Graphics", false, "D3D12 beginRendering rejected: %s", reason);
+  HPL_Assert(false, "D3D12 beginRendering rejected");
 }
 
 // A positive RIViewport height is Vulkan's Y-down mapping, which D3D12 cannot
@@ -4838,9 +4837,9 @@ static void ri_d3d12_WarnViewportConvention() {
   if (warned)
     return;
   warned = true;
-  hpl::Error("D3D12 setViewport: positive-height viewport has no D3D12 "
+  HPL_Error("Graphics", false, "D3D12 setViewport: positive-height viewport has no D3D12 "
              "equivalent; expected the engine's {0, H, W, -H} form. Image will "
-             "be Y-flipped.\n");
+             "be Y-flipped.");
 }
 
 // Note: there is deliberately no beginRendering-time fallback for an attachment
@@ -4921,7 +4920,7 @@ void RICmd::vk_d3d12_beginRendering(struct RIDevice *device,
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     VkRenderingAttachmentInfo colors[8] = {};
-    assert(desc.colorCount <= 8);
+    HPL_Assert(desc.colorCount <= 8);
     for (uint32_t i = 0; i < desc.colorCount; i++) {
       const struct RIRenderingAttachment &src = desc.colors[i];
       colors[i] = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
@@ -4998,22 +4997,22 @@ void RICmd::vk_d3d12_beginRendering(struct RIDevice *device,
       // the mip" are diagnosed very differently.
       const RITextureView &view = desc.colors[i].view;
       if (view.d3d12.viewType != RI_VIEWTYPE_COLOR_ATTACHMENT) {
-        hpl::Error("D3D12 beginRendering: color attachment %u has view type %u, "
+        HPL_Error("Graphics", false, "D3D12 beginRendering: color attachment %u has view type %u, "
                    "expected RI_VIEWTYPE_COLOR_ATTACHMENT (%u); a sampled view "
-                   "cannot be bound as a render target\n",
+                   "cannot be bound as a render target",
                    i, view.d3d12.viewType,
                    unsigned(RI_VIEWTYPE_COLOR_ATTACHMENT));
         return ri_d3d12_reject("color attachment view is not a color-attachment view");
       }
       if (!view.d3d12.resource) {
-        hpl::Error("D3D12 beginRendering: color attachment %u has no native "
-                   "resource (texture creation failed?)\n", i);
+        HPL_Error("Graphics", false, "D3D12 beginRendering: color attachment %u has no native "
+                   "resource (texture creation failed?)", i);
         return ri_d3d12_reject("color attachment has no native resource");
       }
       if (!ri_d3d12_renderAreaValid(view, desc.renderArea)) {
         const D3D12_RESOURCE_DESC rd = view.d3d12.resource->GetDesc();
-        hpl::Error("D3D12 beginRendering: color attachment %u render area "
-                   "(%d,%d %dx%d) does not fit mip %u of the %llux%u resource\n",
+        HPL_Error("Graphics", false, "D3D12 beginRendering: color attachment %u render area "
+                   "(%d,%d %dx%d) does not fit mip %u of the %llux%u resource",
                    i, desc.renderArea.x, desc.renderArea.y, desc.renderArea.width,
                    desc.renderArea.height, view.d3d12.baseMip,
                    (unsigned long long)rd.Width, rd.Height);
@@ -5127,7 +5126,7 @@ void RICmd::vk_d3d12_beginRendering(struct RIDevice *device,
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 void RICmd::vk_d3d12_endRendering(struct RIDevice *device) {
@@ -5164,7 +5163,7 @@ void RICmd::vk_d3d12_endRendering(struct RIDevice *device) {
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 void RICmd::setViewport(struct RIDevice *device,
@@ -5218,7 +5217,7 @@ void RICmd::setViewport(struct RIDevice *device,
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 void RICmd::setScissor(struct RIDevice *device, const struct RIRect &scissor) {
@@ -5251,7 +5250,7 @@ void RICmd::setScissor(struct RIDevice *device, const struct RIRect &scissor) {
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }
 
 void RICmd::vk_d3d12_setPushConstants(struct RIDevice *device,
@@ -5282,12 +5281,12 @@ void RICmd::vk_d3d12_setPushConstants(struct RIDevice *device,
       return;
     if (!d3d12.cmdList || !program.getD3D12RootSignature() ||
         rootParameter == UINT32_MAX || rangeSize == 0) {
-      hpl::Error("D3D12 push-constant write requested for a program with no push-constant range\n");
+      HPL_Error("Graphics", false, "D3D12 push-constant write requested for a program with no push-constant range");
       return;
     }
     if (!data || (offset & 3u) || (size & 3u) || offset < rangeOffset ||
         offset > UINT32_MAX - size || size > rangeSize - (offset - rangeOffset)) {
-      hpl::Error("D3D12 push-constant write is not DWORD-aligned or is outside the reflected range\n");
+      HPL_Error("Graphics", false, "D3D12 push-constant write is not DWORD-aligned or is outside the reflected range");
       return;
     }
     const UINT dwordOffset = offset / 4;
@@ -5301,5 +5300,5 @@ void RICmd::vk_d3d12_setPushConstants(struct RIDevice *device,
     return;
   }
 #endif
-  assert(false && "unhandled backend");
+  HPL_Assert(false, "unhandled backend");
 }

@@ -18,6 +18,7 @@
  */
 
 #include "LuxSavedMap.h"
+#include "system/Trace.h"
 #include "graphics/Image.h"
 
 #include "LuxMapHandler.h"
@@ -153,7 +154,7 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 			if(pSaveData==NULL)
 			{
 				// Entity types without save data yet (script-only entities in HPL3).
-				Warning("Entity '%s' (type %d) has no save data; not saved\n", pEntity->GetName().c_str(), (int)pEntity->GetEntityType());
+				HPL_Warning("Game", false, "Entity '%s' (type %d) has no save data; not saved", pEntity->GetName().c_str(), (int)pEntity->GetEntityType());
 				continue;
 			}
 			pEntity->SaveToSaveData(pSaveData);
@@ -272,7 +273,7 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 			}
 			else
 			{
-				Warning("Could not find saved light '%s'\n", saveLight.msName.c_str());
+				HPL_Warning("Game", false, "Could not find saved light '%s'", saveLight.msName.c_str());
 			}
 		}
 	}
@@ -292,7 +293,7 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 			}
 			else
 			{
-				Warning("Could not create sound '%s'\n", saveSound.msSoundDataName.c_str());
+				HPL_Warning("Game", false, "Could not create sound '%s'", saveSound.msSoundDataName.c_str());
 			}
 		}
 	}
@@ -312,7 +313,7 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 			}
 			else
 			{
-				Warning("Could not create particle system '%s'\n", savePS.msType.c_str());
+				HPL_Warning("Game", false, "Could not create particle system '%s'", savePS.msType.c_str());
 			}
 		}
 	}

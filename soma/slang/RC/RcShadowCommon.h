@@ -107,6 +107,10 @@ struct RcCandidate
     uint index;   // world light index, decorrelates the disk sample
     uint type;    // 0 point, 1 spot, 2 area, 3 directional
     uint exclude; // the light's excludeList (LightExclude shadow boxes)
+    // The light's fixture glass is the emitter (rcFixtureLight); scale is what
+    // its maps are multiplied by here.
+    bool fixture;
+    float3 scale;
     bool valid;
 };
 
@@ -129,6 +133,12 @@ RcCandidate rcEvaluateLight(uint i, RcSurface s)
         PointLight l = gPointLights[i];
         ok = l.sample(s.position,0,ls);
         c.exclude = l.excludeList;
+        LightExcludeBox fixtureBox;
+        if (lightFixtureBox(l.excludeList, fixtureBox))
+        {
+            c.fixture = true;
+            c.scale = l.fixtureScale(s.position);
+        }
         // A box emitter's soft visibility uses its bounding sphere.
         c.radius = max(l.isBox() ? l.shapeHalfSpan() : l.sourceRadius, gRc.minEmitterRadius); c.reach = l.radius; c.steadyReach = l.bounceRadius; c.type = 0;
     }
@@ -169,14 +179,151 @@ RcCandidate rcEvaluateLight(uint i, RcSurface s)
     return c;
 }
 
-float rcCandidateVisibility(RcSurface s, RcCandidate c, uint2 pixel)
+// Light reaching s from a light's fixture, per unit of the light's
+// fixtureScale: the glass of the lamp is the emitter (scripts/fixture_profiles.md).
+// One ray is aimed at the glass: half of them at a point of the box around the
+// glass (the light's own box emitter, glassCenter / glassHalf), half at the
+// box around the baked bulb, where clear glass shows most of its light. The
+// two are weighed by their densities, so either alone would give the same
+// mean. The scene before the fixture box shadows the ray as any shadow ray;
+// inside the box the first surface decides: the lamp's own mesh (ownerId)
+// where its glow map has coverage sends the baked emission, anything else
+// nothing. Returns radiance * cos / pdf, so the mean over u is the irradiance.
+float3 rcFixtureLight(RcSurface s, LightExcludeBox box, float3 glassCenter, float3 glassHalf,
+                      uint exclude, float reach, float3 u)
+{
+    bool bulb = all(box.bulbHalfSize > 0.0f);
+    bool atBulb = bulb && u.z >= 0.5f;
+    float3 face = float3(u.xy, frac(u.z * 2.0f));
+    float3 y, n;
+    float aVis;
+    bool ok;
+    if (atBulb) ok = obbSampleVisibleFace(box.bulbCenter, box.axisX, box.axisY, box.bulbHalfSize, s.position, face, y, n, aVis);
+    else ok = obbSampleVisibleFace(glassCenter, box.axisX, box.axisY, glassHalf, s.position, face, y, n, aVis);
+    if (!ok) return float3(0);
+    float3 dir = rcSafeNormalize(y - s.position, s.normal);
+    float cosSurface = dot(s.normal, dir);
+    if (cosSurface <= 0.0f) return float3(0);
+    float pdf = obbFacePdf(glassCenter, box.axisX, box.axisY, glassHalf, s.position, dir);
+    if (bulb)
+        pdf = 0.5f * (pdf + obbFacePdf(box.bulbCenter, box.axisX, box.axisY, box.bulbHalfSize, s.position, dir));
+    if (!(pdf > 1e-8f)) return float3(0);
+
+    // Where the ray enters and leaves the fixture box (a receiver inside it
+    // starts there).
+    float3 axisZ = cross(box.axisX, box.axisY);
+    float3 r = s.position - box.center;
+    float3 o = float3(dot(r, box.axisX), dot(r, box.axisY), dot(r, axisZ));
+    float3 l = float3(dot(dir, box.axisX), dot(dir, box.axisY), dot(dir, axisZ));
+    l = select(abs(l) > 1e-9f, l, float3(1e-9f));
+    float3 t0 = (-box.halfSize - o) / l, t1 = (box.halfSize - o) / l;
+    float3 tn = min(t0, t1), tf = max(t0, t1);
+    float enter = max(max(tn.x, max(tn.y, tn.z)), 0.0f);
+    float leave = min(tf.x, min(tf.y, tf.z));
+    if (leave <= enter) return float3(0);
+
+    if (enter > 1e-3f)
+    {
+        LightSample toBox;
+        toBox.Li = float3(0); toBox.pdf = 1; toBox.dir = dir; toBox.distance = enter;
+        if (rcTriangleVisibility(s, toBox, reach, 0.0f, float2(0.5f), exclude) == 0.0f) return float3(0);
+    }
+    // Cover the near plane trimmed by rcTriangleVisibility. A thin lip on
+    // the same mesh can sit immediately in front of a painted face.
+    float trim = (box.flags & kLightExcludeEmissivePatch) != 0u ? rcPointShadowNear(reach) : 0.0f;
+    float start = max(enter - trim - 1e-3f, 1e-3f);
+    float end = leave - start + 2e-3f;
+    RcHit hit;
+    if (!rcTraceFirstSurface(s.position + dir * start, dir, end, hit)) return float3(0);
+    UniformObject obj = BINDLESS_SCENE_OBJECTS(hit.slot);
+    if (obj.emitterOwnerId != box.ownerId) return float3(0);
+    // Glass of another sub mesh is another baked light's.
+    if (box.subMesh != 0u && obj.emitterSubMesh != box.subMesh) return float3(0);
+
+    uint i = hit.primitive * 3u;
+    StandardRasterVertex a = fetchStandardRasterVertex(obj,i);
+    StandardRasterVertex b = fetchStandardRasterVertex(obj,i+1);
+    StandardRasterVertex c = fetchStandardRasterVertex(obj,i+2);
+    // Glass maps use raw mesh UVs.
+    float2 uv = a.uv + (b.uv - a.uv) * hit.bary.x + (c.uv - a.uv) * hit.bary.y;
+    // The face's frame as the bake builds it (EmissionBakeCore TriangleFrame):
+    // tangent along +U, bitangent along the bake's +V (V up, so -V here).
+    float3 e1 = mul((float3x3)obj.modelMat, b.position - a.position);
+    float3 e2 = mul((float3x3)obj.modelMat, c.position - a.position);
+    float3 normal = rcSafeNormalize(cross(e1, e2), -dir);
+    if ((box.flags & kLightExcludeEmissivePatch) != 0u)
+    {
+        float strength = paintedFaceStrength(box, hit.primitive);
+        float3 outward = dot(normal, axisZ) < 0.0f ? -normal : normal;
+        if (dot(outward,dir) >= 0.0f) return float3(0);
+        return float3(strength * cosSurface / (kRcPi * pdf));
+    }
+    float4 glow = sampleBindless2DLevel(box.glowIndex, uv, 0);
+    if (glow.a < 0.5f) return float3(0);
+    float4 lobe = sampleBindless2DLevel(box.lobeIndex, uv, 0);
+
+    float2 du = float2(b.uv.x - a.uv.x, a.uv.y - b.uv.y);
+    float2 dv = float2(c.uv.x - a.uv.x, a.uv.y - c.uv.y);
+    float det = du.x * dv.y - du.y * dv.x;
+    float3 tangent, bitangent;
+    if (det != 0.0f)
+    {
+        float flip = det > 0.0f ? 1.0f : -1.0f;
+        tangent = rcSafeNormalize((e1 * dv.y - e2 * du.y) * flip, box.axisX);
+        bitangent = rcSafeNormalize((e2 * du.x - e1 * dv.x) * flip, box.axisY);
+        bitangent = rcSafeNormalize(bitangent - tangent * dot(tangent, bitangent), box.axisY);
+    }
+    else
+    {
+        float3 m = abs(normal);
+        float3 e = m.x <= m.y ? (m.x <= m.z ? float3(1,0,0) : float3(0,0,1)) : (m.y <= m.z ? float3(0,1,0) : float3(0,0,1));
+        tangent = normalize(cross(normal, e));
+        bitangent = cross(normal, tangent);
+    }
+    // Toward the receiver, with Z on the receiver's side.
+    float3 w = float3(dot(-dir, tangent), dot(-dir, bitangent), abs(dot(-dir, normal)));
+
+    // EmissionBakeCore GlassLobeRadiance: a von Mises-Fisher lobe about the
+    // baked mean direction plus a cosine lobe, both keeping the exitance.
+    float2 p = lobe.rg * 2.0f - 1.0f;
+    float3 axis = float3(p, 1.0f - abs(p.x) - abs(p.y));
+    if (axis.z < 0.0f) axis.xy = (1.0f - abs(axis.yx)) * select(axis.xy < 0, float2(-1), float2(1));
+    axis = normalize(axis);
+    float k = 0.5f * exp2(lobe.b * 13.0f);
+    float vmf = k / (2.0f * kRcPi * (1.0f - exp(-2.0f * k))) * exp(k * (dot(axis, w) - 1.0f));
+    float meanCosine = 1.0f / tanh(k) - 1.0f / k;
+    float radiance = lobe.a * vmf / (meanCosine * max(axis.z, 0.1f)) + (1.0f - lobe.a) / kRcPi;
+
+    return glow.rgb * (box.glowScale * radiance * cosSurface / pdf);
+}
+
+// 0..1 of the light that arrives; for a light whose fixture glass is the
+// emitter, what the glass sends over the analytic estimate (not bound by 1).
+float3 rcCandidateVisibility(RcSurface s, RcCandidate c, uint2 pixel)
 {
     float2 u = rcShadowSample(pixel.x, pixel.y, gRc.tick, c.index);
     // Screen-space contact only reaches 32 units: without the triangle
     // tracer a directional light is shadowed by nearby on-screen geometry only.
     if (gRc.geometry.z == 0u || gRc.shadowDebug == 1u)
-        return rcContact(s, c.ls, c.radius, c.reach, u.x);
-    return rcTriangleVisibility(s, c.ls, c.reach, c.radius, u, c.exclude);
+        return float3(rcContact(s, c.ls, c.radius, c.reach, u.x));
+    LightExcludeBox box;
+    if (c.fixture && lightFixtureBox(c.exclude, box))
+    {
+        PointLight l = gPointLights[c.index];
+        // Most rays at the glass bring nothing and a few a lot: several a
+        // pixel before the ratio is bounded, shifted by a Hammersley set
+        // (an R2 step would repeat the next frames' rays).
+        float3 light = float3(0);
+        for (uint k = 0; k < kRcFixtureRays; ++k)
+        {
+            float2 uk = frac(u + float2(float(k) / float(kRcFixtureRays), float(reversebits(k)) * 2.3283064365386963e-10f));
+            light += rcFixtureLight(s, box, l.boxCenter(), l.boxHalfSize(), c.exclude, c.reach,
+                                    float3(uk, frac(uk.x * 64.0f)));
+        }
+        light *= c.scale / float(kRcFixtureRays);
+        return min(select(c.power > 1e-8f, light / max(c.power, 1e-8f), float3(0)), float3(kRcVisibilityMax * 4.0f));
+    }
+    return float3(rcTriangleVisibility(s, c.ls, c.reach, c.radius, u, c.exclude));
 }
 
 // Last frame's reservoir at the surface's previous pixel, if the surface was
@@ -313,7 +460,7 @@ void rcShadowBody(uint3 id, uint lane)
         if (c.type == 3u)
         {
             sunTotal += c.weight;
-            sunVisible += c.weight * rcCandidateVisibility(s, c, pixel);
+            sunVisible += c.weight * rcCandidateVisibility(s, c, pixel).x;
             continue;
         }
         total += c.power;
@@ -341,12 +488,12 @@ void rcShadowBody(uint3 id, uint lane)
     stored.light = kRcReservoirNone; stored.hash = 0; stored.m = 0; stored.ratio = 0;
     if (strongest.valid)
     {
-        float v0 = rcCandidateVisibility(s, strongest, pixel);
+        float3 v0 = rcCandidateVisibility(s, strongest, pixel);
         visible += strongest.power * v0;
         visibleSpec += strongest.spec * v0;
         if (twoStrong)
         {
-            float v1 = rcCandidateVisibility(s, glossiest, pixel);
+            float3 v1 = rcCandidateVisibility(s, glossiest, pixel);
             visible += glossiest.power * v1;
             visibleSpec += glossiest.spec * v1;
         }
@@ -371,12 +518,12 @@ void rcShadowBody(uint3 id, uint lane)
                 }
             }
             float W = weightSum / (m * chosen.weight);
-            float v = rcCandidateVisibility(s, chosen, pixel);
+            float3 v = rcCandidateVisibility(s, chosen, pixel);
             visible += chosen.power * W * v;
             visibleSpec += chosen.spec * W * v;
             // Keep the choice only while it is lit: occluded picks are not
             // reused, so pixels settle on the lights that reach them.
-            if (v > 0)
+            if (any(v > 0))
             {
                 stored.light = chosen.index;
                 stored.hash = rcLightHash(chosen.type, chosen.radius, chosen.steadyReach);

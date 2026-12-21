@@ -1,4 +1,5 @@
 #include "LuxScriptEffect.h"
+#include "system/Trace.h"
 
 #include "resources/XmlHelper.h"
 #include <tinyxml2.h>
@@ -29,7 +30,7 @@ bool cLuxScriptEffect::Load(const tString& asScriptFile, const tString& asScript
 	gmapEffectsById[mBase.mlId] = this;
 	if(mScriptObject.Load(GetName(), asScriptFile, asScriptClass, "cLuxEffect", &mBase)==false)
 	{
-		Error("Could not load effect '%s' (%s / %s)\n", GetName().c_str(), asScriptFile.c_str(), asScriptClass.c_str());
+		HPL_Error("Game", false, "Could not load effect '%s' (%s / %s)", GetName().c_str(), asScriptFile.c_str(), asScriptClass.c_str());
 		return false;
 	}
 	return true;
@@ -69,7 +70,7 @@ void cLuxScriptEffect::CreateEffectsFromFile(const tString& asFile)
 	tinyxml2::XMLElement *pRoot = pResources->LoadXmlDocument(asFile);
 	if(pRoot==NULL)
 	{
-		Error("Could not load effects file '%s'\n", asFile.c_str());
+		HPL_Error("Game", false, "Could not load effects file '%s'", asFile.c_str());
 		return;
 	}
 
@@ -89,5 +90,5 @@ void cLuxScriptEffect::CreateEffectsFromFile(const tString& asFile)
 	}
 
 	pResources->DestroyXmlDocument(pRoot);
-	Log("  Created %d script effects\n", lCount);
+	HPL_Info("Game", "  Created %d script effects", lCount);
 }

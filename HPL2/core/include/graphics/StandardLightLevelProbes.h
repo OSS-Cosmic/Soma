@@ -28,6 +28,8 @@ class cGraphics;
 class cStandardLightLevelProbes {
 public:
   static constexpr uint32_t kCapacity = 4096;
+  // Sphere integral followed by the three signed RGB directional moments.
+  static constexpr uint32_t kResultsPerProbe = 4;
   // Push-constant values in place of a probe index; the shaders match them.
   static constexpr uint32_t kNoSensor = 0xffffffffu; // not measured: draw at full level
   static constexpr uint32_t kPending = 0xfffffffeu;  // measured from next frame: draw dark
@@ -39,7 +41,7 @@ public:
   void Dispose();
 
   // The probe of the object `cookie` (iRenderable::GetUniqueCookie), measuring
-  // `centre` from now on. Returns its index for the shader, kPending for the
+  // `centre` from now on. Returns its first result index for the shader, kPending for the
   // frame before its first answer, or kNoSensor when nothing evaluates probes
   // (no cascades this frame) or all are taken.
   uint32_t Acquire(uint64_t cookie, const cVector3f &centre);

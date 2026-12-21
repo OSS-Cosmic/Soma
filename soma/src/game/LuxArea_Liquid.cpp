@@ -18,6 +18,7 @@
  */
 
 #include "LuxArea_Liquid.h"
+#include "system/Trace.h"
 
 #include "LuxMap.h"
 #include "LuxPlayer.h"
@@ -60,7 +61,7 @@ void cLuxAreaLoader_Liquid::LoadVariables(iLuxArea *apArea, cWorld *apWorld)
 	tString sPhysicsMaterial = GetVarString("PhysicsMaterial", "");
 	pLiquidArea->mpPhysicsMaterial = apWorld->GetPhysicsWorld()->GetMaterialFromName(sPhysicsMaterial);
 	if(pLiquidArea->mpPhysicsMaterial ==NULL)
-		Error("Could not load physics material '%s' for liquid area '%s'!\n",sPhysicsMaterial.c_str(), pLiquidArea->msName.c_str());
+		HPL_Error("Game", false, "Could not load physics material '%s' for liquid area '%s'!",sPhysicsMaterial.c_str(), pLiquidArea->msName.c_str());
 
 	pLiquidArea->mbHasWaves = GetVarBool("HasWaves",false);
 	pLiquidArea->mfWaveAmp = GetVarFloat("WaveAmp",0);
@@ -371,7 +372,7 @@ void cLuxArea_Liquid::LoadFromSaveData(iLuxEntity_SaveData* apSaveData)
 	{
 		mpPhysicsMaterial = mpMap->GetPhysicsWorld()->GetMaterialFromName(pData->msPhysicsMaterial);
 		if(mpPhysicsMaterial ==NULL)
-			Error("Could not load physics material '%s' for liquid area '%s'!\n",pData->msPhysicsMaterial.c_str(), msName.c_str());
+			HPL_Error("Game", false, "Could not load physics material '%s' for liquid area '%s'!",pData->msPhysicsMaterial.c_str(), msName.c_str());
 	}
 
 	kCopyFromVar(pData, mfDensity);

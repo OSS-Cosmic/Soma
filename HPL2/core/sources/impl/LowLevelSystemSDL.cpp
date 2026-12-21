@@ -54,6 +54,13 @@
 #include "impl/ScriptBind.h"
 
 #include "system/String.h"
+#include "system/Trace.h"
+#include "engine/Interface.h"
+
+#include <new>
+
+#include <csignal>
+#include <cstring>
 
 #ifndef _WIN32
 #include <clocale>
@@ -155,6 +162,100 @@ static tLogMessageCallbackFunc gpLogMessageCallbackFunc = NULL;
 
 //-----------------------------------------------------------------------
 
+//////////////////////////////////////////////////////////////////////////
+// TRACE
+//////////////////////////////////////////////////////////////////////////
+
+namespace Debug {
+
+namespace {
+
+LogLevel ParseLogLevel(const char *apValue, LogLevel aFallback) {
+  if (apValue == nullptr || apValue[0] == '\0')
+    return aFallback;
+  static const struct {
+    const char *name;
+    LogLevel level;
+  } kLevels[] = {{"disabled", LogLevel::Disabled}, {"errors", LogLevel::Errors},
+                 {"warnings", LogLevel::Warnings}, {"info", LogLevel::Info},
+                 {"debug", LogLevel::Debug},       {"trace", LogLevel::Trace}};
+  for (const auto &entry : kLevels) {
+    if (SDL_strcasecmp(apValue, entry.name) == 0)
+      return entry.level;
+  }
+  char *end = nullptr;
+  const long value = strtol(apValue, &end, 10);
+  if (end != apValue && *end == '\0' && value >= 0 && value <= 5)
+    return static_cast<LogLevel>(value);
+  return aFallback;
+}
+
+// The engine tracer is registered with Interface<ITrace> during static
+// initialisation of this translation unit (the one that owns the log writer),
+// so everything from then on reaches hpl.log. It is constructed in static
+// storage and never destroyed: reports made during static destruction must
+// still find it.
+struct EngineTraceRegistrar {
+  EngineTraceRegistrar() {
+    alignas(Trace) static unsigned char storage[sizeof(Trace)];
+    Trace *trace = new (storage) Trace();
+    trace->Init();
+    Interface<ITrace>::Register(trace);
+  }
+};
+const EngineTraceRegistrar gEngineTraceRegistrar;
+
+} // namespace
+
+//-----------------------------------------------------------------------
+
+void Trace::Init() {
+  SetLogLevel(ParseLogLevel(getenv("HPL_LOG_LEVEL"), GetLogLevel()));
+}
+
+void Trace::Output(const TraceMessage &aMessage) {
+  const tString line = FormatTraceLine(aMessage);
+  gLogWriter.Write(line);
+
+  if (gpLogMessageCallbackFunc) {
+    eLogOutputType type = eLogOutputType_Normal;
+    switch (aMessage.severity) {
+    case TraceSeverity::Assert:
+    case TraceSeverity::Error:
+      type = eLogOutputType_Error;
+      break;
+    case TraceSeverity::Fatal:
+      type = eLogOutputType_FatalError;
+      break;
+    case TraceSeverity::Warning:
+      type = eLogOutputType_Warning;
+      break;
+    case TraceSeverity::Info:
+      type = eLogOutputType_Normal;
+      break;
+    }
+    gpLogMessageCallbackFunc(type, line.c_str());
+  }
+}
+
+void Trace::OnFatal(const TraceMessage &aMessage) {
+  const tString line = FormatTraceLine(aMessage);
+#if defined(__APPLE__) || defined(__linux__)
+  SDL_Quit();
+#endif
+  // Debug builds stop in the debugger first so the stack is still there.
+#if !defined(NDEBUG)
+  Break();
+#endif
+  cPlatform::CreateMessageBox(eMsgBoxType_Error, _W("FATAL ERROR"), _W("%ls"),
+                              cString::To16Char(line).c_str());
+  exit(1);
+}
+
+} // namespace Debug
+
+//-----------------------------------------------------------------------
+
 void SetLogFile(const tWString &asFile) {
   gLogWriter.SetFileName(asFile);
   // Reports are siblings formed by appending the suffix, and the facade
@@ -162,94 +263,6 @@ void SetLogFile(const tWString &asFile) {
   cMemoryManager::SetReportPath(asFile + _W(".memreport"));
 }
 
-//-----------------------------------------------------------------------
-
-void FatalError(const char *fmt, ...) {
-  char text[4096];
-  va_list ap;
-  if (fmt == NULL)
-    return;
-  va_start(ap, fmt);
-  vsnprintf(text, sizeof(text), fmt, ap);
-  va_end(ap);
-
-  tString sMess = "FATAL ERROR: ";
-  sMess += text;
-  gLogWriter.Write(sMess);
-
-  if (gpLogMessageCallbackFunc)
-    gpLogMessageCallbackFunc(eLogOutputType_FatalError, sMess.c_str());
-
-#if defined(__APPLE__) || defined(__linux__)
-  SDL_Quit();
-#endif
-  assert(false);
-  cPlatform::CreateMessageBox(eMsgBoxType_Error, _W("FATAL ERROR"), _W("%ls"),
-                              cString::To16Char(sMess).c_str());
-
-  exit(1);
-}
-
-//-----------------------------------------------------------------------
-
-void Error(const char *fmt, ...) {
-  char text[2048];
-  va_list ap;
-  if (fmt == NULL)
-    return;
-  va_start(ap, fmt);
-  vsnprintf(text, sizeof(text), fmt, ap);
-  va_end(ap);
-
-  tString sMess = "ERROR: ";
-  sMess += text;
-  gLogWriter.Write(sMess);
-
-  if (gpLogMessageCallbackFunc)
-    gpLogMessageCallbackFunc(eLogOutputType_Error, sMess.c_str());
-}
-
-//-----------------------------------------------------------------------
-
-void Warning(const char *fmt, ...) {
-  char text[2048];
-  va_list ap;
-  if (fmt == NULL)
-    return;
-  va_start(ap, fmt);
-  vsnprintf(text, sizeof(text), fmt, ap);
-  va_end(ap);
-
-  tString sMess = "WARNING: ";
-  sMess += text;
-  gLogWriter.Write(sMess);
-
-  if (gpLogMessageCallbackFunc)
-    gpLogMessageCallbackFunc(eLogOutputType_Warning, sMess.c_str());
-}
-
-//-----------------------------------------------------------------------
-
-void Log(const char *fmt, ...) {
-  char text[4096];
-
-  if (fmt == NULL)
-    return;
-
-  va_list ap;
-  va_start(ap, fmt);
-  vsnprintf(text, sizeof(text), fmt, ap);
-  va_end(ap);
-
-  text[sizeof(text) - 1] = '\0';
-
-  tString sMess = "";
-  sMess += text;
-  gLogWriter.Write(sMess);
-
-  if (gpLogMessageCallbackFunc)
-    gpLogMessageCallbackFunc(eLogOutputType_Normal, sMess.c_str());
-}
 
 //-----------------------------------------------------------------------
 
@@ -319,15 +332,16 @@ void cScriptOutput::AddMessage(const asSMessageInfo *msg) {
 //-----------------------------------------------------------------------
 
 void cScriptOutput::Display() {
-  if (msMessage.size() > 500) {
-    while (msMessage.size() > 500) {
-      tString sSub = msMessage.substr(0, 500);
-      msMessage = msMessage.substr(500);
-      Log(sSub.c_str());
-    }
-    Log(msMessage.c_str());
-  } else {
-    Log(msMessage.c_str());
+  // One report per compiler message line: each line fits the trace buffer
+  // and the backend terminates it, so nothing is split mid-line.
+  size_t start = 0;
+  while (start < msMessage.size()) {
+    size_t end = msMessage.find('\n', start);
+    if (end == tString::npos)
+      end = msMessage.size();
+    HPL_Info("Script", "%.*s", static_cast<int>(end - start),
+             msMessage.c_str() + start);
+    start = end + 1;
   }
 }
 //-----------------------------------------------------------------------
@@ -356,7 +370,7 @@ cLowLevelSystemSDL::cLowLevelSystemSDL() {
 #endif
   mpScriptEngine = asCreateScriptEngine(ANGELSCRIPT_VERSION);
   if (mpScriptEngine == NULL) {
-    Error("Failed to start angel script!\n");
+    HPL_Error("Script", false, "Failed to start angel script!");
   }
 
   mpScriptOutput = hplNew(cScriptOutput, ());
@@ -377,7 +391,7 @@ cLowLevelSystemSDL::cLowLevelSystemSDL() {
 
   mlHandleCount = 0;
 
-  Log("-------- THE HPL ENGINE LOG ------------\n");
+  HPL_Info("System", "-------- THE HPL ENGINE LOG ------------");
   // Log("Engine build ID %s\n\n",
   //	GetBuildID_HPL2_0());
 
@@ -431,7 +445,7 @@ bool cLowLevelSystemSDL::AddScriptFunc(const tString &asFuncDecl, void *pFunc) {
   }
   if (mpScriptEngine->RegisterGlobalFunction(
           sDecl.c_str(), asFUNCTION(pFunc), asCALL_STDCALL) < 0) {
-    Error("Couldn't add func '%s'\n", sDecl.c_str());
+    HPL_Error("Script", false, "Couldn't add func '%s'", sDecl.c_str());
     return false;
   }
 
@@ -442,7 +456,7 @@ bool cLowLevelSystemSDL::AddScriptFunc(const tString &asFuncDecl, void *pFunc) {
 
 bool cLowLevelSystemSDL::AddScriptVar(const tString &asVarDecl, void *pVar) {
   if (mpScriptEngine->RegisterGlobalProperty(asVarDecl.c_str(), pVar) < 0) {
-    Error("Couldn't add var '%s'\n", asVarDecl.c_str());
+    HPL_Error("Script", false, "Couldn't add var '%s'", asVarDecl.c_str());
     return false;
   }
 

@@ -78,18 +78,18 @@ namespace hpl {
 		else if (abFullscreen)
 			mlFlags |= SDL_WINDOW_FULLSCREEN;
 
-		Log(" Setting video mode: %d x %d\n", avSize.x, avSize.y);
+		HPL_Info("Graphics", " Setting video mode: %d x %d", avSize.x, avSize.y);
 		mpWindow = SDL_CreateWindow(asCaption.c_str(), SDL_WINDOWPOS_CENTERED_DISPLAY(mlDisplay), SDL_WINDOWPOS_CENTERED_DISPLAY(mlDisplay), vRequestedSize.x, vRequestedSize.y, mlFlags);
 
 		if (mpWindow == NULL)
 		{
-			Error("Could not set display mode setting a lower one! %s\n", SDL_GetError());
+			HPL_Error("Graphics", false, "Could not set display mode setting a lower one! %s", SDL_GetError());
 			vRequestedSize = cVector2l(640, 480);
 			mpWindow = SDL_CreateWindow(asCaption.c_str(), SDL_WINDOWPOS_CENTERED_DISPLAY(mlDisplay), SDL_WINDOWPOS_CENTERED_DISPLAY(mlDisplay), vRequestedSize.x, vRequestedSize.y, mlFlags);
 
 			if (mpWindow == NULL)
 			{
-				FatalError("Unable to initialize display! %s\n", SDL_GetError());
+				HPL_Fatal("Graphics", "Unable to initialize display! %s", SDL_GetError());
 				return false;
 			}
 			else
@@ -99,7 +99,7 @@ namespace hpl {
 #if defined(__APPLE__)
 		mpMetalView = SDL_Metal_CreateView(mpWindow);
 		if (!mpMetalView)
-			FatalError("Unable to create a Metal view for the window! %s\n", SDL_GetError());
+			HPL_Fatal("Graphics", "Unable to create a Metal view for the window! %s", SDL_GetError());
 #endif
 
 		if (mbGrab)
@@ -149,7 +149,7 @@ namespace hpl {
 				break;
 #endif
 			default:
-				assert(false);
+				HPL_Assert(false);
 				break;
 			}
 		}

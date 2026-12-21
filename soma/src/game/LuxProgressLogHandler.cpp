@@ -18,6 +18,7 @@
  */
 
 #include "LuxProgressLogHandler.h"
+#include "system/Trace.h"
 
 #include "LuxMapHandler.h"
 #include "LuxMap.h"
@@ -114,7 +115,7 @@ void cLuxProgressLogHandler::CreateAndResetLogFile()
 #endif
 
 	if(mpFile==NULL)
-		Error("Could not open progress log file '%s'!\n", cString::To8Char(sPath).c_str());
+		HPL_Error("Game", false, "Could not open progress log file '%s'!", cString::To8Char(sPath).c_str());
 	else
 	{
 		fprintf(mpFile, "--- Amnesia Progress Logger ----\n");

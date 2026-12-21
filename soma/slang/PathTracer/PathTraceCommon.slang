@@ -25,6 +25,7 @@ import bindless;             // gSceneObjects, gRtAccel, lights, grid
 import Brdf;                 // SurfaceBRDF / prepareSurface / evalBrdf / sampleBrdf
 import HitInfo;
 import ILight;
+import LightExclude;
 import PerFrame.resource;
 import Fog;                  // computeFogSegment — fog along each traced path segment
 import Grid;                 // gridCellPos / gridFlattenCellIndex / gridCellValid (light grid lookup)
@@ -207,7 +208,7 @@ public void pathTraceHandleEmitterHit(inout ScatterPayload scatterPayload, uint 
 // "Mesh hit = light hit": on a hit of a mesh that owns lights (emitterOwnerId),
 // continue the ray analytically to those lights' emitters behind it. Searched
 // in the origin vertex's NEE cell (the lights its NEE could pick).
-public bool accumulateOwnedEmitterHit(inout ScatterPayload scatterPayload, uint hitOwnerId)
+public bool accumulateOwnedEmitterHit(inout ScatterPayload scatterPayload, uint hitOwnerId, uint hitSubMesh, uint primitive)
 {
     if (hitOwnerId == 0u || scatterPayload.misBsdfPdf <= 0.f) return false;
     CellLights cl;
@@ -223,6 +224,13 @@ public bool accumulateOwnedEmitterHit(inout ScatterPayload scatterPayload, uint 
     {
         ILight light = getLight(cellLightAt(cl, k));
         if (light.getOwnerId() != hitOwnerId) continue;
+        // A painted light belongs only to its emitting surface. A hit on
+        // another part of the prop must still shade that part normally.
+        LightExcludeBox box;
+        if (lightFixtureBox(light.getExcludeList(), box) &&
+            (box.flags & kLightExcludeEmissivePatch) != 0u &&
+            (box.subMesh != hitSubMesh || paintedFaceStrength(box, primitive) <= 0.0f))
+            continue;
         float  t, pdfW;
         float3 Le;
         if (light.hitEmitter(scatterPayload.origin, scatterPayload.direction, bestT, t, Le, pdfW))
@@ -268,7 +276,7 @@ public void pathTraceHandleHit(TriangleHit triangleHit, inout ScatterPayload sca
 
     // A lamp mesh hides its own emitter from the traversal: continue to it.
     const UniformObject hitObj = BINDLESS_SCENE_OBJECTS(triangleHit.instanceID);
-    if (accumulateOwnedEmitterHit(scatterPayload, hitObj.emitterOwnerId))
+    if (accumulateOwnedEmitterHit(scatterPayload, hitObj.emitterOwnerId, hitObj.emitterSubMesh, triangleHit.primitiveIndex))
         return;
 
     RayCone cone;

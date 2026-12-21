@@ -62,7 +62,7 @@ namespace hpl {
 	cSoundManager::~cSoundManager()
 	{
 		DestroyAll();
-		Log(" Done with sounds\n");
+		HPL_Info("Resources", " Done with sounds");
 	}
 
 	//-----------------------------------------------------------------------
@@ -139,8 +139,8 @@ namespace hpl {
 		{
 			iSoundData *pStream = *streamIt;
 			
-			Log("  destroying %p\n",pStream);
-			Log("   file '%s'\n", cString::To8Char(pStream->GetFullPath()).c_str());
+			HPL_Info("Resources", "  destroying %p",pStream);
+			HPL_Info("Resources", "   file '%s'", cString::To8Char(pStream->GetFullPath()).c_str());
 
 			hplDelete(pStream);
 		}

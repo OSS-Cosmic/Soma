@@ -349,6 +349,9 @@ protected:
 	// re-select on exit). Created on EnterEntFileScope, destroyed on exit/reset.
 	cLevelEditorEntFileSession* mpScopedSession;
 	int mlScopedEntityID;
+	// The scoped entity's file was rewritten by another tool: the scope holds an
+	// old copy and is left, unsaved, at the next update.
+	bool mbScopeStale = false;
 
 	// The scoped-into entity's own property box while shown on demand (the sidebar
 	// "Entity" button). NULL = hidden. Hosted directly by the editor (not by a Select

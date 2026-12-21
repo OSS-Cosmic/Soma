@@ -1,4 +1,5 @@
 #include "graphics/RIProgram.h"
+#include "system/Trace.h"
 #include "system/Platform.h"
 
 #include <algorithm>
@@ -139,7 +140,7 @@ static bool ri_d3d12_resolveBufferShape(
     const RIProgram::ShaderResourceReflection *reflection,
     const RIDescriptorBufferPayload &payload, RID3D12BufferShape &shape) {
   if (!reflection) {
-    Error("RIProgram: storage-buffer reflection is unavailable\n");
+    HPL_Error("Graphics", false, "RIProgram: storage-buffer reflection is unavailable");
     return false;
   }
   std::string type = reflection->type;
@@ -151,8 +152,8 @@ static bool ri_d3d12_resolveBufferShape(
       type.find("structured") != std::string::npos || reflection->stride != 0;
   if (reflectedRaw == reflectedStructured ||
       (reflectedStructured && reflection->stride == 0)) {
-    Error("RIProgram: storage-buffer reflection has an ambiguous/unsupported "
-          "shape\n");
+    HPL_Error("Graphics", false, "RIProgram: storage-buffer reflection has an ambiguous/unsupported "
+          "shape");
     return false;
   }
   shape.raw = reflectedRaw;
@@ -163,8 +164,7 @@ static bool ri_d3d12_resolveBufferShape(
   if ((payload.raw && !shape.raw) || (payload.structured && shape.raw) ||
       (payload.stride && payload.stride != shape.stride) ||
       (payload.raw && payload.structured)) {
-    Error(
-        "RIProgram: storage-buffer payload shape conflicts with reflection\n");
+    HPL_Error("Graphics", false, "RIProgram: storage-buffer payload shape conflicts with reflection");
     return false;
   }
   return true;
@@ -403,7 +403,7 @@ ri_readShaderMetadata(cFileSearcher *searcher, const tString &artifactName,
   std::vector<char> metadata(metadataSize);
   if (metadataSize == 0 || !cPlatform::CopyFileToBuffer(
                                metadataPath, metadata.data(), metadataSize)) {
-    FatalError("RIProgram: unable to read shader metadata '%s'\n",
+    HPL_Fatal("Graphics", "RIProgram: unable to read shader metadata '%s'",
                metadataName.c_str());
   }
 
@@ -417,7 +417,7 @@ ri_readShaderMetadata(cFileSearcher *searcher, const tString &artifactName,
       "version=" + std::to_string(RI_SHADER_ARTIFACT_VERSION) + "\n";
   if (text.substr(0, magic.size()) != magic ||
       text.find(version, magic.size()) != magic.size()) {
-    FatalError("RIProgram: invalid shader metadata magic/version for '%s'\n",
+    HPL_Fatal("Graphics", "RIProgram: invalid shader metadata magic/version for '%s'",
                artifactName.c_str());
   }
 
@@ -432,11 +432,11 @@ ri_readShaderMetadata(cFileSearcher *searcher, const tString &artifactName,
   else if (text.find(msl) != std::string_view::npos)
     format = RIShaderArtifactFormat::Msl;
   else
-    FatalError("RIProgram: shader metadata has no supported format for '%s'\n",
+    HPL_Fatal("Graphics", "RIProgram: shader metadata has no supported format for '%s'",
                artifactName.c_str());
 
   if (format == RIShaderArtifactFormat::Spirv && artifactSize < 4)
-    FatalError("RIProgram: truncated SPIR-V artifact '%s'\n",
+    HPL_Fatal("Graphics", "RIProgram: truncated SPIR-V artifact '%s'",
                artifactName.c_str());
 
   // MSL sidecars carry the same envelope and reflection-v1 linkage as DXIL
@@ -445,7 +445,7 @@ ri_readShaderMetadata(cFileSearcher *searcher, const tString &artifactName,
       format == RIShaderArtifactFormat::Msl) {
     for (const char *key : {"source=", "stage=", "entry=", "reflection="}) {
       if (text.find(key) == std::string_view::npos)
-        FatalError("RIProgram: DXIL metadata missing '%s' for '%s'\n", key,
+        HPL_Fatal("Graphics", "RIProgram: DXIL metadata missing '%s' for '%s'", key,
                    artifactName.c_str());
     }
     // The sidecar's stage/entry map is authoritative. Slang omits "stage" from
@@ -454,32 +454,30 @@ ri_readShaderMetadata(cFileSearcher *searcher, const tString &artifactName,
     RIShaderArtifactMeta meta;
     if (!ri_parseShaderArtifactEntries(ri_metadataValue(text, "entry="),
                                        ri_metadataValue(text, "stage="), meta))
-      FatalError(
-          "RIProgram: DXIL metadata has an unusable stage/entry map for '%s'\n",
+      HPL_Fatal("Graphics", "RIProgram: DXIL metadata has an unusable stage/entry map for '%s'",
           artifactName.c_str());
 
     const size_t reflectionPos = text.find("reflection=");
     const size_t reflectionEnd = text.find('\n', reflectionPos);
     if (reflectionEnd == reflectionPos + strlen("reflection=") ||
         reflectionEnd == std::string_view::npos)
-      FatalError(
-          "RIProgram: DXIL metadata has no reflection linkage for '%s'\n",
+      HPL_Fatal("Graphics", "RIProgram: DXIL metadata has no reflection linkage for '%s'",
           artifactName.c_str());
     const tString reflectionName(
         text.substr(reflectionPos + strlen("reflection="),
                     reflectionEnd - reflectionPos - strlen("reflection=")));
     const tWString reflectionPath = searcher->GetFilePath(reflectionName);
     if (reflectionPath == _W(""))
-      FatalError("RIProgram: missing DXIL reflection '%s' for '%s'\n",
+      HPL_Fatal("Graphics", "RIProgram: missing DXIL reflection '%s' for '%s'",
                  reflectionName.c_str(), artifactName.c_str());
     const unsigned long reflectionSize = cPlatform::GetFileSize(reflectionPath);
     if (reflectionSize == 0)
-      FatalError("RIProgram: empty DXIL reflection '%s'\n",
+      HPL_Fatal("Graphics", "RIProgram: empty DXIL reflection '%s'",
                  reflectionName.c_str());
     std::vector<char> reflection(reflectionSize);
     if (!cPlatform::CopyFileToBuffer(reflectionPath, reflection.data(),
                                      reflectionSize))
-      FatalError("RIProgram: could not read DXIL reflection '%s'\n",
+      HPL_Fatal("Graphics", "RIProgram: could not read DXIL reflection '%s'",
                  reflectionName.c_str());
     if (reflectionJson)
       reflectionJson->assign(reflection.data(), reflection.size());
@@ -490,14 +488,14 @@ ri_readShaderMetadata(cFileSearcher *searcher, const tString &artifactName,
     // entry-point envelope here rather than rejecting resource-free shaders.
     for (const char *key : {"\"entryPoints\"", "\"name\""}) {
       if (reflectionText.find(key) == std::string_view::npos)
-        FatalError("RIProgram: DXIL reflection '%s' missing '%s'\n",
+        HPL_Fatal("Graphics", "RIProgram: DXIL reflection '%s' missing '%s'",
                    reflectionName.c_str(), key);
     }
     if (!meta.isLibrary()) {
       // Single-stage artifacts must still carry a reflected stage; only the
       // ray-tracing entry points in a library are allowed to omit it.
       if (reflectionText.find("\"stage\"") == std::string_view::npos)
-        FatalError("RIProgram: DXIL reflection '%s' missing '\"stage\"'\n",
+        HPL_Fatal("Graphics", "RIProgram: DXIL reflection '%s' missing '\"stage\"'",
                    reflectionName.c_str());
     } else {
       // A library's reflection may legitimately omit "stage", so instead
@@ -511,7 +509,7 @@ ri_readShaderMetadata(cFileSearcher *searcher, const tString &artifactName,
               ? nullptr
               : ri_member(document, RI_SHADER_REFLECTION_ENTRY_POINTS_KEY);
       if (!entries || !entries->IsArray())
-        FatalError("RIProgram: DXIL reflection '%s' has no entryPoints array\n",
+        HPL_Fatal("Graphics", "RIProgram: DXIL reflection '%s' has no entryPoints array",
                    reflectionName.c_str());
       for (const auto &declared : meta.entries) {
         const bool present = std::any_of(
@@ -521,8 +519,8 @@ ri_readShaderMetadata(cFileSearcher *searcher, const tString &artifactName,
                      declared.entry == name->GetString();
             });
         if (!present)
-          FatalError("RIProgram: DXIL reflection '%s' does not describe entry "
-                     "'%s' declared by '%s'\n",
+          HPL_Fatal("Graphics", "RIProgram: DXIL reflection '%s' does not describe entry "
+                     "'%s' declared by '%s'",
                      reflectionName.c_str(), declared.entry.c_str(),
                      metadataName.c_str());
       }
@@ -715,10 +713,10 @@ ri_parseShaderReflection(const std::string &json, const char *requestedEntry,
   auto document = std::make_shared<rapidjson::Document>();
   document->Parse(json.data(), json.size());
   if (document->HasParseError() || !document->IsObject())
-    FatalError("RIProgram: invalid reflection-v1 JSON\n");
+    HPL_Fatal("Graphics", "RIProgram: invalid reflection-v1 JSON");
   const auto *entries = ri_member(*document, "entryPoints");
   if (!entries || !entries->IsArray())
-    FatalError("RIProgram: reflection has no entryPoints\n");
+    HPL_Fatal("Graphics", "RIProgram: reflection has no entryPoints");
   const rapidjson::Value *entry = nullptr;
   for (const auto &candidate : entries->GetArray()) {
     const auto *name = ri_member(candidate, "name");
@@ -734,12 +732,11 @@ ri_parseShaderReflection(const std::string &json, const char *requestedEntry,
          stage->GetString() != std::string(requestedStage)))
       continue;
     if (entry)
-      FatalError(
-          "RIProgram: requested entry point is ambiguous in reflection\n");
+      HPL_Fatal("Graphics", "RIProgram: requested entry point is ambiguous in reflection");
     entry = &candidate;
   }
   if (!entry)
-    FatalError("RIProgram: requested entry point is absent from reflection\n");
+    HPL_Fatal("Graphics", "RIProgram: requested entry point is absent from reflection");
 
   auto result = std::make_shared<RIProgram::ShaderReflection>();
   result->json = std::make_shared<const std::string>(json);
@@ -754,7 +751,7 @@ ri_parseShaderReflection(const std::string &json, const char *requestedEntry,
   if (result->stage.empty() && requestedStage)
     result->stage = requestedStage;
   if (result->stage.empty())
-    FatalError("RIProgram: reflection entry point has no stage\n");
+    HPL_Fatal("Graphics", "RIProgram: reflection entry point has no stage");
   ri_find_push_constant(*entry, result->pushConstants);
   if (!result->pushConstants.present) {
     if (const auto *globalScope = ri_member(*document, "globalScope"))
@@ -874,7 +871,7 @@ static bool ri_d3d12ComputeRootPath(VkPipelineBindPoint bindPoint) {
 
 static void ri_log_d3d12_blob(const char *prefix, ID3DBlob *blob) {
   if (blob && blob->GetBufferPointer() && blob->GetBufferSize())
-    Log("RI: %s: %.*s\n", prefix, static_cast<int>(blob->GetBufferSize()),
+    HPL_Info("Graphics", "RI: %s: %.*s", prefix, static_cast<int>(blob->GetBufferSize()),
         static_cast<const char *>(blob->GetBufferPointer()));
 }
 #endif
@@ -896,7 +893,7 @@ static VkDescriptorType ri_vk_BindlessDescriptorType(uint8_t t) {
   case RI_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
     return VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
   }
-  FatalError("Invalid RIDescriptor type: %u\n", static_cast<unsigned>(t));
+  HPL_Fatal("Graphics", "Invalid RIDescriptor type: %u", static_cast<unsigned>(t));
   return VK_DESCRIPTOR_TYPE_MAX_ENUM;
 }
 
@@ -960,7 +957,7 @@ static void vkDescriptorSetAlloc(struct RIDevice *device,
         VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR,
         (uint32_t)programDescriptor->accelerationStructureMaxNum *
             DESCRIPTOR_MAX_SIZE};
-  assert(descriptorPoolLen < ARRAY_COUNT(descriptorPoolSize));
+  HPL_Assert(descriptorPoolLen < ARRAY_COUNT(descriptorPoolSize));
   const VkDescriptorPoolCreateInfo info = {
       VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
       NULL,
@@ -979,7 +976,7 @@ static void vkDescriptorSetAlloc(struct RIDevice *device,
     info.pNext = NULL;
     info.descriptorPool = poolSlot.vk.handle;
     info.descriptorSetCount = 1;
-    assert(programDescriptor->vk.setLayout != VK_NULL_HANDLE);
+    HPL_Assert(programDescriptor->vk.setLayout != VK_NULL_HANDLE);
     info.pSetLayouts = &programDescriptor->vk.setLayout;
     VK_WrapResult(
         vkAllocateDescriptorSets(device->vk.device, &info, &slot->vk.handle));
@@ -1046,15 +1043,14 @@ VkStencilOpState ri_vk_stencilFace(const RIStencilFaceDesc &face,
 
 void ri_vk_buildGraphicsPipeline(const RIGraphicsPipelineDesc &desc,
                                  RIVkGraphicsPipelineScratch &out) {
-  assert(desc.vertexInput.bindingCount <= RI_MAX_VERTEX_BINDINGS);
-  assert(desc.vertexInput.attributeCount <= RI_MAX_VERTEX_ATTRIBUTES);
-  assert(desc.blendCount <= RI_MAX_COLOR_ATTACHMENTS);
-  assert(desc.renderTarget.colorCount <= RI_MAX_COLOR_ATTACHMENTS);
+  HPL_Assert(desc.vertexInput.bindingCount <= RI_MAX_VERTEX_BINDINGS);
+  HPL_Assert(desc.vertexInput.attributeCount <= RI_MAX_VERTEX_ATTRIBUTES);
+  HPL_Assert(desc.blendCount <= RI_MAX_COLOR_ATTACHMENTS);
+  HPL_Assert(desc.renderTarget.colorCount <= RI_MAX_COLOR_ATTACHMENTS);
   // A colour attachment without a matching blend state (or vice versa) is a
   // pipeline that cannot be created on D3D12 and is almost always a call-site
   // slip on Vulkan. Catch it here rather than in a backend validation layer.
-  assert(desc.blendCount == desc.renderTarget.colorCount &&
-         "blendCount must match renderTarget.colorCount");
+  HPL_Assert(desc.blendCount == desc.renderTarget.colorCount, "blendCount must match renderTarget.colorCount");
 
   for (uint32_t i = 0; i < desc.vertexInput.bindingCount; ++i) {
     const RIVertexBindingDesc &b = desc.vertexInput.bindings[i];
@@ -1176,8 +1172,7 @@ void RIProgram::bindPipeline(struct RIDevice *device, struct RICmd *cmd,
   }
 #endif
 #if (DEVICE_IMPL_VULKAN)
-  assert(shaderBin[PROGRAM_STAGE_COMPUTE].buf.empty() &&
-         "compute-only programs must use bindComputePipeline");
+  HPL_Assert(shaderBin[PROGRAM_STAGE_COMPUTE].buf.empty(), "compute-only programs must use bindComputePipeline");
   RIVkGraphicsPipelineScratch scratch;
   ri_vk_buildGraphicsPipeline(desc, scratch);
   VkGraphicsPipelineCreateInfo *pipelineCreateInfo = &scratch.createInfo;
@@ -1224,7 +1219,7 @@ void RIProgram::bindPipeline(struct RIDevice *device, struct RICmd *cmd,
           shaderBin[PROGRAM_STAGE_FRAGMENT].entryPoint.c_str();
       numModules++;
     } else {
-      assert(false && "failed to resolve bin");
+      HPL_Assert(false, "failed to resolve bin");
     }
     pipelineCreateInfo->pStages = stageCreateInfo;
     pipelineCreateInfo->basePipelineIndex = -1;
@@ -1278,8 +1273,7 @@ void RIProgram::bindComputePipeline(struct RIDevice *device, struct RICmd *cmd,
   VkPipeline pipelineHandle = VK_NULL_HANDLE;
   auto it = pipeline.find(pipelineHash);
   if (it == pipeline.end()) {
-    assert(shaderBin[PROGRAM_STAGE_COMPUTE].buf.size() > 0 &&
-           "no compute shader binary");
+    HPL_Assert(shaderBin[PROGRAM_STAGE_COMPUTE].buf.size() > 0, "no compute shader binary");
     VkShaderModule module = VK_NULL_HANDLE;
     const VkShaderModuleCreateInfo moduleCreateInfo = {
         VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
@@ -1390,7 +1384,7 @@ void RIProgram::bindRayTracingPipeline(struct RIDevice *device,
       stageIdx[i] = (int32_t)stageCount;
       stageCount++;
     }
-    assert(stageIdx[0] >= 0 && "ray-tracing pipeline requires a raygen shader");
+    HPL_Assert(stageIdx[0] >= 0, "ray-tracing pipeline requires a raygen shader");
 
     // Group layout: 1 raygen, 1 miss (optional), hit groups (optional),
     // 1 callable (optional). Hit group 0 is always the triangles group
@@ -1443,8 +1437,7 @@ void RIProgram::bindRayTracingPipeline(struct RIDevice *device,
       hitGroupCount++;
     }
     if (stageIdx[4] >= 0) {
-      assert(hitGroupCount == 1 &&
-             "a procedural hit group needs the triangles group at hit index 0");
+      HPL_Assert(hitGroupCount == 1, "a procedural hit group needs the triangles group at hit index 0");
       groups[groupCount].sType =
           VK_STRUCTURE_TYPE_RAY_TRACING_SHADER_GROUP_CREATE_INFO_KHR;
       groups[groupCount].type =
@@ -1574,8 +1567,8 @@ void RIProgram::bindRayTracingPipeline(struct RIDevice *device,
   (void)debugName;
   (void)desc;
   // Reached only when the active target is neither of the compiled backends.
-  FatalError("RIProgram: no ray-tracing pipeline implementation for the "
-             "active backend\n");
+  HPL_Fatal("Graphics", "RIProgram: no ray-tracing pipeline implementation for the "
+             "active backend");
 #endif
 }
 
@@ -1589,8 +1582,7 @@ void RIProgram::traceRays(struct RICmd *cmd, hash_t pipelineHash,
 #endif
 #if (DEVICE_IMPL_VULKAN)
   auto it = rtPipeline.find(pipelineHash);
-  assert(it != rtPipeline.end() &&
-         "traceRays called before bindRayTracingPipeline");
+  HPL_Assert(it != rtPipeline.end(), "traceRays called before bindRayTracingPipeline");
   const auto &slot = it->second.vk;
   vkCmdTraceRaysKHR(cmd->vk.cmd, &slot.raygenRegion, &slot.missRegion,
                     &slot.hitRegion, &slot.callableRegion, width, height,
@@ -1608,14 +1600,13 @@ void RIProgram::traceRaysIndirect(struct RICmd *cmd, hash_t pipelineHash,
     (void)cmd;
     (void)pipelineHash;
     (void)indirectAddress;
-    FatalError("RIProgram: traceRaysIndirect requires the Vulkan backend\n");
+    HPL_Fatal("Graphics", "RIProgram: traceRaysIndirect requires the Vulkan backend");
     return;
   }
 #endif
 #if (DEVICE_IMPL_VULKAN)
   auto it = rtPipeline.find(pipelineHash);
-  assert(it != rtPipeline.end() &&
-         "traceRaysIndirect called before bindRayTracingPipeline");
+  HPL_Assert(it != rtPipeline.end(), "traceRaysIndirect called before bindRayTracingPipeline");
   const auto &slot = it->second.vk;
   vkCmdTraceRaysIndirectKHR(cmd->vk.cmd, &slot.raygenRegion, &slot.missRegion,
                             &slot.hitRegion, &slot.callableRegion,
@@ -1627,7 +1618,7 @@ void RIProgram::traceRaysIndirect(struct RICmd *cmd, hash_t pipelineHash,
   // Deliberately not implemented on D3D12 -- see the header. Failing loudly
   // beats the silent no-op this used to be, which would have dropped every
   // indirect trace on the floor.
-  FatalError("RIProgram: traceRaysIndirect requires the Vulkan backend\n");
+  HPL_Fatal("Graphics", "RIProgram: traceRaysIndirect requires the Vulkan backend");
 #endif
 }
 
@@ -1646,13 +1637,12 @@ void RIProgram::bindDescriptors(struct RIDevice *device, struct RICmd *cmd,
       const DescriptorBinding &b = bindings[i];
       if (b.useSlot) {
         // Slot-addressed bindings only come from NRD, which Metal lacks.
-        assert(false && "RIProgram::bindDescriptors (Metal): slot bindings "
+        HPL_Assert(false && "RIProgram::bindDescriptors (Metal): slot bindings "
                         "are unsupported");
         continue;
       }
       // Discrete Metal bindings carry no arrays (see BindlessAccess.h).
-      assert(b.registerOffset == 0 &&
-             "RIProgram::bindDescriptors (Metal): arrayed discrete binding");
+      HPL_Assert(b.registerOffset == 0, "RIProgram::bindDescriptors (Metal): arrayed discrete binding");
       if (b.descriptor.isEmpty())
         continue;
       RIMTL_ProgramBindDescriptor(impl.mtl.state, *cmd, b.handle.hash,
@@ -2122,16 +2112,16 @@ void RIProgram::bindDescriptors(struct RIDevice *device, struct RICmd *cmd,
             r->d3d12DescriptorOffset + bindings[i].registerOffset >=
                 (r->d3d12Sampler ? entry.samplerCount
                                  : entry.allocation.resourceCount)) {
-          Error("RIProgram: D3D12 reflected descriptor offset exceeds "
-                "allocated table\n");
+          HPL_Error("Graphics", false, "RIProgram: D3D12 reflected descriptor offset exceeds "
+                "allocated table");
           return false;
         }
         const uint32_t n =
             r->d3d12DescriptorOffset + bindings[i].registerOffset;
         if (r->d3d12Sampler) {
           if (d.type != RI_DESCRIPTOR_TYPE_SAMPLER) {
-            Error("RIProgram: D3D12 sampler binding has incompatible "
-                  "descriptor\n");
+            HPL_Error("Graphics", false, "RIProgram: D3D12 sampler binding has incompatible "
+                  "descriptor");
             return false;
           }
           samplerDescs[n] = d.payload.sampler.d3d12Desc;
@@ -2154,21 +2144,20 @@ void RIProgram::bindDescriptors(struct RIDevice *device, struct RICmd *cmd,
           } else if (d.type == RI_DESCRIPTOR_TYPE_SAMPLED_IMAGE) {
             D3D12_SHADER_RESOURCE_VIEW_DESC v = {};
             if (!ri_d3d12_texture_view(v, d.payload.texture)) {
-              Error("RIProgram: invalid D3D12 sampled-image view payload\n");
+              HPL_Error("Graphics", false, "RIProgram: invalid D3D12 sampled-image view payload");
               return false;
             }
             device->d3d12.device->CreateShaderResourceView(resource, &v, cpu);
           } else if (d.type == RI_DESCRIPTOR_TYPE_STORAGE_IMAGE) {
             D3D12_UNORDERED_ACCESS_VIEW_DESC v = {};
             if (!ri_d3d12_texture_uav(v, d.payload.texture, resource)) {
-              Error("RIProgram: invalid D3D12 storage-image view payload\n");
+              HPL_Error("Graphics", false, "RIProgram: invalid D3D12 storage-image view payload");
               return false;
             }
             device->d3d12.device->CreateUnorderedAccessView(resource, nullptr,
                                                             &v, cpu);
           } else if (!resource) {
-            Error(
-                "RIProgram: D3D12 descriptor has no native resource payload\n");
+            HPL_Error("Graphics", false, "RIProgram: D3D12 descriptor has no native resource payload");
             return false;
           } else if (d.type == RI_DESCRIPTOR_TYPE_UNIFORM_BUFFER) {
             D3D12_CONSTANT_BUFFER_VIEW_DESC v = {
@@ -2207,13 +2196,12 @@ void RIProgram::bindDescriptors(struct RIDevice *device, struct RICmd *cmd,
               v.Buffer.StructureByteStride = shape.raw ? 0 : shape.stride;
               v.Buffer.Flags = shape.raw ? D3D12_BUFFER_UAV_FLAG_RAW
                                          : D3D12_BUFFER_UAV_FLAG_NONE;
-              assert(ri_d3d12_bufferAllowsUav(resource) &&
-                     "RIProgram: storage buffer bound as a UAV was created without UAV support (host-mapped buffers are read-only)");
+              HPL_Assert(ri_d3d12_bufferAllowsUav(resource), "RIProgram: storage buffer bound as a UAV was created without UAV support (host-mapped buffers are read-only)");
               device->d3d12.device->CreateUnorderedAccessView(resource, nullptr,
                                                               &v, cpu);
             }
           } else {
-            Error("RIProgram: unsupported D3D12 descriptor payload type\n");
+            HPL_Error("Graphics", false, "RIProgram: unsupported D3D12 descriptor payload type");
             return false;
           }
         }
@@ -2248,9 +2236,9 @@ void RIProgram::bindDescriptors(struct RIDevice *device, struct RICmd *cmd,
           d3d12ArenaExhaustedReported = true;
           RIDescriptorArenaStats s;
           getDescriptorArenaStats(device, &s);
-          Error("RIProgram: D3D12 sampler heap exhausted (%u samplers "
+          HPL_Error("Graphics", false, "RIProgram: D3D12 sampler heap exhausted (%u samplers "
                 "requested; %u/%u sampler slots live across %u shared "
-                "tables, %u referenced)\n",
+                "tables, %u referenced)",
                 entry.samplerCount, s.samplerLive, s.samplerCapacity,
                 s.samplerTables, s.samplerTablesReferenced);
         }
@@ -2302,8 +2290,8 @@ void RIProgram::bindDescriptors(struct RIDevice *device, struct RICmd *cmd,
         const uint32_t capacity = r.d3d12Sampler ? samplerCount : resourceCount;
         if (r.d3d12DescriptorOffset > capacity ||
             count > capacity - r.d3d12DescriptorOffset) {
-          Error("RIProgram: reflected D3D12 descriptor layout exceeds arena "
-                "table\n");
+          HPL_Error("Graphics", false, "RIProgram: reflected D3D12 descriptor layout exceeds arena "
+                "table");
           return;
         }
       }
@@ -2337,17 +2325,16 @@ void RIProgram::bindDescriptors(struct RIDevice *device, struct RICmd *cmd,
                                      &entry.allocation)) {
           if (!d3d12ArenaExhaustedReported) {
             d3d12ArenaExhaustedReported = true;
-            Error(
-                "RIProgram: D3D12 resource descriptor arena exhausted (%u "
-                "descriptors requested, %zu tables cached)\n",
+            HPL_Error("Graphics", false, "RIProgram: D3D12 resource descriptor arena exhausted (%u "
+                "descriptors requested, %zu tables cached)",
                 resourceCount, d3d12DescriptorCache.size());
             RIDescriptorArenaStats s;
             if (getDescriptorArenaStats(device, &s))
-              Error("RIProgram: D3D12 arena usage — resources: bumped %u/%u, "
+              HPL_Error("Graphics", false, "RIProgram: D3D12 arena usage — resources: bumped %u/%u, "
                     "live %u, free %u, pending %u, retired %u | samplers: "
                     "bumped %u/%u, live %u, free %u, pending %u, retired %u | "
                     "%u live / %u pending allocations, %u cached tables "
-                    "across all programs\n",
+                    "across all programs",
                     s.resourceBumped, s.resourceCapacity, s.resourceLive,
                     s.resourceFree, s.resourcePending, s.resourceRetired,
                     s.samplerBumped, s.samplerCapacity, s.samplerLive,
@@ -2471,7 +2458,7 @@ void RIProgram::bindDescriptors(struct RIDevice *device, struct RICmd *cmd,
           continue;
         hash = hash_u64(hash, refl->hash);
         hash = hash_u64(hash, bindings[i].registerOffset);
-        assert(bindings[i].descriptor.cookie != 0);
+        HPL_Assert(bindings[i].descriptor.cookie != 0);
         hash = hash_u64(hash, bindings[i].descriptor.cookie);
       }
 #if !defined(NDEBUG)
@@ -2499,11 +2486,11 @@ void RIProgram::bindDescriptors(struct RIDevice *device, struct RICmd *cmd,
               hash_u64(hash_u32(HASH_INITIAL_VALUE, setIndex), refl.hash);
           if (!m_reportedUnwrittenBindings.insert(reportKey).second)
             continue;
-          Error("RIProgram(%s): descriptor set %u binding %u '%s' is reflected "
+          HPL_Error("Graphics", false, "RIProgram(%s): descriptor set %u binding %u '%s' is reflected "
                 "by the shader but was never written%s — the shader will read "
                 "an undefined descriptor (VUID-vkCmdDrawIndexed-None-08114). "
                 "Add it to the DescriptorBinding list, or construct it with "
-                "optional=true if it may legitimately be empty.\n",
+                "optional=true if it may legitimately be empty.",
                 m_debugName.c_str(), setIndex, (unsigned)refl.baseRegisterIndex,
                 refl.debugName.c_str(),
                 setNeverBound ? " (the caller supplied nothing at all for this "
@@ -2582,7 +2569,7 @@ void RIProgram::bindDescriptors(struct RIDevice *device, struct RICmd *cmd,
             break;
           }
           default:
-            assert(false);
+            HPL_Assert(false);
             break;
           }
         }
@@ -3287,8 +3274,8 @@ bool RIBindlessDescriptorSet::writeDescriptors(
     for (const WriteBinding &w : writes)
       if (!RIMTL_BindlessWrite(*device, mtl.state, w.binding, w.arrayElement,
                                w.descriptor, true)) {
-        hpl::Error("RIBindlessDescriptorSet::writeDescriptors (Metal): rejected "
-                   "write to binding %u element %u\n",
+        HPL_Error("Graphics", false, "RIBindlessDescriptorSet::writeDescriptors (Metal): rejected "
+                   "write to binding %u element %u",
                    w.binding, w.arrayElement);
         return false;
       }
@@ -3363,7 +3350,7 @@ bool RIBindlessDescriptorSet::writeDescriptors(
         break;
       }
       default:
-        assert(false && "RIBindlessDescriptorSet::writeDescriptors: "
+        HPL_Assert(false && "RIBindlessDescriptorSet::writeDescriptors: "
                         "unsupported descriptor type");
         break;
       }
@@ -3578,9 +3565,8 @@ bool RIBindlessDescriptorSet::writeDescriptors(
         }
       }
       if (!valid) {
-        hpl::Warning(
-            "RIBindlessDescriptorSet::writeDescriptors (D3D12): rejected "
-            "write binding=%u element=%u type=%u%s\n",
+        HPL_Warning("Graphics", false, "RIBindlessDescriptorSet::writeDescriptors (D3D12): rejected "
+            "write binding=%u element=%u type=%u%s",
             write.binding, write.arrayElement, unsigned(write.descriptor.type),
             binding ? "" : " (binding not in set)");
         allWritesValid = false;
@@ -3599,10 +3585,9 @@ bool RIBindlessDescriptorSet::writeDescriptors(
             slot >= d3d12.resources.size() ||
             d3d12.resources[size_t(slot)] != nullptr;
         if (live) {
-          hpl::Warning(
-              "RIBindlessDescriptorSet::writeDescriptors (D3D12): rejected "
+          HPL_Warning("Graphics", false, "RIBindlessDescriptorSet::writeDescriptors (D3D12): rejected "
               "write binding=%u element=%u; the slot is live and no "
-              "completed fence was supplied\n",
+              "completed fence was supplied",
               write.binding, write.arrayElement);
           allWritesValid = false;
         }
@@ -3736,9 +3721,8 @@ bool RIBindlessDescriptorSet::writeDescriptors(
           desc.Buffer.StructureByteStride = raw ? 0 : stride;
           desc.Buffer.Flags =
               raw ? D3D12_BUFFER_UAV_FLAG_RAW : D3D12_BUFFER_UAV_FLAG_NONE;
-          assert(ri_d3d12_bufferAllowsUav(
-                     descriptor.payload.buffer.nativeResource) &&
-                 "RIProgram: storage buffer bound as a UAV was created without UAV support (host-mapped buffers are read-only)");
+          HPL_Assert(ri_d3d12_bufferAllowsUav(
+                     descriptor.payload.buffer.nativeResource), "RIProgram: storage buffer bound as a UAV was created without UAV support (host-mapped buffers are read-only)");
           device->d3d12.device->CreateUnorderedAccessView(
               descriptor.payload.buffer.nativeResource, nullptr, &desc, cpu);
         }
@@ -3804,17 +3788,17 @@ RIProgram::loadShaderArtifact(cFileSearcher *searcher, const tString &asName,
   }
   tWString sPath = searcher->GetFilePath(artifactName);
   if (sPath == _W("")) {
-    FatalError("Couldn't find shader artifact '%s' in resources!\n",
+    HPL_Fatal("Graphics", "Couldn't find shader artifact '%s' in resources!",
                artifactName.c_str());
     return artifact;
   }
   unsigned int fileSize = cPlatform::GetFileSize(sPath);
   if (fileSize == 0)
-    FatalError("RIProgram: shader artifact '%s' is empty\n",
+    HPL_Fatal("Graphics", "RIProgram: shader artifact '%s' is empty",
                artifactName.c_str());
   auto bytes = std::make_shared<std::vector<char>>(fileSize);
   if (!cPlatform::CopyFileToBuffer(sPath, bytes->data(), fileSize))
-    FatalError("RIProgram: could not read shader artifact '%s'\n",
+    HPL_Fatal("Graphics", "RIProgram: could not read shader artifact '%s'",
                artifactName.c_str());
   artifact.format = ri_detectShaderFormat(
       std::span<const char>(bytes->data(), bytes->size()));
@@ -3830,8 +3814,8 @@ RIProgram::loadShaderArtifact(cFileSearcher *searcher, const tString &asName,
     const RIShaderArtifactFormat format = ri_readShaderMetadata(
         searcher, artifactName, result.size(), &reflectionJson, &artifactMeta);
     if (format != RIShaderArtifactFormat::Msl)
-      FatalError("RIProgram: shader metadata format does not match active "
-                 "backend for '%s'\n",
+      HPL_Fatal("Graphics", "RIProgram: shader metadata format does not match active "
+                 "backend for '%s'",
                  artifactName.c_str());
     artifact.format = format;
     auto reflection = std::make_shared<ShaderReflection>();
@@ -3851,14 +3835,13 @@ RIProgram::loadShaderArtifact(cFileSearcher *searcher, const tString &asName,
     metadataFormat = format;
     const RIShaderArtifactFormat expected = RIShaderArtifactFormat::Dxil;
     if (format != expected)
-      FatalError("RIProgram: shader metadata format does not match active "
-                 "backend for '%s'\n",
+      HPL_Fatal("Graphics", "RIProgram: shader metadata format does not match active "
+                 "backend for '%s'",
                  artifactName.c_str());
     if (RIIsTargetSelected(RI_DEVICE_API_D3D12) &&
         ri_detectShaderFormat(
             std::span<const char>(bytes->data(), bytes->size())) != format)
-      FatalError(
-          "RIProgram: shader artifact bytes do not match metadata for '%s'\n",
+      HPL_Fatal("Graphics", "RIProgram: shader artifact bytes do not match metadata for '%s'",
           artifactName.c_str());
     artifact.format = metadataFormat;
     // A production DXIL library can contain several entry points. Retain the
@@ -3918,10 +3901,9 @@ ri_merge_push_constant_range(RIPushConstantRange &range,
   if (!push.size || (push.offset & 3u) || (push.size & 3u) ||
       push.offset > UINT32_MAX - push.size ||
       (push.offset + push.size) / 4 > 64)
-    FatalError(
-        "RIProgram '%s': %s (%s) has an invalid D3D12 push-constant range\n"
+    HPL_Fatal("Graphics", "RIProgram '%s': %s (%s) has an invalid D3D12 push-constant range\n"
         "  offset=%u size=%u: both must be 4-byte aligned and (offset+size)/4 "
-        "must not exceed 64 DWORDs\n",
+        "must not exceed 64 DWORDs",
         program, ri_push_label(reflection.stage),
         ri_push_label(reflection.entryPoint), push.offset, push.size);
   if (!range.present) {
@@ -3938,8 +3920,7 @@ ri_merge_push_constant_range(RIPushConstantRange &range,
       range.registerIndex == push.registerIndex &&
       range.registerSpace == push.registerSpace)
     return;
-  FatalError(
-      "RIProgram '%s': conflicting reflected D3D12 push-constant ranges across "
+  HPL_Fatal("Graphics", "RIProgram '%s': conflicting reflected D3D12 push-constant ranges across "
       "shader stages\n"
       "  one root signature serves every stage, so 'gPushConstants' must land "
       "on the same register in all of them.\n"
@@ -3950,7 +3931,7 @@ ri_merge_push_constant_range(RIPushConstantRange &range,
       "  Pin the block with HPL_PUSH_CONSTANT_REGISTER "
       "(soma/slang/HostDefinitions.h).\n"
       "  %s (%s): offset=%u size=%u register=b%u space=%u\n"
-      "  %s (%s): offset=%u size=%u register=b%u space=%u\n",
+      "  %s (%s): offset=%u size=%u register=b%u space=%u",
       program, ri_push_label(range.stage), ri_push_label(range.entryPoint),
       range.offset, range.size, range.registerIndex, range.registerSpace,
       ri_push_label(reflection.stage), ri_push_label(reflection.entryPoint),
@@ -4025,12 +4006,12 @@ static bool ri_create_reflected_d3d12_root_signature(
             resource.unbounded ? 1u : std::max(1u, resource.arrayCount);
         if (!binding.descriptorCount || (binding.descriptorCount != UINT_MAX &&
                                          binding.descriptorCount < needed))
-          FatalError("RIProgram: external D3D12 binding '%s' has insufficient "
-                     "descriptors\n",
+          HPL_Fatal("Graphics", "RIProgram: external D3D12 binding '%s' has insufficient "
+                     "descriptors",
                      resource.name.c_str());
         if (bindingOut)
-          FatalError("RIProgram: reflected D3D12 resource '%s' matches "
-                     "multiple external layouts\n",
+          HPL_Fatal("Graphics", "RIProgram: reflected D3D12 resource '%s' matches "
+                     "multiple external layouts",
                      resource.name.c_str());
         setOut = set;
         bindingOut = &binding;
@@ -4065,13 +4046,12 @@ static bool ri_create_reflected_d3d12_root_signature(
               (!prior.format.empty() && !r.format.empty() &&
                prior.format != r.format);
           if (shapeConflict)
-            FatalError(
-                "RIProgram: conflicting reflected D3D12 resource '%s' across "
+            HPL_Fatal("Graphics", "RIProgram: conflicting reflected D3D12 resource '%s' across "
                 "shader stages\n"
                 "  %s: class=%u register=%u space=%u count=%u unbounded=%u "
                 "stride=%u size=%u type='%s' format='%s'\n"
                 "  %s: class=%u register=%u space=%u count=%u unbounded=%u "
-                "stride=%u size=%u type='%s' format='%s'\n",
+                "stride=%u size=%u type='%s' format='%s'",
                 r.name.c_str(),
                 prior.stage.empty() ? "<unstaged>" : prior.stage.c_str(),
                 unsigned(prior.registerClass), prior.registerIndex,
@@ -4085,8 +4065,7 @@ static bool ri_create_reflected_d3d12_root_signature(
         }
         RIProgram::ShaderRegisterClass cls = r.registerClass;
         if (cls == RIProgram::ShaderRegisterClass::Unknown)
-          FatalError(
-              "RIProgram: reflected D3D12 resource has no register class\n");
+          HPL_Fatal("Graphics", "RIProgram: reflected D3D12 resource has no register class");
         const uint32_t count =
             r.unbounded ? UINT_MAX : std::max(1u, r.arrayCount);
         // D3D12 keeps CBV, SRV, UAV, and sampler registers in independent
@@ -4098,13 +4077,12 @@ static bool ri_create_reflected_d3d12_root_signature(
         });
         if (it != keys.end()) {
           if (it->name != r.name)
-            FatalError("RIProgram: conflicting reflected D3D12 resources '%s' "
-                       "and '%s' share register %u/space%u\n",
+            HPL_Fatal("Graphics", "RIProgram: conflicting reflected D3D12 resources '%s' "
+                       "and '%s' share register %u/space%u",
                        it->name.c_str(), r.name.c_str(), r.registerIndex,
                        r.registerSpace);
           if (it->count != count)
-            FatalError(
-                "RIProgram: conflicting reflected D3D12 descriptor layouts\n");
+            HPL_Fatal("Graphics", "RIProgram: conflicting reflected D3D12 descriptor layouts");
           // A register reflected by several stages is one descriptor range, but
           // every stage that reads it must stay visible to it.
           it->stages |= stageBit;
@@ -4187,8 +4165,8 @@ static bool ri_create_reflected_d3d12_root_signature(
           return range.NumDescriptors == UINT_MAX;
         }));
     if (unboundedCount > 1)
-      FatalError("RIProgram: D3D12 %s table has multiple unbounded descriptor "
-                 "ranges\n",
+      HPL_Fatal("Graphics", "RIProgram: D3D12 %s table has multiple unbounded descriptor "
+                 "ranges",
                  tableName);
     // D3D12 requires an unbounded range to be the final range in its table.
     // stable_partition keeps the reflected order within both groups.
@@ -4225,7 +4203,7 @@ static bool ri_create_reflected_d3d12_root_signature(
     auto dump = [&](const std::vector<D3D12_DESCRIPTOR_RANGE1> &ranges,
                     const char *table) {
       for (size_t i = 0; i < ranges.size(); ++i)
-        Log("RIProgram '%s': %s table range %zu = %s (%s reg %u space %u count %u)\n",
+        HPL_Info("Graphics", "RIProgram '%s': %s table range %zu = %s (%s reg %u space %u count %u)",
             programName ? programName : "<unnamed>", table, i,
             rangeName(ranges[i]), typeName(ranges[i].RangeType),
             ranges[i].BaseShaderRegister, ranges[i].RegisterSpace,
@@ -4353,8 +4331,8 @@ static bool ri_create_reflected_d3d12_root_signature(
                       serialized->GetBufferSize(), IID_PPV_ARGS(out)));
   if (!ok) {
     // The serializer explains a rejected layout only through this blob.
-    hpl::Error("RIProgram '%s': D3D12 root signature rejected (%u params, push "
-               "constants %u DWORDs @ b%u space%u): %s\n",
+    HPL_Error("Graphics", false, "RIProgram '%s': D3D12 root signature rejected (%u params, push "
+               "constants %u DWORDs @ b%u space%u): %s",
                programName && *programName ? programName : "<unnamed program>",
                unsigned(params.size()),
                reflectedPush
@@ -4375,7 +4353,7 @@ static bool ri_create_reflected_d3d12_root_signature(
 void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
                            std::span<const RIBindlessLayout> externalLayouts,
                            const char *debugName) {
-  assert(device);
+  HPL_Assert(device);
   this->device = device;
 #if !defined(NDEBUG)
   m_debugName = debugName ? debugName : "<unnamed program>";
@@ -4389,11 +4367,11 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
     entryNames.reserve(moduleInit.size());
     for (auto &init : moduleInit) {
       if (init.stage >= PROGRAM_STAGES_MAX)
-        FatalError("RIProgram: Metal shader stage index is out of range\n");
+        HPL_Fatal("Graphics", "RIProgram: Metal shader stage index is out of range");
       if (init.format != RIShaderArtifactFormat::Msl ||
           !init.artifact.reflection || !init.artifact.reflection->json)
-        FatalError("RIProgram '%s': Metal programs need MSL artifacts with "
-                   "reflection\n",
+        HPL_Fatal("Graphics", "RIProgram '%s': Metal programs need MSL artifacts with "
+                   "reflection",
                    debugName ? debugName : "<unnamed program>");
       auto *bin = &shaderBin[init.stage];
       bin->buf.assign(init.data.begin(), init.data.end());
@@ -4408,8 +4386,8 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
         for (const auto &candidate : init.artifact.meta->entries)
           if (wantStage && candidate.stage == wantStage) {
             if (match)
-              FatalError("RIProgram '%s': several '%s' entries in one MSL "
-                         "artifact; name the entry point\n",
+              HPL_Fatal("Graphics", "RIProgram '%s': several '%s' entries in one MSL "
+                         "artifact; name the entry point",
                          debugName ? debugName : "<unnamed program>",
                          wantStage);
             match = &candidate;
@@ -4442,7 +4420,7 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
     // reload path installs a fresh RIProgram and defers dispose() on the old
     // one, so this holds -- pin it here rather than paying for a shader-bytes
     // fold in the per-draw cache key.
-    assert(pipeline.empty() && rtPipeline.empty() &&
+    HPL_Assert(pipeline.empty() && rtPipeline.empty() &&
            "RIProgram::initialize on a program that still owns PSOs; "
            "dispose() first");
     d3d12VertexBindingStrides = {};
@@ -4458,15 +4436,15 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
     // program initialization remain independent and deterministic.
     for (auto &init : moduleInit) {
       if (init.stage >= PROGRAM_STAGES_MAX)
-        FatalError("RIProgram: D3D12 shader stage index is out of range\n");
+        HPL_Fatal("Graphics", "RIProgram: D3D12 shader stage index is out of range");
       if (init.format == RIShaderArtifactFormat::Unknown)
         init.format = ri_detectShaderFormat(
             std::span<const char>(init.data.data(), init.data.size()));
       if (init.format != RIShaderArtifactFormat::Dxil)
-        FatalError("RIProgram: D3D12 program requires DXIL shader artifacts\n");
+        HPL_Fatal("Graphics", "RIProgram: D3D12 program requires DXIL shader artifacts");
       if (!init.artifact.reflection)
-        FatalError("RIProgram: D3D12 shader stage has no retained reflection "
-                   "metadata\n");
+        HPL_Fatal("Graphics", "RIProgram: D3D12 shader stage has no retained reflection "
+                   "metadata");
       auto *bin = &shaderBin[init.stage];
       bin->buf.assign(init.data.begin(), init.data.end());
       bin->reflection = init.artifact.reflection;
@@ -4474,8 +4452,8 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
         bin->reflection = ri_parseShaderReflection(
             *bin->reflection->json, init.entryPoint, ri_stageName(init.stage));
       if (!bin->reflection)
-        FatalError("RIProgram: DXIL reflection stage is incompatible with "
-                   "requested shader stage\n");
+        HPL_Fatal("Graphics", "RIProgram: DXIL reflection stage is incompatible with "
+                   "requested shader stage");
       const char *wantStage = ri_stageName(init.stage);
       if (init.artifact.meta && init.artifact.meta->isLibrary()) {
         // A library's reflection may not state stages at all, so the sidecar's
@@ -4485,8 +4463,8 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
             init.entryPoint ? init.artifact.meta->stageForEntry(init.entryPoint)
                             : nullptr;
         if (!declared || !wantStage || strcmp(declared, wantStage) != 0)
-          FatalError("RIProgram: DXIL artifact does not declare entry '%s' at "
-                     "stage '%s'\n",
+          HPL_Fatal("Graphics", "RIProgram: DXIL artifact does not declare entry '%s' at "
+                     "stage '%s'",
                      init.entryPoint ? init.entryPoint : "<none>",
                      wantStage ? wantStage : "<unknown>");
         // Declaring the entry is not enough to *run* it: only a state object
@@ -4499,16 +4477,15 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
         if (init.stage == PROGRAM_STAGE_VERTEX ||
             init.stage == PROGRAM_STAGE_FRAGMENT ||
             init.stage == PROGRAM_STAGE_COMPUTE)
-          FatalError(
-              "RIProgram '%s': stage '%s' was given the multi-entry DXIL "
+          HPL_Fatal("Graphics", "RIProgram '%s': stage '%s' was given the multi-entry DXIL "
               "library, which no graphics or compute PSO can consume. "
               "Pass the entry point to loadShaderStage so it selects "
-              "'<name>.%s.dxil' instead.\n",
+              "'<name>.%s.dxil' instead.",
               debugName ? debugName : "<unnamed program>", wantStage,
               init.entryPoint ? init.entryPoint : "<entry>");
       } else if (bin->reflection->stage != wantStage) {
-        FatalError("RIProgram: DXIL reflection stage is incompatible with "
-                   "requested shader stage\n");
+        HPL_Fatal("Graphics", "RIProgram: DXIL reflection stage is incompatible with "
+                   "requested shader stage");
       }
       if (init.entryPoint && *init.entryPoint)
         bin->entryPoint = init.entryPoint;
@@ -4533,7 +4510,7 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
       }
     }
     if (!rootStage)
-      FatalError("RIProgram: D3D12 program has no shader stages\n");
+      HPL_Fatal("Graphics", "RIProgram: D3D12 program has no shader stages");
     // A DXR global root signature is a state-object subobject, never an RTS0
     // container part, so ray-tracing programs always take the reflected path.
     const bool rayTracingProgram =
@@ -4557,8 +4534,8 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
               &impl.d3d12.geometryRangeCount,
               &impl.d3d12.pushConstantRootParameter,
               &impl.d3d12.pushConstantOffset, &impl.d3d12.pushConstantSize))
-        FatalError("RIProgram '%s': DXIL has no embedded root signature and "
-                   "reflection root creation failed\n",
+        HPL_Fatal("Graphics", "RIProgram '%s': DXIL has no embedded root signature and "
+                   "reflection root creation failed",
                    debugName ? debugName : "<unnamed program>");
     }
     ID3D12VersionedRootSignatureDeserializer *deserializer = nullptr;
@@ -4567,7 +4544,7 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
             rootBlob->GetBufferPointer(), rootBlob->GetBufferSize(),
             IID_PPV_ARGS(&deserializer)))) {
       rootBlob->Release();
-      FatalError("RIProgram: DXIL artifact has no usable root signature\n");
+      HPL_Fatal("Graphics", "RIProgram: DXIL artifact has no usable root signature");
     }
     const D3D12_VERSIONED_ROOT_SIGNATURE_DESC *rootDesc =
         deserializer ? deserializer->GetUnconvertedRootSignatureDesc()
@@ -4642,7 +4619,7 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
       if (deserializer)
         deserializer->Release();
       rootBlob->Release();
-      FatalError("RIProgram: failed to create D3D12 root signature\n");
+      HPL_Fatal("Graphics", "RIProgram: failed to create D3D12 root signature");
     }
     if (serializedRoot)
       serializedRoot->Release();
@@ -4696,8 +4673,8 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
         break;
       }
       if (!matched)
-        FatalError("RIProgram: embedded D3D12 root signature has no reflected "
-                   "push-constant parameter\n");
+        HPL_Fatal("Graphics", "RIProgram: embedded D3D12 root signature has no reflected "
+                   "push-constant parameter");
     }
     if (!reflectedPush && deserializer) {
       impl.d3d12.pushConstantRootParameter = UINT32_MAX;
@@ -4802,8 +4779,8 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
            !validTableParameter(impl.d3d12.geometryRootParameter)) ||
           (shaderHasSamplers &&
            !validTableParameter(impl.d3d12.samplerRootParameter)))
-        FatalError("RIProgram: embedded D3D12 root signature conflicts with "
-                   "reflected bindings\n");
+        HPL_Fatal("Graphics", "RIProgram: embedded D3D12 root signature conflicts with "
+                   "reflected bindings");
 
       // Geometry handles contain absolute heap indices.  The dedicated
       // geometry table must therefore expose t4/space3 at table element zero.
@@ -4861,14 +4838,14 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
         break;
       }
       if (shaderHasGeometry && !geometryCaptured)
-        FatalError("RIProgram: embedded D3D12 root signature has no t4/space3 "
-                   "geometry range\n");
+        HPL_Fatal("Graphics", "RIProgram: embedded D3D12 root signature has no t4/space3 "
+                   "geometry range");
       if (shaderHasGeometry &&
           (impl.d3d12.geometryRootParameter ==
                impl.d3d12.resourceRootParameter ||
            impl.d3d12.geometryRootParameter == impl.d3d12.samplerRootParameter))
-        FatalError("RIProgram: embedded D3D12 geometry range is not in a "
-                   "dedicated root table\n");
+        HPL_Fatal("Graphics", "RIProgram: embedded D3D12 geometry range is not in a "
+                   "dedicated root table");
     }
     for (size_t set = 0;
          set < externalLayouts.size() && set < programDescriptors.size();
@@ -4877,8 +4854,8 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
       if (!layout.bindings.empty()) {
         if (layout.rootSignature &&
             layout.rootSignature != impl.d3d12.rootSignature)
-          FatalError("RIProgram: external D3D12 layout was built for a "
-                     "different root signature\n");
+          HPL_Fatal("Graphics", "RIProgram: external D3D12 layout was built for a "
+                     "different root signature");
         auto &slot = programDescriptors[set];
         slot.isExternal = !slot.d3d12ExternalTables.empty();
         slot.d3d12.rootSignature = impl.d3d12.rootSignature;
@@ -4916,8 +4893,8 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
           (shaderHasGeometry &&
            (layout.geometryRangeOffset != 0 ||
             layout.geometryRangeCount != impl.d3d12.geometryRangeCount)))
-        FatalError("RIProgram: external D3D12 layout is incompatible with the "
-                   "program root signature\n");
+        HPL_Fatal("Graphics", "RIProgram: external D3D12 layout is incompatible with the "
+                   "program root signature");
       programDescriptors[set].isExternal = true;
       programDescriptors[set].d3d12.rootSignature = impl.d3d12.rootSignature;
       programDescriptors[set].d3d12.resourceRootParameter =
@@ -4975,8 +4952,8 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
               binding.registerSpace != resource.registerSpace)
             continue;
           if (match)
-            FatalError("RIProgram: reflected D3D12 binding '%s' matches "
-                       "multiple external layouts\n",
+            HPL_Fatal("Graphics", "RIProgram: reflected D3D12 binding '%s' matches "
+                       "multiple external layouts",
                        resource.name.c_str());
           match = &binding;
           setOut = set;
@@ -5016,8 +4993,8 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
               (!prior.format.empty() && !resource.format.empty() &&
                prior.format != resource.format);
           if (shapeConflict)
-            FatalError("RIProgram: conflicting reflected D3D12 resource '%s' "
-                       "across shader stages\n",
+            HPL_Fatal("Graphics", "RIProgram: conflicting reflected D3D12 resource '%s' "
+                       "across shader stages",
                        resource.name.c_str());
         }
         const DescriptorBindingID id =
@@ -5059,8 +5036,7 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
           it->registerClass = RIBindlessRegisterClass::Sampler;
           break;
         default:
-          FatalError(
-              "RIProgram: conflicting D3D12 reflection register class\n");
+          HPL_Fatal("Graphics", "RIProgram: conflicting D3D12 reflection register class");
         }
         it->d3d12Sampler =
             it->registerClass == RIBindlessRegisterClass::Sampler;
@@ -5080,8 +5056,8 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
              it->baseRegisterIndex != logicalBinding || it->set != logicalSet ||
              it->descriptorCount != std::max(1u, resource.arrayCount) ||
              it->isArray != (resource.unbounded || resource.arrayCount > 1))) {
-          FatalError("RIProgram: conflicting reflected D3D12 binding '%s' "
-                     "across shader stages\n",
+          HPL_Fatal("Graphics", "RIProgram: conflicting reflected D3D12 binding '%s' "
+                     "across shader stages",
                      resource.name.c_str());
         }
 #if !defined(NDEBUG)
@@ -5105,8 +5081,7 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
           if (static_cast<int>(unbounded) != unboundedPass)
             continue;
           if (offset > UINT32_MAX - binding.descriptorCount)
-            FatalError(
-                "RIProgram: reflected D3D12 descriptor table is too large\n");
+            HPL_Fatal("Graphics", "RIProgram: reflected D3D12 descriptor table is too large");
           binding.d3d12DescriptorOffset = offset;
           offset += binding.descriptorCount;
         }
@@ -5124,7 +5099,7 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
   // impl.vk.pipelineLayout would stay empty and the failure would surface at
   // the first draw as an anonymous assert in bindPipeline. Name it here.
   if (!RIIsTargetSelected(RI_DEVICE_API_VK))
-    FatalError("RIProgram '%s': active backend %u has no initialize path\n",
+    HPL_Fatal("Graphics", "RIProgram '%s': active backend %u has no initialize path",
                debugName ? debugName : "<unnamed program>",
                RIActiveBackendApi());
 
@@ -5150,8 +5125,7 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
           std::span<const char>(init.data.data(), init.data.size()));
     const RIShaderArtifactFormat format = init.format;
     if (format != RIShaderArtifactFormat::Spirv)
-      FatalError(
-          "RIProgram: Vulkan program requires SPIR-V shader artifacts\n");
+      HPL_Fatal("Graphics", "RIProgram: Vulkan program requires SPIR-V shader artifacts");
     auto *bin = &shaderBin[init.stage];
     bin->buf.insert(bin->buf.begin(), init.data.begin(), init.data.end());
     if (init.entryPoint && *init.entryPoint)
@@ -5159,22 +5133,22 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
     SpvReflectShaderModule module = {};
     SpvReflectResult result = spvReflectCreateShaderModule(
         init.data.size(), init.data.data(), &module);
-    assert(result == SPV_REFLECT_RESULT_SUCCESS);
+    HPL_Assert(result == SPV_REFLECT_RESULT_SUCCESS);
     {
       uint32_t pushConstantCount = 0;
       result = spvReflectEnumeratePushConstantBlocks(&module,
                                                      &pushConstantCount, NULL);
-      assert(result == SPV_REFLECT_RESULT_SUCCESS);
+      HPL_Assert(result == SPV_REFLECT_RESULT_SUCCESS);
       if (pushConstantCount > 1) {
-        FatalError("RIProgram: stage %u declares %u push constant blocks; only "
-                   "1 supported per stage!\n",
+        HPL_Fatal("Graphics", "RIProgram: stage %u declares %u push constant blocks; only "
+                   "1 supported per stage!",
                    init.stage, pushConstantCount);
-        assert(false && "multiple push-constant blocks in a single stage");
+        HPL_Assert(false, "multiple push-constant blocks in a single stage");
       } else if (pushConstantCount == 1) {
         SpvReflectBlockVariable *blocks[1] = {nullptr};
         result = spvReflectEnumeratePushConstantBlocks(
             &module, &pushConstantCount, blocks);
-        assert(result == SPV_REFLECT_RESULT_SUCCESS);
+        HPL_Assert(result == SPV_REFLECT_RESULT_SUCCESS);
 
         VkShaderStageFlags stageBit = 0;
         switch (init.stage) {
@@ -5206,7 +5180,7 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
           stageBit = VK_SHADER_STAGE_CALLABLE_BIT_KHR;
           break;
         default:
-          assert(false);
+          HPL_Assert(false);
           break;
         }
 
@@ -5235,14 +5209,14 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
     uint32_t reflectionDescriptorCount = 0;
     result = spvReflectEnumerateDescriptorSets(
         &module, &reflectionDescriptorCount, NULL);
-    assert(result == SPV_REFLECT_RESULT_SUCCESS);
+    HPL_Assert(result == SPV_REFLECT_RESULT_SUCCESS);
     reflectionDescSets.resize(reflectionDescriptorCount);
     result = spvReflectEnumerateDescriptorSets(
         &module, &reflectionDescriptorCount, reflectionDescSets.data());
-    assert(result == SPV_REFLECT_RESULT_SUCCESS);
+    HPL_Assert(result == SPV_REFLECT_RESULT_SUCCESS);
     for (size_t i_set = 0; i_set < reflectionDescriptorCount; i_set++) {
       const SpvReflectDescriptorSet *spv_reflection = reflectionDescSets[i_set];
-      assert(spv_reflection->set < programDescriptors.size());
+      HPL_Assert(spv_reflection->set < programDescriptors.size());
       struct DescriptorSetSlot *program_desc =
           &programDescriptors[spv_reflection->set];
       program_desc->alloc.descriptor_alloc_handle = vkDescriptorSetAlloc;
@@ -5251,7 +5225,7 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
            i_binding++) {
         const SpvReflectDescriptorBinding *reflectionBinding =
             spv_reflection->bindings[i_binding];
-        assert(reflectionBinding->array.dims_count <=
+        HPL_Assert(reflectionBinding->array.dims_count <=
                1); // not going to handle multi-dim arrays
         DescriptorBindingID reflID =
             CreateDescriptorBindingID(reflectionBinding->name);
@@ -5347,7 +5321,7 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
           layoutBinding->stageFlags |= VK_SHADER_STAGE_CALLABLE_BIT_KHR;
           break;
         default:
-          assert(false);
+          HPL_Assert(false);
           break;
         }
         switch (reflectionBinding->descriptor_type) {
@@ -5394,7 +5368,7 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
           break;
         case SPV_REFLECT_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC:
         case SPV_REFLECT_DESCRIPTOR_TYPE_INPUT_ATTACHMENT:
-          assert(false);
+          HPL_Assert(false);
           break;
         }
       }
@@ -5487,7 +5461,7 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
 }
 
 void RIProgram::dispose(RIDevice *device) {
-  assert(device);
+  HPL_Assert(device);
 #if (DEVICE_IMPL_MTL)
   if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
     RIMTL_ProgramDestroy(*device, impl.mtl.state);

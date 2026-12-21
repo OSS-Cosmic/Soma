@@ -18,6 +18,7 @@
  */
 
 #include "LuxMainMenu.h"
+#include "system/Trace.h"
 
 
 #include "LuxMap.h"
@@ -1238,7 +1239,7 @@ void cLuxMainMenu::CreateBackground()
 			if(pStartPos)
 				mtxCamMatrix = pStartPos->GetWorldMatrix();
 			else
-				Error("Could not find start pos entity CameraPos in '%s'\n", sBGWorldFile.c_str());
+				HPL_Error("Game", false, "Could not find start pos entity CameraPos in '%s'", sBGWorldFile.c_str());
 		}
 		
 		mpBgCamera->SetRotationMatrix(cMath::MatrixInverse(mtxCamMatrix.GetRotation()));

@@ -277,6 +277,8 @@ public:
 	const tWString& GetMainLookUpDir(int alCategory);
 	tWStringVec GetLookUpDirs(int alCategory);
 
+	// The file Save() writes: the one loaded or last saved to. Empty for a new document.
+	const tWString& GetSaveFilename() { return msSaveFilename; }
 	tWString GetPathRelToWD(const tWString& asPath);
 	tWString GetPathRelToWD(const tString& asPath);
 
@@ -663,7 +665,6 @@ protected:
 	// SOMA .hpm_Terrain ground, built as the game builds it (minus collision).
 	// Display only for the same reasons: the Terrain track is kept untouched.
 	std::vector<cMeshEntity*> mvHpmTerrainEntities;
-	std::vector<cMesh*> mvHpmTerrainMeshes;
 	void LoadHpmTerrain();
 	void DestroyHpmTerrain();
 	// Pulls the map-level lighting the game applies out of the loaded document

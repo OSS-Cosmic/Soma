@@ -112,7 +112,7 @@ namespace hpl {
 
 		mpCallback = NULL;
 
-		if(gbLogEntry)Log("Creating sound entry %d id: %d\n", this, mlId);
+		if(gbLogEntry)HPL_Info("Sound", "Creating sound entry %d id: %d", this, mlId);
 	}
 
 	///////////////////////////////////////
@@ -155,7 +155,7 @@ namespace hpl {
 
 	cSoundEntry::~cSoundEntry()
 	{
-		if(gbLogEntry)Log("Destroying sound entry %d id: %d\n", this, mlId);
+		if(gbLogEntry)HPL_Info("Sound", "Destroying sound entry %d id: %d", this, mlId);
 		if(mpSound)
 		{
 			mpSound->Stop();
@@ -240,7 +240,7 @@ namespace hpl {
 				mpSound->GetLooping() &&
 				mfVolumeFadeDest !=0)
 			{
-				if(gbLogEntry)Log("PriorityRelease sound entry %d id: %d\n", this, mlId);
+				if(gbLogEntry)HPL_Info("Sound", "PriorityRelease sound entry %d id: %d", this, mlId);
 				mpCallback->OnPriorityRelease();
 			}
 
@@ -426,7 +426,7 @@ namespace hpl {
 
 	void cSoundEntry::FadeVolumeMulTo(float afDestMul, float afSpeed)
 	{
-		if(gbLogEntry)Log("Fade vol sound entry %d id: %d to %f\n", this, mlId, afDestMul);
+		if(gbLogEntry)HPL_Info("Sound", "Fade vol sound entry %d id: %d to %f", this, mlId, afDestMul);
 
 		mfVolumeFadeDest = afDestMul;
 		mfVolumeFadeSpeed = cMath::GetCorrectSignOfSpeed(mfVolumeMul,mfVolumeFadeDest,afSpeed);
@@ -440,7 +440,7 @@ namespace hpl {
 
 	void cSoundEntry::FadeOut(float afSpeed)
 	{
-		if(gbLogEntry)Log("Fade out sound entry %d id: %d\n", this, mlId);
+		if(gbLogEntry)HPL_Info("Sound", "Fade out sound entry %d id: %d", this, mlId);
 
 		mfVolumeFadeDest = 0;
 		mfVolumeFadeSpeed = cMath::GetCorrectSignOfSpeed(mfVolumeMul,0,afSpeed);
@@ -449,7 +449,7 @@ namespace hpl {
 
 	void cSoundEntry::FadeIn(float afVolumeMul,float afSpeed)
 	{
-		if(gbLogEntry)Log("Fade in sound entry %d id: %d\n", this, mlId);
+		if(gbLogEntry)HPL_Info("Sound", "Fade in sound entry %d id: %d", this, mlId);
 
 		mfVolumeFadeDest = afVolumeMul;
 		mfVolumeMul = 0;
@@ -568,9 +568,9 @@ namespace hpl {
 			if(apNotEnoughChannels) *apNotEnoughChannels = bNotEnoughChannels;
 
 			if(bNotEnoughChannels==false)
-				Error("Can't find sound '%s'!\n",asName.c_str());
+				HPL_Error("Sound", false, "Can't find sound '%s'!",asName.c_str());
 			else
-				Warning("Could not start sound '%s', too many sounds playing!\n",asName.c_str());
+				HPL_Warning("Sound", false, "Could not start sound '%s', too many sounds playing!",asName.c_str());
 			
 			return NULL;
 		}
@@ -986,7 +986,7 @@ namespace hpl {
 		iSoundData* pData = mpResources->GetSoundManager()->CreateSoundData(asName,abStream);
 		if(pData == NULL)
 		{
-			Error("Could not load sound '%s'\n", asName.c_str());
+			HPL_Error("Sound", false, "Could not load sound '%s'", asName.c_str());
 			return NULL;
 		}
 		

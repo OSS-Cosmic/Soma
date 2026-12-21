@@ -56,7 +56,11 @@ namespace hpl {
 		void SetBarnDoorLength(float afX){ mfBarnDoorLength = afX; }
 		inline float GetBarnDoorLength() const { return mfBarnDoorLength; }
 
+		void SetDisk(bool disk) { mbDisk = disk; }
+		bool IsDisk() const { return mbDisk; }
+
 	private:
+		bool mbDisk = false;
 		void ExtraXMLProperties(tinyxml2::XMLElement *apMainElem);
 		void UpdateBoundingVolume();
 

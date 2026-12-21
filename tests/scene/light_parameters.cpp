@@ -298,6 +298,13 @@ UTEST(LightElementInfo, CylinderLightIsDual) {
   ASSERT_FALSE(tube.mbRayTracedOnly);
 }
 
+UTEST(LightElementInfo, BakedLightIsDual) {
+  const cLightElementInfo baked = GetLightElementInfo("BakedLight");
+  ASSERT_TRUE(baked.mbValid);
+  ASSERT_EQ(eLightElementShape_Baked, baked.mShape);
+  ASSERT_FALSE(baked.mbRayTracedOnly);
+}
+
 UTEST(LightElementInfo, BoxEmitterLightIsDualAndNotRetailBox) {
   // A box emitter is a point light with a SourceSize box: point-light schema,
   // and a different shape from the retail BoxLight fill volume.
@@ -332,4 +339,34 @@ UTEST(LightGoboType, ParseIsCaseInsensitive) {
   ASSERT_EQ(eLightGoboType_Diffuse, ParseLightGoboType("Spec"));
   ASSERT_EQ(eLightGoboType_Diffuse, ParseLightGoboType(""));
   ASSERT_EQ(eLightGoboType_Diffuse, ParseLightGoboType(nullptr));
+}
+
+// Capsule-map coordinates for a cylinder light's 2D emission profile. Same
+// reference values as tests/graphics/test_fixture_profiles.py, which pins the
+// baker's mirror of this function.
+UTEST(TubeProfileUV, MatchesTheBakerReference) {
+  const float kLength = 1.2f;
+  const struct { float x, y, z, u, v; } cases[] = {
+      {0.0f, 1.0f, 0.0f, 0.5f, 0.5f},     {0.3f, 0.0f, 1.0f, 0.6875f, 0.75f},
+      {-0.6f, -1.0f, 0.0f, 0.125f, 1.0f}, {0.6f, 0.0f, -1.0f, 0.875f, 0.25f},
+      {1.6f, 1.0f, 0.0f, 0.9375f, 0.5f},
+  };
+  for (const auto &c : cases) {
+    float u = -1.0f, v = -1.0f;
+    TubeProfileUV(c.x, c.y, c.z, kLength, &u, &v);
+    EXPECT_NEAR(u, c.u, 1e-5f);
+    EXPECT_NEAR(v, c.v, 1e-5f);
+  }
+}
+
+UTEST(TubeProfileUV, AxisPolesAndEndJoinsAreContinuous) {
+  float u = -1.0f, v = -1.0f;
+  TubeProfileUV(-5.0f, 0.0f, 0.0f, 1.2f, &u, &v);
+  EXPECT_NEAR(u, 0.0f, 1e-6f);
+  TubeProfileUV(5.0f, 0.0f, 0.0f, 1.2f, &u, &v);
+  EXPECT_NEAR(u, 1.0f, 1e-6f);
+  float uIn = 0.0f, uOut = 0.0f;
+  TubeProfileUV(0.6f - 1e-4f, 1.0f, 0.0f, 1.2f, &uIn, &v);
+  TubeProfileUV(0.6f + 1e-4f, 1.0f, 0.0f, 1.2f, &uOut, &v);
+  EXPECT_NEAR(uIn, uOut, 1e-3f);
 }

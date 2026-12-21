@@ -138,7 +138,7 @@ RI_Format from_hpl_format(ePixelFormat format) {
   case ePixelFormat_RGB32:
     return RI_FORMAT_RGB32_SFLOAT;
   default:
-    assert(false && "Unsupported texture format");
+    HPL_Assert(false, "Unsupported texture format");
     break;
   }
   return RI_FORMAT_UNKNOWN;
@@ -209,7 +209,7 @@ RI_Format to_image_supported_format(ePixelFormat format) {
   case ePixelFormat_BGR:
     return RI_FORMAT_BGRA8_UNORM;
   default:
-    assert(false && "Unsupported texture format");
+    HPL_Assert(false, "Unsupported texture format");
     break;
   }
   return RI_FORMAT_UNKNOWN;
@@ -285,7 +285,7 @@ void cTexture::setDebugName(const tWString& name) {
 }
 
 void cTexture::setDebugName(const char* name) {
-	assert(!handle.isEmpty());
+	HPL_Assert(!handle.isEmpty());
 	handle.setDebugObjectName(&Interface<cGraphics>::Get()->device, name);
 }
 
@@ -336,8 +336,8 @@ static void __UploadBitmapSubresource(struct RITexture &target,
   // be multiplied by alignRowPitch a second time.
   const size_t rowCount = uploadDesc.sliceNum;
   if (destProps->isCompressed) {
-    assert(srcRowPitch == uploadDesc.rowPitch); // compressed formats must match
-    assert(srcSliceNum == uploadDesc.sliceNum);
+    HPL_Assert(srcRowPitch == uploadDesc.rowPitch); // compressed formats must match
+    HPL_Assert(srcSliceNum == uploadDesc.sliceNum);
     for (size_t z = 0; z < depth; ++z) {
       for (size_t slice = 0; slice < rowCount; ++slice) {
         const size_t srcRowStart = (srcRowPitch * slice) + (srcRowPitch * srcSliceNum * z);
@@ -371,7 +371,7 @@ bool cTexture::LoadBitmap(
       (bitmap.GetWidth() <= 0 || bitmap.GetWidth() != bitmap.GetHeight() ||
        bitmap.GetNumOfImages() <= 0 || bitmap.GetNumOfImages() % 6 != 0 ||
        (!options.use_array && bitmap.GetNumOfImages() != 6))) {
-    Warning("Invalid cubemap dimensions or face count for '%s'\n",
+    HPL_Warning("Graphics", false, "Invalid cubemap dimensions or face count for '%s'",
             cString::To8Char(bitmap.GetFileName()).c_str());
     return false;
   }
@@ -479,9 +479,9 @@ bool cTexture::LoadBitmap(
       cubeMipFallbackReason =
           "the cube face count is not a multiple of six";
     }
-    Warning("cTexture::LoadBitmap: texture '%s' cannot generate cube mips "
+    HPL_Warning("Graphics", false, "cTexture::LoadBitmap: texture '%s' cannot generate cube mips "
             "because %s; the texture will be sampled at a single mip level. "
-            "Re-author the cube map with an authored mip chain.\n",
+            "Re-author the cube map with an authored mip chain.",
             cString::To8Char(bitmap.GetFileName()).c_str(),
             cubeMipFallbackReason);
   }
@@ -502,9 +502,9 @@ bool cTexture::LoadBitmap(
       !options.use_cubemap && BC_FormatIsDecodable(sourceFormat) &&
       RI_FormatSupportsMipGeneration(&pGraphics->device, decodedFormat);
   if (decompressForMipGeneration) {
-    Warning("cTexture::LoadBitmap: texture '%s' ships block-compressed without "
+    HPL_Warning("Graphics", false, "cTexture::LoadBitmap: texture '%s' ships block-compressed without "
             "mipmaps; decompressing to RGBA8 at load (costs VRAM). Re-author "
-            "it with a mip chain.\n",
+            "it with a mip chain.",
             cString::To8Char(bitmap.GetFileName()).c_str());
     destFormat = decodedFormat;
   }
@@ -585,7 +585,7 @@ bool cTexture::LoadBitmap(
 
       const auto& input = bitmap.GetData(arrIndex, mipLevel);
       if (input == NULL || input->mpData == NULL) {
-        Warning("cTexture::LoadBitmap: missing source data for array %u mip %u\n",
+        HPL_Warning("Graphics", false, "cTexture::LoadBitmap: missing source data for array %u mip %u",
                 arrIndex, mipLevel);
         continue;
       }
@@ -607,8 +607,8 @@ bool cTexture::LoadBitmap(
             decodedSize / depthSlices != decodedSliceSize ||
             sourceSize / depthSlices != compressedSliceSize ||
             input->mlSize < 0 || static_cast<size_t>(input->mlSize) < sourceSize) {
-          Warning("cTexture::LoadBitmap: failed to decode BC source for texture "
-                  "'%s' (array %u mip %u)\n",
+          HPL_Warning("Graphics", false, "cTexture::LoadBitmap: failed to decode BC source for texture "
+                  "'%s' (array %u mip %u)",
                   cString::To8Char(bitmap.GetFileName()).c_str(), arrIndex,
                   mipLevel);
           continue;
@@ -626,8 +626,8 @@ bool cTexture::LoadBitmap(
           }
         }
         if (!decodeSucceeded) {
-          Warning("cTexture::LoadBitmap: failed to decode BC source for texture "
-                  "'%s' (array %u mip %u)\n",
+          HPL_Warning("Graphics", false, "cTexture::LoadBitmap: failed to decode BC source for texture "
+                  "'%s' (array %u mip %u)",
                   cString::To8Char(bitmap.GetFileName()).c_str(), arrIndex,
                   mipLevel);
           continue;
@@ -657,8 +657,8 @@ bool cTexture::LoadBitmap(
       std::vector<std::vector<uint8_t>> outLevels;
       if (!GenerateSeamAwareCubeMips(
               faces, bitmap.GetWidth(), cubeMipLayout, mipLevels, outLevels)) {
-        Warning("cTexture::LoadBitmap: failed to generate seam-aware cube "
-                "mips for texture '%s' (base layer %u)\n",
+        HPL_Warning("Graphics", false, "cTexture::LoadBitmap: failed to generate seam-aware cube "
+                "mips for texture '%s' (base layer %u)",
                 cString::To8Char(bitmap.GetFileName()).c_str(), baseLayer);
         continue;
       }
@@ -700,18 +700,18 @@ bool cTexture::UpdateBitmap(cBitmap &bitmap) {
   // Size and format must match the original LoadBitmap — this only refreshes
   // the pixels of mip 0 / layer 0 (the SetRawData replacement for procedural
   // textures like the color picker's box/slider).
-  assert(!handle.isEmpty());
-  assert(bitmap.GetWidth() == width && bitmap.GetHeight() == height &&
+  HPL_Assert(!handle.isEmpty());
+  HPL_Assert(bitmap.GetWidth() == width && bitmap.GetHeight() == height &&
          bitmap.GetDepth() == depth);
   if (to_image_supported_format(bitmap.GetPixelFormat()) != format) {
-    Warning("cTexture::UpdateBitmap: bitmap format does not match the loaded "
-            "texture format; update rejected\n");
+    HPL_Warning("Graphics", false, "cTexture::UpdateBitmap: bitmap format does not match the loaded "
+            "texture format; update rejected");
     return false;
   }
 
   const auto &input = bitmap.GetData(0, 0);
   if (input == NULL || input->mpData == NULL) {
-    Warning("cTexture::UpdateBitmap: missing source data\n");
+    HPL_Warning("Graphics", false, "cTexture::UpdateBitmap: missing source data");
     return false;
   }
 

@@ -89,7 +89,7 @@ bool resolveExplicitStreamRef(RIDevice *device,
     outHandle = base + ref.byteOffset;
     return true;
 #else
-    Error("Vulkan implementation not available");
+    HPL_Error("Graphics", false, "Vulkan implementation not available");
 #endif
   }
 #if (DEVICE_IMPL_MTL)
@@ -116,7 +116,7 @@ bool resolveExplicitStreamRef(RIDevice *device,
     outHandle = base | uint64_t(static_cast<uint32_t>(ref.byteOffset));
     return true;
 #else
-    Error("D3D12 implementation not available");
+    HPL_Error("Graphics", false, "D3D12 implementation not available");
 #endif
   }
   return false;
@@ -266,14 +266,14 @@ bool GlobalManagedSets::initialize(RIDevice *device, cResources *resources) {
       if (!m_bindlessSet.initialize(device, d3d12Bindings, layout))
         return false;
 #else
-      Error("D3D12 implementation not available");
+      HPL_Error("Graphics", false, "D3D12 implementation not available");
       return false;
 #endif
     } else {
 #if (DEVICE_IMPL_VULKAN)
       m_bindlessSet.initialize(device, bindings, poolSizes);
 #else
-      Error("Vulkan implementation not available");
+      HPL_Error("Graphics", false, "Vulkan implementation not available");
       return false;
 #endif
     }
@@ -387,14 +387,13 @@ bool GlobalManagedSets::initialize(RIDevice *device, cResources *resources) {
       writes[count].descriptor = disTex->descriptor();
       count++;
     } else {
-      Warning("Failed to load core_dissolve.tga; dissolve fade unbound\n");
+      HPL_Warning("Graphics", false, "Failed to load core_dissolve.tga; dissolve fade unbound");
     }
     // One write per call: the D3D12 writer is all-or-nothing per batch, so one
     // rejected descriptor must not null every other slot.
     for (size_t i = 0; i < count; ++i) {
       if (!m_bindlessSet.writeDescriptors(device, {&writes[i], 1}))
-        Warning(
-            "GlobalManagedSets: set-0 descriptor write failed (binding %u)\n",
+        HPL_Warning("Graphics", false, "GlobalManagedSets: set-0 descriptor write failed (binding %u)",
             writes[i].binding);
     }
   }
@@ -406,8 +405,8 @@ bool GlobalManagedSets::initialize(RIDevice *device, cResources *resources) {
       &m_animTexBuffer};
   for (const RIBuffer *buffer : ownedBuffers) {
     if (buffer->isEmpty()) {
-      Warning("GlobalManagedSets initialization failed: scene buffer creation "
-              "failed\n");
+      HPL_Warning("Graphics", false, "GlobalManagedSets initialization failed: scene buffer creation "
+              "failed");
       destroy(device);
       return false;
     }
@@ -821,6 +820,7 @@ uint32_t GlobalManagedSets::submitToSlot(ObjectSlots::Req req, uint32_t frameInd
     payload.decalList = desc.decalList;
     payload.renderFlags = desc.renderFlags;
     payload.emitterOwnerId = desc.emitterOwnerId;
+    payload.emitterSubMesh = desc.emitterSubMesh;
     payload.giEmissionMul = desc.giEmissionMul;
     payload.boundsCenterW =
         float4{desc.boundsCenter.x, desc.boundsCenter.y, desc.boundsCenter.z,

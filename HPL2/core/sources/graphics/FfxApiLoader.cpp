@@ -134,10 +134,10 @@ FfxApi MakeLoaded(uint8_t backendApi) {
   FfxApi loaded;
   LoadFfxApi(loaded, backendApi);
   if (loaded.available)
-    Log("FfxApiLoader: FSR runtime module for %s loaded\n",
+    HPL_Info("Graphics", "FfxApiLoader: FSR runtime module for %s loaded",
         BackendDisplayName(backendApi));
   else
-    Warning("FfxApiLoader: %s\n", loaded.unavailableReason);
+    HPL_Warning("Graphics", false, "FfxApiLoader: %s", loaded.unavailableReason);
   return loaded;
 }
 

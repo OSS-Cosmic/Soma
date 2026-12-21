@@ -18,6 +18,7 @@
  */
 
 #include "scene/BillBoard.h"
+#include "system/Trace.h"
 
 #include "resources/Resources.h"
 #include "resources/MaterialManager.h"
@@ -280,7 +281,7 @@ namespace hpl {
 			if(vUp == vCameraForward)
 			{
 				vRight = cMath::Vector3Cross(vUp, vCameraForward);
-				Warning("Billboard Right vector is not correct! Contact programmer!\n");
+				HPL_Warning("Scene", false, "Billboard Right vector is not correct! Contact programmer!");
 			}
 			else
 				vRight = cMath::Vector3Cross(vUp, vCameraForward);

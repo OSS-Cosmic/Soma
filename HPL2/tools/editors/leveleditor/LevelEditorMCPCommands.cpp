@@ -21,6 +21,7 @@
 #define RAPIDJSON_HAS_STDSTRING 1
 #endif
 #include "rapidjson/document.h"
+#include "system/Trace.h"
 #include "rapidjson/writer.h"
 #include "rapidjson/stringbuffer.h"
 
@@ -53,6 +54,7 @@ using namespace hpl;
 // create_entity_file: authors .ent files through a transient headless
 // cModelEditorWorld so the XML comes from the ModelEditor's own machinery.
 #include "../modeleditor/ModelEditorWorld.h"
+#include "../common/EmissionProfileConfig.h"
 #include "../common/EntityWrapperSubMesh.h"        // cEntityWrapperTypeSubMesh::SetMesh
 #include "../common/EntityWrapperBody.h"           // cEntityWrapperTypeBody / SetMass...
 #include "../common/EntityWrapperBodyShape.h"      // cEntityWrapperTypeBodyShape / eShapeStr_ShapeType
@@ -731,11 +733,12 @@ static iEditorAction* BuildCreateAction(cLevelEditor* pEditor, iEditorWorld* pWo
 		return NULL;
 	}
 	// Same rule as the Lights edit mode's type list: a light type the engine
-	// never renders (BoxLight) cannot be created. Existing ones still load.
+	// never renders (BoxLight) or only a bake makes (BakedLight) cannot be
+	// created. Existing ones still load.
 	if(pType->GetID()==eEditorEntityType_Light &&
-	   static_cast<iEntityWrapperTypeLight*>(pType)->IsStandardOnly())
+	   static_cast<iEntityWrapperTypeLight*>(pType)->IsCreatable()==false)
 	{
-		asErr = "'" + pType->GetXmlElementName() + "' is not rendered by the engine and cannot be created";
+		asErr = "'" + pType->GetXmlElementName() + "' cannot be created: the engine does not render it, or only an emission bake makes it";
 		return NULL;
 	}
 
@@ -1648,10 +1651,13 @@ static cMCPToolResult UpdatePrefabImpl(cMCPToolCtx& c)
 	}
 	if(pVars)
 		UpsertEntVars(*pNew, pRoot, *pVars);
-	if(pPatch==NULL && pVars==NULL)
+	// Edit the source definition only. The ModelEditor bake writes the
+	// generated light wrappers and textures after the definition is saved.
+	const JValue* paint = JFind(c.margs, "emissiveFaces");
+	if(pPatch==NULL && pVars==NULL && !paint)
 	{
 		delete pNew;
-		return MakeErr("nothing to change: pass 'patch' and/or 'variables'");
+		return MakeErr("nothing to change: pass 'patch', 'variables', or 'emissiveFaces'");
 	}
 
 	//////////////////////////////////////////
@@ -1664,6 +1670,60 @@ static cMCPToolResult UpdatePrefabImpl(cMCPToolCtx& c)
 			-1, "McpValidatePrefab", pNew->RootElement(), c.mpEditor->GetTempWorld(),
 			cString::GetFileName(sFile), _W(""), false, false, false, false, false);
 		bLoadOk = pCheck!=NULL;
+		if(pCheck && paint)
+		{
+			auto applyPaint = [&]() -> std::string {
+				if(!paint->IsObject()) return "emissiveFaces must be an object";
+				if(pCheck->GetMesh()->GetSkeleton()) return "emissiveFaces requires a rigid mesh";
+				const auto name = JStrArg(*paint,"light");
+				const auto* groups = JFind(*paint,"groups");
+				if(name.empty() || !groups || !groups->IsArray()) return "expected light and groups";
+				auto* model = pRoot->FirstChildElement("ModelData");
+				auto* entities = model ? model->FirstChildElement("Entities") : NULL;
+				tinyxml2::XMLElement* source = NULL;
+				for(auto* e = entities ? entities->FirstChildElement() : NULL; e; e = e->NextSiblingElement())
+				{
+					if(!e->Attribute("Name",name.c_str())) continue;
+					const std::string tag = e->Name();
+					if(tag=="PointLight" || tag=="SpotLight" || tag=="AreaLight" ||
+					   tag=="CylinderLight" || tag=="BoxEmitterLight") source = e;
+				}
+				if(!source) return "unknown source light: " + name;
+				emission::LightConfig cfg;
+				std::string error;
+				auto* prev = source->FirstChildElement("EmissionBake");
+				if(prev && !emission::LoadLightConfig(prev,cfg,error)) return error;
+				cfg.mode = "Emissive";
+				for(auto it=groups->Begin(); it!=groups->End(); ++it)
+				{
+					if(!it->IsObject()) return "expected a face group";
+					const auto subName = JStrArg(*it,"subMesh");
+					auto* sub = pCheck->GetSubMeshEntityName(subName);
+					auto* vb = sub ? sub->GetSubMesh()->GetVertexBuffer() : NULL;
+					const auto* ids = JFind(*it,"triangles");
+					const auto* value = JFind(*it,"strength");
+					if(!vb || !ids || !ids->IsArray() || ids->Empty()) return "expected subMesh and triangles";
+					if(!value || (!value->IsNull() && (!value->IsNumber() || value->GetDouble()<0 || value->GetDouble()>65504)))
+						return "strength must be null or 0..65504";
+					emission::Role role = emission::Role::Emissive;
+					for(auto id=ids->Begin(); id!=ids->End(); ++id)
+					{
+						if(!id->IsInt() || id->GetInt()<0 || id->GetInt()>=vb->GetIndexNum()/3) return "triangle index out of range";
+						emission::SetOverride(cfg,subName,vb->GetIndexNum()/3,id->GetInt(),
+							value->IsNull() ? nullptr : &role,value->IsNull() ? 1.f : value->GetFloat());
+					}
+				}
+				emission::SaveLightConfig(source,cfg);
+				return "";
+			};
+			const auto error = applyPaint();
+			if(!error.empty())
+			{
+				c.mpEditor->GetTempWorld()->DestroyMeshEntity(pCheck);
+				delete pNew;
+				return MakeErr(error);
+			}
+		}
 		if(pCheck) c.mpEditor->GetTempWorld()->DestroyMeshEntity(pCheck);
 	}
 	if(bLoadOk==false)
@@ -1688,7 +1748,7 @@ static cMCPToolResult UpdatePrefabImpl(cMCPToolCtx& c)
 	if(JBoolArg(c.margs, "persist", false))
 		bPersisted = c.mpEditor->GetPrefabManager()->FlushOne(sFile);
 
-	Log("[MCP] update_prefab '%s' -> reloaded %d instance%s%s%s\n",
+	HPL_Info("Editor", "[MCP] update_prefab '%s' -> reloaded %d instance%s%s%s",
 		sFile.c_str(), lReloaded, lReloaded==1 ? "" : "s",
 		bCreated ? " (created)" : "", bPersisted ? " (persisted)" : "");
 
@@ -2458,7 +2518,7 @@ static const cMCPToolDef gvTools[] =
 	if(lCount>0)
 		c.mpWorld->ReloadEntities(setIDs);
 
-	Log("[MCP] reload_entity_file '%s' -> reloaded %d entit%s\n",
+	HPL_Info("Editor", "[MCP] reload_entity_file '%s' -> reloaded %d entit%s",
 		sPath.c_str(), lCount, lCount==1 ? "y" : "ies");
 
 	JDoc d; InitOk(d);
@@ -2485,7 +2545,7 @@ static const cMCPToolDef gvTools[] =
 	if(lCount>0)
 		c.mpWorld->ReloadParticleSystems(setIDs);
 
-	Log("[MCP] reload_particle_system '%s' -> reloaded %d instance%s\n",
+	HPL_Info("Editor", "[MCP] reload_particle_system '%s' -> reloaded %d instance%s",
 		sPath.c_str(), lCount, lCount==1 ? "" : "s");
 
 	JDoc d; InitOk(d);
@@ -2892,6 +2952,7 @@ static const cMCPToolDef gvTools[] =
   R"json({"type":"object","properties":{
 	"file":{"type":"string","description":"target .ent path (resource-relative), e.g. 'entities/props/foo.ent'"},
 	"patch":{"type":"object","description":"partial definition deep-merged into the current .ent; scalar members overwrite attributes, nested objects merge recursively, arrays of objects replace that whole child list (e.g. {\"ModelData\":{\"Mesh\":{\"Filename\":\"other.msh\"}}})"},
+	"emissiveFaces":{"type":"object","description":"Paint source settings. Save then run ModelEditor --bake-emission --light NAME. Null strength erases the marking.","properties":{"light":{"type":"string"},"groups":{"type":"array","items":{"type":"object","properties":{"subMesh":{"type":"string"},"triangles":{"type":"array","items":{"type":"integer","minimum":0}},"strength":{"type":["number","null"],"minimum":0,"maximum":65504}},"required":["subMesh","triangles","strength"]}}},"required":["light","groups"]},
 	"variables":{"type":"object","description":"convenience {name: value} to set/insert <Var> defaults under UserDefinedVariables without replacing the whole Var list"},
 	"sync":{"type":"boolean","description":"rebuild every placed instance from the edited definition now (default true)"},
 	"persist":{"type":"boolean","description":"write the .ent to disk immediately; default false = written on the next save_map"},

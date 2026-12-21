@@ -65,6 +65,7 @@ protected:
 	void AddPropertySetDirectional(cWidgetTab* apParentTab);
 	void AddPropertySetCylinder(cWidgetTab* apParentTab);
 	void AddPropertySetBoxEmitter(cWidgetTab* apParentTab);
+	void AddPropertySetBaked(cWidgetTab* apParentTab);
 
 	
 	bool InputCallback(iWidget* apWidget, const cGuiMessageData& aData);
@@ -187,7 +188,9 @@ protected:
 	cEditorInputNumber* mpInpAreaHeight;
 	cEditorInputNumber* mpInpAreaBarnDoorAngle;
 	cEditorInputNumber* mpInpAreaBarnDoorLength;
-	cEditorInputFile* mpInpAreaSourceTex;
+	cEditorInputFile* mpInpAreaSourceTex = nullptr;
+	cEditorInputBool* mpInpAreaDisk = nullptr;
+	cEditorInputFile* mpInpEmissionProfile = nullptr;
 
 	///////////////////////////////////
 	// Directional Light specific

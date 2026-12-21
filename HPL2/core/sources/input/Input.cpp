@@ -58,15 +58,15 @@ namespace hpl
 	
 	cInput::~cInput()
 	{
-		Log("Exiting Input Module\n");
-		Log("--------------------------------------------------------\n");
+		HPL_Info("Input", "Exiting Input Module");
+		HPL_Info("Input", "--------------------------------------------------------");
 
 		STLMapDeleteAll(m_mapActions);
 
 		if(mpKeyboard)hplDelete(mpKeyboard);
 		if(mpMouse)hplDelete(mpMouse);
 
-		Log("--------------------------------------------------------\n\n");
+		HPL_Info("Input", "--------------------------------------------------------\n\n");
 	}
 
 	//-----------------------------------------------------------------------

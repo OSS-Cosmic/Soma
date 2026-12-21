@@ -164,12 +164,12 @@ void cMemoryManager::LogResults() {
 	// allocation lock before this normal engine log call.  Keep this summary
 	// useful even when the report could not be opened: it describes the live
 	// snapshot, not the report write result.
-	Log("Memory tracking enabled: report generation attempted at %s; outstanding snapshot: %zu allocations, %zu reported bytes, %zu actual bytes, %zu overhead bytes; peak snapshot: %zu allocations, %zu reported bytes, %zu actual bytes (peak overhead is not independently measurable).\n",
+	HPL_Info("System", "Memory tracking enabled: report generation attempted at %s; outstanding snapshot: %zu allocations, %zu reported bytes, %zu actual bytes, %zu overhead bytes; peak snapshot: %zu allocations, %zu reported bytes, %zu actual bytes (peak overhead is not independently measurable).",
 		reportPath, s.totalAllocUnitCount, s.totalReportedMemory, s.totalActualMemory,
 		s.totalActualMemory - s.totalReportedMemory, s.peakAllocUnitCount,
 		s.peakReportedMemory, s.peakActualMemory);
 #else
-	Log("Memory tracking disabled; no memory report was written.\n");
+	HPL_Info("System", "Memory tracking disabled; no memory report was written.");
 #endif
 }
 void cMemoryManager::SetLogCreation(bool enabled) { gLogCreation.store(enabled, std::memory_order_relaxed); }

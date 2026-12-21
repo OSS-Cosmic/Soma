@@ -78,7 +78,7 @@ cTextureManager::cTextureManager(cGraphics *apGraphics, cResources *apResources)
 
 cTextureManager::~cTextureManager() {
   DestroyAll();
-  Log(" Destroyed all textures\n");
+  HPL_Info("Resources", " Destroyed all textures");
   g_textureManager = nullptr;
 }
 
@@ -107,7 +107,7 @@ SharedResourceHandle<Image> cTextureManager::_wrapperImageResource(
     cBitmap *pBmp = mpBitmapLoaderHandler->LoadBitmap(sPath, 0);
     if (!pBmp) {
 
-      Error("Texture manager Couldn't load bitmap '%s'\n",
+      HPL_Error("Resources", false, "Texture manager Couldn't load bitmap '%s'",
             cString::To8Char(sPath).c_str());
       EndLoad();
       return {};
@@ -130,6 +130,20 @@ SharedResourceHandle<Image> cTextureManager::_wrapperImageResource(
   EndLoad();
   return SharedResourceHandle<Image>(
       this, resource); // adopt the reference taken above
+}
+
+bool cTextureManager::IsCubeMapFile(const tString &asName) {
+  tWString sPath;
+  if (Image *pImage = FindImageResource(asName, sPath))
+    return pImage->IsBindlessCube();
+  if (sPath == _W(""))
+    return false;
+  cBitmap *pBmp = mpBitmapLoaderHandler->LoadBitmap(sPath, 0);
+  if (!pBmp)
+    return false;
+  const bool bCube = pBmp->GetNumOfImages() == 6;
+  hplDelete(pBmp);
+  return bCube;
 }
 
 Image *cTextureManager::FindImageResource(const tString &asName,
@@ -187,7 +201,7 @@ cTextureManager::Create1DImage(const tString &asName, bool abUseMipMaps,
         singleImage.image.emplace();
         if (!singleImage.image->LoadBitmap(RI_RESOURCE_STATE_SHADER_RESOURCE,
                                            RI_STAGE_FRAGMENT, *pBmp, opts)) {
-          Error("Texture manager Couldn't load bitmap '%s'\n",
+          HPL_Error("Resources", false, "Texture manager Couldn't load bitmap '%s'",
                 cString::To8Char(path).c_str());
           return NULL;
         }
@@ -217,7 +231,7 @@ cTextureManager::Create2DImage(const tString &asName, bool abUseMipMaps,
         singleImage.image.emplace();
         if (!singleImage.image->LoadBitmap(RI_RESOURCE_STATE_SHADER_RESOURCE,
                                            RI_STAGE_FRAGMENT, *pBmp, opts)) {
-          Error("Texture manager Couldn't load bitmap '%s'\n",
+          HPL_Error("Resources", false, "Texture manager Couldn't load bitmap '%s'",
                 cString::To8Char(path).c_str());
           return NULL;
         }
@@ -245,7 +259,7 @@ cTextureManager::Create3DImage(const tString &asName, bool abUseMipMaps,
         singleImage.image.emplace();
         if (!singleImage.image->LoadBitmap(RI_RESOURCE_STATE_SHADER_RESOURCE,
                                            RI_STAGE_FRAGMENT, *pBmp, opts)) {
-          Error("Texture manager Couldn't load bitmap '%s'\n",
+          HPL_Error("Resources", false, "Texture manager Couldn't load bitmap '%s'",
                 cString::To8Char(path).c_str());
           return NULL;
         }
@@ -275,7 +289,7 @@ SharedResourceHandle<Image> cTextureManager::CreateCubeMapImage(
           singleImage.image.emplace();
           if (!singleImage.image->LoadBitmap(RI_RESOURCE_STATE_SHADER_RESOURCE,
                                              RI_STAGE_FRAGMENT, *pBmp, opts)) {
-            Error("Texture manager Couldn't load cubemap '%s'\n",
+            HPL_Error("Resources", false, "Texture manager Couldn't load cubemap '%s'",
                   cString::To8Char(path).c_str());
             return nullptr;
           }
@@ -308,7 +322,7 @@ SharedResourceHandle<Image> cTextureManager::CreateCubeMapImage(
 
       if (sPath == _W("")) {
         tString sNewName = sName + mvCubeSideSuffixes[i];
-        Error("Couldn't find %d-face '%s', for cubemap '%s' in path: '%s'\n", i,
+        HPL_Error("Resources", false, "Couldn't find %d-face '%s', for cubemap '%s' in path: '%s'", i,
               sNewName.c_str(), sName.c_str(), asPathName.c_str());
         EndLoad();
         return {};
@@ -320,7 +334,7 @@ SharedResourceHandle<Image> cTextureManager::CreateCubeMapImage(
     for (int i = 0; i < 6; ++i) {
       cBitmap *pBmp = mpBitmapLoaderHandler->LoadBitmap(vPaths[i], 0);
       if (pBmp == nullptr) {
-        Error("Couldn't load bitmap '%s'!\n",
+        HPL_Error("Resources", false, "Couldn't load bitmap '%s'!",
               cString::To8Char(vPaths[i]).c_str());
         for (cBitmap *pPrev : vBitmaps)
           hplDelete(pPrev);
@@ -363,7 +377,7 @@ SharedResourceHandle<Image> cTextureManager::CreateCubeMapImage(
       hplDelete(pBmp);
 
     if (!ok) {
-      Error("Couldn't create cubemap '%s'!\n", sName.c_str());
+      HPL_Error("Resources", false, "Couldn't create cubemap '%s'!", sName.c_str());
       EndLoad();
       return {};
     }
@@ -393,7 +407,7 @@ cTextureManager::CreateAnimImage(const tString &asName, bool abUseMipMaps,
   // First frame must contain "01" before the extension.
   int lPos = cString::GetFirstStringPos(asName, "01");
   if (lPos < 0) {
-    Error("First frame of animation '%s' must contain '01'!\n", asName.c_str());
+    HPL_Error("Resources", false, "First frame of animation '%s' must contain '01'!", asName.c_str());
     EndLoad();
     return {};
   }
@@ -403,7 +417,7 @@ cTextureManager::CreateAnimImage(const tString &asName, bool abUseMipMaps,
   tString sBaseName = sSub1 + sSub2;
 
   if (sSub2.size() == 0 || sSub2[0] != '.') {
-    Error("First frame of animation '%s' must contain '01' before extension!\n",
+    HPL_Error("Resources", false, "First frame of animation '%s' must contain '01' before extension!",
           asName.c_str());
     EndLoad();
     return {};
@@ -411,7 +425,7 @@ cTextureManager::CreateAnimImage(const tString &asName, bool abUseMipMaps,
 
   tWString sFirstFramePath = mpFileSearcher->GetFilePath(asName);
   if (sFirstFramePath == _W("")) {
-    Error("First frame of animation '%s' could not be found!\n",
+    HPL_Error("Resources", false, "First frame of animation '%s' could not be found!",
           asName.c_str());
     EndLoad();
     return {};
@@ -443,7 +457,7 @@ cTextureManager::CreateAnimImage(const tString &asName, bool abUseMipMaps,
     }
 
     if (vPaths.empty()) {
-      Error("No textures found for animation %s\n", sBaseName.c_str());
+      HPL_Error("Resources", false, "No textures found for animation %s", sBaseName.c_str());
       EndLoad();
       return {};
     }
@@ -452,7 +466,7 @@ cTextureManager::CreateAnimImage(const tString &asName, bool abUseMipMaps,
     for (size_t i = 0; i < vPaths.size(); ++i) {
       cBitmap *pBmp = mpBitmapLoaderHandler->LoadBitmap(vPaths[i], 0);
       if (pBmp == nullptr) {
-        Error("Couldn't load bitmap '%s'!\n",
+        HPL_Error("Resources", false, "Couldn't load bitmap '%s'!",
               cString::To8Char(vPaths[i]).c_str());
         for (cBitmap *pPrev : vBitmaps)
           hplDelete(pPrev);
@@ -568,8 +582,8 @@ void cTextureManager::AssignBindlessSlot(Image *apImage, bool abCube) {
   if (id == UINT32_MAX) {
     static bool sbWarned = false;
     if (!sbWarned) {
-      Warning("cTextureManager: bindless texture pool exhausted; some textures "
-              "will be missing\n");
+      HPL_Warning("Resources", false, "cTextureManager: bindless texture pool exhausted; some textures "
+              "will be missing");
       sbWarned = true;
     }
     return; // slot stays kInvalidTextureIndex
@@ -615,8 +629,8 @@ void cTextureManager::WriteImageDescriptor(Image *apImage) {
   if (g.m_bindlessSet.writeDescriptors(&mpGraphics->device, {&binding, 1}))
     apImage->SetBindlessViewCookie(tex->view.cookie);
   else
-    Warning("Bindless texture write failed for '%s' (binding %u slot %u); "
-            "the slot stays null\n",
+    HPL_Warning("Resources", false, "Bindless texture write failed for '%s' (binding %u slot %u); "
+            "the slot stays null",
             apImage->GetName().c_str(), binding.binding, slot);
 
   // Animated: write the per-slot animation record so the shader can pick the
@@ -702,8 +716,8 @@ void cTextureManager::ReturnBindlessSlot(uint32_t slot, bool isCube,
       // the next occupant's write would be rejected by the per-slot liveness
       // gate and it would sample the destroyed resource. writeDescriptors has
       // already warned with the specific reason.
-      Warning("cTextureManager: bindless slot %u (binding %u) could not be "
-              "released; retiring the index\n",
+      HPL_Warning("Resources", false, "cTextureManager: bindless slot %u (binding %u) could not be "
+              "released; retiring the index",
               slot, release.binding);
       return;
     }

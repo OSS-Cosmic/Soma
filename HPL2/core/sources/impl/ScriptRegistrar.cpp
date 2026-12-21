@@ -266,8 +266,8 @@ void CheckReturn(asIScriptGeneric *g, RetKind kind, size_t size,
   if (!problem)
     return;
   const std::string decl = fn->GetDeclaration(true, true);
-  Error("[hpl3 script] bad return binding '%s': %s (C++ size %d, script size "
-        "%d)\n  %s\n",
+  HPL_Error("System", false, "[hpl3 script] bad return binding '%s': %s (C++ size %d, script size "
+        "%d)\n  %s",
         decl.c_str(), problem, (int)size, ot ? (int)ot->GetSize() : -1,
         cppType);
 }
@@ -285,7 +285,7 @@ void RegisterArrayType(asIScriptEngine *engine) {
   // had both).
   int r = engine->RegisterObjectMethod("array<T>", "uint length() const",
                                        asFUNCTION(ArrayLength), asCALL_GENERIC);
-  assert(r >= 0);
+  HPL_Assert(r >= 0);
   (void)r;
 }
 
@@ -324,12 +324,12 @@ int RegisterWithProbe(asIScriptEngine *engine,
   registerAll(engine);
   gReg = nullptr;
 
-  Log("[%s] registered %d declarations, %d skipped as invalid\n", tag,
+  HPL_Info("System", "[%s] registered %d declarations, %d skipped as invalid", tag,
       reg.registered, (int)skip.size());
   for (size_t i = 0; i < probeReg.failed.size() && i < 64; ++i)
-    Log("[%s]   skipped: %s\n", tag, probeReg.failed[i].c_str());
+    HPL_Info("System", "[%s]   skipped: %s", tag, probeReg.failed[i].c_str());
   for (const std::string &f : reg.failed)
-    Log("[%s]   failed: %s\n", tag, f.c_str());
+    HPL_Info("System", "[%s]   failed: %s", tag, f.c_str());
   return (int)reg.failed.size();
 }
 

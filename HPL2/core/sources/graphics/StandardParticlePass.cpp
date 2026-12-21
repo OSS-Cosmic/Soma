@@ -1,4 +1,5 @@
 #include "graphics/StandardParticlePass.h"
+#include "system/Trace.h"
 
 #include "graphics/ParticlePipelineDesc.h"
 #include "graphics/RIVK.h"
@@ -273,8 +274,8 @@ bool cStandardParticlePass::Render(
         static bool warned = false;
         if (!warned) {
           warned = true;
-          Warning("Standard particle pass: object submit rejected (slot pool "
-                  "exhausted or stream reference invalid); particle skipped\n");
+          HPL_Warning("Graphics", false, "Standard particle pass: object submit rejected (slot pool "
+                  "exhausted or stream reference invalid); particle skipped");
         }
         continue;
       }

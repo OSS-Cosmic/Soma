@@ -18,6 +18,7 @@
  */
 
 #include "LuxMapHandler.h"
+#include "system/Trace.h"
 
 #include "Constants.h"   // kDefaultToneMapKey / kDefaultToneMapWhiteCut
 
@@ -664,7 +665,7 @@ void cLuxMapHandler::CheckMapChange(float afTimeStep)
 		cLuxMap *pMap = LoadMap(mMapChangeData.msMapFile,true);
 		if(pMap == NULL)
 		{
-			Error("Could not load map '%s'!\n", mMapChangeData.msMapFile.c_str());
+			HPL_Error("Game", false, "Could not load map '%s'!", mMapChangeData.msMapFile.c_str());
 			return;
 		}
 		
