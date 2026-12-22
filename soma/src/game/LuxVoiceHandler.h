@@ -25,6 +25,7 @@ namespace hpl { class IReflection; }
 #include <vector>
 
 class asIScriptContext;
+class cLuxStateArchive;
 
 //----------------------------------------------
 
@@ -108,6 +109,7 @@ public:
 	bool mb3D=false;
 	float mfMaxListeningDist=-1, mfMinFreq=22000, mfMaxFreq=22000;
 	int mlFilter=0;
+	void SerializeState(cLuxStateArchive &ar);
 };
 
 //----------------------------------------------
@@ -139,6 +141,8 @@ public:
 	void SkipCurrentSound();
 	void SetPaused(bool abX);
 	void FadeVolumeTo(float afTarget, float afTime);
+	/** Loading continues the scene from the start of the sound that was playing. */
+	void SerializeState(cLuxStateArchive &ar);
 
 	bool IsActive() const { return mbActive; }
 	cLuxVoiceScene* GetScene(){ return mpScene; }
@@ -212,6 +216,7 @@ public:
 	void OnMapLeave(cLuxMap *apMap);
 
 	bool LoadFromFile(const tString& asMapFile);
+	void SerializeState(cLuxStateArchive &ar);
 
 	// Script API
 	bool Play(const tString& asSubject, int alSpecificLine, const tString& asCallback, int alPrio);
@@ -295,7 +300,7 @@ private:
     int mlUnderwaterUsers = 0;
     bool mbUnderwaterEffects=false;
 
-	struct cCharCallback { tString msChar, msFunc; bool mbSpeaking=false, mbRemove=false; };
+	struct cCharCallback { tString msChar, msFunc; bool mbSpeaking=false, mbRemove=false; void SerializeState(cLuxStateArchive &ar); };
 	std::vector<cCharCallback> mvCharCallbacks;
 };
 

@@ -38,6 +38,7 @@ EXPECTED = {
         "standardSceneDepth": (2, 0),
         "sceneColorInput": (2, 1),
         "sceneColorSampler": (2, 2),
+        "gLightLevelProbes": (2, 80),
     },
     "Standard.particleSpawn.cs.spv": {
         "gParticleState": (2, 0),

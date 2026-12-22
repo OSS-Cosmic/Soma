@@ -37,7 +37,24 @@ public:
   void SetFadeInEnd(float value) { mFadeInEnd = value; }
   void SetFadeOutStart(float value) { mFadeOutStart = value; }
   void SetFadeOutEnd(float value) { mFadeOutEnd = value; }
+  float GetBoxDistance() const { return mDistance; }
+  float GetFadeInStart() const { return mFadeInStart; }
+  float GetFadeInEnd() const { return mFadeInEnd; }
+  float GetFadeOutStart() const { return mFadeOutStart; }
+  float GetFadeOutEnd() const { return mFadeOutEnd; }
   void SetSpotLight(cLightSpot *light, float mul);
+
+  // Boxes of entities the field is kept inside of (any of them) or, when
+  // subtractive, outside of. An inactive or missing entity does not count.
+  struct ClipArea {
+    tString msName;
+    bool mbBody = false; // a physics body, else a mesh entity
+    bool mbSubtractive = false;
+  };
+  void AddClipArea(iEntity3D *entity, bool subtractive);
+  void RemoveClipArea(iEntity3D *entity);
+  const std::vector<ClipArea> &GetClipAreas() const { return mClipAreas; }
+  void SetClipAreas(const std::vector<ClipArea> &areas) { mClipAreas = areas; }
   void SetIterationNum(float value);
   float GetIterationNum() { return mIterations; }
   int GetIterationNumInt() { return int(std::ceil(mIterations)); }
@@ -53,6 +70,7 @@ private:
   SharedResourceHandle<cMaterial> mMaterial;
   tMaterialVec mMaterials;
   std::vector<Layer> mLayers;
+  std::vector<ClipArea> mClipAreas;
   std::vector<cVector3f> mSeeds;
   cVector3f mGravity, mWind, mRotation;
   bool mAffectedByLight;

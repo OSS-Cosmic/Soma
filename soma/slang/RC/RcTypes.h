@@ -656,6 +656,11 @@ SHARED_CONST uint kRcDirectIdBits = 13u;
 SHARED_CONST uint kRcDirectNone = 0x1fffu;
 SHARED_CONST uint kRcDirectRestBit = 4u;  // rcDirectBit index of the rest ray
 SHARED_CONST uint kRcDirectBitMask = 31u;
+// Set beside the answers (rcDirectPack leaves it clear) when one of the
+// kRcVisSuns directional lights cannot light the pixel: the surface faces away
+// from it, or there is no surface. Its bit then reads lit without a ray and
+// must not reach the pixels around it (rcDirectSunFaces).
+SHARED_CONST uint kRcDirectSunAway = 0x80000000u;
 // rcRankLightsDirect: the rest ray's light is directional light (id - this).
 SHARED_CONST uint kRcDirectSunId = 0x8000u;
 SHARED_CONST float kRcDirectHistoryMax = 16.0f;

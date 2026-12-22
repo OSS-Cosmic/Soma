@@ -272,6 +272,9 @@ void cLuxMap::Reflect(IReflection& context) {
   binding.Method<&cLuxMap::EntityWasDestroyed>("bool EntityWasDestroyed()");
   binding.Method<&cLuxMap::GetLatestEntity>("iLuxEntity@ GetLatestEntity()");
   binding.Method<&cLuxMap::GetIsUnderwater>("bool GetIsUnderwater()");
+  binding.Method<&cLuxMap::GetCollideFlag>("uint GetCollideFlag(const tString&in asGroupName)");
+  binding.Method<&cLuxMap::SetPlayerTerrainCollision>("void SetPlayerTerrainCollision(bool abX)");
+  binding.Method<&cLuxMap::GetPlayerTerrainCollision>("bool GetPlayerTerrainCollision()");
   binding.Method<&cLuxMap::SetIsUnderwater>("void SetIsUnderwater(bool abX)");
   binding.Method<&cLuxMap::ResetLatestEntity>("void ResetLatestEntity()");
   binding.Method<&cLuxMap::AddTimer>("void AddTimer(const tString&in asName, float afTime, const tString&in asFunction)");

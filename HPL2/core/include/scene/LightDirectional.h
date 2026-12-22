@@ -43,6 +43,14 @@ namespace hpl {
 
 		// World-space direction the light travels in (unit, local -Z).
 		cVector3f GetDirection();
+		void SetDirection(const cVector3f& avDir);
+
+		// Sky and ground ambient of HPL3's directional light. Kept for scripts that
+		// fade them; not rendered, since bounce light is computed instead.
+		void SetAmbientColorSky(const cColor& aColor){ mAmbientColorSky = aColor; }
+		const cColor& GetAmbientColorSky() const { return mAmbientColorSky; }
+		void SetAmbientColorGround(const cColor& aColor){ mAmbientColorGround = aColor; }
+		const cColor& GetAmbientColorGround() const { return mAmbientColorGround; }
 
 		// How far toward the light a shadow test has to reach to count as open
 		// sky (the renderer's kDirectionalLightReach, kept out of this header).
@@ -58,6 +66,8 @@ namespace hpl {
 		void UpdateBoundingVolume();
 
 		float mfAngularRadius;
+		cColor mAmbientColorSky = cColor(0,0);
+		cColor mAmbientColorGround = cColor(0,0);
 	};
 
 };

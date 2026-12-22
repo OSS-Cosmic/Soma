@@ -44,6 +44,8 @@ public:
 	///////////////////////////////
 	// Registry
 	static cLuxScriptEffect* GetFromID(int alId);
+	static const std::map<int, cLuxScriptEffect*>& GetAll();
+	cLuxScriptObject* GetScriptObject() { return &mScriptObject; }
 	static void CreateEffectsFromFile(const tString& asFile);
 
 private:

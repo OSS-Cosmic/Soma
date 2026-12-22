@@ -12,6 +12,7 @@ namespace hpl { class IReflection; }
 // it supplies the default widget data (SetDefaultData).
 
 #include <map>
+#include <utility>
 
 #include "LuxBase.h"
 #include "LuxScriptObject.h"
@@ -19,6 +20,8 @@ namespace hpl { class IReflection; }
 namespace hpl { class cImGui; class cGuiSet; }
 class iLuxEntity;
 class cLuxGuiScreen;
+
+class cLuxStateArchive;
 
 class cLuxGuiHandler : public iLuxUpdateable
 {
@@ -70,7 +73,12 @@ public:
 	bool SetPropGuiFocused(iLuxEntity* apEntity, bool abX, bool abShowMouse);
 	bool IsPropGuiFocused(iLuxEntity* apEntity);
 
+	/** Destroys the map's screens. The next map's already exist by now: it is loaded first. */
 	void OnMapLeave(cLuxMap* apMap);
+	/** Must run before maps are deleted without being left. abExit: the GPU deferral is no longer flushed. */
+	void DestroyAllPropGuis(bool abExit = false);
+	/** The prop screens and which of them has the input (LuxScriptState.cpp). */
+	void SerializeState(cLuxStateArchive &ar);
 
 	/** The prop screen's cImGui (Terminal_*ImGuiState*), NULL if the prop has no GUI. */
 	cImGui* GetPropImGui(iLuxEntity* apEntity);
@@ -90,11 +98,18 @@ private:
 		bool mbUpdateWhenOutOfView = false;
 		bool mbUseInput = true;
 		cVector2f mvLastMousePos = cVector2f(0);
+		// How the screen was made, for save files.
+		tString msSubMesh;
+		cColor mColorMul, mClearColor, mOfflineColor;
+		cVector2f mvScreenSize = cVector2f(0);
 	};
+	// Entity ids are only unique within a map, and two maps are alive during a map change.
+	typedef std::pair<cLuxMap*, int> tPropGuiKey;
+	typedef std::map<tPropGuiKey, cPropGui> tPropGuiMap;
+	static tPropGuiKey GetPropGuiKey(iLuxEntity* apEntity);
 	cPropGui* GetPropGui(iLuxEntity* apEntity);
 	void RunPropGuis(float afFrameTime);
-	void DestroyPropGui(int alId);
-	void DestroyAllPropGuis();
+	void DestroyPropGui(const tPropGuiKey& aKey);
 
 	/** apVirtualPos: the mouse in the ImGui's virtual space (a screen's local position); NULL maps the HUD. */
 	void SendInput(cImGui* apImGui, const cVector2f* apVirtualPos = NULL, const cVector2f& avVirtualRel = 0);
@@ -106,7 +121,7 @@ private:
 	cImGui* mpInputFocusImGui;
 	cImGui* mpPrevInputFocusImGui;
 	std::vector<cImGui*> mvScriptImGuis;
-	std::map<int, cPropGui> mmapPropGuis; // entity id -> screen
+	tPropGuiMap mmapPropGuis;
 	bool mbGameHudInputFocus;
 	bool mbShowMouse;
 

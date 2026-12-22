@@ -121,6 +121,8 @@ private:
 class cLuxMap;
 class cLuxEntityScript;
 
+class cLuxStateArchive;
+
 class iLuxEntity : public iLuxCollideCallbackContainer
 {
 friend class cLuxMap;
@@ -263,6 +265,8 @@ public:
 	virtual void SaveToSaveData(iLuxEntity_SaveData* apSaveData);
 	virtual void LoadFromSaveData(iLuxEntity_SaveData* apSaveData);
 	virtual void SetupSaveData(iLuxEntity_SaveData *apSaveData);
+	/** What the save data classes do not hold: attachments, agent state ... (LuxScriptState.cpp). */
+	virtual void SerializeState(cLuxStateArchive &ar) {}
 
 protected:
 	void UpdateCheckCollideCallback(float afTimeStep);

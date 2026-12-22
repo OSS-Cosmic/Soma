@@ -27,6 +27,10 @@ void cLuxCharMover::LoadFromVariables(cResourceVarsObject *apVars) {
   mvAnimNames[eMoveState_Idle] = apVars->GetVarString("CharMover_IdleAnim", "");
   mvAnimNames[eMoveState_Walk] = apVars->GetVarString("CharMover_WalkAnim", "");
   mvAnimNames[eMoveState_Run] = apVars->GetVarString("CharMover_RunAnim", "");
+  SetupIdleExtra(apVars->GetVarString("CharMover_IdleExtraAnim", ""),
+                 apVars->GetVarFloat("CharMover_IdleExtraMinWait", 0),
+                 apVars->GetVarFloat("CharMover_IdleExtraMaxWait", 0),
+                 apVars->GetVarBool("CharMover_IdleExtraPauseProcedural", false));
   mlMoveState = eMoveState_None;
 }
 
@@ -278,7 +282,7 @@ void cLuxCharMover::UpdateTurning(iCharacterBody *body, float dt) {
 void cLuxCharMover::UpdateRoll(iCharacterBody *body, float dt) {
   if (!mbBankingActive) return;
   const float goal = cMath::Clamp(mfTurnSign * mfTurnSpeed * mfBankingAngleMul, -mfBankingMaxAngle, mfBankingMaxAngle);
-  body->AddRoll(cMath::Clamp((goal - body->GetRoll()) * mfBankingSpeedMul, -mfBankingSpeedMul, mfBankingSpeedMul) * dt);
+  body->AddRoll(cMath::Clamp((goal - body->GetRoll()) * mfBankingSpeedMul, -mfBankingMaxSpeed, mfBankingMaxSpeed) * dt);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -491,7 +495,7 @@ void cLuxCharMover::SetupIdleExtra(const tString &asName, float afMinWait, float
   mfIdleExtraWait = cMath::RandRectf(afMinWait, afMaxWait);
   mlIdleExtraNum = 0;
   auto *mesh = mpEntity->GetMeshEntity();
-  while (mesh && mesh->GetAnimationStateFromName(IdleExtraName(asName, mlIdleExtraNum + 1))) ++mlIdleExtraNum;
+  while (mesh && asName != "" && mesh->GetAnimationStateFromName(IdleExtraName(asName, mlIdleExtraNum + 1))) ++mlIdleExtraNum;
 }
 
 // Now and then a random variation of the idle animation.

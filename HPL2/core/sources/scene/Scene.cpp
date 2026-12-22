@@ -241,6 +241,9 @@ namespace hpl {
 
 		cGraphics::FrameContext* cntx = mpGraphics->GetActiveSet();
 
+		for(cWorld *pWorld : mlstWorlds)
+			if(pWorld->IsActive()) pWorld->VariableUpdate(afFrameTime);
+
 		// Publish each visible viewport's world GPU memory (light/fog/decal buffers,
 		// TLAS, bindless object/material slots) ONCE per frame, before any viewport
 		// renders — the data is view-independent and shared by every viewport showing

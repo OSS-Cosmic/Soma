@@ -17,8 +17,9 @@ bool rcHole(UniformObject obj, StandardRasterVertex a, StandardRasterVertex b,
 
 struct RcHit { uint slot; uint primitive; float2 bary; };
 
+// `probe`: a light probe's ray, which passes the models the player holds.
 bool rcTraceGeometry(float3 origin, float3 dir, inout float end, bool shadow, out RcHit hit,
-                     uint exclude = 0u)
+                     uint exclude = 0u, bool probe = false)
 {
     hit = {};
     RayDesc ray;
@@ -38,7 +39,8 @@ bool rcTraceGeometry(float3 origin, float3 dir, inout float end, bool shadow, ou
     q.TraceRayInline(gRtAccel, shadow ? (RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH |
                                          RAY_FLAG_CULL_BACK_FACING_TRIANGLES |
                                          (excluding ? RAY_FLAG_FORCE_NON_OPAQUE : 0u)) : 0u,
-                     shadow ? kRayMaskShadow : kRayMaskOpaque, ray);
+                     shadow ? (probe ? kRayMaskProbeShadow : kRayMaskShadow)
+                            : (probe ? kRayMaskProbeOpaque : kRayMaskOpaque), ray);
     while (q.Proceed())
     {
         if (q.CandidateType() != CANDIDATE_NON_OPAQUE_TRIANGLE) continue;
@@ -92,7 +94,8 @@ bool rcTraceFirstSurface(float3 origin, float3 dir, inout float end, out RcHit h
 // 0 when geometry blocks the segment from s along `dir` (unit) for `distance`,
 // 1 otherwise. The shared end of every shadow ray: the receiver's offset and
 // the stretch near the emitter that casts nothing.
-float rcTriangleVisibilityTo(RcSurface s, float3 dir, float distance, float reach, uint exclude = 0u)
+float rcTriangleVisibilityTo(RcSurface s, float3 dir, float distance, float reach, uint exclude = 0u,
+                             bool probe = false)
 {
     // G-buffer positions lose precision with distance. Back faces are culled,
     // so the offset alone keeps the receiver and its neighbours from catching
@@ -112,7 +115,7 @@ float rcTriangleVisibilityTo(RcSurface s, float3 dir, float distance, float reac
     float end = len - rcPointShadowNear(reach);
     if (end <= bias || dot(segment,dir) <= 0) return 1;
     RcHit hit;
-    return rcTraceGeometry(s.position + bias*s.normal, segment / len, end, true, hit, exclude) ? 0.0f : 1.0f;
+    return rcTraceGeometry(s.position + bias*s.normal, segment / len, end, true, hit, exclude, probe) ? 0.0f : 1.0f;
 }
 
 // Shadow ray from the surface to the emitter. With `radius` > 0 it aims at a
@@ -120,7 +123,7 @@ float rcTriangleVisibilityTo(RcSurface s, float3 dir, float distance, float reac
 // filtered result is a penumbra; radius 0 aims at the centre. `exclude` is the
 // light's excludeList: geometry in its kLightExcludeShadow boxes doesn't occlude.
 float rcTriangleVisibility(RcSurface s, LightSample ls, float reach, float radius = 0.0f,
-                           float2 u = float2(0.5f), uint exclude = 0u)
+                           float2 u = float2(0.5f), uint exclude = 0u, bool probe = false)
 {
     float3 dir = ls.dir;
     float distance = ls.distance;
@@ -134,7 +137,7 @@ float rcTriangleVisibility(RcSurface s, LightSample ls, float reach, float radiu
         distance = length(toPoint);
         dir = toPoint / distance;
     }
-    return rcTriangleVisibilityTo(s, dir, distance, reach, exclude);
+    return rcTriangleVisibilityTo(s, dir, distance, reach, exclude, probe);
 }
 
 // Bounce lighting uses each light's recent peak (SceneTypes bounce*,

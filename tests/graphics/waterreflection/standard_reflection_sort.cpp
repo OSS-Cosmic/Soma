@@ -1,4 +1,5 @@
 #include "graphics/StandardWaterReflectionSort.h"
+#include "graphics/TranslucentSort.h"
 #include "math/BoundingVolume.h"
 #include "math/Frustum.h"
 #include "math/Math.h"
@@ -78,4 +79,15 @@ UTEST(StandardReflectionSort, NullFrustumIsSafe) {
   cBoundingVolume bounds = MakeBounds(cVector3f(0, 0, -5), 1.0f);
   EXPECT_EQ_MSG(StandardReflectionTranslucentViewZ(nullptr, bounds), 0.0f,
                 "a null frustum yields a neutral key instead of dereferencing");
+}
+
+UTEST(TranslucentSort, ShellDrawsAfterWhatItHolds) {
+  const cVector3f shellMin(-2), shellMax(2), innerMin(-1), innerMax(1);
+  // The inner part came out nearer: the shell moves just past it.
+  EXPECT_GT(TranslucentShellSortZ(shellMin, shellMax, -5.0f, innerMin, innerMax, -4.0f), -4.0f);
+  EXPECT_GT(TranslucentShellSortZ(shellMin, shellMax, -4.0f, innerMin, innerMax, -4.0f), -4.0f);
+  // Already in front, only overlapping, or the same box: untouched.
+  EXPECT_EQ(TranslucentShellSortZ(shellMin, shellMax, -3.0f, innerMin, innerMax, -4.0f), -3.0f);
+  EXPECT_EQ(TranslucentShellSortZ(shellMin, shellMax, -5.0f, innerMin, cVector3f(3), -4.0f), -5.0f);
+  EXPECT_EQ(TranslucentShellSortZ(shellMin, shellMax, -5.0f, shellMin, shellMax, -4.0f), -5.0f);
 }

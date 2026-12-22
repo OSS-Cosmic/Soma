@@ -122,6 +122,8 @@ namespace hpl {
 		virtual float GetForceSize()=0;
 
 		virtual float GetDistance()=0;
+		/** Call after placing the bodies when they may stay asleep, else GetDistance is old. */
+		virtual void UpdateDistance(){}
 		virtual float GetAngle()=0;
 
 		cJointLimitEffect* GetMaxLimit(){ return &mMaxLimit;}

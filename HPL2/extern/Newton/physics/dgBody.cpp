@@ -900,6 +900,26 @@ dgConstraint* dgBody::GetNextContact(dgConstraint* joint) const
   return NULL;
 }
 
+void dgBody::SetAsleep()
+{
+  if (m_invMass.m_w <= dgFloat32(0.0f))
+  {
+    return;
+  }
+
+  const dgVector zero(dgFloat32(0.0f), dgFloat32(0.0f), dgFloat32(0.0f), dgFloat32(0.0f));
+  m_sleeping = true;
+  m_equilibrium = true;
+  m_veloc = zero;
+  m_omega = zero;
+  m_netForce = zero;
+  m_netTorque = zero;
+  // A change of external force wakes a body, so record the current ones.
+  ApplyExtenalForces(dgFloat32(1.0f / 60.0f), 0);
+  m_prevExternalForce = m_accel;
+  m_prevExternalTorque = m_alpha;
+}
+
 void dgBody::SetFreeze(bool state)
 {
   if (state)

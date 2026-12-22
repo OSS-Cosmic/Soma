@@ -133,6 +133,9 @@ void cLuxSavedGameEntity::ToEntity(cLuxMap *apMap,iLuxEntity *apEntity)
 
 	////////////////////////
 	//Connections
+	// The map has just given the entity its connections and callbacks from the map file.
+	STLDeleteAll(apEntity->mvConnections);
+	apEntity->DestroyCollideCallbacks();
 	apEntity->mvConnections.resize(mvConnections.Size());
 	for(size_t i=0; i<mvConnections.Size();++i)
 	{
@@ -214,6 +217,7 @@ void cLuxSavedGameMap::DestroyAll()
 	mlstPS.Clear();
 
 	mlstDisabledEntities.Clear();
+	mlstStates.Clear();
 }
 
 //-----------------------------------------------------------------------
@@ -223,6 +227,8 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 	/////////////////////////////////
 	// Init
 	cWorld *pWorld = apMap->GetWorld();
+
+	cLuxScriptState::Save(apMap, false, mlstStates);
 
 	/////////////////////
 	//Settings
@@ -329,7 +335,7 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 	{
 		for (cParticleSystem *pPS : pWorld->GetParticleSystems())
 		{
-			if(	pPS->IsSaved() && pPS->GetEntityParent() == NULL && pPS->GetParent()==NULL && pPS->IsDying()==false)// && pPS->GetUniqueID()<0)
+			if(	pPS->IsSaved() && pPS->GetEntityParent() == NULL && pPS->GetParent()==NULL && (pPS->IsDying()==false || pPS->IsActive()==false))// && pPS->GetUniqueID()<0)
 			{
 				cEnginePS_SaveData savePS;
 				savePS.FromPS(pPS);
@@ -443,6 +449,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 	/////////////////////////////////
 	// Init
 	cWorld *pWorld = apMap->GetWorld();
+	cLuxScriptState scriptState(mlstStates);
+	if(scriptState.IsEmpty()==false) scriptState.DestroyMissingEntities(apMap);
 
 	apMap->SetDisplayNameEntry(msDisplayNameEntry);
 
@@ -466,6 +474,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 	}
 
 	pWorld->SetSkyBoxColor(mSkyBoxColor);
+	// Older saves have it in the colour already. Newer ones restore it with the script state.
+	pWorld->SetSkyBoxBrightness(1.0f);
 
 	/////////////////////////////////
 	// Fog
@@ -622,7 +632,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 		while (lightSaveLight.HasNext())
 		{
 			cEngineLight_SaveData& saveLight = lightSaveLight.Next();
-			iLight *pLight = pWorld->GetLightFromUniqueID(saveLight.mlID);
+			// Lights without an id all have -1.
+			iLight *pLight = saveLight.mlID != -1 ? pWorld->GetLightFromUniqueID(saveLight.mlID) : NULL;
 			// A save from the other renderer backend may know the light only by name.
 			if(pLight==NULL) pLight = pWorld->GetLight(saveLight.msName);
 			if(pLight)
@@ -806,11 +817,18 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 			iLuxEntity *pEntity = *it;
 
 			pEntity->SetupSaveData(pEntity->GetSaveData());
-			if(pEntity->IsActive())
+			// With script state the entity must not run before that is back.
+			if(pEntity->IsActive() && scriptState.IsEmpty())
 				pEntity->UpdateLogic(0.001f);
 		}
 
 		Interface<cLuxBase>::Get()->mpCurrentMapLoading = NULL;
+	}
+
+	if(scriptState.IsEmpty()==false)
+	{
+		apMap->UpdateToBeDesotroyedEntities(false);
+		scriptState.LoadAll(apMap, false);
 	}
 
 }
@@ -994,6 +1012,8 @@ kSerializeClassContainer(mlstEntityFunc_Callback, cLuxSavedGameEntityFunc, eSeri
 kSerializeClassContainer(mlstEntityFunc_StateChange, cLuxSavedGameEntityFunc, eSerializeType_Class)
 
 kSerializeVarContainer(mlstDisabledEntities, eSerializeType_Int32)
+
+kSerializeClassContainer(mlstStates, cLuxSavedState, eSerializeType_Class)
 
 kEndSerialize()
 

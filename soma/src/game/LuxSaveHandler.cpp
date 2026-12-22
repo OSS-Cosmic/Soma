@@ -23,6 +23,7 @@
 
 #include "LuxMapHandler.h"
 #include "LuxMap.h"
+#include "LuxAreaNodes.h"
 #include "LuxEntity.h"
 #include "LuxProp.h"
 #include "LuxPlayer.h"
@@ -35,6 +36,12 @@
 #include "LuxProgressLogHandler.h"
 #include "LuxLoadScreenHandler.h"
 #include "LuxSavedGame.h"
+#include "LuxScriptObject.h"
+#include "LuxScriptState.h"
+
+#include <algorithm>
+
+static const tWString gsCheckPointFile = _W("CheckPoint.sav");
 
 //-----------------------------------------------------------------------
 
@@ -164,6 +171,7 @@ cLuxSaveHandler::cLuxSaveHandler() : iLuxUpdateable("LuxSaveHandler")
 
 cLuxSaveHandler::~cLuxSaveHandler()
 {
+	if(mpLoadData) hplDelete(mpLoadData);
 }
 
 //-----------------------------------------------------------------------
@@ -183,6 +191,171 @@ void cLuxSaveHandler::OnStart()
 
 void cLuxSaveHandler::Update(float afTimeStep)
 {
+	if(mbAutoSavePending)
+	{
+		mbAutoSavePending = false;
+		AutoSave(mbAutoSaveCheckpoint);
+		mbAutoSaveCheckpoint = false;
+	}
+	tWStringVec vSaves;
+	vSaves.swap(mvPendingSaves);
+	for(const tWString& sFile : vSaves)
+		if(CanSave()) SaveGameToFile(Interface<cLuxBase>::Get()->msProfileSavePath + sFile);
+
+	UpdateDelayedLoad();
+}
+
+//-----------------------------------------------------------------------
+
+bool cLuxSaveHandler::CanSave()
+{
+	cLuxBase *pBase = Interface<cLuxBase>::Get();
+	cLuxMap *pMap = pBase->mpMapHandler->GetCurrentMap();
+	if(pBase->msProfileSavePath == _W("") || pMap == NULL || mLoadPhase == eLoadPhase_Map || mLoadPhase == eLoadPhase_Loaded ||
+	   (pBase->HasMapMainMenu() && pMap->GetFileName() == pBase->GetMainMenuFile()))
+	{
+		HPL_Warning("Game", false, "The game can not be saved now");
+		return false;
+	}
+	return true;
+}
+
+//-----------------------------------------------------------------------
+
+bool cLuxSaveHandler::ScriptAutoSave(bool abSaveCheckpoint, bool abDelayed)
+{
+	if(abDelayed==false) return AutoSave(abSaveCheckpoint);
+	mbAutoSavePending = true;
+	mbAutoSaveCheckpoint = mbAutoSaveCheckpoint || abSaveCheckpoint;
+	return true;
+}
+
+void cLuxSaveHandler::DelayedSaveGameToFile(const tWString& asFile, bool abSaveAsCheckpoint)
+{
+	mvPendingSaves.push_back(asFile);
+	if(abSaveAsCheckpoint && asFile != gsCheckPointFile) mvPendingSaves.push_back(gsCheckPointFile);
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxSaveHandler::DelayedLoadGameFromFile(const tWString& asFile, const tString& asCallbackObject, const tString& asCallbackFunc,
+											  bool abWaitAfterHeader, bool abWaitAfterLoad)
+{
+	if(mpLoadData) hplDelete(mpLoadData);
+	mpLoadData = NULL;
+	mLoadPhase = eLoadPhase_Header;
+	msLoadFile = asFile;
+	msLoadCallbackObject = asCallbackObject;
+	msLoadCallbackFunc = asCallbackFunc;
+	mbWaitAfterHeader = abWaitAfterHeader;
+	mbWaitAfterLoad = abWaitAfterLoad;
+}
+
+bool cLuxSaveHandler::IsDoneLoadingHeader() { return mLoadPhase != eLoadPhase_Header; }
+bool cLuxSaveHandler::IsDoneLoadingSavedGame() { return mLoadPhase == eLoadPhase_None || mLoadPhase == eLoadPhase_Loaded; }
+
+void cLuxSaveHandler::ContinueLoading(bool abDisableWaits)
+{
+	if(mLoadPhase == eLoadPhase_None) return;
+	mbWaitAfterHeader = false;
+	if(abDisableWaits) mbWaitAfterLoad = false;
+}
+
+void cLuxSaveHandler::UpdateDelayedLoad()
+{
+	switch(mLoadPhase)
+	{
+	case eLoadPhase_Header:
+	{
+		const tWString sPath = Interface<cLuxBase>::Get()->msProfileSavePath + msLoadFile;
+		HPL_Info("Game", "-------- BEGIN LOAD FROM %s ---------", cString::To8Char(sPath).c_str());
+		mpLoadData = hplNew(cLuxSaveGame_SaveData, ());
+		const bool bExists = cPlatform::FileExists(sPath);
+		if(bExists==false || cSerializeClass::LoadFromFile(mpLoadData, sPath)==false)
+		{
+			HPL_Error("Game", false, "Could not load save game from '%s'! Save file is missing or corrupt", cString::To8Char(sPath).c_str());
+			msLoadError = bExists ? "Corrupt" : "NoFile";
+			hplDelete(mpLoadData);
+			mpLoadData = NULL;
+			mLoadPhase = eLoadPhase_None;
+			return;
+		}
+		cLuxScriptState(mpLoadData->mlstStates).LoadGlobalStrings();
+		mLoadPhase = eLoadPhase_Map;
+		return; // scripts see that the header is done before the map takes its time
+	}
+	case eLoadPhase_Map:
+	{
+		if(mbWaitAfterHeader) return;
+		const bool bLoaded = LoadSaveGameData(mpLoadData);
+		hplDelete(mpLoadData);
+		mpLoadData = NULL;
+		HPL_Info("Game", "-------- END LOAD ---------");
+		if(bLoaded==false)
+		{
+			mLoadPhase = eLoadPhase_None;
+			return;
+		}
+		mLoadPhase = eLoadPhase_Loaded;
+		Interface<cLuxBase>::Get()->mbGamePaused = mbWaitAfterLoad;
+		if(mbWaitAfterLoad==false) StartLoadedGame();
+		return;
+	}
+	default:
+		return;
+	}
+}
+
+void cLuxSaveHandler::StartLoadedGame()
+{
+	if(mLoadPhase != eLoadPhase_Loaded) return;
+	mLoadPhase = eLoadPhase_None;
+	Interface<cLuxBase>::Get()->mbGamePaused = false;
+	if(msLoadCallbackFunc != "" && cLuxScriptObject::RunGlobalFunc(msLoadCallbackObject, "", msLoadCallbackFunc)==false)
+		HPL_Warning("Game", false, "Could not call '%s' of '%s' after loading", msLoadCallbackFunc.c_str(), msLoadCallbackObject.c_str());
+}
+
+bool cLuxSaveHandler::HasLoadError(tString& asError)
+{
+	if(msLoadError == "") return false;
+	asError = msLoadError;
+	msLoadError = "";
+	return true;
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxSaveHandler::DeleteSaveFile(const tWString& asFile)
+{
+	// A name only: scripts have no business outside the save folder.
+	if(asFile == _W("") || asFile.find_first_of(_W("/\\")) != tWString::npos || cString::GetFileExtW(asFile) != _W("sav"))
+	{
+		HPL_Error("Game", false, "'%s' is not the name of a save file", cString::To8Char(asFile).c_str());
+		return;
+	}
+	cPlatform::RemoveFile(Interface<cLuxBase>::Get()->msProfileSavePath + asFile);
+}
+
+void cLuxSaveHandler::GetSaveFiles(tWStringVec& avNames, tStringVec& avDates, tWStringVec& avFiles)
+{
+	const tWString sFolder = Interface<cLuxBase>::Get()->msProfileSavePath;
+	if(sFolder == _W("")) return;
+	tWStringList lstFiles;
+	cPlatform::FindFilesInDir(lstFiles, sFolder, _W("*.sav"));
+
+	std::vector<std::pair<cDate, tWString>> vFiles;
+	for(const tWString& sFile : lstFiles) vFiles.push_back({cPlatform::FileModifiedDate(sFolder + sFile), sFile});
+	std::stable_sort(vFiles.begin(), vFiles.end(), [](const std::pair<cDate, tWString>& a, const std::pair<cDate, tWString>& b) { return a.first > b.first; });
+
+	for(auto& file : vFiles)
+	{
+		avFiles.push_back(file.second);
+		// The menu looks for this name to leave the checkpoint out of the list.
+		avNames.push_back(file.second == gsCheckPointFile ? tWString(_W("CheckPoint")) : GetProperSaveName(file.second));
+		char sDate[64];
+		snprintf(sDate, sizeof(sDate), "%04d-%02d-%02d %02d:%02d", file.first.year, file.first.month+1, file.first.month_day, file.first.hours, file.first.minutes);
+		avDates.push_back(sDate);
+	}
 }
 
 //-----------------------------------------------------------------------
@@ -201,6 +374,7 @@ void cLuxSaveHandler::Reset()
 void cLuxSaveHandler::SaveGameToFile(const tWString& asFile, bool abSaveSnapshot)
 {
 	HPL_Info("Game", "-------- BEGIN SAVE TO: %s ---------", cString::To8Char(asFile).c_str());
+	const unsigned long lStartTime = cPlatform::GetApplicationTime();
 
 	cLuxSaveGame_SaveData* pData = CreateSaveGameData();
 
@@ -213,7 +387,7 @@ void cLuxSaveHandler::SaveGameToFile(const tWString& asFile, bool abSaveSnapshot
 		hplDelete(pData);
 	}
 
-	HPL_Info("Game", "-------- END SAVE ---------");
+	HPL_Info("Game", "-------- END SAVE (%lu ms) ---------", cPlatform::GetApplicationTime() - lStartTime);
 
 }
 
@@ -237,12 +411,12 @@ bool cLuxSaveHandler::LoadGameFromFile(const tWString& asFile)
 		return false;
 	}
 	
-	LoadSaveGameData(pSaveGame);
+	const bool bLoaded = LoadSaveGameData(pSaveGame);
 
 	hplDelete(pSaveGame);
 
 	HPL_Info("Game", "-------- END LOAD ---------");
-	return true;
+	return bLoaded;
 }
 
 //-----------------------------------------------------------------------
@@ -254,17 +428,27 @@ void cLuxSaveHandler::ReturnToMainMenuAfterFailedLoad()
 
 //-----------------------------------------------------------------------
 
-bool cLuxSaveHandler::AutoSave()
+bool cLuxSaveHandler::AutoSave(bool abSaveCheckpoint)
 {
 	//////////////////////
 	// HARDMODE
 	if (Interface<cLuxBase>::Get()->mbHardMode)
 		return true;
 
+	if(CanSave()==false) return false;
 
-	DeleteOldestSaveFiles(Interface<cLuxBase>::Get()->msProfileSavePath, mlMaxAutoSaves);
+	const tWString sFolder = Interface<cLuxBase>::Get()->msProfileSavePath;
+	DeleteOldestSaveFiles(sFolder, mlMaxAutoSaves);
 	
-	SaveGameToFile(Interface<cLuxBase>::Get()->msProfileSavePath+GetSaveName(_W("AutoSave")));
+	const tWString sFile = sFolder+GetSaveName(_W("AutoSave"));
+	SaveGameToFile(sFile);
+
+	if(abSaveCheckpoint)
+	{
+		if(mSaveHandlerThreadClass.IsRunning()) mSaveHandlerThreadClass.ProcessPendingSaves();
+		if(cPlatform::CloneFile(sFile, sFolder+gsCheckPointFile, false)==false)
+			HPL_Error("Game", false, "Could not write the checkpoint '%s'", cString::To8Char(sFolder+gsCheckPointFile).c_str());
+	}
 
 	return true;
 }
@@ -348,15 +532,69 @@ cLuxSaveGame_SaveData *cLuxSaveHandler::CreateSaveGameData()
 	pSave->mEffectHandler.FromEffectHandler(Interface<cLuxBase>::Get()->mpEffectHandler);
 	pSave->mGlobalDataHandler.FromGlobalDataHandler(Interface<cLuxBase>::Get()->mpGlobalDataHandler);
 	pSave->mLoadScreenHandler.FromLoadScreenHandler(Interface<cLuxBase>::Get()->mpLoadScreenHandler);
+	cLuxScriptState::Save(Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap(), true, pSave->mlstStates);
 
 	return pSave;
 }
 
 //-----------------------------------------------------------------------
 
-void cLuxSaveHandler::LoadSaveGameData(cLuxSaveGame_SaveData *apSave)
+bool cLuxSaveHandler::LoadScriptedGame(cLuxSaveGame_SaveData *apSave, cLuxScriptState &aState)
+{
+	cLuxBase *pBase = Interface<cLuxBase>::Get();
+
+	const tString sMapFile = apSave->msMapFolder + apSave->mMap.msFileName;
+	if(Interface<cEngine>::Get()->GetResources()->GetFileSearcher()->GetFilePath(sMapFile) == _W(""))
+	{
+		HPL_Error("Game", false, "The map '%s' of the save does not exist", sMapFile.c_str());
+		msLoadError = "NoMap";
+		return false;
+	}
+
+	pBase->mpLoadScreenHandler->DrawMenuScreen();
+
+	// Usually the same map: keep what it shares, and let the GPU finish the frames that use the rest.
+	cLuxModelCache cache;
+	cache.Create();
+	cGraphics *pGraphics = Interface<cEngine>::Get()->GetGraphics();
+	pGraphics->device.queues[RI_QUEUE_GRAPHICS].waitIdle(&pGraphics->device);
+
+	// Same as starting a new game: nothing of the running one may stay.
+	Interface<cEngine>::Get()->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
+	pBase->mbShowMapMainMenu = false;
+	pBase->mbHardMode = apSave->mbHardmode;
+	pBase->mpMapHandler->SetMapFolder(apSave->msMapFolder);
+	pBase->mpGlobalDataHandler->LoadScript();
+
+	cLuxMap *pMap = pBase->mpMapHandler->LoadMap(apSave->mMap.msFileName, true);
+	// The save moves the player to the right place later.
+	cLuxNode_PlayerStart *pStart = pMap->GetFirstPlayerStart();
+	pBase->mpMapHandler->SetCurrentMap(pMap, false, false, pStart ? pStart->GetName() : "");
+
+	aState.DestroyMissingEntities(pMap);
+	apSave->mMap.ToMap(pMap, &aState);
+	apSave->mPlayer.ToPlayer(pMap, pBase->mpPlayer);
+	apSave->mMusicHandler.ToMusicHandler(pMap, pBase->mpMusicHandler);
+	apSave->mEffectHandler.ToEffectHandler(pMap, pBase->mpEffectHandler);
+	apSave->mGlobalDataHandler.ToGlobalDataHandler(pMap, pBase->mpGlobalDataHandler);
+	apSave->mLoadScreenHandler.ToLoadScreenHandler(pMap, pBase->mpLoadScreenHandler);
+	aState.LoadAll(pMap, true);
+
+	pBase->mpMapHandler->SetSavedMapCollection(apSave->mpSavedMaps);
+	apSave->mpSavedMaps = NULL;
+	pBase->mpHelpFuncs->CleanupData();
+	cache.Destroy();
+	return true;
+}
+
+//-----------------------------------------------------------------------
+
+bool cLuxSaveHandler::LoadSaveGameData(cLuxSaveGame_SaveData *apSave)
 {
 	HPL_Info("Game", "LOADING SAVE GAME!");
+
+	cLuxScriptState scriptState(apSave->mlstStates);
+	if(scriptState.IsEmpty()==false) return LoadScriptedGame(apSave, scriptState);
 
 	cLuxMap *pOldMap = NULL;
 	cLuxMap *pCurrentMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
@@ -433,7 +671,7 @@ void cLuxSaveHandler::LoadSaveGameData(cLuxSaveGame_SaveData *apSave)
 		//Destroy all to be destroyed particle systems
 		for (cParticleSystem *pPS : pCurrentMap->GetWorld()->GetParticleSystems())
 		{
-            if(pPS->IsDying()) pPS->KillInstantly();		
+            if(pPS->IsDying() && pPS->IsActive()) pPS->KillInstantly();		
 		}
 
 		//TODO: Destroy all special in player (???)
@@ -467,6 +705,7 @@ void cLuxSaveHandler::LoadSaveGameData(cLuxSaveGame_SaveData *apSave)
 	// Destroy cache
 	cache.Destroy();
 
+	return true;
 }
 
 //-----------------------------------------------------------------------
@@ -479,24 +718,30 @@ tWString cLuxSaveHandler::GetProperSaveName(const tWString &asFile)
 	tWString sSeparator = _W("_");
 	cString::GetStringVecW(asFile, vSaveNameStrings, &sSeparator);
 
-	if(vSaveNameStrings.size() != 9) return _W("INVALID SAVE FILE SYNTAX");
+	// prefix, map name, six date and time parts, count. The map name may hold separators itself.
+	const size_t lNum = vSaveNameStrings.size();
+	if(lNum < 9) return _W("INVALID SAVE FILE SYNTAX");
+	tWString sMapName = vSaveNameStrings[1];
+	for(size_t i=2; i+7<lNum; ++i) sMapName += _W("_") + vSaveNameStrings[i];
+	vSaveNameStrings.erase(vSaveNameStrings.begin()+1, vSaveNameStrings.begin()+(lNum-8));
 
 	// Store prefix
 	sProperName = vSaveNameStrings[0];
 	sProperName += _W(" ");
 
-	// Store map name
-	sProperName += _W("- ") + kTranslate("Levels", cString::To8Char(vSaveNameStrings[1])) + _W(" -") ;
+	// Store map name. SOMA has no translations for them.
+	const tWString sTranslated = kTranslate("Levels", cString::To8Char(sMapName));
+	sProperName += _W("- ") + (sTranslated != _W("") ? sTranslated : sMapName) + _W(" -") ;
 	sProperName += _W(" ");
 
 	// Store date
-	sProperName += vSaveNameStrings[4] + _W("/") + vSaveNameStrings[3] + _W("-") + vSaveNameStrings[2];
+	sProperName += vSaveNameStrings[3] + _W("/") + vSaveNameStrings[2] + _W("-") + vSaveNameStrings[1];
 	sProperName += _W(" ");
 
 	// Store time, adding a padding '0' if only one char
-	for(int i=5; i<=7; ++i)
+	for(int i=4; i<=6; ++i)
 		if(vSaveNameStrings[i].size()==1) vSaveNameStrings[i] = _W("0")+vSaveNameStrings[i];
-	sProperName += vSaveNameStrings[5] + _W(":") + vSaveNameStrings[6] + _W(":")+ vSaveNameStrings[7];
+	sProperName += vSaveNameStrings[4] + _W(":") + vSaveNameStrings[5] + _W(":")+ vSaveNameStrings[6];
 
 	return sProperName;
 }
@@ -541,6 +786,7 @@ void cLuxSaveHandler::DeleteOldestSaveFiles(const tWString &asFolder, int alMax)
 	// Get save files
 	tWStringList lstFiles;
 	cPlatform::FindFilesInDir(lstFiles, asFolder, _W("*.sav"));
+	lstFiles.erase(std::remove(lstFiles.begin(), lstFiles.end(), gsCheckPointFile), lstFiles.end());
 
 	//////////////////////////
 	// If more than max, delete the oldest. Continue until delete failed or size is below max.
@@ -591,6 +837,7 @@ tWString cLuxSaveHandler::GetNewestSaveFile(const tWString &asFolder)
 	// Get save files
 	tWStringList lstFiles;
 	cPlatform::FindFilesInDir(lstFiles, asFolder, _W("*.sav"));
+	lstFiles.erase(std::remove(lstFiles.begin(), lstFiles.end(), gsCheckPointFile), lstFiles.end()); // a copy of an autosave
 
 	if(lstFiles.empty()) return _W("");
 

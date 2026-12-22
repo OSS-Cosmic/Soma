@@ -110,7 +110,8 @@ void EmitImageBarrier(RICmd *apCmd, RITexture *apTex,
 // used by the alpha-tested cutout outline AND the Glow pass (both sample a UV
 // instead of a normal). abNormalPresent only applies to the normal layout.
 void BindGeomPipeline(RIProgram &aProgram, RICmd *apCmd, eGeomPassMode aMode,
-					  bool abNormalPresent, bool abUvLayout, const char *asDebugName) {
+					  bool abNormalPresent, bool abUvLayout, const char *asDebugName,
+					  bool abNormalAndUv = false) {
 	const bool bGlow = (aMode == eGeomPassMode_Glow);
 
 	RIGraphicsPipelineDesc desc = {};
@@ -124,6 +125,13 @@ void BindGeomPipeline(RIProgram &aProgram, RICmd *apCmd, eGeomPassMode aMode,
 	desc.vertexInput.attributes[1] = {1, 1,
 									  abUvLayout ? RI_FORMAT_RG32_SFLOAT : RI_FORMAT_RGB32_SFLOAT,
 									  0};                                // uv / normal
+
+	if (abNormalAndUv) { // edge glow: normal in binding 1, texcoord in binding 2
+		desc.vertexInput.bindingCount = 3;
+		desc.vertexInput.bindings[2] = {2, 12, RI_VERTEX_INPUT_RATE_VERTEX};
+		desc.vertexInput.attributeCount = 3;
+		desc.vertexInput.attributes[2] = {2, 2, RI_FORMAT_RG32_SFLOAT, 0};
+	}
 
 	desc.topology = RI_TOPOLOGY_TRIANGLE_LIST;
 
@@ -360,6 +368,7 @@ void cLuxEffectRenderer::ClearRenderLists()
 {
 	mvFlashObjects.clear();
 	mvEnemyGlowObjects.clear();
+	mvEdgeGlowObjects.clear();
 }
 
 //-----------------------------------------------------------------------
@@ -408,6 +417,11 @@ void cLuxEffectRenderer::AddEnemyGlow(iRenderable *apObject, float afAlpha)
 	mvEnemyGlowObjects.push_back(cGlowObject(apObject, afAlpha) );
 }
 
+void cLuxEffectRenderer::AddEdgeGlow(iRenderable *apObject, const cColor& aColor, float afStrength, float afThickness)
+{
+	mvEdgeGlowObjects.push_back({apObject, aColor, afStrength, afThickness});
+}
+
 //-----------------------------------------------------------------------
 
 //////////////////////////////////////////////////////////////////////////
@@ -427,6 +441,8 @@ void cLuxEffectRenderer::EnsurePrograms()
 					  "outline_alpha.vert", "outline_alpha.frag");
 	LoadSlangGraphics(&Interface<cGraphics>::Get()->device, mGlowProgram, pResources,
 					  "glow_object.vert", "glow_object.frag");
+	LoadSlangGraphics(&Interface<cGraphics>::Get()->device, mEdgeGlowProgram, pResources,
+					  "edge_glow.vert", "edge_glow.frag");
 	LoadSlangGraphics(&Interface<cGraphics>::Get()->device, mBlurProgram, pResources,
 					  "posteffect_fullscreen.vert",
 					  "posteffect_bloom_blur.frag");
@@ -577,7 +593,7 @@ void cLuxEffectRenderer::OnPostTranslucenceDraw(const PostTranslucenceDrawCtx &c
 {
 	const bool bHasFlash = !mvFlashObjects.empty();
 	const bool bHasEnemy = !mvEnemyGlowObjects.empty();
-	if (!bHasFlash && !bHasEnemy) return;
+	if (!bHasFlash && !bHasEnemy && mvEdgeGlowObjects.empty()) return;
 
 	cFrustum *pFrustum = ctx.frustum;
 	if (pFrustum == NULL || ctx.viewport == NULL) return;
@@ -726,6 +742,46 @@ void cLuxEffectRenderer::OnPostTranslucenceDraw(const PostTranslucenceDrawCtx &c
 		if (bHasEnemy)
 			drawObjects(mvEnemyGlowObjects, kEnemyGlow, fGlobalAlpha,
 						/*alphaTest=*/false, /*drawCount=*/1);
+
+		// Port of game_edge_glow.hpsl. The strength already holds the darkness factor.
+		for (const cEdgeGlowObject &glow : mvEdgeGlowObjects) {
+			if (glow.mpObject->CollidesWithFrustum(pFrustum) == false) continue;
+			cVertexBuffer *pVB = glow.mpObject->GetVertexBuffer();
+			cMaterial *pMat = glow.mpObject->GetMaterial();
+			Image *pDiffImage = pMat ? pMat->GetImage(eMaterialTexture_Diffuse) : NULL;
+			cTexture *diffTex = pDiffImage ? pDiffImage->GetTexture() : nullptr;
+			if (pVB == NULL || !diffTex || diffTex->view.isEmpty()) continue;
+
+			const auto *pUv = pVB->GetElement(eVertexBufferElement_Texture0);
+			const auto *pNormal = pVB->GetElement(eVertexBufferElement_Normal);
+			if (!pUv || !pUv->GetBuffer() || !pNormal || !pNormal->GetBuffer()) continue;
+			if (!BindGeomStreams(pCmd, pVB, NULL)) continue;
+			RIBuffer *uvBuffer[1] = {pUv->GetBuffer()};
+			pCmd->bindVertexBuffers<1>(2, 1, uvBuffer);
+			BindGeomPipeline(mEdgeGlowProgram, pCmd, eGeomPassMode_Glow, /*normalPresent=*/true,
+							 /*uvLayout=*/false, "LuxEffect.edgeGlow", /*normalAndUv=*/true);
+
+			OutlineAlphaPushConstants pc = {};
+			cMatrixf *pMtx = glow.mpObject->GetModelMatrix(pFrustum);
+			const ml::float4x4 model = cMath::ToFloatTranspose4x4(pMtx ? *pMtx : cMatrixf::Identity);
+			std::memcpy(pc.model, model.a, sizeof(pc.model));
+			pc.color[0] = glow.mColor.r;
+			pc.color[1] = glow.mColor.g;
+			pc.color[2] = glow.mColor.b;
+			pc.color[3] = glow.mfStrength;
+			pc.params[0] = glow.mfThickness;
+
+			RIProgram::DescriptorBinding bindings[3] = {};
+			bindings[0].descriptor = passDesc;
+			bindings[0].handle = DescriptorBindingID::Create("pass");
+			bindings[1].descriptor = *pDiffSampler;
+			bindings[1].handle = DescriptorBindingID::Create("diffuseSampler");
+			bindings[2].descriptor = diffTex->descriptor();
+			bindings[2].handle = DescriptorBindingID::Create("diffuseMap");
+			mEdgeGlowProgram.bindDescriptors(ctx.device, pCmd, ctx.frameIndex, bindings, 3);
+			pCmd->vk_d3d12_setPushConstants(&Interface<cGraphics>::Get()->device, mEdgeGlowProgram, 0, sizeof(pc), &pc);
+			pCmd->drawIndexed(&Interface<cGraphics>::Get()->device, (uint32_t)pVB->GetIndexNum(), 1, 0, 0, 0);
+		}
 
 		pCmd->vk_d3d12_endRendering(&Interface<cGraphics>::Get()->device);
 	}

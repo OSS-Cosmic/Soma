@@ -1,4 +1,6 @@
 #include "impl/scriptbuilder.h"
+#include <algorithm>
+#include <set>
 #include <vector>
 using namespace std;
 
@@ -162,28 +164,115 @@ int CScriptBuilder::LoadScriptSection(const char *filename)
 	return ProcessScriptSection(code.c_str(), filename);
 }
 
+// Members tagged [nosave] or [volatile], as "Class::member".
+static set<string> &NoSaveMembers()
+{
+	static set<string> members;
+	return members;
+}
+
+bool CScriptBuilder::IsNoSaveMember(const string &className, const string &member)
+{
+	return NoSaveMembers().count(className + "::" + member) != 0;
+}
+
+// Adds the names declared from pos to the next ';' ("cRect@ mpA = null, mpB").
+static void AddNoSaveMembers(const string &script, size_t pos, const string &className)
+{
+	string name, last; // the identifier being read, and the one before it
+	int nested = 0;
+	bool named = false;
+	for( ; pos < script.size(); ++pos )
+	{
+		const char c = script[pos];
+		if( isalnum((unsigned char)c) || c == '_' )
+		{
+			if( nested == 0 && !named ) name += c;
+			continue;
+		}
+		if( !name.empty() ) { last = name; name.clear(); }
+		if( nested == 0 && !named && (c == '=' || c == '(' || c == ',' || c == ';') )
+		{
+			NoSaveMembers().insert(className + "::" + last);
+			named = true;
+		}
+		if( c == ';' ) return;
+		if( c == ',' && nested == 0 ) named = false;
+		if( c == '(' || c == '<' || c == '[' || c == '{' ) ++nested;
+		if( (c == ')' || c == '>' || c == ']' || c == '}') && nested > 0 ) --nested;
+	}
+}
+
 // HPL3 (SOMA) scripts tag declarations with metadata such as "[nosave]",
 // including class members, which this builder version cannot parse. Blank out
 // a bracketed identifier list that starts a line and is followed by more code
 // on the same line, so the declaration compiles normally.
 static void BlankLineMetadata(string &script)
 {
-	size_t pos = 0;
-	while( pos < script.size() )
+	string className, word;
+	bool classNext = false;
+	int depth = 0, classDepth = -1; // braces open, and how many around the class body
+	bool lineStart = true;
+	for( size_t p = 0; p < script.size(); ++p )
 	{
-		size_t eol = script.find('\n', pos);
-		if( eol == string::npos ) eol = script.size();
-		size_t p = script.find_first_not_of(" \t", pos);
-		if( p < eol && script[p] == '[' )
+		const char c = script[p];
+
+		// Comments and strings
+		if( c == '/' && p + 1 < script.size() && script[p+1] == '/' )
 		{
+			p = script.find('\n', p);
+			if( p == string::npos ) return;
+			lineStart = true;
+			continue;
+		}
+		if( c == '/' && p + 1 < script.size() && script[p+1] == '*' )
+		{
+			p = script.find("*/", p + 2);
+			if( p == string::npos ) return;
+			++p;
+			continue;
+		}
+		if( c == '"' || c == '\'' )
+		{
+			for( ++p; p < script.size() && script[p] != c && script[p] != '\n'; ++p )
+				if( script[p] == '\\' ) ++p;
+			lineStart = p < script.size() && script[p] == '\n';
+			continue;
+		}
+
+		if( isalnum((unsigned char)c) || c == '_' )
+		{
+			word += c;
+			lineStart = false;
+			continue;
+		}
+		if( !word.empty() )
+		{
+			if( classNext ) { className = word; classNext = false; classDepth = depth; }
+			else if( word == "class" ) classNext = true;
+			word.clear();
+		}
+		if( c == '{' ) ++depth;
+		if( c == '}' && --depth <= classDepth ) { className.clear(); classDepth = -1; }
+
+		if( c == '[' && lineStart )
+		{
+			const size_t eol = min(script.find('\n', p), script.size());
 			size_t q = p + 1;
 			while( q < eol && (isalnum((unsigned char)script[q]) || script[q] == '_' || script[q] == ',' || script[q] == ' ') ) ++q;
 			if( q < eol && script[q] == ']' && q > p + 1 && script.find_first_not_of(" \t\r", q + 1) < eol )
 			{
+				const string tags = script.substr(p + 1, q - p - 1);
+				if( !className.empty() && depth == classDepth + 1 &&
+				    (tags.find("nosave") != string::npos || tags.find("volatile") != string::npos) )
+					AddNoSaveMembers(script, q + 1, className);
 				for( size_t i = p; i <= q; ++i ) script[i] = ' ';
+				p = q;
+				continue;
 			}
 		}
-		pos = eol + 1;
+		if( c == '\n' ) lineStart = true;
+		else if( c != ' ' && c != '\t' ) lineStart = false;
 	}
 }
 

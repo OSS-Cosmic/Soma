@@ -10,6 +10,7 @@ public:
   static void Reflect(hpl::IReflection &);
   void Update(float dt) override;
   void Message(int id, void *data);
+  void SerializeState(cLuxStateArchive &ar) override;
 
 private:
   struct State {
@@ -20,12 +21,14 @@ private:
         next = id;
       names[id] = name;
     }
+    void SerializeState(cLuxStateArchive &ar);
     tString Callback(const char *prefix, const char *suffix) const;
   } state, sub;
   struct Timer {
     uint64_t id;
     float left;
     bool due = false;
+    void SerializeState(cLuxStateArchive &ar);
   };
   std::vector<Timer> timers;
   void *message = nullptr;

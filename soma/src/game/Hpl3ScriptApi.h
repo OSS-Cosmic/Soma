@@ -86,6 +86,7 @@ void RegisterScreenTextFunctions(hpl::IReflection &reflection); // cLux_ParseStr
 void RegisterPostEffectFunctions(hpl::IReflection &reflection); // post effects + tone mapping (Hpl3ScriptPostEffect.cpp)
 void RegisterGameplayPhysicsFunctions(hpl::IReflection &reflection);
 void RegisterForceFieldFunctions(hpl::IReflection &reflection);
+void ReflectXml(hpl::IReflection &reflection); // XML documents (Hpl3ScriptXml.cpp)
 void RegisterSoundFunctions(hpl::IReflection &reflection); // cSound_ globals (Hpl3ScriptSound.cpp)
 // cScript_SetGlobalArgString from engine code (dialog response selection).
 void SetGlobalFuncArgString(int i, const std::string &x);

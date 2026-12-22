@@ -12,6 +12,7 @@
 
 class asIScriptObject;
 namespace hpl { class IReflection; }
+class cLuxStateArchive;
 
 class cLuxUserModule : public iLuxUpdateable
 {
@@ -51,6 +52,7 @@ public:
 	// Registry
 	static cLuxUserModule* GetFromID(int alId);
 	static cLuxUserModule* GetFromName(const tString& asName);
+	static const std::map<int, cLuxUserModule*>& GetAll();
 	/** Calls OnGui(float) on every loaded module, in id order. */
 	static void RunOnGuiAll(float afTimeStep);
 
@@ -70,6 +72,8 @@ public:
 	void TimerClearAll() { m_mapTimers.clear(); }
 
 	static tString NumericTimerId(uint64_t alId);
+	/** Timers and the like; the script object is separate (LuxScriptState.cpp). */
+	void SerializeState(cLuxStateArchive &ar);
 
 private:
 	void UpdateTimers(float afTimeStep);
@@ -83,6 +87,7 @@ private:
 		bool mbPaused;
 		bool mbNumeric;
 		uint64_t mlId;
+		void SerializeState(cLuxStateArchive &ar);
 	};
 
 	std::map<tString, cTimer> m_mapTimers;

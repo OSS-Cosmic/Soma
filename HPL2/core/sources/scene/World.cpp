@@ -366,6 +366,16 @@ void cWorld::Update(float afTimeStep) {
 
 //-----------------------------------------------------------------------
 
+void cWorld::VariableUpdate(float afFrameTime) {
+  // Not in the logic step: SOMA's descent moves the field at 12.75 m/s, and
+  // jumps of up to 21 cm at 60 Hz make it flicker at any other frame rate. Retail moves
+  // it here too.
+  if (mbEnvironmentParticlesActive)
+    mpEnvironmentParticles->UpdateMotion(afFrameTime);
+}
+
+//-----------------------------------------------------------------------
+
 void cWorld::PreUpdate(float afTotalTime, float afTimeStep) {
   mpSound->GetSoundHandler()->SetSilent(true);
 
@@ -775,7 +785,8 @@ Image *cWorld::GetFogSkyboxTexture() const {
 void cWorld::FillFogConstants(SceneConstants &frame) const {
   Image *cube = GetFogSkyboxTexture();
   frame.fogCubeIndex = cube && cube->IsBindlessCube() ? PinnedBindlessSlot(cube) : kInvalidTextureIndex;
-  frame.skyBoxColor = {mSkyBoxColor.r, mSkyBoxColor.g, mSkyBoxColor.b, mSkyBoxColor.a};
+  const cColor skyColor = GetSkyBoxRenderColor();
+  frame.skyBoxColor = {skyColor.r, skyColor.g, skyColor.b, skyColor.a};
   if (!mbFogActive || mfFogEnd <= mfFogStart) return;
   frame.fogEnabled = 1u;
   frame.fogFlags = (mbFogUnderwater ? 1u : 0u) | (mbFogUseSkybox ? 2u : 0u) |
@@ -1887,6 +1898,14 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
           (mpGraphics->allLightsCastShadows ||
            pObject->GetRenderFlagBit(eRenderableFlag_ShadowCaster)))
         inst.mask |= kRayMaskShadow;
+      // Light probes pass the models the player holds (Constants.h). The
+      // scripts clear both flags on hands, tools and hand-held terminals.
+      if (flags & (eRenderableFlag_ShadowCaster | eRenderableFlag_VisibleInReflection)) {
+        if (inst.mask & kRayMaskOpaque)
+          inst.mask |= kRayMaskProbeOpaque;
+        if (inst.mask & kRayMaskShadow)
+          inst.mask |= kRayMaskProbeShadow;
+      }
       inst.instanceShaderBindingTableRecordOffset = 0;
       inst.flags = RI_ACCEL_INSTANCE_TRIANGLE_FLIP_FACING;
       // Path-traced rays continue through glass, so they must hit its back faces
@@ -1906,9 +1925,9 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
     if ((inst.mask & kRayMaskShadow) &&
         pObject->GetRenderFlagBit(eRenderableFlag_TwoSidedShadow)) {
       VkAccelerationStructureInstanceKHR shadowInst = inst;
-      shadowInst.mask = kRayMaskShadow;
+      shadowInst.mask = inst.mask & (kRayMaskShadow | kRayMaskProbeShadow);
       shadowInst.flags |= RI_ACCEL_INSTANCE_TRIANGLE_CULL_DISABLE;
-      inst.mask &= ~kRayMaskShadow;
+      inst.mask &= ~(kRayMaskShadow | kRayMaskProbeShadow);
       tlasInstances.push_back(shadowInst);
     }
     if (inst.mask != 0)
@@ -2241,20 +2260,92 @@ void cWorld::SetSkyBoxColor(const cColor &aColor) {
     return;
 
   mSkyBoxColor = aColor;
+  UpdateSkyBoxVertexColor();
+}
 
+void cWorld::SetSkyBoxBrightness(float afX) {
+  if (mfSkyBoxBrightness == afX)
+    return;
+
+  mfSkyBoxBrightness = afX;
+  UpdateSkyBoxVertexColor();
+}
+
+cColor cWorld::GetSkyBoxRenderColor() const {
+  return cColor(mSkyBoxColor.r * mfSkyBoxBrightness,
+                mSkyBoxColor.g * mfSkyBoxBrightness,
+                mSkyBoxColor.b * mfSkyBoxBrightness, mSkyBoxColor.a);
+}
+
+void cWorld::UpdateSkyBoxVertexColor() {
+  if (mpSkyBoxVtxBuffer == nullptr)
+    return;
+
+  const cColor color = GetSkyBoxRenderColor();
   float *pColors =
       mpSkyBoxVtxBuffer->GetFloatArray(eVertexBufferElement_Color0);
   int lNum = mpSkyBoxVtxBuffer->GetVertexNum();
   for (int i = 0; i < lNum; ++i) {
-    pColors[0] = mSkyBoxColor.r;
-    pColors[1] = mSkyBoxColor.g;
-    pColors[2] = mSkyBoxColor.b;
-    pColors[3] = mSkyBoxColor.a;
+    pColors[0] = color.r;
+    pColors[1] = color.g;
+    pColors[2] = color.b;
+    pColors[3] = color.a;
     pColors += 4;
   }
 
   mpSkyBoxVtxBuffer->UpdateData(eVertexElementFlag_Color0, false);
 }
+
+//-----------------------------------------------------------------------
+
+static cLightDirectional *FindDirectionalLight(const tLightList &alstLights) {
+  for (iLight *pLight : alstLights)
+    if (pLight->GetLightType() == eLightType_Directional)
+      return static_cast<cLightDirectional *>(pLight);
+  return nullptr;
+}
+
+bool cWorld::HasDirectionalLight() const {
+  return FindDirectionalLight(mlstLights) != nullptr;
+}
+
+cLightDirectional *cWorld::GetDirectionalLight() {
+  cLightDirectional *pLight = FindDirectionalLight(mlstLights);
+  if (pLight == nullptr) {
+    // Scripts set it up before they turn it on (MapEffectsHandler.hps).
+    pLight = CreateLightDirectional("DirLight");
+    pLight->SetVisible(false);
+  }
+  return pLight;
+}
+
+void cWorld::SetDirectionalLightActive(bool abX) {
+  // Nothing to turn on when the map's light is off or black.
+  if (cLightDirectional *pLight = FindDirectionalLight(mlstLights))
+    pLight->SetVisible(abX);
+}
+
+bool cWorld::GetDirectionalLightActive() {
+  cLightDirectional *pLight = FindDirectionalLight(mlstLights);
+  return pLight && pLight->GetVisibleVar();
+}
+
+//-----------------------------------------------------------------------
+
+void cWorld::SetTerrainActive(bool abX) {
+  if (mbTerrainActive == abX)
+    return;
+  mbTerrainActive = abX;
+  if (mpTerrainMaterial == nullptr)
+    return;
+  // The loader merges neighbouring patches, so go by material, not by name.
+  for (cMeshEntity *pMesh : mlstStaticMeshEntities)
+    if (pMesh->GetSubMeshEntityNum() > 0 &&
+        pMesh->GetSubMeshEntity(0)->GetMaterial() == mpTerrainMaterial)
+      pMesh->SetVisible(abX);
+}
+
+//-----------------------------------------------------------------------
 //-----------------------------------------------------------------------
 
 cAreaEntity *cWorld::CreateAreaEntity(const tString &asName) {
@@ -3334,7 +3425,6 @@ void cWorld::RemoveRenderableFromContainer(iRenderable *apObject) {
 //-----------------------------------------------------------------------
 
 void cWorld::UpdateParticles(float afTimeStep) {
-  if (mbEnvironmentParticlesActive) mpEnvironmentParticles->UpdateMotion(afTimeStep);
   for (size_t i = 0; i < mlstParticleSystems.size();) {
     auto *pPS = mlstParticleSystems[i];
 
@@ -3572,6 +3662,17 @@ void cWorld::Reflect(IReflection& context) {
   binding.Method<&cWorld::SetSkyBoxActive>("void SetSkyBoxActive(bool abX)");
   binding.Method<&cWorld::SetSkyBoxColor>("void SetSkyBoxColor(const cColor&in aColor)");
   binding.Method<&cWorld::GetSkyBoxActive>("bool GetSkyBoxActive()");
+  binding.Method<&cWorld::GetSkyBoxColor>("const cColor& GetSkyBoxColor()");
+  binding.Method<&cWorld::SetSkyBoxBrightness>("void SetSkyBoxBrightness(float afX)");
+  binding.Method<&cWorld::GetSkyBoxBrightness>("float GetSkyBoxBrightness()");
+  binding.Method<&cWorld::GetDirectionalLight>("cLightDirectional@ GetDirectionalLight()");
+  binding.Method<&cWorld::SetDirectionalLightActive>("void SetDirectionalLightActive(bool abX)");
+  binding.Method<&cWorld::GetDirectionalLightActive>("bool GetDirectionalLightActive()");
+  binding.Method<&cWorld::SetTerrainActive>("void SetTerrainActive(bool abX)");
+  binding.Method<&cWorld::GetTerrainActive>("bool GetTerrainActive()");
+  // The areas that would stay visible are not split out of the static geometry
+  // here (cLuxAreaLoader_Ignore), so hiding the rest would hide everything.
+  binding.Adapter<[](cWorld *, bool) {}>("void SetMainRenderableContainerVisible(bool abX)");
   binding.Method<&cWorld::SetFogUnderwater>("void SetFogUnderwater(bool abX)");
   binding.Method<&cWorld::GetFogUnderwater>("bool GetFogUnderwater()");
   binding.Method<&cWorld::SetFogUseSkybox>("void SetFogUseSkybox(bool abX)");

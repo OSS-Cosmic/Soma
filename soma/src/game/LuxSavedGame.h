@@ -26,6 +26,7 @@
 #include "LuxSavedEngineTypes.h"
 #include "LuxSavedGameTypes.h"
 #include "LuxEntity.h"
+#include "LuxScriptState.h"
 
 //----------------------------------------------
 
@@ -126,6 +127,9 @@ public:
 	cContainerList<cLuxSavedGameEntityFunc> mlstEntityFunc_StateChange;
 
     cContainerList<int> mlstDisabledEntities;
+
+	/** Script state of the map and its full game save entities. */
+	tLuxSavedStateList mlstStates;
 private:
 	bool EntitySaveDataExists(cWorld *apWorld, int alID);
 };

@@ -16,6 +16,7 @@ namespace hpl { class IReflection; }
 #include <vector>
 
 class CScriptArray;
+class cLuxStateArchive;
 class cLuxVoiceSceneInstance;
 class cLuxDialogHandler;
 
@@ -37,9 +38,10 @@ struct cLuxDialogBranchEvent
 	float mfValue=0;
 	tString msVar, msNewBranch;
 	bool mbAtEndOfSubject=false;
+	void SerializeState(cLuxStateArchive &ar);
 };
 
-struct cLuxDialogVarRule { int mlType=0; tString msVar; int mlValue=0; };
+struct cLuxDialogVarRule { int mlType=0; tString msVar; int mlValue=0; void SerializeState(cLuxStateArchive &ar); };
 
 struct cLuxDialogResponseOption
 {
@@ -47,6 +49,7 @@ struct cLuxDialogResponseOption
 	int mlOptionId=0;
 	std::vector<cLuxDialogVarRule> mvConditions; // 0 equal, 1 lesser, 2 greater
 	std::vector<cLuxDialogVarRule> mvEvents;     // 0 set, 1 inc
+	void SerializeState(cLuxStateArchive &ar);
 };
 
 struct cLuxDialogSubject
@@ -56,18 +59,21 @@ struct cLuxDialogSubject
 	float mfPauseTime=0, mfResponseTimeLimit=0;
 	std::vector<cLuxDialogBranchEvent> mvEvents;
 	std::vector<cLuxDialogResponseOption> mvOptions;
+	void SerializeState(cLuxStateArchive &ar);
 };
 
 struct cLuxDialogBranch
 {
 	tString msName, msNextBranch;
 	std::vector<std::unique_ptr<cLuxDialogSubject>> mvSubjects;
+	void SerializeState(cLuxStateArchive &ar);
 };
 
 struct cLuxDialogCharacter
 {
 	tString msName;
 	float mfNotLookingTime=0;
+	void SerializeState(cLuxStateArchive &ar);
 };
 
 //----------------------------------------------
@@ -81,6 +87,7 @@ public:
 
 	void Update(float afTimeStep);
 	void EndDialog();
+	void SerializeState(cLuxStateArchive &ar);
 	void ReturnResponseSelectChoice(int alChoice);
 
 private:
@@ -125,6 +132,7 @@ public:
 	void Update(float afTimeStep);
 	void Reset();
 	void OnMapLeave(cLuxMap *apMap);
+	void SerializeState(cLuxStateArchive &ar);
 
 	// Script API
 	void Begin(const tString& asName);

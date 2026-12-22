@@ -497,15 +497,19 @@ SLANG_PUBLIC struct GpuDecal {
 // -----------------------------------------------------------------------------
 // Physical light probes. Gameplay (LightProbePass.cs / cLightProbeQuery) reads
 // these back asynchronously; TranslucentLightProbe.cs keeps them on the GPU.
-// Both structs are 16 bytes under scalar layout.
+// 32 and 16 bytes under scalar layout.
 // -----------------------------------------------------------------------------
 
 // One world-space probe request. excludeId is one light the probe must not
 // see (packLightId), or kLightProbeNoExclude: the player's sensor hides the
 // lantern, a photocell in the same dispatch must still see it.
+// halfExtent spreads the direct shadow rays of the radiance cascades' probe over
+// an object's bounds; zero samples posW alone. flags: kLightProbeFlag*.
 SLANG_PUBLIC struct LightProbeRequest {
     SLANG_PUBLIC float3 posW;
     SLANG_PUBLIC uint   excludeId;
+    SLANG_PUBLIC float3 halfExtent;
+    SLANG_PUBLIC uint   flags;
 };
 
 // Shadow-tested direct LightSample.Li plus the full-sphere integral of incoming

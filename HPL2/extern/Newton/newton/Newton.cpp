@@ -6160,6 +6160,16 @@ int NewtonBodyGetSleepState(const NewtonBody* const bodyPtr)
   return body->GetSleepState() ? 1 : 0;
 }
 
+// Name: NewtonBodySetAsleep
+// Put a resting body to sleep right away, for example one restored from a save.
+// It wakes up like any other sleeping body.
+void NewtonBodySetAsleep(const NewtonBody* const bodyPtr)
+{
+  dgBody *body;
+  body = (dgBody *) bodyPtr;
+  body->SetAsleep();
+}
+
 /*
  // Name: NewtonBodySetFreezeTreshold
  // Set the minimum values for velocity of a body that will be considered at rest.
@@ -6968,6 +6978,18 @@ dFloat NewtonSliderGetJointPosit(const NewtonJoint* Slider)
   TRACE_FUNTION(__FUNCTION__);
   contraint = (dgSlidingConstraint*) Slider;
   return contraint->GetJointPosit();
+}
+
+// Name: NewtonSliderUpdateJointPosit
+// Recalculate the joint position from the bodies. The simulation only does this
+// for active bodies, so a body that was placed and put to sleep needs it.
+void NewtonSliderUpdateJointPosit(const NewtonJoint* Slider)
+{
+  dgSlidingConstraint* contraint;
+
+  TRACE_FUNTION(__FUNCTION__);
+  contraint = (dgSlidingConstraint*) Slider;
+  contraint->UpdateJointPosit();
 }
 
 // Name: NewtonSliderGetJointVeloc

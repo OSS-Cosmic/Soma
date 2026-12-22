@@ -58,6 +58,10 @@ class CScriptBuilder
 public:
 	CScriptBuilder();
 
+	// True for a member of a script class tagged [nosave] or [volatile], in any script
+	// built so far. The tags are blanked out before compiling, so they are kept here.
+	static bool IsNoSaveMember(const std::string &className, const std::string &member);
+
 	// Start a new module
 	int StartNewModule(asIScriptEngine *engine, const char *moduleName);
 

@@ -698,21 +698,10 @@ namespace hpl {
 		// its world matrix, so -Direction becomes the Z column.
 		if(info.mShape == eLightElementShape_Directional && attr.Has("Direction"))
 		{
-			cVector3f vDir = attr.GetVec3("Direction", cVector3f(0,-1,0));
-			if(vDir.SqrLength() > 1e-12f)
-			{
-				const cVector3f vZ = cMath::Vector3Normalize(vDir * -1.0f);
-				const cVector3f vUpRef = std::fabs(vZ.y) > 0.99f ? cVector3f(1,0,0) : cVector3f(0,1,0);
-				const cVector3f vX = cMath::Vector3Normalize(cMath::Vector3Cross(vUpRef, vZ));
-				const cVector3f vY = cMath::Vector3Cross(vZ, vX);
-
-				cMatrixf mtx = cMatrixf::Identity;
-				mtx.m[0][0] = vX.x; mtx.m[0][1] = vY.x; mtx.m[0][2] = vZ.x;
-				mtx.m[1][0] = vX.y; mtx.m[1][1] = vY.y; mtx.m[1][2] = vZ.y;
-				mtx.m[2][0] = vX.z; mtx.m[2][1] = vY.z; mtx.m[2][2] = vZ.z;
-				mtx.SetTranslation(pLight->GetWorldPosition());
-				pLight->SetMatrix(mtx);
-			}
+			cLightDirectional *pDirLight = static_cast<cLightDirectional*>(pLight);
+			pDirLight->SetDirection(attr.GetVec3("Direction", cVector3f(0,-1,0)));
+			pDirLight->SetAmbientColorSky(attr.GetColor("SkyCol", cColor(0,0)));
+			pDirLight->SetAmbientColorGround(attr.GetColor("GroundCol", cColor(0,0)));
 		}
 		return pLight;
 	}

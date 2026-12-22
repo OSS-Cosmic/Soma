@@ -658,6 +658,8 @@ void cLuxPlayer::CreateWorldEntities(cLuxMap *apMap) {
 
   if (mpCharBody == NULL)
     HPL_Error("Game", false, "Player script created no character body!");
+  else
+    mpCharBody->SetCollideFlags(apMap->GetCollideFlag("+player"));
 }
 
 void cLuxPlayer::DestroyWorldEntities(cLuxMap *apMap) {

@@ -97,6 +97,23 @@ bool rcDirectSettled(RcDirectPrior p, uint id, uint sun, out bool lit)
     return true;
 }
 
+// 1 per directional light (of the first kRcVisSuns) that can light surface s,
+// so its ray answer there means something.
+float2 rcDirectSunFaces(RcSurface s)
+{
+    float2 faces = float2(0);
+    for (uint d = 0; d < kRcVisSuns; ++d)
+        if (s.valid && d < gPerFrame.directionalLightCount && dot(s.normal, -gDirectionalLights[d].direction) > 0.0f)
+            faces[d] = 1.0f;
+    return faces;
+}
+// The same for pixel q with word `word`: only flagged pixels need their surface.
+float2 rcDirectSunFacesAt(uint2 q, uint word)
+{
+    if ((word & kRcDirectSunAway) == 0u) return float2(1);
+    return rcDirectSunFaces(rcLoadSurface(q, gPerFrame.invViewRotationMat));
+}
+
 // The reservoir's random number for this pixel and frame (rcRankLightsDirect).
 float rcDirectPick(uint2 pixel)
 {
@@ -163,7 +180,7 @@ void rcDirectTrace(uint3 id : SV_DispatchThreadID)
     RcSurface s = rcLoadSurface(id.xy, gPerFrame.invViewRotationMat);
     if (!s.valid)
     {
-        gRcDirectIdsOut[id.xy] = rcDirectPack(kRcDirectNone, kRcDirectNone, kRcDirectBitMask);
+        gRcDirectIdsOut[id.xy] = rcDirectPack(kRcDirectNone, kRcDirectNone, kRcDirectBitMask) | kRcDirectSunAway;
         return;
     }
     RcVisLight top[kRcDirectLights];
@@ -194,9 +211,12 @@ void rcDirectTrace(uint3 id : SV_DispatchThreadID)
     }
     bool allCast = gPerFrame.allLightsCastShadows != 0u;
     LightSample ls;
+    float2 faces = rcDirectSunFaces(s);
+    uint away = 0u;
     for (uint d = 0; d < kRcVisSuns; ++d)
     {
         bool lit = true;
+        if (d < gPerFrame.directionalLightCount && faces[d] == 0.0f) away = kRcDirectSunAway;
         if (d < gPerFrame.directionalLightCount)
         {
             DirectionalLight l = gDirectionalLights[d];
@@ -213,7 +233,7 @@ void rcDirectTrace(uint3 id : SV_DispatchThreadID)
         restSum > floorWeight)
         rays |= 1u << kRcDirectRestBit;
     bits |= 1u << kRcDirectRestBit;
-    gRcDirectIdsOut[id.xy] = rcDirectPack(ids[0], ids[1], bits);
+    gRcDirectIdsOut[id.xy] = rcDirectPack(ids[0], ids[1], bits) | away;
     if (rays == 0u) return;
     uint at;
     InterlockedAdd(gRcDirectArgs[3], 1u, at);
@@ -286,8 +306,10 @@ void rcDirectTemporal(uint3 id : SV_DispatchThreadID)
             uint j = rcDirectSlot(tap, rcDirectId(word, k));
             if (j < kRcDirectLights) { mean[k] += rcDirectBit(tap, j); meanWeight[k] += 1.0f; }
         }
-        mean.zw += float2(rcDirectBit(tap, 2u), rcDirectBit(tap, 3u));
-        meanWeight.zw += 1.0f;
+        // A surface facing away from a directional light has no answer for it.
+        float2 faces = rcDirectSunFacesAt(uint2(q), tap);
+        mean.zw += faces * float2(rcDirectBit(tap, 2u), rcDirectBit(tap, 3u));
+        meanWeight.zw += faces;
         // Only the pixels that traced the rest ray this frame; of those,
         // only surfaces with a light of their own (the background stores
         // every bit set).
@@ -298,6 +320,9 @@ void rcDirectTemporal(uint3 id : SV_DispatchThreadID)
         }
     }
     mean = select(meanWeight > 0.0f, mean / max(meanWeight, 1.0f), raw);
+    // Nor has this pixel: it takes its neighbours', so its history stays
+    // harmless to pixels that reproject onto it.
+    raw.zw = lerp(mean.zw, raw.zw, rcDirectSunFacesAt(id.xy, word));
     restMean = restMeanWeight > 0.0f ? restMean / restMeanWeight : rawRest;
 
     float4 history = float4(0), weight = float4(0);
@@ -426,8 +451,9 @@ void rcDirectSpatial(uint3 id : SV_DispatchThreadID)
             uint j = rcDirectSlot(tap, rcDirectId(word, k));
             if (j < kRcDirectLights) { sum[k] += w * v[j]; total[k] += w; }
         }
-        sum.zw += w * v.zw;
-        total.zw += w;
+        float2 faces = rcDirectSunFacesAt(uint2(q), tap);
+        sum.zw += w * faces * v.zw;
+        total.zw += w * faces;
         restSum += w * r;
         restTotal += w;
     }

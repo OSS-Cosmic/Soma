@@ -15,6 +15,7 @@
 
 class cLuxPlayer;
 class cLuxScriptPlayerState;
+class cLuxStateArchive;
 class cLuxScriptMoveState;
 
 //----------------------------------------------
@@ -112,6 +113,7 @@ public:
 	cLuxScriptMoveStateData* GetScriptHandle(){ return &mData; }
 	cLuxScriptObject* GetScript(){ return &mScript; }
 
+	void SerializeState(cLuxStateArchive &ar);
 	void SetAutoUpdateSpeedSettings(bool abX){ mbAutoUpdateSpeedSettings = abX; }
 
 	void OnEnterState(int alPrevStateId);

@@ -75,6 +75,8 @@ namespace hpl {
 
 	// Instance var holding an HPL3 map entity's <Pose> text (see cEntityLoader_Object).
 	static const char* const kEntityPoseVarName = "_HplEntityPose";
+	// ... and its Hash attribute: the skeleton the pose was made for.
+	static const char* const kEntityPoseHashVarName = "_HplEntityPoseHash";
 
 	//-------------------------------------------------------
 	

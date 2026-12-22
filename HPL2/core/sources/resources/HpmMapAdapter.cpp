@@ -391,6 +391,8 @@ namespace hpl {
 			pLight->SetAttribute("DiffuseColor", FormatFloats(vColorOut, 4).c_str());
 			pLight->SetAttribute("Intensity", fIntensity);
 			pLight->SetAttribute("CastShadows", pDir->BoolAttribute("CastShadows", false));
+			for(const char* pAmbient : {"SkyCol", "GroundCol"})
+				if(pDir->Attribute(pAmbient)) pLight->SetAttribute(pAmbient, pDir->Attribute(pAmbient));
 			aOut.mpEntities->InsertEndChild(pLight);
 			aStats.mbDirLight = true;
 		}

@@ -352,6 +352,10 @@ namespace hpl {
 	{
 		NewtonBodySetFreezeState(mpNewtonBody, 0);
 	}
+	void cPhysicsBodyNewton::Sleep()
+	{
+		NewtonBodySetAsleep(mpNewtonBody);
+	}
 	bool cPhysicsBodyNewton::GetEnabled() const
 	{
 		return NewtonBodyGetSleepState(mpNewtonBody) ==0?true: false;

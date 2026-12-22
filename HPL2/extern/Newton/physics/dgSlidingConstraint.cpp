@@ -146,6 +146,15 @@ dgVector dgSlidingConstraint::GetJointForce() const
           + matrix0.m_right.Scale(m_jointForce[4]));
 }
 
+void dgSlidingConstraint::UpdateJointPosit()
+{
+  dgMatrix matrix0;
+  dgMatrix matrix1;
+
+  CalculateGlobalMatrixAndAngle(matrix0, matrix1);
+  m_posit = (matrix0.m_posit - matrix1.m_posit) % matrix0.m_front;
+}
+
 dgUnsigned32 dgSlidingConstraint::JacobianDerivative(
     dgContraintDescritor& params)
 {

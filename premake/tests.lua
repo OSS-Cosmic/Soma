@@ -92,6 +92,22 @@ project "TraceTests"
     add_utest()
     add_test_postbuild()
 
+-- The cImGui focus movement is header only (gui/ImGuiNavigation.h).
+project "ImGuiNavigationTests"
+    kind "ConsoleApp"
+    language "C++"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files { ROOT .. "/tests/gui/imgui_navigation.cpp" }
+    includedirs {
+        ROOT .. "/HPL2/core/include",
+        ROOT .. "/HPL2/include",
+        ROOT .. "/premake/config/common",
+    }
+    mathlib_use()
+    add_utest()
+    add_test_postbuild()
+
 -- The cImGui positioning core is header only (gui/ImGuiLayout.h).
 project "ImGuiLayoutTests"
     kind "ConsoleApp"

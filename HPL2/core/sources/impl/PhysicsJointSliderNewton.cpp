@@ -106,6 +106,10 @@ namespace hpl {
 	{
 		return NewtonSliderGetJointPosit(mpNewtonJoint);
 	}
+	void cPhysicsJointSliderNewton::UpdateDistance()
+	{
+		NewtonSliderUpdateJointPosit(mpNewtonJoint);
+	}
 	float cPhysicsJointSliderNewton::GetAngle()
 	{
 		return 0;

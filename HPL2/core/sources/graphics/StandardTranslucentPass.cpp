@@ -300,9 +300,15 @@ bool cStandardTranslucentPass::Draw(
     // One probe per object, shared by every pane that draws it.
     uint32_t lightProbeIndex = cStandardLightLevelProbes::kNoSensor;
     if (m_lightLevelProbes && translucentData && translucentData->m_isAffectedByLightLevel &&
-        object->GetBoundingVolume())
+        object->GetBoundingVolume()) {
+      cBoundingVolume *bounds = object->GetBoundingVolume();
+      // The scripts clear both flags on what the player holds (World.cpp BuildTlas).
+      const bool held = (object->GetRenderFlags() & (eRenderableFlag_ShadowCaster |
+                                                     eRenderableFlag_VisibleInReflection)) == 0;
       lightProbeIndex = m_lightLevelProbes->Acquire(
-          object->GetUniqueCookie(), object->GetBoundingVolume()->GetWorldCenter());
+          object->GetUniqueCookie(), bounds->GetWorldCenter(),
+          (bounds->GetMax() - bounds->GetMin()) * 0.5f, held);
+    }
     // Honour the global refraction setting, as the legacy renderer did.
     const bool refractive = copy != nullptr &&
                             iRenderer::GetRefractionEnabled() &&

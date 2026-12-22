@@ -8,6 +8,7 @@ struct cLuxTrackNode {
   float minWait, maxWait;
   tString animation;
   bool loop;
+  void SerializeState(cLuxStateArchive &ar);
 };
 
 class cLuxPathfinder final : public iLuxEntityComponent {
@@ -16,6 +17,7 @@ public:
       : iLuxEntityComponent(entity, 1) {}
   static void Reflect(hpl::IReflection &context);
   void Update(float dt) override;
+  void SerializeState(cLuxStateArchive &ar) override;
   void MoveTo(const cVector3f &pos, float freq, bool exact,
               const tString &callback, bool inMap);
   void MoveToNode(const tString &name, float freq, bool exact,

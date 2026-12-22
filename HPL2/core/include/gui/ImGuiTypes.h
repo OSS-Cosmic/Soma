@@ -46,7 +46,6 @@ namespace hpl {
 		eImGuiAlign_LastEnum
 	};
 
-	enum eImGuiWrap { eImGuiWrap_None, eImGuiWrap_X, eImGuiWrap_Y, eImGuiWrap_XY, eImGuiWrap_LastEnum };
 
 	enum eImGuiGfx
 	{
@@ -246,7 +245,7 @@ namespace hpl {
 		bool mbUseBackgroundGfx = false;
 		cImGuiGfx mGfxBackground;
 		cImGuiFont mFont;
-		eFontAlign mFontAlign = eFontAlign_Center;
+		eFontAlign mFontAlign = eFontAlign_Left;
 		bool mbUseDisabledColor = false;
 	};
 

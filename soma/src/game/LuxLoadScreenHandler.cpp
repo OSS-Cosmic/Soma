@@ -263,7 +263,8 @@ void cLuxLoadScreenHandler::DrawMenuScreen()
 	//Draw Image
 	if(pImage && sSplash.empty()==false)
 	{
-		pSet->DrawGfx(pImage, cVector3f(-Interface<cLuxBase>::Get()->mvHudVirtualOffset.x, -Interface<cLuxBase>::Get()->mvHudVirtualOffset.y, 0), Interface<cLuxBase>::Get()->mvHudVirtualSize);
+		const cVector2f vOffset = pSet->GetVirtualSizeOffset();
+		pSet->DrawGfx(pImage, cVector3f(-vOffset.x, -vOffset.y, 0), pSet->GetVirtualSize());
 	}
 	else if(pImage)
 	{

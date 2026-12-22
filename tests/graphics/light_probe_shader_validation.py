@@ -28,9 +28,7 @@ class LightProbeShaderValidation(unittest.TestCase):
                 "Probe/TranslucentLightProbe.cs",
                 "Translucent/Translucent.frag",
                 "RC/RcProbe.cs",
-                "RC/RayQuery/RcProbeRQ.cs",
                 "RC/RcProbeDirect.cs",
-                "RC/RayQuery/RcProbeDirectRQ.cs",
                 "Standard/Standard.translucent.3d",
                 "Standard/Standard.particle.3d",
             ):
@@ -82,10 +80,12 @@ class LightProbeShaderValidation(unittest.TestCase):
             with self.subTest(shader=key):
                 text = self.disassemble(output)
                 self.assertIn("OpExecutionMode %csMain LocalSize 64 1 1", text)
-                self.assert_offsets(text, "LightProbeRequest", {"posW": 0, "excludeId": 12})
+                self.assert_offsets(text, "LightProbeRequest", {
+                    "posW": 0, "excludeId": 12, "halfExtent": 16, "flags": 28,
+                })
                 self.assert_offsets(text, "LightProbeResult", {"irradiance": 0, "padding": 12})
-                for record in ("LightProbeRequest", "LightProbeResult"):
-                    self.assertRegex(text, rf"OpDecorate %_runtimearr_{record}\w* ArrayStride 16")
+                for record, stride in (("LightProbeRequest", 32), ("LightProbeResult", 16)):
+                    self.assertRegex(text, rf"OpDecorate %_runtimearr_{record}\w* ArrayStride {stride}")
                 for binding, name in enumerate(("gProbeRequests", "gProbeResults")):
                     self.assertIn(f"OpDecorate %{name} Binding {binding}", text)
                     self.assertIn(f"OpDecorate %{name} DescriptorSet 2", text)
@@ -103,11 +103,50 @@ class LightProbeShaderValidation(unittest.TestCase):
                 continue
             with self.subTest(shader=key):
                 text = self.disassemble(output)
-                self.assert_offsets(text, "LightProbeRequest", {"posW": 0, "excludeId": 12})
+                self.assert_offsets(text, "LightProbeRequest", {
+                    "posW": 0, "excludeId": 12, "halfExtent": 16, "flags": 28,
+                })
                 self.assert_offsets(text, "RcProbePush", {"probeBase": 0, "probeCount": 4, "resultsPerProbe": 8})
                 self.assertIn("OpDecorate %gProbeRequests NonWritable", text)
                 # The direct sensor runs on frames with no cascade cache.
                 self.assertEqual("gRcCache" in text, "Direct" not in key[1])
+
+    def ray_masks(self, text):
+        """Every constant that can reach a ray query's cull mask."""
+        defs = dict(re.findall(r"^ *(%\w+) = (Op.*)$", text, re.M))
+        stores = {}
+        for pointer, value in re.findall(r"OpStore (%\w+) (%\w+)", text):
+            stores.setdefault(pointer, set()).add(value)
+        masks, seen = set(), set()
+        pending = re.findall(r"OpRayQueryInitializeKHR %\w+ %\w+ %\w+ (%\w+)", text)
+        while pending:
+            name = pending.pop()
+            if name in seen:
+                continue
+            seen.add(name)
+            op, _, *args = defs.get(name, "OpUndef -").split()
+            if op == "OpConstant":
+                masks.add(int(args[0]))
+            elif op == "OpLoad":
+                pending.extend(stores.get(args[0], ()))
+            elif op == "OpSelect":
+                pending.extend(args[1:])
+            elif op == "OpPhi":
+                pending.extend(args[::2])
+            elif op in ("OpCopyObject", "OpBitcast"):
+                pending.append(args[0])
+        return masks
+
+    def test_probe_rays_pass_held_models(self):
+        """kRayMaskProbeOpaque / kRayMaskProbeShadow reach the probes' rays."""
+        for key, output in self.outputs.items():
+            if not key[1].startswith(("Probe/", "RC/")):
+                continue
+            with self.subTest(shader=key):
+                masks = self.ray_masks(self.disassemble(output))
+                self.assertIn(0x20, masks)
+                if "Direct" not in key[1]:
+                    self.assertIn(0x10, masks)
 
     def test_standard_fragments_read_the_light_level_probes(self):
         for shader in ("Standard/Standard.translucent.3d", "Standard/Standard.particle.3d"):

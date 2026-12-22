@@ -25,9 +25,6 @@
 
 namespace
 {
-	// Retail lays subtitles out in a 1024x768 frame; the HUD set's 4:3 centre is 800x600.
-	const float kHudScale = 800.0f / 1024.0f;
-
 	cLuxMap* CurrentMap()
 	{
 		return Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpMapHandler ? Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() : NULL;
@@ -305,8 +302,8 @@ bool cLuxVoiceSceneInstance::PlaySound(cLuxVoiceSound *apSound)
 	iFontData *pFont = mpHandler->mpFont;
 	if(pFont)
 	{
-		float fSize = (mpHandler->mbUseLargeFont ? mpHandler->mfLargeFontSize : mpHandler->mfFontSize) * kHudScale;
-		pFont->GetWordWrapRows(mpHandler->mfMaxTextWidth * kHudScale, fSize + 2, cVector2f(fSize), sText, &mvTextRows);
+		float fSize = mpHandler->mbUseLargeFont ? mpHandler->mfLargeFontSize : mpHandler->mfFontSize;
+		pFont->GetWordWrapRows(mpHandler->mfMaxTextWidth, fSize + 2, cVector2f(fSize), sText, &mvTextRows);
 	}
 	if(mvTextRows.empty()) mvTextRows.push_back(_W(" "));
 
@@ -608,8 +605,8 @@ void cLuxVoiceSceneInstance::OnDraw()
 
 	cGuiSet *pSet = Interface<cLuxBase>::Get()->mpGameHudSet;
 	iFontData *pFont = h->mpFont;
-	float fs = (h->mbUseLargeFont ? h->mfLargeFontSize : h->mfFontSize) * kHudScale;
-	float fTextY = (h->mbUseLargeFont ? h->mfLargeFontTextY : h->mfTextY) * kHudScale;
+	float fs = h->mbUseLargeFont ? h->mfLargeFontSize : h->mfFontSize;
+	float fTextY = h->mbUseLargeFont ? h->mfLargeFontTextY : h->mfTextY;
 	float fShadow = h->mfFontShadowOffset;
 	float fCenterX = Interface<cLuxBase>::Get()->mvHudVirtualCenterSize.x * 0.5f;
 	size_t lRows = mvTextRows.size();

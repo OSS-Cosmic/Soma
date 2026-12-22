@@ -62,7 +62,7 @@ float3 probeDirectLighting(float3 posW, ProbeLightFilter filter)
         // default every light casts, and the authored flag only decides in the
         // legacy opt-out mode. Each contribution uses one visibility ray.
         if ((gPerFrame.allLightsCastShadows != 0u || light.castsShadow()) &&
-            !traceShadowRay(posW, ls.dir, ls.distance, light.getExcludeList()))
+            !traceShadowRay(posW, ls.dir, ls.distance, light.getExcludeList(), true))
             continue;
 
         lighting += ls.Li;
@@ -75,7 +75,7 @@ float3 probeOneBounceRadiance(float3 posW, float3 direction, ProbeLightFilter fi
     TriangleHit hit;
     // Uses the opaque/GI mask, alpha testing and nearest-hit traversal. Shadow
     // replacement hulls and translucent materials must not be shaded as walls.
-    if (!traceReflectionHit(posW, direction, 1.0e30f, hit))
+    if (!traceReflectionHit(posW, direction, 1.0e30f, hit, true))
         return float3(0.0f);
 
     VertexData v = getVertexData(hit);

@@ -36,7 +36,9 @@ __exported import MaterialRaster;
 // `exclude` is the light's excludeList: hits inside its kLightExcludeShadow
 // boxes don't occlude. Opaque instances are forced through the candidate loop
 // only when the light has such a box.
-public bool traceShadowRay(float3 origin, float3 dir, float tMax, uint exclude = 0u)
+//
+// `probe`: a light probe's ray, which passes the models the player holds.
+public bool traceShadowRay(float3 origin, float3 dir, float tMax, uint exclude = 0u, bool probe = false)
 {
     RayDesc ray;
     ray.Origin    = origin;
@@ -49,7 +51,8 @@ public bool traceShadowRay(float3 origin, float3 dir, float tMax, uint exclude =
            | RAY_FLAG_CULL_BACK_FACING_TRIANGLES> q;
     // The TLAS applies the global shadow policy and includes shadow-only hulls.
     bool excluding = exclude != 0u && lightExcludeAny(exclude, kLightExcludeShadow);
-    q.TraceRayInline(gRtAccel, excluding ? RAY_FLAG_FORCE_NON_OPAQUE : 0u, kRayMaskShadow, ray);
+    q.TraceRayInline(gRtAccel, excluding ? RAY_FLAG_FORCE_NON_OPAQUE : 0u,
+                     probe ? kRayMaskProbeShadow : kRayMaskShadow, ray);
 
     while (q.Proceed())
     {
@@ -79,7 +82,8 @@ public bool traceShadowRay(float3 origin, float3 dir, float tMax, uint exclude =
 // water pass for sharp lit reflections. Walks the TLAS in `dir` from `origin`
 // (already biased off the surface by the caller), commits the first non-opaque
 // alpha-passing hit. Returns false (outHit zeroed) on miss.
-public bool traceReflectionHit(float3 origin, float3 dir, float tMax, out TriangleHit outHit)
+public bool traceReflectionHit(float3 origin, float3 dir, float tMax, out TriangleHit outHit,
+                               bool probe = false)
 {
     outHit.instanceID = 0u; outHit.primitiveIndex = 0u; outHit.barycentrics = float2(0.f);
 
@@ -88,7 +92,7 @@ public bool traceReflectionHit(float3 origin, float3 dir, float tMax, out Triang
 
     RayQuery<RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES
            | RAY_FLAG_CULL_BACK_FACING_TRIANGLES> q;
-    q.TraceRayInline(gRtAccel, 0, kRayMaskOpaque, ray);
+    q.TraceRayInline(gRtAccel, 0, probe ? kRayMaskProbeOpaque : kRayMaskOpaque, ray);
 
     while (q.Proceed())
     {

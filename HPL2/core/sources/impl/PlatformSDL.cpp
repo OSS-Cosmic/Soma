@@ -116,12 +116,12 @@ namespace hpl {
                                    d,
                                    cVector2l(mode.w, mode.h),
                                    SDL_BITSPERPIXEL(mode.format),
-                                   1
+                                   mode.refresh_rate
                                    );
                 uniqVideoModes.insert(vidMode);
             }
             // Add fullscreen desktop mode
-            uniqVideoModes.insert(cVideoMode(d, cVector2l(0,0), SDL_BITSPERPIXEL(desktop.format), 1));
+            uniqVideoModes.insert(cVideoMode(d, cVector2l(0,0), SDL_BITSPERPIXEL(desktop.format), desktop.refresh_rate));
         }
 
         avDestVidModes.assign(uniqVideoModes.begin(), uniqVideoModes.end());

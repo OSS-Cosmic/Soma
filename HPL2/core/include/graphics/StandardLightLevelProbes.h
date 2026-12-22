@@ -43,8 +43,12 @@ public:
   // The probe of the object `cookie` (iRenderable::GetUniqueCookie), measuring
   // `centre` from now on. Returns its first result index for the shader, kPending for the
   // frame before its first answer, or kNoSensor when nothing evaluates probes
-  // (no cascades this frame) or all are taken.
-  uint32_t Acquire(uint64_t cookie, const cVector3f &centre);
+  // (no cascades this frame) or all are taken. `halfExtent` spreads the shadow
+  // rays over the object, so a shadow edge fades across it instead of switching
+  // it; zero measures the centre alone. `held`: a model the player holds, which
+  // the camera's ambient light must not blow out.
+  uint32_t Acquire(uint64_t cookie, const cVector3f &centre,
+                   const cVector3f &halfExtent = cVector3f(0), bool held = false);
 
   // "gLightLevelProbes" for a pass's fragment shader. Always a legal
   // descriptor, also when the buffers could not be created.

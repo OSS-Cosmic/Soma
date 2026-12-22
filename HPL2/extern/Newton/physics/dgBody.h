@@ -163,6 +163,7 @@ class dgBody
 
 	bool GetFreeze () const;
 	void SetFreeze (bool state);
+	void SetAsleep ();
 
 	void Freeze ();
 	void Unfreeze ();

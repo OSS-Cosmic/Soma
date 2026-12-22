@@ -24,6 +24,8 @@
 #include "LuxMapHandler.h"
 #include "LuxMap.h"
 #include "LuxEntity.h"
+#include "LuxEntityScript.h"
+#include "LuxScriptState.h"
 
 //////////////////////////////////////////////////////////////////////////
 // CONSTRUCTORS
@@ -134,7 +136,7 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 	{
 		for (cParticleSystem *pPS : pWorld->GetParticleSystems())
 		{
-			if(	pPS->IsSaved() && pPS->GetEntityParent() == NULL && pPS->GetParent()==NULL && pPS->IsDying()==false)
+			if(	pPS->IsSaved() && pPS->GetEntityParent() == NULL && pPS->GetParent()==NULL && (pPS->IsDying()==false || pPS->IsActive()==false))
 			{
 				cEnginePS_SaveData savePS;
 				savePS.FromPS(pPS);
@@ -212,11 +214,34 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 
 //-----------------------------------------------------------------------
 
-void cLuxSavedMap::ToMap(cLuxMap *apMap)
+void cLuxSavedMap::ClearLoadedEffects(cWorld *apWorld)
+{
+	// Ones placed in the editor have an id of zero or more and stay if they were saved.
+	std::set<int> setSounds, setPS;
+	cContainerListIterator<cEngineSound_SaveData> soundIt = mlstSounds.GetIterator();
+	while(soundIt.HasNext()) setSounds.insert(soundIt.Next().mlID);
+	cContainerListIterator<cEnginePS_SaveData> psIt = mlstPS.GetIterator();
+	while(psIt.HasNext()) setPS.insert(psIt.Next().mlID);
+
+	std::vector<cSoundEntity*> vSounds;
+	for(cSoundEntity *pSound : apWorld->GetSoundEntities())
+		if(	pSound->IsSaved() && pSound->GetEntityParent()==NULL && pSound->GetParent()==NULL && pSound->GetData()->GetLoop() &&
+			(pSound->GetUniqueID() < 0 || setSounds.count(pSound->GetUniqueID())==0)) vSounds.push_back(pSound);
+	for(cSoundEntity *pSound : vSounds) apWorld->DestroySoundEntity(pSound);
+
+	for(cParticleSystem *pPS : apWorld->GetParticleSystems())
+		if(	pPS->IsSaved() && pPS->GetEntityParent()==NULL && pPS->GetParent()==NULL &&
+			(pPS->GetUniqueID() < 0 || setPS.count(pPS->GetUniqueID())==0)) pPS->KillInstantly();
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxSavedMap::ToMap(cLuxMap *apMap, const cLuxScriptState *apState)
 {	
 	/////////////////////////////////
 	// Init
 	cWorld *pWorld = apMap->GetWorld();
+	if(apState) ClearLoadedEffects(pWorld);
 
 	apMap->SetDisplayNameEntry(msDisplayNameEntry);
 
@@ -248,6 +273,8 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 	}
 
 	pWorld->SetSkyBoxColor(mSkyBoxColor);
+	// Older saves have it in the colour already. Newer ones restore it with the script state.
+	pWorld->SetSkyBoxBrightness(1.0f);
 
 	/////////////////////////////////
 	// Fog
@@ -266,7 +293,9 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 		{
 			cEngineLight_SaveData& saveLight = lightSaveLight.Next();
 
-			iLight *pLight = pWorld->GetLightFromUniqueID(saveLight.mlID);
+			// Lights without an id all have -1.
+			iLight *pLight = saveLight.mlID != -1 ? pWorld->GetLightFromUniqueID(saveLight.mlID) : NULL;
+			if(pLight==NULL) pLight = pWorld->GetLight(saveLight.msName);
 			if(pLight)
 			{
 				saveLight.ToLight(pLight);	
@@ -286,7 +315,8 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 		{
 			cEngineSound_SaveData& saveSound = saveSoundIt.Next();
 
-			cSoundEntity *pSound = pWorld->CreateSoundEntity(saveSound.msName, saveSound.msSoundDataName, saveSound.mbRemoveWhenOver);
+			cSoundEntity *pSound = apState && saveSound.mlID >= 0 ? pWorld->GetSoundEntityFromUniqueID(saveSound.mlID) : NULL;
+			if(pSound==NULL) pSound = pWorld->CreateSoundEntity(saveSound.msName, saveSound.msSoundDataName, saveSound.mbRemoveWhenOver);
 			if(pSound)
 			{
 				saveSound.ToSound(pSound);	
@@ -306,7 +336,8 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 		{
 			cEnginePS_SaveData& savePS = savePSIt.Next();
 
-			cParticleSystem *pPS = pWorld->CreateParticleSystem(savePS.msName, savePS.msType, 1);
+			cParticleSystem *pPS = apState && savePS.mlID >= 0 ? pWorld->GetParticleSystemFromUniqueID(savePS.mlID) : NULL;
+			if(pPS==NULL) pPS = pWorld->CreateParticleSystem(savePS.msName, savePS.msType, 1);
 			if(pPS)
 			{
 				savePS.ToPS(pPS);
@@ -320,7 +351,7 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 
 	/////////////////////////////////
 	// Entities
-	tLuxEntityList lstEntities;
+	tLuxEntityList lstEntities, lstCreated;
 	{
 		Interface<cLuxBase>::Get()->mpCurrentMapLoading = apMap;	
 
@@ -330,7 +361,12 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 		while(it.HasNext())
 		{
 			iLuxEntity_SaveData *pSaveEntity = it.Next();
-			iLuxEntity *pGameEntity = pSaveEntity->CreateEntity(apMap);
+			iLuxEntity *pGameEntity = apState ? apState->FindEntity(apMap, pSaveEntity->mlID) : NULL;
+			if(pGameEntity==NULL)
+			{
+				pGameEntity = pSaveEntity->CreateEntity(apMap);
+				if(pGameEntity) lstCreated.push_back(pGameEntity);
+			}
 			if (pGameEntity) {
 				pGameEntity->LoadFromSaveData(pSaveEntity);
 				pGameEntity->SetSaveData(pSaveEntity);
@@ -350,13 +386,26 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 		{
 			cEngineRope_SaveData& saveRope = saveRopeIt.Next();
 
-			cRopeEntity *pRope = saveRope.CreateRope(apMap);
+			cRopeEntity *pRope = apState ? pWorld->GetRopeEntity(saveRope.msName) : NULL;
+			if(pRope==NULL) pRope = saveRope.CreateRope(apMap);
 			saveRope.ToRope(pRope, apMap);
 		}
 	}
 
 	//Setup entities after the load.
-	apMap->AfterWorldLoadEntitySetup();
+	if(apState==NULL)
+	{
+		apMap->AfterWorldLoadEntitySetup();
+	}
+	else
+	{
+		// The others had this when the map was loaded.
+		for(iLuxEntity *pEntity : lstCreated)
+		{
+			pEntity->AfterWorldLoad();
+			if(pEntity->GetScriptComponent()) pEntity->GetScriptComponent()->AfterWorldLoad();
+		}
+	}
 
 	/////////////////////
 	//Vars
@@ -397,12 +446,16 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 			iLuxEntity *pEntity = *it;
 
 			pEntity->SetupSaveData(pEntity->GetSaveData());
-			if(pEntity->IsActive())
+			// With script state the entity must not run before that is back.
+			if(pEntity->IsActive() && apState==NULL)
 				pEntity->UpdateLogic(0.001f); 
 		}
 
 		Interface<cLuxBase>::Get()->mpCurrentMapLoading = NULL;
 	}
+
+	// Attached props that the map made and the save has its own copy of.
+	if(apState) apMap->UpdateToBeDesotroyedEntities(false);
 
 	/////////////////////////////////
 	// Use Item callbacks

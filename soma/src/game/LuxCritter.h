@@ -54,6 +54,7 @@ public:
 	void AfterWorldLoad();
 	void UpdatePropSpecific(float afTimeStep);
 	void BeforePropDestruction();
+	void SerializeState(cLuxStateArchive &ar) override;
 
 	//////////////////////
 	// Script API

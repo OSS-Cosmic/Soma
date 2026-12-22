@@ -39,6 +39,13 @@ struct RcProbePush
 // unweighted integral first so particles and gameplay retain their readings.
 groupshared float3 rcProbeSamples[4][kLightProbeSampleCount];
 
+static const float kRcProbeNoPeak = 3.402823466e+38f;
+
+// Corners of a tetrahedron, whose mean is the centre.
+static const float3 kRcProbePoints[4] = {
+    float3(1, 1, 1), float3(1, -1, -1), float3(-1, 1, -1), float3(-1, -1, 1)
+};
+
 float3 rcProbeDirection(uint i)
 {
     float z = 1.0f - 2.0f * (float(i) + 0.5f) / float(kLightProbeSampleCount);
@@ -50,7 +57,7 @@ float3 rcProbeDirection(uint i)
 // Light `index` in RC order (points, spots, areas, directionals) as seen from
 // `pos`, shadow-tested with one centre ray. Zero when it is the sensor's
 // excluded light (packLightId) or culled.
-float3 rcProbeLight(uint index, float3 pos, uint excludeId, out float3 direction)
+float3 rcProbeLight(uint index, float3 pos, uint excludeId, bool limitPeak, out float3 direction)
 {
     direction = float3(0);
     uint np = gPerFrame.pointLightCount, ns = gPerFrame.spotLightCount;
@@ -58,13 +65,17 @@ float3 rcProbeLight(uint index, float3 pos, uint excludeId, out float3 direction
     LightSample ls;
     bool ok = false, casts = false;
     float reach = 0;
+    float3 peak = float3(kRcProbeNoPeak);
     uint type, slot, exclude;
     if (index < np)
     {
         type = 0u; slot = index;
         PointLight l = gPointLights[slot];
+        // sample() has no direction, so no light, exactly on the lamp.
+        if (all(pos == l.position)) pos.y += 1.0e-4f;
         ok = l.radius > 0 && l.sample(pos, 0.0f, ls); casts = l.castsShadow(); reach = l.radius;
         exclude = l.excludeList;
+        peak = l.color * (l.intensity * kLegacyLightRadianceScale / l.radius);
     }
     else if (index < np + ns)
     {
@@ -72,6 +83,7 @@ float3 rcProbeLight(uint index, float3 pos, uint excludeId, out float3 direction
         SpotLight l = gSpotLights[slot];
         ok = l.radius > 0 && l.sample(pos, 0.0f, ls); casts = l.castsShadow(); reach = l.radius;
         exclude = l.excludeList;
+        peak = l.color * (l.intensity * kLegacyLightRadianceScale / l.radius);
     }
     else if (index < total)
     {
@@ -96,9 +108,14 @@ float3 rcProbeLight(uint index, float3 pos, uint excludeId, out float3 direction
     // The light's sample behind one shadow ray, the same every frame: the
     // sensor's answer must not flicker.
     s.normal = ls.dir;
-    if (casts && rcTriangleVisibility(s, ls, reach, 0.0f, float2(0.5f), exclude) == 0) return float3(0);
+    if (casts && rcTriangleVisibility(s, ls, reach, 0.0f, float2(0.5f), exclude, true) == 0) return float3(0);
     direction = ls.dir;
-    return select(isfinite(ls.Li), max(ls.Li, 0.0f), float3(0));
+    float3 li = select(isfinite(ls.Li), max(ls.Li, 0.0f), float3(0));
+    // Gameplay sensors sit right on lamps: SOMA's player script keeps a faint
+    // one at the camera, where 1/d^2 reads hundreds of times its strength. Never
+    // more than the lamp's retail falloff, which peaks at colour * brightness.
+    // The same light is centimetres from whatever the player holds.
+    return limitPeak ? min(li, peak) : li;
 }
 
 void rcProbeBody(uint probe, uint lane)
@@ -111,6 +128,11 @@ void rcProbeBody(uint probe, uint lane)
 
     // Direct: lanes split the world's lights.
     const bool directional = gPushConstants.resultsPerProbe == 4u;
+    // One ray per light is all or nothing: a shadow edge crossing the object
+    // would switch it. Four points inside its bounds fade it instead.
+    const float3 spread = gProbeRequests[probe].halfExtent * 0.5f;
+    const uint points = directional && any(spread > 0.0f) ? 4u : 1u;
+    const bool limitPeak = !directional || (gProbeRequests[probe].flags & kLightProbeFlagHeld) != 0u;
     float3 sum = float3(0);
     float3 mx = float3(0), my = float3(0), mz = float3(0);
     uint lights = gPerFrame.pointLightCount + gPerFrame.spotLightCount +
@@ -118,13 +140,16 @@ void rcProbeBody(uint probe, uint lane)
     for (uint i = lane; i < lights; i += kLightProbeSampleCount)
     {
         float3 dir;
-        float3 li = rcProbeLight(i, pos, excludeId, dir);
-        sum += li;
-        if (directional)
+        for (uint k = 0; k < points; ++k)
         {
-            mx += li * dir.x;
-            my += li * dir.y;
-            mz += li * dir.z;
+            float3 li = rcProbeLight(i, pos + kRcProbePoints[k] * spread, excludeId, limitPeak, dir) / float(points);
+            sum += li;
+            if (directional)
+            {
+                mx += li * dir.x;
+                my += li * dir.y;
+                mz += li * dir.z;
+            }
         }
     }
 
@@ -137,7 +162,7 @@ void rcProbeBody(uint probe, uint lane)
         float3 dir = rcProbeDirection(lane);
         float distance = 1.0e4f;
         RcHit hit;
-        if (rcTraceGeometry(pos, dir, distance, false, hit))
+        if (rcTraceGeometry(pos, dir, distance, false, hit, 0u, true))
         {
             RcSurface bounce;
             float3 radiance = rcShadeHit(hit, dir, 0.5f, bounce);

@@ -24,6 +24,7 @@
 #include "graphics/Renderable.h"
 #include "graphics/Renderer.h"
 #include "graphics/SubMesh.h"
+#include "graphics/TranslucentSort.h"
 
 #include "scene/FogArea.h"
 #include "scene/Light.h"
@@ -38,7 +39,9 @@
 
 #include <algorithm>
 #include <cassert>
+#include <functional>
 #include <span>
+#include <vector>
 
 namespace hpl {
 
@@ -110,6 +113,32 @@ namespace hpl {
         //////////////////////////
         // View space depth, no need to test further since Z should almost never be the same for two objects.
         return apObjectA->GetViewSpaceZ() < apObjectB->GetViewSpaceZ();
+    }
+
+    // Draw a model's translucent shell after the translucent parts inside it.
+    static void OrderNestedTranslucents(std::span<iRenderable* const> objects) {
+        static thread_local std::vector<cSubMeshEntity*> parts;
+        parts.clear();
+        for (iRenderable* object : objects) {
+            if (object->GetRenderType() == eRenderableType_SubMesh) {
+                parts.push_back(static_cast<cSubMeshEntity*>(object));
+            }
+        }
+        // Group by model, smallest first: an inner shell settles before an outer one.
+        std::sort(parts.begin(), parts.end(), [](cSubMeshEntity* a, cSubMeshEntity* b) {
+            if (a->GetMeshEntity() != b->GetMeshEntity()) {
+                return std::less<>()(a->GetMeshEntity(), b->GetMeshEntity());
+            }
+            return a->GetBoundingVolume()->GetRadius() < b->GetBoundingVolume()->GetRadius();
+        });
+        for (size_t i = 1; i < parts.size(); ++i) {
+            cBoundingVolume* shell = parts[i]->GetBoundingVolume();
+            for (size_t j = i; j-- > 0 && parts[j]->GetMeshEntity() == parts[i]->GetMeshEntity();) {
+                cBoundingVolume* inner = parts[j]->GetBoundingVolume();
+                parts[i]->SetViewSpaceZ(TranslucentShellSortZ(shell->GetMin(), shell->GetMax(), parts[i]->GetViewSpaceZ(),
+                                                              inner->GetMin(), inner->GetMax(), parts[j]->GetViewSpaceZ()));
+            }
+        }
     }
 
     static bool SortFunc_Decal(iRenderable* apObjectA, iRenderable* apObjectB) {
@@ -302,6 +331,7 @@ namespace hpl {
                     pObject->SetLargePlaneSurfacePlacement(0);
                 }
             }
+            OrderNestedTranslucents(m_transObjects);
             sortRenderType(eRenderListType_Translucent);
         }
     }

@@ -9,12 +9,14 @@
  */
 #pragma once
 
+#include "gui/ImGuiNavigation.h"
 #include "gui/ImGuiTypes.h"
 #include "gui/GuiTypes.h"
 #include "resources/ResourceBase.h"
 
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -66,6 +68,12 @@ namespace hpl {
 		float GetStateFloat(uint64_t alId, float afDefault = 0);
 		cVector3f GetStateVector3f(uint64_t alId, const cVector3f& avDefault = 0);
 		cColor GetStateColor(uint64_t alId, const cColor& aDefault = cColor(1, 1));
+		/** State variables, fades and timers, for save files: ar.Var(name, container). */
+		template <class A> void SerializeState(A& ar)
+		{
+			ar.Var("Int", m_mapInt); ar.Var("Float", m_mapFloat); ar.Var("Vec", m_mapVec); ar.Var("Color", m_mapColor);
+			ar.Var("Fades", m_mapFades); ar.Var("Oscillate", m_mapOscillate); ar.Var("Timers", m_mapTimers);
+		}
 		void SetStateInt(uint64_t alId, int alVal) { m_mapInt[alId] = alVal; }
 		void SetStateFloat(uint64_t alId, float afVal) { m_mapFloat[alId] = afVal; }
 		void SetStateVector3f(uint64_t alId, const cVector3f& avVal) { m_mapVec[alId] = avVal; }
@@ -305,6 +313,11 @@ namespace hpl {
 			cColor mStart, mGoal;
 			float mfTime = 0, mfElapsed = 0;
 			eEasing mEasing = eEasing_Linear;
+			template <class A> void SerializeState(A& ar)
+			{
+				ar.Var("Type", mlType); ar.Var("Start", mStart); ar.Var("Goal", mGoal);
+				ar.Var("Time", mfTime); ar.Var("Elapsed", mfElapsed); ar.Var("Easing", mEasing);
+			}
 		};
 		struct cAction
 		{
@@ -341,18 +354,18 @@ namespace hpl {
 		cAction mvActions[eImGuiAction_LastEnum];
 		bool mbMouseFocusLocked = false;
 
-		// Focus: widgets in declaration order this frame, the focused one and
-		// the frame before (keyboard/gamepad navigation moves along the order).
+		// Focus: the focused widget, the widgets that had the focus when they
+		// were last declared, and where the widgets of this frame are.
 		uint64_t mlFocusId = 0;
-		uint64_t mlPrevFocusId = 0;
-		uint64_t mlRequestedFocusId = 0;
-		std::vector<uint64_t> mvFocusOrder;
-		std::vector<uint64_t> mvPrevFocusOrder;
+		std::set<uint64_t> m_setWasInFocus;
+		cImGuiNavigation mNavigation;
 		uint64_t mlPressedId = 0;
+		bool mbWidgetBecamePressed = false; // this frame
+		void UpdateUIMovement();
 
 		eImGuiAlign mAlignment = eImGuiAlign_TopLeft;
-		int mlUIMoveGroupFlags = 0;
-		eImGuiWrap mUIMoveWrap = eImGuiWrap_None;
+		int mlUIMoveGroupFlags = 1;
+		eImGuiWrap mUIMoveWrap = eImGuiWrap_XY;
 
 		std::map<uint64_t, int> m_mapInt;
 		std::map<uint64_t, float> m_mapFloat;

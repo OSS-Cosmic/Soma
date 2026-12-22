@@ -256,11 +256,15 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 		pProp->mbParentAttachSnap = apInstanceVars->GetVarBool("ParentAttachSnap", false);
 		pProp->mbParentAttachLocked = apInstanceVars->GetVarBool("ParentAttachLocked", false);
 
-		// HPL3 collide groups ("-player -agent", "+General", ...). Only the player
-		// group is supported: "-player" keeps the bodies from colliding with the
-		// player's character body (e.g. a bed the player lies in, which has its
-		// own invisible collider instead).
+		// HPL3 collide group ("+General" is in a group, "-General" ignores it).
+		// "-player" also keeps the bodies from colliding with the player's
+		// character body (e.g. a bed the player lies in, which has its own
+		// invisible collider instead), next to other groups too ("-player -agent").
 		{
+			const unsigned int lCollideFlags = pMap->GetCollideFlag(apInstanceVars->GetVarString("CollideGroup", ""));
+			if(lCollideFlags != 0)
+				for(iPhysicsBody *pBody : pProp->mvBodies) pBody->SetCollideFlags(lCollideFlags);
+
 			tStringVec vGroups;
 			cString::GetStringVec(apInstanceVars->GetVarString("CollideGroup", ""), vGroups, NULL);
 			for(const tString &sGroup : vGroups)
@@ -2600,7 +2604,7 @@ void iLuxProp::LoadFromSaveData(iLuxEntity_SaveData* apSaveData)
 
 	///////////////////////
 	//Bodies
-	for(size_t i=0; i<mvBodies.size(); ++i)
+	for(size_t i=0; i<mvBodies.size() && i<pData->mvBodies.Size(); ++i)
 	{
 		pData->mvBodies[i].ToBody(mvBodies[i]);
 	}
@@ -2697,6 +2701,8 @@ void iLuxProp::SetupSaveData(iLuxEntity_SaveData *apSaveData)
 
 	///////////////////////
 	//Attached props (want it in setup so it does not mess with set)
+	for(cLuxProp_AttachedProp *pAttached : mlstAttachedProps) DestroyAttachedProp(pAttached);
+	mlstAttachedProps.clear();
 	for(size_t i=0; i<pData->mvAttachedProps.Size(); ++i)
 	{
 		cLuxProp_AttachedProp &attachProp = pData->mvAttachedProps[i];
@@ -2706,6 +2712,7 @@ void iLuxProp::SetupSaveData(iLuxEntity_SaveData *apSaveData)
 
 	///////////////////////
 	//Interact connections
+	STLDeleteAll(mvInteractConnections);
 	for(size_t i=0; i<pData->mvInteractConnections.Size(); ++i)
 	{
 		iLuxInteractConnection_SaveData *pSaveConn = pData->mvInteractConnections[i];

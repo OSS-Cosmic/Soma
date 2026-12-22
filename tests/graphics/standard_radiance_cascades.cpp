@@ -1,6 +1,5 @@
 // Shared world-space probe addressing, interval merge, visibility and BVH math.
 #include "../../soma/slang/RC/RcTypes.h"
-#include "graphics/RcBvh.h"
 #include "utest.h"
 
 #include <cmath>
@@ -35,7 +34,8 @@ UTEST(StandardRadianceCascades, ProbePartitionsAreContiguousAndBounded) {
       EXPECT_TRUE(rcSide(c) == 4 || rcSide(c) == 8 || rcSide(c) == 16);
       probes += rcSlots(c, base);
       directions += rcSlots(c, base) * rcSide(c) * rcSide(c);
-      EXPECT_EQ(rcCacheWords(probes, base), probes * 8u + base * (32u + 8u + 1u) + 4u);
+      EXPECT_EQ(rcCacheWords(probes, base),
+                probes * 8u + base * (32u + 8u + 1u) + 4u + base * kRcVisWords);
     }
     EXPECT_EQ(rcDirectionStart(kRcMaxCascades, base), directions);
     // Direction records stay within a 128 MiB storage range at the largest table.
@@ -62,42 +62,11 @@ UTEST(StandardRadianceCascades, MergeOccludesFarRadiance) {
   ASSERT_EQ(clear.w, 1.0f);
 }
 
-UTEST(StandardRadianceCascades, DirectVisibilityIsBounded) {
-  EXPECT_EQ(rcVisibilityRatio(0, 0), 1.f);
-  EXPECT_EQ(rcVisibilityRatio(0, 2), 0.f);
-  EXPECT_EQ(rcVisibilityRatio(3, 4), .75f);
-  EXPECT_EQ(rcVisibilityRatio(40, 2), 1.f);
-}
-
 UTEST(StandardRadianceCascades, ShadowNearMatchesRetiredCube) {
   // Same clamp as StandardPointShadowNear: 1% of reach within [1 cm, 5 cm].
   EXPECT_NEAR(rcPointShadowNear(0.5f), 0.01f, 1e-6f);
   EXPECT_NEAR(rcPointShadowNear(3.0f), 0.03f, 1e-6f);
   EXPECT_NEAR(rcPointShadowNear(22.0f), 0.05f, 1e-6f);
-}
-
-UTEST(StandardRadianceCascades, TrimRespectsSourceRadiusAndNearPlane) {
-  EXPECT_NEAR(rcEmitterTrim(0.f, 5.f), .05f, 1e-6f);
-  EXPECT_NEAR(rcEmitterTrim(.2f, 5.f), .2f, 1e-6f);
-}
-
-UTEST(StandardRadianceCascades, ShadowSegmentNeverNegative) {
-  EXPECT_NEAR(rcShadowSegment(2.0f, 0.375f), 1.625f, 1e-6f);
-  EXPECT_EQ(rcShadowSegment(0.2f, 0.375f), 0.0f);
-  EXPECT_EQ(rcShadowSegment(0.0f, 0.0f), 0.0f);
-}
-
-UTEST(StandardRadianceCascades, BiasedRayStillEndsAtFlame) {
-  const float3 dir(.6f, .8f, 0.f);
-  const float3 n(0.f, 1.f, 0.f);
-  for (float bias : {.0125f, .125f, .25f, .5f}) {
-    const float3 ray = rcBiasedSegment(dir, 2.f, n, bias);
-    EXPECT_NEAR(ray.x, 1.2f, 1e-6f);
-    EXPECT_NEAR(ray.y + bias, 1.6f, 1e-6f);
-    const float len = std::sqrt(Dot(ray, ray));
-    const float trim = rcEmitterTrim(.05f, 5.f);
-    EXPECT_NEAR(len - rcShadowSegment(len, trim), trim, 1e-6f);
-  }
 }
 
 UTEST(StandardRadianceCascades, FilterRejectsSilhouettes) {
@@ -122,40 +91,6 @@ UTEST(StandardRadianceCascades, SplitHitBelongsToOneInterval) {
       EXPECT_EQ(rcHitLevel(end, .05f, count), c);
       EXPECT_EQ(rcHitLevel(end + .001f, .05f, count), c + 1 < count ? c + 1 : c);
     }
-  }
-}
-
-UTEST(StandardRadianceCascades, StacklessTreeSkipsOnlyMissedSubtrees) {
-  std::vector<RcBvhNode> leaves, nodes;
-  RcBuildTree(nodes, nullptr, 0);
-  EXPECT_TRUE(nodes.empty());
-  for (unsigned i = 0; i < 37; ++i) {
-    float x = float((i * 13) % 37);
-    leaves.push_back({float3(x, 0, 0), 0xc0000001u, float3(x + .5f, 1, 1), unsigned(x)});
-  }
-  RcBuildTree(nodes, leaves.data(), leaves.size());
-  ASSERT_EQ(nodes.size(), 2 * leaves.size() - 1);
-  EXPECT_EQ(nodes.front().primitiveOrSkip, nodes.size());
-  // A ray parallel to Z intersects all boxes containing the specified X.
-  for (int j = -1; j < 75; ++j) {
-    const float x = j * .5f + .25f;
-    unsigned hits = 0;
-    for (size_t i = 0; i < nodes.size();) {
-      const auto &node = nodes[i];
-      bool overlap = x >= node.lo.x && x <= node.hi.x;
-      if (!node.slotPlusOne && !overlap) {
-        ASSERT_GT(node.primitiveOrSkip, i);
-        ASSERT_LE(node.primitiveOrSkip, nodes.size());
-        i = node.primitiveOrSkip;
-      } else {
-        if (node.slotPlusOne && overlap) {
-          EXPECT_EQ(node.primitiveOrSkip, unsigned(x));
-          ++hits;
-        }
-        ++i;
-      }
-    }
-    EXPECT_EQ(hits, j >= 0 && j < 74 && j % 2 == 0 ? 1u : 0u);
   }
 }
 
@@ -263,19 +198,6 @@ UTEST(StandardRadianceCascades, DiskSamplesStayOnTheEmitter) {
   EXPECT_NEAR(inner / (n * n), 0.25, 0.02); // area preserving
 }
 
-UTEST(StandardRadianceCascades, ShadowSampleIsUnitSquareAndVariesPerFrame) {
-  for (uint tick : {0u, 1u, 1000u, 0xffffffffu})
-    for (uint px : {0u, 7u, 1919u}) {
-      const float2 u = rcShadowSample(px, px / 2u, tick, 3u);
-      EXPECT_GE(u.x, 0.0f);
-      EXPECT_LT(u.x, 1.0f);
-      EXPECT_GE(u.y, 0.0f);
-      EXPECT_LT(u.y, 1.0f);
-    }
-  const float2 a = rcShadowSample(10u, 20u, 5u, 0u), b = rcShadowSample(10u, 20u, 6u, 0u);
-  EXPECT_TRUE(a.x != b.x || a.y != b.y);
-}
-
 UTEST(StandardRadianceCascades, ReservoirPickIsProportionalToWeight) {
   const float weights[4] = {1.0f, 3.0f, 0.0f, 6.0f};
   int hits[4] = {};
@@ -323,67 +245,6 @@ UTEST(StandardRadianceCascades, SampledShadowEstimatorIsUnbiased) {
   EXPECT_NEAR(mean / trials, exact / total, 0.005);
 }
 
-UTEST(StandardRadianceCascades, HistoryBlendFollowsLength) {
-  EXPECT_NEAR(rcHistoryBlend(0.0f), 1.0f, 1e-6f);
-  EXPECT_NEAR(rcHistoryBlend(1.0f), 1.0f, 1e-6f);
-  EXPECT_NEAR(rcHistoryBlend(4.0f), 0.25f, 1e-6f);
-  EXPECT_NEAR(rcHistoryBlend(kRcHistoryMax), 1.0f / kRcHistoryMax, 1e-6f);
-  EXPECT_NEAR(rcHistoryBlend(1000.0f), 1.0f / kRcHistoryMax, 1e-6f);
-}
-
-UTEST(StandardRadianceCascades, AtrousKernelIsNormalized) {
-  float sum = 0.0f;
-  for (int y = -2; y <= 2; ++y)
-    for (int x = -2; x <= 2; ++x)
-      sum += rcAtrousTap(x) * rcAtrousTap(y);
-  EXPECT_NEAR(sum, 1.0f, 1e-6f);
-  EXPECT_EQ(rcAtrousTap(3), 0.0f);
-}
-
-UTEST(StandardRadianceCascades, ClampWidthGrowsWithHistory) {
-  float last = 0.0f;
-  for (float len = 0.0f; len <= 64.0f; len += 1.0f) {
-    float k = rcClampWidth(len);
-    EXPECT_GE(k, last);
-    EXPECT_GE(k, 1.5f);
-    EXPECT_LE(k, 5.5f);
-    last = k;
-  }
-  EXPECT_NEAR(rcClampWidth(1000.0f), 5.5f, 1e-6f);
-}
-
-UTEST(StandardRadianceCascades, NodePackingKeepsSlotAndFlags) {
-  for (uint slot : {0u, 1u, 12345u, kRcNodeSlotMask - 1u}) {
-    uint flags = kRcNodeShadow | kRcNodeTwoSided;
-    uint packed = rcPackNode(slot, flags);
-    EXPECT_EQ(rcNodeSlot(packed), slot);
-    EXPECT_EQ(packed & ~kRcNodeSlotMask, flags);
-    EXPECT_NE(packed & kRcNodeSlotMask, 0u); // leaves are never mistaken for inner nodes
-  }
-}
-
-UTEST(StandardRadianceCascades, ShadowSampleAxesAreDecorrelated) {
-  // Within one frame, x and y of neighbouring pixels must not lie on a line.
-  double sx = 0, sy = 0, sxy = 0, sxx = 0, syy = 0, spx = 0, spxy = 0, spp = 0;
-  const int n = 64;
-  for (uint y = 0; y < n; ++y)
-    for (uint x = 0; x < n; ++x) {
-      float2 u = rcShadowSample(x, y, 5u, 0u);
-      float p = rcShadowPickSample(x, y, 5u);
-      EXPECT_GE(p, 0.0f);
-      EXPECT_LT(p, 1.0f);
-      sx += u.x; sy += u.y; sxy += u.x * u.y; sxx += u.x * u.x; syy += u.y * u.y;
-      spx += p; spxy += p * u.x; spp += p * p;
-    }
-  const double m = n * n;
-  double cov = sxy / m - (sx / m) * (sy / m);
-  double corr = cov / std::sqrt((sxx / m - (sx / m) * (sx / m)) * (syy / m - (sy / m) * (sy / m)));
-  EXPECT_LT(std::abs(corr), 0.2);
-  double covp = spxy / m - (spx / m) * (sx / m);
-  double corrp = covp / std::sqrt((spp / m - (spx / m) * (spx / m)) * (sxx / m - (sx / m) * (sx / m)));
-  EXPECT_LT(std::abs(corrp), 0.2);
-}
-
 UTEST(StandardRadianceCascades, LodBandOnlyBlendsNearTheNextLevel) {
   EXPECT_EQ(rcLodBlend(2.0f).x, 2.0f);
   EXPECT_EQ(rcLodBlend(2.0f).y, 0.0f);
@@ -403,88 +264,6 @@ UTEST(StandardRadianceCascades, LodBandOnlyBlendsNearTheNextLevel) {
   }
 }
 
-UTEST(StandardRadianceCascades, ReservoirPackRoundTrips) {
-  RcReservoir r;
-  r.light = 1234u;
-  r.hash = 0xabu;
-  r.m = 17.0f;
-  r.ratio = 3.25f;
-  RcReservoir back = rcReservoirUnpack(rcReservoirPack(r));
-  EXPECT_EQ(back.light, r.light);
-  EXPECT_EQ(back.hash, r.hash);
-  EXPECT_EQ(back.m, r.m);
-  EXPECT_EQ(back.ratio, r.ratio);
-  // Zeroed storage (first frame) is empty.
-  EXPECT_EQ(rcReservoirUnpack(uint2(0u, 0u)).light, kRcReservoirNone);
-  // Corrupt ratios are dropped.
-  EXPECT_EQ(rcReservoirUnpack(uint2(1u | (1u << 16), 0x7fc00000u)).light, kRcReservoirNone);
-  RcReservoir c = rcReservoirClamp(back, 4.0f);
-  EXPECT_EQ(c.m, 4.0f);
-  EXPECT_NEAR(c.ratio, 3.25f * 4.0f / 17.0f, 1e-6f);
-}
-
-UTEST(StandardRadianceCascades, LightHashSeparatesLights) {
-  EXPECT_EQ(rcLightHash(0u, 0.1f, 5.0f), rcLightHash(0u, 0.1f, 5.0f));
-  int same = 0;
-  for (uint i = 0; i < 64; ++i)
-    same += rcLightHash(0u, 0.1f, 5.0f) == rcLightHash(i & 3u, 0.05f + 0.01f * float(i), 2.0f + float(i));
-  EXPECT_LT(same, 4);
-}
-
-UTEST(StandardRadianceCascades, TemporalReservoirStaysUnbiasedWithoutOcclusion) {
-  // Static pixel, every light visible: the chained temporal estimate of the
-  // non-strongest share must average to its exact value.
-  const float p[3] = {1.0f, 2.0f, 5.0f};
-  const float exact = p[0] + p[1] + p[2];
-  RcReservoir prev;
-  prev.light = kRcReservoirNone;
-  prev.m = 0.0f;
-  prev.ratio = 0.0f;
-  prev.hash = 0u;
-  double mean = 0.0;
-  const int frames = 200000;
-  uint state = 12345u;
-  auto rnd = [&]() {
-    state = state * 1664525u + 1013904223u;
-    return float(state >> 8) / 16777216.0f;
-  };
-  for (int f = 0; f < frames; ++f) {
-    RcPick pick = rcPickStart(rnd());
-    uint chosen = 0;
-    for (uint i = 0; i < 3; ++i) {
-      pick = rcPickAdd(pick, p[i]);
-      if (pick.taken)
-        chosen = i;
-    }
-    float weightSum = pick.total, m = 1.0f;
-    RcReservoir r = rcReservoirClamp(prev, kRcReservoirMaxM - 1.0f);
-    if (r.light != kRcReservoirNone) {
-      float w = p[r.light] * r.ratio;
-      weightSum += w;
-      m += r.m;
-      if (w > 0 && pick.u * weightSum < w)
-        chosen = r.light;
-    }
-    float W = weightSum / (m * p[chosen]);
-    mean += p[chosen] * W;
-    prev.light = chosen;
-    prev.m = m;
-    prev.ratio = weightSum / p[chosen];
-  }
-  EXPECT_NEAR(mean / frames, exact, 0.02 * exact);
-}
-
-UTEST(StandardRadianceCascades, SpecularWeightPeaksAtTheHalfVector) {
-  const float sharp = 0.1f, broad = 0.5f;
-  EXPECT_GT(rcSpecularWeight(1.0f, sharp), rcSpecularWeight(0.95f, sharp));
-  EXPECT_GT(rcSpecularWeight(1.0f, sharp), rcSpecularWeight(1.0f, broad));
-  // A sharper lobe falls off faster away from the peak.
-  EXPECT_LT(rcSpecularWeight(0.9f, sharp) / rcSpecularWeight(1.0f, sharp),
-            rcSpecularWeight(0.9f, broad) / rcSpecularWeight(1.0f, broad));
-  EXPECT_NEAR(rcSpecularWeight(1.0f, kRcShadowSpecAlpha), 1.0f / (kRcPi * kRcShadowSpecAlpha * kRcShadowSpecAlpha), 1e-3f);
-  EXPECT_GE(rcSpecularWeight(-1.0f, sharp), 0.0f);
-}
-
 UTEST(StandardRadianceCascades, DebugViewParsing) {
   EXPECT_EQ(rcParseDebugView(nullptr), 0u);
   EXPECT_EQ(rcParseDebugView(""), 0u);
@@ -493,29 +272,12 @@ UTEST(StandardRadianceCascades, DebugViewParsing) {
   EXPECT_EQ(rcParseDebugView("10"), 10u);
   EXPECT_EQ(rcParseDebugView("11"), 11u);
   EXPECT_EQ(rcParseDebugView("12"), 12u);
-  EXPECT_EQ(rcParseDebugView("13"), 0u);
+  EXPECT_EQ(rcParseDebugView("13"), 13u);
+  EXPECT_EQ(rcParseDebugView("14"), 14u);
+  EXPECT_EQ(rcParseDebugView("15"), 0u);
   EXPECT_EQ(rcParseDebugView("100"), 0u);
   EXPECT_EQ(rcParseDebugView("x"), 0u);
   EXPECT_EQ(rcParseDebugView("8a"), 0u);
-}
-
-UTEST(StandardRadianceCascades, CheckerboardTracesEveryPixelOncePerTwoFrames) {
-  const uint w = 9, h = 5;
-  for (uint tick = 0; tick < 4; ++tick) {
-    int seen[2][h][w] = {};
-    for (uint t = tick; t < tick + 2; ++t)
-      for (uint y = 0; y < h; ++y)
-        for (uint x = 0; x < (w + 1) / 2; ++x) {
-          uint2 p = rcCheckerPixel(x, y, t);
-          if (p.x >= w)
-            continue;
-          EXPECT_TRUE(rcCheckerTraced(p.x, p.y, t));
-          seen[0][p.y][p.x]++;
-        }
-    for (uint y = 0; y < h; ++y)
-      for (uint x = 0; x < w; ++x)
-        EXPECT_EQ(seen[0][y][x], 1);
-  }
 }
 
 UTEST(StandardRadianceCascades, ThreeTapKernelIsNormalized) {
@@ -525,39 +287,6 @@ UTEST(StandardRadianceCascades, ThreeTapKernelIsNormalized) {
       sum += rcAtrousTap3(x) * rcAtrousTap3(y);
   EXPECT_NEAR(sum, 1.0f, 1e-6f);
   EXPECT_EQ(rcAtrousTap3(2), 0.0f);
-}
-
-UTEST(StandardRadianceCascades, LightRolesPushEveryOtherLightOnce) {
-  // Mirrors the single light pass in RcShadowCommon.h: every light ends as
-  // the strongest-diffuse (S), the strongest-specular (G) or in the stream.
-  uint state = 7u;
-  auto rnd = [&]() {
-    state = state * 1664525u + 1013904223u;
-    return float(state >> 8) / 16777216.0f;
-  };
-  for (int trial = 0; trial < 2000; ++trial) {
-    const int n = 1 + int(rnd() * 12.0f);
-    float diffuse[12], gloss[12];
-    int pushed[12] = {};
-    int s = -1, g = -1;
-    for (int i = 0; i < n; ++i) {
-      diffuse[i] = rnd();
-      gloss[i] = rnd();
-      const int oldS = s, oldG = g;
-      if (s < 0 || diffuse[i] > diffuse[s])
-        s = i;
-      if (g < 0 || gloss[i] > gloss[g])
-        g = i;
-      if (oldS >= 0 && oldS != s && oldS != g)
-        pushed[oldS]++;
-      if (oldG >= 0 && oldG != oldS && oldG != s && oldG != g)
-        pushed[oldG]++;
-      if (i != s && i != g)
-        pushed[i]++;
-    }
-    for (int i = 0; i < n; ++i)
-      EXPECT_EQ(pushed[i], (i == s || i == g) ? 0 : 1);
-  }
 }
 
 UTEST(StandardRadianceCascades, ProbeHistoryConvergesToCascadeCap) {
@@ -681,4 +410,259 @@ UTEST(StandardRadianceCascades, SettledProbesTraceHalfWithHysteresis) {
       const uint k = rcProbeClass(previous, q, cap, false);
       EXPECT_TRUE(k == kRcProbeSettling || k == kRcProbeSettled);
     }
+}
+
+UTEST(StandardRadianceCascades, LightVisibilityLayoutFitsItsWords) {
+  // 16 bins and the suns as accumulators, then two bins per history word.
+  EXPECT_EQ(kRcVisBins, kRcVisSide * kRcVisSide);
+  EXPECT_EQ(kRcVisHistoryAt, kRcVisBins + kRcVisSuns);
+  EXPECT_EQ(kRcVisSunHistoryAt, kRcVisHistoryAt + kRcVisBins / 2u);
+  EXPECT_TRUE(kRcVisSunHistoryAt < kRcVisWords);
+  EXPECT_TRUE(kRcVisSuns <= 2u); // one history word, top bytes of two lobe words
+}
+
+UTEST(StandardRadianceCascades, LightVisibilityPackRoundTrips) {
+  for (float v : {0.0f, 0.25f, 0.5f, 1.0f})
+    for (float rays : {0.0f, 0.25f, 1.0f, 12.0f}) {
+      const uint packed = rcVisPack(v, rays);
+      EXPECT_TRUE(packed < 65536u);
+      EXPECT_NEAR(rcVisValue(packed), v, 1.0f / 255.0f);
+      EXPECT_NEAR(rcVisRays(packed), rays, 1e-6f);
+    }
+  // Out of range inputs clamp instead of spilling into the other field.
+  EXPECT_NEAR(rcVisValue(rcVisPack(2.0f, 100.0f)), 1.0f, 1e-6f);
+  EXPECT_NEAR(rcVisRays(rcVisPack(-1.0f, 100.0f)), 15.9375f, 1e-6f);
+  // A sliver of light still counts, and trust grows with it.
+  EXPECT_TRUE(rcVisRays(rcVisPack(0.0f, 0.01f)) > 0.0f);
+  EXPECT_EQ(rcVisTrust(rcVisPack(0.0f, 0.0f)), 0.0f);
+  EXPECT_TRUE(rcVisTrust(rcVisPack(0.0f, 0.0625f)) > 0.0f);
+  EXPECT_EQ(rcVisTrust(rcVisPack(0.0f, 1.0f)), 1.0f);
+  // Slivers add up over the frames instead of rounding away.
+  uint weak = 0u;
+  for (uint i = 0; i < 40u; ++i)
+    weak = rcVisBlend(weak, 4u << 16u, false);
+  EXPECT_EQ(rcVisTrust(weak), 1.0f);
+  EXPECT_NEAR(rcVisValue(weak), 0.0f, 1e-6f);
+  EXPECT_EQ(rcVisValue(rcVisPack(-1.0f, 0.0f)), 0.0f);
+}
+
+UTEST(StandardRadianceCascades, LightVisibilityBlendConvergesAndResets) {
+  const uint lit = 255u << 16u;         // one ray's worth of light, all blocked
+  const uint open = (255u << 16u) | 255u; // one ray's worth, all visible
+  // Nothing deposited: history is kept as it is.
+  const uint start = rcVisPack(0.75f, 4.0f);
+  EXPECT_EQ(rcVisBlend(start, 0u, false), start);
+  // First data sets the value outright.
+  EXPECT_NEAR(rcVisValue(rcVisBlend(0u, open, false)), 1.0f, 5e-3f);
+  EXPECT_NEAR(rcVisValue(rcVisBlend(0u, lit, false)), 0.0f, 1e-3f);
+  // A shadow arriving on an open bin wins over the frames, and the memory
+  // never exceeds kRcVisHistory rays.
+  uint h = rcVisPack(1.0f, kRcVisHistory);
+  float previous = 1.0f;
+  for (uint i = 0; i < 80u; ++i) {
+    h = rcVisBlend(h, lit, false);
+    EXPECT_TRUE(rcVisValue(h) <= previous);
+    previous = rcVisValue(h);
+    EXPECT_TRUE(rcVisRays(h) <= kRcVisHistory);
+  }
+  EXPECT_TRUE(previous < 0.05f);
+  // A slot claimed this frame forgets the place it served before.
+  EXPECT_NEAR(rcVisValue(rcVisBlend(rcVisPack(0.0f, kRcVisHistory), open, true)), 1.0f, 1e-3f);
+  EXPECT_EQ(rcVisRays(rcVisBlend(rcVisPack(0.0f, kRcVisHistory), 0u, true)), 0.0f);
+}
+
+UTEST(StandardRadianceCascades, LightLobeWordsKeepBinsAndSunApart) {
+  uint word = 0u;
+  const float bins[4] = {0.0f, 1.0f, 0.5f, 0.25f};
+  for (uint k = 0; k < 4u; ++k)
+    word |= rcLobeEncode(bins[k], 63u) << (6u * k);
+  word |= rcLobeEncode(0.3f, 255u) << 24u;
+  for (uint k = 0; k < 4u; ++k)
+    EXPECT_NEAR(rcLobeBin(word, k), bins[k], 0.5f / 63.0f + 1e-6f);
+  EXPECT_NEAR(rcLobeSun(word), 0.3f, 0.5f / 255.0f + 1e-6f);
+  // "No surface" texels read as unshadowed.
+  EXPECT_EQ(rcLobeBin(0xffffffffu, 2u), 1.0f);
+  EXPECT_EQ(rcLobeSun(0xffffffffu), 1.0f);
+}
+
+UTEST(StandardRadianceCascades, ProbeNormalMeanAndAgreement) {
+  EXPECT_EQ(kRcVisNormalAt, kRcVisSunHistoryAt + 1u);
+  EXPECT_EQ(kRcVisNormalAt + 3u, kRcVisWords);
+  // The fullest sum stays inside its 10-bit field.
+  EXPECT_TRUE(kRcVisNormalRays * 15u < 1024u);
+  const float3 up(0.0f, 1.0f, 0.0f), side(1.0f, 0.0f, 0.0f);
+  uint sum = 0u;
+  for (uint i = 0; i < kRcVisNormalRays; ++i)
+    sum += rcVisNormalStep(up);
+  const float3 mean = rcVisNormalMean(sum, kRcVisNormalRays);
+  EXPECT_NEAR(mean.x, 0.0f, 1e-5f);
+  EXPECT_NEAR(mean.y, 1.0f, 1e-5f);
+  EXPECT_NEAR(mean.z, 0.0f, 1e-5f);
+  // Two surfaces at right angles: a shorter mean, between them.
+  const float3 mixed = rcVisNormalMean(rcVisNormalStep(up) + rcVisNormalStep(side), 2u);
+  EXPECT_NEAR(mixed.x, 0.5f, 1e-5f);
+  EXPECT_NEAR(mixed.y, 0.5f, 1e-5f);
+  const uint packed = rcVisNormalPack(up);
+  EXPECT_TRUE(packed != 0u);
+  EXPECT_NEAR(rcVisNormalUnpack(packed).y, 1.0f, 2e-3f);
+  EXPECT_TRUE(rcVisNormalPack(float3(-1.0f, -1.0f, -1.0f)) != 0u);
+  // Same surface counts fully, another surface almost not, never zero.
+  EXPECT_NEAR(rcVisAgreement(packed, up), 1.0f, 1e-2f);
+  EXPECT_TRUE(rcVisAgreement(packed, side) < 0.05f);
+  EXPECT_TRUE(rcVisAgreement(packed, float3(0.0f, -1.0f, 0.0f)) > 0.0f);
+  EXPECT_TRUE(rcVisAgreement(rcVisNormalPack(mixed), up) < rcVisAgreement(packed, up));
+  EXPECT_EQ(rcVisAgreement(0u, up), 0.25f);
+}
+
+UTEST(StandardRadianceCascades, DirectVisibilityWordRoundTrips) {
+  const uint word = rcDirectPack(5u, 8000u, 0b01010u);
+  EXPECT_EQ(rcDirectId(word, 0u), 5u);
+  EXPECT_EQ(rcDirectId(word, 1u), 8000u);
+  EXPECT_EQ(rcDirectBit(word, 0u), 0.0f);
+  EXPECT_EQ(rcDirectBit(word, 1u), 1.0f);
+  EXPECT_EQ(rcDirectBit(word, 2u), 0.0f);
+  EXPECT_EQ(rcDirectBit(word, 3u), 1.0f);
+  EXPECT_EQ(rcDirectBit(word, kRcDirectRestBit), 0.0f);
+  EXPECT_EQ(rcDirectBit(rcDirectPack(5u, 8000u, 0b10000u), kRcDirectRestBit), 1.0f);
+  EXPECT_EQ(rcDirectBit(rcDirectPack(5u, 8000u, 0b10000u), 3u), 0.0f);
+  // A light keeps its data whichever slot holds it.
+  EXPECT_EQ(rcDirectSlot(word, 5u), 0u);
+  EXPECT_EQ(rcDirectSlot(word, 8000u), 1u);
+  EXPECT_EQ(rcDirectSlot(rcDirectPack(8000u, 5u, 0u), 5u), 1u);
+  EXPECT_EQ(rcDirectSlot(word, 6u), kRcDirectLights);
+  // Indices past the field are "no light" and never match, an empty slot included.
+  const uint none = rcDirectPack(kRcDirectNone, 70000u, kRcDirectBitMask);
+  EXPECT_EQ(rcDirectId(none, 0u), kRcDirectNone);
+  EXPECT_EQ(rcDirectId(none, 1u), kRcDirectNone);
+  EXPECT_EQ(rcDirectSlot(none, kRcDirectNone), kRcDirectLights);
+  EXPECT_EQ(rcDirectSlot(none, 70000u), kRcDirectLights);
+  EXPECT_EQ(rcDirectSlot(none, kRcDirectSunId), kRcDirectLights);
+  // Ids do not spill into the ray bits, nor the ray bits out of the word.
+  EXPECT_EQ(rcDirectBit(rcDirectPack(kRcDirectNone, kRcDirectNone, 0u), 0u), 0.0f);
+  EXPECT_TRUE(2u * kRcDirectIdBits + kRcDirectRestBit < 32u);
+  EXPECT_EQ(kRcDirectNone, (1u << kRcDirectIdBits) - 1u);
+  // The facing-away flag is free in every packed word, and changes no field.
+  const uint full = rcDirectPack(kRcDirectNone, kRcDirectNone, kRcDirectBitMask);
+  EXPECT_EQ(full & kRcDirectSunAway, 0u);
+  const uint away = word | kRcDirectSunAway;
+  EXPECT_EQ(rcDirectId(away, 0u), 5u);
+  EXPECT_EQ(rcDirectId(away, 1u), 8000u);
+  for (uint k = 0; k <= kRcDirectRestBit; ++k)
+    EXPECT_EQ(rcDirectBit(away, k), rcDirectBit(word, k));
+  EXPECT_TRUE((rcDirectClear(away, kRcDirectBitMask) & kRcDirectSunAway) != 0u);
+}
+
+// The light the rest ray goes to (RcLightRank.h rcDirectRank): drawn from a
+// stream of weights with one random number, each with probability
+// weight / sum.
+UTEST(StandardRadianceCascades, DirectRestReservoirPicksByWeight) {
+  const float weights[] = {0.5f, 0.0f, 3.0f, 1.0f, 0.25f, 2.25f};
+  const uint count = sizeof(weights) / sizeof(weights[0]);
+  float total = 0.0f;
+  for (float w : weights)
+    total += w;
+  uint picks[count] = {};
+  const uint samples = 200000u;
+  for (uint n = 0; n < samples; ++n) {
+    float u = (float(n) + 0.5f) / float(samples);
+    float sum = 0.0f;
+    uint held = count;
+    for (uint i = 0; i < count; ++i) {
+      sum += weights[i];
+      if (rcReservoirTake(sum, u, weights[i]))
+        held = i;
+      u = rcReservoirNext(sum, u, weights[i]);
+      EXPECT_TRUE(u >= 0.0f && u < 1.0f);
+    }
+    ASSERT_TRUE(held < count);
+    ++picks[held];
+  }
+  for (uint i = 0; i < count; ++i)
+    EXPECT_NEAR(float(picks[i]) / float(samples), weights[i] / total, 2e-3f);
+  // A light with no weight is never held; one light alone always is.
+  EXPECT_EQ(picks[1], 0u);
+  EXPECT_TRUE(rcReservoirTake(2.0f, 0.999f, 2.0f));
+  EXPECT_FALSE(rcReservoirTake(0.0f, 0.0f, 0.0f));
+}
+
+// Light lists per world cell: two levels of 16^3 cells around the camera.
+UTEST(StandardRadianceCascades, LightCellLevelsAddressDisjointLists) {
+  // Level 0 ends where level 1 starts, and the last level-1 cell ends the buffer.
+  EXPECT_EQ(rcLightCellOffset(0u, 0u, 0u, 0u), 0u);
+  EXPECT_EQ(rcLightCellOffset(15u, 15u, 15u, 0u) + kRcLightCapacity + 1u, rcLightLevelStart(1u));
+  EXPECT_EQ(rcLightCellOffset(0u, 0u, 0u, 1u), rcLightLevelStart(1u));
+  EXPECT_EQ(rcLightCellOffset(15u, 15u, 15u, 1u) + kRcLightCapacity1 + 1u, rcLightWords());
+  EXPECT_EQ(rcLightCellOffset(1u, 0u, 0u, 1u) - rcLightCellOffset(0u, 0u, 0u, 1u), kRcLightCapacity1 + 1u);
+  EXPECT_EQ(rcLightCellOffset(0u, 1u, 0u, 0u) - rcLightCellOffset(0u, 0u, 0u, 0u), 16u * (kRcLightCapacity + 1u));
+
+  // The camera's own cell is 8 on every level, also at negative coordinates.
+  for (float camera : {-37.3f, -0.5f, 0.0f, 0.5f, 123.4f})
+    for (uint level = 0; level < kRcLightLevels; ++level)
+      EXPECT_EQ(rcLightCellAxis(camera, camera, level), 8);
+  // Level 0 holds +-16 m around the camera's cell, level 1 +-64 m.
+  const float camera = 1.0f; // cell [0, 2) on level 0, [0, 8) on level 1
+  EXPECT_EQ(rcLightCellAxis(-16.0f, camera, 0u), 0);
+  EXPECT_EQ(rcLightCellAxis(15.9f, camera, 0u), 15);
+  EXPECT_EQ(rcLightCellAxis(16.0f, camera, 0u), 16);   // outside level 0
+  EXPECT_EQ(rcLightCellAxis(-16.1f, camera, 0u), -1);  // outside level 0
+  EXPECT_EQ(rcLightCellAxis(16.0f, camera, 1u), 10);   // inside level 1
+  EXPECT_EQ(rcLightCellAxis(-64.0f, camera, 1u), 0);
+  EXPECT_EQ(rcLightCellAxis(63.9f, camera, 1u), 15);
+  EXPECT_EQ(rcLightCellAxis(64.0f, camera, 1u), 16);   // outside both
+}
+
+// Settled answers: which pixels still trace, and what counts as settled.
+UTEST(StandardRadianceCascades, DirectSettledAnswersAreRetracedEveryPeriod) {
+  for (uint tick = 0; tick < 8; ++tick)
+    for (uint y = 0; y < 6; y += 2)
+      for (uint x = 0; x < 6; x += 2) {
+        // One pixel of every 2x2 block a frame.
+        uint traced = 0;
+        for (uint i = 0; i < 4; ++i)
+          traced += rcDirectSettleTraced(x + (i & 1u), y + (i >> 1u), tick) ? 1u : 0u;
+        EXPECT_EQ(traced, 1u);
+        // Every pixel once per period.
+        uint times = 0;
+        for (uint t = 0; t < kRcDirectSettlePeriod; ++t)
+          times += rcDirectSettleTraced(x, y, tick + t) ? 1u : 0u;
+        EXPECT_EQ(times, 1u);
+      }
+  EXPECT_EQ(rcDirectSettledValue(0.0f), 0);
+  EXPECT_EQ(rcDirectSettledValue(1.0f), 1);
+  EXPECT_EQ(rcDirectSettledValue(0.5f), -1);
+  // One contrary ray in a full history (1 / kRcDirectHistoryMax) unsettles it.
+  EXPECT_EQ(rcDirectSettledValue(1.0f / kRcDirectHistoryMax), -1);
+  EXPECT_EQ(rcDirectSettledValue(1.0f - 1.0f / kRcDirectHistoryMax), -1);
+}
+
+// The list of a frame's per-pixel light rays (RcDirect.cs.slang rcDirectRays).
+UTEST(StandardRadianceCascades, DirectRayItemsRoundTrip) {
+  EXPECT_EQ(kRcDirectRowItems, kRcDirectRayGroup * kRcDirectRowGroups);
+  EXPECT_EQ(rcDirectItemRows(0u), 0u);
+  EXPECT_EQ(rcDirectItemRows(1u), 1u);
+  EXPECT_EQ(rcDirectItemRows(kRcDirectRowItems), 1u);
+  EXPECT_EQ(rcDirectItemRows(kRcDirectRowItems + 1u), 2u);
+  // 8K: the rows stay under the 65535 groups a dispatch dimension allows.
+  EXPECT_TRUE(rcDirectItemRows(7680u * 4320u) < 65535u);
+
+  const uint pixel = rcDirectItemPixel(3839u, 2159u);
+  EXPECT_EQ(pixel & 0xffffu, 3839u);
+  EXPECT_EQ(pixel >> 16u, 2159u);
+  // Every ray bit, with a local light and a directional light as the rest ray's.
+  for (uint mask = 0; mask <= kRcDirectBitMask; ++mask)
+    for (uint rest : {0u, 4095u, kRcDirectNone, kRcDirectSunId + 3u}) {
+      const uint rays = rcDirectItemRays(mask, rest);
+      EXPECT_EQ(rcDirectItemMask(rays), mask);
+      EXPECT_EQ(rcDirectItemRest(rays), rest);
+    }
+  // Clearing an answer leaves the ids and the other answers.
+  const uint word = rcDirectPack(17u, 4000u, kRcDirectBitMask);
+  const uint cleared = rcDirectClear(word, (1u << 1u) | (1u << kRcDirectRestBit));
+  EXPECT_EQ(rcDirectId(cleared, 0u), 17u);
+  EXPECT_EQ(rcDirectId(cleared, 1u), 4000u);
+  EXPECT_EQ(rcDirectBit(cleared, 0u), 1.0f);
+  EXPECT_EQ(rcDirectBit(cleared, 1u), 0.0f);
+  EXPECT_EQ(rcDirectBit(cleared, 2u), 1.0f);
+  EXPECT_EQ(rcDirectBit(cleared, 3u), 1.0f);
+  EXPECT_EQ(rcDirectBit(cleared, kRcDirectRestBit), 0.0f);
 }

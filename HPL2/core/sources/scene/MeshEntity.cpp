@@ -454,16 +454,21 @@ namespace hpl {
 					{
 						cNode3D *pState = mvBoneStates[i];
 
+						//Animation tracks are relative to the skeleton, never to the instance pose
+						//(retail UpdateAnimation, 0xe49a95).
+						const cMatrixf& mtxRest = bAnimationActive ?
+							mpMesh->GetSkeleton()->GetBoneByIndex((int)i)->GetLocalTransform() : GetBoneRestLocal((int)i);
+
 						if(pState->IsActive())
 						{
-							pState->SetMatrix(GetBoneRestLocal((int)i),false);
+							pState->SetMatrix(mtxRest,false);
 						}
 						
 						//can optimize this by doing it in the order of the tree
 						//and using recursive. (should be enough as is...)
 						if(mbSkeletonPhysics && mfSkeletonPhysicsWeight!=1.0f)
 						{
-							mvTempBoneStates[i]->SetMatrix(GetBoneRestLocal((int)i),false);
+							mvTempBoneStates[i]->SetMatrix(mtxRest,false);
 						}
 					}
 

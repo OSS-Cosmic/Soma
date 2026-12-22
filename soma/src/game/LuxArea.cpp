@@ -389,6 +389,14 @@ void iLuxArea::LoadFromSaveData(iLuxEntity_SaveData* apSaveData)
 	kCopyFromVar(pData, mvSize);
 	kCopyFromVar(pData, m_mtxTransform);
 
+	// An area from the map file is set up already.
+	if(mpBody)
+	{
+		mpBody->SetMatrix(m_mtxTransform);
+		mpBody->SetActive(mbActive);
+		return;
+	}
+
 	//////////////////////////////
 	// Create and set body
 	iPhysicsWorld *pPhysicsWorld = mpMap->GetPhysicsWorld();

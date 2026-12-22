@@ -77,6 +77,7 @@ class cLuxMap
 {
 friend class cLuxDissolveEntity;
 friend class cLuxSavedMap;
+friend class cLuxScriptState;
 friend class cLuxSavedGameMap;
 public:	
   static void Reflect(hpl::IReflection& context);
@@ -158,6 +159,11 @@ public:
 	iLuxEntity *GetLatestEntity(){ return mpLatestAddedEntity;}
 	bool GetIsUnderwater() const { return mbIsUnderwater; }
     void SetIsUnderwater(bool active) { mbIsUnderwater = active; }
+
+	/** Collide flags for bodies: "+name" is a group, "-name" collides with everything but that group. */
+	unsigned int GetCollideFlag(const tString& asGroupName);
+	void SetPlayerTerrainCollision(bool abX);
+	bool GetPlayerTerrainCollision() const { return mbPlayerTerrainCollision; }
     void ResetLatestEntity(){ mpLatestAddedEntity=NULL;}
 	bool EntityExists(iLuxEntity *apEntity);
 	bool EntityWasDestroyed() const { return mbEntityWasDestroyed; }
@@ -287,6 +293,8 @@ private:
 	tLuxEntityList mlstToBeDestroyedEntities;
 	bool mbEntityWasDestroyed = false;
 	bool mbIsUnderwater = false;
+	bool mbPlayerTerrainCollision = true;
+	std::map<tString, unsigned int> m_mapCollideGroups;
 	iLuxEntity *mpLatestAddedEntity;
 
 	tLuxPlayerStartMap m_mapPlayerStartNodes;

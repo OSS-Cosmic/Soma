@@ -93,6 +93,40 @@ cLuxMap::cLuxMap(const tString& asName)
 	mbDeletingAllWorldEntities = false;
 
 	mbCommentaryIconsActive = false;
+
+	// Same flags on every load, whatever the scripts ask for first.
+	for(const char *pGroup : {"+player", "+agent", "+critter"}) GetCollideFlag(pGroup);
+}
+
+//-----------------------------------------------------------------------
+
+// Two bodies collide when their flags share a bit. Any two groups share one, so
+// only the inverse of a group ("-name") keeps that group out.
+unsigned int cLuxMap::GetCollideFlag(const tString& asGroupName)
+{
+	if(asGroupName=="") return 0;
+
+	const bool bExclude = asGroupName[0] == '-';
+	const bool bPrefix = asGroupName.size() > 1 && (bExclude || asGroupName[0] == '+');
+	const tString sGroup = bPrefix ? asGroupName.substr(1) : asGroupName;
+
+	auto it = m_mapCollideGroups.find(sGroup);
+	if(it == m_mapCollideGroups.end())
+	{
+		const unsigned int lNum = (unsigned int)(m_mapCollideGroups.size() % 255);
+		const unsigned int lPair = ((lNum ^ 0xff) << 8) | lNum;
+		const unsigned int lFlag = ((((0x80 - lNum) & 0xff) << 24) | lPair) | (lPair << 16);
+		it = m_mapCollideGroups.insert({sGroup, lFlag}).first;
+	}
+	return bExclude ? ~it->second : it->second;
+}
+
+void cLuxMap::SetPlayerTerrainCollision(bool abX)
+{
+	mbPlayerTerrainCollision = abX;
+	if(mpWorld==NULL) return;
+	const unsigned int lFlags = GetCollideFlag(abX ? "+player" : "-player");
+	for(iPhysicsBody *pBody : mpWorld->GetTerrainBodies()) pBody->SetCollideFlags(lFlags);
 }
 
 //-----------------------------------------------------------------------

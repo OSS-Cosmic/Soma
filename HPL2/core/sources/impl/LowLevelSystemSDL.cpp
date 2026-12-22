@@ -385,6 +385,9 @@ cLowLevelSystemSDL::cLowLevelSystemSDL() {
   mpScriptEngine->SetEngineProperty(asEP_ALLOW_UNSAFE_REFERENCES, true);
   // SOMA's shipped scripts were written for AngelScript 2.28.
   mpScriptEngine->SetEngineProperty(asEP_HPL_LEGACY_COMPAT, true);
+  // SOMA's scripts predate 2.38: a member assigned in a constructor must exist
+  // before it, for "this = Class()" on the line above (CreditsHandler.hps).
+  mpScriptEngine->SetEngineProperty(asEP_MEMBER_INIT_MODE, 0);
   hpl::script::RegisterArrayType(mpScriptEngine);
   // The script string type is std::string under SOMA's name `tString`.
   RegisterScriptTString(mpScriptEngine);

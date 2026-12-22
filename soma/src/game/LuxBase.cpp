@@ -1329,7 +1329,8 @@ bool cLuxBase::InitGame()
 
 	///////////////////////////////////////
 	// Create game data
-	mvHudVirtualCenterSize = cVector2f(800,600);
+	// Retail cLuxBase::InitLoadHandler. Scripts place and size everything for it.
+	mvHudVirtualCenterSize = cVector2f(1024,768);
 	LuxCalcGuiSetScreenOffset(mvHudVirtualCenterSize, mvHudVirtualSize, mvHudVirtualOffset);
 	mvHudVirtualStartPos = cVector3f(-mvHudVirtualOffset.x,-mvHudVirtualOffset.y,0);
 
@@ -1515,8 +1516,8 @@ void cLuxBase::LoadEntityTypes(const tString& asFile)
 	}
 
 	/////////////////////////
-	// Humanoid NPCs and infected robots use the scripted character body
-	// and mover. Keep the mesh fallback for other agents and critters.
+	// Agents get a character body and their type's script; without a script
+	// class only the mesh is kept.
 	const char* vGroups[2][2] = { {"CritterTypes","CritterType"}, {"AgentTypes","AgentType"} };
 	for(int g=0; g<2; ++g)
 	{
@@ -1526,7 +1527,7 @@ void cLuxBase::LoadEntityTypes(const tString& asFile)
 		{
 			tString sName = hpl::GetAttributeString(pElem, "Name", "");
 			if(sName.empty()) continue;
-			if(g==1 && (sName == "Agent_Humanoid_NPC" || sName == "Agent_Infected_Robot"))
+			if(g==1 && hpl::GetAttributeString(pElem, "ScriptClass", "") != "")
 			{
 				pResources->AddEntityLoader(hplNew(cLuxPropLoader_Script, (sName,
 					hpl::GetAttributeString(pElem, "ScriptFile", ""), hpl::GetAttributeString(pElem, "ScriptClass", ""),

@@ -216,6 +216,7 @@ void cLuxCritter::OnSetupAfterLoad(cWorld *apWorld)
 	{
 		pCritterBody->SetCollide(false);
 		pCritterBody->SetCollideCharacter(false);
+		pCritterBody->SetCollideFlags(mpMap->GetCollideFlag("+critter"));
 	}
 
 	//////////////////////////

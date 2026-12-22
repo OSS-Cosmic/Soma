@@ -204,6 +204,8 @@ bool MapGetParticleSystemArray(const std::string &asName, CScriptArray &avOut) {
 
 void IgnoreStringBool(const std::string &, bool) {}
 void IgnoreString(const std::string &) {}
+void IgnoreStringFloat(const std::string &, float) {}
+void IgnoreStringsFloat(const std::string &, const std::string &, float) {}
 
 cParticleSystem *ParticleSystemCreateAtEntity(const std::string &asPSName, const std::string &asPSFile,
                                               const std::string &asEntity, bool abAttach) {
@@ -246,21 +248,13 @@ cParticleSystem *ParticleSystemCreateAtEntityExt(const std::string &asPSName, co
   return pPS;
 }
 
-// Inactive: emitters stop spawning, live particles finish, system is kept. Active: emitters resume.
+// Retail only pauses the system; scripts hide it with ParticleSystem_SetVisible.
 void ParticleSystemSetActive(const std::string &asName, bool abActive) {
   cWorld *w = CurrentWorld();
   if (!w) return;
   for (cParticleSystem *p : Collect<cParticleSystem>(asName, w->GetParticleSystems(), &ExactParticle,
-                                                     "particle systems", "ParticleSystem_SetActive")) {
-    if (!abActive) p->SetRemoveWhenDead(false);
-    else p->SetVisible(true);
-    for (int i = 0; i < p->GetEmitterNum(); ++i) {
-      iParticleEmitter *pEm = p->GetEmitter(i);
-      if (!pEm) continue;
-      if (abActive) pEm->Revive();
-      else pEm->Kill();
-    }
-  }
+                                                     "particle systems", "ParticleSystem_SetActive"))
+    p->SetActive(abActive);
 }
 
 void ParticleSystemDestroy(const std::string &asName) {
@@ -279,6 +273,13 @@ void SetAreaOffline(int) {}
 void RegisterWorldFxFunctions(hpl::IReflection &reflection) {
   reflection.RegFunc("void Light_FadeTo(const tString&in asLightName, const cColor&in aColor, float afRadius, float afTime)",
           &Gen<&LightFadeTo>);
+  // Baked bounce light is not used here: the renderer computes it from the lights
+  // that are on, so there are no sets to fade between.
+  reflection.RegFunc("void IrradianceSet_FadeIn(const tString &in asSet, float afTime)", &Gen<&IgnoreStringFloat>);
+  reflection.RegFunc("void IrradianceSet_FadeInSingleProbe(const tString &in asProbe, const tString &in asSet, float afTime)",
+                     &Gen<&IgnoreStringsFloat>);
+  // Only picks a cheaper way to draw the same gobo.
+  reflection.RegFunc("void Light_SetCheapGobo(const tString &in asLightName, bool abX)", &Gen<&IgnoreStringBool>);
   reflection.RegFunc("void Billboard_SetVisible(const tString&in asBillboardName, bool abVisible)", &Gen<&BillboardSetVisible>);
   reflection.RegFunc("void Billboard_SetBrightness(const tString&in asBillboardName, float afBrightness)",
           &Gen<&BillboardSetBrightness>);

@@ -622,11 +622,15 @@ void iCharacterBody::SetYaw(float afX) {
     return;
 
   mfYaw = afX;
+  UpdateInactiveMoveMatrix();
 }
 
 float iCharacterBody::GetYaw() { return mfYaw; }
 
-void iCharacterBody::AddYaw(float afX) { mfYaw += afX; }
+void iCharacterBody::AddYaw(float afX) {
+  mfYaw += afX;
+  UpdateInactiveMoveMatrix();
+}
 
 void iCharacterBody::SetPitch(float afX) {
   // Do not set rotation, if character is being aligned.
@@ -634,9 +638,13 @@ void iCharacterBody::SetPitch(float afX) {
     return;
 
   mfPitch = afX;
+  UpdateInactiveMoveMatrix();
 }
 
-void iCharacterBody::AddPitch(float afX) { mfPitch += afX; }
+void iCharacterBody::AddPitch(float afX) {
+  mfPitch += afX;
+  UpdateInactiveMoveMatrix();
+}
 
 float iCharacterBody::GetPitch() { return mfPitch; }
 
@@ -1075,6 +1083,12 @@ cVector3f iCharacterBody::GetCharConnectionPos() {
 //////////////////////////////////////////////////////////////////////////
 
 //-----------------------------------------------------------------------
+
+// Inactive bodies are not updated, but still asked for their forward vector.
+void iCharacterBody::UpdateInactiveMoveMatrix() {
+  if (!mbActive)
+    UpdateMoveMatrix();
+}
 
 void iCharacterBody::UpdateMoveMatrix() {
   m_mtxMove = cMath::MatrixRotate(cVector3f(mfPitch, mfYaw, 0),

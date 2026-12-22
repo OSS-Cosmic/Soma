@@ -119,7 +119,7 @@ cLuxHelpFuncs::cLuxHelpFuncs() : iLuxUpdateable("LuxHelpFuncs")
 {
 	mpSet = Interface<cEngine>::Get()->GetGui()->CreateSet("DirectToScree", NULL);
 	mpSet->SetActive(false);
-	mpSet->SetVirtualSize(Interface<cLuxBase>::Get()->mvHudVirtualSize,-1000, 1000, Interface<cLuxBase>::Get()->mvHudVirtualOffset);
+	RefreshHudVirtualSize();
 
 	mpFontDefault = NULL;
 
@@ -134,8 +134,11 @@ cLuxHelpFuncs::cLuxHelpFuncs() : iLuxUpdateable("LuxHelpFuncs")
 
 void cLuxHelpFuncs::RefreshHudVirtualSize()
 {
+	// Only the load screens draw here, and they are laid out for 800x600.
+	cVector2f vSize, vOffset;
+	LuxCalcGuiSetScreenOffset(cVector2f(800,600), vSize, vOffset);
 	if(mpSet)
-		mpSet->SetVirtualSize(Interface<cLuxBase>::Get()->mvHudVirtualSize,-1000, 1000, Interface<cLuxBase>::Get()->mvHudVirtualOffset);
+		mpSet->SetVirtualSize(vSize,-1000, 1000, vOffset);
 }
 
 //-----------------------------------------------------------------------

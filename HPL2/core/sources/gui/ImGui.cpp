@@ -78,31 +78,10 @@ namespace hpl {
 		mvModStack.clear();
 		mAlignment = eImGuiAlign_TopLeft;
 
-		// Focus bookkeeping: keyboard/gamepad navigation over last frame's order.
-		mvPrevFocusOrder.swap(mvFocusOrder);
-		mvFocusOrder.clear();
-		mlPrevFocusId = mlFocusId;
-		if(mlRequestedFocusId)
-		{
-			mlFocusId = mlRequestedFocusId;
-			mlRequestedFocusId = 0;
-		}
-		else if(mvPrevFocusOrder.empty() == false)
-		{
-			int lDir = 0;
-			if(ActionTriggered(eImGuiAction_Down) || ActionTriggered(eImGuiAction_Right)) lDir = 1;
-			if(ActionTriggered(eImGuiAction_Up) || ActionTriggered(eImGuiAction_Left)) lDir = -1;
-			if(lDir != 0)
-			{
-				auto it = std::find(mvPrevFocusOrder.begin(), mvPrevFocusOrder.end(), mlFocusId);
-				int lIdx = it == mvPrevFocusOrder.end() ? (lDir > 0 ? -1 : 0) : int(it - mvPrevFocusOrder.begin());
-				int lCount = int(mvPrevFocusOrder.size());
-				lIdx += lDir;
-				if(lIdx < 0) lIdx = lCount - 1;
-				if(lIdx >= lCount) lIdx = 0;
-				mlFocusId = mvPrevFocusOrder[lIdx];
-			}
-		}
+		mlUIMoveGroupFlags = 1;
+		mUIMoveWrap = eImGuiWrap_XY;
+		mNavigation.BeginFrame();
+		mbWidgetBecamePressed = false;
 
 		if(ActionIsDown(eImGuiAction_MouseLeft) == false && ActionIsDown(eImGuiAction_Confirm) == false)
 			mlPressedId = 0;
@@ -118,6 +97,7 @@ namespace hpl {
 		mvWindowStack.clear();
 		mvModStack.clear();
 		if(mbShowMouseAuto) mbShowMouse = true;
+		UpdateUIMovement();
 		mbInFrame = false;
 		mbFirstRun = false;
 		mbMouseMoved = false;
@@ -131,6 +111,21 @@ namespace hpl {
 			if(it->second <= 0) it = m_mapTimers.erase(it);
 			else ++it;
 		}
+	}
+
+	// Retail cImGui::UpdateUIMovement. Runs after the script, so an action the
+	// script or a widget already used (say, to change a value) moves nothing.
+	void cImGui::UpdateUIMovement()
+	{
+		int lDirX = 0, lDirY = 0;
+		if(ActionTriggered(eImGuiAction_Up, true)) lDirY = -1;
+		else if(ActionTriggered(eImGuiAction_Down, true)) lDirY = 1;
+		else if(ActionTriggered(eImGuiAction_Right, true)) lDirX = 1;
+		else if(ActionTriggered(eImGuiAction_Left, true)) lDirX = -1;
+		// Confirm with nothing focused only picks the first widget.
+		else if(mlFocusId != 0 || ActionTriggered(eImGuiAction_Confirm, true) == false) return;
+
+		mlFocusId = mNavigation.Move(mlFocusId, lDirX, lDirY);
 	}
 
 	void cImGui::ClearDrawInstances()
@@ -186,7 +181,9 @@ namespace hpl {
 		m_mapFades.clear();
 		m_mapOscillate.clear();
 		m_mapTimers.clear();
-		mlFocusId = mlPrevFocusId = 0;
+		mlFocusId = 0;
+		m_setWasInFocus.clear();
+		mNavigation.ClearLastMove();
 		mbFirstRun = true;
 	}
 
@@ -219,6 +216,7 @@ namespace hpl {
 		if(aAction < 0 || aAction >= eImGuiAction_LastEnum) return false;
 		cAction& action = mvActions[aAction];
 		if(abCheckIfUsed && action.mbUsed) return false;
+		action.mbUsed = true; // asking is using, as retail
 		return action.mbTriggered;
 	}
 
@@ -232,8 +230,8 @@ namespace hpl {
 
 	void cImGui::SetFocus(const tString& asWidgetName)
 	{
-		mlRequestedFocusId = asWidgetName.empty() ? 0 : NameToId(asWidgetName);
-		if(asWidgetName.empty()) mlFocusId = 0;
+		mlFocusId = asWidgetName.empty() ? 0 : NameToId(asWidgetName);
+		mNavigation.ClearLastMove();
 	}
 
 	//////////////////////////////////////////////////////////////////////////
@@ -495,7 +493,8 @@ namespace hpl {
 	}
 
 	// Retail 0xc5a1a0: the gfx gives the size only when neither the argument
-	// nor the default has one (both components negative). Fills mPrev.
+	// nor the default has one (both components negative). Only the rectangle of
+	// mPrev changes: a label or image drawn after a widget keeps its focus flags.
 	void cImGui::SetupWidgetRect(const cVector3f& avInPos, const cVector2f& avInSize, cVector3f& avOutPos, cVector2f& avOutSize,
 								 const cVector2f& avDefaultSize, const cImGuiGfx& aGfx)
 	{
@@ -507,7 +506,6 @@ namespace hpl {
 		}
 		const cVector3f vPos = GetFinalPosition(avInPos, avOutSize);
 		SetUpAlignment(vPos, avOutSize, avOutPos, mAlignment);
-		mPrev = cPrevData();
 		mPrev.mvPos = avOutPos;
 		mPrev.mvSize = avOutSize;
 		mPrev.mbUpdated = true;
@@ -534,25 +532,33 @@ namespace hpl {
 		bool bInput = mMods.mbUseInput;
 		if(bInput && abFocusable)
 		{
-			mvFocusOrder.push_back(lId);
 			prev.mbMouseOver = CheckMouseOver(avPos, avSize);
 			if(prev.mbMouseOver && mbMouseMoved && mbMouseFocusLocked == false) mlFocusId = lId;
 		}
 
+		// Also with input off, as retail.
+		if(mMods.mbUseUIPos && abFocusable)
+			mNavigation.Add(lId, avPos, avSize, mMods.mvHoriExpansion, mMods.mvVertExpansion, mUIMoveWrap, mlUIMoveGroupFlags);
+
+		// Became/was tell about a change since the widget was last declared.
+		const bool bHadFocus = m_setWasInFocus.count(lId) != 0;
 		prev.mbInFocus = bInput && mlFocusId == lId;
-		prev.mbWasInFocus = mlPrevFocusId == lId;
-		prev.mbBecameInFocus = prev.mbInFocus && prev.mbWasInFocus == false;
+		prev.mbBecameInFocus = prev.mbInFocus && bHadFocus == false;
+		prev.mbWasInFocus = prev.mbInFocus == false && bHadFocus;
+		if(prev.mbInFocus) m_setWasInFocus.insert(lId);
+		else m_setWasInFocus.erase(lId);
 
 		if(prev.mbInFocus)
 		{
-			bool bMouse = prev.mbMouseOver && ActionTriggered(eImGuiAction_MouseLeft, true);
-			bool bConfirm = ActionTriggered(eImGuiAction_Confirm, true);
-			if(bMouse || bConfirm)
+			// A script may have asked for the action before, so do not check
+			// if it is used; one press only ever presses one widget though.
+			bool bMouse = prev.mbMouseOver && ActionTriggered(eImGuiAction_MouseLeft);
+			bool bConfirm = ActionTriggered(eImGuiAction_Confirm);
+			if((bMouse || bConfirm) && mbWidgetBecamePressed == false)
 			{
 				prev.mbBecamePressed = true;
+				mbWidgetBecamePressed = true;
 				mlPressedId = lId;
-				if(bMouse) mvActions[eImGuiAction_MouseLeft].mbUsed = true;
-				if(bConfirm) mvActions[eImGuiAction_Confirm].mbUsed = true;
 			}
 			prev.mbPressed = mlPressedId == lId &&
 							 ((prev.mbMouseOver && ActionIsDown(eImGuiAction_MouseLeft)) || ActionIsDown(eImGuiAction_Confirm));
@@ -939,10 +945,6 @@ namespace hpl {
 		cVector3f vPos;
 		cVector2f vSize;
 		SetupWidgetRect(avPos, avSize, vPos, vSize, vContent, aData.mGfxBackground);
-		mPrev = cPrevData();
-		mPrev.mvPos = vPos;
-		mPrev.mvSize = vSize;
-		mPrev.mbUpdated = true;
 
 		if(aData.mbUseBackgroundGfx) DrawRawGfx(GetGfxElement(aData.mGfxBackground), aData.mGfxBackground, vPos, vSize, aData.mColorBase);
 		DrawText(asText, aData.mFont, vPos, vSize, aData.mFontAlign, aData.mColorText, afFontSizeMul);
@@ -954,11 +956,6 @@ namespace hpl {
 		cVector3f vPos;
 		cVector2f vSize;
 		SetupWidgetRect(avPos, avSize, vPos, vSize, cVector2f(-1, -1), gfx);
-		mPrev = cPrevData();
-		mPrev.mvPos = vPos;
-		mPrev.mvSize = vSize;
-		mPrev.mbUpdated = true;
-		mPrev.mbMouseOver = CheckMouseOver(vPos, vSize);
 		DrawRawGfx(GetGfxElement(gfx), gfx, vPos, vSize, cColor(1, 1));
 	}
 
@@ -1223,10 +1220,6 @@ namespace hpl {
 		cVector3f vPos;
 		cVector2f vSize;
 		SetupWidgetRect(avPos, avSize, vPos, vSize, aData.mvDefaultSize, aData.mGfxBackground);
-		mPrev = cPrevData();
-		mPrev.mvPos = vPos;
-		mPrev.mvSize = vSize;
-		mPrev.mbUpdated = true;
 		if(aData.mbUseBackgroundGfx) DrawRawGfx(GetGfxElement(aData.mGfxBackground), aData.mGfxBackground, vPos, vSize, aData.mColorBase);
 		DrawFrame(aData.mFrameGfx, vPos, vSize, aData.mColorBase);
 	}

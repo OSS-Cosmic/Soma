@@ -187,6 +187,8 @@ public:
 
 //----------------------------------------------
 
+#include "LuxScriptState.h"
+
 class cLuxSaveGame_SaveData: public iSerializable
 {
 	kSerializableClassInit(cLuxSaveGame_SaveData)
@@ -207,6 +209,9 @@ public:
 	cLuxLoadScreenHandler_SaveData mLoadScreenHandler;
 
 	cLuxSavedGameMapCollection *mpSavedMaps;
+
+	/** Script state (LuxScriptState.h). Empty in saves made before it existed. */
+	tLuxSavedStateList mlstStates;
 };
 
 

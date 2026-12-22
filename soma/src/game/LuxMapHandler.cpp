@@ -32,6 +32,7 @@
 #include "LuxEffectRenderer.h"
 #include "LuxEffectHandler.h"
 #include "LuxDebugHandler.h"
+#include "LuxGuiHandler.h"
 #include "LuxHelpFuncs.h"
 #include "LuxSavedGame.h"
 #include "LuxSaveHandler.h"
@@ -143,6 +144,7 @@ cLuxMapHandler::~cLuxMapHandler()
 	hplDelete(mpSavedGame);
 	hplDelete(mpSavedGameMutex);
 	hplDelete(mpPostEffect_MenuBackdrop);
+	if(gpGuiHandler) gpGuiHandler->DestroyAllPropGuis(true); // before their maps
 	STLDeleteAll(mlstMaps);
 }
 
@@ -274,6 +276,7 @@ void cLuxMapHandler::Reset()
 	cSound *pSound = Interface<cEngine>::Get()->GetSound();
 	pSound->GetSoundHandler()->StopAll(eSoundEntryType_All);
 
+	if(gpGuiHandler) gpGuiHandler->DestroyAllPropGuis(); // before their maps
 	STLDeleteAll(mlstMaps);
 	mpCurrentMap = NULL;
 
@@ -451,7 +454,9 @@ cLuxMap* cLuxMapHandler::LoadMap(const tString& asFileName, bool abLoadEntities)
 {
 	cLuxMap *pMap = hplNew( cLuxMap, ( FileToMapName(asFileName)) );
 	
-	pMap->LoadFromFile(msMapFolder+asFileName, abLoadEntities);
+	// Save files hold the name with the folder.
+	const bool bHasFolder = msMapFolder != "" && asFileName.compare(0, msMapFolder.size(), msMapFolder) == 0;
+	pMap->LoadFromFile(bHasFolder ? asFileName : msMapFolder+asFileName, abLoadEntities);
 
 	mlstMaps.push_back(pMap);
 

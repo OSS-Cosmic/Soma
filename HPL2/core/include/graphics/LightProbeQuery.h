@@ -136,14 +136,14 @@ public:
 
 private:
   // Matches LightProbeRequest / LightProbeResult in SceneTypes.slang under
-  // scalar layout (16 bytes each).
+  // scalar layout (32 and 16 bytes).
   typedef cLightProbeSlotTable::cRequest cGpuRequest;
   struct cGpuResult {
     float mvIrradiance[3];
     float mfPadding;
   };
 
-  static_assert(sizeof(cGpuRequest) == 16, "LightProbeRequest must be 16 bytes");
+  static_assert(sizeof(cGpuRequest) == 32, "LightProbeRequest must be 32 bytes");
   static_assert(sizeof(cGpuResult) == 16, "LightProbeResult must be 16 bytes");
 
   struct cFrameSlot {

@@ -10,7 +10,7 @@
 #include <string_view>
 
 namespace hpl3script {
-void *NewEntityMessageData(int alX, const std::string &asX);
+void *NewEntityMessageData(const cLuxEntityMessage &aMessage);
 void ReleaseEntityMessageData(void *apData);
 }
 

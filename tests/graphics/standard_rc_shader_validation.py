@@ -29,17 +29,16 @@ class StandardRadianceShaderValidation(unittest.TestCase):
             with self.subTest(variant=variant):
                 shader = self.compile_shader(f"Standard/Standard.{variant}.3d.slang")
                 self.assertNotRegex(shader, r"standard(?:Point|Area|Spot)?Shadow(?:Map|Tiles)")
-                self.assertEqual("gRcVisibility" in shader, variant == "lightRc")
+                self.assertEqual("gRcLightLobe" in shader, variant == "lightRc")
                 self.assertEqual("gRcCache" in shader, variant != "light")
 
-    def test_direct_visibility_is_independent_of_probe_storage(self):
-        for source in ("RC/RcShadow.cs.slang", "RC/RayQuery/RcShadowRQ.cs.slang"):
-            with self.subTest(source=source):
-                shader = self.compile_shader(source)
-                self.assertIn("gRcVisibilityRW", shader)
-                self.assertNotIn("gRcCache", shader)
-                self.assertNotIn("gRcDirections", shader)
-                self.assertIn("gRtAccel" if "RQ" in source else "gRcStatic", shader)
+    def test_light_visibility_rides_the_probe_rays(self):
+        # Shadows of direct light: shadow rays from the probes' pixel rays,
+        # stored in the probe cache. No separate shadow pass.
+        shader = self.compile_shader("RC/RcSplit.cs.slang")
+        self.assertIn("gRtAccel", shader)
+        self.assertIn("gRcCache", shader)
+        self.assertFalse((SLANG_ROOT / "RC/RcShadow.cs.slang").exists())
 
 
 if __name__ == "__main__":

@@ -306,10 +306,7 @@ namespace hpl {
 			}
 			if(auto* sky = global->FirstChildElement("SkyBox"))
 			{
-				const float brightness = GetAttributeFloat(sky, "Brightness", 1.0f);
-				skyColor.r *= brightness;
-				skyColor.g *= brightness;
-				skyColor.b *= brightness;
+				mpCurrentWorld->SetSkyBoxBrightness(GetAttributeFloat(sky, "Brightness", 1.0f));
 			}
 		}
 		mpCurrentWorld->SetSkyBoxColor(skyColor);
@@ -2346,6 +2343,8 @@ namespace hpl {
 			}
 			mlstStaticMeshBodies.push_back(pBody);
 			mlStaticMeshBodiesCreated++;
+			mpCurrentWorld->AddTerrainBody(pBody);
+			mpCurrentWorld->SetTerrainMaterial(pMesh->GetSubMesh(0)->GetMaterial());
 
 			AddStaticMeshEntity(pMeshEntity, false, alstMeshEntities, apContainer);
 		}
@@ -2983,9 +2982,13 @@ namespace hpl {
 		tinyxml2::XMLElement *pUserVarsElem = apElement->FirstChildElement("UserVariables");
 		if(pUserVarsElem) userVars.LoadVariables(pUserVarsElem);
 
-		//HPL3 per-instance skeleton pose: 7 floats per .ent bone (quat w x y z, local pos).
+		//HPL3 per-instance skeleton pose: 7 floats per skeleton bone (quat w x y z, local pos).
 		tinyxml2::XMLElement *pPoseElem = apElement->FirstChildElement("Pose");
-		if(pPoseElem && pPoseElem->GetText()) userVars.SetUserVariable(kEntityPoseVarName, pPoseElem->GetText());
+		if(pPoseElem && pPoseElem->GetText())
+		{
+			userVars.SetUserVariable(kEntityPoseVarName, pPoseElem->GetText());
+			userVars.SetUserVariable(kEntityPoseHashVarName, GetAttributeString(pPoseElem, "Hash"));
+		}
 		
         //Create in world
 		bool bSkipNonStatic = (mlCurrentFlags & eWorldLoadFlag_NoDynamicGameEntities)!=0;

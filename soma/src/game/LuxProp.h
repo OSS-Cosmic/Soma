@@ -476,6 +476,7 @@ public:
 	virtual void SaveToSaveData(iLuxEntity_SaveData* apSaveData);
 	virtual void LoadFromSaveData(iLuxEntity_SaveData* apSaveData);
 	virtual void SetupSaveData(iLuxEntity_SaveData *apSaveData);
+	void SerializeState(cLuxStateArchive &ar) override;
 
 protected:
 	void OnSetActive(bool abX);

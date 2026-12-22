@@ -55,6 +55,8 @@ void cLuxScriptEffect::OnDraw(float afFrameTime)
 
 //-----------------------------------------------------------------------
 
+const std::map<int, cLuxScriptEffect*>& cLuxScriptEffect::GetAll() { return gmapEffectsById; }
+
 cLuxScriptEffect* cLuxScriptEffect::GetFromID(int alId)
 {
 	std::map<int, cLuxScriptEffect*>::iterator it = gmapEffectsById.find(alId);

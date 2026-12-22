@@ -726,7 +726,8 @@ void cEnginePS_SaveData::FromPS(cParticleSystem *apPS)
 		{
 			iParticleEmitter *pEmitter = apPS->GetEmitter(i);
 
-			if(pEmitter->IsDying() || pEmitter->IsDead())
+			// A paused one-shot system counts as dying but has not played yet.
+			if(mbActive && (pEmitter->IsDying() || pEmitter->IsDead()))
 			{
 				mvEmitterActive[i].mbActive = false;
 			}

@@ -20,6 +20,8 @@
 #ifndef HPL_LANGUAGE_FILE_H
 #define HPL_LANGUAGE_FILE_H
 
+#include <algorithm>
+#include <cctype>
 #include <map>
 #include "system/SystemTypes.h"
 
@@ -35,7 +37,18 @@ namespace hpl {
 		tWString mwsText;		
 	};
 
-	typedef std::map<tString, cLanguageEntry*> tLanguageEntryMap;
+	// Category and entry names ignore case: SOMA scripts ask for "LastOnSomaText",
+	// the language files call it "LastOnSOMAText".
+	struct cLanguageNameLess
+	{
+		bool operator()(const tString& asA, const tString& asB) const
+		{
+			return std::lexicographical_compare(asA.begin(), asA.end(), asB.begin(), asB.end(),
+				[](unsigned char a, unsigned char b) { return std::tolower(a) < std::tolower(b); });
+		}
+	};
+
+	typedef std::map<tString, cLanguageEntry*, cLanguageNameLess> tLanguageEntryMap;
 	typedef tLanguageEntryMap::iterator tLanguageEntryMapIt;
 
 	//--------------------------------
@@ -50,7 +63,7 @@ namespace hpl {
 		tLanguageEntryMap m_mapEntries;
 	};
 
-	typedef std::map<tString, cLanguageCategory*> tLanguageCategoryMap;
+	typedef std::map<tString, cLanguageCategory*, cLanguageNameLess> tLanguageCategoryMap;
 	typedef tLanguageCategoryMap::iterator tLanguageCategoryMapIt;
 
 	//--------------------------------
@@ -65,6 +78,8 @@ namespace hpl {
 		
 		const tWString& Translate(const tString& asCat, const tString& asName);
 		/** Returns NULL (and logs nothing) if the entry does not exist. */
+		/** Text as written in language files: UTF-8, [br] for a line break, [u233] for a character. */
+		static tWString DecodeText(const tString& asText);
 		const tWString* FindTranslation(const tString& asCat, const tString& asName);
 		/** Adds an entry unless the loaded files already provide it. Returns true if added. */
 		bool AddEntryIfMissing(const tString& asCat, const tString& asName, const tWString& asText);

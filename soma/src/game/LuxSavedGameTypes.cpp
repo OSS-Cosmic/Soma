@@ -513,7 +513,8 @@ void cLuxPlayer_SaveData::ToPlayer(cLuxMap *apMap,cLuxPlayer *apPlayer)
 	pCam->SetRoll(mvCameraAngles.z);
 
 	//////////////////////
-	///Collide callbacks
+	///Collide callbacks. The map script has already added its own.
+	apPlayer->DestroyCollideCallbacks();
 	cContainerListIterator<cLuxCollideCallback_SaveData> it = mlstCollideCallbacks.GetIterator();
 	while(it.HasNext())
 	{
@@ -588,6 +589,8 @@ kSerializeVar(mGlobalDataHandler, eSerializeType_Class)
 kSerializeVar(mLoadScreenHandler, eSerializeType_Class)
 
 kSerializeVar(mpSavedMaps, eSerializeType_ClassPointer)
+
+kSerializeClassContainer(mlstStates, cLuxSavedState, eSerializeType_Class)
 
 
 kEndSerialize()

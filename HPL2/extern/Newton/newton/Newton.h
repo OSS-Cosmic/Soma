@@ -722,6 +722,7 @@ NEWTON_API void  NewtonBodySetCollision (const NewtonBody* const body, const New
 
 
 NEWTON_API int  NewtonBodyGetSleepState (const NewtonBody* const body);
+NEWTON_API void NewtonBodySetAsleep (const NewtonBody* const body);
 NEWTON_API int  NewtonBodyGetAutoSleep (const NewtonBody* const body);
 NEWTON_API void NewtonBodySetAutoSleep (const NewtonBody* const body, int state);
 
@@ -857,6 +858,7 @@ NEWTON_API NewtonJoint* NewtonConstraintCreateSlider (const NewtonWorld* const n
                             const NewtonBody* const childBody, const NewtonBody* const parentBody);
 NEWTON_API void NewtonSliderSetUserCallback (const NewtonJoint* const slider, NewtonSliderCallBack callback);
 NEWTON_API dFloat NewtonSliderGetJointPosit (const NewtonJoint* slider);
+NEWTON_API void NewtonSliderUpdateJointPosit (const NewtonJoint* slider);
 NEWTON_API dFloat NewtonSliderGetJointVeloc (const NewtonJoint* slider);
 NEWTON_API void NewtonSliderGetJointForce (const NewtonJoint* const slider, dFloat* const force);
 NEWTON_API dFloat NewtonSliderCalculateStopAccel (const NewtonJoint* const slider, const NewtonHingeSliderUpdateDesc* const desc, dFloat position);

@@ -58,16 +58,7 @@ cLuxGuiHandler::cLuxGuiHandler() : iLuxUpdateable("LuxGuiHandler"),
 cLuxGuiHandler::~cLuxGuiHandler()
 {
 	mScriptObject.Unload();
-	// Exit: the frame deferral is not flushed before the resource managers are
-	// destroyed, so release the screens directly once the GPU is idle.
-	if(mmapPropGuis.empty()==false)
-	{
-		cGraphics* pGraphics = Interface<cGraphics>::Get();
-		pGraphics->device.queues[RI_QUEUE_GRAPHICS].waitIdle(&pGraphics->device);
-		for(std::map<int, cPropGui>::iterator it = mmapPropGuis.begin(); it != mmapPropGuis.end(); ++it)
-			if(it->second.mpScreen) it->second.mpScreen->SetReleaseImmediately();
-	}
-	DestroyAllPropGuis();
+	DestroyAllPropGuis(true);
 	for(cImGui* pImGui : mvScriptImGuis) hplDelete(pImGui);
 	hplDelete(mpGameHudImGui);
 	if(gpGuiHandler == this) gpGuiHandler = NULL;
@@ -87,15 +78,23 @@ void cLuxGuiHandler::Reset()
 
 void cLuxGuiHandler::OnMapLeave(cLuxMap* apMap)
 {
-	DestroyAllPropGuis();
+	std::vector<tPropGuiKey> vKeys;
+	for(auto& it : mmapPropGuis)
+		if(it.first.first == apMap) vKeys.push_back(it.first);
+	for(const tPropGuiKey& key : vKeys) DestroyPropGui(key);
 }
 
 //-----------------------------------------------------------------------
 
+cLuxGuiHandler::tPropGuiKey cLuxGuiHandler::GetPropGuiKey(iLuxEntity* apEntity)
+{
+	return tPropGuiKey(apEntity->GetMap(), apEntity->GetID());
+}
+
 cLuxGuiHandler::cPropGui* cLuxGuiHandler::GetPropGui(iLuxEntity* apEntity)
 {
 	if(apEntity==NULL) return NULL;
-	std::map<int, cPropGui>::iterator it = mmapPropGuis.find(apEntity->GetID());
+	tPropGuiMap::iterator it = mmapPropGuis.find(GetPropGuiKey(apEntity));
 	return it != mmapPropGuis.end() ? &it->second : NULL;
 }
 
@@ -129,7 +128,12 @@ void cLuxGuiHandler::CreatePropGui(iLuxEntity* apEntity, const tString& asSubMes
 	gui.mbDefaultsSet = false;
 	// Retail: the GUI starts out as active as its prop.
 	gui.mbActive = apEntity->IsActive();
-	mmapPropGuis[apEntity->GetID()] = gui;
+	gui.msSubMesh = asSubMesh;
+	gui.mColorMul = aColorMul;
+	gui.mClearColor = aClearColor;
+	gui.mOfflineColor = aOfflineColor;
+	gui.mvScreenSize = avScreenSize;
+	mmapPropGuis[GetPropGuiKey(apEntity)] = gui;
 }
 
 void cLuxGuiHandler::SetPropGuiFunction(iLuxEntity* apEntity, const tString& asFunction)
@@ -208,16 +212,15 @@ bool cLuxGuiHandler::IsPropGuiFocused(iLuxEntity* apEntity)
 	return pGui && mpInputFocusImGui == pGui->mpImGui;
 }
 
-void cLuxGuiHandler::DestroyPropGui(int alId)
+void cLuxGuiHandler::DestroyPropGui(const tPropGuiKey& aKey)
 {
-	std::map<int, cPropGui>::iterator it = mmapPropGuis.find(alId);
+	tPropGuiMap::iterator it = mmapPropGuis.find(aKey);
 	if(it == mmapPropGuis.end()) return;
 	if(mpInputFocusImGui == it->second.mpImGui) SetImGuiInputFocus(NULL, false);
 	if(mpPrevInputFocusImGui == it->second.mpImGui) mpPrevInputFocusImGui = NULL;
 	if(it->second.mpScreen)
 	{
-		cLuxMap* pMap = Interface<cLuxBase>::Get()->mpMapHandler ? Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() : NULL;
-		it->second.mpScreen->Restore(pMap ? pMap->GetEntityByID(alId) : NULL);
+		it->second.mpScreen->Restore(aKey.first ? aKey.first->GetEntityByID(aKey.second) : NULL);
 		hplDelete(it->second.mpScreen);
 	}
 	hplDelete(it->second.mpImGui);
@@ -225,9 +228,22 @@ void cLuxGuiHandler::DestroyPropGui(int alId)
 	mmapPropGuis.erase(it);
 }
 
-void cLuxGuiHandler::DestroyAllPropGuis()
+void cLuxGuiHandler::DestroyAllPropGuis(bool abExit)
 {
-	while(mmapPropGuis.empty()==false) DestroyPropGui(mmapPropGuis.begin()->first);
+	// Exit: the frame deferral is not flushed before the resource managers are
+	// destroyed, so release the screens directly once the GPU is idle.
+	if(abExit && mmapPropGuis.empty()==false)
+	{
+		cGraphics* pGraphics = Interface<cGraphics>::Get();
+		pGraphics->device.queues[RI_QUEUE_GRAPHICS].waitIdle(&pGraphics->device);
+		for(auto& it : mmapPropGuis)
+			if(it.second.mpScreen) it.second.mpScreen->SetReleaseImmediately();
+	}
+	while(mmapPropGuis.empty()==false)
+	{
+		const tPropGuiKey key = mmapPropGuis.begin()->first;
+		DestroyPropGui(key);
+	}
 }
 
 void cLuxGuiHandler::RunPropGuis(float afFrameTime)
@@ -237,14 +253,15 @@ void cLuxGuiHandler::RunPropGuis(float afFrameTime)
 
 	// Copy the ids: an OnGui function may create or destroy screens.
 	std::vector<int> vIds;
-	for(std::map<int, cPropGui>::iterator it = mmapPropGuis.begin(); it != mmapPropGuis.end(); ++it)
-		vIds.push_back(it->first);
+	for(auto& it : mmapPropGuis)
+		if(it.first.first == pMap) vIds.push_back(it.first.second);
 
 	for(int lId : vIds)
 	{
+		const tPropGuiKey key(pMap, lId);
 		iLuxEntity* pEntity = pMap->GetEntityByID(lId);
-		if(pEntity==NULL) { DestroyPropGui(lId); continue; }
-		std::map<int, cPropGui>::iterator it = mmapPropGuis.find(lId);
+		if(pEntity==NULL) { DestroyPropGui(key); continue; }
+		tPropGuiMap::iterator it = mmapPropGuis.find(key);
 		if(it == mmapPropGuis.end()) continue;
 		cPropGui& gui = it->second;
 		cLuxGuiScreen* pScreen = gui.mpScreen;
@@ -300,7 +317,7 @@ void cLuxGuiHandler::RunPropGuis(float afFrameTime)
 			pImGui->DrawAll();
 
 			// The OnGui may have destroyed this screen (or others).
-			it = mmapPropGuis.find(lId);
+			it = mmapPropGuis.find(key);
 			if(it == mmapPropGuis.end() || it->second.mpSet != pSet) continue;
 		}
 
@@ -413,7 +430,7 @@ void cLuxGuiHandler::Update(float afTimeStep)
 
 	// Input first: Begin() reads it for keyboard focus navigation.
 	bool bFocusIsProp = false;
-	for(std::map<int, cPropGui>::iterator it = mmapPropGuis.begin(); it != mmapPropGuis.end(); ++it)
+	for(tPropGuiMap::iterator it = mmapPropGuis.begin(); it != mmapPropGuis.end(); ++it)
 		if(it->second.mpImGui == pFocus) bFocusIsProp = true;
 	if(pFocus && !bFocusIsProp) SendInput(pFocus);
 	mpGameHudImGui->Begin(afTimeStep);

@@ -1,4 +1,7 @@
 #include "LuxAIComponents.h"
+#include "LuxEffectRenderer.h"
+#include "LuxMapHelper.h"
+#include "graphics/LightProbeQuery.h"
 
 #include "LuxEntity.h"
 #include "LuxEntityScript.h"
@@ -143,7 +146,9 @@ void cLuxLightSensor::Reflect(hpl::IReflection &context) {
 //////////////////////////////////////////////////////////////////////////
 
 cLuxForceEmitter::cLuxForceEmitter(iLuxEntity *e) : iLuxEntityComponent(e, 6) {
-  mpForceField = e->GetMap()->GetWorld()->CreateForceField(e->GetName() + "_ForceField", false, false);
+  // Scripts create it while the map is loading, before the map knows its world.
+  mpWorld = e->GetMeshEntity() ? e->GetMeshEntity()->GetWorld() : e->GetMap()->GetWorld();
+  mpForceField = mpWorld->CreateForceField(e->GetName() + "_ForceField", false, false);
   mpForceField->SetIsSaved(false);
   mpForceField->mForce = 3.0f;
   mpForceField->mFreq = 2.4f;
@@ -152,7 +157,7 @@ cLuxForceEmitter::cLuxForceEmitter(iLuxEntity *e) : iLuxEntityComponent(e, 6) {
 }
 
 cLuxForceEmitter::~cLuxForceEmitter() {
-  mpEntity->GetMap()->GetWorld()->DestroyForceField(mpForceField);
+  mpWorld->DestroyForceField(mpForceField);
 }
 
 void cLuxForceEmitter::SetActive(bool abX) {
@@ -370,4 +375,40 @@ void cLuxSoundReactions::OnStart(cSoundEntity *apSound) {
     map->BroadcastSoundHeardEvent(name, apSound->GetWorldPosition(), r.mfRadius, r.mlPrio, r.mbPhysicsObject);
     return;
   }
+}
+
+//////////////////////////////////////////////////////////////////////////
+// EDGE GLOW
+//////////////////////////////////////////////////////////////////////////
+
+void cLuxEdgeGlow::Update(float) {
+  auto *mesh = mpEntity->GetMeshEntity();
+  if (!mesh || !mbActive || mfAlpha <= 0.001f || mfEdgeThickness <= 0.001f || mfLightLimit <= 0) return;
+  float level = 1; // reads as lit until the first measurement is in
+  Interface<cLuxBase>::Get()->mpMapHelper->SenseLightLevel(cLightProbeQuery::Key(mpEntity, 10),
+                                                          mesh->GetBoundingVolume()->GetWorldCenter(), nullptr, level);
+  const float strength = mfAlpha * (mfLightLimit - level) / mfLightLimit;
+  if (strength <= 0) return;
+  for (int i = 0; i < mesh->GetSubMeshEntityNum(); ++i)
+    Interface<cLuxBase>::Get()->mpEffectRenderer->AddEdgeGlow(mesh->GetSubMeshEntity(i), mColor, strength, mfEdgeThickness);
+}
+
+void cLuxEdgeGlow::Reflect(hpl::IReflection &context) {
+  using G = cLuxEdgeGlow;
+  auto b = context.Class<G>("cLuxEdgeGlow");
+  b.Cast<iLuxEntityComponent>("iLuxEntityComponent");
+  context.Function<&CreateComponent<G>>("cLuxEdgeGlow@ cLux_CreateEntityComponent_EdgeGlow(iLuxEntity @apEntity)");
+  b.Method<&G::GetEntity>("iLuxEntity@ GetEntity()");
+  b.Method<&G::GetType>("eLuxEntityComponentType GetType()");
+  b.Method<&G::LoadFromInstanceVariables>("void LoadFromInstanceVariables(cResourceVarsObject@ apInstanceVars)");
+  b.Adapter<[](G *g, const cColor &x) { g->mColor = x; }>("void SetColor(const cColor&in aColor)");
+  b.Adapter<[](G *g) { return g->mColor; }>("cColor GetColor()");
+  b.Adapter<[](G *g, float x) { g->mfAlpha = x; }>("void SetAlpha(float afX)");
+  b.Adapter<[](G *g) { return g->mfAlpha; }>("float GetAlpha()");
+  b.Adapter<[](G *g, float x) { g->mfEdgeThickness = x; }>("void SetEdgeThickness(float afX)");
+  b.Adapter<[](G *g) { return g->mfEdgeThickness; }>("float GetEdgeThickness()");
+  b.Adapter<[](G *g, float x) { g->mfLightLimit = x; }>("void SetLightLimit(float afX)");
+  b.Adapter<[](G *g) { return g->mfLightLimit; }>("float GetLightLimit()");
+  b.Adapter<[](G *g, bool x) { g->mbActive = x; }>("void SetActive(bool abX)");
+  b.Adapter<[](G *g) { return g->mbActive; }>("bool IsActive()");
 }

@@ -73,6 +73,13 @@ struct ScriptValue {
 // and the iLuxEntity methods (Hpl3ScriptEntity.cpp). The reference stays valid.
 ScriptValue &EntityVar(const std::string &asEntity, const std::string &asVar);
 
+// Everything in the entity and cScript_ variable stores, for save files.
+using tScriptValueMap = std::map<std::string, ScriptValue>;
+std::map<std::string, tScriptValueMap> &AllEntityVars();
+tScriptValueMap &AllGlobalVars();
+// The socket attachment component of an entity, created if it has none.
+void AddSocketAttachment(iLuxEntity *e);
+
 // Ray queries whose result reaches the entity's script callback after the map
 // update (Hpl3ScriptGameplayPhysics.cpp).
 void QueueClosestBody(iLuxEntity *e, const std::string &callback, const hpl::cVector3f &start, const hpl::cVector3f &dir,

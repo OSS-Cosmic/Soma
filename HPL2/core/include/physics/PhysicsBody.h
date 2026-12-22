@@ -122,6 +122,8 @@ namespace hpl {
 		virtual void AddImpulseAtPosition(const cVector3f &avImpulse, const cVector3f &avPos)=0;
 
 		virtual void Enable()=0;
+		/** Puts a resting body to sleep until something wakes it. For save files. */
+		virtual void Sleep()=0;
 		virtual bool GetEnabled() const=0;
 		virtual void SetAutoDisable(bool abEnabled)=0;
 		virtual bool GetAutoDisable() const=0;

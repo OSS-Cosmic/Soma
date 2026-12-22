@@ -50,11 +50,18 @@ bool standardLitGlass(uint cfg)
     return (cfg&flags)==flags && gPushConstants.blendMode==kBlendModeAdd;
 }
 
-float standardLightLevel(uint probe)
+// Light level facing `normal`: the probe's average plus its directional terms,
+// weighted like half-Lambert. The moment is never longer than the integral, so
+// the far side of a single lamp reaches zero without going negative, and the
+// mean over all normals stays the integral.
+float standardLightLevel(uint probe, float3 normal)
 {
     if (probe == kLightLevelProbeNone) return 1.0f;
     if (probe == kLightLevelProbePending) return 0.0f;
-    float3 rgb = gLightLevelProbes[probe].irradiance;
+    float3 rgb = gLightLevelProbes[probe].irradiance
+               + normal.x * gLightLevelProbes[probe+1u].irradiance
+               + normal.y * gLightLevelProbes[probe+2u].irradiance
+               + normal.z * gLightLevelProbes[probe+3u].irradiance;
     rgb = select(isfinite(rgb), max(rgb, 0.0f), float3(0));
     return saturate(linearToSRGB(max(rgb.x, max(rgb.y, rgb.z))));
 }
@@ -285,7 +292,7 @@ float4 psMain(V v):SV_TARGET0
     }
     else if ((cfg&kMaterialFlagAffectedByLightLevel)!=0u&&!litDiffuse)
     {
-        ll=standardLightLevel(gPushConstants.lightProbeIndex);
+        ll=standardLightLevel(gPushConstants.lightProbeIndex,safeN(v.n,n));
         probeLight=float3(ll);
     }
     float3 env;float envReflectMul;

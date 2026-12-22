@@ -65,6 +65,7 @@ public:
 	bool UpdateFade(float afTimeStep);
 	bool IsVisible() const { return mbVisible; }
 	bool IsFading() const { return mfFadeSpeed != 0; }
+	template <class A> void SerializeState(A &ar) { ar.Var("Fade", mfFade); ar.Var("FadeSpeed", mfFadeSpeed); ar.Var("Visible", mbVisible); }
 
 	const cColor& GetClearColor() const { return mClearColor; }
 	const cVector2f& GetScreenSize() const { return mvScreenSize; }

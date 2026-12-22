@@ -274,7 +274,7 @@ cStandardWaterReflection::Sample cStandardWaterReflection::RecordSurface(
   RIProgram::DescriptorBinding reflectedFrame;
   if (!m_impl->environment->PrepareFrame(
           frame, &rf, width, height, 0, world, visibleFogAreas,
-          world->GetSkyBoxColor(), &reflectedFrame))
+          world->GetSkyBoxRenderColor(), &reflectedFrame))
     return no;
   std::vector<RIProgram::DescriptorBinding> b = {reflectedFrame, *fogBinding};
   for (auto &x : b)

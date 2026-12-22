@@ -18,6 +18,7 @@ public:
   explicit cLuxSoundListener(iLuxEntity *e) : iLuxEntityComponent(e, 3) {}
 
   void Update(float dt) override;
+  void SerializeState(cLuxStateArchive &ar) override;
   void LoadFromInstanceVariables(cResourceVarsObject *apVars);
 
   void SetActive(bool abX) { mbActive = abX; }
@@ -48,6 +49,7 @@ public:
   explicit cLuxLightSensor(iLuxEntity *e) : iLuxEntityComponent(e, 9) {}
 
   bool IsSensoring() const;
+  void SerializeState(cLuxStateArchive &ar) override { ar.Var("Sensitivity", mfSensitivity); }
   void LoadFromInstanceVariables(cResourceVarsObject *) {}
   void SetSensitivityLevel(float afX) { mfSensitivity = afX; }
   float GetSensitivityLevel() const { return mfSensitivity; }
@@ -66,6 +68,7 @@ public:
   ~cLuxForceEmitter() override;
 
   void Update(float dt) override;
+  void SerializeState(cLuxStateArchive &ar) override;
   void SetActive(bool abX);
   bool IsActive() const { return mbActive; }
   void SetCharacterBody(iCharacterBody *apBody, const cVector3f &avOffset, bool abAtFoot);
@@ -74,6 +77,7 @@ public:
   float mfMinForceSpeed = 0, mfMaxForceSpeed = 0;
 
 private:
+  cWorld *mpWorld = nullptr;
   cForceField *mpForceField = nullptr;
   iCharacterBody *mpCharBody = nullptr; // borrowed from the entity, dies after it
   cVector3f mvOffset = 0;
@@ -89,6 +93,7 @@ public:
   explicit cLuxBarkMachine(iLuxEntity *e) : iLuxEntityComponent(e, 7) {}
 
   void Update(float dt) override;
+  void SerializeState(cLuxStateArchive &ar) override;
   void SetActive(bool abX) { mbActive = abX; }
   bool IsActive() const { return mbActive; }
 
@@ -152,6 +157,24 @@ private:
   };
   std::vector<cReaction> mvReactions;
 };
+
+// Lights up the silhouette of its entity in the dark. Drawn by cLuxEffectRenderer.
+class cLuxEdgeGlow : public iLuxEntityComponent {
+public:
+  static void Reflect(hpl::IReflection &context);
+  explicit cLuxEdgeGlow(iLuxEntity *e) : iLuxEntityComponent(e, 10) {}
+
+  void Update(float dt) override;
+  void SerializeState(cLuxStateArchive &ar) override;
+  void LoadFromInstanceVariables(cResourceVarsObject *) {}
+
+  cColor mColor = cColor(0, 0, 1, 1);
+  float mfAlpha = 1, mfEdgeThickness = 1;
+  float mfLightLimit = 0; // no glow where the light is brighter
+  bool mbActive = true;
+};
+
+//----------------------------------------------
 
 // Player and position queries shared by agents and critters (LuxAIReflect.cpp).
 void ReflectLuxAI(hpl::IReflection &context);

@@ -191,6 +191,8 @@ public:
   inline bool IsActive() const { return mbActive; }
 
   void Update(float afTimeStep);
+  // Once per rendered frame, with the time since the last one.
+  void VariableUpdate(float afFrameTime);
 
   void PreUpdate(float afTotalTime, float afTimeStep);
 
@@ -234,7 +236,30 @@ public:
   Image *GetSkyBoxImage() const { return mpSkyBoxImage; }
   cVertexBuffer *GetSkyBoxVertexBuffer() { return mpSkyBoxVtxBuffer; }
   bool GetSkyBoxActive() { return mbSkyBoxActive; }
-  cColor GetSkyBoxColor() { return mSkyBoxColor; }
+  const cColor &GetSkyBoxColor() const { return mSkyBoxColor; }
+  /** Scales the sky box colour, but not its alpha. */
+  void SetSkyBoxBrightness(float afX);
+  float GetSkyBoxBrightness() const { return mfSkyBoxBrightness; }
+  /** Colour times brightness: what is on screen. */
+  cColor GetSkyBoxRenderColor() const;
+
+  ///// DIRECTIONAL LIGHT ////////////////////////////////
+
+  /** The map's sun or moon. A map without one gets an inactive light. */
+  cLightDirectional *GetDirectionalLight();
+  bool HasDirectionalLight() const;
+  void SetDirectionalLightActive(bool abX);
+  bool GetDirectionalLightActive();
+
+  ///// TERRAIN ////////////////////////////////
+
+  // SOMA terrain is loaded as static meshes and one body per patch.
+  void SetTerrainMaterial(cMaterial *apMaterial) { mpTerrainMaterial = apMaterial; }
+  void AddTerrainBody(iPhysicsBody *apBody) { mvTerrainBodies.push_back(apBody); }
+  const std::vector<iPhysicsBody *> &GetTerrainBodies() const { return mvTerrainBodies; }
+  /** Shows or hides the terrain. Its collision stays. */
+  void SetTerrainActive(bool abX);
+  bool GetTerrainActive() const { return mbTerrainActive; }
 
   ///// FOG ////////////////////////////////
 
@@ -681,6 +706,12 @@ private:
   bool mbAutoDestroySkybox;
   bool mbSkyBoxActive;
   cColor mSkyBoxColor;
+  float mfSkyBoxBrightness = 1.0f;
+  void UpdateSkyBoxVertexColor();
+
+  cMaterial *mpTerrainMaterial = nullptr; // only compared with
+  std::vector<iPhysicsBody *> mvTerrainBodies;
+  bool mbTerrainActive = true;
 
   bool mbFogUnderwater = false;
   bool mbFogUseSkybox = false;

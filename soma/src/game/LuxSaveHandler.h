@@ -72,7 +72,29 @@ public:
 	/** Goes back to the main menu after a load from the menu failed (game containers were already reset). */
 	void ReturnToMainMenuAfterFailedLoad();
 
-	bool AutoSave();
+	bool AutoSave(bool abSaveCheckpoint=false);
+
+	//////////////////////
+	// Script API. File names are relative to the profile's save folder. Saving and loading waits for
+	// Update, when no script is running.
+
+	/** The newest state goes to an AutoSave file and for a checkpoint also to CheckPoint.sav. */
+	bool ScriptAutoSave(bool abSaveCheckpoint, bool abDelayed);
+	void DelayedSaveGameToFile(const tWString& asFile, bool abSaveAsCheckpoint);
+	/** When the game runs again the callback is called like cScript_RunGlobalFunc(object, "", function).
+	 *  abWaitAfterHeader waits for ContinueLoading before the map is loaded, abWaitAfterLoad keeps the
+	 *  game paused until StartLoadedGame. */
+	void DelayedLoadGameFromFile(const tWString& asFile, const tString& asCallbackObject, const tString& asCallbackFunc,
+								 bool abWaitAfterHeader, bool abWaitAfterLoad);
+	bool IsDoneLoadingHeader();
+	void ContinueLoading(bool abDisableWaits);
+	bool IsDoneLoadingSavedGame();
+	void StartLoadedGame();
+	/** Entry in the "LoadGame" language category. Each error is given once. */
+	bool HasLoadError(tString& asError);
+	void DeleteSaveFile(const tWString& asFile);
+	/** Newest first. */
+	void GetSaveFiles(tWStringVec& avNames, tStringVec& avDates, tWStringVec& avFiles);
 	bool AutoLoad(bool abResetProgressLogger);
 
 	bool SaveFileExists();
@@ -85,12 +107,20 @@ public:
 	//////////////////////
 
 	cLuxSaveGame_SaveData *CreateSaveGameData();
-	void LoadSaveGameData(cLuxSaveGame_SaveData *apSave);
+	bool LoadSaveGameData(cLuxSaveGame_SaveData *apSave);
 
 	tWString GetProperSaveName(const tWString& asFile);
 
 	cLuxSaveHandlerThreadClass* GetThreadClass() { return &mSaveHandlerThreadClass; }
 private:
+	enum eLoadPhase { eLoadPhase_None, eLoadPhase_Header, eLoadPhase_Map, eLoadPhase_Loaded };
+
+	/** For saves with script state: loads the map as when it is entered and puts the save on top. */
+	bool LoadScriptedGame(cLuxSaveGame_SaveData *apSave, class cLuxScriptState &aState);
+	void UpdateDelayedLoad();
+	/** False with a message if this is no moment to save. */
+	bool CanSave();
+
 	tWString GetSaveName(const tWString &asPrefix);
 	void DeleteOldestSaveFiles(const tWString &asFolder, int alMax);
 	tWString GetNewestSaveFile(const tWString &asFolder);
@@ -103,6 +133,19 @@ private:
 	int mlSaveNameCount;
 
 	cLuxSaveHandlerThreadClass mSaveHandlerThreadClass;
+
+	bool mbAutoSavePending = false;
+	bool mbAutoSaveCheckpoint = false;
+	tWStringVec mvPendingSaves;
+
+	eLoadPhase mLoadPhase = eLoadPhase_None;
+	cLuxSaveGame_SaveData *mpLoadData = NULL;
+	tWString msLoadFile;
+	tString msLoadCallbackObject;
+	tString msLoadCallbackFunc;
+	bool mbWaitAfterHeader = false;
+	bool mbWaitAfterLoad = false;
+	tString msLoadError;
 };
 
 

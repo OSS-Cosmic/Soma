@@ -45,6 +45,8 @@ bool cLuxUserModule::Load(const tString& asScriptFile, const tString& asScriptCl
 	return true;
 }
 
+const std::map<int, cLuxUserModule*>& cLuxUserModule::GetAll() { return gmapModulesById; }
+
 asIScriptObject* cLuxUserModule::GetScriptInstance()
 {
 	return mScriptObject.GetObject();

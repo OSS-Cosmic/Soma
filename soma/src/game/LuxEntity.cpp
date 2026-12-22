@@ -683,6 +683,7 @@ void iLuxEntity::SetupSaveData(iLuxEntity_SaveData *apSaveData)
 		apSaveData->mvConnections[i].ToConnection(mvConnections[i], mpMap);
 	}
 
+	DestroyCollideCallbacks();
 	cContainerListIterator<cLuxCollideCallback_SaveData> it = apSaveData->mlstCollideCallbacks.GetIterator();
 	while(it.HasNext())
 	{

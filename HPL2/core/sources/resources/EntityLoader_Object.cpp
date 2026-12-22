@@ -21,6 +21,9 @@
 
 #include "system/String.h"
 #include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
 #include "scene/World.h"
 #include "scene/Decal.h"
 #include "system/LowLevelSystem.h"
@@ -52,7 +55,9 @@
 #include "graphics/Mesh.h"
 #include "graphics/SubMesh.h"
 #include "graphics/Animation.h"
+#include "graphics/Bone.h"
 #include "graphics/BoneState.h"
+#include "graphics/Skeleton.h"
 #include "scene/AnimationState.h"
 #include "scene/MeshEntity.h"
 #include "scene/Node3D.h"
@@ -898,9 +903,9 @@ namespace hpl {
 		}
 		
 		////////////////////////////////////////	
-		// HPL3 per-instance pose (map <Pose>): local bone transforms in .ent bone order.
+		// HPL3 per-instance pose (map <Pose>): local bone transforms in skeleton bone order.
 		// Bodies driven by bones are moved along so skeleton physics starts posed.
-		ApplyInstancePose(pModelDataElem, apInstanceVars);
+		ApplyInstancePose(apInstanceVars);
 
 		////////////////////////////////////////	
 		// Add all remaining entities directly to first body
@@ -1075,7 +1080,67 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cEntityLoader_Object::ApplyInstancePose(tinyxml2::XMLElement *apModelDataElem, cResourceVarsObject *apInstanceVars)
+	// Retail cString::GetHash_Legacy (0xe6c7e0), Paul Hsieh's hash. Not
+	// cString::GetHash, which reads wchar_t sized units and differs on Linux.
+	static uint32_t GetLegacyHash(const tString& asStr)
+	{
+		const char *pData = asStr.data();
+		uint32_t lHash = (uint32_t)asStr.size();
+		if(lHash==0) return 0;
+
+		auto get16 = [](const char *apData) {
+			int16_t lVal;
+			memcpy(&lVal, apData, sizeof(lVal));
+			return (uint32_t)(int32_t)lVal;
+		};
+		auto get8 = [](const char *apData) { return (uint32_t)(int32_t)(signed char)*apData; };
+
+		for(size_t i=asStr.size()/4; i>0; --i, pData+=4)
+		{
+			lHash += get16(pData);
+			lHash = (lHash << 16) ^ ((get16(pData+2) << 11) ^ lHash);
+			lHash += lHash >> 11;
+		}
+
+		switch(asStr.size() & 3)
+		{
+		case 3:
+			lHash += get16(pData);
+			lHash ^= lHash << 16;
+			lHash ^= get8(pData+2) << 18;
+			lHash += lHash >> 11;
+			break;
+		case 2:
+			lHash += get16(pData);
+			lHash ^= lHash << 11;
+			lHash += lHash >> 17;
+			break;
+		case 1:
+			lHash += get8(pData);
+			lHash ^= lHash << 10;
+			lHash += lHash >> 1;
+			break;
+		}
+
+		lHash ^= lHash << 3;
+		lHash += lHash >> 5;
+		lHash ^= lHash << 4;
+		lHash += lHash >> 17;
+		lHash ^= lHash << 25;
+		lHash += lHash >> 6;
+		return lHash;
+	}
+
+	// Retail cEngineFileLoading::GetSkeletonHash (0xf46dd0).
+	static uint32_t GetSkeletonHash(cSkeleton *apSkeleton)
+	{
+		tString sNames;
+		for(int i=0; i<apSkeleton->GetBoneNum(); ++i) sNames += apSkeleton->GetBoneByIndex(i)->GetName();
+		return GetLegacyHash(sNames);
+	}
+
+	// Retail cEntityLoader_Object::Load (0xd1d8d1).
+	void cEntityLoader_Object::ApplyInstancePose(cResourceVarsObject *apInstanceVars)
 	{
 		m_mapPoseBodyDelta.clear();
 		if(apInstanceVars==NULL || mpMesh->GetSkeleton()==NULL) return;
@@ -1085,22 +1150,32 @@ namespace hpl {
 		tFloatVec vValues;
 		cString::GetFloatVec(*pPose, vValues, NULL);
 
-		tinyxml2::XMLElement *pBonesElem = apModelDataElem->FirstChildElement("Bones");
-		if(pBonesElem==NULL) return;
-
-		size_t lIdx = 0;
-		for(tinyxml2::XMLElement *pBoneElem = pBonesElem->FirstChildElement(); pBoneElem != NULL && lIdx+7 <= vValues.size();
-			pBoneElem = pBoneElem->NextSiblingElement(), lIdx += 7)
+		// A pose made for another skeleton is ignored.
+		tString *pHash = apInstanceVars->GetUserVariable(kEntityPoseHashVarName);
+		const uint32_t lPoseHash = pHash ? (uint32_t)strtoul(pHash->c_str(), NULL, 10) : 0;
+		const uint32_t lSkeletonHash = GetSkeletonHash(mpMesh->GetSkeleton());
+		const size_t lBoneNum = (size_t)mpEntity->GetBoneStateNum();
+		if(lPoseHash != lSkeletonHash || vValues.size()/7 != lBoneNum)
 		{
-			int lBone = mpEntity->GetBoneStateIndex(GetAttributeString(pBoneElem, "Name"));
-			if(lBone < 0) continue;
+			HPL_Warning("Resources", false, "Ignoring pose of '%s': made for skeleton %u with %d bones, mesh has %u with %d",
+						mpEntity->GetName().c_str(), lPoseHash, (int)(vValues.size()/7), lSkeletonHash, (int)lBoneNum);
+			return;
+		}
 
-			const float *pV = &vValues[lIdx];
+		for(size_t i=0; i<lBoneNum; ++i)
+		{
+			const float *pV = &vValues[i*7];
 			cQuaternion qRot(pV[0], pV[1], pV[2], pV[3]);
 			qRot.Normalize();
-			cMatrixf mtxLocal = cMath::MatrixQuaternion(qRot);
+
+			// The pose has no scale: the bone keeps its own (a root bone may hold the
+			// mesh's unit conversion).
+			const cMatrixf& mtxRest = mpEntity->GetBoneState((int)i)->GetLocalMatrix();
+			const float fScale = cMath::Min(mtxRest.GetRight().Length(), cMath::Min(mtxRest.GetUp().Length(), mtxRest.GetForward().Length()));
+
+			cMatrixf mtxLocal = cMath::MatrixMul(cMath::MatrixScale(fScale), cMath::MatrixQuaternion(qRot));
 			mtxLocal.SetTranslation(cVector3f(pV[4], pV[5], pV[6]));
-			mpEntity->SetBonePoseLocal(lBone, mtxLocal);
+			mpEntity->SetBonePoseLocal((int)i, mtxLocal);
 		}
 
 		for(int i=0; i<mpEntity->GetBoneStateNum(); ++i)

@@ -42,6 +42,7 @@ namespace hpl {
 		float GetForceSize();
 
 		float GetDistance();
+		void UpdateDistance() override;
 		float GetAngle();
 
 	private:

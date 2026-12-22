@@ -11,6 +11,7 @@
 #include "../../soma/slang/StandardAo.h"
 #include "utest.h"
 
+#include <algorithm>
 #include <set>
 #include <vector>
 
@@ -129,4 +130,37 @@ UTEST(StandardAoLayout, JitterAlsoVariesBetweenBlocks) {
     ASSERT_EQ(hpl::standardAoJitterIndex(hpl::uint2(3u, 7u), 5u),
               hpl::standardAoJitterIndex(hpl::uint2(3u, 7u), 5u));
     ASSERT_TRUE(hpl::standardAoJitterIndex(hpl::uint2(0u, 0u), 0u) < kStandardAoJitterCount);
+}
+
+// The resolve now gathers a halo from all 16 slices. Check every tap across
+// group boundaries and partial groups against a clamped full-screen lookup.
+UTEST(StandardAoLayout, ResolveTileMatchesFullResolutionNeighborhood) {
+    constexpr int group = kStandardAoResolveGroup;
+    constexpr int radius = kStandardAoResolveRadius;
+    constexpr int tile = group + 2 * radius;
+    for (int size : {1, 7, 16, 17, 35}) {
+        const int groups = hpl::standardAoResolveGroups(size);
+        ASSERT_EQ(groups, (size + group - 1) / group);
+        for (int gy = 0; gy < groups; ++gy)
+            for (int gx = 0; gx < groups; ++gx) {
+                int samples[tile * tile] = {};
+                for (int lane = 0; lane < group * group; ++lane)
+                    for (int i = lane; i < tile * tile; i += group * group) {
+                        hpl::uint2 p(std::clamp(gx * group + i % tile - radius, 0, size - 1),
+                                     std::clamp(gy * group + i / tile - radius, 0, size - 1));
+                        auto q = hpl::standardAoSlicePixel(hpl::standardAoPixelQuarter(p),
+                                                          hpl::standardAoPixelSlice(p));
+                        samples[i] = q.y * size + q.x;
+                    }
+                for (int y = 0; y < group && gy * group + y < size; ++y)
+                    for (int x = 0; x < group && gx * group + x < size; ++x)
+                        for (int dy = -radius; dy <= radius; ++dy)
+                            for (int dx = -radius; dx <= radius; ++dx) {
+                                int px = std::clamp(gx * group + x + dx, 0, size - 1);
+                                int py = std::clamp(gy * group + y + dy, 0, size - 1);
+                                ASSERT_EQ(samples[(y + radius + dy) * tile + x + radius + dx],
+                                          py * size + px);
+                            }
+            }
+    }
 }

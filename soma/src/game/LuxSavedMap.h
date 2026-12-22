@@ -29,6 +29,7 @@
 
 class iLuxEntity_SaveData;
 class cLuxMap;
+class cLuxScriptState;
 
 //----------------------------------------------
 
@@ -40,7 +41,8 @@ public:
 	~cLuxSavedMap();
 
 	void FromMap(cLuxMap *apMap);
-	void ToMap(cLuxMap *apMap);
+	/** apState: apMap was loaded with its entities, which are updated instead of created. */
+	void ToMap(cLuxMap *apMap, const cLuxScriptState *apState=NULL);
 
 	tString msFileName;
 
@@ -85,6 +87,8 @@ public:
 	cContainerVec<cLuxUseItemCallback> mvUseItemCallbacks;
 
 private:
+	/** Removes sounds and particle systems that the save has its own copy of or that were gone. */
+	void ClearLoadedEffects(cWorld *apWorld);
 };
 
 //----------------------------------------------

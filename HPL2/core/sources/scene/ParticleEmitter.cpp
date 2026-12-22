@@ -40,6 +40,9 @@
 #include "scene/LightSpot.h"
 #include <cmath>
 #include "scene/EnvironmentParticles.h"
+#include "physics/PhysicsBody.h"
+#include "physics/PhysicsWorld.h"
+#include "scene/MeshEntity.h"
 #include "graphics/LightProbeQuery.h"
 #include "resources/XmlHelper.h"
 #include <random>
@@ -260,8 +263,67 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 	  mSpotMul = mul;
 	}
 
+	static cEnvironmentParticles::ClipArea ClipAreaOf(iEntity3D *entity) {
+	  cEnvironmentParticles::ClipArea area;
+	  area.msName = entity->GetName();
+	  area.mbBody = dynamic_cast<iPhysicsBody *>(entity) != nullptr;
+	  return area;
+	}
+
+	void cEnvironmentParticles::AddClipArea(iEntity3D *entity, bool subtractive) {
+	  if (!entity)
+	    return;
+	  RemoveClipArea(entity);
+	  mClipAreas.push_back(ClipAreaOf(entity));
+	  mClipAreas.back().mbSubtractive = subtractive;
+	}
+
+	void cEnvironmentParticles::RemoveClipArea(iEntity3D *entity) {
+	  if (!entity)
+	    return;
+	  const ClipArea area = ClipAreaOf(entity);
+	  std::erase_if(mClipAreas, [&](const ClipArea &x) {
+	    return x.msName == area.msName && x.mbBody == area.mbBody;
+	  });
+	}
+
 	void cEnvironmentParticles::PrepareViewport(cFrustum *frustum) {
 	  mlNumOfParticles = 0;
+	  // Looked up every time: the entity may move, or be gone.
+	  struct ClipBox {
+	    cMatrixf toLocal;
+	    cVector3f min, max;
+	    bool subtractive;
+	  };
+	  std::vector<ClipBox> clips;
+	  bool intersect = false;
+	  for (const ClipArea &area : mClipAreas) {
+	    iEntity3D *entity = nullptr;
+	    if (!area.mbBody)
+	      entity = mpWorld->GetDynamicMeshEntity(area.msName);
+	    else if (mpWorld->GetPhysicsWorld())
+	      entity = mpWorld->GetPhysicsWorld()->GetBody(area.msName);
+	    if (!entity || !entity->IsActive())
+	      continue;
+	    cBoundingVolume *bv = entity->GetBoundingVolume();
+	    clips.push_back({cMath::MatrixInverse(bv->GetTransform()),
+	                     bv->GetLocalMin(), bv->GetLocalMax(),
+	                     area.mbSubtractive});
+	    intersect |= !area.mbSubtractive;
+	  }
+	  auto clipped = [&](const cVector3f &pos) {
+	    bool inside = !intersect;
+	    for (const ClipBox &clip : clips) {
+	      const cVector3f p = cMath::MatrixMul(clip.toLocal, pos);
+	      if (p.x < clip.min.x || p.y < clip.min.y || p.z < clip.min.z ||
+	          p.x > clip.max.x || p.y > clip.max.y || p.z > clip.max.z)
+	        continue;
+	      if (clip.subtractive)
+	        return true;
+	      inside = true;
+	    }
+	    return !inside;
+	  };
 	  const auto centre =
 	      frustum->GetOrigin() - frustum->GetForward() * mDistance;
 	  const auto lower = centre - cVector3f(mSize * 0.5f);
@@ -325,6 +387,8 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 	      const float fade = ramp(depth, mFadeInStart, mFadeInEnd) *
 	                         (1 - ramp(depth, mFadeOutStart, mFadeOutEnd));
 	      if (depth <= 0 || fade <= 0)
+	        continue;
+	      if (!clips.empty() && clipped(pos))
 	        continue;
 	      bool outside = false;
 	      for (int plane = 0; plane < 4; ++plane) {
@@ -1109,6 +1173,8 @@ void cEnvironmentParticles::Reflect(IReflection& context) {
   auto binding = context.Class<cEnvironmentParticles>("cEnvironmentParticles");
   binding.Adapter<[](cEnvironmentParticles* self) -> const std::string& { return self->GetName(); }>("const tString& GetName()");
   binding.Adapter<[](cEnvironmentParticles* self, bool visible) { self->SetVisible(visible); return self->IsVisible(); }>("bool SetVisible(bool abX)");
+  binding.Method<&cEnvironmentParticles::AddClipArea>("void AddClipArea(iEntity3D@ apClipEntity, bool abSubtractive)");
+  binding.Method<&cEnvironmentParticles::RemoveClipArea>("void RemoveClipArea(iEntity3D@ apClipEntity)");
   binding.Method<&cEnvironmentParticles::GetColor>("cColor GetColor()");
   binding.Method<&cEnvironmentParticles::GetGravityVelocity>("cVector3f GetGravityVelocity()");
   binding.Method<&cEnvironmentParticles::GetRotateVelocity>("cVector3f GetRotateVelocity()");

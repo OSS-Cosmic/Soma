@@ -75,6 +75,7 @@ void cLuxPropLoader_Script::AfterLoad(tinyxml2::XMLElement *apRootElem, const cM
 		pBody->SetYaw(cMath::GetAngleFromPoints3D(0,
 			cMath::MatrixMul(a_mtxTransform.GetRotation(), cVector3f(0, 0, 1))).y);
 		pBody->SetUserData(pAgent);
+		pBody->SetCollideFlags(pMap->GetCollideFlag("+agent"));
 		pBody->SetActive(false);
 		pAgent->mpAgentCharBody = pBody;
 		pAgent->mvMeshPositionOffset = GetVarVector3f("MeshPositionOffset", 0);
@@ -96,6 +97,12 @@ void cLuxPropLoader_Script::AfterLoad(tinyxml2::XMLElement *apRootElem, const cM
 		cResourceVarsObject emptyVars;
 		pEntity->GetScriptComponent()->SetupAfterLoad(apWorld, this, apInstanceVars ? apInstanceVars : &emptyVars, true);
 	}
+
+	// Only the humanoid NPCs have the StaticCollider setting: most of them are posed
+	// set pieces that must not move until told to. Every other agent is always driven
+	// by its body.
+	if(pAgent && (apInstanceVars==NULL || apInstanceVars->GetVarString("StaticCollider", "")==""))
+		pAgent->EnableNavigation();
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -348,7 +355,7 @@ void cLuxProp_Script::UpdateAutoDisable(float dt) {
     return;
   }
   mfOutOfSightTime += 0.3f;
-  if (mfOutOfSightTime <= 1.0f) return;
+  if (mfOutOfSightTime <= 3.0f) return;
 
   mbAutoDisable = false;
   mfOutOfSightTime = 0;

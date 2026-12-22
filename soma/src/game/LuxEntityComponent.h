@@ -7,6 +7,7 @@ namespace hpl { class IReflection; }
 #include "physics/CharacterBody.h"
 #include <vector>
 #include <map>
+#include "LuxStateArchive.h"
 class iLuxEntity;
 class iLuxEntityComponent {
 public:
@@ -17,6 +18,8 @@ public:
  int GetType() const { return mlType; }
  virtual void Update(float) {}
  virtual void PostUpdate(float) {}
+ /** What changed since the entity was set up, for save files (LuxScriptState.cpp). */
+ virtual void SerializeState(cLuxStateArchive &) {}
 protected:
  iLuxEntity* mpEntity;
  int mlType;
@@ -54,6 +57,7 @@ public:
   iCharacterBody *GetCharBody();
   void LoadFromVariables(cResourceVarsObject *apVars);
   void Update(float dt) override;
+  void SerializeState(cLuxStateArchive &ar) override;
 
   ///////////////////////////
   // Moving. MoveToPos moves for one update: call it every update until there.
@@ -72,6 +76,7 @@ public:
     float mfForward, mfBackward, mfSideways;
     float mfTurnBreakMul, mfTurnSpeedMul, mfTurnMaxSpeed;
     float mfForwardAcc, mfForwardDeacc, mfSidewayAcc, mfSidewayDeacc;
+    void SerializeState(cLuxStateArchive &ar);
   };
   void AddSpeedState(int alId);
   void SetSpeedState(int alId);
@@ -193,6 +198,7 @@ public:
  void Setup(const std::vector<tString>& names,const std::vector<float>& muls);
  void SetTrackEntity(iLuxEntity* x);
  void Update(float dt);
+ void SerializeState(cLuxStateArchive &ar) override;
  void LoadFromVariables(cResourceVarsObject* vars);
 private:
  bool mbActive=true;

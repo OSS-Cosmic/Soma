@@ -492,6 +492,8 @@ bool EntityRemoveEntityAttachment(const std::string &asName) {
 
 } // namespace
 
+std::map<std::string, tScriptValueMap> &AllEntityVars() { return gEntityVars; }
+
 ScriptValue &EntityVar(const std::string &asEntity, const std::string &asVar) { return EVar(asEntity, asVar); }
 
 void RegisterEntityFunctions(hpl::IReflection &reflection) {

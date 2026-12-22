@@ -64,7 +64,8 @@ void cStandardLightLevelProbes::Dispose() {
   mBeginFrame = UINT64_MAX;
 }
 
-uint32_t cStandardLightLevelProbes::Acquire(uint64_t cookie, const cVector3f &centre) {
+uint32_t cStandardLightLevelProbes::Acquire(uint64_t cookie, const cVector3f &centre,
+                                            const cVector3f &halfExtent, bool held) {
   const uint64_t frame = mpGraphics->frameIndex;
   // No sensor ran this frame or the last: nothing would ever answer.
   if (mRequests.isEmpty() || mBeginFrame == UINT64_MAX || frame - mBeginFrame > 1 ||
@@ -100,6 +101,12 @@ uint32_t cStandardLightLevelProbes::Acquire(uint64_t cookie, const cVector3f &ce
   request.mvPos[2] = centre.z;
   // Physical scene lighting: the lantern lights a pane of glass like any lamp.
   request.mlExcludeId = cLightProbeSlotTable::kNoExclude;
+  if (std::isfinite(halfExtent.x) && std::isfinite(halfExtent.y) && std::isfinite(halfExtent.z)) {
+    request.mvHalfExtent[0] = halfExtent.x;
+    request.mvHalfExtent[1] = halfExtent.y;
+    request.mvHalfExtent[2] = halfExtent.z;
+  }
+  request.mlFlags = held ? kLightProbeFlagHeld : 0u;
   std::memcpy(static_cast<uint8_t *>(mRequests.mappedAddress) + uint64_t(index) * sizeof(Request),
               &request, sizeof(request));
   return slot.answered ? index * kResultsPerProbe : kPending;

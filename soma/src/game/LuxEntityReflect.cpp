@@ -487,6 +487,12 @@ struct Attachment final : iLuxEntityComponent {
   bool mbUseRotation = true;
   cMatrixf m_mtxOffset = cMatrixf::Identity;
   void Update(float) override;
+  void SerializeState(cLuxStateArchive &ar) override {
+    ar.Var("Parent", mlParentId);
+    ar.Var("Socket", msSocket);
+    ar.Var("UseRotation", mbUseRotation);
+    ar.Var("Offset", m_mtxOffset);
+  }
 };
 
 Attachment *FindAttachment(iLuxEntity *child) {
@@ -802,6 +808,10 @@ bool EntityCheckShapeCollision(iLuxEntity *e, iCollideShape *apShape, const Scri
 }
 
 } // namespace
+
+void AddSocketAttachment(iLuxEntity *e) {
+  if (!FindAttachment(e)) e->AddComponent(new Attachment(e));
+}
 
 cMatrixf EntityMatrix(iLuxEntity *e) { return GetMatrix(e); }
 cVector3f EntityPosition(iLuxEntity *e) { return GetPosition(e); }

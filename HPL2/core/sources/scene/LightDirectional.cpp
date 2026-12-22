@@ -65,6 +65,26 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	void cLightDirectional::SetDirection(const cVector3f& avDir)
+	{
+		if(avDir.SqrLength() <= 1e-12f) return;
+
+		// It shines along -Z of its matrix, so -direction is the Z column.
+		const cVector3f vZ = cMath::Vector3Normalize(avDir * -1.0f);
+		const cVector3f vUpRef = std::fabs(vZ.y) > 0.99f ? cVector3f(1,0,0) : cVector3f(0,1,0);
+		const cVector3f vX = cMath::Vector3Normalize(cMath::Vector3Cross(vUpRef, vZ));
+		const cVector3f vY = cMath::Vector3Cross(vZ, vX);
+
+		cMatrixf mtx = cMatrixf::Identity;
+		mtx.m[0][0] = vX.x; mtx.m[0][1] = vY.x; mtx.m[0][2] = vZ.x;
+		mtx.m[1][0] = vX.y; mtx.m[1][1] = vY.y; mtx.m[1][2] = vZ.y;
+		mtx.m[2][0] = vX.z; mtx.m[2][1] = vY.z; mtx.m[2][2] = vZ.z;
+		mtx.SetTranslation(GetWorldPosition());
+		SetMatrix(mtx);
+	}
+
+	//-----------------------------------------------------------------------
+
 	float cLightDirectional::GetReach()
 	{
 		return kDirectionalLightReach;
@@ -108,6 +128,12 @@ void cLightDirectional::Reflect(IReflection& context) {
   binding.Cast<iEntity3D>("iEntity3D");
   binding.Cast<iLight>("iLight");
   BindLightMethods(binding);
+  binding.Adapter<[](cLightDirectional* self) -> const cVector3f& { thread_local cVector3f v; v = self->GetDirection(); return v; }>("const cVector3f& GetDirection()");
+  binding.Method<&cLightDirectional::SetDirection>("void SetDirection(const cVector3f&in avDir)");
+  binding.Method<&cLightDirectional::GetAmbientColorSky>("const cColor& GetAmbientColorSky()");
+  binding.Method<&cLightDirectional::SetAmbientColorSky>("void SetAmbientColorSky(const cColor &in aColor)");
+  binding.Method<&cLightDirectional::GetAmbientColorGround>("const cColor& GetAmbientColorGround()");
+  binding.Method<&cLightDirectional::SetAmbientColorGround>("void SetAmbientColorGround(const cColor &in aColor)");
   binding.Adapter<[](cLightDirectional* self) -> const std::string& { return self->GetName(); }>("const tString& GetName() const");
   binding.Adapter<[](cLightDirectional* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetLocalMatrix())); return m; }>("cMatrixf& GetLocalMatrix()");
   binding.Adapter<[](cLightDirectional* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetWorldMatrix())); return m; }>("cMatrixf& GetWorldMatrix()");

@@ -47,6 +47,10 @@ def engine_value_types():
 # Engine classes (with a C++ class) that scripts also declare by value.
 NATIVE_REF_STRUCTS = {"cBoundingVolume"}
 
+# Reference types whose fields are bound by hand as real properties of the C++
+# object (cLuxCritter::Reflect): no inert-object layout, no stub accessors.
+NATIVE_FIELD_REFS = {"cLuxCritter"}
+
 # Value types implemented by hand (HPL2 impl/ScriptMathTypes.cpp).
 HANDWRITTEN_VALUE = {
     "tString", "tWString", "tID", "cVector2f", "cVector3f", "cVector4f",
@@ -440,6 +444,8 @@ def main():
     field_props = []
     accessor_props = []
     for n in refs:
+        if n in NATIVE_FIELD_REFS:
+            continue
         members = []
         for p in classes[n][1]:
             cm = cpp_member(p, struct_set, enums, ref_set) if n not in native_refs else None
@@ -490,12 +496,6 @@ def main():
     w("};")
     w("const size_t kGlobalFunctionCount = sizeof(kGlobalFunctions) / sizeof(kGlobalFunctions[0]);")
     w("")
-    w("const char *const kGlobalConsts[] = {")
-    for c in consts:
-        w('  "%s",' % re.sub(r"\s+", " ", c))
-    w("};")
-    w("const size_t kGlobalConstCount = sizeof(kGlobalConsts) / sizeof(kGlobalConsts[0]);")
-    w("")
     # Inheritance is not in the dump: infer it from method sets. A class whose
     # methods contain every method of an i-prefixed base is treated as derived.
     w("// Inferred inheritance (derived, base) for handle casts.")
@@ -510,12 +510,6 @@ def main():
                 ncast += 1
     w("};")
     w("const size_t kCastCount = sizeof(kCasts) / sizeof(kCasts[0]);")
-    w("")
-    w("const char *const kArrayMethods[] = {")
-    for a in array_methods:
-        w('  "%s",' % re.sub(r"\s+", " ", a))
-    w("};")
-    w("const size_t kArrayMethodCount = sizeof(kArrayMethods) / sizeof(kArrayMethods[0]);")
     w("")
     w("} // namespace hpl3script")
     w("")

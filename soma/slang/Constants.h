@@ -215,6 +215,12 @@ SHARED_CONST uint kRayMaskShadow             = 0x04u;
 // the path tracer and water reflection scatter rays include it; shadow and reflection queries do not, so lights never
 // occlude anything.
 SHARED_CONST uint kRayMaskEmitter           = 0x08u;
+// What a light probe sees: the opaque / shadow instances without the models
+// held in front of the camera (hands, tools). A held object's probe sits inside
+// the grip, and all lights cast shadows by default, so the fingers would switch
+// whole lights on and off as the player turns.
+SHARED_CONST uint kRayMaskProbeOpaque       = 0x10u;
+SHARED_CONST uint kRayMaskProbeShadow       = 0x20u;
 SHARED_CONST uint kRayMaskAll                = 0xffu;
 // Emitter instance custom index: (light type << shift) | slot (24 bits total).
 SHARED_CONST uint kEmitterInstanceTypeShift = 22u;
@@ -363,6 +369,8 @@ SHARED_CONST uint kLightProbeNoExclude   = 0xffffffffu;
 // probe index (cStandardLightLevelProbes): nothing measures the object, so it
 // draws at full level; or its first answer arrives next frame, so it draws dark.
 SHARED_CONST uint kLightLevelProbeNone    = 0xffffffffu;
+// LightProbeRequest.flags: the probe of a model the player holds.
+SHARED_CONST uint kLightProbeFlagHeld     = 1u;
 SHARED_CONST uint kLightLevelProbePending = 0xfffffffeu;
 // Must be a power of two for the shared-memory reduction.
 SHARED_CONST uint kLightProbeSampleCount = 64u;

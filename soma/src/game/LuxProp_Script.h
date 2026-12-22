@@ -83,6 +83,7 @@ public:
 	void SaveToSaveData(iLuxEntity_SaveData* apSaveData);
 	void LoadFromSaveData(iLuxEntity_SaveData* apSaveData);
 	void SetupSaveData(iLuxEntity_SaveData *apSaveData);
+	void SerializeState(cLuxStateArchive &ar) override;
 
 protected:
 	void OnHealthChange();

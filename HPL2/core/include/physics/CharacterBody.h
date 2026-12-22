@@ -228,6 +228,9 @@ namespace hpl {
 		cVector3f GetForceVelocity(){ return mvVelocity;}
 
 		bool IsOnGround();
+		/** Steps left until it counts as in the air. For save files. */
+		int GetOnGroundCount() { return mlOnGroundCount;}
+		void SetOnGroundCount(int alX) { mlOnGroundCount = alX;}
 		void SetMaxOnGroundCount(int alX) { mlMaxOnGroundCount = alX;}
 		int GetMaxOnGroundCount() { return mlMaxOnGroundCount;}
 
@@ -375,6 +378,7 @@ namespace hpl {
 		
 	protected:
 		void UpdateMoveMatrix();
+		void UpdateInactiveMoveMatrix();
 
 		void PreUpdateConnection(float afTimeStep);
 		void PostUpdateConnection(float afTimeStep);

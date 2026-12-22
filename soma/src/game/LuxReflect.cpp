@@ -1,4 +1,5 @@
 #include "scene/World.h"
+#include "Hpl3ScriptApi.h"
 #include "LuxMapHandler.h"
 #include "LuxProp_Script.h"
 #include "LuxCritter.h"
@@ -46,9 +47,23 @@ void DialogGetCharactersInSubject(asIScriptGeneric *g) {
   if (h && !script::IsNullObject(h)) h->GetCharactersInSubject(s, out);
 }
 
-// Retail lists the profile's saves (asynchronously: false = not ready yet).
-// SOMA saves are not supported, so the list is always ready and empty.
-void GetSaveFiles(asIScriptGeneric *g) { g->SetReturnByte(1); }
+// Retail lists the profile's saves in a thread (false = not ready yet); here they are always ready.
+void GetSaveFiles(asIScriptGeneric *g) {
+  auto *self = static_cast<cLuxSaveHandler *>(g->GetObject());
+  tWStringVec names, files;
+  tStringVec dates;
+  if (self && !script::IsNullObject(self)) self->GetSaveFiles(names, dates, files);
+  auto fill = [g](int arg, auto &values) {
+    auto *out = *static_cast<CScriptArray **>(g->GetAddressOfArg(arg));
+    if (!out) return;
+    out->Resize(0);
+    for (auto &x : values) out->InsertLast(&x);
+  };
+  fill(0, names);
+  fill(1, dates);
+  fill(2, files);
+  g->SetReturnByte(1);
+}
 } // namespace
 
 void cLuxDialogHandler::Reflect(IReflection& context) {
@@ -215,9 +230,21 @@ void cLuxPlayer::Reflect(IReflection& context) {
 
 void cLuxSaveHandler::Reflect(IReflection& context) {
   auto binding = context.Class<cLuxSaveHandler>("cLuxSaveHandler");
-  binding.Adapter<[](cLuxSaveHandler* self, const std::wstring& a0) -> void { self->SaveGameToFile(a0); }>("void SaveGameToFile(const tWString&in asSaveFile)");
-  binding.Adapter<[](cLuxSaveHandler* self, const std::wstring& a0) -> void { self->LoadGameFromFile(a0); }>("void LoadGameFromFile(const tWString&in asSaveFile)");
-  binding.Generic("bool GetSaveFiles(array<tWString> &inout avNames, array<tString> &inout avDates, array<tWString> &inout avFiles)", &GetSaveFiles);
+  context.Function<[]() { return Interface<cLuxBase>::Get() ? Interface<cLuxBase>::Get()->mpSaveHandler : nullptr; }>("cLuxSaveHandler@ cLux_GetSaveHandler()");
+  // A script is running, so also the direct ones wait for the next update.
+  binding.Adapter<[](cLuxSaveHandler* self, const std::wstring& a0) -> void { self->DelayedSaveGameToFile(a0, false); }>("void SaveGameToFile(const tWString&in asSaveFile)");
+  binding.Adapter<[](cLuxSaveHandler* self, const std::wstring& a0) -> void { self->DelayedLoadGameFromFile(a0, "", "", false, false); }>("void LoadGameFromFile(const tWString&in asSaveFile)");
+  binding.Method<&cLuxSaveHandler::ScriptAutoSave>("bool AutoSave(bool abSaveCheckpoint, bool abDelayed=true)");
+  binding.Adapter<[](cLuxSaveHandler* self) { return self->GetThreadClass()->IsRunning(); }>("bool GetSaveThreadActive()");
+  binding.Method<&cLuxSaveHandler::HasLoadError>("bool HasLoadError(tString&out asError)");
+  binding.Method<&cLuxSaveHandler::DelayedLoadGameFromFile>("void DelayedLoadGameFromFile(const tWString&in asSaveFile, const tString&in asCallbackObject, const tString&in asCallbackFunction, bool abWaitAfterHeader, bool abWaitAfterLoad)");
+  binding.Method<&cLuxSaveHandler::DelayedSaveGameToFile>("void DelayedSaveGameToFile(const tWString&in asSaveFile, bool abSaveAsCheckpoint)");
+  binding.Method<&cLuxSaveHandler::DeleteSaveFile>("void DeleteSaveFile(const tWString&in asSaveFile)");
+  binding.Method<&cLuxSaveHandler::IsDoneLoadingHeader>("bool IsDoneLoadingHeader()");
+  binding.Method<&cLuxSaveHandler::ContinueLoading>("void ContinueLoading(bool abDisableWaits)");
+  binding.Method<&cLuxSaveHandler::IsDoneLoadingSavedGame>("bool IsDoneLoadingSavedGame()");
+  binding.Method<&cLuxSaveHandler::StartLoadedGame>("void StartLoadedGame()");
+  binding.Generic("bool GetSaveFiles(array<tWString> &inout avNames, array<tString> &inout avDates, array<tWString> &inout avFiles)", &::GetSaveFiles);
 }
 
 void cLuxUserModule::Reflect(IReflection& context) {
@@ -305,6 +332,7 @@ void ReflectLux(IReflection& context) {
   cLuxLightSensor::Reflect(context);
   cLuxForceEmitter::Reflect(context);
   cLuxBarkMachine::Reflect(context);
+  cLuxEdgeGlow::Reflect(context);
   ReflectLuxAI(context);
   cLuxEntityScript::Reflect(context);
   cLuxEffectHandler::Reflect(context);
@@ -319,6 +347,7 @@ void ReflectLux(IReflection& context) {
   cLuxBackboneTail::Reflect(context);
   cLuxInputHandler::Reflect(context);
   cLuxMap::Reflect(context);
+  hpl3script::ReflectXml(context);
   cLuxMusicHandler::Reflect(context);
   cLuxPlayer::Reflect(context);
   cLuxSaveHandler::Reflect(context);

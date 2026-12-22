@@ -183,89 +183,7 @@ namespace hpl {
 
 						//if(sCatName == "TEST") Log("String: '%s' %d\n",sString.c_str(),sString.size());
 
-						for(size_t i=0; i< sString.length(); ++i)
-						{
-							unsigned char c = sString[i];
-							if(c=='[')
-							{
-								bool bFoundCommand = true;
-								tString sCommand = "";
-								int lCount =1;
-
-								while(sString[i+lCount] != ']' && i+lCount<sString.length() && lCount < 16)
-								{
-									sCommand += sString[i+lCount];
-									lCount++;
-								}
-
-								if(sCommand=="br")
-								{
-									pEntry->mwsText += _W('\n');
-								}
-								else if(sCommand[0]=='u')
-								{
-									int lNum = cString::ToInt(sCommand.substr(1).c_str(),0);	
-									pEntry->mwsText += (wchar_t)lNum;
-								}
-								else
-								{
-									bFoundCommand = false;
-								}
-
-								//Go forward or add [ to string
-								if(bFoundCommand)
-								{
-									i += lCount;
-								}
-								else
-								{
-									pEntry->mwsText += sString[i];
-								}
-							}
-							//Decode UTF-8!
-							//Handles 1-4 byte sequences; previously only 2 byte sequences
-							//were handled, so 3 byte chars (e.g. U+201E) ate the next letter.
-							else if(c >= 128)
-							{
-								int lExtraBytes = 0;
-								int lNum = 0;
-								if((c & 0xE0) == 0xC0)		{ lExtraBytes = 1; lNum = c & 0x1f; } // 110xxxxx
-								else if((c & 0xF0) == 0xE0)	{ lExtraBytes = 2; lNum = c & 0x0f; } // 1110xxxx
-								else if((c & 0xF8) == 0xF0)	{ lExtraBytes = 3; lNum = c & 0x07; } // 11110xxx
-
-								//Make sure the continuation bytes are really there
-								bool bValid = lExtraBytes > 0 && i + lExtraBytes < sString.length();
-								for(int j = 1; bValid && j <= lExtraBytes; ++j)
-								{
-									unsigned char cNext = sString[i + j];
-									if((cNext & 0xC0) != 0x80)
-										bValid = false;
-									else
-										lNum = (lNum << 6) | (cNext & 0x3f);
-								}
-
-								if(bValid)
-								{
-									//A 16 bit wchar_t (Windows) can not hold chars outside the BMP.
-									if(sizeof(wchar_t) < 4 && lNum > 0xFFFF)
-										lNum = '?';
-									pEntry->mwsText += (wchar_t)lNum;
-									i += lExtraBytes;
-								}
-								else
-								{
-									//Not valid UTF-8, treat it as a Latin-1 char.
-									pEntry->mwsText += (wchar_t)c;
-								}
-							}
-							else
-							{
-								//if(sCatName == "TEST") Log(" %d: %c | %d\n",i,c,c);
-								pEntry->mwsText += c;
-								//if(sCatName == "TEST") Log(" '%s'\n",cString::To8Char(pEntry->mwsText).c_str());
-							}
-						}
-
+						pEntry->mwsText = DecodeText(sString);
 					}
 				}
 				//////////
@@ -307,6 +225,96 @@ namespace hpl {
 
 
 		return true;
+	}
+
+	//-----------------------------------------------------------------------
+
+	tWString cLanguageFile::DecodeText(const tString& sString)
+	{
+		tWString sText;
+		for(size_t i=0; i< sString.length(); ++i)
+		{
+			unsigned char c = sString[i];
+			if(c=='[')
+			{
+				bool bFoundCommand = true;
+				tString sCommand = "";
+				int lCount =1;
+
+				while(sString[i+lCount] != ']' && i+lCount<sString.length() && lCount < 16)
+				{
+					sCommand += sString[i+lCount];
+					lCount++;
+				}
+
+				if(sCommand=="br")
+				{
+					sText += _W('\n');
+				}
+				else if(sCommand[0]=='u')
+				{
+					int lNum = cString::ToInt(sCommand.substr(1).c_str(),0);	
+					sText += (wchar_t)lNum;
+				}
+				else
+				{
+					bFoundCommand = false;
+				}
+
+				//Go forward or add [ to string
+				if(bFoundCommand)
+				{
+					i += lCount;
+				}
+				else
+				{
+					sText += sString[i];
+				}
+			}
+			//Decode UTF-8!
+			//Handles 1-4 byte sequences; previously only 2 byte sequences
+			//were handled, so 3 byte chars (e.g. U+201E) ate the next letter.
+			else if(c >= 128)
+			{
+				int lExtraBytes = 0;
+				int lNum = 0;
+				if((c & 0xE0) == 0xC0)		{ lExtraBytes = 1; lNum = c & 0x1f; } // 110xxxxx
+				else if((c & 0xF0) == 0xE0)	{ lExtraBytes = 2; lNum = c & 0x0f; } // 1110xxxx
+				else if((c & 0xF8) == 0xF0)	{ lExtraBytes = 3; lNum = c & 0x07; } // 11110xxx
+
+				//Make sure the continuation bytes are really there
+				bool bValid = lExtraBytes > 0 && i + lExtraBytes < sString.length();
+				for(int j = 1; bValid && j <= lExtraBytes; ++j)
+				{
+					unsigned char cNext = sString[i + j];
+					if((cNext & 0xC0) != 0x80)
+						bValid = false;
+					else
+						lNum = (lNum << 6) | (cNext & 0x3f);
+				}
+
+				if(bValid)
+				{
+					//A 16 bit wchar_t (Windows) can not hold chars outside the BMP.
+					if(sizeof(wchar_t) < 4 && lNum > 0xFFFF)
+						lNum = '?';
+					sText += (wchar_t)lNum;
+					i += lExtraBytes;
+				}
+				else
+				{
+					//Not valid UTF-8, treat it as a Latin-1 char.
+					sText += (wchar_t)c;
+				}
+			}
+			else
+			{
+				//if(sCatName == "TEST") Log(" %d: %c | %d\n",i,c,c);
+				sText += c;
+				//if(sCatName == "TEST") Log(" '%s'\n",cString::To8Char(sText).c_str());
+			}
+		}
+		return sText;
 	}
 
 	//-----------------------------------------------------------------------

@@ -12,6 +12,7 @@
 #include "impl/ScriptBind.h"
 #include "Hpl3ScriptHelpers.h"
 
+#include <algorithm>
 #include <scriptarray.h>
 
 #include <map>
@@ -305,27 +306,36 @@ void SystemGetAvailableVideoModes(asIScriptGeneric *g) {
   tVideoModeVec vModes;
   cPlatform::GetAvailableVideoModes(vModes, lMinBpp, lMinRate);
   std::vector<cVector2l> vSizes;
-  std::vector<int> vBpps, vRates;
-  auto add = [&](const cVector2l &avSize, int alBpp, int alRate) {
+  std::vector<int> vBpps;
+  // As retail: a separate list of the rates found, always starting with 30.
+  std::vector<int> vRates = {30};
+  auto addRate = [&](int alRate) {
+    if (alRate > 0 && std::find(vRates.begin(), vRates.end(), alRate) == vRates.end()) vRates.push_back(alRate);
+  };
+  auto add = [&](const cVector2l &avSize, int alBpp) {
     if (avSize.x <= 0 || avSize.y <= 0) return;
     if (bRemoveDuplicates)
       for (const cVector2l &v : vSizes)
         if (v == avSize) return;
     vSizes.push_back(avSize);
     vBpps.push_back(alBpp);
-    vRates.push_back(alRate);
   };
-  for (const cVideoMode &mode : vModes) add(mode.mvScreenSize, mode.mlBitsPerPixel, mode.mlRefreshRate);
+  for (const cVideoMode &mode : vModes) {
+    add(mode.mvScreenSize, mode.mlBitsPerPixel);
+    addRate(mode.mlRefreshRate);
+  }
   // Never hand scripts an empty list: the options menu indexes into it.
   if (vSizes.empty()) {
     cVector2f vWin = Interface<cWindow>::Get()->GetSizeF();
-    add(cVector2l((int)vWin.x, (int)vWin.y), 32, 60);
+    add(cVector2l((int)vWin.x, (int)vWin.y), 32);
   }
+  if (vRates.size() == 1) addRate(60);
   for (size_t i = 0; i < vSizes.size(); ++i) {
     if (sizes) sizes->InsertLast(&vSizes[i]);
     if (bpps) bpps->InsertLast(&vBpps[i]);
-    if (rates) rates->InsertLast(&vRates[i]);
   }
+  if (rates)
+    for (int &rate : vRates) rates->InsertLast(&rate);
 }
 
 // ------------------------------------------------------------------ includes

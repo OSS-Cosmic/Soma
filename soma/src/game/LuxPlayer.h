@@ -32,6 +32,7 @@ class cLuxNode_PlayerStart;
 class cLuxScriptObject;
 class cLuxScriptPlayerState;
 class cLuxScriptMoveState;
+class cLuxStateArchive;
 
 //----------------------------------------------
 
@@ -81,6 +82,7 @@ class cLuxPlayer : public iLuxUpdateable, public iLuxCollideCallbackContainer
 {
 friend class cLuxHelpFuncs;
 friend class cLuxPlayer_SaveData;
+friend class cLuxScriptState;
 public:
   static void Reflect(hpl::IReflection& context);
 	cLuxPlayer();
@@ -244,6 +246,9 @@ public:
 	float GetTimeSincePhysicsObjectInteraction(){ return mfTimeSincePhysicsInteraction; }
 	void ResetTimeSincePhysicsObjectInteraction(){ mfTimeSincePhysicsInteraction = 0; }
 
+	/** Camera moves, attachment, current states; health and body are in cLuxPlayer_SaveData. */
+	void SerializeState(cLuxStateArchive &ar);
+
 private:
 	void InitMembers();
 	void UpdateParentAttach();
@@ -266,6 +271,7 @@ private:
 		float mfSlowdownDist = 0;
 		bool mbMoving = false;
 		void Update(float afTimeStep);
+		void SerializeState(cLuxStateArchive &ar);
 	};
 	struct cScriptRoll
 	{
@@ -273,6 +279,7 @@ private:
 		float mfGoal = 0;
 		float mfSpeedMul = 0;
 		float mfMaxSpeed = 0;
+		void SerializeState(cLuxStateArchive &ar);
 	};
 
 	cLuxScriptObject *mpScriptPlayer;

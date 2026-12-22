@@ -83,6 +83,8 @@ bool RunGlobalFunc(const std::string &asObj, const std::string &asClass, const s
 
 } // namespace
 
+tScriptValueMap &AllGlobalVars() { return gGlobalVars; }
+
 // The cScript_SetGlobalReturn* value, for native callers of cScript_RunGlobalFunc.
 bool GetGlobalReturnBool() { return gGlobalReturn.b; }
 float GetGlobalReturnFloat() { return gGlobalReturn.f; }

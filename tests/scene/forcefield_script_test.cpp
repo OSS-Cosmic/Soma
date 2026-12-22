@@ -3,7 +3,7 @@
 #include "system/Trace.h"
 #include "LuxBase.h"
 #include "scene/World.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptTString.h"
 #include <cassert>
 #include <cstdio>
@@ -16,31 +16,29 @@ static uint64_t expectedID=0;
 static int stubCalls=0;
 static tID StubID(cForceField*) { ++stubCalls; return tID(); }
 static tID StubCreateID(cWorld*,const std::string&,bool,bool) { ++stubCalls; return tID(); }
-static void Register(asIScriptEngine* engine) {
- RegisterMathTypes(engine);
- RegType("cWorld",0,asOBJ_REF|asOBJ_NOCOUNT);
- RegType("cForceField",0,asOBJ_REF|asOBJ_NOCOUNT);
- RegType("iEntity3D",0,asOBJ_REF|asOBJ_NOCOUNT);
- RegType("cForceFieldIterator",0,asOBJ_REF);
+static void Register(IReflection& reflection) {
+ RegisterMathTypes(reflection);
+ reflection.RegType("cWorld",0,asOBJ_REF|asOBJ_NOCOUNT);
+ reflection.RegType("cForceField",0,asOBJ_REF|asOBJ_NOCOUNT);
+ reflection.RegType("iEntity3D",0,asOBJ_REF|asOBJ_NOCOUNT);
+ reflection.RegType("cForceFieldIterator",0,asOBJ_REF);
  for(const char* name:{"eEntityType","eRenderableType","eIDSpace"}) {
-  RegEnum(name); RegEnumValue(name,"zero",0);
+  reflection.RegEnum(name); reflection.RegEnumValue(name,"zero",0);
  }
  // Types referenced by the reflected cForceField/cWorld declarations.
  for(const char* name:{"cBoundingVolume","cMaterial","cFrustum","cLightSpot","cLightPoint","iLight"})
-  RegType(name,0,asOBJ_REF|asOBJ_NOCOUNT);
- {
-  ReflectContext context(ReflectContext::Pass::Bind);
-  cForceField::Reflect(context);
-  cForceFieldIterator::Reflect(context);
-  cWorld::Reflect(context);
- }
- hpl3script::RegisterForceFieldFunctions(engine);
+  reflection.RegType(name,0,asOBJ_REF|asOBJ_NOCOUNT);
+ reflection.SetPass(IReflection::Pass::Bind);
+ cForceField::Reflect(reflection);
+ cForceFieldIterator::Reflect(reflection);
+ cWorld::Reflect(reflection);
+ hpl3script::RegisterForceFieldFunctions(reflection);
  // Production registers implementations before its generated fallback table.
- RegMethod("cForceField","tID GetID()",&GenObj<&StubID>);
- RegMethod("cWorld","tID CreateForceFieldID(const tString&in asName, bool abAutoRemove, bool abStatic)",&GenObj<&StubCreateID>);
- RegGlobalProp("cWorld@ world",&world);
- RegGlobalProp("cForceField@ field",&field);
- RegGlobalProp("const uint64 expectedID",&expectedID);
+ reflection.RegMethod("cForceField","tID GetID()",&GenObj<&StubID>);
+ reflection.RegMethod("cWorld","tID CreateForceFieldID(const tString&in asName, bool abAutoRemove, bool abStatic)",&GenObj<&StubCreateID>);
+ reflection.RegGlobalProp("cWorld@ world",&world);
+ reflection.RegGlobalProp("cForceField@ field",&field);
+ reflection.RegGlobalProp("const uint64 expectedID",&expectedID);
 }
 static void Message(const asSMessageInfo* message,void*) {
  std::fprintf(stderr,"%s:%d: %s\n",message->section,message->row,message->message);
@@ -54,7 +52,7 @@ int main() {
  engine->SetEngineProperty(asEP_ALLOW_UNSAFE_REFERENCES,true);
  engine->SetMessageCallback(asFUNCTION(Message),nullptr,asCALL_CDECL);
  RegisterArrayType(engine); RegisterScriptTString(engine);
- HPL_Assert(RegisterWithProbe(engine,Register,"ForceField script test")==0);
+ HPL_Assert(cReflection(engine).Register(Register,"ForceField script test")==0);
  auto type=engine->GetTypeInfoByDecl("cForceField");
  auto method=type->GetMethodByDecl("tID GetID()");
  HPL_Assert(method && method->GetFuncType()==asFUNC_SYSTEM);

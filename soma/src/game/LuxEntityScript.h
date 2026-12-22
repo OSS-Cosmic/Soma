@@ -19,6 +19,7 @@
 class iLuxEntity;
 
 namespace hpl { class IReflection; }
+class cLuxStateArchive;
 
 class cLuxEntityScript
 {
@@ -91,6 +92,8 @@ public:
 	void TimerClearAll() { m_mapTimers.clear(); }
 
 	static tString NumericTimerId(uint64_t alId);
+	/** Timers and the like; the script object is separate (LuxScriptState.cpp). */
+	void SerializeState(cLuxStateArchive &ar);
 
 	/** Script class of an entity ("" when it has none). */
 	static const tString& GetEntityClassName(iLuxEntity *apEntity);
@@ -110,6 +113,7 @@ private:
 		bool mbPaused;
 		bool mbNumeric;
 		uint64_t mlId;
+		void SerializeState(cLuxStateArchive &ar);
 	};
 
 	iLuxEntity *mpEntity;

@@ -55,7 +55,7 @@ namespace hpl {
 static constexpr uint32_t kHybridCullMaxDraws = 4096;
 static constexpr uint32_t kHybridTranslucentProbeCapacity =
     kObjectSlotCapacity * (RI_NUMBER_FRAMES_FLIGHT + 1);
-static_assert(sizeof(LightProbeRequest) == 16 && sizeof(LightProbeResult) == 16);
+static_assert(sizeof(LightProbeRequest) == 32 && sizeof(LightProbeResult) == 16);
 // Opaque two-phase camera cull. Its candidates get their own ring: the
 // translucent families cap at kHybridCullMaxDraws, but the opaque set is
 // whatever the frustum keeps and is addressed through the much larger

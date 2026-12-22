@@ -32,6 +32,7 @@ class dgSlidingConstraint: public dgBilateralConstraint
 {
 	public:
 	dgFloat32 GetJointPosit () const;
+	void UpdateJointPosit ();
 	dgFloat32 GetJointVeloc () const;
 	dgVector GetJointForce () const;
 	dgFloat32 CalculateStopAccel (dgFloat32 distance, const dgJointCallBackParam* param) const;
