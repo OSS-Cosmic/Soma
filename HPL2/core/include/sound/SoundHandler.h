@@ -30,7 +30,7 @@
 #include "physics/PhysicsWorld.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	
 	class iLowLevelSound;
@@ -77,7 +77,7 @@ namespace hpl {
 	class cSoundEntry
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cSoundEntry(const tString& asName, iSoundChannel* apSound, float afVolume,
 					eSoundEntryType aType, bool ab3D,
 					bool abStream,int alId, 

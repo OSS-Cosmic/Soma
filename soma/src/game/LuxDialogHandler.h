@@ -7,7 +7,7 @@
 #ifndef LUX_DIALOG_HANDLER_H
 #define LUX_DIALOG_HANDLER_H
 
-namespace hpl { class ReflectContext; }
+namespace hpl { class IReflection; }
 
 #include "LuxBase.h"
 
@@ -118,7 +118,7 @@ class cLuxDialogHandler : public iLuxUpdateable
 {
 	friend class cLuxDialogInstance;
 public:
-  static void Reflect(hpl::ReflectContext& context);
+  static void Reflect(hpl::IReflection& context);
 	cLuxDialogHandler();
 	~cLuxDialogHandler();
 

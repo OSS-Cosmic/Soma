@@ -1,7 +1,7 @@
 #include "LuxProp_Script.h"
 #include "LuxMapHelper.h"
 #include "LuxPlayer.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptBind.h"
 #include "scene/Camera.h"
 #include "math/Frustum.h"
@@ -9,6 +9,7 @@
 
 #include "LuxEntityScript.h"
 #include "LuxMap.h"
+#include "Hpl3ScriptHelpers.h"
 
 //////////////////////////////////////////////////////////////////////////
 // LOADER
@@ -253,6 +254,7 @@ void cLuxProp_Script::EnableNavigation() {
       cMath::MatrixRotate(cVector3f(euler[0], euler[1], euler[2]), eEulerRotationOrder_XYZ),
       cMath::MatrixScale(mvMeshScaleOffset * load * GetMeshScaleMul()));
   offset.SetTranslation(cVector3f(position[0], position[1], position[2]));
+  m_mtxBaseEntityOffset = offset;
   mpAgentCharBody->SetEntityOffset(offset);
   mpAgentCharBody->SetEntity(mpMeshEntity);
   mpAgentCharBody->SetActive(IsActive());
@@ -281,8 +283,86 @@ void cLuxProp_Script::Detect(bool detected) {
                  : eLuxEntityMessage_PlayerUndetected);
 }
 
+void cLuxProp_Script::UpdateCheckForDoors(float dt) {
+  if (!mbCheckForDoors || (mfCheckForDoorsCount -= dt) > 0) return;
+  mfCheckForDoorsCount = 0.1f;
+
+  const cVector3f size = mpAgentCharBody->GetSize(), pos = mpAgentCharBody->GetPosition();
+  const cVector3f forward = cMath::MatrixMul3x3(cMath::MatrixRotateY(mpAgentCharBody->GetYaw()), cVector3f(0, 0, -1));
+  cBoundingVolume box;
+  box.SetSize(cVector3f(mfMaxCheckDoorDistance * 1.2f, size.y, mfMaxCheckDoorDistance * 1.2f));
+  box.SetPosition(pos + forward * (mfMaxCheckDoorDistance * 0.5f + size.x * 0.5f));
+  std::vector<iPhysicsBody *> bodies;
+  mpMap->GetPhysicsWorld()->GetBodiesInBV(&box, &bodies);
+
+  float closest = mfMaxCheckDoorDistance;
+  iLuxProp *door = nullptr;
+  for (iPhysicsBody *body : bodies) {
+    if (!body->IsActive() || !body->GetCollide() || body->IsCharacter()) continue;
+    auto *prop = dynamic_cast<iLuxProp *>(static_cast<iLuxEntity *>(body->GetUserData()));
+    if (!prop || prop == this || !prop->GetIsDoor() || !prop->GetIsClosedDoor()) continue;
+    cVector3f delta = body->GetWorldPosition() - pos;
+    delta.y = 0;
+    const float distance = delta.Length() - size.x * 0.5f;
+    if (distance < closest) {
+      closest = distance;
+      door = prop;
+    }
+  }
+  if (!door) return;
+  cLuxEntityMessage message(eLuxEntityMessage_NearDoor);
+  message.mID = (uint64_t)door->GetID();
+  BroadcastMessage(message);
+}
+
+void cLuxProp_Script::UpdateGroundAlign(float dt) {
+  if (!mbAlignWithGround || !mpAgentCharBody->GetEntity() || !mpAgentCharBody->IsOnGround()) return;
+  if ((mfAlignCount -= dt) > 0) return;
+  mfAlignCount = 0.02f;
+
+  const cVector3f forward = cMath::MatrixMul3x3(cMath::MatrixRotateY(mpAgentCharBody->GetYaw()), cVector3f(0, 0, -1));
+  const cVector3f feet = mpAgentCharBody->GetFeetPosition() + forward * (mpAgentCharBody->GetSize().x * mfAlignRayStart);
+  float distance = 0;
+  cVector3f normal;
+  iPhysicsBody *ground = nullptr;
+  if (!Interface<cLuxBase>::Get()->mpMapHelper->GetClosestCharCollider(feet + cVector3f(0, 0.05f, 0), cVector3f(0, -1, 0),
+                                                                        mfAlignMaxRayDistance, &distance, &normal, &ground))
+    return;
+  mvAlignGaps.push_back(distance - 0.05f);
+  if (mvAlignGaps.size() > 3) mvAlignGaps.pop_front();
+  float gap = 0;
+  for (float x : mvAlignGaps) gap += x / mvAlignGaps.size();
+
+  mvGroundAlignPosition = feet - cVector3f(0, gap, 0);
+  cMatrixf offset = m_mtxBaseEntityOffset;
+  offset.SetTranslation(offset.GetTranslation() - cVector3f(0, gap, 0));
+  mpAgentCharBody->SetEntityOffset(offset);
+}
+
+void cLuxProp_Script::UpdateAutoDisable(float dt) {
+  if (!mbAutoDisable || (mfAutoDisableCount -= dt) > 0) return;
+  mfAutoDisableCount = 0.3f;
+  if (PlayerDistance(false) < mfAutoDisableMinDistance) return;
+  if (InPlayerView() && HasSight(0, 0, false)) {
+    mfOutOfSightTime = 0;
+    return;
+  }
+  mfOutOfSightTime += 0.3f;
+  if (mfOutOfSightTime <= 1.0f) return;
+
+  mbAutoDisable = false;
+  mfOutOfSightTime = 0;
+  if (msAutoDisableCallback != "") mpMap->RunTimer(msAutoDisableCallback, msName);
+  SetActive(false);
+}
+
 void cLuxProp_Script::UpdatePropSpecific(float dt) {
-  if (!mpAgentCharBody || !mbUpdateDetection)
+  if (!mpAgentCharBody)
+    return;
+  UpdateCheckForDoors(dt);
+  UpdateGroundAlign(dt);
+  UpdateAutoDisable(dt);
+  if (!IsActive() || !mbUpdateDetection)
     return;
   if (!mbSensesActive || Interface<cLuxBase>::Get()->mpPlayer->IsDead()) {
     ResetDetection();
@@ -293,7 +373,7 @@ void cLuxProp_Script::UpdatePropSpecific(float dt) {
   Detect(mbSeen && mfDetectionTime >= mfMinDetectionTime);
 }
 
-void cLuxProp_Script::ReflectAgent(hpl::ReflectContext &context) {
+void cLuxProp_Script::ReflectAgent(hpl::IReflection &context) {
   using A = cLuxProp_Script;
   auto b = context.Class<A>("cLuxAgent");
   b.Method<&A::PlayerPosition>("const cVector3f& GetPlayerPos()");
@@ -360,6 +440,27 @@ void cLuxProp_Script::ReflectAgent(hpl::ReflectContext &context) {
   b.Adapter<[](A *a, float value) { a->mfEye = value; }>(
       "void SetRelativeEyeHeight(float afX)");
   b.Adapter<[](A *a) { return a->mfEye; }>("float GetRelativeEyeHeight()");
+  b.Method<&A::SetCheckForDoors>("void SetCheckForDoors(bool abX)");
+  b.Adapter<[](A *a) { return a->mbCheckForDoors; }>("bool GetCheckForDoors()");
+  b.Method<&A::SetCheckForDoorsCount>("void SetCheckForDoorsCount(float afX)");
+  b.Method<&A::SetMaxCheckDoorDistance>("void SetMaxCheckDoorDistance(float afX)");
+  b.Adapter<[](A *a) { return a->mfMaxCheckDoorDistance; }>("float GetMaxCheckDoorDistance()");
+  b.Adapter<[](A *a, bool x) { a->mbAlignWithGround = x; }>("void SetAlignEntityWithGroundRay(bool abX)");
+  b.Adapter<[](A *a) { return a->mbAlignWithGround; }>("bool GetAlignEntityWithGroundRay()");
+  b.Adapter<[](A *a, float x) { a->mfAlignRayStart = x; }>("void SetAlignEntityWithGroundRelativeRayStart(float afX)");
+  b.Adapter<[](A *a) { return a->mfAlignRayStart; }>("float GetAlignEntityWithGroundRelativeRayStart()");
+  b.Adapter<[](A *a, float x) { a->mfAlignMaxRayDistance = x; }>("void SetAlignEntityWithGroundMaxRayDistance(float afX)");
+  b.Adapter<[](A *a) { return a->mfAlignMaxRayDistance; }>("float GetAlignEntityWithGroundMaxRayDistance()");
+  b.Adapter<[](A *a) -> const cVector3f & { return a->mvGroundAlignPosition; }>("const cVector3f& GetGroundAlignPosition()");
+  b.Adapter<[](A *a, bool x, float minDistance) {
+    a->mbAutoDisable = x;
+    a->mfAutoDisableMinDistance = minDistance;
+    a->mfAutoDisableCount = a->mfOutOfSightTime = 0;
+  }>("void SetAutoDisableWhenOutOfSightActive(bool abX, float afMinDistance)");
+  b.Adapter<[](A *a, const tString &x) { a->msAutoDisableCallback = x; }>("void SetAutoDisableCallback(const tString&in asFunc)");
+  // Kept for scripts that read it back: nothing here shortens the sight range yet.
+  b.Adapter<[](A *a, bool x) { a->mbSightRangeAffectedByModifiers = x; }>("void SetSightRangeAffectedByModifiers(bool abX)");
+  b.Adapter<[](A *a) { return a->mbSightRangeAffectedByModifiers; }>("bool GetSightRangeAffectedByModifiers()");
   // cLuxAgent handles can hold any entity; only scripted agents have a body.
   auto agent = context.Existing<iLuxEntity>("cLuxAgent");
   agent.Adapter<[](iLuxEntity *e) -> iCharacterBody * {
@@ -374,4 +475,11 @@ void cLuxProp_Script::ReflectAgent(hpl::ReflectContext &context) {
   agent.Adapter<[](iLuxEntity *e, bool x) {
     if (auto *a = dynamic_cast<A *>(e)) a->SetStaticCollider(x);
   }>("void SetStaticCollider(bool abX)");
+  agent.Adapter<[](iLuxEntity *e, bool x) {
+    if (auto *a = hpl3script::ScriptAgent(e)) a->SetSensesActive(x);
+  }>("void SetSensesActive(bool abX)");
+  agent.Adapter<[](iLuxEntity *e) {
+    auto *a = hpl3script::ScriptAgent(e);
+    return a && a->GetSensesActive();
+  }>("bool GetSensesActive()");
 }

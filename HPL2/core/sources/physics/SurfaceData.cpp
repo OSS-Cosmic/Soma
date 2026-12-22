@@ -124,6 +124,8 @@ namespace hpl {
 				pEntity->SetIsSaved(false);
 				//TODO: Offset the sound a bit so that it is not played inside a static object.
 				pEntity->SetPosition(avPos);
+				pEntity->SetParam("mass", apBody->GetMass());
+				pEntity->SetParam("speed", afSpeed);
 			}
 		}
 	}
@@ -232,6 +234,11 @@ namespace hpl {
 					pEntry->SetSpeedMul(fFreq);
 					apBody->GetScrapeSoundEntity()->SetPosition(avPos);
 				}
+				if(apBody->GetScrapeSoundEntity()->GetEvent())
+				{
+					apBody->GetScrapeSoundEntity()->SetPosition(avPos);
+					apBody->GetScrapeSoundEntity()->SetParam(0, fAbsSpeed);
+				}
 			}
 		}
 		///////////////////////////////////////////////
@@ -247,6 +254,7 @@ namespace hpl {
 				{
 					pEntity->FadeIn(3.3f);
 					pEntity->SetPosition(avPos);
+					pEntity->SetParam(0, std::abs(afSpeed));
 
 					pEntity->SetIsSaved(false);
 
@@ -444,6 +452,11 @@ namespace hpl {
 				//Log("Speed: %f Freq: %f\n",fAbsSpeed,fFreq);
 				cSoundEntity *pSound = apBody->GetRollSoundEntity();
 				cSoundEntry *pEntry = pSound->GetSoundEntry(eSoundEntityType_Main, true);
+				if(pSound->GetEvent())
+				{
+					pSound->SetPosition(apBody->GetWorldPosition());
+					pSound->SetParam(0, fRollingSpeed);
+				}
 				if(pEntry)
 				{
 					pEntry->SetSpeedMul(fFreq);
@@ -469,6 +482,7 @@ namespace hpl {
 				{
 					pEntity->FadeIn(3.3f);
 					pEntity->SetPosition(apBody->GetWorldPosition());
+					pEntity->SetParam(0, fRollingSpeed);
 					pEntity->SetIsSaved(false);
 
 					apBody->SetRollSoundEntity(pEntity);

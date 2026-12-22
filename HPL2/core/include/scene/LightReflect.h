@@ -1,12 +1,12 @@
 #pragma once
 
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 
 namespace hpl {
 
 // Script methods shared by iLight and the concrete light types.
 template<class T>
-inline void BindLightMethods(ReflectContext::ClassBinding<T> binding) {
+inline void BindLightMethods(cReflectClass<T> binding) {
   binding.template Method<&T::GetUniqueID>("int GetUniqueID()");
   binding.template Method<&T::UpdateLogic>("void UpdateLogic(float afTimeStep)");
   binding.template Method<&T::SetName>("void SetName(const tString&in asName)");

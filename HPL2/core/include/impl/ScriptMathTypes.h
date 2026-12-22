@@ -2,7 +2,7 @@
 // HPL3-style math value types for AngelScript: cVector2f/3f/4f/2l/3l, cColor,
 // cMatrixf, cQuaternion, cPlanef, cRect2f/2l, tID and tWString, with their
 // operators and constants (cVector3f_Zero, cColor_White, cMath_Pi ...).
-// Registered through the probed helpers in impl/ScriptBind.h.
+// Registered through the IReflection (engine/Engine.h).
 
 #include <angelscript.h>
 
@@ -12,6 +12,8 @@
 #include "math/MathTypes.h"
 #include "math/Matrix.h"
 #include "math/Quaternion.h"
+
+namespace hpl { class IReflection; }
 
 namespace hpl::script {
 
@@ -46,11 +48,11 @@ struct ScriptMatrix {
 };
 
 // Value types and their methods. Call before anything that uses them.
-void RegisterMathTypes(asIScriptEngine *engine);
+void RegisterMathTypes(IReflection &reflection);
 // Global constants (cVector3f_Zero, cMatrixf_Identity, tID_Invalid, cMath_Pi ...).
-void RegisterMathConstants();
+void RegisterMathConstants(IReflection &reflection);
 // tString + tWString / vector / colour / matrix / tID concatenation.
-void RegisterStringExtras();
+void RegisterStringExtras(IReflection &reflection);
 // Default-constructs one of the math value types into `dst`. False for others.
 bool ConstructMathValue(asIScriptEngine *engine, int typeId, void *dst);
 

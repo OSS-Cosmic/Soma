@@ -31,7 +31,7 @@
 #include <ml.h>
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	//---------------------------------------------
 
@@ -44,7 +44,7 @@ namespace hpl {
 	class cMath
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		static ml::float4x4 ToFloat4x4(const cMatrixf& mat) {
 			return ml::float4x4 (
 				mat.m[0][0], mat.m[1][0], mat.m[2][0], mat.m[3][0],

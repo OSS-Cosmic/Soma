@@ -360,12 +360,12 @@ private:
 
 //----------------------------------------------
 
-namespace hpl { class ReflectContext; }
+namespace hpl { class IReflection; }
 
 class cLuxEffectHandler : public iLuxUpdateable
 {
 public:	
-	static void Reflect(hpl::ReflectContext& context);
+	static void Reflect(hpl::IReflection& context);
 	cLuxEffectHandler();
 	~cLuxEffectHandler();
 

@@ -328,14 +328,21 @@ private:
 public:
 
 	/** HPL3 Entity_AttachToEntity: static bodies follow apParentBody (a prop's main body or an area body). */
-	void AttachToParentBody(iLuxEntity *apParent, iPhysicsBody *apParentBody, bool abUseRotation, bool abSnapToParent);
+	void AttachToParentBody(iLuxEntity *apParent, iPhysicsBody *apParentBody, bool abUseRotation, bool abSnapToParent, bool abLocked=true);
 	void DetachFromParent();
+	virtual void AfterWorldLoad();
 	static iPhysicsBody* GetParentAttachBodyOf(iLuxEntity *apParent);
 	/** Body of apParent named asBodyName (exact or "<entity>_<asBodyName>"); empty name gives GetParentAttachBodyOf. */
 	static iPhysicsBody* FindParentAttachBody(iLuxEntity *apParent, const tString &asBodyName);
+	/** The same with "Player" (character body) or "Camera" as parent; false for any other name. */
+	/** Puts the bodies where the parent is now, moving an attached parent first. */
+	void UpdateParentAttach();
+	bool AttachToPlayer(const tString &asParentName, bool abUseRotation, bool abSnapToParent, bool abLocked);
+	/** Transform of the attach parents that are no entities: "Player" and "Camera". */
+	static bool GetPlayerAttachMatrix(const tString &asParentName, cMatrixf &a_mtxOut);
 	void MoveLinearTo(const cVector3f& avGoal, float afAcc, float afMaxSpeed, float afSlowdownDist, bool abResetSpeed, const tString& asCallback="");
 	void MoveAngularTo(	const cMatrixf& a_mtxGoal, float afAcc, float afMaxSpeed, float afSlowdownDist, bool abResetSpeed, bool abUseOffset,
-						const cVector3f &avWorldOffset, const cVector3f &avLocalOffset);
+						const cVector3f &avWorldOffset, const cVector3f &avLocalOffset, const tString& asCallback="");
 	void RotateAtSpeed(	float afAcc, float afGoalSpeed, const cVector3f& avAxis, bool abResetSpeed,
 						bool abUseOffset, const cVector3f &avWorldOffset, const cVector3f &avLocalOffset);
 	void StopMove(bool abCancelCallback=true);
@@ -386,6 +393,13 @@ public:
 	void SetEffectsActive(bool abActive, bool abFadeAndPlaySounds);
 
 	float GetEffectsAlpha(){ return mfEffectsAlpha;}
+	const std::vector<iLight*>& GetLights() const { return mvLights; }
+	const std::vector<cBillboard*>& GetBillboards() const { return mvBillboards; }
+	// Set by the door scripts, for monsters that look for doors to break.
+	void SetIsDoor(bool abX){ mbIsDoor = abX; }
+	bool GetIsDoor() const { return mbIsDoor; }
+	void SetIsClosedDoor(bool abX){ mbIsClosedDoor = abX; }
+	bool GetIsClosedDoor() const { return mbIsClosedDoor; }
 
 	// HPL3 effect base colour (map EffectColorMul * EffectBrightnessMul, or
 	// scripts): tints the prop's billboards and particle systems, not its lights.
@@ -479,7 +493,9 @@ protected:
 	virtual void OnStartMove(){}
 
 	void UpdateAttachedProps(float afTimeStep, bool abForceUpdate);
-	void UpdateParentAttach();
+	void ResolveParentAttach();
+	bool GetParentAttachMatrix(cMatrixf &a_mtxOut);
+	void SetupParentAttachOffsets(bool abSnapToParent, bool abLocked);
 
 	void UpdateAnimation(float afTimeStep);
 
@@ -539,6 +555,10 @@ protected:
 
 	tString msMoveLinearCallback;
 	bool mbMoveLinearCallbackReady = false;
+	tString msMoveAngularCallback;
+	bool mbMoveAngularCallbackReady = false;
+	bool mbIsDoor = false;
+	bool mbIsClosedDoor = false;
 	bool mbMovingLinear;
 	float mfMoveLinearMaxSpeed;
 	float mfMoveLinearAcc;
@@ -595,7 +615,12 @@ protected:
 	bool mbParentAttachUseRotation;
 	bool mbParentAttachResolved;
 	iPhysicsBody *mpParentAttachBody;
+	bool mbParentAttachToPlayer = false; // msParentAttachEntity is "Player" or "Camera"
+	bool mbUpdatingParentAttach = false;
+	bool mbParentAttachLocked = true; // false: moving the prop itself changes its offset
 	std::vector<cMatrixf> mvParentAttachOffsets; // per body; parent-body space
+	std::vector<cMatrixf> mvParentAttachPrevBodies; // where the last update left them
+	cMatrixf m_mtxParentAttachPrevParent;
 
 	tStringVec mvConnectedProps;
 

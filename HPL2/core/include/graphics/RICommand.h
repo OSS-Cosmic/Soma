@@ -381,6 +381,20 @@ struct RICmd {
                                  struct RIQueryPool *pool, uint32_t first,
                                  uint32_t count);
 
+  // [vk] Write the compacted size of `as` into query `index` of a
+  // RI_QUERY_TYPE_ACCEL_COMPACTED_SIZE pool. `as` must have been built with
+  // RI_ACCEL_BUILD_ALLOW_COMPACTION by a command ordered before this one, and
+  // the query must have been reset on a command buffer first.
+  void vk_writeAccelCompactedSize(struct RIDevice *device,
+                                  struct RIQueryPool *pool, uint32_t index,
+                                  struct RIAccelStructure *as);
+  // [vk] Copy `src` into `dst` in compacted form. `dst` is created over
+  // storage of the size the query above reported; `src` stays valid and must
+  // outlive this command's execution.
+  void vk_compactAccelStructure(struct RIDevice *device,
+                                struct RIAccelStructure *dst,
+                                struct RIAccelStructure *src);
+
   // [vk/d3d12] Dynamic-rendering scope (vkCmdBeginRendering/EndRendering).
   void vk_d3d12_beginRendering(struct RIDevice *device,
                                const struct RIBeginRenderingDesc &desc);

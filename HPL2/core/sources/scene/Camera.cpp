@@ -25,7 +25,7 @@
 #include "math/Math.h"
 
 #include "scene/Entity3D.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 
 
@@ -609,7 +609,7 @@ namespace hpl {
 
 namespace hpl {
 
-void cCamera::Reflect(ReflectContext& context) {
+void cCamera::Reflect(IReflection& context) {
   auto binding = context.Class<cCamera>("cCamera");
   // HPL3 cCamera::GetMatrix is the camera's world transform (inverse view).
   binding.Adapter<[](cCamera* c) { return script::ScriptMatrix(cMath::MatrixInverse(c->GetViewMatrix())); }>("cMatrixf GetMatrix()");

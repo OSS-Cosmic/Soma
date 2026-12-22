@@ -38,8 +38,8 @@ cLuxScriptHandler::cLuxScriptHandler() : iLuxUpdateable("LuxScriptHandler")
 	mpLowLevelSystem = Interface<cEngine>::Get()->GetSystem()->GetLowLevel();
 
 	// SOMA (HPL3) script API. The Amnesia script functions are no longer
-	// registered; the statics kept here back Hpl3ScriptAccess (Hpl3ScriptGame.cpp).
-	hpl3script::RegisterHpl3ScriptApi(static_cast<asIScriptEngine*>(mpLowLevelSystem->GetScriptEngineHandle()));
+	// registered; the statics kept here back Hpl3ScriptAccess (Hpl3ScriptEntity.cpp).
+	hpl3script::RegisterHpl3ScriptApi(*Interface<cEngine>::Get()->GetReflection());
 	hpl3script::InstallGameIncludeResolver();
 }
 

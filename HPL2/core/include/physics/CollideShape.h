@@ -25,7 +25,7 @@
 #include "math/BoundingVolume.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	
 	//-----------------------------------------------
@@ -37,7 +37,7 @@ namespace hpl {
 	class iCollideShape
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		iCollideShape(iPhysicsWorld *apWorld) : mlUserCount(0), mpWorld(apWorld) {}
 		virtual ~iCollideShape(){}
 

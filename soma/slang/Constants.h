@@ -212,8 +212,8 @@ SHARED_CONST uint kRayMaskShadow             = 0x04u;
 // Analytic light emitters (sphere / capsule / rect): one procedural AABB
 // instance per light (World.cpp BuildTlas), intersected exactly by the
 // emitter intersection shader (PathTraceCommon.slang emitterIntersect). Only
-// the path tracer and water reflection scatter rays include it; shadow, RC and
-// reflection queries do not, so lights never occlude anything.
+// the path tracer and water reflection scatter rays include it; shadow and reflection queries do not, so lights never
+// occlude anything.
 SHARED_CONST uint kRayMaskEmitter           = 0x08u;
 SHARED_CONST uint kRayMaskAll                = 0xffu;
 // Emitter instance custom index: (light type << shift) | slot (24 bits total).
@@ -303,6 +303,10 @@ SHARED_CONST float kDecalAlphaReject = 0.01f;
 // those in the translucent pass, unlit; on a translucent receiver they stay
 // unlit, the solid and decal types are lit like the G-buffer decals they were.
 SHARED_CONST uint kDecalConfigUnlit = 1u << 31;
+// GpuDecal.decalConfig: the material is Type="Decal". HPL3 drew those into the
+// G-buffer albedo before lighting, without depth writes, so on glass they tint
+// the opaque surface behind the pane (Decal/DecalGlass.3d.slang).
+SHARED_CONST uint kDecalConfigGBuffer = 1u << 30;
 
 // Blend-mode value families (see BlendModes.slang for the shared math).
 // Two DIFFERENT encodings of the same modes — do not mix them up:

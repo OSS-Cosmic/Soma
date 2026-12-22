@@ -25,12 +25,12 @@
 #include "gui/GuiSkin.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cWidgetContextMenu : public iWidgetMenu
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cWidgetContextMenu(cGuiSet *apSet, cGuiSkin *apSkin);
 		~cWidgetContextMenu();
 

@@ -25,6 +25,33 @@ Texture2D<float3> normalTexture;
 [vk::binding(3, 2)]
 RWTexture2DArray<float> aoQuarterTexture;
 
+// Unit vectors for cStandardAmbientOcclusionPass's three presets, using
+// the same float angle increments as the original per-pixel loop.
+static const float2 directions[19] = {
+    // 4 directions
+    float2(1.000000000f, 0.000000000f),
+    float2(-0.000000044f, 1.000000000f),
+    float2(-1.000000000f, -0.000000087f),
+    float2(0.000000012f, -1.000000000f),
+    // 6 directions
+    float2(1.000000000f, 0.000000000f),
+    float2(0.499999975f, 0.866025418f),
+    float2(-0.500000050f, 0.866025375f),
+    float2(-1.000000000f, -0.000000087f),
+    float2(-0.499999899f, -0.866025462f),
+    float2(0.499999920f, -0.866025450f),
+    // 9 directions
+    float2(1.000000000f, 0.000000000f),
+    float2(0.766044418f, 0.642787640f),
+    float2(0.173648100f, 0.984807767f),
+    float2(-0.500000050f, 0.866025375f),
+    float2(-0.939692675f, 0.342019996f),
+    float2(-0.939692533f, -0.342020384f),
+    float2(-0.499999899f, -0.866025462f),
+    float2(0.173648625f, -0.984807674f),
+    float2(0.766044645f, -0.642787369f),
+};
+
 void AccumulateAO(inout float ao, inout float rayPixels, uint sliceIndex,
                   uint2 fullResPos, float stepSizePixels, float2 direction,
                   float3 viewPosKernelCenter, float3 viewNormalKernelCenter,
@@ -85,10 +112,10 @@ void csMain(uint3 did : SV_DispatchThreadID)
     const float smallScaleAOFactor = SMALL_SCALE_AO_AMOUNT * aoScaleFactor * 2.0f;
     const float largeScaleAOFactor = LARGE_SCALE_AO_AMOUNT * aoScaleFactor;
 
-    const uint numDirections = clamp(c.numDirections, 1u, MAX_DIRECTIONS);
+    const uint numDirections = c.numDirections == 4u || c.numDirections == 6u ? c.numDirections : 9u;
     const uint numSteps = clamp(c.numSteps, 1u, 32u);
     const float stepSizePixels = (radiusPixels / 4.0f) / float(numSteps + 1);
-    const float alpha = (2.0f * 3.14159265359f) / float(numDirections);
+    const uint firstDirection = numDirections == 4u ? 0u : (numDirections == 6u ? 4u : 10u);
     // Per SLICE first. Hashing did.xy alone handed all 16 pixels of a 4x4 block
     // the same rotation, so the noise changed only between blocks -- the grid.
     const float3 jitter = JITTER[standardAoJitterIndex(did.xy, sliceIndex)];
@@ -97,8 +124,7 @@ void csMain(uint3 did : SV_DispatchThreadID)
     float largeScaleAO = 0.0f;
     for (uint directionIndex = 0; directionIndex < numDirections; ++directionIndex)
     {
-        const float angle = alpha * float(directionIndex);
-        const float2 direction = RotateDirection(float2(cos(angle), sin(angle)), jitter.xy);
+        const float2 direction = RotateDirection(directions[firstDirection + directionIndex], jitter.xy);
         // Jitter the first sample within the first step.
         float rayPixels = jitter.z * stepSizePixels + 1.0f;
 

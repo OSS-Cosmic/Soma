@@ -6,9 +6,9 @@
 // matter. Usage:
 //
 //   float Abs(float x) { return std::fabs(x); }
-//   RegFunc("float cMath_Abs(float afX)", &Gen<&Abs>);
+//   reflection.RegFunc("float cMath_Abs(float afX)", &Gen<&Abs>);
 //   float Len(const hpl::cVector3f *v) { return v->Length(); }
-//   RegMethod("cVector3f", "float Length() const", &GenObj<&Len>);
+//   reflection.RegMethod("cVector3f", "float Length() const", &GenObj<&Len>);
 //
 // Argument mapping (C++ parameter type -> AngelScript argument):
 //   arithmetic / enum      -> value (int, float, bool, tID-sized ints ...)
@@ -181,33 +181,8 @@ template <auto F> void GenObj(asIScriptGeneric *g) {
                                           (typename T::Args *)nullptr, self);
 }
 
-// Registration helpers. AngelScript marks the engine unusable after any
-// failed registration, so RegisterWithProbe first runs every registration
-// against a throwaway probe engine and then skips the ones that failed there.
-// All registrations must go through these helpers for that to work. Each
-// returns true when the declaration is registered (or already was).
-bool RegType(const char *name, int size, asDWORD flags);
-bool RegInterface(const char *name);
-bool RegInterfaceMethod(const char *type, const char *decl);
-bool RegEnum(const char *name);
-bool RegEnumValue(const char *type, const char *name, int value);
-bool RegFunc(const char *decl, asGENFUNC_t f);
-bool RegMethod(const char *type, const char *decl, asGENFUNC_t f);
 /** Registers array<T> (scriptarray add-on) plus the length() method SOMA's
- * scripts use. */
+ * scripts use. Registration itself goes through IReflection (engine/Engine.h). */
 void RegisterArrayType(asIScriptEngine *engine);
-bool RegBehave(const char *type, asEBehaviours b, const char *decl,
-               asGENFUNC_t f);
-bool RegProp(const char *type, const char *decl, int offset);
-bool RegGlobalProp(const char *decl, void *p);
-asIScriptEngine *RegEngine();
-
-// Runs `registerAll` against a throwaway probe engine (array + tString
-// add-ons, same language properties), then against `engine`, skipping every
-// registration that failed on the probe and global functions that would only
-// differ by return type from one already there. Logs counts and skips under
-// `tag`. Returns the number of registrations that still failed.
-int RegisterWithProbe(asIScriptEngine *engine,
-                      void (*registerAll)(asIScriptEngine *), const char *tag);
 
 } // namespace hpl::script

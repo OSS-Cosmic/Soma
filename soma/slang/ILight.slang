@@ -78,6 +78,9 @@ public interface ILight
     // NEE through sampleEmitter and a bounce ray through hitEmitter integrate
     // exactly what sample() shades, in both the retail and the physical model.
     public bool sampleEmitter(float3 shadingPosW, float surfaceFootprintW, float3 u, out EmitterSample es);
+    // The geometry of sampleEmitter alone (dir, distance, pdfW; Le left 0), for
+    // callers that take the radiance from the ray's hit (hitEmitter).
+    public bool sampleEmitterDir(float3 shadingPosW, float3 u, out EmitterSample es);
     // Ray (origin = shading point, unit dir) against the emitter shape within
     // (0, tMax). On a hit: distance t, radiance Le toward the origin and the pdf
     // sampleEmitter would have had for this direction.
@@ -708,14 +711,12 @@ public extension PointLight : ILight
     // Sphere: uniform cone toward it (every sample visible). Capsule: uniform over
     // its emitting area; back-facing points carry no light (rejected, the pdf
     // keeps them so the estimator stays unbiased).
-    public bool sampleEmitter(float3 x, float surfaceFootprintW, float3 u, out EmitterSample es)
+    public bool sampleEmitterDir(float3 x, float3 u, out EmitterSample es)
     {
         es.Le = float3(0.0); es.dir = float3(0, 0, 1); es.distance = 0.0; es.pdfW = 0.0;
         if (isBox())
         {
             // Uniform over the faces x sees: pdfW = d^2 / (A_vis cos).
-            float3 Lb;
-            if (!emitterRadiance(x, surfaceFootprintW, Lb)) return false;
             float3 y, n;
             float  aVis;
             if (!obbSampleVisibleFace(position, shapeAxisX, shapeAxisY, shapeExtent, x, u, y, n, aVis))
@@ -726,14 +727,12 @@ public extension PointLight : ILight
             float3 dir  = toY / d;
             float  cosY = dot(n, -dir);
             if (cosY <= 0.0) return false;
-            es.Le = Lb; es.dir = dir; es.distance = d;
+            es.dir = dir; es.distance = d;
             es.pdfW = d * d / (aVis * cosY);
             return true;
         }
         float r = sourceRadius;
         if (r <= 0.0) return false;
-        float3 Le;
-        if (!emitterRadiance(x, surfaceFootprintW, Le)) return false;
 
         if (tubeLength() <= 0.0)
         {
@@ -747,7 +746,7 @@ public extension PointLight : ILight
             float3 dir  = mul(float3(sinT * cos(phi), sinT * sin(phi), cosT), basisAround(toC / d));
             float  t;
             if (!raySphere(x, dir, position, r, t)) t = d * cosT;      // grazing rim
-            es.Le = Le; es.dir = dir; es.distance = t;
+            es.dir = dir; es.distance = t;
             es.pdfW = 1.0 / (2.0 * kBrdfPiL * omc);
             return true;
         }
@@ -777,8 +776,17 @@ public extension PointLight : ILight
         float3 dir  = toY / d;
         float  cosY = dot(n, -dir);
         if (cosY <= 0.0) return false;
-        es.Le = Le; es.dir = dir; es.distance = d;
+        es.dir = dir; es.distance = d;
         es.pdfW = d * d / (area * cosY);
+        return true;
+    }
+
+    public bool sampleEmitter(float3 x, float surfaceFootprintW, float3 u, out EmitterSample es)
+    {
+        if (!sampleEmitterDir(x, u, es)) return false;
+        float3 Le;
+        if (!emitterRadiance(x, surfaceFootprintW, Le)) return false;
+        es.Le = Le;
         return true;
     }
 
@@ -928,15 +936,16 @@ public extension SpotLight : ILight
         return any(Le > 0.0);
     }
 
-    public bool sampleEmitter(float3 x, float surfaceFootprintW, float3 u, out EmitterSample es)
+    public bool sampleEmitterDir(float3 x, float3 u, out EmitterSample es)
     {
         es.Le = float3(0.0); es.dir = float3(0, 0, 1); es.distance = 0.0; es.pdfW = 0.0;
         float r = sourceRadius;
         float3 toC = position - x;
         float  d   = length(toC);
         if (r <= 0.0 || d <= r) return false;
-        float3 Le; float shadowFrac;
-        if (!emitterRadiance(x, surfaceFootprintW, Le, shadowFrac)) return false;
+        // Shadows start at the near plane, as sample() ends its segment there.
+        float depthP = dot(x - position, direction);
+        float shadowFrac = (nearClip > 0.0 && depthP > nearClip) ? saturate(1.0 - nearClip / depthP) : 1.0;
         float  omc  = sphereOneMinusCosMax(d, r);
         float  cosT = 1.0 - u.x * omc;
         float  sinT = sqrt(max(0.0, 1.0 - cosT * cosT));
@@ -944,8 +953,17 @@ public extension SpotLight : ILight
         float3 dir  = mul(float3(sinT * cos(phi), sinT * sin(phi), cosT), basisAround(toC / d));
         float  t;
         if (!raySphere(x, dir, position, r, t)) t = d * cosT;
-        es.Le = Le; es.dir = dir; es.distance = t * shadowFrac;       // shadows start at the near plane
+        es.dir = dir; es.distance = t * shadowFrac;       // shadows start at the near plane
         es.pdfW = 1.0 / (2.0 * kBrdfPiL * omc);
+        return true;
+    }
+
+    public bool sampleEmitter(float3 x, float surfaceFootprintW, float3 u, out EmitterSample es)
+    {
+        if (!sampleEmitterDir(x, u, es)) return false;
+        float3 Le; float shadowFrac;
+        if (!emitterRadiance(x, surfaceFootprintW, Le, shadowFrac)) return false;
+        es.Le = Le;
         return true;
     }
 
@@ -1115,7 +1133,7 @@ public extension RectLight : ILight
     }
 
     // Uniform over the part of the rectangle the barn doors leave visible to x.
-    public bool sampleEmitter(float3 x, float surfaceFootprintW, float3 u, out EmitterSample es)
+    public bool sampleEmitterDir(float3 x, float3 u, out EmitterSample es)
     {
         es.Le = float3(0.0); es.dir = float3(0, 0, 1); es.distance = 0.0; es.pdfW = 0.0;
         float3 l = toLightLocal(x);
@@ -1133,10 +1151,19 @@ public extension RectLight : ILight
         float3 dir  = toY / d;
         float  cosY = dot(normal, -dir);
         if (cosY <= 0.0) return false;
-        float3 Le;
-        if (!rectRadiance(x, p, d, surfaceFootprintW, Le)) return false;
-        es.Le = Le; es.dir = dir; es.distance = d;
+        es.dir = dir; es.distance = d;
         es.pdfW = d * d / (aClip * cosY);
+        return true;
+    }
+
+    public bool sampleEmitter(float3 x, float surfaceFootprintW, float3 u, out EmitterSample es)
+    {
+        if (!sampleEmitterDir(x, u, es)) return false;
+        float3 y = x + es.dir * es.distance;
+        float2 p = float2(dot(y - position, right), dot(y - position, up));
+        float3 Le;
+        if (!rectRadiance(x, p, es.distance, surfaceFootprintW, Le)) return false;
+        es.Le = Le;
         return true;
     }
 
@@ -1208,6 +1235,11 @@ public extension DirectionalLight : ILight
         if (!sample(x, surfaceFootprintW, ls)) return false;
         es.Le = ls.Li; es.dir = ls.dir; es.distance = ls.distance;
         return true;
+    }
+
+    public bool sampleEmitterDir(float3 x, float3 u, out EmitterSample es)
+    {
+        return sampleEmitter(x, 0.0, u, es);
     }
 
     public bool hitEmitter(float3 o, float3 dir, float tMax, out float t, out float3 Le, out float pdfW)

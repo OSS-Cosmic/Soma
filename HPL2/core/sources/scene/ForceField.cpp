@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include "math/Math.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 namespace hpl {
 cForceField::cForceField(const tString& name):iRenderable(name) { SetRadius(0); }
@@ -52,7 +52,7 @@ void cForceField::UpdatePulsate(float dt) {
 
 namespace hpl {
 
-void cForceField::Reflect(ReflectContext& context) {
+void cForceField::Reflect(IReflection& context) {
   auto binding = context.Class<cForceField>("cForceField");
   binding.Adapter<[](cForceField* self) { return script::tID(self->mID); }>("tID GetID()");
   // Retail enum values: eEntityType_ForceField = 11, eRenderableType_ForceField = 9.
@@ -132,7 +132,7 @@ void cForceField::Reflect(ReflectContext& context) {
   binding.Getter<&cForceField::mIncSpeed>("const cVector2f& GetPulsateIncSpeed()");
 }
 
-void cForceFieldIterator::Reflect(ReflectContext& context) {
+void cForceFieldIterator::Reflect(IReflection& context) {
   auto binding = context.Class<cForceFieldIterator>("cForceFieldIterator", asOBJ_REF);
   binding.Behaviour(asBEHAVE_ADDREF, "void f()", &script::GenObj<+[](cForceFieldIterator* it) { it->AddRef(); }>);
   binding.Behaviour(asBEHAVE_RELEASE, "void f()", &script::GenObj<+[](cForceFieldIterator* it) { it->Release(); }>);

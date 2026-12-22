@@ -296,7 +296,12 @@ void cLuxArea_Liquid::SplashEffect(iPhysicsBody *apBody, float afSurfaceY)
 	{
 		cSoundEntity *pSound = pWorld->CreateSoundEntity("Splash",pImpact->GetSoundName(),true);
 		
-		if(pSound) pSound->SetPosition(vEffectPos);
+		if(pSound)
+		{
+			pSound->SetPosition(vEffectPos);
+			pSound->SetParam("mass", apBody->GetMass());
+			pSound->SetParam("speed", fSpeed);
+		}
 	}
 }
 

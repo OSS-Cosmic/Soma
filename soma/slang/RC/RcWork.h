@@ -15,12 +15,48 @@
 [vk::binding(51,2)] RWStructuredBuffer<uint2> gRcRayItems;
 // rcPixelRayTrace indirect args (x, y, z) and the item count in word 3.
 [vk::binding(52,2)] RWStructuredBuffer<uint> gRcPixelArgs;
+// Per-pixel light rays of the frame (RcTypes.h "The rays of a frame are traced
+// from a list"), and rcDirectRays' indirect args (x, y, z) with the item count
+// in word 3.
+[vk::binding(77,2)] RWStructuredBuffer<uint2> gRcDirectItems;
+[vk::binding(78,2)] RWStructuredBuffer<uint> gRcDirectArgs;
 uint rcDirOffset(uint slot,uint c)
 {
     return rcDirectionStart(c,gRc.baseSlots)+(slot-rcSlotStart(c,gRc.baseSlots))*rcSide(c)*rcSide(c);
 }
-uint rcLightOffset(uint3 p) { return (p.x+16u*(p.y+16u*p.z))*(kRcLightCapacity+1u); }
-int3 rcLightCell(float3 pos) { return int3(floor(pos/2.0f))-int3(floor(gPerFrame.posW/2.0f))+8; }
+// The lights that can reach `pos` (RcTypes.h "Light lists per world cell").
+// full: every light of the world, 0..count-1; otherwise gRcLights[first+j].
+struct RcLightList { uint first; uint count; bool full; };
+RcLightList rcLightList(float3 pos, uint total)
+{
+    RcLightList list;
+    for (uint level = 0; level < kRcLightLevels; ++level)
+    {
+        int3 cell = int3(rcLightCellAxis(pos.x,gPerFrame.posW.x,level),
+                         rcLightCellAxis(pos.y,gPerFrame.posW.y,level),
+                         rcLightCellAxis(pos.z,gPerFrame.posW.z,level));
+        if (any(cell < 0) || any(cell >= 16)) continue;
+        uint offset = rcLightCellOffset(uint(cell.x),uint(cell.y),uint(cell.z),level);
+        uint count = gRcLights[offset];
+        if (count > rcLightLevelCapacity(level)) continue;
+        list.first = offset+1u;
+        list.count = count;
+        list.full = false;
+        return list;
+    }
+    list.first = 0u;
+    list.count = total;
+    list.full = true;
+    return list;
+}
+// Before a local light is loaded whole: is the surface inside its reach, and
+// not facing away from all of it. `reach` includes the emitter's own span.
+// Most lights of a cell fail here.
+bool rcLightReaches(float3 lightPosition, float reach, float3 position, float3 normal)
+{
+    float3 to = lightPosition - position;
+    return dot(to,to) < reach*reach && dot(to,normal) > -0.25f*reach;
+}
 uint rcRequestGrid() { return rcRequestCount(gRc.screenWidth,gRc.screenHeight,gRc.pixelStride); }
 bool rcPrimary(uint request) { return rcRequestIndex(request) < rcRequestGrid(); }
 // Pixel a registration index visits this frame (jittered inside its cell).
@@ -44,6 +80,30 @@ RcSurface rcSource(uint request)
     s.normal = normalize(rcDecode(float2(n&65535u,n>>16)/65535.0f));
     s.valid = n != 0u;
     return s;
+}
+
+// One shadow ray's answer for a probe's visibility bin (0..15 direction, 16+
+// directional light): `share` of the surface's light came from there.
+void rcVisDeposit(uint slot,uint bin,float share,bool visible)
+{
+    uint lit = uint(round(saturate(share)*255.0f));
+    if (lit == 0u) return;
+    InterlockedAdd(gRcCache[rcVis(slot)+bin],(lit << 16u) | (visible ? lit : 0u));
+}
+// A local light's answer goes to the four bins around its direction, with
+// the weights the resolve reads them back with (StandardLightResolve.h
+// standardLobeVisibility): a bin read for a light always holds its data.
+void rcVisDepositDir(uint slot,float3 dir,float share,bool visible)
+{
+    float2 grid = clamp(rcOct(dir)*float(kRcVisSide)-0.5f,0.0f,float(kRcVisSide-1u));
+    uint2 base = min(uint2(grid),kRcVisSide-2u);
+    float2 f = grid-float2(base);
+    for (uint i = 0; i < 4u; ++i)
+    {
+        uint2 c = uint2(i&1u,i>>1u);
+        float2 w = lerp(1.0f-f,f,float2(c));
+        rcVisDeposit(slot,(base.y+c.y)*kRcVisSide+base.x+c.x,share*w.x*w.y,visible);
+    }
 }
 
 // Split one full-length ray into transparent intervals and a single hit.

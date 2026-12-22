@@ -10,27 +10,19 @@ import ILight;
 import RC.RcCommon;
 #include "RcTriangles.h"
 #include "RcWork.h"
+#include "RcLightRank.h"
 #include "RcVoxel.h"
 
-// Unshadowed diffuse light at a ray hit. Shadowing is applied afterwards to
-// one picked light (rcShadeHit), not traced per light.
-float3 rcBounceLight(RcSurface s, LightSample ls)
-{
-    float cosine = saturate(dot(s.normal,ls.dir));
-    if (cosine <= 0) return float3(0);
-    // A hit on top of a light can sample an unbounded falloff.
-    float3 li = select(isfinite(ls.Li), max(ls.Li,0.0f), float3(0));
-    return li * (cosine/kRcPi);
-}
-
-// One shadowed light at a hit, kept by the reservoir in rcShadeHit.
+// One local light at a hit, kept by the reservoir in rcShadeHit.
 struct RcBounceLight
 {
+    uint type;      // 0 point, 1 spot, 2 area
+    uint slot;
+    float weight;
+    float3 light;   // its unshadowed diffuse contribution (rcBounceLight)
     LightSample ls;
     float reach;
-    float3 light;
-    float weight;
-    uint exclude;   // the light's excludeList (shadow boxes)
+    uint exclude;
     bool valid;
 };
 
@@ -40,22 +32,22 @@ void rcBouncePick(inout RcPick pick, inout RcBounceLight chosen, RcBounceLight c
     if (pick.taken != 0u) chosen = candidate;
 }
 
-// The strongest shadow-casting light at the hit is always traced; every other
-// one goes through the pick (one more traced, divided by its probability). A
-// light that loses the strongest role is handed to the pick then, so each
-// light is seen by exactly one of the two. One coin flip no longer decides
-// whether the dominant light's shadow lands, which showed as blotchy,
-// crawling bounce light.
+// The strongest light at the hit is always traced; every other one goes
+// through the pick (one more traced, divided by its probability). A light that
+// loses the strongest role is handed to the pick then, so each light is seen
+// by exactly one of the two. One coin flip no longer decides whether the
+// dominant light lands, which showed as blotchy, crawling bounce light.
 void rcBouncePush(inout RcPick pick, inout RcBounceLight chosen, inout RcBounceLight strongest,
-                  LightSample ls, float reach, float3 contribution, bool shadowed,
+                  uint type, uint slot, float3 contribution, LightSample ls, float reach,
                   uint exclude)
 {
-    if (!shadowed) return;
     RcBounceLight candidate;
-    candidate.ls = ls;
-    candidate.exclude = exclude;
-    candidate.reach = reach;
+    candidate.type = type;
+    candidate.slot = slot;
     candidate.light = contribution;
+    candidate.ls = ls;
+    candidate.reach = reach;
+    candidate.exclude = exclude;
     candidate.weight = rcShadowLuminance(contribution.x, contribution.y, contribution.z);
     candidate.valid = candidate.weight > 0.0f;
     if (!candidate.valid) return;
@@ -66,6 +58,14 @@ void rcBouncePush(inout RcPick pick, inout RcBounceLight chosen, inout RcBounceL
     }
     else
         rcBouncePick(pick, chosen, candidate);
+}
+
+// Diffuse light a shadowed local light sends to the hit: its sample behind
+// one shadow ray (steady values: bounce light ignores flicker).
+float3 rcBounceTrace(RcSurface s, RcBounceLight l)
+{
+    if (rcTriangleVisibility(s, l.ls, l.reach, 0.0f, float2(0.5f), l.exclude) == 0.0f) return float3(0);
+    return l.light;
 }
 
 // Reconstruct the actual triangle hit, including animated material UVs.
@@ -79,14 +79,6 @@ bool rcLightExcluded(uint type, uint slot)
 {
     return gRcExcludeId == ((type << 30u) | (slot & 0x3fffffffu));
 }
-
-// Bounce lighting uses each light's recent peak (SceneTypes bounce*,
-// iLight::GetSteadyLight): a flickering lamp's direct light animates, its
-// indirect light stays steady instead of every probe trailing the flicker at
-// its own rate.
-PointLight rcSteady(PointLight l) { l.color = l.bounceColor; l.intensity = l.bounceIntensity; l.radius = l.bounceRadius; return l; }
-SpotLight rcSteady(SpotLight l) { l.color = l.bounceColor; l.intensity = l.bounceIntensity; l.radius = l.bounceRadius; return l; }
-RectLight rcSteady(RectLight l) { l.color = l.bounceColor; l.intensity = l.bounceIntensity; l.radius = l.bounceRadius; return l; }
 
 // World position and normal (facing the ray) of a hit, from its triangle.
 RcSurface rcHitSurface(UniformObject obj, RcHit hit, float3 dir,
@@ -139,29 +131,26 @@ float3 rcShadeHit(UniformObject obj, RcHit hit, RcSurface s, StandardRasterVerte
     }
     float3 light = float3(0);
     LightSample ls;
-    // Every light lands unshadowed; the strongest shadow-casting light is
-    // traced, plus one of the rest picked by contribution whose occluded share
-    // is removed divided by its pick probability. Two rays per hit at most
-    // instead of one per light; the probe's moving average absorbs the rest.
+    // Shadowed local lights: the strongest
+    // is traced, plus one of the rest picked by rank and divided by its pick
+    // probability. Two rays per hit at most instead of one per light; the
+    // probe's moving average absorbs the rest.
     RcPick pick = rcPickStart(pickU);
     RcBounceLight chosen = {};
     chosen.valid = false;
     RcBounceLight strongest = {};
     strongest.valid = false;
-    float3 contribution;
     uint np = gPerFrame.pointLightCount, ns = gPerFrame.spotLightCount;
     uint total = np+ns+gPerFrame.areaLightCount;
-    int3 cell = rcLightCell(s.position);
-    uint offset = rcLightOffset(uint3(clamp(cell,0,15)));
-    uint count = gRcLights[offset];
-    bool full = any(cell < 0) || any(cell >= 16) || count > kRcLightCapacity;
-    if (full) count = total;
+    RcLightList list = rcLightList(s.position,total);
+    uint count = list.count;
+    bool full = list.full;
     for (uint j = 0; j < count + gPerFrame.directionalLightCount; ++j)
     {
         uint index;
         if (j >= count) index = total+(j-count);
         else if (full) index = j;
-        else index = gRcLights[offset+1+j];
+        else index = gRcLights[list.first+j];
         bool allCast = gPerFrame.allLightsCastShadows != 0u;
         if (gRcExcludeId != kLightProbeNoExclude)
         {
@@ -171,38 +160,38 @@ float3 rcShadeHit(UniformObject obj, RcHit hit, RcSurface s, StandardRasterVerte
         }
         if (index < np)
         {
+            if (!rcLightReaches(gPointLights[index].position,rcPointReach(index),s.position,s.normal)) continue;
             PointLight l = rcSteady(gPointLights[index]);
             if (l.radius > 0 && !lightExcluded(l.excludeList,s.position,kLightExcludeBounce) &&
                 l.sample(s.position,gRc.baseInterval,ls))
             {
-                contribution = rcBounceLight(s,ls);
-                light += contribution;
-                rcBouncePush(pick,chosen,strongest,ls,l.radius,contribution,l.castsShadow() || allCast,
-                             l.excludeList);
+                // Nothing can shadow an unshadowed light: no ray needed.
+                if (l.castsShadow() || allCast) rcBouncePush(pick,chosen,strongest,0u,index,rcBounceLight(s,ls),ls,l.radius,l.excludeList);
+                else light += rcBounceLight(s,ls);
             }
         }
         else if (index < np+ns)
         {
+            if (!rcLightReaches(gSpotLights[index-np].position,gSpotLights[index-np].bounceRadius,s.position,s.normal)) continue;
             SpotLight l = rcSteady(gSpotLights[index-np]);
             if (l.radius > 0 && !lightExcluded(l.excludeList,s.position,kLightExcludeBounce) &&
                 l.sample(s.position,gRc.baseInterval,ls))
             {
-                contribution = rcBounceLight(s,ls);
-                light += contribution;
-                rcBouncePush(pick,chosen,strongest,ls,l.radius,contribution,l.castsShadow() || allCast,
-                             l.excludeList);
+                // Nothing can shadow an unshadowed light: no ray needed.
+                if (l.castsShadow() || allCast) rcBouncePush(pick,chosen,strongest,1u,index-np,rcBounceLight(s,ls),ls,l.radius,l.excludeList);
+                else light += rcBounceLight(s,ls);
             }
         }
         else if (index < total)
         {
+            if (!rcLightReaches(gAreaLights[index-np-ns].position,gAreaLights[index-np-ns].bounceRadius,s.position,s.normal)) continue;
             RectLight l = rcSteady(gAreaLights[index-np-ns]);
             if (l.radius > 0 && !lightExcluded(l.excludeList,s.position,kLightExcludeBounce) &&
                 l.sample(s.position,gRc.baseInterval,ls))
             {
-                contribution = rcBounceLight(s,ls);
-                light += contribution;
-                rcBouncePush(pick,chosen,strongest,ls,l.radius,contribution,l.castsShadow() || allCast,
-                             l.excludeList);
+                // Nothing can shadow an unshadowed light: no ray needed.
+                if (l.castsShadow() || allCast) rcBouncePush(pick,chosen,strongest,2u,index-np-ns,rcBounceLight(s,ls),ls,l.radius,l.excludeList);
+                else light += rcBounceLight(s,ls);
             }
         }
         else
@@ -220,12 +209,8 @@ float3 rcShadeHit(UniformObject obj, RcHit hit, RcSurface s, StandardRasterVerte
             }
         }
     }
-    float3 occluded = float3(0);
-    if (strongest.valid && rcTriangleVisibility(s,strongest.ls,strongest.reach,0.0f,float2(0.5f),strongest.exclude) == 0)
-        occluded += strongest.light;
-    if (chosen.valid && rcTriangleVisibility(s,chosen.ls,chosen.reach,0.0f,float2(0.5f),chosen.exclude) == 0)
-        occluded += chosen.light * (pick.total / chosen.weight);
-    light = max(light - occluded, 0.0f);
+    if (strongest.valid) light += rcBounceTrace(s, strongest);
+    if (chosen.valid) light += rcBounceTrace(s, chosen) * (pick.total / chosen.weight);
     if (gRc.secondary != 0u && gRc.geometry.w != 0u)
     {
         uint lod = min(7u,uint(rcLod(s.position))+2u);
@@ -341,6 +326,38 @@ void rcTraceAndDeposit(uint slot, uint lod, int3 cell, RcSurface s, float3 dir, 
 // Secondary probes (seeded by last frame's hits, no pixel sees them): rays
 // from their representative record. Visible probes take rays from
 // rcPixelRayClaimBody / rcPixelRayTraceBody instead.
+// Direct light shadows (RcTypes.h "Light visibility"): the kRcVisLightRays
+// lights that contribute most at the surface get a shadow ray each, and the
+// answers go to base probe `slot`, around the direction the light comes from,
+// weighted by the share of those lights' sum they stand for. No random
+// choice: the same lights are traced every frame, so a probe's visibility
+// does not flicker with the pick. Directional lights are traced every time,
+// into their own entries. Steady light values: a lamp's flicker must not
+// disturb its shadow.
+void rcDepositLightVisibility(uint slot, RcSurface s)
+{
+    LightSample ls;
+    RcVisLight top[kRcVisLightRays];
+    rcRankLights(s,top);
+    bool allCast = gPerFrame.allLightsCastShadows != 0u;
+    float all = 0.0f;
+    for (uint k = 0; k < kRcVisLightRays; ++k) all += top[k].weight;
+    for (uint k = 0; k < kRcVisLightRays; ++k)
+    {
+        if (!(top[k].weight > 0.0f)) break;
+        rcVisDepositDir(slot, top[k].ls.dir, top[k].weight / all,
+                        rcTriangleVisibility(s,top[k].ls,top[k].reach,0.0f,float2(0.5f),top[k].exclude) != 0.0f);
+    }
+    for (uint d = 0; d < min(gPerFrame.directionalLightCount,kRcVisSuns); ++d)
+    {
+        DirectionalLight l = gDirectionalLights[d];
+        if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position,gRc.baseInterval,ls) &&
+            dot(s.normal,ls.dir) > 0.0f)
+            rcVisDeposit(slot, kRcVisBins+d, 1.0f,
+                         rcTriangleVisibility(s,ls,l.radius,0.0f,float2(0.5f),l.excludeList) != 0.0f);
+    }
+}
+
 void rcSplitBody(uint3 group, uint lane)
 {
     if (group.x >= gRcCache[rcStats()]) return;
@@ -453,4 +470,10 @@ void rcPixelRayTraceBody(uint item)
     int3 cell = int3(floor(s.position/rcSpacing(lod)));
     RcDepositProbes probes = rcDepositProbes(slot);
     rcTraceAndDeposit(slot,lod,cell,s,rcProbeRayDir(slot,k,s.normal),k,k == 0u,probes);
+    rcDepositLightVisibility(slot,s);
+    if (k < kRcVisNormalRays)
+    {
+        InterlockedAdd(gRcCache[rcVis(slot)+kRcVisNormalAt],rcVisNormalStep(s.normal));
+        InterlockedAdd(gRcCache[rcVis(slot)+kRcVisNormalAt+1u],1u);
+    }
 }

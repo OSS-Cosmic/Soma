@@ -18,8 +18,36 @@ SHARED_CONST uint kRcMaxBaseSlots = 32768u;
 // Probe lifetime: rcLifetime(pixelStride), below.
 SHARED_CONST uint kRcMaxRays = 16u;
 SHARED_CONST uint kRcRequestGroupsX = 4096u;
+// Light lists per world cell (RcPrepare.cs.slang rcLightGrid), two levels of
+// 16^3 cells around the camera: 2 m cells (a 32 m cube), then 8 m cells
+// (128 m) for the surfaces of a large room. A cell stores its count, then up
+// to its level's capacity of light indices. A surface takes the finest level
+// that holds it and did not overflow; outside both it takes every light.
 SHARED_CONST uint kRcLightCapacity = 32u;
-SHARED_CONST uint kRcLightCells = 4096u;
+SHARED_CONST uint kRcLightCapacity1 = 64u;
+SHARED_CONST uint kRcLightCells = 4096u; // per level
+SHARED_CONST uint kRcLightLevels = 2u;
+SLANG_PUBLIC inline uint rcLightLevelCapacity(uint level) { return level == 0u ? kRcLightCapacity : kRcLightCapacity1; }
+SLANG_PUBLIC inline float rcLightCellSize(uint level) { return level == 0u ? 2.0f : 8.0f; }
+// First word of a level in the list buffer, and the buffer's size in words.
+SLANG_PUBLIC inline uint rcLightLevelStart(uint level) { return level == 0u ? 0u : kRcLightCells * (kRcLightCapacity + 1u); }
+SLANG_PUBLIC inline uint rcLightWords() { return kRcLightCells * (kRcLightCapacity + 1u + kRcLightCapacity1 + 1u); }
+// First word of cell (x, y, z), each 0..15, of a level.
+SLANG_PUBLIC inline uint rcLightCellOffset(uint x, uint y, uint z, uint level)
+{
+    return rcLightLevelStart(level) + (x + 16u * (y + 16u * z)) * (rcLightLevelCapacity(level) + 1u);
+}
+// Cell coordinate along one axis of a level for world coordinate `p`, the
+// camera at `camera`: 0..15 inside the level.
+SLANG_PUBLIC inline int rcLightCellAxis(float p, float camera, uint level)
+{
+    float size = rcLightCellSize(level);
+    float a = p / size, b = camera / size;
+    int ia = int(a), ib = int(b);
+    if (float(ia) > a) --ia;
+    if (float(ib) > b) --ib;
+    return ia - ib + 8;
+}
 SHARED_CONST float kRcPi = 3.14159265358979f;
 
 SLANG_PUBLIC struct RcConstants {
@@ -29,21 +57,25 @@ SLANG_PUBLIC struct RcConstants {
     SLANG_PUBLIC uint indirectEnabled;
     SLANG_PUBLIC float baseInterval;
     SLANG_PUBLIC uint tick;
-    SLANG_PUBLIC float minEmitterRadius;
+    SLANG_PUBLIC uint visibilityEnabled; // 1: probes carry light visibility this frame
     SLANG_PUBLIC uint emissionEnabled; // 0: probe hits ignore emissive surfaces (HPL_RC_EMISSION=0)
     SLANG_PUBLIC float screenThickness;
     SLANG_PUBLIC float historyWeight;
     SLANG_PUBLIC uint baseSlots;   // cascade-0 slots, power of two
     SLANG_PUBLIC uint shadowDebug;
-    SLANG_PUBLIC uint4 geometry; // static/dynamic nodes, tracer, reuse cache
+    SLANG_PUBLIC uint4 geometry; // xyz unused; w: reuse cache
     SLANG_PUBLIC uint rays;
     SLANG_PUBLIC uint pixelStride;
     SLANG_PUBLIC uint slots;
     SLANG_PUBLIC uint secondary;
     SLANG_PUBLIC uint voxelCache; // 1: bounce hits on static geometry use RC/RcVoxel.h (HPL_RC_VOXEL=0 disables)
     SLANG_PUBLIC uint adaptive; // 1: settled probes trace fewer rays (HPL_RC_ADAPTIVE=0 disables)
-    SLANG_PUBLIC uint pad1;
-    SLANG_PUBLIC uint pad2;
+    SLANG_PUBLIC uint directEnabled; // 1: per-pixel traced visibility this frame (RcDirect.cs.slang; HPL_RC_DIRECT=0 disables)
+    SLANG_PUBLIC uint directRestEnabled; // 1: one more ray per pixel for the lights past the two strongest (HPL_RC_DIRECT_REST=0 disables)
+    SLANG_PUBLIC uint directSettle; // 1: a light's settled answer is re-traced every kRcDirectSettlePeriod frames (needs last frame's history; HPL_RC_DIRECT_SETTLE=0 disables)
+    SLANG_PUBLIC uint pad3;
+    SLANG_PUBLIC uint pad4;
+    SLANG_PUBLIC uint pad5;
 };
 
 // ---- Static-surface voxel radiance cache (RC/RcVoxel.h) ---------------------
@@ -79,10 +111,125 @@ SLANG_PUBLIC inline uint rcDirectionStart(uint c, uint base) {
     for (uint i = 0; i < c; ++i) n += rcSlots(i, base)*rcSide(i)*rcSide(i);
     return n;
 }
+// ---- Light visibility (direct light shadows) -------------------------------
+// Each base probe keeps how much of the light arriving from each of 4x4
+// octahedral directions is unshadowed, plus one value per directional light.
+// Fed by shadow rays from the pixels that register with the probe
+// (RcSplit.h rcDepositLightVisibility), averaged over frames by rcGather, and
+// interpolated per pixel into a lobe (RcSample.slang rcLightLobe) the light
+// resolve multiplies its analytic lights with.
+SHARED_CONST uint kRcVisSide = 4u;
+SHARED_CONST uint kRcVisBins = 16u;
+SHARED_CONST uint kRcVisSuns = 2u;
+// Words per base probe: 18 frame accumulators (unshadowed << 16 | visible,
+// in 1/255 of a ray's light), 8 history words (two bins each), 1 for the
+// suns, then the mean normal of the surfaces that fed the probe: sum (three
+// 10-bit fields, each surface adds rcVisNormalStep), count, history.
+SHARED_CONST uint kRcVisWords = 30u;
+SHARED_CONST uint kRcVisNormalAt = 27u;
+// Surfaces per frame that add their normal: keeps the 10-bit sums in range.
+SHARED_CONST uint kRcVisNormalRays = 32u;
+SHARED_CONST uint kRcVisHistoryAt = 18u;
+SHARED_CONST uint kRcVisSunHistoryAt = 26u;
+// The a-trous passes of the indirect image also smooth the light lobe, up to
+// this tap spacing (half-resolution pixels): enough to hide the probes' cell
+// structure, short of washing the shadows out.
+SHARED_CONST uint kRcLobeFilterStep = 2u;
+// Rays' worth of light a bin's average remembers.
+SHARED_CONST float kRcVisHistory = 12.0f;
+
+// History of one bin in 16 bits: visibility (8) and rays' worth of light
+// behind it in sixteenths (8), rounded up: a bin fed a little every frame
+// (a weaker light, the rim of a splat) must still add up, or it flips
+// between "no data" and "shadowed" with the number of pixels that fed it.
+SLANG_PUBLIC inline uint rcVisPack(float visibility, float rays)
+{
+    float v = visibility < 0.0f ? 0.0f : (visibility > 1.0f ? 1.0f : visibility);
+    float scaled = rays * 16.0f;
+    uint n = uint(scaled);
+    if (float(n) + 1e-3f < scaled) ++n;
+    return uint(v * 255.0f + 0.5f) | ((n > 255u ? 255u : n) << 8u);
+}
+SLANG_PUBLIC inline float rcVisValue(uint packed) { return float(packed & 255u) / 255.0f; }
+SLANG_PUBLIC inline float rcVisRays(uint packed) { return float((packed >> 8u) & 255u) * 0.0625f; }
+// How far a bin's value is believed over "unshadowed": fully from an eighth
+// of a ray's light on.
+SLANG_PUBLIC inline float rcVisTrust(uint packed)
+{
+    float t = rcVisRays(packed) * 8.0f;
+    return t > 1.0f ? 1.0f : t;
+}
+
+// One surface normal as an increment of the packed sum: 1..15 per axis.
+SLANG_PUBLIC inline uint rcVisNormalStep(float3 n)
+{
+    uint x = uint(n.x * 7.0f + 8.5f), y = uint(n.y * 7.0f + 8.5f), z = uint(n.z * 7.0f + 8.5f);
+    return x | (y << 10u) | (z << 20u);
+}
+// Mean of `count` steps. Shorter than unit when the surfaces disagree.
+SLANG_PUBLIC inline float3 rcVisNormalMean(uint sum, uint count)
+{
+    float scale = 1.0f / (7.0f * float(count > 0u ? count : 1u));
+    float bias = 8.0f * float(count);
+    return float3((float(sum & 1023u) - bias) * scale, (float((sum >> 10u) & 1023u) - bias) * scale,
+                  (float(sum >> 20u) - bias) * scale);
+}
+// The remembered mean normal; 0 is "none yet".
+SLANG_PUBLIC inline uint rcVisNormalPack(float3 n)
+{
+    uint x = uint(n.x * 511.0f + 512.5f), y = uint(n.y * 511.0f + 512.5f), z = uint(n.z * 511.0f + 512.5f);
+    return x | (y << 10u) | (z << 20u);
+}
+SLANG_PUBLIC inline float3 rcVisNormalUnpack(uint packed)
+{
+    return float3((float(packed & 1023u) - 512.0f) / 511.0f, (float((packed >> 10u) & 1023u) - 512.0f) / 511.0f,
+                  (float(packed >> 20u) - 512.0f) / 511.0f);
+}
+// How much a probe fed by surfaces of mean normal `probe` says about a
+// surface facing `normal`: a probe of another surface in the same cell (the
+// wall at the foot of this floor) holds that surface's shadows. Never zero,
+// so a pixel with only such probes still gets an answer.
+SLANG_PUBLIC inline float rcVisAgreement(uint packed, float3 normal)
+{
+    if (packed == 0u) return 0.25f;
+    float3 probe = rcVisNormalUnpack(packed);
+    float d = probe.x * normal.x + probe.y * normal.y + probe.z * normal.z;
+    d = d < 0.0f ? 0.0f : (d > 1.0f ? 1.0f : d);
+    return 0.02f + 0.98f * d * d;
+}
+
+// A frame's accumulator folded into a bin's history. `fresh`: the probe's
+// slot was claimed this frame, its history belongs to another place.
+SLANG_PUBLIC inline uint rcVisBlend(uint history, uint accumulated, bool fresh)
+{
+    float value = rcVisValue(history);
+    float rays = fresh ? 0.0f : rcVisRays(history);
+    float lit = float(accumulated >> 16u) / 255.0f;
+    float visible = float(accumulated & 65535u) / 255.0f;
+    if (lit > 0.0f)
+    {
+        float total = rays + lit;
+        value = (value * rays + visible) / total;
+        rays = total < kRcVisHistory ? total : kRcVisHistory;
+    }
+    return rcVisPack(value, rays);
+}
+
+// The per-pixel lobe in one RGBA32_UINT texel: four 6-bit bins per word, and
+// a directional light's visibility in the top byte of words 0 and 1.
+SLANG_PUBLIC inline uint rcLobeEncode(float visibility, uint steps)
+{
+    float v = visibility < 0.0f ? 0.0f : (visibility > 1.0f ? 1.0f : visibility);
+    return uint(v * float(steps) + 0.5f);
+}
+SLANG_PUBLIC inline float rcLobeBin(uint word, uint k) { return float((word >> (6u * k)) & 63u) / 63.0f; }
+SLANG_PUBLIC inline float rcLobeSun(uint word) { return float(word >> 24u) / 255.0f; }
+
 // 8 words per slot. Base probes additionally own 16 packed irradiance
-// samples, two secondary hit records and one entry in the active list.
+// samples, two secondary hit records, one entry in the active list and
+// their light visibility (kRcVisWords, after the four statistics words).
 SLANG_PUBLIC inline uint rcCacheWords(uint slots, uint base) {
-    return slots*8u + base*41u + 4u;
+    return slots*8u + base*41u + 4u + base*kRcVisWords;
 }
 // 19 signed bits per world coordinate, plus three bits of spatial LOD.
 // Cascade identity is implicit in the table partition.
@@ -167,24 +314,6 @@ SLANG_PUBLIC inline float4 rcMergeInterval(float4 nearRadiance, float4 farRadian
                   nearRadiance.w * farRadiance.w);
 }
 
-// Above 1 only where a light with glass emission maps is shadowed
-// (RcShadowCommon.h rcFixtureLight): there the ratio also carries what the
-// fixture's glass sends compared with the light's analytic estimate, and one
-// ray that meets glass stands for those that meet housing.
-SHARED_CONST float kRcVisibilityMax = 8.0f;
-// Rays a pixel sends at a fixture's glass each frame (rcFixtureLight).
-SHARED_CONST uint kRcFixtureRays = 4u;
-
-SLANG_PUBLIC inline float rcVisibilityRatio(float visible, float total)
-{
-    if (!(total > 1.0e-6f)) return 1.0f;
-    float v = visible / total;
-    return v < 0.0f ? 0.0f : (v > kRcVisibilityMax ? kRcVisibilityMax : v);
-}
-
-SHARED_CONST uint kRcTileSize = 16u;
-SHARED_CONST uint kRcTileCapacity = 64u;
-
 SLANG_PUBLIC inline float rcEdgeWeight(float error, float tolerance)
 {
     float t = rcAbs(error) / tolerance;
@@ -256,20 +385,6 @@ SLANG_PUBLIC inline uint rcSpecularCascade(float alpha, uint count)
 // most this factor (specular occlusion against coarse-cascade leaks).
 SHARED_CONST float kRcSpecularLeak = 4.0f;
 
-// ---- Specular shadow weighting ----------------------------------------------
-// The shadow pass has no material, so it ranks lights for the specular
-// visibility ratio with GGX D at this representative roughness.
-SHARED_CONST float kRcShadowSpecAlpha = 0.3f;
-
-// GGX normal distribution D(NoH, alpha), the specular weight of a light.
-SLANG_PUBLIC inline float rcSpecularWeight(float noh, float alpha)
-{
-    float a2 = alpha * alpha;
-    float n = noh < 0.0f ? 0.0f : (noh > 1.0f ? 1.0f : noh);
-    float d = n * n * (a2 - 1.0f) + 1.0f;
-    return a2 / (kRcPi * d * d);
-}
-
 // ---- Emitters --------------------------------------------------------------
 
 // Near plane of the retired point-light shadow cube (StandardPointShadowNear):
@@ -279,12 +394,6 @@ SLANG_PUBLIC inline float rcPointShadowNear(float reach)
 {
     float n = reach * 0.01f;
     return n < 0.01f ? 0.01f : (n > 0.05f ? 0.05f : n);
-}
-
-SLANG_PUBLIC inline float rcEmitterTrim(float radius, float reach)
-{
-    float nearPlane = rcPointShadowNear(reach);
-    return radius > nearPlane ? radius : nearPlane;
 }
 
 // Concentric (Shirley-Chiu) map of [0,1)^2 onto the unit disk: area
@@ -311,44 +420,14 @@ SLANG_PUBLIC inline float rcIgn(float px, float py)
     return v - float(int(v));
 }
 
-// Per-pixel, per-frame sample position. IGN is linear in the pixel, so a
-// shifted grid only adds a constant; the second axis uses IGN of the
-// transposed pixel, a different gradient, so a frame's points fill the disk
-// instead of lying on one line. An R2 step over frames integrates it.
-SLANG_PUBLIC inline float2 rcShadowSample(uint px, uint py, uint tick, uint light)
-{
-    float t = float((tick + 7u * light) & 4095u);
-    float ux = rcIgn(float(px), float(py)) + t * 0.7548776662f;
-    float uy = rcIgn(float(py), float(px)) + t * 0.5698402910f;
-    return float2(ux - float(int(ux)), uy - float(int(uy)));
-}
-
-// Uniform for the per-pixel light pick, decorrelated from the disk samples.
-SLANG_PUBLIC inline float rcShadowPickSample(uint px, uint py, uint tick)
-{
-    float u = rcIgn(float(px) * 3.0f + float(py), float(py) * 3.0f - float(px)) + float(tick & 4095u) * 0.6180339887f;
-    return u - float(int(u));
-}
-
-// ---- Checkerboard shadow tracing ---------------------------------------------
-// The shadow pass runs at half width: thread (x', y) traces the pixel of a
-// checkerboard that alternates every frame, so each pixel is traced every
-// other frame and the temporal pass fills the rest from its traced neighbours.
-SLANG_PUBLIC inline uint2 rcCheckerPixel(uint x, uint y, uint tick)
-{
-    return uint2(2u * x + ((y + tick) & 1u), y);
-}
-
-SLANG_PUBLIC inline bool rcCheckerTraced(uint x, uint y, uint tick)
-{
-    return ((x + y + tick) & 1u) == 0u;
-}
-
 // ---- Debug views (HPL_RC_DEBUG) ---------------------------------------------
-// 1 contact shadows, 5 tracer, 6 tile load, 7 history length, 8 indirect
-// diffuse, 9 direct specular, 10 indirect specular, 11 probe confidence
-// (white) / age (red), 12 directional (sun) visibility; anything else: off.
-SHARED_CONST uint kRcDebugMax = 12u;
+// 7 least local visibility of the probes' lobe, 8 indirect diffuse, 9 direct
+// specular, 10 indirect specular, 11 probe confidence (white) / age (red),
+// 12 directional (sun) visibility of the lobe, 13 per-pixel traced visibility
+// (r, g: the two local lights, b: first sun), 14 traced visibility of the
+// remaining lights (r) and how far it has replaced the lobe (g); any other
+// non-zero value: direct diffuse.
+SHARED_CONST uint kRcDebugMax = 14u;
 #ifdef __cplusplus
 SLANG_PUBLIC inline uint rcParseDebugView(const char *v)
 {
@@ -360,21 +439,6 @@ SLANG_PUBLIC inline uint rcParseDebugView(const char *v)
 }
 #endif
 
-// ---- Temporal light reservoir (chandra algorithm/ris.rs, ReSTIR DI) -------
-// Per pixel: the light picked for the non-strongest share, its sample count M
-// and ratio = weightSum / p_hat(light), where p_hat is the luminance of the
-// light's unshadowed power at that pixel. Reused next frame with weight
-// p_hat_now(light) * ratio, so lights that proved visible keep being chosen.
-SHARED_CONST float kRcReservoirMaxM = 20.0f;
-SHARED_CONST uint kRcReservoirNone = 0xffffu;
-
-SLANG_PUBLIC struct RcReservoir {
-    SLANG_PUBLIC uint light; // kRcReservoirNone: empty
-    SLANG_PUBLIC uint hash;  // 8-bit identity of the light
-    SLANG_PUBLIC float m;
-    SLANG_PUBLIC float ratio;
-};
-
 #ifdef __cplusplus
 SLANG_PUBLIC inline uint rcFloatBits(float v) { uint u; std::memcpy(&u, &v, 4); return u; }
 SLANG_PUBLIC inline float rcBitsFloat(uint u) { float v; std::memcpy(&v, &u, 4); return v; }
@@ -382,44 +446,6 @@ SLANG_PUBLIC inline float rcBitsFloat(uint u) { float v; std::memcpy(&v, &u, 4);
 SLANG_PUBLIC inline uint rcFloatBits(float v) { return asuint(v); }
 SLANG_PUBLIC inline float rcBitsFloat(uint u) { return asfloat(u); }
 #endif
-
-SLANG_PUBLIC inline uint2 rcReservoirPack(RcReservoir r)
-{
-    float m = r.m < 0.0f ? 0.0f : (r.m > 255.0f ? 255.0f : r.m);
-    uint x = (r.light & 0xffffu) | (uint(m + 0.5f) << 16) | ((r.hash & 255u) << 24);
-    return uint2(x, rcFloatBits(r.ratio));
-}
-
-SLANG_PUBLIC inline RcReservoir rcReservoirUnpack(uint2 v)
-{
-    RcReservoir r;
-    r.light = v.x & 0xffffu;
-    r.m = float((v.x >> 16) & 255u);
-    r.hash = v.x >> 24;
-    r.ratio = rcBitsFloat(v.y);
-    if (!(r.ratio >= 0.0f) || !(r.ratio < 3.0e38f)) { r.ratio = 0.0f; r.light = kRcReservoirNone; }
-    if (r.m <= 0.0f) r.light = kRcReservoirNone;
-    return r;
-}
-
-// Caps a reused reservoir's history (chandra clamp_samples): fewer samples
-// with proportionally less weight, so stale choices age out.
-SLANG_PUBLIC inline RcReservoir rcReservoirClamp(RcReservoir r, float maxM)
-{
-    if (r.m > maxM) { r.ratio *= maxM / r.m; r.m = maxM; }
-    return r;
-}
-
-// 8-bit identity of a light from its emitter size and reach: a different light
-// landing on the same index after the list changes is rejected. Callers pass
-// the steady reach (SceneTypes bounceRadius), not the animated one, so a
-// flicker that moves the radius keeps its reservoir.
-SLANG_PUBLIC inline uint rcLightHash(uint type, float radius, float reach)
-{
-    uint h = rcFloatBits(radius) * 0x9e3779b1u ^ rcFloatBits(reach) * 0x85ebca77u ^ (type + 1u) * 0xc2b2ae3du;
-    h ^= h >> 15; h *= 0x2c1b3c6du; h ^= h >> 12;
-    return h >> 24;
-}
 
 // ---- LOD band (chandra cache.rs iter_lods) -------------------------------
 // Probes of LOD floor(level) cover a position; only in the last kRcLodBand
@@ -438,16 +464,6 @@ SLANG_PUBLIC inline float2 rcLodBlend(float level)
     t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
     return float2(lower, t);
 }
-
-// ---- Software BVH leaf flags ----------------------------------------------
-// A leaf's slotPlusOne is (object slot + 1) | flags.
-SHARED_CONST uint kRcNodeShadow = 0x80000000u;   // blocks shadow rays
-SHARED_CONST uint kRcNodeBounce = 0x40000000u;   // visible to bounce rays
-SHARED_CONST uint kRcNodeTwoSided = 0x20000000u; // shadow rays hit both faces
-SHARED_CONST uint kRcNodeSlotMask = 0x1fffffffu;
-
-SLANG_PUBLIC inline uint rcPackNode(uint slot, uint flags) { return ((slot + 1u) & kRcNodeSlotMask) | flags; }
-SLANG_PUBLIC inline uint rcNodeSlot(uint packed) { return (packed & kRcNodeSlotMask) - 1u; }
 
 // ---- Bounded shadow-ray budget ------------------------------------------
 // Streaming weighted reservoir with one uniform: each candidate of weight w is
@@ -481,10 +497,6 @@ SLANG_PUBLIC inline RcPick rcPickAdd(RcPick r, float w)
     if (r.u >= 1.0f) r.u = 0.99999994f;
     return r;
 }
-
-// Lights whose share of the remaining power is below this are taken as
-// unoccluded instead of traced.
-SHARED_CONST float kRcShadowMinShare = 0.005f;
 
 SLANG_PUBLIC inline float rcShadowLuminance(float r, float g, float b)
 {
@@ -608,35 +620,11 @@ SLANG_PUBLIC inline float rcQualityWeight(float stored)
     return w < 0.0f ? 0.0f : (w > 1.0f ? 1.0f : w);
 }
 
-// ---- Shadow denoiser -------------------------------------------------------
-// Frames of history a pixel may accumulate; 1/len is the blend of a new
-// sample, so a converged pixel averages the last ~32 frames.
-SHARED_CONST float kRcHistoryMax = 32.0f;
-
-SLANG_PUBLIC inline float rcHistoryBlend(float length)
-{
-    float len = length < 1.0f ? 1.0f : length;
-    float a = 1.0f / len;
-    return a < 1.0f / kRcHistoryMax ? 1.0f / kRcHistoryMax : a;
-}
-
-// B3-spline taps of the 5x5 a-trous kernel (sum 1 per axis).
-SLANG_PUBLIC inline float rcAtrousTap(int offset)
-{
-    int o = offset < 0 ? -offset : offset;
-    return o == 0 ? 0.375f : (o == 1 ? 0.25f : (o == 2 ? 0.0625f : 0.0f));
-}
-
 // 3-tap B-spline weights (1/4, 1/2, 1/4) of the 3x3 a-trous kernel.
 SLANG_PUBLIC inline float rcAtrousTap3(int offset)
 {
     return offset == 0 ? 0.5f : ((offset == 1 || offset == -1) ? 0.25f : 0.0f);
 }
-
-// SVGF luminance edge stop: neighbours whose filtered luminance differs from
-// the centre by more than kRcLumSigma standard deviations of the centre's
-// temporal estimate barely contribute, so penumbra edges survive the a-trous.
-SHARED_CONST float kRcLumSigma = 4.0f;
 
 // Screen-space indirect diffuse denoise (RcFilter.cs.slang rcIndirect*):
 // frames of temporal history, the factor the history may sit from this
@@ -646,21 +634,119 @@ SHARED_CONST float kRcIndirectHistoryMax = 24.0f;
 SHARED_CONST float kRcIndirectFollow = 2.0f;
 SHARED_CONST uint kRcIndirectPasses = 4u;
 
-// Width, in standard deviations of the raw 5x5 neighbourhood, of the window
-// history is clamped to: 1.5 after a disocclusion, 5.5 once 16+ frames deep.
-SLANG_PUBLIC inline float rcClampWidth(float length)
+// ---- Per-pixel traced light visibility (RcDirect.cs.slang) ------------------
+// The probes' lobe resolves shadows at probe spacing, and lights from similar
+// directions share its bins. The kRcDirectLights strongest local lights of a
+// pixel (and the directional lights) get a shadow ray of their own instead,
+// aimed at a point of the emitter's disk, accumulated over frames and smoothed
+// per light. One word per pixel names the lights: two 13-bit light indices
+// (points, spots, areas; the order of gRcLights) and this frame's five ray
+// answers (local 0, local 1, sun 0, sun 1, rest). The resolve takes a light's
+// visibility from here when its index is stored.
+//
+// Every other shadow-casting light of the pixel (directional lights past
+// kRcVisSuns included) shares the "rest" ray: each frame it goes to one of
+// them, picked with probability proportional to its unshadowed diffuse light
+// there (rcReservoirTake). Its answer averages over frames to
+// sum(light * visibility) / sum(light) of those lights, which is the factor
+// their summed diffuse light is dimmed by. The resolve gives it to each of
+// them, in place of the lobe once it has history (kRcDirectRestTrust).
+SHARED_CONST uint kRcDirectLights = 2u;
+SHARED_CONST uint kRcDirectIdBits = 13u;
+SHARED_CONST uint kRcDirectNone = 0x1fffu;
+SHARED_CONST uint kRcDirectRestBit = 4u;  // rcDirectBit index of the rest ray
+SHARED_CONST uint kRcDirectBitMask = 31u;
+// rcRankLightsDirect: the rest ray's light is directional light (id - this).
+SHARED_CONST uint kRcDirectSunId = 0x8000u;
+SHARED_CONST float kRcDirectHistoryMax = 16.0f;
+// The rest ray answers for a different light each frame: a longer history.
+SHARED_CONST float kRcDirectRestHistoryMax = 32.0f;
+// Frames of rest history before it has fully replaced the lobe.
+SHARED_CONST float kRcDirectRestTrust = 4.0f;
+// The rest ray is skipped (lit) where its lights give less than this share of
+// the pixel's unshadowed light: their shadows could change it by no more.
+SHARED_CONST float kRcDirectRestMinShare = 0.03f;
+// History may sit this far from the mean of this frame's rays around the
+// pixel: a moved shadow is followed, a penumbra's average is kept.
+SHARED_CONST float kRcDirectFollow = 0.35f;
+SHARED_CONST uint kRcDirectPasses = 2u; // a-trous, steps 1 and 2
+// Emitters smaller than this still get a (narrow) penumbra.
+SHARED_CONST float kRcMinEmitterRadius = 0.01f;
+
+// Settled answers. A light's ray is skipped, and last frame's answer reused,
+// where that answer is fully lit or fully shadowed (within kRcDirectSettle),
+// has a full history, and the four pixels around it agree. Such a pixel
+// still traces every kRcDirectSettlePeriod frames (rcDirectSettleTraced), one
+// pixel of each 2x2 block a frame, so a shadow that arrives is seen in the
+// block at once; the answer it changes is no longer settled, which puts its
+// neighbours back to a ray every frame.
+SHARED_CONST float kRcDirectSettle = 0.02f;
+SHARED_CONST uint kRcDirectSettlePeriod = 4u;
+SLANG_PUBLIC inline bool rcDirectSettleTraced(uint x, uint y, uint tick)
 {
-    float t = length / 16.0f;
-    t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
-    return 1.5f + 4.0f * t;
+    return ((x + 2u * y + tick) & (kRcDirectSettlePeriod - 1u)) == 0u;
+}
+// A settled value: 1 lit, 0 shadowed, -1 neither.
+SLANG_PUBLIC inline int rcDirectSettledValue(float v)
+{
+    return v <= kRcDirectSettle ? 0 : (v >= 1.0f - kRcDirectSettle ? 1 : -1);
 }
 
-// Segment a shadow ray traces before stopping `trim` short of the emitter.
-SLANG_PUBLIC inline float rcShadowSegment(float distance, float trim)
+// The rays of a frame are traced from a list (RcDirect.cs.slang rcDirectRays),
+// one item per pixel that has any: a skipped ray then costs nothing, where in
+// the per-pixel pass it would wait for the pixels of its group that trace.
+// Item x: pixel (x | y << 16). Item y: the rcDirectBit indices to trace
+// (kRcDirectBitMask) | the rest ray's light << 8 (16 bits, kRcDirectSunId set
+// for a directional light). The item pass runs kRcDirectRowItems items per
+// dispatch row, so the row count stays inside the dispatch limit at any size.
+SHARED_CONST uint kRcDirectRayGroup = 64u;
+SHARED_CONST uint kRcDirectRowGroups = 1024u;
+SHARED_CONST uint kRcDirectRowItems = 65536u; // kRcDirectRayGroup * kRcDirectRowGroups
+SLANG_PUBLIC inline uint rcDirectItemRows(uint items) { return (items + kRcDirectRowItems - 1u) / kRcDirectRowItems; }
+SLANG_PUBLIC inline uint rcDirectItemPixel(uint x, uint y) { return x | (y << 16u); }
+SLANG_PUBLIC inline uint rcDirectItemRays(uint mask, uint restId) { return (mask & kRcDirectBitMask) | ((restId & 0xffffu) << 8u); }
+SLANG_PUBLIC inline uint rcDirectItemMask(uint rays) { return rays & kRcDirectBitMask; }
+SLANG_PUBLIC inline uint rcDirectItemRest(uint rays) { return (rays >> 8u) & 0xffffu; }
+// The word with the answers in `shadowed` (rcDirectBit indices) cleared.
+SLANG_PUBLIC inline uint rcDirectClear(uint word, uint shadowed)
 {
-    float end = distance - trim;
-    return end > 0.0f ? end : 0.0f;
+    return word & ~((shadowed & kRcDirectBitMask) << (2u * kRcDirectIdBits));
 }
 
+SLANG_PUBLIC inline uint rcDirectPack(uint id0, uint id1, uint bits)
+{
+    uint a = id0 < kRcDirectNone ? id0 : kRcDirectNone;
+    uint b = id1 < kRcDirectNone ? id1 : kRcDirectNone;
+    return a | (b << kRcDirectIdBits) | ((bits & kRcDirectBitMask) << (2u * kRcDirectIdBits));
+}
+SLANG_PUBLIC inline uint rcDirectId(uint word, uint k) { return (word >> (kRcDirectIdBits * k)) & kRcDirectNone; }
+SLANG_PUBLIC inline float rcDirectBit(uint word, uint k) { return float((word >> (2u * kRcDirectIdBits + k)) & 1u); }
+// Slot holding light `id` in `word`; kRcDirectLights when it is not there.
+SLANG_PUBLIC inline uint rcDirectSlot(uint word, uint id)
+{
+    if (id >= kRcDirectNone) return kRcDirectLights;
+    for (uint k = 0u; k < kRcDirectLights; ++k)
+        if (rcDirectId(word, k) == id) return k;
+    return kRcDirectLights;
+}
+// The rest ray is traced on half the pixels each frame, the other half the
+// next: true where pixel (x, y) has one in frame `tick`. The temporal pass
+// keeps a pixel's history in the frames between.
+SLANG_PUBLIC inline bool rcDirectRestTraced(uint x, uint y, uint tick) { return ((x + y + tick) & 1u) == 0u; }
+// One-entry weighted reservoir over a stream of lights, from one random
+// number. `sum`: the weights so far, this light's `w` included. True: this
+// light replaces the held one. Each light ends up held with probability
+// w / (final sum).
+SLANG_PUBLIC inline bool rcReservoirTake(float sum, float u, float w) { return w > 0.0f && u * sum < w; }
+// The random number for the next light of the stream: `u` rescaled within
+// the side the test fell on, so it stays uniform and independent of the test.
+SLANG_PUBLIC inline float rcReservoirNext(float sum, float u, float w)
+{
+    if (!(w > 0.0f)) return u;
+    float x = u * sum;
+    float others = sum - w > 1e-20f ? sum - w : 1e-20f;
+    float next = x < w ? x / w : (x - w) / others;
+    return next < 0.0f ? 0.0f : (next > 0.99999994f ? 0.99999994f : next);
+}
 
 HOST_NAMESPACE_END

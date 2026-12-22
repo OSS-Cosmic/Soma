@@ -14,7 +14,7 @@ class cLuxPathfinder final : public iLuxEntityComponent {
 public:
   explicit cLuxPathfinder(iLuxEntity *entity)
       : iLuxEntityComponent(entity, 1) {}
-  static void Reflect(hpl::ReflectContext &context);
+  static void Reflect(hpl::IReflection &context);
   void Update(float dt) override;
   void MoveTo(const cVector3f &pos, float freq, bool exact,
               const tString &callback, bool inMap);
@@ -32,14 +32,40 @@ public:
   cAINodeContainer *GetNodeContainer();
   cAINode *GetNodeFromName(const tString &name);
 
+  ///////////////////////////
+  // Queries, all relative to the current node container
+  bool CheckFreePath(const cVector3f &start, const cVector3f &target);
+  /** A node between minDist and maxDist from pos: the closest, or a random one. */
+  cAINode *GetNodeAtPos(const cVector3f &pos, float minDist, float maxDist, bool closest, bool posFreePath,
+                        bool agentFreePath, cAINode *skip, int rayNum, unsigned flags, bool skipUsed);
+  /** The closest node in range from which pos can be seen. */
+  cAINode *GetNodeInPosLOS(const cVector3f &pos, float minDist, float maxDist, bool agentFreePath);
+  /** Plans a path without following it; read it with the GetPathNodeArray functions. */
+  bool BuildPathNodeArrayToPos(const cVector3f &pos);
+
 private:
   cLuxCharMover *Mover();
   bool Plan();
   void Halt();
+  cVector3f SearchStart(iCharacterBody *body) const;
+  bool Reached(iCharacterBody *body, const cVector3f &pos) const;
+  bool AgentHasFreePath(cAINode *node);
+  bool NodeIsUsedAsGoal(cAINode *node);
   void Notify(int id);
   cAINodeContainer *nodes = nullptr;
   tString containerName = "humanoid";
   float maxHeight = 0.41f;
+  tString nodeName = "Default";
+  int minEdges = 2, maxEdges = 6;
+  float maxEdgeDistance = 5;
+  bool nodeIsAtCenter = false;
+  struct cPathNode {
+    cAINode *node;
+    float distance; // along the path from its start
+  };
+  std::vector<cPathNode> pathArray;
+  float pathArrayLength = 0;
+  std::deque<float> goalDistances; // squared, of the last updates
   std::deque<cLuxTrackNode> track;
   int index = 0;
   bool active = false, paused = false, loop = false, waiting = false;

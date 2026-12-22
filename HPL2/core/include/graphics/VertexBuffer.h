@@ -146,8 +146,8 @@ public:
   uint32_t StreamAllocationVersion() const { return m_streamAllocationVersion; }
   uint32_t GeometryGeneration() const { return m_generation; }
   // Revision of the CPU shadow data only: GeometryGeneration minus the
-  // MarkGpuWritten bumps. For CPU-side readers of GetFloatArray (the radiance
-  // cascades software BVH), which see nothing new when only the GPU wrote.
+  // MarkGpuWritten bumps. For CPU-side readers of GetFloatArray, which see
+  // nothing new when only the GPU wrote.
   uint32_t CpuGeneration() const { return m_generation - m_gpuWriteCount; }
   // The streams in `aTypes` were rewritten on the GPU (compute skinning) and
   // the CPU shadow data was not. Bumps the generations so the BLAS refits,
@@ -165,6 +165,21 @@ public:
   }
   void BuildBlas(RICmd *cmd, RIDevice *device,
                  cGraphics::FrameContext *cntx);
+  // Counts every BLAS build or refit recorded by any vertex buffer. A refit
+  // keeps the BLAS address, so a TLAS that wants to skip its own rebuild
+  // compares this instead of its instance records.
+  static uint64_t BlasBuildSerial() { return s_blasBuildSerial; }
+
+  // A static mesh's BLAS is built once and traced for the rest of the map, so
+  // it is built with ALLOW_COMPACTION and later swapped for a compacted copy.
+  // That takes a few frames: the compacted size has to come back from the GPU
+  // first. While this is true, call UpdateBlasCompaction once a frame, before
+  // reading accelStructure() -- the swap changes the BLAS address. Vulkan only;
+  // elsewhere the BLAS just stays as built.
+  bool BlasCompactionPending() const { return m_blasCompactState != 0; }
+  void UpdateBlasCompaction(RICmd *cmd, RIDevice *device);
+  // Releases the shared compacted-size query pool. Before device teardown.
+  static void DisposeBlasCompaction(RIDevice *device);
 
   cVertexBuffer *CreateCopy(eVertexBufferType aType,
                             eVertexBufferUsageType aUsageType,
@@ -261,6 +276,14 @@ protected:
   const RIBuffer *m_blasIndexBuffer = nullptr;
   uint64_t m_blasUpdateScratchSize = 0;
   uint32_t m_blasRefitCount = 0; // refits since the last full build
+  inline static uint64_t s_blasBuildSerial = 0;
+
+  // 0 none, 1 waiting for a free size query, 2 size query recorded.
+  uint8_t m_blasCompactState = 0;
+  uint32_t m_blasCompactQuery = UINT32_MAX;
+  uint64_t m_blasCompactTimeline = 0; // graphics timeline value of the query
+  uint64_t m_blasStorageBytes = 0;
+  void CancelBlasCompaction();
 
   size_t m_indexBufferActiveCopy = 0;
   size_t m_indexBufferCapacity = 0; // bytes allocated in m_indexBuffer

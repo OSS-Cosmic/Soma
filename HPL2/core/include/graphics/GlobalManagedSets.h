@@ -244,6 +244,15 @@ public:
   uint32_t submitOpaqueMesh(uint64_t cookie, uint32_t frame, cVertexBuffer *vb,
                             iRenderable &mesh, uint32_t materialId);
 
+  // Same resident-payload reuse for a caller with its own object data. `build`
+  // only runs on a miss. `extraKey` covers the inputs the mesh's transform and
+  // draw revisions do not; the UV matrix and force fields are not covered at
+  // all, so materials that use them must go through submitObject.
+  using MeshDescBuilder = ObjectSubmitDesc (*)(void *context);
+  uint32_t submitMesh(uint64_t cookie, uint32_t frame, cVertexBuffer *vb,
+                      iRenderable &mesh, uint32_t materialId, uint32_t extraKey,
+                      MeshDescBuilder build, void *context);
+
   // === Public state (same names as the former cHybridRenderer members) ===
 
   RIBindlessDescriptorSet m_bindlessSet;
@@ -271,6 +280,7 @@ public:
     uint32_t drawRevision = 0;
     int transformRevision = 0;
     uint32_t meshMaterial = 0;
+    uint32_t meshExtraKey = 0;
     uint32_t lastSubmitFrame = UINT32_MAX;
     // Previous-frame GPU modelMat (row-major float4x4), staged into
     // UniformObject.prevModelMat for motion vectors. prevModelMat is the matrix

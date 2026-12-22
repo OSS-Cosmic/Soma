@@ -16,8 +16,11 @@
 #include <new>
 #include <string>
 
+#include "LuxEntityMessage.h"
 #include "impl/ScriptBind.h"
 #include "impl/ScriptMathTypes.h"
+
+namespace hpl { class IReflection; }
 
 namespace hpl3script {
 
@@ -68,44 +71,43 @@ extern const MemberDecl kInterfaceMethods[];
 extern const size_t kInterfaceMethodCount;
 extern const char *const kGlobalFunctions[];
 extern const size_t kGlobalFunctionCount;
-extern const char *const kGlobalConsts[];
-extern const size_t kGlobalConstCount;
 extern const MemberDecl kCasts[]; // {derived, base}
 extern const size_t kCastCount;
-extern const char *const kArrayMethods[];
-extern const size_t kArrayMethodCount;
 
 // Registration entry points.
-void RegisterMathFunctions(asIScriptEngine *engine);
-void RegisterGameFunctions(asIScriptEngine *engine); // cLux_, cScript_, Entity_, map (Hpl3ScriptGame.cpp)
-void RegisterImGuiFunctions(asIScriptEngine *engine);
-void RegisterScreenTextFunctions(asIScriptEngine *engine); // cLux_ParseString*, cLux_DrawHint/ScreenText (Hpl3ScriptScreenText.cpp)
-void RegisterPostEffectFunctions(asIScriptEngine *engine); // post effects + tone mapping (Hpl3ScriptPostEffect.cpp)
-void RegisterTimers();
-void RegisterGameplayPhysicsFunctions(asIScriptEngine *engine);
-void RegisterForceFieldFunctions(asIScriptEngine *engine);
-void RegisterSoundFunctions(asIScriptEngine *engine); // cSound_ globals + cSoundEntry (Hpl3ScriptSound.cpp)
+void RegisterMathFunctions(hpl::IReflection &reflection);
+void RegisterGameFunctions(hpl::IReflection &reflection); // cLux_, cInput_, logging; calls the ones below (Hpl3ScriptGame.cpp)
+void RegisterScriptArgFunctions(hpl::IReflection &reflection); // cScript_ (Hpl3ScriptArgs.cpp)
+void RegisterEntityFunctions(hpl::IReflection &reflection); // Entity_ (Hpl3ScriptEntity.cpp)
+void RegisterPropFunctions(hpl::IReflection &reflection); // Prop_, Lamp_, SwingDoor_, ... (Hpl3ScriptProps.cpp)
+void RegisterTerminalFunctions(hpl::IReflection &reflection); // Terminal_ (Hpl3ScriptTerminal.cpp)
+void RegisterImGuiFunctions(hpl::IReflection &reflection);
+void RegisterScreenTextFunctions(hpl::IReflection &reflection); // cLux_ParseString*, cLux_DrawHint/ScreenText (Hpl3ScriptScreenText.cpp)
+void RegisterPostEffectFunctions(hpl::IReflection &reflection); // post effects + tone mapping (Hpl3ScriptPostEffect.cpp)
+void RegisterGameplayPhysicsFunctions(hpl::IReflection &reflection);
+void RegisterForceFieldFunctions(hpl::IReflection &reflection);
+void RegisterSoundFunctions(hpl::IReflection &reflection); // cSound_ globals (Hpl3ScriptSound.cpp)
 // cScript_SetGlobalArgString from engine code (dialog response selection).
 void SetGlobalFuncArgString(int i, const std::string &x);
 void SetGlobalFuncArgBool(int i, bool x);
 void SetGlobalFuncArgInt(int i, int x);
 void SetGlobalFuncArgFloat(int i, float x);
-void RegisterMapCallFunctions(asIScriptEngine *engine); // cLuxMap ScriptPrepare/SetArg/Execute (Hpl3ScriptMapCall.cpp)
-void RegisterWorldFxFunctions(asIScriptEngine *engine); // light/billboard/particle/effects globals (Hpl3ScriptWorldFx.cpp)
-// Last value a script passed to cScript_SetGlobalReturnBool/Float (Hpl3ScriptGame.cpp).
+void RegisterWorldFxFunctions(hpl::IReflection &reflection); // light/billboard/particle globals (Hpl3ScriptWorldFx.cpp)
+// Last value a script passed to cScript_SetGlobalReturnBool/Float (Hpl3ScriptArgs.cpp).
 bool GetGlobalReturnBool();
 float GetGlobalReturnFloat();
 int GetGlobalReturnInt();
+const std::string &GetGlobalReturnString();
 hpl::cVector3f GetGlobalReturnVector3f();
 // A new reference-counted script struct (TypeKind::RefStruct, refcount 1) to
 // return through a handle; NULL for unknown types (Hpl3ScriptRegister.cpp).
 void *NewScriptRefStruct(const char *asTypeName);
 // cLuxEntityMessageData (refcount 1) for OnRecieveMessage, and dropping that reference.
-void *NewEntityMessageData(int alX, const std::string &asX);
+void *NewEntityMessageData(const cLuxEntityMessage &aMessage);
 void ReleaseEntityMessageData(void *apData);
 // "file:line function" of the script code calling the current binding ("" outside scripts).
 std::string ScriptCallerInfo();
-void RegisterMathExtraFunctions(asIScriptEngine *engine); // cMath_ functions hpl::cMath lacks (Hpl3ScriptMath.cpp) // cImGui extras, cLux_ ImGui globals (Hpl3ScriptImGui.cpp)
+void RegisterMathExtraFunctions(hpl::IReflection &reflection); // cMath_ functions hpl::cMath lacks (Hpl3ScriptMath.cpp) // cImGui extras, cLux_ ImGui globals (Hpl3ScriptImGui.cpp)
 
 // Game only: resolve '#include' through the resource file index.
 void InstallGameIncludeResolver();
@@ -113,17 +115,10 @@ void InstallGameIncludeResolver();
 // Registers the whole HPL3 API: types, enums, constants, hand-written
 // implementations, then stubs for everything else. Returns the number of
 // declarations that failed to register (logged).
-int RegisterHpl3ScriptApi(asIScriptEngine *engine);
+int RegisterHpl3ScriptApi(hpl::IReflection &reflection);
 
 // Default-constructs a value of a registered value type into `dst` (used by
 // stubs returning values). Returns false for unknown types.
 bool ConstructDefaultValue(asIScriptEngine *engine, int typeId, void *dst);
-
-// Vetoes handle downcasts (cast<Derived>(base)) of real objects that are not
-// of the derived type.
-void SetCastCheck(const char *derived, bool (*check)(void *));
-
-// Statistics of stub calls, for the debug log.
-void LogStubSummary();
 
 } // namespace hpl3script

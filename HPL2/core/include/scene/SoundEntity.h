@@ -22,9 +22,10 @@
 
 #include "scene/Entity3D.h"
 #include "sound/SoundTypes.h"
+#include <map>
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cSoundHandler;
 	class cSoundEntityData;
@@ -60,7 +61,7 @@ namespace hpl {
 	{
 	friend class cSoundEntityChannelCallback;
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cSoundEntity(const tString& asName,cSoundEntityData *apData,
 						cSoundEntityManager *apSoundEntityManager,
 						cWorld *apWorld,
@@ -111,6 +112,12 @@ namespace hpl {
 
 		int GetCreationID(){ return mlCreationID; }
 
+		/** Event parameters (HPL3). Ignored for .snt sounds; unset parameters are 0. */
+		void SetParam(const tString& asName, float afValue);
+		void SetParam(int alIdx, float afValue);
+		float GetParam(const tString& asName) const;
+		float GetParam(int alIdx) const;
+
 		static void AddGlobalCallback(iSoundEntityGlobalCallback *apCallback);
 		static void RemoveGlobalCallback(iSoundEntityGlobalCallback *apCallback);
 
@@ -122,12 +129,14 @@ namespace hpl {
 
 		float GetListenerSqrLength();
 		void UpdateEvent(float afTimeStep);
+		void RunStartCallbacks();
 
 		iSoundEvent *mpEvent = NULL;
 		float mfEventFadeVolume = 1;  // fade multiplier
 		float mfEventFadeTarget = 1;
 		float mfEventFadeSpeed = 0;
 		bool mbEventStarted = false;
+		std::map<tString, float> m_mapParams;
 
 		cSoundEntityManager *mpSoundEntityManager;
 		cSoundHandler *mpSoundHandler;

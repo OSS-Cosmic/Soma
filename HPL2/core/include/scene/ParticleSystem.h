@@ -28,7 +28,7 @@
 namespace tinyxml2 { class XMLElement; }
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	//----------------------------------------------------
 
@@ -78,7 +78,7 @@ namespace hpl {
 	{
 	friend class iParticleEmitter;
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cParticleSystem(	const tString asName,cParticleSystemData *apData, 
 							cResources *apResources, cGraphics *apGraphics);
 		~cParticleSystem();

@@ -1,10 +1,10 @@
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 #include "system/String.h"
 
 namespace hpl {
 
-void cString::Reflect(ReflectContext& context) {
+void cString::Reflect(IReflection& context) {
   context.Function<&cString::To16Char>("tWString cString_To16Char(const tString &in asString)");
   context.Function<&cString::To8Char>("tString cString_To8Char(const tWString &in awsString)");
   context.Function<&cString::S16BitToUTF8>("tString cString_S16BitToUTF8(const tWString&in awsString)");
@@ -41,6 +41,16 @@ void cString::Reflect(ReflectContext& context) {
   context.Function<&cString::ReplaceCharTo>("tString cString_ReplaceCharTo(const tString&in aString, const tString&in asOldChar, const tString&in asNewChar)");
   context.Function<&cString::ReplaceCharToW>("tWString cString_ReplaceCharToW(const tWString&in aString, const tWString&in asOldChar, const tWString&in asNewChar)");
   context.Function<&cString::ReplaceStringTo>("tString cString_ReplaceStringTo(const tString&in aString, const tString&in asOldString, const tString&in asNewString)");
+  context.Function<&cString::ReplaceStringToW>("tWString cString_ReplaceStringToW(const tWString&in aString, const tWString&in asOldString, const tWString&in asNewString)");
+  // Position of a single character, -1 when the string does not have it.
+  context.Function<[](const std::string& s, int8_t c) -> int {
+    const size_t pos = s.find(static_cast<char>(c));
+    return pos == std::string::npos ? -1 : static_cast<int>(pos);
+  }>("int cString_GetFirstCharPos(const tString&in aString, int8 alChar)");
+  context.Function<[](const std::string& s, int8_t c) -> int {
+    const size_t pos = s.rfind(static_cast<char>(c));
+    return pos == std::string::npos ? -1 : static_cast<int>(pos);
+  }>("int cString_GetLastCharPos(const tString&in aString, int8 alChar)");
   context.Function<&cString::GetLastChar>("tString cString_GetLastChar(const tString&in aString)");
   context.Function<&cString::GetLastCharW>("tWString cString_GetLastCharW(const tWString&in aString)");
   context.Function<&cString::GetFirstStringPos>("int cString_GetFirstStringPos(const tString&in aString, const tString&in aChar)");
@@ -67,7 +77,7 @@ void cString::Reflect(ReflectContext& context) {
   context.Function<&cString::RemoveSlashAtEndW>("tWString cString_RemoveSlashAtEndW(const tWString&in asPath)");
 }
 
-void ReflectSystem(ReflectContext& context) {
+void ReflectSystem(IReflection& context) {
   cString::Reflect(context);
 }
 

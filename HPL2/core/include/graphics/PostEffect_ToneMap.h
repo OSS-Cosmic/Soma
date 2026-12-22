@@ -32,6 +32,7 @@
 #include <map>
 
 namespace hpl {
+  class IReflection;
 
 class cPostEffectParams_ToneMap : public iPostEffectParams {
 public:
@@ -66,6 +67,7 @@ private:
 
 class cPostEffect_ToneMap : public iPostEffect {
 public:
+  static void Reflect(hpl::IReflection& context);
     cPostEffect_ToneMap(cGraphics *apGraphics, cResources *apResources,
                         iPostEffectType *apType);
     ~cPostEffect_ToneMap();

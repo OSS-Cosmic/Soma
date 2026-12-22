@@ -23,6 +23,12 @@ enum RIQueryType_e {
   // "Did any sample pass" -- the result is 0 or a non-zero value with no
   // defined magnitude.
   RI_QUERY_TYPE_OCCLUSION_BINARY,
+  // [vk] Size in bytes an acceleration structure built with
+  // RI_ACCEL_BUILD_ALLOW_COMPACTION would occupy after a compacting copy.
+  // Written by RICmd::vk_writeAccelCompactedSize instead of begin/end. Init
+  // fails on the other backends, and on a device without acceleration
+  // structures.
+  RI_QUERY_TYPE_ACCEL_COMPACTED_SIZE,
 };
 
 struct RIQueryPoolDesc {

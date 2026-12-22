@@ -136,78 +136,41 @@ void PreloadProject(const std::string &asName, bool) {
 }
 void PreloadGroup(const std::string &, bool, bool) {}
 
-// cSoundEntity overloads HPL2 lacks.
-void SoundEntityFadeIn2(cSoundEntity *e, float afSpeed, float afTargetVol) {
-  if (!e) return;
-  e->SetVolume(afTargetVol);
-  e->FadeIn(afSpeed);
-}
-void SoundEntitySetScriptableIsSaved(cSoundEntity *, bool) {}
-
-// cSoundEntry members HPL2 names differently.
-bool Valid(cSoundEntry *e) {
-  cSoundHandler *h = Handler();
-  return e && h && h->IsValid(e, e->GetId());
-}
-void EntryStop(cSoundEntry *e, bool) { if (Valid(e)) e->Stop(); }
-bool EntryIsPlaying(cSoundEntry *e) { return Valid(e) && e->GetChannel() && e->GetChannel()->IsPlaying(); }
-void EntrySetVolume(cSoundEntry *e, float afX) { if (Valid(e)) e->SetDefaultVolume(afX); }
-void EntrySetSpeed(cSoundEntry *e, float afX) { if (Valid(e)) e->SetDefaultSpeed(afX); }
-float EntryGetElapsedTime(cSoundEntry *e) {
-  return Valid(e) && e->GetChannel() ? (float)e->GetChannel()->GetElapsedTime() : 0.0f;
-}
-float EntryGetTotalTime(cSoundEntry *e) {
-  return Valid(e) && e->GetChannel() ? (float)e->GetChannel()->GetTotalTime() : 0.0f;
-}
-void EntrySetPosition(cSoundEntry *e, const cVector3f &avPos) {
-  if (Valid(e) && e->GetChannel()) e->GetChannel()->SetPosition(avPos);
-}
-
 } // namespace
 
-void RegisterSoundFunctions(asIScriptEngine *) {
-  RegFunc("cSoundEntry@ cSound_Play( const tString&in asName, bool abLoop, float afVolume, const cVector3f&in avPos, float afMinDist, float afMaxDist, eSoundEntryType aEntryType, bool abRelative, bool ab3D, int alPriorityModifier, bool abStream, bool abNonBlockedLoad)",
+void RegisterSoundFunctions(hpl::IReflection &reflection) {
+  reflection.RegFunc("cSoundEntry@ cSound_Play( const tString&in asName, bool abLoop, float afVolume, const cVector3f&in avPos, float afMinDist, float afMaxDist, eSoundEntryType aEntryType, bool abRelative, bool ab3D, int alPriorityModifier, bool abStream, bool abNonBlockedLoad)",
           &Gen<&Play>);
-  RegFunc("cSoundEntry@ cSound_PlayGuiStream( const tString&in asFileName, bool abLoop, float afVolume, const cVector3f&in avPos, eSoundEntryType aEntryType)",
+  reflection.RegFunc("cSoundEntry@ cSound_PlayGuiStream( const tString&in asFileName, bool abLoop, float afVolume, const cVector3f&in avPos, eSoundEntryType aEntryType)",
           &Gen<&PlayGuiStream>);
-  RegFunc("cSoundEntry@ cSound_PlayGui(const tString&in asName, bool abLoop, float afVolume, const cVector3f&in avPos, eSoundEntryType aEntryType)",
+  reflection.RegFunc("cSoundEntry@ cSound_PlayGui(const tString&in asName, bool abLoop, float afVolume, const cVector3f&in avPos, eSoundEntryType aEntryType)",
           &Gen<&PlayGui>);
-  RegFunc("cSoundEntry@ cSound_PlaySoundEntityGui(const tString&in asName, bool abLoop, float afVolume, eSoundEntryType aEntryType, const cVector3f&in avPos)",
+  reflection.RegFunc("cSoundEntry@ cSound_PlaySoundEntityGui(const tString&in asName, bool abLoop, float afVolume, eSoundEntryType aEntryType, const cVector3f&in avPos)",
           &Gen<&PlaySoundEntityGui>);
-  RegFunc("cSoundEntry@ cSound_GetEntry(const tString&in asName)", &Gen<&GetEntry>);
-  RegFunc("void cSound_SetSilent(bool abX)", &Gen<&SetSilent>);
-  RegFunc("bool cSound_GetSilent()", &Gen<&GetSilent>);
-  RegFunc("bool cSound_Stop(const tString&in asName, bool abPlayEnd)", &Gen<&Stop>);
-  RegFunc("void cSound_StopAll(uint mTypes, bool abPlayEnd)", &Gen<&StopAll>);
-  RegFunc("void cSound_PauseAll(uint mTypes)", &Gen<&PauseAll>);
-  RegFunc("void cSound_ResumeAll(uint mTypes)", &Gen<&ResumeAll>);
-  RegFunc("void cSound_FadeOutAll(uint mTypes, float afFadeSpeed, bool abDisableStop)", &Gen<&FadeOutAll>);
-  RegFunc("bool cSound_IsPlaying(const tString&in asName)", &Gen<&IsPlaying>);
-  RegFunc("bool cSound_IsValid(cSoundEntry @apEntry, int alID)", &Gen<&IsValid>);
-  RegFunc("int cSound_SetGlobalVolume(float afVolume, uint mAffectedTypes, int alId)", &Gen<&SetGlobalVolume>);
-  RegFunc("int cSound_SetGlobalSpeed(float afSpeed, uint mAffectedTypes, int alId)", &Gen<&SetGlobalSpeed>);
-  RegFunc("int cSound_FadeGlobalVolume(float afDestVolume, float afSpeed, uint mAffectedTypes, int alId, bool abDestroyIdAtDest)",
+  reflection.RegFunc("cSoundEntry@ cSound_GetEntry(const tString&in asName)", &Gen<&GetEntry>);
+  reflection.RegFunc("void cSound_SetSilent(bool abX)", &Gen<&SetSilent>);
+  reflection.RegFunc("bool cSound_GetSilent()", &Gen<&GetSilent>);
+  reflection.RegFunc("bool cSound_Stop(const tString&in asName, bool abPlayEnd)", &Gen<&Stop>);
+  reflection.RegFunc("void cSound_StopAll(uint mTypes, bool abPlayEnd)", &Gen<&StopAll>);
+  reflection.RegFunc("void cSound_PauseAll(uint mTypes)", &Gen<&PauseAll>);
+  reflection.RegFunc("void cSound_ResumeAll(uint mTypes)", &Gen<&ResumeAll>);
+  reflection.RegFunc("void cSound_FadeOutAll(uint mTypes, float afFadeSpeed, bool abDisableStop)", &Gen<&FadeOutAll>);
+  reflection.RegFunc("bool cSound_IsPlaying(const tString&in asName)", &Gen<&IsPlaying>);
+  reflection.RegFunc("bool cSound_IsValid(cSoundEntry @apEntry, int alID)", &Gen<&IsValid>);
+  reflection.RegFunc("int cSound_SetGlobalVolume(float afVolume, uint mAffectedTypes, int alId)", &Gen<&SetGlobalVolume>);
+  reflection.RegFunc("int cSound_SetGlobalSpeed(float afSpeed, uint mAffectedTypes, int alId)", &Gen<&SetGlobalSpeed>);
+  reflection.RegFunc("int cSound_FadeGlobalVolume(float afDestVolume, float afSpeed, uint mAffectedTypes, int alId, bool abDestroyIdAtDest)",
           &Gen<&FadeGlobalVolume>);
-  RegFunc("int cSound_FadeGlobalSpeed(float afDestSpeed, float afSpeed, uint mAffectedTypes, int alId, bool abDestroyIdAtDest)",
+  reflection.RegFunc("int cSound_FadeGlobalSpeed(float afDestSpeed, float afSpeed, uint mAffectedTypes, int alId, bool abDestroyIdAtDest)",
           &Gen<&FadeGlobalSpeed>);
-  RegFunc("float cSound_GetGlobalVolume(eSoundEntryType aType)", &Gen<&GetGlobalVolume>);
-  RegFunc("float cSound_GetGlobalSpeed(eSoundEntryType aType)", &Gen<&GetGlobalSpeed>);
-  RegFunc("float cSound_GetGlobalVolumeFromId(int alId)", &Gen<&GetGlobalVolumeFromId>);
-  RegFunc("float cSound_GetGlobalSpeedFromId(int alId)", &Gen<&GetGlobalSpeedFromId>);
-  RegFunc("bool cSound_CheckSoundIsBlocked(const cVector3f&in avSoundPosition)", &Gen<&CheckSoundIsBlocked>);
-  RegFunc("void cSound_PreloadProject(const tString&in asName, bool abNonBlockingLoad)", &Gen<&PreloadProject>);
-  RegFunc("void cSound_PreloadGroup(const tString&in asInternalPath, bool abNonBlockingLoad, bool abSubGroups)",
+  reflection.RegFunc("float cSound_GetGlobalVolume(eSoundEntryType aType)", &Gen<&GetGlobalVolume>);
+  reflection.RegFunc("float cSound_GetGlobalSpeed(eSoundEntryType aType)", &Gen<&GetGlobalSpeed>);
+  reflection.RegFunc("float cSound_GetGlobalVolumeFromId(int alId)", &Gen<&GetGlobalVolumeFromId>);
+  reflection.RegFunc("float cSound_GetGlobalSpeedFromId(int alId)", &Gen<&GetGlobalSpeedFromId>);
+  reflection.RegFunc("bool cSound_CheckSoundIsBlocked(const cVector3f&in avSoundPosition)", &Gen<&CheckSoundIsBlocked>);
+  reflection.RegFunc("void cSound_PreloadProject(const tString&in asName, bool abNonBlockingLoad)", &Gen<&PreloadProject>);
+  reflection.RegFunc("void cSound_PreloadGroup(const tString&in asInternalPath, bool abNonBlockingLoad, bool abSubGroups)",
           &Gen<&PreloadGroup>);
-
-  RegMethod("cSoundEntity", "void FadeIn(float afSpeed, float afTargetVol)", &GenObj<&SoundEntityFadeIn2>);
-  RegMethod("cSoundEntity", "void SetScriptableIsSaved(bool abX)", &GenObj<&SoundEntitySetScriptableIsSaved>);
-  RegMethod("cSoundEntry", "void Stop(bool abPlayEnd)", &GenObj<&EntryStop>);
-  RegMethod("cSoundEntry", "bool IsPlaying()", &GenObj<&EntryIsPlaying>);
-  RegMethod("cSoundEntry", "void SetVolume(float afX)", &GenObj<&EntrySetVolume>);
-  RegMethod("cSoundEntry", "void SetSpeed(float afX)", &GenObj<&EntrySetSpeed>);
-  RegMethod("cSoundEntry", "float GetElapsedTime()", &GenObj<&EntryGetElapsedTime>);
-  RegMethod("cSoundEntry", "float GetTotalTime()", &GenObj<&EntryGetTotalTime>);
-  RegMethod("cSoundEntry", "void SetPosition(const cVector3f&in avPosition)", &GenObj<&EntrySetPosition>);
 }
 
 } // namespace hpl3script

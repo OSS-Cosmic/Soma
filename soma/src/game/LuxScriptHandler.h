@@ -45,7 +45,7 @@ private:
 
 	//////////////////////////////////
 	// Amnesia script function bodies, no longer registered with the script
-	// engine. Kept for Hpl3ScriptAccess (Hpl3ScriptGame.cpp).
+	// engine. Kept for Hpl3ScriptAccess (Hpl3ScriptEntity.cpp).
 
 	// Helpers
 	static bool GetEntities(const tString& asName,tLuxEntityList &alstEntities, eLuxEntityType aType, int alSubType);

@@ -2,6 +2,7 @@
 // registered before class reflection and compatibility stubs.
 
 #include "Hpl3ScriptApi.h"
+#include "engine/Engine.h"
 #include "impl/ScriptBind.h"
 #include "impl/ScriptMathTypes.h"
 
@@ -204,105 +205,105 @@ cQuaternion QuaternionEuler(const cVector3f &avEuler, eEulerRotationOrder aOrder
 
 } // namespace
 
-void RegisterMathExtraFunctions(asIScriptEngine *) {
-  RegFunc("float cMath_Sin(float afX)", &Gen<&Sin>);
-  RegFunc("float cMath_Cos(float afX)", &Gen<&Cos>);
-  RegFunc("float cMath_Tan(float afX)", &Gen<&Tan>);
-  RegFunc("float cMath_ASin(float afX)", &Gen<&ASin>);
-  RegFunc("float cMath_ACos(float afX)", &Gen<&ACos>);
-  RegFunc("float cMath_ATan(float afX)", &Gen<&ATan>);
-  RegFunc("float cMath_ATan2(float afY, float afX)", &Gen<&ATan2>);
-  RegFunc("float cMath_Sqrt(float afX)", &Gen<&Sqrt>);
-  RegFunc("float cMath_Pow(float afX, float afExp)", &Gen<&Pow>);
-  RegFunc("float cMath_Log(float afX)", &Gen<&Log>);
-  RegFunc("float cMath_Round(float afVal)", &Gen<&Round>);
-  RegFunc("float cMath_SigmoidCurve(float afX)", &Gen<&SigmoidCurve>);
-  RegFunc("float cMath_Easing(eEasing aType, float afT, float afMin=0, float afMax=1)", &Gen<&Easing>);
-  RegFunc("float cMath_InterpolateLinear(float afA, float afB, float afT)", &Gen<&InterpolateLinear>);
-  RegFunc("float cMath_InterpolateCosine(float afA, float afB, float afT)", &Gen<&InterpolateCosine>);
-  RegFunc("float cMath_InterpolateSigmoid(float afA, float afB, float afT)", &Gen<&InterpolateSigmoid>);
-  RegFunc("float cMath_InterpolateCubic(float afX0, float afX1, float afX2, float afX3, float afT)",
+void RegisterMathExtraFunctions(hpl::IReflection &reflection) {
+  reflection.RegFunc("float cMath_Sin(float afX)", &Gen<&Sin>);
+  reflection.RegFunc("float cMath_Cos(float afX)", &Gen<&Cos>);
+  reflection.RegFunc("float cMath_Tan(float afX)", &Gen<&Tan>);
+  reflection.RegFunc("float cMath_ASin(float afX)", &Gen<&ASin>);
+  reflection.RegFunc("float cMath_ACos(float afX)", &Gen<&ACos>);
+  reflection.RegFunc("float cMath_ATan(float afX)", &Gen<&ATan>);
+  reflection.RegFunc("float cMath_ATan2(float afY, float afX)", &Gen<&ATan2>);
+  reflection.RegFunc("float cMath_Sqrt(float afX)", &Gen<&Sqrt>);
+  reflection.RegFunc("float cMath_Pow(float afX, float afExp)", &Gen<&Pow>);
+  reflection.RegFunc("float cMath_Log(float afX)", &Gen<&Log>);
+  reflection.RegFunc("float cMath_Round(float afVal)", &Gen<&Round>);
+  reflection.RegFunc("float cMath_SigmoidCurve(float afX)", &Gen<&SigmoidCurve>);
+  reflection.RegFunc("float cMath_Easing(eEasing aType, float afT, float afMin=0, float afMax=1)", &Gen<&Easing>);
+  reflection.RegFunc("float cMath_InterpolateLinear(float afA, float afB, float afT)", &Gen<&InterpolateLinear>);
+  reflection.RegFunc("float cMath_InterpolateCosine(float afA, float afB, float afT)", &Gen<&InterpolateCosine>);
+  reflection.RegFunc("float cMath_InterpolateSigmoid(float afA, float afB, float afT)", &Gen<&InterpolateSigmoid>);
+  reflection.RegFunc("float cMath_InterpolateCubic(float afX0, float afX1, float afX2, float afX3, float afT)",
           &Gen<&InterpolateCubic>);
-  RegFunc("float cMath_InterpolateHermite(float afX0, float afX1, float afX2, float afX3, float afT, float afTension, "
+  reflection.RegFunc("float cMath_InterpolateHermite(float afX0, float afX1, float afX2, float afX3, float afT, float afTension, "
           "float afBias)",
           &Gen<&InterpolateHermite>);
-  RegFunc("float cMath_FastRandomFloat(int alSeed)", &Gen<&FastRandomFloat>);
-  RegFunc("int cMath_GetBit(int alBitNum)", &Gen<&GetBit>);
-  RegFunc("bool cMath_GetBitFlag(int alFlagNum, int alBit)", &Gen<&GetBitFlag>);
-  RegFunc("void cMath_SetBitFlag(int&out alFlagNum, int alBit, bool abSet)", &Gen<&SetBitFlag>);
+  reflection.RegFunc("float cMath_FastRandomFloat(int alSeed)", &Gen<&FastRandomFloat>);
+  reflection.RegFunc("int cMath_GetBit(int alBitNum)", &Gen<&GetBit>);
+  reflection.RegFunc("bool cMath_GetBitFlag(int alFlagNum, int alBit)", &Gen<&GetBitFlag>);
+  reflection.RegFunc("void cMath_SetBitFlag(int&out alFlagNum, int alBit, bool abSet)", &Gen<&SetBitFlag>);
 
-  RegFunc("float cMath_Vector2Dot(const cVector2f &in avPosA, const cVector2f &in avPosB)", &Gen<&Vector2Dot>);
-  RegFunc("float cMath_Vector2MaxElement(const cVector2f &in avVec)", &Gen<&Vector2MaxElement>);
-  RegFunc("float cMath_Vector2MinElement(const cVector2f &in avVec)", &Gen<&Vector2MinElement>);
-  RegFunc("float cMath_Vector3MaxElement(const cVector3f &in avVec)", &Gen<&Vector3MaxElement>);
-  RegFunc("float cMath_Vector3MinElement(const cVector3f &in avVec)", &Gen<&Vector3MinElement>);
-  RegFunc("float cMath_Vector2DistSqrYZ(const cVector3f &in avPosA, const cVector3f &in avPosB)",
+  reflection.RegFunc("float cMath_Vector2Dot(const cVector2f &in avPosA, const cVector2f &in avPosB)", &Gen<&Vector2Dot>);
+  reflection.RegFunc("float cMath_Vector2MaxElement(const cVector2f &in avVec)", &Gen<&Vector2MaxElement>);
+  reflection.RegFunc("float cMath_Vector2MinElement(const cVector2f &in avVec)", &Gen<&Vector2MinElement>);
+  reflection.RegFunc("float cMath_Vector3MaxElement(const cVector3f &in avVec)", &Gen<&Vector3MaxElement>);
+  reflection.RegFunc("float cMath_Vector3MinElement(const cVector3f &in avVec)", &Gen<&Vector3MinElement>);
+  reflection.RegFunc("float cMath_Vector2DistSqrYZ(const cVector3f &in avPosA, const cVector3f &in avPosB)",
           &Gen<&Vector2DistSqrYZ>);
-  RegFunc("float cMath_Vector2DistYZ(const cVector3f &in avPosA, const cVector3f &in avPosB)", &Gen<&Vector2DistYZ>);
-  RegFunc("cVector2f cMath_Vector2Rotate(const cVector2f &in avVec, float afAngle)", &Gen<&Vector2Rotate>);
-  RegFunc("cVector2f cMath_Vector2CatmullRom(const cVector2f &in avP0, const cVector2f &in avP1, const cVector2f &in "
+  reflection.RegFunc("float cMath_Vector2DistYZ(const cVector3f &in avPosA, const cVector3f &in avPosB)", &Gen<&Vector2DistYZ>);
+  reflection.RegFunc("cVector2f cMath_Vector2Rotate(const cVector2f &in avVec, float afAngle)", &Gen<&Vector2Rotate>);
+  reflection.RegFunc("cVector2f cMath_Vector2CatmullRom(const cVector2f &in avP0, const cVector2f &in avP1, const cVector2f &in "
           "avP2, const cVector2f &in avP3, float afFract)",
           &Gen<&Vector2CatmullRom>);
-  RegFunc("cVector3f cMath_Vector3CatmullRom(const cVector3f&in avP0, const cVector3f&in avP1, const cVector3f&in avP2, "
+  reflection.RegFunc("cVector3f cMath_Vector3CatmullRom(const cVector3f&in avP0, const cVector3f&in avP1, const cVector3f&in avP2, "
           "const cVector3f&in avP3, float afFract)",
           &Gen<&Vector3CatmullRom>);
-  RegFunc("void Math_CatmullRom(cVector3f&out avOut, const cVector3f&in avP0, const cVector3f&in avP1, "
+  reflection.RegFunc("void Math_CatmullRom(cVector3f&out avOut, const cVector3f&in avP0, const cVector3f&in avP1, "
           "const cVector3f&in avP2, const cVector3f&in avP3, float afT)",
           &Gen<&MathCatmullRomOut>);
-  RegFunc("cVector3f cMath_Vector3IncreaseTo(const cVector3f&in avX, const cVector3f&in avAdd, const cVector3f&in "
+  reflection.RegFunc("cVector3f cMath_Vector3IncreaseTo(const cVector3f&in avX, const cVector3f&in avAdd, const cVector3f&in "
           "avDest)",
           &Gen<&Vector3IncreaseTo>);
-  RegFunc("cVector3f cMath_Vector3ProjectOnPlane(const cVector3f &in avSrcVec, const cVector3f &in avPlaneNormal)",
+  reflection.RegFunc("cVector3f cMath_Vector3ProjectOnPlane(const cVector3f &in avSrcVec, const cVector3f &in avPlaneNormal)",
           &Gen<&Vector3ProjectOnPlane>);
-  RegFunc("cVector2f cMath_RandomCircleEdgePoint(float afRadius)", &Gen<&RandomCircleEdgePoint>);
-  RegFunc("cVector2f cMath_GetAngleDistanceVector2f(const cVector2f&in avAngle1, const cVector2f&in avAngle2, float "
+  reflection.RegFunc("cVector2f cMath_RandomCircleEdgePoint(float afRadius)", &Gen<&RandomCircleEdgePoint>);
+  reflection.RegFunc("cVector2f cMath_GetAngleDistanceVector2f(const cVector2f&in avAngle1, const cVector2f&in avAngle2, float "
           "afMaxAngle)",
           &Gen<&AngleDist2>);
-  RegFunc("cVector2f cMath_GetAngleDistanceVector2fRad(const cVector2f&in avAngle1, const cVector2f&in avAngle2)",
+  reflection.RegFunc("cVector2f cMath_GetAngleDistanceVector2fRad(const cVector2f&in avAngle1, const cVector2f&in avAngle2)",
           &Gen<&AngleDist2Rad>);
-  RegFunc("cVector2f cMath_GetAngleDistanceVector2fDeg(const cVector2f&in avAngle1, const cVector2f&in avAngle2)",
+  reflection.RegFunc("cVector2f cMath_GetAngleDistanceVector2fDeg(const cVector2f&in avAngle1, const cVector2f&in avAngle2)",
           &Gen<&AngleDist2Deg>);
-  RegFunc("cVector3f cMath_GetAngleDistanceVector3f(const cVector3f&in avAngle1, const cVector3f&in avAngle2, float "
+  reflection.RegFunc("cVector3f cMath_GetAngleDistanceVector3f(const cVector3f&in avAngle1, const cVector3f&in avAngle2, float "
           "afMaxAngle)",
           &Gen<&AngleDist3>);
-  RegFunc("cVector3f cMath_GetAngleDistanceVector3fRad(const cVector3f&in avAngle1, const cVector3f&in avAngle2)",
+  reflection.RegFunc("cVector3f cMath_GetAngleDistanceVector3fRad(const cVector3f&in avAngle1, const cVector3f&in avAngle2)",
           &Gen<&AngleDist3Rad>);
-  RegFunc("cVector3f cMath_GetAngleDistanceVector3fDeg(const cVector3f&in avAngle1, const cVector3f&in avAngle2)",
+  reflection.RegFunc("cVector3f cMath_GetAngleDistanceVector3fDeg(const cVector3f&in avAngle1, const cVector3f&in avAngle2)",
           &Gen<&AngleDist3Deg>);
 
-  RegFunc("cVector3f cMath_ExpandAABBMin(const cVector3f&in avBaseMin, const cVector3f&in avAddMin)",
+  reflection.RegFunc("cVector3f cMath_ExpandAABBMin(const cVector3f&in avBaseMin, const cVector3f&in avAddMin)",
           &Gen<&ExpandAABBMin>);
-  RegFunc("cVector3f cMath_ExpandAABBMax(const cVector3f&in avBaseMax, const cVector3f&in avAddMax)",
+  reflection.RegFunc("cVector3f cMath_ExpandAABBMax(const cVector3f&in avBaseMax, const cVector3f&in avAddMax)",
           &Gen<&ExpandAABBMax>);
-  RegFunc("bool cMath_CheckAABBSphereCollision(const cVector3f&in avMin, const cVector3f&in avMax, const cVector3f&in "
+  reflection.RegFunc("bool cMath_CheckAABBSphereCollision(const cVector3f&in avMin, const cVector3f&in avMax, const cVector3f&in "
           "avCenter, float afRadius)",
           &Gen<&CheckAABBSphereCollision>);
 
-  RegFunc("cMatrixf cMath_MatrixRotateXYZ(const cVector3f&in avRot)",
+  reflection.RegFunc("cMatrixf cMath_MatrixRotateXYZ(const cVector3f&in avRot)",
           &Gen<&MatrixRotateOrder<eEulerRotationOrder_XYZ>>);
-  RegFunc("cMatrixf cMath_MatrixRotateXZY(const cVector3f&in avRot)",
+  reflection.RegFunc("cMatrixf cMath_MatrixRotateXZY(const cVector3f&in avRot)",
           &Gen<&MatrixRotateOrder<eEulerRotationOrder_XZY>>);
-  RegFunc("cMatrixf cMath_MatrixRotateYXZ(const cVector3f&in avRot)",
+  reflection.RegFunc("cMatrixf cMath_MatrixRotateYXZ(const cVector3f&in avRot)",
           &Gen<&MatrixRotateOrder<eEulerRotationOrder_YXZ>>);
-  RegFunc("cMatrixf cMath_MatrixRotateYZX(const cVector3f&in avRot)",
+  reflection.RegFunc("cMatrixf cMath_MatrixRotateYZX(const cVector3f&in avRot)",
           &Gen<&MatrixRotateOrder<eEulerRotationOrder_YZX>>);
-  RegFunc("cMatrixf cMath_MatrixRotateZXY(const cVector3f&in avRot)",
+  reflection.RegFunc("cMatrixf cMath_MatrixRotateZXY(const cVector3f&in avRot)",
           &Gen<&MatrixRotateOrder<eEulerRotationOrder_ZXY>>);
-  RegFunc("cMatrixf cMath_MatrixRotateZYX(const cVector3f&in avRot)",
+  reflection.RegFunc("cMatrixf cMath_MatrixRotateZYX(const cVector3f&in avRot)",
           &Gen<&MatrixRotateOrder<eEulerRotationOrder_ZYX>>);
-  RegFunc("cVector3f cMath_MatrixToEulerAngles(const cMatrixf &in a_mtxA)", &Gen<&MatrixToEulerAnglesXYZ>);
-  RegFunc("cVector3f cMath_MatrixToEulerAnglesMultiSolution(const cMatrixf &in a_mtxA, cVector3f &out avSolution1, "
+  reflection.RegFunc("cVector3f cMath_MatrixToEulerAngles(const cMatrixf &in a_mtxA)", &Gen<&MatrixToEulerAnglesXYZ>);
+  reflection.RegFunc("cVector3f cMath_MatrixToEulerAnglesMultiSolution(const cMatrixf &in a_mtxA, cVector3f &out avSolution1, "
           "cVector3f &out avSolution2)",
           &Gen<&MatrixToEulerAnglesMultiSolution>);
-  RegFunc("cQuaternion cMath_QuaternionConjugate(const cQuaternion&in aqA)", &Gen<&QuaternionConjugate>);
-  RegFunc("cQuaternion cMath_QuaternionInverse(const cQuaternion&in aqA)", &Gen<&QuaternionInverse>);
-  RegFunc("cQuaternion cMath_QuaternionNormalize(const cQuaternion&in aqA)", &Gen<&QuaternionNormalize>);
-  RegFunc("cQuaternion cMath_QuaternionLerp(float afT, const cQuaternion&in aqA, const cQuaternion&in aqB)",
+  reflection.RegFunc("cQuaternion cMath_QuaternionConjugate(const cQuaternion&in aqA)", &Gen<&QuaternionConjugate>);
+  reflection.RegFunc("cQuaternion cMath_QuaternionInverse(const cQuaternion&in aqA)", &Gen<&QuaternionInverse>);
+  reflection.RegFunc("cQuaternion cMath_QuaternionNormalize(const cQuaternion&in aqA)", &Gen<&QuaternionNormalize>);
+  reflection.RegFunc("cQuaternion cMath_QuaternionLerp(float afT, const cQuaternion&in aqA, const cQuaternion&in aqB)",
           &Gen<&QuaternionLerp>);
-  RegFunc("cQuaternion cMath_QuaternionNlerp(float afT, const cQuaternion&in aqA, const cQuaternion&in aqB)",
+  reflection.RegFunc("cQuaternion cMath_QuaternionNlerp(float afT, const cQuaternion&in aqA, const cQuaternion&in aqB)",
           &Gen<&QuaternionNlerp>);
-  RegFunc("cQuaternion cMath_QuaternionMatrix(const cMatrixf &in a_mtxA)", &Gen<&QuaternionMatrix>);
-  RegFunc("cQuaternion cMath_QuaternionEuler(const cVector3f&in avEuler, eEulerRotationOrder aOrder)",
+  reflection.RegFunc("cQuaternion cMath_QuaternionMatrix(const cMatrixf &in a_mtxA)", &Gen<&QuaternionMatrix>);
+  reflection.RegFunc("cQuaternion cMath_QuaternionEuler(const cVector3f&in avEuler, eEulerRotationOrder aOrder)",
           &Gen<&QuaternionEuler>);
 }
 

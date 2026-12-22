@@ -1,4 +1,4 @@
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 #include "input/Action.h"
 #include "input/Gamepad.h"
@@ -7,7 +7,7 @@
 
 namespace hpl {
 
-void cAction::Reflect(ReflectContext& context) {
+void cAction::Reflect(IReflection& context) {
   auto binding = context.Class<cAction>("cAction");
   binding.Method<&cAction::AddSubAction>("void AddSubAction(iSubAction @apSubAction)");
   binding.Method<&cAction::ClearSubActions>("void ClearSubActions()");
@@ -18,7 +18,7 @@ void cAction::Reflect(ReflectContext& context) {
   binding.Method<&cAction::GetId>("int GetId()");
 }
 
-void iGamepad::Reflect(ReflectContext& context) {
+void iGamepad::Reflect(IReflection& context) {
   auto binding = context.Class<iGamepad>("iGamepad");
   binding.Method<&iGamepad::SetRumble>("void SetRumble(float afValue, int alMillisec)");
   binding.Method<&iGamepad::GetGamepadName>("tString GetGamepadName()");
@@ -35,28 +35,28 @@ void iGamepad::Reflect(ReflectContext& context) {
   binding.Method<&iGamepad::HatsChanged>("bool HatsChanged()");
 }
 
-void iKeyboard::Reflect(ReflectContext& context) {
+void iKeyboard::Reflect(IReflection& context) {
   auto binding = context.Class<iKeyboard>("iKeyboard");
   binding.Method<&iKeyboard::KeyIsPressed>("bool KeyIsPressed()");
   binding.Method<&iKeyboard::GetModifier>("int GetModifier()");
   binding.Method<&iKeyboard::KeyIsReleased>("bool KeyIsReleased()");
 }
 
-void iMouse::Reflect(ReflectContext& context) {
+void iMouse::Reflect(IReflection& context) {
   auto binding = context.Class<iMouse>("iMouse");
   binding.Method<&iMouse::Update>("void Update()");
   binding.Method<&iMouse::GetAbsPosition>("cVector2l GetAbsPosition()");
   binding.Method<&iMouse::GetRelPosition>("cVector2l GetRelPosition()");
 }
 
-void iSubAction::Reflect(ReflectContext& context) {
+void iSubAction::Reflect(IReflection& context) {
   auto binding = context.Class<iSubAction>("iSubAction");
   binding.Method<&iSubAction::GetValue>("float GetValue()");
   binding.Method<&iSubAction::GetInputName>("tString GetInputName()");
   binding.Method<&iSubAction::GetInputType>("tString GetInputType()");
 }
 
-void ReflectInput(ReflectContext& context) {
+void ReflectInput(IReflection& context) {
   cAction::Reflect(context);
   iGamepad::Reflect(context);
   iKeyboard::Reflect(context);

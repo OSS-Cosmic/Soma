@@ -4165,6 +4165,54 @@ void RICmd::vk_d3d12_endQuery(struct RIDevice *device,
   HPL_Assert(false, "unhandled backend");
 }
 
+void RICmd::vk_writeAccelCompactedSize(struct RIDevice *device,
+                                       struct RIQueryPool *pool,
+                                       uint32_t index,
+                                       struct RIAccelStructure *as) {
+  (void)device;
+#if (DEVICE_IMPL_VULKAN)
+  if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
+    HPL_Assert(pool && as);
+    HPL_Assert(pool->type == RI_QUERY_TYPE_ACCEL_COMPACTED_SIZE);
+    HPL_Assert(index < pool->queryCount);
+    HPL_Assert(as->vk.handle != VK_NULL_HANDLE);
+    HPL_Assert(as->flags & RI_ACCEL_BUILD_ALLOW_COMPACTION);
+    vkCmdWriteAccelerationStructuresPropertiesKHR(
+        vk.cmd, 1, &as->vk.handle,
+        VK_QUERY_TYPE_ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR, pool->vk.pool,
+        index);
+    return;
+  }
+#endif
+  (void)pool;
+  (void)index;
+  (void)as;
+  HPL_Assert(false, "acceleration structure compaction is Vulkan only");
+}
+
+void RICmd::vk_compactAccelStructure(struct RIDevice *device,
+                                     struct RIAccelStructure *dst,
+                                     struct RIAccelStructure *src) {
+  (void)device;
+#if (DEVICE_IMPL_VULKAN)
+  if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
+    HPL_Assert(dst && src);
+    HPL_Assert(dst->vk.handle != VK_NULL_HANDLE);
+    HPL_Assert(src->vk.handle != VK_NULL_HANDLE);
+    VkCopyAccelerationStructureInfoKHR info = {
+        VK_STRUCTURE_TYPE_COPY_ACCELERATION_STRUCTURE_INFO_KHR};
+    info.src = src->vk.handle;
+    info.dst = dst->vk.handle;
+    info.mode = VK_COPY_ACCELERATION_STRUCTURE_MODE_COMPACT_KHR;
+    vkCmdCopyAccelerationStructureKHR(vk.cmd, &info);
+    return;
+  }
+#endif
+  (void)dst;
+  (void)src;
+  HPL_Assert(false, "acceleration structure compaction is Vulkan only");
+}
+
 void RICmd::vk_d3d12_resolveQueryPool(struct RIDevice *device,
                                       struct RIQueryPool *pool, uint32_t first,
                                       uint32_t count) {

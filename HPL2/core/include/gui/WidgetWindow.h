@@ -25,7 +25,7 @@
 #include "gui/Widget.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cGuiSkinFont;
 	class cWidgetButton;
@@ -34,7 +34,7 @@ namespace hpl {
 	class cWidgetWindow : public iWidget
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cWidgetWindow(cGuiSet *apSet, cGuiSkin *apSkin, tWidgetWindowButtonFlag alFlags = 0);
 		virtual ~cWidgetWindow();
 

@@ -1,18 +1,7 @@
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 
 namespace hpl {
-void ReflectAi(ReflectContext&);
-void ReflectInput(ReflectContext&);
-void ReflectScene(ReflectContext&);
-void ReflectGraphics(ReflectContext&);
-void ReflectMath(ReflectContext&);
-void ReflectResources(ReflectContext&);
-void ReflectGui(ReflectContext&);
-void ReflectSound(ReflectContext&);
-void ReflectSystem(ReflectContext&);
-void ReflectPhysics(ReflectContext&);
-
-void ReflectEngine(ReflectContext& context) {
+void ReflectEngine(IReflection& context) {
   ReflectAi(context);
   ReflectInput(context);
   ReflectScene(context);

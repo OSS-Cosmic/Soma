@@ -23,7 +23,7 @@
 #include "gui/GuiPopUp.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cWidgetWindow;
 	class cWidgetLabel;
@@ -32,7 +32,7 @@ namespace hpl {
 	class cGuiPopUpMessageBox : public iGuiPopUp
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cGuiPopUpMessageBox(cGuiSet *apSet, 
 			const tWString& asLabel, const tWString& asText,
 			const tWString& asButton1, const tWString& asButton2,

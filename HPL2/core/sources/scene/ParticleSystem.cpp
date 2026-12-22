@@ -35,7 +35,7 @@
 
 #include "scene/Scene.h"
 #include "scene/World.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 
 namespace hpl {
@@ -353,7 +353,7 @@ namespace hpl {
 
 namespace hpl {
 
-void cParticleSystem::Reflect(ReflectContext& context) {
+void cParticleSystem::Reflect(IReflection& context) {
   auto binding = context.Class<cParticleSystem>("cParticleSystem");
   binding.Cast<iEntity3D>("iEntity3D");
   binding.Method<&cParticleSystem::GetUniqueID>("int GetUniqueID()");

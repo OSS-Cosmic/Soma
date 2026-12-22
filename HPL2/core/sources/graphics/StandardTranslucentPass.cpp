@@ -283,6 +283,10 @@ bool cStandardTranslucentPass::Draw(
     objectData.dissolveAmount = object->GetCoverageAmount();
     objectData.illuminationAmount = object->GetIlluminationAmount();
     objectData.renderFlags = object->GetRenderFlags();
+    // World decals on glass are composed in the translucent shader, which
+    // walks this list; without it the count is 0 and no decal shows.
+    objectData.decalList = (uint32_t(object->GetDecalListOffset()) << 8) |
+                           (uint32_t(object->GetDecalListCount()) & 0xffu);
     world->FillForceFieldData(objectData,material,object->GetBoundingVolume());
     const hash_t cookie = hash_u32(
         hash_u64(HASH_INITIAL_VALUE, object->GetUniqueCookie()), paneSalt);

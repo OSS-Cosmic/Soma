@@ -40,10 +40,14 @@ public:
 
 	bool GetIntersected(){ return mbIntersected;}
 	void SetCheckShadow(bool abX){ mbCheckShadow = abX;}
+	void SetCheckOnlyStatic(bool abX){ mbCheckOnlyStatic = abX;}
+	void SetSkipEntity(iLuxEntity *apEntity){ mpSkipEntity = apEntity;}
 
 private:
 	bool mbIntersected;
 	bool mbCheckShadow;
+	bool mbCheckOnlyStatic = false;
+	iLuxEntity *mpSkipEntity = NULL;
 };
 
 //----------------------------------------------
@@ -103,7 +107,8 @@ public:
 	void Update(float afTimeStep);
 	void Reset();
 
-	bool CheckLineOfSight(const cVector3f& avStart, const cVector3f& avEnd, bool abCheckShadows);
+	bool CheckLineOfSight(const cVector3f& avStart, const cVector3f& avEnd, bool abCheckShadows,
+						  bool abCheckOnlyStatic=false, iLuxEntity *apSkipEntity=NULL);
 
 	bool GetClosestEntity(	const cVector3f& avStart,const cVector3f& avDir, float afRayLength,
 							float *afDistance, iPhysicsBody** apBody, iLuxEntity **apEntity);

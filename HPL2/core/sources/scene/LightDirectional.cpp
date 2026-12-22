@@ -23,7 +23,7 @@
 #include "math/Math.h"
 
 #include "Constants.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 #include "scene/LightReflect.h"
 
@@ -102,7 +102,7 @@ namespace hpl {
 
 namespace hpl {
 
-void cLightDirectional::Reflect(ReflectContext& context) {
+void cLightDirectional::Reflect(IReflection& context) {
   auto binding = context.Class<cLightDirectional>("cLightDirectional");
   binding.Adapter<[](cLightDirectional* p) { return script::tID::FromAddress(p); }>("tID GetID()");
   binding.Cast<iEntity3D>("iEntity3D");

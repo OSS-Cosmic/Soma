@@ -21,6 +21,7 @@
 #include "system/Trace.h"
 
 #include "EntityWrapperEntity.h"
+#include "EngineEntity.h"
 
 #include "EditorEditModeSelect.h"
 #include "EditorHostActions.h"
@@ -39,6 +40,7 @@ cEditorWindowEntityEditBoxEntity::cEditorWindowEntityEditBoxEntity(cEditorEditMo
 	mpBOpenModelEditor = NULL;
 	mpBEditContents = NULL;
 	mpInpIllumLightMul = NULL;
+	mpInpLit = NULL;
 }
 
 //----------------------------------------------------------------------------
@@ -94,6 +96,18 @@ void cEditorWindowEntityEditBoxEntity::Create()
 	mpInpIllumLightMul->GetInputWidget()->SetToolTipEnabled(true);
 	vPos.y += mpInpIllumLightMul->GetSize().y+10;
 
+	// SOMA lamps (Prop_Lamp) have no EntityTypes.cfg type, so "Lit" gets no
+	// input in the Entity tab. Same gate as the preview in
+	// cEntityWrapperEntity::OnSetVar: only entities that own lights.
+	cEngineEntityLoadedMeshAggregate* pAggregate = dynamic_cast<cEngineEntityLoadedMeshAggregate*>(mpEntity->GetEngineEntity());
+	if(pAggregate && pAggregate->GetLights().empty()==false)
+	{
+		mpInpLit = CreateInputBool(vPos, _W("Lit"), "", mpTabGeneral);
+		mpInpLit->GetInputWidget()->SetToolTip(_W("Lit: lamp lights, billboards and particles on/off, as in game."));
+		mpInpLit->GetInputWidget()->SetToolTipEnabled(true);
+		vPos.y += mpInpLit->GetSize().y+10;
+	}
+
 	// LevelEditor-only host capabilities (external-editor launch + ent-file scope),
 	// discovered via the iEditorHostActions capability cast — NULL in editors that
 	// don't offer them, which is how these buttons stay hidden elsewhere.
@@ -147,6 +161,11 @@ bool cEditorWindowEntityEditBoxEntity::WindowSpecificInputCallback(iEditorInput*
 	{
 		mpEditor->AddAction(mpEntity->CreateActionSetUserVariable(_W("IllumLightMul"),
 								cString::ToStringW(mpInpIllumLightMul->GetValue(), 3, true)));
+	}
+	else if(mpInpLit && apInput==mpInpLit)
+	{
+		mpEditor->AddAction(mpEntity->CreateActionSetUserVariable(_W("Lit"),
+								mpInpLit->GetValue() ? _W("true") : _W("false")));
 	}
 	else
 		return cEditorWindowEntityEditBox::WindowSpecificInputCallback(apInput);
@@ -213,6 +232,16 @@ void cEditorWindowEntityEditBoxEntity::OnUpdate(float afTimeStep)
 		if(mpEntity->GetClass() && mpEntity->GetClass()->GetVarValue(_W("IllumLightMul"), sVal))
 			fVal = cString::ToFloat(cString::To8Char(sVal).c_str(), fVal);
 		mpInpIllumLightMul->SetValue(fVal, false);
+	}
+
+	if(mpInpLit)
+	{
+		// Absent = lit: the editor shows an entity's lights by default.
+		tWString sVal;
+		bool bLit = true;
+		if(mpEntity->GetClass() && mpEntity->GetClass()->GetVarValue(_W("Lit"), sVal))
+			bLit = cString::ToBool(cString::To8Char(sVal).c_str(), true);
+		mpInpLit->SetValue(bLit, false);
 	}
 }
 

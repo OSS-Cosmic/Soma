@@ -230,6 +230,9 @@ private:
 	// One pipeline per eMaterialBlendMode is stamped via the program's
 	// PipelineSlot cache. Port of decal.frag.fsl / decal.vert.fsl.
 	RIProgram m_decal;
+	// Type="Decal" world decals on glass (StandardDecalGlass.h).
+	RIProgram m_decalGlass;
+	bool m_decalGlassLoaded = false;
 	RIProgram m_water;
 	WaterReflectionPass m_waterReflection;
 

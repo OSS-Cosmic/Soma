@@ -24,7 +24,7 @@
 #include "scene/SceneTypes.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	//------------------------------------------
 
@@ -38,7 +38,7 @@ namespace hpl {
 	class cLightDirectional : public iLight
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cLightDirectional(tString asName, cResources *apResources);
 
 		// World-space direction the light travels in (unit, local -Z).

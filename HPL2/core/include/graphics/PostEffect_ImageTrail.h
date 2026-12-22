@@ -26,7 +26,7 @@
 #include "graphics/RIProgram.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 class cPostEffectParams_ImageTrail : public iPostEffectParams {
 public:
@@ -58,7 +58,7 @@ private:
 
 class cPostEffect_ImageTrail : public iPostEffect {
 public:
-  static void Reflect(hpl::ReflectContext& context);
+  static void Reflect(hpl::IReflection& context);
     // HPL3 script API (retail: active while amount > 0).
     void SetParams_Script(float afAmount) { mParams.mfAmount = afAmount; SetActive(afAmount > 0.0f); }
     void GetParams_Script(float &afAmount) const { afAmount = mParams.mfAmount; }

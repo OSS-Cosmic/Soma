@@ -26,7 +26,7 @@
 #include "resources/ResourceBase.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cGui;
 	class cGuiGfxElement;
@@ -54,7 +54,7 @@ namespace hpl {
 	class cGuiSkin
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cGuiSkin(const tString & asName,cGui *apGui);
 		~cGuiSkin();
 

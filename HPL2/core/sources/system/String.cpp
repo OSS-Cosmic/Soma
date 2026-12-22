@@ -750,6 +750,26 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	tWString cString::ReplaceStringToW(const tWString& asString, const tWString& asOldString,const tWString& asNewString)
+	{
+		if(asOldString.empty()) return asString;
+
+		tWString sNewString;
+		size_t lPos = 0;
+		for(;;)
+		{
+			const size_t lFound = asString.find(asOldString, lPos);
+			if(lFound == tWString::npos) break;
+			sNewString.append(asString, lPos, lFound - lPos);
+			sNewString += asNewString;
+			lPos = lFound + asOldString.size();
+		}
+		sNewString.append(asString, lPos, tWString::npos);
+		return sNewString;
+	}
+
+	//-----------------------------------------------------------------------
+
 	//gets the last char in the string
 	tString cString::GetLastChar(const tString& aString)
 	{

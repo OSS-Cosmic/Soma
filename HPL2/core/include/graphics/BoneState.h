@@ -23,14 +23,14 @@
 #include "scene/Node3D.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class iPhysicsBody;
 
 	class cBoneState : public cNode3D
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cBoneState(const tString &asName, bool abAutoDeleteChildren);
 		
 		void SetBody(iPhysicsBody *apBody);

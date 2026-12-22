@@ -475,7 +475,8 @@ SLANG_PUBLIC struct GpuDecal {
     SLANG_PUBLIC float3   projAxisWS;
     // SOMA deferred_gbuffer_decal extras (kInvalidTextureIndex = absent).
     // decalConfig: kMaterialFlagNormalMapBC5 for the normal map,
-    // kDecalConfigUnlit for a translucent-type decal material.
+    // kDecalConfigUnlit for a translucent-type decal material,
+    // kDecalConfigGBuffer for a Type="Decal" one.
     SLANG_PUBLIC uint     decalConfig;
     SLANG_PUBLIC uint     normalTexIndex;
     SLANG_PUBLIC uint     specularTexIndex;

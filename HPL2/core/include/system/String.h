@@ -26,12 +26,12 @@
 #include "graphics/GraphicsTypes.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cString
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		
 		/**
 		 * Converts local encoding (ascii, utf-8, etc, what ever printf and the like uses) to unicode. 
@@ -166,6 +166,7 @@ namespace hpl {
 		* \return
 		*/
 		static tString ReplaceStringTo(const tString& aString, const tString& asOldString,const tString& asNewString);
+		static tWString ReplaceStringToW(const tWString& aString, const tWString& asOldString,const tWString& asNewString);
 
 		/**
 		 * Wildcard match: '*' matches any run of characters (including none),

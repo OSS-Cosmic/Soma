@@ -17,10 +17,18 @@
 
 #define kStandardAoBlockSize 4u
 #define kStandardAoSlices    16u
+#define kStandardAoResolveGroup 16u
+#define kStandardAoResolveRadius 2
 // Entries in the fixed rotation table the coarse pass indexes.
 #define kStandardAoJitterCount 32u
 
 HOST_NAMESPACE_BEGIN
+
+// One workgroup resolves a square of full-resolution pixels.
+SLANG_PUBLIC inline uint standardAoResolveGroups(uint extent)
+{
+    return (extent + kStandardAoResolveGroup - 1u) / kStandardAoResolveGroup;
+}
 
 // Quarter-resolution extent for a full-resolution one.
 //

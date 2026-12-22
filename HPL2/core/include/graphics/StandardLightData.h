@@ -11,7 +11,7 @@ struct StandardLightCounts {
   float specularIntensity; // global scale on the resolve's specular (1 = authored)
   uint32_t decalSurface;   // 1 = the decal pass wrote its specular target this frame
   uint32_t useLightGrid;   // 1 = binLights filled the world light grid this frame
-  uint32_t padding;
+  uint32_t meshDecalMask; // bit 0 = multiply, bit 1 = additive
 };
 static_assert(sizeof(StandardLightCounts) == 16);
 

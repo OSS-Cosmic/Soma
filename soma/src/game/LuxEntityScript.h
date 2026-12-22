@@ -12,30 +12,18 @@
 // with cScript_RunGlobalFunc("<entity>", "<class>", "_Global_Func").
 
 #include "LuxBase.h"
+#include "LuxEntityMessage.h"
 #include "LuxScriptObject.h"
 #include <memory>
 
 class iLuxEntity;
 
-// HPL3 eLuxEntityMessage (script enum values).
-enum eLuxEntityMessage
-{
-	eLuxEntityMessage_MoveToPos = 0,
-	eLuxEntityMessage_StuckCounterIsAtMax = 1,
-	eLuxEntityMessage_EndOfPath = 2,
-	eLuxEntityMessage_AnimationOver = 3,
-    eLuxEntityMessage_PlayerDetected = 8,
-    eLuxEntityMessage_PlayerUndetected = 9,
-    eLuxEntityMessage_AtTrackNode = 11,
-    eLuxEntityMessage_EndOfTrack = 12,
-};
-
-namespace hpl { class ReflectContext; }
+namespace hpl { class IReflection; }
 
 class cLuxEntityScript
 {
 public:
-	static void Reflect(hpl::ReflectContext& context);
+	static void Reflect(hpl::IReflection& context);
 	/** Retail iLuxEntity::OnInteract: runs the player interact callback, then the
 	 * script class's OnInteract; entities without a script use iLuxEntity::OnInteract. */
 	static bool EntityOnInteract(iLuxEntity *apEntity, int alType, iPhysicsBody *apBody, const cVector3f& avPos, const tString& asData);
@@ -68,8 +56,9 @@ public:
 	bool CanInteract(int alType, iPhysicsBody *apBody, bool abDefault);
 	bool OnInteract(int alType, iPhysicsBody *apBody, const cVector3f& avPos, const tString& asData, bool abDefault);
 	int GetInteractIconId(int alType, iPhysicsBody *apBody, int alDefault);
-	/** void OnRecieveMessage(int, cLuxEntityMessageData@) with mlX / msX filled in. */
-	void OnRecieveMessage(int alMessageId, int alX=0, const tString& asX="");
+	/** void OnRecieveMessage(int, cLuxEntityMessageData@) and the state machine's message functions. */
+	void OnRecieveMessage(const cLuxEntityMessage& aMessage);
+	void OnRecieveMessage(int alMessageId, int alX=0, const tString& asX=""){ OnRecieveMessage(cLuxEntityMessage(alMessageId, alX, asX)); }
 
 	///////////////////////////
 	// Sleep / update rate

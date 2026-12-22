@@ -15,7 +15,7 @@
 #include "math/MathTypes.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 // SOMA (HPL3) chromatic aberration. Script params (SetParams_Script):
 // amount (fraction of screen height), rotation (radians), hue, offset.
@@ -49,7 +49,7 @@ private:
 
 class cPostEffect_ChromaticAberration : public iPostEffect {
 public:
-  static void Reflect(hpl::ReflectContext& context);
+  static void Reflect(hpl::IReflection& context);
     cPostEffect_ChromaticAberration(cGraphics *apGraphics, cResources *apResources,
                                     iPostEffectType *apType);
     ~cPostEffect_ChromaticAberration();

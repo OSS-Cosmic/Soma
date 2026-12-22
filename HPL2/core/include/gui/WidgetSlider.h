@@ -23,7 +23,7 @@
 #include "gui/Widget.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cGuiSkinFont;
 
@@ -34,7 +34,7 @@ namespace hpl {
 	class cWidgetSlider : public iWidget
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cWidgetSlider(cGuiSet *apSet, cGuiSkin *apSkin, eWidgetSliderOrientation aOrientation);
 		virtual ~cWidgetSlider();
 

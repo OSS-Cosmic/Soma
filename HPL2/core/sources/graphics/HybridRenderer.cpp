@@ -5,6 +5,7 @@
 
 #include "graphics/DebugDraw.h"
 #include "graphics/DecalPipelineDesc.h"
+#include "graphics/StandardDecalGlass.h"
 #include "graphics/GBufferMRTPipelineDesc.h"
 #include "graphics/GraphicUtils.h"
 #include "graphics/Graphics.h"
@@ -267,6 +268,11 @@ cHybridRenderer::cHybridRenderer(cGraphics *apGraphics, cResources *apResources)
                                  "psMain"}};
       m_decal.initialize(&mpGraphics->device, stages, externalLayouts,
                          "Hybrid.decal");
+      m_decalGlassLoaded = LoadDecalGlassProgram(mpGraphics, apResources,
+                                                 externalLayouts, m_decalGlass);
+      if (!m_decalGlassLoaded)
+        HPL_Warning("Graphics", false, "Hybrid renderer: DecalGlass.3d missing; Type=\"Decal\" "
+                "decals on glass disabled");
     }
     {
       auto w_vert = RIProgram::loadShaderStage(apResources->GetFileSearcher(),
@@ -3045,6 +3051,66 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         state.decalAddTexture[mpGraphics->swapchainIndex].Get(),
         *state.decalAddAttachmentView[mpGraphics->swapchainIndex], kIdentityAdd,
         addDecals);
+
+    // Type="Decal" world decals on glass tint the albedo behind the pane.
+    std::vector<DecalGlassDraw> glassDraws;
+    if (m_decalGlassLoaded && apWorld->GetDecalBuffer() &&
+        apWorld->GetDecalObjectIndexBuffer()) {
+      for (iRenderable *pObj :
+           m_rendererList.GetRenderableItems(eRenderListType_Translucent)) {
+        if (!IsDecalGlassReceiver(pObj, *apWorld))
+          continue;
+        cMaterial *pMat = pObj->GetMaterial();
+        const uint32_t materialId =
+            mpGraphics->globalset
+                ->submitMaterial(cntx, pMat, (uint32_t)mpGraphics->frameIndex)
+                .materialId;
+        if (materialId == UINT32_MAX)
+          continue;
+        // Same slot and record as the translucent mesh pass below.
+        ObjectSubmitDesc d;
+        d.modelMatrix = pObj->GetModelMatrix(apFrustum);
+        d.uvMatrix = pMat->GetUvMatrix();
+        d.materialId = materialId;
+        d.dissolveAmount = pObj->GetCoverageAmount();
+        d.renderFlags = pObj->GetRenderFlags();
+        d.decalList = PackDecalList(*pObj);
+        if (pObj->GetBoundingVolume()) {
+          d.boundsCenter = pObj->GetBoundingVolume()->GetWorldCenter();
+          d.boundsCenterSet = true;
+        }
+        auto *pVB = static_cast<cVertexBuffer *>(pObj->GetVertexBuffer());
+        const uint32_t slot = mpGraphics->globalset->submitObject(
+            pObj->GetUniqueCookie(), (uint32_t)mpGraphics->frameIndex, pVB, d);
+        if (slot != UINT32_MAX)
+          glassDraws.push_back({pVB, slot});
+      }
+    }
+    if (!glassDraws.empty()) {
+      RICmd *cmd = &mpGraphics->primary.cmds[0];
+      RITexture *targets[] = {
+          state.decalMulTexture[mpGraphics->swapchainIndex].Get(),
+          state.decalAddTexture[mpGraphics->swapchainIndex].Get()};
+      for (RITexture *target : targets)
+        cmd->vk_d3d12_textureBarrier(
+            {target, RI_RESOURCE_STATE_SHADER_RESOURCE,
+             RI_RESOURCE_STATE_RENDER_TARGET, RI_STAGE_NONE, RI_STAGE_NONE});
+      RIProgram::DescriptorBinding frameBinding;
+      frameBinding.handle = DescriptorBindingID::Create("gPerFrame");
+      mpGraphics->UpdateFrameUBO(&frameBinding.descriptor, &perFrame,
+                                 sizeof(perFrame));
+      RecordDecalGlass(
+          mpGraphics, cmd, m_decalGlass, apWorld, frameBinding,
+          *state.decalMulAttachmentView[mpGraphics->swapchainIndex], false,
+          *state.decalAddAttachmentView[mpGraphics->swapchainIndex], false,
+          *state.depthView[mpGraphics->swapchainIndex], renderWidth,
+          renderHeight, glassDraws);
+      for (RITexture *target : targets)
+        cmd->vk_d3d12_textureBarrier(
+            {target, RI_RESOURCE_STATE_RENDER_TARGET,
+             RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT,
+             RI_STAGE_COMPUTE});
+    }
   }
 
   // Composite compute pass — one thread per pixel writes the composite into the
@@ -4028,6 +4094,8 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       d.materialId = materialId;
       d.dissolveAmount = pObj->GetCoverageAmount();
       d.renderFlags = pObj->GetRenderFlags();
+      // The shader stacks the pane's own decals (all but Type="Decal") on it.
+      d.decalList = PackDecalList(*pObj);
       if (pObj->GetBoundingVolume()) {
         d.boundsCenter = pObj->GetBoundingVolume()->GetWorldCenter();
         d.boundsCenterSet = true;
@@ -4410,7 +4478,7 @@ cHybridRenderer::~cHybridRenderer() {
       &m_nrdPack,         &m_lightProbe,
       &m_translucentLightProbe,
       &m_particle,
-      &m_translucentMesh, &m_decal,
+      &m_translucentMesh, &m_decal,         &m_decalGlass,
       &m_water,           &m_pathTrace,
   };
   for (RIProgram *p : programs)

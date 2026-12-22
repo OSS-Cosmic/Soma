@@ -24,12 +24,12 @@
 
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class iGuiMaterial
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		iGuiMaterial(const tString &asName) : msName(asName) {}
 		virtual ~iGuiMaterial(){}
 

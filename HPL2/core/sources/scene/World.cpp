@@ -111,7 +111,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <utility>
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 
 namespace hpl {
@@ -161,17 +161,40 @@ bool IsReallocBuffer(size_t len, size_t &reserved) {
 //-----------------------------------------------------------------------
 
 struct cWorld::TlasScratch {
-  struct StaticInstance {
+  // Packed base record of one renderable, in traversal order. The transform
+  // revision stands in for the model matrix.
+  struct CachedInstance {
     VkAccelerationStructureInstanceKHR record{};
-    cMatrixf model;
+    iRenderable *object = nullptr;
+    int transformRevision = 0;
     uint32_t flags = 0;
     bool forceOpaque = false;
     bool allShadows = false;
     bool translucent = false;
   };
-  std::vector<StaticInstance> statics;
+  std::vector<CachedInstance> cached;
+  // Direct-mapped and valid for one walk only (`batch`): editor and viewport
+  // passes can mutate texture slots later in the frame.
+  struct MaterialEntry {
+    cMaterial *material = nullptr;
+    uint64_t batch = 0;
+    uint32_t id = UINT32_MAX;
+    bool opaque = false;
+  };
+  std::vector<MaterialEntry> materials = std::vector<MaterialEntry>(1024);
+  uint64_t batch = 0;
   bool builtEmpty = false;
   std::vector<VkAccelerationStructureInstanceKHR> instances;
+  // What the instance buffer holds, record for record, up to its size.
+  std::vector<VkAccelerationStructureInstanceKHR> uploaded;
+  // The TLAS was built from `uploaded` when the BLAS serial had this value.
+  bool builtFromUploaded = false;
+  uint64_t builtBlasSerial = 0;
+  // Build sizes for `sizedInstances` instances; they only grow with the count.
+  uint32_t sizedInstances = 0;
+  bool sized = false;
+  uint64_t storageSize = 0;
+  uint64_t buildScratchSize = 0;
 };
 
 cWorld::cWorld(tString asName, cGraphics *apGraphics, cResources *apResources,
@@ -645,6 +668,7 @@ static GpuDecal BuildDecal(cDecal *pDecal) {
   d.detailUvMul = float2{4.0f, 4.0f};
   if (const MaterialDecal *decalData =
           pMat ? std::get_if<MaterialDecal>(&pMat->Data()) : nullptr) {
+    d.decalConfig |= kDecalConfigGBuffer;
     d.detailWeight = decalData->m_detailWeight;
     d.detailUvMul =
         float2{decalData->m_detailUvMulX, decalData->m_detailUvMulY};
@@ -1352,7 +1376,10 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
     };
     for (uint32_t slot = 0; slot < pointLight.size() && slot < kSlotLimit; ++slot) {
       const PointLight &l = pointLight[slot];
-      if (l.radius <= 0.0f || l.intensity <= 0.0f)
+      // A flickered-off light keeps its instance while its steady bounce
+      // light is on: RC's bounce rays reach it there (RcSplit.h rcBounceTrace).
+      if ((l.radius <= 0.0f || l.intensity <= 0.0f) &&
+          (l.bounceRadius <= 0.0f || l.bounceIntensity <= 0.0f))
         continue;
       const uint32_t kind = l.shape & kPointShapeKindMask;
       if (kind == kPointShapeBox) {
@@ -1379,13 +1406,17 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
     }
     for (uint32_t slot = 0; slot < spotLight.size() && slot < kSlotLimit; ++slot) {
       const SpotLight &l = spotLight[slot];
-      if (l.radius <= 0.0f || l.intensity <= 0.0f || l.sourceRadius <= 0.0f)
+      if (((l.radius <= 0.0f || l.intensity <= 0.0f) &&
+           (l.bounceRadius <= 0.0f || l.bounceIntensity <= 0.0f)) ||
+          l.sourceRadius <= 0.0f)
         continue;
       push(1u, slot, l.position, l.sourceRadius, l.sourceRadius, l.sourceRadius);
     }
     for (uint32_t slot = 0; slot < rectLight.size() && slot < kSlotLimit; ++slot) {
       const RectLight &l = rectLight[slot];
-      if (l.radius <= 0.0f || l.intensity <= 0.0f || l.width * l.height <= 0.0f)
+      if (((l.radius <= 0.0f || l.intensity <= 0.0f) &&
+           (l.bounceRadius <= 0.0f || l.bounceIntensity <= 0.0f)) ||
+          l.width * l.height <= 0.0f)
         continue;
       float h[3];
       for (int k = 0; k < 3; ++k)
@@ -1584,62 +1615,81 @@ uint32_t cWorld::SubmitRenderableObject(iRenderable *pObject,
 uint32_t cWorld::SubmitObjectData(iRenderable *pObject, cVertexBuffer *pVB,
                                   cMaterial *pMat, uint32_t materialId,
                                   cMatrixf *model, uint32_t cookieSalt) {
-  ObjectSubmitDesc d;
-  d.modelMatrix = model;
-  d.materialId = materialId;
-  // UV animation/transform is per material and must travel with the object
-  // slot; a shared slot may be submitted by multiple viewport panes.
-  d.uvMatrix = pMat->GetUvMatrix();
-  d.dissolveAmount = pObject->GetCoverageAmount();
-  d.illuminationAmount = pObject->GetIlluminationAmount();
-  d.colorMul = pObject->GetColorMul();
-  d.illumColor = pObject->GetIllumColor();
-  d.renderFlags = pObject->GetRenderFlags();
-  if (pObject->IsStatic())
-    d.renderFlags |= kObjectFlagStatic;
-  if (pObject->GetRenderType() == eRenderableType_SubMesh) {
-    cMeshEntity *pMeshEnt =
-        static_cast<cSubMeshEntity *>(pObject)->GetMeshEntity();
-    if (pMeshEnt) {
-      // Per-entity lighting-only emission scale (IllumLightMul).
-      d.giEmissionMul = pMeshEnt->GetGiEmissionMul();
-      // Light-owning mesh (a lamp's bulb/shade): pair it with its lights so a
-      // path-tracer bounce ray that hits it continues to the emitter inside.
-      if (pMeshEnt->HasEmitterOwnerId()) {
-        d.emitterOwnerId = pMeshEnt->GetEmitterOwnerId();
-        d.emitterSubMesh =
-            static_cast<cSubMeshEntity *>(pObject)->GetEmitterSlot();
-      }
-    }
-  }
-  if (pMat->GetForceFieldAffected())
-    FillForceFieldData(d, pMat, pObject->GetBoundingVolume());
-  static_assert(kObjectFlagGiIgnoreIllumBrightness ==
-                    eRenderableFlag_GiIgnoreIllumBrightness,
-                "shader flag mirrors GraphicsTypes.h");
-  // Precomputed receiver list (cWorld::CompileDecals): (offset<<8)|count into
-  // gObjectDecalIndices. Receivers without associated decals have count 0.
-  {
+  cMeshEntity *pMeshEnt =
+      pObject->GetRenderType() == eRenderableType_SubMesh
+          ? static_cast<cSubMeshEntity *>(pObject)->GetMeshEntity()
+          : nullptr;
+  // Light-owning mesh (a lamp's bulb/shade): pair it with its lights so a
+  // path-tracer bounce ray that hits it continues to the emitter inside.
+  const bool ownsEmitter = pMeshEnt && pMeshEnt->HasEmitterOwnerId();
+  const uint32_t emitterOwnerId = ownsEmitter ? pMeshEnt->GetEmitterOwnerId() : 0u;
+  const uint32_t emitterSubMesh =
+      ownsEmitter ? static_cast<cSubMeshEntity *>(pObject)->GetEmitterSlot() : 0u;
+  // Per-entity lighting-only emission scale (IllumLightMul).
+  const float giEmissionMul = pMeshEnt ? pMeshEnt->GetGiEmissionMul() : 1.0f;
+
+  auto buildDesc = [&]() {
+    ObjectSubmitDesc d;
+    d.modelMatrix = model;
+    d.materialId = materialId;
+    // UV animation/transform is per material and must travel with the object
+    // slot; a shared slot may be submitted by multiple viewport panes.
+    d.uvMatrix = pMat->GetUvMatrix();
+    d.dissolveAmount = pObject->GetCoverageAmount();
+    d.illuminationAmount = pObject->GetIlluminationAmount();
+    d.colorMul = pObject->GetColorMul();
+    d.illumColor = pObject->GetIllumColor();
+    d.renderFlags = pObject->GetRenderFlags();
+    if (pObject->IsStatic())
+      d.renderFlags |= kObjectFlagStatic;
+    d.giEmissionMul = giEmissionMul;
+    d.emitterOwnerId = emitterOwnerId;
+    d.emitterSubMesh = emitterSubMesh;
+    if (pMat->GetForceFieldAffected())
+      FillForceFieldData(d, pMat, pObject->GetBoundingVolume());
+    // Precomputed receiver list (cWorld::CompileDecals): (offset<<8)|count into
+    // gObjectDecalIndices. Receivers without associated decals have count 0.
     const uint32_t off = (uint32_t)pObject->GetDecalListOffset();
     const uint32_t cnt = (uint32_t)pObject->GetDecalListCount();
     d.decalList = (off << 8) | (cnt & 0xFFu);
-  }
+    return d;
+  };
+  static_assert(kObjectFlagGiIgnoreIllumBrightness ==
+                    eRenderableFlag_GiIgnoreIllumBrightness,
+                "shader flag mirrors GraphicsTypes.h");
 
   // Stable object slot keyed on the renderable's unique cookie (NOT its
   // transform — a moving object keeps its slot, its surfels follow via
   // object-space anchoring + the per-frame modelMat upload). A non-zero salt
   // carves a disjoint slot for the same renderable. kSubmitVertex|kSubmitIndex
   // fans the VB's per-stream BDAs into the slot's opaque*Handles for bindless
-  // pulling (gbuffer VS / surfel-RT chit), rewritten every frame so a
-  // SubmitToGPU realloc can't dangle them.
+  // pulling (gbuffer VS / surfel-RT chit), refreshed whenever the VB's stream
+  // allocations change so a SubmitToGPU realloc can't dangle them.
   const hash_t cookie =
       cookieSalt
           ? hash_u32(hash_u64(HASH_INITIAL_VALUE, pObject->GetUniqueCookie()),
                      cookieSalt)
           : (hash_t)pObject->GetUniqueCookie();
+  auto *vb = static_cast<cVertexBuffer *>(pVB);
+  const uint32_t frame = (uint32_t)mpGraphics->frameIndex;
+
+  // A mesh whose payload follows only its transform and draw revisions keeps
+  // the slot's resident payload: this runs for every renderable in the world
+  // each frame the TLAS is built. The UV matrix and force fields change
+  // without bumping either revision, so those materials always resubmit.
+  if (pMeshEnt && !pMat->HasUvAnimation() && !pMat->GetForceFieldAffected()) {
+    uint32_t giBits;
+    std::memcpy(&giBits, &giEmissionMul, sizeof(giBits));
+    hash_t extra = hash_u32(HASH_INITIAL_VALUE, giBits);
+    extra = hash_u32(extra, emitterOwnerId);
+    extra = hash_u32(extra, emitterSubMesh);
+    return mpGraphics->globalset->submitMesh(
+        cookie, frame, vb, *pObject, materialId, (uint32_t)extra,
+        [](void *p) { return (*static_cast<decltype(buildDesc) *>(p))(); },
+        &buildDesc);
+  }
   return mpGraphics->globalset->submitObject(
-      cookie, (uint32_t)mpGraphics->frameIndex,
-      static_cast<cVertexBuffer *>(pVB), d,
+      cookie, frame, vb, buildDesc(),
       kSubmitData | kSubmitVertex | kSubmitIndex);
 }
 
@@ -1712,25 +1762,19 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
   if (!mpTlasScratch)
     mpTlasScratch = std::make_unique<TlasScratch>();
   auto &tlasInstances = mpTlasScratch->instances;
-  auto &statics = mpTlasScratch->statics;
+  auto &cachedInstances = mpTlasScratch->cached;
+  auto &materials = mpTlasScratch->materials;
+  const uint64_t batch = ++mpTlasScratch->batch;
   tlasInstances.clear();
-  size_t staticIndex = 0;
-  int64_t staticHits = 0, materialHits = 0, blasHits = 0;
-
-  // This walk is read-only with respect to materials. Limit reuse to this
-  // batch: editor and viewport passes can mutate texture slots later in-frame.
-  struct MaterialEntry {
-    uint32_t id;
-    bool opaque;
-  };
-  std::unordered_map<cMaterial *, MaterialEntry> materials;
+  size_t cachedIndex = 0;
+  int64_t recordHits = 0, materialHits = 0, materialMisses = 0, blasHits = 0;
 
   // Walk both containers with NO frustum cull. Only sub-meshes are ray-traced
   // (particles/billboards/beams/ropes/decals are never TLAS instances); opaque
   // meshes always enter, translucent meshes only when refractive/reflective
   // (matching the surfel ray-bounce set — plain additive/dissolve translucents
   // would feed a slot with no albedo into the ray cone).
-  auto handler = [&](iRenderable *pObject, bool staticSet) {
+  auto handler = [&](iRenderable *pObject) {
     if (!pObject || pObject->GetRenderType() != eRenderableType_SubMesh)
       return;
     const bool shadowOnly =
@@ -1760,23 +1804,32 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
     // BuildBlas submits the VB geometry first (internal SubmitToGPU), so the
     // BLAS
     // + the submitObject payload (below) see the post-realloc index count.
-    if (vb->BlasCurrent())
+    if (vb->BlasCurrent()) {
       ++blasHits;
-    else
+      // Swaps in the compacted BLAS when its size has come back, before the
+      // address is read below.
+      if (vb->BlasCompactionPending())
+        vb->UpdateBlasCompaction(&mpGraphics->blasSubmit.cmds[0],
+                                 &mpGraphics->device);
+    } else
       vb->BuildBlas(&mpGraphics->blasSubmit.cmds[0], &mpGraphics->device, cntx);
 
-    auto [it, inserted] = materials.try_emplace(pMat);
-    if (inserted) {
-      it->second.id = mpGraphics->globalset
-                          ->submitMaterial(cntx, pMat, (uint32_t)mpGraphics->frameIndex)
-                          .materialId;
-      it->second.opaque = !translucent && !pMat->GetImage(eMaterialTexture_Alpha) &&
-                          !pMat->GetImage(eMaterialTexture_DissolveAlpha) &&
-                          !pMat->GetUseAlphaDissolveFilter();
+    // This walk is read-only with respect to materials, so one submit per
+    // material covers it. A collision just submits again.
+    auto &material = materials[pMat->GetUniqueCookie() % materials.size()];
+    if (material.material != pMat || material.batch != batch) {
+      material.material = pMat;
+      material.batch = batch;
+      material.id = mpGraphics->globalset
+                        ->submitMaterial(cntx, pMat, (uint32_t)mpGraphics->frameIndex)
+                        .materialId;
+      material.opaque = !translucent && !pMat->GetImage(eMaterialTexture_Alpha) &&
+                        !pMat->GetImage(eMaterialTexture_DissolveAlpha) &&
+                        !pMat->GetUseAlphaDissolveFilter();
+      ++materialMisses;
     } else {
       ++materialHits;
     }
-    const MaterialEntry &material = it->second;
     if (material.id == UINT32_MAX)
       return;
 
@@ -1800,28 +1853,26 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
 
     const uint64_t blasAddress = blas->getDeviceAddress(&mpGraphics->device);
     HPL_Assert(blasAddress != 0);
-    const cMatrixf &model = pMtx ? *pMtx : cMatrixf::Identity;
     const bool forceOpaque = material.opaque && pObject->GetCoverageAmount() >= 1.0f;
     const uint32_t flags = pObject->GetRenderFlags();
+    const int transformRevision = pObject->GetTransformUpdateCount();
     // Cache the packed base record in traversal order. Validate all its inputs
-    // even on a hit: slots can be evicted and static sets can be reordered.
-    TlasScratch::StaticInstance *cached = nullptr;
-    if (staticSet) {
-      if (staticIndex == statics.size())
-        statics.emplace_back();
-      cached = &statics[staticIndex++];
-    }
+    // even on a hit: slots can be evicted and the sets can be reordered.
+    if (cachedIndex == cachedInstances.size())
+      cachedInstances.emplace_back();
+    TlasScratch::CachedInstance *cached = &cachedInstances[cachedIndex++];
     VkAccelerationStructureInstanceKHR inst = {};
-    if (cached && cached->record.accelerationStructureReference == blasAddress &&
+    if (cached->object == pObject &&
+        cached->transformRevision == transformRevision &&
+        cached->record.accelerationStructureReference == blasAddress &&
         cached->record.instanceCustomIndex == slot && cached->flags == flags &&
         cached->forceOpaque == forceOpaque && cached->translucent == translucent &&
-        cached->allShadows == mpGraphics->allLightsCastShadows &&
-        cached->model == model) {
+        cached->allShadows == mpGraphics->allLightsCastShadows) {
       inst = cached->record;
-      ++staticHits;
+      ++recordHits;
     } else {
       const ml::float4x4 modelF4 =
-          cMath::ToFloatTranspose4x4(model);
+          cMath::ToFloatTranspose4x4(pMtx ? *pMtx : cMatrixf::Identity);
       for (int r = 0; r < 3; ++r)
         for (int c = 0; c < 4; ++c)
           inst.transform.matrix[r][c] = modelF4.a[c * 4 + r];
@@ -1845,8 +1896,8 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
       if (forceOpaque)
         inst.flags |= RI_ACCEL_INSTANCE_FORCE_OPAQUE;
       inst.accelerationStructureReference = blasAddress;
-      if (cached)
-        *cached = {inst, model, flags, forceOpaque, mpGraphics->allLightsCastShadows, translucent};
+      *cached = {inst, pObject, transformRevision, flags, forceOpaque,
+                 mpGraphics->allLightsCastShadows, translucent};
     }
     // Two-sided shadow casters: shadow rays cull back faces, as the raster
     // does, so a one-sided wall only blocks rays that meet its visible side. A cull-disabled
@@ -1868,20 +1919,20 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
   {
     ZoneScopedN("TLAS static instances");
     for (auto *object : mvRenderableSets[eWorldContainerType_Static].GetObjects())
-      handler(object, true);
+      handler(object);
   }
-  statics.resize(staticIndex);
   const size_t staticCount = tlasInstances.size();
   {
     ZoneScopedN("TLAS dynamic instances");
     for (auto *object : mvRenderableSets[eWorldContainerType_Dynamic].GetObjects())
-      handler(object, false);
+      handler(object);
   }
+  cachedInstances.resize(cachedIndex);
   TracyPlot("TLAS static instances", (int64_t)staticCount);
   TracyPlot("TLAS dynamic instances", (int64_t)(tlasInstances.size() - staticCount));
-  TracyPlot("TLAS static records reused", staticHits);
+  TracyPlot("TLAS records reused", recordHits);
   TracyPlot("TLAS material hits", materialHits);
-  TracyPlot("TLAS material misses", (int64_t)materials.size());
+  TracyPlot("TLAS material misses", materialMisses);
   TracyPlot("TLAS BLAS skipped", blasHits);
   // Light emitters: one procedural instance per lit light, the unit AABB
   // scaled + moved onto the emitter's bounds. Hit group 1 (the procedural
@@ -1920,6 +1971,37 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
     return;
 
   const uint32_t instanceCount = (uint32_t)tlasInstances.size();
+  auto &uploaded = mpTlasScratch->uploaded;
+  constexpr size_t kRecordSize = sizeof(VkAccelerationStructureInstanceKHR);
+
+  // First record that differs from what the instance buffer holds. The static
+  // records lead the array, so a frame where only dynamic objects moved
+  // re-uploads the tail.
+  uint32_t firstChanged = 0;
+  {
+    const uint32_t common =
+        std::min(instanceCount, (uint32_t)uploaded.size());
+    while (firstChanged < common &&
+           std::memcmp(&tlasInstances[firstChanged], &uploaded[firstChanged],
+                       kRecordSize) == 0)
+      ++firstChanged;
+  }
+
+  // Same instances over the same BLAS contents as the last build: the TLAS
+  // already bound is this frame's TLAS. A BLAS refit keeps its address, hence
+  // the serial.
+  const uint64_t blasSerial = cVertexBuffer::BlasBuildSerial();
+  const bool unchanged = mpTlasScratch->builtFromUploaded &&
+                         !mpTlas.isEmpty() &&
+                         instanceCount == uploaded.size() &&
+                         firstChanged == instanceCount &&
+                         mpTlasScratch->builtBlasSerial == blasSerial;
+  TracyPlot("TLAS build skipped", (int64_t)(unchanged ? 1 : 0));
+  if (unchanged) {
+    TracyPlot("TLAS upload bytes", (int64_t)0);
+    return;
+  }
+  mpTlasScratch->builtFromUploaded = false;
 
   // Grow the instance buffer on demand. Keep at least one element so the
   // empty-TLAS build still has a valid instance-buffer device address.
@@ -1935,21 +2017,25 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
         &mpGraphics->device,
         RIBuffer::create(
             &mpGraphics->device,
-            {(uint64_t)newCap * sizeof(VkAccelerationStructureInstanceKHR),
+            {(uint64_t)newCap * kRecordSize,
              RI_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPT |
                  RI_BUFFER_USAGE_DEVICE_ADDRESS | RI_BUFFER_USAGE_TRANSFER_DST,
              RI_MEMORY_DEVICE, 16}));
     mTlasCapacity = newCap;
+    // The new buffer holds nothing yet.
+    uploaded.clear();
+    firstChanged = 0;
   }
 
-  // Stage the instance array through the resource uploader so frame N+1's write
-  // doesn't clobber the buffer mid-build for frame N.
-  if (instanceCount > 0) {
+  // Stage the changed records through the resource uploader so frame N+1's
+  // write doesn't clobber the buffer mid-build for frame N.
+  TracyPlot("TLAS upload bytes",
+            (int64_t)((instanceCount - firstChanged) * kRecordSize));
+  if (instanceCount > firstChanged) {
     RIResourceBufferTransaction trans = {};
     trans.target = *mpTlasInstanceBuffer;
-    trans.size =
-        (size_t)instanceCount * sizeof(VkAccelerationStructureInstanceKHR);
-    trans.offset = 0;
+    trans.size = (size_t)(instanceCount - firstChanged) * kRecordSize;
+    trans.offset = (size_t)firstChanged * kRecordSize;
     // BUILD_INPUT, not ACCEL_READ: this is the instance-descriptor array the
     // TLAS build consumes, not an acceleration structure. D3D12 rejects an AS
     // access bit on a buffer that was not created as one.
@@ -1964,10 +2050,15 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
     trans.postStages = RI_STAGE_ACCEL_BUILD;
     RI_ResourceBeginCopyBuffer(&mpGraphics->device, &mpGraphics->uploader,
                                &trans);
-    std::memcpy(trans.mapped.data, tlasInstances.data(), trans.size);
+    std::memcpy(trans.mapped.data, &tlasInstances[firstChanged], trans.size);
     RI_ResourceEndCopyBuffer(&mpGraphics->device, &mpGraphics->uploader,
                              &trans);
   }
+  // Records past instanceCount stay in the buffer but are no longer tracked;
+  // a later, longer array uploads them again.
+  uploaded.resize(instanceCount);
+  std::copy(tlasInstances.begin() + firstChanged, tlasInstances.end(),
+            uploaded.begin() + firstChanged);
 
   // BLAS builds are recorded into Interface<cGraphics>::Get()->blasSubmit
   // (submitted + semaphore-synced ahead of the primary in
@@ -1981,10 +2072,16 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
   tlasDesc.flags = RI_ACCEL_BUILD_PREFER_FAST_TRACE;
   tlasDesc.geometryOrInstanceNum = instanceCount;
 
-  uint64_t tlasStorageSize = 0;
-  uint64_t tlasBuildScratch = 0;
-  tlasDesc.getMemoryReqs(&mpGraphics->device, &tlasStorageSize,
-                         &tlasBuildScratch, nullptr);
+  // The driver query is only needed when the count outgrows the one the sizes
+  // were taken for; a smaller build fits in the same storage and scratch.
+  if (!mpTlasScratch->sized || instanceCount > mpTlasScratch->sizedInstances) {
+    tlasDesc.getMemoryReqs(&mpGraphics->device, &mpTlasScratch->storageSize,
+                           &mpTlasScratch->buildScratchSize, nullptr);
+    mpTlasScratch->sizedInstances = instanceCount;
+    mpTlasScratch->sized = true;
+  }
+  const uint64_t tlasStorageSize = mpTlasScratch->storageSize;
+  const uint64_t tlasBuildScratch = mpTlasScratch->buildScratchSize;
 
   if (mpTlas.isEmpty() ||
       (mpTlasStorage.isEmpty() || tlasStorageSize > mTlasStorageCapacity)) {
@@ -2037,6 +2134,8 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
     build.scratchOffset = scratchReq.bufferOffset;
     mpGraphics->primary.cmds[0].buildTlas(&mpGraphics->device, &build, 1);
     mpTlasScratch->builtEmpty = instanceCount == 0;
+    mpTlasScratch->builtFromUploaded = true;
+    mpTlasScratch->builtBlasSerial = blasSerial;
 
     // Consumed by both the RT pipelines and fragment-stage ray queries — one
     // barrier covers both.
@@ -3437,7 +3536,7 @@ static cLightPoint* CreateScriptLightPoint(cWorld* w, const tString& asName, con
   return l;
 }
 
-void cWorld::Reflect(ReflectContext& context) {
+void cWorld::Reflect(IReflection& context) {
   auto binding = context.Class<cWorld>("cWorld");
   // Retail script lights start at Brightness 1 with intensity = radius * Brightness;
   // HPL2 lights start dark, so let SetRadius drive the intensity.
@@ -3542,6 +3641,16 @@ void cWorld::Reflect(ReflectContext& context) {
   binding.Method<&cWorld::IsDepthOfFieldActive>("bool IsDepthOfFieldActive()");
   binding.Method<&cWorld::SetDepthOfFieldFalloff>("void SetDepthOfFieldFalloff(float afX)");
   binding.Method<&cWorld::GetDepthOfFieldFalloff>("float GetDepthOfFieldFalloff()");
+
+  // Tone mapping. FadeToneMappingExposure and the bindings that take an iTexture
+  // are in Hpl3ScriptPostEffect.cpp.
+  binding.Adapter<[](cWorld* w, float x, float t) { w->GetToneMapping().FadeWhiteCut(x, t); }>("void FadeToneMappingWhiteCut(float afX, float afTime)");
+  binding.Adapter<[](cWorld* w, float x) { w->GetToneMapping().SetKey(x); }>("void SetToneMappingKey(float afX)");
+  binding.Adapter<[](cWorld* w) { return w->GetToneMapping().GetExposure(); }>("float GetToneMappingExposure()");
+  binding.Adapter<[](cWorld* w) { return w->GetToneMapping().GetKey(); }>("float GetToneMappingKey()");
+  binding.Adapter<[](cWorld* w) { return w->GetToneMapping().GetWhiteCut(); }>("float GetToneMappingWhiteCut()");
+  binding.Adapter<[](cWorld* w) { return w->GetToneMapping().GetFadeTime(); }>("float GetToneMappingFadeTime()");
+  binding.Adapter<[](cWorld* w, const tString& file, float t) { w->GetToneMapping().FadeGrading(file, t); }>("void FadeGradingTexture(const tString&in asTexture, float afTime)");
 }
 
 } // namespace hpl

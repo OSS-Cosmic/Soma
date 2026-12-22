@@ -88,18 +88,17 @@ float3 rcProbeLight(uint index, float3 pos, uint excludeId, out float3 direction
         exclude = l.excludeList;
     }
     if (!ok || excludeId == ((type << 30u) | (slot & 0x3fffffffu))) return float3(0);
-    float3 li = select(isfinite(ls.Li), max(ls.Li, 0.0f), float3(0));
-    if ((gPerFrame.allLightsCastShadows != 0u || casts) && gRc.geometry.z != 0u)
-    {
-        // A point sensor: face the light so the ray leaves straight towards it.
-        RcSurface s;
-        s.position = pos;
-        s.normal = ls.dir;
-        s.valid = true;
-        if (rcTriangleVisibility(s, ls, reach, 0.0f, float2(0.5f), exclude) == 0) return float3(0);
-    }
+    casts = gPerFrame.allLightsCastShadows != 0u || casts;
+    // A point sensor: face the light so the ray leaves straight towards it.
+    RcSurface s;
+    s.position = pos;
+    s.valid = true;
+    // The light's sample behind one shadow ray, the same every frame: the
+    // sensor's answer must not flicker.
+    s.normal = ls.dir;
+    if (casts && rcTriangleVisibility(s, ls, reach, 0.0f, float2(0.5f), exclude) == 0) return float3(0);
     direction = ls.dir;
-    return li;
+    return select(isfinite(ls.Li), max(ls.Li, 0.0f), float3(0));
 }
 
 void rcProbeBody(uint probe, uint lane)
@@ -133,7 +132,7 @@ void rcProbeBody(uint probe, uint lane)
     // Indirect: one fixed direction per lane, shaded like a cascade hit. Needs
     // this frame's RC light grid (indirect enabled).
     gRcExcludeId = excludeId;
-    if (gRc.indirectEnabled != 0u && gRc.geometry.z != 0u)
+    if (gRc.indirectEnabled != 0u)
     {
         float3 dir = rcProbeDirection(lane);
         float distance = 1.0e4f;

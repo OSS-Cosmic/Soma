@@ -41,6 +41,7 @@
 // were not decompiled yet.
 
 #include "LuxPlayer.h"
+#include "LuxProp.h"
 #include "system/Trace.h"
 
 #include "LuxAreaNodes.h"
@@ -237,6 +238,10 @@ void cLuxPlayer::SetFreeCamActive(bool abX)
 //-----------------------------------------------------------------------
 
 void cLuxPlayer::InitMembers() {
+  mlParentAttachId = -1;
+  mbParentAttachUseRotation = false;
+  m_mtxParentAttachPrev = cMatrixf::Identity;
+
   mpScriptPlayer = NULL;
   mpCurrentScriptState = NULL;
   mpCurrentScriptMoveState = NULL;
@@ -481,6 +486,7 @@ void cLuxPlayer::EnterDefaultStates() {
 
 // Retail 0x8ff510: runs on Reset and at the start of OnMapEnter.
 void cLuxPlayer::ResetMapSpecifics() {
+  DetachFromParent();
   mvUsedLiquidAreas.clear();
   mlCameraTrackingCount = mlCameraTrackingPos = 0;
   mvCameraTrackingAvg = 0;
@@ -533,6 +539,13 @@ void cLuxPlayer::Update(float afTimeStep) {
   if (mpCurrentScriptMoveState)
     mpCurrentScriptMoveState->Update(afTimeStep);
 
+  // Scripted cameras (seats, camera animations) detach the camera and may leave the
+  // body inside furniture; collision can push it through a wall. Don't let it fall:
+  // sounds, triggers and voices use the body's position.
+  if (mpCharBody)
+    mpCharBody->SetGravitySuspended(mpCharBody->GetCamera() == NULL);
+
+  UpdateParentAttach();
   CheckCollisionCallback("Player", pMap);
 
   UpdateAverageMovement(afTimeStep);
@@ -545,6 +558,50 @@ void cLuxPlayer::Update(float afTimeStep) {
   UpdateAutomoveCharBody(afTimeStep);
   UpdateCameraMovementTracking(afTimeStep);
   UpdateCameraPropertyFading(afTimeStep);
+}
+
+bool cLuxPlayer::AttachToParent(iLuxEntity *apParent,
+                                const tString &asParentBody,
+                                bool abUseRotation, bool abSnapToParent) {
+  iPhysicsBody *pBody = iLuxProp::FindParentAttachBody(apParent, asParentBody);
+  if (pBody == NULL)
+    return false;
+  mlParentAttachId = apParent->GetID();
+  msParentAttachBody = asParentBody;
+  mbParentAttachUseRotation = abUseRotation;
+  m_mtxParentAttachPrev = pBody->GetLocalMatrix();
+  if (abSnapToParent && mpCharBody)
+    mpCharBody->SetPosition(m_mtxParentAttachPrev.GetTranslation());
+  return true;
+}
+
+void cLuxPlayer::UpdateParentAttach() {
+  if (mlParentAttachId < 0 || mpCharBody == NULL)
+    return;
+
+  cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
+  iPhysicsBody *pBody = iLuxProp::FindParentAttachBody(
+      pMap->GetEntityByID(mlParentAttachId), msParentAttachBody);
+  if (pBody == NULL) {
+    DetachFromParent();
+    return;
+  }
+
+  const cMatrixf mtxPrev = m_mtxParentAttachPrev;
+  const cMatrixf mtxNow = pBody->GetLocalMatrix();
+  m_mtxParentAttachPrev = mtxNow;
+
+  // Standing on the parent: the character body already follows it.
+  if (mpCharBody->GetGravityAttachedBody() == pBody || mtxNow == mtxPrev)
+    return;
+
+  cVector3f vPos = mpCharBody->GetPosition();
+  if (mbParentAttachUseRotation)
+    vPos = cMath::MatrixMul(
+        cMath::MatrixMul(mtxNow, cMath::MatrixInverse(mtxPrev)), vPos);
+  else
+    vPos += mtxNow.GetTranslation() - mtxPrev.GetTranslation();
+  mpCharBody->SetPosition(vPos, true);
 }
 
 void cLuxPlayer::PostUpdate(float afTimeStep) {

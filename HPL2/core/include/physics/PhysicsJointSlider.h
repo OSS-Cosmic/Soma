@@ -23,14 +23,14 @@
 #include "physics/PhysicsJoint.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	//-----------------------------------
 
 	class iPhysicsJointSlider : public iPhysicsJoint
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		iPhysicsJointSlider(const tString &asName, iPhysicsBody *apParentBody, iPhysicsBody *apChildBody,
 			iPhysicsWorld *apWorld,const cVector3f &avPivotPoint,const cVector3f &avPinDir)
 			: iPhysicsJoint(asName,apParentBody,apChildBody, apWorld,avPivotPoint,avPinDir){}

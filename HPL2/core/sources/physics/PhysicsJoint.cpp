@@ -37,7 +37,6 @@
 
 #include "math/Math.h"
 
-#include "engine/ScriptFuncs.h"
 
 namespace hpl {
 
@@ -460,6 +459,7 @@ namespace hpl {
 
 
 				mpSound->SetPosition(mvPivotPoint);
+				mpSound->SetParam(0, fSpeed);
 			}
 		}
 		//////////////////////
@@ -479,6 +479,7 @@ namespace hpl {
 						mpSound->SetIsSaved(false);
 						mpSound->FadeIn(3.3f);
 						mpSound->SetPosition(mvPivotPoint);
+						mpSound->SetParam(0, fSpeed);
 					}
 					//Log("Starting!\n");
 				}
@@ -538,6 +539,7 @@ namespace hpl {
 					pSound->SetIsSaved(false);
 					pSound->SetVolume(fVolume);
 					pSound->SetPosition(mpChildBody->GetLocalPosition());
+					pSound->SetParam(0, fSpeed);
 				}
 			}
 		}

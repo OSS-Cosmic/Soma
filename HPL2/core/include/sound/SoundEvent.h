@@ -14,12 +14,12 @@
 #include "system/SystemTypes.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class iSoundEvent
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		virtual ~iSoundEvent(){}
 
 		virtual void Start()=0;
@@ -34,6 +34,8 @@ namespace hpl {
 		virtual void SetVolume(float afVolume)=0;
 		virtual void SetPaused(bool abX)=0;
 		virtual void SetParam(const tString& asName, float afValue)=0;
+		/** Name of the event's parameter at an index, "" when there is none. */
+		virtual tString GetParamName(int alIdx)=0;
 
 		virtual float GetMinDistance()=0;
 		virtual float GetMaxDistance()=0;

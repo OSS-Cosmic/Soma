@@ -160,6 +160,8 @@ float4 psMain(StandardParticleVertex input) : SV_TARGET
     // HPL3 Mul particles (all heat-refraction emitters): vertex alpha weights the
     // multiply toward neutral white, so fading colours (rgb 0 at alpha 0) do not
     // darken the scene.
+    if (gPushConstants.blendMode == kBlendModeMul)
+        source.rgb = lerp(float3(1.0f), source.rgb, saturate(input.color.a));
 
     // The environment vertex path already supplies distance fade and lighting.
     // Retail uses a simple textured colour here, without transparent-material fog.

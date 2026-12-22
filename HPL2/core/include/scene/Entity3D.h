@@ -29,7 +29,7 @@
 #include "math/BoundingVolume.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	//------------------------------------
 
@@ -52,7 +52,7 @@ namespace hpl {
 	class iEntity3D
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		iEntity3D(tString asName);
 		virtual ~iEntity3D();
 

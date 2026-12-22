@@ -744,21 +744,40 @@ uint32_t GlobalManagedSets::submitObject(uint64_t objectCookie,
 uint32_t GlobalManagedSets::submitOpaqueMesh(uint64_t cookie, uint32_t frame,
                                               cVertexBuffer *vb, iRenderable &mesh,
                                               uint32_t materialId) {
+  struct Context {
+    iRenderable &mesh;
+    uint32_t materialId;
+  } context{mesh, materialId};
+  return submitMesh(
+      cookie, frame, vb, mesh, materialId, 0,
+      [](void *p) {
+        auto &c = *static_cast<Context *>(p);
+        return BuildStandardObjectDesc(c.mesh, c.materialId);
+      },
+      &context);
+}
+
+uint32_t GlobalManagedSets::submitMesh(uint64_t cookie, uint32_t frame,
+                                       cVertexBuffer *vb, iRenderable &mesh,
+                                       uint32_t materialId, uint32_t extraKey,
+                                       MeshDescBuilder build, void *context) {
   // A hit must still touch the LRU or another draw could evict the slot.
   auto req = m_objectSlots.request(cookie, frame);
   if (req.exhausted) return UINT32_MAX;
   auto &state = *req.state;
-  if (req.found && CanReuseOpaqueMesh(state, mesh, *vb, materialId)) {
+  if (req.found && state.meshExtraKey == extraKey &&
+      CanReuseOpaqueMesh(state, mesh, *vb, materialId)) {
     state.lastSubmitFrame = frame;
     ++m_payloadReuses;
     return req.id;
   }
 
-  const auto desc = BuildStandardObjectDesc(mesh, materialId);
+  const ObjectSubmitDesc desc = build(context);
   submitToSlot(req, frame, vb, desc, kSubmitData | kSubmitVertex | kSubmitIndex, nullptr);
   state.transformRevision = mesh.GetTransformUpdateCount();
   state.drawRevision = mesh.GetDrawRevision();
   state.meshMaterial = materialId;
+  state.meshExtraKey = extraKey;
   state.meshReusable = OpaqueMotionSettled(state);
   return req.id;
 }

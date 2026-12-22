@@ -23,7 +23,7 @@
 #include "gui/GuiTypes.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cGuiSet;
 	class cGuiSkin;
@@ -33,7 +33,7 @@ namespace hpl {
 	class iGuiPopUp 
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		iGuiPopUp(cGuiSet *apSet, bool abAddCloseButton, const cVector2f& avPopUpSize);
 		virtual ~iGuiPopUp();
 

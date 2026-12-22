@@ -50,7 +50,10 @@ bool cLuxLineOfSightCallback::BeforeIntersect(iPhysicsBody *apBody)
 		return false;
 	}
 
+	if(mbCheckOnlyStatic && apBody->GetMass() != 0) return false;
+
 	iLuxEntity* pEntity = (iLuxEntity*)apBody->GetUserData();
+	if(pEntity && pEntity == mpSkipEntity) return false;
 	if(pEntity && pEntity->GetMeshEntity())
 	{
 		cMeshEntity *pMeshEntity = pEntity->GetMeshEntity();
@@ -267,7 +270,8 @@ void cLuxMapHelper::Reset()
 //-----------------------------------------------------------------------
 
 
-bool cLuxMapHelper::CheckLineOfSight(const cVector3f& avStart, const cVector3f& avEnd, bool abCheckShadows)
+bool cLuxMapHelper::CheckLineOfSight(const cVector3f& avStart, const cVector3f& avEnd, bool abCheckShadows,
+									 bool abCheckOnlyStatic, iLuxEntity *apSkipEntity)
 {
 	////////////////////////////
 	//Check so there really is a world
@@ -278,6 +282,8 @@ bool cLuxMapHelper::CheckLineOfSight(const cVector3f& avStart, const cVector3f& 
 
 	mLineOfSightCallback.Reset();
 	mLineOfSightCallback.SetCheckShadow(abCheckShadows);
+	mLineOfSightCallback.SetCheckOnlyStatic(abCheckOnlyStatic);
+	mLineOfSightCallback.SetSkipEntity(apSkipEntity);
 	pPhysicsWorld->CastRay(	&mLineOfSightCallback, avStart,avEnd,false,false,false,true);
 
 	return mLineOfSightCallback.GetIntersected()==false;

@@ -23,6 +23,7 @@
 //----------------------------------------------
 
 #include "LuxBase.h"
+#include <memory>
 
 //----------------------------------------------
 
@@ -30,6 +31,7 @@ class cLuxMap;
 class cLuxSavedGameMapCollection;
 class cLuxModelCache;
 class cLuxPostEffect_MenuBackdrop;
+class cLuxSoundReactions;
 
 namespace hpl { struct WorldDrawCtx; }
 
@@ -68,6 +70,7 @@ public:
 	
 	void OnStart();
 	void Update(float afTimeStep);
+	void PostUpdate(float afTimeStep);
 	void Reset();
     void OnQuit();
 
@@ -169,6 +172,7 @@ private:
 	iPostEffect *mpPostEffect_ImageTrail;
 	iPostEffect *mpPostEffect_Sepia;
 	iPostEffect *mpPostEffect_RadialBlur;
+	std::unique_ptr<cLuxSoundReactions> mpSoundReactions;
 	cLuxPostEffect_MenuBackdrop *mpPostEffect_MenuBackdrop; // game-owned; live menu backdrop
 
 	cLuxMapHandler_ChangeMap mMapChangeData;

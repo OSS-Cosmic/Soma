@@ -25,7 +25,7 @@
 #include "gui/WidgetBaseClasses.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cGuiSkinFont;
 
@@ -34,7 +34,7 @@ namespace hpl {
 	class cWidgetListBox : public iWidgetListBoxBase
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cWidgetListBox(cGuiSet *apSet, cGuiSkin *apSkin);
 		virtual ~cWidgetListBox();
 	protected:

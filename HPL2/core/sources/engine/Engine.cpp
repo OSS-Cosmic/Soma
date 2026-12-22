@@ -46,7 +46,6 @@
 
 #include "engine/EngineInitVars.h"
 #include "engine/Interface.h"
-#include "engine/ScriptFuncs.h"
 #include "engine/Updater.h"
 
 #include "engine/LowLevelEngineSetup.h"
@@ -238,6 +237,8 @@ void cEngine::GameInit(iLowLevelEngineSetup *apGameSetup, tFlag alHplSetupFlags,
   HPL_Info("Engine", " Creating system module");
   mpSystem = mpGameSetup->CreateSystem();
   Interface<cSystem>::Register(mpSystem);
+  mpReflection =
+      hplNew(cReflection, (mpSystem->GetLowLevel()->GetScriptEngineHandle()));
 
   HPL_Info("Engine", " Creating resource module");
   mpResources = mpGameSetup->CreateResources(mpGraphics);
@@ -331,11 +332,6 @@ void cEngine::GameInit(iLowLevelEngineSetup *apGameSetup, tFlag alHplSetupFlags,
   // Create the logic timer.
   mpLogicTimer = mpSystem->CreateLogicTimer(apVars->mGame.mlUpdateRate);
 
-  // Init some standard script funcs
-  HPL_Info("Engine", " Initializing script functions");
-  cScriptFuncs::Init(mpGraphics, mpResources, mpSystem, mpInput, mpScene,
-                     mpSound, this);
-
   mpMutex = cPlatform::CreateMutEx();
 
   mpFPSCounter = hplNew(cFPSCounter, (mpSystem->GetLowLevel()));
@@ -383,6 +379,7 @@ cEngine::~cEngine() {
   hplDelete(mpGraphics);
   hplDelete(mpPhysics);
   hplDelete(mpAI);
+  hplDelete(mpReflection);
   hplDelete(mpSystem);
 
   HPL_Info("Engine", " Deleting game setup provided by user");

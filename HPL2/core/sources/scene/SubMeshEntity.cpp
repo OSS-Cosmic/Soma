@@ -39,7 +39,7 @@
 #include "physics/PhysicsBody.h"
 
 #include "math/Math.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 #include "impl/ScriptChildIterator.h"
 
@@ -316,7 +316,7 @@ namespace hpl {
 
 namespace hpl {
 
-void cSubMeshEntity::Reflect(ReflectContext& context) {
+void cSubMeshEntity::Reflect(IReflection& context) {
   auto binding = context.Class<cSubMeshEntity>("cSubMeshEntity");
   binding.Adapter<&script::GetChildIterator<cSubMeshEntity>>("cEntity3DIterator@ GetChildIterator()");
   binding.Cast<iEntity3D>("iEntity3D");

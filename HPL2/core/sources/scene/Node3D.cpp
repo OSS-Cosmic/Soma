@@ -21,7 +21,7 @@
 #include "scene/Entity3D.h"
 #include "system/LowLevelSystem.h"
 #include "math/Math.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 
 namespace hpl {
@@ -447,7 +447,7 @@ namespace hpl {
 
 namespace hpl {
 
-void cNode3D::Reflect(ReflectContext& context) {
+void cNode3D::Reflect(IReflection& context) {
   auto binding = context.Class<cNode3D>("cNode3D");
   binding.Method<&cNode3D::AddEntity>("bool AddEntity(iEntity3D@ apEntity)");
   binding.Method<&cNode3D::RemoveEntity>("bool RemoveEntity(iEntity3D@ apEntity)");

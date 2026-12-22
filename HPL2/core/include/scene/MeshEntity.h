@@ -34,9 +34,12 @@
 #include "scene/SubMeshEntity.h"
 
 #include "scene/AnimationState.h"
+#include "scene/ProcAnimation.h"
+
+#include <memory>
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cMaterialManager;
 	class cMeshManager;
@@ -80,7 +83,7 @@ namespace hpl {
 	friend class cMeshEntityRootNodeUpdate;
 	friend class cMesh;
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cMeshEntity(const tString asName,cMesh* apMesh, cMaterialManager* apMaterialManager,
 					cMeshManager* apMeshManager, cAnimationManager *apAnimationManager);
 		~cMeshEntity();
@@ -122,6 +125,26 @@ namespace hpl {
 		void FadeInCurrent(float afTime, bool abLoop);
 
 		bool AnimationIsOver(const tString &asName);
+
+		////////////////////////////////////
+		// Procedural animations (HPL3 <ProcAnimations>)
+		cProcAnimation* CreateProcAnimation(const tString& asName);
+		int GetProcAnimationNum(){ return (int)mvProcAnimations.size(); }
+		cProcAnimation* GetProcAnimation(int alIdx);
+		cProcAnimation* GetProcAnimationFromName(const tString& asName);
+		/** Index of the sub mesh for cProcAnimation::AddTrack, or -1 if there is no such sub mesh. */
+		int GetProcAnimationEntityIndex(const tString& asSubMesh);
+
+		/**
+		 * afAnimTime is the length in seconds. Negative plays backwards from the end.
+		 * Without looping, the animation stays at its last frame.
+		 */
+		void ProcPlay(int alIdx, float afAnimTime, bool abLoop, bool abStopPrev);
+		void ProcPlayName(const tString& asName, float afAnimTime, bool abLoop, bool abStopPrev);
+		/** An animation that is already active continues from its current time. */
+		void ProcPlayFadeTo(int alIdx, float afAnimTime, bool abLoop, float afFadeTime);
+		void ProcPlayFadeToName(const tString& asName, float afAnimTime, bool abLoop, float afFadeTime);
+		void ProcStop();
 
 		void SetNormalizeAnimationWeights(bool abX){ mbNormalizeAnimationWeights = abX;}
 		bool GetNormalizeAnimationWeights(){  return mbNormalizeAnimationWeights;}
@@ -242,6 +265,9 @@ namespace hpl {
 
 	private:
 		float GetAnimationWeightMul();
+		void UpdateProcAnimations(float afTimeStep);
+		int GetProcAnimationIndex(const tString& asName);
+		void SetProcAnimationBase();
 
 		void CreateNodes();
 
@@ -285,6 +311,10 @@ namespace hpl {
 
 		tAnimationStateVec mvAnimationStates;
 		tAnimationStateIndexMap m_mapAnimationStateIndices;
+
+		std::vector<std::unique_ptr<cProcAnimation>> mvProcAnimations;
+		std::vector<cProcAnimationEntity> mvProcAnimationEntities;
+		bool mbProcAnimationApplied = false;
 
 		cNode3D *mpBoneStateRoot;
 

@@ -29,7 +29,7 @@
 #include "physics/PhysicsController.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class iPhysicsBody;
 	class iPhysicsWorld;
@@ -84,9 +84,6 @@ namespace hpl {
 
 		virtual void OnMinLimit(iPhysicsJoint *apJoint)=0;
 		virtual void OnMaxLimit(iPhysicsJoint *apJoint)=0;
-
-		//Ugly trick to support joint script callback.
-		virtual bool IsScript(){ return false;}
 	};
 
 	//-----------------------------------
@@ -94,7 +91,7 @@ namespace hpl {
 	class iPhysicsJoint
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		iPhysicsJoint(	const tString &asName, iPhysicsBody *apParentBody, iPhysicsBody *apChildBody,
 						iPhysicsWorld *apWorld,const cVector3f &avPivotPoint, const cVector3f &avPinDir);
 		virtual ~iPhysicsJoint();

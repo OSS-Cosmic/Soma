@@ -39,7 +39,7 @@
 #include "engine/Engine.h"
 
 #include <algorithm>
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 
 namespace hpl {
@@ -428,7 +428,7 @@ namespace hpl {
 
 namespace hpl {
 
-void cBillboard::Reflect(ReflectContext& context) {
+void cBillboard::Reflect(IReflection& context) {
   auto binding = context.Class<cBillboard>("cBillboard");
   binding.Adapter<[](cBillboard* p) { return script::tID::FromAddress(p); }>("tID GetID()");
   binding.Cast<iEntity3D>("iEntity3D");

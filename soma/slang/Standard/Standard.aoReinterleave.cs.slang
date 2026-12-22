@@ -20,14 +20,15 @@ RWTexture2DArray<float> aoQuarterTexture;
 [vk::binding(14, 2)]
 RWTexture2D<float> aoTexture;
 
-static const float POWER_EXP = 1.0f;
-
 // Resolve footprint, in full-resolution pixels either side of the centre. The
 // deinterleave gives each of the 16 pixels in a 4x4 block its own sample
 // rotation, so the noise has a period of one block; a radius of 2 covers a full
 // period on both axes and averages the rotations out. A smaller radius leaves
 // visible speckle, a larger one costs taps for little extra smoothing.
-static const int RESOLVE_RADIUS = 2;
+static const int RESOLVE_RADIUS = kStandardAoResolveRadius;
+static const int TILE = int(kStandardAoResolveGroup) + 2 * RESOLVE_RADIUS;
+groupshared float tileDepth[TILE * TILE];
+groupshared float tileAO[TILE * TILE];
 
 // How far apart two view depths may be, as a fraction of the centre depth,
 // before they stop being treated as the same surface. Relative rather than
@@ -36,62 +37,39 @@ static const int RESOLVE_RADIUS = 2;
 static const float DEPTH_TOLERANCE = 0.02f;
 
 [shader("compute")]
-[numthreads(16, 16, 1)]
-void csMain(uint3 dtid : SV_DispatchThreadID)
+[numthreads(kStandardAoResolveGroup, kStandardAoResolveGroup, 1)]
+void csMain(uint3 pixel : SV_DispatchThreadID, uint3 local : SV_GroupThreadID,
+            uint index : SV_GroupIndex)
 {
-    // dtid.z is the slice index (0..15)
-    // One shared mapping for all three passes; see StandardAo.h.
-    uint2 fullResPix = standardAoSlicePixel(dtid.xy, dtid.z);
+    int2 size = int2(gPerFrame.viewportSize.xy);
+    int2 origin = int2(pixel.xy - local.xy) - RESOLVE_RADIUS;
+    // Include the halo even for partial groups. All lanes reach the barrier.
+    for (uint i = index; i < uint(TILE * TILE); i += kStandardAoResolveGroup * kStandardAoResolveGroup)
+    {
+        int2 offset = int2(i % TILE, i / TILE);
+        uint2 p = uint2(clamp(origin + offset, int2(0), size - 1));
+        uint3 src = uint3(standardAoPixelQuarter(p), standardAoPixelSlice(p));
+        tileDepth[i] = aoPreparedDepthTexture[src];
+        tileAO[i] = aoQuarterTexture[src];
+    }
+    GroupMemoryBarrierWithGroupSync();
+    if (any(pixel.xy >= uint2(size))) return;
 
-    // Guard: if full-res pixel >= viewportSize, return
-    // All pixels should be covered because of ceil extents (unlike enhanced floor)
-    if (fullResPix.x >= gPerFrame.viewportSize.x || 
-        fullResPix.y >= gPerFrame.viewportSize.y)
-        return;
-
-    // Cross-bilateral resolve of the deinterleave.
-    //
-    // Each full-resolution neighbour lives in its own (quarter texel, slice)
-    // pair, which the shared mapping resolves exactly -- that is what makes this
-    // a real neighbourhood rather than a walk within one slice. Averaging over a
-    // block's worth of pixels is what turns the per-slice rotations from visible
-    // structure into a smooth term; without it the jitter goes into lighting raw.
-    const float centerDepth = aoPreparedDepthTexture[uint3(dtid.xy, dtid.z)];
+    int center = (int(local.y) + RESOLVE_RADIUS) * TILE + int(local.x) + RESOLVE_RADIUS;
+    float centerDepth = tileDepth[center];
+    float allowed = max(max(centerDepth, 1e-4f) * DEPTH_TOLERANCE, 1e-6f);
     float aoSum = 0.0f;
     float weightSum = 0.0f;
+    [unroll]
     for (int dy = -RESOLVE_RADIUS; dy <= RESOLVE_RADIUS; ++dy)
+    [unroll]
+    for (int dx = -RESOLVE_RADIUS; dx <= RESOLVE_RADIUS; ++dx)
     {
-        for (int dx = -RESOLVE_RADIUS; dx <= RESOLVE_RADIUS; ++dx)
-        {
-            int2 tap = int2(fullResPix) + int2(dx, dy);
-            tap = clamp(tap, int2(0, 0),
-                        int2(gPerFrame.viewportSize.xy) - int2(1, 1));
-            uint2 tapPos = uint2(tap);
-            uint2 tapQuarter = standardAoPixelQuarter(tapPos);
-            uint tapSlice = standardAoPixelSlice(tapPos);
-
-            float tapDepth = aoPreparedDepthTexture[uint3(tapQuarter, tapSlice)];
-            // Same surface? Scale the tolerance by depth so it holds at any
-            // distance, and drop the tap entirely once it is clearly elsewhere.
-            float allowed = max(centerDepth, 1e-4f) * DEPTH_TOLERANCE;
-            float delta = abs(tapDepth - centerDepth);
-            float weight = saturate(1.0f - delta / max(allowed, 1e-6f));
-            if (weight <= 0.0f)
-                continue;
-
-            aoSum += aoQuarterTexture[uint3(tapQuarter, tapSlice)] * weight;
-            weightSum += weight;
-        }
+        int tap = center + dy * TILE + dx;
+        float weight = saturate(1.0f - abs(tileDepth[tap] - centerDepth) / allowed);
+        if (weight <= 0.0f) continue;
+        aoSum += tileAO[tap] * weight;
+        weightSum += weight;
     }
-
-    // weightSum always includes the centre tap, but guard anyway: a NaN depth
-    // would otherwise turn the pixel black instead of leaving it unoccluded.
-    float ao = weightSum > 0.0f ? (aoSum / weightSum)
-                                : aoQuarterTexture[uint3(dtid.xy, dtid.z)];
-
-    // Compute final: pow(saturate(ao), POWER_EXP)
-    float final = pow(saturate(ao), POWER_EXP);
-
-    // Write to aoTexture
-    aoTexture[fullResPix] = final;
+    aoTexture[pixel.xy] = saturate(weightSum > 0.0f ? aoSum / weightSum : tileAO[center]);
 }

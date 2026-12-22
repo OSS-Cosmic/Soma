@@ -51,10 +51,13 @@ public:
   void AppendBinding(std::vector<RIProgram::DescriptorBinding> &bindings) const;
 
   // Radiance cascades, once per frame: drop the probes of objects no longer
-  // drawn and make the result buffer writable. `count` probes, from index 0,
-  // are to be evaluated between Begin and End; false when there are none.
+  // drawn and make the result buffer writable. `count` probes, from index
+  // `base`, are to be evaluated between Begin and End; false when there are
+  // none. A quarter of the live probes a frame, in turn (a light level moves
+  // slowly; each probe costs rays to every light around it); all of them in a
+  // frame that has a probe still waiting for its first answer.
   // Calling Begin at all tells Acquire that a sensor is running.
-  bool BeginDispatch(RICmd *cmd, uint32_t &count);
+  bool BeginDispatch(RICmd *cmd, uint32_t &base, uint32_t &count);
   void EndDispatch(RICmd *cmd);
 
   RIBuffer *GetRequestBuffer() { return &mRequests; }
@@ -77,7 +80,9 @@ private:
   std::vector<Slot> mSlots;
   std::vector<uint32_t> mFree;
   std::unordered_map<uint64_t, uint32_t> mByCookie;
+  uint32_t mDispatchBase = 0;  // first slot of the dispatch in progress
   uint32_t mDispatchCount = 0; // slots covered by the dispatch in progress
+  uint32_t mNextSlice = 0;     // where the next partial dispatch starts
   uint64_t mBeginFrame = UINT64_MAX; // frame of the last BeginDispatch
 };
 

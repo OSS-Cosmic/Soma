@@ -18,7 +18,7 @@
 #include <map>
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 class cTexture;
 
@@ -54,7 +54,7 @@ private:
 
 class cPostEffect_ImageFadeFX : public iPostEffect {
 public:
-  static void Reflect(hpl::ReflectContext& context);
+  static void Reflect(hpl::IReflection& context);
     cPostEffect_ImageFadeFX(cGraphics *apGraphics, cResources *apResources, iPostEffectType *apType);
     ~cPostEffect_ImageFadeFX();
 

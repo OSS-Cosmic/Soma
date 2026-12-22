@@ -25,7 +25,7 @@
 #include "scene/Node3D.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	
 	//--------------------------------------------
@@ -51,7 +51,7 @@ namespace hpl {
 	class cCamera
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cCamera();
 		~cCamera();
 

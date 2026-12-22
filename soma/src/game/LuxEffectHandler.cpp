@@ -20,7 +20,8 @@
 #include "LuxEffectHandler.h"
 #include "system/Trace.h"
 #include "LuxScriptEffect.h"
-#include "impl/ReflectContext.h"
+#include "Hpl3ScriptApi.h"
+#include "impl/Reflection.h"
 
 #include "LuxMapHandler.h"
 #include "LuxMap.h"
@@ -1403,7 +1404,7 @@ void cLuxEffectHandler::SetPlayerIsPaused(bool abX)
 
 //-----------------------------------------------------------------------
 
-void cLuxEffectHandler::Reflect(hpl::ReflectContext& context)
+void cLuxEffectHandler::Reflect(hpl::IReflection& context)
 {
 	auto effect = context.Existing<cLuxScriptEffectBase>("cLuxEffect");
 	effect.Adapter<[](cLuxScriptEffectBase* b, bool x) { b->mbActive = x; }>("void SetActive(bool abX)");
@@ -1414,4 +1415,17 @@ void cLuxEffectHandler::Reflect(hpl::ReflectContext& context)
 		cLuxScriptEffect* pEffect = cLuxScriptEffect::GetFromID(alId);
 		return pEffect ? pEffect->GetScriptInstance() : nullptr;
 	}>("iScrEffect_Interface@ GetEffect(int alId)");
+
+	// The full-screen fade.
+	// TEMP_BLACK_TRACE: who fades the screen (the "screen goes black" hunt).
+	handler.Adapter<[](cLuxEffectHandler* h, float afTime) {
+		HPL_Info("Game", "TEMP_BLACK_TRACE: FadeIn(%g) from %s", afTime, hpl3script::ScriptCallerInfo().c_str());
+		if (h->mpFade) h->mpFade->FadeIn(afTime);
+	}>("void FadeIn(float afTime)");
+	handler.Adapter<[](cLuxEffectHandler* h, float afTime) {
+		HPL_Info("Game", "TEMP_BLACK_TRACE: FadeOut(%g) from %s", afTime, hpl3script::ScriptCallerInfo().c_str());
+		if (h->mpFade) h->mpFade->FadeOut(afTime);
+	}>("void FadeOut(float afTime)");
+	handler.Adapter<[](cLuxEffectHandler* h) { return h->mpFade && h->mpFade->IsFading(); }>("bool IsFading()");
+	handler.Adapter<[](cLuxEffectHandler* h) { return h->mpFade ? h->mpFade->GetAlpha() : 0.0f; }>("float GetFadeAlpha()");
 }

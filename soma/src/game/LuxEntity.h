@@ -20,11 +20,13 @@
 #ifndef LUX_ENTITY_H
 #define LUX_ENTITY_H
 
-namespace hpl { class ReflectContext; }
+namespace hpl { class IReflection; }
 
 //----------------------------------------------
 
 #include "LuxBase.h"
+#include "LuxEntityMessage.h"
+#include <functional>
 
 //----------------------------------------------
 
@@ -125,7 +127,7 @@ friend class cLuxMap;
 friend class cLuxSavedGameEntity;
 friend class cLuxSavedGameMap;
 public:	
-  static void Reflect(hpl::ReflectContext& context);
+  static void Reflect(hpl::IReflection& context);
 	iLuxEntity(const tString &asName, int alID, cLuxMap *apMap,eLuxEntityType aEntityType);
 	virtual ~iLuxEntity();
 
@@ -200,6 +202,12 @@ public:
 	void SetScriptComponent(cLuxEntityScript *apScript);
 	cLuxEntityScript* GetScriptComponent() const { return mpScriptComponent; }
 	void PostUpdateLogic(float afTimeStep);
+	/** Sends a message to the entity's own script. Queued: delivered at the end of
+	 * the next UpdateLogic, dropped if the entity is turned off before that. */
+	void BroadcastMessage(const cLuxEntityMessage& aMessage){ mvMessages.push_back(aMessage); }
+	/** Runs aCall with the entity's script after its messages, for script queries
+	 * that answer through a callback method. Same rules as BroadcastMessage. */
+	void QueueScriptCall(std::function<void(cLuxEntityScript&)> aCall){ mvScriptCalls.push_back(std::move(aCall)); }
  void AddComponent(iLuxEntityComponent* component);
  const std::vector<iLuxEntityComponent*>& GetComponents() const { return mvComponents; }
  // Returns the entity's existing component of type T, or creates and adds one.
@@ -212,6 +220,9 @@ public:
  }
 private:
  std::vector<iLuxEntityComponent*> mvComponents;
+	void DeliverMessages();
+	std::vector<cLuxEntityMessage> mvMessages;
+	std::vector<std::function<void(cLuxEntityScript&)>> mvScriptCalls;
 public:
 
 	void SetCallbackFunc(const tString& asFunc){ msCallbackFunc = asFunc;}

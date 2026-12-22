@@ -115,6 +115,8 @@ private:
   bool m_lightGridLoaded = false;
   // Type="Decal" meshes (Decal.vert/frag, shared with the Hybrid renderer).
   std::shared_ptr<RIProgram> m_meshDecal;
+  // Type="Decal" world decals on glass (StandardDecalGlass.h).
+  std::shared_ptr<RIProgram> m_decalGlass;
   std::unique_ptr<cStandardEnvironmentPass> m_environment;
   std::unique_ptr<cStandardParticlePass> m_particles;
   std::unique_ptr<cStandardShadowCullPass> m_occlusionCull;
@@ -138,6 +140,8 @@ private:
   bool m_lightingLoaded = false;
   bool m_meshDecalLoaded = false;
   bool m_meshDecalWarned = false;
+  bool m_decalGlassLoaded = false;
+  bool m_decalGlassWarned = false;
   bool m_hiZLoaded = false;
   bool m_ambientOcclusionLoaded = false;
   bool m_lightingRcLoaded = false;

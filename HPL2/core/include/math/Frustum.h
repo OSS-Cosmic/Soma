@@ -27,14 +27,14 @@
 #include "math/Math.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	//-----------------------------------------------
 
 	class cFrustum
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cFrustum();
 
 		void SetupPerspectiveProj( const cMatrixf& a_mtxProj, const cMatrixf& a_mtxView,

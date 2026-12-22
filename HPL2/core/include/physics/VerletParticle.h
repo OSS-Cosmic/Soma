@@ -25,7 +25,7 @@
 #include "math/MathTypes.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	//------------------------------------------
 
@@ -69,7 +69,7 @@ namespace hpl {
 	{
 		friend class iVerletParticleContainer;
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cVerletParticle(iVerletParticleContainer *apRope);
 		cVerletParticle(iVerletParticleContainer *apRope, const cVector3f& avPos, float afInvMass);
 		~cVerletParticle();
@@ -105,7 +105,7 @@ namespace hpl {
 		friend class cVerletParticleRayCallback;
 		friend class cVerletParticle;
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		iVerletParticleContainer(const tString &asName, iPhysicsWorld *apWorld);
 		virtual ~iVerletParticleContainer();
 

@@ -15,6 +15,8 @@ uint rcIrr(uint slot) { return 8u*gRc.slots + slot*32u; }
 uint rcSecondary(uint slot,uint parity) { return rcIrr(gRc.baseSlots) + (parity*gRc.baseSlots+slot)*4u; }
 uint rcActive(uint i) { return rcSecondary(0,2) + i; }
 uint rcStats() { return rcActive(gRc.baseSlots); }
+// Light visibility of a base probe (RcTypes.h kRcVisWords).
+uint rcVis(uint slot) { return rcStats() + 4u + slot*kRcVisWords; }
 
 uint rcHash(uint x)
 {
@@ -144,6 +146,36 @@ float4 rcInterpolateAt(RcCorners k,float3 normal)
         result += weight*float4(irr.rgb,1);
     }
     return result;
+}
+
+// Adds the corners' light visibility to a lobe being built: per bin the sum
+// of visibility and of probe weight, the directional lights after the bins.
+// A probe that has seen no light in a bin counts as unshadowed there, at
+// full weight: dropping it instead makes its neighbour's shadow end in a
+// step at the cell face.
+void rcVisAccumulate(RcCorners k,float3 normal,float scale,inout float sum[kRcVisBins+kRcVisSuns],
+                     inout float weight[kRcVisBins+kRcVisSuns])
+{
+    [unroll]
+    for (uint i = 0; i < 8; ++i)
+    {
+        uint slot = k.slot[i];
+        if (slot == rcMissing) continue;
+        float3 w = lerp(1-k.f,k.f,float3(int3(i&1u,(i>>1u)&1u,i>>2u)));
+        uint at = rcVis(slot);
+        float probe = w.x*w.y*w.z*scale*rcVisAgreement(gRcCache[at+kRcVisNormalAt+2u],normal);
+        if (!(probe > 0)) continue;
+        for (uint j = 0; j < kRcVisBins/2u+1u; ++j)
+        {
+            uint word = gRcCache[at+kRcVisHistoryAt+j];
+            for (uint h = 0; h < 2u; ++h)
+            {
+                uint packed = (word >> (16u*h)) & 65535u;
+                sum[2u*j+h] += probe*lerp(1.0f,rcVisValue(packed),rcVisTrust(packed));
+                weight[2u*j+h] += probe;
+            }
+        }
+    }
 }
 
 float4 rcInterpolate(float3 pos,float3 normal,uint lod)

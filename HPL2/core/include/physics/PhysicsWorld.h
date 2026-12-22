@@ -31,7 +31,7 @@
 #include "engine/SaveGame.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class DebugDraw;
 
@@ -87,7 +87,7 @@ namespace hpl {
 	class iPhysicsWorld
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		iPhysicsWorld();
 		virtual ~iPhysicsWorld();
 

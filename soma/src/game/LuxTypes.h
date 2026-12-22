@@ -716,6 +716,10 @@ public:
 	tString msFunction;
 	float mfCount;
 	bool mbDestroyMe;
+	// Set by the map scripts (cLuxMap::SetTimerUserVar*), one slot per type.
+	tString msUserVar;
+	float mfUserVar = 0;
+	int mlUserVar = 0;
 };
 
 typedef std::vector<cLuxEventTimer*> tLuxEventTimerList;

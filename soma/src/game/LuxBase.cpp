@@ -24,6 +24,7 @@
 #include "LuxMapHandler.h"
 #include "LuxMapHelper.h"
 #include "LuxMap.h"
+#include "LuxCritter.h"
 
 #include "LuxDebugHandler.h"
 #include "LuxSaveHandler.h"
@@ -577,6 +578,8 @@ bool cLuxBase::StartGame(const tString& asFile, const tString& asFolder, const t
 		}
 
 		if(sMapFile == "") sMapFile = msStartMapFile;
+		if(const char* pDiagnosticMap = std::getenv("HPL_DIAGNOSTIC_START_MAP"))
+			if(mbShowMapMainMenu==false && mpCustomStory==NULL) sMapFile = pDiagnosticMap;
 	}
 
 	///////////////////
@@ -610,6 +613,11 @@ bool cLuxBase::StartGame(const tString& asFile, const tString& asFolder, const t
 		}
 
 		if(sStartPos == "") sStartPos = msStartMapPos;
+		if(std::getenv("HPL_DIAGNOSTIC_START_MAP") && mbShowMapMainMenu==false && mpCustomStory==NULL)
+		{
+			const char* pDiagnosticPos = std::getenv("HPL_DIAGNOSTIC_START_POS");
+			sStartPos = pDiagnosticPos ? pDiagnosticPos : "PlayerStartArea_1";
+		}
 
 	}
 
@@ -983,6 +991,14 @@ bool cLuxBase::InitMainConfig()
 	if(std::getenv("HPL_DIAGNOSTIC_SKIP_PREMENU")) mbShowPreMenu = false;
 	mbShowMenu = mpMainConfig->GetBool("Main", "ShowMenu",true);
 	mbConfigShowMenu = mbShowMenu;
+	// HPL_DIAGNOSTIC_START_MAP=<file.hpm> (with HPL_DIAGNOSTIC_START_POS=<area>):
+	// no menus, the player starts in that map. For repeatable captures and
+	// GPU timings (HPL_GPU_TIMING_LOG).
+	if(std::getenv("HPL_DIAGNOSTIC_START_MAP"))
+	{
+		mbShowPreMenu = false;
+		mbShowMenu = false;
+	}
 	mbShowMapMainMenu = mbShowMenu && HasMapMainMenu();
 	// HPL3 main_init.cfg names no PreMenu config: nothing to show.
 	if(msPreMenuConfigPath.empty()) mbShowPreMenu = false;
@@ -1239,7 +1255,8 @@ bool cLuxBase::InitEngine()
 
 	mpEngine->SetLimitFPS(mpMainConfig->GetBool("Engine","LimitFPS", false));
 	mpEngine->SetWaitIfAppOutOfFocus(mpMainConfig->GetBool("Engine","SleepWhenOutOfFocus", false));
-	if(std::getenv("HPL_DIAGNOSTIC_SKIP_PREMENU")) mpEngine->SetWaitIfAppOutOfFocus(false);
+	if(std::getenv("HPL_DIAGNOSTIC_SKIP_PREMENU") || std::getenv("HPL_DIAGNOSTIC_START_MAP"))
+		mpEngine->SetWaitIfAppOutOfFocus(false);
 
 	cMaterialManager* pMatMgr = mpEngine->GetResources()->GetMaterialManager();
 	pMatMgr->SetTextureSizeDownScaleLevel(mpConfigHandler->mlTextureQuality);
@@ -1443,7 +1460,7 @@ bool cLuxBase::InitGame()
 //-----------------------------------------------------------------------
 
 namespace {
-	// Critters and agents whose script classes do not run yet: the mesh and
+	// Agents whose script classes do not run yet: the mesh and
 	// its bodies only, no script.
 	class cLuxPropLoader_SomaMesh : public cLuxPropLoader_Script
 	{
@@ -1517,8 +1534,16 @@ void cLuxBase::LoadEntityTypes(const tString& asFile)
 				++lAgents;
 				continue;
 			}
+			if(g==0)
+			{
+				pResources->AddEntityLoader(hplNew(cLuxCritterLoader, (sName,
+					hpl::GetAttributeString(pElem, "ScriptFile", ""), hpl::GetAttributeString(pElem, "ScriptClass", ""),
+					hpl::GetAttributeBool(pElem, "ForceFullGameSave", false))));
+				++lCritters;
+				continue;
+			}
 			pResources->AddEntityLoader(hplNew(cLuxPropLoader_SomaMesh, (sName)));
-			if(g==0) ++lCritters; else ++lAgents;
+			++lAgents;
 		}
 	}
 

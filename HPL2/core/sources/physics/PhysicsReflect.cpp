@@ -1,5 +1,5 @@
 #include "physics/PhysicsWorld.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 #include "impl/ScriptBind.h"
 #include "impl/ScriptChildIterator.h"
@@ -19,7 +19,7 @@
 namespace hpl {
 
 template<class T>
-static void BindPhysicsJointMethods(ReflectContext::ClassBinding<T> binding) {
+static void BindPhysicsJointMethods(cReflectClass<T> binding) {
   binding.template Method<&T::GetName>("const tString& GetName()");
   binding.template Method<&T::GetUniqueID>("int GetUniqueID()");
   binding.template Method<&T::GetParentBody>("iPhysicsBody@ GetParentBody()");
@@ -69,7 +69,7 @@ static void BindPhysicsJointMethods(ReflectContext::ClassBinding<T> binding) {
 // iCharacterBody methods taking eCharDir; out-of-range directions are ignored.
 static bool CharDirOk(int d) { return d >= 0 && d < eCharDir_LastEnum; }
 
-void cSurfaceData::Reflect(ReflectContext& context) {
+void cSurfaceData::Reflect(IReflection& context) {
   auto binding = context.Class<cSurfaceData>("cSurfaceData");
   binding.Method<&cSurfaceData::GetName>("const tString& GetName() const");
   binding.Method<&cSurfaceData::PreloadData>("void PreloadData()");
@@ -82,7 +82,7 @@ void cSurfaceData::Reflect(ReflectContext& context) {
   binding.Adapter<[](cSurfaceData* self) -> const std::string& { return self->GetStepType(); }>("const tString& GetStepType()");
 }
 
-void cSurfaceImpactData::Reflect(ReflectContext& context) {
+void cSurfaceImpactData::Reflect(IReflection& context) {
   auto binding = context.Class<cSurfaceImpactData>("cSurfaceImpactData");
   binding.Method<&cSurfaceImpactData::GetMinSpeed>("float GetMinSpeed()");
   binding.Method<&cSurfaceImpactData::GetSoundName>("const tString& GetSoundName()");
@@ -90,7 +90,7 @@ void cSurfaceImpactData::Reflect(ReflectContext& context) {
   binding.Method<&cSurfaceImpactData::GetPSPrio>("int GetPSPrio()");
 }
 
-void cVerletParticle::Reflect(ReflectContext& context) {
+void cVerletParticle::Reflect(IReflection& context) {
   auto binding = context.Class<cVerletParticle>("cVerletParticle");
   binding.Method<&cVerletParticle::SetPosition>("void SetPosition(const cVector3f&in avPos, bool abSetPrevPos)");
   binding.Method<&cVerletParticle::AddPosition>("void AddPosition(const cVector3f&in avAdd, bool abSetPrevPos)");
@@ -103,8 +103,13 @@ void cVerletParticle::Reflect(ReflectContext& context) {
   binding.Method<&cVerletParticle::GetInvMass>("float GetInvMass() const");
 }
 
-void iCharacterBody::Reflect(ReflectContext& context) {
+void iCharacterBody::Reflect(IReflection& context) {
   auto binding = context.Class<iCharacterBody>("iCharacterBody");
+  binding.Method<&iCharacterBody::SetRoll>("void SetRoll(float afX)");
+  binding.Method<&iCharacterBody::AddRoll>("void AddRoll(float afX)");
+  binding.Method<&iCharacterBody::GetRoll>("float GetRoll()");
+  binding.Method<&iCharacterBody::SetEntityPitchAmount>("void SetEntityPitchAmount(float afX)");
+  binding.Method<&iCharacterBody::GetEntityPitchAmount>("float GetEntityPitchAmount()");
   binding.Method<&iCharacterBody::GetName>("const tString& GetName()");
   binding.Method<&iCharacterBody::Update>("void Update(float afTimeStep)");
   binding.Method<&iCharacterBody::SetForce>("void SetForce(const cVector3f &in avForce)");
@@ -263,7 +268,7 @@ void iCharacterBody::Reflect(ReflectContext& context) {
   }>("const cMatrixf& GetMoveMatrix()");
 }
 
-void iCollideShape::Reflect(ReflectContext& context) {
+void iCollideShape::Reflect(IReflection& context) {
   auto binding = context.Class<iCollideShape>("iCollideShape");
   binding.Method<&iCollideShape::GetSubShape>("iCollideShape@ GetSubShape(int alIdx)");
   binding.Method<&iCollideShape::GetSubShapeNum>("int GetSubShapeNum()");
@@ -275,7 +280,7 @@ void iCollideShape::Reflect(ReflectContext& context) {
   binding.Method<&iCollideShape::GetVolume>("float GetVolume()");
 }
 
-void iPhysicsBody::Reflect(ReflectContext& context) {
+void iPhysicsBody::Reflect(IReflection& context) {
   auto binding = context.Class<iPhysicsBody>("iPhysicsBody");
   binding.Cast<iEntity3D>("iEntity3D");
   binding.Method<&iPhysicsBody::GetUniqueID>("int GetUniqueID()");
@@ -399,7 +404,7 @@ void iPhysicsBody::Reflect(ReflectContext& context) {
   binding.Adapter<&script::GetChildIterator<iPhysicsBody>>("cEntity3DIterator@ GetChildIterator()");
 }
 
-void iPhysicsJoint::Reflect(ReflectContext& context) {
+void iPhysicsJoint::Reflect(IReflection& context) {
   auto binding = context.Class<iPhysicsJoint>("iPhysicsJoint");
   BindPhysicsJointMethods(binding);
   context.Function<[](iPhysicsJoint* j) { return dynamic_cast<iPhysicsJointBall*>(j); }>("iPhysicsJointBall@ cPhysics_ToJointBall(iPhysicsJoint@ apJoint)");
@@ -407,7 +412,7 @@ void iPhysicsJoint::Reflect(ReflectContext& context) {
   context.Function<[](iPhysicsJoint* j) { return dynamic_cast<iPhysicsJointSlider*>(j); }>("iPhysicsJointSlider@ cPhysics_ToJointSlider(iPhysicsJoint@ apJoint)");
 }
 
-void iPhysicsJointBall::Reflect(ReflectContext& context) {
+void iPhysicsJointBall::Reflect(IReflection& context) {
   auto binding = context.Class<iPhysicsJointBall>("iPhysicsJointBall");
   binding.Cast<iPhysicsJoint>("iPhysicsJoint");
   BindPhysicsJointMethods(binding);
@@ -417,7 +422,7 @@ void iPhysicsJointBall::Reflect(ReflectContext& context) {
   binding.Method<&iPhysicsJointBall::GetMaxTwistAngle>("float GetMaxTwistAngle()");
 }
 
-void iPhysicsJointHinge::Reflect(ReflectContext& context) {
+void iPhysicsJointHinge::Reflect(IReflection& context) {
   auto binding = context.Class<iPhysicsJointHinge>("iPhysicsJointHinge");
   binding.Cast<iPhysicsJoint>("iPhysicsJoint");
   BindPhysicsJointMethods(binding);
@@ -427,7 +432,7 @@ void iPhysicsJointHinge::Reflect(ReflectContext& context) {
   binding.Method<&iPhysicsJointHinge::GetMinAngle>("float GetMinAngle()");
 }
 
-void iPhysicsJointSlider::Reflect(ReflectContext& context) {
+void iPhysicsJointSlider::Reflect(IReflection& context) {
   auto binding = context.Class<iPhysicsJointSlider>("iPhysicsJointSlider");
   binding.Cast<iPhysicsJoint>("iPhysicsJoint");
   BindPhysicsJointMethods(binding);
@@ -437,7 +442,7 @@ void iPhysicsJointSlider::Reflect(ReflectContext& context) {
   binding.Method<&iPhysicsJointSlider::GetMinDistance>("float GetMinDistance()");
 }
 
-void iPhysicsMaterial::Reflect(ReflectContext& context) {
+void iPhysicsMaterial::Reflect(IReflection& context) {
   auto binding = context.Class<iPhysicsMaterial>("iPhysicsMaterial");
   binding.Method<&iPhysicsMaterial::GetName>("const tString& GetName() const");
   binding.Method<&iPhysicsMaterial::GetElasticity>("float GetElasticity()");
@@ -446,7 +451,7 @@ void iPhysicsMaterial::Reflect(ReflectContext& context) {
   binding.Method<&iPhysicsMaterial::GetSurfaceData>("cSurfaceData@ GetSurfaceData()");
 }
 
-void iPhysicsRope::Reflect(ReflectContext& context) {
+void iPhysicsRope::Reflect(IReflection& context) {
   auto binding = context.Class<iPhysicsRope>("iPhysicsRope");
   binding.Cast<iVerletParticleContainer>("iVerletParticleContainer");
   binding.Method<&iPhysicsRope::GetName>("const tString& GetName()");
@@ -512,7 +517,7 @@ void iPhysicsRope::Reflect(ReflectContext& context) {
   binding.Method<&iPhysicsRope::GetCollideAttachments>("bool GetCollideAttachments()");
 }
 
-void iVerletParticleContainer::Reflect(ReflectContext& context) {
+void iVerletParticleContainer::Reflect(IReflection& context) {
   auto binding = context.Class<iVerletParticleContainer>("iVerletParticleContainer");
   binding.Method<&iVerletParticleContainer::GetName>("const tString& GetName()");
   binding.Method<&iVerletParticleContainer::GetUniqueID>("int GetUniqueID()");
@@ -531,7 +536,7 @@ void iVerletParticleContainer::Reflect(ReflectContext& context) {
   binding.Method<&iVerletParticleContainer::GetUpdateCount>("int GetUpdateCount() const");
 }
 
-void ReflectPhysics(ReflectContext& context) {
+void ReflectPhysics(IReflection& context) {
   iPhysicsWorld::Reflect(context);
   cSurfaceData::Reflect(context);
   cSurfaceImpactData::Reflect(context);

@@ -36,7 +36,7 @@
 #include "engine/Engine.h"
 #include "scene/Scene.h"
 #include "scene/World.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 
 namespace hpl {
@@ -536,13 +536,7 @@ namespace hpl {
 					mbStarted = true;
 					mbPrioRemove = false;
 
-					//Call the callbacks that the sound has started.
-					tSoundEntityGlobalCallbackListIt it = mlstGobalCallbacks.begin();
-					for(; it != mlstGobalCallbacks.end(); ++it)
-					{
-						iSoundEntityGlobalCallback *pCallback = *it;
-						pCallback->OnStart(this);
-					}
+					RunStartCallbacks();
 				}
 				//If sound is not started because of priority. Sleep before trying to start it again.
 				else if(mbPrioRemove)
@@ -766,6 +760,39 @@ namespace hpl {
 		mBoundingVolume.SetSize(mfMaxDistance*2);
 	}
 
+	void cSoundEntity::RunStartCallbacks()
+	{
+		for(size_t i=0; i<mlstGobalCallbacks.size(); ++i) mlstGobalCallbacks[i]->OnStart(this);
+	}
+
+	//-----------------------------------------------------------------------
+
+	void cSoundEntity::SetParam(const tString& asName, float afValue)
+	{
+		if(mpEvent==NULL) return;
+		m_mapParams[asName] = afValue;
+		mpEvent->SetParam(asName, afValue);
+	}
+
+	void cSoundEntity::SetParam(int alIdx, float afValue)
+	{
+		tString sName = mpEvent ? mpEvent->GetParamName(alIdx) : tString();
+		if(sName != "") SetParam(sName, afValue);
+	}
+
+	float cSoundEntity::GetParam(const tString& asName) const
+	{
+		auto it = m_mapParams.find(asName);
+		return it == m_mapParams.end() ? 0.0f : it->second;
+	}
+
+	float cSoundEntity::GetParam(int alIdx) const
+	{
+		return mpEvent ? GetParam(mpEvent->GetParamName(alIdx)) : 0.0f;
+	}
+
+	//-----------------------------------------------------------------------
+
 	void cSoundEntity::UpdateEvent(float afTimeStep)
 	{
 		if(mfEventFadeVolume != mfEventFadeTarget)
@@ -782,8 +809,11 @@ namespace hpl {
 		// Entities start playing on their own, like .snt entities do in UpdateLogic.
 		if(mbEventStarted==false)
 		{
+			// Position first: the start callbacks and the first mixed block use it.
+			if(mpEvent->Is3D() && mbForcePlayAsGUISound==false) mpEvent->SetPosition(GetWorldPosition());
 			mpEvent->Start();
 			mbEventStarted = true;
+			if(mpEvent->IsPlaying()) RunStartCallbacks();
 		}
 		else if(mpEvent->IsPlaying()==false)
 		{
@@ -813,7 +843,7 @@ namespace hpl {
 
 namespace hpl {
 
-void cSoundEntity::Reflect(ReflectContext& context) {
+void cSoundEntity::Reflect(IReflection& context) {
   auto binding = context.Class<cSoundEntity>("cSoundEntity");
   binding.Adapter<[](cSoundEntity* p) { return script::tID::FromAddress(p); }>("tID GetID()");
   binding.Cast<iEntity3D>("iEntity3D");
@@ -850,6 +880,16 @@ void cSoundEntity::Reflect(ReflectContext& context) {
   binding.Method<&cSoundEntity::GetMinDistance>("float GetMinDistance()");
   binding.Method<&cSoundEntity::GetMaxDistance>("float GetMaxDistance()");
   binding.Method<&cSoundEntity::GetCreationID>("int GetCreationID()");
+  binding.Adapter<[](cSoundEntity* self, const tString& name, float value) { self->SetParam(name, value); }>("void SetParam(const tString&in asName, float afValue)");
+  binding.Adapter<[](cSoundEntity* self, int idx, float value) { self->SetParam(idx, value); }>("void SetParam(int alIdx, float afValue)");
+  binding.Adapter<[](cSoundEntity* self, const tString& name) { return self->GetParam(name); }>("float GetParam(const tString&in asName)");
+  binding.Adapter<[](cSoundEntity* self, int idx) { return self->GetParam(idx); }>("float GetParam(int alIdx)");
+  // Overload HPL2 lacks.
+  binding.Adapter<[](cSoundEntity* self, float speed, float targetVolume) {
+    self->SetVolume(targetVolume);
+    self->FadeIn(speed);
+  }>("void FadeIn(float afSpeed, float afTargetVol)");
+  binding.Adapter<[](cSoundEntity*, bool) {}>("void SetScriptableIsSaved(bool abX)");
 }
 
 } // namespace hpl

@@ -1,5 +1,6 @@
 #include "graphics/StandardAmbientOcclusionPass.h"
 
+#include "StandardAo.h"
 #include "graphics/Graphics.h"
 #include "graphics/GlobalManagedSets.h"
 #include "math/Frustum.h"
@@ -292,8 +293,9 @@ bool cStandardAmbientOcclusionPass::Render(
                                    bindings.data(), bindings.size(),
                                    VK_PIPELINE_BIND_POINT_COMPUTE);
 
-    // One thread per quarter-resolution texel and slice.
-    cmd->dispatch(&mpGraphics->device, groupsX, groupsY, 16);
+    // The resolve gathers all slices into a full-resolution tile.
+    cmd->dispatch(&mpGraphics->device, standardAoResolveGroups(state->width),
+                  standardAoResolveGroups(state->height), 1);
 
     barrier(state->aoTexture[image].Get(), RI_RESOURCE_STATE_GENERAL,
             RI_RESOURCE_STATE_SHADER_RESOURCE);

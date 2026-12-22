@@ -33,6 +33,8 @@
 #define NORETURN
 #endif
 
+class asIScriptEngine;
+
 namespace hpl {
 
 	//--------------------------------------------------------
@@ -137,25 +139,9 @@ namespace hpl {
 		virtual iScript* CreateScript(const tString& asName)=0;
 
 		/**
-		 * Add a function to the script vm. Example: "void test(float x)". must be __stdcall
-		 * \param asFuncDecl the declaration.
-		 * \return 
+		 * The underlying script engine. Register through IReflection (engine/Engine.h).
 		 */
-		virtual bool AddScriptFunc(const tString& asFuncDecl, void* pFunc)=0;
-		
-		/**
-		 * Add a variable to the script vm. Example: "int MyVar"
-		 * \param asVarDecl the declartion 
-		 * \param *pVar the variable
-		 * \return 
-		 */
-		virtual bool AddScriptVar(const tString& asVarDecl, void *pVar)=0;
-
-		/**
-		 * The underlying script engine (an asIScriptEngine* for the AngelScript
-		 * implementation), for game code registering a larger API directly.
-		 */
-		virtual void* GetScriptEngineHandle()=0;
+		virtual asIScriptEngine* GetScriptEngineHandle()=0;
 		
 
 	};

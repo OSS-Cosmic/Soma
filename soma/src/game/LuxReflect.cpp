@@ -1,6 +1,7 @@
 #include "scene/World.h"
 #include "LuxMapHandler.h"
 #include "LuxProp_Script.h"
+#include "LuxCritter.h"
 #include "LuxStateMachine.h"
 #include "LuxPathfinder.h"
 #include "LuxAchievementHandler.h"
@@ -8,6 +9,7 @@
 #include "LuxDialogHandler.h"
 #include "LuxEntity.h"
 #include "LuxEntityComponent.h"
+#include "LuxAIComponents.h"
 #include "LuxEntityScript.h"
 #include "LuxEffectHandler.h"
 #include "LuxGuiHandler.h"
@@ -16,8 +18,10 @@
 #include "LuxMusicHandler.h"
 #include "LuxPlayer.h"
 #include "LuxSaveHandler.h"
+#include "LuxScriptPlayerState.h"
+#include "LuxUserModule.h"
 #include "LuxVoiceHandler.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 #include "physics/CharacterBody.h"
 #include "scriptarray.h"
@@ -41,55 +45,13 @@ void DialogGetCharactersInSubject(asIScriptGeneric *g) {
   auto *out = *static_cast<CScriptArray **>(g->GetAddressOfArg(1));
   if (h && !script::IsNullObject(h)) h->GetCharactersInSubject(s, out);
 }
+
+// Retail lists the profile's saves (asynchronously: false = not ready yet).
+// SOMA saves are not supported, so the list is always ready and empty.
+void GetSaveFiles(asIScriptGeneric *g) { g->SetReturnByte(1); }
 } // namespace
 
-void cLuxCharMover::Reflect(ReflectContext& context) {
-  auto binding = context.Class<cLuxCharMover>("cLuxCharMover");
-  binding.Cast<iLuxEntityComponent>("iLuxEntityComponent");
-  binding.Method<&cLuxCharMover::PlayAnimation>("int PlayAnimation(const tString&in asName, float afFadeTime=0.3f, bool abLoop=false, bool abPlayTransition=true, const tString&in asCallback=\"\")");
-  binding.Method<&cLuxCharMover::SetUseMoveStateAnimations>("void SetUseMoveStateAnimations(bool abX)");
-  binding.Method<&cLuxCharMover::GetUseMoveStateAnimations>("bool GetUseMoveStateAnimations()");
-  binding.Method<&cLuxCharMover::AddSpeedState>("void AddSpeedState(int alId)");
-  binding.Method<&cLuxCharMover::SetSpeedState_Forward>("void SetSpeedState_Forward(float afX)");
-  binding.Method<&cLuxCharMover::SetSpeedState>("void SetSpeedState(int alId)");
-  binding.Method<&cLuxCharMover::GetMoveSpeed>("float GetMoveSpeed()");
-  binding.Method<&cLuxCharMover::SetStoppedToWalkSpeed>("void SetStoppedToWalkSpeed(float afX)");
-  binding.Method<&cLuxCharMover::SetWalkToRunSpeed>("void SetWalkToRunSpeed(float afX)");
-  binding.Method<&cLuxCharMover::SetWalkToStoppedSpeed>("void SetWalkToStoppedSpeed(float afX)");
-  binding.Method<&cLuxCharMover::SetRunToWalkSpeed>("void SetRunToWalkSpeed(float afX)");
-  binding.Method<&cLuxCharMover::SetTurnStoppedToWalkSpeed>("void SetTurnStoppedToWalkSpeed(float afX)");
-  binding.Method<&cLuxCharMover::SetTurnWalkToStoppedSpeed>("void SetTurnWalkToStoppedSpeed(float afX)");
-  binding.Method<&cLuxCharMover::SetMoveSpeedAnimMul>("void SetMoveSpeedAnimMul(float afX)");
-  binding.Method<&cLuxCharMover::SetVerticalMoveSpeedExtraAnimMul>("void SetVerticalMoveSpeedExtraAnimMul(float afX)");
-  binding.Method<&cLuxCharMover::GetEntity>("iLuxEntity@ GetEntity()");
-  binding.Method<&cLuxCharMover::GetType>("eLuxEntityComponentType GetType()");
-  binding.Method<&cLuxCharMover::MoveToPos>("void MoveToPos(const cVector3f&in p, bool slow=false)");
-  binding.Method<&cLuxCharMover::StopTurning>("void StopTurning()");
-  binding.Method<&cLuxCharMover::SetMaxForwardSpeed>("void SetMaxForwardSpeed(float x)");
-  binding.Method<&cLuxCharMover::GetCharBody>("iCharacterBody@ GetCharBody()");
-  binding.Adapter<[](cLuxCharMover* self, const cVector3f& avFeetPos) {
-    if (auto* body = self->GetCharBody()) {
-      const auto d = avFeetPos - body->GetFeetPosition();
-      if (d.x || d.z) self->TurnToAngle(std::atan2(-d.x, -d.z));
-    }
-  }>("void TurnToPos(const cVector3f&in avFeetPos)");
-  binding.Method<&cLuxCharMover::TurnToAngle>("void TurnToAngle(float x)");
-  binding.Method<&cLuxCharMover::LoadFromVariables>("void LoadFromVariables(cResourceVarsObject@ v)");
-  binding.Method<&cLuxCharMover::SetTurnSpeedMul>("void SetTurnSpeedMul(float x)");
-  binding.Method<&cLuxCharMover::SetTurnMaxSpeed>("void SetTurnMaxSpeed(float x)");
-  binding.Method<&cLuxCharMover::SetupWallAvoidance>("void SetupWallAvoidance(float radius, float steer, int samples)");
-  binding.Method<&cLuxCharMover::SetupDynamicObjectAvoidance>("void SetupDynamicObjectAvoidance(float distance, float mass, float steer)");
-  binding.Method<&cLuxCharMover::SetWallAvoidanceActive>("void SetWallAvoidanceActive(bool x)");
-  binding.Method<&cLuxCharMover::SetDynamicObjectAvoidanceActive>("void SetDynamicObjectAvoidanceActive(bool x)");
-  context.Function<[](iLuxEntity* apEntity, iCharacterBody* apCharBody) -> cLuxCharMover* {
-    if (!apEntity) return nullptr;
-    auto* mover = apEntity->GetOrCreateComponent<cLuxCharMover>();
-    mover->SetCharacterBody(apCharBody);
-    return mover;
-  }>("cLuxCharMover@ cLux_CreateEntityComponent_CharMover(iLuxEntity@ apEntity, iCharacterBody@ apCharBody)");
-}
-
-void cLuxDialogHandler::Reflect(ReflectContext& context) {
+void cLuxDialogHandler::Reflect(IReflection& context) {
   auto binding = context.Class<cLuxDialogHandler>("cLuxDialogHandler");
   context.Function<[]() { return Interface<cLuxBase>::Get() ? Interface<cLuxBase>::Get()->mpDialogHandler : nullptr; }>("cLuxDialogHandler@ cLux_GetDialogHandler()");
   binding.Method<&cLuxDialogHandler::Begin>("void Begin(const tString &in asName)");
@@ -114,18 +76,20 @@ void cLuxDialogHandler::Reflect(ReflectContext& context) {
   binding.Generic("void GetCharactersInSubject(const tString&in asSubject, array<tString> &inout avOutCharacters)", &DialogGetCharactersInSubject);
 }
 
-void cLuxEntityComponentIterator::Reflect(ReflectContext& context) {
+void cLuxEntityComponentIterator::Reflect(IReflection& context) {
   auto binding = context.Class<cLuxEntityComponentIterator>("cLuxEntityComponentIterator");
   binding.Method<&cLuxEntityComponentIterator::HasNext>("bool HasNext()");
   binding.Method<&cLuxEntityComponentIterator::Next>("iLuxEntityComponent@ Next()");
   binding.Method<&cLuxEntityComponentIterator::PeekNext>("iLuxEntityComponent@ PeekNext()");
 }
 
-void cLuxGuiHandler::Reflect(ReflectContext& context) {
-  context.Class<cLuxGuiHandler>("cLuxGuiHandler");
+void cLuxGuiHandler::Reflect(IReflection& context) {
+  auto binding = context.Class<cLuxGuiHandler>("cLuxGuiHandler");
+  binding.Method<&cLuxGuiHandler::SetGameHudInputFocus>("void SetGameHudInputFocus(bool abX)");
+  binding.Method<&cLuxGuiHandler::GetGameHudInputFocus>("bool GetGameHudInputFocus()");
 }
 
-void cLuxHeadTracker::Reflect(ReflectContext& context) {
+void cLuxHeadTracker::Reflect(IReflection& context) {
   auto binding = context.Class<cLuxHeadTracker>("cLuxHeadTracker");
   binding.Cast<iLuxEntityComponent>("iLuxEntityComponent");
   binding.Method<&cLuxHeadTracker::GetEntity>("iLuxEntity@ GetEntity()");
@@ -151,7 +115,7 @@ void cLuxHeadTracker::Reflect(ReflectContext& context) {
   }>("cLuxHeadTracker@ cLux_CreateEntityComponent_HeadTracker(iLuxEntity@ e)");
 }
 
-void cLuxInputHandler::Reflect(ReflectContext& context) {
+void cLuxInputHandler::Reflect(IReflection& context) {
   auto binding = context.Class<cLuxInputHandler>("cLuxInputHandler");
   context.Function<[](){ return Interface<cLuxBase>::Get()->mpInputHandler; }>("cLuxInputHandler@ cLux_GetInputHandler()");
   binding.Method<&cLuxInputHandler::SetRumble>("void SetRumble(int alDevice, float afStrength, float afDuration)");
@@ -163,56 +127,17 @@ void cLuxInputHandler::Reflect(ReflectContext& context) {
   binding.Method<&cLuxInputHandler::GetSmoothMousePos>("cVector2f GetSmoothMousePos(const cVector2f&in avRelPosMouse)");
 }
 
-void cLuxMap::Reflect(ReflectContext& context) {
-  auto binding = context.Class<cLuxMap>("cLuxMap");
-  binding.Adapter<[](cLuxMap*, const tString& character, const tString& entity, float minDist, float maxDist, bool use3D,
-                     float maxListen, float minFreq, float maxFreq, unsigned int flag) {
-    if (Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpVoiceHandler)
-      Interface<cLuxBase>::Get()->mpVoiceHandler->SetVoiceSource(character, entity, minDist, maxDist, use3D, maxListen, minFreq, maxFreq, (int)flag);
-  }>("void SetVoiceSource(const tString &in asCharacter, const tString &in asEntityName, float afMinDistance, float afMaxDistance, bool abUse3D, float afMaxPlayerListeningRange, float afMinFreq = 22000, float afMaxFreq = 22000, uint aFrequencyFlag = 0)");
-  binding.Adapter<[](cLuxMap* m){ return Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()==m && m->GetWorld() && m->GetWorld()->IsActive(); }>("bool IsActive()");
-  binding.Adapter<[](cLuxMap *map, int type, const tString &name) -> iLuxEntityComponent* {
-    if (auto *entity = map->GetEntityByName(name)) {
-      for (auto *component : entity->GetComponents())
-        if (component->GetType() == type) return component;
-    }
-    return nullptr;
-  }>("iLuxEntityComponent@ GetEntityComponent(eLuxEntityComponentType aType, const tString&in asName)");
-  binding.Method<&cLuxMap::GetWorld>("cWorld@ GetWorld()");
-  binding.Method<&cLuxMap::GetPhysicsWorld>("iPhysicsWorld@ GetPhysicsWorld()");
-  binding.Method<&cLuxMap::GetName>("const tString& GetName()");
-  binding.Method<&cLuxMap::GetFileName>("const tString& GetFileName()");
-  binding.Method<&cLuxMap::Update>("void Update(float afTimeStep)");
-  binding.Method<&cLuxMap::SetDisplayNameEntry>("void SetDisplayNameEntry(const tString&in asEntry)");
-  binding.Method<&cLuxMap::GetDisplayNameEntry>("const tString& GetDisplayNameEntry()");
-  binding.Method<&cLuxMap::GetMaxInteractDistance>("float GetMaxInteractDistance()");
-  binding.Method<&cLuxMap::SetMaxInteractDistance>("void SetMaxInteractDistance(float afX)");
-  binding.Adapter<[](cLuxMap* self, const std::string& a0, const std::string& a1, const script::ScriptMatrix& a2, const cVector3f& a3) -> void { self->CreateEntity(a0, a1, a2, a3); }>("void CreateEntity(const tString&in asName, const tString&in asFile, const cMatrixf&in a_mtxTransform, const cVector3f&in avScale)");
-  binding.Method<&cLuxMap::EntityWasDestroyed>("bool EntityWasDestroyed()");
-  binding.Method<&cLuxMap::GetLatestEntity>("iLuxEntity@ GetLatestEntity()");
-  binding.Method<&cLuxMap::GetIsUnderwater>("bool GetIsUnderwater()");
-  binding.Method<&cLuxMap::SetIsUnderwater>("void SetIsUnderwater(bool abX)");
-  binding.Method<&cLuxMap::ResetLatestEntity>("void ResetLatestEntity()");
-  binding.Method<&cLuxMap::AddTimer>("void AddTimer(const tString&in asName, float afTime, const tString&in asFunction)");
-  binding.Method<&cLuxMap::RemoveTimer>("void RemoveTimer(const tString&in asName)");
-  binding.Method<&cLuxMap::PlacePlayerAtStartPos>("void PlacePlayerAtStartPos(const tString&in asName)");
-  binding.Method<&cLuxMap::AddDissolveEntity>("void AddDissolveEntity(cMeshEntity @apMeshEntity, float afTime)");
-  binding.Method<&cLuxMap::IsDeletingAllWorldEntities>("bool IsDeletingAllWorldEntities()");
-  binding.Method<&cLuxMap::PreloadEntity>("void PreloadEntity(const tString&in asFile)");
-  binding.Adapter<[](cLuxMap*, const tString& asFile) { Interface<cLuxBase>::Get()->PreloadParticleSystem(asFile); }>("void PreloadParticleSystem(const tString&in asFile)");
-  // Deferred: cLuxMap destroys queued entities after the update.
-  binding.Adapter<[](cLuxMap* m, iLuxEntity* e) {
-    if (!e) return false;
-    m->DestroyEntity(e);
-    return true;
-  }>("bool DestroyEntity(iLuxEntity @apEntity)");
+void cLuxMusicHandler::Reflect(IReflection& context) {
+  auto binding = context.Class<cLuxMusicHandler>("cLuxMusicHandler");
+  // HPL3 adds frequency and its fade time; the port's handler has neither.
+  binding.Adapter<[](cLuxMusicHandler* h, const tString& file, bool loop, float volume, float, float volumeFadeTime, float, int prio, bool resume, bool specialEffect) {
+    h->Play(file, loop, volume, volumeFadeTime, prio, resume, specialEffect);
+  }>("void Play(const tString &in asFile, bool abLoop, float afVolume, float afFreq, float afVolumeFadeTime, "
+     "float afFreqFadeTime, int alPrio, bool abResume, bool abSpecialEffect)");
+  binding.Method<&cLuxMusicHandler::Stop>("void Stop(float afFadeTime, int alPrio)");
 }
 
-void cLuxMusicHandler::Reflect(ReflectContext& context) {
-  context.Class<cLuxMusicHandler>("cLuxMusicHandler");
-}
-
-void cLuxPlayer::Reflect(ReflectContext& context) {
+void cLuxPlayer::Reflect(IReflection& context) {
   auto binding = context.Class<cLuxPlayer>("cLuxPlayer");
   binding.Method<&cLuxPlayer::SetActive>("void SetActive(bool abX)");
   binding.Method<&cLuxPlayer::IsActive>("bool IsActive()");
@@ -282,15 +207,48 @@ void cLuxPlayer::Reflect(ReflectContext& context) {
   binding.Method<&cLuxPlayer::GetVisibilityMaxRange>("float GetVisibilityMaxRange()");
   binding.Method<&cLuxPlayer::GetTimeSincePhysicsObjectInteraction>("float GetTimeSincePhysicsObjectInteraction()");
   binding.Method<&cLuxPlayer::ResetTimeSincePhysicsObjectInteraction>("void ResetTimeSincePhysicsObjectInteraction()");
+  binding.Adapter<[](cLuxPlayer* p) {
+    cLuxScriptMoveState* state = p->GetCurrentScriptMoveState();
+    return state ? state->GetScriptHandle() : nullptr;
+  }>("cLuxMoveState@ GetCurrentMoveState()");
 }
 
-void cLuxSaveHandler::Reflect(ReflectContext& context) {
+void cLuxSaveHandler::Reflect(IReflection& context) {
   auto binding = context.Class<cLuxSaveHandler>("cLuxSaveHandler");
   binding.Adapter<[](cLuxSaveHandler* self, const std::wstring& a0) -> void { self->SaveGameToFile(a0); }>("void SaveGameToFile(const tWString&in asSaveFile)");
   binding.Adapter<[](cLuxSaveHandler* self, const std::wstring& a0) -> void { self->LoadGameFromFile(a0); }>("void LoadGameFromFile(const tWString&in asSaveFile)");
+  binding.Generic("bool GetSaveFiles(array<tWString> &inout avNames, array<tString> &inout avDates, array<tWString> &inout avFiles)", &GetSaveFiles);
 }
 
-void cLuxVoiceHandler::Reflect(ReflectContext& context) {
+void cLuxUserModule::Reflect(IReflection& context) {
+  using M = cLuxUserModule;
+  auto binding = context.Class<M>("cLuxUserModule");
+  binding.Method<&M::TimerClearAll>("void Timer_ClearAll()");
+  binding.Adapter<[](M* m, uint64_t id, float time, const tString& func, bool createIfExist, bool repeat) {
+    m->TimerAdd(NumericTimerId(id), true, id, time, func, createIfExist, repeat);
+  }>("void Timer_Add(uint64 alID, float afTime, const tString&in asFunc=\"\", bool abCreateIfExist=true, bool abRepeat=false)");
+  binding.Adapter<[](M* m, uint64_t id) { m->TimerRemove(NumericTimerId(id)); }>("void Timer_Remove(uint64 alID)");
+  binding.Adapter<[](M* m, uint64_t id) { return m->TimerExists(NumericTimerId(id)); }>("bool Timer_Exists(uint64 alID)");
+  binding.Adapter<[](M* m, uint64_t id) { return m->TimerGetTimeLeft(NumericTimerId(id)); }>("float Timer_GetTimeLeft(uint64 alID)");
+  binding.Adapter<[](M* m, uint64_t id, bool x) { m->TimerSetPaused(NumericTimerId(id), x); }>("void Timer_SetPaused(uint64 alID, bool abX)");
+  binding.Adapter<[](M* m, uint64_t id, float length) { return m->TimerTimeHasPassed(NumericTimerId(id), true, id, length); }>("bool Timer_TimeHasPassed(uint64 alID, float afLength)");
+  binding.Adapter<[](M* m, uint64_t id, float min, float max, int easing, bool abs) {
+    return m->TimerGetValue(NumericTimerId(id), min, max, static_cast<eEasing>(easing), abs);
+  }>("float Timer_GetValue(uint64 alID, float afMin=0, float afMax=1, eEasing aEasing=eEasing_Linear, bool abAbsValue=false)");
+  binding.Adapter<[](M* m, const tString& id, float time, const tString& func, bool createIfExist, bool repeat) {
+    m->TimerAdd(id, false, 0, time, func, createIfExist, repeat);
+  }>("void Timer_Add(const tString&in asID, float afTime, const tString&in asFunc=\"\", bool abCreateIfExist=true, bool abRepeat=false)");
+  binding.Adapter<[](M* m, const tString& id) { m->TimerRemove(id); }>("void Timer_Remove(const tString&in asID)");
+  binding.Adapter<[](M* m, const tString& id) { return m->TimerExists(id); }>("bool Timer_Exists(const tString&in asID)");
+  binding.Adapter<[](M* m, const tString& id) { return m->TimerGetTimeLeft(id); }>("float Timer_GetTimeLeft(const tString&in asID)");
+  binding.Adapter<[](M* m, const tString& id, bool x) { m->TimerSetPaused(id, x); }>("void Timer_SetPaused(const tString&in asID, bool abX)");
+  binding.Adapter<[](M* m, const tString& id, float length) { return m->TimerTimeHasPassed(id, false, 0, length); }>("bool Timer_TimeHasPassed(const tString&in asID, float afLength)");
+  binding.Adapter<[](M* m, const tString& id, float min, float max, int easing, bool abs) {
+    return m->TimerGetValue(id, min, max, static_cast<eEasing>(easing), abs);
+  }>("float Timer_GetValue(const tString&in asID, float afMin=0, float afMax=1, eEasing aEasing=eEasing_Linear, bool abAbsValue=false)");
+}
+
+void cLuxVoiceHandler::Reflect(IReflection& context) {
   auto binding = context.Class<cLuxVoiceHandler>("cLuxVoiceHandler");
   context.Function<[]() { return Interface<cLuxBase>::Get() ? Interface<cLuxBase>::Get()->mpVoiceHandler : nullptr; }>("cLuxVoiceHandler@ cLux_GetVoiceHandler()");
   binding.Method<static_cast<bool (cLuxVoiceHandler::*)(const tString&, int, const tString&, int)>(&cLuxVoiceHandler::Play)>("bool Play(const tString &in asSubject, int alSpecificLine, const tString &in asCallback, int alPrio)");
@@ -324,7 +282,7 @@ void cLuxVoiceHandler::Reflect(ReflectContext& context) {
   context.Function<[](bool active,bool transitions){Interface<cLuxBase>::Get()->mpVoiceHandler->SwitchUnderwater(active,transitions);}>("void cLux_SetUnderwaterEffectsActive(bool abX, bool abUseStartAndEndEffects)");
 }
 
-void iLuxAchievementHandler::Reflect(ReflectContext& context) {
+void iLuxAchievementHandler::Reflect(IReflection& context) {
   auto binding = context.Class<iLuxAchievementHandler>("iLuxAchievementHandler");
   binding.Method<&iLuxAchievementHandler::CreateAchievement>("void CreateAchievement(int alID, const tString&in asName)");
   binding.Method<&iLuxAchievementHandler::UnlockAchievement>("void UnlockAchievement(int alID)");
@@ -336,13 +294,18 @@ void iLuxAchievementHandler::Reflect(ReflectContext& context) {
   binding.Method<&iLuxAchievementHandler::GetAchievementName>("tString GetAchievementName(int alID)");
 }
 
-void iLuxEntityComponent::Reflect(ReflectContext& context) {
+void iLuxEntityComponent::Reflect(IReflection& context) {
   auto binding = context.Class<iLuxEntityComponent>("iLuxEntityComponent");
   binding.Method<&iLuxEntityComponent::GetEntity>("iLuxEntity@ GetEntity()");
 }
 
-void ReflectLux(ReflectContext& context) {
+void ReflectLux(IReflection& context) {
   cLuxCharMover::Reflect(context);
+  cLuxSoundListener::Reflect(context);
+  cLuxLightSensor::Reflect(context);
+  cLuxForceEmitter::Reflect(context);
+  cLuxBarkMachine::Reflect(context);
+  ReflectLuxAI(context);
   cLuxEntityScript::Reflect(context);
   cLuxEffectHandler::Reflect(context);
   cLuxStateMachine::Reflect(context);
@@ -352,11 +315,14 @@ void ReflectLux(ReflectContext& context) {
   cLuxEntityComponentIterator::Reflect(context);
   cLuxGuiHandler::Reflect(context);
   cLuxHeadTracker::Reflect(context);
+  cLuxCritter::Reflect(context);
+  cLuxBackboneTail::Reflect(context);
   cLuxInputHandler::Reflect(context);
   cLuxMap::Reflect(context);
   cLuxMusicHandler::Reflect(context);
   cLuxPlayer::Reflect(context);
   cLuxSaveHandler::Reflect(context);
+  cLuxUserModule::Reflect(context);
   cLuxVoiceHandler::Reflect(context);
   iLuxAchievementHandler::Reflect(context);
   iLuxEntity::Reflect(context);

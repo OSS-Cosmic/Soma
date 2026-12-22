@@ -34,7 +34,7 @@ class XMLElement;
 }
 
 namespace hpl {
-class ReflectContext;
+class IReflection;
 
 //------------------------------------------
 
@@ -112,7 +112,7 @@ public:
 
 class iLight : public iRenderable {
 public:
-  static void Reflect(hpl::ReflectContext &context);
+  static void Reflect(hpl::IReflection &context);
   iLight(tString asName, cResources *apResources);
   virtual ~iLight();
 

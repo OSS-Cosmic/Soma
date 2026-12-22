@@ -17,7 +17,7 @@ public struct StandardLightCounts
     public float specularIntensity;   // global scale on the resolve's specular
     public uint decalSurface;         // 1 = standardDecalSpecularInput holds this frame's decal specular
     public uint useLightGrid;         // 1 = LightGridBuildPass filled the world light grid this frame
-    public uint padding2;
+    public uint meshDecalMask;       // bit 0 = multiply, bit 1 = additive
 };
 
 public struct StandardLightSurface

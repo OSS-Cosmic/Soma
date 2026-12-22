@@ -93,4 +93,29 @@ RIGraphicsPipelineDesc MakeDecalPipelineDesc(RI_Format_e colorFormat,
   return desc;
 }
 
+RIGraphicsPipelineDesc MakeDecalGlassPipelineDesc(RI_Format_e colorFormat,
+                                                  RI_Format_e depthFormat,
+                                                  uint32_t vertexPresentMask) {
+  RIGraphicsPipelineDesc desc = MakeDecalPipelineDesc(
+      colorFormat, depthFormat, DecalPipelineDesc::BLEND_MUL, vertexPresentMask);
+  desc.vertexInput.attributeCount = 1;
+  // Cull like the glass draw: a pane has a quad per side, and both would apply
+  // the decal.
+  desc.raster.cullMode = RI_CULL_MODE_BACK;
+  // The receiver itself is drawn, not geometry lying on an opaque surface.
+  desc.raster.depthBiasEnable = false;
+  desc.raster.depthBiasConstant = 0.0f;
+  desc.raster.depthBiasSlope = 0.0f;
+
+  desc.renderTarget.colorCount = 2;
+  desc.renderTarget.colorFormats[1] = colorFormat;
+  desc.blendCount = 2;
+  desc.blend[1] = desc.blend[0];
+  desc.blend[1].srcColor = RI_BLEND_ONE;
+  desc.blend[1].dstColor = RI_BLEND_ONE_MINUS_SRC_ALPHA;
+  desc.blend[1].srcAlpha = RI_BLEND_ONE;
+  desc.blend[1].dstAlpha = RI_BLEND_ONE_MINUS_SRC_ALPHA;
+  return desc;
+}
+
 } // namespace hpl

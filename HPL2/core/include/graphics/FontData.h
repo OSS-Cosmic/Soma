@@ -29,7 +29,7 @@
 #include "resources/LowLevelResources.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cResources;
 	class cBitmap;
@@ -58,7 +58,7 @@ namespace hpl {
 	class iFontData : public iResourceBase
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		iFontData(const tString &asName);
 		~iFontData();
 

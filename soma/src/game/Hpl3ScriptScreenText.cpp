@@ -31,8 +31,6 @@ namespace hpl3script {
 
 namespace {
 
-using hpl::script::RegFunc;
-
 // SOMA script action (eAction_<Name>) -> Amnesia input action that carries its keys
 // (see the pairs in LuxScriptInput.cpp).
 struct ActionAlias { const char *mpScript; const char *mpLux; };
@@ -186,20 +184,20 @@ void DrawHint(asIScriptGeneric *g) { DrawLines(g, true); }
 
 } // namespace
 
-void RegisterScreenTextFunctions(asIScriptEngine *) {
-  RegFunc("tWString cLux_ParseString(const tWString&in asInput)", &hpl::script::Gen<&ParseString>);
-  RegFunc("bool cLux_HasTranslation(const tString &in asCat, const tString &in asEntry)",
+void RegisterScreenTextFunctions(hpl::IReflection &reflection) {
+  reflection.RegFunc("tWString cLux_ParseString(const tWString&in asInput)", &hpl::script::Gen<&ParseString>);
+  reflection.RegFunc("bool cLux_HasTranslation(const tString &in asCat, const tString &in asEntry)",
           &hpl::script::Gen<&HasTranslation>);
-  RegFunc("void cLux_ParseStringIntoScreenText(const tWString &in asInput, cImGui @apImGui, "
+  reflection.RegFunc("void cLux_ParseStringIntoScreenText(const tWString &in asInput, cImGui @apImGui, "
           "const cLuxScreenTextFormatParameters &aFormatParams, array<tWString> &out aOutLines, "
           "array<cLuxScreenTextIcon@> &out aIconArray, array<array<int>> &out aOutIconsPerLine, "
           "float &out afMaxLineHeight, float &out afDisplayTime, bool abTriggeredByGamepad)",
           &ParseStringIntoScreenText);
-  RegFunc("void cLux_DrawScreenText(cImGui @apImGui, float afTimeStep, const cImGuiLabelData &in aLabel, "
+  reflection.RegFunc("void cLux_DrawScreenText(cImGui @apImGui, float afTimeStep, const cImGuiLabelData &in aLabel, "
           "const cVector3f &in avPosition, float afLineWidth, float afLineSpacing, const array<tWString> &in avTextLines, "
           "const array<cLuxScreenTextIcon@> &in avIcons, const array<array<int>> &in avIconsPerLine)",
           &DrawScreenText);
-  RegFunc("void cLux_DrawHint(cImGui @apImGui, float afTimeStep, const cImGuiLabelData &in aLabel, "
+  reflection.RegFunc("void cLux_DrawHint(cImGui @apImGui, float afTimeStep, const cImGuiLabelData &in aLabel, "
           "const cVector3f &in avPosition, float afLineWidth, float afLineSpacing, const array<tWString> &in avTextLines, "
           "const array<cLuxScreenTextIcon@> &in avIcons, const array<array<int>> &in avIconsPerLine)",
           &DrawHint);

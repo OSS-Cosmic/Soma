@@ -3,9 +3,12 @@
 #include "LuxMap.h"
 #include "LuxProp_Script.h"
 #include "ai/AStar.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "physics/CharacterBody.h"
 #include "scene/World.h"
+#include "LuxMapHelper.h"
+#include "impl/ScriptBind.h"
+#include <algorithm>
 #include <cmath>
 
 cLuxCharMover *cLuxPathfinder::Mover() {
@@ -22,7 +25,7 @@ cAINodeContainer *cLuxPathfinder::GetNodeContainer() {
     auto *body = m ? m->GetCharBody() : nullptr;
     if (body)
       nodes = mpEntity->GetMap()->GetWorld()->CreateAINodeContainer(
-          containerName, "Default", body->GetSize(), false, 2, 6, 5, maxHeight);
+          containerName, nodeName, body->GetSize(), nodeIsAtCenter, minEdges, maxEdges, maxEdgeDistance, maxHeight);
   }
   return nodes;
 }
@@ -40,12 +43,10 @@ bool cLuxPathfinder::Plan() {
     return false;
   cAStarHandler search(graph);
   tAINodeList route;
-  if (!search.GetPath(body->GetFeetPosition() + cVector3f(0, 0.05f, 0), goal,
-                      &route))
+  if (!search.GetPath(SearchStart(body), goal, &route))
     return false;
   path.swap(route);
-  // A previous look-at command must not steer against the next waypoint.
-  m->StopTurning();
+  goalDistances.clear();
   if (auto *agent = dynamic_cast<cLuxProp_Script *>(mpEntity))
     agent->EnableNavigation();
   moving = true;
@@ -53,11 +54,8 @@ bool cLuxPathfinder::Plan() {
   return true;
 }
 
+// The character brakes by itself once it is no longer told to move.
 void cLuxPathfinder::Halt() {
-  if (moving) {
-    if (auto *m = Mover())
-      m->StopMoving();
-  }
   moving = false;
   path.clear();
 }
@@ -70,8 +68,6 @@ void cLuxPathfinder::Stop() {
 
 void cLuxPathfinder::MoveTo(const cVector3f &pos, float freq, bool exactStop,
                             const tString &result, bool inMap) {
-  // Re-planning (hunt states call MoveTo several times a second) must not stop
-  // the mover: a stopped frame flips the move-state animation to idle.
   path.clear();
   followingTrack = false;
   endCallback.clear();
@@ -79,12 +75,8 @@ void cLuxPathfinder::MoveTo(const cVector3f &pos, float freq, bool exactStop,
   exact = exactStop;
   frequency = freq;
   bool success = Plan();
-  if (success) {
-    if (auto *m = Mover())
-      m->MoveToPos(path.empty() ? goal : path.back()->GetPosition());
-  } else {
+  if (!success)
     Halt();
-  }
   if (!result.empty()) {
     if (inMap)
       mpEntity->GetMap()->RunScript(result + (success ? "(true)" : "(false)"));
@@ -201,21 +193,34 @@ void cLuxPathfinder::Update(float dt) {
       replan = 1.f / frequency;
   }
   auto *m = Mover();
-  const auto feet = m->GetCharBody()->GetFeetPosition();
-  auto reached = [&](const cVector3f &p, float radius) {
-    auto d = p - feet;
-    return std::abs(d.y) <= maxHeight &&
-           d.x * d.x + d.z * d.z <= radius * radius;
-  };
-  // A* returns the parent chain in reverse order, excluding the final goal.
-  while (!path.empty() && reached(path.back()->GetPosition(), 0.45f))
-    path.pop_back();
-  if (!path.empty()) {
-    m->MoveToPos(path.back()->GetPosition());
+  auto *body = m ? m->GetCharBody() : nullptr;
+  if (!body)
     return;
+  // A* returns the parent chain in reverse order, excluding the final goal.
+  while (!path.empty() && Reached(body, path.back()->GetPosition())) {
+    path.pop_back();
+    goalDistances.clear();
   }
-  if (!reached(goal, exact ? 0.07f : 0.45f)) {
-    m->MoveToPos(goal);
+  const cVector3f next = path.empty() ? goal : path.back()->GetPosition();
+  const float distance = cMath::Vector3DistSqr(body->GetPosition(), next);
+  bool reached = path.empty() && Reached(body, next);
+  if (!reached) {
+    // Circling a point it cannot quite hit: close enough counts after a while.
+    goalDistances.push_back(distance);
+    if (goalDistances.size() > 150) {
+      goalDistances.pop_front();
+      if (goalDistances.back() > goalDistances.front() && distance < body->GetSize().x * 1.5f) {
+        goalDistances.clear();
+        if (!path.empty()) {
+          path.pop_back();
+          return;
+        }
+        reached = true;
+      }
+    }
+  }
+  if (!reached) {
+    m->MoveToPos(next, path.empty() && exact);
     return;
   }
   Halt();
@@ -237,7 +242,132 @@ void cLuxPathfinder::Update(float dt) {
     Notify(eLuxEntityMessage_EndOfPath);
   }
 }
-void cLuxPathfinder::Reflect(hpl::ReflectContext &context) {
+
+cVector3f cLuxPathfinder::SearchStart(iCharacterBody *body) const {
+  return (nodeIsAtCenter ? body->GetPosition() : body->GetFeetPosition()) + cVector3f(0, 0.01f, 0);
+}
+
+// Retail cLuxPathfinder::UpdateMoving: the point is inside a box a bit larger than the body.
+bool cLuxPathfinder::Reached(iCharacterBody *body, const cVector3f &pos) const {
+  const cVector3f size = body->GetSize();
+  const cVector3f d = pos - (body->GetPosition() - cVector3f(0, size.y * 0.1f, 0));
+  return std::abs(d.x) <= size.x * 0.65f && std::abs(d.z) <= size.z * 0.65f && std::abs(d.y) <= size.y * 0.6f + 0.225f;
+}
+
+bool cLuxPathfinder::CheckFreePath(const cVector3f &start, const cVector3f &target) {
+  auto *graph = GetNodeContainer();
+  return graph && graph->FreePath(start, target, -1, eAIFreePathFlag_SkipDynamic);
+}
+
+bool cLuxPathfinder::AgentHasFreePath(cAINode *node) {
+  auto *m = Mover();
+  auto *body = m ? m->GetCharBody() : nullptr;
+  if (!body)
+    return false;
+  const cVector3f up(0, 0.1f, 0);
+  return CheckFreePath((nodeIsAtCenter ? body->GetPosition() : body->GetFeetPosition() - up), node->GetPosition() + up);
+}
+
+bool cLuxPathfinder::NodeIsUsedAsGoal(cAINode *node) {
+  for (iLuxEntity *entity : mpEntity->GetMap()->GetEntityList()) {
+    if (entity == mpEntity || !entity->IsActive())
+      continue;
+    for (auto *component : entity->GetComponents()) {
+      auto *other = dynamic_cast<cLuxPathfinder *>(component);
+      if (other && other->moving && cMath::Vector3DistSqr(other->goal, node->GetPosition()) < 0.01f)
+        return true;
+    }
+  }
+  return false;
+}
+
+cAINode *cLuxPathfinder::GetNodeAtPos(const cVector3f &pos, float minDist, float maxDist, bool closest, bool posFreePath,
+                                      bool agentFreePath, cAINode *skip, int rayNum, unsigned flags, bool skipUsed) {
+  auto *graph = GetNodeContainer();
+  if (!graph)
+    return nullptr;
+  if (hpl::script::IsNullObject(skip))
+    skip = nullptr;
+  std::vector<std::pair<float, cAINode *>> candidates;
+  auto it = graph->GetNodeIterator(pos, maxDist);
+  while (it.HasNext()) {
+    cAINode *node = it.Next();
+    const float distance = cMath::Vector3DistSqr(pos, node->GetPosition());
+    if (node != skip && distance >= minDist * minDist && distance <= maxDist * maxDist)
+      candidates.push_back({distance, node});
+  }
+  // Try the best candidates first: the path checks are what costs.
+  if (closest)
+    std::sort(candidates.begin(), candidates.end());
+  else
+    for (size_t i = candidates.size(); i > 1; --i)
+      std::swap(candidates[i - 1], candidates[cMath::RandRectl(0, int(i) - 1)]);
+  for (auto &[distance, node] : candidates) {
+    if (skipUsed && NodeIsUsedAsGoal(node))
+      continue;
+    if (posFreePath && !graph->FreePath(pos, node->GetPosition(), rayNum, flags))
+      continue;
+    if (agentFreePath && !AgentHasFreePath(node))
+      continue;
+    return node;
+  }
+  return nullptr;
+}
+
+cAINode *cLuxPathfinder::GetNodeInPosLOS(const cVector3f &pos, float minDist, float maxDist, bool agentFreePath) {
+  auto *graph = GetNodeContainer();
+  auto *m = Mover();
+  auto *body = m ? m->GetCharBody() : nullptr;
+  if (!graph || !body)
+    return nullptr;
+  std::vector<std::pair<float, cAINode *>> candidates;
+  auto it = graph->GetNodeIterator(pos, maxDist);
+  while (it.HasNext()) {
+    cAINode *node = it.Next();
+    const float distance = cMath::Vector3DistSqr(pos, node->GetPosition());
+    if (distance >= minDist * minDist && distance <= maxDist * maxDist)
+      candidates.push_back({distance, node});
+  }
+  std::sort(candidates.begin(), candidates.end());
+  // One clear ray is enough; the target end stops short of what is at pos.
+  static const cVector3f kOffsets[] = {cVector3f(0, 0, 0), cVector3f(0.15f, 0, 0), cVector3f(0, 0.3f, 0)};
+  auto *helper = Interface<cLuxBase>::Get()->mpMapHelper;
+  for (auto &[distance, node] : candidates) {
+    const cVector3f eye = node->GetPosition() + cVector3f(0, body->GetSize().y * 0.5f, 0);
+    const cVector3f target = pos + cMath::Vector3Normalize(eye - pos) * 0.05f;
+    const bool seen = std::any_of(std::begin(kOffsets), std::end(kOffsets), [&](const cVector3f &offset) {
+      return helper->CheckLineOfSight(eye + offset, target + offset, false, true);
+    });
+    if (seen && (!agentFreePath || AgentHasFreePath(node)))
+      return node;
+  }
+  return nullptr;
+}
+
+bool cLuxPathfinder::BuildPathNodeArrayToPos(const cVector3f &pos) {
+  pathArray.clear();
+  pathArrayLength = 0;
+  auto *graph = GetNodeContainer();
+  auto *m = Mover();
+  auto *body = m ? m->GetCharBody() : nullptr;
+  if (!graph || !body)
+    return false;
+  const cVector3f start = SearchStart(body);
+  cAStarHandler search(graph);
+  tAINodeList route;
+  if (!search.GetPath(start, pos, &route))
+    return false;
+  cVector3f last = start;
+  for (auto node = route.rbegin(); node != route.rend(); ++node) {
+    pathArrayLength += cMath::Vector3Dist(last, (*node)->GetPosition());
+    last = (*node)->GetPosition();
+    pathArray.push_back({*node, pathArrayLength});
+  }
+  pathArrayLength += cMath::Vector3Dist(last, pos);
+  return true;
+}
+
+void cLuxPathfinder::Reflect(hpl::IReflection &context) {
   using T = cLuxTrackNode;
   auto t = context.Class<T>("cLuxTrackNode");
   t.Adapter<[](T *n) -> decltype(auto) { return (n->name); }>(
@@ -290,6 +420,28 @@ void cLuxPathfinder::Reflect(hpl::ReflectContext &context) {
   b.Adapter<[](P *p) {
     return p->path.empty() ? p->goal : p->path.back()->GetPosition();
   }>("cVector3f GetNextGoalPos()");
+  b.Method<&P::CheckFreePath>("bool CheckFreePath(const cVector3f &in avStartPos, const cVector3f &in avTargetPos)");
+  b.Adapter<[](P *p, const cVector3f &pos, float minDist, float maxDist, bool closest, bool posFree, bool agentFree,
+               cAINode *skip) {
+    return p->GetNodeAtPos(pos, minDist, maxDist, closest, posFree, agentFree, skip, -1, eAIFreePathFlag_SkipDynamic, false);
+  }>("cAINode@ GetNodeAtPos(const cVector3f &in avPos, float afMinDistance, float afMaxDistance, bool abGetClosest, bool abPosToNodeFreeDirectPathCheck, bool abAgentToNodeFreeDirectPathCheck, cAINode@ apSkipNode)");
+  b.Method<&P::GetNodeAtPos>("cAINode@ GetNodeAtPos(const cVector3f &in avPos, float afMinDistance, float afMaxDistance, bool abGetClosest, bool abPosToNodeFreeDirectPathCheck, bool abAgentToNodeFreeDirectPathCheck, cAINode@ apSkipNode, int alFreePathRayNum, uint alFreePathFlags, bool abSkipUsedNodes)");
+  b.Method<&P::GetNodeInPosLOS>("cAINode@ GetNodeInPosLOS(const cVector3f &in avPos, float afMinDistance, float afMaxDistance, bool abAgentToNodeFreeDirectPathCheck=false)");
+  b.Method<&P::BuildPathNodeArrayToPos>("bool BuildPathNodeArrayToPos(const cVector3f &in avPos)");
+  b.Adapter<[](P *p) { return int(p->pathArray.size()); }>("int GetPathNodeArraySize()");
+  b.Adapter<[](P *p, int i) -> cAINode * {
+    return i >= 0 && i < int(p->pathArray.size()) ? p->pathArray[i].node : nullptr;
+  }>("cAINode@ GetPathNodeArrayNode(int alIdx)");
+  b.Adapter<[](P *p, int i) {
+    return i >= 0 && i < int(p->pathArray.size()) ? p->pathArray[i].distance : 0.0f;
+  }>("float GetPathNodeArrayDist(int alIdx)");
+  b.Adapter<[](P *p) { return p->pathArrayLength; }>("float GetPathNodeArrayFullLength()");
+  // Container settings: used when the container is created, on first use.
+  b.Adapter<[](P *p, float x) { p->maxEdgeDistance = x; }>("void SetMaxEdgeDistance(float afX)");
+  b.Adapter<[](P *p, int x) { p->maxEdges = x; }>("void SetMaxEdges(int alX)");
+  b.Adapter<[](P *p, int x) { p->minEdges = x; }>("void SetMinEdges(int alX)");
+  b.Adapter<[](P *p, bool x) { p->nodeIsAtCenter = x; }>("void SetNodeIsAtCenter(bool abX)");
+  b.Adapter<[](P *p, const tString &name) { p->nodeName = name; }>("void SetNodeName(const tString &in asName)");
   b.Adapter<[](P *p, float h) { p->maxHeight = h; }>(
       "void SetMaxHeight(float afX)");
   b.Adapter<[](P *p, const tString &name) {

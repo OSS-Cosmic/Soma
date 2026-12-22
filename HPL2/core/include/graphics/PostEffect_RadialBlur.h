@@ -25,7 +25,7 @@
 #include "graphics/RIProgram.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 class cPostEffectParams_RadialBlur : public iPostEffectParams {
 public:
@@ -55,7 +55,7 @@ private:
 
 class cPostEffect_RadialBlur : public iPostEffect {
 public:
-  static void Reflect(hpl::ReflectContext& context);
+  static void Reflect(hpl::IReflection& context);
     cPostEffect_RadialBlur(cGraphics *apGraphics, cResources *apResources,
                            iPostEffectType *apType);
     ~cPostEffect_RadialBlur();

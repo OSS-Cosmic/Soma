@@ -268,6 +268,14 @@ namespace hpl {
 			}
 		}
 
+		// HPL3 takes the atlas grid from the first material's UVSubDivs. The
+		// emitter's own SubDiv is only used when the material does not set one.
+		if(!mvMaterials.empty())
+		{
+			const cVector2l& vGrid = mvMaterials[0]->GetUvSubDivs();
+			if(vGrid.x > 0 && vGrid.y > 0) mvSubDiv = vGrid;
+		}
+
 		mfFrameStep = 1/(fAnimationLength/(float)mvMaterials.size());
 		mfMaxFrameTime = ((float)mvMaterials.size())-0.0001f;
 		
@@ -1155,7 +1163,8 @@ namespace hpl {
 			//Subdiv Update
 			if(mpData->mSubDivType == ePESubDivType_Animation)
 			{
-				pParticle->mlSubDivNum = (int)(fAge * (float)mvSubDivUV.size() - 0.0001f);
+				const int lLastSubDiv = std::max((int)mvSubDivUV.size(), 1) - 1;
+				pParticle->mlSubDivNum = std::clamp((int)(fAge * (float)mvSubDivUV.size() - 0.0001f), 0, lLastSubDiv);
 			}
 
 			////////////

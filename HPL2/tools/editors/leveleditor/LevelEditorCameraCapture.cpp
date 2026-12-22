@@ -7,6 +7,7 @@
  * (which #define Bool) away from rapidjson entirely.
  */
 
+#include <cstdlib>
 #include "hpl.h"
 using namespace hpl;
 
@@ -52,6 +53,17 @@ static constexpr int kCaptureMinDim   = 16;
 // kDirectMaxAccum=64). ~48 gets closer to the kDirectTemporalAlpha=0.02 steady
 // state; 32 is a good latency/quality balance (well under the 15s call timeout).
 static constexpr int kCaptureAccumFrames = 32;
+// HPL_EDITOR_CAPTURE_FRAMES overrides it: a long capture holds one pose for
+// GPU timing runs (HPL_GPU_TIMING_LOG averages over 120 frames).
+static int CaptureAccumFrames()
+{
+	static const int lFrames = []{
+		const char* v = std::getenv("HPL_EDITOR_CAPTURE_FRAMES");
+		const int n = v ? std::atoi(v) : 0;
+		return n > 0 ? (n > 4096 ? 4096 : n) : kCaptureAccumFrames;
+	}();
+	return lFrames;
+}
 
 static int ClampInt(int alX, int alMin, int alMax)
 {
@@ -365,7 +377,7 @@ void cLevelEditorCameraCapture::Pump(float afFrameTime)
 				pToneMap->SetColorGrading("", "", 0.0f);
 		}
 
-		pJob->mWarmRemaining = kCaptureAccumFrames;
+		pJob->mWarmRemaining = CaptureAccumFrames();
 		pJob->mState         = eCaptureState_Warming;
 	}
 

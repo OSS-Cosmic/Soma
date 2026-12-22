@@ -20,6 +20,8 @@
 #include "scene/MeshEntity.h"
 #include "system/Trace.h"
 
+#include <cmath>
+
 #include <tracy/Tracy.hpp>
 
 #include "resources/Resources.h"
@@ -53,7 +55,7 @@
 #include "math/Math.h"
 
 #include "engine/Engine.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 #include "impl/ScriptChildIterator.h"
 
@@ -694,6 +696,8 @@ namespace hpl {
 			if(mpCallback )mpCallback->AfterAnimationUpdate(this,afTimeStep);
 		}
 				
+		UpdateProcAnimations(afTimeStep);
+
 		/////////////////////////////////////////
 		/// Update Sub Entities
 		for(size_t i=0; i<mvSubMeshes.size(); ++i)
@@ -729,6 +733,132 @@ namespace hpl {
 		/////////////////////////////////////////
 		/// Final things
 		if(mpMesh->GetSkeleton()) mbBoneMatricesNeedUpdate = true;
+	}
+
+	//-----------------------------------------------------------------------
+
+	void cMeshEntity::UpdateProcAnimations(float afTimeStep)
+	{
+		if(mvProcAnimations.empty()) return;
+
+		bool bActive = false;
+		for(auto &pAnim : mvProcAnimations) bActive = bActive || pAnim->IsActive();
+		if(bActive == false && mbProcAnimationApplied == false) return;
+
+		for(cProcAnimationEntity &entity : mvProcAnimationEntities) entity.Clear();
+		for(auto &pAnim : mvProcAnimations) pAnim->Update(afTimeStep, mvProcAnimationEntities);
+		// The last animation has stopped: put the sub meshes back once.
+		if(bActive == false)
+			for(cProcAnimationEntity &entity : mvProcAnimationEntities) entity.mbUpdated = true;
+		for(cProcAnimationEntity &entity : mvProcAnimationEntities) entity.ApplyTransformations();
+		mbProcAnimationApplied = bActive;
+	}
+
+	//-----------------------------------------------------------------------
+
+	cProcAnimation* cMeshEntity::CreateProcAnimation(const tString& asName)
+	{
+		if(cProcAnimation *pAnim = GetProcAnimationFromName(asName)) return pAnim;
+		mvProcAnimations.push_back(std::make_unique<cProcAnimation>(asName));
+		return mvProcAnimations.back().get();
+	}
+
+	cProcAnimation* cMeshEntity::GetProcAnimation(int alIdx)
+	{
+		return alIdx >= 0 && alIdx < GetProcAnimationNum() ? mvProcAnimations[alIdx].get() : NULL;
+	}
+
+	int cMeshEntity::GetProcAnimationIndex(const tString& asName)
+	{
+		for(int i=0; i<GetProcAnimationNum(); ++i)
+			if(mvProcAnimations[i]->GetName() == asName) return i;
+		return -1;
+	}
+
+	cProcAnimation* cMeshEntity::GetProcAnimationFromName(const tString& asName)
+	{
+		return GetProcAnimation(GetProcAnimationIndex(asName));
+	}
+
+	int cMeshEntity::GetProcAnimationEntityIndex(const tString& asSubMesh)
+	{
+		cSubMeshEntity *pSub = GetSubMeshEntityName(asSubMesh);
+		if(pSub == NULL) return -1;
+		for(size_t i=0; i<mvProcAnimationEntities.size(); ++i)
+			if(mvProcAnimationEntities[i].mpSubMesh == pSub) return (int)i;
+		mvProcAnimationEntities.emplace_back(pSub);
+		return (int)mvProcAnimationEntities.size()-1;
+	}
+
+	//-----------------------------------------------------------------------
+
+	static float GetProcAnimationSpeed(float afAnimTime)
+	{
+		return std::fabs(afAnimTime) > 0.001f ? 1.0f / afAnimTime : 9999.0f;
+	}
+
+	void cMeshEntity::ProcPlay(int alIdx, float afAnimTime, bool abLoop, bool abStopPrev)
+	{
+		cProcAnimation *pAnim = GetProcAnimation(alIdx);
+		if(pAnim == NULL)
+		{
+			HPL_Warning("Scene", false, "Procedural animation %d does not exist in mesh entity '%s'", alIdx, msName.c_str());
+			return;
+		}
+		if(abStopPrev) ProcStop();
+		if(mbProcAnimationApplied == false) SetProcAnimationBase();
+		pAnim->SetActive(true);
+		pAnim->SetTime(afAnimTime > 0 ? 0.0f : 1.0f);
+		pAnim->SetLooping(abLoop);
+		pAnim->SetSpeed(GetProcAnimationSpeed(afAnimTime));
+		pAnim->SetAmount(1);
+	}
+
+	void cMeshEntity::ProcPlayName(const tString& asName, float afAnimTime, bool abLoop, bool abStopPrev)
+	{
+		ProcPlay(GetProcAnimationIndex(asName), afAnimTime, abLoop, abStopPrev);
+	}
+
+	void cMeshEntity::ProcPlayFadeTo(int alIdx, float afAnimTime, bool abLoop, float afFadeTime)
+	{
+		cProcAnimation *pAnim = GetProcAnimation(alIdx);
+		if(pAnim == NULL)
+		{
+			HPL_Warning("Scene", false, "Procedural animation %d does not exist in mesh entity '%s'", alIdx, msName.c_str());
+			return;
+		}
+		if(mbProcAnimationApplied == false) SetProcAnimationBase();
+		if(pAnim->IsActive() == false)
+		{
+			pAnim->SetAmount(0);
+			pAnim->SetTime(afAnimTime > 0 ? 0.0f : 1.0f);
+		}
+		pAnim->SetActive(true);
+		pAnim->SetLooping(abLoop);
+		pAnim->SetSpeed(GetProcAnimationSpeed(afAnimTime));
+		pAnim->FadeAmount(1, afFadeTime);
+	}
+
+	void cMeshEntity::ProcPlayFadeToName(const tString& asName, float afAnimTime, bool abLoop, float afFadeTime)
+	{
+		const int lIdx = GetProcAnimationIndex(asName);
+		if(lIdx < 0)
+			HPL_Warning("Scene", false, "Procedural animation '%s' does not exist in mesh entity '%s'", asName.c_str(), msName.c_str());
+		else
+			ProcPlayFadeTo(lIdx, afAnimTime, abLoop, afFadeTime);
+	}
+
+	void cMeshEntity::ProcStop()
+	{
+		for(auto &pAnim : mvProcAnimations) pAnim->SetActive(false);
+	}
+
+	// Sub meshes can be attached to bodies after the animations are loaded, so the
+	// rest transform is taken when nothing is being animated.
+	void cMeshEntity::SetProcAnimationBase()
+	{
+		for(auto &pAnim : mvProcAnimations) if(pAnim->IsActive()) return;
+		for(cProcAnimationEntity &entity : mvProcAnimationEntities) entity.m_mtxBase = entity.mpSubMesh->GetLocalMatrix();
 	}
 
 	//-----------------------------------------------------------------------
@@ -1686,7 +1816,7 @@ namespace hpl {
 
 namespace hpl {
 
-void cMeshEntity::Reflect(ReflectContext& context) {
+void cMeshEntity::Reflect(IReflection& context) {
   auto binding = context.Class<cMeshEntity>("cMeshEntity");
   binding.Adapter<&script::GetChildIterator<cMeshEntity>>("cEntity3DIterator@ GetChildIterator()");
   binding.Cast<iEntity3D>("iEntity3D");
@@ -1724,6 +1854,12 @@ void cMeshEntity::Reflect(ReflectContext& context) {
   binding.Method<&cMeshEntity::Stop>("void Stop()");
   binding.Method<&cMeshEntity::PlayFadeTo>("void PlayFadeTo(int alIndex, bool abLoop, float afTime)");
   binding.Method<&cMeshEntity::PlayFadeToName>("void PlayFadeToName(const tString &in asName, bool abLoop, float afTime)");
+  binding.Method<&cMeshEntity::ProcPlay>("void ProcPlay(int alIdx, float afAnimTime, bool abLoop, bool abStopPrev)");
+  binding.Method<&cMeshEntity::ProcPlayName>("void ProcPlayName(const tString&in asName, float afAnimTime, bool abLoop, bool abStopPrev)");
+  binding.Method<&cMeshEntity::ProcPlayFadeTo>("void ProcPlayFadeTo(int alIndex, float afAnimTime, bool abLoop, float afFadeTime)");
+  binding.Method<&cMeshEntity::ProcPlayFadeToName>("void ProcPlayFadeToName(const tString &in asName, float afAnimTime, bool abLoop, float afFadeTime)");
+  binding.Method<&cMeshEntity::ProcStop>("void ProcStop()");
+  binding.Method<&cMeshEntity::GetProcAnimationNum>("int GetProcAnimationNum()");
   binding.Method<&cMeshEntity::AnimationIsOver>("bool AnimationIsOver(const tString &in asName)");
   binding.Method<&cMeshEntity::SetNormalizeAnimationWeights>("void SetNormalizeAnimationWeights(bool abX)");
   binding.Method<&cMeshEntity::GetNormalizeAnimationWeights>("bool GetNormalizeAnimationWeights()");

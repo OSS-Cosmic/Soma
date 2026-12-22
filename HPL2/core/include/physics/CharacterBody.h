@@ -25,7 +25,7 @@
 #include "math/PidController.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class iPhysicsWorld;
 	class iCollideShape;
@@ -99,7 +99,7 @@ namespace hpl {
 	{
 	friend class cCharacterBodyCollideGravity;
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		iCharacterBody(const tString &asName, iPhysicsWorld *apWorld, const cVector3f avSize);
 		virtual ~iCharacterBody();
 
@@ -196,6 +196,12 @@ namespace hpl {
 		void SetPitch(float afX);
 		void AddPitch(float afX);
 		float GetPitch();
+		void SetRoll(float afX){ mfRoll = afX; }
+		void AddRoll(float afX){ mfRoll += afX; }
+		float GetRoll() const { return mfRoll; }
+		/** How much of the body's pitch the attached entity gets (0-1). */
+		void SetEntityPitchAmount(float afX){ mfEntityPitchAmount = afX; }
+		float GetEntityPitchAmount() const { return mfEntityPitchAmount; }
 
 		const cVector3f& GetForward();
 		const cVector3f& GetRight();
@@ -205,6 +211,10 @@ namespace hpl {
 
 		void SetGravityActive(bool abX);
 		bool GravityIsActive();
+		/**
+		 * No gravity while set, without touching SetGravityActive (scripts own that one).
+		 */
+		void SetGravitySuspended(bool abX);
 		void SetMaxGravitySpeed(float afX);
 		float GetMaxGravitySpeed();
 
@@ -418,6 +428,7 @@ namespace hpl {
 		tFlag mlCollideFlags;
 
 		bool mbGravityActive;
+		bool mbGravitySuspended;
 		float mfMaxGravitySpeed;
 		bool mbCustomGravity;
 		cVector3f mvCustomGravity;
@@ -440,6 +451,8 @@ namespace hpl {
 		bool mbMovedLastUpdate;
 
 		float mfPitch;
+		float mfRoll = 0;
+		float mfEntityPitchAmount = 1;
 		float mfYaw;
 
         int mlOnGroundCount;

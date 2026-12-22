@@ -7,7 +7,7 @@ class cLuxStateMachine final : public iLuxEntityComponent {
 public:
   explicit cLuxStateMachine(iLuxEntity *entity)
       : iLuxEntityComponent(entity, 4) {}
-  static void Reflect(hpl::ReflectContext &);
+  static void Reflect(hpl::IReflection &);
   void Update(float dt) override;
   void Message(int id, void *data);
 

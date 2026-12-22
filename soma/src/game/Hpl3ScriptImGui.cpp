@@ -35,14 +35,6 @@ void SetImGuiInputFocus(cImGui *apImGui, bool abShowMouse) {
   if (gpGuiHandler) gpGuiHandler->SetImGuiInputFocus(apImGui, abShowMouse);
 }
 
-// Scripts get null-object stubs instead of null; ignore calls on those.
-void HandlerSetGameHudInputFocus(cLuxGuiHandler *h, bool abX) {
-  if (h && !IsNullObject(h)) h->SetGameHudInputFocus(abX);
-}
-bool HandlerGetGameHudInputFocus(cLuxGuiHandler *h) {
-  return h && !IsNullObject(h) && h->GetGameHudInputFocus();
-}
-
 // cLuxScriptImGui@ cLux_CreateScriptImGui(name, registerForDrawing, skipReset)
 void CreateScriptImGui(asIScriptGeneric *g) {
   const std::string &name = **static_cast<std::string **>(g->GetAddressOfArg(0));
@@ -80,26 +72,6 @@ void FontCtor(asIScriptGeneric *g) {
                 **static_cast<cVector2f **>(g->GetAddressOfArg(1)), g->GetObject());
 }
 
-// void GetFontWordWrapRows(const cImGuiFont&in, float, const tWString&in, float,
-//                          array<tWString>&out, array<bool>&out)
-void GetFontWordWrapRows(asIScriptGeneric *g) {
-  auto *self = static_cast<cImGui *>(g->GetObject());
-  const cImGuiFont &font = **static_cast<cImGuiFont **>(g->GetAddressOfArg(0));
-  float sizeMul = g->GetArgFloat(1);
-  const std::wstring &text = **static_cast<std::wstring **>(g->GetAddressOfArg(2));
-  float lineWidth = g->GetArgFloat(3);
-  auto *outLines = *static_cast<CScriptArray **>(g->GetAddressOfArg(4));
-  auto *outNewLine = g->GetArgCount() > 5 ? *static_cast<CScriptArray **>(g->GetAddressOfArg(5)) : nullptr;
-  if (self == nullptr || IsNullObject(self)) return;
-  std::vector<tWString> lines;
-  std::vector<bool> newLines;
-  self->GetFontWordWrapRows(font, sizeMul, text, lineWidth, lines, newLines);
-  if (outLines)
-    for (auto &l : lines) outLines->InsertLast(&l);
-  if (outNewLine)
-    for (bool b : newLines) outNewLine->InsertLast(&b);
-}
-
 void GfxSetFile(cImGuiGfx *self, const std::string &asFile) { self->SetFile(asFile); }
 const std::string &GfxGetFile(const cImGuiGfx *self) { return self->msFile; }
 const std::string &FontGetFile(const cImGuiFont *self) { return self->msFile; }
@@ -113,12 +85,6 @@ void WindowSetLabelPadding(cImGuiWindowData *self, float afTop, float afRight, f
   self->mfLabelPaddingBottom = afBottom; self->mfLabelPaddingLeft = afLeft;
 }
 
-// HPL2 returns the virtual size by value; scripts take a reference.
-const cVector2f &GuiSetGetVirtualSize(cGuiSet *apSet) {
-  static thread_local cVector2f vSize;
-  vSize = apSet && !IsNullObject(apSet) ? apSet->GetVirtualSize() : cVector2f(0);
-  return vSize;
-}
 // Legacy gui gfx (player crosshair etc. draw with cGuiSet::DrawGfx).
 cGuiSet *GameHudSet() { return Interface<cLuxBase>::Get()->mpGameHudSet; }
 cGuiGfxElement *GuiCreateGfxImage(const std::string &asFile, int aMaterial) {
@@ -129,11 +95,6 @@ cGuiGfxElement *GuiCreateGfxImageColor(const std::string &asFile, int aMaterial,
 }
 cGuiGfxElement *GuiCreateGfxFilledRect(const cColor &aColor, int aMaterial) {
   return Interface<cEngine>::Get()->GetGui()->CreateGfxFilledRect(aColor, (eGuiMaterial)aMaterial);
-}
-const cVector2f &GfxElementGetImageSize(cGuiGfxElement *apGfx) {
-  static thread_local cVector2f vSize;
-  vSize = apGfx && !IsNullObject(apGfx) ? apGfx->GetImageSize() : cVector2f(0);
-  return vSize;
 }
 // iLowLevelGraphics is not bound (cGraphics_GetLowLevel gives the inert
 // object); the screen size comes from the window. A raw generic, not GenObj:
@@ -151,46 +112,38 @@ void LowLevelGraphicsSetBrightness(asIScriptGeneric *g) {
 
 } // namespace
 
-void RegisterImGuiFunctions(asIScriptEngine *) {
-  RegFunc("cImGui@ cLux_GetCurrentImGui()", &Gen<&CurrentImGui>);
-  RegFunc("cImGui@ cLux_GetGameHudImGui()", &Gen<&GameHudImGui>);
-  RegFunc("cImGui@ cLux_GetInputFocusImGui()", &Gen<&InputFocusImGui>);
-  RegFunc("cImGui@ cLux_GetPrevInputFocusImGui()", &Gen<&PrevInputFocusImGui>);
-  RegFunc("void cLux_SetImGuiInputFocus(cImGui@ apImGui, bool abShowMouse)", &Gen<&SetImGuiInputFocus>);
-  RegFunc("cLuxGuiHandler@ cLux_GetGuiHandler()", &Gen<&GuiHandler>);
-  RegFunc("cLuxScriptImGui@ cLux_CreateScriptImGui(const tString &in asName, bool abRegisterForDrawing, bool abSkipResetOnRegistration=true)",
+void RegisterImGuiFunctions(hpl::IReflection &reflection) {
+  reflection.RegFunc("cImGui@ cLux_GetCurrentImGui()", &Gen<&CurrentImGui>);
+  reflection.RegFunc("cImGui@ cLux_GetGameHudImGui()", &Gen<&GameHudImGui>);
+  reflection.RegFunc("cImGui@ cLux_GetInputFocusImGui()", &Gen<&InputFocusImGui>);
+  reflection.RegFunc("cImGui@ cLux_GetPrevInputFocusImGui()", &Gen<&PrevInputFocusImGui>);
+  reflection.RegFunc("void cLux_SetImGuiInputFocus(cImGui@ apImGui, bool abShowMouse)", &Gen<&SetImGuiInputFocus>);
+  reflection.RegFunc("cLuxGuiHandler@ cLux_GetGuiHandler()", &Gen<&GuiHandler>);
+  reflection.RegFunc("cLuxScriptImGui@ cLux_CreateScriptImGui(const tString &in asName, bool abRegisterForDrawing, bool abSkipResetOnRegistration=true)",
           &CreateScriptImGui);
 
-  RegMethod("cGuiSet", "const cVector2f& GetVirtualSize()", &GenObj<&GuiSetGetVirtualSize>);
-  RegFunc("cGuiSet@ cLux_GetGameHudSet()", &Gen<&GameHudSet>);
-  RegFunc("cGuiGfxElement@ cGui_CreateGfxImage(const tString &in asFile, eGuiMaterial aMaterial)", &Gen<&GuiCreateGfxImage>);
-  RegFunc("cGuiGfxElement@ cGui_CreateGfxImage(const tString &in asFile, eGuiMaterial aMaterial, const cColor&in aColor)",
+  reflection.RegFunc("cGuiSet@ cLux_GetGameHudSet()", &Gen<&GameHudSet>);
+  reflection.RegFunc("cGuiGfxElement@ cGui_CreateGfxImage(const tString &in asFile, eGuiMaterial aMaterial)", &Gen<&GuiCreateGfxImage>);
+  reflection.RegFunc("cGuiGfxElement@ cGui_CreateGfxImage(const tString &in asFile, eGuiMaterial aMaterial, const cColor&in aColor)",
           &Gen<&GuiCreateGfxImageColor>);
-  RegFunc("cGuiGfxElement@ cGui_CreateGfxFilledRect(const cColor&in aColor, eGuiMaterial aMaterial)",
+  reflection.RegFunc("cGuiGfxElement@ cGui_CreateGfxFilledRect(const cColor&in aColor, eGuiMaterial aMaterial)",
           &Gen<&GuiCreateGfxFilledRect>);
-  RegMethod("cGuiGfxElement", "const cVector2f& GetImageSize()", &GenObj<&GfxElementGetImageSize>);
-  RegMethod("iLowLevelGraphics", "cVector2f GetScreenSizeFloat()", &LowLevelGraphicsGetScreenSizeFloat);
-  RegMethod("iLowLevelGraphics", "void SetBrightness(float afX)", &LowLevelGraphicsSetBrightness);
-  RegMethod("cLuxGuiHandler", "void SetGameHudInputFocus(bool abX)", &GenObj<&HandlerSetGameHudInputFocus>);
-  RegMethod("cLuxGuiHandler", "bool GetGameHudInputFocus()", &GenObj<&HandlerGetGameHudInputFocus>);
+  reflection.RegMethod("iLowLevelGraphics", "cVector2f GetScreenSizeFloat()", &LowLevelGraphicsGetScreenSizeFloat);
+  reflection.RegMethod("iLowLevelGraphics", "void SetBrightness(float afX)", &LowLevelGraphicsSetBrightness);
 
-  RegBehave("cImGuiGfx", asBEHAVE_CONSTRUCT, "void f(const tString &in)", &GfxCtor1);
-  RegBehave("cImGuiGfx", asBEHAVE_CONSTRUCT, "void f(const tString &in, eImGuiGfx)", &GfxCtor2);
-  RegBehave("cImGuiGfx", asBEHAVE_CONSTRUCT, "void f(const tString &in, eGuiMaterial)", &GfxCtor3);
-  RegMethod("cImGuiGfx", "void SetFile(const tString&in asFile)", &GenObj<&GfxSetFile>);
-  RegMethod("cImGuiFont", "void SetFile(const tString&in asFile)", &GenObj<&FontSetFile>);
-  RegMethod("cImGuiGfx", "const tString& GetFile() const", &GenObj<&GfxGetFile>);
-  RegMethod("cImGuiFont", "const tString& GetFile() const", &GenObj<&FontGetFile>);
-  RegMethod("cImGuiWindowData", "void SetPadding(float afTop, float afRight, float afBottom, float afLeft)",
+  reflection.RegBehave("cImGuiGfx", asBEHAVE_CONSTRUCT, "void f(const tString &in)", &GfxCtor1);
+  reflection.RegBehave("cImGuiGfx", asBEHAVE_CONSTRUCT, "void f(const tString &in, eImGuiGfx)", &GfxCtor2);
+  reflection.RegBehave("cImGuiGfx", asBEHAVE_CONSTRUCT, "void f(const tString &in, eGuiMaterial)", &GfxCtor3);
+  reflection.RegMethod("cImGuiGfx", "void SetFile(const tString&in asFile)", &GenObj<&GfxSetFile>);
+  reflection.RegMethod("cImGuiFont", "void SetFile(const tString&in asFile)", &GenObj<&FontSetFile>);
+  reflection.RegMethod("cImGuiGfx", "const tString& GetFile() const", &GenObj<&GfxGetFile>);
+  reflection.RegMethod("cImGuiFont", "const tString& GetFile() const", &GenObj<&FontGetFile>);
+  reflection.RegMethod("cImGuiWindowData", "void SetPadding(float afTop, float afRight, float afBottom, float afLeft)",
             &GenObj<&WindowSetPadding>);
-  RegMethod("cImGuiWindowData", "void SetLabelPadding(float afTop, float afRight, float afBottom, float afLeft)",
+  reflection.RegMethod("cImGuiWindowData", "void SetLabelPadding(float afTop, float afRight, float afBottom, float afLeft)",
             &GenObj<&WindowSetLabelPadding>);
-  RegBehave("cImGuiFont", asBEHAVE_CONSTRUCT, "void f(const tString &in, const cVector2f &in)", &FontCtor);
+  reflection.RegBehave("cImGuiFont", asBEHAVE_CONSTRUCT, "void f(const tString &in, const cVector2f &in)", &FontCtor);
 
-  RegMethod("cImGui",
-            "void GetFontWordWrapRows(const cImGuiFont&in aFont, float afSizeMul, const tWString&in asText, float afLineWidth, "
-            "array<tWString> &out avLines, array<bool> &out avRowEndedWithNewLine=array<bool>())",
-            &GetFontWordWrapRows);
 }
 
 } // namespace hpl3script

@@ -29,7 +29,7 @@
 #include "engine/Updateable.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cImageEntity;
 
@@ -81,7 +81,7 @@ namespace hpl {
 	class cResourceVarsObject
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		void LoadVariables(tinyxml2::XMLElement *apRootElem);
 		void SetUserVariable(const tString& asName, const tString& asValue);
 		tString* GetUserVariable(const tString& asName);

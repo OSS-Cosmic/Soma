@@ -20,7 +20,7 @@
 #ifndef LUX_ACHIEVEMENT_HANDLER_H
 #define LUX_ACHIEVEMENT_HANDLER_H
 
-namespace hpl { class ReflectContext; }
+namespace hpl { class IReflection; }
 
 //----------------------------------------------
 
@@ -32,7 +32,7 @@ namespace hpl { class ReflectContext; }
 class iLuxAchievementHandler : public iLuxUpdateable
 {
 public:
-  static void Reflect(hpl::ReflectContext& context);
+  static void Reflect(hpl::IReflection& context);
 	iLuxAchievementHandler();
 	virtual ~iLuxAchievementHandler();
 

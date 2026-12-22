@@ -23,12 +23,12 @@
 #include "gui/Widget.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cWidgetDummy : public iWidget
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cWidgetDummy(cGuiSet *apSet, cGuiSkin *apSkin);
 		virtual ~cWidgetDummy();
 

@@ -14,7 +14,6 @@ namespace hpl {
 class cResources;
 class cWorld;
 class cFrustum;
-struct RcSoftwareTree;
 
 // Probe state, triangle acceleration structures and direct visibility history per viewport.
 struct StandardRadianceCascadeTargets {
@@ -32,20 +31,33 @@ struct StandardRadianceCascadeTargets {
     RISharedPointer<RITextureView> storage;
     RISharedPointer<RITextureView> sampled;
   };
-  Image visibility; // RGBA16F x2: diffuse visibility (a = shadowed light present), specular visibility
-  Image history[2]; // temporal visibility + view depth, world normal + history length, specular, moments
-  Image display;    // final a-trous output the resolve reads (same layout as history)
+  // RGBA32_UINT, half resolution: light visibility around each block's
+  // surface, from the probes (RcSample.slang rcLightLobe). The resolve dims
+  // its analytic lights with it.
+  Image lightLobe;
+  // The lobe through the indirect a-trous passes; the resolve reads [1].
+  Image lobeSpatial[2];
   // Indirect diffuse denoise (RcFilter.cs.slang rcIndirect*): RGBA16F x2,
   // layer 0 rgb + view depth, layer 1 world normal + history length.
   Image indirectHistory[2]; // half resolution; temporal result; [current] is next frame's history
   Image indirectSpatial[2]; // a-trous ping-pong; [1] is the final image the resolve reads
-  Image reservoir[2]; // RG32_UINT temporal light reservoir (RcTypes.h rcReservoirPack)
+  // Per-pixel traced light visibility (RcDirect.cs.slang), full resolution.
+  // R32_UINT: the pixel's two light indices and this frame's ray answers;
+  // [current] is next frame's history.
+  Image directIds[2];
+  // Two layers each: 0 the lights with a slot, 1 the ray the other lights share.
+  Image directHistory[2]; // RGBA16F temporal result per light
+  Image directMeta[2];    // RGBA16F view depth + history lengths
+  Image directSpatial[2]; // RGBA8 a-trous ping-pong; [1] is what the resolve reads
+  bool directValid = false; // directSpatial[1] and directIds[current] were written last Record
   uint32_t current = 0;
-  std::shared_ptr<RcSoftwareTree> trees[2];
   RISharedPointer<RIBuffer> cache, directions, lights, dispatchArgs;
   RISharedPointer<RIBuffer> rayCount; // rays handed out per base slot (rcPixelRayClaim)
   RISharedPointer<RIBuffer> rayItems;  // one entry per claimed pixel ray (rcPixelRayTrace)
   RISharedPointer<RIBuffer> pixelArgs; // rcPixelRayTrace indirect args + item count
+  RISharedPointer<RIBuffer> directItems; // one entry per pixel with light rays this frame (rcDirectRays)
+  RISharedPointer<RIBuffer> directArgs;  // rcDirectRays indirect args + item count
+  uint32_t directItemPixels = 0;         // pixels directItems was sized for
   RISharedPointer<RIBuffer> voxels;   // static-surface radiance cache (RC/RcVoxel.h)
   uint32_t allocatedCascades = 0;
   uint32_t allocatedBaseSlots = 0;
@@ -80,7 +92,6 @@ public:
     uint32_t rays = 8;        // per active base probe
     uint32_t baseSlots = kRcMaxBaseSlots; // cascade-0 hash slots, power of two
     float baseInterval = 0.08f;
-    float minEmitterRadius = 0.01f; // safety floor only: every light now uploads a real sourceRadius >= kLightMinSourceRadius (World.cpp EmitterSourceRadius), so RC visibility uses the same sphere the path tracer hits
     float screenThickness = 0.15f;  // assumed depth-buffer thickness, world units
   };
 
@@ -150,13 +161,13 @@ private:
   cResources *mpResources;
   Settings m_settings;
   bool m_loaded = false;
-  ComputeProgram m_shadow, m_filter, m_spatial, m_shadowRQ;
   ComputeProgram m_indirectTemporal, m_indirectSpatial; // indirect diffuse denoise
   ComputeProgram m_voxelAge; // RcVoxel.h upkeep; the cache is off without it
-  ComputeProgram m_age, m_register, m_compact, m_lightGrid, m_deposit, m_depositRQ, m_merge, m_gather;
-  ComputeProgram m_pixelClaim, m_pixelTrace, m_pixelTraceRQ;
+  ComputeProgram m_age, m_register, m_compact, m_lightGrid, m_deposit, m_merge, m_gather;
+  ComputeProgram m_pixelClaim, m_pixelTrace;
+  ComputeProgram m_directTrace, m_directRays, m_directTemporal, m_directSpatial; // RcDirect.cs; optional
   // Gameplay light sensor (RcProbe.cs); the direct pair runs without a cascade cache.
-  ComputeProgram m_probe, m_probeRQ, m_probeDirect, m_probeDirectRQ;
+  ComputeProgram m_probe, m_probeDirect;
 };
 
 } // namespace hpl

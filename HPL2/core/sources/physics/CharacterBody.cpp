@@ -347,6 +347,7 @@ iCharacterBody::iCharacterBody(const tString &asName, iPhysicsWorld *apWorld,
   mvLastGroundNormal = cVector3f(0, 0, 0);
 
   mbGravityActive = true;
+  mbGravitySuspended = false;
 
   mfMaxGravitySpeed = 30.0f;
 
@@ -650,6 +651,12 @@ const cVector3f &iCharacterBody::GetUp() { return mvUp; }
 void iCharacterBody::SetGravityActive(bool abX) { mbGravityActive = abX; }
 
 bool iCharacterBody::GravityIsActive() { return mbGravityActive; }
+
+void iCharacterBody::SetGravitySuspended(bool abX) {
+  if (abX && !mbGravitySuspended)
+    mvVelocity = 0;
+  mbGravitySuspended = abX;
+}
 
 void iCharacterBody::SetMaxGravitySpeed(float afX) { mfMaxGravitySpeed = afX; }
 float iCharacterBody::GetMaxGravitySpeed() { return mfMaxGravitySpeed; }
@@ -1631,7 +1638,7 @@ void iCharacterBody::UpdateForces(float afTimeStep) {
 
   ////////////////////
   // Gravity
-  if (mbGravityActive && mbClimbing == false) {
+  if (mbGravityActive && mbGravitySuspended == false && mbClimbing == false) {
     if (mbCustomGravity)
       mvVelocity += mvCustomGravity * afTimeStep;
     else
@@ -1993,7 +2000,9 @@ void iCharacterBody::UpdateEntity() {
   ///////////////////////////////
   // Do NOT do any smoothing
   if (mlEntitySmoothPosNum <= 0) {
-    cMatrixf mtxEntity = cMath::MatrixRotateY(mfYaw);
+    cMatrixf mtxEntity = cMath::MatrixRotate(
+        cVector3f(mfPitch * mfEntityPitchAmount, mfYaw, mfRoll),
+        eEulerRotationOrder_ZXY);
     mtxEntity.SetTranslation(cVector3f(mvPosition.x, fSmoothY, mvPosition.z));
 
     mpEntity->SetMatrix(cMath::MatrixMul(mtxEntity, m_mtxEntityOffset));

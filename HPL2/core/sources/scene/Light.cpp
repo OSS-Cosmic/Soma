@@ -56,7 +56,7 @@
 #include "graphics/MaterialType.h"
 #include "graphics/SubMesh.h"
 #include "graphics/Renderer.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 #include "scene/LightReflect.h"
 
@@ -1014,7 +1014,7 @@ namespace hpl {
 
 namespace hpl {
 
-void iLight::Reflect(ReflectContext& context) {
+void iLight::Reflect(IReflection& context) {
   auto binding = context.Class<iLight>("iLight");
   binding.Adapter<[](iLight* p) { return script::tID::FromAddress(p); }>("tID GetID()");
   binding.Cast<iEntity3D>("iEntity3D");

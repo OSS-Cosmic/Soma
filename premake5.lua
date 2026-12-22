@@ -81,6 +81,15 @@ workspace "Soma"
         runtime "Release"
     filter {}
 
+    -- --with-asserts overrides the per-configuration HPL_Assert default in
+    -- system/Trace.h (on unless NDEBUG). Workspace-wide so the engine, game,
+    -- tools and tests all agree.
+    if _OPTIONS["with-asserts"] == "yes" then
+        defines { "HPL_ENABLE_ASSERTS=1" }
+    elseif _OPTIONS["with-asserts"] == "no" then
+        defines { "HPL_ENABLE_ASSERTS=0" }
+    end
+
     -- HPL2 / the RI layer use unions + type-punning that violate strict aliasing.
     -- At -O2 gcc/clang's strict-aliasing assumption miscompiles them (release-only
     -- SIGSEGV in RISharedPointer<RITextureView>::Get / cHybridRenderer::Draw). MSVC

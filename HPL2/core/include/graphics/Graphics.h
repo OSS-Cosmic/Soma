@@ -356,10 +356,6 @@ public:
   // the debug checkbox for A/B comparison.
   bool allLightsCastShadows = true;
 
-  // Standard backend radiance cascades: trace shadow and bounce rays with the
-  // software BVH even when hardware ray query is available. Starts from
-  // HPL_RC_TRACER=software; the debug window toggles it at runtime.
-  bool rcSoftwareRays = false;
 
   // Debug (F1 window): drop terms from the Standard translucent shader to see
   // which one makes glass too bright. Bits: kTranslucentDebug_*.

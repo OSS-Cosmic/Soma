@@ -254,6 +254,7 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 		pProp->msParentAttachBody = apInstanceVars->GetVarString("ParentAttachBody", "");
 		pProp->mbParentAttachUseRotation = apInstanceVars->GetVarBool("ParentAttachUseRotation", true);
 		pProp->mbParentAttachSnap = apInstanceVars->GetVarBool("ParentAttachSnap", false);
+		pProp->mbParentAttachLocked = apInstanceVars->GetVarBool("ParentAttachLocked", false);
 
 		// HPL3 collide groups ("-player -agent", "+General", ...). Only the player
 		// group is supported: "-player" keeps the bodies from colliding with the
@@ -289,6 +290,9 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 		pProp->LoadEntityConnectionVars(apInstanceVars);
 
 		LoadInstanceVariables(pProp, apInstanceVars);
+
+		// As in retail: props can start with lights, halos, particles and sounds off.
+		pProp->SetEffectsActive(apInstanceVars->GetVarBool("EffectsActive", true), false);
 	}
 }
 
@@ -591,13 +595,16 @@ void iLuxProp::OnUpdate(float afTimeStep)
 
 	// Consume before entering script: it may start another move, stop this
 	// prop, or request destruction. Never touch the prop after that call.
-	if(mbMoveLinearCallbackReady) {
+	if(mbMoveLinearCallbackReady || mbMoveAngularCallbackReady) {
+		tString callbacks[2];
+		if(mbMoveLinearCallbackReady) callbacks[0].swap(msMoveLinearCallback);
+		if(mbMoveAngularCallbackReady) callbacks[1].swap(msMoveAngularCallback);
 		mbMoveLinearCallbackReady = false;
-		tString callback;
-		callback.swap(msMoveLinearCallback);
+		mbMoveAngularCallbackReady = false;
 		const tString name = msName;
 		iScript *script = mpMap ? mpMap->GetScript() : nullptr;
-		if(script && !callback.empty()) script->RunFuncString(callback, name);
+		for(const tString &callback : callbacks)
+			if(script && !callback.empty()) script->RunFuncString(callback, name);
 	}
 
 	//if(mvLights.size() > 0)
@@ -610,6 +617,8 @@ void iLuxProp::BeforeEntityDestruction()
 {
 	msMoveLinearCallback.clear();
 	mbMoveLinearCallbackReady = false;
+	msMoveAngularCallback.clear();
+	mbMoveAngularCallbackReady = false;
 	if(mbDissolveOnDestruction && mpMeshEntity)
 	{
 		mpMap->AddDissolveEntity(mpMeshEntity, mfDissolveTime);
@@ -816,8 +825,11 @@ void iLuxProp::MoveLinearTo(const cVector3f& avGoal, float afAcc, float afMaxSpe
 //-------------------------------------------------------------------
 
 void iLuxProp::MoveAngularTo(const cMatrixf& a_mtxGoal, float afAcc, float afMaxSpeed, float afSlowdownDist, bool abResetSpeed, 
-							 bool abUseOffset, const cVector3f &avWorldOffset, const cVector3f &avLocalOffset)
+							 bool abUseOffset, const cVector3f &avWorldOffset, const cVector3f &avLocalOffset, const tString& asCallback)
 {
+	msMoveAngularCallback = asCallback;
+	mbMoveAngularCallbackReady = false;
+
 	if(mbMoving == false && mfMoveStartCount <=0)
 	{
 		PlaySound("MoveStart", msMoveStartSound,true, true);
@@ -879,6 +891,8 @@ void iLuxProp::StopMove(bool abCancelCallback)
 	if(abCancelCallback) {
 		msMoveLinearCallback.clear();
 		mbMoveLinearCallbackReady = false;
+		msMoveAngularCallback.clear();
+		mbMoveAngularCallbackReady = false;
 	}
 	mbMovingLinear=false;
 	mbMovingAngular=false;
@@ -940,6 +954,8 @@ void iLuxProp::ResetProperties()
 {
 	msMoveLinearCallback.clear();
 	mbMoveLinearCallbackReady = false;
+	msMoveAngularCallback.clear();
+	mbMoveAngularCallbackReady = false;
 	///////////////////////////////////
 	// Reset bodies
     for(size_t i=0; i<mvBodies.size(); ++i)
@@ -1607,19 +1623,75 @@ iPhysicsBody* iLuxProp::FindParentAttachBody(iLuxEntity *apParent, const tString
 
 //-----------------------------------------------------------------------
 
-void iLuxProp::AttachToParentBody(iLuxEntity *apParent, iPhysicsBody *apParentBody, bool abUseRotation, bool abSnapToParent)
+void iLuxProp::AttachToParentBody(iLuxEntity *apParent, iPhysicsBody *apParentBody, bool abUseRotation, bool abSnapToParent, bool abLocked)
 {
 	if(apParent==NULL || apParentBody==NULL) return;
 
 	msParentAttachEntity = apParent->GetName();
+	mbParentAttachToPlayer = false;
 	mbParentAttachUseRotation = abUseRotation;
 	mbParentAttachResolved = true;
 	mpParentAttachBody = apParentBody;
+	SetupParentAttachOffsets(abSnapToParent, abLocked);
+}
 
-	cMatrixf mtxParentStart = mpParentAttachBody->GetLocalMatrix();
+//-----------------------------------------------------------------------
+
+bool iLuxProp::GetPlayerAttachMatrix(const tString &asParentName, cMatrixf &a_mtxOut)
+{
+	const tString sName = cString::ToLowerCase(asParentName);
+	cLuxPlayer *pPlayer = Interface<cLuxBase>::Get()->mpPlayer;
+	if(pPlayer==NULL) return false;
+
+	if(sName == "camera" && pPlayer->GetCamera())
+	{
+		a_mtxOut = cMath::MatrixInverse(pPlayer->GetCamera()->GetViewMatrix());
+		return true;
+	}
+	if(sName == "player" && pPlayer->GetCharacterBody())
+	{
+		iCharacterBody *pCharBody = pPlayer->GetCharacterBody();
+		a_mtxOut = cMath::MatrixRotateY(pCharBody->GetYaw());
+		a_mtxOut.SetTranslation(pCharBody->GetPosition());
+		return true;
+	}
+	return false;
+}
+
+bool iLuxProp::AttachToPlayer(const tString &asParentName, bool abUseRotation, bool abSnapToParent, bool abLocked)
+{
+	cMatrixf mtxParent;
+	if(GetPlayerAttachMatrix(asParentName, mtxParent)==false) return false;
+
+	msParentAttachEntity = asParentName;
+	mbParentAttachToPlayer = true;
+	mbParentAttachUseRotation = abUseRotation;
+	mbParentAttachResolved = true;
+	mpParentAttachBody = NULL;
+	SetupParentAttachOffsets(abSnapToParent, abLocked);
+	return true;
+}
+
+bool iLuxProp::GetParentAttachMatrix(cMatrixf &a_mtxOut)
+{
+	if(mpParentAttachBody)
+		a_mtxOut = mpParentAttachBody->GetLocalMatrix();
+	else if(mbParentAttachToPlayer==false || GetPlayerAttachMatrix(msParentAttachEntity, a_mtxOut)==false)
+		return false;
+
 	if(mbParentAttachUseRotation==false)
-		mtxParentStart = cMath::MatrixTranslate(mtxParentStart.GetTranslation());
-	cMatrixf mtxInvParent = cMath::MatrixInverse(mtxParentStart);
+		a_mtxOut = cMath::MatrixTranslate(a_mtxOut.GetTranslation());
+	return true;
+}
+
+//-----------------------------------------------------------------------
+
+void iLuxProp::SetupParentAttachOffsets(bool abSnapToParent, bool abLocked)
+{
+	mbParentAttachLocked = abLocked;
+	mvParentAttachPrevBodies.clear();
+	if(GetParentAttachMatrix(m_mtxParentAttachPrevParent)==false) return;
+	cMatrixf mtxInvParent = cMath::MatrixInverse(m_mtxParentAttachPrevParent);
 
 	// Snapping puts the main body on the parent; the other bodies keep their
 	// placement relative to it.
@@ -1635,7 +1707,7 @@ void iLuxProp::AttachToParentBody(iLuxEntity *apParent, iPhysicsBody *apParentBo
 			mvParentAttachOffsets[i] = cMath::MatrixMul(mtxSnap, mvBodies[i]->GetLocalMatrix());
 		else
 			mvParentAttachOffsets[i] = cMath::MatrixMul(mtxInvParent, mvBodies[i]->GetLocalMatrix());
-		if(mvBodies[i] != mpParentAttachBody)
+		if(mpParentAttachBody && mvBodies[i] != mpParentAttachBody)
 			mvBodies[i]->SetNoCollideBody(mpParentAttachBody);
 	}
 
@@ -1663,19 +1735,27 @@ void iLuxProp::DetachFromParent()
 {
 	msParentAttachEntity = "";
 	mbParentAttachResolved = false;
+	mbParentAttachToPlayer = false;
 	mpParentAttachBody = NULL;
 	mvParentAttachOffsets.clear();
+	mvParentAttachPrevBodies.clear();
 	msParentAttachBody = "";
 	m_mtxParentAttachMeshOffset = cMatrixf::Identity;
 }
 
 //-----------------------------------------------------------------------
 
-void iLuxProp::UpdateParentAttach()
+void iLuxProp::AfterWorldLoad()
+{
+	super_class::AfterWorldLoad();
+	ResolveParentAttach();
+}
+
+void iLuxProp::ResolveParentAttach()
 {
 	if(msParentAttachEntity.empty()) return;
 
-	// Resolved on the first update, once every map entity exists. The offsets
+	// Resolved once every map entity exists (first update for props created later). The offsets
 	// are the bodies' load-time placement relative to the parent's body.
 	if(mbParentAttachResolved==false)
 	{
@@ -1689,20 +1769,47 @@ void iLuxProp::UpdateParentAttach()
 			msParentAttachEntity = "";
 			return;
 		}
-		AttachToParentBody(pParent, pParentBody, mbParentAttachUseRotation, mbParentAttachSnap);
+		AttachToParentBody(pParent, pParentBody, mbParentAttachUseRotation, mbParentAttachSnap, mbParentAttachLocked);
 	}
-	if(mpParentAttachBody==NULL) return;
+}
 
-	cMatrixf mtxParent = mpParentAttachBody->GetLocalMatrix();
-	if(mbParentAttachUseRotation==false)
-		mtxParent = cMath::MatrixTranslate(mtxParent.GetTranslation());
+//-----------------------------------------------------------------------
+
+void iLuxProp::UpdateParentAttach()
+{
+	if(msParentAttachEntity.empty() || mbUpdatingParentAttach) return;
+
+	ResolveParentAttach();
+
+	// The parent may follow something else: place it first. The flag stops loops.
+	if(mpParentAttachBody)
+	{
+		mbUpdatingParentAttach = true;
+		iLuxEntity *pParent = static_cast<iLuxEntity*>(mpParentAttachBody->GetUserData());
+		if(pParent && pParent->GetEntityType() == eLuxEntityType_Prop)
+			static_cast<iLuxProp*>(pParent)->UpdateParentAttach();
+		mbUpdatingParentAttach = false;
+	}
+
+	cMatrixf mtxParent;
+	if(GetParentAttachMatrix(mtxParent)==false) return;
+
+	const bool bCheckMoved = mbParentAttachLocked==false && mvParentAttachPrevBodies.size() == mvBodies.size();
+	mvParentAttachPrevBodies.resize(mvBodies.size());
 	for(size_t i=0; i<mvBodies.size(); ++i)
 	{
 		// Dynamic bodies are left to the physics (the slide script wakes them).
 		iPhysicsBody *pBody = mvBodies[i];
 		if(pBody->GetMass() != 0) continue;
+
+		// Something else moved the prop since the last update: continue from there.
+		if(bCheckMoved && !(pBody->GetLocalMatrix() == mvParentAttachPrevBodies[i]))
+			mvParentAttachOffsets[i] = cMath::MatrixMul(cMath::MatrixInverse(m_mtxParentAttachPrevParent), pBody->GetLocalMatrix());
+
 		pBody->SetMatrix(cMath::MatrixMul(mtxParent, mvParentAttachOffsets[i]));
+		mvParentAttachPrevBodies[i] = pBody->GetLocalMatrix();
 	}
+	m_mtxParentAttachPrevParent = mtxParent;
 	if(mvBodies.empty() && mpMeshEntity)
 		mpMeshEntity->SetMatrix(cMath::MatrixMul(mtxParent, m_mtxParentAttachMeshOffset));
 }
@@ -2003,6 +2110,7 @@ void iLuxProp::UpdateAngularMoving(float afTimeStep)
 			mfMoveAngularSpeed =0;
 			vMoveVel = vDelta / afTimeStep;
 			mbMovingAngular = false;
+			mbMoveAngularCallbackReady = true;
 		}
 		/////////////
 		//Update speed

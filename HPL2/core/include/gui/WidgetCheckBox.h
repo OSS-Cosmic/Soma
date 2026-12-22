@@ -23,7 +23,7 @@
 #include "gui/Widget.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cGuiSkinFont;
 	class cWidgetLabel;
@@ -31,7 +31,7 @@ namespace hpl {
 	class cWidgetCheckBox : public iWidget
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cWidgetCheckBox(cGuiSet *apSet, cGuiSkin *apSkin);
 		virtual ~cWidgetCheckBox();
 

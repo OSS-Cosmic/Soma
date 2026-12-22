@@ -1,3 +1,5 @@
+#include <cstdlib>
+#include <cstdio>
 #include "LuxGameplayQueryQueue.h"
 #include "system/Trace.h"
 /*
@@ -30,6 +32,7 @@
 
 #include "LuxEntity.h"
 #include "LuxEntityScript.h"
+#include "LuxAIComponents.h"
 #include "LuxAreaNodes.h"
 #include "LuxArea.h"
 
@@ -437,6 +440,10 @@ void cLuxMap::Update(float afTimeStep)
 	{
 		iLuxEntity *pEntity = mlstEntities[i];
 
+		// Inactive areas follow their parent too: scripts activate them later.
+		if(pEntity->GetEntityType() == eLuxEntityType_Area)
+			static_cast<iLuxArea*>(pEntity)->UpdateParentAttach();
+
         if(pEntity->IsActive()) 
 			pEntity->UpdateLogic(afTimeStep);
 	}
@@ -456,6 +463,32 @@ void cLuxMap::Update(float afTimeStep)
 
 	RunUpdateCallback(afTimeStep);
 	hpl3script::DeliverGameplayPhysicsQueries(this);
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxMap::BroadcastSoundHeardEvent(const tString& asName, const cVector3f& avPosition, float afRadius, int alPrio, bool abPhysicsObject)
+{
+	for(iLuxEntity *pEntity : mlstEntities)
+		for(iLuxEntityComponent *pComponent : pEntity->GetComponents())
+			if(auto *pListener = dynamic_cast<cLuxSoundListener*>(pComponent))
+				pListener->OnSound(asName, avPosition, afRadius, alPrio, abPhysicsObject);
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxMap::PostUpdate(float afTimeStep)
+{
+	// Parents are moved by the physics step, after Update. Without this, attached
+	// props are drawn one step behind a moving parent.
+	for(size_t i = 0; i < mlstEntities.size(); ++i)
+	{
+		iLuxEntity *pEntity = mlstEntities[i];
+		if(pEntity->GetEntityType() == eLuxEntityType_Area)
+			static_cast<iLuxArea*>(pEntity)->UpdateParentAttach();
+		else if(pEntity->GetEntityType() == eLuxEntityType_Prop && pEntity->IsActive())
+			static_cast<iLuxProp*>(pEntity)->UpdateParentAttach();
+	}
 }
 
 //-----------------------------------------------------------------------
@@ -641,6 +674,15 @@ void cLuxMap::PlacePlayerAtStartPos(const tString& asPosName)
 	if(pNode)
 	{
 		Interface<cLuxBase>::Get()->mpPlayer->PlaceAtStartNode(pNode);
+		// HPL_DIAGNOSTIC_START_XYZ="x y z [yaw radians]": stand there instead
+		// (repeatable timings and captures away from the start area).
+		if(const char* pXyz = std::getenv("HPL_DIAGNOSTIC_START_XYZ"))
+		{
+			cVector3f vPos(0);
+			float fAngle = pNode->GetAngle();
+			if(std::sscanf(pXyz, "%f %f %f %f", &vPos.x, &vPos.y, &vPos.z, &fAngle) >= 3)
+				Interface<cLuxBase>::Get()->mpPlayer->MoveToPosition(vPos, fAngle, false);
+		}
 	}
 }
 
@@ -1097,6 +1139,16 @@ cLuxEventTimer* cLuxMap::GetTimer(const tString& asName)
 		}
 	}
 
+	return NULL;
+}
+
+cLuxEventTimer* cLuxMap::GetTimerForUserVar(const tString& asName)
+{
+	if(mpCurrentTimer && mpCurrentTimer->msName == asName) return mpCurrentTimer;
+	for(cLuxEventTimer *pTimer : mlstTimers)
+		if(pTimer->msName == asName && pTimer->mbDestroyMe==false) return pTimer;
+
+	HPL_Error("Game", false, "Could not find timer '%s' for its user variable", asName.c_str());
 	return NULL;
 }
 

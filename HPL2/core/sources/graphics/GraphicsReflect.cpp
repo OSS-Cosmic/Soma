@@ -8,13 +8,14 @@
 #include "graphics/PostEffect_ImageFadeFX.h"
 #include "graphics/PostEffect_ImageTrail.h"
 #include "graphics/PostEffect_RadialBlur.h"
+#include "graphics/PostEffect_ToneMap.h"
 #include "graphics/PostEffect_VideoDistortion.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 
 namespace hpl {
 
-void cBoneState::Reflect(ReflectContext& context) {
+void cBoneState::Reflect(IReflection& context) {
   auto binding = context.Class<cBoneState>("cBoneState");
   binding.Method<&cBoneState::AddEntity>("bool AddEntity(iEntity3D@ apEntity)");
   binding.Method<&cBoneState::RemoveEntity>("bool RemoveEntity(iEntity3D@ apEntity)");
@@ -57,12 +58,12 @@ void cBoneState::Reflect(ReflectContext& context) {
   binding.Method<&cBoneState::GetColliderBody>("iPhysicsBody@ GetColliderBody()");
 }
 
-void cMaterial::Reflect(ReflectContext& context) {
+void cMaterial::Reflect(IReflection& context) {
   auto binding = context.Class<cMaterial>("cMaterial");
   binding.Method<&cMaterial::GetName>("const tString& GetName()");
 }
 
-void cMesh::Reflect(ReflectContext& context) {
+void cMesh::Reflect(IReflection& context) {
   auto binding = context.Class<cMesh>("cMesh");
   binding.Method<&cMesh::GetSubMeshIndex>("int GetSubMeshIndex(const tString &in asName)");
   binding.Adapter<[](cMesh* m, unsigned int alIdx) {
@@ -87,47 +88,100 @@ void cMesh::Reflect(ReflectContext& context) {
   binding.Method<&cMesh::GetNodeByName>("cNode3D@ GetNodeByName(const tString &in asName)");
 }
 
-void cPostEffectComposite::Reflect(ReflectContext& context) {
+void cPostEffectComposite::Reflect(IReflection& context) {
   auto binding = context.Class<cPostEffectComposite>("cPostEffectComposite");
   binding.Adapter<[](cPostEffectComposite* c, iPostEffect* p, int prio) { if (p) c->AddPostEffect(p, prio); }>(
       "void AddPostEffect(iPostEffect@ apPostEffect, int alPrio)");
+  binding.Adapter<[](cPostEffectComposite* c, const tString& type) {
+    // HPL3 names the tone map "ToneMapping"; ours is registered as "ToneMap".
+    return c->GetPostEffectFromType(type == "ToneMapping" ? "ToneMap" : type.c_str());
+  }>("iPostEffect@ GetPostEffectFromType(const tString&in asType)");
+  binding.Adapter<[](cPostEffectComposite* c, iPostEffect* p) { if (p) c->RemovePostEffect(p); }>("void RemovePostEffect(iPostEffect@ apPostEffect)");
+  binding.Method<&cPostEffectComposite::GetPostEffectNum>("int GetPostEffectNum()");
+  binding.Method<&cPostEffectComposite::GetPostEffect>("iPostEffect@ GetPostEffect(int alIdx)");
+  binding.Method<&cPostEffectComposite::HasActiveEffects>("bool HasActiveEffects()");
 }
 
-void cPostEffect_ChromaticAberration::Reflect(ReflectContext& context) {
+void cPostEffect_ChromaticAberration::Reflect(IReflection& context) {
   auto binding = context.Class<cPostEffect_ChromaticAberration>("cPostEffect_ChromaticAberration");
   binding.Cast<iPostEffect>("iPostEffect");
+  binding.Method<&cPostEffect_ChromaticAberration::SetParams_Script>("void SetParams(float afAmount, float afRotation, float afHue, const cVector2f&in avOffset)");
+  binding.Method<&cPostEffect_ChromaticAberration::GetParams_Script>("void GetParams(float &out afAmount, float &out afRotation, float &out afHue, cVector2f &out avOffset)");
 }
 
-void cPostEffect_ImageFadeFX::Reflect(ReflectContext& context) {
+void cPostEffect_ImageFadeFX::Reflect(IReflection& context) {
   auto binding = context.Class<cPostEffect_ImageFadeFX>("cPostEffect_ImageFadeFX");
   binding.Cast<iPostEffect>("iPostEffect");
+  // SetParams takes script textures: Hpl3ScriptPostEffect.cpp.
+  binding.Method<&cPostEffect_ImageFadeFX::GetParams_Script>("void GetParams(float &out afAmount)");
 }
 
-void cPostEffect_ImageTrail::Reflect(ReflectContext& context) {
+void cPostEffect_ImageTrail::Reflect(IReflection& context) {
   auto binding = context.Class<cPostEffect_ImageTrail>("cPostEffect_ImageTrail");
   binding.Cast<iPostEffect>("iPostEffect");
+  binding.Method<&cPostEffect_ImageTrail::SetParams_Script>("void SetParams(float afAmount)");
+  binding.Method<&cPostEffect_ImageTrail::GetParams_Script>("void GetParams(float &out afAmount)");
 }
 
-void cPostEffect_RadialBlur::Reflect(ReflectContext& context) {
+void cPostEffect_RadialBlur::Reflect(IReflection& context) {
   auto binding = context.Class<cPostEffect_RadialBlur>("cPostEffect_RadialBlur");
   binding.Cast<iPostEffect>("iPostEffect");
+  binding.Method<&cPostEffect_RadialBlur::SetParams_Script>("void SetParams(float afSize, float afAlpha, float afBlurStartDist)");
+  binding.Method<&cPostEffect_RadialBlur::GetParams_Script>("void GetParams(float &out afSize, float &out afAlpha, float &out afBlurStartDist)");
 }
 
-void cPostEffect_VideoDistortion::Reflect(ReflectContext& context) {
+void cPostEffect_VideoDistortion::Reflect(IReflection& context) {
   auto binding = context.Class<cPostEffect_VideoDistortion>("cPostEffect_VideoDistortion");
   binding.Cast<iPostEffect>("iPostEffect");
+  binding.Method<&cPostEffect_VideoDistortion::SetParams_Script>("void SetParams(float afAmount, float afRandomSeed, float afLineDensity, float afOffsetMul, const cVector2f&in avScreenOffset, const cVector2f&in avScreenBendAmount)");
+  binding.Method<&cPostEffect_VideoDistortion::GetParams_Script>("void GetParams(float &out afAmount, float&out afRandomSeed, float&out afLineDensity, float&out afOffsetMul, cVector2f&out avScreenOffset, cVector2f&out avScreenBendAmount)");
 }
 
-void iFontData::Reflect(ReflectContext& context) {
+void cPostEffect_ToneMap::Reflect(IReflection& context) {
+  // The fades and GetTransitionTime act on the current map: Hpl3ScriptPostEffect.cpp.
+  auto binding = context.Class<cPostEffect_ToneMap>("cPostEffect_ToneMapping");
+  binding.Method<&cPostEffect_ToneMap::SetBloomActive>("void SetBloomActive(bool abX)");
+  binding.Method<&cPostEffect_ToneMap::GetBloomActive>("bool GetBloomActive()");
+  binding.Method<&cPostEffect_ToneMap::SetFilmGrainActive>("void SetFilmGrainActive(bool abX)");
+  binding.Method<&cPostEffect_ToneMap::GetFilmGrainActive>("bool GetFilmGrainActive()");
+  binding.Method<&cPostEffect_ToneMap::SetColorGradingActive>("void SetColorGradingActive(bool abX)");
+  binding.Method<&cPostEffect_ToneMap::GetColorGradingActive>("bool GetColorGradingActive()");
+  binding.Method<&cPostEffect_ToneMap::SetSRGBGamma>("void SetSRGBGamma(bool abX)");
+  binding.Method<&cPostEffect_ToneMap::GetExposure>("float GetExposure()");
+  binding.Adapter<[](cPostEffect_ToneMap* t, float& key, float& gamma, float& grain, float& bright, float& width, cColor& tint, float& falloff) {
+    const ScriptParams& p = t->GetScriptParams();
+    key = p.mfKey; gamma = p.mfGammaCorrection; grain = p.mfFilmGrainIntensity;
+    bright = p.mfBrightPass; width = p.mfBloomWidth; tint = p.mBloomTint; falloff = p.mfBloomFalloff;
+  }>("void GetParams(float &out afKey, float &out afGammaCorrection, float &out afFilmGrainIntensity, float &out afBrightPass, float &out afBloomWidth, cColor &out avBloomTint, float &out afBloomFalloff)");
+  binding.Adapter<[](cPostEffect_ToneMap* t, float key, float gamma, float grain, float bright, float width, const cColor& tint, float falloff) {
+    ScriptParams p;
+    p.mfKey = key; p.mfGammaCorrection = gamma; p.mfFilmGrainIntensity = grain;
+    p.mfBrightPass = bright; p.mfBloomWidth = width; p.mBloomTint = tint; p.mfBloomFalloff = falloff;
+    t->SetScriptParams(p);
+  }>("void SetParams(float afKey, float afGammaCorrection, float afFilmGrainIntensity, float afBrightPass, float afBloomWidth, const cColor&in avBloomTint, float afBloomFalloff)");
+}
+
+void iFontData::Reflect(IReflection& context) {
   auto binding = context.Class<iFontData>("iFontData");
   binding.Method<&iFontData::GetHeight>("float GetHeight()");
 }
 
-void iPostEffect::Reflect(ReflectContext& context) {
+void iPostEffect::Reflect(IReflection& context) {
   context.Class<iPostEffect>("iPostEffect");
+  // The script types derived from it, including the ones without a C++ class.
+  for (const char* type : {"iPostEffect", "cPostEffect_ToneMapping", "cPostEffect_ImageTrail", "cPostEffect_RadialBlur",
+                           "cPostEffect_ChromaticAberration", "cPostEffect_VideoDistortion", "cPostEffect_ImageFadeFX",
+                           "cPostEffect_FXAA"}) {
+    auto binding = context.Existing<iPostEffect>(type);
+    binding.Method<&iPostEffect::SetActive>("void SetActive(bool abX)");
+    binding.Method<&iPostEffect::IsActive>("bool IsActive()");
+    binding.Method<&iPostEffect::SetDisabled>("void SetDisabled(bool abX)");
+    binding.Method<&iPostEffect::IsDisabled>("bool IsDisabled()");
+    binding.Method<&iPostEffect::Reset>("void Reset()");
+  }
 }
 
-void ReflectGraphics(ReflectContext& context) {
+void ReflectGraphics(IReflection& context) {
   cBoneState::Reflect(context);
   cMaterial::Reflect(context);
   cMesh::Reflect(context);
@@ -136,6 +190,7 @@ void ReflectGraphics(ReflectContext& context) {
   cPostEffect_ImageFadeFX::Reflect(context);
   cPostEffect_ImageTrail::Reflect(context);
   cPostEffect_RadialBlur::Reflect(context);
+  cPostEffect_ToneMap::Reflect(context);
   cPostEffect_VideoDistortion::Reflect(context);
   iFontData::Reflect(context);
   iPostEffect::Reflect(context);

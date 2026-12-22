@@ -113,6 +113,33 @@ float3 rcBandBlend(float4 light, float4 next, float t)
     return lerp(light.rgb, next.rgb, next.a > 0 ? (light.a > 0 ? t : 1.0f) : 0.0f);
 }
 
+// Light visibility at pos, interpolated from the base probes around it and
+// packed for the light resolve (RcTypes.h rcLobeBin / rcLobeSun). A direction
+// no probe has light from is unshadowed: nothing there to dim.
+public uint4 rcLightLobe(float3 pos, float3 normal)
+{
+    float sum[kRcVisBins+kRcVisSuns], weight[kRcVisBins+kRcVisSuns];
+    for (uint i = 0; i < kRcVisBins+kRcVisSuns; ++i) { sum[i] = 0; weight[i] = 0; }
+    if (gRc.visibilityEnabled != 0u)
+    {
+        float2 band = rcLodBlend(rcLod(pos));
+        uint lod = uint(band.x);
+        rcVisAccumulate(rcCorners(pos, lod, 0u), normal, 1.0f - band.y, sum, weight);
+        if (band.y > 0) rcVisAccumulate(rcCorners(pos, lod + 1u, 0u), normal, band.y, sum, weight);
+        // Probes this fine have nothing yet (just uncovered): ask coarser ones.
+        float found = 0;
+        for (uint j = 0; j < kRcVisBins+kRcVisSuns; ++j) found += weight[j];
+        if (!(found > 0) && lod + 2u <= kRcMaxLod)
+            rcVisAccumulate(rcCorners(pos, lod + 2u, 0u), normal, 1.0f, sum, weight);
+    }
+    uint4 lobe = uint4(0);
+    for (uint k = 0; k < kRcVisBins; ++k)
+        lobe[k >> 2u] |= rcLobeEncode(weight[k] > 0 ? sum[k] / weight[k] : 1.0f, 63u) << (6u * (k & 3u));
+    for (uint d = 0; d < kRcVisSuns; ++d)
+        lobe[d] |= rcLobeEncode(weight[kRcVisBins+d] > 0 ? sum[kRcVisBins+d] / weight[kRcVisBins+d] : 1.0f, 255u) << 24u;
+    return lobe;
+}
+
 public float3 rcIndirect(float3 pos, float3 normal)
 {
     if (gRc.indirectEnabled == 0u) return float3(0);

@@ -30,6 +30,11 @@ bool RIQueryPool::init(struct RIDevice *device,
   dispose(device);
   if (!device || desc.queryCount == 0)
     return false;
+  const bool compactedSize = desc.type == RI_QUERY_TYPE_ACCEL_COMPACTED_SIZE;
+  // Only the Vulkan backend can copy-compact an acceleration structure.
+  if (compactedSize && !(RIIsTargetSelected(RI_DEVICE_API_VK) &&
+                         device->accelerationStructureEnabled))
+    return false;
 
 #if (DEVICE_IMPL_MTL)
   if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
@@ -52,7 +57,9 @@ bool RIQueryPool::init(struct RIDevice *device,
     const bool precise = desc.type == RI_QUERY_TYPE_OCCLUSION &&
                          device->occlusionQueryPreciseEnabled;
     VkQueryPoolCreateInfo ci = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
-    ci.queryType = VK_QUERY_TYPE_OCCLUSION;
+    ci.queryType = compactedSize
+                       ? VK_QUERY_TYPE_ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR
+                       : VK_QUERY_TYPE_OCCLUSION;
     ci.queryCount = desc.queryCount;
     if (!VK_WrapResult(
             vkCreateQueryPool(device->vk.device, &ci, nullptr, &vk.pool))) {
@@ -62,7 +69,9 @@ bool RIQueryPool::init(struct RIDevice *device,
     queryCount = desc.queryCount;
     // The pool itself is always host-readable on Vulkan.
     resolvedCount = desc.queryCount;
-    type = precise ? RI_QUERY_TYPE_OCCLUSION : RI_QUERY_TYPE_OCCLUSION_BINARY;
+    type = compactedSize ? RI_QUERY_TYPE_ACCEL_COMPACTED_SIZE
+           : precise     ? RI_QUERY_TYPE_OCCLUSION
+                         : RI_QUERY_TYPE_OCCLUSION_BINARY;
     return true;
   }
 #endif

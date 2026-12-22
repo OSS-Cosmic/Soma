@@ -41,7 +41,7 @@
 #include "scene/Scene.h"
 
 #include "engine/Engine.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 
 namespace hpl {
@@ -517,7 +517,7 @@ namespace hpl {
 
 namespace hpl {
 
-void cBeam::Reflect(ReflectContext& context) {
+void cBeam::Reflect(IReflection& context) {
   auto binding = context.Class<cBeam>("cBeam");
   binding.Cast<iEntity3D>("iEntity3D");
   binding.Method<&cBeam::GetUniqueID>("int GetUniqueID()");
@@ -569,7 +569,7 @@ void cBeam::Reflect(ReflectContext& context) {
   binding.Method<&cBeam::GetMidPosition>("cVector3f GetMidPosition()");
 }
 
-void cBeamEnd::Reflect(ReflectContext& context) {
+void cBeamEnd::Reflect(IReflection& context) {
   auto binding = context.Class<cBeamEnd>("cBeamEnd");
   binding.Cast<iEntity3D>("iEntity3D");
   binding.Method<&cBeamEnd::GetUniqueID>("int GetUniqueID()");

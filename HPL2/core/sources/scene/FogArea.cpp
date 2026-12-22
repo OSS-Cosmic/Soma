@@ -22,7 +22,7 @@
 #include "math/Math.h"
 
 #include "resources/Resources.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 
 namespace hpl {
@@ -100,7 +100,7 @@ namespace hpl {
 
 namespace hpl {
 
-void cFogArea::Reflect(ReflectContext& context) {
+void cFogArea::Reflect(IReflection& context) {
   auto binding = context.Class<cFogArea>("cFogArea");
   binding.Cast<iEntity3D>("iEntity3D");
   binding.Method<&cFogArea::GetUniqueID>("int GetUniqueID()");

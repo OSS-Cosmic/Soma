@@ -12,6 +12,8 @@ import Grid;                     // light-grid cell lookup (gridCellPos / gridFl
 import Brdf;
 import Utils.Color.ColorHelpers; // linearToSRGB / sRGBToLinear for the decal fold
 import Decal.DecalSurface;       // decalResolveSpecular
+import MaterialProjected;
+#include "StandardSurfaceSpecular.h"
 
 // Packed light id written by LightGridBuildPass: top 2 bits type, low 30 bits
 // slot. Mirrors packLightId / kLightType* in Scene.slang, which this pass does
@@ -30,7 +32,94 @@ static const uint kStandardLightTypeArea = 2u;
 #if defined(STANDARD_RC)
 import RC.RcCommon;
 import RC.RcSample;
-[vk::binding(58,2)] Texture2DArray<float4> gRcVisibility;
+// Half-resolution light visibility around each 2x2 block's surface, from the
+// cascade probes (RcSample.slang rcLightLobe): 4x4 octahedral directions and
+// two directional lights. The lights below are shaded analytically and
+// dimmed by it; this is where their shadows come from.
+[vk::binding(58,2)] Texture2D<uint4> gRcLightLobe;
+
+struct StandardLightLobe
+{
+    float bins[kRcVisBins];
+    float sun[kRcVisSuns];
+};
+
+float2 standardLobeOct(float3 v)
+{
+    float2 p = v.xy / max(dot(abs(v), float3(1)), 1e-8f);
+    if (v.z < 0) p = (1.0f - abs(p.yx)) * select(p < 0, float2(-1), float2(1));
+    return p * 0.5f + 0.5f;
+}
+
+// Visibility of light arriving along `dir`: the four bins around it.
+float standardLobeVisibility(StandardLightLobe lobe, float3 dir)
+{
+    float2 grid = clamp(standardLobeOct(dir) * float(kRcVisSide) - 0.5f, 0.0f, float(kRcVisSide - 1u));
+    uint2 base = min(uint2(grid), kRcVisSide - 2u);
+    float2 f = grid - float2(base);
+    float top = lerp(lobe.bins[base.y * kRcVisSide + base.x], lobe.bins[base.y * kRcVisSide + base.x + 1u], f.x);
+    float bottom = lerp(lobe.bins[(base.y + 1u) * kRcVisSide + base.x],
+                        lobe.bins[(base.y + 1u) * kRcVisSide + base.x + 1u], f.x);
+    return lerp(top, bottom, f.y);
+}
+
+// The lobe at `pixel`: the half-resolution taps that lie on this surface, as
+// standardRcIndirect picks them.
+StandardLightLobe standardRcLightLobe(uint2 pixel, float depth, float3 normal)
+{
+    StandardLightLobe lobe;
+    for (uint i = 0; i < kRcVisBins; ++i) lobe.bins[i] = 0.0f;
+    for (uint i = 0; i < kRcVisSuns; ++i) lobe.sun[i] = 0.0f;
+    uint w, h, layers;
+    gRcIndirect.GetDimensions(w, h, layers);
+    float2 at = (float2(pixel) + 0.5f) * 0.5f - 0.5f;
+    int2 base = int2(floor(at));
+    float2 f = at - float2(base);
+    float tolerance = depth * 0.02f + 0.02f;
+    float total = 0;
+    uint4 nearest = uint4(0xffffffffu);
+    float nearestError = 1e30f;
+    [unroll]
+    for (uint t = 0; t < 4; ++t)
+    {
+        int2 c = int2(t & 1u, t >> 1u);
+        int2 q = clamp(base + c, int2(0), int2(int(w) - 1, int(h) - 1));
+        float tapDepth = gRcIndirect.Load(int4(q, 0, 0)).a;
+        if (tapDepth <= 0) continue;
+        uint4 packed = gRcLightLobe.Load(int3(q, 0));
+        float error = abs(tapDepth - depth);
+        if (error < nearestError) { nearestError = error; nearest = packed; }
+        float2 b = lerp(1 - f, f, float2(c));
+        float wt = max(b.x * b.y, 1e-3f) * rcEdgeWeight(error, tolerance)
+                 * rcEdgeWeight(1 - dot(gRcIndirect.Load(int4(q, 1, 0)).xyz, normal), 0.5f);
+        if (!(wt > 0)) continue;
+        for (uint k = 0; k < kRcVisBins; ++k) lobe.bins[k] += wt * rcLobeBin(packed[k >> 2u], k & 3u);
+        for (uint d = 0; d < kRcVisSuns; ++d) lobe.sun[d] += wt * rcLobeSun(packed[d]);
+        total += wt;
+    }
+    bool blended = total > 1e-5f;
+    for (uint k = 0; k < kRcVisBins; ++k)
+        lobe.bins[k] = blended ? lobe.bins[k] / total : rcLobeBin(nearest[k >> 2u], k & 3u);
+    for (uint d = 0; d < kRcVisSuns; ++d)
+        lobe.sun[d] = blended ? lobe.sun[d] / total : rcLobeSun(nearest[d]);
+    return lobe;
+}
+// Per-pixel traced visibility (RC/RcDirect.cs.slang): the pixel's word names
+// two local lights; layer 0 x, y are their visibility, z, w the first two
+// directional lights'. Layer 1: x the visibility every other shadow-casting
+// light shares (the rest ray), y how far it has replaced the lobe. Read only
+// when gRc.directEnabled.
+[vk::binding(62,2)] Texture2DArray<float4> gRcDirect;
+[vk::binding(63,2)] Texture2D<uint> gRcDirectIds;
+
+// Visibility of local light `id` (index over points, spots, areas): its own
+// rays where the pixel traced it; otherwise the rest ray's, or `lobe` (the
+// probes) while that has no history. rest: gRcDirect layer 1 xy.
+float standardDirectVisibility(uint word, float4 traced, uint id, float lobe, float2 rest)
+{
+    uint k = rcDirectSlot(word, id);
+    return k < kRcDirectLights ? traced[k] : lerp(lobe, rest.x, rest.y);
+}
 // Denoised half-resolution indirect (RcFilter.cs.slang rcIndirect*): layer 0
 // rgb diffuse irradiance, a = view depth; layer 1 world normal; layer 2 rgb
 // specular radiance along the reflection vector.
@@ -89,6 +178,16 @@ struct LightAccum
 
 // `specularScale`: the light's legacy specular amount (authored diffuse
 // alpha). Fill lights authored with 0 must not add highlights.
+// Cheap test before a light is loaded whole: the surface is inside its reach
+// and does not face away from all of it. The emitter's own size is unknown
+// here: a quarter of the reach stands in for it.
+bool standardLightReaches(float3 lightPosition, float reach, float3 position, float3 N, float3 vertexN)
+{
+    float3 to = lightPosition - position;
+    float margin = 0.25f * reach;
+    return dot(to, to) < reach * reach && max(dot(to, N), dot(to, vertexN)) > -margin;
+}
+
 void accumulateLight(inout LightAccum acc, SurfaceBRDF s, float3 V,
                      LightSample ls, float visibility, float specularScale)
 {
@@ -114,21 +213,17 @@ V standardLightVertex(uint id)
 float4 standardLightPixel(V v)
 {
     uint2 pixel = uint2(v.posH.xy);
-    float4 color = standardColorInput.Load(int3(pixel, 0));
     float4 position = standardPositionInput.Load(int3(pixel, 0));
+    float3 projPosDx = ddx(position.xyz);
+    float3 projPosDy = ddy(position.xyz);
+    if (position.w <= 0.0f) return float4(0.0f);
+    float4 color = standardColorInput.Load(int3(pixel, 0));
     float4 normal = standardNormalInput.Load(int3(pixel, 0));
     uint4 packed = standardSurfaceInput.Load(int3(pixel, 0));
-    if (position.w <= 0.0f) return float4(0.0f, 0.0f, 0.0f, 0.0f);
 
     uint materialID = packed.y;
     float2 uv = asfloat(packed.zw);
     DiffuseMaterial material = loadDiffuseMaterial(materialID);
-    float2 specular = float2(0.0f);
-    bool readsSpecular = material.tex[3] != kInvalidTextureIndex &&
-        (material.materialConfig & kMaterialFlagEnableSpecular) != 0u;
-    UniformObject object = BINDLESS_SCENE_OBJECTS(packed.x);
-    bool readsEmission = material.tex[5] != kInvalidTextureIndex &&
-        isfinite(object.illuminationAmount) && object.illuminationAmount > 0.0f;
     // Every material texture read in this fullscreen pass takes the surface's
     // own UV footprint, written by the G-buffer pass into the .w of the two
     // normal targets (|dUV/dx|, |dUV/dy|; reconstruct from the triangle,
@@ -137,70 +232,32 @@ float4 standardLightPixel(V v)
     // thin parts; both pick the coarsest mip and paint the texture's average
     // along the edge. Axis-aligned: the mip is exact, only the anisotropy
     // direction is approximated.
-    float2 uvDx = float2(0.0f), uvDy = float2(0.0f);
-    if (readsSpecular || readsEmission)
-    {
-        float footprintX = normal.w;
-        float footprintY = standardShadingNormalInput.Load(int3(pixel, 0)).w;
-        uvDx = float2(isfinite(footprintX) ? max(footprintX, 0.0f) : 0.0f, 0.0f);
-        uvDy = float2(0.0f, isfinite(footprintY) ? max(footprintY, 0.0f) : 0.0f);
-    }
-    // projectedUV re-derives its triplanar spec from the world position;
-    // derivatives taken before any material-dependent branch.
-    float3 projPosDx = ddx(position.xyz);
-    float3 projPosDy = ddy(position.xyz);
-    bool isTerrain = material.type == MATERIAL_TYPE_TERRAIN;
-    if (isTerrain)
-    {
-        // SOMA terrain blends the layers' spec maps like their albedo. The
-        // stored surface UV is world xz.
-        float footprintX = normal.w;
-        float footprintY = standardShadingNormalInput.Load(int3(pixel, 0)).w;
-        uvDx = float2(isfinite(footprintX) ? max(footprintX, 0.0f) : 0.0f, 0.0f);
-        uvDy = float2(0.0f, isfinite(footprintY) ? max(footprintY, 0.0f) : 0.0f);
-        TerrainSurface ts = evalTerrain(loadTerrainMaterial(materialID), uv,
-                                        -mul(gPerFrame.viewMat, float4(position.xyz, 1.0f)).z,
-                                        terrainLodGrad(uvDx, uvDy),
-                                        /*sampleAlbedo=*/false, /*sampleNormal=*/false,
-                                        /*sampleSpecular=*/true);
-        readsSpecular = ts.hasSpecular;
-        specular = ts.specular;
-        readsEmission = false;
-    }
-    else if (readsSpecular && materialIsProjected(material))
-    {
-        float3 vertexNormalW = mul((float3x3)gPerFrame.invViewRotationMat, normal.xyz);
-        float3 shadingNormalW = mul((float3x3)gPerFrame.invViewRotationMat,
-                                    standardShadingNormalInput.Load(int3(pixel, 0)).xyz);
-        specular = evalProjectedSurface(material, position.xyz, vertexNormalW,
-                                        projectedLodGrad(projPosDx, projPosDy),
-                                        /*applyNormalMap=*/false,
-                                        /*useGivenNormal=*/true, shadingNormalW,
-                                        /*sampleAlbedo=*/false).specular;
-    }
-    else if (readsSpecular)
-    {
-        specular = sampleBindless2DGrad(material.tex[3], uv, uvDx, uvDy).xy;
-        // SOMA detail layer scales the spec map like the albedo (retail
-        // vSpec.xyz *= detail); here both packed channels, intensity and gloss.
-        float detailSpecWeight =
-            materialDetailWeights(material, -mul(gPerFrame.viewMat, float4(position.xyz, 1.0f)).z).y;
-        if (detailSpecWeight > 0.0f && material.detailDiffuseTex != kInvalidTextureIndex)
-        {
-            float2 detailMul = materialDetailUvMul(material);
-            specular *= detailColorMul(sampleBindless2DGrad(material.detailDiffuseTex, uv * detailMul,
-                                                            uvDx * detailMul, uvDy * detailMul).rgb,
-                                       detailSpecWeight).xy;
-        }
-    }
+    float2 uvDx, uvDy;
+    float4 shadingNormalInput = standardShadingNormalInput.Load(int3(pixel, 0));
+    standardUvFootprint(normal.w, shadingNormalInput.w, uvDx, uvDy);
+    float3 vertexW = mul((float3x3)gPerFrame.invViewRotationMat, normal.xyz);
+    float3 shadingW = mul((float3x3)gPerFrame.invViewRotationMat, shadingNormalInput.xyz);
+    float4 decalSpecular = float4(0.0f);
+    // Standard.decal.3d target 2; a stand-in is bound without a decal pass.
+    if (standardLightCounts.decalSurface != 0u)
+        decalSpecular = standardDecalSpecularInput.Load(int3(pixel, 0));
+    float specularScale;
+    bool isTerrain;
+    float2 specular = standardSurfaceSpecular(
+        material, materialID, uv, position.xyz, vertexW, shadingW,
+        uvDx, uvDy, projPosDx, projPosDy, decalSpecular, specularScale, isTerrain);
 
     StandardLightSurface surface;
     // Base game order on its gamma G-buffer colour: Type="Decal" meshes blend
     // in, then SSAO multiplies it (eDeferredSSAO_OnColorBuffer), then lights
     // read it. Do both in display space. Untouched pixels skip the round trip
     // so plain surfaces keep exact albedo.
-    float3 decalMul = standardDecalMulInput.Load(int3(pixel, 0)).rgb;
-    float3 decalAdd = standardDecalAddInput.Load(int3(pixel, 0)).rgb;
+    float3 decalMul = float3(1.0f);
+    float3 decalAdd = float3(0.0f);
+    if ((standardLightCounts.meshDecalMask & 1u) != 0u)
+        decalMul = standardDecalMulInput.Load(int3(pixel, 0)).rgb;
+    if ((standardLightCounts.meshDecalMask & 2u) != 0u)
+        decalAdd = standardDecalAddInput.Load(int3(pixel, 0)).rgb;
     // Clamp so the 1x1 "unoccluded" fallback reads its only texel.
     uint aoWidth, aoHeight;
     standardAmbientOcclusionInput.GetDimensions(aoWidth, aoHeight);
@@ -228,62 +285,65 @@ float4 standardLightPixel(V v)
     surface.position = position.xyz;
     surface.uv = uv;
     surface.specular = specular;
-    surface.specularScale = isTerrain
-        ? (readsSpecular ? 1.0f : 0.0f)
-        : (((material.materialConfig & kMaterialFlagEnableSpecular) != 0u &&
-            material.tex[3] != kInvalidTextureIndex) ? 1.0f : 0.0f);
-    // SOMA Alpha decals blend their specular map over the receiver's.
-    if (standardLightCounts.decalSurface != 0u)
-    {
-        if (decalResolveSpecular(standardDecalSpecularInput.Load(int3(pixel, 0)),
-                                 surface.specularScale > 0.0f, surface.specular))
-            surface.specularScale = 1.0f;
-    }
-    surface.normal = mul((float3x3)gPerFrame.invViewRotationMat,
-                         standardShadingNormalInput.Load(int3(pixel, 0)).xyz);
+    surface.specularScale = specularScale;
+    surface.normal = shadingW;
 
-    // Hoisted: the light loops below are divergent, where derivatives are
-    // undefined. The footprint drives projected-gobo LOD, as in ILight.
-    float3 positionDx = ddx(surface.position);
-    float3 positionDy = ddy(surface.position);
-    float footprint = max(length(positionDx), length(positionDy));
+    float footprint = max(length(projPosDx), length(projPosDy));
     if (!isfinite(footprint)) footprint = 0.0f;
 
     float3 V = standardSafeNormalize(gPerFrame.posW - surface.position,
                                      surface.normal);
-    // Specular-only BRDF: the diffuse lobe is accumulated demodulated.
-    SurfaceBRDF brdf;
-    brdf.N = standardSafeNormalize(surface.normal, float3(0.0f, 1.0f, 0.0f));
-    brdf.albedo = float3(0.0f);
-    brdf.hasSpecular = surface.specularScale > 0.0f;
-    brdf.rough = clamp(glossToGGXAlpha(surface.specular.y), kMinRough, 1.0f);
-    brdf.F0 = float3(0.04f * saturate(surface.specular.x));
-    brdf.fresnelPow = max(material.frenselPow, 1.0f);
+    SurfaceBRDF brdf = standardSpecularBrdf(material, surface.normal, surface.specular,
+                                            surface.specularScale);
 
     // The counts are slot capacities: holes and lights this renderer must not
     // draw carry radius 0.
     LightAccum acc;
     acc.diffuse = float3(0.0f);
     acc.specular = float3(0.0f);
-    LightAccum shadowed;
-    shadowed.diffuse = float3(0.0f);
-    shadowed.specular = float3(0.0f);
-#if defined(STANDARD_RC)
-    bool traceShadows = true;
-#else
-    bool traceShadows = false;
-#endif
     bool allCast = gPerFrame.allLightsCastShadows != 0u;
     LightSample ls;
-    // One body for every local light, whichever list it comes from.
-#define STANDARD_SHADE_LOCAL_LIGHT(light)                                                          \
+    // Terminator fade and the cascade lookups use the vertex normal: the
+    // normal-mapped brdf.N can face a light where the surface itself does not.
+    float3 vertexNormalW = standardSafeNormalize(vertexW, brdf.N);
+    // Every light is shaded analytically. With the cascades, a shadow-casting
+    // light is dimmed by its own per-pixel rays when it is one of the pixel's
+    // strongest (RcDirect.cs.slang), else by the ray the pixel's other lights
+    // share, or the probes' visibility in its direction (shadows at probe
+    // resolution) until that has history; without them local lights are
+    // unshadowed.
+#if defined(STANDARD_RC)
+    float viewDepth = abs(mul(gPerFrame.viewMat, float4(surface.position, 1.0f)).z);
+    StandardLightLobe lobe = standardRcLightLobe(pixel, viewDepth, vertexNormalW);
+    uint directWord = rcDirectPack(kRcDirectNone, kRcDirectNone, kRcDirectBitMask);
+    float4 direct = float4(1.0f);
+    float2 directRest = float2(1.0f, 0.0f);
+    if (gRc.directEnabled != 0u)
+    {
+        directWord = gRcDirectIds.Load(int3(pixel, 0));
+        direct = gRcDirect.Load(int4(pixel, 0, 0));
+        directRest = gRcDirect.Load(int4(pixel, 1, 0)).xy;
+    }
+#define STANDARD_LIGHT_VISIBILITY(light, id) \
+    ((allCast || (light).castsShadow())      \
+         ? standardDirectVisibility(directWord, direct, id, standardLobeVisibility(lobe, ls.dir), directRest) : 1.0f)
+#else
+#define STANDARD_LIGHT_VISIBILITY(light, id) 1.0f
+#endif
+    // Before a light is loaded whole: is the surface inside its reach, and
+    // not facing away from all of it (two fields; most lights of a cell or of
+    // the full list fail here). The emitter's own size is unknown at this
+    // point: a quarter of the reach stands in for it.
+#define STANDARD_LIGHT_REACHES(list, at)                                                           \
+    standardLightReaches((list)[at].position, (list)[at].radius, surface.position, brdf.N, vertexNormalW)
+    // One body for every local light, whichever list it comes from. `id`: its
+    // index over points, spots, areas.
+#define STANDARD_SHADE_LOCAL_LIGHT(light, id)                                                        \
     if ((light).radius > 0.0f && (light).sample(surface.position, footprint, ls)                   \
         && dot(brdf.N, ls.dir) > 0.0f)                                                             \
     {                                                                                              \
-        if (traceShadows && (allCast || (light).castsShadow()))                                    \
-            accumulateLight(shadowed, brdf, V, ls, 1.0f, (light).getSpecularScale());              \
-        else                                                                                       \
-            accumulateLight(acc, brdf, V, ls, 1.0f, (light).getSpecularScale());                   \
+        accumulateLight(acc, brdf, V, ls, STANDARD_LIGHT_VISIBILITY(light, id),                      \
+                        (light).getSpecularScale());                                               \
     }
 
     // Local lights through the camera-centred world light grid (LightGridBuildPass,
@@ -292,7 +352,8 @@ float4 standardLightPixel(V v)
     // kLightsPerCellMax, or a pixel outside the grid, takes every light instead,
     // so the sum stays exact either way.
     const int3 gridCell = gridCellPos(surface.position, gPerFrame.lightGridOriginW, kLightGridUnit);
-    bool useGrid = standardLightCounts.useLightGrid != 0u && gridCellValid(gridCell, kLightGridDim);
+    bool useGrid = standardLightCounts.useLightGrid != 0u &&
+                   gridCellValid(gridCell, kLightGridDim);
     uint gridFlat = 0u;
     uint gridCount = 0u;
     if (useGrid)
@@ -311,18 +372,21 @@ float4 standardLightPixel(V v)
             const uint type = id >> kStandardLightSlotBits;
             if (type == kStandardLightTypePoint)
             {
+                if (!STANDARD_LIGHT_REACHES(gPointLights, slot)) continue;
                 PointLight light = gPointLights[slot];
-                STANDARD_SHADE_LOCAL_LIGHT(light)
+                STANDARD_SHADE_LOCAL_LIGHT(light, slot)
             }
             else if (type == kStandardLightTypeSpot)
             {
+                if (!STANDARD_LIGHT_REACHES(gSpotLights, slot)) continue;
                 SpotLight light = gSpotLights[slot];
-                STANDARD_SHADE_LOCAL_LIGHT(light)
+                STANDARD_SHADE_LOCAL_LIGHT(light, gPerFrame.pointLightCount + slot)
             }
             else if (type == kStandardLightTypeArea)
             {
+                if (!STANDARD_LIGHT_REACHES(gAreaLights, slot)) continue;
                 RectLight light = gAreaLights[slot];
-                STANDARD_SHADE_LOCAL_LIGHT(light)
+                STANDARD_SHADE_LOCAL_LIGHT(light, gPerFrame.pointLightCount + gPerFrame.spotLightCount + slot)
             }
         }
     }
@@ -330,31 +394,27 @@ float4 standardLightPixel(V v)
     {
         for (uint i = 0u; i < gPerFrame.pointLightCount; ++i)
         {
+            if (!STANDARD_LIGHT_REACHES(gPointLights, i)) continue;
             PointLight light = gPointLights[i];
-            STANDARD_SHADE_LOCAL_LIGHT(light)
+            STANDARD_SHADE_LOCAL_LIGHT(light, i)
         }
         for (uint i = 0u; i < gPerFrame.spotLightCount; ++i)
         {
+            if (!STANDARD_LIGHT_REACHES(gSpotLights, i)) continue;
             SpotLight light = gSpotLights[i];
-            STANDARD_SHADE_LOCAL_LIGHT(light)
+            STANDARD_SHADE_LOCAL_LIGHT(light, gPerFrame.pointLightCount + i)
         }
         for (uint i = 0u; i < gPerFrame.areaLightCount; ++i)
         {
+            if (!STANDARD_LIGHT_REACHES(gAreaLights, i)) continue;
             RectLight light = gAreaLights[i];
-            STANDARD_SHADE_LOCAL_LIGHT(light)
+            STANDARD_SHADE_LOCAL_LIGHT(light, gPerFrame.pointLightCount + gPerFrame.spotLightCount + i)
         }
     }
 #undef STANDARD_SHADE_LOCAL_LIGHT
-    // Directional (sun / moon) lights get their own visibility: pooled with
-    // local lights, an occluded sun leaks by their share (RcShadowCommon.h).
-    LightAccum sunShadowed;
-    sunShadowed.diffuse = float3(0.0f);
-    sunShadowed.specular = float3(0.0f);
-    // Terminator fade on the vertex normal: the normal-mapped brdf.N can face
-    // the sun where the surface itself does not, and the shadow ray from
-    // there clips the receiver's own triangles.
-    float3 vertexNormalW = standardSafeNormalize(
-        mul((float3x3)gPerFrame.invViewRotationMat, normal.xyz), brdf.N);
+#undef STANDARD_LIGHT_REACHES
+#undef STANDARD_LIGHT_VISIBILITY
+    // Directional (sun / moon) lights have their own visibility in the probes.
     for (uint i = 0u; i < gPerFrame.directionalLightCount; ++i)
     {
         DirectionalLight light = gDirectionalLights[i];
@@ -363,8 +423,14 @@ float4 standardLightPixel(V v)
         float terminator = smoothstep(0.0f, 0.05f, dot(vertexNormalW, ls.dir));
         bool casts = allCast || light.castsShadow();
 #if defined(STANDARD_RC)
-        if (casts) accumulateLight(sunShadowed, brdf, V, ls, terminator, light.getSpecularScale());
-        else accumulateLight(acc, brdf, V, ls, terminator, light.getSpecularScale());
+        // Directional lights past the two traced entries share the rest ray
+        // (unshadowed without it).
+        float sunVisibility = 1.0f;
+        if (casts && i < kRcVisSuns)
+            sunVisibility = gRc.directEnabled != 0u ? direct[kRcDirectLights + i] : lobe.sun[i];
+        else if (casts)
+            sunVisibility = lerp(1.0f, directRest.x, directRest.y);
+        accumulateLight(acc, brdf, V, ls, terminator * sunVisibility, light.getSpecularScale());
 #else
         // No tracer here: a shadow-casting sun would light every interior it
         // faces. Directional lights are ray-traced only (LightParameters.h),
@@ -376,23 +442,7 @@ float4 standardLightPixel(V v)
 #if defined(STANDARD_RC)
     // Screen-space AO supplies contact occlusion below the cascade cell size.
     float3 cascadeSpecular;
-    float3 indirect = standardRcIndirect(
-        pixel, abs(mul(gPerFrame.viewMat, float4(surface.position, 1.0f)).z),
-        standardSafeNormalize(mul((float3x3)gPerFrame.invViewRotationMat, normal.xyz),
-                              brdf.N),
-        cascadeSpecular) * surfaceAo;
-    // Diffuse and specular visibility are separate ratios: an occluded light's
-    // highlight must not survive on other lights' diffuse visibility.
-    float3 visibility = float3(1), specularVisibility = float3(1);
-    float sunVisibility = 1.0f;
-    if (traceShadows)
-    {
-        // Up to kRcVisibilityMax where a light's fixture glass is the emitter.
-        visibility = clamp(gRcVisibility.Load(int4(pixel,0,0)).rgb, 0.0f, kRcVisibilityMax);
-        float4 specularSun = gRcVisibility.Load(int4(pixel,2,0));
-        specularVisibility = clamp(specularSun.rgb, 0.0f, kRcVisibilityMax);
-        sunVisibility = saturate(specularSun.a);
-    }
+    float3 indirect = standardRcIndirect(pixel, viewDepth, vertexNormalW, cascadeSpecular) * surfaceAo;
     // Indirect specular from the cascades along the reflection vector. Cubemap
     // materials already fold their reflection into the G-buffer colour.
     float3 indirectSpecular = float3(0);
@@ -406,20 +456,24 @@ float4 standardLightPixel(V v)
         // Radiance along R, evaluated with the indirect diffuse (RcFilter.cs).
         indirectSpecular = cascadeSpecular * env * specularAo;
     }
+    // Debug views: 12 sun visibility, 7 least local visibility, 8 indirect,
+    // 9 direct specular, 10 indirect specular, 11 probe confidence, 13 traced
+    // visibility (two local lights, first sun), 14 the rest ray (r) and its
+    // trust (g), any other direct diffuse.
     if (gRc.shadowDebug == 7u)
-        return float4(float3(gRcVisibility.Load(int4(pixel, 1, 0)).a), 1.0f);
+    {
+        float least = 1.0f;
+        for (uint k = 0; k < kRcVisBins; ++k) least = min(least, lobe.bins[k]);
+        return float4(float3(least), 1.0f);
+    }
     if (gRc.shadowDebug == 8u) return float4(indirect, 1.0f);
-    if (gRc.shadowDebug == 9u)
-        return float4(shadowed.specular * specularVisibility + sunShadowed.specular * sunVisibility
-                      + acc.specular, 1.0f);
+    if (gRc.shadowDebug == 9u) return float4(acc.specular, 1.0f);
     if (gRc.shadowDebug == 10u) return float4(indirectSpecular, 1.0f);
     if (gRc.shadowDebug == 11u) return float4(rcConfidenceView(surface.position, brdf.N), 1.0f);
-    if (gRc.shadowDebug == 12u) return float4(float3(sunVisibility), 1.0f);
-    if (gRc.shadowDebug != 0u) return float4(visibility, 1.0f);
-    acc.specular += shadowed.specular * specularVisibility;
-    acc.diffuse += shadowed.diffuse * visibility;
-    acc.specular += sunShadowed.specular * sunVisibility;
-    acc.diffuse += sunShadowed.diffuse * sunVisibility;
+    if (gRc.shadowDebug == 12u) return float4(float3(lobe.sun[0]), 1.0f);
+    if (gRc.shadowDebug == 13u) return float4(direct.rgb, 1.0f);
+    if (gRc.shadowDebug == 14u) return float4(directRest, 0.0f, 1.0f);
+    if (gRc.shadowDebug != 0u) return float4(acc.diffuse, 1.0f);
 
     acc.diffuse += indirect;
     acc.specular += indirectSpecular;
@@ -435,10 +489,14 @@ float4 standardLightPixel(V v)
     // Emission as the ray-traced composite adds it: illumination texel times the
     // object's glow, linear, in scene radiance units (an unlit colour c is
     // c / kSceneRadianceUnit, Constants.h) like every other unlit colour.
-    if (readsEmission)
-        result += max(sampleBindless2DGrad(material.tex[5], uv, uvDx, uvDy).rgb, 0.0f) *
-                  object.illuminationAmount * material.illuminationMul * object.illumColor.rgb * object.illumColor.a /
-                  kSceneRadianceUnit;
+    if (!isTerrain && material.tex[5] != kInvalidTextureIndex)
+    {
+        UniformObject object = BINDLESS_SCENE_OBJECTS(packed.x);
+        if (isfinite(object.illuminationAmount) && object.illuminationAmount > 0.0f)
+            result += max(sampleBindless2DGrad(material.tex[5], uv, uvDx, uvDy).rgb, 0.0f) *
+                      object.illuminationAmount * material.illuminationMul * object.illumColor.rgb *
+                      object.illumColor.a / kSceneRadianceUnit;
+    }
 
     // Scene radiance, the same quantity the ray-traced composite writes.
     return float4(result, 1.0f);

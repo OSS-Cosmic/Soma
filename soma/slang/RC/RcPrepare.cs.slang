@@ -34,12 +34,17 @@ void rcAge(uint3 id : SV_DispatchThreadID)
         gRcDispatch[1] = gRcDispatch[2] = 1;
         gRcPixelArgs[0] = gRcPixelArgs[3] = 0;
         gRcPixelArgs[1] = gRcPixelArgs[2] = 1;
+        gRcDirectArgs[0] = kRcDirectRowGroups;
+        gRcDirectArgs[1] = gRcDirectArgs[3] = 0;
+        gRcDirectArgs[2] = 1;
         for (uint i=0; i<4; ++i) gRcCache[rcStats()+i] = 0;
     }
     uint p = slot*8;
     bool reset = gRc.geometry.w == 0;
     if (reset)
     {
+        if (slot < gRc.baseSlots)
+            for (uint v=0; v<kRcVisWords; ++v) gRcCache[rcVis(slot)+v] = 0u;
         gRcCache[p] = 0u;
         gRcCache[p+3] = 0u;
         uint c = 0;
@@ -146,15 +151,21 @@ void rcCompact(uint3 id : SV_DispatchThreadID)
     InterlockedAdd(gRcDispatch[0],1u);
 }
 
-// Conservative two-metre light cells. Overflow or a hit beyond this grid
-// takes the complete world list, so culling cannot remove a contribution.
+// Conservative light cells, two levels (RcTypes.h "Light lists per world
+// cell"). An overflowed cell passes its surfaces to the coarser level, and a
+// surface beyond both takes the complete world list, so culling cannot remove
+// a contribution.
 [shader("compute")]
 [numthreads(64,1,1)]
 void rcLightGrid(uint3 id : SV_DispatchThreadID)
 {
-    uint3 cell = uint3(id.x&15u,(id.x>>4)&15u,id.x>>8);
-    float3 center = (floor(gPerFrame.posW/2.0f)+float3(cell)-7.5f)*2;
-    uint offset = rcLightOffset(cell), n = 0;
+    uint level = id.x/kRcLightCells;
+    if (level >= kRcLightLevels) return;
+    uint3 cell = uint3(id.x&15u,(id.x>>4)&15u,(id.x>>8)&15u);
+    float size = rcLightCellSize(level);
+    uint capacity = rcLightLevelCapacity(level);
+    float3 center = (floor(gPerFrame.posW/size)+float3(cell)-7.5f)*size;
+    uint offset = rcLightCellOffset(cell.x,cell.y,cell.z,level), n = 0;
     uint np = gPerFrame.pointLightCount, ns = gPerFrame.spotLightCount;
     for (uint i=0; i<np+ns+gPerFrame.areaLightCount; ++i)
     {
@@ -166,11 +177,12 @@ void rcLightGrid(uint3 id : SV_DispatchThreadID)
         if (i < np) { PointLight l = gPointLights[i]; pos = l.position; radius = l.bounceRadius > 0 ? l.bounceRadius + l.shapeHalfSpan() : 0.0f; }
         else if (i < np+ns) { SpotLight l = gSpotLights[i-np]; pos = l.position; radius = l.bounceRadius; }
         else { RectLight l = gAreaLights[i-np-ns]; pos = l.position; radius = l.bounceRadius; }
-        float3 d = max(abs(pos-center)-1,0.0f);
+        float3 d = max(abs(pos-center)-0.5f*size,0.0f);
         if (radius <= 0 || dot(d,d) > radius*radius) continue;
-        if (n < kRcLightCapacity) gRcLights[offset+1+n] = i;
+        if (n < capacity) gRcLights[offset+1+n] = i;
         ++n;
     }
-    if (n > kRcLightCapacity) InterlockedAdd(gRcCache[rcStats()+2],1u);
+    // Counted at the coarsest level only: those surfaces take the full list.
+    if (n > capacity && level+1u == kRcLightLevels) InterlockedAdd(gRcCache[rcStats()+2],1u);
     gRcLights[offset] = n;
 }

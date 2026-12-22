@@ -24,7 +24,7 @@
 #include "gui/GuiPopUp.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cGuiSet;
 	class cGuiSkin;
@@ -42,7 +42,7 @@ namespace hpl {
 	class cGuiPopUpFilePicker : public iGuiPopUp, public iFileBrowser
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cGuiPopUpFilePicker(cGuiSet* apSet, cGuiSkin* apSkin, eFilePickerType aeType, const tWString &asStartPath, bool abShowHiddenFiles,
 							void *apCallbackObject, tGuiCallbackFunc apCallback, const tWString& asStartFilename=_W(""));
 		virtual ~cGuiPopUpFilePicker();

@@ -29,7 +29,7 @@
 #include "graphics/Renderable.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cMaterialManager;
 	class cResources;
@@ -43,7 +43,7 @@ namespace hpl {
 	class cBillboard : public iRenderable
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cBillboard(const tString asName,const cVector2f& avSize,eBillboardType aType, cResources *apResources,cGraphics *apGraphics);
 		~cBillboard();
 

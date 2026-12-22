@@ -2,8 +2,10 @@
 import Standard.StandardRaster;
 import MaterialRaster;
 import LightExclude;
+import ILight;
+import bindless;
 
-// Both tracers use the raster UV transform and dissolve test.
+// Rays use the raster UV transform and dissolve test.
 bool rcHole(UniformObject obj, StandardRasterVertex a, StandardRasterVertex b,
             StandardRasterVertex c, float2 bary)
 {
@@ -15,7 +17,6 @@ bool rcHole(UniformObject obj, StandardRasterVertex a, StandardRasterVertex b,
 
 struct RcHit { uint slot; uint primitive; float2 bary; };
 
-#ifdef RC_HARDWARE
 bool rcTraceGeometry(float3 origin, float3 dir, inout float end, bool shadow, out RcHit hit,
                      uint exclude = 0u)
 {
@@ -88,142 +89,11 @@ bool rcTraceFirstSurface(float3 origin, float3 dir, inout float end, out RcHit h
     end = q.CommittedRayT();
     return true;
 }
-#else
-struct RcNode {
-    float3 lo;
-    uint slotPlusOne;
-    float3 hi;
-    uint primitiveOrSkip;
-};
-[vk::binding(40, 2)] StructuredBuffer<RcNode> gRcStatic;
-[vk::binding(41, 2)] StructuredBuffer<RcNode> gRcMoving;
-
-bool rcIntersect(RcNode node, float3 origin, float3 dir, bool shadow,
-                 inout float end, inout RcHit hit, uint exclude = 0u)
+// 0 when geometry blocks the segment from s along `dir` (unit) for `distance`,
+// 1 otherwise. The shared end of every shadow ray: the receiver's offset and
+// the stretch near the emitter that casts nothing.
+float rcTriangleVisibilityTo(RcSurface s, float3 dir, float distance, float reach, uint exclude = 0u)
 {
-    UniformObject obj = BINDLESS_SCENE_OBJECTS(rcNodeSlot(node.slotPlusOne));
-    uint i = node.primitiveOrSkip * 3u;
-    StandardRasterVertex a = fetchStandardRasterVertex(obj,i);
-    StandardRasterVertex b = fetchStandardRasterVertex(obj,i+1);
-    StandardRasterVertex c = fetchStandardRasterVertex(obj,i+2);
-    float3 e1 = mul((float3x3)obj.modelMat,b.position-a.position);
-    float3 e2 = mul((float3x3)obj.modelMat,c.position-a.position);
-    float3 p = cross(dir,e2);
-    float det = dot(e1,p);
-    if (abs(det) < 1e-10f) return false;
-    // Match the hardware cull: instances carry TRIANGLE_FLIP_FACING, so a
-    // triangle is front-facing when counter-clockwise from the ray origin in
-    // object space (det > 0 here); a mirrored model matrix flips world winding.
-    // Shadow rays drop back faces, as the rasteriser does.
-    if (shadow && (node.slotPlusOne & kRcNodeTwoSided) == 0u &&
-        det * determinant((float3x3)obj.modelMat) < 0.0f)
-        return false;
-    float3 delta = origin - mul(obj.modelMat,float4(a.position,1)).xyz;
-    float3 q = cross(delta,e1);
-    float2 bary = float2(dot(delta,p),dot(q,dir))/det;
-    float t = dot(e2,q)/det;
-    if (t <= 0.0001f || t >= end || any(bary < 0) || bary.x+bary.y > 1) return false;
-    if (exclude != 0u && lightExcluded(exclude, origin + dir * t, kLightExcludeShadow)) return false;
-    if (rcHole(obj,a,b,c,bary)) return false;
-    hit.slot = rcNodeSlot(node.slotPlusOne);
-    hit.primitive = node.primitiveOrSkip;
-    hit.bary = bary;
-    end = t;
-    return true;
-}
-
-bool rcTraceGeometry(float3 origin, float3 dir, inout float end, bool shadow, out RcHit hit,
-                     uint exclude = 0u)
-{
-    hit = {};
-    bool found = false;
-    uint mask = shadow ? kRcNodeShadow : kRcNodeBounce;
-    if (!shadow || !lightExcludeAny(exclude, kLightExcludeShadow)) exclude = 0u;
-    float3 inv = select(dir < 0, float3(-1), float3(1)) / max(abs(dir),1e-15f);
-    [unroll]
-    for (uint tree = 0; tree < 2; ++tree)
-    {
-        uint i = 0;
-        while (i < gRc.geometry[tree])
-        {
-            RcNode node;
-            if (tree == 0u) node = gRcStatic[i];
-            else node = gRcMoving[i];
-            float3 a = (node.lo-origin)*inv;
-            float3 b = (node.hi-origin)*inv;
-            float3 lo = min(a,b), hi = max(a,b);
-            bool overlap = max(max(lo.x,lo.y),max(lo.z,0.0f)) <= min(min(hi.x,hi.y),min(hi.z,end));
-            if (!overlap && node.slotPlusOne == 0u) i = node.primitiveOrSkip;
-            else
-            {
-                if (overlap && (node.slotPlusOne & mask) != 0u)
-                {
-                    if (rcIntersect(node,origin,dir,shadow,end,hit,exclude))
-                    {
-                        if (shadow) return true;
-                        found = true;
-                    }
-                }
-                ++i;
-            }
-        }
-    }
-    return found;
-}
-
-// As the hardware twin above. The trees hold no translucent meshes, so glass
-// with a translucent material is not found here.
-bool rcTraceFirstSurface(float3 origin, float3 dir, inout float end, out RcHit hit)
-{
-    hit = {};
-    bool found = false;
-    float3 inv = select(dir < 0, float3(-1), float3(1)) / max(abs(dir),1e-15f);
-    [unroll]
-    for (uint tree = 0; tree < 2; ++tree)
-    {
-        uint i = 0;
-        while (i < gRc.geometry[tree])
-        {
-            RcNode node;
-            if (tree == 0u) node = gRcStatic[i];
-            else node = gRcMoving[i];
-            float3 a = (node.lo-origin)*inv;
-            float3 b = (node.hi-origin)*inv;
-            float3 lo = min(a,b), hi = max(a,b);
-            bool overlap = max(max(lo.x,lo.y),max(lo.z,0.0f)) <= min(min(hi.x,hi.y),min(hi.z,end));
-            if (!overlap && node.slotPlusOne == 0u) i = node.primitiveOrSkip;
-            else
-            {
-                if (overlap && (node.slotPlusOne & (kRcNodeShadow | kRcNodeBounce)) != 0u &&
-                    rcIntersect(node,origin,dir,false,end,hit))
-                    found = true;
-                ++i;
-            }
-        }
-    }
-    return found;
-}
-#endif
-
-// Shadow ray from the surface to the emitter. With `radius` > 0 it aims at a
-// point of the emitter's disk (facing the receiver) chosen by `u`, so the
-// filtered result is a penumbra; radius 0 aims at the centre. `exclude` is the
-// light's excludeList: geometry in its kLightExcludeShadow boxes doesn't occlude.
-float rcTriangleVisibility(RcSurface s, LightSample ls, float reach, float radius = 0.0f,
-                           float2 u = float2(0.5f), uint exclude = 0u)
-{
-    float3 dir = ls.dir;
-    float distance = ls.distance;
-    if (radius > 0.0f && radius < distance && isfinite(distance))
-    {
-        float3 axis = abs(dir.z) < 0.999f ? float3(0,0,1) : float3(0,1,0);
-        float3 t = normalize(cross(axis, dir));
-        float3 b = cross(dir, t);
-        float2 d = rcDiskSample(u.x, u.y) * radius;
-        float3 toPoint = dir * distance + t * d.x + b * d.y;
-        distance = length(toPoint);
-        dir = toPoint / distance;
-    }
     // G-buffer positions lose precision with distance. Back faces are culled,
     // so the offset alone keeps the receiver and its neighbours from catching
     // the ray.
@@ -244,3 +114,33 @@ float rcTriangleVisibility(RcSurface s, LightSample ls, float reach, float radiu
     RcHit hit;
     return rcTraceGeometry(s.position + bias*s.normal, segment / len, end, true, hit, exclude) ? 0.0f : 1.0f;
 }
+
+// Shadow ray from the surface to the emitter. With `radius` > 0 it aims at a
+// point of the emitter's disk (facing the receiver) chosen by `u`, so the
+// filtered result is a penumbra; radius 0 aims at the centre. `exclude` is the
+// light's excludeList: geometry in its kLightExcludeShadow boxes doesn't occlude.
+float rcTriangleVisibility(RcSurface s, LightSample ls, float reach, float radius = 0.0f,
+                           float2 u = float2(0.5f), uint exclude = 0u)
+{
+    float3 dir = ls.dir;
+    float distance = ls.distance;
+    if (radius > 0.0f && radius < distance && isfinite(distance))
+    {
+        float3 axis = abs(dir.z) < 0.999f ? float3(0,0,1) : float3(0,1,0);
+        float3 t = normalize(cross(axis, dir));
+        float3 b = cross(dir, t);
+        float2 d = rcDiskSample(u.x, u.y) * radius;
+        float3 toPoint = dir * distance + t * d.x + b * d.y;
+        distance = length(toPoint);
+        dir = toPoint / distance;
+    }
+    return rcTriangleVisibilityTo(s, dir, distance, reach, exclude);
+}
+
+// Bounce lighting uses each light's recent peak (SceneTypes bounce*,
+// iLight::GetSteadyLight): a flickering lamp's direct light animates, its
+// indirect light stays steady instead of every probe trailing the flicker at
+// its own rate.
+PointLight rcSteady(PointLight l) { l.color = l.bounceColor; l.intensity = l.bounceIntensity; l.radius = l.bounceRadius; return l; }
+SpotLight rcSteady(SpotLight l) { l.color = l.bounceColor; l.intensity = l.bounceIntensity; l.radius = l.bounceRadius; return l; }
+RectLight rcSteady(RectLight l) { l.color = l.bounceColor; l.intensity = l.bounceIntensity; l.radius = l.bounceRadius; return l; }

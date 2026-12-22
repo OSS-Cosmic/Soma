@@ -335,9 +335,17 @@ namespace hpl {
 			}
 
 			eTextureType type = GetType(GetAttributeString(pTexChild, "Type", ""));
-			// The CubeMap slot is sampled as a cube whatever the file says: about
-			// half of SOMA's materials declare their cube DDS as Type="Rect".
-			if(pUsedTexture->mType == eMaterialTexture_CubeMap) type = eTextureType_CubeMap;
+			// About half of SOMA's materials declare their cube DDS as Type="Rect".
+			// Retail then created a 2D texture for the cube sampler, which read
+			// black: those materials drew no reflection (the 01_02 control room
+			// pane, FrenselBias 1, is clean glass in retail). Leave the slot empty
+			// for translucents, the only type checked against retail; the others
+			// keep sampling it as a cube.
+			if(pUsedTexture->mType == eMaterialTexture_CubeMap && type != eTextureType_CubeMap)
+			{
+				if(sLowType == "translucent") continue;
+				type = eTextureType_CubeMap;
+			}
 			tString sFile = GetAttributeString(pTexChild, "File", "");
 			bool bMipMaps = GetAttributeBool(pTexChild, "MipMaps", true);
 			bool bCompress = GetAttributeBool(pTexChild, "Compress", false);

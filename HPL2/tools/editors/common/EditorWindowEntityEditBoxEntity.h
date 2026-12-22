@@ -62,6 +62,9 @@ protected:
 	cEditorInputFile* mpInpFile;
 	// IllumLightMul instance var: how much the mesh glow lights the scene.
 	cEditorInputNumber* mpInpIllumLightMul;
+	// Lit instance var (SOMA Prop_Lamp, not in EntityTypes.cfg): previews the
+	// lamp's lights, billboards and particles on/off. NULL if no lights.
+	cEditorInputBool* mpInpLit;
 	cWidgetButton* mpBOpenModelEditor;
 	cWidgetButton* mpBEditContents;
 };

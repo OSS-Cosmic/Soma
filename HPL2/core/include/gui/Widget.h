@@ -29,7 +29,7 @@
 #include <vector>
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 class cGui;
 class cGuiSet;
@@ -57,7 +57,7 @@ class iWidget {
   friend class cGuiSet;
 
 public:
-  static void Reflect(hpl::ReflectContext& context);
+  static void Reflect(hpl::IReflection& context);
   iWidget(eWidgetType aType, cGuiSet *apSet, cGuiSkin *apSkin);
   virtual ~iWidget();
 

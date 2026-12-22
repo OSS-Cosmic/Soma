@@ -1,7 +1,7 @@
 #ifndef LUX_GUI_HANDLER_H
 #define LUX_GUI_HANDLER_H
 
-namespace hpl { class ReflectContext; }
+namespace hpl { class IReflection; }
 
 // Retail SOMA's cLuxGuiHandler: owns the game HUD cImGui and runs the ImGui
 // frame. Each frame it feeds input to the ImGui with input focus, calls
@@ -23,7 +23,7 @@ class cLuxGuiScreen;
 class cLuxGuiHandler : public iLuxUpdateable
 {
 public:
-  static void Reflect(hpl::ReflectContext& context);
+  static void Reflect(hpl::IReflection& context);
 	cLuxGuiHandler();
 	~cLuxGuiHandler();
 

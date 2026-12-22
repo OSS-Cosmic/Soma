@@ -9,14 +9,14 @@ class XMLElement;
 }
 
 namespace hpl {
-class ReflectContext;
+class IReflection;
 class cLightSpot;
 
 // A camera-following field is one emitter, with independently moving copies
 // of a deterministic distribution. Viewports share motion but wrap separately.
 class cEnvironmentParticles final : public iParticleEmitter {
 public:
-  static void Reflect(ReflectContext &context);
+  static void Reflect(IReflection &context);
   cEnvironmentParticles(const tinyxml2::XMLElement *xml, int count,
                         int iterations,
                         SharedResourceHandle<cMaterial> material,
@@ -56,8 +56,8 @@ private:
   std::vector<cVector3f> mSeeds;
   cVector3f mGravity, mWind, mRotation;
   bool mAffectedByLight;
-  // Last light-sensor readings along the view direction (see the .cpp).
-  float mLightLevels[3] = {};
+  // Last light-sensor reading at the camera (see the .cpp).
+  float mLightLevel = 0;
   uint64_t mSpotCookie = 0;
   float mSpotMul = 0;
   float mSize, mDistance, mIterations;

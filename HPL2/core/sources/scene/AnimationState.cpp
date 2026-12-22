@@ -24,7 +24,7 @@
 #include "resources/AnimationManager.h"
 
 #include "system/LowLevelSystem.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 
 
@@ -411,7 +411,7 @@ namespace hpl {
 
 namespace hpl {
 
-void cAnimationState::Reflect(ReflectContext& context) {
+void cAnimationState::Reflect(IReflection& context) {
   auto binding = context.Class<cAnimationState>("cAnimationState");
   binding.Method<&cAnimationState::GetName>("const tString& GetName()");
   binding.Method<&cAnimationState::Update>("void Update(float afTimeStep)");

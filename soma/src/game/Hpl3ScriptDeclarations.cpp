@@ -1880,23 +1880,6 @@ struct R_cLuxMoveState {
   float mfMaxSidwaySpeedMul;
 };
 static_assert(sizeof(R_cLuxMoveState) <= kNullObjectSize, "R_cLuxMoveState exceeds the inert object");
-struct R_cLuxCritter {
-  hpl::cVector3f mvWantedVel;
-  hpl::cVector3f mvGravityVel;
-  hpl::cVector3f mvGroundNormal;
-  hpl::cVector3f mvWallAvoidNormal;
-  hpl::cVector3f mvWallAvoidPosition;
-  bool mbWallAvoidDetected;
-  int mlAnimState;
-  std::string msMoveAnim;
-  std::string msIdleAnim;
-  float mfMaxVelocity;
-  float mfMaxGravityVelocity;
-  float mfTurnSpeedMul;
-  float mfMaxTurnSpeed;
-  float mfForwardRotationYOffset;
-};
-static_assert(sizeof(R_cLuxCritter) <= kNullObjectSize, "R_cLuxCritter exceeds the inert object");
 struct R_cLuxPlayerState {
   int mlId;
   void* mpPlayer;
@@ -1918,20 +1901,6 @@ const PropDecl kRefFieldProps[] = {
   {"cLuxMoveState", "float mfMaxForwardSpeedMul", offsetof(R_cLuxMoveState, mfMaxForwardSpeedMul)},
   {"cLuxMoveState", "float mfMaxBackwardSpeedMul", offsetof(R_cLuxMoveState, mfMaxBackwardSpeedMul)},
   {"cLuxMoveState", "float mfMaxSidwaySpeedMul", offsetof(R_cLuxMoveState, mfMaxSidwaySpeedMul)},
-  {"cLuxCritter", "cVector3f mvWantedVel", offsetof(R_cLuxCritter, mvWantedVel)},
-  {"cLuxCritter", "cVector3f mvGravityVel", offsetof(R_cLuxCritter, mvGravityVel)},
-  {"cLuxCritter", "cVector3f mvGroundNormal", offsetof(R_cLuxCritter, mvGroundNormal)},
-  {"cLuxCritter", "cVector3f mvWallAvoidNormal", offsetof(R_cLuxCritter, mvWallAvoidNormal)},
-  {"cLuxCritter", "cVector3f mvWallAvoidPosition", offsetof(R_cLuxCritter, mvWallAvoidPosition)},
-  {"cLuxCritter", "bool mbWallAvoidDetected", offsetof(R_cLuxCritter, mbWallAvoidDetected)},
-  {"cLuxCritter", "int mlAnimState", offsetof(R_cLuxCritter, mlAnimState)},
-  {"cLuxCritter", "tString msMoveAnim", offsetof(R_cLuxCritter, msMoveAnim)},
-  {"cLuxCritter", "tString msIdleAnim", offsetof(R_cLuxCritter, msIdleAnim)},
-  {"cLuxCritter", "float mfMaxVelocity", offsetof(R_cLuxCritter, mfMaxVelocity)},
-  {"cLuxCritter", "float mfMaxGravityVelocity", offsetof(R_cLuxCritter, mfMaxGravityVelocity)},
-  {"cLuxCritter", "float mfTurnSpeedMul", offsetof(R_cLuxCritter, mfTurnSpeedMul)},
-  {"cLuxCritter", "float mfMaxTurnSpeed", offsetof(R_cLuxCritter, mfMaxTurnSpeed)},
-  {"cLuxCritter", "float mfForwardRotationYOffset", offsetof(R_cLuxCritter, mfForwardRotationYOffset)},
   {"cLuxPlayerState", "int mlId", offsetof(R_cLuxPlayerState, mlId)},
   {"cLuxPlayerState", "cLuxPlayer@ mpPlayer", offsetof(R_cLuxPlayerState, mpPlayer)},
 };
@@ -11326,44 +11295,6 @@ const char *const kGlobalFunctions[] = {
 };
 const size_t kGlobalFunctionCount = sizeof(kGlobalFunctions) / sizeof(kGlobalFunctions[0]);
 
-const char *const kGlobalConsts[] = {
-  "const cVector2l cVector2l_MinusOne",
-  "const cVector2f cVector2f_Zero",
-  "const cVector2f cVector2f_One",
-  "const cVector2f cVector2f_Right",
-  "const cVector2f cVector2f_Left",
-  "const cVector2f cVector2f_Up",
-  "const cVector2f cVector2f_Down",
-  "const cVector2f cVector2f_MinusOne",
-  "const cVector3f cVector3f_Zero",
-  "const cVector3f cVector3f_One",
-  "const cVector3f cVector3f_Right",
-  "const cVector3f cVector3f_Left",
-  "const cVector3f cVector3f_Up",
-  "const cVector3f cVector3f_Down",
-  "const cVector3f cVector3f_Forward",
-  "const cVector3f cVector3f_Back",
-  "const cVector3f cVector3f_MinusOne",
-  "const cVector4f cVector4f_Zero",
-  "const cVector4f cVector4f_One",
-  "const cVector4f cVector4f_MinusOne",
-  "const cMatrixf cMatrixf_Identity",
-  "const cMatrixf cMatrixf_Zero",
-  "const cQuaternion cQuaternion_Identity",
-  "const cColor cColor_Red",
-  "const cColor cColor_Green",
-  "const cColor cColor_Blue",
-  "const cColor cColor_White",
-  "const tID tID_Invalid",
-  "const float cMath_Pi",
-  "const float cMath_PiDiv2",
-  "const float cMath_PiDiv4",
-  "const float cMath_PiMul2",
-  "const float cMath_Epsilon",
-  "const float cMath_Sqrt2",
-};
-const size_t kGlobalConstCount = sizeof(kGlobalConsts) / sizeof(kGlobalConsts[0]);
-
 // Inferred inheritance (derived, base) for handle casts.
 const MemberDecl kCasts[] = {
   {"cRopeEntityBillboard", "iRenderableEntity"},
@@ -11510,29 +11441,5 @@ const MemberDecl kCasts[] = {
   {"iLight", "iEntity3D"},
 };
 const size_t kCastCount = sizeof(kCasts) / sizeof(kCasts[0]);
-
-const char *const kArrayMethods[] = {
-  "void insertAt(uint, const T&in)",
-  "void removeAt(uint)",
-  "void insertLast(const T&in)",
-  "void insertBack(const T&in)",
-  "void removeFirst()",
-  "void removeLast()",
-  "uint length() const",
-  "void resize(uint)",
-  "void sortAsc()",
-  "void sortAsc(uint, uint)",
-  "void sortDesc()",
-  "void sortDesc(uint, uint)",
-  "void reverse()",
-  "int find(const T&in) const",
-  "int find(uint, const T&in) const",
-  "void push_back(const T&in)",
-  "void push_front(const T&in)",
-  "void pop_back()",
-  "void pop_front()",
-  "uint size() const",
-};
-const size_t kArrayMethodCount = sizeof(kArrayMethods) / sizeof(kArrayMethods[0]);
 
 } // namespace hpl3script

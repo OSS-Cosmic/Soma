@@ -32,7 +32,7 @@
 #include "engine/Engine.h"
 
 #include "system/String.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 #include "scene/LightReflect.h"
 
@@ -280,7 +280,7 @@ namespace hpl {
 
 namespace hpl {
 
-void cLightSpot::Reflect(ReflectContext& context) {
+void cLightSpot::Reflect(IReflection& context) {
   auto binding = context.Class<cLightSpot>("cLightSpot");
   binding.Adapter<[](cLightSpot* p) { return script::tID::FromAddress(p); }>("tID GetID()");
   binding.Cast<iEntity3D>("iEntity3D");

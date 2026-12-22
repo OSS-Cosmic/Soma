@@ -24,7 +24,7 @@
 #include "resources/ResourceBase.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class iGuiMaterial;
 	class cFrameSubImage;
@@ -49,7 +49,7 @@ namespace hpl {
 	{
 	friend class cGuiGfxElement;
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cGuiGfxAnimation(): mfFrameLength(1), mType(eGuiGfxAnimationType_Loop){}
 
 		void AddFrame(int alNum);
@@ -70,7 +70,7 @@ namespace hpl {
 		friend class cGuiSet;
 		friend class cGuiRenderObjectCompare;
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cGuiGfxElement(cGui* apGui);
 		~cGuiGfxElement();
 

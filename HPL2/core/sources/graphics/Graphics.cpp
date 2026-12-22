@@ -20,9 +20,13 @@
  */
 
 #include "graphics/Graphics.h"
+#include "graphics/VertexBuffer.h"
 #include "graphics/RendererBackendSwitch.h"
 
 #include <tracy/Tracy.hpp>
+#include <string>
+#include <cstdlib>
+#include <map>
 
 #include "engine/EngineTypes.h"
 #include "engine/Updateable.h"
@@ -138,8 +142,6 @@ cGraphics::cGraphics(cWindow *apWindow, iLowLevelResources *apLowLevelResources)
   mpDecalCreator = NULL;
   mpDebugDraw = NULL;
 
-  const char *rcTracer = getenv("HPL_RC_TRACER");
-  rcSoftwareRays = rcTracer && strcmp(rcTracer, "software") == 0;
 }
 
 cGraphics::~cGraphics() {
@@ -1265,6 +1267,7 @@ void cGraphics::Dispose() {
   postEffectBlit.dispose(&device);
 
   profiler.dispose(&device);
+  cVertexBuffer::DisposeBlasCompaction(&device);
   graphicsTimeline.dispose(&device);
 
   for (auto &set : frameSets) {
@@ -1611,6 +1614,31 @@ void cGraphics::BeginActiveSet() {
   {
     ZoneScopedN("Graphics::ProfilerResolve");
     profiler.resolve(&device, completedTimeline);
+  }
+  // HPL_GPU_TIMING_LOG=1: every 120 frames, each GPU scope's mean time on
+  // stderr, for before/after numbers without the debug window.
+  {
+    static const bool kLog = std::getenv("HPL_GPU_TIMING_LOG") != nullptr;
+    if (kLog) {
+      static std::map<std::string, double> sums;
+      static uint32_t frames = 0;
+      static std::chrono::steady_clock::time_point windowStart = std::chrono::steady_clock::now();
+      for (const GpuPassTiming &t : profiler.lastResults())
+        sums[t.name] += t.ms;
+      if (++frames == 120) {
+        // Wall time per frame: far above the GPU "Frame" scope means the CPU
+        // (or vsync) sets the frame rate, not the passes below.
+        const auto now = std::chrono::steady_clock::now();
+        std::fprintf(stderr, "GPU %-28s %.3f ms\n", "WallFrame",
+                     std::chrono::duration<double, std::milli>(now - windowStart).count() / frames);
+        windowStart = now;
+        for (const auto &[name, ms] : sums)
+          std::fprintf(stderr, "GPU %-28s %.3f ms\n", name.c_str(), ms / frames);
+        std::fprintf(stderr, "GPU ----\n");
+        sums.clear();
+        frames = 0;
+      }
+    }
   }
   // GPU numbers on the Tracy timeline, next to the CPU zones.
   TracyPlot("GpuTotalMs", profiler.lastTotalMs());

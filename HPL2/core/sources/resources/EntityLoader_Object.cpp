@@ -319,6 +319,58 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	static void LoadProcAnimations(cMeshEntity *apEntity, tinyxml2::XMLElement *apElem)
+	{
+		for(tinyxml2::XMLElement *pAnimElem = apElem->FirstChildElement("Animation"); pAnimElem; pAnimElem = pAnimElem->NextSiblingElement("Animation"))
+		{
+			cProcAnimation *pAnim = apEntity->CreateProcAnimation(GetAttributeString(pAnimElem, "Name"));
+			const float fLength = GetAttributeFloat(pAnimElem, "AnimLength", 1.0f);
+			pAnim->SetActive(GetAttributeBool(pAnimElem, "Active", false));
+			pAnim->SetLooping(GetAttributeBool(pAnimElem, "Loop", false));
+			pAnim->SetAmount(GetAttributeFloat(pAnimElem, "Amount", 1.0f));
+			pAnim->SetSpeed(std::fabs(fLength) > 0.001f ? 1.0f / fLength : 9999.0f);
+			pAnim->SetTime(fLength > 0 ? 0.0f : 1.0f);
+
+			for(tinyxml2::XMLElement *pTrackElem = pAnimElem->FirstChildElement("Track"); pTrackElem; pTrackElem = pTrackElem->NextSiblingElement("Track"))
+			{
+				const tString sSubMesh = GetAttributeString(pTrackElem, "SubMesh");
+				const int lEntity = apEntity->GetProcAnimationEntityIndex(sSubMesh);
+				if(lEntity < 0)
+				{
+					HPL_Warning("Resources", false, "Procedural animation '%s': no sub mesh '%s' in '%s'",
+							pAnim->GetName().c_str(), sSubMesh.c_str(), apEntity->GetName().c_str());
+					continue;
+				}
+				cProcAnimationTrack &track = pAnim->AddTrack(lEntity);
+
+				const tString sType = cString::ToLowerCase(GetAttributeString(pTrackElem, "Type", "translate"));
+				track.mType = sType == "rotate" ? eProcAnimationTrackType_Rotate :
+							  sType == "scale" ? eProcAnimationTrackType_Scale : eProcAnimationTrackType_Translate;
+
+				const tString sAxes = cString::ToLowerCase(GetAttributeString(pTrackElem, "Axes", "x"));
+				track.mlAxes = 0;
+				for(int i=0; i<3; ++i)
+					if(sAxes.find("xyz"[i]) != tString::npos) track.mlAxes |= 1 << i;
+
+				track.mfOffsetMin = GetAttributeFloat(pTrackElem, "OffsetMin", 0.0f);
+				track.mfOffsetMax = GetAttributeFloat(pTrackElem, "OffsetMax", 0.0f);
+				if(track.mType == eProcAnimationTrackType_Rotate)
+				{
+					track.mfOffsetMin = cMath::ToRad(track.mfOffsetMin);
+					track.mfOffsetMax = cMath::ToRad(track.mfOffsetMax);
+				}
+				track.mbReverseMotion = GetAttributeBool(pTrackElem, "ReverseMotion", false);
+				track.mEasing = cMath::ToEasing(cString::ToLowerCase(GetAttributeString(pTrackElem, "Easing")).c_str());
+				track.mlCycles = GetAttributeInt(pTrackElem, "Cycles", 1);
+				track.mfNoiseAmount = GetAttributeFloat(pTrackElem, "NoiseAmount", 0.0f);
+				track.mlNoiseFreq = GetAttributeInt(pTrackElem, "NoiseFreq", 10);
+				track.mbApplyNoiseBefore = GetAttributeBool(pTrackElem, "ApplyNoiseBefore", false);
+			}
+		}
+	}
+
+	//-----------------------------------------------------------------------
+
 	eAnimationEventType ToAnimEventType(const tString& asType)
 	{
 		tString sLowType = cString::ToLowerCase(asType);
@@ -543,6 +595,12 @@ namespace hpl {
 			}
 		}
 
+
+		////////////////////////////////////////
+		// Procedural animations (HPL3)
+		tinyxml2::XMLElement *pProcAnimationsElem = pModelDataElem->FirstChildElement("ProcAnimations");
+		if(mbLoadAnimations && mpEntity && pProcAnimationsElem)
+			LoadProcAnimations(mpEntity, pProcAnimationsElem);
 
 		////////////////////////////////////////
 		// Load World entities

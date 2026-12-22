@@ -1,4 +1,4 @@
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 #include "math/BoundingVolume.h"
 #include "physics/CharacterBody.h"
@@ -36,7 +36,7 @@ iCollideShape *WorldCreateCylinderShape(iPhysicsWorld *w, float afRadius, float 
 
 } // namespace
 
-void iPhysicsWorld::Reflect(ReflectContext& context) {
+void iPhysicsWorld::Reflect(IReflection& context) {
   auto binding = context.Class<iPhysicsWorld>("iPhysicsWorld");
   binding.Method<&iPhysicsWorld::SetMaxTimeStep>("void SetMaxTimeStep(float afTimeStep)");
   binding.Method<&iPhysicsWorld::GetMaxTimeStep>("float GetMaxTimeStep()");

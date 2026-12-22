@@ -4,6 +4,7 @@
 //----------------------------------------------
 
 #include "LuxProp.h"
+#include <deque>
 
 //----------------------------------------------
 
@@ -46,7 +47,7 @@ public:
 	//animation (root motion) moves the character, as with retail's
 	//StaticCollider agents.
 	iCharacterBody* GetAgentCharBody() const { return mpAgentCharBody; }
-    static void ReflectAgent(hpl::ReflectContext& context);
+    static void ReflectAgent(hpl::IReflection& context);
     cVector3f EyePosition();
     const cVector3f& PlayerPosition();
     cVector3f PlayerFeet();
@@ -61,6 +62,12 @@ public:
     void ImplementedOnSetActive(bool active) override;
 	bool GetSensesActive() const { return mbSensesActive; }
 	void SetSensesActive(bool active) { mbSensesActive = active; }
+
+	/** Sends eLuxEntityMessage_NearDoor (door in mID) while a closed door is ahead. */
+	void SetCheckForDoors(bool abX) { mbCheckForDoors = abX; }
+	void SetCheckForDoorsCount(float afX) { mfCheckForDoorsCount = afX; }
+	void SetMaxCheckDoorDistance(float afX) { mfMaxCheckDoorDistance = afX; }
+
 	bool GetStaticCollider() const { return mbStaticCollider; }
 	void SetStaticCollider(bool abX) { mbStaticCollider = abX; }
 
@@ -92,6 +99,24 @@ private:
     bool mbUpdateDetection=false, mbDetected=false, mbSeen=false;
     float mfSight=20, mfSightMul=1, mfEye=0.9f, mfViewAngle=1.3962634f, mfViewMul=1;
     float mfDetectionTime=0, mfMinDetectionTime=0;
+	bool mbSightRangeAffectedByModifiers = true;
+
+	void UpdateCheckForDoors(float afTimeStep);
+	bool mbCheckForDoors = false;
+	float mfCheckForDoorsCount = 0, mfMaxCheckDoorDistance = 1.5f;
+
+	// Lowers the mesh onto uneven ground: the body rests on its widest point.
+	void UpdateGroundAlign(float afTimeStep);
+	bool mbAlignWithGround = false;
+	float mfAlignCount = 0, mfAlignRayStart = 0.5f, mfAlignMaxRayDistance = 0.5f;
+	std::deque<float> mvAlignGaps;
+	cVector3f mvGroundAlignPosition = 0;
+	cMatrixf m_mtxBaseEntityOffset = cMatrixf::Identity;
+
+	void UpdateAutoDisable(float afTimeStep);
+	bool mbAutoDisable = false;
+	float mfAutoDisableMinDistance = 0, mfAutoDisableCount = 0, mfOutOfSightTime = 0;
+	tString msAutoDisableCallback;
     cVector3f mvLastSeen=0;
 };
 

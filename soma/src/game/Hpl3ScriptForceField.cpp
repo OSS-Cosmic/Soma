@@ -1,4 +1,5 @@
 #include "Hpl3ScriptApi.h"
+#include "engine/Engine.h"
 #include "LuxBase.h"
 #include "LuxMap.h"
 #include "LuxMapHandler.h"
@@ -17,7 +18,7 @@ cForceField *GlobalID(uint64_t id) {
 }
 } // namespace
 // Engine-side bindings live in cForceField/cForceFieldIterator/cWorld::Reflect.
-void RegisterForceFieldFunctions(asIScriptEngine *) {
-  RegFunc("cForceField@ cLux_ID_ForceField(tID aID)", &Gen<&GlobalID>);
+void RegisterForceFieldFunctions(hpl::IReflection &reflection) {
+  reflection.RegFunc("cForceField@ cLux_ID_ForceField(tID aID)", &Gen<&GlobalID>);
 }
 } // namespace hpl3script

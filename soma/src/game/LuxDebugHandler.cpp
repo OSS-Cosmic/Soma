@@ -90,7 +90,6 @@ cLuxDebugHandler::cLuxDebugHandler() : iLuxUpdateable("LuxDebugHandler")
 	mLastSeenRendererBackend = eRendererBackend_Standard;
 	mpCBIndirectLighting = NULL;
 	mlLastSeenIndirectLighting = -1;
-	mpCBRcSoftwareRays = NULL;
 	for(int i=0;i<3;++i) mpCBTranslucentDebug[i] = NULL;
 }
 
@@ -1091,13 +1090,6 @@ void cLuxDebugHandler::CreateGuiWindow()
 		mpCBIndirectLighting->AddCallback(eGuiMessage_SelectionChange, this, kGuiCallback(ChangeIndirectLighting));
 		vGroupPos.y += 22;
 
-		// Standard radiance cascades: software BVH instead of hardware ray query
-		// for shadow and bounce rays (A/B the two tracers).
-		mpCBRcSoftwareRays = mpGuiSet->CreateWidgetCheckBox(vGroupPos, vSize, _W("RC software rays"), pGroup);
-		mpCBRcSoftwareRays->SetChecked(pGraphics->rcSoftwareRays, false);
-		mpCBRcSoftwareRays->AddCallback(eGuiMessage_CheckChange, this, kGuiCallback(ChangeRcSoftwareRays));
-		vGroupPos.y += 22;
-
 		// Translucent term toggles (find which term over-brightens glass).
 		{
 			const wchar_t *vLabels[3] = { L"Glass: no env reflection", L"Glass: no rim", L"Glass: no fresnel" };
@@ -1604,14 +1596,6 @@ bool cLuxDebugHandler::ChangeIndirectLighting(iWidget* apWidget, const cGuiMessa
 kGuiCallbackDeclaredFuncEnd(cLuxDebugHandler, ChangeIndirectLighting);
 
 //-----------------------------------------------------------------------
-
-bool cLuxDebugHandler::ChangeRcSoftwareRays(iWidget* apWidget, const cGuiMessageData& aData)
-{
-	// The Standard renderer picks the tracer each frame; switching resets RC history.
-	Interface<cEngine>::Get()->GetGraphics()->rcSoftwareRays = aData.mlVal != 0;
-	return true;
-}
-kGuiCallbackDeclaredFuncEnd(cLuxDebugHandler, ChangeRcSoftwareRays);
 
 bool cLuxDebugHandler::ChangeTranslucentDebug(iWidget* apWidget, const cGuiMessageData& aData)
 {

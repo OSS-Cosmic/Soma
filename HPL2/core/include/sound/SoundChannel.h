@@ -25,7 +25,7 @@
 
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class iSoundData;
 	class cSoundManager;
@@ -35,7 +35,7 @@ namespace hpl {
 	class iSoundChannel
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		iSoundChannel(iSoundData* apData,cSoundManager* apSoundManger);
 		virtual ~iSoundChannel();
 

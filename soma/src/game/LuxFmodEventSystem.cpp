@@ -63,6 +63,8 @@ struct cFmodApi
 	FMOD_RESULT (*Event_GetPropertyByIndex)(void*, int, void*, int);
 	FMOD_RESULT (*Event_GetParameter)(void*, const char*, void**);
 	FMOD_RESULT (*EventParameter_SetValue)(void*, float);
+	FMOD_RESULT (*Event_GetParameterByIndex)(void*, int, void**);
+	FMOD_RESULT (*EventParameter_GetInfo)(void*, int*, char**);
 	FMOD_RESULT (*EventSystem_GetSystemObject)(void*, void**);
 	FMOD_RESULT (*System_CreateDSPByType)(void*, int, void**);
     FMOD_RESULT (*System_AddDSP)(void*, void*, void**);
@@ -121,6 +123,8 @@ struct cFmodApi
 		bOk &= Get(Event_GetPropertyByIndex, "FMOD_Event_GetPropertyByIndex");
 		bOk &= Get(Event_GetParameter, "FMOD_Event_GetParameter");
 		bOk &= Get(EventParameter_SetValue, "FMOD_EventParameter_SetValue");
+		bOk &= Get(Event_GetParameterByIndex, "FMOD_Event_GetParameterByIndex");
+		bOk &= Get(EventParameter_GetInfo, "FMOD_EventParameter_GetInfo");
 		bOk &= Get(EventSystem_GetSystemObject, "FMOD_EventSystem_GetSystemObject");
 		bOk &= Get(System_SetOutput, "FMOD_System_SetOutput");
 		bOk &= Get(System_GetOutput, "FMOD_System_GetOutput");
@@ -166,6 +170,14 @@ public:
 		mb3D = (lMode & kMode3D) && (lPos & k3DHeadRelative)==0 && mbGui==false;
 		mfMinDist = fMin;
 		mfMaxDist = fMax;
+		for(int i = 0; i < 32; ++i)
+		{
+			void *pParam = NULL;
+			char *pName = NULL;
+			if(api->Event_GetParameterByIndex(apInfo, i, &pParam) != FMOD_OK || pParam==NULL) break;
+			if(api->EventParameter_GetInfo(pParam, NULL, &pName) != FMOD_OK || pName==NULL) break;
+			mvParamNames.push_back(pName);
+		}
 	}
 
 	void Start()
@@ -224,6 +236,10 @@ public:
 		m_mapParams[asName] = afValue;
 		if(mpEvent) ApplyParam(asName, afValue);
 	}
+	tString GetParamName(int alIdx)
+	{
+		return alIdx >= 0 && alIdx < (int)mvParamNames.size() ? mvParamNames[alIdx] : tString();
+	}
 	float GetMinDistance(){ return mfMinDist; }
 	float GetMaxDistance(){ return mfMaxDist; }
 	const tString& GetName(){ return msName; }
@@ -263,6 +279,7 @@ public:
 	float mfVolume = 1, mfMinDist = 0, mfMaxDist = 0;
 	cVector3f mvPos = 0;
 	std::map<tString, float> m_mapParams;
+	std::vector<tString> mvParamNames;
 };
 
 //////////////////////////////////////////////////////////////////////////

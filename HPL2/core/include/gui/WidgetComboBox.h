@@ -26,7 +26,7 @@
 
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cGuiSkinFont;
 	
@@ -37,7 +37,7 @@ namespace hpl {
 	class cWidgetComboBox : public iWidget, public iWidgetItemContainer
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cWidgetComboBox(cGuiSet *apSet, cGuiSkin *apSkin);
 		virtual ~cWidgetComboBox();
 

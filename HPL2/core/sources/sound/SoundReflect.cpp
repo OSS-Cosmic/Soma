@@ -1,12 +1,24 @@
-#include "impl/ReflectContext.h"
+#include "engine/Interface.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
+#include "sound/Sound.h"
 #include "sound/SoundChannel.h"
 #include "sound/SoundEvent.h"
 #include "sound/SoundHandler.h"
 
 namespace hpl {
 
-void cSoundEntry::Reflect(ReflectContext& context) {
+namespace {
+// Scripts keep entries after the sound handler has destroyed them.
+bool IsValidEntry(cSoundEntry* e) {
+  cEngine* engine = Interface<cEngine>::Get();
+  cSoundHandler* handler = engine ? engine->GetSound()->GetSoundHandler() : nullptr;
+  return handler && handler->IsValid(e, e->GetId());
+}
+iSoundChannel* ValidChannel(cSoundEntry* e) { return IsValidEntry(e) ? e->GetChannel() : nullptr; }
+} // namespace
+
+void cSoundEntry::Reflect(IReflection& context) {
   auto binding = context.Class<cSoundEntry>("cSoundEntry");
   binding.Method<&cSoundEntry::GetName>("const tString& GetName()");
   binding.Method<&cSoundEntry::GetId>("int GetId()");
@@ -20,9 +32,16 @@ void cSoundEntry::Reflect(ReflectContext& context) {
   binding.Method<&cSoundEntry::FadeIn>("void FadeIn(float afVolumeMul, float afSpeed)");
   binding.Method<&cSoundEntry::SetStopDisabled>("void SetStopDisabled(bool abX)");
   binding.Method<&cSoundEntry::GetStopDisabled>("bool GetStopDisabled()");
+  binding.Adapter<[](cSoundEntry* e, bool) { if (IsValidEntry(e)) e->Stop(); }>("void Stop(bool abPlayEnd)");
+  binding.Adapter<[](cSoundEntry* e) { auto* c = ValidChannel(e); return c && c->IsPlaying(); }>("bool IsPlaying()");
+  binding.Adapter<[](cSoundEntry* e, float x) { if (IsValidEntry(e)) e->SetDefaultVolume(x); }>("void SetVolume(float afX)");
+  binding.Adapter<[](cSoundEntry* e, float x) { if (IsValidEntry(e)) e->SetDefaultSpeed(x); }>("void SetSpeed(float afX)");
+  binding.Adapter<[](cSoundEntry* e) { auto* c = ValidChannel(e); return c ? (float)c->GetElapsedTime() : 0.0f; }>("float GetElapsedTime()");
+  binding.Adapter<[](cSoundEntry* e) { auto* c = ValidChannel(e); return c ? (float)c->GetTotalTime() : 0.0f; }>("float GetTotalTime()");
+  binding.Adapter<[](cSoundEntry* e, const cVector3f& pos) { if (auto* c = ValidChannel(e)) c->SetPosition(pos); }>("void SetPosition(const cVector3f&in avPosition)");
 }
 
-void iSoundChannel::Reflect(ReflectContext& context) {
+void iSoundChannel::Reflect(IReflection& context) {
   auto binding = context.Class<iSoundChannel>("iSoundChannel");
   binding.Method<&iSoundChannel::Play>("void Play()");
   binding.Method<&iSoundChannel::Stop>("void Stop()");
@@ -51,7 +70,7 @@ void iSoundChannel::Reflect(ReflectContext& context) {
   binding.Method<&iSoundChannel::GetData>("iSoundData@ GetData()");
 }
 
-void iSoundEvent::Reflect(ReflectContext& context) {
+void iSoundEvent::Reflect(IReflection& context) {
   auto binding = context.Class<iSoundEvent>("iSoundEvent");
   binding.Method<&iSoundEvent::GetName>("const tString& GetName()");
   binding.Method<&iSoundEvent::Start>("void Start()");
@@ -67,7 +86,7 @@ void iSoundEvent::Reflect(ReflectContext& context) {
   binding.Method<&iSoundEvent::GetMaxDistance>("float GetMaxDistance()");
 }
 
-void ReflectSound(ReflectContext& context) {
+void ReflectSound(IReflection& context) {
   cSoundEntry::Reflect(context);
   iSoundChannel::Reflect(context);
   iSoundEvent::Reflect(context);

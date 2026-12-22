@@ -87,6 +87,17 @@ public:
 	void MoveLinearTo(const cVector3f& avGoal, float afAcc, float afMaxSpeed, float afSlowdownDist,
 					  bool abResetSpeed, const tString& asCallback);
 	bool IsMovingLinear() const { return mbMovingLinear; }
+	void StopMove(){ mbMovingLinear = false; mfMoveLinearSpeed = 0; msMoveLinearCallback = ""; }
+
+	//////////////////////
+	//Parent attachment (instance vars ParentAttach*, Entity_AttachToEntity). The body
+	//keeps its placement relative to the parent's body, also while the area is inactive.
+	void AttachToParentBody(iLuxEntity *apParent, const tString &asParentBody, bool abUseRotation, bool abSnapToParent, bool abLocked);
+	//Same with "Player" or "Camera" as parent; false for any other name.
+	bool AttachToPlayer(const tString &asParentName, bool abUseRotation, bool abSnapToParent, bool abLocked);
+	void DetachFromParent();
+	void UpdateParentAttach();
+	virtual void AfterWorldLoad();
 
 	//////////////////////
 	//Save data stuff
@@ -98,6 +109,8 @@ protected:
 	void OnSetActive(bool abX);
 	void OnUpdate(float afTimeStep);
 	void UpdateScriptedMovement(float afTimeStep);
+	bool GetParentAttachMatrix(cMatrixf &a_mtxOut);
+	void SetupParentAttach(const cMatrixf &a_mtxParent, bool abSnapToParent, bool abLocked);
 
 	eLuxAreaType mAreaType;
 
@@ -108,6 +121,19 @@ protected:
 	float mfMoveLinearSpeed;
 	float mfMoveLinearSlowdownDist;
 	tString msMoveLinearCallback;
+
+	//From the map file; resolved in AfterWorldLoad, once every entity exists.
+	tString msParentAttachEntity;
+	tString msParentAttachBody;
+	bool mbParentAttachUseRotation;
+	bool mbParentAttachSnap;
+	//The parent is looked up by id every step, so it may be destroyed freely.
+	int mlParentAttachId;
+	tString msParentAttachPlayer; // "Player" or "Camera" instead of an entity
+	bool mbParentAttachLocked; // false: moving the area itself changes its offset
+	cMatrixf m_mtxParentAttachOffset; // parent-body space
+	cMatrixf m_mtxParentAttachPrevParent;
+	cMatrixf m_mtxParentAttachPrevBody;
 	
 	iPhysicsBody *mpBody;
 	cVector3f mvSize;

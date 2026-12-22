@@ -26,7 +26,7 @@
 #include "system/SerializeClass.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	
 	class cBoundingVolume;
@@ -69,7 +69,7 @@ namespace hpl {
 	friend class cMath;
 		kSerializableClassInit(cBoundingVolume)
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cBoundingVolume();
 		
 		const cVector3f& GetMax();

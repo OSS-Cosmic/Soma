@@ -32,7 +32,7 @@
 #include "scene/Light.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 class cMaterialManager;
 class cAnimationManager;
@@ -69,7 +69,7 @@ class cMesh : public iResourceBase {
   friend class cMeshEntity;
 
 public:
-  static void Reflect(hpl::ReflectContext& context);
+  static void Reflect(hpl::IReflection& context);
   cMesh(const tString &asName, const tWString &asFullPath,
         cMaterialManager *apMaterialManager,
         cAnimationManager *apAnimationManager);

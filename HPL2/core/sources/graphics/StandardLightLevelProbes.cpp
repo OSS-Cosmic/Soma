@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0
 #include "graphics/StandardLightLevelProbes.h"
+#include <algorithm>
 #include "system/Trace.h"
 
 #include "graphics/GlobalManagedSets.h"
@@ -119,7 +120,8 @@ void cStandardLightLevelProbes::AppendBinding(
                               device, const_cast<RIBuffer *>(&mResults), 0, GetResultBufferRange()));
 }
 
-bool cStandardLightLevelProbes::BeginDispatch(RICmd *cmd, uint32_t &count) {
+bool cStandardLightLevelProbes::BeginDispatch(RICmd *cmd, uint32_t &base, uint32_t &count) {
+  base = 0;
   count = 0;
   const uint64_t frame = mpGraphics->frameIndex;
   // One evaluation a frame serves every viewport: a probe is a world point.
@@ -149,8 +151,23 @@ bool cStandardLightLevelProbes::BeginDispatch(RICmd *cmd, uint32_t &count) {
       RI_RESOURCE_STATE_STORAGE_WRITE, mResultsWritten ? RI_STAGE_FRAGMENT : RI_STAGE_NONE,
       RI_STAGE_COMPUTE));
   mResultsWritten = true;
-  mDispatchCount = live;
-  count = live;
+  bool waiting = false;
+  for (uint32_t i = 0; i < live && !waiting; ++i)
+    waiting = mSlots[i].used && !mSlots[i].answered;
+  constexpr uint32_t kSlices = 4;
+  if (waiting || live <= kSlices) {
+    mDispatchBase = 0;
+    mDispatchCount = live;
+  } else {
+    const uint32_t slice = (live + kSlices - 1) / kSlices;
+    if (mNextSlice >= live)
+      mNextSlice = 0;
+    mDispatchBase = mNextSlice;
+    mDispatchCount = std::min(slice, live - mNextSlice);
+    mNextSlice += mDispatchCount;
+  }
+  base = mDispatchBase;
+  count = mDispatchCount;
   return true;
 }
 
@@ -158,7 +175,7 @@ void cStandardLightLevelProbes::EndDispatch(RICmd *cmd) {
   cmd->vk_d3d12_bufferBarrier(RIBufferBarrier(&mResults, RI_RESOURCE_STATE_STORAGE_WRITE,
                                               RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_COMPUTE,
                                               RI_STAGE_FRAGMENT));
-  for (uint32_t i = 0; i < mDispatchCount && i < mSlots.size(); ++i)
+  for (uint32_t i = mDispatchBase; i < mDispatchBase + mDispatchCount && i < mSlots.size(); ++i)
     if (mSlots[i].used)
       mSlots[i].answered = true;
   mDispatchCount = 0;

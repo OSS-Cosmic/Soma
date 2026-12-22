@@ -19,7 +19,7 @@
 #include <vector>
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cGui;
 	class cGuiSet;
@@ -31,7 +31,7 @@ namespace hpl {
 	class cImGui
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cImGui(const tString& asName, cGui* apGui, cGuiSet* apSet, cResources* apResources);
 		~cImGui();
 

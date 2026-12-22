@@ -52,7 +52,7 @@
 #include <functional>
 
 #include <tracy/Tracy.hpp>
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 #include "impl/ScriptBind.h"
 
@@ -2026,7 +2026,7 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 
 namespace hpl {
 
-void cViewport::Reflect(ReflectContext& context) {
+void cViewport::Reflect(IReflection& context) {
   auto binding = context.Class<cViewport>("cViewport");
   // SOMA effect scripts look up post effects this renderer lacks; hand out the
   // inert object instead of null so they keep running with no visible effect.
@@ -2049,6 +2049,11 @@ void cViewport::Reflect(ReflectContext& context) {
   binding.Method<&cViewport::SetPostEffectComposite>("void SetPostEffectComposite(cPostEffectComposite @apPostEffectComposite)");
   binding.Method<&cViewport::AddGuiSet>("void AddGuiSet(cGuiSet @apSet)");
   binding.Method<&cViewport::RemoveGuiSet>("void RemoveGuiSet(cGuiSet @apSet)");
+  // Same reason: inert object when there is no tone map.
+  binding.Adapter<[](cViewport* v) -> void* {
+    iPostEffect* p = v->GetToneMappingEffect();
+    return p ? (void*)p : script::NullObject();
+  }>("cPostEffect_ToneMapping@ GetToneMappingEffect()");
 }
 
 } // namespace hpl

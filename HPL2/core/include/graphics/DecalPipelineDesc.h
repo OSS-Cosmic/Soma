@@ -41,6 +41,13 @@ RIGraphicsPipelineDesc MakeDecalPipelineDesc(RI_Format_e colorFormat,
                                              DecalPipelineDesc::BlendMode mode,
                                              uint32_t vertexPresentMask);
 
+// Pipeline for Decal/DecalGlass.3d.slang: Type="Decal" decals on translucent
+// receivers, drawn into decalMul (target 0) and decalAdd (target 1) at once.
+// Position is the only vertex attribute.
+RIGraphicsPipelineDesc MakeDecalGlassPipelineDesc(RI_Format_e colorFormat,
+                                                  RI_Format_e depthFormat,
+                                                  uint32_t vertexPresentMask);
+
 } // namespace hpl
 
 #endif

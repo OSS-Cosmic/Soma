@@ -41,6 +41,7 @@
 #include "graphics/StandardHaloPass.h"
 #include "graphics/StandardMeshDecalStreams.h"
 #include "graphics/StandardDecalPass.h"
+#include "graphics/StandardDecalGlass.h"
 #include "graphics/StandardTranslucentPass.h"
 #include "graphics/StandardAmbientOcclusionPass.h"
 #include "graphics/StandardDepthOfFieldPass.h"
@@ -745,6 +746,20 @@ bool cStandardRenderer::LoadData() {
       m_meshDecalWarned = true;
     }
   }
+  // Also optional: without it Type="Decal" decals on glass are not drawn.
+  if (!m_decalGlassLoaded) {
+    auto replacement = std::make_shared<RIProgram>();
+    if (LoadDecalGlassProgram(mpGraphics, mpResources, external, *replacement)) {
+      if (m_decalGlass)
+        retire(m_decalGlass);
+      m_decalGlass = std::move(replacement);
+      m_decalGlassLoaded = true;
+    } else if (!m_decalGlassWarned) {
+      HPL_Warning("Graphics", false, "Standard renderer: DecalGlass.3d missing; Type=\"Decal\" "
+              "decals on glass disabled");
+      m_decalGlassWarned = true;
+    }
+  }
   return m_fallback && m_fallbackLoaded && m_lighting && m_lightingLoaded;
 }
 
@@ -794,6 +809,12 @@ void cStandardRenderer::DestroyData() {
         std::function<void()>([meshDecal = std::move(meshDecal),
                                device = &mpGraphics->device]() mutable {
           meshDecal->dispose(device);
+        }));
+  m_decalGlassLoaded = false;
+  if (auto decalGlass = std::move(m_decalGlass))
+    mpGraphics->graphicsDefer.push(std::function<void()>(
+        [decalGlass = std::move(decalGlass), device = &mpGraphics->device]() mutable {
+          decalGlass->dispose(device);
         }));
   if (visibility || fallback || reconstruct || lighting)
     mpGraphics->graphicsDefer.push(std::function<void()>(
@@ -2326,8 +2347,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   // deferred renderer drew them into its albedo target (RendererDeferred.cpp
   // cmdBuildPrimaryGBuffer). Standard rasterizes them into multiply/add
   // accumulators the light resolve folds into albedo, the same contract as the
-  // Hybrid composite. Both clear every frame so the resolve reads identity
-  // when nothing draws.
+  // Hybrid composite. Empty lists use the identity in the resolve.
+  uint32_t meshDecalMask = 0;
   {
     std::vector<iRenderable *> mulDecals, addDecals;
     for (iRenderable *o :
@@ -2384,14 +2405,46 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     };
     const std::vector<MeshDecalDraw> mulDraws = submitDecals(mulDecals);
     const std::vector<MeshDecalDraw> addDraws = submitDecals(addDecals);
-    if (!mulDraws.empty() || !addDraws.empty())
-      mpGraphics->globalset->flushMirrors(&mpGraphics->device);
-
+    meshDecalMask = (mulDraws.empty() ? 0u : 1u) | (addDraws.empty() ? 0u : 2u);
+    // Type="Decal" world decals on glass tint the albedo behind the pane.
+    std::vector<DecalGlassDraw> glassDraws;
+    if (m_decalGlassLoaded && apWorld->GetDecalBuffer() &&
+        apWorld->GetDecalObjectIndexBuffer()) {
+      for (iRenderable *o :
+           m_rendererList.GetRenderableItems(eRenderListType_Translucent)) {
+        if (!IsDecalGlassReceiver(o, *apWorld) ||
+            !o->UpdateGraphicsForViewport(apFrustum, 0.0f))
+          continue;
+        cMaterial *mat = o->GetMaterial();
+        auto *vb = static_cast<cVertexBuffer *>(o->GetVertexBuffer());
+        vb->SubmitToGPU(&mpGraphics->device);
+        const uint32_t materialId =
+            mpGraphics->globalset
+                ->submitMaterial(cntx, mat,
+                                 static_cast<uint32_t>(mpGraphics->frameIndex))
+                .materialId;
+        if (materialId == UINT32_MAX)
+          continue;
+        // Same slot and record as cStandardTranslucentPass, which submits this
+        // object again later in the frame.
+        ObjectSubmitDesc object;
+        object.modelMatrix = o->GetModelMatrix(apFrustum);
+        object.uvMatrix = mat->GetUvMatrix();
+        object.materialId = materialId;
+        object.dissolveAmount = o->GetCoverageAmount();
+        object.illuminationAmount = o->GetIlluminationAmount();
+        object.renderFlags = o->GetRenderFlags();
+        object.decalList = PackDecalList(*o);
+        apWorld->FillForceFieldData(object, mat, o->GetBoundingVolume());
+        const hash_t cookie = hash_u32(
+            hash_u64(HASH_INITIAL_VALUE, o->GetUniqueCookie()), paneSalt);
+        const uint32_t slot = mpGraphics->globalset->submitObject(
+            cookie, static_cast<uint32_t>(mpGraphics->frameIndex), vb, object);
+        if (slot != UINT32_MAX)
+          glassDraws.push_back({vb, slot});
+      }
+    }
     RICmd *cmd = &mpGraphics->primary.cmds[0];
-    cmd->vk_d3d12_textureBarrier(RITextureBarrier(
-        state->depthTextures[index].Get(), RI_RESOURCE_STATE_SHADER_RESOURCE,
-        RI_RESOURCE_STATE_DEPTH_READ, RI_STAGE_FRAGMENT, RI_STAGE_NONE,
-        RI_BARRIER_ASPECT_DEPTH));
     auto accumulate = [&](RITexture *texture, RITextureView *attachment,
                           float clear,
                           const std::vector<MeshDecalDraw> &draws) {
@@ -2416,51 +2469,80 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       begin.colors = &color;
       begin.depthStencil = &depth;
       cmd->vk_d3d12_beginRendering(&mpGraphics->device, begin);
-      if (!draws.empty()) {
-        RIViewport vp;
-        vp.x = 0;
-        vp.y = float(state->height);
-        vp.width = float(state->width);
-        vp.height = -float(state->height);
-        vp.depthMin = 0;
-        vp.depthMax = 1;
-        RIRect sc;
-        sc.x = 0;
-        sc.y = 0;
-        sc.width = int16_t(state->width);
-        sc.height = int16_t(state->height);
-        cmd->setViewport(&mpGraphics->device, vp);
-        cmd->setScissor(&mpGraphics->device, sc);
-        m_meshDecal->bindBindlessDescriptorSet(
-            cmd, &mpGraphics->globalset->m_bindlessSet, 0);
-        m_meshDecal->bindDescriptors(&mpGraphics->device, cmd,
-                                     mpGraphics->frameIndex, &frameBinding, 1);
-        for (const MeshDecalDraw &draw : draws) {
-          uint32_t presentMask = 0;
-          if (!BindMeshDecalStreams(cmd, mpGraphics, draw.vb, &presentMask))
-            continue;
-          m_meshDecal->bindPipeline(
-              &mpGraphics->device, cmd, HASH_INITIAL_VALUE,
-              "Standard.meshDecal",
-              MakeDecalPipelineDesc(cGraphics::PogoColorFormat,
-                                    cGraphics::DepthFormat,
-                                    MeshDecalBlend(draw.blend), presentMask));
-          cmd->drawIndexed(&mpGraphics->device,
-                           static_cast<uint32_t>(draw.vb->GetIndexNum()), 1u,
-                           0u, 0, draw.slot);
-        }
+      RIViewport vp;
+      vp.x = 0;
+      vp.y = float(state->height);
+      vp.width = float(state->width);
+      vp.height = -float(state->height);
+      vp.depthMin = 0;
+      vp.depthMax = 1;
+      RIRect sc;
+      sc.x = 0;
+      sc.y = 0;
+      sc.width = int16_t(state->width);
+      sc.height = int16_t(state->height);
+      cmd->setViewport(&mpGraphics->device, vp);
+      cmd->setScissor(&mpGraphics->device, sc);
+      m_meshDecal->bindBindlessDescriptorSet(
+          cmd, &mpGraphics->globalset->m_bindlessSet, 0);
+      m_meshDecal->bindDescriptors(&mpGraphics->device, cmd,
+                                   mpGraphics->frameIndex, &frameBinding, 1);
+      for (const MeshDecalDraw &draw : draws) {
+        uint32_t presentMask = 0;
+        if (!BindMeshDecalStreams(cmd, mpGraphics, draw.vb, &presentMask))
+          continue;
+        m_meshDecal->bindPipeline(
+            &mpGraphics->device, cmd, HASH_INITIAL_VALUE,
+            "Standard.meshDecal",
+            MakeDecalPipelineDesc(cGraphics::PogoColorFormat,
+                                  cGraphics::DepthFormat,
+                                  MeshDecalBlend(draw.blend), presentMask));
+        cmd->drawIndexed(&mpGraphics->device,
+                         static_cast<uint32_t>(draw.vb->GetIndexNum()), 1u,
+                         0u, 0, draw.slot);
       }
       cmd->vk_d3d12_endRendering(&mpGraphics->device);
       cmd->vk_d3d12_textureBarrier(RI_PogoShaderBarrier(texture, false));
     };
-    accumulate(state->decalMulTexture[index].Get(),
-               state->decalMulAttachmentView[index].Get(), 1.0f, mulDraws);
-    accumulate(state->decalAddTexture[index].Get(),
-               state->decalAddAttachmentView[index].Get(), 0.0f, addDraws);
+    if (meshDecalMask || !glassDraws.empty()) {
+      mpGraphics->globalset->flushMirrors(&mpGraphics->device);
       cmd->vk_d3d12_textureBarrier(RITextureBarrier(
-        state->depthTextures[index].Get(), RI_RESOURCE_STATE_DEPTH_READ,
-        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_NONE, RI_STAGE_FRAGMENT,
-        RI_BARRIER_ASPECT_DEPTH));
+          state->depthTextures[index].Get(), RI_RESOURCE_STATE_SHADER_RESOURCE,
+          RI_RESOURCE_STATE_DEPTH_READ, RI_STAGE_FRAGMENT, RI_STAGE_NONE,
+          RI_BARRIER_ASPECT_DEPTH));
+      if (!mulDraws.empty())
+        accumulate(state->decalMulTexture[index].Get(),
+                   state->decalMulAttachmentView[index].Get(), 1.0f, mulDraws);
+      if (!addDraws.empty())
+        accumulate(state->decalAddTexture[index].Get(),
+                   state->decalAddAttachmentView[index].Get(), 0.0f, addDraws);
+      if (!glassDraws.empty()) {
+        RITexture *targets[] = {state->decalMulTexture[index].Get(),
+                                state->decalAddTexture[index].Get()};
+        for (uint32_t t = 0; t < 2; ++t) {
+          const bool written = (meshDecalMask & (1u << t)) != 0;
+          cmd->vk_d3d12_textureBarrier(RITextureBarrier(
+              targets[t],
+              written ? RI_RESOURCE_STATE_SHADER_RESOURCE
+                      : RI_RESOURCE_STATE_UNDEFINED,
+              RI_RESOURCE_STATE_RENDER_TARGET, RI_STAGE_ALL_COMMANDS,
+              RI_STAGE_NONE, RI_BARRIER_ASPECT_COLOR));
+        }
+        RecordDecalGlass(mpGraphics, cmd, *m_decalGlass, apWorld, frameBinding,
+                         *state->decalMulAttachmentView[index],
+                         (meshDecalMask & 1u) == 0,
+                         *state->decalAddAttachmentView[index],
+                         (meshDecalMask & 2u) == 0, *state->depthView[index],
+                         state->width, state->height, glassDraws);
+        for (RITexture *target : targets)
+          cmd->vk_d3d12_textureBarrier(RI_PogoShaderBarrier(target, false));
+        meshDecalMask = 3u;
+      }
+      cmd->vk_d3d12_textureBarrier(RITextureBarrier(
+          state->depthTextures[index].Get(), RI_RESOURCE_STATE_DEPTH_READ,
+          RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_NONE, RI_STAGE_FRAGMENT,
+          RI_BARRIER_ASPECT_DEPTH));
+    }
   }
 
   gpuSection("Standard.halo");
@@ -2599,6 +2681,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   // the resolve on its full-loop path (counts read 0 is NOT that path, so only
   // dispatch when the program exists and tell the shader through the counts).
   bool lightGridBuilt = false;
+  // The resolve shades every local light itself, with or without the cascades
+  // (they only supply the lights' shadows).
   if (m_lightGridLoaded && m_lightGrid) {
     gpuSection("Standard.lightGrid");
     RICmd *cmd = &mpGraphics->primary.cmds[0];
@@ -2685,6 +2769,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         std::isfinite(m_specularIntensity) ? std::max(m_specularIntensity, 0.0f) : 1.0f;
     counts.decalSurface = decalsRendered ? 1u : 0u;
     counts.useLightGrid = lightGridBuilt ? 1u : 0u;
+    counts.meshDecalMask = meshDecalMask;
     mpGraphics->UpdateFrameUBO(&countBinding.descriptor, &counts,
                                sizeof(counts));
     RITextureView *aoInput =
@@ -2707,12 +2792,14 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         bindings[4], bindings[5], countBinding, aoBinding};
     resolveBindings.emplace_back(
         "standardDecalMulInput",
-        RIDescriptor::sampledImage(&mpGraphics->device,
-                                   state->decalMulView[index].Get()));
+        RIDescriptor::sampledImage(
+            &mpGraphics->device, (meshDecalMask & 1u) ? state->decalMulView[index].Get()
+                                                    : state->normalView[index].Get()));
     resolveBindings.emplace_back(
         "standardDecalAddInput",
-        RIDescriptor::sampledImage(&mpGraphics->device,
-                                   state->decalAddView[index].Get()));
+        RIDescriptor::sampledImage(
+            &mpGraphics->device, (meshDecalMask & 2u) ? state->decalAddView[index].Get()
+                                                    : state->normalView[index].Get()));
     // Without this frame's decal pass the shader ignores this input
     // (counts.decalSurface = 0); bind a shader-readable stand-in.
     resolveBindings.emplace_back(

@@ -23,7 +23,7 @@
 #include "scene/Light.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	//------------------------------------------
 
@@ -32,7 +32,7 @@ namespace hpl {
 	class cLightPoint : public iLight
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cLightPoint(tString asName, cResources *apResources);
 
 		// Cylinder (tube) light: length of the emitter segment along the light's

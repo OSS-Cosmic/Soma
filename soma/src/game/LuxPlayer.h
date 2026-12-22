@@ -19,7 +19,7 @@
 
 #ifndef LUX_PLAYER_H
 #define LUX_PLAYER_H
-namespace hpl { class ReflectContext; }
+namespace hpl { class IReflection; }
 
 //----------------------------------------------
 
@@ -82,7 +82,7 @@ class cLuxPlayer : public iLuxUpdateable, public iLuxCollideCallbackContainer
 friend class cLuxHelpFuncs;
 friend class cLuxPlayer_SaveData;
 public:
-  static void Reflect(hpl::ReflectContext& context);
+  static void Reflect(hpl::IReflection& context);
 	cLuxPlayer();
 	~cLuxPlayer();
 
@@ -114,6 +114,10 @@ public:
 	// Properties
 	void SetActive(bool abX){ mbActive = abX; }
 	bool IsActive(){ return mbActive;}
+
+	/** Entity_AttachToEntity("player", ...): the character body moves along with the parent's body. */
+	bool AttachToParent(iLuxEntity *apParent, const tString &asParentBody, bool abUseRotation, bool abSnapToParent);
+	void DetachFromParent(){ mlParentAttachId = -1; }
 
 	void SetHealth(float afX);
 	float GetHealth(){ return mfHealth; }
@@ -242,6 +246,7 @@ public:
 
 private:
 	void InitMembers();
+	void UpdateParentAttach();
 	void DestroyStates();
 	void UpdateCameraPosAdd(float afTimeStep);
 	void UpdateCameraRotate(float afTimeStep);
@@ -335,6 +340,11 @@ private:
 	cCamera *mpCamera;
 	iCharacterBody *mpCharBody;
 	cLuxPlayerEntityProxy *mpEntityProxy;
+
+	int mlParentAttachId;
+	tString msParentAttachBody;
+	bool mbParentAttachUseRotation;
+	cMatrixf m_mtxParentAttachPrev;
 
 	bool mbActive;
 	float mfHealth;

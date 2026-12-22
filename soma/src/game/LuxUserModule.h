@@ -11,10 +11,12 @@
 #include "LuxScriptObject.h"
 
 class asIScriptObject;
+namespace hpl { class IReflection; }
 
 class cLuxUserModule : public iLuxUpdateable
 {
 public:
+	static void Reflect(hpl::IReflection& context);
 	cLuxUserModule(const tString& asName, int alId);
 	~cLuxUserModule();
 

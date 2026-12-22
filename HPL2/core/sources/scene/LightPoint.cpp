@@ -28,7 +28,7 @@
 
 
 #include "scene/LightParameters.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 #include "scene/LightReflect.h"
 
@@ -156,7 +156,7 @@ namespace hpl {
 
 namespace hpl {
 
-void cLightPoint::Reflect(ReflectContext& context) {
+void cLightPoint::Reflect(IReflection& context) {
   auto binding = context.Class<cLightPoint>("cLightPoint");
   binding.Adapter<[](cLightPoint* p) { return script::tID::FromAddress(p); }>("tID GetID()");
   binding.Cast<iEntity3D>("iEntity3D");

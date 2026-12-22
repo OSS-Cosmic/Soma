@@ -27,13 +27,14 @@
 #include "gui/WidgetTabFrame.h"
 #include "gui/WidgetTextBox.h"
 #include "gui/WidgetWindow.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
+#include "scriptarray.h"
 
 namespace hpl {
 
 template<class T>
-static void BindWidgetMethods(ReflectContext::ClassBinding<T> binding) {
+static void BindWidgetMethods(cReflectClass<T> binding) {
   binding.template Method<&T::Update>("void Update(float afTimeStep)");
   binding.template Method<&T::Init>("void Init()");
   binding.template Method<&T::SetToolTip>("void SetToolTip(const tWString&in asToolTip)");
@@ -91,7 +92,7 @@ static void BindWidgetMethods(ReflectContext::ClassBinding<T> binding) {
 }
 
 template<class T>
-static void BindWidgetMenuMethods(ReflectContext::ClassBinding<T> binding) {
+static void BindWidgetMenuMethods(cReflectClass<T> binding) {
   binding.template Method<&T::PointIsInside>("bool PointIsInside(const cVector2f&in avPoint, bool abOnlyClipped)");
   binding.template Method<&T::AddMenuItem>("cWidgetMenuItem@ AddMenuItem(const tWString&in asText)");
   binding.template Method<&T::AddSeparator>("void AddSeparator()");
@@ -115,19 +116,19 @@ static void BindWidgetMenuMethods(ReflectContext::ClassBinding<T> binding) {
 }
 
 template<class T>
-static void BindGuiPopUpMethods(ReflectContext::ClassBinding<T> binding) {
+static void BindGuiPopUpMethods(cReflectClass<T> binding) {
   binding.template Method<&T::SetKillOnEscapeKey>("void SetKillOnEscapeKey(bool abX)");
   binding.template Method<&T::GetKillOnEscapeKey>("bool GetKillOnEscapeKey()");
   binding.template Method<&T::SetNextFocusWidget>("void SetNextFocusWidget(iWidget@ apNewFocused)");
 }
 
-void cGuiGfxAnimation::Reflect(ReflectContext& context) {
+void cGuiGfxAnimation::Reflect(IReflection& context) {
   auto binding = context.Class<cGuiGfxAnimation>("cGuiGfxAnimation");
   binding.Method<&cGuiGfxAnimation::AddFrame>("void AddFrame(int alNum)");
   binding.Method<&cGuiGfxAnimation::SetFrameLength>("void SetFrameLength(float afLength)");
 }
 
-void cGuiGfxElement::Reflect(ReflectContext& context) {
+void cGuiGfxElement::Reflect(IReflection& context) {
   auto binding = context.Class<cGuiGfxElement>("cGuiGfxElement");
   binding.Method<&cGuiGfxElement::SetOffset>("void SetOffset(const cVector3f&in avOffset)");
   binding.Method<&cGuiGfxElement::GetOffset>("const cVector3f& GetOffset()");
@@ -141,9 +142,14 @@ void cGuiGfxElement::Reflect(ReflectContext& context) {
   binding.Method<&cGuiGfxElement::SetColor>("void SetColor(const cColor &in aColor)");
   binding.Method<&cGuiGfxElement::SetFlipUvYAxis>("void SetFlipUvYAxis(bool abX)");
   binding.Method<&cGuiGfxElement::GetFlipUvYAxis>("bool GetFlipUvYAxis()");
+  binding.Adapter<[](cGuiGfxElement* self) -> const cVector2f& { // HPL2 returns it by value
+    static thread_local cVector2f vSize;
+    vSize = self->GetImageSize();
+    return vSize;
+  }>("const cVector2f& GetImageSize()");
 }
 
-void cGuiGlobalShortcut::Reflect(ReflectContext& context) {
+void cGuiGlobalShortcut::Reflect(IReflection& context) {
   auto binding = context.Class<cGuiGlobalShortcut>("cGuiGlobalShortcut");
   binding.Method<&cGuiGlobalShortcut::IsEnabled>("bool IsEnabled()");
   binding.Method<&cGuiGlobalShortcut::SetEnabled>("void SetEnabled(bool abX)");
@@ -151,7 +157,7 @@ void cGuiGlobalShortcut::Reflect(ReflectContext& context) {
   binding.Method<&cGuiGlobalShortcut::ToString>("tString ToString()");
 }
 
-void cGuiPopUpColorPicker::Reflect(ReflectContext& context) {
+void cGuiPopUpColorPicker::Reflect(IReflection& context) {
   auto binding = context.Class<cGuiPopUpColorPicker>("cGuiPopUpColorPicker");
   binding.Cast<iGuiPopUp>("iGuiPopUp");
   BindGuiPopUpMethods(binding);
@@ -162,20 +168,20 @@ void cGuiPopUpColorPicker::Reflect(ReflectContext& context) {
   binding.Method<&cGuiPopUpColorPicker::SetShowTransPreview>("void SetShowTransPreview(bool abX)");
 }
 
-void cGuiPopUpFilePicker::Reflect(ReflectContext& context) {
+void cGuiPopUpFilePicker::Reflect(IReflection& context) {
   auto binding = context.Class<cGuiPopUpFilePicker>("cGuiPopUpFilePicker");
   binding.Cast<iGuiPopUp>("iGuiPopUp");
   BindGuiPopUpMethods(binding);
   binding.Method<&cGuiPopUpFilePicker::Init>("void Init()");
 }
 
-void cGuiPopUpMessageBox::Reflect(ReflectContext& context) {
+void cGuiPopUpMessageBox::Reflect(IReflection& context) {
   auto binding = context.Class<cGuiPopUpMessageBox>("cGuiPopUpMessageBox");
   binding.Cast<iGuiPopUp>("iGuiPopUp");
   BindGuiPopUpMethods(binding);
 }
 
-void cGuiSet::Reflect(ReflectContext& context) {
+void cGuiSet::Reflect(IReflection& context) {
   auto binding = context.Class<cGuiSet>("cGuiSet");
   binding.Method<&cGuiSet::DestroyAllWidgets>("void DestroyAllWidgets()");
   binding.Method<&cGuiSet::ResetMouseOver>("void ResetMouseOver()");
@@ -238,15 +244,40 @@ void cGuiSet::Reflect(ReflectContext& context) {
   binding.Method<&cGuiSet::HasFocus>("bool HasFocus()");
   binding.Method<&cGuiSet::SetSkin>("void SetSkin(cGuiSkin@ apSkin)");
   binding.Method<&cGuiSet::GetSkin>("cGuiSkin@ GetSkin()");
+  binding.Adapter<[](cGuiSet* self) -> const cVector2f& { // HPL2 returns it by value
+    static thread_local cVector2f vSize;
+    vSize = self->GetVirtualSize();
+    return vSize;
+  }>("const cVector2f& GetVirtualSize()");
 }
 
-void cGuiSkin::Reflect(ReflectContext& context) {
+void cGuiSkin::Reflect(IReflection& context) {
   auto binding = context.Class<cGuiSkin>("cGuiSkin");
   binding.Method<&cGuiSkin::GetName>("const tString& GetName()");
   binding.Method<&cGuiSkin::LoadFromFile>("bool LoadFromFile(const tWString&in asFile)");
 }
 
-void cImGui::Reflect(ReflectContext& context) {
+// void GetFontWordWrapRows(const cImGuiFont&in, float, const tWString&in, float,
+//                          array<tWString>&out, array<bool>&out)
+static void ImGuiFontWordWrapRows(asIScriptGeneric *g) {
+  auto *self = static_cast<cImGui *>(g->GetObject());
+  const cImGuiFont &font = **static_cast<cImGuiFont **>(g->GetAddressOfArg(0));
+  float sizeMul = g->GetArgFloat(1);
+  const std::wstring &text = **static_cast<std::wstring **>(g->GetAddressOfArg(2));
+  float lineWidth = g->GetArgFloat(3);
+  auto *outLines = *static_cast<CScriptArray **>(g->GetAddressOfArg(4));
+  auto *outNewLine = g->GetArgCount() > 5 ? *static_cast<CScriptArray **>(g->GetAddressOfArg(5)) : nullptr;
+  if (self == nullptr || script::IsNullObject(self)) return;
+  std::vector<tWString> lines;
+  std::vector<bool> newLines;
+  self->GetFontWordWrapRows(font, sizeMul, text, lineWidth, lines, newLines);
+  if (outLines)
+    for (auto &l : lines) outLines->InsertLast(&l);
+  if (outNewLine)
+    for (bool b : newLines) outNewLine->InsertLast(&b);
+}
+
+void cImGui::Reflect(IReflection& context) {
   auto binding = context.Class<cImGui>("cImGui");
   binding.Method<&cImGui::Begin>("void Begin(float afTimeStep)");
   binding.Method<&cImGui::End>("void End()");
@@ -427,9 +458,12 @@ void cImGui::Reflect(ReflectContext& context) {
   binding.Method<&cImGui::GetUsedFontSize>("const cVector2f& GetUsedFontSize(const cImGuiFont&in aFont)");
   binding.Adapter<[](cImGui* self, const std::string& a0, int a1) -> unsigned long long { return self->GetIdFromNameAndCheckCollision(a0, a1); }>("uint64 GetIdFromNameAndCheckCollision(const tString&in asName, int alTableIdx)");
   binding.Method<&cImGui::DrawAll>("void DrawAll()");
+  binding.Generic("void GetFontWordWrapRows(const cImGuiFont&in aFont, float afSizeMul, const tWString&in asText, float afLineWidth, "
+                  "array<tWString> &out avLines, array<bool> &out avRowEndedWithNewLine=array<bool>())",
+                  &ImGuiFontWordWrapRows);
 }
 
-void cWidgetButton::Reflect(ReflectContext& context) {
+void cWidgetButton::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetButton>("cWidgetButton");
   binding.Cast<iWidget>("iWidget");
   BindWidgetMethods(binding);
@@ -445,7 +479,7 @@ void cWidgetButton::Reflect(ReflectContext& context) {
   binding.Method<&cWidgetButton::IsPressed>("bool IsPressed()");
 }
 
-void cWidgetCheckBox::Reflect(ReflectContext& context) {
+void cWidgetCheckBox::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetCheckBox>("cWidgetCheckBox");
   binding.Cast<iWidget>("iWidget");
   BindWidgetMethods(binding);
@@ -454,7 +488,7 @@ void cWidgetCheckBox::Reflect(ReflectContext& context) {
   binding.Method<&cWidgetCheckBox::IsChecked>("bool IsChecked()");
 }
 
-void cWidgetComboBox::Reflect(ReflectContext& context) {
+void cWidgetComboBox::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetComboBox>("cWidgetComboBox");
   binding.Cast<iWidget>("iWidget");
   BindWidgetMethods(binding);
@@ -466,7 +500,7 @@ void cWidgetComboBox::Reflect(ReflectContext& context) {
   binding.Method<&cWidgetComboBox::GetMaxShownItems>("int GetMaxShownItems()");
 }
 
-void cWidgetContextMenu::Reflect(ReflectContext& context) {
+void cWidgetContextMenu::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetContextMenu>("cWidgetContextMenu");
   binding.Cast<iWidgetMenu>("iWidgetMenu");
   binding.Cast<iWidget>("iWidget");
@@ -475,7 +509,7 @@ void cWidgetContextMenu::Reflect(ReflectContext& context) {
   binding.Method<&cWidgetContextMenu::SavePrevAttentionWidget>("void SavePrevAttentionWidget()");
 }
 
-void cWidgetDummy::Reflect(ReflectContext& context) {
+void cWidgetDummy::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetDummy>("cWidgetDummy");
   binding.Cast<iWidget>("iWidget");
   BindWidgetMethods(binding);
@@ -483,7 +517,7 @@ void cWidgetDummy::Reflect(ReflectContext& context) {
   binding.Method<&cWidgetDummy::SetEncloseChildren>("void SetEncloseChildren(bool abX)");
 }
 
-void cWidgetFrame::Reflect(ReflectContext& context) {
+void cWidgetFrame::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetFrame>("cWidgetFrame");
   binding.Cast<iWidget>("iWidget");
   BindWidgetMethods(binding);
@@ -499,14 +533,14 @@ void cWidgetFrame::Reflect(ReflectContext& context) {
   binding.Method<&cWidgetFrame::ScrollToPosition>("void ScrollToPosition(const cVector2f&in avPos)");
 }
 
-void cWidgetGroup::Reflect(ReflectContext& context) {
+void cWidgetGroup::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetGroup>("cWidgetGroup");
   binding.Cast<iWidget>("iWidget");
   BindWidgetMethods(binding);
   binding.Method<&cWidgetGroup::PointIsInside>("bool PointIsInside(const cVector2f&in avPoint, bool abOnlyClipped)");
 }
 
-void cWidgetImage::Reflect(ReflectContext& context) {
+void cWidgetImage::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetImage>("cWidgetImage");
   binding.Cast<iWidget>("iWidget");
   BindWidgetMethods(binding);
@@ -515,7 +549,7 @@ void cWidgetImage::Reflect(ReflectContext& context) {
   binding.Method<&cWidgetImage::GetImage>("cGuiGfxElement@ GetImage()");
 }
 
-void cWidgetItem::Reflect(ReflectContext& context) {
+void cWidgetItem::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetItem>("cWidgetItem");
   binding.Method<&cWidgetItem::SetIndex>("void SetIndex(int alIdx)");
   binding.Method<&cWidgetItem::GetIndex>("int GetIndex()");
@@ -532,7 +566,7 @@ void cWidgetItem::Reflect(ReflectContext& context) {
   binding.Method<&cWidgetItem::GetUserValue>("int GetUserValue()");
 }
 
-void cWidgetLabel::Reflect(ReflectContext& context) {
+void cWidgetLabel::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetLabel>("cWidgetLabel");
   binding.Cast<iWidget>("iWidget");
   BindWidgetMethods(binding);
@@ -556,14 +590,14 @@ void cWidgetLabel::Reflect(ReflectContext& context) {
   binding.Method<&cWidgetLabel::GetScrollSpeedMul>("float GetScrollSpeedMul()");
 }
 
-void cWidgetListBox::Reflect(ReflectContext& context) {
+void cWidgetListBox::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetListBox>("cWidgetListBox");
   binding.Cast<iWidget>("iWidget");
   BindWidgetMethods(binding);
   binding.Method<&cWidgetListBox::PointIsInside>("bool PointIsInside(const cVector2f&in avPoint, bool abOnlyClipped)");
 }
 
-void cWidgetMainMenu::Reflect(ReflectContext& context) {
+void cWidgetMainMenu::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetMainMenu>("cWidgetMainMenu");
   binding.Cast<iWidgetMenu>("iWidgetMenu");
   binding.Cast<iWidget>("iWidget");
@@ -571,7 +605,7 @@ void cWidgetMainMenu::Reflect(ReflectContext& context) {
   BindWidgetMenuMethods(binding);
 }
 
-void cWidgetMenuItem::Reflect(ReflectContext& context) {
+void cWidgetMenuItem::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetMenuItem>("cWidgetMenuItem");
   binding.Cast<iWidget>("iWidget");
   BindWidgetMethods(binding);
@@ -592,7 +626,7 @@ void cWidgetMenuItem::Reflect(ReflectContext& context) {
   binding.Method<&cWidgetMenuItem::GetTextLength>("float GetTextLength()");
 }
 
-void cWidgetMultiPropertyListBox::Reflect(ReflectContext& context) {
+void cWidgetMultiPropertyListBox::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetMultiPropertyListBox>("cWidgetMultiPropertyListBox");
   binding.Cast<iWidget>("iWidget");
   BindWidgetMethods(binding);
@@ -602,7 +636,7 @@ void cWidgetMultiPropertyListBox::Reflect(ReflectContext& context) {
   binding.Method<&cWidgetMultiPropertyListBox::GetItemStartPos>("cVector3f GetItemStartPos()");
 }
 
-void cWidgetSlider::Reflect(ReflectContext& context) {
+void cWidgetSlider::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetSlider>("cWidgetSlider");
   binding.Cast<iWidget>("iWidget");
   BindWidgetMethods(binding);
@@ -620,7 +654,7 @@ void cWidgetSlider::Reflect(ReflectContext& context) {
   binding.Method<&cWidgetSlider::GetButtonSize>("float GetButtonSize()");
 }
 
-void cWidgetTab::Reflect(ReflectContext& context) {
+void cWidgetTab::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetTab>("cWidgetTab");
   binding.Cast<iWidget>("iWidget");
   BindWidgetMethods(binding);
@@ -631,7 +665,7 @@ void cWidgetTab::Reflect(ReflectContext& context) {
   binding.Method<&cWidgetTab::GetParentTabFrame>("cWidgetTabFrame@ GetParentTabFrame()");
 }
 
-void cWidgetTabFrame::Reflect(ReflectContext& context) {
+void cWidgetTabFrame::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetTabFrame>("cWidgetTabFrame");
   binding.Cast<iWidget>("iWidget");
   BindWidgetMethods(binding);
@@ -648,7 +682,7 @@ void cWidgetTabFrame::Reflect(ReflectContext& context) {
   binding.Method<&cWidgetTabFrame::GetTabOnTopIndex>("int GetTabOnTopIndex()");
 }
 
-void cWidgetTextBox::Reflect(ReflectContext& context) {
+void cWidgetTextBox::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetTextBox>("cWidgetTextBox");
   binding.Cast<iWidget>("iWidget");
   BindWidgetMethods(binding);
@@ -681,7 +715,7 @@ void cWidgetTextBox::Reflect(ReflectContext& context) {
   binding.Method<&cWidgetTextBox::GetLegalCharCodeLimitEnabled>("bool GetLegalCharCodeLimitEnabled()");
 }
 
-void cWidgetWindow::Reflect(ReflectContext& context) {
+void cWidgetWindow::Reflect(IReflection& context) {
   auto binding = context.Class<cWidgetWindow>("cWidgetWindow");
   binding.Cast<iWidget>("iWidget");
   BindWidgetMethods(binding);
@@ -695,30 +729,30 @@ void cWidgetWindow::Reflect(ReflectContext& context) {
   binding.Method<&cWidgetWindow::GetEscapeKeyClosesWindow>("bool GetEscapeKeyClosesWindow()");
 }
 
-void iGuiMaterial::Reflect(ReflectContext& context) {
+void iGuiMaterial::Reflect(IReflection& context) {
   auto binding = context.Class<iGuiMaterial>("iGuiMaterial");
   binding.Method<&iGuiMaterial::GetName>("const tString& GetName()");
 }
 
-void iGuiPopUp::Reflect(ReflectContext& context) {
+void iGuiPopUp::Reflect(IReflection& context) {
   auto binding = context.Class<iGuiPopUp>("iGuiPopUp");
   BindGuiPopUpMethods(binding);
 }
 
-void iWidget::Reflect(ReflectContext& context) {
+void iWidget::Reflect(IReflection& context) {
   auto binding = context.Class<iWidget>("iWidget");
   BindWidgetMethods(binding);
   binding.Method<&iWidget::PointIsInside>("bool PointIsInside(const cVector2f&in avPoint, bool abOnlyClipped)");
 }
 
-void iWidgetMenu::Reflect(ReflectContext& context) {
+void iWidgetMenu::Reflect(IReflection& context) {
   auto binding = context.Class<iWidgetMenu>("iWidgetMenu");
   binding.Cast<iWidget>("iWidget");
   BindWidgetMethods(binding);
   BindWidgetMenuMethods(binding);
 }
 
-void ReflectGui(ReflectContext& context) {
+void ReflectGui(IReflection& context) {
   cGuiGfxAnimation::Reflect(context);
   cGuiGfxElement::Reflect(context);
   cGuiGlobalShortcut::Reflect(context);

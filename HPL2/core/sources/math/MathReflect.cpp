@@ -1,4 +1,4 @@
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 #include "math/BoundingVolume.h"
 #include "math/Frustum.h"
@@ -8,7 +8,7 @@
 
 namespace hpl {
 
-void cBoundingVolume::Reflect(ReflectContext& context) {
+void cBoundingVolume::Reflect(IReflection& context) {
   auto binding = context.Existing<cBoundingVolume>("cBoundingVolume");
   binding.Adapter<[](cBoundingVolume* self) -> cVector3f { return self->GetMax(); }>("cVector3f GetMax()");
   binding.Adapter<[](cBoundingVolume* self) -> cVector3f { return self->GetMin(); }>("cVector3f GetMin()");
@@ -24,7 +24,7 @@ void cBoundingVolume::Reflect(ReflectContext& context) {
   binding.Method<&cBoundingVolume::GetRadius>("float GetRadius()");
 }
 
-void cFrustum::Reflect(ReflectContext& context) {
+void cFrustum::Reflect(IReflection& context) {
   auto binding = context.Class<cFrustum>("cFrustum");
   binding.Adapter<[](cFrustum* self, const script::ScriptMatrix& a0, const script::ScriptMatrix& a1, float a2, float a3, float a4, float a5, const cVector3f& a6) -> void { self->SetupPerspectiveProj(a0, a1, a2, a3, a4, a5, a6); }>("void SetupPerspectiveProj(const cMatrixf&in a_mtxProj, const cMatrixf&in a_mtxView, float afFarPlane, float afNearPlane, float afFOV, float afAspect, const cVector3f &in avOrigin)");
   binding.Adapter<[](cFrustum* self, const script::ScriptMatrix& a0, const script::ScriptMatrix& a1, float a2, float a3, const cVector2f& a4, const cVector3f& a5) -> void { self->SetupOrthoProj(a0, a1, a2, a3, a4, a5); }>("void SetupOrthoProj( const cMatrixf&in a_mtxProj, const cMatrixf&in a_mtxView, float afFarPlane, float afNearPlane, const cVector2f &in avViewSize, const cVector3f &in avOrigin)");
@@ -49,7 +49,7 @@ void cFrustum::Reflect(ReflectContext& context) {
   binding.Method<&cFrustum::GetForward>("cVector3f GetForward()");
 }
 
-void cMath::Reflect(ReflectContext& context) {
+void cMath::Reflect(IReflection& context) {
   context.Function<&cMath::RandRectl>("int cMath_RandRectl(int alMin, int alMax)");
   context.Function<&cMath::RandRectf>("float cMath_RandRectf(float alMin, float alMax)");
   context.Function<&cMath::RandRectVector2f>("cVector2f cMath_RandRectVector2f(const cVector2f &in avMin, const cVector2f &in avMax)");
@@ -180,13 +180,13 @@ void cMath::Reflect(ReflectContext& context) {
   context.Function<&cMath::RGBToHexW>("tWString cMath_RGBToHexW(const cColor &in aRGB)");
 }
 
-void cQuaternion::Reflect(ReflectContext& context) {
+void cQuaternion::Reflect(IReflection& context) {
   auto binding = context.Existing<cQuaternion>("cQuaternion");
   binding.Method<&cQuaternion::Normalize>("void Normalize()");
   binding.Method<&cQuaternion::FromAngleAxis>("void FromAngleAxis(float afAngle, const cVector3f &in)");
 }
 
-void ReflectMath(ReflectContext& context) {
+void ReflectMath(IReflection& context) {
   cBoundingVolume::Reflect(context);
   cFrustum::Reflect(context);
   cMath::Reflect(context);

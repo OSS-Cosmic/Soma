@@ -25,7 +25,7 @@
 #include "system/SystemTypes.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cGuiSet;
 	class cGuiSkin;
@@ -39,7 +39,7 @@ namespace hpl {
 	{
 		friend class cWidgetMenuItem;
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		iWidgetMenu(eWidgetType aeMenuType,cGuiSet *apSet, cGuiSkin *apSkin);
 		virtual ~iWidgetMenu();
 

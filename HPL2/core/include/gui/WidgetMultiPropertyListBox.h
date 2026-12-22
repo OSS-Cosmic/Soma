@@ -23,7 +23,7 @@
 #include "gui/WidgetListBoxBase.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cWidgetLabel;
 
@@ -52,7 +52,7 @@ namespace hpl {
 	class cWidgetMultiPropertyListBox : public iWidgetListBoxBase
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cWidgetMultiPropertyListBox(cGuiSet* apSet, cGuiSkin* apSkin);
 		virtual ~cWidgetMultiPropertyListBox();
 

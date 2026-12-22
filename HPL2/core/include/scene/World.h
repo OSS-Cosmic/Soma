@@ -49,7 +49,7 @@ class XMLElement;
 }
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 class cGraphics;
 class cResources;
@@ -166,7 +166,7 @@ typedef std::vector<cStartPosEntity *>::iterator tStartPosEntityListIt;
 
 class cWorld {
 public:
-  static void Reflect(hpl::ReflectContext& context);
+  static void Reflect(hpl::IReflection& context);
   // One GPU light slot as it was uploaded last frame (LightChange.h).
   struct GpuLightPrev {
     float power = 0.0f;

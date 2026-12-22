@@ -1,4 +1,5 @@
 #include "Hpl3ScriptApi.h"
+#include "engine/Engine.h"
 #include "LuxBase.h"
 #include "LuxMap.h"
 #include "LuxMapHandler.h"
@@ -13,6 +14,9 @@
 #include "physics/PhysicsBody.h"
 #include <limits>
 #include "LuxGameplayQueryQueue.h"
+#include "Hpl3ScriptHelpers.h"
+#include "LuxMapHelper.h"
+#include "impl/ScriptBind.h"
 
 using namespace hpl;
 namespace hpl3script {
@@ -52,28 +56,6 @@ iPhysicsBody *ClosestBody(const cVector3f &start, const cVector3f &dir, float le
   if(ray.body) { distance=ray.distance; normal=ray.normal; }
   return ray.body;
 }
-void EntityClosest(iLuxEntity *e, const tString &callback, const cVector3f &start, const cVector3f &dir, float length) {
-  if(!e || IsNullObject(e) || !e->GetScriptComponent()) return;
-  float distance; cVector3f normal;
-  auto *body=ClosestBody(start,dir,length,distance,normal);
-  QueueClosest(e,callback,body!=nullptr,distance,normal,body);
-}
-bool ShapeCollision(iLuxEntity *e,iCollideShape *shape,const ScriptMatrix &matrix,cLuxMap *map) {
-  if(!e || IsNullObject(e) || !shape) return false;
-  if(!map) map=e->GetMap();
-  if(!map) return false;
-  cCollideData data; data.SetMaxSize(1);
-  for(int i=0;i<e->GetBodyNum();++i) {
-    auto *b=e->GetBody(i);
-    if(b && map->GetPhysicsWorld()->CheckShapeCollision(shape,matrix,b->GetShape(),b->GetWorldMatrix(),data,1,false)) return true;
-  }
-  return false;
-}
-bool BodyCollision(iLuxEntity *e,iPhysicsBody *b,cLuxMap *m) {
-  return b && !IsNullObject(b) && ShapeCollision(e,b->GetShape(),ScriptMatrix(b->GetWorldMatrix()),m);
-}
-bool CharacterCollision(iLuxEntity *e,iCharacterBody *b,cLuxMap *m) { return b && !IsNullObject(b) && BodyCollision(e,b->GetCurrentBody(),m); }
-bool PlayerCollision(iLuxEntity *e) { return Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpPlayer && CharacterCollision(e,Interface<cLuxBase>::Get()->mpPlayer->GetCharacterBody(),nullptr); }
 bool ClosestChar(const cVector3f &start,const cVector3f &dir,float length,bool dynamic,S_cLuxClosestCharCollider *out) {
   if(!out || IsNullObject(out)) return false;
   *out={};
@@ -85,16 +67,54 @@ bool ClosestChar(const cVector3f &start,const cVector3f &dir,float length,bool d
   out->mpBody=ray.body; out->mfDistance=ray.distance; out->mvNormal=ray.normal;
   return true;
 }
-void EntityClosestChar(iLuxEntity *e,const tString &callback,const cVector3f &start,const cVector3f &dir,float length,bool dynamic) {
-  if(!e || IsNullObject(e) || !e->GetScriptComponent()) return;
+// cGlobalScriptFuncs::GetClosestEntity (0x92f1f0): forwards to
+// cLuxMapHelper::GetClosestEntity and fills the output struct. The port's
+// helper has no interact type / line of sight filter yet.
+bool GetClosestEntity(const cVector3f &avStart, const cVector3f &avDir, float afRayLength, int, bool,
+                      S_cLuxClosestEntityData *apOut) {
+  float fDist = 0;
+  iPhysicsBody *pBody = nullptr;
+  iLuxEntity *pEntity = nullptr;
+  bool bRet = Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpMapHelper &&
+              Interface<cLuxBase>::Get()->mpMapHelper->GetClosestEntity(avStart, avDir, afRayLength, &fDist, &pBody, &pEntity);
+  if (apOut && !IsNullObject(apOut)) {
+    apOut->mfDistance = fDist;
+    apOut->mpBody = pBody;
+    apOut->mpEntity = pEntity;
+  }
+  return bRet;
+}
+
+// AngelScript releases object-handle arguments of generic calls itself after the
+// call (asCContext::CallGeneric), so the output handle must not be released here.
+void GetClosestEntityGeneric(asIScriptGeneric *g) {
+  const cVector3f &vStart = **static_cast<cVector3f **>(g->GetAddressOfArg(0));
+  const cVector3f &vDir = **static_cast<cVector3f **>(g->GetAddressOfArg(1));
+  float fLength = *static_cast<float *>(g->GetAddressOfArg(2));
+  int lType = *static_cast<int *>(g->GetAddressOfArg(3));
+  bool bLOS = *static_cast<bool *>(g->GetAddressOfArg(4));
+  void *pOut = *static_cast<void **>(g->GetAddressOfArg(5));
+  bool bRet = GetClosestEntity(vStart, vDir, fLength, lType, bLOS, static_cast<S_cLuxClosestEntityData *>(pOut));
+  g->SetReturnByte(bRet ? 1 : 0);
+}
+}
+void QueueClosestBody(iLuxEntity *e, const tString &callback, const cVector3f &start, const cVector3f &dir, float length) {
+  if(!e->GetScriptComponent()) return;
+  float distance; cVector3f normal;
+  auto *body=ClosestBody(start,dir,length,distance,normal);
+  QueueClosest(e,callback,body!=nullptr,distance,normal,body);
+}
+void QueueClosestCharCollider(iLuxEntity *e,const tString &callback,const cVector3f &start,const cVector3f &dir,float length,bool dynamic) {
+  if(!e->GetScriptComponent()) return;
   S_cLuxClosestCharCollider result;
   bool hit=ClosestChar(start,dir,length,dynamic,&result);
   QueueClosest(e,callback,hit,result.mfDistance,result.mvNormal,static_cast<iPhysicsBody*>(result.mpBody));
 }
-void PropCallback(iLuxProp *p,bool b) { if(p && !IsNullObject(p)) p->SetScriptCollisionCallbackActive(b); }
-bool PropCallbackActive(iLuxProp *p) { return p && !IsNullObject(p) && p->GetScriptCollisionCallbackActive(); }
-void PropEnable(iLuxProp *p) { if(p && !IsNullObject(p)) p->EnableBodyCollisionCallback(); }
-void PropUntilStopped(iLuxProp *p) { if(p && !IsNullObject(p)) p->EnableCharCollisionUntilStopped(); }
+bool GroundRay(const cVector3f &start,float length,bool dynamic,float &distance) {
+  S_cLuxClosestCharCollider result;
+  if(!ClosestChar(start,cVector3f(0,-1,0),length,dynamic,&result)) return false;
+  distance=result.mfDistance;
+  return true;
 }
 void ClearGameplayPhysicsQueries(cLuxMap *map) { gClosestResults.Clear(map); }
 void DeliverGameplayPhysicsQueries(cLuxMap *map) {
@@ -119,19 +139,9 @@ void DeliverGameplayPhysicsQueries(cLuxMap *map) {
     entity->GetScriptComponent()->GetObject()->CallArgs(decl.c_str(),args,4);
   });
 }
-void RegisterGameplayPhysicsFunctions(asIScriptEngine *) {
-  RegFunc("iPhysicsBody@ cLux_GetClosestBody(const cVector3f&in avStart, const cVector3f&in avDir, float afRayLength, float &out afDistance, cVector3f &out avSurfaceNormal)",&Gen<&ClosestBody>);
-  RegFunc("bool cLux_GetClosestCharCollider(const cVector3f&in avStart, const cVector3f&in avDir, float afRayLength, bool abCheckDynamic, cLuxClosestCharCollider @apOutput)",&Gen<&ClosestChar>);
-  for(const char *type : {"iLuxEntity","cLuxArea","cLuxProp","cLuxCritter","cLuxAgent","cLuxLiquidArea","cLuxSoundscapeArea","cLuxVisibilityArea","cLuxVisibilityPortal"}) {
-    RegMethod(type,"void GetClosestCharCollider(const tString&in asCallbackFunc, const cVector3f&in avStart, const cVector3f&in avDir, float afRayLength, bool abCheckDynamic)",&GenObj<&EntityClosestChar>);
-    RegMethod(type,"bool CheckBodyCollision(iPhysicsBody @apBody, cLuxMap @apMap)",&GenObj<&BodyCollision>);
-    RegMethod(type,"bool CheckCharacterCollision(iCharacterBody @apBody, cLuxMap @apMap)",&GenObj<&CharacterCollision>);
-    RegMethod(type,"bool CollidesWithPlayer()",&GenObj<&PlayerCollision>);
-    RegMethod(type,"void GetClosestBody(const tString&in asCallbackFunc, const cVector3f&in avStart, const cVector3f&in avDir, float afRayLength)",&GenObj<&EntityClosest>);
-  }
-  RegMethod("cLuxProp","void SetScriptCollisionCallbackActive(bool abX)",&GenObj<&PropCallback>);
-  RegMethod("cLuxProp","bool GetScriptCollisionCallbackActive()",&GenObj<&PropCallbackActive>);
-  RegMethod("cLuxProp","void EnableBodyCollisionCallback()",&GenObj<&PropEnable>);
-  RegMethod("cLuxProp","void EnableCharCollisionUntilStopped()",&GenObj<&PropUntilStopped>);
+void RegisterGameplayPhysicsFunctions(hpl::IReflection &reflection) {
+  reflection.RegFunc("iPhysicsBody@ cLux_GetClosestBody(const cVector3f&in avStart, const cVector3f&in avDir, float afRayLength, float &out afDistance, cVector3f &out avSurfaceNormal)",&Gen<&ClosestBody>);
+  reflection.RegFunc("bool cLux_GetClosestCharCollider(const cVector3f&in avStart, const cVector3f&in avDir, float afRayLength, bool abCheckDynamic, cLuxClosestCharCollider @apOutput)",&Gen<&ClosestChar>);
+  reflection.RegFunc("bool cLux_GetClosestEntity(const cVector3f&in avStart, const cVector3f&in avDir, float afRayLength, int alIteractType, bool abCheckLineOfSight, cLuxClosestEntityData @apOutput)",&GetClosestEntityGeneric);
 }
 }

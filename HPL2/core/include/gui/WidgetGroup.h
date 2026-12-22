@@ -24,7 +24,7 @@
 
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cWidgetLabel;
 	class cGuiGfxElement;
@@ -32,7 +32,7 @@ namespace hpl {
 	class cWidgetGroup : public iWidget
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cWidgetGroup(cGuiSet* apSet, cGuiSkin* apSkin);
 		~cWidgetGroup();
 

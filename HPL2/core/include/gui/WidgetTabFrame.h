@@ -24,7 +24,7 @@
 
 namespace hpl
 {
-  class ReflectContext;
+  class IReflection;
 
 	class cGuiSet;
 	class cGuiSkin;
@@ -89,7 +89,7 @@ namespace hpl
     friend class cWidgetTabFrame;
 	friend class cWidgetTabLabel;
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cWidgetTab(cWidgetTabFrame* apParent);
 		virtual ~cWidgetTab();
 
@@ -143,7 +143,7 @@ namespace hpl
 	friend class cWidgetTab;
 	friend class cWidgetTabLabel;
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cWidgetTabFrame(cGuiSet* apSet, cGuiSkin* apSkin);
 		virtual ~cWidgetTabFrame();
 

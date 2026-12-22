@@ -27,6 +27,7 @@
 #include "resources/XmlHelper.h"
 
 #include "LuxMap.h"
+#include "LuxAIComponents.h"
 #include "LuxPlayer.h"
 #include "LuxEffectRenderer.h"
 #include "LuxEffectHandler.h"
@@ -123,6 +124,11 @@ cLuxMapHandler::cLuxMapHandler() : iLuxUpdateable("LuxMapHandler")
 	mpSavedGameMutex = cPlatform::CreateMutEx();
 
 	//////////////////////////
+	//AI hearing
+	mpSoundReactions = std::make_unique<cLuxSoundReactions>();
+	mpSoundReactions->Load(Interface<cLuxBase>::Get()->mpGameCfg->GetString("Sound", "AIReactionSoundsFile", "sounds/ai_reaction_sounds.dat"));
+
+	//////////////////////////
 	//Variables
 	mbPausedSoundsAndMusic = false;
 	mpDataCache =NULL;
@@ -208,6 +214,14 @@ void cLuxMapHandler::RefreshToneMapGamma()
 	cPostEffectParams_ToneMap tonemapParams;
 	tonemapParams.mfGamma = Interface<cLuxBase>::Get()->mpConfigHandler->GetGamma();
 	mpPostEffect_ToneMap->SetParams(&tonemapParams);
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxMapHandler::PostUpdate(float afTimeStep)
+{
+	if(mpCurrentMap && mMapChangeData.mbActive==false && Interface<cLuxBase>::Get()->mbGamePaused==false)
+		mpCurrentMap->PostUpdate(afTimeStep);
 }
 
 //-----------------------------------------------------------------------

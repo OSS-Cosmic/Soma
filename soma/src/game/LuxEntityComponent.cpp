@@ -1,7 +1,7 @@
 #include "LuxEntityComponent.h"
 #include "LuxStateMachine.h"
 #include "LuxEntityScript.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "LuxEntity.h"
 #include "LuxProp_Script.h"
 #include "physics/CharacterBody.h"
@@ -21,167 +21,6 @@
 #include "physics/PhysicsWorld.h"
 #include "physics/PhysicsBody.h"
 #include "math/Math.h"
-iCharacterBody* cLuxCharMover::GetCharBody() {
- if(mpCharBody) return mpCharBody;
- auto* prop=dynamic_cast<cLuxProp_Script*>(mpEntity);
- return prop?prop->GetAgentCharBody():nullptr;
-}
-void cLuxCharMover::LoadFromVariables(cResourceVarsObject* v) {
- if(!v) return;
- msIdleAnim=v->GetVarString("CharMover_IdleAnim","");
- msWalkAnim=v->GetVarString("CharMover_WalkAnim","");
- msRunAnim=v->GetVarString("CharMover_RunAnim","");
- msBackwardAnim=v->GetVarString("CharMover_BackwardAnim","");
- mlMoveState=eMoveState_None;
-}
-void cLuxCharMover::StopMoving() {
- mbMoving = false;
- if (auto* body = GetCharBody()) body->SetMoveSpeed(eCharDir_Forward, 0);
-}
-void cLuxCharMover::Update(float dt) {
- auto* body=GetCharBody();
- if(!body || dt<=0 || !std::isfinite(dt)) return;
- const float fYawStart=body->GetYaw();
- UpdateMovement(body,dt);
- mfTurnSpeed=std::remainder(body->GetYaw()-fYawStart, 2.0f*luxcomponent::Pi)/dt;
- UpdateMoveAnimation(dt);
-}
-void cLuxCharMover::UpdateMovement(iCharacterBody* body, float dt) {
- if(mbTurning) body->SetYaw(luxcomponent::ApproachAngle(body->GetYaw(),mfYaw,mfTurnMul,mfTurnMax,dt));
- if(!mbMoving) return;
- cVector3f delta=mvGoal-body->GetFeetPosition();
- float distance=std::sqrt(delta.x*delta.x+delta.z*delta.z);
- if(distance<0.05f) { StopMoving(); return; }
- cVector3f direction=Steer(cVector3f(delta.x/distance,0,delta.z/distance));
- body->SetYaw(luxcomponent::ApproachAngle(body->GetYaw(),std::atan2(-direction.x,-direction.z),mfTurnMul,mfTurnMax,dt));
- // Brake while turning away from a waypoint so we do not orbit sharp corners.
- float facing=std::cos(body->GetYaw()-std::atan2(-direction.x,-direction.z));
- float speed=std::min(mfSpeed,distance/dt)*std::max(0.f,facing);
- if(mbSlow) speed=std::min(speed,distance*2.0f);
- body->SetMaxPositiveMoveSpeed(eCharDir_Forward,mfSpeed);
- body->SetMoveSpeed(eCharDir_Forward,speed);
- body->Move(eCharDir_Forward,1.0f);
-}
-
-int cLuxCharMover::PlayAnimation(const tString& name, float fade, bool loop,
-                                bool transition, const tString& callback) {
- auto* prop = dynamic_cast<iLuxProp*>(mpEntity);
- if (!prop) return -1;
- // The prop owns transitions, animation events and the map callback.
- const int index = prop->PlayAnimation(name, fade, loop, transition, callback);
- if (index >= 0) {
-  mlScriptLoop = loop ? index : -1;
-  mlMoveState = eMoveState_None;
- }
- return index;
-}
-
-void cLuxCharMover::UpdateMoveAnimation(float dt) {
- if (!mbUseMoveStateAnimations) return;
- auto* prop = dynamic_cast<iLuxProp*>(mpEntity);
- auto* body = GetCharBody();
- auto* mesh = mpEntity->GetMeshEntity();
- if (!prop || !body || !mesh) return;
- // A script animation (or a transition) owns the mesh until it ends.
- if (prop->HasPendingAnimation()) return;
- if (mlScriptLoop >= 0 && prop->GetCurrentAnimIndex() == mlScriptLoop) return;
- mlScriptLoop = -1;
-
- cVector3f vVel = body->GetVelocity(dt);
- if (mlMoveState == eMoveState_None || mlMoveState == eMoveState_Idle)
-  mfGaitVerticalSpeed = 0;
- mfGaitVerticalSpeed = luxcomponent::FilterGaitVerticalSpeed(mfGaitVerticalSpeed, vVel.y, dt);
- vVel.y = mfGaitVerticalSpeed;
- float fSpeed = vVel.Length();
- if (body->GetMoveSpeed(eCharDir_Forward) < 0) fSpeed = -fSpeed;
- const float fTurn = std::fabs(mfTurnSpeed);
-
- int lState = mlMoveState;
- switch (mlMoveState) {
- case eMoveState_Backward:
-  if (fSpeed >= mfStoppedToWalkSpeed) lState = eMoveState_Walk;
-  else if (fSpeed >= 0) lState = eMoveState_Idle;
-  break;
- case eMoveState_Idle:
-  if (fSpeed < -0.05f) lState = eMoveState_Backward;
-  else if (fSpeed >= mfStoppedToWalkSpeed || fTurn > mfTurnStoppedToWalkSpeed) lState = eMoveState_Walk;
-  break;
- case eMoveState_Walk:
-  if (fSpeed >= mfWalkToRunSpeed) lState = eMoveState_Run;
-  else if (fSpeed <= mfWalkToStoppedSpeed && fTurn < mfTurnWalkToStoppedSpeed) lState = eMoveState_Idle;
-  break;
- case eMoveState_Run:
-  if (fSpeed <= mfRunToWalkSpeed) lState = eMoveState_Walk;
-  break;
- default:
-  lState = eMoveState_Idle;
-  break;
- }
-
- if (lState != mlMoveState) {
-  mlMoveState = lState;
-  static const float kFade[] = {0.4f, 0.7f, 0.5f, 0.5f};
-  const tString* pName[] = {&msBackwardAnim, &msIdleAnim, &msWalkAnim, &msRunAnim};
-  const tString& sName = *pName[lState];
-  if (!sName.empty() && mesh->GetAnimationStateFromName(sName))
-   prop->PlayAnimation(sName, kFade[lState], true, true, "");
-  // PlayAnimation may have started a (non-looping) transition; its speed stays as authored.
-  if (prop->HasPendingAnimation()) return;
- }
-
- // Playback speed follows the measured move speed (turning in place counts too).
- if (mlMoveState == eMoveState_Idle) return;
- const int lIdx = prop->GetCurrentAnimIndex();
- cAnimationState* pAnim = lIdx >= 0 ? mesh->GetAnimationState(lIdx) : nullptr;
- if (!pAnim || !pAnim->IsActive()) return;
- float fAnimSpeed;
- if (std::fabs(fSpeed) > 0.05f) {
-  fAnimSpeed = std::max(std::fabs(fSpeed), 0.1f) * mfMoveSpeedAnimMul;
-  if (mfVerticalMoveSpeedExtraAnimMul > 0) fAnimSpeed += std::fabs(vVel.y) * mfVerticalMoveSpeedExtraAnimMul;
- } else {
-  fAnimSpeed = std::max(fTurn * 0.1f, 0.1f) * mfMoveSpeedAnimMul * 2.0f;
- }
- pAnim->SetSpeed(fAnimSpeed);
-}
-namespace {
-struct WallRay: iPhysicsRayCallback {
- iPhysicsBody* self; float distance; cVector3f normal=0;
- explicit WallRay(iPhysicsBody* body,float length):self(body),distance(length) {}
- bool BeforeIntersect(iPhysicsBody* b) { return b!=self && b->GetCollideCharacter() && b->GetCollide(); }
- bool OnIntersect(iPhysicsBody* b,cPhysicsRayParams* hit) {
-  if(BeforeIntersect(b) && hit->mfDist<distance) { distance=hit->mfDist; normal=hit->mvNormal; }
-  return true;
- }
-};
-}
-cVector3f cLuxCharMover::Steer(const cVector3f& direction) {
- auto* body=GetCharBody(); auto* self=body?body->GetCurrentBody():nullptr;
- if(!self) return direction;
- auto* world=self->GetWorld(); cVector3f result=direction, origin=body->GetPosition();
- if(mbWall && mfWallRadius>0) {
-  for(int i=0;i<mlWallSamples;++i) {
-   float angle=mlWallSamples==1?0:(float(i)/(mlWallSamples-1)-0.5f)*luxcomponent::Pi;
-   float sn=std::sin(angle), cs=std::cos(angle);
-   cVector3f ray(direction.x*cs-direction.z*sn,0,direction.x*sn+direction.z*cs);
-   WallRay hit(self,mfWallRadius);
-   world->CastRay(&hit,origin,origin+ray*mfWallRadius,true,true,false,true);
-   float weight=luxcomponent::AvoidanceWeight(hit.distance,mfWallRadius)*mfWallSteer/mlWallSamples;
-   result.x+=hit.normal.x*weight; result.z+=hit.normal.z*weight;
-  }
- }
- if(mbDynamic && mfDynamicDistance>0) {
-  for (auto* other : world->GetBodies()) {
-   if(other==self || !other->GetCollide() || !other->GetCollideCharacter() || other->GetMass()<=0 || other->GetMass()<mfDynamicMass) continue;
-   cVector3f delta=origin-other->GetWorldPosition();
-   if(std::fabs(delta.y)>body->GetSize().y) continue;
-   float d=std::sqrt(delta.x*delta.x+delta.z*delta.z);
-   if(d<0.0001f) continue;
-   float weight=luxcomponent::AvoidanceWeight(d,mfDynamicDistance)*mfDynamicSteer;
-   result.x+=delta.x/d*weight; result.z+=delta.z/d*weight;
-  }
- }
- return result;
-}
 void cLuxHeadTracker::SetTrackEntity(iLuxEntity* target) {
  mlTargetID=target && target->GetMap()==mpEntity->GetMap()?target->GetID():-1;
 }
@@ -257,7 +96,7 @@ uint64_t TimerId(const tString &name) {
 }
 } // namespace
 
-void cLuxStateMachine::Reflect(hpl::ReflectContext &context) {
+void cLuxStateMachine::Reflect(hpl::IReflection &context) {
   auto b = context.Class<cLuxStateMachine>("cLuxStateMachine");
   b.Cast<iLuxEntityComponent>("iLuxEntityComponent");
   using M = cLuxStateMachine;

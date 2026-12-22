@@ -20,6 +20,8 @@
 #include "LuxArea.h"
 
 #include "LuxMap.h"
+#include "LuxProp.h"
+#include "system/Trace.h"
 
 //////////////////////////////////////////////////////////////////////////
 // LOADER
@@ -55,6 +57,11 @@ void iLuxAreaLoader::Load(const tString &asName, int alID, bool abActive, const 
 	//////////////////
 	//Load variables
 	LoadVariables(pArea, apWorld);
+	pArea->msParentAttachEntity = GetVarString("ParentAttachEntity", "");
+	pArea->msParentAttachBody = GetVarString("ParentAttachBody", "");
+	pArea->mbParentAttachUseRotation = GetVarBool("ParentAttachUseRotation", true);
+	pArea->mbParentAttachSnap = GetVarBool("ParentAttachSnap", false);
+	pArea->mbParentAttachLocked = GetVarBool("ParentAttachLocked", false);
 	pArea->SetCollideCallbackVars(GetVarString("CC_Entities", ""), GetVarString("CC_Funcs", ""));
 
 	//////////////////////////////
@@ -91,6 +98,14 @@ iLuxArea::iLuxArea(const tString &asName, int alID, cLuxMap *apMap, eLuxAreaType
 	mfMoveLinearMaxSpeed = 0;
 	mfMoveLinearSpeed = 0;
 	mfMoveLinearSlowdownDist = 0;
+
+	mbParentAttachUseRotation = true;
+	mbParentAttachSnap = false;
+	mlParentAttachId = -1;
+	mbParentAttachLocked = false;
+	m_mtxParentAttachOffset = cMatrixf::Identity;
+	m_mtxParentAttachPrevParent = cMatrixf::Identity;
+	m_mtxParentAttachPrevBody = cMatrixf::Identity;
 }
 
 //-----------------------------------------------------------------------
@@ -182,6 +197,100 @@ void iLuxArea::MoveLinearTo(const cVector3f& avGoal, float afAcc, float afMaxSpe
 	mfMoveLinearSlowdownDist = afSlowdownDist;
 	msMoveLinearCallback = asCallback;
 	if(abResetSpeed) mfMoveLinearSpeed = 0;
+}
+
+//-----------------------------------------------------------------------
+
+bool iLuxArea::GetParentAttachMatrix(cMatrixf &a_mtxOut)
+{
+	if(msParentAttachPlayer.empty()==false)
+	{
+		if(iLuxProp::GetPlayerAttachMatrix(msParentAttachPlayer, a_mtxOut)==false) return false;
+	}
+	else
+	{
+		iPhysicsBody *pParentBody = iLuxProp::FindParentAttachBody(mpMap->GetEntityByID(mlParentAttachId), msParentAttachBody);
+		if(pParentBody==NULL) return false;
+		a_mtxOut = pParentBody->GetLocalMatrix();
+	}
+	if(mbParentAttachUseRotation==false) a_mtxOut = cMath::MatrixTranslate(a_mtxOut.GetTranslation());
+	return true;
+}
+
+void iLuxArea::AfterWorldLoad()
+{
+	if(msParentAttachEntity.empty()) return;
+
+	iLuxEntity *pParent = mpMap->GetEntityByName(msParentAttachEntity);
+	if(iLuxProp::FindParentAttachBody(pParent, msParentAttachBody)==NULL)
+	{
+		HPL_Warning("Game", false, "Area '%s': parent attach entity '%s' (body '%s') not found or has no body",
+				msName.c_str(), msParentAttachEntity.c_str(), msParentAttachBody.c_str());
+		return;
+	}
+	AttachToParentBody(pParent, msParentAttachBody, mbParentAttachUseRotation, mbParentAttachSnap, mbParentAttachLocked);
+}
+
+void iLuxArea::AttachToParentBody(iLuxEntity *apParent, const tString &asParentBody, bool abUseRotation, bool abSnapToParent, bool abLocked)
+{
+	if(iLuxProp::FindParentAttachBody(apParent, asParentBody)==NULL || mpBody==NULL || apParent==this) return;
+
+	mlParentAttachId = apParent->GetID();
+	msParentAttachPlayer = "";
+	msParentAttachBody = asParentBody;
+	mbParentAttachUseRotation = abUseRotation;
+	cMatrixf mtxParent;
+	if(GetParentAttachMatrix(mtxParent)) SetupParentAttach(mtxParent, abSnapToParent, abLocked);
+}
+
+bool iLuxArea::AttachToPlayer(const tString &asParentName, bool abUseRotation, bool abSnapToParent, bool abLocked)
+{
+	cMatrixf mtxParent;
+	if(mpBody==NULL || iLuxProp::GetPlayerAttachMatrix(asParentName, mtxParent)==false) return false;
+
+	mlParentAttachId = -1;
+	msParentAttachPlayer = asParentName;
+	msParentAttachBody = "";
+	mbParentAttachUseRotation = abUseRotation;
+	if(abUseRotation==false) mtxParent = cMath::MatrixTranslate(mtxParent.GetTranslation());
+	SetupParentAttach(mtxParent, abSnapToParent, abLocked);
+	return true;
+}
+
+void iLuxArea::SetupParentAttach(const cMatrixf &a_mtxParent, bool abSnapToParent, bool abLocked)
+{
+	mbParentAttachLocked = abLocked;
+	m_mtxParentAttachPrevParent = a_mtxParent;
+	m_mtxParentAttachPrevBody = mpBody->GetLocalMatrix();
+	m_mtxParentAttachOffset = abSnapToParent ? cMatrixf::Identity :
+		cMath::MatrixMul(cMath::MatrixInverse(m_mtxParentAttachPrevParent), m_mtxParentAttachPrevBody);
+}
+
+void iLuxArea::DetachFromParent()
+{
+	mlParentAttachId = -1;
+	msParentAttachPlayer = "";
+}
+
+void iLuxArea::UpdateParentAttach()
+{
+	if((mlParentAttachId < 0 && msParentAttachPlayer.empty()) || mpBody==NULL) return;
+
+	cMatrixf mtxParent;
+	if(GetParentAttachMatrix(mtxParent)==false)
+	{
+		DetachFromParent();
+		return;
+	}
+
+	// Something else moved the area since the last step: continue from there.
+	if(mbParentAttachLocked==false && !(mpBody->GetLocalMatrix() == m_mtxParentAttachPrevBody))
+		m_mtxParentAttachOffset = cMath::MatrixMul(cMath::MatrixInverse(m_mtxParentAttachPrevParent), mpBody->GetLocalMatrix());
+
+	m_mtxParentAttachPrevParent = mtxParent;
+	const cMatrixf mtx = cMath::MatrixMul(m_mtxParentAttachPrevParent, m_mtxParentAttachOffset);
+	if(!(mtx == mpBody->GetLocalMatrix())) mpBody->SetMatrix(mtx);
+	m_mtxParentAttachPrevBody = mpBody->GetLocalMatrix();
 }
 
 //-----------------------------------------------------------------------

@@ -46,7 +46,7 @@
 #include <algorithm>
 
 #include "scene/ParticleSystem.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 
 
@@ -272,29 +272,6 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 	    return b > a ? std::clamp((z - a) / (b - a), 0.f, 1.f)
 	                 : float(z >= b);
 	  };
-	  // Sample along the viewing direction and interpolate light levels at
-	  // each particle, as in deferred_env_particles_vtx. The field bounds
-	  // describe every viewport, so their centre cannot be used for
-	  // lighting.
-	  cVector3f probes[3];
-	  float *levels = mLightLevels;
-	  if (mAffectedByLight) {
-	    constexpr float offsets[] = {0.f, 0.3f, 0.75f};
-	    for (int i = 0; i < 3; ++i)
-	      probes[i] = frustum->GetOrigin() - frustum->GetForward() * (mSize * offsets[i]);
-	    // The renderer's light sensor (radiance cascades or ray tracing)
-	    // measures the three points with shadows and bounce light. Its answer
-	    // is a few frames old; until one arrives the field keeps its last
-	    // levels, dark at first, so it fades in rather than flashing bright in
-	    // a dark room. Retail halves each light's distance term
-	    // (GetLightLevelAtBV), hence the 0.5.
-	    auto *query = Interface<cGraphics>::Get()->lightProbe;
-	    for (int i = 0; i < 3; ++i) {
-	      cVector3f light;
-	      if (query && query->Sense(cLightProbeQuery::Key(this, i), probes[i], nullptr, light))
-	        levels[i] = 0.5f * (0.2126f * light.x + 0.7153f * light.y + 0.0721f * light.z);
-	    }
-	  }
 	  cLightSpot *spot = nullptr;
 	  if (mSpotCookie) {
 	    for (auto *light : *mpWorld->GetLightList()) {
@@ -305,6 +282,30 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 	        break;
 	      }
 	    }
+	  }
+	  if (mAffectedByLight) {
+	    // deferred_env_particles_vtx blends three light levels taken along
+	    // the view direction. Retail can afford that because its levels
+	    // include the box lights, an ambient floor around the camera. Those
+	    // are not used here, so points ahead go from a lamp to open water as
+	    // the camera turns and the whole field fades with them. Take the
+	    // light at the camera instead: the same whichever way it looks.
+	    //
+	    // The renderer's light sensor (radiance cascades or ray tracing)
+	    // measures it with shadows and bounce light. Its answer is a few
+	    // frames old; until one arrives the field keeps its last level, dark
+	    // at first, so it fades in rather than flashing bright in a dark
+	    // room. The spot light is left out because it is added per particle
+	    // below. Retail halves each light's distance term
+	    // (GetLightLevelAtBV), hence the 0.5; the clamp is the one of
+	    // Standard.particle.3d, as light grows without bound near a lamp.
+	    auto *query = Interface<cGraphics>::Get()->lightProbe;
+	    cVector3f light;
+	    if (query && query->Sense(cLightProbeQuery::Key(this, 0),
+	                              frustum->GetOrigin(), spot, light))
+	      mLightLevel = std::clamp(
+	          0.5f * (0.2126f * light.x + 0.7153f * light.y + 0.0721f * light.z),
+	          0.f, 1.f);
 	  }
 	  const float radius = std::sqrt(mvDrawSize.x * mvDrawSize.x +
 	                                 mvDrawSize.y * mvDrawSize.y);
@@ -337,15 +338,8 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 	      if (outside)
 	        continue;
 	      float alpha = fade * std::min(1.f, mIterations - i);
-	      if (mAffectedByLight) {
-	        float total = 0, weight = 0;
-	        for (int k = 0; k < 3; ++k) {
-	          float w = mSize - (pos - probes[k]).Length();
-	          total += w * levels[k];
-	          weight += w;
-	        }
-	        alpha *= weight > 1e-6f ? total / weight : 0.f;
-	      }
+	      if (mAffectedByLight)
+	        alpha *= mLightLevel;
 	      cColor tint(1, 1);
 	      if (spot && -cMath::MatrixMul(spot->GetViewMatrix(), pos).z >
 	                      spot->GetNearClipPlane()) {
@@ -1111,7 +1105,7 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 
 namespace hpl {
 
-void cEnvironmentParticles::Reflect(ReflectContext& context) {
+void cEnvironmentParticles::Reflect(IReflection& context) {
   auto binding = context.Class<cEnvironmentParticles>("cEnvironmentParticles");
   binding.Adapter<[](cEnvironmentParticles* self) -> const std::string& { return self->GetName(); }>("const tString& GetName()");
   binding.Adapter<[](cEnvironmentParticles* self, bool visible) { self->SetVisible(visible); return self->IsVisible(); }>("bool SetVisible(bool abX)");

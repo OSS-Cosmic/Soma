@@ -1,5 +1,5 @@
 // Scene script reflection: each class's Reflect lives in its own source file.
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "scene/AnimationState.h"
 #include "scene/Beam.h"
 #include "scene/BillBoard.h"
@@ -23,7 +23,7 @@
 
 namespace hpl {
 
-void ReflectScene(ReflectContext& context) {
+void ReflectScene(IReflection& context) {
   cAnimationState::Reflect(context);
   cBeam::Reflect(context);
   cBeamEnd::Reflect(context);

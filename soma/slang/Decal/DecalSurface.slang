@@ -212,11 +212,80 @@ public bool decalApplyToShading(uint decalList, float3 posW, float3 vertexNormal
 
 // ---------------------------------------------------------------------------
 // Decals on translucent receivers (window glass, GUI screens). HPL3 baked each
-// decal as a mesh on whatever it hit, glass included, and drew it as its own
-// geometry; the box projection here only reaches opaque shading, so the
-// forward translucent shaders gather the receiver's decal list themselves and
-// fold the result into their premultiplied output.
-//
+// decal as a mesh on whatever it hit, glass included, and drew it with the
+// pass of its material type:
+//   Type="Decal": into the G-buffer albedo before lighting, depth tested but
+//   not written. The pane is not in the G-buffer, so the decal tints the opaque
+//   surface behind it and takes that surface's light
+//   (decalGatherReceiverAlbedo, Decal/DecalGlass.3d.slang).
+//   Other types: their own geometry on the pane. The forward translucent
+//   shaders gather those and fold them into their premultiplied output
+//   (decalGatherTranslucent).
+
+// One decal of a translucent receiver's list, sampled at posW. Returns false
+// if it does not cover the point.
+bool decalSampleTranslucentReceiver(GpuDecal d, float3 posW, float3 normalW,
+                                    float3 cameraW, float surfaceFootprintW,
+                                    float viewDepth, out float4 texel,
+                                    out float4 source)
+{
+    texel = float4(0.0f);
+    source = float4(0.0f);
+    float3 lp;
+    if (d.diffuseTexIndex == kInvalidTextureIndex ||
+        !decalBoxHit(d, posW, normalW, lp))
+        return false;
+    // A pane is seen from both sides and carries one decal per side (the
+    // second mirrored). The baked meshes were single sided: keep the decal
+    // only for a camera in front of it along the projection axis.
+    if (mul(d.invModelMat, float4(cameraW, 1.0f)).y <= lp.y)
+        return false;
+    float2 uv = decalApplyUvMatrix(d, saturate(decalAtlasUVRaw(d, lp)));
+    float lodBase = decalTexLodBase(d.invModelMat, d.subDivX, d.subDivY,
+                                    surfaceFootprintW);
+    texel = sampleBindless2DCone(d.diffuseTexIndex, uv, lodBase);
+    float detailWeight = decalDetailWeight(d, viewDepth);
+    float3 detail = float3(0.5f);
+    if (detailWeight > 0.0f)
+        detail = sampleBindless2DCone(d.detailTexIndex, uv * d.detailUvMul,
+                                      lodBase + decalDetailLodOffset(d)).rgb;
+    source = decalSourceDisplay(d, texel, detail, detailWeight);
+    return !decalRejected(source);
+}
+
+// The receiver's Type="Decal" decals as a display-space transform of the
+// albedo behind the pane: albedo = albedo * mul + add, the contract of the
+// decalMul / decalAdd accumulators. Returns false if none covers the point.
+public bool decalGatherReceiverAlbedo(uint decalList, float3 posW, float3 normalW,
+                                      float3 cameraW, float surfaceFootprintW,
+                                      float viewDepth, out float3 mulDisplay,
+                                      out float3 addDisplay)
+{
+    mulDisplay = float3(1.0f);
+    addDisplay = float3(0.0f);
+    bool touched = false;
+    uint count = decalList & 0xFFu;
+    uint offset = decalList >> 8;
+    for (uint k = 0u; k < count; ++k)
+    {
+        GpuDecal d = gDecals[gObjectDecalIndices[offset + k]];
+        if ((d.decalConfig & kDecalConfigGBuffer) == 0u)
+            continue;
+        float4 texel, source;
+        if (!decalSampleTranslucentReceiver(d, posW, normalW, cameraW,
+                                            surfaceFootprintW, viewDepth, texel, source))
+            continue;
+        // Every blend mode is affine in the destination: f(0) is the additive
+        // term and f(1) - f(0) the factor.
+        float3 add = blendDisplaySpaceExact(d.blendMode, float3(0.0f), source);
+        float3 keep = blendDisplaySpaceExact(d.blendMode, float3(1.0f), source) - add;
+        mulDisplay *= keep;
+        addDisplay = addDisplay * keep + add;
+        touched = true;
+    }
+    return touched;
+}
+
 // The stack of decals over the receiver is kept as a lit colour (to be scaled
 // by the receiver's irradiance), an unlit colour (authored linear) and the
 // transmission left for what is underneath.
@@ -244,26 +313,12 @@ public DecalTranslucentLayer decalGatherTranslucent(uint decalList, float3 posW,
     for (uint k = 0u; k < count; ++k)
     {
         GpuDecal d = gDecals[gObjectDecalIndices[offset + k]];
-        float3 lp;
-        if (d.diffuseTexIndex == kInvalidTextureIndex ||
-            !decalBoxHit(d, posW, normalW, lp))
+        // Already in the albedo behind the pane (decalGatherReceiverAlbedo).
+        if ((d.decalConfig & kDecalConfigGBuffer) != 0u)
             continue;
-        // A pane is seen from both sides and carries one decal per side (the
-        // second mirrored). The baked meshes were single sided: keep the decal
-        // only for a camera in front of it along the projection axis.
-        if (mul(d.invModelMat, float4(cameraW, 1.0f)).y <= lp.y)
-            continue;
-        float2 uv = decalApplyUvMatrix(d, saturate(decalAtlasUVRaw(d, lp)));
-        float lodBase = decalTexLodBase(d.invModelMat, d.subDivX, d.subDivY,
-                                        surfaceFootprintW);
-        float4 texel = sampleBindless2DCone(d.diffuseTexIndex, uv, lodBase);
-        float detailWeight = decalDetailWeight(d, viewDepth);
-        float3 detail = float3(0.5f);
-        if (detailWeight > 0.0f)
-            detail = sampleBindless2DCone(d.detailTexIndex, uv * d.detailUvMul,
-                                          lodBase + decalDetailLodOffset(d)).rgb;
-        float4 source = decalSourceDisplay(d, texel, detail, detailWeight);
-        if (decalRejected(source))
+        float4 texel, source;
+        if (!decalSampleTranslucentReceiver(d, posW, normalW, cameraW,
+                                            surfaceFootprintW, viewDepth, texel, source))
             continue;
         float3 c = sRGBToLinear(saturate(source.rgb));
         float a = saturate(source.a);
@@ -285,7 +340,11 @@ public DecalTranslucentLayer decalGatherTranslucent(uint decalList, float3 posW,
         layer.lit *= keep;
         layer.unlit *= keep;
         layer.transmission *= keep;
-        if ((d.decalConfig & kDecalConfigUnlit) != 0u)
+        // An additive decal on glass is a light source, not a painted surface:
+        // retail shows the 01_02 control room window graphics at full strength
+        // over a dark hall. Lit by the pane's irradiance they all but vanish.
+        if ((d.decalConfig & kDecalConfigUnlit) != 0u ||
+            d.blendMode == kMaterialBlendModeAdd)
             layer.unlit += add;
         else
             layer.lit += add;

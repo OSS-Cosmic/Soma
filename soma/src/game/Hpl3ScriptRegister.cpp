@@ -4,19 +4,18 @@
 // Order: types, enums, interfaces, constants, hand-written implementations,
 // class-owned reflection, then a logging
 // stub for every remaining declaration from hps_api.hps. Runs through
-// hpl::script::RegisterWithProbe, which skips registrations AngelScript
+// hpl::IReflection::Register, which skips registrations AngelScript
 // rejects.
 
 #include "Hpl3ScriptApi.h"
 #include "Hpl3ScriptApi_Structs.h"
 #include "impl/ScriptBind.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 
 #include <scriptarray.h>
 
 #include <algorithm>
 #include <cstring>
-#include <map>
 #include <mutex>
 #include <set>
 #include <string>
@@ -27,10 +26,11 @@
 #include "impl/ScriptTString.h"
 
 #include "LuxEntity.h"
+#include "LuxCritter.h"
 
 using namespace hpl;
 
-void ReflectLux(ReflectContext&);
+void ReflectLux(IReflection&);
 
 namespace hpl3script {
 
@@ -163,13 +163,11 @@ void RefStructRelease(asIScriptGeneric *g) {
   }
 }
 
-// Handle casts between engine classes. The object pointer is unchanged; a
-// per-type check (SetCastCheck) can veto downcasts of real objects.
+// Handle casts between engine classes. The object pointer is unchanged.
 // Generic casts involve a script type with no C++ class, whose objects can
 // only be the inert object. A real engine object never becomes one of those
 // (their fields live in the inert object's memory): upcasts give the inert
 // object instead, downcasts give null.
-std::map<std::string, bool (*)(void *)> gCastChecks;
 void CastUp(asIScriptGeneric *g) {
   void *obj = g->GetObject();
   g->SetReturnObject(IsNullObject(obj) ? obj : NullObject());
@@ -194,10 +192,16 @@ template <eLuxEntityType Type> void CastDownEntity(asIScriptGeneric *g) {
   iLuxEntity *e = static_cast<iLuxEntity *>(obj);
   g->SetReturnObject(e && e->GetEntityType() == Type ? obj : nullptr);
 }
+// Critter fields are real members: only a real critter may pass.
+void CastDownCritter(asIScriptGeneric *g) {
+  void *obj = g->GetObject();
+  g->SetReturnObject(IsNullObject(obj) ? nullptr : LuxToCritter(static_cast<iLuxEntity *>(obj)));
+}
 asGENFUNC_t EntityDownCast(const char *derived) {
   if (std::strcmp(derived, "cLuxProp") == 0) return &CastDownEntity<eLuxEntityType_Prop>;
   if (std::strcmp(derived, "cLuxArea") == 0) return &CastDownEntity<eLuxEntityType_Area>;
-  return &CastDownEntity<eLuxEntityType_Enemy>; // critters / agents
+  if (std::strcmp(derived, "cLuxCritter") == 0) return &CastDownCritter;
+  return &CastDownEntity<eLuxEntityType_Enemy>; // agents
 }
 
 // array<T> methods SOMA's scripts use beyond the add-on.
@@ -237,31 +241,32 @@ bool SplitProp(const std::string &decl, std::string &type, std::string &name, bo
   return !name.empty() && !type.empty();
 }
 
-void ReflectAll(ReflectContext::Pass pass) {
-  ReflectContext context(pass);
-  ReflectEngine(context);
-  ReflectLux(context);
+void ReflectAll(IReflection &reflection, IReflection::Pass pass) {
+  reflection.SetPass(pass);
+  ReflectEngine(reflection);
+  ReflectLux(reflection);
 }
 
-void RegisterAll(asIScriptEngine *engine) {
+void RegisterAll(IReflection &reflection) {
+  asIScriptEngine *engine = reflection.GetScriptEngine();
   // 1. Types. Engine classes are no-refcount references: scripts only ever
   // get handles to objects the engine owns.
-  RegisterMathTypes(engine);
-  ReflectAll(ReflectContext::Pass::Declare);
+  RegisterMathTypes(reflection);
+  ReflectAll(reflection, IReflection::Pass::Declare);
   for (size_t i = 0; i < kTypeCount; ++i) {
     const TypeDecl &t = kTypes[i];
     if (t.kind == TypeKind::Ref) {
       // Only types without a native owner need a compatibility handle.
-      if (!engine->GetTypeInfoByName(t.name)) RegType(t.name, 0, asOBJ_REF | asOBJ_NOCOUNT);
+      if (!engine->GetTypeInfoByName(t.name)) reflection.RegType(t.name, 0, asOBJ_REF | asOBJ_NOCOUNT);
     }
-    else if (t.kind == TypeKind::Struct) RegType(t.name, (int)t.size, asOBJ_VALUE | asOBJ_APP_CLASS_CDAK);
-    else if (t.kind == TypeKind::RefStruct) RegType(t.name, 0, asOBJ_REF);
-    else RegInterface(t.name);
+    else if (t.kind == TypeKind::Struct) reflection.RegType(t.name, (int)t.size, asOBJ_VALUE | asOBJ_APP_CLASS_CDAK);
+    else if (t.kind == TypeKind::RefStruct) reflection.RegType(t.name, 0, asOBJ_REF);
+    else reflection.RegInterface(t.name);
   }
   // 2. Enums.
-  for (size_t i = 0; i < kEnumCount; ++i) RegEnum(kEnumNames[i]);
+  for (size_t i = 0; i < kEnumCount; ++i) reflection.RegEnum(kEnumNames[i]);
   for (size_t i = 0; i < kEnumValueCount; ++i)
-    RegEnumValue(kEnumValues[i].enumName, kEnumValues[i].name, kEnumValues[i].value);
+    reflection.RegEnumValue(kEnumValues[i].enumName, kEnumValues[i].name, kEnumValues[i].value);
 
   // 3. Struct behaviours and fields.
   for (size_t i = 0; i < kTypeCount; ++i) {
@@ -269,57 +274,57 @@ void RegisterAll(asIScriptEngine *engine) {
     if (t.kind != TypeKind::RefStruct) continue;
     std::string factory = std::string(t.name) + "@ f()";
     std::string assign = std::string(t.name) + " &opAssign(const " + t.name + " &in)";
-    RegBehave(t.name, asBEHAVE_FACTORY, factory.c_str(), &RefStructFactory);
-    RegBehave(t.name, asBEHAVE_ADDREF, "void f()", &RefStructAddRef);
-    RegBehave(t.name, asBEHAVE_RELEASE, "void f()", &RefStructRelease);
-    RegMethod(t.name, assign.c_str(), &StructAssign);
+    reflection.RegBehave(t.name, asBEHAVE_FACTORY, factory.c_str(), &RefStructFactory);
+    reflection.RegBehave(t.name, asBEHAVE_ADDREF, "void f()", &RefStructAddRef);
+    reflection.RegBehave(t.name, asBEHAVE_RELEASE, "void f()", &RefStructRelease);
+    reflection.RegMethod(t.name, assign.c_str(), &StructAssign);
   }
   for (size_t i = 0; i < kTypeCount; ++i) {
     const TypeDecl &t = kTypes[i];
     if (t.kind != TypeKind::Struct) continue;
     std::string copy = std::string("void f(const ") + t.name + " &in)";
     std::string assign = std::string(t.name) + " &opAssign(const " + t.name + " &in)";
-    RegBehave(t.name, asBEHAVE_CONSTRUCT, "void f()", &StructConstruct);
-    RegBehave(t.name, asBEHAVE_CONSTRUCT, copy.c_str(), &StructCopyConstruct);
-    RegBehave(t.name, asBEHAVE_DESTRUCT, "void f()", &StructDestruct);
-    RegMethod(t.name, assign.c_str(), &StructAssign);
+    reflection.RegBehave(t.name, asBEHAVE_CONSTRUCT, "void f()", &StructConstruct);
+    reflection.RegBehave(t.name, asBEHAVE_CONSTRUCT, copy.c_str(), &StructCopyConstruct);
+    reflection.RegBehave(t.name, asBEHAVE_DESTRUCT, "void f()", &StructDestruct);
+    reflection.RegMethod(t.name, assign.c_str(), &StructAssign);
   }
   for (size_t i = 0; i < kStructPropCount; ++i)
-    RegProp(kStructProps[i].type, kStructProps[i].decl, (int)kStructProps[i].offset);
+    reflection.RegProp(kStructProps[i].type, kStructProps[i].decl, (int)kStructProps[i].offset);
   for (size_t i = 0; i < kRefFieldPropCount; ++i)
-    RegProp(kRefFieldProps[i].type, kRefFieldProps[i].decl, (int)kRefFieldProps[i].offset);
+    reflection.RegProp(kRefFieldProps[i].type, kRefFieldProps[i].decl, (int)kRefFieldProps[i].offset);
 
   // 4. Constants, string extras, interfaces.
-  RegisterMathConstants();
-  RegisterStringExtras();
+  RegisterMathConstants(reflection);
+  RegisterStringExtras(reflection);
   for (size_t i = 0; i < kInterfaceMethodCount; ++i)
-    RegInterfaceMethod(kInterfaceMethods[i].type, kInterfaceMethods[i].decl);
+    reflection.RegInterfaceMethod(kInterfaceMethods[i].type, kInterfaceMethods[i].decl);
 
   // 5. Array extensions.
-  RegMethod("array<T>", "void insertBack(const T&in)", &ArrayInsertBack);
-  RegMethod("array<T>", "void push_back(const T&in)", &ArrayPushBack);
-  RegMethod("array<T>", "void pop_back()", &ArrayPopBack);
-  RegMethod("array<T>", "uint size() const", &ArraySize);
-  RegMethod("array<T>", "bool empty() const", &ArrayEmpty);
-  RegMethod("array<T>", "void push_front(const T&in)", &ArrayPushFront);
-  RegMethod("array<T>", "void removeFirst()", &ArrayRemoveFirst);
-  RegMethod("array<T>", "void pop_front()", &ArrayRemoveFirst);
+  reflection.RegMethod("array<T>", "void insertBack(const T&in)", &ArrayInsertBack);
+  reflection.RegMethod("array<T>", "void push_back(const T&in)", &ArrayPushBack);
+  reflection.RegMethod("array<T>", "void pop_back()", &ArrayPopBack);
+  reflection.RegMethod("array<T>", "uint size() const", &ArraySize);
+  reflection.RegMethod("array<T>", "bool empty() const", &ArrayEmpty);
+  reflection.RegMethod("array<T>", "void push_front(const T&in)", &ArrayPushFront);
+  reflection.RegMethod("array<T>", "void removeFirst()", &ArrayRemoveFirst);
+  reflection.RegMethod("array<T>", "void pop_front()", &ArrayRemoveFirst);
 
   // 6. Hand-written implementations.
-  RegisterMathFunctions(engine);
-  RegisterGameFunctions(engine);
+  RegisterMathFunctions(reflection);
+  RegisterGameFunctions(reflection);
 
   // 7. Native methods and casts precede the script-only fallback casts.
-  ReflectAll(ReflectContext::Pass::Bind);
-  auto regCast = [](const char *derived, const char *base, asGENFUNC_t up, asGENFUNC_t down) {
+  ReflectAll(reflection, IReflection::Pass::Bind);
+  auto regCast = [&reflection](const char *derived, const char *base, asGENFUNC_t up, asGENFUNC_t down) {
     std::string sUp = std::string(base) + "@ opImplCast()";
     std::string sUpConst = std::string("const ") + base + "@ opImplCast() const";
     std::string sDown = std::string(derived) + "@ opCast()";
     std::string sDownConst = std::string("const ") + derived + "@ opCast() const";
-    RegMethod(derived, sUp.c_str(), up);
-    RegMethod(derived, sUpConst.c_str(), up);
-    RegMethod(base, sDown.c_str(), down);
-    RegMethod(base, sDownConst.c_str(), down);
+    reflection.RegMethod(derived, sUp.c_str(), up);
+    reflection.RegMethod(derived, sUpConst.c_str(), up);
+    reflection.RegMethod(base, sDown.c_str(), down);
+    reflection.RegMethod(base, sDownConst.c_str(), down);
   };
   for (size_t i = 0; i < kCastCount; ++i) {
     const char *derived = kCasts[i].type, *base = kCasts[i].decl;
@@ -331,13 +336,13 @@ void RegisterAll(asIScriptEngine *engine) {
   for (size_t i = 0; i < kMethodCount; ++i) {
     asITypeInfo *ot = bListStubs ? engine->GetTypeInfoById(engine->GetTypeIdByDecl(kMethods[i].type)) : nullptr;
     const bool bExisted = ot && ot->GetMethodByDecl(kMethods[i].decl);
-    RegMethod(kMethods[i].type, kMethods[i].decl, &StubCall);
+    reflection.RegMethod(kMethods[i].type, kMethods[i].decl, &StubCall);
     if (bListStubs && !bExisted && ot && ot->GetMethodByDecl(kMethods[i].decl))
       HPL_Info("Game", "[hpl3 script] stub: %s::%s", kMethods[i].type, kMethods[i].decl);
   }
   for (size_t i = 0; i < kGlobalFunctionCount; ++i) {
     const bool bExisted = bListStubs && engine->GetGlobalFunctionByDecl(kGlobalFunctions[i]);
-    RegFunc(kGlobalFunctions[i], &StubCall);
+    reflection.RegFunc(kGlobalFunctions[i], &StubCall);
     if (bListStubs && !bExisted && engine->GetGlobalFunctionByDecl(kGlobalFunctions[i]))
       HPL_Info("Game", "[hpl3 script] stub: %s", kGlobalFunctions[i]);
   }
@@ -350,11 +355,11 @@ void RegisterAll(asIScriptEngine *engine) {
     const bool isRefType = ot && (ot->GetFlags() & asOBJ_REF) && type.back() != '@';
     std::string t = isRefType ? type + "@" : type;
     std::string getter = t + " get_" + name + "() const";
-    RegMethod(owner, getter.c_str(), &StubCall);
+    reflection.RegMethod(owner, getter.c_str(), &StubCall);
     if (!readonly) {
       const bool byRef = ot && (ot->GetFlags() & asOBJ_VALUE);
       std::string setter = "void set_" + name + "(" + (byRef ? "const " + t + " &in" : t) + ")";
-      RegMethod(owner, setter.c_str(), &StubCall);
+      reflection.RegMethod(owner, setter.c_str(), &StubCall);
     }
   }
 }
@@ -371,15 +376,8 @@ bool ConstructDefaultValue(asIScriptEngine *engine, int typeId, void *dst) {
   return true;
 }
 
-void SetCastCheck(const char *derived, bool (*check)(void *)) { gCastChecks[derived] = check; }
-
-int RegisterHpl3ScriptApi(asIScriptEngine *engine) {
-  return RegisterWithProbe(engine, &RegisterAll, "hpl3 script");
-}
-
-void LogStubSummary() {
-  std::lock_guard<std::mutex> lock(gStubMutex);
-  HPL_Info("Game", "[hpl3 script] %d distinct unimplemented functions called", (int)gStubCalls.size());
+int RegisterHpl3ScriptApi(hpl::IReflection &reflection) {
+  return reflection.Register(&RegisterAll, "hpl3 script");
 }
 
 std::string ScriptCallerInfo() {
@@ -399,11 +397,13 @@ void *NewScriptRefStruct(const char *asTypeName) {
   return t && t->kind == TypeKind::RefStruct ? NewRefStruct(t) : nullptr;
 }
 
-void *NewEntityMessageData(int alX, const std::string &asX) {
+void *NewEntityMessageData(const cLuxEntityMessage &aMessage) {
   auto *d = static_cast<S_cLuxEntityMessageData *>(NewScriptRefStruct("cLuxEntityMessageData"));
   if (d) {
-    d->mlX = alX;
-    d->msX = asX;
+    d->mvX = aMessage.mvX;
+    d->mlX = aMessage.mlX;
+    d->mID = hpl::script::tID(aMessage.mID);
+    d->msX = aMessage.msX;
   }
   return d;
 }

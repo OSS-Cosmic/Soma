@@ -19,6 +19,7 @@
 
 #include "graphics/VertexBuffer.h"
 #include "graphics/Graphics.h"
+#include "graphics/RIQuery.h"
 #include "graphics/RIRenderer.h"
 #include "graphics/RIResourceUploader.h"
 #include "math/Math.h"
@@ -30,6 +31,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 namespace hpl {
@@ -581,6 +583,10 @@ void cVertexBuffer::SubmitToGPU(RIDevice *device) {
   m_lastSubmitted = m_generation;
 }
 
+namespace {
+bool BlasCompactionSupported(RIDevice *device);
+}
+
 void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
                                 cGraphics::FrameContext *cntx) {
   // Streams must be current before any build — no-op if a prior submit (e.g.
@@ -677,6 +683,7 @@ void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
     refitDesc.scratchOffset = scratchReq.bufferOffset;
     refitDesc.scratchBuffer = &scratchReq.block.buffer;
     cmd->buildBlas(device, &refitDesc, 1);
+    ++s_blasBuildSerial;
     ++m_blasRefitCount;
     m_blasGeneration = m_geometryGeneration;
     ++s_blasRefits;
@@ -687,6 +694,7 @@ void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
   // Full build. Defer the previous BLAS + storage; an in-flight TLAS
   // build/trace may still reference them until the GPU passes this frame's
   // timeline value.
+  CancelBlasCompaction();
   if (!m_blas.isEmpty())
     pGraphics->graphicsDefer.push(m_blas);
   if (!m_blasStorage.isEmpty())
@@ -694,6 +702,7 @@ void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
   m_blas = {};
   m_blasStorage = {};
   m_blasAllowsUpdate = false;
+  const bool compact = !deforming && BlasCompactionSupported(device);
 
   RIAccelStructureDesc asDesc = {};
   asDesc.type = RI_ACCEL_STRUCTURE_TYPE_BOTTOM_LEVEL;
@@ -702,7 +711,8 @@ void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
   // frame, so they keep the faster-trace layout.
   asDesc.flags = deforming
                      ? (RI_ACCEL_BUILD_ALLOW_UPDATE | RI_ACCEL_BUILD_PREFER_FAST_BUILD)
-                     : RI_ACCEL_BUILD_PREFER_FAST_TRACE;
+                     : (RI_ACCEL_BUILD_PREFER_FAST_TRACE |
+                        (compact ? RI_ACCEL_BUILD_ALLOW_COMPACTION : 0u));
   asDesc.geometryOrInstanceNum = 1;
   asDesc.geometries = &geom;
 
@@ -781,6 +791,7 @@ void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
   buildDesc.scratchOffset = scratchReq.bufferOffset;
   buildDesc.scratchBuffer = &scratchReq.block.buffer;
   cmd->buildBlas(device, &buildDesc, 1);
+  ++s_blasBuildSerial;
 
   m_blasGeneration = m_geometryGeneration;
   m_blasAllowsUpdate = deforming;
@@ -790,6 +801,160 @@ void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
   m_blasIndexBuffer = m_indexBuffer.Get();
   m_blasUpdateScratchSize = updateScratchSize;
   m_blasRefitCount = 0;
+  m_blasStorageBytes = storageSize;
+  // The size query is recorded on a later frame, once this build has been
+  // submitted (UpdateBlasCompaction).
+  m_blasCompactState = compact ? 1 : 0;
+}
+
+namespace {
+// Compacted-size queries shared by every vertex buffer. A BLAS holds one only
+// for the few frames between its build and its compacting copy, so the pool
+// size is also the most compactions that can be in flight at once -- which
+// spreads a map load's worth of them over several frames.
+struct BlasCompactionQueries {
+  static constexpr uint32_t kQueryCount = 512;
+  RIQueryPool pool;
+  std::vector<uint32_t> free;
+  bool failed = false;
+};
+BlasCompactionQueries s_blasCompaction;
+
+bool BlasCompactionSupported(RIDevice *device) {
+  // HPL_BLAS_COMPACTION=0 keeps every BLAS as built (debug A/B).
+  static const bool kEnabled = [] {
+    const char *v = std::getenv("HPL_BLAS_COMPACTION");
+    return !(v && v[0] == '0' && v[1] == '\0');
+  }();
+  return kEnabled && !s_blasCompaction.failed &&
+         device->accelerationStructureEnabled &&
+         RIIsTargetSelected(RI_DEVICE_API_VK);
+}
+
+// Orders this frame's size queries and compacting copies after every earlier
+// acceleration-structure write on the queue. Once per frame is enough: a
+// barrier's first scope covers all commands submitted before it.
+void BlasCompactionBarrier(RICmd *cmd, cGraphics *graphics) {
+  static uint64_t s_frame = UINT64_MAX;
+  if (s_frame == graphics->frameIndex)
+    return;
+  s_frame = graphics->frameIndex;
+  cmd->vk_d3d12_memoryBarrier(
+      {RI_RESOURCE_STATE_ACCEL_WRITE, RI_RESOURCE_STATE_ACCEL_READ,
+       RI_STAGE_ACCEL_BUILD, RI_STAGE_ACCEL_BUILD});
+}
+} // namespace
+
+void cVertexBuffer::CancelBlasCompaction() {
+  // A query already recorded for this index is harmless: the next holder
+  // resets the index before writing it, and reads only after its own write.
+  if (m_blasCompactQuery != UINT32_MAX)
+    s_blasCompaction.free.push_back(m_blasCompactQuery);
+  m_blasCompactQuery = UINT32_MAX;
+  m_blasCompactState = 0;
+}
+
+void cVertexBuffer::DisposeBlasCompaction(RIDevice *device) {
+  s_blasCompaction.pool.dispose(device);
+  s_blasCompaction.free.clear();
+  s_blasCompaction.failed = false;
+}
+
+void cVertexBuffer::UpdateBlasCompaction(RICmd *cmd, RIDevice *device) {
+  if (m_blasCompactState == 0)
+    return;
+  if (m_blas.isEmpty() || !BlasCompactionSupported(device)) {
+    CancelBlasCompaction();
+    return;
+  }
+  cGraphics *pGraphics = Interface<cGraphics>::Get();
+  auto &queries = s_blasCompaction;
+
+  if (m_blasCompactState == 1) {
+    if (queries.pool.isEmpty()) {
+      if (!queries.pool.init(device, {RI_QUERY_TYPE_ACCEL_COMPACTED_SIZE,
+                                      BlasCompactionQueries::kQueryCount})) {
+        queries.failed = true;
+        CancelBlasCompaction();
+        return;
+      }
+      queries.pool.setDebugObjectName(device, "BlasCompactedSizeQueries");
+      queries.free.resize(BlasCompactionQueries::kQueryCount);
+      for (uint32_t i = 0; i < BlasCompactionQueries::kQueryCount; ++i)
+        queries.free[i] = BlasCompactionQueries::kQueryCount - 1 - i;
+    }
+    if (queries.free.empty())
+      return; // every query is in flight; try again next frame
+    m_blasCompactQuery = queries.free.back();
+    queries.free.pop_back();
+    BlasCompactionBarrier(cmd, pGraphics);
+    cmd->vk_d3d12_resetQueryPool(device, &queries.pool, m_blasCompactQuery, 1);
+    cmd->vk_writeAccelCompactedSize(device, &queries.pool, m_blasCompactQuery,
+                                    m_blas.Get());
+    m_blasCompactTimeline = pGraphics->graphicsTimeline.pending() + 1;
+    m_blasCompactState = 2;
+    return;
+  }
+
+  // The result is only this BLAS's once the submit that wrote it has finished;
+  // before that the index may still hold its previous holder's size.
+  static uint64_t s_completedFrame = UINT64_MAX, s_completed = 0;
+  if (s_completedFrame != pGraphics->frameIndex) {
+    s_completedFrame = pGraphics->frameIndex;
+    s_completed = pGraphics->graphicsTimeline.completed(device);
+  }
+  if (s_completed < m_blasCompactTimeline)
+    return;
+  uint64_t compactedSize = 0;
+  if (!queries.pool.getResults(device, m_blasCompactQuery, 1, &compactedSize))
+    return;
+  CancelBlasCompaction(); // done with the query, whatever happens below
+  if (compactedSize == 0 || compactedSize >= m_blasStorageBytes)
+    return;
+
+  ZoneScopedN("cVertexBuffer::CompactBlas");
+  auto storage = RISharedPointer<RIBuffer>(
+      device, RIBuffer::create(
+                  device, {compactedSize,
+                           RI_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE |
+                               RI_BUFFER_USAGE_DEVICE_ADDRESS,
+                           RI_MEMORY_DEVICE, 0}));
+  // Either failure leaves the uncompacted BLAS in place.
+  if (storage.isEmpty())
+    return;
+  RIAccelStructureDesc asDesc = {};
+  asDesc.type = RI_ACCEL_STRUCTURE_TYPE_BOTTOM_LEVEL;
+  asDesc.flags = m_blas->flags;
+  asDesc.storage = storage.Get();
+  asDesc.storageOffset = 0;
+  asDesc.storageSize = compactedSize;
+  RIAccelStructure compacted{};
+  if (compacted.init(device, &asDesc) != RI_SUCCESS)
+    return;
+  char dbgName[128];
+  std::snprintf(dbgName, sizeof(dbgName), "VB[%p]:BlasStorage(compact)",
+                static_cast<void *>(this));
+  storage->setDebugObjectName(device, dbgName);
+  std::snprintf(dbgName, sizeof(dbgName), "VB[%p]:Blas(compact)",
+                static_cast<void *>(this));
+  compacted.setDebugObjectName(device, dbgName);
+
+  BlasCompactionBarrier(cmd, pGraphics);
+  cmd->vk_compactAccelStructure(device, &compacted, m_blas.Get());
+
+  // The source must outlive the copy, and frames in flight still trace it.
+  pGraphics->graphicsDefer.push(m_blas);
+  pGraphics->graphicsDefer.push(m_blasStorage);
+  static int64_t s_compacted = 0, s_savedBytes = 0;
+  ++s_compacted;
+  s_savedBytes += (int64_t)(m_blasStorageBytes - compactedSize);
+  TracyPlot("BLAS compacted (cumulative)", s_compacted);
+  TracyPlot("BLAS bytes saved by compaction (cumulative)", s_savedBytes);
+  m_blas = RISharedPointer<RIAccelStructure>(device, compacted);
+  m_blasStorage = storage;
+  m_blasStorageBytes = compactedSize;
+  // New address: every TLAS holding this BLAS has to rebuild.
+  ++s_blasBuildSerial;
 }
 
 RIBuffer *cVertexBuffer::VertexElement::GetBuffer() const {
@@ -804,6 +969,7 @@ RIBuffer *cVertexBuffer::GetIndexRIBuffer() const {
 // once the GPU passes the next submit's timeline value (so an in-flight draw
 // can't read a freed handle). Called from the destructor.
 void cVertexBuffer::DeferOwnedResources() {
+  CancelBlasCompaction();
   cGraphics* pGraphics = Interface<cGraphics>::Get();
   for (auto &element : m_vertexElements) {
     if (!element.buffer.isEmpty())

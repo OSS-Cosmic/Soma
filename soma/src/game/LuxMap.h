@@ -20,7 +20,7 @@
 #ifndef LUX_MAP_H
 #define LUX_MAP_H
 
-namespace hpl { class ReflectContext; }
+namespace hpl { class IReflection; }
 
 #include <set>
 
@@ -79,7 +79,7 @@ friend class cLuxDissolveEntity;
 friend class cLuxSavedMap;
 friend class cLuxSavedGameMap;
 public:	
-  static void Reflect(hpl::ReflectContext& context);
+  static void Reflect(hpl::IReflection& context);
 	cLuxMap(const tString& asName);
 	~cLuxMap();
 
@@ -98,6 +98,8 @@ public:
 	void AddSoundscape(const cLuxSoundscapeRoom& room) { mvRooms.push_back(room); }
 	
 	void Update(float afTimeStep);
+	/** Runs after the physics step: puts attached props and areas where their parents are now. */
+	void PostUpdate(float afTimeStep);
 
 	void RunScript(const tString& asCommand);
 	void RunTimer(const tString& asTimerFunc, const tString& asTimerName);
@@ -160,6 +162,8 @@ public:
 	bool EntityExists(iLuxEntity *apEntity);
 	bool EntityWasDestroyed() const { return mbEntityWasDestroyed; }
 	const tLuxEntityList &GetEntities() const;
+	/** Lets every sound listener near avPosition react to a sound. */
+	void BroadcastSoundHeardEvent(const tString& asName, const cVector3f& avPosition, float afRadius, int alPrio, bool abPhysicsObject);
 
     void DestroyAllRopes();
 
@@ -194,6 +198,8 @@ public:
 	void SetTimerPaused(const tString& asName, bool abPaused);
 	void RestartCurrentTimer(float afNewTime=-1);
 	cLuxEventTimer* GetTimer(const tString& asName);
+	// The timer whose callback is running goes first, then the others; logs an error if there is none.
+	cLuxEventTimer* GetTimerForUserVar(const tString& asName);
 	
 	void AddDissolveEntity(cMeshEntity *apMeshEntity, float afTime);
 	/** HPL3 cLux_PreloadEntity: keeps the .ent's mesh loaded while this map exists. */

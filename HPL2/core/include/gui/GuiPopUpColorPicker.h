@@ -27,7 +27,7 @@
 namespace tinyxml2 { class XMLElement; }
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	class cGuiSet;
 	
@@ -165,7 +165,7 @@ namespace hpl {
 	{
 		friend class iGraphicPickerMode;
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cGuiPopUpColorPicker(cGraphics* apGraphics, cGuiSet* apSet, cColor* apDestColor, 
 								void *apCallbackObject, tGuiCallbackFunc apCallback, 
 								void *apUpdateColorCallbackObject, tGuiCallbackFunc apUpdateColorCallback);

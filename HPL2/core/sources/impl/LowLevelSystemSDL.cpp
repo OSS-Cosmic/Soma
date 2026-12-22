@@ -427,42 +427,6 @@ iScript *cLowLevelSystemSDL::CreateScript(const tString &asName) {
 
 //-----------------------------------------------------------------------
 
-bool cLowLevelSystemSDL::AddScriptFunc(const tString &asFuncDecl, void *pFunc) {
-  // Amnesia-era declarations use `string`; the engine's string type is
-  // `tString` (std::string, so the C++ signatures are unchanged).
-  tString sDecl;
-  sDecl.reserve(asFuncDecl.size() + 16);
-  for (size_t i = 0; i < asFuncDecl.size();) {
-    const bool bStart = i == 0 || !(isalnum((unsigned char)asFuncDecl[i - 1]) || asFuncDecl[i - 1] == '_');
-    if (bStart && asFuncDecl.compare(i, 6, "string") == 0 &&
-        (i + 6 == asFuncDecl.size() ||
-         !(isalnum((unsigned char)asFuncDecl[i + 6]) || asFuncDecl[i + 6] == '_'))) {
-      sDecl += "tString";
-      i += 6;
-    } else {
-      sDecl += asFuncDecl[i++];
-    }
-  }
-  if (mpScriptEngine->RegisterGlobalFunction(
-          sDecl.c_str(), asFUNCTION(pFunc), asCALL_STDCALL) < 0) {
-    HPL_Error("Script", false, "Couldn't add func '%s'", sDecl.c_str());
-    return false;
-  }
-
-  return true;
-}
-
-//-----------------------------------------------------------------------
-
-bool cLowLevelSystemSDL::AddScriptVar(const tString &asVarDecl, void *pVar) {
-  if (mpScriptEngine->RegisterGlobalProperty(asVarDecl.c_str(), pVar) < 0) {
-    HPL_Error("Script", false, "Couldn't add var '%s'", asVarDecl.c_str());
-    return false;
-  }
-
-  return true;
-}
-
 //-----------------------------------------------------------------------
 //////////////////////////////////////////////////////////////////////////
 // PRIVATE METHODS

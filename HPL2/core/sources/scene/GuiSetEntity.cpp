@@ -21,7 +21,7 @@
 
 #include "gui/Gui.h"
 #include "gui/GuiSet.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 
 namespace hpl {
@@ -85,7 +85,7 @@ namespace hpl {
 
 namespace hpl {
 
-void cGuiSetEntity::Reflect(ReflectContext& context) {
+void cGuiSetEntity::Reflect(IReflection& context) {
   auto binding = context.Class<cGuiSetEntity>("cGuiSetEntity");
   binding.Cast<iEntity3D>("iEntity3D");
   binding.Method<&cGuiSetEntity::GetUniqueID>("int GetUniqueID()");

@@ -1,8 +1,6 @@
 // ALTERED SOURCE VERSION of the AngelScript 2.28.1 scriptstdstring add-on:
 // registers std::string under SOMA's (HPL3) type name `tString` instead of
-// `string`. The engine's script functions use `tString` (Amnesia-era
-// declarations written with `string` are rewritten by
-// cLowLevelSystemSDL::AddScriptFunc).
+// `string`.
 //
 // Script std::string
 //

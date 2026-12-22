@@ -24,7 +24,7 @@
 #include "physics/PhysicsMaterial.h"
 
 namespace hpl {
-  class ReflectContext;
+  class IReflection;
 
 	
 	#define eRollAxisFlag_X		1
@@ -43,7 +43,7 @@ namespace hpl {
 	{
 	friend class cSurfaceData;
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		
 		float GetMinSpeed(){ return mfMinSpeed;}
 
@@ -71,7 +71,7 @@ namespace hpl {
 	class cSurfaceData
 	{
 	public:
-		static void Reflect(hpl::ReflectContext& context);
+		static void Reflect(hpl::IReflection& context);
 		cSurfaceData(const tString &asName, cPhysics *apPhysics,cResources *apResources);
 		~cSurfaceData();
 

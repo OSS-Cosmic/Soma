@@ -118,6 +118,27 @@ void iLuxEntity::UpdateLogic(float afTimeStep)
 
 	for(size_t i=0, n=mvComponents.size(); i<n; ++i) mvComponents[i]->Update(afTimeStep);
  if(mpScriptComponent) mpScriptComponent->Update(afTimeStep);
+	DeliverMessages();
+}
+
+void iLuxEntity::DeliverMessages()
+{
+	if(mvMessages.empty() && mvScriptCalls.empty()) return;
+	// Messages sent by a handler wait for the next update.
+	std::vector<cLuxEntityMessage> vMessages;
+	std::vector<std::function<void(cLuxEntityScript&)>> vCalls;
+	vMessages.swap(mvMessages);
+	vCalls.swap(mvScriptCalls);
+	for(const cLuxEntityMessage& message : vMessages)
+	{
+		if(mpScriptComponent==NULL || mbActive==false) return;
+		mpScriptComponent->OnRecieveMessage(message);
+	}
+	for(auto& call : vCalls)
+	{
+		if(mpScriptComponent==NULL || mbActive==false) return;
+		call(*mpScriptComponent);
+	}
 }
 
 void iLuxEntity::PostUpdateLogic(float afTimeStep)
@@ -176,6 +197,11 @@ void iLuxEntity::SetActive(bool abX)
 	if(mbActive == abX) return;
 
 	mbActive = abX;
+	if(abX == false)
+	{
+		mvMessages.clear();
+		mvScriptCalls.clear();
+	}
 
 	OnSetActive(abX);
 	if(mpScriptComponent) mpScriptComponent->OnSetActive(abX);

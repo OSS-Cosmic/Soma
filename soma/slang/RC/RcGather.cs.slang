@@ -4,6 +4,9 @@
 // Reuse the merged directional samples across all sixteen convolutions.
 groupshared float4 samples[16];
 groupshared float4 directions[16];
+// Light visibility (RcTypes.h): each lane's bin and directional light.
+groupshared uint visibility[16];
+groupshared uint sunVisibility[16];
 
 [shader("compute")]
 [numthreads(16,1,1)]
@@ -15,7 +18,38 @@ void rcGather(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
     float inv = rsqrt(dot(v,v));
     directions[lane] = float4(v*inv,inv*inv*inv);
     samples[lane] = rcUnpack(gRcDirections[2*(rcDirOffset(slot,0)+lane)+1].zw);
+    // Two bins share a history word, so each lane folds its own and the even
+    // lanes write the pair after the barrier.
+    uint vis = rcVis(slot);
+    bool claimed = gRcCache[slot*8+7] <= 2u;
+    visibility[lane] = rcVisBlend((gRcCache[vis+kRcVisHistoryAt+lane/2u] >> (16u*(lane&1u))) & 65535u,
+                                  gRcCache[vis+lane],claimed);
+    gRcCache[vis+lane] = 0u;
+    sunVisibility[lane] = 0u;
+    if (lane < kRcVisSuns)
+    {
+        sunVisibility[lane] = rcVisBlend((gRcCache[vis+kRcVisSunHistoryAt] >> (16u*lane)) & 65535u,
+                                         gRcCache[vis+kRcVisBins+lane],claimed);
+        gRcCache[vis+kRcVisBins+lane] = 0u;
+    }
     GroupMemoryBarrierWithGroupSync();
+    if ((lane & 1u) == 0u)
+        gRcCache[vis+kRcVisHistoryAt+lane/2u] = visibility[lane] | (visibility[lane+1u] << 16u);
+    if (lane == 0u)
+    {
+        gRcCache[vis+kRcVisSunHistoryAt] = sunVisibility[0] | (sunVisibility[1] << 16u);
+        // Mean normal of the surfaces that fed the probe (rcVisAgreement).
+        uint count = gRcCache[vis+kRcVisNormalAt+1u];
+        uint held = claimed ? 0u : gRcCache[vis+kRcVisNormalAt+2u];
+        if (count > 0u)
+        {
+            float3 mean = rcVisNormalMean(gRcCache[vis+kRcVisNormalAt],count);
+            held = rcVisNormalPack(held == 0u ? mean : lerp(rcVisNormalUnpack(held),mean,0.25f));
+        }
+        gRcCache[vis+kRcVisNormalAt+2u] = held;
+        gRcCache[vis+kRcVisNormalAt] = 0u;
+        gRcCache[vis+kRcVisNormalAt+1u] = 0u;
+    }
     float4 result = float4(0);
     float total = 0;
     for (uint i=0; i<16; ++i)

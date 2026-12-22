@@ -22,7 +22,7 @@
 #include "math/Math.h"
 
 #include "system/LowLevelSystem.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 #include "impl/ScriptChildIterator.h"
 
@@ -382,7 +382,7 @@ namespace hpl {
 namespace hpl {
 
 // cEntity3DIterator: cursor over a snapshot of an entity's children (impl/ScriptChildIterator.h).
-static void ReflectEntity3DIterator(ReflectContext& context) {
+static void ReflectEntity3DIterator(IReflection& context) {
   using C = script::ScriptChildCursor;
   auto binding = context.Class<C>("cEntity3DIterator");
   binding.Adapter<[](C* it) { return it->index < it->children.size(); }>("bool HasNext()");
@@ -390,7 +390,7 @@ static void ReflectEntity3DIterator(ReflectContext& context) {
   binding.Adapter<[](C* it) -> iEntity3D* { return it->index < it->children.size() ? it->children[it->index] : nullptr; }>("iEntity3D@ PeekNext()");
 }
 
-void iEntity3D::Reflect(ReflectContext& context) {
+void iEntity3D::Reflect(IReflection& context) {
   ReflectEntity3DIterator(context);
   auto binding = context.Class<iEntity3D>("iEntity3D");
   binding.Adapter<&script::GetChildIterator<iEntity3D>>("cEntity3DIterator@ GetChildIterator()");

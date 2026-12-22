@@ -1,10 +1,11 @@
-// Probed AngelScript registration (see impl/ScriptBind.h).
+// Probed AngelScript registration (cReflection, see engine/Engine.h).
 //
 // AngelScript sets a sticky "configuration failed" flag on any registration
 // error, after which no module builds. So the whole sequence first runs on a
 // throwaway probe engine; whatever fails there is skipped on the real engine
 // and reported once.
 
+#include "engine/Engine.h"
 #include "impl/ScriptBind.h"
 
 #include <scriptarray.h>
@@ -20,40 +21,25 @@
 #include "impl/ScriptTString.h"
 #include "system/LowLevelSystem.h"
 
-namespace hpl::script {
+namespace hpl {
 
 // --------------------------------------------------------------------------
-// Registrar
+// cReflection
 
-namespace {
-
-struct Registrar {
-  asIScriptEngine *engine = nullptr;
-  bool probe = false;
-  const std::set<std::string> *skip = nullptr;
-  std::vector<std::string> failed;
-  int registered = 0;
-  // Global function signatures without return type ("Foo(int, float)"):
-  // recorded by the probe for each decl, and the set already present in the
-  // real engine (AngelScript rejects overloads differing only in return type).
-  std::map<std::string, std::string> *canon = nullptr;
-  std::set<std::string> existing;
-};
-Registrar *gReg = nullptr;
-
-template <class F> bool Do(const char *type, const char *decl, F &&call) {
+template <class F>
+bool cReflection::Do(const char *type, const char *decl, F &&call) {
   std::string key = std::string(type ? type : "") + "|" + decl;
-  if (gReg->skip && gReg->skip->count(key))
+  if (m_setSkip.count(key))
     return false;
-  int r = call();
-  if (r < 0) {
-    gReg->failed.push_back(key);
+  if (call() < 0) {
+    mvFailed.push_back(key);
     return false;
   }
-  if (r >= 0)
-    ++gReg->registered;
+  ++mlRegistered;
   return true;
 }
+
+namespace {
 
 std::string FuncName(const char *decl) {
   const char *p = std::strchr(decl, '(');
@@ -88,12 +74,14 @@ int ParamCount(const char *decl) {
   return any ? n + 1 : 0;
 }
 
+} // namespace
+
 // True when `type` already has a method with this name and parameter count;
 // used so stubs never shadow or collide with hand-written methods (the dump's
 // const markers do not always match what scripts need).
-bool HasMethodNamed(const char *type, const char *decl) {
+bool cReflection::HasMethodNamed(const char *type, const char *decl) {
   asITypeInfo *ot =
-      gReg->engine->GetTypeInfoById(gReg->engine->GetTypeIdByDecl(type));
+      mpScriptEngine->GetTypeInfoById(mpScriptEngine->GetTypeIdByDecl(type));
   if (!ot)
     return false;
   std::string name = FuncName(decl);
@@ -106,88 +94,86 @@ bool HasMethodNamed(const char *type, const char *decl) {
   return false;
 }
 
-} // namespace
-
-asIScriptEngine *RegEngine() { return gReg->engine; }
-
-bool RegType(const char *name, int size, asDWORD flags) {
+bool cReflection::RegType(const char *name, int size, unsigned int flags) {
   return Do("type", name, [&] {
-    return gReg->engine->RegisterObjectType(name, size, flags);
+    return mpScriptEngine->RegisterObjectType(name, size, flags);
   });
 }
-bool RegInterface(const char *name) {
+bool cReflection::RegInterface(const char *name) {
   return Do("interface", name,
-            [&] { return gReg->engine->RegisterInterface(name); });
+            [&] { return mpScriptEngine->RegisterInterface(name); });
 }
-bool RegInterfaceMethod(const char *type, const char *decl) {
+bool cReflection::RegInterfaceMethod(const char *type, const char *decl) {
   return Do(type, decl,
-            [&] { return gReg->engine->RegisterInterfaceMethod(type, decl); });
+            [&] { return mpScriptEngine->RegisterInterfaceMethod(type, decl); });
 }
-bool RegEnum(const char *name) {
-  return Do("enum", name, [&] { return gReg->engine->RegisterEnum(name); });
+bool cReflection::RegEnum(const char *name) {
+  return Do("enum", name, [&] { return mpScriptEngine->RegisterEnum(name); });
 }
-bool RegEnumValue(const char *type, const char *name, int value) {
+bool cReflection::RegEnumValue(const char *type, const char *name, int value) {
   return Do(type, name,
-            [&] { return gReg->engine->RegisterEnumValue(type, name, value); });
+            [&] { return mpScriptEngine->RegisterEnumValue(type, name, value); });
 }
-std::string SignatureNoReturn(asIScriptFunction *f) {
+static std::string SignatureNoReturn(asIScriptFunction *f) {
   std::string d = f->GetDeclaration(false, false);
   size_t p = d.find(std::string(f->GetName()) + "(");
   return p == std::string::npos ? d : d.substr(p);
 }
 
-bool RegFunc(const char *decl, asGENFUNC_t f) {
-  if (gReg->engine->GetGlobalFunctionByDecl(decl))
+bool cReflection::RegFunc(const char *decl, tReflectFunc f) {
+  if (mpScriptEngine->GetGlobalFunctionByDecl(decl))
     return true;
-  if (!gReg->probe && gReg->canon) {
-    auto it = gReg->canon->find(decl);
-    if (it != gReg->canon->end() && gReg->existing.count(it->second))
+  if (!mbProbe) {
+    auto it = m_mapCanon.find(decl);
+    if (it != m_mapCanon.end() && m_setExisting.count(it->second))
       return true;
   }
   bool ok = Do(nullptr, decl, [&] {
-    return gReg->engine->RegisterGlobalFunction(decl, asFUNCTION(f),
+    return mpScriptEngine->RegisterGlobalFunction(decl, asFUNCTION(f),
                                                 asCALL_GENERIC);
   });
   if (ok) {
-    if (asIScriptFunction *fn = gReg->engine->GetGlobalFunctionByDecl(decl)) {
+    if (asIScriptFunction *fn = mpScriptEngine->GetGlobalFunctionByDecl(decl)) {
       std::string sig = SignatureNoReturn(fn);
-      gReg->existing.insert(sig);
-      if (gReg->probe && gReg->canon)
-        (*gReg->canon)[decl] = sig;
+      m_setExisting.insert(sig);
+      if (mbProbe)
+        m_mapCanon[decl] = sig;
     }
   }
   return ok;
 }
-bool RegMethod(const char *type, const char *decl, asGENFUNC_t f) {
+bool cReflection::RegMethod(const char *type, const char *decl, tReflectFunc f) {
   if (HasMethodNamed(type, decl)) {
     // Same name and arity already there: only a distinct overload may be added.
     asITypeInfo *ot =
-        gReg->engine->GetTypeInfoById(gReg->engine->GetTypeIdByDecl(type));
+        mpScriptEngine->GetTypeInfoById(mpScriptEngine->GetTypeIdByDecl(type));
     if (!ot || ot->GetMethodByDecl(decl))
       return true;
   }
   return Do(type, decl, [&] {
-    return gReg->engine->RegisterObjectMethod(type, decl, asFUNCTION(f),
+    return mpScriptEngine->RegisterObjectMethod(type, decl, asFUNCTION(f),
                                               asCALL_GENERIC);
   });
 }
-bool RegBehave(const char *type, asEBehaviours b, const char *decl,
-               asGENFUNC_t f) {
-  std::string key = std::to_string((int)b) + ":" + decl;
+bool cReflection::RegBehave(const char *type, int b, const char *decl,
+               tReflectFunc f) {
+  std::string key = std::to_string(b) + ":" + decl;
   return Do(type, key.c_str(), [&] {
-    return gReg->engine->RegisterObjectBehaviour(type, b, decl, asFUNCTION(f),
+    return mpScriptEngine->RegisterObjectBehaviour(type, (asEBehaviours)b, decl, asFUNCTION(f),
                                                  asCALL_GENERIC);
   });
 }
-bool RegProp(const char *type, const char *decl, int offset) {
+bool cReflection::RegProp(const char *type, const char *decl, int offset) {
   return Do(type, decl, [&] {
-    return gReg->engine->RegisterObjectProperty(type, decl, offset);
+    return mpScriptEngine->RegisterObjectProperty(type, decl, offset);
   });
 }
-bool RegGlobalProp(const char *decl, void *p) {
+bool cReflection::RegGlobalProp(const char *decl, void *p) {
   return Do("global", decl,
-            [&] { return gReg->engine->RegisterGlobalProperty(decl, p); });
+            [&] { return mpScriptEngine->RegisterGlobalProperty(decl, p); });
 }
+
+namespace script {
 
 namespace {
 alignas(16) unsigned char gNullObject[kNullObjectSize];
@@ -289,48 +275,48 @@ void RegisterArrayType(asIScriptEngine *engine) {
   (void)r;
 }
 
-int RegisterWithProbe(asIScriptEngine *engine,
-                      void (*registerAll)(asIScriptEngine *), const char *tag) {
+} // namespace script
+
+int cReflection::Register(void (*registerAll)(IReflection &),
+                          const char *tag) {
   // Probe pass.
   asIScriptEngine *probe = asCreateScriptEngine(ANGELSCRIPT_VERSION);
-  probe->SetMessageCallback(asFUNCTION(ProbeMessage), nullptr, asCALL_CDECL);
+  probe->SetMessageCallback(asFUNCTION(script::ProbeMessage), nullptr, asCALL_CDECL);
   probe->SetEngineProperty(
       asEP_ALLOW_UNSAFE_REFERENCES,
-      engine->GetEngineProperty(asEP_ALLOW_UNSAFE_REFERENCES));
+      mpScriptEngine->GetEngineProperty(asEP_ALLOW_UNSAFE_REFERENCES));
   probe->SetEngineProperty(
       asEP_USE_CHARACTER_LITERALS,
-      engine->GetEngineProperty(asEP_USE_CHARACTER_LITERALS));
+      mpScriptEngine->GetEngineProperty(asEP_USE_CHARACTER_LITERALS));
   probe->SetEngineProperty(asEP_HPL_LEGACY_COMPAT,
-                           engine->GetEngineProperty(asEP_HPL_LEGACY_COMPAT));
-  RegisterArrayType(probe);
+                           mpScriptEngine->GetEngineProperty(asEP_HPL_LEGACY_COMPAT));
+  script::RegisterArrayType(probe);
   RegisterScriptTString(probe);
-  std::map<std::string, std::string> canon;
-  Registrar probeReg;
-  probeReg.engine = probe;
-  probeReg.probe = true;
-  probeReg.canon = &canon;
-  gReg = &probeReg;
-  registerAll(probe);
+  cReflection probeReg(probe);
+  probeReg.mbProbe = true;
+  registerAll(probeReg);
   probe->Release();
 
-  std::set<std::string> skip(probeReg.failed.begin(), probeReg.failed.end());
-  Registrar reg;
-  reg.engine = engine;
-  reg.skip = &skip;
-  reg.canon = &canon;
-  for (asUINT i = 0; i < engine->GetGlobalFunctionCount(); ++i)
-    reg.existing.insert(SignatureNoReturn(engine->GetGlobalFunctionByIndex(i)));
-  gReg = &reg;
-  registerAll(engine);
-  gReg = nullptr;
+  // Real pass.
+  m_setSkip.clear();
+  m_setSkip.insert(probeReg.mvFailed.begin(), probeReg.mvFailed.end());
+  m_mapCanon = std::move(probeReg.m_mapCanon);
+  mvFailed.clear();
+  mlRegistered = 0;
+  m_setExisting.clear();
+  for (asUINT i = 0; i < mpScriptEngine->GetGlobalFunctionCount(); ++i)
+    m_setExisting.insert(
+        SignatureNoReturn(mpScriptEngine->GetGlobalFunctionByIndex(i)));
+  SetPass(Pass::Declare);
+  registerAll(*this);
 
   HPL_Info("System", "[%s] registered %d declarations, %d skipped as invalid", tag,
-      reg.registered, (int)skip.size());
-  for (size_t i = 0; i < probeReg.failed.size() && i < 64; ++i)
-    HPL_Info("System", "[%s]   skipped: %s", tag, probeReg.failed[i].c_str());
-  for (const std::string &f : reg.failed)
+      mlRegistered, (int)m_setSkip.size());
+  for (size_t i = 0; i < probeReg.mvFailed.size() && i < 64; ++i)
+    HPL_Info("System", "[%s]   skipped: %s", tag, probeReg.mvFailed[i].c_str());
+  for (const std::string &f : mvFailed)
     HPL_Info("System", "[%s]   failed: %s", tag, f.c_str());
-  return (int)reg.failed.size();
+  return (int)mvFailed.size();
 }
 
-} // namespace hpl::script
+} // namespace hpl

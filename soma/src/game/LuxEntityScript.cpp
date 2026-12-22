@@ -4,7 +4,7 @@
 #include "LuxEntity.h"
 #include "LuxArea.h"
 #include "LuxMap.h"
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 
 #include <cstdio>
 #include <string_view>
@@ -160,14 +160,14 @@ int cLuxEntityScript::GetInteractIconId(int alType, iPhysicsBody *apBody, int al
 
 //-----------------------------------------------------------------------
 
-void cLuxEntityScript::OnRecieveMessage(int alMessageId, int alX, const tString& asX)
+void cLuxEntityScript::OnRecieveMessage(const cLuxEntityMessage& aMessage)
 {
 	// The handle argument takes its own reference; ours is dropped after the call.
-	void *pData = hpl3script::NewEntityMessageData(alX, asX);
-	cLuxScriptObject::cArg vArgs[2] = { cLuxScriptObject::cArg::I(alMessageId), cLuxScriptObject::cArg::O(pData) };
+	void *pData = hpl3script::NewEntityMessageData(aMessage);
+	cLuxScriptObject::cArg vArgs[2] = { cLuxScriptObject::cArg::I(aMessage.mlId), cLuxScriptObject::cArg::O(pData) };
 	mObject.CallArgs("void OnRecieveMessage(int, cLuxEntityMessageData@)", vArgs, 2);
 	for (auto *c : mpEntity->GetComponents())
-		if (auto *machine = dynamic_cast<cLuxStateMachine*>(c)) machine->Message(alMessageId, pData);
+		if (auto *machine = dynamic_cast<cLuxStateMachine*>(c)) machine->Message(aMessage.mlId, pData);
 	hpl3script::ReleaseEntityMessageData(pData);
 }
 
@@ -362,7 +362,7 @@ bool cLuxEntityScript::EntityOnInteract(iLuxEntity *apEntity, int alType, iPhysi
 
 // Entity script types expose their script component's state and timers as
 // entity methods. Entities without a script class get the inert defaults.
-void cLuxEntityScript::Reflect(hpl::ReflectContext &context)
+void cLuxEntityScript::Reflect(hpl::IReflection &context)
 {
 	using S = cLuxEntityScript;
 	using E = iLuxEntity;

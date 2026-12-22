@@ -1,11 +1,11 @@
-#include "impl/ReflectContext.h"
+#include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 #include "resources/ConfigFile.h"
 #include "resources/Resources.h"
 
 namespace hpl {
 
-void cConfigFile::Reflect(ReflectContext& context) {
+void cConfigFile::Reflect(IReflection& context) {
   auto binding = context.Class<cConfigFile>("cConfigFile");
   binding.Method<&cConfigFile::Load>("bool Load()");
   binding.Method<&cConfigFile::Save>("bool Save()");
@@ -31,7 +31,7 @@ void cConfigFile::Reflect(ReflectContext& context) {
   binding.Method<&cConfigFile::GetColor>("cColor GetColor(const tString&in asLevel, const tString&in asName, const cColor&in aDefault)");
 }
 
-void cResourceVarsObject::Reflect(ReflectContext& context) {
+void cResourceVarsObject::Reflect(IReflection& context) {
   auto binding = context.Class<cResourceVarsObject>("cResourceVarsObject");
   binding.Method<&cResourceVarsObject::AddVarBool>("void AddVarBool(const tString&in asName, bool abDefault)");
   binding.Method<&cResourceVarsObject::AddVarInt>("void AddVarInt(const tString&in asName, int alDefault)");
@@ -49,7 +49,7 @@ void cResourceVarsObject::Reflect(ReflectContext& context) {
   binding.Method<&cResourceVarsObject::GetVarString>("tString GetVarString(const tString&in asName, const tString&in asDefault)");
 }
 
-void ReflectResources(ReflectContext& context) {
+void ReflectResources(IReflection& context) {
   cConfigFile::Reflect(context);
   cResourceVarsObject::Reflect(context);
 }

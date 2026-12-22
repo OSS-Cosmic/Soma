@@ -26,10 +26,19 @@
 #include "system/Event.h"
 #include "system/SystemTypes.h"
 
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
 // SDL's event union, forward-declared so the raw-event bus can be a cEngine
 // member without pulling SDL into this widely-included header (Engine.cpp
 // includes the full SDL). SDL_Event lives at global scope.
 union SDL_Event;
+
+// AngelScript types, forward-declared for the same reason.
+class asIScriptEngine;
+class asIScriptGeneric;
 
 namespace hpl {
 
@@ -96,6 +105,108 @@ private:
 
 //---------------------------------------------------
 
+// Script binding wrapper; the same type as AngelScript's asGENFUNC_t.
+using tReflectFunc = void (*)(asIScriptGeneric *);
+
+template <class T> class cReflectClass; // impl/Reflection.h
+class cReflectEnum;                     // impl/Reflection.h
+
+/**
+ * Registers native types and functions with the script engine. Handed to each
+ * system's Reflect / Register function. Include impl/Reflection.h to use the
+ * typed builder (Class / Existing / Function / Enum).
+ */
+class IReflection {
+public:
+  // Types and enums are declared in one pass and their members bound in a later
+  // one, so declarations may refer to any type. Only the typed builder looks at
+  // the pass; the Reg* calls always register.
+  enum class Pass { Declare, Bind };
+
+  virtual ~IReflection() = default;
+
+  // Each returns true when the declaration is registered (or already was).
+  virtual bool RegType(const char *name, int size, unsigned int flags) = 0;
+  virtual bool RegInterface(const char *name) = 0;
+  virtual bool RegInterfaceMethod(const char *type, const char *decl) = 0;
+  virtual bool RegEnum(const char *name) = 0;
+  virtual bool RegEnumValue(const char *type, const char *name, int value) = 0;
+  virtual bool RegFunc(const char *decl, tReflectFunc f) = 0;
+  virtual bool RegMethod(const char *type, const char *decl,
+                         tReflectFunc f) = 0;
+  /** \param behaviour an asEBehaviours value */
+  virtual bool RegBehave(const char *type, int behaviour, const char *decl,
+                         tReflectFunc f) = 0;
+  virtual bool RegProp(const char *type, const char *decl, int offset) = 0;
+  virtual bool RegGlobalProp(const char *decl, void *p) = 0;
+
+  virtual asIScriptEngine *GetScriptEngine() = 0;
+
+  /**
+   * Runs `registerAll` against a throwaway probe engine (array + tString
+   * add-ons, same language properties), then against the real engine, skipping
+   * every registration that failed on the probe and global functions that would
+   * only differ by return type from one already there. AngelScript marks an
+   * engine unusable after any failed registration, hence the probe. Use the
+   * reflection passed to `registerAll`, not this one. Logs counts and skips
+   * under `tag`. Returns the number of registrations that still failed.
+   */
+  virtual int Register(void (*registerAll)(IReflection &), const char *tag) = 0;
+
+  void SetPass(Pass pass) { mPass = pass; }
+  Pass GetPass() const { return mPass; }
+
+  template <class T> cReflectClass<T> Class(const char *name);
+  template <class T>
+  cReflectClass<T> Class(const char *name, unsigned int flags);
+  // Types whose construction and lifetime are registered elsewhere.
+  template <class T> cReflectClass<T> Existing(const char *name);
+  template <auto F> void Function(const char *decl);
+  cReflectEnum Enum(const char *name);
+
+private:
+  Pass mPass = Pass::Declare;
+};
+
+class cReflection : public IReflection {
+public:
+  explicit cReflection(asIScriptEngine *apScriptEngine)
+      : mpScriptEngine(apScriptEngine) {}
+
+  bool RegType(const char *name, int size, unsigned int flags) override;
+  bool RegInterface(const char *name) override;
+  bool RegInterfaceMethod(const char *type, const char *decl) override;
+  bool RegEnum(const char *name) override;
+  bool RegEnumValue(const char *type, const char *name, int value) override;
+  bool RegFunc(const char *decl, tReflectFunc f) override;
+  bool RegMethod(const char *type, const char *decl, tReflectFunc f) override;
+  bool RegBehave(const char *type, int behaviour, const char *decl,
+                 tReflectFunc f) override;
+  bool RegProp(const char *type, const char *decl, int offset) override;
+  bool RegGlobalProp(const char *decl, void *p) override;
+  asIScriptEngine *GetScriptEngine() override { return mpScriptEngine; }
+  int Register(void (*registerAll)(IReflection &), const char *tag) override;
+
+private:
+  template <class F> bool Do(const char *type, const char *decl, F &&call);
+  bool HasMethodNamed(const char *type, const char *decl);
+
+  asIScriptEngine *mpScriptEngine;
+
+  // State of one Register() run.
+  bool mbProbe = false;
+  int mlRegistered = 0;
+  std::set<std::string> m_setSkip;
+  std::vector<std::string> mvFailed;
+  // Global function signatures without return type ("Foo(int, float)"):
+  // recorded by the probe for each decl, and the set already present in the
+  // real engine (AngelScript rejects overloads differing only in return type).
+  std::map<std::string, std::string> m_mapCanon;
+  std::set<std::string> m_setExisting;
+};
+
+//---------------------------------------------------
+
 extern cEngine *CreateHPLEngine(eHplAPI aApi, tFlag alHplModuleFlags,
                                 cEngineInitVars *apVars);
 extern void DestroyHPLEngine(cEngine *apGame);
@@ -136,6 +247,7 @@ public:
   cAI *GetAI() { return mpAI; }
   cGui *GetGui() { return mpGui; }
   cHaptic *GetHaptic() { return mpHaptic; }
+  IReflection *GetReflection() { return mpReflection; }
 
   void ResetLogicTimer();
   void SetUpdatesPerSec(int alUpdatesPerSec);
@@ -256,6 +368,7 @@ private:
   cAI *mpAI = nullptr;
   cHaptic *mpHaptic = nullptr;
   cGui *mpGui = nullptr;
+  cReflection *mpReflection = nullptr;
 };
 
 }; // namespace hpl
