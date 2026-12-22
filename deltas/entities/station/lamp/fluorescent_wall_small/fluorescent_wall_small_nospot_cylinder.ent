@@ -1,25 +1,37 @@
 <Entity>
     <EditorSession>
-        <ViewportConfig Enlarged="true" Focused="3">
-            <Viewport CameraPos="0 0.166859 200.046" CameraTarget="0 0.166859 0.0461914" Controller="Ortho" GridHeights="0 0.166859 0.0461914" GridPlane="2" LockToGrid="true" Mode="Front" OrthoZoom="0.44966" Renderer="Wireframe" ShowAxes="true" ShowGrid="true"/>
-            <Viewport CameraPos="200 0.166859 0.0461914" CameraTarget="0 0.166859 0.0461914" Controller="Ortho" GridHeights="0 0.166859 0.0461914" GridPlane="0" LockToGrid="true" Mode="Right" OrthoZoom="0.44966" Renderer="Wireframe" ShowAxes="true" ShowGrid="true"/>
-            <Viewport CameraPos="0 200.167 0.0461914" CameraTarget="0 0.166859 0.0461914" Controller="Ortho" GridHeights="0 0.166859 0.0461914" GridPlane="1" LockToGrid="true" Mode="Top" OrthoZoom="0.44966" Renderer="Wireframe" ShowAxes="true" ShowGrid="true"/>
-            <Viewport CameraPos="-0.590654 0.606468 0.45131" CameraTarget="0 0.166859 0.0461914" Controller="Maya" GridHeights="0 0.166859 0.0461914" GridPlane="1" LockToGrid="true" Mode="Perspective" Renderer="Shaded" ShowAxes="true" ShowGrid="true"/>
+        <Performance LightsActive="true" PSActive="true" WorldReflection="true" CamClipPlanes="0.05 1000" ShowFog="true" ShowSkybox="true"/>
+        <ViewportConfig GridSnap="false" GridSnapSeparation="0.25" UsingEnlargedViewport="true" GAmbientLight="false" BGColor="0.2 0.2 0.2 1" SelectedViewport="3">
+            <Viewport RenderMode="1" Preset="0" ShowGrid="true" ShowAxes="true" CameraPosition="0 0 0" CameraTarget="0 0.166859 0.0461914" CameraZoom="5.5" GridHeight="0" GridPlane="2" UsingLTCam="true"/>
+            <Viewport RenderMode="1" Preset="0" ShowGrid="true" ShowAxes="true" CameraPosition="0 0 0" CameraTarget="0 0.166859 0.0461914" CameraZoom="5.4" GridHeight="0" GridPlane="0" UsingLTCam="true"/>
+            <Viewport RenderMode="1" Preset="0" ShowGrid="true" ShowAxes="true" CameraPosition="0 -0.166859 0" CameraTarget="0 0 0.0461914" CameraZoom="5.5" GridHeight="0" GridPlane="1" UsingLTCam="true"/>
+            <Viewport RenderMode="0" Preset="3" ShowGrid="true" ShowAxes="true" CameraPosition="0.137212 0.414948 0.668449" CameraTarget="-0.185318 0 -0.126575" CameraZoom="3.96013" GridHeight="0" GridPlane="1" UsingLTCam="true"/>
         </ViewportConfig>
     </EditorSession>
     <ModelData>
         <Entities>
-            <CylinderLight ID="1" Name="CylinderLight_1" GUID="f797e757775099ae" WorldPos="-3.8147e-06 0.180223 0.277622" Rotation="4.37025e-08 3.61999e-06 1.57079" Scale="1 1 1" Tag="" Active="false" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="5.5" Re_SourceRadius="0.015" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="1 0.396484 0.396484 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.1" FalloffPow="1.5" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="0.2" CapEnds="true"/>
+            <PointLight ID="1" Name="PointLight_1" GUID="f797e757775099ae" WorldPos="0 0.18 0.0249996" Rotation="3.17862e-08 -3.17863e-08 0" Scale="1 1 1" Tag="" Active="false" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="5.5" Re_SourceRadius="0.025" FalloffMap="" Gobo="" EmissionProfile="" BakeSource="true" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="1 0.396484 0.396484 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.1" FalloffPow="1.5" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0">
+                <EmissionBake>
+                    <Emitter Origin="0 0.180000007 0.0250000004" Axis="0 -1 0" Shape="auto" Size="0 0 0" Radius="0.0250000004" Map="auto" PassOnMiss="false" TubeLength="0" EmitEnds="false" ReceiverDistance="0.5" Layers="2"/>
+                    <Optics IOR="1.50000012" Roughness="0" UseNormalMap="false" NormalStrength="1" Tint="1 1 1" Transmission=""/>
+                    <Bake Mode="Glass" Size="128" Samples="4" SpotFov="0" Aspect="0" Circular="false"/>
+                    <Faces>
+                        <Rule SubMesh="*" Role="IllumMask" Threshold="0.300000012"/>
+                        <Override SubMesh="fluorescent_wall_small" TriCount="388" Role="Glass" Triangles="102-103 148-149"/>
+                    </Faces>
+                </EmissionBake>
+            </PointLight>
+            <BakedLight ID="6" Name="PointLight_1_Baked_fluorescent_wall_small" GUID="4c79d245666380ba" WorldPos="-2.67029e-05 0.180095 0.0266514" Rotation="3.17862e-08 -3.17863e-08 0" Scale="1 1 1" Tag="" Active="false" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="2.5" Re_SourceRadius="0.025" FalloffMap="" Gobo="" EmissionProfile="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_nospot_cylinder_PointLight_1_sm0_30688176.dds" GlassEmission="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_nospot_cylinder_PointLight_1_sm0_glow_6274629d.dds" GlassLobe="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_nospot_cylinder_PointLight_1_sm0_lobe_5adc36f7.dds" GlassSource="PointLight_1" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="1 0.396484 0.396484 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.7" FalloffPow="1.5" FlickerFade="false" GoboType="Diffuse" ShadowExcludeCenter="2.70755e-05 -0.000658597 -0.0266526" ShadowExcludeSize="0.224638 0.376352 0.170798" GlassBulbCenter="2.70755e-05 -9.46996e-05 -0.00165256" GlassBulbSize="0.07 0.07 0.07" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceSize="0.17214 0.313479 0.0949264" SubMesh="fluorescent_wall_small" SubMeshIndex="0"/>
         </Entities>
         <Mesh Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small.dae">
             <SubMesh ID="0" Name="fluorescent_wall_small" GUID="e3225fa781da9304" WorldPos="0 0 0" Rotation="0 0 0" Scale="1 1 1" SubMeshID="0" Tag="" Active="true" Material=""/>
         </Mesh>
         <Bones/>
         <Shapes>
-            <BodyShape ID="4" Name="Shape_1" GUID="d98ca0d2e33b99c4" WorldPos="-0.00230408 0.179295 -0.00889015" Rotation="3.17862e-08 -3.17863e-08 -2.27374e-12" Scale="0.166738 0.297939 0.134099" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0 0" RelativeRotation="0 -0 5.06415e-20" RelativeScale="0.166738 0.297939 0.134099"/>
+            <BodyShape ID="4" Name="Shape_1" GUID="d98ca0d2e33b99c4" WorldPos="-0.00230312 0.179295 -0.00889206" Rotation="3.17862e-08 -3.17863e-08 -2.50111e-12" Scale="0.166738 0.297939 0.134099" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0 0" RelativeRotation="0 -0 5.06415e-20" RelativeScale="0.166738 0.297939 0.134099"/>
         </Shapes>
         <Bodies>
-            <Body ID="5" Name="Body_1" GUID="fa8d7fcb556cc45e" WorldPos="-0.00230408 0.179295 -0.00889015" Rotation="3.17862e-08 -3.17863e-08 -2.27374e-12" Scale="1 1 1" Tag="" Active="true" Material="Metal Robust" Mass="0" AngularDamping="0.1" LinearDamping="0.1" MaxAngularSpeed="20" MaxLinearSpeed="20" BuoyancyDensityMul="1" BlocksSound="false" ContinuousCollision="true" CanAttachCharacter="false" PushedByCharacterGravity="false" CollideCharacter="false" CollideNonCharacter="true" Volatile="false" UseSurfaceEffects="true" HasGravity="true">
+            <Body ID="5" Name="Body_1" GUID="fa8d7fcb556cc45e" WorldPos="-0.00230312 0.179295 -0.00889206" Rotation="3.17862e-08 -3.17863e-08 -2.50111e-12" Scale="1 1 1" Tag="" Active="true" Material="Metal Robust" Mass="0" AngularDamping="0.1" LinearDamping="0.1" MaxAngularSpeed="20" MaxLinearSpeed="20" BuoyancyDensityMul="1" BlocksSound="false" ContinuousCollision="true" CanAttachCharacter="false" PushedByCharacterGravity="false" CollideCharacter="false" CollideNonCharacter="true" Volatile="false" UseSurfaceEffects="true" HasGravity="true">
                 <Children>
                     <Child ID="0"/>
                     <Child ID="1"/>

@@ -1,0 +1,78 @@
+<MapDelta Version="1" Target="maps/chapter01/01_03_upsilon_outside/01_03_upsilon_outside.hpm">
+    <Remove Category="Entities" ID="268437063" Name="SpotLight_17" />
+    <Remove Category="Entities" ID="268437064" Name="SpotLight_18" />
+    <Remove Category="Entities" ID="268437065" Name="SpotLight_19" />
+    <Remove Category="Entities" ID="268437066" Name="SpotLight_20" />
+    <Modify Category="Entities" ID="268437836" Name="warning_light_ceiling_1">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268437837" Name="warning_light_ceiling_2">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268437838" Name="warning_light_ceiling_3">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268437839" Name="warning_light_ceiling_4">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268437840" Name="warning_light_ceiling_5">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268437841" Name="warning_light_ceiling_6">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268437842" Name="warning_light_ceiling_7">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268437843" Name="warning_light_ceiling_8">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268437844" Name="warning_light_ceiling_9">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268437845" Name="warning_light_ceiling_10">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767214" Name="LampPathHelper_13">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767216" Name="LampPathHelper_14">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="352321941" Name="LampPathHelper_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="352321942" Name="LampPathHelper_3">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="352321943" Name="LampPathHelper_4">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="352321944" Name="LampPathHelper_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="352321945" Name="LampPathHelper_5">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="352321946" Name="LampPathHelper_6">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="352321947" Name="LampPathHelper_9">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="352321948" Name="LampPathHelper_11">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="352321949" Name="LampPathHelper_8">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="352321950" Name="LampPathHelper_12">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="352321951" Name="LampPathHelper_7">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="352321952" Name="LampPathHelper_10">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked.ent" />
+    </Modify>
+</MapDelta>

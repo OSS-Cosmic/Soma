@@ -1,0 +1,109 @@
+<EntDelta Version="1" Target="entities/oceanbottom/lamp/pole_lantern_large/pole_lantern_large.ent">
+    <Modify Category="Mesh" ID="0" Name="pole_lantern_large">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Remove Category="Shapes" ID="3" Name="Shape_1" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_1" WorldPos="-0.0236638 0.0118511 3.13785" Rotation="-1.45519e-11 1.42109e-14 5.62737e-12" Scale="0.791674 0.108318 0.791674" ShapeType="Box" Tag="" Active="true" RelativeTranslation="7.00649e-45 2.24292e-41 2.24278e-41" RelativeRotation="0.785405 0.615223 -2.38923" RelativeScale="15.2185 462.446 78.3405" />
+    </Add>
+    <Remove Category="Shapes" ID="4" Name="Shape_2" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_2" WorldPos="3.17627 0.0118511 -0.0115768" Rotation="-1.45519e-11 1.42109e-14 5.62737e-12" Scale="0.791674 0.108318 0.791674" ShapeType="Box" Tag="" Active="true" RelativeTranslation="7.00649e-45 2.24292e-41 2.24278e-41" RelativeRotation="0.785426 -0.368347 1.77881" RelativeScale="0.525057 462.441 38.6222" />
+    </Add>
+    <Remove Category="Shapes" ID="5" Name="Shape_3" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_3" WorldPos="-0.057437 0.0118511 -3.17181" Rotation="-1.45519e-11 1.42109e-14 5.62737e-12" Scale="0.791674 0.108318 0.791674" ShapeType="Box" Tag="" Active="true" RelativeTranslation="7.00649e-45 2.24292e-41 2.24278e-41" RelativeRotation="0.785409 0.611434 -2.48712" RelativeScale="3.83949 464.571 60.3239" />
+    </Add>
+    <Remove Category="Shapes" ID="6" Name="Shape_4" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_4" WorldPos="-3.15435 0.0118511 0.066826" Rotation="-1.45519e-11 1.42109e-14 5.62737e-12" Scale="0.791674 0.108318 0.791674" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-1.58265 -1.74407 0.0419007" RelativeRotation="0 -0 5.16988e-26" RelativeScale="0.395837 0.054159 0.395837" />
+    </Add>
+    <Remove Category="Shapes" ID="7" Name="Shape_5" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_5" WorldPos="-3.0096 0.503581 0.0480762" Rotation="-1.45519e-11 1.42109e-14 5.62737e-12" Scale="0.45871 0.871826 0.45871" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.25 1.4013e-45 0" RelativeRotation="0.7854 1.54554 1.57081" RelativeScale="8.78601 267.091 45.2298" />
+    </Add>
+    <Remove Category="Shapes" ID="8" Name="Shape_6" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_6" WorldPos="-0.0408346 0.504319 -3.05583" Rotation="-3.14159 -1.53005 -3.14159" Scale="0.45871 0.871826 0.45871" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.25 1.4013e-45 0" RelativeRotation="0.785419 -0.705705 1.57081" RelativeScale="0.291502 267.088 22.2984" />
+    </Add>
+    <Remove Category="Shapes" ID="9" Name="Shape_7" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_7" WorldPos="3.04974 0.504319 0.0143844" Rotation="-6.16724e-09 -0.0203041 3.01997e-07" Scale="0.45871 0.871826 0.45871" ShapeType="Box" Tag="" Active="true" RelativeTranslation="1 1 0" RelativeRotation="0.788878 -1.23646 0.785398" RelativeScale="4.3098 267.09 12.0165" />
+    </Add>
+    <Remove Category="Shapes" ID="10" Name="Shape_8" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_8" WorldPos="0.0135426 0.504319 3.06705" Rotation="-3.14159 -1.53005 -3.14159" Scale="0.45871 0.871826 0.45871" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.25 1.4013e-45 0" RelativeRotation="0.785404 1.47047 1.57081" RelativeScale="2.21517 268.318 34.8279" />
+    </Add>
+    <Remove Category="Shapes" ID="11" Name="Shape_9" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_9" WorldPos="-0.0071047 6.98812 0.00769394" Rotation="-1.45519e-11 1.42109e-14 5.62737e-12" Scale="1.37591 0.643268 0" ShapeType="Capsule" Tag="" Active="true" RelativeTranslation="3.5352e-41 3.5352e-41 3.5352e-41" RelativeRotation="-3.14112 1.45343 3.14159" RelativeScale="3.87024e+12 0 9.73936e+14" />
+    </Add>
+    <Remove Category="Shapes" ID="12" Name="Shape_10" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_10" WorldPos="-0.0151348 3.89034 2.23413" Rotation="-0.242667 0.00248885 0.00927201" Scale="0.190759 6.6591 0.190759" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="1.5134e-43 6.5861e-44 1.41531e-43" RelativeRotation="0 -0 0" RelativeScale="0 0 0" />
+    </Add>
+    <Remove Category="Shapes" ID="14" Name="Shape_11" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_11" WorldPos="2.17635 3.89034 0.0121014" Rotation="0.00412994 0.161127 0.250266" Scale="0.190759 6.6591 0.190759" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="1.54143e-43 1.59748e-43 1.56945e-43" RelativeRotation="0 -0 0" RelativeScale="0 0 0" />
+    </Add>
+    <Remove Category="Shapes" ID="15" Name="Shape_12" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_12" WorldPos="0.0192004 3.89034 -2.18895" Rotation="0.278688 0.210082 0.0470772" Scale="0.190759 6.6591 0" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="0 1.55544e-43 0" RelativeRotation="3.14159 0.466542 3.14159" RelativeScale="9.37052e+11 0 0" />
+    </Add>
+    <Remove Category="Shapes" ID="16" Name="Shape_13" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_13" WorldPos="-2.136 3.89034 0.0491792" Rotation="0.0111691 -0.0763867 -0.242051" Scale="0.190759 6.6591 0.190759" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="0.868187 0 0" RelativeRotation="3.14159 -0 1.5708" RelativeScale="0.0790781 1 0" />
+    </Add>
+    <Remove Category="Shapes" ID="17" Name="Shape_14" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_14" WorldPos="0.786519 6.0914 0.797417" Rotation="-1.61354 -0.814574 0.0623243" Scale="0.0969084 2.2783 0.0969084" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="1.62551e-43 1.33123e-43 1.44334e-43" RelativeRotation="0 -0 0" RelativeScale="0 0 0" />
+    </Add>
+    <Remove Category="Shapes" ID="18" Name="Shape_15" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_15" WorldPos="1.03471 3.89008 1.12738" Rotation="-1.61354 -0.814574 0.0623243" Scale="0.0969084 2.87364 0.0969084" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="1 1 1" RelativeRotation="0.785398 -0.61548 0.785398" RelativeScale="1.73205 1.73205 1.73205" />
+    </Add>
+    <Remove Category="Shapes" ID="19" Name="Shape_16" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_16" WorldPos="-1.16049 3.89008 -1.05026" Rotation="-1.61222 -0.784112 0.0604843" Scale="0.0969084 2.89298 0" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="1.47136e-43 1.55544e-43 1.54143e-43" RelativeRotation="0 -0 0" RelativeScale="0 0 0" />
+    </Add>
+    <Remove Category="Shapes" ID="20" Name="Shape_17" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_17" WorldPos="-0.765417 6.11232 -0.792321" Rotation="-1.61222 -0.784112 0.0604843" Scale="0.0969084 2.0975 0" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="0.901344 0 0" RelativeRotation="3.14159 -0 0.0789139" RelativeScale="1.00312 1 0" />
+    </Add>
+    <Modify Category="Bodies" ID="21" Name="Body_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="BlocksLight" />
+    </Modify>
+    <Modify Category="Entities" ID="40" Name="ParticleSystem_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="Brightness" />
+        <RemoveAttr Name="CulledByDistance" />
+    </Modify>
+    <Modify Category="Entities" ID="41" Name="ParticleSystem_2">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="Brightness" />
+        <RemoveAttr Name="CulledByDistance" />
+    </Modify>
+    <Modify Category="Entities" ID="42" Name="ParticleSystem_3">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="Brightness" />
+        <RemoveAttr Name="CulledByDistance" />
+    </Modify>
+    <Modify Category="Entities" ID="43" Name="ParticleSystem_4">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="Brightness" />
+        <RemoveAttr Name="CulledByDistance" />
+    </Modify>
+    <Modify Category="Entities" ID="44" Name="sound_pole_lantern_large">
+        <SetAttr Active="true" Tag="" UseDefault="true" />
+    </Modify>
+    <Add Category="Entities">
+        <PointLight Name="PointLight_1" WorldPos="0 6.90005 0" Rotation="-1.45519e-11 1.42109e-14 5.62737e-12" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="12" FalloffMap="" Gobo="" EmissionProfile="" BakeSource="true" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.752941 0.623529 0.34902 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="25" FalloffPow="1" FlickerFade="false" GoboType="Diffuse" ShadowExcludeCenter="0 0 0" ShadowExcludeSize="2.9 2.9 2.9" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" />
+        <PointLight Name="PointLight_2" WorldPos="0.361099 6.90005 -0.479202" Rotation="-1.45519e-11 1.42109e-14 5.62737e-12" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="12" FalloffMap="" Gobo="" EmissionProfile="" BakeSource="true" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.752941 0.623529 0.34902 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="25" FalloffPow="1" FlickerFade="false" GoboType="Diffuse" ShadowExcludeCenter="0 0 0" ShadowExcludeSize="2.9 2.9 2.9" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" />
+        <PointLight Name="PointLight_3" WorldPos="0.409199 6.90005 0.438797" Rotation="-1.45519e-11 1.42109e-14 5.62737e-12" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="12" FalloffMap="" Gobo="" EmissionProfile="" BakeSource="true" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.752941 0.623529 0.34902 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="25" FalloffPow="1" FlickerFade="false" GoboType="Diffuse" ShadowExcludeCenter="0 0 0" ShadowExcludeSize="2.9 2.9 2.9" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" />
+        <PointLight Name="PointLight_4" WorldPos="-0.472809 6.89999 0.3694" Rotation="-1.45519e-11 1.42109e-14 5.62737e-12" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="12" FalloffMap="" Gobo="" EmissionProfile="" BakeSource="true" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.752941 0.623529 0.34902 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="25" FalloffPow="1" FlickerFade="false" GoboType="Diffuse" ShadowExcludeCenter="0 0 0" ShadowExcludeSize="2.9 2.9 2.9" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" />
+        <PointLight Name="PointLight_5" WorldPos="-0.393608 6.90002 -0.452805" Rotation="-1.45519e-11 1.42109e-14 5.62737e-12" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="12" FalloffMap="" Gobo="" EmissionProfile="" BakeSource="true" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.752941 0.623529 0.34902 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="25" FalloffPow="1" FlickerFade="false" GoboType="Diffuse" ShadowExcludeCenter="0 0 0" ShadowExcludeSize="2.9 2.9 2.9" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" />
+        <BakedLight Name="PointLight_1_Baked_pole_lantern_large" WorldPos="-0.156242 7.078 -0.174843" Rotation="-1.45519e-11 1.42109e-14 5.62737e-12" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="29.5" FalloffMap="" Gobo="" EmissionProfile="entities/oceanbottom/lamp/pole_lantern_large/pole_lantern_large_PointLight_1_sm0_495edba5.dds" GlassEmission="entities/oceanbottom/lamp/pole_lantern_large/pole_lantern_large_PointLight_1_sm0_glow_4148db62.dds" GlassLobe="entities/oceanbottom/lamp/pole_lantern_large/pole_lantern_large_PointLight_1_sm0_lobe_d6e57368.dds" GlassSource="PointLight_1" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.752941 0.623529 0.34902 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="150" FalloffPow="3" FlickerFade="false" GoboType="Diffuse" ShadowExcludeCenter="0.183041 -3.02883 0.160164" ShadowExcludeSize="7.11264 8.11677 7.098" GlassBulbCenter="0.156241 -0.178004 0.174844" GlassBulbSize="0.02 0.02 0.02" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceSize="2.88096 1.87609 2.9021" SubMesh="pole_lantern_large" SubMeshIndex="0" />
+    </Add>
+</EntDelta>

@@ -2,7 +2,7 @@
 # target maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hps
 # eol crlf
 # base-sha256 7a5d0a3e7d5a0c446bcd4331e7813a1231b5dc3e98993ae4087f6831bba52e13
-# result-sha256 a0eccc5797fa7d9af5cd70aac443c93868e9a88720c97355c70efd36ab2c035c
+# result-sha256 ead8db06fda12f64846797a9925227967cf508c0831219abcba9e542e5f34656
 --- a/maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hps
 +++ b/maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hps
 @@ -1645,6 +1645,7 @@
@@ -84,3 +84,14 @@
  			ImGui_SetStateInt("CommSystems", 1);
  			Terminal_SetUpdateWhenOutOfView(asEntityName, false);
  		}
+@@ -3936,7 +3952,9 @@
+ 			
+ 			SwingDoor_SetOpenAmount("swingdoor_fence_airlock", 0.2f);
+ 			
+-			Entity_SetEffectBaseColor("DeskLamp*",cColor(0,0,0));
++			// DeskLamp1 carries its own lights here (retail used the separate map light
++			// "bedside_lamp"), so a black effect colour would keep it dark when lit.
++			//Entity_SetEffectBaseColor("DeskLamp*",cColor(0,0,0));
+ 			
+ 			SetHubFloorLighting(false);
+ 			

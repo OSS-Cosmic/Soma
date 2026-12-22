@@ -1,0 +1,83 @@
+<MapDelta Version="1" Target="maps/chapter02/02_05_theta_inside/02_05_theta_inside.hpm">
+    <Modify Category="Decals" ID="419435753" Name="puddles_large_70">
+        <SetAttr WorldPos="0.5 0.122225 -10.75" />
+    </Modify>
+    <Remove Category="Entities" ID="268435596" Name="HubRoomLight_Windows_1" />
+    <Remove Category="Entities" ID="268435671" Name="HubRoomLight_Door_3_2" />
+    <Remove Category="Entities" ID="268435672" Name="HubRoomLight_Door_3_1" />
+    <Remove Category="Entities" ID="268435733" Name="HubRoomLight_Door_5_1" />
+    <Remove Category="Entities" ID="268435734" Name="HubRoomLight_Door_5_2" />
+    <Remove Category="Entities" ID="268435737" Name="HubRoomLight_Door_1_2" />
+    <Remove Category="Entities" ID="268435740" Name="HubRoomLight_Door_6_1" />
+    <Remove Category="Entities" ID="268436487" Name="HubRoomLight_Ceiling_1_1" />
+    <Remove Category="Entities" ID="268436542" Name="SpotLight_6" />
+    <Remove Category="Entities" ID="268436611" Name="ThetaSignLamp_Light_1" />
+    <Remove Category="Entities" ID="268436669" Name="SpotLight_7" />
+    <Remove Category="Entities" ID="268437792" Name="PointLight_5" />
+    <Remove Category="Entities" ID="268437879" Name="PointLight_1" />
+    <Remove Category="Entities" ID="268437984" Name="SpotLight_1" />
+    <Remove Category="Entities" ID="268438645" Name="HubRoomLight_Door_lab_2" />
+    <Remove Category="Entities" ID="268438647" Name="HubRoomLight_Door_3_3" />
+    <Remove Category="Entities" ID="268438704" Name="ThetaSignLamp_Light_2" />
+    <Remove Category="Entities" ID="318767190" Name="HubRoomLight_Door_6_3" />
+    <Remove Category="Entities" ID="419430720" Name="PointLight_223" />
+    <Remove Category="Entities" ID="419430767" Name="computer_gobo_18" />
+    <Remove Category="Entities" ID="419430844" Name="ControlRoomLamp_1_Light_3" />
+    <Remove Category="Entities" ID="419430852" Name="ControlRoomLamp_3_Light_3" />
+    <Remove Category="Entities" ID="419430857" Name="SpotLight_broken_window_spec" />
+    <Remove Category="Entities" ID="419430858" Name="ControlRoomLamp_1_Light_4" />
+    <Remove Category="Entities" ID="419431001" Name="SpotLight_broken_window_2" />
+    <Remove Category="Entities" ID="419431181" Name="SpotLight_26" />
+    <Remove Category="Entities" ID="419431182" Name="HubRoomLight_Door_lab_3" />
+    <Modify Category="Entities" ID="268435802" Name="Billboard_31">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="268435804" Name="Billboard_33">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="268435805" Name="Billboard_34">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436541" Name="ceiling_theta_large_3">
+        <SetAttr Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_yellow_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268436718" Name="ceiling_theta_large_5">
+        <SetAttr Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_blue_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268436787" Name="Billboard_52_1_65">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436788" Name="Billboard_52_1_66">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="268437157" Name="HubRoomLamp_Door_2">
+        <SetAttr Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_blue_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268437276" Name="HubRoomLamp_Door_1">
+        <SetAttr Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_paleblue_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268437277" Name="HubRoomLamp_Door_5">
+        <SetAttr Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_paleblue_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268438650" Name="Billboard_58">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="268438769" Name="Billboard_52_1_64">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="268438775" Name="ThetaSignLamp">
+        <SetAttr Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_paleblue_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419430841" Name="ControlRoomLamp_1_Light_1">
+        <SetAttr Brightness="10.1" CastShadows="true" />
+    </Modify>
+    <Modify Category="Entities" ID="419430854" Name="ControlRoomLamp_3_Light_2">
+        <SetAttr WorldPos="13.5 5.75 11" />
+    </Modify>
+    <Modify Category="Entities" ID="419430867" Name="Billboard_68">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="419430868" Name="Billboard_69">
+        <SetAttr ConnectLight="" />
+    </Modify>
+</MapDelta>

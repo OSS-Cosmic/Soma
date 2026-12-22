@@ -1,0 +1,41 @@
+<EntDelta Version="1" Target="entities/subway/lamp/tunnel_lamp.ent">
+    <Modify Category="Mesh" ID="0" Name="fluorescent_wall_small">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Remove Category="Shapes" ID="4" Name="Shape_1" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_1" WorldPos="0.015152 0.196221 -0.0219879" Rotation="2.38501e-08 -0 2.38501e-08" Scale="0.25 0.25 0.125" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0 0" RelativeRotation="0 -0 0" RelativeScale="0.25 0.25 0.125" />
+    </Add>
+    <Modify Category="Bodies" ID="5" Name="Body_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="BlocksLight" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+    </Modify>
+    <Modify Category="Entities" ID="1" Name="PointLight_1">
+        <SetAttr Active="true" EmissionProfile="" FalloffMap="" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+    <Modify Category="Entities" ID="7" Name="Billboard_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+</EntDelta>

@@ -2,7 +2,7 @@
 # target script/modules/MenuHandler.hps
 # eol crlf
 # base-sha256 ea3c0025356073957b826eb407bdcc844967f64ea8b06d8b675ba2b593013c7e
-# result-sha256 60352e8e1fdd3cac43ae1e97a215a12863add43396e8ff2208a8919804890a50
+# result-sha256 ce109857d1d028b45de3e0b9b3ba7ae3a7d027e201e25235713393ab5c4002aa
 --- a/script/modules/MenuHandler.hps
 +++ b/script/modules/MenuHandler.hps
 @@ -62,9 +62,9 @@
@@ -18,10 +18,11 @@
  const cVector2f kOptionsVideoGammaBgSize = cVector2f(680, 140);
  const cVector2f kOptionsBgBorderSize = cVector2f(680, 42.5);
  const cVector2f kInputBgSize = cVector2f(680, 220);
-@@ -4631,6 +4631,16 @@
+@@ -4630,17 +4630,28 @@
+ 	{
  		array<tString> vDisplayValues = { "Fullscreen", "Windowed", "Borderless" };
  		array<tString> vVSyncValues = { "On", "Adaptive", "Off" };
- 		array<tString> vAAValues = { "Off", "FXAA" };
+-		array<tString> vAAValues = { "Off", "FXAA" };
 +		// Render scale presets, same list as the engine's gvRenderScalePresets
 +		array<tString> vRenderScaleValues = { "100%", "90%", "75%", "66%", "50%", "33%" };
 +		array<float> vRenderScales = { 1.0f, 0.90f, 0.75f, 0.66f, 0.50f, 0.33f };
@@ -35,9 +36,9 @@
  	
  		OptionMenu_UpdateExtraWidth("Resolution", false);
  		OptionMenu_UpdateExtraWidth("DisplayMode", false);
-@@ -4638,6 +4648,10 @@
+ 		OptionMenu_UpdateExtraWidth("VSync", false);
  		OptionMenu_UpdateExtraWidth("RefreshRate", false);
- 		OptionMenu_UpdateExtraWidth("AA", false);
+-		OptionMenu_UpdateExtraWidth("AA", false);
  		OptionMenu_UpdateExtraWidth("FOV", false);
 +		OptionMenu_UpdateExtraWidth("RenderScale", false);
 +		OptionMenu_UpdateExtraWidth("Upscaler", false);
@@ -45,11 +46,43 @@
 +		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vUpscalerQualityValues);
  		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vDisplayValues);
  		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vVSyncValues);
- 		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vAAValues);
-@@ -4780,6 +4794,71 @@
+-		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vAAValues);
+ 		
+ 		
+ 		////////////////////////////////////
+@@ -4734,25 +4745,6 @@
+ 			msSelectedVideoDisplayButton = OptionMenu_UpdateFocus("RefreshRate", msSelectedVideoDisplayButton);
  		}
+ 		
+-		/////////////////
+-		// AA
+-		lY++;
+-		{
+-			/////////////
+-			// Draw multi select box and update config
+-			tString sValue = mpConfig.GetString("Graphics", "AntiAliasing", "FXAA");
+-
+-			int lValue = (sValue == "FXAA") ? 1 : 0;
+-			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("AA", kMainMenuButtonPos, lY, msSelectedVideoDisplayButton, vAAValues, lValue, true, mlActionHorizontal);
+-			
+-			if(lValue != lNewValue)
+-			{
+-				mlOptionChanges++;
+-				mpConfig.SetString("Graphics", "AntiAliasing", vAAValues[lNewValue]);
+-			}
+-
+-			msSelectedVideoDisplayButton = OptionMenu_UpdateFocus("AA", msSelectedVideoDisplayButton);
+-		}
  
  		/////////////////
+ 		// FOV
+@@ -4777,6 +4769,71 @@
+ 			}
+ 
+ 			msSelectedVideoDisplayButton = OptionMenu_UpdateFocus("FOV", msSelectedVideoDisplayButton);
++		}
++
++		/////////////////
 +		// Render scale (used when no upscaler runs)
 +		lY++;
 +		{
@@ -112,47 +145,18 @@
 +			}
 +
 +			msSelectedVideoDisplayButton = OptionMenu_UpdateFocus("UpscalerQuality", msSelectedVideoDisplayButton);
-+		}
-+
-+		/////////////////
- 		// Back
- 		lY++;
- 		lY++;
-@@ -4826,6 +4905,8 @@
- 		array<tString> vTextureValues = { "High", "Medium", "Low" };
- 		array<tString> vTextureFilterValues = { "Bilinear", "Trilinear", "Anis2x", "Anis4x", "Anis8x", "Anis16x" };
- 		array<tString> vShadowValues = { "Off", "Low", "Medium", "High", "VeryHigh" };
-+		array<tString> vIndirectValues = { "Off", "Low", "Medium", "High" };
-+		OptionMenu_UpdateExtraWidth("IndirectLighting", false);
- 		OptionMenu_UpdateExtraWidth("TextureQuality", false);
- 		OptionMenu_UpdateExtraWidth("TextureFiltering", false);
- 		OptionMenu_UpdateExtraWidth("ShadowQuality", false);
-@@ -4990,6 +5071,24 @@
+ 		}
+ 
+ 		/////////////////
+@@ -4990,6 +5047,7 @@
  			
  			msSelectedVideoWorldButton = OptionMenu_UpdateFocus("Refraction", msSelectedVideoWorldButton);
  		}
 +
-+		/////////////////
-+		// Indirect lighting
-+		lY++;
-+		{
-+			/////////////
-+			// Draw multi select and update config
-+			int lValue = cMath_Clamp(mpConfig.GetInt("Graphics", "IndirectLighting", 2), 0, 3);
-+			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("IndirectLighting", kMainMenuButtonPos, lY, msSelectedVideoWorldButton, vIndirectValues, lValue, false, mlActionHorizontal);
-+
-+			if(lValue != lNewValue)
-+			{
-+				mpConfig.SetInt("Graphics", "IndirectLighting", lNewValue);
-+				mlOptionChanges++;
-+			}
-+
-+			msSelectedVideoWorldButton = OptionMenu_UpdateFocus("IndirectLighting", msSelectedVideoWorldButton);
-+		}
  		/*
  		/////////////////
  		// Tesselation
-@@ -5056,7 +5155,10 @@
+@@ -5056,7 +5114,10 @@
  	{
  		array<tString> vDOFValues = {"Low", "Medium", "High"};
  		OptionMenu_UpdateExtraWidth("DepthOfField", false);
@@ -164,7 +168,7 @@
  		OptionMenu_UpdateExtraWidth("Bloom", true);
  		OptionMenu_UpdateExtraButtonWidth_Toggle();
  		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vDOFValues);
-@@ -5094,17 +5196,36 @@
+@@ -5094,17 +5155,36 @@
  		lY++;
  		{
  			//////////////
@@ -206,7 +210,16 @@
  		}
  
  		/////////////////
-@@ -5526,6 +5647,8 @@
+@@ -5517,7 +5597,7 @@
+ 		case eGraphicSettings_High:
+ 			if(abSkipOnHigh) return;
+ 
+-			mpConfig.SetString("Graphics", "AntiAliasing", "FXAA");
++			mpConfig.SetString("Graphics", "AntiAliasing", "Off");
+ 			mpConfig.SetInt("Graphics", "TextureFilter", 2);
+ 			mpConfig.SetInt("Graphics", "TextureAnisotropy", 16);
+ 			mpConfig.SetBool("Graphics", "ShadowsActive", true);
+@@ -5526,6 +5606,8 @@
  			mpConfig.SetBool("Graphics", "Refraction", true);
  			mpConfig.SetInt("Graphics", "DepthOfFieldQuality", 2);
  			mpConfig.SetBool("Graphics", "SSAOActive", true);
@@ -215,7 +228,7 @@
  			mpConfig.SetBool("Graphics", "BloomActive", true);
  			if(mpConfig.GetInt("Screen", "RefreshRate", 0) == 30) mpConfig.SetInt("Screen", "RefreshRate", 60);
  			if(lBaseQuality >= 4) mpConfig.SetString("Screen", "Vsync", "true");
-@@ -5541,6 +5664,8 @@
+@@ -5541,6 +5623,8 @@
  			mpConfig.SetBool("Graphics", "Refraction", true);
  			mpConfig.SetInt("Graphics", "DepthOfFieldQuality", 1);
  			mpConfig.SetBool("Graphics", "SSAOActive", true);
@@ -224,7 +237,7 @@
  			mpConfig.SetBool("Graphics", "BloomActive", true);
  			if(mpConfig.GetInt("Screen", "RefreshRate", 0) == 30) mpConfig.SetInt("Screen", "RefreshRate", 60);
  			mpConfig.SetString("Screen", "Vsync", "false");
-@@ -5555,6 +5680,7 @@
+@@ -5555,6 +5639,7 @@
  			mpConfig.SetBool("Graphics", "Refraction", false);
  			mpConfig.SetInt("Graphics", "DepthOfFieldQuality", 0);
  			mpConfig.SetBool("Graphics", "SSAOActive", false);

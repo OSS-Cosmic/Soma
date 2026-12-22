@@ -1,0 +1,9 @@
+<MapDelta Version="1" Target="maps/chapter02/02_02_ms_curie_inside/02_02_ms_curie_inside.hpm">
+    <Remove Category="Entities" ID="268442816" Name="PointLight_286" />
+    <Remove Category="Entities" ID="268442948" Name="PointLight_396" />
+    <Remove Category="Entities" ID="268443045" Name="PointLight_264" />
+    <Remove Category="Entities" ID="419433808" Name="PointLight_412" />
+    <Modify Category="Entities" ID="268443047" Name="SpotLight_24">
+        <SetAttr Brightness="23" Radius="7" />
+    </Modify>
+</MapDelta>

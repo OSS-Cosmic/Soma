@@ -1,0 +1,140 @@
+<MapDelta Version="1" Target="maps/chapter00/00_02_subway/00_02_subway.hpm">
+    <Remove Category="Entities" ID="268435516" Name="Train_Spotlight_4" />
+    <Remove Category="Entities" ID="268435539" Name="PointLight_Train_10" />
+    <Remove Category="Entities" ID="268435549" Name="PointLight_Train_3" />
+    <Remove Category="Entities" ID="268435550" Name="PointLight_Train_2" />
+    <Remove Category="Entities" ID="268435551" Name="PointLight_Train_1" />
+    <Remove Category="Entities" ID="268435552" Name="PointLight_Train_7" />
+    <Remove Category="Entities" ID="268435553" Name="PointLight_Train_8" />
+    <Remove Category="Entities" ID="268435554" Name="PointLight_Train_9" />
+    <Remove Category="Entities" ID="318767109" Name="Train_Spotlight_5" />
+    <Remove Category="Entities" ID="318767110" Name="Train_Spotlight_6" />
+    <Remove Category="Entities" ID="318767111" Name="Train_Spotlight_7" />
+    <Remove Category="Entities" ID="318767153" Name="SpotLight_1" />
+    <Modify Category="Entities" ID="268435490" Name="fluorescent_subway_ceiling_1">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_no_lensflare_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435491" Name="fluorescent_subway_ceiling_2">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_no_lensflare_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435492" Name="fluorescent_subway_ceiling_3">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_no_lensflare_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435493" Name="fluorescent_subway_ceiling_4">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_no_lensflare_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435494" Name="fluorescent_subway_ceiling_5">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_no_lensflare_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435495" Name="fluorescent_subway_ceiling_6">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435496" Name="fluorescent_subway_ceiling_7">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_no_lensflare_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435497" Name="fluorescent_subway_ceiling_8">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_flicker_no_lensflare_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435498" Name="fluorescent_subway_ceiling_9">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435499" Name="fluorescent_subway_ceiling_10">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435500" Name="fluorescent_subway_ceiling_11">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435501" Name="fluorescent_subway_ceiling_12">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435502" Name="fluorescent_subway_ceiling_13">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435503" Name="fluorescent_subway_ceiling_14">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435504" Name="fluorescent_subway_ceiling_15">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_flicker_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435505" Name="fluorescent_subway_ceiling_16">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435507" Name="fluorescent_subway_ceiling_17">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435508" Name="fluorescent_subway_ceiling_18">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435509" Name="fluorescent_subway_ceiling_19">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435510" Name="fluorescent_subway_ceiling_20">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435511" Name="fluorescent_subway_ceiling_21">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_flicker_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435512" Name="fluorescent_subway_ceiling_22">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435513" Name="fluorescent_subway_ceiling_23">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435514" Name="fluorescent_subway_ceiling_24">
+        <SetAttr Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435739" Name="subway_lamp_1">
+        <SetAttr Filename="entities/subway/lamp/tunnel_lamp_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435740" Name="subway_lamp_4">
+        <SetAttr Filename="entities/subway/lamp/tunnel_lamp_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435741" Name="subway_lamp_7">
+        <SetAttr Filename="entities/subway/lamp/tunnel_lamp_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435742" Name="subway_lamp_10">
+        <SetAttr Filename="entities/subway/lamp/tunnel_lamp_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435743" Name="subway_lamp_13">
+        <SetAttr Filename="entities/subway/lamp/tunnel_lamp_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435744" Name="subway_lamp_16">
+        <SetAttr Filename="entities/subway/lamp/tunnel_lamp_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435745" Name="subway_lamp_19">
+        <SetAttr Filename="entities/subway/lamp/tunnel_lamp_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435746" Name="subway_lamp_22">
+        <SetAttr Filename="entities/subway/lamp/tunnel_lamp_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435747" Name="subway_lamp_25">
+        <SetAttr Filename="entities/subway/lamp/tunnel_lamp_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435748" Name="subway_lamp_28">
+        <SetAttr Filename="entities/subway/lamp/tunnel_lamp_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435749" Name="subway_lamp_31">
+        <SetAttr Filename="entities/subway/lamp/tunnel_lamp_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435750" Name="subway_lamp_34">
+        <SetAttr Filename="entities/subway/lamp/tunnel_lamp_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435751" Name="subway_lamp_37">
+        <SetAttr Filename="entities/subway/lamp/tunnel_lamp_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435752" Name="subway_lamp_40">
+        <SetAttr Filename="entities/subway/lamp/tunnel_lamp_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435753" Name="subway_lamp_46">
+        <SetAttr Filename="entities/subway/lamp/tunnel_lamp_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435754" Name="subway_lamp_49">
+        <SetAttr Filename="entities/subway/lamp/tunnel_lamp_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435755" Name="subway_lamp_52">
+        <SetAttr Filename="entities/subway/lamp/tunnel_lamp_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435756" Name="subway_lamp_55">
+        <SetAttr Filename="entities/subway/lamp/tunnel_lamp_cylinder.ent" />
+    </Modify>
+</MapDelta>

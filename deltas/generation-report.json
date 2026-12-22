@@ -10,11 +10,32 @@
       "removed": 0
     },
     {
+      "patch": "entities/oceanbottom/building/station_plateau_small/station_plateau_small.ent_delta",
+      "target": "entities/oceanbottom/building/station_plateau_small/station_plateau_small.ent",
+      "added": 118,
+      "modified": 18,
+      "removed": 65
+    },
+    {
+      "patch": "entities/oceanbottom/lamp/pole_lantern_large/pole_lantern_large.ent_delta",
+      "target": "entities/oceanbottom/lamp/pole_lantern_large/pole_lantern_large.ent",
+      "added": 23,
+      "modified": 7,
+      "removed": 17
+    },
+    {
       "patch": "entities/oceanbottom/special/03_03_elevator_cage/03_03_elevator_cage_spot.ent_delta",
       "target": "entities/oceanbottom/special/03_03_elevator_cage/03_03_elevator_cage_spot.ent",
       "added": 3,
       "modified": 8,
       "removed": 4
+    },
+    {
+      "patch": "entities/shipwreck/lamp/sunken_warning/sunken_warning01.ent_delta",
+      "target": "entities/shipwreck/lamp/sunken_warning/sunken_warning01.ent",
+      "added": 3,
+      "modified": 3,
+      "removed": 3
     },
     {
       "patch": "entities/station/gameplay/lever/lever.ent_delta",
@@ -29,6 +50,13 @@
       "added": 0,
       "modified": 4,
       "removed": 0
+    },
+    {
+      "patch": "entities/station/lamp/ceiling_theta_large/ceiling_theta_large.ent_delta",
+      "target": "entities/station/lamp/ceiling_theta_large/ceiling_theta_large.ent",
+      "added": 3,
+      "modified": 2,
+      "removed": 3
     },
     {
       "patch": "entities/station/lamp/desk_lamp/desk_lamp.ent_delta",
@@ -82,7 +110,7 @@
     {
       "patch": "entities/station/lamp/lamp_bed_curie/lamp_bed_curie_nobutton.ent_delta",
       "target": "entities/station/lamp/lamp_bed_curie/lamp_bed_curie_nobutton.ent",
-      "added": 2,
+      "added": 3,
       "modified": 2,
       "removed": 1
     },
@@ -104,8 +132,15 @@
       "patch": "entities/station/lamp/wall_small/wall_small_animated_effects.ent_delta",
       "target": "entities/station/lamp/wall_small/wall_small_animated_effects.ent",
       "added": 0,
-      "modified": 9,
+      "modified": 5,
       "removed": 0
+    },
+    {
+      "patch": "entities/station/lamp/warning_light_ceiling/warning_light_ceiling.ent_delta",
+      "target": "entities/station/lamp/warning_light_ceiling/warning_light_ceiling.ent",
+      "added": 2,
+      "modified": 3,
+      "removed": 3
     },
     {
       "patch": "entities/station/tech/cable_devise_soma/cable_device_soma.ent_delta",
@@ -127,6 +162,27 @@
       "added": 3,
       "modified": 2,
       "removed": 3
+    },
+    {
+      "patch": "entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling.ent_delta",
+      "target": "entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling.ent",
+      "added": 1,
+      "modified": 4,
+      "removed": 1
+    },
+    {
+      "patch": "entities/subway/lamp/tunnel_lamp.ent_delta",
+      "target": "entities/subway/lamp/tunnel_lamp.ent",
+      "added": 1,
+      "modified": 4,
+      "removed": 1
+    },
+    {
+      "patch": "entities/subway/special/00_02_outside_station_wall.ent_delta",
+      "target": "entities/subway/special/00_02_outside_station_wall.ent",
+      "added": 1,
+      "modified": 2,
+      "removed": 1
     },
     {
       "patch": "entities/urban/lamp/fan_kitchen/fan_kitchen.ent_delta",
@@ -171,11 +227,39 @@
       "removed": 47
     },
     {
+      "patch": "maps/chapter00/00_02_subway/00_02_subway.map_delta",
+      "target": "maps/chapter00/00_02_subway/00_02_subway.hpm",
+      "added": 0,
+      "modified": 42,
+      "removed": 12
+    },
+    {
       "patch": "maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.map_delta",
       "target": "maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hpm",
       "added": 222,
-      "modified": 350,
-      "removed": 221
+      "modified": 359,
+      "removed": 235
+    },
+    {
+      "patch": "maps/chapter01/01_03_upsilon_outside/01_03_upsilon_outside.map_delta",
+      "target": "maps/chapter01/01_03_upsilon_outside/01_03_upsilon_outside.hpm",
+      "added": 0,
+      "modified": 24,
+      "removed": 4
+    },
+    {
+      "patch": "maps/chapter02/02_02_ms_curie_inside/02_02_ms_curie_inside.map_delta",
+      "target": "maps/chapter02/02_02_ms_curie_inside/02_02_ms_curie_inside.hpm",
+      "added": 0,
+      "modified": 1,
+      "removed": 4
+    },
+    {
+      "patch": "maps/chapter02/02_05_theta_inside/02_05_theta_inside.map_delta",
+      "target": "maps/chapter02/02_05_theta_inside/02_05_theta_inside.hpm",
+      "added": 0,
+      "modified": 18,
+      "removed": 27
     },
     {
       "patch": "maps/chapter03/03_03_omicron_descent/03_03_omicron_descent.map_delta",
@@ -188,7 +272,7 @@
       "patch": "maps/chapter05/05_01_phi_inside/05_01_phi_inside.map_delta",
       "target": "maps/chapter05/05_01_phi_inside/05_01_phi_inside.hpm",
       "added": 2,
-      "modified": 28,
+      "modified": 30,
       "removed": 59
     }
   ],
@@ -202,23 +286,31 @@
     {
       "patch": "maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hps_patch",
       "target": "maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hps",
-      "added_lines": 16,
-      "removed_lines": 0
+      "added_lines": 19,
+      "removed_lines": 1
     },
     {
       "patch": "script/modules/MenuHandler.hps_patch",
       "target": "script/modules/MenuHandler.hps",
-      "added_lines": 135,
-      "removed_lines": 9
+      "added_lines": 117,
+      "removed_lines": 32
     }
   ],
   "new_files": [
+    "entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked.ent",
     "entities/station/lamp/ceiling_large/ceiling_large_arealight.ent",
     "entities/station/lamp/ceiling_large/ceiling_large_arealight_cyan.ent",
     "entities/station/lamp/ceiling_large/ceiling_large_arealight_orange.ent",
     "entities/station/lamp/ceiling_large/ceiling_large_single_arealight.ent",
     "entities/station/lamp/ceiling_large/ceiling_large_single_arealight_orange.ent",
+    "entities/station/lamp/ceiling_large/ceiling_large_single_baked.ent",
     "entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent",
+    "entities/station/lamp/ceiling_theta_large/ceiling_theta_large_blue_cylinder.ent",
+    "entities/station/lamp/ceiling_theta_large/ceiling_theta_large_bulbfar.ent",
+    "entities/station/lamp/ceiling_theta_large/ceiling_theta_large_glassfar.ent",
+    "entities/station/lamp/ceiling_theta_large/ceiling_theta_large_glasstest.ent",
+    "entities/station/lamp/ceiling_theta_large/ceiling_theta_large_paleblue_cylinder.ent",
+    "entities/station/lamp/ceiling_theta_large/ceiling_theta_large_yellow_cylinder.ent",
     "entities/station/lamp/desk_lamp/desk_lamp_dual_bulb.ent",
     "entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight.ent",
     "entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight_dim.ent",
@@ -229,8 +321,14 @@
     "entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_nospot_cylinder.ent",
     "entities/station/lamp/lamp_roof_small/lamp_roof_small_red_arealight.ent",
     "entities/station/lamp/lamp_roof_small/lamp_roof_small_red_cylinder.ent",
+    "entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked.ent",
     "entities/station/tech/cable_devise_soma/cable_device_soma_arealight.ent",
     "entities/station/tech/cable_devise_soma/cable_device_soma_arealight_dim.ent",
+    "entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder.ent",
+    "entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_flicker_cylinder.ent",
+    "entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_flicker_no_lensflare_cylinder.ent",
+    "entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_no_lensflare_cylinder.ent",
+    "entities/subway/lamp/tunnel_lamp_cylinder.ent",
     "entities/urban/lamp/fan_kitchen/fan_kitchen_arealight.ent",
     "entities/urban/lamp/lamp_bedside/lamp_bedside_apartment.ent"
   ],

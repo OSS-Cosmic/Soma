@@ -1,78 +1,105 @@
 <Entity>
+    <EditorSession>
+        <Performance LightsActive="true" PSActive="true" WorldReflection="true" CamClipPlanes="0.05 1000" ShowFog="true" ShowSkybox="true"/>
+        <ViewportConfig GridSnap="false" GridSnapSeparation="0.25" UsingEnlargedViewport="true" GAmbientLight="false" BGColor="0.2 0.2 0.2 1" SelectedViewport="3">
+            <Viewport RenderMode="1" Preset="0" ShowGrid="true" ShowAxes="true" CameraPosition="0 0 180" CameraTarget="0 0 0" CameraZoom="0" GridHeight="0" GridPlane="2" UsingLTCam="false"/>
+            <Viewport RenderMode="1" Preset="1" ShowGrid="true" ShowAxes="true" CameraPosition="180 0 0" CameraTarget="0 0 0" CameraZoom="0" GridHeight="0" GridPlane="0" UsingLTCam="false"/>
+            <Viewport RenderMode="1" Preset="2" ShowGrid="true" ShowAxes="true" CameraPosition="0 180 0" CameraTarget="0 0 0" CameraZoom="0" GridHeight="0" GridPlane="1" UsingLTCam="false"/>
+            <Viewport RenderMode="0" Preset="3" ShowGrid="true" ShowAxes="true" CameraPosition="2.70404 0.230171 0.912317" CameraTarget="0 0 0" CameraZoom="2.86013" GridHeight="0" GridPlane="1" UsingLTCam="false"/>
+        </ViewportConfig>
+    </EditorSession>
     <ModelData>
         <Entities>
-            <Billboard ID="2" Name="Billboard_2" CreStamp="0" ModStamp="0" WorldPos="0 -0.0547308 -0.333621" Rotation="1.5708 -0 0" Scale="1 1 1" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_generic_square.mat" IsHalo="false" BillboardSize="3.5 0.75" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" BillboardColor="1 1 1 1" Brightness="0.25" CulledByDistance="false" CulledByFog="true" ConnectLight="" RangeMinStart="-1" RangeMinEnd="-1" RangeMaxStart="-1" RangeMaxEnd="-1" />
-            <Billboard ID="4" Name="Billboard_3" CreStamp="0" ModStamp="0" WorldPos="0 -0.0547308 0.370938" Rotation="1.5708 -0 0" Scale="1 1 1" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_generic_square.mat" IsHalo="false" BillboardSize="3.5 0.75" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" BillboardColor="1 1 1 1" Brightness="0.25" CulledByDistance="false" CulledByFog="true" ConnectLight="" RangeMinStart="-1" RangeMinEnd="-1" RangeMaxStart="-1" RangeMaxEnd="-1" />
-            <Billboard ID="5" Name="Billboard_4" CreStamp="0" ModStamp="0" WorldPos="0 -0.256364 0.370938" Rotation="3.70358e-006 -0.180107 -6.6344e-007" Scale="1 1 1" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="6 1" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" BillboardColor="1 1 1 1" Brightness="0.1" CulledByDistance="false" CulledByFog="true" ConnectLight="" RangeMinStart="-1" RangeMinEnd="-1" RangeMaxStart="-1" RangeMaxEnd="-1" />
-            <Billboard ID="6" Name="Billboard_5" CreStamp="0" ModStamp="0" WorldPos="-2.38419e-007 -0.256364 0.370938" Rotation="3.70835e-006 0.187038 6.89567e-007" Scale="1 1 1" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="6 1" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" BillboardColor="1 1 1 1" Brightness="0.1" CulledByDistance="false" CulledByFog="true" ConnectLight="" RangeMinStart="-1" RangeMinEnd="-1" RangeMaxStart="-1" RangeMaxEnd="-1" />
-            <Billboard ID="7" Name="Billboard_6" CreStamp="0" ModStamp="0" WorldPos="0 -0.256364 -0.350916" Rotation="3.70358e-006 -0.180107 -6.6344e-007" Scale="1 1 1" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="6 1" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" BillboardColor="1 1 1 1" Brightness="0.1" CulledByDistance="false" CulledByFog="true" ConnectLight="" RangeMinStart="-1" RangeMinEnd="-1" RangeMaxStart="-1" RangeMaxEnd="-1" />
-            <Billboard ID="8" Name="Billboard_7" CreStamp="0" ModStamp="0" WorldPos="-2.38419e-007 -0.256364 -0.350916" Rotation="3.70835e-006 0.187038 6.89567e-007" Scale="1 1 1" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="6 1" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" BillboardColor="1 1 1 1" Brightness="0.1" CulledByDistance="false" CulledByFog="true" ConnectLight="" RangeMinStart="-1" RangeMinEnd="-1" RangeMaxStart="-1" RangeMaxEnd="-1" />
-            <AreaLight ID="11" Name="AreaLight_1" WorldPos="0 -0.03 -0.353" Rotation="0 0 -1.5708" Scale="1 1 1" CastShadows="true" ShadowResolution="High" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="2" Radius="8" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.5859375 0 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="2.49" SourceHeight="0.45" BarnDoorAngle="0.785398" BarnDoorLength="0" SourceTexture="" />
-            <AreaLight ID="12" Name="AreaLight_2" WorldPos="0 -0.03 0.353" Rotation="0 0 -1.5708" Scale="1 1 1" CastShadows="true" ShadowResolution="High" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="2" Radius="8" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.5859375 0 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="2.49" SourceHeight="0.45" BarnDoorAngle="0.785398" BarnDoorLength="0" SourceTexture="" />
+            <Billboard ID="2" Name="Billboard_2" GUID="404060407aa78d94" WorldPos="0 -0.0547304 -0.33362" Rotation="1.5708 -0 0" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_generic_square.mat" IsHalo="false" BillboardSize="3.5 0.75" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.25" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="4" Name="Billboard_3" GUID="c1468eebda1c8968" WorldPos="0 -0.0547304 0.370937" Rotation="1.5708 -0 0" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_generic_square.mat" IsHalo="false" BillboardSize="3.5 0.75" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.25" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="5" Name="Billboard_4" GUID="b581fa18dfa02304" WorldPos="0 -0.256364 0.370937" Rotation="3.70358e-06 -0.180107 -6.6344e-07" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="6 1" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.1" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="6" Name="Billboard_5" GUID="22317270e2351990" WorldPos="0 -0.256364 0.370937" Rotation="3.70835e-06 0.187038 6.89567e-07" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="6 1" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.1" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="7" Name="Billboard_6" GUID="00fd22975aa19f0c" WorldPos="0 -0.256364 -0.350916" Rotation="3.70358e-06 -0.180107 -6.6344e-07" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="6 1" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.1" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="8" Name="Billboard_7" GUID="4f4581c344f27b66" WorldPos="0 -0.256364 -0.350916" Rotation="3.70835e-06 0.187038 6.89567e-07" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="6 1" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.1" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <CylinderLight ID="11" Name="CylinderLight_1" GUID="4cdb28d69e86d3c2" WorldPos="0 0.12 -0.353" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="8" Re_SourceRadius="0.03" FalloffMap="" Gobo="" EmissionProfile="" BakeSource="true" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="1 0.585938 0 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="1" FalloffPow="1.5" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="2.3" CapEnds="true">
+                <EmissionBake>
+                    <Emitter Origin="0 0.120000005 -0.353000015" Axis="0 -1 0" Shape="auto" Size="0 0 0" Radius="0.0300000012" Map="auto" PassOnMiss="false" TubeLength="0" EmitEnds="false" ReceiverDistance="0.5" Layers="2"/>
+                    <Optics IOR="1.50000012" Roughness="0" UseNormalMap="false" NormalStrength="1" Tint="1 1 1" Transmission=""/>
+                    <Bake Mode="Glass" With="" Size="128" Samples="16" SpotFov="0" Aspect="0" Circular="false"/>
+                    <Faces>
+                        <Rule SubMesh="*" Role="IllumMask" Threshold="0.150000006"/>
+                    </Faces>
+                </EmissionBake>
+            </CylinderLight>
+            <CylinderLight ID="12" Name="CylinderLight_2" GUID="3d18f91e78a685c6" WorldPos="0 0.12 0.353" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="8" Re_SourceRadius="0.03" FalloffMap="" Gobo="" EmissionProfile="" BakeSource="true" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="1 0.585938 0 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="1" FalloffPow="1.5" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="2.3" CapEnds="true">
+                <EmissionBake>
+                    <Emitter Origin="0 0.119999997 0.352999985" Axis="0 -1 0" Shape="auto" Size="0 0 0" Radius="0.0299999993" Map="auto" PassOnMiss="false" TubeLength="0" EmitEnds="false" ReceiverDistance="0.5" Layers="2"/>
+                    <Optics IOR="1.5" Roughness="0" UseNormalMap="false" NormalStrength="1" Tint="1 1 1" Transmission=""/>
+                    <Bake Mode="Glass" With="" Size="256" Samples="16" SpotFov="0" Aspect="0" Circular="false"/>
+                    <Faces>
+                        <Rule SubMesh="*" Role="IllumMask" Threshold="0.15"/>
+                    </Faces>
+                </EmissionBake>
+            </CylinderLight>
+            <BakedLight ID="15" Name="CylinderLight_1_Baked_ceiling_large_robot" GUID="0803264dc05ce805" WorldPos="0 -0.022609 0" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="8" Re_SourceRadius="0.03" FalloffMap="" Gobo="" EmissionProfile="entities/station/lamp/ceiling_large/ceiling_large_arealight_orange_CylinderLight_1_sm0_dcb9761c.dds" GlassEmission="entities/station/lamp/ceiling_large/ceiling_large_arealight_orange_CylinderLight_1_sm0_glow_5749cad6.dds" GlassLobe="entities/station/lamp/ceiling_large/ceiling_large_arealight_orange_CylinderLight_1_sm0_lobe_c1a4d3b2.dds" GlassSource="CylinderLight_1" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="1 0.585938 0 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="1" FalloffPow="1.5" FlickerFade="false" GoboType="Diffuse" ShadowExcludeCenter="0 0.824437 0" ShadowExcludeSize="2.78174 1.72058 1.31101" GlassBulbCenter="0 0.142609 -0.353" GlassBulbSize="2.38 0.08 0.08" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceSize="2.37115 0.02 1.10869" SubMesh="ceiling_large_robot" SubMeshIndex="0"/>
         </Entities>
         <Mesh Filename="entities/station/lamp/ceiling_large/ceiling_large.dae">
-            <SubMesh ID="0" Name="ceiling_large_robot" CreStamp="0" ModStamp="0" WorldPos="0 0 0" Rotation="0 0 0" Scale="1 1 1" TriCount="1508" Material="" />
+            <SubMesh ID="0" Name="ceiling_large_robot" GUID="e882d88683a722e3" WorldPos="0 0 0" Rotation="0 0 0" Scale="1 1 1" SubMeshID="0" Tag="" Active="true" Material=""/>
         </Mesh>
-        <Bones />
+        <Bones/>
         <Shapes>
-            <Shape ID="9" Name="ShapeBox_1" CreStamp="1431356403" ModStamp="1431356426" WorldPos="0 0.127216 0" Rotation="0 0 0" Scale="2.74838 0.358271 1.27307" RelativeTranslation="0 0 0" RelativeRotation="0 -0 0" RelativeScale="1 1 1" ShapeType="Box" />
+            <BodyShape ID="9" Name="ShapeBox_1" GUID="26b001123700a1c2" WorldPos="0 0.127216 0" Rotation="0 0 0" Scale="2.74838 0.358271 1.27307" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0 0" RelativeRotation="0 -0 0" RelativeScale="2.74838 0.358271 1.27307"/>
         </Shapes>
         <Bodies>
-            <Body ID="10" Name="Body_1" CreStamp="0" ModStamp="1431356433" WorldPos="0 0.127216 0" Rotation="0 0 0" Scale="1 1 1" Material="" Mass="0" AngularDamping="0.1" LinearDamping="0.1" MaxAngularSpeed="20" MaxLinearSpeed="20" BuoyancyDensityMul="1" BlocksSound="false" ContinuousCollision="true" CanAttachCharacter="false" PushedByCharacterGravity="false" CollideCharacter="true" CollideNonCharacter="true" Volatile="false" UseSurfaceEffects="true" HasGravity="true" BlocksLight="true">
+            <Body ID="10" Name="Body_1" GUID="bb193f6d0ed5fcbc" WorldPos="0 0.127216 0" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" Material="Default" Mass="0" AngularDamping="0.1" LinearDamping="0.1" MaxAngularSpeed="20" MaxLinearSpeed="20" BuoyancyDensityMul="1" BlocksSound="false" ContinuousCollision="true" CanAttachCharacter="false" PushedByCharacterGravity="false" CollideCharacter="true" CollideNonCharacter="true" Volatile="false" UseSurfaceEffects="true" HasGravity="true">
                 <Children>
-                    <Child ID="0" />
+                    <Child ID="0"/>
                 </Children>
-                <Shape ID="9" />
+                <Shape ID="9"/>
             </Body>
         </Bodies>
-        <Joints />
-        <Animations />
-        <ProcAnimations />
+        <Joints/>
+        <Animations/>
     </ModelData>
     <UserDefinedVariables EntityType="Prop_Lamp">
-        <Var Name="Health" Value="100" />
-        <Var Name="Toughness" Value="0" />
-        <Var Name="MaxInteractDistance" Value="0" />
-        <Var Name="EventTag" Value="" />
-        <Var Name="ShowHints" Value="true" />
-        <Var Name="LifeLength" Value="0" />
-        <Var Name="DissolveDuringLifeDecrease" Value="true" />
-        <Var Name="BlocksLineOfSight" Value="true" />
-        <Var Name="MainPhysicsBody" Value="" />
-        <Var Name="CustomScriptFile" Value="" />
-        <Var Name="CustomScriptClass" Value="" />
-        <Var Name="ShowMesh" Value="true" />
-        <Var Name="DissolveOnDestruction" Value="false" />
-        <Var Name="DissolveTime" Value="1.0" />
-        <Var Name="RandomizeAnimationStart" Value="true" />
-        <Var Name="EffectsOnSound" Value="" />
-        <Var Name="EffectsOffSound" Value="" />
-        <Var Name="EffectsOnTime" Value="1" />
-        <Var Name="EffectsOffTime" Value="1" />
-        <Var Name="StaticMoveCheckCollision" Value="false" />
-        <Var Name="StaticMoveStartSound" Value="" />
-        <Var Name="StaticMoveStopSound" Value="" />
-        <Var Name="StaticMoveLoopSound" Value="" />
-        <Var Name="StaticMoveLoopSoundFade" Value="true" />
-        <Var Name="BreakActive" Value="false" />
-        <Var Name="BreakOnlyOnMainBody" Value="false" />
-        <Var Name="BreakDestroyJoints" Value="false" />
-        <Var Name="BreakMinEnergy" Value="100" />
-        <Var Name="BreakEntity" Value="" />
-        <Var Name="BreakEntityAlignBody" Value="" />
-        <Var Name="BreakSound" Value="" />
-        <Var Name="BreakParticleSystem" Value="" />
-        <Var Name="BreakImpulse" Value="4" />
-        <Var Name="CanBeLitByPlayer" Value="false" />
-        <Var Name="CanBeGrabbed" Value="false" />
-        <Var Name="FlickerMinOnTime" Value="0.05" />
-        <Var Name="FlickerMaxOnTime" Value="1" />
-        <Var Name="FlickerMinOffTime" Value="0.025" />
-        <Var Name="FlickerMaxOffTime" Value="0.15" />
-        <Var Name="FlickerFade" Value="false" />
-        <Var Name="FlickerOnSound" Value="" />
-        <Var Name="FlickerOffSound" Value="" />
-        <Var Name="FlickerOnPS" Value="" />
-        <Var Name="FlickerOffPS" Value="" />
+        <Var Name="Health" Value="100"/>
+        <Var Name="Toughness" Value="0"/>
+        <Var Name="MaxInteractDistance" Value="0"/>
+        <Var Name="EventTag" Value=""/>
+        <Var Name="ShowHints" Value="true"/>
+        <Var Name="LifeLength" Value="0"/>
+        <Var Name="DissolveDuringLifeDecrease" Value="true"/>
+        <Var Name="BlocksLineOfSight" Value="true"/>
+        <Var Name="MainPhysicsBody" Value=""/>
+        <Var Name="CustomScriptFile" Value=""/>
+        <Var Name="CustomScriptClass" Value=""/>
+        <Var Name="ShowMesh" Value="true"/>
+        <Var Name="DissolveOnDestruction" Value="false"/>
+        <Var Name="DissolveTime" Value="1.0"/>
+        <Var Name="RandomizeAnimationStart" Value="true"/>
+        <Var Name="EffectsOnSound" Value=""/>
+        <Var Name="EffectsOffSound" Value=""/>
+        <Var Name="EffectsOnTime" Value="1"/>
+        <Var Name="EffectsOffTime" Value="1"/>
+        <Var Name="StaticMoveCheckCollision" Value="false"/>
+        <Var Name="StaticMoveStartSound" Value=""/>
+        <Var Name="StaticMoveStopSound" Value=""/>
+        <Var Name="StaticMoveLoopSound" Value=""/>
+        <Var Name="StaticMoveLoopSoundFade" Value="true"/>
+        <Var Name="BreakActive" Value="false"/>
+        <Var Name="BreakOnlyOnMainBody" Value="false"/>
+        <Var Name="BreakDestroyJoints" Value="false"/>
+        <Var Name="BreakMinEnergy" Value="100"/>
+        <Var Name="BreakEntity" Value=""/>
+        <Var Name="BreakEntityAlignBody" Value=""/>
+        <Var Name="BreakSound" Value=""/>
+        <Var Name="BreakParticleSystem" Value=""/>
+        <Var Name="BreakImpulse" Value="4"/>
+        <Var Name="CanBeLitByPlayer" Value="false"/>
+        <Var Name="CanBeGrabbed" Value="false"/>
+        <Var Name="FlickerMinOnTime" Value="0.05"/>
+        <Var Name="FlickerMaxOnTime" Value="1"/>
+        <Var Name="FlickerMinOffTime" Value="0.025"/>
+        <Var Name="FlickerMaxOffTime" Value="0.15"/>
+        <Var Name="FlickerFade" Value="false"/>
+        <Var Name="FlickerOnSound" Value=""/>
+        <Var Name="FlickerOffSound" Value=""/>
+        <Var Name="FlickerOnPS" Value=""/>
+        <Var Name="FlickerOffPS" Value=""/>
     </UserDefinedVariables>
 </Entity>

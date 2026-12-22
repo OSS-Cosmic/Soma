@@ -112,6 +112,12 @@
     <Modify Category="Entities" ID="335545623" Name="Billboard_49">
         <SetAttr ConnectLight="" />
     </Modify>
+    <Modify Category="Entities" ID="335549186" Name="Lamp_lower_lowpower_7">
+        <SetAttr WorldPos="-35.9992 3.80666 11.0337" />
+    </Modify>
+    <Modify Category="Entities" ID="335549191" Name="Lamp_lower_lowpower_8">
+        <SetAttr WorldPos="-36.0007 3.80666 7.90217" />
+    </Modify>
     <Modify Category="Entities" ID="335549282" Name="lamp_lower_special_lowpower_1">
         <SetVar Name="EffectColorMul" Value="1.5 0 0 1" />
     </Modify>

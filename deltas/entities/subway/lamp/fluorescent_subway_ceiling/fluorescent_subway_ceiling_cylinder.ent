@@ -1,0 +1,105 @@
+<Entity>
+    <EditorSession>
+        <Performance LightsActive="true" PSActive="true" WorldReflection="true" CamClipPlanes="0.05 1000" ShowFog="true" ShowSkybox="true"/>
+        <ViewportConfig GridSnap="false" GridSnapSeparation="0.25" UsingEnlargedViewport="false" GAmbientLight="false" BGColor="0.2 0.2 0.2 1" SelectedViewport="0">
+            <Viewport RenderMode="1" Preset="0" ShowGrid="true" ShowAxes="true" CameraPosition="0 0 180" CameraTarget="0 0 0" CameraZoom="0" GridHeight="0" GridPlane="2" UsingLTCam="false"/>
+            <Viewport RenderMode="1" Preset="1" ShowGrid="true" ShowAxes="true" CameraPosition="180 0 0" CameraTarget="0 0 0" CameraZoom="0" GridHeight="0" GridPlane="0" UsingLTCam="false"/>
+            <Viewport RenderMode="1" Preset="2" ShowGrid="true" ShowAxes="true" CameraPosition="0 180 0" CameraTarget="0 0 0" CameraZoom="0" GridHeight="0" GridPlane="1" UsingLTCam="false"/>
+            <Viewport RenderMode="0" Preset="3" ShowGrid="true" ShowAxes="true" CameraPosition="10 10 10" CameraTarget="0 0 0" CameraZoom="1.06013" GridHeight="0" GridPlane="1" UsingLTCam="false"/>
+        </ViewportConfig>
+    </EditorSession>
+    <ModelData>
+        <Entities>
+            <Billboard ID="7" Name="Billboard_1" GUID="84084d772da5e5da" WorldPos="-0.000761032 -0.738957 -2.98023e-06" Rotation="0 0 0" BillboardType="FixedAxis" MaterialFile="lampglow_cone01.mat" IsHalo="false" BillboardSize="4 1.5" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="1" BillboardColor="0.746613 0.825239 0.910156 0.196078" Tag="" Active="true" ConnectLight="CylinderLight_1_Baked_polySurface90"/>
+            <CylinderLight ID="20" Name="CylinderLight_1" GUID="d90ef7d80f85b857" WorldPos="0 -0.0450001 0.045" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7" Re_SourceRadius="0.013" FalloffMap="" Gobo="" EmissionProfile="" BakeSource="true" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="0.588235 0.784314 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="1" FalloffPow="1" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="1" CapEnds="true">
+                <EmissionBake>
+                    <Emitter Origin="0 -0.045 0.045" Axis="0 -1 0" Shape="auto" Size="0 0 0" Radius="0.013" Map="auto" PassOnMiss="false" TubeLength="0" EmitEnds="false" ReceiverDistance="0.5" Layers="2"/>
+                    <Optics IOR="1.5" Roughness="0" UseNormalMap="false" NormalStrength="1" Tint="1 1 1" Transmission=""/>
+                    <Bake Mode="Glass" With="CylinderLight_2" Size="128" Samples="4" SpotFov="0" Aspect="0" Circular="false"/>
+                    <Faces>
+                        <Rule SubMesh="*" Role="IllumMask" Threshold="0.15"/>
+                    </Faces>
+                </EmissionBake>
+            </CylinderLight>
+            <CylinderLight ID="21" Name="CylinderLight_2" GUID="ab8a3b7c25aaafb8" WorldPos="0 -0.0450001 -0.045" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7" Re_SourceRadius="0.013" FalloffMap="" Gobo="" EmissionProfile="" BakeSource="true" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="0.588235 0.784314 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="1" FalloffPow="1" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="1" CapEnds="true">
+                <EmissionBake>
+                    <Emitter Origin="0 -0.045 -0.045" Axis="0 -1 0" Shape="auto" Size="0 0 0" Radius="0.013" Map="auto" PassOnMiss="false" TubeLength="0" EmitEnds="false" ReceiverDistance="0.5" Layers="2"/>
+                    <Optics IOR="1.5" Roughness="0" UseNormalMap="false" NormalStrength="1" Tint="1 1 1" Transmission=""/>
+                    <Bake Mode="Glass" With="" Size="128" Samples="4" SpotFov="0" Aspect="0" Circular="false"/>
+                    <Faces>
+                        <Rule SubMesh="*" Role="IllumMask" Threshold="0.15"/>
+                    </Faces>
+                </EmissionBake>
+            </CylinderLight>
+            <BakedLight ID="22" Name="CylinderLight_1_Baked_polySurface90" GUID="ad9773c68d17f35f" WorldPos="0.00215384 -0.0570069 -4.84288e-08" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7" Re_SourceRadius="0.013" FalloffMap="" Gobo="" EmissionProfile="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder_CylinderLight_1_sm0_ad61f60b.dds" GlassEmission="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder_CylinderLight_1_sm0_glow_f730989b.dds" GlassLobe="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling_cylinder_CylinderLight_1_sm0_lobe_db9363d7.dds" GlassSource="CylinderLight_1" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="0.588235 0.784314 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="1" FalloffPow="1" FlickerFade="false" GoboType="Diffuse" ShadowExcludeCenter="-0.00215384 -0.00397196 4.84288e-08" ShadowExcludeSize="1.26921 0.141958 0.283217" GlassBulbCenter="-0.00215384 0.0120069 4.84288e-08" GlassBulbSize="1.046 0.046 0.136" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceSize="1.06392 0.114428 0.244937" SubMesh="polySurface90" SubMeshIndex="0"/>
+            <LensFlare ActiveAnamorphic="true" ActiveFlare="true" ActiveMultiIris="true" Brightness="3" ColorAnamorphic="0.941176 1 0.941176 0.588235" ColorFlare="0.588235 0.784314 1 0.196078" ColorMultiIris="0.588235 0.784314 1 0.046875" CulledByDistance="false" GlareBrightness="0.3" GlareFOV="1.5708" GlareRange="-1 -1" GlareStareAt="0.6" ID="3" InnerFOV="0" MaterialAnamorphic="flare_star_simple.mat" MaterialFlare="lampglow_generic_no_depth.mat" MaterialMultiIris="D:/SVN/depth_trunk/redist/lights/lensflare/multi_iris_simple.mat" ModStamp="1392023104" MulMultiIrisWithGlare="true" MultiIrisCount="19" MultiIrisSeed="17578" MultiIrisTextureAtlasGrid="2 2" Name="LensFlare_1" OuterFOV="2.96706" RangeMax="3 7" RangeMin="0 0" Rotation="1.59827 -0 -3.14159" Scale="1 1 1" ShrinkWhenOccluded="false" SizeAnamorphic="0.5 0.5" SizeChangeBasedOnDistance="0.2" SizeFlare="0.4 0.4" SizeMultiIris="0.1 0.1" SourceSize="1 0.25 0.1" UseParentMeshForOcclusion="false" WorldPos="0 -0.0827849 -0.00624079"/>
+        </Entities>
+        <Mesh Filename="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling.dae">
+            <SubMesh ID="0" Name="polySurface90" GUID="a5de026b017e5c1e" WorldPos="0 0 0" Rotation="0 0 0" Scale="1 1 1" SubMeshID="0" Tag="" Active="true" Material=""/>
+        </Mesh>
+        <Bones/>
+        <Shapes>
+            <BodyShape ID="1" Name="Shape_1" GUID="fbe75d257d5bfadb" WorldPos="0 -0.0550001 0" Rotation="0 0 0" Scale="1.25082 0.11 0.255236" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0 0" RelativeRotation="0 -0 0" RelativeScale="1.25082 0.11 0.255236"/>
+        </Shapes>
+        <Bodies>
+            <Body ID="2" Name="Body_1" GUID="509614af9030fac9" WorldPos="0 -0.0550001 0" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" Material="Metal Compact" Mass="0" AngularDamping="0" LinearDamping="0" MaxAngularSpeed="0" MaxLinearSpeed="0" BuoyancyDensityMul="1" BlocksSound="false" ContinuousCollision="true" CanAttachCharacter="true" PushedByCharacterGravity="false" CollideCharacter="true" CollideNonCharacter="true" Volatile="false" UseSurfaceEffects="true" HasGravity="false">
+                <Children>
+                    <Child ID="0"/>
+                    <Child ID="20"/>
+                    <Child ID="21"/>
+                    <Child ID="22"/>
+                    <Child ID="3"/>
+                    <Child ID="7"/>
+                </Children>
+                <Shape ID="1"/>
+            </Body>
+        </Bodies>
+        <Joints/>
+        <Animations/>
+    </ModelData>
+    <UserDefinedVariables EntityType="Prop_Lamp">
+        <Var Name="Health" Value="100"/>
+        <Var Name="Toughness" Value="0"/>
+        <Var Name="MaxInteractDistance" Value="0"/>
+        <Var Name="EventTag" Value=""/>
+        <Var Name="ShowHints" Value="true"/>
+        <Var Name="LifeLength" Value="0"/>
+        <Var Name="DissolveDuringLifeDecrease" Value="true"/>
+        <Var Name="BlocksLineOfSight" Value="true"/>
+        <Var Name="MainPhysicsBody" Value=""/>
+        <Var Name="CustomScriptFile" Value=""/>
+        <Var Name="CustomScriptClass" Value=""/>
+        <Var Name="ShowMesh" Value="true"/>
+        <Var Name="DissolveOnDestruction" Value="false"/>
+        <Var Name="DissolveTime" Value="1.0"/>
+        <Var Name="RandomizeAnimationStart" Value="true"/>
+        <Var Name="EffectsOnSound" Value=""/>
+        <Var Name="EffectsOffSound" Value=""/>
+        <Var Name="EffectsOnTime" Value="1"/>
+        <Var Name="EffectsOffTime" Value="1"/>
+        <Var Name="StaticMoveCheckCollision" Value="false"/>
+        <Var Name="StaticMoveStartSound" Value=""/>
+        <Var Name="StaticMoveStopSound" Value=""/>
+        <Var Name="StaticMoveLoopSound" Value=""/>
+        <Var Name="BreakActive" Value="false"/>
+        <Var Name="BreakOnlyOnMainBody" Value="false"/>
+        <Var Name="BreakDestroyJoints" Value="false"/>
+        <Var Name="BreakMinEnergy" Value="100"/>
+        <Var Name="BreakEntity" Value=""/>
+        <Var Name="BreakEntityAlignBody" Value=""/>
+        <Var Name="BreakSound" Value=""/>
+        <Var Name="BreakParticleSystem" Value=""/>
+        <Var Name="BreakImpulse" Value="4"/>
+        <Var Name="CanBeLitByPlayer" Value="false"/>
+        <Var Name="CanBeGrabbed" Value="false"/>
+        <Var Name="FlickerMinOnTime" Value="0.05"/>
+        <Var Name="FlickerMaxOnTime" Value="1"/>
+        <Var Name="FlickerMinOffTime" Value="0.025"/>
+        <Var Name="FlickerMaxOffTime" Value="0.15"/>
+        <Var Name="FlickerFade" Value="false"/>
+        <Var Name="FlickerOnSound" Value=""/>
+        <Var Name="FlickerOffSound" Value=""/>
+        <Var Name="FlickerOnPS" Value=""/>
+        <Var Name="FlickerOffPS" Value=""/>
+    </UserDefinedVariables>
+</Entity>

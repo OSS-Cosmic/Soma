@@ -1,0 +1,24 @@
+<EntDelta Version="1" Target="entities/station/lamp/ceiling_theta_large/ceiling_theta_large.ent">
+    <Modify Category="Mesh" ID="0" Name="">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Remove Category="Shapes" ID="1" Name="Shape_1" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_1" WorldPos="-2.86093e-06 -0.0572989 -0.176566" Rotation="1.5708 3.17862e-08 1.06498e-13" Scale="0.14 1.55 0.14" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="-1.59162e-12 -0.088671 0.002884" RelativeRotation="1.5708 -0 0" RelativeScale="0.14 1.55 0.14" />
+    </Add>
+    <Remove Category="Shapes" ID="3" Name="Shape_2" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_2" WorldPos="-2.86111e-06 -1.5758e-06 -0.182334" Rotation="1.10908e-28 3.17862e-08 1.06498e-13" Scale="0.38 0.11 1.57" ShapeType="Box" Tag="" Active="true" RelativeTranslation="1.47136e-43 1.55544e-43 1.21913e-43" RelativeRotation="0 -0 0" RelativeScale="0 0 0" />
+    </Add>
+    <Remove Category="Shapes" ID="4" Name="Shape_3" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_3" WorldPos="-2.86097e-06 0.120043 -0.177857" Rotation="1.08731e-27 3.17862e-08 1.06498e-13" Scale="0.34 0.13 0.34" ShapeType="Box" Tag="" Active="true" RelativeTranslation="7.14804e+22 5.17839e+22 1.76986e+31" RelativeRotation="0 -0 0" RelativeScale="inf inf inf" />
+    </Add>
+    <Modify Category="Bodies" ID="5" Name="Body_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="BlocksLight" />
+        <RemoveAttr Name="ModStamp" />
+    </Modify>
+</EntDelta>

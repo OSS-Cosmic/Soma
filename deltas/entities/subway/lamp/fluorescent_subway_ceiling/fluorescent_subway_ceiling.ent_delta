@@ -1,0 +1,31 @@
+<EntDelta Version="1" Target="entities/subway/lamp/fluorescent_subway_ceiling/fluorescent_subway_ceiling.ent">
+    <Modify Category="Mesh" ID="0" Name="polySurface90">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Remove Category="Shapes" ID="1" Name="Shape_1" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_1" WorldPos="0 -0.0550001 0" Rotation="0 0 0" Scale="1.25082 0.11 0.255236" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0 0" RelativeRotation="0 -0 0" RelativeScale="1.25082 0.11 0.255236" />
+    </Add>
+    <Modify Category="Bodies" ID="2" Name="Body_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="BlocksLight" />
+        <RemoveAttr Name="ModStamp" />
+    </Modify>
+    <Modify Category="Entities" ID="4" Name="PointLight_1">
+        <SetAttr Active="true" EmissionProfile="" FalloffMap="" GoboType="Diffuse" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+    <Modify Category="Entities" ID="7" Name="Billboard_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+</EntDelta>

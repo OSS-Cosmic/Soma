@@ -1,0 +1,150 @@
+<Entity>
+    <EditorSession>
+        <Performance LightsActive="true" PSActive="true" WorldReflection="true" CamClipPlanes="0.05 1000" ShowFog="true" ShowSkybox="true"/>
+        <ViewportConfig GridSnap="false" GridSnapSeparation="0.25" UsingEnlargedViewport="false" GAmbientLight="false" BGColor="0.2 0.2 0.2 1" SelectedViewport="0">
+            <Viewport RenderMode="1" Preset="0" ShowGrid="true" ShowAxes="true" CameraPosition="0 0 180" CameraTarget="0 0 0" CameraZoom="0" GridHeight="0" GridPlane="2" UsingLTCam="false"/>
+            <Viewport RenderMode="1" Preset="1" ShowGrid="true" ShowAxes="true" CameraPosition="180 0 0" CameraTarget="0 0 0" CameraZoom="0" GridHeight="0" GridPlane="0" UsingLTCam="false"/>
+            <Viewport RenderMode="1" Preset="2" ShowGrid="true" ShowAxes="true" CameraPosition="0 180 0" CameraTarget="0 0 0" CameraZoom="0" GridHeight="0" GridPlane="1" UsingLTCam="false"/>
+            <Viewport RenderMode="0" Preset="3" ShowGrid="true" ShowAxes="true" CameraPosition="10 10 10" CameraTarget="0 0 0" CameraZoom="1.06013" GridHeight="0" GridPlane="1" UsingLTCam="false"/>
+        </ViewportConfig>
+    </EditorSession>
+    <ModelData>
+        <Entities>
+            <Billboard ID="17" Name="Billboard_1" GUID="530acb2e24a81261" WorldPos="0 4.79182 2.05742" Rotation="-0.523599 -0 0" BillboardType="Axis" MaterialFile="D:/Work/studio/Frictional Games/Depth/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="4 4" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.025" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="18" Name="Billboard_2" GUID="9c082d4c86e41dad" WorldPos="2 4.79182 0" Rotation="4.81613e-08 -2.78059e-08 0.523599" BillboardType="Axis" MaterialFile="D:/Work/studio/Frictional Games/Depth/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="4 4" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.025" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="19" Name="Billboard_3" GUID="7324706d2a69b330" WorldPos="0 4.79182 -2" Rotation="0.523599 -5.39544e-16 9.34517e-16" BillboardType="Axis" MaterialFile="D:/Work/studio/Frictional Games/Depth/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="4 4" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.025" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="20" Name="Billboard_4" GUID="8814c6ae4e1cce0b" WorldPos="-2 4.79182 0" Rotation="4.47035e-08 2.58096e-08 -0.523599" BillboardType="Axis" MaterialFile="D:/Work/studio/Frictional Games/Depth/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="4 4" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.025" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <PointLight ID="21" Name="PointLight_1" GUID="50d5325d793efdba" WorldPos="0 6.257 -1.166" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="14" Re_SourceRadius="0.1" FalloffMap="" Gobo="" EmissionProfile="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked_PointLight_1_52a67675.dds" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="1 1 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="2" FalloffPow="1" FlickerFade="false" GoboType="Diffuse" ShadowExcludeCenter="0 -2.70551 1.166" ShadowExcludeSize="2.58328 7.11512 2.58328" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0">
+                <EmissionBake>
+                    <Emitter Origin="0 6.257 -1.166" Axis="0 -0.866 -0.5" Shape="auto" Size="0 0 0" Radius="0.02" Map="auto" PassOnMiss="false" TubeLength="0" EmitEnds="false" ReceiverDistance="4" Layers="2"/>
+                    <Optics IOR="1.5" Roughness="0" UseNormalMap="false" NormalStrength="1" Tint="1 1 1" Transmission=""/>
+                    <Bake Mode="Profile" Size="64" Samples="64" SpotFov="0" Aspect="0" Circular="false"/>
+                    <Faces>
+                        <Rule SubMesh="*" Role="Occluder"/>
+                        <Rule SubMesh="light" Role="IllumMask" Threshold="0.3"/>
+                    </Faces>
+                </EmissionBake>
+            </PointLight>
+            <PointLight ID="22" Name="PointLight_2" GUID="9dfe29379b4cec0f" WorldPos="1.166 6.257 0" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="14" Re_SourceRadius="0.1" FalloffMap="" Gobo="" EmissionProfile="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked_PointLight_2_cfa1c370.dds" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="1 1 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="2" FalloffPow="1" FlickerFade="false" GoboType="Diffuse" ShadowExcludeCenter="-1.166 -2.70551 0" ShadowExcludeSize="2.58328 7.11512 2.58328" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0">
+                <EmissionBake>
+                    <Emitter Origin="1.166 6.257 0" Axis="0.5 -0.866 0" Shape="auto" Size="0 0 0" Radius="0.02" Map="auto" PassOnMiss="false" TubeLength="0" EmitEnds="false" ReceiverDistance="4" Layers="2"/>
+                    <Optics IOR="1.5" Roughness="0" UseNormalMap="false" NormalStrength="1" Tint="1 1 1" Transmission=""/>
+                    <Bake Mode="Profile" Size="64" Samples="64" SpotFov="0" Aspect="0" Circular="false"/>
+                    <Faces>
+                        <Rule SubMesh="*" Role="Occluder"/>
+                        <Rule SubMesh="light" Role="IllumMask" Threshold="0.3"/>
+                    </Faces>
+                </EmissionBake>
+            </PointLight>
+            <PointLight ID="23" Name="PointLight_3" GUID="4423105177dc4b8d" WorldPos="0 6.257 1.166" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="14" Re_SourceRadius="0.1" FalloffMap="" Gobo="" EmissionProfile="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked_PointLight_3_514a0390.dds" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="1 1 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="2" FalloffPow="1" FlickerFade="false" GoboType="Diffuse" ShadowExcludeCenter="0 -2.70551 -1.166" ShadowExcludeSize="2.58328 7.11512 2.58328" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0">
+                <EmissionBake>
+                    <Emitter Origin="0 6.257 1.166" Axis="0 -0.866 0.5" Shape="auto" Size="0 0 0" Radius="0.02" Map="auto" PassOnMiss="false" TubeLength="0" EmitEnds="false" ReceiverDistance="4" Layers="2"/>
+                    <Optics IOR="1.5" Roughness="0" UseNormalMap="false" NormalStrength="1" Tint="1 1 1" Transmission=""/>
+                    <Bake Mode="Profile" Size="64" Samples="64" SpotFov="0" Aspect="0" Circular="false"/>
+                    <Faces>
+                        <Rule SubMesh="*" Role="Occluder"/>
+                        <Rule SubMesh="light" Role="IllumMask" Threshold="0.3"/>
+                    </Faces>
+                </EmissionBake>
+            </PointLight>
+            <PointLight ID="24" Name="PointLight_4" GUID="26e5e4bf64749c01" WorldPos="-1.166 6.257 0" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="14" Re_SourceRadius="0.1" FalloffMap="" Gobo="" EmissionProfile="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked_PointLight_4_9e858252.dds" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="1 1 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="2" FalloffPow="1" FlickerFade="false" GoboType="Diffuse" ShadowExcludeCenter="1.166 -2.70551 0" ShadowExcludeSize="2.58328 7.11512 2.58328" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0">
+                <EmissionBake>
+                    <Emitter Origin="-1.166 6.257 0" Axis="-0.5 -0.866 0" Shape="auto" Size="0 0 0" Radius="0.02" Map="auto" PassOnMiss="false" TubeLength="0" EmitEnds="false" ReceiverDistance="4" Layers="2"/>
+                    <Optics IOR="1.5" Roughness="0" UseNormalMap="false" NormalStrength="1" Tint="1 1 1" Transmission=""/>
+                    <Bake Mode="Profile" Size="64" Samples="64" SpotFov="0" Aspect="0" Circular="false"/>
+                    <Faces>
+                        <Rule SubMesh="*" Role="Occluder"/>
+                        <Rule SubMesh="light" Role="IllumMask" Threshold="0.3"/>
+                    </Faces>
+                </EmissionBake>
+            </PointLight>
+            <Billboard ID="25" Name="Billboard_5" GUID="047d9b822601932f" WorldPos="0 6.16896 1.22812" Rotation="0 0 0" BillboardType="Point" MaterialFile="D:/Work/studio/Frictional Games/Depth/redist/billboards/halo/lampglow_generic.mat" IsHalo="false" BillboardSize="2 2" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="1" Brightness="0.05" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="26" Name="Billboard_6" GUID="743ce8303ad1f2b4" WorldPos="1.10796 6.16896 0" Rotation="0 0 0" BillboardType="Point" MaterialFile="D:/Work/studio/Frictional Games/Depth/redist/billboards/halo/lampglow_generic.mat" IsHalo="false" BillboardSize="2 2" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="1" Brightness="0.05" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="27" Name="Billboard_7" GUID="7aafa9aa4499b42a" WorldPos="0 6.16896 -1.22939" Rotation="0 0 0" BillboardType="Point" MaterialFile="D:/Work/studio/Frictional Games/Depth/redist/billboards/halo/lampglow_generic.mat" IsHalo="false" BillboardSize="2 2" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="1" Brightness="0.05" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="28" Name="Billboard_8" GUID="217912b8122858d6" WorldPos="-1.20812 6.16896 0" Rotation="0 0 0" BillboardType="Point" MaterialFile="D:/Work/studio/Frictional Games/Depth/redist/billboards/halo/lampglow_generic.mat" IsHalo="false" BillboardSize="2 2" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="1" Brightness="0.05" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Sound ID="29" Name="lightbuzz" GUID="337f6d0cb181f132" WorldPos="0 6.5 0" Rotation="0 0 0" Scale="1 1 1" SoundEntityFile="level_amb_shared_underwater/amb/spots/tech/large_light" Tag="" Active="true" UseDefault="true" MinDistance="1" MaxDistance="8" Volume="1"/>
+        </Entities>
+        <Mesh Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad.dae">
+            <SubMesh ID="0" Name="post" GUID="c619f12470f388f7" WorldPos="0 0 0" Rotation="0 0 0" Scale="1 1 1" SubMeshID="0" Tag="" Active="true" Material=""/>
+            <SubMesh ID="1" Name="light" GUID="04271963aadcec7f" WorldPos="0 0 0" Rotation="0 0 0" Scale="1 1 1" SubMeshID="1" Tag="" Active="true" Material=""/>
+        </Mesh>
+        <Bones/>
+        <Shapes>
+            <BodyShape ID="6" Name="Shape_1" GUID="4e094aba1eb1023c" WorldPos="0 3.44031 0" Rotation="0 0 0" Scale="0.353119 6.85069 0.333322" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.00511998 -1.74627 0.00319499" RelativeRotation="0 -0 0" RelativeScale="0.353119 6.85069 0.333322"/>
+            <BodyShape ID="7" Name="Shape_2" GUID="8d0a0349d6c426e9" WorldPos="0 6.93285 0" Rotation="0 0 0" Scale="0.903059 0.341339 0.78091" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.00511998 1.74627 0.00319499" RelativeRotation="0 -0 0" RelativeScale="0.903059 0.341339 0.78091"/>
+            <BodyShape ID="8" Name="Shape_3" GUID="d7c8760d53875aaa" WorldPos="-2.38419e-07 6.29934 0.5" Rotation="0 0 0" Scale="0.202232 0.177378 0.78091" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.00511974 1.11276 0.503195" RelativeRotation="0 -0 0" RelativeScale="0.202232 0.177378 0.78091"/>
+            <BodyShape ID="9" Name="Shape_4" GUID="5e24116014edea13" WorldPos="-0.548072 6.29934 0.00607753" Rotation="3.14159 -1.5708 3.14159" Scale="0.202232 0.177378 0.78091" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.542952 1.11276 0.00927252" RelativeRotation="3.14159 -1.5708 3.14159" RelativeScale="0.202232 0.177378 0.78091"/>
+            <BodyShape ID="10" Name="Shape_5" GUID="f53db42e57808cf6" WorldPos="-0.00967181 6.29934 -0.516409" Rotation="3.14159 2.53518e-06 3.14159" Scale="0.202232 0.177378 0.78091" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.00455183 1.11276 -0.513214" RelativeRotation="3.14159 2.53518e-06 3.14159" RelativeScale="0.202232 0.177378 0.78091"/>
+            <BodyShape ID="11" Name="Shape_6" GUID="cdf2d6373322b38c" WorldPos="0.549182 6.29934 0.0124282" Rotation="3.14159 1.5708 3.14159" Scale="0.202232 0.177378 0.78091" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.554302 1.11276 0.0156232" RelativeRotation="3.14159 1.5708 3.14159" RelativeScale="0.202232 0.177378 0.78091"/>
+            <BodyShape ID="12" Name="Shape_7" GUID="18826fa2adbdaacd" WorldPos="-1.11303 6.36065 0.00607753" Rotation="2.61799 -1.5708 3.14159" Scale="0.624006 0.308633 0.399068" ShapeType="Box" Tag="" Active="true" RelativeTranslation="1.82169e-44 1.68156e-44 2.52234e-44" RelativeRotation="0 -0 0" RelativeScale="0 0 0"/>
+            <BodyShape ID="13" Name="Shape_8" GUID="d48825219163faf0" WorldPos="-1.39698e-08 6.333 -1.11559" Rotation="2.64871 2.53518e-06 3.14159" Scale="0.624006 0.308633 0.399068" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 3.39801e-41 -1.1124" RelativeRotation="2.10444 6.69456e-19 3.14159" RelativeScale="2.36307e+12 0.308633 1.25758"/>
+            <BodyShape ID="14" Name="Shape_9" GUID="6a91ded6f9a98f27" WorldPos="1.10279 6.33184 -3.49246e-09" Rotation="1.61107 1.5708 2.18006" Scale="0.624006 0.308633 0.399068" ShapeType="Box" Tag="" Active="true" RelativeTranslation="1 0 0" RelativeRotation="0 -0 0" RelativeScale="1 1 1"/>
+            <BodyShape ID="15" Name="Shape_10" GUID="82766f1d667082a8" WorldPos="-4.65661e-09 6.32639 1.1092" Rotation="-0.455256 -1.86968e-08 -2.14859e-07" Scale="0.624006 0.308633 0.399068" ShapeType="Box" Tag="" Active="true" RelativeTranslation="2.8026e-44 0 0" RelativeRotation="0 -0.785398 1.5708" RelativeScale="1.41421 1 0"/>
+        </Shapes>
+        <Bodies>
+            <Body ID="16" Name="Body_1" GUID="fff44cf9b7f620ab" WorldPos="-0.00511998 5.18658 -0.00319499" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" Material="Metal Robust" Mass="0" AngularDamping="0.1" LinearDamping="0.1" MaxAngularSpeed="20" MaxLinearSpeed="20" BuoyancyDensityMul="1" BlocksSound="false" ContinuousCollision="true" CanAttachCharacter="false" PushedByCharacterGravity="false" CollideCharacter="true" CollideNonCharacter="true" Volatile="false" UseSurfaceEffects="true" HasGravity="true">
+                <Children>
+                    <Child ID="1"/>
+                    <Child ID="0"/>
+                </Children>
+                <Shape ID="13"/>
+                <Shape ID="12"/>
+                <Shape ID="15"/>
+                <Shape ID="14"/>
+                <Shape ID="7"/>
+                <Shape ID="6"/>
+                <Shape ID="10"/>
+                <Shape ID="9"/>
+                <Shape ID="8"/>
+                <Shape ID="11"/>
+            </Body>
+        </Bodies>
+        <Joints/>
+        <Animations/>
+    </ModelData>
+    <UserDefinedVariables EntityType="Prop_Lamp">
+        <Var Name="Health" Value="100"/>
+        <Var Name="Toughness" Value="0"/>
+        <Var Name="MaxInteractDistance" Value="0"/>
+        <Var Name="EventTag" Value=""/>
+        <Var Name="ShowHints" Value="true"/>
+        <Var Name="LifeLength" Value="0"/>
+        <Var Name="DissolveDuringLifeDecrease" Value="true"/>
+        <Var Name="BlocksLineOfSight" Value="true"/>
+        <Var Name="MainPhysicsBody" Value=""/>
+        <Var Name="CustomScriptFile" Value=""/>
+        <Var Name="CustomScriptClass" Value=""/>
+        <Var Name="ShowMesh" Value="true"/>
+        <Var Name="DissolveOnDestruction" Value="false"/>
+        <Var Name="DissolveTime" Value="1.0"/>
+        <Var Name="RandomizeAnimationStart" Value="true"/>
+        <Var Name="EffectsOnSound" Value=""/>
+        <Var Name="EffectsOffSound" Value=""/>
+        <Var Name="EffectsOnTime" Value="0.2"/>
+        <Var Name="EffectsOffTime" Value="0.2"/>
+        <Var Name="StaticMoveCheckCollision" Value="false"/>
+        <Var Name="StaticMoveStartSound" Value=""/>
+        <Var Name="StaticMoveStopSound" Value=""/>
+        <Var Name="StaticMoveLoopSound" Value=""/>
+        <Var Name="BreakActive" Value="false"/>
+        <Var Name="BreakOnlyOnMainBody" Value="false"/>
+        <Var Name="BreakDestroyJoints" Value="false"/>
+        <Var Name="BreakMinEnergy" Value="100"/>
+        <Var Name="BreakEntity" Value=""/>
+        <Var Name="BreakEntityAlignBody" Value=""/>
+        <Var Name="BreakSound" Value=""/>
+        <Var Name="BreakParticleSystem" Value=""/>
+        <Var Name="BreakImpulse" Value="4"/>
+        <Var Name="CanBeLitByPlayer" Value="false"/>
+        <Var Name="CanBeGrabbed" Value="false"/>
+        <Var Name="FlickerMinOnTime" Value="0.05"/>
+        <Var Name="FlickerMaxOnTime" Value="1"/>
+        <Var Name="FlickerMinOffTime" Value="0.025"/>
+        <Var Name="FlickerMaxOffTime" Value="0.15"/>
+        <Var Name="FlickerFade" Value="false"/>
+        <Var Name="FlickerOnSound" Value=""/>
+        <Var Name="FlickerOffSound" Value=""/>
+        <Var Name="FlickerOnPS" Value=""/>
+        <Var Name="FlickerOffPS" Value=""/>
+    </UserDefinedVariables>
+</Entity>

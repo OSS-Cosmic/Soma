@@ -1,0 +1,35 @@
+<EntDelta Version="1" Target="entities/station/lamp/warning_light_ceiling/warning_light_ceiling.ent">
+    <Modify Category="Mesh" ID="0" Name="warning_light_ceiling">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Remove Category="Shapes" ID="9" Name="Shape_1" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_1" WorldPos="2.59741e-15 0.149759 3.8147e-06" Rotation="4.26326e-14 -0 4.08562e-14" Scale="0.0960582 0.302573 0.0960582" ShapeType="Capsule" Tag="" Active="true" RelativeTranslation="-2.5411e-21 -0.0635745 0" RelativeRotation="0 -0 0" RelativeScale="0.0960582 0.302573 0.0960582" />
+    </Add>
+    <Remove Category="Shapes" ID="10" Name="Shape_2" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_2" WorldPos="-2.59741e-15 0.276908 3.8147e-06" Rotation="4.26326e-14 -4.50748e-35 4.08562e-14" Scale="0.0667616 0.0473368 0.0667616" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="3.33495e-41 0 3.33495e-41" RelativeRotation="0 -0 0" RelativeScale="inf 0 inf" />
+    </Add>
+    <Modify Category="Bodies" ID="11" Name="Body_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="BlocksLight" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+    </Modify>
+    <Remove Category="Entities" ID="14" Name="PointLight_1" />
+    <Modify Category="Entities" ID="13" Name="Billboard_1">
+        <SetAttr Active="true" ConnectLight="" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+</EntDelta>

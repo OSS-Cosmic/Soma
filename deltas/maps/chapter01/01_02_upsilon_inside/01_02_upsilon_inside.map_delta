@@ -11,6 +11,7 @@
     <Remove Category="Entities" ID="268468251" Name="CatwalkLight_3" />
     <Remove Category="Entities" ID="268468253" Name="CatwalkLight_Ambiance_1" />
     <Remove Category="Entities" ID="268468257" Name="CatwalkLight_1" />
+    <Remove Category="Entities" ID="268468266" Name="PointLight_19" />
     <Remove Category="Entities" ID="268468268" Name="HubRoomMonitorLight_2" />
     <Remove Category="Entities" ID="268468276" Name="ElevatedPlatformLight_3" />
     <Remove Category="Entities" ID="268468281" Name="StairsAmbient_1" />
@@ -157,6 +158,8 @@
     <Remove Category="Entities" ID="318771459" Name="storage_room_spot_1" />
     <Remove Category="Entities" ID="318771634" Name="SpotLight_14" />
     <Remove Category="Entities" ID="318771635" Name="SH_hub_room_4" />
+    <Remove Category="Entities" ID="318771658" Name="SpotLight_15" />
+    <Remove Category="Entities" ID="318771716" Name="SpotLight_16" />
     <Remove Category="Entities" ID="318771814" Name="SH_hub_room_9" />
     <Remove Category="Entities" ID="318771817" Name="SH_hub_room_11" />
     <Remove Category="Entities" ID="318771819" Name="hubroom_point_1" />
@@ -168,8 +171,14 @@
     <Remove Category="Entities" ID="318772439" Name="PointLight_42" />
     <Remove Category="Entities" ID="318772443" Name="PointLight_46" />
     <Remove Category="Entities" ID="318772447" Name="PointLight_47" />
+    <Remove Category="Entities" ID="318772486" Name="PointLight_72" />
+    <Remove Category="Entities" ID="318772487" Name="PointLight_73" />
+    <Remove Category="Entities" ID="318772491" Name="PointLight_74" />
+    <Remove Category="Entities" ID="318772503" Name="PointLight_75" />
+    <Remove Category="Entities" ID="318772507" Name="PointLight_76" />
     <Remove Category="Entities" ID="318773097" Name="block_box_static_17" />
     <Remove Category="Entities" ID="318773438" Name="HubRoom_spot_1" />
+    <Remove Category="Entities" ID="318773608" Name="northern_corridor_spot" />
     <Remove Category="Entities" ID="318773805" Name="SpotLight_19" />
     <Remove Category="Entities" ID="318773806" Name="SpotLight_20" />
     <Remove Category="Entities" ID="318774577" Name="upsilon_sign_spot_1" />
@@ -177,6 +186,7 @@
     <Remove Category="Entities" ID="318774740" Name="control_room_spot_1" />
     <Remove Category="Entities" ID="318774741" Name="control_room_spot_1_gobo1" />
     <Remove Category="Entities" ID="318774742" Name="control_room_spot_1_gobo1_1" />
+    <Remove Category="Entities" ID="318774752" Name="SpotLight_28" />
     <Remove Category="Entities" ID="318774788" Name="pointlight_storage_1" />
     <Remove Category="Entities" ID="318774789" Name="pointlight_storage_2" />
     <Remove Category="Entities" ID="318774846" Name="storage_room_gobo_1" />
@@ -202,8 +212,12 @@
     <Remove Category="Entities" ID="318777081" Name="PointLight_153" />
     <Remove Category="Entities" ID="318777082" Name="PointLight_154" />
     <Remove Category="Entities" ID="318777083" Name="PointLight_155" />
+    <Remove Category="Entities" ID="318777084" Name="PointLight_156" />
+    <Remove Category="Entities" ID="318777085" Name="PointLight_157" />
+    <Remove Category="Entities" ID="318777086" Name="PointLight_158" />
     <Remove Category="Entities" ID="318777091" Name="PointLight_159" />
     <Remove Category="Entities" ID="318777095" Name="PointLight_160" />
+    <Remove Category="Entities" ID="318777096" Name="PointLight_161" />
     <Remove Category="Entities" ID="318777124" Name="PointLight_163" />
     <Remove Category="Entities" ID="318777132" Name="PointLight_165" />
     <Remove Category="Entities" ID="318777133" Name="PointLight_166" />
@@ -268,6 +282,7 @@
     <Modify Category="Entities" ID="268468759" Name="CatwalkLamp_2">
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_arealight.ent" />
         <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="Lit" Value="true" />
     </Modify>
     <Modify Category="Entities" ID="268468763" Name="HubRoomLamp_9">
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
@@ -353,10 +368,12 @@
     <Modify Category="Entities" ID="268469607" Name="CatwalkLamp_3">
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_arealight.ent" />
         <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="Lit" Value="true" />
     </Modify>
     <Modify Category="Entities" ID="268469650" Name="CatwalkLamp_5">
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_arealight.ent" />
         <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="Lit" Value="true" />
     </Modify>
     <Modify Category="Entities" ID="268469670" Name="EmergencyHubRoomLamp_8">
         <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_cylinder.ent" />
@@ -1102,6 +1119,33 @@
         <SetAttr Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight.ent" />
     </Modify>
     <Modify Category="Entities" ID="318771442" Name="Billboard_79">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771796" Name="Billboard_74">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771797" Name="Billboard_87">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771798" Name="Billboard_88">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771800" Name="Billboard_89">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771801" Name="Billboard_90">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771802" Name="Billboard_91">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771804" Name="Billboard_92">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771805" Name="Billboard_93">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771806" Name="Billboard_94">
         <SetAttr ConnectLight="" />
     </Modify>
     <Modify Category="Entities" ID="318772175" Name="electrical_lamp__Conflicted_105">
