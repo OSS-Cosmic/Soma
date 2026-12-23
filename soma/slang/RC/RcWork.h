@@ -4,7 +4,29 @@
 
 // One fixed-point accumulation record and one packed history/merge record
 // per direction. The latter holds interval RGBA, merged RGB and quality.
+// Access goes through rcDirLoad/rcDirStore/rcDirAdd. Metal cannot take the
+// address of a vector element for an atomic, so there the same memory is
+// viewed as a flat uint array (four words per record).
+#if defined(METAL)
+[vk::binding(43,2)] RWStructuredBuffer<uint> gRcDirections;
+uint4 rcDirLoad(uint i)
+{
+    return uint4(gRcDirections[4u*i],gRcDirections[4u*i+1u],gRcDirections[4u*i+2u],gRcDirections[4u*i+3u]);
+}
+void rcDirStore(uint i,uint4 v)
+{
+    gRcDirections[4u*i] = v.x; gRcDirections[4u*i+1u] = v.y;
+    gRcDirections[4u*i+2u] = v.z; gRcDirections[4u*i+3u] = v.w;
+}
+void rcDirAdd(uint i,uint c,uint v) { InterlockedAdd(gRcDirections[4u*i+c],v); }
+void rcDirAdd(uint i,uint c,uint v,out uint prior) { InterlockedAdd(gRcDirections[4u*i+c],v,prior); }
+#else
 [vk::binding(43,2)] RWStructuredBuffer<uint4> gRcDirections;
+uint4 rcDirLoad(uint i) { return gRcDirections[i]; }
+void rcDirStore(uint i,uint4 v) { gRcDirections[i] = v; }
+void rcDirAdd(uint i,uint c,uint v) { InterlockedAdd(gRcDirections[i][c],v); }
+void rcDirAdd(uint i,uint c,uint v,out uint prior) { InterlockedAdd(gRcDirections[i][c],v,prior); }
+#endif
 [vk::binding(44,2)] RWStructuredBuffer<uint> gRcLights;
 [vk::binding(45,2)] RWStructuredBuffer<uint> gRcDispatch;
 // Rays handed out per base slot this frame (rcPixelRayClaim); index k of a probe's
@@ -116,18 +138,18 @@ void rcDeposit(uint at,bool clear,float3 energy)
 {
     uint add = clear ? 65537u : 1u;
     uint prior;
-    InterlockedAdd(gRcDirections[at].w,add,prior);
+    rcDirAdd(at,3u,add,prior);
     if ((prior & 65535u) >= kRcDepositCap)
     {
-        InterlockedAdd(gRcDirections[at].w,0u-add);
+        rcDirAdd(at,3u,0u-add);
         return;
     }
     if (!clear)
     {
         // Dark hits are common; skip the empty adds.
         uint3 q = uint3(round(energy*2048.0f));
-        if (q.x != 0u) InterlockedAdd(gRcDirections[at].x,q.x);
-        if (q.y != 0u) InterlockedAdd(gRcDirections[at].y,q.y);
-        if (q.z != 0u) InterlockedAdd(gRcDirections[at].z,q.z);
+        if (q.x != 0u) rcDirAdd(at,0u,q.x);
+        if (q.y != 0u) rcDirAdd(at,1u,q.y);
+        if (q.z != 0u) rcDirAdd(at,2u,q.z);
     }
 }

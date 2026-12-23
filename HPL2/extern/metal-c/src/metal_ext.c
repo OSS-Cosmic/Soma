@@ -14,6 +14,11 @@ __MTLC_HANDLE_IMPL(mtlc_shared_event);
 __MTLC_HANDLE_IMPL(mtlc_stencil_descriptor);
 __MTLC_HANDLE_IMPL(mtlc_render_pass_stencil_attachment_descriptor);
 __MTLC_HANDLE_IMPL(mtlc_heap);
+__MTLC_HANDLE_IMPL(mtlc_acceleration_structure);
+__MTLC_HANDLE_IMPL(mtlc_acceleration_structure_command_encoder);
+__MTLC_HANDLE_IMPL(mtlc_primitive_acceleration_structure_descriptor);
+__MTLC_HANDLE_IMPL(mtlc_instance_acceleration_structure_descriptor);
+__MTLC_HANDLE_IMPL(mtlc_acceleration_structure_triangle_geometry_descriptor);
 
 extern void *objc_autoreleasePoolPush(void);
 extern void objc_autoreleasePoolPop(void *pool);
@@ -597,6 +602,149 @@ struct ns_array mtlc_library_function_names(struct mtlc_library self) {
 struct ns_string mtlc_function_name(struct mtlc_function self) {
   id __r = __MTLC_MSG(id)((id)self.obj, __MTLC_SEL("name"));
   return ns_string_from_id((void *)__r);
+}
+
+bool mtlc_device_supports_raytracing(struct mtlc_device self) {
+  __mtlc_bool __r = __MTLC_MSG(__mtlc_bool)((id)self.obj, __MTLC_SEL("supportsRaytracing"));
+  return __MTLC_FROM_BOOL(__r);
+}
+
+struct mtlc_acceleration_structure_sizes mtlc_device_acceleration_structure_sizes_with_descriptor(struct mtlc_device self, void * descriptor) {
+  struct mtlc_acceleration_structure_sizes __r = __MTLC_MSG_STRET(struct mtlc_acceleration_structure_sizes, id)((id)self.obj, __MTLC_SEL("accelerationStructureSizesWithDescriptor:"), (id)descriptor);
+  return __r;
+}
+
+struct mtlc_acceleration_structure mtlc_device_new_acceleration_structure_with_size(struct mtlc_device self, mtlc_uinteger size) {
+  id __r = __MTLC_MSG(id, mtlc_uinteger)((id)self.obj, __MTLC_SEL("newAccelerationStructureWithSize:"), size);
+  return mtlc_acceleration_structure_from_id((void *)__r);
+}
+
+struct mtlc_resource_id mtlc_acceleration_structure_gpu_resource_id(struct mtlc_acceleration_structure self) {
+  struct mtlc_resource_id __r = __MTLC_MSG(struct mtlc_resource_id)((id)self.obj, __MTLC_SEL("gpuResourceID"));
+  return __r;
+}
+
+mtlc_uinteger mtlc_acceleration_structure_size(struct mtlc_acceleration_structure self) {
+  mtlc_uinteger __r = __MTLC_MSG(mtlc_uinteger)((id)self.obj, __MTLC_SEL("size"));
+  return __r;
+}
+
+void mtlc_acceleration_structure_set_label(struct mtlc_acceleration_structure self, struct ns_string label) {
+  __MTLC_MSG(void, id)((id)self.obj, __MTLC_SEL("setLabel:"), (id)label.obj);
+}
+
+struct mtlc_acceleration_structure_command_encoder mtlc_command_buffer_acceleration_structure_command_encoder(struct mtlc_command_buffer self) {
+  id __r = __MTLC_MSG(id)((id)self.obj, __MTLC_SEL("accelerationStructureCommandEncoder"));
+  return mtlc_acceleration_structure_command_encoder_from_id((void *)__r);
+}
+
+void mtlc_acceleration_structure_command_encoder_build(struct mtlc_acceleration_structure_command_encoder self, struct mtlc_acceleration_structure dst, void * descriptor, struct mtlc_buffer scratch, mtlc_uinteger scratch_offset) {
+  __MTLC_MSG(void, id, id, id, mtlc_uinteger)((id)self.obj, __MTLC_SEL("buildAccelerationStructure:descriptor:scratchBuffer:scratchBufferOffset:"), (id)dst.obj, (id)descriptor, (id)scratch.obj, scratch_offset);
+}
+
+void mtlc_acceleration_structure_command_encoder_refit(struct mtlc_acceleration_structure_command_encoder self, struct mtlc_acceleration_structure src, void * descriptor, struct mtlc_acceleration_structure dst, struct mtlc_buffer scratch, mtlc_uinteger scratch_offset) {
+  __MTLC_MSG(void, id, id, id, id, mtlc_uinteger)((id)self.obj, __MTLC_SEL("refitAccelerationStructure:descriptor:destination:scratchBuffer:scratchBufferOffset:"), (id)src.obj, (id)descriptor, (id)dst.obj, (id)scratch.obj, scratch_offset);
+}
+
+void mtlc_acceleration_structure_command_encoder_use_resources(struct mtlc_acceleration_structure_command_encoder self, const void * resources, mtlc_uinteger count, mtlc_uinteger usage) {
+  __MTLC_MSG(void, const void *, mtlc_uinteger, mtlc_uinteger)((id)self.obj, __MTLC_SEL("useResources:count:usage:"), resources, count, usage);
+}
+
+void mtlc_acceleration_structure_command_encoder_end_encoding(struct mtlc_acceleration_structure_command_encoder self) {
+  __MTLC_MSG(void)((id)self.obj, __MTLC_SEL("endEncoding"));
+}
+
+void mtlc_compute_command_encoder_set_acceleration_structure(struct mtlc_compute_command_encoder self, struct mtlc_acceleration_structure structure, mtlc_uinteger index) {
+  __MTLC_MSG(void, id, mtlc_uinteger)((id)self.obj, __MTLC_SEL("setAccelerationStructure:atBufferIndex:"), (id)structure.obj, index);
+}
+
+struct mtlc_primitive_acceleration_structure_descriptor mtlc_primitive_acceleration_structure_descriptor_init(void) {
+  return mtlc_primitive_acceleration_structure_descriptor_from_id((void *)__mtlc_alloc_init("MTLPrimitiveAccelerationStructureDescriptor"));
+}
+
+void mtlc_primitive_acceleration_structure_descriptor_set_geometry_descriptors(struct mtlc_primitive_acceleration_structure_descriptor self, struct ns_array geometries) {
+  __MTLC_MSG(void, id)((id)self.obj, __MTLC_SEL("setGeometryDescriptors:"), (id)geometries.obj);
+}
+
+void mtlc_primitive_acceleration_structure_descriptor_set_usage(struct mtlc_primitive_acceleration_structure_descriptor self, mtlc_uinteger usage) {
+  __MTLC_MSG(void, mtlc_uinteger)((id)self.obj, __MTLC_SEL("setUsage:"), usage);
+}
+
+struct mtlc_acceleration_structure_triangle_geometry_descriptor mtlc_acceleration_structure_triangle_geometry_descriptor_init(void) {
+  return mtlc_acceleration_structure_triangle_geometry_descriptor_from_id((void *)__mtlc_alloc_init("MTLAccelerationStructureTriangleGeometryDescriptor"));
+}
+
+void mtlc_acceleration_structure_triangle_geometry_descriptor_set_vertex_buffer(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, struct mtlc_buffer buffer) {
+  __MTLC_MSG(void, id)((id)self.obj, __MTLC_SEL("setVertexBuffer:"), (id)buffer.obj);
+}
+
+void mtlc_acceleration_structure_triangle_geometry_descriptor_set_vertex_buffer_offset(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, mtlc_uinteger offset) {
+  __MTLC_MSG(void, mtlc_uinteger)((id)self.obj, __MTLC_SEL("setVertexBufferOffset:"), offset);
+}
+
+void mtlc_acceleration_structure_triangle_geometry_descriptor_set_vertex_stride(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, mtlc_uinteger stride) {
+  __MTLC_MSG(void, mtlc_uinteger)((id)self.obj, __MTLC_SEL("setVertexStride:"), stride);
+}
+
+void mtlc_acceleration_structure_triangle_geometry_descriptor_set_vertex_format(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, mtlc_uinteger format) {
+  __MTLC_MSG(void, mtlc_uinteger)((id)self.obj, __MTLC_SEL("setVertexFormat:"), format);
+}
+
+void mtlc_acceleration_structure_triangle_geometry_descriptor_set_index_buffer(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, struct mtlc_buffer buffer) {
+  __MTLC_MSG(void, id)((id)self.obj, __MTLC_SEL("setIndexBuffer:"), (id)buffer.obj);
+}
+
+void mtlc_acceleration_structure_triangle_geometry_descriptor_set_index_buffer_offset(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, mtlc_uinteger offset) {
+  __MTLC_MSG(void, mtlc_uinteger)((id)self.obj, __MTLC_SEL("setIndexBufferOffset:"), offset);
+}
+
+void mtlc_acceleration_structure_triangle_geometry_descriptor_set_index_type(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, enum mtlc_index_type type) {
+  __MTLC_MSG(void, mtlc_uinteger)((id)self.obj, __MTLC_SEL("setIndexType:"), (mtlc_uinteger)type);
+}
+
+void mtlc_acceleration_structure_triangle_geometry_descriptor_set_triangle_count(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, mtlc_uinteger count) {
+  __MTLC_MSG(void, mtlc_uinteger)((id)self.obj, __MTLC_SEL("setTriangleCount:"), count);
+}
+
+void mtlc_acceleration_structure_triangle_geometry_descriptor_set_opaque(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, bool opaque) {
+  __MTLC_MSG(void, __mtlc_bool)((id)self.obj, __MTLC_SEL("setOpaque:"), __MTLC_TO_BOOL(opaque));
+}
+
+void mtlc_acceleration_structure_triangle_geometry_descriptor_set_allow_duplicate_intersection_function_invocation(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, bool allow) {
+  __MTLC_MSG(void, __mtlc_bool)((id)self.obj, __MTLC_SEL("setAllowDuplicateIntersectionFunctionInvocation:"), __MTLC_TO_BOOL(allow));
+}
+
+struct mtlc_instance_acceleration_structure_descriptor mtlc_instance_acceleration_structure_descriptor_init(void) {
+  return mtlc_instance_acceleration_structure_descriptor_from_id((void *)__mtlc_alloc_init("MTLInstanceAccelerationStructureDescriptor"));
+}
+
+void mtlc_instance_acceleration_structure_descriptor_set_instance_descriptor_buffer(struct mtlc_instance_acceleration_structure_descriptor self, struct mtlc_buffer buffer) {
+  __MTLC_MSG(void, id)((id)self.obj, __MTLC_SEL("setInstanceDescriptorBuffer:"), (id)buffer.obj);
+}
+
+void mtlc_instance_acceleration_structure_descriptor_set_instance_descriptor_buffer_offset(struct mtlc_instance_acceleration_structure_descriptor self, mtlc_uinteger offset) {
+  __MTLC_MSG(void, mtlc_uinteger)((id)self.obj, __MTLC_SEL("setInstanceDescriptorBufferOffset:"), offset);
+}
+
+void mtlc_instance_acceleration_structure_descriptor_set_instance_descriptor_stride(struct mtlc_instance_acceleration_structure_descriptor self, mtlc_uinteger stride) {
+  __MTLC_MSG(void, mtlc_uinteger)((id)self.obj, __MTLC_SEL("setInstanceDescriptorStride:"), stride);
+}
+
+void mtlc_instance_acceleration_structure_descriptor_set_instance_count(struct mtlc_instance_acceleration_structure_descriptor self, mtlc_uinteger count) {
+  __MTLC_MSG(void, mtlc_uinteger)((id)self.obj, __MTLC_SEL("setInstanceCount:"), count);
+}
+
+void mtlc_instance_acceleration_structure_descriptor_set_instance_descriptor_type(struct mtlc_instance_acceleration_structure_descriptor self, mtlc_uinteger type) {
+  __MTLC_MSG(void, mtlc_uinteger)((id)self.obj, __MTLC_SEL("setInstanceDescriptorType:"), type);
+}
+
+void mtlc_instance_acceleration_structure_descriptor_set_usage(struct mtlc_instance_acceleration_structure_descriptor self, mtlc_uinteger usage) {
+  __MTLC_MSG(void, mtlc_uinteger)((id)self.obj, __MTLC_SEL("setUsage:"), usage);
+}
+
+struct ns_array ns_array_with_objects(const void * objects, mtlc_uinteger count) {
+  id __r = __MTLC_MSG(id, const void *, mtlc_uinteger)((id)__mtlc_class("NSArray"), __MTLC_SEL("arrayWithObjects:count:"), objects, count);
+  return ns_array_from_id((void *)__r);
 }
 
 void ca_metal_layer_set_framebuffer_only(struct ca_metal_layer self, bool value) {

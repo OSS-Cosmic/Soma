@@ -233,6 +233,9 @@ struct RIDescriptorAccelPayload {
   ID3D12Resource *nativeResource; // borrowed native handle; no COM ownership
   D3D12MA::Allocation *allocation; // borrowed allocation identity snapshot
 #endif
+#if (DEVICE_IMPL_MTL)
+  void *mtlAccel; // borrowed id<MTLAccelerationStructure>
+#endif
 };
 
 #if (DEVICE_IMPL_VULKAN)
@@ -343,7 +346,10 @@ struct RIAccelStructure {
 #endif
 #if (DEVICE_IMPL_MTL)
     struct {
-      void *unused; // Metal backend has no ray tracing (Slang cannot emit it)
+      // Owned. Metal acceleration structures own their memory, so the
+      // desc's storage buffer is not used (RIMTLAccelStructure.cpp).
+      struct mtlc_acceleration_structure structure;
+      uint64_t resourceId; // gpuResourceID, what TLAS instances reference
     } mtl;
 #endif
   };
@@ -381,6 +387,14 @@ struct RIBuildBlasDesc {
   struct RIBuffer *scratchBuffer;
   uint64_t scratchOffset;
 };
+
+// TLAS instance records. Callers build VkAccelerationStructureInstanceKHR
+// records (the D3D12 layout is identical); a backend with a different native
+// layout (Metal) converts them as they are written to the instance buffer.
+// RIAccelInstanceRecordSize is the per-instance stride of that buffer.
+uint32_t RIAccelInstanceRecordSize(struct RIDevice *device);
+void RIWriteAccelInstances(struct RIDevice *device, void *dst, const void *vkInstances,
+                           uint32_t count);
 
 struct RIBuildTlasDesc {
   RIBuildTlasDesc() { memset(this, 0, sizeof(*this)); }

@@ -199,8 +199,10 @@ private:
 	tWString msSuperSamplingStatusText;
 	bool mbTemporalUpscalerFsrAvailable;
 	bool mbTemporalUpscalerXeSSAvailable;
+	bool mbTemporalUpscalerMetalFXAvailable;
 	tString msTemporalUpscalerFsrUnavailableReason;
 	tString msTemporalUpscalerXeSSUnavailableReason;
+	tString msTemporalUpscalerMetalFXUnavailableReason;
 
 	cWidgetComboBox *mpCBAnisotropy;
 	cWidgetCheckBox *mpChBParallax;

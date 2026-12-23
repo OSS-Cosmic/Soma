@@ -97,8 +97,8 @@ struct TemporalUpscalerFrameInput {
   float verticalFovRadians = 0.0f;
   bool resetHistory = false;
 
-  // The HDR color view is pre-exposed by this scalar.  FSR and XeSS consume
-  // this scalar exposure metadata; this contract intentionally has no
+  // The HDR color view is pre-exposed by this scalar.  FSR, XeSS and MetalFX
+  // consume this scalar exposure metadata; this contract intentionally has no
   // exposure-texture field.  A value of 1 means no pre-exposure.
   float preExposure = 1.0f;
 };
@@ -118,7 +118,8 @@ struct TemporalUpscalerOutput {
   uint32_t resultStage = RI_STAGE_NONE;
 };
 
-// Shared contract for FSR/XeSS temporal upscaling on Windows and Linux.
+// Shared contract for FSR/XeSS temporal upscaling on Windows and Linux and
+// MetalFX temporal upscaling on macOS.
 // Implementations contain all SDK and backend details; this interface exposes
 // only engine-neutral resource bindings and command-buffer declarations.
 class iTemporalUpscaler {

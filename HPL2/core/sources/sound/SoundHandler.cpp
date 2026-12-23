@@ -477,10 +477,11 @@ namespace hpl {
 
 		mbSilent = false;
 
-		mfGlobalVolume[0] = 1;
-		mfGlobalVolume[1] = 1;
-		mfGlobalSpeed[0] = 1;
-		mfGlobalSpeed[1] = 1;
+		for(int i=0; i<kSoundEntryTypeNum; ++i)
+		{
+			mfGlobalVolume[i] = 1;
+			mfGlobalSpeed[i] = 1;
+		}
 	}
 	
 	//-----------------------------------------------------------------------
@@ -503,11 +504,11 @@ namespace hpl {
 		///////////////////////////////////////////////
 		// Update global volume and speed
 		
-		mfGlobalVolume[0] = mGlobalVolumeHandler.CalcResults(eSoundEntryType_World,eMultipleSettingsCalcType_Min,1.0f);
-		mfGlobalVolume[1] = mGlobalVolumeHandler.CalcResults(eSoundEntryType_Gui,eMultipleSettingsCalcType_Min,1.0f);
-
-		mfGlobalSpeed[0] = mGlobalSpeedHandler.CalcResults(eSoundEntryType_World,eMultipleSettingsCalcType_Min,1.0f);
-		mfGlobalSpeed[1] = mGlobalSpeedHandler.CalcResults(eSoundEntryType_Gui,eMultipleSettingsCalcType_Min,1.0f);
+		for(int i=0; i<kSoundEntryTypeNum; ++i)
+		{
+			mfGlobalVolume[i] = mGlobalVolumeHandler.CalcResults(1<<i,eMultipleSettingsCalcType_Min,1.0f);
+			mfGlobalSpeed[i] = mGlobalSpeedHandler.CalcResults(1<<i,eMultipleSettingsCalcType_Min,1.0f);
+		}
 
 		mGlobalVolumeHandler.Update(afTimeStep);
 		mGlobalSpeedHandler.Update(afTimeStep);
@@ -906,16 +907,22 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	int cSoundHandler::TypeIndex(eSoundEntryType aType)
+	{
+		// Lowest set bit; entries always have exactly one type.
+		for(int i=0; i<kSoundEntryTypeNum; ++i)
+			if(aType & (1<<i)) return i;
+		return 0;
+	}
+
 	float cSoundHandler::GetGlobalVolume(eSoundEntryType aType)
 	{
-		if(aType == eSoundEntryType_World)	return mfGlobalVolume[0];
-		else								return mfGlobalVolume[1];
+		return mfGlobalVolume[TypeIndex(aType)];
 	}
 
 	float cSoundHandler::GetGlobalSpeed(eSoundEntryType aType)
 	{
-		if(aType == eSoundEntryType_World)	return mfGlobalSpeed[0];
-		else								return mfGlobalSpeed[1];
+		return mfGlobalSpeed[TypeIndex(aType)];
 	}
 
 	//-----------------------------------------------------------------------

@@ -9,9 +9,9 @@
 // The backend is written against metal-c (HPL2/extern/metal-c): plain C over
 // the Objective-C runtime, so none of this needs an Objective-C compiler.
 //
-// Scope: raster + compute only. Slang cannot target Metal ray tracing, so
-// acceleration structures, ray-tracing pipelines and ray query are reported
-// unsupported and the engine runs the Standard renderer.
+// Scope: raster + compute, plus acceleration structures and inline ray queries
+// (Slang lowers RayQuery to Metal intersection queries). Ray-tracing pipelines
+// are not supported, so the engine runs the Standard renderer.
 #include "graphics/RIPreamble.h"
 #include "system/Trace.h"
 #include "graphics/RIPipeline.h" // RIBlendFactor_e, RICompareFunc_e, ...
@@ -92,8 +92,32 @@ void RIMTL_CmdDispose(struct RIDevice &device, struct RICmd &cmd);
 // asking for one inside a rendering scope is a caller bug (asserts).
 struct mtlc_compute_command_encoder RIMTL_ComputeEncoder(struct RICmd &cmd);
 struct mtlc_blit_command_encoder RIMTL_BlitEncoder(struct RICmd &cmd);
-// Closes an open compute/blit encoder (never the render encoder).
+struct mtlc_acceleration_structure_command_encoder RIMTL_AccelEncoder(struct RICmd &cmd);
+// Closes an open compute/blit/acceleration-structure encoder (never the
+// render encoder).
 void RIMTL_CloseTransientEncoder(struct RICmd &cmd);
+
+// -- Acceleration structures (RIMTLAccelStructure.cpp) ----------------------
+struct RIAccelStructure;
+struct RIAccelStructureDesc;
+struct RIBuildBlasDesc;
+struct RIBuildTlasDesc;
+int RIMTL_InitAccelStructure(struct RIDevice &device, struct RIAccelStructure &as,
+                             const struct RIAccelStructureDesc *desc);
+void RIMTL_DisposeAccelStructure(struct RIDevice &device, struct RIAccelStructure &as);
+void RIMTL_SetAccelStructureDebugName(struct RIDevice &device, struct RIAccelStructure &as,
+                                      const char *name);
+void RIMTL_AccelStructureGetMemoryReqs(struct RIDevice &device,
+                                       const struct RIAccelStructureDesc *desc,
+                                       uint64_t *outStorageSize, uint64_t *outBuildScratchSize,
+                                       uint64_t *outUpdateScratchSize);
+void RIMTL_BuildBlas(struct RIDevice &device, struct RICmd &cmd,
+                     const struct RIBuildBlasDesc *descs, uint32_t numDescs);
+void RIMTL_BuildTlas(struct RIDevice &device, struct RICmd &cmd,
+                     const struct RIBuildTlasDesc *descs, uint32_t numDescs);
+// Converts VkAccelerationStructureInstanceKHR records to
+// MTLIndirectAccelerationStructureInstanceDescriptor (72 bytes each).
+void RIMTL_WriteAccelInstances(void *dst, const void *vkInstances, uint32_t count);
 
 // -- Commands (RIRenderer.cpp forwards each RICmd method here) ---------------
 void RIMTL_BeginRendering(struct RIDevice &device, struct RICmd &cmd,

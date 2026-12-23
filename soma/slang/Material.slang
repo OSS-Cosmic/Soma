@@ -14,9 +14,7 @@ import PerFrame.resource;
 import LightExclude;     // shadow-ray exclusion boxes
 __exported import MaterialRaster;
 
-// RayQuery helpers. Slang cannot target Metal ray tracing, so the Metal
-// (Standard renderer only) build omits them along with bindless's gRtAccel.
-#if !defined(METAL)
+// RayQuery helpers (inline queries; Metal maps them to intersection_query).
 // Inline non-opaque shadow query. The BLAS is built with
 // VK_GEOMETRY_OPAQUE_BIT cleared (VertexBuffer_RI.cpp:589 sets
 // geom.flags = 0), so the driver reports every triangle hit as a
@@ -118,4 +116,3 @@ public bool traceReflectionHit(float3 origin, float3 dir, float tMax, out Triang
     outHit.barycentrics   = q.CommittedTriangleBarycentrics();
     return true;
 }
-#endif // !METAL

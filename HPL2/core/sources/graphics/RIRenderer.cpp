@@ -2537,6 +2537,10 @@ RIDescriptor RIDescriptor::accelerationStructure(struct RIDevice *device,
     d.payload.accel.allocation = as ? as->d3d12.allocation : nullptr;
   }
 #endif
+#if (DEVICE_IMPL_MTL)
+  if (!device || RIIsTargetSelected(RI_DEVICE_API_MTL))
+    d.payload.accel.mtlAccel = as ? as->mtl.structure.obj : nullptr;
+#endif
   d.cookie = ri_descriptor_cookie(as ? as->cookie : 0, d.type);
   return d;
 }
@@ -3414,8 +3418,9 @@ void RIAccelStructureDesc::getMemoryReqs(struct RIDevice *dev,
                                          uint64_t *outUpdateScratchSize) const {
 #if (DEVICE_IMPL_MTL)
   if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    // No acceleration structures on Metal (Standard renderer only).
-    (void)dev;
+    HPL_Assert(dev);
+    RIMTL_AccelStructureGetMemoryReqs(*dev, this, outStorageSize, outBuildScratchSize,
+                                      outUpdateScratchSize);
     return;
   }
 #endif
@@ -3494,11 +3499,8 @@ void RIAccelStructureDesc::getMemoryReqs(struct RIDevice *dev,
 int RIAccelStructure::init(struct RIDevice *device,
                            const struct RIAccelStructureDesc *desc) {
 #if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    (void)device;
-    (void)desc;
-    return RI_FAIL;
-  }
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL))
+    return RIMTL_InitAccelStructure(*device, *this, desc);
 #endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12))
@@ -3553,8 +3555,35 @@ uint64_t RIAccelStructure::getDeviceAddress(struct RIDevice *device) const {
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12))
     return d3d12.deviceAddress;
 #endif
+#if (DEVICE_IMPL_MTL)
+  // What a TLAS instance references: the BLAS's gpuResourceID
+  // (RIMTL_WriteAccelInstances passes it through).
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL))
+    return mtl.resourceId;
+#endif
   (void)device;
   return 0;
+}
+
+uint32_t RIAccelInstanceRecordSize(struct RIDevice *device) {
+  (void)device;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL))
+    return (uint32_t)sizeof(struct mtlc_indirect_instance_descriptor);
+#endif
+  return 64u; // VkAccelerationStructureInstanceKHR / D3D12_RAYTRACING_INSTANCE_DESC
+}
+
+void RIWriteAccelInstances(struct RIDevice *device, void *dst, const void *vkInstances,
+                           uint32_t count) {
+  (void)device;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_WriteAccelInstances(dst, vkInstances, count);
+    return;
+  }
+#endif
+  memcpy(dst, vkInstances, (size_t)count * 64u);
 }
 
 void RICmd::buildBlas(struct RIDevice *device,
@@ -3562,7 +3591,8 @@ void RICmd::buildBlas(struct RIDevice *device,
   struct RIDevice *dev = device;
 #if (DEVICE_IMPL_MTL)
   if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    HPL_Assert(numDescs == 0, "acceleration structures are unsupported on Metal");
+    HPL_Assert(dev);
+    RIMTL_BuildBlas(*dev, *this, descs, numDescs);
     return;
   }
 #endif
@@ -3666,7 +3696,8 @@ void RICmd::buildTlas(struct RIDevice *device,
   struct RIDevice *dev = device;
 #if (DEVICE_IMPL_MTL)
   if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    HPL_Assert(numDescs == 0, "acceleration structures are unsupported on Metal");
+    HPL_Assert(dev);
+    RIMTL_BuildTlas(*dev, *this, descs, numDescs);
     return;
   }
 #endif

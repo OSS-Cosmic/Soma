@@ -105,14 +105,16 @@ namespace hpl {
 			}
             else if(pEvent->type == SDL_MOUSEWHEEL)
             {
+                // No break here: it would drop the rest of the frame's events (e.g. a
+                // button release after trackpad momentum scrolling). Horizontal-only
+                // scrolls (y == 0) are not vertical wheel movement.
                 if (pEvent->wheel.y > 0) {
                     mvMButtonArray[eMouseButton_WheelUp] = true;
                     mbWheelUpMoved = true;
-                } else {
+                } else if (pEvent->wheel.y < 0) {
                     mvMButtonArray[eMouseButton_WheelDown] = true;
                     mbWheelDownMoved = true;
                 }
-                break;
             }
 			else
 			{

@@ -62,7 +62,9 @@ float3 rcProbeLight(uint index, float3 pos, uint excludeId, bool limitPeak, out 
     direction = float3(0);
     uint np = gPerFrame.pointLightCount, ns = gPerFrame.spotLightCount;
     uint total = np + ns + gPerFrame.areaLightCount;
-    LightSample ls;
+    // Only read once `ok` (set by a short-circuited sample()) is true, but
+    // Slang cannot see through the && and warns (E41035) without this.
+    LightSample ls = {};
     bool ok = false, casts = false;
     float reach = 0;
     float3 peak = float3(kRcProbeNoPeak);

@@ -1,10 +1,17 @@
 #include "graphics/RITypes.h"
 #include "system/Trace.h"
 #include "graphics/RID3D12.h"
+#include "graphics/RIMTL.h"
 #include <cassert>
 
 
 void RIAccelStructure::dispose(struct RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_DisposeAccelStructure(*device, *this);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     RID3D12_DisposeAccelStructure(*device, *this);
@@ -37,6 +44,12 @@ void RIAccelStructure::setDebugObjectName(struct RIDevice *device,
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     RID3D12_SetAccelStructureDebugName(*device, *this, name);
+    return;
+  }
+#endif
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_SetAccelStructureDebugName(*device, *this, name);
     return;
   }
 #endif

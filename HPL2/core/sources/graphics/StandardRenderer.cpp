@@ -8,61 +8,61 @@
 #include "graphics/StandardOpaqueDraw.h"
 
 #include "graphics/DebugDraw.h"
-#include "graphics/Graphics.h"
-#include "graphics/RIRenderer.h"
-#include "graphics/RIResourceUploader.h"
-#include "graphics/RIVK.h"
-#include "graphics/GlobalManagedSets.h"
-#include "graphics/LightProbeQuery.h"
-#include "graphics/StandardLightLevelProbes.h"
-#include "graphics/GBufferMRTPipelineDesc.h"
-#include "graphics/StandardShadowCull.h"
 #include "graphics/DecalPipelineDesc.h"
-#include "graphics/Texture.h"
-#include "graphics/MeshCreator.h"
-#include "scene/BillBoard.h"
-#include "math/BoundingVolume.h"
+#include "graphics/GBufferMRTPipelineDesc.h"
+#include "graphics/GlobalManagedSets.h"
+#include "graphics/GraphicUtils.h"
+#include "graphics/Graphics.h"
 #include "graphics/GraphicsTypes.h"
-#include "graphics/VertexBuffer.h"
-#include "scene/Viewport.h"
-#include "scene/World.h"
-#include "scene/EnvironmentParticles.h"
+#include "graphics/Image.h"
+#include "graphics/LightProbeQuery.h"
+#include "graphics/Material.h"
+#include "graphics/MeshCreator.h"
 #include "graphics/PostEffectComposite.h"
 #include "graphics/PostEffect_ToneMap.h"
-#include "graphics/WorldLightBindings.h"
-#include "scene/Light.h"
-#include "scene/RenderableSet.h"
-#include "graphics/Renderable.h"
-#include "graphics/Material.h"
-#include "graphics/GraphicUtils.h"
-#include "graphics/Image.h"
+#include "graphics/RIRenderer.h"
+#include "graphics/RIResourceUploader.h"
 #include "graphics/RITypes.h"
+#include "graphics/RIVK.h"
+#include "graphics/Renderable.h"
+#include "graphics/StandardAmbientOcclusionPass.h"
+#include "graphics/StandardDecalGlass.h"
+#include "graphics/StandardDecalPass.h"
+#include "graphics/StandardDepthOfFieldPass.h"
 #include "graphics/StandardEnvironmentPass.h"
 #include "graphics/StandardHaloPass.h"
+#include "graphics/StandardLightLevelProbes.h"
 #include "graphics/StandardMeshDecalStreams.h"
-#include "graphics/StandardDecalPass.h"
-#include "graphics/StandardDecalGlass.h"
+#include "graphics/StandardShadowCull.h"
 #include "graphics/StandardTranslucentPass.h"
-#include "graphics/StandardAmbientOcclusionPass.h"
-#include "graphics/StandardDepthOfFieldPass.h"
 #include "graphics/TemporalCamera.h"
 #include "graphics/TemporalReactiveMask.h"
+#include "graphics/Texture.h"
+#include "graphics/VertexBuffer.h"
+#include "graphics/WorldLightBindings.h"
+#include "math/BoundingVolume.h"
 #include "resources/Resources.h"
+#include "scene/BillBoard.h"
+#include "scene/EnvironmentParticles.h"
+#include "scene/Light.h"
+#include "scene/RenderableSet.h"
+#include "scene/Viewport.h"
+#include "scene/World.h"
 #include "system/LowLevelSystem.h"
 
 #include "math/Frustum.h"
 
-#include <new>
-#include <cstring>
 #include <algorithm>
 #include <array>
+#include <cassert>
+#include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <functional>
+#include <new>
+#include <optional>
 #include <utility>
 #include <vector>
-#include <cmath>
-#include <cassert>
-#include <optional>
 
 #include <tracy/Tracy.hpp>
 #include <tracy/TracyC.h>
@@ -152,8 +152,7 @@ RIGraphicsPipelineDesc MakeStandardReconstructPipelineDesc(
   // No vertex input: the fullscreen/visibility VS pulls everything it needs.
   desc.topology = RI_TOPOLOGY_TRIANGLE_LIST;
   desc.raster.polygonMode = RI_POLYGON_MODE_FILL;
-  desc.raster.cullMode =
-      rasterGeometry ? RI_CULL_MODE_BACK : RI_CULL_MODE_NONE;
+  desc.raster.cullMode = rasterGeometry ? RI_CULL_MODE_BACK : RI_CULL_MODE_NONE;
   desc.raster.frontFace = RI_FRONT_FACE_CLOCKWISE;
 
   desc.depthStencil.depthTest = rasterGeometry;
@@ -205,7 +204,6 @@ bool CreateDepthSampleView(cGraphics *graphics, uint32_t index,
   return true;
 }
 
-
 void DeferDepthSampleViews(cGraphics *graphics,
                            cViewport::StandardViewportState &state) {
   for (uint32_t i = 0; i < RI_MAX_SWAPCHAIN_IMAGES; ++i)
@@ -228,7 +226,6 @@ static void NameStandardImage(cGraphics *graphics, RITexture &texture,
     return;
   texture.setDebugObjectName(&graphics->device, name);
 }
-
 
 // StandardCull.h has to mirror these by value: it is included from Slang,
 // which cannot see the C++-only headers that define them. Assert the mirrors
@@ -260,7 +257,8 @@ static constexpr uint32_t kStandardCullVisibilityKeys = 65536;
 
 // Each occlusion pass reserves one tile and a group per candidate batch.
 static constexpr uint32_t kStandardCullGroupRing =
-    (kStandardCameraMaxDraws + kStandardTranslucentMaxDraws) / kStandardCullGroupSize +
+    (kStandardCameraMaxDraws + kStandardTranslucentMaxDraws) /
+        kStandardCullGroupSize +
     kStandardCullMaxCameras;
 
 } // namespace
@@ -296,17 +294,18 @@ cStandardRenderer::cStandardRenderer(cGraphics *apGraphics,
   m_indirectSegment = RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS>(&desc);
   // Host-built: the two-phase camera cull only rewrites each command's
   // instanceCount word.
-  m_indirectDrawBuffer.Create(&mpGraphics->device, kObjectSlotCapacity,
-                              sizeof(VkDrawIndirectCommand),
-                              /*hostWritten*/ true,
-                              "StandardRenderer.indirectDraw");
+  m_indirectDrawBuffer.Create(
+      &mpGraphics->device, kObjectSlotCapacity, sizeof(VkDrawIndirectCommand),
+      /*hostWritten*/ true, "StandardRenderer.indirectDraw");
   m_indirectDrawFirstUse = true;
   CreateCullBuffers();
   // Like cRendererSimple: cGraphics::Init no longer loads renderers, and Draw
   // returns immediately until the fallback and lighting programs exist.
   if (!LoadData())
-    HPL_Error("Graphics", false, "Standard renderer failed to load its shaders; nothing will render. "
-          "See log.");
+    HPL_Error(
+        "Graphics", false,
+        "Standard renderer failed to load its shaders; nothing will render. "
+        "See log.");
 }
 
 // GPU cull buffers. Created here rather than in LoadData's body so both the
@@ -322,30 +321,32 @@ void cStandardRenderer::CreateCullBuffers() {
   // outright). The cull kernel splits its set cleanly:
   //
   //   read-only  (StructuredBuffer,   t#) -- candidates, tiles, groups, cameras
-  //   read/write (RWStructuredBuffer, u#) -- indirect commands, counts, visibility
+  //   read/write (RWStructuredBuffer, u#) -- indirect commands, counts,
+  //   visibility
   //
   // The read-only ones stay host-mapped and ask only for SHADER_RESOURCE; both
   // that and SHADER_RESOURCE_STORAGE map to VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
-  // on Vulkan (RIVK.h), so this is a no-op there, and RIProgram picks SRV vs UAV
-  // from the reflected register class rather than the descriptor type, so the
-  // binding side is unchanged on both backends.
+  // on Vulkan (RIVK.h), so this is a no-op there, and RIProgram picks SRV vs
+  // UAV from the reflected register class rather than the descriptor type, so
+  // the binding side is unchanged on both backends.
   //
   // The read/write ones must be device-local; they are seeded through the
   // uploader / staged copies instead of direct host writes.
-  const auto makeCullBuffer = [&](RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS> *segment,
-                                  struct RIBuffer *buffer, uint32_t elements,
-                                  uint32_t stride, uint32_t usage,
-                                  bool deviceLocal, const char *debugName) {
-    if (!buffer->isEmpty())
-      return;
-    RISegmentAllocDesc segmentDesc = {};
-    segmentDesc.numSegments = RI_NUMBER_FRAMES_FLIGHT;
-    segmentDesc.elementStride = stride;
-    segmentDesc.maxElements = elements;
-    *segment = RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS>(&segmentDesc);
-    *buffer = detail::CreateBindlessSlotBuffer(
-        &mpGraphics->device, elements, stride, usage, deviceLocal, debugName);
-  };
+  const auto makeCullBuffer =
+      [&](RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS> *segment,
+          struct RIBuffer *buffer, uint32_t elements, uint32_t stride,
+          uint32_t usage, bool deviceLocal, const char *debugName) {
+        if (!buffer->isEmpty())
+          return;
+        RISegmentAllocDesc segmentDesc = {};
+        segmentDesc.numSegments = RI_NUMBER_FRAMES_FLIGHT;
+        segmentDesc.elementStride = stride;
+        segmentDesc.maxElements = elements;
+        *segment = RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS>(&segmentDesc);
+        *buffer = detail::CreateBindlessSlotBuffer(&mpGraphics->device,
+                                                   elements, stride, usage,
+                                                   deviceLocal, debugName);
+      };
   makeCullBuffer(&m_occlusionCullTileSegment, &m_occlusionCullTileBuffer,
                  kStandardCullMaxCameras, sizeof(StandardCullTile),
                  RI_BUFFER_USAGE_SHADER_RESOURCE, false,
@@ -388,8 +389,7 @@ void cStandardRenderer::CreateCullBuffers() {
                  kStandardCullMaxCameras, sizeof(uint32_t),
                  RI_BUFFER_USAGE_INDIRECT |
                      RI_BUFFER_USAGE_SHADER_RESOURCE_STORAGE,
-                 true,
-                 "StandardRenderer.cullDrawCounts");
+                 true, "StandardRenderer.cullDrawCounts");
   // Persistent across frames, so no segment allocator. The kernel both reads
   // and writes it (gCullVisibility is an RWStructuredBuffer), so it has to be
   // device-local -- a host-mapped UAV is exactly what D3D12 upload heaps
@@ -400,8 +400,7 @@ void cStandardRenderer::CreateCullBuffers() {
   if (m_cullVisibilityBuffer.isEmpty()) {
     m_cullVisibilityBuffer = detail::CreateBindlessSlotBuffer(
         &mpGraphics->device, kStandardCullVisibilityKeys, sizeof(uint32_t),
-        RI_BUFFER_USAGE_SHADER_RESOURCE_STORAGE |
-            RI_BUFFER_USAGE_TRANSFER_DST,
+        RI_BUFFER_USAGE_SHADER_RESOURCE_STORAGE | RI_BUFFER_USAGE_TRANSFER_DST,
         /*deviceLocalOnly*/ true, "StandardRenderer.cullVisibility");
     ZeroCullVisibility();
   }
@@ -437,10 +436,9 @@ bool StagedIndirectBuffer::Create(RIDevice *dev, uint64_t elements,
   if (!hostWritten) {
     // Kernel-authored commands: nothing maps it, so one device-local buffer
     // serves both backends.
-    device = detail::CreateBindlessSlotBuffer(dev, elements, stride,
-                                              commandUsage,
-                                              /*deviceLocalOnly*/ true,
-                                              debugName);
+    device =
+        detail::CreateBindlessSlotBuffer(dev, elements, stride, commandUsage,
+                                         /*deviceLocalOnly*/ true, debugName);
     staged = false;
     return !isEmpty();
   }
@@ -453,17 +451,16 @@ bool StagedIndirectBuffer::Create(RIDevice *dev, uint64_t elements,
 #endif
   // When staged the host side is pure staging: transfer source only, which an
   // upload heap will accept alongside a mapping.
-  host = detail::CreateBindlessSlotBuffer(
-      dev, elements, stride,
-      staged ? RI_BUFFER_USAGE_TRANSFER_SRC : commandUsage,
-      /*deviceLocalOnly*/ false, debugName);
+  host = detail::CreateBindlessSlotBuffer(dev, elements, stride,
+                                          staged ? RI_BUFFER_USAGE_TRANSFER_SRC
+                                                 : commandUsage,
+                                          /*deviceLocalOnly*/ false, debugName);
   if (host.isEmpty())
     return false;
   if (staged)
-    device = detail::CreateBindlessSlotBuffer(dev, elements, stride,
-                                              commandUsage,
-                                              /*deviceLocalOnly*/ true,
-                                              debugName);
+    device =
+        detail::CreateBindlessSlotBuffer(dev, elements, stride, commandUsage,
+                                         /*deviceLocalOnly*/ true, debugName);
   return !isEmpty();
 }
 
@@ -493,9 +490,8 @@ void StagedIndirectBuffer::Flush(RIDevice *dev, RICmd *cmd, uint64_t byteOffset,
                                    : RI_RESOURCE_STATE_INDIRECT_ARGUMENT;
   const uint32_t beforeStage =
       firstUse ? RI_STAGE_NONE : RI_STAGE_DRAW_INDIRECT;
-  cmd->vk_d3d12_bufferBarrier(RIBufferBarrier(&device, before,
-                                              RI_RESOURCE_STATE_COPY_DST,
-                                              beforeStage, RI_STAGE_COPY));
+  cmd->vk_d3d12_bufferBarrier(RIBufferBarrier(
+      &device, before, RI_RESOURCE_STATE_COPY_DST, beforeStage, RI_STAGE_COPY));
   cmd->copyBuffer(dev, &host, byteOffset, &device, byteOffset, byteSize);
   // A cull dispatch rewrites instanceCount next and its own closing barrier
   // declares STORAGE_WRITE as the before-state; without one the draw reads the
@@ -504,8 +500,7 @@ void StagedIndirectBuffer::Flush(RIDevice *dev, RICmd *cmd, uint64_t byteOffset,
       &device, RI_RESOURCE_STATE_COPY_DST,
       cullFollows ? RI_RESOURCE_STATE_STORAGE_WRITE
                   : RI_RESOURCE_STATE_INDIRECT_ARGUMENT,
-      RI_STAGE_COPY,
-      cullFollows ? RI_STAGE_COMPUTE : RI_STAGE_DRAW_INDIRECT));
+      RI_STAGE_COPY, cullFollows ? RI_STAGE_COMPUTE : RI_STAGE_DRAW_INDIRECT));
 }
 
 // Seeds the whole visibility buffer to zero. Separate from CreateCullBuffers so
@@ -521,7 +516,8 @@ void cStandardRenderer::ZeroCullVisibility() {
   transaction.size = bytes;
   transaction.offset = 0;
   // Freshly created (or about to be reinterpreted wholesale), so nothing in it
-  // needs to survive -- UNDEFINED lets the backend discard rather than preserve.
+  // needs to survive -- UNDEFINED lets the backend discard rather than
+  // preserve.
   transaction.currentState = RI_RESOURCE_STATE_UNDEFINED;
   transaction.currentStages = RI_STAGE_NONE;
   transaction.postState = RI_RESOURCE_STATE_UNORDERED_ACCESS;
@@ -529,9 +525,11 @@ void cStandardRenderer::ZeroCullVisibility() {
   RI_ResourceBeginCopyBuffer(&mpGraphics->device, &mpGraphics->uploader,
                              &transaction);
   if (!transaction.mapped.data) {
-    HPL_Error("Graphics", false, "Standard renderer: could not stage the cull visibility seed (%zu "
-          "bytes); occlusion culling is off this run",
-          bytes);
+    HPL_Error(
+        "Graphics", false,
+        "Standard renderer: could not stage the cull visibility seed (%zu "
+        "bytes); occlusion culling is off this run",
+        bytes);
     return;
   }
   std::memset(transaction.mapped.data, 0, bytes);
@@ -549,8 +547,9 @@ void cStandardRenderer::DisposeCullBuffers() {
     if (buffer->isEmpty())
       return;
     mpGraphics->graphicsDefer.push(std::function<void()>(
-        [owned = std::move(*buffer),
-         device = &mpGraphics->device]() mutable { owned.dispose(device); }));
+        [owned = std::move(*buffer), device = &mpGraphics->device]() mutable {
+          owned.dispose(device);
+        }));
     *buffer = {};
   };
   retire(&m_occlusionCullTileBuffer);
@@ -568,12 +567,15 @@ cStandardRenderer::~cStandardRenderer() { DestroyData(); }
 
 bool cStandardRenderer::LoadData() {
   if (!mpResources || !mpGraphics->globalset) {
-    HPL_Error("Graphics", false, "Standard renderer: resources or global managed sets are not ready");
+    HPL_Error(
+        "Graphics", false,
+        "Standard renderer: resources or global managed sets are not ready");
     return false;
   }
   auto loadPass = [](bool loaded, const char *name) {
     if (!loaded)
-      HPL_Error("Graphics", false, "Standard renderer: %s pass failed to load", name);
+      HPL_Error("Graphics", false, "Standard renderer: %s pass failed to load",
+                name);
     return loaded;
   };
   if (!loadPass(m_environment && m_environment->LoadData(), "environment"))
@@ -591,7 +593,8 @@ bool cStandardRenderer::LoadData() {
     m_translucent->SetLightLevelProbes(m_lightLevelProbes.get());
     m_particles->SetLightLevelProbes(m_lightLevelProbes.get());
   }
-  if (!loadPass(m_occlusionCull && m_occlusionCull->LoadData(), "occlusion cull"))
+  if (!loadPass(m_occlusionCull && m_occlusionCull->LoadData(),
+                "occlusion cull"))
     return false;
   // The pyramid is held in a combined SHADER_RESOURCE + UNORDERED_ACCESS state
   // for the whole build, which only a COMMON-pinned simultaneous-access texture
@@ -599,33 +602,37 @@ bool cStandardRenderer::LoadData() {
   // The legacy ResourceBarrier fallback has no equivalent, so the same build
   // would be a genuine state conflict there. Camera occlusion culling degrades
   // to frustum-only rather than reading a corrupt pyramid.
-  m_hiZLoaded = m_hiZ && HiZBarriersUsable(mpGraphics->device) &&
-                m_hiZ->LoadData();
+  m_hiZLoaded =
+      m_hiZ && HiZBarriersUsable(mpGraphics->device) && m_hiZ->LoadData();
   if (!m_hiZLoaded)
-    HPL_Warning("Graphics", false, "Standard renderer: HiZ pass unavailable; camera occlusion "
-            "culling is off this run");
+    HPL_Warning("Graphics", false,
+                "Standard renderer: HiZ pass unavailable; camera occlusion "
+                "culling is off this run");
   // AO is optional: without it the light pass reads a cleared fallback.
   m_ambientOcclusionLoaded =
       m_ambientOcclusion && m_ambientOcclusion->LoadData();
   if (!m_ambientOcclusionLoaded)
-    HPL_Warning("Graphics", false, "Standard renderer: ambient occlusion pass failed to load; AO "
-            "disabled");
+    HPL_Warning("Graphics", false,
+                "Standard renderer: ambient occlusion pass failed to load; AO "
+                "disabled");
   // Depth of field is optional: scripts that turn it on get a sharp image.
   m_depthOfFieldLoaded = m_depthOfField && m_depthOfField->LoadData();
   if (!m_depthOfFieldLoaded)
-    HPL_Warning("Graphics", false, "Standard renderer: depth of field pass failed to load; depth of "
-            "field disabled");
-  m_radianceCascadesLoaded = m_radianceCascades && m_radianceCascades->LoadData();
+    HPL_Warning(
+        "Graphics", false,
+        "Standard renderer: depth of field pass failed to load; depth of "
+        "field disabled");
+  m_radianceCascadesLoaded =
+      m_radianceCascades && m_radianceCascades->LoadData();
   if (m_indirectDrawBuffer.isEmpty()) {
     RISegmentAllocDesc desc = {};
     desc.numSegments = RI_NUMBER_FRAMES_FLIGHT;
     desc.elementStride = sizeof(VkDrawIndirectCommand);
     desc.maxElements = kObjectSlotCapacity;
     m_indirectSegment = RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS>(&desc);
-    m_indirectDrawBuffer.Create(&mpGraphics->device, kObjectSlotCapacity,
-                                sizeof(VkDrawIndirectCommand),
-                                /*hostWritten*/ true,
-                                "StandardRenderer.indirectDraw");
+    m_indirectDrawBuffer.Create(
+        &mpGraphics->device, kObjectSlotCapacity, sizeof(VkDrawIndirectCommand),
+        /*hostWritten*/ true, "StandardRenderer.indirectDraw");
     m_indirectDrawFirstUse = true;
   }
   // DestroyData hands these back, so a hot-reload has to rebuild them before
@@ -643,7 +650,8 @@ bool cStandardRenderer::LoadData() {
       return false;
     auto replacement = std::make_shared<RIProgram>();
     std::array<RIProgram::ModuleStage, 2> stages = {
-        RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_VERTEX, vertBin, "vsMain"},
+        RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_VERTEX, vertBin,
+                               "vsMain"},
         RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_FRAGMENT, fragBin,
                                "psMain"}};
     replacement->initialize(&mpGraphics->device, stages, external, name);
@@ -674,8 +682,8 @@ bool cStandardRenderer::LoadData() {
                          mpGraphics->device.geometryShaderEnabled;
   if (usePacked) {
     if (!m_visibilityLoaded)
-      m_visibilityLoaded = load(m_visibility, "Standard.visibility.3d",
-                                "Standard.visibility");
+      m_visibilityLoaded =
+          load(m_visibility, "Standard.visibility.3d", "Standard.visibility");
     if (!m_reconstructLoaded)
       m_reconstructLoaded = load(m_reconstruct, "Standard.reconstruct.3d",
                                  "Standard.reconstruct");
@@ -691,15 +699,17 @@ bool cStandardRenderer::LoadData() {
     m_fallbackLoaded =
         load(m_fallback, "Standard.fallback.3d", "Standard.fallback");
   if (!m_lightingLoaded)
-    m_lightingLoaded =
-        load(m_lighting, "Standard.light.3d", "Standard.light");
+    m_lightingLoaded = load(m_lighting, "Standard.light.3d", "Standard.light");
   if (!m_lightingRcLoaded)
     m_lightingRcLoaded =
         load(m_lightingRc, "Standard.lightRc.3d", "Standard.lightRc");
   if (!m_radianceCascadesLoaded || !m_lightingRcLoaded)
-    HPL_Warning("Graphics", false, "Standard renderer could not load RC lighting. Direct lighting will be unshadowed, "
-            "and the gameplay light sensor is off: darkness, photocells and enemy glow keep "
-            "their startup readings.");
+    HPL_Warning("Graphics", false,
+                "Standard renderer could not load RC lighting. Direct lighting "
+                "will be unshadowed, "
+                "and the gameplay light sensor is off: darkness, photocells "
+                "and enemy glow keep "
+                "their startup readings.");
   if (!m_lightGridLoaded) {
     auto bin = RIProgram::loadShaderStage(mpResources->GetFileSearcher(),
                                           "LightGridBuildPass.cs", "binLights");
@@ -720,9 +730,10 @@ bool cStandardRenderer::LoadData() {
   if (!m_meshDecalLoaded) {
     // Decal.vert/frag each carry two entry points (vsMain/psMain for this pass,
     // vsOcclusion/psOcclusion for cStandardHaloPass), so the entry name is
-    // required: on D3D12 a multi-entry source compiles to a lib_6_8 library that
-    // no graphics PSO can consume, and loadShaderStage uses the name to pick the
-    // per-entry executable. Vulkan resolves to the same .spv either way.
+    // required: on D3D12 a multi-entry source compiles to a lib_6_8 library
+    // that no graphics PSO can consume, and loadShaderStage uses the name to
+    // pick the per-entry executable. Vulkan resolves to the same .spv either
+    // way.
     auto vert = RIProgram::loadShaderStage(mpResources->GetFileSearcher(),
                                            "Decal.vert", "vsMain");
     auto frag = RIProgram::loadShaderStage(mpResources->GetFileSearcher(),
@@ -741,22 +752,25 @@ bool cStandardRenderer::LoadData() {
       m_meshDecal = std::move(replacement);
       m_meshDecalLoaded = true;
     } else if (!m_meshDecalWarned) {
-      HPL_Warning("Graphics", false, "Standard renderer: Decal.vert/frag missing; Type=\"Decal\" "
-              "meshes disabled");
+      HPL_Warning("Graphics", false,
+                  "Standard renderer: Decal.vert/frag missing; Type=\"Decal\" "
+                  "meshes disabled");
       m_meshDecalWarned = true;
     }
   }
   // Also optional: without it Type="Decal" decals on glass are not drawn.
   if (!m_decalGlassLoaded) {
     auto replacement = std::make_shared<RIProgram>();
-    if (LoadDecalGlassProgram(mpGraphics, mpResources, external, *replacement)) {
+    if (LoadDecalGlassProgram(mpGraphics, mpResources, external,
+                              *replacement)) {
       if (m_decalGlass)
         retire(m_decalGlass);
       m_decalGlass = std::move(replacement);
       m_decalGlassLoaded = true;
     } else if (!m_decalGlassWarned) {
-      HPL_Warning("Graphics", false, "Standard renderer: DecalGlass.3d missing; Type=\"Decal\" "
-              "decals on glass disabled");
+      HPL_Warning("Graphics", false,
+                  "Standard renderer: DecalGlass.3d missing; Type=\"Decal\" "
+                  "decals on glass disabled");
       m_decalGlassWarned = true;
     }
   }
@@ -780,14 +794,16 @@ void cStandardRenderer::DestroyData() {
     m_radianceCascades->DestroyData();
   m_radianceCascadesLoaded = false;
   if (auto lightingRc = std::move(m_lightingRc))
-    mpGraphics->graphicsDefer.push(std::function<void()>(
-        [lightingRc = std::move(lightingRc), device = &mpGraphics->device]() mutable {
+    mpGraphics->graphicsDefer.push(
+        std::function<void()>([lightingRc = std::move(lightingRc),
+                               device = &mpGraphics->device]() mutable {
           lightingRc->dispose(device);
         }));
   m_lightingRcLoaded = false;
   if (auto lightGrid = std::move(m_lightGrid))
-    mpGraphics->graphicsDefer.push(std::function<void()>(
-        [lightGrid = std::move(lightGrid), device = &mpGraphics->device]() mutable {
+    mpGraphics->graphicsDefer.push(
+        std::function<void()>([lightGrid = std::move(lightGrid),
+                               device = &mpGraphics->device]() mutable {
           lightGrid->dispose(device);
         }));
   m_lightGridLoaded = false;
@@ -812,8 +828,9 @@ void cStandardRenderer::DestroyData() {
         }));
   m_decalGlassLoaded = false;
   if (auto decalGlass = std::move(m_decalGlass))
-    mpGraphics->graphicsDefer.push(std::function<void()>(
-        [decalGlass = std::move(decalGlass), device = &mpGraphics->device]() mutable {
+    mpGraphics->graphicsDefer.push(
+        std::function<void()>([decalGlass = std::move(decalGlass),
+                               device = &mpGraphics->device]() mutable {
           decalGlass->dispose(device);
         }));
   if (visibility || fallback || reconstruct || lighting)
@@ -1226,16 +1243,15 @@ void cViewport::StandardViewportState::Update(cGraphics::FrameContext *cntx,
                           &replacement.decalSpecularAttachmentView[i],
                           cGraphics::PogoColorFormat,
                           "StandardViewportState.decalSpecular")}) {
+      success =
+          success &&
+          CreateViewportColorTexture(
+              &graphics->device, widthValue, heightValue, std::get<3>(target),
+              RI_USAGE_COLOR_ATTACHMENT | RI_USAGE_SHADER_RESOURCE,
+              std::get<0>(target), std::get<1>(target), std::get<4>(target));
       success = success &&
-                CreateViewportColorTexture(
-                    &graphics->device, widthValue, heightValue,
-                    std::get<3>(target),
-                    RI_USAGE_COLOR_ATTACHMENT | RI_USAGE_SHADER_RESOURCE,
-                    std::get<0>(target), std::get<1>(target),
-                    std::get<4>(target));
-      success = success && makeAttachmentView(*std::get<0>(target),
-                                              std::get<3>(target),
-                                              *std::get<2>(target));
+                makeAttachmentView(*std::get<0>(target), std::get<3>(target),
+                                   *std::get<2>(target));
     }
     for (auto target : {std::make_tuple(&replacement.decalMulTexture[i],
                                         &replacement.decalMulView[i],
@@ -1292,14 +1308,15 @@ void cViewport::StandardViewportState::Update(cGraphics::FrameContext *cntx,
     const uint32_t quarterWidth = (widthValue + 3) / 4;
     const uint32_t quarterHeight = (heightValue + 3) / 4;
 
-    // Ambient occlusion textures are optional. Allocation failure clears only AO
-    // members without invalidating the viewport.
+    // Ambient occlusion textures are optional. Allocation failure clears only
+    // AO members without invalidating the viewport.
     {
       bool aoSuccess = true;
 
-      // Allocate AO resources: aoPreparedDepthTexture, aoQuarterTexture, aoTexture.
-      // The two quarter-resolution arrays hold one slice per full-resolution
-      // offset in a 4x4 block and are only ever read as storage images.
+      // Allocate AO resources: aoPreparedDepthTexture, aoQuarterTexture,
+      // aoTexture. The two quarter-resolution arrays hold one slice per
+      // full-resolution offset in a 4x4 block and are only ever read as storage
+      // images.
       static constexpr uint32_t kAOSlices = 16;
       aoSuccess = aoSuccess &&
                   CreateViewportAttachmentTexture(
@@ -1326,7 +1343,8 @@ void cViewport::StandardViewportState::Update(cGraphics::FrameContext *cntx,
                   RI_USAGE_TRANSFER_DST,
               RI_VIEWTYPE_SHADER_RESOURCE_STORAGE_2D, &replacement.aoTexture[i],
               &replacement.aoStorageView[i], "StandardViewportState.ao");
-      // Create additional shader resource view for aoTexture (optional, doesn't fail AO)
+      // Create additional shader resource view for aoTexture (optional, doesn't
+      // fail AO)
       if (!replacement.aoTexture[i].isEmpty()) {
         RITextureViewDesc aoShaderView = {};
         aoShaderView.viewType = RI_VIEWTYPE_SHADER_RESOURCE_2D;
@@ -1341,7 +1359,8 @@ void cViewport::StandardViewportState::Update(cGraphics::FrameContext *cntx,
         }
       }
 
-      // If any AO allocation failed, clear all AO members but keep success intact
+      // If any AO allocation failed, clear all AO members but keep success
+      // intact
       if (!aoSuccess) {
         replacement.aoPreparedDepthTexture[i] = {};
         replacement.aoPreparedDepthStorageView[i] = {};
@@ -1504,8 +1523,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   if (!m_fallback || !m_fallbackLoaded || !m_lighting || !m_lightingLoaded) {
     static bool sLoggedNotLoaded = false;
     if (!sLoggedNotLoaded) {
-      HPL_Error("Graphics", false, "Standard renderer: Draw skipped because its shaders are not "
-            "loaded");
+      HPL_Error("Graphics", false,
+                "Standard renderer: Draw skipped because its shaders are not "
+                "loaded");
       sLoggedNotLoaded = true;
     }
     return;
@@ -1556,9 +1576,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   }
   {
     ZoneScopedN("Standard: compile render list");
-    m_rendererList.End(
-        eRenderListCompileFlag_FogArea |
-        eRenderListCompileFlag_Translucent | eRenderListCompileFlag_Decal);
+    m_rendererList.End(eRenderListCompileFlag_FogArea |
+                       eRenderListCompileFlag_Translucent |
+                       eRenderListCompileFlag_Decal);
   }
   auto solids = m_rendererList.GetSolidObjects();
   {
@@ -1567,7 +1587,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     m_solidDraws.reserve(solids.size());
     for (iRenderable *o : solids) {
       auto *vb = o->GetVertexBuffer();
-      if (!vb) continue;
+      if (!vb)
+        continue;
       vb->SubmitToGPU(&mpGraphics->device);
       if (auto *mat = o->GetMaterial())
         m_solidDraws.push_back({o, vb, mat, UINT32_MAX});
@@ -1588,7 +1609,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   {
     ZoneScopedN("Standard: PrepareToRender");
     state = viewport->PrepareToRender<cViewport::StandardViewportState>(cntx,
-                                                                         extent);
+                                                                        extent);
   }
   if (!state || state->width == 0 || state->height == 0 ||
       state->renderTarget[index].isEmpty() ||
@@ -1652,8 +1673,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   RISegmentReq cameraCandidateReq = {};
   StandardCullCandidate *cameraCandidates = nullptr;
   const bool cameraCullReady =
-      indirect != nullptr && m_hiZ && m_hiZLoaded &&
-      m_occlusionCull && m_occlusionCull->IsLoaded() && state->hiZ.IsUsable(index) &&
+      indirect != nullptr && m_hiZ && m_hiZLoaded && m_occlusionCull &&
+      m_occlusionCull->IsLoaded() && state->hiZ.IsUsable(index) &&
       solids.size() <= kStandardCameraMaxDraws &&
       m_indirectSegment.request(mpGraphics->frameIndex, solids.size(),
                                 &phaseTwoReq) &&
@@ -1676,7 +1697,10 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       ZoneScopedN("Standard: submit opaque materials");
       // Only reuse within this uninterrupted draw. A new frame must pin
       // textures again, and another viewport may have edited the material.
-      struct Entry { cMaterial *material; uint32_t generation, id; };
+      struct Entry {
+        cMaterial *material;
+        uint32_t generation, id;
+      };
       std::array<Entry, 2048> cache{};
       uint32_t submissions = 0;
       for (auto &draw : m_solidDraws) {
@@ -1684,7 +1708,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         auto &entry = cache[mat->GetUniqueCookie() % cache.size()];
         if (entry.material != mat || entry.generation != mat->Generation()) {
           entry = {mat, mat->Generation(),
-                   mpGraphics->globalset->submitMaterial(cntx, mat, frame).materialId};
+                   mpGraphics->globalset->submitMaterial(cntx, mat, frame)
+                       .materialId};
           ++submissions;
         }
         draw.materialId = entry.id;
@@ -1694,7 +1719,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
 
     ZoneScopedN("Standard: submit opaque objects");
     for (const auto &draw : m_solidDraws) {
-      if (draw.materialId == UINT32_MAX) continue;
+      if (draw.materialId == UINT32_MAX)
+        continue;
       auto *o = draw.object;
       auto *vb = draw.vertices;
       auto *mat = draw.material;
@@ -1703,19 +1729,23 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       uint32_t slot;
       if (o->GetRenderType() == eRenderableType_SubMesh &&
           !mat->HasUvAnimation() && !mat->GetForceFieldAffected()) {
-        slot = mpGraphics->globalset->submitOpaqueMesh(cookie, frame, vb, *o, draw.materialId);
+        slot = mpGraphics->globalset->submitOpaqueMesh(cookie, frame, vb, *o,
+                                                       draw.materialId);
       } else {
         ObjectSubmitDesc object = BuildStandardObjectDesc(*o, draw.materialId);
         object.uvMatrix = mat->GetUvMatrix();
         if (mat->GetForceFieldAffected())
           apWorld->FillForceFieldData(object, mat, o->GetBoundingVolume());
-        slot = mpGraphics->globalset->submitObject(
-            cookie, frame, vb, object, kSubmitData | kSubmitVertex | kSubmitIndex);
+        slot = mpGraphics->globalset->submitObject(cookie, frame, vb, object,
+                                                   kSubmitData | kSubmitVertex |
+                                                       kSubmitIndex);
       }
-      if (slot == UINT32_MAX) continue;
+      if (slot == UINT32_MAX)
+        continue;
 
       const int indexCount = vb->GetIndexNum();
-      const uint32_t vertexCount = indexCount > 0 ? indexCount : vb->GetVertexNum();
+      const uint32_t vertexCount =
+          indexCount > 0 ? indexCount : vb->GetVertexNum();
       if (cameraCullReady) {
         StandardCullCandidate candidate{};
         if (auto *bounds = o->GetBoundingVolume()) {
@@ -1729,18 +1759,23 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
           candidate.aabbMaxZ = hi.z;
         } else {
           // Missing bounds must survive both frustum and occlusion tests.
-          candidate.aabbMinX = candidate.aabbMinY = candidate.aabbMinZ = -3.0e38f;
-          candidate.aabbMaxX = candidate.aabbMaxY = candidate.aabbMaxZ = 3.0e38f;
+          candidate.aabbMinX = candidate.aabbMinY = candidate.aabbMinZ =
+              -3.0e38f;
+          candidate.aabbMaxX = candidate.aabbMaxY = candidate.aabbMaxZ =
+              3.0e38f;
           candidate.cullFlags = kStandardCullFlagNeverOcclude;
         }
         candidate.objectSlot = slot;
         candidate.vertexCount = vertexCount;
         candidate.renderFlags = kStandardCullShadowCasterBit |
                                 (o->IsStatic() ? kStandardCullStaticBit : 0u);
-        candidate.visibilityKey = static_cast<uint32_t>(key) % kStandardCullVisibilityKeys;
+        candidate.visibilityKey =
+            static_cast<uint32_t>(key) % kStandardCullVisibilityKeys;
         // The tile owns the output offset. The read-only candidate can stay
         // resident across ring reuse even when the indirect range moves.
-        auto &previous = m_cameraCandidateMirror[cameraCandidateReq.elementOffset + drawCount];
+        auto &previous =
+            m_cameraCandidateMirror[cameraCandidateReq.elementOffset +
+                                    drawCount];
         if (std::memcmp(&previous, &candidate, sizeof(candidate)) != 0) {
           previous = candidate;
           cameraCandidates[drawCount] = candidate;
@@ -1757,7 +1792,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   // compute. On directly mapped backends the GPU normally owns both ranges.
   if (drawCount && m_indirectDrawBuffer.staged) {
     constexpr uint64_t stride = sizeof(VkDrawIndirectCommand);
-    m_indirectDrawBuffer.Flush(&mpGraphics->device, &mpGraphics->primary.cmds[0],
+    m_indirectDrawBuffer.Flush(&mpGraphics->device,
+                               &mpGraphics->primary.cmds[0],
                                req.elementOffset * stride, drawCount * stride,
                                m_indirectDrawFirstUse, cameraCullReady);
     m_indirectDrawFirstUse = false;
@@ -1831,7 +1867,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     barriers[barrierCount++] = b;
   };
   // The MRT images are newly allocated and must be made attachment
-  // images before either raster fallback or fullscreen reconstruction uses them.
+  // images before either raster fallback or fullscreen reconstruction uses
+  // them.
   if (!packedVisibility) {
     appendColorBarrier(state->materialColorTexture[index].Get());
     appendColorBarrier(state->positionTexture[index].Get());
@@ -1914,10 +1951,10 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     const uint32_t groupCount =
         (drawCount + kStandardCullGroupSize - 1u) / kStandardCullGroupSize;
     if (m_occlusionCullTileSegment.request(mpGraphics->frameIndex, 1,
-                                        &cameraTileReq) &&
+                                           &cameraTileReq) &&
         m_cullCameraSegment.request(mpGraphics->frameIndex, 1, &cameraReq) &&
         m_occlusionCullGroupSegment.request(mpGraphics->frameIndex, groupCount,
-                                         &cameraGroupReq)) {
+                                            &cameraGroupReq)) {
       // Row-major, as StandardExtractFrustumPlanes and standardCullProjectAabb
       // both read it -- not the transposed dump the shaders take.
       const cMatrixf viewProjection = cMath::MatrixMul(
@@ -1969,7 +2006,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       cameraCullBuffers.candidateCapacity = kStandardCameraMaxDraws;
       cameraCullBuffers.indirectCapacity = kObjectSlotCapacity;
       cameraCullBuffers.indirectWordCapacity =
-          kObjectSlotCapacity * (sizeof(VkDrawIndirectCommand) / sizeof(uint32_t));
+          kObjectSlotCapacity *
+          (sizeof(VkDrawIndirectCommand) / sizeof(uint32_t));
       cameraCullBuffers.tileCapacity = kStandardCullMaxCameras;
       cameraCullBuffers.groupCapacity = kStandardCullGroupRing;
       cameraCullBuffers.drawCountCapacity = kStandardCullMaxCameras;
@@ -1990,9 +2028,11 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   }
   // The tile/group rings can fill after candidate allocation. A failed
   // dispatch still needs a complete, unculled first range.
-  if (cameraCullReady && !cameraCullDispatched && !m_indirectDrawBuffer.staged) {
+  if (cameraCullReady && !cameraCullDispatched &&
+      !m_indirectDrawBuffer.staged) {
     for (uint32_t i = 0; i < drawCount; ++i) {
-      const auto &candidate = m_cameraCandidateMirror[cameraCandidateReq.elementOffset + i];
+      const auto &candidate =
+          m_cameraCandidateMirror[cameraCandidateReq.elementOffset + i];
       indirect[i] = {candidate.vertexCount, 1, 0, candidate.objectSlot};
     }
   }
@@ -2078,10 +2118,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         state->depthTextures[index].Get(), RI_RESOURCE_STATE_DEPTH_WRITE,
         RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_COMPUTE,
         RI_BARRIER_ASPECT_DEPTH));
-    const bool built =
-        m_hiZ->Build(cameraCmd, mpGraphics->frameIndex, state->hiZ, index,
-                     state->width, state->height,
-                     state->depthSampleView[index].Get());
+    const bool built = m_hiZ->Build(
+        cameraCmd, mpGraphics->frameIndex, state->hiZ, index, state->width,
+        state->height, state->depthSampleView[index].Get());
     cameraCmd->vk_d3d12_textureBarrier(RITextureBarrier(
         state->depthTextures[index].Get(), RI_RESOURCE_STATE_SHADER_RESOURCE,
         RI_RESOURCE_STATE_DEPTH_WRITE, RI_STAGE_COMPUTE, RI_STAGE_FRAGMENT,
@@ -2099,8 +2138,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
 
     if (culled) {
       // Cover every color attachment, including the fallback G-buffer's MRTs.
-      cameraCmd->vk_d3d12_memoryBarrier(
-          {RI_RESOURCE_STATE_RENDER_TARGET, RI_RESOURCE_STATE_RENDER_TARGET_READ});
+      cameraCmd->vk_d3d12_memoryBarrier({RI_RESOURCE_STATE_RENDER_TARGET,
+                                         RI_RESOURCE_STATE_RENDER_TARGET_READ});
       for (uint32_t i = 0; i < begin.colorCount; ++i) {
         colors[i].loadOp = RI_ATTACHMENT_LOAD_OP_LOAD;
         colors[i].storeOp = RI_ATTACHMENT_STORE_OP_STORE;
@@ -2144,10 +2183,10 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       sc.height = int16_t(state->height);
       cameraCmd->setViewport(&mpGraphics->device, vp);
       cameraCmd->setScissor(&mpGraphics->device, sc);
-      cameraCmd->drawIndirect(
-          &mpGraphics->device, m_indirectDrawBuffer.gpu(),
-          phaseTwoReq.elementOffset * sizeof(VkDrawIndirectCommand), drawCount,
-          sizeof(VkDrawIndirectCommand));
+      cameraCmd->drawIndirect(&mpGraphics->device, m_indirectDrawBuffer.gpu(),
+                              phaseTwoReq.elementOffset *
+                                  sizeof(VkDrawIndirectCommand),
+                              drawCount, sizeof(VkDrawIndirectCommand));
       cameraCmd->vk_d3d12_endRendering(&mpGraphics->device);
     }
   }
@@ -2157,20 +2196,20 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         RI_PogoShaderBarrier(state->materialColorTexture[index].Get(), false));
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
         state->positionTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
-        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE,
-        RI_BARRIER_ASPECT_COLOR));
+        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT,
+        RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE, RI_BARRIER_ASPECT_COLOR));
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
         state->normalTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
-        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE,
-        RI_BARRIER_ASPECT_COLOR));
+        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT,
+        RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE, RI_BARRIER_ASPECT_COLOR));
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
         state->shadingNormalTexture[index].Get(),
         RI_RESOURCE_STATE_RENDER_TARGET, RI_RESOURCE_STATE_SHADER_RESOURCE,
         RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR));
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
         state->surfaceTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
-        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE,
-        RI_BARRIER_ASPECT_COLOR));
+        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT,
+        RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE, RI_BARRIER_ASPECT_COLOR));
   }
   if (packedVisibility)
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
@@ -2179,8 +2218,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         RI_BARRIER_ASPECT_COLOR));
   mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
       state->velocityTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
-      RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE,
-      RI_BARRIER_ASPECT_COLOR));
+      RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT,
+      RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE, RI_BARRIER_ASPECT_COLOR));
 
   if (!packedVisibility)
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
@@ -2207,18 +2246,18 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     reconInputs[1] = makeReconOutputBarrier(
         state->materialColorTexture[index].Get(),
         RI_RESOURCE_STATE_RENDER_TARGET, RI_STAGE_FRAGMENT);
-    reconInputs[2] =
-        makeReconOutputBarrier(state->positionTexture[index].Get(),
-                               RI_RESOURCE_STATE_UNDEFINED, RI_STAGE_ALL_COMMANDS);
-    reconInputs[3] =
-        makeReconOutputBarrier(state->normalTexture[index].Get(),
-                               RI_RESOURCE_STATE_UNDEFINED, RI_STAGE_ALL_COMMANDS);
-    reconInputs[4] =
-        makeReconOutputBarrier(state->shadingNormalTexture[index].Get(),
-                               RI_RESOURCE_STATE_UNDEFINED, RI_STAGE_ALL_COMMANDS);
-    reconInputs[5] =
-        makeReconOutputBarrier(state->surfaceTexture[index].Get(),
-                               RI_RESOURCE_STATE_UNDEFINED, RI_STAGE_ALL_COMMANDS);
+    reconInputs[2] = makeReconOutputBarrier(state->positionTexture[index].Get(),
+                                            RI_RESOURCE_STATE_UNDEFINED,
+                                            RI_STAGE_ALL_COMMANDS);
+    reconInputs[3] = makeReconOutputBarrier(state->normalTexture[index].Get(),
+                                            RI_RESOURCE_STATE_UNDEFINED,
+                                            RI_STAGE_ALL_COMMANDS);
+    reconInputs[4] = makeReconOutputBarrier(
+        state->shadingNormalTexture[index].Get(), RI_RESOURCE_STATE_UNDEFINED,
+        RI_STAGE_ALL_COMMANDS);
+    reconInputs[5] = makeReconOutputBarrier(state->surfaceTexture[index].Get(),
+                                            RI_RESOURCE_STATE_UNDEFINED,
+                                            RI_STAGE_ALL_COMMANDS);
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarriers<6>(6, reconInputs);
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
         state->depthTextures[index].Get(), RI_RESOURCE_STATE_DEPTH_WRITE,
@@ -2284,12 +2323,14 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     mpGraphics->primary.cmds[0].vk_d3d12_endRendering(&mpGraphics->device);
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
         RI_PogoShaderBarrier(state->materialColorTexture[index].Get(), false));
-    mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
-        RITextureBarrier(state->positionTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
-                         RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE, RI_BARRIER_ASPECT_COLOR));
-    mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
-        RITextureBarrier(state->normalTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
-                         RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE, RI_BARRIER_ASPECT_COLOR));
+    mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
+        state->positionTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
+        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT,
+        RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE, RI_BARRIER_ASPECT_COLOR));
+    mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
+        state->normalTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
+        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT,
+        RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE, RI_BARRIER_ASPECT_COLOR));
     {
       // RC's indirect pass (compute) reads the shading normal too.
       RITextureBarrier shadingNormal =
@@ -2299,8 +2340,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     }
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
         state->surfaceTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
-        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE,
-        RI_BARRIER_ASPECT_COLOR));
+        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT,
+        RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE, RI_BARRIER_ASPECT_COLOR));
   }
 
   gpuSection("Standard.decals");
@@ -2317,10 +2358,12 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     for (RITexture *target : decalTargets)
       mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
           target,
-          state->decalColorInitialized[index] ? RI_RESOURCE_STATE_SHADER_RESOURCE
-                                              : RI_RESOURCE_STATE_UNDEFINED,
+          state->decalColorInitialized[index]
+              ? RI_RESOURCE_STATE_SHADER_RESOURCE
+              : RI_RESOURCE_STATE_UNDEFINED,
           RI_RESOURCE_STATE_RENDER_TARGET,
-          state->decalColorInitialized[index] ? RI_STAGE_FRAGMENT : RI_STAGE_NONE,
+          state->decalColorInitialized[index] ? RI_STAGE_FRAGMENT
+                                              : RI_STAGE_NONE,
           RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR));
     decalsRendered = m_decals->Render(
         cntx, &mpGraphics->primary.cmds[0], mpGraphics->frameIndex,
@@ -2329,7 +2372,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         state->shadingNormalView[index].Get(), state->surfaceView[index].Get(),
         state->decalColorAttachmentView[index].Get(),
         state->decalNormalAttachmentView[index].Get(),
-        state->decalSpecularAttachmentView[index].Get(), apWorld, &frameBinding);
+        state->decalSpecularAttachmentView[index].Get(), apWorld,
+        &frameBinding);
     // Render validates everything before recording, so a failure leaves the
     // targets as attachments; either way hand them back to shader-read (the
     // resolve then samples the identity material path).
@@ -2392,7 +2436,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         object.materialId = materialId;
         object.dissolveAmount = o->GetCoverageAmount();
         object.renderFlags = o->GetRenderFlags();
-        apWorld->FillForceFieldData(object,mat,o->GetBoundingVolume());
+        apWorld->FillForceFieldData(object, mat, o->GetBoundingVolume());
         const hash_t cookie = hash_u32(
             hash_u64(HASH_INITIAL_VALUE, o->GetUniqueCookie()), paneSalt);
         const uint32_t slot = mpGraphics->globalset->submitObject(
@@ -2492,14 +2536,13 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         if (!BindMeshDecalStreams(cmd, mpGraphics, draw.vb, &presentMask))
           continue;
         m_meshDecal->bindPipeline(
-            &mpGraphics->device, cmd, HASH_INITIAL_VALUE,
-            "Standard.meshDecal",
+            &mpGraphics->device, cmd, HASH_INITIAL_VALUE, "Standard.meshDecal",
             MakeDecalPipelineDesc(cGraphics::PogoColorFormat,
                                   cGraphics::DepthFormat,
                                   MeshDecalBlend(draw.blend), presentMask));
         cmd->drawIndexed(&mpGraphics->device,
-                         static_cast<uint32_t>(draw.vb->GetIndexNum()), 1u,
-                         0u, 0, draw.slot);
+                         static_cast<uint32_t>(draw.vb->GetIndexNum()), 1u, 0u,
+                         0, draw.slot);
       }
       cmd->vk_d3d12_endRendering(&mpGraphics->device);
       cmd->vk_d3d12_textureBarrier(RI_PogoShaderBarrier(texture, false));
@@ -2528,12 +2571,11 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
               RI_RESOURCE_STATE_RENDER_TARGET, RI_STAGE_ALL_COMMANDS,
               RI_STAGE_NONE, RI_BARRIER_ASPECT_COLOR));
         }
-        RecordDecalGlass(mpGraphics, cmd, *m_decalGlass, apWorld, frameBinding,
-                         *state->decalMulAttachmentView[index],
-                         (meshDecalMask & 1u) == 0,
-                         *state->decalAddAttachmentView[index],
-                         (meshDecalMask & 2u) == 0, *state->depthView[index],
-                         state->width, state->height, glassDraws);
+        RecordDecalGlass(
+            mpGraphics, cmd, *m_decalGlass, apWorld, frameBinding,
+            *state->decalMulAttachmentView[index], (meshDecalMask & 1u) == 0,
+            *state->decalAddAttachmentView[index], (meshDecalMask & 2u) == 0,
+            *state->depthView[index], state->width, state->height, glassDraws);
         for (RITexture *target : targets)
           cmd->vk_d3d12_textureBarrier(RI_PogoShaderBarrier(target, false));
         meshDecalMask = 3u;
@@ -2567,11 +2609,10 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   bool aoRendered = false;
   if (apSettings && apSettings->mbSSAOActive && m_ambientOcclusion &&
       m_ambientOcclusionLoaded) {
-    aoRendered = m_ambientOcclusion->Render(cntx, &mpGraphics->primary.cmds[0],
-                                            mpGraphics->frameIndex, state,
-                                            index, apFrustum, &frameBinding,
-                                            apSettings->mlSSAOQuality,
-                                            apSettings->mlSSAOStrength);
+    aoRendered = m_ambientOcclusion->Render(
+        cntx, &mpGraphics->primary.cmds[0], mpGraphics->frameIndex, state,
+        index, apFrustum, &frameBinding, apSettings->mlSSAOQuality,
+        apSettings->mlSSAOStrength);
   }
   // From here on the render depth sits in SHADER_RESOURCE. Every exit must hand
   // it back in DEPTH_ATTACHMENT_OPTIMAL, the same contract as
@@ -2644,22 +2685,27 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   // Collect the gameplay light sensor's finished answers. Every frame, even
   // one that records no cascades: an answer may still be in flight.
   if (mpGraphics->lightProbe)
-    mpGraphics->lightProbe->Poll(&mpGraphics->device,
-                                 mpGraphics->graphicsTimeline.completed(&mpGraphics->device));
+    mpGraphics->lightProbe->Poll(
+        &mpGraphics->device,
+        mpGraphics->graphicsTimeline.completed(&mpGraphics->device));
   if (useRc) {
     if (!state->radianceCascades)
-      state->radianceCascades = std::make_shared<StandardRadianceCascadeTargets>();
-    m_radianceCascades->SetSettings(cStandardRadianceCascades::SettingsForQuality(
-        std::clamp(giQuality - 1, 0, 2)));
+      state->radianceCascades =
+          std::make_shared<StandardRadianceCascadeTargets>();
+    m_radianceCascades->SetSettings(
+        cStandardRadianceCascades::SettingsForQuality(
+            std::clamp(giQuality - 1, 0, 2)));
     cStandardRadianceCascades::Inputs rcInputs;
     rcInputs.position = state->positionView[index].Get();
     rcInputs.normal = state->normalView[index].Get();
     rcInputs.surface = state->surfaceView[index].Get();
     // The same shading normal the resolve lights with (decals may replace it).
-    rcInputs.shadingNormal = decalsRendered ? state->decalNormalView[index].Get()
-                                            : state->shadingNormalView[index].Get();
+    rcInputs.shadingNormal = decalsRendered
+                                 ? state->decalNormalView[index].Get()
+                                 : state->shadingNormalView[index].Get();
     rcInputs.velocity = state->velocityView[index].Get();
-    rcInputs.reset = temporalFrame.historyReset || temporalFrame.projectionDiscontinuity;
+    rcInputs.reset =
+        temporalFrame.historyReset || temporalFrame.projectionDiscontinuity;
     rcInputs.giQuality = giQuality;
     rcInputs.context = cntx;
     rcInputs.frustum = apFrustum;
@@ -2694,10 +2740,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         VK_PIPELINE_BIND_POINT_COMPUTE);
     std::vector<RIProgram::DescriptorBinding> gridBindings = {frameBinding};
     AppendWorldLightBindings(gridBindings, apWorld);
-    m_lightGrid->bindDescriptors(&mpGraphics->device, cmd,
-                                 mpGraphics->frameIndex, gridBindings.data(),
-                                 gridBindings.size(),
-                                 VK_PIPELINE_BIND_POINT_COMPUTE);
+    m_lightGrid->bindDescriptors(
+        &mpGraphics->device, cmd, mpGraphics->frameIndex, gridBindings.data(),
+        gridBindings.size(), VK_PIPELINE_BIND_POINT_COMPUTE);
     cmd->dispatch(&mpGraphics->device, (kLightGridCellCount + 63u) / 64u, 1u,
                   1u);
     // binLights writes are read by the resolve's fragment shader.
@@ -2765,8 +2810,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     RIProgram::DescriptorBinding countBinding("standardLightCounts",
                                               RIDescriptor(), 0, false);
     StandardLightCounts counts{};
-    counts.specularIntensity =
-        std::isfinite(m_specularIntensity) ? std::max(m_specularIntensity, 0.0f) : 1.0f;
+    counts.specularIntensity = std::isfinite(m_specularIntensity)
+                                   ? std::max(m_specularIntensity, 0.0f)
+                                   : 1.0f;
     counts.decalSurface = decalsRendered ? 1u : 0u;
     counts.useLightGrid = lightGridBuilt ? 1u : 0u;
     counts.meshDecalMask = meshDecalMask;
@@ -2788,34 +2834,35 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         RIDescriptor::sampledImage(&mpGraphics->device, aoInput));
 
     std::vector<RIProgram::DescriptorBinding> resolveBindings = {
-        bindings[0], bindings[1],  bindings[2],        bindings[3],
+        bindings[0], bindings[1], bindings[2],  bindings[3],
         bindings[4], bindings[5], countBinding, aoBinding};
     resolveBindings.emplace_back(
         "standardDecalMulInput",
-        RIDescriptor::sampledImage(
-            &mpGraphics->device, (meshDecalMask & 1u) ? state->decalMulView[index].Get()
-                                                    : state->normalView[index].Get()));
+        RIDescriptor::sampledImage(&mpGraphics->device,
+                                   (meshDecalMask & 1u)
+                                       ? state->decalMulView[index].Get()
+                                       : state->normalView[index].Get()));
     resolveBindings.emplace_back(
         "standardDecalAddInput",
-        RIDescriptor::sampledImage(
-            &mpGraphics->device, (meshDecalMask & 2u) ? state->decalAddView[index].Get()
-                                                    : state->normalView[index].Get()));
+        RIDescriptor::sampledImage(&mpGraphics->device,
+                                   (meshDecalMask & 2u)
+                                       ? state->decalAddView[index].Get()
+                                       : state->normalView[index].Get()));
     // Without this frame's decal pass the shader ignores this input
     // (counts.decalSurface = 0); bind a shader-readable stand-in.
     resolveBindings.emplace_back(
         "standardDecalSpecularInput",
-        RIDescriptor::sampledImage(
-            &mpGraphics->device,
-            (decalsRendered ? state->decalSpecularView[index].Get()
-                            : state->normalView[index].Get())));
+        RIDescriptor::sampledImage(&mpGraphics->device,
+                                   (decalsRendered
+                                        ? state->decalSpecularView[index].Get()
+                                        : state->normalView[index].Get())));
     AppendWorldLightBindings(resolveBindings, apWorld);
     if (radianceCascadesRecorded)
       m_radianceCascades->AppendResolveBindings(*state->radianceCascades,
                                                 resolveBindings);
-    lightingProgram->bindDescriptors(&mpGraphics->device,
-                                &mpGraphics->primary.cmds[0],
-                                mpGraphics->frameIndex, resolveBindings.data(),
-                                resolveBindings.size());
+    lightingProgram->bindDescriptors(
+        &mpGraphics->device, &mpGraphics->primary.cmds[0],
+        mpGraphics->frameIndex, resolveBindings.data(), resolveBindings.size());
     RIViewport vp;
     vp.x = 0;
     vp.y = float(state->height);
@@ -2921,7 +2968,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       m_water->SetTranslucentPass(translucentReady ? m_translucent.get()
                                                    : nullptr);
     }
-    auto *giForPasses = radianceCascadesRecorded ? state->radianceCascades.get() : nullptr;
+    auto *giForPasses =
+        radianceCascadesRecorded ? state->radianceCascades.get() : nullptr;
     if (m_translucent)
       m_translucent->SetIndirectLighting(giForPasses);
     if (m_water)
@@ -2961,10 +3009,11 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                                                 worstCase, &candidateReq) &&
           m_translucentCommandSegment.request(mpGraphics->frameIndex, worstCase,
                                               &commandReq) &&
-          m_occlusionCullTileSegment.request(mpGraphics->frameIndex, 1, &tileReq) &&
+          m_occlusionCullTileSegment.request(mpGraphics->frameIndex, 1,
+                                             &tileReq) &&
           m_cullCameraSegment.request(mpGraphics->frameIndex, 1, &cameraReq) &&
           m_occlusionCullGroupSegment.request(mpGraphics->frameIndex,
-                                           worstCaseGroups, &groupReq);
+                                              worstCaseGroups, &groupReq);
       if (reserved) {
         // Row-major, the order StandardExtractFrustumPlanes and
         // standardCullProjectAabb both read. NOT the transposed dump
@@ -3021,11 +3070,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         cull.tileBase = static_cast<uint32_t>(tileReq.elementOffset);
         cull.groupBase = static_cast<uint32_t>(groupReq.elementOffset);
         cull.groupCapacity = worstCaseGroups;
-        cull.candidateSlots =
-            reinterpret_cast<StandardCullCandidate *>(
-                static_cast<uint8_t *>(
-                    m_translucentCandidateBuffer.mappedAddress) +
-                candidateReq.elementOffset * sizeof(StandardCullCandidate));
+        cull.candidateSlots = reinterpret_cast<StandardCullCandidate *>(
+            static_cast<uint8_t *>(m_translucentCandidateBuffer.mappedAddress) +
+            candidateReq.elementOffset * sizeof(StandardCullCandidate));
         cull.commandWords =
             reinterpret_cast<uint32_t *>(m_translucentCommandBuffer.mapped());
         cull.flushCommands = [this](uint64_t byteOffset, uint64_t byteSize) {
@@ -3048,7 +3095,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     // Billboard and beam streams are copied into this frame's scratch ring,
     // keeping every viewport independent.
     auto drawParticles = [&](std::span<iRenderable *> segment,
-                             cStandardParticlePass::EnvironmentDraw *field = nullptr,
+                             cStandardParticlePass::EnvironmentDraw *field =
+                                 nullptr,
                              float focusScale = 0.f) {
       RIGpuScope _gsSegment(&mpGraphics->profiler, &mpGraphics->primary.cmds[0],
                             "Standard.translucent.particles");
@@ -3150,17 +3198,18 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     // Depth is in SHADER_RESOURCE at this point (the barrier above leaves it
     // there), which is what the build reads it as.
     if (m_hiZ && m_hiZLoaded && !state->depthSampleView[index].isEmpty()) {
-      hiZBuilt = m_hiZ->Build(&mpGraphics->primary.cmds[0],
-                              mpGraphics->frameIndex, state->hiZ, index,
-                              state->width, state->height,
-                              state->depthSampleView[index].Get());
+      hiZBuilt =
+          m_hiZ->Build(&mpGraphics->primary.cmds[0], mpGraphics->frameIndex,
+                       state->hiZ, index, state->width, state->height,
+                       state->depthSampleView[index].Get());
     }
 
     // Script depth of field (cWorld::SetDepthOfField*), on the finished opaque
     // HDR scene before any translucent, as retail RenderDOF placed it.
-    const bool dof = m_depthOfFieldLoaded && m_depthOfField->Render(
-        &mpGraphics->primary.cmds[0], mpGraphics->frameIndex, state, index,
-        apFrustum, apWorld);
+    const bool dof = m_depthOfFieldLoaded &&
+                     m_depthOfField->Render(&mpGraphics->primary.cmds[0],
+                                            mpGraphics->frameIndex, state,
+                                            index, apFrustum, apWorld);
 
     // A camera-following field has no useful translucent sort depth. Retail
     // places it before the sorted list and splits off a near layer under DoF.
@@ -3193,16 +3242,14 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       if (object && object->GetMaterial() &&
           object->GetMaterial()->GetMaterialID() == MaterialID::Water) {
         flush(currentParticleRun, translucent.subspan(begin, i - begin));
-        if (waterReady)
-          {
-            RIGpuScope _gsWater(&mpGraphics->profiler,
-                                &mpGraphics->primary.cmds[0],
-                                "Standard.translucent.water");
-            m_water->RecordSurface(
-                cntx, state, index, object, apFrustum, apWorld, &frameBinding,
-                &fogBindings.front(),
-                m_rendererList.GetFogAreas());
-          }
+        if (waterReady) {
+          RIGpuScope _gsWater(&mpGraphics->profiler,
+                              &mpGraphics->primary.cmds[0],
+                              "Standard.translucent.water");
+          m_water->RecordSurface(cntx, state, index, object, apFrustum, apWorld,
+                                 &frameBinding, &fogBindings.front(),
+                                 m_rendererList.GetFogAreas());
+        }
         begin = i + 1;
         continue;
       }

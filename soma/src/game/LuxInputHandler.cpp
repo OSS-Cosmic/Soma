@@ -431,8 +431,46 @@ void cLuxInputHandler::OnStart()
 
 //-----------------------------------------------------------------------
 
+void cLuxInputHandler::UpdateLatestKeyPressed()
+{
+	// Rising edges only, so a held key reports once. The first new input in
+	// keyboard, mouse, gamepad order wins.
+	msLatestKeyPressed.clear();
+	iKeyboard *pKeyboard = mpInput->GetKeyboard();
+	for(int i = 0; i < eKey_LastEnum; ++i)
+	{
+		const bool bDown = pKeyboard && pKeyboard->KeyIsDown(static_cast<eKey>(i));
+		if(bDown && !mvKeyWasDown[i] && msLatestKeyPressed.empty())
+			msLatestKeyPressed = "Keyboard." + pKeyboard->KeyToString(static_cast<eKey>(i));
+		mvKeyWasDown[i] = bDown;
+	}
+	iMouse *pMouse = mpInput->GetMouse();
+	for(int i = 0; i < eMouseButton_LastEnum; ++i)
+	{
+		const eMouseButton button = static_cast<eMouseButton>(i);
+		// The wheel is not a button press.
+		const bool bWheel = button == eMouseButton_WheelUp || button == eMouseButton_WheelDown;
+		const bool bDown = pMouse && !bWheel && pMouse->ButtonIsDown(button);
+		if(bDown && !mvMouseButtonWasDown[i] && msLatestKeyPressed.empty())
+			msLatestKeyPressed = "MouseButton." + pMouse->ButtonToString(button);
+		mvMouseButtonWasDown[i] = bDown;
+	}
+#ifdef USE_GAMEPAD
+	for(int i = 0; i < eGamepadButton_LastEnum; ++i)
+	{
+		const eGamepadButton button = static_cast<eGamepadButton>(i);
+		const bool bDown = mpPad && mpPad->ButtonIsDown(button);
+		if(bDown && !mvGamepadButtonWasDown[i] && msLatestKeyPressed.empty())
+			msLatestKeyPressed = "GamepadButton." + iGamepad::ButtonToString(button);
+		mvGamepadButtonWasDown[i] = bDown;
+	}
+#endif
+}
+
 void cLuxInputHandler::Update(float afTimeStep)
 {
+	UpdateLatestKeyPressed();
+
 	///////////////////////////////////
 	// Update input for current state
 	UpdateGlobalInput();

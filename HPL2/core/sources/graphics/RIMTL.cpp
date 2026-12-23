@@ -313,7 +313,8 @@ static void ri_mtl_populate_adapter(struct mtlc_device dev, RIPhysicalAdapter &a
   a.cullDistanceMaxNum = 0;
   a.combinedClipAndCullDistanceMaxNum = 8;
 
-  // No ray tracing: Slang cannot target Metal RT, so Hybrid stays off.
+  // No ray-tracing pipelines, so Hybrid stays off. Inline ray queries are
+  // reported below.
   a.rayTracingTier = 0;
   // Bindless through tier-2 argument buffers holding MTLResourceIDs.
   const enum mtlc_argument_buffers_tier abTier = mtlc_device_argument_buffers_support(dev);
@@ -347,7 +348,13 @@ static void ri_mtl_populate_adapter(struct mtlc_device dev, RIPhysicalAdapter &a
   a.isShaderStorageScalarLayoutSupported = 1;
   a.isDynamicRenderingSupported = 1;
   a.isRayTracingSupported = 0;
-  a.isRayQuerySupported = 0;
+  // Inline intersection queries over acceleration structures. TLAS instances
+  // use indirect instance descriptors (BLAS by resource ID), macOS 14+.
+  bool rayQuery = false;
+  if (__builtin_available(macOS 14.0, *))
+    rayQuery = mtlc_device_supports_raytracing(dev);
+  a.isRayQuerySupported = rayQuery ? 1 : 0;
+  a.accelerationStructureScratchOffsetAlignment = 256;
   a.isComputeShaderDerivativesSupported = 1;
 
   a.mtl.device = dev.obj;
@@ -397,12 +404,14 @@ int RIMTL_InitDevice(struct RIDevice &device, const struct RIDeviceDesc *init) {
   mtlc_device_retain(device.mtl.device);
   device.mtl.hasUnifiedMemory = device.physicalAdapter.mtl.hasUnifiedMemory;
 
-  // Nothing ray-traced is serviceable; requests are declined, not fatal, so
-  // cGraphics falls back to the Standard renderer.
+  // No ray-tracing pipelines, so cGraphics runs the Standard renderer. Inline
+  // ray queries (and the acceleration structures they read) are enabled when
+  // requested and the GPU supports them.
+  const bool rayQuery = init->requestRayQuery && device.physicalAdapter.isRayQuerySupported;
   device.rayTracingEnabled = false;
-  device.accelerationStructureEnabled = false;
+  device.accelerationStructureEnabled = rayQuery;
   device.rayTracingPipelineEnabled = false;
-  device.rayQueryEnabled = false;
+  device.rayQueryEnabled = rayQuery;
   device.occlusionQueryPreciseEnabled = true; // counting visibility mode
   device.computeShaderDerivativesEnabled = true;
 
@@ -440,6 +449,7 @@ int RIMTL_InitDevice(struct RIDevice &device, const struct RIDeviceDesc *init) {
   mtlc_buffer_set_label(device.mtl.visibilityBuffer, ri_mtl_str("RI visibility results"));
   device.mtl.visibilityCapacity = RI_MTL_VISIBILITY_CAPACITY;
   device.mtl.residency = new RIMTLResidency();
+  device.mtl.accelResidency = new RIMTLResidency();
   device.mtl.visibilityUsed = 0;
   HPL_Info("Graphics", "RI MTL: device ready (single serial queue, unified=%u)",
            device.mtl.hasUnifiedMemory);
@@ -459,6 +469,8 @@ void RIMTL_DisposeDevice(struct RIDevice &device) {
   }
   delete device.mtl.residency;
   device.mtl.residency = nullptr;
+  delete device.mtl.accelResidency;
+  device.mtl.accelResidency = nullptr;
   if (!mtlc_buffer_is_nil(device.mtl.visibilityBuffer))
     mtlc_buffer_release(device.mtl.visibilityBuffer);
   device.mtl.visibilityBuffer = mtlc_buffer_from_id(nullptr);
@@ -999,6 +1011,11 @@ void RIMTL_CloseTransientEncoder(struct RICmd &cmd) {
     mtlc_blit_command_encoder_release(cmd.mtl.blit);
     cmd.mtl.blit = mtlc_blit_command_encoder_from_id(nullptr);
   }
+  if (!mtlc_acceleration_structure_command_encoder_is_nil(cmd.mtl.accel)) {
+    mtlc_acceleration_structure_command_encoder_end_encoding(cmd.mtl.accel);
+    mtlc_acceleration_structure_command_encoder_release(cmd.mtl.accel);
+    cmd.mtl.accel = mtlc_acceleration_structure_command_encoder_from_id(nullptr);
+  }
 }
 
 struct mtlc_compute_command_encoder RIMTL_ComputeEncoder(struct RICmd &cmd) {
@@ -1024,6 +1041,19 @@ struct mtlc_blit_command_encoder RIMTL_BlitEncoder(struct RICmd &cmd) {
   mtlc_blit_command_encoder_retain(cmd.mtl.blit);
   ++cmd.mtl.encoderEpoch;
   return cmd.mtl.blit;
+}
+
+struct mtlc_acceleration_structure_command_encoder RIMTL_AccelEncoder(struct RICmd &cmd) {
+  HPL_Assert(mtlc_render_command_encoder_is_nil(cmd.mtl.render),
+             "acceleration-structure work recorded inside a rendering scope");
+  if (!mtlc_acceleration_structure_command_encoder_is_nil(cmd.mtl.accel))
+    return cmd.mtl.accel;
+  RIMTL_CloseTransientEncoder(cmd);
+  RIMTLAutoreleasePool pool;
+  cmd.mtl.accel = mtlc_command_buffer_acceleration_structure_command_encoder(cmd.mtl.cmdBuffer);
+  mtlc_acceleration_structure_command_encoder_retain(cmd.mtl.accel);
+  ++cmd.mtl.encoderEpoch;
+  return cmd.mtl.accel;
 }
 
 #endif // DEVICE_IMPL_MTL

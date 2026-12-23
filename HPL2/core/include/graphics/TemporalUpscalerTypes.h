@@ -8,7 +8,9 @@ namespace hpl {
 // Vendor-independent temporal upscaling providers.  An implementation may
 // expose more than one provider, but must report the exact combinations it
 // can use through iTemporalUpscaler::Supports.
-enum class TemporalUpscalerProvider { Off, Fsr, XeSS };
+// New providers are appended: the integer value is persisted by the game's
+// options menu, so existing values must not move.
+enum class TemporalUpscalerProvider { Off, Fsr, XeSS, MetalFX };
 
 // NativeAA keeps the output at the input resolution while applying temporal
 // anti-aliasing.  Providers advertise which quality values they support;

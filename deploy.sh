@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Stage a runnable game directory next to the built executable.
 #
-# Copies the installed SOMA assets into build-premake/soma/<Config>/ and brings in the matching Redux
-# overlay (.map_delta / .ent_delta patches plus Redux-only assets) in one of
+# Copies the installed SOMA assets into build-premake/soma/<Config>/ and brings in the SOMA delta
+# overlay in deltas/ (.map_delta / .ent_delta patches plus Redux-only assets) in one of
 # two ways:
 #
 #   copy   The overlay is copied as-is. The engine applies the deltas to the
@@ -25,7 +25,7 @@
 #   --resources <mode>       copy | merge | none (default copy)
 #   --no-game-assets         Skip copying the game install
 #   --output <dir>           Parent of the <Config> dirs (default build-premake/soma)
-#   --overlay <dir>          Redux resources to deploy (default soma/resources)
+#   --overlay <dir>          Delta overlay to deploy (default deltas)
 #
 # Files the Redux step placed are listed in <Config>/.redux_overlay_manifest.
 # A listed file that the current run no longer places is removed, so deleted
@@ -67,7 +67,7 @@ if [[ -z "$OUTPUT" ]]; then
     OUTPUT="$ROOT/build-premake/$PRODUCT"
 fi
 if [[ -z "$OVERLAY" ]]; then
-    OVERLAY="$ROOT/$PRODUCT/resources"
+    OVERLAY="$ROOT/deltas"
 fi
 
 case "$CONFIG" in
@@ -119,13 +119,16 @@ is_safe_destination() {
 }
 
 # Retail binaries, bundled libraries and bulky archives stay behind:
-# Soma.bin.*/ModLauncher.bin.*, lib64/, the GOG metadata, plus .rar, .pdf,
-# .dll and .exe files.
+# Soma.bin.*/ModLauncher.bin.*, the macOS .app bundles, lib64/, the GOG
+# metadata (goggame-* and the macOS install's Contents/), plus .rar, .pdf,
+# .dll and .exe files. A Contents/ folder beside the built Soma would also make
+# macOS treat the output folder as a bundle.
 copy_game_assets() {
     local dest="$1"
     (cd "$GAME_DIR" && find . -type f \
         ! -path './Soma.bin.*' ! -path './ModLauncher.bin.*' ! -path './lib64/*' \
         ! -path './goggame-*' ! -path './__game/*' \
+        ! -path './Contents/*' ! -path './*.app/*' \
         ! -name '*.rar' ! -name '*.pdf' ! -name '*.dll' ! -name '*.exe' \
         -print0) |
     while IFS= read -r -d '' rel; do
@@ -133,6 +136,31 @@ copy_game_assets() {
         # -p keeps shipped .msh caches from looking older than their .dae.
         cp -pf "$GAME_DIR/$rel" "$dest/$rel"
     done
+}
+
+# macOS: the game's FMOD Ex runtime, for SomaFmodHost. Its libraries are
+# x86_64 only (the arm64 game cannot load them), so the helper loads them from
+# libs/ under Rosetta. The macOS install keeps them in Soma.app; the copy above
+# skips the bundle.
+copy_fmod_libraries() {
+    local dest="$1" frameworks="" lib
+    [[ "$(uname -s)" == Darwin ]] || return 0
+    for frameworks in "$GAME_DIR/Soma.app/Contents/Frameworks" "$GAME_DIR/../Soma.app/Contents/Frameworks" ""; do
+        [[ -n "$frameworks" && -f "$frameworks/libfmodevent.dylib" ]] && break
+    done
+    if [[ -z "$frameworks" ]]; then
+        echo "warning: no Soma.app/Contents/Frameworks/libfmodevent.dylib under $GAME_DIR; SOMA sound events will be silent" >&2
+        return 0
+    fi
+    mkdir -p "$dest/libs"
+    for lib in libfmodex.dylib libfmodevent.dylib; do
+        cp -pf "$frameworks/$lib" "$dest/libs/$lib"
+    done
+    echo "    FMOD libraries from $frameworks -> $dest/libs"
+    if ! /usr/bin/arch -x86_64 /usr/bin/true 2>/dev/null; then
+        echo "warning: Rosetta 2 is not installed; SomaFmodHost (x86_64) cannot run and SOMA sound events will be silent." >&2
+        echo "         Install it with: softwareupdate --install-rosetta --agree-to-license" >&2
+    fi
 }
 
 # Put back every original an earlier merge stashed: merge re-bakes from them,
@@ -212,6 +240,7 @@ for cfg in "${CONFIGS[@]}"; do
     if [[ "$GAME_ASSETS" == 1 ]]; then
         echo "==> Deploying game assets from $GAME_DIR to $dest"
         copy_game_assets "$dest"
+        copy_fmod_libraries "$dest"
     fi
     # Editor/viewer runtime data wins over whatever the install carries.
     if [[ -d "$EDITOR_RESOURCES" ]]; then

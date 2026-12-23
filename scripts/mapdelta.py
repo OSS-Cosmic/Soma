@@ -584,16 +584,21 @@ def diff_file(base_path, modified_path, name=None, priority=0, target=None, witn
 class Stats:
     def __init__(self):
         self.added = self.modified = self.removed = self.skipped = 0
+        self.kept = 0  # removed-then-re-added shapes left as in the base file
 
     def add(self, other):
         self.added += other.added
         self.modified += other.modified
         self.removed += other.removed
         self.skipped += other.skipped
+        self.kept += other.kept
 
     def __str__(self):
-        return "%d added, %d modified, %d removed, %d skipped" % (
+        text = "%d added, %d modified, %d removed, %d skipped" % (
             self.added, self.modified, self.removed, self.skipped)
+        if self.kept:
+            text += ", %d base shape(s) kept" % self.kept
+        return text
 
 
 def _resolve_op_target(document, op, op_name, objects_cache):
@@ -699,6 +704,18 @@ def apply_delta(document, delta_root, next_add_id):
 
     objects_cache = {}
     names_in_use = document.objects_by_name()
+    # (category, lower-case name) -> ID of an object a <Remove> took out. An
+    # <Add> of the same name in the same category is a replacement and keeps
+    # that ID, so whatever refers to it (a body's shapes, a joint's bodies)
+    # still resolves.
+    removed_ids = {}
+    # lower-case name -> (element, index) of a collision shape a <Remove> took
+    # out. The generated .ent deltas remove and re-add shapes they never meant
+    # to change, and the re-added copies carry an editor's garbage: denormal
+    # or huge RelativeTranslation/RelativeScale (which the loader reads), a
+    # box depth replaced by its width. Re-adding a removed shape by name keeps
+    # the base game's shape.
+    removed_shapes = {}
 
     for op in delta_root:
         tag = op.tag
@@ -722,8 +739,13 @@ def apply_delta(document, delta_root, next_add_id):
             if category == "StaticObjects":
                 _remove_id_from_combos(document, obj_id)
 
-            document.category_element(category).remove(obj)
+            shape_parent = document.category_element(category)
+            if category == "Shapes" and obj.get("Name"):
+                removed_shapes[obj.get("Name").lower()] = (obj, list(shape_parent).index(obj))
+            shape_parent.remove(obj)
             del objects_cache[category][obj_id]
+            if obj.get("Name"):
+                removed_ids[(category, obj.get("Name").lower())] = obj_id
             same = names_in_use.get(obj.get("Name", "").lower(), [])
             if obj in same:
                 same.remove(obj)
@@ -785,8 +807,20 @@ def apply_delta(document, delta_root, next_add_id):
                     stats.skipped += 1
                     continue
 
-                # A name still in use cannot be reused; <Remove> the old object first.
                 name = new.get("Name", "")
+                kept = removed_shapes.pop(name.lower(), None) if category == "Shapes" and name else None
+                if kept is not None:
+                    base_shape, index = kept
+                    parent.insert(min(index, len(parent)), base_shape)
+                    removed_ids.pop((category, name.lower()), None)
+                    if category in objects_cache:
+                        objects_cache[category][int(base_shape.get("ID"))] = base_shape
+                    names_in_use.setdefault(name.lower(), []).append(base_shape)
+                    stats.removed -= 1
+                    stats.kept += 1
+                    continue
+
+                # A name still in use cannot be reused; <Remove> the old object first.
                 same = names_in_use.get(name.lower(), []) if name else []
                 if same:
                     warn("added object name '%s' is already used in the base file. Skipping." % name)
@@ -794,8 +828,12 @@ def apply_delta(document, delta_root, next_add_id):
                     continue
 
                 added = copy.deepcopy(new)
-                added.set("ID", str(next_add_id))
-                next_add_id += 1
+                reused_id = removed_ids.pop((category, name.lower()), None) if name else None
+                if reused_id is not None:
+                    added.set("ID", str(reused_id))
+                else:
+                    added.set("ID", str(next_add_id))
+                    next_add_id += 1
 
                 if anchor is not None:
                     parent.insert(list(parent).index(anchor) + 1, added)

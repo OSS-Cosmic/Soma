@@ -131,7 +131,7 @@ bool ApplyUserConfig() {
 }
 // Redux addition: lets the options menu list only the temporal upscalers this
 // build and device can run. asProvider is a Graphics/SuperSamplingProvider
-// value ("off", "fsr", "xess"); "off" is always available.
+// value ("off", "fsr", "xess", "metalfx"); "off" is always available.
 bool IsSuperSamplingProviderAvailable(const std::string &asProvider) {
   const hpl::TemporalUpscalerProvider provider = cLuxConfigHandler::SuperSamplingProviderFromString(asProvider);
   if (provider == hpl::TemporalUpscalerProvider::Off) return true;
@@ -153,12 +153,8 @@ void SetGamePaused(bool abX) {
 bool GetGamePaused() { return Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mbGamePaused; }
 
 cLuxMusicHandler *GetMusicHandler() { return Interface<cLuxBase>::Get() ? Interface<cLuxBase>::Get()->mpMusicHandler : nullptr; }
-// HPL3 sound entry types are finer-grained flags (World=1, WorldClean=2,
-// Gui=4, GuiWorld=8); HPL2 has World and Gui.
-hpl::eSoundEntryType ToHplSoundEntryType(int alType) {
-  if (alType == 0x7fffffff) return hpl::eSoundEntryType_All;
-  return (alType & 0xc) ? hpl::eSoundEntryType_Gui : hpl::eSoundEntryType_World;
-}
+// HPL3 sound entry types (World=1, WorldClean=2, Gui=4, GuiWorld=8) match the engine enum.
+hpl::eSoundEntryType ToHplSoundEntryType(int alType) { return hpl::eSoundEntryType(alType); }
 bool PlayGuiSoundData(const std::string &asName, int alType, float afVolMul, bool abSkipPreviousRandom) {
   if (!Interface<cLuxBase>::Get() || !Interface<cLuxBase>::Get()->mpHelpFuncs) return false;
   return Interface<cLuxBase>::Get()->mpHelpFuncs->PlayGuiSoundData(asName, ToHplSoundEntryType(alType), afVolMul, eSoundEntityType_Main,

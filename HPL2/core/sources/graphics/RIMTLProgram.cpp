@@ -36,12 +36,23 @@
 #include <unordered_map>
 #include <vector>
 
-static constexpr uint32_t RI_MTL_MAX_BUFFER_SLOTS = RI_MTL_VERTEX_BUFFER_BASE; // 0..15
+// Render pipelines put vertex buffers at RI_MTL_VERTEX_BUFFER_BASE and up, so
+// their resource buffers use 0..15. Compute kernels have no vertex buffers and
+// get Metal's full argument table (0..30).
+static constexpr uint32_t RI_MTL_MAX_RENDER_BUFFER_SLOTS = RI_MTL_VERTEX_BUFFER_BASE; // 0..15
+static constexpr uint32_t RI_MTL_MAX_BUFFER_SLOTS = 31;                               // 0..30
 static constexpr uint32_t RI_MTL_MAX_TEXTURE_SLOTS = 64;
 static constexpr uint32_t RI_MTL_MAX_SAMPLER_SLOTS = 16;
 static constexpr uint32_t RI_MTL_MAX_PUSH_BYTES = 4096; // set*Bytes limit
 
-enum RIMTLSlotKind : uint8_t { RI_MTL_SLOT_BUFFER, RI_MTL_SLOT_TEXTURE, RI_MTL_SLOT_SAMPLER };
+// RI_MTL_SLOT_ACCEL shares the buffer index space ([[buffer(n)]]) but binds an
+// acceleration structure (setAccelerationStructure:atBufferIndex:).
+enum RIMTLSlotKind : uint8_t {
+  RI_MTL_SLOT_BUFFER,
+  RI_MTL_SLOT_TEXTURE,
+  RI_MTL_SLOT_SAMPLER,
+  RI_MTL_SLOT_ACCEL
+};
 
 struct RIMTLSlot {
   hash_t hash = 0;
@@ -109,9 +120,12 @@ struct RIMTLBindingState {
     uint64_t offset;
   };
   BufferSlot buffers[RI_MTL_MAX_BUFFER_SLOTS];
+  void *accels[RI_MTL_MAX_BUFFER_SLOTS]; // id<MTLAccelerationStructure>, buffer index space
   void *textures[RI_MTL_MAX_TEXTURE_SLOTS];
   void *samplers[RI_MTL_MAX_SAMPLER_SLOTS];
   uint32_t bufferDirty;
+  uint32_t accelDirty;
+  uint32_t accelResidencyEpoch; // encoderEpoch the accel residency was declared for
   uint64_t textureDirty;
   uint32_t samplerDirty;
 
@@ -159,6 +173,7 @@ void RIMTL_ResetBindingState(RIMTLBindingState *s) {
     return;
   memset(s, 0, sizeof(*s));
   s->residencyEpoch = UINT32_MAX;
+  s->accelResidencyEpoch = UINT32_MAX;
 }
 
 void RIMTL_InvalidateBindings(struct RICmd &cmd) {
@@ -166,9 +181,13 @@ void RIMTL_InvalidateBindings(struct RICmd &cmd) {
   if (!s)
     return;
   s->bufferDirty = 0;
-  for (uint32_t i = 0; i < RI_MTL_MAX_BUFFER_SLOTS; ++i)
+  s->accelDirty = 0;
+  for (uint32_t i = 0; i < RI_MTL_MAX_BUFFER_SLOTS; ++i) {
     if (s->buffers[i].obj)
       s->bufferDirty |= 1u << i;
+    if (s->accels[i])
+      s->accelDirty |= 1u << i;
+  }
   s->textureDirty = 0;
   for (uint32_t i = 0; i < RI_MTL_MAX_TEXTURE_SLOTS; ++i)
     if (s->textures[i])
@@ -225,7 +244,9 @@ void RIMTL_FlushRenderBindings(struct RICmd &cmd) {
     cmd.mtl.primitiveType = (uint8_t)p.primitive;
     s->renderDirty = false;
   }
-  for (uint32_t m = s->bufferDirty; m; m &= m - 1) {
+  // Slots past the render budget are compute-only (vertex buffers live there).
+  constexpr uint32_t kRenderMask = (1u << RI_MTL_MAX_RENDER_BUFFER_SLOTS) - 1u;
+  for (uint32_t m = s->bufferDirty & kRenderMask; m; m &= m - 1) {
     const uint32_t i = (uint32_t)__builtin_ctz(m);
     struct mtlc_buffer b = mtlc_buffer_from_id(s->buffers[i].obj);
     if (mtlc_buffer_is_nil(b))
@@ -303,6 +324,22 @@ void RIMTL_FlushComputeBindings(struct RICmd &cmd) {
       mtlc_compute_command_encoder_set_buffer(enc, b, s->buffers[i].offset, i);
   }
   s->bufferDirty = 0;
+  for (uint32_t m = s->accelDirty; m; m &= m - 1) {
+    const uint32_t i = (uint32_t)__builtin_ctz(m);
+    struct mtlc_acceleration_structure a = mtlc_acceleration_structure_from_id(s->accels[i]);
+    if (!mtlc_acceleration_structure_is_nil(a))
+      mtlc_compute_command_encoder_set_acceleration_structure(enc, a, i);
+  }
+  // A bound TLAS reaches its BLASes by resource ID; declare every live
+  // acceleration structure once per encoder so they are resident.
+  if (s->accelDirty && s->accelResidencyEpoch != cmd.mtl.encoderEpoch) {
+    const RIMTLResidency *r = cmd.mtl.device ? cmd.mtl.device->mtl.accelResidency : nullptr;
+    if (r && !r->objects.empty())
+      mtlc_compute_command_encoder_use_resources(enc, r->objects.data(), r->objects.size(),
+                                                 MTLC_RESOURCE_USAGE_READ);
+    s->accelResidencyEpoch = cmd.mtl.encoderEpoch;
+  }
+  s->accelDirty = 0;
   for (uint64_t m = s->textureDirty; m; m &= m - 1) {
     const uint32_t i = (uint32_t)__builtin_ctzll(m);
     struct mtlc_texture t = mtlc_texture_from_id(s->textures[i]);
@@ -412,7 +449,11 @@ static bool ri_mtl_parse_reflection(RIMTLProgramState &p, const std::string &jso
       slot.index = index->GetUint();
       const rapidjson::Value *access = ri_mtl_member(*type, "access");
       slot.readWrite = access && access->IsString() && strcmp(access->GetString(), "readWrite") == 0;
-      if (k == "constantBuffer")
+      const rapidjson::Value *shape = ri_mtl_member(*type, "baseShape");
+      if (k == "constantBuffer" && shape && shape->IsString() &&
+          strcmp(shape->GetString(), "accelerationStructure") == 0)
+        slot.kind = RI_MTL_SLOT_ACCEL;
+      else if (k == "constantBuffer")
         slot.kind = RI_MTL_SLOT_BUFFER;
       else if (k == "shaderResource" || k == "unorderedAccess")
         slot.kind = RI_MTL_SLOT_TEXTURE;
@@ -522,8 +563,11 @@ RIMTLProgramState *RIMTL_ProgramCreate(struct RIDevice &device, const RIMTLProgr
       HPL_Fatal("Graphics", "RI MTL: program '%s' has unusable reflection for '%s'",
                       state->debugName.c_str(), entry);
   }
+  const bool compute = !mtlc_function_is_nil(state->functions[hpl::RIProgram::PROGRAM_STAGE_COMPUTE]);
+  const uint32_t bufferLimit = compute ? RI_MTL_MAX_BUFFER_SLOTS : RI_MTL_MAX_RENDER_BUFFER_SLOTS;
   for (const RIMTLSlot &s : state->slots) {
-    const uint32_t limit = s.kind == RI_MTL_SLOT_BUFFER    ? RI_MTL_MAX_BUFFER_SLOTS
+    const uint32_t limit = (s.kind == RI_MTL_SLOT_BUFFER || s.kind == RI_MTL_SLOT_ACCEL)
+                               ? bufferLimit
                            : s.kind == RI_MTL_SLOT_TEXTURE ? RI_MTL_MAX_TEXTURE_SLOTS
                                                            : RI_MTL_MAX_SAMPLER_SLOTS;
     if (s.index >= limit)
@@ -531,11 +575,10 @@ RIMTLProgramState *RIMTL_ProgramCreate(struct RIDevice &device, const RIMTLProgr
                       "budget of %u",
                       state->debugName.c_str(), s.name.c_str(), s.index, limit);
   }
-  if (state->pushSlot >= (int32_t)RI_MTL_MAX_BUFFER_SLOTS ||
-      state->bindlessSlot >= (int32_t)RI_MTL_MAX_BUFFER_SLOTS)
+  if (state->pushSlot >= (int32_t)bufferLimit || state->bindlessSlot >= (int32_t)bufferLimit)
     HPL_Fatal("Graphics", "RI MTL: program '%s' places push constants or gBindless past "
                     "buffer slot %u",
-                    state->debugName.c_str(), RI_MTL_MAX_BUFFER_SLOTS);
+                    state->debugName.c_str(), bufferLimit);
   return state.release();
 }
 
@@ -791,6 +834,12 @@ bool RIMTL_ProgramBindDescriptor(RIMTLProgramState *p, struct RICmd &cmd, hash_t
     s->bufferDirty |= 1u << slot->index;
     return true;
   }
+  case RI_MTL_SLOT_ACCEL:
+    if (d.type != RI_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE || !d.payload.accel.mtlAccel)
+      return true;
+    s->accels[slot->index] = d.payload.accel.mtlAccel;
+    s->accelDirty |= 1u << slot->index;
+    return true;
   case RI_MTL_SLOT_TEXTURE:
     if (d.type != RI_DESCRIPTOR_TYPE_SAMPLED_IMAGE && d.type != RI_DESCRIPTOR_TYPE_STORAGE_IMAGE)
       return true;

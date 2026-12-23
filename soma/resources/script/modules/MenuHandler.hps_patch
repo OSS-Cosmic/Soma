@@ -2,7 +2,7 @@
 # target script/modules/MenuHandler.hps
 # eol crlf
 # base-sha256 ea3c0025356073957b826eb407bdcc844967f64ea8b06d8b675ba2b593013c7e
-# result-sha256 60352e8e1fdd3cac43ae1e97a215a12863add43396e8ff2208a8919804890a50
+# result-sha256 0ab08f844683a164e1af7b05fdbc128a4c2164acf10c1a09cebe80501219ab94
 --- a/script/modules/MenuHandler.hps
 +++ b/script/modules/MenuHandler.hps
 @@ -62,9 +62,9 @@
@@ -18,7 +18,7 @@
  const cVector2f kOptionsVideoGammaBgSize = cVector2f(680, 140);
  const cVector2f kOptionsBgBorderSize = cVector2f(680, 42.5);
  const cVector2f kInputBgSize = cVector2f(680, 220);
-@@ -4631,6 +4631,16 @@
+@@ -4631,6 +4631,17 @@
  		array<tString> vDisplayValues = { "Fullscreen", "Windowed", "Borderless" };
  		array<tString> vVSyncValues = { "On", "Adaptive", "Off" };
  		array<tString> vAAValues = { "Off", "FXAA" };
@@ -30,12 +30,13 @@
 +		array<tString> vUpscalerIds = { "off" };
 +		if(cLux_IsSuperSamplingProviderAvailable("fsr"))	{ vUpscalerValues.insertLast("FSR");	vUpscalerIds.insertLast("fsr"); }
 +		if(cLux_IsSuperSamplingProviderAvailable("xess"))	{ vUpscalerValues.insertLast("XESS");	vUpscalerIds.insertLast("xess"); }
++		if(cLux_IsSuperSamplingProviderAvailable("metalfx"))	{ vUpscalerValues.insertLast("METALFX");	vUpscalerIds.insertLast("metalfx"); }
 +		array<tString> vUpscalerQualityValues = { "NativeAA", "Quality", "Balanced", "Performance", "UltraPerformance" };
 +		array<tString> vUpscalerQualityIds = { "native_aa", "quality", "balanced", "performance", "ultra_performance" };
  	
  		OptionMenu_UpdateExtraWidth("Resolution", false);
  		OptionMenu_UpdateExtraWidth("DisplayMode", false);
-@@ -4638,6 +4648,10 @@
+@@ -4638,6 +4649,10 @@
  		OptionMenu_UpdateExtraWidth("RefreshRate", false);
  		OptionMenu_UpdateExtraWidth("AA", false);
  		OptionMenu_UpdateExtraWidth("FOV", false);
@@ -46,7 +47,7 @@
  		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vDisplayValues);
  		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vVSyncValues);
  		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vAAValues);
-@@ -4780,6 +4794,71 @@
+@@ -4780,6 +4795,71 @@
  		}
  
  		/////////////////
@@ -118,7 +119,7 @@
  		// Back
  		lY++;
  		lY++;
-@@ -4826,6 +4905,8 @@
+@@ -4826,6 +4906,8 @@
  		array<tString> vTextureValues = { "High", "Medium", "Low" };
  		array<tString> vTextureFilterValues = { "Bilinear", "Trilinear", "Anis2x", "Anis4x", "Anis8x", "Anis16x" };
  		array<tString> vShadowValues = { "Off", "Low", "Medium", "High", "VeryHigh" };
@@ -127,7 +128,7 @@
  		OptionMenu_UpdateExtraWidth("TextureQuality", false);
  		OptionMenu_UpdateExtraWidth("TextureFiltering", false);
  		OptionMenu_UpdateExtraWidth("ShadowQuality", false);
-@@ -4990,6 +5071,24 @@
+@@ -4990,6 +5072,24 @@
  			
  			msSelectedVideoWorldButton = OptionMenu_UpdateFocus("Refraction", msSelectedVideoWorldButton);
  		}
@@ -152,7 +153,7 @@
  		/*
  		/////////////////
  		// Tesselation
-@@ -5056,7 +5155,10 @@
+@@ -5056,7 +5156,10 @@
  	{
  		array<tString> vDOFValues = {"Low", "Medium", "High"};
  		OptionMenu_UpdateExtraWidth("DepthOfField", false);
@@ -164,7 +165,7 @@
  		OptionMenu_UpdateExtraWidth("Bloom", true);
  		OptionMenu_UpdateExtraButtonWidth_Toggle();
  		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vDOFValues);
-@@ -5094,17 +5196,36 @@
+@@ -5094,17 +5197,36 @@
  		lY++;
  		{
  			//////////////
@@ -206,7 +207,7 @@
  		}
  
  		/////////////////
-@@ -5526,6 +5647,8 @@
+@@ -5526,6 +5648,8 @@
  			mpConfig.SetBool("Graphics", "Refraction", true);
  			mpConfig.SetInt("Graphics", "DepthOfFieldQuality", 2);
  			mpConfig.SetBool("Graphics", "SSAOActive", true);
@@ -215,7 +216,7 @@
  			mpConfig.SetBool("Graphics", "BloomActive", true);
  			if(mpConfig.GetInt("Screen", "RefreshRate", 0) == 30) mpConfig.SetInt("Screen", "RefreshRate", 60);
  			if(lBaseQuality >= 4) mpConfig.SetString("Screen", "Vsync", "true");
-@@ -5541,6 +5664,8 @@
+@@ -5541,6 +5665,8 @@
  			mpConfig.SetBool("Graphics", "Refraction", true);
  			mpConfig.SetInt("Graphics", "DepthOfFieldQuality", 1);
  			mpConfig.SetBool("Graphics", "SSAOActive", true);
@@ -224,7 +225,7 @@
  			mpConfig.SetBool("Graphics", "BloomActive", true);
  			if(mpConfig.GetInt("Screen", "RefreshRate", 0) == 30) mpConfig.SetInt("Screen", "RefreshRate", 60);
  			mpConfig.SetString("Screen", "Vsync", "false");
-@@ -5555,6 +5680,7 @@
+@@ -5555,6 +5681,7 @@
  			mpConfig.SetBool("Graphics", "Refraction", false);
  			mpConfig.SetInt("Graphics", "DepthOfFieldQuality", 0);
  			mpConfig.SetBool("Graphics", "SSAOActive", false);

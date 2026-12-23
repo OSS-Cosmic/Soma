@@ -30,6 +30,11 @@ NEW_HANDLES = [
     "mtlc_stencil_descriptor",
     "mtlc_render_pass_stencil_attachment_descriptor",
     "mtlc_heap",
+    "mtlc_acceleration_structure",
+    "mtlc_acceleration_structure_command_encoder",
+    "mtlc_primitive_acceleration_structure_descriptor",
+    "mtlc_instance_acceleration_structure_descriptor",
+    "mtlc_acceleration_structure_triangle_geometry_descriptor",
 ]
 
 EXISTING_HANDLES = [
@@ -344,6 +349,88 @@ m("mtlc_library_function_names", "mtlc_library", "functionNames", "ns_array",
   doc="Autoreleased NSArray<NSString*>.")
 m("mtlc_function_name", "mtlc_function", "name", "ns_string")
 
+# -- Ray tracing (inline intersection queries) --------------------------------
+m("mtlc_device_supports_raytracing", D, "supportsRaytracing", "bool")
+m("mtlc_device_acceleration_structure_sizes_with_descriptor", D,
+  "accelerationStructureSizesWithDescriptor:", "struct mtlc_acceleration_structure_sizes",
+  [("id", "descriptor")],
+  doc="-[MTLDevice accelerationStructureSizesWithDescriptor:] (24 bytes -- stret on x86_64). "
+      "descriptor: a primitive or instance acceleration structure descriptor.")
+m("mtlc_device_new_acceleration_structure_with_size", D, "newAccelerationStructureWithSize:",
+  "mtlc_acceleration_structure", [("uint", "size")], doc="Owned by the caller.")
+AS = "mtlc_acceleration_structure"
+m("mtlc_acceleration_structure_gpu_resource_id", AS, "gpuResourceID", "struct mtlc_resource_id",
+  doc="macOS 13+")
+m("mtlc_acceleration_structure_size", AS, "size", "uint")
+m("mtlc_acceleration_structure_set_label", AS, "setLabel:", "void", [("ns_string", "label")])
+m("mtlc_command_buffer_acceleration_structure_command_encoder", "mtlc_command_buffer",
+  "accelerationStructureCommandEncoder", "mtlc_acceleration_structure_command_encoder",
+  doc="Autoreleased.")
+ASE = "mtlc_acceleration_structure_command_encoder"
+m("mtlc_acceleration_structure_command_encoder_build", ASE,
+  "buildAccelerationStructure:descriptor:scratchBuffer:scratchBufferOffset:", "void",
+  [(AS, "dst"), ("id", "descriptor"), ("mtlc_buffer", "scratch"), ("uint", "scratch_offset")])
+m("mtlc_acceleration_structure_command_encoder_refit", ASE,
+  "refitAccelerationStructure:descriptor:destination:scratchBuffer:scratchBufferOffset:", "void",
+  [(AS, "src"), ("id", "descriptor"), (AS, "dst"), ("mtlc_buffer", "scratch"),
+   ("uint", "scratch_offset")])
+m("mtlc_acceleration_structure_command_encoder_use_resources", ASE, "useResources:count:usage:",
+  "void", [("cptr", "resources"), ("uint", "count"), ("uint", "usage")])
+m("mtlc_acceleration_structure_command_encoder_end_encoding", ASE, "endEncoding")
+m("mtlc_compute_command_encoder_set_acceleration_structure", "mtlc_compute_command_encoder",
+  "setAccelerationStructure:atBufferIndex:", "void", [(AS, "structure"), ("uint", "index")])
+m("mtlc_primitive_acceleration_structure_descriptor_init",
+  "alloc:MTLPrimitiveAccelerationStructureDescriptor", "",
+  "mtlc_primitive_acceleration_structure_descriptor", doc="Owned by the caller.")
+PAD = "mtlc_primitive_acceleration_structure_descriptor"
+m("mtlc_primitive_acceleration_structure_descriptor_set_geometry_descriptors", PAD,
+  "setGeometryDescriptors:", "void", [("ns_array", "geometries")])
+m("mtlc_primitive_acceleration_structure_descriptor_set_usage", PAD, "setUsage:", "void",
+  [("uint", "usage")])
+m("mtlc_acceleration_structure_triangle_geometry_descriptor_init",
+  "alloc:MTLAccelerationStructureTriangleGeometryDescriptor", "",
+  "mtlc_acceleration_structure_triangle_geometry_descriptor", doc="Owned by the caller.")
+TGD = "mtlc_acceleration_structure_triangle_geometry_descriptor"
+m("mtlc_acceleration_structure_triangle_geometry_descriptor_set_vertex_buffer", TGD,
+  "setVertexBuffer:", "void", [("mtlc_buffer", "buffer")])
+m("mtlc_acceleration_structure_triangle_geometry_descriptor_set_vertex_buffer_offset", TGD,
+  "setVertexBufferOffset:", "void", [("uint", "offset")])
+m("mtlc_acceleration_structure_triangle_geometry_descriptor_set_vertex_stride", TGD,
+  "setVertexStride:", "void", [("uint", "stride")])
+m("mtlc_acceleration_structure_triangle_geometry_descriptor_set_vertex_format", TGD,
+  "setVertexFormat:", "void", [("uint", "format")], doc="MTLAttributeFormat; macOS 13+")
+m("mtlc_acceleration_structure_triangle_geometry_descriptor_set_index_buffer", TGD,
+  "setIndexBuffer:", "void", [("mtlc_buffer", "buffer")])
+m("mtlc_acceleration_structure_triangle_geometry_descriptor_set_index_buffer_offset", TGD,
+  "setIndexBufferOffset:", "void", [("uint", "offset")])
+m("mtlc_acceleration_structure_triangle_geometry_descriptor_set_index_type", TGD,
+  "setIndexType:", "void", [("enum mtlc_index_type", "type")])
+m("mtlc_acceleration_structure_triangle_geometry_descriptor_set_triangle_count", TGD,
+  "setTriangleCount:", "void", [("uint", "count")])
+m("mtlc_acceleration_structure_triangle_geometry_descriptor_set_opaque", TGD, "setOpaque:",
+  "void", [("bool", "opaque")])
+m("mtlc_acceleration_structure_triangle_geometry_descriptor_set_allow_duplicate_intersection_function_invocation",
+  TGD, "setAllowDuplicateIntersectionFunctionInvocation:", "void", [("bool", "allow")])
+m("mtlc_instance_acceleration_structure_descriptor_init",
+  "alloc:MTLInstanceAccelerationStructureDescriptor", "",
+  "mtlc_instance_acceleration_structure_descriptor", doc="Owned by the caller.")
+IAD = "mtlc_instance_acceleration_structure_descriptor"
+m("mtlc_instance_acceleration_structure_descriptor_set_instance_descriptor_buffer", IAD,
+  "setInstanceDescriptorBuffer:", "void", [("mtlc_buffer", "buffer")])
+m("mtlc_instance_acceleration_structure_descriptor_set_instance_descriptor_buffer_offset", IAD,
+  "setInstanceDescriptorBufferOffset:", "void", [("uint", "offset")])
+m("mtlc_instance_acceleration_structure_descriptor_set_instance_descriptor_stride", IAD,
+  "setInstanceDescriptorStride:", "void", [("uint", "stride")])
+m("mtlc_instance_acceleration_structure_descriptor_set_instance_count", IAD,
+  "setInstanceCount:", "void", [("uint", "count")])
+m("mtlc_instance_acceleration_structure_descriptor_set_instance_descriptor_type", IAD,
+  "setInstanceDescriptorType:", "void", [("uint", "type")],
+  doc="MTLAccelerationStructureInstanceDescriptorType (3 = Indirect, macOS 14+)")
+m("mtlc_instance_acceleration_structure_descriptor_set_usage", IAD, "setUsage:", "void",
+  [("uint", "usage")])
+m("ns_array_with_objects", "class:NSArray", "arrayWithObjects:count:", "ns_array",
+  [("cptr", "objects"), ("uint", "count")], doc="Autoreleased.")
+
 # -- CAMetalLayer ------------------------------------------------------------
 L = "ca_metal_layer"
 m("ca_metal_layer_set_framebuffer_only", L, "setFramebufferOnly:", "void", [("bool", "value")])
@@ -396,7 +483,7 @@ def argexpr(t, n):
 
 def is_stret(t):
     # Structs returned in memory on x86_64: larger than 16 bytes.
-    return t == "struct mtlc_size"
+    return t in ("struct mtlc_size", "struct mtlc_acceleration_structure_sizes")
 
 
 def decl(c, ret, args, recv):

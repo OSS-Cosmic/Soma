@@ -93,6 +93,11 @@ public:
 
 	tWString GetInputName(const tString& asActionName);
 
+	// The input that went down this frame, as a key-config string
+	// ("Keyboard.W", "MouseButton.LeftMouse", "GamepadButton.A"); empty when
+	// nothing was pressed. Scripts poll it for "press any button" prompts.
+	const tString& GetLatestKeyPressed() { return msLatestKeyPressed; }
+
 	void ChangeState(eLuxInputState aState);
 	eLuxInputState GetState(){ return mState; }
 
@@ -132,6 +137,7 @@ public:
 #endif
 
 private:
+	void UpdateLatestKeyPressed();
 	void UpdateGlobalInput();
 	bool UpdateGamepadUIInput();
 	
@@ -185,6 +191,13 @@ private:
 	tVector2fList mlstSmoothMousePos;
 
 	cVector2l mvLastAbsMousePos;
+
+	tString msLatestKeyPressed;
+	bool mvKeyWasDown[eKey_LastEnum] = {};
+	bool mvMouseButtonWasDown[eMouseButton_LastEnum] = {};
+#ifdef USE_GAMEPAD
+	bool mvGamepadButtonWasDown[eGamepadButton_LastEnum] = {};
+#endif
 
 #ifdef USE_GAMEPAD
 	float mfGamepadWalkSensitivity;

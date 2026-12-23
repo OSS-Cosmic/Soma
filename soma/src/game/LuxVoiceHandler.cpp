@@ -53,7 +53,8 @@ namespace
 		tString s = cString::ToLowerCase(asType);
 		if(s == "world") return 1;
 		if(s == "worldclean") return 2;
-		if(s == "gui" || s == "guiworld") return 4;
+		if(s == "gui") return 4;
+		if(s == "guiworld") return 8;
 		HPL_Error("Game", false, "Sound entry type '%s', loaded by VoiceHandler, is not valid!", asType.c_str());
 		return 1;
 	}
@@ -69,7 +70,7 @@ namespace
 
 	eSoundEntryType ToHplEntryType(int alHpl3Type)
 	{
-		return (alHpl3Type & 4) ? eSoundEntryType_Gui : eSoundEntryType_World;
+		return eSoundEntryType(alHpl3Type); // engine enum uses the HPL3 bits
 	}
 }
 

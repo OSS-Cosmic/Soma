@@ -33,7 +33,7 @@ git submodule update --init --recursive
 
 ## 2. SOMA game assets (`deploy.sh` / `deploy.ps1`)
 
-[`deploy.sh`](deploy.sh) and [`deploy.ps1`](deploy.ps1) stage a self-contained run directory after a build: they copy the installed SOMA game data into `build-premake/soma/Debug/` and `build-premake/soma/Release/` (whichever exist), then bring in the Redux resources from `soma/resources`. You need a legitimate copy of **SOMA** (GOG or Steam). SOMA map loading is work in progress, and SOMA's game scripts (HPL3 `.hps`) are not supported.
+[`deploy.sh`](deploy.sh) and [`deploy.ps1`](deploy.ps1) stage a self-contained run directory after a build: they copy the installed SOMA game data into `build-premake/soma/Debug/` and `build-premake/soma/Release/` (whichever exist), then bring in the SOMA delta overlay from `deltas/`. You need a legitimate copy of **SOMA** (GOG or Steam). SOMA map loading is work in progress, and SOMA's game scripts (HPL3 `.hps`) are not supported.
 
 ```bash
 ./deploy.sh --game-dir "$HOME/GOG Games/SOMA/game"
@@ -52,9 +52,10 @@ The native Windows equivalents are:
 - `--game-dir <path>` — installed SOMA game data directory, the one holding `resources.cfg` (fallback: `SOMA_GAME_DIRECTORY`; `deploy.sh` then tries `$HOME/GOG Games/SOMA/game`, `deploy.ps1` has no default)
 - `--config release|debug|all` — output directories to stage (default: all that exist)
 - `--resources copy|merge|none` — `copy` (default) places the `.map_delta` / `.ent_delta` overlay next to the retail files and the engine applies it at load; `merge` bakes the deltas into the deployed `.map` / `.ent` files with `scripts/mapdelta.py` (originals kept as `<file>.mapdelta-orig`) and copies only the non-delta assets
+- `--overlay <dir>` — overlay to deploy (default: `deltas`)
 - `--no-game-assets` — skip the install copy and refresh only the Redux resources
 
-Game assets skip the retail `Soma.bin.*` / `ModLauncher.bin.*` binaries, `lib64/`, the GOG `goggame-*` metadata, and files ending in `.rar`, `.pdf`, `.dll`, or `.exe`; nothing is written into the game installation. Files the Redux step placed are listed in `<Config>/.redux_overlay_manifest`, and files no longer placed (deleted assets, or delta files after switching to `merge`) are removed on the next run.
+Game assets skip the retail `Soma.bin.*` / `ModLauncher.bin.*` binaries and macOS `.app` bundles, `lib64/`, the GOG `goggame-*` metadata (and the macOS install's `Contents/` folder), and files ending in `.rar`, `.pdf`, `.dll`, or `.exe`; nothing is written into the game installation. On macOS the deploy also copies `libfmodex.dylib` and `libfmodevent.dylib` from the install's `Soma.app/Contents/Frameworks` into `<Config>/libs/`. SOMA's sound events play through that FMOD Ex runtime, which exists only for x86_64, so the arm64 game runs it in `SomaFmodHost` (built with the game, x86_64) under Rosetta 2. Without Rosetta (`softwareupdate --install-rosetta --agree-to-license`) or those libraries, sound events are silent. Files the Redux step placed are listed in `<Config>/.redux_overlay_manifest`, and files no longer placed (deleted assets, or delta files after switching to `merge`) are removed on the next run.
 
 To regenerate an overlay from edited game files, run `python3 scripts/mapdelta.py diff <retail game> build-premake/soma/Release --out deltas --prune`. It writes the `.map_delta` / `.ent_delta` patches and copies files the retail game lacks (such as new `.ent` prefabs) beside them, so they deploy with the overlay. It skips files listed in the build's `.redux_overlay_manifest`, and records everything in `deltas/generation-report.json`. Pass `--no-new-files` to only report new files.
 

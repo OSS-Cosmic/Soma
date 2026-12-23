@@ -1,9 +1,9 @@
 // HPL3 script API: cSound_ globals and the cSoundEntry methods the HPL2
 // sound handler can serve.
 //
-// HPL3 sound types are bits World 1, WorldClean 2, Gui 4, GuiWorld 8; HPL2
-// only has World (bit 0) and Gui (bit 1). World and WorldClean map to World,
-// Gui and GuiWorld (voices and other world-heard gui sounds) to Gui.
+// HPL3 sound types are bits World 1, WorldClean 2, Gui 4, GuiWorld 8; the
+// engine's eSoundEntryType uses the same bits, so they pass straight through.
+// They must stay separate: scripts mute GuiWorld (voices) while Gui plays on.
 // Event (FMOD) projects do not exist here; their preload calls are no-ops.
 
 #include "Hpl3ScriptApi.h"
@@ -27,22 +27,13 @@ namespace hpl3script {
 
 namespace {
 
-constexpr unsigned kHpl3World = 1, kHpl3WorldClean = 2, kHpl3Gui = 4, kHpl3GuiWorld = 8;
-
 cSoundHandler *Handler() {
   return Interface<cLuxBase>::Get() && Interface<cEngine>::Get() ? Interface<cEngine>::Get()->GetSound()->GetSoundHandler() : nullptr;
 }
 
-tFlag ToHplTypes(unsigned aTypes) {
-  tFlag f = 0;
-  if (aTypes & (kHpl3World | kHpl3WorldClean)) f |= eSoundEntryType_World;
-  if (aTypes & (kHpl3Gui | kHpl3GuiWorld)) f |= eSoundEntryType_Gui;
-  return f;
-}
+tFlag ToHplTypes(unsigned aTypes) { return tFlag(aTypes); }
 
-eSoundEntryType ToHplType(int aType) {
-  return (unsigned(aType) & (kHpl3Gui | kHpl3GuiWorld)) ? eSoundEntryType_Gui : eSoundEntryType_World;
-}
+eSoundEntryType ToHplType(int aType) { return eSoundEntryType(aType); }
 
 // cSoundHandler::GetEntry is private; same lookup (names are stored lower case).
 cSoundEntry *FindEntry(const std::string &asName) {

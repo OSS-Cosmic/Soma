@@ -1963,7 +1963,11 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
     const char *v = std::getenv("HPL_RT_EMITTERS");
     return !(v && v[0] == '0' && v[1] == '\0');
   }();
-  if (kRtEmitters && !mvEmitterBounds.empty() && EnsureEmitterBlas(cntx)) {
+  // Emitter instances are procedural (AABB) geometry that only the path
+  // tracer's ray-tracing pipelines intersect; inline queries skip procedural
+  // primitives. A device without RT pipelines (Metal) leaves them out.
+  if (kRtEmitters && mpGraphics->device.rayTracingPipelineEnabled &&
+      !mvEmitterBounds.empty() && EnsureEmitterBlas(cntx)) {
     const uint64_t emitterBlasAddress =
         mpEmitterBlas->getDeviceAddress(&mpGraphics->device);
     for (const EmitterBounds &b : mvEmitterBounds) {
@@ -1992,6 +1996,9 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
   const uint32_t instanceCount = (uint32_t)tlasInstances.size();
   auto &uploaded = mpTlasScratch->uploaded;
   constexpr size_t kRecordSize = sizeof(VkAccelerationStructureInstanceKHR);
+  // The instance buffer holds the backend's native records, which on Metal
+  // are larger than the Vulkan records kept here (RIWriteAccelInstances).
+  const size_t kGpuRecordSize = RIAccelInstanceRecordSize(&mpGraphics->device);
 
   // First record that differs from what the instance buffer holds. The static
   // records lead the array, so a frame where only dynamic objects moved
@@ -2036,7 +2043,7 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
         &mpGraphics->device,
         RIBuffer::create(
             &mpGraphics->device,
-            {(uint64_t)newCap * kRecordSize,
+            {(uint64_t)newCap * kGpuRecordSize,
              RI_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPT |
                  RI_BUFFER_USAGE_DEVICE_ADDRESS | RI_BUFFER_USAGE_TRANSFER_DST,
              RI_MEMORY_DEVICE, 16}));
@@ -2049,12 +2056,12 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
   // Stage the changed records through the resource uploader so frame N+1's
   // write doesn't clobber the buffer mid-build for frame N.
   TracyPlot("TLAS upload bytes",
-            (int64_t)((instanceCount - firstChanged) * kRecordSize));
+            (int64_t)((instanceCount - firstChanged) * kGpuRecordSize));
   if (instanceCount > firstChanged) {
     RIResourceBufferTransaction trans = {};
     trans.target = *mpTlasInstanceBuffer;
-    trans.size = (size_t)(instanceCount - firstChanged) * kRecordSize;
-    trans.offset = (size_t)firstChanged * kRecordSize;
+    trans.size = (size_t)(instanceCount - firstChanged) * kGpuRecordSize;
+    trans.offset = (size_t)firstChanged * kGpuRecordSize;
     // BUILD_INPUT, not ACCEL_READ: this is the instance-descriptor array the
     // TLAS build consumes, not an acceleration structure. D3D12 rejects an AS
     // access bit on a buffer that was not created as one.
@@ -2069,7 +2076,8 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
     trans.postStages = RI_STAGE_ACCEL_BUILD;
     RI_ResourceBeginCopyBuffer(&mpGraphics->device, &mpGraphics->uploader,
                                &trans);
-    std::memcpy(trans.mapped.data, &tlasInstances[firstChanged], trans.size);
+    RIWriteAccelInstances(&mpGraphics->device, trans.mapped.data, &tlasInstances[firstChanged],
+                          instanceCount - firstChanged);
     RI_ResourceEndCopyBuffer(&mpGraphics->device, &mpGraphics->uploader,
                              &trans);
   }

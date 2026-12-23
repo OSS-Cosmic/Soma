@@ -538,6 +538,26 @@ struct mtlc_resource_id {
   uint64_t impl;
 };
 
+// MTLAccelerationStructureSizes -- returned by
+// -[MTLDevice accelerationStructureSizesWithDescriptor:] (24 bytes).
+struct mtlc_acceleration_structure_sizes {
+  mtlc_uinteger acceleration_structure_size;
+  mtlc_uinteger build_scratch_buffer_size;
+  mtlc_uinteger refit_scratch_buffer_size;
+};
+
+// MTLIndirectAccelerationStructureInstanceDescriptor (macOS 14+): one TLAS
+// instance referencing its BLAS by gpuResourceID. MTLPackedFloat4x3 is four
+// packed float3 columns.
+struct mtlc_indirect_instance_descriptor {
+  float transformation_matrix[4][3];
+  uint32_t options;  // MTLAccelerationStructureInstanceOptions
+  uint32_t mask;
+  uint32_t intersection_function_table_offset;
+  uint32_t user_id;
+  struct mtlc_resource_id acceleration_structure_id;
+};
+
 // -- Option sets (bitfields backed by NSUInteger) ---------------------------
 //
 // Unlike the single-value enums above, these are ORed together at call sites.

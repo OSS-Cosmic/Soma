@@ -12,6 +12,20 @@
 #include "resources/FileSearcher.h"
 #include "engine/Interface.h"
 
+#if defined(__APPLE__)
+#include "../fmodhost/FmodHostProtocol.h"
+#include <fcntl.h>
+#include <limits.h>
+#include <mach-o/dyld.h>
+#include <mutex>
+#include <set>
+#include <spawn.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <unistd.h>
+extern char **environ;
+#endif
+
 //////////////////////////////////////////////////////////////////////////
 // FMOD EX C API (4.44), resolved at runtime
 //////////////////////////////////////////////////////////////////////////
@@ -41,6 +55,307 @@ namespace
 	const unsigned k3DHeadRelative = 0x40000;
 
 }
+
+#if defined(__APPLE__)
+//////////////////////////////////////////////////////////////////////////
+// macOS: FMOD runs in SomaFmodHost
+//////////////////////////////////////////////////////////////////////////
+
+// The Mac game's FMOD Ex libraries are x86_64 only and this process is arm64,
+// so they run in an x86_64 helper (Rosetta) and every FMOD call is forwarded
+// over a socket (FmodHostProtocol.h). Calls whose result the game ignores are
+// queued and sent in batches, at the latest with the next call that needs an
+// answer or the frame's EventSystem_Update.
+namespace
+{
+	using namespace fmodhost;
+
+	class cFmodHostLink
+	{
+	public:
+		uint32_t mlMask = 0;
+
+		bool Start(tString& asError)
+		{
+			char sExe[PATH_MAX]; uint32_t lSize = sizeof(sExe);
+			char sReal[PATH_MAX];
+			if(_NSGetExecutablePath(sExe, &lSize) != 0 || realpath(sExe, sReal) == NULL){ asError = "cannot locate the executable"; return false; }
+			const tString sDir = cString::GetFilePath(sReal);
+			const tString sHost = sDir + "/SomaFmodHost";
+			const tString sLibs = sDir + "/libs";
+			if(access(sHost.c_str(), X_OK) != 0){ asError = "'" + sHost + "' not found (it is built with the game)"; return false; }
+			struct stat st;
+			if(stat((sLibs + "/libfmodevent.dylib").c_str(), &st) != 0 || stat((sLibs + "/libfmodex.dylib").c_str(), &st) != 0)
+			{
+				asError = "libfmodex.dylib / libfmodevent.dylib not in '" + sLibs + "' (deploy.sh copies them from the game's Soma.app)";
+				return false;
+			}
+
+			int sv[2];
+			if(socketpair(AF_UNIX, SOCK_STREAM, 0, sv) != 0){ asError = "socketpair failed"; return false; }
+			const int lOn = 1;
+			setsockopt(sv[0], SOL_SOCKET, SO_NOSIGPIPE, &lOn, sizeof(lOn));
+			setsockopt(sv[1], SOL_SOCKET, SO_NOSIGPIPE, &lOn, sizeof(lOn));
+			fcntl(sv[0], F_SETFD, FD_CLOEXEC);
+
+			// Only stdio and the socket (as fd 3) reach the host.
+			posix_spawn_file_actions_t actions;
+			posix_spawnattr_t attr;
+			posix_spawn_file_actions_init(&actions);
+			posix_spawnattr_init(&attr);
+			posix_spawnattr_setflags(&attr, POSIX_SPAWN_CLOEXEC_DEFAULT);
+			for(int fd = 0; fd < 3; ++fd) posix_spawn_file_actions_adddup2(&actions, fd, fd);
+			posix_spawn_file_actions_adddup2(&actions, sv[1], 3);
+			char *vArgs[] = { const_cast<char*>(sHost.c_str()), const_cast<char*>(sLibs.c_str()), NULL };
+			pid_t pid = 0;
+			const int lErr = posix_spawn(&pid, sHost.c_str(), &actions, &attr, vArgs, environ);
+			posix_spawn_file_actions_destroy(&actions);
+			posix_spawnattr_destroy(&attr);
+			close(sv[1]);
+			if(lErr != 0)
+			{
+				close(sv[0]);
+				asError = lErr == EBADARCH ? tString("SomaFmodHost is x86_64 and needs Rosetta 2 (softwareupdate --install-rosetta)")
+										   : "could not start '" + sHost + "': " + strerror(lErr);
+				return false;
+			}
+			mFd = sv[0];
+
+			std::vector<uint8_t> vOut;
+			if(Call(kOp_Hello, Writer(), &vOut) != 0){ asError = "SomaFmodHost did not answer"; return false; }
+			Reader r(vOut.data(), vOut.size());
+			const uint32_t lVersion = r.Get<uint32_t>();
+			mlMask = r.Get<uint32_t>();
+			std::string sHostError;
+			r.Str(sHostError);
+			if(lVersion != kProtocolVersion){ asError = "SomaFmodHost speaks another protocol version (rebuild it)"; return false; }
+			if((mlMask & kHello_Core) == 0){ asError = "SomaFmodHost could not load FMOD: " + sHostError; return false; }
+			HPL_Info("Game", "FMOD: running in SomaFmodHost (pid %d)", (int)pid);
+			return true;
+		}
+
+		// A call whose result (and outputs) the game reads.
+		int32_t Call(uint32_t alOp, const Writer& aArgs, std::vector<uint8_t> *apOut)
+		{
+			std::lock_guard<std::mutex> lock(mMutex);
+			if(mFd < 0) return kErrHostGone;
+			Queue(alOp, kFlagSync, aArgs);
+			if(FlushLocked() == false) return kErrHostGone;
+			ReplyHeader reply;
+			if(ReadAll(&reply, sizeof(reply)) == false) return kErrHostGone;
+			std::vector<uint8_t> vDiscard;
+			std::vector<uint8_t>& vOut = apOut ? *apOut : vDiscard;
+			vOut.resize(reply.size);
+			if(reply.size && ReadAll(vOut.data(), reply.size) == false) return kErrHostGone;
+			return reply.result;
+		}
+
+		// A call whose result the game ignores: queued, answered with FMOD_OK.
+		int32_t Post(uint32_t alOp, const Writer& aArgs)
+		{
+			std::lock_guard<std::mutex> lock(mMutex);
+			if(mFd < 0) return kErrHostGone;
+			Queue(alOp, 0, aArgs);
+			if(mvQueue.size() > 64 * 1024) FlushLocked();
+			return FMOD_OK;
+		}
+
+		void Flush()
+		{
+			std::lock_guard<std::mutex> lock(mMutex);
+			if(mFd >= 0) FlushLocked();
+		}
+
+	private:
+		int mFd = -1;
+		std::mutex mMutex;
+		std::vector<uint8_t> mvQueue;
+
+		void Queue(uint32_t alOp, uint32_t alFlags, const Writer& aArgs)
+		{
+			RequestHeader header = { alOp, alFlags, (uint32_t)aArgs.mvData.size() };
+			const uint8_t *p = reinterpret_cast<const uint8_t*>(&header);
+			mvQueue.insert(mvQueue.end(), p, p + sizeof(header));
+			mvQueue.insert(mvQueue.end(), aArgs.mvData.begin(), aArgs.mvData.end());
+		}
+		bool FlushLocked()
+		{
+			size_t lDone = 0;
+			while(lDone < mvQueue.size())
+			{
+				ssize_t n = write(mFd, mvQueue.data() + lDone, mvQueue.size() - lDone);
+				if(n < 0 && errno == EINTR) continue;
+				if(n <= 0){ Lost(); return false; }
+				lDone += (size_t)n;
+			}
+			mvQueue.clear();
+			return true;
+		}
+		bool ReadAll(void *apData, size_t alSize)
+		{
+			uint8_t *p = static_cast<uint8_t*>(apData);
+			while(alSize > 0)
+			{
+				ssize_t n = read(mFd, p, alSize);
+				if(n < 0 && errno == EINTR) continue;
+				if(n <= 0){ Lost(); return false; }
+				p += n;
+				alSize -= (size_t)n;
+			}
+			return true;
+		}
+		void Lost()
+		{
+			HPL_Error("Game", false, "FMOD: lost SomaFmodHost; sound events are silent from now on");
+			close(mFd);
+			mFd = -1;
+			mvQueue.clear();
+		}
+	};
+
+	cFmodHostLink gHost;
+	std::mutex gNameMutex;
+	std::set<std::string> gParamNames; // stable storage for EventParameter_GetInfo names
+
+	void *H(uint64_t alHandle){ return reinterpret_cast<void*>(alHandle); }
+	uint64_t U(void *apHandle){ return reinterpret_cast<uint64_t>(apHandle); }
+
+	// A sync call that returns one handle.
+	FMOD_RESULT CallHandle(uint32_t alOp, const Writer& w, void **apOut)
+	{
+		std::vector<uint8_t> o;
+		FMOD_RESULT r = gHost.Call(alOp, w, &o);
+		Reader rd(o.data(), o.size());
+		uint64_t l = rd.Get<uint64_t>();
+		if(apOut) *apOut = rd.Ok() ? H(l) : NULL;
+		return r;
+	}
+	Writer Args(void *apHandle){ Writer w; w.Put(U(apHandle)); return w; }
+
+	FMOD_RESULT P_EventSystem_Create(void **apOut){ return CallHandle(kOp_EventSystem_Create, Writer(), apOut); }
+	FMOD_RESULT P_EventSystem_Init(void *s, int lMax, unsigned lFlags, void *, unsigned lEvFlags)
+	{
+		Writer w = Args(s); w.Put<int32_t>(lMax); w.Put<uint32_t>(lFlags); w.Put<uint32_t>(lEvFlags);
+		return gHost.Call(kOp_EventSystem_Init, w, NULL);
+	}
+	FMOD_RESULT P_EventSystem_Release(void *s){ return gHost.Call(kOp_EventSystem_Release, Args(s), NULL); }
+	FMOD_RESULT P_EventSystem_SetMediaPath(void *s, const char *p){ Writer w = Args(s); w.Str(p); return gHost.Call(kOp_EventSystem_SetMediaPath, w, NULL); }
+	FMOD_RESULT P_EventSystem_Load(void *s, const char *p, void *, void **apOut){ Writer w = Args(s); w.Str(p); return CallHandle(kOp_EventSystem_Load, w, apOut); }
+	FMOD_RESULT P_EventSystem_GetEvent(void *s, const char *p, unsigned lMode, void **apOut)
+	{
+		Writer w = Args(s); w.Str(p); w.Put<uint32_t>(lMode);
+		return CallHandle(kOp_EventSystem_GetEvent, w, apOut);
+	}
+	FMOD_RESULT P_EventSystem_Update(void *s)
+	{
+		gHost.Post(kOp_EventSystem_Update, Args(s));
+		gHost.Flush(); // end of the frame's FMOD work
+		return FMOD_OK;
+	}
+	FMOD_RESULT P_EventSystem_Set3DListenerAttributes(void *s, int l, const FMOD_VECTOR *a, const FMOD_VECTOR *b, const FMOD_VECTOR *c, const FMOD_VECTOR *d)
+	{
+		Writer w = Args(s); w.Put<int32_t>(l); w.OptVec(a); w.OptVec(b); w.OptVec(c); w.OptVec(d);
+		return gHost.Post(kOp_EventSystem_Set3DListenerAttributes, w);
+	}
+	FMOD_RESULT P_EventSystem_GetSystemObject(void *s, void **apOut){ return CallHandle(kOp_EventSystem_GetSystemObject, Args(s), apOut); }
+	FMOD_RESULT P_Event_Start(void *e){ return gHost.Call(kOp_Event_Start, Args(e), NULL); }
+	FMOD_RESULT P_Event_Stop(void *e, int b){ Writer w = Args(e); w.Put<int32_t>(b); return gHost.Post(kOp_Event_Stop, w); }
+	FMOD_RESULT P_Event_GetState(void *e, unsigned *apOut)
+	{
+		std::vector<uint8_t> o;
+		FMOD_RESULT r = gHost.Call(kOp_Event_GetState, Args(e), &o);
+		Reader rd(o.data(), o.size());
+		if(apOut) *apOut = rd.Get<uint32_t>();
+		return r;
+	}
+	FMOD_RESULT P_Event_Set3DAttributes(void *e, const FMOD_VECTOR *a, const FMOD_VECTOR *b, const FMOD_VECTOR *c)
+	{
+		Writer w = Args(e); w.OptVec(a); w.OptVec(b); w.OptVec(c);
+		return gHost.Post(kOp_Event_Set3DAttributes, w);
+	}
+	FMOD_RESULT P_Event_SetVolume(void *e, float f){ Writer w = Args(e); w.Put(f); return gHost.Post(kOp_Event_SetVolume, w); }
+	FMOD_RESULT P_Event_SetPaused(void *e, int b){ Writer w = Args(e); w.Put<int32_t>(b); return gHost.Post(kOp_Event_SetPaused, w); }
+	FMOD_RESULT P_Event_GetPropertyByIndex(void *e, int lIdx, void *apValue, int lThis)
+	{
+		Writer w = Args(e); w.Put<int32_t>(lIdx); w.Put<int32_t>(lThis);
+		std::vector<uint8_t> o;
+		FMOD_RESULT r = gHost.Call(kOp_Event_GetPropertyByIndex, w, &o);
+		if(apValue && o.size() >= 4) memcpy(apValue, o.data(), 4); // 4-byte properties only (see the host)
+		return r;
+	}
+	FMOD_RESULT P_Event_GetParameter(void *e, const char *p, void **apOut){ Writer w = Args(e); w.Str(p); return CallHandle(kOp_Event_GetParameter, w, apOut); }
+	FMOD_RESULT P_EventParameter_SetValue(void *p, float f){ Writer w = Args(p); w.Put(f); return gHost.Post(kOp_EventParameter_SetValue, w); }
+	FMOD_RESULT P_Event_GetParameterByIndex(void *e, int lIdx, void **apOut){ Writer w = Args(e); w.Put<int32_t>(lIdx); return CallHandle(kOp_Event_GetParameterByIndex, w, apOut); }
+	FMOD_RESULT P_EventParameter_GetInfo(void *p, int *apIndex, char **apName)
+	{
+		std::vector<uint8_t> o;
+		FMOD_RESULT r = gHost.Call(kOp_EventParameter_GetInfo, Args(p), &o);
+		Reader rd(o.data(), o.size());
+		int32_t lIndex = rd.Get<int32_t>();
+		std::string sName;
+		const bool bName = rd.Str(sName);
+		if(apIndex) *apIndex = lIndex;
+		if(apName)
+		{
+			std::lock_guard<std::mutex> lock(gNameMutex);
+			*apName = bName ? const_cast<char*>(gParamNames.insert(sName).first->c_str()) : NULL;
+		}
+		return r;
+	}
+	FMOD_RESULT P_System_CreateDSPByType(void *s, int t, void **apOut){ Writer w = Args(s); w.Put<int32_t>(t); return CallHandle(kOp_System_CreateDSPByType, w, apOut); }
+	FMOD_RESULT P_System_AddDSP(void *s, void *d, void **apOut){ Writer w = Args(s); w.Put(U(d)); return CallHandle(kOp_System_AddDSP, w, apOut); }
+	FMOD_RESULT P_DSP_SetParameter(void *d, int i, float f){ Writer w = Args(d); w.Put<int32_t>(i); w.Put(f); return gHost.Call(kOp_DSP_SetParameter, w, NULL); }
+	FMOD_RESULT P_DSP_Remove(void *d){ return gHost.Call(kOp_DSP_Remove, Args(d), NULL); }
+	FMOD_RESULT P_DSP_Release(void *d){ return gHost.Call(kOp_DSP_Release, Args(d), NULL); }
+	FMOD_RESULT P_System_GetMasterChannelGroup(void *s, void **apOut){ return CallHandle(kOp_System_GetMasterChannelGroup, Args(s), apOut); }
+	FMOD_RESULT P_ChannelGroup_SetPitch(void *g, float f){ Writer w = Args(g); w.Put(f); return gHost.Post(kOp_ChannelGroup_SetPitch, w); }
+	FMOD_RESULT P_ChannelGroup_GetPitch(void *g, float *apOut)
+	{
+		std::vector<uint8_t> o;
+		FMOD_RESULT r = gHost.Call(kOp_ChannelGroup_GetPitch, Args(g), &o);
+		Reader rd(o.data(), o.size());
+		if(apOut) *apOut = rd.Get<float>();
+		return r;
+	}
+	FMOD_RESULT P_System_SetOutput(void *s, int t){ Writer w = Args(s); w.Put<int32_t>(t); return gHost.Call(kOp_System_SetOutput, w, NULL); }
+	FMOD_RESULT GetInt(uint32_t alOp, void *s, int *apOut)
+	{
+		std::vector<uint8_t> o;
+		FMOD_RESULT r = gHost.Call(alOp, Args(s), &o);
+		Reader rd(o.data(), o.size());
+		if(apOut) *apOut = rd.Get<int32_t>();
+		return r;
+	}
+	FMOD_RESULT P_System_GetOutput(void *s, int *apOut){ return GetInt(kOp_System_GetOutput, s, apOut); }
+	FMOD_RESULT P_System_GetNumDrivers(void *s, int *apOut){ return GetInt(kOp_System_GetNumDrivers, s, apOut); }
+	FMOD_RESULT P_System_GetDriverInfo(void *s, int lId, char *apName, int alLen, void *)
+	{
+		Writer w = Args(s); w.Put<int32_t>(lId);
+		std::vector<uint8_t> o;
+		FMOD_RESULT r = gHost.Call(kOp_System_GetDriverInfo, w, &o);
+		Reader rd(o.data(), o.size());
+		std::string sName;
+		rd.Str(sName);
+		if(apName && alLen > 0){ strncpy(apName, sName.c_str(), alLen - 1); apName[alLen - 1] = 0; }
+		return r;
+	}
+	FMOD_RESULT P_System_GetDriverCaps(void *s, int lId, unsigned *apCaps, int *apRate, int *apSpeakerMode)
+	{
+		Writer w = Args(s); w.Put<int32_t>(lId);
+		std::vector<uint8_t> o;
+		FMOD_RESULT r = gHost.Call(kOp_System_GetDriverCaps, w, &o);
+		Reader rd(o.data(), o.size());
+		const uint32_t lCaps = rd.Get<uint32_t>(); const int32_t lRate = rd.Get<int32_t>(), lMode = rd.Get<int32_t>();
+		if(apCaps) *apCaps = lCaps;
+		if(apRate) *apRate = lRate;
+		if(apSpeakerMode) *apSpeakerMode = lMode;
+		return r;
+	}
+	FMOD_RESULT P_System_SetDriver(void *s, int d){ Writer w = Args(s); w.Put<int32_t>(d); return gHost.Call(kOp_System_SetDriver, w, NULL); }
+	FMOD_RESULT P_System_SetSpeakerMode(void *s, int m){ Writer w = Args(s); w.Put<int32_t>(m); return gHost.Call(kOp_System_SetSpeakerMode, w, NULL); }
+	FMOD_RESULT P_System_SetDSPBufferSize(void *s, unsigned l, int n){ Writer w = Args(s); w.Put<uint32_t>(l); w.Put<int32_t>(n); return gHost.Call(kOp_System_SetDSPBufferSize, w, NULL); }
+}
+#endif
 
 struct cFmodApi
 {
@@ -97,6 +412,49 @@ struct cFmodApi
 
 	bool Load()
 	{
+#if defined(__APPLE__)
+		tString sError;
+		if(gHost.Start(sError) == false){ HPL_Info("Game", "FMOD: %s", sError.c_str()); return false; }
+		EventSystem_Create = P_EventSystem_Create;
+		EventSystem_Init = P_EventSystem_Init;
+		EventSystem_Release = P_EventSystem_Release;
+		EventSystem_SetMediaPath = P_EventSystem_SetMediaPath;
+		EventSystem_Load = P_EventSystem_Load;
+		EventSystem_GetEvent = P_EventSystem_GetEvent;
+		EventSystem_Update = P_EventSystem_Update;
+		EventSystem_Set3DListenerAttributes = P_EventSystem_Set3DListenerAttributes;
+		Event_Start = P_Event_Start;
+		Event_Stop = P_Event_Stop;
+		Event_GetState = P_Event_GetState;
+		Event_Set3DAttributes = P_Event_Set3DAttributes;
+		Event_SetVolume = P_Event_SetVolume;
+		Event_SetPaused = P_Event_SetPaused;
+		Event_GetPropertyByIndex = P_Event_GetPropertyByIndex;
+		Event_GetParameter = P_Event_GetParameter;
+		EventParameter_SetValue = P_EventParameter_SetValue;
+		Event_GetParameterByIndex = P_Event_GetParameterByIndex;
+		EventParameter_GetInfo = P_EventParameter_GetInfo;
+		EventSystem_GetSystemObject = P_EventSystem_GetSystemObject;
+		System_CreateDSPByType = P_System_CreateDSPByType;
+		System_AddDSP = P_System_AddDSP;
+		DSP_SetParameter = P_DSP_SetParameter;
+		DSP_Remove = P_DSP_Remove;
+		DSP_Release = P_DSP_Release;
+		System_GetMasterChannelGroup = P_System_GetMasterChannelGroup;
+		ChannelGroup_SetPitch = P_ChannelGroup_SetPitch;
+		ChannelGroup_GetPitch = P_ChannelGroup_GetPitch;
+		System_SetOutput = P_System_SetOutput;
+		System_GetOutput = P_System_GetOutput;
+		System_GetNumDrivers = P_System_GetNumDrivers;
+		System_GetDriverInfo = P_System_GetDriverInfo;
+		System_GetDriverCaps = P_System_GetDriverCaps;
+		System_SetDriver = P_System_SetDriver;
+		System_SetSpeakerMode = P_System_SetSpeakerMode;
+		System_SetDSPBufferSize = P_System_SetDSPBufferSize;
+		hasFilter = (gHost.mlMask & fmodhost::kHello_Filter) != 0;
+		hasPitch = (gHost.mlMask & fmodhost::kHello_Pitch) != 0;
+		return true;
+#else
 		// libfmodex has no SONAME: loading it by file name first lets the
 		// event library's dependency resolve to it. The executable's
 		// RUNPATH ($ORIGIN/libs) is searched.
@@ -143,6 +501,7 @@ struct cFmodApi
             Get(ChannelGroup_GetPitch, "FMOD_ChannelGroup_GetPitch") &&
             Get(ChannelGroup_SetPitch, "FMOD_ChannelGroup_SetPitch");
         return bOk;
+#endif
 	}
 };
 
@@ -291,7 +650,11 @@ cLuxFmodEventSystem::cLuxFmodEventSystem() : iLuxUpdateable("LuxFmodEventSystem"
 	if(std::getenv("HPL_NO_FMOD")) return;
 	if(LoadLibraries()==false)
 	{
+#if defined(__APPLE__)
+		HPL_Info("Game", "FMOD event runtime not available: SOMA sound events are silent (see the FMOD line above; deploy.sh installs SomaFmodHost's libraries).");
+#else
 		HPL_Info("Game", "FMOD event runtime not available: SOMA sound events are silent. Put libfmodex64-4.44.62.so and libfmodevent64-4.44.62.so (from the game's lib64/) in libs/.");
+#endif
 		mpApi.reset();
 		return;
 	}
@@ -316,11 +679,12 @@ cLuxFmodEventSystem::~cLuxFmodEventSystem()
 // buffers into the heap.
 void cLuxFmodEventSystem::ConfigureOutput(void *apLowSystem)
 {
-	const int kOutputs[] = { 13 /*PULSEAUDIO*/, 11 /*ALSA*/ };
 	int lOutput = 0, lDriver = 0;
 	if(const char *sOut = std::getenv("HPL_FMOD_OUTPUT")) lOutput = atoi(sOut);
+#if !defined(__APPLE__) // macOS: autodetect picks Core Audio's default device
 	else
 	{
+		const int kOutputs[] = { 13 /*PULSEAUDIO*/, 11 /*ALSA*/ };
 		for(int lType : kOutputs)
 		{
 			int lNum = 0;
@@ -337,6 +701,7 @@ void cLuxFmodEventSystem::ConfigureOutput(void *apLowSystem)
 			break;
 		}
 	}
+#endif
 	if(mpApi->System_SetOutput(apLowSystem, lOutput) != FMOD_OK || mpApi->System_SetDriver(apLowSystem, lDriver) != FMOD_OK)
 	{
 		lOutput = 0; lDriver = 0;

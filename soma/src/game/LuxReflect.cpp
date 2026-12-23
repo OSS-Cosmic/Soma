@@ -135,6 +135,7 @@ void cLuxInputHandler::Reflect(IReflection& context) {
   context.Function<[](){ return Interface<cLuxBase>::Get()->mpInputHandler; }>("cLuxInputHandler@ cLux_GetInputHandler()");
   binding.Method<&cLuxInputHandler::SetRumble>("void SetRumble(int alDevice, float afStrength, float afDuration)");
   binding.Method<&cLuxInputHandler::GetSmoothMouse>("bool GetSmoothMouse()");
+  binding.Method<&cLuxInputHandler::GetLatestKeyPressed>("const tString& GetLatestKeyPressed()");
   binding.Method<&cLuxInputHandler::SetSmoothMouse>("void SetSmoothMouse(bool abX)");
   binding.Method<&cLuxInputHandler::GetMouseSensitivity>("float GetMouseSensitivity()");
   binding.Method<&cLuxInputHandler::SetMouseSensitivity>("void SetMouseSensitivity(float afX)");

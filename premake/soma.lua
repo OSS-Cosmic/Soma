@@ -68,3 +68,22 @@ project "Soma"
     filter { "system:linux", "configurations:Release" }
         buildoptions { "-fno-strict-aliasing" }
     filter {}
+
+-- macOS: SOMA's FMOD Ex event runtime ships for x86_64 only (the game's
+-- Soma.app/Contents/Frameworks). This helper, built x86_64 and run by
+-- Rosetta, loads it from ./libs and plays the events the arm64 game forwards
+-- (soma/src/fmodhost/FmodHostProtocol.h).
+if os.target() == "macosx" then
+project "SomaFmodHost"
+    language "C++"
+    kind "ConsoleApp"
+    set_output("runtime")
+    files { SOMA .. "/src/fmodhost/*.cpp", SOMA .. "/src/fmodhost/*.h" }
+    architecture "x86_64"
+    removebuildoptions { "-arch arm64" }
+    removelinkoptions { "-arch arm64" }
+    buildoptions { "-arch x86_64" }
+    linkoptions { "-arch x86_64", "-Wl,-rpath,@executable_path/libs" }
+    links { "AudioUnit.framework", "AudioToolbox.framework", "CoreServices.framework" }
+    buildoptions { "-Wno-deprecated-declarations" }
+end

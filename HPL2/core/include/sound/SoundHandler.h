@@ -41,9 +41,12 @@ namespace hpl {
 
 	enum eSoundEntryType
 	{
-		eSoundEntryType_World = eFlagBit_0,
-		eSoundEntryType_Gui =	eFlagBit_1,
-		eSoundEntryType_All =	eFlagBit_All
+		// Same bits as the HPL3 script enum (World 1, WorldClean 2, Gui 4, GuiWorld 8).
+		eSoundEntryType_World =		eFlagBit_0,
+		eSoundEntryType_WorldClean =eFlagBit_1,	// World sound unaffected by environment effects
+		eSoundEntryType_Gui =		eFlagBit_2,
+		eSoundEntryType_GuiWorld =	eFlagBit_3,	// Gui sound heard in the world (voices)
+		eSoundEntryType_All =		eFlagBit_All
 	};
 
 	//----------------------------------------
@@ -282,8 +285,11 @@ namespace hpl {
 		int mlCount;
 		int mlIdCount;
 
-		float mfGlobalVolume[2];
-		float mfGlobalSpeed[2];
+		static const int kSoundEntryTypeNum = 4;
+		static int TypeIndex(eSoundEntryType aType);
+
+		float mfGlobalVolume[kSoundEntryTypeNum];
+		float mfGlobalSpeed[kSoundEntryTypeNum];
 
 		cMultipleSettingsHandler mGlobalVolumeHandler;
 		cMultipleSettingsHandler mGlobalSpeedHandler;

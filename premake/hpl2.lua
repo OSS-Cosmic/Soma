@@ -84,6 +84,10 @@ project(name)
         -- FSEvents file watcher), paired with the SDL thread/mutex/timer impls.
         files (glob { IMPL .. "PlatformUnix.cpp", IMPL .. "PlatformMacOSX.mm", IMPL .. "PlatformSDL.cpp" })
         links { "CoreServices.framework" }   -- FSEvents (cFileWatcherFSEvents)
+        -- Apple MetalFX temporal upscaler (Objective-C++, manual retain/release).
+        files { CORE .. "/sources/graphics/MetalFxUpscaler.mm" }
+        defines { "HPL2_METALFX_AVAILABLE=1" }
+        links { "MetalFX.framework" }
     filter {}
 
     -- BuildID_HPL2_0.h is committed under core/include and only referenced from

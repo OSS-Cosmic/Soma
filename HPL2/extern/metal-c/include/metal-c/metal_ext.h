@@ -21,6 +21,11 @@ MTLC_HANDLE(mtlc_shared_event);
 MTLC_HANDLE(mtlc_stencil_descriptor);
 MTLC_HANDLE(mtlc_render_pass_stencil_attachment_descriptor);
 MTLC_HANDLE(mtlc_heap);
+MTLC_HANDLE(mtlc_acceleration_structure);
+MTLC_HANDLE(mtlc_acceleration_structure_command_encoder);
+MTLC_HANDLE(mtlc_primitive_acceleration_structure_descriptor);
+MTLC_HANDLE(mtlc_instance_acceleration_structure_descriptor);
+MTLC_HANDLE(mtlc_acceleration_structure_triangle_geometry_descriptor);
 
 // objc_autoreleasePoolPush/Pop: drain the autoreleased Metal objects
 // (drawables, command buffers, encoders) created each frame.
@@ -428,6 +433,108 @@ MTLC_EXTERN_C struct ns_array mtlc_library_function_names(struct mtlc_library se
 
 // -[mtlc_function name]
 MTLC_EXTERN_C struct ns_string mtlc_function_name(struct mtlc_function self);
+
+// -[mtlc_device supportsRaytracing]
+MTLC_EXTERN_C bool mtlc_device_supports_raytracing(struct mtlc_device self);
+
+// -[MTLDevice accelerationStructureSizesWithDescriptor:] (24 bytes -- stret on x86_64). descriptor: a primitive or instance acceleration structure descriptor.
+MTLC_EXTERN_C struct mtlc_acceleration_structure_sizes mtlc_device_acceleration_structure_sizes_with_descriptor(struct mtlc_device self, void * descriptor);
+
+// Owned by the caller.
+MTLC_EXTERN_C struct mtlc_acceleration_structure mtlc_device_new_acceleration_structure_with_size(struct mtlc_device self, mtlc_uinteger size);
+
+// macOS 13+
+MTLC_EXTERN_C struct mtlc_resource_id mtlc_acceleration_structure_gpu_resource_id(struct mtlc_acceleration_structure self);
+
+// -[mtlc_acceleration_structure size]
+MTLC_EXTERN_C mtlc_uinteger mtlc_acceleration_structure_size(struct mtlc_acceleration_structure self);
+
+// -[mtlc_acceleration_structure setLabel:]
+MTLC_EXTERN_C void mtlc_acceleration_structure_set_label(struct mtlc_acceleration_structure self, struct ns_string label);
+
+// Autoreleased.
+MTLC_EXTERN_C struct mtlc_acceleration_structure_command_encoder mtlc_command_buffer_acceleration_structure_command_encoder(struct mtlc_command_buffer self);
+
+// -[mtlc_acceleration_structure_command_encoder buildAccelerationStructure:descriptor:scratchBuffer:scratchBufferOffset:]
+MTLC_EXTERN_C void mtlc_acceleration_structure_command_encoder_build(struct mtlc_acceleration_structure_command_encoder self, struct mtlc_acceleration_structure dst, void * descriptor, struct mtlc_buffer scratch, mtlc_uinteger scratch_offset);
+
+// -[mtlc_acceleration_structure_command_encoder refitAccelerationStructure:descriptor:destination:scratchBuffer:scratchBufferOffset:]
+MTLC_EXTERN_C void mtlc_acceleration_structure_command_encoder_refit(struct mtlc_acceleration_structure_command_encoder self, struct mtlc_acceleration_structure src, void * descriptor, struct mtlc_acceleration_structure dst, struct mtlc_buffer scratch, mtlc_uinteger scratch_offset);
+
+// -[mtlc_acceleration_structure_command_encoder useResources:count:usage:]
+MTLC_EXTERN_C void mtlc_acceleration_structure_command_encoder_use_resources(struct mtlc_acceleration_structure_command_encoder self, const void * resources, mtlc_uinteger count, mtlc_uinteger usage);
+
+// -[mtlc_acceleration_structure_command_encoder endEncoding]
+MTLC_EXTERN_C void mtlc_acceleration_structure_command_encoder_end_encoding(struct mtlc_acceleration_structure_command_encoder self);
+
+// -[mtlc_compute_command_encoder setAccelerationStructure:atBufferIndex:]
+MTLC_EXTERN_C void mtlc_compute_command_encoder_set_acceleration_structure(struct mtlc_compute_command_encoder self, struct mtlc_acceleration_structure structure, mtlc_uinteger index);
+
+// Owned by the caller.
+MTLC_EXTERN_C struct mtlc_primitive_acceleration_structure_descriptor mtlc_primitive_acceleration_structure_descriptor_init(void);
+
+// -[mtlc_primitive_acceleration_structure_descriptor setGeometryDescriptors:]
+MTLC_EXTERN_C void mtlc_primitive_acceleration_structure_descriptor_set_geometry_descriptors(struct mtlc_primitive_acceleration_structure_descriptor self, struct ns_array geometries);
+
+// -[mtlc_primitive_acceleration_structure_descriptor setUsage:]
+MTLC_EXTERN_C void mtlc_primitive_acceleration_structure_descriptor_set_usage(struct mtlc_primitive_acceleration_structure_descriptor self, mtlc_uinteger usage);
+
+// Owned by the caller.
+MTLC_EXTERN_C struct mtlc_acceleration_structure_triangle_geometry_descriptor mtlc_acceleration_structure_triangle_geometry_descriptor_init(void);
+
+// -[mtlc_acceleration_structure_triangle_geometry_descriptor setVertexBuffer:]
+MTLC_EXTERN_C void mtlc_acceleration_structure_triangle_geometry_descriptor_set_vertex_buffer(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, struct mtlc_buffer buffer);
+
+// -[mtlc_acceleration_structure_triangle_geometry_descriptor setVertexBufferOffset:]
+MTLC_EXTERN_C void mtlc_acceleration_structure_triangle_geometry_descriptor_set_vertex_buffer_offset(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, mtlc_uinteger offset);
+
+// -[mtlc_acceleration_structure_triangle_geometry_descriptor setVertexStride:]
+MTLC_EXTERN_C void mtlc_acceleration_structure_triangle_geometry_descriptor_set_vertex_stride(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, mtlc_uinteger stride);
+
+// MTLAttributeFormat; macOS 13+
+MTLC_EXTERN_C void mtlc_acceleration_structure_triangle_geometry_descriptor_set_vertex_format(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, mtlc_uinteger format);
+
+// -[mtlc_acceleration_structure_triangle_geometry_descriptor setIndexBuffer:]
+MTLC_EXTERN_C void mtlc_acceleration_structure_triangle_geometry_descriptor_set_index_buffer(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, struct mtlc_buffer buffer);
+
+// -[mtlc_acceleration_structure_triangle_geometry_descriptor setIndexBufferOffset:]
+MTLC_EXTERN_C void mtlc_acceleration_structure_triangle_geometry_descriptor_set_index_buffer_offset(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, mtlc_uinteger offset);
+
+// -[mtlc_acceleration_structure_triangle_geometry_descriptor setIndexType:]
+MTLC_EXTERN_C void mtlc_acceleration_structure_triangle_geometry_descriptor_set_index_type(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, enum mtlc_index_type type);
+
+// -[mtlc_acceleration_structure_triangle_geometry_descriptor setTriangleCount:]
+MTLC_EXTERN_C void mtlc_acceleration_structure_triangle_geometry_descriptor_set_triangle_count(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, mtlc_uinteger count);
+
+// -[mtlc_acceleration_structure_triangle_geometry_descriptor setOpaque:]
+MTLC_EXTERN_C void mtlc_acceleration_structure_triangle_geometry_descriptor_set_opaque(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, bool opaque);
+
+// -[mtlc_acceleration_structure_triangle_geometry_descriptor setAllowDuplicateIntersectionFunctionInvocation:]
+MTLC_EXTERN_C void mtlc_acceleration_structure_triangle_geometry_descriptor_set_allow_duplicate_intersection_function_invocation(struct mtlc_acceleration_structure_triangle_geometry_descriptor self, bool allow);
+
+// Owned by the caller.
+MTLC_EXTERN_C struct mtlc_instance_acceleration_structure_descriptor mtlc_instance_acceleration_structure_descriptor_init(void);
+
+// -[mtlc_instance_acceleration_structure_descriptor setInstanceDescriptorBuffer:]
+MTLC_EXTERN_C void mtlc_instance_acceleration_structure_descriptor_set_instance_descriptor_buffer(struct mtlc_instance_acceleration_structure_descriptor self, struct mtlc_buffer buffer);
+
+// -[mtlc_instance_acceleration_structure_descriptor setInstanceDescriptorBufferOffset:]
+MTLC_EXTERN_C void mtlc_instance_acceleration_structure_descriptor_set_instance_descriptor_buffer_offset(struct mtlc_instance_acceleration_structure_descriptor self, mtlc_uinteger offset);
+
+// -[mtlc_instance_acceleration_structure_descriptor setInstanceDescriptorStride:]
+MTLC_EXTERN_C void mtlc_instance_acceleration_structure_descriptor_set_instance_descriptor_stride(struct mtlc_instance_acceleration_structure_descriptor self, mtlc_uinteger stride);
+
+// -[mtlc_instance_acceleration_structure_descriptor setInstanceCount:]
+MTLC_EXTERN_C void mtlc_instance_acceleration_structure_descriptor_set_instance_count(struct mtlc_instance_acceleration_structure_descriptor self, mtlc_uinteger count);
+
+// MTLAccelerationStructureInstanceDescriptorType (3 = Indirect, macOS 14+)
+MTLC_EXTERN_C void mtlc_instance_acceleration_structure_descriptor_set_instance_descriptor_type(struct mtlc_instance_acceleration_structure_descriptor self, mtlc_uinteger type);
+
+// -[mtlc_instance_acceleration_structure_descriptor setUsage:]
+MTLC_EXTERN_C void mtlc_instance_acceleration_structure_descriptor_set_usage(struct mtlc_instance_acceleration_structure_descriptor self, mtlc_uinteger usage);
+
+// Autoreleased.
+MTLC_EXTERN_C struct ns_array ns_array_with_objects(const void * objects, mtlc_uinteger count);
 
 // -[ca_metal_layer setFramebufferOnly:]
 MTLC_EXTERN_C void ca_metal_layer_set_framebuffer_only(struct ca_metal_layer self, bool value);

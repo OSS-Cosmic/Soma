@@ -105,7 +105,14 @@ namespace hpl {
 		NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
 
 		NSBundle *bundle = [NSBundle mainBundle];
-		NSString *dataPath = getGamePathForBundle(bundle);
+		NSString *dataPath = nil;
+		if ([[[bundle bundlePath] pathExtension] isEqualToString:@"app"]) {
+			dataPath = getGamePathForBundle(bundle);
+		} else {
+			// A bare executable: CoreFoundation would treat a stray Contents/
+			// folder beside it as a bundle and answer Contents/Resources.
+			dataPath = [[bundle executablePath] stringByDeletingLastPathComponent];
+		}
 
 		sTemp = [dataPath UTF8String];
 

@@ -146,7 +146,7 @@ holding the game's `config/`, `entities/`, `maps/`, `core/`, and so on. Two ways
   .\deploy.ps1 -GameDir "C:\GOG Games\SOMA\game"
   ```
   This copies everything except the original binaries, bundled libraries, DLLs, and archives into
-  `build-premake/soma/<Config>/`, then adds `soma/resources` (`--resources copy`,
+  `build-premake/soma/<Config>/`, then adds the `deltas/` overlay (`--resources copy`,
   applied by the engine at load) or bakes its deltas in (`--resources merge`).
 - Or copy the build output into your install directory and launch it from there.
 

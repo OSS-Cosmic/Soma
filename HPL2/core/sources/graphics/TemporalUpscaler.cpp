@@ -3,6 +3,7 @@
 #include "engine/Interface.h"
 #include "graphics/FfxApiLoader.h"
 #include "graphics/FsrUpscaler.h"
+#include "graphics/MetalFxUpscaler.h"
 #include "graphics/RIDevice.h"
 #include "graphics/XessUpscaler.h"
 
@@ -38,6 +39,17 @@ constexpr const char *kXessDeviceUnsupported = "XeSS device is unsupported";
 constexpr char kXessDllLoadFailure[] =
     "XeSS DLL libxess.dll could not be loaded";
 constexpr char kXessSymbolFailure[] = "XeSS DLL symbol ";
+#endif
+
+constexpr const char *kMetalFxNotCompiled =
+    "MetalFX support is not compiled in";
+constexpr const char *kMetalFxUnsupportedPlatform =
+    "MetalFX requires macOS 13 on Apple silicon";
+#if defined(HPL2_METALFX_AVAILABLE) && HPL2_METALFX_AVAILABLE
+constexpr const char *kMetalFxGraphicsUnavailable =
+    "MetalFX graphics device is unavailable";
+constexpr const char *kMetalFxDeviceUnsupported =
+    "MetalFX device is unsupported";
 #endif
 
 constexpr const char *kQualityUnsupported =
@@ -78,6 +90,14 @@ bool IsXessWindowsPlatform() {
 #endif
 }
 
+bool IsMetalFxPlatform() {
+#if defined(__APPLE__)
+  return true;
+#else
+  return false;
+#endif
+}
+
 bool AdapterSupports(TemporalUpscalerProvider provider,
                      TemporalUpscalerQuality quality, cGraphics *graphics) {
   if (!graphics)
@@ -105,6 +125,17 @@ bool AdapterSupports(TemporalUpscalerProvider provider,
     if (!IsXessWindowsPlatform())
       return false;
     cXessUpscaler adapter(graphics);
+    return adapter.Supports(provider, quality);
+#else
+    (void)quality;
+    return false;
+#endif
+  }
+  case TemporalUpscalerProvider::MetalFX: {
+#if defined(HPL2_METALFX_AVAILABLE) && HPL2_METALFX_AVAILABLE
+    if (!IsMetalFxPlatform())
+      return false;
+    cMetalFxUpscaler adapter(graphics);
     return adapter.Supports(provider, quality);
 #else
     (void)quality;
@@ -199,6 +230,22 @@ const char *ProviderUnavailableReason(TemporalUpscalerProvider provider,
       return kXessGraphicsUnavailable;
     return kXessDeviceUnsupported;
 #endif
+  case TemporalUpscalerProvider::MetalFX:
+#if !defined(HPL2_METALFX_AVAILABLE) || !HPL2_METALFX_AVAILABLE
+    (void)graphics;
+    return kMetalFxNotCompiled;
+#else
+    if (!IsMetalFxPlatform())
+      return kMetalFxUnsupportedPlatform;
+    if (!graphics)
+      return kMetalFxGraphicsUnavailable;
+    {
+      // The adapter knows the specific reason (OS too old, not the Metal
+      // backend, device rejected by MetalFX); fall back to a generic one.
+      const char *reason = cMetalFxUpscaler::UnsupportedReason(graphics);
+      return reason ? reason : kMetalFxDeviceUnsupported;
+    }
+#endif
   }
 
   (void)graphics;
@@ -230,6 +277,12 @@ bool ProviderAvailable(TemporalUpscalerProvider provider, cGraphics *graphics,
       !IsXessWindowsPlatform()) {
     if (outReason)
       *outReason = kXessUnsupportedPlatform;
+    return false;
+  }
+
+  if (provider == TemporalUpscalerProvider::MetalFX && !IsMetalFxPlatform()) {
+    if (outReason)
+      *outReason = kMetalFxUnsupportedPlatform;
     return false;
   }
 
@@ -318,6 +371,12 @@ std::unique_ptr<iTemporalUpscaler> TemporalUpscalerCreate(
   case TemporalUpscalerProvider::XeSS:
 #if defined(HPL2_XESS_AVAILABLE) && HPL2_XESS_AVAILABLE
     return std::make_unique<cXessUpscaler>(resolvedGraphics);
+#else
+    return nullptr;
+#endif
+  case TemporalUpscalerProvider::MetalFX:
+#if defined(HPL2_METALFX_AVAILABLE) && HPL2_METALFX_AVAILABLE
+    return std::make_unique<cMetalFxUpscaler>(resolvedGraphics);
 #else
     return nullptr;
 #endif

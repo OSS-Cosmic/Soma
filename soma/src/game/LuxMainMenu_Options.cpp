@@ -92,6 +92,7 @@ static tWString TemporalUpscalerProviderToDisplay(TemporalUpscalerProvider aProv
 	{
 	case TemporalUpscalerProvider::Fsr: return _W("FidelityFX FSR 3.1");
 	case TemporalUpscalerProvider::XeSS: return _W("Intel XeSS");
+	case TemporalUpscalerProvider::MetalFX: return _W("Apple MetalFX");
 	case TemporalUpscalerProvider::Off: return TranslateOrDefault("OptionsMenu", "Off", _W("Off"));
 	}
 	return TranslateOrDefault("OptionsMenu", "Off", _W("Off"));
@@ -108,7 +109,7 @@ static TemporalUpscalerProvider GetSelectedTemporalUpscalerProvider(cWidgetCombo
 
 	cWidgetItem* pItem = apCombo->GetItem(lSelectedItem);
 	if(pItem && pItem->GetUserValue() >= (int)TemporalUpscalerProvider::Off &&
-		pItem->GetUserValue() <= (int)TemporalUpscalerProvider::XeSS)
+		pItem->GetUserValue() <= (int)TemporalUpscalerProvider::MetalFX)
 		return (TemporalUpscalerProvider)pItem->GetUserValue();
 	return TemporalUpscalerProvider::Off;
 }
@@ -242,6 +243,7 @@ cLuxMainMenu_Options::cLuxMainMenu_Options(cGuiSet *apGuiSet, cGuiSkin *apGuiSki
 	mbRebuildingTemporalUpscaler = false;
 	mbTemporalUpscalerFsrAvailable = false;
 	mbTemporalUpscalerXeSSAvailable = false;
+	mbTemporalUpscalerMetalFXAvailable = false;
 	mSuperSamplingRequestedProvider = hpl::TemporalUpscalerProvider::Off;
 	mSuperSamplingRequestedQuality = hpl::TemporalUpscalerQuality::Quality;
 	mfRenderScaleRequested = 1.0f;
@@ -1462,6 +1464,7 @@ void cLuxMainMenu_Options::SetInputValues(cResourceVarsObject& aObj)
 			const char* pReason = NULL;
 			msTemporalUpscalerFsrUnavailableReason = "";
 			msTemporalUpscalerXeSSUnavailableReason = "";
+			msTemporalUpscalerMetalFXUnavailableReason = "";
 			mbTemporalUpscalerFsrAvailable = TemporalUpscalerAvailable(TemporalUpscalerProvider::Fsr, &pReason);
 			if(mbTemporalUpscalerFsrAvailable == false)
 			{
@@ -1481,13 +1484,27 @@ void cLuxMainMenu_Options::SetInputValues(cResourceVarsObject& aObj)
 					msTemporalUpscalerXeSSUnavailableReason.c_str());
 			}
 
+			pReason = NULL;
+			mbTemporalUpscalerMetalFXAvailable = TemporalUpscalerAvailable(TemporalUpscalerProvider::MetalFX, &pReason);
+			if(mbTemporalUpscalerMetalFXAvailable == false)
+			{
+				msTemporalUpscalerMetalFXUnavailableReason = pReason ? pReason : "unavailable";
+#if defined(__APPLE__)
+				// Only worth a warning where MetalFX could exist at all.
+				HPL_Warning("Game", false, "Temporal upscaler %s unavailable: %s",
+					cString::To8Char(TemporalUpscalerProviderToDisplay(TemporalUpscalerProvider::MetalFX)).c_str(),
+					msTemporalUpscalerMetalFXUnavailableReason.c_str());
+#endif
+			}
+
 			mSuperSamplingRequestedProvider = cLuxConfigHandler::SuperSamplingProviderFromString(aObj.GetVarString("SuperSamplingProvider", "off"));
 			mSuperSamplingRequestedQuality = cLuxConfigHandler::SuperSamplingQualityFromString(aObj.GetVarString("SuperSamplingQuality", "quality"));
 			mSuperSamplingUnavailableProvider = TemporalUpscalerProvider::Off;
 
 			bool bUnavailableSavedProvider =
 				(mSuperSamplingRequestedProvider == TemporalUpscalerProvider::Fsr && mbTemporalUpscalerFsrAvailable == false) ||
-				(mSuperSamplingRequestedProvider == TemporalUpscalerProvider::XeSS && mbTemporalUpscalerXeSSAvailable == false);
+				(mSuperSamplingRequestedProvider == TemporalUpscalerProvider::XeSS && mbTemporalUpscalerXeSSAvailable == false) ||
+				(mSuperSamplingRequestedProvider == TemporalUpscalerProvider::MetalFX && mbTemporalUpscalerMetalFXAvailable == false);
 			if(bUnavailableSavedProvider)
 				mSuperSamplingUnavailableProvider = mSuperSamplingRequestedProvider;
 
@@ -1522,6 +1539,13 @@ void cLuxMainMenu_Options::SetInputValues(cResourceVarsObject& aObj)
 				pItem = mpCBTemporalUpscaler->AddItem(TemporalUpscalerProviderToDisplay(TemporalUpscalerProvider::XeSS));
 				pItem->SetUserValue((int)TemporalUpscalerProvider::XeSS);
 				if(bUnavailableSavedProvider == false && mSuperSamplingRequestedProvider == TemporalUpscalerProvider::XeSS)
+					lProvider = mpCBTemporalUpscaler->GetItemNum()-1;
+			}
+			if(mbTemporalUpscalerMetalFXAvailable)
+			{
+				pItem = mpCBTemporalUpscaler->AddItem(TemporalUpscalerProviderToDisplay(TemporalUpscalerProvider::MetalFX));
+				pItem->SetUserValue((int)TemporalUpscalerProvider::MetalFX);
+				if(bUnavailableSavedProvider == false && mSuperSamplingRequestedProvider == TemporalUpscalerProvider::MetalFX)
 					lProvider = mpCBTemporalUpscaler->GetItemNum()-1;
 			}
 			mpCBTemporalUpscaler->SetSelectedItem(lProvider, true, false);
@@ -1676,7 +1700,8 @@ void cLuxMainMenu_Options::RebuildTemporalUpscalerQualityList()
 
 	bool bProviderAvailable =
 		(mSuperSamplingRequestedProvider == TemporalUpscalerProvider::Fsr && mbTemporalUpscalerFsrAvailable) ||
-		(mSuperSamplingRequestedProvider == TemporalUpscalerProvider::XeSS && mbTemporalUpscalerXeSSAvailable);
+		(mSuperSamplingRequestedProvider == TemporalUpscalerProvider::XeSS && mbTemporalUpscalerXeSSAvailable) ||
+		(mSuperSamplingRequestedProvider == TemporalUpscalerProvider::MetalFX && mbTemporalUpscalerMetalFXAvailable);
 	TemporalUpscalerProvider aEffectiveProvider = bProviderAvailable ? mSuperSamplingRequestedProvider : TemporalUpscalerProvider::Off;
 
 	if(aEffectiveProvider == TemporalUpscalerProvider::Off)
@@ -2713,7 +2738,7 @@ bool cLuxMainMenu_Options::TemporalUpscaler_OnProviderChange(iWidget* apWidget, 
 		if(mSuperSamplingUnavailableProvider != TemporalUpscalerProvider::Off)
 			mSuperSamplingRequestedProvider = mSuperSamplingUnavailableProvider;
 	}
-	else if(lProvider >= (int)TemporalUpscalerProvider::Off && lProvider <= (int)TemporalUpscalerProvider::XeSS)
+	else if(lProvider >= (int)TemporalUpscalerProvider::Off && lProvider <= (int)TemporalUpscalerProvider::MetalFX)
 	{
 		mSuperSamplingRequestedProvider = (TemporalUpscalerProvider)lProvider;
 	}

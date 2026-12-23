@@ -189,6 +189,7 @@ struct RIMTLCmdState {
   struct mtlc_render_command_encoder render;
   struct mtlc_compute_command_encoder compute;
   struct mtlc_blit_command_encoder blit;
+  struct mtlc_acceleration_structure_command_encoder accel;
   uint32_t encoderEpoch; // bumped per encoder; residency/rebind bookkeeping
 
   // Active rendering scope.

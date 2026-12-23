@@ -25,7 +25,10 @@ TemporalReactiveMaskParams TemporalReactiveMaskDefaultParams(
     TemporalUpscalerProvider provider, bool standardRenderer,
     float sceneExposure) {
   TemporalReactiveMaskParams params;
-  if (provider == TemporalUpscalerProvider::Fsr && standardRenderer) {
+  // MetalFX consumes the same jittered [0, 1] reactive mask as FSR.
+  if ((provider == TemporalUpscalerProvider::Fsr ||
+       provider == TemporalUpscalerProvider::MetalFX) &&
+      standardRenderer) {
     const float exposure = std::isfinite(sceneExposure) && sceneExposure > 0.0f
                                ? sceneExposure
                                : 1.0f;

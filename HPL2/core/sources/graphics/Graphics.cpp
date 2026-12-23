@@ -520,6 +520,12 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
     // structures it reads.
     deviceInit.requestRayTracing = pMissingRtCapability == NULL ? 1 : 0;
     deviceInit.requestRayQuery = deviceInit.requestRayTracing;
+#if (DEVICE_IMPL_MTL)
+    // Metal has no ray-tracing pipelines (so no Hybrid), but it does have
+    // inline ray queries, which the Standard renderer's radiance cascades use.
+    if (RIIsTargetSelected(RI_DEVICE_API_MTL))
+      deviceInit.requestRayQuery = selectedAdapter.isRayQuerySupported ? 1 : 0;
+#endif
 #if (DEVICE_IMPL_VULKAN)
     // XeSS's device extensions and feature chain, which likewise have to be in
     // place before vkCreateDevice. Queried against the adapter just selected;

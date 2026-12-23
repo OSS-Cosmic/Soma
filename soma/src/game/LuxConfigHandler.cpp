@@ -319,6 +319,7 @@ tString cLuxConfigHandler::SuperSamplingProviderToString(hpl::TemporalUpscalerPr
 	{
 	case hpl::TemporalUpscalerProvider::Fsr: return "fsr";
 	case hpl::TemporalUpscalerProvider::XeSS: return "xess";
+	case hpl::TemporalUpscalerProvider::MetalFX: return "metalfx";
 	case hpl::TemporalUpscalerProvider::Off:
 	default: return "off";
 	}
@@ -329,6 +330,7 @@ hpl::TemporalUpscalerProvider cLuxConfigHandler::SuperSamplingProviderFromString
 	tString sValue = cString::ToLowerCase(asValue);
 	if(sValue=="fsr") return hpl::TemporalUpscalerProvider::Fsr;
 	if(sValue=="xess") return hpl::TemporalUpscalerProvider::XeSS;
+	if(sValue=="metalfx") return hpl::TemporalUpscalerProvider::MetalFX;
 	return hpl::TemporalUpscalerProvider::Off;
 }
 

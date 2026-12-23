@@ -75,6 +75,7 @@ public:
 
 	tString msCallbackFunc;
 	tString msConnectionStateChangeCallback;
+	bool mbCollideCallbackSetup = false;
 
 	tString msInteractCallback;
 	bool mbInteractCallbackRemove;
@@ -250,6 +251,10 @@ public:
 	/** Connects to the entities named by ConnectedEntity (retail iLuxEntity::SetupEntityConnection).
 	 * Call once every map entity exists. */
 	void SetupEntityConnection();
+	/** Registers the CC_Entities / CC_Funcs callbacks (retail iLuxEntity::SetupCollideCallbacks).
+	 * Run lazily on the first update, once the map is current: map changes clear the
+	 * player's callbacks after the new map has loaded. */
+	void SetupCollideCallbacks();
 
 	////////////////
 	// Debug
@@ -312,6 +317,7 @@ protected:
 	// HPL3 map collide callbacks: CC_Entities (children, '*' wildcards) paired with CC_Funcs.
 	tStringVec mvCCEntities;
 	tStringVec mvCCFuncs;
+	bool mbCollideCallbackSetup = false;
 	bool mbConnectedEntityInvertState = false;
 	int mlConnectedEntityStatesUsed = 0;
 

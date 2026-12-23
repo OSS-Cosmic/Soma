@@ -108,6 +108,7 @@ void iLuxEntity::UpdateLogic(float afTimeStep)
 	//////////////////////
 	// Normal update
 	UpdateScriptedMovement(afTimeStep);
+	if(!mbCollideCallbackSetup) SetupCollideCallbacks();
 	UpdateCheckCollideCallback(afTimeStep);
 	UpdatePlayerLookAt(afTimeStep);
 
@@ -283,6 +284,15 @@ void iLuxEntity::SetupEntityConnection()
 			AddConnection("Main", pEntity, mbConnectedEntityInvertState, mlConnectedEntityStatesUsed, "");
 	}
 	mvConnectedEntityNames.clear();
+}
+
+//-----------------------------------------------------------------------
+
+void iLuxEntity::SetupCollideCallbacks()
+{
+	// Retail runs this from iLuxEntity::Update. Flag is saved so used-up triggers stay removed.
+	mbCollideCallbackSetup = true;
+	std::vector<iLuxEntity*> vEntities;
 
 	// CC_Entities[i] calls CC_Funcs[i] (the last function covers any extra
 	// entities) when it collides with this entity, entering and leaving.
@@ -589,6 +599,7 @@ kSerializeVar(msParentName, eSerializeType_String)
 
 kSerializeVar(msCallbackFunc, eSerializeType_String)
 kSerializeVar(msConnectionStateChangeCallback, eSerializeType_String)
+kSerializeVar(mbCollideCallbackSetup, eSerializeType_Bool)
 
 kSerializeVar(msInteractCallback,eSerializeType_String)
 kSerializeVar(mbInteractCallbackRemove,eSerializeType_Bool)
@@ -621,6 +632,7 @@ void iLuxEntity::SaveToSaveData(iLuxEntity_SaveData* apSaveData)
 
 	kCopyToVar(apSaveData, msCallbackFunc);
 	kCopyToVar(apSaveData, msConnectionStateChangeCallback);
+	kCopyToVar(apSaveData, mbCollideCallbackSetup);
 
 	kCopyToVar(apSaveData, msInteractCallback);
 	kCopyToVar(apSaveData, mbInteractCallbackRemove);
@@ -662,6 +674,7 @@ void iLuxEntity::LoadFromSaveData(iLuxEntity_SaveData* apSaveData)
 
 	kCopyFromVar(apSaveData, msCallbackFunc);
 	kCopyFromVar(apSaveData, msConnectionStateChangeCallback);
+	kCopyFromVar(apSaveData, mbCollideCallbackSetup);
 
 	kCopyFromVar(apSaveData, msInteractCallback);
 	kCopyFromVar(apSaveData, mbInteractCallbackRemove);

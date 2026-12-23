@@ -373,9 +373,8 @@ public Texture2D<float4> gDissolveMap HPL_REGISTER(t0, space80);
 
 
 // Scene top-level acceleration structure (TLAS). Pushed on set 1
-// per-dispatch (the TLAS is rebuilt every frame). Slang cannot target Metal
-// ray tracing, so the Metal (Standard renderer only) build omits it.
-#if !defined(METAL)
+// per-dispatch (the TLAS is rebuilt every frame). On Metal it is an
+// instance acceleration structure bound per dispatch (inline intersection
+// queries only; there are no ray-tracing pipelines).
 [vk::binding(kBindingTlas, 1)]
 public RaytracingAccelerationStructure gRtAccel;
-#endif

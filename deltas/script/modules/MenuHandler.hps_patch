@@ -2,7 +2,7 @@
 # target script/modules/MenuHandler.hps
 # eol crlf
 # base-sha256 ea3c0025356073957b826eb407bdcc844967f64ea8b06d8b675ba2b593013c7e
-# result-sha256 ce109857d1d028b45de3e0b9b3ba7ae3a7d027e201e25235713393ab5c4002aa
+# result-sha256 03fe7ec20cd73f6d3b2d0c9444cc789c3210e8be3de0d5d730a8851a6349b2c3
 --- a/script/modules/MenuHandler.hps
 +++ b/script/modules/MenuHandler.hps
 @@ -62,9 +62,9 @@
@@ -18,7 +18,7 @@
  const cVector2f kOptionsVideoGammaBgSize = cVector2f(680, 140);
  const cVector2f kOptionsBgBorderSize = cVector2f(680, 42.5);
  const cVector2f kInputBgSize = cVector2f(680, 220);
-@@ -4630,17 +4630,28 @@
+@@ -4630,17 +4630,29 @@
  	{
  		array<tString> vDisplayValues = { "Fullscreen", "Windowed", "Borderless" };
  		array<tString> vVSyncValues = { "On", "Adaptive", "Off" };
@@ -31,6 +31,7 @@
 +		array<tString> vUpscalerIds = { "off" };
 +		if(cLux_IsSuperSamplingProviderAvailable("fsr"))	{ vUpscalerValues.insertLast("FSR");	vUpscalerIds.insertLast("fsr"); }
 +		if(cLux_IsSuperSamplingProviderAvailable("xess"))	{ vUpscalerValues.insertLast("XESS");	vUpscalerIds.insertLast("xess"); }
++		if(cLux_IsSuperSamplingProviderAvailable("metalfx"))	{ vUpscalerValues.insertLast("METALFX");	vUpscalerIds.insertLast("metalfx"); }
 +		array<tString> vUpscalerQualityValues = { "NativeAA", "Quality", "Balanced", "Performance", "UltraPerformance" };
 +		array<tString> vUpscalerQualityIds = { "native_aa", "quality", "balanced", "performance", "ultra_performance" };
  	
@@ -50,7 +51,7 @@
  		
  		
  		////////////////////////////////////
-@@ -4734,25 +4745,6 @@
+@@ -4734,25 +4746,6 @@
  			msSelectedVideoDisplayButton = OptionMenu_UpdateFocus("RefreshRate", msSelectedVideoDisplayButton);
  		}
  		
@@ -76,7 +77,7 @@
  
  		/////////////////
  		// FOV
-@@ -4777,6 +4769,71 @@
+@@ -4777,6 +4770,71 @@
  			}
  
  			msSelectedVideoDisplayButton = OptionMenu_UpdateFocus("FOV", msSelectedVideoDisplayButton);
@@ -148,7 +149,7 @@
  		}
  
  		/////////////////
-@@ -4990,6 +5047,7 @@
+@@ -4990,6 +5048,7 @@
  			
  			msSelectedVideoWorldButton = OptionMenu_UpdateFocus("Refraction", msSelectedVideoWorldButton);
  		}
@@ -156,7 +157,7 @@
  		/*
  		/////////////////
  		// Tesselation
-@@ -5056,7 +5114,10 @@
+@@ -5056,7 +5115,10 @@
  	{
  		array<tString> vDOFValues = {"Low", "Medium", "High"};
  		OptionMenu_UpdateExtraWidth("DepthOfField", false);
@@ -168,7 +169,7 @@
  		OptionMenu_UpdateExtraWidth("Bloom", true);
  		OptionMenu_UpdateExtraButtonWidth_Toggle();
  		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vDOFValues);
-@@ -5094,17 +5155,36 @@
+@@ -5094,17 +5156,36 @@
  		lY++;
  		{
  			//////////////
@@ -210,7 +211,7 @@
  		}
  
  		/////////////////
-@@ -5517,7 +5597,7 @@
+@@ -5517,7 +5598,7 @@
  		case eGraphicSettings_High:
  			if(abSkipOnHigh) return;
  
@@ -219,7 +220,7 @@
  			mpConfig.SetInt("Graphics", "TextureFilter", 2);
  			mpConfig.SetInt("Graphics", "TextureAnisotropy", 16);
  			mpConfig.SetBool("Graphics", "ShadowsActive", true);
-@@ -5526,6 +5606,8 @@
+@@ -5526,6 +5607,8 @@
  			mpConfig.SetBool("Graphics", "Refraction", true);
  			mpConfig.SetInt("Graphics", "DepthOfFieldQuality", 2);
  			mpConfig.SetBool("Graphics", "SSAOActive", true);
@@ -228,7 +229,7 @@
  			mpConfig.SetBool("Graphics", "BloomActive", true);
  			if(mpConfig.GetInt("Screen", "RefreshRate", 0) == 30) mpConfig.SetInt("Screen", "RefreshRate", 60);
  			if(lBaseQuality >= 4) mpConfig.SetString("Screen", "Vsync", "true");
-@@ -5541,6 +5623,8 @@
+@@ -5541,6 +5624,8 @@
  			mpConfig.SetBool("Graphics", "Refraction", true);
  			mpConfig.SetInt("Graphics", "DepthOfFieldQuality", 1);
  			mpConfig.SetBool("Graphics", "SSAOActive", true);
@@ -237,7 +238,7 @@
  			mpConfig.SetBool("Graphics", "BloomActive", true);
  			if(mpConfig.GetInt("Screen", "RefreshRate", 0) == 30) mpConfig.SetInt("Screen", "RefreshRate", 60);
  			mpConfig.SetString("Screen", "Vsync", "false");
-@@ -5555,6 +5639,7 @@
+@@ -5555,6 +5640,7 @@
  			mpConfig.SetBool("Graphics", "Refraction", false);
  			mpConfig.SetInt("Graphics", "DepthOfFieldQuality", 0);
  			mpConfig.SetBool("Graphics", "SSAOActive", false);

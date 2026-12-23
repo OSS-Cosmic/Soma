@@ -3,6 +3,11 @@
 // loaded with dlopen from the executable's library path (libs/), so the port
 // builds and runs without them; sound events are then silent.
 //
+// macOS: the game's FMOD Ex is x86_64 only (Soma.app/Contents/Frameworks,
+// copied into libs/ by deploy.sh) and cannot load into the arm64 game, so the
+// calls are forwarded to SomaFmodHost, an x86_64 helper run by Rosetta
+// (soma/src/fmodhost/).
+//
 // Behaviour follows retail cLowLevelSoundFmod / cFmodSoundEvent
 // (Soma.bin.x86_64): EventSystem init flags 0x80, positions passed as is and
 // the listener forward/up negated (FMOD is left handed). Projects

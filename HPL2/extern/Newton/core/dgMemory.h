@@ -75,7 +75,10 @@ dgInt32 dgGetMemoryUsed ();
 
 class dgMemoryAllocator
 {
-	#ifdef __x86_64__
+	// Any 64-bit target, not just x86-64: a cache entry's two links plus the
+	// dgMemoryInfo stored before each block need more than 32 bytes there,
+	// and with 5 bits the m_prev link overwrites dgMemoryInfo::m_ptr (arm64).
+	#if defined(__LP64__) || defined(_WIN64)
 		#define DG_MEMORY_GRANULARITY_BITS		6
 	#else
 		#define DG_MEMORY_GRANULARITY_BITS		5

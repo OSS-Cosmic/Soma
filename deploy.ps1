@@ -13,7 +13,7 @@ Options:
     -Resources, --resources <mode>   copy | merge | none (default: copy)
     -NoGameAssets, --no-game-assets  Skip the installed-game asset copy
     -Output, --output <dir>          Parent of the configuration directories (default build-premake\soma)
-    -Overlay, --overlay <dir>        Redux resource overlay directory (default soma\resources)
+    -Overlay, --overlay <dir>        Delta overlay directory (default deltas)
     -Help, --help                    Show this help
 
 Examples:
@@ -253,7 +253,7 @@ while ($index -lt $scriptArgs.Count) {
 }
 
 if (-not $output) { $output = Join-Path $root ("build-premake\{0}" -f $product) }
-if (-not $overlay) { $overlay = Join-Path $root ("{0}\resources" -f $product) }
+if (-not $overlay) { $overlay = Join-Path $root 'deltas' }
 
 if ([System.Environment]::OSVersion.Platform -ne [System.PlatformID]::Win32NT) {
     throw 'deploy.ps1 must be run on Windows.'

@@ -1,6 +1,10 @@
 #include "LuxStateArchive.h"
 
 #include <charconv>
+#include <limits>
+#include <locale>
+#include <sstream>
+#include <type_traits>
 
 namespace {
 
@@ -38,7 +42,20 @@ template <class T> std::string Join(const T *apX, size_t alNum) {
   char vBuffer[64];
   for (size_t i = 0; i < alNum; ++i) {
     if (i) sOut += ' ';
-    sOut.append(vBuffer, std::to_chars(vBuffer, vBuffer + sizeof(vBuffer), apX[i]).ptr);
+#if defined(__APPLE__)
+    // Apple's libc++ gates floating-point to_chars (macOS 13.3) and
+    // from_chars (macOS 26) behind newer OS versions than we target.
+    if constexpr (std::is_floating_point_v<T>) {
+      std::ostringstream oStream;
+      oStream.imbue(std::locale::classic());
+      oStream.precision(std::numeric_limits<T>::max_digits10);
+      oStream << apX[i];
+      sOut += oStream.str();
+    } else
+#endif
+    {
+      sOut.append(vBuffer, std::to_chars(vBuffer, vBuffer + sizeof(vBuffer), apX[i]).ptr);
+    }
   }
   return sOut;
 }
@@ -49,10 +66,24 @@ template <class T> bool Split(const std::string &asText, std::vector<T> &avOut) 
     while (p < pEnd && *p == ' ') ++p;
     if (p == pEnd) return true;
     T x{};
-    auto result = std::from_chars(p, pEnd, x);
-    if (result.ec != std::errc()) return false;
-    avOut.push_back(x);
-    p = result.ptr;
+#if defined(__APPLE__)
+    if constexpr (std::is_floating_point_v<T>) {
+      const char *pToken = p;
+      while (pToken < pEnd && *pToken != ' ') ++pToken;
+      std::istringstream iStream(std::string(p, pToken));
+      iStream.imbue(std::locale::classic());
+      iStream >> x;
+      if (iStream.fail() || iStream.peek() != std::char_traits<char>::eof()) return false;
+      avOut.push_back(x);
+      p = pToken;
+    } else
+#endif
+    {
+      auto result = std::from_chars(p, pEnd, x);
+      if (result.ec != std::errc()) return false;
+      avOut.push_back(x);
+      p = result.ptr;
+    }
   }
 }
 

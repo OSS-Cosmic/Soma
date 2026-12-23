@@ -544,6 +544,10 @@ struct RIDevice {
       // encoder names, so every encoder that binds gBindless also declares
       // these with useResources. Owned; RIMTL.cpp.
       struct RIMTLResidency *residency;
+      // Every live acceleration structure. A TLAS reaches its BLASes by
+      // resource ID, so encoders that build or trace one declare all of these
+      // with useResources. Owned; RIMTL.cpp.
+      struct RIMTLResidency *accelResidency;
       uint8_t hasUnifiedMemory : 1;
     } mtl;
 #endif
@@ -646,7 +650,7 @@ inline bool RIAccelStructure::isEmpty() const {
 #endif
 #if (DEVICE_IMPL_MTL)
   if (RIIsTargetSelected(RI_DEVICE_API_MTL))
-    return true; // no Metal ray tracing
+    return mtlc_acceleration_structure_is_nil(mtl.structure);
 #endif
   HPL_Assert(false, "unhandled backend");
   return true;

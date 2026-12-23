@@ -599,11 +599,18 @@ newoption {
 }
 
 -- Folders whose shaders only the Hybrid (ray-traced) renderer loads. The
--- Metal backend runs the Standard raster renderer only (Slang cannot target
--- Metal ray tracing), so these sources are not compiled to MSL.
+-- Metal backend runs the Standard renderer only (no ray-tracing pipelines),
+-- so these sources are not compiled to MSL. Radiance cascades (RC) use inline
+-- ray queries, which Metal supports, so they are compiled.
 local SLANG_METAL_SKIP_DIRS = {
     "PathTracer", "DirectLighting", "Probe", "VBuffer", "Composite",
-    "Translucent", "Water", "Particle", "RC/RayQuery",
+    "Translucent", "Water", "Particle",
+}
+-- Files under a skipped folder that the Standard renderer still loads.
+-- LightGridBuildPass bins lights for the Standard renderer
+-- (StandardRenderer.cpp) and uses no ray queries.
+local SLANG_METAL_KEEP_FILES = {
+    "DirectLighting/LightGridBuildPass.cs.slang",
 }
 -- Ray-tracing file suffixes and entry stages, likewise skipped.
 local SLANG_METAL_SKIP_SUFFIXES = {
@@ -617,6 +624,9 @@ local SLANG_METAL_RT_STAGES = {
 
 local function slang_metal_wanted(src, file)
     local rel = path.getrelative(src, file):gsub("\\", "/")
+    for _, keep in ipairs(SLANG_METAL_KEEP_FILES) do
+        if rel == keep then return true end
+    end
     for _, dir in ipairs(SLANG_METAL_SKIP_DIRS) do
         if rel:sub(1, #dir + 1) == dir .. "/" then return false end
     end

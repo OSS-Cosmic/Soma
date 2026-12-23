@@ -312,6 +312,7 @@ function link_engine(target_layout, product)
         -- archives need: their CMake target link lists do not travel with a .a.
         links {
             "Metal.framework",
+            "MetalFX.framework",           -- cMetalFxUpscaler (macOS 13+, the deployment floor)
             "QuartzCore.framework",
             "Foundation.framework",
             "CoreServices.framework",

@@ -19,6 +19,7 @@
 
 #include "LuxHelpFuncs.h"
 #include "system/Trace.h"
+#include "sound/SoundEvent.h"
 
 #include "LuxMapHandler.h"
 #include "LuxPlayer.h"
@@ -166,6 +167,18 @@ bool cLuxHelpFuncs::PlayGuiSoundData(const tString& asName,eSoundEntryType aDest
 									cLuxSoundExtraData *apOutputData)
 {
 	if(asName=="") return false;
+
+	// Retail: a name without extension is an FMOD event ("project/group/event").
+	if(cString::GetFileExt(asName) == "")
+	{
+		iSoundEventSystem *pEvents = Interface<iSoundEventSystem>::Get();
+		if(pEvents && pEvents->EventExists(asName) &&
+		   pEvents->PlayOneShot(asName, afVolMul, true, cVector3f(0,0,1)))
+		{
+			if(apOutputData) apOutputData->mpSoundEntry = NULL;
+			return true;
+		}
+	}
 
 	cSoundHandler *pSoundHandler = Interface<cEngine>::Get()->GetSound()->GetSoundHandler();
 	cResources *pResources = Interface<cEngine>::Get()->GetResources();
