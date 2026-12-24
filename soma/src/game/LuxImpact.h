@@ -8,3 +8,9 @@ inline float LuxImpactEnergy(float a, float b, float speed)
 	const float mass = a == 0 ? b : b == 0 ? a : a * b / (a + b);
 	return 0.5f * mass * speed * speed;
 }
+
+// A prop with break data breaks when its health runs out.
+inline bool LuxBreaksAtHealth(bool hasBreakData, float health)
+{
+	return hasBreakData && health <= 0;
+}

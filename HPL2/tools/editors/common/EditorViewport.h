@@ -291,7 +291,7 @@ public:
 	static const cVector2f& GetCamPlanes() { return mvCamPlanes; }
 
 	// User display gamma fed to the tonemap, matching the game's
-	// Graphics/Gamma setting (see cLuxMapHandler::RefreshToneMapGamma).
+	// Graphics/Gamma setting.
 	// Shared by every viewport; 1.0 = no-op. Persisted per editor (LevelEditor
 	// stores it as Options/DisplayGamma in LevelEditor.cfg).
 	static void SetDisplayGamma(float afX) { mfDisplayGamma = afX; }

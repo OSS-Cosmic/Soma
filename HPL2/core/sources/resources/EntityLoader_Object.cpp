@@ -462,9 +462,10 @@ namespace hpl {
 			//Create entity
 			mpEntity = apWorld->CreateMeshEntity(asName, mpMesh, mbLoadAsStatic);
 			// Entities take OnEntity decals only, also when loaded static
-			// (StaticProp), as in the HPL3 editor.
+			// (StaticProp), as in the HPL3 editor. An instance can opt out.
+			const bool bAffectedByDecal = apInstanceVars==NULL || apInstanceVars->GetVarBool("IsAffectedByDecal", true);
 			for(int i=0; i<mpEntity->GetSubMeshEntityNum(); ++i)
-				mpEntity->GetSubMeshEntity(i)->SetDecalReceiverCategory(eDecalReceiver_Entity);
+				mpEntity->GetSubMeshEntity(i)->SetDecalReceiverCategory(bAffectedByDecal ? eDecalReceiver_Entity : eDecalReceiver_None);
 			
 			if(mpMesh->GetSkeleton()!=NULL)
 				mpEntity->SetMatrix(cMath::MatrixScale(mvScale));

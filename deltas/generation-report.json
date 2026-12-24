@@ -24,6 +24,13 @@
       "removed": 0
     },
     {
+      "patch": "entities/oceanbottom/special/03_03_elevator_cage/03_03_elevator_cable_100m.ent_delta",
+      "target": "entities/oceanbottom/special/03_03_elevator_cage/03_03_elevator_cable_100m.ent",
+      "added": 0,
+      "modified": 32,
+      "removed": 0
+    },
+    {
       "patch": "entities/oceanbottom/special/03_03_elevator_cage/03_03_elevator_cage_spot.ent_delta",
       "target": "entities/oceanbottom/special/03_03_elevator_cage/03_03_elevator_cage_spot.ent",
       "added": 0,
@@ -306,9 +313,9 @@
     {
       "patch": "maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.map_delta",
       "target": "maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hpm",
-      "added": 222,
-      "modified": 363,
-      "removed": 235
+      "added": 216,
+      "modified": 367,
+      "removed": 252
     },
     {
       "patch": "maps/chapter01/01_03_upsilon_outside/01_03_upsilon_outside.map_delta",
@@ -342,7 +349,7 @@
       "patch": "maps/chapter03/03_03_omicron_descent/03_03_omicron_descent.map_delta",
       "target": "maps/chapter03/03_03_omicron_descent/03_03_omicron_descent.hpm",
       "added": 0,
-      "modified": 0,
+      "modified": 1,
       "removed": 4
     },
     {
@@ -361,6 +368,12 @@
       "removed_lines": 1
     },
     {
+      "patch": "maps/chapter03/03_03_omicron_descent/03_03_omicron_descent.hps_patch",
+      "target": "maps/chapter03/03_03_omicron_descent/03_03_omicron_descent.hps",
+      "added_lines": 29,
+      "removed_lines": 5
+    },
+    {
       "patch": "script/custom_depth/helper_custom_depth_imgui/helper_imgui_options.hps_patch",
       "target": "script/custom_depth/helper_custom_depth_imgui/helper_imgui_options.hps",
       "added_lines": 109,
@@ -369,8 +382,8 @@
     {
       "patch": "script/modules/MenuHandler.hps_patch",
       "target": "script/modules/MenuHandler.hps",
-      "added_lines": 489,
-      "removed_lines": 591
+      "added_lines": 520,
+      "removed_lines": 775
     }
   ],
   "new_files": [
@@ -450,6 +463,10 @@
     "entities/oceanbottom/lamp/pole_lantern_large/pole_lantern_large_PointLight_1_sm0_glow_4148db62.dds",
     "entities/oceanbottom/lamp/pole_lantern_large/pole_lantern_large_PointLight_1_sm0_lobe_d6e57368.dds",
     "entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight.ent",
+    "entities/oceanbottom/special/03_03_elevator_cage/03_03_elevator_cage_spot_baked.ent",
+    "entities/oceanbottom/special/03_03_elevator_cage/03_03_elevator_cage_spot_baked_CylinderLight_1_sm1_0311be4c.dds",
+    "entities/oceanbottom/special/03_03_elevator_cage/03_03_elevator_cage_spot_baked_CylinderLight_1_sm1_glow_53266c93.dds",
+    "entities/oceanbottom/special/03_03_elevator_cage/03_03_elevator_cage_spot_baked_CylinderLight_1_sm1_lobe_636f79b0.dds",
     "entities/shipwreck/lamp/sunken_warning/sunken_warning01_baked.ent",
     "entities/shipwreck/lamp/sunken_warning/sunken_warning01_baked_PointLight_1_sm0_27544da7.dds",
     "entities/shipwreck/lamp/sunken_warning/sunken_warning01_baked_PointLight_1_sm0_glow_e823dc34.dds",
@@ -490,6 +507,8 @@
     "entities/station/lamp/ceiling_theta_large/ceiling_theta_large_yellow_cylinder.ent",
     "entities/station/lamp/ceiling_theta_large/ceiling_theta_large_yellow_cylinder_CylinderLight_1_7ef1c2a6.dds",
     "entities/station/lamp/desk_lamp/desk_lamp_dual_bulb.ent",
+    "entities/station/lamp/desk_lamp/desk_lamp_no_sound_cylinder.ent",
+    "entities/station/lamp/desk_lamp/desk_lamp_no_sound_cylinder_CylinderLight_1_3e033db0.dds",
     "entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight.ent",
     "entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight_dim.ent",
     "entities/station/lamp/electrical_lamp_small/electrical_lamp_small_arealight.ent",
@@ -536,6 +555,8 @@
     "entities/station/lamp/wall_long_skinny/wall_long_skinny_white_baked_CylinderLight_1_sm0_0f3eefac.dds",
     "entities/station/lamp/wall_long_skinny/wall_long_skinny_white_baked_CylinderLight_1_sm0_glow_9d5202e2.dds",
     "entities/station/lamp/wall_long_skinny/wall_long_skinny_white_baked_CylinderLight_1_sm0_lobe_6bd4104e.dds",
+    "entities/station/lamp/wall_medium/wall_medium_cylinder.ent",
+    "entities/station/lamp/wall_medium/wall_medium_cylinder_CylinderLight_1_f8de4523.dds",
     "entities/station/lamp/wall_medium/wall_medium_half_gobo.dds",
     "entities/station/lamp/wall_small/wall_small_baked.ent",
     "entities/station/lamp/wall_small/wall_small_baked_PointLight_1_sm0_1fcb3441.dds",

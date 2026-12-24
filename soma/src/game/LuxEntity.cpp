@@ -716,3 +716,41 @@ void iLuxEntity::AddComponent(iLuxEntityComponent* component) {
  mvComponents.push_back(component);
  }
 }
+
+//-----------------------------------------------------------------------
+
+// In doubles, like retail: scripts add these up over thousands of steps, and a rounding
+// error in the rotation is multiplied by the distance from the origin.
+cMatrixf iLuxEntity::GetAttachmentMovement(const cMatrixf &a_mtxNew, const cMatrixf &a_mtxPrev)
+{
+	const auto &n = a_mtxNew.m;
+	const auto &p = a_mtxPrev.m;
+
+	// Rows of the inverse are the cross products of the columns over the determinant.
+	double vInv[3][3];
+	for(int r=0; r<3; ++r)
+	{
+		const int c1 = (r+1)%3, c2 = (r+2)%3;
+		for(int c=0; c<3; ++c)
+		{
+			const int r1 = (c+1)%3, r2 = (c+2)%3;
+			vInv[r][c] = double(p[r1][c1])*p[r2][c2] - double(p[r2][c1])*p[r1][c2];
+		}
+	}
+	const double fDet = p[0][0]*vInv[0][0] + p[1][0]*vInv[0][1] + p[2][0]*vInv[0][2];
+	if(fDet == 0) return cMatrixf::Identity;
+
+	cMatrixf mtxOut = cMatrixf::Identity;
+	for(int r=0; r<3; ++r)
+	{
+		double fTrans = n[r][3];
+		for(int c=0; c<3; ++c)
+		{
+			const double fRot = (n[r][0]*vInv[0][c] + n[r][1]*vInv[1][c] + n[r][2]*vInv[2][c]) / fDet;
+			fTrans -= fRot * p[c][3];
+			mtxOut.m[r][c] = float(fRot);
+		}
+		mtxOut.m[r][3] = float(fTrans);
+	}
+	return mtxOut;
+}

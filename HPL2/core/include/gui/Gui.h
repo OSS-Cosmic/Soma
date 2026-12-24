@@ -155,10 +155,6 @@ namespace hpl {
 		cResources* GetResources(){ return mpResources;}
 		cInput*	GetInput() { return mpInput; }
 
-		// User display gamma (1.0 = identity) for eGuiMaterial_GammaPreview. The
-		// UI draws after the tonemap, so nothing else in it is affected by gamma.
-		void SetDisplayGamma(float afX) { mfDisplayGamma = afX; }
-		float GetDisplayGamma() const { return mfDisplayGamma; }
 
 
 
@@ -188,8 +184,6 @@ namespace hpl {
 		tGuiSkinAttributeMap m_mapSkinAttributeStrings;
 
 		unsigned long mlLastRenderTime;
-
-		float mfDisplayGamma = 1.0f;
 	};
 
 };

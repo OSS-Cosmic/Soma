@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <span>
+#include <unordered_map>
 
 namespace hpl {
 class cFrustum;
@@ -26,12 +27,15 @@ public:
   bool LoadData();
   void DestroyData();
 
-  // Per viewport, shared by the two environment layers within one frame.
-  // Cache the submitted slot, since later draws can grow the scratch buffers.
-  struct EnvironmentDraw {
+  // One object's submitted geometry, shared by its two depth of field layers
+  // within one viewport and frame: building it again would advance the
+  // object's animation twice, and later draws can grow the scratch buffers.
+  struct SubmittedDraw {
     uint32_t slot = UINT32_MAX;
     uint32_t indexCount = 0;
   };
+
+  using SubmittedDraws = std::unordered_map<iRenderable *, SubmittedDraw>;
 
   // Refraction source and the caller's rendering scope. Render opens the
   // scope with begin() and closes it with end(); a refractive emitter closes
@@ -45,7 +49,9 @@ public:
     RITexture *sceneCopy = nullptr;
     RITextureView *sceneCopyView = nullptr;
     bool *sceneCopyInitialized = nullptr;
-    EnvironmentDraw *environment = nullptr;
+    bool environment = false;
+    // Set when the objects may be drawn again this frame.
+    SubmittedDraws *submitted = nullptr;
     float focusEnd = 0;
     float focusScale = 0; // positive for the far layer, negative for the near layer
     // The caller already opened the scope (shared with other passes) and will

@@ -22,6 +22,7 @@
 
 #include "engine/Updateable.h"
 #include "engine/EngineInitVars.h"
+#include "system/Event.h"
 
 namespace hpl {
 
@@ -29,6 +30,8 @@ namespace hpl {
 	class cResources;
 	class cSoundHandler;
 	class cMusicHandler;
+
+	class cSettingsChange;
 
 	class cSound : public iUpdateable
 	{
@@ -46,6 +49,7 @@ namespace hpl {
 		
 	private:
 		iLowLevelSound *mpLowLevelSound;
+		Event<cSettingsChange&>::Handler mSettingsHandler;
 		cResources* mpResources;
 		cSoundHandler* mpSoundHandler;
 		cMusicHandler* mpMusicHandler;

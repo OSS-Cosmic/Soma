@@ -36,6 +36,7 @@ public:
 	// iUpdateable / iLuxUpdateable
 	void OnStart();
 	void Reset();
+	void LoadUserConfig();
 	void Update(float afTimeStep);
 	void OnDraw(float afFrameTime);
 	void OnMapEnter(cLuxMap *apMap);

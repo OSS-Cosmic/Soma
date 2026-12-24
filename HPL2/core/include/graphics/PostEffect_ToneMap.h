@@ -41,8 +41,8 @@ public:
 
     kPostEffectParamsClassInit(cPostEffectParams_ToneMap)
 
-    // User display-gamma (1.0 = identity), applied after the sRGB encode;
-    // authored game-side in cLuxConfigHandler. Scene brightness comes from the
+    // Gamma of this view (1.0 = identity), applied after the sRGB encode on top
+    // of the user's cSettings::display.gamma. Scene brightness comes from the
     // per-map tone mapping (SetToneMapping), not from this.
     float mfGamma;
 };

@@ -628,8 +628,14 @@ bool cLuxMap::SetupScriptClass()
 		pScript->GetContext()->SetArgObject(0, this);
 		pScript->ExecutePrepared("SetupBaseInterface");
 	}
-	if(pScript->PrepareMethod("void Setup()")) pScript->ExecutePrepared("Setup");
 	return true;
+}
+
+void cLuxMap::RunSetup()
+{
+	if(mbScriptClass==false) return;
+	cSqScript *pScript = dynamic_cast<cSqScript*>(mpScript.Get());
+	if(pScript && pScript->PrepareMethod("void Setup()")) pScript->ExecutePrepared("Setup");
 }
 
 void cLuxMap::RunScriptAction(int alAction, bool abPressed)
@@ -658,6 +664,14 @@ void cLuxMap::RunScriptOnGui(float afTimeStep)
 bool cLuxMap::RunScriptPropGui(const tString& asFunc, const tString& asEntity, float afTimeStep)
 {
 	if(mbScriptClass==false || asFunc.empty()) return false;
+
+	// "$Func": a global function of the script helpers, not a method of the map class.
+	if(asFunc.find('$') != tString::npos)
+	{
+		return LuxCallMapScript("void", asFunc, "const tString &in asEntityName, float afTimeStep",
+								[&](asIScriptContext *apCtx) { apCtx->SetArgObject(0, (void*)&asEntity); apCtx->SetArgFloat(1, afTimeStep); });
+	}
+
 	cSqScript *pScript = dynamic_cast<cSqScript*>(mpScript.Get());
 	if(pScript==NULL || pScript->PrepareMethod("void " + asFunc + "(const tString&in, float)")==NULL) return false;
 	tString sEntity = asEntity;
@@ -678,6 +692,7 @@ bool cLuxMap::RecompileScript(tString *apOutput)
 		mpScript = mpEngine->GetResources()->GetScriptManager()->CreateScript(sScriptFile, apOutput);
 		mbScriptClass = false;
 		SetupScriptClass();
+		RunSetup();
 
 		return mpScript.IsValid();
 	}

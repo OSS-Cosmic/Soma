@@ -18,6 +18,8 @@
  */
 
 #include "resources/MaterialManager.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
 #include "resources/HpmMapAdapter.h"
 #include "graphics/Image.h"
 
@@ -78,9 +80,13 @@ namespace hpl {
 		mpGraphics = apGraphics;
 		mpResources = apResources;
 
-		mlTextureSizeDownScaleLevel =0;
-		mTextureFilter = eTextureFilter_Bilinear;
-		mfTextureAnisotropy = 1.0f;
+		if(cSettings *pSettings = Interface<cSettings>::Get())
+		{
+			mSettingsHandler = Event<cSettingsChange&>::Handler([this](cSettingsChange& aChange) {
+				if(aChange.Has(eSetting_TextureFilter)) ApplyTextureFilter(Interface<cSettings>::Get()->graphics.textureFilter);
+			});
+			mSettingsHandler.Connect(pSettings->OnChanged());
+		}
 
 		mbDisableRenderDataLoading = false;
 
@@ -154,11 +160,8 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cMaterialManager::SetTextureFilter(eTextureFilter aFilter)
+	void cMaterialManager::ApplyTextureFilter(eTextureFilter aFilter)
 	{
-		if(aFilter == mTextureFilter) return;
-		mTextureFilter = aFilter;
-
 		tResourceBaseMapIt it = m_mapResources.begin();
 		for(; it != m_mapResources.end(); ++it)
 		{
@@ -309,10 +312,10 @@ namespace hpl {
 		//Log("Material %s\n",asName.c_str());
 		
 		// Per-material sampler state (applied uniformly to all bindings).
-		// Wrap is taken from the first texture entry that specifies it; filter and
-		// anisotropy come from the cMaterialManager's global setting.
-		pMat->setTextureFilter(mTextureFilter);
-		pMat->SetTextureAnisotropy(mfTextureAnisotropy);
+		// Wrap is taken from the first texture entry that specifies it; filter is
+		// the user's setting.
+		pMat->setTextureFilter(Interface<cSettings>::Get()->graphics.textureFilter);
+		pMat->SetTextureAnisotropy(1.0f);
 
 		for(int i=0; i< pMatType->GetUsedTextureNum(); ++i)
 		{
@@ -371,9 +374,10 @@ namespace hpl {
 							|| (pUsedTexture->mType == eMaterialTexture_DiffuseBottom)
 							|| (pUsedTexture->mType == eMaterialTexture_Illumination);
 
+			const unsigned int lDownScaleLevel = Interface<cSettings>::Get()->graphics.textureQuality;
 			if(animMode != eTextureAnimMode_None)
 			{
-				pImage = mpResources->GetTextureManager()->CreateAnimImage(sFile,bMipMaps,type,eTextureUsage_Normal,mlTextureSizeDownScaleLevel, bSRGB, animMode, fFrameTime);
+				pImage = mpResources->GetTextureManager()->CreateAnimImage(sFile,bMipMaps,type,eTextureUsage_Normal,lDownScaleLevel, bSRGB, animMode, fFrameTime);
 			}
 			else
 			{
@@ -381,25 +385,25 @@ namespace hpl {
 				{
 					pImage = mpResources->GetTextureManager()->Create1DImage(sFile,bMipMaps,
 																				eTextureUsage_Normal,
-																				mlTextureSizeDownScaleLevel, bSRGB);
+																				lDownScaleLevel, bSRGB);
 				}
 				else if(type == eTextureType_2D)
 				{
 					pImage = mpResources->GetTextureManager()->Create2DImage(sFile,bMipMaps, eTextureType_2D,
 																			eTextureUsage_Normal,
-																			mlTextureSizeDownScaleLevel, bSRGB);
+																			lDownScaleLevel, bSRGB);
 				}
 				else if(type == eTextureType_3D)
 				{
 					pImage = mpResources->GetTextureManager()->Create3DImage(sFile,bMipMaps,
 																			eTextureUsage_Normal,
-																			mlTextureSizeDownScaleLevel, bSRGB);
+																			lDownScaleLevel, bSRGB);
 				}
 				else if(type == eTextureType_CubeMap)
 				{
 					pImage = mpResources->GetTextureManager()->CreateCubeMapImage(sFile,bMipMaps,
 																					eTextureUsage_Normal,
-																					mlTextureSizeDownScaleLevel, bSRGB);
+																					lDownScaleLevel, bSRGB);
 				}
 			}
 

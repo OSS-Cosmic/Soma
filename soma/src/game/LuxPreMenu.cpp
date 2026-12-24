@@ -18,6 +18,8 @@
  */
 
 #include "LuxPreMenu.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
 #include "system/Trace.h"
 
 #include "LuxMapHandler.h"
@@ -275,7 +277,7 @@ cLuxPreMenu::cLuxPreMenu() : iLuxUpdateable("LuxPreMenu")
 		mpSGamma->SetBarValueSize(cMath::RoundToInt(0.25f*(float)lMaxValue));
 
 		// Set initial value
-		SetGammaValueToInput(Interface<cLuxBase>::Get()->mpConfigHandler->GetGamma(), true);
+		SetGammaValueToInput(Interface<cSettings>::Get()->display.gamma, true);
 
 		mpSGamma->SetVisible(false);
 		mpSGamma->SetEnabled(false);
@@ -316,7 +318,7 @@ cLuxPreMenu::~cLuxPreMenu()
 void cLuxPreMenu::OnEnterContainer(const tString& asOldContainer)
 {
 	//Unlock input if not in window
-	if(Interface<cLuxBase>::Get()->mpConfigHandler->mbFullscreen==false) {
+	if(Interface<cSettings>::Get()->display.fullscreen==false) {
 		Interface<cEngine>::Get()->GetInput()->GetLowLevel()->LockInput(false);
 	}
 	Interface<cEngine>::Get()->GetInput()->GetLowLevel()->RelativeMouse(false);
@@ -347,7 +349,7 @@ void cLuxPreMenu::OnLeaveContainer(const tString& asNewContainer)
 	//Unlock input if not in window
 	if (Interface<cLuxBase>::Get()->mpDebugHandler->GetDebugWindowActive()==false)
 	{
-		if(	Interface<cLuxBase>::Get()->mpConfigHandler->mbFullscreen==false)
+		if(	Interface<cSettings>::Get()->display.fullscreen==false)
 		{
 			Interface<cEngine>::Get()->GetInput()->GetLowLevel()->LockInput(true);
 		}
@@ -426,7 +428,7 @@ bool cLuxPreMenu::Gamma_ChangeValue(iWidget* apWidget, const cGuiMessageData& aD
 	float fGamma = mfGammaMinValue + fRange*fSliderRelValue;
 
 	mpLGamma->SetText(kTranslate("OptionsMenu","Gamma") + _W(": ") + cString::ToStringW(fGamma, 2, true));
-	Interface<cLuxBase>::Get()->mpConfigHandler->SetGamma(fGamma);
+	Interface<cSettings>::Get()->display.gamma = fGamma;
 
 	return true;
 }

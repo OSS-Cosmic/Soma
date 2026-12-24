@@ -46,6 +46,7 @@
 
 #include "engine/EngineInitVars.h"
 #include "engine/Interface.h"
+#include "engine/Settings.h"
 #include "engine/Updater.h"
 
 #include "engine/LowLevelEngineSetup.h"
@@ -224,6 +225,20 @@ void cEngine::GameInit(iLowLevelEngineSetup *apGameSetup, tFlag alHplSetupFlags,
   //  from the moment it exists (cGraphics::Init and its global managed set
   //  already rely on Interface<cGraphics>::Get()). All are unregistered
   //  in one block at the very end of ~cEngine.
+  // The game registers its settings before it creates the engine.
+  if (Interface<cSettings>::Get() == nullptr) {
+    mpDefaultSettings = hplNew(cSettings, ());
+    mpDefaultSettings->display.size = apVars->mGraphics.mvScreenSize;
+    mpDefaultSettings->display.index = apVars->mGraphics.mlDisplay;
+    mpDefaultSettings->display.fullscreen = apVars->mGraphics.mbFullscreen;
+    mpDefaultSettings->display.vsync = apVars->mGraphics.mbVsync;
+    mpDefaultSettings->graphics.backend = apVars->mGraphics.mRendererBackend;
+    Interface<cSettings>::Register(mpDefaultSettings);
+  }
+  // The modules start from these values. Nobody is connected yet, so this only
+  // makes them the ones later changes are compared with.
+  Interface<cSettings>::Get()->Publish();
+
   HPL_Info("Engine", " Creating graphics module");
   mpGraphics = mpGameSetup->CreateGraphics();
   Interface<cGraphics>::Register(mpGraphics);
@@ -406,6 +421,10 @@ cEngine::~cEngine() {
   Interface<cWindow>::UnRegister(pWindow);
   Interface<cGraphics>::UnRegister(mpGraphics);
   Interface<cEngine>::UnRegister(this);
+  if (mpDefaultSettings) {
+    Interface<cSettings>::UnRegister(mpDefaultSettings);
+    hplDelete(mpDefaultSettings);
+  }
 
   HPL_Info("Engine", "HPL Exit was successful!");
 }

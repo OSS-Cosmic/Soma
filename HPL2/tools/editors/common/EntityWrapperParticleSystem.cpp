@@ -62,6 +62,7 @@ void cIconEntityPS::Update()
 		{
 			pParent->mbDataUpdated = false;
 			pPS->SetColor(pParent->GetColor());
+			pPS->SetBrightness(pParent->GetBrightness());
 			pPS->SetFadeAtDistance(pParent->GetFadeAtDistance());
 			pPS->SetMinFadeDistanceStart(pParent->GetMinFadeDistanceStart());
 			pPS->SetMinFadeDistanceEnd(pParent->GetMinFadeDistanceEnd());
@@ -97,6 +98,7 @@ cEntityWrapperTypeParticleSystem::cEntityWrapperTypeParticleSystem() : iEntityWr
 	AddString(eParticleSystemStr_File, "File", "", ePropCopyStep_PreEnt);
 	
 	AddColor(eParticleSystemCol_Color, "Color");
+	AddFloat(eParticleSystemFloat_Brightness, "Brightness", 1.0f);
 	AddBool(eParticleSystemBool_FadeAtDistance, "FadeAtDistance");
 
 	AddFloat(eParticleSystemFloat_MinFadeDistanceStart, "MinFadeDistanceStart", 2);
@@ -200,6 +202,9 @@ bool cEntityWrapperParticleSystem::GetProperty(int alPropID, float& afX)
 	case eParticleSystemFloat_MaxFadeDistanceEnd:
 		afX = GetMaxFadeDistanceEnd();
 		break;
+	case eParticleSystemFloat_Brightness:
+		afX = GetBrightness();
+		break;
 	default:
 		return false;
 	}
@@ -276,6 +281,9 @@ bool cEntityWrapperParticleSystem::SetProperty(int alPropID, const float& afX)
 		break;
 	case eParticleSystemFloat_MaxFadeDistanceEnd:
 		SetMaxFadeDistanceEnd(afX);
+		break;
+	case eParticleSystemFloat_Brightness:
+		SetBrightness(afX);
 		break;
 	default:
 		return false;
@@ -365,6 +373,14 @@ void cEntityWrapperParticleSystem::SetColor(const cColor& aCol)
 {
 	 mColor = aCol;
 	 mbDataUpdated = true;
+}
+
+//------------------------------------------------------------------------------
+
+void cEntityWrapperParticleSystem::SetBrightness(float afX)
+{
+	mfBrightness = afX > 0.0f ? afX : 0.0f;
+	mbDataUpdated = true;
 }
 
 //------------------------------------------------------------------------------

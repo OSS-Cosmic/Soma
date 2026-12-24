@@ -138,6 +138,8 @@ protected:
 	// Push the per-instance ColorMul / IllumColor / IllumBrightness vars onto
 	// the mesh, as the game does (iLuxProp loader in soma LuxProp.cpp).
 	void ApplyMeshTints();
+	// Lets decals project onto the mesh, or not (IsAffectedByDecal).
+	void ApplyDecalReceiver();
 public:
 	// IllumLightMul when the var is unset: 0 for a prop with its own lights, else 1.
 	float GetDefaultIllumLightMul();

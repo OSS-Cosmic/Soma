@@ -22,9 +22,11 @@
 
 #include "resources/ResourceManager.h"
 #include "graphics/Material.h"
+#include "system/Event.h"
 
 namespace hpl {
 
+	class cSettingsChange;
 	class cGraphics;
 	class cResources;
 	class cMaterial;
@@ -41,15 +43,6 @@ namespace hpl {
 		void Update(float afTimeStep);
 		
 		void Unload(iResourceBase* apResource);
-
-		void SetTextureSizeDownScaleLevel(unsigned int alLevel){ mlTextureSizeDownScaleLevel = alLevel;}
-		int GetTextureSizeDownScaleLevel(){ return mlTextureSizeDownScaleLevel;}
-
-		void SetTextureFilter(eTextureFilter aFilter);
-		eTextureFilter GetTextureFilter(){ return mTextureFilter;}
-
-		void SetTextureAnisotropy(float afX) {} // STUB
-		float GetTextureAnisotropy(){ return mfTextureAnisotropy;}
 
 		tString GetPhysicsMaterialName(const tString& asName);
 
@@ -71,9 +64,10 @@ namespace hpl {
 	private:
 		cMaterial* LoadFromFile(const tString& asName,const tWString& asPath);
 
-		unsigned int mlTextureSizeDownScaleLevel;
-		eTextureFilter mTextureFilter;
-		float mfTextureAnisotropy;
+		// Updates the materials already loaded.
+		void ApplyTextureFilter(eTextureFilter aFilter);
+
+		Event<cSettingsChange&>::Handler mSettingsHandler;
 
 		tStringList mlstFileFormats;
 

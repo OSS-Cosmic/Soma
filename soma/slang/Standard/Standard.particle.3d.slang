@@ -40,7 +40,8 @@ struct StandardParticlePushConstants
     // gLightLevelProbes index, or kLightLevelProbeNone / kLightLevelProbePending.
     uint lightProbeIndex;
     // Material DepthTest; zero skips the soft-depth fade (legacy nodepth sprites).
-    // Nonzero: blending is disabled; compose against sceneColorInput.
+    // Nonzero: compose against sceneColorInput and replace the target, except
+    // Mul, which blends by the diffuse alpha.
     uint refractive;
     uint environment;
     float focusEnd;
@@ -78,12 +79,8 @@ StandardParticleVertex vsMain(uint vertexId : SV_VertexID,
     result.color = color;
     if (gPushConstants.environment != 0u)
     {
-        float scale = gPushConstants.focusScale;
-        if (scale != 0.0f)
-        {
-            float farWeight = saturate((-result.viewPos.z - gPushConstants.focusEnd) * abs(scale));
-            result.color.a *= scale > 0.0f ? farWeight : 1.0f - farWeight;
-        }
+        result.color.a *= translucentFocusWeight(-result.viewPos.z, gPushConstants.focusEnd,
+                                                 gPushConstants.focusScale);
     }
     else
         result.color.a *= particleAngleFade(object, vertexId, position,
@@ -212,16 +209,35 @@ float4 psMain(StandardParticleVertex input) : SV_TARGET
     modulated.rgb = translucentApplyFog(gPushConstants.blendMode, modulated.rgb * fog.absorption,
                                         fog.visibility, fog.color, material.fogWeight);
     float4 result = encodeBlendOutputLinear(gPushConstants.blendMode, modulated);
+    float focus = translucentFocusWeight(-input.viewPos.z, gPushConstants.focusEnd,
+                                         gPushConstants.focusScale);
     if (gPushConstants.refractive != 0u)
     {
-        // Blending is disabled for this draw: the copy at this pixel is
-        // exactly the destination the hardware blend would have read.
+        // The copy at this pixel is the destination the hardware blend would
+        // have read (before this emitter's own quads).
         float3 refracted = standardParticleRefracted(input, material);
+        // Heat haze blends by its mask below, which carries the focus weight.
+        if (gPushConstants.blendMode != kBlendModeMul && focus < 1.0f)
+        {
+            result = translucentFadeEncoded(gPushConstants.blendMode, result, focus);
+            float3 undistorted = sceneColorInput.SampleLevel(
+                sceneColorSampler, input.positionH.xy * gPerFrame.viewTexel, 0).rgb;
+            refracted = lerp(undistorted, refracted, focus);
+        }
         float3 composed = standardParticleRefractionCompose(
             gPushConstants.blendMode, result.rgb, result.a, refracted);
         if (!all(isfinite(composed)))
             discard;
+        // Heat haze (Mul): the diffuse is white and only its alpha holds the
+        // shape. Retail ignores it and overwrites the whole quad, so a tinted
+        // system or overlapping quads show as squares. Blend by it instead;
+        // the gain keeps the thin parts of the shape visible.
+        if (gPushConstants.blendMode == kBlendModeMul)
+        {
+            float mask = saturate(textureSample.a * 4.0f) * focus;
+            return float4(composed * mask, mask);
+        }
         return float4(composed, 1.0f);
     }
-    return result;
+    return translucentFadeEncoded(gPushConstants.blendMode, result, focus);
 }

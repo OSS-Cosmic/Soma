@@ -21,6 +21,8 @@
  */
 
 #include "graphics/PostEffect_ToneMap.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
 #include "system/Trace.h"
 
 #include "graphics/Graphics.h"
@@ -429,7 +431,8 @@ void cPostEffect_ToneMap::RenderEffect(const PostEffectRenderCtx &ctx) {
   ToneMapPushConstants pc{};
   pc.inputScale = toneMapInputScale(mfExposure, mfKey);
   pc.whiteNorm = toneMapWhiteNorm(mfWhiteCut, mfKey);
-  pc.gamma = mParams.mfGamma > 0.0f ? mParams.mfGamma : 1.0f;
+  pc.gamma = (mParams.mfGamma > 0.0f ? mParams.mfGamma : 1.0f) *
+             Interface<cSettings>::Get()->display.gamma;
   pc.gradingWeight = bGrading ? 1.0f : 0.0f;
   pc.gradingBlend = bGrading ? mfGradingBlend : 0.0f;
   pc.useSRGB = mbSRGB ? 1.0f : 0.0f;

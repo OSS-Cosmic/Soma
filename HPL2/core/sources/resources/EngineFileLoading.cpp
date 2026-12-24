@@ -248,11 +248,10 @@ namespace hpl {
 
 		if(pPS)
 		{
-			// HPL3 Brightness scales the colour (rgb) only, never alpha, as on
-			// billboards.
-			const cColor color = GetAttributeColor(apElement, "Color",cColor(1,1));
-			const float fBrightness = cMath::Max(GetAttributeFloat(apElement, "Brightness", 1.0f), 0.0f);
-			pPS->SetColor(cColor(color.r * fBrightness, color.g * fBrightness, color.b * fBrightness, color.a));
+			// Kept apart from the colour, as in retail: the colour is squared
+			// when drawn (ParticleLinearColor) and Brightness must not be.
+			pPS->SetColor(GetAttributeColor(apElement, "Color",cColor(1,1)));
+			pPS->SetBrightness(cMath::Max(GetAttributeFloat(apElement, "Brightness", 1.0f), 0.0f));
 			pPS->SetFadeAtDistance(GetAttributeBool(apElement, "FadeAtDistance", false));
 			pPS->SetMinFadeDistanceStart(GetAttributeFloat(apElement, "MinFadeDistanceStart"));
 			pPS->SetMinFadeDistanceEnd(GetAttributeFloat(apElement, "MinFadeDistanceEnd"));

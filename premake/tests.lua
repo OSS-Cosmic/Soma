@@ -153,7 +153,6 @@ project "TemporalCameraTests"
         ROOT .. "/HPL2/core/sources/graphics/RIFormat.c",
         ROOT .. "/HPL2/core/sources/graphics/RIPipelineDesc.cpp",
         ROOT .. "/HPL2/core/sources/graphics/StandardShadowCull.cpp",
-        ROOT .. "/HPL2/core/sources/graphics/RendererBackendSwitch.cpp",
     }
     -- StandardShadowCull.cpp shares its predicates with the cull compute shader
     -- through soma/slang/StandardCull.h, and the frustum test compares itself
@@ -346,6 +345,17 @@ project "BindlessPoolTests"
     add_test_postbuild()
 
 -- Runtime .hps_patch application; the source links nothing.
+project "GraphicsQualityTests"
+    kind "ConsoleApp"
+    language "C++"
+    cppdialect "C++17"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files { ROOT .. "/tests/graphics/quality/*.cpp" }
+    includedirs { ROOT .. "/HPL2/core/include" }
+    add_utest()
+    add_test_postbuild()
+
 project "TextPatchTests"
     kind "ConsoleApp"
     language "C++"

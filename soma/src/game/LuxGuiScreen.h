@@ -64,6 +64,8 @@ public:
 	/** Returns true while the fade is changing (the screen must be redrawn). */
 	bool UpdateFade(float afTimeStep);
 	bool IsVisible() const { return mbVisible; }
+	/** Shows or hides the GUI without touching the fade. */
+	void SetVisible(bool abX) { mbVisible = abX; }
 	bool IsFading() const { return mfFadeSpeed != 0; }
 	template <class A> void SerializeState(A &ar) { ar.Var("Fade", mfFade); ar.Var("FadeSpeed", mfFadeSpeed); ar.Var("Visible", mbVisible); }
 

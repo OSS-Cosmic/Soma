@@ -25,7 +25,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential clang ninja-build python3 glslang-tools spirv-tools \
         git ca-certificates curl \
-        libx11-dev libxext-dev libxi-dev libxcursor-dev libxrandr-dev libxss-dev \
+        libx11-dev libxext-dev libxi-dev libxcursor-dev libxrandr-dev libxss-dev libxtst-dev \
         libgl-dev libglu1-mesa-dev libegl1-mesa-dev \
         libwayland-dev libxkbcommon-dev libdecor-0-dev \
         libasound2-dev libpulse-dev libdbus-1-dev libsamplerate0-dev \

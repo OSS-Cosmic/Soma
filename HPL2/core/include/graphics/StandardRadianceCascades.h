@@ -121,7 +121,6 @@ public:
     RITextureView *shadingNormal = nullptr; // view-space shading normal, w = uv footprint
     RITextureView *velocity = nullptr;
     bool reset = false;
-    uint32_t giQuality = 0;
     cGraphics::FrameContext *context = nullptr;
     cFrustum *frustum = nullptr;
     cWorld *world = nullptr;

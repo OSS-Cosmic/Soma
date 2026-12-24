@@ -3276,8 +3276,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   auto refractionSampler = mpGraphics->resolve_filter_descriptor(
       eTextureWrap_ClampToEdge, eTextureWrap_ClampToEdge,
       eTextureWrap_ClampToEdge, eTextureFilter_Bilinear);
-  const bool refractionEnabled =
-      iRenderer::GetRefractionEnabled() && bool(refractionSampler);
+  const bool refractionEnabled = bool(refractionSampler);
   if (!state.refractionSceneCopyInitialized[refractionImage]) {
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
         {state.refractionSceneCopy[refractionImage].Get(),

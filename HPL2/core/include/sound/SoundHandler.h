@@ -95,9 +95,13 @@ namespace hpl {
 		inline int GetId() const { return mlId; }
 		inline iSoundChannel* GetChannel() const { return mpSound; }
 		
+		float GetVolumeMul() const { return mfVolumeMul; }
+		float GetSpeedMul() const { return mfSpeedMul; }
+
 		inline bool IsFirstTime(){ return mbFirstTime; }
 
-		void Stop();
+		/** abPlayEnd: let a sound event play its ending. */
+		void Stop(bool abPlayEnd=false);
 		/** Pause by script (eSoundPauseReason_Script). */
 		void SetPaused(bool abX);
 		void SetPauseReason(eSoundPauseReason aReason, bool abX);
@@ -187,7 +191,8 @@ namespace hpl {
 
 		/**
 		 * Plays a sound
-		 * \param asName Name of the file to load. 
+		 * \param asName Name of the file to load, or of a sound event ("project/group/event", see SoundEvent.h).
+		 *               An event has its own looping, distances and attenuation. 
 		 * \param abLoop If the sound shall be looping
 		 * \param afVolume The start volume of the sound
 		 * \param avPos The position to play it at
@@ -224,7 +229,7 @@ namespace hpl {
 		void SetSilent(bool abX){ mbSilent = abX; }
 		bool GetSilent(){ return mbSilent; }
 		
-		bool Stop(const tString& asName);
+		bool Stop(const tString& asName, bool abPlayEnd=false);
 		bool StopAllExcept(const tString& asName);
 		
 		void StopAll(tFlag mTypes);

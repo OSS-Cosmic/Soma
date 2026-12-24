@@ -78,26 +78,22 @@ public:
   bool mbIsReflection;
   bool mbClipReflectionScreenRect;
   bool mbUseOcclusionCulling;
-  bool mbUseEdgeSmooth;
   tPlanefVec mvOcclusionPlanes;
   bool mbUseCallbacks;
   bool mbUseScissorRect;
   cVector2l mvScissorRectPos;
   cVector2l mvScissorRectSize;
+  // Off for views without water reflections; the user's setting applies on top.
   bool mbRenderWorldReflection;
 
-  // DESIRED temporal upscaler setting, pure data only. It never allocates
-  // Vulkan resources; setting it from a menu callback must not create an SDK
-  // context. The viewport turns it into an actual prepared provider later
-  // in the frame.
-  TemporalUpscalerSettings mTemporalUpscaler = {};
+  // Whether this view runs the user's temporal upscaler (cSettings). Off for
+  // views that need their full resolution, such as editors and thumbnails.
+  bool mbAllowUpscaling = false;
 
   ////////////////////////////
   // Light settings
+  // Off for views without AO. Whether and how it runs is the user's setting.
   bool mbSSAOActive;
-  // Standard AO presets: quality 1 low .. 3 high, strength 0 low .. 2 high.
-  int mlSSAOQuality = 3;
-  int mlSSAOStrength = 1;
 
   ////////////////////////////
   // Output
@@ -126,16 +122,6 @@ public:
   inline static int GetRenderFrameCount() { return mlRenderFrameCount; }
   inline static void IncRenderFrameCount() { ++mlRenderFrameCount; }
 
-  static bool GetRefractionEnabled() { return mbRefractionEnabled; }
-  static void SetRefractionEnabled(bool enabled) { mbRefractionEnabled = enabled; }
-  // Legacy spotlight shadow filter: Low (single compare), Medium, High.
-  // Raster-tier indirect lighting (SDF probe GI): 0 off, 1 low, 2 medium,
-  // 3 high. The ray-traced tier computes its own indirect light and ignores it.
-  static int GetIndirectLightingQuality() { return mlIndirectLightingQuality; }
-  static void SetIndirectLightingQuality(int quality) {
-    mlIndirectLightingQuality = quality < 0 ? 0 : (quality > 3 ? 3 : quality);
-  }
-
   float GetTimeCount() { return mfTimeCount; }
 
   virtual bool LoadData() = 0;
@@ -163,8 +149,6 @@ protected:
   cRenderList *mpCurrentRenderList;
   float mfTempAlpha;
   static int mlRenderFrameCount;
-  static bool mbRefractionEnabled;
-  static int mlIndirectLightingQuality;
   float mfTimeCount;
 
   // Static variables

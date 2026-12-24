@@ -109,10 +109,16 @@ public:
 
 	/**
 	 * SOMA (HPL3) map scripts define "class cScrMap : iScrMap". When present it is
-	 * instantiated, given this map through SetupBaseInterface and Setup() is run;
+	 * instantiated, given this map through SetupBaseInterface;
 	 * script commands then call its methods. Returns false for Amnesia scripts.
 	 */
 	bool SetupScriptClass();
+	/**
+	 * Runs the script class' Setup(). Called once the map is current and has been
+	 * entered: scripts set world and effect state here, and leaving the previous
+	 * map clears the effects.
+	 */
+	void RunSetup();
 	bool HasScriptClass(){ return mbScriptClass;}
 	iScript* GetScript(){ return mpScript.Get();}
 

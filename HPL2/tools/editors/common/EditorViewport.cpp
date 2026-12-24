@@ -1179,8 +1179,7 @@ void iEditorViewport::RefreshToneMapParams()
 	if(mpPostEffectToneMap==NULL) return;
 
 	// Rebuild with the constants used at creation plus the current display
-	// gamma, then re-apply (SetParams is the only apply path). Same shape as
-	// cLuxMapHandler::RefreshToneMapGamma.
+	// gamma, then re-apply (SetParams is the only apply path).
 	cPostEffectParams_ToneMap tonemapParams;
 	tonemapParams.mfGamma = mfDisplayGamma;
 	mpPostEffectToneMap->SetParams(&tonemapParams);

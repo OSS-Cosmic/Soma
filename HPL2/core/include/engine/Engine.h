@@ -50,6 +50,7 @@ class cLogicTimer;
 class cSystem;
 class cInput;
 class cResources;
+struct cSettings;
 class cGraphics;
 class cScene;
 class cSound;
@@ -361,6 +362,8 @@ private:
   cResources *mpResources = nullptr;
   cSystem *mpSystem = nullptr;
   cInput *mpInput = nullptr;
+  // Set when the application registered no settings of its own.
+  cSettings *mpDefaultSettings = nullptr;
   cGraphics *mpGraphics = nullptr;
   cScene *mpScene = nullptr;
   cSound *mpSound = nullptr;

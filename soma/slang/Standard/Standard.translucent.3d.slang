@@ -35,14 +35,13 @@ struct V { float3 viewPos:VIEWPOS; float2 uv:TEXCRD; float3 n:NORMAL; float3 t:T
 // bit 8 says the world light grid is valid this frame.
 // clipPlane is the half-space the planar water reflection keeps. A zero normal
 // disables it, which is what the main viewport passes.
-#if defined(METAL)
-// Metal lays out push constants with natural rules (float4 16-aligned), which
-// would move clipPlane from the C++ offset 20 to 32; a float[4] keeps it at 20.
-struct Push { uint blendMode; float sceneAlpha; uint refractive; uint lightProbeIndex; uint reflectionOnly; float clipPlaneData[4];
-    property float4 clipPlane { get { return float4(clipPlaneData[0], clipPlaneData[1], clipPlaneData[2], clipPlaneData[3]); } } };
-#else
-struct Push { uint blendMode; float sceneAlpha; uint refractive; uint lightProbeIndex; uint reflectionOnly; float4 clipPlane; };
-#endif
+// Scalars only: a float4 would be 16-aligned on some backends and move away
+// from the tightly packed C++ offsets.
+struct Push { uint blendMode; float sceneAlpha; uint refractive; uint lightProbeIndex; uint reflectionOnly;
+    float clipPlaneA; float clipPlaneB; float clipPlaneC; float clipPlaneD;
+    // Depth of field split, see translucentFocusWeight.
+    float focusEnd; float focusScale;
+    property float4 clipPlane { get { return float4(clipPlaneA, clipPlaneB, clipPlaneC, clipPlaneD); } } };
 [vk::push_constant] Push gPushConstants HPL_PUSH_CONSTANT_REGISTER;
 
 // Limit the directional path to additive glass. Other blend modes retain
@@ -356,12 +355,13 @@ float4 psMain(V v):SV_TARGET0
     // SOMA lights the reflection with the object's light probe
     // (vReflectionColor.xyz *= vEnvMapLit): a dark room dims its glass.
     env*=probeLight;
+    const float focus=translucentFocusWeight(-v.viewPos.z,gPushConstants.focusEnd,gPushConstants.focusScale);
     if((gPushConstants.reflectionOnly&1u)!=0u)
     {
         // Legacy UseIlluminationTrans pass: the object is drawn again with
         // additive blending and only the cube reflection and rim terms.
         if(!hasEnvironment)discard;
-        float3 reflection=standardTranslucentReflection(env,envReflectMul,opacity,v.c.rgb,fog,m.fogWeight);
+        float3 reflection=standardTranslucentReflection(env,envReflectMul,opacity*focus,v.c.rgb,fog,m.fogWeight);
         if(!all(isfinite(reflection)))discard;
         return float4(reflection,1.0f);
     }
@@ -389,6 +389,8 @@ float4 psMain(V v):SV_TARGET0
     }
     if((out.a<=0.0f&&!reflective)||!isfinite(out.a))discard;
     if(!all(isfinite(out.rgb)))discard;
+    // After the decals, so they fade with the surface that carries them.
+    out=translucentFadeEncoded(gPushConstants.blendMode,out,focus);
     if(gPushConstants.refractive!=0u)
     {
         // The copy was taken immediately before this draw, so the undistorted
@@ -414,10 +416,12 @@ float4 psMain(V v):SV_TARGET0
             }
         }
         float3 refracted=sceneColorInput.SampleLevel(sceneColorSampler,uv,0).rgb;
+        if(focus<1.0f)
+            refracted=lerp(sceneColorInput.SampleLevel(sceneColorSampler,undistortedUV,0).rgb,refracted,focus);
         if(!all(isfinite(refracted)))discard;
         float3 composed=standardTranslucentRefractionCompose(gPushConstants.blendMode,out.rgb,out.a,refracted);
         if(hasEnvironment)
-            composed+=standardTranslucentReflection(env,envReflectMul,opacity,v.c.rgb,fog,m.fogWeight);
+            composed+=standardTranslucentReflection(env,envReflectMul,opacity*focus,v.c.rgb,fog,m.fogWeight);
         if(!all(isfinite(composed)))discard;
         return float4(composed,1.0f);
     }

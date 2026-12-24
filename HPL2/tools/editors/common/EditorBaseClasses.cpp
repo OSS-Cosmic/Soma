@@ -18,6 +18,8 @@
  */
 
 #include "EditorBaseClasses.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
 #include "system/Trace.h"
 
 #include "EditorWindowFactory.h"
@@ -1052,7 +1054,8 @@ void iEditorBase::Init(cEngine* apEngine, const char* asName, const char* asBuil
 		mpEngine->GetInput()->GetLowLevel()->LockInput(false);
 		mpEngine->GetInput()->GetLowLevel()->RelativeMouse(false);
 
-		mpEngine->GetResources()->GetMaterialManager()->SetTextureSizeDownScaleLevel(cString::ToInt(GetSetting("TexQuality").c_str(), 0));
+		Interface<cSettings>::Get()->graphics.textureQuality = cString::ToInt(GetSetting("TexQuality").c_str(), 0);
+		Interface<cSettings>::Get()->Publish();
 
 #ifdef USERDIR_RESOURCES
 		mpEngine->GetResources()->LoadResourceDirsFile("resources.cfg", mpDirHandler->GetUserResourceDir());

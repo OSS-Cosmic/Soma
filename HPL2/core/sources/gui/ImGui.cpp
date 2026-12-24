@@ -753,8 +753,8 @@ namespace hpl {
 		++mlDrawCount;
 		cDrawInstance inst;
 		inst.mpGfx = apGfx; inst.mvPos = vPos; inst.mvSize = avSize; inst.mColor = col; inst.mMaterial = aGfx.mMaterial;
-		// Scripts give the rotation in degrees (ImGui_SetModRotateAngle(180) flips); the set wants radians.
-		inst.mfAngle = cMath::ToRad(mMods.mfRotateAngle); inst.mbCustomPivot = mMods.mbRotateCustomPivot; inst.mvPivot = vPivot;
+		// Already radians: the script helper ImGui_SetModRotateAngle converts from degrees.
+		inst.mfAngle = mMods.mfRotateAngle; inst.mbCustomPivot = mMods.mbRotateCustomPivot; inst.mvPivot = vPivot;
 		inst.mlClip = mlCurrentClip;
 		mvDrawInstances.push_back(std::move(inst));
 	}

@@ -82,7 +82,6 @@ public:
 	void CreateDataCache();
 	void DestroyDataCache();
 
-	void UpdateViewportRenderProperties();
 
 	void SetUpdateActive(bool abX);
 	/** The world runs in the game container, unless the game or its updates are paused. */
@@ -105,9 +104,6 @@ public:
 	cLuxMap* GetCurrentMap(){ return mpCurrentMap;}
 
 	cViewport* GetViewport(){ return mpViewport;}
-
-	// Re-push the config gamma (cLuxConfigHandler) onto the live tonemap effect.
-	void RefreshToneMapGamma();
 
 	const tString& GetMapFolder(){ return msMapFolder;}
 	void SetMapFolder(const tString& asFolder){ msMapFolder = asFolder;}

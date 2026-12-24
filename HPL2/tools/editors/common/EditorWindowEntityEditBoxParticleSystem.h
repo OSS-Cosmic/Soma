@@ -75,6 +75,7 @@ protected:
 
 	cEditorInputBool* mpInpFadeAtDistance;
 	cEditorInputColorFrame* mpInpColor;
+	cEditorInputNumber* mpInpBrightness;
 	cEditorInputNumber* mpInpMinFadeDistanceEnd;
 	cEditorInputNumber* mpInpMinFadeDistanceStart;
 	cEditorInputNumber* mpInpMaxFadeDistanceStart;

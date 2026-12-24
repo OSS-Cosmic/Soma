@@ -43,7 +43,7 @@ namespace hpl {
 		mfMinDistance=0;
 
 		mpData = apData;
-		mpData->AddReference();
+		if(mpData) mpData->AddReference();
 
 		mpSoundManger = apSoundManger;
 

@@ -172,11 +172,11 @@ bool cLuxHelpFuncs::PlayGuiSoundData(const tString& asName,eSoundEntryType aDest
 	if(cString::GetFileExt(asName) == "")
 	{
 		iSoundEventSystem *pEvents = Interface<iSoundEventSystem>::Get();
-		if(pEvents && pEvents->EventExists(asName) &&
-		   pEvents->PlayOneShot(asName, afVolMul, true, cVector3f(0,0,1)))
+		if(pEvents && pEvents->EventExists(asName))
 		{
-			if(apOutputData) apOutputData->mpSoundEntry = NULL;
-			return true;
+			cSoundEntry *pEntry = Interface<cEngine>::Get()->GetSound()->GetSoundHandler()->PlayGui(asName, false, afVolMul, cVector3f(0,0,1), aDestType);
+			if(apOutputData) apOutputData->mpSoundEntry = pEntry;
+			return pEntry != NULL;
 		}
 	}
 

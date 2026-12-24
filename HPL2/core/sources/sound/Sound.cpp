@@ -18,6 +18,8 @@
  */
 
 #include "sound/Sound.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
 #include "system/LowLevelSystem.h"
 #include "sound/LowLevelSound.h"
 #include "resources/Resources.h"
@@ -81,6 +83,15 @@ namespace hpl {
 								aVars.mbUseVoiceManagement, aVars.mlMaxMonoChannelsHint, aVars.mlMaxStereoChannelsHint,
 								aVars.mlStreamBufferSize, aVars.mlStreamBufferCount, aVars.mbLowLevelLogging);
 		
+		if(cSettings *pSettings = Interface<cSettings>::Get())
+		{
+			mpLowLevelSound->SetVolume(pSettings->sound.volume);
+			mSettingsHandler = Event<cSettingsChange&>::Handler([this](cSettingsChange& aChange) {
+				if(aChange.Has(eSetting_Volume)) mpLowLevelSound->SetVolume(Interface<cSettings>::Get()->sound.volume);
+			});
+			mSettingsHandler.Connect(pSettings->OnChanged());
+		}
+
 		mpSoundHandler = hplNew( cSoundHandler, (mpLowLevelSound, mpResources) );
 		mpMusicHandler = hplNew( cMusicHandler, (mpLowLevelSound, mpResources) );
 

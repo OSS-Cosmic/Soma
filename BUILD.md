@@ -207,7 +207,7 @@ The Linux toolchain is premake5 `5.0.0-beta8`, a C/C++ compiler, GNU Make, Pytho
 | ---- | ----------------------------------- |
 | Build and scripting tools | `build-essential`, `clang`, `ninja-build`, `cmake`, `python3`, `git`, `ca-certificates`, `curl` |
 | Shader tools | `glslang-tools`, `spirv-tools` |
-| X11 | `libx11-dev`, `libxext-dev`, `libxi-dev`, `libxcursor-dev`, `libxrandr-dev`, `libxss-dev` |
+| X11 | `libx11-dev`, `libxext-dev`, `libxi-dev`, `libxcursor-dev`, `libxrandr-dev`, `libxss-dev`, `libxtst-dev` |
 | Graphics and Wayland | `libgl-dev`, `libglu1-mesa-dev`, `libegl1-mesa-dev`, `libwayland-dev`, `libxkbcommon-dev`, `libdecor-0-dev` |
 | Audio | `libasound2-dev`, `libpulse-dev`, `libdbus-1-dev`, `libsamplerate0-dev` |
 | Image support | `liblcms2-dev` |

@@ -30,6 +30,7 @@
 
 #include "Hpl3ScriptHelpers.h"
 #include "LuxMap.h"
+#include "LuxGuiHandler.h"
 #include "LuxArea.h"
 #include "LuxPlayer.h"
 #include "LuxInteractConnections.h"
@@ -164,17 +165,28 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 	// Load type specific properties
 	LoadVariables(pProp, apRootElem);
 
-	// Scripted breaks leave the replacement entity and effects to the map.
-	if(GetVarBool("BreakActive", false) && apInstanceVars &&
-	   !apInstanceVars->GetVarBool("DisableBreakable", false))
+	if(GetVarBool("BreakActive", false))
 	{
-		pProp->msBreakCallback = apInstanceVars->GetVarString("OnBreakCallbackFunc", "");
-		if(!pProp->msBreakCallback.empty())
+		auto pBreak = std::make_unique<cLuxPropBreakData>();
+		pBreak->mbOnlyOnMainBody = GetVarBool("BreakOnlyOnMainBody", false);
+		pBreak->mbDestroyJoints = GetVarBool("BreakDestroyJoints", false);
+		pBreak->mfMinEnergy = GetVarFloat("BreakMinEnergy", 0);
+		pBreak->mfImpulse = GetVarFloat("BreakImpulse", 0);
+		pBreak->msEntity = GetVarString("BreakEntity", "");
+		pBreak->msEntityAlignBody = GetVarString("BreakEntityAlignBody", "");
+		pBreak->msSound = GetVarString("BreakSound", "");
+		pBreak->msParticleSystem = GetVarString("BreakParticleSystem", "");
+
+		pMap->PreloadEntity(pBreak->msEntity);
+		Interface<cLuxBase>::Get()->PreloadSound(pBreak->msSound);
+		Interface<cLuxBase>::Get()->PreloadParticleSystem(pBreak->msParticleSystem);
+
+		pProp->mpBreakData = std::move(pBreak);
+		pProp->EnableBodyCollisionCallback();
+		if(apInstanceVars)
 		{
-			pProp->mbBreakOnImpact = true;
-			pProp->mbBreakOnlyMain = GetVarBool("BreakOnlyOnMainBody", false);
-			pProp->mfBreakMinEnergy = GetVarFloat("BreakMinEnergy", 0);
-			pProp->EnableBodyCollisionCallback();
+			pProp->mbDisableBreakable = apInstanceVars->GetVarBool("DisableBreakable", false);
+			pProp->msBreakCallback = apInstanceVars->GetVarString("OnBreakCallbackFunc", "");
 		}
 	}
 
@@ -385,11 +397,11 @@ void iLuxProp::SetScriptCollisionCallbackActive(bool active) {
 	if(active) EnableBodyCollisionCallback();
 }
 void iLuxProp::DispatchPhysicsCollision(iPhysicsBody *a, iPhysicsBody *b, cPhysicsContactData *d) {
-	if(mbBreakOnImpact && d && b && !b->IsCharacter() && IsActive() &&
-	   (!mbBreakOnlyMain || a == GetMainBody()))
+	if(mpBreakData && d && b && !b->IsCharacter() && IsActive() &&
+	   (!mpBreakData->mbOnlyOnMainBody || a == GetMainBody()))
 	{
 		const float energy = LuxImpactEnergy(a->GetMass(), b->GetMass(), d->mfMaxContactNormalSpeed);
-		if(energy > 0 && energy >= mfBreakMinEnergy) mbBreakPending.store(true);
+		if(energy > 0 && energy >= mpBreakData->mfMinEnergy) mbBreakPending.store(true);
 	}
 	if(!mbScriptCollisionCallbackActive || !d || !GetScriptComponent()) return;
 	using A = cLuxScriptObject::cArg;
@@ -553,11 +565,11 @@ void iLuxProp::SetupAfterLoad(cWorld *apWorld)
 
 void iLuxProp::OnUpdate(float afTimeStep)
 {
-	if(mbBreakOnImpact && mbBreakPending.exchange(false))
+	// Impacts are reported by the physics threads; break on the game thread.
+	if(mbBreakPending.exchange(false))
 	{
-		mbBreakOnImpact = false;
-		mpMap->RunTimer(msBreakCallback, msName);
-		if(!IsActive()) return;
+		Break();
+		return;
 	}
 	if(mbCharCollisionUntilStopped && !mbCheckOutsidePlayer) {
 		bool moving = false;
@@ -630,7 +642,95 @@ void iLuxProp::BeforeEntityDestruction()
 		mpMap->AddDissolveEntity(mpMeshEntity, mfDissolveTime);
 	}
 
+	DoBreakActions();
+
 	BeforePropDestruction();
+}
+
+//-----------------------------------------------------------------------
+
+void iLuxProp::Break()
+{
+	mbBroken = true;
+	mpMap->DestroyEntity(this);
+}
+
+// Retail cLuxProp::DoBreakActions.
+void iLuxProp::DoBreakActions()
+{
+	if(!mbBroken || !mpBreakData || mvBodies.empty() || mbDisableBreakable) return;
+	const cLuxPropBreakData &breakData = *mpBreakData;
+
+	if(breakData.mbDestroyJoints)
+	{
+		for(iPhysicsJoint *&pJoint : mvJoints)
+		{
+			if(pJoint) mpWorld->GetPhysicsWorld()->DestroyJoint(pJoint);
+			pJoint = NULL;
+		}
+	}
+
+	cMatrixf mtxBreak = cMatrixf::Identity;
+	if(breakData.msEntity != "")
+	{
+		// The broken version replaces the prop where its align body is now.
+		int lBody = 0;
+		if(breakData.msEntityAlignBody != "")
+		{
+			lBody = GetBodyIndexFromName(breakData.msEntityAlignBody);
+			if(lBody < 0)
+			{
+				HPL_Warning("Game", false, "Prop '%s' has no body '%s' to align its broken version with",
+							msName.c_str(), breakData.msEntityAlignBody.c_str());
+				lBody = 0;
+			}
+		}
+		iPhysicsBody *pAlignBody = mvBodies[lBody];
+		mtxBreak = pAlignBody->GetLocalMatrix();
+		const cMatrixf mtxEntity = lBody < (int)mvBodyExtraData.size()
+			? cMath::MatrixMul(mtxBreak, cMath::MatrixInverse(mvBodyExtraData[lBody].m_mtxLocalTransform))
+			: mtxBreak;
+
+		mpMap->ResetLatestEntity();
+		mpMap->CreateEntity(msName + "_broken", breakData.msEntity, mtxEntity, mvOnLoadScale);
+		iLuxEntity *pEntity = mpMap->GetLatestEntity();
+		if(pEntity == NULL)
+			HPL_Error("Game", false, "Could not create '%s', the broken version of '%s'",
+					  breakData.msEntity.c_str(), msName.c_str());
+		else
+		{
+			// Not in the map file, so a save must hold all of it.
+			pEntity->SetFullGameSave(true);
+			if(pEntity->GetEntityType() == eLuxEntityType_Prop)
+			{
+				const cVector3f vVelocity = pAlignBody->GetLinearVelocity();
+				for(iPhysicsBody *pBody : static_cast<iLuxProp*>(pEntity)->mvBodies)
+				{
+					cVector3f vDir = cMath::MatrixMul(pBody->GetLocalMatrix(), pBody->GetMassCentre()) - mtxEntity.GetTranslation();
+					if(vDir.Length() > 0.0001f) vDir.Normalize();
+					pBody->AddImpulse(vDir * breakData.mfImpulse + vVelocity);
+				}
+			}
+		}
+	}
+	else
+	{
+		cVector3f vCentre(0);
+		for(iPhysicsBody *pBody : mvBodies) vCentre += pBody->GetLocalPosition();
+		mtxBreak = cMath::MatrixTranslate(vCentre / (float)mvBodies.size());
+	}
+
+	if(breakData.msSound != "")
+	{
+		if(cSoundEntity *pSound = mpWorld->CreateSoundEntity(msName + "_BreakSound", breakData.msSound, true))
+			pSound->SetPosition(mtxBreak.GetTranslation());
+	}
+	if(breakData.msParticleSystem != "")
+	{
+		if(cParticleSystem *pPS = mpWorld->CreateParticleSystem(msName + "_BreakPS", breakData.msParticleSystem, cVector3f(1), true))
+			pPS->SetMatrix(mtxBreak);
+	}
+	if(msBreakCallback != "") mpMap->RunTimer(msBreakCallback, msName);
 }
 
 //-----------------------------------------------------------------------
@@ -667,6 +767,7 @@ void iLuxProp::SetEffectsActive(bool abActive, bool abFadeAndPlaySounds)
 			if(pPS)
 			{
 				pPS->SetColor(pPSData->mColor * mEffectBaseColor);
+				pPS->SetBrightness(pPSData->mfBrightness);
 				pPS->SetMatrix(pPSData->m_mtxLocalTransform);
 				if(pPSData->mpParent) pPSData->mpParent->AddChild(pPS);
 			}
@@ -1077,6 +1178,7 @@ int iLuxProp::PlayAnimation(const tString& asName, float afFadeTime, bool abLoop
 void iLuxProp::SetHealth(float afX)
 {
 	mfHealth = afX;
+	if(LuxBreaksAtHealth(mpBreakData != nullptr, mfHealth)) Break();
 
 	OnHealthChange();
 }
@@ -1323,6 +1425,10 @@ void iLuxProp::OnSetActive(bool abX)
 	}
 
 	///////////////////
+	//Screen
+	if(gpGuiHandler) gpGuiHandler->OnPropSetActive(this, abX);
+
+	///////////////////
 	//Lights
 	for(size_t i=0; i<mvLights.size(); ++i)
 	{
@@ -1406,6 +1512,7 @@ void iLuxProp::SetupEffectData()
 		psData.msDataName = pPS->GetDataName();
 		psData.m_mtxLocalTransform = pPS->GetLocalMatrix();
 		psData.mColor = pPS->GetColor();
+		psData.mfBrightness = pPS->GetBrightness();
 		psData.mpParent = pPS->GetEntityParent();
 
 		mvEffectPSData.push_back(psData);
@@ -1830,13 +1937,20 @@ void iLuxProp::UpdateParentAttach()
 	cMatrixf mtxParent;
 	if(GetParentAttachMatrix(mtxParent)==false) return;
 
+	const bool bParentMoved = !(mtxParent == m_mtxParentAttachPrevParent);
+	const cMatrixf mtxAdd = bParentMoved ? GetAttachmentMovement(mtxParent, m_mtxParentAttachPrevParent) : cMatrixf::Identity;
+
 	const bool bCheckMoved = mbParentAttachLocked==false && mvParentAttachPrevBodies.size() == mvBodies.size();
 	mvParentAttachPrevBodies.resize(mvBodies.size());
 	for(size_t i=0; i<mvBodies.size(); ++i)
 	{
-		// Dynamic bodies are left to the physics (the slide script wakes them).
+		// The physics own a dynamic body (a lid on its hinge), but it still rides along.
 		iPhysicsBody *pBody = mvBodies[i];
-		if(pBody->GetMass() != 0) continue;
+		if(pBody->GetMass() != 0)
+		{
+			if(bParentMoved) pBody->SetMatrix(cMath::MatrixMul(mtxAdd, pBody->GetLocalMatrix()));
+			continue;
+		}
 
 		// Something else moved the prop since the last update: continue from there.
 		if(bCheckMoved && !(pBody->GetLocalMatrix() == mvParentAttachPrevBodies[i]))
@@ -1848,6 +1962,23 @@ void iLuxProp::UpdateParentAttach()
 	m_mtxParentAttachPrevParent = mtxParent;
 	if(mvBodies.empty() && mpMeshEntity)
 		mpMeshEntity->SetMatrix(cMath::MatrixMul(mtxParent, m_mtxParentAttachMeshOffset));
+
+	if(bParentMoved) OnAttachmentUpdate(mtxAdd);
+}
+
+// Retail cLuxProp::OnAttachmentUpdate: what the prop remembers in world space moves too.
+void iLuxProp::OnAttachmentUpdate(const cMatrixf &a_mtxTransformAdd)
+{
+	m_mtxLastBodyMoveMatrix = cMath::MatrixMul(a_mtxTransformAdd, m_mtxLastBodyMoveMatrix);
+	if(mbMovingAngular)
+	{
+		m_mtxMoveAngularGoal = cMath::MatrixMul(a_mtxTransformAdd.GetRotation(), m_mtxMoveAngularGoal);
+		mvMoveAngularWorldOffset = cMath::MatrixMul(a_mtxTransformAdd, mvMoveAngularWorldOffset);
+	}
+	if(mbMovingLinear)
+		mvMoveLinearGoal = cMath::MatrixMul(a_mtxTransformAdd, mvMoveLinearGoal);
+
+	if(mpScriptComponent) mpScriptComponent->OnAttachmentUpdate(a_mtxTransformAdd);
 }
 
 //-----------------------------------------------------------------------

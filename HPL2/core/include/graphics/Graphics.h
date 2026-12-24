@@ -57,6 +57,7 @@
 
 namespace hpl {
 
+class cSettingsChange;
 class cResources;
 class cGpuSkinningPass;
 class iRenderer;
@@ -120,16 +121,6 @@ public:
   // false, changing nothing, when that renderer was not built.
   bool SetRendererBackend(eRendererBackend aBackend);
 
-  // Ask for a different lit renderer. Applied at the next frame boundary, not
-  // here: callers are typically inside a frame with the primary command buffer
-  // open, and the switch destroys a renderer. Same request/apply split as
-  // SetVsync. Repeated requests in one frame collapse to the last one.
-  void RequestRendererBackend(eRendererBackend aBackend);
-  // Whether the DEVICE could host the other lit renderer. The device's
-  // capability mode is fixed for the session, so this is what decides if a
-  // switch is offered at all.
-  bool CanHostRendererBackend(eRendererBackend aBackend) const;
-
   // cScene registers these: viewports must let go of the outgoing renderer
   // before it is destroyed, and pick the incoming one up after it is built.
   // cGraphics owns the timing; the scene owns what is attached to what.
@@ -137,8 +128,9 @@ public:
                                   std::function<void(eRendererBackend)> aAdopt);
 
 private:
-  // Applies a pending RequestRendererBackend at a frame boundary.
+  // Applies a backend switch requested by OnSettingsChanged at a frame boundary.
   void ApplyPendingBackendSwitch();
+  void OnSettingsChanged(cSettingsChange &aChange);
 
 public:
   void ReloadRendererData();
@@ -370,18 +362,6 @@ public:
   // (MainCompositePass). 1 reproduces Standard's box-light term; 0 disables it.
   float boxFillScale = 1.0f;
 
-  // Shared manual override for the render/display resolution split:
-  // 1.0f means native (the (0,0) render-extent sentinel); values in (0,1)
-  // make every viewport shade at a reduced render extent while presenting at
-  // the display extent. This exercises the spatial-fallback and display-depth
-  // reconstruction paths without an FSR/XeSS provider; it wires no provider
-  // and enables no camera jitter. Written by the game's saved Graphics/
-  // RenderScale setting (cLuxConfigHandler::SetRenderScale) as well as by the
-  // temporary debug menu / editor options overrides. A prepared provider owns
-  // the extent and takes precedence; this value applies when no provider is
-  // prepared.
-  float devRenderScale = 1.0f;
-
   struct RIResourceUploader uploader = {};
 
   // Engine-lifetime set-0 tables (bindless / object / material / light);
@@ -437,8 +417,6 @@ public:
   void DestroyRenderObjects();
   void Dispose();
 
-  void SetVsync(bool vsync);
-
 private:
   // Grow-and-recreate helper for the per-frame scratch buffers.
   bool RequestScratchSegment(RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS> &alloc,
@@ -446,8 +424,7 @@ private:
                              uint16_t elementStride, uint32_t usage,
                              size_t numElements, struct RISegmentReq *req);
 
-  bool m_vsync = false;
-  bool m_requestedVsync = false;
+  bool m_vsync = false; // of the live swapchain; follows cSettings::display.vsync
   bool m_disposed = false;
   bool m_forceSwapchainRebuild = false;
   bool m_frameAcquired = false;
@@ -469,6 +446,7 @@ private:
   // Pending backend switch, applied at the top of BeginActiveSet.
   eRendererBackend mRequestedBackend = eRendererBackend_Standard;
   bool mbBackendSwitchPending = false;
+  Event<cSettingsChange &>::Handler mSettingsHandler;
   std::function<void(iRenderer*)> mBackendDetachHandler;
   std::function<void(eRendererBackend)> mBackendAdoptHandler;
 

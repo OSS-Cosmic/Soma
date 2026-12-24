@@ -64,7 +64,7 @@ private:
     float mfWaterMix = 0, mfWaterFade = 0.1f, mfWaterCutoff = 800;
     float mfWaterVolume = 1, mfWaterPitch = 1, mfOriginalPitch = 1;
     bool mbUnderwater = false;
-	float GetVolumeMul(bool abGui);
+	float GetVolumeMul(bool abGui, bool abGlobal);
 
 	std::unique_ptr<cFmodApi> mpApi;
 	void *mpSystem = NULL;

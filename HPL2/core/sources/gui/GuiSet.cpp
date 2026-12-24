@@ -18,6 +18,8 @@
  */
 
 #include "gui/GuiSet.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
 
 #include "graphics/GraphicsTypes.h"
 #include "graphics/Image.h"
@@ -164,12 +166,6 @@ namespace hpl {
 		return false;
 
 	}
-
-	//////////////////////////////////////////////////////////////////////////
-	// CLIP REGION
-	//////////////////////////////////////////////////////////////////////////
-	
-	//-----------------------------------------------------------------------
 
 	cGuiClipRegion::~cGuiClipRegion()
 	{
@@ -704,7 +700,7 @@ namespace hpl {
 			uniformBlock.gamma = 1.0f;
 			if(materialType == eGuiMaterial_GammaPreview)
 			{
-				uniformBlock.gamma = mpGui->GetDisplayGamma();
+				uniformBlock.gamma = Interface<cSettings>::Get()->display.gamma;
 				uniformBlock.textureCfg |= (1 << 2); // Apply display gamma
 			}
 

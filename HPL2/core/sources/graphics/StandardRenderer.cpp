@@ -5,6 +5,8 @@
  */
 
 #include "graphics/StandardRenderer.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
 #include "graphics/StandardOpaqueDraw.h"
 
 #include "graphics/DebugDraw.h"
@@ -2616,13 +2618,16 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   }
 
   gpuSectionEnd();
+  // One copy for the frame.
+  const cSettings::cGraphicsSettings userSettings = Interface<cSettings>::Get()->graphics;
   bool aoRendered = false;
-  if (apSettings && apSettings->mbSSAOActive && m_ambientOcclusion &&
+  if (apSettings && apSettings->mbSSAOActive &&
+      userSettings.quality.ambientOcclusion > 0 && m_ambientOcclusion &&
       m_ambientOcclusionLoaded) {
     aoRendered = m_ambientOcclusion->Render(
         cntx, &mpGraphics->primary.cmds[0], mpGraphics->frameIndex, state,
-        index, apFrustum, &frameBinding, apSettings->mlSSAOQuality,
-        apSettings->mlSSAOStrength);
+        index, apFrustum, &frameBinding, userSettings.quality.ambientOcclusion,
+        userSettings.ambientOcclusionStrength);
   }
   // From here on the render depth sits in SHADER_RESOURCE. Every exit must hand
   // it back in DEPTH_ATTACHMENT_OPTIMAL, the same contract as
@@ -2688,7 +2693,6 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   }
 
   bool radianceCascadesRecorded = false;
-  const int giQuality = iRenderer::GetIndirectLightingQuality();
   gpuSectionEnd();
   // RC also traces direct visibility, so it runs even at GI quality zero.
   const bool useRc = m_radianceCascadesLoaded && m_lightingRcLoaded;
@@ -2704,7 +2708,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
           std::make_shared<StandardRadianceCascadeTargets>();
     m_radianceCascades->SetSettings(
         cStandardRadianceCascades::SettingsForQuality(
-            std::clamp(giQuality - 1, 0, 2)));
+            std::clamp(userSettings.quality.globalIllumination - 1, 0, 2)));
     cStandardRadianceCascades::Inputs rcInputs;
     rcInputs.position = state->positionView[index].Get();
     rcInputs.normal = state->normalView[index].Get();
@@ -2716,7 +2720,6 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     rcInputs.velocity = state->velocityView[index].Get();
     rcInputs.reset =
         temporalFrame.historyReset || temporalFrame.projectionDiscontinuity;
-    rcInputs.giQuality = giQuality;
     rcInputs.context = cntx;
     rcInputs.frustum = apFrustum;
     rcInputs.world = apWorld;
@@ -2972,8 +2975,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     const bool waterReady =
         m_water && !fogBindings.empty() && m_water->LoadData();
     if (m_water) {
-      m_water->SetWorldReflectionEnabled(!apSettings ||
-                                         apSettings->mbRenderWorldReflection);
+      m_water->SetWorldReflectionEnabled(
+          userSettings.quality.waterReflections &&
+          (!apSettings || apSettings->mbRenderWorldReflection));
       m_water->SetClipReflectionScreenRect(
           !apSettings || apSettings->mbClipReflectionScreenRect);
       // The capture draws its reflected translucents through the renderer's
@@ -2999,7 +3003,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     // CPU half of a mesh run: reserve its cull ranges, submit its objects and
     // write its cull commands. Records nothing inside a rendering scope; the
     // draws are recorded later by Record, inside the shared scope.
-    auto prepareOrdinary = [&](std::span<iRenderable *> segment,
+    auto prepareOrdinary = [&](std::span<iRenderable *> segment, float focusScale,
                                cStandardTranslucentPass::Prepared &out) -> bool {
       if (segment.empty() || !translucentReady)
         return false;
@@ -3108,6 +3112,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       cStandardTranslucentPass::Targets targets;
       if (!cStandardTranslucentPass::MakeTargets(state, index, targets))
         return false;
+      targets.focusEnd = apWorld->GetDepthOfFieldFocusEnd();
+      targets.focusScale = focusScale;
       return m_translucent->Prepare(cntx, targets, segment, apFrustum, apWorld,
                                     reserved ? &cull : nullptr, out);
     };
@@ -3115,10 +3121,10 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     // keeping every viewport independent.
     // shared: the translucent scope is already open (openShared below); the
     // pass draws into it and leaves it open.
+    // focusScale: the depth of field layer to draw, zero for the whole object.
+    cStandardParticlePass::SubmittedDraws submittedParticles;
     auto drawParticles = [&](std::span<iRenderable *> segment,
-                             cStandardParticlePass::EnvironmentDraw *field =
-                                 nullptr,
-                             float focusScale = 0.f, bool shared = false) {
+                             bool environment, float focusScale, bool shared) {
       RIGpuScope _gsSegment(&mpGraphics->profiler, &mpGraphics->primary.cmds[0],
                             "Standard.translucent.particles");
       if (segment.empty() || !particlesReady)
@@ -3141,8 +3147,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       // The pass opens and closes this scope itself: a refractive emitter
       // closes it to copy the scene, then reopens it.
       cStandardParticlePass::Scope scope;
-      scope.environment = field;
-      scope.focusEnd = field ? apWorld->GetDepthOfFieldFocusEnd() : 0.f;
+      scope.environment = environment;
+      scope.submitted = focusScale != 0.f ? &submittedParticles : nullptr;
+      scope.focusEnd = apWorld->GetDepthOfFieldFocusEnd();
       scope.focusScale = focusScale;
       scope.begin = [&]() {
         RIRenderingAttachment color = {};
@@ -3216,19 +3223,13 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     // cost a full colour+depth load/store each on tile GPUs (Apple), and a
     // compute cull between them drains the GPU.
     struct TranslucentRun {
-      enum Kind { Mesh, Particles, Water } kind;
+      enum Kind { Mesh, Particles, Water, DepthOfField } kind;
       std::span<iRenderable *> objects;
       iRenderable *water = nullptr;
+      float focusScale = 0.f;
       size_t prepared = SIZE_MAX; // index into `preparedRuns`
     };
     std::vector<TranslucentRun> runs;
-    auto flush = [&](bool particleRun, std::span<iRenderable *> segment) {
-      if (segment.empty())
-        return;
-      runs.push_back({particleRun ? TranslucentRun::Particles
-                                  : TranslucentRun::Mesh,
-                      segment});
-    };
 
     // Depth pyramid for the camera occlusion cull. Built here, after the
     // opaque pass has finished writing depth and before anything translucent
@@ -3245,56 +3246,99 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                        state->depthSampleView[index].Get());
     }
 
-    // Script depth of field (cWorld::SetDepthOfField*), on the finished opaque
-    // HDR scene before any translucent, as retail RenderDOF placed it.
-    const bool dof = m_depthOfFieldLoaded &&
-                     m_depthOfField->Render(&mpGraphics->primary.cmds[0],
-                                            mpGraphics->frameIndex, state,
-                                            index, apFrustum, apWorld);
+    // Script depth of field (cWorld::SetDepthOfField*). A translucent leaves no
+    // depth for the blur to read, so it is split around it as in retail
+    // RenderTranslucent: the part beyond the focus range is drawn first and
+    // blurred with the scene behind it, the rest is drawn on top afterwards.
+    const bool dof = m_depthOfFieldLoaded && apWorld->IsDepthOfFieldActive();
+    float focusScale = 0.f;
+    if (dof) {
+      const float width = apWorld->GetDepthOfFieldFocusEnd() -
+                          apWorld->GetDepthOfFieldFocusStart();
+      focusScale = 2.f * std::max(apWorld->GetDepthOfFieldFalloff(), 1e-15f) /
+                   std::max(width, 1e-5f);
+    }
 
     // A camera-following field has no useful translucent sort depth. Retail
     // places it before the sorted list and splits off a near layer under DoF.
     auto *field = apWorld->GetEnvironmentParticles(0);
     iRenderable *fieldDraw[] = {field};
-    cStandardParticlePass::EnvironmentDraw environmentDraw;
-    float focusScale = 0.f;
-    if (field && particlesReady && apWorld->GetEnvironmentParticlesActive() &&
-        field->IsVisible()) {
-      if (dof) {
-        const float width = apWorld->GetDepthOfFieldFocusEnd() -
-                            apWorld->GetDepthOfFieldFocusStart();
-        focusScale = 2.f * std::max(apWorld->GetDepthOfFieldFalloff(), 1e-15f) /
-                     std::max(width, 1e-5f);
-      }
-      drawParticles(fieldDraw, &environmentDraw, focusScale);
-    }
+    const bool fieldVisible = field && particlesReady &&
+                              apWorld->GetEnvironmentParticlesActive() &&
+                              field->IsVisible();
+    if (fieldVisible)
+      drawParticles(fieldDraw, /*environment*/ true, focusScale,
+                    /*shared*/ false);
 
     auto translucent =
         m_rendererList.GetRenderableItems(eRenderListType_Translucent);
-    size_t begin = 0;
-    bool currentParticleRun = false;
-    for (size_t i = 0; i < translucent.size(); ++i) {
-      iRenderable *object = translucent[i];
-      if (field && object == field) {
-        flush(currentParticleRun, translucent.subspan(begin, i - begin));
-        begin = i + 1;
-        continue;
+    auto isWater = [](iRenderable *object) {
+      return object && object->GetMaterial() &&
+             object->GetMaterial()->GetMaterialID() == MaterialID::Water;
+    };
+    auto appendRuns = [&](std::span<iRenderable *> list, float layerScale) {
+      size_t begin = 0;
+      bool currentParticleRun = false;
+      auto flush = [&](size_t end) {
+        if (end > begin)
+          runs.push_back({currentParticleRun ? TranslucentRun::Particles
+                                             : TranslucentRun::Mesh,
+                          list.subspan(begin, end - begin), nullptr,
+                          layerScale});
+      };
+      for (size_t i = 0; i < list.size(); ++i) {
+        iRenderable *object = list[i];
+        if (field && object == field) {
+          flush(i);
+          begin = i + 1;
+          continue;
+        }
+        if (isWater(object)) {
+          flush(i);
+          runs.push_back({TranslucentRun::Water, {}, object});
+          begin = i + 1;
+          continue;
+        }
+        const bool particleRun = isParticleRun(object);
+        if (particleRun != currentParticleRun) {
+          flush(i);
+          begin = i;
+          currentParticleRun = particleRun;
+        }
       }
-      if (object && object->GetMaterial() &&
-          object->GetMaterial()->GetMaterialID() == MaterialID::Water) {
-        flush(currentParticleRun, translucent.subspan(begin, i - begin));
-        runs.push_back({TranslucentRun::Water, {}, object});
-        begin = i + 1;
-        continue;
+      flush(list.size());
+    };
+    // Outlive `runs`, which holds spans into them.
+    std::vector<iRenderable *> beforeBlur, afterBlur;
+    if (dof) {
+      // Retail iRenderer::GetDepthOfFieldForObject, from the bounding sphere:
+      // an object is in both layers only while it overlaps the transition.
+      const cMatrixf &view = apFrustum->GetViewMatrix();
+      const float focusEnd = apWorld->GetDepthOfFieldFocusEnd();
+      for (iRenderable *object : translucent) {
+        bool before = true, after = true;
+        if (cBoundingVolume *bounds =
+                object ? object->GetBoundingVolume() : nullptr) {
+          const float distance =
+              -cMath::MatrixMul(view, bounds->GetWorldCenter()).z;
+          const float radius = bounds->GetRadius();
+          before = (distance + radius - focusEnd) * focusScale > 0.f;
+          after = (distance - radius - focusEnd) * focusScale < 1.f;
+        }
+        // Water runs its own passes and cannot be split.
+        if (isWater(object))
+          before = !after;
+        if (before)
+          beforeBlur.push_back(object);
+        if (after)
+          afterBlur.push_back(object);
       }
-      const bool particleRun = isParticleRun(object);
-      if (particleRun != currentParticleRun) {
-        flush(currentParticleRun, translucent.subspan(begin, i - begin));
-        begin = i;
-        currentParticleRun = particleRun;
-      }
+      appendRuns(beforeBlur, focusScale);
+      runs.push_back({TranslucentRun::DepthOfField, {}});
+      appendRuns(afterBlur, -focusScale);
+    } else {
+      appendRuns(translucent, 0.f);
     }
-    flush(currentParticleRun, translucent.subspan(begin));
 
     // CPU submission and cull of every mesh run, outside any rendering scope.
     size_t meshRunCount = 0;
@@ -3308,7 +3352,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         if (run.kind != TranslucentRun::Mesh)
           continue;
         const size_t at = next++;
-        if (prepareOrdinary(run.objects, preparedRuns[at]))
+        if (prepareOrdinary(run.objects, run.focusScale, preparedRuns[at]))
           run.prepared = at;
       }
     }
@@ -3418,7 +3462,13 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         if (!particlesReady)
           continue;
         openShared();
-        drawParticles(run.objects, nullptr, 0.f, /*shared*/ true);
+        drawParticles(run.objects, /*environment*/ false, run.focusScale,
+                      /*shared*/ true);
+      } else if (run.kind == TranslucentRun::DepthOfField) {
+        // Reads the scene and depth in compute.
+        closeShared();
+        m_depthOfField->Render(sharedCmd, mpGraphics->frameIndex, state, index,
+                               apFrustum, apWorld);
       } else if (waterReady) {
         // The water surface runs its own passes.
         closeShared();
@@ -3430,8 +3480,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       }
     }
     closeShared();
-    if (environmentDraw.indexCount && dof)
-      drawParticles(fieldDraw, &environmentDraw, -focusScale);
+    if (fieldVisible && dof)
+      drawParticles(fieldDraw, /*environment*/ true, -focusScale,
+                    /*shared*/ false);
   }
 
   // Every Standard pass above leaves the render depth in SHADER_RESOURCE.

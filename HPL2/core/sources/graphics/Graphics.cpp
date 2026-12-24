@@ -20,13 +20,15 @@
  */
 
 #include "graphics/Graphics.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
+#include "graphics/TemporalUpscaler.h"
 #include "graphics/VertexBuffer.h"
-#include "graphics/RendererBackendSwitch.h"
 
-#include <tracy/Tracy.hpp>
-#include <string>
 #include <cstdlib>
 #include <map>
+#include <string>
+#include <tracy/Tracy.hpp>
 
 #include "engine/EngineTypes.h"
 #include "engine/Updateable.h"
@@ -37,11 +39,10 @@
 #include "system/String.h"
 
 #include "graphics/DecalCreator.h"
-#include "graphics/HybridRenderer.h"
-#include "graphics/StandardRenderer.h"
 #include "graphics/GlobalManagedSets.h"
 #include "graphics/GpuParticles.h"
 #include "graphics/GpuSkinningPass.h"
+#include "graphics/HybridRenderer.h"
 #include "graphics/LightProbeQuery.h"
 #include "graphics/MaterialType.h"
 #include "graphics/MeshCreator.h"
@@ -52,6 +53,7 @@
 #include "graphics/RIResourceUploader.h"
 #include "graphics/RITypes.h"
 #include "graphics/RIVK.h"
+#include "graphics/StandardRenderer.h"
 #include "graphics/TextureCreator.h"
 #include "graphics/XessUpscaler.h"
 
@@ -65,13 +67,13 @@
 #include "graphics/MaterialType_Water.h"
 
 #include "graphics/PostEffect_Bloom.h"
+#include "graphics/PostEffect_ChromaticAberration.h"
 #include "graphics/PostEffect_ColorConvTex.h"
+#include "graphics/PostEffect_ImageFadeFX.h"
 #include "graphics/PostEffect_ImageTrail.h"
 #include "graphics/PostEffect_RadialBlur.h"
-#include "graphics/PostEffect_ChromaticAberration.h"
-#include "graphics/PostEffect_ImageFadeFX.h"
-#include "graphics/PostEffect_VideoDistortion.h"
 #include "graphics/PostEffect_ToneMap.h"
+#include "graphics/PostEffect_VideoDistortion.h"
 
 #include "graphics/DebugDraw.h"
 #include "graphics/RIScratchAlloc.h"
@@ -119,7 +121,8 @@ RendererUnmetAdapterRequirement(const RIPhysicalAdapter &adapter) {
 
 // Whether the device (not the adapter) came up able to run cHybridRenderer:
 // its ray-tracing pipelines, inline ray queries, and NRD, whose REBLUR passes
-// need compute-shader quad derivatives.
+// need compute-shader quad derivatives. Its constructor creates those pipelines
+// with no capability check, so an adapter that merely could is not enough.
 static bool DeviceCanRayTrace(const RIDevice &aDevice) {
   return aDevice.accelerationStructureEnabled &&
          aDevice.rayTracingPipelineEnabled && aDevice.rayQueryEnabled &&
@@ -141,12 +144,12 @@ cGraphics::cGraphics(cWindow *apWindow, iLowLevelResources *apLowLevelResources)
   mpTextureCreator = NULL;
   mpDecalCreator = NULL;
   mpDebugDraw = NULL;
-
 }
 
 cGraphics::~cGraphics() {
   HPL_Info("Graphics", "Exiting Graphics Module");
-  HPL_Info("Graphics", "--------------------------------------------------------");
+  HPL_Info("Graphics",
+           "--------------------------------------------------------");
 
   // Interface<cGraphics> is still registered here (cEngine unregisters
   // everything at the very end of ~cEngine): the global managed set and
@@ -159,7 +162,8 @@ cGraphics::~cGraphics() {
   // Phase 2: full RI teardown, including the deferrals ~cResources pushed.
   Dispose();
 
-  HPL_Info("Graphics", "--------------------------------------------------------\n\n");
+  HPL_Info("Graphics",
+           "--------------------------------------------------------\n\n");
 }
 
 void cGraphics::DestroyRenderObjects() {
@@ -261,7 +265,11 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
                      cResources *apResources, tFlag alHplSetupFlags) {
   // Present-mode choice for the initial swapchain; preserved across recreates.
   m_vsync = aVars.mbVsync;
-  m_requestedVsync = aVars.mbVsync;
+  if (cSettings *settings = Interface<cSettings>::Get()) {
+    mSettingsHandler = Event<cSettingsChange &>::Handler(
+        [this](cSettingsChange &aChange) { OnSettingsChanged(aChange); });
+    mSettingsHandler.Connect(settings->OnChanged());
+  }
 
   mRendererBackend = aVars.mRendererBackend;
   if (mRendererBackend != eRendererBackend_Standard &&
@@ -271,7 +279,8 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
   mbRuntimeBackendSwitchAllowed = aVars.mbAllowRuntimeBackendSwitch;
 
   HPL_Info("Graphics", "Initializing Graphics Module");
-  HPL_Info("Graphics", "--------------------------------------------------------");
+  HPL_Info("Graphics",
+           "--------------------------------------------------------");
 
   mpResources = apResources;
 
@@ -300,11 +309,12 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
   // LowLevel Init
   mbScreenIsSetup = (alHplSetupFlags & eHplSetup_Screen) != 0;
   if (mbScreenIsSetup) {
-    HPL_Info("Graphics", "Init window: %dx%d disp:%d fs:%d cap:'%s'", aVars.mvScreenSize.x,
-        aVars.mvScreenSize.y, aVars.mlDisplay, aVars.mbFullscreen,
-        aVars.msWindowCaption.c_str());
+    HPL_Info("Graphics", "Init window: %dx%d disp:%d fs:%d cap:'%s'",
+             aVars.mvScreenSize.x, aVars.mvScreenSize.y, aVars.mlDisplay,
+             aVars.mbFullscreen, aVars.msWindowCaption.c_str());
     mpWindow->Init(aVars.mvScreenSize, aVars.mlDisplay, aVars.mbFullscreen,
-                   aVars.msWindowCaption, aVars.mbResizable, aVars.mvMinWindowSize);
+                   aVars.msWindowCaption, aVars.mbResizable,
+                   aVars.mvMinWindowSize);
   }
 #if !DEVICE_IMPL_VULKAN && !DEVICE_IMPL_D3D12 && !DEVICE_IMPL_MTL
 #error "No RI graphics backend compiled"
@@ -328,8 +338,9 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
   case eRenderApiPreference_Auto:
   default:
     requestedApi = DEVICE_IMPL_D3D12 ? RI_DEVICE_API_D3D12
-                   : (DEVICE_IMPL_MTL && !DEVICE_IMPL_VULKAN) ? RI_DEVICE_API_MTL
-                                                              : RI_DEVICE_API_VK;
+                   : (DEVICE_IMPL_MTL && !DEVICE_IMPL_VULKAN)
+                       ? RI_DEVICE_API_MTL
+                       : RI_DEVICE_API_VK;
     break;
   }
   // A Metal-only build (macOS) has nothing else to offer: an explicit
@@ -342,12 +353,14 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
   // DEVICE_IMPL_* are 0/1, so these fold away in single-backend builds while
   // both arms stay type-checked everywhere.
   if (requestedApi == RI_DEVICE_API_D3D12 && !DEVICE_IMPL_D3D12) {
-    HPL_Fatal("Graphics", "Direct3D 12 was not compiled into this build. Rebuild with "
-               "--with-d3d12=yes, or omit --d3d12 to use Vulkan.");
+    HPL_Fatal("Graphics",
+              "Direct3D 12 was not compiled into this build. Rebuild with "
+              "--with-d3d12=yes, or omit --d3d12 to use Vulkan.");
   }
   if (requestedApi == RI_DEVICE_API_VK && !DEVICE_IMPL_VULKAN) {
-    HPL_Fatal("Graphics", "Vulkan was not compiled into this build. Omit --vulkan to "
-               "use this build's default backend.");
+    HPL_Fatal("Graphics",
+              "Vulkan was not compiled into this build. Omit --vulkan to "
+              "use this build's default backend.");
   }
 
   // One attempt at bringing up API, adapter and device. A failure is fatal
@@ -356,7 +369,8 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
     struct RIBackendInit backendInit = {};
     backendInit.applicationName = "HPL2";
     backendInit.api = api;
-    const char *pBackendDisplayName = (api == RI_DEVICE_API_D3D12) ? "Direct3D 12"
+    const char *pBackendDisplayName = (api == RI_DEVICE_API_D3D12)
+                                          ? "Direct3D 12"
                                       : (api == RI_DEVICE_API_MTL) ? "Metal"
                                                                    : "Vulkan";
 
@@ -385,11 +399,11 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
           envInt("HPL_VK_VALIDATION", 0) != 0;
     }
 
-    // XeSS needs instance extensions that cannot be added after vkCreateInstance,
-    // so it contributes them here. RI declines anything this instance cannot
-    // provide, which vetoes XeSS rather than failing initialization -- so this
-    // is pure opt-in and never affects whether the renderer comes up. Must
-    // outlive InitRIRenderer below.
+    // XeSS needs instance extensions that cannot be added after
+    // vkCreateInstance, so it contributes them here. RI declines anything this
+    // instance cannot provide, which vetoes XeSS rather than failing
+    // initialization -- so this is pure opt-in and never affects whether the
+    // renderer comes up. Must outlive InitRIRenderer below.
     struct RIVkInstanceRequirements instanceRequirements[1] = {};
     if (api == RI_DEVICE_API_VK &&
         XessVkInstanceRequirements(&instanceRequirements[0])) {
@@ -404,38 +418,42 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
 
     if (InitRIRenderer(&backendInit) != RI_SUCCESS) {
       if (abCanRetry) {
-        HPL_Info("Graphics", "WARNING: Direct3D 12 renderer initialization failed; "
-            "falling back to Vulkan");
+        HPL_Info("Graphics",
+                 "WARNING: Direct3D 12 renderer initialization failed; "
+                 "falling back to Vulkan");
         return false;
       }
-      HPL_Fatal("Graphics", "Failed to initialize the %s renderer! Make sure your "
-                 "graphics card supports %s and your drivers are up to "
-                 "date.",
-                 pBackendDisplayName, pBackendDisplayName);
+      HPL_Fatal("Graphics",
+                "Failed to initialize the %s renderer! Make sure your "
+                "graphics card supports %s and your drivers are up to "
+                "date.",
+                pBackendDisplayName, pBackendDisplayName);
     }
 
     uint32_t numAdapters = 0;
     if (EnumerateRIAdapters(NULL, &numAdapters) != RI_SUCCESS ||
         numAdapters == 0) {
       if (abCanRetry) {
-        HPL_Info("Graphics", "WARNING: Direct3D 12 found no compatible adapter; "
-            "falling back to Vulkan");
+        HPL_Info("Graphics",
+                 "WARNING: Direct3D 12 found no compatible adapter; "
+                 "falling back to Vulkan");
         return false;
       }
-      HPL_Fatal("Graphics", "No %s-compatible graphics adapter found! Make sure your "
-                 "drivers are up to date.",
-                 pBackendDisplayName);
+      HPL_Fatal("Graphics",
+                "No %s-compatible graphics adapter found! Make sure your "
+                "drivers are up to date.",
+                pBackendDisplayName);
     }
     std::vector<RIPhysicalAdapter> physicalAdapters(numAdapters);
     if (EnumerateRIAdapters(physicalAdapters.data(), &numAdapters) !=
         RI_SUCCESS) {
       if (abCanRetry) {
         HPL_Info("Graphics", "WARNING: Direct3D 12 adapter enumeration failed; "
-            "falling back to Vulkan");
+                             "falling back to Vulkan");
         return false;
       }
       HPL_Fatal("Graphics", "Failed to enumerate %s graphics adapters!",
-                 pBackendDisplayName);
+                pBackendDisplayName);
     }
     physicalAdapters.resize(numAdapters);
 
@@ -452,16 +470,19 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
     // shortfall is named rather than surfacing as a generic device failure.
     if (const char *pUnmetRequirement =
             RendererUnmetAdapterRequirement(selectedAdapter)) {
-      HPL_Info("Graphics", "Adapter '%s' lacks %s", selectedAdapter.name, pUnmetRequirement);
+      HPL_Info("Graphics", "Adapter '%s' lacks %s", selectedAdapter.name,
+               pUnmetRequirement);
       if (abCanRetry) {
-        HPL_Info("Graphics", "WARNING: Direct3D 12 adapter misses a renderer requirement; "
-            "falling back to Vulkan");
+        HPL_Info("Graphics",
+                 "WARNING: Direct3D 12 adapter misses a renderer requirement; "
+                 "falling back to Vulkan");
         return false;
       }
-      HPL_Fatal("Graphics", "The %s renderer requires %s, which adapter '%s' does not "
-                 "support. Update your graphics driver or use a different "
-                 "GPU.",
-                 pBackendDisplayName, pUnmetRequirement, selectedAdapter.name);
+      HPL_Fatal("Graphics",
+                "The %s renderer requires %s, which adapter '%s' does not "
+                "support. Update your graphics driver or use a different "
+                "GPU.",
+                pBackendDisplayName, pUnmetRequirement, selectedAdapter.name);
     }
 #if (DEVICE_IMPL_D3D12)
     // The engine's DXIL is built at SM 6.8: raster vertex shaders read the
@@ -472,29 +493,31 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
       const uint32_t smMajor = selectedAdapter.d3d12.highestShaderModelMajor;
       const uint32_t smMinor = selectedAdapter.d3d12.highestShaderModelMinor;
       if (smMajor < 6 || (smMajor == 6 && smMinor < 8)) {
-        HPL_Info("Graphics", "Adapter '%s' reports Shader Model %u.%u; 6.8 is required",
-            selectedAdapter.name, smMajor, smMinor);
+        HPL_Info("Graphics",
+                 "Adapter '%s' reports Shader Model %u.%u; 6.8 is required",
+                 selectedAdapter.name, smMajor, smMinor);
         if (abCanRetry) {
           HPL_Info("Graphics", "WARNING: Direct3D 12 shader model is too old; "
-              "falling back to Vulkan");
+                               "falling back to Vulkan");
           return false;
         }
-        HPL_Fatal("Graphics", "The %s renderer requires Shader Model 6.8, but adapter "
-                   "'%s' reports %u.%u. Update your graphics driver or use "
-                   "the Vulkan renderer.",
-                   pBackendDisplayName, selectedAdapter.name, smMajor, smMinor);
+        HPL_Fatal("Graphics",
+                  "The %s renderer requires Shader Model 6.8, but adapter "
+                  "'%s' reports %u.%u. Update your graphics driver or use "
+                  "the Vulkan renderer.",
+                  pBackendDisplayName, selectedAdapter.name, smMajor, smMinor);
       }
     }
 #endif
     struct RIDeviceDesc deviceInit = {0};
     deviceInit.physicalAdapter = &selectedAdapter;
-    // Only the ray-traced backend needs hardware ray tracing; Standard's raster shaders use
-    // no ray query or acceleration structure, so it runs on any Vulkan GPU.
-    // Always ask for an RT-capable device when the adapter can give one, even
-    // when starting on Standard: the device's capability mode is fixed for the
-    // session, so this is what lets the backend change later without
-    // recreating the device, the swapchain, the global bindless set and every
-    // RIProgram. The ray-traced WORK stays gated on the active backend
+    // Only the ray-traced backend needs hardware ray tracing; Standard's raster
+    // shaders use no ray query or acceleration structure, so it runs on any
+    // Vulkan GPU. Always ask for an RT-capable device when the adapter can give
+    // one, even when starting on Standard: the device's capability mode is
+    // fixed for the session, so this is what lets the backend change later
+    // without recreating the device, the swapchain, the global bindless set and
+    // every RIProgram. The ray-traced WORK stays gated on the active backend
     // (cWorld::BuildTlas), so a Standard session pays for the capability, not
     // for acceleration structures nothing reads.
     // Named rather than a bare boolean so the log says which capability was
@@ -510,8 +533,8 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
             ? "compute shader quad derivatives (NRD denoiser)"
             : NULL;
     if (pMissingRtCapability) {
-      HPL_Info("Graphics", "Renderer backend: '%s' lacks %s", selectedAdapter.name,
-          pMissingRtCapability);
+      HPL_Info("Graphics", "Renderer backend: '%s' lacks %s",
+               selectedAdapter.name, pMissingRtCapability);
     }
     // Decided from what the adapter advertises, before the device exists: the
     // RI layer no longer rejects a request it cannot service, so an
@@ -542,12 +565,13 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
     if (device.init(&deviceInit) != RI_SUCCESS) {
       if (abCanRetry) {
         HPL_Info("Graphics", "WARNING: Direct3D 12 device creation failed; "
-            "falling back to Vulkan");
+                             "falling back to Vulkan");
         return false;
       }
-      HPL_Fatal("Graphics", "Failed to create %s device on adapter '%s'! Make sure "
-                 "your drivers are up to date.",
-                 pBackendDisplayName, selectedAdapter.name);
+      HPL_Fatal("Graphics",
+                "Failed to create %s device on adapter '%s'! Make sure "
+                "your drivers are up to date.",
+                pBackendDisplayName, selectedAdapter.name);
     }
     return true;
   };
@@ -571,8 +595,9 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
   // backend it asked for and loses the switch.
   mbRayTracedSupported = DeviceCanRayTrace(device);
   if (!mbRayTracedSupported && mRendererBackend == eRendererBackend_RayTraced) {
-    HPL_Info("Graphics", "Renderer backend: device cannot ray trace, falling back to "
-        "Standard");
+    HPL_Info("Graphics",
+             "Renderer backend: device cannot ray trace, falling back to "
+             "Standard");
     mRendererBackend = eRendererBackend_Standard;
   }
   RI_InitResourceUploader(&device, &uploader);
@@ -610,8 +635,8 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
     swapchain = RISharedPointer<RISwapchain>(
         &device, RISwapchain::create(&device, desc));
     if (swapchain.isEmpty()) {
-      HPL_Fatal("Graphics", "Failed to create swapchain (%ux%u)!", (uint32_t)winSize.x,
-                 (uint32_t)winSize.y);
+      HPL_Fatal("Graphics", "Failed to create swapchain (%ux%u)!",
+                (uint32_t)winSize.x, (uint32_t)winSize.y);
     }
   }
 
@@ -759,7 +784,8 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
     initSubmit.completion = nullptr;
     if (device.queues[RI_QUEUE_GRAPHICS].submit(&device, initSubmit) !=
         RI_SUCCESS) {
-      HPL_Fatal("Graphics", "Failed to submit fallback-resource initialization!");
+      HPL_Fatal("Graphics",
+                "Failed to submit fallback-resource initialization!");
     }
     device.queues[RI_QUEUE_GRAPHICS].waitIdle(&device);
 
@@ -810,10 +836,11 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
   // one allocation and nothing else.
   gpuParticles = hplNew(cGpuParticleSystem, (this));
   if (!gpuParticles->IsReady())
-    HPL_Info("Graphics", "GPU particles: pool unavailable; emitters use the CPU path");
+    HPL_Info("Graphics",
+             "GPU particles: pool unavailable; emitters use the CPU path");
   else
     HPL_Info("Graphics", "GPU particles: pool ready (%s)",
-        cGpuParticleSystem::Enabled() ? "enabled" : "gated off");
+             cGpuParticleSystem::Enabled() ? "enabled" : "gated off");
 
   // Shader loads lazily on the first cWorld::PrepareFrame.
   gpuSkinning = hplNew(cGpuSkinningPass, (this, apResources));
@@ -844,9 +871,9 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
           hplNew(cHybridRenderer, (this, apResources));
 
     HPL_Info("Graphics", "Renderer backend: %s%s",
-        mRendererBackend == eRendererBackend_Standard ? "Standard"
-                                                      : "Ray Traced",
-        bBuildBoth ? " (runtime switching available)" : "");
+             mRendererBackend == eRendererBackend_Standard ? "Standard"
+                                                           : "Ray Traced",
+             bBuildBoth ? " (runtime switching available)" : "");
 
     for (int i = 0; i < eRendererBackend_LastEnum; ++i) {
       if (mLitRenderers[i])
@@ -886,12 +913,15 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
         hplNew(cPostEffectType_ColorConvTex, (this, apResources)));
     AddPostEffectType(hplNew(cPostEffectType_ImageTrail, (this, apResources)));
     AddPostEffectType(hplNew(cPostEffectType_RadialBlur, (this, apResources)));
-    AddPostEffectType(hplNew(cPostEffectType_ChromaticAberration, (this, apResources)));
-    AddPostEffectType(hplNew(cPostEffectType_VideoDistortion, (this, apResources)));
+    AddPostEffectType(
+        hplNew(cPostEffectType_ChromaticAberration, (this, apResources)));
+    AddPostEffectType(
+        hplNew(cPostEffectType_VideoDistortion, (this, apResources)));
     AddPostEffectType(hplNew(cPostEffectType_ImageFadeFX, (this, apResources)));
   }
 
-  HPL_Info("Graphics", "--------------------------------------------------------\n\n");
+  HPL_Info("Graphics",
+           "--------------------------------------------------------\n\n");
 }
 
 //-----------------------------------------------------------------------
@@ -948,20 +978,28 @@ bool cGraphics::SetRendererBackend(eRendererBackend aBackend) {
 
 //-----------------------------------------------------------------------
 
-void cGraphics::RequestRendererBackend(eRendererBackend aBackend) {
-  mRequestedBackend = aBackend;
-  mbBackendSwitchPending = true;
-}
-
-//-----------------------------------------------------------------------
-
-bool cGraphics::CanHostRendererBackend(eRendererBackend aBackend) const {
-  if (aBackend == eRendererBackend_Standard)
-    return true;
-  // cHybridRenderer's constructor creates ray-tracing pipelines with no
-  // capability check, so only a device that actually came up ray-tracing
-  // capable can host it -- an adapter that merely could is not enough.
-  return DeviceCanRayTrace(device);
+void cGraphics::OnSettingsChanged(cSettingsChange &aChange) {
+  const cSettings::cGraphicsSettings &settings =
+      Interface<cSettings>::Get()->graphics;
+  if (aChange.Has(eSetting_RendererBackend)) {
+    // Applied at the next frame boundary, not here: callers are typically
+    // inside a frame with the primary command buffer open, and the switch
+    // destroys a renderer. Repeated requests in one frame collapse to the last
+    // one.
+    if (settings.backend == eRendererBackend_Standard ||
+        DeviceCanRayTrace(device)) {
+      mRequestedBackend = settings.backend;
+      mbBackendSwitchPending = true;
+    } else {
+      aChange.Reject(eSetting_RendererBackend);
+    }
+  }
+  // A view may still fall back (size, missing inputs); that is per viewport and
+  // no reason to drop what the user chose.
+  if (aChange.Has(eSetting_Upscaler) &&
+      settings.upscaler.provider != TemporalUpscalerProvider::Off &&
+      !TemporalUpscalerAvailable(settings.upscaler.provider))
+    aChange.Reject(eSetting_Upscaler);
 }
 
 //-----------------------------------------------------------------------
@@ -986,27 +1024,30 @@ void cGraphics::ApplyPendingBackendSwitch() {
   mbBackendSwitchPending = false;
 
   const eRendererBackend target = mRequestedBackend;
+  if (target < 0 || target >= eRendererBackend_LastEnum)
+    return;
+  // Also A -> B -> A within one frame: applying it would stall and throw away
+  // temporal history for no change.
+  if (target == mRendererBackend)
+    return;
 
-  cRendererBackendSwitchRequest request;
-  request.mbPending = true;
-  request.mRequested = target;
-  request.mCurrent = mRendererBackend;
-  request.mbDeviceCanRayTrace =
-      CanHostRendererBackend(eRendererBackend_RayTraced);
-  request.mbHaveRenderers =
-      !mvRenderers.empty() && eRenderer_Main < (int)mvRenderers.size();
-
-  const eRendererBackendSwitch decision =
-      EvaluateRendererBackendSwitch(request);
-  if (decision == eRendererBackendSwitch_Refuse) {
-    HPL_Warning("Graphics", false, "Renderer backend: cannot switch to %s here; keeping %s",
-            target == eRendererBackend_Standard ? "Standard" : "Ray Traced",
-            mRendererBackend == eRendererBackend_Standard ? "Standard"
-                                                          : "Ray Traced");
+  // Headless sessions never built a renderer to swap. Standard runs anywhere;
+  // ray traced needs a device that came up capable of it.
+  const bool bHaveRenderers = eRenderer_Main < (int)mvRenderers.size();
+  if (!bHaveRenderers ||
+      (target == eRendererBackend_RayTraced && !DeviceCanRayTrace(device))) {
+    HPL_Warning("Graphics", false,
+                "Renderer backend: cannot switch to %s here; keeping %s",
+                target == eRendererBackend_Standard ? "Standard" : "Ray Traced",
+                mRendererBackend == eRendererBackend_Standard ? "Standard"
+                                                              : "Ray Traced");
+    // The setting was accepted when it was made; put back what runs.
+    if (cSettings *settings = Interface<cSettings>::Get()) {
+      settings->graphics.backend = mRendererBackend;
+      settings->Publish();
+    }
     return;
   }
-  if (decision != eRendererBackendSwitch_Apply)
-    return;
 
   iRenderer *pOutgoing = mLitRenderers[mRendererBackend];
 
@@ -1059,7 +1100,7 @@ void cGraphics::ApplyPendingBackendSwitch() {
     mBackendAdoptHandler(target);
 
   HPL_Info("Graphics", "Renderer backend: switched to %s",
-      target == eRendererBackend_Standard ? "Standard" : "Ray Traced");
+           target == eRendererBackend_Standard ? "Standard" : "Ray Traced");
 }
 
 //-----------------------------------------------------------------------
@@ -1107,7 +1148,8 @@ iPostEffect *cGraphics::CreatePostEffect(iPostEffectParams *apParams) {
   iPostEffectType *pType =
       (iPostEffectType *)STLFindByName(mvPostEffectTypes, apParams->GetName());
   if (pType == NULL) {
-    HPL_Error("Graphics", false, "Could not find post effect type %s", apParams->GetName().c_str());
+    HPL_Error("Graphics", false, "Could not find post effect type %s",
+              apParams->GetName().c_str());
     return NULL;
   }
 
@@ -1303,12 +1345,11 @@ void cGraphics::Dispose() {
   ShutdownRIRenderer();
 }
 
-void cGraphics::SetVsync(bool vsync) { m_requestedVsync = vsync; }
-
 void cGraphics::CloseAndSubmitActiveSet() {
   // The frame loop presents to the swapchain — it must not run headless
   // (Init without eHplSetup_Screen never creates one).
-  HPL_Assert((!swapchain.isEmpty() && swapchain->IsValid()), "CloseAndSubmitActiveSet requires a swapchain (eHplSetup_Screen)");
+  HPL_Assert((!swapchain.isEmpty() && swapchain->IsValid()),
+             "CloseAndSubmitActiveSet requires a swapchain (eHplSetup_Screen)");
   FrameContext *cntx = GetActiveSet();
 
   if (!m_frameAcquired) {
@@ -1543,7 +1584,8 @@ void cGraphics::CloseAndSubmitActiveSet() {
     {
       ZoneScopedN("Graphics::QueueSubmit");
       primarySubmitted =
-          VK_WrapResult(vkResetFences(device.vk.device, 1, &primary.vk.fence)) &&
+          VK_WrapResult(
+              vkResetFences(device.vk.device, 1, &primary.vk.fence)) &&
           VK_WrapResult(vkQueueSubmit2(graphicsQueue->vk.queue, 1, &submitInfo,
                                        primary.vk.fence));
     }
@@ -1579,7 +1621,8 @@ void cGraphics::CloseAndSubmitActiveSet() {
 
 void cGraphics::BeginActiveSet() {
   // See CloseAndSubmitActiveSet — the frame loop is swapchain-bound.
-  HPL_Assert((!swapchain.isEmpty() && swapchain->IsValid()), "BeginActiveSet requires a swapchain (eHplSetup_Screen)");
+  HPL_Assert((!swapchain.isEmpty() && swapchain->IsValid()),
+             "BeginActiveSet requires a swapchain (eHplSetup_Screen)");
 
   // Before the command ring advances, before the defer queue drains and before
   // any command buffer is begun: the one point in the frame where a renderer
@@ -1629,7 +1672,8 @@ void cGraphics::BeginActiveSet() {
       static std::map<std::string, double> sums;
       static std::map<std::string, double> busySums;
       static uint32_t frames = 0;
-      static std::chrono::steady_clock::time_point windowStart = std::chrono::steady_clock::now();
+      static std::chrono::steady_clock::time_point windowStart =
+          std::chrono::steady_clock::now();
       for (const GpuPassTiming &t : profiler.lastResults()) {
         sums[t.name] += t.ms;
         busySums[t.name] += t.busyMs;
@@ -1638,14 +1682,17 @@ void cGraphics::BeginActiveSet() {
         // Wall time per frame: far above the GPU "Frame" scope means the CPU
         // (or vsync) sets the frame rate, not the passes below.
         const auto now = std::chrono::steady_clock::now();
-        std::fprintf(stderr, "GPU %-28s %.3f ms\n", "WallFrame",
-                     std::chrono::duration<double, std::milli>(now - windowStart).count() / frames);
+        std::fprintf(
+            stderr, "GPU %-28s %.3f ms\n", "WallFrame",
+            std::chrono::duration<double, std::milli>(now - windowStart)
+                    .count() /
+                frames);
         windowStart = now;
         // busy (Metal): time an encoder of the pass was running; the rest of
         // the span is gaps and stalls between its encoders.
         for (const auto &[name, ms] : sums)
-          std::fprintf(stderr, "GPU %-28s %.3f ms  busy %.3f ms\n", name.c_str(),
-                       ms / frames, busySums[name] / frames);
+          std::fprintf(stderr, "GPU %-28s %.3f ms  busy %.3f ms\n",
+                       name.c_str(), ms / frames, busySums[name] / frames);
         std::fprintf(stderr, "GPU ----\n");
         sums.clear();
         busySums.clear();
@@ -1667,29 +1714,30 @@ void cGraphics::BeginActiveSet() {
       const std::string memory = GpuMemoryDiagnostics();
       if (!memory.empty())
         HPL_Info("Graphics", "GPU memory: %s  gpu %.2f ms", memory.c_str(),
-            profiler.lastTotalMs());
+                 profiler.lastTotalMs());
     }
   }
 
   // Recreate the swapchain before we acquire when the live window size (owned
   // by cWindow, polled here each frame) or the requested vsync differs from the
   // live swapchain, or a prior present/acquire OUT_OF_DATE forced a rebuild —
-  // mandatory even at unchanged dimensions, because a surface can go out of date
-  // without a reported size change and only a fresh swapchain refreshes a
+  // mandatory even at unchanged dimensions, because a surface can go out of
+  // date without a reported size change and only a fresh swapchain refreshes a
   // possibly-orphaned finish semaphore. Skip while the window can't present
   // (minimized / zero-size) and retry at the next boundary. This is the single
   // place the swapchain is rebuilt; everything else just flags a force. The
   // compare is against the *actual* swapchain extent, so a compositor that
   // clamps the requested size does not cause a per-frame rebuild loop.
   const cVector2l winSize = mpWindow->GetSize();
+  const bool bVsync = Interface<cSettings>::Get()->display.vsync;
   const bool bPresentable =
       winSize.x > 0 && winSize.y > 0 && !mpWindow->IsMinimized();
   const bool bConfigChanged = swapchain.isEmpty() || !swapchain->IsValid() ||
                               swapchain->width != winSize.x ||
                               swapchain->height != winSize.y ||
-                              m_vsync != m_requestedVsync;
+                              m_vsync != bVsync;
   if (bPresentable && (m_forceSwapchainRebuild || bConfigChanged)) {
-    m_vsync = m_requestedVsync;
+    m_vsync = bVsync;
 
     // Point the desc at the live swapchain: create() reuses its surface
     // (transferring ownership to the new swapchain on success) and hands its
@@ -1714,8 +1762,8 @@ void cGraphics::BeginActiveSet() {
     if (!next.isEmpty()) {
       graphicsDefer.push(swapchain); // ref-counted retire
       swapchain = RISharedPointer<RISwapchain>(&device, next);
-      HPL_Info("Graphics", "Swapchain recreated: %ux%u vsync:%d", swapchain->width,
-          swapchain->height, (int)m_vsync);
+      HPL_Info("Graphics", "Swapchain recreated: %ux%u vsync:%d",
+               swapchain->width, swapchain->height, (int)m_vsync);
 
       swapchainIndex = 0;
       m_forceSwapchainRebuild = false;
@@ -1738,8 +1786,8 @@ void cGraphics::BeginActiveSet() {
   RISwapchainStatus_e status;
   {
     ZoneScopedN("Graphics::AcquireNextImage");
-    status =
-        RISwapchainAcquireNextTexture(&device, swapchain.Get(), &swapchainIndex);
+    status = RISwapchainAcquireNextTexture(&device, swapchain.Get(),
+                                           &swapchainIndex);
   }
   if (status == RI_SWAPCHAIN_STATUS_OUT_OF_DATE) {
     m_forceSwapchainRebuild = true;
@@ -1756,7 +1804,8 @@ void cGraphics::BeginActiveSet() {
   ZoneNamedN(tzBeginCmds, "Graphics::BeginCommandBuffers", true);
   if (device.accelerationStructureEnabled) {
     blasSubmit.cmds[0].begin(&device);
-    profiler.beginAux(&blasSubmit.cmds[0], frameIndex % RI_NUMBER_FRAMES_FLIGHT);
+    profiler.beginAux(&blasSubmit.cmds[0],
+                      frameIndex % RI_NUMBER_FRAMES_FLIGHT);
   }
   primary.cmds[0].begin(&device);
   // Only touch the swapchain image when we actually acquired one — a skipped
@@ -1782,9 +1831,10 @@ void cGraphics::UpdateFrameUBO(RIDescriptor *descriptor, void *data,
       RIAllocBufferFromScratchAlloc(&device, &activeSet->uboScratchAlloc, size);
   if (scratchReq.pMappedAddress == nullptr ||
       scratchReq.block.buffer.isEmpty() || scratchReq.bufferSize < size) {
-    HPL_Fatal("Graphics", "Failed to allocate %zu bytes from the frame uniform-buffer "
-               "scratch allocator.",
-               size);
+    HPL_Fatal("Graphics",
+              "Failed to allocate %zu bytes from the frame uniform-buffer "
+              "scratch allocator.",
+              size);
   }
   memcpy((uint8_t *)scratchReq.pMappedAddress + scratchReq.bufferOffset, data,
          size);
@@ -1925,8 +1975,9 @@ cGraphics::resolve_filter_descriptor(eTextureWrap wrapS, eTextureWrap wrapT,
         sd, linear ? MTLC_SAMPLER_MIN_MAG_FILTER_LINEAR
                    : MTLC_SAMPLER_MIN_MAG_FILTER_NEAREST);
     mtlc_sampler_descriptor_set_mip_filter(
-        sd, filter == eTextureFilter_Trilinear ? MTLC_SAMPLER_MIP_FILTER_LINEAR
-                                               : MTLC_SAMPLER_MIP_FILTER_NEAREST);
+        sd, filter == eTextureFilter_Trilinear
+                ? MTLC_SAMPLER_MIP_FILTER_LINEAR
+                : MTLC_SAMPLER_MIP_FILTER_NEAREST);
     mtlc_sampler_descriptor_set_lod_min_clamp(sd, 0.0f);
     mtlc_sampler_descriptor_set_lod_max_clamp(sd, 16.0f);
     // The bindless material sampler lives in the argument buffer.

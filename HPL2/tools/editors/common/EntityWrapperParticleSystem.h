@@ -71,6 +71,7 @@ enum eParticleSystemFloat
 	eParticleSystemFloat_MaxFadeDistanceStart,
 	eParticleSystemFloat_MinFadeDistanceEnd,
 	eParticleSystemFloat_MaxFadeDistanceEnd,
+	eParticleSystemFloat_Brightness,   // HPL3 "Brightness", as cEngineFileLoading::LoadParticleSystem
 
 	eParticleSystemFloat_LastEnum,
 };
@@ -128,6 +129,7 @@ public:
 	const tString& GetFile() { return msFile; }
 
 	void SetColor(const cColor& aCol);
+	void SetBrightness(float afX);
 	void SetFadeAtDistance(bool abX);
 	void SetMinFadeDistanceStart(float afX);
 	void SetMinFadeDistanceEnd(float afX);
@@ -135,6 +137,7 @@ public:
 	void SetMaxFadeDistanceEnd(float afX);
 
 	const cColor& GetColor() { return mColor; }
+	float GetBrightness() { return mfBrightness; }
 	bool GetFadeAtDistance() { return mbFadeAtDistance; }
 	float GetMinFadeDistanceStart() { return mfMinFadeDistanceStart; }
 	float GetMinFadeDistanceEnd() { return mfMinFadeDistanceEnd; }
@@ -159,6 +162,7 @@ protected:
 	tString msFile;
 
 	cColor mColor; 
+	float mfBrightness = 1.0f;
 	bool mbFadeAtDistance;
 
 	float mfMinFadeDistanceStart;

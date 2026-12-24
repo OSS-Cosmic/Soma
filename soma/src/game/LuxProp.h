@@ -215,9 +215,9 @@ public:
 	tString msName;
 	tString msDataName;
 	cMatrixf m_mtxLocalTransform;
-	// Authored colour (entity file Color * Brightness), before the effect
-	// base colour.
+	// Authored colour (entity file Color), before the effect base colour.
 	cColor mColor;
+	float mfBrightness = 1.0f;
 };
 
 class cLuxProp_BodyData
@@ -227,6 +227,19 @@ public:
 };
 
 //----------------------------------------------
+
+/** The Break* variables of an .ent file with BreakActive set. */
+struct cLuxPropBreakData
+{
+	bool mbOnlyOnMainBody = false;
+	bool mbDestroyJoints = false;
+	float mfMinEnergy = 0;
+	float mfImpulse = 0;
+	tString msEntity;
+	tString msEntityAlignBody;
+	tString msSound;
+	tString msParticleSystem;
+};
 
 class LuxPropDefaultBodySettings
 {
@@ -309,6 +322,8 @@ public:
 	//////////////////////
 	//Actions
 	void GiveDamage(float afAmount, int alStrength);
+	/** Removes the prop and, as it goes, puts its broken version in place. */
+	void Break();
 
 	void SetDisableCollisionUntilOutSidePlayer(bool abX);
 	void EnableCharCollisionUntilStopped();
@@ -319,9 +334,10 @@ public:
 private:
 	iPhysicsBodyCallback *mpGameplayBodyCallback = nullptr;
 	bool mbScriptCollisionCallbackActive = false;
-	bool mbBreakOnImpact = false;
-	bool mbBreakOnlyMain = false;
-	float mfBreakMinEnergy = 0;
+	void DoBreakActions();
+	std::unique_ptr<cLuxPropBreakData> mpBreakData; // NULL: cannot break
+	bool mbDisableBreakable = false; // breaking only removes the prop
+	bool mbBroken = false;
 	tString msBreakCallback;
 	std::atomic<bool> mbBreakPending{false};
 	bool mbCharCollisionUntilStopped = false;
@@ -337,6 +353,7 @@ public:
 	/** The same with "Player" (character body) or "Camera" as parent; false for any other name. */
 	/** Puts the bodies where the parent is now, moving an attached parent first. */
 	void UpdateParentAttach();
+	void OnAttachmentUpdate(const cMatrixf &a_mtxTransformAdd);
 	bool AttachToPlayer(const tString &asParentName, bool abUseRotation, bool abSnapToParent, bool abLocked);
 	/** Transform of the attach parents that are no entities: "Player" and "Camera". */
 	static bool GetPlayerAttachMatrix(const tString &asParentName, cMatrixf &a_mtxOut);

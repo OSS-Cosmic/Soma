@@ -18,6 +18,8 @@
  */
 
 #include "EditorWindowOptions.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
 #include "EditorWorld.h"
 #include "EditorWindowViewport.h"
 #include "EditorActionHandler.h"
@@ -139,7 +141,7 @@ void cEditorWindowOptions::OnInitLayout()
 	// Development-only control for the render/display resolution split: it only
 	// changes the render extent so the spatial-fallback and display-depth-
 	// reconstruction paths can be exercised, and it wires no upscaler provider
-	// and enables no camera jitter. Global to cGraphics, so it applies to every
+	// and enables no camera jitter. A cSettings value, so it applies to every
 	// live viewport, including the editor's offscreen thumbnail and
 	// camera-capture viewports.
 	mpInpDevRenderScale = CreateInputEnum(vPos, _W("Render Scale (dev)"), "", tWStringList(), pTab);
@@ -341,7 +343,7 @@ bool cEditorWindowOptions::WindowSpecificInputCallback(iEditorInput* apInput)
 	// Development-only control for the render/display resolution split: it only
 	// changes the render extent so the spatial-fallback and display-depth-
 	// reconstruction paths can be exercised, and it wires no upscaler provider
-	// and enables no camera jitter. Global to cGraphics, so it applies to every
+	// and enables no camera jitter. A cSettings value, so it applies to every
 	// live viewport, including the editor's offscreen thumbnail and
 	// camera-capture viewports.
 	else if(apInput==mpInpDevRenderScale)
@@ -350,9 +352,8 @@ bool cEditorWindowOptions::WindowSpecificInputCallback(iEditorInput* apInput)
 		int lRenderScale = mpInpDevRenderScale->GetValue();
 		if(lRenderScale >= 0 && lRenderScale < (int)(sizeof(avRenderScales) / sizeof(avRenderScales[0])))
 		{
-			cGraphics* pGraphics = Interface<cGraphics>::Get();
-			if(pGraphics)
-				pGraphics->devRenderScale = avRenderScales[lRenderScale];
+			Interface<cSettings>::Get()->graphics.renderScale = avRenderScales[lRenderScale];
+			Interface<cSettings>::Get()->Publish();
 		}
 	}
 

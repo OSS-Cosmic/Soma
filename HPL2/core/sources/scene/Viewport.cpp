@@ -18,6 +18,8 @@
  */
 
 #include "scene/Viewport.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
 
 #include "graphics/PostEffectComposite.h"
 #include "graphics/PostEffectHelpers.h"
@@ -392,17 +394,6 @@ namespace hpl {
 	const TemporalUpscalerSettings &cViewport::GetTemporalUpscalerSettings() const
 	{
 		return mTemporalUpscalerSettings;
-	}
-
-	void cViewport::SetTemporalUpscalerSettings(
-			const TemporalUpscalerSettings &aSettings)
-	{
-		mTemporalUpscalerRequestedSettings = aSettings;
-		if (mpRenderSettings)
-			mpRenderSettings->mTemporalUpscaler = aSettings;
-		mTemporalUpscalerStatus.requestedProvider = aSettings.provider;
-		mTemporalUpscalerStatus.requestedQuality = aSettings.quality;
-		ClearTemporalProviderFailure();
 	}
 
 	uint32_t cViewport::GetTemporalJitterPhaseCount() const
@@ -1053,9 +1044,9 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 		mTemporalUpscalerSettings = {};
 
 		const TemporalUpscalerSettings desired =
-				GetRenderSettings() ? GetRenderSettings()->mTemporalUpscaler
-														: TemporalUpscalerSettings{};
-		mTemporalUpscalerRequestedSettings = desired;
+				GetRenderSettings() && GetRenderSettings()->mbAllowUpscaling
+						? Interface<cSettings>::Get()->graphics.upscaler
+						: TemporalUpscalerSettings{};
 		mTemporalUpscalerStatus = {};
 		mTemporalUpscalerStatus.requestedProvider = desired.provider;
 		mTemporalUpscalerStatus.requestedQuality = desired.quality;
@@ -1269,7 +1260,7 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 			PrepareTemporalProvider(cntx, worldRendered);
 		}
 
-		const float fDevScale = pGraphics ? pGraphics->devRenderScale : 1.0f;
+		const float fDevScale = Interface<cSettings>::Get()->graphics.renderScale;
 		const TemporalRenderExtentResolution extentResolution = {
 				mbTemporalProviderPrepared,
 				mTemporalProviderPreparedRenderExtent,
@@ -1980,11 +1971,6 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 		if(mpWorld) mpWorld->SetIsSoundEmitter(true);
 
 		mpRenderSettings->ResetVariables();
-		mTemporalUpscalerRequestedSettings = mpRenderSettings->mTemporalUpscaler;
-		mTemporalUpscalerStatus.requestedProvider =
-				mTemporalUpscalerRequestedSettings.provider;
-		mTemporalUpscalerStatus.requestedQuality =
-				mTemporalUpscalerRequestedSettings.quality;
 		ReleaseTemporalProvider();
 		ClearTemporalProviderFailure();
 		TemporalHistoryResetTriggers resetTriggers;

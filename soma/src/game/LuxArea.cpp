@@ -20,6 +20,7 @@
 #include "LuxArea.h"
 
 #include "Hpl3ScriptHelpers.h"
+#include "LuxEntityScript.h"
 #include "LuxMap.h"
 #include "LuxProp.h"
 #include "system/Trace.h"
@@ -289,10 +290,14 @@ void iLuxArea::UpdateParentAttach()
 	if(mbParentAttachLocked==false && !(mpBody->GetLocalMatrix() == m_mtxParentAttachPrevBody))
 		m_mtxParentAttachOffset = cMath::MatrixMul(cMath::MatrixInverse(m_mtxParentAttachPrevParent), mpBody->GetLocalMatrix());
 
+	const bool bParentMoved = !(mtxParent == m_mtxParentAttachPrevParent);
+	const cMatrixf mtxAdd = bParentMoved ? GetAttachmentMovement(mtxParent, m_mtxParentAttachPrevParent) : cMatrixf::Identity;
 	m_mtxParentAttachPrevParent = mtxParent;
 	const cMatrixf mtx = cMath::MatrixMul(m_mtxParentAttachPrevParent, m_mtxParentAttachOffset);
 	if(!(mtx == mpBody->GetLocalMatrix())) mpBody->SetMatrix(mtx);
 	m_mtxParentAttachPrevBody = mpBody->GetLocalMatrix();
+
+	if(bParentMoved && mpScriptComponent) mpScriptComponent->OnAttachmentUpdate(mtxAdd);
 }
 
 //-----------------------------------------------------------------------

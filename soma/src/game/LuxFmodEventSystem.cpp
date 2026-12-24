@@ -589,6 +589,7 @@ public:
 		if(mb3D && mpEvent) ApplyPosition();
 	}
 	void SetVolume(float afVolume){ mfVolume = afVolume; ApplyVolume(); }
+	void SetGlobalVolumeUsed(bool abX){ mbGlobalVolume = abX; }
 	void SetPaused(bool abX){ SetPauseReason(eSoundPauseReason_Script, abX); }
 	void SetPauseReason(eSoundPauseReason aReason, bool abX)
 	{
@@ -626,7 +627,7 @@ public:
 	}
 	void ApplyVolume()
 	{
-		if(mpEvent) mpSystem->mpApi->Event_SetVolume(mpEvent, mfVolume * mpSystem->GetVolumeMul(mbGui));
+		if(mpEvent) mpSystem->mpApi->Event_SetVolume(mpEvent, mfVolume * mpSystem->GetVolumeMul(mbGui, mbGlobalVolume));
 	}
 	void ApplyPosition()
 	{
@@ -640,6 +641,7 @@ public:
 	void *mpEvent = NULL;
 	bool mbGui;
 	bool mb3D = false, mbStarted = false;
+	bool mbGlobalVolume = true;
 	cSoundPauseState mPause;
 	float mfVolume = 1, mfMinDist = 0, mfMaxDist = 0;
 	cVector3f mvPos = 0;
@@ -906,12 +908,13 @@ void cLuxFmodEventSystem::SetGamePaused(bool abX)
 
 //-----------------------------------------------------------------------
 
-float cLuxFmodEventSystem::GetVolumeMul(bool abGui)
+float cLuxFmodEventSystem::GetVolumeMul(bool abGui, bool abGlobal)
 {
 	cSound *pSound = Interface<cEngine>::Get()->GetSound();
 	float fMaster = pSound->GetLowLevel()->GetVolume();
 	cSoundHandler *pHandler = pSound->GetSoundHandler();
-	return (1.f + mfWaterMix * (mfWaterVolume-1.f)) * fMaster * pHandler->GetGlobalVolume(abGui ? eSoundEntryType_Gui : eSoundEntryType_World);
+	float fGlobal = abGlobal ? pHandler->GetGlobalVolume(abGui ? eSoundEntryType_Gui : eSoundEntryType_World) : 1.f;
+	return (1.f + mfWaterMix * (mfWaterVolume-1.f)) * fMaster * fGlobal;
 }
 
 void cLuxFmodEventSystem::UpdateSystem()

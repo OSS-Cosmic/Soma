@@ -21,7 +21,7 @@ public:
                      uint32_t, iRenderable *, cFrustum *, cWorld *,
                      RIProgram::DescriptorBinding *, RIProgram::DescriptorBinding *,
                      std::span<cFogArea *> visibleFogAreas = {});
-  // cRenderSettings::mbRenderWorldReflection. Off disables cube and planar
+  // The view's and the user's water reflection setting. Off disables cube and planar
   // reflection, as the legacy renderer did.
   void SetWorldReflectionEnabled(bool enabled) { m_worldReflectionEnabled = enabled; }
   // Borrowed from the renderer so the planar capture can draw reflected

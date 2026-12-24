@@ -1,4 +1,6 @@
 #include "graphics/StandardRadianceCascades.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
 
 #include "graphics/GlobalManagedSets.h"
 #include "graphics/RIBarrier.h"
@@ -330,6 +332,7 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     return false;
   if (!EnsureTargets(targets, width, height))
     return false;
+  const cGraphicsQuality quality = Interface<cSettings>::Get()->graphics.quality;
 
   RIDevice *dev = &mpGraphics->device;
   {
@@ -358,7 +361,7 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     const char *env = std::getenv("HPL_RC_SECONDARY");
     return !(env && env[0] == '0');
   }();
-  constants.secondary = (kSecondaryAllowed && inputs.giQuality >= 2) ? 1u : 0u;
+  constants.secondary = (kSecondaryAllowed && quality.globalIllumination >= 2) ? 1u : 0u;
   constants.baseSlots = m_settings.baseSlots;
   constants.slots = rcSlotStart(m_settings.cascadeCount, constants.baseSlots);
   constants.cascadeCount = m_settings.cascadeCount;
@@ -398,7 +401,7 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
   constants.adaptive = adaptive;
   const bool reuse = !inputs.reset && targets.constantsSnapshot.screenWidth == width &&
                      targets.constantsSnapshot.screenHeight == height &&
-                     targets.previousWorld == inputs.world && targets.previousGi == inputs.giQuality &&
+                     targets.previousWorld == inputs.world && targets.previousGi == quality.globalIllumination &&
                      targets.previousAllCast == mpGraphics->allLightsCastShadows &&
                      targets.constantsSnapshot.baseInterval == constants.baseInterval &&
                      targets.constantsSnapshot.baseSlots == constants.baseSlots &&
@@ -463,12 +466,14 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     if (newVoxels)
       targets.cacheValid = false;
   }
+  // The traced shadows setting; the environment switches can only take away.
+  const TracedShadowPasses shadowPasses = TracedShadowPassesFor(quality.tracedShadows);
   // HPL_RC_DIRECT=0: every light takes the probes' visibility (A/B).
   static const bool kDirectAllowed = [] {
     const char *v = std::getenv("HPL_RC_DIRECT");
     return !(v && v[0] == '0');
   }();
-  const bool direct = split && kDirectAllowed && m_directTrace.program && m_directRays.program && m_directTemporal.program &&
+  const bool direct = split && kDirectAllowed && shadowPasses.rays && m_directTrace.program && m_directRays.program && m_directTemporal.program &&
                       m_directSpatial.program;
   constants.directEnabled = direct ? 1u : 0u;
   // HPL_RC_DIRECT_REST=0: only the two strongest local lights of a pixel are
@@ -477,7 +482,7 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     const char *v = std::getenv("HPL_RC_DIRECT_REST");
     return !(v && v[0] == '0');
   }();
-  constants.directRestEnabled = direct && kDirectRestAllowed ? 1u : 0u;
+  constants.directRestEnabled = direct && kDirectRestAllowed && shadowPasses.sharedRay ? 1u : 0u;
   // The traced history is read with [current ^ 1] below: valid only when the
   // last Record wrote it.
   const bool directHistory = direct && reuse && targets.directValid;
@@ -486,8 +491,8 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     const char *v = std::getenv("HPL_RC_DIRECT_SETTLE");
     return !(v && v[0] == '0');
   }();
-  constants.directSettle = directHistory && kDirectSettleAllowed ? 1u : 0u;
-  constants.indirectEnabled = split && inputs.giQuality > 0 ? 1u : 0u;
+  constants.directSettle = directHistory && kDirectSettleAllowed && shadowPasses.reuseSettled ? 1u : 0u;
+  constants.indirectEnabled = split && quality.globalIllumination > 0 ? 1u : 0u;
   constants.visibilityEnabled = split ? 1u : 0u;
   constants.geometry.w = split && reuse && targets.cacheValid ? 1u : 0u;
   targets.cacheValid = split;
@@ -789,7 +794,7 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
   uavBarrier(RI_STAGE_COMPUTE | RI_STAGE_FRAGMENT);
   targets.historyValid = true;
   targets.previousWorld = inputs.world;
-  targets.previousGi = inputs.giQuality;
+  targets.previousGi = quality.globalIllumination;
   targets.previousAllCast = mpGraphics->allLightsCastShadows;
   targets.recordedFrame = mpGraphics->frameIndex;
   return true;

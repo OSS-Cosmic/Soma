@@ -18,6 +18,8 @@
  */
 
 #include "LuxMapHandler.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
 #include "system/Trace.h"
 
 #include "Constants.h"   // kDefaultToneMapKey / kDefaultToneMapWhiteCut
@@ -70,7 +72,6 @@ cLuxMapHandler::cLuxMapHandler() : iLuxUpdateable("LuxMapHandler")
 	//The legacy color lookup, image trail and menu backdrop run after it
 	//(negative priorities), in display space.
 	cPostEffectParams_ToneMap tonemapParams;
-	tonemapParams.mfGamma = Interface<cLuxBase>::Get()->mpConfigHandler->GetGamma();
 	mpPostEffect_ToneMap = pGraphics->CreatePostEffect(&tonemapParams);
 	pPostEffectComp->AddPostEffect(mpPostEffect_ToneMap, 0);
 	mpViewport->SetToneMappingEffect(mpPostEffect_ToneMap); // HPL3 cViewport::GetToneMappingEffect
@@ -175,7 +176,7 @@ void cLuxMapHandler::OnStart()
 	// glow over the final lit image via its own OnPostWorldDraw handler.
 	Interface<cLuxBase>::Get()->mpEffectRenderer->AttachViewport(mpViewport);
 
-	UpdateViewportRenderProperties();
+	mpViewport->GetRenderSettings()->mbAllowUpscaling = true;
 }
 
 //-----------------------------------------------------------------------
@@ -189,33 +190,6 @@ void cLuxMapHandler::OnPreWorldDraw()
 	RenderSolid(pDebugDraw);
 	// NOTE: cLuxEffectRenderer (flash/glow/outline) is a real translucent
 	// effects pass, not debug shapes — ported separately.
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxMapHandler::UpdateViewportRenderProperties()
-{
-	cRenderSettings *pRenderSettings = mpViewport->GetRenderSettings();
-	pRenderSettings->mbRenderWorldReflection = Interface<cLuxBase>::Get()->mpConfigHandler->mbWorldReflection;
-	pRenderSettings->mbSSAOActive = Interface<cLuxBase>::Get()->mpConfigHandler->mbSSAOActive;
-	pRenderSettings->mlSSAOQuality = Interface<cLuxBase>::Get()->mpConfigHandler->mlSSAOQuality;
-	pRenderSettings->mlSSAOStrength = Interface<cLuxBase>::Get()->mpConfigHandler->mlSSAOStrength;
-	// The viewport resolves provider availability itself; unavailable providers fall back to native extent and are reported via cViewport::GetTemporalUpscalerStatus().
-	mpViewport->SetTemporalUpscalerSettings(Interface<cLuxBase>::Get()->mpConfigHandler->mSuperSampling);
-
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxMapHandler::RefreshToneMapGamma()
-{
-	if(mpPostEffect_ToneMap == NULL) return;
-
-	// Only the gamma lives in the params; per-map tone mapping is set each
-	// frame in Update.
-	cPostEffectParams_ToneMap tonemapParams;
-	tonemapParams.mfGamma = Interface<cLuxBase>::Get()->mpConfigHandler->GetGamma();
-	mpPostEffect_ToneMap->SetParams(&tonemapParams);
 }
 
 //-----------------------------------------------------------------------
@@ -515,12 +489,15 @@ void cLuxMapHandler::SetCurrentMap(cLuxMap* apMap, bool abRunScript, bool abFirs
 		//Create an automatic checkpoint
 		mpCurrentMap->SetCheckPoint("_auto", asPlayerPos, "");
 		
-		//Map enter callback
-		mpCurrentMap->OnEnter(abRunScript, abFirstTime);
-
 		//Set this as world in viewport
 		mpViewport->SetWorld(mpCurrentMap->GetWorld());
 		UpdateWorldActive();
+
+		//Setup needs the map to be current and the old map's effects cleared
+		mpCurrentMap->RunSetup();
+
+		//Map enter callback
+		mpCurrentMap->OnEnter(abRunScript, abFirstTime);
 	}
 	else
 	{
@@ -605,9 +582,6 @@ void cLuxMapHandler::LoadMainConfig()
 	if(mpPostEffect_ToneMap)
 		static_cast<cPostEffect_ToneMap*>(mpPostEffect_ToneMap)->SetBloomActive(
 			Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Graphics", "PostEffectBloom", true));
-
-	cRenderSettings *pRenderSettings = mpViewport->GetRenderSettings();
-	pRenderSettings->mbUseEdgeSmooth = Interface<cLuxBase>::Get()->mpConfigHandler->mbEdgeSmooth; //This is saved in config handler!
 }
 
 void cLuxMapHandler::SaveMainConfig()

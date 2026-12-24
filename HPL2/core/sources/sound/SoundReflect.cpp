@@ -24,6 +24,9 @@ void cSoundEntry::Reflect(IReflection& context) {
   binding.Method<&cSoundEntry::GetId>("int GetId()");
   binding.Method<&cSoundEntry::IsFirstTime>("bool IsFirstTime()");
   binding.Method<&cSoundEntry::SetPaused>("void SetPaused(bool abX)");
+  binding.Adapter<[](cSoundEntry* e) { return IsValidEntry(e) ? e->GetVolumeMul() : 0.0f; }>("float GetVolumeMul()");
+  binding.Adapter<[](cSoundEntry* e) { return IsValidEntry(e) ? e->GetSpeedMul() : 0.0f; }>("float GetSpeedMul()");
+  binding.Adapter<[](cSoundEntry* e, const tString& name, float x) { if (auto* c = ValidChannel(e)) c->SetParam(name, x); }>("void SetParam(const tString &in asName, float afValue)");
   binding.Method<&cSoundEntry::SetVolumeMul>("void SetVolumeMul(float afMul)");
   binding.Method<&cSoundEntry::SetSpeedMul>("void SetSpeedMul(float afMul)");
   binding.Method<&cSoundEntry::FadeVolumeMulTo>("void FadeVolumeMulTo(float afDestMul, float afSpeed)");
@@ -32,7 +35,7 @@ void cSoundEntry::Reflect(IReflection& context) {
   binding.Method<&cSoundEntry::FadeIn>("void FadeIn(float afVolumeMul, float afSpeed)");
   binding.Method<&cSoundEntry::SetStopDisabled>("void SetStopDisabled(bool abX)");
   binding.Method<&cSoundEntry::GetStopDisabled>("bool GetStopDisabled()");
-  binding.Adapter<[](cSoundEntry* e, bool) { if (IsValidEntry(e)) e->Stop(); }>("void Stop(bool abPlayEnd)");
+  binding.Adapter<[](cSoundEntry* e, bool playEnd) { if (IsValidEntry(e)) e->Stop(playEnd); }>("void Stop(bool abPlayEnd)");
   binding.Adapter<[](cSoundEntry* e) { auto* c = ValidChannel(e); return c && c->IsPlaying(); }>("bool IsPlaying()");
   binding.Adapter<[](cSoundEntry* e, float x) { if (IsValidEntry(e)) e->SetDefaultVolume(x); }>("void SetVolume(float afX)");
   binding.Adapter<[](cSoundEntry* e, float x) { if (IsValidEntry(e)) e->SetDefaultSpeed(x); }>("void SetSpeed(float afX)");

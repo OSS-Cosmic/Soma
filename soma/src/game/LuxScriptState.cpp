@@ -437,9 +437,7 @@ void iLuxProp::SerializeState(cLuxStateArchive &ar)
 	bool bCollisionCallback = mbScriptCollisionCallbackActive;
 	ar.Var("CollisionCallback", bCollisionCallback);
 	if(bCollisionCallback != mbScriptCollisionCallbackActive) SetScriptCollisionCallbackActive(bCollisionCallback);
-	ar.Var("BreakOnImpact", mbBreakOnImpact);
-	ar.Var("BreakOnlyMain", mbBreakOnlyMain);
-	ar.Var("BreakMinEnergy", mfBreakMinEnergy);
+	ar.Var("DisableBreakable", mbDisableBreakable);
 	ar.Var("BreakCallback", msBreakCallback);
 	ar.Var("CharCollisionUntilStopped", mbCharCollisionUntilStopped);
 
@@ -871,6 +869,9 @@ void cLuxGuiHandler::SerializeState(cLuxStateArchive &ar)
 		ar.Var("UpdateOutOfView", pGui->mbUpdateWhenOutOfView);
 		ar.Var("UseInput", pGui->mbUseInput);
 		if(pGui->mpScreen) ar.Var("Screen", *pGui->mpScreen);
+		// Older saves have the screen off for a prop activated after it was made. A
+		// screen that was turned off on purpose is not visible either.
+		if(ar.IsLoading() && pGui->mpScreen && pGui->mpScreen->IsVisible() && pEntity->IsActive()) pGui->mbActive = true;
 		if(pGui->mpImGui) ar.Var("ImGui", *pGui->mpImGui);
 		pGui->mbForceUpdate = true;
 	}

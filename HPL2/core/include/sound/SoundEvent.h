@@ -32,6 +32,8 @@ namespace hpl {
 		virtual void SetPosition(const cVector3f& avPos)=0;
 		/** Volume before global (entry type) and master volume. */
 		virtual void SetVolume(float afVolume)=0;
+		/** False when the owner already multiplies in the entry type's global volume (default true). */
+		virtual void SetGlobalVolumeUsed(bool abX)=0;
 		virtual void SetPaused(bool abX)=0;
 		virtual void SetParam(const tString& asName, float afValue)=0;
 		/** Name of the event's parameter at an index, "" when there is none. */

@@ -1,16 +1,24 @@
 <MapDelta Version="1" Target="maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hpm">
+    <Remove Category="Entities" ID="268468200" Name="ThermalLight_3" />
+    <Remove Category="Entities" ID="268468202" Name="PointLight_4" />
     <Remove Category="Entities" ID="268468207" Name="PointLight_37" />
+    <Remove Category="Entities" ID="268468211" Name="ControlBoardTentacle_Left_DrainLight" />
     <Remove Category="Entities" ID="268468227" Name="PointLight_96" />
     <Remove Category="Entities" ID="268468228" Name="PointLight_10" />
     <Remove Category="Entities" ID="268468231" Name="CatwalkLight_4" />
+    <Remove Category="Entities" ID="268468238" Name="HubRoomMonitorLight" />
     <Remove Category="Entities" ID="268468240" Name="ElevatedPlatformLight_2" />
     <Remove Category="Entities" ID="268468241" Name="PointLight_43" />
     <Remove Category="Entities" ID="268468243" Name="StairsLight_3" />
+    <Remove Category="Entities" ID="268468244" Name="ControlBoardTentacle_Right_DrainLight" />
     <Remove Category="Entities" ID="268468250" Name="StaircaseLight_2_Shadow" />
     <Remove Category="Entities" ID="268468251" Name="CatwalkLight_3" />
     <Remove Category="Entities" ID="268468253" Name="CatwalkLight_Ambiance_1" />
     <Remove Category="Entities" ID="268468257" Name="CatwalkLight_1" />
+    <Remove Category="Entities" ID="268468264" Name="ControlPanelMonitorLight_2" />
+    <Remove Category="Entities" ID="268468265" Name="SpotLight_46" />
     <Remove Category="Entities" ID="268468266" Name="PointLight_19" />
+    <Remove Category="Entities" ID="268468268" Name="HubRoomMonitorLight_2" />
     <Remove Category="Entities" ID="268468276" Name="ElevatedPlatformLight_3" />
     <Remove Category="Entities" ID="268468281" Name="StairsAmbient_1" />
     <Remove Category="Entities" ID="268468283" Name="PointLight_21" />
@@ -22,15 +30,25 @@
     <Remove Category="Entities" ID="268468314" Name="PointLight_9" />
     <Remove Category="Entities" ID="268468316" Name="PointLight_122" />
     <Remove Category="Entities" ID="268468317" Name="PointLight_20" />
+    <Remove Category="Entities" ID="268468320" Name="SpotLight_39" />
     <Remove Category="Entities" ID="268468322" Name="CatwalkLight_6" />
+    <Remove Category="Entities" ID="268468324" Name="SpotLight_40" />
     <Remove Category="Entities" ID="268468335" Name="PointLight_99" />
     <Remove Category="Entities" ID="268468342" Name="PointLight_123" />
     <Remove Category="Entities" ID="268468344" Name="HubRoomAmbient_1" />
+    <Remove Category="Entities" ID="268468345" Name="SpotLight_43" />
+    <Remove Category="Entities" ID="268468346" Name="SpotLight_44" />
+    <Remove Category="Entities" ID="268468358" Name="SpotLight_45" />
     <Remove Category="Entities" ID="268468364" Name="CatwalkLight_5" />
     <Remove Category="Entities" ID="268468368" Name="PointLight_98" />
+    <Remove Category="Entities" ID="268468369" Name="SpotLight_34" />
     <Remove Category="Entities" ID="268468371" Name="PointLight_41" />
     <Remove Category="Entities" ID="268468374" Name="CatwalkLight_7" />
+    <Remove Category="Entities" ID="268476078" Name="KnobLight_1" />
+    <Remove Category="Entities" ID="268476079" Name="KnobLight_2" />
+    <Remove Category="Entities" ID="268476080" Name="KnobLight_3" />
     <Remove Category="Entities" ID="268476101" Name="PointLight_52" />
+    <Remove Category="Entities" ID="268476114" Name="RadioPanelMonitorLight_2" />
     <Remove Category="Entities" ID="268476115" Name="PointLight_100" />
     <Remove Category="Entities" ID="268476116" Name="PointLight_101" />
     <Remove Category="Entities" ID="268476117" Name="PointLight_103" />
@@ -141,12 +159,14 @@
     <Remove Category="Entities" ID="318769190" Name="SpotLight_9_(Conflict_Present)" />
     <Remove Category="Entities" ID="318769191" Name="PointLight_58" />
     <Remove Category="Entities" ID="318769192" Name="PointLight_59_(Conflict_Present)" />
+    <Remove Category="Entities" ID="318769205" Name="SpotLight_10" />
     <Remove Category="Entities" ID="318769276" Name="PointLight_59PointLight_59_(Conflict_Added)" />
     <Remove Category="Entities" ID="318769416" Name="PointLight_59" />
     <Remove Category="Entities" ID="318769417" Name="PointLight_60" />
     <Remove Category="Entities" ID="318769418" Name="PointLight_61" />
     <Remove Category="Entities" ID="318769419" Name="PointLight_62" />
     <Remove Category="Entities" ID="318769684" Name="SH_controlRoom_2" />
+    <Remove Category="Entities" ID="318769685" Name="SH_controlRoom_3" />
     <Remove Category="Entities" ID="318769701" Name="SpotLight_9" />
     <Remove Category="Entities" ID="318770464" Name="SH_generator_room_1" />
     <Remove Category="Entities" ID="318770934" Name="SH_generator_room_2" />
@@ -185,6 +205,7 @@
     <Remove Category="Entities" ID="318774741" Name="control_room_spot_1_gobo1" />
     <Remove Category="Entities" ID="318774742" Name="control_room_spot_1_gobo1_1" />
     <Remove Category="Entities" ID="318774752" Name="SpotLight_28" />
+    <Remove Category="Entities" ID="318774753" Name="control_board_screen_gobo" />
     <Remove Category="Entities" ID="318774788" Name="pointlight_storage_1" />
     <Remove Category="Entities" ID="318774789" Name="pointlight_storage_2" />
     <Remove Category="Entities" ID="318774846" Name="storage_room_gobo_1" />
@@ -195,6 +216,7 @@
     <Remove Category="Entities" ID="318774931" Name="hubroom_gobo_2" />
     <Remove Category="Entities" ID="318774932" Name="hubroom_gobo_3" />
     <Remove Category="Entities" ID="318775374" Name="PointLight_84" />
+    <Remove Category="Entities" ID="318776126" Name="HubRoomMonitorLight_5" />
     <Remove Category="Entities" ID="318776135" Name="hubroom_point_5" />
     <Remove Category="Entities" ID="318776449" Name="PointLight_140" />
     <Remove Category="Entities" ID="318776672" Name="PointLight_117" />
@@ -228,17 +250,9 @@
     <Remove Category="Entities" ID="335544877" Name="PointLight_124" />
     <Remove Category="Entities" ID="335544880" Name="PointLight_125" />
     <Remove Category="Entities" ID="335544881" Name="PointLight_127" />
-    <Remove Category="Entities" ID="268468238" Name="HubRoomMonitorLight" />
-    <Add Category="Entities">
-        <AreaLight Name="HubRoomMonitorLight" WorldPos="36.5759 13.6326 -6.30384" Rotation="-2.14253 -1.28262 0.591054" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="false" ShadowsAffectDynamic="false" Intensity="0.01" Radius="1.5" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.462745 0.878431 0.858824 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.785" SourceHeight="0.625" BarnDoorAngle="0.785398" BarnDoorLength="0" SourceTexture="" />
-    </Add>
     <Modify Category="Entities" ID="268468259" Name="PointLight_44">
         <SetAttr WorldPos="61.5 4.25 -13.5" />
     </Modify>
-    <Remove Category="Entities" ID="268468268" Name="HubRoomMonitorLight_2" />
-    <Add Category="Entities">
-        <AreaLight Name="HubRoomMonitorLight_2" WorldPos="37.8996 13.6331 -6.23962" Rotation="3.14159 -1.41176 1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="false" ShadowsAffectDynamic="false" Intensity="0.01" Radius="1.5" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.462745 0.878431 0.858824 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.785" SourceHeight="0.625" BarnDoorAngle="0.785398" BarnDoorLength="0" SourceTexture="" />
-    </Add>
     <Modify Category="Entities" ID="268468308" Name="PointLight_13">
         <SetAttr Active="true" FalloffMap="" Tag="" />
         <RemoveAttr Name="AffectedBySSAO" />
@@ -254,8 +268,14 @@
     <Modify Category="Entities" ID="268468401" Name="Billboard_120">
         <SetAttr ConnectLight="EmergencyHubRoomLamp_9_AreaLight_1" />
     </Modify>
+    <Modify Category="Entities" ID="268468414" Name="Billboard_15">
+        <SetAttr ConnectLight="" />
+    </Modify>
     <Modify Category="Entities" ID="268468420" Name="Billboard_117">
         <SetAttr ConnectLight="EmergencyHubRoomLamp_7_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268468429" Name="Billboard_10">
+        <SetAttr ConnectLight="" />
     </Modify>
     <Modify Category="Entities" ID="268468436" Name="Billboard_119">
         <SetAttr ConnectLight="EmergencyHubRoomLamp_10_AreaLight_1" />
@@ -300,6 +320,10 @@
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_arealight_orange.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
+    <Modify Category="Entities" ID="268468935" Name="CommRoomLamp_6">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
     <Modify Category="Entities" ID="268468963" Name="EmergencyHubRoomLamp_9">
         <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_cylinder.ent" />
         <SetVar Name="ConnectedLight" Value="" />
@@ -317,6 +341,10 @@
     <Modify Category="Entities" ID="268469129" Name="MachineRoomLamp_Ceiling_4">
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_arealight_orange.ent" />
         <SetVar Name="ConnectedLight" Value="SpotLight_16" />
+    </Modify>
+    <Modify Category="Entities" ID="268469151" Name="CommRoomLamp_ScreenLeft">
+        <SetAttr Filename="entities/station/lamp/desk_lamp/desk_lamp_no_sound_cylinder.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268469156" Name="EmergencyHubRoomLamp_3">
         <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_cylinder.ent" />
@@ -410,18 +438,6 @@
     <Modify Category="Entities" ID="268476053" Name="HubRoomLamp_4">
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
     </Modify>
-    <Remove Category="Entities" ID="268476078" Name="KnobLight_1" />
-    <Add Category="Entities">
-        <AreaLight Name="KnobLight_1" CreStamp="0" ModStamp="0" WorldPos="47.0096 1.03492 -7.4541" Rotation="0 0 1.5708" Scale="1 1 1" CastShadows="false" ShadowResolution="High" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="0.507145" Gobo="" GoboType="Diffuse" GoboAnimMode="None" GoboAnimFrameTime="1" GoboAnimStartTime="0" DiffuseColor="0 0 0 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" AffectedBySSAO="true" Brightness="0.25" CulledByDistance="true" CulledByFog="true" FalloffPow="1" ConnectedLightMaskID="4294967295" UID="16 10671 268476078" Intensity="0.003" SourceWidth="0.07" SourceHeight="0.07" BarnDoorLength="0" />
-    </Add>
-    <Remove Category="Entities" ID="268476079" Name="KnobLight_2" />
-    <Add Category="Entities">
-        <AreaLight Name="KnobLight_2" CreStamp="0" ModStamp="0" WorldPos="46.8151 1.03492 -7.4541" Rotation="0 0 1.5708" Scale="1 1 1" CastShadows="false" ShadowResolution="High" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="0.507145" Gobo="" GoboType="Diffuse" GoboAnimMode="None" GoboAnimFrameTime="1" GoboAnimStartTime="0" DiffuseColor="0 0 0 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" AffectedBySSAO="true" Brightness="0.25" CulledByDistance="true" CulledByFog="true" FalloffPow="1" ConnectedLightMaskID="4294967295" UID="16 10672 268476079" Intensity="0.003" SourceWidth="0.07" SourceHeight="0.07" BarnDoorLength="0" />
-    </Add>
-    <Remove Category="Entities" ID="268476080" Name="KnobLight_3" />
-    <Add Category="Entities">
-        <AreaLight Name="KnobLight_3" CreStamp="0" ModStamp="0" WorldPos="46.6095 1.03492 -7.4541" Rotation="0 0 1.5708" Scale="1 1 1" CastShadows="false" ShadowResolution="High" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="0.507145" Gobo="" GoboType="Diffuse" GoboAnimMode="None" GoboAnimFrameTime="1" GoboAnimStartTime="0" DiffuseColor="0 0 0 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" AffectedBySSAO="true" Brightness="0.25" CulledByDistance="true" CulledByFog="true" FalloffPow="1" ConnectedLightMaskID="4294967295" UID="16 10673 268476080" Intensity="0.003" SourceWidth="0.07" SourceHeight="0.07" BarnDoorLength="0" />
-    </Add>
     <Modify Category="Entities" ID="268476099" Name="StatusLight_1">
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="ExtraConnectedLight" Value="StatusLight_1_glow" />
@@ -1786,7 +1802,6 @@
         <CylinderLight Name="storage_lamp1_tube_3" WorldPos="43.4074 15.2 -11.356" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.84375 1 1 0.0820313" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.025" FalloffPow="0.4" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="1.4" CapEnds="true" />
         <CylinderLight Name="storage_lamp1_tube_4" WorldPos="43.4474 15.2 -11.356" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.84375 1 1 0.0820313" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.025" FalloffPow="0.4" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="1.4" CapEnds="true" />
         <AreaLight Name="electrical_lamp__Conflicted_87_glow" WorldPos="80.7501 0.939096 -3.68952" Rotation="-3.14159 2.65359e-06 1.57079" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="false" ShadowsAffectDynamic="false" Intensity="0.005" Radius="1.5" SourceRadius="0.05" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.421875 0 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.09" SourceHeight="0.09" BarnDoorAngle="0.261799" BarnDoorLength="0.01" SourceTexture="" />
-        <AreaLight Name="RadioLamp1_glow" WorldPos="51.9186 1.03475 -7.42852" Rotation="3.63191e-06 2.2239e-22 1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="false" ShadowsAffectDynamic="false" Intensity="0.001" Radius="1.5" SourceRadius="0.05" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0 1 0 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.09" SourceHeight="0.054" BarnDoorAngle="0.261799" BarnDoorLength="0.01" SourceTexture="" />
         <AreaLight Name="StairsLeverLampOn_2_glow" WorldPos="36.4733 7.72534 3.93335" Rotation="0.891895 0.430948 2.04853" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="false" ShadowsAffectDynamic="false" Intensity="0.005" Radius="1.5" SourceRadius="0.05" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0 1 0.109375 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.0675" SourceHeight="0.0675" BarnDoorAngle="0.261799" BarnDoorLength="0.01" SourceTexture="" />
         <AreaLight Name="electrical_lamp__Conflicted_13_glow" WorldPos="94.0668 2.6767 1.75" Rotation="-3.14159 2.65359e-06 -1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="false" ShadowsAffectDynamic="false" Intensity="0.005" Radius="1.5" SourceRadius="0.05" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.421875 0 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.09" SourceHeight="0.09" BarnDoorAngle="0.261799" BarnDoorLength="0.01" SourceTexture="" />
         <AreaLight Name="electrical_lamp__Conflicted_14_glow" WorldPos="92.9999 2.6767 2.24798" Rotation="-3.14159 2.65359e-06 -1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="false" ShadowsAffectDynamic="false" Intensity="0.005" Radius="1.5" SourceRadius="0.05" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.65625 0 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.09" SourceHeight="0.09" BarnDoorAngle="0.261799" BarnDoorLength="0.01" SourceTexture="" />
@@ -1982,7 +1997,6 @@
         <AreaLight Name="electrical_lamp__Conflicted_178_glow" WorldPos="22.257 0.0970839 6.7501" Rotation="1.5708 -3.67321e-06 3.14159" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="false" ShadowsAffectDynamic="false" Intensity="0.005" Radius="1.5" SourceRadius="0.05" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0 0 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.135" SourceHeight="0.135" BarnDoorAngle="0.261799" BarnDoorLength="0.01" SourceTexture="" />
         <AreaLight Name="electrical_lamp__Conflicted_179_glow" WorldPos="0.2499 16.3594 2.76523" Rotation="-9.67826e-12 1.57079 1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="false" ShadowsAffectDynamic="false" Intensity="0.02" Radius="1.5" SourceRadius="0.05" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0 0 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.135" SourceHeight="0.135" BarnDoorAngle="0.261799" BarnDoorLength="0.01" SourceTexture="" />
         <AreaLight Name="electrical_lamp__Conflicted_180_glow" WorldPos="0.2501 16.3594 0.251325" Rotation="2.74446 -1.57079 1.96793" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="false" ShadowsAffectDynamic="false" Intensity="0.02" Radius="5" SourceRadius="0.05" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0 0 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.135" SourceHeight="0.135" BarnDoorAngle="0.261799" BarnDoorLength="0" SourceTexture="" />
-        <AreaLight Name="LampControlBoardButton_glow" WorldPos="48.8865 1.09519 -7.5777" Rotation="-2.40289e-17 0.373957 1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="false" ShadowsAffectDynamic="false" Intensity="0.005" Radius="1.5" SourceRadius="0.05" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 1 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.054" SourceHeight="0.054" BarnDoorAngle="0.261799" BarnDoorLength="0.01" SourceTexture="" />
         <AreaLight Name="HubRoomMonitor_6_screen" WorldPos="35.1203 14.9301 -6.46853" Rotation="-1.12004 -1.20515 -0.443364" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="false" ShadowsAffectDynamic="false" Intensity="0.5" Radius="1.5" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.8 0.85 0.9 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="1.3073" SourceHeight="0.8236" BarnDoorAngle="0.785398" BarnDoorLength="0" SourceTexture="" />
         <AreaLight Name="HubRoomMonitor_7_screen" WorldPos="29.3319 18.7271 6.05451" Rotation="2.40705 1.20727 -2.31439" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="false" ShadowsAffectDynamic="false" Intensity="0.5" Radius="1.5" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.8 0.85 0.9 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.9419" SourceHeight="0.5934" BarnDoorAngle="0.785398" BarnDoorLength="0" SourceTexture="" />
         <AreaLight Name="HubRoomMonitor_8_screen" WorldPos="29.3319 19.4612 6.05451" Rotation="2.40705 1.20727 -2.31439" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="false" ShadowsAffectDynamic="false" Intensity="0.5" Radius="1.5" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.8 0.85 0.9 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.9419" SourceHeight="0.5934" BarnDoorAngle="0.785398" BarnDoorLength="0" SourceTexture="" />
@@ -1993,5 +2007,6 @@
         <PointLight Name="StatusLight_3_glow" WorldPos="36.4646 14.58 -7.0845" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="0.4" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.392157 0.784314 0 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="1" FalloffPow="1" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" />
         <PointLight Name="StatusLight_4_glow" WorldPos="36.4636 14.353 -7.0855" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="0.4" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.392157 0.784314 0 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="1" FalloffPow="1" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" />
         <AreaLight Name="electrical_lamp__Conflicted_139_glow" WorldPos="3.0001 16.3594 0.251325" Rotation="2.74446 -1.57079 1.96793" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="0.02" Radius="5" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0 0 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.135" SourceHeight="0.135" BarnDoorAngle="0.785398" BarnDoorLength="0" SourceTexture="" />
+        <SpotLight Name="lamp_storage" WorldPos="42.0493 13.8904 -14.601" Rotation="-1.58082 -0.162299 0.249544" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="3" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.933594 0.734375 0.5625" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="1" FalloffPow="0.5" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" FOV="2.18166" Aspect="1" NearClipPlane="0.025" SpotFalloffPow="0.4" SpotFalloffMap="" />
     </Add>
 </MapDelta>

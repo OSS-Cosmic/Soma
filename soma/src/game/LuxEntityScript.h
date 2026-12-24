@@ -54,6 +54,8 @@ public:
 	// Events
 	void OnSetActive(bool abX);
 	void OnConnectionStateChange(iLuxEntity *apEntity, int alState);
+	/** The entity followed its attachment parent; a_mtxTransformAdd is the parent's movement in world space. */
+	void OnAttachmentUpdate(const cMatrixf& a_mtxTransformAdd);
 	bool CanInteract(int alType, iPhysicsBody *apBody, bool abDefault);
 	bool OnInteract(int alType, iPhysicsBody *apBody, const cVector3f& avPos, const tString& asData, bool abDefault);
 	int GetInteractIconId(int alType, iPhysicsBody *apBody, int alDefault);
@@ -123,6 +125,7 @@ private:
 	bool mbHasPostUpdate;
 	bool mbHasVariableUpdate;
 	bool mbHasAutoSleepCheck;
+	bool mbHasAttachmentUpdate;
 
 	bool mbAutoSleep;
 	bool mbSleeping;

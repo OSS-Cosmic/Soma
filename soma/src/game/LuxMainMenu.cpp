@@ -18,6 +18,8 @@
  */
 
 #include "LuxMainMenu.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
 #include "system/Trace.h"
 
 
@@ -130,10 +132,9 @@ cLuxMainMenu::cLuxMainMenu() : iLuxUpdateable("LuxDebugHandler")
 	// in-game viewport gets via cLuxMapHandler). Priority 0 = runs last.
 	cPostEffectComposite *pPostEffectComp = mpGraphics->CreatePostEffectComposite();
 	mpViewport->SetPostEffectComposite(pPostEffectComp);
-	RefreshSuperSamplingSettings();
+	mpViewport->GetRenderSettings()->mbAllowUpscaling = true;
 
 	cPostEffectParams_ToneMap tonemapParams;
-	tonemapParams.mfGamma      = Interface<cLuxBase>::Get()->mpConfigHandler->GetGamma();
 	mpPostEffect_ToneMap = mpGraphics->CreatePostEffect(&tonemapParams);
 	pPostEffectComp->AddPostEffect(mpPostEffect_ToneMap, 0);
 	mpViewport->SetToneMappingEffect(mpPostEffect_ToneMap);
@@ -218,21 +219,6 @@ cLuxMainMenu::~cLuxMainMenu()
 
 //-----------------------------------------------------------------------
 
-void cLuxMainMenu::RefreshToneMapGamma()
-{
-	if(mpPostEffect_ToneMap == NULL) return;
-
-	cPostEffectParams_ToneMap tonemapParams;
-	tonemapParams.mfGamma      = Interface<cLuxBase>::Get()->mpConfigHandler->GetGamma();
-	mpPostEffect_ToneMap->SetParams(&tonemapParams);
-}
-
-void cLuxMainMenu::RefreshSuperSamplingSettings()
-{
-	if(mpViewport == NULL) return;
-	mpViewport->SetTemporalUpscalerSettings(Interface<cLuxBase>::Get()->mpConfigHandler->mSuperSampling);
-}
-
 cViewport* cLuxMainMenu::GetBackgroundViewport() const
 {
 	if(Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpMapHandler && Interface<cLuxBase>::Get()->mpMapHandler->MapIsLoaded())
@@ -316,7 +302,7 @@ void cLuxMainMenu::Reset()
 void cLuxMainMenu::OnEnterContainer(const tString& asOldContainer)
 {
 	//Unlock input if not in window
-	if(Interface<cLuxBase>::Get()->mpConfigHandler->mbFullscreen==false) {
+	if(Interface<cSettings>::Get()->display.fullscreen==false) {
 		Interface<cEngine>::Get()->GetInput()->GetLowLevel()->LockInput(false);
 	}
 	Interface<cEngine>::Get()->GetInput()->GetLowLevel()->RelativeMouse(false);
@@ -413,7 +399,7 @@ void cLuxMainMenu::OnLeaveContainer(const tString& asNewContainer)
 	//Unlock input if not in window
 	if (Interface<cLuxBase>::Get()->mpDebugHandler->GetDebugWindowActive()==false)
 	{
-		if(	Interface<cLuxBase>::Get()->mpConfigHandler->mbFullscreen==false)
+		if(	Interface<cSettings>::Get()->display.fullscreen==false)
 		{
 			Interface<cEngine>::Get()->GetInput()->GetLowLevel()->LockInput(true);
 		}

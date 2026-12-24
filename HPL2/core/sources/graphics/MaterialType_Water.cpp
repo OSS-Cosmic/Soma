@@ -112,12 +112,8 @@ void cMaterialType_Water::LoadVariables(cMaterial *apMaterial,
       apVars->GetVarBool("LargeSurface", false));
 
   /////////////////////////////////////
-  // Pipeline-side settings derived from the global refraction toggle and the
-  // bound cubemap (textures are bound before LoadVariables, so GetImage works).
-  //if(iRenderer::GetRefractionEnabled())
+  // Pipeline-side settings derived from the bound cubemap (textures are bound before LoadVariables, so GetImage works).
   apMaterial->SetBlendMode(eMaterialBlendMode_None);
-  //else
-  //	apMaterial->SetBlendMode(eMaterialBlendMode_Mul);
 
   // HasRefraction() (water always refracts) and HasWorldReflection()
   // (m_hasReflection above + no bound cubemap) are derived from the data blob.

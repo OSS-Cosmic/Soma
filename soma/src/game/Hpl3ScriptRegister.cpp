@@ -20,6 +20,7 @@
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "system/LowLevelSystem.h"
@@ -136,15 +137,34 @@ void StructAssign(asIScriptGeneric *g) {
 }
 
 // RefStruct objects: the struct at offset 0 (fields keep their offsets),
-// reference count after it.
+// reference count after it. Engine getters also hand out handles to structs that
+// live inside engine objects (iEntity3D::GetBoundingVolume). Those have no count,
+// the memory after them is the owner's, so only our own objects are counted.
 struct RefHeader { int refs; };
+std::mutex gRefStructMutex;
+std::unordered_set<void *> gRefStructs;
 size_t RefHeaderOffset(const TypeDecl *t) { return (t->size + alignof(std::max_align_t) - 1) & ~(alignof(std::max_align_t) - 1); }
 RefHeader *HeaderOf(const TypeDecl *t, void *obj) { return reinterpret_cast<RefHeader *>(static_cast<char *>(obj) + RefHeaderOffset(t)); }
 void *NewRefStruct(const TypeDecl *t) {
   void *mem = ::operator new(RefHeaderOffset(t) + sizeof(RefHeader), std::align_val_t(alignof(std::max_align_t)));
   t->construct(mem);
   HeaderOf(t, mem)->refs = 1;
+  std::lock_guard<std::mutex> lock(gRefStructMutex);
+  gRefStructs.insert(mem);
   return mem;
+}
+void AddRefStruct(const TypeDecl *t, void *obj) {
+  std::lock_guard<std::mutex> lock(gRefStructMutex);
+  if (gRefStructs.count(obj)) ++HeaderOf(t, obj)->refs;
+}
+void ReleaseRefStruct(const TypeDecl *t, void *obj) {
+  {
+    std::lock_guard<std::mutex> lock(gRefStructMutex);
+    if (!gRefStructs.count(obj) || --HeaderOf(t, obj)->refs > 0) return;
+    gRefStructs.erase(obj);
+  }
+  t->destruct(obj);
+  ::operator delete(obj, std::align_val_t(alignof(std::max_align_t)));
 }
 void RefStructFactory(asIScriptGeneric *g) {
   asITypeInfo *ot = g->GetEngine()->GetTypeInfoById(g->GetFunction()->GetReturnTypeId());
@@ -152,15 +172,10 @@ void RefStructFactory(asIScriptGeneric *g) {
   *static_cast<void **>(g->GetAddressOfReturnLocation()) = t ? NewRefStruct(t) : nullptr;
 }
 void RefStructAddRef(asIScriptGeneric *g) {
-  if (auto *t = TypeOfObject(g)) HeaderOf(t, g->GetObject())->refs++;
+  if (auto *t = TypeOfObject(g)) AddRefStruct(t, g->GetObject());
 }
 void RefStructRelease(asIScriptGeneric *g) {
-  const TypeDecl *t = TypeOfObject(g);
-  void *obj = g->GetObject();
-  if (t && --HeaderOf(t, obj)->refs == 0) {
-    t->destruct(obj);
-    ::operator delete(obj, std::align_val_t(alignof(std::max_align_t)));
-  }
+  if (auto *t = TypeOfObject(g)) ReleaseRefStruct(t, g->GetObject());
 }
 
 // Handle casts between engine classes. The object pointer is unchanged.
@@ -408,14 +423,11 @@ void *NewEntityMessageData(const cLuxEntityMessage &aMessage) {
   return d;
 }
 void *RetainEntityMessageData(void *data) {
-  if (data) ++HeaderOf(FindType("cLuxEntityMessageData"), data)->refs;
+  if (data) AddRefStruct(FindType("cLuxEntityMessageData"), data);
   return data;
 }
 void ReleaseEntityMessageData(void *apData) {
-  const TypeDecl *t = FindType("cLuxEntityMessageData");
-  if (!apData || !t || --HeaderOf(t, apData)->refs > 0) return;
-  t->destruct(apData);
-  ::operator delete(apData, std::align_val_t(alignof(std::max_align_t)));
+  if (apData) ReleaseRefStruct(FindType("cLuxEntityMessageData"), apData);
 }
 
 } // namespace hpl3script

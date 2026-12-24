@@ -5,6 +5,7 @@
 #include "LuxArea.h"
 #include "LuxMap.h"
 #include "impl/Reflection.h"
+#include "impl/ScriptMathTypes.h"
 
 #include <cstdio>
 #include <string_view>
@@ -18,7 +19,7 @@ void ReleaseEntityMessageData(void *apData);
 
 cLuxEntityScript::cLuxEntityScript(iLuxEntity *apEntity) : mpEntity(apEntity)
 {
-	mbHasUpdate = mbHasPostUpdate = mbHasVariableUpdate = mbHasAutoSleepCheck = false;
+	mbHasUpdate = mbHasPostUpdate = mbHasVariableUpdate = mbHasAutoSleepCheck = mbHasAttachmentUpdate = false;
 	mbAutoSleep = false;
 	mbSleeping = false;
 	mfVariableUpdateRate = 0;
@@ -49,6 +50,7 @@ bool cLuxEntityScript::Load(const tString& asFile, const tString& asClass, const
 	mbHasPostUpdate = mObject.HasMethod("void OnPostUpdate(float)");
 	mbHasVariableUpdate = mObject.HasMethod("void OnVariableUpdate(float)");
 	mbHasAutoSleepCheck = mObject.HasMethod("bool OnUpdateAutoSleep()");
+	mbHasAttachmentUpdate = mObject.HasMethod("void OnAttachmentUpdate(const cMatrixf&in)");
 	return true;
 }
 
@@ -126,6 +128,15 @@ void cLuxEntityScript::OnConnectionStateChange(iLuxEntity *apEntity, int alState
 {
 	cLuxScriptObject::cArg vArgs[2] = { cLuxScriptObject::cArg::O(apEntity), cLuxScriptObject::cArg::I(alState) };
 	mObject.CallArgs("void OnConnectionStateChange(iLuxEntity@, int)", vArgs, 2);
+}
+
+void cLuxEntityScript::OnAttachmentUpdate(const cMatrixf& a_mtxTransformAdd)
+{
+	if(mbHasAttachmentUpdate==false) return;
+	// Script matrices have their own layout.
+	const hpl::script::ScriptMatrix mtxArg(a_mtxTransformAdd);
+	cLuxScriptObject::cArg vArg[1] = { cLuxScriptObject::cArg::O(&mtxArg) };
+	mObject.CallArgs("void OnAttachmentUpdate(const cMatrixf&in)", vArg, 1);
 }
 
 bool cLuxEntityScript::CanInteract(int alType, iPhysicsBody *apBody, bool abDefault)

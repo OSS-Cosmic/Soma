@@ -64,6 +64,8 @@ public:
 					   const cColor& aClearColor, const cColor& aOfflineColor, const cVector2f& avScreenSize);
 	void SetPropGuiFunction(iLuxEntity* apEntity, const tString& asFunction);
 	void SetPropGuiActive(iLuxEntity* apEntity, bool abX, float afFadeTime);
+	/** The prop was activated or deactivated: its screen follows (retail cLuxProp::OnSetActive). */
+	void OnPropSetActive(iLuxEntity* apEntity, bool abX);
 	void SetPropGuiVariableFPS(iLuxEntity* apEntity, float afFPS);
 	void SetPropGuiUpdateWhenOutOfView(iLuxEntity* apEntity, bool abX);
 	void SetPropGuiUseInput(iLuxEntity* apEntity, bool abX);

@@ -43,6 +43,8 @@ namespace hpl {
 	// live each call.
 	//------------------------------------------
 
+	class cSettingsChange;
+
 	class cWindow
 	{
 	public:
@@ -63,7 +65,8 @@ namespace hpl {
 		// Resize / re-mode the window (settings path): applies the size +
 		// fullscreen to the OS window. The OS reflects the new size immediately;
 		// cGraphics::BeginActiveSet reconciles the swapchain by polling GetSize().
-		void SetSize(const cVector2l& avSize, bool abFullscreen);
+		// False if the OS refused.
+		bool SetSize(const cVector2l& avSize, bool abFullscreen);
 		// The window's actual current size, queried live from the OS.
 		cVector2l GetSize();
 		// Float form of GetSize(), for aspect / GUI math.
@@ -118,6 +121,7 @@ namespace hpl {
 
 		Event<const cVector2l&> m_onScreenSizeChanged;
 		Event<const SDL_Event&>::Handler m_sdlEventHandler;
+		Event<cSettingsChange&>::Handler m_settingsHandler;
 		// Last size we broadcast, to coalesce SDL's duplicate resize events.
 		cVector2l m_lastNotifiedSize = cVector2l(0, 0);
 	};

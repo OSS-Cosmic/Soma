@@ -23,7 +23,8 @@
 //----------------------------------------------
 
 #include "LuxBase.h"
-#include "graphics/TemporalUpscalerTypes.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
 
 //----------------------------------------------
 
@@ -44,8 +45,8 @@ public:
 	 */
 	void LoadUserConfig(cConfigFile* apConfig);
 	/**
-	 * Re-reads the user config and pushes it to the running engine (window
-	 * mode, vsync, texture filtering, gamma, viewport, volume). Retail
+	 * Re-reads the user config and publishes it to the running engine. Values
+	 * the engine refuses are put back in the config. Retail
 	 * cGlobalScriptFuncs::ApplyUserConfig. Returns true if a restart is needed.
 	 */
 	bool ApplyUserConfig();
@@ -60,14 +61,8 @@ public:
 	static float GetRenderScalePreset(int alIdx);
 	static int GetRenderScalePresetIndex(float afScale); // index of the preset that NormalizeRenderScale(afScale) equals; never negative
 	static float NormalizeRenderScale(float afScale);
-	float GetRenderScale() const;
-	void SetRenderScale(float afScale);
-
-	// Display gamma (1.0 = no-op). Stored here (was the SDL window class);
-	// consumed by the tonemap post-effect. SetGamma live-applies to the active
-	// map's tonemap via cLuxMapHandler.
-	float GetGamma() { return mfGamma; }
-	void SetGamma(float afX);
+	static cGraphicsQuality ReadQuality(cConfigFile* apConfig);
+	static void WriteQuality(cConfigFile* apConfig, const cGraphicsQuality& aQuality);
 
 	bool ShowRestartWarning(cGuiSet* apSet, void* apObject, tGuiCallbackFunc apCallback);
 
@@ -83,56 +78,17 @@ public:
 
 	tString msLangFile;
 	
-	cVector2l mvScreenSize;
-    int mlDisplay;
-	bool mbFullscreen;
-	bool mbVSync;
-	bool mbAdaptiveVSync;
-	hpl::eRendererBackend mRendererBackend;
-	int mlTextureQuality;
-	int mlTextureFilter;
-	float mfTextureAnisotropy;
-	float mfGamma;
-	// [Graphics] IndirectLighting: raster-tier GI, 0 off .. 3 high.
-	int mlIndirectLighting;
-
-	bool mbSSAOActive;
-	// [Graphics] SSAOQuality 1 low .. 3 high, SSAOStrength 0 low .. 2 high (Standard AO).
-	int mlSSAOQuality;
-	int mlSSAOStrength;
-	int mlSSAOSamples;
-	int mlSSAOResolution; //0= medium(div2), 1=high (same as screen resolution)
-	
-	int mlParallaxQuality;
-	bool mbParallaxEnabled;
-
-	bool mbOcclusionTestLights;
-	
-	bool mbEdgeSmooth;
-
-	// Requested user preference; the renderer owns effective fallback.
-	TemporalUpscalerSettings mSuperSampling;
-	// Requested manual scene render scale (fraction of display size); a prepared
-	// FSR/XeSS provider owns the extent instead.
-	float mfRenderScale;
-		
-	bool mbWorldReflection;
-	bool mbRefraction;
-
-	bool mbForceShaderModel3And4Off;
-
 	bool mbFastPhysicsLoad;
 	bool mbFastStaticLoad;
 	bool mbFastEntityLoad;
 
-	int mlSoundDevID;
-	int mlMaxSoundChannels;
-	int mlSoundStreamBuffers;
-	int mlSoundStreamBufferSize;
-	bool mbHRTFActive;
-
-	
 private:
+	// Only settings the engine can refuse, see ApplyUserConfig.
+	void WriteUserSettings(cConfigFile* apConfig, tSettingMask alSettings);
+
+	// The user's settings, registered as Interface<cSettings>. This class only
+	// loads, saves and applies them.
+	cSettings mSettings;
 	bool mbGameNeedsRestart;
 	bool mbRestartDialogShown;
 };

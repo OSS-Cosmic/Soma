@@ -46,6 +46,11 @@ namespace hpl {
 		eDecalReceiver_Primitive = 0x2,
 		eDecalReceiver_Entity    = 0x4,
 		eDecalReceiver_All       = 0x7,
+
+		// Receiver category of an object no decal may project onto (an entity
+		// with IsAffectedByDecal="false"). Not in any decal's mask; 0 can't be
+		// used, it means "unknown" (see iRenderable::SetDecalReceiverCategory).
+		eDecalReceiver_None      = 0x8,
 	};
 
 	//------------------------------------------

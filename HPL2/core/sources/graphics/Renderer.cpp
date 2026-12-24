@@ -25,8 +25,6 @@
 namespace hpl {
 
 	int iRenderer::mlRenderFrameCount = 0;
-	bool iRenderer::mbRefractionEnabled = true;
-	int iRenderer::mlIndirectLightingQuality = 2;
 	
 	//-----------------------------------------------------------------------
 	
@@ -50,7 +48,6 @@ namespace hpl {
 		mlMinimumObjectsBeforeOcclusionTesting = 0; //8;//8 should be good default, giving a good amount of colliders, or? Clarifiction: Minium num of object rendered until node visibility tests start!
 		mlSampleVisiblilityLimit = 3;
 		mbUseCallbacks = true;
-		mbUseEdgeSmooth = false;
 		mbUseOcclusionCulling = true;
 
 		mbClipReflectionScreenRect = true;
@@ -102,7 +99,7 @@ namespace hpl {
 		mpReflectionSettings->mbUseScissorRect = false;
 		// Reflection/helper viewports must not inherit the main camera's temporal
 		// history or incidentally enable an SDK.
-		mpReflectionSettings->mTemporalUpscaler = {};
+		mpReflectionSettings->mbAllowUpscaling = false;
 		
 		////////////////////////////
 		// Output

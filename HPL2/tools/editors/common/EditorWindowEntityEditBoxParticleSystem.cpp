@@ -123,6 +123,9 @@ void cEditorWindowEntityEditBoxParticleSystem::AddPropertySetPS(cWidgetTab* apPa
 	mpInpColor = CreateInputColorFrame(vPos, _W("Color"), "", apParentTab);
 	vPos.y += fAddFar;
 
+	mpInpBrightness = CreateInputNumber(vPos, _W("Brightness"), "", apParentTab, 50, 0.1f);
+	vPos.y += mpInpBrightness->GetSize().y;
+
 	mpInpFadeAtDistance = CreateInputBool(vPos, _W("Fade at distance"), "", apParentTab);
 	vPos.y += mpInpFadeAtDistance->GetSize().y;
 	mpInpMinFadeDistanceEnd = CreateInputNumber(vPos, _W("Min End"), "", apParentTab);
@@ -145,6 +148,7 @@ void cEditorWindowEntityEditBoxParticleSystem::OnUpdate(float afTimeStep)
 
 	if(mpInpFadeAtDistance) mpInpFadeAtDistance->SetValue(mpEntity->GetFadeAtDistance(), false);
 	if(mpInpColor) mpInpColor->SetValue(mpEntity->GetColor(), false);
+	if(mpInpBrightness) mpInpBrightness->SetValue(mpEntity->GetBrightness(), false);
 	if(mpInpMinFadeDistanceStart) mpInpMinFadeDistanceStart->SetValue(mpEntity->GetMinFadeDistanceStart(), false);
 	if(mpInpMinFadeDistanceEnd) mpInpMinFadeDistanceEnd->SetValue(mpEntity->GetMinFadeDistanceEnd(), false);
 	if(mpInpMaxFadeDistanceStart) mpInpMaxFadeDistanceStart->SetValue(mpEntity->GetMaxFadeDistanceStart(), false);
@@ -213,6 +217,10 @@ bool cEditorWindowEntityEditBoxParticleSystem::WindowSpecificInputCallback(iEdit
 	else if(apInput==mpInpMaxFadeDistanceEnd)
 	{
 		pAction = mpEntity->CreateSetPropertyActionFloat(eParticleSystemFloat_MaxFadeDistanceEnd, mpInpMaxFadeDistanceEnd->GetValue());
+	}
+	else if(apInput==mpInpBrightness)
+	{
+		pAction = mpEntity->CreateSetPropertyActionFloat(eParticleSystemFloat_Brightness, mpInpBrightness->GetValue());
 	}
 	else if(apInput==mpInpColor)
 	{

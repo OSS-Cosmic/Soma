@@ -689,6 +689,8 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 		//////////////////////////////
 		// RENDERING
 
+		const cVector2f vDrawSize = mvDrawSize * ParticleWorldSizeScale(GetWorldMatrix());
+
 		if ( mPEType == ePEType_Beam)
 		{
 			//				for (int i=0; i<(int)mlNumOfParticles; i++)
@@ -745,10 +747,10 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 			if(mDrawType == eParticleEmitterType_FixedPoint)
 			{
 				cVector3f vAdd[4] = {
-					cVector3f( mvDrawSize.x,-mvDrawSize.y,0),
-						cVector3f(-mvDrawSize.x,-mvDrawSize.y,0),
-						cVector3f(-mvDrawSize.x, mvDrawSize.y,0),
-						cVector3f( mvDrawSize.x, mvDrawSize.y,0)
+					cVector3f( vDrawSize.x,-vDrawSize.y,0),
+						cVector3f(-vDrawSize.x,-vDrawSize.y,0),
+						cVector3f(-vDrawSize.x, vDrawSize.y,0),
+						cVector3f( vDrawSize.x, vDrawSize.y,0)
 				};
 				
 				//If this is a reflection, need to invert the ordering.
@@ -798,10 +800,10 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 			else if(mDrawType == eParticleEmitterType_DynamicPoint)
 			{
 				cVector3f vAdd[4] = {
-						cVector3f( mvDrawSize.x,-mvDrawSize.y,0),
-						cVector3f(-mvDrawSize.x,-mvDrawSize.y,0),
-						cVector3f(-mvDrawSize.x, mvDrawSize.y,0),
-						cVector3f( mvDrawSize.x, mvDrawSize.y,0)
+						cVector3f( vDrawSize.x,-vDrawSize.y,0),
+						cVector3f(-vDrawSize.x,-vDrawSize.y,0),
+						cVector3f(-vDrawSize.x, vDrawSize.y,0),
+						cVector3f( vDrawSize.x, vDrawSize.y,0)
 				};
 
 				//If this is a reflection, need to invert the ordering.
@@ -911,8 +913,8 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 						vDirX.Normalize();
 					}
 
-					vDirX = vDirX * mvDrawSize.x * pParticle->mvSize.x;
-					vDirY = vDirY * mvDrawSize.y * pParticle->mvSize.y;
+					vDirX = vDirX * vDrawSize.x * pParticle->mvSize.x;
+					vDirY = vDirY * vDrawSize.y * pParticle->mvSize.y;
 
 					if(apFrustum->GetInvertsCullMode()) vDirY = vDirY*-1;
 
@@ -968,7 +970,9 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 					}
 
 					cVector3f vPos = vParticlePos;//cMath::MatrixMul(apCamera->GetViewMatrix(), vParticlePos);
-					cVector2f &vSize = pParticle->mvSize;
+					// The inverse-matrix axes already hold 1/scale, so a uniform
+					// scale cancels out here, as in retail.
+					const cVector2f vSize = pParticle->mvSize * vDrawSize;
 
 					vAdd[0] = mvRight	* vSize.x	 +	mvForward * vSize.y;
 					vAdd[1] = mvRight * -vSize.x	 +	mvForward * vSize.y;
@@ -1053,6 +1057,11 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 				vMax = GetWorldPosition();;
 			}
 
+			// Local bounds get the world scale from their transform below.
+			cVector2f vMaxDrawSize = mvMaxDrawSize;
+			if(mCoordSystem != eParticleEmitterCoordSystem_Local)
+				vMaxDrawSize = vMaxDrawSize * ParticleWorldSizeScale(GetWorldMatrix());
+
 			/////////////////////////7
 			// Add size for axis
 			if(mDrawType == eParticleEmitterType_Axis)
@@ -1065,7 +1074,7 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 					mvForward = mtxInv.GetForward();
 				}
 				
-				cVector3f vAdd = mvRight*mvMaxDrawSize.x + mvForward*mvMaxDrawSize.y;
+				cVector3f vAdd = mvRight*vMaxDrawSize.x + mvForward*vMaxDrawSize.y;
 
 				vMax += vAdd;
 				vMin -= vAdd;
@@ -1074,8 +1083,8 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 			// Add size for other particle types.
 			else
 			{
-				vMax += cVector3f(mvMaxDrawSize.x,mvMaxDrawSize.y, mvMaxDrawSize.x);
-				vMin -= cVector3f(mvMaxDrawSize.x,mvMaxDrawSize.y, mvMaxDrawSize.x);
+				vMax += cVector3f(vMaxDrawSize.x,vMaxDrawSize.y, vMaxDrawSize.x);
+				vMin -= cVector3f(vMaxDrawSize.x,vMaxDrawSize.y, vMaxDrawSize.x);
 			}
 			
 			mBoundingVolume.SetLocalMinMax(vMin, vMax);

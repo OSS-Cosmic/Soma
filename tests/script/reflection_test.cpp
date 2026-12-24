@@ -156,6 +156,10 @@ bool Check(asIScriptEngine *engine) {
       array<iPhysicsBody@> bodies;
       physics.GetBodiesInAABB(cVector3f(-5,-5,-5), cVector3f(5,5,5), bodies);
       if (bodies.length() != 1 || bodies[0] is null) return false;
+      // The volume lives inside the body: holding it across a move must not touch the body's flags.
+      { cBoundingVolume@ held = bodies[0].GetBoundingVolume(); bodies[0].SetPosition(cVector3f(10, 0, 0)); }
+      { cBoundingVolume@ held = bodies[0].GetBoundingVolume(); bodies[0].SetPosition(cVector3f(20, 0, 0)); }
+      if (cMath_Abs(bodies[0].GetBoundingVolume().GetMin().x - 19.5f) > 0.1f) return false;
       iEntity3D@ entity = bodies[0];
       return cast<iPhysicsBody>(entity) is bodies[0];
     }

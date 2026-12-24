@@ -18,6 +18,8 @@
  */
 
 #include "LuxBase.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
 
 #include "LuxInputHandler.h"
 
@@ -439,7 +441,7 @@ bool cLuxBase::Init(const tString &asCommandline)
 		//Unlock input if not in window
 		if (mpDebugHandler->GetDebugWindowActive() == false)
 		{
-			if (mpConfigHandler->mbFullscreen == false)
+			if (Interface<cSettings>::Get()->display.fullscreen == false)
 			{
 				mpEngine->GetInput()->GetLowLevel()->LockInput(true);
 			}
@@ -1092,8 +1094,8 @@ bool cLuxBase::InitMainConfig()
 			{
 				mpConfigHandler->LoadUserConfig(&userConfig);
 				HPL_Info("Game", "Read user settings '%s': %dx%d fullscreen %d vsync %d", cString::To8Char(sUserSettings).c_str(),
-					mpConfigHandler->mvScreenSize.x, mpConfigHandler->mvScreenSize.y,
-					mpConfigHandler->mbFullscreen, mpConfigHandler->mbVSync);
+					Interface<cSettings>::Get()->display.size.x, Interface<cSettings>::Get()->display.size.y,
+					Interface<cSettings>::Get()->display.fullscreen, Interface<cSettings>::Get()->display.vsync);
 			}
 		}
 	}
@@ -1131,8 +1133,7 @@ bool cLuxBase::InitUserConfig()
 	// Load the user settings
 	mpUserConfig = LoadConfigFile(msDefaultUserConfigPath, msMainProfileSavePath +_W("user_settings.cfg") );
 	if(mpUserConfig==NULL) return false;
-	if(mpConfigHandler) mpConfigHandler->LoadUserConfig(mpUserConfig);
-	if(mpEngine) mpEngine->GetSound()->GetLowLevel()->SetVolume(mpUserConfig->GetFloat("Sound","Volume",1.0f));
+	if(mpConfigHandler) mpConfigHandler->ApplyUserConfig();
 
 	/////////////////////////
 	//Load user key config
@@ -1222,18 +1223,18 @@ bool cLuxBase::InitEngine()
 	//RaiseCrashFlag();
 
 	cEngineInitVars vars;
-	vars.mGraphics.mvScreenSize = mpConfigHandler->mvScreenSize;
-	vars.mGraphics.mlDisplay = mpConfigHandler->mlDisplay;
-	vars.mGraphics.mbFullscreen = mpConfigHandler->mbFullscreen;
-	vars.mGraphics.mbVsync = mpConfigHandler->mbVSync;
-	vars.mGraphics.mRendererBackend = mpConfigHandler->mRendererBackend;
+	vars.mGraphics.mvScreenSize = Interface<cSettings>::Get()->display.size;
+	vars.mGraphics.mlDisplay = Interface<cSettings>::Get()->display.index;
+	vars.mGraphics.mbFullscreen = Interface<cSettings>::Get()->display.fullscreen;
+	vars.mGraphics.mbVsync = Interface<cSettings>::Get()->display.vsync;
+	vars.mGraphics.mRendererBackend = Interface<cSettings>::Get()->graphics.backend;
 	vars.mGraphics.mRenderApi = mRenderApi;
 	vars.mGraphics.msWindowCaption = msGameName + " Loading...";
-	vars.mSound.mlSoundDeviceID = mpConfigHandler->mlSoundDevID;
-	vars.mSound.mlMaxChannels = mpConfigHandler->mlMaxSoundChannels;
-	vars.mSound.mlStreamBufferCount = mpConfigHandler->mlSoundStreamBuffers;
-	vars.mSound.mlStreamBufferSize = mpConfigHandler->mlSoundStreamBufferSize;
-	vars.mSound.mbUseHRTF = mpConfigHandler->mbHRTFActive;
+	vars.mSound.mlSoundDeviceID = Interface<cSettings>::Get()->sound.device;
+	vars.mSound.mlMaxChannels = Interface<cSettings>::Get()->sound.maxChannels;
+	vars.mSound.mlStreamBufferCount = Interface<cSettings>::Get()->sound.streamBuffers;
+	vars.mSound.mlStreamBufferSize = Interface<cSettings>::Get()->sound.streamBufferSize;
+	vars.mSound.mbUseHRTF = Interface<cSettings>::Get()->sound.hrtf;
 
 
 	// Sound device filter set here (if needed)
@@ -1241,14 +1242,6 @@ bool cLuxBase::InitEngine()
 	iLowLevelSound::SetSoundDeviceNameFilter("soft");
 #endif
 	
-	////renderer variables
-	iRenderer::SetIndirectLightingQuality(mpConfigHandler->mlIndirectLighting);
-	//
-	//iRenderer::SetParallaxQuality((eParallaxQuality)mpConfigHandler->mlParallaxQuality);
-	//iRenderer::SetParallaxEnabled(mpConfigHandler->mbParallaxEnabled);
-
-	//iRenderer::SetRefractionEnabled(mpConfigHandler->mbRefraction);
-
 	//Other vars
 	cResources::SetForceCacheLoadingAndSkipSaving(mpConfigHandler->mbForceCacheLoadingAndSkipSaving);
 	cResources::SetCreateAndLoadCompressedMaps(false);
@@ -1263,28 +1256,16 @@ bool cLuxBase::InitEngine()
 
 	// Graphics starts Standard when the GPU cannot ray trace; keep the config in
 	// step so Options shows, and the next save writes, the backend that runs.
-	mpConfigHandler->mRendererBackend = mpEngine->GetGraphics()->GetRendererBackend();
+	Interface<cSettings>::Get()->graphics.backend = mpEngine->GetGraphics()->GetRendererBackend();
+	Interface<cSettings>::Get()->Publish();
 
 	/////////////////////////
 	// Set up more properties
-	mpConfigHandler->SetRenderScale(mpConfigHandler->GetRenderScale());
-
-	// Gamma now lives in cLuxConfigHandler (loaded in LoadMainConfig) and is
-	// consumed by the tonemap post-effect; nothing to push here at startup
-	// (no map is loaded yet — applied on map load / via SetGamma).
 
 	mpEngine->SetLimitFPS(mpMainConfig->GetBool("Engine","LimitFPS", false));
 	mpEngine->SetWaitIfAppOutOfFocus(mpMainConfig->GetBool("Engine","SleepWhenOutOfFocus", false));
 	if(std::getenv("HPL_DIAGNOSTIC_SKIP_PREMENU") || std::getenv("HPL_DIAGNOSTIC_START_MAP"))
 		mpEngine->SetWaitIfAppOutOfFocus(false);
-
-	cMaterialManager* pMatMgr = mpEngine->GetResources()->GetMaterialManager();
-	pMatMgr->SetTextureSizeDownScaleLevel(mpConfigHandler->mlTextureQuality);
-	pMatMgr->SetTextureFilter((eTextureFilter)mpConfigHandler->mlTextureFilter);
-	pMatMgr->SetTextureAnisotropy(mpConfigHandler->mfTextureAnisotropy);
-	
-	cSound *pSound = mpEngine->GetSound();
-	pSound->GetLowLevel()->SetVolume(mpMainConfig->GetFloat("Sound","Volume",1.0f));
 
 	/////////////////////////
 	//Load configurations
@@ -1319,7 +1300,8 @@ bool cLuxBase::InitEngine()
 	////////////////////////////////////////////////
 	// Check stuff matches after engine creation
 	iSoundDeviceIdentifier* pSndDevice = mpEngine->GetSound()->GetLowLevel()->GetCurrentSoundDevice();
-	mpConfigHandler->mlSoundDevID = pSndDevice->GetID();
+	Interface<cSettings>::Get()->sound.device = pSndDevice->GetID();
+	Interface<cSettings>::Get()->Publish();
 	
 	return true;
 }
@@ -1820,8 +1802,18 @@ bool cLuxBase::LoadLanguage(const tString& asName, bool abForceReload)
 	// does define one wins.
 	{
 		static const struct { const char* name; const wchar_t* text; } kMenuFallbacks[] = {
-			{"IndirectLighting", L"INDIRECT LIGHTING"},
-			{"SSAOStrength", L"SSAO STRENGTH"},
+			{"OverallQuality", L"OVERALL QUALITY"},
+			{"VeryLow", L"VERY LOW"},
+			{"VeryHigh", L"VERY HIGH"},
+			{"Custom", L"CUSTOM"},
+			{"TracedShadows", L"TRACED SHADOWS"},
+			{"MainLights", L"MAIN LIGHTS"},
+			{"AllLights", L"ALL LIGHTS"},
+			{"Maximum", L"MAXIMUM"},
+			{"GlobalIllumination", L"GLOBAL ILLUMINATION"},
+			{"AmbientOcclusion", L"AMBIENT OCCLUSION"},
+			{"AmbientOcclusionStrength", L"AO STRENGTH"},
+			{"WaterReflections", L"WATER REFLECTIONS"},
 			{"RenderScale", L"RENDER SCALE"},
 			{"Upscaler", L"UPSCALER"},
 			{"UpscalerQuality", L"UPSCALER QUALITY"},

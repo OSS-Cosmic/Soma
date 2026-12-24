@@ -1,0 +1,364 @@
+<EntDelta Version="1" Target="entities/oceanbottom/special/03_03_elevator_cage/03_03_elevator_cable_100m.ent">
+    <Modify Category="Mesh" ID="34" Name="cable_100m">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Modify Category="Mesh" ID="35" Name="connectors">
+        <SetAttr Active="true" SubMeshID="1" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Modify Category="Entities" ID="9" Name="PointLight_1">
+        <SetAttr Active="true" EmissionProfile="" FalloffMap="" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+    <Modify Category="Entities" ID="12" Name="PointLight_4">
+        <SetAttr Active="true" EmissionProfile="" FalloffMap="" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+    <Modify Category="Entities" ID="14" Name="PointLight_6">
+        <SetAttr Active="true" EmissionProfile="" FalloffMap="" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+    <Modify Category="Entities" ID="16" Name="PointLight_8">
+        <SetAttr Active="true" EmissionProfile="" FalloffMap="" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+    <Modify Category="Entities" ID="18" Name="PointLight_10">
+        <SetAttr Active="true" EmissionProfile="" FalloffMap="" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+    <Modify Category="Entities" ID="19" Name="Billboard_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="20" Name="Billboard_2">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="21" Name="Billboard_3">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="22" Name="Billboard_4">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="23" Name="Billboard_5">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="24" Name="Billboard_6">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="25" Name="Billboard_7">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="26" Name="Billboard_8">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="27" Name="Billboard_9">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="28" Name="Billboard_10">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="29" Name="PointLight_Large_1">
+        <SetAttr Active="true" Brightness="0.4" EmissionProfile="" FalloffMap="" Radius="14" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+    <Modify Category="Entities" ID="30" Name="PointLight_Large_2">
+        <SetAttr Active="true" Brightness="0.4" EmissionProfile="" FalloffMap="" Radius="14" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+    <Modify Category="Entities" ID="31" Name="PointLight_Large_3">
+        <SetAttr Active="true" Brightness="0.4" EmissionProfile="" FalloffMap="" Radius="14" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+    <Modify Category="Entities" ID="32" Name="PointLight_Large_4">
+        <SetAttr Active="true" Brightness="0.4" EmissionProfile="" FalloffMap="" Radius="14" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+    <Modify Category="Entities" ID="33" Name="PointLight_Large_5">
+        <SetAttr Active="true" Brightness="0.4" EmissionProfile="" FalloffMap="" Radius="14" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+    <Modify Category="Entities" ID="36" Name="Billboard_11">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="37" Name="Billboard_12">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="38" Name="Billboard_13">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="39" Name="Billboard_14">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="40" Name="Billboard_15">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="41" Name="Billboard_16">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="42" Name="Billboard_17">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="43" Name="Billboard_18">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="44" Name="Billboard_19">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="45" Name="Billboard_20">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+</EntDelta>

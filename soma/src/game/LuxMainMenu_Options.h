@@ -176,7 +176,7 @@ private:
 
 	// Indirect lighting quality: item index is iRenderer's 0 (off) .. 3 (high).
 	cWidgetComboBox *mpCBIndirectLighting;
-	// SSAO: item 0 off, 1..3 = SSAOQuality. Strength: item = SSAOStrength.
+	// SSAO: item = AmbientOcclusion (0 off). Strength: item = SSAOStrength.
 	cWidgetComboBox *mpCBSSAO;
 	cWidgetComboBox *mpCBSSAOStrength;
 	cWidgetComboBox *mpCBTemporalUpscaler;
@@ -188,7 +188,6 @@ private:
 	cWidgetLabel    *mpLTemporalUpscalerStatus;
 
 	cWidgetCheckBox *mpChBWorldReflection;
-	cWidgetCheckBox *mpChBRefraction;
 
 	hpl::TemporalUpscalerProvider mSuperSamplingRequestedProvider;
 	hpl::TemporalUpscalerQuality mSuperSamplingRequestedQuality;
@@ -205,10 +204,7 @@ private:
 	tString msTemporalUpscalerMetalFXUnavailableReason;
 
 	cWidgetComboBox *mpCBAnisotropy;
-	cWidgetCheckBox *mpChBParallax;
-	cWidgetComboBox *mpCBParallaxQuality;
 	
-	cWidgetCheckBox *mpChEdgeSmooth;
 
 	cWidgetCheckBox	*mpChBBloom;
 	cWidgetCheckBox *mpChBImageTrail;

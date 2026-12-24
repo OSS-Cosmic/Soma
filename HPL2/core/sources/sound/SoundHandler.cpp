@@ -28,6 +28,8 @@
 #include "resources/SoundManager.h"
 #include "sound/SoundData.h"
 #include "sound/SoundEntityData.h"
+#include "sound/SoundEvent.h"
+#include "engine/Interface.h"
 #include "resources/SoundEntityManager.h"
 
 #include "scene/World.h"
@@ -64,6 +66,96 @@ namespace hpl {
 		mbHasCollided = true;
 		return false;
 	}
+
+	//-----------------------------------------------------------------------
+
+	//////////////////////////////////////////////////////////////////////////
+	// SOUND EVENT CHANNEL
+	//////////////////////////////////////////////////////////////////////////
+
+	//-----------------------------------------------------------------------
+
+	namespace {
+
+	// A sound event played as an ordinary entry, so it can be faded, stopped
+	// and looked up by name like a sound file.
+	class cSoundEventChannel : public iSoundChannel
+	{
+	public:
+		cSoundEventChannel(iSoundEvent *apEvent) : iSoundChannel(NULL, NULL), mpEvent(apEvent)
+		{
+			mb3D = apEvent->Is3D();
+			mfPan = 0;
+			mlPriority = 0;
+			// cSoundEntry multiplies in the global volume of its type.
+			mpEvent->SetGlobalVolumeUsed(false);
+		}
+		~cSoundEventChannel()
+		{
+			// The system may be gone when the engine shuts down.
+			if(iSoundEventSystem *pSystem = Interface<iSoundEventSystem>::Get()) pSystem->DestroyEvent(mpEvent, false);
+			else delete mpEvent;
+		}
+
+		void Play()
+		{
+			if(mbStopUsed) return;
+			mbPaused = false;
+			mpEvent->SetPaused(false);
+			mpEvent->Start();
+		}
+		void Stop(){ StopEvent(true); }
+		void StopWithEnd(){ StopEvent(false); }
+		void SetPaused(bool abX){ mbPaused = abX; mpEvent->SetPaused(abX); }
+		void SetVolume(float afVolume){ mfVolume = afVolume; mpEvent->SetVolume(afVolume); }
+		void SetPosition(const cVector3f& avPos){ mvPosition = avPos; mpEvent->SetPosition(avPos); }
+		void SetParam(const tString& asName, float afValue){ mpEvent->SetParam(asName, afValue); }
+		bool IsPlaying(){ return mpEvent->IsPlaying(); }
+
+		// Set in the event itself, not by the game.
+		void SetSpeed(float afSpeed){ mfSpeed = afSpeed; }
+		void SetLooping(bool abLoop){ mbLooping = abLoop; }
+		void SetPan(float afPan){ mfPan = afPan; }
+		void Set3D(bool){}
+		void SetPriority(int alX){ mlPriority = alX; }
+		int GetPriority(){ return mlPriority; }
+		void SetPositionIsRelative(bool abRelative){ mbPositionRelative = abRelative; }
+		void SetVelocity(const cVector3f& avVel){ mvVelocity = avVel; }
+		void SetMinDistance(float afX){ mfMinDistance = afX; }
+		void SetMaxDistance(float afX){ mfMaxDistance = afX; }
+		void SetFiltering(bool, int){}
+		void SetFilterGain(float){}
+		void SetFilterGainHF(float){}
+
+		// The length of an event is not known.
+		bool IsBufferUnderrun(){ return false; }
+		double GetElapsedTime(){ return 0; }
+		double GetTotalTime(){ return 0; }
+		void SetElapsedTime(double){}
+
+	private:
+		void StopEvent(bool abImmediate)
+		{
+			mbStopUsed = true;
+			mbPaused = false;
+			mpEvent->Stop(abImmediate);
+		}
+
+		iSoundEvent *mpEvent;
+	};
+
+	// Event names are "project/group/event", without extension. NULL when it is not one.
+	iSoundChannel* CreateEventChannel(const tString& asName, bool ab3D)
+	{
+		iSoundEventSystem *pSystem = Interface<iSoundEventSystem>::Get();
+		if(pSystem == NULL || asName.find('/') == tString::npos || cString::GetFileExt(asName) != "") return NULL;
+		if(pSystem->EventExists(asName) == false) return NULL;
+
+		iSoundEvent *pEvent = pSystem->CreateEvent(asName, ab3D==false);
+		return pEvent ? hplNew( cSoundEventChannel, (pEvent) ) : NULL;
+	}
+
+	} // namespace
 
 	//-----------------------------------------------------------------------
 
@@ -378,7 +470,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cSoundEntry::Stop()
+	void cSoundEntry::Stop(bool abPlayEnd)
 	{
 		if(mbStopDisabled) return;
 
@@ -386,11 +478,13 @@ namespace hpl {
 		{
 			mpSound->Play();
 			mbFirstTime = false;
+			abPlayEnd = false; // Never heard: nothing to end
 		}
 		
 		mPause.Clear();
 		mpSound->SetPaused(false);
-		mpSound->Stop();
+		if(abPlayEnd)	mpSound->StopWithEnd();
+		else			mpSound->Stop();
 	}
 
 	//-----------------------------------------------------------------------
@@ -583,8 +677,10 @@ namespace hpl {
 		///////////////////////////////
 		//Create sound channel
 		if(apNotEnoughChannels) *apNotEnoughChannels = false;
-		bool bNotEnoughChannels;
-		iSoundChannel *pSound = CreateChannel(asName,lDistPrio + alPriorityModifier, abStream,&bNotEnoughChannels);
+		bool bNotEnoughChannels = false;
+		iSoundChannel *pSound = CreateEventChannel(asName, ab3D);
+		if(pSound)	ab3D = false; // The event system attenuates it
+		else		pSound = CreateChannel(asName,lDistPrio + alPriorityModifier, abStream,&bNotEnoughChannels);
 		if(pSound == NULL)
 		{
 			if(apNotEnoughChannels) *apNotEnoughChannels = bNotEnoughChannels;
@@ -760,12 +856,12 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	bool cSoundHandler::Stop(const tString& asName)
+	bool cSoundHandler::Stop(const tString& asName, bool abPlayEnd)
 	{
 		cSoundEntry *pEntry = GetEntry(asName);
 		if(pEntry) 
 		{
-			pEntry->Stop();
+			pEntry->Stop(abPlayEnd);
 		}
 		else
 		{

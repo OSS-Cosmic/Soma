@@ -259,6 +259,7 @@ public:
 	cMatrixf m_mtxTransform;
 
 	cColor mColor;
+	float mfBrightness = 1.0f; // absent in older saves: keep 1
 	bool mbFadeAtDistance;
 	float mfMinFadeDistanceStart;
 	float mfMinFadeDistanceEnd;

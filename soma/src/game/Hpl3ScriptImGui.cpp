@@ -4,6 +4,8 @@
 // that reach the game's ImGui instances (cLuxGuiHandler).
 
 #include "Hpl3ScriptApi.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
 #include "Hpl3ScriptApi_Structs.h"
 #include "impl/ScriptBind.h"
 
@@ -107,7 +109,7 @@ void LowLevelGraphicsGetScreenSizeFloat(asIScriptGeneric *g) {
 // Same inert-object reason: the options brightness slider sets the gamma
 // live through the config handler (saved as Graphics.Brightness).
 void LowLevelGraphicsSetBrightness(asIScriptGeneric *g) {
-  if (Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpConfigHandler) Interface<cLuxBase>::Get()->mpConfigHandler->SetGamma(g->GetArgFloat(0));
+  if (Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpConfigHandler) Interface<cSettings>::Get()->display.gamma = g->GetArgFloat(0);
 }
 
 } // namespace

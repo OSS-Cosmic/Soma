@@ -41,6 +41,10 @@ namespace hpl {
 
 		virtual void Play()=0;
 		virtual void Stop()=0;
+		/** Stop, but let the sound play its ending if it has one (sound events). */
+		virtual void StopWithEnd(){ Stop(); }
+		/** Parameter of a sound event; sound files have none. */
+		virtual void SetParam(const tString& asName, float afValue){}
 		
 		virtual void SetPaused(bool abX)=0;
 		virtual void SetSpeed(float afSpeed)=0;
@@ -96,6 +100,7 @@ namespace hpl {
 		float GetMinDistance(){ return mfMinDistance;} 
 		float GetMaxDistance(){ return mfMaxDistance;} 
 
+		/** NULL for a sound event. */
 		iSoundData* GetData(){return mpData;}
 
 		//virtual void SetFiltering ( iFilter* apFilter, int alFlags ) = 0;

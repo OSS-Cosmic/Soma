@@ -40,6 +40,8 @@ bool cLuxScriptEffect::Load(const tString& asScriptFile, const tString& asScript
 
 void cLuxScriptEffect::OnStart()							{ mScriptObject.CallVoid("void OnStart()"); }
 void cLuxScriptEffect::Reset()								{ mScriptObject.CallVoid("void Reset()"); }
+// Effects read their on/off options here (radial blur stays off until it has run).
+void cLuxScriptEffect::LoadUserConfig()					{ mScriptObject.CallVoid("void LoadUserConfig()"); }
 void cLuxScriptEffect::OnMapEnter(cLuxMap *apMap)			{ mScriptObject.CallObject("void OnMapEnter(cLuxMap@)", apMap); }
 void cLuxScriptEffect::OnMapLeave(cLuxMap *apMap)			{ mScriptObject.CallObject("void OnMapLeave(cLuxMap@)", apMap); }
 

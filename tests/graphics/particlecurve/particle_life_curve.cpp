@@ -17,6 +17,24 @@ UTEST(ParticleColor, LinearizesBeforeBrightnessAndPreservesCoverage) {
   EXPECT_NEAR(0.25f, result.a, 1e-6f);
 }
 
+UTEST(ParticleColor, SystemBrightnessScalesLinearly) {
+  const cColor authored(0.5f, 0.5f, 0.5f, 0.5f);
+  const float one = ParticleLinearColor(authored, 1.0f).r;
+  EXPECT_NEAR(one * 5.0f, ParticleLinearColor(authored, 5.0f).r, 1e-6f);
+  EXPECT_NEAR(one * 0.1f, ParticleLinearColor(authored, 0.1f).r, 1e-6f);
+}
+
+UTEST(ParticleSize, WorldScaleIsPerAxisAndIgnoresRotation) {
+  const cMatrixf rotation = cMath::MatrixRotate(cVector3f(0.4f, 1.1f, -0.7f), eEulerRotationOrder_XYZ);
+  const cVector2f identity = ParticleWorldSizeScale(cMatrixf::Identity);
+  EXPECT_NEAR(1.0f, identity.x, 1e-6f);
+  EXPECT_NEAR(1.0f, identity.y, 1e-6f);
+  const cVector2f scale =
+      ParticleWorldSizeScale(cMath::MatrixMul(rotation, cMath::MatrixScale(cVector3f(1.0f, 0.5f, 3.0f))));
+  EXPECT_NEAR(2.0f, scale.x, 1e-5f);
+  EXPECT_NEAR(0.5f, scale.y, 1e-5f);
+}
+
 UTEST(ParticleEasing, NamesParseCaseInsensitively) {
   EXPECT_EQ((int)eEasing_Linear, (int)cMath::ToEasing("Linear"));
   EXPECT_EQ((int)eEasing_SineIn, (int)cMath::ToEasing("SineIn"));

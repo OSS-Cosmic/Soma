@@ -18,6 +18,7 @@
  */
 
 #include "EntityWrapperEntity.h"
+#include "scene/Decal.h" // eDecalReceiver
 #include "system/Trace.h"
 
 #include "EditorBaseClasses.h"
@@ -467,9 +468,11 @@ void cEntityWrapperEntity::OnSetVar(const tWString& asName, const tWString& asVa
 		bUpdateEnt = true;
 		pEnt->SetBillboardsActive(bValue);
 	}
-	if(pIsAffectedByDecal && asName==pIsAffectedByDecal->GetName())
+	// Most SOMA types have no EntityTypes.cfg type, so no linked var: go by name.
+	if(asName==(pIsAffectedByDecal ? pIsAffectedByDecal->GetName() : tWString(_W("IsAffectedByDecal"))))
 	{
 		mbAffectedByDecal = bValue;
+		ApplyDecalReceiver();
 	}
 
 	// SOMA lamps (Prop_Lamp) have no EntityTypes.cfg type, so no linked
@@ -488,6 +491,27 @@ void cEntityWrapperEntity::OnSetVar(const tWString& asName, const tWString& asVa
 		ApplyMeshTints();
 
 	if(bUpdateEnt) pEnt->Update();
+}
+
+//---------------------------------------------------------------------------
+
+void cEntityWrapperEntity::ApplyDecalReceiver()
+{
+	cMeshEntity* pMeshEntity = mpEngineEntity ? mpEngineEntity->GetMeshEntity() : NULL;
+	if(pMeshEntity==NULL)
+		return;
+
+	// As the game's loader (cEntityLoader_Object).
+	const int lCategory = mbAffectedByDecal ? eDecalReceiver_Entity : eDecalReceiver_None;
+	bool bChanged = false;
+	for(int i=0;i<pMeshEntity->GetSubMeshEntityNum();++i)
+	{
+		cSubMeshEntity* pSubEnt = pMeshEntity->GetSubMeshEntity(i);
+		bChanged |= pSubEnt->GetDecalReceiverCategory()!=lCategory;
+		pSubEnt->SetDecalReceiverCategory(lCategory);
+	}
+	if(bChanged)
+		GetEditorWorld()->GetWorld()->MarkDecalAssociationsDirty();
 }
 
 //---------------------------------------------------------------------------
@@ -573,6 +597,7 @@ void cEntityWrapperEntity::SetFilename(const tString& asX)
 
     CreateEngineEntity();
 	ApplyMeshTints();
+	ApplyDecalReceiver();
 
 	// Re-point the live-reload watches at the new file (+ its dependency chain).
 	// (UpdatePrefabRef above already re-pointed the prefab modification

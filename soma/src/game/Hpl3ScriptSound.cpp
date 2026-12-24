@@ -45,19 +45,8 @@ cSoundEntry *FindEntry(const std::string &asName) {
   return nullptr;
 }
 
-// SOMA event names ("project/group/event", no extension) play through the
-// event system, fire and forget (no cSoundEntry).
-bool PlayEvent(const std::string &asName, float afVolume, bool abGui, const cVector3f &avPos) {
-  iSoundEventSystem *es = Interface<iSoundEventSystem>::Get();
-  if (!es || asName.find('/') == std::string::npos || cString::GetFileExt(asName) != "") return false;
-  if (!es->EventExists(asName)) return false;
-  es->PlayOneShot(asName, afVolume, abGui, avPos);
-  return true;
-}
-
 cSoundEntry *Play(const std::string &asName, bool abLoop, float afVolume, const cVector3f &avPos, float afMin,
                   float afMax, int aType, bool abRelative, bool ab3D, int alPrio, bool abStream, bool) {
-  if (PlayEvent(asName, afVolume, ab3D == false, avPos)) return nullptr;
   cSoundHandler *h = Handler();
   return h ? h->Play(asName, abLoop, afVolume, avPos, afMin, afMax, ToHplType(aType), abRelative, ab3D, alPrio,
                      abStream)
@@ -68,20 +57,21 @@ cSoundEntry *PlayGuiStream(const std::string &asName, bool abLoop, float afVolum
   return h ? h->PlayGuiStream(asName, abLoop, afVolume, avPos, ToHplType(aType)) : nullptr;
 }
 cSoundEntry *PlayGui(const std::string &asName, bool abLoop, float afVolume, const cVector3f &avPos, int aType) {
-  if (PlayEvent(asName, afVolume, true, avPos)) return nullptr;
   cSoundHandler *h = Handler();
   return h ? h->PlayGui(asName, abLoop, afVolume, avPos, ToHplType(aType)) : nullptr;
 }
 cSoundEntry *PlaySoundEntityGui(const std::string &asName, bool abLoop, float afVolume, int aType,
                                 const cVector3f &avPos) {
-  if (PlayEvent(asName, afVolume, true, avPos)) return nullptr;
   cSoundHandler *h = Handler();
+  iSoundEventSystem *es = Interface<iSoundEventSystem>::Get();
+  if (h && es && cString::GetFileExt(asName) == "" && es->EventExists(asName))
+    return h->PlayGui(asName, abLoop, afVolume, avPos, ToHplType(aType));
   return h ? h->PlaySoundEntityGui(asName, abLoop, afVolume, ToHplType(aType), avPos) : nullptr;
 }
 cSoundEntry *GetEntry(const std::string &asName) { return FindEntry(asName); }
 void SetSilent(bool abX) { if (cSoundHandler *h = Handler()) h->SetSilent(abX); }
 bool GetSilent() { cSoundHandler *h = Handler(); return h && h->GetSilent(); }
-bool Stop(const std::string &asName, bool) { cSoundHandler *h = Handler(); return h && h->Stop(asName); }
+bool Stop(const std::string &asName, bool abPlayEnd) { cSoundHandler *h = Handler(); return h && h->Stop(asName, abPlayEnd); }
 void StopAll(unsigned aTypes, bool) { if (cSoundHandler *h = Handler()) h->StopAll(ToHplTypes(aTypes)); }
 void PauseAll(unsigned aTypes) { if (cSoundHandler *h = Handler()) h->PauseAll(ToHplTypes(aTypes)); }
 void ResumeAll(unsigned aTypes) { if (cSoundHandler *h = Handler()) h->ResumeAll(ToHplTypes(aTypes)); }

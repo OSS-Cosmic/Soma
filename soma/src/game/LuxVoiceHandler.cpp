@@ -611,7 +611,7 @@ void cLuxVoiceSceneInstance::Update(float afTimeStep)
 	{
 		iSoundChannel *pChannel = endSound.mpEntry->GetChannel();
 		if(pChannel && pChannel->IsPlaying()==false && endSound.mpEntry->IsFirstTime()==false) bDone = true;
-		else if(mpCurSound->mfEndPadding > 0 && pChannel)
+		else if(mpCurSound->mfEndPadding > 0 && pChannel && pChannel->GetTotalTime() > 0) // 0: unknown (sound events)
 			bDone = (pChannel->GetTotalTime() - pChannel->GetElapsedTime()) < mpCurSound->mfEndPadding;
 		else bDone = false;
 	}

@@ -18,6 +18,8 @@
  */
 
 #include "LuxMainMenu_Options.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
 #include "system/Trace.h"
 
 #include <algorithm>
@@ -563,7 +565,7 @@ void cLuxMainMenu_Options::AddGraphicsOptions(cWidgetTab* apTab)
 	mpBToggleShowGfxOptions->SetFocusNavigation(eUIArrow_Up, mpSGamma);
 
 	mpSGamma->SetFocusNavigation(eUIArrow_Down, mpBToggleShowGfxOptions);
-	mpChBRefraction->SetFocusNavigation(eUIArrow_Down, mpBToggleShowGfxOptions);
+	mpChBWorldReflection->SetFocusNavigation(eUIArrow_Down, mpBToggleShowGfxOptions);
 
 	apTab->SetUserData(mpBToggleShowGfxOptions);
 	apTab->GetTabLabel()->SetUserData(mpCBResolution);
@@ -770,15 +772,6 @@ void cLuxMainMenu_Options::AddAdvancedGfxOptions(cWidgetDummy* apDummy)
 		mpCBAnisotropy = mpGuiSet->CreateWidgetComboBox(cVector3f(0,pLabel->GetSize().y+5,0), cVector2f(100,25), _W(""), pLabel);
 		SetUpInput(pLabel, mpCBAnisotropy, false, kTranslate("OptionsMenu","AnisotropyTip"));
 
-		//vPosInGroup.x += mpCBAnisotropy->GetSize().x + 20;
-
-		vPosInGroup.x += fItemSep;
-
-		/////////////////////////////
-		// Parallax Quality
-		pLabel = mpGuiSet->CreateWidgetLabel(vPosInGroup, -1, kTranslate("Launcher","Parallax"), pGroup);
-		mpCBParallaxQuality = mpGuiSet->CreateWidgetComboBox(cVector3f(0,pLabel->GetSize().y+5,0), cVector2f(100,25), _W(""), pLabel);
-		SetUpInput(pLabel, mpCBParallaxQuality, true, kTranslate("OptionsMenu","ParallaxQualityTip"));
 	}
 
 	vPos.y += pGroup->GetSize().y + 10;
@@ -828,10 +821,7 @@ void cLuxMainMenu_Options::AddAdvancedGfxOptions(cWidgetDummy* apDummy)
 		mpCBIndirectLighting->AddItem(kTranslate("OptionsMenu","Medium"));
 		mpCBIndirectLighting->AddItem(kTranslate("OptionsMenu","High"));
 
-		mpCBParallaxQuality->ClearItems();
 
-		mpCBParallaxQuality->AddItem(kTranslate("Launcher","Off"));
-		mpCBParallaxQuality->AddItem(kTranslate("Launcher","On"));//Skipping medium since high and medium is really the same!
 	}
 
 	vPos.y += pGroup->GetSize().y + 10;
@@ -982,18 +972,6 @@ void cLuxMainMenu_Options::AddAdvancedGfxOptions(cWidgetDummy* apDummy)
 		float fBorderSize = 15;
 		cVector3f vPosInGroup = cVector3f(fBorderSize, fBorderSize, 0.1f);
 
-		// Enabled
-		mpChEdgeSmooth = mpGuiSet->CreateWidgetCheckBox(vPosInGroup, 0, kTranslate("OptionsMenu","FullscreenSmooth"), pGroup);
-		SetUpInput(NULL, mpChEdgeSmooth, true, kTranslate("OptionsMenu","EdgeSmoothTip"));
-
-		vPosInGroup.y += mpChEdgeSmooth->GetSize().y + 10;
-
-		mpChBRefraction = mpGuiSet->CreateWidgetCheckBox(vPosInGroup, 0, kTranslate("OptionsMenu", "Refraction"), pGroup);
-		SetUpInput(NULL, mpChBRefraction, true, kTranslate("OptionsMenu", "RefractionTip"));
-
-		vPosInGroup.x += fItemSep;
-		vPosInGroup.y = fBorderSize;
-
 		///////////////////////////
 		// World Reflection Active
 		mpChBWorldReflection = mpGuiSet->CreateWidgetCheckBox(vPosInGroup, 0, kTranslate("OptionsMenu","WorldReflection") + _W(" (") + kTranslate("OptionsMenu", "Water")+_W(")"), pGroup);
@@ -1006,26 +984,20 @@ void cLuxMainMenu_Options::AddAdvancedGfxOptions(cWidgetDummy* apDummy)
 
 	//////////////
 	// Setup gamepad navigation
-	mpCBTextureFilter; mpCBAnisotropy; mpCBParallaxQuality;
 
 	mpCBIndirectLighting; mpCBSSAO; mpCBSSAOStrength;
 
 	mpChBBloom; mpChBSepia; mpChBInsanity;
 	mpChBImageTrail; mpChBRadialBlur;
 
-	mpChEdgeSmooth;  mpChBWorldReflection;
-	mpChBRefraction;
 
 	{
 		mpCBTextureFilter->SetFocusNavigation(eUIArrow_Right, mpCBAnisotropy);
-		mpCBAnisotropy->SetFocusNavigation(eUIArrow_Right, mpCBParallaxQuality);
 
 		mpCBAnisotropy->SetFocusNavigation(eUIArrow_Left, mpCBTextureFilter);
-		mpCBParallaxQuality->SetFocusNavigation(eUIArrow_Left, mpCBAnisotropy);
 
 		mpCBTextureFilter->SetFocusNavigation(eUIArrow_Down, mpCBIndirectLighting);
 		mpCBAnisotropy->SetFocusNavigation(eUIArrow_Down, mpCBSSAO);
-		mpCBParallaxQuality->SetFocusNavigation(eUIArrow_Down, mpCBSSAOStrength);
 	}
 
 	{
@@ -1038,7 +1010,6 @@ void cLuxMainMenu_Options::AddAdvancedGfxOptions(cWidgetDummy* apDummy)
 		mpCBSSAO->SetFocusNavigation(eUIArrow_Left, mpCBIndirectLighting);
 		mpCBSSAO->SetFocusNavigation(eUIArrow_Right, mpCBSSAOStrength);
 
-		mpCBSSAOStrength->SetFocusNavigation(eUIArrow_Up, mpCBParallaxQuality);
 		mpCBSSAOStrength->SetFocusNavigation(eUIArrow_Left, mpCBSSAO);
 	}
 
@@ -1069,16 +1040,10 @@ void cLuxMainMenu_Options::AddAdvancedGfxOptions(cWidgetDummy* apDummy)
 	}
 
 	{
-		mpChEdgeSmooth->SetFocusNavigation(eUIArrow_Up, mpCBRenderScale);
 		mpChBWorldReflection->SetFocusNavigation(eUIArrow_Up, mpCBRenderScale);
 
-		mpChEdgeSmooth->SetFocusNavigation(eUIArrow_Right, mpChBWorldReflection);
-		mpChBWorldReflection->SetFocusNavigation(eUIArrow_Left, mpChEdgeSmooth);
 
-		mpChEdgeSmooth->SetFocusNavigation(eUIArrow_Down, mpChBRefraction);
-		mpChBWorldReflection->SetFocusNavigation(eUIArrow_Down, mpChBRefraction);
 
-		mpChBRefraction->SetFocusNavigation(eUIArrow_Up, mpChEdgeSmooth);
 
 		mpCBTemporalUpscaler->SetFocusNavigation(eUIArrow_Up, mpChBImageTrail);
 		mpCBTemporalUpscalerQuality->SetFocusNavigation(eUIArrow_Up, mpChBRadialBlur);
@@ -1087,7 +1052,7 @@ void cLuxMainMenu_Options::AddAdvancedGfxOptions(cWidgetDummy* apDummy)
 		mpCBTemporalUpscaler->SetFocusNavigation(eUIArrow_Down, mpCBRenderScale);
 		mpCBTemporalUpscalerQuality->SetFocusNavigation(eUIArrow_Down, mpCBRenderScale);
 		mpCBRenderScale->SetFocusNavigation(eUIArrow_Up, mpCBTemporalUpscaler);
-		mpCBRenderScale->SetFocusNavigation(eUIArrow_Down, mpChEdgeSmooth);
+		mpCBRenderScale->SetFocusNavigation(eUIArrow_Down, mpChBWorldReflection);
 	}
 }
 
@@ -1572,14 +1537,7 @@ void cLuxMainMenu_Options::SetInputValues(cResourceVarsObject& aObj)
 		}
 
 		/////////////////////////
-		// Smoothing
-		{
-			//Enabled
-			mpChEdgeSmooth->SetChecked(aObj.GetVarBool("EdgeSmooth"), false);
-		}
-
-		/////////////////////////
-		// Lighting & Parallax
+		// Lighting
 		{
 			mpCBIndirectLighting->ClearItems();
 			mpCBIndirectLighting->AddItem(kTranslate("Launcher","Off"));
@@ -1590,25 +1548,19 @@ void cLuxMainMenu_Options::SetInputValues(cResourceVarsObject& aObj)
 			mpCBIndirectLighting->SetSelectedItem(lIndirect, true, false);
 
 			FillSSAOQualityItems(mpCBSSAO);
-			int lSSAO = aObj.GetVarBool("SSAOActive", true) ? std::clamp(aObj.GetVarInt("SSAOQuality", 3), 1, 3) : 0;
+			int lSSAO = std::clamp(aObj.GetVarInt("AmbientOcclusion", 3), 0, 3);
 			mpCBSSAO->SetSelectedItem(lSSAO, true, false);
 			FillSSAOStrengthItems(mpCBSSAOStrength);
 			mpCBSSAOStrength->SetSelectedItem(std::clamp(aObj.GetVarInt("SSAOStrength", 1), 0, 2), true, false);
 
-			mpCBParallaxQuality->ClearItems();
 
-			mpCBParallaxQuality->AddItem(kTranslate("Launcher","Off"));
-			mpCBParallaxQuality->AddItem(kTranslate("Launcher","On"));//Skipping medium since high and medium is really the same!
 
-			int lParallax = aObj.GetVarBool("ParallaxEnabled")? 1 : 0;
-			mpCBParallaxQuality->SetSelectedItem(lParallax, true, false);
 		}
 
 		/////////////////////////
 		// Water
 		{
 			mpChBWorldReflection->SetChecked(aObj.GetVarBool("WorldReflection"), false);
-			mpChBRefraction->SetChecked(aObj.GetVarBool("Refraction"), false);
 		}
 
 		/////////////////
@@ -1757,11 +1709,10 @@ void cLuxMainMenu_Options::RebuildTemporalUpscalerQualityList()
 	// Quality is skipped rather than focused.
 	mpCBTemporalUpscaler->SetFocusNavigation(eUIArrow_Right, bQualityEnabled ? (iWidget*)mpCBTemporalUpscalerQuality : NULL);
 	mpCBTemporalUpscalerQuality->SetFocusNavigation(eUIArrow_Left, mpCBTemporalUpscaler);
-	mpCBTemporalUpscaler->SetFocusNavigation(eUIArrow_Down, bRenderScaleEnabled ? (iWidget*)mpCBRenderScale : mpChEdgeSmooth);
-	mpCBTemporalUpscalerQuality->SetFocusNavigation(eUIArrow_Down, bRenderScaleEnabled ? (iWidget*)mpCBRenderScale : mpChEdgeSmooth);
+	mpCBTemporalUpscaler->SetFocusNavigation(eUIArrow_Down, bRenderScaleEnabled ? (iWidget*)mpCBRenderScale : mpChBWorldReflection);
+	mpCBTemporalUpscalerQuality->SetFocusNavigation(eUIArrow_Down, bRenderScaleEnabled ? (iWidget*)mpCBRenderScale : mpChBWorldReflection);
 	mpCBRenderScale->SetFocusNavigation(eUIArrow_Up, mpCBTemporalUpscaler);
-	mpCBRenderScale->SetFocusNavigation(eUIArrow_Down, mpChEdgeSmooth);
-	mpChEdgeSmooth->SetFocusNavigation(eUIArrow_Up, bRenderScaleEnabled ? (iWidget*)mpCBRenderScale : mpCBTemporalUpscaler);
+	mpCBRenderScale->SetFocusNavigation(eUIArrow_Down, mpChBWorldReflection);
 	mpChBWorldReflection->SetFocusNavigation(eUIArrow_Up,
 		bRenderScaleEnabled ? (iWidget*)mpCBRenderScale : (bQualityEnabled ? (iWidget*)mpCBTemporalUpscalerQuality : mpCBTemporalUpscaler));
 
@@ -1780,8 +1731,8 @@ void cLuxMainMenu_Options::RefreshTemporalUpscalerStatusLabel()
 	aSelected.quality = mSuperSamplingRequestedQuality;
 
 	bool bAppliedMode = Interface<cLuxBase>::Get() != NULL && Interface<cLuxBase>::Get()->mpConfigHandler != NULL &&
-		mSuperSamplingRequestedProvider == Interface<cLuxBase>::Get()->mpConfigHandler->mSuperSampling.provider &&
-		mSuperSamplingRequestedQuality == Interface<cLuxBase>::Get()->mpConfigHandler->mSuperSampling.quality;
+		mSuperSamplingRequestedProvider == Interface<cSettings>::Get()->graphics.upscaler.provider &&
+		mSuperSamplingRequestedQuality == Interface<cSettings>::Get()->graphics.upscaler.quality;
 	TemporalUpscalerStatus aStatus = {};
 	TemporalUpscalerStatus aCapabilityStatus = {};
 	bool bStatusUsable = false;
@@ -1908,18 +1859,16 @@ void cLuxMainMenu_Options::RefreshRenderScaleControl()
 	mpCBRenderScale->SetEnabled(bRenderScaleEnabled);
 
 	if(mpCBTemporalUpscaler == NULL || mpCBTemporalUpscalerQuality == NULL ||
-		mpChEdgeSmooth == NULL || mpChBWorldReflection == NULL)
+		mpChBWorldReflection == NULL)
 		return;
 
 	bool bQualityEnabled = mpCBTemporalUpscalerQuality->IsEnabled();
 	mpCBTemporalUpscaler->SetFocusNavigation(eUIArrow_Down,
-		bRenderScaleEnabled ? (iWidget*)mpCBRenderScale : mpChEdgeSmooth);
+		bRenderScaleEnabled ? (iWidget*)mpCBRenderScale : mpChBWorldReflection);
 	mpCBTemporalUpscalerQuality->SetFocusNavigation(eUIArrow_Down,
-		bRenderScaleEnabled ? (iWidget*)mpCBRenderScale : mpChEdgeSmooth);
+		bRenderScaleEnabled ? (iWidget*)mpCBRenderScale : mpChBWorldReflection);
 	mpCBRenderScale->SetFocusNavigation(eUIArrow_Up, mpCBTemporalUpscaler);
-	mpCBRenderScale->SetFocusNavigation(eUIArrow_Down, mpChEdgeSmooth);
-	mpChEdgeSmooth->SetFocusNavigation(eUIArrow_Up,
-		bRenderScaleEnabled ? (iWidget*)mpCBRenderScale : mpCBTemporalUpscaler);
+	mpCBRenderScale->SetFocusNavigation(eUIArrow_Down, mpChBWorldReflection);
 	mpChBWorldReflection->SetFocusNavigation(eUIArrow_Up,
 		bRenderScaleEnabled ? (iWidget*)mpCBRenderScale :
 		(bQualityEnabled ? (iWidget*)mpCBTemporalUpscalerQuality : mpCBTemporalUpscaler));
@@ -2050,89 +1999,42 @@ void cLuxMainMenu_Options::ApplyChanges()
 	{
 		cGraphics* pGfx = Interface<cEngine>::Get()->GetGraphics();
 		cRenderSettings* pRenderSettings = Interface<cLuxBase>::Get()->mpMapHandler->GetViewport()->GetRenderSettings();
-		cMaterialManager* pMatMgr = Interface<cEngine>::Get()->GetResources()->GetMaterialManager();
 
         const cVideoMode vidMode = mvScreenSizes[mpCBResolution->GetSelectedItem()];
-		pCfgHdr->mvScreenSize = vidMode.mvScreenSize;
-        pCfgHdr->mlDisplay = vidMode.mlDisplay;
-		pCfgHdr->mbFullscreen = mpChBFullScreen->IsChecked();
-		pCfgHdr->mbVSync = mpChBVSync->IsChecked();
-//		pCfgHdr->mbAdaptiveVSync = mpChBAdaptiveVSync->IsChecked();
-		Interface<cLuxBase>::Get()->mpConfigHandler->SetGamma(GetGamma());
-
-		// Apply resolution / fullscreen / vsync live: resize the OS window, then
-		// recreate the swapchain at the actual new size. Viewports (via
-		// GetTargetSize) and GUI sets (via GetVirtualSize) pull the new size
-		// on their next use — no notification needed.
-		pGfx->GetWindow()->SetSize(pCfgHdr->mvScreenSize, pCfgHdr->mbFullscreen);
-		// Defer the swapchain rebuild to the next BeginActiveSet boundary (before
-		// acquire) rather than rebuilding synchronously here in OnDraw. A mid-frame
-		// rebuild strands the already-acquired image's semaphore and deadlocks the
-		// next submit; the deferred path reads the actual window size at the
-		// boundary and applies the new vsync.
-		pGfx->SetVsync(pCfgHdr->mbVSync);
-
-		// Parallax
-		//int lParallax = (int)mpCBParallaxQuality->GetSelectedItem() - 1;
-		//pCfgHdr->mlParallaxQuality = lParallax < 0  ? 0 : lParallax;
-		//pCfgHdr->mbParallaxEnabled = lParallax <0 ? false : true;
-		pCfgHdr->mbParallaxEnabled = (mpCBParallaxQuality->GetSelectedItem()==1);
-
+		Interface<cSettings>::Get()->display.size = vidMode.mvScreenSize;
+        Interface<cSettings>::Get()->display.index = vidMode.mlDisplay;
+		Interface<cSettings>::Get()->display.fullscreen = mpChBFullScreen->IsChecked();
+		Interface<cSettings>::Get()->display.vsync = mpChBVSync->IsChecked();
+		Interface<cSettings>::Get()->display.gamma = GetGamma();
 
 		// Texture
-		pCfgHdr->mlTextureQuality = (mpCBTextureSizeLevel->GetItemNum()-1) - mpCBTextureSizeLevel->GetSelectedItem();
-		pCfgHdr->mlTextureFilter = mpCBTextureFilter->GetSelectedItem();
-		pCfgHdr->mfTextureAnisotropy = GetAnisotropyFromIndex(mpCBAnisotropy->GetSelectedItem());
-
-		pMatMgr->SetTextureAnisotropy(pCfgHdr->mfTextureAnisotropy);
-		pMatMgr->SetTextureFilter((eTextureFilter)pCfgHdr->mlTextureFilter);
+		Interface<cSettings>::Get()->graphics.textureQuality = (mpCBTextureSizeLevel->GetItemNum()-1) - mpCBTextureSizeLevel->GetSelectedItem();
+		Interface<cSettings>::Get()->graphics.textureFilter = (eTextureFilter)mpCBTextureFilter->GetSelectedItem();
+		Interface<cSettings>::Get()->graphics.textureAnisotropy = GetAnisotropyFromIndex(mpCBAnisotropy->GetSelectedItem());
 
 		// Indirect lighting: the Standard renderer reads the preset next frame.
 		{
 			int lIndirect = mpCBIndirectLighting->GetSelectedItem();
-			if(lIndirect < 0) lIndirect = pCfgHdr->mlIndirectLighting;
-			pCfgHdr->mlIndirectLighting = std::clamp(lIndirect, 0, 3);
-			iRenderer::SetIndirectLightingQuality(pCfgHdr->mlIndirectLighting);
+			if(lIndirect < 0) lIndirect = Interface<cSettings>::Get()->graphics.quality.globalIllumination;
+			Interface<cSettings>::Get()->graphics.quality.globalIllumination = std::clamp(lIndirect, 0, 3);
 		}
-		// SSAO: Off keeps the last quality so turning it back on restores it.
 		{
 			int lSSAO = mpCBSSAO->GetSelectedItem();
-			if(lSSAO >= 0)
-			{
-				pCfgHdr->mbSSAOActive = lSSAO > 0;
-				if(lSSAO > 0) pCfgHdr->mlSSAOQuality = std::clamp(lSSAO, 1, 3);
-			}
+			if(lSSAO >= 0) Interface<cSettings>::Get()->graphics.quality.ambientOcclusion = std::clamp(lSSAO, 0, 3);
 			int lStrength = mpCBSSAOStrength->GetSelectedItem();
-			if(lStrength >= 0) pCfgHdr->mlSSAOStrength = std::clamp(lStrength, 0, 2);
+			if(lStrength >= 0) Interface<cSettings>::Get()->graphics.ambientOcclusionStrength = std::clamp(lStrength, 0, 2);
 		}
 
 		// Water
-		pCfgHdr->mbWorldReflection = mpChBWorldReflection->IsChecked();
-		pCfgHdr->mbRefraction = mpChBRefraction->IsChecked();
-		pCfgHdr->mSuperSampling.provider = mSuperSamplingRequestedProvider;
-		pCfgHdr->mSuperSampling.quality = mSuperSamplingRequestedQuality;
-		pCfgHdr->mRendererBackend = GetSelectedRendererBackend(mpCBRendererBackend);
-		// Applied at the next frame boundary, for the same reason as the vsync
-		// call above: this runs inside OnDraw with the primary command buffer
-		// open, and the switch destroys a renderer. The stall is on that
-		// boundary, not here.
-		pGfx->RequestRendererBackend(pCfgHdr->mRendererBackend);
-		pCfgHdr->SetRenderScale(mfRenderScaleRequested);
+		Interface<cSettings>::Get()->graphics.quality.waterReflections = mpChBWorldReflection->IsChecked();
+		Interface<cSettings>::Get()->graphics.upscaler.provider = mSuperSamplingRequestedProvider;
+		Interface<cSettings>::Get()->graphics.upscaler.quality = mSuperSamplingRequestedQuality;
+		Interface<cSettings>::Get()->graphics.backend = GetSelectedRendererBackend(mpCBRendererBackend);
+		Interface<cSettings>::Get()->graphics.renderScale = cLuxConfigHandler::NormalizeRenderScale(mfRenderScaleRequested);
 
-		//Update the viewport stuff
-		Interface<cLuxBase>::Get()->mpMapHandler->UpdateViewportRenderProperties();
-
-		// The main-menu background scene has its own viewport, so it needs the
-		// new upscaler setting too; both write through to their render settings.
-		if(Interface<cLuxBase>::Get()->mpMainMenu)
-			Interface<cLuxBase>::Get()->mpMainMenu->RefreshSuperSamplingSettings();
-
-		/////////////////////////
-		// Smoothing
-		{
-			//Enabled
-			pCfgHdr->mbEdgeSmooth = mpChEdgeSmooth->IsChecked();
-		}
+		// Safe inside OnDraw: the swapchain and the renderer follow at the next
+		// frame boundary.
+		Interface<cSettings>::Get()->Publish();
 
 		/////////////////////
 		// PostEffects
@@ -2170,7 +2072,7 @@ void cLuxMainMenu_Options::ApplyChanges()
 
 	/////////////////////////////
     // Sound
-	pCfgHdr->mbHRTFActive = mpChBHRTF->IsChecked();
+	Interface<cSettings>::Get()->sound.hrtf = mpChBHRTF->IsChecked();
 
 	Interface<cLuxBase>::Get()->mpGlobalDataHandler->SetEnemyActivateSoundEnabled(mpChBEnemyActivateSound->IsChecked());
 	Interface<cLuxBase>::Get()->mpGlobalDataHandler->SetInsanityRingSoundEnabled(mpChBInsanityRingSound->IsChecked());
@@ -2181,7 +2083,7 @@ void cLuxMainMenu_Options::ApplyChanges()
 	if(pItem)
 	{
 		iSoundDeviceIdentifier* pSndDev = (iSoundDeviceIdentifier*)pItem->GetUserData();
-		Interface<cLuxBase>::Get()->mpConfigHandler->mlSoundDevID = pSndDev->GetID();
+		Interface<cSettings>::Get()->sound.device = pSndDev->GetID();
 	}
 	*/
 
@@ -2412,44 +2314,36 @@ void cLuxMainMenu_Options::DumpInitialValues(cResourceVarsObject &aObj)
 	{
 		/////////////////////////
 		// Resolution
-		const cVector2l& vResolution = Interface<cLuxBase>::Get()->mpConfigHandler->mvScreenSize;
+		const cVector2l& vResolution = Interface<cSettings>::Get()->display.size;
 		cVector2f vResolutionf = cVector2f((float)vResolution.x, (float)vResolution.y);
 		aObj.AddVarVector2f("Resolution", vResolutionf);
-        aObj.AddVarInt("Display", Interface<cLuxBase>::Get()->mpConfigHandler->mlDisplay);
+        aObj.AddVarInt("Display", Interface<cSettings>::Get()->display.index);
 
 		/////////////////////////
 		// Fullscreen & vsync
-		aObj.AddVarBool("FullScreen", Interface<cLuxBase>::Get()->mpConfigHandler->mbFullscreen);
-		aObj.AddVarBool("VSync", Interface<cLuxBase>::Get()->mpConfigHandler->mbVSync);
-		aObj.AddVarBool("AdaptiveVsync", Interface<cLuxBase>::Get()->mpConfigHandler->mbAdaptiveVSync);
+		aObj.AddVarBool("FullScreen", Interface<cSettings>::Get()->display.fullscreen);
+		aObj.AddVarBool("VSync", Interface<cSettings>::Get()->display.vsync);
+		aObj.AddVarBool("AdaptiveVsync", Interface<cSettings>::Get()->display.adaptiveVsync);
 
 		/////////////////////////
 		// Texture quality and filtering
-		aObj.AddVarInt("TextureQuality", Interface<cLuxBase>::Get()->mpConfigHandler->mlTextureQuality);
-		aObj.AddVarInt("TextureFilter", Interface<cLuxBase>::Get()->mpConfigHandler->mlTextureFilter);
-		aObj.AddVarFloat("TextureAnisotropy", Interface<cLuxBase>::Get()->mpConfigHandler->mfTextureAnisotropy);
-		aObj.AddVarString("SuperSamplingProvider", cLuxConfigHandler::SuperSamplingProviderToString(Interface<cLuxBase>::Get()->mpConfigHandler->mSuperSampling.provider));
-		aObj.AddVarString("SuperSamplingQuality", cLuxConfigHandler::SuperSamplingQualityToString(Interface<cLuxBase>::Get()->mpConfigHandler->mSuperSampling.quality));
-		aObj.AddVarString("RendererBackend", cLuxConfigHandler::RendererBackendToString(Interface<cLuxBase>::Get()->mpConfigHandler->mRendererBackend));
-		aObj.AddVarFloat("RenderScale", Interface<cLuxBase>::Get()->mpConfigHandler->GetRenderScale());
+		aObj.AddVarInt("TextureQuality", Interface<cSettings>::Get()->graphics.textureQuality);
+		aObj.AddVarInt("TextureFilter", Interface<cSettings>::Get()->graphics.textureFilter);
+		aObj.AddVarFloat("TextureAnisotropy", Interface<cSettings>::Get()->graphics.textureAnisotropy);
+		aObj.AddVarString("SuperSamplingProvider", cLuxConfigHandler::SuperSamplingProviderToString(Interface<cSettings>::Get()->graphics.upscaler.provider));
+		aObj.AddVarString("SuperSamplingQuality", cLuxConfigHandler::SuperSamplingQualityToString(Interface<cSettings>::Get()->graphics.upscaler.quality));
+		aObj.AddVarString("RendererBackend", cLuxConfigHandler::RendererBackendToString(Interface<cSettings>::Get()->graphics.backend));
+		aObj.AddVarFloat("RenderScale", Interface<cSettings>::Get()->graphics.renderScale);
 
 		/////////////////////////
-		// Smoothing
-		aObj.AddVarBool("EdgeSmooth", Interface<cLuxBase>::Get()->mpConfigHandler->mbEdgeSmooth);
-
-		/////////////////////////
-		// Lighting & Parallax
-		aObj.AddVarInt("IndirectLighting", Interface<cLuxBase>::Get()->mpConfigHandler->mlIndirectLighting);
-		aObj.AddVarBool("SSAOActive", Interface<cLuxBase>::Get()->mpConfigHandler->mbSSAOActive);
-		aObj.AddVarInt("SSAOQuality", Interface<cLuxBase>::Get()->mpConfigHandler->mlSSAOQuality);
-		aObj.AddVarInt("SSAOStrength", Interface<cLuxBase>::Get()->mpConfigHandler->mlSSAOStrength);
-		aObj.AddVarBool("ParallaxEnabled", Interface<cLuxBase>::Get()->mpConfigHandler->mbParallaxEnabled);
-		aObj.AddVarInt("ParallaxQuality", Interface<cLuxBase>::Get()->mpConfigHandler->mlParallaxQuality);
+		// Lighting
+		aObj.AddVarInt("IndirectLighting", Interface<cSettings>::Get()->graphics.quality.globalIllumination);
+		aObj.AddVarInt("AmbientOcclusion", Interface<cSettings>::Get()->graphics.quality.ambientOcclusion);
+		aObj.AddVarInt("SSAOStrength", Interface<cSettings>::Get()->graphics.ambientOcclusionStrength);
 
 		/////////////////////////
 		// Water
-		aObj.AddVarBool("WorldReflection", Interface<cLuxBase>::Get()->mpConfigHandler->mbWorldReflection);
-		aObj.AddVarBool("Refraction", Interface<cLuxBase>::Get()->mpConfigHandler->mbRefraction);
+		aObj.AddVarBool("WorldReflection", Interface<cSettings>::Get()->graphics.quality.waterReflections);
 
 		/////////////////
 		// PostEffects
@@ -2464,7 +2358,7 @@ void cLuxMainMenu_Options::DumpInitialValues(cResourceVarsObject &aObj)
 
 		///////////////////
 		// Gamma
-		aObj.AddVarFloat("Gamma", Interface<cLuxBase>::Get()->mpConfigHandler->GetGamma());
+		aObj.AddVarFloat("Gamma", Interface<cSettings>::Get()->display.gamma);
 	}
 
 	////////////////////////////////
@@ -2481,8 +2375,8 @@ void cLuxMainMenu_Options::DumpInitialValues(cResourceVarsObject &aObj)
 	////////////////////////////////
 	// Sound
 	aObj.AddVarFloat("SoundVolume", Interface<cEngine>::Get()->GetSound()->GetLowLevel()->GetVolume());
-	aObj.AddVarInt("SoundDeviceID", Interface<cLuxBase>::Get()->mpConfigHandler->mlSoundDevID);
-	aObj.AddVarBool("HRTFActive", Interface<cLuxBase>::Get()->mpConfigHandler->mbHRTFActive);
+	aObj.AddVarInt("SoundDeviceID", Interface<cSettings>::Get()->sound.device);
+	aObj.AddVarBool("HRTFActive", Interface<cSettings>::Get()->sound.hrtf);
 	aObj.AddVarBool("EnemyActivateSound", Interface<cLuxBase>::Get()->mpGlobalDataHandler->GetEnemyActivateSoundEnabled());
 	aObj.AddVarBool("InsanityRingSound", Interface<cLuxBase>::Get()->mpGlobalDataHandler->GetInsanityRingSoundEnabled());
 	aObj.AddVarBool("TerrorSound", Interface<cLuxBase>::Get()->mpGlobalDataHandler->GetTerrorSoundEnabled());
@@ -2530,22 +2424,14 @@ void cLuxMainMenu_Options::DumpCurrentValues(cResourceVarsObject &aObj)
 		aObj.AddVarFloat("RenderScale", mfRenderScaleRequested);
 
 		/////////////////////////
-		// Smoothing
-		aObj.AddVarBool("EdgeSmooth", mpChEdgeSmooth->IsChecked());
-
-		/////////////////////////
-		// Lighting & Parallax
+		// Lighting
 		aObj.AddVarInt("IndirectLighting", mpCBIndirectLighting->GetSelectedItem());
-		aObj.AddVarBool("SSAOActive", mpCBSSAO->GetSelectedItem() != 0);
-		aObj.AddVarInt("SSAOQuality", mpCBSSAO->GetSelectedItem() > 0 ? mpCBSSAO->GetSelectedItem() : Interface<cLuxBase>::Get()->mpConfigHandler->mlSSAOQuality);
+		aObj.AddVarInt("AmbientOcclusion", mpCBSSAO->GetSelectedItem());
 		aObj.AddVarInt("SSAOStrength", mpCBSSAOStrength->GetSelectedItem());
-		aObj.AddVarBool("ParallaxEnabled", mpCBParallaxQuality->GetSelectedItem()==1);
-		//aObj.AddVarInt("ParallaxQuality",  mpCBParallaxQuality->GetSelectedItem()-1);
 
 		/////////////////////////
 		// Water
 		aObj.AddVarBool("WorldReflection", mpChBWorldReflection->IsChecked());
-		aObj.AddVarBool("Refraction", mpChBRefraction->IsChecked());
 
 		/////////////////
 		// PostEffects
@@ -2809,7 +2695,7 @@ bool cLuxMainMenu_Options::GammaSlider_OnMove(iWidget* apWidget, const cGuiMessa
 	float fGamma = GetGamma();
 	SetGammaLabelString(fGamma);
 
-	Interface<cLuxBase>::Get()->mpConfigHandler->SetGamma(fGamma);
+	Interface<cSettings>::Get()->display.gamma = fGamma;
 
 	return true;
 }
@@ -2870,7 +2756,8 @@ bool cLuxMainMenu_Options::SoundSlider_OnMove(iWidget* apWidget, const cGuiMessa
 
 	cSound *pSound = Interface<cEngine>::Get()->GetSound();
 
-	pSound->GetLowLevel()->SetVolume(fSndVol);
+	Interface<cSettings>::Get()->sound.volume = fSndVol;
+	Interface<cSettings>::Get()->Publish();
 	pSound->GetSoundHandler()->PlayGui("ui_use_sanity.ogg", false, 1);
 
 	return true;
@@ -2894,7 +2781,7 @@ bool cLuxMainMenu_Options::PressToggleShowGfxOptions(iWidget* apWidget, const cG
 
 	if(bBasicVisible)
 	{
-		mpBToggleShowGfxOptions->SetFocusNavigation(eUIArrow_Up, mpChBRefraction);
+		mpBToggleShowGfxOptions->SetFocusNavigation(eUIArrow_Up, mpChBWorldReflection);
 
 		pTab->GetTabLabel()->SetUserData(mpBToggleShowGfxOptions);
 	}
@@ -2949,12 +2836,13 @@ bool cLuxMainMenu_Options::PressCancel(iWidget* apWidget, const cGuiMessageData&
 	//	Interface<cLuxBase>::Get()->LoadLanguage(mInitialValues.GetVarString("Language"));
 	//	Interface<cLuxBase>::Get()->mpMainMenu->RecreateGui();
 	//}
-	Interface<cLuxBase>::Get()->mpConfigHandler->SetGamma(mInitialValues.GetVarFloat("Gamma"));
+	Interface<cSettings>::Get()->display.gamma = mInitialValues.GetVarFloat("Gamma");
 	Interface<cLuxBase>::Get()->mpInputHandler->SetMouseSensitivity(mInitialValues.GetVarFloat("MouseSensitivity"));
 #ifdef USE_GAMEPAD
 	Interface<cLuxBase>::Get()->mpInputHandler->SetGamepadLookSensitivity(mInitialValues.GetVarFloat("GamepadLookSensitivity"));
 #endif
-	Interface<cEngine>::Get()->GetSound()->GetLowLevel()->SetVolume(mInitialValues.GetVarFloat("SoundVolume"));
+	Interface<cSettings>::Get()->sound.volume = mInitialValues.GetVarFloat("SoundVolume");
+	Interface<cSettings>::Get()->Publish();
 
 	MessageBoxCallback(apWidget, aData);
 

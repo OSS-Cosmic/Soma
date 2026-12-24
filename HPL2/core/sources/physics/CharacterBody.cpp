@@ -1986,6 +1986,15 @@ void iCharacterBody::UpdateCamera() {
 
   // No need to smooth this yaw.
   mpCamera->SetYaw(mfYaw);
+
+  // The camera may have yaw limits. Keep the body at the limited yaw, or it
+  // turns on behind the camera and the view jumps when the limits are removed.
+  // Not while the body is aligned to what it stands on (retail does the same).
+  const bool bAligned = mpConnectedBody && mbConnectionAlignCharacterRotation;
+  if (bAligned == false && mfYaw != mpCamera->GetYaw()) {
+    mfYaw = mpCamera->GetYaw();
+    UpdateInactiveMoveMatrix();
+  }
 }
 
 //-----------------------------------------------------------------------

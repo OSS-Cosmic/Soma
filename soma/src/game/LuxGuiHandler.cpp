@@ -162,6 +162,16 @@ void cLuxGuiHandler::SetPropGuiActive(iLuxEntity* apEntity, bool abX, float afFa
 	pGui->mbForceUpdate = true;
 }
 
+// The fade is left alone, so a screen a script has faded out stays dark.
+void cLuxGuiHandler::OnPropSetActive(iLuxEntity* apEntity, bool abX)
+{
+	cPropGui* pGui = GetPropGui(apEntity);
+	if(pGui==NULL) return;
+	pGui->mbActive = abX;
+	if(pGui->mpScreen) pGui->mpScreen->SetVisible(abX);
+	pGui->mbForceUpdate = true;
+}
+
 void cLuxGuiHandler::SetPropGuiVariableFPS(iLuxEntity* apEntity, float afFPS)
 {
 	if(cPropGui* pGui = GetPropGui(apEntity)) pGui->mfVariableFPS = afFPS;

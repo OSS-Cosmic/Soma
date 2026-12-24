@@ -25,6 +25,7 @@ out of scope.
 - `BindlessPoolTests`
 - `FileSearcherTests`
 - `TextPatchTests`
+- `GraphicsQualityTests`
 - `ResourceCacheTests`
 - `FluidStudiosMemoryTests`
 - `FluidStudiosMemoryTestsNoBacktrace`

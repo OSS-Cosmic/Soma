@@ -42,14 +42,15 @@ cLuxConfigHandler::cLuxConfigHandler()
 {
 	mbGameNeedsRestart = false;
 	mbRestartDialogShown = false;
-	mfGamma = 1.0f;
-	mfRenderScale = 1.0f;
+	// Before the engine exists, so that it finds these instead of its defaults.
+	Interface<cSettings>::Register(&mSettings);
 }
 
 //-----------------------------------------------------------------------
 
 cLuxConfigHandler::~cLuxConfigHandler()
 {
+	Interface<cSettings>::UnRegister(&mSettings);
 }
 
 //-----------------------------------------------------------------------
@@ -82,12 +83,12 @@ void cLuxConfigHandler::LoadMainConfig()
 
 	/////////////////////
 	// Engine init variables
-	mvScreenSize.x =	Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Screen","Width", 800);
-	mvScreenSize.y =	Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Screen","Height", 600);
-    mlDisplay =			Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Screen","Display", 0);
-	mbFullscreen =		Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Screen","FullScreen", false);
-	mbVSync =			Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Screen","Vsync", false);
-	mbAdaptiveVSync =	Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Screen","AdaptiveVsync", false);
+	mSettings.display.size.x =	Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Screen","Width", 800);
+	mSettings.display.size.y =	Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Screen","Height", 600);
+    mSettings.display.index =			Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Screen","Display", 0);
+	mSettings.display.fullscreen =		Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Screen","FullScreen", false);
+	mSettings.display.vsync =			Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Screen","Vsync", false);
+	mSettings.display.adaptiveVsync =	Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Screen","AdaptiveVsync", false);
 
 	mbFastPhysicsLoad=	Interface<cLuxBase>::Get()->mpMainConfig->GetBool("MapLoad","FastPhysicsLoad", false);
 	mbFastStaticLoad=	Interface<cLuxBase>::Get()->mpMainConfig->GetBool("MapLoad","FastStaticLoad", false);
@@ -96,48 +97,25 @@ void cLuxConfigHandler::LoadMainConfig()
 	/////////////////////
 	// Graphics variables
 
-	// General
-	mbOcclusionTestLights = Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Graphics", "OcclusionTestLights", true);
+	mSettings.graphics.backend = RendererBackendFromString(Interface<cLuxBase>::Get()->mpMainConfig->GetString("Graphics", "RendererBackend", "standard"));
+	mSettings.graphics.upscaler.provider = SuperSamplingProviderFromString(Interface<cLuxBase>::Get()->mpMainConfig->GetString("Graphics", "SuperSamplingProvider", "off"));
+	mSettings.graphics.upscaler.quality = SuperSamplingQualityFromString(Interface<cLuxBase>::Get()->mpMainConfig->GetString("Graphics", "SuperSamplingQuality", "quality"));
+	mSettings.graphics.renderScale = NormalizeRenderScale(Interface<cLuxBase>::Get()->mpMainConfig->GetFloat("Graphics", "RenderScale", 1.0f));
 
-	// Lighting
-	mlIndirectLighting = Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Graphics", "IndirectLighting", 2);
-	
-	// Misc
-	mbWorldReflection = Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Graphics", "WorldReflection", true);
-	mbRefraction =		Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Graphics", "Refraction", true);
-	mbEdgeSmooth =		Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Graphics", "EdgeSmooth", false);
-
-	mRendererBackend = RendererBackendFromString(Interface<cLuxBase>::Get()->mpMainConfig->GetString("Graphics", "RendererBackend", "standard"));
-	mSuperSampling.provider = SuperSamplingProviderFromString(Interface<cLuxBase>::Get()->mpMainConfig->GetString("Graphics", "SuperSamplingProvider", "off"));
-	mSuperSampling.quality = SuperSamplingQualityFromString(Interface<cLuxBase>::Get()->mpMainConfig->GetString("Graphics", "SuperSamplingQuality", "quality"));
-	mfRenderScale = NormalizeRenderScale(Interface<cLuxBase>::Get()->mpMainConfig->GetFloat("Graphics", "RenderScale", 1.0f));
-
-	// SSAO
-	mbSSAOActive =		Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Graphics","SSAOActive", true);
-	mlSSAOQuality =		std::clamp(Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Graphics","SSAOQuality", 3), 1, 3);
-	mlSSAOStrength =	std::clamp(Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Graphics","SSAOStrength", 1), 0, 2);
-	mlSSAOSamples =		Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Graphics","SSAOSamples", 8);
-	mlSSAOResolution =	Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Graphics","SSAOResolution", 0);
-	
-	// Parallax
-	mbParallaxEnabled = Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Graphics", "ParallaxEnabled", true);
-	mlParallaxQuality = Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Graphics", "ParallaxQuality", 0);
-	
 	// Texture
-	mlTextureQuality =	Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Graphics", "TextureQuality", 0);
-	mlTextureFilter =	Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Graphics", "TextureFilter", eTextureFilter_Bilinear);
-	mfTextureAnisotropy = Interface<cLuxBase>::Get()->mpMainConfig->GetFloat("Graphics", "TextureAnisotropy", 1.0f);
-	mfGamma = Interface<cLuxBase>::Get()->mpMainConfig->GetFloat("Graphics", "Gamma", 1.0f);
-
-	mbForceShaderModel3And4Off = Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Graphics", "ForceShaderModel3And4Off", false);
+	mSettings.graphics.textureQuality =	Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Graphics", "TextureQuality", 0);
+	mSettings.graphics.textureFilter = (eTextureFilter)Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Graphics", "TextureFilter", eTextureFilter_Bilinear);
+	mSettings.graphics.textureAnisotropy = Interface<cLuxBase>::Get()->mpMainConfig->GetFloat("Graphics", "TextureAnisotropy", 1.0f);
+	mSettings.display.gamma = Interface<cLuxBase>::Get()->mpMainConfig->GetFloat("Graphics", "Gamma", 1.0f);
 
 	/////////////////////
 	// Sound variables
-	mlSoundDevID = Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Sound", "Device", -1);
-	mlMaxSoundChannels = Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Sound", "MaxChannels", 32);
-	mlSoundStreamBuffers = Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Sound", "StreamBuffers", 4);
-	mlSoundStreamBufferSize = Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Sound", "StreamBufferSize", 262144);
-	mbHRTFActive = Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Sound", "HRTFActive", false);
+	mSettings.sound.device = Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Sound", "Device", -1);
+	mSettings.sound.maxChannels = Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Sound", "MaxChannels", 32);
+	mSettings.sound.streamBuffers = Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Sound", "StreamBuffers", 4);
+	mSettings.sound.streamBufferSize = Interface<cLuxBase>::Get()->mpMainConfig->GetInt("Sound", "StreamBufferSize", 262144);
+	mSettings.sound.hrtf = Interface<cLuxBase>::Get()->mpMainConfig->GetBool("Sound", "HRTFActive", false);
+	mSettings.sound.volume = Interface<cLuxBase>::Get()->mpMainConfig->GetFloat("Sound", "Volume", 1.0f);
 }
 
 //-----------------------------------------------------------------------
@@ -149,44 +127,59 @@ void cLuxConfigHandler::LoadUserConfig(cConfigFile* apConfig)
 	/////////////////////
 	// Screen. FullScreen is "true" / "false" / "borderless", Vsync is
 	// "true" / "adaptive" / "false" (MenuHandler display options).
-	mvScreenSize.x = apConfig->GetInt("Screen", "Width", mvScreenSize.x);
-	mvScreenSize.y = apConfig->GetInt("Screen", "Height", mvScreenSize.y);
+	mSettings.display.size.x = apConfig->GetInt("Screen", "Width", mSettings.display.size.x);
+	mSettings.display.size.y = apConfig->GetInt("Screen", "Height", mSettings.display.size.y);
 
-	tString sFullScreen = cString::ToLowerCase(apConfig->GetString("Screen", "FullScreen", mbFullscreen ? "true" : "false"));
-	mbFullscreen = (sFullScreen == "true" || sFullScreen == "borderless");
+	tString sFullScreen = cString::ToLowerCase(apConfig->GetString("Screen", "FullScreen", mSettings.display.fullscreen ? "true" : "false"));
+	mSettings.display.fullscreen = (sFullScreen == "true" || sFullScreen == "borderless");
 
-	tString sVsync = cString::ToLowerCase(apConfig->GetString("Screen", "Vsync", mbVSync ? "true" : "false"));
-	mbVSync = (sVsync == "true" || sVsync == "adaptive");
-	mbAdaptiveVSync = (sVsync == "adaptive");
+	tString sVsync = cString::ToLowerCase(apConfig->GetString("Screen", "Vsync", mSettings.display.vsync ? "true" : "false"));
+	mSettings.display.vsync = (sVsync == "true" || sVsync == "adaptive");
+	mSettings.display.adaptiveVsync = (sVsync == "adaptive");
 
 	/////////////////////
 	// Graphics
-	mfGamma =				apConfig->GetFloat("Graphics", "Brightness", mfGamma);
-	// The first load runs before the engine is created (InitMainConfig).
-	if(Interface<cEngine>::Get()) Interface<cEngine>::Get()->GetGui()->SetDisplayGamma(mfGamma);
-	mlTextureQuality =		apConfig->GetInt("Graphics", "TextureQuality", mlTextureQuality);
-	mlTextureFilter =		std::clamp(apConfig->GetInt("Graphics", "TextureFilter", mlTextureFilter), 0, (int)eTextureFilter_Trilinear);
-	mfTextureAnisotropy =	apConfig->GetFloat("Graphics", "TextureAnisotropy", mfTextureAnisotropy);
-	mbSSAOActive =			apConfig->GetBool("Graphics", "SSAOActive", mbSSAOActive);
-	mbWorldReflection =		apConfig->GetBool("Graphics", "WorldReflection", mbWorldReflection);
-	mbRefraction =			apConfig->GetBool("Graphics", "Refraction", mbRefraction);
-	mbParallaxEnabled =		apConfig->GetBool("Graphics", "ParallaxEnabled", mbParallaxEnabled);
-	mlParallaxQuality =		apConfig->GetInt("Graphics", "ParallaxQuality", mlParallaxQuality);
+	mSettings.display.gamma =				apConfig->GetFloat("Graphics", "Brightness", mSettings.display.gamma);
+	mSettings.graphics.textureQuality =		apConfig->GetInt("Graphics", "TextureQuality", mSettings.graphics.textureQuality);
+	mSettings.graphics.textureFilter = (eTextureFilter)std::clamp(apConfig->GetInt("Graphics", "TextureFilter", (int)mSettings.graphics.textureFilter), 0, (int)eTextureFilter_Trilinear);
+	mSettings.graphics.textureAnisotropy =	apConfig->GetFloat("Graphics", "TextureAnisotropy", mSettings.graphics.textureAnisotropy);
 
-	// Standard backend settings exposed by the script options menu. A user
-	// config without these keys keeps the main config's values.
-	mlIndirectLighting =	std::clamp(apConfig->GetInt("Graphics", "IndirectLighting", mlIndirectLighting), 0, 3);
-	mlSSAOQuality =			std::clamp(apConfig->GetInt("Graphics", "SSAOQuality", mlSSAOQuality), 1, 3);
-	mlSSAOStrength =		std::clamp(apConfig->GetInt("Graphics", "SSAOStrength", mlSSAOStrength), 0, 2);
-	mfRenderScale =			NormalizeRenderScale(apConfig->GetFloat("Graphics", "RenderScale", mfRenderScale));
-	mSuperSampling.provider = SuperSamplingProviderFromString(
-		apConfig->GetString("Graphics", "SuperSamplingProvider", SuperSamplingProviderToString(mSuperSampling.provider)));
-	mSuperSampling.quality = SuperSamplingQualityFromString(
-		apConfig->GetString("Graphics", "SuperSamplingQuality", SuperSamplingQualityToString(mSuperSampling.quality)));
+	// Standard renderer settings of the script options menu. They live in the
+	// user config only; a config without them gets the defaults.
+	mSettings.graphics.quality = ReadQuality(apConfig);
+	mSettings.graphics.ambientOcclusionStrength = std::clamp(apConfig->GetInt("Graphics", "AmbientOcclusionStrength", 1), 0, 2);
+
+	// A user config without these keys keeps the main config's values.
+	mSettings.graphics.renderScale =			NormalizeRenderScale(apConfig->GetFloat("Graphics", "RenderScale", mSettings.graphics.renderScale));
+	mSettings.graphics.upscaler.provider = SuperSamplingProviderFromString(
+		apConfig->GetString("Graphics", "SuperSamplingProvider", SuperSamplingProviderToString(mSettings.graphics.upscaler.provider)));
+	mSettings.graphics.upscaler.quality = SuperSamplingQualityFromString(
+		apConfig->GetString("Graphics", "SuperSamplingQuality", SuperSamplingQualityToString(mSettings.graphics.upscaler.quality)));
 
 	/////////////////////
 	// Sound
-	mlSoundDevID = apConfig->GetInt("Sound", "Device", mlSoundDevID);
+	mSettings.sound.device = apConfig->GetInt("Sound", "Device", mSettings.sound.device);
+	mSettings.sound.volume = apConfig->GetFloat("Sound", "Volume", mSettings.sound.volume);
+}
+
+//-----------------------------------------------------------------------
+
+cGraphicsQuality cLuxConfigHandler::ReadQuality(cConfigFile* apConfig)
+{
+	cGraphicsQuality quality;
+	quality.tracedShadows =			std::clamp(apConfig->GetInt("Graphics", "TracedShadows", quality.tracedShadows), 0, 3);
+	quality.globalIllumination =	std::clamp(apConfig->GetInt("Graphics", "GlobalIllumination", quality.globalIllumination), 1, 3);
+	quality.ambientOcclusion =		std::clamp(apConfig->GetInt("Graphics", "AmbientOcclusion", quality.ambientOcclusion), 0, 3);
+	quality.waterReflections =		apConfig->GetBool("Graphics", "WaterReflections", quality.waterReflections);
+	return quality;
+}
+
+void cLuxConfigHandler::WriteQuality(cConfigFile* apConfig, const cGraphicsQuality& aQuality)
+{
+	apConfig->SetInt("Graphics", "TracedShadows", aQuality.tracedShadows);
+	apConfig->SetInt("Graphics", "GlobalIllumination", aQuality.globalIllumination);
+	apConfig->SetInt("Graphics", "AmbientOcclusion", aQuality.ambientOcclusion);
+	apConfig->SetBool("Graphics", "WaterReflections", aQuality.waterReflections);
 }
 
 //-----------------------------------------------------------------------
@@ -196,41 +189,47 @@ bool cLuxConfigHandler::ApplyUserConfig()
 	cConfigFile *pConfig = Interface<cLuxBase>::Get()->mpUserConfig;
 	if(pConfig==NULL) return false;
 
-	const cVector2l vOldSize = mvScreenSize;
-	const bool bOldFullscreen = mbFullscreen;
-	const bool bOldVSync = mbVSync;
-	const int lOldTextureQuality = mlTextureQuality;
-
 	LoadUserConfig(pConfig);
+	const cSettings::cResult result = mSettings.Publish();
 
-	/////////////////////
-	// Window and swapchain. Both are applied at the next frame boundary (see
-	// cGraphics::SetVsync), so this is safe from inside script updates.
-	cGraphics* pGfx = Interface<cEngine>::Get()->GetGraphics();
-	if(vOldSize != mvScreenSize || bOldFullscreen != mbFullscreen)
-		pGfx->GetWindow()->SetSize(mvScreenSize, mbFullscreen);
-	if(bOldVSync != mbVSync)
-		pGfx->SetVsync(mbVSync);
-
-	/////////////////////
-	// Graphics
-	cMaterialManager* pMatMgr = Interface<cEngine>::Get()->GetResources()->GetMaterialManager();
-	pMatMgr->SetTextureFilter((eTextureFilter)mlTextureFilter);
-	pMatMgr->SetTextureAnisotropy(mfTextureAnisotropy);
-	SetGamma(mfGamma);
-	// The Standard renderer reads the indirect lighting preset next frame.
-	iRenderer::SetIndirectLightingQuality(mlIndirectLighting);
-	SetRenderScale(mfRenderScale);
-	if(Interface<cLuxBase>::Get()->mpMapHandler) Interface<cLuxBase>::Get()->mpMapHandler->UpdateViewportRenderProperties();
-	// The menu background scene has its own viewport.
-	if(Interface<cLuxBase>::Get()->mpMainMenu) Interface<cLuxBase>::Get()->mpMainMenu->RefreshSuperSamplingSettings();
-
-	/////////////////////
-	// Sound
-	Interface<cEngine>::Get()->GetSound()->GetLowLevel()->SetVolume(pConfig->GetFloat("Sound", "Volume", 1.0f));
+	// Put refused values right in the user config too; the options menu shows it.
+	if(result.rejected != 0)
+	{
+		HPL_Warning("Game", false, "Settings refused, keeping the previous values (mask 0x%llx)", (unsigned long long)result.rejected);
+		WriteUserSettings(pConfig, result.rejected);
+		// The menu saves before it applies, so the file may hold the refused values
+		// too. Correct only those: pConfig can have edits that are not saved yet.
+		if(Interface<cLuxBase>::Get()->mbSaveConfigAtExit)
+		{
+			cConfigFile savedConfig(Interface<cLuxBase>::Get()->msMainProfileSavePath + _W("user_settings.cfg"));
+			if(savedConfig.Load())
+			{
+				WriteUserSettings(&savedConfig, result.rejected);
+				savedConfig.Save();
+			}
+		}
+	}
 
 	// Texture size is picked when textures load.
-	return lOldTextureQuality != mlTextureQuality;
+	return (result.applied & eSetting_TextureQuality) != 0;
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxConfigHandler::WriteUserSettings(cConfigFile* apConfig, tSettingMask alSettings)
+{
+	if(alSettings & eSetting_DisplaySize)
+	{
+		apConfig->SetInt("Screen", "Width", mSettings.display.size.x);
+		apConfig->SetInt("Screen", "Height", mSettings.display.size.y);
+	}
+	if(alSettings & eSetting_Fullscreen)
+		apConfig->SetString("Screen", "FullScreen", mSettings.display.fullscreen ? "true" : "false");
+	if(alSettings & eSetting_Upscaler)
+	{
+		apConfig->SetString("Graphics", "SuperSamplingProvider", SuperSamplingProviderToString(mSettings.graphics.upscaler.provider));
+		apConfig->SetString("Graphics", "SuperSamplingQuality", SuperSamplingQualityToString(mSettings.graphics.upscaler.quality));
+	}
 }
 
 //-----------------------------------------------------------------------
@@ -252,12 +251,12 @@ void cLuxConfigHandler::SaveMainConfig()
 
 	/////////////////////
 	// Engine init variables
-	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Screen","Width", mvScreenSize.x);
-	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Screen","Height", mvScreenSize.y);
-	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Screen","FullScreen", mbFullscreen);
-	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Screen","Vsync", mbVSync);
+	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Screen","Width", mSettings.display.size.x);
+	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Screen","Height", mSettings.display.size.y);
+	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Screen","FullScreen", mSettings.display.fullscreen);
+	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Screen","Vsync", mSettings.display.vsync);
 
-	Interface<cLuxBase>::Get()->mpMainConfig->SetString("Graphics", "RendererBackend", RendererBackendToString(mRendererBackend));
+	Interface<cLuxBase>::Get()->mpMainConfig->SetString("Graphics", "RendererBackend", RendererBackendToString(mSettings.graphics.backend));
 
 	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("MapLoad","FastPhysicsLoad", mbFastPhysicsLoad);
 	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("MapLoad","FastStaticLoad", mbFastStaticLoad);
@@ -265,47 +264,25 @@ void cLuxConfigHandler::SaveMainConfig()
 
 	/////////////////////
 	// Graphics variables
-	cMaterialManager* pMatMgr = Interface<cEngine>::Get()->GetResources()->GetMaterialManager();
-	cRenderSettings* pRenderSettings = Interface<cLuxBase>::Get()->mpMapHandler->GetViewport()->GetRenderSettings();
+	Interface<cLuxBase>::Get()->mpMainConfig->SetFloat("Graphics","Gamma", mSettings.display.gamma);
 
-	Interface<cLuxBase>::Get()->mpMainConfig->SetFloat("Graphics","Gamma", mfGamma);
+	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Graphics","TextureQuality", mSettings.graphics.textureQuality);
+	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Graphics","TextureFilter", mSettings.graphics.textureFilter);
+	Interface<cLuxBase>::Get()->mpMainConfig->SetFloat("Graphics","TextureAnisotropy", mSettings.graphics.textureAnisotropy);
 
-	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Graphics", "OcclusionTestLights", mbOcclusionTestLights);
-
-	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Graphics","TextureQuality", mlTextureQuality);
-	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Graphics","TextureFilter", mlTextureFilter);
-	Interface<cLuxBase>::Get()->mpMainConfig->SetFloat("Graphics","TextureAnisotropy", mfTextureAnisotropy);
-
-	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Graphics","SSAOActive",mbSSAOActive);
-	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Graphics","SSAOQuality",mlSSAOQuality);
-	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Graphics","SSAOStrength",mlSSAOStrength);
-	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Graphics","SSAOResolution",mlSSAOResolution);
-	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Graphics","SSAOSamples",mlSSAOSamples);
+	Interface<cLuxBase>::Get()->mpMainConfig->SetString("Graphics", "SuperSamplingProvider", SuperSamplingProviderToString(mSettings.graphics.upscaler.provider));
+	Interface<cLuxBase>::Get()->mpMainConfig->SetString("Graphics", "SuperSamplingQuality", SuperSamplingQualityToString(mSettings.graphics.upscaler.quality));
+	Interface<cLuxBase>::Get()->mpMainConfig->SetFloat("Graphics", "RenderScale", mSettings.graphics.renderScale);
 	
-	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Graphics", "WorldReflection", mbWorldReflection);
-	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Graphics", "Refraction", mbRefraction);
-	Interface<cLuxBase>::Get()->mpMainConfig->SetString("Graphics", "SuperSamplingProvider", SuperSamplingProviderToString(mSuperSampling.provider));
-	Interface<cLuxBase>::Get()->mpMainConfig->SetString("Graphics", "SuperSamplingQuality", SuperSamplingQualityToString(mSuperSampling.quality));
-	Interface<cLuxBase>::Get()->mpMainConfig->SetFloat("Graphics", "RenderScale", mfRenderScale);
-	
-	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Graphics","IndirectLighting", mlIndirectLighting);
-
-	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Graphics","ParallaxQuality", mlParallaxQuality);
-	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Graphics", "ParallaxEnabled", mbParallaxEnabled);
-
-	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Graphics", "EdgeSmooth", mbEdgeSmooth);
-
-	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Graphics", "ForceShaderModel3And4Off", mbForceShaderModel3And4Off);
-
 	/////////////////////
 	// Sound variables
 	cSound *pSound = Interface<cEngine>::Get()->GetSound();
-	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Sound", "Device", mlSoundDevID);
+	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Sound", "Device", mSettings.sound.device);
 	Interface<cLuxBase>::Get()->mpMainConfig->SetFloat("Sound","Volume", pSound->GetLowLevel()->GetVolume());
-	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Sound", "MaxChannels", mlMaxSoundChannels);
-	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Sound", "StreamBuffers", mlSoundStreamBuffers);
-	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Sound", "StreamBufferSize", mlSoundStreamBufferSize);
-	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Sound", "HRTFActive", mbHRTFActive);
+	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Sound", "MaxChannels", mSettings.sound.maxChannels);
+	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Sound", "StreamBuffers", mSettings.sound.streamBuffers);
+	Interface<cLuxBase>::Get()->mpMainConfig->SetInt("Sound", "StreamBufferSize", mSettings.sound.streamBufferSize);
+	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Sound", "HRTFActive", mSettings.sound.hrtf);
 
 	/////////////////////
 	// Engine properties
@@ -422,35 +399,6 @@ float cLuxConfigHandler::NormalizeRenderScale(float afScale)
 
 	return fBestScale;
 }
-
-float cLuxConfigHandler::GetRenderScale() const
-{
-	return mfRenderScale;
-}
-
-void cLuxConfigHandler::SetRenderScale(float afScale)
-{
-	mfRenderScale = NormalizeRenderScale(afScale);
-	cGraphics* pGraphics = hpl::Interface<cGraphics>::Get();
-	if(pGraphics) pGraphics->devRenderScale = mfRenderScale;
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxConfigHandler::SetGamma(float afX)
-{
-	mfGamma = afX;
-
-	// The menu's calibration image is UI, which the tonemap does not touch.
-	if(Interface<cEngine>::Get()) Interface<cEngine>::Get()->GetGui()->SetDisplayGamma(mfGamma);
-
-	// Live-apply to the active map's tonemap effect (if a map is loaded) and to
-	// the main-menu background scene's tonemap.
-	if(Interface<cLuxBase>::Get()->mpMapHandler) Interface<cLuxBase>::Get()->mpMapHandler->RefreshToneMapGamma();
-	if(Interface<cLuxBase>::Get()->mpMainMenu)   Interface<cLuxBase>::Get()->mpMainMenu->RefreshToneMapGamma();
-}
-
-//-----------------------------------------------------------------------
 
 bool cLuxConfigHandler::ShowRestartWarning(cGuiSet* apSet, void* apObject, tGuiCallbackFunc apCallback)
 {

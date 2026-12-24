@@ -62,7 +62,7 @@ void AddTodoMessage(const std::string &s, bool abCheck) { AddDebugMessage("TODO:
 void AddTodoMessage1(const std::string &s) { AddTodoMessage(s, false); }
 bool ScriptDebugOn() { return Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpDebugHandler && Interface<cLuxBase>::Get()->mpDebugHandler->GetScriptDebugOn(); }
 cLuxMap *GetCurrentMap() {
-  // On a direct start, Setup queries the world before SetCurrentMap runs.
+  // Entities query the map while it is still loading, before SetCurrentMap.
   if (auto *map = CurrentMap()) return map;
   return Interface<cLuxBase>::Get() ? Interface<cLuxBase>::Get()->mpCurrentMapLoading : nullptr;
 }
@@ -136,6 +136,25 @@ bool IsSuperSamplingProviderAvailable(const std::string &asProvider) {
   const hpl::TemporalUpscalerProvider provider = cLuxConfigHandler::SuperSamplingProviderFromString(asProvider);
   if (provider == hpl::TemporalUpscalerProvider::Off) return true;
   return hpl::TemporalUpscalerAvailable(provider);
+}
+// Redux additions: the options menu's overall quality level (eGraphicsPreset).
+// Both work on the user config, so a level is applied, saved or discarded with
+// the page's other settings. -1: the settings match no level.
+int GetGraphicsPreset() {
+  cConfigFile *pConfig = GetUserConfig();
+  return pConfig ? hpl::GraphicsPresetFromQuality(cLuxConfigHandler::ReadQuality(pConfig)) : hpl::eGraphicsPreset_Custom;
+}
+void SetGraphicsPreset(int alPreset) {
+  if (Interface<cLuxBase>::Get() == nullptr || Interface<cLuxBase>::Get()->mpUserConfig == nullptr) return;
+  if (alPreset < 0 || alPreset >= hpl::eGraphicsPreset_LastEnum) return;
+  cLuxConfigHandler::WriteQuality(Interface<cLuxBase>::Get()->mpUserConfig, hpl::GraphicsQualityFromPreset(alPreset));
+}
+// The level the menu's auto-detect picks for this GPU.
+int DetectGraphicsPreset() {
+  const RIPhysicalAdapter &adapter = hpl::Interface<hpl::cGraphics>::Get()->device.physicalAdapter;
+  const int lPreset = hpl::GraphicsPresetForAdapter(adapter.name, adapter.type == RI_ADAPTER_TYPE_INTEGRATED_GPU);
+  HPL_Info("Game", "Auto-detected graphics quality %d for '%s'", lPreset, adapter.name);
+  return lPreset;
 }
 // Retail returns a cLuxBase flag that is set unless saving is disabled; the
 // port always saves.
@@ -403,6 +422,9 @@ void RegisterGameFunctions(hpl::IReflection &reflection) {
   reflection.RegFunc("cConfigFile@ cLux_GetGameConfig()", &Gen<&GetGameConfig>);
   reflection.RegFunc("bool cLux_ApplyUserConfig()", &Gen<&ApplyUserConfig>);
   reflection.RegFunc("bool cLux_IsSuperSamplingProviderAvailable(const tString &in asProvider)", &Gen<&IsSuperSamplingProviderAvailable>);
+  reflection.RegFunc("int cLux_GetGraphicsPreset()", &Gen<&GetGraphicsPreset>);
+  reflection.RegFunc("void cLux_SetGraphicsPreset(int alPreset)", &Gen<&SetGraphicsPreset>);
+  reflection.RegFunc("int cLux_DetectGraphicsPreset()", &Gen<&DetectGraphicsPreset>);
   reflection.RegFunc("bool cLux_GetSaveConfigAtExit()", &Gen<&GetSaveConfigAtExit>);
   reflection.RegFunc("bool cLux_HasConfigLoadError(tString&out asError)", &Gen<&HasConfigLoadError>);
   reflection.RegFunc("void cLux_SetGamePaused(bool abX)", &Gen<&SetGamePaused>);

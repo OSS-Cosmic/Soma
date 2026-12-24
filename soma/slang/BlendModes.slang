@@ -88,6 +88,29 @@ public float4 encodeStandardBlendSource(uint blendMode, float4 color)
     return color;
 }
 
+// Depth of field splits a translucent into a part drawn before the blur (scale
+// > 0) and a part drawn after it (scale < 0). The two weights sum to one;
+// scale 0 means no split. viewDistance and focusEnd are in meters.
+public float translucentFocusWeight(float viewDistance, float focusEnd, float focusScale)
+{
+    if (focusScale == 0.0f)
+        return 1.0f;
+    float farWeight = saturate((viewDistance - focusEnd) * abs(focusScale));
+    return focusScale > 0.0f ? farWeight : 1.0f - farWeight;
+}
+
+// Scales the coverage of an encoded blend source (encodeBlendOutputLinear):
+// toward zero for the additive and premultiplied modes, toward the neutral
+// factor for the multiplying ones.
+public float4 translucentFadeEncoded(uint blendMode, float4 color, float weight)
+{
+    if (blendMode == kBlendModeMul)
+        return float4(lerp(float3(1.0f), color.rgb, weight), color.a);
+    if (blendMode == kBlendModeMulX2)
+        return float4(lerp(float3(0.5f), color.rgb, weight), color.a);
+    return color * weight;
+}
+
 // EXACT display-space software blend — composite-time clustered decals, where
 // dst is in hand so the legacy hardware blend is replicated bit-for-bit (no
 // powered-weight approximation). NOTE: takes the RAW eMaterialBlendMode

@@ -18,6 +18,8 @@
  */
 
 #include "LuxDebugHandler.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
 #include "system/Trace.h"
 
 #include "graphics/DebugDraw.h"
@@ -88,8 +90,8 @@ cLuxDebugHandler::cLuxDebugHandler() : iLuxUpdateable("LuxDebugHandler")
 	mpCBRenderScale = NULL;
 	mpCBRendererBackend = NULL;
 	mLastSeenRendererBackend = eRendererBackend_Standard;
-	mpCBIndirectLighting = NULL;
-	mlLastSeenIndirectLighting = -1;
+	mpCBGlobalIllumination = NULL;
+	mlLastSeenGlobalIllumination = -1;
 	for(int i=0;i<kTranslucentDebugNum;++i) mpCBTranslucentDebug[i] = NULL;
 }
 
@@ -211,7 +213,7 @@ void cLuxDebugHandler::Update(float afTimeStep)
 
 	// Options can switch the backend too; follow it.
 	SyncRendererBackendCombo();
-	SyncIndirectLightingCombo();
+	SyncGlobalIlluminationCombo();
 
 	//////////////////////////////
 	if(mlTempCount > 30 && m_lstBatchMaps.empty()==false)
@@ -286,7 +288,7 @@ void cLuxDebugHandler::SetDebugWindowActive(bool abActive)
 		mpGuiSet->SetActive(true);
 		Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_Debug);
 
-		if(Interface<cLuxBase>::Get()->mpConfigHandler->mbFullscreen==false) {
+		if(Interface<cSettings>::Get()->display.fullscreen==false) {
 			Interface<cEngine>::Get()->GetInput()->GetLowLevel()->LockInput(false);
 			Interface<cEngine>::Get()->GetInput()->GetLowLevel()->RelativeMouse(false);
 		}
@@ -300,7 +302,7 @@ void cLuxDebugHandler::SetDebugWindowActive(bool abActive)
 		mpGuiSet->SetActive(false);
 		Interface<cLuxBase>::Get()->mpInputHandler->ChangeState(eLuxInputState_Game);
 
-		if(Interface<cLuxBase>::Get()->mpConfigHandler->mbFullscreen==false) {
+		if(Interface<cSettings>::Get()->display.fullscreen==false) {
 			Interface<cEngine>::Get()->GetInput()->GetLowLevel()->LockInput(true);
 			Interface<cEngine>::Get()->GetInput()->GetLowLevel()->RelativeMouse(true);
 		}
@@ -497,7 +499,7 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 		{
 			cSoundEntry *pEntry = *it;
 			iSoundChannel *pSound = pEntry->GetChannel();
-			vSoundNames.push_back(pSound->GetData()->GetName());
+			vSoundNames.push_back(pSound->GetData() ? pSound->GetData()->GetName() : pEntry->GetName());
 			vEntries.push_back(pEntry);
 		}
 		
@@ -519,7 +521,7 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 			Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(),cVector3f((float)lCol*250,fY+(float)lRow*15,10),14,cColor(1,1),
 				_W("%ls%ls%ls(%.2f)(%d) (%.2f/%.2f)"),
 				cString::To16Char(vSoundNames[i]).c_str(),
-				pChannel->GetData()->IsStream()? _W("*st*") : _W(""),
+				pChannel->GetData() && pChannel->GetData()->IsStream()? _W("*st*") : _W(""),
 				pChannel->IsBufferUnderrun()? _W("BUFFER UNDERRUN!!") : _W(""),
 				pChannel->GetVolume(),
 				pChannel->GetPriority(),
@@ -1084,16 +1086,16 @@ void cLuxDebugHandler::CreateGuiWindow()
 		mpCBRendererBackend->AddCallback(eGuiMessage_SelectionChange, this, kGuiCallback(ChangeRendererBackend));
 		vGroupPos.y += 22;
 
-		// Indirect lighting quality; item index is the iRenderer indirect lighting quality (0 off .. 3 high).
-		mpCBIndirectLighting = mpGuiSet->CreateWidgetComboBox(vGroupPos, vSize, _W(""), pGroup);
-		mpCBIndirectLighting->AddItem("Indirect lighting: Off");
-		mpCBIndirectLighting->AddItem("Indirect lighting: Low");
-		mpCBIndirectLighting->AddItem("Indirect lighting: Medium");
-		mpCBIndirectLighting->AddItem("Indirect lighting: High");
+		// Global illumination; item index is cGraphicsQuality::globalIllumination (0 off .. 3 high).
+		mpCBGlobalIllumination = mpGuiSet->CreateWidgetComboBox(vGroupPos, vSize, _W(""), pGroup);
+		mpCBGlobalIllumination->AddItem("Global illumination: Off");
+		mpCBGlobalIllumination->AddItem("Global illumination: Low");
+		mpCBGlobalIllumination->AddItem("Global illumination: Medium");
+		mpCBGlobalIllumination->AddItem("Global illumination: High");
 
-		mlLastSeenIndirectLighting = iRenderer::GetIndirectLightingQuality();
-		mpCBIndirectLighting->SetSelectedItem(mlLastSeenIndirectLighting, false, false);
-		mpCBIndirectLighting->AddCallback(eGuiMessage_SelectionChange, this, kGuiCallback(ChangeIndirectLighting));
+		mlLastSeenGlobalIllumination = Interface<cSettings>::Get()->graphics.quality.globalIllumination;
+		mpCBGlobalIllumination->SetSelectedItem(mlLastSeenGlobalIllumination, false, false);
+		mpCBGlobalIllumination->AddCallback(eGuiMessage_SelectionChange, this, kGuiCallback(ChangeGlobalIllumination));
 		vGroupPos.y += 22;
 
 		// Translucent term toggles (find which term over-brightens glass).
@@ -1548,8 +1550,8 @@ bool cLuxDebugHandler::ChangeRenderScale(iWidget* apWidget, const cGuiMessageDat
 	static const float vRenderScales[] = {1.0f, 0.90f, 0.75f, 0.66f, 0.50f, 0.33f};
 	if(aData.mlVal < 0 || aData.mlVal >= (int)(sizeof(vRenderScales) / sizeof(vRenderScales[0]))) return true;
 
-	cGraphics *pGraphics = hpl::Interface<cGraphics>::Get();
-	if(pGraphics) pGraphics->devRenderScale = vRenderScales[aData.mlVal];
+	Interface<cSettings>::Get()->graphics.renderScale = vRenderScales[aData.mlVal];
+	Interface<cSettings>::Get()->Publish();
 
 	return true;
 }
@@ -1566,10 +1568,11 @@ bool cLuxDebugHandler::ChangeRendererBackend(iWidget* apWidget, const cGuiMessag
 									eRendererBackend_RayTraced : eRendererBackend_Standard;
 
 	// Saved on exit, same as the Options menu.
-	Interface<cLuxBase>::Get()->mpConfigHandler->mRendererBackend = backend;
-	// Deferred to the next frame boundary: this runs mid-frame and the switch
-	// destroys a renderer.
-	Interface<cEngine>::Get()->GetGraphics()->RequestRendererBackend(backend);
+	Interface<cSettings>::Get()->graphics.backend = backend;
+	// The switch itself waits for the next frame boundary. If it is refused the
+	// setting goes back, so the combo has to be read again.
+	if(Interface<cSettings>::Get()->Publish().rejected & eSetting_RendererBackend)
+		mLastSeenRendererBackend = eRendererBackend_LastEnum;
 
 	return true;
 }
@@ -1590,19 +1593,19 @@ void cLuxDebugHandler::SyncRendererBackendCombo()
 
 //-----------------------------------------------------------------------
 
-bool cLuxDebugHandler::ChangeIndirectLighting(iWidget* apWidget, const cGuiMessageData& aData)
+bool cLuxDebugHandler::ChangeGlobalIllumination(iWidget* apWidget, const cGuiMessageData& aData)
 {
 	if(aData.mlVal < 0 || aData.mlVal > 3) return true;
 
-	// The raster renderer reads the preset on the next frame.
-	iRenderer::SetIndirectLightingQuality(aData.mlVal);
-	// Saved on exit, same as the Options menu.
-	Interface<cLuxBase>::Get()->mpConfigHandler->mlIndirectLighting = aData.mlVal;
-	mlLastSeenIndirectLighting = aData.mlVal;
+	// The renderer reads it on the next frame; the user config is saved on exit.
+	Interface<cSettings>::Get()->graphics.quality.globalIllumination = aData.mlVal;
+	Interface<cSettings>::Get()->Publish();
+	if(cConfigFile *pConfig = Interface<cLuxBase>::Get()->mpUserConfig) pConfig->SetInt("Graphics", "GlobalIllumination", aData.mlVal);
+	mlLastSeenGlobalIllumination = aData.mlVal;
 
 	return true;
 }
-kGuiCallbackDeclaredFuncEnd(cLuxDebugHandler, ChangeIndirectLighting);
+kGuiCallbackDeclaredFuncEnd(cLuxDebugHandler, ChangeGlobalIllumination);
 
 //-----------------------------------------------------------------------
 
@@ -1617,13 +1620,13 @@ kGuiCallbackDeclaredFuncEnd(cLuxDebugHandler, ChangeTranslucentDebug);
 
 //-----------------------------------------------------------------------
 
-void cLuxDebugHandler::SyncIndirectLightingCombo()
+void cLuxDebugHandler::SyncGlobalIlluminationCombo()
 {
-	if(mpCBIndirectLighting == NULL) return;
+	if(mpCBGlobalIllumination == NULL) return;
 
-	int current = iRenderer::GetIndirectLightingQuality();
-	if(current == mlLastSeenIndirectLighting) return;
+	int current = Interface<cSettings>::Get()->graphics.quality.globalIllumination;
+	if(current == mlLastSeenGlobalIllumination) return;
 
-	mlLastSeenIndirectLighting = current;
-	mpCBIndirectLighting->SetSelectedItem(current, false, false);
+	mlLastSeenGlobalIllumination = current;
+	mpCBGlobalIllumination->SetSelectedItem(current, false, false);
 }

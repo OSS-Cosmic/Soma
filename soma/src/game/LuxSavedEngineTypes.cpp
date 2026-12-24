@@ -714,6 +714,7 @@ void cEnginePS_SaveData::FromPS(cParticleSystem *apPS)
 		m_mtxTransform = apPS->GetLocalMatrix();
 
 		mColor = apPS->GetColor();
+		mfBrightness = apPS->GetBrightness();
 		mbFadeAtDistance = apPS->GetFadeAtDistance();
 		mfMinFadeDistanceStart = apPS->GetMinFadeDistanceStart();
 		mfMinFadeDistanceEnd =apPS->GetMinFadeDistanceEnd();
@@ -760,6 +761,7 @@ void cEnginePS_SaveData::ToPS(cParticleSystem *apPS)
 	apPS->SetMatrix(m_mtxTransform);
 
 	apPS->SetColor(mColor);
+	apPS->SetBrightness(mfBrightness);
 	apPS->SetFadeAtDistance(mbFadeAtDistance);
 	apPS->SetMinFadeDistanceStart(mfMinFadeDistanceStart);
 	apPS->SetMinFadeDistanceEnd(mfMinFadeDistanceEnd);
@@ -795,6 +797,7 @@ kSerializeVar(mvSize,eSerializeType_Vector3f)
 kSerializeVar(m_mtxTransform,eSerializeType_Matrixf)
 
 kSerializeVar(mColor,eSerializeType_Color)
+kSerializeVar(mfBrightness,eSerializeType_Float32)
 kSerializeVar(mbFadeAtDistance,eSerializeType_Bool)
 kSerializeVar(mfMinFadeDistanceStart,eSerializeType_Float32)
 kSerializeVar(mfMinFadeDistanceEnd,eSerializeType_Float32)

@@ -26,6 +26,10 @@ enum class TemporalUpscalerQuality {
 struct TemporalUpscalerSettings {
   TemporalUpscalerProvider provider = TemporalUpscalerProvider::Off;
   TemporalUpscalerQuality quality = TemporalUpscalerQuality::Quality;
+
+  bool operator==(const TemporalUpscalerSettings &o) const {
+    return provider == o.provider && quality == o.quality;
+  }
 };
 
 struct TemporalUpscalerStatus {

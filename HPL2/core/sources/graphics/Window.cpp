@@ -23,6 +23,7 @@
 #include "system/Platform.h"
 #include "engine/Engine.h"
 #include "engine/Interface.h"
+#include "engine/Settings.h"
 
 #include "impl/SDLDisplay.h"
 
@@ -194,27 +195,32 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cWindow::SetSize(const cVector2l& avSize, bool abFullscreen)
+	bool cWindow::SetSize(const cVector2l& avSize, bool abFullscreen)
 	{
 		if (mpWindow == NULL)
-			return;
+			return false;
+
+		bool bOk = false;
 
 		if (abFullscreen)
 		{
 			// Point exclusive fullscreen at the requested resolution, then engage it.
 			ApplyExclusiveMode(avSize);
-			SDL_SetWindowFullscreen(mpWindow, true);
+			bOk = SDL_SetWindowFullscreen(mpWindow, true);
 		}
 		else
 		{
 			const SDL_DisplayID displayId = SDLDisplayFromIndex(mlDisplay);
-			SDL_SetWindowFullscreen(mpWindow, false);
-			SDL_SetWindowSize(mpWindow, avSize.x, avSize.y);
+			bOk = SDL_SetWindowFullscreen(mpWindow, false);
+			bOk = SDL_SetWindowSize(mpWindow, avSize.x, avSize.y) && bOk;
 			SDL_SetWindowPosition(mpWindow, SDL_WINDOWPOS_CENTERED_DISPLAY(displayId),
 								   SDL_WINDOWPOS_CENTERED_DISPLAY(displayId));
 		}
 		// No cached size — the OS window is the single source of truth for the
 		// window/screen size. BeginActiveSet reconciles the swapchain to it.
+		if (!bOk)
+			HPL_Warning("Graphics", false, "Could not set window to %dx%d fullscreen %d: %s", avSize.x, avSize.y, abFullscreen, SDL_GetError());
+		return bOk;
 	}
 
 	void cWindow::ApplyExclusiveMode(const cVector2l& avSize)
@@ -267,6 +273,17 @@ namespace hpl {
 			[this](const SDL_Event& aEvent) { OnSDLEvent(aEvent); });
 		if (cEngine* pEngine = Interface<cEngine>::Get())
 			m_sdlEventHandler.Connect(pEngine->OnSDLEvent());
+
+		if (cSettings* pSettings = Interface<cSettings>::Get())
+		{
+			m_settingsHandler = Event<cSettingsChange&>::Handler([this](cSettingsChange& aChange) {
+				const tSettingMask lMask = eSetting_DisplaySize | eSetting_Fullscreen;
+				const cSettings::cDisplay& display = Interface<cSettings>::Get()->display;
+				if (aChange.Has(lMask) && !SetSize(display.size, display.fullscreen))
+					aChange.Reject(lMask);
+			});
+			m_settingsHandler.Connect(pSettings->OnChanged());
+		}
 	}
 
 	//-----------------------------------------------------------------------

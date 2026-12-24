@@ -239,7 +239,8 @@ cParticleSystem *ParticleSystemCreateAtEntityExt(const std::string &asPSName, co
                                                  float afFadeMinStart, float afFadeMaxStart, float afFadeMaxEnd) {
   cParticleSystem *pPS = ParticleSystemCreateAtEntity(asPSName, asPSFile, asEntity, abAttach);
   if (!pPS) return nullptr;
-  pPS->SetColor(cColor(aColor.r * afBrightness, aColor.g * afBrightness, aColor.b * afBrightness, aColor.a));
+  pPS->SetColor(aColor);
+  pPS->SetBrightness(afBrightness);
   pPS->SetFadeAtDistance(abFadeAtDistance);
   pPS->SetMinFadeDistanceEnd(afFadeMinEnd);
   pPS->SetMinFadeDistanceStart(afFadeMinStart);

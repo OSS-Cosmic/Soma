@@ -294,10 +294,7 @@ bool cStandardWaterPass::RecordSurface(
       float reflectionViewProjection[16];
     };
     Push push{};
-    push.refractionEnabled =
-        iRenderer::GetRefractionEnabled() && o->GetMaterial()->HasRefraction()
-            ? 1u
-            : 0u;
+    push.refractionEnabled = o->GetMaterial()->HasRefraction() ? 1u : 0u;
     push.reflectionAvailable = reflection.available ? 1u : 0u;
     push.reflectionEnabled = reflectionEnabled ? 1u : 0u;
     push.cubeMapTextureIndex = cubeMapTextureIndex;

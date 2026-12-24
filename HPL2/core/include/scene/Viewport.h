@@ -772,7 +772,6 @@ public:
   // provider; the reactive-mask work is gated on it, so the Off/native path
   // allocates nothing and records nothing.
   const TemporalUpscalerSettings &GetTemporalUpscalerSettings() const;
-  void SetTemporalUpscalerSettings(const TemporalUpscalerSettings &aSettings);
 
   // Non-null only when a temporal upscaling provider is prepared for the
   // current frame and BeginFrame succeeded; null on the Off/native path.
@@ -950,7 +949,6 @@ private:
   TemporalUpscalerExtent mTemporalProviderPreparedDisplayExtent = {};
   bool mbTemporalProviderPrepared = false;
   uint32_t mlTemporalJitterPhaseCount = 0;
-  TemporalUpscalerSettings mTemporalUpscalerRequestedSettings = {};
   TemporalUpscalerSettings mTemporalUpscalerSettings = {};
   TemporalUpscalerStatus mTemporalUpscalerStatus = {};
   TemporalProviderFailureState mTemporalProviderFailure = {};

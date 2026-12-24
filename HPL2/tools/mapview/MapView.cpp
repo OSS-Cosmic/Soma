@@ -18,6 +18,8 @@
  */
 
 #include "hpl.h"
+#include "engine/Interface.h"
+#include "engine/Settings.h"
 #include "system/Trace.h"
 #include "graphics/DebugDraw.h"
 
@@ -431,8 +433,8 @@ public:
 	{
 		////////////////////////////////
 		// Rendering setup
-		Interface<cEngine>::Get()->GetResources()->GetMaterialManager()->SetTextureFilter(eTextureFilter_Trilinear);
-		Interface<cEngine>::Get()->GetResources()->GetMaterialManager()->SetTextureSizeDownScaleLevel(0);
+		Interface<cSettings>::Get()->graphics.textureFilter = eTextureFilter_Trilinear;
+		Interface<cSettings>::Get()->Publish();
 		
 		////////////////////////////////
 		// Input setup.
@@ -1636,7 +1638,7 @@ int hplMain(const tString &asCommandline)
 	vars.mGraphics.mbFullscreen = gpConfig->GetBool("Screen","FullScreen", false);
 	cEngine* gpEngine = CreateHPLEngine(eHplAPI_OpenGL, eHplSetup_All, &vars);
 	Interface<cEngine>::Get()->SetLimitFPS(false);
-	Interface<cEngine>::Get()->GetGraphics()->SetVsync(false);
+	Interface<cSettings>::Get()->display.vsync = false;
 	Interface<cEngine>::Get()->SetWaitIfAppOutOfFocus(true);
 
 	gsNodeCont_Name = gpConfig->GetString("NodeCont","Name", "MapViewTest");

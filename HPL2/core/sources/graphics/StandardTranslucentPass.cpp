@@ -333,9 +333,7 @@ bool cStandardTranslucentPass::Prepare(
           object->GetUniqueCookie(), bounds->GetWorldCenter(),
           (bounds->GetMax() - bounds->GetMin()) * 0.5f, held);
     }
-    // Honour the global refraction setting, as the legacy renderer did.
     const bool refractive = copy != nullptr &&
-                            iRenderer::GetRefractionEnabled() &&
                             material->HasRefraction();
     DrawItem item{object, material, materialId, slot, refractive,
                   lightProbeIndex};
@@ -695,6 +693,8 @@ bool cStandardTranslucentPass::Record(
       uint32_t reflectionOnly;
       // Appended, never reordered: the slang Push must match field for field.
       float clipPlane[4];
+      float focusEnd;
+      float focusScale;
     };
     // A draw goes through the cull only when the pre-pass claimed a slot for
     // it AND bindVertexStreams agrees about indexing. The second half is a
@@ -719,7 +719,9 @@ bool cStandardTranslucentPass::Record(
                 item.lightProbeIndex,
                 (reflectionOnly ? 1u : 0u) | pushFlags,
                 {targets.clipPlane.a, targets.clipPlane.b, targets.clipPlane.c,
-                 targets.clipPlane.d}};
+                 targets.clipPlane.d},
+                targets.focusEnd,
+                targets.focusScale};
       cmd->vk_d3d12_setPushConstants(&mpGraphics->device, *m_program, 0,
                                      sizeof(push), &push);
       if (culled) {

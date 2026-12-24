@@ -107,6 +107,11 @@ public:
     // Half-space the fragment shader keeps, dot(n,p) + d >= 0. A zero normal
     // disables the test, which is what the main viewport passes.
     cPlanef clipPlane{};
+    // Depth of field split: a positive scale draws only the part beyond
+    // focusEnd (before the blur), a negative one the rest (after it). Zero
+    // draws everything, which is what the reflection passes.
+    float focusEnd = 0;
+    float focusScale = 0;
     // Folded into the object-slot cookie, and it MUST differ per view context:
     // the same renderable submitted from two views carries two different model
     // matrices and would otherwise share a slot.

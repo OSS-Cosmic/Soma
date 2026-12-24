@@ -27,8 +27,8 @@ struct PushBlock {
   float sceneAlpha;
   // cStandardLightLevelProbes index, or one of its kNoSensor / kPending.
   uint32_t lightProbeIndex;
-  // Nonzero: blending is disabled and the shader composes against the scene
-  // copy (legacy refraction draw). Kept in lockstep with the slang push block.
+  // Nonzero: the shader composes against the scene copy and replaces the
+  // target, except Mul, which blends by its diffuse alpha. Kept in lockstep with the slang push block.
   uint32_t refractive;
   uint32_t environment;
   float focusEnd;
@@ -173,7 +173,6 @@ bool cStandardParticlePass::Render(
       eTextureWrap_ClampToEdge, eTextureFilter_Bilinear);
   if (!sceneColorSampler)
     return false;
-  const bool refractionEnabled = iRenderer::GetRefractionEnabled();
   // Particles take the per-object light level probe; the shader reads no light buffers.
 
   std::vector<RIProgram::DescriptorBinding> bindings;
@@ -221,9 +220,11 @@ bool cStandardParticlePass::Render(
         material->GetBlendMode() >= eMaterialBlendMode_LastEnum)
       continue;
     uint32_t slot, indexCount;
-    if (scope.environment && scope.environment->indexCount) {
-      slot = scope.environment->slot;
-      indexCount = scope.environment->indexCount;
+    const auto known = scope.submitted ? scope.submitted->find(object)
+                                       : SubmittedDraws::iterator{};
+    if (scope.submitted && known != scope.submitted->end()) {
+      slot = known->second.slot;
+      indexCount = known->second.indexCount;
     } else {
       ScratchGeometry geometry;
       if (object->GetRenderType() == eRenderableType_ParticleEmitter) {
@@ -281,15 +282,15 @@ bool cStandardParticlePass::Render(
         continue;
       }
       indexCount = geometry.indexCount;
-      if (scope.environment)
-        *scope.environment = {slot, indexCount};
+      if (scope.submitted)
+        (*scope.submitted)[object] = {slot, indexCount};
     }
     const auto mode = remapBlend(material->GetBlendMode());
     // Legacy RendererDeferred keys particle pipelines by material DepthTest.
     const bool depthTest = material->GetDepthTest();
-    // Legacy refraction: blend mode None, composed in the shader against a
+    // Legacy refraction: composed in the shader against a
     // copy of everything drawn before this emitter (one copy per emitter).
-    const bool refractive = refractionEnabled && material->HasRefraction();
+    const bool refractive = material->HasRefraction();
     if (refractive) {
       scope.end();
       transition(cmd, target, RI_RESOURCE_STATE_RENDER_TARGET_READ,
@@ -313,7 +314,11 @@ bool cStandardParticlePass::Render(
         &mpGraphics->device, cmd, HASH_INITIAL_VALUE, "Standard.particle",
         MakeParticlePipelineDesc(
             cGraphics::PogoColorFormat, cGraphics::DepthFormat,
-            refractive ? ParticlePipelineDesc::BLEND_REPLACE : mode,
+            // Heat haze (Mul) is masked by its diffuse alpha in the shader.
+            !refractive ? mode
+            : mode == ParticlePipelineDesc::BLEND_MUL
+                ? ParticlePipelineDesc::BLEND_PREMUL_ALPHA
+                : ParticlePipelineDesc::BLEND_REPLACE,
             depthTest));
     m_program->bindBindlessDescriptorSet(
         cmd, &mpGraphics->globalset->m_bindlessSet, 0);

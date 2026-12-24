@@ -35,6 +35,16 @@ namespace hpl {
 		return color;
 	}
 
+	// Retail sizes a particle by its system's world scale: width by the mean of
+	// the X and Z scales, height by the Y scale.
+	inline cVector2f ParticleWorldSizeScale(const cMatrixf& a_mtxWorld)
+	{
+		auto AxisLength = [&](int c) {
+			return cVector3f(a_mtxWorld.m[0][c], a_mtxWorld.m[1][c], a_mtxWorld.m[2][c]).Length();
+		};
+		return cVector2f((AxisLength(0) + AxisLength(2)) * 0.5f, AxisLength(1));
+	}
+
 	// Start -> middle -> end curve over a particle's normalized age afT (0..1),
 	// as used for size, colour and velocity. The middle value holds from
 	// afMiddleTime for afMiddleLength; each ramp is eased on its own.
