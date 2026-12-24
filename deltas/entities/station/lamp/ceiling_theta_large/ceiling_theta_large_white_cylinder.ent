@@ -1,0 +1,80 @@
+<Entity>
+    <ModelData>
+        <Entities>
+            <CylinderLight ID="900" Name="CylinderLight_1" GUID="7837db3c539b40a4" WorldPos="-9.53674e-07 -0.0570011 -0.182622" Rotation="-1.11007 1.5708 -1.56444" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="8" Re_SourceRadius="0.05" FalloffMap="" Gobo="" EmissionProfile="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_paleblue_cylinder_CylinderLight_1_f2a2f5ee.dds" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="1 1 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="15" FalloffPow="2" FlickerFade="false" GoboType="Diffuse" ShadowExcludeCenter="2.98023e-07 0.0791466 -0.054249" ShadowExcludeSize="1.58949 0.43906 0.424292" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="1.25" CapEnds="true">
+                <EmissionBake>
+                    <Emitter Origin="0 -0.0570000038 -0.183000013" Axis="0 -1 0" Radius="0.0500000007" Map="auto" PassOnMiss="false" TubeLength="0" EmitEnds="false" ReceiverDistance="0.5" Layers="2"/>
+                    <Optics IOR="1.50000012" Roughness="0" UseNormalMap="false" NormalStrength="1" Tint="1 1 1" Transmission=""/>
+                    <Bake Size="32" Samples="2" SpotFov="0" Aspect="0" Circular="true"/>
+                    <Faces>
+                        <Rule SubMesh="*" Role="IllumMask" Threshold="0.300000012"/>
+                    </Faces>
+                </EmissionBake>
+            </CylinderLight>
+        </Entities>
+        <Mesh Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large.DAE">
+            <SubMesh ID="0" Name="" GUID="9bcae392da2e4298" WorldPos="0 1.08851e-08 -0.182622" Rotation="3.14159 -0 3.14159" Scale="1 1 1" SubMeshID="0" Tag="" Active="true" Material=""/>
+        </Mesh>
+        <Bones/>
+        <Shapes>
+            <BodyShape ID="1" Name="Shape_1" GUID="ba9f3a11e7d4077b" WorldPos="4.72417e-08 -0.0572971 -0.176559" Rotation="1.5708 7.16913e-07 5.27556e-07" Scale="0.14 1.55 0.14" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="-1.60475e-09 -0.0886711 0.002884" RelativeRotation="1.5708 -0 1.90241e-14" RelativeScale="0.14 1.55 0.14"/>
+            <BodyShape ID="3" Name="Shape_2" GUID="9da39299a0b26563" WorldPos="1.28791e-08 2.04891e-07 -0.182327" Rotation="1.42691e-06 7.16913e-07 5.27556e-07" Scale="0.38 0.11 1.57" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-1.60475e-09 -0.0313738 -0.002884" RelativeRotation="0 -0 1.4534e-14" RelativeScale="0.38 0.11 1.57"/>
+            <BodyShape ID="4" Name="Shape_3" GUID="fdfaee1d6608ea61" WorldPos="-4.72417e-08 0.120045 -0.17785" Rotation="1.42691e-06 7.16913e-07 5.27556e-07" Scale="0.34 0.13 0.87" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-1.60487e-09 0.0886711 0.00159302" RelativeRotation="0 8.35933e-14 6.76464e-15" RelativeScale="0.34 0.13 0.87"/>
+        </Shapes>
+        <Bodies>
+            <Body ID="5" Name="Body_1" GUID="6fc2b5f2bc50fe41" WorldPos="0 0.031374 -0.179443" Rotation="1.42691e-06 7.16913e-07 5.27556e-07" Scale="1 1 1" Tag="" Active="true" Material="Metal Robust" Mass="0" AngularDamping="0.1" LinearDamping="0.1" MaxAngularSpeed="20" MaxLinearSpeed="20" BuoyancyDensityMul="1" BlocksSound="false" ContinuousCollision="true" CanAttachCharacter="false" PushedByCharacterGravity="false" CollideCharacter="true" CollideNonCharacter="true" Volatile="false" UseSurfaceEffects="true" HasGravity="true">
+                <Shape ID="4"/>
+                <Shape ID="3"/>
+                <Shape ID="1"/>
+            </Body>
+        </Bodies>
+        <Joints/>
+        <Animations/>
+        <ProcAnimations/>
+    </ModelData>
+    <UserDefinedVariables EntityType="Prop_Lamp">
+        <Var Name="Health" Value="100"/>
+        <Var Name="Toughness" Value="0"/>
+        <Var Name="MaxInteractDistance" Value="0"/>
+        <Var Name="EventTag" Value=""/>
+        <Var Name="ShowHints" Value="true"/>
+        <Var Name="LifeLength" Value="0"/>
+        <Var Name="DissolveDuringLifeDecrease" Value="true"/>
+        <Var Name="BlocksLineOfSight" Value="true"/>
+        <Var Name="MainPhysicsBody" Value=""/>
+        <Var Name="CustomScriptFile" Value=""/>
+        <Var Name="CustomScriptClass" Value=""/>
+        <Var Name="ShowMesh" Value="true"/>
+        <Var Name="DissolveOnDestruction" Value="false"/>
+        <Var Name="DissolveTime" Value="1.0"/>
+        <Var Name="RandomizeAnimationStart" Value="true"/>
+        <Var Name="EffectsOnSound" Value=""/>
+        <Var Name="EffectsOffSound" Value=""/>
+        <Var Name="EffectsOnTime" Value="1"/>
+        <Var Name="EffectsOffTime" Value="1"/>
+        <Var Name="StaticMoveCheckCollision" Value="false"/>
+        <Var Name="StaticMoveStartSound" Value=""/>
+        <Var Name="StaticMoveStopSound" Value=""/>
+        <Var Name="StaticMoveLoopSound" Value=""/>
+        <Var Name="BreakActive" Value="false"/>
+        <Var Name="BreakOnlyOnMainBody" Value="false"/>
+        <Var Name="BreakDestroyJoints" Value="false"/>
+        <Var Name="BreakMinEnergy" Value="100"/>
+        <Var Name="BreakEntity" Value=""/>
+        <Var Name="BreakEntityAlignBody" Value=""/>
+        <Var Name="BreakSound" Value=""/>
+        <Var Name="BreakParticleSystem" Value=""/>
+        <Var Name="BreakImpulse" Value="4"/>
+        <Var Name="CanBeLitByPlayer" Value="false"/>
+        <Var Name="CanBeGrabbed" Value="false"/>
+        <Var Name="FlickerMinOnTime" Value="0.05"/>
+        <Var Name="FlickerMaxOnTime" Value="0.15"/>
+        <Var Name="FlickerMinOffTime" Value="0.75"/>
+        <Var Name="FlickerMaxOffTime" Value="3.5"/>
+        <Var Name="FlickerFade" Value="false"/>
+        <Var Name="FlickerOnSound" Value="level_amb_shared_machines/misc/lights/fluorescent_light_flicker"/>
+        <Var Name="FlickerOffSound" Value=""/>
+        <Var Name="FlickerOnPS" Value=""/>
+        <Var Name="FlickerOffPS" Value=""/>
+    </UserDefinedVariables>
+</Entity>

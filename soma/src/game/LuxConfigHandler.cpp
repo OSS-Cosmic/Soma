@@ -162,6 +162,8 @@ void cLuxConfigHandler::LoadUserConfig(cConfigFile* apConfig)
 	/////////////////////
 	// Graphics
 	mfGamma =				apConfig->GetFloat("Graphics", "Brightness", mfGamma);
+	// The first load runs before the engine is created (InitMainConfig).
+	if(Interface<cEngine>::Get()) Interface<cEngine>::Get()->GetGui()->SetDisplayGamma(mfGamma);
 	mlTextureQuality =		apConfig->GetInt("Graphics", "TextureQuality", mlTextureQuality);
 	mlTextureFilter =		std::clamp(apConfig->GetInt("Graphics", "TextureFilter", mlTextureFilter), 0, (int)eTextureFilter_Trilinear);
 	mfTextureAnisotropy =	apConfig->GetFloat("Graphics", "TextureAnisotropy", mfTextureAnisotropy);
@@ -438,6 +440,9 @@ void cLuxConfigHandler::SetRenderScale(float afScale)
 void cLuxConfigHandler::SetGamma(float afX)
 {
 	mfGamma = afX;
+
+	// The menu's calibration image is UI, which the tonemap does not touch.
+	if(Interface<cEngine>::Get()) Interface<cEngine>::Get()->GetGui()->SetDisplayGamma(mfGamma);
 
 	// Live-apply to the active map's tonemap effect (if a map is loaded) and to
 	// the main-menu background scene's tonemap.

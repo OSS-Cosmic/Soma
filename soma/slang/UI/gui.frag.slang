@@ -17,6 +17,7 @@ struct GuiPass
     float4x4 mvp;
     float4   clipPlane[4];
     int      textureConfig;
+    float    gamma; // user display gamma, read when textureConfig bit 2 is set
 };
 
 [vk::binding(0, 0)]
@@ -31,6 +32,7 @@ Texture2D<float4> diffuseMap;
 // textureConfig bitfield (mirrors gui.resource.glsl helpers).
 static bool HasDiffuse(int cfg)    { return (cfg & (1 << 0)) != 0; }
 static bool HasClipPlanes(int cfg) { return (cfg & (1 << 1)) != 0; }
+static bool HasGamma(int cfg)      { return (cfg & (1 << 2)) != 0; }
 
 struct PSIn
 {
@@ -64,6 +66,13 @@ PSOut psMain(PSIn pin)
     if (HasDiffuse(pass.textureConfig))
     {
         color *= diffuseMap.Sample(diffuseSampler, pin.v_texcoord);
+    }
+
+    // Gamma calibration image: the UI draws after the tonemap, so apply the
+    // same curve as posteffect_tonemap.frag.slang here.
+    if (HasGamma(pass.textureConfig))
+    {
+        color.rgb = pow(saturate(color.rgb), (1.0f / max(pass.gamma, 1e-4f)).xxx);
     }
 
     PSOut o;

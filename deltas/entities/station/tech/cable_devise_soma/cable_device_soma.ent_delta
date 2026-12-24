@@ -2,10 +2,6 @@
     <Modify Category="Mesh" ID="0" Name="cable_device_soma">
         <SetAttr Active="true" SubMeshID="0" Tag="" />
     </Modify>
-    <Remove Category="Shapes" ID="1" Name="Shape_1" />
-    <Add Category="Shapes">
-        <BodyShape Name="Shape_1" WorldPos="-0.0240002 -0.0290012 -0.00699997" Rotation="1.49012e-08 -2.08616e-07 -1.78814e-07" Scale="0.52 0.62 0.4" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0 0" RelativeRotation="0 -0 0" RelativeScale="0.52 0.62 0.4" />
-    </Add>
     <Modify Category="Bodies" ID="2" Name="tech_cable_devise_soma_prop_rigid">
         <SetAttr Active="true" Tag="" />
     </Modify>

@@ -14,18 +14,6 @@
         <RemoveAttr Name="ModStamp" />
         <RemoveAttr Name="TriCount" />
     </Modify>
-    <Remove Category="Shapes" ID="2" Name="ShapeBox_1" />
-    <Add Category="Shapes">
-        <BodyShape Name="ShapeBox_1" WorldPos="-2.38045 4.8238 -2.37911" Rotation="0.253263 -0.75188 -0.362218" Scale="0.252431 0.150011 0.69021" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 3.3861e-41 -0.14923" RelativeRotation="1.5708 -1.20858 -1.5708" RelativeScale="0.184377 0.147477 8.70234e+11" />
-    </Add>
-    <Remove Category="Shapes" ID="11" Name="ShapeBox_2" />
-    <Add Category="Shapes">
-        <BodyShape Name="ShapeBox_2" WorldPos="-2.0817 4.73111 -2.22167" Rotation="2.87979 -0.785397 -3.14159" Scale="0.0413148 0.0678446 0.454299" ShapeType="Box" Tag="" Active="true" RelativeTranslation="1.47136e-43 1.55544e-43 1.21913e-43" RelativeRotation="0 -0 0" RelativeScale="0 0 0" />
-    </Add>
-    <Remove Category="Shapes" ID="12" Name="ShapeBox_3" />
-    <Add Category="Shapes">
-        <BodyShape Name="ShapeBox_3" WorldPos="-2.22272 4.73111 -2.08065" Rotation="2.87979 -0.785397 -3.14159" Scale="0.0413148 0.0678446 0.454299" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.00835514 -0.0463452 0.14923" RelativeRotation="2.87979 -0.785398 -3.14159" RelativeScale="0.0413148 0.0678446 0.454299" />
-    </Add>
     <Modify Category="Bodies" ID="13" Name="Body_1">
         <SetAttr Active="true" Tag="" />
         <RemoveAttr Name="BlocksLight" />

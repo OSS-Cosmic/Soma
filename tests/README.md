@@ -24,6 +24,7 @@ out of scope.
 - `FsrUpscalerParamsTests`
 - `BindlessPoolTests`
 - `FileSearcherTests`
+- `TextPatchTests`
 - `ResourceCacheTests`
 - `FluidStudiosMemoryTests`
 - `FluidStudiosMemoryTestsNoBacktrace`

@@ -1423,6 +1423,15 @@ def command_diff(args):
                 continue
         if patch_text is None:
             unchanged += 1
+            # The game patches scripts as it loads them, so an original with its
+            # patch installed beside it still stands for that patch.
+            installed = text_patch_path_for(relative, args.modified_dir)
+            if os.path.isfile(installed) and os.path.isfile(out_path):
+                if not filecmp.cmp(installed, out_path, shallow=False):
+                    warn("%s differs from the one installed in '%s'; keeping the delta "
+                         "tree's" % (os.path.relpath(out_path, args.out), args.modified_dir))
+                kept_overlays.append(os.path.relpath(out_path, args.out))
+                continue
             if os.path.isfile(out_path):
                 if args.prune:
                     os.remove(out_path)

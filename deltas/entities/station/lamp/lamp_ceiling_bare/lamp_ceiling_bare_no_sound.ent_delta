@@ -1,0 +1,50 @@
+<EntDelta Version="1" Target="entities/station/lamp/lamp_ceiling_bare/lamp_ceiling_bare_no_sound.ent">
+    <Modify Category="Mesh" ID="0" Name="Line006">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Remove Category="Shapes" ID="5" Name="ShapeCylinder_1" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeCylinder_1" WorldPos="6.77626e-21 -0.182386 -2.36414e-26" Rotation="1.5708 3.48886e-06 6.82121e-13" Scale="0.113935 1.24698 0.113935" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="6.77626e-21 0 0" RelativeRotation="1.5708 -0 2.51719e-20" RelativeScale="0.113935 1.24698 0.113935" />
+    </Add>
+    <Modify Category="Bodies" ID="6" Name="Body_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="BlocksLight" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+    </Modify>
+    <Modify Category="Entities" ID="1" Name="Billboard_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="2" Name="Billboard_2">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="3" Name="Billboard_3">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="4" Name="Billboard_4">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+</EntDelta>

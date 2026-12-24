@@ -1,0 +1,19 @@
+<EntDelta Version="1" Target="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter.ent">
+    <Modify Category="Mesh" ID="0" Name="ceiling_shutter_large_noshutter">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Remove Category="Shapes" ID="1" Name="Shape_1" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_1" WorldPos="0 -0.130872 0" Rotation="-1.50995e-07 -0 1.50996e-07" Scale="2 0.247357 2.00886" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0 0" RelativeRotation="0 -0 0" RelativeScale="2 0.247357 2.00886" />
+    </Add>
+    <Modify Category="Bodies" ID="2" Name="Body_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="BlocksLight" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+    </Modify>
+    <Remove Category="Entities" ID="3" Name="PointLight_1" />
+</EntDelta>

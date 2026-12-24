@@ -51,13 +51,21 @@ The native Windows equivalents are:
 
 - `--game-dir <path>` — installed SOMA game data directory, the one holding `resources.cfg` (fallback: `SOMA_GAME_DIRECTORY`; `deploy.sh` then tries `$HOME/GOG Games/SOMA/game`, `deploy.ps1` has no default)
 - `--config release|debug|all` — output directories to stage (default: all that exist)
-- `--resources copy|merge|none` — `copy` (default) places the `.map_delta` / `.ent_delta` overlay next to the retail files and the engine applies it at load; `merge` bakes the deltas into the deployed `.map` / `.ent` files with `scripts/mapdelta.py` (originals kept as `<file>.mapdelta-orig`) and copies only the non-delta assets
+- `--resources copy|merge|none` — `copy` (default) places the `.map_delta` / `.ent_delta` / `.hps_patch` overlay next to the retail files and the engine applies it at load; `merge` bakes the deltas into the deployed `.map` / `.ent` files with `scripts/mapdelta.py` (originals kept as `<file>.mapdelta-orig`) and copies only the non-delta assets
 - `--overlay <dir>` — overlay to deploy (default: `deltas`)
 - `--no-game-assets` — skip the install copy and refresh only the Redux resources
 
 Game assets skip the retail `Soma.bin.*` / `ModLauncher.bin.*` binaries and macOS `.app` bundles, `lib64/`, the GOG `goggame-*` metadata (and the macOS install's `Contents/` folder), and files ending in `.rar`, `.pdf`, `.dll`, or `.exe`; nothing is written into the game installation. On macOS the deploy also copies `libfmodex.dylib` and `libfmodevent.dylib` from the install's `Soma.app/Contents/Frameworks` into `<Config>/libs/`. SOMA's sound events play through that FMOD Ex runtime, which exists only for x86_64, so the arm64 game runs it in `SomaFmodHost` (built with the game, x86_64) under Rosetta 2. Without Rosetta (`softwareupdate --install-rosetta --agree-to-license`) or those libraries, sound events are silent. Files the Redux step placed are listed in `<Config>/.redux_overlay_manifest`, and files no longer placed (deleted assets, or delta files after switching to `merge`) are removed on the next run.
 
 To regenerate an overlay from edited game files, run `python3 scripts/mapdelta.py diff <retail game> build-premake/soma/Release --out deltas --prune`. It writes the `.map_delta` / `.ent_delta` patches and copies files the retail game lacks (such as new `.ent` prefabs) beside them, so they deploy with the overlay. It also copies textures those files name that the retail game lacks (baked light textures), and refuses any file identical to a retail one. Files the build got from another overlay (listed in its `.redux_overlay_manifest`) are skipped, and `--prune` keeps patches that are only installed beside an unedited map. It records everything in `deltas/generation-report.json`. Pass `--no-new-files` to only report new files.
+
+Script edits ship as `.hps_patch` files, which hold only the changed lines. The game applies one in memory when it loads the script beside it, and only if that script is exactly the version the patch was made from. Any other version, such as one you have edited, is used as it is, with a warning in `hpl.log`.
+
+After a default deploy the scripts on disk are the originals. Write the patches into them before editing one, or the next `diff` will hold only your new edits:
+
+```
+python3 scripts/mapdelta.py apply build-premake/soma/Release deltas --in-place --backup --text-only
+```
 
 The level editor does not apply `.map_delta` files. To preview or edit patched maps, write the deltas into the build's own map files first:
 

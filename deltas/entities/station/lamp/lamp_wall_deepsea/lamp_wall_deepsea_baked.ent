@@ -1,0 +1,91 @@
+<Entity>
+    <EditorSession>
+        <Performance LightsActive="true" PSActive="true" WorldReflection="true" CamClipPlanes="0.05 1000" ShowFog="true" ShowSkybox="true"/>
+        <ViewportConfig GridSnap="false" GridSnapSeparation="0.25" UsingEnlargedViewport="false" GAmbientLight="false" BGColor="0.2 0.2 0.2 1" SelectedViewport="0">
+            <Viewport RenderMode="1" Preset="0" ShowGrid="true" ShowAxes="true" CameraPosition="0 0 180" CameraTarget="0 0 0" CameraZoom="0" GridHeight="0" GridPlane="2" UsingLTCam="false"/>
+            <Viewport RenderMode="1" Preset="1" ShowGrid="true" ShowAxes="true" CameraPosition="180 0 0" CameraTarget="0 0 0" CameraZoom="0" GridHeight="0" GridPlane="0" UsingLTCam="false"/>
+            <Viewport RenderMode="1" Preset="2" ShowGrid="true" ShowAxes="true" CameraPosition="0 180 0" CameraTarget="0 0 0" CameraZoom="0" GridHeight="0" GridPlane="1" UsingLTCam="false"/>
+            <Viewport RenderMode="0" Preset="3" ShowGrid="true" ShowAxes="true" CameraPosition="10 10 10" CameraTarget="0 0 0" CameraZoom="1.06013" GridHeight="0" GridPlane="1" UsingLTCam="false"/>
+        </ViewportConfig>
+    </EditorSession>
+    <ModelData>
+        <Entities>
+            <PointLight ID="900" Name="PointLight_1" GUID="e8860d9cd6914c6a" WorldPos="0 0.006 0.125" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7" Re_SourceRadius="0.015" FalloffMap="" Gobo="" EmissionProfile="" BakeSource="true" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="1 1 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="3" FalloffPow="1" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0">
+                <EmissionBake>
+                    <Emitter Origin="0 0.006 0.125" Axis="0 0 1" Shape="auto" Size="0 0 0" Radius="0.015" Map="auto" PassOnMiss="false" TubeLength="0" EmitEnds="false" ReceiverDistance="0.5" Layers="2"/>
+                    <Optics IOR="1.5" Roughness="0" UseNormalMap="false" NormalStrength="1" Tint="1 1 1" Transmission=""/>
+                    <Bake Mode="Glass" With="" Size="128" Samples="16" SpotFov="0" Aspect="0" Circular="false"/>
+                    <Faces>
+                        <Rule SubMesh="*" Role="IllumMask" Threshold="0.3"/>
+                    </Faces>
+                </EmissionBake>
+            </PointLight>
+            <BakedLight ID="901" Name="PointLight_1_Baked_polySurface23" GUID="fc748990da7c1a46" WorldPos="0.000201338 0.00680721 0.135559" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7" Re_SourceRadius="0.015" FalloffMap="" Gobo="" EmissionProfile="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_PointLight_1_sm0_27463823.dds" GlassEmission="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_PointLight_1_sm0_glow_c9610a57.dds" GlassLobe="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_PointLight_1_sm0_lobe_5d67dc00.dds" GlassSource="PointLight_1" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="1 1 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="3" FalloffPow="1" FlickerFade="false" GoboType="Diffuse" ShadowExcludeCenter="-0.000201338 -0.00759722 -0.0491099" ShadowExcludeSize="0.492368 0.722928 0.193422" GlassBulbCenter="-0.000201338 -0.000807211 -0.0105594" GlassBulbSize="0.05 0.05 0.05" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceSize="0.402761 0.402614 0.0560803" SubMesh="polySurface23" SubMeshIndex="0"/>
+        </Entities>
+        <Mesh Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea.dae">
+            <SubMesh ID="0" Name="polySurface23" GUID="24ad9e745371954c" WorldPos="0 -0.35079 0.0199605" Rotation="0 0 0" Scale="1 1 1" SubMeshID="0" Tag="" Active="true" Material=""/>
+        </Mesh>
+        <Bones/>
+        <Shapes>
+            <BodyShape ID="1" Name="ShapeCylinder_1" GUID="4e851a2c2d52f918" WorldPos="0 0 0.0903299" Rotation="1.5708 -0 0" Scale="0.245 0.18 0" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="0 0 0.035" RelativeRotation="1.5708 -0 0" RelativeScale="0.245 0.18 0"/>
+            <BodyShape ID="2" Name="ShapeBox_1" GUID="4c6de45cad85f8a1" WorldPos="0 0 0.0203299" Rotation="0 0 0" Scale="0.15 0.71 0.04" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0 -0.035" RelativeRotation="0 -0 0" RelativeScale="0.15 0.71 0.04"/>
+        </Shapes>
+        <Bodies>
+            <Body ID="3" Name="station_lamp_wall_deepsea_lamp" GUID="31ea4ade00c0bdad" WorldPos="0 0 0.0553299" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" Material="Metal Hollow" Mass="0" AngularDamping="0.1" LinearDamping="0.1" MaxAngularSpeed="20" MaxLinearSpeed="20" BuoyancyDensityMul="1" BlocksSound="false" ContinuousCollision="true" CanAttachCharacter="false" PushedByCharacterGravity="false" CollideCharacter="true" CollideNonCharacter="true" Volatile="false" UseSurfaceEffects="true" HasGravity="false">
+                <Children>
+                    <Child ID="0"/>
+                </Children>
+                <Shape ID="1"/>
+                <Shape ID="2"/>
+            </Body>
+        </Bodies>
+        <Joints/>
+        <Animations/>
+    </ModelData>
+    <UserDefinedVariables EntityType="Prop_Lamp">
+        <Var Name="Health" Value="100"/>
+        <Var Name="Toughness" Value="0"/>
+        <Var Name="MaxInteractDistance" Value="0"/>
+        <Var Name="EventTag" Value=""/>
+        <Var Name="ShowHints" Value="true"/>
+        <Var Name="LifeLength" Value="0"/>
+        <Var Name="DissolveDuringLifeDecrease" Value="true"/>
+        <Var Name="BlocksLineOfSight" Value="true"/>
+        <Var Name="MainPhysicsBody" Value=""/>
+        <Var Name="CustomScriptFile" Value=""/>
+        <Var Name="CustomScriptClass" Value=""/>
+        <Var Name="ShowMesh" Value="true"/>
+        <Var Name="DissolveOnDestruction" Value="false"/>
+        <Var Name="DissolveTime" Value="1.0"/>
+        <Var Name="RandomizeAnimationStart" Value="true"/>
+        <Var Name="EffectsOnSound" Value=""/>
+        <Var Name="EffectsOffSound" Value=""/>
+        <Var Name="EffectsOnTime" Value="0.2"/>
+        <Var Name="EffectsOffTime" Value="0.2"/>
+        <Var Name="StaticMoveCheckCollision" Value="false"/>
+        <Var Name="StaticMoveStartSound" Value=""/>
+        <Var Name="StaticMoveStopSound" Value=""/>
+        <Var Name="StaticMoveLoopSound" Value=""/>
+        <Var Name="StaticMoveLoopSoundFade" Value="true"/>
+        <Var Name="BreakActive" Value="false"/>
+        <Var Name="BreakOnlyOnMainBody" Value="false"/>
+        <Var Name="BreakDestroyJoints" Value="false"/>
+        <Var Name="BreakMinEnergy" Value="100"/>
+        <Var Name="BreakEntity" Value=""/>
+        <Var Name="BreakEntityAlignBody" Value=""/>
+        <Var Name="BreakSound" Value=""/>
+        <Var Name="BreakParticleSystem" Value=""/>
+        <Var Name="BreakImpulse" Value="4"/>
+        <Var Name="CanBeLitByPlayer" Value="false"/>
+        <Var Name="CanBeGrabbed" Value="falsDrainCallbacke"/>
+        <Var Name="FlickerMinOnTime" Value="0.05"/>
+        <Var Name="FlickerMaxOnTime" Value="1"/>
+        <Var Name="FlickerMinOffTime" Value="0.025"/>
+        <Var Name="FlickerMaxOffTime" Value="0.15"/>
+        <Var Name="FlickerFade" Value="false"/>
+        <Var Name="FlickerOnSound" Value=""/>
+        <Var Name="FlickerOffSound" Value=""/>
+        <Var Name="FlickerOnPS" Value=""/>
+        <Var Name="FlickerOffPS" Value=""/>
+    </UserDefinedVariables>
+</Entity>

@@ -97,6 +97,8 @@ namespace hpl {
 		eGuiMaterial_Additive,
 		eGuiMaterial_Modulative,
 		eGuiMaterial_PremulAlpha,
+		// Alpha, with the tonemap's display gamma applied (gamma calibration image).
+		eGuiMaterial_GammaPreview,
 		eGuiMaterial_LastEnum,
 	};
 	

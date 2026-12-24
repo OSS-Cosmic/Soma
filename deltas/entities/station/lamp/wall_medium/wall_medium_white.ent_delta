@@ -3,10 +3,6 @@
         <SetAttr Active="true" SubMeshID="0" Tag="" />
         <RemoveAttr Name="TriCount" />
     </Modify>
-    <Remove Category="Shapes" ID="1" Name="Shape_1" />
-    <Add Category="Shapes">
-        <BodyShape Name="Shape_1" WorldPos="0 0 -0.0437431" Rotation="-8.82646e-08 1.295e-11 -3.57628e-06" Scale="1.02582 0.364497 0.210984" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0 0" RelativeRotation="0 -0 1.58056e-18" RelativeScale="1.02582 0.364497 0.210984" />
-    </Add>
     <Modify Category="Bodies" ID="2" Name="Body_1">
         <SetAttr Active="true" Tag="" />
         <RemoveAttr Name="BlocksLight" />

@@ -1,0 +1,21 @@
+<EntDelta Version="1" Target="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging.ent">
+    <Modify Category="Mesh" ID="0" Name="Mesh__2_">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Remove Category="Shapes" ID="3" Name="Shape_1" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_1" WorldPos="0.0571871 -0.537472 1.01345e-07" Rotation="-4.12674e-20 -3.54449e-06 1.13999e-14" Scale="0.348047 2.07728 0.260236" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.0285922 0.641394 3.55271e-13" RelativeRotation="0 -0 -5.97047e-22" RelativeScale="0.348047 2.07728 0.260236" />
+    </Add>
+    <Remove Category="Shapes" ID="4" Name="Shape_2" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_2" WorldPos="2.80328e-06 -1.82026 -1.01345e-07" Rotation="-4.12674e-20 -3.54449e-06 1.13999e-14" Scale="0.568104 0.471961 0.568104" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="-0.0285922 -0.64139 0" RelativeRotation="0 0 0" RelativeScale="0.568104 0.471961 0.568104" />
+    </Add>
+    <Modify Category="Bodies" ID="5" Name="Body_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="BlocksLight" />
+        <RemoveAttr Name="ModStamp" />
+    </Modify>
+    <Remove Category="Entities" ID="6" Name="PointLight_1" />
+</EntDelta>

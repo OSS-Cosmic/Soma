@@ -1,0 +1,88 @@
+<Entity>
+    <ModelData>
+        <Entities>
+            <AreaLight ID="40" Name="AreaLight_1" WorldPos="0.1344 -0.0283 0" Rotation="0 0 -1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="0.08" Radius="5" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 1 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.055" SourceHeight="1.2" BarnDoorAngle="0.785398" BarnDoorLength="0.02" Disk="false" SourceTexture=""/>
+            <Billboard ID="11" Name="Billboard_1" WorldPos="0.128861 -0.673469 1.90735e-06" Rotation="3.14159 1.51843 3.14159" BillboardType="FixedAxis" MaterialFile="D:/work/svn_soma/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="4.5 1.5" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.2" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="13" Name="Billboard_2" WorldPos="0.128861 -0.673469 1.90735e-06" Rotation="2.0191e-06 1.51844 2.16103e-06" BillboardType="FixedAxis" MaterialFile="D:/work/svn_soma/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="4.5 1.5" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.2" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <ParticleSystem ID="16" Name="ParticleSystem_3" WorldPos="0.404948 -0.144498 1.90735e-06" Rotation="-5.50232e-20 -4.72599e-06 1.13999e-14" Scale="1 1 1" File="D:/work/svn_soma/redist/particles/dust/dust_light_tiny.ps" Tag="" Active="true" Color="1 1 1 1" FadeAtDistance="true" MinFadeDistanceStart="0" MaxFadeDistanceStart="10" MinFadeDistanceEnd="0" MaxFadeDistanceEnd="16"/>
+        </Entities>
+        <Mesh Filename="entities/station/lamp/lamp_wall_sign/lamp_wall_sign.dae">
+            <SubMesh ID="0" Name="polySurface2" WorldPos="0 0 0" Rotation="0 0 0" Scale="1 1 1" SubMeshID="0" Tag="" Active="true" Material="entities/station/lamp/lamp_wall_sign/lamp_wall_sign.mat"/>
+        </Mesh>
+        <Bones/>
+        <Shapes>
+            <BodyShape ID="1" Name="ShapeBox_1" WorldPos="0.00600001 -0.00142509 1.21737e-06" Rotation="-5.50232e-20 -4.72599e-06 1.13999e-14" Scale="0.012 0.05 1.253" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.0640195 -0.00221259 -0.000183493" RelativeRotation="0 0 0" RelativeScale="0.012 0.05 1.253"/>
+            <BodyShape ID="2" Name="ShapeCylinder_1" WorldPos="0.134039 0.0025354 1.82247e-06" Rotation="-1.5708 -4.72599e-06 1.13999e-14" Scale="0.04 1.22659 0.04" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="0.0640195 0.0017479 -0.000183493" RelativeRotation="-1.5708 0 0" RelativeScale="0.04 1.22659 0.04"/>
+            <BodyShape ID="3" Name="ShapeCylinder_2" WorldPos="0.0570584 0.0025354 -0.603632" Rotation="-2.43925 1.5708 -0.868459" Scale="0.01 0.1 0.01" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="-0.012964 0.0017479 -0.603817" RelativeRotation="2.35619 1.5708 -2.3562" RelativeScale="0.01 0.1 0"/>
+            <BodyShape ID="4" Name="ShapeCylinder_3" WorldPos="0.0569972 0.00300009 0.604001" Rotation="-2.43925 1.5708 -0.868459" Scale="0.01 0.1 0.01" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="-0.0130195 0.00221259 0.603817" RelativeRotation="2.35619 1.5708 -2.3562" RelativeScale="0.01 0.1 0"/>
+        </Shapes>
+        <Bodies>
+            <Body ID="5" Name="Body_1" WorldPos="0.0700195 0.000787497 0.000185013" Rotation="-5.50232e-20 -4.72599e-06 1.13999e-14" Scale="1 1 1" Tag="" Active="true" Material="Metal Hollow" Mass="0" AngularDamping="0.1" LinearDamping="0.1" MaxAngularSpeed="20" MaxLinearSpeed="20" BuoyancyDensityMul="1" BlocksSound="false" ContinuousCollision="true" CanAttachCharacter="false" PushedByCharacterGravity="false" CollideCharacter="true" CollideNonCharacter="true" Volatile="false" UseSurfaceEffects="true" HasGravity="false">
+                <Children>
+                    <Child ID="10"/>
+                    <Child ID="9"/>
+                    <Child ID="11"/>
+                    <Child ID="13"/>
+                    <Child ID="16"/>
+                    <Child ID="0"/>
+                    <Child ID="26"/>
+                </Children>
+                <Shape ID="1"/>
+                <Shape ID="2"/>
+                <Shape ID="4"/>
+                <Shape ID="3"/>
+            </Body>
+        </Bodies>
+        <Joints/>
+        <Animations/>
+        <ProcAnimations/>
+    </ModelData>
+    <UserDefinedVariables EntityType="Prop_Lamp">
+        <Var Name="Health" Value="100"/>
+        <Var Name="Toughness" Value="0"/>
+        <Var Name="MaxInteractDistance" Value="0"/>
+        <Var Name="EventTag" Value=""/>
+        <Var Name="ShowHints" Value="true"/>
+        <Var Name="LifeLength" Value="0"/>
+        <Var Name="DissolveDuringLifeDecrease" Value="true"/>
+        <Var Name="BlocksLineOfSight" Value="true"/>
+        <Var Name="MainPhysicsBody" Value=""/>
+        <Var Name="NoGravityWhenUnderwater" Value="false"/>
+        <Var Name="DisableFreezeAtStart" Value="false"/>
+        <Var Name="CustomScriptFile" Value=""/>
+        <Var Name="CustomScriptClass" Value=""/>
+        <Var Name="ShowMesh" Value="true"/>
+        <Var Name="DissolveOnDestruction" Value="false"/>
+        <Var Name="DissolveTime" Value="1.0"/>
+        <Var Name="RandomizeAnimationStart" Value="true"/>
+        <Var Name="EffectsOnSound" Value=""/>
+        <Var Name="EffectsOffSound" Value=""/>
+        <Var Name="EffectsOnTime" Value="0.2"/>
+        <Var Name="EffectsOffTime" Value="0.2"/>
+        <Var Name="StaticMoveCheckCollision" Value="false"/>
+        <Var Name="StaticMoveStartSound" Value=""/>
+        <Var Name="StaticMoveStopSound" Value=""/>
+        <Var Name="StaticMoveLoopSound" Value=""/>
+        <Var Name="StaticMoveLoopSoundFade" Value="true"/>
+        <Var Name="BreakActive" Value="false"/>
+        <Var Name="BreakOnlyOnMainBody" Value="false"/>
+        <Var Name="BreakDestroyJoints" Value="false"/>
+        <Var Name="BreakMinEnergy" Value="100"/>
+        <Var Name="BreakEntity" Value=""/>
+        <Var Name="BreakEntityAlignBody" Value=""/>
+        <Var Name="BreakSound" Value=""/>
+        <Var Name="BreakParticleSystem" Value=""/>
+        <Var Name="BreakImpulse" Value="4"/>
+        <Var Name="CanBeLitByPlayer" Value="false"/>
+        <Var Name="CanBeGrabbed" Value="falsDrainCallbacke"/>
+        <Var Name="FlickerMinOnTime" Value="0.05"/>
+        <Var Name="FlickerMaxOnTime" Value="1"/>
+        <Var Name="FlickerMinOffTime" Value="0.025"/>
+        <Var Name="FlickerMaxOffTime" Value="0.15"/>
+        <Var Name="FlickerFade" Value="false"/>
+        <Var Name="FlickerOnSound" Value=""/>
+        <Var Name="FlickerOffSound" Value=""/>
+        <Var Name="FlickerOnPS" Value=""/>
+        <Var Name="FlickerOffPS" Value=""/>
+    </UserDefinedVariables>
+</Entity>

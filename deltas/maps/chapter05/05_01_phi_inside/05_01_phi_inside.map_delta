@@ -17,8 +17,6 @@
     <Remove Category="Entities" ID="335545214" Name="PointLight_94" />
     <Remove Category="Entities" ID="335545216" Name="PointLight_96" />
     <Remove Category="Entities" ID="335545219" Name="SpotLight_1" />
-    <Remove Category="Entities" ID="335545220" Name="PointLight_1" />
-    <Remove Category="Entities" ID="335545221" Name="PointLight_4" />
     <Remove Category="Entities" ID="335545222" Name="SpotLight_18" />
     <Remove Category="Entities" ID="335545223" Name="SpotLight_19" />
     <Remove Category="Entities" ID="335545224" Name="SpotLight_20" />
@@ -61,6 +59,14 @@
     <Modify Category="Entities" ID="335545207" Name="BoxLight_25">
         <SetAttr Size="1 1 1" WorldPos="-44 2.75 14.5" />
     </Modify>
+    <Remove Category="Entities" ID="335545220" Name="PointLight_1" />
+    <Add Category="Entities">
+        <CylinderLight Name="PointLight_1" WorldPos="-41.9693 6.0829 12.75" Rotation="-1.5708 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="4" FalloffMap="" Gobo="entities/station/lamp/wall_medium/wall_medium_half_gobo.dds" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.742 0.982 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="1" FalloffPow="2" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="0.64" CapEnds="true" />
+    </Add>
+    <Remove Category="Entities" ID="335545221" Name="PointLight_4" />
+    <Add Category="Entities">
+        <CylinderLight Name="PointLight_4" WorldPos="-42.5548 6.0829 12.75" Rotation="-1.5708 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7.5" Re_SourceRadius="0.02" FalloffMap="" Gobo="entities/station/lamp/wall_medium/wall_medium_half_gobo.dds" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.742 0.982 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="1.2" FalloffPow="5" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="0.64" CapEnds="true" />
+    </Add>
     <Modify Category="Entities" ID="335545240" Name="SH_lower_floor_power_pack">
         <SetAttr Size="1 1 1" />
     </Modify>
@@ -148,8 +154,4 @@
     <Modify Category="Entities" ID="335549302" Name="lamp_lower_special_lowpower_10">
         <SetVar Name="EffectColorMul" Value="1.5 0 0 1" />
     </Modify>
-    <Add Category="Entities">
-        <CylinderLight Name="PointLight_4" WorldPos="-42.5548 6.0829 12.75" Rotation="-1.5708 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="7.5" Re_SourceRadius="0.02" FalloffMap="" Gobo="entities/station/lamp/wall_medium/wall_medium_half_gobo.dds" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.742 0.982 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="1.2" FalloffPow="5" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="0.64" CapEnds="true" />
-        <CylinderLight Name="PointLight_1" WorldPos="-41.9693 6.0829 12.75" Rotation="-1.5708 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="4" FalloffMap="" Gobo="entities/station/lamp/wall_medium/wall_medium_half_gobo.dds" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.742 0.982 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="1" FalloffPow="2" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="0.64" CapEnds="true" />
-    </Add>
 </MapDelta>

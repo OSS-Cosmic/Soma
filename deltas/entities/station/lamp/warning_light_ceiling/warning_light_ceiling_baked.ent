@@ -29,7 +29,7 @@
         <Bones/>
         <Shapes>
             <BodyShape ID="9" Name="Shape_1" GUID="3e5b438b4726f794" WorldPos="0 0.149732 0" Rotation="0 0 0" Scale="0.0960582 0.302573 0" ShapeType="Capsule" Tag="" Active="true" RelativeTranslation="0 -0.0635745 0" RelativeRotation="0 -0 0" RelativeScale="0.0960582 0.302573 0"/>
-            <BodyShape ID="10" Name="Shape_2" GUID="69d619757a89dafd" WorldPos="0 0.276881 0" Rotation="0 0 0" Scale="0.0667616 0.0473368 0" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="6.71086e+22 1.80612e+28 7.31634e+28" RelativeRotation="0 -0 0" RelativeScale="inf inf inf"/>
+            <BodyShape ID="10" Name="Shape_2" GUID="69d619757a89dafd" WorldPos="0 0.276881 0" Rotation="0 0 0" Scale="0.0667616 0.0473368 0" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="0 0.063574 0" RelativeRotation="0 0 0" RelativeScale="0.0667616 0.0473368 0"/>
         </Shapes>
         <Bodies>
             <Body ID="11" Name="Body_1" GUID="dd62dfb07f2f72a6" WorldPos="0 0.213307 0" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" Material="Default" Mass="0" AngularDamping="0.1" LinearDamping="0.1" MaxAngularSpeed="16" MaxLinearSpeed="16" BuoyancyDensityMul="1" BlocksSound="false" ContinuousCollision="true" CanAttachCharacter="false" PushedByCharacterGravity="false" CollideCharacter="true" CollideNonCharacter="true" Volatile="false" UseSurfaceEffects="true" HasGravity="true">

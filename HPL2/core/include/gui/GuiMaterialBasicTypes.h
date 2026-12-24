@@ -98,5 +98,17 @@ namespace hpl {
 
 	//-----------------------------------------
 
+	class cGuiMaterial_GammaPreview : public iGuiMaterial
+	{
+	public:
+		cGuiMaterial_GammaPreview():iGuiMaterial("GammaPreview"){}
+		~cGuiMaterial_GammaPreview() {}
+
+		void BeforeRender() {} // STUB
+		void AfterRender() {} // STUB
+	};
+
+	//-----------------------------------------
+
 };
 #endif // HPL_GUI_MATERIAL_BASIC_TYPES_H

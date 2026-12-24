@@ -2,12 +2,12 @@
 # Stage a runnable game directory next to the built executable.
 #
 # Copies the installed SOMA assets into build-premake/soma/<Config>/ and brings in the SOMA delta
-# overlay in deltas/ (.map_delta / .ent_delta patches plus Redux-only assets) in one of
+# overlay in deltas/ (.map_delta / .ent_delta / .hps_patch patches plus Redux-only assets) in one of
 # two ways:
 #
 #   copy   The overlay is copied as-is. The engine applies the deltas to the
-#          retail .map/.ent files at load time; the retail files stay pristine.
-#   merge  The deltas are baked into the deployed .map/.ent files with
+#          retail .map/.ent/.hps files at load time; the retail files stay pristine.
+#   merge  The deltas are baked into the deployed .map/.ent/.hps files with
 #          scripts/mapdelta.py (originals stashed as <file>.mapdelta-orig) and
 #          only the non-delta overlay files are copied, so the output runs
 #          without delta support.

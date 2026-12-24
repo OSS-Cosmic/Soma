@@ -27,6 +27,7 @@
 #include "impl/scriptbuilder.h"
 #include "resources/BinaryBuffer.h"
 #include "resources/Resources.h"
+#include "resources/TextPatch.h"
 
 namespace hpl {
 
@@ -80,6 +81,57 @@ namespace hpl {
 		gpIncludeResolver = apResolver;
 	}
 
+	static bool ReadWholeFile(const tWString& asPath, tString& asData)
+	{
+		FILE *pFile = cPlatform::OpenFile(asPath, _W("rb"));
+		if(pFile==NULL) return false;
+
+		fseek(pFile,0,SEEK_END);
+		long lSize = ftell(pFile);
+		rewind(pFile);
+		asData.resize(lSize > 0 ? (size_t)lSize : 0);
+		bool bRet = fread(&asData[0], 1, asData.size(), pFile) == asData.size();
+		fclose(pFile);
+		return bRet;
+	}
+
+	// The "x.hps_patch" a packaged mod installs beside "x.hps", or "" when there
+	// is none or patching is off (the editors).
+	static tWString GetScriptPatchPath(const tWString& asScriptPath)
+	{
+		if(cResources::GetDeltasEnabled()==false) return _W("");
+		tWString sPatchPath = cString::SetFileExtW(asScriptPath, _W("hps_patch"));
+		return cPlatform::FileExists(sPatchPath) ? sPatchPath : tWString();
+	}
+
+	static void PatchScript(const tWString& asScriptPath, const tWString& asPatchPath, tString& asScript)
+	{
+		tString sScriptPath = cString::To8Char(asScriptPath);
+		tString sPatch, sError;
+		if(ReadWholeFile(asPatchPath, sPatch)==false)
+		{
+			HPL_Error("System", false, "Could not read the patch for script '%s'!", sScriptPath.c_str());
+			return;
+		}
+
+		switch(ApplyTextPatch(sPatch, asScript, sError))
+		{
+		case eTextPatchResult_Applied:
+			HPL_Info("System", "Applied script patch to '%s'", sScriptPath.c_str());
+			break;
+		case eTextPatchResult_AlreadyApplied:
+			break;
+		case eTextPatchResult_OtherBase:
+			HPL_Warning("System", false, "Script '%s' is not the version its patch was made from; using the script as it is", sScriptPath.c_str());
+			break;
+		case eTextPatchResult_Error:
+			HPL_Error("System", false, "Could not patch script '%s' (%s); using it unpatched", sScriptPath.c_str(), sError.c_str());
+			break;
+		}
+	}
+
+	//-----------------------------------------------------------------------
+
 	static int IncludeCallback(const char *include, const char *from, CScriptBuilder *builder, void *)
 	{
 		tString sPath;
@@ -91,7 +143,21 @@ namespace hpl {
 			if(sPath.empty()==false) sPath = cString::AddSlashAtEnd(sPath);
 			sPath += include;
 		}
-		if(builder->AddSectionFromFile(sPath.c_str()) < 0)
+
+		int lRet;
+		tString sScript;
+		tWString sScriptPath = cString::To16Char(sPath);
+		tWString sPatchPath = GetScriptPatchPath(sScriptPath);
+		if(sPatchPath.empty()==false && ReadWholeFile(sScriptPath, sScript))
+		{
+			PatchScript(sScriptPath, sPatchPath, sScript);
+			lRet = builder->AddSectionFromMemory(sScript.c_str(), sPath.c_str());
+		}
+		else
+		{
+			lRet = builder->AddSectionFromFile(sPath.c_str());
+		}
+		if(lRet < 0)
 		{
 			HPL_Error("System", false, "Couldn't include script '%s' (from '%s')", include, from);
 			return -1;
@@ -194,6 +260,11 @@ namespace hpl {
 
 		tString sSectionName = cString::To8Char(asFileName);
 		tString sScriptData(pCharBuffer, lLength);
+		if(sExt == _W("hps"))
+		{
+			tWString sPatchPath = GetScriptPatchPath(asFileName);
+			if(sPatchPath.empty()==false) PatchScript(asFileName, sPatchPath, sScriptData);
+		}
 		if(builder.AddSectionFromMemory(sScriptData.c_str(), sSectionName.c_str()) < 0)
 		{
 			HPL_Error("System", false, "Couldn't add script '%s'!", sSectionName.c_str());

@@ -2,18 +2,6 @@
     <Modify Category="Mesh" ID="7" Name="sunken_ship_wall_lamp">
         <SetAttr Active="true" SubMeshID="0" Tag="" />
     </Modify>
-    <Remove Category="Shapes" ID="3" Name="Shape_2" />
-    <Add Category="Shapes">
-        <BodyShape Name="Shape_2" WorldPos="0.082001 1.02256e-06 0.0500001" Rotation="1.5708 2.61124e-12 8.40053e-07" Scale="0.153 0.1 0.153" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="3.29459e-41 3.29459e-41 0" RelativeRotation="0 -0 0" RelativeScale="inf 0 inf" />
-    </Add>
-    <Remove Category="Shapes" ID="4" Name="Shape_3" />
-    <Add Category="Shapes">
-        <BodyShape Name="Shape_3" WorldPos="-0.0819991 8.8479e-07 0.0500001" Rotation="1.5708 2.61124e-12 8.40053e-07" Scale="0.153 0.1 0.153" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="-0.082 0 0.00681745" RelativeRotation="1.5708 -0 0" RelativeScale="0.153 0.1 0" />
-    </Add>
-    <Remove Category="Shapes" ID="9" Name="Shape_1" />
-    <Add Category="Shapes">
-        <BodyShape Name="Shape_1" WorldPos="-0.0105879 9.44779e-07 0.0363652" Rotation="2.61124e-12 -2.57692e-13 1.5708" Scale="0.136422 0.442311 0.136422" ShapeType="Capsule" Tag="" Active="true" RelativeTranslation="3.29459e-41 3.29459e-41 0" RelativeRotation="0 -0 0" RelativeScale="inf 0 inf" />
-    </Add>
     <Modify Category="Bodies" ID="10" Name="Body_1">
         <SetAttr Active="true" Tag="" />
         <RemoveAttr Name="BlocksLight" />

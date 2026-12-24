@@ -246,6 +246,23 @@ class TextPatchTests(unittest.TestCase):
             self.assertEqual(m.main(['diff', str(base), str(work), '--out', str(patches), '--prune']), 0)
             self.assertFalse((patches / 'script' / 'menu.hps_patch').exists())
 
+    def test_prune_keeps_a_patch_installed_beside_an_original_script(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base, work, patches = self.trees(folder, self.edited())
+            args = ['diff', str(base), str(work), '--out', str(patches), '--prune']
+            self.assertEqual(m.main(args), 0)
+            patch = patches / 'script' / 'menu.hps_patch'
+            expected = patch.read_bytes()
+            # What a default deploy leaves: the original script and its patch.
+            (work / 'script' / 'menu.hps').write_bytes(self.BASE)
+            installed = work / 'script' / 'menu.hps_patch'
+            installed.write_bytes(expected)
+            self.assertEqual(m.main(args), 0)
+            self.assertEqual(patch.read_bytes(), expected)
+            installed.unlink()
+            self.assertEqual(m.main(args), 0)
+            self.assertFalse(patch.exists())
+
     def test_shifted_base_applies_by_context_and_mismatch_is_refused(self):
         with tempfile.TemporaryDirectory() as folder:
             base, work, patches = self.trees(folder, self.edited())

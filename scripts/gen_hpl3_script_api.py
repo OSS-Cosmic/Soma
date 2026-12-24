@@ -286,6 +286,7 @@ def main():
         else:
             classes[n] = (m, p)
     globs += [g for g in sg if g not in globs]
+    enums.update(se)  # a supplement enum replaces the dumped one
     class_names = set(classes) | set(ifaces)
 
     cpp_classes = scan_cpp_classes()

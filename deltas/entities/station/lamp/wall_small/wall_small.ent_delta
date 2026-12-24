@@ -1,0 +1,65 @@
+<EntDelta Version="1" Target="entities/station/lamp/wall_small/wall_small.ent">
+    <Modify Category="Mesh" ID="0" Name="Mesh__2_">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Remove Category="Shapes" ID="1" Name="Shape_1_(Conflict_Present)" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_1_(Conflict_Present)" WorldPos="-5.97102e-09 0.00026647 0.0354119" Rotation="1.5708 -4.248e-08 1.0677e-07" Scale="0.123145 0.0682045 0.123145" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="0 0.121689 -0.0914781" RelativeRotation="1.5708 0 0" RelativeScale="0.24629 0.136409 0.24629" />
+    </Add>
+    <Remove Category="Shapes" ID="2" Name="Shape_2" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_2" WorldPos="-1.3617e-08 -0.000917055 0.218368" Rotation="-4.42252e-08 -4.248e-08 1.0677e-07" Scale="0.114027 0.081844 0.114027" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="0 0.120506 0.091478" RelativeRotation="0 0 0" RelativeScale="0.228054 0.163688 0.228054" />
+    </Add>
+    <Remove Category="Shapes" ID="3" Name="Shape_3" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_3" WorldPos="1.3617e-08 -0.255988 0.218368" Rotation="-4.42252e-08 -4.248e-08 1.0677e-07" Scale="0.134094 0.451386 0.134094" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="0 -0.134565 0.091478" RelativeRotation="0 0 0" RelativeScale="0.268188 0.902772 0.268188" />
+    </Add>
+    <Remove Category="Shapes" ID="5" Name="Shape_1Shape_1_(Conflict_Added)" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_1Shape_1_(Conflict_Added)" WorldPos="-1.1139e-08 0.0131418 0.124698" Rotation="-4.42252e-08 -4.248e-08 1.0677e-07" Scale="0.214998 0.0586965 0.132709" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0.134565 -0.00219199" RelativeRotation="0 0 0" RelativeScale="0.429996 0.117393 0.265418" />
+    </Add>
+    <Modify Category="Bodies" ID="6" Name="Body_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="BlocksLight" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+    </Modify>
+    <Modify Category="Entities" ID="8" Name="PointLight_1">
+        <SetAttr Active="true" EmissionProfile="" FalloffMap="" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+    <Modify Category="Entities" ID="9" Name="SpotLight_1">
+        <SetAttr Active="true" EmissionProfile="" FalloffMap="" SpotFalloffMap="" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowBlurAmount" />
+        <RemoveAttr Name="ShadowFadeRange" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+    <Modify Category="Entities" ID="10" Name="PointLight_2">
+        <SetAttr Active="true" EmissionProfile="" FalloffMap="" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+</EntDelta>

@@ -1,0 +1,30 @@
+<EntDelta Version="1" Target="entities/station/lamp/wall_long_skinny/wall_long_skinny_white.ent">
+    <Modify Category="Mesh" ID="0" Name="wall_medium_robot">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Remove Category="Shapes" ID="1" Name="Shape_1" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_1" WorldPos="7.62939e-06 -1.52588e-05 3.8147e-06" Rotation="8.94842e-09 2.79266e-07 -1.5708" Scale="0.11444 2.02566 0.11444" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="0 -1.13687e-13 0" RelativeRotation="-2.95776e-13 -0 -1.5708" RelativeScale="0.11444 2.02566 0.11444" />
+    </Add>
+    <Modify Category="Bodies" ID="2" Name="Body_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="BlocksLight" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+    </Modify>
+    <Modify Category="Entities" ID="4" Name="Billboard_1">
+        <SetAttr Active="true" Rotation="-0.271664 3.54014e-06 -1.5708" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+</EntDelta>

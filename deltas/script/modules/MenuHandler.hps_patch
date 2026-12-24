@@ -2,59 +2,743 @@
 # target script/modules/MenuHandler.hps
 # eol crlf
 # base-sha256 ea3c0025356073957b826eb407bdcc844967f64ea8b06d8b675ba2b593013c7e
-# result-sha256 03fe7ec20cd73f6d3b2d0c9444cc789c3210e8be3de0d5d730a8851a6349b2c3
+# result-sha256 b5f0fc4495bac8db60b0fee799a7f75de8376464b4e9fe1601917d70676c48c1
 --- a/script/modules/MenuHandler.hps
 +++ b/script/modules/MenuHandler.hps
-@@ -62,9 +62,9 @@
+@@ -17,9 +17,6 @@
+ 	eMainMenuGroup_Options,
+ 	eMainMenuGroup_Options_Audio,
+ 	eMainMenuGroup_Options_Video,
+-	eMainMenuGroup_Options_Video_Display,
+-	eMainMenuGroup_Options_Video_PostEffect,
+-	eMainMenuGroup_Options_Video_World,
+ 	eMainMenuGroup_Options_Video_Gamma,
+ 	eMainMenuGroup_Options_Input,
+ 	eMainMenuGroup_Options_Input_Keybind,
+@@ -57,15 +54,11 @@
+ const cVector2f kOptionsBgPos = cVector2f(100, 260);
+ const cVector2f kOptionsBgSize = cVector2f(680, 255);
+ const cVector2f kOptionsAudioBgSize = cVector2f(680, 220);
+-const cVector2f kOptionsVideoBgSize = cVector2f(680, 295);
++const cVector2f kOptionsVideoBgSize = cVector2f(680, 370);
+ const cVector2f kOptionsGameplayBgSize = cVector2f(680, 255);
  const cVector2f kOptionsGameplayPS4BgSize = cVector2f(680, 145);
  const cVector2f kOptionsEyetrackingBgSize = cVector2f(680, 448);
  const cVector2f kLoadWindowBgSize = cVector2f(680, 370);
 -const cVector2f kOptionsVideoPostEffectBgSize = cVector2f(680, 220);
 -const cVector2f kOptionsVideoWorldBgSize = cVector2f(680, 295);
 -const cVector2f kOptionsVideoDisplayBgSize = cVector2f(680, 335);
-+const cVector2f kOptionsVideoPostEffectBgSize = cVector2f(680, 258);
-+const cVector2f kOptionsVideoWorldBgSize = cVector2f(680, 333);
-+const cVector2f kOptionsVideoDisplayBgSize = cVector2f(680, 449);
- const cVector2f kOptionsVideoGammaBgSize = cVector2f(680, 140);
+-const cVector2f kOptionsVideoGammaBgSize = cVector2f(680, 140);
  const cVector2f kOptionsBgBorderSize = cVector2f(680, 42.5);
  const cVector2f kInputBgSize = cVector2f(680, 220);
-@@ -4630,17 +4630,29 @@
- 	{
- 		array<tString> vDisplayValues = { "Fullscreen", "Windowed", "Borderless" };
- 		array<tString> vVSyncValues = { "On", "Adaptive", "Off" };
--		array<tString> vAAValues = { "Off", "FXAA" };
-+		// Render scale presets, same list as the engine's gvRenderScalePresets
-+		array<tString> vRenderScaleValues = { "100%", "90%", "75%", "66%", "50%", "33%" };
-+		array<float> vRenderScales = { 1.0f, 0.90f, 0.75f, 0.66f, 0.50f, 0.33f };
-+		// Only the temporal upscalers this build and device can run
-+		array<tString> vUpscalerValues = { "OFF" };
-+		array<tString> vUpscalerIds = { "off" };
-+		if(cLux_IsSuperSamplingProviderAvailable("fsr"))	{ vUpscalerValues.insertLast("FSR");	vUpscalerIds.insertLast("fsr"); }
-+		if(cLux_IsSuperSamplingProviderAvailable("xess"))	{ vUpscalerValues.insertLast("XESS");	vUpscalerIds.insertLast("xess"); }
-+		if(cLux_IsSuperSamplingProviderAvailable("metalfx"))	{ vUpscalerValues.insertLast("METALFX");	vUpscalerIds.insertLast("metalfx"); }
-+		array<tString> vUpscalerQualityValues = { "NativeAA", "Quality", "Balanced", "Performance", "UltraPerformance" };
-+		array<tString> vUpscalerQualityIds = { "native_aa", "quality", "balanced", "performance", "ultra_performance" };
+ const cVector2f kInputEyeTrackingBgSize = cVector2f(680, 255);
+@@ -73,6 +66,36 @@
+ const cVector2f kInputPS4BgSize = cVector2f(680, 220);
+ const cVector2f kKeybindWindowBgSize = cVector2f(680, 380);
+ const cVector2f kOptionsMappingBgSize = cVector2f(820, 370);
++
++//-----------------------------------------
++
++// Video page: a scrolling list of settings with three fixed buttons below it
++const float kVideoRowScale = 26.0f / 38.0f;
++const float kVideoHeadingHeight = 31;
++const float kVideoHeadingFontSize = 28;
++const float kVideoHeadingLineWidth = 610;
++const float kVideoIndent = 22;
++const cVector2f kVideoListPos = cVector2f(136, 270);
++const float kVideoListHeight = 271;
++const cVector2f kVideoButtonPos = cVector2f(136, 546);
++const cVector2f kVideoScrollPos = cVector2f(762, 270);
++const cVector2f kVideoScrollSize = cVector2f(8, 268);
++
++const array<tString> kVideoDisplayValues = { "Fullscreen", "Windowed", "Borderless" };
++const array<tString> kVideoVSyncValues = { "On", "Adaptive", "Off" };
++// Render scale presets, same list as the engine's gvRenderScalePresets
++const array<tString> kVideoRenderScaleValues = { "100%", "90%", "75%", "66%", "50%", "33%" };
++const array<float> kVideoRenderScales = { 1.0f, 0.90f, 0.75f, 0.66f, 0.50f, 0.33f };
++const array<tString> kVideoUpscalerQualityValues = { "NativeAA", "Quality", "Balanced", "Performance", "UltraPerformance" };
++const array<tString> kVideoUpscalerQualityIds = { "native_aa", "quality", "balanced", "performance", "ultra_performance" };
++const array<tString> kVideoTextureValues = { "High", "Medium", "Low" };
++const array<tString> kVideoTextureFilterValues = { "Bilinear", "Trilinear", "Anis2x", "Anis4x", "Anis8x", "Anis16x" };
++const array<tString> kVideoShadowValues = { "Off", "Low", "Medium", "High", "VeryHigh" };
++const array<tString> kVideoDOFValues = { "Low", "Medium", "High" };
++const array<tString> kVideoSSAOValues = { "Off", "Low", "Medium", "High" };
++const array<tString> kVideoSSAOStrengthValues = { "Low", "Medium", "High" };
++
++//-----------------------------------------
+ 
+ const cVector2f kGameModeBgPos = cVector2f(100, 260);
+ const cVector2f kGameModeBgSize = cVector2f(663, 260);
+@@ -925,17 +948,14 @@
+ 		mbMainMenuActive = false;
+ 		mbPauseMenuEnabled = true;
+ 		msSelectedAudioButton = "Volume";
+-		msSelectedVideoButton = "AutoDetect";
++		msSelectedVideoButton = "Resolution";
+ 		msSelectedInputButton = "Keybind";
+ 		msSelectedInputMouseButton = "MouseSens";
+ 		msSelectedInputGamepadButton = "GamepadMapping";
+ 		msSelectedOptionsButton = "Gameplay";
+ 		msSelectedPauseMenuButton = "ReturnToGame";
+ 		msSelectedGammaButton = "Gamma";
+-		msSelectedVideoWorldButton ="TextureQuality"; 
+-		msSelectedVideoDisplayButton ="Resolution";
+ 		msSelectedGameplayButton = "Language";
+-		msSelectedVideoGammaButton = "Gamma";
+ 		msFocusNextFrame = "";
  	
- 		OptionMenu_UpdateExtraWidth("Resolution", false);
- 		OptionMenu_UpdateExtraWidth("DisplayMode", false);
- 		OptionMenu_UpdateExtraWidth("VSync", false);
- 		OptionMenu_UpdateExtraWidth("RefreshRate", false);
--		OptionMenu_UpdateExtraWidth("AA", false);
- 		OptionMenu_UpdateExtraWidth("FOV", false);
-+		OptionMenu_UpdateExtraWidth("RenderScale", false);
-+		OptionMenu_UpdateExtraWidth("Upscaler", false);
-+		OptionMenu_UpdateExtraWidth("UpscalerQuality", false);
-+		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vUpscalerQualityValues);
- 		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vDisplayValues);
- 		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vVSyncValues);
--		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vAAValues);
+ 		mfFadeOut = 0.0f;
+@@ -1368,6 +1388,7 @@
  		
- 		
- 		////////////////////////////////////
-@@ -4734,25 +4746,6 @@
- 			msSelectedVideoDisplayButton = OptionMenu_UpdateFocus("RefreshRate", msSelectedVideoDisplayButton);
+ 		//////////////////////////////////////////////
+ 		// Message box
++		mbMessageBoxActive = false;
+ 		if(	mbShowApplyChanges || mbShowDuplicateKeys || 
+ 			mbShowApplyKeyChanges || mbShowReset || 
+ 			mbShowRestartWarning || mbShowExit || mbShowPlayGo ||
+@@ -1378,6 +1399,7 @@
+ 		{
+ 			////////////////
+ 			// Display message box and disable input for any other widgets
++			mbMessageBoxActive = true;
+ 			ShowMessageBoxes();
+ 			ImGui_SetModUseInput(false); 
  		}
- 		
+@@ -1692,35 +1714,10 @@
+ 				GuiOptionsVideo();break;
+ 			}
+ 			//////////////
+-			// Display Video Options
+-			case eMainMenuGroup_Options_Video_Display:
+-			{
+-				GuiOptionsVideoDisplay();break;
+-			}
+-			//////////////
+-			// PostEffect Video Options
+-			case eMainMenuGroup_Options_Video_PostEffect:
+-			{
+-				GuiOptionsVideoPostEffect();break;
+-			}
+-			//////////////
+-			// World Video Options
+-			case eMainMenuGroup_Options_Video_World:
+-			{
+-				GuiOptionsVideoWorld();break;
+-			}
+-			//////////////
+ 			// Gamma Video Options
+ 			case eMainMenuGroup_Options_Video_Gamma:
+ 			{
+-				if(mbPauseMenuEnabled)
+-				{
+-					GuiOptionsVideoGamma();break;
+-				}
+-				else
+-				{
+-					GuiGammaCorrection();break;
+-				}
++				GuiGammaCorrection();break;
+ 			}
+ 			//////////////
+ 			// Audio Options
+@@ -2861,6 +2858,7 @@
+ 			{
+ 				mCurrentGroup = eMainMenuGroup_Options_Video;
+ 				msFocusNextFrame = msSelectedVideoButton;
++				VideoMenu_BeginEdit();
+ 			}
+ 
+ 			msSelectedOptionsButton = OptionMenu_UpdateFocus("Video", msSelectedOptionsButton);
+@@ -2879,7 +2877,7 @@
+ 				else*/
+ 				{
+ 					mCurrentGroup = eMainMenuGroup_Options_Video_Gamma;
+-					msFocusNextFrame = msSelectedVideoGammaButton;
++					msFocusNextFrame = msSelectedGammaButton;
+ 				}
+ 			}
+ 
+@@ -4492,187 +4490,380 @@
+ 
+ 	//-------------------------------------------------------
+ 	
++	// The settings on the video page, in display order. Level 0 is a heading,
++	// higher levels are inset. A setting that depends on another one is left out
++	// while it has no effect.
++	void VideoMenu_GetEntries(array<tString> &out avNames, array<int> &out avLevels)
++	{
++		array<tString> vNames = { "Display", "Resolution", "DisplayMode", "VSync", "RefreshRate", "FOV", "Upscaler" };
++		array<int> vLevels = { 0, 1, 1, 1, 1, 1, 1 };
++
++		// The upscaler picks the render resolution itself when it runs. A provider
++		// this device lacks counts as off, which is what the Upscaler row shows.
++		tString sUpscaler = cString_ToLowerCase(mpConfig.GetString("Graphics", "SuperSamplingProvider", "off"));
++		bool bUpscaler = sUpscaler != "off" && cLux_IsSuperSamplingProviderAvailable(sUpscaler);
++		vNames.insertLast(bUpscaler ? "UpscalerQuality" : "RenderScale");
++		vLevels.insertLast(2);
++
++		vNames.insertLast("Rendering");			vLevels.insertLast(0);
++		vNames.insertLast("TextureQuality");	vLevels.insertLast(1);
++		vNames.insertLast("TextureFiltering");	vLevels.insertLast(1);
++		vNames.insertLast("ShadowQuality");		vLevels.insertLast(1);
++		vNames.insertLast("Reflection");		vLevels.insertLast(1);
++		vNames.insertLast("Refraction");		vLevels.insertLast(1);
++
++		vNames.insertLast("PostEffect");		vLevels.insertLast(0);
++		vNames.insertLast("DepthOfField");		vLevels.insertLast(1);
++		vNames.insertLast("SSAO");				vLevels.insertLast(1);
++		if(mpConfig.GetBool("Graphics", "SSAOActive", true))
++		{
++			vNames.insertLast("SSAOStrength");	vLevels.insertLast(2);
++		}
++		vNames.insertLast("Bloom");				vLevels.insertLast(1);
++
++		avNames = vNames;
++		avLevels = vLevels;
++	}
++
++	float VideoMenu_GetEntryHeight(int alLevel)
++	{
++		return alLevel == 0 ? kVideoHeadingHeight : OptionMenu_GetRowSpacing();
++	}
++
++	// Number of entries that fit in the list when it starts at alOffset
++	int VideoMenu_GetVisibleCount(const array<int> &in avLevels, int alOffset)
++	{
++		float fHeight = 0;
++		int lCount = 0;
++		for(int i = alOffset; i < int(avLevels.length()); ++i)
++		{
++			fHeight += VideoMenu_GetEntryHeight(avLevels[i]);
++			if(fHeight > kVideoListHeight) break;
++			lCount++;
++		}
++
++		// Do not end on a heading without any of its settings
++		if(lCount > 1 && avLevels[alOffset + lCount - 1] == 0) lCount--;
++		return lCount;
++	}
++
++	// The offset that shows the end of the list
++	int VideoMenu_GetMaxOffset(const array<int> &in avLevels)
++	{
++		int lOffset = 0;
++		while(lOffset + VideoMenu_GetVisibleCount(avLevels, lOffset) < int(avLevels.length())) lOffset++;
++		return lOffset;
++	}
++
++	// Scroll to the selection, and show the heading above the first setting in a group
++	void VideoMenu_ScrollToSelection()
++	{
++		array<tString> vNames;
++		array<int> vLevels;
++		VideoMenu_GetEntries(vNames, vLevels);
++
++		for(int i = 0; i < int(vNames.length()); ++i)
++		{
++			if(vNames[i] != msSelectedVideoButton) continue;
++
++			int lFirst = (i > 0 && vLevels[i-1] == 0) ? i-1 : i;
++			if(mlVideoListOffset > lFirst) mlVideoListOffset = lFirst;
++			while(i >= mlVideoListOffset + VideoMenu_GetVisibleCount(vLevels, mlVideoListOffset)) mlVideoListOffset++;
++		}
++	}
++
++	// Measure every setting, also those not shown, so the page keeps its width
++	void VideoMenu_UpdateExtraWidth()
++	{
++		array<tString> vRows = { "Resolution", "DisplayMode", "VSync", "RefreshRate", "FOV", "Upscaler",
++								 "TextureQuality", "TextureFiltering", "ShadowQuality", "DepthOfField", "SSAO" };
++		array<tString> vToggles = { "Reflection", "Refraction", "Bloom" };
++		array<tString> vSubRows = { "UpscalerQuality", "RenderScale", "SSAOStrength" };
++
++		OptionMenu_SetLabelIndent(kVideoIndent);
++		for(uint i = 0; i < vRows.length(); ++i)	OptionMenu_UpdateExtraWidth(vRows[i], false);
++		for(uint i = 0; i < vToggles.length(); ++i)	OptionMenu_UpdateExtraWidth(vToggles[i], true);
++		OptionMenu_SetLabelIndent(kVideoIndent * 2);
++		for(uint i = 0; i < vSubRows.length(); ++i)	OptionMenu_UpdateExtraWidth(vSubRows[i], false);
++		OptionMenu_SetLabelIndent(0);
++
++		OptionMenu_UpdateExtraButtonWidth_Toggle();
++		OptionMenu_UpdateExtraButtonWidth_MultiSelection(kVideoDisplayValues);
++		OptionMenu_UpdateExtraButtonWidth_MultiSelection(kVideoVSyncValues);
++		OptionMenu_UpdateExtraButtonWidth_MultiSelection(kVideoUpscalerQualityValues);
++		OptionMenu_UpdateExtraButtonWidth_MultiSelection(kVideoTextureValues);
++		OptionMenu_UpdateExtraButtonWidth_MultiSelection(kVideoTextureFilterValues);
++		OptionMenu_UpdateExtraButtonWidth_MultiSelection(kVideoShadowValues);
++		OptionMenu_UpdateExtraButtonWidth_MultiSelection(kVideoDOFValues);
++	}
++
++	// Remember the state that "Apply changes" and "Keep settings" compare against
++	void VideoMenu_BeginEdit()
++	{
++		mlCurrentResolution = GetCurrentResolution(); //keep track of resolution to be able to revert if invalid is selected
++		msCurrentDisplayMode = cString_ToLowerCase(mpConfig.GetString("Screen", "FullScreen", "true"));
++		mlCurrentOptionChange = mlOptionChanges; //keep track of number of changes that have been made, determines if "Apply Changes" window should show
++		mbVideoMenuOpened = true;
++	}
++
++	// Do asAction ("Back", "Gamma", "AutoDetect" or "GammaBack"), asking about
++	// unsaved changes first
++	void VideoMenu_Leave(const tString &in asAction)
++	{
++		msVideoLeaveAction = asAction;
++
++		if(mlCurrentOptionChange != mlOptionChanges)
++		{
++			mbShowApplyChanges = true;
++			msFocusNextFrame = "NO";
++		}
++		else
++		{
++			VideoMenu_FinishLeave();
++		}
++	}
++
++	void VideoMenu_FinishLeave()
++	{
++		mlCurrentOptionChange = mlOptionChanges;
++
++		if(msVideoLeaveAction == "AutoDetect")
++		{
++			mCurrentGroup = eMainMenuGroup_Options_Video;
++			mbShowDetectSettings = true;
++			msFocusNextFrame = "NO";
++		}
++		else if(msVideoLeaveAction == "Gamma")
++		{
++			mbShowingGammaMenu = true;
++			mCurrentGroup = eMainMenuGroup_Options_Video_Gamma;
++			msSelectedGammaButton = "Gamma";
++			msFocusNextFrame = msSelectedGammaButton;
++		}
++		else if(msVideoLeaveAction == "GammaBack" && Platform_IsPS4() == false && Platform_IsXBO() == false)
++		{
++			mCurrentGroup = eMainMenuGroup_Options_Video;
++			msFocusNextFrame = msSelectedVideoButton;
++		}
++		else
++		{
++			mCurrentGroup = eMainMenuGroup_Options;
++			msFocusNextFrame = msSelectedOptionsButton;
++		}
++
++		// A message box shown on top puts the focus back here when it closes
++		msVideoLeaveFocus = msFocusNextFrame;
++	}
++
+ 	void GuiOptionsVideo()
+ 	{
++		OptionMenu_SetRowScale(kVideoRowScale);
++		GuiOptionsVideoContents();
++		OptionMenu_ResetRowLayout();
++	}
++
++	void GuiOptionsVideoContents()
++	{
++		if(mbVideoMenuOpened)
++		{
++			mbVideoMenuOpened = false;
++			VideoMenu_ScrollToSelection();
++		}
++
++		VideoMenu_UpdateExtraWidth();
++		float fExtraWidth = OptionMenu_GetExtraWidth();
++
+ 		////////////////////////////////////
+ 		// Options background
+-		ImGui_DrawFrame(mGfxFrame, OptionMenu_GetTopLeftOffset(kOptionsBgPos, 0.0), OptionMenu_GetScaledSize(kOptionsVideoBgSize));
+-		
++		ImGui_DrawFrame(mGfxFrame, OptionMenu_GetTopLeftOffset(kOptionsBgPos, 0.0), OptionMenu_GetScaledSize(kOptionsVideoBgSize + cVector2f(fExtraWidth, 0)));
++
+ 		////////////////
+ 		// Title
+ 		OptionMenu_SectionTitle("Video", kOptionsBgPos, kOptionsVideoBgSize);
+-		
+-		int lY = 0;
+-		
+-		/////////////////
+-		// Autodetect settings
+-		
+-		if(Platform_IsPS4() == false && Platform_IsXBO() == false)
++
++		////////////////
++		// Get the entries, and the order up and down moves through them
++		array<tString> vNames;
++		array<int> vLevels;
++		VideoMenu_GetEntries(vNames, vLevels);
++
++		array<tString> vOrder;
++		for(uint i = 0; i < vNames.length(); ++i)
+ 		{
+-			if(OptionMenu_ButtonOptions("AutoDetect", kMainMenuButtonPos, lY, msSelectedVideoButton))
++			if(vLevels[i] > 0) vOrder.insertLast(vNames[i]);
++		}
++		vOrder.insertLast("AutoDetect");
++		vOrder.insertLast("Gamma");
++		vOrder.insertLast("Back");
++
++		int lMaxOffset = VideoMenu_GetMaxOffset(vLevels);
++		mlVideoListOffset = cMath_Clamp(mlVideoListOffset, 0, lMaxOffset);
++
++		//////////////
++		// Catch input
++		cVector2f vScrollPos = kVideoScrollPos + cVector2f(fExtraWidth, 0);
++		float fPadding = mbScrollingVideoList ? 10000 : 5;
++		float fMouseScrollY = -1;
++		bool bMouseDown = false;
++
++		if(mbMessageBoxActive == false)
++		{
++			int lActionVertical = 0;
++			if(ImGui_ActionTriggered(eImGuiAction_Down, true)) lActionVertical++;
++			if(ImGui_ActionTriggered(eImGuiAction_Up, true)) lActionVertical--;
++
++			if(lActionVertical != 0)
+ 			{
+-				/////////////
+-				// Show detect settings popup
+-				mbShowDetectSettings = true;
+-				msFocusNextFrame = "NO";
+-				mlCurrentOptionChange = mlOptionChanges; //keep track of number of changes that have been made, determines if "Apply Changes" window should show
+-			}
+-			
+-			msSelectedVideoButton = OptionMenu_UpdateFocus("AutoDetect", msSelectedVideoButton);
+-			
+-			lY++;
+-		}
+-		
+-		/////////////////
+-		// Display
+-		{
+-			if(OptionMenu_ButtonOptions("Display", kMainMenuButtonPos, lY, msSelectedVideoButton))
+-			{
+-				mlCurrentResolution = GetCurrentResolution(); //keep track of resolution to be able to revert if invalid is selected
+-				msCurrentDisplayMode = cString_ToLowerCase(mpConfig.GetString("Screen", "FullScreen", "true"));
+-				
+-				
+-				mCurrentGroup = eMainMenuGroup_Options_Video_Display;
+-				msFocusNextFrame = msSelectedVideoDisplayButton;
+-				mlCurrentOptionChange = mlOptionChanges; //keep track of number of changes that have been made, determines if "Apply Changes" window should show
++				int lSelected = 0;
++				for(uint i = 0; i < vOrder.length(); ++i)
++				{
++					if(vOrder[i] == msSelectedVideoButton) lSelected = i;
++				}
++				lSelected = (lSelected + lActionVertical + int(vOrder.length())) % int(vOrder.length());
++				msSelectedVideoButton = vOrder[lSelected];
++				Sound_PlayGui("special_fx/frontend/frontend_menu_focus", 1.0f, eSoundEntryType_Gui);
++
++				VideoMenu_ScrollToSelection();
+ 			}
+ 
+-			msSelectedVideoButton = OptionMenu_UpdateFocus("Display", msSelectedVideoButton);
++			int lOldOffset = mlVideoListOffset;
++			if(ImGui_ActionTriggered(eImGuiAction_ScrollDown, true)) mlVideoListOffset++;
++			if(ImGui_ActionTriggered(eImGuiAction_ScrollUp, true)) mlVideoListOffset--;
++
++			//////////
++			// Drag the scroll bar
++			bMouseDown = ImGui_ActionIsDown(eImGuiAction_MouseLeft, false);
++			// (while dragging, the mouse may pass the ends of the bar)
++			float fPaddingY = mbScrollingVideoList ? 10000 : 0;
++			fMouseScrollY = OptionMenu_GetMouseInside(vScrollPos - cVector2f(fPadding, fPaddingY), vScrollPos + kVideoScrollSize + cVector2f(fPadding, fPaddingY)).y;
++			if(fMouseScrollY != -1.0f) fMouseScrollY = cMath_Clamp((fMouseScrollY * (kVideoScrollSize.y + fPaddingY * 2) - fPaddingY) / kVideoScrollSize.y, 0.0f, 1.0f);
++			if(bMouseDown == false) mbScrollingVideoList = false;
++			else if(fMouseScrollY != -1.0f) mbScrollingVideoList = true;
++			if(mbScrollingVideoList && fMouseScrollY != -1.0f) mlVideoListOffset = cMath_RoundToInt(lMaxOffset * fMouseScrollY);
++
++			mlVideoListOffset = cMath_Clamp(mlVideoListOffset, 0, lMaxOffset);
++
++			//////////
++			// Keep the selection inside the part that was scrolled to
++			if(mlVideoListOffset != lOldOffset)
++			{
++				int lEnd = mlVideoListOffset + VideoMenu_GetVisibleCount(vLevels, mlVideoListOffset);
++				for(int i = 0; i < int(vNames.length()); ++i)
++				{
++					if(vNames[i] != msSelectedVideoButton) continue;
++
++					int lNew = cMath_Clamp(i, mlVideoListOffset, lEnd - 1);
++					if(vLevels[lNew] == 0) lNew += lNew == mlVideoListOffset ? 1 : -1;
++					msSelectedVideoButton = vNames[lNew];
++					break;
++				}
++			}
+ 		}
+-		
+-		/////////////////
+-		// PostEffect
+-		lY++;
++		else
+ 		{
+-			if(OptionMenu_ButtonOptions("PostEffect", kMainMenuButtonPos, lY, msSelectedVideoButton))
++			mbScrollingVideoList = false;
++		}
++
++		////////////////
++		// Draw the settings. The rows reach under the scroll bar, so they must not
++		// take the click while the mouse is on it.
++		bool bBlockRows = mbScrollingVideoList || fMouseScrollY != -1.0f;
++		if(bBlockRows) ImGui_SetModUseInput(false);
++
++		float fY = 0;
++		int lVisible = VideoMenu_GetVisibleCount(vLevels, mlVideoListOffset);
++		for(int i = mlVideoListOffset; i < mlVideoListOffset + lVisible; ++i)
++		{
++			cVector2f vPos = kVideoListPos + cVector2f(0, fY);
++
++			if(vLevels[i] == 0)
+ 			{
+-				mlCurrentResolution = GetCurrentResolution(); //keep track of resolution to be able to revert if invalid is selected
+-				mCurrentGroup = eMainMenuGroup_Options_Video_PostEffect;
+-				msFocusNextFrame = msSelectedVideoPostEffectButton;
+-				mlCurrentOptionChange = mlOptionChanges;
++				OptionMenu_GroupHeading(vNames[i], vPos, kVideoHeadingFontSize, kVideoHeadingLineWidth);
++			}
++			else
++			{
++				OptionMenu_SetLabelIndent(kVideoIndent * vLevels[i]);
++				GuiVideoSetting(vNames[i], vPos);
++				if(bBlockRows == false) msSelectedVideoButton = OptionMenu_UpdateFocus(vNames[i], msSelectedVideoButton);
+ 			}
+ 
+-			msSelectedVideoButton = OptionMenu_UpdateFocus("PostEffect", msSelectedVideoButton);
++			fY += VideoMenu_GetEntryHeight(vLevels[i]);
++		}
++		OptionMenu_SetLabelIndent(0);
++
++		if(bBlockRows) ImGui_SetModUseInput(true);
++
++		////////////////
++		// Scroll bar
++		if(lMaxOffset > 0)
++		{
++			cImGuiGfx gfx;
++			float fScaleY = float(lVisible) / float(vNames.length());
++			float fPosY = float(mlVideoListOffset) / float(lMaxOffset);
++			ImGui_DrawGfx(gfx, OptionMenu_GetTopLeftOffset(vScrollPos + kVideoScrollSize * cVector2f(0, (1.0 - fScaleY) * fPosY), 3.0), OptionMenu_GetScaledSize(kVideoScrollSize * cVector2f(1, fScaleY)), bBlockRows ? cColor(1, 1) : kMainMenuButtonBgColor);
+ 		}
+ 
+ 		/////////////////
+-		// World
+-		lY++;
++		// Buttons below the list
++		tString sAction = "";
+ 		{
+-			if(OptionMenu_ButtonOptions("Rendering", kMainMenuButtonPos, lY, msSelectedVideoButton))
++			cImGuiGfx gfxLine;
++			ImGui_DrawGfx(gfxLine, OptionMenu_GetTopLeftOffset(kVideoButtonPos - cVector2f(0, 4), 1.0), OptionMenu_GetScaledSize(cVector2f(kVideoHeadingLineWidth + fExtraWidth, 1)), kMainMenuButtonBgColor);
++
++			array<tString> vButtons = { "AutoDetect", "Gamma", "Back" };
++			for(uint i = 0; i < vButtons.length(); ++i)
+ 			{
+-				mlCurrentResolution = GetCurrentResolution(); //keep track of resolution to be able to revert if invalid is selected
+-				mCurrentGroup = eMainMenuGroup_Options_Video_World;
+-				msFocusNextFrame = msSelectedVideoWorldButton;
+-				mlCurrentOptionChange = mlOptionChanges;
++				if(OptionMenu_ButtonOptions(vButtons[i], kVideoButtonPos, i, msSelectedVideoButton)) sAction = vButtons[i];
++				msSelectedVideoButton = OptionMenu_UpdateFocus(vButtons[i], msSelectedVideoButton);
+ 			}
+-
+-			msSelectedVideoButton = OptionMenu_UpdateFocus("Rendering", msSelectedVideoButton);
+ 		}
+ 
+-		/////////////////
+-		// Gamma
+-		lY++;
++		bool bCancel = ImGui_ActionTriggered(eImGuiAction_Cancel, true);
++		if(bCancel) sAction = "Back";
++
++		///////////
++		// Show gamepad legacy
++		OptionMenu_GamepadButtons(msSelectedVideoButton != "AutoDetect" && msSelectedVideoButton != "Gamma" && msSelectedVideoButton != "Back");
++
++		// The box, or whatever opened it, decides the focus
++		if(mbMessageBoxActive) return;
++
++		if(sAction != "")
+ 		{
+-			if(OptionMenu_ButtonOptions("Gamma", kMainMenuButtonPos, lY, msSelectedVideoButton))
++			VideoMenu_Leave(sAction);
++
++			//////////
++			// Reset menu pos
++			if(sAction == "Back" && bCancel == false)
+ 			{
+-				mlCurrentResolution = GetCurrentResolution(); //keep track of resolution to be able to revert if invalid is selected
+-				mbShowingGammaMenu = true;
+-				/*if(mbMainMenuActive)
+-				{
+-					cLux_AddDebugMessage("GOTO MAIN!");
+-					mCurrentGroup = eMainMenuGroup_Main;
+-					msFocusNextFrame = "Gamma";
+-					mlCurrentOptionChange = mlOptionChanges;
+-				}
+-				else*/
+-				{
+-					mCurrentGroup = eMainMenuGroup_Options_Video_Gamma;
+-					msFocusNextFrame = msSelectedVideoGammaButton;
+-				}
++				msSelectedVideoButton = "Resolution";
++				mlVideoListOffset = 0;
+ 			}
+-
+-			msSelectedVideoButton = OptionMenu_UpdateFocus("Gamma", msSelectedVideoButton);
+-		}
+-
+-		/////////////////
+-		// Back
+-		lY++;
+-		lY++;
+-		{
+-			bool bButton = OptionMenu_ButtonOptions("Back", kMainMenuButtonPos, lY, msSelectedVideoButton);
+-			bool bGamepad = ImGui_ActionTriggered(eImGuiAction_Cancel, true);
+-
+-			if(bButton || bGamepad)
+-			{
+-				mCurrentGroup = eMainMenuGroup_Options;
+-				msFocusNextFrame = msSelectedOptionsButton;
+-
+-				//////////
+-				// Reset menu poos
+-				if(bGamepad == false)
+-				{
+-					OptionMenu_GamepadButtons(false);
+-					msSelectedVideoButton = "AutoDetect";
+-					return;
+-				}
+-			}
+-
+-			msSelectedVideoButton = OptionMenu_UpdateFocus("Back", msSelectedVideoButton);
++			return;
+ 		}
+ 
+ 		///////////
+-		// Show gamepad legacy
+-		OptionMenu_GamepadButtons(false);
++		// Manual focus since we catch input
++		msFocusNextFrame = msSelectedVideoButton;
+ 	}
+ 
+-	void GuiOptionsVideoDisplay()
++	// Draw one setting and update the config
++	void GuiVideoSetting(const tString &in asName, const cVector2f &in avPos)
+ 	{
+-		array<tString> vDisplayValues = { "Fullscreen", "Windowed", "Borderless" };
+-		array<tString> vVSyncValues = { "On", "Adaptive", "Off" };
+-		array<tString> vAAValues = { "Off", "FXAA" };
+-	
+-		OptionMenu_UpdateExtraWidth("Resolution", false);
+-		OptionMenu_UpdateExtraWidth("DisplayMode", false);
+-		OptionMenu_UpdateExtraWidth("VSync", false);
+-		OptionMenu_UpdateExtraWidth("RefreshRate", false);
+-		OptionMenu_UpdateExtraWidth("AA", false);
+-		OptionMenu_UpdateExtraWidth("FOV", false);
+-		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vDisplayValues);
+-		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vVSyncValues);
+-		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vAAValues);
+-		
+-		
+-		////////////////////////////////////
+-		// Options background
+-		ImGui_DrawFrame(mGfxFrame, OptionMenu_GetTopLeftOffset(kOptionsBgPos, 0.0), OptionMenu_GetScaledSize(kOptionsVideoDisplayBgSize+cVector2f(OptionMenu_GetExtraWidth(), 0)));
+-		
+-		////////////////
+-		// Title
+-		OptionMenu_SectionTitle("Display", kOptionsBgPos, kOptionsVideoDisplayBgSize);
+-		
+-		int lY = 0;
+-
+-		/////////////////
+-		// Resolution
++		if(asName == "Resolution")
+ 		{
+ 			/////////////
+ 			// Get current resolution and update config
+ 			int lResolution = GetCurrentResolution();
+-			int lNewResolution = OptionMenu_ButtonOptionsMultiSelect("Resolution", kMainMenuButtonPos, lY, msSelectedVideoDisplayButton, mvResolutionValues, lResolution, false, mlActionHorizontal, "");
++			int lNewResolution = OptionMenu_ButtonOptionsMultiSelect("Resolution", avPos, 0, msSelectedVideoButton, mvResolutionValues, lResolution, false, mlActionHorizontal, "");
+ 			
+ 			if(lResolution != lNewResolution)
+ 			{
+ 				mlOptionChanges++;
+ 				SetCurrentResolution(lNewResolution);
+ 			}
+-
+-			msSelectedVideoDisplayButton = OptionMenu_UpdateFocus("Resolution", msSelectedVideoDisplayButton);
+ 		}
+-		
+-		/////////////////
+-		// Display Mode
+-		lY++;
++		else if(asName == "DisplayMode")
+ 		{
+ 			//////////////
+ 			// Draw button and update config
+@@ -4680,7 +4871,7 @@
+ 			tString sValue = cString_ToLowerCase(mpConfig.GetString("Screen", "FullScreen", "true"));
+ 
+ 			int lValue = (sValue == "true") ? 0 : (sValue == "borderless" ? 2 : 1); 
+-			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("DisplayMode", kMainMenuButtonPos, lY, msSelectedVideoDisplayButton, vDisplayValues, lValue, false, mlActionHorizontal);
++			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("DisplayMode", avPos, 0, msSelectedVideoButton, kVideoDisplayValues, lValue, false, mlActionHorizontal);
+ 
+ 			if(lValue != lNewValue)
+ 			{
+@@ -4688,20 +4879,15 @@
+ 				mpConfig.SetString("Screen", "FullScreen", (lNewValue == 0) ? "true" :
+ 														   (lNewValue == 1	? "false" : "borderless"));
+ 			}
+-
+-			msSelectedVideoDisplayButton = OptionMenu_UpdateFocus("DisplayMode", msSelectedVideoDisplayButton);
+ 		}
+-		
+-		/////////////////
+-		// V-sync
+-		lY++;
++		else if(asName == "VSync")
+ 		{
+ 			//////////////
+ 			// Draw button and update config
+ 			tString sValue = cString_ToLowerCase(mpConfig.GetString("Screen", "Vsync", "true"));
+ 
+ 			int lValue = (sValue == "true") ? 0 : (sValue == "adaptive" ? 1 : 2);
+-			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("VSync", kMainMenuButtonPos, lY, msSelectedVideoDisplayButton, vVSyncValues, lValue, false, mlActionHorizontal);
++			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("VSync", avPos, 0, msSelectedVideoButton, kVideoVSyncValues, lValue, false, mlActionHorizontal);
+ 			
+ 			if(lValue != lNewValue)
+ 			{
+@@ -4709,54 +4895,21 @@
+ 				mpConfig.SetString("Screen", "Vsync",	(lNewValue == 0)	? "true" :
+ 														(lNewValue == 1		? "adaptive" : "false"));
+ 			}
+-			 
+-			msSelectedVideoDisplayButton = OptionMenu_UpdateFocus("VSync", msSelectedVideoDisplayButton);
+ 		}
+-
+-		/////////////////
+-		// Refresh rate
+-		lY++;
++		else if(asName == "RefreshRate")
+ 		{
+ 			//////////////
+ 			// Draw button and update config
+-			array<tString> vValues = { "On", "Adaptive", "Off" };
+-			tString sValue = cString_ToLowerCase(mpConfig.GetString("Screen", "Vsync", "true"));
+-
+ 			int lValue = GetCurrentRefreshRate();
+-			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("RefreshRate", kMainMenuButtonPos, lY, msSelectedVideoDisplayButton, mvRefreshValues, lValue, false, mlActionHorizontal, "");
++			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("RefreshRate", avPos, 0, msSelectedVideoButton, mvRefreshValues, lValue, false, mlActionHorizontal, "");
+ 			
+ 			if(lValue != lNewValue)
+ 			{
+ 				mlOptionChanges++;
+ 				SetCurrentRefreshRate(lNewValue);
+ 			}
+-			 
+-			msSelectedVideoDisplayButton = OptionMenu_UpdateFocus("RefreshRate", msSelectedVideoDisplayButton);
+ 		}
+-		
 -		/////////////////
 -		// AA
 -		lY++;
@@ -74,103 +758,358 @@
 -
 -			msSelectedVideoDisplayButton = OptionMenu_UpdateFocus("AA", msSelectedVideoDisplayButton);
 -		}
+-
+-		/////////////////
+-		// FOV
+-		lY++;
++		else if(asName == "FOV")
+ 		{
+ 			float fFOVMin = 50;
+ 			float fFOVMax = 83;
+@@ -4767,7 +4920,7 @@
+ 			tString sTextValue = "" + cMath_RoundToInt(cMath_ToDeg(fHorizontalFov));
  
- 		/////////////////
- 		// FOV
-@@ -4777,6 +4770,71 @@
+ 			fValue = (fValue - fFOVMin) / (fFOVMax - fFOVMin);
+-			float fNewValue = OptionMenu_ButtonOptionsSlider("FOV", kMainMenuButtonPos, lY, msSelectedVideoDisplayButton, fValue, 0.2f / 4.0f, mlActionHorizontal, sTextValue);
++			float fNewValue = OptionMenu_ButtonOptionsSlider("FOV", avPos, 0, msSelectedVideoButton, fValue, 0.2f / 4.0f, mlActionHorizontal, sTextValue);
+ 			
+ 			if(fValue != fNewValue)
+ 			{
+@@ -4775,97 +4928,78 @@
+ 				fNewValue = fNewValue * (fFOVMax - fFOVMin) + fFOVMin;
+ 				mpConfig.SetFloat("Gameplay", "FOV", fNewValue);
  			}
++		}
++		else if(asName == "Upscaler")
++		{
++			// Only the temporal upscalers this build and device can run
++			array<tString> vUpscalerValues = { "OFF" };
++			array<tString> vUpscalerIds = { "off" };
++			if(cLux_IsSuperSamplingProviderAvailable("fsr"))	{ vUpscalerValues.insertLast("FSR");	vUpscalerIds.insertLast("fsr"); }
++			if(cLux_IsSuperSamplingProviderAvailable("xess"))	{ vUpscalerValues.insertLast("XESS");	vUpscalerIds.insertLast("xess"); }
++			if(cLux_IsSuperSamplingProviderAvailable("metalfx"))	{ vUpscalerValues.insertLast("METALFX");	vUpscalerIds.insertLast("metalfx"); }
  
- 			msSelectedVideoDisplayButton = OptionMenu_UpdateFocus("FOV", msSelectedVideoDisplayButton);
-+		}
-+
-+		/////////////////
-+		// Render scale (used when no upscaler runs)
-+		lY++;
-+		{
-+			float fValue = mpConfig.GetFloat("Graphics", "RenderScale", 1.0f);
-+			int lValue = 0;
-+			float fBestDiff = 100.0f;
-+			for(int i = 0; i < vRenderScales.length(); i++)
-+			{
-+				float fDiff = cMath_Abs(fValue - vRenderScales[i]);
-+				if(fDiff < fBestDiff) { fBestDiff = fDiff; lValue = i; }
-+			}
-+			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("RenderScale", kMainMenuButtonPos, lY, msSelectedVideoDisplayButton, vRenderScaleValues, lValue, true, mlActionHorizontal, "");
-+
-+			if(lValue != lNewValue)
-+			{
-+				mlOptionChanges++;
-+				mpConfig.SetFloat("Graphics", "RenderScale", vRenderScales[lNewValue]);
-+			}
-+
-+			msSelectedVideoDisplayButton = OptionMenu_UpdateFocus("RenderScale", msSelectedVideoDisplayButton);
-+		}
-+
-+		/////////////////
-+		// Temporal upscaler
-+		lY++;
-+		{
+-			msSelectedVideoDisplayButton = OptionMenu_UpdateFocus("FOV", msSelectedVideoDisplayButton);
 +			tString sValue = cString_ToLowerCase(mpConfig.GetString("Graphics", "SuperSamplingProvider", "off"));
 +			int lValue = 0;
 +			for(int i = 0; i < vUpscalerIds.length(); i++)
 +			{
 +				if(vUpscalerIds[i] == sValue) lValue = i;
 +			}
-+			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("Upscaler", kMainMenuButtonPos, lY, msSelectedVideoDisplayButton, vUpscalerValues, lValue, false, mlActionHorizontal, "");
++			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("Upscaler", avPos, 0, msSelectedVideoButton, vUpscalerValues, lValue, false, mlActionHorizontal, "");
 +
 +			if(lValue != lNewValue)
 +			{
 +				mlOptionChanges++;
 +				mpConfig.SetString("Graphics", "SuperSamplingProvider", vUpscalerIds[lNewValue]);
 +			}
-+
-+			msSelectedVideoDisplayButton = OptionMenu_UpdateFocus("Upscaler", msSelectedVideoDisplayButton);
-+		}
-+
-+		/////////////////
-+		// Temporal upscaler quality
-+		lY++;
+ 		}
++		else if(asName == "UpscalerQuality")
 +		{
 +			tString sValue = cString_ToLowerCase(mpConfig.GetString("Graphics", "SuperSamplingQuality", "quality"));
 +			int lValue = 1;
-+			for(int i = 0; i < vUpscalerQualityIds.length(); i++)
++			for(int i = 0; i < kVideoUpscalerQualityIds.length(); i++)
 +			{
-+				if(vUpscalerQualityIds[i] == sValue) lValue = i;
++				if(kVideoUpscalerQualityIds[i] == sValue) lValue = i;
 +			}
-+			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("UpscalerQuality", kMainMenuButtonPos, lY, msSelectedVideoDisplayButton, vUpscalerQualityValues, lValue, true, mlActionHorizontal);
-+
++			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("UpscalerQuality", avPos, 0, msSelectedVideoButton, kVideoUpscalerQualityValues, lValue, true, mlActionHorizontal);
+ 
+-		/////////////////
+-		// Back
+-		lY++;
+-		lY++;
 +			if(lValue != lNewValue)
 +			{
 +				mlOptionChanges++;
-+				mpConfig.SetString("Graphics", "SuperSamplingQuality", vUpscalerQualityIds[lNewValue]);
++				mpConfig.SetString("Graphics", "SuperSamplingQuality", kVideoUpscalerQualityIds[lNewValue]);
 +			}
-+
-+			msSelectedVideoDisplayButton = OptionMenu_UpdateFocus("UpscalerQuality", msSelectedVideoDisplayButton);
- 		}
++		}
++		else if(asName == "RenderScale")
+ 		{
+-			bool bButton = OptionMenu_ButtonOptions("Back", kMainMenuButtonPos, lY, msSelectedVideoDisplayButton);
+-			bool bGamepad = ImGui_ActionTriggered(eImGuiAction_Cancel, true);
++			float fValue = mpConfig.GetFloat("Graphics", "RenderScale", 1.0f);
++			int lValue = 0;
++			float fBestDiff = 100.0f;
++			for(int i = 0; i < kVideoRenderScales.length(); i++)
++			{
++				float fDiff = cMath_Abs(fValue - kVideoRenderScales[i]);
++				if(fDiff < fBestDiff) { fBestDiff = fDiff; lValue = i; }
++			}
++			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("RenderScale", avPos, 0, msSelectedVideoButton, kVideoRenderScaleValues, lValue, true, mlActionHorizontal, "");
  
- 		/////////////////
-@@ -4990,6 +5048,7 @@
- 			
- 			msSelectedVideoWorldButton = OptionMenu_UpdateFocus("Refraction", msSelectedVideoWorldButton);
+-			if(bButton || bGamepad)
++			if(lValue != lNewValue)
+ 			{
+-				if(mlCurrentOptionChange != mlOptionChanges)
+-				{
+-					// Changes has been made
+-					mbShowApplyChanges = true;
+-					msFocusNextFrame = "NO";
+-				}
+-				else
+-				{
+-					// No changes
+-					mCurrentGroup = eMainMenuGroup_Options_Video;
+-
+-					msFocusNextFrame = msSelectedVideoButton;
+-				}
+-
+-				//////////
+-				// Reset menu poos
+-				if(bGamepad == false)
+-				{
+-					OptionMenu_GamepadButtons(msSelectedVideoDisplayButton != "Back");
+-					msSelectedVideoDisplayButton = "Resolution";
+-					return;
+-				}
++				mlOptionChanges++;
++				mpConfig.SetFloat("Graphics", "RenderScale", kVideoRenderScales[lNewValue]);
+ 			}
+-
+-			msSelectedVideoDisplayButton = OptionMenu_UpdateFocus("Back", msSelectedVideoDisplayButton);
  		}
-+
- 		/*
- 		/////////////////
- 		// Tesselation
-@@ -5056,7 +5115,10 @@
- 	{
- 		array<tString> vDOFValues = {"Low", "Medium", "High"};
- 		OptionMenu_UpdateExtraWidth("DepthOfField", false);
+-
+-		///////////
+-		// Show gamepad legacy
+-		OptionMenu_GamepadButtons(msSelectedVideoDisplayButton != "Back");
+-	}
+-	
+-	void GuiOptionsVideoWorld()
+-	{
+-		array<tString> vTextureValues = { "High", "Medium", "Low" };
+-		array<tString> vTextureFilterValues = { "Bilinear", "Trilinear", "Anis2x", "Anis4x", "Anis8x", "Anis16x" };
+-		array<tString> vShadowValues = { "Off", "Low", "Medium", "High", "VeryHigh" };
+-		OptionMenu_UpdateExtraWidth("TextureQuality", false);
+-		OptionMenu_UpdateExtraWidth("TextureFiltering", false);
+-		OptionMenu_UpdateExtraWidth("ShadowQuality", false);
+-		OptionMenu_UpdateExtraWidth("Reflection", true);
+-		OptionMenu_UpdateExtraWidth("Refraction", true);
+-		OptionMenu_UpdateExtraButtonWidth_Toggle();
+-		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vTextureValues);
+-		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vTextureFilterValues);
+-		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vShadowValues);
+-		
+-		////////////////////////////////////
+-		// Options background
+-		ImGui_DrawFrame(mGfxFrame, OptionMenu_GetTopLeftOffset(kOptionsBgPos, 0.0), OptionMenu_GetScaledSize(kOptionsVideoWorldBgSize+cVector2f(OptionMenu_GetExtraWidth(), 0)));
+-		
+-		////////////////
+-		// Title
+-		OptionMenu_SectionTitle("Rendering", kOptionsBgPos, kOptionsVideoWorldBgSize);
+-		
+-		int lY = 0;
+-		
+-		/////////////////
+-		// Textures
++		else if(asName == "TextureQuality")
+ 		{
+ 			/////////////
+ 			// Draw multi select box and update config
+ 			int lValue = mpConfig.GetInt("Graphics", "TextureQuality", 0);
+-			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("TextureQuality", kMainMenuButtonPos, lY, msSelectedVideoWorldButton, vTextureValues, lValue, true, mlActionHorizontal);
++			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("TextureQuality", avPos, 0, msSelectedVideoButton, kVideoTextureValues, lValue, true, mlActionHorizontal);
+ 			
+ 			if(lValue != lNewValue)
+ 			{
+ 				mpConfig.SetInt("Graphics", "TextureQuality", lNewValue);
+ 				mlOptionChanges++;
+ 			}
+-
+-			msSelectedVideoWorldButton = OptionMenu_UpdateFocus("TextureQuality", msSelectedVideoWorldButton);
+ 		}
+-
+-		/////////////////
+-		// Textures Filtering
+-		lY++;
++		else if(asName == "TextureFiltering")
+ 		{
+ 			/////////////
+ 			// Draw multi select box and update config
+@@ -4886,7 +5020,7 @@
+ 				else				lValue = 5;
+ 			}
+ 
+-			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("TextureFiltering", kMainMenuButtonPos, lY, msSelectedVideoWorldButton, vTextureFilterValues, lValue, false, mlActionHorizontal);
++			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("TextureFiltering", avPos, 0, msSelectedVideoButton, kVideoTextureFilterValues, lValue, false, mlActionHorizontal);
+ 			
+ 			if(lValue != lNewValue)
+ 			{
+@@ -4923,20 +5057,15 @@
+ 				mpConfig.SetInt("Graphics", "TextureAnisotropy", lAnis);
+ 				mlOptionChanges++;
+ 			}
+-
+-			msSelectedVideoWorldButton = OptionMenu_UpdateFocus("TextureFiltering", msSelectedVideoWorldButton);
+ 		}
+-
+-		/////////////////
+-		// Shadows
+-		lY++;
++		else if(asName == "ShadowQuality")
+ 		{
+ 			/////////////
+ 			// Draw multi select and update config
+ 			int lShadowActive = mpConfig.GetBool("Graphics", "ShadowsActive", true) ? 1 : 0;
+ 			int lShadowQuality = mpConfig.GetInt("Graphics", "ShadowResolution", 2);
+ 			int lValue = lShadowActive * (lShadowQuality+1);
+-			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("ShadowQuality", kMainMenuButtonPos, lY, msSelectedVideoWorldButton, vShadowValues, lValue, false, mlActionHorizontal);
++			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("ShadowQuality", avPos, 0, msSelectedVideoButton, kVideoShadowValues, lValue, false, mlActionHorizontal);
+ 				
+ 			if(lValue != lNewValue)
+ 			{	
+@@ -4951,296 +5080,86 @@
+ 				}
+ 				mlOptionChanges++;
+ 			}
+-
+-			msSelectedVideoWorldButton = OptionMenu_UpdateFocus("ShadowQuality", msSelectedVideoWorldButton);
+ 		}
+-		
+-		/////////////////
+-		// Reflection
+-		lY++;
++		else if(asName == "Reflection")
+ 		{
+ 			//////////////
+ 			// Draw button and update config
+ 			bool bValue = mpConfig.GetBool("Graphics", "WorldReflection", true);
+-			bool bNewValue = OptionMenu_ButtonOptionsToggle("Reflection", kMainMenuButtonPos, lY, msSelectedVideoWorldButton, bValue, mlActionHorizontal);
++			bool bNewValue = OptionMenu_ButtonOptionsToggle("Reflection", avPos, 0, msSelectedVideoButton, bValue, mlActionHorizontal);
+ 			
+ 			if(bValue != bNewValue)
+ 			{
+ 				mpConfig.SetBool("Graphics", "WorldReflection", bNewValue);
+ 				mlOptionChanges++;
+ 			}
+-			
+-			msSelectedVideoWorldButton = OptionMenu_UpdateFocus("Reflection", msSelectedVideoWorldButton);
+ 		}
+-
+-		/////////////////
+-		// Refraction
+-		lY++;
++		else if(asName == "Refraction")
+ 		{
+ 			//////////////
+ 			// Draw button and update config
+ 			bool bValue = mpConfig.GetBool("Graphics", "Refraction", true);
+-			bool bNewValue = OptionMenu_ButtonOptionsToggle("Refraction", kMainMenuButtonPos, lY, msSelectedVideoWorldButton, bValue, mlActionHorizontal);
++			bool bNewValue = OptionMenu_ButtonOptionsToggle("Refraction", avPos, 0, msSelectedVideoButton, bValue, mlActionHorizontal);
+ 			
+ 			if(bValue != bNewValue)
+ 			{
+ 				mpConfig.SetBool("Graphics", "Refraction", bNewValue);
+ 				mlOptionChanges++;
+ 			}
+-			
+-			msSelectedVideoWorldButton = OptionMenu_UpdateFocus("Refraction", msSelectedVideoWorldButton);
+ 		}
+-		/*
+-		/////////////////
+-		// Tesselation
+-		lY++;
+-		{
+-			/////////////
+-			// Draw multi select and update config
+-			array<tString> vValues = { "Off", "Low", "Medium", "High" };
+-			int lValue = mpConfig.GetInt("Graphics", "TerrainTessellation", 0);
+-			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("TerrainTessellation", kMainMenuButtonPos, lY, msSelectedVideoWorldButton, vValues, lValue, false, mlActionHorizontal);
+-					
+-			if(lValue != lNewValue)
+-			{	
+-				mpConfig.SetInt("Graphics", "TerrainTessellation", lNewValue);
+-				mlOptionChanges++;
+-			}
+-
+-			msSelectedVideoWorldButton = OptionMenu_UpdateFocus("TerrainTessellation", msSelectedVideoWorldButton);
+-		}
+-		*/
+-		/////////////////
+-		// Back
+-		lY++;
+-		lY++;
+-		{
+-			bool bButton = OptionMenu_ButtonOptions("Back", kMainMenuButtonPos, lY, msSelectedVideoWorldButton);
+-			bool bGamepad = ImGui_ActionTriggered(eImGuiAction_Cancel, true);
+-
+-			if(bButton || bGamepad)
+-			{
+-				if(mlCurrentOptionChange != mlOptionChanges)
+-				{
+-					// Changes has been made
+-					mbShowApplyChanges = true;
+-					msFocusNextFrame = "NO";
+-				}
+-				else
+-				{
+-					// No changes
+-					mCurrentGroup = eMainMenuGroup_Options_Video;
+-					msFocusNextFrame = msSelectedVideoButton;
+-				}
+-
+-				//////////
+-				// Reset menu poos
+-				if(bGamepad == false)
+-				{
+-					OptionMenu_GamepadButtons(msSelectedVideoWorldButton != "Back");
+-					msSelectedVideoWorldButton = "TextureQuality";
+-					return;
+-				}
+-			}
+-
+-			msSelectedVideoWorldButton = OptionMenu_UpdateFocus("Back", msSelectedVideoWorldButton);
+-		}
+-
+-		///////////
+-		// Show gamepad legacy
+-		OptionMenu_GamepadButtons(msSelectedVideoWorldButton != "Back");
+-	}
+-
+-	
+-	void GuiOptionsVideoPostEffect()
+-	{
+-		array<tString> vDOFValues = {"Low", "Medium", "High"};
+-		OptionMenu_UpdateExtraWidth("DepthOfField", false);
 -		OptionMenu_UpdateExtraWidth("SSAO", true);
-+		array<tString> vSSAOValues = { "Off", "Low", "Medium", "High" };
-+		array<tString> vSSAOStrengthValues = { "Low", "Medium", "High" };
-+		OptionMenu_UpdateExtraWidth("SSAO", false);
-+		OptionMenu_UpdateExtraWidth("SSAOStrength", false);
- 		OptionMenu_UpdateExtraWidth("Bloom", true);
- 		OptionMenu_UpdateExtraButtonWidth_Toggle();
- 		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vDOFValues);
-@@ -5094,17 +5156,36 @@
- 		lY++;
+-		OptionMenu_UpdateExtraWidth("Bloom", true);
+-		OptionMenu_UpdateExtraButtonWidth_Toggle();
+-		OptionMenu_UpdateExtraButtonWidth_MultiSelection(vDOFValues);
+-		
+-		////////////////////////////////////
+-		// Options background
+-		ImGui_DrawFrame(mGfxFrame, OptionMenu_GetTopLeftOffset(kOptionsBgPos, 0.0), OptionMenu_GetScaledSize(kOptionsVideoPostEffectBgSize+cVector2f(OptionMenu_GetExtraWidth(), 0)));
+-		
+-		////////////////
+-		// Title
+-		OptionMenu_SectionTitle("PostEffect", kOptionsBgPos, kOptionsVideoPostEffectBgSize);
+-		
+-		int lY = 0;
+-		
+-		/////////////////
+-		// DOF
++		else if(asName == "DepthOfField")
+ 		{
+ 			/////////////
+ 			// Draw multi select box and update config
+ 			int lValue = mpConfig.GetInt("Graphics", "DepthOfFieldQuality", 2);
+-			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("DepthOfField", kMainMenuButtonPos, lY, msSelectedVideoPostEffectButton, vDOFValues, lValue, false, mlActionHorizontal);
++			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("DepthOfField", avPos, 0, msSelectedVideoButton, kVideoDOFValues, lValue, false, mlActionHorizontal);
+ 			
+ 			if(lValue != lNewValue)
+ 			{
+ 				mpConfig.SetInt("Graphics", "DepthOfFieldQuality", lNewValue);
+ 				mlOptionChanges++;
+ 			}
+-
+-			msSelectedVideoPostEffectButton = OptionMenu_UpdateFocus("DepthOfField", msSelectedVideoPostEffectButton);
+ 		}
+-
+-
+-		/////////////////
+-		// SSAO
+-		lY++;
++		else if(asName == "SSAO")
  		{
  			//////////////
 -			// Draw button and update config
@@ -180,7 +1119,7 @@
 +			// so turning SSAO back on restores it.
 +			int lQuality = cMath_Clamp(mpConfig.GetInt("Graphics", "SSAOQuality", 3), 1, 3);
 +			int lValue = mpConfig.GetBool("Graphics", "SSAOActive", true) ? lQuality : 0;
-+			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("SSAO", kMainMenuButtonPos, lY, msSelectedVideoPostEffectButton, vSSAOValues, lValue, false, mlActionHorizontal);
++			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("SSAO", avPos, 0, msSelectedVideoButton, kVideoSSAOValues, lValue, false, mlActionHorizontal);
  			
 -			if(bValue != bNewValue)
 +			if(lValue != lNewValue)
@@ -190,28 +1129,160 @@
 +				if(lNewValue > 0) mpConfig.SetInt("Graphics", "SSAOQuality", lNewValue);
  				mlOptionChanges++;
  			}
- 			
- 			msSelectedVideoPostEffectButton = OptionMenu_UpdateFocus("SSAO", msSelectedVideoPostEffectButton);
-+		}
-+
-+		/////////////////
-+		// SSAO strength
-+		lY++;
+-			
+-			msSelectedVideoPostEffectButton = OptionMenu_UpdateFocus("SSAO", msSelectedVideoPostEffectButton);
+ 		}
++		else if(asName == "SSAOStrength")
 +		{
 +			int lValue = cMath_Clamp(mpConfig.GetInt("Graphics", "SSAOStrength", 1), 0, 2);
-+			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("SSAOStrength", kMainMenuButtonPos, lY, msSelectedVideoPostEffectButton, vSSAOStrengthValues, lValue, false, mlActionHorizontal);
-+
++			int lNewValue = OptionMenu_ButtonOptionsMultiSelect("SSAOStrength", avPos, 0, msSelectedVideoButton, kVideoSSAOStrengthValues, lValue, false, mlActionHorizontal);
+ 
+-		/////////////////
+-		// Bloom
+-		lY++;
 +			if(lValue != lNewValue)
 +			{
 +				mpConfig.SetInt("Graphics", "SSAOStrength", lNewValue);
 +				mlOptionChanges++;
 +			}
-+
-+			msSelectedVideoPostEffectButton = OptionMenu_UpdateFocus("SSAOStrength", msSelectedVideoPostEffectButton);
++		}
++		else if(asName == "Bloom")
+ 		{
+ 			//////////////
+ 			// Draw button and update config
+ 			bool bValue = mpConfig.GetBool("Graphics", "BloomActive", true);
+-			bool bNewValue = OptionMenu_ButtonOptionsToggle("Bloom", kMainMenuButtonPos, lY, msSelectedVideoPostEffectButton, bValue, mlActionHorizontal);
++			bool bNewValue = OptionMenu_ButtonOptionsToggle("Bloom", avPos, 0, msSelectedVideoButton, bValue, mlActionHorizontal);
+ 			
+ 			if(bValue != bNewValue)
+ 			{
+ 				mpConfig.SetBool("Graphics", "BloomActive", bNewValue);
+ 				mlOptionChanges++;
+ 			}
+-			
+-			msSelectedVideoPostEffectButton = OptionMenu_UpdateFocus("Bloom", msSelectedVideoPostEffectButton);
  		}
+-
+-		/////////////////
+-		// Back
+-		lY++;
+-		lY++;
+-		{
+-			bool bButton = OptionMenu_ButtonOptions("Back", kMainMenuButtonPos, lY, msSelectedVideoPostEffectButton);
+-			bool bGamepad = ImGui_ActionTriggered(eImGuiAction_Cancel, true);
+-
+-			if(bButton || bGamepad)
+-			{
+-				if(mlCurrentOptionChange != mlOptionChanges)
+-				{
+-					// Changes has been made
+-					mbShowApplyChanges = true;
+-					msFocusNextFrame = "NO";
+-				}
+-				else
+-				{
+-					// No changes
+-					mCurrentGroup = eMainMenuGroup_Options_Video;
+-					msFocusNextFrame = msSelectedVideoButton;
+-				}
+-
+-				//////////
+-				// Reset menu poos
+-				if(bGamepad == false)
+-				{
+-					OptionMenu_GamepadButtons(msSelectedVideoPostEffectButton != "Back");
+-					msSelectedVideoPostEffectButton = "DepthOfField";
+-					return;
+-				}
+-			}
+-
+-			msSelectedVideoPostEffectButton = OptionMenu_UpdateFocus("Back", msSelectedVideoPostEffectButton);
+-		}
+-
+-		///////////
+-		// Show gamepad legacy
+-		OptionMenu_GamepadButtons(msSelectedVideoPostEffectButton != "Back");
+-	}
+-
+-	void GuiOptionsVideoGamma()
+-	{
+-		////////////////////////////////////
+-		// Options background
+-		ImGui_DrawFrame(mGfxFrame, OptionMenu_GetTopLeftOffset(kOptionsBgPos, 0.0), OptionMenu_GetScaledSize(kOptionsVideoGammaBgSize));
+-		
+-		////////////////
+-		// Title
+-		OptionMenu_SectionTitle("Gamma", kOptionsBgPos, kOptionsVideoGammaBgSize);
+-		
+-		int lY = 0;
+-		
+-		/////////////////
+-		// Gamma
+-		{
+-			float fValue = (mpConfig.GetFloat("Graphics", "Brightness", 1.0f) - 0.3f) / (2.0f - 0.6f);
+-			float fNewValue = OptionMenu_ButtonOptionsSlider("Gamma", kMainMenuButtonPos, lY, msSelectedVideoGammaButton, fValue, 0.05f, mlActionHorizontal, "");
+-
+-			if(fNewValue != fValue)
+-			{
+-				mpConfig.SetFloat("Graphics", "Brightness", (fNewValue * (2.0f - 0.6f) + 0.3f));
+-				ApplySettings(false);
+-			}
+-
+-			msSelectedVideoGammaButton = OptionMenu_UpdateFocus("Gamma", msSelectedVideoGammaButton);
+-		}
+-
+-
+-		/////////////////
+-		// Back
+-		lY++;
+-		lY++;
+-		{
+-			bool bButton = OptionMenu_ButtonOptions("Back", kMainMenuButtonPos, lY, msSelectedVideoGammaButton);
+-			bool bGamepad = ImGui_ActionTriggered(eImGuiAction_Cancel, true);
+-
+-			if(bButton || bGamepad)
+-			{
+-				if(Platform_IsPS4() || Platform_IsXBO())
+-				{
+-					mCurrentGroup = eMainMenuGroup_Options;
+-					msFocusNextFrame = msSelectedOptionsButton;
+-				}
+-				else
+-				{
+-					mCurrentGroup = eMainMenuGroup_Options_Video;
+-					msFocusNextFrame = msSelectedVideoButton;
+-				}
+-
+-				ApplySettings();
+-
+-				//////////
+-				// Reset menu poos
+-				if(bGamepad == false)
+-				{
+-					if(Platform_IsPS4()|| Platform_IsXBO())
+-					{
+-						msSelectedOptionsButton = "Gamma";
+-					}
+-					else
+-					{
+-						msSelectedVideoGammaButton = "Gamma";
+-					}
+-
+-					OptionMenu_GamepadButtons(msSelectedVideoGammaButton != "Back");
+-					return;
+-				}
+-			}
+-
+-			msSelectedVideoGammaButton = OptionMenu_UpdateFocus("Back", msSelectedVideoGammaButton);
+-		}
+-
+-		///////////
+-		// Show gamepad legacy
+-		OptionMenu_GamepadButtons(msSelectedVideoGammaButton != "Back");
+ 	}
  
- 		/////////////////
-@@ -5517,7 +5598,7 @@
+ 	int GetCurrentResolution()
+@@ -5517,7 +5436,7 @@
  		case eGraphicSettings_High:
  			if(abSkipOnHigh) return;
  
@@ -220,7 +1291,7 @@
  			mpConfig.SetInt("Graphics", "TextureFilter", 2);
  			mpConfig.SetInt("Graphics", "TextureAnisotropy", 16);
  			mpConfig.SetBool("Graphics", "ShadowsActive", true);
-@@ -5526,6 +5607,8 @@
+@@ -5526,6 +5445,8 @@
  			mpConfig.SetBool("Graphics", "Refraction", true);
  			mpConfig.SetInt("Graphics", "DepthOfFieldQuality", 2);
  			mpConfig.SetBool("Graphics", "SSAOActive", true);
@@ -229,7 +1300,7 @@
  			mpConfig.SetBool("Graphics", "BloomActive", true);
  			if(mpConfig.GetInt("Screen", "RefreshRate", 0) == 30) mpConfig.SetInt("Screen", "RefreshRate", 60);
  			if(lBaseQuality >= 4) mpConfig.SetString("Screen", "Vsync", "true");
-@@ -5541,6 +5624,8 @@
+@@ -5541,6 +5462,8 @@
  			mpConfig.SetBool("Graphics", "Refraction", true);
  			mpConfig.SetInt("Graphics", "DepthOfFieldQuality", 1);
  			mpConfig.SetBool("Graphics", "SSAOActive", true);
@@ -238,7 +1309,7 @@
  			mpConfig.SetBool("Graphics", "BloomActive", true);
  			if(mpConfig.GetInt("Screen", "RefreshRate", 0) == 30) mpConfig.SetInt("Screen", "RefreshRate", 60);
  			mpConfig.SetString("Screen", "Vsync", "false");
-@@ -5555,6 +5640,7 @@
+@@ -5555,6 +5478,7 @@
  			mpConfig.SetBool("Graphics", "Refraction", false);
  			mpConfig.SetInt("Graphics", "DepthOfFieldQuality", 0);
  			mpConfig.SetBool("Graphics", "SSAOActive", false);
@@ -246,3 +1317,170 @@
  			mpConfig.SetBool("Graphics", "BloomActive", false);
  			mpConfig.SetInt("Screen", "RefreshRate", 30);
  			mpConfig.SetString("Screen", "Vsync", "false");
+@@ -5959,17 +5883,7 @@
+ 		if(lSelect == -1)
+ 		{
+ 			ApplySettings();
+-
+-			if(Platform_IsPS4() || Platform_IsXBO())
+-			{
+-				mCurrentGroup = eMainMenuGroup_Options;
+-				msFocusNextFrame = msSelectedOptionsButton;
+-			}
+-			else
+-			{
+-				mCurrentGroup = eMainMenuGroup_Options_Video;
+-				msFocusNextFrame = msSelectedVideoButton;
+-			}
++			VideoMenu_FinishLeave();
+ 
+ 			mbShowRestartWarning = mbRestartWarning;
+ 			mbShowApplyChanges = false;
+@@ -5980,25 +5894,19 @@
+ 				// If resolution has changed 
+ 				mfKeepDisplaySetting = 15;
+ 			}
++			else
++			{
++				VideoMenu_BeginEdit();
++			}
+ 
+ 			if(mfKeepDisplaySetting > 0) msFocusNextFrame = "No";
+-			else if(mbShowRestartWarning == false) msFocusNextFrame = msSelectedVideoButton;
+ 			else if(mbShowRestartWarning) msFocusNextFrame = "Ok";
+ 		}
+ 		else if(lSelect == 1)
+ 		{
+ 			DiscardSettings();
+-			
+-			if(Platform_IsPS4() || Platform_IsXBO())
+-			{
+-				mCurrentGroup = eMainMenuGroup_Options;
+-				msFocusNextFrame = msSelectedOptionsButton;
+-			}
+-			else
+-			{
+-				mCurrentGroup = eMainMenuGroup_Options_Video;
+-				msFocusNextFrame = msSelectedVideoButton;
+-			}
++			VideoMenu_FinishLeave();
++			VideoMenu_BeginEdit();
+ 
+ 			mbShowApplyChanges = false;
+ 		}
+@@ -6007,6 +5915,7 @@
+ 		// Show gamepad legacy
+ 		OptionMenu_GamepadButtons(true);
+ 	}
++
+ 	
+ 	void MessageBoxApplyKeyChanges()
+ 	{
+@@ -6121,7 +6030,7 @@
+ 		if(lSelect == 1)
+ 		{
+ 			mbShowRestartWarning = false;
+-			msFocusNextFrame = msSelectedVideoButton;
++			msFocusNextFrame = msVideoLeaveFocus;
+ 		}
+ 
+ 		///////////
+@@ -6142,9 +6051,10 @@
+ 		{
+ 			// Keep settings
+ 			if(mbShowRestartWarning) msFocusNextFrame = "Ok";
+-			else msFocusNextFrame = msSelectedVideoButton;
++			else msFocusNextFrame = msVideoLeaveFocus;
+ 
+ 			mfKeepDisplaySetting = 0;
++			VideoMenu_BeginEdit();
+ 		}
+ 		else if(lSelect == 1 || mfKeepDisplaySetting <= 0)
+ 		{
+@@ -6155,9 +6065,10 @@
+ 			ApplySettings();
+ 
+ 			if(mbShowRestartWarning) msFocusNextFrame = "Ok";
+-			else msFocusNextFrame = msSelectedVideoButton;
++			else msFocusNextFrame = msVideoLeaveFocus;
+ 
+ 			mfKeepDisplaySetting = 0;
++			VideoMenu_BeginEdit();
+ 		}
+ 
+ 		///////////
+@@ -6585,6 +6496,7 @@
+ 		if(lSelect == -1)
+ 		{
+ 			AutoDetectSettings(false);
++			VideoMenu_BeginEdit();
+ 			mbShowDetectSettings = false;
+ 		}
+ 		else if(lSelect == 1)
+@@ -6621,7 +6533,8 @@
+ 		if(fAspect>=3.75f)
+ 			fAspect/=3.0f;
+ 			
+-		float fAspectCorrection = 0.5625 * fAspect;
++		// Not above 1, or the image covers the slider on wide screens
++		float fAspectCorrection = cMath_Min(0.5625 * fAspect, 1.0f);
+ 		
+ 		cGuiSet@ pSet = cLux_GetCurrentImGui().GetSet();
+ 		cVector2f vSize = pSet.GetVirtualSize();
+@@ -6633,7 +6546,10 @@
+ 		
+ 		/////////////////////////////////////
+ 		// Background
++		// Drawn with the display gamma applied: the UI comes after the tonemap,
++		// so the slider would not change the image otherwise.
+ 		cImGuiGfx gfx("gamma_background.tga", eImGuiGfx_Texture);
++		gfx.mMaterial = eGuiMaterial_GammaPreview;
+ 		cVector2f vBgSize = OptionMenu_GetScaledSize(cVector2f(1280, 720) * 0.67) * cVector2f(fAspectCorrection);
+ 		cVector3f vBgPos = OptionMenu_GetCenterOffset(cVector2f(0), 5.2) - cVector3f(vBgSize.x * 0.5, vBgSize.y * 0.75, 0.0);
+ 		ImGui_DrawGfx(gfx, vBgPos, vBgSize, cColor(1, fAlpha));
+@@ -6731,27 +6647,7 @@
+ 				}
+ 				else
+ 				{
+-					if(mlOptionChanges == mlCurrentOptionChange)
+-					{
+-						// No changes
+-						msFocusNextFrame = msSelectedVideoButton;
+-					
+-						if(Platform_IsPS4() || Platform_IsXBO())
+-						{
+-							mCurrentGroup = eMainMenuGroup_Options;
+-						}
+-						else
+-						{
+-							mCurrentGroup = eMainMenuGroup_Options_Video;
+-						}
+-					}
+-					else
+-					{
+-						/////////////
+-						// Show apply popup
+-						mbShowApplyChanges = true;
+-						msFocusNextFrame = "NO";
+-					}
++					VideoMenu_Leave("GammaBack");
+ 				}
+ 				
+ 				mbShowingGammaMenu = false;
+@@ -7172,10 +7068,12 @@
+ 	tString msSelectedInputMappingButton;
+ 	tString msSelectedInputEyeTrackingButton;
+ 	tString msSelectedVideoButton;
+-	tString msSelectedVideoDisplayButton;
+-	tString msSelectedVideoPostEffectButton;
+-	tString msSelectedVideoWorldButton;
+-	tString msSelectedVideoGammaButton;
++	int mlVideoListOffset = 0;
++	bool mbScrollingVideoList = false;
++	bool mbVideoMenuOpened = false;
++	bool mbMessageBoxActive = false;
++	tString msVideoLeaveAction;
++	tString msVideoLeaveFocus;
+ 	tString msSelectedAudioButton;
+ 	tString msSelectedGameplayButton;
+ 	tString msSelectedGameModeButton;

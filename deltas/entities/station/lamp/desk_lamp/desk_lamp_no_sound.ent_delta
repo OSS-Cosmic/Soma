@@ -2,30 +2,6 @@
     <Modify Category="Mesh" ID="0" Name="Mesh__2_">
         <SetAttr Active="true" SubMeshID="0" Tag="" />
     </Modify>
-    <Remove Category="Shapes" ID="1" Name="Shape_1" />
-    <Add Category="Shapes">
-        <BodyShape Name="Shape_1" WorldPos="1.56917e-07 0.0234071 0.0388713" Rotation="1.38338e-20 -3.57628e-06 -3.8215e-15" Scale="0.229888 0.0469427 0.19564" ShapeType="Box" Tag="" Active="true" RelativeTranslation="2.55795e-13 -0.22582 -0.0438772" RelativeRotation="0 -0 -5.06811e-26" RelativeScale="0.229888 0.0469427 0.19564" />
-    </Add>
-    <Remove Category="Shapes" ID="2" Name="Shape_2" />
-    <Add Category="Shapes">
-        <BodyShape Name="Shape_2" WorldPos="4.98951e-07 0.144803 -0.0567681" Rotation="-0.385972 -3.57628e-06 -3.8215e-15" Scale="0.0736835 0.230432 0.0309246" ShapeType="Box" Tag="" Active="true" RelativeTranslation="1.22213e-12 -0.104424 -0.139517" RelativeRotation="-0.385972 -0 -5.06811e-26" RelativeScale="0.0736835 0.230432 0.0309246" />
-    </Add>
-    <Remove Category="Shapes" ID="3" Name="Shape_3" />
-    <Add Category="Shapes">
-        <BodyShape Name="Shape_3" WorldPos="3.72998e-07 0.366515 -0.0215491" Rotation="0.624386 -3.57628e-06 -3.8215e-15" Scale="0.0327513 0.230432 0.0309246" ShapeType="Box" Tag="" Active="true" RelativeTranslation="1.0516e-12 0.117289 -0.104298" RelativeRotation="0.624386 -0 -5.06811e-26" RelativeScale="0.0327513 0.230432 0.0309246" />
-    </Add>
-    <Remove Category="Shapes" ID="4" Name="Shape_4" />
-    <Add Category="Shapes">
-        <BodyShape Name="Shape_4" WorldPos="5.98673e-07 0.256467 -0.0846523" Rotation="1.38338e-20 -3.57628e-06 -3.8215e-15" Scale="0.0720724 0.0469427 0.0553782" ShapeType="Box" Tag="" Active="true" RelativeTranslation="8.52651e-13 0.0072405 -0.167401" RelativeRotation="0 -0 -5.06811e-26" RelativeScale="0.0720724 0.0469427 0.0553782" />
-    </Add>
-    <Remove Category="Shapes" ID="5" Name="Shape_5" />
-    <Add Category="Shapes">
-        <BodyShape Name="Shape_5" WorldPos="5.42694e-08 0.469804 0.0675738" Rotation="1.38338e-20 -3.57628e-06 -3.8215e-15" Scale="0.0720724 0.0528914 0.0553782" ShapeType="Box" Tag="" Active="true" RelativeTranslation="5.96856e-13 0.220577 -0.0151747" RelativeRotation="0 -0 -5.06811e-26" RelativeScale="0.0720724 0.0528914 0.0553782" />
-    </Add>
-    <Remove Category="Shapes" ID="6" Name="Shape_6" />
-    <Add Category="Shapes">
-        <BodyShape Name="Shape_6" WorldPos="-5.98673e-07 0.475046 0.250149" Rotation="1.38338e-20 -3.57628e-06 -3.8215e-15" Scale="0.150952 0.0541582 0.379644" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-8.81073e-13 0.225819 0.167401" RelativeRotation="9.32215e-28 -0 -5.06811e-26" RelativeScale="0.150952 0.0541582 0.379644" />
-    </Add>
     <Modify Category="Bodies" ID="8" Name="Body_1">
         <SetAttr Active="true" Tag="" />
         <RemoveAttr Name="BlocksLight" />

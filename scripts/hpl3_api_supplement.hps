@@ -107,3 +107,17 @@ class cImGuiFont
 {
 	tString msFile;
 }
+
+// The retail enum plus eGuiMaterial_GammaPreview (HPL2 GuiTypes.h), used by the
+// Redux patch of MenuHandler.hps for the gamma calibration image.
+enum eGuiMaterial
+{
+	eGuiMaterial_Diffuse,
+	eGuiMaterial_Alpha,
+	eGuiMaterial_FontNormal,
+	eGuiMaterial_Additive,
+	eGuiMaterial_Modulative,
+	eGuiMaterial_PremulAlpha,
+	eGuiMaterial_GammaPreview,
+	eGuiMaterial_LastEnum
+}

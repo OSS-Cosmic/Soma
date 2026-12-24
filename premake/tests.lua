@@ -345,6 +345,22 @@ project "BindlessPoolTests"
     add_utest()
     add_test_postbuild()
 
+-- Runtime .hps_patch application; the source links nothing.
+project "TextPatchTests"
+    kind "ConsoleApp"
+    language "C++"
+    cppdialect "C++17"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files {
+        ROOT .. "/tests/script/text_patch/*.cpp",
+        ROOT .. "/HPL2/core/sources/resources/TextPatch.cpp",
+    }
+    includedirs { ROOT .. "/HPL2/core/include" }
+    link_sdl3()
+    add_utest()
+    add_test_postbuild()
+
 -- Keep this one-main-per-project rule for the non-recursive tests/resources/*.cpp
 -- glob; the cache test is nested and therefore not part of this project.
 project "FileSearcherTests"

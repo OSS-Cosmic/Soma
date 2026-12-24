@@ -2,10 +2,6 @@
     <Modify Category="Mesh" ID="0" Name="Object01">
         <SetAttr Active="true" SubMeshID="0" Tag="" />
     </Modify>
-    <Remove Category="Shapes" ID="1" Name="Shape_1" />
-    <Add Category="Shapes">
-        <BodyShape Name="Shape_1" WorldPos="0.25 3.5 -1.75" Rotation="8.74226e-08 -0 -8.74228e-08" Scale="1 1 1" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0 0" RelativeRotation="0 -0 0" RelativeScale="1 1 1" />
-    </Add>
     <Modify Category="Bodies" ID="2" Name="Body_1">
         <SetAttr Active="true" Tag="" />
         <RemoveAttr Name="BlocksLight" />

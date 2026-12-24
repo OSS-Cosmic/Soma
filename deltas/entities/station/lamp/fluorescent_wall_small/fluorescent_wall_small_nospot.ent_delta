@@ -2,10 +2,6 @@
     <Modify Category="Mesh" ID="0" Name="fluorescent_wall_small">
         <SetAttr Active="true" SubMeshID="0" Tag="" />
     </Modify>
-    <Remove Category="Shapes" ID="4" Name="Shape_1" />
-    <Add Category="Shapes">
-        <BodyShape Name="Shape_1" WorldPos="-0.00230789 0.179295 -0.00888252" Rotation="3.17862e-08 -3.17863e-08 -2.27374e-13" Scale="0.166738 0.297939 0.134099" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0 0" RelativeRotation="0 -0 0" RelativeScale="0.166738 0.297939 0.134099" />
-    </Add>
     <Modify Category="Bodies" ID="5" Name="Body_1">
         <SetAttr Active="true" Tag="" />
         <RemoveAttr Name="BlocksLight" />

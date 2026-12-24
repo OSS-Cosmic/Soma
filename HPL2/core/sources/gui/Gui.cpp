@@ -120,6 +120,7 @@ namespace hpl {
 		mvMaterials[eGuiMaterial_Additive] = hplNew( cGuiMaterial_Additive,() );
 		mvMaterials[eGuiMaterial_Modulative] = hplNew( cGuiMaterial_Modulative,() );
 		mvMaterials[eGuiMaterial_PremulAlpha] = hplNew( cGuiMaterial_PremulAlpha,() );
+		mvMaterials[eGuiMaterial_GammaPreview] = hplNew( cGuiMaterial_GammaPreview,() );
 
 
 		//////////////////////////////

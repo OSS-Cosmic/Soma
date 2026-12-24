@@ -94,6 +94,7 @@ namespace hpl {
 		float mvp[4 * 4];
 		float clipPlanes[4][4];
 		int textureCfg;
+		float gamma;
 	};
 
 	struct PositionTexColor {
@@ -700,6 +701,13 @@ namespace hpl {
 				uniformBlock.textureCfg |= (1 << 1); // Has clip planes
 			}
 
+			uniformBlock.gamma = 1.0f;
+			if(materialType == eGuiMaterial_GammaPreview)
+			{
+				uniformBlock.gamma = mpGui->GetDisplayGamma();
+				uniformBlock.textureCfg |= (1 << 2); // Apply display gamma
+			}
+
 			struct RIProgram::DescriptorBinding bindings[6] = {};
 			size_t numBindings = 0;
 			// Resolve the diffuse texture, pin its lifetime to this frame
@@ -787,6 +795,7 @@ namespace hpl {
 			switch(materialType)
 			{
 				case eGuiMaterial_FontNormal:
+				case eGuiMaterial_GammaPreview:
 				case eGuiMaterial_Alpha: {
 					pipelineDesc.blend[0].srcColor = RI_BLEND_SRC_ALPHA;
 					pipelineDesc.blend[0].dstColor = RI_BLEND_ONE_MINUS_SRC_ALPHA;

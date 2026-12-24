@@ -2,10 +2,6 @@
     <Modify Category="Mesh" ID="0" Name="flourescent_ceiling_small">
         <SetAttr Active="true" SubMeshID="0" Tag="" />
     </Modify>
-    <Remove Category="Shapes" ID="1" Name="Shape_1" />
-    <Add Category="Shapes">
-        <BodyShape Name="Shape_1" WorldPos="0.00383997 0.110711 -0.00351715" Rotation="0 0 0" Scale="0.541515 0.214965 0.536057" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0 -2.32831e-10" RelativeRotation="0 -0 0" RelativeScale="0.36101 0.14331 0.357371" />
-    </Add>
     <Modify Category="Bodies" ID="2" Name="Body_1">
         <SetAttr Active="true" Material="Default" Tag="" />
         <RemoveAttr Name="BlocksLight" />

@@ -1,0 +1,426 @@
+# mapdelta-text-patch 1
+# target script/custom_depth/helper_custom_depth_imgui/helper_imgui_options.hps
+# eol crlf
+# base-sha256 d38b664c192d23eea2afd4bfd8267939cd527daffcf09097b6c86cb03a32c5a3
+# result-sha256 d16f101bb766da08e49d9d5350d0d7aa9327917e52e8f80946ce5426c01441ad
+--- a/script/custom_depth/helper_custom_depth_imgui/helper_imgui_options.hps
++++ b/script/custom_depth/helper_custom_depth_imgui/helper_imgui_options.hps
+@@ -81,6 +81,39 @@
+ 
+ //-------------------------------------------------------
+ 
++// Layout of the option rows. A page that needs denser rows sets these before it
++// measures and draws, and calls OptionMenu_ResetRowLayout when it is done.
++float gfOptionMenu_RowScale = 1.0f;		// Row height and text size
++float gfOptionMenu_LabelIndent = 0.0f;	// Moves the label only, values stay in their column
++
++void OptionMenu_SetRowScale(float afScale)
++{
++	gfOptionMenu_RowScale = afScale;
++}
++
++void OptionMenu_SetLabelIndent(float afIndent)
++{
++	gfOptionMenu_LabelIndent = afIndent;
++}
++
++void OptionMenu_ResetRowLayout()
++{
++	gfOptionMenu_RowScale = 1.0f;
++	gfOptionMenu_LabelIndent = 0.0f;
++}
++
++float OptionMenu_GetRowSpacing()
++{
++	return kOptionMenu_ButtonSpacing * gfOptionMenu_RowScale;
++}
++
++cVector2f OptionMenu_Row(const cVector2f &in avOffset)
++{
++	return cVector2f(avOffset.x, avOffset.y * gfOptionMenu_RowScale);
++}
++
++//-------------------------------------------------------
++
+ float gfOptionsMenu_ExtraWidth = 0;
+ float gfOptionsMenu_ExtraWidth_Toggle = 0;
+ float gfOptionsMenu_ExtraWidth_MultiSelect = 0;
+@@ -89,9 +122,9 @@
+ {	
+ 	cImGuiFont font;
+ 	font.SetFile(Helper_Font_GetFontName(eLuxFontType_Sansation_Large_Bold));
+-	font.mvSize = cVector2f(36, 36);
++	font.mvSize = cVector2f(36, 36)*gfOptionMenu_RowScale;
+ 	
+-	float fMax = OptionMenu_GetScaledSize(abIsToggle ? 400 : 300).x;
++	float fMax = OptionMenu_GetScaledSize((abIsToggle ? 400 : 300) - gfOptionMenu_LabelIndent).x;
+ 	
+ 	float fWidth = GetFontLengthW(font, 1, ImGui_Translate(aOption));
+ 	if (fWidth > fMax && (fWidth-fMax) > gfOptionsMenu_ExtraWidth)
+@@ -105,7 +138,7 @@
+ {
+ 	cImGuiFont font;
+ 	font.SetFile(Helper_Font_GetFontName(eLuxFontType_Sansation_Large_Bold));
+-	font.mvSize = cVector2f(36, 36);
++	font.mvSize = cVector2f(36, 36)*gfOptionMenu_RowScale;
+ 	
+ 	float fMax = OptionMenu_GetScaledSize(60).x;
+ 	
+@@ -123,7 +156,7 @@
+ 	
+ 	cImGuiFont font;
+ 	font.SetFile(Helper_Font_GetFontName(eLuxFontType_Sansation_Large_Bold));
+-	font.mvSize = cVector2f(36, 36);
++	font.mvSize = cVector2f(36, 36)*gfOptionMenu_RowScale;
+ 	
+ 	float fMax = OptionMenu_GetScaledSize(200).x;
+ 	
+@@ -298,29 +331,29 @@
+ 	cImGuiGfx gfxOn("startmenu_options_button_on");
+ 	cImGuiGfx gfxOff("startmenu_options_button_off");
+ 		
+-	cVector2f vCheckboxSize = OptionMenu_GetScaledSize(kOptionMenu_CheckboxSize+cVector2f(gfOptionsMenu_ExtraWidth_Toggle*0.5, 0));
++	cVector2f vCheckboxSize = OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_CheckboxSize)+cVector2f(gfOptionsMenu_ExtraWidth_Toggle*0.5, 0));
+ 	
+-	ImGui_DrawGfx(gfxOff, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_CheckboxOffset, 1.5), vCheckboxSize, abIsChecked == false ? cColor(1,1) : kOptionMenu_ButtonBgColor);
+-	ImGui_DrawGfx(gfxOn, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_CheckboxOffset + cVector2f(95,-0.5)+cVector2f(gfOptionsMenu_ExtraWidth_Toggle*0.5, 0), 1.5), vCheckboxSize, abIsChecked ? cColor(1,1) : kOptionMenu_ButtonBgColor);
++	ImGui_DrawGfx(gfxOff, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_CheckboxOffset), 1.5), vCheckboxSize, abIsChecked == false ? cColor(1,1) : kOptionMenu_ButtonBgColor);
++	ImGui_DrawGfx(gfxOn, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_CheckboxOffset) + OptionMenu_Row(cVector2f(95,-0.5))+cVector2f(gfOptionsMenu_ExtraWidth_Toggle*0.5, 0), 1.5), vCheckboxSize, abIsChecked ? cColor(1,1) : kOptionMenu_ButtonBgColor);
+ 
+ 	///////////////
+ 	// Draw labels
+ 	cImGuiLabelData labelData;
+ 	labelData.mFont.SetFile(Helper_Font_GetFontName(eLuxFontType_Sansation_Large_Bold));
+-	labelData.mFont.mvSize = cVector2f(36, 36);
++	labelData.mFont.mvSize = cVector2f(36, 36)*gfOptionMenu_RowScale;
+ 	labelData.mFont.mColor = cColor(0, 1);
+ 	
+ 	labelData.mFontAlign = eFontAlign_Right;
+ 	vCheckboxSize.x -= 20;
+ 	vCheckboxSize.y = -1;
+-	float fPos = OptionMenu_GetTopLeftOffset(avPos+ kOptionMenu_CheckboxOffset, 2.0).x;
++	float fPos = OptionMenu_GetTopLeftOffset(avPos+ OptionMenu_Row(kOptionMenu_CheckboxOffset), 2.0).x;
+ 	//cLux_AddDebugMessage("Pos: "+fPos);
+ 	//cLux_AddDebugMessage("End: "+(fPos+vCheckboxSize.x));
+-	ImGui_DoLabelExt(asOffText,labelData, OptionMenu_GetTopLeftOffset(avPos+ kOptionMenu_CheckboxOffset, 2.0), vCheckboxSize);
++	ImGui_DoLabelExt(asOffText,labelData, OptionMenu_GetTopLeftOffset(avPos+ OptionMenu_Row(kOptionMenu_CheckboxOffset), 2.0), vCheckboxSize);
+ 	
+-	//cLux_AddDebugMessage("NextPos: "+OptionMenu_GetTopLeftOffset(avPos+ kOptionMenu_CheckboxOffset + cVector2f(105+gfOptionsMenu_ExtraWidth_Toggle*0.5,0)).x);
++	//cLux_AddDebugMessage("NextPos: "+OptionMenu_GetTopLeftOffset(avPos+ OptionMenu_Row(kOptionMenu_CheckboxOffset) + cVector2f(105+gfOptionsMenu_ExtraWidth_Toggle*0.5,0)).x);
+ 	labelData.mFontAlign = eFontAlign_Left;
+-	ImGui_DoLabelExt(asOnText,labelData, OptionMenu_GetTopLeftOffset(avPos+ kOptionMenu_CheckboxOffset + cVector2f(105+gfOptionsMenu_ExtraWidth_Toggle*0.5,0), 2.0));
++	ImGui_DoLabelExt(asOnText,labelData, OptionMenu_GetTopLeftOffset(avPos+ OptionMenu_Row(kOptionMenu_CheckboxOffset) + cVector2f(105+gfOptionsMenu_ExtraWidth_Toggle*0.5,0), 2.0));
+ }
+ 
+ //-------------------------------------------------------
+@@ -335,14 +368,14 @@
+ 
+ 	//////////////
+ 	// Arrow color
+-	cVector2f vSliderMin = kOptionMenu_SliderMin;
+-	cVector2f vSliderMax = kOptionMenu_SliderMax;
++	cVector2f vSliderMin = OptionMenu_Row(kOptionMenu_SliderMin);
++	cVector2f vSliderMax = OptionMenu_Row(kOptionMenu_SliderMax);
+ 
+ 	if(asTextValue.length() > 0)
+ 	{
+ 		// Use other slider size when drawing text value on the right
+-		vSliderMin = kOptionMenu_TextedSliderMin;
+-		vSliderMax = kOptionMenu_TextedSliderMax;
++		vSliderMin = OptionMenu_Row(kOptionMenu_TextedSliderMin);
++		vSliderMax = OptionMenu_Row(kOptionMenu_TextedSliderMax);
+ 	}
+ 
+ 	cVector2f vVal = OptionMenu_GetMouseInside(avPos + vSliderMin - cVector2f(0, 1024), avPos+vSliderMax + cVector2f(0, 1024));
+@@ -360,48 +393,48 @@
+ 	{
+ 		////////////
+ 		// Draw full bar
+-		ImGui_DrawGfx(gfx, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_SliderOffset, 1.5), OptionMenu_GetScaledSize(kOptionMenu_SliderSize), kOptionMenu_ButtonBgColor*gOptionMenu_ModColor);
++		ImGui_DrawGfx(gfx, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_SliderOffset), 1.5), OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_SliderSize)), kOptionMenu_ButtonBgColor*gOptionMenu_ModColor);
+ 			
+ 		/////////////
+ 		// Draw arrows
+-		ImGui_DrawGfx(gfxArrow, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_SliderArrowOffsetL, 2.0), OptionMenu_GetScaledSize(kOptionMenu_SliderArrowSize), left);
++		ImGui_DrawGfx(gfxArrow, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_SliderArrowOffsetL), 2.0), OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_SliderArrowSize)), left);
+ 		ImGui_SetModRotateAngle(180);
+-		ImGui_DrawGfx(gfxArrow, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_SliderArrowOffsetR, 2.0), OptionMenu_GetScaledSize(kOptionMenu_SliderArrowSize), right);
++		ImGui_DrawGfx(gfxArrow, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_SliderArrowOffsetR), 2.0), OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_SliderArrowSize)), right);
+ 		ImGui_SetModRotateAngle(0.0);
+ 
+ 		//////////////
+ 		// Draw bar
+-		ImGui_DrawGfx(gfxBar, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_SliderBarOffset, 2.0), OptionMenu_GetScaledSize(kOptionMenu_SliderBarSize), cColor(0,1));
+-		ImGui_DrawGfx(gfxBar, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_SliderBarOffset + kOptionMenu_SliderBarSize * cVector2f(afValue, 0.5) + cVector2f(-3, -8), 2.0), OptionMenu_GetScaledSize(cVector2f(6, 16)), cColor(0,1));
++		ImGui_DrawGfx(gfxBar, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_SliderBarOffset), 2.0), OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_SliderBarSize)), cColor(0,1));
++		ImGui_DrawGfx(gfxBar, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_SliderBarOffset) + OptionMenu_Row(kOptionMenu_SliderBarSize) * cVector2f(afValue, 0.5) + OptionMenu_Row(cVector2f(-3, -8)), 2.0), OptionMenu_GetScaledSize(OptionMenu_Row(cVector2f(6, 16))), cColor(0,1));
+ 	}
+ 	else
+ 	{
+ 		////////////
+ 		// Draw partial bar
+-		ImGui_DrawGfx(gfx, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_TextedSliderOffset, 1.5), OptionMenu_GetScaledSize(kOptionMenu_TextedSliderSize), kOptionMenu_ButtonBgColor*gOptionMenu_ModColor);
++		ImGui_DrawGfx(gfx, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_TextedSliderOffset), 1.5), OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_TextedSliderSize)), kOptionMenu_ButtonBgColor*gOptionMenu_ModColor);
+ 			
+ 		/////////////
+ 		// Draw arrows
+-		ImGui_DrawGfx(gfxArrow, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_TextedSliderArrowOffsetL, 2.0), OptionMenu_GetScaledSize(kOptionMenu_TextedSliderArrowSize), left);
++		ImGui_DrawGfx(gfxArrow, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_TextedSliderArrowOffsetL), 2.0), OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_TextedSliderArrowSize)), left);
+ 		ImGui_SetModRotateAngle(180);
+-		ImGui_DrawGfx(gfxArrow, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_TextedSliderArrowOffsetR, 2.0), OptionMenu_GetScaledSize(kOptionMenu_TextedSliderArrowSize), right);
++		ImGui_DrawGfx(gfxArrow, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_TextedSliderArrowOffsetR), 2.0), OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_TextedSliderArrowSize)), right);
+ 		ImGui_SetModRotateAngle(0.0);
+ 
+ 		//////////////
+ 		// Draw bar
+-		ImGui_DrawGfx(gfxBar, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_TextedSliderBarOffset, 2.0), OptionMenu_GetScaledSize(kOptionMenu_TextedSliderBarSize), cColor(0,1)*gOptionMenu_ModColor);
+-		ImGui_DrawGfx(gfxBar, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_TextedSliderBarOffset + kOptionMenu_TextedSliderBarSize * cVector2f(afValue, 0.5) + cVector2f(-3, -8), 2.0), OptionMenu_GetScaledSize(cVector2f(6, 16)), cColor(0,1)*gOptionMenu_ModColor);
++		ImGui_DrawGfx(gfxBar, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_TextedSliderBarOffset), 2.0), OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_TextedSliderBarSize)), cColor(0,1)*gOptionMenu_ModColor);
++		ImGui_DrawGfx(gfxBar, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_TextedSliderBarOffset) + OptionMenu_Row(kOptionMenu_TextedSliderBarSize) * cVector2f(afValue, 0.5) + OptionMenu_Row(cVector2f(-3, -8)), 2.0), OptionMenu_GetScaledSize(OptionMenu_Row(cVector2f(6, 16))), cColor(0,1)*gOptionMenu_ModColor);
+ 	
+ 		//////////////
+ 		// Draw text at the end
+ 		cImGuiLabelData labelData;
+ 		labelData.mFont.SetFile(Helper_Font_GetFontName(eLuxFontType_Sansation_Large_Bold));
+-		labelData.mFont.mvSize = cVector2f(36, 36);
++		labelData.mFont.mvSize = cVector2f(36, 36)*gfOptionMenu_RowScale;
+ 		labelData.mFont.mColor = cColor(0, 1)*gOptionMenu_ModColor;
+ 		labelData.mFontAlign = eFontAlign_Center;
+ 		
+ 		ImGui_SetTransCategory("");
+-		ImGui_DoLabelExt(asTextValue,labelData, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_TextedSliderTextOffset + cVector2f(0, -16), 3.0));
++		ImGui_DoLabelExt(asTextValue,labelData, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_TextedSliderTextOffset) + OptionMenu_Row(cVector2f(0, -16)), 3.0));
+ 		ImGui_SetTransCategory("Menu");
+ 	}
+ }
+@@ -415,7 +448,7 @@
+ 	cImGuiGfx gfx("startmenu_options_button_dropdown", eImGuiGfx_Texture);
+ 	cImGuiGfx gfxArrow("startmenu_options_arrow");
+ 
+-	ImGui_DrawGfx(gfx, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_MultiOffset, 1.5), OptionMenu_GetScaledSize(kOptionMenu_MultiSize+cVector2f(gfOptionsMenu_ExtraWidth_MultiSelect, 0)), kOptionMenu_ButtonBgColor*gOptionMenu_ModColor);
++	ImGui_DrawGfx(gfx, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_MultiOffset), 1.5), OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_MultiSize)+cVector2f(gfOptionsMenu_ExtraWidth_MultiSelect, 0)), kOptionMenu_ButtonBgColor*gOptionMenu_ModColor);
+ 		
+ 	if(abSelected)
+ 	{
+@@ -430,18 +463,18 @@
+ 			left = right = cColor(0,1);
+ 		}
+ 
+-		ImGui_DrawGfx(gfxArrow, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_MultiArrowOffsetL+cVector2f(gfOptionsMenu_ExtraWidth_MultiSelect*0.9, 0), 2.0), OptionMenu_GetScaledSize(kOptionMenu_SliderArrowSize), left*gOptionMenu_ModColor);
++		ImGui_DrawGfx(gfxArrow, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_MultiArrowOffsetL)+cVector2f(gfOptionsMenu_ExtraWidth_MultiSelect*0.9, 0), 2.0), OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_SliderArrowSize)), left*gOptionMenu_ModColor);
+ 		ImGui_SetModRotateAngle(180);
+-		ImGui_DrawGfx(gfxArrow, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_MultiArrowOffsetR, 2.0), OptionMenu_GetScaledSize(kOptionMenu_SliderArrowSize), right*gOptionMenu_ModColor);
++		ImGui_DrawGfx(gfxArrow, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_MultiArrowOffsetR), 2.0), OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_SliderArrowSize)), right*gOptionMenu_ModColor);
+ 		ImGui_SetModRotateAngle(0.0);
+ 	}
+ 	else
+ 	{
+ 		/////////////
+ 		// Draw arrows
+-		ImGui_DrawGfx(gfxArrow, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_MultiArrowOffsetL+cVector2f(gfOptionsMenu_ExtraWidth_MultiSelect*0.9, 0), 2.0), OptionMenu_GetScaledSize(kOptionMenu_SliderArrowSize), cColor(0,1)*gOptionMenu_ModColor);
++		ImGui_DrawGfx(gfxArrow, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_MultiArrowOffsetL)+cVector2f(gfOptionsMenu_ExtraWidth_MultiSelect*0.9, 0), 2.0), OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_SliderArrowSize)), cColor(0,1)*gOptionMenu_ModColor);
+ 		ImGui_SetModRotateAngle(180);
+-		ImGui_DrawGfx(gfxArrow, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_MultiArrowOffsetR, 2.0), OptionMenu_GetScaledSize(kOptionMenu_SliderArrowSize), cColor(0,1)*gOptionMenu_ModColor);
++		ImGui_DrawGfx(gfxArrow, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_MultiArrowOffsetR), 2.0), OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_SliderArrowSize)), cColor(0,1)*gOptionMenu_ModColor);
+ 		ImGui_SetModRotateAngle(0.0);
+ 	}
+ 		
+@@ -449,12 +482,12 @@
+ 	// Draw labels
+ 	cImGuiLabelData labelData;
+ 	labelData.mFont.SetFile(Helper_Font_GetFontName(eLuxFontType_Sansation_Large_Bold));
+-	labelData.mFont.mvSize = cVector2f(36, 36);
++	labelData.mFont.mvSize = cVector2f(36, 36)*gfOptionMenu_RowScale;
+ 	labelData.mFont.mColor = cColor(0, 1)*gOptionMenu_ModColor;
+ 	labelData.mFontAlign = eFontAlign_Center;
+ 	
+ 	ImGui_SetTransCategory(asCategory);
+-	ImGui_DoLabelExt(aArray[aValue],labelData, OptionMenu_GetTopLeftOffset(avPos + kOptionMenu_MultiOffset + cVector2f((kOptionMenu_MultiSize.x+gfOptionsMenu_ExtraWidth_MultiSelect)/2, 0), 2.0), 0);
++	ImGui_DoLabelExt(aArray[aValue],labelData, OptionMenu_GetTopLeftOffset(avPos + OptionMenu_Row(kOptionMenu_MultiOffset) + cVector2f((kOptionMenu_MultiSize.x+gfOptionsMenu_ExtraWidth_MultiSelect)/2, 0), 2.0), 0);
+ 	ImGui_SetTransCategory("Menu");
+ }
+ 
+@@ -937,7 +970,7 @@
+ 	{
+ 		cImGuiGfx gfx("startmenu_options_button_long", eImGuiGfx_Texture);
+ 		ImGui_DrawGfx(	gfx, OptionMenu_GetTopLeftOffset(avPos - cVector2f(22, 0), 0.5), 
+-						OptionMenu_GetScaledSize(kOptionMenu_ButtonBgSize+cVector2f(OptionMenu_GetExtraWidth(), 0)), 
++						OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_ButtonBgSize)+cVector2f(OptionMenu_GetExtraWidth(), 0)), 
+ 						kOptionMenu_ButtonBgColor*gOptionMenu_ModColor);
+ 	}
+ }
+@@ -996,7 +1029,7 @@
+ 	buttonData.mbUseInFocusGfx = false;
+ 	buttonData.mbUseTriggeredGfx = false;
+ 	buttonData.mFont.SetFile(Helper_Font_GetFontName(eLuxFontType_Sansation_Large_Bold));
+-	buttonData.mFont.mvSize = cVector2f(36, 36);
++	buttonData.mFont.mvSize = cVector2f(36, 36)*gfOptionMenu_RowScale;
+ 	buttonData.mFontAlign = eFontAlign_Left;
+ 	buttonData.mFont.mColor = (asSelectedID == asName ? cColor(0, 1) : cColor(1, 1))*gOptionMenu_ModColor; 
+ 
+@@ -1004,14 +1037,14 @@
+ 	// Draw button
+ 	bool bClicked = false;
+ 
+-	if(ImGui_DoButtonExt(asName,asName, buttonData, OptionMenu_GetTopLeftOffset(avPos + cVector2f(0, kOptionMenu_ButtonSpacing * alID), 1.0), OptionMenu_GetScaledSize(kOptionMenu_ButtonSize)))
++	if(ImGui_DoButtonExt(asName,asName, buttonData, OptionMenu_GetTopLeftOffset(avPos + cVector2f(gfOptionMenu_LabelIndent, OptionMenu_GetRowSpacing() * alID), 1.0), OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_ButtonSize))))
+ 	{
+ 		bClicked = true;
+ 		//cLux_AddTodoMessage("Sound: Menu option button pressed");
+ 		Sound_PlayGui("special_fx/frontend/frontend_menu_change", 1.0f, eSoundEntryType_Gui);
+ 	}
+ 		
+-	if(asSelectedID == asName) OptionMenu_ButtonBackgroundOptions(avPos + cVector2f(0, kOptionMenu_ButtonSpacing * alID));
++	if(asSelectedID == asName) OptionMenu_ButtonBackgroundOptions(avPos + cVector2f(0, OptionMenu_GetRowSpacing() * alID));
+ 
+ 	return bClicked;
+ }
+@@ -1226,6 +1259,23 @@
+ 
+ //-------------------------------------------------------
+ 	
++// Heading above a group of option rows. Not selectable.
++void OptionMenu_GroupHeading(const tString &in asName, const cVector2f &in avPos, float afFontSize, float afLineWidth)
++{
++	cImGuiLabelData labelData;
++	labelData.mFont.SetFile(Helper_Font_GetFontName(eLuxFontType_Sansation_Large_Bold));
++	labelData.mFont.mvSize = cVector2f(afFontSize, afFontSize);
++	labelData.mFont.mColor = kOptionMenu_ButtonBgColor*gOptionMenu_ModColor;
++	labelData.mFontAlign = eFontAlign_Left;
++
++	ImGui_DoLabelExt(asName, labelData, OptionMenu_GetTopLeftOffset(avPos, 1.0));
++
++	cImGuiGfx gfxLine;
++	ImGui_DrawGfx(gfxLine, OptionMenu_GetTopLeftOffset(avPos + cVector2f(0, afFontSize), 1.0), OptionMenu_GetScaledSize(cVector2f(afLineWidth + OptionMenu_GetExtraWidth(), 1)), kOptionMenu_ButtonBgColor*gOptionMenu_ModColor);
++}
++
++//-------------------------------------------------------
++
+ bool OptionMenu_ButtonOptionsToggle(tString asName, cVector2f avPos, int alID, tString asSelected, bool abValue, int alUIActionHorizontal)
+ {
+ 	/////////////////////////////////////
+@@ -1235,13 +1285,13 @@
+ 	buttonData.mbUseInFocusGfx = false;
+ 	buttonData.mbUseTriggeredGfx = false;
+ 	buttonData.mFont.SetFile(Helper_Font_GetFontName(eLuxFontType_Sansation_Large_Bold));
+-	buttonData.mFont.mvSize = cVector2f(36, 36);
++	buttonData.mFont.mvSize = cVector2f(36, 36)*gfOptionMenu_RowScale;
+ 	buttonData.mFontAlign = eFontAlign_Left;
+ 	buttonData.mFont.mColor = asSelected == asName ? cColor(0, 1) : cColor(1, 1); 
+ 
+ 	//////////////
+ 	// Check if button was clicked
+-	if(ImGui_DoButtonExt(asName,asName, buttonData, OptionMenu_GetTopLeftOffset(avPos + cVector2f(0, kOptionMenu_ButtonSpacing * alID), 1.0), OptionMenu_GetScaledSize(kOptionMenu_ButtonSize)))
++	if(ImGui_DoButtonExt(asName,asName, buttonData, OptionMenu_GetTopLeftOffset(avPos + cVector2f(gfOptionMenu_LabelIndent, OptionMenu_GetRowSpacing() * alID), 1.0), OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_ButtonSize))))
+ 	{
+ 		abValue = !abValue;
+ 		Sound_PlayGui("special_fx/frontend/frontend_menu_select", 1.0f, eSoundEntryType_Gui);
+@@ -1257,9 +1307,9 @@
+ 			
+ 	//////////////
+ 	// Draw checkbox and background
+-	OptionMenu_OptionsCheckbox(avPos+ cVector2f(OptionMenu_GetExtraWidth()-gfOptionsMenu_ExtraWidth_Toggle, kOptionMenu_ButtonSpacing * alID), asSelected == asName, abValue);
++	OptionMenu_OptionsCheckbox(avPos+ cVector2f(OptionMenu_GetExtraWidth()-gfOptionsMenu_ExtraWidth_Toggle, OptionMenu_GetRowSpacing() * alID), asSelected == asName, abValue);
+ 		
+-	if(asSelected == asName) OptionMenu_ButtonBackgroundOptions(avPos + cVector2f(0, kOptionMenu_ButtonSpacing * alID));
++	if(asSelected == asName) OptionMenu_ButtonBackgroundOptions(avPos + cVector2f(0, OptionMenu_GetRowSpacing() * alID));
+ 
+ 	return abValue;
+ }
+@@ -1275,7 +1325,7 @@
+ 	buttonData.mbUseInFocusGfx = false;
+ 	buttonData.mbUseTriggeredGfx = false;
+ 	buttonData.mFont.SetFile(Helper_Font_GetFontName(eLuxFontType_Sansation_Large_Bold));
+-	buttonData.mFont.mvSize = cVector2f(36, 36);
++	buttonData.mFont.mvSize = cVector2f(36, 36)*gfOptionMenu_RowScale;
+ 	buttonData.mFontAlign = eFontAlign_Left;
+ 	buttonData.mFont.mColor = (asSelected == asName ? cColor(0, 1) : cColor(1, 1)) * gOptionMenu_ModColor; 
+ 
+@@ -1283,10 +1333,10 @@
+ 	// Check if button was clicked
+ 	int lDirection = 0;
+ 
+-	if(ImGui_DoButtonExt(asName,asName, buttonData, OptionMenu_GetTopLeftOffset(avPos + cVector2f(0, kOptionMenu_ButtonSpacing * alID), 1.0), OptionMenu_GetScaledSize(kOptionMenu_ButtonSize)))
++	if(ImGui_DoButtonExt(asName,asName, buttonData, OptionMenu_GetTopLeftOffset(avPos + cVector2f(gfOptionMenu_LabelIndent, OptionMenu_GetRowSpacing() * alID), 1.0), OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_ButtonSize))))
+ 	{
+ 		// Select based on which side the mouse was
+-		if(ImGui_GetMouseVisible()) lDirection += OptionMenu_GetMouseOnLeftSide(avPos+ cVector2f(0, kOptionMenu_ButtonSpacing * alID)) ? -1 : 1;
++		if(ImGui_GetMouseVisible()) lDirection += OptionMenu_GetMouseOnLeftSide(avPos+ cVector2f(0, OptionMenu_GetRowSpacing() * alID)) ? -1 : 1;
+ 		else						lDirection++;
+ 		cLux_AddTodoMessage("Sound: Menu Multi-select button pressed");
+ 		Sound_PlayGui("special_fx/frontend/frontend_menu_select", 1.0f, eSoundEntryType_Gui);
+@@ -1311,9 +1361,9 @@
+ 		alValue = (alValue + avValues.size()) % avValues.size();
+ 	}
+ 
+-	OptionMenu_OptionsMultiSelect(avPos+ cVector2f(OptionMenu_GetExtraWidth()-gfOptionsMenu_ExtraWidth_MultiSelect, kOptionMenu_ButtonSpacing * alID), avValues, alValue, asSelected == asName, asCategory);
++	OptionMenu_OptionsMultiSelect(avPos+ cVector2f(OptionMenu_GetExtraWidth()-gfOptionsMenu_ExtraWidth_MultiSelect, OptionMenu_GetRowSpacing() * alID), avValues, alValue, asSelected == asName, asCategory);
+ 			
+-	if(asSelected == asName) OptionMenu_ButtonBackgroundOptions(avPos + cVector2f(0, kOptionMenu_ButtonSpacing * alID));
++	if(asSelected == asName) OptionMenu_ButtonBackgroundOptions(avPos + cVector2f(0, OptionMenu_GetRowSpacing() * alID));
+ 
+ 	return alValue;
+ }
+@@ -1329,29 +1379,29 @@
+ 	buttonData.mbUseInFocusGfx = false;
+ 	buttonData.mbUseTriggeredGfx = false;
+ 	buttonData.mFont.SetFile(Helper_Font_GetFontName(eLuxFontType_Sansation_Large_Bold));
+-	buttonData.mFont.mvSize = cVector2f(36, 36);
++	buttonData.mFont.mvSize = cVector2f(36, 36)*gfOptionMenu_RowScale;
+ 	buttonData.mFontAlign = eFontAlign_Left;
+ 	buttonData.mFont.mColor = (asSelected == asName ? cColor(0, 1) : cColor(1, 1)) *gOptionMenu_ModColor; 
+ 	
+ 	///////////////
+ 	// Repeat or normal button?
+-	cVector2f vSliderMin = kOptionMenu_SliderMin;
+-	cVector2f vSliderMax = kOptionMenu_SliderMax;
++	cVector2f vSliderMin = OptionMenu_Row(kOptionMenu_SliderMin);
++	cVector2f vSliderMax = OptionMenu_Row(kOptionMenu_SliderMax);
+ 
+ 	if(asTextValue.length() > 0)
+ 	{
+ 		// Use other slider size when drawing text value on the right
+-		vSliderMin = kOptionMenu_TextedSliderMin;
+-		vSliderMax = kOptionMenu_TextedSliderMax;
++		vSliderMin = OptionMenu_Row(kOptionMenu_TextedSliderMin);
++		vSliderMax = OptionMenu_Row(kOptionMenu_TextedSliderMax);
+ 	}
+ 
+-	float fVal = OptionMenu_GetMouseInside(avPos+cVector2f(0, kOptionMenu_ButtonSpacing * alID) + vSliderMin, avPos+cVector2f(0, kOptionMenu_ButtonSpacing * alID) + vSliderMax).x;
++	float fVal = OptionMenu_GetMouseInside(avPos+cVector2f(0, OptionMenu_GetRowSpacing() * alID) + vSliderMin, avPos+cVector2f(0, OptionMenu_GetRowSpacing() * alID) + vSliderMax).x;
+ 
+ 	if(fVal != -1)
+ 	{
+ 		//////////////
+ 		// Reapet button if it is being clicked
+-		if(ImGui_DoRepeatButtonExt(asName,asName, buttonData, OptionMenu_GetTopLeftOffset(avPos + cVector2f(0, kOptionMenu_ButtonSpacing * alID), 1.0), OptionMenu_GetScaledSize(kOptionMenu_ButtonSize)))
++		if(ImGui_DoRepeatButtonExt(asName,asName, buttonData, OptionMenu_GetTopLeftOffset(avPos + cVector2f(gfOptionMenu_LabelIndent, OptionMenu_GetRowSpacing() * alID), 1.0), OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_ButtonSize))))
+ 		{
+ 			if(cMath_Abs(fVal-afValue)>0.001f)
+ 			{
+@@ -1365,12 +1415,12 @@
+ 	{
+ 		//////////////
+ 		// Normal button
+-		if(ImGui_DoButtonExt(asName,asName, buttonData, OptionMenu_GetTopLeftOffset(avPos + cVector2f(0, kOptionMenu_ButtonSpacing * alID), 1.0), OptionMenu_GetScaledSize(kOptionMenu_ButtonSize)))
++		if(ImGui_DoButtonExt(asName,asName, buttonData, OptionMenu_GetTopLeftOffset(avPos + cVector2f(gfOptionMenu_LabelIndent, OptionMenu_GetRowSpacing() * alID), 1.0), OptionMenu_GetScaledSize(OptionMenu_Row(kOptionMenu_ButtonSize))))
+ 		{
+ 			// Select based on which side the mouse was
+ 			if(ImGui_GetMouseVisible()) 
+ 			{
+-				if(OptionMenu_GetMouseOnLeftSide(avPos+ cVector2f(0, kOptionMenu_ButtonSpacing * alID))) fVal = cMath_Clamp(afValue - afStepSize, 0.0f, 1.0f);
++				if(OptionMenu_GetMouseOnLeftSide(avPos+ cVector2f(0, OptionMenu_GetRowSpacing() * alID))) fVal = cMath_Clamp(afValue - afStepSize, 0.0f, 1.0f);
+ 				else fVal = cMath_Clamp(afValue + afStepSize, 0.0f, 1.0f);
+ 			}
+ 
+@@ -1399,8 +1449,8 @@
+ 	/////////////
+ 	// Clamp
+ 	afValue = cMath_Clamp(afValue, 0.0, 1.0);
+-	OptionMenu_OptionsSlider(avPos+ cVector2f(OptionMenu_GetExtraWidth(), kOptionMenu_ButtonSpacing * alID), afValue, asTextValue, asSelected == asName);
+-	if(asSelected == asName) OptionMenu_ButtonBackgroundOptions(avPos + cVector2f(0, kOptionMenu_ButtonSpacing * alID));
++	OptionMenu_OptionsSlider(avPos+ cVector2f(OptionMenu_GetExtraWidth(), OptionMenu_GetRowSpacing() * alID), afValue, asTextValue, asSelected == asName);
++	if(asSelected == asName) OptionMenu_ButtonBackgroundOptions(avPos + cVector2f(0, OptionMenu_GetRowSpacing() * alID));
+ 
+ 	return afValue;
+ }

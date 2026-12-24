@@ -20,6 +20,7 @@ struct GuiPass
     float4x4 mvp;
     float4   clipPlane[4];
     int      textureConfig;
+    float    gamma; // user display gamma, read when textureConfig bit 2 is set
 };
 
 [vk::binding(0, 0)]

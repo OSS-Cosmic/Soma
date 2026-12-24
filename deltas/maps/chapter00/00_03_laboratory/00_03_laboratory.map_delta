@@ -1,0 +1,49 @@
+<MapDelta Version="1" Target="maps/chapter00/00_03_laboratory/00_03_laboratory.hpm">
+    <Remove Category="Entities" ID="268436070" Name="WaitingRoom_PointLight_4" />
+    <Remove Category="Entities" ID="268436093" Name="WaitingRoom_PointLight_1" />
+    <Remove Category="Entities" ID="268436094" Name="WaitingRoom_PointLight_2" />
+    <Remove Category="Entities" ID="268436109" Name="WaitingRoom_PointLight_3" />
+    <Remove Category="Entities" ID="268436652" Name="Drapes_PointLight_C" />
+    <Remove Category="Entities" ID="268436656" Name="Drapes_PointLight_B" />
+    <Remove Category="Entities" ID="268436657" Name="Drapes_PointLight_A" />
+    <Remove Category="Entities" ID="268436658" Name="WaitingRoom_PointLight_5" />
+    <Remove Category="Entities" ID="285212680" Name="SpotLight_Window_2" />
+    <Remove Category="Entities" ID="285212742" Name="WaitingRoom_PointLight_6" />
+    <Remove Category="Entities" ID="469762081" Name="SpotLight_Window_4" />
+    <Remove Category="Entities" ID="469762180" Name="Drapes_Lamp_pointlight_A" />
+    <Remove Category="Entities" ID="469762181" Name="Drapes_Lamp_pointlight_B" />
+    <Remove Category="Entities" ID="469762182" Name="Drapes_Lamp_pointlight_C" />
+    <Remove Category="Entities" ID="469762207" Name="SpotLight_23" />
+    <Remove Category="Entities" ID="469762208" Name="SpotLight_24" />
+    <Remove Category="Entities" ID="469762209" Name="SpotLight_25" />
+    <Remove Category="Entities" ID="469762210" Name="SpotLight_26" />
+    <Remove Category="Entities" ID="469762211" Name="SpotLight_27" />
+    <Remove Category="Entities" ID="469762212" Name="SpotLight_28" />
+    <Remove Category="Entities" ID="469762213" Name="SpotLight_29" />
+    <Remove Category="Entities" ID="469762214" Name="SpotLight_30" />
+    <Remove Category="Entities" ID="469762221" Name="SpotLight_Window_3" />
+    <Remove Category="Entities" ID="520093807" Name="Drapes_PointLight_A_2" />
+    <Remove Category="Entities" ID="520093808" Name="Drapes_PointLight_A_3" />
+    <Remove Category="Entities" ID="520094147" Name="SpotLight_39" />
+    <Modify Category="Entities" ID="285212723" Name="WaitingRoom_Lamp_1">
+        <SetAttr Filename="entities/urban/lamp/waitingroom_boards_lamp/waitingroom_boards_lamp_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="285212729" Name="WaitingRoom_Lamp_2">
+        <SetAttr Filename="entities/urban/lamp/waitingroom_boards_lamp/waitingroom_boards_lamp_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="285212730" Name="WaitingRoom_Lamp_3">
+        <SetAttr Filename="entities/urban/lamp/waitingroom_boards_lamp/waitingroom_boards_lamp_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="285212731" Name="WaitingRoom_Lamp_4">
+        <SetAttr Filename="entities/urban/lamp/waitingroom_boards_lamp/waitingroom_boards_lamp_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="285212732" Name="WaitingRoom_Lamp_5">
+        <SetAttr Filename="entities/urban/lamp/waitingroom_boards_lamp/waitingroom_boards_lamp_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="285212735" Name="WaitingRoom_Lamp_6">
+        <SetAttr Filename="entities/urban/lamp/waitingroom_boards_lamp/waitingroom_boards_lamp_arealight.ent" />
+    </Modify>
+    <Add Category="Entities">
+        <DirectionalLight Name="Sun_Directional_1" WorldPos="20 14 -28" Rotation="-0.45 1.45 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="4" Radius="1" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.92 0.78 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" LightMaskCenter="0 0 0" LightMaskSize="0 0 0" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" AngularRadius="0.01" GoboSize="8" />
+    </Add>
+</MapDelta>
