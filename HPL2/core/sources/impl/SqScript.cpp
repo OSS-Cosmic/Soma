@@ -281,6 +281,9 @@ namespace hpl {
 				  pCtx->GetExceptionString() ? pCtx->GetExceptionString() : "",
 				  sExFunc.c_str(), pSection ? pSection : "?", lLine);
 		}
+		else if(lRet < 0)
+			HPL_Warning("System", false, "Script line '%s' (%s) could not be run (%d): no such function, or it does not compile",
+				  asLabel.c_str(), msModuleName.c_str(), lRet);
 		if(pCtx) pCtx->Release();
 	}
 

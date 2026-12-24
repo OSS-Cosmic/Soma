@@ -146,11 +146,13 @@ namespace hpl {
 
 		// A NaN/inf shape gives its body a NaN bounding box, which breaks the
 		// physics broadphase for every body around it (props fall through the
-		// floor). Drop the shape instead.
+		// floor). So does a finite but absurd one: the editor has saved offsets
+		// of 1e28 m. Drop the shape instead.
+		constexpr float kMaxShapeExtent = 10000.0f;
 		for(int i=0; i<3; ++i)
 		{
-			if(std::isfinite(vSize.v[i]) && std::isfinite(vPos.v[i]) && std::isfinite(vRot.v[i])) continue;
-			HPL_Error("Resources", false, "Collide shape '%s' has a non-finite size, offset or rotation; skipping it",
+			if(std::fabs(vSize.v[i]) <= kMaxShapeExtent && std::fabs(vPos.v[i]) <= kMaxShapeExtent && std::isfinite(vRot.v[i])) continue;
+			HPL_Error("Resources", false, "Collide shape '%s' has an invalid size, offset or rotation; skipping it",
 				  GetAttributeString(apShapeElem, "Name").c_str());
 			return NULL;
 		}
@@ -563,6 +565,7 @@ namespace hpl {
 				{
 					cAnimationState *pState = mpEntity->AddAnimation(pAnim, sName,fSpeed);
 					pState->SetSpecialEventTime(fSpecialEventTime);
+					pState->SetLayer(GetAttributeString(pAnimElem, "Layer", cAnimationState::kDefaultLayer));
 
 					///////////////////////////////
 					// Load events
@@ -695,6 +698,13 @@ namespace hpl {
 						//Scale the local position accoringly!
 						cVector3f vPos = pEntity->GetLocalPosition();
 						pEntity->SetPosition(vPos * mvScale);
+
+						// A baked light is a part of the mesh, so its shape takes the
+						// scale the entity is placed with as well. The renderer reads
+						// it from the light's matrix.
+						if(cString::ToLowerCase(sEntityType) == "bakedlight" && mvScale != cVector3f(1))
+							pEntity->SetMatrix(cMath::MatrixMul(cMath::MatrixScale(mvScale),
+									cMath::MatrixMul(cMath::MatrixTranslate(vPos), pEntity->GetLocalMatrix().GetRotation())));
 						
 						lstEntities.push_back(pEntity);
 					}

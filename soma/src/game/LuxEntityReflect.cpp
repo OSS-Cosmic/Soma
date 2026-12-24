@@ -308,12 +308,12 @@ bool CheckLineOfSight(const cVector3f &avStart, const cVector3f &avEnd, bool abO
   return Interface<cLuxBase>::Get()->mpMapHelper->CheckLineOfSight(avStart, avEnd, abOnlyShadowCasters, abOnlyStatic, Ent(apSkip));
 }
 
-// abGlobalSpace (root motion in world space) is not supported; the animation plays in local space.
-int PropPlayAnimation(iLuxEntity *e, const std::string &n, float fade, bool loop, bool transition, const std::string &cb, bool) {
+// abGlobalSpace: the animation's root bones are in world space (see iLuxProp::PlayAnimation).
+int PropPlayAnimation(iLuxEntity *e, const std::string &n, float fade, bool loop, bool transition, const std::string &cb, bool globalSpace) {
   iLuxProp *p = AsProp(e);
   if (!p || !p->GetMeshEntity()) return -1;
   if (p->GetMeshEntity()->GetAnimationStateIndex(n) < 0) return -1;
-  return p->PlayAnimation(n, fade, loop, transition, cb);
+  return p->PlayAnimation(n, fade, loop, transition, cb, globalSpace);
 }
 
 // Retail iLuxEntity::GetAnimationIsPlaying (0xb35b10): only the animation the

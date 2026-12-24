@@ -1,4 +1,4 @@
--- OALWrapper -- wraps OpenAL + ogg/vorbis + SDL2.
+-- OALWrapper -- wraps OpenAL + ogg/vorbis + SDL3 (threads/mutexes).
 project "OALWrapper"
     kind "StaticLib"
     language "C++"
@@ -18,7 +18,7 @@ project "OALWrapper"
     }
     links { "ogg", "vorbisfile", "vorbis", "freealut" }
 
-    -- SDL2 + OpenAL headers/links (built via HPL2/extern/SDL/CMakeLists.txt and
+    -- SDL3 + OpenAL headers/links (built via HPL2/extern/SDL/CMakeLists.txt and
     -- HPL2/extern/openal-soft/CMakeLists.txt).
-    link_sdl2()
+    link_sdl3()
     link_openal()

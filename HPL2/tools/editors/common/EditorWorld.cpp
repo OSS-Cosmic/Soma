@@ -21,6 +21,8 @@
 #include "system/Trace.h"
 #include "EditorBaseClasses.h"
 #include "EntityWrapper.h"
+#include "EntityWrapperBillboard.h"
+#include "EngineEntity.h"
 #include "EntityWrapperParticleSystem.h"
 #include "EntityPicker.h"
 #include "SurfacePicker.h"
@@ -34,6 +36,7 @@
 #include <tinyxml2.h>
 
 #include <algorithm>
+#include <unordered_set>
 
 static tString gsEmptyString = "";
 
@@ -110,6 +113,8 @@ void iEditorWorld::OnEditorUpdate(float afTimeStep)
 	if(mpFileWatcher)
 		mpFileWatcher->Poll(afTimeStep);
 
+	UpdateBillboardLinks();
+
 	if(mbClipPlanesUpdated)
 	{
 		mbClipPlanesUpdated = false;
@@ -183,6 +188,7 @@ bool iEditorWorld::AddObject(iEntityWrapper* apObject)
 
 	// Call on add stuff.
 	apObject->OnAddToWorld();
+	SetBillboardLinksUpdated();
 
 	//Log("Added entity with key %d - map size:%d\n", apObject->GetID(), mmapEntities.size());
 
@@ -207,6 +213,7 @@ void iEditorWorld::RemoveObject(iEntityWrapper* apObject)
 		msetGUIDsInUse.erase(apObject->GetGUID());
 
 		mmapEntities.erase(apObject->GetID());
+		SetBillboardLinksUpdated();
 	}
 }
 
@@ -1020,6 +1027,43 @@ void iEditorWorld::UpdateVisibility()
 	{
 		iEntityWrapper* pEnt = it->second;
 		pEnt->UpdateVisibility();
+	}
+}
+
+//----------------------------------------------------------------------------
+
+// A billboard can link to a light inside a lamp entity by the name the game gives
+// it, "<entity>_<light>" (cEntityLoader_Object). Such a light has no wrapper and
+// its engine name starts with the entity's ID here, so the names are built from
+// the wrappers. As in the game, a linked billboard is not drawn.
+void iEditorWorld::UpdateBillboardLinks()
+{
+	if(mbBillboardLinksUpdated==false)
+		return;
+
+	mbBillboardLinksUpdated = false;
+
+	std::unordered_set<tString> setLampLights;
+	for(const auto& [lID, pEnt] : mmapEntities)
+	{
+		cEngineEntityLoadedMeshAggregate* pLamp = dynamic_cast<cEngineEntityLoadedMeshAggregate*>(pEnt->GetEngineEntity());
+		if(pLamp==NULL)
+			continue;
+
+		const size_t lPrefixLength = cString::ToString(pEnt->GetID()).length();
+		for(iLight* pLight : pLamp->GetLights())
+			setLampLights.insert(pEnt->GetName() + pLight->GetName().substr(lPrefixLength));
+	}
+
+	for(const auto& [lID, pEnt] : mmapEntities)
+	{
+		if(pEnt->GetTypeID()!=eEditorEntityType_Billboard || pEnt->GetEngineEntity()==NULL)
+			continue;
+
+		cEntityWrapperBillboard* pBB = static_cast<cEntityWrapperBillboard*>(pEnt);
+		cBillboard* pEngineBB = static_cast<cBillboard*>(pBB->GetEngineEntity()->GetEntity());
+		if(pEngineBB)
+			pEngineBB->SetRenderSuppressed(pBB->HasConnectedLight() || setLampLights.contains(pBB->GetConnectedLightName()));
 	}
 }
 

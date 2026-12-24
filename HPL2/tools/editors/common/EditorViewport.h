@@ -154,6 +154,8 @@ public:
 
 	void SetCameraPlanes(const cVector2f& avX);
 
+	// Makes the next update push all settings to the engine camera again
+	void SetNeedsUpdate() { mbCameraUpdated = true; }
 protected:
 	void UpdateCameraParams();
 	void UpdateEngineCamera();
@@ -258,6 +260,9 @@ public:
 	void SetGuiViewportPos(const cVector3f& avPos);
 	const cVector3f& GetGuiViewportPos() { return mpImgViewport->GetGlobalPosition(); }
 	void SetGuiViewportSize(const cVector2f& avSize);
+	// Sets the camera aspect from the pane size. Also needed when the OS window
+	// is resized: cScene then gives every perspective camera the window's aspect.
+	void RefreshCameraAspect();
 	const cVector2f& GetGuiViewportSize() { return mvViewportSize; }
 	cVector2l GetGuiViewportSizeInt() { return cVector2l((int)mvViewportSize.x, (int)mvViewportSize.y); }
 

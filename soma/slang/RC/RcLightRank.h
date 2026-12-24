@@ -12,6 +12,12 @@ float rcPointReach(uint index)
     float r = gPointLights[index].bounceRadius;
     return r > 0.0f ? r + gPointLights[index].shapeHalfSpan() : 0.0f;
 }
+// The same for an area light: from anywhere on its panel.
+float rcAreaReach(uint index)
+{
+    float r = gAreaLights[index].bounceRadius;
+    return r > 0.0f ? r + gAreaLights[index].shapeHalfSpan() : 0.0f;
+}
 
 // Unshadowed diffuse light at a ray hit: the rank of a light there. The
 // light is shadowed by one ray (rcBounceTrace).
@@ -98,7 +104,7 @@ void rcRankLights(RcSurface s, out RcVisLight top[kRcVisLightRays])
         }
         else if (index < total)
         {
-            if (!rcLightReaches(gAreaLights[index-np-ns].position,gAreaLights[index-np-ns].bounceRadius,s.position,s.normal)) continue;
+            if (!rcLightReaches(gAreaLights[index-np-ns].position,rcAreaReach(index-np-ns),s.position,s.normal)) continue;
             RectLight l = rcSteady(gAreaLights[index-np-ns]);
             if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position,gRc.baseInterval,ls))
                 rcVisRank(top,s,ls,l.radius,l.excludeList,index,0.5f*length(float2(l.width,l.height)));
@@ -113,7 +119,8 @@ void rcRankLights(RcSurface s, out RcVisLight top[kRcVisLightRays])
 // Each light is in exactly one of the two sets. rest.weight is 0 when there
 // is no other light. rest.id >= kRcDirectSunId: directional light
 // (id - kRcDirectSunId); those past kRcVisSuns have no ray of their own.
-// `sum`: the weights of the lights `rest` was drawn from.
+// `sum`: the weights of the lights `rest` was drawn from. `share`: how much of
+// each top light is its own (rcDirectShare); the remainder is part of `sum`.
 // The record rcRankLightsDirect gives light `id` at `s` (weight aside), for a
 // pass that has only the id. False when the light no longer reaches.
 bool rcDirectLight(RcSurface s, uint id, out RcVisLight l)
@@ -150,7 +157,7 @@ bool rcDirectLight(RcSurface s, uint id, out RcVisLight l)
     }
     return ok && dot(s.normal,l.ls.dir) > 0.0f;
 }
-void rcDirectRank(inout RcVisLight top[kRcDirectLights], inout RcVisLight rest, inout float sum,
+void rcDirectRank(inout RcVisLight top[kRcDirectLights], inout RcVisLight rest, inout float sum, inout float next,
                   inout float u, RcSurface s, LightSample ls, float reach, uint exclude, uint id)
 {
     if (!(dot(s.normal,ls.dir) > 0.0f)) return;
@@ -176,13 +183,14 @@ void rcDirectRank(inout RcVisLight top[kRcDirectLights], inout RcVisLight rest, 
         }
         // `l` is now the light that holds no top place (none: weight 0).
         if (!(l.weight > 0.0f)) return;
+        next = max(next,l.weight);
     }
     sum += l.weight;
     if (rcReservoirTake(sum,u,l.weight)) rest = l;
     u = rcReservoirNext(sum,u,l.weight);
 }
 void rcRankLightsDirect(RcSurface s, float u, out RcVisLight top[kRcDirectLights], out RcVisLight rest,
-                        out float sum)
+                        out float sum, out float2 share)
 {
     LightSample ls;
     RcVisLight none;
@@ -191,6 +199,7 @@ void rcRankLightsDirect(RcSurface s, float u, out RcVisLight top[kRcDirectLights
     for (uint k = 0; k < kRcDirectLights; ++k) top[k] = none;
     rest = none;
     sum = 0.0f;
+    float next = 0.0f; // the strongest light that could take a slot but has none
     uint np = gPerFrame.pointLightCount, ns = gPerFrame.spotLightCount;
     uint total = np+ns+gPerFrame.areaLightCount;
     RcLightList list = rcLightList(s.position,total);
@@ -205,27 +214,37 @@ void rcRankLightsDirect(RcSurface s, float u, out RcVisLight top[kRcDirectLights
             if (!rcLightReaches(gPointLights[index].position,rcPointReach(index),s.position,s.normal)) continue;
             PointLight l = rcSteady(gPointLights[index]);
             if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position,gRc.baseInterval,ls))
-                rcDirectRank(top,rest,sum,u,s,ls,l.radius,l.excludeList,index);
+                rcDirectRank(top,rest,sum,next,u,s,ls,l.radius,l.excludeList,index);
         }
         else if (index < np+ns)
         {
             if (!rcLightReaches(gSpotLights[index-np].position,gSpotLights[index-np].bounceRadius,s.position,s.normal)) continue;
             SpotLight l = rcSteady(gSpotLights[index-np]);
             if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position,gRc.baseInterval,ls))
-                rcDirectRank(top,rest,sum,u,s,ls,l.radius,l.excludeList,index);
+                rcDirectRank(top,rest,sum,next,u,s,ls,l.radius,l.excludeList,index);
         }
         else if (index < total)
         {
-            if (!rcLightReaches(gAreaLights[index-np-ns].position,gAreaLights[index-np-ns].bounceRadius,s.position,s.normal)) continue;
+            if (!rcLightReaches(gAreaLights[index-np-ns].position,rcAreaReach(index-np-ns),s.position,s.normal)) continue;
             RectLight l = rcSteady(gAreaLights[index-np-ns]);
             if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position,gRc.baseInterval,ls))
-                rcDirectRank(top,rest,sum,u,s,ls,l.radius,l.excludeList,index);
+                rcDirectRank(top,rest,sum,next,u,s,ls,l.radius,l.excludeList,index);
         }
     }
     for (uint d = kRcVisSuns; d < gPerFrame.directionalLightCount; ++d)
     {
         DirectionalLight l = gDirectionalLights[d];
         if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position,gRc.baseInterval,ls))
-            rcDirectRank(top,rest,sum,u,s,ls,l.radius,l.excludeList,kRcDirectSunId+d);
+            rcDirectRank(top,rest,sum,next,u,s,ls,l.radius,l.excludeList,kRcDirectSunId+d);
+    }
+    // The part of a slot's light that is not its own joins the rest.
+    for (uint k = 0; k < kRcDirectLights; ++k)
+    {
+        share[k] = rcDirectShare(top[k].weight,next);
+        float w = (1.0f-share[k])*max(top[k].weight,0.0f);
+        if (!(w > 0.0f)) continue;
+        sum += w;
+        if (rcReservoirTake(sum,u,w)) { rest = top[k]; rest.weight = w; }
+        u = rcReservoirNext(sum,u,w);
     }
 }

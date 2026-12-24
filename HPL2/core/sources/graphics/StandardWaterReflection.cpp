@@ -402,6 +402,7 @@ cStandardWaterReflection::Sample cStandardWaterReflection::RecordSurface(
   begin.colors = ca;
   begin.depthStencil = &da;
   cmd->vk_d3d12_beginRendering(&m_impl->g->device, begin);
+  cmd->mtl_beginRecording(&m_impl->g->device, begin);
   m_impl->program->bindBindlessDescriptorSet(
       cmd, &m_impl->g->globalset->m_bindlessSet, 0);
   m_impl->program->bindDescriptors(&m_impl->g->device, cmd,
@@ -441,6 +442,7 @@ cStandardWaterReflection::Sample cStandardWaterReflection::RecordSurface(
       cmd->draw(&m_impl->g->device, i.v->GetVertexNum(), 1, 0, i.slot);
   }
   cmd->vk_d3d12_endRendering(&m_impl->g->device);
+  cmd->mtl_endRecording(&m_impl->g->device);
   cmd->vk_d3d12_textureBarrier(
       RITextureBarrier(opaque.Get(), RI_RESOURCE_STATE_RENDER_TARGET,
                        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT,

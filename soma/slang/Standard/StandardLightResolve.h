@@ -107,18 +107,21 @@ StandardLightLobe standardRcLightLobe(uint2 pixel, float depth, float3 normal)
 // Per-pixel traced visibility (RC/RcDirect.cs.slang): the pixel's word names
 // two local lights; layer 0 x, y are their visibility, z, w the first two
 // directional lights'. Layer 1: x the visibility every other shadow-casting
-// light shares (the rest ray), y how far it has replaced the lobe. Read only
+// light shares (the rest ray), y how far it has replaced the lobe, z, w how much
+// of the two local lights is their own (RcTypes.h rcDirectShare). Read only
 // when gRc.directEnabled.
 [vk::binding(62,2)] Texture2DArray<float4> gRcDirect;
 [vk::binding(63,2)] Texture2D<uint> gRcDirectIds;
 
 // Visibility of local light `id` (index over points, spots, areas): its own
 // rays where the pixel traced it; otherwise the rest ray's, or `lobe` (the
-// probes) while that has no history. rest: gRcDirect layer 1 xy.
-float standardDirectVisibility(uint word, float4 traced, uint id, float lobe, float2 rest)
+// probes) while that has no history. A light close to losing its slot takes
+// part of both. rest: gRcDirect layer 1.
+float standardDirectVisibility(uint word, float4 traced, uint id, float lobe, float4 rest)
 {
     uint k = rcDirectSlot(word, id);
-    return k < kRcDirectLights ? traced[k] : lerp(lobe, rest.x, rest.y);
+    float shared = lerp(lobe, rest.x, rest.y);
+    return k < kRcDirectLights ? lerp(shared, traced[k], rest[2u + k]) : shared;
 }
 // Denoised half-resolution indirect (RcFilter.cs.slang rcIndirect*): layer 0
 // rgb diffuse irradiance, a = view depth; layer 1 world normal; layer 2 rgb
@@ -179,8 +182,8 @@ struct LightAccum
 // `specularScale`: the light's legacy specular amount (authored diffuse
 // alpha). Fill lights authored with 0 must not add highlights.
 // Cheap test before a light is loaded whole: the surface is inside its reach
-// and does not face away from all of it. The emitter's own size is unknown
-// here: a quarter of the reach stands in for it.
+// and does not face away from all of it. `reach` includes the emitter's own
+// half span: shading measures the radius from the emitter's nearest point.
 bool standardLightReaches(float3 lightPosition, float reach, float3 position, float3 N, float3 vertexN)
 {
     float3 to = lightPosition - position;
@@ -306,6 +309,10 @@ float4 standardLightPixel(V v)
     // Terminator fade and the cascade lookups use the vertex normal: the
     // normal-mapped brdf.N can face a light where the surface itself does not.
     float3 vertexNormalW = standardSafeNormalize(vertexW, brdf.N);
+    // Local lights need the fade as much as the sun: a light behind the surface
+    // is not ranked (RcLightRank.h), so it gets no ray and the fallback
+    // visibility would light the bumps that lean towards it.
+#define STANDARD_TERMINATOR(dir) smoothstep(0.0f, 0.05f, dot(vertexNormalW, dir))
     // Every light is shaded analytically. With the cascades, a shadow-casting
     // light is dimmed by its own per-pixel rays when it is one of the pixel's
     // strongest (RcDirect.cs.slang), else by the ray the pixel's other lights
@@ -317,12 +324,12 @@ float4 standardLightPixel(V v)
     StandardLightLobe lobe = standardRcLightLobe(pixel, viewDepth, vertexNormalW);
     uint directWord = rcDirectPack(kRcDirectNone, kRcDirectNone, kRcDirectBitMask);
     float4 direct = float4(1.0f);
-    float2 directRest = float2(1.0f, 0.0f);
+    float4 directRest = float4(1.0f, 0.0f, 1.0f, 1.0f);
     if (gRc.directEnabled != 0u)
     {
         directWord = gRcDirectIds.Load(int3(pixel, 0));
         direct = gRcDirect.Load(int4(pixel, 0, 0));
-        directRest = gRcDirect.Load(int4(pixel, 1, 0)).xy;
+        directRest = gRcDirect.Load(int4(pixel, 1, 0));
     }
 #define STANDARD_LIGHT_VISIBILITY(light, id) \
     ((allCast || (light).castsShadow())      \
@@ -332,18 +339,20 @@ float4 standardLightPixel(V v)
 #endif
     // Before a light is loaded whole: is the surface inside its reach, and
     // not facing away from all of it (two fields; most lights of a cell or of
-    // the full list fail here). The emitter's own size is unknown at this
-    // point: a quarter of the reach stands in for it.
-#define STANDARD_LIGHT_REACHES(list, at)                                                           \
-    standardLightReaches((list)[at].position, (list)[at].radius, surface.position, brdf.N, vertexNormalW)
+    // the full list fail here). `span`: the emitter's half size.
+#define STANDARD_LIGHT_REACHES(list, at, span)                                                     \
+    ((list)[at].radius > 0.0f &&                                                                   \
+     standardLightReaches((list)[at].position, (list)[at].radius + (span), surface.position, brdf.N, vertexNormalW))
     // One body for every local light, whichever list it comes from. `id`: its
     // index over points, spots, areas.
 #define STANDARD_SHADE_LOCAL_LIGHT(light, id)                                                        \
     if ((light).radius > 0.0f && (light).sample(surface.position, footprint, ls)                   \
         && dot(brdf.N, ls.dir) > 0.0f)                                                             \
     {                                                                                              \
-        accumulateLight(acc, brdf, V, ls, STANDARD_LIGHT_VISIBILITY(light, id),                      \
-                        (light).getSpecularScale());                                               \
+        float terminator = STANDARD_TERMINATOR(ls.dir);                                              \
+        if (terminator > 0.0f)                                                                       \
+            accumulateLight(acc, brdf, V, ls, terminator * STANDARD_LIGHT_VISIBILITY(light, id),     \
+                            (light).getSpecularScale());                                             \
     }
 
     // Local lights through the camera-centred world light grid (LightGridBuildPass,
@@ -372,19 +381,19 @@ float4 standardLightPixel(V v)
             const uint type = id >> kStandardLightSlotBits;
             if (type == kStandardLightTypePoint)
             {
-                if (!STANDARD_LIGHT_REACHES(gPointLights, slot)) continue;
+                if (!STANDARD_LIGHT_REACHES(gPointLights, slot, gPointLights[slot].shapeHalfSpan())) continue;
                 PointLight light = gPointLights[slot];
                 STANDARD_SHADE_LOCAL_LIGHT(light, slot)
             }
             else if (type == kStandardLightTypeSpot)
             {
-                if (!STANDARD_LIGHT_REACHES(gSpotLights, slot)) continue;
+                if (!STANDARD_LIGHT_REACHES(gSpotLights, slot, 0.0f)) continue;
                 SpotLight light = gSpotLights[slot];
                 STANDARD_SHADE_LOCAL_LIGHT(light, gPerFrame.pointLightCount + slot)
             }
             else if (type == kStandardLightTypeArea)
             {
-                if (!STANDARD_LIGHT_REACHES(gAreaLights, slot)) continue;
+                if (!STANDARD_LIGHT_REACHES(gAreaLights, slot, gAreaLights[slot].shapeHalfSpan())) continue;
                 RectLight light = gAreaLights[slot];
                 STANDARD_SHADE_LOCAL_LIGHT(light, gPerFrame.pointLightCount + gPerFrame.spotLightCount + slot)
             }
@@ -394,19 +403,19 @@ float4 standardLightPixel(V v)
     {
         for (uint i = 0u; i < gPerFrame.pointLightCount; ++i)
         {
-            if (!STANDARD_LIGHT_REACHES(gPointLights, i)) continue;
+            if (!STANDARD_LIGHT_REACHES(gPointLights, i, gPointLights[i].shapeHalfSpan())) continue;
             PointLight light = gPointLights[i];
             STANDARD_SHADE_LOCAL_LIGHT(light, i)
         }
         for (uint i = 0u; i < gPerFrame.spotLightCount; ++i)
         {
-            if (!STANDARD_LIGHT_REACHES(gSpotLights, i)) continue;
+            if (!STANDARD_LIGHT_REACHES(gSpotLights, i, 0.0f)) continue;
             SpotLight light = gSpotLights[i];
             STANDARD_SHADE_LOCAL_LIGHT(light, gPerFrame.pointLightCount + i)
         }
         for (uint i = 0u; i < gPerFrame.areaLightCount; ++i)
         {
-            if (!STANDARD_LIGHT_REACHES(gAreaLights, i)) continue;
+            if (!STANDARD_LIGHT_REACHES(gAreaLights, i, gAreaLights[i].shapeHalfSpan())) continue;
             RectLight light = gAreaLights[i];
             STANDARD_SHADE_LOCAL_LIGHT(light, gPerFrame.pointLightCount + gPerFrame.spotLightCount + i)
         }
@@ -420,7 +429,7 @@ float4 standardLightPixel(V v)
         DirectionalLight light = gDirectionalLights[i];
         if (light.radius <= 0.0f || !light.sample(surface.position, footprint, ls))
             continue;
-        float terminator = smoothstep(0.0f, 0.05f, dot(vertexNormalW, ls.dir));
+        float terminator = STANDARD_TERMINATOR(ls.dir);
         bool casts = allCast || light.castsShadow();
 #if defined(STANDARD_RC)
         // Directional lights past the two traced entries share the rest ray
@@ -472,7 +481,7 @@ float4 standardLightPixel(V v)
     if (gRc.shadowDebug == 11u) return float4(rcConfidenceView(surface.position, brdf.N), 1.0f);
     if (gRc.shadowDebug == 12u) return float4(float3(lobe.sun[0]), 1.0f);
     if (gRc.shadowDebug == 13u) return float4(direct.rgb, 1.0f);
-    if (gRc.shadowDebug == 14u) return float4(directRest, 0.0f, 1.0f);
+    if (gRc.shadowDebug == 14u) return float4(directRest.xy, 0.0f, 1.0f);
     if (gRc.shadowDebug != 0u) return float4(acc.diffuse, 1.0f);
 
     acc.diffuse += indirect;

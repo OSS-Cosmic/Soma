@@ -81,6 +81,7 @@ namespace hpl {
 		 */
 		bool IsOver();
 
+		/** With no fade time the state is fully faded at once. */
 		void FadeIn(float afTime);
 		void FadeOut(float afTime);
 
@@ -158,8 +159,30 @@ namespace hpl {
 		bool CanBlend() { return mbCanBlend; }
 		void SetCanBlend( bool abCanBlend ) { mbCanBlend = abCanBlend; }
 
+		/**
+		 * Animations are blended within their layer, and the layers are then applied on top
+		 * of each other in name order. Starting an animation only fades out its own layer.
+		 */
+		static constexpr const char* kDefaultLayer = "Default";
+		static constexpr const char* kLipsyncLayer = "Lipsync"; // See cActorAnimController
+		const tString& GetLayer() const { return msLayer; }
+		void SetLayer(const tString& asLayer) { msLayer = asLayer; }
+
+		/**
+		 * World transform kept for the skeleton's root bones while this (local space)
+		 * state fades out under a global space animation: the mesh matrix is then reset
+		 * to scale only, so the root bones get the old mesh position and rotation instead.
+		 * Retail cAnimationState +0x84 (flag), +0x88 (position), +0x94 (rotation).
+		 */
+		void SetRootOffset(const cVector3f& avPos, const cQuaternion& aqRot) { mbHasRootOffset = true; mvRootOffsetPos = avPos; mqRootOffsetRot = aqRot; }
+		void ClearRootOffset() { mbHasRootOffset = false; }
+		bool HasRootOffset() const { return mbHasRootOffset; }
+		const cVector3f& GetRootOffsetPos() const { return mvRootOffsetPos; }
+		const cQuaternion& GetRootOffsetRot() const { return mqRootOffsetRot; }
+
 	private:
 		tString msName;
+		tString msLayer = kDefaultLayer;
 
 		cAnimationManager *mpAnimationManager;
 
@@ -184,6 +207,10 @@ namespace hpl {
 		bool mbLoop;
 		bool mbPaused;
 		bool mbCanBlend;
+
+		bool mbHasRootOffset = false;
+		cVector3f mvRootOffsetPos = 0;
+		cQuaternion mqRootOffsetRot = cQuaternion::Identity;
 
 		//properties for update
 		float mfFadeStep;

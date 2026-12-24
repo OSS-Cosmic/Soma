@@ -4,7 +4,7 @@
 #include "OpenAL/OAL_Types.h"
 #include "OpenAL/OAL_LowLevelObject.h"
 
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 
 class cOAL_EFXManager;
 
@@ -44,7 +44,7 @@ private:
 	bool mbAutoAdjust;
 	cOAL_EFXManager* mpEFXManager;
 
-	SDL_mutex*		mpMutex;
+	SDL_Mutex*		mpMutex;
     
 };
 

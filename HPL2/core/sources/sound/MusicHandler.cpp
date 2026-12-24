@@ -44,7 +44,6 @@ namespace hpl {
 
 		mpMainSong = NULL;
 		mpLock  = NULL;
-		mbIsPaused = false;
 
 		mfVolumeMul = 1.0f;
 		mfVolumeMulFadeGoal = 1.0f;
@@ -161,6 +160,10 @@ namespace hpl {
 
 		if(afFadeStepSize<0)afFadeStepSize=-afFadeStepSize;
 
+		// Nothing is heard during a game pause: end now, or the fade would be
+		// heard once the game resumes.
+		if(mPause.Has(eSoundPauseReason_Game)) afFadeStepSize = 0;
+
 		mpMainSong->mfVolumeAdd = afFadeStepSize; 
 		
 		UpdateResumeEntry(mpMainSong, afFadeStepSize);
@@ -178,32 +181,27 @@ namespace hpl {
 	
 	//-----------------------------------------------------------------------
 
-	void cMusicHandler::Pause()
+	void cMusicHandler::Pause(eSoundPauseReason aReason)
 	{
-		if(mpMainSong != NULL)mpMainSong->mpStream->SetPaused(true);
-
-		tMusicEntryListIt it = mlstFadingSongs.begin();
-		while(it != mlstFadingSongs.end()){
-			(*it)->mpStream->SetPaused(true);
-			it++;
-		}
-
-		mbIsPaused = true;
+		mPause.Set(aReason, true);
+		ApplyPause();
 	}
-	
+
 	//-----------------------------------------------------------------------
 
-	void cMusicHandler::Resume()
+	void cMusicHandler::Resume(eSoundPauseReason aReason)
 	{
-		if(mpMainSong != NULL)mpMainSong->mpStream->SetPaused(false);
+		mPause.Set(aReason, false);
+		ApplyPause();
+	}
 
-		tMusicEntryListIt it = mlstFadingSongs.begin();
-		while(it != mlstFadingSongs.end()){
-			(*it)->mpStream->SetPaused(false);
-			it++;
-		}
+	//-----------------------------------------------------------------------
 
-		mbIsPaused = false;
+	void cMusicHandler::ApplyPause()
+	{
+		const bool bPaused = mPause.IsPaused();
+		if(mpMainSong != NULL) mpMainSong->mpStream->SetPaused(bPaused);
+		for(cMusicEntry *pSong : mlstFadingSongs) pSong->mpStream->SetPaused(bPaused);
 	}
 
 	//-----------------------------------------------------------------------
@@ -268,7 +266,7 @@ namespace hpl {
 
 	void cMusicHandler::Update(float afTimeStep)
 	{
-		if(mbIsPaused)return;
+		if(mPause.IsPaused())return;
 
 		/////////////////////////////////
 		// Update volume mul
@@ -434,6 +432,7 @@ namespace hpl {
 		}
 		
 		apSong->mpStream->Play();
+		if(mPause.IsPaused()) apSong->mpStream->SetPaused(true);
 		
 		return true;
 	}

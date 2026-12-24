@@ -77,6 +77,17 @@ project "LogicTimerTests"
     add_utest()
     add_test_postbuild()
 
+-- Overlapping sound pause reasons; header only (sound/SoundPause.h).
+project "SoundPauseTests"
+    kind "ConsoleApp"
+    language "C++"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files { ROOT .. "/tests/sound/sound_pause.cpp" }
+    includedirs { ROOT .. "/HPL2/core/include" }
+    add_utest()
+    add_test_postbuild()
+
 -- HPL_ trace macros and the Interface<ITrace> override point. Links only the
 -- platform-independent half (system/Trace.cpp), not the engine tracer.
 project "TraceTests"
@@ -351,7 +362,7 @@ project "FileSearcherTests"
         ROOT .. "/HPL2/core/sources/graphics/Color.cpp",
     }
     includedirs { ROOT .. "/HPL2/core/include" }
-    link_sdl2()
+    link_sdl3()
     add_utest()
     add_test_postbuild()
 
@@ -371,7 +382,7 @@ project "LightExcludeTests"
         ROOT .. "/HPL2/core/sources/graphics/Color.cpp",
     }
     includedirs { ROOT .. "/HPL2/core/include", ROOT .. "/soma/slang" }
-    link_sdl2()
+    link_sdl3()
     add_utest()
     add_test_postbuild()
 
@@ -431,7 +442,7 @@ project "ResourceCacheTests"
         ROOT .. "/HPL2/core/sources/graphics/Color.cpp",
     }
     includedirs { ROOT .. "/HPL2/core/include" }
-    link_sdl2()
+    link_sdl3()
     add_utest()
     add_test_postbuild()
 

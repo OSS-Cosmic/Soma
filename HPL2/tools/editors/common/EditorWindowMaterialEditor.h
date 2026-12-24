@@ -243,6 +243,9 @@ class cEditorWindowMaterialEditor : public iEditorWindowPopUp, public iEditorVie
 {
 	friend class cTextureUnitPanel;
 public:
+	// Stand-alone editor only: covers the whole screen with the background and menu.
+	void FitToScreen();
+
 	cEditorWindowMaterialEditor(iEditorBase* apEditor, const tWString& asMatFile=_W(""), cEditorInputFile* apInput=NULL, bool abStandAlone=false);
 	~cEditorWindowMaterialEditor();
 
@@ -319,6 +322,7 @@ protected:
 	// GUI stuff
 
 	// Menu
+	cWidgetMainMenu* mpMenuBar;
 	cWidgetMenuItem* mpMenuNew;
 	cWidgetMenuItem* mpMenuOpen;
 	cWidgetMenuItem* mpMenuSave;

@@ -167,6 +167,8 @@ namespace hpl {
 	
 	bool cSoundEntry::Update(float afTimeStep)
 	{
+		if(mPause.IsFrozen()) return true;
+
 		////////////////////////////////////////////
 		// Update Fading
 		UpdateVolumeMulFade(afTimeStep);
@@ -223,7 +225,7 @@ namespace hpl {
 
 		/////////////////////////////
 		// If first time and not silent. Start sound!
-		if(mbFirstTime && mpSoundHandler->GetSilent()==false)
+		if(mbFirstTime && mpSoundHandler->GetSilent()==false && mPause.IsPaused()==false)
 		{
 			mpSound->Play();
 			mbFirstTime = false;
@@ -386,6 +388,7 @@ namespace hpl {
 			mbFirstTime = false;
 		}
 		
+		mPause.Clear();
 		mpSound->SetPaused(false);
 		mpSound->Stop();
 	}
@@ -394,7 +397,16 @@ namespace hpl {
 
 	void cSoundEntry::SetPaused(bool abX)
 	{
-		mpSound->SetPaused(abX);
+		SetPauseReason(eSoundPauseReason_Script, abX);
+	}
+
+	void cSoundEntry::SetPauseReason(eSoundPauseReason aReason, bool abX)
+	{
+		mPause.Set(aReason, abX);
+
+		// A sound that has not started yet is started by Update.
+		if(mPause.IsPaused() || mbFirstTime==false)
+			mpSound->SetPaused(mPause.IsPaused());
 	}
 
 	//-----------------------------------------------------------------------
@@ -442,6 +454,14 @@ namespace hpl {
 	{
 		if(gbLogEntry)HPL_Info("Sound", "Fade out sound entry %d id: %d", this, mlId);
 
+		// Nothing is heard during a game pause: end now, or the fade would be
+		// heard once the game resumes.
+		if(mPause.Has(eSoundPauseReason_Game) && mbStopDisabled==false)
+		{
+			Stop();
+			return;
+		}
+
 		mfVolumeFadeDest = 0;
 		mfVolumeFadeSpeed = cMath::GetCorrectSignOfSpeed(mfVolumeMul,0,afSpeed);
 		mbStopAfterFadeOut = true;
@@ -476,6 +496,7 @@ namespace hpl {
 		mlIdCount = 0;
 
 		mbSilent = false;
+		mbGamePaused = false;
 
 		for(int i=0; i<kSoundEntryTypeNum; ++i)
 		{
@@ -653,6 +674,9 @@ namespace hpl {
 
 		m_lstSoundEntries.push_back(pEntry);
 
+		if(mbGamePaused && ((unsigned)aEntryType & cSoundPauseState::kGamePauseNewTypes))
+			pEntry->SetPauseReason(eSoundPauseReason_Game, true);
+
 		mlIdCount++;
 
 		return pEntry;
@@ -776,7 +800,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cSoundHandler::PauseAll(tFlag mTypes)
+	void cSoundHandler::PauseAll(tFlag mTypes, eSoundPauseReason aReason)
 	{
 		tSoundEntryListIt it = m_lstSoundEntries.begin();
 		for(; it != m_lstSoundEntries.end(); ++it)
@@ -785,13 +809,13 @@ namespace hpl {
 
 			if(pEntry->GetType() & mTypes)
 			{
-				pEntry->SetPaused(true);
+				pEntry->SetPauseReason(aReason, true);
 			}
 		}
 	}
 	//-----------------------------------------------------------------------
 
-	void cSoundHandler::ResumeAll(tFlag mTypes)
+	void cSoundHandler::ResumeAll(tFlag mTypes, eSoundPauseReason aReason)
 	{
 		tSoundEntryListIt it = m_lstSoundEntries.begin();
 		for(; it != m_lstSoundEntries.end(); ++it)
@@ -800,9 +824,20 @@ namespace hpl {
 
 			if(pEntry->GetType() & mTypes)
 			{
-				pEntry->SetPaused(false);
+				pEntry->SetPauseReason(aReason, false);
 			}
 		}
+	}
+
+	//-----------------------------------------------------------------------
+
+	void cSoundHandler::SetGamePaused(bool abX)
+	{
+		if(mbGamePaused == abX) return;
+		mbGamePaused = abX;
+
+		if(abX)	PauseAll(cSoundPauseState::kGamePauseTypes, eSoundPauseReason_Game);
+		else	ResumeAll(eSoundEntryType_All, eSoundPauseReason_Game);
 	}
 
 	//-----------------------------------------------------------------------

@@ -130,8 +130,9 @@ public:
 	//void UpdateMatrix();
 	void UpdateEntity();
 
-	void SetRelativeMatrix(const cMatrixf& amtxRelMatrix) { mpRelativeMatrix = (cMatrixf*)&amtxRelMatrix; }
-	cMatrixf* GetRelativeMatrix() { return mpRelativeMatrix; }
+	// A copy: the body keeps its matrices in a vector, which moves them when it grows.
+	void SetRelativeMatrix(const cMatrixf& amtxRelMatrix) { mmtxRelative = amtxRelMatrix; }
+	const cMatrixf& GetRelativeMatrix() const { return mmtxRelative; }
 
 	iEditorAction* CreateActionCreateBody();
 	static iEditorAction* CreateActionCreateBodyFromShapes(iEditorWorld* apWorld, const tIntList& alstShapeIDs);
@@ -147,7 +148,7 @@ protected:
 	cVertexBuffer* mpVBShape;
 	
 	cEntityWrapperBody* mpParentBody;
-	cMatrixf* mpRelativeMatrix;
+	cMatrixf mmtxRelative;
 
 	//cVector3f mvTranslationRelativeToBody;
 	//cVector3f mvRotationRelativeToBody;

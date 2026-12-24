@@ -1,20 +1,20 @@
--- premake/external.lua -- CMake-driven SDL2, openal-soft, NRD, and FSR.
+-- premake/external.lua -- CMake-driven SDL3, openal-soft, NRD, and FSR.
 --
 -- These libraries ship large, feature-probing CMake build systems that are
 -- impractical (and brittle) to reimplement in premake. Each is wrapped in a
 -- premake kind "Makefile" project whose buildcommands run the library's own
 -- CMake (configure + build) into build-premake/external/<name>/<config>.
--- Consumers pull in the headers/links via link_sdl2() / link_openal(); NRD is
+-- Consumers pull in the headers/links via link_sdl3() / link_openal(); NRD is
 -- headers-only via nrd_use(), plus link_nrd() on executables to stage its DLL.
 --
 -- Linux keeps the shared-library deployment flow and copies the resulting .so
--- files next to the game. Windows builds static SDL2/openal-soft libraries, so
--- no SDL2/OpenAL DLLs need to be deployed next to the executable. macOS also
+-- files next to the game. Windows builds static SDL3/openal-soft libraries, so
+-- no SDL3/OpenAL DLLs need to be deployed next to the executable. macOS also
 -- builds them static (native arm64); NRD and FSR are not built there at all.
 
 EXT_ROOT = ROOT .. "/build-premake/external"
 local function winpath(p) return (p:gsub("/", "\\")) end
-local SDL2_PROJECT = "SDL2"
+local SDL3_PROJECT = "SDL3"
 local OPENAL_PROJECT = "OpenALSoft"
 local NRD_PROJECT = "NRD"
 -- Keep the Premake wrapper project distinct from the archive's linker name.
@@ -112,7 +112,7 @@ end
 -- Product projects should call this before project(). It declares the
 -- product-specific Makefile wrappers, then makes the context implicit for the
 -- existing link_* helpers. The explicit form is also accepted by link_nrd,
--- link_fsr, link_xess, link_sdl2 and link_openal for callers that prefer it.
+-- link_fsr, link_xess, link_sdl3 and link_openal for callers that prefer it.
 function external_use_product(product_or_context)
     local context = product_or_context
     if type(context) ~= "table" then
@@ -286,32 +286,35 @@ local function cmake_makefile(name, srcdir, unix_args, win_args, copy_glob, win_
         filter {}
 end
 
--- ---- SDL2 -----------------------------------------------------------------
--- /FS on Windows: SDL2's CMake build enables /MP via CMake's Visual Studio
+-- ---- SDL3 -----------------------------------------------------------------
+-- /FS on Windows: SDL's CMake build enables /MP via CMake's Visual Studio
 -- generator defaults, so the compile PDB writes must be serialised or MSBuild
 -- fails with C1041 under parallel builds. Same reasoning applies to openal-soft
 -- and NRD below.
-cmake_makefile(SDL2_PROJECT,
+-- The camera subsystem is off: the engine never uses it, and on macOS it would
+-- pull CoreMedia into every executable.
+local SDL3_CMAKE_ARGS = "-DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_INSTALL=OFF -DSDL_RPATH=OFF "
+    .. "-DSDL_CAMERA=OFF "
+cmake_makefile(SDL3_PROJECT,
     DEPS_EXTERN .. "/SDL",
     IS_MACOS
-        and ("-DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST=OFF -DSDL2_DISABLE_INSTALL=ON -DSDL_RPATH=OFF "
-            .. MACOS_CMAKE_ARGS)
-        or "-DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF -DSDL2_DISABLE_INSTALL=ON -DSDL_RPATH=OFF",
-    "-DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST=OFF -DSDL2_DISABLE_INSTALL=ON -DSDL_RPATH=OFF "
+        and (SDL3_CMAKE_ARGS .. "-DSDL_SHARED=OFF -DSDL_STATIC=ON " .. MACOS_CMAKE_ARGS)
+        or (SDL3_CMAKE_ARGS .. "-DSDL_SHARED=ON -DSDL_STATIC=OFF"),
+    SDL3_CMAKE_ARGS .. "-DSDL_SHARED=OFF -DSDL_STATIC=ON "
         .. "-DCMAKE_C_FLAGS=\"/FS\" -DCMAKE_CXX_FLAGS=\"/FS\"",
-    (not IS_MACOS) and "libSDL2*.so*" or nil, nil, nil, "Redux-Soma-SDL2-%{cfg.buildcfg}")
+    (not IS_MACOS) and "libSDL3*.so*" or nil, nil, nil, "Redux-Soma-SDL3-%{cfg.buildcfg}")
 
--- SDL2 and openal-soft are static on Windows, so their product-specific
+-- SDL3 and openal-soft are static on Windows, so their product-specific
 -- wrappers only need to exist on POSIX. The CMake build itself remains
 -- shared by all products; only the copy into each product's libs/ directory
 -- is split.
 local function declare_sdl_openal_staging(context)
     if context == DEFAULT_CONTEXT or os.target() == "windows" or IS_MACOS then return end
 
-    declare_stage_project(context, "SDL2", { SDL2_PROJECT }, {
+    declare_stage_project(context, "SDL3", { SDL3_PROJECT }, {
         string.format('mkdir -p "%s"', context.libs),
         string.format('cp -P %s "%s"/ 2>/dev/null || true',
-            EXT_ROOT .. "/" .. SDL2_PROJECT .. "/%{cfg.buildcfg}/libSDL2*.so*", context.libs),
+            EXT_ROOT .. "/" .. SDL3_PROJECT .. "/%{cfg.buildcfg}/libSDL3*.so*", context.libs),
     })
     declare_stage_project(context, "OpenAL", { OPENAL_PROJECT }, {
         string.format('mkdir -p "%s"', context.libs),
@@ -320,60 +323,42 @@ local function declare_sdl_openal_staging(context)
     })
 end
 
-function link_sdl2(runtime_context)
+function link_sdl3(runtime_context)
     local context = external_context(runtime_context)
-    dependson { SDL2_PROJECT }
-    if context.staging.SDL2 then dependson { context.staging.SDL2 } end
-    -- ORDER MATTERS: the generated SDL_config.h (which #defines the X11/Wayland
-    -- video drivers) must be found before the submodule's committed
-    -- include/SDL_config.h, whose Linux fallback is SDL_config_minimal.h (no
-    -- video drivers). With the wrong order the engine compiles SDL_syswm with no
-    -- SDL_VIDEO_DRIVER_* defined and GetWindowHandle() hits assert(false).
+    dependson { SDL3_PROJECT }
+    if context.staging.SDL3 then dependson { context.staging.SDL3 } end
+    -- SDL3's public headers need no generated config (its build config is
+    -- private), so the submodule's include/ is all consumers see:
+    -- #include <SDL3/SDL.h>. The build tree's include-revision/ holds the
+    -- generated SDL_revision.h, which takes precedence over the committed one.
     includedirs {
-        -- generated SDL_config.h / SDL_revision.h from the SDL2 build tree --
-        -- FIRST so they win over the submodule's committed SDL_config.h (whose
-        -- Linux fallback is SDL_config_minimal.h). The generated config also matches
-        -- exactly what the SDL library was built with (X11/Wayland drivers, etc.).
-        EXT_ROOT .. "/" .. SDL2_PROJECT .. "/%{cfg.buildcfg}/include-config-release/SDL2",
-        EXT_ROOT .. "/" .. SDL2_PROJECT .. "/%{cfg.buildcfg}/include-config-debug/SDL2",
-        EXT_ROOT .. "/" .. SDL2_PROJECT .. "/%{cfg.buildcfg}/include",
-        EXT_ROOT .. "/" .. SDL2_PROJECT .. "/%{cfg.buildcfg}/include/SDL2",
-        -- submodule public headers (committed SDL_config.h resolves to minimal)
+        EXT_ROOT .. "/" .. SDL3_PROJECT .. "/%{cfg.buildcfg}/include-revision",
         DEPS_EXTERN .. "/SDL/include",
-        DEPS_EXTERN .. "/SDL/include/SDL2",
     }
     filter "system:linux"
-        libdirs { EXT_ROOT .. "/" .. SDL2_PROJECT .. "/%{cfg.buildcfg}" }
-    filter { "system:linux", "configurations:Release" }
-        links { "SDL2-2.0" }
-    filter { "system:linux", "configurations:Debug" }
-        links { "SDL2-2.0d" }
+        libdirs { EXT_ROOT .. "/" .. SDL3_PROJECT .. "/%{cfg.buildcfg}" }
+        links { "SDL3" }
     filter "system:windows"
         -- Support both single-config generators (Ninja, archive in the build
         -- root) and multi-config generators (Visual Studio, config subdir).
         libdirs {
-            EXT_ROOT .. "/" .. SDL2_PROJECT .. "/%{cfg.buildcfg}",
-            EXT_ROOT .. "/" .. SDL2_PROJECT .. "/%{cfg.buildcfg}/%{cfg.buildcfg}",
+            EXT_ROOT .. "/" .. SDL3_PROJECT .. "/%{cfg.buildcfg}",
+            EXT_ROOT .. "/" .. SDL3_PROJECT .. "/%{cfg.buildcfg}/%{cfg.buildcfg}",
         }
-    -- SDL2's CMake build applies the debug postfix 'd', so the Debug static
-    -- library on disk is SDL2-staticd.lib.
-    filter { "system:windows", "configurations:Debug" }
-        links { "SDL2-staticd" }
-    filter { "system:windows", "configurations:Release" }
-        links { "SDL2-static" }
-    -- macOS: static archive (libSDL2.a / libSDL2d.a); its system frameworks are
-    -- linked by link_engine(). Passed as a linker input: links { "SDL2" } would
-    -- resolve to the SDL2 wrapper project above (and be dropped), and a path in
-    -- links {} becomes "-llibSDL2.a". Apple's ld does not depend on input order.
-    filter { "system:macosx", "configurations:Release" }
-        linkoptions { EXT_ROOT .. "/" .. SDL2_PROJECT .. "/Release/libSDL2.a" }
-    filter { "system:macosx", "configurations:Debug" }
-        linkoptions { EXT_ROOT .. "/" .. SDL2_PROJECT .. "/Debug/libSDL2d.a" }
+        -- SDL3 names its static MSVC library SDL3-static.lib (no debug postfix).
+        links { "SDL3-static" }
+    -- macOS: static archive (libSDL3.a, no debug postfix); its system frameworks
+    -- are linked by link_engine(). Passed as a linker input: links { "SDL3" }
+    -- would resolve to the SDL3 wrapper project above (and be dropped), and a
+    -- path in links {} becomes "-llibSDL3.a". Apple's ld does not depend on
+    -- input order.
+    filter "system:macosx"
+        linkoptions { EXT_ROOT .. "/" .. SDL3_PROJECT .. "/%{cfg.buildcfg}/libSDL3.a" }
     filter {}
 end
 
 -- Test executables live in build-premake/tests/<cfg>, not next to libs/, so
--- $ORIGIN/libs cannot find the staged SDL2/OpenAL shared libs. Point the
+-- $ORIGIN/libs cannot find the staged SDL3/OpenAL shared libs. Point the
 -- runtime search path at the staged copy by absolute path instead.
 function link_test_runtime_rpath(runtime_context)
     local context = external_context(runtime_context)

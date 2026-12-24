@@ -53,6 +53,9 @@ static const int glCategoryOrderNum = (int)(sizeof(gvCategoryOrder)/sizeof(gvCat
 
 //-------------------------------------------------------------------------------
 
+// y of the tree frame inside the panel, below the filter box
+static const float kTreeTop = 26.0f;
+
 cLevelEditorWindowHierarchy::cLevelEditorWindowHierarchy(cLevelEditor* apEditor, float afTopOffset)
 	: iEditorWindow(apEditor, "Hierarchy")
 {
@@ -74,9 +77,6 @@ cLevelEditorWindowHierarchy::~cLevelEditorWindowHierarchy()
 void cLevelEditorWindowHierarchy::OnInitLayout()
 {
 	float fWidth  = kLevelEditorHierarchyPanelWidth;
-	float fHeight = mpSet->GetVirtualSize().y - mfTopOffset - 2.0f;
-
-	mpBGFrame->SetSize(cVector2f(fWidth, fHeight));
 
 	/////////////////////////////////////////////////
 	// Filter box
@@ -88,8 +88,7 @@ void cLevelEditorWindowHierarchy::OnInitLayout()
 
 	/////////////////////////////////////////////////
 	// Tree host frame (scrolls when the tree grows past the panel)
-	float fTreeTop = 26.0f;
-	mpTreeFrame = mpSet->CreateWidgetFrame(cVector3f(3, fTreeTop, 0.1f), cVector2f(fWidth-6, fHeight - fTreeTop - 3.0f),
+	mpTreeFrame = mpSet->CreateWidgetFrame(cVector3f(3, kTreeTop, 0.1f), cVector2f(fWidth-6, 0),
 											true, mpBGFrame, false, true);
 	mpTreeFrame->SetBackgroundBgfx(eGuiSkinGfx_ListBoxBackground);
 	mpTreeFrame->SetDrawBackground(true);
@@ -98,7 +97,18 @@ void cLevelEditorWindowHierarchy::OnInitLayout()
 	mpTree->AddCallback(eGuiMessage_SelectionChange, this, kGuiCallback(Tree_OnSelectionChange));
 	mpTree->AddCallback(eGuiMessage_MouseDoubleClick, this, kGuiCallback(Tree_OnDoubleClick));
 
+	FitToScreen();
 	RebuildTree();
+}
+
+//-------------------------------------------------------------------------------
+
+void cLevelEditorWindowHierarchy::FitToScreen()
+{
+	const float fHeight = mpSet->GetVirtualSize().y - mfTopOffset - 2.0f;
+
+	SetSize(cVector2f(kLevelEditorHierarchyPanelWidth, fHeight));
+	mpTreeFrame->SetSize(cVector2f(mpTreeFrame->GetSize().x, fHeight - kTreeTop - 3.0f));
 }
 
 //-------------------------------------------------------------------------------

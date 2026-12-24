@@ -48,7 +48,7 @@ namespace hpl {
 // recording window) places the front job's entity in the builder's own world
 // and Evaluates one persistent HEADLESS viewport (cRendererSimple, 128x128
 // RGBA8_SRGB TargetView — never visible to cScene's loop). The viewport's
-// OnPostDelivery event then records barriers + vkCmdCopyImage on the main
+// OnPostDelivery event then records barriers + copyImage on the main
 // command buffer, copying the delivered target into a per-thumbnail SAMPLED
 // texture the GUI can sample directly (the editor-pane Image pattern) — no
 // readback, no fences, no disk cache. The finished Image is handed to the
@@ -96,7 +96,7 @@ public:
 
 protected:
 	// OnPostDelivery handler body: records the target -> cache-texture copy
-	// (barriers + vkCmdCopyImage) for the job placed by this Pump. The
+	// (barriers + copyImage) for the job placed by this Pump. The
 	// per-signal context supplies the command buffer (no RI-global reach).
 	void RecordCacheCopy(const WorldDrawCtx& ctx);
 

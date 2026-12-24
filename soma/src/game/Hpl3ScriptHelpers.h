@@ -73,6 +73,10 @@ struct ScriptValue {
 // and the iLuxEntity methods (Hpl3ScriptEntity.cpp). The reference stays valid.
 ScriptValue &EntityVar(const std::string &asEntity, const std::string &asVar);
 
+// Stores an entity's UserVar from the map file. As in retail, scripts read it as
+// the variable named "", as a string or converted to another type.
+void SetEntityUserVar(const std::string &asEntity, const std::string &asValue);
+
 // Everything in the entity and cScript_ variable stores, for save files.
 using tScriptValueMap = std::map<std::string, ScriptValue>;
 std::map<std::string, tScriptValueMap> &AllEntityVars();

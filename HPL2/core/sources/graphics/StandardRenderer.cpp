@@ -2047,6 +2047,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
 
   mpGraphics->primary.cmds[0].vk_d3d12_beginRendering(&mpGraphics->device,
                                                       begin);
+  mpGraphics->primary.cmds[0].mtl_beginRecording(&mpGraphics->device,
+                                                      begin);
 
   if (drawCount) {
     if (packedVisibility) {
@@ -2097,6 +2099,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   }
 
   mpGraphics->primary.cmds[0].vk_d3d12_endRendering(&mpGraphics->device);
+  mpGraphics->primary.cmds[0].mtl_endRecording(&mpGraphics->device);
 
   gpuSection("Standard.gbuffer.phase2");
   // ---------------------------------------------------------------------
@@ -2146,6 +2149,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       }
       depth.loadOp = RI_ATTACHMENT_LOAD_OP_LOAD;
       cameraCmd->vk_d3d12_beginRendering(&mpGraphics->device, begin);
+      cameraCmd->mtl_beginRecording(&mpGraphics->device, begin);
       if (packedVisibility) {
         const RIGraphicsPipelineDesc pd = MakeGBufferMRTPipelineDesc(
             cGraphics::VisibilityFormat, cGraphics::PogoColorFormat,
@@ -2188,6 +2192,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                                   sizeof(VkDrawIndirectCommand),
                               drawCount, sizeof(VkDrawIndirectCommand));
       cameraCmd->vk_d3d12_endRendering(&mpGraphics->device);
+      cameraCmd->mtl_endRecording(&mpGraphics->device);
     }
   }
   gpuSection("Standard.reconstruct");
@@ -2284,6 +2289,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     reconBegin.depthStencil = nullptr;
     mpGraphics->primary.cmds[0].vk_d3d12_beginRendering(&mpGraphics->device,
                                                         reconBegin);
+    mpGraphics->primary.cmds[0].mtl_beginRecording(&mpGraphics->device,
+                                                        reconBegin);
     const RIGraphicsPipelineDesc pd = MakeStandardReconstructPipelineDesc(
         cGraphics::PogoColorFormat, RI_FORMAT_RGBA32_SFLOAT,
         RI_FORMAT_RGBA32_SFLOAT, RI_FORMAT_RGBA32_SFLOAT,
@@ -2321,6 +2328,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     mpGraphics->primary.cmds[0].setScissor(&mpGraphics->device, sc);
     mpGraphics->primary.cmds[0].draw(&mpGraphics->device, 3, 1, 0, 0);
     mpGraphics->primary.cmds[0].vk_d3d12_endRendering(&mpGraphics->device);
+    mpGraphics->primary.cmds[0].mtl_endRecording(&mpGraphics->device);
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
         RI_PogoShaderBarrier(state->materialColorTexture[index].Get(), false));
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
@@ -2513,6 +2521,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       begin.colors = &color;
       begin.depthStencil = &depth;
       cmd->vk_d3d12_beginRendering(&mpGraphics->device, begin);
+      cmd->mtl_beginRecording(&mpGraphics->device, begin);
       RIViewport vp;
       vp.x = 0;
       vp.y = float(state->height);
@@ -2545,6 +2554,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                          0, draw.slot);
       }
       cmd->vk_d3d12_endRendering(&mpGraphics->device);
+      cmd->mtl_endRecording(&mpGraphics->device);
       cmd->vk_d3d12_textureBarrier(RI_PogoShaderBarrier(texture, false));
     };
     if (meshDecalMask || !glassDraws.empty()) {
@@ -2774,6 +2784,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     resolveBegin.colors = &output;
     mpGraphics->primary.cmds[0].vk_d3d12_beginRendering(&mpGraphics->device,
                                                         resolveBegin);
+    mpGraphics->primary.cmds[0].mtl_beginRecording(&mpGraphics->device,
+                                                        resolveBegin);
     const RIGraphicsPipelineDesc pd =
         MakeStandardResolvePipelineDesc(cGraphics::PogoColorFormat);
     lightingProgram->bindPipeline(
@@ -2824,6 +2836,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       // Fallback allocation failed: never substitute an unrelated image. Skip
       // this frame's resolve rather than multiplying lighting by garbage.
       mpGraphics->primary.cmds[0].vk_d3d12_endRendering(&mpGraphics->device);
+      mpGraphics->primary.cmds[0].mtl_endRecording(&mpGraphics->device);
       mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
           RI_PogoShaderBarrier(state->renderTarget[index].Get(), false));
       handBackDepth();
@@ -2879,6 +2892,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     mpGraphics->primary.cmds[0].setScissor(&mpGraphics->device, sc);
     mpGraphics->primary.cmds[0].draw(&mpGraphics->device, 3, 1, 0, 0);
     mpGraphics->primary.cmds[0].vk_d3d12_endRendering(&mpGraphics->device);
+    mpGraphics->primary.cmds[0].mtl_endRecording(&mpGraphics->device);
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
         RI_PogoShaderBarrier(state->renderTarget[index].Get(), false));
   }
@@ -2970,8 +2984,10 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     }
     auto *giForPasses =
         radianceCascadesRecorded ? state->radianceCascades.get() : nullptr;
-    if (m_translucent)
+    if (m_translucent) {
       m_translucent->SetIndirectLighting(giForPasses);
+      m_translucent->SetLightGridBuilt(lightGridBuilt);
+    }
     if (m_water)
       m_water->SetIndirectLighting(giForPasses);
     const uint32_t particleSalt =
@@ -2980,11 +2996,13 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     // that was never built is still UNDEFINED, so the cull must not bind it.
     bool hiZBuilt = false;
 
-    auto drawOrdinary = [&](std::span<iRenderable *> segment) {
-      RIGpuScope _gsSegment(&mpGraphics->profiler, &mpGraphics->primary.cmds[0],
-                            "Standard.translucent.mesh");
+    // CPU half of a mesh run: reserve its cull ranges, submit its objects and
+    // write its cull commands. Records nothing inside a rendering scope; the
+    // draws are recorded later by Record, inside the shared scope.
+    auto prepareOrdinary = [&](std::span<iRenderable *> segment,
+                               cStandardTranslucentPass::Prepared &out) -> bool {
       if (segment.empty() || !translucentReady)
-        return;
+        return false;
 
       // Reserve the worst case for this run: two commands per renderable, the
       // base draw plus the cube-map reflection draw. Only the pass knows how
@@ -3087,17 +3105,20 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
             groupReq.elementOffset * sizeof(StandardCullGroup));
       }
 
-      m_translucent->Draw(cntx, state, index, segment, apFrustum, apWorld,
-                          &frameBinding,
-                          fogBindings.empty() ? nullptr : &fogBindings.front(),
-                          reserved ? &cull : nullptr);
+      cStandardTranslucentPass::Targets targets;
+      if (!cStandardTranslucentPass::MakeTargets(state, index, targets))
+        return false;
+      return m_translucent->Prepare(cntx, targets, segment, apFrustum, apWorld,
+                                    reserved ? &cull : nullptr, out);
     };
     // Billboard and beam streams are copied into this frame's scratch ring,
     // keeping every viewport independent.
+    // shared: the translucent scope is already open (openShared below); the
+    // pass draws into it and leaves it open.
     auto drawParticles = [&](std::span<iRenderable *> segment,
                              cStandardParticlePass::EnvironmentDraw *field =
                                  nullptr,
-                             float focusScale = 0.f) {
+                             float focusScale = 0.f, bool shared = false) {
       RIGpuScope _gsSegment(&mpGraphics->profiler, &mpGraphics->primary.cmds[0],
                             "Standard.translucent.particles");
       if (segment.empty() || !particlesReady)
@@ -3107,14 +3128,16 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       // result.  RENDER_TARGET is write-only and is not a valid dependency
       // for that read; retain the color-attachment layout with read|write
       // access for the rendering scope.
-      cmd->vk_d3d12_textureBarrier(RITextureBarrier(
-          state->renderTarget[index].Get(), RI_RESOURCE_STATE_SHADER_RESOURCE,
-          RI_RESOURCE_STATE_RENDER_TARGET_READ, RI_STAGE_FRAGMENT,
-          RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR));
-      cmd->vk_d3d12_textureBarrier(RITextureBarrier(
-          state->depthTextures[index].Get(), RI_RESOURCE_STATE_SHADER_RESOURCE,
-          RI_RESOURCE_STATE_DEPTH_READ | RI_RESOURCE_STATE_SHADER_RESOURCE,
-          RI_STAGE_FRAGMENT, RI_STAGE_ALL_GRAPHICS, RI_BARRIER_ASPECT_DEPTH));
+      if (!shared) {
+        cmd->vk_d3d12_textureBarrier(RITextureBarrier(
+            state->renderTarget[index].Get(), RI_RESOURCE_STATE_SHADER_RESOURCE,
+            RI_RESOURCE_STATE_RENDER_TARGET_READ, RI_STAGE_FRAGMENT,
+            RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR));
+        cmd->vk_d3d12_textureBarrier(RITextureBarrier(
+            state->depthTextures[index].Get(), RI_RESOURCE_STATE_SHADER_RESOURCE,
+            RI_RESOURCE_STATE_DEPTH_READ | RI_RESOURCE_STATE_SHADER_RESOURCE,
+            RI_STAGE_FRAGMENT, RI_STAGE_ALL_GRAPHICS, RI_BARRIER_ASPECT_DEPTH));
+      }
       // The pass opens and closes this scope itself: a refractive emitter
       // closes it to copy the scene, then reopens it.
       cStandardParticlePass::Scope scope;
@@ -3140,6 +3163,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         begin.colors = &color;
         begin.depthStencil = &depth;
         cmd->vk_d3d12_beginRendering(&mpGraphics->device, begin);
+        cmd->mtl_beginRecording(&mpGraphics->device, begin);
         RIViewport vp = {};
         vp.width = static_cast<float>(state->width);
         vp.height = -static_cast<float>(state->height);
@@ -3151,19 +3175,22 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         cmd->setViewport(&mpGraphics->device, vp);
         cmd->setScissor(&mpGraphics->device, sc);
       };
-      scope.end = [&]() { cmd->vk_d3d12_endRendering(&mpGraphics->device); };
+      scope.end = [&]() { cmd->vk_d3d12_endRendering(&mpGraphics->device); cmd->mtl_endRecording(&mpGraphics->device); };
       // Shared with the mesh translucent pass, which copies into it the same
       // way before each refractive draw.
       scope.sceneCopy = state->translucentSceneCopy[index].Get();
       scope.sceneCopyView = state->translucentSceneCopyView[index].Get();
       scope.sceneCopyInitialized =
           &state->translucentSceneCopyInitialized[index];
+      scope.shared = shared;
       m_particles->Render(cntx, cmd, mpGraphics->frameIndex, state->width,
                           state->height, state->renderTarget[index].Get(),
                           state->renderTargetView[index].Get(),
                           state->depthSampleView[index].Get(), apFrustum,
                           afFrameTime, segment, apWorld, particleSalt,
                           &frameBinding, fogBindings.front(), scope);
+      if (shared)
+        return;
       cmd->vk_d3d12_textureBarrier(
           RITextureBarrier(state->renderTarget[index].Get(),
                            RI_RESOURCE_STATE_RENDER_TARGET_READ,
@@ -3182,11 +3209,25 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       return type == eRenderableType_ParticleEmitter ||
              type == eRenderableType_Billboard || type == eRenderableType_Beam;
     };
+    // The sorted list is cut into runs (mesh, particles, water). Runs are
+    // collected first and recorded afterwards so that every mesh run's
+    // submission and cull happen before any translucent rendering, and all
+    // mesh and particle runs then share ONE rendering scope. Per-run scopes
+    // cost a full colour+depth load/store each on tile GPUs (Apple), and a
+    // compute cull between them drains the GPU.
+    struct TranslucentRun {
+      enum Kind { Mesh, Particles, Water } kind;
+      std::span<iRenderable *> objects;
+      iRenderable *water = nullptr;
+      size_t prepared = SIZE_MAX; // index into `preparedRuns`
+    };
+    std::vector<TranslucentRun> runs;
     auto flush = [&](bool particleRun, std::span<iRenderable *> segment) {
-      if (particleRun)
-        drawParticles(segment);
-      else
-        drawOrdinary(segment);
+      if (segment.empty())
+        return;
+      runs.push_back({particleRun ? TranslucentRun::Particles
+                                  : TranslucentRun::Mesh,
+                      segment});
     };
 
     // Depth pyramid for the camera occlusion cull. Built here, after the
@@ -3242,14 +3283,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       if (object && object->GetMaterial() &&
           object->GetMaterial()->GetMaterialID() == MaterialID::Water) {
         flush(currentParticleRun, translucent.subspan(begin, i - begin));
-        if (waterReady) {
-          RIGpuScope _gsWater(&mpGraphics->profiler,
-                              &mpGraphics->primary.cmds[0],
-                              "Standard.translucent.water");
-          m_water->RecordSurface(cntx, state, index, object, apFrustum, apWorld,
-                                 &frameBinding, &fogBindings.front(),
-                                 m_rendererList.GetFogAreas());
-        }
+        runs.push_back({TranslucentRun::Water, {}, object});
         begin = i + 1;
         continue;
       }
@@ -3261,6 +3295,141 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       }
     }
     flush(currentParticleRun, translucent.subspan(begin));
+
+    // CPU submission and cull of every mesh run, outside any rendering scope.
+    size_t meshRunCount = 0;
+    for (const TranslucentRun &run : runs)
+      meshRunCount += run.kind == TranslucentRun::Mesh ? 1 : 0;
+    // Sized once: Prepared holds pointers that must not move.
+    std::vector<cStandardTranslucentPass::Prepared> preparedRuns(meshRunCount);
+    {
+      size_t next = 0;
+      for (TranslucentRun &run : runs) {
+        if (run.kind != TranslucentRun::Mesh)
+          continue;
+        const size_t at = next++;
+        if (prepareOrdinary(run.objects, preparedRuns[at]))
+          run.prepared = at;
+      }
+    }
+    if (meshRunCount > 0) {
+      // submitObject writes staged global records; publish them before any
+      // draw scope begins so no descriptors are submitted mid-render.
+      mpGraphics->globalset->flushMirrors(&mpGraphics->device);
+      RIGpuScope _gsCull(&mpGraphics->profiler, &mpGraphics->primary.cmds[0],
+                         "Standard.translucent.cull");
+      for (TranslucentRun &run : runs)
+        if (run.prepared != SIZE_MAX)
+          m_translucent->Cull(preparedRuns[run.prepared]);
+    }
+
+    // The shared scope: HDR target (read|write for blending) and read-only
+    // depth, opened lazily and closed only where a pass needs it closed.
+    RICmd *sharedCmd = &mpGraphics->primary.cmds[0];
+    bool sharedOpen = false;
+    auto beginSharedRendering = [&]() {
+      RIRenderingAttachment color = {};
+      color.view = *state->renderTargetAttachmentView[index];
+      color.loadOp = RI_ATTACHMENT_LOAD_OP_LOAD;
+      color.storeOp = RI_ATTACHMENT_STORE_OP_STORE;
+      RIRenderingAttachment depth = {};
+      depth.view = *state->depthView[index];
+      depth.loadOp = RI_ATTACHMENT_LOAD_OP_LOAD;
+      depth.storeOp = RI_ATTACHMENT_STORE_OP_STORE;
+      depth.readOnly = true;
+      RIBeginRenderingDesc desc = {};
+      desc.renderArea.width = static_cast<int16_t>(state->width);
+      desc.renderArea.height = static_cast<int16_t>(state->height);
+      desc.colorCount = 1;
+      desc.colors = &color;
+      desc.depthStencil = &depth;
+      sharedCmd->vk_d3d12_beginRendering(&mpGraphics->device, desc);
+      sharedCmd->mtl_beginRecording(&mpGraphics->device, desc);
+      RIViewport vp = {};
+      vp.width = static_cast<float>(state->width);
+      vp.height = -static_cast<float>(state->height);
+      vp.y = static_cast<float>(state->height);
+      vp.depthMax = 1.0f;
+      RIRect sc = {};
+      sc.width = static_cast<int16_t>(state->width);
+      sc.height = static_cast<int16_t>(state->height);
+      sharedCmd->setViewport(&mpGraphics->device, vp);
+      sharedCmd->setScissor(&mpGraphics->device, sc);
+    };
+    auto endSharedRendering = [&]() {
+      sharedCmd->vk_d3d12_endRendering(&mpGraphics->device);
+      sharedCmd->mtl_endRecording(&mpGraphics->device);
+    };
+    auto openShared = [&]() {
+      if (sharedOpen)
+        return;
+      // Every draw in the scope binds the scene copy; give a never-written
+      // one a defined layout before the scope opens.
+      bool &copyReady = state->translucentSceneCopyInitialized[index];
+      if (!copyReady && !state->translucentSceneCopy[index].isEmpty()) {
+        sharedCmd->vk_d3d12_textureBarrier(RITextureBarrier(
+            state->translucentSceneCopy[index].Get(),
+            RI_RESOURCE_STATE_UNDEFINED, RI_RESOURCE_STATE_SHADER_RESOURCE,
+            RI_STAGE_NONE, RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR));
+        copyReady = true;
+      }
+      sharedCmd->vk_d3d12_textureBarrier(RITextureBarrier(
+          state->renderTarget[index].Get(), RI_RESOURCE_STATE_SHADER_RESOURCE,
+          RI_RESOURCE_STATE_RENDER_TARGET_READ, RI_STAGE_FRAGMENT,
+          RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR));
+      sharedCmd->vk_d3d12_textureBarrier(RITextureBarrier(
+          state->depthTextures[index].Get(), RI_RESOURCE_STATE_SHADER_RESOURCE,
+          RI_RESOURCE_STATE_DEPTH_READ | RI_RESOURCE_STATE_SHADER_RESOURCE,
+          RI_STAGE_FRAGMENT, RI_STAGE_ALL_GRAPHICS, RI_BARRIER_ASPECT_DEPTH));
+      beginSharedRendering();
+      sharedOpen = true;
+    };
+    auto closeShared = [&]() {
+      if (!sharedOpen)
+        return;
+      endSharedRendering();
+      sharedCmd->vk_d3d12_textureBarrier(RITextureBarrier(
+          state->renderTarget[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET_READ,
+          RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT,
+          RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR));
+      sharedCmd->vk_d3d12_textureBarrier(RITextureBarrier(
+          state->depthTextures[index].Get(),
+          RI_RESOURCE_STATE_DEPTH_READ | RI_RESOURCE_STATE_SHADER_RESOURCE,
+          RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_ALL_GRAPHICS,
+          RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_DEPTH));
+      sharedOpen = false;
+    };
+
+    // Record every run in sorted order.
+    for (TranslucentRun &run : runs) {
+      if (run.kind == TranslucentRun::Mesh) {
+        if (run.prepared == SIZE_MAX ||
+            preparedRuns[run.prepared].items.empty())
+          continue;
+        openShared();
+        RIGpuScope _gsSegment(&mpGraphics->profiler, sharedCmd,
+                              "Standard.translucent.mesh");
+        m_translucent->Record(preparedRuns[run.prepared], apWorld,
+                              &frameBinding,
+                              fogBindings.empty() ? nullptr
+                                                  : &fogBindings.front(),
+                              beginSharedRendering, endSharedRendering);
+      } else if (run.kind == TranslucentRun::Particles) {
+        if (!particlesReady)
+          continue;
+        openShared();
+        drawParticles(run.objects, nullptr, 0.f, /*shared*/ true);
+      } else if (waterReady) {
+        // The water surface runs its own passes.
+        closeShared();
+        RIGpuScope _gsWater(&mpGraphics->profiler, sharedCmd,
+                            "Standard.translucent.water");
+        m_water->RecordSurface(cntx, state, index, run.water, apFrustum,
+                               apWorld, &frameBinding, &fogBindings.front(),
+                               m_rendererList.GetFogAreas());
+      }
+    }
+    closeShared();
     if (environmentDraw.indexCount && dof)
       drawParticles(fieldDraw, &environmentDraw, -focusScale);
   }

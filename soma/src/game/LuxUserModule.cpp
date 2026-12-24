@@ -54,14 +54,19 @@ asIScriptObject* cLuxUserModule::GetScriptInstance()
 
 //-----------------------------------------------------------------------
 
+bool cLuxUserModule::IsGamePaused()
+{
+	return Interface<cLuxBase>::Get()->GetGamePaused() && GetName() != "MenuHandler";
+}
+
 void cLuxUserModule::OnStart()								{ mScriptObject.CallVoid("void OnStart()"); }
 void cLuxUserModule::Reset()								{ TimerClearAll(); mScriptObject.CallVoid("void Reset()"); }
-void cLuxUserModule::Update(float afTimeStep)				{ UpdateTimers(afTimeStep); mScriptObject.CallFloat("void Update(float)", afTimeStep); }
-void cLuxUserModule::PostUpdate(float afTimeStep)			{ mScriptObject.CallFloat("void PostUpdate(float)", afTimeStep); }
+void cLuxUserModule::Update(float afTimeStep)				{ if(IsGamePaused()) return; UpdateTimers(afTimeStep); mScriptObject.CallFloat("void Update(float)", afTimeStep); }
+void cLuxUserModule::PostUpdate(float afTimeStep)			{ if(IsGamePaused()) return; mScriptObject.CallFloat("void PostUpdate(float)", afTimeStep); }
 // HPL3 VariableUpdate runs once per rendered frame, before the module draws.
 void cLuxUserModule::OnDraw(float afFrameTime)
 {
-	mScriptObject.CallFloat("void VariableUpdate(float)", afFrameTime);
+	if(IsGamePaused()==false) mScriptObject.CallFloat("void VariableUpdate(float)", afFrameTime);
 	mScriptObject.CallFloat("void OnDraw(float)", afFrameTime);
 }
 void cLuxUserModule::OnPostRender(float afFrameTime)		{ mScriptObject.CallFloat("void OnPostRender(float)", afFrameTime); }
@@ -79,7 +84,8 @@ void cLuxUserModule::CreateWorldEntities(cLuxMap *apMap)
 void cLuxUserModule::DestroyWorldEntities(cLuxMap *apMap)	{ mScriptObject.CallObject("void DestroyWorldEntities(cLuxMap@)", apMap); }
 void cLuxUserModule::LoadUserConfig()						{ mScriptObject.CallVoid("void LoadUserConfig()"); }
 void cLuxUserModule::SaveUserConfig()						{ mScriptObject.CallVoid("void SaveUserConfig()"); }
-void cLuxUserModule::OnAction(int alAction, bool abPressed)	{ mScriptObject.CallIntBool("void OnAction(int, bool)", alAction, abPressed); }
+// Releases still arrive: a key let go in the menu must not stay held.
+void cLuxUserModule::OnAction(int alAction, bool abPressed)	{ if(abPressed && IsGamePaused()) return; mScriptObject.CallIntBool("void OnAction(int, bool)", alAction, abPressed); }
 
 //-----------------------------------------------------------------------
 

@@ -208,6 +208,7 @@ bool cPostEffect_ToneMap::RenderBloom(const PostEffectRenderCtx &ctx) {
     beginDesc.colorCount = 1;
     beginDesc.colors = &color;
     ctx.cmd->vk_d3d12_beginRendering(&mpGraphics->device, beginDesc);
+    ctx.cmd->mtl_beginRecording(&mpGraphics->device, beginDesc);
 
     RIViewport viewport = {};
     viewport.y = (float)dest.height;
@@ -230,6 +231,7 @@ bool cPostEffect_ToneMap::RenderBloom(const PostEffectRenderCtx &ctx) {
     ctx.cmd->vk_d3d12_setPushConstants(&mpGraphics->device, prog, 0, pcSize, pc);
     ctx.cmd->draw(&mpGraphics->device, 3, 1, 0, 0);
     ctx.cmd->vk_d3d12_endRendering(&mpGraphics->device);
+    ctx.cmd->mtl_endRecording(&mpGraphics->device);
 
     RITextureBarrier toShader(&dest.texture, RI_RESOURCE_STATE_RENDER_TARGET,
                               RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_NONE,
@@ -363,6 +365,7 @@ void cPostEffect_ToneMap::RenderEffect(const PostEffectRenderCtx &ctx) {
   beginDesc.colorCount = 1;
   beginDesc.colors = &color;
   ctx.cmd->vk_d3d12_beginRendering(&mpGraphics->device, beginDesc);
+  ctx.cmd->mtl_beginRecording(&mpGraphics->device, beginDesc);
 
   RIViewport viewport = {};
   viewport.y = static_cast<float>(ctx.height);
@@ -452,6 +455,7 @@ void cPostEffect_ToneMap::RenderEffect(const PostEffectRenderCtx &ctx) {
 
   ctx.cmd->draw(&mpGraphics->device, 3, 1, 0, 0);
   ctx.cmd->vk_d3d12_endRendering(&mpGraphics->device);
+  ctx.cmd->mtl_endRecording(&mpGraphics->device);
 }
 
 } // namespace hpl

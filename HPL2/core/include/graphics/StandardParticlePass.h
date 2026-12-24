@@ -48,6 +48,10 @@ public:
     EnvironmentDraw *environment = nullptr;
     float focusEnd = 0;
     float focusScale = 0; // positive for the far layer, negative for the near layer
+    // The caller already opened the scope (shared with other passes) and will
+    // close it: Render neither opens nor closes it, and only uses begin/end
+    // around a refraction copy. The scene copy must already be initialized.
+    bool shared = false;
   };
 
   bool Render(cGraphics::FrameContext *frame, RICmd *cmd, uint32_t frameIndex,

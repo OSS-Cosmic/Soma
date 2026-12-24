@@ -44,7 +44,7 @@
 	#include "impl/LowLevelHapticHaptX.h"
 #endif
 
-#include "SDL2/SDL.h"
+#include <SDL3/SDL.h>
 
 namespace hpl {
 
@@ -59,7 +59,8 @@ namespace hpl {
 		SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "0");
 		if(alHplSetupFlags & (eHplSetup_Screen | eHplSetup_Video))
 		{
-			if(SDL_Init( SDL_INIT_VIDEO | SDL_INIT_TIMER ) < 0) {
+			// SDL3: SDL_Init returns true on success; timers need no init flag.
+			if(!SDL_Init( SDL_INIT_VIDEO )) {
 				HPL_Fatal("System", "Error Initializing Display: %s",SDL_GetError()); 
 				exit(1);
 			}
@@ -67,7 +68,7 @@ namespace hpl {
 		}
 		else
 		{
-			SDL_Init( SDL_INIT_TIMER );
+			SDL_Init( 0 );
 		}
 		
 		//////////////////////////

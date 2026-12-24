@@ -195,6 +195,7 @@ protected:
 	///////////////////////////////////
 	// Directional Light specific
 	cEditorInputNumber* mpInpDirectionalAngularRadius;
+	cEditorInputNumber* mpInpDirectionalGoboSize;
 
 	// Cylinder (tube) light specific
 	cEditorInputNumber* mpInpCylinderLength;

@@ -100,6 +100,7 @@ protected:
 	cWidgetMainMenu* CreateMainMenu();
 	void SetUpWindowAreas();
 	void CreateViewports();
+	void LayoutViewports();
 
 	void OnSetUpDirectories();
 

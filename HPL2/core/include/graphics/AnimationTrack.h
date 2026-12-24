@@ -57,6 +57,8 @@ namespace hpl {
 		 * \param afWeight The weight of the animation, a value from 0 to 1.
 		 */
 		void ApplyToNode(cNode3D* apNode, float afTime, float afWeight,bool bLoop=true);
+		/** ApplyToNode with the key frame first moved by a world offset (retail ApplyToNodeWithOffset). */
+		void ApplyToNodeWithOffset(cNode3D* apNode, float afTime, float afWeight, bool bLoop, const cVector3f& avOffsetPos, const cQuaternion& aqOffsetRot);
 
 		/**
 		 * Get a KeyFrame that contains an interpolated value.

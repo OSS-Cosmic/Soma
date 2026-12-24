@@ -267,6 +267,7 @@ void cLuxGuiScreen::Render(cGuiSet *apSet) {
   beginDesc.colorCount = 1;
   beginDesc.colors = &color;
   pCmd->vk_d3d12_beginRendering(&pGraphics->device, beginDesc);
+  pCmd->mtl_beginRecording(&pGraphics->device, beginDesc);
 
   GuiRenderTarget target;
   target.mlWidth = mlWidth;
@@ -275,6 +276,7 @@ void cLuxGuiScreen::Render(cGuiSet *apSet) {
   apSet->Render(NULL, NULL, &target);
 
   pCmd->vk_d3d12_endRendering(&pGraphics->device);
+  pCmd->mtl_endRecording(&pGraphics->device);
 
   RITextureBarrier toSampled(&pTexture->handle, RI_RESOURCE_STATE_RENDER_TARGET,
                              RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_NONE,

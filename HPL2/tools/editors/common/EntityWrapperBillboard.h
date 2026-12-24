@@ -178,6 +178,7 @@ public:
 	void SetConnectedLightName(const tString& asLightName);
 	const tString& GetConnectedLightName() { return msConnectedLightName; }
 	void SetConnectedLight(iEntityWrapperLight* apLight);
+	bool HasConnectedLight() const { return mpConnectedLight!=NULL; }
 
 	void SetIsHalo(bool abX);
 	bool GetIsHalo() { return mbIsHalo; }

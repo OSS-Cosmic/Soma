@@ -97,6 +97,102 @@ class SomaDeltaTests(unittest.TestCase):
             self.assertEqual(json.loads((out / 'generation-report.json').read_text())['new_files_not_included'],
                              [new])
 
+    def bake_trees(self, root):
+        """base and work trees with one map, and a delta that adds, retargets,
+        removes and gives an object a variable it never had."""
+        base, work, patches = root / 'base', root / 'work', root / 'patches'
+        for tree in (base, work):
+            (tree / 'maps').mkdir(parents=True)
+            (tree / 'maps/test.hpm').write_text('<HPLMap><GlobalSettings/></HPLMap>')
+            (tree / 'maps/test.hpm_Entity').write_text('''<HPLMapTrack_Entity><Section Name="a">
+<FileIndex_Entities NumOfFiles="1"><File Id="0" Path="entities/a.ent"/></FileIndex_Entities>
+<Objects><Entity ID="1" Name="a" FileIndex="0" Active="true"/><Entity ID="2" Name="b" FileIndex="0" Active="true"/></Objects>
+</Section></HPLMapTrack_Entity>''')
+            (tree / 'maps/test.hpm_Sound').write_text('<HPLMapTrack_Sound><Section Name="a"><Objects/></Section></HPLMapTrack_Sound>')
+        delta = '''<MapDelta Version="1" Target="maps/test.hpm">
+<Remove Category="Entities" ID="2" Name="b"/>
+<Modify Category="Entities" ID="1" Name="a"><SetAttr Filename="entities/new.ent" Extra="x"/><SetVar Name="Glow" Value="2"/></Modify>
+<Add Category="Entities"><PointLight Name="lamp" WorldPos="1 2 3" Radius="4"/></Add></MapDelta>'''
+        for tree in (patches, work):
+            (tree / 'maps').mkdir(parents=True, exist_ok=True)
+            (tree / 'maps/test.map_delta').write_text(delta)
+        return base, work, patches
+
+    def test_bake_round_trip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            base, work, patches = self.bake_trees(root)
+            original = (work / 'maps/test.hpm_Entity').read_bytes()
+            self.assertEqual(m.main(['bake', str(work), str(patches)]), 0)
+            doc = m.Document(work / 'maps/test.hpm')
+            entity = doc.objects('Entities')[1]
+            attrs = doc.normalized_attributes(entity, 'Entities')
+            self.assertEqual((attrs['Filename'], attrs['Extra']), ('entities/new.ent', 'x'))
+            self.assertEqual(m.get_user_vars(entity), {'Glow': '2'})
+            self.assertNotIn(2, doc.objects('Entities'))
+            self.assertIn('lamp', doc.all_names())
+            self.assertEqual((work / 'maps/test.hpm_Entity.mapdelta-orig').read_bytes(), original)
+            # Untouched tracks are not rewritten, and the overlay cannot apply twice.
+            self.assertFalse((work / 'maps/test.hpm_Sound.mapdelta-orig').exists())
+            self.assertFalse((work / 'maps/test.hpm.mapdelta-orig').exists())
+            self.assertFalse((work / 'maps/test.map_delta').exists())
+            baked = (work / 'maps/test.hpm_Entity').read_bytes()
+            self.assertEqual(m.main(['bake', str(work), str(patches)]), 0)
+            self.assertEqual((work / 'maps/test.hpm_Entity').read_bytes(), baked)
+            # diff gives the same delta back.
+            before = m.parse_xml(patches / 'maps/test.map_delta').getroot()
+            self.assertEqual(m.main(['diff', str(base), str(work), '--out', str(patches), '--prune']), 0)
+            after = m.parse_xml(patches / 'maps/test.map_delta').getroot()
+            self.assertEqual(m.count_delta_ops(before), m.count_delta_ops(after))
+
+    def test_bake_refuses_to_drop_edits(self):
+        with tempfile.TemporaryDirectory() as folder:
+            _, work, patches = self.bake_trees(Path(folder))
+            track = work / 'maps/test.hpm_Entity'
+            Path(str(track) + '.redux_bak').write_bytes(track.read_bytes())
+            edited = track.read_bytes().replace(b'Name="b" FileIndex="0" Active="true"',
+                                                b'Name="b" FileIndex="0" Active="false"')
+            track.write_bytes(edited)
+            self.assertEqual(m.main(['bake', str(work), str(patches)]), 1)
+            self.assertEqual(track.read_bytes(), edited)
+            self.assertEqual(m.main(['bake', str(work), str(patches), '--force']), 0)
+            self.assertNotEqual(track.read_bytes(), edited)
+
+    def test_prune_keeps_what_deploy_installed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            base, work, patches = self.bake_trees(root)
+            for tree in (work, patches):
+                (tree / 'lamp.ent').write_text('<Entity/>')
+            (work / '.redux_overlay_manifest').write_text('lamp.ent\nmaps/test.map_delta\n')
+            (patches / 'generation-report.json').write_text(json.dumps({'new_files': ['lamp.ent']}))
+            for _ in range(2):
+                self.assertEqual(m.main(['diff', str(base), str(work), '--out', str(patches), '--prune']), 0)
+                self.assertTrue((patches / 'maps/test.map_delta').is_file())
+                self.assertTrue((patches / 'lamp.ent').is_file())
+            # A shipped file edited in the working copy is refreshed.
+            (work / 'lamp.ent').write_text('<Entity Edited="1"/>')
+            self.assertEqual(m.main(['diff', str(base), str(work), '--out', str(patches), '--prune']), 0)
+            self.assertIn('Edited', (patches / 'lamp.ent').read_text())
+
+    def test_textures_ship_and_game_files_do_not(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            base, work, out = root / 'base', root / 'work', root / 'out'
+            for tree in (base, work):
+                (tree / 'lights').mkdir(parents=True)
+                (tree / 'lights/stock.dds').write_bytes(b'stock')
+            (work / 'lights/baked.dds').write_bytes(b'baked')
+            (work / 'lights/renamed.dds').write_bytes(b'stock')
+            (work / 'lamp.ent').write_text('<Entity><ModelData><Entities><PointLight EmissionProfile="lights/baked.dds" '
+                                           'Gobo="lights/stock.dds" GlassLobe="lights/renamed.dds"/></Entities></ModelData></Entity>')
+            self.assertEqual(m.main(['diff', str(base), str(work), '--out', str(out)]), 0)
+            self.assertTrue((out / 'lights/baked.dds').is_file())
+            self.assertFalse((out / 'lights/stock.dds').exists())
+            self.assertFalse((out / 'lights/renamed.dds').exists())
+            report = json.loads((out / 'generation-report.json').read_text())
+            self.assertEqual(report['game_files_refused'], ['lights/renamed.dds'])
+
     def test_hpm_delta_suffix(self):
         self.assertEqual(m.delta_path_for('maps/example.hpm', 'out'), 'out/maps/example.map_delta')
 

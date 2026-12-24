@@ -80,7 +80,9 @@ namespace
 			char sExe[PATH_MAX]; uint32_t lSize = sizeof(sExe);
 			char sReal[PATH_MAX];
 			if(_NSGetExecutablePath(sExe, &lSize) != 0 || realpath(sExe, sReal) == NULL){ asError = "cannot locate the executable"; return false; }
-			const tString sDir = cString::GetFilePath(sReal);
+			// Not cString::GetFilePath: it returns a path without a '.' unchanged, and
+			// the executable has no extension.
+			const tString sDir = std::filesystem::path(sReal).parent_path().string();
 			const tString sHost = sDir + "/SomaFmodHost";
 			const tString sLibs = sDir + "/libs";
 			if(access(sHost.c_str(), X_OK) != 0){ asError = "'" + sHost + "' not found (it is built with the game)"; return false; }
@@ -567,6 +569,8 @@ public:
 	}
 	void Stop(bool abImmediate)
 	{
+		// A fade out would only be heard once the game resumes.
+		if(mPause.Has(eSoundPauseReason_Game)) abImmediate = true;
 		if(mpEvent) mpSystem->mpApi->Event_Stop(mpEvent, abImmediate ? 1 : 0);
 	}
 	bool IsPlaying()
@@ -585,10 +589,11 @@ public:
 		if(mb3D && mpEvent) ApplyPosition();
 	}
 	void SetVolume(float afVolume){ mfVolume = afVolume; ApplyVolume(); }
-	void SetPaused(bool abX)
+	void SetPaused(bool abX){ SetPauseReason(eSoundPauseReason_Script, abX); }
+	void SetPauseReason(eSoundPauseReason aReason, bool abX)
 	{
-		mbPaused = abX;
-		if(mpEvent) mpSystem->mpApi->Event_SetPaused(mpEvent, abX ? 1 : 0);
+		mPause.Set(aReason, abX);
+		if(mpEvent) mpSystem->mpApi->Event_SetPaused(mpEvent, mPause.IsPaused() ? 1 : 0);
 	}
 	void SetParam(const tString& asName, float afValue)
 	{
@@ -611,7 +616,7 @@ public:
 	void ApplyInstanceState()
 	{
 		for(auto& it : m_mapParams) ApplyParam(it.first, it.second);
-		if(mbPaused) mpSystem->mpApi->Event_SetPaused(mpEvent, 1);
+		if(mPause.IsPaused()) mpSystem->mpApi->Event_SetPaused(mpEvent, 1);
 	}
 	void ApplyParam(const tString& asName, float afValue)
 	{
@@ -634,7 +639,8 @@ public:
 	tString msName;
 	void *mpEvent = NULL;
 	bool mbGui;
-	bool mb3D = false, mbStarted = false, mbPaused = false;
+	bool mb3D = false, mbStarted = false;
+	cSoundPauseState mPause;
 	float mfVolume = 1, mfMinDist = 0, mfMaxDist = 0;
 	cVector3f mvPos = 0;
 	std::map<tString, float> m_mapParams;
@@ -857,6 +863,11 @@ iSoundEvent* cLuxFmodEventSystem::CreateEvent(const tString& asName, bool abGui)
 	void *pRaw = GetRawEvent(asName, kEventModeInfoOnly); // instance taken on Start
 	if(pRaw==NULL) return NULL;
 	cLuxFmodEvent *pEvent = new cLuxFmodEvent(this, asName, pRaw, abGui);
+	if(abGui==false)
+	{
+		pEvent->SetPauseReason(eSoundPauseReason_Game, mbGamePaused);
+		pEvent->SetPauseReason(eSoundPauseReason_Container, mbContainerPaused);
+	}
 	mvEvents.push_back(pEvent);
 	return pEvent;
 }
@@ -886,6 +897,13 @@ void cLuxFmodEventSystem::StopAll()
 	for(cLuxFmodEvent *e : mvEvents) e->Stop(true);
 }
 
+void cLuxFmodEventSystem::SetGamePaused(bool abX)
+{
+	if(mbGamePaused == abX) return;
+	mbGamePaused = abX;
+	for(cLuxFmodEvent *e : mvEvents) e->SetPauseReason(eSoundPauseReason_Game, abX);
+}
+
 //-----------------------------------------------------------------------
 
 float cLuxFmodEventSystem::GetVolumeMul(bool abGui)
@@ -912,12 +930,12 @@ void cLuxFmodEventSystem::UpdateSystem()
 	FMOD_VECTOR up = { -vUp.x, -vUp.y, -vUp.z };
 	mpApi->EventSystem_Set3DListenerAttributes(mpSystem, 0, &pos, &vel, &fwd, &up);
 
-	// World events pause with the game (menus run in other containers).
-	bool bPause = Interface<cLuxBase>::Get()->mbGamePaused || Interface<cEngine>::Get()->GetUpdater()->GetCurrentContainerName() != "Default";
-	if(bPause != mbPaused)
+	// World events pause outside the game container. The game pause is set by SetGamePaused.
+	bool bPause = Interface<cEngine>::Get()->GetUpdater()->GetCurrentContainerName() != "Default";
+	if(bPause != mbContainerPaused)
 	{
-		mbPaused = bPause;
-		for(cLuxFmodEvent *e : mvEvents) if(e->mbGui==false) e->SetPaused(bPause);
+		mbContainerPaused = bPause;
+		for(cLuxFmodEvent *e : mvEvents) if(e->mbGui==false) e->SetPauseReason(eSoundPauseReason_Container, bPause);
 	}
 
 	// Global (script faded) volumes.
@@ -937,7 +955,7 @@ void cLuxFmodEventSystem::UpdateSystem()
 }
 
 void cLuxFmodEventSystem::Update(float afTimeStep) {
-    UpdateUnderwater(afTimeStep);
+    if (!mbGamePaused) UpdateUnderwater(afTimeStep);
     UpdateSystem();
 }
 

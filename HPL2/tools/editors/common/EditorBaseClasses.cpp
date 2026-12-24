@@ -369,6 +369,21 @@ void iEditorBase::Command_SaveAs()
 
 //-----------------------------------------------------------------------
 
+void iEditorBase::OnQuit()
+{
+	// Without focus the editor is paused and could not show the question
+	mpEngine->GetGraphics()->GetWindow()->Raise();
+
+	// An open dialog has to be answered first, which also keeps repeated
+	// clicks from stacking up questions.
+	if(mpSet->PopUpIsActive())
+		return;
+
+	Command_Exit();
+}
+
+//-----------------------------------------------------------------------
+
 void iEditorBase::Command_Exit()
 {
 	/////////////////////////////////////////////////////////////////////
@@ -1024,6 +1039,10 @@ void iEditorBase::Init(cEngine* apEngine, const char* asName, const char* asBuil
 		// needs an RT-capable device and both renderers built up front.
 		vars.mGraphics.mbAllowRuntimeBackendSwitch = true;
 		vars.mGraphics.msWindowCaption = msCaption;
+		vars.mGraphics.mbResizable = true;
+		const cVector2l vMinSize = GetMinimumWindowSize();
+		vars.mGraphics.mvMinWindowSize = cVector2l(cMath::Min(vMinSize.x, vars.mGraphics.mvScreenSize.x),
+												   cMath::Min(vMinSize.y, vars.mGraphics.mvScreenSize.y));
 
 		// (Legacy GL global shadow-quality hint; the static iRenderer setter was
 		// removed in the RHI refactor — quality now comes from engine init vars.)
@@ -1162,6 +1181,28 @@ void iEditorBase::CreateViewports()
 {
 	/////////////////////////////////////////////
 	// Create 4 viewports
+	for(int i=0; i<4; ++i)
+	{
+		cEditorWindowViewport* pViewport = hplNew(cEditorWindowViewport,(this));
+		pViewport->Init();
+		AddWindow(pViewport);
+
+		mvViewports.push_back(pViewport);
+	}
+
+	LayoutViewports();
+
+	for(int i=0; i<4; ++i)
+		mvViewports[i]->SetViewportActive(true);
+
+	SetFocusedViewport(mvViewports[0]);
+}
+
+//-----------------------------------------------------------------------
+
+void iEditorBase::LayoutViewports()
+{
+	if(mvViewports.size()<4) return;
 
 	// Set up viewport positions (on screen)
 	const cVector2f& vLargeVPSize = GetLayoutVec2f(eLayoutVec2_ViewportAreaSize);
@@ -1183,10 +1224,9 @@ void iEditorBase::CreateViewports()
 
 	for(int i=0; i<4; ++i)
 	{
-		cEditorWindowViewport* pViewport = hplNew(cEditorWindowViewport,(this));
-		pViewport->Init();
-		AddWindow(pViewport);
-		
+		cEditorWindowViewport* pViewport = mvViewports[i];
+		const bool bEnlarged = GetFlags(eEditorFlag_ViewportEnlarged) && pViewport->IsEnlarged();
+
 		pViewport->SetNormalPosition(vViewportPos[i]);
 		pViewport->SetEnlargedPosition(vViewportPos[0]);
 		pViewport->SetNormalSize(vSmallVPSize-4);
@@ -1194,13 +1234,8 @@ void iEditorBase::CreateViewports()
 		pViewport->SetEngineViewportNormalPosition(vFBPos[i]);
 		pViewport->SetEngineViewportNormalSize(cVector2l((int)vSmallVPSize.x, (int)vSmallVPSize.y));
 
-		pViewport->SetViewportActive(true);
-		pViewport->SetEnlarged(false);
-
-		mvViewports.push_back(pViewport);
+		pViewport->SetEnlarged(bEnlarged);
 	}
-
-	SetFocusedViewport(mvViewports[0]);
 }
 
 //-----------------------------------------------------------------------
@@ -1726,6 +1761,11 @@ void iEditorBase::Update(float afTimeStep)
 	}
 	////////////////////////////////////////////////////////////////////
 	// Update layout if needed
+	if(mbRelayoutNeeded)
+	{
+		mbRelayoutNeeded = false;
+		RelayoutWindow();
+	}
 	UpdateLayout();
 
 	if(mbSelectionChanged)
@@ -1905,7 +1945,6 @@ void iEditorBase::InitLayout()
 
 	mpLowerToolbar = CreateLowerToolbar();
 
-	const cVector3f& vViewportAreaPos = GetLayoutVec3f(eLayoutVec3_ViewportAreaPos);
 	const cVector2f& vViewportAreaSize = GetLayoutVec2f(eLayoutVec2_ViewportAreaSize);
 
 	InitRenderTarget(vViewportAreaSize);	
@@ -1915,11 +1954,8 @@ void iEditorBase::InitLayout()
 
 	////////////////////////////////////////////////////////
 	// Set up EditMode Windows
-	cVector3f vEditWindowPos = vViewportAreaPos+cVector3f(vViewportAreaSize.x,-2,0);
-
-	// Publish the right-pane anchor so a windowless Select mode (the LevelEditor's
-	// scoped ent-file session) can position its property box there too.
-	SetLayoutVec3f(eLayoutVec3_EditModeWindowPos, vEditWindowPos);
+	SetUpEditModeWindowAnchor();
+	const cVector3f vEditWindowPos = GetLayoutVec3f(eLayoutVec3_EditModeWindowPos);
 
 	for(int i=0;i<(int)mvEditModes.size();++i)
 	{
@@ -1933,6 +1969,99 @@ void iEditorBase::InitLayout()
 	mpLoaderStatusWindow->SetVisible(false);
 
 	OnInitLayout();
+
+	mScreenSizeChangedHandler = Event<const cVector2l&>::Handler(
+		[this](const cVector2l&){ mbRelayoutNeeded = true; });
+	mScreenSizeChangedHandler.Connect(mpEngine->GetGraphics()->GetWindow()->OnScreenSizeChanged());
+}
+
+//----------------------------------------------------------------------------
+
+void iEditorBase::SetUpEditModeWindowAnchor()
+{
+	// Published so a windowless Select mode (the LevelEditor's scoped ent-file
+	// session) can position its property box in the right pane too.
+	SetLayoutVec3f(eLayoutVec3_EditModeWindowPos, GetLayoutVec3f(eLayoutVec3_ViewportAreaPos) +
+					cVector3f(GetLayoutVec2f(eLayoutVec2_ViewportAreaSize).x,-2,0));
+}
+
+//----------------------------------------------------------------------------
+
+// Moves dialogs that ended up outside the screen back in, title bar first.
+static void KeepDialogsOnScreen(iWidget* apWidget, const cVector2f& avScreenSize)
+{
+	if(apWidget->GetType()==eWidgetType_Window)
+	{
+		const cVector3f vPos = apWidget->GetGlobalPosition();
+		const cVector2f vSize = apWidget->GetSize();
+		cVector3f vNewPos = vPos;
+		vNewPos.x = cMath::Max(0.0f, cMath::Min(vPos.x, avScreenSize.x - vSize.x));
+		vNewPos.y = cMath::Max(0.0f, cMath::Min(vPos.y, avScreenSize.y - vSize.y));
+		if(vNewPos!=vPos)
+			apWidget->SetGlobalPosition(vNewPos);
+		return;
+	}
+
+	tWidgetList& lstChildren = apWidget->GetChildren();
+	for(tWidgetListIt it=lstChildren.begin(); it!=lstChildren.end(); ++it)
+		KeepDialogsOnScreen(*it, avScreenSize);
+}
+
+//----------------------------------------------------------------------------
+
+void iEditorBase::RelayoutWindow()
+{
+	const cVector2f vNewSize = mpSet->GetVirtualSize();
+	if(vNewSize.x<=0 || vNewSize.y<=0) return;
+	mvScreenSize = vNewSize;
+
+	mpBGFrame->SetSize(mvScreenSize);
+	if(mpMainMenu)
+		mpMainMenu->SetSize(cVector2f(mvScreenSize.x, mpMainMenu->GetSize().y));
+
+	/////////////////////////////////
+	// Layout areas and viewports
+	const cVector3f vOldAnchor = GetLayoutVec3f(eLayoutVec3_EditModeWindowPos);
+	SetUpWindowAreas();
+	SetUpEditModeWindowAnchor();
+	const cVector3f vNewAnchor = GetLayoutVec3f(eLayoutVec3_EditModeWindowPos);
+
+	LayoutViewports();
+
+	for(tEditorWindowListIt it=mlstWindows.begin(); it!=mlstWindows.end(); ++it)
+	{
+		iEditorWindow* pWin = *it;
+
+		// Right pane windows: edit modes and property boxes all start at the anchor's x
+		cVector3f vPos = pWin->GetPosition();
+		if(vPos.x==vOldAnchor.x && vOldAnchor.x!=vNewAnchor.x)
+		{
+			vPos.x = vNewAnchor.x;
+			pWin->SetPosition(vPos);
+		}
+	}
+
+	OnRelayout();
+
+	/////////////////////////////////
+	// Every window that hosts a viewport, including those that kept their size
+	for(tEditorWindowListIt it=mlstWindows.begin(); it!=mlstWindows.end(); ++it)
+	{
+		if(iEditorViewport* pViewport = dynamic_cast<iEditorViewport*>(*it))
+			pViewport->RefreshCameraAspect();
+	}
+
+	KeepDialogsOnScreen(mpBGFrame->GetParent(), mvScreenSize);
+
+	/////////////////////////////////
+	// Start with this size next time
+	if(mbOwnsEngine && mpEngine->GetGraphics()->GetWindow()->IsFullscreen()==false)
+	{
+		SetSettingValue("ScreenWidth", cString::ToString((int)mvScreenSize.x));
+		SetSettingValue("ScreenHeight", cString::ToString((int)mvScreenSize.y));
+	}
+
+	SetLayoutNeedsUpdate(true);
 }
 
 //----------------------------------------------------------------------------
@@ -1947,10 +2076,19 @@ void iEditorBase::InitRenderTarget(const cVector2f& avSize)
 
 //----------------------------------------------------------------------------
 
+float iEditorBase::GetRightPaneWidth()
+{
+	// The windows in the pane have fixed widths (210 at most), so a larger
+	// screen gives its extra space to the viewports.
+	return cMath::Min(0.23f*mvScreenSize.x - 33.0f, 212.0f);
+}
+
+//----------------------------------------------------------------------------
+
 void iEditorBase::SetUpWindowAreas()
 {
 	cVector2f vMenuSize = mpMainMenu->GetSize();
-	SetLayoutVec2f(eLayoutVec2_ViewportAreaSize, cVector2f(0.77f * mvScreenSize.x, mvScreenSize.y-50 - vMenuSize.y-4));
+	SetLayoutVec2f(eLayoutVec2_ViewportAreaSize, cVector2f(mvScreenSize.x - 33 - GetRightPaneWidth(), mvScreenSize.y-50 - vMenuSize.y-4));
 	SetLayoutVec3f(eLayoutVec3_ViewportAreaPos, cVector3f(33, vMenuSize.y+2, 1));
 }
 

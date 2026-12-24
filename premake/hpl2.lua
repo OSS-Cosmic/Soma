@@ -125,7 +125,7 @@ project(name)
     deps_public_includes()   -- ogg/vorbis/stb/Newton/OALWrapper public headers
     vulkan_includes()
     metal_c_use()    -- Metal/Foundation C bindings (macOS only)
-    link_sdl2()      -- SDL2 headers + link + dependson
+    link_sdl3()      -- SDL3 headers + link + dependson
     link_openal()    -- openal-soft headers + link + dependson
     nrd_use()        -- NRD denoiser headers only (runtime-loaded, never linked)
     fsr_use()        -- FidelityFX Super Resolution headers + dependson (no link:

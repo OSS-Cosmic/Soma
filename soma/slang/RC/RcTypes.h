@@ -651,7 +651,20 @@ SHARED_CONST uint kRcIndirectPasses = 4u;
 // sum(light * visibility) / sum(light) of those lights, which is the factor
 // their summed diffuse light is dimmed by. The resolve gives it to each of
 // them, in place of the lobe once it has history (kRcDirectRestTrust).
+//
+// A light that is about to lose its slot hands over gradually, or its shadow
+// would jump where the ranking changes: rcDirectShare of its light keeps the
+// slot's visibility, the remainder joins the lights of the rest ray.
 SHARED_CONST uint kRcDirectLights = 2u;
+// A slot's light is all its own from (1 + this) times the strongest light
+// without a slot.
+SHARED_CONST float kRcDirectHandover = 1.0f;
+SLANG_PUBLIC inline float rcDirectShare(float weight, float next)
+{
+    if (!(next > 0.0f)) return 1.0f;
+    float t = (weight / next - 1.0f) / kRcDirectHandover;
+    return t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+}
 SHARED_CONST uint kRcDirectIdBits = 13u;
 SHARED_CONST uint kRcDirectNone = 0x1fffu;
 SHARED_CONST uint kRcDirectRestBit = 4u;  // rcDirectBit index of the rest ray

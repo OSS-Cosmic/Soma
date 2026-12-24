@@ -117,6 +117,13 @@ void cMaterialEditor::OnInitLayout()
 
 //--------------------------------------------------------------------
 
+void cMaterialEditor::OnRelayout()
+{
+	mpMaterialEditor->FitToScreen();
+}
+
+//--------------------------------------------------------------------
+
 void cMaterialEditor::OnSetUpDirectories()
 {
 	const tWString& sWorkingDir = GetWorkingDir();

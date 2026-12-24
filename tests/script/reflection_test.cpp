@@ -3,6 +3,7 @@
 #include "LuxScriptSerializer.h"
 #include "LuxStateMachine.h"
 #include "LuxPathfinder.h"
+#include "LuxVoiceHandler.h"
 #include "impl/GamepadSDL2.h"
 #include "impl/PhysicsWorldNewton.h"
 #include "impl/Reflection.h"
@@ -44,22 +45,30 @@ void RegisterTestTypes(IReflection &ctx) {
 
 // Exercise the actual SDL backend without touching a physical controller.
 bool CheckRumble() {
-  if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) != 0) return false;
-  SDL_VirtualJoystickDesc desc{};
-  desc.version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION;
-  desc.type = SDL_JOYSTICK_TYPE_GAMECONTROLLER;
-  desc.naxes = SDL_CONTROLLER_AXIS_MAX;
-  desc.nbuttons = SDL_CONTROLLER_BUTTON_MAX;
+  if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) return false;
+  SDL_VirtualJoystickDesc desc;
+  SDL_INIT_INTERFACE(&desc);
+  desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+  desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+  desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
   Uint16 motors[2]{};
   desc.userdata = motors;
   desc.Rumble = [](void *user, Uint16 low, Uint16 high) {
     auto *values = static_cast<Uint16 *>(user);
     values[0] = low;
     values[1] = high;
-    return 0;
+    return true;
   };
-  int index = SDL_JoystickAttachVirtualEx(&desc);
-  if (index < 0) return false;
+  const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
+  if (id == 0) return false;
+  // cGamepadSDL2 takes the engine's gamepad index: the virtual pad's position
+  // in SDL's gamepad list.
+  int index = -1, count = 0;
+  SDL_JoystickID *ids = SDL_GetGamepads(&count);
+  for (int i = 0; ids && i < count; ++i)
+    if (ids[i] == id) index = i;
+  SDL_free(ids);
+  if (index < 0) { SDL_DetachVirtualJoystick(id); return false; }
   bool ok;
   {
     cGamepadSDL2 pad(nullptr, index);
@@ -67,10 +76,10 @@ bool CheckRumble() {
     ok = motors[0] == 65535 && motors[1] == 65535;
     pad.SetRumble(0, 0);
     ok = ok && !motors[0] && !motors[1];
-    SDL_JoystickDetachVirtual(index);
+    SDL_DetachVirtualJoystick(id);
     pad.SetRumble(0.5f, 100);
   }
-  SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
+  SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
   return ok;
 }
 
@@ -311,6 +320,44 @@ bool CheckDecodedString(asIScriptEngine *engine) {
          RunBool(engine->GetModule("decode"), "bool B()") && RunBool(engine->GetModule("decode"), "bool C()") &&
          RunBool(engine->GetModule("decode"), "bool D()") && RunBool(engine->GetModule("decode"), "bool E()");
 }
+// "$Name" is a global function of the module even when the map class has a
+// method of that name; a plain name is the method first, then the function.
+bool CheckScriptCallbacks(asIScriptEngine *engine) {
+  constexpr const char *source = R"(
+    tString gCalled;
+    void _Timer(const tString &in asName) { gCalled = "global " + asName; }
+    void OnlyGlobal(const tString &in asName) { gCalled = "only " + asName; }
+    class cMap { void _Timer(const tString &in asName) { gCalled = "method " + asName; } }
+    bool IsGlobal() { return gCalled == "global Panel,Tool"; }
+    bool IsMethod() { return gCalled == "method Panel,Tool"; }
+    bool IsOnly() { return gCalled == "only Panel,Tool"; }
+  )";
+  CScriptBuilder builder;
+  if (builder.StartNewModule(engine, "callbacks") < 0 || builder.AddSectionFromMemory(source, "callbacks") < 0 ||
+      builder.BuildModule() < 0)
+    return false;
+  asIScriptModule *module = engine->GetModule("callbacks");
+  auto *map = static_cast<asIScriptObject *>(engine->CreateScriptObject(module->GetTypeInfoByName("cMap")));
+  const std::string params = "const tString &in asTimer";
+  auto calls = [&](const char *name, const char *expected) {
+    asIScriptObject *object = map;
+    asIScriptFunction *function = LuxFindScriptCallback(module, &object, name, "void", params);
+    if (!function) return false;
+    std::string arg = "Panel,Tool";
+    asIScriptContext *context = engine->CreateContext();
+    bool ran = context->Prepare(function) >= 0;
+    if (ran && object) context->SetObject(object);
+    ran = ran && context->SetArgObject(0, &arg) >= 0 && context->Execute() == asEXECUTION_FINISHED;
+    context->Release();
+    return ran && RunBool(module, expected);
+  };
+  asIScriptObject *object = map;
+  const bool ok = calls("$_Timer", "bool IsGlobal()") && calls("_Timer", "bool IsMethod()") &&
+                  calls("OnlyGlobal", "bool IsOnly()") && calls("$OnlyGlobal", "bool IsOnly()") &&
+                  LuxFindScriptCallback(module, &object, "$Missing", "void", params) == nullptr;
+  map->Release();
+  return ok;
+}
 }
 
 int main() {
@@ -342,6 +389,10 @@ int main() {
   }
   if (!CheckDecodedString(engine)) {
     std::fprintf(stderr, "cString_GetDecodedString failed\n");
+    ok = false;
+  }
+  if (!CheckScriptCallbacks(engine)) {
+    std::fprintf(stderr, "Script callback lookup failed\n");
     ok = false;
   }
   if (!CheckRumble()) {

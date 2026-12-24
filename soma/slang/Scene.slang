@@ -252,6 +252,7 @@ public float lightLevelAt(float3 posW)
     {
         DirectionalLight dl = gDirectionalLights[i];
         if (dl.radius <= 0.0f || dl.intensity <= 0.0f) continue;
+        if (lightMaskFactor(posW, dl.maskCenter, dl.maskHalfExtent) <= 0.0f) continue;
         sum += linearToSRGB(max(dl.color.x, max(dl.color.y, dl.color.z)));
     }
     if (sum >= 1.0f) return 1.0f;

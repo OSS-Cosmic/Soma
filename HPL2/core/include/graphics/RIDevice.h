@@ -142,6 +142,23 @@ static inline bool RIIsTargetSelected(uint8_t targetApi) {
   return targetApi == RIActiveBackendApi();
 }
 
+// RIIsTargetSelected for command recording, where a device (and so a chosen
+// backend) always exists. With a single backend compiled in it is a constant,
+// so the other backends' branches fold away. Not for lifecycle code, which
+// must see RI_DEVICE_API_UNKNOWN before init and after shutdown.
+#define RI_COMPILED_BACKEND_NUM                                                \
+  (DEVICE_IMPL_VULKAN + DEVICE_IMPL_D3D11 + DEVICE_IMPL_D3D12 + DEVICE_IMPL_MTL)
+static inline bool RIIsRecordingTarget(uint8_t targetApi) {
+#if (RI_COMPILED_BACKEND_NUM == 1)
+  return targetApi == (DEVICE_IMPL_VULKAN ? RI_DEVICE_API_VK
+                       : DEVICE_IMPL_D3D11 ? RI_DEVICE_API_D3D11
+                       : DEVICE_IMPL_D3D12 ? RI_DEVICE_API_D3D12
+                                           : RI_DEVICE_API_MTL);
+#else
+  return RIIsTargetSelected(targetApi);
+#endif
+}
+
 #if (DEVICE_IMPL_VULKAN)
 VkInstance RIGetVkInstance();
 #endif

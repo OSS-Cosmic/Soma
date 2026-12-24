@@ -43,7 +43,7 @@ launch `Soma` / `Soma.exe` from the staged directory.
 ### Prerequisites
 
 - **premake5 5.0.0-beta8** on your `PATH` for manual and native Linux builds ([releases](https://github.com/premake/premake-core/releases)). The Windows wrapper downloads this pinned version when it is unavailable or incompatible.
-- **CMake** — not for this project, but SDL2 and openal-soft are built by driving their own CMake
+- **CMake** — not for this project, but SDL3 and openal-soft are built by driving their own CMake
   (`premake/external.lua`).
 - Linux: GCC or Clang with C++20, plus the X11/Wayland/GL/audio development packages. The exact apt list is
   kept in [`.github/workflows/linux-build.yml`](.github/workflows/linux-build.yml) — copy it from there, or
@@ -108,7 +108,7 @@ CI generates with `vs2022` instead; `premake5.lua` pins no `_ACTION`, so both pr
 
 Everything lands in `build-premake/soma/<Debug|Release>/`: `Soma`, the four editors (`LevelEditor`,
 `ModelEditor`, `MaterialEditor`, `ParticleEditor`), `MshConverter`, the `compiled_shaders/` directory, and on
-Linux the colocated SDL2/OpenAL shared libraries under `libs/` (found via an `$ORIGIN/libs` rpath).
+Linux the colocated SDL3/OpenAL shared libraries under `libs/` (found via an `$ORIGIN/libs` rpath).
 
 ### Options
 
@@ -124,7 +124,7 @@ Pass these to `premake5`:
 | `--graphics-x11=on\|off` | `on` | (Linux) X11 Vulkan surface backend. |
 | `--graphics-wayland=on\|off` | `on` | (Linux) Wayland Vulkan surface backend. |
 | `--slangc=PATH` | downloads | Use an existing `slangc` instead of the pinned download. |
-| `--cmake=PATH` | `cmake` | The CMake used to build SDL2 and openal-soft. |
+| `--cmake=PATH` | `cmake` | The CMake used to build SDL3 and openal-soft. |
 
 `premake5 export-compile-commands` writes a `compile_commands.json` for clangd. The wrappers expose it as
 `.\build-windows.ps1 -CompileCommands` and `./build-linux-docker.sh --compile-commands`, which place the selected

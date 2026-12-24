@@ -32,7 +32,6 @@ using namespace hpl;
 #include "scene/World.h"
 
 #include "impl/ImageCodecs.h"
-#include <vk_mem_alloc.h>
 
 #include <cstring>
 #include <vector>
@@ -45,6 +44,12 @@ static constexpr int kCaptureDefaultW = 1024;
 static constexpr int kCaptureDefaultH = 576;
 static constexpr int kCaptureMaxDim   = 2048;
 static constexpr int kCaptureMinDim   = 16;
+
+// Bytes per row of the RGBA8 readback buffer. D3D12 needs a multiple of 256.
+static uint32_t CaptureRowPitch(int alWidth)
+{
+	return ((uint32_t)alWidth * 4u + 255u) & ~255u;
+}
 
 // Consecutive frames to render the same static pose before reading back, so the
 // hybrid renderer's per-viewport temporal histories (direct-lighting denoiser +
@@ -207,6 +212,7 @@ int cLevelEditorCameraCapture::Enqueue(const cCaptureRequest& aRequest)
 	job.mlWidth  = ClampInt(aRequest.mlWidth,  kCaptureMinDim, kCaptureMaxDim);
 	job.mlHeight = ClampInt(aRequest.mlHeight, kCaptureMinDim, kCaptureMaxDim);
 	job.mbIncludeVisible = aRequest.mbIncludeVisible;
+	job.mbHideColliders  = aRequest.mbHideColliders;
 	job.mfExposure = aRequest.mfExposure;
 	job.mfGamma    = aRequest.mfGamma;
 	job.mState   = eCaptureState_Idle;
@@ -274,18 +280,6 @@ void cLevelEditorCameraCapture::Pump(float afFrameTime)
 		cWorld* pWorld = pEdWorld ? pEdWorld->GetWorld() : NULL;
 		if(pWorld == NULL) return; // no world yet; retry next frame (still Idle)
 
-		// The readback (RecordReadbackCopy / BuildResultFromReadback) is still
-		// Vulkan-only: a D3D12 port needs 256 B-aligned row pitches + repacking.
-		if(RIActiveBackendApi() != RI_DEVICE_API_VK)
-		{
-			cMCPToolResult err;
-			err.mbIsError = true;
-			err.msContentJson = "[{\"type\":\"text\",\"text\":\"capture failed: camera capture is only supported on the Vulkan backend\"}]";
-			mlstCompleted.push_back(std::make_pair(pJob->mlId, err));
-			std::erase_if(mlstJobs, [pJob](const auto &job) { return job.get() == pJob; });
-			return;
-		}
-
 		//////////////////////////////////////////
 		// Per-job GPU resources: an RGBA8_UNORM color target (TRANSFER_SRC backs the
 		// readback copy) + a host-readable buffer the copy lands in. UNORM is
@@ -314,7 +308,7 @@ void cLevelEditorCameraCapture::Pump(float afFrameTime)
 		}
 
 		RIBufferDesc bd = {};
-		bd.size     = (uint64_t)pJob->mlWidth * (uint64_t)pJob->mlHeight * 4ull;
+		bd.size     = (uint64_t)CaptureRowPitch(pJob->mlWidth) * (uint64_t)pJob->mlHeight;
 		bd.usage    = RI_BUFFER_USAGE_TRANSFER_DST;
 		bd.location = RI_MEMORY_HOST_READBACK;
 		RIBuffer rb = RIBuffer::create(&pGfx->device, bd);
@@ -424,8 +418,20 @@ void cLevelEditorCameraCapture::Pump(float afFrameTime)
 	// graphicsTimeline.next() per frame, in CloseAndSubmitActiveSet after OnDraw),
 	// which signals pending()+1 — the value marking the readback copy complete.
 	mpActiveJob = bFinalWarm ? pJob : NULL;
+	// Collision helpers (drawn pink) are hidden for this render only; the
+	// toolbar toggles and the visible viewports keep their own state.
+	const eEditorVisibilityType vHelperTypes[] = { eEditorVisibilityType_StaticColliders, eEditorVisibilityType_Blockers };
+	bool vRestore[2] = { false, false };
+	if(pJob->mbHideColliders)
+		for(int i=0;i<2;++i)
+		{
+			vRestore[i] = mpEditor->GetVisibilityTypeState(vHelperTypes[i]);
+			if(vRestore[i]) mpEditor->SetVisibilityTypeState(vHelperTypes[i], false);
+		}
 	mpViewport->Evaluate(pGfx->GetActiveSet(), afFrameTime,
 						 tSceneRenderFlag_World | tSceneRenderFlag_PostEffects);
+	for(int i=0;i<2;++i)
+		if(vRestore[i]) mpEditor->SetVisibilityTypeState(vHelperTypes[i], true);
 	mpActiveJob    = NULL;
 	mLastEvalFrame = pGfx->frameIndex;
 
@@ -450,22 +456,20 @@ void cLevelEditorCameraCapture::RecordReadbackCopy(const WorldDrawCtx& ctx)
 	RICmd* pCmd = ctx.cmd;
 
 	// Delivery left the target SHADER_RESOURCE; move it to COPY_SRC and copy the
-	// whole image into the host-readable buffer (tightly packed rows).
+	// whole image into the host-readable buffer (rows padded to CaptureRowPitch).
 	RITextureBarrier toCopy(pJob->mTargetTexture.Get(),
 		RI_RESOURCE_STATE_SHADER_RESOURCE, RI_RESOURCE_STATE_COPY_SRC,
 		RI_STAGE_FRAGMENT, RI_STAGE_COPY);
 	pCmd->vk_d3d12_textureBarrier(toCopy);
 
-	VkBufferImageCopy region = {};
-	region.bufferOffset      = 0;
-	region.bufferRowLength   = 0; // tightly packed
-	region.bufferImageHeight = 0;
-	region.imageSubresource  = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-	region.imageOffset       = { 0, 0, 0 };
-	region.imageExtent       = { (uint32_t)pJob->mlWidth, (uint32_t)pJob->mlHeight, 1 };
-	vkCmdCopyImageToBuffer(pCmd->vk.cmd,
-						   pJob->mTargetTexture->vk.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-						   pJob->mReadback->vk.buffer, 1, &region);
+	RIBufferTextureCopyDesc region = {};
+	region.bytesPerRow     = CaptureRowPitch(pJob->mlWidth);
+	region.bufferRowLength = region.bytesPerRow / 4u;
+	region.width           = (uint32_t)pJob->mlWidth;
+	region.height          = (uint32_t)pJob->mlHeight;
+	region.depth           = 1;
+	pCmd->copyTextureToBuffer(&Interface<cGraphics>::Get()->device, pJob->mTargetTexture.Get(),
+							  pJob->mReadback.Get(), region);
 	// No restore barrier: the target is a per-job image freed once the copy's
 	// fence signals; layout is irrelevant to its destruction.
 }
@@ -506,6 +510,12 @@ cMCPToolResult cLevelEditorCameraCapture::BuildResultFromReadback(cCaptureJob& a
 
 	cGraphics* pGfx = Interface<cGraphics>::Get();
 
+	// The copy's submit has completed (the caller gated on the graphics timeline);
+	// invalidate in case the readback landed in non-coherent HOST_CACHED memory,
+	// then read. D3D12 remaps here, so the address is only valid afterwards.
+	if(aJob.mReadback.isEmpty() == false)
+		aJob.mReadback->invalidateMappedRange(&pGfx->device, 0, 0);
+
 	if(aJob.mReadback.isEmpty() || aJob.mReadback->mappedAddress == NULL)
 	{
 		r.mbIsError = true;
@@ -513,15 +523,15 @@ cMCPToolResult cLevelEditorCameraCapture::BuildResultFromReadback(cCaptureJob& a
 		return r;
 	}
 
-	// The copy's submit has completed (the caller gated on the graphics timeline);
-	// invalidate in case the readback landed in non-coherent HOST_CACHED memory,
-	// then read.
-	vmaInvalidateAllocation(pGfx->device.vk.vmaAllocator, aJob.mReadback->vk.allocation, 0, VK_WHOLE_SIZE);
-
-	const unsigned char* pPixels = (const unsigned char*)aJob.mReadback->mappedAddress;
+	// The PNG encoder wants the rows without padding.
+	const unsigned char* pRows = (const unsigned char*)aJob.mReadback->mappedAddress;
+	const size_t lRowSize = (size_t)aJob.mlWidth * 4;
+	std::vector<unsigned char> vPixels(lRowSize * (size_t)aJob.mlHeight);
+	for(int y=0; y<aJob.mlHeight; ++y)
+		memcpy(&vPixels[lRowSize * y], pRows + (size_t)CaptureRowPitch(aJob.mlWidth) * y, lRowSize);
 
 	std::string sPng;
-	if(EncodePngRGBA(pPixels, aJob.mlWidth, aJob.mlHeight, sPng) == false)
+	if(EncodePngRGBA(vPixels.data(), aJob.mlWidth, aJob.mlHeight, sPng) == false)
 	{
 		r.mbIsError = true;
 		r.msContentJson = "[{\"type\":\"text\",\"text\":\"capture failed: PNG encode error\"}]";

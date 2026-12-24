@@ -1835,6 +1835,8 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                           "GBuffer");
     mpGraphics->primary.cmds[0].vk_d3d12_beginRendering(&mpGraphics->device,
                                                         gbufferBeginDesc);
+    mpGraphics->primary.cmds[0].mtl_beginRecording(&mpGraphics->device,
+                                                        gbufferBeginDesc);
 
     RIViewport vkViewport = {};
     vkViewport.x = 0.0f;
@@ -1870,6 +1872,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     }
 
     mpGraphics->primary.cmds[0].vk_d3d12_endRendering(&mpGraphics->device);
+    mpGraphics->primary.cmds[0].mtl_endRecording(&mpGraphics->device);
   }
 
   // ---------------------------------------------------------------------
@@ -1924,6 +1927,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       gbufferColorAttachments[1].loadOp = RI_ATTACHMENT_LOAD_OP_LOAD;
       depthAttachment.loadOp = RI_ATTACHMENT_LOAD_OP_LOAD;
       opaqueCmd->vk_d3d12_beginRendering(&mpGraphics->device, gbufferBeginDesc);
+      opaqueCmd->mtl_beginRecording(&mpGraphics->device, gbufferBeginDesc);
       RIViewport phaseTwoViewport = {};
       phaseTwoViewport.x = 0.0f;
       phaseTwoViewport.y = (float)renderHeight;
@@ -1953,6 +1957,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                               writtenDraws,
                               (uint32_t)sizeof(VkDrawIndirectCommand));
       opaqueCmd->vk_d3d12_endRendering(&mpGraphics->device);
+      opaqueCmd->mtl_endRecording(&mpGraphics->device);
     }
   }
 
@@ -2956,6 +2961,8 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       beginDesc.depthStencil = &depth;
       mpGraphics->primary.cmds[0].vk_d3d12_beginRendering(&mpGraphics->device,
                                                           beginDesc);
+      mpGraphics->primary.cmds[0].mtl_beginRecording(&mpGraphics->device,
+                                                          beginDesc);
 
       RIViewport vp = {};
       vp.x = 0.0f;
@@ -3033,6 +3040,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       }
 
       mpGraphics->primary.cmds[0].vk_d3d12_endRendering(&mpGraphics->device);
+      mpGraphics->primary.cmds[0].mtl_endRecording(&mpGraphics->device);
 
       // COLOR_ATTACHMENT -> SHADER_RESOURCE for the composite read.
       mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
@@ -3583,6 +3591,8 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
           }
           mpGraphics->primary.cmds[0].vk_d3d12_beginRendering(
               &mpGraphics->device, beginDesc);
+          mpGraphics->primary.cmds[0].mtl_beginRecording(
+              &mpGraphics->device, beginDesc);
 
           // RecordSurface's compute/RT work clobbers graphics state. Rebind
           // every graphics descriptor set, pipeline, viewport and scissor for
@@ -3670,6 +3680,8 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
             }
           }
           mpGraphics->primary.cmds[0].vk_d3d12_endRendering(
+              &mpGraphics->device);
+          mpGraphics->primary.cmds[0].mtl_endRecording(
               &mpGraphics->device);
           waterSurfaceComposited = true;
         }
@@ -3877,6 +3889,8 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       beginDesc.depthStencil = &depth;
       mpGraphics->primary.cmds[0].vk_d3d12_beginRendering(&mpGraphics->device,
                                                           beginDesc);
+      mpGraphics->primary.cmds[0].mtl_beginRecording(&mpGraphics->device,
+                                                          beginDesc);
 
       RIViewport vp = {};
       vp.x = 0.0f;
@@ -3990,6 +4004,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       }
 
       mpGraphics->primary.cmds[0].vk_d3d12_endRendering(&mpGraphics->device);
+      mpGraphics->primary.cmds[0].mtl_endRecording(&mpGraphics->device);
       TransitionForwardSceneTarget(
           mpGraphics, state.renderTarget[mpGraphics->swapchainIndex].Get(), false);
     }
@@ -4233,6 +4248,8 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       beginDesc.depthStencil = &depth;
       mpGraphics->primary.cmds[0].vk_d3d12_beginRendering(&mpGraphics->device,
                                                           beginDesc);
+      mpGraphics->primary.cmds[0].mtl_beginRecording(&mpGraphics->device,
+                                                          beginDesc);
 
       RIViewport vp = {};
       vp.x = 0.0f;
@@ -4337,8 +4354,11 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         const bool refractive = refractionEnabled && pMat->HasRefraction();
         if (refractive) {
           mpGraphics->primary.cmds[0].vk_d3d12_endRendering(&mpGraphics->device);
+          mpGraphics->primary.cmds[0].mtl_endRecording(&mpGraphics->device);
           copyRefractionScene();
           mpGraphics->primary.cmds[0].vk_d3d12_beginRendering(&mpGraphics->device,
+                                                           beginDesc);
+          mpGraphics->primary.cmds[0].mtl_beginRecording(&mpGraphics->device,
                                                            beginDesc);
           mpGraphics->primary.cmds[0].setViewport(&mpGraphics->device, vp);
           mpGraphics->primary.cmds[0].setScissor(&mpGraphics->device, sc);
@@ -4418,6 +4438,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       }
 
       mpGraphics->primary.cmds[0].vk_d3d12_endRendering(&mpGraphics->device);
+      mpGraphics->primary.cmds[0].mtl_endRecording(&mpGraphics->device);
       TransitionForwardSceneTarget(
           mpGraphics, state.renderTarget[mpGraphics->swapchainIndex].Get(), false);
     }

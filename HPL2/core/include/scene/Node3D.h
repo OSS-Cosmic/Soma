@@ -21,6 +21,7 @@
 #define HPL_NODE3D_H
 
 #include "math/MathTypes.h"
+#include "graphics/RotationAccumulator.h"
 #include "scene/SceneTypes.h"
 
 namespace hpl {
@@ -79,6 +80,13 @@ namespace hpl {
 		void AddRotation(const cVector3f& avRot, eEulerRotationOrder aOrder);
 		void AddRotation(const cQuaternion& aqRotation);
 
+		/**
+		 * Adds a rotation to a weighted blend. NormalizeRotation ends the blend and applies
+		 * it like AddRotation. UpdateMatrix also does that.
+		 */
+		void AddWeightedRotation(const cQuaternion& aqRotation, float afWeight);
+		void NormalizeRotation();
+
 		void AddScale(const cVector3f& avScale);
 
 		void AddTranslation(const cVector3f& avTrans);
@@ -131,6 +139,7 @@ namespace hpl {
 		cMatrixf m_mtxPostTransform;
 
 		cQuaternion mqRotation;
+		cRotationAccumulator mRotationBlend;
 		cVector3f mvScale;
 		cVector3f mvTranslation;
 

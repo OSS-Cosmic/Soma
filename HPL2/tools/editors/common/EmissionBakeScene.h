@@ -111,6 +111,9 @@ public:
 
 private:
 	const emission::Texture* LoadTexture(const hpl::tWString& asPath);
+	// The cutout mask of an alpha texture, in R as the renderer reads it. NULL
+	// when it has no alpha or cuts nothing out.
+	const emission::Texture* LoadAlphaMask(const hpl::tWString& asPath);
 	// The mesh's bounds in the space of aMatrix, with a little room. False without a mesh.
 	bool FixtureBox(const hpl::cMatrixf& aMatrix, hpl::cVector3f& avCenter, hpl::cVector3f& avSize) const;
 	bool BakeGlassLight(iEditorBase* apEditor, const hpl::tWString& asEntPath, const cEmissionLight& aLight, iEntityWrapperLight* apBulb,
@@ -123,8 +126,9 @@ private:
 	std::vector<cEmissionLight> mvLights;
 	std::vector<cEmissionSubMesh> mvSubMeshes;
 	std::vector<emission::Triangle> mvTris;
-	std::vector<emission::Material> mvMaterials; // illum and normal per submesh
+	std::vector<emission::Material> mvMaterials; // illum, normal and alpha per submesh
 	std::map<hpl::tWString, std::unique_ptr<emission::Texture>> mmapTextures;
+	std::map<hpl::tWString, std::unique_ptr<emission::Texture>> mmapAlphaMasks;
 };
 
 #endif

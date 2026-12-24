@@ -109,6 +109,7 @@ inline void RecordDecalGlass(cGraphics *graphics, RICmd *cmd, RIProgram &program
   begin.colors = colors.data();
   begin.depthStencil = &depth;
   cmd->vk_d3d12_beginRendering(&graphics->device, begin);
+  cmd->mtl_beginRecording(&graphics->device, begin);
   RIViewport viewport = {};
   viewport.y = static_cast<float>(height);
   viewport.width = static_cast<float>(width);
@@ -138,6 +139,7 @@ inline void RecordDecalGlass(cGraphics *graphics, RICmd *cmd, RIProgram &program
                      draw.slot);
   }
   cmd->vk_d3d12_endRendering(&graphics->device);
+  cmd->mtl_endRecording(&graphics->device);
 }
 
 } // namespace hpl

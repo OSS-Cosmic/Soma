@@ -56,6 +56,8 @@ namespace hpl {
 		/** Fire and forget, e.g. cSound_PlayGui. */
 		virtual bool PlayOneShot(const tString& asName, float afVolume, bool abGui, const cVector3f& avPos)=0;
 		virtual void StopAll()=0;
+		/** Pauses every playing event. Gui events started after this still play (menus). */
+		virtual void SetGamePaused(bool abX)=0;
 	};
 }
 

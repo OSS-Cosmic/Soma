@@ -116,12 +116,26 @@ namespace hpl {
 		apNode->AddScale(vScale);*/
 
 		//Rotation
-		cQuaternion qRot = cMath::QuaternionSlerp(afWeight, cQuaternion::Identity, Frame.rotation, true);
-		apNode->AddRotation(qRot);
+		apNode->AddWeightedRotation(Frame.rotation, afWeight);
 		
 		//Translation
 		cVector3f vTrans = Frame.trans * afWeight;
 		apNode->AddTranslation(vTrans);
+	}
+
+	//-----------------------------------------------------------------------
+
+	// Retail 0x10023e380: rotation = offset * frame, translation = (frame + offset) * weight.
+	void cAnimationTrack::ApplyToNodeWithOffset(cNode3D* apNode, float afTime, float afWeight, bool bLoop,
+												const cVector3f& avOffsetPos, const cQuaternion& aqOffsetRot)
+	{
+		if(mvKeyFrames.empty()) return;
+
+		cKeyFrame Frame = GetInterpolatedKeyFrame(afTime, bLoop);
+
+		apNode->AddWeightedRotation(cMath::QuaternionMul(aqOffsetRot, Frame.rotation), afWeight);
+
+		apNode->AddTranslation((Frame.trans + avOffsetPos) * afWeight);
 	}
 
 	//-----------------------------------------------------------------------

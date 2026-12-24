@@ -191,6 +191,16 @@ public float projectedTexLodBase(float4x4 viewProjection, float4 clip,
     return log2(surfaceFootprintW * uvPerWorld);
 }
 
+// projectedTexLodBase for a parallel projection (a directional light's gobo):
+// `rowU` / `rowV` are d(uv)/d(worldPos), the same everywhere.
+public float parallelTexLodBase(float3 rowU, float3 rowV, float surfaceFootprintW)
+{
+    float uvPerWorld = max(length(rowU), length(rowV));
+    if (!(surfaceFootprintW > 0.0f) || !(uvPerWorld > 0.0f))
+        return kTexLodTopMipBase;
+    return log2(surfaceFootprintW * uvPerWorld);
+}
+
 // Return the texture-size-independent LOD base for the closest-point sample of
 // an area-light source texture. The sampled point lies on the LIGHT, not on the
 // shading surface: two footprints compete and the larger governs. The shading

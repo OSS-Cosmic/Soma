@@ -184,7 +184,7 @@ float3 rcShadeHit(UniformObject obj, RcHit hit, RcSurface s, StandardRasterVerte
         }
         else if (index < total)
         {
-            if (!rcLightReaches(gAreaLights[index-np-ns].position,gAreaLights[index-np-ns].bounceRadius,s.position,s.normal)) continue;
+            if (!rcLightReaches(gAreaLights[index-np-ns].position,rcAreaReach(index-np-ns),s.position,s.normal)) continue;
             RectLight l = rcSteady(gAreaLights[index-np-ns]);
             if (l.radius > 0 && !lightExcluded(l.excludeList,s.position,kLightExcludeBounce) &&
                 l.sample(s.position,gRc.baseInterval,ls))

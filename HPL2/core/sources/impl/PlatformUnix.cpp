@@ -28,7 +28,7 @@
 #include <sys/param.h>
 #include <fstream>
 
-#include "SDL2/SDL.h"
+#include <SDL3/SDL.h>
 
 #ifdef __linux__
 

@@ -149,12 +149,25 @@ namespace hpl {
 
 	void cAnimationState::FadeIn(float afTime)
 	{
-		mfFadeStep = 1.0f / std::abs(afTime);
+		if(afTime <= 0)
+		{
+			mfWeight = 1;
+			mfFadeStep = 0;
+			return;
+		}
+		mfFadeStep = 1.0f / afTime;
 	}
 
 	void cAnimationState::FadeOut(float afTime)
 	{
-		mfFadeStep = -1.0f / std::abs(afTime);
+		if(afTime <= 0)
+		{
+			mfWeight = 0;
+			mfFadeStep = 0;
+			mbActive = false;
+			return;
+		}
+		mfFadeStep = -1.0f / afTime;
 	}
 
 	//-----------------------------------------------------------------------

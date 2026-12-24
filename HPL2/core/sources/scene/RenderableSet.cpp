@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 
 namespace hpl {
 
@@ -107,15 +108,25 @@ namespace hpl {
 
 	bool cRenderableSet::GetBounds(cVector3f &avMin, cVector3f &avMax) const
 	{
-		if(mvAabbs.empty()) return false;
-
-		ml::float3 vMin = mvAabbs[0].mvMin;
-		ml::float3 vMax = mvAabbs[0].mvMax;
-		for(size_t i=1, n=mvAabbs.size(); i<n; ++i)
+		// One bad box must not decide the result: the physics world is sized from
+		// it, and NaN there drops every body from collision. ml::min can't filter
+		// it, NEON returns NaN where SSE returns the second operand.
+		auto isFinite = [](const ml::float3 &v) {
+			return std::isfinite((float)v.x) && std::isfinite((float)v.y) && std::isfinite((float)v.z);
+		};
+		bool bFound = false;
+		ml::float3 vMin, vMax;
+		for(size_t i=0; i<mvAabbs.size(); ++i)
 		{
-			vMin = ml::min(vMin, mvAabbs[i].mvMin);
-			vMax = ml::max(vMax, mvAabbs[i].mvMax);
+			// Lights have no collision, and a directional one reaches 2 km.
+			if(mvObjects[i]->GetRenderType() == eRenderableType_Light) continue;
+			const cAabb &aabb = mvAabbs[i];
+			if(!isFinite(aabb.mvMin) || !isFinite(aabb.mvMax)) continue;
+			vMin = bFound ? ml::min(vMin, aabb.mvMin) : aabb.mvMin;
+			vMax = bFound ? ml::max(vMax, aabb.mvMax) : aabb.mvMax;
+			bFound = true;
 		}
+		if(!bFound) return false;
 		avMin = cVector3f(vMin.x, vMin.y, vMin.z);
 		avMax = cVector3f(vMax.x, vMax.y, vMax.z);
 		return true;

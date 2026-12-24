@@ -280,6 +280,7 @@ void cLuxHelpFuncs::DrawSetToScreen(bool abClearScreen, const cColor &aCol,
   // GuiSet builds its pipelines for Interface<cGraphics>::Get()->swapchain.format / cGraphics::DepthFormat
   // (see GuiSet.cpp). If the attachments here ever change, update GuiSet to match.
   Interface<cGraphics>::Get()->primary.cmds[0].vk_d3d12_beginRendering(&Interface<cGraphics>::Get()->device, beginDesc);
+  Interface<cGraphics>::Get()->primary.cmds[0].mtl_beginRecording(&Interface<cGraphics>::Get()->device, beginDesc);
 
   ///////////////////////////
   // Draw set
@@ -291,6 +292,7 @@ void cLuxHelpFuncs::DrawSetToScreen(bool abClearScreen, const cColor &aCol,
   pSet->ClearRenderObjects();
 
   Interface<cGraphics>::Get()->primary.cmds[0].vk_d3d12_endRendering(&Interface<cGraphics>::Get()->device);
+  Interface<cGraphics>::Get()->primary.cmds[0].mtl_endRecording(&Interface<cGraphics>::Get()->device);
 
   //mpLowLevelGfx->FlushRendering();
   //mpLowLevelGfx->SwapBuffers();

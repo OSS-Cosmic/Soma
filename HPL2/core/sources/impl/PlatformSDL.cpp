@@ -23,8 +23,9 @@
 
 #include "system/LowLevelSystem.h"
 
-#include "SDL2/SDL.h"
+#include <SDL3/SDL.h>
 
+#include "impl/SDLDisplay.h"
 #include "impl/TimerSDL.h"
 #include "impl/ThreadSDL.h"
 #include "impl/MutexSDL.h"
@@ -41,7 +42,7 @@ namespace hpl {
 
 	unsigned long cPlatform::GetApplicationTime()
 	{
-		return SDL_GetTicks();
+		return (unsigned long)SDL_GetTicks();
 	}
 
 	//-----------------------------------------------------------------------
@@ -84,52 +85,59 @@ namespace hpl {
 
 	void cPlatform::GetDisplayResolution(int alDisplay, int& alWidth, int& alHeight)
 	{
-		SDL_DisplayMode desktop;
-		SDL_GetDesktopDisplayMode(alDisplay, &desktop);
-		alWidth = desktop.w;
-		alHeight = desktop.h;
+		const SDL_DisplayMode *pDesktop = SDL_GetDesktopDisplayMode(SDLDisplayFromIndex(alDisplay));
+		alWidth = pDesktop ? pDesktop->w : 0;
+		alHeight = pDesktop ? pDesktop->h : 0;
 	}
 
 	//-----------------------------------------------------------------------
 	void cPlatform::GetAvailableVideoModes(tVideoModeVec& avDestVidModes, int alMinBpp, int alMinRefreshRate)
 	{
-        int ndisplays = SDL_GetNumVideoDisplays();
+        int ndisplays = 0;
+        SDL_DisplayID *pDisplays = SDL_GetDisplays(&ndisplays);
 
         std::set<cVideoMode, VideoComp> uniqVideoModes;
 
-        for (int d=0; d<ndisplays; ++d)
+        for (int d=0; pDisplays && d<ndisplays; ++d)
         {
-            SDL_DisplayMode desktop;
-            SDL_GetDesktopDisplayMode(d, &desktop);
+            const SDL_DisplayMode *pDesktop = SDL_GetDesktopDisplayMode(pDisplays[d]);
+            if (pDesktop == NULL)
+                continue;
 
-            int nmodes = SDL_GetNumDisplayModes(d);
-            for (int m = 0; m < nmodes; ++m)
+            // Sizes are in points, like the window and swapchain. SDL3 can list
+            // the same point size at more than one pixel density; the set below
+            // keeps one entry per size/bpp/refresh.
+            int nmodes = 0;
+            SDL_DisplayMode **ppModes = SDL_GetFullscreenDisplayModes(pDisplays[d], &nmodes);
+            for (int m = 0; ppModes && m < nmodes; ++m)
             {
-                SDL_DisplayMode mode;
-                SDL_GetDisplayMode(d, m, &mode);
+                const SDL_DisplayMode *pMode = ppModes[m];
 
-                if (SDL_BITSPERPIXEL(desktop.format) != (int)SDL_BITSPERPIXEL(mode.format))
+                if (SDL_BITSPERPIXEL(pDesktop->format) != (int)SDL_BITSPERPIXEL(pMode->format))
                 {
                     continue;
                 }
                 cVideoMode vidMode(
                                    d,
-                                   cVector2l(mode.w, mode.h),
-                                   SDL_BITSPERPIXEL(mode.format),
-                                   mode.refresh_rate
+                                   cVector2l(pMode->w, pMode->h),
+                                   SDL_BITSPERPIXEL(pMode->format),
+                                   (int)(pMode->refresh_rate + 0.5f)
                                    );
                 uniqVideoModes.insert(vidMode);
             }
+            SDL_free(ppModes);
             // Add fullscreen desktop mode
-            uniqVideoModes.insert(cVideoMode(d, cVector2l(0,0), SDL_BITSPERPIXEL(desktop.format), desktop.refresh_rate));
+            uniqVideoModes.insert(cVideoMode(d, cVector2l(0,0), SDL_BITSPERPIXEL(pDesktop->format), (int)(pDesktop->refresh_rate + 0.5f)));
         }
+        SDL_free(pDisplays);
 
         avDestVidModes.assign(uniqVideoModes.begin(), uniqVideoModes.end());
 	}
 
     tWString cPlatform::GetDisplayName(int alDisplay)
     {
-        return cString::To16Char(SDL_GetDisplayName(alDisplay));
+        const char *pName = SDL_GetDisplayName(SDLDisplayFromIndex(alDisplay));
+        return cString::To16Char(pName ? pName : "");
     }
 
 #ifndef HPL_MINIMAL

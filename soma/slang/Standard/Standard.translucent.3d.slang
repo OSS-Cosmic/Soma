@@ -1,5 +1,6 @@
 #include "BindlessAccess.h"
 #include "Constants.h"
+#include "LightChange.h"   // light-grid count packing (count / saturated bit)
 import PerFrame.resource;
 import SceneTypes;
 #include "../ForceField.slang"
@@ -10,6 +11,7 @@ import bindless;
 import BlendModes;
 import TranslucentFade;
 import ILight;
+import Grid;               // light-grid cell lookup
 import Brdf;
 import RC.RcSample;
 import Decal.DecalSurface;
@@ -29,7 +31,8 @@ struct I { float3 p:POSITION; float3 n:NORMAL; float4 t:TANGENT; float4 c:COLOR;
 struct V { float3 viewPos:VIEWPOS; float2 uv:TEXCRD; float3 n:NORMAL; float3 t:TANGENT; float3 b:BITANGENT; float4 c:COLOR; nointerpolation uint objectId:OBJECTID; float4 posH:SV_POSITION; };
 // Kept in lockstep with StandardTranslucentPass.cpp.
 // reflectionOnly bit 0 selects the legacy UseIlluminationTrans additive pass;
-// bits 1.. are cGraphics::translucentDebugMask (debug window term toggles).
+// bits 1..7 are cGraphics::translucentDebugMask (debug window term toggles);
+// bit 8 says the world light grid is valid this frame.
 // clipPlane is the half-space the planar water reflection keeps. A zero normal
 // disables it, which is what the main viewport passes.
 #if defined(METAL)
@@ -131,11 +134,58 @@ bool standardTranslucentLitDiffuse(TranslucentMaterial m)
 // Irradiance (albedo-demodulated, scene scale) from every world light,
 // unshadowed: the ray-traced pass's translucentDiffuseLighting without the
 // shadow ray.
+// Push reflectionOnly bit 8: LightGridBuildPass filled the world light grid
+// this frame (cStandardTranslucentPass::SetLightGridBuilt).
+static const uint kTransPushLightGrid=1u<<8u;
+// Packed grid light id: top 2 bits type, low 30 bits slot (Scene.slang
+// packLightId; same constants as StandardLightResolve.h).
+static const uint kTransLightSlotBits=30u;
+static const uint kTransLightTypePoint=0u;
+static const uint kTransLightTypeSpot=1u;
+static const uint kTransLightTypeArea=2u;
+
+#define TRANS_SHADE_LIGHT(l) \
+    if((l).radius>0.0f&&(l).sample(p,footprint,ls)) \
+        irradiance+=ls.Li*max(dot(n,ls.dir),0.0f)*evalDiffuseDemodulated(n,V,ls.dir,kDefaultDiffuseRoughness);
+
 float3 transLighting(float3 p,float3 n,float footprint)
 {
     float3 V=safeN(gPerFrame.posW-p,n);
     float3 irradiance=float3(0);
     LightSample ls;
+    // Debug bit 3 (cost probe): no direct light at all.
+    const bool noDirect=((gPushConstants.reflectionOnly>>1)&8u)!=0u;
+    // Local lights through the world light grid, as the opaque resolve does:
+    // only the lights whose reach touches this cell. A saturated cell, or a
+    // point outside the grid, takes every light, so the sum is exact.
+    const int3 gridCell=gridCellPos(p,gPerFrame.lightGridOriginW,kLightGridUnit);
+    bool useGrid=(gPushConstants.reflectionOnly&kTransPushLightGrid)!=0u&&
+                 gridCellValid(gridCell,kLightGridDim);
+    uint gridFlat=0u,gridCount=0u;
+    if(useGrid)
+    {
+        gridFlat=gridFlattenCellIndex(gridCell,kLightGridDim);
+        const uint packed=BINDLESS_LIGHT_GRID_COUNT(gridFlat);
+        gridCount=min(lightGridUnpackCount(packed),kLightsPerCellMax);
+        useGrid=!lightGridUnpackSaturated(packed);
+    }
+    if(noDirect)
+    {
+    }
+    else if(useGrid)
+    {
+        for(uint k=0u;k<gridCount;++k)
+        {
+            const uint id=BINDLESS_LIGHT_GRID_LIST(gridFlat*kLightsPerCellMax+k);
+            const uint slot=id&((1u<<kTransLightSlotBits)-1u);
+            const uint type=id>>kTransLightSlotBits;
+            if(type==kTransLightTypePoint){PointLight l=gPointLights[slot];TRANS_SHADE_LIGHT(l)}
+            else if(type==kTransLightTypeSpot){SpotLight l=gSpotLights[slot];TRANS_SHADE_LIGHT(l)}
+            else if(type==kTransLightTypeArea){RectLight l=gAreaLights[slot];TRANS_SHADE_LIGHT(l)}
+        }
+    }
+    else
+    {
     for(uint i=0u;i<gPerFrame.pointLightCount;i++)
     {
         PointLight l=gPointLights[i];
@@ -154,7 +204,9 @@ float3 transLighting(float3 p,float3 n,float footprint)
         if(l.radius>0.0f&&l.sample(p,footprint,ls))
             irradiance+=ls.Li*max(dot(n,ls.dir),0.0f)*evalDiffuseDemodulated(n,V,ls.dir,kDefaultDiffuseRoughness);
     }
-    for(uint i=0u;i<gPerFrame.directionalLightCount;i++)
+    }
+    // Directional lights reach everywhere and are not binned in the grid.
+    for(uint i=0u;i<gPerFrame.directionalLightCount&&!noDirect;i++)
     {
         DirectionalLight l=gDirectionalLights[i];
         if(l.radius>0.0f&&l.sample(p,footprint,ls))
@@ -164,6 +216,7 @@ float3 transLighting(float3 p,float3 n,float footprint)
     irradiance+=rcIndirect(p,n);
     return irradiance;
 }
+#undef TRANS_SHADE_LIGHT
 
 float fresnel(float e,float bias,float power,uint cfg)
 {
@@ -262,7 +315,10 @@ float4 psMain(V v):SV_TARGET0
         else d=d*0.5f+0.5f;
         if(d-(1.0f-o.dissolveAmount*source.a)*0.5f<0.5f)discard;
     }
-    if(source.a<=0.0f||!isfinite(source.a))discard;
+    // Clear glass authors a diffuse alpha of 0 and shows only its reflection, so
+    // texture alpha never rejects a cube-mapped surface (retail UseEnvMap).
+    const bool reflective=(cfg&kMaterialFlagEnableCubeMap)!=0u&&m.cubeMapTextureIndex!=kInvalidTextureIndex;
+    if((source.a<=0.0f&&!reflective)||!isfinite(source.a))discard;
     float3 p=worldPos;
     float3 n=materialNormalW(v,m);
     // Derivatives precede the divergent light loops.
@@ -331,7 +387,7 @@ float4 psMain(V v):SV_TARGET0
             out=decalComposeTranslucent(decals,out,irradiance,fog.absorption);
         }
     }
-    if(out.a<=0.0f||!isfinite(out.a))discard;
+    if((out.a<=0.0f&&!reflective)||!isfinite(out.a))discard;
     if(!all(isfinite(out.rgb)))discard;
     if(gPushConstants.refractive!=0u)
     {

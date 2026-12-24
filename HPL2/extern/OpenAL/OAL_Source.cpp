@@ -18,8 +18,8 @@
 #include "OpenAL/OAL_Helper.h"
 #include "OpenAL/OAL_SourceManager.h"
 
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_thread.h>
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_thread.h>
 
 
 #include "system/String.h"

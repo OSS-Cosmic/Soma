@@ -58,6 +58,9 @@ enum RITextureFlagBits_e {
   // Block-compressed image may be viewed with an uncompressed format
   // (VK_IMAGE_CREATE_BLOCK_TEXEL_VIEW_COMPATIBLE_BIT).
   RI_TEXTURE_FLAG_BLOCK_TEXEL_VIEW_COMPATIBLE = 0x2,
+  // Views may use a format with another component layout. Only Metal needs to
+  // be told (Vulkan images are always mutable); sRGB/linear views do not count.
+  RI_TEXTURE_FLAG_MUTABLE_FORMAT = 0x4,
 };
 
 // The value a render-target / depth-stencil image is expected to be cleared
@@ -144,6 +147,7 @@ struct RITexture {
       uint32_t usage;      // RITextureUsageBits_e snapshot
       uint8_t textureType; // mtlc_texture_type of the resource
       uint8_t borrowed;
+      uint8_t mutableFormat; // created with PixelFormatView usage
     } mtl;
 #endif
   };

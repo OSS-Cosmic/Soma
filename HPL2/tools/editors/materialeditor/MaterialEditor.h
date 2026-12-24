@@ -76,6 +76,8 @@ protected:
 	void SetUpWindowAreas(){}
 	void InitRenderTarget(const cVector2f& avSize){}
 	void CreateViewports(){}
+	void LayoutViewports(){}
+	cVector2l GetMinimumWindowSize() { return cVector2l(900,700); }
 	
 
 	void UpdateEditMenu();
@@ -93,6 +95,7 @@ protected:
 	void OnInit();
 	void OnInitInput();
 	void OnInitLayout();
+	void OnRelayout();
 
 	void OnLoadConfig();
 	void OnSaveConfig();

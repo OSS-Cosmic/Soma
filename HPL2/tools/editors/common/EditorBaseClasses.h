@@ -338,6 +338,8 @@ public:
 	///////////////////////////////////////////////
 	// Viewport Management
 	virtual void CreateViewports();
+	// Places and sizes the viewports from the layout areas (creation + resize).
+	virtual void LayoutViewports();
 	void SetFocusedViewport(cEditorWindowViewport* apViewport);
 	cEditorWindowViewport* GetFocusedViewport() { return mpFocusedViewport; }
 	void SetViewportLocked(bool abX);
@@ -477,6 +479,8 @@ public:
 	void OnDraw(float afFrameTime);
 	void OnStart(){}
 	void OnExit(){}
+	// The window's close button, or Cmd+Q on macOS
+	void OnQuit();
 
 	void AppGotMouseFocus();
 	void AppLostMouseFocus();
@@ -494,6 +498,13 @@ protected:
 
 	virtual void InitRenderTarget(const cVector2f& avSize);
 	virtual void SetUpWindowAreas();
+	// Width of the column right of the viewports (edit mode + property windows).
+	float GetRightPaneWidth();
+	void SetUpEditModeWindowAnchor();
+
+	// Fits the layout to the current OS window size.
+	void RelayoutWindow();
+	virtual cVector2l GetMinimumWindowSize() { return cVector2l(1024,768); }
 	virtual void SetUpViewports();
 
 	virtual void OnUpdate(float afTimeStep){}
@@ -509,6 +520,8 @@ protected:
 	virtual void OnInit(){}
 	virtual void OnInitInput(){}
 	virtual void OnInitLayout(){}
+	// App-specific part of RelayoutWindow; the layout areas are already updated.
+	virtual void OnRelayout(){}
 
 	virtual void OnSetFocusedViewport(){}
 
@@ -615,6 +628,11 @@ protected:
 
 	bool mbMouseMoved;
 	bool mbLayoutNeedsUpdate;
+
+	// Raised by the window's resize event, handled in Update: the event also
+	// makes cScene change camera aspects, and the relayout has to come after that.
+	bool mbRelayoutNeeded = false;
+	Event<const cVector2l&>::Handler mScreenSizeChangedHandler;
 
 	//////////////////////////
 	// Flags

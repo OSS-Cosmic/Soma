@@ -19,7 +19,7 @@
 
 #include "impl/ThreadSDL.h"
 
-#include "SDL2/SDL.h"
+#include <SDL3/SDL.h>
 #include <typeinfo>
 
 namespace hpl {
@@ -77,7 +77,7 @@ namespace hpl {
 	void cThreadSDL::SetPriority(eThreadPrio aPrio)
 	{
         int prio = TranslateEnginePrio(aPrio);
-        SDL_SetThreadPriority((SDL_ThreadPriority)prio);
+        SDL_SetCurrentThreadPriority((SDL_ThreadPriority)prio);
 		iThread::SetPriority(aPrio);
 	}
 

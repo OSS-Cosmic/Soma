@@ -87,6 +87,8 @@ public:
 	void DelayedLoadGameFromFile(const tWString& asFile, const tString& asCallbackObject, const tString& asCallbackFunc,
 								 bool abWaitAfterHeader, bool abWaitAfterLoad);
 	bool IsDoneLoadingHeader();
+	/** A delayed load was requested and has not replaced the current game yet. */
+	bool IsLoadPending() const { return mLoadPhase == eLoadPhase_Header || mLoadPhase == eLoadPhase_Map; }
 	void ContinueLoading(bool abDisableWaits);
 	bool IsDoneLoadingSavedGame();
 	void StartLoadedGame();

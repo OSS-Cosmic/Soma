@@ -199,11 +199,30 @@ static void SerializeEntityVars(cLuxStateArchive &ar, iLuxScriptLinks &aLinks)
 	std::vector<tString> vNames;
 	for(auto &it : mapVars) vNames.push_back(it.first);
 	ar.Var("Entities", vNames);
-	if(ar.IsLoading()) mapVars.clear();
+
+	// The UserVars the map was just loaded with (the variable named "").
+	std::map<tString, hpl3script::ScriptValue> mapUserVars;
+	if(ar.IsLoading())
+	{
+		for(auto &it : mapVars)
+		{
+			auto var = it.second.find("");
+			if(var != it.second.end()) mapUserVars[it.first] = var->second;
+		}
+		mapVars.clear();
+	}
+
 	for(size_t i=0; i<vNames.size(); ++i)
 	{
 		cLuxStateArchive::cScope scope(ar, "e" + std::to_string(i));
 		SerializeValues(ar, mapVars[vNames[i]], aLinks);
+	}
+
+	// Older saves have none, or an empty one left by a script reading it.
+	for(auto &it : mapUserVars)
+	{
+		hpl3script::ScriptValue &var = mapVars[it.first][""];
+		if(var.s == "" && var.i == 0 && var.f == 0 && var.b == false) var = it.second;
 	}
 }
 
@@ -400,6 +419,13 @@ void iLuxProp::SerializeState(cLuxStateArchive &ar)
 	ar.Var("TransitionTarget", mlTransitionTargetIndex);
 	ar.Var("TransitionLoop", mbTransitionTargetLoop);
 	ar.Var("TransitionCallback", msTransitionTargetCallback);
+	bool bGlobalSpaceAnim = mbGlobalSpaceAnimation;
+	ar.Var("GlobalSpaceAnim", bGlobalSpaceAnim);
+	if(ar.IsLoading() && bGlobalSpaceAnim != mbGlobalSpaceAnimation)
+	{
+		mbGlobalSpaceAnimation = bGlobalSpaceAnim;
+		if(bGlobalSpaceAnim && mpMeshEntity) mpMeshEntity->SetMatrix(cMath::MatrixScale(GetOnLoadScale() * GetMeshScaleMul()));
+	}
 
 	for(size_t i=0; i<mvBillboards.size(); ++i)
 	{
@@ -448,6 +474,7 @@ void cLuxProp_Script::SerializeState(cLuxStateArchive &ar)
 		mpAgentCharBody->SetPosition(vPosition);
 		mpAgentCharBody->SetYaw(fYaw);
 	}
+	if(ar.IsLoading() && GetGlobalSpaceAnimationActive()) SetGlobalSpaceAnimationActive(true);
 
 	ar.Var("StaticCollider", mbStaticCollider);
 	ar.Var("Senses", mbSensesActive);

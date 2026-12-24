@@ -17,6 +17,8 @@
 #include "graphics/RITimeline.h"
 #include "system/LowLevelSystem.h"
 
+#include <atomic>
+#include <cstdlib>
 #include <cstring>
 #include <vector>
 
@@ -298,8 +300,8 @@ static void ri_mtl_populate_adapter(struct mtlc_device dev, RIPhysicalAdapter &a
   a.subPixelPrecisionBits = 8;
   a.subTexelPrecisionBits = 8;
   a.mipmapPrecisionBits = 8;
-  // GPU timestamps are not wired (RIGpuProfiler is off on Metal); report the
-  // nanosecond domain MTLCommandBuffer.GPUStartTime is expressed in.
+  // RIGpuProfiler times Metal through counter sample buffers and calibrates
+  // the tick length itself; nanoseconds is the nominal domain (Apple GPUs).
   a.timestampFrequencyHz = 1000000000ull;
   a.drawIndirectMaxNum = 0xFFFFFFFFu;
   a.samplerLodBiasMin = -16.0f;
@@ -449,10 +451,20 @@ int RIMTL_InitDevice(struct RIDevice &device, const struct RIDeviceDesc *init) {
   mtlc_buffer_set_label(device.mtl.visibilityBuffer, ri_mtl_str("RI visibility results"));
   device.mtl.visibilityCapacity = RI_MTL_VISIBILITY_CAPACITY;
   device.mtl.residency = new RIMTLResidency();
+  // HPL_MTL_RESIDENCY_SET=0: declare every buffer per encoder, as on macOS 14.
+  const char *useSet = std::getenv("HPL_MTL_RESIDENCY_SET");
+  // Apple's shader validation hangs on the first commit of any queue with a
+  // non-empty residency set (macOS 15.7), so it runs without one.
+  const char *validation = std::getenv("MTL_SHADER_VALIDATION");
+  if ((!useSet || std::strcmp(useSet, "0") != 0) &&
+      (!validation || std::strcmp(validation, "0") == 0))
+    device.mtl.residency->set = mtlc_device_new_residency_set(device.mtl.device, 4096);
+  if (!mtlc_residency_set_is_nil(device.mtl.residency->set))
+    mtlc_command_queue_add_residency_set(queue, device.mtl.residency->set);
   device.mtl.accelResidency = new RIMTLResidency();
   device.mtl.visibilityUsed = 0;
-  HPL_Info("Graphics", "RI MTL: device ready (single serial queue, unified=%u)",
-           device.mtl.hasUnifiedMemory);
+  HPL_Info("Graphics", "RI MTL: device ready (single serial queue, unified=%u, residency set=%u)",
+           device.mtl.hasUnifiedMemory, !mtlc_residency_set_is_nil(device.mtl.residency->set));
   return RI_SUCCESS;
 }
 
@@ -467,6 +479,8 @@ void RIMTL_DisposeDevice(struct RIDevice &device) {
     device.mtl.queues[i] = mtlc_command_queue_from_id(nullptr);
     q.mtl.queue = mtlc_command_queue_from_id(nullptr);
   }
+  if (device.mtl.residency && !mtlc_residency_set_is_nil(device.mtl.residency->set))
+    mtlc_residency_set_release(device.mtl.residency->set);
   delete device.mtl.residency;
   device.mtl.residency = nullptr;
   delete device.mtl.accelResidency;
@@ -494,11 +508,38 @@ bool RIMTL_QueryMemoryStats(const struct RIDevice &device, struct RIMemoryStats 
   return true;
 }
 
+// Command buffers finished so far. One serial queue: they finish in order.
+static std::atomic<uint64_t> gCompletedCommandBuffers{0};
+
+// Before a submit: publish allocation changes and retire finished uploads.
+static void ri_mtl_residency_submit(RIMTLResidency &r) {
+  if (mtlc_residency_set_is_nil(r.set))
+    return;
+  if (r.setDirty) {
+    mtlc_residency_set_commit(r.set);
+    r.setDirty = false;
+  }
+  if (!r.pendingCount)
+    return;
+  // A copy is recorded before its command buffer is submitted, possibly behind
+  // others being recorded at the same time; this many covers several frames.
+  constexpr uint64_t kSubmitMargin = 16;
+  const uint64_t completed = gCompletedCommandBuffers.load(std::memory_order_acquire);
+  for (auto &[obj, w] : r.writes)
+    if (w.state == RIMTLResidency::Pending && completed >= w.submit + kSubmitMargin) {
+      w.state = RIMTLResidency::Idle;
+      --r.pendingCount;
+      r.declaredDirty = true;
+    }
+}
+
 void RIMTL_QueueWaitIdle(struct RIDevice &device, struct RIQueue &queue) {
   (void)device;
   if (mtlc_command_queue_is_nil(queue.mtl.queue))
     return;
   RIMTLAutoreleasePool pool;
+  if (device.mtl.residency)
+    ri_mtl_residency_submit(*device.mtl.residency);
   // The queue is serial: an empty command buffer completes after everything
   // committed before it.
   struct mtlc_command_buffer cb = mtlc_command_queue_command_buffer(queue.mtl.queue);
@@ -525,14 +566,17 @@ static void ri_mtl_cmd_completed(void *ctx) {
                                     : ns_string_utf8(ns_error_localized_description(err)));
   }
   mtlc_command_buffer_release(cb);
+  gCompletedCommandBuffers.fetch_add(1, std::memory_order_release);
 }
 
 enum RIResult_e RIMTL_QueueSubmit(struct RIDevice &device, struct RIQueue &queue,
                                   const struct RISubmitDesc &desc) {
-  (void)device;
   if (mtlc_command_queue_is_nil(queue.mtl.queue))
     return RI_FAIL;
   RIMTLAutoreleasePool pool;
+  RIMTLResidency *residency = device.mtl.residency;
+  if (residency)
+    ri_mtl_residency_submit(*residency);
 
   // Waits must precede the batch's work, but each RICmd's command buffer was
   // recorded long before the waits were known, so they go in a leading
@@ -544,13 +588,18 @@ enum RIResult_e RIMTL_QueueSubmit(struct RIDevice &device, struct RIQueue &queue
         mtlc_shared_event_signaled_value(ev) < desc.waits[i].value)
       needWait = true;
   }
-  if (needWait) {
+  const bool drain = residency && residency->drain && residency->lastValue != 0;
+  if (residency)
+    residency->drain = false;
+  if (needWait || drain) {
     struct mtlc_command_buffer wcb = mtlc_command_queue_command_buffer(queue.mtl.queue);
     for (uint32_t i = 0; i < desc.waitCount; ++i) {
       struct mtlc_shared_event ev = ri_mtl_timeline_event(desc.waits[i]);
       if (!mtlc_shared_event_is_nil(ev))
         mtlc_command_buffer_encode_wait_for_event(wcb, ev, desc.waits[i].value);
     }
+    if (drain)
+      mtlc_command_buffer_encode_wait_for_event(wcb, residency->lastEvent, residency->lastValue);
     mtlc_command_buffer_commit(wcb);
   }
 
@@ -580,6 +629,10 @@ enum RIResult_e RIMTL_QueueSubmit(struct RIDevice &device, struct RIQueue &queue
   if (desc.completion && !mtlc_command_buffer_is_nil(tail)) {
     stamped = ++queue.mtl.nextValue;
     mtlc_command_buffer_encode_signal_event(tail, queue.mtl.event, stamped);
+    if (residency) {
+      residency->lastEvent = queue.mtl.event;
+      residency->lastValue = stamped;
+    }
   }
 
   for (uint32_t i = 0; i < desc.cmdCount; ++i) {
@@ -594,6 +647,8 @@ enum RIResult_e RIMTL_QueueSubmit(struct RIDevice &device, struct RIQueue &queue
     mtlc_command_buffer_commit(cmd->mtl.cmdBuffer);
     mtlc_command_buffer_release(cmd->mtl.cmdBuffer);
     cmd->mtl.cmdBuffer = mtlc_command_buffer_from_id(nullptr);
+    if (residency)
+      ++residency->submitted;
   }
   if (tailOwned)
     mtlc_command_buffer_commit(tail);
@@ -664,6 +719,60 @@ void RIMTL_ResidencyAdd(struct RIDevice &device, void *obj) {
     return;
   r->index[obj] = (uint32_t)r->objects.size();
   r->objects.push_back(obj);
+  if (!mtlc_residency_set_is_nil(r->set)) {
+    mtlc_residency_set_add_allocation(r->set, obj);
+    r->setDirty = true;
+  }
+}
+
+void RIMTL_ResidencyAddressed(struct RIDevice &device, void *obj) {
+  RIMTLResidency *r = device.mtl.residency;
+  if (!r || mtlc_residency_set_is_nil(r->set) || !r->index.count(obj))
+    return;
+  RIMTLResidency::Write &w = r->writes[obj];
+  if (w.addressed)
+    return;
+  w.addressed = true;
+  r->declaredDirty = true;
+}
+
+void RIMTL_ResidencyWritten(struct RIDevice &device, void *obj, bool dispatch) {
+  RIMTLResidency *r = device.mtl.residency;
+  if (!r || mtlc_residency_set_is_nil(r->set) || !r->index.count(obj))
+    return;
+  RIMTLResidency::Write &w = r->writes[obj];
+  if (w.state == RIMTLResidency::Dynamic)
+    return;
+  if (!dispatch && w.state != RIMTLResidency::Idle) {
+    if (w.state == RIMTLResidency::NeverWritten) {
+      w.state = RIMTLResidency::Pending;
+      ++r->pendingCount;
+      r->declaredDirty = true;
+    }
+    w.submit = r->submitted;
+    return;
+  }
+  // First rewrite: earlier frames may be reading the buffer without having
+  // declared it, so nothing else would hold this write back.
+  if (w.addressed)
+    r->drain = true;
+  if (w.state == RIMTLResidency::Pending)
+    --r->pendingCount;
+  w.state = RIMTLResidency::Dynamic;
+  r->declaredDirty = true;
+}
+
+const std::vector<void *> &RIMTLResidency::encoderList() {
+  if (mtlc_residency_set_is_nil(set))
+    return objects;
+  if (declaredDirty) {
+    declared.clear();
+    for (const auto &[obj, w] : writes)
+      if (w.addressed && (w.state == Pending || w.state == Dynamic))
+        declared.push_back(obj);
+    declaredDirty = false;
+  }
+  return declared;
 }
 
 void RIMTL_ResidencyRemove(struct RIDevice &device, void *obj) {
@@ -680,6 +789,17 @@ void RIMTL_ResidencyRemove(struct RIDevice &device, void *obj) {
   r->index[last] = pos;
   r->objects.pop_back();
   r->index.erase(obj);
+  if (!mtlc_residency_set_is_nil(r->set)) {
+    mtlc_residency_set_remove_allocation(r->set, obj);
+    r->setDirty = true;
+  }
+  // Metal may reuse the object's address for a new buffer.
+  if (auto w = r->writes.find(obj); w != r->writes.end()) {
+    if (w->second.state == RIMTLResidency::Pending)
+      --r->pendingCount;
+    r->writes.erase(w);
+    r->declaredDirty = true;
+  }
 }
 
 void RIMTL_DisposeBuffer(struct RIDevice &device, struct RIBuffer &buffer) {
@@ -786,12 +906,11 @@ int RIMTL_CreateTexture(struct RIDevice &device, const struct RITextureDesc &des
   if (desc.usage & (RI_USAGE_COLOR_ATTACHMENT | RI_USAGE_DEPTH_STENCIL_ATTACHMENT |
                     RI_USAGE_SHADER_RESOURCE_STORAGE))
     usage |= MTLC_TEXTURE_USAGE_RENDER_TARGET;
-  // Views may reinterpret the format (sRGB/linear, stencil-aspect reads), as
-  // Vulkan's MUTABLE_FORMAT images allow. This costs lossless compression on
-  // Apple GPUs; narrow it once the engine's view formats are audited.
-  usage |= MTLC_TEXTURE_USAGE_PIXEL_FORMAT_VIEW;
-  if (usage == MTLC_TEXTURE_USAGE_PIXEL_FORMAT_VIEW)
+  if (!usage)
     usage |= MTLC_TEXTURE_USAGE_SHADER_READ;
+  // Costs lossless compression on Apple GPUs, so only where asked for.
+  if (desc.flags & (RI_TEXTURE_FLAG_MUTABLE_FORMAT | RI_TEXTURE_FLAG_BLOCK_TEXEL_VIEW_COMPATIBLE))
+    usage |= MTLC_TEXTURE_USAGE_PIXEL_FORMAT_VIEW;
   mtlc_texture_descriptor_set_usage(td, usage);
 
   out.mtl.texture = mtlc_device_new_texture(device.mtl.device, td);
@@ -810,6 +929,7 @@ int RIMTL_CreateTexture(struct RIDevice &device, const struct RITextureDesc &des
   out.mtl.usage = desc.usage;
   out.mtl.textureType = (uint8_t)type;
   out.mtl.borrowed = 0;
+  out.mtl.mutableFormat = (usage & MTLC_TEXTURE_USAGE_PIXEL_FORMAT_VIEW) != 0;
   return RI_SUCCESS;
 }
 
@@ -857,6 +977,26 @@ static enum mtlc_texture_type ri_mtl_view_type(const RITexture &tex, const RITex
   }
 }
 
+// The format with sRGB encoding dropped and 8-bit BGRA folded onto RGBA: views
+// between formats equal here need no PixelFormatView usage.
+static enum mtlc_pixel_format ri_mtl_view_layout(enum mtlc_pixel_format format) {
+  switch (format) {
+  case MTLC_PIXEL_FORMAT_R8UNORM_SRGB: return MTLC_PIXEL_FORMAT_R8UNORM;
+  case MTLC_PIXEL_FORMAT_RG8UNORM_SRGB: return MTLC_PIXEL_FORMAT_RG8UNORM;
+  case MTLC_PIXEL_FORMAT_RGBA8UNORM_SRGB:
+  case MTLC_PIXEL_FORMAT_BGRA8UNORM:
+  case MTLC_PIXEL_FORMAT_BGRA8UNORM_SRGB: return MTLC_PIXEL_FORMAT_RGBA8UNORM;
+  case MTLC_PIXEL_FORMAT_BC1_RGBA_SRGB: return MTLC_PIXEL_FORMAT_BC1_RGBA;
+  case MTLC_PIXEL_FORMAT_BC2_RGBA_SRGB: return MTLC_PIXEL_FORMAT_BC2_RGBA;
+  case MTLC_PIXEL_FORMAT_BC3_RGBA_SRGB: return MTLC_PIXEL_FORMAT_BC3_RGBA;
+  case MTLC_PIXEL_FORMAT_BC7_RGBAUNORM_SRGB: return MTLC_PIXEL_FORMAT_BC7_RGBAUNORM;
+  case MTLC_PIXEL_FORMAT_EAC_RGBA8_SRGB: return MTLC_PIXEL_FORMAT_EAC_RGBA8;
+  case MTLC_PIXEL_FORMAT_ETC2_RGB8_SRGB: return MTLC_PIXEL_FORMAT_ETC2_RGB8;
+  case MTLC_PIXEL_FORMAT_ETC2_RGB8A1_SRGB: return MTLC_PIXEL_FORMAT_ETC2_RGB8A1;
+  default: return format;
+  }
+}
+
 int RIMTL_CreateTextureView(struct RIDevice &device, const struct RITexture &tex,
                             const struct RITextureViewDesc &desc, struct RITextureView &out) {
   (void)device;
@@ -893,6 +1033,14 @@ int RIMTL_CreateTextureView(struct RIDevice &device, const struct RITexture &tex
     mtlc_texture_retain(tex.mtl.texture);
     out.mtl.texture = tex.mtl.texture;
     return RI_SUCCESS;
+  }
+  if (ri_mtl_view_layout(format) != ri_mtl_view_layout(parentFormat) &&
+      !tex.mtl.mutableFormat) {
+    HPL_Error("Graphics", false,
+               "RI MTL: view format %u reinterprets a texture of format %u created without "
+               "RI_TEXTURE_FLAG_MUTABLE_FORMAT",
+               (unsigned)format, (unsigned)parentFormat);
+    return RI_FAIL;
   }
   struct ns_range levels = {desc.baseMip, mipCount};
   struct ns_range slices = {parent3D ? 0u : desc.baseLayer, parent3D ? 1u : layerCount};
@@ -976,6 +1124,10 @@ void RIMTL_CmdBegin(struct RIDevice &device, struct RICmd &cmd) {
   }
   cmd.mtl.cmdBuffer = mtlc_command_queue_command_buffer(cmd.mtl.queue);
   mtlc_command_buffer_retain(cmd.mtl.cmdBuffer);
+  cmd.mtl.tsBuffer = mtlc_counter_sample_buffer_from_id(nullptr);
+  cmd.mtl.tsEncoderCount = 0;
+  cmd.mtl.tsEncoderCap = 0;
+  cmd.mtl.encoderLabel = nullptr;
   ri_mtl_reset_draw_state(cmd);
   RIMTL_ResetBindingState(cmd.mtl.binding);
 }
@@ -1018,14 +1170,28 @@ void RIMTL_CloseTransientEncoder(struct RICmd &cmd) {
   }
 }
 
+bool RIMTL_NextTimestampPair(struct RICmd &cmd, mtlc_uinteger *start, mtlc_uinteger *end) {
+  if (mtlc_counter_sample_buffer_is_nil(cmd.mtl.tsBuffer) || cmd.mtl.tsEncoderCount >= cmd.mtl.tsEncoderCap)
+    return false;
+  *start = 2 * (mtlc_uinteger)cmd.mtl.tsEncoderCount;
+  *end = *start + 1;
+  ++cmd.mtl.tsEncoderCount;
+  return true;
+}
+
 struct mtlc_compute_command_encoder RIMTL_ComputeEncoder(struct RICmd &cmd) {
   HPL_Assert(mtlc_render_command_encoder_is_nil(cmd.mtl.render), "compute work recorded inside a rendering scope");
   if (!mtlc_compute_command_encoder_is_nil(cmd.mtl.compute))
     return cmd.mtl.compute;
   RIMTL_CloseTransientEncoder(cmd);
   RIMTLAutoreleasePool pool;
-  cmd.mtl.compute = mtlc_command_buffer_compute_command_encoder(cmd.mtl.cmdBuffer);
+  mtlc_uinteger tsStart, tsEnd;
+  cmd.mtl.compute = RIMTL_NextTimestampPair(cmd, &tsStart, &tsEnd)
+                        ? mtlc_command_buffer_compute_command_encoder_sampled(cmd.mtl.cmdBuffer, cmd.mtl.tsBuffer, tsStart, tsEnd)
+                        : mtlc_command_buffer_compute_command_encoder(cmd.mtl.cmdBuffer);
   mtlc_compute_command_encoder_retain(cmd.mtl.compute);
+  if (cmd.mtl.encoderLabel)
+    mtlc_compute_command_encoder_set_label(cmd.mtl.compute, ri_mtl_str(cmd.mtl.encoderLabel));
   ++cmd.mtl.encoderEpoch;
   RIMTL_InvalidateBindings(cmd);
   return cmd.mtl.compute;
@@ -1037,8 +1203,13 @@ struct mtlc_blit_command_encoder RIMTL_BlitEncoder(struct RICmd &cmd) {
     return cmd.mtl.blit;
   RIMTL_CloseTransientEncoder(cmd);
   RIMTLAutoreleasePool pool;
-  cmd.mtl.blit = mtlc_command_buffer_blit_command_encoder(cmd.mtl.cmdBuffer);
+  mtlc_uinteger tsStart, tsEnd;
+  cmd.mtl.blit = RIMTL_NextTimestampPair(cmd, &tsStart, &tsEnd)
+                     ? mtlc_command_buffer_blit_command_encoder_sampled(cmd.mtl.cmdBuffer, cmd.mtl.tsBuffer, tsStart, tsEnd)
+                     : mtlc_command_buffer_blit_command_encoder(cmd.mtl.cmdBuffer);
   mtlc_blit_command_encoder_retain(cmd.mtl.blit);
+  if (cmd.mtl.encoderLabel)
+    mtlc_blit_command_encoder_set_label(cmd.mtl.blit, ri_mtl_str(cmd.mtl.encoderLabel));
   ++cmd.mtl.encoderEpoch;
   return cmd.mtl.blit;
 }
@@ -1050,7 +1221,10 @@ struct mtlc_acceleration_structure_command_encoder RIMTL_AccelEncoder(struct RIC
     return cmd.mtl.accel;
   RIMTL_CloseTransientEncoder(cmd);
   RIMTLAutoreleasePool pool;
-  cmd.mtl.accel = mtlc_command_buffer_acceleration_structure_command_encoder(cmd.mtl.cmdBuffer);
+  mtlc_uinteger tsStart, tsEnd;
+  cmd.mtl.accel = RIMTL_NextTimestampPair(cmd, &tsStart, &tsEnd)
+                      ? mtlc_command_buffer_acceleration_structure_command_encoder_sampled(cmd.mtl.cmdBuffer, cmd.mtl.tsBuffer, tsStart, tsEnd)
+                      : mtlc_command_buffer_acceleration_structure_command_encoder(cmd.mtl.cmdBuffer);
   mtlc_acceleration_structure_command_encoder_retain(cmd.mtl.accel);
   ++cmd.mtl.encoderEpoch;
   return cmd.mtl.accel;

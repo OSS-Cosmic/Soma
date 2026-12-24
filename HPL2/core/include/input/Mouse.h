@@ -46,6 +46,10 @@ namespace hpl {
 		 */
 		virtual cVector2l GetAbsPosition()=0;
 		/**
+		 * Move the mouse to an absolute pos in the window. Pending relative movement is dropped.
+		 */
+		virtual void SetAbsPosition(const cVector2l& avPos)=0;
+		/**
 		 * Get the relative movement.
 		 * \return 
 		 */

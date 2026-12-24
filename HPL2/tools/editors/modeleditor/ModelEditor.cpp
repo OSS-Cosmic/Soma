@@ -343,6 +343,20 @@ void cModelEditor::OnInitLayout()
 
 //--------------------------------------------------------------------
 
+void cModelEditor::OnRelayout()
+{
+	const cVector3f vAreaPos = GetLayoutVec3f(eLayoutVec3_ViewportAreaPos);
+	const cVector2f vAreaSize = GetLayoutVec2f(eLayoutVec2_ViewportAreaSize);
+
+	mpLowerToolbar->SetPosition(cVector3f(vAreaPos.x, mvScreenSize.y-50,1));
+	mpLowerToolbar->SetSize(cVector2f(vAreaSize.x,50));
+
+	if(mpTestWindow)
+		mpTestWindow->SetSize(vAreaSize);
+}
+
+//--------------------------------------------------------------------
+
 void cModelEditor::OnSetUpDirectories()
 {
 	const tWString& sWorkingDir = GetWorkingDir();

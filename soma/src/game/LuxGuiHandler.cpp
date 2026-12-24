@@ -31,6 +31,8 @@ namespace {
 		{ eImGuiAction_Right,	eKey_Right,		eKey_D },
 	};
 	const int kMouseLeft = 15; // mbPrevDown slot for the mouse button
+	// Where retail puts a prop screen's mouse when it is not on the screen.
+	const cVector2f gvMouseOffScreen(-100.0f, -100.0f);
 
 }
 
@@ -201,7 +203,19 @@ bool cLuxGuiHandler::SetPropGuiFocused(iLuxEntity* apEntity, bool abX, bool abSh
 {
 	cPropGui* pGui = GetPropGui(apEntity);
 	if(pGui==NULL) return false;
-	if(abX) SetImGuiInputFocus(pGui->mpImGui, abShowMouse);
+	if(abX)
+	{
+		// The cursor starts where the crosshair was, or where it was left on this
+		// screen. In relative mouse mode the absolute position has drifted with
+		// all the looking around since.
+		if(mpInputFocusImGui != pGui->mpImGui)
+		{
+			const cVector2f vMouse = pGui->mvWindowMousePos * Interface<cWindow>::Get()->GetSizeF();
+			Interface<cEngine>::Get()->GetInput()->GetMouse()->SetAbsPosition(cVector2l((int)vMouse.x, (int)vMouse.y));
+			pGui->mvLastMousePos = gvMouseOffScreen;
+		}
+		SetImGuiInputFocus(pGui->mpImGui, abShowMouse);
+	}
 	else if(mpInputFocusImGui == pGui->mpImGui) SetImGuiInputFocus(NULL, false);
 	return true;
 }
@@ -414,10 +428,13 @@ void cLuxGuiHandler::SendPropGuiInput(iLuxEntity* apEntity, cPropGui& aGui)
 	cVector3f vOrigin, vDir;
 	pCamera->UnProject(&vOrigin, &vDir, cVector2f((float)vAbs.x, (float)vAbs.y), vWindow);
 
-	cVector2f vPos = aGui.mvLastMousePos;
-	// Off the screen: keep the cursor where it last was (no stray hovers).
-	aGui.mpScreen->GetLocalGuiPosition(apEntity, vOrigin, vOrigin + vDir * 10.0f, vPos);
-	cVector2f vRel = vPos - aGui.mvLastMousePos;
+	// Stays off the screen if the ray misses: no cursor, no stray hovers.
+	cVector2f vPos = gvMouseOffScreen;
+	if(aGui.mpScreen->GetLocalGuiPosition(apEntity, vOrigin, vOrigin + vDir * 10.0f, vPos))
+		aGui.mvWindowMousePos = cVector2f((float)vAbs.x, (float)vAbs.y) / vWindow;
+	// Entering or leaving the screen is a jump, not a movement.
+	cVector2f vRel(0);
+	if(vPos != gvMouseOffScreen && aGui.mvLastMousePos != gvMouseOffScreen) vRel = vPos - aGui.mvLastMousePos;
 	aGui.mvLastMousePos = vPos;
 	SendInput(aGui.mpImGui, &vPos, vRel);
 }

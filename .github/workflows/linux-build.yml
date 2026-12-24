@@ -40,9 +40,9 @@ jobs:
         with:
           submodules: recursive
 
-      # libwayland-dev/libdbus-1-dev are load-bearing: SDL2's CMake auto-enables
+      # libwayland-dev/libdbus-1-dev are load-bearing: SDL3's CMake auto-enables
       # those backends and hard-fails when the headers are missing. cmake is
-      # required even though this is not a CMake project -- SDL2 and openal-soft
+      # required even though this is not a CMake project -- SDL3 and openal-soft
       # are built by driving their own CMake (premake/external.lua).
       # glslang-tools, spirv-tools, and python3 are required by the FSR SDK
       # shader-compiler wrapper and its SPIR-V validation scripts.

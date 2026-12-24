@@ -19,8 +19,10 @@
 
 #include "impl/MouseSDL.h"
 
-#include "SDL2/SDL.h"
+#include <SDL3/SDL.h>
 
+#include "engine/Interface.h"
+#include "graphics/Window.h"
 #include "impl/LowLevelInputSDL.h"
 #include "math/Math.h"
 
@@ -49,6 +51,7 @@ namespace hpl {
 		mbWheelDownMoved = false;
 
 		mbFirstTime = true;
+		mvRelRemainder = cVector2f(0,0);
 	}
 
 	//-----------------------------------------------------------------------
@@ -69,8 +72,8 @@ namespace hpl {
 			for(int i=0; i<10; ++i)
 			{
 				SDL_PumpEvents();
-				int lX,lY;
-				SDL_GetRelativeMouseState(&lX, &lY);
+				float fX,fY;
+				SDL_GetRelativeMouseState(&fX, &fY);
 			}
 			mbFirstTime = false;
 		}
@@ -83,27 +86,27 @@ namespace hpl {
 		{
 			SDL_Event *pEvent = &event;
 
-			if(	pEvent->type != SDL_MOUSEMOTION && 
-				pEvent->type != SDL_MOUSEBUTTONDOWN &&
-                pEvent->type != SDL_MOUSEWHEEL &&
-				pEvent->type != SDL_MOUSEBUTTONUP)
+			if(	pEvent->type != SDL_EVENT_MOUSE_MOTION && 
+				pEvent->type != SDL_EVENT_MOUSE_BUTTON_DOWN &&
+                pEvent->type != SDL_EVENT_MOUSE_WHEEL &&
+				pEvent->type != SDL_EVENT_MOUSE_BUTTON_UP)
 			{
 				continue;
 			}
 
-			if(pEvent->type == SDL_MOUSEMOTION)
+			if(pEvent->type == SDL_EVENT_MOUSE_MOTION)
 			{
-				mvMouseAbsPos = cVector2l(pEvent->motion.x,pEvent->motion.y);
+				mvMouseAbsPos = cVector2l((int)pEvent->motion.x,(int)pEvent->motion.y);
 
 
-				Uint8 buttonState = pEvent->motion.state;
+				SDL_MouseButtonFlags buttonState = pEvent->motion.state;
 
 				//Set button here as well just to be sure
-				/*if(buttonState & SDL_BUTTON(1)) mvMButtonArray[eMouseButton_Left] = true;
-				if(buttonState & SDL_BUTTON(2)) mvMButtonArray[eMouseButton_Middle] = true;
-				if(buttonState & SDL_BUTTON(3)) mvMButtonArray[eMouseButton_Right] = true;*/
+				/*if(buttonState & SDL_BUTTON_MASK(1)) mvMButtonArray[eMouseButton_Left] = true;
+				if(buttonState & SDL_BUTTON_MASK(2)) mvMButtonArray[eMouseButton_Middle] = true;
+				if(buttonState & SDL_BUTTON_MASK(3)) mvMButtonArray[eMouseButton_Right] = true;*/
 			}
-            else if(pEvent->type == SDL_MOUSEWHEEL)
+            else if(pEvent->type == SDL_EVENT_MOUSE_WHEEL)
             {
                 // No break here: it would drop the rest of the frame's events (e.g. a
                 // button release after trackpad momentum scrolling). Horizontal-only
@@ -118,7 +121,7 @@ namespace hpl {
             }
 			else
 			{
-				bool bButtonIsDown = pEvent->type==SDL_MOUSEBUTTONDOWN;
+				bool bButtonIsDown = pEvent->type==SDL_EVENT_MOUSE_BUTTON_DOWN;
 
 				//if(pEvent->button.button == SDL_BUTTON_WHEELUP)Log(" Wheel %d!\n",bButtonIsDown);
 
@@ -138,8 +141,17 @@ namespace hpl {
 		if(mbWheelUpMoved)		mvMButtonArray[eMouseButton_WheelUp] = true;
 		else					mvMButtonArray[eMouseButton_WheelUp] = false;
 		
-		int lX,lY; 
-		SDL_GetRelativeMouseState(&lX, &lY);
+		// SDL3 reports fractional motion (high-precision mice, trackpads). The
+		// engine works in whole units, so carry the remainder to the next frame
+		// rather than dropping slow movement.
+		float fX,fY;
+		SDL_GetRelativeMouseState(&fX, &fY);
+		mvRelRemainder.x += fX;
+		mvRelRemainder.y += fY;
+		const int lX = (int)mvRelRemainder.x;
+		const int lY = (int)mvRelRemainder.y;
+		mvRelRemainder.x -= (float)lX;
+		mvRelRemainder.y -= (float)lY;
 		mvMouseRelPos = cVector2l(lX,lY);
 
 		
@@ -157,6 +169,17 @@ namespace hpl {
 	cVector2l cMouseSDL::GetAbsPosition()
 	{
 		return mvMouseAbsPos;
+	}
+
+	//-----------------------------------------------------------------------
+
+	void cMouseSDL::SetAbsPosition(const cVector2l& avPos)
+	{
+		Interface<cWindow>::Get()->WarpMouse(avPos);
+		// In relative mode the warp sends no motion event, so store it here.
+		mvMouseAbsPos = avPos;
+		mvMouseRelPos = cVector2l(0,0);
+		mvRelRemainder = cVector2f(0,0);
 	}
 	
 	//-----------------------------------------------------------------------

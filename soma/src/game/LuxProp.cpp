@@ -28,6 +28,7 @@
 
 #include "graphics/DebugDraw.h"
 
+#include "Hpl3ScriptHelpers.h"
 #include "LuxMap.h"
 #include "LuxArea.h"
 #include "LuxPlayer.h"
@@ -292,6 +293,7 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 		pProp->mbExtraConnectionLightUseSpec = apInstanceVars->GetVarBool("ExtraConnectionLightUseSpec", false);
 		pProp->mExtraConnectionLightType = ToType(apInstanceVars->GetVarString("ExtraConnectionLightType", "Add"));
 		pProp->LoadEntityConnectionVars(apInstanceVars);
+		hpl3script::SetEntityUserVar(pProp->GetName(), apInstanceVars->GetVarString("UserVar", ""));
 
 		LoadInstanceVariables(pProp, apInstanceVars);
 
@@ -997,6 +999,11 @@ void iLuxProp::PlayAnimation(const tString& asName, float afFadeTime, bool abLoo
 
 int iLuxProp::PlayAnimation(const tString& asName, float afFadeTime, bool abLoop, bool abPlayTransition, const tString& asCallback)
 {
+	return PlayAnimation(asName, afFadeTime, abLoop, abPlayTransition, asCallback, false);
+}
+
+int iLuxProp::PlayAnimation(const tString& asName, float afFadeTime, bool abLoop, bool abPlayTransition, const tString& asCallback, bool abGlobalSpace)
+{
 	if(mpMeshEntity==NULL) return -1;
 
 	int lIdx = mpMeshEntity->GetAnimationStateIndex(asName);
@@ -1004,6 +1011,28 @@ int iLuxProp::PlayAnimation(const tString& asName, float afFadeTime, bool abLoop
 	{
 		HPL_Error("Game", false, "Could not find animation '%s' for entity '%s'", asName.c_str(), msName.c_str());
 		return -1;
+	}
+
+	//////////////////////////
+	// Global space (retail 0x1000bd0a0)
+	if(abGlobalSpace != mbGlobalSpaceAnimation)
+	{
+		if(abGlobalSpace)
+		{
+			const cVector3f vScale = GetOnLoadScale() * GetMeshScaleMul();
+			cAnimationState *pPrev = mlLastAnimIndex >= 0 ? mpMeshEntity->GetAnimationState(mlLastAnimIndex) : NULL;
+			if(pPrev)
+			{
+				// The fading animation keeps the mesh's world transform (without scale).
+				cMatrixf mtxWorld = cMath::MatrixMul(mpMeshEntity->GetWorldMatrix(), cMath::MatrixInverse(cMath::MatrixScale(vScale)));
+				cQuaternion qRot;
+				qRot.FromRotationMatrix(mtxWorld.GetRotation());
+				pPrev->SetRootOffset(mpMeshEntity->GetWorldPosition(), qRot);
+			}
+			mpMeshEntity->SetMatrix(cMath::MatrixScale(vScale));
+		}
+		SetGlobalSpaceAnimationActive(abGlobalSpace);
+		mbGlobalSpaceAnimation = abGlobalSpace;
 	}
 
 	mlTransitionAnimIndex = -1;
@@ -1019,6 +1048,7 @@ int iLuxProp::PlayAnimation(const tString& asName, float afFadeTime, bool abLoop
 		if(pTrans && pTrans->mlAnimId >= 0 && pTrans->mlAnimId != lIdx)
 		{
 			mpMeshEntity->PlayFadeTo(pTrans->mlAnimId, false, afFadeTime);
+			mpMeshEntity->GetAnimationState(pTrans->mlAnimId)->ClearRootOffset();
 			mlTransitionAnimIndex = pTrans->mlAnimId;
 			mlTransitionTargetIndex = lIdx;
 			mbTransitionTargetLoop = abLoop;
@@ -1031,6 +1061,8 @@ int iLuxProp::PlayAnimation(const tString& asName, float afFadeTime, bool abLoop
 	}
 
 	mpMeshEntity->PlayFadeTo(lIdx, abLoop, afFadeTime);
+	// Retail clears it only for local space; a global space target never wants it either.
+	mpMeshEntity->GetAnimationState(lIdx)->ClearRootOffset();
 	mlLastAnimIndex = lIdx;
 	if(abLoop==false)	mlCurrentNonLoopAnimIndex = lIdx;
 	else				mlCurrentNonLoopAnimIndex = -1;
@@ -1825,17 +1857,19 @@ void iLuxProp::UpdateAnimation(float afTimeStep)
 	if(mpMeshEntity==NULL) return;
 
 	//////////////////////////
-	// Transition done: blend into the target as the transition ends
+	// Transition done: switch to the target. Retail waits for the end and hardly fades: the
+	// target starts in the same pose, but with global space animations its root bones can
+	// be placed very differently, and blending those swings the whole body around.
 	if(mlTransitionAnimIndex >= 0)
 	{
 		cAnimationState *pTrans = mpMeshEntity->GetAnimationState(mlTransitionAnimIndex);
-		const float kfBlend = 0.2f;
-		if(pTrans->IsOver() || pTrans->GetTimePosition() >= pTrans->GetLength() - kfBlend)
+		if(pTrans->IsOver() || pTrans->IsActive()==false)
 		{
 			const int lTarget = mlTransitionTargetIndex;
 			mlTransitionAnimIndex = -1;
 			mlTransitionTargetIndex = -1;
-			mpMeshEntity->PlayFadeTo(lTarget, mbTransitionTargetLoop, kfBlend);
+			mpMeshEntity->PlayFadeTo(lTarget, mbTransitionTargetLoop, 0.01f);
+			mpMeshEntity->GetAnimationState(lTarget)->ClearRootOffset();
 			mlLastAnimIndex = lTarget;
 			mlCurrentNonLoopAnimIndex = mbTransitionTargetLoop ? -1 : lTarget;
 			msAnimCallback = mbTransitionTargetLoop ? tString("") : msTransitionTargetCallback;

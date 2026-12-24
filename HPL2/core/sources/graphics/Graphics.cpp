@@ -304,7 +304,7 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
         aVars.mvScreenSize.y, aVars.mlDisplay, aVars.mbFullscreen,
         aVars.msWindowCaption.c_str());
     mpWindow->Init(aVars.mvScreenSize, aVars.mlDisplay, aVars.mbFullscreen,
-                   aVars.msWindowCaption);
+                   aVars.msWindowCaption, aVars.mbResizable, aVars.mvMinWindowSize);
   }
 #if !DEVICE_IMPL_VULKAN && !DEVICE_IMPL_D3D12 && !DEVICE_IMPL_MTL
 #error "No RI graphics backend compiled"
@@ -1627,10 +1627,13 @@ void cGraphics::BeginActiveSet() {
     static const bool kLog = std::getenv("HPL_GPU_TIMING_LOG") != nullptr;
     if (kLog) {
       static std::map<std::string, double> sums;
+      static std::map<std::string, double> busySums;
       static uint32_t frames = 0;
       static std::chrono::steady_clock::time_point windowStart = std::chrono::steady_clock::now();
-      for (const GpuPassTiming &t : profiler.lastResults())
+      for (const GpuPassTiming &t : profiler.lastResults()) {
         sums[t.name] += t.ms;
+        busySums[t.name] += t.busyMs;
+      }
       if (++frames == 120) {
         // Wall time per frame: far above the GPU "Frame" scope means the CPU
         // (or vsync) sets the frame rate, not the passes below.
@@ -1638,10 +1641,14 @@ void cGraphics::BeginActiveSet() {
         std::fprintf(stderr, "GPU %-28s %.3f ms\n", "WallFrame",
                      std::chrono::duration<double, std::milli>(now - windowStart).count() / frames);
         windowStart = now;
+        // busy (Metal): time an encoder of the pass was running; the rest of
+        // the span is gaps and stalls between its encoders.
         for (const auto &[name, ms] : sums)
-          std::fprintf(stderr, "GPU %-28s %.3f ms\n", name.c_str(), ms / frames);
+          std::fprintf(stderr, "GPU %-28s %.3f ms  busy %.3f ms\n", name.c_str(),
+                       ms / frames, busySums[name] / frames);
         std::fprintf(stderr, "GPU ----\n");
         sums.clear();
+        busySums.clear();
         frames = 0;
       }
     }

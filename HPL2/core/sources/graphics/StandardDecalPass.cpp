@@ -100,6 +100,7 @@ bool cStandardDecalPass::Render(cGraphics::FrameContext *, RICmd *cmd,
   begin.colorCount = (uint32_t)attachments.size();
   begin.colors = attachments.data();
   cmd->vk_d3d12_beginRendering(&mpGraphics->device, begin);
+  cmd->mtl_beginRecording(&mpGraphics->device, begin);
   m_program->bindPipeline(&mpGraphics->device, cmd, HASH_INITIAL_VALUE,
                           "Standard.decal", pipelineDesc);
   m_program->bindBindlessDescriptorSet(
@@ -151,6 +152,7 @@ bool cStandardDecalPass::Render(cGraphics::FrameContext *, RICmd *cmd,
   cmd->setScissor(&mpGraphics->device, scissor);
   cmd->draw(&mpGraphics->device, 3, 1, 0, 0);
   cmd->vk_d3d12_endRendering(&mpGraphics->device);
+  cmd->mtl_endRecording(&mpGraphics->device);
   return true;
 }
 } // namespace hpl

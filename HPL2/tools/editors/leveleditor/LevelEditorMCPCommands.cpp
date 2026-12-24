@@ -3557,7 +3557,8 @@ static const cMCPToolDef gvTools[] =
 	"far":{"type":"number","description":"far clip plane distance (default: focused viewport)"},
 	"exposure":{"type":"number","description":"tone map exposure in stops, as SOMA's ToneMappingExposure (default 0, the editor viewport's setting; raise it to inspect a deliberately dark scene)"},
 	"gamma":{"type":"number","description":"display gamma applied after encoding (defaults to the editor's Display gamma setting; >1 lifts shadows, like the game's gamma setting)"},
-	"include_visible":{"type":"boolean","description":"also return the ids of entities within the captured view (default false)"}}})json",
+	"include_visible":{"type":"boolean","description":"also return the ids of entities within the captured view (default false)"},
+	"hide_colliders":{"type":"boolean","description":"leave out the invisible-in-game collision helpers (StaticCollider and blocker meshes, drawn pink), as the player sees the map (default false)"}}})json",
   [](cMCPToolCtx& c) {
 	cLevelEditorCameraCapture* pCap = c.mpEditor->GetCameraCapture();
 	if(pCap==NULL || pCap->IsAvailable()==false)
@@ -3613,6 +3614,7 @@ static const cMCPToolDef gvTools[] =
 	req.mlWidth  = JIntArg(c.margs, "width",  1024);
 	req.mlHeight = JIntArg(c.margs, "height", 576);
 	req.mbIncludeVisible = JBoolArg(c.margs, "include_visible", false);
+	req.mbHideColliders  = JBoolArg(c.margs, "hide_colliders", false);
 	// Exposure (stops) defaults to 0, what the game and the editor pane run
 	// at without map settings; an explicit arg overrides it for this job only.
 	req.mfExposure = 0.0f;

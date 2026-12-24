@@ -2,7 +2,10 @@
 
 #include "graphics/RITypes.h"
 
+#include <algorithm>
 #include <cfloat>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <cwchar>
 #include <cmath>
@@ -10,6 +13,14 @@
 #include <vector>
 
 #include <tracy/Tracy.hpp>
+
+#include <chrono>
+
+#if (DEVICE_IMPL_MTL)
+#include "graphics/RICommand.h"
+#include "graphics/RIDevice.h"
+#include "graphics/RIMTL.h"
+#endif
 
 #include <memory>
 #include <string>
@@ -23,6 +34,7 @@ void publishToTracy(const std::vector<hpl::GpuPassTiming> &results, float totalM
 #ifdef TRACY_ENABLE
   static std::unordered_map<std::string, std::unique_ptr<std::string>> names;
   TracyPlot("GPU frame ms", totalMs);
+  static std::unordered_map<std::string, std::unique_ptr<std::string>> busyNames;
   std::unordered_map<const char *, double> sums;
   for (const hpl::GpuPassTiming &t : results) {
     if (t.depth != 1)
@@ -31,6 +43,12 @@ void publishToTracy(const std::vector<hpl::GpuPassTiming> &results, float totalM
     if (!slot)
       slot = std::make_unique<std::string>("GPU " + t.name + " ms");
     sums[slot->c_str()] += t.ms;
+    if (t.encoders) {
+      auto &busySlot = busyNames[t.name];
+      if (!busySlot)
+        busySlot = std::make_unique<std::string>("GPU " + t.name + " busy ms");
+      sums[busySlot->c_str()] += t.busyMs;
+    }
   }
   for (const auto &[name, ms] : sums)
     TracyPlot(name, ms);
@@ -102,6 +120,34 @@ void RIGpuProfiler::init(struct RIDevice *device) {
       slot.auxBegun = false;
       slot.auxWritten = false;
     }
+    m_enabled = true;
+    return;
+  }
+#endif
+
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL) && !mtlc_device_is_nil(device->mtl.device) &&
+      mtlc_device_supports_stage_boundary_timestamps(device->mtl.device)) {
+    bool ok = true;
+    for (auto &slot : m_slots) {
+      slot.samples = mtlc_device_new_timestamp_sample_buffer(device->mtl.device, 2 * kMtlMaxEncoders,
+                                                             "RIGpuProfiler");
+      slot.auxSamples = mtlc_device_new_timestamp_sample_buffer(
+          device->mtl.device, 2 * kMtlMaxAuxEncoders, "RIGpuProfiler aux");
+      ok = ok && !mtlc_counter_sample_buffer_is_nil(slot.samples);
+      slot.timelineValue = 0;
+      slot.resolved = true;
+      slot.encoderCount = 0;
+      slot.auxEncoderCount = 0;
+    }
+    if (!ok) {
+      dispose(device);
+      return;
+    }
+    m_mtlDevice = device;
+    m_validBitsMask = ~0ull;
+    m_ticksToMs = 1.0e-6; // Apple GPUs tick in ns; mtlCalibrate measures it
+    mtlCalibrate(true);
     m_enabled = true;
     return;
   }
@@ -197,10 +243,46 @@ void RIGpuProfiler::dispose(struct RIDevice *device) {
 #else
   (void)device;
 #endif
+#if (DEVICE_IMPL_MTL)
+  for (auto &slot : m_slots) {
+    if (!mtlc_counter_sample_buffer_is_nil(slot.samples))
+      mtlc_counter_sample_buffer_release(slot.samples);
+    if (!mtlc_counter_sample_buffer_is_nil(slot.auxSamples))
+      mtlc_counter_sample_buffer_release(slot.auxSamples);
+    slot.samples = mtlc_counter_sample_buffer_from_id(nullptr);
+    slot.auxSamples = mtlc_counter_sample_buffer_from_id(nullptr);
+  }
+  m_mtlDevice = nullptr;
+#endif
   m_enabled = false;
   m_openStack.clear();
   m_openLabelCount = 0;
 }
+
+#if (DEVICE_IMPL_MTL)
+// Tick length from two sampleTimestamps calls against steady_clock. The anchor
+// stays put, so the estimate sharpens as the session runs.
+void RIGpuProfiler::mtlCalibrate(bool force) {
+  if (!m_mtlDevice)
+    return;
+  const int64_t now = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                          std::chrono::steady_clock::now().time_since_epoch())
+                          .count();
+  if (!force && now - m_mtlLastCalibNs < 1000000000ll)
+    return;
+  m_mtlLastCalibNs = now;
+  uint64_t cpu = 0, gpu = 0;
+  mtlc_device_sample_timestamps(m_mtlDevice->mtl.device, &cpu, &gpu);
+  if (force || m_mtlAnchorGpu == 0) {
+    m_mtlAnchorGpu = gpu;
+    m_mtlAnchorNs = now;
+    return;
+  }
+  const int64_t dn = now - m_mtlAnchorNs;
+  if (gpu > m_mtlAnchorGpu && dn >= 100000000ll)
+    m_ticksToMs = (double)dn / 1.0e6 / (double)(gpu - m_mtlAnchorGpu);
+}
+#endif
 
 void RIGpuProfiler::beginFrame(struct RICmd *cmd, uint32_t slot,
                                uint64_t timelineValue) {
@@ -219,6 +301,23 @@ void RIGpuProfiler::beginFrame(struct RICmd *cmd, uint32_t slot,
 void RIGpuProfiler::beginFrameSlot(struct RICmd *cmd, uint32_t slot,
                                    uint64_t timelineValue) {
   m_activeSlot = slot;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    Slot &s = m_slots[slot];
+    if (!cmd || mtlc_counter_sample_buffer_is_nil(s.samples))
+      return;
+    // Encoders opened before the frame scope are not timed.
+    RIMTL_CloseTransientEncoder(*cmd);
+    cmd->mtl.tsBuffer = s.samples;
+    cmd->mtl.tsEncoderCount = 0;
+    cmd->mtl.tsEncoderCap = kMtlMaxEncoders;
+    s.encoderCount = 0;
+    s.scopes.clear();
+    s.timelineValue = timelineValue;
+    s.resolved = false;
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     Slot &s = m_slots[slot];
@@ -249,6 +348,16 @@ void RIGpuProfiler::endFrame(struct RICmd *cmd, bool willSubmit) {
     if (willSubmit)
       endScope(cmd);
   }
+#if (DEVICE_IMPL_MTL)
+  if (m_enabled && RIIsTargetSelected(RI_DEVICE_API_MTL) && cmd &&
+      !mtlc_counter_sample_buffer_is_nil(cmd->mtl.tsBuffer)) {
+    RIMTL_CloseTransientEncoder(*cmd);
+    m_slots[m_activeSlot].encoderCount = cmd->mtl.tsEncoderCount;
+    cmd->mtl.tsBuffer = mtlc_counter_sample_buffer_from_id(nullptr);
+    cmd->mtl.tsEncoderCount = 0;
+    cmd->mtl.tsEncoderCap = 0;
+  }
+#endif
   if (!willSubmit) {
     if (m_enabled) {
       Slot &s = m_slots[m_activeSlot];
@@ -305,6 +414,19 @@ void RIGpuProfiler::beginScope(struct RICmd *cmd, const char *name) {
   Slot &s = m_slots[m_activeSlot];
   const uint32_t depth = (uint32_t)m_openStack.size();
   uint32_t beginIdx = UINT32_MAX;
+#if (DEVICE_IMPL_MTL)
+  // Metal: beginIdx/endIdx hold the first/last encoder index of the scope.
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL) && cmd &&
+      !mtlc_counter_sample_buffer_is_nil(cmd->mtl.tsBuffer)) {
+    RIMTL_CloseTransientEncoder(*cmd);
+    const uint32_t count = cmd->mtl.tsEncoderCount;
+    // Opened inside a render pass: that pass's encoder is the first one.
+    const bool inRender = !mtlc_render_command_encoder_is_nil(cmd->mtl.render);
+    const uint32_t first = (inRender && count > 0) ? count - 1 : count;
+    if (first < cmd->mtl.tsEncoderCap)
+      beginIdx = first;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK) && cmd && cmd->vk.cmd && s.pool &&
       s.queryCount < kMaxQueries) {
@@ -323,6 +445,15 @@ void RIGpuProfiler::beginScope(struct RICmd *cmd, const char *name) {
   s.scopes.push_back(
       Scope{std::string(name ? name : ""), depth, beginIdx, UINT32_MAX});
   m_openStack.push_back((uint32_t)(s.scopes.size() - 1));
+  m_labelStack.push_back(internLabel(name));
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL) && cmd)
+    cmd->mtl.encoderLabel = m_labelStack.back();
+#endif
+}
+
+const char *RIGpuProfiler::internLabel(const char *name) {
+  return m_labelNames.emplace(name ? name : "").first->c_str();
 }
 
 void RIGpuProfiler::endScope(struct RICmd *cmd) {
@@ -330,7 +461,24 @@ void RIGpuProfiler::endScope(struct RICmd *cmd) {
     Slot &s = m_slots[m_activeSlot];
     const uint32_t idx = m_openStack.back();
     m_openStack.pop_back();
+    if (!m_labelStack.empty())
+      m_labelStack.pop_back();
+#if (DEVICE_IMPL_MTL)
+    if (RIIsTargetSelected(RI_DEVICE_API_MTL) && cmd)
+      cmd->mtl.encoderLabel = m_labelStack.empty() ? nullptr : m_labelStack.back();
+#endif
     Scope &sc = s.scopes[idx];
+#if (DEVICE_IMPL_MTL)
+    if (RIIsTargetSelected(RI_DEVICE_API_MTL) && cmd && sc.beginIdx != UINT32_MAX &&
+        !mtlc_counter_sample_buffer_is_nil(cmd->mtl.tsBuffer)) {
+      RIMTL_CloseTransientEncoder(*cmd);
+      uint32_t count = cmd->mtl.tsEncoderCount;
+      if (count > cmd->mtl.tsEncoderCap)
+        count = cmd->mtl.tsEncoderCap;
+      if (count > sc.beginIdx)
+        sc.endIdx = count - 1;
+    }
+#endif
 #if (DEVICE_IMPL_VULKAN)
     if (RIIsTargetSelected(RI_DEVICE_API_VK) && cmd && cmd->vk.cmd && s.pool &&
         sc.beginIdx != UINT32_MAX && s.queryCount < kMaxQueries) {
@@ -370,6 +518,17 @@ void RIGpuProfiler::beginAux(struct RICmd *cmd, uint32_t slot) {
   Slot &s = m_slots[slot];
   s.auxBegun = false;
   s.auxWritten = false;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL) && cmd &&
+      !mtlc_counter_sample_buffer_is_nil(s.auxSamples)) {
+    RIMTL_CloseTransientEncoder(*cmd);
+    cmd->mtl.tsBuffer = s.auxSamples;
+    cmd->mtl.tsEncoderCount = 0;
+    cmd->mtl.tsEncoderCap = kMtlMaxAuxEncoders;
+    s.auxEncoderCount = 0;
+    s.auxBegun = true;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK) && cmd && cmd->vk.cmd && s.auxPool) {
     vkCmdResetQueryPool(cmd->vk.cmd, s.auxPool, 0, 2);
@@ -385,6 +544,17 @@ void RIGpuProfiler::endAux(struct RICmd *cmd) {
   if (!m_enabled || m_auxSlot >= m_slots.size())
     return;
   Slot &s = m_slots[m_auxSlot];
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL) && cmd && s.auxBegun &&
+      !mtlc_counter_sample_buffer_is_nil(cmd->mtl.tsBuffer)) {
+    RIMTL_CloseTransientEncoder(*cmd);
+    s.auxEncoderCount = cmd->mtl.tsEncoderCount;
+    s.auxWritten = s.auxEncoderCount != 0;
+    cmd->mtl.tsBuffer = mtlc_counter_sample_buffer_from_id(nullptr);
+    cmd->mtl.tsEncoderCount = 0;
+    cmd->mtl.tsEncoderCap = 0;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK) && cmd && cmd->vk.cmd && s.auxBegun) {
     vkCmdWriteTimestamp2(cmd->vk.cmd, kTimestampStage, s.auxPool, 1);
@@ -421,6 +591,129 @@ void RIGpuProfiler::resolve(struct RIDevice *device,
                             uint64_t completedTimeline) {
   if (!m_enabled)
     return;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    (void)device;
+    mtlCalibrate(false);
+    // Earliest valid start / latest valid end over encoders [first, last].
+    // 0 or MTLCounterErrorValue: the encoder did no work at that boundary.
+    auto valid = [](uint64_t v) { return v != 0 && v != MTLC_COUNTER_ERROR_VALUE; };
+    auto span = [&](const std::vector<uint64_t> &data, uint32_t first, uint32_t last,
+                    uint64_t &b, uint64_t &e) {
+      bool haveB = false, haveE = false;
+      for (uint32_t i = first; i <= last && !haveB; ++i)
+        if (valid(data[2 * i])) { b = data[2 * i]; haveB = true; }
+      for (uint32_t i = last + 1; i-- > first && !haveE;)
+        if (valid(data[2 * i + 1])) { e = data[2 * i + 1]; haveE = true; }
+      return haveB && haveE && e >= b;
+    };
+    uint64_t bestValue = 0;
+    for (auto &slot : m_slots) {
+      if (slot.resolved || slot.timelineValue == 0 ||
+          slot.timelineValue > completedTimeline)
+        continue;
+      slot.resolved = true;
+      if (slot.auxWritten) {
+        slot.auxWritten = false;
+        const uint32_t n = std::min(slot.auxEncoderCount, kMtlMaxAuxEncoders);
+        m_mtlScratch.assign(2 * n, 0);
+        uint64_t b = 0, e = 0;
+        if (mtlc_counter_sample_buffer_resolve(slot.auxSamples, 0, 2 * n, m_mtlScratch.data()) == 2 * n &&
+            span(m_mtlScratch, 0, n - 1, b, e)) {
+          m_lastBlasMs = float(double(e - b) * m_ticksToMs);
+#ifdef TRACY_ENABLE
+          TracyPlot("GPU blas ms", m_lastBlasMs);
+#endif
+        }
+      }
+      const uint32_t n = std::min(slot.encoderCount, kMtlMaxEncoders);
+      if (n == 0 || slot.timelineValue < bestValue)
+        continue;
+      m_mtlScratch.assign(2 * n, 0);
+      if (mtlc_counter_sample_buffer_resolve(slot.samples, 0, 2 * n, m_mtlScratch.data()) != 2 * n)
+        continue;
+      bestValue = slot.timelineValue;
+      // HPL_GPU_ENCODER_LOG=1: every 40th frame, each encoder's start and end
+      // in ms from the frame's first one, with its innermost scope. Shows
+      // where the GPU sat idle, which the per-scope numbers only hint at.
+      static const bool kEncoderLog = std::getenv("HPL_GPU_ENCODER_LOG") != nullptr;
+      static uint32_t encoderLogFrame = 0;
+      if (kEncoderLog && ++encoderLogFrame % 40u == 0) {
+        const uint64_t origin = m_mtlScratch[0];
+        for (uint32_t i = 0; i < n; ++i) {
+          const char *name = "";
+          for (const Scope &sc : slot.scopes)
+            if (sc.beginIdx != UINT32_MAX && i >= sc.beginIdx && i <= sc.endIdx)
+              name = sc.name.c_str();
+          const uint64_t is = m_mtlScratch[2 * i], ie = m_mtlScratch[2 * i + 1];
+          fprintf(stderr, "ENC %3u start %8.3f end %8.3f raw %d%d %s\n", i,
+                  (double)(int64_t)(is - origin) * m_ticksToMs,
+                  (double)(int64_t)(ie - origin) * m_ticksToMs, valid(is), valid(ie), name);
+        }
+        fprintf(stderr, "ENC ----\n");
+      }
+      m_lastResults.clear();
+      m_lastResults.reserve(slot.scopes.size());
+      float total = 0.0f;
+      std::vector<std::pair<uint64_t, uint64_t>> intervals;
+      for (const Scope &sc : slot.scopes) {
+        float ms = 0.0f;
+        uint64_t b = 0, e = 0;
+        GpuPassTiming timing{sc.name, 0.0f, sc.depth};
+        if (sc.beginIdx != UINT32_MAX && sc.endIdx != UINT32_MAX && sc.endIdx < n) {
+          if (span(m_mtlScratch, sc.beginIdx, sc.endIdx, b, e)) {
+            const double elapsed = (double)(e - b) * m_ticksToMs;
+            if (std::isfinite(elapsed) && elapsed <= (double)FLT_MAX)
+              ms = (float)elapsed;
+          }
+          // Busy: union of the encoders' own [start, end] intervals. Apple
+          // GPUs overlap encoders, so a plain sum could exceed the span.
+          intervals.clear();
+          for (uint32_t i = sc.beginIdx; i <= sc.endIdx; ++i) {
+            const uint64_t is = m_mtlScratch[2 * i], ie = m_mtlScratch[2 * i + 1];
+            ++timing.encoders;
+            // A torn sample can pass valid(): no encoder runs for 10 s.
+            if (valid(is) && valid(ie) && ie >= is && double(ie - is) * m_ticksToMs < 10000.0)
+              intervals.emplace_back(is, ie);
+            else
+              ++timing.unsampled;
+          }
+          std::sort(intervals.begin(), intervals.end());
+          uint64_t busy = 0, curB = 0, curE = 0;
+          bool open = false;
+          for (const auto &[ib, ie] : intervals) {
+            if (open && ib <= curE) {
+              curE = std::max(curE, ie);
+              continue;
+            }
+            if (open)
+              busy += curE - curB;
+            curB = ib;
+            curE = ie;
+            open = true;
+          }
+          if (open)
+            busy += curE - curB;
+          const double busyMs = (double)busy * m_ticksToMs;
+          if (std::isfinite(busyMs) && busyMs <= (double)FLT_MAX)
+            timing.busyMs = (float)busyMs;
+        }
+        timing.ms = ms;
+        m_lastResults.push_back(timing);
+        if (sc.depth == 0)
+          total += ms;
+      }
+      m_lastTotalMs = total;
+      publishToTracy(m_lastResults, total);
+      uint64_t fb = 0, fe = 0;
+      if (!slot.scopes.empty() && slot.scopes[0].beginIdx != UINT32_MAX &&
+          slot.scopes[0].endIdx != UINT32_MAX && slot.scopes[0].endIdx < n &&
+          span(m_mtlScratch, slot.scopes[0].beginIdx, slot.scopes[0].endIdx, fb, fe))
+        trackFrameGap(fb, fe, slot.timelineValue);
+    }
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK) && device && device->vk.device) {
     uint64_t bestValue = 0;

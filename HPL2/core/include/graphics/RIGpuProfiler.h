@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 // Guarded: projects that include engine headers without Tracy (tests, tools)
@@ -22,13 +23,21 @@ namespace hpl {
 // One resolved pass timing from the most recently completed frame.
 struct GpuPassTiming {
   std::string name;
-  float ms;
+  float ms;       // wall-clock span: first start to last end
   uint32_t depth; // nesting level; 0 = top-level (the per-Draw "Frame" scope)
+  // Metal only (encoders = 0 elsewhere): time some encoder of the scope was
+  // actually running (union of their intervals). span - busy is gaps/stalls.
+  float busyMs = 0.0f;
+  uint32_t encoders = 0;      // encoders in the scope
+  uint32_t unsampled = 0;     // of those, with no valid start/end sample
 };
 
 // Per-pass GPU timing via VK_QUERY_TYPE_TIMESTAMP query pools, paired with
 // VK_EXT_debug_utils labels so the same scopes also name regions in RGP/Nsight
-// captures. One query pool per frame-in-flight slot; readback is gated on the
+// captures. On Metal, Apple GPUs sample timestamps only at encoder boundaries:
+// every encoder writes its start and end into a counter sample buffer, and a
+// scope spans the encoders recorded inside it (transient compute/blit
+// encoders are closed at scope edges so the edges line up). One query pool per frame-in-flight slot; readback is gated on the
 // graphics timeline so it never blocks. RIGpuScope (below) is the RAII wrapper
 // used at each pass site in cHybridRenderer::Draw.
 //
@@ -97,6 +106,13 @@ private:
     VkQueryPool pool = VK_NULL_HANDLE;
     VkQueryPool auxPool = VK_NULL_HANDLE; // 2 queries: BLAS buffer begin/end
 #endif
+#if (DEVICE_IMPL_MTL)
+    // kMtlMaxEncoders encoders; scopes store first/last encoder index.
+    struct mtlc_counter_sample_buffer samples = {};
+    struct mtlc_counter_sample_buffer auxSamples = {}; // BLAS buffer's encoders
+    uint32_t encoderCount = 0;
+    uint32_t auxEncoderCount = 0;
+#endif
 #if (DEVICE_IMPL_D3D12)
     ID3D12QueryHeap *queryHeap = nullptr;
     RIBuffer readback = {};
@@ -104,8 +120,24 @@ private:
 #endif
   };
 
+#if (DEVICE_IMPL_MTL)
+  static constexpr uint32_t kMtlMaxEncoders = 2048;
+  static constexpr uint32_t kMtlMaxAuxEncoders = 64;
+  void mtlCalibrate(bool force);
+  struct RIDevice *m_mtlDevice = nullptr;
+  // sampleTimestamps anchor: GPU ticks against steady_clock nanoseconds.
+  uint64_t m_mtlAnchorGpu = 0;
+  int64_t m_mtlAnchorNs = 0;
+  int64_t m_mtlLastCalibNs = 0;
+  std::vector<uint64_t> m_mtlScratch;
+#endif
   std::array<Slot, RI_NUMBER_FRAMES_FLIGHT> m_slots;
   std::vector<uint32_t> m_openStack; // indices into the active slot's scopes
+  // Scope names as stable C strings for RICmd::mtl.encoderLabel; one entry per
+  // distinct name, kept for the process.
+  std::unordered_set<std::string> m_labelNames;
+  std::vector<const char *> m_labelStack;
+  const char *internLabel(const char *name);
   uint32_t m_openLabelCount = 0;
   bool m_frameScopeOpen = false; // "Frame" scope opened by beginFrame
   uint64_t m_prevFrameTimeline = 0;

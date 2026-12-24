@@ -2,6 +2,7 @@
 #include "system/Trace.h"
 #if (DEVICE_IMPL_MTL)
 #include "graphics/RIMTL.h"
+#include "RIMTLInternal.h"
 #endif
 #include "graphics/RIRenderer.h" // VK_ConfigureBufferQueueFamilies, RI_QUEUE_LEN
 #include "graphics/RITypes.h"
@@ -134,7 +135,8 @@ struct RIBuffer RIBuffer::create(struct RIDevice *device,
 uint64_t RIBuffer::GetDeviceHandle(struct RIDevice *device) {
 #if (DEVICE_IMPL_MTL)
   if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    (void)device;
+    if (mtl.resident)
+      RIMTL_ResidencyAddressed(*device, mtl.buffer.obj);
     return mtl.gpuAddress; // 0 below Metal 3, where BDA is unavailable
   }
 #endif
@@ -160,7 +162,8 @@ uint64_t RIBuffer::GetShaderResourceHandle(struct RIDevice *device) const {
 #if (DEVICE_IMPL_MTL)
   if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
     // Metal shaders read geometry through raw device pointers, as Vulkan BDA.
-    (void)device;
+    if (mtl.resident)
+      RIMTL_ResidencyAddressed(*device, mtl.buffer.obj);
     return mtl.gpuAddress;
   }
 #endif

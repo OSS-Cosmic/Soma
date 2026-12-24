@@ -51,7 +51,9 @@ namespace hpl {
 
 		// Creates the OS window. Not called in headless setups — every method
 		// null-guards so an un-Init'd cWindow is inert.
-		bool Init(const cVector2l& avSize, int alDisplay, bool abFullscreen, const tString& asCaption);
+		// abResizable lets the user resize it, down to avMinSize (0 = no limit).
+		bool Init(const cVector2l& avSize, int alDisplay, bool abFullscreen, const tString& asCaption,
+				  bool abResizable = false, const cVector2l& avMinSize = cVector2l(0, 0));
 
 		// Native handle for Vulkan surface creation (RISwapchainDesc.source).
 		struct RIWindowHandle GetHandle();
@@ -71,6 +73,10 @@ namespace hpl {
 		// while it is (SDL may still report a nonzero window size, so a size
 		// check alone is not enough).
 		bool IsMinimized();
+		bool IsFullscreen();
+
+		// Brings the window to the front and asks for input focus.
+		void Raise();
 
 		bool HasInputFocus();
 		bool HasMouseFocus();
@@ -78,6 +84,9 @@ namespace hpl {
 
 		void SetGrab(bool abX);
 		void SetRelativeMouse(bool abX);
+		// Moves the mouse to a position in the window (window coordinates). In
+		// relative mode only the tracked position changes; no motion is reported.
+		void WarpMouse(const cVector2l& avPos);
 
 		// Subscribe to cEngine's OS-event bus. From then on the window filters
 		// events for its own SDL_Window and re-broadcasts a typed resize on
@@ -94,6 +103,9 @@ namespace hpl {
 	private:
 		// Bus handler: filters for mpWindow and re-broadcasts resizes.
 		void OnSDLEvent(const SDL_Event& aEvent);
+		// Sets the window's exclusive fullscreen mode to the display mode
+		// closest to avSize (desktop fullscreen when there is none).
+		void ApplyExclusiveMode(const cVector2l& avSize);
 
 		SDL_Window* mpWindow;
 #if defined(__APPLE__)
@@ -101,6 +113,7 @@ namespace hpl {
 		void* mpMetalView = nullptr;
 #endif
 		int mlDisplay;
+		bool mbRelativeMouse;
 		bool mbGrab;
 
 		Event<const cVector2l&> m_onScreenSizeChanged;

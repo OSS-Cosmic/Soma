@@ -49,6 +49,7 @@ struct StandardRadianceCascadeTargets {
   Image directHistory[2]; // RGBA16F temporal result per light
   Image directMeta[2];    // RGBA16F view depth + history lengths
   Image directSpatial[2]; // RGBA8 a-trous ping-pong; [1] is what the resolve reads
+  Image directShare;      // RGBA8 rcDirectShare of the two local lights, this frame
   bool directValid = false; // directSpatial[1] and directIds[current] were written last Record
   uint32_t current = 0;
   RISharedPointer<RIBuffer> cache, directions, lights, dispatchArgs;

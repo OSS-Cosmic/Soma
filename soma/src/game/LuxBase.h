@@ -160,6 +160,15 @@ public:
 	void RequestReturnToMainMenu();
 	bool IsStartNewGamePending() const { return mbStartNewGamePending || mbReturnToMenuPending; }
 	void ProcessPendingStartNewGame();
+
+	/**
+	 * Script cLux_SetGamePaused: the world, player, voices and gameplay modules
+	 * stand still and everything playing is paused, at once. Sounds the menu
+	 * starts afterwards are heard. abPauseMusic: false keeps the music running.
+	 */
+	void SetGamePaused(bool abX, bool abPauseMusic=true);
+	bool GetGamePaused() const { return mbGamePaused; }
+
 	bool StartCustomStory(bool abHardMode=false);
 
 	void SaveConfig();
@@ -276,7 +285,9 @@ public:
 	tString msMainMenuPos;
 	bool mbStartNewGamePending = false;
 	bool mbReturnToMenuPending = false;
-	bool mbGamePaused = false; // script cLux_SetGamePaused: map logic stops
+private:
+	bool mbGamePaused = false; // see SetGamePaused
+public:
 	bool mbShowMapMainMenu;      // effective: Main/ShowMenu and a <MainMenu> map exists
 	bool mbConfigShowMenu;       // raw Main/ShowMenu, saved back unchanged
 

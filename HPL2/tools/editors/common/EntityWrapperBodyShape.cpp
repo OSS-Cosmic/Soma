@@ -109,13 +109,13 @@ bool cEntityWrapperDataBodyShape::SaveSpecific(tinyxml2::XMLElement* apElement)
 	if(iEntityWrapperData::SaveSpecific(apElement)==false)
 		return false;
 
-	cMatrixf mtxRelativeTransform = cMatrixf::Identity;
-	cMatrixf* pRelativeMtx = mpShape->GetRelativeMatrix();
-	if(pRelativeMtx)
-		mtxRelativeTransform = *pRelativeMtx;
-
 	cVector3f vTranslation, vRotation, vScale;
-	cEditorHelper::DecomposeMatrix(mtxRelativeTransform, vTranslation, vRotation, vScale);
+	cEditorHelper::DecomposeMatrix(mpShape->GetRelativeMatrix(), vTranslation, vRotation, vScale);
+
+	// The relative matrix divides by the body's scale. The game never applies
+	// that scale to a shape, so the offset is stored in world units.
+	if(mpShape->GetParentBody())
+		vTranslation = vTranslation * mpShape->GetParentBody()->GetScale();
 
 	SetAttributeVector3f(apElement, "RelativeTranslation", vTranslation);
 	SetAttributeVector3f(apElement, "RelativeRotation", vRotation);
@@ -145,7 +145,7 @@ cEntityWrapperBodyShape::cEntityWrapperBodyShape(iEntityWrapperData* apData) : i
 	mpParentBody = NULL;
 	mpVBShape = NULL;
 
-	mpRelativeMatrix = NULL;
+	mmtxRelative = cMatrixf::Identity;
 
 	//mShapeType = aShapeType;
 
@@ -289,6 +289,7 @@ void cEntityWrapperBodyShape::SetParentBody(cEntityWrapperBody* apParentBody)
 		return;
 
 	mpParentBody = apParentBody;
+	if(mpParentBody==NULL) mmtxRelative = cMatrixf::Identity;
 
 	if(mpEngineEntity)
 	{

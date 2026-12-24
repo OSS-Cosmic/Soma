@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <functional>
 #include <vector>
 
@@ -42,6 +43,53 @@ remapBlend(eMaterialBlendMode mode) {
   default:
     return TranslucentMeshPipelineDesc::BLEND_ADD;
   }
+}
+
+using PixelRect = TranslucentPixelRect;
+
+// The pixels a world AABB can touch on a w x h target. False when it cannot
+// be bounded (a corner on or behind the eye plane); the caller then treats the
+// whole target as touched.
+//
+// Conservative on purpose: padded for TAA jitter and rasterization rounding,
+// and united with its own vertical mirror, so the result holds whichever way
+// up the backend stores rows (top-down or bottom-up).
+static bool projectBoundsToPixels(const cMatrixf &viewProj,
+                                  const cVector3f &mn, const cVector3f &mx,
+                                  uint32_t w, uint32_t h, PixelRect &out) {
+  float nx0 = 1e30f, ny0 = 1e30f, nx1 = -1e30f, ny1 = -1e30f;
+  for (uint32_t c = 0; c < 8; ++c) {
+    const float p[3] = {(c & 1) ? mx.x : mn.x, (c & 2) ? mx.y : mn.y,
+                        (c & 4) ? mx.z : mn.z};
+    float clip[4];
+    for (int r = 0; r < 4; ++r)
+      clip[r] = viewProj.m[r][0] * p[0] + viewProj.m[r][1] * p[1] +
+                viewProj.m[r][2] * p[2] + viewProj.m[r][3];
+    if (!(clip[3] > 1.0e-4f))
+      return false;
+    const float x = clip[0] / clip[3], y = clip[1] / clip[3];
+    if (!std::isfinite(x) || !std::isfinite(y))
+      return false;
+    nx0 = std::min(nx0, x);
+    nx1 = std::max(nx1, x);
+    ny0 = std::min(ny0, y);
+    ny1 = std::max(ny1, y);
+  }
+  constexpr int32_t kPad = 2;
+  const float fw = float(w), fh = float(h);
+  auto clampi = [](float v, int32_t lo, int32_t hi) {
+    return v < float(lo) ? lo : (v > float(hi) ? hi : int32_t(v));
+  };
+  out.x0 = clampi(std::floor((nx0 * 0.5f + 0.5f) * fw) - kPad, 0, int32_t(w));
+  out.x1 = clampi(std::ceil((nx1 * 0.5f + 0.5f) * fw) + kPad, 0, int32_t(w));
+  // Top-down rows: NDC +1 is row 0.
+  const int32_t ya = clampi(std::floor((0.5f - ny1 * 0.5f) * fh) - kPad, 0, int32_t(h));
+  const int32_t yb = clampi(std::ceil((0.5f - ny0 * 0.5f) * fh) + kPad, 0, int32_t(h));
+  // Its mirror, for bottom-up storage.
+  const int32_t ma = int32_t(h) - yb, mb = int32_t(h) - ya;
+  out.y0 = std::min(ya, ma);
+  out.y1 = std::max(yb, mb);
+  return true;
 }
 
 // Every translucent indirect command occupies a VkDrawIndexedIndirectCommand
@@ -148,14 +196,8 @@ void cStandardTranslucentPass::DestroyData() {
   m_loaded = false;
 }
 
-bool cStandardTranslucentPass::Draw(
-    cGraphics::FrameContext *frame, cViewport::StandardViewportState *state,
-    uint32_t imageIndex, std::span<iRenderable *> renderables,
-    cFrustum *frustum, cWorld *world,
-    RIProgram::DescriptorBinding *frameBinding,
-    RIProgram::DescriptorBinding *fogBinding,
-    const OcclusionCull *cullInput) {
-  ZoneScopedN("cStandardTranslucentPass::Draw");
+bool cStandardTranslucentPass::MakeTargets(
+    cViewport::StandardViewportState *state, uint32_t imageIndex, Targets &out) {
   if (!state || imageIndex >= RI_MAX_SWAPCHAIN_IMAGES ||
       state->renderTarget[imageIndex].isEmpty() ||
       state->renderTargetAttachmentView[imageIndex].isEmpty() ||
@@ -165,34 +207,45 @@ bool cStandardTranslucentPass::Draw(
       state->translucentSceneCopy[imageIndex].isEmpty() ||
       state->translucentSceneCopyView[imageIndex].isEmpty())
     return false;
-  Targets targets;
-  targets.color = state->renderTarget[imageIndex].Get();
-  targets.colorAttachmentView =
+  out.color = state->renderTarget[imageIndex].Get();
+  out.colorAttachmentView =
       state->renderTargetAttachmentView[imageIndex].Get();
-  targets.depth = state->depthTextures[imageIndex].Get();
-  targets.depthAttachmentView = state->depthView[imageIndex].Get();
-  targets.depthSampleView = state->depthSampleView[imageIndex].Get();
-  targets.sceneCopy = state->translucentSceneCopy[imageIndex].Get();
-  targets.sceneCopyView = state->translucentSceneCopyView[imageIndex].Get();
-  targets.sceneCopyInitialized =
+  out.depth = state->depthTextures[imageIndex].Get();
+  out.depthAttachmentView = state->depthView[imageIndex].Get();
+  out.depthSampleView = state->depthSampleView[imageIndex].Get();
+  out.sceneCopy = state->translucentSceneCopy[imageIndex].Get();
+  out.sceneCopyView = state->translucentSceneCopyView[imageIndex].Get();
+  out.sceneCopyInitialized =
       &state->translucentSceneCopyInitialized[imageIndex];
-  targets.width = state->width;
-  targets.height = state->height;
-  targets.slotSalt =
+  out.width = state->width;
+  out.height = state->height;
+  out.slotSalt =
       hash_u64(HASH_INITIAL_VALUE, reinterpret_cast<uintptr_t>(state));
+  return true;
+}
+
+bool cStandardTranslucentPass::Draw(
+    cGraphics::FrameContext *frame, cViewport::StandardViewportState *state,
+    uint32_t imageIndex, std::span<iRenderable *> renderables,
+    cFrustum *frustum, cWorld *world,
+    RIProgram::DescriptorBinding *frameBinding,
+    RIProgram::DescriptorBinding *fogBinding,
+    const OcclusionCull *cullInput) {
+  Targets targets;
+  if (!MakeTargets(state, imageIndex, targets))
+    return false;
   return Draw(frame, targets, renderables, frustum, world, frameBinding,
               fogBinding, cullInput);
 }
 
-bool cStandardTranslucentPass::Draw(
+bool cStandardTranslucentPass::Prepare(
     cGraphics::FrameContext *frame, const Targets &targets,
     std::span<iRenderable *> renderables, cFrustum *frustum, cWorld *world,
-    RIProgram::DescriptorBinding *frameBinding,
-    RIProgram::DescriptorBinding *fogBinding,
-    const OcclusionCull *cullInput) {
-  ZoneScopedN("cStandardTranslucentPass::Draw");
+    const OcclusionCull *cullInput, Prepared &out) {
+  ZoneScopedN("cStandardTranslucentPass::Prepare");
+  out = Prepared{};
+  out.targets = targets;
   if (!m_loaded || !m_program || !frame || !frustum || !world ||
-      !frameBinding ||
       targets.width == 0 || targets.height == 0 || targets.width > 32767 ||
       targets.height > 32767 || !targets.color ||
       !targets.colorAttachmentView || !targets.depth ||
@@ -222,22 +275,7 @@ bool cStandardTranslucentPass::Draw(
   if (meshes.empty())
     return true;
 
-  RICmd *cmd = &mpGraphics->primary.cmds[0];
-  RITexture *target = targets.color;
   RITexture *copy = targets.sceneCopy;
-  RITextureView *targetView = targets.colorAttachmentView;
-  RITextureView *copyView = targets.sceneCopyView;
-
-  // Resolve every descriptor and sampler before recording any transition. A
-  // failed pass must leave both attachments in the caller's readable state.
-  if (frameBinding->descriptor.isEmpty() || !fogBinding ||
-      fogBinding->descriptor.isEmpty())
-    return false;
-  auto sceneColorSampler = mpGraphics->resolve_filter_descriptor(
-      eTextureWrap_ClampToEdge, eTextureWrap_ClampToEdge,
-      eTextureWrap_ClampToEdge, eTextureFilter_Bilinear);
-  if (!sceneColorSampler)
-    return false;
 
   // Fixed-function vertex input reads the uploaded VB buffers. Upload before
   // submitObject publishes handles and before any rendering scope binds them.
@@ -247,23 +285,9 @@ bool cStandardTranslucentPass::Draw(
       vb->SubmitToGPU(&mpGraphics->device);
   }
 
-  struct DrawItem {
-    iRenderable *object;
-    cMaterial *material;
-    uint32_t materialId;
-    uint32_t slot;
-    bool refractive;
-    // cStandardLightLevelProbes index, or one of its kNoSensor / kPending.
-    uint32_t lightProbeIndex;
-    // Filled by the cull pre-pass below. kNoCommand means "draw directly",
-    // which is what every item gets when there is no cull this frame.
-    uint32_t commandSlot = UINT32_MAX;
-    bool indexed = false;
-  };
-  static constexpr uint32_t kNoCommand = UINT32_MAX;
-  std::vector<DrawItem> items;
-  items.reserve(meshes.size());
   const hash_t paneSalt = targets.slotSalt;
+  const cMatrixf viewProj =
+      cMath::MatrixMul(frustum->GetProjectionMatrix(), frustum->GetViewMatrix());
   for (iRenderable *object : meshes) {
     // Legacy RendererDeferred skips a translucent whose viewport update fails.
     if (!object->UpdateGraphicsForViewport(frustum, 0.0f))
@@ -313,14 +337,19 @@ bool cStandardTranslucentPass::Draw(
     const bool refractive = copy != nullptr &&
                             iRenderer::GetRefractionEnabled() &&
                             material->HasRefraction();
-    items.push_back(
-        {object, material, materialId, slot, refractive, lightProbeIndex});
+    DrawItem item{object, material, materialId, slot, refractive,
+                  lightProbeIndex};
+    // A force field displaces vertices in the vertex shader, outside the
+    // bounds, so such an item is never given a footprint.
+    if (cBoundingVolume *bounds = object->GetBoundingVolume();
+        bounds && objectData.forceFieldConfig.z <= 0.0f)
+      item.rectValid = projectBoundsToPixels(viewProj, bounds->GetMin(),
+                                             bounds->GetMax(), targets.width,
+                                             targets.height, item.rect);
+    out.items.push_back(item);
   }
-  if (items.empty())
+  if (out.items.empty())
     return true;
-  // submitObject writes staged global records; publish them before any draw
-  // scope begins so the translucent pass never submits descriptors mid-render.
-  mpGraphics->globalset->flushMirrors(&mpGraphics->device);
 
   // ---------------------------------------------------------------------
   // GPU occlusion cull.
@@ -336,12 +365,11 @@ bool cStandardTranslucentPass::Draw(
   // falls back to direct draws rather than culling part of the list.
   // ---------------------------------------------------------------------
   uint32_t commandCount = 0;
-  bool cullDispatched = false;
   const OcclusionCull emptyCull{};
   const OcclusionCull &cull = cullInput ? *cullInput : emptyCull;
   if (cull.IsUsable()) {
     bool fits = true;
-    for (DrawItem &item : items) {
+    for (DrawItem &item : out.items) {
       auto *vb = static_cast<cVertexBuffer *>(item.object->GetVertexBuffer());
       // Exactly what bindVertexStreams decides below, from the same source.
       item.indexed = vb->GetIndexRIBuffer() != nullptr;
@@ -429,27 +457,67 @@ bool cStandardTranslucentPass::Draw(
         cull.groupSlots[group].tileIndex = cull.tileBase;
         cull.groupSlots[group].candidateOffset = group * kStandardCullGroupSize;
       }
-      // Publish the command words just written before the kernel rewrites
-      // their instanceCount. Slots are 5 words and start at commandBase.
-      if (cull.flushCommands) {
-        constexpr uint64_t kSlotBytes =
-            sizeof(VkDrawIndexedIndirectCommand);
-        cull.flushCommands(uint64_t(cull.commandBase) * kSlotBytes,
-                           uint64_t(commandCount) * kSlotBytes);
-      }
-      cullDispatched = cull.pass->Dispatch(
-          cmd, mpGraphics->frameIndex, cull.buffers, cull.tileBase, 1,
-          cull.groupBase, groupCount, kStandardCullModeInstanceMask);
-    }
-    if (!cullDispatched) {
-      for (DrawItem &item : items)
-        item.commandSlot = kNoCommand;
+      out.cull = cull;
+      out.commandCount = commandCount;
+      out.groupCount = groupCount;
+      out.cullWritten = true;
     }
   }
+  if (!out.cullWritten)
+    for (DrawItem &item : out.items)
+      item.commandSlot = kNoCommand;
 
+  // The copy is bound for every draw; give a never-written copy a defined
+  // layout now, while no rendering scope is open.
+  if (copy && targets.sceneCopyInitialized &&
+      !*targets.sceneCopyInitialized) {
+    transition(mpGraphics, copy, RI_RESOURCE_STATE_UNDEFINED,
+               RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_NONE,
+               RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR);
+    *targets.sceneCopyInitialized = true;
+  }
+  return true;
+}
+
+void cStandardTranslucentPass::Cull(Prepared &p) {
+  if (p.cullWritten) {
+    RICmd *cmd = &mpGraphics->primary.cmds[0];
+    // Publish the command words just written before the kernel rewrites
+    // their instanceCount. Slots are 5 words and start at commandBase.
+    // Flush and dispatch stay paired: the flush hands the buffer to the
+    // kernel and the kernel hands it to the draw.
+    if (p.cull.flushCommands) {
+      constexpr uint64_t kSlotBytes = sizeof(VkDrawIndexedIndirectCommand);
+      p.cull.flushCommands(uint64_t(p.cull.commandBase) * kSlotBytes,
+                           uint64_t(p.commandCount) * kSlotBytes);
+    }
+    p.cullDispatched = p.cull.pass->Dispatch(
+        cmd, mpGraphics->frameIndex, p.cull.buffers, p.cull.tileBase, 1,
+        p.cull.groupBase, p.groupCount, kStandardCullModeInstanceMask);
+  }
+  if (!p.cullDispatched)
+    for (DrawItem &item : p.items)
+      item.commandSlot = kNoCommand;
+}
+
+bool cStandardTranslucentPass::BuildBindings(
+    const Targets &targets, cWorld *world,
+    RIProgram::DescriptorBinding *frameBinding,
+    RIProgram::DescriptorBinding *fogBinding,
+    std::vector<RIProgram::DescriptorBinding> &out) {
+  out.clear();
+  if (!frameBinding || frameBinding->descriptor.isEmpty() || !fogBinding ||
+      fogBinding->descriptor.isEmpty() || !targets.sceneCopyView ||
+      !targets.depthSampleView)
+    return false;
+  auto sceneColorSampler = mpGraphics->resolve_filter_descriptor(
+      eTextureWrap_ClampToEdge, eTextureWrap_ClampToEdge,
+      eTextureWrap_ClampToEdge, eTextureFilter_Bilinear);
+  if (!sceneColorSampler)
+    return false;
   RIProgram::DescriptorBinding sceneBinding(
       "sceneColorInput",
-      RIDescriptor::sampledImage(&mpGraphics->device, copyView,
+      RIDescriptor::sampledImage(&mpGraphics->device, targets.sceneCopyView,
                                  RI_RESOURCE_STATE_SHADER_RESOURCE));
   // The descriptor must declare the state the barrier below actually
   // establishes (DEPTH_READ | SHADER_RESOURCE). DEPTH_READ alone still selects
@@ -462,60 +530,63 @@ bool cStandardTranslucentPass::Draw(
           &mpGraphics->device, targets.depthSampleView,
           static_cast<RIResourceState_e>(RI_RESOURCE_STATE_DEPTH_READ |
                                          RI_RESOURCE_STATE_SHADER_RESOURCE)));
-  std::vector<RIProgram::DescriptorBinding> bindings;
-  bindings.reserve(11);
-  bindings.push_back(*frameBinding);
+  out.reserve(11);
+  out.push_back(*frameBinding);
   if (fogBinding)
-    bindings.push_back(*fogBinding);
-  bindings.push_back(sceneBinding);
-  bindings.push_back(sceneDepthBinding);
-  bindings.emplace_back("sceneColorSampler", *sceneColorSampler);
+    out.push_back(*fogBinding);
+  out.push_back(sceneBinding);
+  out.push_back(sceneDepthBinding);
+  out.emplace_back("sceneColorSampler", *sceneColorSampler);
 
   // All descriptors are resolved before recording attachment transitions. The
   // copy is sampled by every translucent draw, including the first
   // non-refractive one; refractive draws overwrite it only between scopes.
-  for (const auto &binding : bindings)
+  for (const auto &binding : out)
     if (binding.descriptor.isEmpty())
       return false;
   // One lighting model: lit translucents shade the world's light buffers.
   // Appended after the check above, whose empty-descriptor rule they opt out of.
-  AppendWorldLightBindings(bindings, world);
-  if (!cStandardRadianceCascades::AppendSampleBindings(mpGraphics, m_rcTargets, bindings)) return false;
+  AppendWorldLightBindings(out, world);
+  if (!cStandardRadianceCascades::AppendSampleBindings(mpGraphics, m_rcTargets, out)) return false;
   if (m_lightLevelProbes)
-    m_lightLevelProbes->AppendBinding(bindings);
+    m_lightLevelProbes->AppendBinding(out);
   else
-    cStandardLightLevelProbes(mpGraphics).AppendBinding(bindings);
-  transition(mpGraphics, target, RI_RESOURCE_STATE_SHADER_RESOURCE,
-             RI_RESOURCE_STATE_RENDER_TARGET_READ, RI_STAGE_FRAGMENT,
-             RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR);
-  transition(mpGraphics, targets.depth, RI_RESOURCE_STATE_SHADER_RESOURCE,
-             (RI_RESOURCE_STATE_DEPTH_READ | RI_RESOURCE_STATE_SHADER_RESOURCE),
-             RI_STAGE_FRAGMENT, RI_STAGE_ALL_GRAPHICS, RI_BARRIER_ASPECT_DEPTH);
-  if (copy && targets.sceneCopyInitialized &&
-      !*targets.sceneCopyInitialized) {
-    transition(mpGraphics, copy, RI_RESOURCE_STATE_UNDEFINED,
-               RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_NONE,
-               RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR);
-    *targets.sceneCopyInitialized = true;
-  }
+    cStandardLightLevelProbes(mpGraphics).AppendBinding(out);
+  return true;
+}
 
-  auto begin = [&]() {
-    RIRenderingAttachment color = {};
-    color.view = *targetView;
-    color.loadOp = RI_ATTACHMENT_LOAD_OP_LOAD;
-    color.storeOp = RI_ATTACHMENT_STORE_OP_STORE;
-    RIRenderingAttachment depth = {};
-    depth.view = *targets.depthAttachmentView;
-    depth.loadOp = RI_ATTACHMENT_LOAD_OP_LOAD;
-    depth.storeOp = RI_ATTACHMENT_STORE_OP_STORE;
-    depth.readOnly = true;
-    RIBeginRenderingDesc desc = {};
-    desc.renderArea.width = static_cast<int16_t>(targets.width);
-    desc.renderArea.height = static_cast<int16_t>(targets.height);
-    desc.colorCount = 1;
-    desc.colors = &color;
-    desc.depthStencil = &depth;
-    cmd->vk_d3d12_beginRendering(&mpGraphics->device, desc);
+bool cStandardTranslucentPass::Record(
+    Prepared &p, cWorld *world, RIProgram::DescriptorBinding *frameBinding,
+    RIProgram::DescriptorBinding *fogBinding,
+    const std::function<void()> &beginScope,
+    const std::function<void()> &endScope) {
+  ZoneScopedN("cStandardTranslucentPass::Record");
+  if (p.items.empty())
+    return true;
+  const Targets &targets = p.targets;
+  std::vector<RIProgram::DescriptorBinding> bindings;
+  if (!BuildBindings(targets, world, frameBinding, fogBinding, bindings))
+    return false;
+  RICmd *cmd = &mpGraphics->primary.cmds[0];
+  RITexture *target = targets.color;
+  RITexture *copy = targets.sceneCopy;
+  const OcclusionCull &cull = p.cull;
+  // Push `reflectionOnly` word: bit 0 reflection-only draw, bits 1..7 the
+  // debug-window mask, bit 8 the light grid is valid this frame.
+  constexpr uint32_t kPushLightGrid = 1u << 8;
+  // translucentDebugMask bit 4: always copy the whole target (A/B check of the
+  // dirty-rect copy below).
+  constexpr uint32_t kDebugFullRefractionCopy = 1u << 4;
+  const uint32_t pushFlags =
+      (mpGraphics->translucentDebugMask << 1) |
+      (m_lightGridBuilt ? kPushLightGrid : 0u);
+  const bool forceFullCopy =
+      (mpGraphics->translucentDebugMask & kDebugFullRefractionCopy) != 0u;
+  RIGpuProfiler *profiler = &mpGraphics->profiler;
+
+  // Everything this pass needs in an open scope it may share with others:
+  // viewport, scissor and its descriptor sets.
+  auto bindState = [&]() {
     RIViewport viewport = {};
     viewport.x = 0.0f;
     viewport.y = static_cast<float>(targets.height);
@@ -538,19 +609,36 @@ bool cStandardTranslucentPass::Draw(
         cmd, &mpGraphics->globalset->m_bindlessSet, 0);
     m_program->bindDescriptors(&mpGraphics->device, cmd, mpGraphics->frameIndex,
                                bindings.data(), bindings.size());
+    profiler->beginScope(cmd, "translucent.draws");
   };
-  begin();
+  bindState();
+
+  // The scene copy holds the target exactly, except inside `dirty`: the union
+  // of what was drawn since the last copy. Each refractive draw needs the copy
+  // current, so only that region has to be refreshed. Whatever was in the copy
+  // when this pass started is stale, so the first refresh is the full target.
+  bool copyCurrent = false;
+  bool dirtyAll = false;
+  PixelRect dirty;
+  uint32_t copiesFull = 0, copiesRect = 0, copiesSkipped = 0;
+  uint64_t copiedPixels = 0;
 
   uint32_t recordedDraw = 0;
-  for (const DrawItem &item : items) {
+  for (const DrawItem &item : p.items) {
     iRenderable *object = item.object;
     cMaterial *material = item.material;
     const bool refractive = item.refractive;
-    if (refractive) {
+    const bool needCopy = refractive && (!copyCurrent || dirtyAll ||
+                                         !dirty.empty() || forceFullCopy);
+    if (refractive && !needCopy)
+      ++copiesSkipped;
+    if (needCopy) {
       // The active rendering scope must be closed before the image copy. The
       // copy is taken after all earlier sorted meshes, so overlap sees the
       // exact preceding composite rather than a frame-global stale snapshot.
-      cmd->vk_d3d12_endRendering(&mpGraphics->device);
+      profiler->endScope(cmd);
+      endScope();
+      profiler->beginScope(cmd, "translucent.refractionCopy");
       transition(mpGraphics, target, RI_RESOURCE_STATE_RENDER_TARGET_READ,
                  RI_RESOURCE_STATE_COPY_SRC, RI_STAGE_FRAGMENT, RI_STAGE_COPY,
                  RI_BARRIER_ASPECT_COLOR);
@@ -561,14 +649,29 @@ bool cStandardTranslucentPass::Draw(
       image.width = targets.width;
       image.height = targets.height;
       image.depth = 1;
+      if (copyCurrent && !dirtyAll && !forceFullCopy) {
+        image.srcX = image.dstX = dirty.x0;
+        image.srcY = image.dstY = dirty.y0;
+        image.width = uint32_t(dirty.x1 - dirty.x0);
+        image.height = uint32_t(dirty.y1 - dirty.y0);
+        ++copiesRect;
+      } else {
+        ++copiesFull;
+      }
+      copiedPixels += uint64_t(image.width) * image.height;
       cmd->copyImage(&mpGraphics->device, target, copy, image);
+      copyCurrent = true;
+      dirtyAll = false;
+      dirty = PixelRect{};
       transition(mpGraphics, copy, RI_RESOURCE_STATE_COPY_DST,
                  RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_COPY,
                  RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR);
       transition(mpGraphics, target, RI_RESOURCE_STATE_COPY_SRC,
                  RI_RESOURCE_STATE_RENDER_TARGET_READ, RI_STAGE_COPY,
                  RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR);
-      begin();
+      profiler->endScope(cmd);
+      beginScope();
+      bindState();
     }
 
     recordedDraw = 0;
@@ -579,6 +682,11 @@ bool cStandardTranslucentPass::Draw(
             static_cast<cVertexBuffer *>(object->GetVertexBuffer()),
             &vertexMask, &indexed))
       continue;
+    // This item writes its footprint (or, without one, possibly anything).
+    if (item.rectValid)
+      dirty.unite(item.rect);
+    else
+      dirtyAll = true;
     struct Push {
       uint32_t blendMode;
       float sceneAlpha;
@@ -593,7 +701,7 @@ bool cStandardTranslucentPass::Draw(
     // guard, not an expectation: the command's layout is chosen from `indexed`
     // and a disagreement would submit the wrong five words.
     const bool culled =
-        cullDispatched && item.commandSlot != kNoCommand && item.indexed == indexed;
+        p.cullDispatched && item.commandSlot != kNoCommand && item.indexed == indexed;
     auto drawWith = [&](eMaterialBlendMode blendMode, bool reflectionOnly) {
       // Refractive surfaces blend in the shader against the scene copy, as
       // the legacy renderer's eMaterialBlendMode_None refraction draw did.
@@ -609,7 +717,7 @@ bool cStandardTranslucentPass::Draw(
                 1.0f,
                 refractive ? 1u : 0u,
                 item.lightProbeIndex,
-                (reflectionOnly ? 1u : 0u) | (mpGraphics->translucentDebugMask << 1),
+                (reflectionOnly ? 1u : 0u) | pushFlags,
                 {targets.clipPlane.a, targets.clipPlane.b, targets.clipPlane.c,
                  targets.clipPlane.d}};
       cmd->vk_d3d12_setPushConstants(&mpGraphics->device, *m_program, 0,
@@ -647,8 +755,81 @@ bool cStandardTranslucentPass::Draw(
     if (!refractive && material->GetImage(eMaterialTexture_CubeMap))
       drawWith(eMaterialBlendMode_Add, true);
   }
-  cmd->vk_d3d12_endRendering(&mpGraphics->device);
-  transition(mpGraphics, target, RI_RESOURCE_STATE_RENDER_TARGET_READ,
+  profiler->endScope(cmd);
+  TracyPlot("translucent.items", int64_t(p.items.size()));
+  TracyPlot("translucent.copiesFull", int64_t(copiesFull));
+  TracyPlot("translucent.copiesRect", int64_t(copiesRect));
+  TracyPlot("translucent.copiesSkipped", int64_t(copiesSkipped));
+  TracyPlot("translucent.copiedMPixels", double(copiedPixels) * 1.0e-6);
+  (void)copiesSkipped;
+  (void)copiedPixels;
+  return true;
+}
+
+bool cStandardTranslucentPass::Draw(
+    cGraphics::FrameContext *frame, const Targets &targets,
+    std::span<iRenderable *> renderables, cFrustum *frustum, cWorld *world,
+    RIProgram::DescriptorBinding *frameBinding,
+    RIProgram::DescriptorBinding *fogBinding,
+    const OcclusionCull *cullInput) {
+  ZoneScopedN("cStandardTranslucentPass::Draw");
+  if (!frameBinding)
+    return false;
+  Prepared prepared;
+  if (!Prepare(frame, targets, renderables, frustum, world, cullInput, prepared))
+    return false;
+  if (prepared.items.empty())
+    return true;
+  // Resolve every descriptor before recording any transition. A failed pass
+  // must leave both attachments in the caller's readable state.
+  {
+    std::vector<RIProgram::DescriptorBinding> check;
+    if (!BuildBindings(targets, world, frameBinding, fogBinding, check))
+      return false;
+  }
+  // submitObject writes staged global records; publish them before any draw
+  // scope begins so the translucent pass never submits descriptors mid-render.
+  mpGraphics->globalset->flushMirrors(&mpGraphics->device);
+  {
+    RIGpuScope _gsCull(&mpGraphics->profiler, &mpGraphics->primary.cmds[0],
+                       "translucent.cull");
+    Cull(prepared);
+  }
+
+  RICmd *cmd = &mpGraphics->primary.cmds[0];
+  transition(mpGraphics, targets.color, RI_RESOURCE_STATE_SHADER_RESOURCE,
+             RI_RESOURCE_STATE_RENDER_TARGET_READ, RI_STAGE_FRAGMENT,
+             RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR);
+  transition(mpGraphics, targets.depth, RI_RESOURCE_STATE_SHADER_RESOURCE,
+             (RI_RESOURCE_STATE_DEPTH_READ | RI_RESOURCE_STATE_SHADER_RESOURCE),
+             RI_STAGE_FRAGMENT, RI_STAGE_ALL_GRAPHICS, RI_BARRIER_ASPECT_DEPTH);
+  auto begin = [&]() {
+    RIRenderingAttachment color = {};
+    color.view = *targets.colorAttachmentView;
+    color.loadOp = RI_ATTACHMENT_LOAD_OP_LOAD;
+    color.storeOp = RI_ATTACHMENT_STORE_OP_STORE;
+    RIRenderingAttachment depth = {};
+    depth.view = *targets.depthAttachmentView;
+    depth.loadOp = RI_ATTACHMENT_LOAD_OP_LOAD;
+    depth.storeOp = RI_ATTACHMENT_STORE_OP_STORE;
+    depth.readOnly = true;
+    RIBeginRenderingDesc desc = {};
+    desc.renderArea.width = static_cast<int16_t>(targets.width);
+    desc.renderArea.height = static_cast<int16_t>(targets.height);
+    desc.colorCount = 1;
+    desc.colors = &color;
+    desc.depthStencil = &depth;
+    cmd->vk_d3d12_beginRendering(&mpGraphics->device, desc);
+    cmd->mtl_beginRecording(&mpGraphics->device, desc);
+  };
+  auto end = [&]() {
+    cmd->vk_d3d12_endRendering(&mpGraphics->device);
+    cmd->mtl_endRecording(&mpGraphics->device);
+  };
+  begin();
+  Record(prepared, world, frameBinding, fogBinding, begin, end);
+  end();
+  transition(mpGraphics, targets.color, RI_RESOURCE_STATE_RENDER_TARGET_READ,
              RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT,
              RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR);
   transition(mpGraphics, targets.depth,

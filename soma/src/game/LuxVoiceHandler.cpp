@@ -42,6 +42,14 @@ namespace
 		return cString::ToString(n);
 	}
 
+	// The mesh a 3D voice comes from, or NULL.
+	cMeshEntity* VoiceMesh(const cLuxVoicePlayingSound& aVoice)
+	{
+		cLuxMap *pMap = CurrentMap();
+		iLuxEntity *pEntity = pMap && aVoice.msSourceEntity != "" ? pMap->GetEntityByName(aVoice.msSourceEntity) : NULL;
+		return pEntity ? pEntity->GetMeshEntity() : NULL;
+	}
+
 	float StepToward(float afX, float afDest, float afStep)
 	{
 		if(afX < afDest) return std::min(afX + afStep, afDest);
@@ -76,6 +84,23 @@ namespace
 
 //-----------------------------------------------------------------------
 
+asIScriptFunction* LuxFindScriptCallback(asIScriptModule *apModule, asIScriptObject **apObject, const tString& asFunc,
+										 const tString& asRet, const tString& asParams, tString *apDecl)
+{
+	bool bGlobal = asFunc.find('$') != tString::npos;
+	tString sName = asFunc;
+	sName.erase(std::remove(sName.begin(), sName.end(), '$'), sName.end());
+	const tString sDecl = asRet + " " + sName + "(" + asParams + ")";
+	if(apDecl) *apDecl = sDecl;
+
+	asIScriptFunction *pFunc = NULL;
+	if(bGlobal==false && *apObject) pFunc = (*apObject)->GetObjectType()->GetMethodByDecl(sDecl.c_str());
+	if(pFunc) return pFunc;
+
+	*apObject = NULL;
+	return apModule->GetFunctionByDecl(sDecl.c_str());
+}
+
 bool LuxCallMapScript(const tString& asRet, const tString& asFunc, const tString& asParams,
 					  const std::function<void(asIScriptContext*)>& aSetArgs, bool *apRetBool)
 {
@@ -84,19 +109,9 @@ bool LuxCallMapScript(const tString& asRet, const tString& asFunc, const tString
 	cSqScript *pScript = dynamic_cast<cSqScript*>(pMap->GetScript());
 	if(pScript==NULL || pScript->GetModule()==NULL) return false;
 
-	bool bGlobal = asFunc.find('$') != tString::npos;
-	tString sName = asFunc;
-	sName.erase(std::remove(sName.begin(), sName.end(), '$'), sName.end());
-	tString sDecl = asRet + " " + sName + "(" + asParams + ")";
-
-	asIScriptObject *pObject = bGlobal ? NULL : pScript->GetScriptObject();
-	asIScriptFunction *pFunc = NULL;
-	if(pObject) pFunc = pObject->GetObjectType()->GetMethodByDecl(sDecl.c_str());
-	if(pFunc==NULL)
-	{
-		pObject = NULL;
-		pFunc = pScript->GetModule()->GetFunctionByDecl(sDecl.c_str());
-	}
+	tString sDecl;
+	asIScriptObject *pObject = pScript->GetScriptObject();
+	asIScriptFunction *pFunc = LuxFindScriptCallback(pScript->GetModule(), &pObject, asFunc, asRet, asParams, &sDecl);
 	if(pFunc==NULL)
 	{
 		HPL_Error("Game", false, "Could not find script callback '%s' in map '%s'", sDecl.c_str(), pMap->GetName().c_str());
@@ -349,12 +364,61 @@ void cLuxVoiceSceneInstance::PlaySoundVoice(cLuxVoiceSound *apSound)
 	bool bFound = Interface<cEngine>::Get()->GetResources()->GetFileSearcher()->GetFilePath(cString::GetFileName(sFile)) != _W("");
 	cLuxVoiceCharacter *c = apSound->mpLine->mpCharacter;
 	float fVol = apSound->mfVolume * (c ? c->mfVolume : 1.0f) * mpScene->mfVolume;
-	if(bFound && StartSound(mVoice, apSound, cString::GetFileName(sFile), fVol)) return;
+	if(bFound && StartSound(mVoice, apSound, cString::GetFileName(sFile), fVol))
+	{
+		StartLipsync(sFile);
+		return;
+	}
 
 	HPL_Info("Game", "Missing voice file: '%s'", sFile.c_str());
 	mbVoiceMissing = true;
 	mfFakeDuration = (float)mpHandler->GetText(apSound).length() * 0.09f + 0.5f;
 	mfFakeElapsed = 0;
+}
+
+// Retail cLuxVoiceSceneInstance::PlayLipsync
+void cLuxVoiceSceneInstance::StartLipsync(const tString& asVoiceFile)
+{
+	cMeshEntity *pMesh = VoiceMesh(mVoice);
+	if(pMesh==NULL || pMesh->GetAnimationStateNum() < 2) return;
+	cActorAnimController *pController = pMesh->GetActorAnimController();
+	if(pController->HasVisemes()==false) return;
+
+	// A line without a track must not keep the mouth of the previous one.
+	pController->StopLipsync();
+
+	const tString sName = cString::SetFileExt(cString::GetFileName(asVoiceFile), "anno");
+	const tWString sPath = Interface<cEngine>::Get()->GetResources()->GetFileSearcher()->GetFilePath(
+		cString::GetFilePath(asVoiceFile) + "lipsync/" + sName);
+	if(sPath==_W("")) return;
+
+	std::vector<uint8_t> vData;
+	if(FILE *pFile = cPlatform::OpenFile(sPath, _W("rb")))
+	{
+		uint8_t vBuffer[4096];
+		for(size_t lRead; (lRead = fread(vBuffer, 1, sizeof(vBuffer), pFile)) > 0;)
+			vData.insert(vData.end(), vBuffer, vBuffer + lRead);
+		fclose(pFile);
+	}
+
+	auto pLipsync = std::make_shared<cLipsync>();
+	std::string sError;
+	if(pLipsync->Load(std::move(vData), &sError)==false)
+	{
+		HPL_Warning("Game", false, "Could not load lipsync '%s': %s", sName.c_str(), sError.c_str());
+		return;
+	}
+	pController->BeginLipsync(pLipsync);
+}
+
+// Retail cLuxVoiceSceneInstance::FadeOutLipsync: one that is about to end is left alone.
+void cLuxVoiceSceneInstance::StopLipsync()
+{
+	if(mVoice.IsValid()==false) return; // Another voice may be using the mouth by now
+	cMeshEntity *pMesh = VoiceMesh(mVoice);
+	if(pMesh==NULL || pMesh->GetAnimationStateNum() < 2) return;
+	cActorAnimController *pController = pMesh->GetActorAnimController();
+	if(pController->GetLipsyncTimeLeft() > 0.5f) pController->StopLipsync();
 }
 
 void cLuxVoiceSceneInstance::PlaySoundEffect(cLuxVoiceSound *apSound)
@@ -383,6 +447,7 @@ void cLuxVoiceSceneInstance::FadeOutSoundsPlaying()
 {
 	mlstSoundQueue.clear();
 	mbVoiceMissing = false;
+	StopLipsync();
 	mEffect.FadeOut(mpHandler->mfExtraEffectFadeOutSpeed);
 	mVoice.FadeOut(mpHandler->mfVoiceFadeOutSpeed);
 	mSecond.FadeOut(mpHandler->mfVoiceFadeOutSpeed);
@@ -1003,6 +1068,8 @@ tWString cLuxVoiceHandler::GetText(cLuxVoiceSound *apSound)
 
 void cLuxVoiceHandler::Update(float afTimeStep)
 {
+	if(Interface<cLuxBase>::Get()->GetGamePaused()) return;
+
 	mlActiveCount = 0;
 	for(size_t i=0; i<mvSceneInstances.size(); ++i)
 	{

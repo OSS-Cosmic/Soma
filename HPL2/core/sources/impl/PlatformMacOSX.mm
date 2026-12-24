@@ -76,11 +76,22 @@ namespace hpl {
 
 		NSFileManager *fm = [NSFileManager defaultManager];
 
+		// SOMA's editors are built into the game directory.
+		const tString sDataDir = cPlatform::GetDataDir();
+		NSString *dataDir = [NSString stringWithUTF8String:sDataDir.c_str()];
+		if ([fm fileExistsAtPath:[dataDir stringByAppendingPathComponent:@"resources.cfg"]])
+		{
+			[fm changeCurrentDirectoryPath:dataDir];
+			[pool drain];
+			return sDataDir;
+		}
+
 		tString path = "";
 
 		NSArray *bundleIDs = [NSArray arrayWithObjects:@"com.frictionalgames.Amnesia", @"com.frictionalgames.AmnesiaSteam", nil];
 		for (NSString *bundleID in bundleIDs) {
-			NSString *amnesiaBundle = amnesiaBundle = getBundlePathForBundleID(bundleID);
+			NSString *amnesiaBundle = getBundlePathForBundleID(bundleID);
+			if (amnesiaBundle == nil) continue;
 
 			NSString *gamePath = getGamePathForBundle([NSBundle bundleWithPath: amnesiaBundle]);
 			if ([fm fileExistsAtPath:[gamePath stringByAppendingPathComponent:@"resources.cfg"]])

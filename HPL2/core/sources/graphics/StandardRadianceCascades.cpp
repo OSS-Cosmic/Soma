@@ -50,7 +50,7 @@ StandardRadianceCascadeTargets::~StandardRadianceCascadeTargets() {
     return;
   for (Image *image : {&lightLobe, &lobeSpatial[0], &lobeSpatial[1], &indirectHistory[0], &indirectHistory[1], &indirectSpatial[0],
                        &indirectSpatial[1], &directIds[0], &directIds[1], &directHistory[0], &directHistory[1],
-                       &directMeta[0], &directMeta[1], &directSpatial[0], &directSpatial[1]}) {
+                       &directMeta[0], &directMeta[1], &directSpatial[0], &directSpatial[1], &directShare}) {
     if (!image->storage.isEmpty())
       graphics->graphicsDefer.push(image->storage);
     if (!image->sampled.isEmpty())
@@ -244,7 +244,7 @@ void cStandardRadianceCascades::ReleaseTargets(StandardRadianceCascadeTargets &t
   for (auto *image : {&targets.lightLobe, &targets.lobeSpatial[0], &targets.lobeSpatial[1], &targets.indirectHistory[0], &targets.indirectHistory[1],
                       &targets.indirectSpatial[0], &targets.indirectSpatial[1], &targets.directIds[0], &targets.directIds[1],
                       &targets.directHistory[0], &targets.directHistory[1], &targets.directMeta[0], &targets.directMeta[1],
-                      &targets.directSpatial[0], &targets.directSpatial[1]}) {
+                      &targets.directSpatial[0], &targets.directSpatial[1], &targets.directShare}) {
     if (mpGraphics) {
       if (!image->storage.isEmpty())
         mpGraphics->graphicsDefer.push(image->storage);
@@ -288,7 +288,8 @@ bool cStandardRadianceCascades::EnsureTargets(StandardRadianceCascadeTargets &ta
       !CreateImage(targets.directMeta[0], RI_FORMAT_RGBA16_SFLOAT, width, height, 2, "RC.directMeta0") ||
       !CreateImage(targets.directMeta[1], RI_FORMAT_RGBA16_SFLOAT, width, height, 2, "RC.directMeta1") ||
       !CreateImage(targets.directSpatial[0], RI_FORMAT_RGBA8_UNORM, width, height, 2, "RC.directSpatial0") ||
-      !CreateImage(targets.directSpatial[1], RI_FORMAT_RGBA8_UNORM, width, height, 2, "RC.directSpatial1")) {
+      !CreateImage(targets.directSpatial[1], RI_FORMAT_RGBA8_UNORM, width, height, 2, "RC.directSpatial1") ||
+      !CreateImage(targets.directShare, RI_FORMAT_RGBA8_UNORM, width, height, 1, "RC.directShare")) {
     ReleaseTargets(targets);
     return false;
   }
@@ -339,7 +340,7 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     for (auto *image : {&targets.lightLobe, &targets.lobeSpatial[0], &targets.lobeSpatial[1], &targets.indirectHistory[0], &targets.indirectHistory[1],
                         &targets.indirectSpatial[0], &targets.indirectSpatial[1], &targets.directIds[0], &targets.directIds[1],
                         &targets.directHistory[0], &targets.directHistory[1], &targets.directMeta[0], &targets.directMeta[1],
-                        &targets.directSpatial[0], &targets.directSpatial[1]})
+                        &targets.directSpatial[0], &targets.directSpatial[1], &targets.directShare})
       cmd->vk_d3d12_textureBarrier(RITextureBarrier(image->texture.Get(), RI_RESOURCE_STATE_UNDEFINED,
                                                     RI_RESOURCE_STATE_UNORDERED_ACCESS, RI_STAGE_NONE,
                                                     RI_STAGE_COMPUTE | RI_STAGE_FRAGMENT));
@@ -655,6 +656,7 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
       std::vector<RIProgram::DescriptorBinding> db = b;
       db.emplace_back("gRcDirectIdsOut",
                       RIDescriptor::storageImage(dev, targets.directIds[targets.current ^ 1u].storage.Get()));
+      db.emplace_back("gRcDirectShareOut", RIDescriptor::storageImage(dev, targets.directShare.storage.Get()));
       // Last frame's answers, for the rays that can be skipped
       // (constants.directSettle): `current` still names that frame.
       const auto prior = [&](const char *name, const StandardRadianceCascadeTargets::Image &image) {
@@ -710,6 +712,7 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     std::vector<RIProgram::DescriptorBinding> tb = {inputs.frameBinding, directBinding, position, normal};
     tb.emplace_back("gRcMotion", RIDescriptor::sampledImage(dev, inputs.velocity));
     tb.push_back(sampled("gRcDirectIds", targets.directIds[cur]));
+    tb.push_back(sampled("gRcDirectShare", targets.directShare));
     tb.push_back(sampled("gRcDirectIdsPrev", targets.directIds[prev]));
     tb.push_back(sampled("gRcDirectPrev", targets.directHistory[prev]));
     tb.push_back(sampled("gRcDirectMetaPrev", targets.directMeta[prev]));

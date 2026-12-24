@@ -26,6 +26,7 @@
 #include "resources/TextureManager.h"
 #include "resources/Resources.h"
 #include "scene/Camera.h"
+#include "scene/SpotClipRange.h"
 
 #include "scene/World.h"
 #include "scene/Scene.h"
@@ -145,8 +146,9 @@ namespace hpl {
 		{
 			// VK clip convention (z in [0,1]), same form as the camera path —
 			// cFrustum::UpdatePlanes extracts the near plane as row2 alone.
+			const cSpotClipRange clip = GetSpotClipRange(mfNearClipPlane, GetReach());
 			m_mtxProjection = cMath::MatrixPerspectiveProjection(
-				mfNearClipPlane, GetReach(), mfFOV, mfAspect, false);
+				clip.mfNear, clip.mfFar, mfFOV, mfAspect, false);
 
 			mbProjectionUpdated = false;
 			mbViewProjUpdated = true;
@@ -178,9 +180,10 @@ namespace hpl {
 	{
 		if(mlFrustumMatrixCount != GetTransformUpdateCount() || mbFrustumUpdated || mbProjectionUpdated)
 		{
+			const cSpotClipRange clip = GetSpotClipRange(mfNearClipPlane, GetReach());
 			mpFrustum->SetupPerspectiveProj(GetProjectionMatrix(),
 											GetViewMatrix(),
-											GetReach(),mfNearClipPlane,
+											clip.mfFar,clip.mfNear,
 											mfFOV,mfAspect,GetWorldPosition(),false);
 			mbFrustumUpdated = false;
 			mlFrustumMatrixCount = GetTransformUpdateCount();

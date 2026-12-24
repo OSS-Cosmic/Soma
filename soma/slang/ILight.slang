@@ -984,6 +984,9 @@ public extension RectLight : ILight
     public float getSpecularScale() { return specularScale; }
     public float3 getPosition() { return position; }
     public float getRadius()       { return radius; }
+    // How far the panel reaches from `position` (half its diagonal). The reach is
+    // measured from the nearest point of the panel, so culls add this.
+    public float shapeHalfSpan()   { return 0.5 * length(float2(width, height)); }
     public bool castsShadow()   { return shadowEnabled != 0u; }
     public uint getExcludeList() { return excludeList; }
     // Rect-local frame of a shading point: (x along right, y along up, z along the
@@ -1219,7 +1222,17 @@ public extension DirectionalLight : ILight
     {
         ls.Li = float3(0.0); ls.pdf = 1.0; ls.dir = float3(0,0,1); ls.distance = 0.0;
         if (radius <= 0.0 || intensity <= 0.0) return false;
-        ls.Li       = color * intensity * underwaterDirectionalTransmission();
+        if (lightMaskFactor(shadingPosW, maskCenter, maskHalfExtent) <= 0.0) return false;
+        float3 gobo = float3(1.0);
+        if (goboTextureIndex != kInvalidTextureIndex)
+        {
+            // Repeats across the world: gMaterialSampler wraps.
+            float2 uv = float2(dot(shadingPosW, goboU) + goboOffsetU,
+                               dot(shadingPosW, goboV) + goboOffsetV);
+            gobo = sampleBindless2DCone(goboTextureIndex, uv,
+                                        parallelTexLodBase(goboU, goboV, surfaceFootprintW)).rgb;
+        }
+        ls.Li       = color * intensity * gobo * underwaterDirectionalTransmission();
         ls.dir      = -direction;
         ls.distance = kDirectionalLightReach;
         return true;

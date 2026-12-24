@@ -41,6 +41,7 @@ public:
 enum eLightDirectionalFloat
 {
 	eLightDirectionalFloat_AngularRadius = LightDirectionalPropIdStart,
+	eLightDirectionalFloat_GoboSize,
 
 	eLightDirectionalFloat_LastEnum,
 };
@@ -82,6 +83,10 @@ public:
 	void SetAngularRadius(float afX);
 	inline float GetAngularRadius() const { return mfAngularRadius; }
 
+	// World size of one repeat of the gobo.
+	void SetGoboSize(float afX);
+	inline float GetGoboSize() const { return mfGoboSize; }
+
 	void DrawLightTypeSpecific(cEditorWindowViewport* apViewport, DebugDraw* apFunctions, iEditorEditMode* apEditMode, bool abIsSelected);
 
 protected:
@@ -90,6 +95,7 @@ protected:
 	//////////////////////
 	// Data
 	float mfAngularRadius;
+	float mfGoboSize;
 };
 
 //---------------------------------------------------------------------------

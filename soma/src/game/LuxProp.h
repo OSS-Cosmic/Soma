@@ -370,6 +370,13 @@ public:
 	 * MyFunc(string asProp) for Amnesia maps. Returns the animation index, -1 if not found.
 	 */
 	int PlayAnimation(const tString& asName, float afFadeTime, bool abLoop, bool abPlayTransition, const tString& asCallback);
+	/**
+	 * abGlobalSpace: the animation's root bones are in world space (retail iLuxEntity::PlayAnimation
+	 * 0x1000bd0a0). Switching to it resets the mesh matrix to scale only; the animation fading out
+	 * keeps the old mesh transform on its root bones so the pose does not jump.
+	 */
+	int PlayAnimation(const tString& asName, float afFadeTime, bool abLoop, bool abPlayTransition, const tString& asCallback, bool abGlobalSpace);
+	bool GetGlobalSpaceAnimationActive() const { return mbGlobalSpaceAnimation; }
 	/** The animation started last by PlayAnimation (or its transition), -1 if none (retail iLuxEntity +0x3f8). */
 	int GetCurrentAnimIndex() const { return mlLastAnimIndex; }
 	bool HasPendingAnimation() const { return mlTransitionAnimIndex >= 0 || mlCurrentNonLoopAnimIndex >= 0; }
@@ -489,6 +496,8 @@ protected:
 	virtual void OnSetupAfterLoad(cWorld *apWorld)=0;
 	virtual void UpdatePropSpecific(float afTimeStep)=0;
 	virtual void ImplementedOnSetActive(bool abX){}
+	/** Retail vtable 0x148: agents hand the mesh over to the animation (cLuxAgent). */
+	virtual void SetGlobalSpaceAnimationActive(bool abX){}
 	virtual void BeforePropDestruction(){}
 
 	virtual void OnStartMove(){}
@@ -591,6 +600,8 @@ protected:
 	int mlTransitionAnimIndex = -1;
 	int mlTransitionTargetIndex = -1;
 	bool mbTransitionTargetLoop = false;
+	// Retail iLuxEntity +0x430: the current animation plays in global space.
+	bool mbGlobalSpaceAnimation = false;
 	tString msTransitionTargetCallback;
 
 	bool mbDissolveOnDestruction;

@@ -331,6 +331,7 @@ namespace hpl {
 				// (see GuiSet.cpp). If the attachments here ever change, update GuiSet to match.
 				RIGpuScope gpuGui(&mpGraphics->profiler, &mpGraphics->primary.cmds[0], "GUI");
 				mpGraphics->primary.cmds[0].vk_d3d12_beginRendering( &mpGraphics->device, beginDesc );
+				mpGraphics->primary.cmds[0].mtl_beginRecording( &mpGraphics->device, beginDesc );
 
 				if(alFlags & tSceneRenderFlag_World)
 				{
@@ -348,6 +349,7 @@ namespace hpl {
 				}
 
 				mpGraphics->primary.cmds[0].vk_d3d12_endRendering( &mpGraphics->device );
+				mpGraphics->primary.cmds[0].mtl_endRecording( &mpGraphics->device );
 			}
 		}
 	}

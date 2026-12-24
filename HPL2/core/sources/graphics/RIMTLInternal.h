@@ -7,6 +7,8 @@
 #include "graphics/RIPipelineDesc.h"
 #include "system/Hasher.h"
 
+#include "metal-c/metal_residency.h"
+
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -33,13 +35,47 @@ static inline struct ns_string ri_mtl_str(const char *s) {
 static inline uint32_t ri_mtl_max_u32(uint32_t a, uint32_t b) { return a > b ? a : b; }
 static inline uint32_t ri_mtl_min_u32(uint32_t a, uint32_t b) { return a < b ? a : b; }
 
-// Device-wide set of buffers reachable through raw gpuAddress pointers. The
-// flat `objects` array is rebuilt lazily so encoders can hand it straight to
-// useResources.
+// Device-wide set of buffers reachable through raw gpuAddress pointers.
+//
+// Declaring all of them with useResources costs the GPU ~2.7 ms per render
+// encoder at a few thousand buffers. Where the OS has residency sets (macOS
+// 15+) `set` keeps them resident on the queue instead. A residency set does
+// not order accesses, so buffers the GPU writes and shaders read by address
+// are still declared per encoder: `declared`. Without a set, encoders declare
+// all of `objects`.
 struct RIMTLResidency {
   std::unordered_map<void *, uint32_t> index; // obj -> position in objects
   std::vector<void *> objects;
+
+  enum WriteState : uint8_t {
+    NeverWritten,
+    Idle,    // uploaded once; that copy has completed
+    Pending, // uploaded once; the copy may still be running
+    Dynamic, // written by a dispatch, or uploaded again: declared for good
+  };
+  struct Write {
+    uint64_t submit = 0; // submitted count when last copied to (Pending)
+    WriteState state = NeverWritten;
+    bool addressed = false; // its gpuAddress was handed out
+  };
+  struct mtlc_residency_set set = {};
+  bool setDirty = false;      // allocations changed since the last commit
+  bool declaredDirty = false; // `declared` must be rebuilt
+  bool drain = false;         // the next submit waits for all earlier work
+  uint32_t pendingCount = 0;
+  uint64_t submitted = 0; // command buffers committed with a handler
+  struct mtlc_shared_event lastEvent = {}; // newest completion signalled (not retained)
+  uint64_t lastValue = 0;
+  std::unordered_map<void *, Write> writes;
+  std::vector<void *> declared;
+
+  // What an encoder that follows gpuAddress pointers must declare.
+  const std::vector<void *> &encoderList();
 };
+// The buffer's gpuAddress is about to reach a shader.
+void RIMTL_ResidencyAddressed(struct RIDevice &device, void *obj);
+// A copy or (dispatch) a compute storage slot writes the buffer.
+void RIMTL_ResidencyWritten(struct RIDevice &device, void *obj, bool dispatch);
 void RIMTL_ResidencyAdd(struct RIDevice &device, void *obj);
 void RIMTL_ResidencyRemove(struct RIDevice &device, void *obj);
 

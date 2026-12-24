@@ -169,7 +169,8 @@ private:
 	hpl::eRendererBackend mLastSeenRendererBackend;
 	cWidgetComboBox *mpCBIndirectLighting;
 	int mlLastSeenIndirectLighting;
-	cWidgetCheckBox *mpCBTranslucentDebug[3];
+	static const int kTranslucentDebugNum = 5;
+	cWidgetCheckBox *mpCBTranslucentDebug[kTranslucentDebugNum];
 	
 	tWidgetList mlstScriptOutputWidgets;
 

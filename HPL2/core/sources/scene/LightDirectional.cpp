@@ -101,6 +101,7 @@ namespace hpl {
 	void cLightDirectional::ExtraXMLProperties(tinyxml2::XMLElement *apMainElem)
 	{
 		mfAngularRadius = GetAttributeFloat(apMainElem, "AngularRadius", mfAngularRadius);
+		mfGoboSize = GetAttributeFloat(apMainElem, "GoboSize", mfGoboSize);
 	}
 
 	//-----------------------------------------------------------------------

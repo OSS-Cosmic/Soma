@@ -313,6 +313,16 @@ namespace hpl {
 		mqRotation = cMath::QuaternionMul(aqRotation, mqRotation);
 	}
 
+	void cNode3D::AddWeightedRotation(const cQuaternion& aqRotation, float afWeight)
+	{
+		mRotationBlend.Add(aqRotation, afWeight);
+	}
+
+	void cNode3D::NormalizeRotation()
+	{
+		if(mRotationBlend.IsEmpty()==false) AddRotation(mRotationBlend.Resolve());
+	}
+
 	void cNode3D::AddScale(const cVector3f& avScale)
 	{
 		mvScale *= avScale;
@@ -325,6 +335,8 @@ namespace hpl {
 
 	void cNode3D::UpdateMatrix(bool abSetChildrenUpdated)
 	{
+		NormalizeRotation();
+
 		cMatrixf mtxTransform = GetLocalMatrix();
 
 		//Save the translation and set it to 0 so that only the rotation is altered.

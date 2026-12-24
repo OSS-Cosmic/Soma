@@ -430,6 +430,21 @@ namespace hpl {
 			pLight = pLightDirectional;
 
 			pLightDirectional->SetAngularRadius(attr.GetFloat("AngularRadius", pLightDirectional->GetAngularRadius()));
+			pLightDirectional->SetGoboSize(attr.GetFloat("GoboSize", pLightDirectional->GetGoboSize()));
+
+			//Tiled 2D gobo, optionally animated
+			tString sGobo = attr.GetStr("Gobo");
+			if(sGobo != "")
+			{
+				eTextureAnimMode animMode = ToTextureAnimMode(attr.GetStr("GoboAnimMode",""));
+				Image *pTex = NULL;
+				if(animMode == eTextureAnimMode_None)
+					pTex = apResources->GetTextureManager()->Create2DImage(sGobo,true).Release();
+				else
+					pTex = apResources->GetTextureManager()->CreateAnimImage(sGobo, true, eTextureType_2D,
+							eTextureUsage_Normal,0,false,animMode,attr.GetFloat("GoboAnimFrameTime", 1)).Release();
+				if(pTex) pLightDirectional->SetGoboTexture(pTex);
+			}
 		}
 		//////////////////////////
 		// Box Light

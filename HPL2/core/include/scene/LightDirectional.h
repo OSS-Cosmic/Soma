@@ -61,11 +61,17 @@ namespace hpl {
 		void SetAngularRadius(float afX){ mfAngularRadius = afX; }
 		inline float GetAngularRadius() const { return mfAngularRadius; }
 
+		// World size of one tile of the gobo (SetGoboTexture, a 2D image). The
+		// gobo is projected along the light, centred on its position, and repeats.
+		void SetGoboSize(float afX){ mfGoboSize = afX; }
+		inline float GetGoboSize() const { return mfGoboSize; }
+
 	private:
 		void ExtraXMLProperties(tinyxml2::XMLElement *apMainElem);
 		void UpdateBoundingVolume();
 
 		float mfAngularRadius;
+		float mfGoboSize = 8.0f;
 		cColor mAmbientColorSky = cColor(0,0);
 		cColor mAmbientColorGround = cColor(0,0);
 	};

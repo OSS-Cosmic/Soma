@@ -139,6 +139,7 @@ void cPostEffect_ImageTrail::RenderEffect(const PostEffectRenderCtx &ctx) {
     beginDesc.colorCount = 1;
     beginDesc.colors = &color;
     ctx.cmd->vk_d3d12_beginRendering(&mpGraphics->device, beginDesc);
+    ctx.cmd->mtl_beginRecording(&mpGraphics->device, beginDesc);
 
     ctx.cmd->setViewport(&mpGraphics->device, viewport);
     ctx.cmd->setScissor(&mpGraphics->device, scissor);
@@ -178,6 +179,7 @@ void cPostEffect_ImageTrail::RenderEffect(const PostEffectRenderCtx &ctx) {
 
     ctx.cmd->draw(&mpGraphics->device, 3, 1, 0, 0);
     ctx.cmd->vk_d3d12_endRendering(&mpGraphics->device);
+    ctx.cmd->mtl_endRecording(&mpGraphics->device);
 
     mbClearAccum = false;
 
@@ -201,6 +203,7 @@ void cPostEffect_ImageTrail::RenderEffect(const PostEffectRenderCtx &ctx) {
     outBeginDesc.colorCount = 1;
     outBeginDesc.colors = &outColor;
     ctx.cmd->vk_d3d12_beginRendering(&mpGraphics->device, outBeginDesc);
+    ctx.cmd->mtl_beginRecording(&mpGraphics->device, outBeginDesc);
 
     ctx.cmd->setViewport(&mpGraphics->device, viewport);
     ctx.cmd->setScissor(&mpGraphics->device, scissor);
@@ -225,6 +228,7 @@ void cPostEffect_ImageTrail::RenderEffect(const PostEffectRenderCtx &ctx) {
 
     ctx.cmd->draw(&mpGraphics->device, 3, 1, 0, 0);
     ctx.cmd->vk_d3d12_endRendering(&mpGraphics->device);
+    ctx.cmd->mtl_endRecording(&mpGraphics->device);
   }
 }
 

@@ -357,7 +357,7 @@ vSize.x, vSize.y,32, 0x000000ff,0x0000ff00,0x00ff0000,0xff000000);
         pBmp->SetBytesPerPixel(4);
         pBmp->GetData(0,0)->SetData(PixBuffer,vSize.x*vSize.y * 4);
 
-        SDL_FreeSurface(pTempSurface);
+        SDL_DestroySurface(pTempSurface);
 
         //////////////////////////
         //Create Image
@@ -379,7 +379,7 @@ vSize.y) - vMin.y);
         cGlyph* pGlyph = CreateGlyph(hImage,vOffset,vSize,alFontSize,lAdvance);
 
         hplDelete(pBmp);
-        SDL_FreeSurface(pGlyphSurface);
+        SDL_DestroySurface(pGlyphSurface);
 
         return pGlyph;
 }*/

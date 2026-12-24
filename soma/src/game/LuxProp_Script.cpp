@@ -81,6 +81,9 @@ void cLuxPropLoader_Script::AfterLoad(tinyxml2::XMLElement *apRootElem, const cM
 		pAgent->mvMeshPositionOffset = GetVarVector3f("MeshPositionOffset", 0);
 		pAgent->mvMeshRotationOffset = GetVarVector3f("MeshRotationOffset", 0);
 		pAgent->mvMeshScaleOffset = GetVarVector3f("MeshScaleOffset", 1);
+		pAgent->msCharBodyPosBone = GetVarString("CharBodyPosBone", "");
+		pAgent->mbCharBodyBoneIsFeet = GetVarBool("CharBodyBoneIsFeet", false);
+		pAgent->mfCharBodyBoneYOffset = GetVarFloat("CharBodyBoneYOffset", 0);
 		if(apInstanceVars)
 		{
 			pAgent->mbStaticCollider = apInstanceVars->GetVarBool("StaticCollider", true);
@@ -268,6 +271,37 @@ void cLuxProp_Script::EnableNavigation() {
   mbStaticCollider = false;
 }
 
+// While a global space animation plays, the animation places the mesh: the body
+// lets go of it and stays out of the physics. Retail re-attaches it afterwards in
+// any case; here only an agent that was navigating had it attached.
+void cLuxProp_Script::SetGlobalSpaceAnimationActive(bool active) {
+  if (!mpAgentCharBody) return;
+  if (active) {
+    BroadcastMessage(cLuxEntityMessage(eLuxEntityMessage_StopTurning, 1));
+    mpAgentCharBody->SetEntity(NULL);
+    mpAgentCharBody->SetYaw(0);
+    mpAgentCharBody->SetPitch(0);
+    mpAgentCharBody->SetRoll(0);
+    mpAgentCharBody->SetTestCollision(false);
+    mpAgentCharBody->SetGravityActive(false);
+  } else {
+    if (!mbStaticCollider && mpMeshEntity) mpAgentCharBody->SetEntity(mpMeshEntity);
+    mpAgentCharBody->SetTestCollision(!mbStaticCollider);
+    mpAgentCharBody->SetGravityActive(!mbStaticCollider);
+  }
+}
+
+// Retail cLuxAgent::OnUpdate: the body follows CharBodyPosBone during a global space animation.
+void cLuxProp_Script::UpdateGlobalSpaceBody() {
+  if (!GetGlobalSpaceAnimationActive() || !mpMeshEntity || msCharBodyPosBone.empty()) return;
+  cBoneState *pBone = mpMeshEntity->GetBoneStateFromName(msCharBodyPosBone);
+  if (!pBone) return;
+  const float fScaleY = (GetOnLoadScale() * GetMeshScaleMul()).y;
+  const cVector3f vPos = pBone->GetWorldPosition() + cVector3f(0, mfCharBodyBoneYOffset * fScaleY, 0);
+  if (mbCharBodyBoneIsFeet) mpAgentCharBody->SetFeetPosition(vPos);
+  else mpAgentCharBody->SetPosition(vPos);
+}
+
 void cLuxProp_Script::ImplementedOnSetActive(bool active) {
   if (mpAgentCharBody && mpAgentCharBody->GetEntity())
     mpAgentCharBody->SetActive(active);
@@ -366,6 +400,7 @@ void cLuxProp_Script::UpdateAutoDisable(float dt) {
 void cLuxProp_Script::UpdatePropSpecific(float dt) {
   if (!mpAgentCharBody)
     return;
+  UpdateGlobalSpaceBody();
   UpdateCheckForDoors(dt);
   UpdateGroundAlign(dt);
   UpdateAutoDisable(dt);

@@ -174,6 +174,9 @@ SLANG_PUBLIC struct RectLight {
 // the source disk's half-angle; the soft shadow ray aims into that cone, 1 ⇒
 // hard shadow. `radius` keeps the other types' hole convention: a large
 // constant when lit, 0 for an invisible / masked-out light or an empty slot.
+// The optional gobo is projected along `direction` and repeats:
+// uv = (dot(posW, goboU) + goboOffsetU, dot(posW, goboV) + goboOffsetV), the
+// axes being the light's local X / Y over the tile size in world units.
 SLANG_PUBLIC struct DirectionalLight {
     SLANG_PUBLIC float3 direction;                   // world-space travel direction (unit)
     SLANG_PUBLIC float intensity;                    // radiance scale
@@ -184,6 +187,13 @@ SLANG_PUBLIC struct DirectionalLight {
     SLANG_PUBLIC float prevPower;                    // last frame's power (LightChange.h); 0 ⇒ was dark / hole
     SLANG_PUBLIC float prevRadius;                   // last frame's reach; 0 ⇒ was skipped
     SLANG_PUBLIC float specularScale;                // legacy diffuse-colour alpha: highlight amount, 0 = no specular
+    SLANG_PUBLIC uint  goboTextureIndex;             // textures_2d[]; kInvalidTextureIndex when absent
+    SLANG_PUBLIC float3 goboU;                       // world-to-u row (light local X / tile size)
+    SLANG_PUBLIC float goboOffsetU;
+    SLANG_PUBLIC float3 goboV;                       // world-to-v row (light local -Y / tile size)
+    SLANG_PUBLIC float goboOffsetV;
+    SLANG_PUBLIC float3 maskCenter;                  // light mask box (world AABB) centre
+    SLANG_PUBLIC float3 maskHalfExtent;              // half size; x <= 0 => no mask. Lit only inside the box.
     // LightExclude areas naming this light: (offset << 8) | count into
     // gLightExcludeBoxes; 0 = none (LightExclude.h).
     SLANG_PUBLIC uint  excludeList;

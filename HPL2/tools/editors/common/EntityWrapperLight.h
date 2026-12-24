@@ -152,6 +152,7 @@ enum eLightVec3f
 {
 	// Retail light mask box (world AABB). HpmMapAdapter derives it from the
 	// connected LightMaskBox on every HPM load, so it is read but never saved.
+	// A directional light has no such box: its mask is authored and saved.
 	eLightVec3f_MaskCenter = LightPropIdStart,
 	eLightVec3f_MaskSize,
 	eLightVec3f_ShadowExcludeCenter,
@@ -274,8 +275,8 @@ public:
 
 		// Shared by both backends, exactly as cEngineFileLoading::LoadLight reads them.
 		AddString(eLightStr_GoboType, "GoboType", "Diffuse");
-		AddVec3f(eLightVec3f_MaskCenter, "LightMaskCenter", 0, ePropCopyStep_PostEnt, false);
-		AddVec3f(eLightVec3f_MaskSize, "LightMaskSize", 0, ePropCopyStep_PostEnt, false);
+		AddVec3f(eLightVec3f_MaskCenter, "LightMaskCenter", 0, ePropCopyStep_PostEnt, alSubType==eEditorEntityLightType_Directional);
+		AddVec3f(eLightVec3f_MaskSize, "LightMaskSize", 0, ePropCopyStep_PostEnt, alSubType==eEditorEntityLightType_Directional);
 		// The fixture box an emission bake sets; left out of the file while empty.
 		AddVec3f(eLightVec3f_ShadowExcludeCenter, "ShadowExcludeCenter", 0);
 		AddVec3f(eLightVec3f_ShadowExcludeSize, "ShadowExcludeSize", 0);

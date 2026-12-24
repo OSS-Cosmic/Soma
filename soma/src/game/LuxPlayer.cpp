@@ -149,9 +149,12 @@ void cLuxPlayer::OnDraw(float afFrameTime)
 	if(Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()==NULL) return;
 
 	// HPL3 VariableUpdate runs once per rendered frame.
-	mpScriptPlayer->CallFloat("void VariableUpdate(float)", afFrameTime);
-	if(mpCurrentScriptState) mpCurrentScriptState->VariableUpdate(afFrameTime);
-	if(mpCurrentScriptMoveState) mpCurrentScriptMoveState->VariableUpdate(afFrameTime);
+	if(Interface<cLuxBase>::Get()->GetGamePaused()==false)
+	{
+		mpScriptPlayer->CallFloat("void VariableUpdate(float)", afFrameTime);
+		if(mpCurrentScriptState) mpCurrentScriptState->VariableUpdate(afFrameTime);
+		if(mpCurrentScriptMoveState) mpCurrentScriptMoveState->VariableUpdate(afFrameTime);
+	}
 
 	mpScriptPlayer->CallFloat("void OnDraw(float)", afFrameTime);
 	if(mpCurrentScriptState) mpCurrentScriptState->OnDraw(afFrameTime);
@@ -530,7 +533,7 @@ void cLuxPlayer::Reset() {
 
 void cLuxPlayer::Update(float afTimeStep) {
   cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
-  if (pMap == NULL)
+  if (pMap == NULL || Interface<cLuxBase>::Get()->GetGamePaused())
     return;
 
   mpScriptPlayer->CallFloat("void Update(float)", afTimeStep);
@@ -605,7 +608,8 @@ void cLuxPlayer::UpdateParentAttach() {
 }
 
 void cLuxPlayer::PostUpdate(float afTimeStep) {
-  if (Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() == NULL)
+  if (Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() == NULL ||
+      Interface<cLuxBase>::Get()->GetGamePaused())
     return;
 
   mpScriptPlayer->CallFloat("void PostUpdate(float)", afTimeStep);
@@ -708,6 +712,9 @@ void cLuxPlayer::OnAction(int alAction, bool abPressed) {
   if (mpScriptPlayer == NULL || mbActive == false) {
     return;
   }
+  // Releases still arrive: a key let go in the menu must not stay held.
+  if (abPressed && Interface<cLuxBase>::Get()->GetGamePaused())
+    return;
 
   if (mpCurrentScriptState &&
       mpCurrentScriptState->OnSubAction(alAction, abPressed) == false) {
@@ -721,7 +728,8 @@ void cLuxPlayer::OnAction(int alAction, bool abPressed) {
 }
 
 void cLuxPlayer::OnAnalogInput(int alAnalogId, const cVector3f &avAmount) {
-  if (mpScriptPlayer == NULL || mbActive == false)
+  if (mpScriptPlayer == NULL || mbActive == false ||
+      Interface<cLuxBase>::Get()->GetGamePaused())
     return;
 
   if (mpCurrentScriptState &&

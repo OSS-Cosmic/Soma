@@ -49,6 +49,47 @@ UTEST(NewtonWorld, FloorRayHitsAcrossSharedTriangleEdge) {
     }
 }
 
+// SOMA sizes the world after loading, from the bounds of everything in the map.
+UTEST(NewtonWorld, FloorSurvivesWorldResize) {
+    const float a[] = {6.75f,0,-2.25f, 0,0,-2.25f, 0,0,6.75f};
+    const float b[] = {0,0,6.75f, 6.75f,0,6.75f, 6.75f,0,-2.25f};
+    const float identity[] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    const float domains[][2][3] = {
+        {{-300,-300,-300}, {300,300,300}},
+        {{-60,-40,-50}, {90,30,120}},
+        // 01_01_upsilon_awake with its two 2000 m directional lights.
+        {{-2000.5f,-2001,-1963.5f}, {2019.5f,2020.5f,2056.5f}},
+    };
+    for (int arch = 0; arch <= 1; ++arch) {
+        for (const auto &domain : domains) {
+            auto *world = NewtonCreate();
+            NewtonSetPlatformArchitecture(world, arch);
+            const float loadMin[] = {-300,-300,-300}, loadMax[] = {300,300,300};
+            NewtonSetWorldSize(world, loadMin, loadMax);
+            auto *tree = NewtonCreateTreeCollision(world, 0);
+            NewtonTreeCollisionBeginBuild(tree);
+            NewtonTreeCollisionAddFace(tree, 3, a, 3 * sizeof(float), 1);
+            NewtonTreeCollisionAddFace(tree, 3, b, 3 * sizeof(float), 1);
+            NewtonTreeCollisionEndBuild(tree, 0);
+            NewtonCreateBody(world, tree, identity);
+            NewtonReleaseCollision(world, tree);
+            NewtonSetWorldSize(world, domain[0], domain[1]);
+            auto hits = [&](float x, float z) {
+                const float start[] = {x,1.94134f,z}, end[] = {x,1.94134f - 100,z};
+                bool hit = false;
+                NewtonWorldRayCast(world, start, end, Hit, &hit, nullptr);
+                return hit;
+            };
+            for (int step = 0; step < 3; ++step) {
+                EXPECT_TRUE(hits(1.3023f, 5.01319f));
+                EXPECT_TRUE(hits(3, 0));
+                NewtonUpdate(world, 1.0f / 60);
+            }
+            NewtonDestroy(world);
+        }
+    }
+}
+
 UTEST(NewtonWorld, ResizeReindexesUnchangedStaticBounds) {
     auto *world = NewtonCreate();
     Box(world, 20);

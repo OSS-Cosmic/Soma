@@ -291,6 +291,7 @@ void cStandardHaloPass::Record(cGraphics::FrameContext *frame,
   begin.colors = nullptr;
   begin.depthStencil = &depth;
   cmd->vk_d3d12_beginRendering(&mpGraphics->device, begin);
+  cmd->mtl_beginRecording(&mpGraphics->device, begin);
   RIViewport vp;
   vp.x = 0;
   vp.y = float(height);
@@ -369,6 +370,7 @@ void cStandardHaloPass::Record(cGraphics::FrameContext *frame,
     recorded = true;
   }
   cmd->vk_d3d12_endRendering(&mpGraphics->device);
+  cmd->mtl_endRecording(&mpGraphics->device);
   // D3D12 cannot read a query heap from the CPU; the counts must be resolved
   // into the pool's readback buffer, outside the rendering scope and in this
   // same submit. A no-op on Vulkan.

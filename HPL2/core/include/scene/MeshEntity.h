@@ -35,6 +35,7 @@
 
 #include "scene/AnimationState.h"
 #include "scene/ProcAnimation.h"
+#include "scene/ActorAnimController.h"
 
 #include <memory>
 
@@ -114,6 +115,7 @@ namespace hpl {
 		void PlayName(const tString &asName,bool abLoop, bool bStopPrev);
 		void Stop();
 
+		/** Fades out the other animations in the same layer (cAnimationState::GetLayer). */
 		void PlayFadeTo(int alIndex,bool abLoop, float afTime);
 		void PlayFadeToName(const tString &asName,bool abLoop, float afTime);
 
@@ -125,6 +127,9 @@ namespace hpl {
 		void FadeInCurrent(float afTime, bool abLoop);
 
 		bool AnimationIsOver(const tString &asName);
+
+		/** Lipsync. Created on first use, never NULL. */
+		cActorAnimController* GetActorAnimController();
 
 		////////////////////////////////////
 		// Procedural animations (HPL3 <ProcAnimations>)
@@ -264,7 +269,9 @@ namespace hpl {
 		void* GetUserData() { return mpUserData; }
 
 	private:
-		float GetAnimationWeightMul();
+		float GetAnimationWeightMul(const tString& asLayer);
+		/** Fills mvActiveAnimations with the active animations, ordered by layer. */
+		void CollectActiveAnimations();
 		void UpdateProcAnimations(float afTimeStep);
 		int GetProcAnimationIndex(const tString& asName);
 		void SetProcAnimationBase();
@@ -311,6 +318,8 @@ namespace hpl {
 
 		tAnimationStateVec mvAnimationStates;
 		tAnimationStateIndexMap m_mapAnimationStateIndices;
+		tAnimationStateVec mvActiveAnimations; // Only valid during UpdateLogic
+		std::unique_ptr<cActorAnimController> mpActorAnimController;
 
 		std::vector<std::unique_ptr<cProcAnimation>> mvProcAnimations;
 		std::vector<cProcAnimationEntity> mvProcAnimationEntities;

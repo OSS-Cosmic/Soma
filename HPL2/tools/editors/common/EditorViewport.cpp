@@ -1030,10 +1030,20 @@ void iEditorViewport::SetGuiViewportSize(const cVector2f& avSize)
 	if(mvViewportSize==avSize) return;
 	mvViewportSize = avSize;
 
-	mCamera.GetEngineCamera()->SetAspect(avSize.x/avSize.y);
+	RefreshCameraAspect();
 
 	if(mpImgViewport)
 		mpImgViewport->SetSize(mvViewportSize);
+}
+
+//-------------------------------------------------------------
+
+void iEditorViewport::RefreshCameraAspect()
+{
+	if(mvViewportSize.x<=0 || mvViewportSize.y<=0) return;
+
+	mCamera.GetEngineCamera()->SetAspect(mvViewportSize.x/mvViewportSize.y);
+	mCamera.SetNeedsUpdate(); // the ortho view size depends on the aspect
 }
 
 //-------------------------------------------------------------

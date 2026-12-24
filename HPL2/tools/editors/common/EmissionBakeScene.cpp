@@ -181,6 +181,62 @@ const emission::Texture* cEmissionBakeScene::LoadTexture(const tWString& asPath)
 	return pOut.get();
 }
 
+const emission::Texture* cEmissionBakeScene::LoadAlphaMask(const tWString& asPath)
+{
+	if (asPath.empty())
+		return NULL;
+	auto it = mmapAlphaMasks.find(asPath);
+	if (it != mmapAlphaMasks.end())
+		return it->second.get();
+	std::unique_ptr<emission::Texture>& pOut = mmapAlphaMasks[asPath];
+	const tString asFile = cString::To8Char(asPath);
+
+	cBitmap* pBmp = Resources()->GetBitmapLoaderHandler()->LoadBitmap(asPath, eBitmapLoadFlag_ForceNoCompression);
+	if (pBmp == NULL)
+	{
+		HPL_Warning("EmissionBaker", false, "Could not load alpha texture '%s'", asFile.c_str());
+		return NULL;
+	}
+
+	// A one channel image is the mask itself; otherwise it is the alpha channel,
+	// and an image without one cuts nothing out.
+	int a = -1;
+	bool bKnown = true;
+	switch (pBmp->GetPixelFormat())
+	{
+	case ePixelFormat_Luminance:
+	case ePixelFormat_Alpha: a = 0; break;
+	case ePixelFormat_LuminanceAlpha: a = 1; break;
+	case ePixelFormat_RGBA:
+	case ePixelFormat_BGRA: a = 3; break;
+	case ePixelFormat_RGB:
+	case ePixelFormat_BGR: break;
+	default: bKnown = false;
+	}
+	cBitmapData* pData = pBmp->GetData(0, 0);
+	const int w = pBmp->GetWidth(), h = pBmp->GetHeight(), bpp = pBmp->GetBytesPerPixel();
+	if (bKnown == false || pBmp->IsCompressed() || pData == NULL || pData->mpData == NULL || pData->mlSize < w * h * bpp || bpp <= a)
+		HPL_Warning("EmissionBaker", false, "Alpha texture '%s' has a pixel format the baker cannot read: its cutouts block light", asFile.c_str());
+	else if (a >= 0)
+	{
+		std::unique_ptr<emission::Texture> pMask(new emission::Texture());
+		pMask->w = w;
+		pMask->h = h;
+		pMask->rgb.resize((size_t)w * h * 3);
+		bool bCuts = false;
+		for (size_t i = 0; i < (size_t)w * h; ++i)
+		{
+			const float f = pData->mpData[i * bpp + a] / 255.0f;
+			bCuts = bCuts || f < 0.5f;
+			pMask->rgb[i * 3] = pMask->rgb[i * 3 + 1] = pMask->rgb[i * 3 + 2] = f;
+		}
+		if (bCuts)
+			pOut = std::move(pMask);
+	}
+	hplDelete(pBmp);
+	return pOut.get();
+}
+
 //////////////////////////////////////////////////////////////////////////
 
 void cEmissionBakeScene::Refresh(cModelEditorWorld* apWorld)
@@ -262,6 +318,10 @@ void cEmissionBakeScene::Refresh(cModelEditorWorld* apWorld)
 				mat.illum = LoadTexture(pImage->GetFullPath());
 			if (Image* pImage = pMat->GetImage(eMaterialTexture_NMap))
 				mat.normal = LoadTexture(pImage->GetFullPath());
+			// Only alpha tested materials have holes.
+			if (pMat->GetAlphaMode() == eMaterialAlphaMode_Trans)
+				if (Image* pImage = pMat->GetImage(eMaterialTexture_Alpha))
+					mat.alpha = LoadAlphaMask(pImage->GetFullPath());
 		}
 		mvMaterials.push_back(mat);
 

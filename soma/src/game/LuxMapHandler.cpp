@@ -222,7 +222,7 @@ void cLuxMapHandler::RefreshToneMapGamma()
 
 void cLuxMapHandler::PostUpdate(float afTimeStep)
 {
-	if(mpCurrentMap && mMapChangeData.mbActive==false && Interface<cLuxBase>::Get()->mbGamePaused==false)
+	if(mpCurrentMap && mMapChangeData.mbActive==false && Interface<cLuxBase>::Get()->GetGamePaused()==false)
 		mpCurrentMap->PostUpdate(afTimeStep);
 }
 
@@ -243,7 +243,7 @@ void cLuxMapHandler::Update(float afTimeStep)
 
 	CheckMapChange(afTimeStep);
 
-	if(mpCurrentMap && mMapChangeData.mbActive==false && Interface<cLuxBase>::Get()->mbGamePaused==false)
+	if(mpCurrentMap && mMapChangeData.mbActive==false && Interface<cLuxBase>::Get()->GetGamePaused()==false)
 		mpCurrentMap->Update(afTimeStep);
 
 	// SOMA per-map tone mapping: exposure / white cut (faded through exposure
@@ -281,6 +281,7 @@ void cLuxMapHandler::Reset()
 	mpCurrentMap = NULL;
 
 	ResumeSoundsAndMusic(); //Make sure that all sounds and music are resumed!
+	Interface<cLuxBase>::Get()->SetGamePaused(false);
 
 	msMapFolder = "";
 
@@ -349,7 +350,13 @@ void cLuxMapHandler::SetUpdateActive(bool abX)
 {
 	mbUpdateActive = abX;
 	
-	if(mpCurrentMap) mpCurrentMap->GetWorld()->SetActive(mbUpdateActive);
+	UpdateWorldActive();
+}
+
+void cLuxMapHandler::UpdateWorldActive()
+{
+	if(mpCurrentMap==NULL) return;
+	mpCurrentMap->GetWorld()->SetActive(mbInGameContainer && mbUpdateActive && Interface<cLuxBase>::Get()->GetGamePaused()==false);
 }
 
 //-----------------------------------------------------------------------
@@ -372,7 +379,8 @@ void cLuxMapHandler::OnEnterContainer(const tString& asOldContainer)
 	if(Interface<cLuxBase>::Get()->mpGameHudSet)   Interface<cLuxBase>::Get()->mpGameHudSet->SetActive(true);
 	if(Interface<cLuxBase>::Get()->mpGameDebugSet) Interface<cLuxBase>::Get()->mpGameDebugSet->SetActive(true);
 
-	if(mpCurrentMap) mpCurrentMap->GetWorld()->SetActive(true);
+	mbInGameContainer = true;
+	UpdateWorldActive();
 
 	ResumeSoundsAndMusic();
 }
@@ -382,7 +390,8 @@ void cLuxMapHandler::OnLeaveContainer(const tString& asNewContainer)
 	mpViewport->SetActive(false); // input/listener semantics; no-op for rendering
 
 	// Pause the world simulation whenever we leave gameplay (as the original did).
-	if(mpCurrentMap) mpCurrentMap->GetWorld()->SetActive(false);
+	mbInGameContainer = false;
+	UpdateWorldActive();
 
 	// Keep the gameplay viewport VISIBLE (re-rendering the paused world) only
 	// behind the in-game overlay menus — inventory / journal / escape menu — which
@@ -511,6 +520,7 @@ void cLuxMapHandler::SetCurrentMap(cLuxMap* apMap, bool abRunScript, bool abFirs
 
 		//Set this as world in viewport
 		mpViewport->SetWorld(mpCurrentMap->GetWorld());
+		UpdateWorldActive();
 	}
 	else
 	{
@@ -526,8 +536,8 @@ void cLuxMapHandler::PauseSoundsAndMusic()
 	if(mbPausedSoundsAndMusic) return;
 
 	cSound *pSound = Interface<cEngine>::Get()->GetSound();
-	pSound->GetSoundHandler()->PauseAll(eSoundEntryType_All);
-	pSound->GetMusicHandler()->Pause();
+	pSound->GetSoundHandler()->PauseAll(eSoundEntryType_All, eSoundPauseReason_Focus);
+	pSound->GetMusicHandler()->Pause(eSoundPauseReason_Focus);
 	mbPausedSoundsAndMusic = true;
 }
 
@@ -536,8 +546,8 @@ void cLuxMapHandler::ResumeSoundsAndMusic()
 	if(mbPausedSoundsAndMusic)
 	{
 		cSound *pSound = Interface<cEngine>::Get()->GetSound();
-		pSound->GetSoundHandler()->ResumeAll(eSoundEntryType_All);
-		pSound->GetMusicHandler()->Resume();
+		pSound->GetSoundHandler()->ResumeAll(eSoundEntryType_All, eSoundPauseReason_Focus);
+		pSound->GetMusicHandler()->Resume(eSoundPauseReason_Focus);
 		mbPausedSoundsAndMusic = false;
 	}
 }

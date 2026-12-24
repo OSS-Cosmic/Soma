@@ -25,6 +25,7 @@
 #include "system/SystemTypes.h"
 #include "math/MathTypes.h"
 #include "sound/SoundTypes.h"
+#include "sound/SoundPause.h"
 #include "engine/EngineTypes.h"
 
 #include "physics/PhysicsWorld.h"
@@ -97,7 +98,9 @@ namespace hpl {
 		inline bool IsFirstTime(){ return mbFirstTime; }
 
 		void Stop();
+		/** Pause by script (eSoundPauseReason_Script). */
 		void SetPaused(bool abX);
+		void SetPauseReason(eSoundPauseReason aReason, bool abX);
 
 		void SetDefaultVolume(float afVolume);
 		void SetDefaultSpeed(float afSpeed);
@@ -151,6 +154,8 @@ namespace hpl {
 
 		bool mbStream;
 		bool mbStopDisabled;
+
+		cSoundPauseState mPause;
 
 		iSoundEntryCallback *mpCallback;
 	};
@@ -223,8 +228,10 @@ namespace hpl {
 		bool StopAllExcept(const tString& asName);
 		
 		void StopAll(tFlag mTypes);
-		void PauseAll(tFlag mTypes);
-		void ResumeAll(tFlag mTypes);
+		void PauseAll(tFlag mTypes, eSoundPauseReason aReason = eSoundPauseReason_Script);
+		void ResumeAll(tFlag mTypes, eSoundPauseReason aReason = eSoundPauseReason_Script);
+		/** Pauses every playing sound. Gui sounds started after this still play (menus). */
+		void SetGamePaused(bool abX);
 		void FadeOutAll(tFlag mTypes,float afFadeSpeed, bool abDisableStop);
 
 		bool IsPlaying(const tString& asName);
@@ -277,6 +284,7 @@ namespace hpl {
 		tStringVec mvBlockedSoundNames;
 		
 		bool mbSilent;
+		bool mbGamePaused;
 
 		cWorld *mpWorld;
 

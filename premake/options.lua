@@ -191,5 +191,5 @@ newoption {
 newoption {
     trigger = "cmake",
     value = "PATH",
-    description = "Path to the cmake executable used to build SDL2 + openal-soft (default 'cmake' on PATH)."
+    description = "Path to the cmake executable used to build SDL3 + openal-soft (default 'cmake' on PATH)."
 }

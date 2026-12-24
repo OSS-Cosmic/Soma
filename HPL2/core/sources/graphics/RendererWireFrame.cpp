@@ -255,6 +255,7 @@ namespace hpl {
 			beginDesc.colors = &color;
 			beginDesc.depthStencil = &depth;
 			mpGraphics->primary.cmds[0].vk_d3d12_beginRendering(&mpGraphics->device, beginDesc);
+			mpGraphics->primary.cmds[0].mtl_beginRecording(&mpGraphics->device, beginDesc);
 		}
 
 		// Y-flipped viewport — same convention as the forward passes, so the
@@ -418,6 +419,7 @@ namespace hpl {
 		}
 
 		mpGraphics->primary.cmds[0].vk_d3d12_endRendering(&mpGraphics->device);
+		mpGraphics->primary.cmds[0].mtl_endRecording(&mpGraphics->device);
 
 		////////////////////////////////////////////
 		// Hand off: render target COLOR -> SHADER_READ — the finished frame

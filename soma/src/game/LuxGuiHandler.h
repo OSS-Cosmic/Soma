@@ -98,6 +98,9 @@ private:
 		bool mbUpdateWhenOutOfView = false;
 		bool mbUseInput = true;
 		cVector2f mvLastMousePos = cVector2f(0);
+		// Where the mouse last was on this screen, as a fraction of the window.
+		// Focusing the screen again puts it back there; the first time it is centred.
+		cVector2f mvWindowMousePos = cVector2f(0.5f);
 		// How the screen was made, for save files.
 		tString msSubMesh;
 		cColor mColorMul, mClearColor, mOfflineColor;

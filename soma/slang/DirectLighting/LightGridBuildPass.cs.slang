@@ -127,13 +127,14 @@ struct CellChange
 // prevRadius. The source-radius term already prevents singularities. Using the
 // centre or flooring distance to the cell radius can zero lights that
 // illuminate part of the cell, even when there is room for them in the list.
-float cellLightWeight(float3 lightPos, float power, float radius, float3 cellCenter)
+// `halfSpan`: the emitter's half size; the distance is taken from its edge.
+float cellLightWeight(float3 lightPos, float halfSpan, float power, float radius, float3 cellCenter)
 {
     if (radius <= 0.f)
         return 0.f;
     float3 delta = max(abs(lightPos - cellCenter) - kLightGridUnit * 0.5f,
                        float3(0.0f));
-    float d = length(delta);
+    float d = max(length(delta) - halfSpan, 0.f);
     return power * lightReachWindow(d, radius) / (d * d + kPointLightSourceRadiusSq);
 }
 
@@ -255,15 +256,17 @@ void binLights(uint3 dispatchThreadId: SV_DispatchThreadID)
             continue;
         if (!lightMaskOverlapsBox(cellCenter, float3(kLightGridUnit * 0.5f), al.maskCenter, al.maskHalfExtent))
             continue; // cell outside the light's mask box
-        if (!sphereIntersectsGridCell(al.position, reach, cellPos, gridOrigin, kLightGridDim, kLightGridUnit))
+        // The panel reaches `reach` from anywhere on it.
+        float halfSpan = al.shapeHalfSpan();
+        if (!sphereIntersectsGridCell(al.position, reach + halfSpan, cellPos, gridOrigin, kLightGridDim, kLightGridUnit))
             continue;
         // RectLight.sample divides intensity by the emitter area (UE semantics),
         // so rank on the same quantity or a large panel outranks everything.
         float area = max(al.width * al.height * (al.disk != 0u ? 0.78539816f : 1.0f), 1.0e-4f);
-        float w = cellLightWeight(al.position, lightMaxChannel(al.color) * al.intensity / area, al.radius, cellCenter);
+        float w = cellLightWeight(al.position, halfSpan, lightMaxChannel(al.color) * al.intensity / area, al.radius, cellCenter);
         if (al.radius > 0.f)
             top.insert(packLightId(kLightTypeArea, a), w);
-        change.add(w, cellLightWeight(al.position, al.prevPower, al.prevRadius, cellCenter));
+        change.add(w, cellLightWeight(al.position, halfSpan, al.prevPower, al.prevRadius, cellCenter));
     }
 
     // Publish the list plus its running CDF. Entry k holds the sum over 0..k, so

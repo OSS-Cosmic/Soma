@@ -6,7 +6,7 @@ on:
     branches:
       - main
 
-# A full cold build of the engine + SDL2 + openal-soft is expensive; don't let
+# A full cold build of the engine + SDL3 + openal-soft is expensive; don't let
 # superseded pushes on the same ref pile up.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

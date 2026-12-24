@@ -507,6 +507,18 @@ void cModelEditorWindowPhysicsTest::OnInitLayout()
 
 //------------------------------------------------------------------------------------
 
+void cModelEditorWindowPhysicsTest::OnChangeSize()
+{
+	if(mpImgViewport==NULL) return;
+
+	const cVector2f vSize = mpBGFrame->GetSize() - cVector2f(4,58);
+	SetEngineViewportPositionAndSize(0, cVector2l((int)vSize.x, (int)vSize.y));
+	SetGuiViewportSize(vSize);
+	UpdateViewport();
+}
+
+//------------------------------------------------------------------------------------
+
 
 //------------------------------------------------------------------------------------
 

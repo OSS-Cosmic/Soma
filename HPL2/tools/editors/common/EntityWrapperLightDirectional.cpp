@@ -34,6 +34,8 @@
 
 // The sun's angular radius, matching cLightDirectional's default.
 static const float kDefaultAngularRadius = 0.00465f;
+// Likewise its gobo tile size, world units.
+static const float kDefaultGoboSize = 8.0f;
 
 /////////////////////////////////////////////////////////////////////////////
 // ICON ENTITY DIRECTIONALLIGHT : CONSTRUCTORS
@@ -67,6 +69,7 @@ cEntityWrapperTypeLightDirectional::cEntityWrapperTypeLightDirectional() : iEnti
 	mScaleType = eScaleType_None;
 
 	AddFloat(eLightDirectionalFloat_AngularRadius, "AngularRadius", kDefaultAngularRadius);
+	AddFloat(eLightDirectionalFloat_GoboSize, "GoboSize", kDefaultGoboSize);
 }
 
 iEntityWrapperData* cEntityWrapperTypeLightDirectional::CreateSpecificData()
@@ -102,6 +105,7 @@ iEntityWrapper* cEntityWrapperDataLightDirectional::CreateSpecificEntity()
 cEntityWrapperLightDirectional::cEntityWrapperLightDirectional(iEntityWrapperData* apData) : iEntityWrapperLight(apData)
 {
 	mfAngularRadius = kDefaultAngularRadius;
+	mfGoboSize = kDefaultGoboSize;
 }
 
 cEntityWrapperLightDirectional::~cEntityWrapperLightDirectional()
@@ -123,6 +127,9 @@ bool cEntityWrapperLightDirectional::SetProperty(int alPropID, const float& afX)
 	case eLightDirectionalFloat_AngularRadius:
 		SetAngularRadius(afX);
 		break;
+	case eLightDirectionalFloat_GoboSize:
+		SetGoboSize(afX);
+		break;
 	default:
 		return iEntityWrapperLight::SetProperty(alPropID, afX);
 	}
@@ -136,6 +143,9 @@ bool cEntityWrapperLightDirectional::GetProperty(int alPropID, float& afX)
 	{
 	case eLightDirectionalFloat_AngularRadius:
 		afX = GetAngularRadius();
+		break;
+	case eLightDirectionalFloat_GoboSize:
+		afX = GetGoboSize();
 		break;
 	default:
 		return iEntityWrapperLight::GetProperty(alPropID, afX);
@@ -151,6 +161,15 @@ void cEntityWrapperLightDirectional::SetAngularRadius(float afX)
 	mfAngularRadius = afX;
 
 	((cLightDirectional*)mpEngineEntity->GetEntity())->SetAngularRadius(mfAngularRadius);
+}
+
+//---------------------------------------------------------------------------
+
+void cEntityWrapperLightDirectional::SetGoboSize(float afX)
+{
+	mfGoboSize = afX;
+
+	((cLightDirectional*)mpEngineEntity->GetEntity())->SetGoboSize(mfGoboSize);
 }
 
 //---------------------------------------------------------------------------

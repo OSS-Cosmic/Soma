@@ -176,6 +176,7 @@ void cPostEffect_Bloom::RenderEffect(const PostEffectRenderCtx &ctx) {
     beginDesc.colorCount = 1;
     beginDesc.colors = &color;
     ctx.cmd->vk_d3d12_beginRendering(&mpGraphics->device, beginDesc);
+    ctx.cmd->mtl_beginRecording(&mpGraphics->device, beginDesc);
 
     RIViewport viewport = {};
     viewport.y = (float)mh;
@@ -206,6 +207,7 @@ void cPostEffect_Bloom::RenderEffect(const PostEffectRenderCtx &ctx) {
 
     ctx.cmd->draw(&mpGraphics->device, 3, 1, 0, 0);
     ctx.cmd->vk_d3d12_endRendering(&mpGraphics->device);
+    ctx.cmd->mtl_endRecording(&mpGraphics->device);
   };
 
   auto mipW = [&](int i) { return std::max(ctx.width >> (i + 1), 1u); };
@@ -281,6 +283,7 @@ void cPostEffect_Bloom::RenderEffect(const PostEffectRenderCtx &ctx) {
   outBeginDesc.colorCount = 1;
   outBeginDesc.colors = &outColor;
   ctx.cmd->vk_d3d12_beginRendering(&mpGraphics->device, outBeginDesc);
+  ctx.cmd->mtl_beginRecording(&mpGraphics->device, outBeginDesc);
 
   RIViewport viewport = {};
   viewport.y = (float)ctx.height;
@@ -317,6 +320,7 @@ void cPostEffect_Bloom::RenderEffect(const PostEffectRenderCtx &ctx) {
 
   ctx.cmd->draw(&mpGraphics->device, 3, 1, 0, 0);
   ctx.cmd->vk_d3d12_endRendering(&mpGraphics->device);
+  ctx.cmd->mtl_endRecording(&mpGraphics->device);
   // Exit invariant restored: every mip is back in SHADER_RESOURCE.
 }
 

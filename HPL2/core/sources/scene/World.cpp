@@ -464,6 +464,17 @@ void cWorld::Compile(bool abCalcPhysicsWorldSize) {
     for (iPhysicsBody *pBody : mpPhysicsWorld->GetBodies()) {
       const cVector3f vBodyMin = pBody->GetBoundingVolume()->GetMin();
       const cVector3f vBodyMax = pBody->GetBoundingVolume()->GetMax();
+      // One broken body must not size the world: past a few km Newton loses the
+      // precision to find anything, and NaN drops every body.
+      constexpr float kMaxExtent = 10000.0f;
+      bool bValid = true;
+      for (int i = 0; i < 3; ++i)
+        bValid = bValid && vBodyMin.v[i] >= -kMaxExtent && vBodyMax.v[i] <= kMaxExtent;
+      if (!bValid) {
+        HPL_Warning("Physics", false, "Body '%s' has invalid bounds (%g %g %g)-(%g %g %g), leaving it out of the world size",
+                    pBody->GetName().c_str(), vBodyMin.x, vBodyMin.y, vBodyMin.z, vBodyMax.x, vBodyMax.y, vBodyMax.z);
+        continue;
+      }
       if (bHasBounds) {
         CheckMinMaxUpdate(vMin, vMax, vBodyMin, vBodyMax);
       } else {
@@ -891,7 +902,18 @@ static PointLight BuildPointLight(iLight *pLight) {
                       pLight->GetCastShadows())
                          ? 1u
                          : 0u;
-  const cMatrixf &world = pLight->GetWorldMatrix();
+  cMatrixf world = pLight->GetWorldMatrix();
+  // A baked light carries its entity's scale, which its shape below takes from
+  // the light itself. Directions looked up in its maps must stay unscaled.
+  if (pLight->IsBaked()) {
+    for (int c = 0; c < 3; ++c) {
+      const float len = std::sqrt(world.m[0][c] * world.m[0][c] +
+                                  world.m[1][c] * world.m[1][c] +
+                                  world.m[2][c] * world.m[2][c]);
+      for (int r = 0; len > 1e-6f && r < 3; ++r)
+        world.m[r][c] /= len;
+    }
+  }
   pl.worldToLightX[0] = world.m[0][0];
   pl.worldToLightX[1] = world.m[0][1];
   pl.worldToLightX[2] = world.m[0][2];
@@ -1075,6 +1097,24 @@ static DirectionalLight BuildDirectionalLight(iLight *pLight) {
                       pSun->GetCastShadows())
                          ? 1u
                          : 0u;
+  dl.goboTextureIndex = PinnedBindlessSlot(pSun->GetGoboImage());
+  {
+    // uv 0.5 at the light's position; v grows down, as on a spot's gobo.
+    const cMatrixf &world = pSun->GetWorldMatrix();
+    const cVector3f pos = pSun->GetWorldPosition();
+    const float size = std::max(pSun->GetGoboSize(), 0.01f);
+    auto axis = [&](int col, float sign) {
+      cVector3f v(world.m[0][col], world.m[1][col], world.m[2][col]);
+      const float len = v.Length();
+      return len > 1e-6f ? v * (sign / (len * size)) : cVector3f(0.0f);
+    };
+    const cVector3f u = axis(0, 1.0f), v = axis(1, -1.0f);
+    dl.goboU = {u.x, u.y, u.z};
+    dl.goboV = {v.x, v.y, v.z};
+    dl.goboOffsetU = 0.5f - cMath::Vector3Dot(u, pos);
+    dl.goboOffsetV = 0.5f - cMath::Vector3Dot(v, pos);
+  }
+  ApplyLightMask(pSun, dl);
   // No reach of its own: the constant stands in so radius 0 still means skip.
   dl.radius = kDirectionalLightReach;
   if (!pSun->IsVisible())
@@ -2631,6 +2671,10 @@ iLight *cWorld::CreateCodePointLight(const tString &asName,
 //-----------------------------------------------------------------------
 
 void cWorld::DestroyLight(iLight *apLight) {
+  // Retail tolerates NULL: scripts destroy lights looked up by name that may be
+  // gone (e.g. "ReadableLight" after loading a save made while reading).
+  if (apLight == NULL)
+    return;
   RemoveRenderableFromContainer(apLight);
 
   // Return the light's stable GPU slot so it can be reused (no-op for box

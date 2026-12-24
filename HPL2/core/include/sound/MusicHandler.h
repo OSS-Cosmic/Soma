@@ -22,6 +22,7 @@
 
 #include <vector>
 #include "system/SystemTypes.h"
+#include "sound/SoundPause.h"
 
 namespace hpl {
 
@@ -105,8 +106,8 @@ namespace hpl {
 		 * \param afFadeStepSize volume increse/decrease per app step when fading volume to 0.
 		 */
 		void Stop(float afFadeStepSize);
-		void Pause();
-		void Resume();
+		void Pause(eSoundPauseReason aReason = eSoundPauseReason_Script);
+		void Resume(eSoundPauseReason aReason = eSoundPauseReason_Script);
 
 		void FadeVolumeMul(float afDest, float afSpeed);
 		void SetVolumeMul(float afMul);
@@ -138,7 +139,7 @@ namespace hpl {
 		tMusicEntryList mlstFadingSongs;
 		cMusicEntry* mpMainSong;
 		cMusicLock* mpLock;
-		bool mbIsPaused;
+		cSoundPauseState mPause;
 
 		float mfVolumeMul;
 		float mfVolumeMulFadeGoal;
@@ -146,6 +147,7 @@ namespace hpl {
 
 		tMusicResumeEntryList mlstResumeEntries;
 
+		void ApplyPause();
 		cMusicResumeEntry* GetResumeEntry(const tString& asFileName);
 		void UpdateResumeEntry(cMusicEntry* apSong, float afFadeStepSize);
 		bool LoadAndStart(const tString& asFileName,cMusicEntry* apSong  ,float afVolume, bool abLoop, bool abResume);

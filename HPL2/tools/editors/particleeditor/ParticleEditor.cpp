@@ -399,7 +399,9 @@ cWidgetMainMenu* cParticleEditor::CreateMainMenu()
 void cParticleEditor::SetUpWindowAreas()
 {
 	SetLayoutVec3f(eLayoutVec3_ViewportAreaPos, cVector3f(512, mpMainMenu->GetSize().y+3,1));
-	SetLayoutVec2f(eLayoutVec2_ViewportAreaSize, cVector2f(512));
+	// The emitter settings take the left 512, the preview the rest
+	SetLayoutVec2f(eLayoutVec2_ViewportAreaSize, cVector2f(cMath::Max(mvScreenSize.x-512, 64.0f),
+														   cMath::Max(mvScreenSize.y-mpMainMenu->GetSize().y-3, 64.0f)));
 }
 
 void cParticleEditor::CreateViewports()
@@ -409,13 +411,6 @@ void cParticleEditor::CreateViewports()
 	cEditorWindowViewport* pViewport = hplNew(cEditorWindowViewport,(this, false));
 	pViewport->Init();
 
-	pViewport->SetEngineViewportPositionAndSize(0, GetLayoutVec2l(eLayoutVec2_ViewportAreaSize));
-	
-	pViewport->SetNormalPosition(GetLayoutVec3f(eLayoutVec3_ViewportAreaPos));
-	pViewport->SetNormalSize(GetLayoutVec2f(eLayoutVec2_ViewportAreaSize) + cVector2f(0,200));
-	pViewport->SetEngineViewportNormalPosition(cVector2l(0));
-	pViewport->SetEngineViewportNormalSize(GetLayoutVec2l(eLayoutVec2_ViewportAreaSize));
-
 	pViewport->SetActive(true);
 	pViewport->SetDrawDebug(false);
 
@@ -424,6 +419,20 @@ void cParticleEditor::CreateViewports()
 	AddWindow(pViewport);
 
 	mvViewports.push_back(pViewport);
+
+	LayoutViewports();
+}
+
+void cParticleEditor::LayoutViewports()
+{
+	if(mvViewports.empty()) return;
+	cEditorWindowViewport* pViewport = mvViewports[0];
+
+	pViewport->SetNormalPosition(GetLayoutVec3f(eLayoutVec3_ViewportAreaPos));
+	pViewport->SetNormalSize(GetLayoutVec2f(eLayoutVec2_ViewportAreaSize));
+	pViewport->SetEngineViewportNormalPosition(cVector2l(0));
+	pViewport->SetEngineViewportNormalSize(GetLayoutVec2l(eLayoutVec2_ViewportAreaSize));
+	pViewport->SetEnlarged(false);
 }
 
 void cParticleEditor::OnInitLayout()

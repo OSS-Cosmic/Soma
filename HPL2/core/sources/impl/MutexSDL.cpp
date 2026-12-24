@@ -19,7 +19,7 @@
 
 #include "impl/MutexSDL.h"
 
-#include "SDL2/SDL.h"
+#include <SDL3/SDL.h>
 
 namespace hpl {
 
@@ -53,12 +53,15 @@ namespace hpl {
 	
 	bool cMutexSDL::Lock()
 	{
-		return SDL_LockMutex(mpMutexHandle)!=-1;
+		// SDL3's lock/unlock cannot fail (they return void).
+		SDL_LockMutex(mpMutexHandle);
+		return true;
 	}
 	
 	bool cMutexSDL::Unlock()
 	{
-		return SDL_UnlockMutex(mpMutexHandle)!=-1;
+		SDL_UnlockMutex(mpMutexHandle);
+		return true;
 	}
 
 	//-----------------------------------------------------------------------

@@ -122,6 +122,54 @@ UTEST(EmissionBake, LensRolesAndCage)
 	}
 }
 
+UTEST(EmissionBake, AlphaCutouts)
+{
+	// Cut out where x < 0, solid where x > 0.
+	Texture mask;
+	mask.w = 2;
+	mask.h = 1;
+	mask.rgb = { 0.49f, 0, 0, 0.5f, 0, 0 };
+	auto uvs = [](std::vector<Triangle>& avTris) {
+		for (Triangle& t : avTris)
+			for (int k = 0; k < 3; ++k)
+				if (t.material == 0)
+					t.uv[k][0] = t.p[k].x / 200 + 0.5;
+	};
+	BakeParams params;
+	params.size = 8;
+	BakeResult result;
+	std::string sError;
+	auto front = [&](int col) { return result.faces[4][0].rgb[(4 * 8 + col) * 3]; };
+
+	// A cage painted on a sheet outside the glass: light leaves its gaps only.
+	{
+		Scene scene;
+		scene.materials.push_back(Material());
+		scene.materials[0].alpha = &mask;
+		std::vector<Triangle> vTris;
+		AddPlateZ(vTris, 1, Role::Glass);
+		AddQuad(vTris, Vec3(-90, -90, 2), Vec3(90, -90, 2), Vec3(90, 90, 2), Vec3(-90, 90, 2), Role::Occluder, 0);
+		uvs(vTris);
+		scene.Build(vTris);
+		ASSERT_TRUE(Bake(scene, params, result, sError));
+		ASSERT_GT(front(2), 0.8f);
+		ASSERT_EQ(0.0f, front(5));
+	}
+	// Glass that is cut out is not there: no light is carried through it.
+	{
+		Scene scene;
+		scene.materials.push_back(Material());
+		scene.materials[0].alpha = &mask;
+		std::vector<Triangle> vTris;
+		AddPlateZ(vTris, 1, Role::Glass, 0);
+		uvs(vTris);
+		scene.Build(vTris);
+		ASSERT_TRUE(Bake(scene, params, result, sError));
+		ASSERT_EQ(0.0f, front(2));
+		ASSERT_GT(front(5), 0.8f);
+	}
+}
+
 UTEST(EmissionBake, NormalMapBendsTheRay)
 {
 	// A normal map leaning toward +U moves light from the centre of +Z.

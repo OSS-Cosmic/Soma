@@ -486,6 +486,8 @@ void cEngineMeshEntity_SaveData::ToMeshEntity(cMeshEntity *apMeshEntity)
 		for(size_t i=0; i< mvAnimations.Size(); ++i)
 		{
 			cAnimationState *pAnimState =  apMeshEntity->GetAnimationState((int)i);
+			// Lipsync restarts with its voice. A restored viseme would stay on if it does not.
+			if(pAnimState->GetName().compare(0, 8, "Visemes_") == 0) continue;
 			mvAnimations[i].ToAnim(pAnimState);
 		}
 	}

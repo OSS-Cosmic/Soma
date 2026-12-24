@@ -896,10 +896,8 @@ void cLevelEditor::SetUpWindowAreas() {
   float fMenuY = mpMainMenu->GetSize().y;
   float fToolbarB = fMenuY + 2 + mpEditModeSidebar->GetSize().y + 2;
 
-  // Preserve the width of the right-side edit-mode settings pane (base reserved
-  // 0.23*screenX minus the old 33px sidebar column). The left column now hosts
-  // the hierarchy panel instead of the sidebar.
-  float fRightW = 0.23f * mvScreenSize.x - 33.0f;
+  // The left column hosts the hierarchy panel instead of the sidebar.
+  float fRightW = GetRightPaneWidth();
 
   SetLayoutVec3f(eLayoutVec3_ViewportAreaPos,
                  cVector3f(kLevelEditorHierarchyPanelWidth + 2, fToolbarB, 1));
@@ -1161,6 +1159,16 @@ void cLevelEditor::OnInitLayout() {
   AddWindow(mpWindowHierarchy);
   mpWindowHierarchy->SetPosition(cVector3f(0, fToolbarB, 1));
   mpWindowHierarchy->SetActive(true);
+}
+
+//--------------------------------------------------------------------
+
+void cLevelEditor::OnRelayout() {
+  mpLowerToolbar->SetPosition(cVector3f(
+      GetLayoutVec3f(eLayoutVec3_ViewportAreaPos).x, mvScreenSize.y - 50, 1));
+  mpLowerToolbar->SetSize(
+      cVector2f(GetLayoutVec2f(eLayoutVec2_ViewportAreaSize).x - 4, 50));
+  mpWindowHierarchy->FitToScreen();
 }
 
 //--------------------------------------------------------------------

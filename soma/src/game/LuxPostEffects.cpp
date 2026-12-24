@@ -135,6 +135,7 @@ void cLuxPostEffect_Insanity::RenderEffect(const hpl::PostEffectRenderCtx &ctx)
 	beginDesc.colorCount = 1;
 	beginDesc.colors     = &color;
 	ctx.cmd->vk_d3d12_beginRendering(&Interface<cGraphics>::Get()->device, beginDesc);
+	ctx.cmd->mtl_beginRecording(&Interface<cGraphics>::Get()->device, beginDesc);
 
 	// Negative height: the engine convention shared with posteffect_fullscreen.vert.
 	RIViewport viewport = {};
@@ -182,6 +183,7 @@ void cLuxPostEffect_Insanity::RenderEffect(const hpl::PostEffectRenderCtx &ctx)
 
 	ctx.cmd->draw(&Interface<cGraphics>::Get()->device, 3, 1, 0, 0);
 	ctx.cmd->vk_d3d12_endRendering(&Interface<cGraphics>::Get()->device);
+	ctx.cmd->mtl_endRecording(&Interface<cGraphics>::Get()->device);
 }
 
 
@@ -276,6 +278,7 @@ void cLuxPostEffect_MenuBackdrop::RenderDesaturate(const hpl::PostEffectRenderCt
 	beginDesc.colorCount = 1;
 	beginDesc.colors     = &color;
 	ctx.cmd->vk_d3d12_beginRendering(&mpGraphics->device, beginDesc);
+	ctx.cmd->mtl_beginRecording(&mpGraphics->device, beginDesc);
 
 	// Negative height: the engine convention shared with posteffect_fullscreen.vert.
 	RIViewport viewport = {};
@@ -313,6 +316,7 @@ void cLuxPostEffect_MenuBackdrop::RenderDesaturate(const hpl::PostEffectRenderCt
 
 	ctx.cmd->draw(&mpGraphics->device, 3, 1, 0, 0);
 	ctx.cmd->vk_d3d12_endRendering(&mpGraphics->device);
+	ctx.cmd->mtl_endRecording(&mpGraphics->device);
 }
 
 //-----------------------------------------------------------------------
@@ -377,6 +381,7 @@ void cLuxPostEffect_MenuBackdrop::RenderBlur(const hpl::PostEffectRenderCtx &ctx
 		beginDesc.colorCount = 1;
 		beginDesc.colors     = &color;
 		ctx.cmd->vk_d3d12_beginRendering(&mpGraphics->device, beginDesc);
+		ctx.cmd->mtl_beginRecording(&mpGraphics->device, beginDesc);
 
 		ctx.cmd->setViewport(&mpGraphics->device, viewport);
 		ctx.cmd->setScissor(&mpGraphics->device, scissor);
@@ -397,6 +402,7 @@ void cLuxPostEffect_MenuBackdrop::RenderBlur(const hpl::PostEffectRenderCtx &ctx
 
 		ctx.cmd->draw(&mpGraphics->device, 3, 1, 0, 0);
 		ctx.cmd->vk_d3d12_endRendering(&mpGraphics->device);
+		ctx.cmd->mtl_endRecording(&mpGraphics->device);
 
 		if(dstScratch)
 		{

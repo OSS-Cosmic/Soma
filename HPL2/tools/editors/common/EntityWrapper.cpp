@@ -1657,6 +1657,7 @@ cVector3f iEntityWrapper::GetViewSpacePosition(cEditorWindowViewport* apViewport
 void iEntityWrapper::SetName(const tString& asName)
 {
 	msName = asName;
+	GetEditorWorld()->SetBillboardLinksUpdated();
 
 	//if(mpEngineEntity)
 	//	mpEngineEntity->SetName(asName);
@@ -1757,6 +1758,7 @@ bool iEntityWrapper::CreateEngineEntity()
 {
 	if(mpEngineEntity) hplDelete(mpEngineEntity);
 
+	GetEditorWorld()->SetBillboardLinksUpdated();
 	mpEngineEntity = CreateSpecificEngineEntity();
 	if(mpEngineEntity)
 	{

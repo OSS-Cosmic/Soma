@@ -165,6 +165,8 @@ cEditorWindowEntityEditBoxLight::cEditorWindowEntityEditBoxLight(cEditorEditMode
 	mpInpSpotFalloffMap = NULL;
 	mpInpBoxBlendFunc = NULL;
 	mpInpDirectionalAngularRadius = NULL;
+	mpInpDirectionalGoboSize = NULL;
+	mpInpEmissionProfile = NULL;
 	mpInpCylinderLength = NULL;
 	mpInpCylinderCapEnds = NULL;
 	mpInpBoxEmitterSize = NULL;
@@ -248,10 +250,10 @@ void cEditorWindowEntityEditBoxLight::Create()
 	mpTabFlicker = mpTabs->AddTab(_W("Flicker"));
 	AddPropertySetFlicker(mpTabFlicker);
 
-	// Box and directional lights have no gobo. The Falloff Map field is not
+	// Box lights have no gobo. The Falloff Map field is not
 	// shown: the engine's falloff is analytic and never reads the texture
 	// (the FalloffMap attribute still loads and saves unchanged).
-	if(lLightType!=eEditorEntityLightType_Box && lLightType!=eEditorEntityLightType_Directional)
+	if(lLightType!=eEditorEntityLightType_Box)
 	{
 		AddPropertyGobo(mpTabGeneral);
 	}
@@ -287,14 +289,18 @@ void cEditorWindowEntityEditBoxLight::AddPropertyGobo(cWidgetTab *apParentTab)
 	cVector3f vPos = cVector3f(0,0,0.1f);
 
 
-	mpInpEmissionProfile = CreateInputFile(vPos, _W("Emission profile"), "", mpGroupGobo, 120);
-	mpInpEmissionProfile->SetInitialPath(mpEditor->GetMainLookUpDir(eDir_Lights));
-	mpInpEmissionProfile->SetBrowserType(eEditorResourceType_Texture);
-	// Spot: 2D projection. Cylinder: 2D capsule map (a cube still loads if typed in).
-	mpInpEmissionProfile->SetBrowserSubType(
-		(mpLight->GetLightType()==eEditorEntityLightType_Spot || mpLight->GetLightType()==eEditorEntityLightType_Cylinder) ?
-		eEditorTextureResourceType_2D : eEditorTextureResourceType_CubeMap);
-	vPos.y += mpInpEmissionProfile->GetSize().y + 5;
+	// A directional light has no fixture, so no emission profile.
+	if(mpLight->GetLightType()!=eEditorEntityLightType_Directional)
+	{
+		mpInpEmissionProfile = CreateInputFile(vPos, _W("Emission profile"), "", mpGroupGobo, 120);
+		mpInpEmissionProfile->SetInitialPath(mpEditor->GetMainLookUpDir(eDir_Lights));
+		mpInpEmissionProfile->SetBrowserType(eEditorResourceType_Texture);
+		// Spot: 2D projection. Cylinder: 2D capsule map (a cube still loads if typed in).
+		mpInpEmissionProfile->SetBrowserSubType(
+			(mpLight->GetLightType()==eEditorEntityLightType_Spot || mpLight->GetLightType()==eEditorEntityLightType_Cylinder) ?
+			eEditorTextureResourceType_2D : eEditorTextureResourceType_CubeMap);
+		vPos.y += mpInpEmissionProfile->GetSize().y + 5;
+	}
 	mpInpGobo = CreateInputFile(vPos, _W("Gobo"), "", mpGroupGobo, 120);
 	mpInpGobo->SetInitialPath(mpEditor->GetMainLookUpDir(eDir_Lights));
 	mpInpGobo->SetBrowserType(eEditorResourceType_Texture);
@@ -701,6 +707,11 @@ void cEditorWindowEntityEditBoxLight::AddPropertySetDirectional(cWidgetTab* apPa
 	// Degrees in the UI, radians in the file. Sets the soft-shadow width.
 	mpInpDirectionalAngularRadius = CreateInputNumber(vPos, _W("Angular Radius"), "", apParentTab, 50, 0.1f);
 	mpInpDirectionalAngularRadius->SetDecimals(3);
+	vPos.y += mpInpDirectionalAngularRadius->GetSize().y + 5;
+
+	// World units one repeat of the gobo covers.
+	mpInpDirectionalGoboSize = CreateInputNumber(vPos, _W("Gobo Size"), "", apParentTab, 50, 0.5f);
+	mpInpDirectionalGoboSize->SetLowerBound(true, 0.01f);
 }
 
 //------------------------------------------------------------
@@ -813,7 +824,8 @@ void cEditorWindowEntityEditBoxLight::OnUpdate(float afTimeStep)
 
 	if(mpGroupGobo)
 	{
-		mpInpEmissionProfile->SetValue(cString::To16Char(mpLight->GetEmissionProfile()), false);
+		if(mpInpEmissionProfile)
+			mpInpEmissionProfile->SetValue(cString::To16Char(mpLight->GetEmissionProfile()), false);
 		mpInpGobo->SetValue(cString::To16Char(mpLight->GetGoboFilename()),false);
 		((iEditorInput*)mpInpGoboAnimMode)->SetValue(cString::To16Char(mpLight->GetGoboAnimMode()), false);
 		mpInpGoboAnimFrameTime->SetValue(mpLight->GetGoboAnimFrameTime(), false);
@@ -916,6 +928,7 @@ void cEditorWindowEntityEditBoxLight::OnUpdate(float afTimeStep)
 	{
 		cEntityWrapperLightDirectional* pLight = (cEntityWrapperLightDirectional*)mpLight;
 		mpInpDirectionalAngularRadius->SetValue(cMath::ToDeg(pLight->GetAngularRadius()), false);
+		mpInpDirectionalGoboSize->SetValue(pLight->GetGoboSize(), false);
 	}
 	////////////
 	// Cylinder
@@ -1276,6 +1289,10 @@ bool cEditorWindowEntityEditBoxLight::WindowSpecificInputCallback(iEditorInput* 
 	else if(mpInpDirectionalAngularRadius && apInput==mpInpDirectionalAngularRadius)
 	{
 		pAction = mpEntity->CreateSetPropertyActionFloat(eLightDirectionalFloat_AngularRadius, cMath::ToRad(mpInpDirectionalAngularRadius->GetValue()));
+	}
+	else if(mpInpDirectionalGoboSize && apInput==mpInpDirectionalGoboSize)
+	{
+		pAction = mpEntity->CreateSetPropertyActionFloat(eLightDirectionalFloat_GoboSize, mpInpDirectionalGoboSize->GetValue());
 	}
 	else if(apInput==mpInpAreaDisk)
 		pAction = mpEntity->CreateSetPropertyActionBool(eLightAreaBool_Disk, mpInpAreaDisk->GetValue());

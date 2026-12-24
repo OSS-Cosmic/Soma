@@ -657,8 +657,7 @@ void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
       m_blasIndexNum == indexNum &&
       m_blasPositionBuffer == position->buffer.Get() &&
       m_blasIndexBuffer == m_indexBuffer.Get() &&
-      m_blasRefitCount < kMaxRefitsBeforeRebuild &&
-      m_blasUpdateScratchSize > 0;
+      m_blasRefitCount < kMaxRefitsBeforeRebuild;
   if (canRefit) {
     // The update rewrites the BLAS in place. Last frame's primary may still be
     // tracing it, and nothing orders this BLAS submit after it, so wait for all
@@ -672,8 +671,11 @@ void cVertexBuffer::BuildBlas(RICmd *cmd, RIDevice *device,
           {RI_RESOURCE_STATE_ACCEL_READ, RI_RESOURCE_STATE_ACCEL_WRITE,
            RI_STAGE_ALL_SHADER | RI_STAGE_ACCEL_BUILD, RI_STAGE_ACCEL_BUILD});
     }
+    // 0 is a valid answer (Metal's usual one): the refit needs no scratch. The
+    // backends still take a buffer, so hand them a token one.
     struct RIBufferScratchAllocReq scratchReq = RIAllocBufferFromScratchAlloc(
-        device, &cntx->accelScratchAlloc, m_blasUpdateScratchSize);
+        device, &cntx->accelScratchAlloc,
+        std::max<uint64_t>(m_blasUpdateScratchSize, 16u));
     RIBuildBlasDesc refitDesc = {};
     refitDesc.dst = m_blas.Get();
     refitDesc.src = m_blas.Get();

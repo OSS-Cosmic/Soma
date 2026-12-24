@@ -33,7 +33,7 @@ static enum mtlc_store_action ri_mtl_store(uint8_t op) {
 // Rendering scope
 // =============================================================================
 
-void RIMTL_BeginRendering(struct RIDevice &device, struct RICmd &cmd,
+void RIMTL_BeginRecording(struct RIDevice &device, struct RICmd &cmd,
                           const struct RIBeginRenderingDesc &desc) {
   (void)device;
   HPL_Assert(mtlc_render_command_encoder_is_nil(cmd.mtl.render), "nested beginRendering");
@@ -120,8 +120,13 @@ void RIMTL_BeginRendering(struct RIDevice &device, struct RICmd &cmd,
   if (!mtlc_buffer_is_nil(s.visibilityBuffer))
     mtlc_render_pass_descriptor_set_visibility_result_buffer(rp, s.visibilityBuffer);
 
+  mtlc_uinteger tsStart, tsEnd;
+  if (RIMTL_NextTimestampPair(cmd, &tsStart, &tsEnd))
+    mtlc_render_pass_descriptor_set_timestamp_samples(rp, s.tsBuffer, tsStart, tsEnd);
   s.render = mtlc_command_buffer_render_command_encoder(s.cmdBuffer, rp);
   mtlc_render_command_encoder_retain(s.render);
+  if (s.encoderLabel)
+    mtlc_render_command_encoder_set_label(s.render, ri_mtl_str(s.encoderLabel));
   ++s.encoderEpoch;
   s.renderWidth = width;
   s.renderHeight = height;
@@ -144,7 +149,7 @@ void RIMTL_BeginRendering(struct RIDevice &device, struct RICmd &cmd,
   }
 }
 
-void RIMTL_EndRendering(struct RIDevice &device, struct RICmd &cmd) {
+void RIMTL_EndRecording(struct RIDevice &device, struct RICmd &cmd) {
   (void)device;
   if (mtlc_render_command_encoder_is_nil(cmd.mtl.render))
     return;
@@ -348,6 +353,8 @@ void RIMTL_CopyBuffer(struct RICmd &cmd, struct RIBuffer *src, uint64_t srcOffse
   struct mtlc_blit_command_encoder blit = RIMTL_BlitEncoder(cmd);
   mtlc_blit_command_encoder_copy_buffer_to_buffer(blit, src->mtl.buffer, srcOffset,
                                                   dst->mtl.buffer, dstOffset, size);
+  if (cmd.mtl.device && dst->mtl.resident)
+    RIMTL_ResidencyWritten(*cmd.mtl.device, dst->mtl.buffer.obj, false);
 }
 
 // Cube textures address faces as slices; cube arrays as cube*6+face, which
@@ -382,6 +389,35 @@ void RIMTL_CopyBufferToTexture(struct RICmd &cmd, struct RIBuffer *src, struct R
                                                    bytesPerRow, bytesPerImage, size,
                                                    dst->mtl.texture, is3D ? 0 : desc.arrayLayer,
                                                    desc.mipLevel, origin);
+}
+
+void RIMTL_CopyTextureToBuffer(struct RICmd &cmd, struct RITexture *src, struct RIBuffer *dst,
+                               const struct RIBufferTextureCopyDesc &desc) {
+  if (!src || !dst || mtlc_texture_is_nil(src->mtl.texture))
+    return;
+  const struct RIFormatProps *props = GetRIFormatProps(src->format);
+  const uint32_t blockW = props->blockWidth ? props->blockWidth : 1;
+  const uint32_t blockH = props->blockHeight ? props->blockHeight : 1;
+  uint32_t bytesPerRow = desc.bytesPerRow;
+  if (!bytesPerRow) {
+    const uint32_t rowTexels = desc.bufferRowLength ? desc.bufferRowLength : desc.width;
+    bytesPerRow = RIFormatBlockCount(rowTexels, blockW) * props->stride;
+  }
+  const bool is3D = src->mtl.textureType == MTLC_TEXTURE_TYPE_3D;
+  uint32_t bytesPerImage = desc.bytesPerImage;
+  if (!bytesPerImage) {
+    const uint32_t rows = desc.bufferImageHeight ? desc.bufferImageHeight : desc.height;
+    bytesPerImage = RIFormatBlockCount(rows, blockH) * bytesPerRow;
+  }
+  struct mtlc_size size = {desc.width, desc.height ? desc.height : 1u,
+                           is3D ? (desc.depth ? desc.depth : 1u) : 1u};
+  struct mtlc_origin origin = {(mtlc_uinteger)desc.x, (mtlc_uinteger)desc.y,
+                               is3D ? (mtlc_uinteger)desc.z : 0u};
+  struct mtlc_blit_command_encoder blit = RIMTL_BlitEncoder(cmd);
+  mtlc_blit_command_encoder_copy_texture_to_buffer(blit, src->mtl.texture,
+                                                   is3D ? 0 : desc.arrayLayer, desc.mipLevel,
+                                                   origin, size, dst->mtl.buffer,
+                                                   desc.bufferOffset, bytesPerRow, bytesPerImage);
 }
 
 void RIMTL_CopyImage(struct RICmd &cmd, struct RITexture *src, struct RITexture *dst,
@@ -421,6 +457,9 @@ void RIMTL_ClearStorageImage(struct RIDevice &device, struct RICmd &cmd, struct 
   mtlc_render_pass_color_attachment_descriptor_set_store_action(ca, MTLC_STORE_ACTION_STORE);
   struct mtlc_clear_color cc = {color[0], color[1], color[2], color[3]};
   mtlc_render_pass_color_attachment_descriptor_set_clear_color(ca, cc);
+  mtlc_uinteger tsStart, tsEnd;
+  if (RIMTL_NextTimestampPair(cmd, &tsStart, &tsEnd))
+    mtlc_render_pass_descriptor_set_timestamp_samples(rp, cmd.mtl.tsBuffer, tsStart, tsEnd);
   struct mtlc_render_command_encoder enc = mtlc_command_buffer_render_command_encoder(cmd.mtl.cmdBuffer, rp);
   mtlc_render_command_encoder_end_encoding(enc);
   ++cmd.mtl.encoderEpoch;

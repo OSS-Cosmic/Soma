@@ -201,13 +201,14 @@ bool cStandardParticlePass::Render(
 
   // The copy is bound for every draw; give a never-written copy a defined
   // layout before the scope opens.
-  if (scope.sceneCopyInitialized && !*scope.sceneCopyInitialized) {
+  if (!scope.shared && scope.sceneCopyInitialized && !*scope.sceneCopyInitialized) {
     transition(cmd, scope.sceneCopy, RI_RESOURCE_STATE_UNDEFINED,
                RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_NONE,
                RI_STAGE_FRAGMENT);
     *scope.sceneCopyInitialized = true;
   }
-  scope.begin();
+  if (!scope.shared)
+    scope.begin();
 
   for (iRenderable *object : translucents) {
     if (!object)
@@ -333,7 +334,8 @@ bool cStandardParticlePass::Render(
                                    sizeof(push), &push);
     cmd->draw(&mpGraphics->device, indexCount, 1, 0, slot);
   }
-  scope.end();
+  if (!scope.shared)
+    scope.end();
   return true;
 }
 } // namespace hpl

@@ -95,6 +95,7 @@ void cPostEffect_ChromaticAberration::RenderEffect(const PostEffectRenderCtx &ct
   beginDesc.colorCount = 1;
   beginDesc.colors = &color;
   ctx.cmd->vk_d3d12_beginRendering(&mpGraphics->device, beginDesc);
+  ctx.cmd->mtl_beginRecording(&mpGraphics->device, beginDesc);
 
   RIViewport viewport = {};
   viewport.y = static_cast<float>(ctx.height);
@@ -160,6 +161,7 @@ void cPostEffect_ChromaticAberration::RenderEffect(const PostEffectRenderCtx &ct
 
   ctx.cmd->draw(&mpGraphics->device, 3, 1, 0, 0);
   ctx.cmd->vk_d3d12_endRendering(&mpGraphics->device);
+  ctx.cmd->mtl_endRecording(&mpGraphics->device);
 }
 
 } // namespace hpl

@@ -146,11 +146,11 @@ bool HasConfigLoadError(std::string &asError) {
   return false;
 }
 
-// Pause: the map logic stops while the in-game menu is up.
+// Pause: the game and its sounds stand still while the in-game menu is up.
 void SetGamePaused(bool abX) {
-  if (Interface<cLuxBase>::Get()) Interface<cLuxBase>::Get()->mbGamePaused = abX;
+  if (Interface<cLuxBase>::Get()) Interface<cLuxBase>::Get()->SetGamePaused(abX);
 }
-bool GetGamePaused() { return Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mbGamePaused; }
+bool GetGamePaused() { return Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->GetGamePaused(); }
 
 cLuxMusicHandler *GetMusicHandler() { return Interface<cLuxBase>::Get() ? Interface<cLuxBase>::Get()->mpMusicHandler : nullptr; }
 // HPL3 sound entry types (World=1, WorldClean=2, Gui=4, GuiWorld=8) match the engine enum.

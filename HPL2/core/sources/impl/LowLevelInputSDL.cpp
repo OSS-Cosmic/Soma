@@ -29,7 +29,7 @@
 #include "engine/Engine.h"
 #include "engine/Interface.h"
 
-#include "SDL2/SDL.h"
+#include <SDL3/SDL.h>
 
 
 namespace hpl {
@@ -45,7 +45,7 @@ namespace hpl {
 	{
 		LockInput(true);
 		RelativeMouse(false);
-        SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER);
+        SDL_InitSubSystem(SDL_INIT_GAMEPAD);
         SDL_InitSubSystem(SDL_INIT_HAPTIC);
 	}
 
@@ -91,22 +91,22 @@ namespace hpl {
 	{
 		// Gamepad hotplug: flag a rescan. The event still falls through to
 		// mlstEvents below so the gamepad device processes it too.
-		if (aEvent.type == SDL_CONTROLLERDEVICEADDED)
+		if (aEvent.type == SDL_EVENT_GAMEPAD_ADDED)
 			cEngine::SetDeviceWasPlugged();
-		else if (aEvent.type == SDL_CONTROLLERDEVICEREMOVED)
+		else if (aEvent.type == SDL_EVENT_GAMEPAD_REMOVED)
 			cEngine::SetDeviceWasRemoved();
 
 #if defined (__APPLE__)
 		// Cmd+Q quits; swallow it rather than forwarding as a keypress.
-		if (aEvent.type == SDL_KEYDOWN &&
-			aEvent.key.keysym.sym == SDLK_q && (aEvent.key.keysym.mod & KMOD_GUI))
+		if (aEvent.type == SDL_EVENT_KEY_DOWN &&
+			aEvent.key.key == SDLK_Q && (aEvent.key.mod & SDL_KMOD_GUI))
 		{
 			mbQuitMessagePosted = true;
 			return;
 		}
 #endif
 
-		if (aEvent.type == SDL_QUIT)
+		if (aEvent.type == SDL_EVENT_QUIT)
 			mbQuitMessagePosted = true;
 		else
 			mlstEvents.push_back(aEvent);
@@ -138,7 +138,9 @@ namespace hpl {
 #if USE_XINPUT
 		return cGamepadXInput::GetNumConnected();
 #else
-		return SDL_NumJoysticks();
+		int lCount = 0;
+		SDL_free(SDL_GetGamepads(&lCount));
+		return lCount;
 #endif
 	}
 

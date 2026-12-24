@@ -44,8 +44,12 @@ void RIMTL_ResourceBarrier(struct RICmd &cmd, uint32_t memoryBarrierNum,
                            const struct RIBufferBarrier *bufferBarriers,
                            uint32_t textureBarrierNum,
                            const struct RITextureBarrier *textureBarriers);
+void RIMTL_BeginRecording(struct RIDevice &device, struct RICmd &cmd,
+                          const struct RIBeginRenderingDesc &desc);
+void RIMTL_EndRecording(struct RIDevice &device, struct RICmd &cmd);
 #endif
 static inline bool RIIsTargetSelected(uint8_t targetApi);
+static inline bool RIIsRecordingTarget(uint8_t targetApi);
 struct RIBuildBlasDesc;
 struct RIBuildTlasDesc;
 struct RICommandRingElement;
@@ -184,13 +188,24 @@ struct RIMTLCmdState {
   struct mtlc_command_queue queue;       // borrowed from RIPool
   struct mtlc_command_buffer cmdBuffer;  // retained from begin() to submit
   // At most one encoder is open at a time. Render encoders live exactly for
-  // the vk_d3d12_beginRendering scope; compute and blit encoders open lazily
+  // the mtl_beginRecording scope; compute and blit encoders open lazily
   // and close when another kind is needed or the command buffer ends.
   struct mtlc_render_command_encoder render;
   struct mtlc_compute_command_encoder compute;
   struct mtlc_blit_command_encoder blit;
   struct mtlc_acceleration_structure_command_encoder accel;
   uint32_t encoderEpoch; // bumped per encoder; residency/rebind bookkeeping
+
+  // GPU timestamps (RIGpuProfiler): when tsBuffer is set, encoder i writes its
+  // start and end into samples 2i and 2i+1, up to tsEncoderCap encoders.
+  // Cleared at begin(); the profiler sets it per frame.
+  struct mtlc_counter_sample_buffer tsBuffer;
+  uint32_t tsEncoderCount;
+  uint32_t tsEncoderCap;
+  // Innermost open RIGpuProfiler scope; each new encoder takes it as its
+  // label so Xcode captures read like the overlay. Interned by the profiler
+  // (stable for the process); null = leave encoders unlabelled.
+  const char *encoderLabel;
 
   // Active rendering scope.
   uint32_t renderWidth;
@@ -342,6 +357,14 @@ struct RICmd {
                            struct RITexture *dst,
                            const struct RIBufferTextureCopyDesc &desc);
 
+  // Texture-to-buffer copy (readback) of a single subresource region. The
+  // texture must be in COPY_SRC; desc x/y/z select the texture region. D3D12
+  // needs desc.bytesPerRow, a multiple of 256, and a bufferOffset that is a
+  // multiple of 512. Vulkan reads the matching bufferRowLength in texels.
+  void copyTextureToBuffer(struct RIDevice *device, struct RITexture *src,
+                           struct RIBuffer *dst,
+                           const struct RIBufferTextureCopyDesc &desc);
+
   // [vk/d3d12] Image-to-image copy of a single 1:1 region (no scaling).
   // Caller owns the surrounding barriers.
   void copyImage(struct RIDevice *device, struct RITexture *src,
@@ -397,9 +420,57 @@ struct RICmd {
                                 struct RIAccelStructure *src);
 
   // [vk/d3d12] Dynamic-rendering scope (vkCmdBeginRendering/EndRendering).
+  // Inline: compiles to nothing in builds without Vulkan or D3D12. Call sites
+  // pair it with mtl_beginRecording/mtl_endRecording for Metal.
   void vk_d3d12_beginRendering(struct RIDevice *device,
-                               const struct RIBeginRenderingDesc &desc);
-  void vk_d3d12_endRendering(struct RIDevice *device);
+                               const struct RIBeginRenderingDesc &desc) {
+#if (DEVICE_IMPL_VULKAN || DEVICE_IMPL_D3D12)
+    if (RIIsRecordingTarget(RI_DEVICE_API_VK) ||
+        RIIsRecordingTarget(RI_DEVICE_API_D3D12))
+      vk_d3d12_beginRenderingImpl(device, desc);
+#else
+    (void)device;
+    (void)desc;
+#endif
+  }
+  void vk_d3d12_endRendering(struct RIDevice *device) {
+#if (DEVICE_IMPL_VULKAN || DEVICE_IMPL_D3D12)
+    if (RIIsRecordingTarget(RI_DEVICE_API_VK) ||
+        RIIsRecordingTarget(RI_DEVICE_API_D3D12))
+      vk_d3d12_endRenderingImpl(device);
+#else
+    (void)device;
+#endif
+  }
+
+  // [mtl] Render recording scope: opens one MTLRenderCommandEncoder for this
+  // pass configuration (attachments, load/store, clears, render area) and
+  // ends it. Inline: compiles to nothing in builds without Metal.
+  void mtl_beginRecording(struct RIDevice *device,
+                          const struct RIBeginRenderingDesc &desc) {
+#if (DEVICE_IMPL_MTL)
+    if (RIIsRecordingTarget(RI_DEVICE_API_MTL))
+      RIMTL_BeginRecording(*device, *this, desc);
+#else
+    (void)device;
+    (void)desc;
+#endif
+  }
+  void mtl_endRecording(struct RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+    if (RIIsRecordingTarget(RI_DEVICE_API_MTL))
+      RIMTL_EndRecording(*device, *this);
+#else
+    (void)device;
+#endif
+  }
+
+#if (DEVICE_IMPL_VULKAN || DEVICE_IMPL_D3D12)
+  // Out-of-line bodies of vk_d3d12_beginRendering/endRendering (RIRenderer.cpp).
+  void vk_d3d12_beginRenderingImpl(struct RIDevice *device,
+                                   const struct RIBeginRenderingDesc &desc);
+  void vk_d3d12_endRenderingImpl(struct RIDevice *device);
+#endif
 
   void setViewport(struct RIDevice *device,
                    const struct RIViewport &viewport);

@@ -87,7 +87,7 @@ void RIMTL_CmdEnd(struct RIDevice &device, struct RICmd &cmd);
 void RIMTL_CmdDispose(struct RIDevice &device, struct RICmd &cmd);
 
 // Encoder management. At most one encoder is open on a command buffer.
-// RenderEncoder is only valid inside vk_d3d12_beginRendering/endRendering.
+// RenderEncoder is only valid inside RICmd::mtl_beginRecording/mtl_endRecording.
 // Compute/Blit open on demand, closing whatever non-render encoder is open;
 // asking for one inside a rendering scope is a caller bug (asserts).
 struct mtlc_compute_command_encoder RIMTL_ComputeEncoder(struct RICmd &cmd);
@@ -96,6 +96,9 @@ struct mtlc_acceleration_structure_command_encoder RIMTL_AccelEncoder(struct RIC
 // Closes an open compute/blit/acceleration-structure encoder (never the
 // render encoder).
 void RIMTL_CloseTransientEncoder(struct RICmd &cmd);
+// Next encoder's timestamp sample indices when cmd.mtl.tsBuffer is set (and
+// under its cap); false otherwise.
+bool RIMTL_NextTimestampPair(struct RICmd &cmd, mtlc_uinteger *start, mtlc_uinteger *end);
 
 // -- Acceleration structures (RIMTLAccelStructure.cpp) ----------------------
 struct RIAccelStructure;
@@ -120,9 +123,9 @@ void RIMTL_BuildTlas(struct RIDevice &device, struct RICmd &cmd,
 void RIMTL_WriteAccelInstances(void *dst, const void *vkInstances, uint32_t count);
 
 // -- Commands (RIRenderer.cpp forwards each RICmd method here) ---------------
-void RIMTL_BeginRendering(struct RIDevice &device, struct RICmd &cmd,
+void RIMTL_BeginRecording(struct RIDevice &device, struct RICmd &cmd,
                           const struct RIBeginRenderingDesc &desc);
-void RIMTL_EndRendering(struct RIDevice &device, struct RICmd &cmd);
+void RIMTL_EndRecording(struct RIDevice &device, struct RICmd &cmd);
 void RIMTL_SetViewport(struct RICmd &cmd, const struct RIViewport &viewport);
 void RIMTL_SetScissor(struct RICmd &cmd, const struct RIRect &scissor);
 void RIMTL_BindIndexBuffer(struct RICmd &cmd, struct RIBuffer *buffer, uint64_t offset,
@@ -140,6 +143,8 @@ void RIMTL_DispatchIndirect(struct RICmd &cmd, struct RIBuffer *buffer, uint64_t
 void RIMTL_CopyBuffer(struct RICmd &cmd, struct RIBuffer *src, uint64_t srcOffset,
                       struct RIBuffer *dst, uint64_t dstOffset, uint64_t size);
 void RIMTL_CopyBufferToTexture(struct RICmd &cmd, struct RIBuffer *src, struct RITexture *dst,
+                               const struct RIBufferTextureCopyDesc &desc);
+void RIMTL_CopyTextureToBuffer(struct RICmd &cmd, struct RITexture *src, struct RIBuffer *dst,
                                const struct RIBufferTextureCopyDesc &desc);
 void RIMTL_CopyImage(struct RICmd &cmd, struct RITexture *src, struct RITexture *dst,
                      const struct RIImageCopyDesc &desc);

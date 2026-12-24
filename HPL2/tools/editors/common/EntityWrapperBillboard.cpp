@@ -108,6 +108,7 @@ bool cIconEntityBB::ReCreateBB()
 	cEntityWrapperBillboard* pBB = (cEntityWrapperBillboard*)mpParent;
 	cWorld* pWorld = mpParent->GetEditorWorld()->GetWorld();
 	mpEntity  = pWorld->CreateBillboard(pBB->GetName(), 1, pBB->GetBillboardTypeFromString(pBB->GetBillboardType()));
+	mpParent->GetEditorWorld()->SetBillboardLinksUpdated();
 
 	return true;
 }
@@ -181,6 +182,8 @@ cEntityWrapperBillboard::cEntityWrapperBillboard(iEntityWrapperData* apData) : i
 	mbBBUpdated = true;
 	mbMatUpdated = true;
 	mbTypeUpdated = true;
+	// A colour equal to the default never reaches the setter's change check.
+	mbColorUpdated = true;
 
 	mpConnectedLight = NULL;
 }
@@ -595,8 +598,7 @@ void cEntityWrapperBillboard::SetConnectedLightName(const tString& asLightName)
 	iEntityWrapperLight* pLight = FindLightByName(GetEditorWorld(), msConnectedLightName);
 	if(pLight)
 		pLight->RemoveConnectedBillboard(this);
-	else
-		SetConnectedLight(NULL);
+	SetConnectedLight(NULL);
 
 	msConnectedLightName = asLightName;
 	pLight = FindLightByName(GetEditorWorld(), asLightName);
@@ -607,6 +609,7 @@ void cEntityWrapperBillboard::SetConnectedLightName(const tString& asLightName)
 
 	mbBBUpdated=true;
 	mbConnectLightUpdated=true;
+	GetEditorWorld()->SetBillboardLinksUpdated();
 }
 
 void cEntityWrapperBillboard::SetConnectedLight(iEntityWrapperLight* apLight)
@@ -618,6 +621,7 @@ void cEntityWrapperBillboard::SetConnectedLight(iEntityWrapperLight* apLight)
 	msConnectedLightName = apLight?apLight->GetName():"";
 	mbBBUpdated=true;
 	mbConnectLightUpdated=true;
+	GetEditorWorld()->SetBillboardLinksUpdated();
 }
 
 //------------------------------------------------------------------------------

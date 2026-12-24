@@ -5,7 +5,7 @@
 -- All helpers are global so the dofile'd sub-scripts can use them directly.
 
 -- Pinned Slang release for the premake auto-download.
-SLANG_VERSION  = "2026.22"
+SLANG_VERSION  = "2026.24.2"
 SLANG_PREBUILT = ROOT .. "/build-premake/_deps/slang-prebuilt"
 
 local function slangc_exe()
@@ -225,6 +225,10 @@ function slang_prebuild(product)
         buildcommands {
             string.format('mkdir -p "%s"', out),
             compile,
+            -- slangc (2026.24+) leaves an output untouched when its bytes are
+            -- unchanged, so a rebuilt-but-identical .spv would stay older than
+            -- its inputs (slangc itself among them) and rebuild forever.
+            string.format('touch "%s/%%{file.basename}.spv"', out),
             string.format("printf 'HPL2_SHADER_ARTIFACT\\nversion=1\\nformat=spirv\\nsource=%%{file.basename}.slang\\nstage=unknown\\nentry=unknown\\nreflection=embedded\\n' > \"%s/%%{file.basename}.spv.meta\"", out),
         }
     filter { "files:**.slang", "system:windows" }
@@ -719,6 +723,10 @@ function slang_metal_prebuild(product)
                 slangc, source.path, defs, src, metal, reflection),
             string.format("printf '%s' > \"%s\"", metaText, meta),
             'test -s "' .. metal .. '" && test -s "' .. reflection .. '" && test -s "' .. meta .. '"',
+            -- slangc (2026.24+) leaves an output untouched when its bytes are
+            -- unchanged; without this an identical .metal stays older than its
+            -- inputs (slangc itself among them) and rebuilds on every build.
+            'touch "' .. metal .. '"',
         }
         if check then
             table.insert(commands, 'mkdir -p "' .. air_dir .. '"')

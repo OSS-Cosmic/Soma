@@ -6,7 +6,10 @@
 // that plays one subject at a time; the focused scene draws subtitles and
 // plays at full volume, the others fade to OutOfFocusVolumeMul.
 //
-// Not ported: lipsync, spectrum analysis, the event database facts (barks),
+// 3D voices with an .anno file move the mouth of their source entity
+// (cActorAnimController).
+//
+// Not ported: emotions, spectrum analysis, the event database facts (barks),
 // distance driven low/high pass filters, save games.
 
 #ifndef LUX_VOICE_HANDLER_H
@@ -25,9 +28,17 @@ namespace hpl { class IReflection; }
 #include <vector>
 
 class asIScriptContext;
+class asIScriptFunction;
+class asIScriptModule;
+class asIScriptObject;
 class cLuxStateArchive;
 
 //----------------------------------------------
+
+// The function a callback name stands for in a script: LuxCallMapScript's rule.
+// apObject: in the script object, out NULL when the function is a global one.
+asIScriptFunction* LuxFindScriptCallback(asIScriptModule *apModule, asIScriptObject **apObject, const tString& asFunc,
+										 const tString& asRet, const tString& asParams, tString *apDecl=NULL);
 
 // Calls a callback in the current map's script like retail
 // iScriptUserClassInterface::ScriptPrepare: a '$' in the name means a global
@@ -157,6 +168,8 @@ private:
 	void PlaySoundEffect(cLuxVoiceSound *apSound);
 	void PlaySoundSecondEffect(cLuxVoiceSound *apSound);
 	bool StartSound(cLuxVoicePlayingSound& aOut, cLuxVoiceSound *apSound, const tString& asFile, float afVolume);
+	void StartLipsync(const tString& asVoiceFile);
+	void StopLipsync();
 	void AddOldSound(cLuxVoicePlayingSound& aSound);
 	void FadeOutSoundsPlaying();
 	void CurrentLineOver();

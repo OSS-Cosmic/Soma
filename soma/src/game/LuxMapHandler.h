@@ -85,6 +85,8 @@ public:
 	void UpdateViewportRenderProperties();
 
 	void SetUpdateActive(bool abX);
+	/** The world runs in the game container, unless the game or its updates are paused. */
+	void UpdateWorldActive();
 	
 	void RenderSolid(DebugDraw* apDebugDraw);
 
@@ -165,6 +167,7 @@ private:
 	bool mbPausedSoundsAndMusic;
 
 	bool mbUpdateActive;
+	bool mbInGameContainer = true;
 
 	bool mbShowCommentary;
 

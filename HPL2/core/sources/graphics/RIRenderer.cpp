@@ -4400,6 +4400,77 @@ void RICmd::copyBufferToTexture(struct RIDevice *device, struct RIBuffer *src,
   HPL_Assert(false, "unhandled backend");
 }
 
+// [vk/d3d12/mtl] Texture-to-buffer region copy, the reverse of the above.
+void RICmd::copyTextureToBuffer(struct RIDevice *device, struct RITexture *src,
+                                struct RIBuffer *dst,
+                                const struct RIBufferTextureCopyDesc &desc) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_CopyTextureToBuffer(*this, src, dst, desc);
+    return;
+  }
+#endif
+#if (DEVICE_IMPL_VULKAN)
+  if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
+    VkBufferImageCopy region = {};
+    region.bufferOffset = desc.bufferOffset;
+    region.bufferRowLength = desc.bufferRowLength;
+    region.bufferImageHeight = desc.bufferImageHeight;
+    region.imageOffset = {desc.x, desc.y, desc.z};
+    region.imageExtent = {desc.width, desc.height, desc.depth};
+    region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, desc.mipLevel,
+                               desc.arrayLayer, 1};
+    vkCmdCopyImageToBuffer(vk.cmd, src->vk.image,
+                           VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                           dst->vk.buffer, 1, &region);
+    return;
+  }
+#endif
+#if (DEVICE_IMPL_D3D12)
+  if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
+    HPL_Assert(d3d12.cmdList && src && dst && src->d3d12.resource &&
+           dst->d3d12.resource);
+    // Checked in Release as well, see copyBufferToTexture.
+    if (desc.bytesPerRow == 0 ||
+        desc.bytesPerRow % D3D12_TEXTURE_DATA_PITCH_ALIGNMENT != 0 ||
+        desc.bufferOffset % D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT != 0) {
+      HPL_Warning("Graphics", false, "RI D3D12: copyTextureToBuffer rejected: row pitch %u or "
+                   "buffer offset %llu is not aligned",
+                   desc.bytesPerRow, (unsigned long long)desc.bufferOffset);
+      return;
+    }
+
+    D3D12_TEXTURE_COPY_LOCATION srcLoc = {};
+    srcLoc.pResource = src->d3d12.resource;
+    srcLoc.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+    srcLoc.SubresourceIndex = desc.mipLevel +
+                              desc.arrayLayer * src->d3d12.mipNum;
+
+    D3D12_TEXTURE_COPY_LOCATION dstLoc = {};
+    dstLoc.pResource = dst->d3d12.resource;
+    dstLoc.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+    dstLoc.PlacedFootprint.Offset = desc.bufferOffset;
+    dstLoc.PlacedFootprint.Footprint.Format =
+        DXGI_FORMAT(src->d3d12.format);
+    dstLoc.PlacedFootprint.Footprint.Width = desc.width;
+    dstLoc.PlacedFootprint.Footprint.Height = desc.height;
+    dstLoc.PlacedFootprint.Footprint.Depth = desc.depth;
+    dstLoc.PlacedFootprint.Footprint.RowPitch = desc.bytesPerRow;
+
+    D3D12_BOX box = {};
+    box.left = uint32_t(desc.x);
+    box.top = uint32_t(desc.y);
+    box.front = uint32_t(desc.z);
+    box.right = box.left + desc.width;
+    box.bottom = box.top + desc.height;
+    box.back = box.front + desc.depth;
+    d3d12.cmdList->CopyTextureRegion(&dstLoc, 0, 0, 0, &srcLoc, &box);
+    return;
+  }
+#endif
+  HPL_Assert(false, "unhandled backend");
+}
+
 // [vk/d3d12/mtl] Image-to-image 1:1 region copy. Not valid inside a rendering
 // scope (Metal records it on a blit encoder).
 void RICmd::copyImage(struct RIDevice *device, struct RITexture *src,
@@ -4986,16 +5057,11 @@ static void ri_d3d12_discard(RICmd &cmd,
 }
 #endif
 
-// [vk/d3d12] Dynamic-rendering scope. Metal opens the render encoder here
-// (RIMTL_BeginRendering) and closes it in endRendering.
-void RICmd::vk_d3d12_beginRendering(struct RIDevice *device,
-                                    const struct RIBeginRenderingDesc &desc) {
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    RIMTL_BeginRendering(*device, *this, desc);
-    return;
-  }
-#endif
+// [vk/d3d12] Dynamic-rendering scope; the inline RICmd::vk_d3d12_beginRendering
+// forwards here. Metal records through RICmd::mtl_beginRecording instead.
+#if (DEVICE_IMPL_VULKAN || DEVICE_IMPL_D3D12)
+void RICmd::vk_d3d12_beginRenderingImpl(struct RIDevice *device,
+                                        const struct RIBeginRenderingDesc &desc) {
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     VkRenderingAttachmentInfo colors[8] = {};
@@ -5208,13 +5274,7 @@ void RICmd::vk_d3d12_beginRendering(struct RIDevice *device,
   HPL_Assert(false, "unhandled backend");
 }
 
-void RICmd::vk_d3d12_endRendering(struct RIDevice *device) {
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    RIMTL_EndRendering(*device, *this);
-    return;
-  }
-#endif
+void RICmd::vk_d3d12_endRenderingImpl(struct RIDevice *device) {
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     vkCmdEndRendering(vk.cmd);
@@ -5244,6 +5304,7 @@ void RICmd::vk_d3d12_endRendering(struct RIDevice *device) {
 #endif
   HPL_Assert(false, "unhandled backend");
 }
+#endif // DEVICE_IMPL_VULKAN || DEVICE_IMPL_D3D12
 
 void RICmd::setViewport(struct RIDevice *device,
                         const struct RIViewport &viewport) {

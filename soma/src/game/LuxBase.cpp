@@ -525,13 +525,34 @@ void cLuxBase::RequestReturnToMainMenu()
 	mpEngine->GetUpdater()->SetContainer("Default");
 }
 
+void cLuxBase::SetGamePaused(bool abX, bool abPauseMusic)
+{
+	if(mbGamePaused == abX) return;
+
+	// The menu unpauses right after it asks for another map or save. Stay
+	// paused until that has replaced the old one, else its sounds are heard
+	// again. cLuxMapHandler::Reset and cLuxSaveHandler unpause then.
+	if(abX==false && (IsStartNewGamePending() || mpSaveHandler->IsLoadPending())) return;
+
+	mbGamePaused = abX;
+
+	mpMapHandler->UpdateWorldActive();
+
+	cSound *pSound = mpEngine->GetSound();
+	pSound->GetSoundHandler()->SetGamePaused(abX);
+	if(abX==false)			pSound->GetMusicHandler()->Resume(eSoundPauseReason_Game);
+	else if(abPauseMusic)	pSound->GetMusicHandler()->Pause(eSoundPauseReason_Game);
+	if(iSoundEventSystem *pEvents = Interface<iSoundEventSystem>::Get()) pEvents->SetGamePaused(abX);
+}
+
+//-----------------------------------------------------------------------
+
 void cLuxBase::ProcessPendingStartNewGame()
 {
 	if(mbReturnToMenuPending)
 	{
 		mbReturnToMenuPending = false;
 		mbStartNewGamePending = false;
-		mbGamePaused = false;
 		SetCustomStory(NULL);
 		mbShowMapMainMenu = HasMapMainMenu();
 		if(mbShowMapMainMenu)
@@ -547,7 +568,6 @@ void cLuxBase::ProcessPendingStartNewGame()
 	// A new game starts at the user config / <StartMap> map, never the menu map.
 	// Returning to the menu passes the menu file explicitly (cLux_StartMap).
 	mbShowMapMainMenu = false;
-	mbGamePaused = false;
 	StartGame("", "", "");
 }
 

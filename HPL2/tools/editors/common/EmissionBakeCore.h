@@ -61,6 +61,11 @@ struct Material
 	const Texture* illum = nullptr;        // IllumMask role
 	const Texture* normal = nullptr;       // tangent-space RG on the outer interface
 	const Texture* transmission = nullptr; // RGB absorption
+	const Texture* alpha = nullptr;        // cutout mask in R: no surface below 0.5
+
+	// True where the renderer's alpha test drops the surface (MaterialRaster.slang
+	// materialAlphaTest).
+	bool CutOut(double u, double v) const { return alpha && alpha->Sample(u, v).x < 0.5; }
 };
 
 struct Triangle
@@ -85,7 +90,8 @@ public:
 	void Build(const std::vector<Triangle>& avTriangles);
 	const std::vector<Triangle>& Triangles() const { return mvTris; }
 
-	// Nearest hit on either side; returns the triangle index or -1.
+	// Nearest hit on either side; returns the triangle index or -1. Passes the
+	// parts a material cuts out.
 	int NearestHit(const Vec3& o, const Vec3& d, double& t, double& u, double& v) const;
 
 private:

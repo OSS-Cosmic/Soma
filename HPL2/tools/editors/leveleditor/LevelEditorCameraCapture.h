@@ -18,7 +18,7 @@
  *                    editor world, allocate a
  *                    per-job RGBA8_UNORM target + a host-readback buffer, and
  *                    Evaluate once. The viewport's OnPostDelivery records a
- *                    barrier + vkCmdCopyImageToBuffer into the readback buffer.
+ *                    barrier + copyTextureToBuffer into the readback buffer.
  *       SUBMITTED -> after RI_NUMBER_FRAMES_FLIGHT frames the copy's fence has
  *                    signalled; map the buffer, encode a PNG, base64 it, build
  *                    the MCP image content block and push it to the completed
@@ -70,6 +70,7 @@ struct cCaptureRequest
 	int       mlWidth  = 1024;
 	int       mlHeight = 576;
 	bool      mbIncludeVisible = false;
+	bool      mbHideColliders  = false; // leave out StaticCollider / blocker meshes
 	float     mfExposure = 0.0f; // tone map exposure in stops (0 = default)
 	// Display gamma after encode (>1 lifts shadows). Fallback only — the MCP
 	// path fills this from iEditorViewport::GetDisplayGamma() unless the caller
@@ -121,6 +122,7 @@ private:
 		// When set, ComputeVisibleEntities() fills mvVisibleIds at pose time and the
 		// result appends a {"visible":[...]} text block next to the PNG.
 		bool           mbIncludeVisible = false;
+		bool           mbHideColliders  = false;
 		std::vector<int> mvVisibleIds;
 		// Tonemap overrides applied to the capture's tonemap effect at pose time
 		// (re-applied per job so one job's override never leaks into the next).
@@ -147,7 +149,7 @@ private:
 	};
 
 	// OnPostDelivery handler body: barrier the delivered target to COPY_SRC and
-	// record the vkCmdCopyImageToBuffer into the active job's readback buffer.
+	// record the copyTextureToBuffer into the active job's readback buffer.
 	void RecordReadbackCopy(const WorldDrawCtx& ctx);
 
 	// Frustum-test every editor entity against the job's (already-posed) camera and

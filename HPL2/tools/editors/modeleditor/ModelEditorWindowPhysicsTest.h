@@ -96,6 +96,7 @@ protected:
 	void UpdateBuoyancy();
 
 	void OnInitLayout();
+	void OnChangeSize();
 	void OnSetActive(bool abX);
 
 	bool OnViewportUpdate(const cGuiMessageData& aData);

@@ -11,7 +11,7 @@ BUILD_OUT    = "%{wks.location}"           -- build-premake/
 -- HPL2/dependencies/include tree (removed): submodule libs (ogg, vorbis) expose
 -- their own include/, vendored libs (Newton, OALWrapper, freealut) expose
 -- headers next to their sources. openal-soft and SDL headers come separately via
--- link_openal() / link_sdl2().
+-- link_openal() / link_sdl3().
 function deps_public_includes()
     includedirs {
         CONFIG_DIR .. "/common",            -- generated <ogg/config_types.h>
@@ -295,7 +295,7 @@ function link_engine(target_layout, product)
     if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         links { "D3D12MA" }
     end
-    link_sdl2(dependency_product)
+    link_sdl3(dependency_product)
     link_openal(dependency_product)
     link_nrd(target_layout, dependency_product)
     link_fsr(target_layout, dependency_product)
@@ -308,7 +308,7 @@ function link_engine(target_layout, product)
     filter "system:linux"
         links { "pthread", "dl" }
     filter "system:macosx"
-        -- Metal backend (metal-c) plus everything the static SDL2 and openal-soft
+        -- Metal backend (metal-c) plus everything the static SDL3 and openal-soft
         -- archives need: their CMake target link lists do not travel with a .a.
         links {
             "Metal.framework",
@@ -327,11 +327,12 @@ function link_engine(target_layout, product)
             "ForceFeedback.framework",
             "Carbon.framework",
             "AVFoundation.framework",
+            "UniformTypeIdentifiers.framework", -- SDL3 clipboard (UTType)
             "objc",
             "iconv",
         }
     filter "system:windows"
-        -- Static SDL2/openal-soft do not bring their CMake target dependency
+        -- Static SDL3/openal-soft do not bring their CMake target dependency
         -- lists with them, so final Windows executables link the Win32 libs here.
         links {
             "kernel32",

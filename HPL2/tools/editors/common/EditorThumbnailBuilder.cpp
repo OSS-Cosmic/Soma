@@ -29,8 +29,6 @@
 #include "graphics/RIVK.h"
 #include "scene/Viewport.h"
 
-#include <vk_mem_alloc.h>
-
 //-------------------------------------------------------------------
 
 static constexpr uint32_t kThumbnailSize = 128;

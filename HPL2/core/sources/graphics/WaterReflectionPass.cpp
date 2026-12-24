@@ -496,6 +496,7 @@ WaterReflectionResult WaterReflectionPass::RecordSurface(
     rendering.colors = colors;
     rendering.depthStencil = &depth;
     cmd->vk_d3d12_beginRendering(&graphics->device, rendering);
+    cmd->mtl_beginRecording(&graphics->device, rendering);
 
     RIViewport viewport = {};
     viewport.y = static_cast<float>(impl.height);
@@ -521,6 +522,7 @@ WaterReflectionResult WaterReflectionPass::RecordSurface(
     cmd->drawIndexed(&graphics->device, surface.indexCount, 1, 0, 0,
                      surface.objectSlot);
     cmd->vk_d3d12_endRendering(&graphics->device);
+    cmd->mtl_endRecording(&graphics->device);
   }
 
   {

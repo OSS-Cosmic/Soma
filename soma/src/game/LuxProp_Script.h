@@ -60,6 +60,8 @@ public:
     void ResetDetection();
     void EnableNavigation();
     void ImplementedOnSetActive(bool active) override;
+    /** Retail cLuxAgent::SetGlobalSpaceAnimationActive (0x10001dd60). */
+    void SetGlobalSpaceAnimationActive(bool active) override;
 	bool GetSensesActive() const { return mbSensesActive; }
 	void SetSensesActive(bool active) { mbSensesActive = active; }
 
@@ -96,6 +98,12 @@ private:
 	cVector3f mvMeshPositionOffset = 0;
 	cVector3f mvMeshRotationOffset = 0;
 	cVector3f mvMeshScaleOffset = 1;
+	// .ent CharBodyPosBone / CharBodyBoneIsFeet / CharBodyBoneYOffset: the bone the body
+	// follows while a global space animation moves the mesh (retail +0x790..+0x79c).
+	tString msCharBodyPosBone;
+	bool mbCharBodyBoneIsFeet = false;
+	float mfCharBodyBoneYOffset = 0;
+	void UpdateGlobalSpaceBody();
 	bool mbSensesActive = true;
     bool mbUpdateDetection=false, mbDetected=false, mbSeen=false;
     float mfSight=20, mfSightMul=1, mfEye=0.9f, mfViewAngle=1.3962634f, mfViewMul=1;

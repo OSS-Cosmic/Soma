@@ -283,6 +283,7 @@ void cLuxSaveHandler::UpdateDelayedLoad()
 			hplDelete(mpLoadData);
 			mpLoadData = NULL;
 			mLoadPhase = eLoadPhase_None;
+			Interface<cLuxBase>::Get()->SetGamePaused(false);
 			return;
 		}
 		cLuxScriptState(mpLoadData->mlstStates).LoadGlobalStrings();
@@ -299,10 +300,14 @@ void cLuxSaveHandler::UpdateDelayedLoad()
 		if(bLoaded==false)
 		{
 			mLoadPhase = eLoadPhase_None;
+			Interface<cLuxBase>::Get()->SetGamePaused(false);
 			return;
 		}
 		mLoadPhase = eLoadPhase_Loaded;
-		Interface<cLuxBase>::Get()->mbGamePaused = mbWaitAfterLoad;
+		// Release the pause of the menu the load was started from, then hold the
+		// loaded game until StartLoadedGame. The script fades the music itself.
+		Interface<cLuxBase>::Get()->SetGamePaused(false);
+		if(mbWaitAfterLoad) Interface<cLuxBase>::Get()->SetGamePaused(true, false);
 		if(mbWaitAfterLoad==false) StartLoadedGame();
 		return;
 	}
@@ -315,7 +320,7 @@ void cLuxSaveHandler::StartLoadedGame()
 {
 	if(mLoadPhase != eLoadPhase_Loaded) return;
 	mLoadPhase = eLoadPhase_None;
-	Interface<cLuxBase>::Get()->mbGamePaused = false;
+	Interface<cLuxBase>::Get()->SetGamePaused(false);
 	if(msLoadCallbackFunc != "" && cLuxScriptObject::RunGlobalFunc(msLoadCallbackObject, "", msLoadCallbackFunc)==false)
 		HPL_Warning("Game", false, "Could not call '%s' of '%s' after loading", msLoadCallbackFunc.c_str(), msLoadCallbackObject.c_str());
 }

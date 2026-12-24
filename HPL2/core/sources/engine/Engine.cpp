@@ -53,7 +53,7 @@
 
 #include "impl/SDLEngineSetup.h"
 
-#include "SDL2/SDL.h"
+#include <SDL3/SDL.h>
 
 #include <tracy/Tracy.hpp>
 
@@ -470,9 +470,11 @@ void cEngine::Run() {
       bCanRender = pWindow->IsVisible() && pWindow->IsMinimized() == false;
     }
 
-    // Hard pause: fully stop the loop until input focus returns.
+    // Hard pause: fully stop the loop until input focus returns. A close
+    // request ends it: the close button also works on an unfocused window.
     if (mbWaitIfAppOutOfFocus) {
-      while (pWindow->HasInputFocus() == false) {
+      while (pWindow->HasInputFocus() == false &&
+             mpInput->isQuitMessagePosted() == false) {
         cPlatform::Sleep(100);
         PumpEvents();
         mpInput->Update(1.0f / 10.0f);

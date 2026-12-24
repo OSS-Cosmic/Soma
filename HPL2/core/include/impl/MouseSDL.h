@@ -42,6 +42,8 @@ namespace hpl {
 		* \return 
 		*/
 		cVector2l GetAbsPosition();
+
+		void SetAbsPosition(const cVector2l& avPos);
 		
 		/**
 		 * \todo Fix so it works and handles screen size
@@ -56,6 +58,7 @@ namespace hpl {
 
 		cVector2l mvMouseAbsPos;
 		cVector2l mvMouseRelPos;
+		cVector2f mvRelRemainder;	// sub-unit relative motion carried between updates
 
 		std::vector<bool> mvMButtonArray;
 

@@ -90,7 +90,7 @@ cLuxDebugHandler::cLuxDebugHandler() : iLuxUpdateable("LuxDebugHandler")
 	mLastSeenRendererBackend = eRendererBackend_Standard;
 	mpCBIndirectLighting = NULL;
 	mlLastSeenIndirectLighting = -1;
-	for(int i=0;i<3;++i) mpCBTranslucentDebug[i] = NULL;
+	for(int i=0;i<kTranslucentDebugNum;++i) mpCBTranslucentDebug[i] = NULL;
 }
 
 //-----------------------------------------------------------------------
@@ -380,8 +380,14 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 			{
 				const float fPct = fGpuTotal > 0.0f ? (gpuPass.ms / fGpuTotal * 100.0f) : 0.0f;
 				const float fIndent = 15.0f + 8.0f * (float)gpuPass.depth;
-				Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(fIndent,fY,10),13,cColor(1,1),
-					_W("%ls: %.3f ms (%4.1f%%)"), cString::To16Char(gpuPass.name).c_str(), gpuPass.ms, fPct);
+				// Metal: span (busy, encoders[, unsampled]). span >> busy = gaps/stalls.
+				if(gpuPass.encoders > 0)
+					Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(fIndent,fY,10),13,cColor(1,1),
+						_W("%ls: %.3f ms (%4.1f%%) busy %.3f, %u enc%ls"), cString::To16Char(gpuPass.name).c_str(), gpuPass.ms, fPct,
+						gpuPass.busyMs, gpuPass.encoders, gpuPass.unsampled ? cString::To16Char(" ("+cString::ToString((int)gpuPass.unsampled)+" unsampled)").c_str() : L"");
+				else
+					Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(fIndent,fY,10),13,cColor(1,1),
+						_W("%ls: %.3f ms (%4.1f%%)"), cString::To16Char(gpuPass.name).c_str(), gpuPass.ms, fPct);
 				fY+=12.0f;
 			}
 		}
@@ -1092,8 +1098,11 @@ void cLuxDebugHandler::CreateGuiWindow()
 
 		// Translucent term toggles (find which term over-brightens glass).
 		{
-			const wchar_t *vLabels[3] = { L"Glass: no env reflection", L"Glass: no rim", L"Glass: no fresnel" };
-			for(int i=0;i<3;++i)
+			// Bits 3-4 are cost probes: drop the per-light loop of lit glass, and
+			// copy the whole scene for every refractive draw (the old behaviour).
+			const wchar_t *vLabels[kTranslucentDebugNum] = { L"Glass: no env reflection", L"Glass: no rim", L"Glass: no fresnel",
+				L"Glass: no direct lights", L"Glass: full refraction copies" };
+			for(int i=0;i<kTranslucentDebugNum;++i)
 			{
 				mpCBTranslucentDebug[i] = mpGuiSet->CreateWidgetCheckBox(vGroupPos, vSize, vLabels[i], pGroup);
 				mpCBTranslucentDebug[i]->SetChecked((pGraphics->translucentDebugMask & (1u<<i))!=0, false);

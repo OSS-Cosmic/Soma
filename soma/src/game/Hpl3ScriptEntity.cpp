@@ -496,6 +496,19 @@ std::map<std::string, tScriptValueMap> &AllEntityVars() { return gEntityVars; }
 
 ScriptValue &EntityVar(const std::string &asEntity, const std::string &asVar) { return EVar(asEntity, asVar); }
 
+void SetEntityUserVar(const std::string &asEntity, const std::string &asValue) {
+  // The store outlives the map: drop what an entity with this name had before.
+  auto it = gEntityVars.find(asEntity);
+  if (it != gEntityVars.end()) it->second.erase("");
+  if (asValue.empty()) return;
+
+  ScriptValue &var = EVar(asEntity, "");
+  var.s = asValue;
+  var.i = cString::ToInt(asValue.c_str(), 0);
+  var.f = cString::ToFloat(asValue.c_str(), 0);
+  var.b = cString::ToBool(asValue.c_str(), false);
+}
+
 void RegisterEntityFunctions(hpl::IReflection &reflection) {
   reflection.RegFunc("bool Entity_Exists(const tString &in asName)", &Gen<&EntityExists>);
   reflection.RegFunc("bool Entity_Exists(tID aID)", &Gen<&EntityExistsID>);

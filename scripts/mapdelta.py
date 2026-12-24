@@ -21,8 +21,15 @@ For SOMA, apply validates and installs runtime overlays beside the .hpm files;
 it does not bake edits into tracks. With --out, it also copies the base map and
 tracks for a LOCAL preview. These copied assets must not be distributed.
 The runtime must have deltas enabled and the overlay directory registered.
-Editor sessions load tracks rather than overlays; edit the working tracks and
-diff against pristine assets to regenerate patches.
+Editor sessions load tracks rather than overlays. To see or edit a patched map in
+the level editor, write its delta into the working copy's tracks first:
+
+    python3 scripts/mapdelta.py bake build-premake/soma/Release deltas [--map 01_02]
+
+bake keeps each original as <file>.mapdelta-orig, renames the overlay installed
+beside the map to <map>.map_delta.baked so the game does not apply it twice, and
+refuses maps holding edits that are not in the delta. The result contains game
+data: keep it in the working copy. diff turns it back into the same delta.
 
 Legacy .map/.ent apply reconstructs XML. --backup preserves originals as
 <file>.mapdelta-orig for repeatable application and single-folder diffing.
@@ -32,8 +39,11 @@ removals, plus map fog/skybox attributes. Terrain, detail mesh batches, exposure
 areas, other global settings and arbitrary nested XML edits are not represented.
 Files that exist only in the modified folder (a new .ent prefab, say) are copied
 into the delta tree beside the patches, unless --no-new-files is given; deploy.sh
-ships every non-delta file of an overlay as-is. Files the modified folder lists in
-its .redux_overlay_manifest were placed there by deploy.sh and are not copied.
+ships every non-delta file of an overlay as-is. Textures that shipped files name
+and the base game lacks (baked light textures) are copied too. A file identical to
+any base game file is refused. Files the modified folder lists in its
+.redux_overlay_manifest were placed there by deploy.sh; they are copied only when
+the delta tree already holds them, and are never pruned.
 diff also writes generation-report.json into the delta tree. Added objects can
 include asset-derived values; review generated patches before redistribution.
 
@@ -51,6 +61,7 @@ the script left untouched, where one does not.
 import argparse
 import difflib
 import filecmp
+import glob
 import hashlib
 import json
 from pathlib import Path
@@ -111,7 +122,7 @@ FILE_INDEX_RULES = {
 }
 
 
-def load_hpm(path, pristine=False):
+def hpm_converter():
     """Compile a cached, standalone copy of the engine's XML converter."""
     repo = Path(__file__).resolve().parent.parent
     sources = [repo / "scripts/mapdelta_hpm.cpp",
@@ -123,8 +134,8 @@ def load_hpm(path, pristine=False):
     cache = Path(tempfile.gettempdir()) / ("soma-mapdelta-%s" % os.getuid())
     cache.mkdir(mode=0o700, exist_ok=True)
     executable = cache / key
-    try:
-        if not executable.exists():
+    if not executable.exists():
+        try:
             with tempfile.TemporaryDirectory(dir=cache) as build:
                 output = Path(build) / "converter"
                 subprocess.run([os.environ.get("CXX", "c++"), "-std=c++11", "-O2",
@@ -133,13 +144,28 @@ def load_hpm(path, pristine=False):
                                 *map(str, sources), "-o", str(output)],
                                check=True, capture_output=True)
                 os.replace(output, executable)
-        result = subprocess.run([str(executable), str(path),
-                                 "pristine" if pristine else "current"],
-                                check=True, capture_output=True)
-        return ET.ElementTree(ET.fromstring(result.stdout))
-    except (OSError, subprocess.CalledProcessError, ET.ParseError) as error:
-        detail = getattr(error, "stderr", b"").decode(errors="replace")
-        raise DeltaError("SOMA conversion failed (requires a C++ compiler): %s %s" % (error, detail))
+        except (OSError, subprocess.CalledProcessError) as error:
+            raise DeltaError("could not build the SOMA converter (requires a C++ compiler): %s %s"
+                             % (error, (getattr(error, "stderr", None) or b"").decode(errors="replace")))
+    return executable
+
+
+def run_hpm_converter(*arguments):
+    try:
+        return subprocess.run([str(hpm_converter()), *map(str, arguments)],
+                              check=True, capture_output=True).stdout
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise DeltaError("SOMA conversion failed: %s %s"
+                         % (error, (getattr(error, "stderr", None) or b"").decode(errors="replace")))
+
+
+def load_hpm(path, mode="current"):
+    """The HPL2 tree of a split map. mode: "current", "pristine" (backups
+    first) or "editor" (pristine, holding only what the editor can edit)."""
+    try:
+        return ET.ElementTree(ET.fromstring(run_hpm_converter(path, mode)))
+    except ET.ParseError as error:
+        raise DeltaError("SOMA conversion of '%s' gave invalid XML: %s" % (path, error))
 
 
 class DeltaError(Exception):
@@ -259,9 +285,14 @@ def get_user_vars(elem):
 class Document:
     """A parsed .map or .ent, plus the lookups both diff and apply need."""
 
-    def __init__(self, path, pristine=False):
+    def __init__(self, path, pristine=False, tree=None):
         self.path = path
-        self.tree = load_hpm(path, pristine) if str(path).lower().endswith(".hpm") else parse_xml(path)
+        if tree is not None:
+            self.tree = tree
+        elif str(path).lower().endswith(".hpm"):
+            self.tree = load_hpm(path, "pristine" if pristine else "current")
+        else:
+            self.tree = parse_xml(path)
         self.root = self.tree.getroot()
 
         data = self.root.find("MapData")
@@ -550,16 +581,18 @@ def _diff_root_vars(base, modified, delta_root):
 
 def diff_file(base_path, modified_path, name=None, priority=0, target=None, witness=True):
     """Returns (delta_root, op_count). op_count 0 means the files are equivalent."""
-    base = Document(base_path, pristine=True)
-    modified = Document(modified_path)
+    return diff_documents(Document(base_path, pristine=True), Document(modified_path),
+                          name, priority, target or os.path.basename(base_path), witness)
 
+
+def diff_documents(base, modified, name=None, priority=0, target="", witness=True):
     if base.kind != modified.kind:
         raise DeltaError("'%s' and '%s' are different kinds of document"
-                         % (base_path, modified_path))
+                         % (base.path, modified.path))
 
     root = ET.Element("MapDelta" if base.kind == "map" else "EntDelta")
     root.set("Version", str(FORMAT_VERSION))
-    root.set("Target", target or os.path.basename(base_path))
+    root.set("Target", target)
     if name:
         root.set("Name", name)
     if priority:
@@ -1264,9 +1297,40 @@ def unresolved_resources(ent_path, known_names):
     return sorted(missing)
 
 
+def referenced_textures(path):
+    """Resource-relative .dds paths a file names in any attribute. Baked light
+    textures sit in attributes (EmissionProfile, GlassLobe, ...) that no fixed
+    list would keep up with."""
+    with open(path, encoding="latin-1") as f:
+        found = re.findall(r'"([^"<>]+\.dds)"', f.read(), re.IGNORECASE)
+    return {p for p in (os.path.normpath(f.replace("\\", "/")) for f in found)
+            if not os.path.isabs(p) and not p.startswith("..") and ":" not in p}
+
+
+class RetailContent:
+    """Finds files whose content is a base game file's under any name. A delta
+    tree is published, so none may go into it."""
+
+    def __init__(self, base_dir):
+        self.base_dir, self.by_size = base_dir, None
+
+    def match(self, path):
+        if self.by_size is None:
+            self.by_size = {}
+            for dirpath, _, filenames in os.walk(self.base_dir):
+                for filename in filenames:
+                    full = os.path.join(dirpath, filename)
+                    if os.path.isfile(full):
+                        self.by_size.setdefault(os.path.getsize(full), []).append(full)
+        for candidate in self.by_size.get(os.path.getsize(path), []):
+            if filecmp.cmp(path, candidate, shallow=False):
+                return os.path.relpath(candidate, self.base_dir)
+        return None
+
+
 def command_diff(args):
     written, skipped, unchanged = [], [], 0
-    only_modified, only_base = [], []
+    only_modified, only_base, kept_overlays = [], [], []
     report_patches = []
 
     # Walk both roots and work from the union of what they hold, so a file added
@@ -1300,8 +1364,23 @@ def command_diff(args):
             continue
 
         out_path = delta_path_for(relative, args.out)
+        # apply and deploy.sh leave a map as it is and install its delta beside
+        # it, so an unedited map there still stands for that delta.
+        installed = delta_path_for(relative, args.modified_dir)
+        has_overlay = relative.lower().endswith(".hpm") and os.path.isfile(installed)
+        if has_overlay and ops:
+            warn("%s was edited and also has %s beside it. The new delta holds only the "
+                 "edits in the map itself, and the game would apply both; use 'bake' "
+                 "before editing a patched map" % (relative, os.path.basename(installed)))
         if ops == 0:
             unchanged += 1
+            if has_overlay:
+                if os.path.isfile(out_path):
+                    if not filecmp.cmp(installed, out_path, shallow=False):
+                        warn("%s differs from the one installed in '%s'; keeping the delta "
+                             "tree's" % (os.path.relpath(out_path, args.out), args.modified_dir))
+                    kept_overlays.append(os.path.relpath(out_path, args.out))
+                    continue
             # A previously generated delta that no longer describes a change is
             # stale: leaving it behind would silently re-apply old edits.
             if os.path.isfile(out_path):
@@ -1367,13 +1446,32 @@ def command_diff(args):
         warn("skipped %s: %s" % (relative, reason))
 
     # A delta patches a file that already exists, so a file the base game lacks
-    # cannot be expressed as one: it is copied into the delta tree as-is instead,
-    # unless deploy.sh placed it from an overlay that already ships it.
+    # cannot be expressed as one: it is copied into the delta tree as-is instead.
+    # One deploy.sh placed from an overlay is only refreshed if this tree is the
+    # overlay that ships it.
     overlay_manifest = read_overlay_manifest(args.modified_dir)
     previous = read_previous_report(args.out)
-    copied, overlay_skipped, not_copied = [], [], []
+    retail = RetailContent(args.base_dir)
+    copied, overlay_skipped, not_copied, refused = [], [], [], []
+
+    def ship(asset):
+        source, destination = os.path.join(args.modified_dir, asset), os.path.join(args.out, asset)
+        if os.path.isfile(destination) and filecmp.cmp(source, destination, shallow=False):
+            changed = False
+        else:
+            original = retail.match(source)
+            if original:
+                refused.append(asset)
+                warn("%s is a copy of the base game's %s; not copied, because a delta tree "
+                     "must not hold game files" % (asset, original))
+                return
+            changed = copy_if_changed(source, destination)
+        copied.append(asset)
+        print("  NEW      %-59s %s" % (asset, "copied" if changed else "copied (unchanged)"))
+
     for relative in only_modified:
-        if os.path.normpath(relative) in overlay_manifest:
+        if (os.path.normpath(relative) in overlay_manifest
+                and not os.path.isfile(os.path.join(args.out, relative))):
             overlay_skipped.append(relative)
             print("  OVERLAY  %-59s already shipped by an overlay; not copied" % relative)
             continue
@@ -1382,10 +1480,23 @@ def command_diff(args):
             print("  NEW      %-59s not in the base game; ship the file itself" % relative)
             continue
         for asset in new_file_assets(relative, args.modified_dir):
-            changed = copy_if_changed(os.path.join(args.modified_dir, asset),
-                                      os.path.join(args.out, asset))
-            copied.append(asset)
-            print("  NEW      %-59s %s" % (asset, "copied" if changed else "copied (unchanged)"))
+            ship(asset)
+
+    # Textures the shipped files name and the base game lacks, such as baked
+    # light textures, which nothing above looks at.
+    textures = set()
+    if not args.no_new_files:
+        for relative in [a for a in copied if a.lower().endswith((".ent", ".hpm_entity", ".hpm_light"))]:
+            textures |= referenced_textures(os.path.join(args.out, relative))
+        for relative, _ in written:
+            textures |= referenced_textures(os.path.join(args.out, relative))
+    for texture in sorted(textures):
+        if os.path.isfile(os.path.join(args.base_dir, texture)):
+            continue
+        if os.path.isfile(os.path.join(args.modified_dir, texture)):
+            ship(texture)
+        elif "/" in texture and not os.path.isfile(os.path.join(args.out, texture)):
+            warn("texture '%s' is referenced but exists nowhere" % texture)
 
     copied_ents = [a for a in copied if a.lower().endswith(".ent")]
     known_names = resource_names(args.base_dir, args.out) if copied_ents else set()
@@ -1399,7 +1510,7 @@ def command_diff(args):
     # files in the delta tree are never deleted.
     copied_set = {os.path.normpath(a) for a in copied}
     for stale in previous.get("new_files", []):
-        if os.path.normpath(stale) in copied_set:
+        if os.path.normpath(stale) in copied_set or os.path.normpath(stale) in overlay_manifest:
             continue
         stale_path = os.path.join(args.out, stale)
         if not os.path.isfile(stale_path):
@@ -1425,6 +1536,8 @@ def command_diff(args):
         "new_files": slash(copied),
         "new_files_not_included": slash(not_copied),
         "overlay_files_skipped": slash(overlay_skipped),
+        "installed_overlays_kept": slash(kept_overlays),
+        "game_files_refused": slash(refused),
         "missing_from_modified": slash(only_base),
         "unchanged_malformed_files": slash(relative for relative, _ in skipped),
     }
@@ -1572,6 +1685,149 @@ def command_apply(args):
 
 
 
+HPM_BACKUPS = (BACKUP_SUFFIX, ".redux_bak")
+RETIRED_OVERLAY_SUFFIX = ".baked"
+
+
+def editor_file_indices(document):
+    """Turn the literal paths apply_delta sets back into file indices, the only
+    form a SOMA track stores."""
+    for category, (index_attr, table_tag, path_attr) in FILE_INDEX_RULES.items():
+        parent = document.contents.find(category)
+        for obj in parent if parent is not None else ():
+            if obj.tag not in ("StaticObject", "Entity", "Decal") or index_attr in obj.attrib:
+                continue
+            path = obj.attrib.pop(path_attr, None)
+            if path is None:
+                continue
+            table = document.contents.find(table_tag)
+            if table is None:
+                table = ET.SubElement(document.contents, table_tag)
+            index = next((int(f.get("Id")) for f in table if f.get("Path") == path), None)
+            if index is None:
+                index = max([int(f.get("Id")) for f in table] or [-1]) + 1
+                ET.SubElement(table, "File", {"Id": str(index), "Path": path})
+            obj.set(index_attr, str(index))
+
+
+def bake_map(map_path, delta_path, force=False):
+    """Write a delta into the tracks of one .hpm. Nothing is replaced unless the
+    written map reads back as exactly base + delta. Returns a description."""
+    delta = parse_xml(delta_path).getroot()
+    base = Document(map_path, pristine=True)
+
+    def edits(document):
+        return ET.tostring(diff_documents(base, document)[0])
+
+    expected = Document(map_path, pristine=True)
+    stats, _ = apply_delta(expected, delta, FIRST_ADD_ID)
+    if stats.skipped:
+        raise DeltaError("the delta does not fit this map: %s" % stats)
+    current = Document(map_path)
+    # Compare reloaded: apply_delta leaves literal paths where a file has indices.
+    wanted, present = edits(expected), edits(current)
+    if present == wanted:
+        return "already baked"
+    if present != edits(base) and not force:
+        raise DeltaError("the map holds other edits, which baking would replace. Run 'diff' "
+                         "first to keep them, or pass --force to drop them")
+
+    folder, name = os.path.split(map_path)
+    with tempfile.TemporaryDirectory() as scratch:
+        edited = Document(map_path, tree=load_hpm(map_path, "editor"))
+        apply_delta(edited, delta, FIRST_ADD_ID)
+        editor_file_indices(edited)
+        tree = os.path.join(scratch, "edited.xml")
+        edited.save(tree)
+        staged = os.path.join(scratch, "staged")
+        os.mkdir(staged)
+        run_hpm_converter(map_path, "write", tree, staged)
+        # The editor's writer spells out default fog and sky settings; leave the
+        # main file alone unless the delta sets some.
+        main_file = os.path.join(staged, name)
+        if delta.find("SetMapData") is None and os.path.isfile(main_file):
+            os.remove(main_file)
+        outputs = sorted(os.listdir(staged))
+
+        def pristine_track(asset):
+            path = os.path.join(folder, asset)
+            return next((path + s for s in HPM_BACKUPS if os.path.isfile(path + s)), path)
+
+        # Tracks the delta left alone stay byte for byte what they were.
+        for asset in outputs:
+            original = pristine_track(asset)
+            if os.path.isfile(original) and same_xml(original, os.path.join(staged, asset)):
+                shutil.copy2(original, os.path.join(staged, asset))
+        # Whole map, so it can be read back.
+        for path in Path(folder).glob(glob.escape(name) + "*"):
+            if (path.is_file() and not path.name.endswith(TRACK_BACKUP_SUFFIXES)
+                    and path.name not in outputs):
+                shutil.copy2(pristine_track(path.name), os.path.join(staged, path.name))
+        if edits(Document(os.path.join(staged, name))) != wanted:
+            raise DeltaError("the baked map does not read back as the delta describes; "
+                             "nothing was changed")
+
+        replaced = 0
+        for asset in sorted(os.listdir(staged)):
+            target = os.path.join(folder, asset)
+            source = os.path.join(staged, asset)
+            if os.path.isfile(target):
+                if filecmp.cmp(source, target, shallow=False):
+                    continue
+                if not any(os.path.isfile(target + s) for s in HPM_BACKUPS):
+                    shutil.copy2(target, target + BACKUP_SUFFIX)
+            else:
+                # A track the map never had: its original is an empty one.
+                with open(target + BACKUP_SUFFIX, "w", encoding="utf-8") as f:
+                    f.write("<%s />\n" % parse_xml(source).getroot().tag)
+            shutil.copyfile(source, target + ".mapdelta-tmp")
+            os.replace(target + ".mapdelta-tmp", target)
+            replaced += 1
+    return "%s; %d file(s) written" % (stats, replaced)
+
+
+def same_xml(a, b):
+    try:
+        return (ET.canonicalize(from_file=a, strip_text=True)
+                == ET.canonicalize(from_file=b, strip_text=True))
+    except ET.ParseError:
+        return False
+
+
+def command_bake(args):
+    baked = failed = 0
+    for dirpath, _, filenames in os.walk(args.delta_dir):
+        for filename in sorted(filenames):
+            if not filename.endswith(".map_delta"):
+                continue
+            full = os.path.join(dirpath, filename)
+            relative = os.path.relpath(full, args.delta_dir)[:-len(".map_delta")] + ".hpm"
+            if args.map and not any(m.lower() in relative.lower() for m in args.map):
+                continue
+            map_path = os.path.join(args.work_dir, relative)
+            try:
+                if not os.path.isfile(map_path):
+                    raise DeltaError("'%s' is not in the work folder" % relative)
+                outcome = bake_map(map_path, full, args.force)
+                # The game would apply an installed delta on top of the baked map.
+                overlay = delta_path_for(relative, args.work_dir)
+                if os.path.isfile(overlay) and not os.path.samefile(overlay, full):
+                    os.replace(overlay, overlay + RETIRED_OVERLAY_SUFFIX)
+                    outcome += "; installed overlay retired"
+            except (DeltaError, OSError, ET.ParseError) as error:
+                warn("skipped %s: %s" % (relative, error))
+                failed += 1
+                continue
+            print("  %-60s %s" % (relative, outcome))
+            baked += 1
+    print("%d map(s) baked in '%s'%s" % (baked, args.work_dir,
+                                         ", %d with problems" % failed if failed else ""))
+    if not baked and not failed:
+        warn("no .map_delta matched")
+        return 1
+    return 1 if failed else 0
+
+
 def command_show(args):
     paths = []
     if os.path.isdir(args.delta):
@@ -1664,6 +1920,16 @@ def main(argv):
                         "entity deltas alone (deploy.sh uses this when the deltas "
                         "are loaded at runtime)")
     p.set_defaults(func=command_apply)
+
+    p = sub.add_parser("bake", help="write map deltas into a working copy's .hpm tracks, "
+                                    "so the level editor shows them")
+    p.add_argument("work_dir", help="LOCAL working copy of the game (never the retail install)")
+    p.add_argument("delta_dir", help="directory holding the delta tree")
+    p.add_argument("--map", action="append", metavar="NAME",
+                   help="only maps whose path contains NAME (repeatable)")
+    p.add_argument("--force", action="store_true",
+                   help="replace edits a map holds that the delta does not")
+    p.set_defaults(func=command_bake)
 
     p = sub.add_parser("show", help="summarise a delta file or a whole delta tree")
     p.add_argument("delta")

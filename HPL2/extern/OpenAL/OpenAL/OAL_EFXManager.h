@@ -5,7 +5,7 @@
 #include "OpenAL/OAL_Helper.h"
 #include "OpenAL/OAL_LoggerObject.h"
 
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 
 typedef enum
 {

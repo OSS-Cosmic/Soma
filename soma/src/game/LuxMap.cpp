@@ -42,6 +42,7 @@
 #include "LuxProgressLogHandler.h"
 #include "LuxEffectHandler.h"
 #include "LuxMapHandler.h"
+#include "LuxVoiceHandler.h"
 
 
 
@@ -531,6 +532,14 @@ void cLuxMap::RunTimer(const tString& asTimerFunc, const tString& asTimerName)
 {
 	if(!mpScript) return;
 	if(this != Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()) return;
+
+	// "$Func": a global function of the script helpers, not a method of the map class.
+	if(asTimerFunc.find('$') != tString::npos)
+	{
+		LuxCallMapScript("void", asTimerFunc, "const tString &in asTimer",
+						 [&](asIScriptContext *apCtx) { apCtx->SetArgObject(0, (void*)&asTimerName); });
+		return;
+	}
 
 	// Call the function directly instead of compiling a line of script for every timer.
 	// Fall back to the old way for anything that is not a plain void Func(string) callback.

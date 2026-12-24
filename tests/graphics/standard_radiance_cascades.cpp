@@ -514,6 +514,31 @@ UTEST(StandardRadianceCascades, ProbeNormalMeanAndAgreement) {
   EXPECT_EQ(rcVisAgreement(0u, up), 0.25f);
 }
 
+UTEST(StandardRadianceCascades, DirectShareIsContinuousAcrossRanks) {
+  EXPECT_EQ(rcDirectShare(1.0f, 0.0f), 1.0f); // nothing competes
+  EXPECT_EQ(rcDirectShare(2.0f, 2.0f), 0.0f); // about to swap: nothing is its own
+  EXPECT_EQ(rcDirectShare(10.0f, 1.0f), 1.0f);
+  // Lights a and b cross for the last slot. The shadowed sum (own part + rest
+  // pool) stays the true one, and a's visibility does not jump at the crossing.
+  const float va = 0.1f, vb = 0.9f, b = 1.0f;
+  float previous = -1.0f;
+  for (int i = 0; i <= 8000; ++i) {
+    const float a = 0.5f + 0.00025f * float(i); // fine enough that only a jump exceeds the bound
+    const bool slotA = a > b;
+    const float top = slotA ? a : b, next = slotA ? b : a;
+    const float own = slotA ? va : vb, other = slotA ? vb : va;
+    const float share = rcDirectShare(top, next);
+    const float pool = (1.0f - share) * top + next;
+    const float rest = ((1.0f - share) * top * own + next * other) / pool;
+    const float seenTop = share * own + (1.0f - share) * rest;
+    EXPECT_NEAR(top * seenTop + next * rest, a * va + b * vb, 1e-4f);
+    const float seenA = slotA ? seenTop : rest;
+    if (previous >= 0.0f)
+      EXPECT_NEAR(seenA, previous, 0.005f);
+    previous = seenA;
+  }
+}
+
 UTEST(StandardRadianceCascades, DirectVisibilityWordRoundTrips) {
   const uint word = rcDirectPack(5u, 8000u, 0b01010u);
   EXPECT_EQ(rcDirectId(word, 0u), 5u);

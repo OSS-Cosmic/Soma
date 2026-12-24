@@ -19,6 +19,7 @@
 
 #include "LuxArea.h"
 
+#include "Hpl3ScriptHelpers.h"
 #include "LuxMap.h"
 #include "LuxProp.h"
 #include "system/Trace.h"
@@ -63,6 +64,7 @@ void iLuxAreaLoader::Load(const tString &asName, int alID, bool abActive, const 
 	pArea->mbParentAttachSnap = GetVarBool("ParentAttachSnap", false);
 	pArea->mbParentAttachLocked = GetVarBool("ParentAttachLocked", false);
 	pArea->SetCollideCallbackVars(GetVarString("CC_Entities", ""), GetVarString("CC_Funcs", ""));
+	hpl3script::SetEntityUserVar(asName, GetVarString("UserVar", ""));
 
 	//////////////////////////////
 	// Load type specific properties

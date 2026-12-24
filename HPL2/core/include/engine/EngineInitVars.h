@@ -55,6 +55,8 @@ namespace hpl {
 				mlScreenBpp(32),
 				mbFullscreen(false),
 				mbVsync(false),
+				mbResizable(false),
+				mvMinWindowSize(0,0),
 				msWindowCaption(""),
 				mvWindowPosition(-1),
 				mRendererBackend(eRendererBackend_RayTraced),
@@ -67,6 +69,9 @@ namespace hpl {
 			int mlScreenBpp;
 			bool mbFullscreen;
 			bool mbVsync;
+			// Lets the user resize the window, down to mvMinWindowSize (0 = no limit).
+			bool mbResizable;
+			cVector2l mvMinWindowSize;
 			tString msWindowCaption;
 			cVector2l mvWindowPosition;
 			eRendererBackend mRendererBackend;

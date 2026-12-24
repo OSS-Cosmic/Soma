@@ -18,6 +18,8 @@
  */
 
 #include "scene/LightArea.h"
+
+#include <cmath>
 #include "graphics/Image.h"
 
 #include "resources/XmlHelper.h"
@@ -108,10 +110,14 @@ namespace hpl {
 
 	void cLightArea::UpdateBoundingVolume()
 	{
-		// Reach-sphere like a point light: the emitter is planar but it lights a
-		// hemisphere out to its reach, so a sphere sized to the reach is the
-		// correct conservative cull volume.
-		mBoundingVolume.SetSize(GetRadius()*2.0f);
+		// The reach is measured from the nearest point of the panel, so the cull
+		// volume is the reach plus half the panel's diagonal. A scaled parent
+		// scales the panel (BuildRectLight).
+		const cMatrixf &world = GetWorldMatrix();
+		const float fWidth = mfWidth * cVector3f(world.m[0][1], world.m[1][1], world.m[2][1]).Length();
+		const float fHeight = mfHeight * cVector3f(world.m[0][2], world.m[1][2], world.m[2][2]).Length();
+		const float fHalfSpan = 0.5f * std::sqrt(fWidth*fWidth + fHeight*fHeight);
+		mBoundingVolume.SetSize((GetRadius() + fHalfSpan)*2.0f);
 		mBoundingVolume.SetPosition(GetWorldPosition());
 	}
 

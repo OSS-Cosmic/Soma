@@ -42,7 +42,7 @@ jobs:
         with:
           submodules: recursive
 
-      # cmake (for the SDL2 / openal-soft sub-builds) and the Xcode command line
+      # cmake (for the SDL3 / openal-soft sub-builds) and the Xcode command line
       # tools ship with the runner image.
       - name: Install premake5
         run: |

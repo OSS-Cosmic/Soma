@@ -16,7 +16,8 @@ import RC.RcCommon;
 //   rcDirectSpatial   depth/normal-aware a-trous, per light
 // Visibility images, layer 0: x, y the two local lights named by the pixel's
 // word, z, w the first two directional lights. Layer 1: x the rest ray (every
-// other shadow-casting light, RcTypes.h), y how far it replaces the lobe.
+// other shadow-casting light, RcTypes.h), y how far it replaces the lobe, z, w
+// how much of the two local lights is their own (rcDirectShare).
 [vk::binding(62, 2)] RWTexture2D<uint> gRcDirectIdsOut;
 [vk::binding(63, 2)] Texture2D<uint> gRcDirectIds;
 [vk::binding(64, 2)] Texture2D<uint> gRcDirectIdsPrev;
@@ -27,6 +28,9 @@ import RC.RcCommon;
 [vk::binding(67, 2)] RWTexture2DArray<float4> gRcDirectOut;
 [vk::binding(68, 2)] RWTexture2DArray<float4> gRcDirectMetaOut;
 [vk::binding(75, 2)] Texture2DArray<float4> gRcDirectIn;
+// rcDirectShare of the two local lights, this frame.
+[vk::binding(79, 2)] RWTexture2D<float4> gRcDirectShareOut;
+[vk::binding(80, 2)] Texture2D<float4> gRcDirectShare;
 [vk::binding(60, 2)] Texture2D<float2> gRcMotion;
 
 struct RcDirectPush { uint step; };
@@ -181,16 +185,19 @@ void rcDirectTrace(uint3 id : SV_DispatchThreadID)
     if (!s.valid)
     {
         gRcDirectIdsOut[id.xy] = rcDirectPack(kRcDirectNone, kRcDirectNone, kRcDirectBitMask) | kRcDirectSunAway;
+        gRcDirectShareOut[id.xy] = float4(1);
         return;
     }
     RcVisLight top[kRcDirectLights];
     RcVisLight rest;
     float restSum;
-    rcRankLightsDirect(s, rcDirectPick(id.xy), top, rest, restSum);
+    float2 share;
+    rcRankLightsDirect(s, rcDirectPick(id.xy), top, rest, restSum, share);
+    gRcDirectShareOut[id.xy] = float4(share, 0, 0);
     // A light that gives under kRcDirectRestMinShare of the pixel's
     // unshadowed light gets no ray (lit): its shadow could change the pixel
     // by no more. It keeps its slot, so the lobe is not read for it either.
-    float topSum = max(top[0].weight, 0.0f) + max(top[1].weight, 0.0f);
+    float topSum = share.x * max(top[0].weight, 0.0f) + share.y * max(top[1].weight, 0.0f);
     float floorWeight = kRcDirectRestMinShare * (topSum + restSum);
     RcDirectPrior prior = rcDirectPrior(id.xy, s);
     // The answers that need a ray go to the list (`rays`); their bits stay
@@ -283,7 +290,7 @@ void rcDirectTemporal(uint3 id : SV_DispatchThreadID)
     {
         gRcDirectOut[uint3(id.xy, 0u)] = float4(1);
         gRcDirectMetaOut[uint3(id.xy, 0u)] = float4(0);
-        gRcDirectOut[uint3(id.xy, 1u)] = float4(1, 0, 0, 0);
+        gRcDirectOut[uint3(id.xy, 1u)] = float4(1, 0, 1, 1);
         gRcDirectMetaOut[uint3(id.xy, 1u)] = float4(0);
         return;
     }
@@ -399,7 +406,8 @@ void rcDirectTemporal(uint3 id : SV_DispatchThreadID)
         rest = restTraced || old < 1.0f ? lerp(held, restNew, 1.0f / max(restLen, 1.0f)) : held;
         restLen = max(restLen, restMeanWeight > 0.0f ? 1.0f : 0.0f);
     }
-    gRcDirectOut[uint3(id.xy, 1u)] = float4(saturate(rest), saturate(restLen / kRcDirectRestTrust), 0, 0);
+    gRcDirectOut[uint3(id.xy, 1u)] = float4(saturate(rest), saturate(restLen / kRcDirectRestTrust),
+                                         gRcDirectShare.Load(int3(id.xy, 0)).xy);
     gRcDirectMetaOut[uint3(id.xy, 1u)] = float4(restLen, 0, 0, 0);
 }
 
@@ -410,12 +418,13 @@ void rcDirectSpatial(uint3 id : SV_DispatchThreadID)
     uint2 size = uint2(gRc.screenWidth, gRc.screenHeight);
     if (any(id.xy >= size)) return;
     float4 center = gRcDirectIn.Load(int4(id.xy, 0, 0));
-    float2 centerRest = gRcDirectIn.Load(int4(id.xy, 1, 0)).xy;
+    float4 centerLayer = gRcDirectIn.Load(int4(id.xy, 1, 0));
+    float2 centerRest = centerLayer.xy;
     RcSurface s = rcLoadSurface(id.xy, gPerFrame.invViewRotationMat);
     if (!s.valid)
     {
         gRcDirectOut[uint3(id.xy, 0u)] = center;
-        gRcDirectOut[uint3(id.xy, 1u)] = float4(centerRest, 0, 0);
+        gRcDirectOut[uint3(id.xy, 1u)] = centerLayer;
         return;
     }
     uint word = gRcDirectIds.Load(int3(id.xy, 0));
@@ -458,5 +467,5 @@ void rcDirectSpatial(uint3 id : SV_DispatchThreadID)
         restTotal += w;
     }
     gRcDirectOut[uint3(id.xy, 0u)] = select(total > 0.0f, sum / max(total, 1e-6f), center);
-    gRcDirectOut[uint3(id.xy, 1u)] = float4(restTotal > 0.0f ? restSum / restTotal : centerRest, 0, 0);
+    gRcDirectOut[uint3(id.xy, 1u)] = float4(restTotal > 0.0f ? restSum / restTotal : centerRest, centerLayer.zw);
 }

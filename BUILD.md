@@ -57,7 +57,16 @@ The native Windows equivalents are:
 
 Game assets skip the retail `Soma.bin.*` / `ModLauncher.bin.*` binaries and macOS `.app` bundles, `lib64/`, the GOG `goggame-*` metadata (and the macOS install's `Contents/` folder), and files ending in `.rar`, `.pdf`, `.dll`, or `.exe`; nothing is written into the game installation. On macOS the deploy also copies `libfmodex.dylib` and `libfmodevent.dylib` from the install's `Soma.app/Contents/Frameworks` into `<Config>/libs/`. SOMA's sound events play through that FMOD Ex runtime, which exists only for x86_64, so the arm64 game runs it in `SomaFmodHost` (built with the game, x86_64) under Rosetta 2. Without Rosetta (`softwareupdate --install-rosetta --agree-to-license`) or those libraries, sound events are silent. Files the Redux step placed are listed in `<Config>/.redux_overlay_manifest`, and files no longer placed (deleted assets, or delta files after switching to `merge`) are removed on the next run.
 
-To regenerate an overlay from edited game files, run `python3 scripts/mapdelta.py diff <retail game> build-premake/soma/Release --out deltas --prune`. It writes the `.map_delta` / `.ent_delta` patches and copies files the retail game lacks (such as new `.ent` prefabs) beside them, so they deploy with the overlay. It skips files listed in the build's `.redux_overlay_manifest`, and records everything in `deltas/generation-report.json`. Pass `--no-new-files` to only report new files.
+To regenerate an overlay from edited game files, run `python3 scripts/mapdelta.py diff <retail game> build-premake/soma/Release --out deltas --prune`. It writes the `.map_delta` / `.ent_delta` patches and copies files the retail game lacks (such as new `.ent` prefabs) beside them, so they deploy with the overlay. It also copies textures those files name that the retail game lacks (baked light textures), and refuses any file identical to a retail one. Files the build got from another overlay (listed in its `.redux_overlay_manifest`) are skipped, and `--prune` keeps patches that are only installed beside an unedited map. It records everything in `deltas/generation-report.json`. Pass `--no-new-files` to only report new files.
+
+The level editor does not apply `.map_delta` files. To preview or edit patched maps, write the deltas into the build's own map files first:
+
+```
+python3 scripts/mapdelta.py bake build-premake/soma/Release deltas            # every patched map
+python3 scripts/mapdelta.py bake build-premake/soma/Release deltas --map 01_02
+```
+
+Then open and save the map in the editor as usual, and run `diff` to turn it back into a patch. `bake` keeps originals as `<file>.mapdelta-orig`, sets the installed `.map_delta` aside so the game does not apply it twice, and refuses a map whose edits are not in the delta yet. Baked maps are game data: they stay in the build folder, and only `deltas/` is published. Running `deploy.sh` afterwards restores the originals, so run `diff` before it.
 
 ## 3. Linux build (containerized or native)
 
@@ -195,11 +204,11 @@ The Linux toolchain is premake5 `5.0.0-beta8`, a C/C++ compiler, GNU Make, Pytho
 | Audio | `libasound2-dev`, `libpulse-dev`, `libdbus-1-dev`, `libsamplerate0-dev` |
 | Image support | `liblcms2-dev` |
 
-`cmake` is still required as an installed tool: [`premake/external.lua`](premake/external.lua) drives the bundled SDL2 and openal-soft builds through their own CMake projects. The `--cmake=PATH` option points Premake at that executable. The FidelityFX SDK is built through the [`cmake/fsr/CMakeLists.txt`](cmake/fsr/CMakeLists.txt) wrapper. CMake is not the repository's top-level build driver.
+`cmake` is still required as an installed tool: [`premake/external.lua`](premake/external.lua) drives the bundled SDL3 and openal-soft builds through their own CMake projects. The `--cmake=PATH` option points Premake at that executable. The FidelityFX SDK is built through the [`cmake/fsr/CMakeLists.txt`](cmake/fsr/CMakeLists.txt) wrapper. CMake is not the repository's top-level build driver.
 
 ### macOS (experimental)
 
-macOS builds are native **arm64** (Apple Silicon), target macOS **13.0** or newer (Metal 3, argument buffers tier 2), and use the **Metal** runtime backend only. The Metal backend is work in progress, so the graphics translation units and therefore the final executables do not build yet.
+macOS builds are native **arm64** (Apple Silicon), target macOS **13.0** or newer (Metal 3, argument buffers tier 2), and use the **Metal** runtime backend only. The Metal backend is work in progress. The game, the editors and `MshConverter` are built.
 
 Requirements: Xcode (or the Command Line Tools) for Apple clang, `premake5` (5.0.0 from Homebrew or `5.0.0-beta8`), `cmake`, and the initialized submodules. `brew install premake cmake` covers the tools.
 
@@ -214,14 +223,14 @@ What differs from Linux:
 
 - `--with-metal` defaults to `yes` and defines `DEVICE_SUPPORT_MTL` workspace-wide; [`RIDefines.h`](HPL2/core/include/graphics/RIDefines.h) then leaves `DEVICE_SUPPORT_VULKAN` undefined. `--with-metal=no` is rejected, as is `--with-metal=yes` on other platforms.
 - volk, VMA, NRD, FSR (the SDK is not downloaded; `--with-fsr` defaults to `no` and `yes` is rejected), XeSS and D3D12 are not built or linked. Only the Vulkan-Headers include directory is kept, because engine headers use `Vk*` types as plain data.
-- [`premake/deps/metal-c.lua`](premake/deps/metal-c.lua) builds the `metal-c` C bindings for Metal/Foundation/QuartzCore from `HPL2/extern/metal-c`. Final executables link it together with the system frameworks the static SDL2 and openal-soft archives need.
-- SDL2 and openal-soft are built as **static** arm64 libraries through their own CMake. No shared libraries are copied into `libs/`.
+- [`premake/deps/metal-c.lua`](premake/deps/metal-c.lua) builds the `metal-c` C bindings for Metal/Foundation/QuartzCore from `HPL2/extern/metal-c`. Final executables link it together with the system frameworks the static SDL3 and openal-soft archives need.
+- SDL3 and openal-soft are built as **static** arm64 libraries through their own CMake. No shared libraries are copied into `libs/`.
 - MathLib runs on NEON through `sse2neon` (vendored in `HPL2/extern/sse2neon`) with `ML_INTRINSIC_LEVEL=0`, the same SSE3 level the Linux build uses. `-mssse3` is not passed.
 - Newton uses its scalar (non-SSE) code paths on arm64.
 
 ### Shader compilers
 
-Engine shaders are Slang (`.slang`, with a stage suffix such as `.vert.slang`, `.frag.slang`, `.comp.slang`, `.rgen.slang`). [`premake/slang.lua`](premake/slang.lua) compiles each to SPIR-V with a prebuilt `slangc`, which Premake downloads at configuration time into `build-premake/_deps/slang-prebuilt/`. The pinned version is `SLANG_VERSION = "2026.22"` in that file. Override the download with `--slangc=/path/to/slangc`.
+Engine shaders are Slang (`.slang`, with a stage suffix such as `.vert.slang`, `.frag.slang`, `.comp.slang`, `.rgen.slang`). [`premake/slang.lua`](premake/slang.lua) compiles each to SPIR-V with a prebuilt `slangc`, which Premake downloads at configuration time into `build-premake/_deps/slang-prebuilt/`. The pinned version is `SLANG_VERSION = "2026.24.2"` in that file. Override the download with `--slangc=/path/to/slangc`.
 
 There is no glslang step for engine shaders. `glslang-tools` and `spirv-tools` are in the `Dockerfile` for the FidelityFX SDK's own shader compilation; `--glslang=PATH` and `--spirv-val=PATH` are forwarded to that SDK's CMake wrapper only.
 
@@ -323,7 +332,7 @@ The compiler-only `RID3D12ShaderFixtures` target builds Slang-to-DXIL fixtures u
 msbuild build-premake\Soma.sln /t:RID3D12ShaderFixtures /p:Configuration=Debug /p:Platform=x64
 ```
 
-The pinned Slang 2026.22 distribution used by [`premake/slang.lua`](premake/slang.lua) emits DXIL directly, so no external DXC or `dxil.dll` is required for these fixtures; the generated `.dxil` files carry the standard `DXBC` container magic and DXIL entry-point/shader-model metadata. This target adds no DXIL loading, root signatures, PSOs, or rendering: it is compilation infrastructure only. The production engine continues to load its SPIR-V shader artifacts unchanged, and the existing SPIR-V build rules for the `Soma` project are unaffected by enabling this target.
+The pinned Slang 2026.24.2 distribution used by [`premake/slang.lua`](premake/slang.lua) emits DXIL directly, so no external DXC or `dxil.dll` is required for these fixtures; the generated `.dxil` files carry the standard `DXBC` container magic and DXIL entry-point/shader-model metadata. This target adds no DXIL loading, root signatures, PSOs, or rendering: it is compilation infrastructure only. The production engine continues to load its SPIR-V shader artifacts unchanged, and the existing SPIR-V build rules for the `Soma` project are unaffected by enabling this target.
 
 #### Agility SDK integration
 
@@ -429,7 +438,7 @@ The options below are defined in [`premake/options.lua`](premake/options.lua). P
 | `--graphics-x11=on\|off` | `on` on Linux | Enable the X11 Vulkan surface backend. |
 | `--graphics-wayland=on\|off` | `on` on Linux | Enable the Wayland Vulkan surface backend. |
 | `--with-metal=yes\|no` | `yes` on macOS, `no` elsewhere | macOS only. Build the native Metal backend (macOS builds are Metal-only). |
-| `--cmake=PATH` | `cmake` on `PATH` | Select the CMake executable Premake uses for the bundled SDL2 and openal-soft builds and the FSR wrapper. |
+| `--cmake=PATH` | `cmake` on `PATH` | Select the CMake executable Premake uses for the bundled SDL3 and openal-soft builds and the FSR wrapper. |
 
 ## 8. Running
 

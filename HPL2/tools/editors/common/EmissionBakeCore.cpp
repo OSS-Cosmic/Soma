@@ -614,6 +614,8 @@ bool BakeGlass(const Scene& s, const std::vector<BakeParams>& avEmitters, GlassR
 				double u = tri.uv[0][0] + du[0] * bu + dv[0] * bv;
 				double v = tri.uv[0][1] + du[1] * bu + dv[1] * bv;
 				int i = GlassTexel(u, v, size);
+				if (pMat && pMat->CutOut(u, v))
+					return;
 				if (isGlass(u, v))
 					vArea[i] += area * share;
 				else
@@ -695,8 +697,8 @@ bool BakeGlass(const Scene& s, const std::vector<BakeParams>& avEmitters, GlassR
 				// The share of that piece which is glass: points of the texel
 				// that lie in the triangle, or the middle of the piece when
 				// it is too thin to hold one.
-				int lInside = 0, lGlass = 0;
-				if (tri.role == Role::IllumMask)
+				int lInside = 0, lGlass = 0, lCut = 0;
+				if (tri.role == Role::IllumMask || (pMat && pMat->alpha))
 				{
 					const int kGrid = 8;
 					for (int gy = 0; gy < kGrid; ++gy)
@@ -708,17 +710,22 @@ bool BakeGlass(const Scene& s, const std::vector<BakeParams>& avEmitters, GlassR
 							if (b1 < 0 || b2 < 0 || b1 + b2 > 1)
 								continue;
 							lInside++;
-							lGlass += isGlass(x / size, -y / size) ? 1 : 0;
+							if (pMat && pMat->CutOut(x / size, -y / size))
+								lCut++;
+							else
+								lGlass += isGlass(x / size, -y / size) ? 1 : 0;
 						}
 				}
 				if (lInside == 0)
 				{
 					lInside = 1;
-					lGlass = isGlass(fMidX / lCount / size, -fMidY / lCount / size) ? 1 : 0;
+					const double u = fMidX / lCount / size, v = -fMidY / lCount / size;
+					lCut = pMat && pMat->CutOut(u, v) ? 1 : 0;
+					lGlass = lCut == 0 && isGlass(u, v) ? 1 : 0;
 				}
 				if (lGlass > 0)
 					vArea[i] += area * (fCut / (std::fabs(fDet) / 2)) * lGlass / lInside;
-				if (lGlass < lInside)
+				if (lGlass + lCut < lInside)
 					vOccluder[i] = 1;
 			}
 	}
@@ -1037,6 +1044,13 @@ int Scene::NearestHit(const Vec3& o, const Vec3& d, double& t, double& u, double
 			double bt = Dot(q, e2) * fInv;
 			if (bu < 0 || bv < 0 || bu + bv > 1 || bt <= kMinT || bt >= fBest)
 				continue;
+			if (tri.material >= 0 && tri.material < (int)materials.size() && materials[tri.material].alpha)
+			{
+				const double tu = tri.uv[0][0] + (tri.uv[1][0] - tri.uv[0][0]) * bu + (tri.uv[2][0] - tri.uv[0][0]) * bv;
+				const double tv = tri.uv[0][1] + (tri.uv[1][1] - tri.uv[0][1]) * bu + (tri.uv[2][1] - tri.uv[0][1]) * bv;
+				if (materials[tri.material].CutOut(tu, tv))
+					continue;
+			}
 			fBest = bt;
 			lBest = i;
 			u = bu;

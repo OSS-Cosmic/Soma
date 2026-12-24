@@ -341,6 +341,7 @@ bool cTemporalPresentation::RecordDepthResolve(
   begin.renderArea.height = input.displayExtent.height;
   begin.depthStencil = &depth;
   input.cmd->vk_d3d12_beginRendering(&graphics->device, begin);
+  input.cmd->mtl_beginRecording(&graphics->device, begin);
 
   // The shader's display UV is top-left / y-down. Vulkan's negative-height
   // viewport is the engine convention that makes that UV convention match
@@ -402,6 +403,7 @@ bool cTemporalPresentation::RecordDepthResolve(
                                        sizeof(push), &push);
   input.cmd->draw(&graphics->device, 3, 1, 0, 0);
   input.cmd->vk_d3d12_endRendering(&graphics->device);
+  input.cmd->mtl_endRecording(&graphics->device);
 
   // ResolveDepth has finished sampling. Restore the exact attachment state
   // requested by the viewport; OnPostTranslucenceDraw is the next consumer of
@@ -460,6 +462,7 @@ bool cTemporalPresentation::RecordSpatialFallback(
   begin.colorCount = 1;
   begin.colors = &color;
   input.cmd->vk_d3d12_beginRendering(&graphics->device, begin);
+  input.cmd->mtl_beginRecording(&graphics->device, begin);
 
   // The shader's display UV is top-left / y-down. Keep the same negative
   // viewport convention as ResolveDepth so the current jitter correction has
@@ -510,6 +513,7 @@ bool cTemporalPresentation::RecordSpatialFallback(
                                        0, sizeof(push), &push);
   input.cmd->draw(&graphics->device, 3, 1, 0, 0);
   input.cmd->vk_d3d12_endRendering(&graphics->device);
+  input.cmd->mtl_endRecording(&graphics->device);
 
   RITextureBarrier hdrColorBack(
       input.scene.hdrColor.texture, RI_RESOURCE_STATE_SHADER_RESOURCE,

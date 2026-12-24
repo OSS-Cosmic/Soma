@@ -207,6 +207,10 @@ public:
 	void SetVisibilityUpdated() { mbVisibilityUpdated = true; }
 	void UpdateVisibility();
 
+	// Lamps or billboard links changed; UpdateBillboardLinks runs on the next update.
+	void SetBillboardLinksUpdated() { mbBillboardLinksUpdated = true; }
+	void UpdateBillboardLinks();
+
 	void SetTypeActive(int alTypeID, bool abX);
 	bool GetTypeActive(int alTypeID);
 
@@ -319,6 +323,7 @@ protected:
 	std::map<tString,tStringVec> mmapFileIndices;
 
 	bool mbVisibilityUpdated;
+	bool mbBillboardLinksUpdated = true;
 
 	cEntityPicker* mpPicker;
 	cSurfacePicker* mpSurfacePicker;

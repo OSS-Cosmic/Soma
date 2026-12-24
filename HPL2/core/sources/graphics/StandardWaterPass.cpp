@@ -250,6 +250,7 @@ bool cStandardWaterPass::RecordSurface(
   begin.colors = &color;
   begin.depthStencil = &depth;
   cmd->vk_d3d12_beginRendering(&mpGraphics->device, begin);
+  cmd->mtl_beginRecording(&mpGraphics->device, begin);
   RIViewport vp{};
   vp.y = state->height;
   vp.width = state->width;
@@ -270,6 +271,7 @@ bool cStandardWaterPass::RecordSurface(
     bool indexed;
     if (!streams(mpGraphics, cmd, vb, mask, indexed)) {
       cmd->vk_d3d12_endRendering(&mpGraphics->device);
+      cmd->mtl_endRecording(&mpGraphics->device);
       barrier(cmd, state->depthTextures[image].Get(),
               RI_RESOURCE_STATE_DEPTH_READ | RI_RESOURCE_STATE_SHADER_RESOURCE,
               RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_ALL_GRAPHICS,
@@ -311,6 +313,7 @@ bool cStandardWaterPass::RecordSurface(
       cmd->draw(&mpGraphics->device, vb->GetVertexNum(), 1, 0, slot);
   }
   cmd->vk_d3d12_endRendering(&mpGraphics->device);
+  cmd->mtl_endRecording(&mpGraphics->device);
   barrier(cmd, state->depthTextures[image].Get(),
           RI_RESOURCE_STATE_DEPTH_READ | RI_RESOURCE_STATE_SHADER_RESOURCE,
           RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_ALL_GRAPHICS,

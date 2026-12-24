@@ -206,6 +206,7 @@ bool RecordViewportFeed(std::shared_ptr<RIProgram> &program, RICmd *cmd,
 		rendering.colorCount = 1;
 		rendering.colors = &color;
 		cmd->vk_d3d12_beginRendering(device, rendering);
+		cmd->mtl_beginRecording(device, rendering);
 		RIViewport viewport = {};
 		viewport.y = static_cast<float>(destinationHeight);
 		viewport.width = static_cast<float>(destinationWidth);
@@ -239,6 +240,7 @@ bool RecordViewportFeed(std::shared_ptr<RIProgram> &program, RICmd *cmd,
 				sizeof(push), &push);
 		cmd->draw(device, 3, 1, 0, 0);
 		cmd->vk_d3d12_endRendering(device);
+		cmd->mtl_endRecording(device);
 	}
 	RITextureBarrier end[2] = {
 			RITextureBarrier(source,
@@ -918,6 +920,7 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 		beginDesc.colorCount = 1;
 		beginDesc.colors     = &color;
 		pGraphics->primary.cmds[0].vk_d3d12_beginRendering(&pGraphics->device, beginDesc);
+		pGraphics->primary.cmds[0].mtl_beginRecording(&pGraphics->device, beginDesc);
 
 		RIViewport viewport = {};
 		viewport.y = static_cast<float>(alHeight);
@@ -966,6 +969,7 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 
 		pGraphics->primary.cmds[0].draw(&pGraphics->device, 3, 1, 0, 0);
 		pGraphics->primary.cmds[0].vk_d3d12_endRendering(&pGraphics->device);
+		pGraphics->primary.cmds[0].mtl_endRecording(&pGraphics->device);
 	}
 
 	} // namespace
@@ -1816,10 +1820,12 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 				beginDesc.colors = &color;
 				beginDesc.depthStencil = pDebugDepth ? &depth : nullptr;
 				pCmd->vk_d3d12_beginRendering(&pGraphics->device, beginDesc);
+				pCmd->mtl_beginRecording(&pGraphics->device, beginDesc);
 				pDebugDraw->flush(cntx, pCmd, pFrustum, displayWidth,
 								  displayHeight, cGraphics::PogoColorFormat,
 								  /*abHasDepth=*/pDebugDepth != nullptr);
 				pCmd->vk_d3d12_endRendering(&pGraphics->device);
+				pCmd->mtl_endRecording(&pGraphics->device);
 				pCmd->vk_d3d12_textureBarrier(
 					RI_PogoShaderBarrier(pDebugTarget, /*initial=*/false));
 			}

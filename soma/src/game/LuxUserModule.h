@@ -77,6 +77,8 @@ public:
 
 private:
 	void UpdateTimers(float afTimeStep);
+	/** Gameplay modules stand still with the game; the module of the pause menu runs. */
+	bool IsGamePaused();
 	struct cTimer
 	{
 		float mfTime;

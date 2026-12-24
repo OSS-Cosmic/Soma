@@ -289,6 +289,7 @@ protected:
 	void OnInit();
 	void OnInitInput();
 	void OnInitLayout();
+	void OnRelayout();
 
 	void OnLoadConfig();
 	void OnSaveConfig();

@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <span>
+#include <vector>
 
 namespace hpl {
 class cGraphics;
@@ -17,6 +18,24 @@ class cFrustum;
 class cViewport;
 class iRenderable;
 class cFogArea;
+
+// Pixel rectangle, half-open: [x0,x1) x [y0,y1). Empty when x0 >= x1.
+struct TranslucentPixelRect {
+  int32_t x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+  bool empty() const { return x0 >= x1 || y0 >= y1; }
+  void unite(const TranslucentPixelRect &o) {
+    if (o.empty())
+      return;
+    if (empty()) {
+      *this = o;
+      return;
+    }
+    x0 = x0 < o.x0 ? x0 : o.x0;
+    y0 = y0 < o.y0 ? y0 : o.y0;
+    x1 = x1 > o.x1 ? x1 : o.x1;
+    y1 = y1 > o.y1 ? y1 : o.y1;
+  }
+};
 
 // Forward-only, RT-free mesh translucency for the Standard renderer.  The
 // caller owns the frame/light bindings and the viewport targets; this keeps
@@ -94,6 +113,37 @@ public:
     hash_t slotSalt = 0;
   };
 
+  struct DrawItem {
+    iRenderable *object = nullptr;
+    class cMaterial *material = nullptr;
+    uint32_t materialId = 0;
+    uint32_t slot = 0;
+    bool refractive = false;
+    // cStandardLightLevelProbes index, or one of its kNoSensor / kPending.
+    uint32_t lightProbeIndex = 0;
+    // Command slot claimed by the cull; kNoCommand draws directly.
+    uint32_t commandSlot = UINT32_MAX;
+    bool indexed = false;
+    // Pixels this item can write; rectValid false means "assume all of them".
+    TranslucentPixelRect rect;
+    bool rectValid = false;
+  };
+  static constexpr uint32_t kNoCommand = UINT32_MAX;
+
+  // One sorted run of translucent meshes, submitted and cull-ready, waiting
+  // to be recorded. Lets the renderer do every run's CPU submission and cull
+  // before it opens a rendering scope, then record all runs (and the particle
+  // runs between them) inside one scope.
+  struct Prepared {
+    Targets targets;
+    std::vector<DrawItem> items;
+    OcclusionCull cull;
+    uint32_t commandCount = 0;
+    uint32_t groupCount = 0;
+    bool cullWritten = false;    // command words + candidates written
+    bool cullDispatched = false; // kernel recorded; draws go indirect
+  };
+
   cStandardTranslucentPass(cGraphics *, cResources *);
   ~cStandardTranslucentPass();
   bool LoadData();
@@ -106,6 +156,27 @@ public:
             RIProgram::DescriptorBinding *frameBinding,
             RIProgram::DescriptorBinding *fogBinding,
             const OcclusionCull *cull = nullptr);
+  // The main viewport's targets, from its state. False when incomplete.
+  static bool MakeTargets(cViewport::StandardViewportState *, uint32_t imageIndex,
+                          Targets &out);
+  // Split form of Draw. Prepare: filter, upload, submit objects and write the
+  // cull commands; records nothing inside a rendering scope (it may record
+  // uploads and the scene copy's first layout change). The caller then
+  // publishes the global set (GlobalManagedSets::flushMirrors) and calls Cull,
+  // both outside any rendering scope.
+  bool Prepare(cGraphics::FrameContext *, const Targets &,
+               std::span<iRenderable *>, cFrustum *, cWorld *,
+               const OcclusionCull *cull, Prepared &out);
+  void Cull(Prepared &);
+  // Records the draws into a rendering scope on targets.color/depth that is
+  // already open, with the target in RENDER_TARGET_READ and depth in
+  // DEPTH_READ|SHADER_RESOURCE, and leaves it open. A refractive draw closes
+  // it with `endScope`, refreshes the scene copy and reopens it with
+  // `beginScope`.
+  bool Record(Prepared &, cWorld *, RIProgram::DescriptorBinding *frameBinding,
+              RIProgram::DescriptorBinding *fogBinding,
+              const std::function<void()> &beginScope,
+              const std::function<void()> &endScope);
   // Main-viewport call shape, unchanged for existing callers.
   bool Draw(cGraphics::FrameContext *, cViewport::StandardViewportState *,
             uint32_t imageIndex, std::span<iRenderable *>, cFrustum *, cWorld *,
@@ -118,7 +189,16 @@ public:
   // Borrowed from the renderer: the light level of AffectedByLightLevel
   // materials. Null draws them at full level.
   void SetLightLevelProbes(class cStandardLightLevelProbes *probes) { m_lightLevelProbes = probes; }
+  // Set each frame by the renderer: true when LightGridBuildPass filled the
+  // world light grid, so lit translucents walk only the lights of their cell
+  // instead of every light in the world.
+  void SetLightGridBuilt(bool built) { m_lightGridBuilt = built; }
 private:
+  bool BuildBindings(const Targets &, cWorld *,
+                     RIProgram::DescriptorBinding *frameBinding,
+                     RIProgram::DescriptorBinding *fogBinding,
+                     std::vector<RIProgram::DescriptorBinding> &out);
+  bool m_lightGridBuilt = false;
   struct StandardRadianceCascadeTargets *m_rcTargets = nullptr;
   class cStandardLightLevelProbes *m_lightLevelProbes = nullptr;
   cGraphics *mpGraphics;

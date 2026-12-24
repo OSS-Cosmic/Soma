@@ -412,6 +412,8 @@ cLuxDialogHandler::~cLuxDialogHandler()
 
 void cLuxDialogHandler::Update(float afTimeStep)
 {
+	if(Interface<cLuxBase>::Get()->GetGamePaused()) return;
+
 	// Index loop: instance updates run script that may add instances.
 	for(size_t i=0; i<mvInstances.size(); ++i)
 	{

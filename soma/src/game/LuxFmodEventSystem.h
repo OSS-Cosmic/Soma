@@ -47,6 +47,7 @@ public:
 	void PreloadProject(const tString& asName);
 	bool PlayOneShot(const tString& asName, float afVolume, bool abGui, const cVector3f& avPos);
 	void StopAll();
+	void SetGamePaused(bool abX) override;
     void SetUnderwater(bool active, bool transitions);
     void Reset() override;
 
@@ -79,7 +80,8 @@ private:
 	std::map<tString, bool> m_mapEventExists;  // lower case name -> exists
 	std::vector<cLuxFmodEvent*> mvEvents;      // live wrappers
 	std::vector<cLuxFmodEvent*> mvOneShots;    // owned fire-and-forget events
-	bool mbPaused = false;
+	bool mbContainerPaused = false;            // world events: not in the game container
+	bool mbGamePaused = false;
 };
 
 #endif // LUX_FMOD_EVENT_SYSTEM_H

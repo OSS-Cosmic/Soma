@@ -1574,6 +1574,7 @@ void cEditorWindowMaterialEditor::OnInitLayout()
 	//////////////////////////////////////////////////
 	// Window Main menu setup
 	cWidgetMainMenu* pMenu = mpSet->CreateWidgetMainMenu(pParent);
+	mpMenuBar = pMenu;
 	cWidgetMenuItem* pItem = pMenu->AddMenuItem(_W("File"));
 	//////////////////
 	// File.New
@@ -1781,6 +1782,15 @@ void cEditorWindowMaterialEditor::OnInitLayout()
 
 		mpFMaterialVars = mpSet->CreateWidgetFrame(cVector3f(15,10,0.1f), cVector2f(860,75), false, pGroup, false, true);
 	}
+}
+
+//------------------------------------------------------------------------------------
+
+void cEditorWindowMaterialEditor::FitToScreen()
+{
+	const cVector2f vSize = mpSet->GetVirtualSize();
+	mpBGFrame->SetSize(vSize);
+	mpMenuBar->SetSize(cVector2f(vSize.x, mpMenuBar->GetSize().y));
 }
 
 //------------------------------------------------------------------------------------

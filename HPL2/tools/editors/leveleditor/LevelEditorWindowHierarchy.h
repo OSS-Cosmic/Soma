@@ -67,6 +67,9 @@ public:
 	// the OnWorldModify fan-out.
 	void RefreshTree() { RebuildTree(); }
 
+	// Sizes the panel to the screen height. Keeps the tree and its scroll position.
+	void FitToScreen();
+
 	// Called by the LevelEditor before it tears down the scoped session. The scoped
 	// sub-entity property panel is owned by the session's Select mode (destroyed when
 	// that mode stops being current, which TeardownScope does first), so there is

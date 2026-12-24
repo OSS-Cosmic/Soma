@@ -298,9 +298,9 @@ void RIMTL_FlushRenderBindings(struct RICmd &cmd) {
       if (!b.writeList.empty())
         mtlc_render_command_encoder_use_resources(enc, b.writeList.data(), b.writeList.size(),
                                                   RI_MTL_RW, stages);
-      const RIMTLResidency *r = cmd.mtl.device ? cmd.mtl.device->mtl.residency : nullptr;
-      if (r && !r->objects.empty())
-        mtlc_render_command_encoder_use_resources(enc, r->objects.data(), r->objects.size(),
+      RIMTLResidency *r = cmd.mtl.device ? cmd.mtl.device->mtl.residency : nullptr;
+      if (const std::vector<void *> *list = r ? &r->encoderList() : nullptr; list && !list->empty())
+        mtlc_render_command_encoder_use_resources(enc, list->data(), list->size(),
                                                   MTLC_RESOURCE_USAGE_READ, stages);
       s->residencyEpoch = cmd.mtl.encoderEpoch;
     }
@@ -320,8 +320,12 @@ void RIMTL_FlushComputeBindings(struct RICmd &cmd) {
   for (uint32_t m = s->bufferDirty; m; m &= m - 1) {
     const uint32_t i = (uint32_t)__builtin_ctz(m);
     struct mtlc_buffer b = mtlc_buffer_from_id(s->buffers[i].obj);
-    if (!mtlc_buffer_is_nil(b))
-      mtlc_compute_command_encoder_set_buffer(enc, b, s->buffers[i].offset, i);
+    if (mtlc_buffer_is_nil(b))
+      continue;
+    mtlc_compute_command_encoder_set_buffer(enc, b, s->buffers[i].offset, i);
+    // Slots do not say whether the shader writes them: assume it does.
+    if (cmd.mtl.device)
+      RIMTL_ResidencyWritten(*cmd.mtl.device, b.obj, true);
   }
   s->bufferDirty = 0;
   for (uint32_t m = s->accelDirty; m; m &= m - 1) {
@@ -375,9 +379,9 @@ void RIMTL_FlushComputeBindings(struct RICmd &cmd) {
       if (!b.writeList.empty())
         mtlc_compute_command_encoder_use_resources(enc, b.writeList.data(), b.writeList.size(),
                                                    RI_MTL_RW);
-      const RIMTLResidency *r = cmd.mtl.device ? cmd.mtl.device->mtl.residency : nullptr;
-      if (r && !r->objects.empty())
-        mtlc_compute_command_encoder_use_resources(enc, r->objects.data(), r->objects.size(),
+      RIMTLResidency *r = cmd.mtl.device ? cmd.mtl.device->mtl.residency : nullptr;
+      if (const std::vector<void *> *list = r ? &r->encoderList() : nullptr; list && !list->empty())
+        mtlc_compute_command_encoder_use_resources(enc, list->data(), list->size(),
                                                    MTLC_RESOURCE_USAGE_READ);
       s->residencyEpoch = cmd.mtl.encoderEpoch;
     }

@@ -551,6 +551,7 @@ void cLuxEffectRenderer::OnPostWorldDraw(const PostWorldDrawCtx &ctx)
 		beginDesc.colorCount = 1;
 		beginDesc.colors = &color;
 		pCmd->vk_d3d12_beginRendering(&Interface<cGraphics>::Get()->device, beginDesc);
+		pCmd->mtl_beginRecording(&Interface<cGraphics>::Get()->device, beginDesc);
 
 		// Negative height: the engine convention shared with posteffect_fullscreen.vert.
 		RIViewport fsViewport = {};
@@ -576,6 +577,7 @@ void cLuxEffectRenderer::OnPostWorldDraw(const PostWorldDrawCtx &ctx)
 		pCmd->draw(&Interface<cGraphics>::Get()->device, 3, 1, 0, 0);
 
 		pCmd->vk_d3d12_endRendering(&Interface<cGraphics>::Get()->device);
+		pCmd->mtl_endRecording(&Interface<cGraphics>::Get()->device);
 
 		// Restore blur[1]'s rest state (RENDER_TARGET) for the next frame's
 		// ping-pong — matches the Bloom blur convention.
@@ -668,6 +670,7 @@ void cLuxEffectRenderer::OnPostTranslucenceDraw(const PostTranslucenceDrawCtx &c
 		beginDesc.colors = &color;
 		beginDesc.depthStencil = &depth;
 		pCmd->vk_d3d12_beginRendering(&Interface<cGraphics>::Get()->device, beginDesc);
+		pCmd->mtl_beginRecording(&Interface<cGraphics>::Get()->device, beginDesc);
 
 		pCmd->setViewport(&Interface<cGraphics>::Get()->device, flippedViewport);
 		pCmd->setScissor(&Interface<cGraphics>::Get()->device, scissor);
@@ -784,6 +787,7 @@ void cLuxEffectRenderer::OnPostTranslucenceDraw(const PostTranslucenceDrawCtx &c
 		}
 
 		pCmd->vk_d3d12_endRendering(&Interface<cGraphics>::Get()->device);
+		pCmd->mtl_endRecording(&Interface<cGraphics>::Get()->device);
 	}
 
 	// Return the BackBuffer to SHADER_RESOURCE for the feed blit.
@@ -863,6 +867,7 @@ void cLuxEffectRenderer::RenderOutline(const PostWorldDrawCtx &ctx,
 		beginDesc.colors = &color;
 		beginDesc.depthStencil = &depth;
 		apCmd->vk_d3d12_beginRendering(&Interface<cGraphics>::Get()->device, beginDesc);
+		apCmd->mtl_beginRecording(&Interface<cGraphics>::Get()->device, beginDesc);
 
 		RIViewport flippedViewport = {};
 		flippedViewport.y = (float)alHeight;
@@ -975,6 +980,7 @@ void cLuxEffectRenderer::RenderOutline(const PostWorldDrawCtx &ctx,
 		}
 
 		apCmd->vk_d3d12_endRendering(&Interface<cGraphics>::Get()->device);
+		apCmd->mtl_endRecording(&Interface<cGraphics>::Get()->device);
 	}
 
 	// Offscreen color -> SHADER_RESOURCE for the blur to sample.
@@ -1030,6 +1036,7 @@ void cLuxEffectRenderer::BlurOutline(RICmd *apCmd, uint32_t alBlurW, uint32_t al
 		beginDesc.colorCount = 1;
 		beginDesc.colors = &color;
 		apCmd->vk_d3d12_beginRendering(&Interface<cGraphics>::Get()->device, beginDesc);
+		apCmd->mtl_beginRecording(&Interface<cGraphics>::Get()->device, beginDesc);
 
 		apCmd->setViewport(&Interface<cGraphics>::Get()->device, viewport);
 		apCmd->setScissor(&Interface<cGraphics>::Get()->device, scissor);
@@ -1050,6 +1057,7 @@ void cLuxEffectRenderer::BlurOutline(RICmd *apCmd, uint32_t alBlurW, uint32_t al
 										 mBlurProgram, 0, sizeof(pc), &pc);
 		apCmd->draw(&Interface<cGraphics>::Get()->device, 3, 1, 0, 0);
 		apCmd->vk_d3d12_endRendering(&Interface<cGraphics>::Get()->device);
+		apCmd->mtl_endRecording(&Interface<cGraphics>::Get()->device);
 	};
 
 	const float fBlurSize = 1.0f;

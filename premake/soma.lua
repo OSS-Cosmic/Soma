@@ -59,7 +59,7 @@ project "Soma"
     end
     if os.target() == "macosx" then slang_metal_prebuild() end
 
-    -- RPATH so the colocated SDL2/OpenAL shared libs in ./libs are found.
+    -- RPATH so the colocated SDL3/OpenAL shared libs in ./libs are found.
     filter "system:linux"
         defines { "LINUX" }
         buildoptions { "-Wno-switch", "-Wno-undefined-var-template", "-Wno-extern-c-compat" }

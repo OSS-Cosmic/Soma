@@ -20,6 +20,7 @@
 #include "scene/MeshEntity.h"
 #include "system/Trace.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include <tracy/Tracy.hpp>
@@ -382,6 +383,8 @@ namespace hpl {
 	{	
 		if(mbStatic) return; //No update on static models
 
+		if(mpActorAnimController) mpActorAnimController->Update(afTimeStep);
+
 		/////////////////////////////////////////////
 		//Update the skeleton physics fade
 		if(mbSkeletonPhysicsFading && mbSkeletonPhysics)
@@ -503,29 +506,32 @@ namespace hpl {
 				}
 
 				//////////////////////////////////
-				//Go the weight mul (in case weights are normalized!)
-				float fAnimationWeightMul = GetAnimationWeightMul();
-
-				//////////////////////////////////
 				//An active state that can't blend is applied solo.
-				int lSoloIndex = -1;
+				cAnimationState *pSoloState = NULL;
 				for(size_t i=0; i< mvAnimationStates.size(); i++)
 				{
 					cAnimationState *pAnimState = mvAnimationStates[i];
-					if(pAnimState->CanBlend()==false && pAnimState->IsActive())
-					{
-						lSoloIndex = (int)i;
-						fAnimationWeightMul = 1.0f;
-					}
+					if(pAnimState->CanBlend()==false && pAnimState->IsActive()) pSoloState = pAnimState;
 				}
 
 				//////////////////////////////////
-				//Go through all animations states and update the bones
-				for(size_t i=0; i< mvAnimationStates.size(); i++)
+				//Go through all active animations, layer by layer, and update the bones
+				CollectActiveAnimations();
+				float fAnimationWeightMul = 1.0f;
+				for(size_t state=0; state< mvActiveAnimations.size(); state++)
 				{
-					cAnimationState *pAnimState = mvAnimationStates[i];
+					cAnimationState *pAnimState = mvActiveAnimations[state];
 
-					if(pAnimState->IsActive() && (lSoloIndex == -1 || lSoloIndex == (int)i))
+					if(state==0 || pAnimState->GetLayer() != mvActiveAnimations[state-1]->GetLayer())
+					{
+						//The previous layer is done, end its blend.
+						if(state > 0) for(cBoneState *pBone : mvBoneStates) pBone->NormalizeRotation();
+
+						//Get the weight mul (in case weights are normalized!)
+						fAnimationWeightMul = pSoloState ? 1.0f : GetAnimationWeightMul(pAnimState->GetLayer());
+					}
+
+					if(pSoloState == NULL || pSoloState == pAnimState)
 					{
 						cAnimation *pAnim = pAnimState->GetAnimation();
 
@@ -556,7 +562,13 @@ namespace hpl {
 							//Apply the animation track to node.
 							if(pState && pState->IsActive())
 							{
-								pTrack->ApplyToNode(pState,pAnimState->GetTimePosition(),pAnimState->GetWeight() * fAnimationWeightMul, pAnimState->IsLooping());
+								// Retail: a state fading out under a global space animation keeps
+								// its old world transform on the root bones.
+								if(pAnimState->HasRootOffset() && pState->GetParent() == mpBoneStateRoot)
+									pTrack->ApplyToNodeWithOffset(pState,pAnimState->GetTimePosition(),pAnimState->GetWeight() * fAnimationWeightMul, pAnimState->IsLooping(),
+																  pAnimState->GetRootOffsetPos(), pAnimState->GetRootOffsetRot());
+								else
+									pTrack->ApplyToNode(pState,pAnimState->GetTimePosition(),pAnimState->GetWeight() * fAnimationWeightMul, pAnimState->IsLooping());
 							}
 						}
 
@@ -631,16 +643,23 @@ namespace hpl {
 						if(pState->IsActive()) pState->SetMatrix(cMatrixf::Identity);
 					}
 
-					//////////////////////////////////
-					//Go the weight mul (in case weights are normalized!)
-					float fAnimationWeightMul = GetAnimationWeightMul();
-
 					/////////////////////////
-					//Go through all animations states and set the node's
-					for(size_t i=0; i< mvAnimationStates.size(); i++)
+					//Go through all active animations, layer by layer, and set the nodes
+					CollectActiveAnimations();
+					float fAnimationWeightMul = 1.0f;
+					for(size_t state=0; state< mvActiveAnimations.size(); state++)
 					{
-						cAnimationState *pAnimState = mvAnimationStates[i];
-						if(pAnimState->IsActive())
+						cAnimationState *pAnimState = mvActiveAnimations[state];
+
+						if(state==0 || pAnimState->GetLayer() != mvActiveAnimations[state-1]->GetLayer())
+						{
+							//The previous layer is done, end its blend.
+							if(state > 0) for(auto *pNode : mvNodeStates) pNode->NormalizeRotation();
+
+							//Get the weight mul (in case weights are normalized!)
+							fAnimationWeightMul = GetAnimationWeightMul(pAnimState->GetLayer());
+						}
+
 						{
 							cAnimation *pAnim = pAnimState->GetAnimation();
 
@@ -896,7 +915,16 @@ namespace hpl {
 
 	void cMeshEntity::ClearAnimations()
 	{
+		mpActorAnimController.reset(); // Points to the states
 		STLDeleteAll(mvAnimationStates);
+	}
+
+	//-----------------------------------------------------------------------
+
+	cActorAnimController* cMeshEntity::GetActorAnimController()
+	{
+		if(mpActorAnimController==nullptr) mpActorAnimController = std::make_unique<cActorAnimController>(this);
+		return mpActorAnimController.get();
 	}
 
 	//-----------------------------------------------------------------------
@@ -965,13 +993,14 @@ namespace hpl {
 
 	void cMeshEntity::PlayFadeTo(int alIndex,bool abLoop, float afTime)
 	{
+		const tString& sLayer = mvAnimationStates[alIndex]->GetLayer();
 
 		///////////////////////
 		// Fade out previous
 		for(size_t i=0; i< mvAnimationStates.size(); i++)
 		{
 			cAnimationState *pAnim = mvAnimationStates[i];
-			if(pAnim->IsActive()) pAnim->FadeOut(afTime);
+			if(pAnim->IsActive() && pAnim->GetLayer() == sLayer) pAnim->FadeOut(afTime);
 		}
 
 		///////////////////////
@@ -1601,9 +1630,22 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 	
-	float cMeshEntity::GetAnimationWeightMul()
+	void cMeshEntity::CollectActiveAnimations()
 	{
-		if(mbNormalizeAnimationWeights==false) return 1.0f;
+		mvActiveAnimations.clear();
+		for(cAnimationState *pAnimState : mvAnimationStates)
+			if(pAnimState->IsActive()) mvActiveAnimations.push_back(pAnimState);
+
+		std::stable_sort(mvActiveAnimations.begin(), mvActiveAnimations.end(),
+						 [](const cAnimationState *apA, const cAnimationState *apB){ return apA->GetLayer() < apB->GetLayer(); });
+	}
+
+	//-----------------------------------------------------------------------
+
+	float cMeshEntity::GetAnimationWeightMul(const tString& asLayer)
+	{
+		// Viseme weights say how open the mouth is, so they are used as they are.
+		if(mbNormalizeAnimationWeights==false || asLayer == cAnimationState::kLipsyncLayer) return 1.0f;
 		
 		float fAnimNum =0;
 		float fTotalAnimWeight =0;
@@ -1611,7 +1653,7 @@ namespace hpl {
 		{
 			cAnimationState *pAnimState = mvAnimationStates[i];
 
-			if(pAnimState->IsActive())
+			if(pAnimState->IsActive() && pAnimState->GetLayer() == asLayer)
 			{
 				fAnimNum++;
 				fTotalAnimWeight += pAnimState->GetWeight();
@@ -1866,6 +1908,7 @@ void cMeshEntity::Reflect(IReflection& context) {
   binding.Method<&cMeshEntity::ProcStop>("void ProcStop()");
   binding.Method<&cMeshEntity::GetProcAnimationNum>("int GetProcAnimationNum()");
   binding.Method<&cMeshEntity::AnimationIsOver>("bool AnimationIsOver(const tString &in asName)");
+  binding.Method<&cMeshEntity::GetActorAnimController>("cActorAnimController@ GetActorAnimController()");
   binding.Method<&cMeshEntity::SetNormalizeAnimationWeights>("void SetNormalizeAnimationWeights(bool abX)");
   binding.Method<&cMeshEntity::GetNormalizeAnimationWeights>("bool GetNormalizeAnimationWeights()");
   binding.Method<&cMeshEntity::GetBoneStateRoot>("cNode3D@ GetBoneStateRoot()");
