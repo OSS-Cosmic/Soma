@@ -434,7 +434,7 @@ namespace hpl {
 		eGuiMessage_GotTabFocus,
 		eGuiMessage_LostFocus,			//pos= mouse pos, lVal=buttons down
 
-		eGuiMessage_OnDraw,				//fVal = TimeStep, data = clipregion pointer
+		eGuiMessage_OnDraw,				//fVal = TimeStep
 
 		eGuiMessage_OnUpdate,			//fVal = TimeStep
 

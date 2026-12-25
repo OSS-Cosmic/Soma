@@ -87,6 +87,7 @@ void cLuxStaticPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMa
 	pStaticProp->mvLights = mvLights;
 	pStaticProp->mvParticleSystems = mvParticleSystems;
 	pStaticProp->mvBillboards = mvBillboards;
+	pStaticProp->mvLensFlares = mvLensFlares;
 	pStaticProp->mvBeams = mvBeams;
 	pStaticProp->mvSoundEntities = mvSoundEntities;
 
@@ -169,6 +170,7 @@ cLuxStaticProp::~cLuxStaticProp()
 
 		//Billboards
 		for(size_t i=0; i<mvBillboards.size(); ++i)	pWorld->DestroyBillboard(mvBillboards[i]);
+		for(cLensFlare *pFlare : mvLensFlares)		pWorld->DestroyLensFlare(pFlare);
 
 		//Beams
 		for(size_t i=0; i<mvBeams.size(); ++i)		pWorld->DestroyBeam(mvBeams[i]);

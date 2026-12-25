@@ -19,6 +19,7 @@
 #include "LuxProp.h"
 #include "scene/BillBoard.h"
 #include "scene/FogArea.h"
+#include "scene/LensFlare.h"
 #include "scene/Light.h"
 #include "scene/ParticleEmitter.h"
 #include "scene/ParticleSystem.h"
@@ -59,6 +60,7 @@ template <class T> std::vector<T *> Collect(const tString &asName, const std::ve
 
 iLight *ExactLight(cWorld *w, const tString &n) { return w->GetLight(n); }
 cBillboard *ExactBillboard(cWorld *w, const tString &n) { return w->GetBillboard(n); }
+cLensFlare *ExactLensFlare(cWorld *w, const tString &n) { return w->GetLensFlare(n); }
 cParticleSystem *ExactParticle(cWorld *w, const tString &n) { return w->GetParticleSystem(n); }
 
 std::vector<iLight *> Lights(const tString &n, const char *f) {
@@ -98,12 +100,35 @@ void BillboardSetVisible(const std::string &asName, bool abX) {
     b->SetVisible(abX);
 }
 
+void LensFlareSetVisible(const std::string &asName, bool abX) {
+  cWorld *w = CurrentWorld();
+  if (!w) return;
+  for (cLensFlare *f : Collect<cLensFlare>(asName, w->GetLensFlares(), &ExactLensFlare, "lens flares", "LensFlare_SetVisible"))
+    f->SetVisible(abX);
+}
+
 void BillboardSetBrightness(const std::string &asName, float afX) {
   cWorld *w = CurrentWorld();
   if (!w) return;
   for (cBillboard *b : Collect<cBillboard>(asName, w->GetBillboards(), &ExactBillboard, "billboards",
                                            "Billboard_SetBrightness"))
     b->SetBrightness(afX);
+}
+
+void BillboardSetRangeMin(const std::string &asName, float afStart, float afEnd) {
+  cWorld *w = CurrentWorld();
+  if (!w) return;
+  for (cBillboard *b : Collect<cBillboard>(asName, w->GetBillboards(), &ExactBillboard, "billboards",
+                                           "Billboard_SetRangeMin"))
+    b->SetRangeMin(afStart, afEnd);
+}
+
+void BillboardSetRangeMax(const std::string &asName, float afStart, float afEnd) {
+  cWorld *w = CurrentWorld();
+  if (!w) return;
+  for (cBillboard *b : Collect<cBillboard>(asName, w->GetBillboards(), &ExactBillboard, "billboards",
+                                           "Billboard_SetRangeMax"))
+    b->SetRangeMax(afStart, afEnd);
 }
 
 void ParticleSystemSetVisible(const std::string &asName, bool abX) {
@@ -284,6 +309,10 @@ void RegisterWorldFxFunctions(hpl::IReflection &reflection) {
   reflection.RegFunc("void Billboard_SetVisible(const tString&in asBillboardName, bool abVisible)", &Gen<&BillboardSetVisible>);
   reflection.RegFunc("void Billboard_SetBrightness(const tString&in asBillboardName, float afBrightness)",
           &Gen<&BillboardSetBrightness>);
+  reflection.RegFunc("void Billboard_SetRangeMin(const tString &in asBillboardName, float afRangeStart, float afRangeEnd)",
+          &Gen<&BillboardSetRangeMin>);
+  reflection.RegFunc("void Billboard_SetRangeMax(const tString &in asBillboardName, float afRangeStart, float afRangeEnd)",
+          &Gen<&BillboardSetRangeMax>);
   reflection.RegFunc("void ParticleSystem_SetVisible(const tString&in asParticleSystemName, bool abVisible)",
           &Gen<&ParticleSystemSetVisible>);
   reflection.RegFunc("void ParticleSystem_SetBrightness(const tString&in asPSName, float afBrightness)",
@@ -304,8 +333,7 @@ void RegisterWorldFxFunctions(hpl::IReflection &reflection) {
   reflection.RegFunc("void Light_SetBrightness(const tString &in asLightName, float afBrightness)", &Gen<&LightSetBrightness>);
   reflection.RegFunc("void ParticleSystem_AttachToEntity(const tString &in asPSName, const tString &in asEntityName)",
           &Gen<&ParticleSystemAttachToEntity>);
-  // The engine has no lens flares.
-  reflection.RegFunc("void LensFlare_SetVisible(const tString &in asLensFlareName, bool abVisible)", &Gen<&IgnoreStringBool>);
+  reflection.RegFunc("void LensFlare_SetVisible(const tString &in asLensFlareName, bool abVisible)", &Gen<&LensFlareSetVisible>);
   // Preloading has no equivalent here.
   reflection.RegFunc("void Material_Preload(const tString &in asFile)", &Gen<&IgnoreString>);
   reflection.RegFunc("void ParticleSystem_Preload(const tString &in asFile)", &Gen<&IgnoreString>);

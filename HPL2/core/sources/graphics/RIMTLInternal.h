@@ -35,14 +35,19 @@ static inline struct ns_string ri_mtl_str(const char *s) {
 static inline uint32_t ri_mtl_max_u32(uint32_t a, uint32_t b) { return a > b ? a : b; }
 static inline uint32_t ri_mtl_min_u32(uint32_t a, uint32_t b) { return a < b ? a : b; }
 
-// Device-wide set of buffers reachable through raw gpuAddress pointers.
+// Device-wide set of buffers reachable through raw gpuAddress pointers, and,
+// where the OS has residency sets, of textures the GPU only ever samples or
+// uploads to (never renders to or writes from a shader).
 //
 // Declaring all of them with useResources costs the GPU ~2.7 ms per render
 // encoder at a few thousand buffers. Where the OS has residency sets (macOS
 // 15+) `set` keeps them resident on the queue instead. A residency set does
-// not order accesses, so buffers the GPU writes and shaders read by address
-// are still declared per encoder: `declared`. Without a set, encoders declare
-// all of `objects`.
+// not order accesses, so resources the GPU writes and shaders reach without a
+// slot are still declared per encoder: `declared`. Without a set, encoders
+// declare all of `objects`, and the bindless table declares its own textures.
+//
+// Textures matter as much as buffers: declaring a large map's ~1500 bindless
+// textures costs over 1 ms per render encoder.
 struct RIMTLResidency {
   std::unordered_map<void *, uint32_t> index; // obj -> position in objects
   std::vector<void *> objects;
@@ -63,6 +68,7 @@ struct RIMTLResidency {
   bool declaredDirty = false; // `declared` must be rebuilt
   bool drain = false;         // the next submit waits for all earlier work
   uint32_t pendingCount = 0;
+  uint32_t textureRemovals = 0; // bindless tables rebuild their lists on a change
   uint64_t submitted = 0; // command buffers committed with a handler
   struct mtlc_shared_event lastEvent = {}; // newest completion signalled (not retained)
   uint64_t lastValue = 0;
@@ -72,9 +78,10 @@ struct RIMTLResidency {
   // What an encoder that follows gpuAddress pointers must declare.
   const std::vector<void *> &encoderList();
 };
-// The buffer's gpuAddress is about to reach a shader.
+// The buffer's gpuAddress or the texture's resource ID is about to reach a shader.
 void RIMTL_ResidencyAddressed(struct RIDevice &device, void *obj);
-// A copy or (dispatch) a compute storage slot writes the buffer.
+// A copy or (dispatch) a compute storage slot writes the resource. Ignored for
+// objects that were never added.
 void RIMTL_ResidencyWritten(struct RIDevice &device, void *obj, bool dispatch);
 void RIMTL_ResidencyAdd(struct RIDevice &device, void *obj);
 void RIMTL_ResidencyRemove(struct RIDevice &device, void *obj);

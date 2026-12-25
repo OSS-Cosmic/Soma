@@ -1063,7 +1063,8 @@ void iEditorWorld::UpdateBillboardLinks()
 		cEntityWrapperBillboard* pBB = static_cast<cEntityWrapperBillboard*>(pEnt);
 		cBillboard* pEngineBB = static_cast<cBillboard*>(pBB->GetEngineEntity()->GetEntity());
 		if(pEngineBB)
-			pEngineBB->SetRenderSuppressed(pBB->HasConnectedLight() || setLampLights.contains(pBB->GetConnectedLightName()));
+			pEngineBB->SetRenderSuppressed(pEngineBB->IsLightGlow() &&
+				(pBB->HasConnectedLight() || setLampLights.contains(pBB->GetConnectedLightName())));
 	}
 }
 

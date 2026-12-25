@@ -77,8 +77,8 @@ namespace hpl {
 		void OnChildUpdate(iWidget* apChild);
 		void OnUpdate(float afTimeStep);
 		
-		void OnDraw(float afTimeStep, cGuiClipRegion *apClipRegion);
-		void OnDrawAfterClip(float afTimeStep, cGuiClipRegion *apClipRegion);
+		void OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion);
+		void OnDrawAfterClip(float afTimeStep, const cGuiClipRegion& aClipRegion);
 
 		bool OnMouseMove(const cGuiMessageData& aData);
 		bool OnMouseDown(const cGuiMessageData& aData);

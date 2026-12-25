@@ -141,25 +141,24 @@ void iWidget::Update(float afTimeStep) {
 
 //-----------------------------------------------------------------------
 
-void iWidget::Draw(float afTimeStep, cGuiClipRegion *apClipRegion) {
+void iWidget::Draw(float afTimeStep, const cGuiClipRegion& aClipRegion) {
   if (mbVisible == false)
     return;
 
-  OnDraw(afTimeStep, apClipRegion);
+  OnDraw(afTimeStep, aClipRegion);
 
-  cGuiClipRegion *pChildRegion = apClipRegion;
+  cGuiClipRegion childRegion = aClipRegion;
   if (mbClipsGraphics) {
-    pChildRegion = apClipRegion->CreateChild(GetGlobalPosition(), mvSize);
-    mpSet->SetCurrentClipRegion(pChildRegion);
+    childRegion = aClipRegion.Intersect(GetGlobalPosition(), mvSize);
+    mpSet->SetCurrentClipRegion(childRegion);
   }
 
-  OnDrawAfterClip(afTimeStep, apClipRegion);
+  OnDrawAfterClip(afTimeStep, aClipRegion);
 
   /////////////////////////////////
   // Draw callbacks
   cGuiMessageData data;
   data.mfVal = afTimeStep;
-  data.mpData = apClipRegion;
   ProcessMessage(eGuiMessage_OnDraw, data);
 
   /////////////////////////////////
@@ -168,11 +167,11 @@ void iWidget::Draw(float afTimeStep, cGuiClipRegion *apClipRegion) {
   for (; it != mlstChildren.end(); ++it) {
     iWidget *pChild = *it;
 
-    pChild->Draw(afTimeStep, pChildRegion);
+    pChild->Draw(afTimeStep, childRegion);
   }
 
   if (mbClipsGraphics)
-    mpSet->SetCurrentClipRegion(apClipRegion);
+    mpSet->SetCurrentClipRegion(aClipRegion);
 }
 
 //-----------------------------------------------------------------------

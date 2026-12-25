@@ -106,10 +106,13 @@ struct RIMTLBindlessState {
   std::vector<Range> ranges; // ascending binding order
   // Per element: the object written there, for residency.
   std::vector<void *> objects;
+  // The texture a sampled element's view belongs to; null for anything else.
+  std::vector<void *> roots;
   std::vector<uint8_t> writable;
   std::vector<void *> readList;
   std::vector<void *> writeList;
   bool listsDirty = true;
+  uint32_t textureRemovals = 0; // RIMTLResidency::textureRemovals the lists were built at
 };
 
 // Per-command shadow of what the next draw/dispatch must see bound. Metal
@@ -202,13 +205,20 @@ void RIMTL_InvalidateBindings(struct RICmd &cmd) {
   s->computeDirty = s->computeProgram != nullptr;
 }
 
-static void ri_mtl_bindless_lists(RIMTLBindlessState &b) {
-  if (!b.listsDirty)
+// What an encoder must declare for the table. Textures in the residency set are
+// left out: RIMTLResidency::encoderList adds back those with a pending or
+// repeated upload.
+static void ri_mtl_bindless_lists(RIMTLBindlessState &b, const RIMTLResidency *residency) {
+  const uint32_t removals = residency ? residency->textureRemovals : 0;
+  if (!b.listsDirty && b.textureRemovals == removals)
     return;
+  b.textureRemovals = removals;
   b.readList.clear();
   b.writeList.clear();
   for (size_t i = 0; i < b.objects.size(); ++i) {
     if (!b.objects[i])
+      continue;
+    if (b.roots[i] && residency && residency->index.count(b.roots[i]))
       continue;
     (b.writable[i] ? b.writeList : b.readList).push_back(b.objects[i]);
   }
@@ -290,7 +300,8 @@ void RIMTL_FlushRenderBindings(struct RICmd &cmd) {
     }
     if (s->residencyEpoch != cmd.mtl.encoderEpoch) {
       RIMTLBindlessState &b = *s->bindless;
-      ri_mtl_bindless_lists(b);
+      RIMTLResidency *r = cmd.mtl.device ? cmd.mtl.device->mtl.residency : nullptr;
+      ri_mtl_bindless_lists(b, r);
       const mtlc_uinteger stages = MTLC_RENDER_STAGE_VERTEX | MTLC_RENDER_STAGE_FRAGMENT;
       if (!b.readList.empty())
         mtlc_render_command_encoder_use_resources(enc, b.readList.data(), b.readList.size(),
@@ -298,7 +309,6 @@ void RIMTL_FlushRenderBindings(struct RICmd &cmd) {
       if (!b.writeList.empty())
         mtlc_render_command_encoder_use_resources(enc, b.writeList.data(), b.writeList.size(),
                                                   RI_MTL_RW, stages);
-      RIMTLResidency *r = cmd.mtl.device ? cmd.mtl.device->mtl.residency : nullptr;
       if (const std::vector<void *> *list = r ? &r->encoderList() : nullptr; list && !list->empty())
         mtlc_render_command_encoder_use_resources(enc, list->data(), list->size(),
                                                   MTLC_RESOURCE_USAGE_READ, stages);
@@ -372,14 +382,14 @@ void RIMTL_FlushComputeBindings(struct RICmd &cmd) {
     }
     if (s->residencyEpoch != cmd.mtl.encoderEpoch) {
       RIMTLBindlessState &b = *s->bindless;
-      ri_mtl_bindless_lists(b);
+      RIMTLResidency *r = cmd.mtl.device ? cmd.mtl.device->mtl.residency : nullptr;
+      ri_mtl_bindless_lists(b, r);
       if (!b.readList.empty())
         mtlc_compute_command_encoder_use_resources(enc, b.readList.data(), b.readList.size(),
                                                    MTLC_RESOURCE_USAGE_READ);
       if (!b.writeList.empty())
         mtlc_compute_command_encoder_use_resources(enc, b.writeList.data(), b.writeList.size(),
                                                    RI_MTL_RW);
-      RIMTLResidency *r = cmd.mtl.device ? cmd.mtl.device->mtl.residency : nullptr;
       if (const std::vector<void *> *list = r ? &r->encoderList() : nullptr; list && !list->empty())
         mtlc_compute_command_encoder_use_resources(enc, list->data(), list->size(),
                                                    MTLC_RESOURCE_USAGE_READ);
@@ -935,6 +945,7 @@ RIMTLBindlessState *RIMTL_BindlessCreate(struct RIDevice &device,
   }
   state->size = std::max(offset, 16u);
   state->objects.assign(elements, nullptr);
+  state->roots.assign(elements, nullptr);
   state->writable.assign(elements, 0);
   RIMTLAutoreleasePool pool;
   state->argumentBuffer =
@@ -977,6 +988,7 @@ bool RIMTL_BindlessWrite(struct RIDevice &device, RIMTLBindlessState *state, uin
     return false;
   uint64_t value = 0;
   void *object = nullptr;
+  void *root = nullptr;
   bool writable = false;
   if (!d.isEmpty()) {
     switch (range->type) {
@@ -990,6 +1002,13 @@ bool RIMTL_BindlessWrite(struct RIDevice &device, RIMTLBindlessState *state, uin
       if (!validateOnly)
         value = mtlc_texture_gpu_resource_id(mtlc_texture_from_id(object)).impl;
       writable = range->type == RI_VK_STORAGE_IMAGE;
+      if (!validateOnly && !writable) {
+        root = object;
+        for (struct mtlc_texture parent = mtlc_texture_parent_texture(mtlc_texture_from_id(root));
+             !mtlc_texture_is_nil(parent); parent = mtlc_texture_parent_texture(parent))
+          root = parent.obj;
+        RIMTL_ResidencyAddressed(device, root);
+      }
       break;
     }
     case RI_VK_SAMPLER: {
@@ -1028,10 +1047,10 @@ bool RIMTL_BindlessWrite(struct RIDevice &device, RIMTLBindlessState *state, uin
         ri_mtl_release(state->objects[idx]);
     }
     state->objects[idx] = object;
+    state->roots[idx] = root;
     state->writable[idx] = (uint8_t)writable;
     state->listsDirty = true;
   }
-  (void)device;
   return true;
 }
 

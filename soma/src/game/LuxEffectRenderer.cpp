@@ -342,6 +342,7 @@ cLuxEffectRenderer::~cLuxEffectRenderer()
 		mGeomProgram.dispose(pDevice);
 		mAlphaProgram.dispose(pDevice);
 		mGlowProgram.dispose(pDevice);
+		mSweepGlowProgram.dispose(pDevice);
 		mBlurProgram.dispose(pDevice);
 		mCompositeProgram.dispose(pDevice);
 	}
@@ -422,6 +423,12 @@ void cLuxEffectRenderer::AddEdgeGlow(iRenderable *apObject, const cColor& aColor
 	mvEdgeGlowObjects.push_back({apObject, aColor, afStrength, afThickness});
 }
 
+void cLuxEffectRenderer::AddSweepGlow(iRenderable *apObject, float afStrength, float afY)
+{
+	// Colour of retail cLuxOutlineEffect::RenderGlowObjects.
+	mvEdgeGlowObjects.push_back({apObject, cColor(0.2f, 0.2f, 1.0f, 1.0f), afStrength, 0, cMath::Max(afY, 0.0f)});
+}
+
 //-----------------------------------------------------------------------
 
 //////////////////////////////////////////////////////////////////////////
@@ -443,6 +450,8 @@ void cLuxEffectRenderer::EnsurePrograms()
 					  "glow_object.vert", "glow_object.frag");
 	LoadSlangGraphics(&Interface<cGraphics>::Get()->device, mEdgeGlowProgram, pResources,
 					  "edge_glow.vert", "edge_glow.frag");
+	LoadSlangGraphics(&Interface<cGraphics>::Get()->device, mSweepGlowProgram, pResources,
+					  "edge_glow.vert", "sweep_glow.frag");
 	LoadSlangGraphics(&Interface<cGraphics>::Get()->device, mBlurProgram, pResources,
 					  "posteffect_fullscreen.vert",
 					  "posteffect_bloom_blur.frag");
@@ -513,11 +522,11 @@ void cLuxEffectRenderer::OnPostWorldDraw(const PostWorldDrawCtx &ctx)
 	// Per-frame view/viewProj UBO
 	OutlinePassUBO ubo = {};
 	{
-		const ml::float4x4 viewProj =
-			pFrustum->GetProjectionMat() * pFrustum->GetViewMat();
-		const ml::float4x4 view = pFrustum->GetViewMat();
-		std::memcpy(ubo.viewProj, viewProj.a, sizeof(ubo.viewProj));
-		std::memcpy(ubo.view, view.a, sizeof(ubo.view));
+		const cMatrixf viewProj =
+			(pFrustum->GetProjectionMatrix() * pFrustum->GetViewMatrix()).GetTranspose();
+		const cMatrixf view = pFrustum->GetViewMatrix().GetTranspose();
+		std::memcpy(ubo.viewProj, viewProj.v, sizeof(ubo.viewProj));
+		std::memcpy(ubo.view, view.v, sizeof(ubo.view));
 	}
 	RIDescriptor passDesc = {};
 	Interface<cGraphics>::Get()->UpdateFrameUBO(&passDesc, (void *)&ubo, sizeof(ubo));
@@ -624,13 +633,13 @@ void cLuxEffectRenderer::OnPostTranslucenceDraw(const PostTranslucenceDrawCtx &c
 	// Per-frame view/viewProj UBO (HDR-space, actual jittered raster matrices)
 	OutlinePassUBO ubo = {};
 	{
-		ml::float4x4 view = {};
-		ml::float4x4 proj = {};
-		std::memcpy(view.a, ctx.viewMat, sizeof(view.a));
-		std::memcpy(proj.a, ctx.projMat, sizeof(proj.a));
-		const ml::float4x4 viewProj = proj * view;
-		std::memcpy(ubo.viewProj, viewProj.a, sizeof(ubo.viewProj));
-		std::memcpy(ubo.view, view.a, sizeof(ubo.view));
+		// The context matrices are already column-major.
+		cMatrixf view, proj;
+		view.FromTranspose(ctx.viewMat);
+		proj.FromTranspose(ctx.projMat);
+		const cMatrixf viewProj = (proj * view).GetTranspose();
+		std::memcpy(ubo.viewProj, viewProj.v, sizeof(ubo.viewProj));
+		std::memcpy(ubo.view, ctx.viewMat, sizeof(ubo.view));
 	}
 	RIDescriptor passDesc = {};
 	Interface<cGraphics>::Get()->UpdateFrameUBO(&passDesc, (void *)&ubo, sizeof(ubo));
@@ -707,9 +716,9 @@ void cLuxEffectRenderer::OnPostTranslucenceDraw(const PostTranslucenceDrawCtx &c
 
 				OutlineAlphaPushConstants pc = {};
 				cMatrixf *pMtx = pObject->GetModelMatrix(pFrustum);
-				const ml::float4x4 model =
-					cMath::ToFloatTranspose4x4(pMtx ? *pMtx : cMatrixf::Identity);
-				std::memcpy(pc.model, model.a, sizeof(pc.model));
+				const cMatrixf model =
+					(pMtx ? *pMtx : cMatrixf::Identity).GetTranspose();
+				std::memcpy(pc.model, model.v, sizeof(pc.model));
 				pc.color[0] = hpl::sRGBToLinear(aTint[0]);
 				pc.color[1] = hpl::sRGBToLinear(aTint[1]);
 				pc.color[2] = hpl::sRGBToLinear(aTint[2]);
@@ -761,18 +770,28 @@ void cLuxEffectRenderer::OnPostTranslucenceDraw(const PostTranslucenceDrawCtx &c
 			if (!BindGeomStreams(pCmd, pVB, NULL)) continue;
 			RIBuffer *uvBuffer[1] = {pUv->GetBuffer()};
 			pCmd->bindVertexBuffers<1>(2, 1, uvBuffer);
-			BindGeomPipeline(mEdgeGlowProgram, pCmd, eGeomPassMode_Glow, /*normalPresent=*/true,
-							 /*uvLayout=*/false, "LuxEffect.edgeGlow", /*normalAndUv=*/true);
+			const bool bSweep = glow.mfSweepY >= 0;
+			RIProgram &program = bSweep ? mSweepGlowProgram : mEdgeGlowProgram;
+			BindGeomPipeline(program, pCmd, eGeomPassMode_Glow, /*normalPresent=*/true,
+							 /*uvLayout=*/false, bSweep ? "LuxEffect.sweepGlow" : "LuxEffect.edgeGlow", /*normalAndUv=*/true);
 
 			OutlineAlphaPushConstants pc = {};
 			cMatrixf *pMtx = glow.mpObject->GetModelMatrix(pFrustum);
-			const ml::float4x4 model = cMath::ToFloatTranspose4x4(pMtx ? *pMtx : cMatrixf::Identity);
-			std::memcpy(pc.model, model.a, sizeof(pc.model));
+			const cMatrixf model = (pMtx ? *pMtx : cMatrixf::Identity).GetTranspose();
+			std::memcpy(pc.model, model.v, sizeof(pc.model));
 			pc.color[0] = glow.mColor.r;
 			pc.color[1] = glow.mColor.g;
 			pc.color[2] = glow.mColor.b;
 			pc.color[3] = glow.mfStrength;
 			pc.params[0] = glow.mfThickness;
+			if (bSweep) {
+				cRect2l rect;
+				cMath::GetClipRectFromBV(rect, *glow.mpObject->GetBoundingVolume(), pFrustum,
+										 cVector2l((int)w, (int)h), std::tan(pFrustum->GetFOV() * 0.5f));
+				pc.params[0] = glow.mfSweepY;
+				pc.params[1] = (float)rect.y;
+				pc.params[2] = (float)cMath::Max(rect.h, 1);
+			}
 
 			RIProgram::DescriptorBinding bindings[3] = {};
 			bindings[0].descriptor = passDesc;
@@ -781,8 +800,8 @@ void cLuxEffectRenderer::OnPostTranslucenceDraw(const PostTranslucenceDrawCtx &c
 			bindings[1].handle = DescriptorBindingID::Create("diffuseSampler");
 			bindings[2].descriptor = diffTex->descriptor();
 			bindings[2].handle = DescriptorBindingID::Create("diffuseMap");
-			mEdgeGlowProgram.bindDescriptors(ctx.device, pCmd, ctx.frameIndex, bindings, 3);
-			pCmd->vk_d3d12_setPushConstants(&Interface<cGraphics>::Get()->device, mEdgeGlowProgram, 0, sizeof(pc), &pc);
+			program.bindDescriptors(ctx.device, pCmd, ctx.frameIndex, bindings, 3);
+			pCmd->vk_d3d12_setPushConstants(&Interface<cGraphics>::Get()->device, program, 0, sizeof(pc), &pc);
 			pCmd->drawIndexed(&Interface<cGraphics>::Get()->device, (uint32_t)pVB->GetIndexNum(), 1, 0, 0, 0);
 		}
 
@@ -906,7 +925,7 @@ void cLuxEffectRenderer::RenderOutline(const PostWorldDrawCtx &ctx,
 											pBV->GetLocalCenter());
 					mtxWorld = cMath::MatrixMul(mtxWorld, mtxScale);
 				}
-				const ml::float4x4 model = cMath::ToFloatTranspose4x4(mtxWorld);
+				const cMatrixf model = mtxWorld.GetTranspose();
 
 				// Alpha-tested (cutout) materials: sample the Alpha texture and
 				// discard so the mark + rim follow the visible silhouette. Falls
@@ -922,7 +941,7 @@ void cLuxEffectRenderer::RenderOutline(const PostWorldDrawCtx &ctx,
 									 /*uvLayout=*/true, "LuxOutline.alpha");
 
 					OutlineAlphaPushConstants pc = {};
-					std::memcpy(pc.model, model.a, sizeof(pc.model));
+					std::memcpy(pc.model, model.v, sizeof(pc.model));
 					pc.color[0] = sRGBToLinear(kOutlineGlow[0]);
 					pc.color[1] = sRGBToLinear(kOutlineGlow[1]);
 					pc.color[2] = sRGBToLinear(kOutlineGlow[2]);
@@ -960,7 +979,7 @@ void cLuxEffectRenderer::RenderOutline(const PostWorldDrawCtx &ctx,
 								 /*uvLayout=*/false, "LuxOutline.geom");
 
 				OutlinePushConstants pc = {};
-				std::memcpy(pc.model, model.a, sizeof(pc.model));
+				std::memcpy(pc.model, model.v, sizeof(pc.model));
 				pc.color[0] = sRGBToLinear(kOutlineGlow[0]);
 				pc.color[1] = sRGBToLinear(kOutlineGlow[1]);
 				pc.color[2] = sRGBToLinear(kOutlineGlow[2]);

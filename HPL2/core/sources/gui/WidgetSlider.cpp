@@ -303,7 +303,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cWidgetSlider::OnDraw(float afTimeStep, cGuiClipRegion *apClipRegion)
+	void cWidgetSlider::OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{	
 		////////////////////////////////
 		// Background

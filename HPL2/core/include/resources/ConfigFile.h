@@ -65,6 +65,9 @@ namespace hpl {
 		void SetVector3l(const tString& asLevel, const tString& asName, const cVector3l& avVal);
 
 
+		/** Removes one value, so that reading it gives the default again. */
+		void EraseValue(const tString& asLevel, const tString& asName);
+
 		tString GetString(const tString& asLevel, const tString& asName, const tString& asDefault);
 		tWString GetStringW(const tString& asLevel, const tString& asName, const tWString& asDefault);
 

@@ -79,7 +79,7 @@ cEditorClassMaterial::cEditorClassMaterial(cEditorWindowMaterialEditor* apWindow
 
 bool cEditorClassMaterial::Create(void *apData)
 {
-	iMaterialType* pMat = (iMaterialType*)apData;
+	const MaterialTypeDesc* pType = static_cast<const MaterialTypeDesc*>(apData);
 	bool bSuccessfullyCreated = true;
 
 	cEngine* pEng = mpWindow->GetEditor()->GetEngine();
@@ -88,28 +88,15 @@ bool cEditorClassMaterial::Create(void *apData)
 	tinyxml2::XMLElement* pTempDoc = xmlDoc.NewElement("");
 	xmlDoc.InsertEndChild(pTempDoc);
 
-	for(int i=0;i<pMat->GetUserVariableNum();++i)
+	for(const MaterialVarDesc& var : pType->vars)
 	{
-		cMaterialUserVariable* pMatVar = pMat->GetUserVariable(i);
 		tinyxml2::XMLElement* pVarData = pTempDoc->GetDocument()->NewElement("Var");
 		pTempDoc->InsertEndChild(pVarData);
 
-		hpl::SetAttributeString(pVarData, "Name", pMatVar->msName);
-		hpl::SetAttributeString(pVarData, "Type", pEng->GetEngineTypeString(pMatVar->mType));
-		hpl::SetAttributeString(pVarData, "DefaultValue", pMatVar->msValue);
-		hpl::SetAttributeString(pVarData, "Description", pMatVar->msDescription);
-
-		if(pMatVar->mvEnumValues.empty()==false)
-		{
-            tinyxml2::XMLElement* pEnumValues = pVarData->GetDocument()->NewElement("EnumValues");
-            pVarData->InsertEndChild(pEnumValues);
-			for(int j=0;j<(int)pMatVar->mvEnumValues.size();++j)
-			{
-				tinyxml2::XMLElement* pValue = pEnumValues->GetDocument()->NewElement("Value");
-				pEnumValues->InsertEndChild(pValue);
-				hpl::SetAttributeString(pValue, "Name", pMatVar->mvEnumValues[j]);
-			}
-		}
+		hpl::SetAttributeString(pVarData, "Name", var.name);
+		hpl::SetAttributeString(pVarData, "Type", pEng->GetEngineTypeString(var.type));
+		hpl::SetAttributeString(pVarData, "DefaultValue", var.DefaultString());
+		hpl::SetAttributeString(pVarData, "Description", var.description);
 
 		iEditorVar* pVar = CreateVariableFromElement(pVarData);
 		if(pVar==NULL)
@@ -564,7 +551,7 @@ void cMaterialWrapper::Load(const tWString& asFilename)
 	if(!pMat)
 		return;
 
-	SetType(cString::To16Char(pMat->GetType()->GetName()));
+	SetType(cString::To16Char(pMat->GetTypeDesc().name));
 	SetDepthTest(pMat->GetDepthTest());
 	SetUseAlpha(pMat->GetUseAlphaDissolveFilter());
 	SetPhysicsMaterial(cString::To16Char(pMat->GetPhysicsMaterial()));
@@ -622,10 +609,9 @@ void cMaterialWrapper::Save(const tWString& asFilename)
 	tinyxml2::XMLElement* pUnits = pDoc->GetDocument()->NewElement("TextureUnits");
 	pDoc->InsertEndChild(pUnits);
 
-	iMaterialType* pType = GetTypePointer();
-	for(int i=0;i<pType->GetUsedTextureNum();++i)
+	for(eMaterialTexture unit : GetMaterialTypeDesc(GetMaterialID()).textures)
 	{
-		cTextureWrapper* pTex = mvTextures[pType->GetUsedTexture(i)->mType];
+		cTextureWrapper* pTex = mvTextures[unit];
 		if(pTex->IsEnabled()==false || pTex->IsValid()==false)
 			continue;
 
@@ -697,7 +683,7 @@ void cMaterialWrapper::UpdateMaterialInMemory(const tString& asName)
 	if(pMat->GetReferenceCount() <= 1)
 		return;
 
-	pMat->SetType(GetTypePointer());
+	pMat->SetType(GetMaterialID());
 	pMat->SetPhysicsMaterial(cString::To8Char(msPhysicsMat));
 	pMat->SetBlendMode(pMatMgr->GetBlendMode(cString::To8Char(msBlendMode)));
 	pMat->SetDepthTest(mbDepthTest);
@@ -795,15 +781,14 @@ void cMaterialWrapper::SetType(const tWString& asType)
 
 	/////////////////////////////////////////////
 	// Type has changed, update user variables
-	iMaterialType* pType = GetTypePointer();
-
 	if(mpMatClass)
 		hplDelete(mpMatClass);
 	if(mpClass)
 		hplDelete(mpClass);
 
 	mpMatClass = hplNew(cEditorClassMaterial,(mpMatEditor));
-	if(mpMatClass->Create(pType))
+	// Create takes void*, but only reads the description.
+	if(mpMatClass->Create(const_cast<MaterialTypeDesc*>(&GetMaterialTypeDesc(GetMaterialID()))))
 		mpClass = mpMatClass->CreateInstance();
 	else
 	{
@@ -923,22 +908,22 @@ cMaterial* cMaterialWrapper::GetPreviewMaterial()
 			mpPreviewMat=NULL;
 		}
 
-		iMaterialType* pType = GetTypePointer();
-		if(pType==NULL)
+		const MaterialID type = GetMaterialID();
+		if(type==MaterialID::Unknown)
 			return NULL;
 
 		if(mpPreviewMat==NULL)
 		{
-			mpPreviewMat = pManager->CreateCustomMaterial("PreviewMat", pType).Release();
+			mpPreviewMat = pManager->CreateCustomMaterial("PreviewMat", type).Release();
 			mpPreviewMat->SetAutoDestroyTextures(false);
 		}
 
 			/*
 		{
-			mpPreviewMat = pManager->CreateCustomMaterial("PreviewMat", pType);
+			mpPreviewMat = pManager->CreateCustomMaterial("PreviewMat", type);
 		}
 		else
-			mpPreviewMat->SetType(pType);
+			mpPreviewMat->SetType(type);
 			*/
 
 		mpPreviewMat->SetDepthTest(mbDepthTest);
@@ -987,12 +972,9 @@ cMaterial* cMaterialWrapper::GetPreviewMaterial()
 
 //------------------------------------------------------------------------------------
 
-iMaterialType* cMaterialWrapper::GetTypePointer()
+MaterialID cMaterialWrapper::GetMaterialID()
 {
-	cEngine* pEng = mpMatEditor->GetEditor()->GetEngine();
-	cGraphics* pGfx = pEng->GetGraphics();
-
-	return pGfx->GetMaterialType(cString::To8Char(msType));
+	return FindMaterialType(cString::To8Char(msType));
 }
 
 //------------------------------------------------------------------------------------
@@ -1279,14 +1261,9 @@ void cEditorWindowMaterialEditor::SetUpUnits()
 	if(mpMaterial==NULL)
 		return;
 		
-	iMaterialType* pType = mpMaterial->GetTypePointer();
-	if(pType==NULL)
-		return;
-
 	cVector3f vSwitchPos = cVector3f(10,10,0.1f);
-	for(int i=0;i<pType->GetUsedTextureNum();++i)
+	for(eMaterialTexture index : GetMaterialTypeDesc(mpMaterial->GetMaterialID()).textures)
 	{
-		eMaterialTexture index = pType->GetUsedTexture(i)->mType;
 		bool bIsEnabled = mpMaterial->GetTextureWrapper((eMaterialTexture)index)->IsEnabled();
 		
 		cEditorInputBool* pSwitch = mvUnitSwitches[index];
@@ -1665,9 +1642,8 @@ void cEditorWindowMaterialEditor::OnInitLayout()
 		mpInpMatType = CreateInputEnum(vPos, _W("Type:"), "", tWStringList(), pGroup);
 		
 		// Add type names
-		tStringVec vTypeNames = mpEditor->GetEngine()->GetGraphics()->GetMaterialTypeNames();
-		for(int i=0;i<(int)vTypeNames.size();++i)
-			mpInpMatType->AddValue(cString::To16Char(vTypeNames[i]));
+		for(const MaterialTypeDesc& type : GetMaterialTypes())
+			mpInpMatType->AddValue(cString::To16Char(type.name));
 
 		vPos.y += mpInpMatType->GetSize().y;
 

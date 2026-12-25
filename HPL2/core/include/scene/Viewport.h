@@ -122,7 +122,7 @@ struct WorldDrawCtx {
 struct PostTranslucenceDrawCtx : WorldDrawCtx {
   struct RITextureView    *depthView;
   // ACTUAL jittered raster view / projection used to draw the scene this
-  // frame. Column-major, column-vector (ml::float4x4 storage order).
+  // frame. Column-major, column-vector (the GPU upload order).
   // ALWAYS populated, including the native zero-jitter case, where they
   // equal the frustum's own view / projection.
   float viewMat[16];
@@ -221,7 +221,7 @@ public:
   // The matrices and temporal inputs the renderer actually used for this
   // viewport's raster frame. viewMat is the unjittered view matrix and
   // projMat is the jittered projection matrix. All matrices are column-major
-  // column-vector (ml::float4x4 storage order). The record is stale when its
+  // column-vector (the GPU upload order). The record is stale when its
   // frameIndex differs from the current graphics frame.
   struct RasterCamera {
     float viewMat[16] = {};

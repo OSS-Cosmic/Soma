@@ -45,6 +45,21 @@ public:
 
 //----------------------------------------
 
+/** Looping music asked for by an entity (HPL3): the highest track priority plays. */
+class cLuxMusicDynamicTrack
+{
+public:
+	int mlEntityID = -1;	//-1: not tied to an entity
+	int mlTrackPrio = 0;
+	int mlMusicPrio = -1;
+	tString msFile;
+	float mfVolume = 0;
+	float mfFadeInTime = 0;
+	float mfFadeOutTime = 0;
+};
+
+//----------------------------------------
+
 
 class cLuxMusicHandler : public iLuxUpdateable
 {
@@ -71,9 +86,13 @@ public:
 	void Play(const tString &asFile, bool abLoop,float afVolume, float afFadeTime, int alPrio, bool abResume, bool abSpecialEffect);
 	void Stop(float afFadeTime, int alPrio);
 
+	/** Adds the entity's track or changes the one it has. It ends when removed or when the entity is gone. */
+	void AddDynamicTrack(const cLuxMusicDynamicTrack& aTrack);
+	void RemoveDynamicTrack(int alEntityID);
  
 private:
 	void PlayHighestPriority();
+	void UpdateDynamicTracks();
 
 	//////////////////
 	// Data
@@ -86,6 +105,9 @@ private:
 	std::vector<cLuxMusic> mvGameMusic;
 	
 	int mlCurrentMaxPrio;
+
+	std::vector<cLuxMusicDynamicTrack> mvDynamicTracks;
+	cLuxMusicDynamicTrack mPlayingTrack;	//No file if no dynamic track plays
 
 };
 

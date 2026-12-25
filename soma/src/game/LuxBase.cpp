@@ -1144,7 +1144,7 @@ bool cLuxBase::InitUserConfig()
 #ifdef __APPLE__
 	// Heinous kludge to get a default Mac keyboard shortcut without relying on different config files.
 	if (bDidLoadDefault) {
-		mpUserKeyConfig->SetString("Attack", "Secondary", "Keyboard::LeftMeta");
+		mpUserKeyConfig->SetString("InteractCancel", "Secondary", "Keyboard::LeftMeta");
 	}
 #endif
 

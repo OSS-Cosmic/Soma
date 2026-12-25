@@ -40,8 +40,8 @@ namespace hpl {
 		cRect2l GetClipRectFromObject(iRenderable* apObject, float afPaddingPercent,
 			cFrustum* apFrustum, const cVector2l& avScreenSize, float afHalfFovTan);
 
-		// Linear SIMD scan over the set's AABBs (ml::cFrustum::CheckAabb per
-		// element). A null frustum or abIgnoreFrustumCull emits every object —
+		// Linear scan over the set's AABBs (standardCullPlaneAcceptsAabb
+		// per plane). A null frustum or abIgnoreFrustumCull emits every object —
 		// the hybrid renderer uses that so the TLAS sees whole-map geometry.
 		//
 		// clipPlanes is forwarded to IsObjectIsVisible, so a caller with extra

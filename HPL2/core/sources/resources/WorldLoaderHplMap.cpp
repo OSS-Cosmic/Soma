@@ -31,6 +31,8 @@
 #include "resources/EngineFileLoading.h"
 #include "resources/BinaryBuffer.h"
 #include "resources/XmlHelper.h"
+#include "resources/EntityLoader_Object.h"
+#include "resources/FileSearcher.h"
 #include "resources/XmlDelta.h"
 #include "resources/HpmMapAdapter.h"
 #include "resources/HpmMapFiles.h"
@@ -370,6 +372,7 @@ namespace hpl {
 		//////////////////////////////
 		// Final clean up
 		STLDeleteAll(mlstStaticShapeBodies);
+		m_mapStaticEntDocs.clear();
 
 		lDeltaTime = cPlatform::GetApplicationTime() - lLoadStartTime;
 		if(gbLogTiming) HPL_Info("Resources", "  Total: %d ms", lDeltaTime);
@@ -536,7 +539,9 @@ namespace hpl {
 	bool cWorldLoaderHplMap::LoadHpmAsHplMap(const tWString& asFile, tinyxml2::XMLDocument& aDoc)
 	{
 		cDate newestDate;
-		if(LoadHpmAsHplMapDocument(asFile, aDoc, NULL, &newestDate)==false) return false;
+		cHpmConvertOptions options;
+		options.mbIncludeLensFlares = true;
+		if(LoadHpmAsHplMapDocument(asFile, aDoc, &options, &newestDate)==false) return false;
 		if(mMapSourceDate < newestDate) mMapSourceDate = newestDate;
 		return true;
 	}
@@ -642,7 +647,9 @@ namespace hpl {
 			binBuff.GetString(&shapeBody.msMaterial);
 			binBuff.GetMatrixf(&shapeBody.m_mtxTransform);
 			shapeBody.mbCharCollider = binBuff.GetBool();
+			shapeBody.mbCollideCharacter = binBuff.GetBool();
 			shapeBody.mbBlocksLight = binBuff.GetBool();
+			shapeBody.mbBlocksSound = binBuff.GetBool();
 
 			int lColliderNum = binBuff.GetInt32();
 			shapeBody.mvColliders.resize(lColliderNum);
@@ -890,7 +897,9 @@ namespace hpl {
 			binBuff.AddString(pShapeBody->msMaterial);
 			binBuff.AddMatrixf(pShapeBody->m_mtxTransform);
 			binBuff.AddBool(pShapeBody->mbCharCollider);
+			binBuff.AddBool(pShapeBody->mbCollideCharacter);
 			binBuff.AddBool(pShapeBody->mbBlocksLight);
+			binBuff.AddBool(pShapeBody->mbBlocksSound);
 
 			binBuff.AddInt32((int)pShapeBody->mvColliders.size());
 
@@ -1937,8 +1946,14 @@ namespace hpl {
 		///////////////////////
 		// Check if there is a collider (non character collider!)
 		// NOTE: Even though cache is loaded, we still want to add all of these to keep the tree the same!
-		bool bHasNormalColliderShapeMesh = false;
-		if(bCollides)
+		cMatrixf mtxBodyTransform = mtxRotation;
+		mtxBodyTransform.SetTranslation(vPosition);
+		// As in retail, these exist whatever Collides says: it is only about the
+		// mesh. Metal grating floors have it off and carry the player this way.
+		// Detail meshes never collide.
+		const bool bDetailMesh = lID == -1;
+		bool bHasNormalColliderShapeMesh = bDetailMesh==false && CreateStaticEntBodies(sFileName, mtxBodyTransform, vScale);
+		if(bCollides && bHasNormalColliderShapeMesh==false)
 		{
 			for(int i=0; i<pMeshEntity->GetSubMeshEntityNum(); ++i)
 			{
@@ -2028,9 +2043,6 @@ namespace hpl {
 		//Create shape bodies
 		if(bCollides)
 		{
-			cMatrixf mtxBodyTransform = mtxRotation;
-			mtxBodyTransform.SetTranslation(vPosition);
-
 			for(int i=0; i<pMeshEntity->GetSubMeshEntityNum(); ++i)
 			{
 				cSubMeshEntity *pSubEnt = pMeshEntity->GetSubMeshEntity(i);
@@ -2105,6 +2117,74 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	tinyxml2::XMLElement* cWorldLoaderHplMap::GetStaticEntModelData(const tString& asMeshFile)
+	{
+		auto it = m_mapStaticEntDocs.find(asMeshFile);
+		if(it == m_mapStaticEntDocs.end())
+		{
+			std::unique_ptr<tinyxml2::XMLDocument> pDoc;
+			const tWString sMeshPath = mpResources->GetFileSearcher()->GetFilePath(asMeshFile);
+			const tWString sEntPath = cString::SetFileExtW(sMeshPath, _W("ent"));
+			if(sMeshPath != _W("") && cPlatform::FileExists(sEntPath))
+			{
+				pDoc = std::make_unique<tinyxml2::XMLDocument>();
+				if(LoadXmlFile(*pDoc, sEntPath)==false)
+				{
+					HPL_Error("Resources", false, "Could not load static object ent file %s", cString::To8Char(sEntPath).c_str());
+					pDoc.reset();
+				}
+			}
+			it = m_mapStaticEntDocs.emplace(asMeshFile, std::move(pDoc)).first;
+		}
+		if(it->second == nullptr || it->second->RootElement() == NULL) return NULL;
+		return it->second->RootElement()->FirstChildElement("ModelData");
+	}
+
+	//-----------------------------------------------------------------------
+
+	bool cWorldLoaderHplMap::CreateStaticEntBodies(const tString& asMeshFile, const cMatrixf &a_mtxTransform, const cVector3f& avScale)
+	{
+		tinyxml2::XMLElement *pModelData = GetStaticEntModelData(asMeshFile);
+		tinyxml2::XMLElement *pShapes = pModelData ? pModelData->FirstChildElement("Shapes") : NULL;
+		tinyxml2::XMLElement *pBodies = pModelData ? pModelData->FirstChildElement("Bodies") : NULL;
+		if(pShapes==NULL || pBodies==NULL) return false;
+
+		bool bReplacesMesh = false;
+		for(tinyxml2::XMLElement *pBodyElem = pBodies->FirstChildElement(); pBodyElem; pBodyElem = pBodyElem->NextSiblingElement())
+		{
+			auto pShapeBody = std::make_unique<cHplMapShapeBody>();
+			for(tinyxml2::XMLElement *pRef = pBodyElem->FirstChildElement("Shape"); pRef; pRef = pRef->NextSiblingElement("Shape"))
+			{
+				const int lShapeID = GetAttributeInt(pRef, "ID");
+				for(tinyxml2::XMLElement *pElem = pShapes->FirstChildElement(); pElem; pElem = pElem->NextSiblingElement())
+				{
+					if(GetAttributeInt(pElem, "ID") != lShapeID) continue;
+					auto pShape = std::make_unique<cHplMapShape>();
+					if(LoadEntShape(pElem, avScale, pShape->mType, pShape->mvSize, pShape->m_mtxOffset))
+						pShapeBody->mvColliders.push_back(pShape.release());
+					break;
+				}
+			}
+			if(pShapeBody->mvColliders.empty()) continue;
+
+			cMatrixf mtxLocal = cMath::MatrixRotate(GetAttributeVector3f(pBodyElem, "Rotation", 0), eEulerRotationOrder_XYZ);
+			mtxLocal.SetTranslation(GetAttributeVector3f(pBodyElem, "WorldPos", 0) * avScale);
+			pShapeBody->m_mtxTransform = cMath::MatrixMul(a_mtxTransform, mtxLocal);
+			pShapeBody->mbCharCollider = GetAttributeBool(pBodyElem, "CollideNonCharacter", true)==false;
+			pShapeBody->mbCollideCharacter = GetAttributeBool(pBodyElem, "CollideCharacter", true);
+			pShapeBody->mbBlocksLight = GetAttributeBool(pBodyElem, "BlocksLight", true);
+			pShapeBody->mbBlocksSound = GetAttributeBool(pBodyElem, "BlocksSound", false);
+			pShapeBody->msMaterial = GetAttributeString(pBodyElem, "Material", "Default");
+			if(pShapeBody->mbCharCollider==false) bReplacesMesh = true;
+
+			CreateShapeBody(pShapeBody.get());
+			mlstStaticShapeBodies.push_back(pShapeBody.release());
+		}
+		return bReplacesMesh;
+	}
+
+	//-----------------------------------------------------------------------
+
 	void cWorldLoaderHplMap::CreateShapeBody(cHplMapShapeBody* apShapeBody)
 	{
 		////////////////////////////////////
@@ -2144,8 +2224,10 @@ namespace hpl {
 		// Create Body
 		iPhysicsBody *pBody = mpCurrentPhysicsWorld->CreateBody("ShapeBody",pShape);
 		pBody->SetCollide(!apShapeBody->mbCharCollider);
+		pBody->SetCollideCharacter(apShapeBody->mbCollideCharacter);
 
 		pBody->SetBlocksLight(apShapeBody->mbBlocksLight);
+		pBody->SetBlocksSound(apShapeBody->mbBlocksSound);
 
 		iPhysicsMaterial *pPhysicsMat = mpCurrentPhysicsWorld->GetMaterialFromName(apShapeBody->msMaterial);
 		pBody->SetMaterial(pPhysicsMat);
@@ -2601,10 +2683,8 @@ namespace hpl {
 		}
 		cMaterial* pBase = vLoaded[0].Get();
 
-		iMaterialType* pType = apGraphics->GetMaterialType("soliddiffuse");
-		if(pType == NULL) return {};
 		tString sName = "terrain_composite_" + cString::To8Char(cString::GetFileNameW(asMapFile));
-		SharedResourceHandle<cMaterial> composite = pMatMgr->CreateCustomMaterial(sName, pType);
+		SharedResourceHandle<cMaterial> composite = pMatMgr->CreateCustomMaterial(sName, MaterialID::SolidDiffuse);
 		if(!composite) return {};
 		MaterialDiffuseSolid* pSolid = std::get_if<MaterialDiffuseSolid>(&composite->Data());
 		if(pSolid == NULL) return {};
@@ -2930,6 +3010,12 @@ namespace hpl {
 		else if(sObjectType == "Billboard")
 		{
 			cEngineFileLoading::LoadBillboard(apElement,"", mpCurrentWorld, mpResources, true, apLightBillboardList);
+		}
+		//////////////////////////
+		//Lens flare
+		else if(sObjectType == "LensFlare")
+		{
+			cEngineFileLoading::LoadLensFlare(apElement,"", mpCurrentWorld, mpResources);
 		}
 		//////////////////////////
 		//Light

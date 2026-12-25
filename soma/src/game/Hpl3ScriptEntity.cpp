@@ -141,8 +141,13 @@ void EntitySetInteractionDisabled(const std::string &s, bool b) {
 void EntitySetPlayerInteractCallback(const std::string &s, const std::string &cb, bool r) {
   if (CurrentMap()) Hpl3ScriptAccess::SetEntityPlayerInteractCallback(s, cb, r);
 }
-void EntitySetPlayerLookAtCallback(const std::string &s, const std::string &cb, bool r, bool, bool, float, float) {
-  if (CurrentMap()) Hpl3ScriptAccess::SetEntityPlayerLookAtCallback(s, cb, r);
+void EntitySetPlayerLookAtCallback(const std::string &s, const std::string &cb, bool r, bool center, bool ray, float maxDistance, float delay) {
+  cLuxMap *pMap = CurrentMap();
+  if (!pMap) return;
+  Hpl3ScriptAccess::SetEntityPlayerLookAtCallback(s, cb, r);
+  std::vector<iLuxEntity *> vEntities;
+  pMap->GetEntityArray(s, vEntities);
+  for (iLuxEntity *e : vEntities) e->SetPlayerLookAtChecks(center, ray, maxDistance, delay);
 }
 bool EntityAddCollideCallback(const std::string &a, const std::string &b, const std::string &f) {
   if (!CurrentMap()) return false;

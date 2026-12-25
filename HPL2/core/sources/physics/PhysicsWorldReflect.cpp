@@ -2,9 +2,12 @@
 #include "impl/ScriptMathTypes.h"
 #include "math/BoundingVolume.h"
 #include "physics/CharacterBody.h"
+#include "physics/CollideData.h"
 #include "physics/PhysicsBody.h"
 #include "physics/PhysicsWorld.h"
 #include "scriptarray.h"
+
+#include <algorithm>
 
 namespace hpl {
 
@@ -32,6 +35,21 @@ iCollideShape *WorldCreateSphereShape(iPhysicsWorld *w, const cVector3f &avRadii
 iCollideShape *WorldCreateCylinderShape(iPhysicsWorld *w, float afRadius, float afHeight, const ScriptMatrix &a_mtx) {
   cMatrixf mtx = a_mtx;
   return w ? w->CreateCylinderShape(afRadius, afHeight, &mtx) : nullptr;
+}
+
+iCollideShape *WorldCreateCapsuleShape(iPhysicsWorld *w, float afRadius, float afHeight, const ScriptMatrix &a_mtx) {
+  cMatrixf mtx = a_mtx;
+  return w ? w->CreateCapsuleShape(afRadius, afHeight, &mtx) : nullptr;
+}
+
+template<class T> T *NotNull(T *p) { return p && !IsNullObject(p) ? p : nullptr; }
+
+bool WorldCheckShapeWorldCollision(iPhysicsWorld *w, cVector3f &avPush, iCollideShape *apShape, const ScriptMatrix &a_mtx,
+                                   iPhysicsBody *apSkip, bool abSkipStatic, bool abIsCharacter, bool abCollideCharacter) {
+  avPush = cVector3f(0);
+  if (!NotNull(apShape)) return false;
+  return w->CheckShapeWorldCollision(&avPush, apShape, a_mtx, NotNull(apSkip), abSkipStatic, abIsCharacter, nullptr,
+                                     abCollideCharacter);
 }
 
 } // namespace
@@ -72,7 +90,35 @@ void iPhysicsWorld::Reflect(IReflection& context) {
   binding.Method<&iPhysicsWorld::FadeoutAllLoopSounds>("void FadeoutAllLoopSounds(float afFadeSpeed)");
   binding.Generic("void GetBodiesInAABB(const cVector3f&in avMin, const cVector3f&in avMax, array<iPhysicsBody@> &inout apBodyVec)", &WorldGetBodiesInAABB);
   binding.Adapter<&WorldCreateSphereShape>("iCollideShape@ CreateSphereShape(const cVector3f &in avRadii, cMatrixf&in a_mtxOffsetMtx)");
+  binding.Adapter<&WorldCreateCapsuleShape>("iCollideShape@ CreateCapsuleShape(float afRadius, float afHeight, cMatrixf&in a_mtxOffsetMtx)");
+  binding.Adapter<&WorldCheckShapeWorldCollision>("bool CheckShapeWorldCollision(cVector3f&out avPushVector, iCollideShape@ apShape, const cMatrixf&in a_mtxTransform, iPhysicsBody@ apSkipBody, bool abSkipStatic, bool abIsCharacter, bool abCollideCharacter)");
+  binding.Adapter<[](iPhysicsWorld *w, cVector3f &push, iCollideShape *shape, const ScriptMatrix &mtx, iPhysicsBody *skip, bool skipStatic) {
+    return WorldCheckShapeWorldCollision(w, push, shape, mtx, skip, skipStatic, false, true);
+  }>("bool CheckShapeWorldCollision(cVector3f&out avPushVector, iCollideShape@ apShape, const cMatrixf&in a_mtxTransform, iPhysicsBody@ apSkipBody, bool abSkipStatic)");
+  binding.Adapter<[](iPhysicsWorld *w, iCollideShape *a, const ScriptMatrix &mtxA, iCollideShape *b, const ScriptMatrix &mtxB,
+                     cCollideData &data, int maxPoints, bool correctNormals, int) {
+    if (!NotNull(a) || !NotNull(b)) return false;
+    // The script sizes the point array; never write past it.
+    data.mlNumOfPoints = 0;
+    maxPoints = std::min(maxPoints, (int)data.mvContactPoints.size());
+    return maxPoints > 0 && w->CheckShapeCollision(a, mtxA, b, mtxB, data, maxPoints, correctNormals);
+  }>("bool CheckShapeCollision(iCollideShape@ apShapeA, const cMatrixf&in a_mtxA, iCollideShape@ apShapeB, const cMatrixf&in a_mtxB, cCollideData &inout aCollideData, int alMaxPoints, bool abCorrectNormalDirection, int alThreadID=0)");
+  binding.Adapter<[](iPhysicsWorld *w, iCollideShape *shape, const ScriptMatrix &mtx, const cVector3f &origin, const cVector3f &end,
+                     cVector3f &normal, bool local) {
+    normal = cVector3f(0);
+    return NotNull(shape) ? w->CastRayOnShape(shape, mtx, origin, end, normal, local) : 2.0f;
+  }>("float CastRayOnShape(iCollideShape @apShape, const cMatrixf&in a_mtxTransform, const cVector3f &in avOrigin, const cVector3f&in avEnd, cVector3f&out avOutNormal, bool abLocalRayPositions)");
   binding.Adapter<&WorldCreateCylinderShape>("iCollideShape@ CreateCylinderShape(float afRadius, float afHeight, cMatrixf&in a_mtxOffsetMtx)");
+}
+
+void cCollideData::Reflect(IReflection& context) {
+  auto binding = context.Existing<cCollideData>("cCollideData");
+  binding.Method<&cCollideData::SetMaxSize>("void SetMaxSize(int alSize)");
+  binding.Adapter<[](cCollideData *d) { return d->mlNumOfPoints; }>("int GetPointNum()");
+  binding.Adapter<[](cCollideData *d, int idx) -> const cCollidePoint & {
+    static const cCollidePoint kNone{};
+    return idx >= 0 && idx < (int)d->mvContactPoints.size() ? d->mvContactPoints[idx] : kNone;
+  }>("const cCollidePoint& GetPoint(int alIdx)");
 }
 
 } // namespace hpl

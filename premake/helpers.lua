@@ -162,33 +162,6 @@ function glob(patterns)
     return out
 end
 
--- MathLib is header-only. Consumers call mathlib_use() to pull in its include dir.
---
--- On Linux/x86_64 ml.h falls back to ML_INTRINSIC_LEVEL = SSE3 (no __SSE4_2__ macro).
--- That level's SSE4.1 emulation (emu_mm_dp_ps) is built from the SSE3 intrinsic
--- _mm_hadd_ps, which GCC will not inline unless SSSE3 is enabled at the target. The
--- x86_64 baseline is only SSE2, so we enable it explicitly with -mssse3 (SSSE3 -- NOT
--- -msse4.2). -mssse3 makes the intrinsics compile WITHOUT defining __SSE4_2__, so the
--- intrinsic level stays SSE3 and the math is bit-identical to the reference build.
--- Do NOT use -msse4.2: it bumps ML_INTRINSIC_LEVEL to SSE4 and diverged the renderer's
--- vector/matrix math (culling, decal projection) -> missing meshes/decals.
--- MSVC defines ML_INTRINSIC_LEVEL=1 via premake5.lua.
---
--- macOS/arm64: -mssse3 is an x86 flag and must not be passed. ml.h maps the SSE
--- intrinsics onto NEON through sse2neon.h (vendored in HPL2/extern/sse2neon;
--- MathLib's own CMake fetches it). premake5.lua pins ML_INTRINSIC_LEVEL=0 (SSE3)
--- there so the emulated math matches the Linux/x86_64 clang/gcc build above.
-function mathlib_use()
-    includedirs { DEPS_EXTERN .. "/MathLib" }
-    if os.target() == "macosx" then
-        includedirs { DEPS_EXTERN .. "/sse2neon" }
-    else
-        filter "toolset:gcc or clang"
-            buildoptions { "-mssse3" }
-        filter {}
-    end
-end
-
 -- fmt is built as a static lib (premake/deps/fmt.lua); consumers call fmt_use() for its
 -- include dir. The FMT_USE_EXCEPTIONS define must match the one the library was built with:
 -- FMT_THROW is expanded inside fmt's inline/template code, so a lib/consumer disagreement

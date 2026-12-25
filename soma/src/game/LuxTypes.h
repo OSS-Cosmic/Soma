@@ -407,6 +407,8 @@ enum eLuxAction
 
 	eLuxAction_ZoomIn,
 	eLuxAction_ZoomOut,
+
+	eLuxAction_Throw,	//Last of the game actions: InteractCancel (Attack) is sent before it
 	
 
 	eLuxAction_LastEnum

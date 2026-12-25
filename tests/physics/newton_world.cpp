@@ -1,4 +1,6 @@
 #include <atomic>
+#include <chrono>
+#include <cmath>
 #include "Newton.h"
 #include "utest.h"
 
@@ -105,6 +107,67 @@ UTEST(NewtonWorld, ResizeReindexesUnchangedStaticBounds) {
     const float start[] = {18,4,4}, end[] = {22,4,4};
     NewtonWorldRayCast(world, start, end, Hit, &hit, nullptr);
     EXPECT_TRUE(hit);
+    NewtonDestroy(world);
+}
+
+// A ray that starts on a broadphase cell edge and drifts off it by one float
+// step used to walk about 400,000 empty cells (SOMA's interaction ray).
+UTEST(NewtonWorld, RayAlongCellEdgeStopsAtItsEnd) {
+    auto *world = NewtonCreate();
+    const float min[] = {-64,-64,-64}, max[] = {64,64,64};
+    NewtonSetWorldSize(world, min, max);
+    Box(world, 4);
+    NewtonUpdate(world, 1.0f / 60);
+    const float drift = 7.62939453125e-6f;
+    const auto begin = std::chrono::steady_clock::now();
+    for (int i = 0; i < 1000; ++i) {
+        for (float side : {-drift, drift}) {
+            const float alongX[] = {1,4,0}, alongXEnd[] = {4,4,side};
+            const float alongZ[] = {0,4,1}, alongZEnd[] = {side,4,4};
+            bool hit = false;
+            NewtonWorldRayCast(world, alongX, alongXEnd, Hit, &hit, nullptr);
+            NewtonWorldRayCast(world, alongZ, alongZEnd, Hit, &hit, nullptr);
+            EXPECT_FALSE(hit);
+        }
+    }
+    const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - begin;
+    EXPECT_LT(elapsed.count(), 0.5);
+    NewtonDestroy(world);
+}
+
+// Every body a ray crosses is found, whichever cells and layers hold them.
+UTEST(NewtonWorld, RaysFindEveryBodyOnTheirPath) {
+    auto *world = NewtonCreate();
+    const float min[] = {-64,-64,-64}, max[] = {64,64,64};
+    NewtonSetWorldSize(world, min, max);
+    for (int x = -10; x <= 10; ++x)
+        for (int z = -10; z <= 10; ++z) {
+            float matrix[] = {1,0,0,0, 0,1,0,0, 0,0,1,0, x * 5.3f,4,z * 5.3f,1};
+            auto *shape = NewtonCreateBox(world, 1, 1, 1, 0, nullptr);
+            NewtonCreateBody(world, shape, matrix);
+            NewtonReleaseCollision(world, shape);
+        }
+    NewtonUpdate(world, 1.0f / 60);
+    for (int from = 0; from < 441; from += 7)
+        for (int to = 0; to < 441; to += 5) {
+            if (from == to) continue;
+            // From the centre of one box to just inside another.
+            const float start[] = {(from % 21 - 10) * 5.3f, 4, (from / 21 - 10) * 5.3f};
+            const float end[] = {(to % 21 - 10) * 5.3f, 4, (to / 21 - 10) * 5.3f};
+            const float dx = end[0] - start[0], dz = end[2] - start[2];
+            const float t = 1 - 0.4f / std::sqrt(dx * dx + dz * dz);
+            const float stop[] = {start[0] + dx * t, 4, start[2] + dz * t};
+            struct Found { float x, z; bool hit; } found = {end[0], end[2], false};
+            NewtonWorldRayCast(world, start, stop,
+                [](const NewtonBody *body, const float *, int, void *context, float) {
+                    auto *f = static_cast<Found *>(context);
+                    float m[16];
+                    NewtonBodyGetMatrix(body, m);
+                    if (std::fabs(m[12] - f->x) < 0.01f && std::fabs(m[14] - f->z) < 0.01f) f->hit = true;
+                    return 1.0f;
+                }, &found, nullptr);
+            EXPECT_TRUE(found.hit);
+        }
     NewtonDestroy(world);
 }
 

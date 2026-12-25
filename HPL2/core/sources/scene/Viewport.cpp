@@ -1403,12 +1403,12 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 						std::memcpy(transCtx.projMat, rasterCamera.projMat,
 									sizeof(transCtx.projMat));
 					} else {
-						const ml::float4x4 frustumView = pFrustum->GetViewMat();
-						const ml::float4x4 frustumProjection =
-								pFrustum->GetProjectionMat();
-						std::memcpy(transCtx.viewMat, frustumView.a,
+						const cMatrixf frustumView = pFrustum->GetViewMatrix().GetTranspose();
+						const cMatrixf frustumProjection =
+								pFrustum->GetProjectionMatrix().GetTranspose();
+						std::memcpy(transCtx.viewMat, frustumView.v,
 									sizeof(transCtx.viewMat));
-						std::memcpy(transCtx.projMat, frustumProjection.a,
+						std::memcpy(transCtx.projMat, frustumProjection.v,
 									sizeof(transCtx.projMat));
 					}
 					{
@@ -1628,20 +1628,20 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 					} else {
 						// Draw should have published this snapshot. Keep a complete
 						// camera fallback if preparation failed.
-						const ml::float4x4 frustumView = pFrustum->GetViewMat();
-						const ml::float4x4 frustumProjection =
-							pFrustum->GetProjectionMat();
-						std::memcpy(presentationInput.viewMat, frustumView.a,
+						const cMatrixf frustumView = pFrustum->GetViewMatrix().GetTranspose();
+						const cMatrixf frustumProjection =
+							pFrustum->GetProjectionMatrix().GetTranspose();
+						std::memcpy(presentationInput.viewMat, frustumView.v,
 							sizeof(presentationInput.viewMat));
 						std::memcpy(presentationInput.unjitteredProjMat,
-							frustumProjection.a,
+							frustumProjection.v,
 							sizeof(presentationInput.unjitteredProjMat));
 						std::memcpy(presentationInput.previousViewMat,
-							frustumView.a,
+							frustumView.v,
 							sizeof(presentationInput.previousViewMat));
 						std::memcpy(
 							presentationInput.previousUnjitteredProjMat,
-							frustumProjection.a,
+							frustumProjection.v,
 							sizeof(presentationInput.previousUnjitteredProjMat));
 						presentationInput.deltaTimeMs = afFrameTime * 1000.0f;
 						presentationInput.resetHistory = true;

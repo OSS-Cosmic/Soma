@@ -161,7 +161,7 @@ public:
 	bool GetUseAlpha() { return mbUseAlpha; }
 	const tWString& GetBlendMode() { return msBlendMode; }
 
-	iMaterialType* GetTypePointer();
+	MaterialID GetMaterialID();
 	void SetTextureUnitEnabled(eMaterialTexture aIdx, bool abX) { mvTextures[aIdx]->mbEnabled = abX; }
 	void SetTextureUnitUpdated(eMaterialTexture aIdx) { mvTextures[aIdx]->mbUpdated = true; }
 	void SetTextureUnitNeedsReload(eMaterialTexture aIdx) { mvTextures[aIdx]->mbNeedsReload = true; }

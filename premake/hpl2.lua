@@ -131,7 +131,6 @@ project(name)
     fsr_use()        -- FidelityFX Super Resolution headers + dependson (no link:
                      -- the engine loads the ffx-api module at runtime)
     xess_use()       -- Intel XeSS headers + availability define (Windows only)
-    mathlib_use()
     fmt_use()        -- fmt headers + matching FMT_USE_EXCEPTIONS (static lib: deps/fmt.lua)
 
     -- Keep HPL2 aware of its dependency set; final executables still call

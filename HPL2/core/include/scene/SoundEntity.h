@@ -77,6 +77,14 @@ namespace hpl {
 
 		void FadeIn(float afSpeed);
 		void FadeOut(float afSpeed);
+		/** Fades the multiplier FadeIn/FadeOut use, without stopping at 0. A speed of 0 sets it at once. */
+		void FadeVolumeMul(float afDest, float afSpeed);
+
+		/** Current multiplier, its goal and speed (for save files). */
+		void GetFadeState(float &afMul, float &afDest, float &afSpeed);
+		void SetFadeState(float afMul, float afDest, float afSpeed);
+
+		bool IsOneShot();
 
         bool IsStopped();
 		bool IsFadingOut();
@@ -177,6 +185,25 @@ namespace hpl {
 		float mfSleepCount;
 
 		static tSoundEntityGlobalCallbackList mlstGobalCallbacks;
+	};
+
+	//------------------------------------------
+
+	/** Script iterator over a copy of the world's sound list. */
+	class cSoundEntityIterator
+	{
+	public:
+		static void Reflect(hpl::IReflection& context);
+		template<class tList> explicit cSoundEntityIterator(const tList& alstSounds) : mvSounds(alstSounds.begin(), alstSounds.end()) {}
+		void AddRef(){ ++mlRefs;}
+		void Release(){ if(--mlRefs == 0) hplDelete(this);}
+		bool HasNext() const { return mlIndex < mvSounds.size();}
+		cSoundEntity* Next(){ return HasNext() ? mvSounds[mlIndex++] : NULL;}
+		cSoundEntity* PeekNext(){ return HasNext() ? mvSounds[mlIndex] : NULL;}
+	private:
+		std::vector<cSoundEntity*> mvSounds;
+		size_t mlIndex = 0;
+		int mlRefs = 1;
 	};
 
 };

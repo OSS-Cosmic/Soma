@@ -116,7 +116,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cWidgetLabel::DrawText(float afTimeStep, cGuiClipRegion *apClipRegion)
+	void cWidgetLabel::DrawText(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		////////////////////////////////
 		// Texts
@@ -240,7 +240,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cWidgetLabel::OnDraw(float afTimeStep, cGuiClipRegion *apClipRegion)
+	void cWidgetLabel::OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		////////////////////////////////
 		// Background
@@ -253,14 +253,14 @@ namespace hpl {
 		if(mbClipsGraphics)
 			return;
 
-		DrawText(afTimeStep, apClipRegion);
+		DrawText(afTimeStep, aClipRegion);
 	}
 
 	//-----------------------------------------------------------------------
 
-	void cWidgetLabel::OnDrawAfterClip(float afTimeStep, cGuiClipRegion* apClipRegion)
+	void cWidgetLabel::OnDrawAfterClip(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
-		DrawText(afTimeStep, apClipRegion);
+		DrawText(afTimeStep, aClipRegion);
 	}
 
 	//-----------------------------------------------------------------------

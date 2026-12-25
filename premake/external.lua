@@ -419,7 +419,7 @@ end
 -- shaders never pass through slangc.
 --
 -- MathLib is pulled by NRD's own FetchContent into its build tree; that copy is
--- private to NRD and deliberately separate from HPL2/extern/MathLib (mathlib_use()).
+-- private to NRD; the engine itself does not use MathLib.
 --
 --
 -- NRD_SHADERS_PATH / CMAKE_*_OUTPUT_DIRECTORY are overridden because NRD defaults

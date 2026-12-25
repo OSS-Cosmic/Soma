@@ -419,6 +419,23 @@ void cLuxProp_Script::ReflectAgent(hpl::IReflection &context) {
   using A = cLuxProp_Script;
   auto b = context.Class<A>("cLuxAgent");
   b.Method<&A::PlayerPosition>("const cVector3f& GetPlayerPos()");
+  b.Adapter<[](A *a, const cVector3f &size, const cVector3f &offset, const cVector2f &damage, float force, float maxImpulse, int type,
+               float hitSpeed, int strength, bool agents, bool player, bool props, bool) {
+    cLuxShapeDamage data;
+    data.mfMinDamage = damage.x;
+    data.mfMaxDamage = damage.y;
+    data.mfForce = force;
+    data.mfMaxImpulse = maxImpulse;
+    data.mlDamageType = type;
+    data.mfHitSpeed = hitSpeed;
+    data.mlStrength = strength;
+    data.mbCheckAgents = agents;
+    data.mbCheckPlayer = player;
+    data.mbCheckProps = props;
+    data.msSource = a->GetName();
+    // Retail uses only the forward part of the offset, and never kills: abLethalForPlayer is ignored.
+    Interface<cLuxBase>::Get()->mpMapHelper->BoxDamage(size, a->GetAgentCharBody()->GetPosition(), a->GetAgentCharBody()->GetForward(), offset.z, data);
+  }>("void DoDamageBox(const cVector3f&in avSize, const cVector3f&in avLocalOffset, const cVector2f&in avMinMaxDamage, float afForce, float afMaxImpulse, int aDamageType, float afHitSpeed=2, int alStrength=0, bool abCheckAgents=false, bool abCheckPlayer=true, bool abCheckProps=true, bool abLethalForPlayer=true)");
   b.Adapter<[](A *a, const cVector3f &pos) {
     auto *body = a->GetAgentCharBody();
     return body ? (body->GetFeetPosition() - pos).Length() : 1e6f;

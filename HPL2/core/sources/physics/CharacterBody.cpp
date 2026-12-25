@@ -365,6 +365,7 @@ iCharacterBody::iCharacterBody(const tString &asName, iPhysicsWorld *apWorld,
   mpUserData = NULL;
 
   mlCameraSmoothPosNum = 0;
+  mbCameraUpdateActive = true;
   mlEntitySmoothPosNum = 0;
 
   mlOnGroundCount = 0;
@@ -459,7 +460,7 @@ void iCharacterBody::SetActive(bool abX) {
 
   if (mbActive == false) {
     mpCurrentBody->SetActive(false);
-  } else if (mbActive && mbTestCollision) {
+  } else if (mbActive && mbTestCollision && mbPhysicsBodyActive) {
     mpCurrentBody->SetActive(true);
   }
 }
@@ -475,6 +476,13 @@ void iCharacterBody::SetCollideCharacter(bool abX) {
 
 //-----------------------------------------------------------------------
 
+void iCharacterBody::SetPhysicsBodyActive(bool abX) {
+  mbPhysicsBodyActive = abX;
+  mpCurrentBody->SetActive(mbActive && mbTestCollision && abX);
+}
+
+//-----------------------------------------------------------------------
+
 void iCharacterBody::SetTestCollision(bool abX) {
   if (mbTestCollision == abX)
     return;
@@ -483,7 +491,7 @@ void iCharacterBody::SetTestCollision(bool abX) {
 
   if (mbTestCollision == false) {
     mpCurrentBody->SetActive(false);
-  } else if (mbTestCollision && mbActive) {
+  } else if (mbTestCollision && mbActive && mbPhysicsBodyActive) {
     mpCurrentBody->SetActive(true);
   }
 }
@@ -533,7 +541,7 @@ void iCharacterBody::SetActiveSize(int alNum) {
                   cVector3f(0, mpCurrentShape->GetSize().y / 2.0f, 0),
               true);
 
-  if (mbActive && mbTestCollision)
+  if (mbActive && mbTestCollision && mbPhysicsBodyActive)
     mpCurrentBody->SetActive(true);
   else
     mpCurrentBody->SetActive(false);
@@ -976,6 +984,19 @@ void iCharacterBody::SetCameraPosAdd(const cVector3f &avAdd) {
   mvCameraPosAdd = avAdd;
 }
 cVector3f iCharacterBody::GetCameraPosAdd() { return mvCameraPosAdd; }
+void iCharacterBody::SetCameraUpdateActive(bool abX) {
+  // The body may have moved meanwhile: don't smooth from where it was.
+  if (abX && mbCameraUpdateActive == false)
+    mlstCameraPos.clear();
+  mbCameraUpdateActive = abX;
+}
+
+//-----------------------------------------------------------------------
+
+void iCharacterBody::SetCameraUseSmoothing(bool abX) {
+  mbCameraUseSmoothing = abX;
+  mlstCameraPos.clear();
+}
 
 //-----------------------------------------------------------------------
 
@@ -1928,7 +1949,7 @@ void iCharacterBody::UpdateForcePushing(float afTimeStep) {
 //-----------------------------------------------------------------------
 
 void iCharacterBody::UpdateCamera() {
-  if (mpCamera == NULL)
+  if (mpCamera == NULL || mbCameraUpdateActive == false)
     return;
 
   //////////////////
@@ -1942,7 +1963,7 @@ void iCharacterBody::UpdateCamera() {
 
   ///////////////////////////////
   // Do NOT do any smoothing
-  if (mlCameraSmoothPosNum <= 0) {
+  if (mlCameraSmoothPosNum <= 0 || mbCameraUseSmoothing == false) {
     cVector3f vPos =
         mvPosition + cVector3f(0, fMainHeight - mvSize.y / 2.0f, 0);
     mpCamera->SetPosition(vPos + vAdd);

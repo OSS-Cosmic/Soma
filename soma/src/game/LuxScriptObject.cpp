@@ -334,6 +334,24 @@ bool cLuxScriptObject::CallArgs(const char *asDecl, const cArg *apArgs, int alNu
 	return true;
 }
 
+void cLuxScriptObject::CallTimer(const tString& asFunc, const tString& asTimer, uint64_t alId)
+{
+	const tString sById = "void " + asFunc + "(uint64)";
+	const tString sByName = "void " + asFunc + "(const tString&in)";
+	if(HasMethod(sById.c_str()))
+	{
+		cArg vArg[1] = { cArg::Q(alId) };
+		CallArgs(sById.c_str(), vArg, 1);
+	}
+	else if(HasMethod(sByName.c_str()))
+	{
+		cArg vArg[1] = { cArg::O(&asTimer) };
+		CallArgs(sByName.c_str(), vArg, 1);
+	}
+	else if(mpObject && msetMissingTimerFuncs.insert(asFunc).second)
+		HPL_Error("Game", false, "Script class '%s' has no callback '%s' for timer '%s'", msClassName.c_str(), sById.c_str(), asTimer.c_str());
+}
+
 float cLuxScriptObject::CallFloatGuiFont(const char *asDecl, void *apSet, void *apFont, float afX, float afDefault)
 {
 	asIScriptFunction *pFunc = GetMethod(asDecl);

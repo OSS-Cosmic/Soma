@@ -110,6 +110,7 @@ namespace hpl {
 		void SetVolume(float afVolume){ mfVolume = afVolume; mpEvent->SetVolume(afVolume); }
 		void SetPosition(const cVector3f& avPos){ mvPosition = avPos; mpEvent->SetPosition(avPos); }
 		void SetParam(const tString& asName, float afValue){ mpEvent->SetParam(asName, afValue); }
+		tString GetParamName(int alIdx){ return mpEvent->GetParamName(alIdx); }
 		bool IsPlaying(){ return mpEvent->IsPlaying(); }
 
 		// Set in the event itself, not by the game.

@@ -25,6 +25,8 @@
 
 namespace hpl {
 
+	class IReflection;
+
 	class cCollidePoint
 	{
 	public:
@@ -40,7 +42,9 @@ namespace hpl {
 	{
 	public:
 		tCollidePointVec mvContactPoints;
-		int mlNumOfPoints;
+		int mlNumOfPoints = 0;
+
+		static void Reflect(hpl::IReflection& context);
 
 		void SetMaxSize(int alSize){
 			mvContactPoints.resize(alSize);

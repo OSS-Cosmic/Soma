@@ -32,7 +32,6 @@
 #include "graphics/Mesh.h"
 #include "graphics/SubMesh.h"
 #include "graphics/Material.h"
-#include "graphics/MaterialType.h"
 #include "graphics/VertexBuffer.h"
 
 #include "resources/MaterialManager.h"

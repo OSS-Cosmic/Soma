@@ -2,6 +2,7 @@
 #include "system/Trace.h"
 
 #include "graphics/ParticlePipelineDesc.h"
+#include "graphics/RefractionCopyTracker.h"
 #include "graphics/RIVK.h"
 #include "graphics/VertexBuffer.h"
 #include "graphics/Material.h"
@@ -13,6 +14,7 @@
 #include "graphics/Renderer.h"
 #include "resources/Resources.h"
 #include "math/Frustum.h"
+#include "math/Math.h"
 #include "system/Hasher.h"
 
 #include <algorithm>
@@ -209,6 +211,9 @@ bool cStandardParticlePass::Render(
   if (!scope.shared)
     scope.begin();
 
+  // Row-major, for the footprints reported to scope.copyTracker.
+  const cMatrixf viewProj = cMath::MatrixMul(frustum->GetProjectionMatrix(),
+                                             frustum->GetViewMatrix());
   for (iRenderable *object : translucents) {
     if (!object)
       continue;
@@ -291,7 +296,8 @@ bool cStandardParticlePass::Render(
     // Legacy refraction: composed in the shader against a
     // copy of everything drawn before this emitter (one copy per emitter).
     const bool refractive = material->HasRefraction();
-    if (refractive) {
+    if (refractive &&
+        (!scope.copyTracker || scope.copyTracker->NeedsCopy({}))) {
       scope.end();
       transition(cmd, target, RI_RESOURCE_STATE_RENDER_TARGET_READ,
                  RI_RESOURCE_STATE_COPY_SRC, RI_STAGE_FRAGMENT, RI_STAGE_COPY);
@@ -302,6 +308,8 @@ bool cStandardParticlePass::Render(
       image.height = height;
       image.depth = 1;
       cmd->copyImage(&mpGraphics->device, target, scope.sceneCopy, image);
+      if (scope.copyTracker)
+        scope.copyTracker->Copied();
       transition(cmd, scope.sceneCopy, RI_RESOURCE_STATE_COPY_DST,
                  RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_COPY,
                  RI_STAGE_FRAGMENT);
@@ -337,6 +345,14 @@ bool cStandardParticlePass::Render(
                    scope.focusEnd, scope.focusScale};
     cmd->vk_d3d12_setPushConstants(&mpGraphics->device, *m_program, 0,
                                    sizeof(push), &push);
+    if (scope.copyTracker) {
+      TranslucentFootprint writes;
+      cBoundingVolume *bounds = object->GetBoundingVolume();
+      if (bounds && !scope.environment)
+        writes = ProjectTranslucentBounds(viewProj.v, bounds->GetMin().v,
+                                          bounds->GetMax().v, width, height);
+      scope.copyTracker->Wrote(writes);
+    }
     cmd->draw(&mpGraphics->device, indexCount, 1, 0, slot);
   }
   if (!scope.shared)

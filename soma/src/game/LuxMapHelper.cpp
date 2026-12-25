@@ -1,3 +1,4 @@
+#include <cmath>
 #include <cstdlib>
 /*
  * Copyright © 2009-2020 Frictional Games
@@ -69,7 +70,7 @@ bool cLuxLineOfSightCallback::BeforeIntersect(iPhysicsBody *apBody)
 				}
 
 				cMaterial *pMaterial = pSubMeshEnt->GetMaterial(); 
-				if(	pMaterial && pMaterial->GetType()->IsTranslucent()==false &&
+				if(	pMaterial && pMaterial->IsTranslucent()==false &&
 					(mbCheckShadow==false || pSubMeshEnt->GetRenderFlagBit(eRenderableFlag_ShadowCaster)) )
 				{
 					bFoundSolid = true;
@@ -331,6 +332,98 @@ bool cLuxMapHelper::GetClosestCharCollider(const cVector3f& avStart,const cVecto
 	if(apBody)		*apBody = pBodyFound;
 	
 	return  pBodyFound!=NULL;
+}
+
+//-----------------------------------------------------------------------
+
+// Retail cLuxMapHelper::ShapeDamage and cLuxAttackShapeCallback (0x16c090). Retail
+// gets the bodies a frame later; here the damage is done on return.
+void cLuxMapHelper::ShapeDamage(iCollideShape *apShape, const cMatrixf& a_mtxTransform, const cLuxShapeDamage& aDamage)
+{
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
+	if(pMap==NULL || apShape==NULL) return;
+	iPhysicsWorld *pPhysicsWorld = pMap->GetPhysicsWorld();
+	cWorld *pWorld = pMap->GetWorld();
+	cLuxPlayer *pPlayer = Interface<cLuxBase>::Get()->mpPlayer;
+	iPhysicsBody *pPlayerBody = pPlayer->GetCharacterBody() ? pPlayer->GetCharacterBody()->GetCurrentBody() : NULL;
+
+	cBoundingVolume shapeBV = apShape->GetBoundingVolume();
+	shapeBV.SetTransform(cMath::MatrixMul(a_mtxTransform, shapeBV.GetTransform()));
+	std::vector<iPhysicsBody*> vBodies;
+	pPhysicsWorld->GetBodiesInBV(&shapeBV, &vBodies);
+
+	for(iPhysicsBody *pBody : vBodies)
+	{
+		if(pBody->IsActive()==false || pBody->GetCollide()==false) continue;
+
+		const bool bPlayer = pBody == pPlayerBody;
+		iLuxEntity *pEntity = (iLuxEntity*)pBody->GetUserData();
+		if(bPlayer)						{ if(aDamage.mbCheckPlayer==false) continue; pEntity = NULL; }
+		else if(pBody->IsCharacter())
+		{
+			if(aDamage.mbCheckAgents==false) continue;
+			if(pBody->GetCharacterBody()) pEntity = (iLuxEntity*)pBody->GetCharacterBody()->GetUserData();
+		}
+		else if(pEntity && aDamage.mbCheckProps==false) continue;
+
+		if(cMath::CheckBVIntersection(shapeBV, *pBody->GetBoundingVolume())==false) continue;
+		cCollideData collideData;
+		collideData.SetMaxSize(4);
+		if(pPhysicsWorld->CheckShapeCollision(apShape, a_mtxTransform, pBody->GetShape(), pBody->GetLocalMatrix(), collideData, 4, false)==false) continue;
+
+		// Behind something?
+		mAttackRayCallback.Setup(pBody);
+		pPhysicsWorld->CastRay(&mAttackRayCallback, aDamage.mvOrigin, pBody->GetWorldPosition(), false, false, false, true);
+		if(mAttackRayCallback.mbIntersection) continue;
+
+		cVector3f vHitPos = 0;
+		for(int i=0; i<collideData.mlNumOfPoints; ++i) vHitPos += collideData.mvContactPoints[i].mvPoint;
+		if(collideData.mlNumOfPoints > 0) vHitPos = vHitPos / (float)collideData.mlNumOfPoints;
+
+		////////////////////
+		// Push
+		iCharacterBody *pCharBody = pBody->IsCharacter() ? pBody->GetCharacterBody() : NULL;
+		const float fMass = pCharBody ? pCharBody->GetMass() : pBody->GetMass();
+		if(fMass > 0)
+		{
+			cVector3f vDir = vHitPos - aDamage.mvOrigin;
+			if(vDir.Length() > 0.0001f) vDir.Normalize();
+			const cVector3f vImpulse = vDir * cMath::Min(aDamage.mfForce / fMass, aDamage.mfMaxImpulse);
+			if(pCharBody)	pCharBody->AddForceVelocity(vImpulse);
+			else			pBody->AddImpulseAtPosition(vImpulse, vHitPos);
+		}
+
+		////////////////////
+		// Sound and particles of the material
+		cSurfaceData *pSurface = pBody->GetMaterial() ? pBody->GetMaterial()->GetSurfaceData() : NULL;
+		if(cSurfaceImpactData *pHit = pSurface ? pSurface->GetHitDataFromSpeed(aDamage.mfHitSpeed) : NULL)
+		{
+			if(pHit->GetSoundName() != "")
+				if(cSoundEntity *pSound = pWorld->CreateSoundEntity("HitSound", pHit->GetSoundName(), true)) pSound->SetPosition(vHitPos);
+			if(pHit->GetPSName() != "")
+				if(cParticleSystem *pPS = pWorld->CreateParticleSystem("HitPS", pHit->GetPSName(), 1)) pPS->SetPosition(vHitPos);
+		}
+
+		////////////////////
+		// Damage
+		const float fDamage = cMath::RandRectf(aDamage.mfMinDamage, aDamage.mfMaxDamage);
+		if(bPlayer)			pPlayer->GiveDamage(fDamage, aDamage.mlStrength, aDamage.mlDamageType, aDamage.mfPlayerMinHealth, aDamage.msSource);
+		else if(pEntity)	pEntity->GiveDamage(fDamage, aDamage.mlStrength);
+	}
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxMapHelper::BoxDamage(const cVector3f& avSize, const cVector3f& avPos, const cVector3f& avForward, float afDistance, cLuxShapeDamage aDamage)
+{
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
+	if(pMap==NULL) return;
+	iCollideShape *pShape = pMap->GetPhysicsWorld()->CreateBoxShape(avSize, NULL);
+	cMatrixf mtxTransform = cMath::MatrixRotateY(std::atan2(avForward.x, avForward.z));
+	mtxTransform.SetTranslation(avPos + avForward * afDistance);
+	aDamage.mvOrigin = avPos;
+	ShapeDamage(pShape, mtxTransform, aDamage);
+	pMap->GetPhysicsWorld()->DestroyShape(pShape);
 }
 
 //-----------------------------------------------------------------------

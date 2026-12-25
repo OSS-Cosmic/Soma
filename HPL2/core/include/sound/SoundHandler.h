@@ -96,6 +96,8 @@ namespace hpl {
 		inline iSoundChannel* GetChannel() const { return mpSound; }
 		
 		float GetVolumeMul() const { return mfVolumeMul; }
+		float GetVolumeFadeDest() const { return mfVolumeFadeDest; }
+		float GetVolumeFadeSpeed() const { return mfVolumeFadeSpeed; }
 		float GetSpeedMul() const { return mfSpeedMul; }
 
 		inline bool IsFirstTime(){ return mbFirstTime; }

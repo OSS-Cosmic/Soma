@@ -111,7 +111,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cWidgetMainMenu::OnDraw(float afTimeStep, cGuiClipRegion *apClipRegion)
+	void cWidgetMainMenu::OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		////////////////////////////////
 		// Draw background 

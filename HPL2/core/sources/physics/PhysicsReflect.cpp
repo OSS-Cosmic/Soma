@@ -4,6 +4,7 @@
 #include "impl/ScriptBind.h"
 #include "impl/ScriptChildIterator.h"
 #include "physics/CharacterBody.h"
+#include "physics/CollideData.h"
 #include "physics/CollideShape.h"
 #include "physics/PhysicsBody.h"
 #include "physics/PhysicsJoint.h"
@@ -130,6 +131,8 @@ void iCharacterBody::Reflect(IReflection& context) {
   binding.Method<&iCharacterBody::GetCollideCharacter>("bool GetCollideCharacter()");
   binding.Method<&iCharacterBody::SetTestCollision>("void SetTestCollision(bool abX)");
   binding.Method<&iCharacterBody::GetTestCollision>("bool GetTestCollision()");
+  binding.Method<&iCharacterBody::SetPhysicsBodyActive>("void SetPhysicsBodyActive(bool abX)");
+  binding.Method<&iCharacterBody::GetPhysicsBodyActive>("bool GetPhysicsBodyActive()");
   binding.Method<&iCharacterBody::SetDeaccelerateMoveSpeedInAir>("void SetDeaccelerateMoveSpeedInAir(bool abX)");
   binding.Method<&iCharacterBody::GetDeaccelerateMoveSpeedInAir>("bool GetDeaccelerateMoveSpeedInAir()");
   binding.Method<&iCharacterBody::GetVelocity>("cVector3f GetVelocity(float afFrameTime)");
@@ -221,6 +224,9 @@ void iCharacterBody::Reflect(IReflection& context) {
   binding.Method<&iCharacterBody::GetCameraPosAdd>("cVector3f GetCameraPosAdd()");
   binding.Method<&iCharacterBody::SetCameraSmoothPosNum>("void SetCameraSmoothPosNum(int alNum)");
   binding.Method<&iCharacterBody::GetCameraSmoothPosNum>("int GetCameraSmoothPosNum()");
+  binding.Method<&iCharacterBody::SetCameraUseSmoothing>("void SetCameraUseSmoothing(bool abX)");
+  binding.Method<&iCharacterBody::SetCameraUpdateActive>("void SetCameraUpdateActive(bool abX)");
+  binding.Method<&iCharacterBody::GetCameraUpdateActive>("bool GetCameraUpdateActive()");
   binding.Method<&iCharacterBody::SetEntity>("void SetEntity(iEntity3D@ apEntity)");
   binding.Method<&iCharacterBody::GetEntity>("iEntity3D@ GetEntity()");
   binding.Adapter<[](iCharacterBody* self, const script::ScriptMatrix& a0) -> void { self->SetEntityOffset(a0); }>("void SetEntityOffset(const cMatrixf &in a_mtxOffset)");
@@ -538,6 +544,7 @@ void iVerletParticleContainer::Reflect(IReflection& context) {
 
 void ReflectPhysics(IReflection& context) {
   iPhysicsWorld::Reflect(context);
+  cCollideData::Reflect(context);
   cSurfaceData::Reflect(context);
   cSurfaceImpactData::Reflect(context);
   cVerletParticle::Reflect(context);

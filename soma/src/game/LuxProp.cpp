@@ -22,6 +22,8 @@
  */
 
 #include "LuxProp.h"
+
+#include "scene/LensFlare.h"
 #include "LuxEntityScript.h"
 
 #include <algorithm>
@@ -81,6 +83,7 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 	pProp->mvLights = mvLights;
 	pProp->mvParticleSystems = mvParticleSystems;
 	pProp->mvBillboards = mvBillboards;
+	pProp->mvLensFlares = mvLensFlares;
 	pProp->mvBeams = mvBeams;
 	pProp->mvSoundEntities = mvSoundEntities;
 
@@ -258,10 +261,16 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 
 		pProp->SetPlayerLookAtCallback(	apInstanceVars->GetVarString("PlayerLookAtCallback",""),
 										apInstanceVars->GetVarBool("PlayerLookAtCallbackAutoRemove",false) );
+		pProp->SetPlayerLookAtChecks(	apInstanceVars->GetVarBool("PlayerLookAtCheckCenterOfScreen", true),
+										apInstanceVars->GetVarBool("PlayerLookAtCheckRayIntersection", true),
+										apInstanceVars->GetVarFloat("PlayerLookAtMaxDistance", -1),
+										apInstanceVars->GetVarFloat("PlayerLookAtCallbackDelay", 0) );
 
 		pProp->SetPlayerInteractCallback(	apInstanceVars->GetVarString("PlayerInteractCallback",""),
 											apInstanceVars->GetVarBool("PlayerInteractCallbackAutoRemove",false) );
 
+		// Before LoadInstanceVariables: scripts such as Prop_SlideDoor set their own value.
+		pProp->SetInteractionDisabled(apInstanceVars->GetVarBool("InteractionDisabled", false));
 		pProp->SetStaticPhysics(apInstanceVars->GetVarBool("StaticPhysics", false));
 		pProp->msParentAttachEntity = apInstanceVars->GetVarString("ParentAttachEntity", "");
 		pProp->msParentAttachBody = apInstanceVars->GetVarString("ParentAttachBody", "");
@@ -505,6 +514,7 @@ iLuxProp::~iLuxProp()
 
 		//Billboards
 		for(size_t i=0; i<mvBillboards.size(); ++i)	pWorld->DestroyBillboard(mvBillboards[i]);
+		for(cLensFlare *pFlare : mvLensFlares)		pWorld->DestroyLensFlare(pFlare);
 		
 		//Beams
 		for(size_t i=0; i<mvBeams.size(); ++i)		pWorld->DestroyBeam(mvBeams[i]);
@@ -1455,6 +1465,7 @@ void iLuxProp::OnSetActive(bool abX)
 		mvBillboards[i]->SetActive(abX);
 		mvBillboards[i]->SetVisible(abX);
 	}
+	for(cLensFlare *pFlare : mvLensFlares) pFlare->SetActive(abX);
 
 	///////////////////
 	//Beams
@@ -1633,6 +1644,7 @@ void iLuxProp::ApplyEffectBaseColor()
 		bbData.mOnColor = bbData.mBaseOnColor * mEffectBaseColor;
 		if(mvBillboards[i]) mvBillboards[i]->SetColor(bbData.mOnColor * mfEffectsAlpha);
 	}
+	for(cLensFlare *pFlare : mvLensFlares) pFlare->SetEffectColor(mEffectBaseColor * mfEffectsAlpha);
 
 	/////////////////////
 	// Particle systems
@@ -1688,6 +1700,7 @@ void iLuxProp::UpdateEffectFading(float afTimeStep)
 
 		pBillboard->SetColor(mvEffectBillboardData[i].mOnColor * mfEffectsAlpha);
 	}
+	for(cLensFlare *pFlare : mvLensFlares) pFlare->SetEffectColor(mEffectBaseColor * mfEffectsAlpha);
 
 	/////////////////////
 	// Mesh illumination alpha

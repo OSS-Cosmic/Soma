@@ -233,7 +233,6 @@ What differs from Linux:
 - volk, VMA, NRD, FSR (the SDK is not downloaded; `--with-fsr` defaults to `no` and `yes` is rejected), XeSS and D3D12 are not built or linked. Only the Vulkan-Headers include directory is kept, because engine headers use `Vk*` types as plain data.
 - [`premake/deps/metal-c.lua`](premake/deps/metal-c.lua) builds the `metal-c` C bindings for Metal/Foundation/QuartzCore from `HPL2/extern/metal-c`. Final executables link it together with the system frameworks the static SDL3 and openal-soft archives need.
 - SDL3 and openal-soft are built as **static** arm64 libraries through their own CMake. No shared libraries are copied into `libs/`.
-- MathLib runs on NEON through `sse2neon` (vendored in `HPL2/extern/sse2neon`) with `ML_INTRINSIC_LEVEL=0`, the same SSE3 level the Linux build uses. `-mssse3` is not passed.
 - Newton uses its scalar (non-SSE) code paths on arm64.
 
 ### Shader compilers

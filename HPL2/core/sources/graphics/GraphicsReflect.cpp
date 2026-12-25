@@ -13,6 +13,9 @@
 #include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 
+#include <angelscript.h>
+#include "scriptarray.h"
+
 namespace hpl {
 
 void cBoneState::Reflect(IReflection& context) {
@@ -164,6 +167,19 @@ void cPostEffect_ToneMap::Reflect(IReflection& context) {
 void iFontData::Reflect(IReflection& context) {
   auto binding = context.Class<iFontData>("iFontData");
   binding.Method<&iFontData::GetHeight>("float GetHeight()");
+  binding.Adapter<[](iFontData* f, const cVector2f& size, const tWString& text) { return f->GetLength(size, text.c_str()); }>(
+      "float GetLength(const cVector2f&in avSize, const tWString&in asString)");
+  binding.Generic("void GetWordWrapRows(float afLength, const cVector2f&in avSize, const tWString&in asString, array<tWString> &inout avRows)",
+                  +[](asIScriptGeneric* g) {
+    auto* font = static_cast<iFontData*>(g->GetObject());
+    auto* rows = *static_cast<CScriptArray**>(g->GetAddressOfArg(3));
+    if (!font || !rows) return;
+    const cVector2f size = **static_cast<cVector2f**>(g->GetAddressOfArg(1));
+    tWStringVec found;
+    font->GetWordWrapRows(g->GetArgFloat(0), size.y, size, **static_cast<tWString**>(g->GetAddressOfArg(2)), &found);
+    rows->Resize(0);
+    for (tWString& row : found) rows->InsertLast(&row);
+  });
 }
 
 void iPostEffect::Reflect(IReflection& context) {

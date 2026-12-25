@@ -27,9 +27,6 @@
 
 #include "graphics/Color.h"
 
-#define ML_NAMESPACE 
-#include <ml.h>
-
 namespace hpl {
   class IReflection;
 
@@ -45,37 +42,6 @@ namespace hpl {
 	{
 	public:
 		static void Reflect(hpl::IReflection& context);
-		static ml::float4x4 ToFloat4x4(const cMatrixf& mat) {
-			return ml::float4x4 (
-				mat.m[0][0], mat.m[1][0], mat.m[2][0], mat.m[3][0],
-				mat.m[0][1], mat.m[1][1], mat.m[2][1], mat.m[3][1],
-				mat.m[0][2], mat.m[1][2], mat.m[2][2], mat.m[3][2],
-				mat.m[0][3], mat.m[1][3], mat.m[2][3], mat.m[3][3]
-			);
-		}
-		
-		static ml::float4x4 ToFloatTranspose4x4(const cMatrixf& mat) {
-			ml::float4x4 value = ml::float4x4 (
-				mat.m[0][0], mat.m[1][0], mat.m[2][0], mat.m[3][0],
-				mat.m[0][1], mat.m[1][1], mat.m[2][1], mat.m[3][1],
-				mat.m[0][2], mat.m[1][2], mat.m[2][2], mat.m[3][2],
-				mat.m[0][3], mat.m[1][3], mat.m[2][3], mat.m[3][3]
-			);
-			value.Transpose();
-			return value;
-		}
-
-    static ml::float3 ToFloat3(const cVector3f& vec) {
-        return ml::float3(vec.x, vec.y, vec.z);
-    }
-
-    static ml::float2 ToFloat2(const cVector2f& vec) {
-        return ml::float2(vec.x, vec.y);
-    }
-
-    static ml::float4 ToFloat4(const cColor& vec) {
-        return ml::float4(vec.r, vec.g, vec.b, vec.a);
-    }
 
 		//////////////////////////////////////////////////////
 		////////// RANDOM GENERATION ////////////////////////
@@ -1091,6 +1057,13 @@ namespace hpl {
 		 * Creates an orthographics projection matrix.
 		 */
 		static cMatrixf MatrixOrthographicProjection(float afNearClipPlane, float afFarClipPlane, const cVector2f& avViewSize);
+
+		/**
+		 * Screen-space ortho for 2D drawing under the negative-height viewport:
+		 * the bottom edge maps to NDC y=+1. Depth uses only the upper half of
+		 * [0,1]: z=-afNear lands on 0.5 and z=-afFar on 1.
+		 */
+		static cMatrixf MatrixOrthoScreen(float afLeft, float afRight, float afBottom, float afTop, float afNear, float afFar);
 
 		/**
 		 * Create a char string from the matrix

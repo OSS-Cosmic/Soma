@@ -32,9 +32,6 @@
 #include "system/SystemTypes.h"
 #include <memory>
 
-#define ML_NAMESPACE
-#include <ml.h>
-
 namespace hpl {
 
 class cMaterial;

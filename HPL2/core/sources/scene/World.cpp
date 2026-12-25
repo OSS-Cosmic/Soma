@@ -70,6 +70,7 @@
 #include "scene/DummyRenderable.h"
 #include "scene/FogArea.h"
 #include "scene/GuiSetEntity.h"
+#include "scene/LensFlare.h"
 #include "scene/LightArea.h"
 #include "scene/LightBox.h"
 #include "scene/LightDirectional.h"
@@ -113,6 +114,8 @@
 #include <utility>
 #include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
+#include <angelscript.h>
+#include "scriptarray.h"
 
 namespace hpl {
 
@@ -285,6 +288,8 @@ void cWorld::DestroyAllEntities(tWorldDestroyAllFlag aFlags) {
   STLDeleteAll(mlstDynamicMeshEntities);
   STLDeleteAll(mlstLights);
   STLDeleteAll(mlstBillboards);
+  while (!mvLensFlares.empty())
+    DestroyLensFlare(mvLensFlares.back());
   STLDeleteAll(mlstBeams);
   if (mpEnvironmentParticles) {
     RemoveRenderableFromContainer(mpEnvironmentParticles);
@@ -656,9 +661,8 @@ static GpuDecal BuildDecal(cDecal *pDecal) {
   cMatrixf *pMtx =
       pDecal ? pDecal->GetModelMatrix(nullptr) : nullptr; // frustum-independent
   const cMatrixf wm = pMtx ? *pMtx : cMatrixf::Identity;
-  ml::float4x4 invF4 = cMath::ToFloatTranspose4x4(wm);
-  invF4.Invert();
-  std::memcpy(d.invModelMat, invF4.a, sizeof(d.invModelMat));
+  const cMatrixf invF4 = cMath::MatrixInverse(wm).GetTranspose();
+  std::memcpy(d.invModelMat, invF4.v, sizeof(d.invModelMat));
 
   // World-space projection axis = the decal box's local +Y in world space;
   // normalize out the box scale.
@@ -749,8 +753,8 @@ static FogAreaParams BuildFogParams(cFogArea *apFogArea) {
   // during the per-frame render walk). Mirrors the decal bake.
   cMatrixf *pMtx = apFogArea->GetModelMatrix(nullptr);
   const cMatrixf inv = cMath::MatrixInverse(pMtx ? *pMtx : cMatrixf::Identity);
-  const ml::float4x4 invF4 = cMath::ToFloatTranspose4x4(inv);
-  std::memcpy(fa.invModelMat, invF4.a, sizeof(fa.invModelMat));
+  const cMatrixf invF4 = inv.GetTranspose();
+  std::memcpy(fa.invModelMat, invF4.v, sizeof(fa.invModelMat));
   const cColor c = apFogArea->GetColor();
   const auto scatter = FogScattering(c, apFogArea->GetBrightness(), apFogArea->GetUnderwater());
   fa.color = float3{scatter.x, scatter.y, scatter.z};
@@ -1015,9 +1019,8 @@ static SpotLight BuildSpotLight(iLight *pLight) {
                       pSpot->GetCastShadows())
                          ? 1u
                          : 0u;
-  const ml::float4x4 vpF4 =
-      cMath::ToFloatTranspose4x4(pSpot->GetViewProjMatrix());
-  std::memcpy(sl.viewProjection, vpF4.a, sizeof(sl.viewProjection));
+  const cMatrixf vpF4 = pSpot->GetViewProjMatrix().GetTranspose();
+  std::memcpy(sl.viewProjection, vpF4.v, sizeof(sl.viewProjection));
   sl.nearClip = std::max(pSpot->GetNearClipPlane(), 0.0f);
   sl.spotFalloffPow = std::max(pSpot->GetSpotFalloffPow(), 0.0f);
   ApplyRetailLight(pSpot, sl);
@@ -1922,11 +1925,11 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
       inst = cached->record;
       ++recordHits;
     } else {
-      const ml::float4x4 modelF4 =
-          cMath::ToFloatTranspose4x4(pMtx ? *pMtx : cMatrixf::Identity);
+      // Both are row-major [row][column]; the TLAS drops the last row.
+      const cMatrixf &modelMtx = pMtx ? *pMtx : cMatrixf::Identity;
       for (int r = 0; r < 3; ++r)
         for (int c = 0; c < 4; ++c)
-          inst.transform.matrix[r][c] = modelF4.a[c * 4 + r];
+          inst.transform.matrix[r][c] = modelMtx.m[r][c];
       inst.instanceCustomIndex = slot;
       inst.mask =
           shadowOnly ? 0 : (translucent ? kRayMaskTranslucent : kRayMaskOpaque);
@@ -2795,6 +2798,28 @@ const tBillboardList &cWorld::GetBillboards() const {
 
 //-----------------------------------------------------------------------
 
+cLensFlare *cWorld::CreateLensFlare(const tString &asName) {
+  cLensFlare *pFlare = hplNew(cLensFlare, (asName, mpResources, mpGraphics));
+  mvLensFlares.push_back(pFlare);
+  for (int i = 0; i < eLensFlareType_LastEnum; ++i)
+    AddRenderableToContainer(pFlare->GetPart(static_cast<eLensFlareType>(i)));
+  return pFlare;
+}
+
+void cWorld::DestroyLensFlare(cLensFlare *apObject) {
+  if (!apObject)
+    return;
+  for (int i = 0; i < eLensFlareType_LastEnum; ++i)
+    RemoveRenderableFromContainer(apObject->GetPart(static_cast<eLensFlareType>(i)));
+  STLFindAndDelete(mvLensFlares, apObject);
+}
+
+cLensFlare *cWorld::GetLensFlare(const tString &asName) {
+  return static_cast<cLensFlare *>(STLFindByName(mvLensFlares, asName));
+}
+
+//-----------------------------------------------------------------------
+
 cBeam *cWorld::CreateBeam(const tString &asName, bool abStatic) {
   cBeam *pBeam = hplNew(cBeam, (asName, mpResources, mpGraphics));
   mlstBeams.push_back(pBeam);
@@ -2841,10 +2866,9 @@ void cWorld::LoadEnvironmentParticles(const tinyxml2::XMLElement *xml) {
       !(GetAttributeFloat(xml, "BoxSize") > 0)) return;
   const auto texture = HpmNormalizeResourcePath(GetAttributeString(xml, "Texture"));
   auto image = mpResources->GetTextureManager()->Create2DImage(texture, true);
-  auto *type = mpGraphics->GetMaterialType("translucent");
-  if (!image || !type) return;
+  if (!image) return;
   auto material = mpResources->GetMaterialManager()->CreateCustomMaterial(
-      "EnvParticles/" + GetName() + "/" + texture, type);
+      "EnvParticles/" + GetName() + "/" + texture, MaterialID::Translucent);
   material->SetBlendMode(eMaterialBlendMode_Alpha);
   material->SetImage(eMaterialTexture_Diffuse, image.Release());
   mpEnvironmentParticles = hplNew(cEnvironmentParticles,
@@ -3512,6 +3536,8 @@ void cWorld::UpdateLights(float afTimeStep) {
     if (pLight->IsActive())
       pLight->UpdateLogic(afTimeStep);
   }
+  for (cLensFlare *pFlare : mvLensFlares)
+    pFlare->UpdateLogic(afTimeStep);
 }
 
 //-----------------------------------------------------------------------
@@ -3678,6 +3704,22 @@ static cLightPoint* CreateScriptLightPoint(cWorld* w, const tString& asName, con
   return l;
 }
 
+// Every sub mesh whose bounds touch the box.
+static void WorldGetSubMeshEntityInArea(asIScriptGeneric *g) {
+  auto *world = static_cast<cWorld *>(g->GetObject());
+  auto *out = *static_cast<CScriptArray **>(g->GetAddressOfArg(0));
+  if (!world || !out) return;
+  const cVector3f min = **static_cast<cVector3f **>(g->GetAddressOfArg(1));
+  const cVector3f max = **static_cast<cVector3f **>(g->GetAddressOfArg(2));
+  for (const tMeshEntityList *list : {&world->GetStaticMeshEntities(), &world->GetDynamicMeshEntities()})
+    for (cMeshEntity *mesh : *list)
+      for (int i = 0; i < mesh->GetSubMeshEntityNum(); ++i) {
+        cSubMeshEntity *sub = mesh->GetSubMeshEntity(i);
+        cBoundingVolume *bv = sub->GetBoundingVolume();
+        if (cMath::CheckAABBIntersection(min, max, bv->GetMin(), bv->GetMax())) out->InsertLast(&sub);
+      }
+}
+
 void cWorld::Reflect(IReflection& context) {
   auto binding = context.Class<cWorld>("cWorld");
   // Retail script lights start at Brightness 1 with intensity = radius * Brightness;
@@ -3695,6 +3737,12 @@ void cWorld::Reflect(IReflection& context) {
   binding.Adapter<[](cWorld* w, script::tID id) { return w->GetForceFieldFromID(id.mlValue); }>("cForceField@ GetForceFieldFromID(tID alID)");
   binding.Method<&cWorld::DestroyForceField>("void DestroyForceField(cForceField@ apForce)");
   binding.Method<&cWorld::GetForceFieldIteratorScript>("cForceFieldIterator@ GetForceFieldIterator()");
+  binding.Adapter<[](cWorld* w) { return hplNew(cSoundEntityIterator, (w->GetSoundEntities())); }>("cSoundEntityIterator@ GetSoundEntityIterator()");
+  binding.Adapter<[](cWorld* w, int id) -> cSoundEntity* {
+    for (cSoundEntity* s : w->GetSoundEntities())
+      if (s->GetCreationID() == id) return s;
+    return nullptr;
+  }>("cSoundEntity@ GetSoundEntityFromCreationID(int alID)");
   binding.Adapter<[](cWorld* w, script::tID id) { return w->GetEntityFromID(id.mlValue); }>("iEntity3D@ GetEntityFromID(tID aID)");
   binding.Adapter<[](cWorld* w, iEntity3D* e, script::tID id) { return script::tID(w->SetEntityID(e, id.mlValue)); }>(
       "tID SetEntityID(iEntity3D@ apEntity, tID alID)");
@@ -3762,6 +3810,9 @@ void cWorld::Reflect(IReflection& context) {
   binding.Method<&cWorld::GetDynamicMeshEntity>("cMeshEntity@ GetDynamicMeshEntity(const tString&in asName)");
   binding.Method<&cWorld::DestroyLight>("void DestroyLight(iLight@ apLight)");
   binding.Method<&cWorld::GetLight>("iLight@ GetLight(const tString&in asName)");
+  binding.Method<&cWorld::DestroyLensFlare>("void DestroyLensFlare(cLensFlare@ apObject)");
+  binding.Method<&cWorld::GetLensFlare>("cLensFlare@ GetLensFlare(const tString &in asName)");
+  binding.Adapter<[](cWorld* w) { return hplNew(cLensFlareIterator, (w->GetLensFlares())); }>("cLensFlareIterator@ GetLensFlareIterator()");
   binding.Method<&cWorld::DestroyBillboard>("void DestroyBillboard(cBillboard@ apObject)");
   binding.Method<&cWorld::GetBillboard>("cBillboard@ GetBillboard(const tString&in asName)");
   binding.Method<&cWorld::CreateFogArea>("cFogArea@ CreateFogArea(const tString&in asName, bool abStatic)");
@@ -3771,6 +3822,11 @@ void cWorld::Reflect(IReflection& context) {
   binding.Method<&cWorld::GetEnvironmentParticlesActive>("bool GetEnvironmentParticlesActive()");
   binding.Method<&cWorld::GetEnvironmentParticles>("cEnvironmentParticles@ GetEnvironmentParticles(int i)");
   binding.Method<&cWorld::GetEnvironmentParticleNum>("int GetEnvironmentParticleNum()");
+  binding.Method<&cWorld::CreateBillboard>("cBillboard@ CreateBillboard(const tString&in asName, const cVector2f&in avSize, eBillboardType aType, const tString&in asMaterial, bool abStatic)");
+  binding.Adapter<[](cWorld* w, const tString& name, const tString& type, const cVector3f& size, bool removeWhenDead, bool) {
+    return w->CreateParticleSystem(name, type, size, removeWhenDead);
+  }>("cParticleSystem@ CreateParticleSystem( const tString&in asName, const tString&in asType, const cVector3f&in avSize, bool abRemoveWhenDead, bool abStatic)");
+  binding.Generic("void GetSubMeshEntityInArea(array<cSubMeshEntity@> &inout avObjects, const cVector3f&in avMin, const cVector3f&in avMax)", &WorldGetSubMeshEntityInArea);
   binding.Method<&cWorld::SetEnvironmentParticlesActive>("void SetEnvironmentParticlesActive(bool abX)");
   binding.Method<&cWorld::GetParticleSystem>("cParticleSystem@ GetParticleSystem(const tString&in asName)");
   binding.Method<&cWorld::ParticleSystemExists>("bool ParticleSystemExists(cParticleSystem@ apPS)");
@@ -3785,6 +3841,14 @@ void cWorld::Reflect(IReflection& context) {
   binding.Method<&cWorld::DestroySoundEntity>("void DestroySoundEntity(cSoundEntity@ apEntity)");
   binding.Method<&cWorld::GetSoundEntity>("cSoundEntity@ GetSoundEntity(const tString&in asName)");
   binding.Method<&cWorld::DestroyAllSoundEntities>("void DestroyAllSoundEntities()");
+  binding.Adapter<[](cWorld* w, cSoundEntity* sound) {
+    for (cSoundEntity* s : w->GetSoundEntities()) if (s == sound) return true;
+    return false;
+  }>("bool IsValid(cSoundEntity@ apEntity)");
+  binding.Adapter<[](cWorld* w, uint64_t id) -> iLight* {
+    for (iLight* l : w->GetLights()) if ((uint64_t)(uintptr_t)l == id) return l;
+    return nullptr;
+  }>("iLight@ GetLightFromID(tID aID)");
   binding.Method<&cWorld::SoundEntityExists>("bool SoundEntityExists(cSoundEntity@ apEntity, int alCreationID)");
   binding.Method<&cWorld::SetDepthOfFieldActive>("void SetDepthOfFieldActive(bool abX)");
   binding.Method<&cWorld::SetDepthOfFieldFocusStart>("void SetDepthOfFieldFocusStart(float afX)");

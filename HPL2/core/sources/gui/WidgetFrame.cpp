@@ -323,7 +323,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cWidgetFrame::OnDraw(float afTimeStep, cGuiClipRegion *apClipRegion)
+	void cWidgetFrame::OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		////////////////////////////////
 		// Borders
@@ -341,7 +341,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cWidgetFrame::OnDrawAfterClip(float afTimeStep, cGuiClipRegion *apClipRegion)
+	void cWidgetFrame::OnDrawAfterClip(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		////////////////////////////////
 		// Background

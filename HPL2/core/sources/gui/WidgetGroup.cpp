@@ -120,7 +120,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cWidgetGroup::OnDraw(float afTimeStep, cGuiClipRegion* apClipRegion)
+	void cWidgetGroup::OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		const cVector3f& vPos = GetGlobalPosition();
 		if(mbHeaderBreaksUpperBorder)
@@ -210,7 +210,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cWidgetGroup::OnDrawAfterClip(float afTimeStep, cGuiClipRegion* apClipRegion)
+	void cWidgetGroup::OnDrawAfterClip(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 	}
 

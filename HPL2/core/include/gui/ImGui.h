@@ -12,6 +12,7 @@
 #include "gui/ImGuiNavigation.h"
 #include "gui/ImGuiTypes.h"
 #include "gui/GuiTypes.h"
+#include "graphics/Image.h"
 #include "resources/ResourceBase.h"
 
 #include <cstdint>
@@ -385,9 +386,8 @@ namespace hpl {
 		std::vector<int> mvGroupPrevClips;
 		std::vector<int> mvClipStack;
 
-		// Recorded draws. A clip is a rectangle inside its parent clip (-1 =
-		// the set's base region): the set frees its child regions each frame,
-		// so DrawAll recreates them.
+		// Recorded draws. A clip is a rectangle inside its parent clip (-1 = no
+		// clipping).
 		struct cClipRect { int mlParent; cVector3f mvPos; cVector2f mvSize; };
 		struct cDrawInstance
 		{
@@ -431,6 +431,10 @@ namespace hpl {
 		cImGuiGaugeData mDefGauge;
 
 		std::map<tString, cGuiGfxElement*> m_mapGfx;
+		// Special textures can be replaced under the same name. Recorded draws
+		// may still point at the old element, so all of them are kept.
+		struct cSpecialGfx { SharedResourceHandle<Image> mpImage; eGuiMaterial mMaterial; cGuiGfxElement* mpGfx; };
+		std::vector<cSpecialGfx> mvSpecialGfx;
 		std::map<tString, SharedResourceHandle<iFontData>> m_mapFonts;
 		cVector2f mvTempSize = 0;
 		int mlDrawCount = 0;

@@ -24,6 +24,7 @@
 #include "math/MathTypes.h"
 #include "graphics/GraphicsTypes.h"
 
+#include "physics/PhysicsTypes.h"
 #include "resources/Resources.h"
 
 namespace tinyxml2 { class XMLElement; }
@@ -37,11 +38,18 @@ namespace hpl {
 	class cMeshEntity;
 	class cParticleSystem;
 	class cBillboard;
+	class cLensFlare;
 	class cBeam;
 	class cSoundEntity;
 	class iLight;
 	class iHapticShape;
 	class cBoneState;
+
+	//--------------------------------------------
+
+	// Reads a <Shape> of an .ent file. False if it has no usable size, offset or type.
+	bool LoadEntShape(tinyxml2::XMLElement *apShapeElem, const cVector3f &avScale,
+					  eCollideShapeType &aType, cVector3f &avSize, cMatrixf &a_mtxOffset);
 
 	//--------------------------------------------
 
@@ -116,6 +124,7 @@ namespace hpl {
 		std::vector<iLight*> mvLights;
 		std::vector<cParticleSystem*> mvParticleSystems;
 		std::vector<cBillboard*> mvBillboards;
+		std::vector<cLensFlare*> mvLensFlares;
 		std::vector<cBeam*> mvBeams;
 		std::vector<cSoundEntity*> mvSoundEntities;
 		

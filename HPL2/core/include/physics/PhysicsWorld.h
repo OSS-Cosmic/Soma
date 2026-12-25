@@ -246,6 +246,14 @@ namespace hpl {
 										cCollideData & aCollideData, int alMaxPoints,
 										bool abCorrectNormalDirection)=0;
 
+		/**
+		 * Line against one shape. Returns where it hits (0 = origin, 1 = end), above 1 for no hit.
+		 * \param abLocalRayPositions the positions are already in the shape's space
+		 */
+		virtual float CastRayOnShape(iCollideShape* apShape, const cMatrixf& a_mtxTransform,
+									const cVector3f& avOrigin, const cVector3f& avEnd,
+									cVector3f& avOutNormal, bool abLocalRayPositions)=0;
+
 		bool CheckShapeWorldCollision(	cVector3f *apPushVector,
 										iCollideShape* apShape, const cMatrixf& a_mtxTransform,
 										iPhysicsBody *apSkipBody=NULL, bool abSkipStatic=false,

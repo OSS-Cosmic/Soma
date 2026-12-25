@@ -163,6 +163,15 @@ namespace hpl {
 		cBoneState* GetBoneStateFromName(const tString &asName);
 		int GetBoneStateNum();
 
+		//Sockets: named nodes that follow a bone (HPL3 .ent <Socket>)
+		/** a_mtxLocalTransform is relative to the bone. abRescale drops the bone's scale. NULL if there is no such bone. */
+		cNode3D* AddSocket(const tString& asName, const tString& asAttachedBoneName, const cMatrixf& a_mtxLocalTransform, bool abRescale=true);
+		/** Also finds bones that are sockets by name ("Socket_<name>"). At the bone's current transform; NULL if missing. */
+		cNode3D* GetSocket(const tString& asName);
+		void ClearSockets();
+		int GetSocketNum(){ return (int)mvSockets.size();}
+		cNode3D* GetSocketFromIndex(int alIdx);
+
 		// Rest pose override (HPL3 map <Pose>): replaces the bind local transform of a bone
 		// wherever bones are reset before animation / skeleton physics.
 		void SetBonePoseLocal(int alIdx, const cMatrixf& a_mtxLocal);
@@ -341,6 +350,15 @@ namespace hpl {
 		size_t m_gpuBonesCapacity = 0;
 		uint32_t mlGpuBonesUploadedVersion = 0;
 		std::vector<cMatrixf> mvBonePose;
+
+		struct cSocket
+		{
+			std::unique_ptr<cNode3D> mpNode; // Not a child of the bone: those must all be bone states.
+			cBoneState *mpBone;
+			cMatrixf m_mtxLocal;
+			bool mbRescale;
+		};
+		std::vector<cSocket> mvSockets;
 
 		const cMatrixf& GetBoneRestLocal(int alIdx);
 

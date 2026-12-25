@@ -18,6 +18,7 @@
  */
 
 #include "gui/Gui.h"
+#include "system/Platform.h"
 #include "system/Trace.h"
 
 #include "graphics/Graphics.h"
@@ -536,6 +537,32 @@ namespace hpl {
 	//-----------------------------------------------------------------------
 
 	
+	void cGui::SetSpecialTexture(const tString& asName, const SharedResourceHandle<Image>& apImage)
+	{
+		m_mapSpecialTextures[asName].mpImage = apImage;
+	}
+
+	void cGui::RemoveSpecialTexture(const tString& asName)
+	{
+		m_mapSpecialTextures.erase(asName);
+	}
+
+	Image* cGui::UseSpecialTexture(const tString& asName)
+	{
+		auto it = m_mapSpecialTextures.find(asName);
+		if(it == m_mapSpecialTextures.end()) return NULL;
+		it->second.mlUseTime = cPlatform::GetApplicationTime();
+		return it->second.mpImage.Get();
+	}
+
+	unsigned long cGui::GetSpecialTextureUseTime(const tString& asName)
+	{
+		auto it = m_mapSpecialTextures.find(asName);
+		return it == m_mapSpecialTextures.end() ? 0 : it->second.mlUseTime;
+	}
+
+	//-----------------------------------------------------------------------
+
 	bool cGui::SendMousePos(const cVector2l &avPos, const cVector2l &avRel)
 	{
 		if(mpSetInFocus==NULL) return false;

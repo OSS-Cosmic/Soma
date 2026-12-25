@@ -115,7 +115,6 @@ project "ImGuiNavigationTests"
         ROOT .. "/HPL2/include",
         ROOT .. "/premake/config/common",
     }
-    mathlib_use()
     add_utest()
     add_test_postbuild()
 
@@ -131,7 +130,6 @@ project "ImGuiLayoutTests"
         ROOT .. "/HPL2/include",
         ROOT .. "/premake/config/common",
     }
-    mathlib_use()
     add_utest()
     add_test_postbuild()
 
@@ -155,12 +153,10 @@ project "TemporalCameraTests"
         ROOT .. "/HPL2/core/sources/graphics/StandardShadowCull.cpp",
     }
     -- StandardShadowCull.cpp shares its predicates with the cull compute shader
-    -- through soma/slang/StandardCull.h, and the frustum test compares itself
-    -- against MathLib's MvpToPlanes, so both include paths are required here.
+    -- through soma/slang/StandardCull.h, so both include paths are required here.
     removefiles { ROOT .. "/tests/graphics/ri_descriptor_builders.cpp" }
     includedirs { ROOT .. "/HPL2/core/include", ROOT .. "/soma/slang" }
     vulkan_includes()
-    mathlib_use()
     add_utest()
     add_test_postbuild()
     -- gmake2 drops postbuildcommands on kind "Utility" projects, so the python
@@ -275,7 +271,6 @@ project "StandardWaterReflectionTests"
         ROOT .. "/premake/config/common",
     }
     vulkan_includes()
-    mathlib_use()
     add_utest()
     add_test_postbuild()
 
@@ -302,7 +297,6 @@ project "ParticleCurveTests"
         ROOT .. "/premake/config/common",
     }
     vulkan_includes()
-    mathlib_use()
     add_utest()
     add_test_postbuild()
 

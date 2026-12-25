@@ -40,7 +40,6 @@ local function editor_includes(product)
     }
     deps_public_includes()
     vulkan_includes()
-    mathlib_use()
     defines { "USERDIR_RESOURCES", "RAPIDJSON_HAS_STDSTRING=1" }
     link_engine("game", product)
     filter "system:linux"
@@ -291,7 +290,6 @@ local function mshconverter_target(product)
         }
         deps_public_includes()
         vulkan_includes()
-        mathlib_use()
         link_engine("game", product)
         filter "system:linux"
             linkoptions { "-Wl,-rpath,'$$ORIGIN/libs'", "-Wl,-rpath,'$$ORIGIN'" }

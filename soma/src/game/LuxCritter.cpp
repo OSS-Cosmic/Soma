@@ -3,6 +3,7 @@
 
 #include "LuxEntityScript.h"
 #include "LuxMap.h"
+#include "LuxMapHelper.h"
 #include "LuxPlayer.h"
 #include "impl/Reflection.h"
 #include "scriptarray.h"
@@ -923,6 +924,23 @@ void cLuxCritter::Reflect(hpl::IReflection& context)
 	b.Adapter<[](C *c, const cVector3f& pos) { return c->GetDistanceToPos(pos, false); }>("float GetDistanceToPos(const cVector3f&in avPos)");
 	b.Adapter<[](C *c, const cVector3f& pos) { return c->GetDistanceToPos(pos, true); }>("float GetDistanceToPos2D(const cVector3f&in avPos)");
 
+	b.Adapter<[](C *c, const cVector3f &size, const cVector3f &offset, const cVector2f &damage, float force, float maxImpulse, int type,
+               float hitSpeed, int strength, bool agents, bool player, bool props, bool) {
+    cLuxShapeDamage data;
+    data.mfMinDamage = damage.x;
+    data.mfMaxDamage = damage.y;
+    data.mfForce = force;
+    data.mfMaxImpulse = maxImpulse;
+    data.mlDamageType = type;
+    data.mfHitSpeed = hitSpeed;
+    data.mlStrength = strength;
+    data.mbCheckAgents = agents;
+    data.mbCheckPlayer = player;
+    data.mbCheckProps = props;
+    data.msSource = c->GetName();
+    // Retail uses only the forward part of the offset, and never kills: abLethalForPlayer is ignored.
+    Interface<cLuxBase>::Get()->mpMapHelper->BoxDamage(size, c->GetMainBody()->GetLocalPosition(), c->mvForward, offset.z, data);
+  }>("void DoDamageBox(const cVector3f&in avSize, const cVector3f&in avLocalOffset, const cVector2f&in avMinMaxDamage, float afForce, float afMaxImpulse, int aDamageType, float afHitSpeed=2, int alStrength=0, bool abCheckAgents=false, bool abCheckPlayer=true, bool abCheckProps=true, bool abLethalForPlayer=true)");
 	b.Adapter<[](C *c, bool x) { c->mbTestCollision = x; }>("void SetTestCollision(bool abX)");
 	b.Adapter<[](C *c) { return c->mbTestCollision; }>("bool GetTestCollision()");
 	b.Adapter<[](C *c, bool x) { c->mbUseRayCollision = x; }>("void SetUseRayCollision(bool abX)");

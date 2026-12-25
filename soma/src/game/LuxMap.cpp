@@ -351,6 +351,23 @@ void cLuxMap::StopSoundscapes()
 	mlCurrentRoom = -1;
 }
 
+// Retail cLuxSoundscapeHandler::UpdateCharBodyAreas: unlike the background sound,
+// which follows the camera, this is about the areas the player's body touches.
+void cLuxMap::UpdateSoundPrefix()
+{
+	const cLuxSoundscapeRoom *pBest = NULL;
+	for(const cLuxSoundscapeRoom& room : mvRooms)
+	{
+		if(pBest && room.prefixPriority <= pBest->prefixPriority) continue;
+		auto *pArea = static_cast<iLuxArea*>(GetEntityByID(room.id, eLuxEntityType_Area));
+		if(	pArea && pArea->IsActive() && pArea->GetBody() &&
+			Interface<cLuxBase>::Get()->mpPlayer->CheckBodyCollision(pArea->GetBody(), this)) pBest = &room;
+	}
+	msSoundPrefix = pBest ? pBest->prefix : "";
+}
+
+//-----------------------------------------------------------------------
+
 void cLuxMap::UpdateSoundscapes(float dt)
 {
 	if(mvRooms.empty()) return;
@@ -468,6 +485,14 @@ void cLuxMap::Update(float afTimeStep)
 	UpdateTimers(afTimeStep);
 	
 	UpdateToBeDesotroyedEntities(true);	
+	{ // TEMP_TEST_SCRIPT
+		struct cLine { float a, b; bool done; tString code; };
+		static std::vector<cLine> vLines; static bool bInit = false; static float fT = 0; fT += afTimeStep;
+		if(!bInit) { bInit = true;
+			if(const char *f = std::getenv("HPL_TEMP_SCRIPT")) if(FILE *h = fopen(f, "r")) { char b[4096];
+				while(fgets(b, sizeof(b), h)) { cLine l{0,0,false,""}; int n = 0; if(sscanf(b, "%f %f %n", &l.a, &l.b, &n) >= 2) { l.code = b + n; vLines.push_back(l); } } fclose(h); } }
+		for(auto &l : vLines) if(!l.done && fT >= l.a) { if(fT >= l.b) l.done = true; if(l.b <= l.a) HPL_Info("Game", "TEMPTEST %.1f %s", fT, l.code.c_str()); RunScript(l.code); }
+	} // TEMP_TEST_SCRIPT_END
 
 	////////////////////////////////////
 	// Iterate entities
@@ -494,6 +519,7 @@ void cLuxMap::Update(float afTimeStep)
 	}
 
 	UpdateLampLightConnections(afTimeStep);
+	UpdateSoundPrefix();
 	UpdateSoundscapes(afTimeStep);
 
 	RunUpdateCallback(afTimeStep);

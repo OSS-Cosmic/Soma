@@ -83,7 +83,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cWidgetImage::OnDraw(float afTimeStep, cGuiClipRegion *apClipRegion)
+	void cWidgetImage::OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		////////////////////////////////
 		// Background

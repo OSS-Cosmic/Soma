@@ -19,6 +19,7 @@ void cConfigFile::Reflect(IReflection& context) {
   binding.Method<&cConfigFile::SetVector3f>("void SetVector3f(const tString&in asLevel, const tString&in asName, const cVector3f&in avVal)");
   binding.Method<&cConfigFile::SetVector2l>("void SetVector2l(const tString&in asLevel, const tString&in asName, const cVector2l&in avVal)");
   binding.Method<&cConfigFile::SetVector3l>("void SetVector3l(const tString&in asLevel, const tString&in asName, const cVector3l&in avVal)");
+  binding.Method<&cConfigFile::EraseValue>("void EraseValue(const tString&in asLevel, const tString&in asName)");
   binding.Method<&cConfigFile::GetString>("tString GetString(const tString&in asLevel, const tString&in asName, const tString&in asDefault)");
   binding.Method<&cConfigFile::GetStringW>("tWString GetStringW(const tString&in asLevel, const tString&in asName, const tWString&in asDefault)");
   binding.Method<&cConfigFile::GetInt>("int GetInt(const tString&in asLevel, const tString&in asName, int alDefault)");

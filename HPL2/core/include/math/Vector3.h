@@ -25,37 +25,37 @@
 
 namespace hpl {
 
-	template <class T> 	class cVector3 {
+	class cVector3f {
 	public:
 		
 		union{
 			struct {
-				T x,y,z;
+				float x,y,z;
 			};
-			T v[3];
+			float v[3];
 		};
 
 		//////////////////////////////////////////
 		// Constructors
 		/////////////////////////////////////////
-		cVector3() : x(0),y(0),z(0)
+		cVector3f() : x(0),y(0),z(0)
 		{}
-		cVector3(T afVal) : x(afVal),y(afVal),z(afVal)
+		cVector3f(float afVal) : x(afVal),y(afVal),z(afVal)
 		{}
-		cVector3(T afX, T afY, T afZ) : x(afX),y(afY),z(afZ)
-		{}
-
-		cVector3(cVector3<T> const &avVec) : x(avVec.x), y(avVec.y), z(avVec.z)
+		cVector3f(float afX, float afY, float afZ) : x(afX),y(afY),z(afZ)
 		{}
 
-		cVector3(cVector2<T> const &avVec) : x(avVec.x), y(avVec.y),z(0)
+		cVector3f(cVector3f const &avVec) : x(avVec.x), y(avVec.y), z(avVec.z)
+		{}
+
+		cVector3f(cVector2f const &avVec) : x(avVec.x), y(avVec.y),z(0)
 		{}
 
 		//////////////////////////////////////////
 		// Copy
 		/////////////////////////////////////////
 
-		inline cVector3<T>& operator=(const cVector3<T> &aVec)
+		inline cVector3f& operator=(const cVector3f &aVec)
 		{
 			x = aVec.x;
 			y = aVec.y;
@@ -63,14 +63,14 @@ namespace hpl {
 			return *this;
 		}
 
-		inline cVector3<T>& operator=(const cVector2<T> &aVec)
+		inline cVector3f& operator=(const cVector2f &aVec)
 		{
 			x = aVec.x;
 			y = aVec.y;
 			return *this;
 		}
 
-		inline cVector3<T>& operator=(const T aVal)
+		inline cVector3f& operator=(const float aVal)
 		{
 			x = aVal;
 			y = aVal;
@@ -82,26 +82,26 @@ namespace hpl {
 		// Boolean
 		/////////////////////////////////////////
 
-		inline bool operator==(const cVector3<T> &aVec) const
+		inline bool operator==(const cVector3f &aVec) const
 		{
 			if(x == aVec.x && y==aVec.y && z==aVec.z)return true;
 			else return false;
 		}
 
-		inline bool operator!=(const cVector3<T> &aVec) const
+		inline bool operator!=(const cVector3f &aVec) const
 		{
 			if(x == aVec.x && y==aVec.y && z==aVec.z)return false;
 			else return true;
 		}
 
-		inline bool operator<(const cVector3<T> &aVec) const
+		inline bool operator<(const cVector3f &aVec) const
 		{
 			if(x != aVec.x) return x < aVec.x;
 			if(y != aVec.y) return y < aVec.y;
 			return z < aVec.z;
 		}
 
-		inline bool operator>(const cVector3<T> &aVec) const
+		inline bool operator>(const cVector3f &aVec) const
 		{
 			if(x != aVec.x) return x > aVec.x;
 			if(y != aVec.y) return y > aVec.y;
@@ -112,43 +112,43 @@ namespace hpl {
 		// Vector3 Arithmetic
 		/////////////////////////////////////////
 
-		inline cVector3<T> operator+(const cVector3<T> &aVec) const
+		inline cVector3f operator+(const cVector3f &aVec) const
 		{
-			cVector3<T> vec;
+			cVector3f vec;
 			vec.x = x + aVec.x;
 			vec.y = y + aVec.y;
 			vec.z = z + aVec.z;
 			return vec;
 		}
 
-		inline cVector3<T> operator-(const cVector3<T> &aVec) const
+		inline cVector3f operator-(const cVector3f &aVec) const
 		{
-			cVector3<T> vec;
+			cVector3f vec;
 			vec.x = x - aVec.x;
 			vec.y = y - aVec.y;
 			vec.z = z - aVec.z;
 			return vec;
 		}
 
-		inline cVector3<T> operator*(const cVector3<T> &aVec) const
+		inline cVector3f operator*(const cVector3f &aVec) const
 		{
-			cVector3<T> vec;
+			cVector3f vec;
 			vec.x = x * aVec.x;
 			vec.y = y * aVec.y;
 			vec.z = z * aVec.z;
 			return vec;
 		}
 
-		inline cVector3<T> operator/(const cVector3<T> &aVec) const
+		inline cVector3f operator/(const cVector3f &aVec) const
 		{
-			cVector3<T> vec;
+			cVector3f vec;
 			vec.x = x / aVec.x;
 			vec.y = y / aVec.y;
 			vec.z = z / aVec.z;
 			return vec;
 		}
 
-		inline cVector3<T>& operator-=(const cVector3<T>  &aVec)
+		inline cVector3f& operator-=(const cVector3f  &aVec)
 		{
 			x-=aVec.x;
 			y-=aVec.y;
@@ -156,7 +156,7 @@ namespace hpl {
 			return *this;
 		}
 
-		inline cVector3<T>& operator+=(const cVector3<T> &aVec)
+		inline cVector3f& operator+=(const cVector3f &aVec)
 		{
 			x+=aVec.x;
 			y+=aVec.y;
@@ -164,7 +164,7 @@ namespace hpl {
 			return *this;
 		}
 
-		inline cVector3<T>& operator*=(const cVector3<T>  &aVec)
+		inline cVector3f& operator*=(const cVector3f  &aVec)
 		{
 			x*=aVec.x;
 			y*=aVec.y;
@@ -172,7 +172,7 @@ namespace hpl {
 			return *this;
 		}
 
-		inline cVector3<T>& operator/=(const cVector3<T> &aVec)
+		inline cVector3f& operator/=(const cVector3f &aVec)
 		{
 			x/=aVec.x;
 			y/=aVec.y;
@@ -184,64 +184,64 @@ namespace hpl {
 		// Vector2 Arithmetic
 		/////////////////////////////////////////
 
-		inline cVector3<T> operator+(const cVector2<T> &aVec) const
+		inline cVector3f operator+(const cVector2f &aVec) const
 		{
-			cVector3<T> vec;
+			cVector3f vec;
 			vec.x = x + aVec.x;
 			vec.y = y + aVec.y;
 			vec.z = z;
 			return vec;
 		}
 
-		inline cVector3<T> operator-(const cVector2<T> &aVec) const
+		inline cVector3f operator-(const cVector2f &aVec) const
 		{
-			cVector3<T> vec;
+			cVector3f vec;
 			vec.x = x - aVec.x;
 			vec.y = y - aVec.y;
 			vec.z = z;
 			return vec;
 		}
 
-		inline cVector3<T> operator*(const cVector2<T> &aVec) const
+		inline cVector3f operator*(const cVector2f &aVec) const
 		{
-			cVector3<T> vec;
+			cVector3f vec;
 			vec.x = x * aVec.x;
 			vec.y = y * aVec.y;
 			vec.z = z;
 			return vec;
 		}
 
-		inline cVector3<T> operator/(const cVector2<T> &aVec) const
+		inline cVector3f operator/(const cVector2f &aVec) const
 		{
-			cVector3<T> vec;
+			cVector3f vec;
 			vec.x = x / aVec.x;
 			vec.y = y / aVec.y;
 			vec.z = z;
 			return vec;
 		}
 
-		inline cVector3<T>& operator-=(const cVector2<T>  &aVec)
+		inline cVector3f& operator-=(const cVector2f  &aVec)
 		{
 			x-=aVec.x;
 			y-=aVec.y;
             return *this;
 		}
 
-		inline cVector3<T>& operator+=(const cVector2<T> &aVec)
+		inline cVector3f& operator+=(const cVector2f &aVec)
 		{
 			x+=aVec.x;
 			y+=aVec.y;
 			return *this;
 		}
 
-		inline cVector3<T>& operator*=(const cVector2<T>  &aVec)
+		inline cVector3f& operator*=(const cVector2f  &aVec)
 		{
 			x*=aVec.x;
 			y*=aVec.y;
 			return *this;
 		}
 
-		inline cVector3<T>& operator/=(const cVector2<T> &aVec)
+		inline cVector3f& operator/=(const cVector2f &aVec)
 		{
 			x/=aVec.x;
 			y/=aVec.y;
@@ -252,36 +252,36 @@ namespace hpl {
 		// Single Float Arithmetic
 		/////////////////////////////////////////
 
-		inline cVector3<T> operator/(const T &aVal) const
+		inline cVector3f operator/(const float &aVal) const
 		{
-			cVector3<T> vec;
+			cVector3f vec;
 			vec.x = x / aVal;
 			vec.y = y / aVal;
 			vec.z = z / aVal;
 			return vec;
 		}
 
-		inline cVector3<T> operator*(const T &aVal) const
+		inline cVector3f operator*(const float &aVal) const
 		{
-			cVector3<T> vec;
+			cVector3f vec;
 			vec.x = x * aVal;
 			vec.y = y * aVal;
 			vec.z = z * aVal;
 			return vec;
 		}
 
-		inline cVector3<T> operator+(const T &aVal) const
+		inline cVector3f operator+(const float &aVal) const
 		{
-			cVector3<T> vec;
+			cVector3f vec;
 			vec.x = x + aVal;
 			vec.y = y + aVal;
 			vec.z = z + aVal;
 			return vec;
 		}
 
-		cVector3<T> operator-(const T &aVal) const
+		cVector3f operator-(const float &aVal) const
 		{
-			cVector3<T> vec;
+			cVector3f vec;
 			vec.x = x - aVal;
 			vec.y = y - aVal;
 			vec.z = z - aVal;
@@ -292,35 +292,34 @@ namespace hpl {
 		// Methods 
 		/////////////////////////////////////////
 		
-		inline void FromVec(const T *apVec)
+		inline void FromVec(const float *apVec)
 		{
 			x = apVec[0];
 			y = apVec[1];
 			z = apVec[2];
 		}
 
-		inline T Length() const
+		inline float Length() const
 		{
 			return sqrt( x * x + y * y +  z * z);
 		}
 
-		inline T SqrLength() const
+		inline float SqrLength() const
 		{
 			return x * x + y * y +  z * z;
 		}
 
 		/**
-		* Only use this on double or float vectors
 		* \return Length of Vector
 		*/
-		T Normalize()
+		float Normalize()
 		{
-			T length  = std::sqrt( x * x + y * y +  z * z);
+			float length  = std::sqrt( x * x + y * y +  z * z);
 
 			// Will also work for zero-sized vectors, but will change nothing
 			if ( length > 1e-08 )
 			{
-				T InvLength = 1.0f / length;
+				float InvLength = 1.0f / length;
 				x *= InvLength;
 				y *= InvLength;
 				z *= InvLength;
@@ -347,6 +346,316 @@ namespace hpl {
 			return str;
 		}
 	};
+
+	//-------------------------------------------
+
+	class cVector3l {
+	public:
+		
+		union{
+			struct {
+				int x,y,z;
+			};
+			int v[3];
+		};
+
+		//////////////////////////////////////////
+		// Constructors
+		/////////////////////////////////////////
+		cVector3l() : x(0),y(0),z(0)
+		{}
+		cVector3l(int afVal) : x(afVal),y(afVal),z(afVal)
+		{}
+		cVector3l(int afX, int afY, int afZ) : x(afX),y(afY),z(afZ)
+		{}
+
+		cVector3l(cVector3l const &avVec) : x(avVec.x), y(avVec.y), z(avVec.z)
+		{}
+
+		cVector3l(cVector2l const &avVec) : x(avVec.x), y(avVec.y),z(0)
+		{}
+
+		//////////////////////////////////////////
+		// Copy
+		/////////////////////////////////////////
+
+		inline cVector3l& operator=(const cVector3l &aVec)
+		{
+			x = aVec.x;
+			y = aVec.y;
+			z = aVec.z;
+			return *this;
+		}
+
+		inline cVector3l& operator=(const cVector2l &aVec)
+		{
+			x = aVec.x;
+			y = aVec.y;
+			return *this;
+		}
+
+		inline cVector3l& operator=(const int aVal)
+		{
+			x = aVal;
+			y = aVal;
+			z = aVal;
+			return *this;
+		}
+
+		//////////////////////////////////////////
+		// Boolean
+		/////////////////////////////////////////
+
+		inline bool operator==(const cVector3l &aVec) const
+		{
+			if(x == aVec.x && y==aVec.y && z==aVec.z)return true;
+			else return false;
+		}
+
+		inline bool operator!=(const cVector3l &aVec) const
+		{
+			if(x == aVec.x && y==aVec.y && z==aVec.z)return false;
+			else return true;
+		}
+
+		inline bool operator<(const cVector3l &aVec) const
+		{
+			if(x != aVec.x) return x < aVec.x;
+			if(y != aVec.y) return y < aVec.y;
+			return z < aVec.z;
+		}
+
+		inline bool operator>(const cVector3l &aVec) const
+		{
+			if(x != aVec.x) return x > aVec.x;
+			if(y != aVec.y) return y > aVec.y;
+			return z > aVec.z;
+		}
+
+		//////////////////////////////////////////
+		// Vector3 Arithmetic
+		/////////////////////////////////////////
+
+		inline cVector3l operator+(const cVector3l &aVec) const
+		{
+			cVector3l vec;
+			vec.x = x + aVec.x;
+			vec.y = y + aVec.y;
+			vec.z = z + aVec.z;
+			return vec;
+		}
+
+		inline cVector3l operator-(const cVector3l &aVec) const
+		{
+			cVector3l vec;
+			vec.x = x - aVec.x;
+			vec.y = y - aVec.y;
+			vec.z = z - aVec.z;
+			return vec;
+		}
+
+		inline cVector3l operator*(const cVector3l &aVec) const
+		{
+			cVector3l vec;
+			vec.x = x * aVec.x;
+			vec.y = y * aVec.y;
+			vec.z = z * aVec.z;
+			return vec;
+		}
+
+		inline cVector3l operator/(const cVector3l &aVec) const
+		{
+			cVector3l vec;
+			vec.x = x / aVec.x;
+			vec.y = y / aVec.y;
+			vec.z = z / aVec.z;
+			return vec;
+		}
+
+		inline cVector3l& operator-=(const cVector3l  &aVec)
+		{
+			x-=aVec.x;
+			y-=aVec.y;
+			z-=aVec.z;
+			return *this;
+		}
+
+		inline cVector3l& operator+=(const cVector3l &aVec)
+		{
+			x+=aVec.x;
+			y+=aVec.y;
+			z+=aVec.z;
+			return *this;
+		}
+
+		inline cVector3l& operator*=(const cVector3l  &aVec)
+		{
+			x*=aVec.x;
+			y*=aVec.y;
+			z*=aVec.z;
+			return *this;
+		}
+
+		inline cVector3l& operator/=(const cVector3l &aVec)
+		{
+			x/=aVec.x;
+			y/=aVec.y;
+			z/=aVec.z;
+			return *this;
+		}
+		
+		//////////////////////////////////////////
+		// Vector2 Arithmetic
+		/////////////////////////////////////////
+
+		inline cVector3l operator+(const cVector2l &aVec) const
+		{
+			cVector3l vec;
+			vec.x = x + aVec.x;
+			vec.y = y + aVec.y;
+			vec.z = z;
+			return vec;
+		}
+
+		inline cVector3l operator-(const cVector2l &aVec) const
+		{
+			cVector3l vec;
+			vec.x = x - aVec.x;
+			vec.y = y - aVec.y;
+			vec.z = z;
+			return vec;
+		}
+
+		inline cVector3l operator*(const cVector2l &aVec) const
+		{
+			cVector3l vec;
+			vec.x = x * aVec.x;
+			vec.y = y * aVec.y;
+			vec.z = z;
+			return vec;
+		}
+
+		inline cVector3l operator/(const cVector2l &aVec) const
+		{
+			cVector3l vec;
+			vec.x = x / aVec.x;
+			vec.y = y / aVec.y;
+			vec.z = z;
+			return vec;
+		}
+
+		inline cVector3l& operator-=(const cVector2l  &aVec)
+		{
+			x-=aVec.x;
+			y-=aVec.y;
+            return *this;
+		}
+
+		inline cVector3l& operator+=(const cVector2l &aVec)
+		{
+			x+=aVec.x;
+			y+=aVec.y;
+			return *this;
+		}
+
+		inline cVector3l& operator*=(const cVector2l  &aVec)
+		{
+			x*=aVec.x;
+			y*=aVec.y;
+			return *this;
+		}
+
+		inline cVector3l& operator/=(const cVector2l &aVec)
+		{
+			x/=aVec.x;
+			y/=aVec.y;
+			return *this;
+		}
+
+		//////////////////////////////////////////
+		// Single Float Arithmetic
+		/////////////////////////////////////////
+
+		inline cVector3l operator/(const int &aVal) const
+		{
+			cVector3l vec;
+			vec.x = x / aVal;
+			vec.y = y / aVal;
+			vec.z = z / aVal;
+			return vec;
+		}
+
+		inline cVector3l operator*(const int &aVal) const
+		{
+			cVector3l vec;
+			vec.x = x * aVal;
+			vec.y = y * aVal;
+			vec.z = z * aVal;
+			return vec;
+		}
+
+		inline cVector3l operator+(const int &aVal) const
+		{
+			cVector3l vec;
+			vec.x = x + aVal;
+			vec.y = y + aVal;
+			vec.z = z + aVal;
+			return vec;
+		}
+
+		cVector3l operator-(const int &aVal) const
+		{
+			cVector3l vec;
+			vec.x = x - aVal;
+			vec.y = y - aVal;
+			vec.z = z - aVal;
+			return vec;
+		}
+
+		//////////////////////////////////////////
+		// Methods 
+		/////////////////////////////////////////
+		
+		inline void FromVec(const int *apVec)
+		{
+			x = apVec[0];
+			y = apVec[1];
+			z = apVec[2];
+		}
+
+		inline int Length() const
+		{
+			return sqrt( x * x + y * y +  z * z);
+		}
+
+		inline int SqrLength() const
+		{
+			return x * x + y * y +  z * z;
+		}
+
+
+		//////////////////////////////////////////
+		// Printing
+		/////////////////////////////////////////
+
+		tString ToString() const{
+			char buf[512];
+			sprintf(buf,"%d : %d : %d",x,y,z);
+			tString str = buf;
+			return str;
+		}
+
+		tString ToFileString() const{
+			char buf[512];
+			sprintf(buf,"%d %d %d",x,y,z);
+			tString str = buf;
+			return str;
+		}
+	};
+
+	// Scripts, serialization and vertex data depend on these layouts.
+	static_assert(sizeof(cVector3f) == 12);
+	static_assert(sizeof(cVector3l) == 12);
 
 };
 #endif // HPL_VECTOR3_H

@@ -34,6 +34,7 @@ namespace hpl {
 	class iEntity3D;
 	class iLight;
 	class cBillboard;
+	class cLensFlare;
 	class cSoundEntity;
 	class cParticleSystem;
 	class cWorld;
@@ -98,6 +99,8 @@ namespace hpl {
 		static cLightExcludeBox* LoadLightExclude(tinyxml2::XMLElement* apElement, const tString& asNamePrefix, cWorld *apWorld);
 		static cParticleSystem* LoadParticleSystem(tinyxml2::XMLElement* apElement, const tString& asNamePrefix, cWorld *apWorld);
 		static cSoundEntity* LoadSound(tinyxml2::XMLElement* apElement, const tString& asNamePrefix, cWorld *apWorld);
+		static cLensFlare* LoadLensFlare(tinyxml2::XMLElement* apElement, const tString& asNamePrefix, cWorld *apWorld, cResources *apResources);
+
 		static cBillboard* LoadBillboard(	tinyxml2::XMLElement* apElement, const tString& asNamePrefix, cWorld *apWorld, cResources *apResources, bool abStatic,
 											tEFL_LightBillboardConnectionList *apLightBillboardList=NULL);
 		static iLight* LoadLight(tinyxml2::XMLElement* apElement, const tString& asNamePrefix, cWorld *apWorld, cResources *apResources, bool abStatic);

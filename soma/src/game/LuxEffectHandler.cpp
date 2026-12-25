@@ -18,6 +18,7 @@
  */
 
 #include "LuxEffectHandler.h"
+#include "LuxEffectRenderer.h"
 #include "system/Trace.h"
 #include "LuxScriptEffect.h"
 #include "Hpl3ScriptApi.h"
@@ -1426,6 +1427,11 @@ void cLuxEffectHandler::Reflect(hpl::IReflection& context)
 		HPL_Info("Game", "TEMP_BLACK_TRACE: FadeOut(%g) from %s", afTime, hpl3script::ScriptCallerInfo().c_str());
 		if (h->mpFade) h->mpFade->FadeOut(afTime);
 	}>("void FadeOut(float afTime)");
+	handler.Adapter<[](cLuxEffectHandler*, iLuxEntity* e, float afAlpha, float afY) {
+		cMeshEntity *pMesh = e ? e->GetMeshEntity() : NULL;
+		for(int i=0; pMesh && i<pMesh->GetSubMeshEntityNum(); ++i)
+			Interface<cLuxBase>::Get()->mpEffectRenderer->AddSweepGlow(pMesh->GetSubMeshEntity(i), afAlpha, afY);
+	}>("void AddGlowObject(iLuxEntity@ apEntity, float afAlpha, float afY)");
 	handler.Adapter<[](cLuxEffectHandler* h) { return h->mpFade && h->mpFade->IsFading(); }>("bool IsFading()");
 	handler.Adapter<[](cLuxEffectHandler* h) { return h->mpFade ? h->mpFade->GetAlpha() : 0.0f; }>("float GetFadeAlpha()");
 }

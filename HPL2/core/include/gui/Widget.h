@@ -65,7 +65,7 @@ public:
   // General
   void Update(float afTimeStep);
 
-  void Draw(float afTimeStep, cGuiClipRegion *apClipRegion);
+  void Draw(float afTimeStep, const cGuiClipRegion& aClipRegion);
 
   bool ProcessMessage(eGuiMessage aMessage, const cGuiMessageData &aData,
                       bool abSkipVisCheck = false,
@@ -203,8 +203,8 @@ protected:
 
   virtual void OnInit() {}
 
-  virtual void OnDraw(float afTimeStep, cGuiClipRegion *apClipRegion) {}
-  virtual void OnDrawAfterClip(float afTimeStep, cGuiClipRegion *apClipRegion) {
+  virtual void OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion) {}
+  virtual void OnDrawAfterClip(float afTimeStep, const cGuiClipRegion& aClipRegion) {
   }
 
   virtual void OnUpdate(float afTimeStep) {}

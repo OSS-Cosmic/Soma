@@ -25,4 +25,7 @@ MTLC_EXTERN_C void mtlc_command_queue_add_residency_set(struct mtlc_command_queu
 MTLC_EXTERN_C void mtlc_command_queue_remove_residency_set(struct mtlc_command_queue self,
                                                            struct mtlc_residency_set set);
 
+// The texture a view was created from; nil for a texture that is not a view.
+MTLC_EXTERN_C struct mtlc_texture mtlc_texture_parent_texture(struct mtlc_texture self);
+
 #endif // MTLC_METAL_RESIDENCY_H

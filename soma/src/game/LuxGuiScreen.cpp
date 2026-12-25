@@ -155,7 +155,7 @@ bool cLuxGuiScreen::Setup(iLuxEntity *apEntity) {
     cMaterialManager *pMatMgr =
         Interface<cEngine>::Get()->GetResources()->GetMaterialManager();
     tString sName = "PropScreen_" + apEntity->GetName() + "_" + msSubMesh;
-    mpMaterial = pMatMgr->CreateCustomMaterial(sName, pSource->GetType());
+    mpMaterial = pMatMgr->CreateCustomMaterial(sName, pSource->GetMaterialID());
     cMaterial *pMat = mpMaterial.Get();
     pMat->Data() = pSource->Data();
     pMat->SetBlendMode(pSource->GetBlendMode());

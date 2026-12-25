@@ -28,22 +28,20 @@ struct StandardDrawIndirect {
 // Extract the six world-space frustum planes of a view-projection matrix.
 //
 // `viewProjRowMajor` is an hpl cMatrixf in its native row-major order (what
-// cFrustum stores before cMath::ToFloatTranspose4x4 hands it to MathLib). The
-// output is normalized, inward-positive, and in ml's plane order -- left,
-// right, bottom, top, near, far -- so it is interchangeable with what
-// ml::MvpToPlanes(ml::STYLE_D3D, ...) produces for the same matrix. That
-// equivalence is the whole claim of this change: the GPU runs the test the CPU
-// used to run, relocated, not a lookalike.
+// cFrustum stores, not the transposed copy uploaded to shaders). The
+// output is normalized, inward-positive, and ordered left, right, bottom, top,
+// near, far. cRenderableSet::QueryFrustum and the GPU cull both consume it, so
+// the CPU and GPU run the same test.
 //
 // Writes 24 floats: 6 planes x (nx, ny, nz, d), the layout of
 // StandardCullTile::planes.
 //
-// Returns MathLib's reversed-Z verdict, which is the heuristic |near.w| >
+// Returns the reversed-Z verdict, which is the heuristic |near.w| >
 // |far.w| rather than a real property of the projection: it also fires for an
 // ordinary standard-Z camera far from the origin looking away from it, and it
 // swaps the near and far entries when it does. That is reproduced deliberately,
-// because ml::PLANES_NO_FAR drops the last plane by index, so diverging here
-// would drop a different plane than the CPU path used to.
+// because a plane count of 5 drops the last plane by index, so changing it here
+// would change which plane is dropped.
 bool StandardExtractFrustumPlanes(const float viewProjRowMajor[16], float outPlanes[24]);
 
 // Neutralize the far plane of an extracted plane set.

@@ -250,7 +250,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cWidgetNodeTree::OnDraw(float afTimeStep, cGuiClipRegion* apClipRegion)
+	void cWidgetNodeTree::OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		cVector3f vPos = GetGlobalPosition();
 

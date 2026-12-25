@@ -580,7 +580,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cWidgetTextBox::OnDraw(float afTimeStep, cGuiClipRegion *apClipRegion)
+	void cWidgetTextBox::OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		////////////////////////////////
 		// Text

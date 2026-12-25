@@ -73,6 +73,7 @@ private:
 	std::vector<iLight*> mvLights;
 	std::vector<cParticleSystem*> mvParticleSystems;
 	std::vector<cBillboard*> mvBillboards;
+	std::vector<cLensFlare*> mvLensFlares;
 	std::vector<cBeam*> mvBeams;
 	std::vector<cSoundEntity*> mvSoundEntities;
 };

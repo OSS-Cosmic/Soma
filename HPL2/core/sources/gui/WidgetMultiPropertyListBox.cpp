@@ -139,7 +139,7 @@ namespace hpl {
 
 	//-------------------------------------------------------------------------------
 
-	void cWidgetMultiPropertyListBox::DrawItems(float afTimeStep, cGuiClipRegion* apClipRegion)
+	void cWidgetMultiPropertyListBox::DrawItems(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		cVector3f vPosition = GetGlobalPosition();
 		vPosition.z += mfBackgroundZ+0.01f;
@@ -152,14 +152,14 @@ namespace hpl {
 
 		/////////////////////////////
 		// Sets up column clipping
-		std::vector<cGuiClipRegion*> pRegion;
+		std::vector<cGuiClipRegion> vRegions;
 		for(size_t i=0; i<mvColumns.size();++i)
 		{
 			cWidgetLabel* pCol = mvColumns[i];
 			cVector3f vPos = pCol->GetGlobalPosition();
 			cVector2f vSize = cVector2f(pCol->GetSize().x, mvSize.y);
 			
-			pRegion.push_back( apClipRegion->CreateChild(vPos, vSize) );
+			vRegions.push_back( aClipRegion.Intersect(vPos, vSize) );
 		}
 
 		/////////////////////////////
@@ -193,7 +193,7 @@ namespace hpl {
 				if(pProp==NULL)
 					continue;
 
-				mpSet->SetCurrentClipRegion(pRegion[j]);
+				mpSet->SetCurrentClipRegion(vRegions[j]);
 
 				////////////////////////////////////////////
 				// Draw property according to type (image or string)
@@ -210,7 +210,7 @@ namespace hpl {
 					break;
 				}
 
-				mpSet->SetCurrentClipRegion(apClipRegion);
+				mpSet->SetCurrentClipRegion(aClipRegion);
 			}
 			vPosition.y += mvDefaultFontSize.y+2;
 		}

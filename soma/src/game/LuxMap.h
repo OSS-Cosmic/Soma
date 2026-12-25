@@ -35,6 +35,8 @@ struct cLuxSoundscapeRoom
 	tString background;
 	float volume, fadeIn, fadeOut, spotIn, spotOut;
 	tStringVec inside, outside;
+	tString prefix; //part of the player's footstep sound names
+	int prefixPriority;
 };
 
 //----------------------------------------------
@@ -97,6 +99,8 @@ public:
 	void OnEnter(bool abRunScript, bool abFirstTime);
 	void OnLeave(bool abRunScript);
 	void AddSoundscape(const cLuxSoundscapeRoom& room) { mvRooms.push_back(room); }
+	/** Footstep variant ("small_room") of the soundscape areas the player stands in; empty for none. */
+	const tString& GetCurrentSoundPrefix(){ return msSoundPrefix;}
 	
 	void Update(float afTimeStep);
 	/** Runs after the physics step: puts attached props and areas where their parents are now. */
@@ -210,6 +214,7 @@ public:
 	void SetTimerPaused(const tString& asName, bool abPaused);
 	void RestartCurrentTimer(float afNewTime=-1);
 	cLuxEventTimer* GetTimer(const tString& asName);
+	const tLuxEventTimerList& GetTimers() const { return mlstTimers;}
 	// The timer whose callback is running goes first, then the others; logs an error if there is none.
 	cLuxEventTimer* GetTimerForUserVar(const tString& asName);
 	
@@ -234,6 +239,7 @@ public:
 	
 private:
 	void UpdateSoundscapes(float dt);
+	void UpdateSoundPrefix();
 	void StopSoundscapes();
 	struct Background {
 		iSoundEvent* event;
@@ -244,6 +250,7 @@ private:
 	std::map<tString, float> mActiveSpots;
 	std::set<tString> mMissingSounds;
 	int mlCurrentRoom = -1;
+	tString msSoundPrefix;
 
 	int GetFreeEntityID();
 

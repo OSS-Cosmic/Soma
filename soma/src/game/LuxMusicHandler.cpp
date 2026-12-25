@@ -89,7 +89,9 @@ void cLuxMusicHandler::Reset()
 
 	mlCurrentMaxPrio = -1;
 
-
+	mvDynamicTracks.clear();
+	mPlayingTrack = cLuxMusicDynamicTrack();
+	mpMusicHandler->SetVolumeMul(1.0f);
 
 	Interface<cEngine>::Get()->GetSound()->GetMusicHandler()->ResetResumeData();
 
@@ -100,6 +102,8 @@ void cLuxMusicHandler::Reset()
 void cLuxMusicHandler::Update(float afTimeStep)
 {
 	if(Interface<cLuxBase>::Get()->mpPlayer->IsDead()) return;
+
+	UpdateDynamicTracks();
 
 	///////////////////////////////////
 	//Check if current song is over
@@ -183,7 +187,39 @@ void cLuxMusicHandler::OnMapLeave(cLuxMap *apMap)
 	for(int i=8; i<mlMaxPrio; ++i) Stop(2.0f, i);
 
 
+	// Entity ids belong to the map.
+	mvDynamicTracks.clear();
+
 	for(int i=0; i<60; ++i)Update(0.1f);
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxMusicHandler::AddDynamicTrack(const cLuxMusicDynamicTrack& aTrack)
+{
+	for(cLuxMusicDynamicTrack& track : mvDynamicTracks)
+	{
+		if(track.mlEntityID == aTrack.mlEntityID)
+		{
+			track = aTrack;
+			return;
+		}
+	}
+	mvDynamicTracks.push_back(aTrack);
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxMusicHandler::RemoveDynamicTrack(int alEntityID)
+{
+	for(size_t i=0; i<mvDynamicTracks.size(); ++i)
+	{
+		if(mvDynamicTracks[i].mlEntityID == alEntityID)
+		{
+			mvDynamicTracks.erase(mvDynamicTracks.begin()+i);
+			return;
+		}
+	}
 }
 
 //-----------------------------------------------------------------------
@@ -195,6 +231,52 @@ void cLuxMusicHandler::OnMapLeave(cLuxMap *apMap)
 //-----------------------------------------------------------------------
 
 //-----------------------------------------------------------------------
+
+//-----------------------------------------------------------------------
+
+// Retail cLuxMusicHandler::VariableUpdate (0x178c10).
+void cLuxMusicHandler::UpdateDynamicTracks()
+{
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
+	const cLuxMusicDynamicTrack *pBest = NULL;
+	for(size_t i=0; i<mvDynamicTracks.size(); )
+	{
+		const int lID = mvDynamicTracks[i].mlEntityID;
+		if(lID >= 0)
+		{
+			iLuxEntity *pEntity = pMap ? pMap->GetEntityByID(lID) : NULL;
+			if(pEntity==NULL || pEntity->GetDestroyMe())
+			{
+				mvDynamicTracks.erase(mvDynamicTracks.begin()+i);
+				continue;
+			}
+		}
+		++i;
+	}
+	// The latest one wins between equal priorities.
+	for(const cLuxMusicDynamicTrack& track : mvDynamicTracks)
+		if(pBest==NULL || track.mlTrackPrio >= pBest->mlTrackPrio) pBest = &track;
+
+	if(pBest==NULL)
+	{
+		if(mPlayingTrack.msFile != "")
+		{
+			Stop(mPlayingTrack.mfFadeOutTime, mPlayingTrack.mlMusicPrio);
+			mPlayingTrack = cLuxMusicDynamicTrack();
+		}
+		return;
+	}
+
+	if(	pBest->mlEntityID == mPlayingTrack.mlEntityID && pBest->msFile == mPlayingTrack.msFile &&
+		pBest->mfVolume == mPlayingTrack.mfVolume) return;
+
+	if(mPlayingTrack.msFile != "" && mPlayingTrack.mlMusicPrio != pBest->mlMusicPrio)
+		Stop(pBest->mfFadeInTime, mPlayingTrack.mlMusicPrio);
+
+	const cLuxMusicDynamicTrack track = *pBest;
+	Play(track.msFile, true, track.mfVolume, track.mfFadeInTime, track.mlMusicPrio, true, true);
+	mPlayingTrack = track;
+}
 
 //-----------------------------------------------------------------------
 

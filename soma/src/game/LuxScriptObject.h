@@ -11,6 +11,7 @@
 // "<name>", "<class>", "_Global_Func") can reach it.
 
 #include "LuxBase.h"
+#include <set>
 
 class asIScriptObject;
 class asIScriptFunction;
@@ -74,6 +75,10 @@ public:
 	bool CallArgs(const char *asDecl, const cArg *apArgs, int alNum,
 				  bool *apRetBool=NULL, int *apRetInt=NULL, float *apRetFloat=NULL);
 
+	/** Runs a timer's callback: "void F(uint64)" as SOMA declares them, or
+	 * "void F(const tString&in)", which gets the timer's name. */
+	void CallTimer(const tString& asFunc, const tString& asTimer, uint64_t alId);
+
 	/** float DrawDebugOutput(cGuiSet@, iFontData@, float) style call. */
 	float CallFloatGuiFont(const char *asDecl, void *apSet, void *apFont, float afX, float afDefault);
 
@@ -96,6 +101,7 @@ private:
 	tString msFileName;
 
 	std::map<tString, asIScriptFunction*> m_mapMethods;
+	std::set<tString> msetMissingTimerFuncs; // already reported
 };
 
 #endif // LUX_SCRIPT_OBJECT_H

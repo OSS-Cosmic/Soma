@@ -102,7 +102,7 @@ workspace "Soma"
 
     filter "system:windows"
         systemversion "latest"
-        defines { "NOMINMAX=1", "ML_INTRINSIC_LEVEL=1", "_CRT_SECURE_NO_WARNINGS" }
+        defines { "NOMINMAX=1", "_CRT_SECURE_NO_WARNINGS" }
     filter {}
     -- Fresh filter block so the workspace-scope DEVICE_SUPPORT_D3D12 define reliably
     -- propagates to every project (premake's filter-state can otherwise skip the
@@ -116,11 +116,10 @@ workspace "Soma"
         filter {}
     end
     -- macOS: the engine's runtime backend is Metal only (RIDefines.h then leaves
-    -- DEVICE_SUPPORT_VULKAN undefined). MathLib runs through sse2neon on arm64;
-    -- pin it to the SSE3 level the Linux/clang build uses (see mathlib_use()).
+    -- DEVICE_SUPPORT_VULKAN undefined).
     if os.target() == "macosx" and _OPTIONS["with-metal"] == "yes" then
         filter "system:macosx"
-            defines { "DEVICE_SUPPORT_MTL", "ML_INTRINSIC_LEVEL=0" }
+            defines { "DEVICE_SUPPORT_MTL" }
         filter {}
     end
     -- Cap compiler workers per project. An unrestricted /MP multiplied by an
@@ -173,7 +172,6 @@ if os.target() ~= "macosx" then
 end
 dofile "premake/deps/oalwrapper.lua"
 dofile "premake/deps/metal-c.lua"   -- macOS only (declares nothing elsewhere)
--- MathLib is header-only (interface): no project, consumed via mathlib_use() in helpers.
 
 -- Engine, game and tools.
 dofile "premake/hpl2.lua"

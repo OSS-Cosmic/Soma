@@ -306,6 +306,10 @@ public:
 	float mfMinDistance;
 	float mfMaxDistance;
 	float mfVolume;
+	// Volume fade; the defaults are what older saves get.
+	float mfFadeMul = 1;
+	float mfFadeDest = 1;
+	float mfFadeSpeed = 0;
 	cVector3f mvLocalPosition;
 	bool mbRemoveWhenOver;
 };

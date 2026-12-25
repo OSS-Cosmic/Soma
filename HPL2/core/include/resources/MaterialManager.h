@@ -30,7 +30,6 @@ namespace hpl {
 	class cGraphics;
 	class cResources;
 	class cMaterial;
-	class iMaterialType;
 
 	class cMaterialManager : public iResourceManager
 	{
@@ -46,7 +45,7 @@ namespace hpl {
 
 		tString GetPhysicsMaterialName(const tString& asName);
 
-		SharedResourceHandle<cMaterial> CreateCustomMaterial(const tString& asName, iMaterialType *apMaterialType);
+		SharedResourceHandle<cMaterial> CreateCustomMaterial(const tString& asName, MaterialID aType);
 
 		tString GetTextureString(eMaterialTexture aType);
 

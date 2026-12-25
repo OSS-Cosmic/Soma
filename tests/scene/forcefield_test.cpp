@@ -2,20 +2,11 @@
 #include "system/Trace.h"
 #include "scene/World.h"
 #include "graphics/Material.h"
-#include "graphics/MaterialType.h"
 #include "graphics/GlobalManagedSets.h"
 #include <cassert>
 #include <cmath>
 using namespace hpl;
 static void near(float actual,float expected) { HPL_Assert(std::abs(actual-expected)<0.0001f); }
-class TestMaterialType : public iMaterialType {
-public:
- TestMaterialType():iMaterialType(nullptr,nullptr) {}
- bool SupportsHWSkinning() override { return false; }
- void LoadData() override {} void DestroyData() override {}
- void LoadVariables(cMaterial*,cResourceVarsObject*) override {}
- void GetVariableValues(cMaterial*,cResourceVarsObject*) override {}
-};
 int main() {
  cForceField f("test");
  near(f.GetRadius(),0); near(f.mForce,0); near(f.mFreq,0);
@@ -39,7 +30,7 @@ int main() {
  auto it=world.GetForceFieldIterator(); HPL_Assert(it.HasNext() && it.PeekNext()==a && it.Next()==a && !it.HasNext());
  world.SetCurrentIDSpace(1); auto b=world.CreateForceField("b",false,false);
  HPL_Assert(b->mID!=id); HPL_Assert(world.SetEntityID(b,id)==UINT64_MAX);
- TestMaterialType type; cMaterial material("test",L"",nullptr,nullptr,&type);
+ cMaterial material("test",L"",nullptr,nullptr,MaterialID::Unknown);
  material.SetForceFieldSway(true,0.3f,0.6f);
  b->SetRadius(5); b->mForce=2; b->mFalloff=1;
  ObjectSubmitDesc data; world.FillForceFieldData(data,&material,b->GetBoundingVolume());

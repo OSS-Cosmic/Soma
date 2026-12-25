@@ -66,7 +66,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 	
-	void cWidgetListBox::DrawItems(float afTimeStep, cGuiClipRegion* apClipRegion)
+	void cWidgetListBox::DrawItems(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		cVector3f vPosition = GetItemStartPos()+cVector3f(3,0,mfBackgroundZ+0.1f);
 		for(int i=mlFirstItem; i < (int)mvItems.size(); ++i)

@@ -14,6 +14,7 @@
 #include "LuxBase.h"
 #include "engine/Engine.h"
 #include "engine/EngineTypes.h"
+#include "sound/MusicHandler.h"
 #include "sound/Sound.h"
 #include "sound/SoundChannel.h"
 #include "sound/SoundHandler.h"
@@ -117,6 +118,11 @@ void PreloadProject(const std::string &asName, bool) {
 }
 void PreloadGroup(const std::string &, bool, bool) {}
 
+cMusicHandler *Music() { return Interface<cEngine>::Get() ? Interface<cEngine>::Get()->GetSound()->GetMusicHandler() : nullptr; }
+float GetMusicVolumeMul() { cMusicHandler *m = Music(); return m ? m->GetVolumeMul() : 1.0f; }
+void SetMusicVolumeMul(float afMul) { if (cMusicHandler *m = Music()) m->SetVolumeMul(afMul); }
+void FadeMusicVolumeMul(float afDest, float afSpeed) { if (cMusicHandler *m = Music()) m->FadeVolumeMul(afDest, afSpeed); }
+
 } // namespace
 
 void RegisterSoundFunctions(hpl::IReflection &reflection) {
@@ -148,6 +154,9 @@ void RegisterSoundFunctions(hpl::IReflection &reflection) {
   reflection.RegFunc("float cSound_GetGlobalSpeed(eSoundEntryType aType)", &Gen<&GetGlobalSpeed>);
   reflection.RegFunc("float cSound_GetGlobalVolumeFromId(int alId)", &Gen<&GetGlobalVolumeFromId>);
   reflection.RegFunc("float cSound_GetGlobalSpeedFromId(int alId)", &Gen<&GetGlobalSpeedFromId>);
+  reflection.RegFunc("float cSound_GetMusicVolumeMul()", &Gen<&GetMusicVolumeMul>);
+  reflection.RegFunc("void cSound_SetMusicVolumeMul(float afMul)", &Gen<&SetMusicVolumeMul>);
+  reflection.RegFunc("void cSound_FadeMusicVolumeMul(float afDest, float afSpeed)", &Gen<&FadeMusicVolumeMul>);
   reflection.RegFunc("bool cSound_CheckSoundIsBlocked(const cVector3f&in avSoundPosition)", &Gen<&CheckSoundIsBlocked>);
   reflection.RegFunc("void cSound_PreloadProject(const tString&in asName, bool abNonBlockingLoad)", &Gen<&PreloadProject>);
   reflection.RegFunc("void cSound_PreloadGroup(const tString&in asInternalPath, bool abNonBlockingLoad, bool abSubGroups)",

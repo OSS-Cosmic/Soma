@@ -31,7 +31,7 @@
 // `uint2(W, H)` / `float3(0.f)` constants compile in C++ identically to
 // Slang. Matrix types stay as float arrays (no constructor-call syntax in
 // any shared declaration, only used as struct fields + memcpy'd from
-// `ml::float4x4`). Sizes are bit-for-bit GPU-layout compatible.
+// a transposed `cMatrixf`). Sizes are bit-for-bit GPU-layout compatible.
 // -----------------------------------------------------------------------------
 #ifdef __cplusplus
 #include <cstdint>
@@ -124,7 +124,7 @@ struct int4 {
 
 // Matrices stay as plain float arrays — the shared declarations never
 // construct them via call syntax, only declare struct fields + memcpy
-// from `ml::float4x4` host-side.
+// from a transposed `cMatrixf` host-side.
 typedef float float3x3[9];
 typedef float float4x4[16];
 

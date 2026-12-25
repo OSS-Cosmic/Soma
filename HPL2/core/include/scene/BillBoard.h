@@ -70,6 +70,15 @@ namespace hpl {
 		void SetBrightness(float afX);
 		float GetBrightness(){ return mfBrightness;}
 
+		// Fade out from start to end (max) and fade in from start to end (min),
+		// in metres from the camera. An end of 0 or less turns that fade off.
+		void SetRangeMax(float afStart, float afEnd){ mfRangeMaxStart = afStart; mfRangeMaxEnd = afEnd;}
+		void SetRangeMin(float afStart, float afEnd){ mfRangeMinStart = afStart; mfRangeMinEnd = afEnd;}
+		float GetRangeMaxStart(){ return mfRangeMaxStart;}
+		float GetRangeMaxEnd(){ return mfRangeMaxEnd;}
+		float GetRangeMinStart(){ return mfRangeMinStart;}
+		float GetRangeMinEnd(){ return mfRangeMinEnd;}
+
 		/////////////////////////////////
 		//Halo stuff
 		void SetIsHalo(bool abX);
@@ -92,11 +101,20 @@ namespace hpl {
 		cMaterial *GetMaterial(){ return mpMaterial.Get();}
 		cVertexBuffer* GetVertexBuffer(){return mpVtxBuffer;}
 
+		// A lamp glow, halo or lens flare sprite, going by its material. Others
+		// tied to a light (sparks, lit signs, screens) are things of their own.
+		bool IsLightGlow();
+
+		bool UpdateGraphicsForViewport(cFrustum *apFrustum,float afFrameTime);
+
 		cMatrixf* GetModelMatrix(cFrustum *apFrustum);
 
 		int GetMatrixUpdateCount();
 
 		eRenderableType GetRenderType(){ return eRenderableType_Billboard;}
+
+	protected:
+		cVertexBuffer* mpVtxBuffer;
 
 	private:
 		void UpdateVertexColor();
@@ -104,7 +122,6 @@ namespace hpl {
 		cMaterialManager* mpMaterialManager;
 		
 		SharedResourceHandle<cMaterial> mpMaterial;
-		cVertexBuffer* mpVtxBuffer;
 
 		cMatrixf m_mtxTempTransform;
 
@@ -124,6 +141,12 @@ namespace hpl {
 		cColor mColor;
 		float mfHaloAlpha;
 		float mfBrightness;
+
+		float mfRangeMaxStart = -1.0f;
+		float mfRangeMaxEnd = -1.0f;
+		float mfRangeMinStart = -1.0f;
+		float mfRangeMinEnd = -1.0f;
+		float mfRangeFade = 1.0f;
 	};
 
 };

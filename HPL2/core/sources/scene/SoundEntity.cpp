@@ -415,6 +415,50 @@ namespace hpl {
 	//-----------------------------------------------------------------------
 
 
+	// Retail 0x734fd0: the playing entry's multiplier; no longer a fade out.
+	void cSoundEntity::FadeVolumeMul(float afDest, float afSpeed)
+	{
+		if(cSoundEntry *pEntry = mpEvent ? NULL : GetSoundEntry(eSoundEntityType_Main, true))
+		{
+			if(afSpeed > 0) pEntry->FadeVolumeMulTo(afDest, afSpeed);
+			else pEntry->SetVolumeMul(afDest);
+			return;
+		}
+		// Events read these; a .snt sound that is not playing takes them when it starts.
+		mbFadingOut = false;
+		mfEventFadeTarget = afDest;
+		mfEventFadeSpeed = afSpeed;
+		if(afSpeed <= 0) mfEventFadeVolume = afDest;
+	}
+
+	void cSoundEntity::GetFadeState(float &afMul, float &afDest, float &afSpeed)
+	{
+		cSoundEntry *pEntry = mpEvent ? NULL : GetSoundEntry(eSoundEntityType_Main, true);
+		afMul = pEntry ? pEntry->GetVolumeMul() : mfEventFadeVolume;
+		afDest = pEntry ? pEntry->GetVolumeFadeDest() : mfEventFadeTarget;
+		afSpeed = pEntry ? cMath::Abs(pEntry->GetVolumeFadeSpeed()) : mfEventFadeSpeed;
+	}
+
+	void cSoundEntity::SetFadeState(float afMul, float afDest, float afSpeed)
+	{
+		if(cSoundEntry *pEntry = mpEvent ? NULL : GetSoundEntry(eSoundEntityType_Main, true))
+		{
+			pEntry->SetVolumeMul(afMul);
+			if(afMul != afDest && afSpeed > 0) pEntry->FadeVolumeMulTo(afDest, afSpeed);
+			return;
+		}
+		mfEventFadeVolume = afMul;
+		mfEventFadeTarget = afDest;
+		mfEventFadeSpeed = afSpeed;
+	}
+
+	bool cSoundEntity::IsOneShot()
+	{
+		return mpEvent ? mpEvent->IsOneShot() : mpData->GetLoop()==false;
+	}
+
+	//-----------------------------------------------------------------------
+
 	bool cSoundEntity::IsStopped()
 	{
 		if(mpEvent) return mbStopped;
@@ -720,6 +764,16 @@ namespace hpl {
 			if(aType==eSoundEntityType_Main)
 			{
 				mvSoundEntries[aType]->SetCallBack(mpSoundCallback);
+
+				// Volume fade asked for before the sound played.
+				if(mfEventFadeVolume != 1 || mfEventFadeTarget != 1)
+				{
+					const float fMul = mfEventFadeVolume, fDest = mfEventFadeTarget, fSpeed = mfEventFadeSpeed;
+					mfEventFadeVolume = mfEventFadeTarget = 1;
+					mfEventFadeSpeed = 0;
+					mvSoundEntries[aType]->SetVolumeMul(fMul);
+					if(fMul != fDest) mvSoundEntries[aType]->FadeVolumeMulTo(fDest, fSpeed);
+				}
 			}
 		}
 
@@ -872,6 +926,8 @@ void cSoundEntity::Reflect(IReflection& context) {
   binding.Method<&cSoundEntity::Stop>("void Stop(bool abPlayEndSound)");
   binding.Method<&cSoundEntity::FadeIn>("void FadeIn(float afSpeed)");
   binding.Method<&cSoundEntity::FadeOut>("void FadeOut(float afSpeed)");
+  binding.Method<&cSoundEntity::FadeVolumeMul>("void FadeVolumeMul(float afDest, float afSpeed)");
+  binding.Method<&cSoundEntity::IsOneShot>("bool IsOneShot()");
   binding.Method<&cSoundEntity::IsStopped>("bool IsStopped()");
   binding.Method<&cSoundEntity::IsFadingOut>("bool IsFadingOut()");
   binding.Method<&cSoundEntity::GetRemoveWhenOver>("bool GetRemoveWhenOver()");
@@ -890,6 +946,15 @@ void cSoundEntity::Reflect(IReflection& context) {
     self->FadeIn(speed);
   }>("void FadeIn(float afSpeed, float afTargetVol)");
   binding.Adapter<[](cSoundEntity*, bool) {}>("void SetScriptableIsSaved(bool abX)");
+}
+
+void cSoundEntityIterator::Reflect(IReflection& context) {
+  auto binding = context.Class<cSoundEntityIterator>("cSoundEntityIterator", asOBJ_REF);
+  binding.Behaviour(asBEHAVE_ADDREF, "void f()", &script::GenObj<+[](cSoundEntityIterator* it) { it->AddRef(); }>);
+  binding.Behaviour(asBEHAVE_RELEASE, "void f()", &script::GenObj<+[](cSoundEntityIterator* it) { it->Release(); }>);
+  binding.Method<&cSoundEntityIterator::HasNext>("bool HasNext()");
+  binding.Method<&cSoundEntityIterator::Next>("cSoundEntity@ Next()");
+  binding.Method<&cSoundEntityIterator::PeekNext>("cSoundEntity@ PeekNext()");
 }
 
 } // namespace hpl

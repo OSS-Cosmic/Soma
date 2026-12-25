@@ -43,7 +43,7 @@ namespace hpl {
 		void OnLoadGraphics();
 		void OnChangeSize();
 		
-		void OnDraw(float afTimeStep, cGuiClipRegion *apClipRegion);
+		void OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion);
 
 		bool OnMouseMove(const cGuiMessageData& aData);
 		bool OnMouseDown(const cGuiMessageData& aData);

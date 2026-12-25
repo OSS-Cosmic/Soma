@@ -209,11 +209,50 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	// HPL3 cBillboard: rgb = colour * brightness * halo alpha, a = alpha * halo
-	// alpha. Add materials then scale rgb by vertex alpha in the shader.
+	bool cBillboard::IsLightGlow()
+	{
+		if(mpMaterial.Get()==NULL) return false;
+		const tString sName = cString::ToLowerCase(cString::GetFileName(mpMaterial->GetName()));
+		for(const char *pPart : {"lampglow", "halo", "flare", "star_simple"})
+			if(sName.find(pPart) != tString::npos) return true;
+		return false;
+	}
+
+	//-----------------------------------------------------------------------
+
+	bool cBillboard::UpdateGraphicsForViewport(cFrustum *apFrustum,float afFrameTime)
+	{
+		float fFade = 1.0f;
+		if(mfRangeMaxEnd > 0 || mfRangeMinEnd > 0)
+		{
+			auto ramp = [](float afX, float afZero, float afOne)
+			{
+				if(afZero == afOne) return afX >= afOne ? 1.0f : 0.0f;
+				return cMath::Clamp((afX - afZero) / (afOne - afZero), 0.0f, 1.0f);
+			};
+			const float fDist = (GetWorldPosition() - apFrustum->GetOrigin()).Length();
+			// Negated so a zero length range is full up to its distance.
+			if(mfRangeMaxEnd > 0) fFade *= ramp(-fDist, -mfRangeMaxEnd, -mfRangeMaxStart);
+			if(mfRangeMinEnd > 0) fFade *= ramp(fDist, mfRangeMinStart, mfRangeMinEnd);
+		}
+
+		if(fFade != mfRangeFade)
+		{
+			mfRangeFade = fFade;
+			UpdateVertexColor();
+		}
+		return fFade > 0;
+	}
+
+	//-----------------------------------------------------------------------
+
+	// HPL3 cBillboard: rgb = colour * brightness * fade, a = alpha * fade, where
+	// fade is halo alpha * range fade. Add materials then scale rgb by vertex
+	// alpha in the shader.
 	void cBillboard::UpdateVertexColor()
 	{
-		const float fRgbMul = mfBrightness * mfHaloAlpha;
+		const float fFade = mfHaloAlpha * mfRangeFade;
+		const float fRgbMul = mfBrightness * fFade;
 		float *pColors = mpVtxBuffer->GetFloatArray(eVertexBufferElement_Color0);
 
 		for(int i=0; i<4;++i)
@@ -221,7 +260,7 @@ namespace hpl {
 			pColors[0] = mColor.r * fRgbMul;
 			pColors[1] = mColor.g * fRgbMul;
 			pColors[2] = mColor.b * fRgbMul;
-			pColors[3] = mColor.a * mfHaloAlpha;
+			pColors[3] = mColor.a * fFade;
 			pColors+=4;
 		}
 
@@ -267,9 +306,11 @@ namespace hpl {
 		// Point
 		if(mType == eBillboardType_Point)
 		{
-			vForward = vCameraForward;
-			vRight = cMath::Vector3Cross(apFrustum->GetViewMatrix().GetUp(), vForward);
-			vUp = cMath::Vector3Cross(vForward,vRight);
+			// Parallel to the screen, not turned to the camera position.
+			vForward = apFrustum->GetViewMatrix().GetForward();
+			if(cMath::Vector3Dot(vCameraForward, vForward) < 0) vForward = vForward * -1.0f;
+			vUp = apFrustum->GetViewMatrix().GetUp();
+			vRight = cMath::Vector3Cross(vUp, vForward);
 		}
 		//////////////////////
 		// Axis
@@ -476,6 +517,12 @@ void cBillboard::Reflect(IReflection& context) {
   binding.Method<&cBillboard::SetHaloAlpha>("void SetHaloAlpha(float afX)");
   binding.Method<&cBillboard::GetHaloAlpha>("float GetHaloAlpha()");
   binding.Method<&cBillboard::SetBrightness>("void SetBrightness(float afX)");
+  binding.Method<&cBillboard::SetRangeMax>("void SetRangeMax(float afRangeMaxStart, float afRangeMaxEnd)");
+  binding.Method<&cBillboard::SetRangeMin>("void SetRangeMin(float afRangeMinStart, float afRangeMinEnd)");
+  binding.Method<&cBillboard::GetRangeMaxStart>("float GetRangeMaxStart()");
+  binding.Method<&cBillboard::GetRangeMaxEnd>("float GetRangeMaxEnd()");
+  binding.Method<&cBillboard::GetRangeMinStart>("float GetRangeMinStart()");
+  binding.Method<&cBillboard::GetRangeMinEnd>("float GetRangeMinEnd()");
   binding.Method<&cBillboard::GetBrightness>("float GetBrightness()");
 }
 

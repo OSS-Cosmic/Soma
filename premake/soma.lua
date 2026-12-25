@@ -29,7 +29,6 @@ project "Soma"
     generated_includes()
     deps_public_includes()   -- ogg/vorbis/stb/Newton/OALWrapper public headers
     vulkan_includes()
-    mathlib_use()
 
     defines {
         "USERDIR_RESOURCES",

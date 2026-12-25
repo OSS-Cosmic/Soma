@@ -22,6 +22,7 @@
 #include <cmath>
 
 #include "graphics/Renderable.h"
+#include "graphics/StandardShadowCull.h"
 #include "math/BoundingVolume.h"
 #include "math/Frustum.h"
 #include "math/Math.h"
@@ -89,17 +90,16 @@ namespace hpl {
 			}
 
 			////////////////////////////////////////////////
-			// Build the SIMD frustum once per call. STYLE_D3D: hpl::cFrustum
-			// derives its near plane from viewProj row2 alone (Vulkan z in [0,1]),
-			// which is exactly ml's D3D convention. Inf-far cameras are set up
-			// with a FINITE projection matrix plus a flag that skips the far-plane
-			// test; FAR is ml's last plane, so skip it by passing 5 planes.
-			ml::cFrustum mlFrustum;
-			mlFrustum.Setup(ml::STYLE_D3D, apFrustum->GetViewProjectionMat());
-			const uint32_t lPlanes = apFrustum->GetInfFarPlane() ? ml::PLANES_NO_FAR
-			                                                     : ml::PLANES_NUM;
+			// Extract the planes once per call. The near plane comes from viewProj
+			// row2 alone (Vulkan z in [0,1]), matching hpl::cFrustum. Inf-far
+			// cameras are set up with a FINITE projection matrix plus a flag that
+			// skips the far-plane test; far is the last plane, so skip it by
+			// passing 5 planes.
+			float vPlanes[24];
+			StandardExtractFrustumPlanes(apFrustum->GetViewProjectionMatrix().v, vPlanes);
+			const uint32_t lPlanes = apFrustum->GetInfFarPlane() ? 5u : 6u;
 
-			apSet->QueryFrustum(mlFrustum, lPlanes, [&](iRenderable* pObject) {
+			apSet->QueryFrustum(vPlanes, lPlanes, [&](iRenderable* pObject) {
 				if (IsObjectIsVisible(pObject, renderableFlag, clipPlanes)) {
 					handler(pObject);
 				}

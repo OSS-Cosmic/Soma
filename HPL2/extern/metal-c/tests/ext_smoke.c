@@ -6,6 +6,7 @@
 //     -framework Metal -framework QuartzCore -framework Foundation -lobjc -o ext_smoke
 
 #include "metal-c/metal-c.h"
+#include "metal-c/metal_residency.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -141,6 +142,8 @@ int main(void) {
   CHECK(mtlc_texture_width(mipView) == 4, "mip view width %lu",
         mtlc_texture_width(mipView));
   CHECK(mtlc_texture_gpu_resource_id(tex).impl != 0, "texture resource id");
+  CHECK(mtlc_texture_is_nil(mtlc_texture_parent_texture(tex)), "parent of a root texture");
+  CHECK(mtlc_texture_parent_texture(mipView).obj == tex.obj, "parent of a view");
 
   struct mtlc_sampler_descriptor sd = mtlc_sampler_descriptor_init();
   mtlc_sampler_descriptor_set_support_argument_buffers(sd, true);

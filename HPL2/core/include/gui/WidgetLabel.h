@@ -70,7 +70,7 @@ namespace hpl {
 	protected:
 		/////////////////////////
 		// Own Funcs
-		void DrawText(float afTimeStep, cGuiClipRegion *apClipRegion);
+		void DrawText(float afTimeStep, const cGuiClipRegion& aClipRegion);
 
 		/////////////////////////
 		// Implemented functions
@@ -80,8 +80,8 @@ namespace hpl {
 
 		void OnChangeText();
 		
-		void OnDraw(float afTimeStep, cGuiClipRegion *apClipRegion);
-		void OnDrawAfterClip(float afTimeStep, cGuiClipRegion *apClipRegion);
+		void OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion);
+		void OnDrawAfterClip(float afTimeStep, const cGuiClipRegion& aClipRegion);
 
 		bool OnMouseMove(const cGuiMessageData& aData);
 		bool OnMouseDown(const cGuiMessageData& aData);

@@ -1147,6 +1147,58 @@ namespace hpl {
 			return NULL;
 		}
 	}
+	//-----------------------------------------------------------------------
+
+	cNode3D* cMeshEntity::AddSocket(const tString& asName, const tString& asAttachedBoneName, const cMatrixf& a_mtxLocalTransform, bool abRescale)
+	{
+		cBoneState *pBone = GetBoneStateFromName(asAttachedBoneName);
+		if(pBone==NULL) return NULL;
+
+		cSocket socket;
+		socket.mpNode = std::make_unique<cNode3D>(asName, false);
+		socket.mpBone = pBone;
+		socket.m_mtxLocal = a_mtxLocalTransform;
+		socket.mbRescale = abRescale;
+		mvSockets.push_back(std::move(socket));
+		return GetSocketFromIndex((int)mvSockets.size()-1);
+	}
+
+	cNode3D* cMeshEntity::GetSocket(const tString& asName)
+	{
+		for(size_t i=0; i<mvSockets.size(); ++i)
+			if(mvSockets[i].mpNode->GetName() == asName) return GetSocketFromIndex((int)i);
+
+		if(cBoneState *pBone = GetBoneStateFromName("Socket_" + asName)) return pBone;
+		if(cBoneState *pBone = GetBoneStateFromName("socket_" + asName)) return pBone;
+		return GetBoneStateFromName(asName);
+	}
+
+	cNode3D* cMeshEntity::GetSocketFromIndex(int alIdx)
+	{
+		if(alIdx < 0 || alIdx >= (int)mvSockets.size()) return NULL;
+		cSocket& socket = mvSockets[alIdx];
+
+		cMatrixf mtxWorld = cMath::MatrixMul(socket.mpBone->GetWorldMatrix(), socket.m_mtxLocal);
+		if(socket.mbRescale)
+		{
+			for(int col=0; col<3; ++col)
+			{
+				const float fLength = std::sqrt(mtxWorld.m[0][col]*mtxWorld.m[0][col] + mtxWorld.m[1][col]*mtxWorld.m[1][col] +
+												mtxWorld.m[2][col]*mtxWorld.m[2][col]);
+				if(fLength > 0) for(int row=0; row<3; ++row) mtxWorld.m[row][col] /= fLength;
+			}
+		}
+		socket.mpNode->SetMatrix(mtxWorld);
+		return socket.mpNode.get();
+	}
+
+	void cMeshEntity::ClearSockets()
+	{
+		mvSockets.clear();
+	}
+
+	//-----------------------------------------------------------------------
+
 	void cMeshEntity::SetBonePoseLocal(int alIdx, const cMatrixf& a_mtxLocal)
 	{
 		cSkeleton *pSkeleton = mpMesh->GetSkeleton();
@@ -1889,6 +1941,11 @@ void cMeshEntity::Reflect(IReflection& context) {
   binding.Method<&cMeshEntity::IsChild>("bool IsChild(iEntity3D @apEntity)");
   binding.Method<&cMeshEntity::GetEntityParent>("iEntity3D@ GetEntityParent()");
   binding.Method<&cMeshEntity::GetMesh>("cMesh@ GetMesh()");
+  binding.Method<&cMeshEntity::SetColorMul>("void SetDiffuseColorMul(const cColor&in aColor)");
+  // The port's illumination is a single amount; the game only sets greys.
+  binding.Adapter<[](cMeshEntity* self, const cColor& color) {
+    self->SetIlluminationAmount(cMath::Max(color.r, cMath::Max(color.g, color.b)));
+  }>("void SetIlluminationColor(const cColor&in aColor)");
   binding.Method<&cMeshEntity::GetSubMeshEntity>("cSubMeshEntity@ GetSubMeshEntity(uint alIdx)");
   binding.Method<&cMeshEntity::GetSubMeshEntityName>("cSubMeshEntity@ GetSubMeshEntityName(const tString &in asName)");
   binding.Method<&cMeshEntity::GetSubMeshEntityNum>("int GetSubMeshEntityNum()");
@@ -1917,6 +1974,11 @@ void cMeshEntity::Reflect(IReflection& context) {
   binding.Method<&cMeshEntity::GetBoneStateIndexFromPtr>("int GetBoneStateIndexFromPtr(cBoneState@ apBoneState)");
   binding.Method<&cMeshEntity::GetBoneStateFromName>("cBoneState@ GetBoneStateFromName(const tString &in asName)");
   binding.Method<&cMeshEntity::GetBoneStateNum>("int GetBoneStateNum()");
+  binding.Adapter<[](cMeshEntity* self, const tString& a0, const tString& a1, const script::ScriptMatrix& a2, bool a3) -> cNode3D* { return self->AddSocket(a0, a1, a2, a3); }>("cNode3D@ AddSocket(const tString&in asName, const tString&in asAttachedBoneName, const cMatrixf&in a_mtxLocalTransform, bool abRescale=true)");
+  binding.Method<&cMeshEntity::GetSocket>("cNode3D@ GetSocket(const tString&in asName)");
+  binding.Method<&cMeshEntity::ClearSockets>("void ClearSockets()");
+  binding.Method<&cMeshEntity::GetSocketNum>("int GetSocketNum()");
+  binding.Method<&cMeshEntity::GetSocketFromIndex>("cNode3D@ GetSocketFromIndex(int alIdx)");
   binding.Method<&cMeshEntity::SetSkeletonPhysicsActive>("void SetSkeletonPhysicsActive(bool abX)");
   binding.Method<&cMeshEntity::GetSkeletonPhysicsActive>("bool GetSkeletonPhysicsActive()");
   binding.Method<&cMeshEntity::SetSkeletonPhysicsCanSleep>("void SetSkeletonPhysicsCanSleep(bool abX)");

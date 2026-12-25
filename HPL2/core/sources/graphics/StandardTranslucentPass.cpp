@@ -47,51 +47,6 @@ remapBlend(eMaterialBlendMode mode) {
 
 using PixelRect = TranslucentPixelRect;
 
-// The pixels a world AABB can touch on a w x h target. False when it cannot
-// be bounded (a corner on or behind the eye plane); the caller then treats the
-// whole target as touched.
-//
-// Conservative on purpose: padded for TAA jitter and rasterization rounding,
-// and united with its own vertical mirror, so the result holds whichever way
-// up the backend stores rows (top-down or bottom-up).
-static bool projectBoundsToPixels(const cMatrixf &viewProj,
-                                  const cVector3f &mn, const cVector3f &mx,
-                                  uint32_t w, uint32_t h, PixelRect &out) {
-  float nx0 = 1e30f, ny0 = 1e30f, nx1 = -1e30f, ny1 = -1e30f;
-  for (uint32_t c = 0; c < 8; ++c) {
-    const float p[3] = {(c & 1) ? mx.x : mn.x, (c & 2) ? mx.y : mn.y,
-                        (c & 4) ? mx.z : mn.z};
-    float clip[4];
-    for (int r = 0; r < 4; ++r)
-      clip[r] = viewProj.m[r][0] * p[0] + viewProj.m[r][1] * p[1] +
-                viewProj.m[r][2] * p[2] + viewProj.m[r][3];
-    if (!(clip[3] > 1.0e-4f))
-      return false;
-    const float x = clip[0] / clip[3], y = clip[1] / clip[3];
-    if (!std::isfinite(x) || !std::isfinite(y))
-      return false;
-    nx0 = std::min(nx0, x);
-    nx1 = std::max(nx1, x);
-    ny0 = std::min(ny0, y);
-    ny1 = std::max(ny1, y);
-  }
-  constexpr int32_t kPad = 2;
-  const float fw = float(w), fh = float(h);
-  auto clampi = [](float v, int32_t lo, int32_t hi) {
-    return v < float(lo) ? lo : (v > float(hi) ? hi : int32_t(v));
-  };
-  out.x0 = clampi(std::floor((nx0 * 0.5f + 0.5f) * fw) - kPad, 0, int32_t(w));
-  out.x1 = clampi(std::ceil((nx1 * 0.5f + 0.5f) * fw) + kPad, 0, int32_t(w));
-  // Top-down rows: NDC +1 is row 0.
-  const int32_t ya = clampi(std::floor((0.5f - ny1 * 0.5f) * fh) - kPad, 0, int32_t(h));
-  const int32_t yb = clampi(std::ceil((0.5f - ny0 * 0.5f) * fh) + kPad, 0, int32_t(h));
-  // Its mirror, for bottom-up storage.
-  const int32_t ma = int32_t(h) - yb, mb = int32_t(h) - ya;
-  out.y0 = std::min(ya, ma);
-  out.y1 = std::max(yb, mb);
-  return true;
-}
-
 // Every translucent indirect command occupies a VkDrawIndexedIndirectCommand
 // sized slot, indexed or not, so one uniform stride covers both layouts. Each
 // draw is its own drawCount-1 indirect call, so Vulkan reads only the offset.
@@ -341,9 +296,13 @@ bool cStandardTranslucentPass::Prepare(
     // bounds, so such an item is never given a footprint.
     if (cBoundingVolume *bounds = object->GetBoundingVolume();
         bounds && objectData.forceFieldConfig.z <= 0.0f)
-      item.rectValid = projectBoundsToPixels(viewProj, bounds->GetMin(),
-                                             bounds->GetMax(), targets.width,
-                                             targets.height, item.rect);
+      item.writes = ProjectTranslucentBounds(viewProj.v, bounds->GetMin().v,
+                                             bounds->GetMax().v, targets.width,
+                                             targets.height);
+    if (refractive && translucentData)
+      item.reads = RefractionReadFootprint(
+          item.writes, translucentData->m_refractionScale, targets.width,
+          targets.height);
     out.items.push_back(item);
   }
   if (out.items.empty())
@@ -557,7 +516,7 @@ bool cStandardTranslucentPass::Record(
     Prepared &p, cWorld *world, RIProgram::DescriptorBinding *frameBinding,
     RIProgram::DescriptorBinding *fogBinding,
     const std::function<void()> &beginScope,
-    const std::function<void()> &endScope) {
+    const std::function<void()> &endScope, RefractionCopyTracker &sceneCopy) {
   ZoneScopedN("cStandardTranslucentPass::Record");
   if (p.items.empty())
     return true;
@@ -611,13 +570,6 @@ bool cStandardTranslucentPass::Record(
   };
   bindState();
 
-  // The scene copy holds the target exactly, except inside `dirty`: the union
-  // of what was drawn since the last copy. Each refractive draw needs the copy
-  // current, so only that region has to be refreshed. Whatever was in the copy
-  // when this pass started is stale, so the first refresh is the full target.
-  bool copyCurrent = false;
-  bool dirtyAll = false;
-  PixelRect dirty;
   uint32_t copiesFull = 0, copiesRect = 0, copiesSkipped = 0;
   uint64_t copiedPixels = 0;
 
@@ -626,8 +578,8 @@ bool cStandardTranslucentPass::Record(
     iRenderable *object = item.object;
     cMaterial *material = item.material;
     const bool refractive = item.refractive;
-    const bool needCopy = refractive && (!copyCurrent || dirtyAll ||
-                                         !dirty.empty() || forceFullCopy);
+    const bool needCopy =
+        refractive && (forceFullCopy || sceneCopy.NeedsCopy(item.reads));
     if (refractive && !needCopy)
       ++copiesSkipped;
     if (needCopy) {
@@ -647,20 +599,24 @@ bool cStandardTranslucentPass::Record(
       image.width = targets.width;
       image.height = targets.height;
       image.depth = 1;
-      if (copyCurrent && !dirtyAll && !forceFullCopy) {
-        image.srcX = image.dstX = dirty.x0;
-        image.srcY = image.dstY = dirty.y0;
-        image.width = uint32_t(dirty.x1 - dirty.x0);
-        image.height = uint32_t(dirty.y1 - dirty.y0);
+      PixelRect stale;
+      if (sceneCopy.StaleRegion(stale) && !stale.empty() && !forceFullCopy) {
+        // Whether rows are stored top-down or bottom-up depends on the
+        // backend's viewport flip: cover the region and its vertical mirror.
+        const int32_t height = int32_t(targets.height);
+        const int32_t y0 = std::min(stale.y0, height - stale.y1);
+        const int32_t y1 = std::max(stale.y1, height - stale.y0);
+        image.srcX = image.dstX = stale.x0;
+        image.srcY = image.dstY = y0;
+        image.width = uint32_t(stale.x1 - stale.x0);
+        image.height = uint32_t(y1 - y0);
         ++copiesRect;
       } else {
         ++copiesFull;
       }
       copiedPixels += uint64_t(image.width) * image.height;
       cmd->copyImage(&mpGraphics->device, target, copy, image);
-      copyCurrent = true;
-      dirtyAll = false;
-      dirty = PixelRect{};
+      sceneCopy.Copied();
       transition(mpGraphics, copy, RI_RESOURCE_STATE_COPY_DST,
                  RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_COPY,
                  RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR);
@@ -681,10 +637,7 @@ bool cStandardTranslucentPass::Record(
             &vertexMask, &indexed))
       continue;
     // This item writes its footprint (or, without one, possibly anything).
-    if (item.rectValid)
-      dirty.unite(item.rect);
-    else
-      dirtyAll = true;
+    sceneCopy.Wrote(item.writes);
     struct Push {
       uint32_t blendMode;
       float sceneAlpha;
@@ -829,7 +782,8 @@ bool cStandardTranslucentPass::Draw(
     cmd->mtl_endRecording(&mpGraphics->device);
   };
   begin();
-  Record(prepared, world, frameBinding, fogBinding, begin, end);
+  RefractionCopyTracker sceneCopy;
+  Record(prepared, world, frameBinding, fogBinding, begin, end, sceneCopy);
   end();
   transition(mpGraphics, targets.color, RI_RESOURCE_STATE_RENDER_TARGET_READ,
              RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT,

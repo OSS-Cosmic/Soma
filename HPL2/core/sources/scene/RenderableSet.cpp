@@ -38,7 +38,7 @@ namespace hpl {
 	{
 		HPL_Assert(apObject);
 		cBoundingVolume *pBV = apObject->GetBoundingVolume();
-		mvAabbs.push_back({ cMath::ToFloat3(pBV->GetMin()), cMath::ToFloat3(pBV->GetMax()) });
+		mvAabbs.push_back({ pBV->GetMin(), pBV->GetMax() });
 		mvObjects.push_back(apObject);
 		// Skinned meshes use the parent's bone bounds. Particles, lights and
 		// billboards can also change size without a transform notification.
@@ -99,8 +99,8 @@ namespace hpl {
 				version.transform = transform;
 			}
 			cBoundingVolume *pBV = mvObjects[i]->GetBoundingVolume();
-			mvAabbs[i].mvMin = cMath::ToFloat3(pBV->GetMin());
-			mvAabbs[i].mvMax = cMath::ToFloat3(pBV->GetMax());
+			mvAabbs[i].mvMin = pBV->GetMin();
+			mvAabbs[i].mvMax = pBV->GetMax();
 		}
 	}
 
@@ -109,26 +109,35 @@ namespace hpl {
 	bool cRenderableSet::GetBounds(cVector3f &avMin, cVector3f &avMax) const
 	{
 		// One bad box must not decide the result: the physics world is sized from
-		// it, and NaN there drops every body from collision. ml::min can't filter
-		// it, NEON returns NaN where SSE returns the second operand.
-		auto isFinite = [](const ml::float3 &v) {
-			return std::isfinite((float)v.x) && std::isfinite((float)v.y) && std::isfinite((float)v.z);
+		// it, and NaN there drops every body from collision. std::min and
+		// std::max do not reliably filter NaN.
+		auto isFinite = [](const cVector3f &v) {
+			return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
 		};
 		bool bFound = false;
-		ml::float3 vMin, vMax;
+		cVector3f vMin, vMax;
 		for(size_t i=0; i<mvAabbs.size(); ++i)
 		{
 			// Lights have no collision, and a directional one reaches 2 km.
 			if(mvObjects[i]->GetRenderType() == eRenderableType_Light) continue;
 			const cAabb &aabb = mvAabbs[i];
 			if(!isFinite(aabb.mvMin) || !isFinite(aabb.mvMax)) continue;
-			vMin = bFound ? ml::min(vMin, aabb.mvMin) : aabb.mvMin;
-			vMax = bFound ? ml::max(vMax, aabb.mvMax) : aabb.mvMax;
-			bFound = true;
+			if(!bFound)
+			{
+				vMin = aabb.mvMin;
+				vMax = aabb.mvMax;
+				bFound = true;
+				continue;
+			}
+			for(int axis=0; axis<3; ++axis)
+			{
+				vMin.v[axis] = std::min(vMin.v[axis], aabb.mvMin.v[axis]);
+				vMax.v[axis] = std::max(vMax.v[axis], aabb.mvMax.v[axis]);
+			}
 		}
 		if(!bFound) return false;
-		avMin = cVector3f(vMin.x, vMin.y, vMin.z);
-		avMax = cVector3f(vMax.x, vMax.y, vMax.z);
+		avMin = vMin;
+		avMax = vMax;
 		return true;
 	}
 

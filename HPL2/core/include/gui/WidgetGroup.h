@@ -48,8 +48,8 @@ namespace hpl {
 
 		void OnChangeText();
 
-		void OnDraw(float afTimeStep, cGuiClipRegion* apClipRegion);
-		void OnDrawAfterClip(float afTimeStep, cGuiClipRegion *apClipRegion);
+		void OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion);
+		void OnDrawAfterClip(float afTimeStep, const cGuiClipRegion& aClipRegion);
 
 		/////////////////////////////
 		// Data

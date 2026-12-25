@@ -81,6 +81,9 @@ public:
 
 	void LoadUserConfig();
 	void SaveUserConfig();
+	/** Binds the player's keys anew from the user key config, for the options menu. */
+	void LoadKeyConfig();
+	bool GetGamepadWasLastDeviceUsed() { return mbGamepadUsedLast; }
 	
 	void OnStart();
 	void Update(float afTimeStep);
@@ -137,6 +140,7 @@ public:
 #endif
 
 private:
+	void SaveKeyConfig();
 	void UpdateLatestKeyPressed();
 	void UpdateGlobalInput();
 	bool UpdateGamepadUIInput();
@@ -193,6 +197,7 @@ private:
 	cVector2l mvLastAbsMousePos;
 
 	tString msLatestKeyPressed;
+	bool mbGamepadUsedLast = false;
 	bool mvKeyWasDown[eKey_LastEnum] = {};
 	bool mvMouseButtonWasDown[eMouseButton_LastEnum] = {};
 #ifdef USE_GAMEPAD

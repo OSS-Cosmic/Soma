@@ -72,7 +72,7 @@ namespace hpl {
 		inline tRenderableFlag GetRenderFlags() const { return mlRenderFlags;}
 
 		// Kept out of every gather while set, independent of visibility. A
-		// light sets it on the glow billboards it adopts: the light itself is
+		// light sets it on the glow billboards it adopts (cBillboard::IsLightGlow): the light itself is
 		// the source, so the sprite must not draw on top of it.
 		void SetRenderSuppressed(bool abX) { mbRenderSuppressed = abX; }
 		bool IsRenderSuppressed() const { return mbRenderSuppressed; }

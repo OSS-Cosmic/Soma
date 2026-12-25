@@ -58,6 +58,8 @@ enum Op : uint32_t
 	kOp_System_SetDriver,
 	kOp_System_SetSpeakerMode,
 	kOp_System_SetDSPBufferSize,
+	// A count and that many events; replies a result and a state for each.
+	kOp_Event_GetStates,
 };
 
 // kOp_Hello reply payload: a mask of what the host could load, then an error
@@ -70,7 +72,10 @@ enum : uint32_t
 };
 
 const uint32_t kFlagSync = 1u << 0;
-const uint32_t kProtocolVersion = 1;
+const uint32_t kProtocolVersion = 2;
+// The game sends more requests before it reads this reply, so the reply must
+// fit the socket's buffer (8 KB) or both ends would wait on each other.
+const uint32_t kMaxGetStates = 512;
 // A host that cannot answer (crashed, not started) makes every call fail with this.
 const int32_t kErrHostGone = 0x7fff0001;
 

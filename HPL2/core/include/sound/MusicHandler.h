@@ -112,6 +112,8 @@ namespace hpl {
 		void FadeVolumeMul(float afDest, float afSpeed);
 		void SetVolumeMul(float afMul);
 		float GetVolumeMul(){ return mfVolumeMul;}
+		float GetVolumeMulGoal(){ return mfVolumeMulFadeGoal;}
+		float GetVolumeMulSpeed(){ return mfVolumeMulFadeSpeed;}
 		
 		
 		/**

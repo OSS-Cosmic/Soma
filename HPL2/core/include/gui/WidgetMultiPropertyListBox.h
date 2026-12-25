@@ -69,7 +69,7 @@ namespace hpl {
 
 		////////////////////////
 		// Implemented functions
-		void DrawItems(float afTimeStep, cGuiClipRegion* apClipRegion);
+		void DrawItems(float afTimeStep, const cGuiClipRegion& aClipRegion);
 
 		void OnLoadGraphics();
 

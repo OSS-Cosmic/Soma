@@ -18,11 +18,13 @@
 #include <limits.h>
 #include <mach-o/dyld.h>
 #include <mutex>
+#include <poll.h>
 #include <set>
 #include <spawn.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <unordered_map>
 extern char **environ;
 #endif
 
@@ -141,6 +143,7 @@ namespace
 		{
 			std::lock_guard<std::mutex> lock(mMutex);
 			if(mFd < 0) return kErrHostGone;
+			if(ReceiveStates(true) == false) return kErrHostGone; // replies come in order
 			Queue(alOp, kFlagSync, aArgs);
 			if(FlushLocked() == false) return kErrHostGone;
 			ReplyHeader reply;
@@ -168,7 +171,70 @@ namespace
 			if(mFd >= 0) FlushLocked();
 		}
 
+		// Asks for the state of many events at once without waiting for the answer,
+		// which a later CachedState picks up. Skipped while an answer is still due.
+		void RequestStates(const std::vector<void*>& avEvents)
+		{
+			std::lock_guard<std::mutex> lock(mMutex);
+			if(mFd < 0 || ReceiveStates(false) == false || mvAsked.empty() == false || avEvents.empty()) return;
+			mvAsked.assign(avEvents.begin(), avEvents.begin() + std::min<size_t>(avEvents.size(), kMaxGetStates));
+			Writer w;
+			w.Put<uint32_t>((uint32_t)mvAsked.size());
+			for(void *e : mvAsked) w.Put(reinterpret_cast<uint64_t>(e));
+			++mlRequest;
+			Queue(kOp_Event_GetStates, kFlagSync, w);
+			FlushLocked();
+		}
+		// Number of the last RequestStates: states asked for up to it are older than now.
+		uint64_t StateRequest()
+		{
+			std::lock_guard<std::mutex> lock(mMutex);
+			return mlRequest;
+		}
+		// The last answer for apEvent, if it was asked for after request alAfter.
+		bool CachedState(void *apEvent, uint64_t alAfter, int32_t *apResult, uint32_t *apState)
+		{
+			std::lock_guard<std::mutex> lock(mMutex);
+			if(mFd < 0 || ReceiveStates(false) == false || mlAnswered <= alAfter) return false;
+			auto it = m_mapStates.find(apEvent);
+			if(it == m_mapStates.end()) return false;
+			*apResult = it->second.first;
+			*apState = it->second.second;
+			return true;
+		}
+
 	private:
+		std::vector<void*> mvAsked; // events of the request whose answer is still due
+		uint64_t mlRequest = 0, mlAnswered = 0;
+		std::unordered_map<void*, std::pair<int32_t, uint32_t>> m_mapStates; // of request mlAnswered
+
+		// Reads the answer to RequestStates if one is due (and, unless abWait, has
+		// arrived). Returns false when the host is gone.
+		bool ReceiveStates(bool abWait)
+		{
+			if(mvAsked.empty()) return true;
+			if(abWait == false)
+			{
+				pollfd p = { mFd, POLLIN, 0 };
+				if(poll(&p, 1, 0) <= 0) return true;
+			}
+			ReplyHeader reply;
+			if(ReadAll(&reply, sizeof(reply)) == false) return false;
+			std::vector<uint8_t> vData(reply.size);
+			if(reply.size && ReadAll(vData.data(), reply.size) == false) return false;
+			Reader r(vData.data(), vData.size());
+			m_mapStates.clear();
+			for(void *e : mvAsked)
+			{
+				const int32_t lResult = r.Get<int32_t>();
+				const uint32_t lState = r.Get<uint32_t>();
+				if(r.Ok()) m_mapStates[e] = { lResult, lState };
+			}
+			mvAsked.clear();
+			mlAnswered = mlRequest;
+			return true;
+		}
+
 		int mFd = -1;
 		std::mutex mMutex;
 		std::vector<uint8_t> mvQueue;
@@ -212,6 +278,7 @@ namespace
 			close(mFd);
 			mFd = -1;
 			mvQueue.clear();
+			mvAsked.clear();
 		}
 	};
 
@@ -543,6 +610,7 @@ public:
 
 	void Start()
 	{
+		StateChanged();
 		FMOD_RESULT r = kErrInvalidHandle;
 		// Restart the current instance if it is still ours, else take a new one
 		// (once more if that one is stolen before it starts).
@@ -571,13 +639,21 @@ public:
 	{
 		// A fade out would only be heard once the game resumes.
 		if(mPause.Has(eSoundPauseReason_Game)) abImmediate = true;
+		StateChanged();
 		if(mpEvent) mpSystem->mpApi->Event_Stop(mpEvent, abImmediate ? 1 : 0);
 	}
 	bool IsPlaying()
 	{
 		if(mpEvent==NULL) return false;
 		unsigned lState = 0;
-		if(mpSystem->mpApi->Event_GetState(mpEvent, &lState) != FMOD_OK) return false; // stolen / invalid
+		FMOD_RESULT r = FMOD_OK;
+#if defined(__APPLE__)
+		// Asking the host waits for it, so use the state it sent for the last update
+		// unless the event was started or stopped since.
+		if(gHost.CachedState(mpEvent, mlStateChanged, &r, &lState) == false)
+#endif
+			r = mpSystem->mpApi->Event_GetState(mpEvent, &lState);
+		if(r != FMOD_OK) return false; // stolen / invalid
 		return (lState & (kStatePlaying | kStateLoading | kStateChannelsActive)) != 0;
 	}
 	bool IsOneShot(){ return false; }
@@ -609,6 +685,13 @@ public:
 	float GetMaxDistance(){ return mfMaxDist; }
 	const tString& GetName(){ return msName; }
 
+	// Started or stopped: states asked for before now no longer hold.
+	void StateChanged()
+	{
+#if defined(__APPLE__)
+		mlStateChanged = gHost.StateRequest();
+#endif
+	}
 	bool HandleValid()
 	{
 		unsigned lState = 0;
@@ -639,6 +722,7 @@ public:
 	cLuxFmodEventSystem *mpSystem;
 	tString msName;
 	void *mpEvent = NULL;
+	uint64_t mlStateChanged = 0;
 	bool mbGui;
 	bool mb3D = false, mbStarted = false;
 	bool mbGlobalVolume = true;
@@ -673,6 +757,8 @@ cLuxFmodEventSystem::~cLuxFmodEventSystem()
 {
 	ReleaseUnderwater();
 	if(Interface<iSoundEventSystem>::Get() == this) Interface<iSoundEventSystem>::UnRegister(this);
+	// The engine's sound entries outlive this system and stop their events later.
+	for(cLuxFmodEvent *e : mvEvents) e->mpEvent = NULL;
 	for(cLuxFmodEvent *e : mvOneShots) delete e;
 	mvOneShots.clear();
 	if(mpSystem) mpApi->EventSystem_Release(mpSystem);
@@ -955,6 +1041,12 @@ void cLuxFmodEventSystem::UpdateSystem()
 	}
 
 	mpApi->EventSystem_Update(mpSystem);
+
+#if defined(__APPLE__)
+	std::vector<void*> vPlaying;
+	for(cLuxFmodEvent *e : mvEvents) if(e->mpEvent && e->mbStarted) vPlaying.push_back(e->mpEvent);
+	gHost.RequestStates(vPlaying);
+#endif
 }
 
 void cLuxFmodEventSystem::Update(float afTimeStep) {

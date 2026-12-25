@@ -80,11 +80,30 @@ namespace hpl {
     
 	//---------------------------------------------
 	
-	class cGuiClipRegion;
+	/** Clip rectangle for gui drawing. A negative width means no clipping, an
+	 *  empty one clips everything. */
+	class cGuiClipRegion
+	{
+	public:
+		cGuiClipRegion() : mRect(0,0,-1,-1){}
+
+		/** The part of the given rectangle that is inside this region. */
+		cGuiClipRegion Intersect(const cVector3f &avPos, const cVector2f &avSize) const;
+
+		bool operator==(const cGuiClipRegion& aRegion) const;
+		bool operator!=(const cGuiClipRegion& aRegion) const { return !(*this == aRegion); }
+		/** Arbitrary but repeatable order, used to batch render objects. */
+		bool operator<(const cGuiClipRegion& aRegion) const;
+
+		cRect2f mRect;
+	};
+
+	//---------------------------------------------
+
 	class cGuiRenderObject
 	{
 	public:
-		cGuiRenderObject() : mpGfx(NULL), mvPos(0), mvSize(0), mColor(0,0), mpCustomMaterial(eGuiMaterial_LastEnum), mpClipRegion(NULL), mbRotated(false), mfAngle(0.0f), mvPivot(0.0f)
+		cGuiRenderObject() : mpGfx(NULL), mvPos(0), mvSize(0), mColor(0,0), mpCustomMaterial(eGuiMaterial_LastEnum), mbRotated(false), mfAngle(0.0f), mvPivot(0.0f)
 		{}
 
 		cGuiGfxElement *mpGfx;
@@ -92,7 +111,7 @@ namespace hpl {
 		cVector2f mvSize;
 		cColor mColor;
 		eGuiMaterial mpCustomMaterial;
-		cGuiClipRegion *mpClipRegion;
+		cGuiClipRegion mClipRegion;
 
 		bool mbRotated;
 		float mfAngle;
@@ -110,26 +129,6 @@ namespace hpl {
 
 	//-----------------------------------------------
 		
-	typedef std::vector<cGuiClipRegion*> tGuiClipRegionList;
-	typedef tGuiClipRegionList::iterator tGuiClipRegionListIt;
-	
-	class cGuiClipRegion
-	{
-	public:
-		cGuiClipRegion() : mRect(0,0,-1,-1){}
-		~cGuiClipRegion();
-
-		void Clear();
-		cGuiClipRegion* CreateChild(const cVector3f &avPos, const cVector2f &avSize);
-
-		//tGuiRenderObjectSet m_setObjects;
-		cRect2f mRect;
-		
-		tGuiClipRegionList mlstChildren;
-	};
-
-	//-----------------------------------------------
-
 	class cGuiGlobalShortcut
 	{
 	public:
@@ -214,9 +213,8 @@ namespace hpl {
 		void ClearRenderObjects();
 
 		void SetDrawOffset(const cVector3f& avOffset){ mvDrawOffset = avOffset;}
-		void SetCurrentClipRegion(cGuiClipRegion *apRegion){ mpCurrentClipRegion = apRegion;}
-		cGuiClipRegion* GetCurrentClipRegion(){ return mpCurrentClipRegion;}
-		cGuiClipRegion* GetBaseClipRegion(){ return &mBaseClipRegion;}
+		void SetCurrentClipRegion(const cGuiClipRegion& aRegion){ mCurrentClipRegion = aRegion;}
+		cGuiClipRegion GetCurrentClipRegion() const { return mCurrentClipRegion;}
 		size_t GetRenderObjectCount() const { return m_setRenderObjects.size(); }
 		
 		void DrawGfx(	cGuiGfxElement* apGfx, 
@@ -611,8 +609,7 @@ namespace hpl {
 
 		tGuiPopUpList mlstPopUps;
 
-		cGuiClipRegion mBaseClipRegion;
-		cGuiClipRegion* mpCurrentClipRegion;
+		cGuiClipRegion mCurrentClipRegion;
 
 		tShortcutList mlstShortcuts;
 

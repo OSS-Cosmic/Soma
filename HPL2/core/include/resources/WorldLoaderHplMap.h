@@ -21,6 +21,7 @@
 #define HPL_WORLD_LOADER_HPL_MAP_H
 
 #include <map>
+#include <memory>
 #include <set>
 #include <vector>
 #include "resources/WorldLoader.h"
@@ -95,7 +96,8 @@ namespace hpl {
 	//            detail meshes unrotated and unscaled).
 	// 219676938: terrain patches share one blended composite material with
 	//            world-xz UVs.
-	#define MAP_CACHE_FORMAT_VERSION			219676938
+	// 219676939: static objects take their bodies from the .ent beside the mesh.
+	#define MAP_CACHE_FORMAT_VERSION			219676939
 	
 	//----------------------------------------
 	
@@ -149,8 +151,10 @@ namespace hpl {
 		~cHplMapShapeBody();
 
 		tString msMaterial;
-		bool mbCharCollider;
-		bool mbBlocksLight;
+		bool mbCharCollider = false; // collides with characters only
+		bool mbCollideCharacter = true;
+		bool mbBlocksLight = true;
+		bool mbBlocksSound = false;
 		cMatrixf m_mtxTransform;
 		
 		tHplMapShapeVec mvColliders;
@@ -235,6 +239,10 @@ namespace hpl {
 		void CreateLoadedEntity(tinyxml2::XMLElement* apElement, tEFL_LightBillboardConnectionList *apLightBillboardList);
 		void CreateSubMeshShapeBodies(cSubMeshEntity *apSubEnt, const cMatrixf &a_mtxTransform, const cVector3f& avScale);
 		void CreateShapeBody(cHplMapShapeBody* apShapeBody);
+		// The bodies of the .ent beside a static mesh, NULL without one.
+		tinyxml2::XMLElement* GetStaticEntModelData(const tString& asMeshFile);
+		// Returns true if one of them takes over from the mesh's own triangles.
+		bool CreateStaticEntBodies(const tString& asMeshFile, const cMatrixf &a_mtxTransform, const cVector3f& avScale);
 
 		void LoadEntity(const tString& asName, int alID, bool abActive,const cVector3f& avPos, const cVector3f& avRot, const cVector3f& avScale, tinyxml2::XMLElement* apElement);
 		void LoadArea(const tString& asName, int alID, bool abActive,const cVector3f& avPos, const cVector3f& avRot,const cVector3f& avScale, tinyxml2::XMLElement* apElement);
@@ -259,6 +267,7 @@ namespace hpl {
 
 		std::vector<iPhysicsBody*> mlstStaticMeshBodies;
 		tHplMapShapeBodyList mlstStaticShapeBodies;
+		std::map<tString, std::unique_ptr<tinyxml2::XMLDocument>> m_mapStaticEntDocs;
 		tMeshEntityList mlstStaticMeshEntities;
 		
 		int mlStaticMeshBodiesCreated;

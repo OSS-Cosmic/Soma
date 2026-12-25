@@ -363,14 +363,14 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cWidgetComboBox::OnDraw(float afTimeStep, cGuiClipRegion *apClipRegion)
+	void cWidgetComboBox::OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		if(mbMenuOpen)
 		{
 			///////////////////////////////
-			// Set up base as clip region
-			cGuiClipRegion *pPrevClipRegion = mpSet->GetCurrentClipRegion();
-			mpSet->SetCurrentClipRegion(mpSet->GetBaseClipRegion());
+			// Draw without clipping
+			const cGuiClipRegion prevClipRegion = mpSet->GetCurrentClipRegion();
+			mpSet->SetCurrentClipRegion(cGuiClipRegion());
 
 			////////////////////////////
 			//Draw background
@@ -385,7 +385,7 @@ namespace hpl {
 
 			///////////////////////////////
 			// Reset clip region
-			mpSet->SetCurrentClipRegion(pPrevClipRegion);
+			mpSet->SetCurrentClipRegion(prevClipRegion);
 		}
 	}
 
@@ -396,9 +396,9 @@ namespace hpl {
 		if(mbMenuOpen==false) return false;
 
 		///////////////////////////////
-		// Set up base as clip region
-		cGuiClipRegion *pPrevClipRegion = mpSet->GetCurrentClipRegion();
-		mpSet->SetCurrentClipRegion(mpSet->GetBaseClipRegion());
+		// Draw without clipping
+		const cGuiClipRegion prevClipRegion = mpSet->GetCurrentClipRegion();
+		mpSet->SetCurrentClipRegion(cGuiClipRegion());
 
 		///////////////////////////////
 		// Draw text entries
@@ -422,7 +422,7 @@ namespace hpl {
 
 		///////////////////////////////
 		// Reset clip region
-		mpSet->SetCurrentClipRegion(pPrevClipRegion);
+		mpSet->SetCurrentClipRegion(prevClipRegion);
 
 
 		return true;

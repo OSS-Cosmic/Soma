@@ -83,6 +83,11 @@ public:
 	tString msLookAtCallback;
 	bool mbLookAtCallbackRemove;
 	bool mbIsLookedAt;
+	bool mbLookAtCheckCenter = true;
+	bool mbLookAtCheckRay = true;
+	float mfLookAtMaxDistance = -2; // -2: save from before these were stored
+	float mfLookAtDelay = 0;
+	float mfLookAtDelayCount = -1;
 
 	cContainerVec<cLuxEntityConnection_SaveData> mvConnections;
 	cContainerList<cLuxCollideCallback_SaveData> mlstCollideCallbacks;
@@ -233,7 +238,12 @@ public:
 
 	void SetPlayerInteractCallback(const tString &asCallbackFunc, bool abRemoveWhenInteracted);
 	void SetPlayerLookAtCallback(const tString &asCallbackFunc, bool abRemoveWhenLookedAt);
+	// What counts as looking at the entity: the centre of the screen must be on
+	// it, nothing may be in the way, how near (0 or less: no limit), how long.
+	void SetPlayerLookAtChecks(bool abCenterOfScreen, bool abRayIntersection, float afMaxDistance, float afDelay);
 	bool IsLookedAtByPlayer(){ return mbIsLookedAt; }
+	/** Keeps IsLookedAtByPlayer up to date without a callback. */
+	void SetForceLookAtCheck(bool abX){ mbForceLookAtCheck = abX; }
 
 	void AddCollideCallbackParent(iLuxCollideCallbackContainer* apCallback);
 	void RemoveCollideCallbackParent(iLuxCollideCallbackContainer* apCallback);
@@ -276,6 +286,7 @@ public:
 protected:
 	void UpdateCheckCollideCallback(float afTimeStep);
 	void UpdatePlayerLookAt(float afTimeStep);
+	bool mbForceLookAtCheck = false;
 	void ConnectionStateChange(int alState);
 
 	/////////////////
@@ -328,6 +339,11 @@ protected:
 	bool mbLookAtCallbackRemove;
 	float mfLookAtCount;
 	bool mbIsLookedAt;
+	bool mbLookAtCheckCenter = true;
+	bool mbLookAtCheckRay = true;
+	float mfLookAtMaxDistance = -1;
+	float mfLookAtDelay = 0;
+	float mfLookAtDelayCount = -1; // time left before the callback, below 0 when not counting
 
 	float mfMaxFocusDistance;
 

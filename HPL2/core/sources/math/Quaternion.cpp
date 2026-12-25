@@ -53,7 +53,7 @@ namespace hpl {
 	}
 
 	//-----------------------------------------------------------------------
-	cQuaternion::cQuaternion(const cMatrix<float> &a_mtxRot)
+	cQuaternion::cQuaternion(const cMatrixf &a_mtxRot)
 	{
 		FromRotationMatrix(a_mtxRot);
 	}
@@ -110,7 +110,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cQuaternion::FromRotationMatrix(const cMatrix<float> &a_mtxRot)
+	void cQuaternion::FromRotationMatrix(const cMatrixf &a_mtxRot)
 	{
 		float fTrace = a_mtxRot.m[0][0]+a_mtxRot.m[1][1]+a_mtxRot.m[2][2];
 		float fRoot;

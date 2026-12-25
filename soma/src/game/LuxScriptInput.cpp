@@ -24,7 +24,7 @@ const ActionPair gvActionPairs[] = {
 	// Retail binds the right mouse button to both InteractCancel and Throw
 	// (script/base/InputHandler.hps default keys), in that order.
 	{ eLuxAction_Attack,    eAction_InteractCancel },
-	{ eLuxAction_Attack,    eAction_Throw },
+	{ eLuxAction_Throw,     eAction_Throw },
 	{ eLuxAction_Rotate,    eAction_InteractRotate },
 	{ eLuxAction_ScrollUp,  eAction_ScrollUp },
 	{ eLuxAction_ScrollDown,eAction_ScrollDown },

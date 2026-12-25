@@ -43,7 +43,7 @@ namespace hpl {
 			
 		/////////////////////////
 		// Implemented iWidgetListBoxBase functions
-		void DrawItems(float afTimeStep, cGuiClipRegion* apClipRegion);
+		void DrawItems(float afTimeStep, const cGuiClipRegion& aClipRegion);
 		/////////////////////////
 		// Implemented functions
 	

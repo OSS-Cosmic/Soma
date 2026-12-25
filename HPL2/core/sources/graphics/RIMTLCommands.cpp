@@ -389,6 +389,8 @@ void RIMTL_CopyBufferToTexture(struct RICmd &cmd, struct RIBuffer *src, struct R
                                                    bytesPerRow, bytesPerImage, size,
                                                    dst->mtl.texture, is3D ? 0 : desc.arrayLayer,
                                                    desc.mipLevel, origin);
+  if (cmd.mtl.device)
+    RIMTL_ResidencyWritten(*cmd.mtl.device, dst->mtl.texture.obj, false);
 }
 
 void RIMTL_CopyTextureToBuffer(struct RICmd &cmd, struct RITexture *src, struct RIBuffer *dst,
@@ -436,6 +438,8 @@ void RIMTL_CopyImage(struct RICmd &cmd, struct RITexture *src, struct RITexture 
   mtlc_blit_command_encoder_copy_texture_to_texture(
       blit, src->mtl.texture, src3D ? 0 : desc.srcArrayLayer, desc.srcMipLevel, so, size,
       dst->mtl.texture, dst3D ? 0 : desc.dstArrayLayer, desc.dstMipLevel, dO);
+  if (cmd.mtl.device)
+    RIMTL_ResidencyWritten(*cmd.mtl.device, dst->mtl.texture.obj, false);
 }
 
 void RIMTL_ClearStorageImage(struct RIDevice &device, struct RICmd &cmd, struct RITexture *image,
@@ -470,6 +474,8 @@ void RIMTL_GenerateMipmaps(struct RICmd &cmd, struct RITexture *texture) {
     return;
   struct mtlc_blit_command_encoder blit = RIMTL_BlitEncoder(cmd);
   mtlc_blit_command_encoder_generate_mipmaps(blit, texture->mtl.texture);
+  if (cmd.mtl.device)
+    RIMTL_ResidencyWritten(*cmd.mtl.device, texture->mtl.texture.obj, false);
 }
 
 // =============================================================================

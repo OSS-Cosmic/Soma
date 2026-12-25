@@ -485,7 +485,7 @@ namespace hpl {
 		// decals → translucents (depth read-only, hardware blend). Per-object
 		// state flows through a frame-scratch UBO (Interface<cGraphics>::Get()->UpdateFrameUBO) plus a
 		// per-draw diffuse texture + sampler, DebugDraw-style.
-		const ml::float4x4 viewProjMtx = apFrustum->GetProjectionMat() * apFrustum->GetViewMat();
+		const cMatrixf viewProjMtx = apFrustum->GetProjectionMatrix() * apFrustum->GetViewMatrix();
 		for(eRenderListType listType : lists)
 		{
 			for(iRenderable *pObject : m_rendererList.GetRenderableItems(listType))
@@ -556,14 +556,14 @@ namespace hpl {
 				bindSimplePipeline(variant, vtxMask);
 
 				cMatrixf *pModelMtx = pObject->GetModelMatrix(apFrustum);
-				const ml::float4x4 mvp = viewProjMtx *
-					cMath::ToFloatTranspose4x4(pModelMtx ? *pModelMtx : cMatrixf::Identity);
-				const ml::float4x4 uvMtx =
-					cMath::ToFloatTranspose4x4(pMat ? pMat->GetUvMatrix() : cMatrixf::Identity);
+				const cMatrixf mvp = (viewProjMtx *
+					(pModelMtx ? *pModelMtx : cMatrixf::Identity)).GetTranspose();
+				const cMatrixf uvMtx =
+					(pMat ? pMat->GetUvMatrix() : cMatrixf::Identity).GetTranspose();
 
 				SimplePass uniformBlock = {};
-				std::memcpy(uniformBlock.mvp, mvp.a, sizeof(uniformBlock.mvp));
-				std::memcpy(uniformBlock.uvMtx, uvMtx.a, sizeof(uniformBlock.uvMtx));
+				std::memcpy(uniformBlock.mvp, mvp.v, sizeof(uniformBlock.mvp));
+				std::memcpy(uniformBlock.uvMtx, uvMtx.v, sizeof(uniformBlock.uvMtx));
 				uniformBlock.color[0] = 1.0f;
 				uniformBlock.color[1] = 1.0f;
 				uniformBlock.color[2] = 1.0f;

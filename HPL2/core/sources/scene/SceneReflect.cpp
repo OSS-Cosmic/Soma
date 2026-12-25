@@ -10,6 +10,7 @@
 #include "scene/ForceField.h"
 #include "scene/GuiSetEntity.h"
 #include "scene/Light.h"
+#include "scene/LensFlare.h"
 #include "scene/LightDirectional.h"
 #include "scene/LightPoint.h"
 #include "scene/LightSpot.h"
@@ -34,7 +35,10 @@ void ReflectScene(IReflection& context) {
   cFogArea::Reflect(context);
   cForceField::Reflect(context);
   cForceFieldIterator::Reflect(context);
+  cSoundEntityIterator::Reflect(context);
   cGuiSetEntity::Reflect(context);
+  cLensFlare::Reflect(context);
+  cLensFlareIterator::Reflect(context);
   cLightDirectional::Reflect(context);
   cLightPoint::Reflect(context);
   cLightSpot::Reflect(context);

@@ -79,7 +79,7 @@ namespace hpl {
 	protected:
 		/////////////////////////
 		// Own functions
-		virtual void DrawItems(float afTimeStep, cGuiClipRegion* apClipRegion){}
+		virtual void DrawItems(float afTimeStep, const cGuiClipRegion& aClipRegion){}
 
 		void SelectRange(int alStart, int alEnd);
 
@@ -98,8 +98,8 @@ namespace hpl {
 		void OnInit();
 
 
-		void OnDraw(float afTimeStep, cGuiClipRegion* apClipRegion);
-		void OnDrawAfterClip(float afTimeStep, cGuiClipRegion* apClipRegion);
+		void OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion);
+		void OnDrawAfterClip(float afTimeStep, const cGuiClipRegion& aClipRegion);
 
 
 		bool OnMouseMove(const cGuiMessageData& aData);

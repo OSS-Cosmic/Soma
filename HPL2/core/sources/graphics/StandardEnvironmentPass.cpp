@@ -108,18 +108,16 @@ bool cStandardEnvironmentPass::PrepareFrame(
   if (!mpGraphics || !frustum || !world || !frameBinding)
     return false;
   SceneConstants frame = {};
-  const ml::float4x4 view =
-      cMath::ToFloatTranspose4x4(frustum->GetViewMatrix());
-  const ml::float4x4 invView = cMath::ToFloatTranspose4x4(
-      cMath::MatrixInverse(frustum->GetViewMatrix()));
+  const cMatrixf view = frustum->GetViewMatrix().GetTranspose();
+  const cMatrixf invView =
+      cMath::MatrixInverse(frustum->GetViewMatrix()).GetTranspose();
   const cMatrixf projection = frustum->GetProjectionMatrix();
-  const ml::float4x4 proj = cMath::ToFloatTranspose4x4(projection);
-  const ml::float4x4 invProj =
-      cMath::ToFloatTranspose4x4(cMath::MatrixInverse(projection));
-  std::memcpy(frame.viewMat, view.a, sizeof(frame.viewMat));
-  std::memcpy(frame.invViewMat, invView.a, sizeof(frame.invViewMat));
-  std::memcpy(frame.projMat, proj.a, sizeof(frame.projMat));
-  std::memcpy(frame.invProjMat, invProj.a, sizeof(frame.invProjMat));
+  const cMatrixf proj = projection.GetTranspose();
+  const cMatrixf invProj = cMath::MatrixInverse(projection).GetTranspose();
+  std::memcpy(frame.viewMat, view.v, sizeof(frame.viewMat));
+  std::memcpy(frame.invViewMat, invView.v, sizeof(frame.invViewMat));
+  std::memcpy(frame.projMat, proj.v, sizeof(frame.projMat));
+  std::memcpy(frame.invProjMat, invProj.v, sizeof(frame.invProjMat));
   if (temporalSnapshot) {
     std::memcpy(frame.projMat, temporalSnapshot->projMat,
                 sizeof(frame.projMat));
@@ -144,15 +142,15 @@ bool cStandardEnvironmentPass::PrepareFrame(
     frame.materialMipBias = hpl::TemporalMaterialMipBias(
         {width, height}, {biasDisplayWidth, biasDisplayHeight}, true);
   } else {
-    std::memcpy(frame.unjitteredProjMat, proj.a,
+    std::memcpy(frame.unjitteredProjMat, proj.v,
                 sizeof(frame.unjitteredProjMat));
-    std::memcpy(frame.prevProjMat, proj.a, sizeof(frame.prevProjMat));
+    std::memcpy(frame.prevProjMat, proj.v, sizeof(frame.prevProjMat));
   }
-  std::memcpy(frame.invViewRotationMat, invView.a,
+  std::memcpy(frame.invViewRotationMat, invView.v,
               sizeof(frame.invViewRotationMat));
   frame.invViewRotationMat[12] = frame.invViewRotationMat[13] =
       frame.invViewRotationMat[14] = 0.0f;
-  frame.posW = {invView.a[12], invView.a[13], invView.a[14]};
+  frame.posW = {invView.v[12], invView.v[13], invView.v[14]};
   // Light-grid origin: the camera snapped down to a whole cell, exactly as
   // cHybridRenderer computes it. LightGridBuildPass bins against it and the
   // Standard resolve looks cells up with it, so both must read this value.

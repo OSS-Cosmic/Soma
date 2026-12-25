@@ -84,6 +84,7 @@
 #include "gui/WidgetDummy.h"
 #include "system/Types.h"
 
+#include <tuple>
 #include <stdarg.h>
 #include <stdlib.h>
 
@@ -139,11 +140,9 @@ namespace hpl {
 		}
 
 		//Clip Region
-		cGuiClipRegion *pClipA = aObjectA.mpClipRegion;
-		cGuiClipRegion *pClipB = aObjectB.mpClipRegion;
-		if(pClipA != pClipB)
+		if(aObjectA.mClipRegion != aObjectB.mClipRegion)
 		{
-			return pClipA > pClipB;
+			return aObjectA.mClipRegion < aObjectB.mClipRegion;
 		}
 		
 		//Material
@@ -167,36 +166,29 @@ namespace hpl {
 
 	}
 
-	cGuiClipRegion::~cGuiClipRegion()
+	cGuiClipRegion cGuiClipRegion::Intersect(const cVector3f &avPos, const cVector2f &avSize) const
 	{
-		Clear();
+		cGuiClipRegion region;
+		region.mRect = cRect2f(cVector2f(avPos.x, avPos.y),avSize);
+		if(mRect.w >= 0)
+		{
+			region.mRect = cMath::GetClipRect(region.mRect, mRect);
+			if(region.mRect.w < 0 ) region.mRect.w = 0;
+			if(region.mRect.h < 0 ) region.mRect.h = 0;
+		}
+		return region;
 	}
 
-	void cGuiClipRegion::Clear()
+	bool cGuiClipRegion::operator==(const cGuiClipRegion& aRegion) const
 	{
-		STLDeleteAll(mlstChildren);
+		return	mRect.x == aRegion.mRect.x && mRect.y == aRegion.mRect.y &&
+				mRect.w == aRegion.mRect.w && mRect.h == aRegion.mRect.h;
 	}
 
-	cGuiClipRegion* cGuiClipRegion::CreateChild(const cVector3f &avPos, const cVector2f &avSize)
+	bool cGuiClipRegion::operator<(const cGuiClipRegion& aRegion) const
 	{
-		cGuiClipRegion *pRegion = hplNew( cGuiClipRegion, () );
-		
-		if(mRect.w <0)
-		{
-			pRegion->mRect = cRect2f(cVector2f(avPos.x, avPos.y),avSize);	
-		}
-		else
-		{
-			cRect2f t = cRect2f(cVector2f(avPos.x, avPos.y),avSize);
-			pRegion->mRect = cMath::GetClipRect(t, mRect);
-			if(pRegion->mRect.w < 0 ) pRegion->mRect.w = 0;
-			if(pRegion->mRect.h < 0 ) pRegion->mRect.h = 0;
-		}
-			
-
-		mlstChildren.push_back(pRegion);
-
-		return pRegion;
+		return	std::tie(mRect.x, mRect.y, mRect.w, mRect.h) <
+				std::tie(aRegion.mRect.x, aRegion.mRect.y, aRegion.mRect.w, aRegion.mRect.h);
 	}
 
 	//-----------------------------------------------------------------------
@@ -323,8 +315,6 @@ namespace hpl {
 		mpWidgetRoot->AddCallback(eGuiMessage_OnDraw,this,kGuiCallback(DrawMouse));
 		mpWidgetRoot->AddCallback(eGuiMessage_OnDraw,this,kGuiCallback(DrawFocus));
 
-		mpCurrentClipRegion = &mBaseClipRegion;
-
 		mbDestroyingSet = false;
 
 		mlDrawPrio = 0;
@@ -417,10 +407,10 @@ namespace hpl {
 
 		///////////////////////////////
 		//Draw all widgets
-		SetCurrentClipRegion(&mBaseClipRegion);
-		mpWidgetRoot->Draw(afTimeStep, &mBaseClipRegion);
+		SetCurrentClipRegion(cGuiClipRegion());
+		mpWidgetRoot->Draw(afTimeStep, cGuiClipRegion());
 		
-		SetCurrentClipRegion(&mBaseClipRegion);
+		SetCurrentClipRegion(cGuiClipRegion());
 		
 	}
 
@@ -581,9 +571,9 @@ namespace hpl {
 				             RI_MEMORY_HOST_UPLOAD, 0}));
 		}
 
-		ml::float4x4 projectionMtx = ml::float4x4::Identity();
-	  ml::float4x4 viewMtx = ml::float4x4::Identity();
-	  ml::float4x4 modelMtx = ml::float4x4::Identity();
+		cMatrixf projectionMtx = cMatrixf::Identity;
+	  cMatrixf viewMtx = cMatrixf::Identity;
+	  cMatrixf modelMtx = cMatrixf::Identity;
 	  const cVector2f vVirtualSize = GetVirtualSize();
 	  if(mbIs3D)
 	  {
@@ -597,31 +587,18 @@ namespace hpl {
 	  	mtxPreMul.SetTranslation(cVector3f(mvVirtualSizeOffset.x*vPreScale.x, mvVirtualSizeOffset.y*vPreScale.y, 0));
 
 	  	//Create the final model matrix
-	  	modelMtx = cMath::ToFloat4x4(cMath::MatrixMul(m_mtx3DTransform, mtxPreMul));
-	  	projectionMtx = cMath::ToFloat4x4(apFrustum->GetProjectionMatrix().GetTranspose());
-	  	viewMtx = cMath::ToFloat4x4(apFrustum->GetViewMatrix().GetTranspose());
+	  	modelMtx = cMath::MatrixMul(m_mtx3DTransform, mtxPreMul).GetTranspose();
+	  	projectionMtx = apFrustum->GetProjectionMatrix();
+	  	viewMtx = apFrustum->GetViewMatrix();
 	  }
 	  //Screen projection
 	  else
 	  {
-	  	// MathLib's SetupByOrthoProjection asserts bottom < top, so pass the bounds
-	  	// in natural order. The y-flip and z remap below adapt the GL-style result
-	  	// to Vulkan + the negative-height viewport at ~line 651.
-	  	projectionMtx.SetupByOrthoProjection(-mvVirtualSizeOffset.x, vVirtualSize.x - mvVirtualSizeOffset.x,
-	  	                                     -mvVirtualSizeOffset.y, vVirtualSize.y - mvVirtualSizeOffset.y,
-	  	                                     mfVirtualMinZ, mfVirtualMaxZ);
-
-	  	// y-flip: MathLib emits NDC y up; the negative-height viewport then flips
-	  	//   framebuffer y again, producing an upside-down GUI. Negate y here so the
-	  	//   final image has screen-y origin at the top.
-	  	// z remap: MathLib emits GL-style NDC z in [-1, 1]; Vulkan clip space is
-	  	//   [0, 1]. Without this remap, points at the GL near plane (z' = -1) get
-	  	//   rasterizer-clipped — notably the cursor, drawn at z = mfVirtualMaxZ.
-	  	ml::float4x4 clipRemap = ml::float4x4::Identity();
-	  	clipRemap.a11 = -1.0f;
-	  	clipRemap.a22 = 0.5f;
-	  	clipRemap.a23 = 0.5f;
-	  	projectionMtx = clipRemap * projectionMtx;
+	  	// Includes the y-flip that pairs with the negative-height viewport below,
+	  	// and keeps z inside Vulkan's [0, 1] so the cursor is not near-clipped.
+	  	projectionMtx = cMath::MatrixOrthoScreen(-mvVirtualSizeOffset.x, vVirtualSize.x - mvVirtualSizeOffset.x,
+	  	                                         -mvVirtualSizeOffset.y, vVirtualSize.y - mvVirtualSizeOffset.y,
+	  	                                         mfVirtualMinZ, mfVirtualMaxZ);
 	  }
 		const RIDeviceSize vertexBaseOffset = vtxReq.elementOffset * vtxReq.elementStride;
 		const RIDeviceSize indexBaseOffset = idxReq.elementOffset * idxReq.elementStride;
@@ -633,12 +610,12 @@ namespace hpl {
 
 		eGuiMaterial pLastMaterial = eGuiMaterial_LastEnum;
 		Image* pLastTexture = NULL;
-		cGuiClipRegion *pLastClipRegion = NULL;
+		cGuiClipRegion lastClipRegion;
 
 		cGuiGfxElement *pGfx = it->mpGfx;
 		eGuiMaterial materialType = it->mpCustomMaterial != eGuiMaterial_LastEnum ? it->mpCustomMaterial : pGfx->mpMaterial;
 		Image* pTexture = pGfx->mvTextures[0];
-		cGuiClipRegion *pClipRegion = it->mpClipRegion;
+		cGuiClipRegion clipRegion = it->mClipRegion;
 
 		const uint32_t lTargetWidth = apTarget ? apTarget->mlWidth : mpGraphics->swapchain->width;
 		const uint32_t lTargetHeight = apTarget ? apTarget->mlHeight : mpGraphics->swapchain->height;
@@ -662,10 +639,10 @@ namespace hpl {
 			size_t indexBufferIndex = 0;
 
 			GuiPass uniformBlock = {};
-			const bool hasClip = pClipRegion && pClipRegion->mRect.w > 0.0f;
+			const bool hasClip = clipRegion.mRect.w > 0.0f;
 			if(hasClip)
 			{
-				cRect2f& clipRect = pClipRegion->mRect;
+				const cRect2f& clipRect = clipRegion.mRect;
 				cPlanef plane;
 				//Bottom
 				plane.FromNormalPoint(cVector3f(0,-1,0),cVector3f(0,clipRect.y+clipRect.h,0));
@@ -724,7 +701,7 @@ namespace hpl {
 			}
 			bindings[numBindings++].handle = DescriptorBindingID::Create("diffuseMap");
 
-			memcpy(uniformBlock.mvp, ((projectionMtx * viewMtx) * modelMtx).a, sizeof(float) * 16);
+			memcpy(uniformBlock.mvp, ((projectionMtx * viewMtx) * modelMtx).GetTranspose().v, sizeof(float) * 16);
 			mpGraphics->UpdateFrameUBO(&bindings[numBindings].descriptor, (void*)&uniformBlock, sizeof(GuiPass));		
 			bindings[numBindings++].handle = DescriptorBindingID::Create("pass");
 
@@ -900,7 +877,7 @@ namespace hpl {
 				//Set last texture
 				pLastMaterial =  materialType;
 				pLastTexture =  pTexture;
-				pLastClipRegion = pClipRegion;
+				lastClipRegion = clipRegion;
 
 				/////////////////////////////
 				//Get next object
@@ -909,11 +886,11 @@ namespace hpl {
 				pGfx = it->mpGfx;
 				materialType = it->mpCustomMaterial != eGuiMaterial_LastEnum ? it->mpCustomMaterial : pGfx->mpMaterial;
 				pTexture = it->mpGfx->mvTextures[0];
-				pClipRegion = it->mpClipRegion;
+				clipRegion = it->mClipRegion;
 			}
 			while(pTexture == pLastTexture &&
 				materialType == pLastMaterial &&
-				pClipRegion == pLastClipRegion);
+				clipRegion == lastClipRegion);
 
 			const RIDeviceSize vertexOffset = vertexBaseOffset + vertexBufferOffset * sizeof(PositionTexColor);
 			const RIDeviceSize indexOffset = indexBaseOffset + indexBufferOffset * sizeof(uint32_t);
@@ -932,9 +909,8 @@ namespace hpl {
 		
 		//RenderClipRegion();
 
-		// The clip regions are freed in ClearRenderObjects, together with the
-		// render objects that point at them: a set can be rendered by more
-		// than one viewport in a frame.
+		// The render objects are kept until ClearRenderObjects: a set can be
+		// rendered by more than one viewport in a frame.
 
 		//if(mbIs3D)
 		//{
@@ -946,7 +922,6 @@ namespace hpl {
 	void cGuiSet::ClearRenderObjects()
 	{
 		m_setRenderObjects.clear();
-		mBaseClipRegion.Clear();
 	}
 
 	//-----------------------------------------------------------------------
@@ -958,13 +933,12 @@ namespace hpl {
 	{
 		//Missing image (e.g. file not found in a mod's resources), nothing to draw.
 		if(apGfx==NULL) return;
-		if(mpCurrentClipRegion==NULL) return;
-		if(mpCurrentClipRegion->mRect.w ==0 || mpCurrentClipRegion->mRect.h==0) return;
+		if(mCurrentClipRegion.mRect.w ==0 || mCurrentClipRegion.mRect.h==0) return;
 
 		//Log("Bug:Drawing gfx: %p\n", apGfx);
 
 		cVector3f vAbsPos =  avPos + apGfx->GetOffset() + mvDrawOffset;
-		if(mpCurrentClipRegion->mRect.w >0)
+		if(mCurrentClipRegion.mRect.w >0)
 		{
 			cRect2f gfxRect;
 			gfxRect.x = vAbsPos.x;
@@ -980,19 +954,19 @@ namespace hpl {
 				gfxRect.h = avSize.y;
 			}
 			
-			if(cMath::CheckRectIntersection(mpCurrentClipRegion->mRect,gfxRect)==false) return;
+			if(cMath::CheckRectIntersection(mCurrentClipRegion.mRect,gfxRect)==false) return;
 		}
 		
 		apGfx->Flush();
 
 		cGuiRenderObject object;
 
-		//Log("Clip: %f %f\n",mpCurrentClipRegion->mRect.w,mpCurrentClipRegion->mRect.h);
+		//Log("Clip: %f %f\n",mCurrentClipRegion.mRect.w,mCurrentClipRegion.mRect.h);
 
 		//////////////////////////
 		//Set Graphics
 		object.mpGfx = apGfx;
-		object.mpClipRegion = mpCurrentClipRegion;
+		object.mClipRegion = mCurrentClipRegion;
 
 		///////////////////////////
 		//Position, size and color

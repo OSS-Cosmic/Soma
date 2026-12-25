@@ -322,6 +322,14 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	void cConfigFile::EraseValue(const tString& asLevel, const tString& asName)
+	{
+		tinyxml2::XMLElement *pLevelElem = mpXmlDoc->FirstChildElement(asLevel.c_str());
+		if(pLevelElem) pLevelElem->DeleteAttribute(asName.c_str());
+	}
+
+	//-----------------------------------------------------------------------
+
 	//////////////////////////////////////////////////////////////////////////
 	// PRIVATE METHODS
 	//////////////////////////////////////////////////////////////////////////

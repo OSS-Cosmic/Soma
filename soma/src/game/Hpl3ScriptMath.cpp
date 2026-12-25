@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <random>
+#include <vector>
 
 #include "gui/ImGui.h"
 #include "math/Math.h"
@@ -203,9 +205,68 @@ cQuaternion QuaternionEuler(const cVector3f &avEuler, eEulerRotationOrder aOrder
   return cMath::MatrixToQuaternion(cMath::MatrixRotate(avEuler, aOrder));
 }
 
+// ------------------------------------------------------------------ intersections
+
+bool CheckPlaneLineIntersection(const cPlanef &aPlane, const cVector3f &avStart, const cVector3f &avEnd, cVector3f &avPos, float &afT) {
+  avPos = cVector3f(0);
+  afT = 0;
+  return cMath::CheckPlaneLineIntersection(aPlane, avStart, avEnd, &avPos, &afT);
+}
+bool CheckPointInBVIntersection(const cVector3f &avPoint, cBoundingVolume *apBV) {
+  return apBV && cMath::CheckPointInBVIntersection(avPoint, *apBV);
+}
+
+void GetAngleFromVector(const cVector2f &avVec, float &afAngle, float &afLength) {
+  cMath::GetAngleFromVector(avVec, &afAngle, &afLength);
+}
+
+// ------------------------------------------------------------------ noise
+
+// Retail cNoiseGenerator::GetNoisePerlin1D: random gradients at whole numbers,
+// joined with a smooth curve.
+float NoisePerlin1D(float x) {
+  static const std::vector<float> gradients = [] {
+    std::minstd_rand random(1);
+    std::uniform_real_distribution<float> range(-1.0f, 1.0f);
+    std::vector<float> values(256);
+    for (float &value : values) value = range(random);
+    return values;
+  }();
+  const float cell = std::floor(x);
+  const float t = x - cell;
+  const int i = static_cast<int>(cell) & 255;
+  return std::lerp(gradients[i] * t, gradients[(i + 1) & 255] * (t - 1.0f), SigmoidCurve(t));
+}
+
+// Random unit gradients at the corners of whole-number cells, blended with the same curve.
+float NoisePerlin2D(const cVector2f &avPos) {
+  static const std::vector<cVector2f> gradients = [] {
+    std::minstd_rand random(1);
+    std::uniform_real_distribution<float> range(0.0f, 2.0f * kPif);
+    std::vector<cVector2f> values(256);
+    for (cVector2f &value : values) {
+      const float angle = range(random);
+      value = cVector2f(std::cos(angle), std::sin(angle));
+    }
+    return values;
+  }();
+  const cVector2f cell(std::floor(avPos.x), std::floor(avPos.y));
+  const cVector2f t = avPos - cell;
+  const auto corner = [&](int dx, int dy) {
+    const int row = (static_cast<int>(cell.y) + dy) * 57;
+    const cVector2f &gradient = gradients[(static_cast<int>(cell.x) + dx + row) & 255];
+    return gradient.x * (t.x - dx) + gradient.y * (t.y - dy);
+  };
+  const float x = SigmoidCurve(t.x);
+  return std::lerp(std::lerp(corner(0, 0), corner(1, 0), x), std::lerp(corner(0, 1), corner(1, 1), x), SigmoidCurve(t.y));
+}
+
 } // namespace
 
 void RegisterMathExtraFunctions(hpl::IReflection &reflection) {
+  reflection.RegFunc("float cGenerate_GetNoisePerlin1D(float afX)", &Gen<&NoisePerlin1D>);
+  reflection.RegFunc("float cGenerate_GetNoisePerlin2D(const cVector2f&in avPos)", &Gen<&NoisePerlin2D>);
+  reflection.RegFunc("void cMath_GetAngleFromVector(const cVector2f &in avVec, float &out afAngle, float &out afLength)", &Gen<&GetAngleFromVector>);
   reflection.RegFunc("float cMath_Sin(float afX)", &Gen<&Sin>);
   reflection.RegFunc("float cMath_Cos(float afX)", &Gen<&Cos>);
   reflection.RegFunc("float cMath_Tan(float afX)", &Gen<&Tan>);
@@ -227,6 +288,11 @@ void RegisterMathExtraFunctions(hpl::IReflection &reflection) {
   reflection.RegFunc("float cMath_InterpolateHermite(float afX0, float afX1, float afX2, float afX3, float afT, float afTension, "
           "float afBias)",
           &Gen<&InterpolateHermite>);
+  reflection.RegFunc("bool cMath_CheckPlaneLineIntersection(const cPlanef&in aPlane, const cVector3f &in avLineStart, "
+          "const cVector3f &in avLineEnd, cVector3f&out avIntersectionPos, float&out afT)",
+          &Gen<&CheckPlaneLineIntersection>);
+  reflection.RegFunc("bool cMath_CheckPointInBVIntersection(const cVector3f&in avPoint, cBoundingVolume@ aBV)",
+          &Gen<&CheckPointInBVIntersection>);
   reflection.RegFunc("float cMath_FastRandomFloat(int alSeed)", &Gen<&FastRandomFloat>);
   reflection.RegFunc("int cMath_GetBit(int alBitNum)", &Gen<&GetBit>);
   reflection.RegFunc("bool cMath_GetBitFlag(int alFlagNum, int alBit)", &Gen<&GetBitFlag>);

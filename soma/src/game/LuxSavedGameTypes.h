@@ -133,6 +133,19 @@ public:
 	bool mbSpecialEffect;
 };
 
+class cLuxMusicHandler_Track_SaveData : public iSerializable
+{
+	kSerializableClassInit(cLuxMusicHandler_Track_SaveData)
+public:
+	int mlEntityID;
+	int mlTrackPrio;
+	int mlMusicPrio;
+	tString msFile;
+	float mfVolume;
+	float mfFadeInTime;
+	float mfFadeOutTime;
+};
+
 class cLuxMusicHandler_SaveData : public iSerializable
 {
 	kSerializableClassInit(cLuxMusicHandler_SaveData)
@@ -150,6 +163,15 @@ public:
 	int mlCurrentMaxPrio;
 
 	cContainerVec<cLuxMusicHandler_Music_SaveData> mvMusic;
+
+	// The script's music volume. The defaults are what older saves get.
+	float mfVolumeMul = 1;
+	float mfVolumeMulGoal = 1;
+	float mfVolumeMulSpeed = 1;
+
+	// Dynamic tracks; the one that plays is first if there is one.
+	bool mbTrackPlaying = false;
+	cContainerVec<cLuxMusicHandler_Track_SaveData> mvTracks;
 };
 
 

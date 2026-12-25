@@ -30,7 +30,6 @@
 
 #include "graphics/Graphics.h"
 #include "graphics/Material.h"
-#include "graphics/MaterialType.h"
 
 #include "resources/TextureManager.h"
 #include "resources/Resources.h"
@@ -42,31 +41,6 @@
 
 
 namespace hpl {
-
-	//////////////////////////////////////////////////////////////////////////
-	// BLANK MATERIAL
-	//////////////////////////////////////////////////////////////////////////
-	
-	//-----------------------------------------------------------------------
-
-	class cMaterialManagerBlankMaterialType : public iMaterialType
-	{
-	public:
-		cMaterialManagerBlankMaterialType() : iMaterialType(NULL, NULL){}
-
-		void LoadData(){}
-		void DestroyData(){}
-
-		bool SupportsHWSkinning(){ return false; }
-
-		void LoadVariables(cMaterial *apMaterial, cResourceVarsObject *apVars){ }
-		void GetVariableValues(cMaterial *apMaterial, cResourceVarsObject *apVars){ }
-	};
-	
-	cMaterialManagerBlankMaterialType gBlankMaterialType;
-    
-
-	//-----------------------------------------------------------------------
 
 	//////////////////////////////////////////////////////////////////////////
 	// CONSTRUCTORS
@@ -211,9 +185,9 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	SharedResourceHandle<cMaterial> cMaterialManager::CreateCustomMaterial(const tString& asName, iMaterialType *apMaterialType)
+	SharedResourceHandle<cMaterial> cMaterialManager::CreateCustomMaterial(const tString& asName, MaterialID aType)
 	{
-		cMaterial* pMat = hplNew( cMaterial, (asName, cString::To16Char(asName), mpGraphics, mpResources, apMaterialType) );
+		cMaterial* pMat = hplNew( cMaterial, (asName, cString::To16Char(asName), mpGraphics, mpResources, aType) );
 		AddResource(pMat);
 		return AcquireResource<cMaterial>(this, pMat);
 	}
@@ -261,7 +235,7 @@ namespace hpl {
 		// Make a "fake" material, with a blank type
 		if(mbDisableRenderDataLoading)
 		{
-			cMaterial* pMat = hplNew( cMaterial, (asName, asPath, mpGraphics, mpResources, &gBlankMaterialType) );
+			cMaterial* pMat = hplNew( cMaterial, (asName, asPath, mpGraphics, mpResources, MaterialID::Unknown) );
 			pMat->SetPhysicsMaterial(sPhysicsMatName);
 
 			return pMat;
@@ -269,26 +243,26 @@ namespace hpl {
 
 		/////////////////////////////
 		// CreateType
-		iMaterialType *pMatType = mpGraphics->GetMaterialType(sType);
+		MaterialID matType = FindMaterialType(sType);
 		const tString sLowType = cString::ToLowerCase(sType);
-		if(pMatType==NULL)
+		if(matType==MaterialID::Unknown)
 		{
 			// SOMA (HPL3) material types without a dedicated implementation yet
 			// render with their closest HPL2 type. projectedUV is a SolidDiffuse
 			// with the triplanar flag set below (MaterialDiffuseSolid::m_projectedUV).
-			if(sLowType=="projecteduv" || sLowType=="terrain") pMatType = mpGraphics->GetMaterialType("soliddiffuse");
-			else if(sLowType=="terraindecal") pMatType = mpGraphics->GetMaterialType("decal");
+			if(sLowType=="projecteduv" || sLowType=="terrain") matType = MaterialID::SolidDiffuse;
+			else if(sLowType=="terraindecal") matType = MaterialID::Decal;
 		}
-		if(pMatType ==NULL)
+		if(matType==MaterialID::Unknown)
 		{
 			HPL_Error("Resources", false, "Invalid material type '%s'!",sType.c_str());
 			return NULL;
 		}
-		cMaterial* pMat = hplNew( cMaterial, (asName, asPath, mpGraphics, mpResources, pMatType) );
+		cMaterial* pMat = hplNew( cMaterial, (asName, asPath, mpGraphics, mpResources, matType) );
 		
 		pMat->SetDepthTest(bDepthTest);
 		pMat->SetPhysicsMaterial(sPhysicsMatName);
-        if(pMatType->IsTranslucent())
+        if(pMat->IsTranslucent())
 			pMat->SetBlendMode(GetBlendMode(sBlendMode));
 		if(const char* pSubDivs = pMain->Attribute("UVSubDivs"))
 		{
@@ -317,19 +291,18 @@ namespace hpl {
 		pMat->setTextureFilter(Interface<cSettings>::Get()->graphics.textureFilter);
 		pMat->SetTextureAnisotropy(1.0f);
 
-		for(int i=0; i< pMatType->GetUsedTextureNum(); ++i)
+		for(const eMaterialTexture usedTexture : GetMaterialTypeDesc(matType).textures)
 		{
-			cMaterialUsedTexture* pUsedTexture = pMatType->GetUsedTexture(i);
 			SharedResourceHandle<Image> pImage;
 
-			tString sTextureType = GetTextureString(pUsedTexture->mType);
+			tString sTextureType = GetTextureString(usedTexture);
 
 			tinyxml2::XMLElement* pTexChild = pTexRoot->FirstChildElement(sTextureType.c_str());
 			// SOMA projectedUV names its side set DiffuseSide / NMapSide / SpecularSide.
 			if(pTexChild==NULL && sLowType=="projecteduv" &&
-			   (pUsedTexture->mType == eMaterialTexture_Diffuse ||
-			    pUsedTexture->mType == eMaterialTexture_NMap ||
-			    pUsedTexture->mType == eMaterialTexture_Specular))
+			   (usedTexture == eMaterialTexture_Diffuse ||
+			    usedTexture == eMaterialTexture_NMap ||
+			    usedTexture == eMaterialTexture_Specular))
 			{
 				pTexChild = pTexRoot->FirstChildElement((sTextureType + "Side").c_str());
 			}
@@ -342,7 +315,7 @@ namespace hpl {
 			// The file is a cube map all the same, so load it as one. Clear glass
 			// (pplant_glass_dirty, theta_glass_dirty, ...) is seen almost only by
 			// this reflection: without it the pane is invisible.
-			if(pUsedTexture->mType == eMaterialTexture_CubeMap)
+			if(usedTexture == eMaterialTexture_CubeMap)
 				type = eTextureType_CubeMap;
 			tString sFile = GetAttributeString(pTexChild, "File", "");
 			bool bMipMaps = GetAttributeBool(pTexChild, "MipMaps", true);
@@ -369,10 +342,10 @@ namespace hpl {
 			// Decals included: they blend into the LINEAR albedo buffer before
 			// lighting, so their diffuse must be sRGB-decoded to linear like any
 			// other albedo.
-			const bool bSRGB = (pUsedTexture->mType == eMaterialTexture_Diffuse)
-							|| (pUsedTexture->mType == eMaterialTexture_DiffuseTop)
-							|| (pUsedTexture->mType == eMaterialTexture_DiffuseBottom)
-							|| (pUsedTexture->mType == eMaterialTexture_Illumination);
+			const bool bSRGB = (usedTexture == eMaterialTexture_Diffuse)
+							|| (usedTexture == eMaterialTexture_DiffuseTop)
+							|| (usedTexture == eMaterialTexture_DiffuseBottom)
+							|| (usedTexture == eMaterialTexture_Illumination);
 
 			const unsigned int lDownScaleLevel = Interface<cSettings>::Get()->graphics.textureQuality;
 			if(animMode != eTextureAnimMode_None)
@@ -416,13 +389,13 @@ namespace hpl {
 
 			// Wrap is per-material in the new model; record the last texture entry's wrap.
 			// Detail layers tile (Wrap="Repeat") over clamped bases, so they do not vote.
-			if(pUsedTexture->mType != eMaterialTexture_DetailDiffuse &&
-			   pUsedTexture->mType != eMaterialTexture_DetailNMap)
+			if(usedTexture != eMaterialTexture_DetailDiffuse &&
+			   usedTexture != eMaterialTexture_DetailNMap)
 				pMat->setTextureWrap(wrap);
 
 			// Manager-loaded materials adopt the freshly-created texture reference
 			// (mbAutoDestroyTextures stays true), so SetImage takes ownership.
-			pMat->SetImage(pUsedTexture->mType, pImage.Release());
+			pMat->SetImage(usedTexture, pImage.Release());
 		}
 
 		///////////////////////////
@@ -448,7 +421,7 @@ namespace hpl {
 		cResourceVarsObject userVars;
 		if(pUserVarsRoot) userVars.LoadVariables(pUserVarsRoot);
 
-		pMatType->LoadVariables(pMat, &userVars);
+		pMat->LoadVariablesFromVarsObject(&userVars);
         pMat->SetForceFieldSway(userVars.GetVarBool("SwayActive",false) && userVars.GetVarBool("SwayForceFieldAffected",true),userVars.GetVarFloat("SwayForceFieldMul",0.3f),userVars.GetVarFloat("SwayForceFieldMax",0.6f));
 
 		if(sLowType=="projecteduv")

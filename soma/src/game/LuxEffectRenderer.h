@@ -74,6 +74,8 @@ public:
 	void AddEnemyGlow(iRenderable *apObject, float afAlpha);
 	/** Glow on the edges only; for this frame, like the others. */
 	void AddEdgeGlow(iRenderable *apObject, const cColor& aColor, float afStrength, float afThickness);
+	/** A band of light over the object; afY 0-1 moves it from top to bottom on screen. */
+	void AddSweepGlow(iRenderable *apObject, float afStrength, float afY);
 
 private:
 	// Flash + enemy glow: TRUE additive into the linear-HDR BackBuffer, BEFORE
@@ -95,7 +97,7 @@ private:
 
 	std::vector<cGlowObject> mvFlashObjects;
 	std::vector<cGlowObject> mvEnemyGlowObjects;
-	struct cEdgeGlowObject { iRenderable* mpObject; cColor mColor; float mfStrength, mfThickness; };
+	struct cEdgeGlowObject { iRenderable* mpObject; cColor mColor; float mfStrength, mfThickness; float mfSweepY = -1; };
 	std::vector<cEdgeGlowObject> mvEdgeGlowObjects;
 
 	std::vector<iRenderable*> mvOutlineObjects;
@@ -109,6 +111,7 @@ private:
 	RIProgram mAlphaProgram;     // outline_alpha.vert + outline_alpha.frag (cutout outline)
 	RIProgram mGlowProgram;      // glow_object.vert + glow_object.frag (flash + enemy glow)
 	RIProgram mEdgeGlowProgram;  // edge_glow.vert + edge_glow.frag
+	RIProgram mSweepGlowProgram; // edge_glow.vert + sweep_glow.frag
 	RIProgram mBlurProgram;      // posteffect_fullscreen.vert + posteffect_bloom_blur.frag
 	RIProgram mCompositeProgram; // posteffect_fullscreen.vert + outline_composite.frag
 

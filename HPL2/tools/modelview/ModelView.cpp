@@ -674,17 +674,12 @@ public:
 		/////////////////////////
 		// Variables
 		cXmlElement *pSpecificVariablesElem = pXmlDoc->CreateChildElement("SpecificVariables");
-		iMaterialType *pMatType = Interface<cEngine>::Get()->GetGraphics()->GetMaterialType("SolidDiffuse");
-		if(pMatType)
+		for(const MaterialVarDesc& var : GetMaterialTypeDesc(MaterialID::SolidDiffuse).vars)
 		{
-			for(int i=0; i<pMatType->GetUserVariableNum(); ++i)
-			{
-				cMaterialUserVariable* pUserVar = pMatType->GetUserVariable(i);
-				cXmlElement *pVarElem = pSpecificVariablesElem->CreateChildElement("Var");
-				
-				pVarElem->SetAttributeString("Name", pUserVar->msName);
-				pVarElem->SetAttributeString("Value", pUserVar->msValue);
-			}
+			cXmlElement *pVarElem = pSpecificVariablesElem->CreateChildElement("Var");
+
+			pVarElem->SetAttributeString("Name", var.name);
+			pVarElem->SetAttributeString("Value", var.DefaultString());
 		}
 		
 

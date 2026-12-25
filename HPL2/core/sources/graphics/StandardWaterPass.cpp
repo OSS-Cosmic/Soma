@@ -298,9 +298,8 @@ bool cStandardWaterPass::RecordSurface(
     push.reflectionAvailable = reflection.available ? 1u : 0u;
     push.reflectionEnabled = reflectionEnabled ? 1u : 0u;
     push.cubeMapTextureIndex = cubeMapTextureIndex;
-    const ml::float4x4 reflectionMatrix =
-        cMath::ToFloatTranspose4x4(reflection.viewProjection);
-    std::copy(reflectionMatrix.a, reflectionMatrix.a + 16,
+    const cMatrixf reflectionMatrix = reflection.viewProjection.GetTranspose();
+    std::copy(reflectionMatrix.v, reflectionMatrix.v + 16,
               push.reflectionViewProjection);
     cmd->vk_d3d12_setPushConstants(&mpGraphics->device, *m_program, 0,
                                    sizeof(push), &push);

@@ -27,6 +27,11 @@ void cSoundEntry::Reflect(IReflection& context) {
   binding.Adapter<[](cSoundEntry* e) { return IsValidEntry(e) ? e->GetVolumeMul() : 0.0f; }>("float GetVolumeMul()");
   binding.Adapter<[](cSoundEntry* e) { return IsValidEntry(e) ? e->GetSpeedMul() : 0.0f; }>("float GetSpeedMul()");
   binding.Adapter<[](cSoundEntry* e, const tString& name, float x) { if (auto* c = ValidChannel(e)) c->SetParam(name, x); }>("void SetParam(const tString &in asName, float afValue)");
+  binding.Adapter<[](cSoundEntry* e, int idx, float x) {
+    auto* c = ValidChannel(e);
+    const tString name = c ? c->GetParamName(idx) : tString();
+    if (name != "") c->SetParam(name, x);
+  }>("void SetParam(int alIdx, float afValue)");
   binding.Method<&cSoundEntry::SetVolumeMul>("void SetVolumeMul(float afMul)");
   binding.Method<&cSoundEntry::SetSpeedMul>("void SetSpeedMul(float afMul)");
   binding.Method<&cSoundEntry::FadeVolumeMulTo>("void FadeVolumeMulTo(float afDestMul, float afSpeed)");

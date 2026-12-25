@@ -63,6 +63,7 @@
 #include "scene/Node3D.h"
 #include "scene/SoundEntity.h"
 #include "scene/BillBoard.h"
+#include "scene/LensFlare.h"
 #include "scene/ParticleSystem.h"
 
 #include "scene/Light.h"
@@ -137,9 +138,10 @@ namespace hpl {
 		return eCollideShapeType_Null;
 	}
 
-	static iCollideShape* CreateCollideShape(tinyxml2::XMLElement *apShapeElem, iPhysicsWorld *apPhysicsWorld, const cVector3f &avScale)
+	bool LoadEntShape(tinyxml2::XMLElement *apShapeElem, const cVector3f &avScale,
+					  eCollideShapeType &aType, cVector3f &avSize, cMatrixf &a_mtxOffset)
 	{
-		eCollideShapeType type = ToCollideShape(GetAttributeString(apShapeElem, "ShapeType"));
+		aType = ToCollideShape(GetAttributeString(apShapeElem, "ShapeType"));
 		cVector3f vSize = GetAttributeVector3f(apShapeElem, "Scale") * avScale;
 		cVector3f vPos = GetAttributeVector3f(apShapeElem, "RelativeTranslation") * avScale;
 		cVector3f vRot = GetAttributeVector3f(apShapeElem, "RelativeRotation");
@@ -154,11 +156,23 @@ namespace hpl {
 			if(std::fabs(vSize.v[i]) <= kMaxShapeExtent && std::fabs(vPos.v[i]) <= kMaxShapeExtent && std::isfinite(vRot.v[i])) continue;
 			HPL_Error("Resources", false, "Collide shape '%s' has an invalid size, offset or rotation; skipping it",
 				  GetAttributeString(apShapeElem, "Name").c_str());
-			return NULL;
+			return false;
 		}
 
-		cMatrixf mtxOffset = cMath::MatrixRotate(vRot,eEulerRotationOrder_XYZ);
-		mtxOffset.SetTranslation(vPos);
+		avSize = vSize;
+		a_mtxOffset = cMath::MatrixRotate(vRot,eEulerRotationOrder_XYZ);
+		a_mtxOffset.SetTranslation(vPos);
+		if(aType == eCollideShapeType_Cylinder || aType == eCollideShapeType_Capsule)
+			a_mtxOffset = cMath::MatrixMul(a_mtxOffset, cMath::MatrixRotateZ(kPi2f));
+		return aType != eCollideShapeType_Null;
+	}
+
+	static iCollideShape* CreateCollideShape(tinyxml2::XMLElement *apShapeElem, iPhysicsWorld *apPhysicsWorld, const cVector3f &avScale)
+	{
+		eCollideShapeType type;
+		cVector3f vSize;
+		cMatrixf mtxOffset;
+		if(LoadEntShape(apShapeElem, avScale, type, vSize, mtxOffset)==false) return NULL;
 
 		switch(type)
 		{
@@ -167,10 +181,8 @@ namespace hpl {
 		case eCollideShapeType_Sphere: 
 			return apPhysicsWorld->CreateSphereShape(vSize,&mtxOffset);
 		case eCollideShapeType_Cylinder: 
-			mtxOffset = cMath::MatrixMul(mtxOffset, cMath::MatrixRotateZ(kPi2f));
 			return apPhysicsWorld->CreateCylinderShape(vSize.x,vSize.y,&mtxOffset);
 		case eCollideShapeType_Capsule: 
-			mtxOffset = cMath::MatrixMul(mtxOffset, cMath::MatrixRotateZ(kPi2f));
 			return apPhysicsWorld->CreateCapsuleShape(vSize.x,vSize.y,&mtxOffset);
 		}
 
@@ -407,6 +419,7 @@ namespace hpl {
 		
 		mvParticleSystems.clear();
 		mvBillboards.clear();
+		mvLensFlares.clear();
 		mvSoundEntities.clear();
 		mvLights.clear();
 		mvBeams.clear();
@@ -681,9 +694,15 @@ namespace hpl {
 						}
 					}
 					/////////////////////////
-					// HPL3 (SOMA) lens flares have no HPL2 counterpart yet.
+					// Lens flare
 					else if(sEntityType == "LensFlare")
 					{
+						if(mbLoadBillboards)
+						{
+							cLensFlare *pFlare = cEngineFileLoading::LoadLensFlare(pEntityElem,asName +"_", apWorld, apWorld->GetResources());
+							mvLensFlares.push_back(pFlare);
+							pEntity = pFlare;
+						}
 					}
 					/////////////////////////
 					// Unknown
@@ -807,6 +826,20 @@ namespace hpl {
 					/////////////////////////////
 					//Add children to bone
 					LoadAndAttachChildren(pBoneElem, NULL, pBoneState, lstTempEntities, mapBoneStates, true, false);
+
+					/////////////////////////////
+					//Add sockets, placed in the bind pose of the model
+					if(tinyxml2::XMLElement *pSocketsElem = pBoneElem->FirstChildElement("Sockets"))
+					{
+						const cMatrixf mtxInvBone = cMath::MatrixInverse(pBoneState->GetWorldMatrix());
+						for(tinyxml2::XMLElement *pSocketElem = pSocketsElem->FirstChildElement("Socket"); pSocketElem != NULL; pSocketElem = pSocketElem->NextSiblingElement("Socket"))
+						{
+							const cMatrixf mtxSocket = GetMatrixFromVectors(GetAttributeVector3f(pSocketElem, "WorldPos") * mvScale,
+																			GetAttributeVector3f(pSocketElem, "Rotation"),
+																			GetAttributeVector3f(pSocketElem, "Scale", 1));
+							mpEntity->AddSocket(GetAttributeString(pSocketElem, "Name"), sName, cMath::MatrixMul(mtxInvBone, mtxSocket));
+						}
+					}
 				}
 			}
 		}

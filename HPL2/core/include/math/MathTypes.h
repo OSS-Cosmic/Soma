@@ -176,28 +176,28 @@ namespace hpl {
 
 	//-------------------------------------------
 
-	template <class T> class cPlane {
+	class cPlanef {
 	public:
-		T a,b,c,d;
+		float a,b,c,d;
 		
 		/////////////////
 
-		cPlane(T aA, T aB, T aC, T aD){
+		cPlanef(float aA, float aB, float aC, float aD){
 			a = aA; b = aB; c = aC; d = aD;
 		}
 
-		cPlane(){
+		cPlanef(){
 			a = 0; b = 0; c = 0; d = 0;
 		}
 
 		/////////////////
 
-		inline bool operator==(const cPlane<T> &aPlane) const
+		inline bool operator==(const cPlanef &aPlane) const
 		{
 			return (a == aPlane.a && b == aPlane.b &&  c == aPlane.c &&  d == aPlane.d);
 		}
 
-		inline bool operator!=(const cPlane<T> &aPlane) const
+		inline bool operator!=(const cPlanef &aPlane) const
 		{
 			return !(a == aPlane.a && b == aPlane.b &&  c == aPlane.c &&  d == aPlane.d);
 		}
@@ -205,12 +205,12 @@ namespace hpl {
 
 		/////////////////
 
-		inline cPlane<T> operator*(const T &aVal) const
+		inline cPlanef operator*(const float &aVal) const
 		{
-			return cPlane<T>(a*aVal, b*aVal,c*aVal, d*aVal);
+			return cPlanef(a*aVal, b*aVal,c*aVal, d*aVal);
 		}
 			
-		inline cPlane<T>& operator*=(const T &aVal) const
+		inline cPlanef& operator*=(const float &aVal)
 		{
 			a *= aVal;
 			b *= aVal;
@@ -221,22 +221,22 @@ namespace hpl {
 
 		/////////////////
 
-		cPlane(const cVector3<T> &avNormal, const cVector3<T> &avPoint)
+		cPlanef(const cVector3f &avNormal, const cVector3f &avPoint)
 		{
 			FromNormalPoint(avNormal, avPoint);
 		}
 
 		/////////////////
 
-		cPlane(const cVector3<T> &avPoint0,const cVector3<T> &avPoint1,
-				const cVector3<T> &avPoint2)
+		cPlanef(const cVector3f &avPoint0,const cVector3f &avPoint1,
+				const cVector3f &avPoint2)
 		{
 			FromPoints(avPoint0,avPoint1,avPoint2);
 		}
 
 		/////////////////
 
-		inline void FromNormalPoint(const cVector3<T> &avNormal, const cVector3<T> &avPoint)
+		inline void FromNormalPoint(const cVector3f &avNormal, const cVector3f &avPoint)
 		{
 			a = avNormal.x;
 			b = avNormal.y;
@@ -248,11 +248,11 @@ namespace hpl {
 
 		/////////////////
 
-		inline void FromPoints(const cVector3<T> &avPoint0,const cVector3<T> &avPoint1,
-								const cVector3<T> &avPoint2)
+		inline void FromPoints(const cVector3f &avPoint0,const cVector3f &avPoint1,
+								const cVector3f &avPoint2)
 		{
-			cVector3<T> vEdge1 = avPoint1 - avPoint0;
-			cVector3<T> vEdge2 = avPoint2 - avPoint0;
+			cVector3f vEdge1 = avPoint1 - avPoint0;
+			cVector3f vEdge2 = avPoint2 - avPoint0;
 
 			//Cross product
 			a = vEdge1.y * vEdge2.z - vEdge1.z * vEdge2.y;
@@ -269,7 +269,7 @@ namespace hpl {
 
 		inline void Normalize()
 		{
-			T fMag = sqrt(a*a + b*b + c*c);
+			float fMag = sqrt(a*a + b*b + c*c);
 			a = a / fMag;
 			b = b / fMag;
 			c = c / fMag;
@@ -278,14 +278,14 @@ namespace hpl {
 
 		/////////////////
 
-		inline cVector3<T> GetNormal() const
+		inline cVector3f GetNormal() const
 		{
-			return cVector3<T>(a,b,c);
+			return cVector3f(a,b,c);
 		}
 
 		/////////////////
 
-		void FromVec(T *apV)
+		void FromVec(float *apV)
 		{
 			a = apV[0];
 			b = apV[1];
@@ -294,46 +294,44 @@ namespace hpl {
 		}
 	};
 
-	typedef cPlane<float> cPlanef;
 	typedef std::vector<cPlanef> tPlanefVec;
 	typedef tPlanefVec tPlanefVecIt;
 
 	//-------------------------------------------
 
-	template <class T> class cSphere {
+	class cSpheref {
 	public:
-		T r;
-		cVector3<T> center;
+		float r;
+		cVector3f center;
 
-		cSphere() {
+		cSpheref() {
 		}
 
-		cSphere(cVector3<T> aV, T aR) {
+		cSpheref(cVector3f aV, float aR) {
 			center = aV; r = aR;
 		}
 	};
 
-	typedef cSphere<float> cSpheref;
 
 	//-------------------------------------------
 
-	template <class T> class cRect2 {
+	class cRect2f {
 	public:
-		T x,y,w,h;
-		cRect2(T aX, T aY, T aW, T aH){
+		float x,y,w,h;
+		cRect2f(float aX, float aY, float aW, float aH){
 			x = aX; y = aY; w = aW; h = aH;
 		}
-		cRect2(T aX, T aY){
+		cRect2f(float aX, float aY){
 			x = aX; y = aY; w = 0; h = 0;
 		}
-		cRect2(){
+		cRect2f(){
 			x = 0; y = 0; w = 0; h = 0;
 		}
-		cRect2(cVector2<T> aPos, cVector2<T> aSize){
+		cRect2f(cVector2f aPos, cVector2f aSize){
 			x = aPos.x; y = aPos.y; w = aSize.x; h = aSize.y;
 		}
 
-		void FromVec(T *apV)
+		void FromVec(float *apV)
 		{
 			x = apV[0];
 			y = apV[1];
@@ -342,8 +340,33 @@ namespace hpl {
 		}
 	};
 
-	typedef cRect2<float> cRect2f;
-	typedef cRect2<int> cRect2l;
+	//-------------------------------------------
+
+	class cRect2l {
+	public:
+		int x,y,w,h;
+		cRect2l(int aX, int aY, int aW, int aH){
+			x = aX; y = aY; w = aW; h = aH;
+		}
+		cRect2l(int aX, int aY){
+			x = aX; y = aY; w = 0; h = 0;
+		}
+		cRect2l(){
+			x = 0; y = 0; w = 0; h = 0;
+		}
+		cRect2l(cVector2l aPos, cVector2l aSize){
+			x = aPos.x; y = aPos.y; w = aSize.x; h = aSize.y;
+		}
+
+		void FromVec(int *apV)
+		{
+			x = apV[0];
+			y = apV[1];
+			w = apV[2];
+			h = apV[3];
+		}
+	};
+
 	typedef std::vector<cRect2f> tRect2lList;
 	typedef tRect2lList tRect2lListIt;
 
@@ -361,10 +384,7 @@ namespace hpl {
 
 	//-------------------------------------------
 
-	typedef cVector2<float> cVector2f;
-	typedef cVector2<int> cVector2l;
 
-	typedef cMatrix<float> cMatrixf;
 
 	typedef std::vector<cMatrixf> tMatrixfVec;
 	typedef tMatrixfVec::iterator tMatrixfVecIt;
@@ -375,8 +395,6 @@ namespace hpl {
 	typedef std::vector<cVector2f> tVector2fList;
 	typedef tVector2fList::iterator tVector2fListIt;
 
-	typedef cVector3<float> cVector3f;
-	typedef cVector3<int> cVector3l;
 
 	typedef std::vector<cVector3f> tVector3fList;
 	typedef tVector3fList::iterator tVector3fListIt;

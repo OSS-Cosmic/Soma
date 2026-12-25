@@ -198,6 +198,7 @@ namespace hpl {
 			XMLElement* mpCombos;
 			XMLElement* mpEntities;
 			XMLElement* mpExposureAreas;	// NULL when left out
+			bool mbLensFlares;
 			XMLElement* mpContents;
 			cFileTable mStaticFiles;
 			cFileTable mEntityFiles;
@@ -257,6 +258,12 @@ namespace hpl {
 				++aStats.mlExposureAreas;
 				return NULL;
 			}
+			else if(asTrack == "LensFlare" && sType == "LensFlare" && aOut.mbLensFlares)
+			{
+				CloneInto(aOut, apObj, aOut.mpEntities);
+				++aStats.mlEntities;
+				return NULL;
+			}
 			else if((asTrack == "Area" && (sType == "Area" || sType == "LightExclude")) ||
 					(asTrack == "Light" && IsHpmLightType(sType)) ||
 					(asTrack == "Billboard" && sType == "Billboard") ||
@@ -282,7 +289,7 @@ namespace hpl {
 			}
 			else
 			{
-				// Compound (editor grouping), LensFlare, LightMaskBox,
+				// Compound (editor grouping), LensFlare (in the editor), LightMaskBox,
 				// StaticComboArea, editor-import ExposureArea, ...
 				NoteSkipped(aStats, sType);
 			}
@@ -657,6 +664,7 @@ namespace hpl {
 		out.mpCombos = aOutDoc.NewElement("StaticObjectCombos");
 		out.mpEntities = aOutDoc.NewElement("Entities");
 		out.mpExposureAreas = options.mbIncludeExposureAreas ? aOutDoc.NewElement("ExposureAreas") : NULL;
+		out.mbLensFlares = options.mbIncludeLensFlares;
 
 		if(options.mbIncludeDirLight) ConvertDirLight(out, apMainDoc, stats);
 

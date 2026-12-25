@@ -11,7 +11,6 @@
 #include "graphics/Graphics.h"
 #include "graphics/LightProbeQuery.h"
 #include "graphics/Material.h"
-#include "graphics/MaterialType.h"
 #include "graphics/ParticlePipelineDesc.h"
 #include "graphics/PathTracePayload.h"
 #include "graphics/PostEffectComposite.h"
@@ -1068,10 +1067,12 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   // NOTE: HybridViewportState::Update creates and sizes state.nrd alongside the
   // packed-input textures, so it is non-null and correctly sized here.
   //
-  ml::float4x4 mainFrustumViewInvMat = apFrustum->GetViewMat();
-  mainFrustumViewInvMat.Invert();
-  const ml::float4x4 mainFrustumViewMat = apFrustum->GetViewMat();
-  ml::float4x4 mainFrustumProjMat = apFrustum->GetProjectionMat();
+  // Column-major copies: the .v arrays go straight to the shaders.
+  const cMatrixf mainFrustumViewInvMat =
+      cMath::MatrixInverse(apFrustum->GetViewMatrix()).GetTranspose();
+  const cMatrixf mainFrustumViewMat = apFrustum->GetViewMatrix().GetTranspose();
+  const cMatrixf mainFrustumProjMat =
+      apFrustum->GetProjectionMatrix().GetTranspose();
 
   const cVector3f waterCameraPos = apFrustum->GetOrigin();
   const cVector3f waterCameraDir =
@@ -1105,8 +1106,8 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   state.waterHistoryReset = false;
 
   hpl::TemporalFrameDesc temporalDesc = {};
-  temporalDesc.viewMat = mainFrustumViewMat.a;
-  temporalDesc.unjitteredProjMat = mainFrustumProjMat.a;
+  temporalDesc.viewMat = mainFrustumViewMat.v;
+  temporalDesc.unjitteredProjMat = mainFrustumProjMat.v;
   temporalDesc.renderWidth = renderWidth;
   temporalDesc.renderHeight = renderHeight;
   // NativeAA is prepared at the display extent and still uses the active
@@ -1219,8 +1220,8 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   }
 
   SceneConstants perFrame{};
-  std::memcpy(perFrame.viewMat, mainFrustumViewMat.a, sizeof(perFrame.viewMat));
-  std::memcpy(perFrame.invViewMat, mainFrustumViewInvMat.a,
+  std::memcpy(perFrame.viewMat, mainFrustumViewMat.v, sizeof(perFrame.viewMat));
+  std::memcpy(perFrame.invViewMat, mainFrustumViewInvMat.v,
               sizeof(perFrame.invViewMat));
   std::memcpy(perFrame.projMat, temporalFrame.projMat,
               sizeof(perFrame.projMat));
@@ -1291,11 +1292,11 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   // it so a direction (passed w=1 in the shader) isn't offset by the camera
   // position.
   {
-    ml::float4x4 invViewRot = mainFrustumViewInvMat;
-    invViewRot.a[12] = 0.0f;
-    invViewRot.a[13] = 0.0f;
-    invViewRot.a[14] = 0.0f;
-    std::memcpy(perFrame.invViewRotationMat, invViewRot.a,
+    cMatrixf invViewRot = mainFrustumViewInvMat;
+    invViewRot.v[12] = 0.0f;
+    invViewRot.v[13] = 0.0f;
+    invViewRot.v[14] = 0.0f;
+    std::memcpy(perFrame.invViewRotationMat, invViewRot.v,
                 sizeof(perFrame.invViewRotationMat));
   }
   apWorld->FillFogConstants(perFrame);
@@ -1304,7 +1305,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   // right/up/back/origin). The -matrix-layout-column-major slangc flag makes
   // these offsets line up with the shader's column-vector math.
   {
-    const float *invV = mainFrustumViewInvMat.a;
+    const float *invV = mainFrustumViewInvMat.v;
     const hpl::float3 rightW{invV[0], invV[1], invV[2]};
     const hpl::float3 upW{invV[4], invV[5], invV[6]};
     const hpl::float3 backW{invV[8], invV[9], invV[10]};

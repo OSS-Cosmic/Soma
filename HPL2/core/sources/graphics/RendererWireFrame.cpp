@@ -319,7 +319,7 @@ namespace hpl {
 		////////////////////////////////////////////
 		// Draw every list with the same flat pipeline. Per-object MVP flows
 		// through a frame-scratch UBO slice (Interface<cGraphics>::Get()->UpdateFrameUBO), GUI-style.
-		const ml::float4x4 viewProjMtx = apFrustum->GetProjectionMat() * apFrustum->GetViewMat();
+		const cMatrixf viewProjMtx = apFrustum->GetProjectionMatrix() * apFrustum->GetViewMatrix();
 		for(eRenderListType listType : lists)
 		{
 			for(iRenderable *pObject : m_rendererList.GetRenderableItems(listType))
@@ -346,11 +346,11 @@ namespace hpl {
 					// Particle verts are in VIEW space; GetModelMatrix returns
 					// the inverse view so MVP collapses to the projection.
 					cMatrixf *pModelMtx = pObject->GetModelMatrix(apFrustum);
-					const ml::float4x4 mvp = viewProjMtx *
-						cMath::ToFloatTranspose4x4(pModelMtx ? *pModelMtx : cMatrixf::Identity);
+					const cMatrixf mvp = (viewProjMtx *
+						(pModelMtx ? *pModelMtx : cMatrixf::Identity)).GetTranspose();
 
 					WireFramePass uniformBlock = {};
-					std::memcpy(uniformBlock.mvp, mvp.a, sizeof(uniformBlock.mvp));
+					std::memcpy(uniformBlock.mvp, mvp.v, sizeof(uniformBlock.mvp));
 					uniformBlock.color[0] = 1.0f;
 					uniformBlock.color[1] = 1.0f;
 					uniformBlock.color[2] = 1.0f;
@@ -383,11 +383,11 @@ namespace hpl {
 				}
 
 				cMatrixf *pModelMtx = pObject->GetModelMatrix(apFrustum);
-				const ml::float4x4 mvp = viewProjMtx *
-					cMath::ToFloatTranspose4x4(pModelMtx ? *pModelMtx : cMatrixf::Identity);
+				const cMatrixf mvp = (viewProjMtx *
+					(pModelMtx ? *pModelMtx : cMatrixf::Identity)).GetTranspose();
 
 				WireFramePass uniformBlock = {};
-				std::memcpy(uniformBlock.mvp, mvp.a, sizeof(uniformBlock.mvp));
+				std::memcpy(uniformBlock.mvp, mvp.v, sizeof(uniformBlock.mvp));
 				uniformBlock.color[0] = 1.0f;
 				uniformBlock.color[1] = 1.0f;
 				uniformBlock.color[2] = 1.0f;

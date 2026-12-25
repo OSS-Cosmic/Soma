@@ -190,7 +190,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cWidgetCheckBox::OnDraw(float afTimeStep, cGuiClipRegion *apClipRegion)
+	void cWidgetCheckBox::OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		//Log("cWidgetCheckBox::OnDraw - text = %s - address:0x%x - Before DrawGfx ... ", cString::To8Char(msText).c_str(), this);
 		////////////////////////////////

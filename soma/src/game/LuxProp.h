@@ -419,6 +419,7 @@ public:
 	float GetEffectsAlpha(){ return mfEffectsAlpha;}
 	const std::vector<iLight*>& GetLights() const { return mvLights; }
 	const std::vector<cBillboard*>& GetBillboards() const { return mvBillboards; }
+	const std::vector<cLensFlare*>& GetLensFlares() const { return mvLensFlares; }
 	// Set by the door scripts, for monsters that look for doors to break.
 	void SetIsDoor(bool abX){ mbIsDoor = abX; }
 	bool GetIsDoor() const { return mbIsDoor; }
@@ -689,6 +690,7 @@ protected:
 	std::vector<iLight*> mvLights;
 	std::vector<cParticleSystem*> mvParticleSystems;
 	std::vector<cBillboard*> mvBillboards;
+	std::vector<cLensFlare*> mvLensFlares;
 	std::vector<cBeam*> mvBeams;
 	std::vector<cSoundEntity*> mvSoundEntities;
 

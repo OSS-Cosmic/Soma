@@ -77,7 +77,8 @@ static cLuxAction gvLuxActions[] =
 	cLuxAction("QuickLoad",eLuxAction_QuickLoad,	false, eLuxActionCategory_System),
 	cLuxAction("FastForward",eLuxAction_FastForward,	false, eLuxActionCategory_System),
 
-	cLuxAction("Inventory",eLuxAction_Inventory,	true, eLuxActionCategory_Misc),
+	// The configurable names are those of SOMA's key binding menu (MenuHandler.hps).
+	cLuxAction("OpenInventory",eLuxAction_Inventory,	true, eLuxActionCategory_Misc),
 	cLuxAction("Journal",eLuxAction_Journal,		true, eLuxActionCategory_Misc),
 	cLuxAction("QuestLog",eLuxAction_QuestLog,		true, eLuxActionCategory_Misc),
 	cLuxAction("RecentText", eLuxAction_RecentText, true, eLuxActionCategory_Misc),
@@ -97,12 +98,13 @@ static cLuxAction gvLuxActions[] =
 	cLuxAction("ZoomIn", eLuxAction_ZoomIn, false, eLuxActionCategory_Action),
 #endif
 
-	cLuxAction("Attack",eLuxAction_Attack,		true, eLuxActionCategory_Action),
+	cLuxAction("InteractCancel",eLuxAction_Attack,	true, eLuxActionCategory_Action),
+	cLuxAction("Throw",eLuxAction_Throw,		true, eLuxActionCategory_Action),
 	cLuxAction("Interact",eLuxAction_Interact,	true, eLuxActionCategory_Action),
 	cLuxAction("Ignite",eLuxAction_Ignite,		false, eLuxActionCategory_Action),
-	cLuxAction("Rotate",eLuxAction_Rotate,		true, eLuxActionCategory_Action),
+	cLuxAction("InteractRotate",eLuxAction_Rotate,		true, eLuxActionCategory_Action),
 	cLuxAction("Holster",eLuxAction_Holster,	false, eLuxActionCategory_Action),
-	cLuxAction("Lantern",eLuxAction_Lantern,	true, eLuxActionCategory_Action),
+	cLuxAction("Flashlight",eLuxAction_Lantern,	true, eLuxActionCategory_Action),
 
 	cLuxAction("Run",eLuxAction_Run,			true, eLuxActionCategory_Movement),
 	cLuxAction("Crouch",eLuxAction_Crouch,		true, eLuxActionCategory_Movement),
@@ -181,9 +183,11 @@ static cLuxInput gvLuxInputs[] =
 	cLuxInput("Keyboard", eKey_LeftAlt, eLuxAction_Lean),
 
 	cLuxInput("MouseButton", eMouseButton_Right, eLuxAction_Attack),
+	cLuxInput("MouseButton", eMouseButton_Right, eLuxAction_Throw),
 	cLuxInput("MouseButton", eMouseButton_Left, eLuxAction_Interact),
 	cLuxInput("Keyboard", eKey_C, eLuxAction_Ignite),
 	cLuxInput("Keyboard", eKey_R, eLuxAction_Rotate),
+	cLuxInput("MouseButton", eMouseButton_Middle, eLuxAction_Rotate),
 	cLuxInput("Keyboard", eKey_H, eLuxAction_Holster),
 	cLuxInput("Keyboard", eKey_F, eLuxAction_Lantern),
 	
@@ -230,6 +234,7 @@ static cLuxInput gvLuxInputs[] =
 	cLuxInput("GamepadButton", eGamepadButton_DpadLeft, eLuxAction_RecentText),
 	cLuxInput("GamepadButton", eGamepadButton_Back, eLuxAction_Inventory),
 	cLuxInput("GamepadButton", eGamepadButton_LeftShoulder, eLuxAction_Attack),
+	cLuxInput("GamepadButton", eGamepadButton_LeftShoulder, eLuxAction_Throw),
 	cLuxInput("GamepadButton", eGamepadButton_RightShoulder, eLuxAction_Interact),
 	cLuxInput("GamepadButton", eGamepadButton_Start, eLuxAction_Exit),
 	cLuxInput("GamepadButton", eGamepadButton_LeftStick, eLuxAction_CrosshairToggle),
@@ -324,9 +329,22 @@ void cLuxInputHandler::LoadUserConfig()
 #endif
 
 
+	LoadKeyConfig();
+}
+
+//-----------------------------------------------------------------------
+
+static bool IsGamepadInput(const tString& asInput)
+{
+	return cString::GetFirstStringPos(cString::ToLowerCase(asInput), "gamepad") == 0;
+}
+
+// Binds the configurable actions from the key config. Primary and Secondary are
+// for keyboard and mouse only; gamepad buttons keep their defaults. The result is
+// written back, because the menu shows what the config says.
+void cLuxInputHandler::LoadKeyConfig()
+{
 	tString sSep = ".";
-	///////////////////////////////////////////////////////////
-	// Load user key config, clear configurable keys first
 	for(int i=0;gvLuxActions[i].msName!="";++i)
 	{
 		cLuxAction* pLuxAction = &gvLuxActions[i];
@@ -335,40 +353,60 @@ void cLuxInputHandler::LoadUserConfig()
 
 		cAction* pAction = mpInput->GetAction(pLuxAction->mlId);
 		pAction->ClearSubActions();
-		
+
 		////////////////////////////////////////////////////////////////
 		// Get user key for primary and secondary
 		bool bHasUserDefinedInputs = false;
-
 		for(size_t j=0; gvLuxInputPos[j]!=""; ++j)
 		{
 			tString sInput = Interface<cLuxBase>::Get()->mpUserKeyConfig->GetString(pAction->GetName(), gvLuxInputPos[j], "");
-			if(sInput.empty())
+			if(sInput.empty() || IsGamepadInput(sInput))
 				continue;
 
-			bHasUserDefinedInputs = CreateSubActionFromInputString(pAction, sInput) || 
+			bHasUserDefinedInputs = CreateSubActionFromInputString(pAction, sInput) ||
 									bHasUserDefinedInputs;
 		}
 
-		// If no valid inputs were loaded, load default
-		if(bHasUserDefinedInputs==false)
+		////////////////////////////////////////////////////////////////
+		// Defaults
+		tLuxInputVec vDefaultInputs = GetDefaultInputsByActionId(pLuxAction->mlId);
+		for(size_t j=0; j<vDefaultInputs.size(); ++j)
 		{
-			tLuxInputVec vDefaultInputs = GetDefaultInputsByActionId(pLuxAction->mlId);
+			cLuxInput* pDefaultInput = vDefaultInputs[j];
+			if(bHasUserDefinedInputs && IsGamepadInput(pDefaultInput->msInputType)==false) continue;
 
-			for(size_t i=0; i<vDefaultInputs.size(); ++i)
+			tStringVec vInputParts;
+			cString::GetStringVec(pDefaultInput->msInputType, vInputParts, &sSep);
+			CreateSubAction(pAction, vInputParts, pDefaultInput->mlValue);
+		}
+	}
+
+	SaveKeyConfig();
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxInputHandler::SaveKeyConfig()
+{
+	cConfigFile *pConfig = Interface<cLuxBase>::Get()->mpUserKeyConfig;
+	for(int i=0;gvLuxActions[i].msName!="";++i)
+	{
+		cLuxAction* pLuxAction = &gvLuxActions[i];
+		if(pLuxAction->mbConfigurable==false)
+			continue;
+
+		cAction* pAction = mpInput->GetAction(pLuxAction->mlId);
+		int lSubAction = 0;
+		for(size_t j=0; gvLuxInputPos[j]!=""; ++j)
+		{
+			tString sInput;
+			while(sInput.empty() && lSubAction < pAction->GetSubActionNum())
 			{
-				cLuxInput* pDefaultInput = vDefaultInputs[i];
-				tStringVec vInputParts;
-				cString::GetStringVec(pDefaultInput->msInputType, vInputParts, &sSep);
-				CreateSubAction(pAction, vInputParts, pDefaultInput->mlValue);
-
-#if 0 && defined(__APPLE__)
-				// Heinous Kludge to get a default Mac keyboard shortcut without relying on different config files.
-				if (pDefaultInput->mlActionId == eLuxAction_Attack) {
-					CreateSubAction(pAction, "Keyboard", eKey_LeftMeta);
-				}
-#endif
+				iSubAction* pSubAction = pAction->GetSubAction(lSubAction++);
+				if(IsGamepadInput(pSubAction->GetInputType())==false)
+					sInput = pSubAction->GetInputType() + gsLuxInputStringSeparator + pSubAction->GetInputName();
 			}
+			pConfig->SetString(pAction->GetName(), gvLuxInputPos[j], sInput);
 		}
 	}
 }
@@ -389,37 +427,7 @@ void cLuxInputHandler::SaveUserConfig()
 	Interface<cLuxBase>::Get()->mpUserConfig->SetFloat("Input", "GamepadLookSensitivity", mfGamepadLookSensitivity);
 #endif
 
-	//////////////////////////////////////////////////
-	// Save key config
-	tStringVec vInputStringFields;
-	for(int i=0;gvLuxInputPos[i]!="";++i)
-		vInputStringFields.push_back(gvLuxInputPos[i]);
-
-	// Go through all actions and save configurable ones
-	for(int i=0;gvLuxActions[i].msName!="";++i)
-	{
-		cLuxAction* pLuxAction = &gvLuxActions[i];
-		if(pLuxAction->mbConfigurable==false)
-			continue;
-
-		cAction* pAction = mpInput->GetAction(pLuxAction->mlId);
-		size_t j=0;
-		////////////////////////////////////////////
-		// Save sub actions in action
-		for(;j<pAction->GetSubActionNum() && j<vInputStringFields.size();++j)
-		{
-			iSubAction* pSubAction = pAction->GetSubAction(j);
-			const tString& sInputPos = vInputStringFields[j];
-			
-			tString sInputValue = pSubAction->GetInputType() + gsLuxInputStringSeparator + pSubAction->GetInputName();
-			
-			Interface<cLuxBase>::Get()->mpUserKeyConfig->SetString(pAction->GetName(), sInputPos, sInputValue);
-		}
-		///////////////////////////////////////////////////////////////////
-		// Fill up with empty sub actions to fill up
-		for(;j<vInputStringFields.size();++j)
-			Interface<cLuxBase>::Get()->mpUserKeyConfig->SetString(pAction->GetName(), vInputStringFields[j], "");
-	}
+	SaveKeyConfig();
 }
 
 //-----------------------------------------------------------------------
@@ -442,6 +450,7 @@ void cLuxInputHandler::UpdateLatestKeyPressed()
 		const bool bDown = pKeyboard && pKeyboard->KeyIsDown(static_cast<eKey>(i));
 		if(bDown && !mvKeyWasDown[i] && msLatestKeyPressed.empty())
 			msLatestKeyPressed = "Keyboard." + pKeyboard->KeyToString(static_cast<eKey>(i));
+		if(bDown) mbGamepadUsedLast = false;
 		mvKeyWasDown[i] = bDown;
 	}
 	iMouse *pMouse = mpInput->GetMouse();
@@ -453,6 +462,7 @@ void cLuxInputHandler::UpdateLatestKeyPressed()
 		const bool bDown = pMouse && !bWheel && pMouse->ButtonIsDown(button);
 		if(bDown && !mvMouseButtonWasDown[i] && msLatestKeyPressed.empty())
 			msLatestKeyPressed = "MouseButton." + pMouse->ButtonToString(button);
+		if(bDown) mbGamepadUsedLast = false;
 		mvMouseButtonWasDown[i] = bDown;
 	}
 #ifdef USE_GAMEPAD
@@ -462,6 +472,7 @@ void cLuxInputHandler::UpdateLatestKeyPressed()
 		const bool bDown = mpPad && mpPad->ButtonIsDown(button);
 		if(bDown && !mvGamepadButtonWasDown[i] && msLatestKeyPressed.empty())
 			msLatestKeyPressed = "GamepadButton." + iGamepad::ButtonToString(button);
+		if(bDown) mbGamepadUsedLast = true;
 		mvGamepadButtonWasDown[i] = bDown;
 	}
 #endif

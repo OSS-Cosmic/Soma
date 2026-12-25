@@ -219,7 +219,7 @@ namespace hpl {
 
 	//----------------------------------------------------------------
 
-	void cWidgetMenuItem::OnDraw(float afTimeStep, cGuiClipRegion *apClipRegion)
+	void cWidgetMenuItem::OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		if(IsSeparator())
 		{

@@ -2,10 +2,12 @@
 // Value-type layouts of the HPL3 script API, shared by the bindings.
 #pragma once
 #include "Hpl3ScriptApi.h"
+#include "ScriptStringSet.h"
 #include "math/MathTypes.h"
 #include "graphics/Color.h"
 #include "gui/ImGuiTypes.h"
 #include "math/PidController.h"
+#include "physics/CollideData.h"
 #include <string>
 
 namespace hpl3script {
@@ -31,8 +33,7 @@ struct S_cLuxEntityMessageData {
   std::string msX{};
 };
 using S_cPidControllerf = hpl::cPidControllerf;
-struct S_cScriptStringSet {
-};
+using S_cScriptStringSet = hpl3script::cScriptStringSet;
 struct S_cLinearOscillation {
   float max{};
   float min{};
@@ -117,8 +118,7 @@ struct S_cLuxClosestCharCollider {
 struct S_cEntityBodyExtraData {
   hpl3script::ScriptMatrix m_mtxLocalTransform{};
 };
-struct S_cCollideData {
-};
+using S_cCollideData = hpl::cCollideData;
 using S_cImGuiCheckBoxData = hpl::cImGuiCheckBoxData;
 
 } // namespace hpl3script

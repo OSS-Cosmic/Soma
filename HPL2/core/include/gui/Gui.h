@@ -25,6 +25,7 @@
 #include "engine/Updateable.h"
 
 #include "gui/GuiTypes.h"
+#include "resources/ResourceBase.h"
 #include "system/SystemTypes.h"
 
 namespace hpl {
@@ -127,6 +128,17 @@ namespace hpl {
 												const cColor& aColor=cColor(1,1), bool abAddToList=true);
 		
 		void DestroyGfx(cGuiGfxElement* apGfx);
+
+		///////////////////////////////
+		// Special textures: images made at runtime that ImGui draws by name
+		// (eImGuiGfx_Special).
+		/** An empty image keeps the name known but draws nothing. */
+		void SetSpecialTexture(const tString& asName, const SharedResourceHandle<Image>& apImage);
+		void RemoveSpecialTexture(const tString& asName);
+		/** Marks the texture as used now. NULL if there is no such texture, or no image yet. */
+		Image* UseSpecialTexture(const tString& asName);
+		/** Application time of the last use, 0 if never. */
+		unsigned long GetSpecialTextureUseTime(const tString& asName);
 		
 		///////////////////////////////
 		// Input sending TODO (need some other way to pass key modifiers, but this will do now)
@@ -175,6 +187,9 @@ namespace hpl {
 		tGuiSkinMap m_mapSkins;
 
 		iGuiMaterial *mvMaterials[eGuiMaterial_LastEnum];
+
+		struct cSpecialTexture { SharedResourceHandle<Image> mpImage; unsigned long mlUseTime = 0; };
+		std::map<tString, cSpecialTexture> m_mapSpecialTextures;
 
 		tGuiGfxElementList mlstGfxElements;
 		tGuiGfxElementList mlstToBeDestroyedGfxElements;

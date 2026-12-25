@@ -1630,14 +1630,14 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
           ? hpl::TemporalJitter{}
           : hpl::TemporalPendingJitter(state->temporal, jitterPhaseCount);
 
-  // GetViewMat/GetProjectionMat return by value; TemporalFrameDesc stores raw
-  // pointers, so the matrices must outlive TemporalBeginFrame (as in Hybrid).
-  const ml::float4x4 frustumViewMat = apFrustum->GetViewMat();
-  const ml::float4x4 frustumProjMat = apFrustum->GetProjectionMat();
+  // TemporalFrameDesc stores raw pointers, so these column-major copies must outlive TemporalBeginFrame (as in Hybrid).
+  const cMatrixf frustumViewMat = apFrustum->GetViewMatrix().GetTranspose();
+  const cMatrixf frustumProjMat =
+      apFrustum->GetProjectionMatrix().GetTranspose();
 
   hpl::TemporalFrameDesc temporalDesc = {};
-  temporalDesc.viewMat = frustumViewMat.a;
-  temporalDesc.unjitteredProjMat = frustumProjMat.a;
+  temporalDesc.viewMat = frustumViewMat.v;
+  temporalDesc.unjitteredProjMat = frustumProjMat.v;
   temporalDesc.renderWidth = state->width;
   temporalDesc.renderHeight = state->height;
   temporalDesc.jitterPixels[0] = pendingJitter.x;
@@ -3038,8 +3038,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                                               worstCaseGroups, &groupReq);
       if (reserved) {
         // Row-major, the order StandardExtractFrustumPlanes and
-        // standardCullProjectAabb both read. NOT the transposed dump
-        // cFrustum::GetViewProjectionMat returns for the shaders.
+        // standardCullProjectAabb both read. NOT the transposed
+        // copy the shaders get.
         const cMatrixf viewProjection = cMath::MatrixMul(
             apFrustum->GetProjectionMatrix(), apFrustum->GetViewMatrix());
 
@@ -3123,6 +3123,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     // pass draws into it and leaves it open.
     // focusScale: the depth of field layer to draw, zero for the whole object.
     cStandardParticlePass::SubmittedDraws submittedParticles;
+    // One scene copy serves every mesh and particle run below.
+    RefractionCopyTracker sceneCopyTracker;
     auto drawParticles = [&](std::span<iRenderable *> segment,
                              bool environment, float focusScale, bool shared) {
       RIGpuScope _gsSegment(&mpGraphics->profiler, &mpGraphics->primary.cmds[0],
@@ -3190,6 +3192,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       scope.sceneCopyInitialized =
           &state->translucentSceneCopyInitialized[index];
       scope.shared = shared;
+      scope.copyTracker = &sceneCopyTracker;
       m_particles->Render(cntx, cmd, mpGraphics->frameIndex, state->width,
                           state->height, state->renderTarget[index].Get(),
                           state->renderTargetView[index].Get(),
@@ -3457,7 +3460,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                               &frameBinding,
                               fogBindings.empty() ? nullptr
                                                   : &fogBindings.front(),
-                              beginSharedRendering, endSharedRendering);
+                              beginSharedRendering, endSharedRendering,
+                              sceneCopyTracker);
       } else if (run.kind == TranslucentRun::Particles) {
         if (!particlesReady)
           continue;
@@ -3469,6 +3473,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         closeShared();
         m_depthOfField->Render(sharedCmd, mpGraphics->frameIndex, state, index,
                                apFrustum, apWorld);
+        sceneCopyTracker.Invalidate();
       } else if (waterReady) {
         // The water surface runs its own passes.
         closeShared();
@@ -3477,6 +3482,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         m_water->RecordSurface(cntx, state, index, run.water, apFrustum,
                                apWorld, &frameBinding, &fogBindings.front(),
                                m_rendererList.GetFogAreas());
+        sceneCopyTracker.Invalidate();
       }
     }
     closeShared();

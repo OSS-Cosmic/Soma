@@ -9,6 +9,8 @@ namespace hpl { class IReflection; }
 #include <map>
 #include "LuxStateArchive.h"
 class iLuxEntity;
+/** The script's H64() of a name: what a named timer hands its callback. */
+uint64_t LuxTimerId(const tString& name);
 class iLuxEntityComponent {
 public:
   static void Reflect(hpl::IReflection& context);
@@ -24,17 +26,20 @@ protected:
  iLuxEntity* mpEntity;
  int mlType;
 };
-// Iterator borrows the owning entity's component list; valid during its lifetime.
+// Script iterator over a list of components; use it at once, it does not own them.
 class cLuxEntityComponentIterator {
 public:
   static void Reflect(hpl::IReflection& context);
- explicit cLuxEntityComponentIterator(const std::vector<iLuxEntityComponent*>& items): mpItems(&items) {}
- bool HasNext() const { return mlIndex<mpItems->size(); }
- iLuxEntityComponent* PeekNext() const { return HasNext()?(*mpItems)[mlIndex]:nullptr; }
+ explicit cLuxEntityComponentIterator(std::vector<iLuxEntityComponent*> items): mvItems(std::move(items)) {}
+ void AddRef() { ++mlRefs; }
+ void Release() { if(--mlRefs==0) hplDelete(this); }
+ bool HasNext() const { return mlIndex<mvItems.size(); }
+ iLuxEntityComponent* PeekNext() const { return HasNext()?mvItems[mlIndex]:nullptr; }
  iLuxEntityComponent* Next() { auto* c=PeekNext(); if(c) ++mlIndex; return c; }
 private:
- const std::vector<iLuxEntityComponent*>* mpItems;
+ std::vector<iLuxEntityComponent*> mvItems;
  size_t mlIndex=0;
+ int mlRefs=1;
 };
 struct cLuxTrackNode;
 

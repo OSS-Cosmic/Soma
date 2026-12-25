@@ -315,7 +315,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void iWidgetListBoxBase::OnDraw(float afTimeStep, cGuiClipRegion *apClipRegion)
+	void iWidgetListBoxBase::OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		////////////////////////////////
 		// Background
@@ -335,12 +335,12 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void iWidgetListBoxBase::OnDrawAfterClip(float afTimeStep, cGuiClipRegion* apClipRegion)
+	void iWidgetListBoxBase::OnDrawAfterClip(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
-		cGuiClipRegion* pRegion = apClipRegion->CreateChild(GetGlobalPosition(), mvSize-cVector2f(mfSliderWidth,0));
-		mpSet->SetCurrentClipRegion(pRegion);
+		const cGuiClipRegion region = aClipRegion.Intersect(GetGlobalPosition(), mvSize-cVector2f(mfSliderWidth,0));
+		mpSet->SetCurrentClipRegion(region);
 
-		DrawItems(afTimeStep, pRegion);
+		DrawItems(afTimeStep, region);
 		// Draw cursor
 		if(HasFocus())
 		{
@@ -360,7 +360,7 @@ namespace hpl {
 			}
 		}
 
-		mpSet->SetCurrentClipRegion(apClipRegion);
+		mpSet->SetCurrentClipRegion(aClipRegion);
 	}
 
 	//-----------------------------------------------------------------------

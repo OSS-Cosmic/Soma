@@ -166,11 +166,8 @@ HOST_NAMESPACE_BEGIN
 // Is the box on the inward side of one plane?
 //
 // Picks the AABB corner farthest along the plane normal ("positive vertex") and
-// keeps the box unless even that corner is behind the plane. This is exactly
-// what ml::cFrustum::CheckAabb does -- it blends min/max by the sign mask of
-// the plane and rejects on a negative dot -- so a box accepted here is accepted
-// there. Boxes that merely straddle a plane are kept: the test rejects only
-// what is wholly outside.
+// keeps the box unless even that corner is behind the plane. Boxes that merely
+// straddle a plane are kept: the test rejects only what is wholly outside.
 SLANG_PUBLIC inline bool standardCullPlaneAcceptsAabb(
     float nx, float ny, float nz, float d,
     float minX, float minY, float minZ,
@@ -180,18 +177,17 @@ SLANG_PUBLIC inline bool standardCullPlaneAcceptsAabb(
     float vy = ny > 0.0f ? maxY : minY;
     float vz = nz > 0.0f ? maxZ : minZ;
     // Reject only on a provably negative dot. Written as !(x < 0) rather than
-    // (x >= 0) so a NaN bound is KEPT, matching ml::cFrustum::CheckAabb, whose
-    // SIMD sign test also fails to fire on NaN. A broken bounding volume should
-    // draw a stray object, never silently delete a visible one.
+    // (x >= 0) so a NaN bound is KEPT. A broken bounding volume should draw a
+    // stray object, never silently delete a visible one.
     return !(nx * vx + ny * vy + nz * vz + d < 0.0f);
 }
 
 // Is the box inside every plane of the tile's frustum?
 //
-// planeCount = 5 drops the last plane BY INDEX, matching the ml::PLANES_NO_FAR
-// that WalkAndPrepareRenderList passes for GetInfFarPlane() frusta. Index 5 is
-// the far plane only when MvpToPlanes' reversed-Z swap did not fire, and that
-// heuristic misfires for a standard-Z camera far from the origin -- so an
+// planeCount = 5 drops the last plane BY INDEX, matching the count that
+// WalkAndPrepareRenderList passes for GetInfFarPlane() frusta. Index 5 is the
+// far plane only when the reversed-Z swap in StandardExtractFrustumPlanes did
+// not fire, and that heuristic misfires for a standard-Z camera far from the origin -- so an
 // infinite-far caller should keep planeCount at 6 and call
 // StandardDisableFarPlane (StandardShadowCull.h) instead, which zeroes the far
 // plane in whichever slot it really landed in.

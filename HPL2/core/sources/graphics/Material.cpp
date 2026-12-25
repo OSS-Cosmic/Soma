@@ -28,14 +28,456 @@
 
 #include "graphics/Graphics.h"
 #include "graphics/Image.h"
-#include "graphics/MaterialType.h"
 
 #include "math/Math.h"
 
+#include <iterator>
+#include <string_view>
 #include <type_traits>
 
 
 namespace hpl {
+
+namespace {
+
+//////////////////////////////////////////////////////////////////////////
+// ROW HELPERS
+//////////////////////////////////////////////////////////////////////////
+
+template <typename T> struct MemberTraits;
+template <typename Owner_, typename Value_>
+struct MemberTraits<Value_ Owner_::*> {
+  using Owner = Owner_;
+  using Value = Value_;
+};
+
+template <typename T>
+T ReadVar(cResourceVarsObject &aVars, const MaterialVarDesc &aDesc) {
+  if constexpr (std::is_same_v<T, bool>)
+    return aVars.GetVarBool(aDesc.name, aDesc.defaultValue[0] != 0.0f);
+  else
+    return aVars.GetVarFloat(aDesc.name, aDesc.defaultValue[0]);
+}
+
+template <typename T>
+void WriteVar(cResourceVarsObject &aVars, const MaterialVarDesc &aDesc,
+              T aValue) {
+  if constexpr (std::is_same_v<T, bool>)
+    aVars.AddVarBool(aDesc.name, aValue);
+  else
+    aVars.AddVarFloat(aDesc.name, aValue);
+}
+
+template <typename T> constexpr eVariableType VarTypeOf() {
+  static_assert(std::is_same_v<T, bool> || std::is_same_v<T, float>);
+  return std::is_same_v<T, bool> ? eVariableType_Bool : eVariableType_Float;
+}
+
+// A bool or float member of the type's data blob.
+template <auto Member>
+constexpr MaterialVarDesc
+Var(const char *apName,
+    typename MemberTraits<decltype(Member)>::Value aDefault,
+    const char *apDesc) {
+  using Owner = typename MemberTraits<decltype(Member)>::Owner;
+  using Value = typename MemberTraits<decltype(Member)>::Value;
+  return {apName,
+          VarTypeOf<Value>(),
+          {static_cast<float>(aDefault), 0.0f},
+          apDesc,
+          [](cMaterial &aMat, cResourceVarsObject &aVars,
+             const MaterialVarDesc &aDesc) {
+            if (Owner *pData = std::get_if<Owner>(&aMat.Data()))
+              pData->*Member = ReadVar<Value>(aVars, aDesc);
+          },
+          [](cMaterial &aMat, cResourceVarsObject &aVars,
+             const MaterialVarDesc &aDesc) {
+            if (const Owner *pData = std::get_if<Owner>(&aMat.Data()))
+              WriteVar<Value>(aVars, aDesc, pData->*Member);
+          }};
+}
+
+// A vec2 stored as two float members of the type's data blob.
+template <auto MemberX, auto MemberY>
+constexpr MaterialVarDesc VarVec2(const char *apName, float afDefaultX,
+                                  float afDefaultY, const char *apDesc) {
+  using Owner = typename MemberTraits<decltype(MemberX)>::Owner;
+  return {apName,
+          eVariableType_Vec2,
+          {afDefaultX, afDefaultY},
+          apDesc,
+          [](cMaterial &aMat, cResourceVarsObject &aVars,
+             const MaterialVarDesc &aDesc) {
+            if (Owner *pData = std::get_if<Owner>(&aMat.Data())) {
+              const cVector2f vValue = aVars.GetVarVector2f(
+                  aDesc.name,
+                  cVector2f(aDesc.defaultValue[0], aDesc.defaultValue[1]));
+              pData->*MemberX = vValue.x;
+              pData->*MemberY = vValue.y;
+            }
+          },
+          [](cMaterial &aMat, cResourceVarsObject &aVars,
+             const MaterialVarDesc &aDesc) {
+            if (const Owner *pData = std::get_if<Owner>(&aMat.Data()))
+              aVars.AddVarVector2f(aDesc.name, cVector2f(pData->*MemberX,
+                                                         pData->*MemberY));
+          }};
+}
+
+// A bool pipeline setting that lives on cMaterial rather than in the blob.
+template <bool (cMaterial::*Get)(), void (cMaterial::*Set)(bool)>
+constexpr MaterialVarDesc VarProp(const char *apName, bool abDefault,
+                                  const char *apDesc) {
+  return {apName,
+          eVariableType_Bool,
+          {abDefault ? 1.0f : 0.0f, 0.0f},
+          apDesc,
+          [](cMaterial &aMat, cResourceVarsObject &aVars,
+             const MaterialVarDesc &aDesc) {
+            (aMat.*Set)(ReadVar<bool>(aVars, aDesc));
+          },
+          [](cMaterial &aMat, cResourceVarsObject &aVars,
+             const MaterialVarDesc &aDesc) {
+            WriteVar<bool>(aVars, aDesc, (aMat.*Get)());
+          }};
+}
+
+//////////////////////////////////////////////////////////////////////////
+// SOLID DIFFUSE
+//////////////////////////////////////////////////////////////////////////
+
+constexpr eMaterialTexture kSolidTextures[] = {
+    eMaterialTexture_Diffuse,
+    eMaterialTexture_NMap,
+    eMaterialTexture_Alpha,
+    eMaterialTexture_Specular,
+    eMaterialTexture_Height,
+    eMaterialTexture_Illumination,
+    eMaterialTexture_DissolveAlpha,
+    eMaterialTexture_CubeMap,
+    eMaterialTexture_CubeMapAlpha,
+    eMaterialTexture_DetailDiffuse,
+    eMaterialTexture_DetailNMap,
+    eMaterialTexture_DiffuseTop,
+    eMaterialTexture_DiffuseBottom,
+    eMaterialTexture_NMapTop,
+    eMaterialTexture_NMapBottom,
+    eMaterialTexture_SpecularTop,
+    eMaterialTexture_SpecularBottom,
+};
+
+constexpr MaterialVarDesc kSolidVars[] = {
+    Var<&MaterialDiffuseSolid::m_heightMapScale>(
+        "HeightMapScale", 0.1f,
+        ""),
+    Var<&MaterialDiffuseSolid::m_heightMapBias>(
+        "HeightMapBias", 0.0f,
+        ""),
+    Var<&MaterialDiffuseSolid::m_frenselBias>(
+        "FrenselBias", 0.2f,
+        "Bias for Fresnel term. values: 0-1. Higher means that more of "
+        "reflection is seen when looking straight at object."),
+    Var<&MaterialDiffuseSolid::m_frenselPow>(
+        "FrenselPow", 8.0f,
+        "The higher the 'sharper' the reflection is, meaning that it is "
+        "only clearly seen at sharp angles."),
+    Var<&MaterialDiffuseSolid::m_alphaDissolveFilter>(
+        "AlphaDissolveFilter", false,
+        "If alpha values between 0 and 1 should be used and dissolve the "
+        "texture. This can be useful for things like hair."),
+    Var<&MaterialDiffuseSolid::m_illuminationBrightness>(
+        "IlluminationBrightness", 1.0f,
+        "Multiplier on the illumination map."),
+    VarVec2<&MaterialDiffuseSolid::m_detailUvMulX, &MaterialDiffuseSolid::m_detailUvMulY>(
+        "DetailUvMul", 4.0f, 4.0f,
+        "UV scale of the detail textures."),
+    Var<&MaterialDiffuseSolid::m_detailWeightDiffuse>(
+        "DetailWeight_Diffuse", 1.0f,
+        "Detail diffuse strength. 0-1."),
+    Var<&MaterialDiffuseSolid::m_detailWeightSpecular>(
+        "DetailWeight_Specular", 1.0f,
+        "Detail specular strength. 0-1."),
+    Var<&MaterialDiffuseSolid::m_detailWeightNormal>(
+        "DetailWeight_Normal", 1.0f,
+        "Detail normal strength. 0-1."),
+    Var<&MaterialDiffuseSolid::m_detailFadeStart>(
+        "DetailFadeStart", 5.0f,
+        "View distance where the detail layer starts to fade."),
+    Var<&MaterialDiffuseSolid::m_detailFadeEnd>(
+        "DetailFadeEnd", 10.0f,
+        "View distance where the detail layer is gone."),
+    Var<&MaterialDiffuseSolid::m_projScaleSide>(
+        "TextureUVScaleSide", 1.0f,
+        "projectedUV: meters per side texture tile."),
+    Var<&MaterialDiffuseSolid::m_projScaleTop>(
+        "TextureUVScaleTop", 1.0f,
+        "projectedUV: meters per top texture tile."),
+    Var<&MaterialDiffuseSolid::m_projScaleBottom>(
+        "TextureUVScaleBottom", 1.0f,
+        "projectedUV: meters per bottom texture tile."),
+    Var<&MaterialDiffuseSolid::m_projBlendSmoothness>(
+        "BlendSmoothness", 0.5f,
+        "projectedUV: softness of the blend between projections. 0-1."),
+    Var<&MaterialDiffuseSolid::m_projNormalMapBlendImpact>(
+        "NormalMapBlendImpact", 0.0f,
+        "projectedUV: how much the normal map steers the projection blend. "
+        "0-1."),
+};
+
+//////////////////////////////////////////////////////////////////////////
+// TRANSLUCENT
+//////////////////////////////////////////////////////////////////////////
+
+constexpr eMaterialTexture kTranslucentTextures[] = {
+    eMaterialTexture_Diffuse,
+    eMaterialTexture_NMap,
+    eMaterialTexture_CubeMap,
+    eMaterialTexture_CubeMapAlpha,
+};
+
+constexpr MaterialVarDesc kTranslucentVars[] = {
+    Var<&MaterialTranslucent::m_refraction>(
+        "Refraction", false,
+        "If the material has refraction (distortion of bg). Uses NMap "
+        "and/or normals of mesh"),
+    Var<&MaterialTranslucent::m_refractionEdgeCheck>(
+        "RefractionEdgeCheck", true,
+        "If true, there is no bleeding with foreground objects, but takes "
+        "some extra power."),
+    Var<&MaterialTranslucent::m_refractionNormals>(
+        "RefractionNormals", true,
+        "If normals should be used when refracting. If no NMap is set this "
+        "is forced true!"),
+    Var<&MaterialTranslucent::m_refractionScale>(
+        "RefractionScale", 1.0f,
+        "The amount refraction offsets the background"),
+    Var<&MaterialTranslucent::m_frenselBias>(
+        "FrenselBias", 0.2f,
+        "Bias for Fresnel term. values: 0-1. Higher means that more of "
+        "reflection is seen when looking straight at the surface."),
+    Var<&MaterialTranslucent::m_frenselPow>(
+        "FrenselPow", 8.0f,
+        "The higher the 'sharper' the reflection is, meaning that it is "
+        "only clearly seen at sharp angles."),
+    Var<&MaterialTranslucent::m_rimLightMul>(
+        "RimLightMul", 0.0f,
+        "The amount of rim light based on the reflection. This gives an "
+        "edge to the object. Values: 0 - inf (although 1.0f should be used "
+        "for max)"),
+    Var<&MaterialTranslucent::m_rimLightPow>(
+        "RimLightPow", 8.0f,
+        "The sharpness of the rim lighting."),
+    Var<&MaterialTranslucent::m_isAffectedByLightLevel>(
+        "AffectedByLightLevel", false,
+        "The the material alpha is affected by the light level."),
+    Var<&MaterialTranslucent::m_diffuseIsMask>(
+        "DiffuseIsMask", false,
+        "Interpret diffuse red as a linear emission mask; vertex RGB "
+        "supplies color."),
+    Var<&MaterialTranslucent::m_smoothHalo>(
+        "SmoothHalo", false,
+        "Replace additive diffuse with a continuous white halo falloff, "
+        "colored by vertex RGB."),
+    Var<&MaterialTranslucent::m_litDiffuse>(
+        "LitDiffuse", false,
+        "Light alpha-blended translucent meshes with direct diffuse "
+        "lighting and ray-traced shadows."),
+    Var<&MaterialTranslucent::m_litDiffuseScale>(
+        "LitDiffuseScale", 1.0f,
+        "Nonnegative linear diffuse-light multiplier for LitDiffuse "
+        "meshes; does not change alpha or add ambient light."),
+    Var<&MaterialTranslucent::m_particleOpacityScale>(
+        "ParticleOpacityScale", 1.0f,
+        "Particle opacity multiplier (0-1), independent of display gamma."),
+    Var<&MaterialTranslucent::m_particleBrightnessScale>(
+        "ParticleBrightnessScale", 1.0f,
+        "Nonnegative linear particle brightness multiplier, independent of "
+        "display gamma."),
+    Var<&MaterialTranslucent::m_softParticle>(
+        "SoftParticleActive", false,
+        "Fade the surface out where it nears scene geometry."),
+    Var<&MaterialTranslucent::m_softThickness>(
+        "SoftPartThickness", 1.0f,
+        "Soft fade distance in meters."),
+    Var<&MaterialTranslucent::m_softAlphaThickness>(
+        "SoftPartAlphaBasedThickness", 0.0f,
+        "Extra soft fade distance in meters, scaled by the texel opacity."),
+    Var<&MaterialTranslucent::m_softDepthBias>(
+        "SoftPartDepthBias", 0.0f,
+        "Meters the scene depth is pulled toward the camera before fading."),
+    Var<&MaterialTranslucent::m_angleFade>(
+        "AngleFadeActive", false,
+        "Fade the surface out when seen edge-on."),
+    Var<&MaterialTranslucent::m_fogWeight>(
+        "FogWeight", 1.0f,
+        "How strongly fog fades the surface. 0 ignores fog."),
+};
+
+//////////////////////////////////////////////////////////////////////////
+// WATER
+//////////////////////////////////////////////////////////////////////////
+
+constexpr eMaterialTexture kWaterTextures[] = {
+    eMaterialTexture_Diffuse,
+    eMaterialTexture_NMap,
+    eMaterialTexture_CubeMap,
+};
+
+constexpr MaterialVarDesc kWaterVars[] = {
+    Var<&MaterialWater::m_refractionScale>(
+        "RefractionScale", 0.1f,
+        "The amount reflection and refraction is offset by ripples in "
+        "water."),
+    Var<&MaterialWater::m_frenselBias>(
+        "FrenselBias", 0.2f,
+        "Bias for Fresnel term. values: 0-1. Higher means that more of "
+        "reflection is seen when looking straight at water."),
+    Var<&MaterialWater::m_frenselPow>(
+        "FrenselPow", 8.0f,
+        "The higher the 'sharper' the reflection is, meaning that it is "
+        "only clearly seen at sharp angles."),
+    Var<&MaterialWater::m_waveSpeed>(
+        "WaveSpeed", 1.0f,
+        "The speed of the waves."),
+    Var<&MaterialWater::m_waveAmplitude>(
+        "WaveAmplitude", 1.0f,
+        "The size of the waves."),
+    Var<&MaterialWater::m_waveFreq>(
+        "WaveFreq", 1.0f,
+        "The frequency of the waves."),
+    Var<&MaterialWater::m_reflectionFadeStart>(
+        "ReflectionFadeStart", 0.0f,
+        "Where the reflection starts fading."),
+    Var<&MaterialWater::m_reflectionFadeEnd>(
+        "ReflectionFadeEnd", 0.0f,
+        "Where the reflection stops fading. 0 or less means no fading."),
+    Var<&MaterialWater::m_fadeWhenShallowMul>(
+        "FadeWhenShallowMul", 0.0f,
+        "SOMA: water depth (m) over which the surface fades in at the "
+        "shore. 0 or less disables the fade."),
+    Var<&MaterialWater::m_fadeWhenShallowPow>(
+        "FadeWhenShallowPow", 1.0f,
+        "SOMA: shape of the shore fade."),
+    Var<&MaterialWater::m_hasVertexWaves>(
+        "HasVertexWaves", false,
+        "SOMA: displace the surface with waves."),
+    Var<&MaterialWater::m_vertexWaveSpeed>(
+        "VertexWaveSpeed", 1.0f,
+        "SOMA: speed of the vertex waves."),
+    Var<&MaterialWater::m_vertexWaveAmplitude>(
+        "VertexWaveAmplitude", 0.05f,
+        "SOMA: height of the vertex waves."),
+    Var<&MaterialWater::m_vertexWaveFreq>(
+        "VertexWaveFreq", 3.0f,
+        "SOMA: frequency of the vertex waves."),
+    Var<&MaterialWater::m_hasReflection>(
+        "HasReflection", true,
+        "If a reflection should be shown or not."),
+    VarProp<&cMaterial::GetWorldReflectionOcclusionTest,
+            &cMaterial::SetWorldReflectionOcclusionTest>(
+        "OcclusionCullWorldReflection", true,
+        "If occlusion culling should be used on reflection."),
+    VarProp<&cMaterial::GetLargeTransperantSurface,
+            &cMaterial::SetLargeTransperantSurface>(
+        "LargeSurface", false,
+        "If the water will cover a large surface and will need special "
+        "sorting when rendering other transperant objects."),
+};
+
+//////////////////////////////////////////////////////////////////////////
+// DECAL
+//////////////////////////////////////////////////////////////////////////
+
+constexpr eMaterialTexture kDecalTextures[] = {
+    eMaterialTexture_Diffuse,
+    eMaterialTexture_NMap,
+    eMaterialTexture_Specular,
+    eMaterialTexture_DetailDiffuse,
+};
+
+constexpr MaterialVarDesc kDecalVars[] = {
+    VarVec2<&MaterialDecal::m_detailUvMulX, &MaterialDecal::m_detailUvMulY>(
+        "DetailUvMul", 4.0f, 4.0f,
+        "UV scale of the detail texture."),
+    Var<&MaterialDecal::m_detailWeight>(
+        "DetailWeight", 1.0f,
+        "Detail diffuse strength. 0-1."),
+    Var<&MaterialDecal::m_detailFadeStart>(
+        "DetailFadeStart", 5.0f,
+        "View distance where the detail layer starts to fade."),
+    Var<&MaterialDecal::m_detailFadeEnd>(
+        "DetailFadeEnd", 10.0f,
+        "View distance where the detail layer is gone."),
+};
+
+//////////////////////////////////////////////////////////////////////////
+// TYPE TABLE
+//////////////////////////////////////////////////////////////////////////
+
+// Indexed by MaterialID.
+constexpr MaterialTypeDesc kMaterialTypes[] = {
+    {MaterialID::Unknown, "", {}, {}},
+    {MaterialID::SolidDiffuse, "soliddiffuse", kSolidTextures, kSolidVars},
+    {MaterialID::Translucent, "translucent", kTranslucentTextures,
+     kTranslucentVars},
+    {MaterialID::Water, "water", kWaterTextures, kWaterVars},
+    {MaterialID::Decal, "decal", kDecalTextures, kDecalVars},
+};
+
+constexpr bool TableIsIndexedById() {
+  for (size_t i = 0; i < std::size(kMaterialTypes); ++i)
+    if (static_cast<size_t>(kMaterialTypes[i].id) != i)
+      return false;
+  return true;
+}
+
+constexpr bool VarNamesAreUnique() {
+  for (const MaterialTypeDesc &type : kMaterialTypes)
+    for (size_t i = 0; i < type.vars.size(); ++i)
+      for (size_t j = i + 1; j < type.vars.size(); ++j)
+        if (std::string_view(type.vars[i].name) == type.vars[j].name)
+          return false;
+  return true;
+}
+
+static_assert(std::size(kMaterialTypes) ==
+              static_cast<size_t>(MaterialID::MaterialIDCount));
+static_assert(TableIsIndexedById());
+static_assert(VarNamesAreUnique());
+
+} // namespace
+
+//////////////////////////////////////////////////////////////////////////
+// PUBLIC FUNCTIONS
+//////////////////////////////////////////////////////////////////////////
+
+tString MaterialVarDesc::DefaultString() const {
+  switch (type) {
+  case eVariableType_Bool:
+    return defaultValue[0] != 0.0f ? "true" : "false";
+  case eVariableType_Vec2:
+    return cString::ToString(defaultValue[0], -1, true) + " " +
+           cString::ToString(defaultValue[1], -1, true);
+  default:
+    return cString::ToString(defaultValue[0], -1, true);
+  }
+}
+
+const MaterialTypeDesc &GetMaterialTypeDesc(MaterialID aId) {
+  return kMaterialTypes[static_cast<size_t>(aId)];
+}
+
+std::span<const MaterialTypeDesc> GetMaterialTypes() {
+  return std::span(kMaterialTypes).subspan(1);
+}
+
+MaterialID FindMaterialType(const tString &asName) {
+  const tString sLowName = cString::ToLowerCase(asName);
+  for (const MaterialTypeDesc &type : GetMaterialTypes())
+    if (sLowName == type.name)
+      return type.id;
+  return MaterialID::Unknown;
+}
 
 	//////////////////////////////////////////////////////////////////////////
 	// CONSTRUCTORS
@@ -43,14 +485,13 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	cMaterial::cMaterial(const tString& asName, const tWString& asFullPath, cGraphics *apGraphics, cResources *apResources, iMaterialType *apType)
+	cMaterial::cMaterial(const tString& asName, const tWString& asFullPath, cGraphics *apGraphics, cResources *apResources, MaterialID aType)
 		: iResourceBase(asName, asFullPath, 0)
 	{
 		mpGraphics = apGraphics;
 		mpResources = apResources;
 
-		mpType = NULL;
-		SetType(apType);
+		SetType(aType);
 
 		mbAutoDestroyTextures = true;
 
@@ -65,7 +506,7 @@ namespace hpl {
 
 		///////////////////////
 		//Set up depending in type
-		if(mpType->IsTranslucent())
+		if(IsTranslucent())
 		{
 			mBlendMode = eMaterialBlendMode_Add;
 		}
@@ -93,15 +534,13 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cMaterial::SetType(iMaterialType* apType)
+	void cMaterial::SetType(MaterialID aType)
 	{
-		if(mpType==apType) return;
-
-		mpType = apType;
+		if(GetMaterialID()==aType) return;
 
 		// Establish the variant alternative up front so SetImage (called by the
-		// loader before LoadVariables) has a slot to route textures into.
-		switch(mpType ? mpType->GetMaterialID() : MaterialID::Unknown)
+		// loader before LoadVariablesFromVarsObject) has a slot to route textures into.
+		switch(aType)
 		{
 		case MaterialID::SolidDiffuse: m_data.emplace<MaterialDiffuseSolid>(); break;
 		case MaterialID::Translucent:  m_data.emplace<MaterialTranslucent>();  break;
@@ -109,6 +548,13 @@ namespace hpl {
 		case MaterialID::Decal:        m_data.emplace<MaterialDecal>();        break;
 		default:                       m_data.emplace<std::monostate>();       break;
 		}
+	}
+
+	//-----------------------------------------------------------------------
+
+	const MaterialTypeDesc& cMaterial::GetTypeDesc() const
+	{
+		return GetMaterialTypeDesc(GetMaterialID());
 	}
 
 	//-----------------------------------------------------------------------
@@ -266,7 +712,8 @@ namespace hpl {
 	cResourceVarsObject* cMaterial::GetVarsObject()
 	{
 		cResourceVarsObject* pVarsObject = hplNew(cResourceVarsObject,());
-		mpType->GetVariableValues(this, pVarsObject);
+		for(const MaterialVarDesc& var : GetTypeDesc().vars)
+			var.store(*this, *pVarsObject, var);
 
 		return pVarsObject;
 	}
@@ -275,16 +722,22 @@ namespace hpl {
 
 	void cMaterial::LoadVariablesFromVarsObject(cResourceVarsObject* apVarsObject)
 	{
-		// Editor-side vars refresh: textures are already bound via SetImage, so this
-		// only re-reads the per-type vars (texture assignment lives at the loader).
-		mpType->LoadVariables(this, apVarsObject);
+		// Textures are already bound by the caller (the loader or the editor).
+		for(const MaterialVarDesc& var : GetTypeDesc().vars)
+			var.load(*this, *apVarsObject, var);
+
+		// Water ignores the authored blend mode.
+		if(GetMaterialID()==MaterialID::Water)
+			SetBlendMode(eMaterialBlendMode_None);
+
+		IncreaseGeneration();
 	}
 
 	//-----------------------------------------------------------------------
 
 	void cMaterial::SetBlendMode(eMaterialBlendMode aBlendMode)
 	{
-		if(mpType->IsTranslucent()==false) return;
+		if(IsTranslucent()==false) return;
 
 		mBlendMode = aBlendMode;
 	}
@@ -300,7 +753,7 @@ namespace hpl {
 
 	void cMaterial::SetDepthTest(bool abDepthTest)
 	{
-		if(mpType->IsTranslucent()==false) return;
+		if(IsTranslucent()==false) return;
 
 		mbDepthTest = abDepthTest;
 	}

@@ -159,6 +159,9 @@ namespace hpl {
 
 		void SetTestCollision(bool abX);
 		bool GetTestCollision(){return mbTestCollision;}
+		/** Whether the body other things collide with is in the world; movement goes on without it. */
+		void SetPhysicsBodyActive(bool abX);
+		bool GetPhysicsBodyActive() const { return mbPhysicsBodyActive;}
 
 		void SetMaxPositiveMoveSpeed(eCharDir aDir, float afX);
 		float GetMaxPositiveMoveSpeed(eCharDir aDir);
@@ -348,6 +351,11 @@ namespace hpl {
 		cVector3f GetCameraPosAdd();
 		void SetCameraSmoothPosNum(int alNum){ mlCameraSmoothPosNum = alNum;}
 		int GetCameraSmoothPosNum(){ return mlCameraSmoothPosNum;}
+		/** Off: the camera follows directly, whatever the smoothing number. */
+		void SetCameraUseSmoothing(bool abX);
+		/** Off while a script places the camera itself: the body then leaves it alone. */
+		void SetCameraUpdateActive(bool abX);
+		bool GetCameraUpdateActive(){ return mbCameraUpdateActive;}
 
 		void SetEntity(iEntity3D *apEntity);
 		iEntity3D* GetEntity();
@@ -424,6 +432,7 @@ namespace hpl {
 		bool mbCollideStaticVolatile;
 
 		bool mbTestCollision;
+		bool mbPhysicsBodyActive = true;
 
 		bool mbStickToSlope;
 
@@ -498,7 +507,9 @@ namespace hpl {
 		cCamera *mpCamera;
 		cVector3f mvCameraPosAdd;
 		int mlCameraSmoothPosNum;
+		bool mbCameraUseSmoothing = true;
 		tVector3fList mlstCameraPos;
+		bool mbCameraUpdateActive;
 
 		iEntity3D *mpEntity;
 		cMatrixf m_mtxEntityOffset;

@@ -44,3 +44,7 @@ void mtlc_command_queue_remove_residency_set(struct mtlc_command_queue self,
                                              struct mtlc_residency_set set) {
   __MTLC_MSG(void, id)((id)self.obj, __MTLC_SEL("removeResidencySet:"), (id)set.obj);
 }
+
+struct mtlc_texture mtlc_texture_parent_texture(struct mtlc_texture self) {
+  return mtlc_texture_from_id((void *)__MTLC_MSG(id)((id)self.obj, __MTLC_SEL("parentTexture")));
+}

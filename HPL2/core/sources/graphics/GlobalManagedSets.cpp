@@ -3,7 +3,6 @@
 #include "graphics/Image.h"
 #include "graphics/Material.h"
 #include "graphics/StandardOpaqueDraw.h"
-#include "graphics/MaterialType.h"
 #include "graphics/Graphics.h"
 #include "graphics/RIResourceUploader.h"
 #include "graphics/RIVK.h"
@@ -844,15 +843,15 @@ uint32_t GlobalManagedSets::submitToSlot(ObjectSlots::Req req, uint32_t frameInd
     payload.boundsCenterW =
         float4{desc.boundsCenter.x, desc.boundsCenter.y, desc.boundsCenter.z,
                desc.boundsCenterSet ? 1.0f : 0.0f};
-    const ml::float4x4 modelF4 = cMath::ToFloatTranspose4x4(
-        desc.modelMatrix ? *desc.modelMatrix : cMatrixf::Identity);
-    std::memcpy(payload.modelMat, modelF4.a, sizeof(payload.modelMat));
-    if (req.found && std::memcmp(last.modelMat, modelF4.a, sizeof(last.modelMat)) == 0) {
+    const cMatrixf &modelMtx =
+        desc.modelMatrix ? *desc.modelMatrix : cMatrixf::Identity;
+    const cMatrixf modelF4 = modelMtx.GetTranspose();
+    std::memcpy(payload.modelMat, modelF4.v, sizeof(payload.modelMat));
+    if (req.found && std::memcmp(last.modelMat, modelF4.v, sizeof(last.modelMat)) == 0) {
       std::memcpy(payload.invModelMat, last.invModelMat, sizeof(last.invModelMat));
     } else {
-      ml::float4x4 invF4 = modelF4;
-      invF4.Invert();
-      std::memcpy(payload.invModelMat, invF4.a, sizeof(payload.invModelMat));
+      const cMatrixf invF4 = cMath::MatrixInverse(modelMtx).GetTranspose();
+      std::memcpy(payload.invModelMat, invF4.v, sizeof(payload.invModelMat));
     }
     // prevModelMat for motion vectors. Rotate prev<-cur once per frame per slot
     // (keyed on frameIndex): submitObject can run several times per frame for
@@ -860,21 +859,21 @@ uint32_t GlobalManagedSets::submitToSlot(ObjectSlots::Req req, uint32_t frameInd
     // rotating on each call would zero its velocity. A new occupant starts with
     // prev = cur so the first frame has no velocity.
     if (!req.found) {
-      std::memcpy(req.state->prevModelMat, modelF4.a,
+      std::memcpy(req.state->prevModelMat, modelF4.v,
                   sizeof(req.state->prevModelMat));
-      std::memcpy(req.state->curModelMat, modelF4.a,
+      std::memcpy(req.state->curModelMat, modelF4.v,
                   sizeof(req.state->curModelMat));
     } else if (req.state->lastSubmitFrame != frameIndex) {
       std::memcpy(req.state->prevModelMat, req.state->curModelMat,
                   sizeof(req.state->prevModelMat));
-      std::memcpy(req.state->curModelMat, modelF4.a,
+      std::memcpy(req.state->curModelMat, modelF4.v,
                   sizeof(req.state->curModelMat));
     }
     req.state->lastSubmitFrame = frameIndex;
     std::memcpy(payload.prevModelMat, req.state->prevModelMat,
                 sizeof(payload.prevModelMat));
-    const ml::float4x4 uvF4 = cMath::ToFloatTranspose4x4(desc.uvMatrix);
-    std::memcpy(payload.uvMat, uvF4.a, sizeof(payload.uvMat));
+    const cMatrixf uvF4 = desc.uvMatrix.GetTranspose();
+    std::memcpy(payload.uvMat, uvF4.v, sizeof(payload.uvMat));
 
     // Per-stream shader handles: Vulkan supplies BDAs, DXIL raw-SRV descriptor
     // indices. Priority: explicit override (particles → scratch ring) > derive

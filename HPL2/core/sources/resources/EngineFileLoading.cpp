@@ -48,6 +48,8 @@
 #include "scene/ParticleEmitter.h"
 #include "scene/ParticleSystem.h"
 #include "scene/BillBoard.h"
+#include "scene/LensFlare.h"
+#include "resources/HpmMapAdapter.h"
 #include "scene/Beam.h"
 #include "scene/GuiSetEntity.h"
 #include "scene/RopeEntity.h"
@@ -326,6 +328,8 @@ namespace hpl {
 		pBillboard->SetForwardOffset(GetAttributeFloat(apElement, "BillboardOffset"));
 		pBillboard->SetColor(GetAttributeColor(apElement, "BillboardColor",cColor(1,1)));
 		pBillboard->SetBrightness(GetAttributeFloat(apElement, "Brightness", 1.0f));
+		pBillboard->SetRangeMin(GetAttributeFloat(apElement, "RangeMinStart", -1.0f), GetAttributeFloat(apElement, "RangeMinEnd", -1.0f));
+		pBillboard->SetRangeMax(GetAttributeFloat(apElement, "RangeMaxStart", -1.0f), GetAttributeFloat(apElement, "RangeMaxEnd", -1.0f));
 
 		pBillboard->SetIsHalo(GetAttributeBool(apElement, "IsHalo",false));
 		pBillboard->SetHaloSourceSize(GetAttributeVector3f(apElement, "HaloSourceSize",1));
@@ -344,6 +348,53 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 	
+	cLensFlare* cEngineFileLoading::LoadLensFlare(tinyxml2::XMLElement* apElement, const tString& asNamePrefix, cWorld *apWorld, cResources *apResources)
+	{
+		kBeginWorldEntityLoad();
+
+		cLensFlare *pFlare = apWorld->CreateLensFlare(asNamePrefix+sName);
+
+		const std::pair<eLensFlareType, const char*> vTypes[] = {
+			{eLensFlareType_AnamorphicFlare, "Anamorphic"}, {eLensFlareType_Halo, "Flare"}, {eLensFlareType_MultiIris, "MultiIris"}};
+		for(const auto& [type, pName] : vTypes)
+		{
+			const tString sType = pName;
+			const bool bActive = GetAttributeBool(apElement, "Active"+sType, false);
+			const tString sMaterial = GetAttributeString(apElement, "Material"+sType);
+			pFlare->SetFlareActive(type, bActive);
+			pFlare->SetFlareSize(type, GetAttributeVector2f(apElement, "Size"+sType, pFlare->GetFlareSize(type)));
+			pFlare->SetFlareColor(type, GetAttributeColor(apElement, "Color"+sType, cColor(1,1)));
+			if(bActive && sMaterial != "")
+				pFlare->SetMaterial(type, apResources->GetMaterialManager()->CreateMaterial(HpmNormalizeResourcePath(sMaterial)));
+		}
+
+		pFlare->SetMultiIrisSeed(GetAttributeInt(apElement, "MultiIrisSeed", 1));
+		pFlare->SetMultiIrisCount(cMath::Clamp(GetAttributeInt(apElement, "MultiIrisCount", 16), 0, 256));
+		const cVector2f vGrid = GetAttributeVector2f(apElement, "MultiIrisTextureAtlasGrid", 1);
+		pFlare->SetMultiIrisTextureAtlasGrid(cVector2l((int)vGrid.x, (int)vGrid.y));
+		pFlare->SetSizeChangeBasedOnDistance(GetAttributeFloat(apElement, "SizeChangeBasedOnDistance", 0.5f));
+		pFlare->SetUseParentMeshForOcclusion(GetAttributeBool(apElement, "UseParentMeshForOcclusion", true));
+		pFlare->SetShrinkWhenOccluded(GetAttributeBool(apElement, "ShrinkWhenOccluded", true));
+		pFlare->SetMultiplyGlareWithMultiIris(GetAttributeBool(apElement, "MulMultiIrisWithGlare", false));
+		pFlare->SetInnerFieldOfView(GetAttributeFloat(apElement, "InnerFOV", k2Pif));
+		pFlare->SetOuterFieldOfView(GetAttributeFloat(apElement, "OuterFOV", k2Pif));
+		pFlare->SetGlareBrightness(GetAttributeFloat(apElement, "GlareBrightness", 0.5f));
+		pFlare->SetGlareFieldOfView(GetAttributeFloat(apElement, "GlareFOV", 0));
+		pFlare->SetGlareStareAt(GetAttributeFloat(apElement, "GlareStareAt", 0.2f));
+		const cVector2f vGlareRange = GetAttributeVector2f(apElement, "GlareRange", -1);
+		pFlare->SetGlareRange(vGlareRange.x, vGlareRange.y);
+		const cVector2f vRangeMax = GetAttributeVector2f(apElement, "RangeMax", -1);
+		pFlare->SetRangeMax(vRangeMax.x, vRangeMax.y);
+		const cVector2f vRangeMin = GetAttributeVector2f(apElement, "RangeMin", -1);
+		pFlare->SetRangeMin(vRangeMin.x, vRangeMin.y);
+		pFlare->SetFlareSourceSize(GetAttributeVector3f(apElement, "SourceSize", 0.5f));
+		pFlare->SetBrightness(GetAttributeFloat(apElement, "Brightness", 1.0f));
+
+		kEndWorldEntityLoad(pFlare);
+	}
+
+	//-----------------------------------------------------------------------
+
 	static eTextureAnimMode ToTextureAnimMode(const tString& asType)
 	{
 		if(cString::ToLowerCase(asType) == "none") return eTextureAnimMode_None;

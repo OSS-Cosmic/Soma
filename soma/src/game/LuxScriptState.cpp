@@ -765,6 +765,10 @@ void cLuxPlayer::SerializeState(cLuxStateArchive &ar)
 		bool bHasCamera = mpCharBody->GetCamera() != NULL;
 		ar.Var("BodyHasCamera", bHasCamera);
 		if(ar.IsLoading()) mpCharBody->SetCamera(bHasCamera ? mpCamera : NULL);
+		// Saves from before this was stored have the camera follow the body.
+		bool bCameraUpdate = ar.IsLoading() ? true : mpCharBody->GetCameraUpdateActive();
+		ar.Var("BodyCameraUpdate", bCameraUpdate);
+		if(ar.IsLoading()) mpCharBody->SetCameraUpdateActive(bCameraUpdate);
 	}
 	cVector3f vCamera = mpCamera->GetPosition();
 	ar.Var("CameraPosition", vCamera);
@@ -832,6 +836,17 @@ void cLuxGuiHandler::SerializeState(cLuxStateArchive &ar)
 {
 	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
 	if(pMap == NULL) return;
+
+	std::map<std::string, cLuxGuiCameraTexture::cCameraSettings> mapCameras;
+	for(auto &pTexture : mvCameraTextures)
+		if(pTexture->GetMap() == pMap) mapCameras[pTexture->GetName()] = pTexture->GetSettings();
+	ar.Var("CameraTextures", mapCameras);
+	if(ar.IsLoading())
+		for(auto &it : mapCameras)
+		{
+			DestroyCameraTexture(it.first);
+			mvCameraTextures.push_back(std::make_unique<cLuxGuiCameraTexture>(it.first, pMap, it.second));
+		}
 
 	std::vector<int> vIds;
 	int lFocused = -1;

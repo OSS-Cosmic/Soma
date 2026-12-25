@@ -85,6 +85,7 @@ class cPortalContainer;
 class cMeshEntity;
 class cMesh;
 class cBillboard;
+class cLensFlare;
 class cBeam;
 class cGuiSetEntity;
 class iPhysicsWorld;
@@ -517,6 +518,11 @@ public:
   cBillboard *GetBillboardFromUniqueID(int alID);
   const tBillboardList &GetBillboards() const;
 
+  cLensFlare *CreateLensFlare(const tString &asName);
+  void DestroyLensFlare(cLensFlare *apObject);
+  cLensFlare *GetLensFlare(const tString &asName);
+  const std::vector<cLensFlare *> &GetLensFlares() const { return mvLensFlares; }
+
   ///// BEAM METHODS ////////////////////
 
   cBeam *CreateBeam(const tString &asName, bool abStatic = false);
@@ -857,6 +863,7 @@ private:
   std::vector<GpuLightPrev> mvPrevDirectionalLight;
 
   tBillboardList mlstBillboards;
+  std::vector<cLensFlare *> mvLensFlares;
   tBeamList mlstBeams;
   cEnvironmentParticles *mpEnvironmentParticles = nullptr;
   bool mbEnvironmentParticlesActive = false;

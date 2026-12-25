@@ -143,7 +143,12 @@ namespace hpl {
 		bool HasNext();
 		cAINode *Next();
 
+		// Scripts hold these by handle.
+		void AddRef(){ ++mlRefs;}
+		void Release(){ if(--mlRefs == 0) hplDelete(this);}
+
 	private:
+		int mlRefs = 1;
 		bool IncGridPos();
 
 		cAINodeContainer *mpContainer;

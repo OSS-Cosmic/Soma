@@ -498,23 +498,19 @@ namespace hpl {
 		}
 
 		////////////////////////////////////////////
-		// One scratch UBO for every batch this flush; cMatrixf -> ml conversion
+		// One scratch UBO for every batch this flush; row- to column-major conversion
 		// happens only here. The 2D ortho mirrors GuiSet's screen projection
 		// (y-flip + GL->Vulkan clip-z remap, paired with the negative-height
 		// viewport below) so 2D overlays use GUI pixel coordinates.
 		DebugPass uniformBlock = {};
 		{
-			const ml::float4x4 viewProjMtx = apFrustum->GetProjectionMat() * apFrustum->GetViewMat();
-			std::memcpy(uniformBlock.viewProjMat, viewProjMtx.a, sizeof(uniformBlock.viewProjMat));
+			const cMatrixf viewProjMtx =
+				(apFrustum->GetProjectionMatrix() * apFrustum->GetViewMatrix()).GetTranspose();
+			std::memcpy(uniformBlock.viewProjMat, viewProjMtx.v, sizeof(uniformBlock.viewProjMat));
 
-			ml::float4x4 orthoMtx = ml::float4x4::Identity();
-			orthoMtx.SetupByOrthoProjection(0.0f, (float)alTargetWidth, 0.0f, (float)alTargetHeight, -1000.0f, 1000.0f);
-			ml::float4x4 clipRemap = ml::float4x4::Identity();
-			clipRemap.a11 = -1.0f;
-			clipRemap.a22 = 0.5f;
-			clipRemap.a23 = 0.5f;
-			orthoMtx = clipRemap * orthoMtx;
-			std::memcpy(uniformBlock.viewProj2DMat, orthoMtx.a, sizeof(uniformBlock.viewProj2DMat));
+			const cMatrixf orthoMtx = cMath::MatrixOrthoScreen(
+				0.0f, (float)alTargetWidth, 0.0f, (float)alTargetHeight, -1000.0f, 1000.0f).GetTranspose();
+			std::memcpy(uniformBlock.viewProj2DMat, orthoMtx.v, sizeof(uniformBlock.viewProj2DMat));
 		}
 		RIDescriptor passDescriptor = {};
 		pGraphics->UpdateFrameUBO(&passDescriptor, (void*)&uniformBlock, sizeof(uniformBlock));

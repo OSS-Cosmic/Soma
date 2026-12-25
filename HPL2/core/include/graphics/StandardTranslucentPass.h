@@ -1,5 +1,6 @@
 #pragma once
 
+#include "graphics/RefractionCopyTracker.h"
 #include "graphics/RIProgram.h"
 #include "graphics/StandardShadowCullPass.h"
 #include "graphics/TranslucentMeshPipelineDesc.h"
@@ -18,24 +19,6 @@ class cFrustum;
 class cViewport;
 class iRenderable;
 class cFogArea;
-
-// Pixel rectangle, half-open: [x0,x1) x [y0,y1). Empty when x0 >= x1.
-struct TranslucentPixelRect {
-  int32_t x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-  bool empty() const { return x0 >= x1 || y0 >= y1; }
-  void unite(const TranslucentPixelRect &o) {
-    if (o.empty())
-      return;
-    if (empty()) {
-      *this = o;
-      return;
-    }
-    x0 = x0 < o.x0 ? x0 : o.x0;
-    y0 = y0 < o.y0 ? y0 : o.y0;
-    x1 = x1 > o.x1 ? x1 : o.x1;
-    y1 = y1 > o.y1 ? y1 : o.y1;
-  }
-};
 
 // Forward-only, RT-free mesh translucency for the Standard renderer.  The
 // caller owns the frame/light bindings and the viewport targets; this keeps
@@ -129,9 +112,8 @@ public:
     // Command slot claimed by the cull; kNoCommand draws directly.
     uint32_t commandSlot = UINT32_MAX;
     bool indexed = false;
-    // Pixels this item can write; rectValid false means "assume all of them".
-    TranslucentPixelRect rect;
-    bool rectValid = false;
+    TranslucentFootprint writes; // pixels this item can draw
+    TranslucentFootprint reads;  // scene-copy pixels its refraction can sample
   };
   static constexpr uint32_t kNoCommand = UINT32_MAX;
 
@@ -177,11 +159,13 @@ public:
   // already open, with the target in RENDER_TARGET_READ and depth in
   // DEPTH_READ|SHADER_RESOURCE, and leaves it open. A refractive draw closes
   // it with `endScope`, refreshes the scene copy and reopens it with
-  // `beginScope`.
+  // `beginScope`, but only where `sceneCopy` says the pixels it samples are
+  // stale. Share one tracker between everything drawn to the target.
   bool Record(Prepared &, cWorld *, RIProgram::DescriptorBinding *frameBinding,
               RIProgram::DescriptorBinding *fogBinding,
               const std::function<void()> &beginScope,
-              const std::function<void()> &endScope);
+              const std::function<void()> &endScope,
+              RefractionCopyTracker &sceneCopy);
   // Main-viewport call shape, unchanged for existing callers.
   bool Draw(cGraphics::FrameContext *, cViewport::StandardViewportState *,
             uint32_t imageIndex, std::span<iRenderable *>, cFrustum *, cWorld *,

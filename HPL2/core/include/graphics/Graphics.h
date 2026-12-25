@@ -71,7 +71,6 @@ class cMeshCreator;
 class cTextureCreator;
 class cDecalCreator;
 class DebugDraw;
-class iMaterialType;
 class cPostEffectComposite;
 class cParserVarContainer;
 struct cTexture;
@@ -86,9 +85,6 @@ typedef tPostEffectCompositeList::iterator tPostEffectCompositeListIt;
 
 typedef std::vector<iPostEffect *> tPostEffectList;
 typedef tPostEffectList::iterator tPostEffectListIt;
-
-typedef std::map<tString, iMaterialType *> tMaterialTypeMap;
-typedef tMaterialTypeMap::iterator tMaterialTypeMapIt;
 
 //------------------------------------------------------
 class cGraphics : public iUpdateable {
@@ -142,11 +138,6 @@ public:
 
   iPostEffect *CreatePostEffect(iPostEffectParams *apParams);
   void DestroyPostEffect(iPostEffect *apPostEffect);
-
-  void AddMaterialType(iMaterialType *apType, const tString &asName);
-  iMaterialType *GetMaterialType(const tString &asName);
-  tStringVec GetMaterialTypeNames();
-  void ReloadMaterials();
 
   cMeshCreator *GetMeshCreator() { return mpMeshCreator; }
   cTextureCreator *GetTextureCreator() { return mpTextureCreator; }
@@ -461,7 +452,6 @@ private:
   std::vector<iPostEffectType *> mvPostEffectTypes;
 
   tPostEffectCompositeList mlstPostEffectComposites;
-  tMaterialTypeMap m_mapMaterialTypes;
   tPostEffectList mlstPostEffects;
 
   bool mbScreenIsSetup;

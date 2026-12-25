@@ -20,7 +20,6 @@
 #include "graphics/RenderList.h"
 
 #include "graphics/Material.h"
-#include "graphics/MaterialType.h"
 #include "graphics/Renderable.h"
 #include "graphics/Renderer.h"
 #include "graphics/SubMesh.h"

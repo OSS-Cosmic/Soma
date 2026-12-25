@@ -728,6 +728,39 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	// Retail 0x5f1a80; the normal stays in the shape's space, as there.
+	float cPhysicsWorldNewton::CastRayOnShape(iCollideShape* apShape, const cMatrixf& a_mtxTransform,
+											const cVector3f& avOrigin, const cVector3f& avEnd,
+											cVector3f& avOutNormal, bool abLocalRayPositions)
+	{
+		cVector3f vStart = avOrigin, vEnd = avEnd;
+		if(abLocalRayPositions==false)
+		{
+			const cMatrixf mtxInv = cMath::MatrixInverse(a_mtxTransform);
+			vStart = cMath::MatrixMul(mtxInv, avOrigin);
+			vEnd = cMath::MatrixMul(mtxInv, avEnd);
+		}
+
+		float fClosest = 1.2f; // Newton's "no hit"
+		avOutNormal = cVector3f(0);
+		cCollideShapeNewton *pShape = static_cast<cCollideShapeNewton*>(apShape);
+		const bool bCompound = pShape->GetType() == eCollideShapeType_Compound;
+		const int lCount = bCompound ? pShape->GetSubShapeNum() : 1;
+		for(int i=0; i<lCount; ++i)
+		{
+			cCollideShapeNewton *pSub = bCompound ? static_cast<cCollideShapeNewton*>(pShape->GetSubShape(i)) : pShape;
+			dFloat vNormal[3] = {0,0,0};
+			int lAttribute = 0;
+			const float fT = NewtonCollisionRayCast(pSub->GetNewtonCollision(), vStart.v, vEnd.v, vNormal, &lAttribute);
+			if(fT < 0 || fT > 1 || fT >= fClosest) continue;
+			fClosest = fT;
+			avOutNormal = cVector3f(vNormal[0], vNormal[1], vNormal[2]);
+		}
+		return fClosest;
+	}
+
+	//-----------------------------------------------------------------------
+
 	static cColor gDebugColor;
 
 	static DebugDraw* gpDebugDraw = NULL;

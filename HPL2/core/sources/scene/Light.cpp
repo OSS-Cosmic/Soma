@@ -53,7 +53,6 @@
 #include "scene/Camera.h"
 
 #include "graphics/Material.h"
-#include "graphics/MaterialType.h"
 #include "graphics/SubMesh.h"
 #include "graphics/Renderer.h"
 #include "impl/Reflection.h"
@@ -930,7 +929,7 @@ namespace hpl {
 		apBillboard->SetColor(aBaseColor * cColor(tint.r,tint.g,tint.b,1));
 		apBillboard->SetBrightness(afBaseBrightness);
 		apBillboard->SetVisible(IsVisible());
-		apBillboard->SetRenderSuppressed(true);
+		apBillboard->SetRenderSuppressed(apBillboard->IsLightGlow());
 
 		mvBillboards.push_back(bbConnection);
 	}
@@ -961,7 +960,7 @@ namespace hpl {
 		const cColor& tint = GetDiffuseColor();
 		apBillboard->SetColor(aBaseColor * cColor(tint.r, tint.g, tint.b, 1));
 		apBillboard->SetVisible(IsVisible());
-		apBillboard->SetRenderSuppressed(true);
+		apBillboard->SetRenderSuppressed(apBillboard->IsLightGlow());
 	}
 
 	//-----------------------------------------------------------------------

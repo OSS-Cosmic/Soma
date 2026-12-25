@@ -44,7 +44,6 @@
 #include "graphics/GpuSkinningPass.h"
 #include "graphics/HybridRenderer.h"
 #include "graphics/LightProbeQuery.h"
-#include "graphics/MaterialType.h"
 #include "graphics/MeshCreator.h"
 #include "graphics/NrdIntegration.h"
 #include "graphics/PostEffect.h"
@@ -61,10 +60,6 @@
 #include "resources/LowLevelResources.h"
 #include "resources/Resources.h"
 
-#include "graphics/MaterialType_BasicSolid.h"
-#include "graphics/MaterialType_BasicTranslucent.h"
-#include "graphics/MaterialType_Decal.h"
-#include "graphics/MaterialType_Water.h"
 
 #include "graphics/PostEffect_Bloom.h"
 #include "graphics/PostEffect_ChromaticAberration.h"
@@ -182,13 +177,6 @@ void cGraphics::DestroyRenderObjects() {
   // TLAS is destroyed while still referenced by the last frame's command
   // buffer (VUID-...-accelerationStructure-02442).
   device.queues[RI_QUEUE_GRAPHICS].waitIdle(&device);
-
-  tMaterialTypeMapIt it = m_mapMaterialTypes.begin();
-  for (; it != m_mapMaterialTypes.end(); ++it) {
-    iMaterialType *pType = it->second;
-    pType->DestroyData();
-  }
-  STLMapDeleteAll(m_mapMaterialTypes);
 
   STLDeleteAll(mvPostEffectTypes);
 
@@ -894,17 +882,6 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
     mpDebugDraw->Init(apResources);
 
     ////////////////////////////////////////////////
-    // Add all the materials.
-    HPL_Info("Graphics", " Adding engine materials");
-
-    AddMaterialType(hplNew(cMaterialType_SolidDiffuse, (this, apResources)),
-                    "soliddiffuse");
-    AddMaterialType(hplNew(cMaterialType_Translucent, (this, apResources)),
-                    "translucent");
-    AddMaterialType(hplNew(cMaterialType_Water, (this, apResources)), "water");
-    AddMaterialType(hplNew(cMaterialType_Decal, (this, apResources)), "decal");
-
-    ////////////////////////////////////////////////
     // Add all the post effects
     HPL_Info("Graphics", " Adding engine post effects");
     AddPostEffectType(hplNew(cPostEffectType_Bloom, (this, apResources)));
@@ -1168,40 +1145,6 @@ void cGraphics::DestroyPostEffect(iPostEffect *apPostEffect) {
 }
 
 //-----------------------------------------------------------------------
-
-void cGraphics::AddMaterialType(iMaterialType *apType, const tString &asName) {
-  apType->SetName(asName);
-  apType->LoadData();
-  m_mapMaterialTypes.insert(tMaterialTypeMap::value_type(asName, apType));
-}
-
-iMaterialType *cGraphics::GetMaterialType(const tString &asName) {
-  tString sLowName = cString::ToLowerCase(asName);
-
-  tMaterialTypeMapIt it = m_mapMaterialTypes.find(sLowName);
-  if (it == m_mapMaterialTypes.end())
-    return NULL;
-
-  return it->second;
-}
-
-tStringVec cGraphics::GetMaterialTypeNames() {
-  tStringVec vNames;
-  tMaterialTypeMapIt it = m_mapMaterialTypes.begin();
-  for (; it != m_mapMaterialTypes.end(); ++it) {
-    vNames.push_back(it->first);
-  }
-
-  return vNames;
-}
-
-void cGraphics::ReloadMaterials() {
-  tMaterialTypeMapIt it = m_mapMaterialTypes.begin();
-  for (; it != m_mapMaterialTypes.end(); ++it) {
-    iMaterialType *pType = it->second;
-    pType->Reload();
-  }
-}
 
 //-----------------------------------------------------------------------
 // Render-interface frame orchestration (merged from the former RIBootstrap).

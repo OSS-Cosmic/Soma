@@ -332,6 +332,18 @@ FMOD_RESULT Dispatch(uint32_t alOp, Reader& r, Writer& aOut)
 	case kOp_Event_Start: return CALL(Event_Start, H(r.Get<uint64_t>()));
 	case kOp_Event_Stop: { void *e = H(r.Get<uint64_t>()); int b = r.Get<int32_t>(); return CALL(Event_Stop, e, b); }
 	case kOp_Event_GetState: { unsigned l = 0; FMOD_RESULT res = CALL(Event_GetState, H(r.Get<uint64_t>()), &l); aOut.Put<uint32_t>(l); return res; }
+	case kOp_Event_GetStates:
+	{
+		const uint32_t lCount = r.Get<uint32_t>();
+		for(uint32_t i = 0; i < lCount && i < kMaxGetStates; ++i)
+		{
+			unsigned l = 0;
+			const FMOD_RESULT res = CALL(Event_GetState, H(r.Get<uint64_t>()), &l);
+			aOut.Put<int32_t>(res);
+			aOut.Put<uint32_t>(l);
+		}
+		return 0;
+	}
 	case kOp_Event_Set3DAttributes:
 	{
 		void *e = H(r.Get<uint64_t>());

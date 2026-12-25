@@ -56,7 +56,7 @@ struct cTexture;
 // the pogo read-half against the scene depth — see the offTarget branch).
 //
 // API takes HPL types natively (cVector3f / cColor / cMatrixf); conversion
-// to ml:: happens once at UBO-fill time, matching HybridRenderer's frustum
+// to column-major happens once at UBO-fill time, matching HybridRenderer's frustum
 // handling. Standalone non-bindless programs (gui-style) — deliberately does
 // not touch GlobalManagedSets.
 class DebugDraw final {

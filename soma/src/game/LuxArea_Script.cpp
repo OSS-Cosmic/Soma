@@ -53,6 +53,10 @@ void cLuxAreaLoader_Script::LoadVariables(iLuxArea *apArea, cWorld *apWorld)
 
 	apArea->SetPlayerLookAtCallback(	GetVarString("PlayerLookAtCallback",""),
 										GetVarBool("PlayerLookAtCallbackAutoRemove",false) );
+	apArea->SetPlayerLookAtChecks(	GetVarBool("PlayerLookAtCheckCenterOfScreen", true),
+									GetVarBool("PlayerLookAtCheckRayIntersection", true),
+									GetVarFloat("PlayerLookAtMaxDistance", -1),
+									GetVarFloat("PlayerLookAtCallbackDelay", 0) );
 
 	apArea->SetPlayerInteractCallback(	GetVarString("PlayerInteractCallback",""),
 										GetVarBool("PlayerInteractCallbackAutoRemove",false) );
@@ -83,6 +87,9 @@ void cLuxAreaLoader_Soundscape::SetupArea(iLuxArea *area, cWorld *)
 	room.fadeOut = GetVarFloat("BG_FadeOutTime", 0);
 	room.spotIn = GetVarFloat("SoundEnt_FadeInTime", 0);
 	room.spotOut = GetVarFloat("SoundEnt_FadeOutTime", 0);
+	room.prefix = GetVarString("SoundPrefix", "");
+	if(room.prefix == "[None]") room.prefix = "";
+	room.prefixPriority = GetVarInt("SoundPrefixPrio", 0);
 	tString separators = ", \t";
 	cString::GetStringVec(GetVarString("SoundEnt_InNames", ""), room.inside, &separators);
 	cString::GetStringVec(GetVarString("SoundEnt_OutNames", ""), room.outside, &separators);

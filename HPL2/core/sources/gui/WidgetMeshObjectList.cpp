@@ -182,7 +182,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cWidgetMeshObjectList::OnDraw(float afTimeStep, cGuiClipRegion* apClipRegion)
+	void cWidgetMeshObjectList::OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		cVector3f vPosition = GetGlobalPosition() + cVector3f(0, 0, 0.4f);
 		cVector2f vItemSize = cVector2f(mfItemWidth, mfItemHeight);
@@ -198,15 +198,14 @@ namespace hpl {
 
 			float fX = (bool)(i % 2) ? vItemSize.x : 0;
 			float fY = vItemSize.y * floorf((float)i / 2);
-			if (fY + vPosition.y > apClipRegion->mRect.y + apClipRegion->mRect.h) break;
+			if (fY + vPosition.y > aClipRegion.mRect.y + aClipRegion.mRect.h) break;
 
 			cVector3f vItemPosition = vPosition + cVector3f(fX, fY, 0.1f);
 
-			if (!cMath::CheckRectIntersection(apClipRegion->mRect, cRect2f(cVector2f(vItemPosition.x, vItemPosition.y), vItemSize)))
+			if (!cMath::CheckRectIntersection(aClipRegion.mRect, cRect2f(cVector2f(vItemPosition.x, vItemPosition.y), vItemSize)))
 				continue;
 
-			cGuiClipRegion* pRegion = apClipRegion->CreateChild(vItemPosition, vItemSize);
-			mpSet->SetCurrentClipRegion(pRegion);
+			mpSet->SetCurrentClipRegion(aClipRegion.Intersect(vItemPosition, vItemSize));
 
 			cGuiGfxElement* pThumbnail = pItem->GetThumbnail();
 			if (pThumbnail && pThumbnail->GetTextureNum() > 0)
@@ -228,7 +227,7 @@ namespace hpl {
 
 			DrawDefaultText(pItem->GetName(), vItemPosition + cVector3f(vItemSize.x * 0.5f, vItemSize.y - mfItemLabelPadding, 0.15f), eFontAlign_Center);
 
-			mpSet->SetCurrentClipRegion(apClipRegion);
+			mpSet->SetCurrentClipRegion(aClipRegion);
 		}
 	}
 

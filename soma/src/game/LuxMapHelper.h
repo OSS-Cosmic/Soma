@@ -97,6 +97,27 @@ public:
 
 //----------------------------------------------
 
+// What cLuxMapHelper::ShapeDamage does to the bodies the shape touches.
+class cLuxShapeDamage
+{
+public:
+	cVector3f mvOrigin = 0;		//Pushes away from here; walls between here and a body protect it
+	float mfMinDamage = 0;
+	float mfMaxDamage = 0;
+	float mfForce = 0;			//Impulse, divided by the body's mass
+	float mfMaxImpulse = 0;
+	int mlStrength = 0;
+	float mfHitSpeed = 0;		//Picks the material's hit sound and particles
+	int mlDamageType = 0;
+	bool mbCheckAgents = false;
+	bool mbCheckPlayer = true;
+	bool mbCheckProps = true;
+	float mfPlayerMinHealth = 1;	//The player is left with at least this much
+	tString msSource;
+};
+
+//----------------------------------------------
+
 class cLuxMapHelper : public iLuxUpdateable
 {
 public:	
@@ -115,6 +136,10 @@ public:
 
 	bool GetClosestCharCollider(const cVector3f& avStart,const cVector3f& avDir, float afRayLength,
 								float *afDistance, cVector3f *avNormal, iPhysicsBody** apBody);
+
+	void ShapeDamage(iCollideShape *apShape, const cMatrixf& a_mtxTransform, const cLuxShapeDamage& aDamage);
+	// A box in front of an attacker: its size, and how far ahead of avPos its centre is.
+	void BoxDamage(const cVector3f& avSize, const cVector3f& avPos, const cVector3f& avForward, float afDistance, cLuxShapeDamage aDamage);
 
 	// How lit a world point is, on the base game's 0..1 scale, measured by the
 	// renderer's light sensor (cLightProbeQuery) with shadows and bounce light.

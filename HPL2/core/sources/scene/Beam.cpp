@@ -34,7 +34,6 @@
 #include "graphics/Graphics.h"
 #include "graphics/VertexBuffer.h"
 #include "graphics/Material.h"
-#include "graphics/MaterialType.h"
 
 #include "scene/Camera.h"
 #include "scene/World.h"
@@ -285,7 +284,7 @@ namespace hpl {
 			pTex+=3;
 		}
 
-		if(mpMaterial->GetType()->IsTranslucent())
+		if(mpMaterial->IsTranslucent())
 		{
 			mpVtxBuffer->UpdateData(eVertexElementFlag_Position | eVertexElementFlag_Texture0,false);
 		}

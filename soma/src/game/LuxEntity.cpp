@@ -236,6 +236,14 @@ void iLuxEntity::SetPlayerLookAtCallback(const tString &asCallbackFunc, bool abR
 	mbLookAtCallbackRemove = abRemoveWhenLookedAt;
 }
 
+void iLuxEntity::SetPlayerLookAtChecks(bool abCenterOfScreen, bool abRayIntersection, float afMaxDistance, float afDelay)
+{
+	mbLookAtCheckCenter = abCenterOfScreen;
+	mbLookAtCheckRay = abRayIntersection;
+	mfLookAtMaxDistance = afMaxDistance;
+	mfLookAtDelay = afDelay;
+}
+
 //-----------------------------------------------------------------------
 
 void iLuxEntity::AddConnection(const tString& asName, iLuxEntity *apEntity, bool abInvertStateSent, int alStatesUsed, const tString &asCallbackFunc)
@@ -337,14 +345,15 @@ void iLuxEntity::UpdateCheckCollideCallback(float afTimeStep)
 
 void iLuxEntity::UpdatePlayerLookAt(float afTimeStep)
 {
-	if(msLookAtCallback == "") return;
+	if(msLookAtCallback == "" && mbForceLookAtCheck==false) return;
 
 	if(mfLookAtCount > 0)
 	{
 		mfLookAtCount-=afTimeStep;
 		return;
 	}
-	mfLookAtCount = 0.3f;
+	const float fCheckInterval = 0.3f;
+	mfLookAtCount = fCheckInterval;
 
 	//////////////////////////////////////
 	// Iterate bodies and check frustum and then line of sight
@@ -372,12 +381,14 @@ void iLuxEntity::UpdatePlayerLookAt(float afTimeStep)
 		float fSqrDist = vDir.SqrLength();
 		
 		if(fSqrDist > 50*50) continue;
+		if(mfLookAtMaxDistance > 0 && fSqrDist > mfLookAtMaxDistance*mfLookAtMaxDistance) continue;
 
 		/////////////////////////
 		// Check if center of screen is over object
 		cVector3f vIntersection;
 		cVector3f vCentreLineEnd = vStart + pCamera->GetForward() * 50;
-		if(cMath::CheckAABBLineIntersection(pBV->GetMin(), pBV->GetMax(), vStart, vCentreLineEnd,&vIntersection, NULL)==false)
+		if(mbLookAtCheckCenter &&
+			cMath::CheckAABBLineIntersection(pBV->GetMin(), pBV->GetMax(), vStart, vCentreLineEnd,&vIntersection, NULL)==false)
 		{
 			continue;
 		}
@@ -385,7 +396,7 @@ void iLuxEntity::UpdatePlayerLookAt(float afTimeStep)
 		/////////////////////////
 		// If close enough then it is visible
 		float fSqrRadius = pBV->GetRadius()*pBV->GetRadius()+0.05f;
-		if(fSqrDist < fSqrRadius)
+		if(mbLookAtCheckRay==false || fSqrDist < fSqrRadius)
 		{
 			bLookingAt = true;
 			break;
@@ -415,20 +426,33 @@ void iLuxEntity::UpdatePlayerLookAt(float afTimeStep)
 	}
 
 	//////////////////////////////////////
-	// Check if looking at
-	if(bLookingAt && mbIsLookedAt == false)
+	// A change starts the delay. Changing back before it is over cancels it.
+	if(bLookingAt != mbIsLookedAt)
+	{
+		mbIsLookedAt = bLookingAt;
+		if(mfLookAtDelayCount >= 0)
+		{
+			mfLookAtDelayCount = -1;
+			return;
+		}
+		mfLookAtDelayCount = cMath::Max(mfLookAtDelay, 0.0f);
+	}
+	if(mfLookAtDelayCount < 0) return;
+
+	mfLookAtDelayCount -= fCheckInterval;
+	if(mfLookAtDelayCount >= 0 || msLookAtCallback == "") return;
+
+	if(bLookingAt)
 	{
 		tString sTempCallback = msLookAtCallback;
 		if(mbLookAtCallbackRemove) msLookAtCallback = "";
 
 		mpMap->RunScript(sTempCallback + "(\""+msName+"\", 1)" );
 	}
-	else if(bLookingAt==false && mbIsLookedAt)
+	else
 	{
 		mpMap->RunScript(msLookAtCallback + "(\""+msName+"\", -1)" );	
 	}
-
-	mbIsLookedAt = bLookingAt;
 }
 
 //-----------------------------------------------------------------------
@@ -606,6 +630,11 @@ kSerializeVar(mbInteractCallbackRemove,eSerializeType_Bool)
 
 kSerializeVar(msLookAtCallback,eSerializeType_String)
 kSerializeVar(mbLookAtCallbackRemove,eSerializeType_Bool)
+kSerializeVar(mbLookAtCheckCenter,eSerializeType_Bool)
+kSerializeVar(mbLookAtCheckRay,eSerializeType_Bool)
+kSerializeVar(mfLookAtMaxDistance,eSerializeType_Float32)
+kSerializeVar(mfLookAtDelay,eSerializeType_Float32)
+kSerializeVar(mfLookAtDelayCount,eSerializeType_Float32)
 kSerializeVar(mbIsLookedAt,eSerializeType_Bool)
 
 kSerializeClassContainer(mvConnections, cLuxEntityConnection_SaveData, eSerializeType_Class)
@@ -640,6 +669,11 @@ void iLuxEntity::SaveToSaveData(iLuxEntity_SaveData* apSaveData)
 	kCopyToVar(apSaveData, msLookAtCallback);
 	kCopyToVar(apSaveData, mbLookAtCallbackRemove);
 	kCopyToVar(apSaveData, mbIsLookedAt);
+	kCopyToVar(apSaveData, mbLookAtCheckCenter);
+	kCopyToVar(apSaveData, mbLookAtCheckRay);
+	kCopyToVar(apSaveData, mfLookAtMaxDistance);
+	kCopyToVar(apSaveData, mfLookAtDelay);
+	kCopyToVar(apSaveData, mfLookAtDelayCount);
 
 	apSaveData->mvConnections.Resize(mvConnections.size());
     for(size_t i=0; i<mvConnections.size();++i)
@@ -682,6 +716,14 @@ void iLuxEntity::LoadFromSaveData(iLuxEntity_SaveData* apSaveData)
 	kCopyFromVar(apSaveData, msLookAtCallback);
 	kCopyFromVar(apSaveData, mbLookAtCallbackRemove);
 	kCopyFromVar(apSaveData, mbIsLookedAt);
+	if(apSaveData->mfLookAtMaxDistance != -2)
+	{
+		kCopyFromVar(apSaveData, mbLookAtCheckCenter);
+		kCopyFromVar(apSaveData, mbLookAtCheckRay);
+		kCopyFromVar(apSaveData, mfLookAtMaxDistance);
+		kCopyFromVar(apSaveData, mfLookAtDelay);
+		kCopyFromVar(apSaveData, mfLookAtDelayCount);
+	}
 }
 
 //-----------------------------------------------------------------------

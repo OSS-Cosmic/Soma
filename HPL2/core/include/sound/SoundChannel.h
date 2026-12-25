@@ -45,6 +45,7 @@ namespace hpl {
 		virtual void StopWithEnd(){ Stop(); }
 		/** Parameter of a sound event; sound files have none. */
 		virtual void SetParam(const tString& asName, float afValue){}
+		virtual tString GetParamName(int alIdx){ return tString();}
 		
 		virtual void SetPaused(bool abX)=0;
 		virtual void SetSpeed(float afSpeed)=0;

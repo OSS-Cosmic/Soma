@@ -202,7 +202,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cWidgetWindow::OnDraw(float afTimeStep, cGuiClipRegion *apClipRegion)
+	void cWidgetWindow::OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		////////////////////////////////
 		// Calc label size

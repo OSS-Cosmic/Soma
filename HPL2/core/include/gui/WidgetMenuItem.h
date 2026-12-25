@@ -76,7 +76,7 @@ namespace hpl {
 		/////////////////////////
 		// Implemented functions
 		void OnInit();
-		void OnDraw(float afTimeStep, cGuiClipRegion *apClipRegion);
+		void OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion);
 		void OnUpdate(float afTimeStep);
 		
 		void OnChangeSize();

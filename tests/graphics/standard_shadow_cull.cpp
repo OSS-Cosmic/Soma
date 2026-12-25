@@ -6,12 +6,6 @@
 // has no GPU, so this is where frustum-extraction and survivor-selection bugs
 // have to be caught.
 
-// MathLib's emulation.h macro-defines the AVX intrinsic names it emulates
-// (_mm256_loadu_si256 -> emu_mm256_loadu_si256), and with ML_NAMESPACE the
-// emu_* functions land in namespace ml while the macros stay global. Any
-// system header pulled in after ml.h that touches those intrinsics -- MSVC's
-// <wchar.h> does -- then fails to resolve the replacement. So: system and
-// third-party headers first, ml.h last.
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -23,9 +17,6 @@
 
 #include "utest.h"
 
-#define ML_NAMESPACE
-#include "ml.h"
-
 #include "../../soma/slang/StandardCull.h"
 #include "graphics/StandardShadowCull.h"
 
@@ -35,15 +26,56 @@ using hpl::StandardCullCandidate;
 using hpl::StandardCullTile;
 using hpl::StandardDrawIndirect;
 
-// Rebuild the ml matrix the way cMath::ToFloatTranspose4x4 does, so MathLib
-// sees exactly the matrix cFrustum would have handed it.
-ml::float4x4 ToMathLib(const float rowMajor[16]) {
-    ml::float4x4 value(rowMajor[0], rowMajor[4], rowMajor[8], rowMajor[12],
-                       rowMajor[1], rowMajor[5], rowMajor[9], rowMajor[13],
-                       rowMajor[2], rowMajor[6], rowMajor[10], rowMajor[14],
-                       rowMajor[3], rowMajor[7], rowMajor[11], rowMajor[15]);
-    value.Transpose();
-    return value;
+// Independent reference for the frustum test, written from the plane equations
+// rather than sharing code with StandardExtractFrustumPlanes. It keeps the
+// reversed-Z heuristic (|near.w| > |far.w| swaps near and far) that the
+// production code reproduces on purpose.
+struct ReferenceFrustum {
+    float planes[6][4]; // left, right, bottom, top, near, far
+    bool reversed;
+};
+
+ReferenceFrustum MakeReferenceFrustum(const float rowMajor[16]) {
+    ReferenceFrustum frustum{};
+    const float* w = rowMajor + 12;
+    for (int column = 0; column < 4; ++column) {
+        const float x = rowMajor[column], y = rowMajor[4 + column], z = rowMajor[8 + column];
+        frustum.planes[0][column] = w[column] + x;
+        frustum.planes[1][column] = w[column] - x;
+        frustum.planes[2][column] = w[column] + y;
+        frustum.planes[3][column] = w[column] - y;
+        frustum.planes[4][column] = z; // z in [0, 1]
+        frustum.planes[5][column] = w[column] - z;
+    }
+    for (auto& plane : frustum.planes) {
+        const float length = std::hypot(plane[0], plane[1], plane[2]);
+        for (float& value : plane) {
+            value /= std::max(length, 1e-7f);
+        }
+    }
+    frustum.reversed = std::fabs(frustum.planes[4][3]) > std::fabs(frustum.planes[5][3]);
+    if (frustum.reversed) {
+        std::swap(frustum.planes[4], frustum.planes[5]);
+    }
+    return frustum;
+}
+
+// Outside means all eight corners are behind one plane.
+bool ReferenceKeepsAabb(const ReferenceFrustum& frustum, const float minimum[3], const float maximum[3]) {
+    for (const auto& plane : frustum.planes) {
+        bool anyInside = false;
+        for (int corner = 0; corner < 8; ++corner) {
+            float distance = plane[3];
+            for (int axis = 0; axis < 3; ++axis) {
+                distance += plane[axis] * ((corner >> axis) & 1 ? maximum[axis] : minimum[axis]);
+            }
+            anyInside = anyInside || !(distance < 0.0f);
+        }
+        if (!anyInside) {
+            return false;
+        }
+    }
+    return true;
 }
 
 void Multiply(const float a[16], const float b[16], float out[16]) {
@@ -181,7 +213,7 @@ UTEST(StandardShadowCull, RecordLayoutMatchesTheGpuContract) {
 // GPU must run the test WalkAndPrepareRenderList used to run, not a lookalike.
 // ---------------------------------------------------------------------------
 
-UTEST(StandardShadowCull, PlanesMatchMathLibForRandomCameras) {
+UTEST(StandardShadowCull, PlanesMatchReferenceForRandomCameras) {
     std::mt19937 rng(20260915u);
     std::uniform_real_distribution<float> position(-40.0f, 40.0f);
     std::uniform_real_distribution<float> angle(-3.14159f, 3.14159f);
@@ -195,20 +227,18 @@ UTEST(StandardShadowCull, PlanesMatchMathLibForRandomCameras) {
         float mine[24];
         const bool reversed = hpl::StandardExtractFrustumPlanes(viewProjection, mine);
 
-        ml::float4 theirs[ml::PLANES_NUM];
-        const bool theirsReversed =
-            ml::MvpToPlanes(ml::STYLE_D3D, ToMathLib(viewProjection), theirs);
-        // MathLib infers reversed-Z from |near.w| > |far.w|, which also fires
+        const ReferenceFrustum theirs = MakeReferenceFrustum(viewProjection);
+        // Reversed-Z is inferred from |near.w| > |far.w|, which also fires
         // for an ordinary standard-Z camera sitting far from the origin and
         // looking away from it. Matching that quirk exactly is the contract --
         // diverging would swap which plane planeCount = 5 drops.
-        ASSERT_EQ(reversed, theirsReversed);
+        ASSERT_EQ(reversed, theirs.reversed);
 
         for (int plane = 0; plane < 6; ++plane) {
-            ASSERT_NEAR(mine[plane * 4 + 0], theirs[plane].x, 1e-3);
-            ASSERT_NEAR(mine[plane * 4 + 1], theirs[plane].y, 1e-3);
-            ASSERT_NEAR(mine[plane * 4 + 2], theirs[plane].z, 1e-3);
-            ASSERT_NEAR(mine[plane * 4 + 3], theirs[plane].w, 1e-3);
+            ASSERT_NEAR(mine[plane * 4 + 0], theirs.planes[plane][0], 1e-3);
+            ASSERT_NEAR(mine[plane * 4 + 1], theirs.planes[plane][1], 1e-3);
+            ASSERT_NEAR(mine[plane * 4 + 2], theirs.planes[plane][2], 1e-3);
+            ASSERT_NEAR(mine[plane * 4 + 3], theirs.planes[plane][3], 1e-3);
         }
     }
 }
@@ -216,7 +246,7 @@ UTEST(StandardShadowCull, PlanesMatchMathLibForRandomCameras) {
 // A point light's cube face is a 90 degree frustum widened by a couple of
 // texels so neighbouring faces overlap; that widening rides through the
 // projection into the planes, so it must not perturb the match.
-UTEST(StandardShadowCull, PlanesMatchMathLibForWidenedCubeFaces) {
+UTEST(StandardShadowCull, PlanesMatchReferenceForWidenedCubeFaces) {
     const float border = 2.0f;
     const float size = 512.0f;
     const float fov = 2.0f * std::atan((size * 0.5f + border) / (size * 0.5f));
@@ -229,12 +259,11 @@ UTEST(StandardShadowCull, PlanesMatchMathLibForWidenedCubeFaces) {
         float mine[24];
         hpl::StandardExtractFrustumPlanes(viewProjection, mine);
 
-        ml::float4 theirs[ml::PLANES_NUM];
-        ml::MvpToPlanes(ml::STYLE_D3D, ToMathLib(viewProjection), theirs);
+        const ReferenceFrustum theirs = MakeReferenceFrustum(viewProjection);
 
         for (int plane = 0; plane < 6; ++plane) {
-            ASSERT_NEAR(mine[plane * 4 + 0], theirs[plane].x, 1e-3);
-            ASSERT_NEAR(mine[plane * 4 + 3], theirs[plane].w, 1e-3);
+            ASSERT_NEAR(mine[plane * 4 + 0], theirs.planes[plane][0], 1e-3);
+            ASSERT_NEAR(mine[plane * 4 + 3], theirs.planes[plane][3], 1e-3);
         }
     }
 }
@@ -273,7 +302,7 @@ UTEST(StandardShadowCull, ExtractionIsRowMajorNotTransposed) {
         maximum[0], maximum[1], maximum[2]));
 }
 
-UTEST(StandardShadowCull, AcceptanceMatchesMathLibCheckAabb) {
+UTEST(StandardShadowCull, AcceptanceMatchesReference) {
     std::mt19937 rng(7u);
     std::uniform_real_distribution<float> position(-40.0f, 40.0f);
     std::uniform_real_distribution<float> angle(-3.14159f, 3.14159f);
@@ -288,8 +317,7 @@ UTEST(StandardShadowCull, AcceptanceMatchesMathLibCheckAabb) {
                        angle(rng), angle(rng) * 0.3f);
 
         const StandardCullTile tile = MakeTile(viewProjection, kBothVariability);
-        ml::cFrustum frustum;
-        frustum.Setup(ml::STYLE_D3D, ToMathLib(viewProjection));
+        const ReferenceFrustum frustum = MakeReferenceFrustum(viewProjection);
 
         for (int box = 0; box < 50; ++box) {
             const float centerX = position(rng), centerY = position(rng), centerZ = position(rng);
@@ -297,14 +325,12 @@ UTEST(StandardShadowCull, AcceptanceMatchesMathLibCheckAabb) {
             const float minimum[3] = {centerX - half, centerY - half, centerZ - half};
             const float maximum[3] = {centerX + half, centerY + half, centerZ + half};
 
-            const bool mathLibKeeps = frustum.CheckAabb(
-                ml::float3(minimum[0], minimum[1], minimum[2]),
-                ml::float3(maximum[0], maximum[1], maximum[2]), ml::PLANES_NUM);
+            const bool referenceKeeps = ReferenceKeepsAabb(frustum, minimum, maximum);
             const bool cullKeeps = hpl::standardCullTileAcceptsAabb(
                 tile, minimum[0], minimum[1], minimum[2], maximum[0], maximum[1], maximum[2]);
 
-            ASSERT_EQ(mathLibKeeps, cullKeeps);
-            accepted += mathLibKeeps ? 1 : 0;
+            ASSERT_EQ(referenceKeeps, cullKeeps);
+            accepted += referenceKeeps ? 1 : 0;
             ++total;
         }
     }
@@ -338,7 +364,7 @@ UTEST(StandardShadowCull, DegenerateBoundsAreKeptNotDropped) {
 
     const float nan = std::numeric_limits<float>::quiet_NaN();
     // A broken bounding volume must draw a stray object, never silently delete
-    // a visible one. MathLib's SIMD sign test behaves the same way on NaN.
+    // a visible one. The predicate rejects only on a provably negative dot.
     ASSERT_TRUE(hpl::standardCullTileAcceptsAabb(tile, nan, nan, nan, nan, nan, nan));
 
     // A zero-extent box on the view axis is a legitimate degenerate case.
@@ -359,7 +385,7 @@ UTEST(StandardShadowCull, FarPlaneCanBeSkipped) {
 
     ASSERT_FALSE(hpl::standardCullTileAcceptsAabb(tile, minimum[0], minimum[1], minimum[2],
                                                   maximum[0], maximum[1], maximum[2]));
-    // planeCount 5 is the ml::PLANES_NO_FAR path taken for infinite-far frusta.
+    // planeCount 5 is the path taken for infinite-far frusta.
     tile.planeCount = 5u;
     ASSERT_TRUE(hpl::standardCullTileAcceptsAabb(tile, minimum[0], minimum[1], minimum[2],
                                                  maximum[0], maximum[1], maximum[2]));
@@ -368,8 +394,7 @@ UTEST(StandardShadowCull, FarPlaneCanBeSkipped) {
 // The reversed-Z heuristic is |near.w| > |far.w|, which is not a property of
 // the projection: it also fires for an ordinary standard-Z camera far enough
 // from the world origin and looking toward it, and it swaps the near and far
-// entries when it does. MathLib does the same thing, so the swap is reproduced
-// on purpose -- but it makes planeCount = 5 drop the wrong plane, and this is
+// entries when it does. The swap is kept on purpose, but it makes planeCount = 5 drop the wrong plane, and this is
 // the test that says so.
 UTEST(StandardShadowCull, SkippingTheFarPlaneByIndexIsWrongOnASwappedSet) {
     float viewProjection[16];

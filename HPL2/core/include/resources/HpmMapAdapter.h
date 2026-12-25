@@ -109,6 +109,9 @@ namespace hpl {
 		// loader's tone mapping. Not editor objects (no GUID), so the editor
 		// leaves them out and the write-back keeps them untouched.
 		bool mbIncludeExposureAreas = true;
+		// LensFlare objects go to Entities. For the game only: the editor cannot
+		// edit them and the write-back has nowhere to put them.
+		bool mbIncludeLensFlares = false;
 	};
 
 	// Deterministic origin key of a Section object, as 16 lowercase hex digits

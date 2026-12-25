@@ -869,6 +869,7 @@ void cEngineSound_SaveData::FromSound(cSoundEntity* apSound)
 	mfMinDistance = apSound->GetMinDistance();
 	mfMaxDistance = apSound->GetMaxDistance();
 	mfVolume = apSound->GetVolume();
+	apSound->GetFadeState(mfFadeMul, mfFadeDest, mfFadeSpeed);
 	mvLocalPosition = apSound->GetLocalPosition();
 }
 
@@ -883,6 +884,7 @@ void cEngineSound_SaveData::ToSound(cSoundEntity* apSound)
 	apSound->SetMinDistance(mfMinDistance);
 	apSound->SetMaxDistance(mfMaxDistance);
 	apSound->SetVolume(mfVolume);
+	if(mbStopped==false) apSound->SetFadeState(mfFadeMul, mfFadeDest, mfFadeSpeed);
 	apSound->SetPosition(mvLocalPosition);
 }
 //------------------------------------------------------------------------
@@ -896,6 +898,9 @@ kSerializeVar(msSoundDataName,eSerializeType_String)
 kSerializeVar(mfMinDistance,eSerializeType_Float32)
 kSerializeVar(mfMaxDistance,eSerializeType_Float32)
 kSerializeVar(mfVolume,eSerializeType_Float32)
+kSerializeVar(mfFadeMul,eSerializeType_Float32)
+kSerializeVar(mfFadeDest,eSerializeType_Float32)
+kSerializeVar(mfFadeSpeed,eSerializeType_Float32)
 kSerializeVar(mvLocalPosition,eSerializeType_Vector3f)
 kSerializeVar(mbRemoveWhenOver,eSerializeType_Bool)
 kEndSerialize()

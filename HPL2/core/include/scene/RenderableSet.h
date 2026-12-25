@@ -21,6 +21,7 @@
 #define HPL_RENDERABLE_SET_H
 
 #include "math/Math.h"
+#include "graphics/StandardShadowCull.h"
 
 #include <span>
 #include <vector>
@@ -33,15 +34,15 @@ namespace hpl {
 
 	/**
 	 * Flat replacement for the renderable box trees: two parallel arrays, one
-	 * with SIMD-friendly world AABBs and one with the objects themselves.
-	 * Queries are linear scans (ml::cFrustum::CheckAabb per element).
+	 * with world AABBs and one with the objects themselves.
+	 * Queries are linear scans (standardCullPlaneAcceptsAabb per plane).
 	 */
 	class cRenderableSet
 	{
 	public:
 		struct cAabb {
-			ml::float3 mvMin;	// ml::float3 is a 16 byte __m128 union -> 32B per entry, 16-aligned
-			ml::float3 mvMax;
+			cVector3f mvMin;
+			cVector3f mvMax;
 		};
 
 		void Add(iRenderable *apObject);
@@ -83,11 +84,25 @@ namespace hpl {
 			}
 		}
 
+		/**
+		 * Linear scan for objects whose world AABB is not outside a frustum.
+		 * \param apPlanes alPlanes x (nx, ny, nz, d), as written by
+		 *                 StandardExtractFrustumPlanes.
+		 */
 		template<typename F>
-		void QueryFrustum(const ml::cFrustum &aFrustum, uint32_t alPlanes, F &&handler) const {
+		void QueryFrustum(const float *apPlanes, uint32_t alPlanes, F &&handler) const {
 			for(size_t i=0, n=mvAabbs.size(); i<n; ++i)
 			{
-				if(aFrustum.CheckAabb(mvAabbs[i].mvMin, mvAabbs[i].mvMax, alPlanes))
+				const cAabb &aabb = mvAabbs[i];
+				bool bInside = true;
+				for(uint32_t p=0; p<alPlanes && bInside; ++p)
+				{
+					const float *pPlane = apPlanes + p*4;
+					bInside = standardCullPlaneAcceptsAabb(pPlane[0], pPlane[1], pPlane[2], pPlane[3],
+						aabb.mvMin.x, aabb.mvMin.y, aabb.mvMin.z,
+						aabb.mvMax.x, aabb.mvMax.y, aabb.mvMax.z);
+				}
+				if(bInside)
 				{
 					handler(mvObjects[i]);
 				}

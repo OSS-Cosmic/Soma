@@ -3,6 +3,7 @@
 #include <angelscript.h>
 #include <cstring>
 
+#include "ScriptStringSet.h"
 #include "impl/ScriptBind.h"
 #include "impl/scriptbuilder.h"
 #include "scriptarray.h"
@@ -63,6 +64,12 @@ void cLuxScriptSerializer::Value(asIScriptEngine *apEngine, const std::string &a
     mArchive.Var(asName, *static_cast<std::string *>(apValue));
   } else if (std::strcmp(sType, "tWString") == 0) {
     mArchive.Var(asName, *static_cast<std::wstring *>(apValue));
+  } else if (std::strcmp(sType, "cScriptStringSet") == 0) {
+    auto &values = static_cast<hpl3script::cScriptStringSet *>(apValue)->values;
+    std::vector<std::string> vValues(values.begin(), values.end());
+    // Saves from before the set worked do not have it.
+    mArchive.Var(asName, vValues);
+    if (mArchive.IsLoading()) values = {vValues.begin(), vValues.end()};
   } else if (std::strcmp(sType, "tID") == 0) {
     if (!mArchive.IsLoading())
       mArchive.Set(asName, mLinks.DescribeID(*static_cast<tID *>(apValue)));

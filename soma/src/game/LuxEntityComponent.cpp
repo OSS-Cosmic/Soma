@@ -85,16 +85,14 @@ namespace hpl3script {
 void *RetainEntityMessageData(void *);
 }
 
-namespace {
 // Script timer names and H64 comparisons must share a stable, case-sensitive
 // ID.
-uint64_t TimerId(const tString &name) {
+uint64_t LuxTimerId(const tString &name) {
   uint64_t id = 14695981039346656037ull;
   for (unsigned char ch : name)
     id = (id ^ ch) * 1099511628211ull;
   return id;
 }
-} // namespace
 
 void cLuxStateMachine::Reflect(hpl::IReflection &context) {
   auto b = context.Class<cLuxStateMachine>("cLuxStateMachine");
@@ -110,19 +108,19 @@ void cLuxStateMachine::Reflect(hpl::IReflection &context) {
   b.Method<&M::StopTimer>("void StopTimer(uint64 alId)");
   b.Method<&M::TimerExists>("bool TimerExists(uint64 alId)");
   b.Adapter<[](M *m, const tString &name, float time) {
-    m->AddTimer(TimerId(name), time);
+    m->AddTimer(LuxTimerId(name), time);
   }>("void AddTimer(const tString& in asId, float afTime)");
-  b.Adapter<[](M *m, const tString &name) { m->StopTimer(TimerId(name)); }>(
+  b.Adapter<[](M *m, const tString &name) { m->StopTimer(LuxTimerId(name)); }>(
       "void StopTimer(const tString& in asId)");
   b.Adapter<[](M *m, const tString &name) {
-    return m->TimerExists(TimerId(name));
+    return m->TimerExists(LuxTimerId(name));
   }>("bool TimerExists(const tString& in asId)");
   b.Adapter<[](M *m) {
     return hpl3script::RetainEntityMessageData(m->message);
   }>("cLuxEntityMessageData@ GetCurrentMessageData()");
-  context.Function<[](const tString &s) { return TimerId(s); }>(
+  context.Function<[](const tString &s) { return LuxTimerId(s); }>(
       "uint64 H64(const tString&in asStr)");
-  context.Function<[](const tString &s) { return TimerId(s); }>(
+  context.Function<[](const tString &s) { return LuxTimerId(s); }>(
       "uint64 cString_GetHash64(const tString&in asStr)");
   b.Adapter<[](M *m, const tString &name, int id) { m->state.Add(name, id); }>(
       "void AddState(const tString&in asName, int alId)");

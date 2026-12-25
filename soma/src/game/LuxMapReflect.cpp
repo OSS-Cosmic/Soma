@@ -137,6 +137,33 @@ void MapGetEntityArray(asIScriptGeneric *g) {
   g->SetReturnByte(found ? 1 : 0);
 }
 
+// Timers whose name fits a '*' pattern.
+void MapGetTimersNamed(asIScriptGeneric *g) {
+  auto *m = static_cast<cLuxMap *>(g->GetObject());
+  const std::string &pattern = **static_cast<std::string **>(g->GetAddressOfArg(0));
+  auto *out = *static_cast<CScriptArray **>(g->GetAddressOfArg(1));
+  bool found = false;
+  if (!IsNullObject(m) && out) {
+    out->Resize(0);
+    for (const cLuxEventTimer *timer : m->GetTimers()) {
+      if (timer->mbDestroyMe || !WildcardMatch(pattern.c_str(), timer->msName.c_str())) continue;
+      std::string name = timer->msName;
+      out->InsertLast(&name);
+      found = true;
+    }
+  }
+  g->SetReturnByte(found ? 1 : 0);
+}
+
+// Every component of one type in the map.
+cLuxEntityComponentIterator *MapGetEntityComponentIterator(cLuxMap *m, int type) {
+  std::vector<iLuxEntityComponent *> found;
+  for (iLuxEntity *e : m->GetEntityList())
+    for (iLuxEntityComponent *c : e->GetComponents())
+      if (c->GetType() == type) found.push_back(c);
+  return hplNew(cLuxEntityComponentIterator, (std::move(found)));
+}
+
 // ------------------------------------------------------------------ script calls
 // ScriptPrepare / SetArg* / ScriptExecute / GetReturn*. Scripts use them to run
 // callbacks named in level data, e.g. the camera animation node CallbackFunc in
@@ -278,6 +305,11 @@ void cLuxMap::Reflect(IReflection& context) {
   binding.Method<&cLuxMap::SetIsUnderwater>("void SetIsUnderwater(bool abX)");
   binding.Method<&cLuxMap::ResetLatestEntity>("void ResetLatestEntity()");
   binding.Method<&cLuxMap::AddTimer>("void AddTimer(const tString&in asName, float afTime, const tString&in asFunction)");
+  binding.Generic("bool GetTimersNamed(const tString&in asPattern, array<tString> &inout avOutNames)", &MapGetTimersNamed);
+  binding.Adapter<&MapGetEntityComponentIterator>("cLuxEntityComponentIterator@ GetEntityComponentIterator(eLuxEntityComponentType aType)");
+  // The map runs its soundscape areas: it stands in for retail's handler.
+  context.Function<[]() -> cLuxMap * { return CurrentMap(); }>("cLuxSoundscapeHandler@ cLux_GetSoundscapeHandler()");
+  context.Existing<cLuxMap>("cLuxSoundscapeHandler").Method<&cLuxMap::GetCurrentSoundPrefix>("const tString& GetCurrentSoundPrefix()");
   binding.Method<&cLuxMap::RemoveTimer>("void RemoveTimer(const tString&in asName)");
   binding.Method<&cLuxMap::PlacePlayerAtStartPos>("void PlacePlayerAtStartPos(const tString&in asName)");
   binding.Method<&cLuxMap::AddDissolveEntity>("void AddDissolveEntity(cMeshEntity @apMeshEntity, float afTime)");

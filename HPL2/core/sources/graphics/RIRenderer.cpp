@@ -8,12 +8,15 @@
 #include "graphics/RITimeline.h"
 #include "system/Hasher.h"
 #include "system/LowLevelSystem.h"
-#include "system/QStr.h"
+#include "system/Trace.h"
 #include "system/Types.h"
 #include "system/stb_ds.h"
 #include <cmath>
+#include <cstring>
 #include <stddef.h>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 // The single renderer instance (declared in RITypes.h). File-scope / internal
@@ -255,11 +258,11 @@ VkBool32 VKAPI_PTR __VK_DebugUtilsMessenger(
   return VK_FALSE;
 }
 
-inline static bool __VK_isExtensionNamesSupported(struct QStrSpan extension,
+inline static bool __VK_isExtensionNamesSupported(std::string_view extension,
                                                   const char **extensions,
                                                   size_t len) {
   for (size_t i = 0; i < len; i++) {
-    if (qStrCompare(qCToStrRef(extensions[i]), extension) == 0) {
+    if (extension == extensions[i]) {
       return true;
     }
   }
@@ -278,10 +281,9 @@ inline static bool __VK_isExtensionSupported(const char *targetExt,
 }
 
 static bool __VK_SupportExtension(VkExtensionProperties *properties, size_t len,
-                                  struct QStrSpan extension) {
+                                  std::string_view extension) {
   for (size_t i = 0; i < len; i++) {
-    if (qStrCompare(qCToStrRef((properties + i)->extensionName), extension) ==
-        0) {
+    if (extension == properties[i].extensionName) {
       return true;
     }
   }
@@ -455,28 +457,28 @@ int EnumerateRIAdapters(struct RIPhysicalAdapter *adapters,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR};
         if (__VK_SupportExtension(
                 extensionProperties, extensionNum,
-                qCToStrRef(VK_KHR_PRESENT_ID_EXTENSION_NAME))) {
+                VK_KHR_PRESENT_ID_EXTENSION_NAME)) {
           R_VK_ADD_STRUCT(&features, &presentIdFeatures);
         }
 
         const bool hasAccelStructExt = __VK_SupportExtension(
             extensionProperties, extensionNum,
-            qCToStrRef(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME));
+            VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
         const bool hasRayTracingPipelineExt = __VK_SupportExtension(
             extensionProperties, extensionNum,
-            qCToStrRef(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME));
+            VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME);
         const bool hasRayQueryExt =
             __VK_SupportExtension(extensionProperties, extensionNum,
-                                  qCToStrRef(VK_KHR_RAY_QUERY_EXTENSION_NAME));
+                                  VK_KHR_RAY_QUERY_EXTENSION_NAME);
         const bool hasDeferredHostOpsExt = __VK_SupportExtension(
             extensionProperties, extensionNum,
-            qCToStrRef(VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME));
+            VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME);
         const bool hasSpirv14Ext = __VK_SupportExtension(
             extensionProperties, extensionNum,
-            qCToStrRef(VK_KHR_SPIRV_1_4_EXTENSION_NAME));
+            VK_KHR_SPIRV_1_4_EXTENSION_NAME);
         const bool hasShaderFloatControlsExt = __VK_SupportExtension(
             extensionProperties, extensionNum,
-            qCToStrRef(VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME));
+            VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME);
 
         VkPhysicalDeviceAccelerationStructurePropertiesKHR accelStructProps = {
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR};
@@ -506,7 +508,7 @@ int EnumerateRIAdapters(struct RIPhysicalAdapter *adapters,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COHERENT_MEMORY_FEATURES_AMD};
         const bool hasAmdCoherentMemoryExt = __VK_SupportExtension(
             extensionProperties, extensionNum,
-            qCToStrRef(VK_AMD_DEVICE_COHERENT_MEMORY_EXTENSION_NAME));
+            VK_AMD_DEVICE_COHERENT_MEMORY_EXTENSION_NAME);
         if (hasAmdCoherentMemoryExt) {
           R_VK_ADD_STRUCT(&features, &amdCoherentMemoryFeatures);
         }
@@ -519,10 +521,10 @@ int EnumerateRIAdapters(struct RIPhysicalAdapter *adapters,
         const bool hasComputeShaderDerivativesExt =
             __VK_SupportExtension(
                 extensionProperties, extensionNum,
-                qCToStrRef(VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME)) ||
+                VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME) ||
             __VK_SupportExtension(
                 extensionProperties, extensionNum,
-                qCToStrRef(VK_NV_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME));
+                VK_NV_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME);
         if (hasComputeShaderDerivativesExt) {
           R_VK_ADD_STRUCT(&features, &computeShaderDerivativesFeatures);
         }
@@ -575,7 +577,7 @@ int EnumerateRIAdapters(struct RIPhysicalAdapter *adapters,
 
         physicalAdapter->isSwapChainSupported =
             __VK_SupportExtension(extensionProperties, extensionNum,
-                                  qCToStrRef(VK_KHR_SWAPCHAIN_EXTENSION_NAME));
+                                  VK_KHR_SWAPCHAIN_EXTENSION_NAME);
 
         physicalAdapter->vk.isPresentIDSupported =
             presentIdFeatures.presentId > 0;
@@ -583,7 +585,7 @@ int EnumerateRIAdapters(struct RIPhysicalAdapter *adapters,
             physicalAdapter->vk.apiVersion >= VK_API_VERSION_1_2 ||
             __VK_SupportExtension(
                 extensionProperties, extensionNum,
-                qCToStrRef(VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME));
+                VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME);
         physicalAdapter->vk.isAMDDeviceCoherentMemorySupported =
             hasAmdCoherentMemoryExt &&
             amdCoherentMemoryFeatures.deviceCoherentMemory > 0;
@@ -1045,19 +1047,19 @@ int RIDevice::init(struct RIDeviceDesc *init) {
 
     const bool hasAccelStructExt = __VK_SupportExtension(
         extensionProperties, extensionNum,
-        qCToStrRef(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME));
+        VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
     const bool hasRayTracingPipelineExt = __VK_SupportExtension(
         extensionProperties, extensionNum,
-        qCToStrRef(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME));
+        VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME);
     const bool hasRayQueryExt = __VK_SupportExtension(
         extensionProperties, extensionNum,
-        qCToStrRef(VK_KHR_RAY_QUERY_EXTENSION_NAME));
+        VK_KHR_RAY_QUERY_EXTENSION_NAME);
     const bool hasDeferredHostOpsExt = __VK_SupportExtension(
         extensionProperties, extensionNum,
-        qCToStrRef(VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME));
+        VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME);
     const bool hasShaderFloatControlsExt = __VK_SupportExtension(
         extensionProperties, extensionNum,
-        qCToStrRef(VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME));
+        VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME);
 
     for (size_t i = 0; i < extensionNum; i++) {
       HPL_Info("Graphics", "VK Extension %s - %u", extensionProperties[i].extensionName,
@@ -1081,37 +1083,30 @@ int RIDevice::init(struct RIDeviceDesc *init) {
     const float priorities[] = {1.0f, 0.9f, 0.8f, 0.7f, 0.6f, 0.5f};
 
     {
-      struct QStr str = {0};
-      uint8_t numFeatures = 0;
-      struct QStrSpan queueFeatures[9];
+      static constexpr struct {
+        VkQueueFlags bit;
+        const char *name;
+      } kQueueFlagNames[] = {
+          {VK_QUEUE_GRAPHICS_BIT, "VK_QUEUE_GRAPHICS_BIT"},
+          {VK_QUEUE_COMPUTE_BIT, "VK_QUEUE_COMPUTE_BIT"},
+          {VK_QUEUE_TRANSFER_BIT, "VK_QUEUE_TRANSFER_BIT"},
+          {VK_QUEUE_SPARSE_BINDING_BIT, "VK_QUEUE_SPARSE_BINDING_BIT"},
+          {VK_QUEUE_PROTECTED_BIT, "VK_QUEUE_PROTECTED_BIT"},
+          {VK_QUEUE_VIDEO_DECODE_BIT_KHR, "VK_QUEUE_VIDEO_DECODE_BIT_KHR"},
+          {VK_QUEUE_VIDEO_ENCODE_BIT_KHR, "VK_QUEUE_VIDEO_ENCODE_BIT_KHR"},
+          {VK_QUEUE_OPTICAL_FLOW_BIT_NV, "VK_QUEUE_OPTICAL_FLOW_BIT_NV"},
+      };
       for (size_t i = 0; i < familyNum; i++) {
-        qStrSetLen(&str, 0);
-        numFeatures = 0;
-        if (queueFamilyProps[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)
-          queueFeatures[numFeatures++] = qCToStrRef("VK_QUEUE_GRAPHICS_BIT");
-        if (queueFamilyProps[i].queueFlags & VK_QUEUE_COMPUTE_BIT)
-          queueFeatures[numFeatures++] = qCToStrRef("VK_QUEUE_COMPUTE_BIT");
-        if (queueFamilyProps[i].queueFlags & VK_QUEUE_TRANSFER_BIT)
-          queueFeatures[numFeatures++] = qCToStrRef("VK_QUEUE_TRANSFER_BIT");
-        if (queueFamilyProps[i].queueFlags & VK_QUEUE_SPARSE_BINDING_BIT)
-          queueFeatures[numFeatures++] =
-              qCToStrRef("VK_QUEUE_SPARSE_BINDING_BIT");
-        if (queueFamilyProps[i].queueFlags & VK_QUEUE_PROTECTED_BIT)
-          queueFeatures[numFeatures++] = qCToStrRef("VK_QUEUE_PROTECTED_BIT");
-        if (queueFamilyProps[i].queueFlags & VK_QUEUE_VIDEO_DECODE_BIT_KHR)
-          queueFeatures[numFeatures++] =
-              qCToStrRef("VK_QUEUE_VIDEO_DECODE_BIT_KHR");
-        if (queueFamilyProps[i].queueFlags & VK_QUEUE_VIDEO_ENCODE_BIT_KHR)
-          queueFeatures[numFeatures++] =
-              qCToStrRef("VK_QUEUE_VIDEO_ENCODE_BIT_KHR");
-        if (queueFamilyProps[i].queueFlags & VK_QUEUE_OPTICAL_FLOW_BIT_NV)
-          queueFeatures[numFeatures++] =
-              qCToStrRef("VK_QUEUE_OPTICAL_FLOW_BIT_NV");
-        qstrcatprintf(&str, "VK Queue - %u: ", (unsigned)i);
-        qstrcatjoin(&str, queueFeatures, numFeatures, qCToStrRef(","));
-        HPL_Info("Graphics", "%.*s", (int)str.len, str.buf);
+        std::string names;
+        for (const auto &flag : kQueueFlagNames) {
+          if (!(queueFamilyProps[i].queueFlags & flag.bit))
+            continue;
+          if (!names.empty())
+            names += ',';
+          names += flag.name;
+        }
+        HPL_Info("Graphics", "VK Queue - %u: %s", (unsigned)i, names.c_str());
       }
-      qStrFree(&str);
     }
 
     struct {
@@ -1308,7 +1303,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
 
     for (size_t idx = 0; idx < ARRAY_COUNT(DefaultDeviceExtension); idx++) {
       if (__VK_SupportExtension(extensionProperties, extensionNum,
-                                qCToStrRef(DefaultDeviceExtension[idx]))) {
+                                DefaultDeviceExtension[idx])) {
         HPL_Info("Graphics", "Enabled Extension: %s", DefaultDeviceExtension[idx]);
         arrpush(enabledExtensionNames, DefaultDeviceExtension[idx]);
       }
@@ -1316,7 +1311,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
     if (init->requestRayTracing) {
       for (size_t idx = 0; idx < ARRAY_COUNT(RayTracingDeviceExtension); idx++) {
         if (__VK_SupportExtension(extensionProperties, extensionNum,
-                                  qCToStrRef(RayTracingDeviceExtension[idx]))) {
+                                  RayTracingDeviceExtension[idx])) {
           HPL_Info("Graphics", "Enabled Extension: %s", RayTracingDeviceExtension[idx]);
           arrpush(enabledExtensionNames, RayTracingDeviceExtension[idx]);
         }
@@ -1345,7 +1340,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
     VkPhysicalDeviceMaintenance5FeaturesKHR maintenance5Features = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR};
     if (__VK_isExtensionNamesSupported(
-            qCToStrRef(VK_KHR_MAINTENANCE_5_EXTENSION_NAME),
+            VK_KHR_MAINTENANCE_5_EXTENSION_NAME,
             enabledExtensionNames, arrlen(enabledExtensionNames))) {
       R_VK_ADD_STRUCT(&features, &maintenance5Features);
       device->vk.maintenance5Features = true;
@@ -1362,7 +1357,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
     VkPhysicalDevicePresentIdFeaturesKHR presentIdFeatures = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR};
     if (__VK_isExtensionNamesSupported(
-            qCToStrRef(VK_KHR_PRESENT_ID_EXTENSION_NAME), enabledExtensionNames,
+            VK_KHR_PRESENT_ID_EXTENSION_NAME, enabledExtensionNames,
             arrlen(enabledExtensionNames))) {
       R_VK_ADD_STRUCT(&features, &presentIdFeatures);
     }
@@ -1371,7 +1366,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COHERENT_MEMORY_FEATURES_AMD};
     const bool amdCoherentMemoryExtensionEnabled =
         __VK_isExtensionNamesSupported(
-            qCToStrRef(VK_AMD_DEVICE_COHERENT_MEMORY_EXTENSION_NAME),
+            VK_AMD_DEVICE_COHERENT_MEMORY_EXTENSION_NAME,
             enabledExtensionNames, arrlen(enabledExtensionNames));
     if (amdCoherentMemoryExtensionEnabled) {
       R_VK_ADD_STRUCT(&features, &amdCoherentMemoryFeatures);
@@ -1380,7 +1375,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
     VkPhysicalDevicePresentWaitFeaturesKHR presentWaitFeatures = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR};
     if (__VK_isExtensionNamesSupported(
-            qCToStrRef(VK_KHR_PRESENT_WAIT_EXTENSION_NAME),
+            VK_KHR_PRESENT_WAIT_EXTENSION_NAME,
             enabledExtensionNames, arrlen(enabledExtensionNames))) {
       R_VK_ADD_STRUCT(&features, &presentWaitFeatures);
     }
@@ -1388,7 +1383,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
     VkPhysicalDeviceLineRasterizationFeaturesKHR lineRasterizationFeatures = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_LINE_RASTERIZATION_FEATURES_KHR};
     if (__VK_isExtensionNamesSupported(
-            qCToStrRef(VK_KHR_LINE_RASTERIZATION_EXTENSION_NAME),
+            VK_KHR_LINE_RASTERIZATION_EXTENSION_NAME,
             enabledExtensionNames, arrlen(enabledExtensionNames))) {
       R_VK_ADD_STRUCT(&features, &lineRasterizationFeatures);
     }
@@ -1402,7 +1397,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
     VkPhysicalDeviceAccelerationStructureFeaturesKHR accelerationStructureFeatures =
         {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR};
     if (__VK_isExtensionNamesSupported(
-            qCToStrRef(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME),
+            VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME,
             enabledExtensionNames, arrlen(enabledExtensionNames))) {
       R_VK_ADD_STRUCT(&features, &accelerationStructureFeatures);
     }
@@ -1410,7 +1405,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
     VkPhysicalDeviceRayTracingPipelineFeaturesKHR rayTracingPipelineFeatures = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR};
     if (__VK_isExtensionNamesSupported(
-            qCToStrRef(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME),
+            VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME,
             enabledExtensionNames, arrlen(enabledExtensionNames))) {
       R_VK_ADD_STRUCT(&features, &rayTracingPipelineFeatures);
     }
@@ -1418,7 +1413,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
     VkPhysicalDeviceRayQueryFeaturesKHR rayQueryFeatures = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR};
     if (__VK_isExtensionNamesSupported(
-            qCToStrRef(VK_KHR_RAY_QUERY_EXTENSION_NAME), enabledExtensionNames,
+            VK_KHR_RAY_QUERY_EXTENSION_NAME, enabledExtensionNames,
             arrlen(enabledExtensionNames))) {
       R_VK_ADD_STRUCT(&features, &rayQueryFeatures);
     }
@@ -1427,7 +1422,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
         fragmentBarycentricFeatures = {
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_BARYCENTRIC_FEATURES_KHR};
     if (__VK_isExtensionNamesSupported(
-            qCToStrRef(VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME),
+            VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME,
             enabledExtensionNames, arrlen(enabledExtensionNames))) {
       R_VK_ADD_STRUCT(&features, &fragmentBarycentricFeatures);
     }
@@ -1441,10 +1436,10 @@ int RIDevice::init(struct RIDeviceDesc *init) {
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR};
     const bool computeShaderDerivativesExtensionEnabled =
         __VK_isExtensionNamesSupported(
-            qCToStrRef(VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME),
+            VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME,
             enabledExtensionNames, arrlen(enabledExtensionNames)) ||
         __VK_isExtensionNamesSupported(
-            qCToStrRef(VK_NV_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME),
+            VK_NV_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME,
             enabledExtensionNames, arrlen(enabledExtensionNames));
     if (computeShaderDerivativesExtensionEnabled) {
       R_VK_ADD_STRUCT(&features, &computeShaderDerivativesFeatures);
@@ -1569,7 +1564,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
           engineFeatureNodeCount == sizeof(engineFeatureNodes) /
                                         sizeof(engineFeatureNodes[0]) ||
           !__VK_isExtensionNamesSupported(
-              qCToStrRef(VK_EXT_MUTABLE_DESCRIPTOR_TYPE_EXTENSION_NAME),
+              VK_EXT_MUTABLE_DESCRIPTOR_TYPE_EXTENSION_NAME,
               enabledExtensionNames, arrlen(enabledExtensionNames)))
         return;
       VkPhysicalDeviceFeatures2 supportQuery = {
@@ -1632,7 +1627,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
         // for one cannot be honoured however well the adapter supports it.
         if (!init->requestRayTracing && requiredName &&
             __VK_isExtensionNamesSupported(
-                qCToStrRef(requiredName), RayTracingDeviceExtension,
+                requiredName, RayTracingDeviceExtension,
                 ARRAY_COUNT(RayTracingDeviceExtension))) {
           decline("requested a ray-tracing extension prohibited in raster mode");
           return false;
@@ -1653,7 +1648,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
       // through restorePlainRequirements rather than simply returning.
       for (uint32_t i = 0; i < req.extensionCount; i++) {
         const char *requiredName = req.extensionNames[i];
-        if (!__VK_isExtensionNamesSupported(qCToStrRef(requiredName),
+        if (!__VK_isExtensionNamesSupported(requiredName,
                                             enabledExtensionNames,
                                             arrlen(enabledExtensionNames))) {
           arrpush(enabledExtensionNames, requiredName);
@@ -1875,7 +1870,7 @@ int RIDevice::init(struct RIDeviceDesc *init) {
         init->requestRayQuery && rayQueryFeatures.rayQuery != VK_FALSE;
     device->fragmentShaderBarycentricEnabled =
         __VK_isExtensionNamesSupported(
-            qCToStrRef(VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME),
+            VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME,
             enabledExtensionNames, arrlen(enabledExtensionNames)) &&
         fragmentBarycentricFeatures.fragmentShaderBarycentric != VK_FALSE;
     device->computeShaderDerivativesEnabled =
@@ -1890,25 +1885,25 @@ int RIDevice::init(struct RIDeviceDesc *init) {
                                 device->rayTracingPipelineEnabled;
     device->vk.accelerationStructureExtensionEnabled =
         __VK_isExtensionNamesSupported(
-            qCToStrRef(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME),
+            VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME,
             enabledExtensionNames, arrlen(enabledExtensionNames));
     device->vk.rayTracingPipelineExtensionEnabled =
         __VK_isExtensionNamesSupported(
-            qCToStrRef(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME),
+            VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME,
             enabledExtensionNames, arrlen(enabledExtensionNames));
     device->vk.rayQueryExtensionEnabled = __VK_isExtensionNamesSupported(
-        qCToStrRef(VK_KHR_RAY_QUERY_EXTENSION_NAME), enabledExtensionNames,
+        VK_KHR_RAY_QUERY_EXTENSION_NAME, enabledExtensionNames,
         arrlen(enabledExtensionNames));
     device->vk.deferredHostOperationsExtensionEnabled =
         __VK_isExtensionNamesSupported(
-            qCToStrRef(VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME),
+            VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME,
             enabledExtensionNames, arrlen(enabledExtensionNames));
     device->vk.spirv14ExtensionEnabled = __VK_isExtensionNamesSupported(
-        qCToStrRef(VK_KHR_SPIRV_1_4_EXTENSION_NAME), enabledExtensionNames,
+        VK_KHR_SPIRV_1_4_EXTENSION_NAME, enabledExtensionNames,
         arrlen(enabledExtensionNames));
     device->vk.shaderFloatControlsExtensionEnabled =
         __VK_isExtensionNamesSupported(
-            qCToStrRef(VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME),
+            VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME,
             enabledExtensionNames, arrlen(enabledExtensionNames));
     device->vk.deviceCoherentMemoryEnabled =
         amdCoherentMemoryExtensionEnabled &&
@@ -2258,7 +2253,7 @@ int InitRIRenderer(const struct RIBackendInit *init) {
       for (uint32_t extensionIdx = 0; extensionIdx < req.extensionCount;
            extensionIdx++) {
         const char *requiredName = req.extensionNames[extensionIdx];
-        if (!__VK_isExtensionNamesSupported(qCToStrRef(requiredName),
+        if (!__VK_isExtensionNamesSupported(requiredName,
                                             enabledExtensionNames,
                                             arrlen(enabledExtensionNames))) {
           arrpush(enabledExtensionNames, requiredName);

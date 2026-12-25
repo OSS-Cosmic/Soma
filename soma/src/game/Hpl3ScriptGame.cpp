@@ -10,6 +10,7 @@
 #include "engine/Engine.h"
 #include "system/Trace.h"
 #include "impl/ScriptBind.h"
+#include "Hpl3ScriptApi_Structs.h"
 #include "Hpl3ScriptHelpers.h"
 
 #include <algorithm>
@@ -42,6 +43,7 @@
 #include "graphics/GraphicsTypes.h"
 #include "graphics/TemporalUpscaler.h"
 #include "graphics/Window.h"
+#include "resources/FontManager.h"
 #include "resources/Resources.h"
 #include "system/Platform.h"
 
@@ -179,6 +181,23 @@ bool PlayGuiSoundData(const std::string &asName, int alType, float afVolMul, boo
   return Interface<cLuxBase>::Get()->mpHelpFuncs->PlayGuiSoundData(asName, ToHplSoundEntryType(alType), afVolMul, eSoundEntityType_Main,
                                                abSkipPreviousRandom);
 }
+// Also hands out the entry, so scripts can set its parameters. False if nothing
+// plays: they use the entry without checking it.
+bool PlayGuiSoundDataEx(const std::string &asName, int alType, float afVolMul, bool abSkipPreviousRandom, S_cLuxSoundExtraData *apExtra) {
+  if (!Interface<cLuxBase>::Get() || !Interface<cLuxBase>::Get()->mpHelpFuncs) return false;
+  cLuxSoundExtraData data{};
+  const bool bRet = Interface<cLuxBase>::Get()->mpHelpFuncs->PlayGuiSoundData(asName, ToHplSoundEntryType(alType), afVolMul,
+                                                                              eSoundEntityType_Main, abSkipPreviousRandom, &data);
+  HPL_Info("Game", "TEMPSND %s vol %.2f ret %d entry %d", asName.c_str(), afVolMul, bRet, data.mpSoundEntry != nullptr); // TEMP_TEST
+  if (apExtra) {
+    apExtra->mfMinDistance = data.mfMinDistance;
+    apExtra->mfMaxDistance = data.mfMaxDistance;
+    apExtra->mfVolume = data.mfVolume;
+    apExtra->mpSoundEntry = data.mpSoundEntry;
+  }
+  return bRet && data.mpSoundEntry;
+}
+void ExitGame() { if (Interface<cEngine>::Get()) Interface<cEngine>::Get()->Exit(); }
 // cLux_ChangeMap: the transfer area (SOMA seamless transfers) is not supported;
 // the change goes through the regular fade-out / load path.
 void ChangeMap(const std::string &asMap, const std::string &asStartPos, const std::string &,
@@ -187,6 +206,23 @@ void ChangeMap(const std::string &asMap, const std::string &asStartPos, const st
     Interface<cLuxBase>::Get()->mpMapHandler->ChangeMap(asMap, asStartPos, asStartSound, asEndSound);
 }
 
+float GetStringDuration(const std::wstring &asText) { return Interface<cLuxBase>::Get()->mpHelpFuncs->GetStringDuration(asText); }
+// "Category Entry", as in the TextData of a description area.
+void GetTextCatAndEntryFromString(const std::string &asData, std::string &asCat, std::string &asEntry) {
+  tStringVec vParts;
+  cString::GetStringVec(asData, vParts);
+  asCat = vParts.size() > 0 ? vParts[0] : "";
+  asEntry = vParts.size() > 1 ? vParts[1] : "";
+}
+iFontData *GetDefaultFont() { return Interface<cLuxBase>::Get()->mpDefaultFont.Get(); }
+float GetStepSize() { return Interface<cEngine>::Get()->GetStepSize(); }
+// The script holds one reference until cResources_DestroyFontData.
+iFontData *CreateScriptFont(const std::string &asName) {
+  return Interface<cEngine>::Get()->GetResources()->GetFontManager()->CreateFontData(asName).Release();
+}
+void DestroyScriptFont(iFontData *apFont) {
+  if (apFont) Interface<cEngine>::Get()->GetResources()->GetFontManager()->Destroy(apFont);
+}
 cLuxEffectHandler *GetEffectHandler() { return Interface<cLuxBase>::Get() ? Interface<cLuxBase>::Get()->mpEffectHandler : nullptr; }
 
 void ScriptError(const std::string &s) { HPL_Error("Game", false, "[script] %s", s.c_str()); }
@@ -433,9 +469,20 @@ void RegisterGameFunctions(hpl::IReflection &reflection) {
   reflection.RegFunc("bool cLux_PlayGuiSoundData( const tString&in asName, eSoundEntryType aDestType, float afVolMul, bool "
           "abSkipPreviousRandom)",
           &Gen<&PlayGuiSoundData>);
+  reflection.RegFunc("bool cLux_PlayGuiSoundDataEx(const tString&in asName, eSoundEntryType aDestType, float afVolMul, bool "
+          "abSkipPreviousRandom, cLuxSoundExtraData @apExtraData)",
+          &Gen<&PlayGuiSoundDataEx>);
+  reflection.RegFunc("void cLux_Exit()", &Gen<&ExitGame>);
   reflection.RegFunc("void cLux_ChangeMap(const tString&in asMapName, const tString&in asStartPos, const tString&in "
           "asTransferArea, const tString&in asStartSound, const tString&in asEndSound)",
           &Gen<&ChangeMap>);
+  reflection.RegFunc("float cLux_GetStringDuration(const tWString&in asStr)", &Gen<&GetStringDuration>);
+  reflection.RegFunc("void cLux_GetTextCatAndEntryFromString(const tString&in asData, tString &out asOutCat, tString &out asOutEntry)",
+          &Gen<&GetTextCatAndEntryFromString>);
+  reflection.RegFunc("iFontData@ cLux_GetDefaultFont()", &Gen<&GetDefaultFont>);
+  reflection.RegFunc("float cEngine_GetStepSize()", &Gen<&GetStepSize>);
+  reflection.RegFunc("iFontData@ cResources_CreateFontData(const tString&in asName)", &Gen<&CreateScriptFont>);
+  reflection.RegFunc("void cResources_DestroyFontData(iFontData @apData)", &Gen<&DestroyScriptFont>);
   reflection.RegFunc("cLuxEffectHandler@ cLux_GetEffectHandler()", &Gen<&GetEffectHandler>);
   reflection.RegFunc("iScrUserModule_Interface@ cLux_GetUserModuleFromID(int alID)", &Gen<&GetUserModuleFromID>);
   reflection.RegFunc("iScrUserModule_Interface@ cLux_GetUserModuleFromName(const tString&in asName)", &Gen<&GetUserModuleFromName>);

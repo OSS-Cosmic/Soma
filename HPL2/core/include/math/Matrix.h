@@ -32,63 +32,39 @@ namespace hpl {
 // Clang honors that declared alignment and emits movaps, so an under-aligned
 // cMatrixf faults (SIGSEGV in dgWorld::Collide). Aligning the type to 16 makes
 // HPL honor Newton's contract; sizeof is unchanged (64 bytes for cMatrixf).
-template <class T> 	class alignas(16) cMatrix {
+class alignas(16) cMatrixf {
 	public:
 	//The ways to reference the matrix
 	//format is [row][col]
 	union
 	{
-		T m[4][4];
-		T v[16];
+		float m[4][4];
+		float v[16];
 	};
 
 	//////////////////////////////////////////
 	// Constructors
 	/////////////////////////////////////////
 
-	inline cMatrix()
+	inline cMatrixf()
 	{
 	}
 
 
 	//-----------------------------------------------------------------------
 
-	inline cMatrix(T* pA)
+	inline cMatrixf(float* pA)
 	{
 		FromVec(pA);
 	}
 
 	//-----------------------------------------------------------------------
 
-
-	inline cMatrix(double* pA)
-	{
-		m[0][0] = (T)pA[0];
-		m[0][1] = (T)pA[1];
-		m[0][2] = (T)pA[2];
-		m[0][3] = (T)pA[3];
-		m[1][0] = (T)pA[4];
-		m[1][1] = (T)pA[5];
-		m[1][2] = (T)pA[6];
-		m[1][3] = (T)pA[7];
-		m[2][0] = (T)pA[8];
-		m[2][1] = (T)pA[9];
-		m[2][2] = (T)pA[10];
-		m[2][3] = (T)pA[11];
-		m[3][0] = (T)pA[12];
-		m[3][1] = (T)pA[13];
-		m[3][2] = (T)pA[14];
-		m[3][3] = (T)pA[15];
-	}
-
-	//-----------------------------------------------------------------------
-
-
-	inline cMatrix(
-		T a00, T a01, T a02, T a03,
-		T a10, T a11, T a12, T a13,
-		T a20, T a21, T a22, T a23,
-		T a30, T a31, T a32, T a33 )
+	inline cMatrixf(
+		float a00, float a01, float a02, float a03,
+		float a10, float a11, float a12, float a13,
+		float a20, float a21, float a22, float a23,
+		float a30, float a31, float a32, float a33 )
 	{
 		m[0][0] = a00;
 		m[0][1] = a01;
@@ -108,12 +84,12 @@ template <class T> 	class alignas(16) cMatrix {
 		m[3][3] = a33;
 	}
 
-	static const cMatrix<T> Identity;
-	static const cMatrix<T> Zero;
+	static const cMatrixf Identity;
+	static const cMatrixf Zero;
 
 	//-----------------------------------------------------------------------
 
-	inline bool operator==(const cMatrix<T>& aMtx) const
+	inline bool operator==(const cMatrixf& aMtx) const
 	{
 		if(	m[0][0] == aMtx.m[0][0] &&
 			m[0][1] == aMtx.m[0][1] &&
@@ -140,14 +116,33 @@ template <class T> 	class alignas(16) cMatrix {
 
 	//-----------------------------------------------------------------------
 
-	inline bool operator!=(const cMatrix<T>& aMtx)
+	inline bool operator!=(const cMatrixf& aMtx) const
 	{
 		return !(*this == aMtx);
 	}
 
 	//-----------------------------------------------------------------------
 
-	inline void FromVec(const T* pA)
+	/**
+	 * this * aMtx, column-vector convention: aMtx is applied BEFORE this.
+	 */
+	inline cMatrixf operator*(const cMatrixf& aMtx) const
+	{
+		cMatrixf mtxC;
+		for(int lRow=0; lRow<4; ++lRow)
+		{
+			for(int lCol=0; lCol<4; ++lCol)
+			{
+				mtxC.m[lRow][lCol] = m[lRow][0] * aMtx.m[0][lCol] + m[lRow][1] * aMtx.m[1][lCol] +
+									 m[lRow][2] * aMtx.m[2][lCol] + m[lRow][3] * aMtx.m[3][lCol];
+			}
+		}
+		return mtxC;
+	}
+
+	//-----------------------------------------------------------------------
+
+	inline void FromVec(const float* pA)
 	{
 		m[0][0] = pA[0];
 		m[0][1] = pA[1];
@@ -169,7 +164,7 @@ template <class T> 	class alignas(16) cMatrix {
 
 	//-----------------------------------------------------------------------
 
-	inline void FromTranspose(const T* pA)
+	inline void FromTranspose(const float* pA)
 	{
 		m[0][0] = pA[0];
 		m[1][0] = pA[1];
@@ -195,13 +190,13 @@ template <class T> 	class alignas(16) cMatrix {
 
 	//-----------------------------------------------------------------------
 
-	inline cVector3<T> GetRight() const
+	inline cVector3f GetRight() const
 	{
 		/* @todo ??? */
-		return cVector3<T>(m[0][0], m[0][1], m[0][2]);
+		return cVector3f(m[0][0], m[0][1], m[0][2]);
 	}
 
-	inline void SetRight(const cVector3<T>&  avVec)
+	inline void SetRight(const cVector3f&  avVec)
 	{
 		m[0][0] = avVec.x;
 		m[0][1] = avVec.y;
@@ -210,13 +205,13 @@ template <class T> 	class alignas(16) cMatrix {
 
 	//-----------------------------------------------------------------------
 
-	inline cVector3<T> GetUp() const
+	inline cVector3f GetUp() const
 	{
 		/* @todo ??? */
-		return cVector3<T>(m[1][0], m[1][1], m[1][2]);
+		return cVector3f(m[1][0], m[1][1], m[1][2]);
 	}
 
-	inline void SetUp(const cVector3<T>&  avVec)
+	inline void SetUp(const cVector3f&  avVec)
 	{
 		m[1][0] = avVec.x;
 		m[1][1] = avVec.y;
@@ -225,13 +220,13 @@ template <class T> 	class alignas(16) cMatrix {
 
 	//-----------------------------------------------------------------------
 
-	inline cVector3<T> GetForward() const
+	inline cVector3f GetForward() const
 	{
 		/* @todo ??? */
-		return cVector3<T>(m[2][0], m[2][1], m[2][2]);
+		return cVector3f(m[2][0], m[2][1], m[2][2]);
 	}
 
-	inline void SetForward(const cVector3<T>&  avVec)
+	inline void SetForward(const cVector3f&  avVec)
 	{
 		m[2][0] = avVec.x;
 		m[2][1] = avVec.y;
@@ -240,13 +235,13 @@ template <class T> 	class alignas(16) cMatrix {
 
 	//-----------------------------------------------------------------------
 
-	inline cVector3<T> GetTranslation() const
+	inline cVector3f GetTranslation() const
 	{
 		/* @todo ??? */
-		return cVector3<T>(m[0][3], m[1][3], m[2][3]);
+		return cVector3f(m[0][3], m[1][3], m[2][3]);
 	}
 
-	inline void SetTranslation(const cVector3<T>& avTrans)
+	inline void SetTranslation(const cVector3f& avTrans)
 	{
 		m[0][3] = avTrans.x;
 		m[1][3] = avTrans.y;
@@ -256,9 +251,9 @@ template <class T> 	class alignas(16) cMatrix {
 
 	//-----------------------------------------------------------------------
 
-	inline cMatrix<T> GetRotation() const
+	inline cMatrixf GetRotation() const
 	{
-		return cMatrix<T>(  m[0][0], m[0][1], m[0][2] ,0,
+		return cMatrixf(  m[0][0], m[0][1], m[0][2] ,0,
 							m[1][0], m[1][1], m[1][2] ,0,
 							m[2][0], m[2][1], m[2][2] ,0,
 							0,		 0,		  0		  ,1);
@@ -267,9 +262,13 @@ template <class T> 	class alignas(16) cMatrix {
 
 	//-----------------------------------------------------------------------
 
-	inline cMatrix<T> GetTranspose() const
+	/**
+	 * cMatrixf is row-major and GPU buffers are column-major, so shader uploads
+	 * copy the .v array of the transpose.
+	 */
+	inline cMatrixf GetTranspose() const
 	{
-		return cMatrix<T>(m[0][0], m[1][0], m[2][0] ,m[3][0],
+		return cMatrixf(m[0][0], m[1][0], m[2][0] ,m[3][0],
 						m[0][1], m[1][1], m[2][1] ,m[3][1],
 						m[0][2], m[1][2], m[2][2] ,m[3][2],
 						m[0][3], m[1][3], m[2][3] ,m[3][3]);
@@ -299,6 +298,8 @@ template <class T> 	class alignas(16) cMatrix {
 		return buf;
 	}
 };
+
+static_assert(sizeof(cMatrixf) == 64);
 
 };
 

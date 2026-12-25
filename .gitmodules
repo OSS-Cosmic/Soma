@@ -10,9 +10,6 @@
 [submodule "HPL2/dependencies/extern/tracy"]
 	path = HPL2/extern/tracy
 	url = https://github.com/wolfpld/tracy.git
-[submodule "HPL2/dependencies/extern/MathLib"]
-	path = HPL2/extern/MathLib
-	url = https://github.com/NVIDIA-RTX/MathLib.git
 [submodule "HPL2/dependencies/extern/Vulkan-Headers"]
 	path = HPL2/extern/Vulkan-Headers
 	url = https://github.com/KhronosGroup/Vulkan-Headers

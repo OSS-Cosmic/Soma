@@ -31,10 +31,13 @@ ENGINE_VALUE_HEADER = os.path.join(ROOT, "HPL2", "core", "include", "gui", "ImGu
 
 
 # Script structs that are HPL2 engine classes with methods (public data first, so
-# the script properties keep their offsets). Their methods live in MathReflect.cpp.
+# the script properties keep their offsets). Their methods live in MathReflect.cpp
+# and PhysicsWorldReflect.cpp.
 ENGINE_STRUCT_ALIASES = {
     "cPidControllerf": "hpl::cPidControllerf",
     "cPidControllerVec3": "hpl::cPidControllerVec3",
+    "cCollideData": "hpl::cCollideData",
+    "cScriptStringSet": "hpl3script::cScriptStringSet",
 }
 
 
@@ -59,7 +62,7 @@ HANDWRITTEN_VALUE = {
 }
 # Classes with methods that are still plain data (value semantics in scripts).
 EXTRA_STRUCTS = {
-    "cCollideData",  # declared as script locals; HPL2's class is not bound
+    "cCollideData",  # declared as script locals
     "cImGuiWindowData", "cImGuiGfx", "cImGuiFrameGfx", "cImGuiFont",
     "cPidControllerf", "cPidControllerVec3", "cLinearOscillation",
 }
@@ -363,10 +366,12 @@ def main():
     sw("// Value-type layouts of the HPL3 script API, shared by the bindings.")
     sw("#pragma once")
     sw('#include "Hpl3ScriptApi.h"')
+    sw('#include "ScriptStringSet.h"')
     sw('#include "math/MathTypes.h"')
     sw('#include "graphics/Color.h"')
     sw('#include "gui/ImGuiTypes.h"')
     sw('#include "math/PidController.h"')
+    sw('#include "physics/CollideData.h"')
     sw("#include <string>")
     sw("")
     sw("namespace hpl3script {")

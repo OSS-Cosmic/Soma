@@ -334,19 +334,7 @@ void cLuxEntityScript::UpdateTimers(float afTimeStep)
 	for(size_t i=0; i<vFired.size(); ++i)
 	{
 		const cTimer& timer = vFired[i];
-		if(timer.mbNumeric)
-		{
-			cLuxScriptObject::cArg vArg[1] = { cLuxScriptObject::cArg::Q(timer.mlId) };
-			tString sDecl = "void " + timer.msFunc + "(uint64)";
-			mObject.CallArgs(sDecl.c_str(), vArg, 1);
-		}
-		else
-		{
-			tString sId = timer.msId; // string timers: callback gets the timer id
-			tString sDecl = "void " + timer.msFunc + "(const tString&in)";
-			cLuxScriptObject::cArg vArg[1] = { cLuxScriptObject::cArg::O(&sId) };
-			mObject.CallArgs(sDecl.c_str(), vArg, 1);
-		}
+		mObject.CallTimer(timer.msFunc, timer.msId, timer.mbNumeric ? timer.mlId : LuxTimerId(timer.msId));
 	}
 }
 

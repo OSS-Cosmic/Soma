@@ -7,8 +7,7 @@ namespace hpl {
 
 namespace {
 
-// Mirrors MathLib's MvpToPlanes epsilon so the degenerate cases (infinite far
-// plane, zero-length normal) tip at the same threshold on both sides.
+// Below this a normal counts as degenerate (infinite far plane, zero length).
 constexpr float kPlaneEpsilon = 1e-7f;
 
 struct Plane {
@@ -44,9 +43,9 @@ inline void scalePlane(Plane& p, float s) {
     p.w *= s;
 }
 
-// Side planes: MathLib normalizes with rsqrt(dot(xyz,xyz)). Near/far: it
-// divides by max(length, eps) instead, which keeps a degenerate far plane
-// finite rather than producing infinities.
+// Side planes divide by their normal's length. Near/far divide by
+// max(length, eps) instead, which keeps a degenerate far plane finite rather
+// than producing infinities.
 inline void normalizeSide(Plane& p) {
     const float lengthSquared = p.x * p.x + p.y * p.y + p.z * p.z;
     if (lengthSquared > 0.0f) {
@@ -76,8 +75,8 @@ bool StandardExtractFrustumPlanes(const float viewProjRowMajor[16], float outPla
 
     // Gribb-Hartmann. The near plane is row2 alone: Vulkan/D3D clip space puts
     // z in [0, 1], so the near plane is z >= 0 rather than z >= -w. An OpenGL
-    // style matrix would need row3 + row2 here, which is the STYLE_OGL branch
-    // in MathLib that this renderer never takes.
+    // style matrix would need row3 + row2 here, which this renderer
+    // never produces.
     Plane left = addRows(row3, row0);
     Plane right = subRows(row3, row0);
     Plane bottom = addRows(row3, row1);
@@ -100,7 +99,7 @@ bool StandardExtractFrustumPlanes(const float viewProjRowMajor[16], float outPla
         far_ = swap;
     }
 
-    // An infinite far plane degenerates to a zero normal; MathLib replaces it
+    // An infinite far plane degenerates to a zero normal; replace it
     // with the negated near normal so the plane still has a usable direction.
     if (normalLength(far_) < kPlaneEpsilon) {
         far_.x = -near_.x;

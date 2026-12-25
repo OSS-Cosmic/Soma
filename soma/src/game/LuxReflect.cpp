@@ -14,6 +14,7 @@
 #include "LuxEntityScript.h"
 #include "LuxEffectHandler.h"
 #include "LuxGuiHandler.h"
+#include "ScriptStringSet.h"
 #include "LuxInputHandler.h"
 #include "LuxMap.h"
 #include "LuxMusicHandler.h"
@@ -92,7 +93,9 @@ void cLuxDialogHandler::Reflect(IReflection& context) {
 }
 
 void cLuxEntityComponentIterator::Reflect(IReflection& context) {
-  auto binding = context.Class<cLuxEntityComponentIterator>("cLuxEntityComponentIterator");
+  auto binding = context.Class<cLuxEntityComponentIterator>("cLuxEntityComponentIterator", asOBJ_REF);
+  binding.Behaviour(asBEHAVE_ADDREF, "void f()", &script::GenObj<+[](cLuxEntityComponentIterator* it) { it->AddRef(); }>);
+  binding.Behaviour(asBEHAVE_RELEASE, "void f()", &script::GenObj<+[](cLuxEntityComponentIterator* it) { it->Release(); }>);
   binding.Method<&cLuxEntityComponentIterator::HasNext>("bool HasNext()");
   binding.Method<&cLuxEntityComponentIterator::Next>("iLuxEntityComponent@ Next()");
   binding.Method<&cLuxEntityComponentIterator::PeekNext>("iLuxEntityComponent@ PeekNext()");
@@ -102,6 +105,13 @@ void cLuxGuiHandler::Reflect(IReflection& context) {
   auto binding = context.Class<cLuxGuiHandler>("cLuxGuiHandler");
   binding.Method<&cLuxGuiHandler::SetGameHudInputFocus>("void SetGameHudInputFocus(bool abX)");
   binding.Method<&cLuxGuiHandler::GetGameHudInputFocus>("bool GetGameHudInputFocus()");
+  binding.Method<&cLuxGuiHandler::CreateCameraTexture>("void CreateCameraTexture(const tString&in asName, const cVector2l&in avSize, uint alFrameRate, float afFOV, float afNearPlane, float afFarPlane)");
+  binding.Method<&cLuxGuiHandler::SetCameraTextureSettings>("void SetCameraTextureSettings(const tString&in asName, float afFOV, float afNearPlane, float afFarPlane)");
+  binding.Adapter<[](cLuxGuiHandler* self, const tString& name, const hpl::script::ScriptMatrix& mtx) {
+    self->SetCameraTextureMatrix(name, mtx);
+  }>("void SetCameraTextureMatrix(const tString&in asName, const cMatrixf&in a_mtxCamera)");
+  binding.Method<&cLuxGuiHandler::DestroyCameraTexture>("void DestroyCameraTexture(const tString&in asName)");
+  binding.Method<&cLuxGuiHandler::AttachCameraTextureToEntity>("void AttachCameraTextureToEntity(const tString&in asName, iLuxEntity@ apEnt)");
 }
 
 void cLuxHeadTracker::Reflect(IReflection& context) {
@@ -134,6 +144,14 @@ void cLuxInputHandler::Reflect(IReflection& context) {
   auto binding = context.Class<cLuxInputHandler>("cLuxInputHandler");
   context.Function<[](){ return Interface<cLuxBase>::Get()->mpInputHandler; }>("cLuxInputHandler@ cLux_GetInputHandler()");
   binding.Method<&cLuxInputHandler::SetRumble>("void SetRumble(int alDevice, float afStrength, float afDuration)");
+  binding.Method<&cLuxInputHandler::LoadKeyConfig>("void LoadKeyConfig()");
+  // Look input reaches the scripts with the player's inversion applied; states that
+  // move an object with the mouse ask this to undo it.
+  binding.Method<&cLuxInputHandler::GetInvertMouse>("bool IsYAxisInverted()");
+  binding.Method<&cLuxInputHandler::GetGamepadWasLastDeviceUsed>("bool GetGamepadWasLastDeviceUsed()");
+#ifdef USE_GAMEPAD
+  binding.Method<&cLuxInputHandler::IsGamepadPresent>("bool IsGamepadConnected()");
+#endif
   binding.Method<&cLuxInputHandler::GetSmoothMouse>("bool GetSmoothMouse()");
   binding.Method<&cLuxInputHandler::GetLatestKeyPressed>("const tString& GetLatestKeyPressed()");
   binding.Method<&cLuxInputHandler::SetSmoothMouse>("void SetSmoothMouse(bool abX)");
@@ -151,6 +169,18 @@ void cLuxMusicHandler::Reflect(IReflection& context) {
   }>("void Play(const tString &in asFile, bool abLoop, float afVolume, float afFreq, float afVolumeFadeTime, "
      "float afFreqFadeTime, int alPrio, bool abResume, bool abSpecialEffect)");
   binding.Method<&cLuxMusicHandler::Stop>("void Stop(float afFadeTime, int alPrio)");
+  binding.Adapter<[](cLuxMusicHandler* h, script::tID id, int trackPrio, int musicPrio, const tString& file, float volume, float fadeIn, float fadeOut) {
+    cLuxMusicDynamicTrack track;
+    track.mlEntityID = (int)id.mlValue;
+    track.mlTrackPrio = trackPrio;
+    track.mlMusicPrio = musicPrio;
+    track.msFile = file;
+    track.mfVolume = volume;
+    track.mfFadeInTime = fadeIn;
+    track.mfFadeOutTime = fadeOut;
+    h->AddDynamicTrack(track);
+  }>("void AddDynamicTrack(tID a_idEntity, int alTrackPrio, int alMusicPrio, const tString&in asFile, float afVolume, float afFadeInTime, float afFadeOutTime)");
+  binding.Adapter<[](cLuxMusicHandler* h, script::tID id) { h->RemoveDynamicTrack((int)id.mlValue); }>("void RemoveDynamicTrack(tID a_idEntity)");
 }
 
 void cLuxPlayer::Reflect(IReflection& context) {
@@ -325,6 +355,7 @@ void iLuxAchievementHandler::Reflect(IReflection& context) {
 void iLuxEntityComponent::Reflect(IReflection& context) {
   auto binding = context.Class<iLuxEntityComponent>("iLuxEntityComponent");
   binding.Method<&iLuxEntityComponent::GetEntity>("iLuxEntity@ GetEntity()");
+  binding.Method<&iLuxEntityComponent::GetType>("eLuxEntityComponentType GetType()");
 }
 
 void ReflectLux(IReflection& context) {
@@ -343,6 +374,16 @@ void ReflectLux(IReflection& context) {
   cLuxDialogHandler::Reflect(context);
   cLuxEntityComponentIterator::Reflect(context);
   cLuxGuiHandler::Reflect(context);
+  {
+    using hpl3script::cScriptStringSet;
+    auto binding = context.Existing<cScriptStringSet>("cScriptStringSet");
+    binding.Adapter<[](cScriptStringSet* s, const tString& x) { s->values.insert(x); }>("void Add(const tString &in asStr)");
+    binding.Adapter<[](cScriptStringSet* s, const tString& x) { s->values.erase(x); }>("void Erase(const tString &in asStr)");
+    binding.Adapter<[](cScriptStringSet* s, const tString& x) { return s->values.contains(x); }>("bool Exists(const tString &in asStr)");
+    binding.Adapter<[](cScriptStringSet* s, const tString& x) { return (int)s->values.count(x); }>("int Count(const tString &in asStr)");
+    binding.Adapter<[](cScriptStringSet* s) { s->values.clear(); }>("void Clear()");
+    binding.Adapter<[](cScriptStringSet* s) { return (int)s->values.size(); }>("int Size()");
+  }
   cLuxHeadTracker::Reflect(context);
   cLuxCritter::Reflect(context);
   cLuxBackboneTail::Reflect(context);

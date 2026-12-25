@@ -2,7 +2,6 @@
     <Remove Category="Entities" ID="268468200" Name="ThermalLight_3" />
     <Remove Category="Entities" ID="268468202" Name="PointLight_4" />
     <Remove Category="Entities" ID="268468207" Name="PointLight_37" />
-    <Remove Category="Entities" ID="268468211" Name="ControlBoardTentacle_Left_DrainLight" />
     <Remove Category="Entities" ID="268468227" Name="PointLight_96" />
     <Remove Category="Entities" ID="268468228" Name="PointLight_10" />
     <Remove Category="Entities" ID="268468231" Name="CatwalkLight_4" />
@@ -10,7 +9,6 @@
     <Remove Category="Entities" ID="268468240" Name="ElevatedPlatformLight_2" />
     <Remove Category="Entities" ID="268468241" Name="PointLight_43" />
     <Remove Category="Entities" ID="268468243" Name="StairsLight_3" />
-    <Remove Category="Entities" ID="268468244" Name="ControlBoardTentacle_Right_DrainLight" />
     <Remove Category="Entities" ID="268468250" Name="StaircaseLight_2_Shadow" />
     <Remove Category="Entities" ID="268468251" Name="CatwalkLight_3" />
     <Remove Category="Entities" ID="268468253" Name="CatwalkLight_Ambiance_1" />
@@ -268,14 +266,8 @@
     <Modify Category="Entities" ID="268468401" Name="Billboard_120">
         <SetAttr ConnectLight="EmergencyHubRoomLamp_9_AreaLight_1" />
     </Modify>
-    <Modify Category="Entities" ID="268468414" Name="Billboard_15">
-        <SetAttr ConnectLight="" />
-    </Modify>
     <Modify Category="Entities" ID="268468420" Name="Billboard_117">
         <SetAttr ConnectLight="EmergencyHubRoomLamp_7_AreaLight_1" />
-    </Modify>
-    <Modify Category="Entities" ID="268468429" Name="Billboard_10">
-        <SetAttr ConnectLight="" />
     </Modify>
     <Modify Category="Entities" ID="268468436" Name="Billboard_119">
         <SetAttr ConnectLight="EmergencyHubRoomLamp_10_AreaLight_1" />

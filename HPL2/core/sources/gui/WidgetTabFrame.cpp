@@ -118,7 +118,7 @@ namespace hpl
 
 	//-------------------------------------------------------------------
 
-	void cWidgetTabLabel::OnDraw(float afTimeStep, cGuiClipRegion* apClipRegion)
+	void cWidgetTabLabel::OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		cWidgetTabFrame* pTabFrame = mpParentTab->mpParentTabFrame;
 		cVector3f vTextPos = GetGlobalPosition() + cVector3f(pTabFrame->mfTextLeftPadding,2,0.1f);
@@ -353,7 +353,7 @@ namespace hpl
 
 	//-------------------------------------------------------------------
 
-	void cWidgetTab::OnDraw(float afTimeStep, cGuiClipRegion* apClipRegion)
+	void cWidgetTab::OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		DrawBordersAndCorners(mpParentTabFrame->mpGfxTabBG, 
 								mpParentTabFrame->mvGfxTabBorders, 

@@ -58,6 +58,9 @@ public:
     // close it: Render neither opens nor closes it, and only uses begin/end
     // around a refraction copy. The scene copy must already be initialized.
     bool shared = false;
+    // Shared with the mesh pass: this pass reports what it draws and which
+    // copies it made. Null: nothing else reads the copy.
+    class RefractionCopyTracker *copyTracker = nullptr;
   };
 
   bool Render(cGraphics::FrameContext *frame, RICmd *cmd, uint32_t frameIndex,

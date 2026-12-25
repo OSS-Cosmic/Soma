@@ -314,8 +314,8 @@
       "patch": "maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.map_delta",
       "target": "maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hpm",
       "added": 216,
-      "modified": 367,
-      "removed": 252
+      "modified": 365,
+      "removed": 250
     },
     {
       "patch": "maps/chapter01/01_03_upsilon_outside/01_03_upsilon_outside.map_delta",

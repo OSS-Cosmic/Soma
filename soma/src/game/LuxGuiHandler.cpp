@@ -84,6 +84,50 @@ void cLuxGuiHandler::OnMapLeave(cLuxMap* apMap)
 	for(auto& it : mmapPropGuis)
 		if(it.first.first == apMap) vKeys.push_back(it.first);
 	for(const tPropGuiKey& key : vKeys) DestroyPropGui(key);
+	std::erase_if(mvCameraTextures, [&](auto& pTexture) { return pTexture->GetMap() == apMap; });
+}
+
+//-----------------------------------------------------------------------
+
+cLuxGuiCameraTexture* cLuxGuiHandler::GetCameraTexture(const tString& asName)
+{
+	for(auto& pTexture : mvCameraTextures)
+		if(pTexture->GetName() == asName) return pTexture.get();
+	return NULL;
+}
+
+void cLuxGuiHandler::CreateCameraTexture(const tString& asName, const cVector2l& avSize, unsigned int alFrameRate, float afFOV, float afNear, float afFar)
+{
+	cLuxMap* pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
+	if(pMap==NULL) return;
+	DestroyCameraTexture(asName);
+	cLuxGuiCameraTexture::cCameraSettings settings;
+	settings.mvSize = avSize;
+	settings.mlFrameRate = (int)alFrameRate;
+	settings.mfFOV = cMath::ToRad(afFOV);
+	settings.mfNear = afNear;
+	settings.mfFar = afFar;
+	mvCameraTextures.push_back(std::make_unique<cLuxGuiCameraTexture>(asName, pMap, settings));
+}
+
+void cLuxGuiHandler::SetCameraTextureSettings(const tString& asName, float afFOV, float afNear, float afFar)
+{
+	if(auto* pTexture = GetCameraTexture(asName)) pTexture->SetCameraSettings(cMath::ToRad(afFOV), afNear, afFar);
+}
+
+void cLuxGuiHandler::SetCameraTextureMatrix(const tString& asName, const cMatrixf& a_mtxCamera)
+{
+	if(auto* pTexture = GetCameraTexture(asName)) pTexture->SetMatrix(a_mtxCamera);
+}
+
+void cLuxGuiHandler::DestroyCameraTexture(const tString& asName)
+{
+	std::erase_if(mvCameraTextures, [&](auto& pTexture) { return pTexture->GetName() == asName; });
+}
+
+void cLuxGuiHandler::AttachCameraTextureToEntity(const tString& asName, iLuxEntity* apEntity)
+{
+	if(auto* pTexture = GetCameraTexture(asName)) pTexture->SetAttachedTo(apEntity);
 }
 
 //-----------------------------------------------------------------------
@@ -256,13 +300,15 @@ void cLuxGuiHandler::DestroyAllPropGuis(bool abExit)
 {
 	// Exit: the frame deferral is not flushed before the resource managers are
 	// destroyed, so release the screens directly once the GPU is idle.
-	if(abExit && mmapPropGuis.empty()==false)
+	if(abExit && (mmapPropGuis.empty()==false || mvCameraTextures.empty()==false))
 	{
 		cGraphics* pGraphics = Interface<cGraphics>::Get();
 		pGraphics->device.queues[RI_QUEUE_GRAPHICS].waitIdle(&pGraphics->device);
 		for(auto& it : mmapPropGuis)
 			if(it.second.mpScreen) it.second.mpScreen->SetReleaseImmediately();
+		for(auto& pTexture : mvCameraTextures) pTexture->SetReleaseImmediately();
 	}
+	mvCameraTextures.clear();
 	while(mmapPropGuis.empty()==false)
 	{
 		const tPropGuiKey key = mmapPropGuis.begin()->first;
@@ -498,5 +544,6 @@ void cLuxGuiHandler::OnDraw(float afFrameTime)
 	for(cImGui* pImGui : mvScriptImGuis) pImGui->DrawAll();
 
 	RunPropGuis(afFrameTime);
+	for(auto& pTexture : mvCameraTextures) pTexture->Update();
 }
 

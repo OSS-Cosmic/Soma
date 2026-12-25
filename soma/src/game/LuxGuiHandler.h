@@ -12,9 +12,11 @@ namespace hpl { class IReflection; }
 // it supplies the default widget data (SetDefaultData).
 
 #include <map>
+#include <memory>
 #include <utility>
 
 #include "LuxBase.h"
+#include "LuxGuiCameraTexture.h"
 #include "LuxScriptObject.h"
 
 namespace hpl { class cImGui; class cGuiSet; }
@@ -75,9 +77,18 @@ public:
 	bool SetPropGuiFocused(iLuxEntity* apEntity, bool abX, bool abShowMouse);
 	bool IsPropGuiFocused(iLuxEntity* apEntity);
 
-	/** Destroys the map's screens. The next map's already exist by now: it is loaded first. */
+	///////////////////////////////
+	// Camera textures (Gui_CreateCameraTexture): pictures of the current map for
+	// the GUIs. They belong to the map they were created in.
+	void CreateCameraTexture(const tString& asName, const cVector2l& avSize, unsigned int alFrameRate, float afFOV, float afNear, float afFar);
+	void SetCameraTextureSettings(const tString& asName, float afFOV, float afNear, float afFar);
+	void SetCameraTextureMatrix(const tString& asName, const cMatrixf& a_mtxCamera);
+	void DestroyCameraTexture(const tString& asName);
+	void AttachCameraTextureToEntity(const tString& asName, iLuxEntity* apEntity);
+
+	/** Destroys the map's screens and camera textures. The next map's already exist by now: it is loaded first. */
 	void OnMapLeave(cLuxMap* apMap);
-	/** Must run before maps are deleted without being left. abExit: the GPU deferral is no longer flushed. */
+	/** Screens and camera textures of all maps. Must run before maps are deleted without being left. abExit: the GPU deferral is no longer flushed. */
 	void DestroyAllPropGuis(bool abExit = false);
 	/** The prop screens and which of them has the input (LuxScriptState.cpp). */
 	void SerializeState(cLuxStateArchive &ar);
@@ -115,6 +126,7 @@ private:
 	cPropGui* GetPropGui(iLuxEntity* apEntity);
 	void RunPropGuis(float afFrameTime);
 	void DestroyPropGui(const tPropGuiKey& aKey);
+	cLuxGuiCameraTexture* GetCameraTexture(const tString& asName);
 
 	/** apVirtualPos: the mouse in the ImGui's virtual space (a screen's local position); NULL maps the HUD. */
 	void SendInput(cImGui* apImGui, const cVector2f* apVirtualPos = NULL, const cVector2f& avVirtualRel = 0);
@@ -127,6 +139,7 @@ private:
 	cImGui* mpPrevInputFocusImGui;
 	std::vector<cImGui*> mvScriptImGuis;
 	tPropGuiMap mmapPropGuis;
+	std::vector<std::unique_ptr<cLuxGuiCameraTexture>> mvCameraTextures;
 	bool mbGameHudInputFocus;
 	bool mbShowMouse;
 

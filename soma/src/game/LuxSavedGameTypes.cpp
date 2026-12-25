@@ -365,6 +365,30 @@ void cLuxMusicHandler_SaveData::FromMusicHandler(cLuxMusicHandler *apMusic)
 		mvMusic[i].mfVolume = apMusic->mvGameMusic[i].mfVolume;
 		mvMusic[i].mbSpecialEffect = apMusic->mvGameMusic[i].mbSpecialEffect;
 	}
+
+	///////////////////
+	// Volume
+	cMusicHandler *pHandler = apMusic->mpMusicHandler;
+	mfVolumeMul = pHandler->GetVolumeMul();
+	mfVolumeMulGoal = pHandler->GetVolumeMulGoal();
+	mfVolumeMulSpeed = pHandler->GetVolumeMulSpeed();
+
+	///////////////////
+	// Dynamic tracks
+	std::vector<cLuxMusicDynamicTrack> vTracks = apMusic->mvDynamicTracks;
+	mbTrackPlaying = apMusic->mPlayingTrack.msFile != "";
+	if(mbTrackPlaying) vTracks.insert(vTracks.begin(), apMusic->mPlayingTrack);
+	mvTracks.Resize(vTracks.size());
+	for(size_t i=0; i<vTracks.size(); ++i)
+	{
+		mvTracks[i].mlEntityID = vTracks[i].mlEntityID;
+		mvTracks[i].mlTrackPrio = vTracks[i].mlTrackPrio;
+		mvTracks[i].mlMusicPrio = vTracks[i].mlMusicPrio;
+		mvTracks[i].msFile = vTracks[i].msFile;
+		mvTracks[i].mfVolume = vTracks[i].mfVolume;
+		mvTracks[i].mfFadeInTime = vTracks[i].mfFadeInTime;
+		mvTracks[i].mfFadeOutTime = vTracks[i].mfFadeOutTime;
+	}
 }
 
 //-----------------------------------------------------------------------
@@ -405,6 +429,29 @@ void cLuxMusicHandler_SaveData::ToMusicHandler(cLuxMap *apMap, cLuxMusicHandler 
 		apMusic->mvGameMusic[i].mfVolume = mvMusic[i].mfVolume;
 		apMusic->mvGameMusic[i].mbSpecialEffect = mvMusic[i].mbSpecialEffect;
 	}
+
+	///////////////////
+	// Volume
+	apMusic->mpMusicHandler->SetVolumeMul(mfVolumeMul);
+	apMusic->mpMusicHandler->FadeVolumeMul(mfVolumeMulGoal, mfVolumeMulSpeed);
+
+	///////////////////
+	// Dynamic tracks
+	apMusic->mvDynamicTracks.clear();
+	apMusic->mPlayingTrack = cLuxMusicDynamicTrack();
+	for(size_t i=0; i<mvTracks.Size(); ++i)
+	{
+		cLuxMusicDynamicTrack track;
+		track.mlEntityID = mvTracks[i].mlEntityID;
+		track.mlTrackPrio = mvTracks[i].mlTrackPrio;
+		track.mlMusicPrio = mvTracks[i].mlMusicPrio;
+		track.msFile = mvTracks[i].msFile;
+		track.mfVolume = mvTracks[i].mfVolume;
+		track.mfFadeInTime = mvTracks[i].mfFadeInTime;
+		track.mfFadeOutTime = mvTracks[i].mfFadeOutTime;
+		if(i==0 && mbTrackPlaying)	apMusic->mPlayingTrack = track;
+		else						apMusic->mvDynamicTracks.push_back(track);
+	}
 }
 
 //-----------------------------------------------------------------------
@@ -415,6 +462,18 @@ kSerializeVar(mfVolume, eSerializeType_Float32)
 kSerializeVar(mbLoop, eSerializeType_Bool)
 kSerializeVar(mbResume, eSerializeType_Bool)
 kSerializeVar(mbSpecialEffect, eSerializeType_Bool)
+kEndSerialize()
+
+//-----------------------------------------------------------------------
+
+kBeginSerializeBase(cLuxMusicHandler_Track_SaveData)
+kSerializeVar(mlEntityID, eSerializeType_Int32)
+kSerializeVar(mlTrackPrio, eSerializeType_Int32)
+kSerializeVar(mlMusicPrio, eSerializeType_Int32)
+kSerializeVar(msFile, eSerializeType_String)
+kSerializeVar(mfVolume, eSerializeType_Float32)
+kSerializeVar(mfFadeInTime, eSerializeType_Float32)
+kSerializeVar(mfFadeOutTime, eSerializeType_Float32)
 kEndSerialize()
 
 //-----------------------------------------------------------------------
@@ -430,6 +489,13 @@ kSerializeVar(mbCurrentMusicLoop, eSerializeType_Bool)
 kSerializeVar(mlCurrentMaxPrio, eSerializeType_Int32)
 
 kSerializeClassContainer(mvMusic,  cLuxMusicHandler_Music_SaveData, eSerializeType_Class)
+
+kSerializeVar(mfVolumeMul, eSerializeType_Float32)
+kSerializeVar(mfVolumeMulGoal, eSerializeType_Float32)
+kSerializeVar(mfVolumeMulSpeed, eSerializeType_Float32)
+
+kSerializeVar(mbTrackPlaying, eSerializeType_Bool)
+kSerializeClassContainer(mvTracks,  cLuxMusicHandler_Track_SaveData, eSerializeType_Class)
 kEndSerialize()
 
 //-----------------------------------------------------------------------

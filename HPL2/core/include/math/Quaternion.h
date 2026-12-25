@@ -30,24 +30,24 @@ namespace hpl {
 	{
 	public:
 		static void Reflect(hpl::IReflection& context);
-		cVector3<float> v;
+		cVector3f v;
 		float w;
 		
 		cQuaternion();
-		cQuaternion(float afAngle, const cVector3<float> &avAxis);
+		cQuaternion(float afAngle, const cVector3f &avAxis);
 		cQuaternion(float afW, float afX, float afY, float afZ);
-		cQuaternion(const cMatrix<float> &a_mtxRot);
+		cQuaternion(const cMatrixf &a_mtxRot);
 
 		void Normalize();
-		void ToRotationMatrix(cMatrix<float> &a_mtxDest) const;
-		void FromRotationMatrix(const cMatrix<float> &a_mtxRot);
+		void ToRotationMatrix(cMatrixf &a_mtxDest) const;
+		void FromRotationMatrix(const cMatrixf &a_mtxRot);
 
 		/**
 		 * Set the quaternion from and angle and axis.
 		 * \param afAngle 
 		 * \param &avAxis MUST be unit length!
 		 */
-		void FromAngleAxis(float afAngle, const cVector3<float> &avAxis);
+		void FromAngleAxis(float afAngle, const cVector3f &avAxis);
 
 
 		cQuaternion operator+(const cQuaternion &aqB) const;

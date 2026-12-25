@@ -31,6 +31,7 @@
 #include "LuxEntityScript.h"
 #include "LuxArea.h"
 #include "LuxProp.h"
+#include "scene/LensFlare.h"
 #include "LuxProp_Script.h"
 #include "LuxCritter.h"
 #include "LuxMap.h"
@@ -224,8 +225,10 @@ void SetInteractionDisabled(iLuxEntity *e, bool b) { if (Ent(e)) e->SetInteracti
 void SetPlayerInteractCallback(iLuxEntity *e, const std::string &f, bool remove) {
   if (Ent(e)) e->SetPlayerInteractCallback(f, remove);
 }
-void SetPlayerLookAtCallback(iLuxEntity *e, const std::string &f, bool remove, bool, bool, float, float) {
-  if (Ent(e)) e->SetPlayerLookAtCallback(f, remove);
+void SetPlayerLookAtCallback(iLuxEntity *e, const std::string &f, bool remove, bool center, bool ray, float maxDistance, float delay) {
+  if (!Ent(e)) return;
+  e->SetPlayerLookAtCallback(f, remove);
+  e->SetPlayerLookAtChecks(center, ray, maxDistance, delay);
 }
 bool HasPlayerInteractCallback(iLuxEntity *e) { return Ent(e) && e->HasPlayerInteractCallback(); }
 
@@ -288,6 +291,9 @@ iLight *PropGetLightFromName(iLuxEntity *e, const std::string &asName) {
 }
 cBillboard *PropGetBillboardFromName(iLuxEntity *e, const std::string &asName) {
   return AsProp(e) ? FindPart(AsProp(e)->GetBillboards(), e->GetName(), asName) : nullptr;
+}
+cLensFlare *PropGetLensFlareFromName(iLuxEntity *e, const std::string &asName) {
+  return AsProp(e) ? FindPart(AsProp(e)->GetLensFlares(), e->GetName(), asName) : nullptr;
 }
 
 // Retail iLuxEntity::CheckIsOnScreen (0xb39d40): in the view frustum and, with
@@ -406,6 +412,7 @@ iPhysicsJoint *IdJoint(uint64_t alId) {
 }
 iLuxEntity *IdCritter(uint64_t alId) { return LuxToCritter(IdEntity(alId)); }
 iLuxEntity *IdArea(uint64_t alId) { return AsArea(IdEntity(alId)); }
+iLuxEntity *IdAgent(uint64_t alId) { return ScriptAgent(IdEntity(alId)); }
 iLuxEntity *ToProp(iLuxEntity *e) { return AsProp(e); }
 iLuxEntity *ToArea(iLuxEntity *e) { return AsArea(e); }
 iLuxEntity *ToLiquidArea(iLuxEntity *e) {
@@ -475,8 +482,8 @@ void PropSetGuiCacheAtScreenSize(iLuxEntity *, float) {}
 
 // ------------------------------------------------------------------ socket attachments
 // iLuxEntity::AttachToSocket / UpdateEntityAttachment / RemoveEntityAttachment
-// (retail 0xb36590 / 0xb3a880 / 0xb26390). The port's meshes keep sockets as
-// bones named "Socket_<name>"; the attached entity follows the bone's world
+// (retail 0xb36590 / 0xb3a880 / 0xb26390). A socket is a node of the .ent
+// or a bone named "Socket_<name>"; the attached entity follows its world
 // matrix (plus the offset it had when attached, unless snapped).
 // The child owns its attachment. Every active child follows the socket,
 // including props with no script to call UpdateEntityAttachment explicitly.
@@ -502,18 +509,15 @@ Attachment *FindAttachment(iLuxEntity *child) {
   return nullptr;
 }
 
-cBoneState *FindSocketBone(iLuxEntity *apParent, const tString &asSocket) {
+cNode3D *FindSocket(iLuxEntity *apParent, const tString &asSocket) {
   cMeshEntity *pMesh = Ent(apParent) ? apParent->GetMeshEntity() : nullptr;
-  if (!pMesh) return nullptr;
-  if (cBoneState *b = pMesh->GetBoneStateFromName("Socket_" + asSocket)) return b;
-  if (cBoneState *b = pMesh->GetBoneStateFromName("socket_" + asSocket)) return b;
-  return pMesh->GetBoneStateFromName(asSocket);
+  return pMesh ? pMesh->GetSocket(asSocket) : nullptr;
 }
 void AttachToSocket(iLuxEntity *e, iLuxEntity *apParent, const std::string &asSocket, bool abUseRotation,
                     bool abSnapToParent, bool) {
   if (!Ent(e) || !Ent(apParent)) return;
-  cBoneState *pBone = FindSocketBone(apParent, asSocket);
-  if (!pBone) {
+  cNode3D *pSocket = FindSocket(apParent, asSocket);
+  if (!pSocket) {
     HPL_Error("Game", false, "AttachToSocket: '%s' has no socket '%s'", apParent->GetName().c_str(), asSocket.c_str());
     return;
   }
@@ -526,7 +530,7 @@ void AttachToSocket(iLuxEntity *e, iLuxEntity *apParent, const std::string &asSo
   att->msSocket = asSocket;
   att->mbUseRotation = abUseRotation;
   att->m_mtxOffset = abSnapToParent ? cMatrixf::Identity
-      : cMath::MatrixMul(cMath::MatrixInverse(pBone->GetWorldMatrix()), static_cast<cMatrixf>(GetMatrix(e)));
+      : cMath::MatrixMul(cMath::MatrixInverse(pSocket->GetWorldMatrix()), static_cast<cMatrixf>(GetMatrix(e)));
   att->Update(0);
 }
 // Retail global Entity_AttachToSocket(name, parent, socket, useRotation, snap).
@@ -535,7 +539,7 @@ bool EntityAttachToSocketByName(const std::string &asName, const std::string &as
   cLuxMap *m = CurrentMap();
   iLuxEntity *e = m ? m->GetEntityByName(asName) : nullptr;
   iLuxEntity *pParent = m ? m->GetEntityByName(asParent) : nullptr;
-  if (!e || !pParent || !FindSocketBone(pParent, asSocket)) {
+  if (!e || !pParent || !FindSocket(pParent, asSocket)) {
     HPL_Error("Game", false, "Entity_AttachToSocket: could not attach '%s' to socket '%s' of '%s'", asName.c_str(), asSocket.c_str(),
           asParent.c_str());
     return false;
@@ -553,12 +557,12 @@ void Attachment::Update(float) {
   if (mlParentId == -1) return;
   cLuxMap *map = mpEntity->GetMap();
   auto *parent = map ? map->GetEntityByID(mlParentId) : nullptr;
-  auto *bone = parent ? FindSocketBone(parent, msSocket) : nullptr;
-  if (!bone) {
+  auto *socket = parent ? FindSocket(parent, msSocket) : nullptr;
+  if (!socket) {
     mlParentId = -1;
     return;
   }
-  cMatrixf mtx = cMath::MatrixMul(bone->GetWorldMatrix(), m_mtxOffset);
+  cMatrixf mtx = cMath::MatrixMul(socket->GetWorldMatrix(), m_mtxOffset);
   if (!mbUseRotation) {
     cMatrixf own = GetMatrix(mpEntity);
     own.SetTranslation(mtx.GetTranslation());
@@ -698,12 +702,30 @@ cSoundEntity *IdSoundEntity(uint64_t alId) {
   }
   return nullptr;
 }
+cParticleSystem *IdParticleSystem(uint64_t alId) {
+  cLuxMap *m = CurrentMap();
+  if (!m || !m->GetWorld()) return nullptr;
+  for (cParticleSystem *p : m->GetWorld()->GetParticleSystems()) {
+    if ((uint64_t)(uintptr_t)p == alId) return p;
+  }
+  return nullptr;
+}
 cBillboard *IdBillboard(uint64_t alId) {
   const hpl::script::tID id(alId);
   cLuxMap *m = CurrentMap();
   if (!m || !id.IsValid() || !m->GetWorld()) return nullptr;
   for (cBillboard *b : m->GetWorld()->GetBillboards()) {
     if ((uint64_t)(uintptr_t)b == id.mlValue) return b;
+  }
+  return nullptr;
+}
+
+cLensFlare *IdLensFlare(uint64_t alId) {
+  const hpl::script::tID id(alId);
+  cLuxMap *m = CurrentMap();
+  if (!m || !id.IsValid() || !m->GetWorld()) return nullptr;
+  for (cLensFlare *f : m->GetWorld()->GetLensFlares()) {
+    if ((uint64_t)(uintptr_t)f == id.mlValue) return f;
   }
   return nullptr;
 }
@@ -861,6 +883,7 @@ void iLuxEntity::Reflect(IReflection &context) {
     b.Adapter<&hpl3script::PlaySound>("cSoundEntity@ PlaySound(const tString&in asName, const tString&in asFile, bool abRemoveWhenDone, bool abAttach)");
     b.Adapter<&hpl3script::CreateParticleSystem>("cParticleSystem@ CreateParticleSystem(const tString&in asName, const tString&in asFile, bool abRemoveWhenDone, bool abAttach)");
     b.Adapter<&hpl3script::IsLookedAtByPlayer>("bool IsLookedAtByPlayer()");
+    b.Adapter<[](iLuxEntity* e, bool x) { e->SetForceLookAtCheck(x); }>("void SetForceLookAtCheck(bool abX)");
     b.Adapter<&hpl3script::SetMaxInteractDistance>("void SetMaxInteractDistance(float afX)");
     b.Adapter<&hpl3script::GetMaxInteractDistance>("float GetMaxInteractDistance()");
     b.Adapter<&hpl3script::SetInteractionDisabled>("void SetInteractionDisabled(bool abX)");
@@ -925,6 +948,7 @@ void iLuxEntity::Reflect(IReflection &context) {
     b.Adapter<&hpl3script::PropGetEffectsAlpha>("float GetEffectsAlpha()");
     b.Adapter<&hpl3script::PropGetCurrentAnimationState>("cAnimationState@ GetCurrentAnimationState()");
     b.Adapter<&hpl3script::PropGetLightFromName>("iLight@ GetLightFromName(const tString&in asName)");
+    b.Adapter<&hpl3script::PropGetLensFlareFromName>("cLensFlare@ GetLensFlareFromName(const tString&in asName)");
     b.Adapter<&hpl3script::PropGetBillboardFromName>("cBillboard@ GetBillboardFromName(const tString&in asName)");
     if (name == "cLuxProp") {
       b.Adapter<&hpl3script::PropMoveLinearTo>("void MoveLinearTo(const cVector3f&in avGoal, float afAcc, float afMaxSpeed, float afSlowdownDist, bool abResetSpeed, const tString&in asCallback=\"\")");
@@ -989,10 +1013,13 @@ void iLuxEntity::Reflect(IReflection &context) {
   context.Function<&hpl3script::IdProp>("cLuxProp@ cLux_ID_Prop(tID aID)");
   context.Function<&hpl3script::IdArea>("cLuxArea@ cLux_ID_Area(tID aID)");
   context.Function<&hpl3script::IdCritter>("cLuxCritter@ cLux_ID_Critter(tID aID)");
+  context.Function<&hpl3script::IdAgent>("cLuxAgent@ cLux_ID_Agent(tID aID)");
   context.Function<&hpl3script::IdBody>("iPhysicsBody@ cLux_ID_Body(tID a_idBody)");
   context.Function<&hpl3script::IdJoint>("iPhysicsJoint@ cLux_ID_Joint(tID a_idJoint)");
   context.Function<&hpl3script::IdSoundEntity>("cSoundEntity@ cLux_ID_SoundEntity(tID a_idSoundEntity)");
   context.Function<&hpl3script::IdBillboard>("cBillboard@ cLux_ID_Billboard(tID aID)");
+  context.Function<&hpl3script::IdParticleSystem>("cParticleSystem@ cLux_ID_ParticleSystem(tID aID)");
+  context.Function<&hpl3script::IdLensFlare>("cLensFlare@ cLux_ID_LensFlare(tID aID)");
   context.Function<&hpl3script::IdLight>("iLight@ cLux_ID_Light(tID aID)");
   context.Function<&hpl3script::ToProp>("cLuxProp@ cLux_ToProp(iLuxEntity @apEntity)");
   context.Function<&hpl3script::ToArea>("cLuxArea@ cLux_ToArea(iLuxEntity @apEntity)");

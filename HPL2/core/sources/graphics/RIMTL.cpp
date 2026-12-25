@@ -920,6 +920,11 @@ int RIMTL_CreateTexture(struct RIDevice &device, const struct RITextureDesc &des
                desc.height, desc.format);
     return RI_FAIL;
   }
+  // Only copies write such a texture, and those are tracked, so encoders need
+  // not declare it. Attachments and storage images stay declared.
+  if (!(usage & (MTLC_TEXTURE_USAGE_RENDER_TARGET | MTLC_TEXTURE_USAGE_SHADER_WRITE)) &&
+      device.mtl.residency && !mtlc_residency_set_is_nil(device.mtl.residency->set))
+    RIMTL_ResidencyAdd(device, out.mtl.texture.obj);
   out.mtl.width = desc.width;
   out.mtl.height = desc.height;
   out.mtl.depth = (uint16_t)(desc.depth ? desc.depth : 1);
@@ -934,9 +939,15 @@ int RIMTL_CreateTexture(struct RIDevice &device, const struct RITextureDesc &des
 }
 
 void RIMTL_DisposeTexture(struct RIDevice &device, struct RITexture &texture) {
-  (void)device;
-  if (!mtlc_texture_is_nil(texture.mtl.texture) && !texture.mtl.borrowed)
+  if (!mtlc_texture_is_nil(texture.mtl.texture) && !texture.mtl.borrowed) {
+    RIMTLResidency *r = device.mtl.residency;
+    if (r && r->index.count(texture.mtl.texture.obj)) {
+      RIMTL_ResidencyRemove(device, texture.mtl.texture.obj);
+      // A bindless slot may still name it: that table declares it again.
+      ++r->textureRemovals;
+    }
     mtlc_texture_release(texture.mtl.texture);
+  }
   texture.mtl.texture = mtlc_texture_from_id(nullptr);
 }
 

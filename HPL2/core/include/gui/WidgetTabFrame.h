@@ -64,7 +64,7 @@ namespace hpl
 
 		bool OnGetUINavFocus(const cGuiMessageData& aData);
 
-		void OnDraw(float afTimeStep, cGuiClipRegion* apClipRegion);
+		void OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion);
 		void OnLoadGraphics();
 
 		///////////////////////////
@@ -118,7 +118,7 @@ namespace hpl
 
 		void OnInit();
 
-		void OnDraw(float afTimeStep, cGuiClipRegion* apClipRegion);
+		void OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion);
 
 		void OnLoadGraphics();
 

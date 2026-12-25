@@ -4,6 +4,7 @@
 #include "gui/ImGui.h"
 
 #include "graphics/FontData.h"
+#include "graphics/Image.h"
 #include "gui/Gui.h"
 #include "gui/GuiGfxElement.h"
 #include "gui/GuiSet.h"
@@ -138,14 +139,12 @@ namespace hpl {
 	void cImGui::DrawAll()
 	{
 		if(mpSet == nullptr) return;
-		// The set's child clip regions live until its next render, so they are
-		// made again for every replay.
-		std::vector<cGuiClipRegion*> vRegions(mvClipRects.size(), nullptr);
-		auto region = [&](int alIdx) -> cGuiClipRegion* {
-			return alIdx < 0 ? mpSet->GetBaseClipRegion() : vRegions[alIdx];
+		std::vector<cGuiClipRegion> vRegions(mvClipRects.size());
+		auto region = [&](int alIdx) {
+			return alIdx < 0 ? cGuiClipRegion() : vRegions[alIdx];
 		};
 		for(size_t i = 0; i < mvClipRects.size(); ++i)
-			vRegions[i] = region(mvClipRects[i].mlParent)->CreateChild(mvClipRects[i].mvPos, mvClipRects[i].mvSize);
+			vRegions[i] = region(mvClipRects[i].mlParent).Intersect(mvClipRects[i].mvPos, mvClipRects[i].mvSize);
 
 		for(const cDrawInstance& inst : mvDrawInstances)
 		{
@@ -156,7 +155,7 @@ namespace hpl {
 				mpSet->DrawGfx(inst.mpGfx, inst.mvPos, inst.mvSize, inst.mColor, inst.mMaterial, inst.mfAngle, inst.mbCustomPivot,
 							   inst.mvPivot);
 		}
-		mpSet->SetCurrentClipRegion(mpSet->GetBaseClipRegion());
+		mpSet->SetCurrentClipRegion(cGuiClipRegion());
 	}
 
 	void cImGui::DestroyAssets()
@@ -169,6 +168,11 @@ namespace hpl {
 				if(gfx.second) mpGui->DestroyGfx(gfx.second);
 		}
 		m_mapGfx.clear();
+		if(mpGui)
+		{
+			for(auto& gfx : mvSpecialGfx) mpGui->DestroyGfx(gfx.mpGfx);
+		}
+		mvSpecialGfx.clear();
 		m_mapFonts.clear();
 	}
 
@@ -628,6 +632,16 @@ namespace hpl {
 	{
 		if(mpGui == nullptr) return nullptr;
 		const tString& sFile = aGfx.msFile;
+		if(aGfx.mType == eImGuiGfx_Special && sFile.empty()==false)
+		{
+			Image* pImage = mpGui->UseSpecialTexture(sFile);
+			if(pImage == nullptr) return nullptr;
+			for(auto& gfx : mvSpecialGfx)
+				if(gfx.mpImage.Get() == pImage && gfx.mMaterial == aGfx.mMaterial) return gfx.mpGfx;
+			cGuiGfxElement* pSpecial = mpGui->CreateGfxTexture(pImage, false, aGfx.mMaterial);
+			mvSpecialGfx.push_back({RetainResource(pImage), aGfx.mMaterial, pSpecial});
+			return pSpecial;
+		}
 		tString sKey = sFile + "|" + cString::ToString((int)aGfx.mType) + "|" + cString::ToString((int)aGfx.mMaterial);
 		auto it = m_mapGfx.find(sKey);
 		if(it != m_mapGfx.end()) return it->second;
@@ -636,11 +650,6 @@ namespace hpl {
 		if(sFile.empty())
 		{
 			pGfx = mpGui->CreateGfxFilledRect(cColor(1, 1), aGfx.mMaterial, false);
-		}
-		else if(aGfx.mType == eImGuiGfx_Special)
-		{
-			// Render-target textures registered by name; not supported yet.
-			pGfx = nullptr;
 		}
 		else
 		{
@@ -654,7 +663,7 @@ namespace hpl {
 				if(pGfx == nullptr) pGfx = mpGui->CreateGfxTexture(sFile, aGfx.mMaterial, eTextureType_2D, cColor(1, 1), false, false);
 			}
 		}
-		if(pGfx == nullptr && aGfx.mType != eImGuiGfx_Special)
+		if(pGfx == nullptr)
 		{
 			HPL_Warning("Gui", false, "ImGui '%s': could not load gfx '%s'", msName.c_str(), sFile.c_str());
 			// Retail cImGui::GetGfx falls back to the filled rect.

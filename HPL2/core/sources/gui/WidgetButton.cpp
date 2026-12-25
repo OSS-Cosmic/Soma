@@ -135,7 +135,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cWidgetButton::OnDraw(float afTimeStep, cGuiClipRegion *apClipRegion)
+	void cWidgetButton::OnDraw(float afTimeStep, const cGuiClipRegion& aClipRegion)
 	{
 		cVector3f vOffset = 0;
 		if(mbPressed) vOffset = mpSkin->GetAttribute(eGuiSkinAttribute_ButtonPressedContentOffset);
