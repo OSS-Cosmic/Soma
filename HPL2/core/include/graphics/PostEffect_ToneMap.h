@@ -30,6 +30,7 @@
 #include "resources/ResourceBase.h"
 
 #include <map>
+#include <random>
 
 namespace hpl {
   class IReflection;
@@ -63,6 +64,8 @@ private:
     RIProgram m_blurProgram;       // posteffect_bloomhdr_blur.frag
     // 16^3 identity grading table, bound whenever no grading LUT is active.
     std::optional<cTexture> m_identityLut;
+    // Film grain noise, tiling. Empty when the game data lacks it: no grain.
+    SharedResourceHandle<Image> m_noiseImage;
 };
 
 class cPostEffect_ToneMap : public iPostEffect {
@@ -94,6 +97,15 @@ public:
         float mfBloomWidth = 128.0f;
         cColor mBloomTint = cColor(1.0f, 1.0f);
         float mfBloomFalloff = 0.5f;
+        template <class A> void SerializeState(A &ar) {
+            ar.Var("Key", mfKey);
+            ar.Var("GammaCorrection", mfGammaCorrection);
+            ar.Var("FilmGrain", mfFilmGrainIntensity);
+            ar.Var("BrightPass", mfBrightPass);
+            ar.Var("BloomWidth", mfBloomWidth);
+            ar.Var("BloomTint", mBloomTint);
+            ar.Var("BloomFalloff", mfBloomFalloff);
+        }
     };
     const ScriptParams &GetScriptParams() const { return mScriptParams; }
     void SetScriptParams(const ScriptParams &aParams) { mScriptParams = aParams; }
@@ -122,6 +134,8 @@ private:
     // Renders the bloom levels from the HDR input; false if not available.
     bool RenderBloom(const PostEffectRenderCtx &ctx);
     void DestroyBloomTargets();
+    void UpdateFilmGrain(float afFrameTime);
+    void RandomizeGrainTransform();
 
     // HPL3 tone map bloom (posteffect_tonemapping_frag.hpsl UseBloom):
     // levels at 1/4, 1/8 and 1/16 of the viewport, each blurred through its
@@ -132,6 +146,12 @@ private:
     PostEffectColorTarget m_bloomScratch[kBloomLevels];
     uint32_t m_bloomW = 0;
     uint32_t m_bloomH = 0;
+
+    // Film grain: the noise blends from transform 0 to 1 as mfGrainT passes
+    // from one integer to the next. xy: offset, zw: sign of the scale.
+    float m_grainTransform[2][4] = {{1, 1, 1, 1}, {1, 1, 1, 1}};
+    float mfGrainT = -1.0f; // < 0: not started
+    std::minstd_rand mGrainRandom; // own stream: leaves the game's rand() alone
 
     float mfExposure = 0.0f;
     float mfKey;

@@ -43,6 +43,7 @@
 #include "LuxEffectHandler.h"
 #include "LuxMapHandler.h"
 #include "LuxVoiceHandler.h"
+#include "LuxFmodEventSystem.h"
 
 
 
@@ -120,6 +121,23 @@ unsigned int cLuxMap::GetCollideFlag(const tString& asGroupName)
 		it = m_mapCollideGroups.insert({sGroup, lFlag}).first;
 	}
 	return bExclude ? ~it->second : it->second;
+}
+
+void cLuxMap::AddStaticCollideGroup(const tString& asGroupName, const std::vector<iPhysicsBody*>& avBodies)
+{
+	if(asGroupName!="" && avBodies.empty()==false) mvStaticCollideGroups.push_back({asGroupName, avBodies});
+}
+
+// Groups are numbered by first use, and saves hold the resulting flags of the
+// props. Static bodies come last, so that they do not change those numbers.
+void cLuxMap::ApplyStaticCollideGroups()
+{
+	for(const auto &group : mvStaticCollideGroups)
+	{
+		const unsigned int lFlags = GetCollideFlag(group.first);
+		for(iPhysicsBody *pBody : group.second) pBody->SetCollideFlags(lFlags);
+	}
+	mvStaticCollideGroups.clear();
 }
 
 void cLuxMap::SetPlayerTerrainCollision(bool abX)
@@ -244,6 +262,8 @@ bool cLuxMap::LoadFromFile(const tString & asFile, bool abLoadEntities)
 
 	mpPhysicsWorld = mpWorld->GetPhysicsWorld();
 
+	ApplyStaticCollideGroups();
+
 	if(abLoadEntities) AfterWorldLoadEntitySetup();
 
 	SetupScriptClass();
@@ -259,7 +279,15 @@ bool cLuxMap::LoadFromFile(const tString & asFile, bool abLoadEntities)
 namespace {
 	// Retail SOMA keeps an entity named "Camera" that follows the player camera;
 	// scripts look it up by name (PlayerState_InteractiveCameraAnimation sets its
-	// matrix every frame). This stand-in has no body and is never saved.
+	// matrix every frame) and attach particle systems to it. This stand-in has no
+	// body and is never saved.
+	class cLuxCameraProxyEntity : public iEntity3D
+	{
+	public:
+		cLuxCameraProxyEntity() : iEntity3D("Camera") {}
+		tString GetEntityType(){ return "CameraProxy"; }
+	};
+
 	class cLuxCameraProxy : public iLuxEntity
 	{
 	public:
@@ -268,13 +296,20 @@ namespace {
 		bool OnInteract(iPhysicsBody *apBody, const cVector3f &avPos){ return false; }
 		void GiveDamage(float afAmount, int alStrength){}
 		eLuxFocusCrosshair GetFocusCrosshair(iPhysicsBody *apBody, const cVector3f &avPos){ return eLuxFocusCrosshair_Default; }
-		iEntity3D* GetAttachEntity(){ return NULL; }
+		iEntity3D* GetAttachEntity(){ FollowCamera(); return &mEntity; }
 		iLuxEntity_SaveData* CreateSaveData(){ return NULL; }
 		int GetBodyNum(){ return 0; }
 		iPhysicsBody* GetBody(int alIdx){ return NULL; }
 	protected:
 		void OnConnectionStateChange(iLuxEntity *apEntity, int alState){}
-		void OnUpdate(float afTimeStep){}
+		void OnUpdate(float afTimeStep){ FollowCamera(); }
+	private:
+		void FollowCamera()
+		{
+			cMatrixf mtxCamera;
+			if(iLuxProp::GetPlayerAttachMatrix("Camera", mtxCamera)) mEntity.SetMatrix(mtxCamera);
+		}
+		cLuxCameraProxyEntity mEntity;
 	};
 }
 
@@ -342,13 +377,19 @@ void cLuxMap::OnLeave(bool abRunScript)
 
 void cLuxMap::StopSoundscapes()
 {
-	if(auto *system = Interface<iSoundEventSystem>::Get())
-		for(auto &entry : mBackgrounds) system->DestroyEvent(entry.second.event, false);
-	mBackgrounds.clear();
-	for(auto &entry : mActiveSpots)
-		if(auto *sound = mpWorld->GetSoundEntity(entry.first)) sound->SetActive(false);
-	mActiveSpots.clear();
-	mlCurrentRoom = -1;
+	auto *system = Interface<iSoundEventSystem>::Get();
+	for(auto &level : mvSoundscapeLevels)
+	{
+		if(level.background.event && system) system->DestroyEvent(level.background.event, false);
+		for(const tString &name : level.inside)
+			if(auto *sound = mpWorld->GetSoundEntity(name)) sound->SetActive(false);
+		level = SoundscapeLevel();
+	}
+	if(system)
+		for(auto &old : mvOldBackgrounds) system->DestroyEvent(old.event, false);
+	mvOldBackgrounds.clear();
+	mvInsideRooms.clear();
+	mSoundscapePick.fill(-1);
 }
 
 // Retail cLuxSoundscapeHandler::UpdateCharBodyAreas: unlike the background sound,
@@ -368,6 +409,43 @@ void cLuxMap::UpdateSoundPrefix()
 
 //-----------------------------------------------------------------------
 
+bool cLuxMap::GetRoomContains(const cLuxSoundscapeRoom& aRoom, const cVector3f& avPos)
+{
+	auto *area = static_cast<iLuxArea*>(GetEntityByID(aRoom.id, eLuxEntityType_Area));
+	if(!area || !area->IsActive() || !area->GetBody()) return false;
+	const auto local = cMath::MatrixMul(cMath::MatrixInverse(area->GetBody()->GetLocalMatrix()), avPos);
+	const auto half = area->GetSize() * 0.5f;
+	return std::abs(local.x) <= half.x && std::abs(local.y) <= half.y && std::abs(local.z) <= half.z;
+}
+
+// The areas the camera is in, in the order they were entered.
+void cLuxMap::UpdateInsideRooms()
+{
+	const cVector3f listener = Interface<cLuxBase>::Get()->mpPlayer->GetCamera()->GetPosition();
+	std::erase_if(mvInsideRooms, [&](int i){ return GetRoomContains(mvRooms[i], listener)==false; });
+	for(int i = 0; i < (int)mvRooms.size(); ++i)
+		if(std::find(mvInsideRooms.begin(), mvInsideRooms.end(), i)==mvInsideRooms.end() && GetRoomContains(mvRooms[i], listener))
+			mvInsideRooms.push_back(i);
+}
+
+// Of the areas the camera is in, the one with the highest priority sets the reverb. The one entered
+// first wins a tie. Outside every area there is none.
+void cLuxMap::UpdateReverb()
+{
+	auto *system = dynamic_cast<cLuxFmodEventSystem*>(Interface<iSoundEventSystem>::Get());
+	if(!system) return;
+
+	const cLuxSoundscapeRoom *best = nullptr;
+	for(int i : mvInsideRooms)
+		if(mvRooms[i].reverb >= 0 && (!best || mvRooms[i].reverbPriority > best->reverbPriority)) best = &mvRooms[i];
+	if(!best) system->SetReverb(0, 1, 1);
+	else system->SetReverb(best->reverb, best->reverbAmount, best->reverbFade);
+}
+
+//-----------------------------------------------------------------------
+
+// Retail cLuxSoundscapeHandler::UpdateActiveAreas. Every level has its own background sound and sound
+// entities. As there, BG_FadeInTime is also the time the old sound fades out; BG_FadeOutTime is unused.
 void cLuxMap::UpdateSoundscapes(float dt)
 {
 	if(mvRooms.empty()) return;
@@ -375,111 +453,118 @@ void cLuxMap::UpdateSoundscapes(float dt)
 	if(!system) return;
 
 	const cVector3f listener = Interface<cLuxBase>::Get()->mpPlayer->GetCamera()->GetPosition();
-	int next = -1;
-	float smallest = 0;
-	for(int i = 0; i < (int)mvRooms.size(); ++i)
+	std::vector<cLuxSoundscapeLayer> layers;
+	for(const auto &room : mvRooms) layers.push_back(room.layer);
+	const tLuxSoundscapePick pick = LuxPickSoundscapes(layers, mvInsideRooms);
+	if(pick != mSoundscapePick)
 	{
-		const auto &room = mvRooms[i];
-		auto *area = static_cast<iLuxArea*>(GetEntityByID(room.id, eLuxEntityType_Area));
-		if(!area || !area->IsActive() || !area->GetBody()) continue;
-		const auto local = cMath::MatrixMul(cMath::MatrixInverse(area->GetBody()->GetLocalMatrix()), listener);
-		const auto half = area->GetSize() * 0.5f;
-		if(std::abs(local.x) > half.x || std::abs(local.y) > half.y || std::abs(local.z) > half.z) continue;
-		const float size = half.x * half.y * half.z;
-		if(next < 0 || room.priority > mvRooms[next].priority ||
-		   (room.priority == mvRooms[next].priority && size < smallest))
-		{
-			next = i;
-			smallest = size;
-		}
+		mSoundscapePick = pick;
+		for(int i = 0; i < glLuxSoundscapeLevels; ++i)
+			SetSoundscapeLevel(mvSoundscapeLevels[i], pick[i] < 0 ? nullptr : &mvRooms[pick[i]],
+							   LuxSoundscapeParentVolume(layers, pick, i), listener);
 	}
 
-	if(next != mlCurrentRoom)
+	auto update = [&](Background &bg)
 	{
-		const auto *old = mlCurrentRoom < 0 ? nullptr : &mvRooms[mlCurrentRoom];
-		const auto *room = next < 0 ? nullptr : &mvRooms[next];
-		mlCurrentRoom = next;
-		auto missing = [this](const tString &name) {
-			if(mMissingSounds.insert(name).second)
-				HPL_Warning("Game", false, "Missing soundscape event or entity '%s'", name.c_str());
-		};
-		if(old && !old->background.empty())
-		{
-			auto it = mBackgrounds.find(old->background);
-			if(it != mBackgrounds.end())
-			{
-				auto &bg = it->second;
-				bg.target = 0;
-				bg.rate = old->fadeOut > 0 ? bg.volume / old->fadeOut : 0;
-			}
-		}
-		if(room && !room->background.empty())
-		{
-			auto it = mBackgrounds.find(room->background);
-			if(it == mBackgrounds.end())
-			{
-				if(auto *event = system->CreateEvent(room->background, false))
-				{
-					event->SetPosition(listener);
-					event->SetVolume(0);
-					event->Start();
-					it = mBackgrounds.emplace(room->background, Background{event, 0, 0, 0}).first;
-				}
-				else missing(room->background);
-			}
-			if(it != mBackgrounds.end())
-			{
-				auto &bg = it->second;
-				bg.target = room->volume;
-				bg.rate = room->fadeIn > 0 ? std::abs(bg.target - bg.volume) / room->fadeIn : 0;
-			}
-		}
-
-		// Diff by name so adjacent rooms sharing a waterfall keep its playback cursor.
-		std::map<tString, float> desired;
-		auto include = [&](const tStringVec &names, float fadeIn, float fadeOut) {
-			for(const auto &name : names)
-			{
-				if(!desired.emplace(name, fadeOut).second || mActiveSpots.count(name)) continue;
-				if(auto *sound = mpWorld->GetSoundEntity(name))
-				{
-					sound->SetActive(true);
-					sound->FadeIn(fadeIn > 0 ? 1 / fadeIn : 0);
-				}
-				else missing(name);
-			}
-		};
-		if(room) include(room->inside, room->spotIn, room->spotOut);
-		if(old) include(old->outside, old->spotIn, old->spotOut);
-		for(const auto &spot : mActiveSpots)
-			if(!desired.count(spot.first))
-				if(auto *sound = mpWorld->GetSoundEntity(spot.first))
-					sound->FadeOut(spot.second > 0 ? 1 / spot.second : 0);
-		mActiveSpots.swap(desired);
-	}
-
-	for(auto it = mBackgrounds.begin(); it != mBackgrounds.end(); )
-	{
-		auto &bg = it->second;
 		const float step = bg.rate * dt;
 		if(bg.rate == 0 || std::abs(bg.target - bg.volume) <= step) bg.volume = bg.target;
 		else bg.volume += bg.target > bg.volume ? step : -step;
-		if(bg.volume == 0 && bg.target == 0)
-		{
-			system->DestroyEvent(bg.event, false);
-			it = mBackgrounds.erase(it);
-			continue;
-		}
 		bg.event->SetPosition(listener);
 		bg.event->SetVolume(bg.volume);
-		++it;
+	};
+	for(auto &level : mvSoundscapeLevels)
+		if(level.background.event) update(level.background);
+	for(size_t i = 0; i < mvOldBackgrounds.size();)
+	{
+		update(mvOldBackgrounds[i]);
+		if(mvOldBackgrounds[i].volume > 0){ ++i; continue; }
+		system->DestroyEvent(mvOldBackgrounds[i].event, false);
+		mvOldBackgrounds.erase(mvOldBackgrounds.begin() + i);
 	}
+}
+
+void cLuxMap::SetSoundscapeLevel(SoundscapeLevel &level, const cLuxSoundscapeRoom *room, float parentVolume, const cVector3f &listener)
+{
+	auto missing = [this](const tString &name) {
+		if(mMissingSounds.insert(name).second)
+			HPL_Warning("Game", false, "Missing soundscape event or entity '%s'", name.c_str());
+	};
+
+	////////////////////////
+	// Background sound
+	Background &bg = level.background;
+	const tString name = room ? room->background : tString();
+	if(bg.event && name == level.name && room->volume == level.volume && bg.event->IsPlaying())
+	{
+		bg.target = room->volume * parentVolume;
+		bg.rate = room->transitionSpeed;
+	}
+	else
+	{
+		const float fadeTime = name.empty() ? level.fadeTime : room->fadeIn;
+		if(bg.event)
+		{
+			bg.target = 0;
+			bg.rate = fadeTime > 0 ? bg.volume / fadeTime : 0;
+			mvOldBackgrounds.push_back(bg);
+		}
+		bg = Background();
+		level.name = name;
+		if(!name.empty())
+		{
+			level.volume = room->volume;
+			level.fadeTime = fadeTime;
+			bg.event = Interface<iSoundEventSystem>::Get()->CreateEvent(name, false);
+			if(bg.event)
+			{
+				bg.target = room->volume * parentVolume;
+				bg.rate = fadeTime > 0 ? bg.target / fadeTime : 0;
+				bg.event->SetPosition(listener);
+				bg.event->SetVolume(0);
+				bg.event->Start();
+			}
+			else missing(name);
+		}
+	}
+
+	////////////////////////
+	// Sound entities: heard only inside the area, or only outside it.
+	if(room){ level.spotIn = room->spotIn; level.spotOut = room->spotOut; }
+	const tStringVec inside = room ? room->inside : tStringVec();
+	const tStringVec outside = room ? room->outside : tStringVec();
+	auto fade = [&](const tStringVec &names, const tStringVec &skip, bool in, bool activate) {
+		for(const tString &sName : names)
+		{
+			if(std::find(skip.begin(), skip.end(), sName) != skip.end()) continue;
+			auto *sound = mpWorld->GetSoundEntity(sName);
+			if(!sound){ missing(sName); continue; }
+			const float time = in ? level.spotIn : level.spotOut;
+			const float speed = time > 0 ? 1 / time : 0;
+			if(activate) sound->SetActive(true);
+			if(in) sound->FadeIn(speed);
+			else sound->FadeOut(speed);
+		}
+	};
+	fade(level.inside, inside, false, false);
+	fade(inside, level.inside, true, true);
+	fade(level.outside, outside, true, false);
+	fade(outside, level.outside, false, false);
+	level.inside = inside;
+	level.outside = outside;
+}
+
+//-----------------------------------------------------------------------
+
+float cLuxMap::GetElapsedTime(int alTimeStamp) const
+{
+	return (float)(mlTimeStamp - alTimeStamp) / (float)Interface<cEngine>::Get()->GetUpdatesPerSec();
 }
 
 //-----------------------------------------------------------------------
 
 void cLuxMap::Update(float afTimeStep)
 {
+	++mlTimeStamp;
 	UpdateCheckCommentaryIconActive(afTimeStep);
     UpdateDissolveEntities(afTimeStep);
 	UpdateTimers(afTimeStep);
@@ -520,7 +605,9 @@ void cLuxMap::Update(float afTimeStep)
 
 	UpdateLampLightConnections(afTimeStep);
 	UpdateSoundPrefix();
+	UpdateInsideRooms();
 	UpdateSoundscapes(afTimeStep);
+	UpdateReverb();
 
 	RunUpdateCallback(afTimeStep);
 	hpl3script::DeliverGameplayPhysicsQueries(this);

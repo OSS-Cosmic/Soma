@@ -40,7 +40,7 @@ SLANG_PUBLIC struct StandardCullCandidate {
     SLANG_PUBLIC uint  renderFlags;     // eRenderableFlag_* | kStandardCullStaticBit
     SLANG_PUBLIC uint  visibilityKey;   // camera HiZ pass only; 0 for shadow tiles
     SLANG_PUBLIC uint  cullFlags;       // kStandardCullFlag*
-    // Instance-count word for a host-built command (Hybrid and translucent).
+    // Instance-count word for a host-built command (translucent).
     // Zero selects GPU command generation at tile.indirectBase + local for
     // the Standard opaque visibility passes. Shadows ignore this field.
     SLANG_PUBLIC uint  commandWordOffset;

@@ -161,6 +161,8 @@ namespace hpl {
 		bool mbStream;
 		bool mbStopDisabled;
 
+		float mfMuffle;
+
 		cSoundPauseState mPause;
 
 		iSoundEntryCallback *mpCallback;
@@ -259,6 +261,9 @@ namespace hpl {
 		int FadeGlobalSpeed(float afDestSpeed, float afSpeed,tFlag mAffectedTypes, int alId, bool abDestroyIdAtDest);
 
 		float GetGlobalVolume(eSoundEntryType aType);
+		/** Gain above 5 kHz of world sound files, 1 is unfiltered. Sound events are filtered by their system. */
+		void SetWorldMuffle(float afGainHF){ mfWorldMuffle = afGainHF; }
+		float GetWorldMuffle() const { return mfWorldMuffle; }
 		float GetGlobalSpeed(eSoundEntryType aType);
 
 		cMultipleSettingsHandler* GetGlobalVolumeSettingsHandler(){ return &mGlobalVolumeHandler;}
@@ -292,6 +297,7 @@ namespace hpl {
 		
 		bool mbSilent;
 		bool mbGamePaused;
+		float mfWorldMuffle = 1;
 
 		cWorld *mpWorld;
 

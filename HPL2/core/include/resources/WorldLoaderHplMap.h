@@ -20,6 +20,7 @@
 #ifndef HPL_WORLD_LOADER_HPL_MAP_H
 #define HPL_WORLD_LOADER_HPL_MAP_H
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -29,6 +30,7 @@
 #include "resources/ResourcesTypes.h"
 #include "resources/ResourceBase.h"
 #include "scene/SceneTypes.h"
+#include "scene/Decal.h"
 #include "graphics/GraphicsTypes.h"
 #include "physics/PhysicsTypes.h"
 
@@ -97,7 +99,7 @@ namespace hpl {
 	// 219676938: terrain patches share one blended composite material with
 	//            world-xz UVs.
 	// 219676939: static objects take their bodies from the .ent beside the mesh.
-	#define MAP_CACHE_FORMAT_VERSION			219676939
+	#define MAP_CACHE_FORMAT_VERSION			219676940
 	
 	//----------------------------------------
 	
@@ -197,7 +199,8 @@ namespace hpl {
 		 */
 		static bool BuildHpmTerrain(cResources* apResources, cGraphics* apGraphics,
 									tinyxml2::XMLElement* apTerrain, const tWString& asMapFile,
-									bool abFastLoad, std::vector<cHpmTerrainPatch>& avPatches);
+									bool abFastLoad, std::vector<cHpmTerrainPatch>& avPatches,
+									cHpmDdsImage* apHeightMap = nullptr);
 
 	private:
 		bool LoadHpmAsHplMap(const tWString& asFile, tinyxml2::XMLDocument& aDoc);
@@ -216,6 +219,8 @@ namespace hpl {
 							cRenderableContainer_BoxTree *apContainer);
 		void CreateTerrain(	tinyxml2::XMLElement* apXmlContents, tMeshEntityList& alstMeshEntities,
 							cRenderableContainer_BoxTree *apContainer);
+		// TDecal elements of the terrain's Sections. afHeight takes world x, z.
+		void CreateTerrainDecals(tinyxml2::XMLElement* apTerrain, const std::function<float(float, float)>& afHeight);
 		// The per-pixel blended terrain material (null when the base material
 		// is missing). Fills avPhysicsMaterials per input material.
 		static SharedResourceHandle<cMaterial> CreateTerrainMaterial(cResources* apResources, cGraphics* apGraphics,
@@ -224,7 +229,7 @@ namespace hpl {
 							const std::vector<cHpmDdsImage>& avBlendLayers, int alSize, int alSizeZ,
 							float afUnitSize, std::vector<tString>& avPhysicsMaterials);
 		void AddStaticMeshEntity(cMeshEntity* apMeshEntity, bool abCollides, tMeshEntityList& alstMeshEntities,
-								cRenderableContainer_BoxTree *apContainer);
+								cRenderableContainer_BoxTree *apContainer, int alDecalCategory=eDecalReceiver_Static);
 		void CreateDecal(	tinyxml2::XMLElement* apElement, tMeshEntityList& alstMeshEntities,
 							cRenderableContainer_BoxTree *apDecalContainer);
 		void CreateStaticObjectCombo(tinyxml2::XMLElement* apElement, tMeshEntityList& alstMeshEntities,

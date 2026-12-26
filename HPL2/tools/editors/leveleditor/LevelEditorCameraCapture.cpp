@@ -287,7 +287,7 @@ void cLevelEditorCameraCapture::Pump(float afFrameTime)
 		// values (posteffect_tonemap.frag.slang does the linearToSRGB), and the
 		// editor pane stores them raw too — an SRGB attachment here would encode a
 		// second time and wash the capture out relative to the viewport. Same size
-		// for every warm frame, so HybridViewportState::Update never recreates
+		// for every warm frame, so StandardViewportState::Update never recreates
 		// (which would reset the temporal history we are accumulating).
 		if(!CreateViewportColorTexture(&pGfx->device, (uint32_t)pJob->mlWidth, (uint32_t)pJob->mlHeight,
 									   RI_FORMAT_RGBA8_UNORM,

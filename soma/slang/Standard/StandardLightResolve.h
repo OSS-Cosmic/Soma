@@ -22,6 +22,14 @@ static const uint kStandardLightSlotBits = 30u;
 static const uint kStandardLightTypePoint = 0u;
 static const uint kStandardLightTypeSpot = 1u;
 static const uint kStandardLightTypeArea = 2u;
+// Splits an index over points, spots, areas (RcLightList.h).
+void standardLocalLight(uint index, out uint type, out uint slot)
+{
+    const uint np = gPerFrame.pointLightCount, ns = gPerFrame.spotLightCount;
+    type = index < np ? kStandardLightTypePoint
+                      : index < np + ns ? kStandardLightTypeSpot : kStandardLightTypeArea;
+    slot = index - (index < np ? 0u : index < np + ns ? np : np + ns);
+}
 
 [vk::binding(0,2)] Texture2D<float4> standardColorInput;
 [vk::binding(1,2)] Texture2D<float4> standardPositionInput;
@@ -63,45 +71,74 @@ float standardLobeVisibility(StandardLightLobe lobe, float3 dir)
     return lerp(top, bottom, f.y);
 }
 
-// The lobe at `pixel`: the half-resolution taps that lie on this surface, as
-// standardRcIndirect picks them.
-StandardLightLobe standardRcLightLobe(uint2 pixel, float depth, float3 normal)
+// The half-resolution taps around `pixel` that lie on its surface. The light
+// lobe and the indirect upsample both blend these, so they are found once.
+struct StandardRcTaps
 {
-    StandardLightLobe lobe;
-    for (uint i = 0; i < kRcVisBins; ++i) lobe.bins[i] = 0.0f;
-    for (uint i = 0; i < kRcVisSuns; ++i) lobe.sun[i] = 0.0f;
+    int2 q[4];
+    float4 diffuse[4]; // gRcIndirect layer 0: rgb irradiance, a = view depth
+    float weight[4];   // 0: the tap is not on this surface
+    float total;
+    int nearest;       // the valid tap nearest in depth; -1 when there is none
+};
+
+StandardRcTaps standardRcTaps(uint2 pixel, float depth, float3 normal)
+{
+    StandardRcTaps taps;
     uint w, h, layers;
     gRcIndirect.GetDimensions(w, h, layers);
     float2 at = (float2(pixel) + 0.5f) * 0.5f - 0.5f;
     int2 base = int2(floor(at));
     float2 f = at - float2(base);
     float tolerance = depth * 0.02f + 0.02f;
-    float total = 0;
-    uint4 nearest = uint4(0xffffffffu);
+    taps.total = 0;
+    taps.nearest = -1;
     float nearestError = 1e30f;
     [unroll]
-    for (uint t = 0; t < 4; ++t)
+    for (uint i = 0; i < 4; ++i)
     {
-        int2 c = int2(t & 1u, t >> 1u);
+        int2 c = int2(i & 1u, i >> 1u);
         int2 q = clamp(base + c, int2(0), int2(int(w) - 1, int(h) - 1));
-        float tapDepth = gRcIndirect.Load(int4(q, 0, 0)).a;
-        if (tapDepth <= 0) continue;
-        uint4 packed = gRcLightLobe.Load(int3(q, 0));
-        float error = abs(tapDepth - depth);
-        if (error < nearestError) { nearestError = error; nearest = packed; }
+        float4 v = gRcIndirect.Load(int4(q, 0, 0));
+        taps.q[i] = q;
+        taps.diffuse[i] = v;
+        taps.weight[i] = 0;
+        if (v.a <= 0) continue;
+        float error = abs(v.a - depth);
+        if (error < nearestError) { nearestError = error; taps.nearest = int(i); }
         float2 b = lerp(1 - f, f, float2(c));
         float wt = max(b.x * b.y, 1e-3f) * rcEdgeWeight(error, tolerance)
                  * rcEdgeWeight(1 - dot(gRcIndirect.Load(int4(q, 1, 0)).xyz, normal), 0.5f);
         if (!(wt > 0)) continue;
+        taps.weight[i] = wt;
+        taps.total += wt;
+    }
+    return taps;
+}
+
+// The lobe over `taps`; the nearest tap's when none passes the edge test.
+StandardLightLobe standardRcLightLobe(StandardRcTaps taps)
+{
+    StandardLightLobe lobe;
+    for (uint i = 0; i < kRcVisBins; ++i) lobe.bins[i] = 0.0f;
+    for (uint i = 0; i < kRcVisSuns; ++i) lobe.sun[i] = 0.0f;
+    [unroll]
+    for (uint t = 0; t < 4; ++t)
+    {
+        float wt = taps.weight[t];
+        if (!(wt > 0)) continue;
+        uint4 packed = gRcLightLobe.Load(int3(taps.q[t], 0));
         for (uint k = 0; k < kRcVisBins; ++k) lobe.bins[k] += wt * rcLobeBin(packed[k >> 2u], k & 3u);
         for (uint d = 0; d < kRcVisSuns; ++d) lobe.sun[d] += wt * rcLobeSun(packed[d]);
-        total += wt;
     }
-    bool blended = total > 1e-5f;
+    bool blended = taps.total > 1e-5f;
+    uint4 nearest = uint4(0xffffffffu);
+    if (!blended && taps.nearest >= 0)
+        nearest = gRcLightLobe.Load(int3(taps.q[taps.nearest], 0));
     for (uint k = 0; k < kRcVisBins; ++k)
-        lobe.bins[k] = blended ? lobe.bins[k] / total : rcLobeBin(nearest[k >> 2u], k & 3u);
+        lobe.bins[k] = blended ? lobe.bins[k] / taps.total : rcLobeBin(nearest[k >> 2u], k & 3u);
     for (uint d = 0; d < kRcVisSuns; ++d)
-        lobe.sun[d] = blended ? lobe.sun[d] / total : rcLobeSun(nearest[d]);
+        lobe.sun[d] = blended ? lobe.sun[d] / taps.total : rcLobeSun(nearest[d]);
     return lobe;
 }
 // Per-pixel traced visibility (RC/RcDirect.cs.slang): the pixel's word names
@@ -128,41 +165,28 @@ float standardDirectVisibility(uint word, float4 traced, uint id, float lobe, fl
 // specular radiance along the reflection vector.
 [vk::binding(73,2)] Texture2DArray<float4> gRcIndirect;
 
-// Depth- and normal-aware upsample of gRcIndirect to `pixel`: the bilinear
-// taps that lie on this surface. Returns diffuse (rgb) and specular.
-float3 standardRcIndirect(uint2 pixel, float depth, float3 normal, out float3 specular)
+// Depth- and normal-aware upsample of gRcIndirect over `taps`. Returns diffuse
+// (rgb) and specular; the nearest tap's when none passes the edge test.
+float3 standardRcIndirect(StandardRcTaps taps, out float3 specular)
 {
-    uint w, h, layers;
-    gRcIndirect.GetDimensions(w, h, layers);
-    float2 at = (float2(pixel) + 0.5f) * 0.5f - 0.5f;
-    int2 base = int2(floor(at));
-    float2 f = at - float2(base);
-    float tolerance = depth * 0.02f + 0.02f;
     float3 sum = float3(0), sumSpec = float3(0);
-    float total = 0;
-    // Fallback when no tap passes the edge test: the tap nearest in depth.
-    float3 nearest = float3(0), nearestSpec = float3(0);
-    float nearestError = 1e30f;
     [unroll]
     for (uint i = 0; i < 4; ++i)
     {
-        int2 c = int2(i & 1u, i >> 1u);
-        int2 q = clamp(base + c, int2(0), int2(int(w) - 1, int(h) - 1));
-        float4 v = gRcIndirect.Load(int4(q, 0, 0));
-        if (v.a <= 0) continue;
-        float3 spec = gRcIndirect.Load(int4(q, 2, 0)).rgb;
-        float error = abs(v.a - depth);
-        if (error < nearestError) { nearestError = error; nearest = v.rgb; nearestSpec = spec; }
-        float2 b = lerp(1 - f, f, float2(c));
-        float wt = max(b.x * b.y, 1e-3f) * rcEdgeWeight(error, tolerance)
-                 * rcEdgeWeight(1 - dot(gRcIndirect.Load(int4(q, 1, 0)).xyz, normal), 0.5f);
+        float wt = taps.weight[i];
         if (!(wt > 0)) continue;
-        sum += wt * v.rgb;
-        sumSpec += wt * spec;
-        total += wt;
+        sum += wt * taps.diffuse[i].rgb;
+        sumSpec += wt * gRcIndirect.Load(int4(taps.q[i], 2, 0)).rgb;
     }
-    specular = total > 1e-5f ? sumSpec / total : nearestSpec;
-    return total > 1e-5f ? sum / total : nearest;
+    if (taps.total > 1e-5f)
+    {
+        specular = sumSpec / taps.total;
+        return sum / taps.total;
+    }
+    specular = float3(0);
+    if (taps.nearest < 0) return float3(0);
+    specular = gRcIndirect.Load(int4(taps.q[taps.nearest], 2, 0)).rgb;
+    return taps.diffuse[taps.nearest].rgb;
 }
 #endif
 [vk::binding(12,2)] Texture2D<float> standardAmbientOcclusionInput;
@@ -184,11 +208,22 @@ struct LightAccum
 // Cheap test before a light is loaded whole: the surface is inside its reach
 // and does not face away from all of it. `reach` includes the emitter's own
 // half span: shading measures the radius from the emitter's nearest point.
-bool standardLightReaches(float3 lightPosition, float reach, float3 position, float3 N, float3 vertexN)
+bool standardLightReaches(float3 lightPosition, float reach, float3 position, float3 N, float3 vertexN, bool twoSided)
 {
     float3 to = lightPosition - position;
     float margin = 0.25f * reach;
-    return dot(to, to) < reach * reach && max(dot(to, N), dot(to, vertexN)) > -margin;
+    return dot(to, to) < reach * reach && (twoSided || max(dot(to, N), dot(to, vertexN)) > -margin);
+}
+
+// Light through leaves, cloth and flesh (deferred_light_frag.hpsl,
+// UseTranslucency): scattered light on the far side, plus a glow when looking
+// towards the light. Retail scales it by 0.5 * translucency^2 of the light,
+// and no shipped light changes that from 1.
+static const float kStandardTranslucency = 0.5f / 3.14159265f; // with the diffuse 1/pi
+float standardBackScatter(float3 N, float3 V, float3 L)
+{
+    float through = pow(saturate(-dot(V, L + N * 0.2f)), 16.0f);
+    return min(2.0f, through * 16.0f) + max(-dot(L, N), 0.0f);
 }
 
 void accumulateLight(inout LightAccum acc, SurfaceBRDF s, float3 V,
@@ -301,6 +336,14 @@ float4 standardLightPixel(V v)
 
     // The counts are slot capacities: holes and lights this renderer must not
     // draw carry radius 0.
+    float translucency = 0.0f;
+    if (position.w > 1.5f)
+    {
+        float4 map = sampleBindless2DGrad(material.translucencyTex, uv, uvDx, uvDy);
+        translucency = kStandardTranslucency * (material.translucencyInRed != 0u ? map.r : map.a);
+    }
+    const bool twoSided = translucency > 0.0f;
+
     LightAccum acc;
     acc.diffuse = float3(0.0f);
     acc.specular = float3(0.0f);
@@ -321,7 +364,8 @@ float4 standardLightPixel(V v)
     // unshadowed.
 #if defined(STANDARD_RC)
     float viewDepth = abs(mul(gPerFrame.viewMat, float4(surface.position, 1.0f)).z);
-    StandardLightLobe lobe = standardRcLightLobe(pixel, viewDepth, vertexNormalW);
+    StandardRcTaps rcTaps = standardRcTaps(pixel, viewDepth, vertexNormalW);
+    StandardLightLobe lobe = standardRcLightLobe(rcTaps);
     uint directWord = rcDirectPack(kRcDirectNone, kRcDirectNone, kRcDirectBitMask);
     float4 direct = float4(1.0f);
     float4 directRest = float4(1.0f, 0.0f, 1.0f, 1.0f);
@@ -334,7 +378,13 @@ float4 standardLightPixel(V v)
 #define STANDARD_LIGHT_VISIBILITY(light, id) \
     ((allCast || (light).castsShadow())      \
          ? standardDirectVisibility(directWord, direct, id, standardLobeVisibility(lobe, ls.dir), directRest) : 1.0f)
+    // The probes only know the side they are on: from behind, no ray means dark.
+#define STANDARD_BACK_VISIBILITY(light, id)                                                     \
+    ((allCast || (light).castsShadow())                                                         \
+         ? standardDirectVisibility(directWord, direct, id, dot(vertexNormalW, ls.dir) > 0.0f   \
+               ? standardLobeVisibility(lobe, ls.dir) : 0.0f, directRest) : 1.0f)
 #else
+#define STANDARD_BACK_VISIBILITY(light, id) 1.0f
 #define STANDARD_LIGHT_VISIBILITY(light, id) 1.0f
 #endif
     // Before a light is loaded whole: is the surface inside its reach, and
@@ -342,26 +392,28 @@ float4 standardLightPixel(V v)
     // the full list fail here). `span`: the emitter's half size.
 #define STANDARD_LIGHT_REACHES(list, at, span)                                                     \
     ((list)[at].radius > 0.0f &&                                                                   \
-     standardLightReaches((list)[at].position, (list)[at].radius + (span), surface.position, brdf.N, vertexNormalW))
+     standardLightReaches((list)[at].position, (list)[at].radius + (span), surface.position, brdf.N, vertexNormalW, twoSided))
     // One body for every local light, whichever list it comes from. `id`: its
     // index over points, spots, areas.
 #define STANDARD_SHADE_LOCAL_LIGHT(light, id)                                                        \
-    if ((light).radius > 0.0f && (light).sample(surface.position, footprint, ls)                   \
-        && dot(brdf.N, ls.dir) > 0.0f)                                                             \
+    if ((light).radius > 0.0f && (light).sample(surface.position, footprint, ls))                  \
     {                                                                                              \
-        float terminator = STANDARD_TERMINATOR(ls.dir);                                              \
+        float terminator = dot(brdf.N, ls.dir) > 0.0f ? STANDARD_TERMINATOR(ls.dir) : 0.0f;          \
         if (terminator > 0.0f)                                                                       \
             accumulateLight(acc, brdf, V, ls, terminator * STANDARD_LIGHT_VISIBILITY(light, id),     \
                             (light).getSpecularScale());                                             \
+        if (twoSided)                                                                                \
+            acc.diffuse += ls.Li * (translucency * standardBackScatter(brdf.N, V, ls.dir) * \
+                                    STANDARD_BACK_VISIBILITY(light, id));                            \
     }
 
-    // Local lights through the camera-centred world light grid (LightGridBuildPass,
-    // dispatched by cStandardRenderer before this pass): only the lights whose
-    // reach touches this pixel's cell. A cell that dropped lights over
-    // kLightsPerCellMax, or a pixel outside the grid, takes every light instead,
-    // so the sum stays exact either way.
+    // Local lights through a camera-centred grid: only the lights whose reach
+    // touches this pixel's cell. With the cascades, the lists they built this
+    // frame; otherwise LightGridBuildPass, dispatched by cStandardRenderer before
+    // this pass. A cell that dropped lights over its capacity, or a pixel outside
+    // the grid, takes every light instead, so the sum stays exact either way.
     const int3 gridCell = gridCellPos(surface.position, gPerFrame.lightGridOriginW, kLightGridUnit);
-    bool useGrid = standardLightCounts.useLightGrid != 0u &&
+    bool useGrid = standardLightCounts.useLightGrid == kStandardLightGridWorld &&
                    gridCellValid(gridCell, kLightGridDim);
     uint gridFlat = 0u;
     uint gridCount = 0u;
@@ -372,13 +424,31 @@ float4 standardLightPixel(V v)
         gridCount = min(lightGridUnpackCount(packed), kLightsPerCellMax);
         useGrid = !lightGridUnpackSaturated(packed);
     }
+#if defined(STANDARD_RC)
+    const bool cascadeLists = standardLightCounts.useLightGrid == kStandardLightGridCascades;
+    RcLightList cascadeList = {};
+    if (cascadeLists)
+    {
+        cascadeList = rcLightList(surface.position, 0u);
+        gridCount = cascadeList.count;
+        useGrid = !cascadeList.full;
+    }
+#endif
     if (useGrid)
     {
         for (uint k = 0u; k < gridCount; ++k)
         {
-            const uint id = BINDLESS_LIGHT_GRID_LIST(gridFlat * kLightsPerCellMax + k);
-            const uint slot = id & ((1u << kStandardLightSlotBits) - 1u);
-            const uint type = id >> kStandardLightSlotBits;
+            uint slot, type;
+#if defined(STANDARD_RC)
+            if (cascadeLists)
+                standardLocalLight(cascadeList.at(k), type, slot);
+            else
+#endif
+            {
+                const uint id = BINDLESS_LIGHT_GRID_LIST(gridFlat * kLightsPerCellMax + k);
+                slot = id & ((1u << kStandardLightSlotBits) - 1u);
+                type = id >> kStandardLightSlotBits;
+            }
             if (type == kStandardLightTypePoint)
             {
                 if (!STANDARD_LIGHT_REACHES(gPointLights, slot, gPointLights[slot].shapeHalfSpan())) continue;
@@ -423,6 +493,7 @@ float4 standardLightPixel(V v)
 #undef STANDARD_SHADE_LOCAL_LIGHT
 #undef STANDARD_LIGHT_REACHES
 #undef STANDARD_LIGHT_VISIBILITY
+#undef STANDARD_BACK_VISIBILITY
     // Directional (sun / moon) lights have their own visibility in the probes.
     for (uint i = 0u; i < gPerFrame.directionalLightCount; ++i)
     {
@@ -440,6 +511,8 @@ float4 standardLightPixel(V v)
         else if (casts)
             sunVisibility = lerp(1.0f, directRest.x, directRest.y);
         accumulateLight(acc, brdf, V, ls, terminator * sunVisibility, light.getSpecularScale());
+        if (twoSided && (!casts || gRc.directEnabled != 0u))
+            acc.diffuse += ls.Li * (translucency * standardBackScatter(brdf.N, V, ls.dir) * sunVisibility);
 #else
         // No tracer here: a shadow-casting sun would light every interior it
         // faces. Directional lights are ray-traced only (LightParameters.h),
@@ -451,7 +524,7 @@ float4 standardLightPixel(V v)
 #if defined(STANDARD_RC)
     // Screen-space AO supplies contact occlusion below the cascade cell size.
     float3 cascadeSpecular;
-    float3 indirect = standardRcIndirect(pixel, viewDepth, vertexNormalW, cascadeSpecular) * surfaceAo;
+    float3 indirect = standardRcIndirect(rcTaps, cascadeSpecular) * surfaceAo;
     // Indirect specular from the cascades along the reflection vector. Cubemap
     // materials already fold their reflection into the G-buffer colour.
     float3 indirectSpecular = float3(0);

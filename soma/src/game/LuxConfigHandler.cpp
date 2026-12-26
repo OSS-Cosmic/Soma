@@ -97,7 +97,6 @@ void cLuxConfigHandler::LoadMainConfig()
 	/////////////////////
 	// Graphics variables
 
-	mSettings.graphics.backend = RendererBackendFromString(Interface<cLuxBase>::Get()->mpMainConfig->GetString("Graphics", "RendererBackend", "standard"));
 	mSettings.graphics.upscaler.provider = SuperSamplingProviderFromString(Interface<cLuxBase>::Get()->mpMainConfig->GetString("Graphics", "SuperSamplingProvider", "off"));
 	mSettings.graphics.upscaler.quality = SuperSamplingQualityFromString(Interface<cLuxBase>::Get()->mpMainConfig->GetString("Graphics", "SuperSamplingQuality", "quality"));
 	mSettings.graphics.renderScale = NormalizeRenderScale(Interface<cLuxBase>::Get()->mpMainConfig->GetFloat("Graphics", "RenderScale", 1.0f));
@@ -256,7 +255,6 @@ void cLuxConfigHandler::SaveMainConfig()
 	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Screen","FullScreen", mSettings.display.fullscreen);
 	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("Screen","Vsync", mSettings.display.vsync);
 
-	Interface<cLuxBase>::Get()->mpMainConfig->SetString("Graphics", "RendererBackend", RendererBackendToString(mSettings.graphics.backend));
 
 	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("MapLoad","FastPhysicsLoad", mbFastPhysicsLoad);
 	Interface<cLuxBase>::Get()->mpMainConfig->SetBool("MapLoad","FastStaticLoad", mbFastStaticLoad);
@@ -335,25 +333,6 @@ hpl::TemporalUpscalerQuality cLuxConfigHandler::SuperSamplingQualityFromString(c
 	if(sValue=="performance") return hpl::TemporalUpscalerQuality::Performance;
 	if(sValue=="ultra_performance") return hpl::TemporalUpscalerQuality::UltraPerformance;
 	return hpl::TemporalUpscalerQuality::Quality;
-}
-
-//-----------------------------------------------------------------------
-
-tString cLuxConfigHandler::RendererBackendToString(hpl::eRendererBackend aBackend)
-{
-	switch(aBackend)
-	{
-	case hpl::eRendererBackend_Standard: return "standard";
-	case hpl::eRendererBackend_RayTraced:
-	default: return "raytraced";
-	}
-}
-
-hpl::eRendererBackend cLuxConfigHandler::RendererBackendFromString(const tString& asValue)
-{
-	tString sValue = cString::ToLowerCase(asValue);
-	if(sValue=="raytraced") return hpl::eRendererBackend_RayTraced;
-	return hpl::eRendererBackend_Standard;
 }
 
 //-----------------------------------------------------------------------

@@ -76,7 +76,7 @@ void cLuxGlobalDataHandler_SaveData::FromGlobalDataHandler(cLuxGlobalDataHandler
 	tLuxScriptVarMapIt it = apData->m_mapVars.begin();
 	for(; it != apData->m_mapVars.end(); ++it)
 	{
-		mlstVars.Add(it->second);
+		mlstVars.push_back(it->second);
 	}
 }
 
@@ -85,10 +85,8 @@ void cLuxGlobalDataHandler_SaveData::FromGlobalDataHandler(cLuxGlobalDataHandler
 void cLuxGlobalDataHandler_SaveData::ToGlobalDataHandler(cLuxMap *apMap, cLuxGlobalDataHandler *apData)
 {
 	apData->m_mapVars.clear();
-	cContainerListIterator<cLuxScriptVar> it = mlstVars.GetIterator();
-	while(it.HasNext())
+	for(cLuxScriptVar& scriptVar : mlstVars)
 	{
-		cLuxScriptVar& scriptVar = it.Next();
 		apData->m_mapVars.insert(tLuxScriptVarMap::value_type(scriptVar.msName, scriptVar));
 	}
 }
@@ -188,18 +186,18 @@ void cLuxEffectHandler_SaveData::FromEffectHandler(cLuxEffectHandler *apEffects)
 	// Voice data
 	mbVoiceActive = apEffects->GetPlayVoice()->mbActive;
 	msVoiceOverCallback = apEffects->GetPlayVoice()->msOverCallback;
-    mvVoiceData.Clear();
+    mvVoiceData.clear();
 	tLuxVoiceDataListIt voiceIt = apEffects->GetPlayVoice()->mlstVoices.begin();
 	for(; voiceIt != apEffects->GetPlayVoice()->mlstVoices.end(); ++voiceIt)
 	{
-		mvVoiceData.Add(*voiceIt);
+		mvVoiceData.push_back(*voiceIt);
 	}
 	
 	//////////////////////
 	// Sound volume and speed mul
 	cSoundHandler *pSoundHandler = Interface<cEngine>::Get()->GetSound()->GetSoundHandler();
-	mvGlobalSoundVolumeMul.Resize(eLuxGlobalVolumeType_LastEnum);
-	mvGlobalSoundSpeedMul.Resize(eLuxGlobalVolumeType_LastEnum);
+	mvGlobalSoundVolumeMul.resize(eLuxGlobalVolumeType_LastEnum);
+	mvGlobalSoundSpeedMul.resize(eLuxGlobalVolumeType_LastEnum);
 	for(size_t i=0; i<eLuxGlobalVolumeType_LastEnum; ++i)
 	{
 		if(i == eLuxGlobalVolumeType_Commentary || i == eLuxGlobalVolumeType_DebugMenu)continue;
@@ -256,7 +254,7 @@ void cLuxEffectHandler_SaveData::ToEffectHandler(cLuxMap *apMap, cLuxEffectHandl
 	apEffects->GetPlayVoice()->mbActive = mbVoiceActive;
 	apEffects->GetPlayVoice()->msOverCallback = msVoiceOverCallback;
 	apEffects->GetPlayVoice()->mlstVoices.clear();
-	for(size_t i=0; i<mvVoiceData.Size(); ++i)
+	for(size_t i=0; i<mvVoiceData.size(); ++i)
 	{
 		apEffects->GetPlayVoice()->mlstVoices.push_back(mvVoiceData[i]);
 	}
@@ -265,14 +263,14 @@ void cLuxEffectHandler_SaveData::ToEffectHandler(cLuxMap *apMap, cLuxEffectHandl
 	// Sound volume and speed mul
 	cSoundHandler *pSoundHandler = Interface<cEngine>::Get()->GetSound()->GetSoundHandler();
 
-	for(size_t i=0; i<mvGlobalSoundVolumeMul.Size(); ++i)
+	for(size_t i=0; i<mvGlobalSoundVolumeMul.size(); ++i)
 	{
 		if(i == eLuxGlobalVolumeType_Commentary || i == eLuxGlobalVolumeType_DebugMenu) continue;
 
 		mvGlobalSoundVolumeMul[i].ToEntry((int)i, pSoundHandler->GetGlobalVolumeSettingsHandler() );
 	}
 	
-	for(size_t i=0; i<mvGlobalSoundSpeedMul.Size(); ++i)
+	for(size_t i=0; i<mvGlobalSoundSpeedMul.size(); ++i)
 	{
 		if(i == eLuxGlobalVolumeType_Commentary || i == eLuxGlobalVolumeType_DebugMenu) continue;
 
@@ -356,8 +354,8 @@ void cLuxMusicHandler_SaveData::FromMusicHandler(cLuxMusicHandler *apMusic)
 
 	///////////////////
 	// Music
-	mvMusic.Resize(apMusic->mvGameMusic.size());
-	for(size_t i=0; i<mvMusic.Size(); ++i)
+	mvMusic.resize(apMusic->mvGameMusic.size());
+	for(size_t i=0; i<mvMusic.size(); ++i)
 	{
 		mvMusic[i].msFile = apMusic->mvGameMusic[i].msFile;
 		mvMusic[i].mbLoop = apMusic->mvGameMusic[i].mbLoop;
@@ -378,7 +376,7 @@ void cLuxMusicHandler_SaveData::FromMusicHandler(cLuxMusicHandler *apMusic)
 	std::vector<cLuxMusicDynamicTrack> vTracks = apMusic->mvDynamicTracks;
 	mbTrackPlaying = apMusic->mPlayingTrack.msFile != "";
 	if(mbTrackPlaying) vTracks.insert(vTracks.begin(), apMusic->mPlayingTrack);
-	mvTracks.Resize(vTracks.size());
+	mvTracks.resize(vTracks.size());
 	for(size_t i=0; i<vTracks.size(); ++i)
 	{
 		mvTracks[i].mlEntityID = vTracks[i].mlEntityID;
@@ -421,7 +419,7 @@ void cLuxMusicHandler_SaveData::ToMusicHandler(cLuxMap *apMap, cLuxMusicHandler 
 	
 	///////////////////
 	// Music
-	for(size_t i=0; i<mvMusic.Size(); ++i)
+	for(size_t i=0; i<mvMusic.size(); ++i)
 	{
 		apMusic->mvGameMusic[i].msFile = mvMusic[i].msFile;
 		apMusic->mvGameMusic[i].mbLoop = mvMusic[i].mbLoop;
@@ -439,7 +437,7 @@ void cLuxMusicHandler_SaveData::ToMusicHandler(cLuxMap *apMap, cLuxMusicHandler 
 	// Dynamic tracks
 	apMusic->mvDynamicTracks.clear();
 	apMusic->mPlayingTrack = cLuxMusicDynamicTrack();
-	for(size_t i=0; i<mvTracks.Size(); ++i)
+	for(size_t i=0; i<mvTracks.size(); ++i)
 	{
 		cLuxMusicDynamicTrack track;
 		track.mlEntityID = mvTracks[i].mlEntityID;
@@ -544,7 +542,7 @@ void cLuxPlayer_SaveData::FromPlayer(cLuxPlayer *apPlayer)
 		cLuxCollideCallback_SaveData saveCallback;
 		saveCallback.FromCallback(pCallback);
 
-		mlstCollideCallbacks.Add(saveCallback);
+		mlstCollideCallbacks.push_back(saveCallback);
 	}
 }
 
@@ -581,10 +579,8 @@ void cLuxPlayer_SaveData::ToPlayer(cLuxMap *apMap,cLuxPlayer *apPlayer)
 	//////////////////////
 	///Collide callbacks. The map script has already added its own.
 	apPlayer->DestroyCollideCallbacks();
-	cContainerListIterator<cLuxCollideCallback_SaveData> it = mlstCollideCallbacks.GetIterator();
-	while(it.HasNext())
+	for(cLuxCollideCallback_SaveData& saveCallback : mlstCollideCallbacks)
 	{
-		cLuxCollideCallback_SaveData& saveCallback = it.Next();
 		cLuxCollideCallback *pCallback = hplNew(cLuxCollideCallback, ());
 
 		saveCallback.ToCallback(apMap, apPlayer, pCallback);
@@ -647,6 +643,7 @@ kSerializeVar(mbHardmode, eSerializeType_Bool)
 ////////////////////////
 
 kSerializeVar(msMapFolder, eSerializeType_String)
+kSerializeVar(msPreloadMap, eSerializeType_String)
 kSerializeVar(mMap, eSerializeType_Class)
 kSerializeVar(mPlayer, eSerializeType_Class)
 kSerializeVar(mMusicHandler, eSerializeType_Class)

@@ -126,6 +126,7 @@ protected:
 	//From the map file; resolved in AfterWorldLoad, once every entity exists.
 	tString msParentAttachEntity;
 	tString msParentAttachBody;
+	tString msParentAttachSocket; // map attachment to a socket of the parent's mesh
 	bool mbParentAttachUseRotation;
 	bool mbParentAttachSnap;
 	//The parent is looked up by id every step, so it may be destroyed freely.

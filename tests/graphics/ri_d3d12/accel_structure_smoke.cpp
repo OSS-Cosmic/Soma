@@ -277,7 +277,7 @@ void RunAccelCases(RIDevice *device, bool vulkan) {
     Require(!RID3D12_CheckDeviceRemoved(*device, "accel_structure_smoke"),
             "D3D12 device survives the acceleration-structure build");
 
-  // A zero-instance TLAS build is legal and must not fault: HybridRenderer
+  // A zero-instance TLAS build is legal and must not fault: cWorld
   // emits one for worlds with no ray-traced geometry.
   cmd.begin(device);
   RIBuildTlasDesc emptyBuild = tlasBuild;

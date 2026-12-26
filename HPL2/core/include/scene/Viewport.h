@@ -25,7 +25,6 @@
 #include "graphics/DisplayDepthPolicy.h"
 #include "graphics/GraphicsTypes.h"
 #include "graphics/HiZPyramid.h"
-#include "graphics/NrdIntegration.h"
 #include "graphics/TemporalCamera.h"
 #include "graphics/TemporalUpscaler.h"
 #include "graphics/TemporalUpscalerPolicy.h"
@@ -51,25 +50,10 @@
 namespace hpl {
   class IReflection;
 
-class WaterReflectionViewportState;
 struct StandardWaterReflectionState;
 struct StandardHaloQueryState;
 struct StandardRadianceCascadeTargets;
 }
-
-namespace std {
-
-// HybridViewportState's existing out-of-line destructor is implemented by
-// the renderer translation unit, while the water state intentionally remains
-// forward-declared in this header. Keep the default deleter's call out of
-// line so that unique_ptr can retain its exact default-deleter type without
-// requiring the water pass header here.
-template <> struct default_delete<hpl::WaterReflectionViewportState> {
-  constexpr default_delete() noexcept = default;
-  void operator()(hpl::WaterReflectionViewportState *apState) const noexcept;
-};
-
-} // namespace std
 
 namespace hpl {
 
@@ -243,236 +227,6 @@ public:
                                   float aDeltaTimeMs);
   const RasterCamera &GetRasterCamera() const;
 
-  // cHybridRenderer: the renderTarget is a SINGLE scene image (the main draw
-  // never ping-pongs; the composite writes once and the forward passes draw on
-  // top), with depth + packed-TriangleHit visibility backing the same frame.
-  // The guard band is disabled: width/height are the negotiated render extent,
-  // and targetWidth/targetHeight are the whole authored crop window inside
-  // that image. The crop fields are INPUT-space and reserved for a future
-  // guard band. Arrays are indexed by Interface<cGraphics>::Get()->swapchainIndex.
-  struct HybridViewportState {
-    uint32_t width = 0;        // negotiated scene/input image extent
-    uint32_t height = 0;
-    uint32_t targetWidth = 0;  // authored crop window inside the input image
-    uint32_t targetHeight = 0;
-
-    HybridViewportState();
-    ~HybridViewportState();
-    HybridViewportState(const HybridViewportState &) = delete;
-    HybridViewportState &operator=(const HybridViewportState &) = delete;
-    HybridViewportState(HybridViewportState &&rhs) noexcept;
-    HybridViewportState &operator=(HybridViewportState &&rhs) noexcept;
-
-    void Update(cGraphics::FrameContext *cntx, cVector2l size);
-    BackBuffer GetBackBuffer() {
-      const uint32_t swapchainIndex = Interface<cGraphics>::Get()->swapchainIndex;
-      if (width == 0 || height == 0 || renderTarget[swapchainIndex].isEmpty() ||
-          renderTargetView[swapchainIndex].isEmpty())
-        return {};
-
-      // These fields are input-space authored bounds. Keep malformed state
-      // inside the physical scene image before doing unsigned crop arithmetic.
-      const uint32_t validTargetWidth =
-          targetWidth > width ? width : targetWidth;
-      const uint32_t validTargetHeight =
-          targetHeight > height ? height : targetHeight;
-      if (validTargetWidth == 0 || validTargetHeight == 0)
-        return {};
-      return {(width - validTargetWidth) / 2,
-              (height - validTargetHeight) / 2,
-              validTargetWidth,
-              validTargetHeight,
-              *renderTarget[swapchainIndex],
-              *renderTargetView[swapchainIndex],
-              *renderTargetAttachmentView[swapchainIndex]};
-    }
-
-    RISharedPointer<RITexture> renderTarget[RI_MAX_SWAPCHAIN_IMAGES];
-    RISharedPointer<RITextureView> renderTargetView[RI_MAX_SWAPCHAIN_IMAGES];
-    // Every colour target here that is both rendered into and sampled carries a
-    // second, COLOR_ATTACHMENT-typed view: D3D12 rejects a sampled view bound as
-    // a render target (ri_d3d12_makeRTV), while Vulkan would accept one view for
-    // both. Both backends bind the *AttachmentView member so they stay in step.
-    // Built by CreateViewportColorAttachmentView. depthView needs no companion —
-    // it is already DEPTH_STENCIL_ATTACHMENT-typed.
-    RISharedPointer<RITextureView>
-        renderTargetAttachmentView[RI_MAX_SWAPCHAIN_IMAGES];
-
-    RISharedPointer<RITexture> depthTextures[RI_MAX_SWAPCHAIN_IMAGES];
-    RISharedPointer<RITextureView> depthView[RI_MAX_SWAPCHAIN_IMAGES];
-    // Depth-aspect-only SRV of the SAME depthTextures[] image — the combined
-    // depthView above can't be sampled (Vulkan forbids sampling a DEPTH|STENCIL
-    // view). Bound by the particle pass for soft-particle scene-depth reads.
-    RISharedPointer<RITextureView> depthSampleView[RI_MAX_SWAPCHAIN_IMAGES];
-    // Depth pyramid for the GPU occlusion cull the translucent passes run. See
-    // HiZPyramid.h. Built from the G-buffer's depth, which is final opaque
-    // depth: nothing writes depth again before the translucent families.
-    HiZPyramid hiZ;
-    // Billboard halo occlusion queries (cStandardHaloPass), created on first
-    // use. shared_ptr so the defaulted move carries it and its destructor
-    // defers the query pools past the in-flight frames.
-    std::shared_ptr<StandardHaloQueryState> haloQueries;
-
-    // Reused by glass and water; copied immediately before refractive draws.
-    RISharedPointer<RITexture> refractionSceneCopy[RI_MAX_SWAPCHAIN_IMAGES];
-    RISharedPointer<RITextureView> refractionSceneCopyView[RI_MAX_SWAPCHAIN_IMAGES];
-    bool refractionSceneCopyInitialized[RI_MAX_SWAPCHAIN_IMAGES] = {};
-
-    // Lazy full-resolution nearest water view-depth, used only by particles.
-
-    RISharedPointer<RITexture> visibilityTexture[RI_MAX_SWAPCHAIN_IMAGES];
-    RISharedPointer<RITextureView> visibilityView[RI_MAX_SWAPCHAIN_IMAGES];
-    RISharedPointer<RITextureView>
-        visibilityAttachmentView[RI_MAX_SWAPCHAIN_IMAGES];
-
-    // Packed visibility — RGBA32UI storage image written by the V-buffer
-    // pass, sampled by the direct-lighting, path-tracing and composite
-    // passes. Per-frame layout is UNDEFINED → GENERAL →
-    // SHADER_READ_ONLY, like the gbuffer outputs.
-    RISharedPointer<RITexture> packedHitInfoTexture[RI_MAX_SWAPCHAIN_IMAGES];
-    RISharedPointer<RITextureView> packedHitInfoView[RI_MAX_SWAPCHAIN_IMAGES];
-
-    // Screen-space velocity (motion vectors), RG16F — the gbuffer's 2nd
-    // color target; sampled by temporal passes.
-    RISharedPointer<RITexture> velocityTexture[RI_MAX_SWAPCHAIN_IMAGES];
-    RISharedPointer<RITextureView> velocityView[RI_MAX_SWAPCHAIN_IMAGES];
-    RISharedPointer<RITextureView>
-        velocityAttachmentView[RI_MAX_SWAPCHAIN_IMAGES];
-
-    // Decal accumulators — Type="Decal" mesh decals (Mul/MulX2/Add, no alpha)
-    // rasterized each frame before the composite. The composite applies
-    // albedo = albedo * decalMul + decalAdd before lighting, so decals are lit +
-    // fogged like the surface. Two targets because Mul and Add can't share one
-    // op: decalMul holds the multiplicative factor (cleared WHITE = identity;
-    // Mul/MulX2 accumulate), decalAdd the additive term (cleared BLACK = identity;
-    // Add accumulates). COLOR_ATTACHMENT for the raster, SHADER_RESOURCE for the
-    // composite read.
-    RISharedPointer<RITexture> decalMulTexture[RI_MAX_SWAPCHAIN_IMAGES];
-    RISharedPointer<RITextureView> decalMulView[RI_MAX_SWAPCHAIN_IMAGES];
-    RISharedPointer<RITextureView>
-        decalMulAttachmentView[RI_MAX_SWAPCHAIN_IMAGES];
-    RISharedPointer<RITexture> decalAddTexture[RI_MAX_SWAPCHAIN_IMAGES];
-    RISharedPointer<RITextureView> decalAddView[RI_MAX_SWAPCHAIN_IMAGES];
-    RISharedPointer<RITextureView>
-        decalAddAttachmentView[RI_MAX_SWAPCHAIN_IMAGES];
-
-    // ReSTIR DI's raw demodulated irradiance, overwritten each frame in GENERAL
-    // and transitioned to SHADER_RESOURCE for the direct RELAX instance.
-    // directLightingInit initializes/clears on first use, re-armed on resize.
-    RISharedPointer<RITexture> directLightingTexture;
-    RISharedPointer<RITextureView> directLightingView;
-    // ReSTIR DI's resolved direct specular (outgoing radiance, .a = light
-    // distance), RELAX's specular input. Same lifecycle as directLighting.
-    RISharedPointer<RITexture> directSpecularTexture;
-    RISharedPointer<RITextureView> directSpecularView;
-    // Surface-key history (viewZ, geometric normal) for reservoir reuse.
-    RISharedPointer<RITexture> directKeyTexture[2];
-    RISharedPointer<RITextureView> directKeyView[2];
-    uint32_t directLightingIndex = 0;
-    bool directLightingInit = false;
-    // Per-pixel NRD history confidence from the light grid's change fraction
-    // (LightChange.h), written by DirectLightingPass and read by both NRD
-    // instances in the same frame. Shares directLightingInit.
-    RISharedPointer<RITexture> lightConfidenceTexture;
-    RISharedPointer<RITextureView> lightConfidenceView;
-
-    // Path tracer output, consumed by NrdPack in the same frame. NRD owns all
-    // denoiser history, so none of these ping-pong any more and none is
-    // swapchain-indexed. indirectLightingInit triggers the one-time
-    // UNDEFINED→GENERAL + clear, re-armed by Update on resize.
-    //
-    // The diffuse channel is albedo-demodulated (the composite re-applies
-    // albedo); the specular channel is NOT demodulated and the composite adds
-    // it straight on top.
-    RISharedPointer<RITexture> indirectRadianceTexture;
-    RISharedPointer<RITextureView> indirectRadianceView;
-    RISharedPointer<RITexture> indirectSpecularTexture;
-    RISharedPointer<RITextureView> indirectSpecularView;
-    // Surface key (viewZ, normal.xyz), and its second half: primary-hit GGX
-    // alpha in .x, per-lobe primary hit distance in metres in .y (diffuse) and
-    // .z (specular), 0 = lobe not sampled / sky, .w reserved.
-    RISharedPointer<RITexture> indirectKeyTexture;
-    RISharedPointer<RITextureView> indirectKeyView;
-    RISharedPointer<RITexture> indirectKeyExtraTexture;
-    RISharedPointer<RITextureView> indirectKeyExtraView;
-
-    // NRD frontend inputs, repacked from the path-traced textures by NrdPack.
-    // Written and consumed within one frame — NRD keeps its own history
-    // internally — so a single slot each.
-    RISharedPointer<RITexture> nrdNormalRoughnessTexture;
-    RISharedPointer<RITextureView> nrdNormalRoughnessView;
-    RISharedPointer<RITexture> nrdViewZTexture;
-    RISharedPointer<RITextureView> nrdViewZView;
-    RISharedPointer<RITexture> nrdDiffuseRadianceHitDistTexture;
-    RISharedPointer<RITextureView> nrdDiffuseRadianceHitDistView;
-    RISharedPointer<RITexture> nrdSpecularRadianceHitDistTexture;
-    RISharedPointer<RITextureView> nrdSpecularRadianceHitDistView;
-    // NRD writes IN_MV during temporal stabilization, so keep a private
-    // writable copy instead of handing it the shared velocity attachment.
-    RISharedPointer<RITexture> nrdMotionVectorsTexture;
-    RISharedPointer<RITextureView> nrdMotionVectorsView;
-
-    // The denoiser itself lives HERE, not on the renderer: NRD's history and
-    // its internal pool are sized to one extent, so a renderer-scoped instance
-    // shared between two differently-sized viewports would thrash both every
-    // frame. Created lazily by Update once the extent is known.
-    //
-    // shared_ptr, not unique_ptr: ~HybridViewportState hands ownership to
-    // graphicsDefer inside a std::function so NRD's pipelines outlive the
-    // in-flight command buffers still referencing them, and std::function
-    // requires a copyable capture.
-    std::shared_ptr<NrdIntegration> nrd;
-    // Independent direct diffuse filtering; never shares GI history/hit distance.
-    std::shared_ptr<NrdIntegration> directNrd;
-
-    // Reflection history belongs to one (viewport, water object) pair. The
-    // state is deliberately a unique_ptr because WaterReflectionViewportState
-    // is neither copyable nor movable, while HybridViewportState must remain
-    // movable for the resize path. It is created lazily on first water use;
-    // destroying/resetting it invokes its own deferred GPU-release contract.
-    std::unique_ptr<WaterReflectionViewportState> waterReflection;
-
-    bool indirectLightingInit = false;
-
-    // Water-only cut-detection state. These are intentionally separate from
-    // indirectHistoryReset, which the opaque NRD block consumes and clears
-    // earlier in the frame. Normal camera movement and animated wave normals
-    // do not reset reflection history; only resize, world/camera changes, or
-    // first use do.
-    bool waterHistoryReset = false;
-    bool waterPrevCameraValid = false;
-    cVector3f waterPrevCameraPos;
-    cVector3f waterPrevCameraDir;
-    cMatrixf waterPrevProjMat = cMatrixf::Identity;
-
-    // Set when the opaque temporal history must be discarded (resize, level
-    // load, teleport). Separate from indirectLightingInit: the latter
-    // describes resource lifetime and must not reissue UNDEFINED barriers
-    // mid-stream.
-    bool indirectHistoryReset = false;
-    bool nrdInputInShaderResource = false;
-    // Same idea for the path tracer's four indirect outputs: they alternate
-    // between being written as storage by PathTracePass and sampled by
-    // NrdPack, so the transition back to storage has to know whether the
-    // previous frame already moved them to the sampled state.
-    bool indirectInShaderResource = false;
-
-    // ReSTIR DI reservoirs (RGBA32F = packed light index + W + M; exact uint
-    // index needs full-float storage). [reservoirHistory] ping-pongs across
-    // frames (shares directLightingIndex with directKey): DirectLightingPass reads [^1] as the
-    // temporal history and DirectSpatialReusePass writes [cur] as next frame's
-    // history. [reservoirTemporal] is the intra-frame hand-off from the temporal
-    // pass to the spatial pass. All GENERAL, one-time clear with the others.
-    RISharedPointer<RITexture> reservoirTexture[2];
-    RISharedPointer<RITextureView> reservoirView[2];
-    RISharedPointer<RITexture> reservoirTemporalTexture;
-    RISharedPointer<RITextureView> reservoirTemporalView;
-
-    // Previous UNJITTERED camera and sample offset for velocity / history
-    // reprojection, kept independently for each viewport.
-    hpl::TemporalViewportState temporal;
-  };
-
   // cRendererWireFrame + cRendererSimple (identical needs): they draw 1:1
   // into their own color render target and only need a matching depth
   // attachment.
@@ -481,7 +235,7 @@ public:
     uint32_t height = 0;
 
     SimpleViewportState() = default;
-    // See HybridViewportState: destruction defers the owned GPU resources;
+    // Destruction defers the owned GPU resources;
     // copy banned, move defers-then-takes so the resize path can `*this = {}`.
     ~SimpleViewportState();
     SimpleViewportState(const SimpleViewportState &) = delete;
@@ -502,7 +256,8 @@ public:
 
     RISharedPointer<RITexture> renderTarget[RI_MAX_SWAPCHAIN_IMAGES];
     RISharedPointer<RITextureView> renderTargetView[RI_MAX_SWAPCHAIN_IMAGES];
-    // Render-target view for beginRendering; see HybridViewportState.
+    // COLOR_ATTACHMENT-typed twin of renderTargetView: D3D12 rejects a sampled
+    // view bound as a render target.
     RISharedPointer<RITextureView>
         renderTargetAttachmentView[RI_MAX_SWAPCHAIN_IMAGES];
 
@@ -649,7 +404,7 @@ public:
   };
 
   using ViewportState =
-      std::variant<std::monostate, HybridViewportState, SimpleViewportState,
+      std::variant<std::monostate, SimpleViewportState,
                    StandardViewportState>;
 
   // Where the viewport's finished image is delivered by cScene after the
@@ -789,7 +544,7 @@ public:
 
   // Consumed by the renderer at the next snapshot point after a provider
   // failure. This forces its temporal history and the render extent back to
-  // the native path without embedding presentation state in HybridViewportState.
+  // the native path without embedding presentation state in the renderer state.
   bool ConsumeTemporalHistoryReset();
 
   // Fully evaluate the viewport for this frame: world draw -> feed (the
@@ -869,18 +624,7 @@ public:
       m_state.emplace<Backend>();
     }
     Backend &state = std::get<Backend>(m_state);
-    const uint32_t previousWidth = state.width;
-    const uint32_t previousHeight = state.height;
     state.Update(cntx, size);
-    if constexpr (std::is_same_v<Backend, HybridViewportState>) {
-      // Update's resize path resets the state with `*this = {}`. Observe the
-      // resulting extent here so the water history is also cut on first use
-      // and on every resize, alongside the opaque history reset.
-      if (state.width != previousWidth || state.height != previousHeight) {
-        state.waterHistoryReset = true;
-        state.waterPrevCameraValid = false;
-      }
-    }
     return &state;
   }
 

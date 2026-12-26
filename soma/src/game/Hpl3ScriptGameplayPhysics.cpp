@@ -16,6 +16,7 @@
 #include "LuxGameplayQueryQueue.h"
 #include "Hpl3ScriptHelpers.h"
 #include "LuxMapHelper.h"
+#include "LuxVoiceHandler.h"
 #include "impl/ScriptBind.h"
 
 using namespace hpl;
@@ -104,6 +105,12 @@ void QueueClosestBody(iLuxEntity *e, const tString &callback, const cVector3f &s
   auto *body=ClosestBody(start,dir,length,distance,normal);
   QueueClosest(e,callback,body!=nullptr,distance,normal,body);
 }
+void QueueMapClosestBody(cLuxMap *map, const tString &callback, const cVector3f &start, const cVector3f &dir, float length) {
+  float distance; cVector3f normal;
+  auto *body=ClosestBody(start,dir,length,distance,normal);
+  gClosestResults.Push(map, {-1,nullptr,callback,body!=nullptr,distance,normal,body,body ? body->GetUniqueID() : -1,
+                             std::weak_ptr<void>(),body ? body->GetQueryLifetimeToken() : std::weak_ptr<void>()});
+}
 void QueueClosestCharCollider(iLuxEntity *e,const tString &callback,const cVector3f &start,const cVector3f &dir,float length,bool dynamic) {
   if(!e->GetScriptComponent()) return;
   S_cLuxClosestCharCollider result;
@@ -119,9 +126,9 @@ bool GroundRay(const cVector3f &start,float length,bool dynamic,float &distance)
 void ClearGameplayPhysicsQueries(cLuxMap *map) { gClosestResults.Clear(map); }
 void DeliverGameplayPhysicsQueries(cLuxMap *map) {
   gClosestResults.Drain(map,[map](ClosestResult &result) {
-    if(result.scriptLifetime.expired()) return;
-    auto *entity=map->GetEntityByID(result.entityID);
-    if(!entity || entity->GetScriptComponent()!=result.script) return;
+    const bool toMap=result.script==nullptr; // asked for by the map's own script
+    auto *entity=toMap ? nullptr : map->GetEntityByID(result.entityID);
+    if(!toMap && (result.scriptLifetime.expired() || !entity || entity->GetScriptComponent()!=result.script)) return;
     // Results hold identity only, never ownership of physics bodies. A deleted
     // body (including an address reused for another body) becomes a miss.
     iPhysicsBody *body=nullptr;
@@ -133,6 +140,12 @@ void DeliverGameplayPhysicsQueries(cLuxMap *map) {
     bool hit=result.hit && body;
     float distance=hit ? result.distance : 0;
     cVector3f normal=hit ? result.normal : cVector3f(0);
+    if(toMap) {
+      LuxCallMapScript("void", result.callback, "bool, float, const cVector3f&in, iPhysicsBody@", [&](asIScriptContext *ctx) {
+        ctx->SetArgByte(0,hit); ctx->SetArgFloat(1,distance); ctx->SetArgObject(2,&normal); ctx->SetArgObject(3,body);
+      });
+      return;
+    }
     using A=cLuxScriptObject::cArg;
     A args[]={A::B(hit),A::F(distance),A::O(&normal),A::O(body)};
     tString decl="void "+result.callback+"(bool, float, const cVector3f&in, iPhysicsBody@)";

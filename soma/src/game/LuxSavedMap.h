@@ -73,18 +73,18 @@ public:
 	bool mbCheckPointMusicResume;
 	float mfCheckPointMusicVolume;
 	
-	cContainerList<cEngineRope_SaveData> mlstRopes;
-	cContainerList<cEngineLight_SaveData> mlstLights;
-	cContainerList<cEngineSound_SaveData> mlstSounds;
-	cContainerList<cEnginePS_SaveData> mlstPS;
+	std::vector<cEngineRope_SaveData> mlstRopes;
+	std::vector<cEngineLight_SaveData> mlstLights;
+	std::vector<cEngineSound_SaveData> mlstSounds;
+	std::vector<cEnginePS_SaveData> mlstPS;
 
-	cContainerList<iLuxEntity_SaveData*> mlstEntities;
+	std::vector<iLuxEntity_SaveData*> mlstEntities;
 
-	cContainerList<cLuxEventTimer> mlstTimers;
+	std::vector<cLuxEventTimer> mlstTimers;
 
-	cContainerList<cLuxScriptVar> mlstVars;
+	std::vector<cLuxScriptVar> mlstVars;
 
-	cContainerVec<cLuxUseItemCallback> mvUseItemCallbacks;
+	std::vector<cLuxUseItemCallback> mvUseItemCallbacks;
 
 private:
 	/** Removes sounds and particle systems that the save has its own copy of or that were gone. */

@@ -5,6 +5,7 @@
 
 #include "LuxProp.h"
 #include <deque>
+#include <mutex>
 
 //----------------------------------------------
 
@@ -47,6 +48,10 @@ public:
 	//animation (root motion) moves the character, as with retail's
 	//StaticCollider agents.
 	iCharacterBody* GetAgentCharBody() const { return mpAgentCharBody; }
+	// Retail cLuxAgent::GetBodyNum / GetBody.
+	int GetCollideBodyNum() override { return HasOnlyCharBody() ? 1 : GetBodyNum(); }
+	iPhysicsBody *GetCollideBody(int alIdx) override { return HasOnlyCharBody() ? mpAgentCharBody->GetCurrentBody() : GetBody(alIdx); }
+	bool HasOnlyCharBody() { return mpAgentCharBody && GetBodyNum() == 0; }
     static void ReflectAgent(hpl::IReflection& context);
     cVector3f EyePosition();
     const cVector3f& PlayerPosition();
@@ -58,12 +63,16 @@ public:
     float PlayerDistance(bool planar);
     void Detect(bool detected);
     void ResetDetection();
+    void UpdatePlayerDetection(float dt);
+    void PlayerSightResult(bool inSight);
+    void PlayerDetectionResult(bool noticed);
+    void RevealPlayer();
     void EnableNavigation();
     void ImplementedOnSetActive(bool active) override;
     /** Retail cLuxAgent::SetGlobalSpaceAnimationActive (0x10001dd60). */
     void SetGlobalSpaceAnimationActive(bool active) override;
 	bool GetSensesActive() const { return mbSensesActive; }
-	void SetSensesActive(bool active) { mbSensesActive = active; }
+	void SetSensesActive(bool active);
 
 	/** Sends eLuxEntityMessage_NearDoor (door in mID) while a closed door is ahead. */
 	void SetCheckForDoors(bool abX) { mbCheckForDoors = abX; }
@@ -71,7 +80,11 @@ public:
 	void SetMaxCheckDoorDistance(float afX) { mfMaxCheckDoorDistance = afX; }
 
 	bool GetStaticCollider() const { return mbStaticCollider; }
-	void SetStaticCollider(bool abX) { mbStaticCollider = abX; }
+	/** A static agent blocks others, but neither collides nor falls itself. */
+	void SetStaticCollider(bool abX);
+
+	/** A prop has hit the agent. Safe to call from the physics threads. */
+	void HitByProp(float afSpeed, float afMass);
 
 	eLuxFocusCrosshair GetFocusCrosshair(iPhysicsBody *apBody, const cVector3f &avPos);
 
@@ -94,6 +107,12 @@ protected:
 private:
 	iCharacterBody *mpAgentCharBody = NULL;
 	bool mbStaticCollider = true;
+	/** Turning the body's own collision test off also takes it out of the physics; retail keeps it solid. */
+	void KeepCharBodySolid();
+	void UpdateHitByProp(float afTimeStep);
+	std::mutex mHitByPropMutex;
+	bool mbHitByProp = false;
+	float mfHitByPropSpeed = 0, mfHitByPropMass = 0, mfHitByPropCount = 0;
 	// .ent MeshPositionOffset / MeshRotationOffset (degrees) / MeshScaleOffset.
 	cVector3f mvMeshPositionOffset = 0;
 	cVector3f mvMeshRotationOffset = 0;
@@ -108,6 +127,8 @@ private:
     bool mbUpdateDetection=false, mbDetected=false, mbSeen=false;
     float mfSight=20, mfSightMul=1, mfEye=0.9f, mfViewAngle=1.3962634f, mfViewMul=1;
     float mfDetectionTime=0, mfMinDetectionTime=0;
+    float mfDetectionUpdateCount=0, mfCurrentSight=0; // range after the player's visibility
+    int mlSeenCount=0; // checks in a row with the player in sight
 	bool mbSightRangeAffectedByModifiers = true;
 
 	void UpdateCheckForDoors(float afTimeStep);

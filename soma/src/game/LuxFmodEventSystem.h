@@ -24,6 +24,8 @@
 #include <memory>
 #include <vector>
 
+#include "LuxReverbPresets.h"
+
 struct cFmodApi;
 class cLuxFmodEvent;
 
@@ -50,6 +52,9 @@ public:
 	void SetGamePaused(bool abX) override;
     void SetUnderwater(bool active, bool transitions);
     void Reset() override;
+	/** Fades the global reverb to a preset. afAmount scales how loud it is (above 1 is louder than the preset).
+	    Does nothing when that is the current target. */
+	void SetReverb(int alPreset, float afAmount, float afFadeTime);
 
 private:
 	void ConfigureOutput(void *apLowSystem);
@@ -59,12 +64,24 @@ private:
 	void UpdateSystem();
     void UpdateUnderwater(float dt);
     void ReleaseUnderwater();
+	void UpdateReverb(float afTimeStep);
+	void ApplyReverb();
+	int GetEventType(const tString& asName, void *apEvent, bool abGui);
+	void AddUnderwaterFilters();
+	void ApplyWorldMuffle();
+	float GetWaterCutoff() const;
+	std::map<void*, void*> mWaterFilters;      // world category -> its low pass, NULL above water
+	std::map<tString, int> m_mapEventTypes;    // lower case name -> eSoundEntryType
+	bool mbWaterFiltered = false;
+	int mlReverbPreset = 0;
+	float mfReverbAmount = 1, mfReverbFade = 1, mfReverbFadeSpeed = 0; // mfReverbFade: 0-1, 1 is done
+	cLuxReverbProperties mReverb = gvLuxReverbPresets[0].mProps, mReverbFrom = mReverb, mReverbTo = mReverb;
     iSoundEvent *mpHelmet = nullptr;
-    void *mpWaterFilter = nullptr, *mpWaterGroup = nullptr;
+    void *mpWaterGroup = nullptr;
     float mfWaterMix = 0, mfWaterFade = 0.1f, mfWaterCutoff = 800;
     float mfWaterVolume = 1, mfWaterPitch = 1, mfOriginalPitch = 1;
     bool mbUnderwater = false;
-	float GetVolumeMul(bool abGui, bool abGlobal);
+	float GetVolumeMul(int alType, bool abGlobal);
 
 	std::unique_ptr<cFmodApi> mpApi;
 	void *mpSystem = NULL;

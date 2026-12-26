@@ -84,6 +84,8 @@ public:
 	/** Binds the player's keys anew from the user key config, for the options menu. */
 	void LoadKeyConfig();
 	bool GetGamepadWasLastDeviceUsed() { return mbGamepadUsedLast; }
+	/** Whether the last look input came from a gamepad stick. */
+	bool WasAnalogueInputFromPad() { return mbAnalogueFromPad; }
 	
 	void OnStart();
 	void Update(float afTimeStep);
@@ -198,6 +200,8 @@ private:
 
 	tString msLatestKeyPressed;
 	bool mbGamepadUsedLast = false;
+	bool mbAnalogueFromPad = false;
+	bool mbGamepadLeftHanded = false;	// sticks swapped ("Left" preset)
 	bool mvKeyWasDown[eKey_LastEnum] = {};
 	bool mvMouseButtonWasDown[eMouseButton_LastEnum] = {};
 #ifdef USE_GAMEPAD

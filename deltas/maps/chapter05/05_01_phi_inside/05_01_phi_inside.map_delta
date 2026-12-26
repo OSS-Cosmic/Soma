@@ -2,24 +2,13 @@
     <Remove Category="Entities" ID="268436224" Name="LowerFloor_pwoer_room_3" />
     <Remove Category="Entities" ID="335545144" Name="LampUpperFloorEmer_29" />
     <Remove Category="Entities" ID="335545174" Name="pointlight_tunnels_16" />
-    <Remove Category="Entities" ID="335545181" Name="PointLight_86" />
-    <Remove Category="Entities" ID="335545182" Name="PointLight_87" />
-    <Remove Category="Entities" ID="335545183" Name="PointLight_88" />
-    <Remove Category="Entities" ID="335545184" Name="PointLight_90" />
     <Remove Category="Entities" ID="335545185" Name="PointLight_91" />
     <Remove Category="Entities" ID="335545186" Name="PointLight_92" />
     <Remove Category="Entities" ID="335545187" Name="SpotLight_17" />
-    <Remove Category="Entities" ID="335545188" Name="SpotLight_27" />
-    <Remove Category="Entities" ID="335545189" Name="SpotLight_28" />
-    <Remove Category="Entities" ID="335545190" Name="SpotLight_29" />
-    <Remove Category="Entities" ID="335545191" Name="SpotLight_30" />
     <Remove Category="Entities" ID="335545193" Name="SpotLight_32" />
     <Remove Category="Entities" ID="335545214" Name="PointLight_94" />
     <Remove Category="Entities" ID="335545216" Name="PointLight_96" />
     <Remove Category="Entities" ID="335545219" Name="SpotLight_1" />
-    <Remove Category="Entities" ID="335545222" Name="SpotLight_18" />
-    <Remove Category="Entities" ID="335545223" Name="SpotLight_19" />
-    <Remove Category="Entities" ID="335545224" Name="SpotLight_20" />
     <Remove Category="Entities" ID="335545225" Name="SpotLight_2" />
     <Remove Category="Entities" ID="335545226" Name="SpotLight_3" />
     <Remove Category="Entities" ID="335545227" Name="PointLight_81" />
@@ -37,9 +26,6 @@
     <Remove Category="Entities" ID="335545318" Name="LampUpperFloorEmer_47" />
     <Remove Category="Entities" ID="335545320" Name="LampUpperFloorEmer_48" />
     <Remove Category="Entities" ID="335545323" Name="LampUpperFloorEmer_50" />
-    <Remove Category="Entities" ID="335545338" Name="pointlight_airlock_2_2" />
-    <Remove Category="Entities" ID="335545339" Name="pointlight_airlock_2_1" />
-    <Remove Category="Entities" ID="335545342" Name="PointLight_149" />
     <Remove Category="Entities" ID="335545369" Name="PointLight_160" />
     <Remove Category="Entities" ID="335545370" Name="PointLight_161" />
     <Remove Category="Entities" ID="335545371" Name="PointLight_162" />

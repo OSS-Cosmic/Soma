@@ -57,6 +57,7 @@ public:
 	bool mbActive;
 	tString msMapFile;
 	tString msStartPos;
+	tString msTransferArea;
 	tString msSound;
 };
 
@@ -92,7 +93,15 @@ public:
 	void OnEnterContainer(const tString& asOldContainer);
 	void OnLeaveContainer(const tString& asNewContainer);
 
-	void ChangeMap(const tString& asMapName, const tString& asStartPos, const tString& asStartSound, const tString& asEndSound);
+	/** With asTransferArea, an area both maps have, the player and the props in it keep their place
+	 *  relative to the area, and asStartPos is only used if a map lacks the area. */
+	void ChangeMap(const tString& asMapName, const tString& asStartPos, const tString& asStartSound, const tString& asEndSound, const tString& asTransferArea="");
+	/** Whether the map being left or entered right now is changed through a transfer area. */
+	bool MapChangeIsTransfer() const { return mbMapChangeIsTransfer; }
+	/** The map scripts asked to preload, or "". Nothing is loaded ahead, but scripts only use a
+	 *  transfer area for a map that is being preloaded. */
+	const tString& GetPreloadMapName() const { return msPreloadMap; }
+	void SetPreloadMapName(const tString& asMapName) { msPreloadMap = asMapName; }
 	bool IsChangingMap() const { return mMapChangeData.mbActive; }
 
 	bool MapIsLoaded(){ return mpCurrentMap != NULL;}
@@ -145,7 +154,7 @@ private:
 	void CheckMapChange(float afTimeStep);
 
 	// RI path: debug overlays are enqueued into the global DebugDraw batcher
-	// right before the renderer Draw — the Hybrid renderer never runs
+	// right before the renderer Draw — the renderer never runs
 	// iRendererCallback messages. Handler auto-disconnects on destruction.
 	void OnPreWorldDraw();
 	EventHandler<const WorldDrawCtx&> mPreWorldDrawHandler;
@@ -174,7 +183,21 @@ private:
 	std::unique_ptr<cLuxSoundReactions> mpSoundReactions;
 	cLuxPostEffect_MenuBackdrop *mpPostEffect_MenuBackdrop; // game-owned; live menu backdrop
 
+	/** The player's body and view, moved to where they belong in the new map. */
+	struct cPlayerTransfer
+	{
+		cVector3f mvPosition, mvVelocity;
+		float mfBodyYaw, mfBodyPitch, mfCameraYaw, mfCameraPitch;
+		float mfForwardSpeed, mfRightSpeed;
+		int mlSize;
+	};
+	bool TransferData(cLuxMap *apFrom, cLuxMap *apTo);
+	void PlaceTransferredPlayer();
+
 	cLuxMapHandler_ChangeMap mMapChangeData;
+	bool mbMapChangeIsTransfer = false;
+	tString msPreloadMap;
+	cPlayerTransfer mPlayerTransfer;
 
 	cLuxSavedGameMapCollection *mpSavedGame;
 };

@@ -54,6 +54,7 @@ void cOAL_Stream::Update()
 		bool bPaused = mpBoundSource->mbPaused;
 		mpBoundSource->LowLevelStop();
 		mlBuffersUsed=0;
+		mCutoff.Reset();
 		mfProcessedBuffersTime=GetTime();
 		int lQueuedBuffers = mpBoundSource->GetQueuedBuffers();
 		for(int i=0;i<lQueuedBuffers;++i)

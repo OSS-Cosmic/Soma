@@ -138,11 +138,6 @@ private:
 	bool ChangeRenderScale(iWidget* apWidget, const cGuiMessageData& aData);
 	kGuiCallbackDeclarationEnd(ChangeRenderScale);
 
-	bool ChangeRendererBackend(iWidget* apWidget, const cGuiMessageData& aData);
-	kGuiCallbackDeclarationEnd(ChangeRendererBackend);
-
-	void SyncRendererBackendCombo();
-
 	bool ChangeGlobalIllumination(iWidget* apWidget, const cGuiMessageData& aData);
 	kGuiCallbackDeclarationEnd(ChangeGlobalIllumination);
 	bool ChangeTranslucentDebug(iWidget* apWidget, const cGuiMessageData& aData);
@@ -165,8 +160,6 @@ private:
 	cWidgetCheckBox *mpCBFastForward;
 
 	cWidgetComboBox *mpCBRenderScale;
-	cWidgetComboBox *mpCBRendererBackend;
-	hpl::eRendererBackend mLastSeenRendererBackend;
 	cWidgetComboBox *mpCBGlobalIllumination;
 	int mlLastSeenGlobalIllumination;
 	static const int kTranslucentDebugNum = 5;

@@ -2,6 +2,7 @@
 
 #include "graphics/RefractionCopyTracker.h"
 #include "graphics/RIProgram.h"
+#include "graphics/StandardLightData.h"
 #include "graphics/StandardShadowCullPass.h"
 #include "graphics/TranslucentMeshPipelineDesc.h"
 #include "graphics/Graphics.h"
@@ -95,6 +96,9 @@ public:
     // draws everything, which is what the reflection passes.
     float focusEnd = 0;
     float focusScale = 0;
+    // False for a view with another camera than the renderer's: the light grid
+    // is built around the main one, so such a view walks every light.
+    bool useLightGrid = true;
     // Folded into the object-slot cookie, and it MUST differ per view context:
     // the same renderable submitted from two views carries two different model
     // matrices and would otherwise share a slot.
@@ -178,16 +182,16 @@ public:
   // Borrowed from the renderer: the light level of AffectedByLightLevel
   // materials. Null draws them at full level.
   void SetLightLevelProbes(class cStandardLightLevelProbes *probes) { m_lightLevelProbes = probes; }
-  // Set each frame by the renderer: true when LightGridBuildPass filled the
-  // world light grid, so lit translucents walk only the lights of their cell
-  // instead of every light in the world.
-  void SetLightGridBuilt(bool built) { m_lightGridBuilt = built; }
+  // Set each frame by the renderer: the light grid built for the main camera,
+  // so lit translucents walk only the lights of their cell instead of every
+  // light in the world.
+  void SetLightGrid(eStandardLightGrid grid) { m_lightGrid = grid; }
 private:
   bool BuildBindings(const Targets &, cWorld *,
                      RIProgram::DescriptorBinding *frameBinding,
                      RIProgram::DescriptorBinding *fogBinding,
                      std::vector<RIProgram::DescriptorBinding> &out);
-  bool m_lightGridBuilt = false;
+  eStandardLightGrid m_lightGrid = eStandardLightGrid_None;
   struct StandardRadianceCascadeTargets *m_rcTargets = nullptr;
   class cStandardLightLevelProbes *m_lightLevelProbes = nullptr;
   cGraphics *mpGraphics;

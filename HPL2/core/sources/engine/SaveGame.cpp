@@ -202,23 +202,5 @@ namespace hpl {
 	
 	//------------------------------------------------------------------------
 
-	void cSaveDataHandler::AddVoidPtr(void **apPtr)
-	{
-		iSaveData** pDataPtr = (iSaveData**)apPtr;
-		Add(*pDataPtr);
-	}
-	void cSaveDataHandler::AddVoidClass(void *apClass)
-	{
-		iSaveData* pData = (iSaveData*)(apClass);
-		Add(pData);
-	}
-
-	iContainerIterator* cSaveDataHandler::CreateIteratorPtr()
-	{
-		return hplNew( cSaveDataIterator, (&m_mapSaveData) );
-	}
-
-	//------------------------------------------------------------------------
-
 	
 }

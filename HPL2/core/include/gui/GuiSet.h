@@ -103,7 +103,7 @@ namespace hpl {
 	class cGuiRenderObject
 	{
 	public:
-		cGuiRenderObject() : mpGfx(NULL), mvPos(0), mvSize(0), mColor(0,0), mpCustomMaterial(eGuiMaterial_LastEnum), mbRotated(false), mfAngle(0.0f), mvPivot(0.0f)
+		cGuiRenderObject() : mpGfx(NULL), mvPos(0), mvSize(0), mColor(0,0), mpCustomMaterial(eGuiMaterial_LastEnum), mbRotated(false), mfAngle(0.0f), mvPivot(0.0f), mbCustomUV(false), mvUVMin(0), mvUVMax(1)
 		{}
 
 		cGuiGfxElement *mpGfx;
@@ -116,6 +116,10 @@ namespace hpl {
 		bool mbRotated;
 		float mfAngle;
 		cVector3f mvPivot;
+
+		bool mbCustomUV;	// shows only mvUVMin..mvUVMax of the element
+		cVector2f mvUVMin;
+		cVector2f mvUVMax;
 	};
 
 	class cGuiRenderObjectCompare
@@ -224,6 +228,13 @@ namespace hpl {
 						eGuiMaterial aMaterial = eGuiMaterial_LastEnum,
 						float afRotationAngle=0, 
 						bool abUseCustomPivot=false, const cVector3f& avCustomPivot=0);
+
+		/** As DrawGfx, but shows only a part of the element: avUVMin is what its upper left
+		 *  corner gets and avUVMax its lower right, where 0..1 is the whole element. */
+		void DrawGfxPart(	cGuiGfxElement* apGfx, const cVector3f &avPos, const cVector2f &avSize,
+							const cVector2f &avUVMin, const cVector2f &avUVMax,
+							const cColor& aColor, eGuiMaterial aMaterial, float afRotationAngle,
+							bool abUseCustomPivot, const cVector3f& avCustomPivot);
 		
 		void DrawFont (	const tWString &asText, 
 						iFontData *apFont, const cVector3f &avPos,
@@ -511,6 +522,7 @@ namespace hpl {
 		bool GetDrawFocus() { return mbDrawFocus; }
 
 	private:
+		static cVector2f GetVertexUV(const cGuiRenderObject& aObject, int alCorner);
 		void DrawTextFromCharArry(	const wchar_t* apString, iFontData *apFont,
 									const cVector2f& avSize, const cVector3f& avPosition,
 									const cColor& aColor, eGuiMaterial aMaterial,

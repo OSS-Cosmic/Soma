@@ -15,7 +15,7 @@
 // one source-texel radius; that tradeoff is intentional and should be known by
 // the C++ side.
 //
-// Depth convention verified in HPL2/core/sources/graphics/HybridRenderer.cpp:
+// Depth convention verified in HPL2/core/sources/graphics/StandardRenderer.cpp:
 // the G-buffer depth is cleared to 1.0f, uses depthMin=0.0f/depthMax=1.0f,
 // and its GBufferMRTPipelineDesc uses VK_COMPARE_OP_LESS_OR_EQUAL. Therefore
 // this is non-reversed depth (near = 0, far = 1), and conservative nearest is

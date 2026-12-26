@@ -62,13 +62,13 @@ namespace hpl {
 	// TRACK
 	//////////////////////////////////////////////////////////////////////////
 
-	// Repeatable value in 0..1 for each step of the noise.
+	// Repeatable value in -1..1 for each step of the noise.
 	static float StepNoise(int alSeed)
 	{
 		unsigned int lX = (unsigned int)alSeed * 0x9E3779B1u;
 		lX = (lX ^ (lX >> 15)) * 0x85EBCA77u;
 		lX ^= lX >> 13;
-		return (float)(lX & 0xFFFFFF) / (float)0xFFFFFF;
+		return (float)(lX & 0xFFFFFF) / (float)0xFFFFFF * 2.0f - 1.0f;
 	}
 
 	float cProcAnimationTrack::GetNoise(float afTime) const

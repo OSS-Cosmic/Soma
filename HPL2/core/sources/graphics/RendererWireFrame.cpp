@@ -122,7 +122,7 @@ namespace hpl {
 								  bool abSendFrameBufferToPostEffects)
 	{
 		////////////////////////////////////////////
-		// Build the render list (same walk as cHybridRenderer::Draw, minus the
+		// Build the render list (same walk as cStandardRenderer::Draw, minus the
 		// BLAS parking — nothing here is ray traced).
 		m_rendererList.BeginAndReset(afFrameTime, apFrustum);
 		auto *dynamicContainer = apWorld->GetRenderableSet(eWorldContainerType_Dynamic);

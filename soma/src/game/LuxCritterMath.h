@@ -41,6 +41,27 @@ inline void ClampLength(float v[3], float maxLength) {
   for (int i = 0; i < 3; ++i) v[i] = v[i] / length * maxLength;
 }
 
+// Removes the part of v along push (cLuxCritterShapeCallback, both steps).
+inline void RemovePushDir(float v[3], const float push[3]) {
+  const float length = std::sqrt(push[0] * push[0] + push[1] * push[1] + push[2] * push[2]);
+  if (length <= 1e-8f) return;
+  const float n[3] = {push[0] / length, push[1] / length, push[2] / length};
+  const float along = n[0] * v[0] + n[1] * v[1] + n[2] * v[2];
+  for (int i = 0; i < 3; ++i) v[i] -= n[i] * along;
+}
+
+// Gravity velocity after the shape was pushed out of the ground: a small push
+// means it rests, a larger one leaves the part along the ground normal.
+inline void GravityPushResponse(float gravity[3], const float push[3], const float groundNormal[3]) {
+  if (push[0] * push[0] + push[1] * push[1] + push[2] * push[2] < 0.01f) {
+    gravity[0] = gravity[1] = gravity[2] = 0;
+    return;
+  }
+  RemovePushDir(gravity, push);
+  const float along = gravity[0] * groundNormal[0] + gravity[1] * groundNormal[1] + gravity[2] * groundNormal[2];
+  for (int i = 0; i < 3; ++i) gravity[i] = groundNormal[i] * along;
+}
+
 // Flocking separation from one neighbour: away from it, falling off with distance.
 inline void SeparationTerm(const float delta[3], float mul, float out[3]) {
   float length = std::sqrt(delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]) + 0.0001f;

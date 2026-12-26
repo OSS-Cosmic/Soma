@@ -23,9 +23,7 @@ def main():
         "Standard/Standard.light.3d.slang",
         "Standard/Standard.translucent.3d.slang",
         "Standard/Standard.waterReflection.3d.slang",
-        "Standard/Standard.water.3d.slang",
-        "Water/Water.frag.slang",
-        "Water/WaterGuide.frag.slang")]
+        "Standard/Standard.water.3d.slang")]
     fixture = ROOT / "tests/graphics/ri_d3d12/shaders/legacy_effects.slang"
     for product in ("soma",):
         for target in ("spirv", "dxil"):

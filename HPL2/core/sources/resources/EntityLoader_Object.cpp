@@ -396,6 +396,10 @@ namespace hpl {
 
         if(sLowType == "playsound")	return eAnimationEventType_PlaySound;
 		if(sLowType == "step")		return eAnimationEventType_Step;
+		if(sLowType == "createparticle")	return eAnimationEventType_CreateParticle;
+		if(sLowType == "message")		return eAnimationEventType_Message;
+		if(sLowType == "playloopsound")	return eAnimationEventType_PlayLoopSound;
+		if(sLowType == "stoploopsound")	return eAnimationEventType_StopLoopSound;
 
 		HPL_Error("Resources", false, "No animation event named '%s'", asType.c_str());
 		return eAnimationEventType_LastEnum;
@@ -591,6 +595,7 @@ namespace hpl {
 						pEvent->mfTime = GetAttributeFloat(pEventElem, "Time");
 						pEvent->mType = ToAnimEventType(GetAttributeString(pEventElem, "Type"));
 						pEvent->msValue = GetAttributeString(pEventElem, "Value");
+						pEvent->msDestSocket = GetAttributeString(pEventElem, "DestSocket");
 					}
 
 				}
@@ -648,7 +653,7 @@ namespace hpl {
 					{
 						if(mbLoadParticleSystems)
 						{
-							cParticleSystem *pPS = cEngineFileLoading::LoadParticleSystem(pEntityElem,asName +"_", apWorld);
+							cParticleSystem *pPS = cEngineFileLoading::LoadParticleSystem(pEntityElem,asName +"_", apWorld, &lstLightBillboardListConnections);
 							if(pPS)	mvParticleSystems.push_back(pPS);
 							pEntity = pPS;
 						}
@@ -766,7 +771,7 @@ namespace hpl {
 				for(size_t i=0; i<mvLights.size() && pLight==NULL; ++i)
 					if(mvLights[i]->GetName() == lightConnect.msLightName) pLight = mvLights[i];
 
-				if(pBB==NULL) continue;
+				if(pBB==NULL && lightConnect.mpParticleSystem==NULL) continue;
 
 				// A light a glass bake replaced: its baked light, or the lamp's first one.
 				if(pLight==NULL)
@@ -781,6 +786,13 @@ namespace hpl {
 
 				// Every light is created regardless of its renderer mask, so a
 				// missing one is a genuinely broken reference.
+				if(lightConnect.mpParticleSystem)
+				{
+					if(pLight) pLight->AttachParticleSystem(lightConnect.mpParticleSystem);
+					else HPL_Warning("Resources", false, "Light '%s' connected to particle system '%s' does not exist!",
+									lightConnect.msLightName.c_str(), lightConnect.mpParticleSystem->GetName().c_str());
+					continue;
+				}
 				if(pLight==NULL)
 				{
 					HPL_Warning("Resources", false, "Light '%s' connected to billboard with id '%d' does not exist!",
@@ -1183,27 +1195,22 @@ namespace hpl {
 		return GetLegacyHash(sNames);
 	}
 
-	// Retail cEntityLoader_Object::Load (0xd1d8d1).
-	void cEntityLoader_Object::ApplyInstancePose(cResourceVarsObject *apInstanceVars)
+	bool cEntityLoader_Object::ApplyPose(cMeshEntity *apEntity, const tString& asPose, const tString& asHash)
 	{
-		m_mapPoseBodyDelta.clear();
-		if(apInstanceVars==NULL || mpMesh->GetSkeleton()==NULL) return;
-		tString *pPose = apInstanceVars->GetUserVariable(kEntityPoseVarName);
-		if(pPose==NULL || pPose->empty()) return;
+		if(asPose.empty() || apEntity->GetMesh()->GetSkeleton()==NULL) return false;
 
 		tFloatVec vValues;
-		cString::GetFloatVec(*pPose, vValues, NULL);
+		cString::GetFloatVec(asPose, vValues, NULL);
 
 		// A pose made for another skeleton is ignored.
-		tString *pHash = apInstanceVars->GetUserVariable(kEntityPoseHashVarName);
-		const uint32_t lPoseHash = pHash ? (uint32_t)strtoul(pHash->c_str(), NULL, 10) : 0;
-		const uint32_t lSkeletonHash = GetSkeletonHash(mpMesh->GetSkeleton());
-		const size_t lBoneNum = (size_t)mpEntity->GetBoneStateNum();
+		const uint32_t lPoseHash = (uint32_t)strtoul(asHash.c_str(), NULL, 10);
+		const uint32_t lSkeletonHash = GetSkeletonHash(apEntity->GetMesh()->GetSkeleton());
+		const size_t lBoneNum = (size_t)apEntity->GetBoneStateNum();
 		if(lPoseHash != lSkeletonHash || vValues.size()/7 != lBoneNum)
 		{
 			HPL_Warning("Resources", false, "Ignoring pose of '%s': made for skeleton %u with %d bones, mesh has %u with %d",
-						mpEntity->GetName().c_str(), lPoseHash, (int)(vValues.size()/7), lSkeletonHash, (int)lBoneNum);
-			return;
+						apEntity->GetName().c_str(), lPoseHash, (int)(vValues.size()/7), lSkeletonHash, (int)lBoneNum);
+			return false;
 		}
 
 		for(size_t i=0; i<lBoneNum; ++i)
@@ -1214,13 +1221,24 @@ namespace hpl {
 
 			// The pose has no scale: the bone keeps its own (a root bone may hold the
 			// mesh's unit conversion).
-			const cMatrixf& mtxRest = mpEntity->GetBoneState((int)i)->GetLocalMatrix();
+			const cMatrixf& mtxRest = apEntity->GetBoneState((int)i)->GetLocalMatrix();
 			const float fScale = cMath::Min(mtxRest.GetRight().Length(), cMath::Min(mtxRest.GetUp().Length(), mtxRest.GetForward().Length()));
 
 			cMatrixf mtxLocal = cMath::MatrixMul(cMath::MatrixScale(fScale), cMath::MatrixQuaternion(qRot));
 			mtxLocal.SetTranslation(cVector3f(pV[4], pV[5], pV[6]));
-			mpEntity->SetBonePoseLocal((int)i, mtxLocal);
+			apEntity->SetBonePoseLocal((int)i, mtxLocal);
 		}
+		return true;
+	}
+
+	// Retail cEntityLoader_Object::Load (0xd1d8d1).
+	void cEntityLoader_Object::ApplyInstancePose(cResourceVarsObject *apInstanceVars)
+	{
+		m_mapPoseBodyDelta.clear();
+		if(apInstanceVars==NULL) return;
+		tString *pPose = apInstanceVars->GetUserVariable(kEntityPoseVarName);
+		tString *pHash = apInstanceVars->GetUserVariable(kEntityPoseHashVarName);
+		if(pPose==NULL || ApplyPose(mpEntity, *pPose, pHash ? *pHash : tString(""))==false) return;
 
 		for(int i=0; i<mpEntity->GetBoneStateNum(); ++i)
 		{

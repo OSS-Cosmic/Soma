@@ -35,6 +35,7 @@
 
 #include "scene/Scene.h"
 #include "scene/World.h"
+#include "scene/Light.h"
 #include "impl/Reflection.h"
 #include "impl/ScriptMathTypes.h"
 
@@ -185,6 +186,7 @@ namespace hpl {
 
 	cParticleSystem::~cParticleSystem()
 	{
+		if(mpConnectedLight) mpConnectedLight->RemoveParticleSystem(this);
 		for(size_t i=0; i< mvEmitters.size(); ++i)
 		{
 			hplDelete(mvEmitters[i]);

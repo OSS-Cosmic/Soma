@@ -1,26 +1,20 @@
--- premake/external.lua -- CMake-driven SDL3, openal-soft, NRD, and FSR.
+-- premake/external.lua -- CMake-driven SDL3, openal-soft, and FSR.
 --
 -- These libraries ship large, feature-probing CMake build systems that are
 -- impractical (and brittle) to reimplement in premake. Each is wrapped in a
 -- premake kind "Makefile" project whose buildcommands run the library's own
 -- CMake (configure + build) into build-premake/external/<name>/<config>.
--- Consumers pull in the headers/links via link_sdl3() / link_openal(); NRD is
--- headers-only via nrd_use(), plus link_nrd() on executables to stage its DLL.
+-- Consumers pull in the headers/links via link_sdl3() / link_openal().
 --
 -- Linux keeps the shared-library deployment flow and copies the resulting .so
 -- files next to the game. Windows builds static SDL3/openal-soft libraries, so
 -- no SDL3/OpenAL DLLs need to be deployed next to the executable. macOS also
--- builds them static (native arm64); NRD and FSR are not built there at all.
+-- builds them static (native arm64); FSR is not built there at all.
 
 EXT_ROOT = ROOT .. "/build-premake/external"
 local function winpath(p) return (p:gsub("/", "\\")) end
 local SDL3_PROJECT = "SDL3"
 local OPENAL_PROJECT = "OpenALSoft"
-local NRD_PROJECT = "NRD"
--- Keep the Premake wrapper project distinct from the archive's linker name.
--- Otherwise links { "NRD" } is resolved as a project dependency and gmake2
--- omits -lNRD from final executable link lines.
-local NRD_BUILD_PROJECT = "NRDExternal"
 
 local IS_MACOS = os.target() == "macosx"
 -- Extra CMake arguments for every macOS sub-build: native Apple Silicon at the
@@ -111,7 +105,7 @@ end
 
 -- Product projects should call this before project(). It declares the
 -- product-specific Makefile wrappers, then makes the context implicit for the
--- existing link_* helpers. The explicit form is also accepted by link_nrd,
+-- existing link_* helpers. The explicit form is also accepted by
 -- link_fsr, link_xess, link_sdl3 and link_openal for callers that prefer it.
 function external_use_product(product_or_context)
     local context = product_or_context
@@ -290,7 +284,7 @@ end
 -- /FS on Windows: SDL's CMake build enables /MP via CMake's Visual Studio
 -- generator defaults, so the compile PDB writes must be serialised or MSBuild
 -- fails with C1041 under parallel builds. Same reasoning applies to openal-soft
--- and NRD below.
+-- below.
 -- The camera subsystem is off: the engine never uses it, and on macOS it would
 -- pull CoreMedia into every executable.
 local SDL3_CMAKE_ARGS = "-DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_INSTALL=OFF -DSDL_RPATH=OFF "
@@ -409,171 +403,6 @@ function link_openal(runtime_context)
         libdirs { EXT_ROOT .. "/" .. OPENAL_PROJECT .. "/%{cfg.buildcfg}" }
         links { "openal" }   -- static libopenal.a
     filter {}
-end
-
--- ---- NRD (NVIDIA Real-Time Denoisers) --------------------------------------
--- NRD's CMake compiles its HLSL denoiser shaders with ShaderMake and embeds the
--- resulting blobs into the library. ShaderMake downloads a pinned DXC at CMake
--- configure time ("ShaderMake: downloading DXC v1.8.2505..."), so no DXC has to
--- be supplied by this repo -- the slangc-only toolchain here is untouched, NRD's
--- shaders never pass through slangc.
---
--- MathLib is pulled by NRD's own FetchContent into its build tree; that copy is
--- private to NRD; the engine itself does not use MathLib.
---
---
--- NRD_SHADERS_PATH / CMAKE_*_OUTPUT_DIRECTORY are overridden because NRD defaults
--- them to _Shaders/ and _Bin/ *inside its own source tree*, which would dirty the
--- submodule on every build.
-local NRD_BUILD = EXT_ROOT .. "/" .. NRD_PROJECT .. "/%{cfg.buildcfg}"
-local NRD_COMMON_ARGS =
-    "-DNRD_STATIC_LIBRARY=OFF -DNRD_NRI=OFF -DNRD_EMBEDS_SPIRV_SHADERS=ON "
-        .. string.format('-DNRD_SHADERS_PATH="%s/_Shaders" ', NRD_BUILD)
-        .. string.format('-DCMAKE_RUNTIME_OUTPUT_DIRECTORY="%s/_Bin" ', NRD_BUILD)
-        .. string.format('-DCMAKE_LIBRARY_OUTPUT_DIRECTORY="%s/_Bin"', NRD_BUILD)
-
--- /EHsc on Windows: MSVC 14.44's STL emits C4530 from `__msvc_ostream.hpp`
--- when instantiating `std::operator<<` without unwind semantics, and NRD's
--- FetchContent'd ShaderMakeBlob target compiles with /W4 /WX, so the missing
--- /EHsc breaks the ShaderBlob.cpp build and prevents NRD.dll from linking.
--- Setting CMAKE_CXX_FLAGS overrides CMake's implicit /EHsc default, so it has
--- to be re-added explicitly here (same pattern as openal-soft above).
-local NRD_DXIL_ARG = (_OPTIONS["with-d3d12"] == "yes")
-    and " -DNRD_EMBEDS_DXIL_SHADERS=ON "
-    or " -DNRD_EMBEDS_DXIL_SHADERS=OFF "
--- NRD is a Vulkan/D3D12 denoiser: it is neither built nor staged on macOS
--- (Metal-only), and nrd_use()/link_nrd() add nothing there.
-local NRD_ENABLED = not IS_MACOS
-if NRD_ENABLED then
-cmake_makefile(NRD_BUILD_PROJECT,
-    DEPS_EXTERN .. "/NRD",
-    NRD_COMMON_ARGS,
-    NRD_COMMON_ARGS .. NRD_DXIL_ARG .. "-DNRD_EMBEDS_DXBC_SHADERS=OFF "
-        .. "-DCMAKE_C_FLAGS=\"/FS\" -DCMAKE_CXX_FLAGS=\"/FS /EHsc\"",
-    nil, nil, nil, "Redux-Soma-NRD-%{cfg.buildcfg}")
-end
-
--- Add NRD's public headers. No libdirs and no links: NrdIntegration.cpp
--- resolves every entry point through LoadLibrary/dlopen, so NRD is never bound
--- at link time by anything in this tree.
---
--- NRD.h includes NRDDescs.h/NRDSettings.h from the same directory and nothing
--- else beyond <cstddef>/<cstdint>, so Include/ is the whole public surface.
--- (Integration/ is deliberately not exposed: NRDIntegration.hpp needs NRI,
--- which is disabled via -DNRD_NRI=OFF.)
-function nrd_use()
-    if not NRD_ENABLED then
-        -- NRD is not built here, but NrdIntegration.cpp still needs its
-        -- header: the library is dlopen'ed at runtime, so with no library the
-        -- denoiser simply reports itself unavailable. It is only used by the
-        -- ray-traced renderer, which the Metal backend never selects.
-        defines { "HPL2_NRD_AVAILABLE=0" }
-        includedirs {
-            DEPS_EXTERN .. "/NRD/Include",
-        }
-        return
-    end
-    includedirs {
-        DEPS_EXTERN .. "/NRD/Include",
-    }
-end
-
--- Stage the shared NRD runtime once for the whole game/tool output directory,
--- for the same reason XeSS does it below: attaching the copy to every final
--- executable makes a parallel solution build overwrite the same file from
--- several post-build events at once, which intermittently fails with
--- "Access is denied".
---
--- cmake_makefile()'s copy_glob/win_glob hooks cannot serve here -- they copy
--- relative to the CMake *binary* dir (NRDExternal/<cfg>), while the overridden
--- CMAKE_{RUNTIME,LIBRARY}_OUTPUT_DIRECTORY puts the library under
--- NRD/<cfg>/_Bin instead.
---
--- Declared inline rather than through a *_declare_staging_projects() hook:
--- premake5.lua dofile's external.lua after the workspace block, so project()
--- already has workspace scope here (agility.lua is loaded before it and
--- therefore needs the deferred form).
-local NRD_RUNTIME_PROJECT = "NRDRuntimeGame"
-if NRD_ENABLED then
-    local runtime = runtime_dir("")
-    local runtime_libs = runtime_dir("libs")
-    -- The DLL is redistributed under NVIDIA's terms, so its license ships
-    -- beside it -- the same treatment XeSS and the Agility SDK get.
-    local license_dir = runtime_dir("licenses/nrd")
-    local license_src = DEPS_EXTERN .. "/NRD/LICENSE.txt"
-
-    local windows_commands = {
-        string.format('if not exist "%s" mkdir "%s"', winpath(runtime), winpath(runtime)),
-        -- MSBuild is multi-config, so it appends the configuration name to
-        -- CMAKE_RUNTIME_OUTPUT_DIRECTORY.
-        string.format('copy /Y "%s" "%s\\"',
-            winpath(NRD_BUILD .. "/_Bin/%{cfg.buildcfg}/NRD.dll"), winpath(runtime)),
-        string.format('if not exist "%s" mkdir "%s"', winpath(license_dir), winpath(license_dir)),
-        string.format('copy /Y "%s" "%s\\"', winpath(license_src), winpath(license_dir)),
-    }
-    -- Soma and the tools already link with -Wl,-rpath,'$ORIGIN/libs', so a
-    -- plain dlopen("libNRD.so") finds it there.
-    local posix_commands = {
-        string.format('mkdir -p "%s"', runtime_libs),
-        string.format('cp -P %s "%s"/', NRD_BUILD .. "/_Bin/libNRD.so*", runtime_libs),
-        string.format('mkdir -p "%s"', license_dir),
-        string.format('cp -f "%s" "%s"/', license_src, license_dir),
-    }
-
-    project(NRD_RUNTIME_PROJECT)
-        kind "Makefile"
-        location (ROOT .. "/build-premake/projects")
-        -- The library has to exist before it can be staged.
-        dependson { NRD_BUILD_PROJECT }
-        filter "system:windows"
-            buildcommands {
-                windows_serialized_commands(windows_commands,
-                    "Redux-Soma-" .. NRD_RUNTIME_PROJECT .. "-%{cfg.buildcfg}"),
-            }
-            rebuildcommands {
-                windows_serialized_commands(windows_commands,
-                    "Redux-Soma-" .. NRD_RUNTIME_PROJECT .. "-%{cfg.buildcfg}"),
-            }
-        filter "system:not windows"
-            buildcommands(posix_commands)
-            rebuildcommands(posix_commands)
-        filter {}
-end
-
-if NRD_ENABLED then
-    DEFAULT_CONTEXT.staging.NRD = NRD_RUNTIME_PROJECT
-end
-
-local function declare_nrd_staging(context)
-    if context == DEFAULT_CONTEXT or not NRD_ENABLED then return end
-
-    local license_dir = context.licenses .. "/nrd"
-    local license_src = DEPS_EXTERN .. "/NRD/LICENSE.txt"
-    local windows_commands = {
-        string.format('if not exist "%s" mkdir "%s"', winpath(context.runtime), winpath(context.runtime)),
-        string.format('copy /Y "%s" "%s\\"',
-            winpath(NRD_BUILD .. "/_Bin/%{cfg.buildcfg}/NRD.dll"), winpath(context.runtime)),
-        string.format('if not exist "%s" mkdir "%s"', winpath(license_dir), winpath(license_dir)),
-        string.format('copy /Y "%s" "%s\\"', winpath(license_src), winpath(license_dir)),
-    }
-    local posix_commands = {
-        string.format('mkdir -p "%s"', context.libs),
-        string.format('cp -P %s "%s"/', NRD_BUILD .. "/_Bin/libNRD.so*", context.libs),
-        string.format('mkdir -p "%s"', license_dir),
-        string.format('cp -f "%s" "%s"/', license_src, license_dir),
-    }
-    declare_stage_project(context, "NRD", { NRD_BUILD_PROJECT }, posix_commands, windows_commands)
-end
-
-function link_nrd(target_layout, runtime_context)
-    local context = external_context(runtime_context)
-    nrd_use()
-    -- Test executables never construct a denoiser, and nothing links NRD, so
-    -- they need no staged runtime. Same reasoning as link_xess below.
-    if target_layout == "tests" or not NRD_ENABLED then
-        return
-    end
-    dependson { context.staging.NRD or NRD_RUNTIME_PROJECT }
 end
 
 -- ---- FidelityFX Super Resolution ------------------------------------------
@@ -710,7 +539,7 @@ if FSR_ENABLED then
         nil, nil, "licenses", "Redux-Soma-FSR-%{cfg.buildcfg}")
 
     -- Stage the ffx-api modules once for the whole game/tool output directory,
-    -- for the same reason NRD and XeSS do it above: attaching the copy to every
+    -- for the same reason XeSS does it: attaching the copy to every
     -- final executable makes a parallel solution build overwrite the same file
     -- from several post-build events at once, which intermittently fails with
     -- "Access is denied".
@@ -808,8 +637,7 @@ end
 --
 -- Deliberately no libdirs/links. The engine resolves ffxCreateContext,
 -- ffxDestroyContext, ffxConfigure, ffxQuery and ffxDispatch with
--- GetProcAddress/dlsym from whichever module matches the live backend, the same
--- way NrdIntegration.cpp loads NRD. Linking an import library instead would bind
+-- GetProcAddress/dlsym from whichever module matches the live backend. Linking an import library instead would bind
 -- the process to one backend at load time and turn a missing module into a
 -- hard start-up failure rather than a reason string in the options menu -- and
 -- would not link anyway, because ffx_api.h decorates its prototypes
@@ -850,7 +678,7 @@ function link_fsr(target_layout, runtime_context)
     -- fsr_link_static_vk_archive() below.
 
     -- Test executables never create an upscaler context. Same reasoning as
-    -- link_nrd and link_xess above.
+    -- link_xess above.
     if target_layout == "tests" then
         return
     end
@@ -1114,7 +942,6 @@ function external_declare_product_staging(context)
     if context.staging.declared then return context end
 
     declare_sdl_openal_staging(context)
-    declare_nrd_staging(context)
     declare_fsr_staging(context)
     xess_declare_staging_projects(context)
     context.staging.declared = true

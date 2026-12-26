@@ -1005,7 +1005,7 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 	cVertexBuffer* iParticleEmitter::GetVertexBuffer()
 	{
 		// No persistent VB — renderers build per-frame scratch geometry via
-		// BuildViewportVertices. NULL is handled by every caller (HybridRenderer
+		// BuildViewportVertices. NULL is handled by every caller (the lit renderer's
 		// translucent prep / particle pass, wireframe/simple panes, RenderList
 		// pointer-compare sorts).
 		return NULL;

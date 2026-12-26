@@ -107,8 +107,7 @@ SHARED_CONST uint kBindingWorldAreaLights             = 2u;  // RWStructuredBuff
 SHARED_CONST uint kBindingWorldFogAreas               = 3u;  // RWStructuredBuffer<FogAreaParams>
 SHARED_CONST uint kBindingWorldDirectionalLights      = 4u;  // RWStructuredBuffer<DirectionalLight>
 // Static decals baked by cWorld::Compile. On the world set so every pass that
-// shades a surface (Standard decal pass, and every Hybrid pass through
-// prepareDiffuseShading) can query the receiver's decals.
+// shades a surface can query the receiver's decals.
 SHARED_CONST uint kBindingWorldDecals                 = 5u;  // StructuredBuffer<GpuDecal>  — baked OOB decals
 SHARED_CONST uint kBindingWorldObjectDecalIndices     = 6u;  // StructuredBuffer<uint>      — flat per-object decal-index pool
 // Light exclusion boxes (LightExclude areas), pooled per light: each light's
@@ -198,23 +197,15 @@ SHARED_CONST uint kMetalMaxTextures2DArray   = kTexture2DArrayCapacity;  // gBin
 // these bits; each TraceRay / TraceRayInline passes a cull mask of the
 // categories it wants to hit. instance.mask & ray.cullMask must be non-zero
 // for a hit to be considered. Only refractive translucents (glass / water)
-// carry kRayMaskTranslucent. The path tracer's scatter rays include it and
-// dispatch on the material type: a translucent/water hit continues through a
-// specular transmission lobe (PathTracer/Transmission.slang) instead of being
-// shaded as a DiffuseMaterial, whose layout it does not share. Shadow and
-// reflection queries still exclude it, so glass casts no shadow.
+// carry kRayMaskTranslucent. Their materials do not share
+// DiffuseMaterial's layout. Shadow queries exclude them, so glass casts no
+// shadow.
 SHARED_CONST uint kRayMaskOpaque             = 0x01u;
 SHARED_CONST uint kRayMaskTranslucent        = 0x02u;
 // Shadow queries always use this bit. The TLAS applies allLightsCastShadows
 // or the authored caster flag, excludes meshes with replacement hulls, and
 // includes shadow-only hulls without exposing them to primary/GI/reflection rays.
 SHARED_CONST uint kRayMaskShadow             = 0x04u;
-// Analytic light emitters (sphere / capsule / rect): one procedural AABB
-// instance per light (World.cpp BuildTlas), intersected exactly by the
-// emitter intersection shader (PathTraceCommon.slang emitterIntersect). Only
-// the path tracer and water reflection scatter rays include it; shadow and reflection queries do not, so lights never
-// occlude anything.
-SHARED_CONST uint kRayMaskEmitter           = 0x08u;
 // What a light probe sees: the opaque / shadow instances without the models
 // held in front of the camera (hands, tools). A held object's probe sits inside
 // the grip, and all lights cast shadows by default, so the fingers would switch
@@ -222,10 +213,6 @@ SHARED_CONST uint kRayMaskEmitter           = 0x08u;
 SHARED_CONST uint kRayMaskProbeOpaque       = 0x10u;
 SHARED_CONST uint kRayMaskProbeShadow       = 0x20u;
 SHARED_CONST uint kRayMaskAll                = 0xffu;
-// Emitter instance custom index: (light type << shift) | slot (24 bits total).
-SHARED_CONST uint kEmitterInstanceTypeShift = 22u;
-// HitKind reported by the emitter intersection shader (triangles report 0xFE/0xFF).
-SHARED_CONST uint kEmitterHitKind           = 1u;
 
 // -----------------------------------------------------------------------------
 // Material-config flag bits packed into DiffuseMaterial.materialConfig by the
@@ -282,6 +269,12 @@ SHARED_CONST uint kMaterialFlagProjBottomNormalMapBC5  = 1u << 28;
 // (TranslucentMaterial.soft*) and edge-on fade (AngleFadeActive).
 SHARED_CONST uint kMaterialFlagSoftParticle            = 1u << 13;
 SHARED_CONST uint kMaterialFlagAngleFade               = 1u << 29;
+// Translucent only; the bits hold projectedUV flags on solids.
+SHARED_CONST uint kMaterialFlagRefractionAlphaBlend     = 1u << 27;
+SHARED_CONST uint kMaterialFlagIgnoresDepthOfField      = 1u << 28;
+// The Height texture (tex[4]) weights the vertex sway with its alpha instead of
+// driving parallax (SOMA SwayActive).
+SHARED_CONST uint kMaterialFlagSwayMap                 = 1u << 31;
 // Translucent only: raw eMaterialBlendMode (kMaterialBlendMode*) packed in
 // bits 24..26 so ray-traced consumers, which have no per-draw push constant,
 // can pick a transmission tint.
@@ -313,12 +306,14 @@ SHARED_CONST uint kDecalConfigUnlit = 1u << 31;
 // G-buffer albedo before lighting, without depth writes, so on glass they tint
 // the opaque surface behind the pane (Decal/DecalGlass.3d.slang).
 SHARED_CONST uint kDecalConfigGBuffer = 1u << 30;
+// GpuDecal.decalConfig: the height map has one channel; otherwise it is the alpha.
+SHARED_CONST uint kDecalConfigHeightInRed = 1u << 29;
 
 // Blend-mode value families (see BlendModes.slang for the shared math).
 // Two DIFFERENT encodings of the same modes — do not mix them up:
 //   1. kBlendMode*: the push-constant / pipeline scheme. Mirrors the
 //      BlendMode enums in Decal/Particle/TranslucentMeshPipelineDesc.h and
-//      the remapBlend writes at the HybridRenderer.cpp draw sites.
+//      the values the Standard passes push at their draw sites.
 //   2. kMaterialBlendMode*: raw hpl::eMaterialBlendMode (GraphicsTypes.h,
 //      None first), stored verbatim into GpuDecal.blendMode and consumed by
 //      the composite's exact decal blend.
@@ -340,7 +335,7 @@ SHARED_CONST uint2 kTileSize            = uint2(16, 16);
 // World-space light grid (coarse, camera-centered) for NEE importance
 // sampling. kLightGridExtent sets the per-axis world coverage; kLightGridUnit
 // is derived from it. Built each frame by LightGridBuildPass; read by the
-// direct pass and the path tracer's getCellLights.
+// Standard lighting passes and the radiance cascades.
 //
 // Reach is ±kLightGridExtent/2 around the camera: a surface outside the grid
 // gets no cell and so no direct light at all. Widening the extent at a fixed
@@ -358,7 +353,7 @@ SHARED_CONST uint  kLightGridCellCount = kLightGridDim * kLightGridDim * kLightG
 // kLightGridCellCount·K·4B per buffer, for the id list and the CDF each.
 SHARED_CONST uint  kLightsPerCellMax   = 32u; // candle-heavy rooms put >8 lights in one ~3.9m cell; Standard sums them all
 
-// Gameplay light probe (LightProbePass.cs) — an off-screen, world-space
+// Gameplay light probe (RC/RcProbe*.cs) — an off-screen, world-space
 // illumination sensor read back on the CPU. Each probe uses one workgroup to
 // gather surrounding one-bounce lighting. Shared by every gameplay sensor: the
 // player (five probes), enemies, photocells, scripts, the particle field.
@@ -392,24 +387,10 @@ SHARED_CONST uint  kMaxObjectDecalIndices = 1u << 20;   // 1M (offset is 24-bit;
 // -----------------------------------------------------------------------------
 SHARED_CONST float kGIAlbedoBoostExp = 1.0f;
 
-// Reference per-pixel path tracer (PathTracePass.rt.slang).
-SHARED_CONST uint  kPathTraceMaxBounces        = 3u;   // path vertices after the primary hit
-SHARED_CONST uint  kPathTraceSamplesPerPixel   = 1u;   // rays per pixel per frame; temporal accumulation does the rest
-SHARED_CONST uint  kPathTraceMaxTransmissions  = 4u;   // glass/water crossings per path; not counted against kPathTraceMaxBounces
-
-// determins the strenght of the wave intensity
-SHARED_CONST float kWaterRefractionIntensity = 0.6f;
-
-// Glass IOR = 1 + kGlassRefractionIorBoost * refractionScale (Transmission.slang).
-// Authored scales (~0.1) were screen-space offsets; 5 maps 0.1 to ior 1.5
-// (real glass). Water is not boosted.
-SHARED_CONST float kGlassRefractionIorBoost = 1000.0f;
-
 // Brightness multiplier for the water refraction/reflection bounce radiance.
 // The RT bounces are re-shaded (NEE direct + indirect + emission), which
 // reads dimmer than the base game's fully-lit framebuffer/cubemap sample; this
 // lifts them back toward that brightness. 1.0 = raw re-shade.
-SHARED_CONST float kWaterReflectionExposure = 1.0f;
 SHARED_CONST float kWaterRefractionExposure = 1.0f; // Neutral water preserves background radiance.
 
 // Scene radiance unit. An unlit authored colour c (skybox, illumination,
@@ -449,93 +430,13 @@ SHARED_CONST float kLightProbeBaseGammaBias = 0.2f;
 // 0 = probe matches the screen exactly.
 SHARED_CONST float kLightProbeGammaBias = 2.0f;
 
-// How much wave turbulence the REFLECTION bounce normal keeps (the refraction
-// bounce always uses the full wave normal). The RT reflection is a sharp mirror
-// trace; blending its normal back toward the flat surface normal calms the
-// ripples so it reads more like a mirror and less turbulent. 0 = perfect
-// mirror, 1 = full wave distortion.
-// AMFP's original water_surface_frag.glsl reflected with the full wave normal.
-SHARED_CONST float kWaterReflectionTurbulence = 0.65f;
-
-// Continuation gain for the reduced-resolution water reflection producer.
-// WaterReflection.rt.slang keeps the first reflected vertex at full strength and
-// scales only the second-vertex continuation radiance with this art-direction
-// knob: firstVertexRadiance + continuation * kWaterReflectionIndirectIntensity.
-SHARED_CONST float kWaterReflectionIndirectIntensity = 1.0f;
-
-// Evaluation / composite overlay modes. Mode 0 is indirect lighting (the
-// default), and mode 6 is the shadow-flag visualisation. Values 1..5 are
-// historical reserved slots from the retired Surfel diagnostics and have no
-// shader implementation.
-// The numbering is retained for compatibility with the host overlay API and
-// the editor's lower toolbar (HPL2/tools/editors/common/EditorWindowLowerToolbar.cpp,
-// which still selects between kOverlayModeShadowFlag and
-// kOverlayModeIndirectLighting), not with any in-game debug combo box.
-// kDefaultOverlayMode is the initial value for the runtime overlay-mode push
-// constant. The host may change the active mode at runtime without
-// recompiling the shader.
-SHARED_CONST uint  kOverlayModeIndirectLighting = 0u;
-SHARED_CONST uint  kOverlayModeShadowFlag       = 6u;
-SHARED_CONST uint  kDefaultOverlayMode          = kOverlayModeIndirectLighting;
-
 // Per-object render flag bits mirrored from GraphicsTypes.h for shader-side
 // diagnostics. UniformObject.renderFlags stores the raw iRenderable flags.
-SHARED_CONST uint  kObjectFlagShadowCaster      = 0x00000001u;
 SHARED_CONST uint  kObjectFlagGiIgnoreIllumBrightness = 0x00000100u; // eRenderableFlag_GiIgnoreIllumBrightness
 // GPU-only (no iRenderable flag): the object is static geometry
 // (iRenderable::IsStatic), set by cWorld::SubmitRenderableObject. The RC
 // voxel cache (RC/RcVoxel.h) only caches lighting on static surfaces.
 SHARED_CONST uint  kObjectFlagStatic            = 0x80000000u;
-
-// Per-component lighting toggles. 0 = skip that term, 1 = add it. The host
-// used to drive these via a per-pass CB; they were always set to 1 there, so
-// they live here as static defaults. Flip in source + recompile.
-//
-// Direct and indirect remain separate until the composite, so these toggles
-// can isolate either contribution there.
-SHARED_CONST uint  kDefaultRenderDirectLighting    = 1u;
-SHARED_CONST uint  kDefaultRenderIndirectLighting  = 1u;
-// Geometry rejection for ReSTIR DI reuse: reproject/compare the surface key
-// (view depth + normal) and reject a neighbour or the previous frame's
-// reservoir when the surface differs. Used by DirectLightingPass (temporal
-// reservoir reprojection) and DirectSpatialReusePass (spatial neighbour
-// rejection). NRD uses its own disocclusion tests.
-SHARED_CONST float kReprojZRelTol                  = 0.05f;   // ≤5% view-depth difference accepted
-SHARED_CONST float kReprojNormalCos                = 0.9f;    // ≈25° normal tolerance
-
-// NRD v4.17 Reblur hit-distance normalization parameters (A, B, C). The
-// vendored NRD removed the historical D member in v4.17; keep this vector in
-// the shared header so the shader and C++ nrd::ReblurSettings setup cannot
-// drift. The C++ integration MUST read hpl::kNrdHitDistanceParameters
-// and copy its components into ReblurSettings::hitDistanceParameters.{A,B,C}.
-SHARED_CONST float3 kNrdHitDistanceParameters    = float3(3.0f, 0.1f, 20.0f);
-
-// ReSTIR DI (Bitterli 2020, biased reuse). The direct pass keeps a per-pixel
-// light-selection reservoir instead of a radiance running-mean: a streaming RIS
-// build over the cell lights, then temporal reuse (reproject + merge previous
-// frame's reservoir) and spatial reuse (merge a few same-surface neighbours).
-// Effective candidate count grows into the hundreds at one shadow ray/pixel/
-// frame, which is the root-cause fix for many-light noise.
-//   kReservoirMClamp — cap the reprojected previous M at N× the current build M
-//     so stale lighting can't dominate (responsiveness vs. variance).
-//   kSpatialSamples / kSpatialRadius — neighbour count + pixel search radius for
-//     the spatial-reuse pass; neighbours are geometry-rejected on the depth/
-//     normal key (kReproj* tolerances) to stop light leaking across surfaces.
-SHARED_CONST float kReservoirMClamp                = 30.0f;   // temporal staleness cap (× current M)
-// Fraction of a grid cell's lighting that must change in one frame (LightChange.h)
-// before the temporal cap drops all the way to 1× current M; smaller changes
-// scale it linearly between kReservoirMClamp and 1. Lower = snappier flicker,
-// more noise while any light in the cell fades.
-SHARED_CONST float kLightChangeFullReset           = 0.5f;
-// Same idea for the NRD denoisers (IN_DIFF/SPEC_CONFIDENCE, LightChange.h):
-// history confidence falls from 1 to kLightChangeConfidenceMin as the cell's
-// change fraction reaches kLightChangeConfidenceFullReset. One texture feeds
-// both RELAX (direct) and REBLUR (indirect). The floor stays above 0 so a
-// changed cell restarts from a frame or two of history rather than raw noise.
-SHARED_CONST float kLightChangeConfidenceFullReset = 0.5f;
-SHARED_CONST float kLightChangeConfidenceMin       = 0.1f;
-SHARED_CONST int   kSpatialSamples                 = 6;       // spatial neighbours resampled
-SHARED_CONST float kSpatialRadius                  = 16.0f;   // spatial search radius (px)
 
 // Scales the tone map bloom (posteffect_tonemap.frag.slang) on top of the
 // retail BrightPass / BloomWidth / tint. 1 = retail strength.
@@ -590,7 +491,7 @@ SHARED_CONST float kPointLightSourceRadiusSq   = 0.25f;  // soft source radius²
 // upload; an explicitly authored sourceRadius always wins.
 SHARED_CONST float kPointLightDefaultSourceRadiusFrac = 0.05f;  // 5% of authored radius (e.g. 5m reach ⇒ 0.25m penumbra disk)
 // Physical emitters (ILight.slang): every point/spot/tube light is a sphere /
-// capsule of sourceRadius that path-tracer bounce rays can hit. A light with no
+// capsule of sourceRadius. A light with no
 // authored source size gets the default fraction above, clamped to this range
 // (cLight upload, World.cpp), so no emitter is ever a zero-area point.
 // PointLight.shape: emitter shape tag (bits 0-3) and flags.

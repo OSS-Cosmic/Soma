@@ -11,6 +11,8 @@
 //   binding 1 : Texture2D<float4> sourceInput
 
 #include "../HostDefinitions.h"
+import SceneTypes;           // shared constants (Constants.h)
+#include "../ToneMapCurve.h" // kRetailSceneBufferScale
 
 [vk::binding(0, 0)]
 SamplerState inputSampler;
@@ -80,7 +82,7 @@ float4 psMain(PSIn pin) : SV_Target
     }
 
     // Intensity
-    const float fIntensity = saturate(dot(vColor.xyz, float3(0.3f, 0.58f, 0.12f)));
+    const float fIntensity = saturate(dot(vColor.xyz * kRetailSceneBufferScale, float3(0.3f, 0.58f, 0.12f)));
     float fDualIntensity = abs(fIntensity * 2.0f - 1.0f);
     fDualIntensity *= fDualIntensity;
 
@@ -91,6 +93,6 @@ float4 psMain(PSIn pin) : SV_Target
 
     const float fMixAmount = fDualIntensity * fFinalAmount;
     float4 vOut = lerp(vColor, vDistortColor, fMixAmount);
-    vOut.rgb += fIntensity * fFinalAmount * 0.05f;
+    vOut.rgb += fIntensity * fFinalAmount * 0.05f / kRetailSceneBufferScale;
     return vOut;
 }

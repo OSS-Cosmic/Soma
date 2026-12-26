@@ -164,6 +164,7 @@ constexpr eMaterialTexture kSolidTextures[] = {
     eMaterialTexture_NMapBottom,
     eMaterialTexture_SpecularTop,
     eMaterialTexture_SpecularBottom,
+    eMaterialTexture_Translucency,
 };
 
 constexpr MaterialVarDesc kSolidVars[] = {
@@ -248,6 +249,12 @@ constexpr MaterialVarDesc kTranslucentVars[] = {
         "RefractionNormals", true,
         "If normals should be used when refracting. If no NMap is set this "
         "is forced true!"),
+    Var<&MaterialTranslucent::m_refractionAlphaBlend>(
+        "RefractionAlphaBlend", false,
+        "If the refraction gets weaker with the alpha of the surface."),
+    Var<&MaterialTranslucent::m_affectedByDepthOfField>(
+        "AffectedByDepthOfField", true,
+        "If false, the surface is drawn after depth of field and stays sharp."),
     Var<&MaterialTranslucent::m_refractionScale>(
         "RefractionScale", 1.0f,
         "The amount refraction offsets the background"),
@@ -393,9 +400,13 @@ constexpr eMaterialTexture kDecalTextures[] = {
     eMaterialTexture_NMap,
     eMaterialTexture_Specular,
     eMaterialTexture_DetailDiffuse,
+    eMaterialTexture_Height,
 };
 
 constexpr MaterialVarDesc kDecalVars[] = {
+    Var<&MaterialDecal::m_heightMapScale>(
+        "HeightMapScale", 0.05f,
+        "Parallax depth of the height map. Negative raises the surface."),
     VarVec2<&MaterialDecal::m_detailUvMulX, &MaterialDecal::m_detailUvMulY>(
         "DetailUvMul", 4.0f, 4.0f,
         "UV scale of the detail texture."),
@@ -603,6 +614,7 @@ MaterialID FindMaterialType(const tString &asName) {
 				case eMaterialTexture_NMapBottom:   return &a.m_nmapBottom;
 				case eMaterialTexture_SpecularTop:  return &a.m_specularTop;
 				case eMaterialTexture_SpecularBottom:return &a.m_specularBottom;
+				case eMaterialTexture_Translucency: return &a.m_translucency;
 				default: return nullptr;
 				}
 			}
@@ -635,6 +647,7 @@ MaterialID FindMaterialType(const tString &asName) {
 				case eMaterialTexture_NMap:          return &a.m_nmap;
 				case eMaterialTexture_Specular:      return &a.m_specular;
 				case eMaterialTexture_DetailDiffuse: return &a.m_detailDiffuse;
+				case eMaterialTexture_Height:        return &a.m_height;
 				default: return nullptr;
 				}
 			}

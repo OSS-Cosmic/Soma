@@ -4,8 +4,8 @@
 
 A port of the reworked HPL2 engine from the Amnesia: The Dark Descent Redux project to Frictional Games'
 *SOMA*. The fixed-function OpenGL renderer has been replaced with a Vulkan render-interface layer, the
-shaders are written in [Slang](https://shader-slang.org/), and the lighting path is being moved onto a
-hybrid rasterization + ray-tracing renderer with surfel-based global illumination.
+shaders are written in [Slang](https://shader-slang.org/), and lighting runs on a rasterized renderer with
+ray-queried radiance cascades for global illumination.
 
 Work in progress. Loading SOMA maps is still being brought up, so expect missing content, rendering
 artifacts, and broken functionality. SOMA's game scripts (HPL3 `.hps`) are not supported.
@@ -33,9 +33,9 @@ launch `Soma` / `Soma.exe` from the staged directory.
 - Vulkan-only render interface (`HPL2/core/include/graphics/RI*.h`) — no OpenGL, no fixed-function path.
 - Slang shaders under `soma/slang/`, compiled to SPIR-V at build time by a pinned `slangc` that the build
   downloads for you.
-- Hybrid renderer (`HPL2/core/include/graphics/HybridRenderer.h`): visibility buffer, deferred and forward
-  passes, plus the surfel-GI chain (prepare / update / ray-trace / integrate / generate) driving indirect
-  lighting.
+- Standard renderer (`HPL2/core/include/graphics/StandardRenderer.h`): visibility buffer, raster lighting and
+  forward passes. Radiance cascades (`StandardRadianceCascades.h`, `soma/slang/RC/`) provide indirect lighting
+  on GPUs with inline ray queries.
 - Bindless resource pools and a global managed descriptor set, replacing HPL2's per-draw binding.
 
 ## Building

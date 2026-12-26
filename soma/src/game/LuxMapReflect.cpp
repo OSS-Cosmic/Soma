@@ -202,14 +202,7 @@ asIScriptFunction *FindMapFunction(cLuxMap *m, const std::string &asDecl, asIScr
   return pScript->GetModule()->GetFunctionByDecl(sDecl.c_str());
 }
 
-bool MapScriptPrepare(cLuxMap *m, const std::string &asDecl) {
-  ReleasePrepared();
-  asIScriptObject *pObj = nullptr;
-  asIScriptFunction *f = FindMapFunction(m, asDecl, &pObj);
-  if (f == nullptr) {
-    HPL_Info("Game", "Map script callback not found: '%s'", asDecl.c_str());
-    return false;
-  }
+bool PrepareCall(asIScriptFunction *f, asIScriptObject *pObj) {
   asIScriptContext *ctx = f->GetEngine()->CreateContext();
   if (ctx == nullptr) return false;
   if (ctx->Prepare(f) < 0) {
@@ -220,6 +213,16 @@ bool MapScriptPrepare(cLuxMap *m, const std::string &asDecl) {
   gpPrepared = ctx;
   return true;
 }
+bool MapScriptPrepare(cLuxMap *m, const std::string &asDecl) {
+  ReleasePrepared();
+  asIScriptObject *pObj = nullptr;
+  asIScriptFunction *f = FindMapFunction(m, asDecl, &pObj);
+  if (f == nullptr) {
+    HPL_Info("Game", "Map script callback not found: '%s'", asDecl.c_str());
+    return false;
+  }
+  return PrepareCall(f, pObj);
+}
 bool MapScriptPrepareFast(cLuxMap *m, const std::string &asDecl, int) { return MapScriptPrepare(m, asDecl); }
 
 bool MapScriptMethodExists(cLuxMap *m, const std::string &asDecl) {
@@ -227,6 +230,25 @@ bool MapScriptMethodExists(cLuxMap *m, const std::string &asDecl) {
   return FindMapFunction(m, asDecl, &pObj) != nullptr;
 }
 bool MapScriptMethodExistsFast(cLuxMap *m, const std::string &asDecl, int) { return MapScriptMethodExists(m, asDecl); }
+
+// The same calls on a prop's own script class (tools in the player's hand).
+asIScriptFunction *FindPropMethod(iLuxProp *p, const std::string &asDecl, asIScriptObject **apObject) {
+  cLuxEntityScript *pScript = p ? p->GetScriptComponent() : nullptr;
+  *apObject = pScript ? pScript->GetObject()->GetObject() : nullptr;
+  return *apObject ? (*apObject)->GetObjectType()->GetMethodByDecl(asDecl.c_str()) : nullptr;
+}
+bool PropScriptPrepare(iLuxProp *p, const std::string &asDecl) {
+  ReleasePrepared();
+  asIScriptObject *pObj = nullptr;
+  asIScriptFunction *f = FindPropMethod(p, asDecl, &pObj);
+  return f && PrepareCall(f, pObj);
+}
+bool PropScriptPrepareFast(iLuxProp *p, const std::string &asDecl, int) { return PropScriptPrepare(p, asDecl); }
+bool PropScriptMethodExists(iLuxProp *p, const std::string &asDecl) {
+  asIScriptObject *pObj = nullptr;
+  return FindPropMethod(p, asDecl, &pObj) != nullptr;
+}
+bool PropScriptMethodExistsFast(iLuxProp *p, const std::string &asDecl, int) { return PropScriptMethodExists(p, asDecl); }
 
 bool MapScriptExecute(cLuxMap *m) {
   asIScriptContext *ctx = gpPrepared;
@@ -240,7 +262,7 @@ bool MapScriptExecute(cLuxMap *m) {
   }
   if (r == asEXECUTION_EXCEPTION) {
     asIScriptFunction *f = ctx->GetExceptionFunction();
-    HPL_Error("Game", false, "Script exception in map callback '%s' (map %s): %s", f ? f->GetDeclaration() : "",
+    HPL_Error("Game", false, "Script exception in callback '%s' (map %s): %s", f ? f->GetDeclaration() : "",
           m ? m->GetName().c_str() : "", ctx->GetExceptionString() ? ctx->GetExceptionString() : "");
   }
   return r == asEXECUTION_FINISHED;
@@ -270,6 +292,23 @@ std::string MapGetReturnString(cLuxMap *) {
 
 using namespace hpl3script;
 
+void hpl3script::ReflectPropScriptCalls(IReflection& context) {
+  auto prop = context.Existing<iLuxProp>("cLuxProp");
+  prop.Adapter<&PropScriptPrepare>("bool ScriptPrepare(const tString&in asMethod)");
+  prop.Adapter<&PropScriptPrepareFast>("bool ScriptPrepareFast(const tString&in asMethod, int alId)");
+  prop.Adapter<&PropScriptMethodExists>("bool ScriptMethodExists(const tString&in asMethod)");
+  prop.Adapter<&PropScriptMethodExistsFast>("bool ScriptMethodExistsFast(const tString&in asMethod, int alId)");
+  prop.Adapter<[](iLuxProp *) { return MapScriptExecute(CurrentMap()); }>("bool ScriptExecute()");
+  prop.Adapter<[](iLuxProp *, int i, bool x) { MapSetArgBool(nullptr, i, x); }>("void SetArgBool(int alArgNum, bool abVal)");
+  prop.Adapter<[](iLuxProp *, int i, int x) { MapSetArgInt(nullptr, i, x); }>("void SetArgInt(int alArg, int alX)");
+  prop.Adapter<[](iLuxProp *, int i, float x) { MapSetArgFloat(nullptr, i, x); }>("void SetArgFloat(int alArg, float afX)");
+  prop.Adapter<[](iLuxProp *, int i, const std::string &x) { MapSetArgString(nullptr, i, x); }>("void SetArgString(int alArg, const tString &in asStr)");
+  prop.Adapter<[](iLuxProp *) { return MapGetReturnBool(nullptr); }>("bool GetReturnBool()");
+  prop.Adapter<[](iLuxProp *) { return MapGetReturnInt(nullptr); }>("int GetReturnInt()");
+  prop.Adapter<[](iLuxProp *) { return MapGetReturnFloat(nullptr); }>("float GetReturnFloat()");
+  prop.Adapter<[](iLuxProp *) { return MapGetReturnString(nullptr); }>("tString GetReturnString()");
+}
+
 void cLuxMap::Reflect(IReflection& context) {
   auto binding = context.Class<cLuxMap>("cLuxMap");
   binding.Method<&cLuxMap::BroadcastSoundHeardEvent>("void BroadcastSoundHeardEvent(const tString& in asName, const cVector3f&in avPosition, float afRadius, int alPrio, bool abPhysicsObject=false)");
@@ -290,12 +329,15 @@ void cLuxMap::Reflect(IReflection& context) {
   binding.Method<&cLuxMap::GetPhysicsWorld>("iPhysicsWorld@ GetPhysicsWorld()");
   binding.Method<&cLuxMap::GetName>("const tString& GetName()");
   binding.Method<&cLuxMap::GetFileName>("const tString& GetFileName()");
+  binding.Adapter<&hpl3script::QueueMapClosestBody>("void GetClosestBody(const tString&in asCallbackFunc, const cVector3f&in avStart, const cVector3f&in avDir, float afRayLength)");
   binding.Method<&cLuxMap::Update>("void Update(float afTimeStep)");
   binding.Method<&cLuxMap::SetDisplayNameEntry>("void SetDisplayNameEntry(const tString&in asEntry)");
   binding.Method<&cLuxMap::GetDisplayNameEntry>("const tString& GetDisplayNameEntry()");
   binding.Method<&cLuxMap::GetMaxInteractDistance>("float GetMaxInteractDistance()");
   binding.Method<&cLuxMap::SetMaxInteractDistance>("void SetMaxInteractDistance(float afX)");
   binding.Adapter<[](cLuxMap* self, const std::string& a0, const std::string& a1, const script::ScriptMatrix& a2, const cVector3f& a3) -> void { self->CreateEntity(a0, a1, a2, a3); }>("void CreateEntity(const tString&in asName, const tString&in asFile, const cMatrixf&in a_mtxTransform, const cVector3f&in avScale)");
+  binding.Method<&cLuxMap::GetTimeStamp>("int GetTimeStamp()");
+  binding.Method<&cLuxMap::GetElapsedTime>("float GetElapsedTime(int alTimeStamp)");
   binding.Method<&cLuxMap::EntityWasDestroyed>("bool EntityWasDestroyed()");
   binding.Method<&cLuxMap::GetLatestEntity>("iLuxEntity@ GetLatestEntity()");
   binding.Method<&cLuxMap::GetIsUnderwater>("bool GetIsUnderwater()");

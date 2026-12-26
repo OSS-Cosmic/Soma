@@ -26,7 +26,7 @@ if _OPTIONS["with-metal"] == "yes" and os.target() ~= "macosx" then
     premake.error("--with-metal=yes is only supported on macOS")
 end
 if os.target() == "macosx" then
-    -- macOS builds are native arm64 + Metal-only: no Vulkan loader, NRD, FSR,
+    -- macOS builds are native arm64 + Metal-only: no Vulkan loader, FSR,
     -- XeSS or D3D12 (see BUILD.md "macOS").
     if _OPTIONS["with-metal"] ~= "yes" then
         premake.error("macOS builds are Metal-only; --with-metal=no is not supported")
@@ -92,7 +92,7 @@ workspace "Soma"
 
     -- HPL2 / the RI layer use unions + type-punning that violate strict aliasing.
     -- At -O2 gcc/clang's strict-aliasing assumption miscompiles them (release-only
-    -- SIGSEGV in RISharedPointer<RITextureView>::Get / cHybridRenderer::Draw). MSVC
+    -- SIGSEGV in RISharedPointer<RITextureView>::Get). MSVC
     -- doesn't assume strict aliasing, so this is gcc/clang only. Workspace-wide so
     -- HPL2, the game, the tools and the from-source deps all get it (the game-only
     -- soma.lua flag covered just Soma and missed the engine).

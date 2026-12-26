@@ -30,6 +30,8 @@ void cFrustum::Reflect(IReflection& context) {
   binding.Adapter<[](cFrustum* self, const script::ScriptMatrix& a0, const script::ScriptMatrix& a1, float a2, float a3, const cVector2f& a4, const cVector3f& a5) -> void { self->SetupOrthoProj(a0, a1, a2, a3, a4, a5); }>("void SetupOrthoProj( const cMatrixf&in a_mtxProj, const cMatrixf&in a_mtxView, float afFarPlane, float afNearPlane, const cVector2f &in avViewSize, const cVector3f &in avOrigin)");
   binding.Method<&cFrustum::GetVertex>("const cVector3f& GetVertex(int alIdx)");
   binding.Method<&cFrustum::CollidePoint>("bool CollidePoint(const cVector3f&in avPoint)");
+  binding.Method<&cFrustum::CollideBoundingVolume>("eCollision CollideBoundingVolume(cBoundingVolume@ apBV)");
+  binding.Method<&cFrustum::CollideAABB>("eCollision CollideAABB(const cVector3f&in avMin, const cVector3f&in avMax, int alMaxPlanes)");
   binding.Adapter<[](cFrustum* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetProjectionMatrix())); return m; }>("const cMatrixf& GetProjectionMatrix()");
   binding.Adapter<[](cFrustum* self) -> script::ScriptMatrix& { thread_local script::ScriptMatrix m; m = script::ScriptMatrix(static_cast<const cMatrixf&>(self->GetViewMatrix())); return m; }>("const cMatrixf& GetViewMatrix() const");
   binding.Method<&cFrustum::GetFarPlane>("float GetFarPlane() const");

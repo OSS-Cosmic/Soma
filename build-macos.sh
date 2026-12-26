@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the premake build natively on a macOS (Apple Silicon) host.
 #
-# macOS builds are native arm64 and Metal-only (no Vulkan, NRD, FSR, XeSS or
+# macOS builds are native arm64 and Metal-only (no Vulkan, FSR, XeSS or
 # D3D12). This wrapper runs `premake5 gmake` + `make`, mirroring
 # build-linux.sh. Stage game assets and the Redux resources afterwards with
 # ./deploy.sh.

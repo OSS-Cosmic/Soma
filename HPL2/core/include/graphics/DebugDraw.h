@@ -52,11 +52,11 @@ struct cTexture;
 // selection wireframes, entity icons) on the RI backend. Callers enqueue
 // requests in world (or GUI-pixel) space during the frame; flush() streams
 // them into a per-frame ring and draws them into whatever dynamic-rendering
-// scope the caller has open (normally HybridRenderer's offscreen tail, into
+// scope the caller has open (normally the renderer's offscreen tail, into
 // the pogo read-half against the scene depth — see the offTarget branch).
 //
 // API takes HPL types natively (cVector3f / cColor / cMatrixf); conversion
-// to column-major happens once at UBO-fill time, matching HybridRenderer's frustum
+// to column-major happens once at UBO-fill time, matching the renderer's frustum
 // handling. Standalone non-bindless programs (gui-style) — deliberately does
 // not touch GlobalManagedSets.
 class DebugDraw final {

@@ -390,7 +390,8 @@ namespace hpl {
 			// Wrap is per-material in the new model; record the last texture entry's wrap.
 			// Detail layers tile (Wrap="Repeat") over clamped bases, so they do not vote.
 			if(usedTexture != eMaterialTexture_DetailDiffuse &&
-			   usedTexture != eMaterialTexture_DetailNMap)
+			   usedTexture != eMaterialTexture_DetailNMap &&
+			   usedTexture != eMaterialTexture_Translucency)
 				pMat->setTextureWrap(wrap);
 
 			// Manager-loaded materials adopt the freshly-created texture reference
@@ -423,6 +424,20 @@ namespace hpl {
 
 		pMat->LoadVariablesFromVarsObject(&userVars);
         pMat->SetForceFieldSway(userVars.GetVarBool("SwayActive",false) && userVars.GetVarBool("SwayForceFieldAffected",true),userVars.GetVarFloat("SwayForceFieldMul",0.3f),userVars.GetVarFloat("SwayForceFieldMax",0.6f));
+		if(userVars.GetVarBool("SwayActive",false))
+		{
+			cMaterial::cSway sway;
+			sway.mbActive = true;
+			sway.mfFreq = userVars.GetVarFloat("SwayFreq", sway.mfFreq);
+			sway.mfAmplitude = userVars.GetVarFloat("SwayAmplitude", sway.mfAmplitude);
+			sway.mfSpeed = userVars.GetVarFloat("SwaySpeed", sway.mfSpeed);
+			sway.mfYFreqMul = userVars.GetVarFloat("SwayYFreqMul", sway.mfYFreqMul);
+			sway.mvOctaveMuls = userVars.GetVarVector3f("SwayOctaveMuls", sway.mvOctaveMuls);
+			sway.mbSingleDir = userVars.GetVarBool("SwaySingleDir", false);
+			sway.mvDir = userVars.GetVarVector3f("SwaySingleDirVector", sway.mvDir);
+			sway.mvSampleDir = userVars.GetVarVector3f("SwaySingleSampleVector", sway.mvSampleDir);
+			pMat->SetSway(sway);
+		}
 
 		if(sLowType=="projecteduv")
 		{
@@ -474,6 +489,7 @@ namespace hpl {
 			case eMaterialTexture_NMapBottom: return "NMapBottom";
 			case eMaterialTexture_SpecularTop: return "SpecularTop";
 			case eMaterialTexture_SpecularBottom: return "SpecularBottom";
+			case eMaterialTexture_Translucency: return "Translucency";
 		}
 
 		return "";

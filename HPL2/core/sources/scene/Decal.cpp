@@ -20,7 +20,7 @@
 #include "scene/Decal.h"
 
 #include "scene/Scene.h"
-#include "graphics/HybridRenderer.h"
+#include "graphics/Material.h"
 #include "graphics/RenderList.h"
 
 namespace hpl {

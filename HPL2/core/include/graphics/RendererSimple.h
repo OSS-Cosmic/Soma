@@ -31,7 +31,7 @@ namespace hpl {
     //---------------------------------------------
 
 	// Unlit textured forward renderer — the editor/debug "shaded but cheap"
-	// view between WireFrame and the full Hybrid path. Same Draw() frame
+	// view between WireFrame and the full lit path. Same Draw() frame
 	// skeleton as cRendererWireFrame (pogo buffer + per-draw UBO), plus
 	// per-draw diffuse texture binding and per-material blend variants.
 	class cRendererSimple : public  iRenderer

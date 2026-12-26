@@ -128,9 +128,8 @@ void PropSetHealth(const std::string &asName, float afHealth) {
   for (iLuxProp *p : Props(asName, "Prop_SetHealth")) p->SetHealth(afHealth);
 }
 
-// No rotation mover here: the prop takes the target's rotation at once.
-void PropAlignRotation(const std::string &asName, const std::string &asTarget, float, float, float, bool,
-                       const std::string &) {
+void PropAlignRotation(const std::string &asName, const std::string &asTarget, float afAcc, float afMaxSpeed,
+                       float afSlowDownDist, bool abResetSpeed, const std::string &asCallback) {
   cLuxMap *m = CurrentMap();
   iLuxEntity *pTarget = m ? m->GetEntityByName(asTarget) : nullptr;
   if (!pTarget || !pTarget->GetAttachEntity()) {
@@ -143,7 +142,8 @@ void PropAlignRotation(const std::string &asName, const std::string &asTarget, f
     if (!pEnt) continue;
     cMatrixf mtx = mtxRot;
     mtx.SetTranslation(pEnt->GetWorldPosition());
-    if (iPhysicsBody *pBody = p->GetMainBody()) pBody->SetMatrix(mtx);
+    if (p->GetMainBody())
+      p->MoveAngularTo(mtx, afAcc, afMaxSpeed, afSlowDownDist, abResetSpeed, false, 0, 0, asCallback);
     else pEnt->SetMatrix(mtx);
   }
 }
@@ -428,7 +428,10 @@ void MeterSetSpeedMul(const std::string &asName, float afX) {
   SetGlobalFuncArgFloat(0, afX);
   RunPropGlobalAll(asName, "cScrPropMeter", "_Global_SetSpeedMul", "Meter_SetSpeedMul");
 }
-void PropSetAllowMapTransfer(const std::string &, bool) {}
+void PropSetAllowMapTransfer(const std::string &asName, bool abX) {
+  for (iLuxEntity *e : Entities(asName, "Prop_SetAllowMapTransfer"))
+    if (e->GetEntityType() == eLuxEntityType_Prop) static_cast<iLuxProp *>(e)->SetAllowMapTransfer(abX);
+}
 
 } // namespace
 
@@ -460,7 +463,6 @@ void RegisterPropFunctions(hpl::IReflection &reflection) {
   reflection.RegFunc("void Prop_AlignRotation(const tString &in asName, const tString &in asTargetEntity, float afAcceleration, "
           "float afMaxSpeed, float afSlowDownDist, bool abResetSpeed, const tString&in asCallback=\"\")",
           &Gen<&PropAlignRotation>);
-  // Map transfer has no equivalent here.
   reflection.RegFunc("void Prop_SetAllowMapTransfer(const tString &in asPropName, bool abX)", &Gen<&PropSetAllowMapTransfer>);
   reflection.RegFunc("void SwingDoor_SetOpenAmount(const tString& in asName, float afOpenAmount)", &Gen<&SwingDoorSetOpenAmount>);
   reflection.RegFunc("void SwingDoor_SetLocked(const tString& in asName, bool abLocked, bool abEffects)", &Gen<&SwingDoorSetLocked>);

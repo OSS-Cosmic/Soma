@@ -38,9 +38,20 @@ namespace hpl {
 	
 	//------------------------------------------
 
+	enum eRopeType : int
+	{
+		eRopeType_3D,
+		eRopeType_Billboard,
+		eRopeType_LastEnum
+	};
+
+	//------------------------------------------
+
+	/** A flat strip along the rope that turns towards the camera. */
 	class cRopeEntity : public iRenderable
 	{
 	public:
+		static void Reflect(hpl::IReflection& context);
 		cRopeEntity(const tString& asName, cResources *apResources,cGraphics *apGraphics, iPhysicsRope *apRope, int alMaxSegments);
 		~cRopeEntity();
 
@@ -96,13 +107,16 @@ namespace hpl {
 
 
 		eRenderableType GetRenderType(){ return eRenderableType_Rope;}
-	private:
+	protected:
+		/** Leaves the vertex buffer to the sub class. */
+		cRopeEntity(const tString& asName, cResources *apResources, iPhysicsRope *apRope, int alMaxSegments);
+
 		cMaterialManager* mpMaterialManager;
 
 		iPhysicsRope *mpRope;
 		
 		SharedResourceHandle<cMaterial> mpMaterial;
-		cVertexBuffer* mpVtxBuffer;
+		cVertexBuffer* mpVtxBuffer = NULL;
 
 		int mlMaxSegments;
 
@@ -111,9 +125,34 @@ namespace hpl {
 		float mfLengthTileSize;
 		
 		cColor mColor;
-		bool mbMultiplyAlphaWithColor;
+		bool mbMultiplyAlphaWithColor = false;
 
 		int mlLastUpdateCount;
+	};
+
+	//------------------------------------------
+
+	/** A tube around a smooth curve through the particles, for ropes close to the camera. */
+	class cRopeEntity3D : public cRopeEntity
+	{
+	public:
+		cRopeEntity3D(const tString& asName, cResources *apResources, iPhysicsRope *apRope, int alMaxSegments, int alRingSegments);
+
+		int GetRingSegmentNum(){ return mlRingSegments;}
+
+		void SetUVScale(float afX){ mfUVScale = afX;}
+		float GetUVScale(){ return mfUVScale;}
+
+		void UpdateGraphicsForFrame(float afFrameTime);
+		bool UpdateGraphicsForViewport(cFrustum *apFrustum,float afFrameTime){ return true;}
+
+	private:
+		cVector3f GetCurvePosition(float afT, cVector3f& avTangent) const;
+
+		int mlRingSegments;
+		float mfUVScale = 1;
+		int mlGeometryUpdateCount = -1;
+		tVector3fVec mvBasePositions;
 	};
 
 };

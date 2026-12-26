@@ -115,6 +115,7 @@ namespace hpl {
 
 	private:
 		void OnTransformUpdated();
+		void BakeSkin(const std::vector<cMatrixf>& avBoneMatrices);
 
 		cSubMesh *mpSubMesh;
 		cMeshEntity *mpMeshEntity;

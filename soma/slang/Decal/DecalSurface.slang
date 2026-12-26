@@ -2,7 +2,7 @@
 /// SPDX-License-Identifier: GPL-3.0
 //
 // SOMA (HPL3) deferred_gbuffer_decal_frag for the box-projected world decals,
-// shared by Standard (Standard.decal.3d) and Hybrid (MainCompositePass).
+// used by Standard.decal.3d.
 //
 //   diffuse  = texel (display space, as HPL3's G-buffer holds it)
 //   diffuse *= lerp(1, detail * 2, DetailWeight * distance fade)
@@ -137,6 +137,35 @@ public float3 decalNormal(GpuDecal d, float4 normalTexel, float3 N, float3 T, fl
     float3 n = nTS.x * T + nTS.y * B + nTS.z * N;
     float l = dot(n, n);
     return l > 1.0e-12f ? n * rsqrt(l) : N;
+}
+
+// Parallax (helper_parallax.hpsl GetParallaxUV_Relief and its use in
+// deferred_gbuffer_decal_frag): eight steps down, six halvings back, then less
+// of it where the decal fades out. `eyeToSurface`: world, any length.
+public float2 decalParallaxUV(GpuDecal d, float2 uv, float2 uvDx, float2 uvDy,
+                              float3 eyeToSurface, float3 N)
+{
+    if (d.heightTexIndex == kInvalidTextureIndex || d.heightScale == 0.0f)
+        return uv;
+    float3 T, B;
+    decalTangentFrame(d, N, T, B);
+    float down = abs(dot(eyeToSurface, N));
+    if (!(down > 1.0e-3f * length(eyeToSurface)))
+        return uv;
+    float3 delta = float3(float2(dot(eyeToSurface, T), dot(eyeToSurface, B)) / down * d.heightScale, 1.0f) / 8.0f;
+    float3 at = float3(uv, 0.0f);
+    for (uint i = 0u; i < 13u; ++i)
+    {
+        float4 texel = sampleBindless2DGrad(d.heightTexIndex, at.xy, uvDx, uvDy);
+        if (at.z < ((d.decalConfig & kDecalConfigHeightInRed) != 0u ? texel.r : texel.a))
+            at += delta;
+        if (i >= 7u)
+        {
+            delta *= 0.5f;
+            at -= delta;
+        }
+    }
+    return lerp(uv, at.xy, sampleBindless2DGrad(d.diffuseTexIndex, at.xy, uvDx, uvDy).a);
 }
 
 // Premultiplied decal specular accumulation (xy = spec, w = coverage).

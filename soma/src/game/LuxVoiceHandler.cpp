@@ -354,6 +354,13 @@ bool cLuxVoiceSceneInstance::StartSound(cLuxVoicePlayingSound& aOut, cLuxVoiceSo
 	aOut.mpEntry = pEntry;
 	aOut.mlId = pEntry->GetId();
 	pEntry->SetVolumeMul(mfVolume * mfFocusVol);
+	if(iSoundChannel *pChannel = pEntry->GetChannel())
+	{
+		pChannel->SetReverbAmount(apSound->mfReverbVolume * (c ? c->mfReverbVolume : 1.0f) * mpScene->mfReverbVolume);
+		if(c) pChannel->SetSpeakerSpread(c->mfSpeakerSpread);
+	}
+	if(pSrc && pSrc->mlFilter != 0) aOut.msFilterCharacter = c->msName;
+	UpdateFilter(aOut);
 	return true;
 }
 
@@ -556,10 +563,27 @@ void cLuxVoiceSceneInstance::FadeVolumeTo(float afTarget, float afTime)
 
 //-----------------------------------------------------------------------
 
+// Retail cLuxVoiceHandler::Update: the cutoff goes from the frequency at the minimum distance to that
+// at the maximum distance (radios and voices behind walls get narrower the further away they are).
+void cLuxVoiceSceneInstance::UpdateFilter(cLuxVoicePlayingSound& aSound)
+{
+	if(aSound.msFilterCharacter=="" || !aSound.IsValid() || aSound.mpEntry->GetChannel()==NULL) return;
+	cLuxVoiceSource *pSrc = mpHandler->GetVoiceSource(aSound.msFilterCharacter);
+	iLuxEntity *pEnt = pSrc ? mpHandler->GetSourceEntity(pSrc) : NULL;
+	if(pEnt==NULL || pEnt->GetAttachEntity()==NULL) return;
+
+	const cVector3f vListener = Interface<cEngine>::Get()->GetSound()->GetLowLevel()->GetListenerPosition();
+	const float fDist = cMath::Vector3Dist(pEnt->GetAttachEntity()->GetWorldPosition(), vListener);
+	const float t = (fDist - pSrc->mfMinDist) / std::max(pSrc->mfMaxDist - pSrc->mfMinDist, 0.0001f);
+	const float fFreq = std::clamp(pSrc->mfMinFreq * (1 - t) + pSrc->mfMaxFreq * t, 10.0f, 22000.0f);
+	aSound.mpEntry->GetChannel()->SetCutoffs((pSrc->mlFilter & 1) ? fFreq : 0, (pSrc->mlFilter & 2) ? fFreq : 0);
+}
+
 void cLuxVoiceSceneInstance::UpdateSoundPositions()
 {
 	for(cLuxVoicePlayingSound *s : {&mVoice, &mEffect, &mSecond})
 	{
+		UpdateFilter(*s);
 		if(s->msSourceEntity=="" || !s->IsValid() || s->mpEntry->GetChannel()==NULL) continue;
 		cLuxMap *pMap = CurrentMap();
 		iLuxEntity *pEnt = pMap ? pMap->GetEntityByName(s->msSourceEntity) : NULL;

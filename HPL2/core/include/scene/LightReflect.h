@@ -69,6 +69,8 @@ inline void BindLightMethods(cReflectClass<T> binding) {
   binding.template Method<&T::GetFalloffPow>("float GetFalloffPow()");
   binding.template Method<&T::GetSourceRadius>("float GetSourceRadius()");
   binding.template Method<&T::SetSourceRadius>("void SetSourceRadius(float afX)");
+  binding.template Method<&T::SetGoboAnimStartTime>("void SetGoboAnimStartTime(float afX)");
+  binding.template Method<&T::GetGoboAnimStartTime>("float GetGoboAnimStartTime()");
   binding.template Method<&T::SetBrightness>("void SetBrightness(float afX)");
   binding.template Method<&T::GetBrightness>("float GetBrightness()");
 }

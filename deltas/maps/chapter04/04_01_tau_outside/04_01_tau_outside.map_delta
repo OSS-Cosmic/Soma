@@ -1,0 +1,304 @@
+<MapDelta Version="1" Target="maps/chapter04/04_01_tau_outside/04_01_tau_outside.hpm">
+    <Remove Category="Entities" ID="301989889" Name="SpotLight_8_(Conflict_Present)_(Conflict_Present)" />
+    <Remove Category="Entities" ID="301989890" Name="PointLight_2_(Conflict_Present)_(Conflict_Present)" />
+    <Remove Category="Entities" ID="301989891" Name="PointLight_3_(Conflict_Present)_(Conflict_Present)" />
+    <Remove Category="Entities" ID="301989892" Name="SpotLight_6_(Conflict_Present)_(Conflict_Present)" />
+    <Remove Category="Entities" ID="301989893" Name="SpotLight_4_(Conflict_Present)_(Conflict_Present)" />
+    <Remove Category="Entities" ID="301989894" Name="SpotLight_5_(Conflict_Present)_(Conflict_Present)" />
+    <Remove Category="Entities" ID="301989895" Name="PointLight_4_(Conflict_Present)_(Conflict_Present)" />
+    <Remove Category="Entities" ID="301989896" Name="SpotLight_7_(Conflict_Present)_(Conflict_Present)" />
+    <Remove Category="Entities" ID="301989897" Name="PointLight_4_(Conflict_Present)_(Conflict_Present)_1" />
+    <Remove Category="Entities" ID="335545001" Name="FishSpot_2" />
+    <Remove Category="Entities" ID="335545030" Name="PointLight_2" />
+    <Remove Category="Entities" ID="335545032" Name="PointLight_4__Conflicted_1" />
+    <Remove Category="Entities" ID="335545033" Name="PointLight_5" />
+    <Remove Category="Entities" ID="335545186" Name="FishPoint_7" />
+    <Remove Category="Entities" ID="335545187" Name="FishSpot_7" />
+    <Remove Category="Entities" ID="335545286" Name="FishPoint_2" />
+    <Remove Category="Entities" ID="335545318" Name="FishSpot_8" />
+    <Remove Category="Entities" ID="335545319" Name="FishPoint_8" />
+    <Remove Category="Entities" ID="335545337" Name="FishSpot_9" />
+    <Remove Category="Entities" ID="335545338" Name="FishPoint_9" />
+    <Remove Category="Entities" ID="335545347" Name="FishSpot_10" />
+    <Remove Category="Entities" ID="335545348" Name="FishPoint_10" />
+    <Remove Category="Entities" ID="335545697" Name="SpotLight_4" />
+    <Remove Category="Entities" ID="335545722" Name="PointLight_26" />
+    <Remove Category="Entities" ID="335545723" Name="PointLight_32" />
+    <Remove Category="Entities" ID="335545827" Name="PointLight_43" />
+    <Remove Category="Entities" ID="335545969" Name="PointLight_4Poin_Conflicted_10" />
+    <Remove Category="Entities" ID="335545975" Name="PointLight_4Poin_Conflicted_11" />
+    <Remove Category="Entities" ID="335545987" Name="PointLight_4Poin_Conflicted_12" />
+    <Remove Category="Entities" ID="335545988" Name="PointLight_4Poin_Conflicted_13" />
+    <Remove Category="Entities" ID="335545989" Name="PointLight_4Poin_Conflicted_14" />
+    <Remove Category="Entities" ID="335545990" Name="PointLight_4Poin_Conflicted_15" />
+    <Remove Category="Entities" ID="335546002" Name="PointLight_4Poin_Conflicted_16" />
+    <Remove Category="Entities" ID="335546003" Name="PointLight_4Poin_Conflicted_17" />
+    <Remove Category="Entities" ID="335546013" Name="PointLight_4Poin_Conflicted_18" />
+    <Remove Category="Entities" ID="335546109" Name="PointLight_4Poin_Conflicted_19" />
+    <Remove Category="Entities" ID="335546116" Name="PointLight_4Poin_Conflicted_20" />
+    <Remove Category="Entities" ID="335546119" Name="PointLight_4Poin_Conflicted_21" />
+    <Remove Category="Entities" ID="335546122" Name="PointLight_4Poin_Conflicted_22" />
+    <Remove Category="Entities" ID="335546127" Name="PointLight_4Poin_Conflicted_23" />
+    <Remove Category="Entities" ID="335546128" Name="PointLight_4Poin_Conflicted_24" />
+    <Remove Category="Entities" ID="335546129" Name="PointLight_4Poin_Conflicted_25" />
+    <Remove Category="Entities" ID="335546130" Name="PointLight_4Poin_Conflicted_26" />
+    <Remove Category="Entities" ID="335546131" Name="PointLight_4Poin_Conflicted_27" />
+    <Remove Category="Entities" ID="335549057" Name="PointLight_50" />
+    <Remove Category="Entities" ID="335549058" Name="PointLight_51" />
+    <Remove Category="Entities" ID="335549059" Name="PointLight_52" />
+    <Remove Category="Entities" ID="335549060" Name="PointLight_53" />
+    <Remove Category="Entities" ID="335549061" Name="PointLight_54" />
+    <Remove Category="Entities" ID="335549062" Name="PointLight_55" />
+    <Remove Category="Entities" ID="335549063" Name="PointLight_56" />
+    <Remove Category="Entities" ID="335549064" Name="PointLight_57" />
+    <Remove Category="Entities" ID="335549065" Name="PointLight_58" />
+    <Remove Category="Entities" ID="335549066" Name="PointLight_59" />
+    <Remove Category="Entities" ID="335549067" Name="PointLight_60" />
+    <Remove Category="Entities" ID="335549068" Name="PointLight_61" />
+    <Remove Category="Entities" ID="335549069" Name="PointLight_62" />
+    <Remove Category="Entities" ID="335549070" Name="PointLight_63" />
+    <Remove Category="Entities" ID="335550475" Name="PointLight_64" />
+    <Remove Category="Entities" ID="335550476" Name="PointLight_65" />
+    <Remove Category="Entities" ID="335550477" Name="PointLight_66" />
+    <Remove Category="Entities" ID="335550478" Name="PointLight_67" />
+    <Remove Category="Entities" ID="335550541" Name="PointLight_68" />
+    <Remove Category="Entities" ID="335550542" Name="PointLight_69" />
+    <Remove Category="Entities" ID="335550543" Name="PointLight_70" />
+    <Remove Category="Entities" ID="335550544" Name="PointLight_71" />
+    <Remove Category="Entities" ID="335550545" Name="PointLight_72" />
+    <Remove Category="Entities" ID="335550586" Name="SmokerLight_1" />
+    <Remove Category="Entities" ID="335550630" Name="PointLight_74" />
+    <Remove Category="Entities" ID="335550631" Name="PointLight_75" />
+    <Remove Category="Entities" ID="335550633" Name="PointLight_77" />
+    <Remove Category="Entities" ID="335551750" Name="PointLight_30" />
+    <Remove Category="Entities" ID="335551751" Name="PointLight_31" />
+    <Remove Category="Entities" ID="335551752" Name="PointLight_73" />
+    <Remove Category="Entities" ID="335551753" Name="PointLight_107" />
+    <Remove Category="Entities" ID="335551764" Name="PointLight_113" />
+    <Remove Category="Entities" ID="335551765" Name="PointLight_114" />
+    <Remove Category="Entities" ID="335551932" Name="SpotLight_5" />
+    <Remove Category="Entities" ID="335552107" Name="PointLight_116" />
+    <Remove Category="Entities" ID="335552108" Name="PointLight_117" />
+    <Remove Category="Entities" ID="335552381" Name="PointLight_118" />
+    <Remove Category="Entities" ID="335552382" Name="PointLight_119" />
+    <Remove Category="Entities" ID="335552383" Name="PointLight_120" />
+    <Remove Category="Entities" ID="335552384" Name="PointLight_121" />
+    <Remove Category="Entities" ID="335552385" Name="PointLight_122" />
+    <Remove Category="Entities" ID="335552386" Name="PointLight_123" />
+    <Remove Category="Entities" ID="335552387" Name="PointLight_124" />
+    <Remove Category="Entities" ID="335552388" Name="PointLight_125" />
+    <Remove Category="Entities" ID="335552389" Name="PointLight_126" />
+    <Remove Category="Entities" ID="335552390" Name="PointLight_127" />
+    <Remove Category="Entities" ID="335552495" Name="PointLight_129" />
+    <Remove Category="Entities" ID="335552640" Name="PointLight_131" />
+    <Remove Category="Entities" ID="335552803" Name="PointLight_132" />
+    <Remove Category="Entities" ID="369098989" Name="ObsPoint_2" />
+    <Remove Category="Entities" ID="369098991" Name="ObsSpot_2" />
+    <Remove Category="Entities" ID="369098992" Name="ObsPoint_1" />
+    <Remove Category="Entities" ID="369098994" Name="ObsSpot_1" />
+    <Remove Category="Entities" ID="419430426" Name="FishPoint_3" />
+    <Remove Category="Entities" ID="419430427" Name="FishSpot_3" />
+    <Remove Category="Entities" ID="419430428" Name="FishSpot_4" />
+    <Remove Category="Entities" ID="419430429" Name="FishPoint_4" />
+    <Remove Category="Entities" ID="419430430" Name="FishSpot_5" />
+    <Remove Category="Entities" ID="419430431" Name="FishPoint_5" />
+    <Remove Category="Entities" ID="419430433" Name="FishPoint_6" />
+    <Remove Category="Entities" ID="419430434" Name="FishSpot_6" />
+    <Remove Category="Entities" ID="419430484" Name="SmokerLight_7" />
+    <Remove Category="Entities" ID="419430485" Name="SmokerLight_8" />
+    <Remove Category="Entities" ID="419430563" Name="PointLight_145" />
+    <Remove Category="Entities" ID="436207876" Name="FishSpot_12" />
+    <Remove Category="Entities" ID="436207877" Name="FishSpot_13" />
+    <Remove Category="Entities" ID="436207878" Name="FishSpot_14" />
+    <Remove Category="Entities" ID="436207879" Name="FishSpot_15" />
+    <Remove Category="Entities" ID="436211333" Name="SmokerLight_2" />
+    <Remove Category="Entities" ID="436211334" Name="SmokerLight_3" />
+    <Remove Category="Entities" ID="436211338" Name="SmokerLight_9" />
+    <Remove Category="Entities" ID="436211341" Name="SmokerLight_5" />
+    <Remove Category="Entities" ID="436211344" Name="SmokerLight_11" />
+    <Remove Category="Entities" ID="436214535" Name="PointLight_81" />
+    <Remove Category="Entities" ID="486539278" Name="PointLight_21" />
+    <Remove Category="Entities" ID="486539392" Name="SpotLight_15" />
+    <Modify Category="Entities" ID="301989938" Name="wall_medium_4_(Conflict_Present)_(Conflict_Present)">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_bright.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="301989940" Name="wall_medium_1_(Conflict_Present)_(Conflict_Present)">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_bright.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="301989942" Name="wall_medium_2_(Conflict_Present)_(Conflict_Present)">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_bright.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335544999" Name="FishLamp_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545017" Name="wall_medium_over_Conflicted_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335545022" Name="wall_medium_over_Conflicted_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335545025" Name="wall_medium_over_Conflicted_3">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335545028" Name="wall_medium_over_Conflicted_4">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335545036" Name="BaseLamp_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_broken_noeffects_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545188" Name="FishLamp_7">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335545294" Name="BaseLamp_6">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_broken_noeffects_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545297" Name="BaseLamp_4">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_broken_noeffects_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545325" Name="FishLamp_8">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545344" Name="FishLamp_9">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="335545354" Name="FishLamp_10">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_broken_noeffects_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335545695" Name="delta_ceiling_large_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/delta_ceiling_large/delta_ceiling_large_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335545825" Name="wall_medium_over_Conflicted_17">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335545971" Name="wall_medium_over_Conflicted_43">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335545977" Name="wall_medium_over_Conflicted_44">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335545998" Name="wall_medium_over_Conflicted_45">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335545999" Name="wall_medium_over_Conflicted_46">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335546110" Name="wall_medium_over_Conflicted_47">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335546113" Name="wall_medium_over_Conflicted_48">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335546117" Name="wall_medium_over_Conflicted_49">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335546120" Name="wall_medium_over_Conflicted_50">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335550554" Name="SmokerOutside_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335550569" Name="wall_medium_over_Conflicted_51">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335550575" Name="wall_medium_over_Conflicted_52">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335550580" Name="wall_medium_over_Conflicted_53">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335550585" Name="SmokerLamp_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="335550613" Name="SmokerLamp_6">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335550619" Name="SmokerLamp_7">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="335550636" Name="SmokerOutside_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335551928" Name="lamp_roof_large_1">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335551929" Name="lamp_roof_large_2">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335551930" Name="lamp_roof_large_3">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335551931" Name="lamp_roof_large_4">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="369098990" Name="ObsLamp_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="369098993" Name="ObsLamp_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="369098996" Name="ObsLamp_3">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="369098999" Name="ObsLamp_4">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419430432" Name="BaseLamp_5">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_broken_noeffects_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="436207871" Name="FishLamp_4">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="436207872" Name="FishLamp_5">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="436207873" Name="FishLamp_6">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="436207874" Name="FishLamp_11">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="436211331" Name="SmokerLamp_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="436211337" Name="warning_lamp">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="436211342" Name="SmokerLamp_3">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="436211345" Name="SmokerLamp_4">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="436211348" Name="SmokerLamp_5">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="436211351" Name="SmokerLamp_9">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="469762090" Name="wall_medium_3_(Conflict_Present)_(Conflict_Present)wall_medium_3_(Conflict_Present)_(Conflict_Present)_(Conflict_Added)">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_bright.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="486539389" Name="wau_entrace_terminal_lamp">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_broken_noeffects_arealight.ent" />
+    </Modify>
+</MapDelta>

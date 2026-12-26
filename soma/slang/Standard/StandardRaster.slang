@@ -11,69 +11,67 @@ import Utils.Color.ColorHelpers;
 import SceneTypes;
 #include "../ForceField.slang"
 
-// Base game G-buffer colour: diffuse + cubemap reflection * fresnel, clipped by
-// its 8-bit target (deferred_gbuffer_solid_frag.glsl). Reflection cubemaps
-// load as UNORM display values, so the fold happens in display space.
-// `explicitFootprint`: fullscreen reconstruction has no valid derivatives at
-// silhouettes (a 2x2 quad spans two surfaces), so it passes the triangle's UV
-// gradients and reads the cube at its top mip, as rtCubeMapFold does. The
-// raster fallback uses hardware derivatives.
-float3 standardCubeMapFoldImpl(DiffuseMaterial material, float3 albedoLinear,
-                               float3 viewPosition, float3 viewNormal, float2 uv,
-                               bool explicitFootprint, float2 uvDx, float2 uvDy)
-{
-    if ((material.materialConfig & kMaterialFlagEnableCubeMap) == 0u ||
-        material.cubeMapTextureIndex == kInvalidTextureIndex)
-        return albedoLinear;
-    float eyeLengthSq = dot(viewPosition, viewPosition);
-    float normalLengthSq = dot(viewNormal, viewNormal);
-    if (!isfinite(eyeLengthSq) || eyeLengthSq <= 1.0e-12f ||
-        !isfinite(normalLengthSq) || normalLengthSq <= 1.0e-12f)
-        return albedoLinear;
-    float3 eye = viewPosition * rsqrt(eyeLengthSq);
-    float3 normal = viewNormal * rsqrt(normalLengthSq);
-    float3 directionW = mul((float3x3)gPerFrame.invViewRotationMat, reflect(eye, normal));
-    float4 reflection = explicitFootprint
-        ? BINDLESS_TEXCUBE(NonUniformResourceIndex(material.cubeMapTextureIndex))
-              .SampleLevel(BINDLESS_MATERIAL_SAMPLER, directionW, 0.0f)
-        : BINDLESS_TEXCUBE(NonUniformResourceIndex(material.cubeMapTextureIndex))
-              .Sample(BINDLESS_MATERIAL_SAMPLER, directionW);
-    float facing = 1.0f - max(dot(-eye, normal), 0.0f);
-    float fresnel = max(material.frenselBias + (1.0f - material.frenselBias) *
-                        pow(abs(facing), material.frenselPow), 0.0f);
-    if ((material.materialConfig & kMaterialFlagEnableCubeMapAlpha) != 0u &&
-        material.tex[7] != kInvalidTextureIndex)
-    {
-        float4 envAlpha = explicitFootprint ? sampleBindless2DGrad(material.tex[7], uv, uvDx, uvDy)
-                                            : sampleBindless2D(material.tex[7], uv);
-        reflection *= (material.materialConfig & kMaterialFlagIsCubeMapAlphaSingleChannel) != 0u
-                          ? envAlpha.r : envAlpha.a;
-    }
-    return sRGBToLinear(saturate(linearToSRGB(max(albedoLinear, 0.0f)) + reflection.rgb * fresnel));
-}
-
-public float3 standardCubeMapFold(DiffuseMaterial material, float3 albedoLinear,
-                                  float3 viewPosition, float3 viewNormal, float2 uv)
-{
-    return standardCubeMapFoldImpl(material, albedoLinear, viewPosition, viewNormal, uv,
-                                   false, float2(0.0f), float2(0.0f));
-}
-
-public float3 standardCubeMapFoldGrad(DiffuseMaterial material, float3 albedoLinear,
-                                      float3 viewPosition, float3 viewNormal, float2 uv,
-                                      float2 uvDx, float2 uvDy)
-{
-    return standardCubeMapFoldImpl(material, albedoLinear, viewPosition, viewNormal, uv,
-                                   true, uvDx, uvDy);
-}
-
 public struct StandardRasterVertex
 {
     public float3 position;
     public float3 normal;
     public float4 tangent;
     public float2 uv;
+    public float3 tint;     // per-plant colour, white for ordinary meshes
+    public float fade;      // undergrowth distance fade, 1 for ordinary meshes
 };
+
+float3 rotateByQuaternion(float4 q, float3 v)
+{
+    return v + 2.0f * cross(q.xyz, cross(q.xyz, v) + q.w * v);
+}
+
+// Undergrowth: vertexID walks the copies, each drawn twice with the second
+// pass wound the other way (retail draws plants without culling). Follows
+// deferred_undergrowth_gbuffer_vtx.hpsl; uv.z of the mesh is the wind weight.
+StandardRasterVertex fetchInstancedVertex(UniformObject obj, uint vertexID, bool previousFrame)
+{
+    uint corners = obj.instanceVertexCount;
+    uint record = (vertexID / (corners * 2u)) * 80u;
+    uint corner = vertexID % (corners * 2u);
+    if (corner >= corners)
+    {
+        corner -= corners;
+        corner += 2u - 2u * (corner % 3u);
+    }
+    uint index = obj.indexHandle != 0ull ? geometryLoad(obj.indexHandle, corner * 4u) : corner;
+    float3 position = asfloat(geometryLoad4(obj.posHandle, index * 16u)).xyz;
+    float3 uv = asfloat(geometryLoad3(obj.uv0Handle, index * 12u));
+    float4 plantPosition = asfloat(geometryLoad4(obj.instanceHandle, record));
+    float4 plantRotation = asfloat(geometryLoad4(obj.instanceHandle, record + 16u));
+    float4 plantSize = asfloat(geometryLoad4(obj.instanceHandle, record + 32u));
+    float4 plantColor = asfloat(geometryLoad4(obj.instanceHandle, record + 48u));
+    float4 plantUp = asfloat(geometryLoad4(obj.instanceHandle, record + 64u));
+
+    StandardRasterVertex v;
+    v.position = rotateByQuaternion(plantRotation, position) * plantSize.xyz + plantPosition.xyz;
+    float time = previousFrame ? obj.forceFieldConfig.w : obj.forceFieldConfig.y;
+    // One force field gets a phase per plant, several share theirs.
+    float phase = obj.forceFieldConfig.z == 1.0f ? plantColor.w * 6.28f : 0.0f;
+    float3 offset = swayWorldOffset(obj, v.position, time) +
+                    forceFieldWorldOffset(obj, v.position, time + phase);
+    offset *= uv.z;
+    offset.y -= length(offset.xz); // keep the length instead of stretching
+    v.position += offset;
+
+    v.normal = normalize(plantUp.xyz + offset);
+    float3 axis = abs(v.normal.x) < 0.9f ? float3(1, 0, 0) : float3(0, 0, 1);
+    v.tangent = float4(normalize(cross(axis, v.normal)), 1.0f);
+    float row = floor(plantUp.w / obj.instanceParams.x);
+    v.uv = (uv.xy + float2(plantUp.w - row * obj.instanceParams.x, row)) / obj.instanceParams.xy;
+    v.tint = plantColor.xyz;
+
+    // Tips go first, at a distance that differs per plant.
+    float fadeLength = max(obj.instanceParams.w - obj.instanceParams.z, 1.0e-3f) * (plantColor.w * 0.75f + 0.25f);
+    float fadeStart = obj.instanceParams.z - fadeLength * uv.z;
+    v.fade = 1.0f - saturate((distance(v.position, gPerFrame.posW) - fadeStart) / fadeLength);
+    return v;
+}
 
 public uint standardRasterVertexIndex(UniformObject obj, uint vertexID)
 {
@@ -84,8 +82,11 @@ public uint standardRasterVertexIndex(UniformObject obj, uint vertexID)
 
 public StandardRasterVertex fetchStandardRasterVertex(UniformObject obj, uint vertexID)
 {
+    if (obj.instanceVertexCount != 0u) return fetchInstancedVertex(obj, vertexID, false);
     uint index = standardRasterVertexIndex(obj, vertexID);
     StandardRasterVertex v;
+    v.tint = float3(1.0f);
+    v.fade = 1.0f;
     v.position = obj.posHandle != 0ull
         ? asfloat(geometryLoad4(obj.posHandle, index * 16u)).xyz
         : float3(0.0f);
@@ -98,8 +99,26 @@ public StandardRasterVertex fetchStandardRasterVertex(UniformObject obj, uint ve
     v.uv = obj.uv0Handle != 0ull
         ? asfloat(geometryLoad3(obj.uv0Handle, index * 12u)).xy
         : float2(0.0f);
-    v.position += forceFieldOffset(obj,mul(obj.modelMat,float4(v.position,1.0)).xyz);
+    v.position += vertexMotionOffset(obj, v.position, v.uv, false);
     return v;
+}
+
+// Local position the vertex had last frame, for motion vectors.
+public float3 standardRasterPreviousPosition(UniformObject obj, uint vertexID, float3 currentPosition)
+{
+    if (!hasVertexMotion(obj)) return currentPosition;
+    if (obj.instanceVertexCount != 0u) return fetchInstancedVertex(obj, vertexID, true).position;
+    uint index = standardRasterVertexIndex(obj, vertexID);
+    float3 position = obj.posHandle != 0ull ? asfloat(geometryLoad4(obj.posHandle, index * 16u)).xyz : float3(0.0f);
+    float2 uv = obj.uv0Handle != 0ull ? asfloat(geometryLoad3(obj.uv0Handle, index * 12u)).xy : float2(0.0f);
+    return position + vertexMotionOffset(obj, position, uv, true);
+}
+
+// Undergrowth cutout: the diffuse alpha times the distance fade, at retail's
+// threshold (deferred_undergrowth_gbuffer_frag.hpsl).
+public bool instancedAlphaTest(DiffuseMaterial material, float2 uv, float fade)
+{
+    return sampleBindless2D(material.tex[0], uv).a * fade < 0.25f;
 }
 
 public float3 standardSafeNormalize(float3 value, float3 fallback)

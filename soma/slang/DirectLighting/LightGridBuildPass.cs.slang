@@ -1,10 +1,10 @@
 #include "BindlessAccess.h"
 // LightGridBuildPass — builds the coarse, camera-centered world-space light
-// grid used by the path tracer's NEE, the direct-lighting passes and the
-// MainCompositePass direct cull.
+// grid used by the Standard lighting passes and the radiance cascades.
 //
-//   binLights : ONE THREAD PER CELL. Each cell walks every light type over its
-//               stable SLOT CAPACITY (gPerFrame.{point,spot,area}LightCount are
+//   binLights : ONE THREAD PER CELL, one group per 4x4x4 block. The group drops
+//               the lights that cannot reach its block, then each cell walks
+//               the rest of every light type's stable SLOT CAPACITY (gPerFrame.{point,spot,area}LightCount are
 //               host high-water slot counts, sparse — zeroed holes have radius 0
 //               and are skipped) and keeps the TOP-kLightsPerCellMax lights by
 //               estimated maximum contribution within the cell, writing both the
@@ -44,12 +44,11 @@
 // to a whole cell), NOT raw posW — see the SceneConstants comment. getCellLights
 // must use the same origin or it reads a cell this pass filled for another one.
 //
-// Dispatched each frame in cHybridRenderer::Draw just before the G-buffer
-// raster pass, followed by a storage-write barrier into ray-tracing / compute /
-// fragment — i.e. it runs ahead of every consumer of the grid (direct lighting,
-// path trace, composite).
+// Dispatched each frame in cStandardRenderer::Draw ahead of every consumer of
+// the grid, followed by a storage-write barrier.
 
 #include "../Constants.h"
+#include "../LightGridBlocks.h"
 
 import bindless;
 import SceneTypes;
@@ -169,18 +168,24 @@ float cellTubeLightWeight(float3 lightPos, float3 axis, float halfLength, float 
 
 float lightMaxChannel(float3 c) { return max(c.x, max(c.y, c.z)); }
 
-[numthreads(64, 1, 1)]
-void binLights(uint3 dispatchThreadId: SV_DispatchThreadID)
+// Survivors of the block test, one bit per slot (LightGridBlocks.h).
+groupshared uint gsPointMask[kLightBlockMaskWords];
+groupshared uint gsSpotMask[kLightBlockMaskWords];
+groupshared uint gsAreaMask[kLightBlockMaskWords];
+
+[numthreads(4, 4, 4)]
+void binLights(uint3 groupId: SV_GroupID, uint3 inGroup: SV_GroupThreadID, uint threadIndex: SV_GroupIndex)
 {
     // This coarse dispatch names world-space light-grid cells, not screen
     // pixels. It never indexes gPackedHitInfo, reconstructs a camera ray, or
     // produces a UV for NRD, so no primary-raster jitter or own-grid offset
     // applies here.
-    uint flat = dispatchThreadId.x;
-    if (flat >= kLightGridCellCount)
-        return;
-
-    int3   cellPos = gridUnflattenCellIndex(flat, kLightGridDim);
+    // The dispatch is one row of groups, one per block.
+    const uint blocksPerAxis = kLightGridDim / kLightBlockDim;
+    uint3  block   = uint3(groupId.x % blocksPerAxis, (groupId.x / blocksPerAxis) % blocksPerAxis,
+                           groupId.x / (blocksPerAxis * blocksPerAxis));
+    int3   cellPos = int3(block * kLightBlockDim + inGroup) - int(kLightGridDim / 2u);
+    uint   flat    = gridFlattenCellIndex(cellPos, kLightGridDim);
     // Snapped origin, shared with getCellLights — never raw gPerFrame.posW.
     float3 gridOrigin = gPerFrame.lightGridOriginW;
     float3 cellCenter = cellPos * kLightGridUnit + gridOrigin;
@@ -188,13 +193,46 @@ void binLights(uint3 dispatchThreadId: SV_DispatchThreadID)
     uint   nSpot   = gPerFrame.spotLightCount;
     uint   nArea   = gPerFrame.areaLightCount;
 
+    float3 blockCenter = (float3(int3(block * kLightBlockDim) - int(kLightGridDim / 2u)) + 0.5f * float(kLightBlockDim - 1u))
+                       * kLightGridUnit + gridOrigin;
+    const float blockHalf = 0.5f * float(kLightBlockDim) * kLightGridUnit;
+    if (threadIndex < kLightBlockMaskWords)
+    {
+        gsPointMask[threadIndex] = 0u;
+        gsSpotMask[threadIndex]  = 0u;
+        gsAreaMask[threadIndex]  = 0u;
+    }
+    GroupMemoryBarrierWithGroupSync();
+    for (uint i = threadIndex; i < min(nPoint, kLightBlockMaskBits); i += 64u)
+    {
+        PointLight pl = gPointLights[i];
+        float reach = max(pl.radius, pl.prevRadius);
+        if (reach > 0.f && lightGridSphereTouchesBlock(pl.position, reach + pl.shapeHalfSpan(), blockCenter, blockHalf))
+            InterlockedOr(gsPointMask[i >> 5u], 1u << (i & 31u));
+    }
+    for (uint i = threadIndex; i < min(nSpot, kLightBlockMaskBits); i += 64u)
+    {
+        SpotLight sl = gSpotLights[i];
+        float reach = max(sl.radius, sl.prevRadius);
+        if (reach > 0.f && lightGridSphereTouchesBlock(sl.position, reach, blockCenter, blockHalf))
+            InterlockedOr(gsSpotMask[i >> 5u], 1u << (i & 31u));
+    }
+    for (uint i = threadIndex; i < min(nArea, kLightBlockMaskBits); i += 64u)
+    {
+        RectLight al = gAreaLights[i];
+        float reach = max(al.radius, al.prevRadius);
+        if (reach > 0.f && lightGridSphereTouchesBlock(al.position, reach + al.shapeHalfSpan(), blockCenter, blockHalf))
+            InterlockedOr(gsAreaMask[i >> 5u], 1u << (i & 31u));
+    }
+    GroupMemoryBarrierWithGroupSync();
+
     TopK top;
     top.init();
     CellChange change;
     change.init();
 
     // Point lights — omnidirectional, reach sphere is exact.
-    for (uint p = 0u; p < nPoint; ++p)
+    for (uint p = nextBlockLight(gsPointMask, 0u, nPoint); p < nPoint; p = nextBlockLight(gsPointMask, p + 1u, nPoint))
     {
         PointLight pl = gPointLights[p];
         // Radius 0 ⇒ invisible / dim-to-skip / unused slot hole. A light that
@@ -217,7 +255,7 @@ void binLights(uint3 dispatchThreadId: SV_DispatchThreadID)
     }
 
     // Spot lights — reach sphere + the shading path's angular footprint.
-    for (uint s = 0u; s < nSpot; ++s)
+    for (uint s = nextBlockLight(gsSpotMask, 0u, nSpot); s < nSpot; s = nextBlockLight(gsSpotMask, s + 1u, nSpot))
     {
         SpotLight sl = gSpotLights[s];
         float reach = max(sl.radius, sl.prevRadius);
@@ -248,7 +286,7 @@ void binLights(uint3 dispatchThreadId: SV_DispatchThreadID)
 
     // Area lights — planar emitters; the reach sphere is a conservative bound
     // (the exact rect + barn-door cull stays in RectLight.sample).
-    for (uint a = 0u; a < nArea; ++a)
+    for (uint a = nextBlockLight(gsAreaMask, 0u, nArea); a < nArea; a = nextBlockLight(gsAreaMask, a + 1u, nArea))
     {
         RectLight al = gAreaLights[a];
         float reach = max(al.radius, al.prevRadius);

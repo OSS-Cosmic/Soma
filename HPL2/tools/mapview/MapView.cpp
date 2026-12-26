@@ -218,7 +218,7 @@ cColor gObjectDebugColor[glObjectDebugColorNum] = {	cColor(1,1,1),cColor(1,0,1),
 													cColor(1,0.25f,0.25f),cColor(0.75f,0.75f,1),cColor(0.75f,1,0.25f) 
 													};
 // RI path: enqueue the overlay into the global DebugDraw batcher right
-// before the renderer Draw — the Hybrid renderer never runs
+// before the renderer Draw — the renderer never runs
 // iRendererCallback messages. Legacy depth-test-off sections ride on
 // DebugDrawOptions::m_depthTest = Always instead.
 class cSimpleRenderCallback

@@ -375,6 +375,24 @@ cLuxScriptObject* cLuxScriptObject::Find(const tString& asObjName)
 
 bool cLuxScriptObject::RunGlobalFunc(const tString& asObjName, const tString& asClassName, const tString& asFunc)
 {
+	// Retail runs the function on every object a name with '*' matches.
+	if(asObjName.find('*') != tString::npos)
+	{
+		// Names, not pointers: a call may destroy other objects.
+		std::vector<tString> vNames;
+		for(const auto &entry : gmapScriptObjects)
+			if(cString::MatchWildcard(entry.first.c_str(), asObjName.c_str())) vNames.push_back(entry.first);
+
+		const tString sFuncDecl = "void " + asFunc + "()";
+		bool bAny = false;
+		for(const tString &sName : vNames)
+		{
+			cLuxScriptObject *pMatch = Find(sName);
+			if(pMatch && pMatch->HasMethod(sFuncDecl.c_str()) && RunGlobalFunc(sName, asClassName, asFunc)) bAny = true;
+		}
+		return bAny;
+	}
+
 	cLuxScriptObject *pObj = Find(asObjName);
 	if(pObj==NULL)
 	{

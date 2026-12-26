@@ -17,7 +17,9 @@
 class cLuxMap;
 class cLuxScriptObject;
 class cLuxStateArchive;
+class iLuxArea;
 class iLuxEntity;
+class iLuxProp;
 
 /** One named block of cLuxStateArchive text. */
 class cLuxSavedState : public iSerializable
@@ -28,7 +30,7 @@ public:
 	tString msData;
 };
 
-typedef cContainerList<cLuxSavedState> tLuxSavedStateList;
+typedef std::vector<cLuxSavedState> tLuxSavedStateList;
 
 class cLuxScriptState
 {
@@ -51,8 +53,15 @@ public:
 
 	void LoadAll(cLuxMap *apMap, bool abWholeGame);
 
+	/** For a map change through a transfer area, with both maps loaded: gives each prop in the area of the
+	 *  old map to the prop of the same name in the area of the new one, or makes it there if it is active. */
+	static void TransferProps(cLuxMap *apFrom, iLuxArea *apFromArea, cLuxMap *apTo, iLuxArea *apToArea, const cMatrixf &a_mtxOldToNew);
+
 	/** Sets the strings among the global script variables, for screens shown before the map is loaded. */
 	void LoadGlobalStrings();
+
+	/** Sets the player's Safe Mode before the map is loaded: monsters read it when they are set up. */
+	void LoadExplorationMode();
 
 private:
 	class cLinks;

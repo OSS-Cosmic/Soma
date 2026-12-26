@@ -198,8 +198,8 @@ bool GlobalManagedSets::initialize(RIDevice *device, cResources *resources) {
       bindings.push_back(RIBindlessDescriptorSet::Binding{
           b, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, kRtSharedStages, 0});
     }
-    // Lights and fog live on kWorldSet, not here (see appendWorldLightFog in
-    // HybridRenderer.cpp); set 0 is engine state only.
+    // Lights and fog live on kWorldSet, not here (see StandardEnvironmentPass.cpp);
+    // set 0 is engine state only.
 
     // core_dissolve noise — immutable image written once at init, sampled by
     // SceneMaterials.alphaTest in every alpha-testing context.
@@ -461,6 +461,7 @@ GlobalManagedSets::submitMaterial(cGraphics::FrameContext *cntx, cMaterial *mat,
   gpu.projBottomDiffuseTex = slotFor(eMaterialTexture_DiffuseBottom);
   gpu.projBottomNormalTex = slotFor(eMaterialTexture_NMapBottom);
   gpu.projBottomSpecularTex = slotFor(eMaterialTexture_SpecularBottom);
+  gpu.translucencyTex = slotFor(eMaterialTexture_Translucency);
   gpu.projScaleSide = gpu.projScaleTop = gpu.projScaleBottom = 1.0f;
 
   auto isSingleChannel = [](const Image *image) {
@@ -478,6 +479,7 @@ GlobalManagedSets::submitMaterial(cGraphics::FrameContext *cntx, cMaterial *mat,
     const auto texture = image->GetTexture();
     return texture && texture->format == RI_FORMAT_BC5_RG_UNORM;
   };
+  gpu.translucencyInRed = isSingleChannel(mat->GetImage(eMaterialTexture_Translucency)) ? 1u : 0u;
   const Image *alphaImage = mat->GetImage(eMaterialTexture_Alpha);
   const Image *heightImage = mat->GetImage(eMaterialTexture_Height);
   gpu.materialConfig =
@@ -499,7 +501,10 @@ GlobalManagedSets::submitMaterial(cGraphics::FrameContext *cntx, cMaterial *mat,
                                                 : 0) |
       (alphaImage ? kMaterialFlagEnableAlpha : 0) |
       (isSingleChannel(alphaImage) ? kMaterialFlagIsAlphaSingleChannel : 0) |
-      (heightImage ? kMaterialFlagEnableHeight : 0) |
+      // A swaying material's height map is its sway weight, not a height.
+      (heightImage ? (mat->GetSway().mbActive ? kMaterialFlagSwayMap
+                                              : kMaterialFlagEnableHeight)
+                   : 0) |
       (isSingleChannel(heightImage) ? kMaterialFlagIsHeightMapSingleChannel
                                     : 0) |
       (mat->GetImage(eMaterialTexture_Illumination)
@@ -546,6 +551,8 @@ GlobalManagedSets::submitMaterial(cGraphics::FrameContext *cntx, cMaterial *mat,
               (data.m_litDiffuse ? kMaterialFlagLitDiffuse : 0) |
               (data.m_softParticle ? kMaterialFlagSoftParticle : 0) |
               (data.m_angleFade ? kMaterialFlagAngleFade : 0) |
+              (data.m_refractionAlphaBlend ? kMaterialFlagRefractionAlphaBlend : 0) |
+              (data.m_affectedByDepthOfField ? 0 : kMaterialFlagIgnoresDepthOfField) |
               ((static_cast<uint32_t>(mat->GetBlendMode()) &
                 kMaterialBlendModeMask)
                << kMaterialBlendModeShift);
@@ -825,6 +832,17 @@ uint32_t GlobalManagedSets::submitToSlot(ObjectSlots::Req req, uint32_t frameInd
     UniformObject payload{};
     for(int i=0;i<4;++i) { payload.forceFieldPositions[i]=desc.forceFieldPositions[i]; payload.forceFieldProperties[i]=desc.forceFieldProperties[i]; }
     payload.forceFieldConfig=desc.forceFieldConfig;
+    payload.swayProperties = desc.swayProperties;
+    payload.swayOctaves = desc.swayOctaves;
+    payload.swayDirection = desc.swayDirection;
+    payload.swaySampleDirection = desc.swaySampleDirection;
+    if (desc.instances.mlCount) {
+      payload.instanceHandle = desc.instances.mlHandle;
+      payload.instanceVertexCount = indexCount;
+      payload.instanceParams =
+          float4{desc.instances.mfSubDivX, desc.instances.mfSubDivY,
+                 desc.instances.mfFadeStart, desc.instances.mfFadeEnd};
+    }
     payload.dissolveAmount = desc.dissolveAmount;
     payload.materialID = desc.materialId;
     payload.illuminationAmount = desc.illuminationAmount;

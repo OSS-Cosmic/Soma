@@ -123,6 +123,47 @@ UTEST(LightGridCulling, Boundaries) { CheckBoundaries(utest_result); }
 UTEST(LightGridCulling, CameraSweeps) { CheckCameraSweeps(utest_result); }
 
 // Cylinder (tube) lights bin by the distance from their emitter segment to a cell.
+// The grid builder drops a light for a whole 4x4x4 block before the exact cell
+// tests, so the block test must accept every light a cell of the block accepts.
+// `touches` repeats Grid.slang sphereIntersectsGridCell.
+UTEST(LightGridCulling, BlockKeepsEveryCellLight) {
+  uint32_t state = 12345u;
+  auto rnd = [&state] {
+    state = state * 1664525u + 1013904223u;
+    return static_cast<float>(state >> 8) / 16777216.0f;
+  };
+  // Cell sizes of the world light grid and of the cascades' two levels.
+  for (const float unit : {62.5f / 32.0f, 2.0f, 8.0f}) {
+    auto touches = [unit](float3 c, float r, int x, int y, int z, float3 origin) {
+      auto gap = [unit](float v, int cell, float o) {
+        const float lo = cell * unit - unit / 2.0f + o, hi = cell * unit + unit / 2.0f + o;
+        return std::fmin(std::fmax(v, lo), hi) - v;
+      };
+      const float dx = gap(c.x, x, origin.x), dy = gap(c.y, y, origin.y), dz = gap(c.z, z, origin.z);
+      return dx * dx + dy * dy + dz * dz < r * r;
+    };
+    int accepted = 0, rejected = 0, missed = 0;
+    for (int i = 0; i < 20000; ++i) {
+      const float3 origin(std::floor(rnd() * 2000 - 1000) * unit, std::floor(rnd() * 200 - 100) * unit,
+                          std::floor(rnd() * 2000 - 1000) * unit);
+      const int bx = int(rnd() * 8) * 4 - 16, by = int(rnd() * 8) * 4 - 16, bz = int(rnd() * 8) * 4 - 16;
+      const float3 center((bx + 1.5f) * unit + origin.x, (by + 1.5f) * unit + origin.y,
+                          (bz + 1.5f) * unit + origin.z);
+      const float3 light = Add(center, float3((rnd() - 0.5f) * 20 * unit, (rnd() - 0.5f) * 20 * unit, (rnd() - 0.5f) * 20 * unit));
+      const float radius = rnd() * rnd() * 10 * unit;
+      bool any = false;
+      for (int c = 0; c < 64 && !any; ++c)
+        any = touches(light, radius, bx + (c & 3), by + ((c >> 2) & 3), bz + (c >> 4), origin);
+      const bool block = hpl::lightGridSphereTouchesBlock(light, radius, center, 2.0f * unit);
+      missed += any && !block;
+      accepted += block;
+      rejected += !block;
+    }
+    ASSERT_EQ_MSG(missed, 0, "a light reaching a cell was dropped for its block");
+    ASSERT_TRUE_MSG(accepted > 1000 && rejected > 1000, "both outcomes are exercised");
+  }
+}
+
 UTEST(LightGridCulling, SegmentBoxDistance) {
   const float3 center(0, 0, 0);
   const float half = 1.0f;

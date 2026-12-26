@@ -52,7 +52,7 @@ struct StandardRadianceCascadeTargets {
   Image directShare;      // RGBA8 rcDirectShare of the two local lights, this frame
   bool directValid = false; // directSpatial[1] and directIds[current] were written last Record
   uint32_t current = 0;
-  RISharedPointer<RIBuffer> cache, directions, lights, dispatchArgs;
+  RISharedPointer<RIBuffer> cache, directions, dispatchArgs;
   RISharedPointer<RIBuffer> rayCount; // rays handed out per base slot (rcPixelRayClaim)
   RISharedPointer<RIBuffer> rayItems;  // one entry per claimed pixel ray (rcPixelRayTrace)
   RISharedPointer<RIBuffer> pixelArgs; // rcPixelRayTrace indirect args + item count
@@ -73,7 +73,7 @@ struct StandardRadianceCascadeTargets {
   uint32_t lastStats[4] = {};
   bool warnedFailed = false;
   bool warnedLights = false;
-  bool cacheValid = false;
+  bool cacheValid = false; // the last Record filled the cache, its light lists included
   bool historyValid = false;
   cWorld *previousWorld = nullptr;
   uint32_t previousGi = 0;

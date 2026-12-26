@@ -7,8 +7,7 @@
 //
 // v_uv = (0,0) is at the top-left of the framebuffer, matching how textures
 // are stored (row 0 at the top). This matters because post-effects ping-pong
-// through a pogo buffer that MainCompositePass.cs seeds — a compute pass
-// writing gOutput[pixel] with row 0 at the top. Keeping the UV origin
+// through a pogo buffer that the scene copy seeds with row 0 at the top. Keeping the UV origin
 // top-left means a downstream sampler reads pogo at the same row the
 // upstream pass wrote.
 //

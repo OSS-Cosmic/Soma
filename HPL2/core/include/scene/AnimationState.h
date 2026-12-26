@@ -40,6 +40,7 @@ namespace hpl {
 		float mfTime;
 		eAnimationEventType mType;
 		tString msValue;
+		tString msDestSocket; // What the sound or particle system follows, "" for the skeleton root
 	};
 
 	//---------------------------------------------

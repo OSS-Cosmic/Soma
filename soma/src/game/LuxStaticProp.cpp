@@ -47,9 +47,9 @@ void cLuxStaticPropLoader::BeforeLoad(tinyxml2::XMLElement *apRootElem, const cM
 
 //-----------------------------------------------------------------------
 
-// HPL3 collide groups ("-player -agent", "+General", ...). Only "-player" is
-// supported: the bodies do not collide with the player (e.g. the apartment bed,
-// which has its own collider).
+// HPL3 collide group "-player": the bodies do not collide with the player (e.g.
+// the apartment bed, which has its own collider). The groups themselves are set
+// by cLuxMap::ApplyStaticCollideGroups.
 static void ApplyCollideGroup(cResourceVarsObject *apInstanceVars, std::vector<iPhysicsBody*>& avBodies)
 {
 	if(apInstanceVars==NULL) return;
@@ -68,6 +68,7 @@ void cLuxStaticPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMa
 	if(pMap==NULL) return;
 
 	ApplyCollideGroup(apInstanceVars, mvBodies);
+	if(apInstanceVars) pMap->AddStaticCollideGroup(apInstanceVars->GetVarString("CollideGroup", ""), mvBodies);
 
 	// ATTENTION!
 	// The entity classes is only be used if for some reason 

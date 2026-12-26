@@ -26,7 +26,6 @@ using namespace hpl;
 
 #include "EditorWindow.h"
 #include "EditorViewport.h"
-#include "EditorRenderMode.h"
 
 //--------------------------------------------------------------------
 
@@ -64,7 +63,7 @@ enum eEditorWindowViewportPreset
 // The draw path on the RI backend is the cViewport::OnPreWorldDraw() event —
 // OnPreWorldDraw enqueues the whole editor overlay (grid, clip planes,
 // surface picker, edit modes, entity visuals) into the global DebugDraw
-// batcher, which HybridRenderer flushes into the pane's offscreen target
+// batcher, which the renderer flushes into the pane's offscreen target
 // right before the delivery blit. The legacy iRendererCallback
 // post-solid/post-translucent hooks are gone; depth behavior rides on
 // DebugDrawOptions::m_depthTest.
@@ -191,9 +190,8 @@ protected:
 	// Menu Items
 	cWidgetMainMenu* mpMainMenu;
 	cWidgetMenuItem* mpMainMenuView;
-	// Indexed by eEditorRenderModeItem, NOT eRenderer: Shaded has one entry
-	// per backend.
-	cWidgetMenuItem* mpMainMenuRenderModes[eEditorRenderModeItem_LastEnum];
+	// Indexed by eRenderer.
+	cWidgetMenuItem* mpMainMenuRenderModes[eRenderer_LastEnum];
 	cWidgetMenuItem* mpMainMenuShowGrid;
 	cWidgetMenuItem* mpMainMenuShowAxes;
 

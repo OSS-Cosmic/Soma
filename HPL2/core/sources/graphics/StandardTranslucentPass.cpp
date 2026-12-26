@@ -529,14 +529,19 @@ bool cStandardTranslucentPass::Record(
   RITexture *copy = targets.sceneCopy;
   const OcclusionCull &cull = p.cull;
   // Push `reflectionOnly` word: bit 0 reflection-only draw, bits 1..7 the
-  // debug-window mask, bit 8 the light grid is valid this frame.
+  // debug-window mask, bit 8 the world light grid is valid this frame, bit 9 the
+  // cascades' light lists are.
   constexpr uint32_t kPushLightGrid = 1u << 8;
+  constexpr uint32_t kPushCascadeLights = 1u << 9;
+  const eStandardLightGrid lightGrid =
+      targets.useLightGrid ? m_lightGrid : eStandardLightGrid_None;
   // translucentDebugMask bit 4: always copy the whole target (A/B check of the
   // dirty-rect copy below).
   constexpr uint32_t kDebugFullRefractionCopy = 1u << 4;
   const uint32_t pushFlags =
       (mpGraphics->translucentDebugMask << 1) |
-      (m_lightGridBuilt ? kPushLightGrid : 0u);
+      (lightGrid == eStandardLightGrid_World ? kPushLightGrid : 0u) |
+      (lightGrid == eStandardLightGrid_Cascades ? kPushCascadeLights : 0u);
   const bool forceFullCopy =
       (mpGraphics->translucentDebugMask & kDebugFullRefractionCopy) != 0u;
   RIGpuProfiler *profiler = &mpGraphics->profiler;

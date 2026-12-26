@@ -88,8 +88,6 @@ cLuxDebugHandler::cLuxDebugHandler() : iLuxUpdateable("LuxDebugHandler")
 	mpCBFastForward = NULL;
 
 	mpCBRenderScale = NULL;
-	mpCBRendererBackend = NULL;
-	mLastSeenRendererBackend = eRendererBackend_Standard;
 	mpCBGlobalIllumination = NULL;
 	mlLastSeenGlobalIllumination = -1;
 	for(int i=0;i<kTranslucentDebugNum;++i) mpCBTranslucentDebug[i] = NULL;
@@ -211,8 +209,7 @@ void cLuxDebugHandler::Update(float afTimeStep)
 	}
 	mlTempCount++;
 
-	// Options can switch the backend too; follow it.
-	SyncRendererBackendCombo();
+	// Options can change it too; follow it.
 	SyncGlobalIlluminationCombo();
 
 	//////////////////////////////
@@ -1071,21 +1068,6 @@ void cLuxDebugHandler::CreateGuiWindow()
 		vGroupPos = cVector3f(5, 10, 0.1f);
 		pGroup = mpGuiSet->CreateWidgetGroup(vPos, 100, _W("Renderer"), mpDebugWindow);
 
-		cGraphics *pGraphics = Interface<cEngine>::Get()->GetGraphics();
-
-		// User values carry the backend so selection never depends on item order.
-		mpCBRendererBackend = mpGuiSet->CreateWidgetComboBox(vGroupPos, vSize, _W(""), pGroup);
-		mpCBRendererBackend->AddItem("Standard")->SetUserValue((int)eRendererBackend_Standard);
-		mpCBRendererBackend->AddItem("Ray Traced")->SetUserValue((int)eRendererBackend_RayTraced);
-
-		mLastSeenRendererBackend = pGraphics->GetRendererBackend();
-		mpCBRendererBackend->SetSelectedItem(mLastSeenRendererBackend == eRendererBackend_RayTraced ? 1 : 0, false, false);
-
-		// The engine already started Standard on a GPU without ray tracing.
-		mpCBRendererBackend->SetEnabled(pGraphics->IsRayTracedSupported());
-		mpCBRendererBackend->AddCallback(eGuiMessage_SelectionChange, this, kGuiCallback(ChangeRendererBackend));
-		vGroupPos.y += 22;
-
 		// Global illumination; item index is cGraphicsQuality::globalIllumination (0 off .. 3 high).
 		mpCBGlobalIllumination = mpGuiSet->CreateWidgetComboBox(vGroupPos, vSize, _W(""), pGroup);
 		mpCBGlobalIllumination->AddItem("Global illumination: Off");
@@ -1107,7 +1089,7 @@ void cLuxDebugHandler::CreateGuiWindow()
 			for(int i=0;i<kTranslucentDebugNum;++i)
 			{
 				mpCBTranslucentDebug[i] = mpGuiSet->CreateWidgetCheckBox(vGroupPos, vSize, vLabels[i], pGroup);
-				mpCBTranslucentDebug[i]->SetChecked((pGraphics->translucentDebugMask & (1u<<i))!=0, false);
+				mpCBTranslucentDebug[i]->SetChecked((Interface<cEngine>::Get()->GetGraphics()->translucentDebugMask & (1u<<i))!=0, false);
 				mpCBTranslucentDebug[i]->SetUserValue(i);
 				mpCBTranslucentDebug[i]->AddCallback(eGuiMessage_CheckChange, this, kGuiCallback(ChangeTranslucentDebug));
 				vGroupPos.y += 22;
@@ -1556,40 +1538,6 @@ bool cLuxDebugHandler::ChangeRenderScale(iWidget* apWidget, const cGuiMessageDat
 	return true;
 }
 kGuiCallbackDeclaredFuncEnd(cLuxDebugHandler, ChangeRenderScale);
-
-//-----------------------------------------------------------------------
-
-bool cLuxDebugHandler::ChangeRendererBackend(iWidget* apWidget, const cGuiMessageData& aData)
-{
-	if(aData.mlVal < 0 || aData.mlVal >= mpCBRendererBackend->GetItemNum()) return true;
-
-	cWidgetItem* pItem = mpCBRendererBackend->GetItem(aData.mlVal);
-	eRendererBackend backend = pItem->GetUserValue() == (int)eRendererBackend_RayTraced ?
-									eRendererBackend_RayTraced : eRendererBackend_Standard;
-
-	// Saved on exit, same as the Options menu.
-	Interface<cSettings>::Get()->graphics.backend = backend;
-	// The switch itself waits for the next frame boundary. If it is refused the
-	// setting goes back, so the combo has to be read again.
-	if(Interface<cSettings>::Get()->Publish().rejected & eSetting_RendererBackend)
-		mLastSeenRendererBackend = eRendererBackend_LastEnum;
-
-	return true;
-}
-kGuiCallbackDeclaredFuncEnd(cLuxDebugHandler, ChangeRendererBackend);
-
-//-----------------------------------------------------------------------
-
-void cLuxDebugHandler::SyncRendererBackendCombo()
-{
-	if(mpCBRendererBackend == NULL) return;
-
-	eRendererBackend current = Interface<cEngine>::Get()->GetGraphics()->GetRendererBackend();
-	if(current == mLastSeenRendererBackend) return;
-
-	mLastSeenRendererBackend = current;
-	mpCBRendererBackend->SetSelectedItem(current == eRendererBackend_RayTraced ? 1 : 0, false, false);
-}
 
 //-----------------------------------------------------------------------
 

@@ -35,6 +35,10 @@ namespace hpl {
 		/** False when the owner already multiplies in the entry type's global volume (default true). */
 		virtual void SetGlobalVolumeUsed(bool abX)=0;
 		virtual void SetPaused(bool abX)=0;
+		/** Playback speed, 1 is normal. */
+		virtual void SetSpeed(float afSpeed)=0;
+		/** eSoundEntryType the event was made as; its volume and reverb follow that. */
+		virtual int GetType()=0;
 		virtual void SetParam(const tString& asName, float afValue)=0;
 		/** Name of the event's parameter at an index, "" when there is none. */
 		virtual tString GetParamName(int alIdx)=0;

@@ -37,7 +37,7 @@
 
 cLuxSavedGameEntity::~cLuxSavedGameEntity()
 {
-	for(size_t i=0; i<mvInteractConnections.Size(); ++i)
+	for(size_t i=0; i<mvInteractConnections.size(); ++i)
 	{
 		iLuxInteractConnection_SaveData *pSaveConn = mvInteractConnections[i];
 		hplDelete(pSaveConn);
@@ -64,7 +64,7 @@ void cLuxSavedGameEntity::FromEntity(iLuxEntity *apEntity)
 			cLuxProp_AttachedProp attachProp = *(*attachIt);
 			attachProp.mpProp = NULL;
 			HPL_Info("Game", "Saving attached prop: '%s' '%s' (%s)", attachProp.msName.c_str(), attachProp.msFileName.c_str(), attachProp.m_mtxOffset.ToString().c_str());
-			mvAttachedProps.Add(attachProp);
+			mvAttachedProps.push_back(attachProp);
 		}
 
 		//////////////////////////
@@ -75,13 +75,13 @@ void cLuxSavedGameEntity::FromEntity(iLuxEntity *apEntity)
 
 			iLuxInteractConnection_SaveData *pSaveConn = pConn->CreateSaveData();
 			pSaveConn->FromConnection(pConn);
-			mvInteractConnections.Add(pSaveConn);
+			mvInteractConnections.push_back(pSaveConn);
 		}
 	}
 
 	////////////////////////
 	//Connections
-	mvConnections.Resize(apEntity->mvConnections.size());
+	mvConnections.resize(apEntity->mvConnections.size());
 	for(size_t i=0; i<apEntity->mvConnections.size();++i)
 	{
 		mvConnections[i].FromConnection(apEntity->mvConnections[i]);
@@ -95,7 +95,7 @@ void cLuxSavedGameEntity::FromEntity(iLuxEntity *apEntity)
 		cLuxCollideCallback_SaveData saveCallback;
 		saveCallback.FromCallback(pCallback);
 
-		mlstCollideCallbacks.Add(saveCallback);
+		mlstCollideCallbacks.push_back(saveCallback);
 	}
 }
 
@@ -111,7 +111,7 @@ void cLuxSavedGameEntity::ToEntity(cLuxMap *apMap,iLuxEntity *apEntity)
 
 		//////////////////////////
 		// Attached props
-		for(size_t i=0; i<mvAttachedProps.Size(); ++i)
+		for(size_t i=0; i<mvAttachedProps.size(); ++i)
 		{
 			cLuxProp_AttachedProp &attachProp = mvAttachedProps[i];
 
@@ -122,7 +122,7 @@ void cLuxSavedGameEntity::ToEntity(cLuxMap *apMap,iLuxEntity *apEntity)
 
 		//////////////////////////
 		// Interact connections
-		for(size_t i=0; i<mvInteractConnections.Size(); ++i)
+		for(size_t i=0; i<mvInteractConnections.size(); ++i)
 		{
 			iLuxInteractConnection_SaveData *pSaveConn = mvInteractConnections[i];
 			iLuxInteractConnection *pConn = pSaveConn->CreateConnection(apMap);
@@ -136,8 +136,8 @@ void cLuxSavedGameEntity::ToEntity(cLuxMap *apMap,iLuxEntity *apEntity)
 	// The map has just given the entity its connections and callbacks from the map file.
 	STLDeleteAll(apEntity->mvConnections);
 	apEntity->DestroyCollideCallbacks();
-	apEntity->mvConnections.resize(mvConnections.Size());
-	for(size_t i=0; i<mvConnections.Size();++i)
+	apEntity->mvConnections.resize(mvConnections.size());
+	for(size_t i=0; i<mvConnections.size();++i)
 	{
 		apEntity->mvConnections[i] = hplNew( cLuxEntityConnection, () );
 		mvConnections[i].ToConnection(apEntity->mvConnections[i], apMap);
@@ -145,10 +145,8 @@ void cLuxSavedGameEntity::ToEntity(cLuxMap *apMap,iLuxEntity *apEntity)
 
 	////////////////////////
 	//Callbacks
-	cContainerListIterator<cLuxCollideCallback_SaveData> it = mlstCollideCallbacks.GetIterator();
-	while(it.HasNext())
+	for(cLuxCollideCallback_SaveData& saveCallback : mlstCollideCallbacks)
 	{
-		cLuxCollideCallback_SaveData& saveCallback = it.Next();
 		cLuxCollideCallback *pCallback = hplNew(cLuxCollideCallback, ());
 
 		saveCallback.ToCallback(apMap, apEntity, pCallback);
@@ -179,45 +177,43 @@ void cLuxSavedGameMap::DestroyAll()
 	///////////////////
 	//Full Entities
 	{
-		cContainerListIterator<iLuxEntity_SaveData*> it = mlstFullEntities.GetIterator();
-		while(it.HasNext())
+		for(iLuxEntity_SaveData *pData : mlstFullEntities)
 		{
-			hplDelete(it.Next());
+			hplDelete(pData);
 		}
-		mlstFullEntities.Clear();
+		mlstFullEntities.clear();
 	}
 
 
 	///////////////////
 	// Connect and Collide Entities
 	{
-		cContainerListIterator<cLuxSavedGameEntity*> it = mlstCollideAndConnectEntities.GetIterator();
-		while(it.HasNext())
+		for(cLuxSavedGameEntity *pData : mlstCollideAndConnectEntities)
 		{
-			hplDelete(it.Next());
+			hplDelete(pData);
 		}
-		mlstCollideAndConnectEntities.Clear();
+		mlstCollideAndConnectEntities.clear();
 	}
 
 	///////////////////
 	//Other
-	mlstVars.Clear();
-	mlstTimers.Clear();
-	mvUseItemCallbacks.Clear();
+	mlstVars.clear();
+	mlstTimers.clear();
+	mvUseItemCallbacks.clear();
 
-	mlstPlayerCollideCallbacks.Clear();
+	mlstPlayerCollideCallbacks.clear();
 
-	mlstEntityFunc_Look.Clear();
-	mlstEntityFunc_Interact.Clear();
-	mlstEntityFunc_Callback.Clear();
-	mlstEntityFunc_StateChange.Clear();
+	mlstEntityFunc_Look.clear();
+	mlstEntityFunc_Interact.clear();
+	mlstEntityFunc_Callback.clear();
+	mlstEntityFunc_StateChange.clear();
 
-	mlstSounds.Clear();
-	mlstLights.Clear();
-	mlstPS.Clear();
+	mlstSounds.clear();
+	mlstLights.clear();
+	mlstPS.clear();
 
-	mlstDisabledEntities.Clear();
-	mlstStates.Clear();
+	mlstDisabledEntities.clear();
+	mlstStates.clear();
 }
 
 //-----------------------------------------------------------------------
@@ -260,7 +256,7 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 		tLuxScriptVarMapIt it = apMap->m_mapVars.begin();
 		for(; it != apMap->m_mapVars.end(); ++it)
 		{
-			mlstVars.Add(it->second);
+			mlstVars.push_back(it->second);
 		}
 	}
 	
@@ -271,7 +267,7 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 		for(; it != apMap->mlstUseItemCallbacks.end(); ++it)
 		{
 			cLuxUseItemCallback *pCallback = *it;
-			mvUseItemCallbacks.Add(*pCallback);
+			mvUseItemCallbacks.push_back(*pCallback);
 		}
 	}
 
@@ -282,7 +278,7 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 		for(; it != apMap->mlstTimers.end(); ++it)
 		{
 			cLuxEventTimer *pTimer = *it;
-			mlstTimers.Add(*pTimer);
+			mlstTimers.push_back(*pTimer);
 		}
 	}
 
@@ -296,7 +292,7 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 			cLuxCollideCallback_SaveData saveCallback;
 			saveCallback.FromCallback(pCallback);
 
-			mlstPlayerCollideCallbacks.Add(saveCallback);
+			mlstPlayerCollideCallbacks.push_back(saveCallback);
 		}
 	}
 
@@ -310,7 +306,7 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 				cEngineLight_SaveData saveLight;
 				saveLight.FromLight(pLight);
 
-				mlstLights.Add(saveLight);
+				mlstLights.push_back(saveLight);
 			}
 		}
 	}
@@ -325,7 +321,7 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 				cEngineSound_SaveData saveSound;
 				saveSound.FromSound(pSound);
 
-				mlstSounds.Add(saveSound);
+				mlstSounds.push_back(saveSound);
 			}
 		}
 	}
@@ -340,7 +336,7 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 				cEnginePS_SaveData savePS;
 				savePS.FromPS(pPS);
 
-				mlstPS.Add(savePS);
+				mlstPS.push_back(savePS);
 			}
 		}
 	}
@@ -361,7 +357,7 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 				{
 					iLuxEntity_SaveData *pSavedEntity = pEntity->CreateSaveData();
 					pEntity->SaveToSaveData(pSavedEntity);
-					mlstFullEntities.Add(pSavedEntity);
+					mlstFullEntities.push_back(pSavedEntity);
 					
 					continue; //No need to save further stuff!
 				}
@@ -373,7 +369,7 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 			{
 				cLuxSavedGameEntity *pSavedEnt = hplNew(cLuxSavedGameEntity, () );
 				pSavedEnt->FromEntity(pEntity);
-				mlstCollideAndConnectEntities.Add(pSavedEnt);
+				mlstCollideAndConnectEntities.push_back(pSavedEnt);
 				
 				bAddedToColliderAndConnectEntities = true;
 			}
@@ -383,24 +379,24 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 			{
 				// Look 
 				if(pEntity->msLookAtCallback != "") 
-					mlstEntityFunc_Look.Add(cLuxSavedGameEntityFunc(pEntity->GetID(), pEntity->msLookAtCallback, pEntity->mbLookAtCallbackRemove));
+					mlstEntityFunc_Look.push_back(cLuxSavedGameEntityFunc(pEntity->GetID(), pEntity->msLookAtCallback, pEntity->mbLookAtCallbackRemove));
 				
 				// Interact
 				if(pEntity->msInteractCallback != "") 
-					mlstEntityFunc_Interact.Add(cLuxSavedGameEntityFunc(pEntity->GetID(), pEntity->msInteractCallback, pEntity->mbInteractCallbackRemove));
+					mlstEntityFunc_Interact.push_back(cLuxSavedGameEntityFunc(pEntity->GetID(), pEntity->msInteractCallback, pEntity->mbInteractCallbackRemove));
 
 				// Callback
 				if(pEntity->msCallbackFunc != "") 
-					mlstEntityFunc_Callback.Add(cLuxSavedGameEntityFunc(pEntity->GetID(), pEntity->msCallbackFunc, false));
+					mlstEntityFunc_Callback.push_back(cLuxSavedGameEntityFunc(pEntity->GetID(), pEntity->msCallbackFunc, false));
 
 				// State Change
 				if(pEntity->msConnectionStateChangeCallback != "") 
-					mlstEntityFunc_StateChange.Add(cLuxSavedGameEntityFunc(pEntity->GetID(), pEntity->msConnectionStateChangeCallback, false));
+					mlstEntityFunc_StateChange.push_back(cLuxSavedGameEntityFunc(pEntity->GetID(), pEntity->msConnectionStateChangeCallback, false));
 			}
 
 			///////////////////////////////////
 			//Active
-			if(pEntity->IsActive()==false)	mlstDisabledEntities.Add(pEntity->GetID());
+			if(pEntity->IsActive()==false)	mlstDisabledEntities.push_back(pEntity->GetID());
 			
 			
 			///////////////////////////////////
@@ -415,7 +411,7 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 				{
 					cLuxSavedGameEntity *pSavedEnt = hplNew(cLuxSavedGameEntity, () );
 					pSavedEnt->FromEntity(pEntity);
-					mlstCollideAndConnectEntities.Add(pSavedEnt);
+					mlstCollideAndConnectEntities.push_back(pSavedEnt);
 				}
 			}
 		}
@@ -425,12 +421,11 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 //-----------------------------------------------------------------------
 
 template <class T>
-static void ListToSet(cContainerList<T> &aList, std::set<T> &aSet)
+static void ListToSet(std::vector<T> &aList, std::set<T> &aSet)
 {
-	cContainerListIterator<T> it = aList.GetIterator();
-    while(it.HasNext())
+	for(T &val : aList)
 	{
-		aSet.insert(it.Next());
+		aSet.insert(val);
 	}
 }
 
@@ -491,10 +486,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 	//Script Vars
 	{
 		apMap->m_mapVars.clear();
-		cContainerListIterator<cLuxScriptVar> it = mlstVars.GetIterator();
-		while(it.HasNext())
+		for(cLuxScriptVar& scriptVar : mlstVars)
 		{
-			cLuxScriptVar& scriptVar = it.Next();
 			apMap->m_mapVars.insert(tLuxScriptVarMap::value_type(scriptVar.msName, scriptVar));
 		}
 	}
@@ -503,7 +496,7 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 	// Use Item callbacks
 	{
 		STLDeleteAll(apMap->mlstUseItemCallbacks);
-		for(size_t i=0; i<mvUseItemCallbacks.Size(); ++i)
+		for(size_t i=0; i<mvUseItemCallbacks.size(); ++i)
 		{
 			cLuxUseItemCallback *pCallback = hplNew(cLuxUseItemCallback, ());
 			*pCallback = mvUseItemCallbacks[i];
@@ -515,11 +508,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 	//Timers
 	{
 		STLDeleteAll(apMap->mlstTimers);
-		cContainerListIterator<cLuxEventTimer> it = mlstTimers.GetIterator();
-		while(it.HasNext())
+		for(cLuxEventTimer& savedTimer : mlstTimers)
 		{
-			cLuxEventTimer& savedTimer = it.Next();
-
 			cLuxEventTimer *pTimer = hplNew(cLuxEventTimer,());
 			*pTimer = savedTimer;
 
@@ -531,11 +521,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 	/////////////////////////////////
 	// Saved connections and collision callbacks
 	{
-		cContainerListIterator<cLuxSavedGameEntity*> it = mlstCollideAndConnectEntities.GetIterator();
-		while(it.HasNext())
+		for(cLuxSavedGameEntity *pSavedEnt : mlstCollideAndConnectEntities)
 		{
-			cLuxSavedGameEntity *pSavedEnt = it.Next();
-
 			iLuxEntity *pEntity = apMap->GetEntityByID(pSavedEnt->mlID);
 			if(pEntity==NULL)
 			{
@@ -552,10 +539,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 	{
 		tLuxCollideCallbackList *pPlayerCallbackList = Interface<cLuxBase>::Get()->mpPlayer->GetCollideCallbackList();
 		
-		cContainerListIterator<cLuxCollideCallback_SaveData> it = mlstPlayerCollideCallbacks.GetIterator();
-		while(it.HasNext())
+		for(cLuxCollideCallback_SaveData& saveCallback : mlstPlayerCollideCallbacks)
 		{
-			cLuxCollideCallback_SaveData& saveCallback = it.Next();
 			cLuxCollideCallback *pCallback = hplNew(cLuxCollideCallback, ());
 
 			saveCallback.ToCallback(apMap,Interface<cLuxBase>::Get()->mpPlayer , pCallback);
@@ -582,10 +567,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 
 		///////////////////
 		//Look
-		cContainerListIterator<cLuxSavedGameEntityFunc> it = mlstEntityFunc_Look.GetIterator();
-		while(it.HasNext())
+		for(cLuxSavedGameEntityFunc& saveFunc : mlstEntityFunc_Look)
 		{
-			cLuxSavedGameEntityFunc& saveFunc = it.Next();
 			iLuxEntity *pEntity = apMap->GetEntityByID(saveFunc.mlID);
 			if(pEntity)
 				pEntity->SetPlayerLookAtCallback(saveFunc.msFunc, saveFunc.mbAutoRemove);
@@ -593,10 +576,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 
 		///////////////////
 		//Interact
-		it = mlstEntityFunc_Interact.GetIterator();
-		while(it.HasNext())
+		for(cLuxSavedGameEntityFunc& saveFunc : mlstEntityFunc_Interact)
 		{
-			cLuxSavedGameEntityFunc& saveFunc = it.Next();
 			iLuxEntity *pEntity = apMap->GetEntityByID(saveFunc.mlID);
 			if(pEntity)
 				pEntity->SetPlayerInteractCallback(saveFunc.msFunc, saveFunc.mbAutoRemove);
@@ -604,10 +585,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 
 		///////////////////
 		//Callback
-		it = mlstEntityFunc_Callback.GetIterator();
-		while(it.HasNext())
+		for(cLuxSavedGameEntityFunc& saveFunc : mlstEntityFunc_Callback)
 		{
-			cLuxSavedGameEntityFunc& saveFunc = it.Next();
 			iLuxEntity *pEntity = apMap->GetEntityByID(saveFunc.mlID);
 			if(pEntity)
 				pEntity->SetCallbackFunc(saveFunc.msFunc);
@@ -615,10 +594,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 
 		///////////////////
 		//State change
-		it = mlstEntityFunc_StateChange.GetIterator();
-		while(it.HasNext())
+		for(cLuxSavedGameEntityFunc& saveFunc : mlstEntityFunc_StateChange)
 		{
-			cLuxSavedGameEntityFunc& saveFunc = it.Next();
 			iLuxEntity *pEntity = apMap->GetEntityByID(saveFunc.mlID);
 			if(pEntity)
 				pEntity->SetConnectionStateChangeCallback(saveFunc.msFunc);
@@ -628,10 +605,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 	/////////////////////////////////
 	// Lights
 	{
-		cContainerListIterator<cEngineLight_SaveData> lightSaveLight = mlstLights.GetIterator();
-		while (lightSaveLight.HasNext())
+		for(cEngineLight_SaveData& saveLight : mlstLights)
 		{
-			cEngineLight_SaveData& saveLight = lightSaveLight.Next();
 			// Lights without an id all have -1.
 			iLight *pLight = saveLight.mlID != -1 ? pWorld->GetLightFromUniqueID(saveLight.mlID) : NULL;
 			// A save from the other renderer backend may know the light only by name.
@@ -650,11 +625,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 	/////////////////////////////////
 	// Sounds 
 	{
-		cContainerListIterator<cEngineSound_SaveData> saveSoundIt = mlstSounds.GetIterator();
-		while (saveSoundIt.HasNext())
+		for(cEngineSound_SaveData& saveSound : mlstSounds)
 		{
-			cEngineSound_SaveData& saveSound = saveSoundIt.Next();
-			
 			cSoundEntity *pSound;
 
 			if(saveSound.mlID >=0)
@@ -680,11 +652,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 
 		///////////////////////////////
 		//Iterate saved PS and either create or update
-		cContainerListIterator<cEnginePS_SaveData> savePSIt = mlstPS.GetIterator();
-		while (savePSIt.HasNext())
+		for(cEnginePS_SaveData& savePS : mlstPS)
 		{
-			cEnginePS_SaveData& savePS = savePSIt.Next();
-			
 			///////////////////////
 			// PS add in editor
 			if(savePS.mlID >=0)
@@ -735,10 +704,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 
 		/////////////////////////////////////
 		//Create (if needed) and Load data for entities
-		cContainerListIterator<iLuxEntity_SaveData*> it = mlstFullEntities.GetIterator();
-		while(it.HasNext())
+		for(iLuxEntity_SaveData *pSavedEntity : mlstFullEntities)
 		{
-			iLuxEntity_SaveData *pSavedEntity = it.Next();
 			iLuxEntity *pEntity = apMap->GetEntityByID(pSavedEntity->mlID);
 
 			if(pEntity==NULL)
@@ -837,11 +804,8 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 
 bool cLuxSavedGameMap::EntitySaveDataExists(cWorld *apWorld, int alID)
 {
-	cContainerListIterator<iLuxEntity_SaveData*> it = mlstFullEntities.GetIterator();
-	while(it.HasNext())
+	for(iLuxEntity_SaveData *pSavedEntity : mlstFullEntities)
 	{
-		iLuxEntity_SaveData *pSavedEntity = it.Next();
-		
 		if(pSavedEntity->mlID == alID) return true;
 	}
 	return false;
@@ -863,24 +827,22 @@ cLuxSavedGameMapCollection::cLuxSavedGameMapCollection()
 
 cLuxSavedGameMapCollection::~cLuxSavedGameMapCollection()
 {
-	cContainerListIterator<cLuxSavedGameMap*> it = mlstMaps.GetIterator();
-	while(it.HasNext())
+	for(cLuxSavedGameMap *pData : mlstMaps)
 	{
-		hplDelete( it.Next() );
+		hplDelete( pData );
 	}
-	mlstMaps.Clear();
+	mlstMaps.clear();
 }
 
 //-----------------------------------------------------------------------
 
 void cLuxSavedGameMapCollection::Reset()
 {
-	cContainerListIterator<cLuxSavedGameMap*> it = mlstMaps.GetIterator();
-	while(it.HasNext())
+	for(cLuxSavedGameMap *pData : mlstMaps)
 	{
-		hplDelete( it.Next() );
+		hplDelete( pData );
 	}
-	mlstMaps.Clear();
+	mlstMaps.clear();
 }
 
 //-----------------------------------------------------------------------
@@ -908,10 +870,8 @@ void cLuxSavedGameMapCollection::LoadMap(cLuxMap *apMap)
 
 bool cLuxSavedGameMapCollection::MapExists(const tString& asName)
 {
-	cContainerListIterator<cLuxSavedGameMap*> it = mlstMaps.GetIterator();
-	while(it.HasNext())
+	for(cLuxSavedGameMap *pSaveMap : mlstMaps)
 	{
-		cLuxSavedGameMap *pSaveMap = it.Next();
 		if(pSaveMap->msName == asName) return true;
 	}
 	return false;
@@ -922,10 +882,8 @@ bool cLuxSavedGameMapCollection::MapExists(const tString& asName)
 cLuxSavedGameMap* cLuxSavedGameMapCollection::GetSavedMap(const tString& asName, bool abCreateNew)
 {
 	//See if map exists and if so return.
-	cContainerListIterator<cLuxSavedGameMap*> it = mlstMaps.GetIterator();
-	while(it.HasNext())
+	for(cLuxSavedGameMap *pSaveMap : mlstMaps)
 	{
-		cLuxSavedGameMap *pSaveMap = it.Next();
 		if(pSaveMap->msName == asName) return pSaveMap;
 	}
 
@@ -933,7 +891,7 @@ cLuxSavedGameMap* cLuxSavedGameMapCollection::GetSavedMap(const tString& asName,
 
 	//If not exist, create and return.
 	cLuxSavedGameMap *pSaveMap = hplNew(cLuxSavedGameMap, () );
-	mlstMaps.Add(pSaveMap);
+	mlstMaps.push_back(pSaveMap);
 	return pSaveMap;
 }
 

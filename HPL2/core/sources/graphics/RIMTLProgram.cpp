@@ -60,6 +60,7 @@ struct RIMTLSlot {
   RIMTLSlotKind kind = RI_MTL_SLOT_BUFFER;
   uint32_t index = 0;
   bool readWrite = false;
+  bool missingLogged = false;
 };
 
 struct RIMTLPipelineEntry {
@@ -158,6 +159,20 @@ static int32_t ri_mtl_bindless_slot(const RIMTLProgramState *p) { return p ? p->
 // handle type serves for an untyped id.
 static inline void ri_mtl_retain(void *obj) { mtlc_texture_retain(mtlc_texture_from_id(obj)); }
 static inline void ri_mtl_release(void *obj) { mtlc_texture_release(mtlc_texture_from_id(obj)); }
+
+// What a shader reads where the engine bound no buffer. Without it the slot is
+// address 0, and reading that faults the GPU and restarts it for every app.
+static constexpr uint32_t RI_MTL_ZERO_BUFFER_SIZE = 64u * 1024u;
+static struct mtlc_buffer ri_mtl_zero_buffer(struct mtlc_device device) {
+  static const struct mtlc_buffer zero = [device] {
+    struct mtlc_buffer b = mtlc_device_new_buffer(device, RI_MTL_ZERO_BUFFER_SIZE,
+                                                  MTLC_RESOURCE_STORAGE_MODE_SHARED);
+    if (!mtlc_buffer_is_nil(b))
+      memset(mtlc_buffer_contents(b), 0, RI_MTL_ZERO_BUFFER_SIZE);
+    return b;
+  }();
+  return zero;
+}
 
 // =============================================================================
 // Binding state
@@ -317,13 +332,28 @@ void RIMTL_FlushRenderBindings(struct RICmd &cmd) {
   }
 }
 
-void RIMTL_FlushComputeBindings(struct RICmd &cmd) {
+// False: no pipeline, so the dispatch would run whatever was bound before.
+bool RIMTL_FlushComputeBindings(struct RICmd &cmd) {
   RIMTLBindingState *s = cmd.mtl.binding;
   struct mtlc_compute_command_encoder enc = cmd.mtl.compute;
-  if (!s || mtlc_compute_command_encoder_is_nil(enc))
-    return;
-  if (s->computeDirty && s->computeProgram &&
-      !mtlc_compute_pipeline_state_is_nil(s->computeProgram->compute)) {
+  if (!s || mtlc_compute_command_encoder_is_nil(enc) || !s->computeProgram ||
+      mtlc_compute_pipeline_state_is_nil(s->computeProgram->compute))
+    return false;
+  // Reflection also lists slots this kernel never reads, so an empty one is
+  // normal; HPL_MTL_LOG_UNBOUND=1 names them when hunting a missing binding.
+  static const bool logUnbound = std::getenv("HPL_MTL_LOG_UNBOUND") != nullptr;
+  for (RIMTLSlot &slot : s->computeProgram->slots) {
+    if (slot.kind != RI_MTL_SLOT_BUFFER || s->buffers[slot.index].obj || !cmd.mtl.device)
+      continue;
+    mtlc_compute_command_encoder_set_buffer(enc, ri_mtl_zero_buffer(cmd.mtl.device->mtl.device), 0,
+                                            slot.index);
+    if (logUnbound && !slot.missingLogged) {
+      slot.missingLogged = true;
+      HPL_Info("Graphics", "RI MTL: compute program '%s': '%s' is not bound",
+               s->computeProgram->debugName.c_str(), slot.name.c_str());
+    }
+  }
+  if (s->computeDirty) {
     mtlc_compute_command_encoder_set_compute_pipeline_state(enc, s->computeProgram->compute);
     s->computeDirty = false;
   }
@@ -396,6 +426,7 @@ void RIMTL_FlushComputeBindings(struct RICmd &cmd) {
       s->residencyEpoch = cmd.mtl.encoderEpoch;
     }
   }
+  return true;
 }
 
 // =============================================================================
@@ -809,9 +840,10 @@ void RIMTL_ProgramBindComputePipeline(struct RIDevice &device, RIMTLProgramState
                  debugName ? debugName : p->debugName.c_str(),
                  ns_error_is_nil(err) ? "unknown error"
                                       : ns_string_utf8(ns_error_localized_description(err)));
-      return;
     }
   }
+  // Also bound when it failed to compile: the dispatch is skipped then, instead
+  // of running whatever program was bound before.
   RIMTLBindingState *s = cmd.mtl.binding;
   if (s->computeProgram != p) {
     s->pushDirty = s->pushSize > 0;
@@ -842,15 +874,19 @@ bool RIMTL_ProgramBindDescriptor(RIMTLProgramState *p, struct RICmd &cmd, hash_t
                     d.type == RI_DESCRIPTOR_TYPE_STORAGE_BUFFER)
                        ? d.payload.buffer.mtlBuffer
                        : nullptr;
-    if (!buffer)
+    if (!buffer) {
+      s->buffers[slot->index] = {}; // not the last program's buffer
       return true;
+    }
     s->buffers[slot->index] = {buffer, d.payload.buffer.offset};
     s->bufferDirty |= 1u << slot->index;
     return true;
   }
   case RI_MTL_SLOT_ACCEL:
-    if (d.type != RI_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE || !d.payload.accel.mtlAccel)
+    if (d.type != RI_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE || !d.payload.accel.mtlAccel) {
+      s->accels[slot->index] = nullptr;
       return true;
+    }
     s->accels[slot->index] = d.payload.accel.mtlAccel;
     s->accelDirty |= 1u << slot->index;
     return true;
@@ -957,6 +993,19 @@ RIMTLBindlessState *RIMTL_BindlessCreate(struct RIDevice &device,
   mtlc_buffer_set_label(state->argumentBuffer, ri_mtl_str("RI bindless argument buffer"));
   state->cpu = (uint8_t *)mtlc_buffer_contents(state->argumentBuffer);
   memset(state->cpu, 0, state->size);
+  const struct mtlc_buffer zero = ri_mtl_zero_buffer(device.mtl.device);
+  if (!mtlc_buffer_is_nil(zero)) {
+    const uint64_t address = mtlc_buffer_gpu_address(zero);
+    for (const RIMTLBindlessState::Range &range : state->ranges) {
+      if (range.type != RI_VK_UNIFORM_BUFFER && range.type != RI_VK_STORAGE_BUFFER)
+        continue;
+      for (uint32_t i = 0; i < range.count; ++i) {
+        memcpy(state->cpu + range.offset + (size_t)i * 8u, &address, sizeof(address));
+        ri_mtl_retain(zero.obj);
+        state->objects[range.first + i] = zero.obj;
+      }
+    }
+  }
   HPL_Info("Graphics", "RI MTL: bindless argument buffer %u bytes, %zu members", state->size,
            state->ranges.size());
   return state.release();

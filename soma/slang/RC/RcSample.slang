@@ -1,4 +1,5 @@
 #include "RcCache.h"
+#include "RcLightList.h"
 
 // One LOD's interpolation, normalized, falling back towards the coarser
 // levels while its confidence (a) is thin: fresh or stale probes must not

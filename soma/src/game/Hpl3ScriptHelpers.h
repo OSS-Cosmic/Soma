@@ -83,9 +83,14 @@ std::map<std::string, tScriptValueMap> &AllEntityVars();
 tScriptValueMap &AllGlobalVars();
 // The socket attachment component of an entity, created if it has none.
 void AddSocketAttachment(iLuxEntity *e);
+void ReflectPropScriptCalls(hpl::IReflection& context); // LuxMapReflect.cpp
+// Same as iLuxEntity::AttachToSocket in scripts; false when the parent has no such socket.
+bool AttachEntityToSocket(iLuxEntity *e, iLuxEntity *apParent, const tString &asSocket, bool abUseRotation, bool abSnapToParent);
 
 // Ray queries whose result reaches the entity's script callback after the map
 // update (Hpl3ScriptGameplayPhysics.cpp).
+void QueueMapClosestBody(cLuxMap *map, const std::string &callback, const hpl::cVector3f &start, const hpl::cVector3f &dir,
+                         float length);
 void QueueClosestBody(iLuxEntity *e, const std::string &callback, const hpl::cVector3f &start, const hpl::cVector3f &dir,
                       float length);
 // Distance straight down from start to what characters collide with.

@@ -259,6 +259,42 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	void cSubMeshEntity::BakeSkin(const std::vector<cMatrixf>& avBoneMatrices)
+	{
+		cVertexBuffer *pSrc = mpSubMesh->GetVertexBuffer();
+		if(mpDynVtxBuffer==NULL || mpSubMesh->mvVertexWeights.empty()) return;
+
+		const int lVtxNum = pSrc->GetVertexNum();
+		const eVertexBufferElement vTypes[] = {eVertexBufferElement_Position, eVertexBufferElement_Normal, eVertexBufferElement_Texture1Tangent};
+		for(eVertexBufferElement type : vTypes)
+		{
+			const float *pIn = pSrc->GetFloatArray(type);
+			float *pOut = mpDynVtxBuffer->GetFloatArray(type);
+			if(pIn==NULL || pOut==NULL) continue;
+
+			const int lStride = pSrc->GetElementNum(type);
+			const bool bPosition = type == eVertexBufferElement_Position;
+			for(int vtx=0; vtx<lVtxNum; ++vtx, pIn += lStride, pOut += lStride)
+			{
+				const float *pWeight = &mpSubMesh->mvVertexWeights[vtx*4];
+				const unsigned char *pBone = &mpSubMesh->mvVertexBones[vtx*4];
+				if(pWeight[0] == 0) continue; // Not connected to a bone
+
+				const cVector3f vIn(pIn[0], pIn[1], pIn[2]);
+				cVector3f vOut(0);
+				for(int i=0; i<4 && pWeight[i] != 0; ++i)
+				{
+					const cMatrixf &mtxBone = avBoneMatrices[pBone[i]];
+					vOut += (bPosition ? cMath::MatrixMul(mtxBone, vIn) : cMath::MatrixMul3x3(mtxBone, vIn)) * pWeight[i];
+				}
+				if(bPosition==false) vOut.Normalize();
+				pOut[0] = vOut.x; pOut[1] = vOut.y; pOut[2] = vOut.z;
+			}
+		}
+	}
+
+	//-----------------------------------------------------------------------
+
 	cTriangleData& cSubMeshEntity::GetTriangle(int alIndex)
 	{ 
 		if(mpDynVtxBuffer)
@@ -358,6 +394,10 @@ void cSubMeshEntity::Reflect(IReflection& context) {
   binding.Method<&cSubMeshEntity::SetRenderFrameCount>("void SetRenderFrameCount(int alCount)");
   binding.Method<&cSubMeshEntity::SetLocalNode>("void SetLocalNode(cNode3D @apNode)");
   binding.Method<&cSubMeshEntity::GetLocalNode>("cNode3D@ GetLocalNode()");
+  // The mesh takes a reference of its own, so the old material can always be dropped.
+  binding.Adapter<[](cSubMeshEntity* self, cMaterial* material, bool) {
+    self->SetCustomMaterial(RetainResource(material));
+  }>("void SetCustomMaterial(cMaterial @apMaterial, bool abDestroyOldCustom)");
   binding.Method<&cSubMeshEntity::GetCustomMaterial>("cMaterial@ GetCustomMaterial()");
 }
 

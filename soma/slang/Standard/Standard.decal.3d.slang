@@ -92,6 +92,7 @@ DecalOut psMain(V v)
         float2 uv, uvDx, uvDy;
         standardDecalAtlasUVGrad(decal, localPosition, localPositionDx,
                                  localPositionDy, uv, uvDx, uvDy);
+        uv = decalParallaxUV(decal, uv, uvDx, uvDy, position.xyz - gPerFrame.posW, normalW);
         float4 texel = sampleBindless2DGrad(decal.diffuseTexIndex, uv,
                                             uvDx, uvDy);
         float detailWeight = decalDetailWeight(decal, viewDepth);

@@ -10,6 +10,13 @@
       "removed": 0
     },
     {
+      "patch": "entities/character/robot/worker_medium/4_1_worker_bright.ent_delta",
+      "target": "entities/character/robot/worker_medium/4_1_worker_bright.ent",
+      "added": 0,
+      "modified": 62,
+      "removed": 0
+    },
+    {
       "patch": "entities/oceanbottom/building/station_plateau_small/station_plateau_small.ent_delta",
       "target": "entities/oceanbottom/building/station_plateau_small/station_plateau_small.ent",
       "added": 63,
@@ -353,11 +360,18 @@
       "removed": 4
     },
     {
+      "patch": "maps/chapter04/04_01_tau_outside/04_01_tau_outside.map_delta",
+      "target": "maps/chapter04/04_01_tau_outside/04_01_tau_outside.hpm",
+      "added": 0,
+      "modified": 54,
+      "removed": 120
+    },
+    {
       "patch": "maps/chapter05/05_01_phi_inside/05_01_phi_inside.map_delta",
       "target": "maps/chapter05/05_01_phi_inside/05_01_phi_inside.hpm",
       "added": 2,
       "modified": 30,
-      "removed": 59
+      "removed": 45
     }
   ],
   "text_patches": [
@@ -450,6 +464,7 @@
     "entities/oceanbottom/building/station_plateau_small/station_plateau_small_PointLight_1_sm0_faces_961_f31073b8.dds",
     "entities/oceanbottom/building/station_plateau_small/station_plateau_small_PointLight_1_sm0_faces_977_b1fd3bee.dds",
     "entities/oceanbottom/building/station_plateau_small/station_plateau_small_PointLight_1_sm0_faces_986_577f7303.dds",
+    "entities/oceanbottom/lamp/delta_ceiling_large/delta_ceiling_large_arealight.ent",
     "entities/oceanbottom/lamp/fluorescent_small/fluorescent_small_baked.ent",
     "entities/oceanbottom/lamp/fluorescent_small/fluorescent_small_baked_PointLight_1_sm0_f7c4b3e0.dds",
     "entities/oceanbottom/lamp/fluorescent_small/fluorescent_small_baked_PointLight_1_sm0_glow_5fd326d3.dds",
@@ -459,9 +474,12 @@
     "entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked_PointLight_2_cfa1c370.dds",
     "entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked_PointLight_3_514a0390.dds",
     "entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_baked_PointLight_4_9e858252.dds",
+    "entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight.ent",
+    "entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_broken_noeffects_arealight.ent",
     "entities/oceanbottom/lamp/pole_lantern_large/pole_lantern_large_PointLight_1_sm0_495edba5.dds",
     "entities/oceanbottom/lamp/pole_lantern_large/pole_lantern_large_PointLight_1_sm0_glow_4148db62.dds",
     "entities/oceanbottom/lamp/pole_lantern_large/pole_lantern_large_PointLight_1_sm0_lobe_d6e57368.dds",
+    "entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_cylinder.ent",
     "entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight.ent",
     "entities/oceanbottom/special/03_03_elevator_cage/03_03_elevator_cage_spot_baked.ent",
     "entities/oceanbottom/special/03_03_elevator_cage/03_03_elevator_cage_spot_baked_CylinderLight_1_sm1_0311be4c.dds",
@@ -540,6 +558,7 @@
     "entities/station/lamp/lamp_ceiling_bare/lamp_ceiling_bare_no_sound_baked_CylinderLight_1_sm0_f3366255.dds",
     "entities/station/lamp/lamp_ceiling_bare/lamp_ceiling_bare_no_sound_baked_CylinderLight_1_sm0_glow_8b697995.dds",
     "entities/station/lamp/lamp_ceiling_bare/lamp_ceiling_bare_no_sound_baked_CylinderLight_1_sm0_lobe_f994d1e2.dds",
+    "entities/station/lamp/lamp_roof_large/lamp_roof_large_arealight.ent",
     "entities/station/lamp/lamp_roof_small/lamp_roof_small_green_arealight.ent",
     "entities/station/lamp/lamp_roof_small/lamp_roof_small_red_arealight.ent",
     "entities/station/lamp/lamp_roof_small/lamp_roof_small_red_cylinder.ent",
@@ -557,6 +576,7 @@
     "entities/station/lamp/wall_long_skinny/wall_long_skinny_white_baked_CylinderLight_1_sm0_lobe_6bd4104e.dds",
     "entities/station/lamp/wall_medium/wall_medium_cylinder.ent",
     "entities/station/lamp/wall_medium/wall_medium_cylinder_CylinderLight_1_f8de4523.dds",
+    "entities/station/lamp/wall_medium/wall_medium_cylinder_bright.ent",
     "entities/station/lamp/wall_medium/wall_medium_half_gobo.dds",
     "entities/station/lamp/wall_small/wall_small_baked.ent",
     "entities/station/lamp/wall_small/wall_small_baked_PointLight_1_sm0_1fcb3441.dds",
@@ -602,5 +622,6 @@
   "unchanged_malformed_files": [
     "entities/oceanbottom/door/theta_gate_inner_layer/theta_gate_inner_layer_door_right.ent",
     "entities/station/doors/slidedoor_theta_small/slidedoor_theta_small_no_sound.ent"
-  ]
+  ],
+  "skipped_files": []
 }

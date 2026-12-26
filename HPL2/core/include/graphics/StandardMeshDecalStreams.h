@@ -9,8 +9,7 @@
 namespace hpl {
 
 // Binds the 5-stream layout DecalPipelineDesc declares, substituting the
-// global single-vertex defaults for absent optional streams (mirrors the
-// Hybrid renderer's helper, which is file-local there). Shared by the Standard
+// global single-vertex defaults for absent optional streams. Shared by the Standard
 // renderer's mesh decals and its billboard halo occlusion queries.
 inline bool BindMeshDecalStreams(RICmd *cmd, cGraphics *graphics, cVertexBuffer *vb,
                                  uint32_t *outPresentMask) {

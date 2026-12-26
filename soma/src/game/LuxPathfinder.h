@@ -17,6 +17,7 @@ public:
       : iLuxEntityComponent(entity, 1) {}
   static void Reflect(hpl::IReflection &context);
   void Update(float dt) override;
+  void OnRecieveMessage(const cLuxEntityMessage &message) override;
   void SerializeState(cLuxStateArchive &ar) override;
   void MoveTo(const cVector3f &pos, float freq, bool exact,
               const tString &callback, bool inMap);
@@ -31,6 +32,7 @@ public:
   void SetTrackPaused(bool paused);
   void GoToNextTrackNode();
   cLuxTrackNode *GetCurrentTrackNodeData();
+  void SetCurrentTrackWaitTime(float x) { wait = x; }
   cAINodeContainer *GetNodeContainer();
   cAINode *GetNodeFromName(const tString &name);
 
@@ -48,12 +50,13 @@ public:
 private:
   cLuxCharMover *Mover();
   bool Plan();
+  void MoveStraight();
   void Halt();
   cVector3f SearchStart(iCharacterBody *body) const;
   bool Reached(iCharacterBody *body, const cVector3f &pos) const;
   bool AgentHasFreePath(cAINode *node);
   bool NodeIsUsedAsGoal(cAINode *node);
-  void Notify(int id);
+  void EndOfPath(bool success, bool onTrack);
   cAINodeContainer *nodes = nullptr;
   tString containerName = "humanoid";
   float maxHeight = 0.41f;

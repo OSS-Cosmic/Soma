@@ -22,6 +22,7 @@
  */
 
 #include "LuxProp.h"
+#include "LuxProp_Script.h"
 
 #include "scene/LensFlare.h"
 #include "LuxEntityScript.h"
@@ -126,6 +127,16 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 	if(mpEntity) mpEntity->SetVisible(pProp->mbShowMesh);
 
 	pProp->mbShowHints = GetVarBool("ShowHints", true);
+
+	pProp->SetBlocksLineOfSight(GetVarString("BlocksLineOfSight", "MaterialBased"));
+
+	// DisableFreezeAtStart needs nothing: bodies are never put to sleep at load here.
+	if(GetVarBool("NoGravityWhenUnderwater", false))
+		for(iPhysicsBody *pBody : mvBodies)
+		{
+			pBody->SetNoGravityWhenUnderwater(true);
+			pBody->SetIsUnderwater(pBody->GetGravity()==false);
+		}
 
 	//////////////////////////////
 	// Load effects properties
@@ -274,6 +285,7 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 		pProp->SetStaticPhysics(apInstanceVars->GetVarBool("StaticPhysics", false));
 		pProp->msParentAttachEntity = apInstanceVars->GetVarString("ParentAttachEntity", "");
 		pProp->msParentAttachBody = apInstanceVars->GetVarString("ParentAttachBody", "");
+		pProp->msParentAttachSocket = apInstanceVars->GetVarString("ParentAttachSocket", "");
 		pProp->mbParentAttachUseRotation = apInstanceVars->GetVarBool("ParentAttachUseRotation", true);
 		pProp->mbParentAttachSnap = apInstanceVars->GetVarBool("ParentAttachSnap", false);
 		pProp->mbParentAttachLocked = apInstanceVars->GetVarBool("ParentAttachLocked", false);
@@ -412,6 +424,12 @@ void iLuxProp::DispatchPhysicsCollision(iPhysicsBody *a, iPhysicsBody *b, cPhysi
 		const float energy = LuxImpactEnergy(a->GetMass(), b->GetMass(), d->mfMaxContactNormalSpeed);
 		if(energy > 0 && energy >= mpBreakData->mfMinEnergy) mbBreakPending.store(true);
 	}
+	if(b && b->IsCharacter() && b->GetCharacterBody() && b->GetCharacterBody()->GetUserData())
+	{
+		auto *pAgent = dynamic_cast<cLuxProp_Script*>(static_cast<iLuxEntity*>(b->GetCharacterBody()->GetUserData()));
+		const float fSpeed = a->GetLinearVelocity().Length();
+		if(pAgent && fSpeed >= 0.15f) pAgent->HitByProp(fSpeed, a->GetMass());
+	}
 	if(!mbScriptCollisionCallbackActive || !d || !GetScriptComponent()) return;
 	using A = cLuxScriptObject::cArg;
 	A args[] = {A::O(a), A::O(b), A::O(d)};
@@ -467,6 +485,7 @@ iLuxProp::~iLuxProp()
 	{
 		pWorld->DestroySoundEntity(mpMoveLoopSound);
 	}
+	StopLoopAnimationSound();
 	
 
 	////////////////////
@@ -935,6 +954,7 @@ void iLuxProp::MoveLinearTo(const cVector3f& avGoal, float afAcc, float afMaxSpe
 	mfMoveLinearSlowdownDist = afSlowdownDist;
 
 	if(abResetSpeed) mfMoveLinearSpeed =0;
+	mbMoveLinearArrived = false;
 
 	OnStartMove();
 }
@@ -1148,6 +1168,7 @@ int iLuxProp::PlayAnimation(const tString& asName, float afFadeTime, bool abLoop
 
 	mlTransitionAnimIndex = -1;
 	mlTransitionTargetIndex = -1;
+	StopLoopAnimationSound();
 
 	//////////////////////////
 	// Transition from the animation playing now
@@ -1421,6 +1442,7 @@ void iLuxProp::OnSetActive(bool abX)
 	///////////////
 	//Bodies
 	if(!abX) mbBreakPending.store(false);
+	if(!abX) StopLoopAnimationSound();
 	for(size_t i=0; i<mvBodies.size(); ++i)
 	{
 		mvBodies[i]->SetActive(abX);
@@ -1779,11 +1801,43 @@ iPhysicsBody* iLuxProp::FindParentAttachBody(iLuxEntity *apParent, const tString
 
 //-----------------------------------------------------------------------
 
+bool iLuxProp::GetParentAttachMatrixOf(iLuxEntity *apParent, const tString &asBodyName, cMatrixf &a_mtxOut)
+{
+	if(iPhysicsBody *pBody = FindParentAttachBody(apParent, asBodyName))
+	{
+		a_mtxOut = pBody->GetLocalMatrix();
+		return true;
+	}
+	// Props without physics bodies. Swimming agents such as the leviathan have only a
+	// character body, whose own physics body does not turn, so follow its position and angles.
+	if(asBodyName.empty()==false || apParent==NULL || apParent->GetEntityType()!=eLuxEntityType_Prop) return false;
+	iLuxProp *pProp = static_cast<iLuxProp*>(apParent);
+	if(pProp->GetBodyNum()>0) return false;
+	cLuxProp_Script *pAgent = dynamic_cast<cLuxProp_Script*>(apParent);
+	if(pAgent && pAgent->GetAgentCharBody())
+	{
+		// Not GetMoveMatrix(): it is unset until the body's first update, and areas attach at load.
+		iCharacterBody *pCharBody = pAgent->GetAgentCharBody();
+		a_mtxOut = cMath::MatrixRotate(cVector3f(pCharBody->GetPitch(), pCharBody->GetYaw(), 0), eEulerRotationOrder_XYZ);
+		a_mtxOut.SetTranslation(pCharBody->GetPosition());
+		return true;
+	}
+	// A prop that is only a mesh (e.g. a distant silhouette moved by script).
+	if(pProp->GetMeshEntity()==NULL) return false;
+	a_mtxOut = pProp->GetMeshEntity()->GetWorldMatrix();
+	return true;
+}
+
+//-----------------------------------------------------------------------
+
 void iLuxProp::AttachToParentBody(iLuxEntity *apParent, iPhysicsBody *apParentBody, bool abUseRotation, bool abSnapToParent, bool abLocked)
 {
-	if(apParent==NULL || apParentBody==NULL) return;
+	cMatrixf mtxCheck;
+	if(apParent==NULL || apParent==this) return;
+	if(apParentBody==NULL && GetParentAttachMatrixOf(apParent, "", mtxCheck)==false) return;
 
 	msParentAttachEntity = apParent->GetName();
+	mlParentAttachId = apParent->GetID();
 	mbParentAttachToPlayer = false;
 	mbParentAttachUseRotation = abUseRotation;
 	mbParentAttachResolved = true;
@@ -1824,6 +1878,7 @@ bool iLuxProp::AttachToPlayer(const tString &asParentName, bool abUseRotation, b
 	mbParentAttachUseRotation = abUseRotation;
 	mbParentAttachResolved = true;
 	mpParentAttachBody = NULL;
+	mlParentAttachId = -1;
 	SetupParentAttachOffsets(abSnapToParent, abLocked);
 	return true;
 }
@@ -1832,7 +1887,11 @@ bool iLuxProp::GetParentAttachMatrix(cMatrixf &a_mtxOut)
 {
 	if(mpParentAttachBody)
 		a_mtxOut = mpParentAttachBody->GetLocalMatrix();
-	else if(mbParentAttachToPlayer==false || GetPlayerAttachMatrix(msParentAttachEntity, a_mtxOut)==false)
+	else if(mbParentAttachToPlayer)
+	{
+		if(GetPlayerAttachMatrix(msParentAttachEntity, a_mtxOut)==false) return false;
+	}
+	else if(mlParentAttachId<0 || GetParentAttachMatrixOf(mpMap->GetEntityByID(mlParentAttachId), "", a_mtxOut)==false)
 		return false;
 
 	if(mbParentAttachUseRotation==false)
@@ -1893,6 +1952,7 @@ void iLuxProp::DetachFromParent()
 	mbParentAttachResolved = false;
 	mbParentAttachToPlayer = false;
 	mpParentAttachBody = NULL;
+	mlParentAttachId = -1;
 	mvParentAttachOffsets.clear();
 	mvParentAttachPrevBodies.clear();
 	msParentAttachBody = "";
@@ -1917,10 +1977,17 @@ void iLuxProp::ResolveParentAttach()
 	{
 		mbParentAttachResolved = true;
 		iLuxEntity *pParent = mpMap ? mpMap->GetEntityByName(msParentAttachEntity) : NULL;
-		iPhysicsBody *pParentBody = FindParentAttachBody(pParent, msParentAttachBody);
-		if(pParentBody==NULL)
+		if(msParentAttachSocket != "" &&
+		   hpl3script::AttachEntityToSocket(this, pParent, msParentAttachSocket, mbParentAttachUseRotation, mbParentAttachSnap))
 		{
-			HPL_Warning("Game", false, "Prop '%s': parent attach entity '%s' (body '%s') not found or has no body",
+			msParentAttachEntity = ""; // the socket attachment moves the prop from now on
+			return;
+		}
+		iPhysicsBody *pParentBody = FindParentAttachBody(pParent, msParentAttachBody);
+		cMatrixf mtxParent;
+		if(pParentBody==NULL && GetParentAttachMatrixOf(pParent, msParentAttachBody, mtxParent)==false)
+		{
+			HPL_Warning("Game", false, "Prop '%s': parent attach entity '%s' (body '%s') not found or cannot be followed",
 					msName.c_str(), msParentAttachEntity.c_str(), msParentAttachBody.c_str());
 			msParentAttachEntity = "";
 			return;
@@ -1938,11 +2005,11 @@ void iLuxProp::UpdateParentAttach()
 	ResolveParentAttach();
 
 	// The parent may follow something else: place it first. The flag stops loops.
-	if(mpParentAttachBody)
+	if(iLuxEntity *pParent = mpParentAttachBody ? static_cast<iLuxEntity*>(mpParentAttachBody->GetUserData()) :
+							 mlParentAttachId>=0 ? mpMap->GetEntityByID(mlParentAttachId) : NULL)
 	{
 		mbUpdatingParentAttach = true;
-		iLuxEntity *pParent = static_cast<iLuxEntity*>(mpParentAttachBody->GetUserData());
-		if(pParent && pParent->GetEntityType() == eLuxEntityType_Prop)
+		if(pParent->GetEntityType() == eLuxEntityType_Prop)
 			static_cast<iLuxProp*>(pParent)->UpdateParentAttach();
 		mbUpdatingParentAttach = false;
 	}
@@ -1996,9 +2063,65 @@ void iLuxProp::OnAttachmentUpdate(const cMatrixf &a_mtxTransformAdd)
 
 //-----------------------------------------------------------------------
 
+void iLuxProp::StopLoopAnimationSound()
+{
+	if(mpLoopAnimSound && mpWorld->SoundEntityExists(mpLoopAnimSound, mlLoopAnimSoundID))
+		mpLoopAnimSound->FadeOut(3.0f);
+	mpLoopAnimSound = NULL;
+	msLoopAnimSound = "";
+}
+
+//-----------------------------------------------------------------------
+
+// Retail iLuxEntity::UpdateAnimation (0x1000cb3b0): only the current animation's events
+// count, not those of animations that are fading out.
+void iLuxProp::UpdateAnimationEvents()
+{
+	if(mlLastAnimIndex < 0 || mlLastAnimIndex >= mpMeshEntity->GetAnimationStateNum()) return;
+	cAnimationState *pState = mpMeshEntity->GetAnimationState(mlLastAnimIndex);
+	if(pState->IsActive()==false || pState->IsPaused()) return;
+
+	for(int i=0; i<pState->GetEventNum(); ++i)
+	{
+		cAnimationEvent *pEvent = pState->GetEvent(i);
+		if(pEvent->mfTime < pState->GetPreviousTimePosition() || pEvent->mfTime >= pState->GetTimePosition()) continue;
+
+		if(pEvent->mType == eAnimationEventType_StopLoopSound)
+		{
+			StopLoopAnimationSound();
+		}
+		else if(pEvent->mType == eAnimationEventType_PlayLoopSound)
+		{
+			const bool bPlaying = mpLoopAnimSound && mpWorld->SoundEntityExists(mpLoopAnimSound, mlLoopAnimSoundID);
+			if(bPlaying && msLoopAnimSound == pEvent->msValue) continue;
+			StopLoopAnimationSound();
+			if(pEvent->msValue == "") continue;
+
+			cSoundEntity *pSound = mpWorld->CreateSoundEntity(msName + "_LoopAnimSound", pEvent->msValue, true);
+			if(pSound==NULL) continue;
+			pSound->SetIsSaved(false);
+			mpMeshEntity->AttachAnimationEventEntity(pEvent->msDestSocket, pSound);
+			pSound->FadeIn(3.0f);
+			mpLoopAnimSound = pSound;
+			mlLoopAnimSoundID = pSound->GetCreationID();
+			msLoopAnimSound = pEvent->msValue;
+		}
+		else if(pEvent->mType == eAnimationEventType_Message && mpScriptComponent)
+		{
+			mpScriptComponent->OnRecieveMessage(eLuxEntityMessage_AnimationMessageEvent);
+			// The script may have started another animation.
+			if(mlLastAnimIndex < 0 || pState != mpMeshEntity->GetAnimationState(mlLastAnimIndex)) return;
+		}
+	}
+}
+
+//-----------------------------------------------------------------------
+
 void iLuxProp::UpdateAnimation(float afTimeStep)
 {
 	if(mpMeshEntity==NULL) return;
+
+	UpdateAnimationEvents();
 
 	//////////////////////////
 	// Transition done: switch to the target. Retail waits for the end and hardly fades: the
@@ -2060,6 +2183,12 @@ void iLuxProp::UpdateMoveSoundVolume()
 
 void iLuxProp::UpdateMoving(float afTimeStep)
 {
+	if(mbMoveLinearArrived)
+	{
+		mbMoveLinearArrived = false;
+		mfMoveLinearSpeed = 0;
+	}
+
 	////////////////////////////////
 	// Update move start count
 	if(mfMoveStartCount > 0)
@@ -2200,7 +2329,6 @@ void iLuxProp::UpdateLinearMoving(float afTimeStep)
 	//Check if almost at goal
 	if(fDist <= mfMoveLinearSpeed*afTimeStep*1.05f || fDist < 0.01)
 	{
-		mfMoveLinearSpeed =0;
 		vMoveVel = vDelta / afTimeStep;
 		// StaticLinearMove is applied by the physics step. Do not report
 		// arrival merely because this frame can reach the goal (collision may
@@ -2208,6 +2336,9 @@ void iLuxProp::UpdateLinearMoving(float afTimeStep)
 		if(fDist < 0.01f) {
 			mbMovingLinear = false;
 			mbMoveLinearCallbackReady = true;
+			// Retail clears the speed only if the callback starts no new move, so
+			// chained moves flow on. OnUpdate clears it next time (mbMoveLinearArrived).
+			mbMoveLinearArrived = true;
 		}
 	}
 	/////////////
@@ -2527,7 +2658,7 @@ kEndSerialize()
 
 iLuxProp_SaveData::~iLuxProp_SaveData()
 {
-	for(size_t i=0; i<mvInteractConnections.Size(); ++i)
+	for(size_t i=0; i<mvInteractConnections.size(); ++i)
 	{
 		iLuxInteractConnection_SaveData *pSaveConn = mvInteractConnections[i];
 		hplDelete(pSaveConn);
@@ -2540,21 +2671,21 @@ cEnginePS_SaveData* iLuxProp_SaveData::GetParticleSystem(cParticleSystem* apPS)
 {
 	if(apPS==NULL) return NULL;
 
-	for(size_t i=0; i<mvPS.Size();++i)
+	for(size_t i=0; i<mvPS.size();++i)
 		if(mvPS[i].msName == apPS->GetName()) return &mvPS[i];
 
 	return NULL;
 }
 cEngineSound_SaveData* iLuxProp_SaveData::GetSoundEntity(cSoundEntity* apSound)
 {
-	for(size_t i=0; i<mvSounds.Size();++i)
+	for(size_t i=0; i<mvSounds.size();++i)
 		if(mvSounds[i].msName == apSound->GetName()) return &mvSounds[i];
 
 	return NULL;
 }
 cEngineJoint_SaveData* iLuxProp_SaveData::GetJoint(iPhysicsJoint* apJoint)
 {
-	for(size_t i=0; i<mvJoints.Size();++i)
+	for(size_t i=0; i<mvJoints.size();++i)
 		if(mvJoints[i].msName == apJoint->GetName()) return &mvJoints[i];
 
 	return NULL;
@@ -2633,12 +2764,12 @@ void iLuxProp::SaveToSaveData(iLuxEntity_SaveData* apSaveData)
 	{
 		cLuxProp_AttachedProp attachProp = *(*attachIt);
 		attachProp.mpProp = NULL;
-        pData->mvAttachedProps.Add(attachProp);
+        pData->mvAttachedProps.push_back(attachProp);
 	}
 
 	///////////////////////
 	//Connection
-	pData->mvConnectedProps.Resize(mvConnectedProps.size());
+	pData->mvConnectedProps.resize(mvConnectedProps.size());
 	for(size_t i=0; i<mvConnectedProps.size(); ++i)
 		pData->mvConnectedProps[i].msName = mvConnectedProps[i];
 
@@ -2649,7 +2780,7 @@ void iLuxProp::SaveToSaveData(iLuxEntity_SaveData* apSaveData)
 
 	///////////////////////
 	//Bodies
-	pData->mvBodies.Resize(mvBodies.size());
+	pData->mvBodies.resize(mvBodies.size());
 	for(size_t i=0; i<mvBodies.size(); ++i)
 	{
 		pData->mvBodies[i].FromBody(mvBodies[i]);
@@ -2657,7 +2788,7 @@ void iLuxProp::SaveToSaveData(iLuxEntity_SaveData* apSaveData)
 
 	///////////////////////
 	//Joints
-	pData->mvJoints.Resize(mvJoints.size());
+	pData->mvJoints.resize(mvJoints.size());
 	for(size_t i=0; i<mvJoints.size(); ++i)
 	{
 		pData->mvJoints[i].FromJoint(mvJoints[i], pPhysicsWorld);
@@ -2665,7 +2796,7 @@ void iLuxProp::SaveToSaveData(iLuxEntity_SaveData* apSaveData)
 
 	///////////////////////
 	//Particle Systems
-	pData->mvPS.Resize(mvParticleSystems.size());
+	pData->mvPS.resize(mvParticleSystems.size());
 	for(size_t i=0; i<mvParticleSystems.size(); ++i)
 	{
 		if(pWorld->ParticleSystemExists(mvParticleSystems[i])==false)
@@ -2679,7 +2810,7 @@ void iLuxProp::SaveToSaveData(iLuxEntity_SaveData* apSaveData)
 	
 	///////////////////////
 	//Lights
-	pData->mvLights.Resize(mvLights.size());
+	pData->mvLights.resize(mvLights.size());
 	for(size_t i=0; i<mvLights.size(); ++i)
 	{
 		pData->mvLights[i].FromLight(mvLights[i]);
@@ -2687,7 +2818,7 @@ void iLuxProp::SaveToSaveData(iLuxEntity_SaveData* apSaveData)
 	
 	///////////////////////
 	//Sounds
-	pData->mvSounds.Resize(mvSoundEntities.size());
+	pData->mvSounds.resize(mvSoundEntities.size());
 	for(size_t i=0; i<mvSoundEntities.size(); ++i)
 	{
 		pData->mvSounds[i].FromSound(mvSoundEntities[i]);
@@ -2695,7 +2826,7 @@ void iLuxProp::SaveToSaveData(iLuxEntity_SaveData* apSaveData)
 
 	///////////////////////
 	//Billboards
-	pData->mvBillboards.Resize(mvBillboards.size());
+	pData->mvBillboards.resize(mvBillboards.size());
 	for(size_t i=0; i<mvBillboards.size(); ++i)
 	{
 		pData->mvBillboards[i].FromBillboard(mvBillboards[i]);
@@ -2709,7 +2840,7 @@ void iLuxProp::SaveToSaveData(iLuxEntity_SaveData* apSaveData)
 
         iLuxInteractConnection_SaveData *pSaveConn = pConn->CreateSaveData();
 		pSaveConn->FromConnection(pConn);
-		pData->mvInteractConnections.Add(pSaveConn);
+		pData->mvInteractConnections.push_back(pSaveConn);
 	}
 }
 
@@ -2771,7 +2902,7 @@ void iLuxProp::LoadFromSaveData(iLuxEntity_SaveData* apSaveData)
 	
 	///////////////////////
 	//Connections
-	mvConnectedProps.resize(pData->mvConnectedProps.Size());
+	mvConnectedProps.resize(pData->mvConnectedProps.size());
 	for(size_t i=0; i<mvConnectedProps.size(); ++i)
 		mvConnectedProps[i] = pData->mvConnectedProps[i].msName;
 
@@ -2782,7 +2913,7 @@ void iLuxProp::LoadFromSaveData(iLuxEntity_SaveData* apSaveData)
 
 	///////////////////////
 	//Bodies
-	for(size_t i=0; i<mvBodies.size() && i<pData->mvBodies.Size(); ++i)
+	for(size_t i=0; i<mvBodies.size() && i<pData->mvBodies.size(); ++i)
 	{
 		pData->mvBodies[i].ToBody(mvBodies[i]);
 	}
@@ -2792,7 +2923,7 @@ void iLuxProp::LoadFromSaveData(iLuxEntity_SaveData* apSaveData)
 	// Entity updates can add joints that are absent from older saves. Keep
 	// those joints at their authored defaults and ignore surplus saved joints.
 	// Preserve index matching: broken joints are saved without a name.
-	for(size_t i=0; i<mvJoints.size() && i<pData->mvJoints.Size(); ++i)
+	for(size_t i=0; i<mvJoints.size() && i<pData->mvJoints.size(); ++i)
 	{
 		if(pData->mvJoints[i].mbBroken)
 		{
@@ -2829,7 +2960,7 @@ void iLuxProp::LoadFromSaveData(iLuxEntity_SaveData* apSaveData)
 		else
 		{
 			//check if a null was previously saved
-			if(pData->mvPS.Size() == mvParticleSystems.size() && pData->mvPS[lCount].msType == "")
+			if(pData->mvPS.size() == mvParticleSystems.size() && pData->mvPS[lCount].msType == "")
 			{
 				++it;
 			}
@@ -2866,8 +2997,40 @@ void iLuxProp::LoadFromSaveData(iLuxEntity_SaveData* apSaveData)
 	//Billboards
 	for(size_t i=0; i<mvBillboards.size(); ++i)
 	{
-		if(i < pData->mvBillboards.Size()) pData->mvBillboards[i].ToBillboard(mvBillboards[i]);
+		if(i < pData->mvBillboards.size()) pData->mvBillboards[i].ToBillboard(mvBillboards[i]);
 	}
+}
+
+//-----------------------------------------------------------------------
+
+void iLuxProp::TransferTo(iLuxProp *apTo, const cMatrixf &a_mtxOldToNew)
+{
+	std::unique_ptr<iLuxEntity_SaveData> pSaveData(CreateSaveData());
+	iLuxProp_SaveData *pData = static_cast<iLuxProp_SaveData*>(pSaveData.get());
+	SaveToSaveData(pData);
+
+	// The id, the callbacks and the connections are those of the new map.
+	apTo->iLuxEntity::SaveToSaveData(pData);
+	pData->mbActive = IsActive();
+	pData->mvConnectedProps.resize(apTo->mvConnectedProps.size());
+	for(size_t i=0; i<apTo->mvConnectedProps.size(); ++i) pData->mvConnectedProps[i].msName = apTo->mvConnectedProps[i];
+
+	pData->m_mtxOnLoadTransform = cMath::MatrixMul(a_mtxOldToNew, pData->m_mtxOnLoadTransform);
+	pData->mvMoveLinearGoal = cMath::MatrixMul(a_mtxOldToNew, pData->mvMoveLinearGoal);
+	pData->m_mtxMoveAngularGoal = cMath::MatrixMul(a_mtxOldToNew, pData->m_mtxMoveAngularGoal);
+	pData->mvMoveAngularNoGoalDir = cMath::MatrixMul3x3(a_mtxOldToNew, pData->mvMoveAngularNoGoalDir);
+	pData->mvMoveAngularWorldOffset = cMath::MatrixMul3x3(a_mtxOldToNew, pData->mvMoveAngularWorldOffset);
+	if(mpMeshEntity && mpMeshEntity->GetParent() == NULL && mpMeshEntity->GetEntityParent() == NULL)
+		pData->mMeshEntity.m_mtxTransform = cMath::MatrixMul(a_mtxOldToNew, pData->mMeshEntity.m_mtxTransform);
+	for(size_t i=0; i<pData->mvBodies.size(); ++i)
+	{
+		cEngineBody_SaveData &body = pData->mvBodies[i];
+		body.m_mtxTransform = cMath::MatrixMul(a_mtxOldToNew, body.m_mtxTransform);
+		body.mvLinearVelocity = cMath::MatrixMul3x3(a_mtxOldToNew, body.mvLinearVelocity);
+		body.mvAngularVelocity = cMath::MatrixMul3x3(a_mtxOldToNew, body.mvAngularVelocity);
+	}
+
+	apTo->LoadFromSaveData(pData);
 }
 
 //-----------------------------------------------------------------------
@@ -2881,7 +3044,7 @@ void iLuxProp::SetupSaveData(iLuxEntity_SaveData *apSaveData)
 	//Attached props (want it in setup so it does not mess with set)
 	for(cLuxProp_AttachedProp *pAttached : mlstAttachedProps) DestroyAttachedProp(pAttached);
 	mlstAttachedProps.clear();
-	for(size_t i=0; i<pData->mvAttachedProps.Size(); ++i)
+	for(size_t i=0; i<pData->mvAttachedProps.size(); ++i)
 	{
 		cLuxProp_AttachedProp &attachProp = pData->mvAttachedProps[i];
 
@@ -2891,7 +3054,7 @@ void iLuxProp::SetupSaveData(iLuxEntity_SaveData *apSaveData)
 	///////////////////////
 	//Interact connections
 	STLDeleteAll(mvInteractConnections);
-	for(size_t i=0; i<pData->mvInteractConnections.Size(); ++i)
+	for(size_t i=0; i<pData->mvInteractConnections.size(); ++i)
 	{
 		iLuxInteractConnection_SaveData *pSaveConn = pData->mvInteractConnections[i];
 		iLuxInteractConnection *pConn = pSaveConn->CreateConnection(mpMap);

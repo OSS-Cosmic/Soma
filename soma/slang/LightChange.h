@@ -2,17 +2,14 @@
 
 #include "HostDefinitions.h"
 
-// Light-change tracking for the ray-traced direct-lighting history.
+// Light-change tracking for temporal lighting histories.
 //
-// A flickering light changes radiance without disoccluding anything, so the
-// ReSTIR temporal merge (depth/normal-keyed) keeps a reservoir weighted up to
-// kReservoirMClamp× the fresh one and a light that just switched on has to
-// outvote it for several frames. The host stamps each GPU light with last
+// A flickering light changes radiance without disoccluding anything, so a
+// history keyed on depth/normal alone would keep the old value. The host stamps each GPU light with last
 // frame's power and reach (prevPower / prevRadius), LightGridBuildPass weighs
 // the light into each cell as it was and as it is, folds the difference into
 // the fraction of each cell's lighting that changed, and packs it into the
-// spare high bits of gLightGridCount. DirectLightingPass shrinks the reservoir
-// history cap by it and writes it out as NRD history confidence.
+// spare high bits of gLightGridCount.
 //
 // Absolute previous values rather than a prev/cur ratio: a light that switches
 // off or fades to zero has no current power to scale, yet it is exactly the
@@ -62,7 +59,7 @@ SLANG_PUBLIC inline float lightGridUnpackChange(uint packed)
 }
 
 // Bit 24: the cell had more reaching lights than kLightsPerCellMax, so the list
-// dropped its dimmest tail. Stochastic consumers (Hybrid NEE) can ignore it;
+// dropped its dimmest tail. Stochastic consumers can ignore it;
 // an exact sum over the list (Standard lighting) must fall back to every light.
 SHARED_CONST uint kLightGridSaturatedBit = 1u << 24u;
 

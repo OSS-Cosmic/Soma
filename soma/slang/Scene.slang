@@ -89,7 +89,7 @@ public ILight getLight(uint ID)
 // normalized units, and jitterUV is the normalized sample offset. Apply
 // jitter exactly once so V-buffer POM rays pass through the rasterized sample.
 // `+ndc.x*cameraU + ndc.y*cameraV + cameraW` walks out from the optical axis
-// along the pre-scaled basis vectors filled host-side in cHybridRenderer::Draw().
+// along the pre-scaled basis vectors filled host-side in StandardEnvironmentPass.cpp.
 float3 computeNonNormalizedRayDirPinhole(uint2 pixel, uint2 frameDim, bool applyJitter)
 {
     float2 p = (float2(pixel) + float2(0.5f, 0.5f)) / float2(frameDim);
@@ -216,13 +216,6 @@ public float directionalLightChange()
     }
     return lightChangeFraction(sumDelta, sumCur, sumPrev);
 }
-
-// The per-light diffuse shade helpers — shadeAnalyticLight (hard),
-// shadeAnalyticLightSoft (jittered disk), unshadowedAnalyticLight (no ray) —
-// are lighting-evaluation utilities, not scene-data accessors, so they live
-// as free functions in DiffuseShading.slang alongside the eval / reservoir
-// helpers that use them. They compose the scene data primitives
-// (getLight().sample / sampleSourcePoint, gPerFrame.posW, traceShadowRay).
 
 // Scalar "surrounding light" heuristic for AffectedByLightLevel
 // translucents — base-game afLightLevel semantics (the legacy CPU loop in
@@ -369,7 +362,7 @@ public VertexData getVertexDataAndTri(TriangleHit hit, out BindlessTriangleVtx v
     v.normalW  = normalize(mul(nrmMat, normalL));
     v.tangentW = normalize(mul(nrmMat, tanL));
     // Material UV animation (scroll/rotate), the same transform the raster
-    // passes apply in their vertex shaders (VBufferRaster.3d.slang).
+    // passes apply in their vertex shaders (Standard.visibility.3d.slang).
     v.texC     = mul(obj.uvMat, float4(uv, 0.0f, 1.0f)).xy;
     return v;
 }

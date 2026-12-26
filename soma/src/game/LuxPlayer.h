@@ -230,6 +230,11 @@ public:
 
 	void SetMaxHealth(float afX){ mfMaxHealth = afX; }
 	float GetMaxHealth(){ return mfMaxHealth; }
+
+	/** Safe Mode ("exploration mode" in retail): damage never takes health below 0.8. The menu sets it
+	 *  just before the new game resets everything, so Reset leaves it alone. */
+	void SetExplorationMode(bool abX){ mbExplorationMode = abX; }
+	bool GetExplorationMode() const { return mbExplorationMode; }
 	void AddHealth(float afX, float afMinHealth);
 
 	using iLuxCollideCallbackContainer::AddCollideCallback;
@@ -289,6 +294,7 @@ private:
 	cLuxScriptMoveState *mpCurrentScriptMoveState;
 
 	float mfMaxHealth;
+	bool mbExplorationMode = false;
 	std::vector<int> mvUsedLiquidAreas;
 	int mlLiquidCheckCount;
 	iCharacterBodyCallback *mpCharBodyCallback;

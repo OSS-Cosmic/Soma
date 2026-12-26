@@ -131,9 +131,10 @@ struct cLuxVoicePlayingSound
 	cSoundEntry *mpEntry=NULL;
 	int mlId=-1;
 	tString msSourceEntity; // follows this entity when 3D
+	tString msFilterCharacter; // filtered by the distance to this character's source
 	bool IsValid() const;
 	void FadeOut(float afSpeed);
-	void Reset(){ mpEntry=NULL; mlId=-1; msSourceEntity=""; }
+	void Reset(){ mpEntry=NULL; mlId=-1; msSourceEntity=""; msFilterCharacter=""; }
 };
 
 class cLuxVoiceSceneInstance
@@ -176,6 +177,7 @@ private:
 	void CallLineCallback(cLuxVoiceLine *apLine, bool abStarting);
 	void SetActive(bool abX);
 	void UpdateSoundPositions();
+	void UpdateFilter(cLuxVoicePlayingSound& aSound);
 
 	cLuxVoiceHandler *mpHandler;
 	cLuxVoiceScene *mpScene;

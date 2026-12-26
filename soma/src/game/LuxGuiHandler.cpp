@@ -162,8 +162,7 @@ void cLuxGuiHandler::CreatePropGui(iLuxEntity* apEntity, const tString& asSubMes
 	gui.mpImGui->SetShowMouseAutomatically(false);
 
 	gui.mpScreen = hplNew(cLuxGuiScreen, (asSubMesh, aColorMul, aClearColor, aOfflineColor, avScreenSize));
-	bool bScreenOk = gui.mpScreen->Setup(apEntity); // KEYPAD_DEBUG
-	// if(apEntity->GetName().find("keypad")!=tString::npos) Log("KEYPAD CreatePropGui '%s' submesh '%s' screen=%d active=%d\n", apEntity->GetName().c_str(), asSubMesh.c_str(), bScreenOk, apEntity->IsActive()); // KEYPAD_DEBUG
+	bool bScreenOk = gui.mpScreen->Setup(apEntity);
 	if(bScreenOk==false)
 	{
 		hplDelete(gui.mpScreen);
@@ -371,7 +370,6 @@ void cLuxGuiHandler::RunPropGuis(float afFrameTime)
 			}
 			const tString sFunction = gui.msFunction;
 			cGuiSet* pSet = gui.mpSet;
-			{ static int sl = 0; if(pEntity->GetName().find("keypad")!=tString::npos && (sl++ % 30)==0) HPL_Info("Game", "KEYPAD RunPropGui focused=%d useinput=%d screen=%d mouse=%s", bFocused, gui.mbUseInput, gui.mpScreen!=NULL, gui.mvLastMousePos.ToString().c_str()); } // KEYPAD_DEBUG
 			if(bFocused && gui.mbUseInput) SendPropGuiInput(pEntity, gui);
 			pImGui->Begin(fTimeStep);
 			mpCurrentImGui = pImGui;
@@ -521,11 +519,6 @@ void cLuxGuiHandler::Update(float afTimeStep)
 		pFocus->DoMouse(cImGuiGfx());
 	}
 	mpCurrentImGui = NULL;
-
-	{ // TEMP_AUTO_NEW_GAME
-		static bool bAuto = getenv("HPL_AUTO_NEW_GAME") != NULL; static float fT = 0; fT += afTimeStep;
-		if(bAuto && fT > 8.0f) { bAuto = false; HPL_Info("Game", "TEMP: auto new game"); Interface<cLuxBase>::Get()->RequestStartNewGame(); }
-	}
 
 	for(cImGui* pImGui : mvScriptImGuis) pImGui->End();
 	mpGameHudImGui->End();

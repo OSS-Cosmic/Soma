@@ -51,12 +51,12 @@ public:
 	int mlID;
 
 	//Prop specfics:
-	cContainerVec<cLuxProp_AttachedProp> mvAttachedProps;
-	cContainerVec<iLuxInteractConnection_SaveData*> mvInteractConnections;
+	std::vector<cLuxProp_AttachedProp> mvAttachedProps;
+	std::vector<iLuxInteractConnection_SaveData*> mvInteractConnections;
 
 	//General
-	cContainerVec<cLuxEntityConnection_SaveData> mvConnections;
-	cContainerList<cLuxCollideCallback_SaveData> mlstCollideCallbacks;
+	std::vector<cLuxEntityConnection_SaveData> mvConnections;
+	std::vector<cLuxCollideCallback_SaveData> mlstCollideCallbacks;
 };
 
 //----------------------------------------------
@@ -106,27 +106,27 @@ public:
 	float mfFogFalloffExp;
 	cColor mFogColor;
 
-	cContainerList<iLuxEntity_SaveData*> mlstFullEntities;
+	std::vector<iLuxEntity_SaveData*> mlstFullEntities;
 	
-	cContainerList<cLuxSavedGameEntity*> mlstCollideAndConnectEntities;
+	std::vector<cLuxSavedGameEntity*> mlstCollideAndConnectEntities;
 
-	cContainerList<cEngineLight_SaveData> mlstLights;
-	cContainerList<cEngineSound_SaveData> mlstSounds;
-	cContainerList<cEnginePS_SaveData> mlstPS;
+	std::vector<cEngineLight_SaveData> mlstLights;
+	std::vector<cEngineSound_SaveData> mlstSounds;
+	std::vector<cEnginePS_SaveData> mlstPS;
 
-	cContainerList<cLuxEventTimer> mlstTimers;
+	std::vector<cLuxEventTimer> mlstTimers;
 
-	cContainerList<cLuxScriptVar> mlstVars;
-	cContainerVec<cLuxUseItemCallback> mvUseItemCallbacks;
+	std::vector<cLuxScriptVar> mlstVars;
+	std::vector<cLuxUseItemCallback> mvUseItemCallbacks;
 
-	cContainerList<cLuxCollideCallback_SaveData> mlstPlayerCollideCallbacks;
+	std::vector<cLuxCollideCallback_SaveData> mlstPlayerCollideCallbacks;
 	
-	cContainerList<cLuxSavedGameEntityFunc> mlstEntityFunc_Look;
-	cContainerList<cLuxSavedGameEntityFunc> mlstEntityFunc_Interact;
-	cContainerList<cLuxSavedGameEntityFunc> mlstEntityFunc_Callback;
-	cContainerList<cLuxSavedGameEntityFunc> mlstEntityFunc_StateChange;
+	std::vector<cLuxSavedGameEntityFunc> mlstEntityFunc_Look;
+	std::vector<cLuxSavedGameEntityFunc> mlstEntityFunc_Interact;
+	std::vector<cLuxSavedGameEntityFunc> mlstEntityFunc_Callback;
+	std::vector<cLuxSavedGameEntityFunc> mlstEntityFunc_StateChange;
 
-    cContainerList<int> mlstDisabledEntities;
+    std::vector<int> mlstDisabledEntities;
 
 	/** Script state of the map and its full game save entities. */
 	tLuxSavedStateList mlstStates;
@@ -153,7 +153,7 @@ public:
 	cLuxSavedGameMap* GetSavedMap(const tString& asName, bool abCreateNew);
 	
 public:
-	cContainerList<cLuxSavedGameMap*> mlstMaps;
+	std::vector<cLuxSavedGameMap*> mlstMaps;
 };
 
 //----------------------------------------------

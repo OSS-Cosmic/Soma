@@ -309,7 +309,8 @@ void RIMTL_Dispatch(struct RICmd &cmd, uint32_t x, uint32_t y, uint32_t z) {
   if (!x || !y || !z)
     return;
   struct mtlc_compute_command_encoder enc = RIMTL_ComputeEncoder(cmd);
-  RIMTL_FlushComputeBindings(cmd);
+  if (!RIMTL_FlushComputeBindings(cmd))
+    return;
   struct mtlc_size groups = {x, y, z};
   mtlc_compute_command_encoder_dispatch_threadgroups(enc, groups, ri_mtl_threads(cmd));
 }
@@ -318,7 +319,8 @@ void RIMTL_DispatchIndirect(struct RICmd &cmd, struct RIBuffer *buffer, uint64_t
   if (!buffer)
     return;
   struct mtlc_compute_command_encoder enc = RIMTL_ComputeEncoder(cmd);
-  RIMTL_FlushComputeBindings(cmd);
+  if (!RIMTL_FlushComputeBindings(cmd))
+    return;
   mtlc_compute_command_encoder_dispatch_threadgroups_indirect(enc, buffer->mtl.buffer, offset,
                                                               ri_mtl_threads(cmd));
 }

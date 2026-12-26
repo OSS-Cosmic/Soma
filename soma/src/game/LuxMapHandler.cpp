@@ -25,9 +25,13 @@
 #include "Constants.h"   // kDefaultToneMapKey / kDefaultToneMapWhiteCut
 
 
+#include "physics/CharacterBody.h"
+#include "scene/Camera.h"
+#include <cmath>
 #include <tinyxml2.h>
 #include "resources/XmlHelper.h"
 
+#include "LuxArea.h"
 #include "LuxMap.h"
 #include "LuxAIComponents.h"
 #include "LuxPlayer.h"
@@ -38,6 +42,7 @@
 #include "LuxHelpFuncs.h"
 #include "LuxSavedGame.h"
 #include "LuxSaveHandler.h"
+#include "LuxScriptState.h"
 #include "LuxConfigHandler.h"
 #include "LuxLoadScreenHandler.h"
 #include "LuxMainMenu.h"
@@ -167,7 +172,7 @@ void cLuxMapHandler::OnStart()
 	mpViewport->AddGuiSet(Interface<cLuxBase>::Get()->mpGameHudSet);
 
 	// RI path: enqueue all game debug overlays into the global DebugDraw
-	// batcher right before the renderer Draw — the Hybrid renderer never
+	// batcher right before the renderer Draw — the renderer never
 	// runs iRendererCallback messages.
 	mPreWorldDrawHandler = EventHandler<const WorldDrawCtx&>([this](const WorldDrawCtx&){ OnPreWorldDraw(); });
 	mPreWorldDrawHandler.Connect(mpViewport->OnPreWorldDraw());
@@ -262,6 +267,7 @@ void cLuxMapHandler::Reset()
 	mbUpdateActive = true;
 
 	mMapChangeData.mbActive = false;
+	msPreloadMap = "";
 
 	mpSavedGame->Reset();
 
@@ -417,9 +423,10 @@ void cLuxMapHandler::SetBackdropStrength(float afX)
 
 //-----------------------------------------------------------------------
 
-void cLuxMapHandler::ChangeMap(const tString& asMapName, const tString& asStartPos, const tString& asStartSound, const tString& asEndSound)
+void cLuxMapHandler::ChangeMap(const tString& asMapName, const tString& asStartPos, const tString& asStartSound, const tString& asEndSound, const tString& asTransferArea)
 {
 	mMapChangeData.mbActive = true;
+	mMapChangeData.msTransferArea = asTransferArea;
 	mMapChangeData.msMapFile = cString::SetFileExt(asMapName, "hpm");
 	mMapChangeData.msStartPos = asStartPos;
     mMapChangeData.msSound = asEndSound;
@@ -462,6 +469,8 @@ void cLuxMapHandler::SetCurrentMap(cLuxMap* apMap, bool abRunScript, bool abFirs
 {
 	if(mpCurrentMap == apMap) return;
 
+	msPreloadMap = ""; // the scripts of the new map may set it again
+
 	//////////////////////////////////
 	//Unload stuff from previous map
     if(mpCurrentMap)
@@ -484,7 +493,8 @@ void cLuxMapHandler::SetCurrentMap(cLuxMap* apMap, bool abRunScript, bool abFirs
 		Interface<cLuxBase>::Get()->RunModuleMessage(eLuxUpdateableMessage_OnMapEnter, mpCurrentMap);
 
 		//Set the player position
-		mpCurrentMap->PlacePlayerAtStartPos(asPlayerPos);
+		if(mbMapChangeIsTransfer)	PlaceTransferredPlayer();
+		else						mpCurrentMap->PlacePlayerAtStartPos(asPlayerPos);
 
 		//Create an automatic checkpoint
 		mpCurrentMap->SetCheckPoint("_auto", asPlayerPos, "");
@@ -612,6 +622,61 @@ void cLuxMapHandler::SetShowCommentary(bool abX)
 
 //-----------------------------------------------------------------------
 
+// Retail cLuxMapHandler::MapTransferData, 0x100166a60 (OS X).
+bool cLuxMapHandler::TransferData(cLuxMap *apFrom, cLuxMap *apTo)
+{
+	const tString& sArea = mMapChangeData.msTransferArea;
+	if(sArea == "" || apFrom == NULL || apTo == NULL) return false;
+
+	iLuxArea *pFromArea = static_cast<iLuxArea*>(apFrom->GetEntityByName(sArea, eLuxEntityType_Area));
+	iLuxArea *pToArea = static_cast<iLuxArea*>(apTo->GetEntityByName(sArea, eLuxEntityType_Area));
+	cLuxPlayer *pPlayer = Interface<cLuxBase>::Get()->mpPlayer;
+	iCharacterBody *pBody = pPlayer->GetCharacterBody();
+	if(pFromArea == NULL || pToArea == NULL || pBody == NULL)
+	{
+		HPL_Error("Game", false, "Transfer area '%s' does not exist in both '%s' and '%s'!", sArea.c_str(), apFrom->GetName().c_str(), apTo->GetName().c_str());
+		return false;
+	}
+
+	const cMatrixf mtxOldToNew = cMath::MatrixMul(pToArea->GetOnLoadTransform(), cMath::MatrixInverse(pFromArea->GetOnLoadTransform()));
+	const cVector3f vAxis = cMath::MatrixMul3x3(mtxOldToNew, cVector3f(0,0,1));
+	const float fYawAdd = std::atan2(vAxis.x, vAxis.z);
+
+	cCamera *pCamera = pPlayer->GetCamera();
+	mPlayerTransfer.mvPosition = cMath::MatrixMul(mtxOldToNew, pBody->GetPosition());
+	mPlayerTransfer.mvVelocity = cMath::MatrixMul3x3(mtxOldToNew, pBody->GetForceVelocity());
+	mPlayerTransfer.mfBodyYaw = pBody->GetYaw() + fYawAdd;
+	mPlayerTransfer.mfBodyPitch = pBody->GetPitch();
+	mPlayerTransfer.mfCameraYaw = pCamera->GetYaw() + fYawAdd;
+	mPlayerTransfer.mfCameraPitch = pCamera->GetPitch();
+	mPlayerTransfer.mfForwardSpeed = pBody->GetMoveSpeed(eCharDir_Forward);
+	mPlayerTransfer.mfRightSpeed = pBody->GetMoveSpeed(eCharDir_Right);
+	mPlayerTransfer.mlSize = pBody->GetActiveSize();
+
+	cLuxScriptState::TransferProps(apFrom, pFromArea, apTo, pToArea, mtxOldToNew);
+	return true;
+}
+
+void cLuxMapHandler::PlaceTransferredPlayer()
+{
+	cLuxPlayer *pPlayer = Interface<cLuxBase>::Get()->mpPlayer;
+	iCharacterBody *pBody = pPlayer->GetCharacterBody();
+	if(pBody == NULL) return;
+
+	pBody->SetActiveSize(mPlayerTransfer.mlSize);
+	pBody->SetPosition(mPlayerTransfer.mvPosition);
+	pBody->SetYaw(mPlayerTransfer.mfBodyYaw);
+	pBody->SetPitch(mPlayerTransfer.mfBodyPitch);
+	pBody->SetForceVelocity(mPlayerTransfer.mvVelocity);
+	pBody->SetMoveSpeed(eCharDir_Forward, mPlayerTransfer.mfForwardSpeed);
+	pBody->SetMoveSpeed(eCharDir_Right, mPlayerTransfer.mfRightSpeed);
+	pBody->Update(0);
+	pPlayer->GetCamera()->SetYaw(mPlayerTransfer.mfCameraYaw);
+	pPlayer->GetCamera()->SetPitch(mPlayerTransfer.mfCameraPitch);
+}
+
+//-----------------------------------------------------------------------
+
 void cLuxMapHandler::CheckMapChange(float afTimeStep)
 {
 	if(mMapChangeData.mbActive==false) return;
@@ -690,6 +755,7 @@ void cLuxMapHandler::CheckMapChange(float afTimeStep)
 		//////////////////////
 		// Set new and destroy old
 		bool bFirstTime = mpSavedGame->MapExists(sNewMapName)==false;	
+		mbMapChangeIsTransfer = TransferData(pLastMap, pMap);
 		
 		SetCurrentMap(pMap, false, bFirstTime, mMapChangeData.msStartPos);
 		DestroyMap(pLastMap, false);
@@ -703,6 +769,9 @@ void cLuxMapHandler::CheckMapChange(float afTimeStep)
 		if(bFirstTime) mpCurrentMap->RunScript("OnStart()");
 		mpCurrentMap->RunScript("OnEnter()");
 
+		// Retail places the player only now. Doing it before as well lets the enter scripts see the right position.
+		if(mbMapChangeIsTransfer) PlaceTransferredPlayer();
+		mbMapChangeIsTransfer = false;
 
 		mpSavedGameMutex->Unlock();
 

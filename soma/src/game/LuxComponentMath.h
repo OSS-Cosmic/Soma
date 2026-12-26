@@ -2,6 +2,7 @@
 #define LUX_COMPONENT_MATH_H
 #include <algorithm>
 #include <cmath>
+#include <vector>
 namespace luxcomponent {
 constexpr float Pi=3.14159265358979323846f;
 inline float AngleDistance(float from,float to) { return std::remainder(to-from,2*Pi); }
@@ -16,10 +17,12 @@ inline float FilterGaitVerticalSpeed(float previous, float measured, float dt) {
  constexpr float responseSeconds = 0.1f;
  return previous + (measured - previous) * -std::expm1(-dt / responseSeconds);
 }
-inline float BoundedYaw(float x,float z,float offset,float maxAngle) {
- if(!std::isfinite(x) || !std::isfinite(z)) return 0;
- float angle=std::atan2(-x,-z)+offset;
- return std::max(-std::max(0.f,maxAngle),std::min(std::max(0.f,maxAngle),AngleDistance(0,angle)));
+// Retail cLuxHeadTracker::OnUpdate: the turn toward a target, from how far it lies
+// along the mesh's right (+X) and forward (+Z). Negative to the right.
+inline float BoundedYaw(float right,float forward,float maxAngle) {
+ if(!std::isfinite(right) || !std::isfinite(forward)) return 0;
+ const float limit=std::max(0.f,maxAngle);
+ return std::max(-limit,std::min(limit,-std::atan2(right,forward)));
 }
 // Retail cLuxAgentLoader::AfterLoad: MeshRotationOffset is in degrees and the
 // mesh is turned a further half turn about Y to face the body's -Z forward.
@@ -53,6 +56,35 @@ inline bool AutomoveGoalVelocity(float dx, float dz, float speedMul, float maxSp
 inline float AvoidanceWeight(float distance,float radius) {
  if(!(radius>0) || !std::isfinite(distance)) return 0;
  return std::max(0.f,std::min(1.f,1-distance/radius));
+}
+struct Sphere { float center[3]; float radius; };
+// Replaces each group of touching spheres (by their boxes) with one: the mean center,
+// and a radius that holds them all.
+inline void MergeSpheres(std::vector<Sphere>& spheres) {
+ const size_t num=spheres.size();
+ std::vector<size_t> group(num);
+ for(size_t i=0;i<num;++i) group[i]=i;
+ for(size_t i=0;i<num;++i) for(size_t j=i+1;j<num;++j) {
+  bool touch=group[i]!=group[j];
+  for(int k=0;k<3 && touch;++k) touch=std::fabs(spheres[i].center[k]-spheres[j].center[k])<=spheres[i].radius+spheres[j].radius;
+  if(!touch) continue;
+  const size_t from=group[j],to=group[i];
+  for(auto& g:group) if(g==from) g=to;
+ }
+ std::vector<Sphere> merged;
+ for(size_t g=0;g<num;++g) {
+  Sphere sum={{0,0,0},0}; int count=0;
+  for(size_t i=0;i<num;++i) if(group[i]==g) { ++count; for(int k=0;k<3;++k) sum.center[k]+=spheres[i].center[k]; }
+  if(!count) continue;
+  for(float& c:sum.center) c/=count;
+  for(size_t i=0;i<num;++i) if(group[i]==g) {
+   float sqr=0;
+   for(int k=0;k<3;++k) { const float d=spheres[i].center[k]-sum.center[k]; sqr+=d*d; }
+   sum.radius=std::max(sum.radius,std::sqrt(sqr)+spheres[i].radius);
+  }
+  merged.push_back(sum);
+ }
+ spheres.swap(merged);
 }
 }
 #endif

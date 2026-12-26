@@ -5,6 +5,7 @@
 #include "LuxArea.h"
 #include "LuxMap.h"
 #include "impl/Reflection.h"
+#include "physics/CharacterBody.h"
 #include "impl/ScriptMathTypes.h"
 
 #include <cstdio>
@@ -143,8 +144,7 @@ bool cLuxEntityScript::CanInteract(int alType, iPhysicsBody *apBody, bool abDefa
 {
 	bool bRet = abDefault;
 	cLuxScriptObject::cArg vArgs[2] = { cLuxScriptObject::cArg::I(alType), cLuxScriptObject::cArg::O(apBody) };
-	bool bCalled = mObject.CallArgs("bool CanInteract(int, iPhysicsBody@)", vArgs, 2, &bRet); // KEYPAD_DEBUG
-	// if(apBody && apBody->GetName().find("keypad")!=tString::npos) Log("KEYPAD CanInteract body '%s' called=%d ret=%d\n", apBody->GetName().c_str(), bCalled, bRet); // KEYPAD_DEBUG
+	bool bCalled = mObject.CallArgs("bool CanInteract(int, iPhysicsBody@)", vArgs, 2, &bRet);
 	if(bCalled==false) return abDefault;
 	return bRet;
 }
@@ -154,8 +154,7 @@ bool cLuxEntityScript::OnInteract(int alType, iPhysicsBody *apBody, const cVecto
 	bool bRet = abDefault;
 	cLuxScriptObject::cArg vArgs[4] = { cLuxScriptObject::cArg::I(alType), cLuxScriptObject::cArg::O(apBody),
 										cLuxScriptObject::cArg::O(&avPos), cLuxScriptObject::cArg::O(&asData) };
-	bool bCalled = mObject.CallArgs("bool OnInteract(int, iPhysicsBody@, const cVector3f&in, const tString&in)", vArgs, 4, &bRet); // KEYPAD_DEBUG
-	// if(apBody && apBody->GetName().find("keypad")!=tString::npos) Log("KEYPAD OnInteract body '%s' called=%d ret=%d\n", apBody->GetName().c_str(), bCalled, bRet); // KEYPAD_DEBUG
+	bool bCalled = mObject.CallArgs("bool OnInteract(int, iPhysicsBody@, const cVector3f&in, const tString&in)", vArgs, 4, &bRet);
 	if(bCalled==false)
 		return abDefault;
 	return bRet;
@@ -179,6 +178,7 @@ void cLuxEntityScript::OnRecieveMessage(const cLuxEntityMessage& aMessage)
 	mObject.CallArgs("void OnRecieveMessage(int, cLuxEntityMessageData@)", vArgs, 2);
 	for (auto *c : mpEntity->GetComponents())
 		if (auto *machine = dynamic_cast<cLuxStateMachine*>(c)) machine->Message(aMessage.mlId, pData);
+		else c->OnRecieveMessage(aMessage);
 	hpl3script::ReleaseEntityMessageData(pData);
 }
 
@@ -215,9 +215,15 @@ void cLuxEntityScript::UpdateCheckCollision(float afTimeStep)
 	for(size_t i=0; i<vBodies.size(); ++i)
 	{
 		iPhysicsBody *pBody = vBodies[i];
-		if(pBody==pAreaBody || pBody->IsActive()==false) continue;
+		if(pBody==pAreaBody) continue;
 
+		// Characters with their collision test off have an inactive body but still count
+		// (the leviathan in a repel area). Only the body of the current size is in place.
 		const bool bChar = pBody->IsCharacter();
+		iCharacterBody *pCharBody = bChar ? pBody->GetCharacterBody() : NULL;
+		const bool bActive = pCharBody ? pCharBody->IsActive() && pCharBody->GetCurrentBody()==pBody : pBody->IsActive();
+		if(bActive==false) continue;
+
 		const bool bStatic = pBody->GetMass()==0 && !bChar;
 		if(bChar && !mbCheckCharacters) continue;
 		if(bStatic && !mbCheckStatic) continue;
@@ -230,7 +236,8 @@ void cLuxEntityScript::UpdateCheckCollision(float afTimeStep)
 				continue;
 		}
 
-		iLuxEntity *pEntity = static_cast<iLuxEntity*>(pBody->GetUserData());
+		// An agent's entity is on its character body, not on the physics body.
+		iLuxEntity *pEntity = static_cast<iLuxEntity*>(pCharBody ? pCharBody->GetUserData() : pBody->GetUserData());
 		cLuxScriptObject::cArg vArgs[2] = { cLuxScriptObject::cArg::O(pBody), cLuxScriptObject::cArg::O(pEntity) };
 		bool bContinue = true;
 		if(mObject.CallArgs("bool OnCheckCollision(iPhysicsBody@, iLuxEntity@)", vArgs, 2, &bContinue) && bContinue==false)

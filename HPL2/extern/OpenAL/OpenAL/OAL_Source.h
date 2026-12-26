@@ -134,6 +134,13 @@ public:
 	void SetFilterGainLF ( float afGainLF );
 	void SetFilterEnabled ( bool abEnabled, int alFlags );
 
+	void SetSendGain ( float afGain );
+	/** Give a source with several channels a position too, instead of only mono ones. */
+	void SetSpatialized ( bool abX );
+	/** Size of the source: it surrounds the listener more and more when near. */
+	void SetRadius ( float afRadius );
+	void SetStreamCutoffs ( float afLowPass, float afHighPass );
+
 	void UpdateFiltering(unsigned int alSends);
 	void UpdateFiltering();
 
@@ -175,6 +182,7 @@ private:
 	std::vector<cOAL_SourceSend*> mvSends;
 	
 	cOAL_Filter*	mpFilter;
+	cOAL_Filter*	mpSendFilter; // how much of the source reaches the effect slots
 	cOAL_Filter*	mpDirectFilter;
 
 	void Queue(cOAL_Buffer* apBuffer);

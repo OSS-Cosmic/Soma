@@ -118,6 +118,28 @@ project "ImGuiNavigationTests"
     add_utest()
     add_test_postbuild()
 
+-- The cImGui timer list is header only (gui/ImGuiTimers.h).
+project "ImGuiTimersTests"
+    kind "ConsoleApp"
+    language "C++"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files { ROOT .. "/tests/gui/imgui_timers.cpp" }
+    includedirs { ROOT .. "/HPL2/core/include" }
+    add_utest()
+    add_test_postbuild()
+
+-- The cImGui UV splitting is header only (gui/ImGuiUV.h).
+project "ImGuiUVTests"
+    kind "ConsoleApp"
+    language "C++"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files { ROOT .. "/tests/gui/imgui_uv.cpp" }
+    includedirs { ROOT .. "/HPL2/core/include" }
+    add_utest()
+    add_test_postbuild()
+
 -- The cImGui positioning core is header only (gui/ImGuiLayout.h).
 project "ImGuiLayoutTests"
     kind "ConsoleApp"
@@ -144,7 +166,6 @@ project "TemporalCameraTests"
         ROOT .. "/HPL2/core/sources/system/Trace.cpp",
         ROOT .. "/HPL2/core/sources/graphics/TemporalUpscalerPolicy.cpp",
         ROOT .. "/HPL2/core/sources/graphics/TemporalReactiveMaskMath.cpp",
-        ROOT .. "/HPL2/core/sources/graphics/WaterReflectionJitterMath.cpp",
         ROOT .. "/HPL2/core/sources/graphics/FsrUpscalerParams.cpp",
         ROOT .. "/HPL2/core/sources/graphics/CubeMipGen.cpp",
         ROOT .. "/HPL2/core/sources/graphics/BlockCompressionDecode.cpp",
@@ -194,24 +215,6 @@ project "LightParametersTests"
     -- compiles that source outside the engine, which is the only place the shader
     -- include path comes for free, so it has to be spelled out here too.
     includedirs { ROOT .. "/HPL2/core/include", ROOT .. "/soma/slang" }
-    add_utest()
-    add_test_postbuild()
-
--- The View > Render mode submenu stopped being indexed by eRenderer once the
--- lit renderer gained one entry per backend. EditorRenderMode.h is header-only
--- and links nothing (no engine, no GUI), so the item<->(renderer, backend)
--- mapping - including how a pre-split layout's RenderMode int resolves - gets
--- its own headless project.
-project "EditorRenderModeTests"
-    kind "ConsoleApp"
-    language "C++"
-    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
-    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
-    files { ROOT .. "/tests/editors/*.cpp" }
-    includedirs {
-        ROOT .. "/HPL2/core/include",
-        ROOT .. "/HPL2/tools/editors/common",
-    }
     add_utest()
     add_test_postbuild()
 

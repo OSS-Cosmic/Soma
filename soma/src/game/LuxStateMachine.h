@@ -16,9 +16,10 @@ private:
   struct State {
     std::map<int, tString> names;
     int current = -1, previous = -1, next = -1;
+    // Retail cLuxStateMachine::AddState: a machine starts in state 0, whichever is added first.
     void Add(const tString &name, int id) {
       if (names.empty() && current < 0 && next < 0)
-        next = id;
+        next = 0;
       names[id] = name;
     }
     void SerializeState(cLuxStateArchive &ar);

@@ -54,6 +54,14 @@ bool cLuxPathfinder::Plan() {
   return true;
 }
 
+// Without a path retail walks straight at the goal, and fails by getting stuck.
+void cLuxPathfinder::MoveStraight() {
+  path.clear();
+  goalDistances.clear();
+  moving = true;
+  replan = frequency > 0 ? 1.f / frequency : 0;
+}
+
 // The character brakes by itself once it is no longer told to move.
 void cLuxPathfinder::Halt() {
   moving = false;
@@ -63,20 +71,18 @@ void cLuxPathfinder::Halt() {
 void cLuxPathfinder::Stop() {
   Halt();
   followingTrack = false;
-  endCallback.clear();
 }
 
 void cLuxPathfinder::MoveTo(const cVector3f &pos, float freq, bool exactStop,
                             const tString &result, bool inMap) {
   path.clear();
   followingTrack = false;
-  endCallback.clear();
   goal = pos;
   exact = exactStop;
   frequency = freq;
   bool success = Plan();
   if (!success)
-    Halt();
+    MoveStraight();
   if (!result.empty()) {
     if (inMap)
       mpEntity->GetMap()->RunScript(result + (success ? "(true)" : "(false)"));
@@ -96,10 +102,40 @@ void cLuxPathfinder::MoveToNode(const tString &name, float freq, bool exactStop,
     Stop();
 }
 
-void cLuxPathfinder::Notify(int id) {
-  if (auto *script = mpEntity->GetScriptComponent())
-    script->OnRecieveMessage(id,
-                             id == eLuxEntityMessage_AtTrackNode ? index : 0);
+// Retail cLuxPathfinder::EndOfPathCallbacks (0x100181da0).
+void cLuxPathfinder::EndOfPath(bool success, bool onTrack) {
+  mpEntity->BroadcastMessage(cLuxEntityMessage(eLuxEntityMessage_EndOfPath, success));
+  tString callback;
+  callback.swap(endCallback); // it may set a new one
+  if (!callback.empty())
+    mpEntity->GetMap()->RunScript(callback + "(\"" + mpEntity->GetName() + "\"," + (success ? "true)" : "false)"));
+  if (!onTrack || !active || paused)
+    return;
+
+  wait = 0;
+  if (success) {
+    if (auto *target = GetCurrentTrackNodeData())
+      wait = cMath::RandRectf(target->minWait, target->maxWait);
+    waiting = true;
+    // The script plays the node's animation, which sets the wait to its length.
+    cLuxEntityMessage message(eLuxEntityMessage_AtTrackNode, index);
+    message.mvX = cVector3f(wait);
+    mpEntity->BroadcastMessage(message);
+  } else if (!loop && index == int(track.size()) - 1) {
+    active = waiting = false;
+    index = 0;
+  }
+  if (wait <= 0)
+    GoToNextTrackNode();
+}
+
+// Retail cLuxPathfinder::OnRecieveMessage (0x100181ca0).
+void cLuxPathfinder::OnRecieveMessage(const cLuxEntityMessage &message) {
+  if (message.mlId != eLuxEntityMessage_StuckCounterIsAtMax)
+    return;
+  const bool onTrack = followingTrack;
+  Stop();
+  EndOfPath(false, onTrack);
 }
 
 void cLuxPathfinder::ClearTrackNodes() {
@@ -152,14 +188,13 @@ void cLuxPathfinder::GoToNextTrackNode() {
   wait = 0;
   if (++index < int(track.size()))
     return;
+  // A looping track also reports every round (retail 0x10017f630).
   index = 0;
-  if (loop)
-    return;
-  active = false;
+  active = loop;
+  mpEntity->BroadcastMessage(cLuxEntityMessage(eLuxEntityMessage_EndOfTrack));
   if (!trackCallback.empty())
     mpEntity->GetMap()->RunScript(trackCallback + "(\"" + mpEntity->GetName() +
                                   "\")");
-  Notify(eLuxEntityMessage_EndOfTrack);
 }
 
 void cLuxPathfinder::Update(float dt) {
@@ -183,10 +218,8 @@ void cLuxPathfinder::Update(float dt) {
     goal = node->GetPosition();
     frequency = trackFrequency;
     exact = false;
-    if (!Plan()) {
-      wait = frequency > 0 ? 1.f / frequency : 1.f;
-      return;
-    }
+    if (!Plan())
+      MoveStraight();
     followingTrack = true;
   } else if (frequency > 0 && (replan -= dt) <= 0) {
     if (!Plan())
@@ -223,24 +256,9 @@ void cLuxPathfinder::Update(float dt) {
     m->MoveToPos(next, path.empty() && exact);
     return;
   }
-  Halt();
-  if (followingTrack) {
-    followingTrack = false;
-    waiting = true;
-    if (auto *target = GetCurrentTrackNodeData()) {
-      wait = cMath::RandRectf(target->minWait, target->maxWait);
-      if (!target->animation.empty())
-        m->PlayAnimation(target->animation, 0.2f, target->loop, false, "");
-    }
-    Notify(eLuxEntityMessage_AtTrackNode);
-  } else {
-    tString callback;
-    callback.swap(endCallback);
-    if (!callback.empty())
-      mpEntity->GetMap()->RunScript(callback + "(\"" + mpEntity->GetName() +
-                                    "\",true)");
-    Notify(eLuxEntityMessage_EndOfPath);
-  }
+  const bool onTrack = followingTrack;
+  Stop();
+  EndOfPath(true, onTrack);
 }
 
 cVector3f cLuxPathfinder::SearchStart(iCharacterBody *body) const {
@@ -454,8 +472,7 @@ void cLuxPathfinder::Reflect(hpl::IReflection &context) {
     return i >= 0 && i < int(p->track.size()) ? &p->track[i] : nullptr;
   }>("cLuxTrackNode@ GetTrackNode(int alIdx)");
   b.Adapter<[](P *p, bool v) { p->loop = v; }>("void SetTrackLoop(bool abX)");
-  b.Adapter<[](P *p, float v) { p->wait = v; }>(
-      "void SetCurrentTrackWaitTime(float afX)");
+  b.Method<&P::SetCurrentTrackWaitTime>("void SetCurrentTrackWaitTime(float afX)");
   b.Adapter<[](P *p) -> const tString & { return p->trackCallback; }>(
       "const tString& GetTrackCallback()");
   b.Adapter<[](P *p) {

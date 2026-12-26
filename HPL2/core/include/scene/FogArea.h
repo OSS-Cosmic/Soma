@@ -20,6 +20,7 @@
 #ifndef HPL_FOG_AREA_H
 #define HPL_FOG_AREA_H
 
+#include <cmath>
 #include "graphics/GraphicsTypes.h"
 #include "graphics/Renderable.h"
 
@@ -34,6 +35,28 @@ namespace hpl {
 	class cResources;
 	
 	//------------------------------------------
+
+	// NoiseStrength, NoiseSize and NoiseTurbulence of a fog area or the map fog.
+	struct cFogNoise
+	{
+		float mfStrength = 0;
+		float mfSize = 1;
+		cVector3f mvTurbulence = cVector3f(0);
+
+		// How far the noise has drifted (cRendererDeferred::GetFogNoiseTurbulence).
+		cVector3f GetDrift(float afTime) const
+		{
+			const float t = afTime / 16.0f, rise = t * 4.0f;
+			auto wave = [t](float x, float afA, float afB, float afC) {
+				return std::sin(1.13f * t + 2.5f * x + afA) * 0.125f + std::sin(1.17f * t + x + afB) * 0.25f +
+					   std::sin(t + 0.5f * x + afC);
+			};
+			const float x = wave(rise + 1.0f, 13, 17, 103);
+			const float z = wave(rise + 1.0f + x, 103, 13, 113);
+			const float fScale = mfSize * 0.25f > 1.0f ? mfSize * 0.25f : 1.0f;
+			return cVector3f(x * mvTurbulence.x, rise * mvTurbulence.y, z * mvTurbulence.z) * fScale;
+		}
+	};
 
 	class cFogArea : public iRenderable
 	{
@@ -66,6 +89,9 @@ namespace hpl {
 		void SetFalloffExp(float afX){ mfFalloffExp = afX;}
 		float GetFalloffExp(){ return mfFalloffExp;}
 
+		void SetNoise(const cFogNoise& aNoise){ mNoise = aNoise; }
+		const cFogNoise& GetNoise() const { return mNoise; }
+
 		void SetShowBacksideWhenOutside(bool abX){ mbShowBacksideWhenOutside=abX; }
 		void SetShowBacksideWhenInside(bool abX){ mbShowBacksideWhenInside=abX; }
 		bool GetShowBacksideWhenOutside(){ return mbShowBacksideWhenOutside; }
@@ -94,6 +120,7 @@ namespace hpl {
 		float mfStart;
 		float mfEnd;
 		float mfFalloffExp;
+		cFogNoise mNoise;
 
 		bool mbShowBacksideWhenOutside;
 		bool mbShowBacksideWhenInside;

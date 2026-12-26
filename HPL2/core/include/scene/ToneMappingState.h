@@ -98,6 +98,30 @@ namespace hpl {
 		// Index of the area the camera is in, or -1.
 		int GetActiveArea() const { return mlActiveArea; }
 
+		// Everything but the areas, which are the map's.
+		template <class A> void SerializeState(A& ar)
+		{
+			ar.Var("MapExposure", mMap.mfExposure);
+			ar.Var("MapKey", mMap.mfKey);
+			ar.Var("MapWhiteCut", mMap.mfWhiteCut);
+			ar.Var("MapGrading", mMap.msColorGradingTexture);
+			ar.Var("Exposure", mfExposure);
+			ar.Var("WhiteCut", mfWhiteCut);
+			ar.Var("FromExposure", mfFromExposure);
+			ar.Var("FromWhiteCut", mfFromWhiteCut);
+			ar.Var("ToExposure", mfToExposure);
+			ar.Var("ToWhiteCut", mfToWhiteCut);
+			ar.Var("FadeTime", mfFadeTime);
+			ar.Var("FadeElapsed", mfFadeElapsed);
+			ar.Var("ActiveArea", mlActiveArea);
+			ar.Var("Snap", mbSnap);
+			ar.Var("Grading", msGrading);
+			ar.Var("TargetGrading", msTargetGrading);
+			ar.Var("GradingTime", mfGradingTime);
+			ar.Var("GradingElapsed", mfGradingElapsed);
+			ar.Var("GradingFading", mbGradingFading);
+		}
+
 		static bool AreaContains(const cExposureAreaDesc& aArea, const cVector3f& avPos);
 
 	private:

@@ -113,8 +113,9 @@ namespace hpl {
 		tString GetParamName(int alIdx){ return mpEvent->GetParamName(alIdx); }
 		bool IsPlaying(){ return mpEvent->IsPlaying(); }
 
+		void SetSpeed(float afSpeed){ mfSpeed = afSpeed; mpEvent->SetSpeed(afSpeed); }
+		int GetVolumeType(int){ return mpEvent->GetType(); }
 		// Set in the event itself, not by the game.
-		void SetSpeed(float afSpeed){ mfSpeed = afSpeed; }
 		void SetLooping(bool abLoop){ mbLooping = abLoop; }
 		void SetPan(float afPan){ mfPan = afPan; }
 		void Set3D(bool){}
@@ -202,6 +203,8 @@ namespace hpl {
 		mfBlockMul = 1;
 		mfBlockFadeDest = 1;
 		mfBlockFadeSpeed = 0;
+
+		mfMuffle = 1;
 
 		mpCallback = NULL;
 
@@ -300,6 +303,11 @@ namespace hpl {
 		
 		/////////////////////////////
 		// Update 3D Specifics
+		if(mType == eSoundEntryType_World && mfMuffle != mpSoundHandler->GetWorldMuffle())
+		{
+			mfMuffle = mpSoundHandler->GetWorldMuffle();
+			mpSound->SetFilterGainHF(mfMuffle);
+		}
 		if(mb3D)
 		{
 			Update3DSpecifics(afTimeStep);
@@ -309,7 +317,7 @@ namespace hpl {
 		// Update Non-3D Specifics
 		else
 		{
-			float fFinalVolume = mfNormalVolume * mfVolumeMul * mpSoundHandler->GetGlobalVolume(mType);
+			float fFinalVolume = mfNormalVolume * mfVolumeMul * mpSoundHandler->GetGlobalVolume((eSoundEntryType)mpSound->GetVolumeType(mType));
 			if(mpSound->GetVolume() != fFinalVolume)
 			{
 				mpSound->SetVolume(fFinalVolume);
@@ -404,6 +412,7 @@ namespace hpl {
 		////////////////////////////////////////
 		// If outside of max distance just set volume and priority to 0
 		float fSqrDist = cMath::Vector3DistSqr(mpSound->GetPosition(),vListnerPos);
+		mpSound->SetListenerDistance(sqrt(fSqrDist));
 		if(fSqrDist >= mpSound->GetMaxDistance() * mpSound->GetMaxDistance())
 		{
 			mpSound->SetVolume(0);
@@ -622,8 +631,8 @@ namespace hpl {
 		
 		for(int i=0; i<kSoundEntryTypeNum; ++i)
 		{
-			mfGlobalVolume[i] = mGlobalVolumeHandler.CalcResults(1<<i,eMultipleSettingsCalcType_Min,1.0f);
-			mfGlobalSpeed[i] = mGlobalSpeedHandler.CalcResults(1<<i,eMultipleSettingsCalcType_Min,1.0f);
+			mfGlobalVolume[i] = mGlobalVolumeHandler.CalcResults(1<<i,eMultipleSettingsCalcType_Mul,1.0f);
+			mfGlobalSpeed[i] = mGlobalSpeedHandler.CalcResults(1<<i,eMultipleSettingsCalcType_Mul,1.0f);
 		}
 
 		mGlobalVolumeHandler.Update(afTimeStep);

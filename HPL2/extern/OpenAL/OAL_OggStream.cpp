@@ -11,6 +11,7 @@
 #include "OpenAL/OAL_Buffer.h"
 #include "system/Platform.h"
 #include <stdio.h>
+#include <algorithm>
 
 #include "system/String.h"
 #include "system/LowLevelSystem.h"
@@ -50,12 +51,16 @@ bool cOAL_OggStream::Stream(cOAL_Buffer* apDestBuffer)
 	//hpl::Log("Streaming...\n");
 	double fStartTime = GetTime();
 
+	// Short buffers while filtering, so a change of the cutoffs is soon heard.
+	int lWantedSize = (int)mlBufferSize;
+	if(mCutoff.IsActive()) lWantedSize = std::min(lWantedSize, mlFrequency/5 * mlChannels*2);
+
 	// Loop which loads chunks of decoded data into a buffer
-	while(lDataSize < (int)mlBufferSize)
+	while(lDataSize < lWantedSize)
 	{
 		long lChunkSize = ov_read(&movStreamHandle,
 								   mpPCMBuffer+lDataSize,
-								   mlBufferSize-lDataSize,
+								   lWantedSize-lDataSize,
 								   SYS_ENDIANNESS,
 								   2, 1, &mlCurrent_section);
 
@@ -76,7 +81,10 @@ bool cOAL_OggStream::Stream(cOAL_Buffer* apDestBuffer)
 	}
 	// Bind the data to the Buffer Object
 	if(lDataSize) 
+	{
+		mCutoff.Process((int16_t*)mpPCMBuffer, (int)(lDataSize / (mlChannels*2)), mlChannels, mlFrequency);
 		apDestBuffer->Feed(mpPCMBuffer, lDataSize, fStartTime);
+	}
 	else 
 		mbEOF = true;
 

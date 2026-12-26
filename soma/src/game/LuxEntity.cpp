@@ -193,6 +193,16 @@ void iLuxEntity::RunInteractCallbackFunc()
 
 //-----------------------------------------------------------------------
 
+void iLuxEntity::SetBlocksLineOfSight(const tString& asValue)
+{
+	const tString sLow = cString::ToLowerCase(asValue);
+	if(sLow == "materialbased")						mBlocksLineOfSight = eLuxBlocksLineOfSight_MaterialBased;
+	else if(sLow == "true" || sLow == "always")		mBlocksLineOfSight = eLuxBlocksLineOfSight_Always;
+	else if(sLow == "false" || sLow == "off")		mBlocksLineOfSight = eLuxBlocksLineOfSight_Never;
+}
+
+//-----------------------------------------------------------------------
+
 void iLuxEntity::SetActive(bool abX)
 {
 	if(mbActive == abX) return;
@@ -675,7 +685,7 @@ void iLuxEntity::SaveToSaveData(iLuxEntity_SaveData* apSaveData)
 	kCopyToVar(apSaveData, mfLookAtDelay);
 	kCopyToVar(apSaveData, mfLookAtDelayCount);
 
-	apSaveData->mvConnections.Resize(mvConnections.size());
+	apSaveData->mvConnections.resize(mvConnections.size());
     for(size_t i=0; i<mvConnections.size();++i)
 	{
 		apSaveData->mvConnections[i].FromConnection(mvConnections[i]);
@@ -687,7 +697,7 @@ void iLuxEntity::SaveToSaveData(iLuxEntity_SaveData* apSaveData)
 		cLuxCollideCallback_SaveData saveCallback;
 		saveCallback.FromCallback(pCallback);
 
-		apSaveData->mlstCollideCallbacks.Add(saveCallback);
+		apSaveData->mlstCollideCallbacks.push_back(saveCallback);
 	}
 }
 
@@ -731,18 +741,16 @@ void iLuxEntity::LoadFromSaveData(iLuxEntity_SaveData* apSaveData)
 void iLuxEntity::SetupSaveData(iLuxEntity_SaveData *apSaveData)
 {
 	STLDeleteAll(mvConnections);
-	mvConnections.resize(apSaveData->mvConnections.Size());
-	for(size_t i=0; i<apSaveData->mvConnections.Size();++i)
+	mvConnections.resize(apSaveData->mvConnections.size());
+	for(size_t i=0; i<apSaveData->mvConnections.size();++i)
 	{
 		mvConnections[i] = hplNew( cLuxEntityConnection, () );
 		apSaveData->mvConnections[i].ToConnection(mvConnections[i], mpMap);
 	}
 
 	DestroyCollideCallbacks();
-	cContainerListIterator<cLuxCollideCallback_SaveData> it = apSaveData->mlstCollideCallbacks.GetIterator();
-	while(it.HasNext())
+	for(cLuxCollideCallback_SaveData& saveCallback : apSaveData->mlstCollideCallbacks)
 	{
-		cLuxCollideCallback_SaveData& saveCallback = it.Next();
 		cLuxCollideCallback *pCallback = hplNew(cLuxCollideCallback, ());
 		
 		saveCallback.ToCallback(mpMap, this, pCallback);

@@ -96,10 +96,6 @@ void cEditorWindowOptions::OnInitLayout()
 		mpInpDisplayGamma->SetLowerBound(true, 0.3f);
 		mpInpDisplayGamma->SetUpperBound(true, 2.0f);
 		mpInpDisplayGamma->SetDecimals(2);
-
-		// No renderer-backend control here: the lit backend is switched live
-		// from a viewport's View > Render mode menu, which also writes the
-		// "RendererBackend" setting so the next launch matches.
 	}
 
 	/////////////////////////////////////////////////////////

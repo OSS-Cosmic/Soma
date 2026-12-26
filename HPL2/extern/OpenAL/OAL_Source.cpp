@@ -24,6 +24,8 @@
 
 #include "system/String.h"
 #include "system/LowLevelSystem.h"
+#include "OpenAL/OAL_Stream.h"
+#include <AL/alext.h>
 
 
 //--------------------------------------------------------------------------------
@@ -43,6 +45,7 @@ cOAL_Source::cOAL_Source(cOAL_SourceManager *apSourceManager, int alId, int alSe
 																					  mbPaused(false), 
 																					  mbNeedsReset(true),
 																					  mpFilter(NULL),
+																					  mpSendFilter(NULL),
 																					  mpDirectFilter(NULL)
 {
 	LogMsg("",eOAL_LogVerbose_High, eOAL_LogMsg_Info, "", "cOAL_Source constructor called...\n" );
@@ -62,6 +65,11 @@ cOAL_Source::cOAL_Source(cOAL_SourceManager *apSourceManager, int alId, int alSe
 			cOAL_SourceSend* pSend = hplNew(cOAL_SourceSend, ());
 			mvSends.push_back(pSend);
 		}
+	}
+	if(gpDevice->IsEFXActive())
+	{
+		mpFilter = hplNew(cOAL_Filter, ());
+		mpSendFilter = hplNew(cOAL_Filter, ());
 	}
 
 	// This resets the source
@@ -98,6 +106,8 @@ cOAL_Source::~cOAL_Source()
 		LogMsg("",eOAL_LogVerbose_High, eOAL_LogMsg_Info, "Destroying Filter...\n" );
 		hplDelete(mpFilter);
 		mpFilter = NULL;
+		hplDelete(mpSendFilter);
+		mpSendFilter = NULL;
 	}
 	
 	if(mvSends.empty()==false)
@@ -507,9 +517,14 @@ void cOAL_Source::Stop ( bool abRemove )
 		SetFilterGainHF(1);
 		SetFilterGainLF(1);
 		SetFilterType(eOALFilterType_Null);
+		mpSendFilter->SetType(eOALFilterType_LowPass);
+		mpSendFilter->SetGain(1);
+		mpSendFilter->SetGainHF(1);
 		for(int i=0; i<(int)mvSends.size(); ++i)
 			SetAuxSend(i,NULL,NULL);
 	}
+	SetSpatialized(false);
+	SetRadius(0);
 	mlPriority = 255;
 	mbPaused = false;
 	mbPlaying = false;
@@ -861,6 +876,54 @@ void cOAL_Source::SetFilterGainLF(float afGainLF)
 
 //--------------------------------------------------------------------------------
 
+void cOAL_Source::SetSendGain(float afGain)
+{
+	if (!gpDevice->IsEFXActive() || mvSends.empty())
+		return;
+
+	mpSendFilter->SetGain(afGain);
+	SetAuxSendFilter(0, mpSendFilter);
+}
+
+//--------------------------------------------------------------------------------
+
+void cOAL_Source::SetSpatialized(bool abX)
+{
+	DEF_FUNC_NAME("cOAL_Source::SetSpatialized()");
+	FUNC_USES_AL;
+
+	static const bool bSupported = alIsExtensionPresent("AL_SOFT_source_spatialize")==AL_TRUE;
+	if(bSupported) RUN_AL_FUNC(alSourcei(mlObjectId, AL_SOURCE_SPATIALIZE_SOFT, abX ? AL_TRUE : AL_AUTO_SOFT));
+}
+
+//--------------------------------------------------------------------------------
+
+void cOAL_Source::SetRadius(float afRadius)
+{
+	DEF_FUNC_NAME("cOAL_Source::SetRadius()");
+	FUNC_USES_AL;
+
+	static const bool bSupported = alIsExtensionPresent("AL_EXT_SOURCE_RADIUS")==AL_TRUE;
+	if(bSupported) RUN_AL_FUNC(alSourcef(mlObjectId, AL_SOURCE_RADIUS, afRadius));
+}
+
+//--------------------------------------------------------------------------------
+
+void cOAL_Source::SetStreamCutoffs(float afLowPass, float afHighPass)
+{
+	if(mpAudioData && mpAudioData->GetType()==eOAL_AudioDataType_Stream)
+	{
+		cOAL_Stream* pStream = static_cast<cOAL_Stream*>(mpAudioData);
+		const bool bWasActive = pStream->HasCutoffs();
+		pStream->SetCutoffs(afLowPass, afHighPass);
+		// Not started yet: what is already buffered was not filtered.
+		if(bWasActive==false && pStream->HasCutoffs() && (mbPaused || mbPlaying==false) && pStream->GetProcessedBuffersTime()==0)
+			pStream->Seek(0);
+	}
+}
+
+//--------------------------------------------------------------------------------
+
 void cOAL_Source::SetFilterEnabled(bool abEnabled, int alFlags)
 {
 	if(!gpDevice->IsEFXActive())
@@ -886,7 +949,7 @@ void cOAL_Source::SetFilterEnabled(bool abEnabled, int alFlags)
 
 void cOAL_Source::UpdateFiltering()
 {
-	SetFilterEnabled(true, 0x3);
+	SetFilterEnabled(true, 0x1);
 }
 
 //--------------------------------------------------------------------------------

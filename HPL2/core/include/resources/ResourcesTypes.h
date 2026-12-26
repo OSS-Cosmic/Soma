@@ -78,12 +78,16 @@ namespace hpl {
 
 	//-------------------------------------------------------
 
+	class cParticleSystem;
+
 	// Billboard with a ConnectLight attribute, resolved once all of a file's
 	// objects exist. The light tints the billboard by its diffuse colour.
+	// Particle systems use the same list: mpParticleSystem is set instead.
 	class cEFL_LightBillboardConnection
 	{
 	public:
-		int msBillboardID;
+		int msBillboardID = -1;
+		cParticleSystem *mpParticleSystem = nullptr;
 		tString msLightName;
 	};
 

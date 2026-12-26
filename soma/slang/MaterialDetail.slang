@@ -12,9 +12,9 @@
 //
 // The detail colour is linear data (UNORM view) and multiplies the already
 // linear albedo, as the retail shader did with hardware sRGB decode on the
-// base map. Each renderer samples with its own LOD scheme, so this module
+// base map. Each caller samples with its own LOD scheme, so this module
 // provides the weights, UV, LOD offset and the blend math; the call sites do
-// the sampling (Grad in Standard, ray-cone LOD in Hybrid).
+// the sampling (Grad in the raster passes).
 
 import SceneTypes;
 import NormalMap;

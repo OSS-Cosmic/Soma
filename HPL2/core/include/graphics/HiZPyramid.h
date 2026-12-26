@@ -21,8 +21,7 @@ class cGraphics;
 // chain each frame and a frame still in flight must not have its pyramid
 // overwritten.
 //
-// This lives outside either viewport state so both the Standard and the Hybrid
-// renderer can own one without duplicating the allocation and teardown.
+// Kept outside the viewport state so allocation and teardown stay in one place.
 struct HiZPyramid {
   static constexpr uint32_t kMaxMips = 13;
 

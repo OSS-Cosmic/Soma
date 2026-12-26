@@ -145,6 +145,15 @@ enum eLuxPropType
 	eLuxPropType_LastEnum
 };
 
+enum eLuxBlocksLineOfSight
+{
+	eLuxBlocksLineOfSight_Never,
+	eLuxBlocksLineOfSight_MaterialBased, // only if its mesh has a solid material
+	eLuxBlocksLineOfSight_Always
+};
+
+//----------------------------------------------
+
 enum eLuxAreaType
 {
 	eLuxAreaType_Script,
@@ -390,6 +399,13 @@ enum eLuxAction
 	eLuxAction_Right,
 	eLuxAction_Left,
 
+	// Scripts get the actions of one key in this order. Crouch comes before Attack
+	// (InteractCancel) as in retail: both are on the gamepad's B, and a state that
+	// ends on the second has already swallowed the first.
+	eLuxAction_Jump,
+	eLuxAction_Crouch,
+	eLuxAction_Run,
+
 	eLuxAction_LeanRight,
 	eLuxAction_LeanLeft,
 	eLuxAction_Lean,
@@ -401,10 +417,6 @@ enum eLuxAction
 	eLuxAction_Holster,
 	eLuxAction_Lantern,
 	
-	eLuxAction_Run,
-	eLuxAction_Jump,
-	eLuxAction_Crouch,
-
 	eLuxAction_ZoomIn,
 	eLuxAction_ZoomOut,
 
@@ -656,6 +668,9 @@ public:
 
 	virtual int GetBodyNum()=0;
 	virtual iPhysicsBody* GetBody(int alIdx)=0;
+	// The bodies collision callbacks test; an agent has its character body here.
+	virtual int GetCollideBodyNum(){ return GetBodyNum(); }
+	virtual iPhysicsBody* GetCollideBody(int alIdx){ return GetBody(alIdx); }
 	
 	void CheckCollisionCallback(const tString& asName, cLuxMap *apMap);
 	bool CheckEntityCollision(iLuxEntity*apEntity, cLuxMap *apMap);

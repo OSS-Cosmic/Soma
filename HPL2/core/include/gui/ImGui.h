@@ -10,6 +10,7 @@
 #pragma once
 
 #include "gui/ImGuiNavigation.h"
+#include "gui/ImGuiTimers.h"
 #include "gui/ImGuiTypes.h"
 #include "gui/GuiTypes.h"
 #include "graphics/Image.h"
@@ -73,7 +74,7 @@ namespace hpl {
 		template <class A> void SerializeState(A& ar)
 		{
 			ar.Var("Int", m_mapInt); ar.Var("Float", m_mapFloat); ar.Var("Vec", m_mapVec); ar.Var("Color", m_mapColor);
-			ar.Var("Fades", m_mapFades); ar.Var("Oscillate", m_mapOscillate); ar.Var("Timers", m_mapTimers);
+			ar.Var("Fades", m_mapFades); ar.Var("Oscillate", m_mapOscillate); ar.Var("TimerList", mTimers.GetList());
 		}
 		void SetStateInt(uint64_t alId, int alVal) { m_mapInt[alId] = alVal; }
 		void SetStateFloat(uint64_t alId, float afVal) { m_mapFloat[alId] = afVal; }
@@ -143,6 +144,7 @@ namespace hpl {
 		bool PrevBecameInFocus() { return mPrev.mbBecameInFocus; }
 		bool PrevWasInFocus() { return mPrev.mbWasInFocus; }
 		bool PrevMouseOver() { return mPrev.mbMouseOver; }
+		/** The user just changed the value of the widget (not set for every frame it is drawn). */
 		bool PrevUpdated() { return mPrev.mbUpdated; }
 		void ClearPrevData() { mPrev = cPrevData(); }
 
@@ -313,6 +315,7 @@ namespace hpl {
 			int mlType = 0; // 0 float, 1 vector, 2 color
 			cColor mStart, mGoal;
 			float mfTime = 0, mfElapsed = 0;
+			bool mbOver = false; // reached the goal this frame; End() removes it
 			eEasing mEasing = eEasing_Linear;
 			template <class A> void SerializeState(A& ar)
 			{
@@ -337,6 +340,7 @@ namespace hpl {
 		void DrawText(const tWString& asText, const cImGuiFont& aFont, const cVector3f& avPos, const cVector2f& avSize, eFontAlign aAlign, const cColor& aCol, float afSizeMul);
 		void DrawRawGfx(cGuiGfxElement* apGfx, const cImGuiGfx& aGfx, const cVector3f& avPos, const cVector2f& avSize, const cColor& aCol);
 		void ApplyFade(uint64_t alId, cFade& aFade);
+		void StartFade(uint64_t alId, int alType, const cColor& aStart, const cColor& aGoal, float afTime, eEasing aType);
 
 		tString msName;
 		cGui* mpGui;
@@ -374,7 +378,8 @@ namespace hpl {
 		std::map<uint64_t, cColor> m_mapColor;
 		std::map<uint64_t, cFade> m_mapFades;
 		std::map<uint64_t, float> m_mapOscillate;
-		std::map<uint64_t, float> m_mapTimers;
+		std::set<uint64_t> m_setOscillateUsed; // asked for this frame
+		cImGuiTimers mTimers;
 
 		cModifiers mMods;
 		std::vector<cModifiers> mvModStack;
@@ -396,6 +401,8 @@ namespace hpl {
 			tWString msText;
 			cVector3f mvPos;
 			cVector2f mvSize;
+			cVector2f mvUVMin = 0;
+			cVector2f mvUVMax = 1;
 			cColor mColor;
 			eGuiMaterial mMaterial;
 			eFontAlign mAlign = eFontAlign_Left;

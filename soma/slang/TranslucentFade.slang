@@ -1,4 +1,4 @@
-// SOMA (HPL3) translucent opacity fades shared by the Standard and Hybrid
+// SOMA (HPL3) translucent opacity fades shared by the Standard
 // translucent mesh and particle passes. Ported from the retail
 // deferred_transparent_frag (SoftParticle) and deferred_base_vtx (AngleFade).
 // FogWeight scales the fog amount (translucentApplyFog); the retail engine fed

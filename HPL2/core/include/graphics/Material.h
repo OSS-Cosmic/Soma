@@ -105,6 +105,7 @@ struct MaterialDiffuseSolid final {
   SharedResourceHandle<Image> m_nmapBottom;
   SharedResourceHandle<Image> m_specularTop;
   SharedResourceHandle<Image> m_specularBottom;
+  SharedResourceHandle<Image> m_translucency;
 
   float m_heightMapScale = 0.05f;
   float m_heightMapBias = 0.0f;
@@ -143,6 +144,8 @@ struct MaterialTranslucent final {
   bool m_refraction = false; // authored value (round-tripped to XML)
   bool m_refractionEdgeCheck = true;
   bool m_refractionNormals = true;
+  bool m_refractionAlphaBlend = false;    // the offset follows the alpha
+  bool m_affectedByDepthOfField = true;   // false: drawn after the blur
   bool m_isAffectedByLightLevel = false;
   bool m_diffuseIsMask = false;
   bool m_smoothHalo = false;
@@ -199,6 +202,8 @@ struct MaterialDecal final {
   SharedResourceHandle<Image> m_nmap;
   SharedResourceHandle<Image> m_specular;
   SharedResourceHandle<Image> m_detailDiffuse;
+  SharedResourceHandle<Image> m_height; // parallax
+  float m_heightMapScale = 0.05f;
   float m_detailUvMulX = 4.0f;
   float m_detailUvMulY = 4.0f;
   float m_detailWeight = 1.0f;
@@ -417,11 +422,26 @@ public:
     mfForceFieldMul = mul;
     mfForceFieldMax = maximum;
   }
+  // SOMA Sway* variables: vertices move with the current. Weighted by the
+  // alpha of the Height texture when there is one.
+  struct cSway {
+    bool mbActive = false;
+    float mfFreq = 1, mfAmplitude = 0.1f, mfSpeed = 1, mfYFreqMul = 0;
+    cVector3f mvOctaveMuls = cVector3f(0.125f, 0.25f, 1.0f);
+    bool mbSingleDir = false;
+    cVector3f mvDir = cVector3f(0, 0, 1);
+    cVector3f mvSampleDir = cVector3f(1, 0, 0);
+  };
+  void SetSway(const cSway &sway) { mSway = sway; IncreaseGeneration(); }
+  const cSway &GetSway() const { return mSway; }
+  // True when the vertices move on their own, so per-frame data is needed.
+  bool HasVertexMotion() const { return mSway.mbActive || mbForceFieldAffected; }
   bool GetForceFieldAffected() const { return mbForceFieldAffected; }
   float GetForceFieldMul() const { return mfForceFieldMul; }
   float GetForceFieldMax() const { return mfForceFieldMax; }
 
 private:
+  cSway mSway;
   bool mbForceFieldAffected = false;
   float mfForceFieldMul = 0.3f, mfForceFieldMax = 0.6f;
   void UpdateAnimations(float afTimeStep);

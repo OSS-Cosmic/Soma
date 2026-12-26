@@ -780,6 +780,12 @@ bool cStandardRenderer::LoadData() {
 }
 
 void cStandardRenderer::DestroyData() {
+  if (mpGraphics) {
+    mpGraphics->graphicsDefer.push(m_aoFallbackView);
+    mpGraphics->graphicsDefer.push(m_aoFallbackTexture);
+  }
+  m_aoFallbackView = {};
+  m_aoFallbackTexture = {};
   if (m_translucent)
     m_translucent->SetLightLevelProbes(nullptr);
   if (m_particles)
@@ -1618,10 +1624,6 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       state->renderTargetView[index].isEmpty() ||
       state->depthView[index].isEmpty())
     return;
-  static bool sLoggedD3D12MrtVerification = false;
-  if (!sLoggedD3D12MrtVerification) {
-    sLoggedD3D12MrtVerification = true;
-  }
 
   // Publish exactly the matrices used by the raster pass.
   const uint32_t jitterPhaseCount = viewport->GetTemporalJitterPhaseCount();
@@ -1630,7 +1632,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
           ? hpl::TemporalJitter{}
           : hpl::TemporalPendingJitter(state->temporal, jitterPhaseCount);
 
-  // TemporalFrameDesc stores raw pointers, so these column-major copies must outlive TemporalBeginFrame (as in Hybrid).
+  // TemporalFrameDesc stores raw pointers, so these column-major copies must outlive TemporalBeginFrame.
   const cMatrixf frustumViewMat = apFrustum->GetViewMatrix().GetTranspose();
   const cMatrixf frustumProjMat =
       apFrustum->GetProjectionMatrix().GetTranspose();
@@ -1642,8 +1644,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   temporalDesc.renderHeight = state->height;
   temporalDesc.jitterPixels[0] = pendingJitter.x;
   temporalDesc.jitterPixels[1] = pendingJitter.y;
-  // Camera cuts / teleports request a history reset on the viewport; Hybrid
-  // consumes the same flag.
+  // Camera cuts / teleports request a history reset on the viewport.
   temporalDesc.forceHistoryReset = viewport->ConsumeTemporalHistoryReset();
 
   const hpl::TemporalFrameSnapshot temporalFrame =
@@ -1658,6 +1659,11 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   rasterProjection.FromTranspose(temporalFrame.projMat);
   const cMatrixf occlusionViewProjection =
       cMath::MatrixMul(rasterProjection, apFrustum->GetViewMatrix());
+  // Unjittered, for the cull tiles' frustum planes. Row-major, as
+  // StandardExtractFrustumPlanes reads it -- not the transposed copy the
+  // shaders take.
+  const cMatrixf cullViewProjection = cMath::MatrixMul(
+      apFrustum->GetProjectionMatrix(), apFrustum->GetViewMatrix());
 
   uint32_t drawCount = 0;
   RISegmentReq req = {};
@@ -1692,31 +1698,35 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   // camera cannot overwrite this pane's model/UV/material record mid-frame.
   const uint32_t paneSalt =
       hash_u64(HASH_INITIAL_VALUE, reinterpret_cast<uintptr_t>(viewport));
+  // Material ids for the opaque, mesh decal and decal glass submissions. Only
+  // reuse within this uninterrupted draw. A new frame must pin textures again,
+  // and another viewport may have edited the material.
+  struct MaterialCacheEntry {
+    cMaterial *material;
+    uint32_t generation, id;
+  };
+  std::array<MaterialCacheEntry, 2048> materialCache{};
+  uint32_t materialSubmissions = 0;
+  const auto submitMaterialCached = [&](cMaterial *mat) -> uint32_t {
+    auto &entry = materialCache[mat->GetUniqueCookie() % materialCache.size()];
+    if (entry.material != mat || entry.generation != mat->Generation()) {
+      entry = {mat, mat->Generation(),
+               mpGraphics->globalset
+                   ->submitMaterial(
+                       cntx, mat, static_cast<uint32_t>(mpGraphics->frameIndex))
+                   .materialId};
+      ++materialSubmissions;
+    }
+    return entry.id;
+  };
   TracyCZoneN(tzCommands, "Standard: write draw commands", 1);
   if (indirect && mpGraphics->globalset) {
     const auto frame = static_cast<uint32_t>(mpGraphics->frameIndex);
     {
       ZoneScopedN("Standard: submit opaque materials");
-      // Only reuse within this uninterrupted draw. A new frame must pin
-      // textures again, and another viewport may have edited the material.
-      struct Entry {
-        cMaterial *material;
-        uint32_t generation, id;
-      };
-      std::array<Entry, 2048> cache{};
-      uint32_t submissions = 0;
-      for (auto &draw : m_solidDraws) {
-        cMaterial *mat = draw.material;
-        auto &entry = cache[mat->GetUniqueCookie() % cache.size()];
-        if (entry.material != mat || entry.generation != mat->Generation()) {
-          entry = {mat, mat->Generation(),
-                   mpGraphics->globalset->submitMaterial(cntx, mat, frame)
-                       .materialId};
-          ++submissions;
-        }
-        draw.materialId = entry.id;
-      }
-      ZoneValue(submissions);
+      for (auto &draw : m_solidDraws)
+        draw.materialId = submitMaterialCached(draw.material);
+      ZoneValue(materialSubmissions);
     }
 
     ZoneScopedN("Standard: submit opaque objects");
@@ -1729,15 +1739,17 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       const hash_t key = hash_u64(HASH_INITIAL_VALUE, o->GetUniqueCookie());
       const hash_t cookie = hash_u32(key, paneSalt);
       uint32_t slot;
+      uint32_t instanceCopies = 0; // both sides of every copy
       if (o->GetRenderType() == eRenderableType_SubMesh &&
-          !mat->HasUvAnimation() && !mat->GetForceFieldAffected()) {
+          !mat->HasUvAnimation() && !mat->HasVertexMotion()) {
         slot = mpGraphics->globalset->submitOpaqueMesh(cookie, frame, vb, *o,
                                                        draw.materialId);
       } else {
         ObjectSubmitDesc object = BuildStandardObjectDesc(*o, draw.materialId);
         object.uvMatrix = mat->GetUvMatrix();
-        if (mat->GetForceFieldAffected())
+        if (mat->HasVertexMotion())
           apWorld->FillForceFieldData(object, mat, o->GetBoundingVolume());
+        instanceCopies = object.instances.mlCount * 2;
         slot = mpGraphics->globalset->submitObject(cookie, frame, vb, object,
                                                    kSubmitData | kSubmitVertex |
                                                        kSubmitIndex);
@@ -1747,7 +1759,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
 
       const int indexCount = vb->GetIndexNum();
       const uint32_t vertexCount =
-          indexCount > 0 ? indexCount : vb->GetVertexNum();
+          (indexCount > 0 ? indexCount : vb->GetVertexNum()) *
+          (instanceCopies ? instanceCopies : 1u);
       if (cameraCullReady) {
         StandardCullCandidate candidate{};
         if (auto *bounds = o->GetBoundingVolume()) {
@@ -1809,7 +1822,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   // upscaling. Only the material mip bias consumes it, and only a prepared
   // provider earns it: DevRenderScale is a plain stretch with no jittered
   // subpixel accumulation to pay for the vendor formula's -1.0, so it reports
-  // no display extent and biases nothing (same rule as Hybrid).
+  // no display extent and biases nothing.
   const cVector2l displayExtent = viewport->GetDisplayExtent();
   const bool temporalProviderPrepared = viewport->IsTemporalProviderPrepared();
   const uint32_t biasDisplayExtentX =
@@ -1878,26 +1891,18 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     appendColorBarrier(state->shadingNormalTexture[index].Get());
     appendColorBarrier(state->surfaceTexture[index].Get());
   }
-  if (packedVisibility && !state->visibilityTexture[index].isEmpty()) {
+  // The packed path first writes the material colour in the reconstruct pass,
+  // which makes it an attachment itself.
+  if (packedVisibility)
     appendColorBarrier(state->visibilityTexture[index].Get());
-    appendColorBarrier(state->materialColorTexture[index].Get());
-  }
   appendColorBarrier(state->velocityTexture[index].Get());
-  HPL_Assert(barrierCount == (packedVisibility ? 5u : 8u));
+  HPL_Assert(barrierCount == (packedVisibility ? 4u : 8u));
   for (uint32_t i = 0; i < barrierCount; ++i)
     HPL_Assert(barriers[i].texture != nullptr);
   mpGraphics->primary.cmds[0].vk_d3d12_textureBarriers<8>(barrierCount,
                                                           barriers);
 
-  RIRenderingAttachment color = {};
-  color.view = *state->renderTargetAttachmentView[index];
-  color.loadOp = RI_ATTACHMENT_LOAD_OP_CLEAR;
-  color.storeOp = RI_ATTACHMENT_STORE_OP_STORE;
   const cColor clear = apSettings ? apSettings->mClearColor : cColor(0, 0);
-  color.clearValue.color[0] = clear.r;
-  color.clearValue.color[1] = clear.g;
-  color.clearValue.color[2] = clear.b;
-  color.clearValue.color[3] = clear.a;
 
   RIRenderingAttachment depth = {};
   depth.view = *state->depthView[index];
@@ -1919,25 +1924,19 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     colors[0].view = *state->materialColorAttachmentView[index];
   }
   if (packedVisibility) {
-    colors[1].view = *state->materialColorAttachmentView[index];
+    colors[1].view = *state->velocityAttachmentView[index];
   } else {
     colors[1].view = *state->positionAttachmentView[index];
     colors[2].view = *state->normalAttachmentView[index];
     colors[3].view = *state->shadingNormalAttachmentView[index];
     colors[4].view = *state->surfaceAttachmentView[index];
-  }
-  if (packedVisibility) {
-    colors[2].view = *state->velocityAttachmentView[index];
-  } else {
     colors[5].view = *state->velocityAttachmentView[index];
   }
-  for (uint32_t i = 0; i < (packedVisibility ? 2u : 5u); ++i) {
+  begin.colorCount = packedVisibility ? 2 : 6;
+  for (uint32_t i = 0; i < begin.colorCount; ++i) {
     colors[i].loadOp = RI_ATTACHMENT_LOAD_OP_CLEAR;
     colors[i].storeOp = RI_ATTACHMENT_STORE_OP_STORE;
   }
-  colors[packedVisibility ? 2 : 5].loadOp = RI_ATTACHMENT_LOAD_OP_CLEAR;
-  colors[packedVisibility ? 2 : 5].storeOp = RI_ATTACHMENT_STORE_OP_STORE;
-  begin.colorCount = packedVisibility ? 3 : 6;
   begin.colors = colors;
   begin.depthStencil = &depth;
   gpuSection("Standard.gbuffer.phase1");
@@ -1957,11 +1956,6 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         m_cullCameraSegment.request(mpGraphics->frameIndex, 1, &cameraReq) &&
         m_occlusionCullGroupSegment.request(mpGraphics->frameIndex, groupCount,
                                             &cameraGroupReq)) {
-      // Row-major, as StandardExtractFrustumPlanes and standardCullProjectAabb
-      // both read it -- not the transposed dump the shaders take.
-      const cMatrixf viewProjection = cMath::MatrixMul(
-          apFrustum->GetProjectionMatrix(), apFrustum->GetViewMatrix());
-
       auto *cameraSlot = reinterpret_cast<StandardCullCamera *>(
           static_cast<uint8_t *>(m_cullCameraBuffer.mappedAddress) +
           cameraReq.elementOffset * sizeof(StandardCullCamera));
@@ -1977,7 +1971,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
           static_cast<uint8_t *>(m_occlusionCullTileBuffer.mappedAddress) +
           cameraTileReq.elementOffset * sizeof(StandardCullTile));
       StandardCullTile tile{};
-      StandardExtractFrustumPlanes(viewProjection.v, tile.planes);
+      StandardExtractFrustumPlanes(cullViewProjection.v, tile.planes);
       tile.planeCount = 6u;
       tile.variabilityMask =
           kStandardCullVariabilityStatic | kStandardCullVariabilityDynamic;
@@ -2052,34 +2046,30 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   mpGraphics->primary.cmds[0].mtl_beginRecording(&mpGraphics->device,
                                                       begin);
 
-  if (drawCount) {
-    if (packedVisibility) {
-      // Matches the packed begin above: visibility, material colour, velocity.
-      const RIGraphicsPipelineDesc pd = MakeGBufferMRTPipelineDesc(
-          cGraphics::VisibilityFormat, cGraphics::PogoColorFormat,
-          cGraphics::VelocityFormat, cGraphics::DepthFormat);
-      m_visibility->bindPipeline(&mpGraphics->device,
-                                 &mpGraphics->primary.cmds[0],
-                                 HASH_INITIAL_VALUE, "Standard.visibility", pd);
-      m_visibility->bindBindlessDescriptorSet(
-          &mpGraphics->primary.cmds[0], &mpGraphics->globalset->m_bindlessSet,
-          0);
-    } else {
-      const RIGraphicsPipelineDesc pd = MakeStandardReconstructPipelineDesc(
-          cGraphics::PogoColorFormat, RI_FORMAT_RGBA32_SFLOAT,
-          RI_FORMAT_RGBA32_SFLOAT, RI_FORMAT_RGBA32_SFLOAT,
-          cGraphics::VisibilityFormat, cGraphics::DepthFormat, true,
-          /*writesVelocity=*/true);
-      m_fallback->bindPipeline(&mpGraphics->device,
-                               &mpGraphics->primary.cmds[0], HASH_INITIAL_VALUE,
-                               "Standard.fallback", pd);
-      m_fallback->bindBindlessDescriptorSet(
-          &mpGraphics->primary.cmds[0], &mpGraphics->globalset->m_bindlessSet,
-          0);
-    }
-    (packedVisibility ? m_visibility : m_fallback)
-        ->bindDescriptors(&mpGraphics->device, &mpGraphics->primary.cmds[0],
-                          mpGraphics->frameIndex, &frameBinding, 1);
+  // One opaque phase inside the open G-buffer scope: `commandOffset` is the
+  // phase's range in the indirect ring.
+  const auto drawGBuffer = [&](RICmd *cmd, uint64_t commandOffset) {
+    RIProgram *program = packedVisibility ? m_visibility.get() : m_fallback.get();
+    // Matches the begin above: visibility + velocity, or the six fallback
+    // targets.
+    const RIGraphicsPipelineDesc pd =
+        packedVisibility
+            ? MakeGBufferMRTPipelineDesc(cGraphics::VisibilityFormat,
+                                         cGraphics::VelocityFormat,
+                                         cGraphics::DepthFormat)
+            : MakeStandardReconstructPipelineDesc(
+                  cGraphics::PogoColorFormat, RI_FORMAT_RGBA32_SFLOAT,
+                  RI_FORMAT_RGBA32_SFLOAT, RI_FORMAT_RGBA32_SFLOAT,
+                  cGraphics::VisibilityFormat, cGraphics::DepthFormat, true,
+                  /*writesVelocity=*/true);
+    program->bindPipeline(&mpGraphics->device, cmd, HASH_INITIAL_VALUE,
+                          packedVisibility ? "Standard.visibility"
+                                           : "Standard.fallback",
+                          pd);
+    program->bindBindlessDescriptorSet(
+        cmd, &mpGraphics->globalset->m_bindlessSet, 0);
+    program->bindDescriptors(&mpGraphics->device, cmd, mpGraphics->frameIndex,
+                             &frameBinding, 1);
     RIViewport vp;
     vp.x = 0;
     vp.y = float(state->height);
@@ -2092,13 +2082,14 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     sc.y = 0;
     sc.width = int16_t(state->width);
     sc.height = int16_t(state->height);
-    mpGraphics->primary.cmds[0].setViewport(&mpGraphics->device, vp);
-    mpGraphics->primary.cmds[0].setScissor(&mpGraphics->device, sc);
-    mpGraphics->primary.cmds[0].drawIndirect(
-        &mpGraphics->device, m_indirectDrawBuffer.gpu(),
-        req.elementOffset * sizeof(VkDrawIndirectCommand), drawCount,
-        sizeof(VkDrawIndirectCommand));
-  }
+    cmd->setViewport(&mpGraphics->device, vp);
+    cmd->setScissor(&mpGraphics->device, sc);
+    cmd->drawIndirect(&mpGraphics->device, m_indirectDrawBuffer.gpu(),
+                      commandOffset * sizeof(VkDrawIndirectCommand), drawCount,
+                      sizeof(VkDrawIndirectCommand));
+  };
+  if (drawCount)
+    drawGBuffer(&mpGraphics->primary.cmds[0], req.elementOffset);
 
   mpGraphics->primary.cmds[0].vk_d3d12_endRendering(&mpGraphics->device);
   mpGraphics->primary.cmds[0].mtl_endRecording(&mpGraphics->device);
@@ -2152,47 +2143,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       depth.loadOp = RI_ATTACHMENT_LOAD_OP_LOAD;
       cameraCmd->vk_d3d12_beginRendering(&mpGraphics->device, begin);
       cameraCmd->mtl_beginRecording(&mpGraphics->device, begin);
-      if (packedVisibility) {
-        const RIGraphicsPipelineDesc pd = MakeGBufferMRTPipelineDesc(
-            cGraphics::VisibilityFormat, cGraphics::PogoColorFormat,
-            cGraphics::VelocityFormat, cGraphics::DepthFormat);
-        m_visibility->bindPipeline(&mpGraphics->device, cameraCmd,
-                                   HASH_INITIAL_VALUE, "Standard.visibility",
-                                   pd);
-        m_visibility->bindBindlessDescriptorSet(
-            cameraCmd, &mpGraphics->globalset->m_bindlessSet, 0);
-      } else {
-        const RIGraphicsPipelineDesc pd = MakeStandardReconstructPipelineDesc(
-            cGraphics::PogoColorFormat, RI_FORMAT_RGBA32_SFLOAT,
-            RI_FORMAT_RGBA32_SFLOAT, RI_FORMAT_RGBA32_SFLOAT,
-            cGraphics::VisibilityFormat, cGraphics::DepthFormat, true,
-            /*writesVelocity=*/true);
-        m_fallback->bindPipeline(&mpGraphics->device, cameraCmd,
-                                 HASH_INITIAL_VALUE, "Standard.fallback", pd);
-        m_fallback->bindBindlessDescriptorSet(
-            cameraCmd, &mpGraphics->globalset->m_bindlessSet, 0);
-      }
-      (packedVisibility ? m_visibility : m_fallback)
-          ->bindDescriptors(&mpGraphics->device, cameraCmd,
-                            mpGraphics->frameIndex, &frameBinding, 1);
-      RIViewport vp;
-      vp.x = 0;
-      vp.y = float(state->height);
-      vp.width = float(state->width);
-      vp.height = -float(state->height);
-      vp.depthMin = 0;
-      vp.depthMax = 1;
-      RIRect sc;
-      sc.x = 0;
-      sc.y = 0;
-      sc.width = int16_t(state->width);
-      sc.height = int16_t(state->height);
-      cameraCmd->setViewport(&mpGraphics->device, vp);
-      cameraCmd->setScissor(&mpGraphics->device, sc);
-      cameraCmd->drawIndirect(&mpGraphics->device, m_indirectDrawBuffer.gpu(),
-                              phaseTwoReq.elementOffset *
-                                  sizeof(VkDrawIndirectCommand),
-                              drawCount, sizeof(VkDrawIndirectCommand));
+      drawGBuffer(cameraCmd, phaseTwoReq.elementOffset);
       cameraCmd->vk_d3d12_endRendering(&mpGraphics->device);
       cameraCmd->mtl_endRecording(&mpGraphics->device);
     }
@@ -2238,7 +2189,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   // G-buffer outputs are written at native extent, so downstream geometric
   // normal consumers and lighting have real surfaces in the barycentric path.
   if (packedVisibility && m_reconstruct && m_reconstructLoaded) {
-    RITextureBarrier reconInputs[6] = {};
+    // The hit image is already shader-readable (barrier above).
+    RITextureBarrier reconOutputs[5] = {};
     auto makeReconOutputBarrier = [](RITexture *texture,
                                      RIResourceState_e before,
                                      RIStageBits_e beforeStage) {
@@ -2246,26 +2198,22 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                               beforeStage, RI_STAGE_FRAGMENT,
                               RI_BARRIER_ASPECT_COLOR);
     };
-    reconInputs[0] = RITextureBarrier(
-        state->visibilityTexture[index].Get(),
-        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_RESOURCE_STATE_SHADER_RESOURCE,
-        RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR);
-    reconInputs[1] = makeReconOutputBarrier(
-        state->materialColorTexture[index].Get(),
-        RI_RESOURCE_STATE_RENDER_TARGET, RI_STAGE_FRAGMENT);
-    reconInputs[2] = makeReconOutputBarrier(state->positionTexture[index].Get(),
+    reconOutputs[0] = makeReconOutputBarrier(
+        state->materialColorTexture[index].Get(), RI_RESOURCE_STATE_UNDEFINED,
+        RI_STAGE_ALL_COMMANDS);
+    reconOutputs[1] = makeReconOutputBarrier(state->positionTexture[index].Get(),
                                             RI_RESOURCE_STATE_UNDEFINED,
                                             RI_STAGE_ALL_COMMANDS);
-    reconInputs[3] = makeReconOutputBarrier(state->normalTexture[index].Get(),
+    reconOutputs[2] = makeReconOutputBarrier(state->normalTexture[index].Get(),
                                             RI_RESOURCE_STATE_UNDEFINED,
                                             RI_STAGE_ALL_COMMANDS);
-    reconInputs[4] = makeReconOutputBarrier(
+    reconOutputs[3] = makeReconOutputBarrier(
         state->shadingNormalTexture[index].Get(), RI_RESOURCE_STATE_UNDEFINED,
         RI_STAGE_ALL_COMMANDS);
-    reconInputs[5] = makeReconOutputBarrier(state->surfaceTexture[index].Get(),
+    reconOutputs[4] = makeReconOutputBarrier(state->surfaceTexture[index].Get(),
                                             RI_RESOURCE_STATE_UNDEFINED,
                                             RI_STAGE_ALL_COMMANDS);
-    mpGraphics->primary.cmds[0].vk_d3d12_textureBarriers<6>(6, reconInputs);
+    mpGraphics->primary.cmds[0].vk_d3d12_textureBarriers<5>(5, reconOutputs);
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
         state->depthTextures[index].Get(), RI_RESOURCE_STATE_DEPTH_WRITE,
         RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT,
@@ -2282,7 +2230,10 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       mrt[i].loadOp = RI_ATTACHMENT_LOAD_OP_CLEAR;
       mrt[i].storeOp = RI_ATTACHMENT_STORE_OP_STORE;
     }
-    mrt[0].clearValue = color.clearValue;
+    mrt[0].clearValue.color[0] = clear.r;
+    mrt[0].clearValue.color[1] = clear.g;
+    mrt[0].clearValue.color[2] = clear.b;
+    mrt[0].clearValue.color[3] = clear.a;
     RIBeginRenderingDesc reconBegin = {};
     reconBegin.renderArea.width = static_cast<int16_t>(state->width);
     reconBegin.renderArea.height = static_cast<int16_t>(state->height);
@@ -2400,8 +2351,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   // Type="Decal" meshes (dirt_floor / moist_wall / trails). The legacy
   // deferred renderer drew them into its albedo target (RendererDeferred.cpp
   // cmdBuildPrimaryGBuffer). Standard rasterizes them into multiply/add
-  // accumulators the light resolve folds into albedo, the same contract as the
-  // Hybrid composite. Empty lists use the identity in the resolve.
+  // accumulators the light resolve folds into albedo. Empty lists use the identity in the resolve.
   uint32_t meshDecalMask = 0;
   {
     std::vector<iRenderable *> mulDecals, addDecals;
@@ -2433,11 +2383,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         cMaterial *mat = o->GetMaterial();
         auto *vb = static_cast<cVertexBuffer *>(o->GetVertexBuffer());
         vb->SubmitToGPU(&mpGraphics->device);
-        const uint32_t materialId =
-            mpGraphics->globalset
-                ->submitMaterial(cntx, mat,
-                                 static_cast<uint32_t>(mpGraphics->frameIndex))
-                .materialId;
+        const uint32_t materialId = submitMaterialCached(mat);
         if (materialId == UINT32_MAX)
           continue;
         ObjectSubmitDesc object;
@@ -2472,11 +2418,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         cMaterial *mat = o->GetMaterial();
         auto *vb = static_cast<cVertexBuffer *>(o->GetVertexBuffer());
         vb->SubmitToGPU(&mpGraphics->device);
-        const uint32_t materialId =
-            mpGraphics->globalset
-                ->submitMaterial(cntx, mat,
-                                 static_cast<uint32_t>(mpGraphics->frameIndex))
-                .materialId;
+        const uint32_t materialId = submitMaterialCached(mat);
         if (materialId == UINT32_MAX)
           continue;
         // Same slot and record as cStandardTranslucentPass, which submits this
@@ -2630,8 +2572,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         userSettings.ambientOcclusionStrength);
   }
   // From here on the render depth sits in SHADER_RESOURCE. Every exit must hand
-  // it back in DEPTH_ATTACHMENT_OPTIMAL, the same contract as
-  // cHybridRenderer::Draw: the viewport's post-translucence handlers
+  // it back in DEPTH_ATTACHMENT_OPTIMAL: the viewport's post-translucence handlers
   // (LuxEffectRenderer) load it as a writable attachment, and temporal
   // presentation takes DEPTH_WRITE as its entry state.
   auto handBackDepth = [&]() {
@@ -2644,11 +2585,10 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   // The light pass multiplies surface colour by AO, so whatever it samples must
   // read 1 where AO did not run. Record the fallback clear here, outside the
   // resolve render pass; the shader clamps its Load to the texture size.
-  RISharedPointer<RITexture> aoFallbackTexture;
-  RISharedPointer<RITextureView> aoFallbackView;
   gpuSection("Standard.aoFallback");
   const bool useAoFallback = !aoRendered || state->aoView[index].isEmpty();
-  if (useAoFallback) {
+  // Created and cleared once, then only ever read.
+  if (useAoFallback && m_aoFallbackView.isEmpty()) {
     RITextureDesc td{};
     td.type = RI_TEXTURE_2D;
     td.format = RI_FORMAT_R16_SFLOAT;
@@ -2661,34 +2601,34 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     td.usage = RI_USAGE_SHADER_RESOURCE | RI_USAGE_SHADER_RESOURCE_STORAGE |
                RI_USAGE_TRANSFER_DST;
     RITexture t = RITexture::create(&mpGraphics->device, td);
-    aoFallbackTexture = RISharedPointer<RITexture>(&mpGraphics->device, t);
-    if (!aoFallbackTexture.isEmpty()) {
-      NameStandardImage(mpGraphics, *aoFallbackTexture,
-                        "StandardRenderer.aoFallback");
+    RISharedPointer<RITexture> texture(&mpGraphics->device, t);
+    if (!texture.isEmpty()) {
+      NameStandardImage(mpGraphics, *texture, "StandardRenderer.aoFallback");
       RITextureViewDesc vd{};
       vd.viewType = RI_VIEWTYPE_SHADER_RESOURCE_2D;
       vd.format = RI_FORMAT_R16_SFLOAT;
       vd.mipNum = 1;
       vd.layerNum = 1;
-      RITextureView v = RITextureView::create(&mpGraphics->device,
-                                              aoFallbackTexture.Get(), vd);
-      aoFallbackView = RISharedPointer<RITextureView>(&mpGraphics->device, v);
-      RICmd &cmd = mpGraphics->primary.cmds[0];
-      RITextureBarrier toClear(aoFallbackTexture.Get(),
-                               RI_RESOURCE_STATE_UNDEFINED,
-                               RI_RESOURCE_STATE_CLEAR_STORAGE);
-      cmd.vk_d3d12_resourceBarrier<0, 0, 1>(0, nullptr, 0, nullptr, 1,
-                                            &toClear);
-      const float unoccluded[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-      cmd.clearStorageImage(&mpGraphics->device, aoFallbackTexture.Get(),
-                            unoccluded);
-      RITextureBarrier toRead(aoFallbackTexture.Get(),
-                              RI_RESOURCE_STATE_CLEAR_STORAGE,
-                              RI_RESOURCE_STATE_SHADER_RESOURCE);
-      cmd.vk_d3d12_resourceBarrier<0, 0, 1>(0, nullptr, 0, nullptr, 1, &toRead);
-      mpGraphics->graphicsDefer.push(aoFallbackTexture);
-      if (!aoFallbackView.isEmpty())
-        mpGraphics->graphicsDefer.push(aoFallbackView);
+      RITextureView v =
+          RITextureView::create(&mpGraphics->device, texture.Get(), vd);
+      RISharedPointer<RITextureView> view(&mpGraphics->device, v);
+      if (!view.isEmpty()) {
+        RICmd &cmd = mpGraphics->primary.cmds[0];
+        RITextureBarrier toClear(texture.Get(), RI_RESOURCE_STATE_UNDEFINED,
+                                 RI_RESOURCE_STATE_CLEAR_STORAGE);
+        cmd.vk_d3d12_resourceBarrier<0, 0, 1>(0, nullptr, 0, nullptr, 1,
+                                              &toClear);
+        const float unoccluded[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+        cmd.clearStorageImage(&mpGraphics->device, texture.Get(), unoccluded);
+        RITextureBarrier toRead(texture.Get(), RI_RESOURCE_STATE_CLEAR_STORAGE,
+                                RI_RESOURCE_STATE_SHADER_RESOURCE);
+        cmd.vk_d3d12_resourceBarrier<0, 0, 1>(0, nullptr, 0, nullptr, 1,
+                                              &toRead);
+        m_aoFallbackTexture = std::move(texture);
+        m_aoFallbackView = std::move(view);
+      } else {
+        mpGraphics->graphicsDefer.push(texture);
+      }
     }
   }
 
@@ -2735,14 +2675,19 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   RIProgram *lightingProgram =
       radianceCascadesRecorded ? m_lightingRc.get() : m_lighting.get();
 
-  // Bin this frame's local lights into the world light grid. The resolve walks
-  // the pixel's cell instead of every light; a grid that failed to build leaves
+  // The cascades list the lights around this camera for their own rays; the
+  // resolve and the translucents read the same lists. Otherwise bin this frame's
+  // local lights into the world light grid. The resolve walks the pixel's cell
+  // instead of every light; a grid that failed to build leaves
   // the resolve on its full-loop path (counts read 0 is NOT that path, so only
   // dispatch when the program exists and tell the shader through the counts).
-  bool lightGridBuilt = false;
+  eStandardLightGrid lightGrid =
+      radianceCascadesRecorded && state->radianceCascades->cacheValid
+          ? eStandardLightGrid_Cascades
+          : eStandardLightGrid_None;
   // The resolve shades every local light itself, with or without the cascades
   // (they only supply the lights' shadows).
-  if (m_lightGridLoaded && m_lightGrid) {
+  if (lightGrid == eStandardLightGrid_None && m_lightGridLoaded && m_lightGrid) {
     gpuSection("Standard.lightGrid");
     RICmd *cmd = &mpGraphics->primary.cmds[0];
     const hash_t kHash = hash_u32(HASH_INITIAL_VALUE, /*variant=*/0u);
@@ -2762,27 +2707,38 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     cmd->vk_d3d12_memoryBarrier({RI_RESOURCE_STATE_STORAGE_WRITE,
                                  RI_RESOURCE_STATE_STORAGE_READ,
                                  RI_STAGE_COMPUTE, RI_STAGE_FRAGMENT});
-    lightGridBuilt = true;
+    lightGrid = eStandardLightGrid_World;
   }
 
   gpuSection("Standard.lighting");
   // Resolve the reconstructed material inputs into the final HDR target.
   // The light buffers are immutable for this draw and are retired only after
   // the frame completes, allowing multiple panes and in-flight frames.
+  // The environment composite reads the resolve and writes the HDR target, so
+  // the resolve lands in the environment image when that pass will run; no
+  // copy back is needed. Without it the resolve writes the HDR target itself.
+  const bool environmentReady = m_environment && m_environment->LoadData() &&
+                                !state->environmentTexture[index].isEmpty();
+  RITexture *resolveTarget = environmentReady
+                                 ? state->environmentTexture[index].Get()
+                                 : state->renderTarget[index].Get();
   {
+    // Fully rewritten every frame, so the old contents are discarded.
+    if (environmentReady)
+      mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
+          resolveTarget, RI_RESOURCE_STATE_UNDEFINED,
+          RI_RESOURCE_STATE_RENDER_TARGET, RI_STAGE_ALL_COMMANDS,
+          RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR));
     RIRenderingAttachment output = {};
-    output.view = *state->renderTargetAttachmentView[index];
-    output.loadOp = RI_ATTACHMENT_LOAD_OP_CLEAR;
+    output.view = environmentReady
+                      ? *state->environmentAttachmentView[index]
+                      : *state->renderTargetAttachmentView[index];
+    // A full-screen triangle that writes every pixel.
+    output.loadOp = RI_ATTACHMENT_LOAD_OP_DONT_CARE;
     output.storeOp = RI_ATTACHMENT_STORE_OP_STORE;
     RIBeginRenderingDesc resolveBegin = {};
     resolveBegin.renderArea.width = static_cast<int16_t>(state->width);
     resolveBegin.renderArea.height = static_cast<int16_t>(state->height);
-#if (DEVICE_IMPL_D3D12)
-    if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
-      const RITextureView &v = output.view;
-      const D3D12_RESOURCE_DESC rd = v.d3d12.resource->GetDesc();
-    }
-#endif
     resolveBegin.colorCount = 1;
     resolveBegin.colors = &output;
     mpGraphics->primary.cmds[0].vk_d3d12_beginRendering(&mpGraphics->device,
@@ -2829,12 +2785,12 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                                    ? std::max(m_specularIntensity, 0.0f)
                                    : 1.0f;
     counts.decalSurface = decalsRendered ? 1u : 0u;
-    counts.useLightGrid = lightGridBuilt ? 1u : 0u;
+    counts.useLightGrid = lightGrid;
     counts.meshDecalMask = meshDecalMask;
     mpGraphics->UpdateFrameUBO(&countBinding.descriptor, &counts,
                                sizeof(counts));
     RITextureView *aoInput =
-        !useAoFallback ? state->aoView[index].Get() : aoFallbackView.Get();
+        !useAoFallback ? state->aoView[index].Get() : m_aoFallbackView.Get();
     if (!aoInput) {
       // Fallback allocation failed: never substitute an unrelated image. Skip
       // this frame's resolve rather than multiplying lighting by garbage.
@@ -2897,49 +2853,26 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     mpGraphics->primary.cmds[0].vk_d3d12_endRendering(&mpGraphics->device);
     mpGraphics->primary.cmds[0].mtl_endRecording(&mpGraphics->device);
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
-        RI_PogoShaderBarrier(state->renderTarget[index].Get(), false));
+        RI_PogoShaderBarrier(resolveTarget, false));
   }
 
   gpuSection("Standard.environment");
-  if (m_environment && m_environment->LoadData() &&
-      !state->environmentTexture[index].isEmpty()) {
-    mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
-        state->environmentTexture[index].Get(),
-        state->environmentInitialized[index] ? RI_RESOURCE_STATE_COPY_SRC
-                                             : RI_RESOURCE_STATE_UNDEFINED,
-        RI_RESOURCE_STATE_RENDER_TARGET, RI_STAGE_NONE, RI_STAGE_FRAGMENT,
-        RI_BARRIER_ASPECT_COLOR));
+  if (environmentReady) {
+    // The HDR target has been an attachment since the frame's first barrier.
     const bool environmentRendered = m_environment->Render(
         cntx, &mpGraphics->primary.cmds[0], mpGraphics->frameIndex,
-        state->width, state->height, state->renderTarget[index].Get(),
-        state->renderTargetView[index].Get(), state->positionView[index].Get(),
-        state->environmentAttachmentView[index].Get(), apWorld, &frameBinding);
+        state->width, state->height, state->environmentTexture[index].Get(),
+        state->environmentView[index].Get(), state->positionView[index].Get(),
+        state->renderTargetAttachmentView[index].Get(), apWorld,
+        &frameBinding);
+    mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
+        RI_PogoShaderBarrier(state->renderTarget[index].Get(), false));
     if (!environmentRendered) {
-      // Render returns before recording on failure; the resolved input is
-      // still shader-readable and no copy-destination transition occurred.
+      // Render returns before recording on failure, so the HDR target holds
+      // nothing this frame; it is still handed on in its shader-read state.
       handBackDepth();
       return;
     }
-    mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
-        state->environmentTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
-        RI_RESOURCE_STATE_COPY_SRC, RI_STAGE_FRAGMENT, RI_STAGE_COPY,
-        RI_BARRIER_ASPECT_COLOR));
-    mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
-        state->renderTarget[index].Get(), RI_RESOURCE_STATE_SHADER_RESOURCE,
-        RI_RESOURCE_STATE_COPY_DST, RI_STAGE_FRAGMENT, RI_STAGE_COPY,
-        RI_BARRIER_ASPECT_COLOR));
-    RIImageCopyDesc copy = {};
-    copy.width = state->width;
-    copy.height = state->height;
-    copy.depth = 1;
-    mpGraphics->primary.cmds[0].copyImage(
-        &mpGraphics->device, state->environmentTexture[index].Get(),
-        state->renderTarget[index].Get(), copy);
-    mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
-        state->renderTarget[index].Get(), RI_RESOURCE_STATE_COPY_DST,
-        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_COPY, RI_STAGE_FRAGMENT,
-        RI_BARRIER_ASPECT_COLOR));
-    state->environmentInitialized[index] = true;
   }
 
   if (cTemporalReactiveMask *reactiveMask =
@@ -2990,7 +2923,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         radianceCascadesRecorded ? state->radianceCascades.get() : nullptr;
     if (m_translucent) {
       m_translucent->SetIndirectLighting(giForPasses);
-      m_translucent->SetLightGridBuilt(lightGridBuilt);
+      m_translucent->SetLightGrid(lightGrid);
     }
     if (m_water)
       m_water->SetIndirectLighting(giForPasses);
@@ -3037,12 +2970,6 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
           m_occlusionCullGroupSegment.request(mpGraphics->frameIndex,
                                               worstCaseGroups, &groupReq);
       if (reserved) {
-        // Row-major, the order StandardExtractFrustumPlanes and
-        // standardCullProjectAabb both read. NOT the transposed
-        // copy the shaders get.
-        const cMatrixf viewProjection = cMath::MatrixMul(
-            apFrustum->GetProjectionMatrix(), apFrustum->GetViewMatrix());
-
         auto *cameraSlot = reinterpret_cast<StandardCullCamera *>(
             static_cast<uint8_t *>(m_cullCameraBuffer.mappedAddress) +
             cameraReq.elementOffset * sizeof(StandardCullCamera));
@@ -3058,7 +2985,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
             static_cast<uint8_t *>(m_occlusionCullTileBuffer.mappedAddress) +
             tileReq.elementOffset * sizeof(StandardCullTile));
         StandardCullTile tile{};
-        StandardExtractFrustumPlanes(viewProjection.v, tile.planes);
+        StandardExtractFrustumPlanes(cullViewProjection.v, tile.planes);
         tile.planeCount = 6u;
         // A camera tile keeps everything the frustum keeps; the variability
         // gate exists for lights, which choose which casters they accept.
@@ -3234,21 +3161,6 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     };
     std::vector<TranslucentRun> runs;
 
-    // Depth pyramid for the camera occlusion cull. Built here, after the
-    // opaque pass has finished writing depth and before anything translucent
-    // is recorded, so the pyramid the cull tests against is THIS frame's final
-    // opaque depth -- exact, with none of the temporal error a two-phase
-    // opaque cull has to carry.
-    //
-    // Depth is in SHADER_RESOURCE at this point (the barrier above leaves it
-    // there), which is what the build reads it as.
-    if (m_hiZ && m_hiZLoaded && !state->depthSampleView[index].isEmpty()) {
-      hiZBuilt =
-          m_hiZ->Build(&mpGraphics->primary.cmds[0], mpGraphics->frameIndex,
-                       state->hiZ, index, state->width, state->height,
-                       state->depthSampleView[index].Get());
-    }
-
     // Script depth of field (cWorld::SetDepthOfField*). A translucent leaves no
     // depth for the blur to read, so it is split around it as in retail
     // RenderTranslucent: the part beyond the focus range is drawn first and
@@ -3328,6 +3240,13 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
           before = (distance + radius - focusEnd) * focusScale > 0.f;
           after = (distance - radius - focusEnd) * focusScale < 1.f;
         }
+        cMaterial *material = object ? object->GetMaterial() : nullptr;
+        if (const auto *data = material ? std::get_if<MaterialTranslucent>(&material->Data())
+                                        : nullptr;
+            data && !data->m_affectedByDepthOfField) {
+          before = false; // sharp at any distance (cRenderList::AddObject)
+          after = true;
+        }
         // Water runs its own passes and cannot be split.
         if (isWater(object))
           before = !after;
@@ -3347,6 +3266,25 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     size_t meshRunCount = 0;
     for (const TranslucentRun &run : runs)
       meshRunCount += run.kind == TranslucentRun::Mesh ? 1 : 0;
+    // Depth pyramid for the camera occlusion cull. Built here, after the
+    // opaque pass has finished writing depth and before any translucent mesh
+    // is recorded, so the pyramid the cull tests against is THIS frame's final
+    // opaque depth -- exact, with none of the temporal error a two-phase
+    // opaque cull has to carry.
+    //
+    // Depth is in SHADER_RESOURCE at this point (the barrier above leaves it
+    // there), which is what the build reads it as.
+    //
+    // Only the mesh runs' cull reads it, so a frame without one skips the
+    // build.
+    if (meshRunCount > 0 && translucentReady && m_hiZ && m_hiZLoaded &&
+        !state->depthSampleView[index].isEmpty()) {
+      hiZBuilt =
+          m_hiZ->Build(&mpGraphics->primary.cmds[0], mpGraphics->frameIndex,
+                       state->hiZ, index, state->width, state->height,
+                       state->depthSampleView[index].Get());
+    }
+
     // Sized once: Prepared holds pointers that must not move.
     std::vector<cStandardTranslucentPass::Prepared> preparedRuns(meshRunCount);
     {

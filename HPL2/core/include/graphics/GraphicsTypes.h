@@ -72,17 +72,7 @@ namespace hpl {
 
 	//-----------------------------------------
 
-	enum eRendererBackend
-	{
-		eRendererBackend_RayTraced,
-		eRendererBackend_Standard,
-		eRendererBackend_LastEnum,
-	};
-
-	//-----------------------------------------
-
-	// Which RHI to bring up. A different axis from eRendererBackend, which picks
-	// the scene renderer (Standard vs RayTraced) on top of whichever RHI runs.
+	// Which RHI to bring up.
 	enum eRenderApiPreference
 	{
 		eRenderApiPreference_Auto,		// D3D12 where compiled in, else Vulkan
@@ -544,6 +534,7 @@ namespace hpl {
 		eMaterialTexture_NMapBottom,
 		eMaterialTexture_SpecularTop,
 		eMaterialTexture_SpecularBottom,
+		eMaterialTexture_Translucency,	// SOMA: how much light from behind shows through (alpha)
 		eMaterialTexture_LastEnum
 	};
 
@@ -630,10 +621,21 @@ namespace hpl {
 		eRenderableType_Dummy,
 		eRenderableType_Decal,
 		eRenderableType_ForceField,
+		eRenderableType_Undergrowth,
 		eRenderableType_LastEnum
 	};
 
 	//---------------------------------------
+
+	// An object drawn as many copies of its mesh. The handle points at the GPU
+	// records (cUndergrowthInstance) the vertex shader places them with.
+	struct cRenderableInstanceDraw
+	{
+		uint64_t mlHandle = 0;
+		uint32_t mlCount = 0;
+		float mfSubDivX = 1, mfSubDivY = 1;
+		float mfFadeStart = 0, mfFadeEnd = 0;
+	};
 
 	typedef tFlag tRenderableFlag;
 
@@ -702,7 +704,11 @@ namespace hpl {
 	enum eAnimationEventType
 	{
 		eAnimationEventType_PlaySound,
+		eAnimationEventType_CreateParticle,
 		eAnimationEventType_Step,
+		eAnimationEventType_Message,
+		eAnimationEventType_PlayLoopSound,
+		eAnimationEventType_StopLoopSound,
 		eAnimationEventType_LastEnum
 	};
 

@@ -1,6 +1,7 @@
 #pragma once
 #define RC_WRITE 1
 #include "RcCache.h"
+#include "RcLightList.h"
 
 // One fixed-point accumulation record and one packed history/merge record
 // per direction. The latter holds interval RGBA, merged RGB and quality.
@@ -27,7 +28,6 @@ void rcDirStore(uint i,uint4 v) { gRcDirections[i] = v; }
 void rcDirAdd(uint i,uint c,uint v) { InterlockedAdd(gRcDirections[i][c],v); }
 void rcDirAdd(uint i,uint c,uint v,out uint prior) { InterlockedAdd(gRcDirections[i][c],v,prior); }
 #endif
-[vk::binding(44,2)] RWStructuredBuffer<uint> gRcLights;
 [vk::binding(45,2)] RWStructuredBuffer<uint> gRcDispatch;
 // Rays handed out per base slot this frame (rcPixelRayClaim); index k of a probe's
 // R2 sequence, so rays from different pixels stay stratified.
@@ -45,31 +45,6 @@ void rcDirAdd(uint i,uint c,uint v,out uint prior) { InterlockedAdd(gRcDirection
 uint rcDirOffset(uint slot,uint c)
 {
     return rcDirectionStart(c,gRc.baseSlots)+(slot-rcSlotStart(c,gRc.baseSlots))*rcSide(c)*rcSide(c);
-}
-// The lights that can reach `pos` (RcTypes.h "Light lists per world cell").
-// full: every light of the world, 0..count-1; otherwise gRcLights[first+j].
-struct RcLightList { uint first; uint count; bool full; };
-RcLightList rcLightList(float3 pos, uint total)
-{
-    RcLightList list;
-    for (uint level = 0; level < kRcLightLevels; ++level)
-    {
-        int3 cell = int3(rcLightCellAxis(pos.x,gPerFrame.posW.x,level),
-                         rcLightCellAxis(pos.y,gPerFrame.posW.y,level),
-                         rcLightCellAxis(pos.z,gPerFrame.posW.z,level));
-        if (any(cell < 0) || any(cell >= 16)) continue;
-        uint offset = rcLightCellOffset(uint(cell.x),uint(cell.y),uint(cell.z),level);
-        uint count = gRcLights[offset];
-        if (count > rcLightLevelCapacity(level)) continue;
-        list.first = offset+1u;
-        list.count = count;
-        list.full = false;
-        return list;
-    }
-    list.first = 0u;
-    list.count = total;
-    list.full = true;
-    return list;
 }
 // Before a local light is loaded whole: is the surface inside its reach, and
 // not facing away from all of it. `reach` includes the emitter's own span.

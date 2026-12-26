@@ -147,6 +147,7 @@ namespace hpl {
 	void cOpenALSoundChannel::Set3D(bool ab3D)
 	{
 		mb3D = ab3D;		
+		OAL_Source_SetSpatialized ( mlChannel, ab3D );
 	}
 	
 	//-----------------------------------------------------------------------
@@ -272,6 +273,26 @@ namespace hpl {
 //			return;
         
 		OAL_Source_SetFilterGainHF(mlChannel, afGainHF);
+	}
+
+	void cOpenALSoundChannel::SetCutoffs(float afLowPass, float afHighPass)
+	{
+		OAL_Source_SetStreamCutoffs(mlChannel, afLowPass, afHighPass);
+	}
+
+	void cOpenALSoundChannel::SetReverbAmount(float afAmount)
+	{
+		// 0 to 1 is -100 to 0 dB, as retail sets the reverb level of an FMOD channel.
+		OAL_Source_SetSendGain(mlChannel, afAmount <= 0 ? 0 : pow(10.0f, (afAmount - 1.0f) * 5.0f));
+	}
+
+	void cOpenALSoundChannel::SetListenerDistance(float afDist)
+	{
+		if(mfSpeakerSpread <= 0) return;
+		const float fRadius = afDist * sin(cMath::Min(mfSpeakerSpread, kPif) * 0.5f);
+		if(cMath::Abs(fRadius - mfRadius) < 0.01f) return;
+		mfRadius = fRadius;
+		OAL_Source_SetRadius(mlChannel, fRadius);
 	}
 
 }

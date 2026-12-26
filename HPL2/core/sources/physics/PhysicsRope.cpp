@@ -119,20 +119,20 @@ namespace hpl {
 	{
 		mbHasUpdated = true;
 		
-		PreUpdate(afTimeStep);
-		if(mbSleeping)
+		if(mbPhysicsActive)
 		{
-			return;
+			PreUpdate(afTimeStep);
+			if(mbSleeping) return;
 		}
 
 		UpdateMotorAndAutoMove(afTimeStep);
-		UpdateMovement(afTimeStep);
+		if(mbPhysicsActive) UpdateMovement(afTimeStep);
 
 		UpdateAttachedParticlePositions(afTimeStep);
 
-		for(int i=0; i<mlMaxIterations; ++i)
+		if(mbPhysicsActive)
 		{
-			UpdateConstraints(afTimeStep);
+			for(int i=0; i<mlMaxIterations; ++i) UpdateConstraints();
 		}
 
 		UpdateAttachedBodies(afTimeStep);
@@ -144,7 +144,7 @@ namespace hpl {
 	{
 		if(mbSleeping) return;
 
-		CalculateSmoothPositions(afTimeStep);
+		CalculateSmoothPositions();
 	}
 	
 	//-----------------------------------------------------------------------
@@ -472,7 +472,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void iPhysicsRope::UpdateConstraints(float afTimeStep)
+	void iPhysicsRope::UpdateConstraints()
 	{
 		cVerletParticle *pPrevPart = NULL;
 		tVerletParticleListIt it = mlstParticles.begin();
@@ -509,7 +509,7 @@ namespace hpl {
 	
 	//-----------------------------------------------------------------------
 
-	void iPhysicsRope::CalculateSmoothPositions(float afTimeStep)
+	void iPhysicsRope::CalculateSmoothPositions()
 	{
 		cVector3f vBasePos[2] = { GetStartParticle()->GetPosition(), GetEndParticle()->GetPosition()};
 		cVector3f vAddPos[2] ={0, 0};

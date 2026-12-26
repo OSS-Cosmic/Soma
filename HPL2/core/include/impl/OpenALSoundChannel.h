@@ -68,9 +68,15 @@ namespace hpl {
 		void SetFiltering ( bool abEnabled, int alFlags);
 		void SetFilterGain(float afGain);
 		void SetFilterGainHF(float afGainHF);
+		void SetCutoffs(float afLowPass, float afHighPass);
+		void SetReverbAmount(float afAmount);
+		void SetSpeakerSpread(float afAngle){ mfSpeakerSpread = afAngle; }
+		void SetListenerDistance(float afDist);
 	
 	private:
 		int mlChannel;
+		float mfSpeakerSpread = 0;
+		float mfRadius = 0;
 		int mlDefaultFreq;
 
 		float mfPosition[3];

@@ -15,6 +15,7 @@
 #include "LuxEffectHandler.h"
 #include "LuxGuiHandler.h"
 #include "ScriptStringSet.h"
+#include "LuxGamepadMapping.h"
 #include "LuxInputHandler.h"
 #include "LuxMap.h"
 #include "LuxMusicHandler.h"
@@ -149,9 +150,18 @@ void cLuxInputHandler::Reflect(IReflection& context) {
   // move an object with the mouse ask this to undo it.
   binding.Method<&cLuxInputHandler::GetInvertMouse>("bool IsYAxisInverted()");
   binding.Method<&cLuxInputHandler::GetGamepadWasLastDeviceUsed>("bool GetGamepadWasLastDeviceUsed()");
+  binding.Method<&cLuxInputHandler::WasAnalogueInputFromPad>("bool WasAnalogueInputFromPad()");
 #ifdef USE_GAMEPAD
   binding.Method<&cLuxInputHandler::IsGamepadPresent>("bool IsGamepadConnected()");
 #endif
+  // The controller page of the options menu.
+  binding.Adapter<[](cLuxInputHandler*, const tString&, const tString& preset, const tString& control, tString& actions) {
+    actions = luxpad::GetActions(preset, control);
+  }>("void GetActionsAssociatedToGamepadControl(const tString &in asProfile, const tString &in asPreset, const tString &in asControl, tString &out asActions)");
+  binding.Adapter<[](cLuxInputHandler*, const tString& control, tString& prefix, tString& layout) {
+    prefix = "x360";
+    layout = luxpad::GetLayout(control);
+  }>("void FetchGamepadInputLayoutString(const tString &in asInputName, tString &out asPrefixName, tString &out asLayoutString)");
   binding.Method<&cLuxInputHandler::GetSmoothMouse>("bool GetSmoothMouse()");
   binding.Method<&cLuxInputHandler::GetLatestKeyPressed>("const tString& GetLatestKeyPressed()");
   binding.Method<&cLuxInputHandler::SetSmoothMouse>("void SetSmoothMouse(bool abX)");

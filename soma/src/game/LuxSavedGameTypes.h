@@ -60,7 +60,7 @@ public:
 	void FromGlobalDataHandler(cLuxGlobalDataHandler *apData);
 	void ToGlobalDataHandler(cLuxMap *apMap, cLuxGlobalDataHandler *apData);
 
-	cContainerList<cLuxScriptVar> mlstVars;
+	std::vector<cLuxScriptVar> mlstVars;
 };
 
 
@@ -111,11 +111,11 @@ public:
 	float mfRadialBlur_FadeSpeed;
 
 	tString msVoiceOverCallback;
-	cContainerVec<cLuxVoiceData> mvVoiceData;
+	std::vector<cLuxVoiceData> mvVoiceData;
 	bool mbVoiceActive;
 
-	cContainerVec<cLuxEffectHandler_SoundMul_SaveData> mvGlobalSoundVolumeMul;
-	cContainerVec<cLuxEffectHandler_SoundMul_SaveData> mvGlobalSoundSpeedMul;
+	std::vector<cLuxEffectHandler_SoundMul_SaveData> mvGlobalSoundVolumeMul;
+	std::vector<cLuxEffectHandler_SoundMul_SaveData> mvGlobalSoundSpeedMul;
 };
 
 
@@ -162,7 +162,7 @@ public:
 	
 	int mlCurrentMaxPrio;
 
-	cContainerVec<cLuxMusicHandler_Music_SaveData> mvMusic;
+	std::vector<cLuxMusicHandler_Music_SaveData> mvMusic;
 
 	// The script's music volume. The defaults are what older saves get.
 	float mfVolumeMul = 1;
@@ -171,7 +171,7 @@ public:
 
 	// Dynamic tracks; the one that plays is first if there is one.
 	bool mbTrackPlaying = false;
-	cContainerVec<cLuxMusicHandler_Track_SaveData> mvTracks;
+	std::vector<cLuxMusicHandler_Track_SaveData> mvTracks;
 };
 
 
@@ -204,7 +204,7 @@ public:
 	float mfYawMaxLimit;
 	float mfYawMinLimit;
 
-	cContainerList<cLuxCollideCallback_SaveData> mlstCollideCallbacks;
+	std::vector<cLuxCollideCallback_SaveData> mlstCollideCallbacks;
 };
 
 //----------------------------------------------
@@ -222,6 +222,7 @@ public:
 	bool mbHardmode;
 
     tString msMapFolder;
+	tString msPreloadMap;
 	cLuxSavedMap mMap;
 
     cLuxPlayer_SaveData mPlayer;

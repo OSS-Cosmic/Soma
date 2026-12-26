@@ -39,7 +39,9 @@ namespace hpl {
 	class iCharacterBodyCallback
 	{
 	public:
-		virtual void OnGravityCollide(iCharacterBody *apCharBody, iPhysicsBody *apBody, cCollideData *apCollideData)=0;
+	  ~iCharacterBodyCallback() = default;
+		
+	  virtual void OnGravityCollide(iCharacterBody *apCharBody, iPhysicsBody *apBody, cCollideData *apCollideData)=0;
 		virtual void OnHitGround(iCharacterBody *apCharBody,const cVector3f &avVel)=0;
 	};
 

@@ -211,6 +211,11 @@ public:
   // and visibility — used by the editor when the connection's colour
   // updates so the billboard tracks the light instead of desyncing.
   void UpdateBillboard(cBillboard *apBillboard, const cColor &aBaseColor);
+
+  // SOMA ConnectLight: the particles take the light's colour, brightness and
+  // visibility from here on (their authored colour is replaced).
+  void AttachParticleSystem(cParticleSystem *apParticleSystem);
+  void RemoveParticleSystem(cParticleSystem *apParticleSystem);
   std::vector<cLightBillboardConnection> *GetBillboardVec() {
     return &mvBillboards;
   }
@@ -227,6 +232,28 @@ public:
   }
   // Finishes an in-flight fade at its destination.
   void SnapFadeToDestination();
+  // A running fade, to be taken up again later (saves).
+  struct cFadeState {
+    float mfTime = 0, mfDuration = 0, mfIntensity = 0, mfDestIntensity = 0;
+    cColor mColor, mDestColor;
+    template <class A> void SerializeState(A &ar) {
+      ar.Var("Time", mfTime);
+      ar.Var("Duration", mfDuration);
+      ar.Var("Intensity", mfIntensity);
+      ar.Var("DestIntensity", mfDestIntensity);
+      ar.Var("Color", mColor);
+      ar.Var("DestColor", mDestColor);
+    }
+  };
+  cFadeState GetFadeState() {
+    return {mfFadeTime, mfFadeDuration, GetAnimatedValue(), mfDestIntensity, GetDiffuseColor(), mDestCol};
+  }
+  void SetFadeState(const cFadeState &aState) {
+    SetDiffuseColor(aState.mColor);
+    SetAnimatedValue(aState.mfIntensity);
+    FadeTo(aState.mDestColor, aState.mfDestIntensity, aState.mfTime);
+    mfFadeDuration = aState.mfDuration;
+  }
   cColor GetDestColor() { return mDestCol; }
   float GetDestIntensity() { return mfDestIntensity; }
 
@@ -291,7 +318,7 @@ public:
   // AMFP light tuning. Brightness scales the rgb light colour; defaults to 1
   // and is only loaded by the AMFP build.
   float GetBrightness() { return mfBrightness; }
-  void SetBrightness(float afBrightness) { mfBrightness = afBrightness; }
+  void SetBrightness(float afBrightness);
 
   // Point/spot lights render with the retail SOMA (HPL3) model
   // (deferred_light_frag): radiance C * Brightness * pow(1 - d/R, 2 *
@@ -304,6 +331,11 @@ public:
 
   void SetGoboType(eLightGoboType aType) { mGoboType = aType; }
   eLightGoboType GetGoboType() const { return mGoboType; }
+
+  // HPL3 "GoboAnimStartTime": seconds an animated gobo runs ahead of others
+  // using the same texture. Only spot lights draw it.
+  void SetGoboAnimStartTime(float afX) { mfGoboAnimStartTime = afX; }
+  float GetGoboAnimStartTime() const { return mfGoboAnimStartTime; }
 
   // Retail SOMA light mask (LightMaskBox + ConnectedLightMaskID): a world
   // axis-aligned box; the light reaches only shading points inside it.
@@ -443,7 +475,9 @@ protected:
   float mfShadowMapBlurAmount;
   bool mbOcclusionCullShadowCasters;
 
+  void UpdateConnectedParticles();
   std::vector<cLightBillboardConnection> mvBillboards;
+  std::vector<cParticleSystem *> mvConnectedParticles;
 
   cColor mSpecularColor;
 
@@ -479,6 +513,7 @@ protected:
   uint32_t mlEmitterOwnerId = 0;
   bool mbIntensityFollowsRadius = false;
   eLightGoboType mGoboType = eLightGoboType_Diffuse;
+  float mfGoboAnimStartTime = 0.0f;
   bool mbHasMask = false;
   cVector3f mvMaskCenter = cVector3f(0.0f);
   cVector3f mvMaskSize = cVector3f(0.0f);

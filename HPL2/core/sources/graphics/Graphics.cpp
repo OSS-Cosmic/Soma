@@ -42,10 +42,8 @@
 #include "graphics/GlobalManagedSets.h"
 #include "graphics/GpuParticles.h"
 #include "graphics/GpuSkinningPass.h"
-#include "graphics/HybridRenderer.h"
 #include "graphics/LightProbeQuery.h"
 #include "graphics/MeshCreator.h"
-#include "graphics/NrdIntegration.h"
 #include "graphics/PostEffect.h"
 #include "graphics/PostEffectComposite.h"
 #include "graphics/RIRenderer.h"
@@ -114,16 +112,6 @@ RendererUnmetAdapterRequirement(const RIPhysicalAdapter &adapter) {
   return NULL;
 }
 
-// Whether the device (not the adapter) came up able to run cHybridRenderer:
-// its ray-tracing pipelines, inline ray queries, and NRD, whose REBLUR passes
-// need compute-shader quad derivatives. Its constructor creates those pipelines
-// with no capability check, so an adapter that merely could is not enough.
-static bool DeviceCanRayTrace(const RIDevice &aDevice) {
-  return aDevice.accelerationStructureEnabled &&
-         aDevice.rayTracingPipelineEnabled && aDevice.rayQueryEnabled &&
-         aDevice.computeShaderDerivativesEnabled;
-}
-
 //////////////////////////////////////////////////////////////////////////
 // CONSTRUCTORS
 //////////////////////////////////////////////////////////////////////////
@@ -189,8 +177,6 @@ void cGraphics::DestroyRenderObjects() {
   }
   mvOwnedRenderers.clear();
   mvRenderers.clear();
-  for (int i = 0; i < eRendererBackend_LastEnum; ++i)
-    mLitRenderers[i] = NULL;
 
   // Before the managed set, and after the waitIdle above — the probe's readback
   // copies are recorded into the frame command buffers being retired here.
@@ -258,13 +244,6 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
         [this](cSettingsChange &aChange) { OnSettingsChanged(aChange); });
     mSettingsHandler.Connect(settings->OnChanged());
   }
-
-  mRendererBackend = aVars.mRendererBackend;
-  if (mRendererBackend != eRendererBackend_Standard &&
-      mRendererBackend != eRendererBackend_RayTraced) {
-    mRendererBackend = eRendererBackend_RayTraced;
-  }
-  mbRuntimeBackendSwitchAllowed = aVars.mbAllowRuntimeBackendSwitch;
 
   HPL_Info("Graphics", "Initializing Graphics Module");
   HPL_Info("Graphics",
@@ -499,41 +478,25 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
 #endif
     struct RIDeviceDesc deviceInit = {0};
     deviceInit.physicalAdapter = &selectedAdapter;
-    // Only the ray-traced backend needs hardware ray tracing; Standard's raster
-    // shaders use no ray query or acceleration structure, so it runs on any
-    // Vulkan GPU. Always ask for an RT-capable device when the adapter can give
-    // one, even when starting on Standard: the device's capability mode is
-    // fixed for the session, so this is what lets the backend change later
-    // without recreating the device, the swapchain, the global bindless set and
-    // every RIProgram. The ray-traced WORK stays gated on the active backend
-    // (cWorld::BuildTlas), so a Standard session pays for the capability, not
-    // for acceleration structures nothing reads.
-    // Named rather than a bare boolean so the log says which capability was
-    // missing, the way RendererUnmetAdapterRequirement does above. Quad
-    // derivatives are in the list because NRD's REBLUR passes read across the
-    // quad from a compute shader: without them the denoiser cannot run, and
-    // without the denoiser there is no ray-traced image. Catching it here turns
-    // what was a fatal error at the first NRD dispatch into a fallback.
-    const char *pMissingRtCapability =
-        !selectedAdapter.isRayTracingSupported ? "hardware ray tracing"
-        : !selectedAdapter.isRayQuerySupported ? "inline ray queries"
-        : !selectedAdapter.isComputeShaderDerivativesSupported
-            ? "compute shader quad derivatives (NRD denoiser)"
-            : NULL;
-    if (pMissingRtCapability) {
-      HPL_Info("Graphics", "Renderer backend: '%s' lacks %s",
-               selectedAdapter.name, pMissingRtCapability);
-    }
+    // The radiance cascades trace with inline ray queries against the world's
+    // TLAS; without them the Standard renderer still runs, just without GI.
     // Decided from what the adapter advertises, before the device exists: the
-    // RI layer no longer rejects a request it cannot service, so an
-    // unserviceable one must never be made. The ray-traced shaders trace with
-    // inline ray query, so it is requested together with the acceleration
-    // structures it reads.
-    deviceInit.requestRayTracing = pMissingRtCapability == NULL ? 1 : 0;
-    deviceInit.requestRayQuery = deviceInit.requestRayTracing;
+    // RI layer does not reject a request it cannot service, so an unserviceable
+    // one must never be made. Acceleration structures are only built once
+    // something asks for them (cWorld::NeedsTlas).
+    if (!selectedAdapter.isRayQuerySupported) {
+      HPL_Info("Graphics",
+               "'%s' lacks inline ray queries; global illumination is disabled",
+               selectedAdapter.name);
+    }
+    deviceInit.requestRayTracing = selectedAdapter.isRayTracingSupported ? 1 : 0;
+    deviceInit.requestRayQuery =
+        selectedAdapter.isRayTracingSupported &&
+                selectedAdapter.isRayQuerySupported
+            ? 1
+            : 0;
 #if (DEVICE_IMPL_MTL)
-    // Metal has no ray-tracing pipelines (so no Hybrid), but it does have
-    // inline ray queries, which the Standard renderer's radiance cascades use.
+    // Metal has inline ray queries but no ray-tracing pipelines.
     if (RIIsTargetSelected(RI_DEVICE_API_MTL))
       deviceInit.requestRayQuery = selectedAdapter.isRayQuerySupported ? 1 : 0;
 #endif
@@ -576,18 +539,6 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
     tryInitDevice(RI_DEVICE_API_VK, false);
   }
 
-  // What the DEVICE came up with, not what the adapter advertised: an adapter
-  // that claims ray tracing but whose device comes up without it must not be
-  // offered a switch it cannot perform. Only the active backend that NEEDS ray
-  // tracing falls back; an editor that merely wanted the option keeps the
-  // backend it asked for and loses the switch.
-  mbRayTracedSupported = DeviceCanRayTrace(device);
-  if (!mbRayTracedSupported && mRendererBackend == eRendererBackend_RayTraced) {
-    HPL_Info("Graphics",
-             "Renderer backend: device cannot ray trace, falling back to "
-             "Standard");
-    mRendererBackend = eRendererBackend_Standard;
-  }
   RI_InitResourceUploader(&device, &uploader);
 
   // Swapchain + per-image views. Same RISwapchain::create path as the rebuild
@@ -844,39 +795,17 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
     // Create Renderers
     mvRenderers.resize(eRenderer_LastEnum, NULL);
 
-    // cHybridRenderer's constructor creates ray-tracing pipelines with no
-    // capability check, so it may only ever be built on a device that actually
-    // came up ray-tracing-capable (mbRayTracedSupported) — not merely on an
-    // adapter that could. mRendererBackend was already demoted to Standard
-    // above when the device cannot ray trace.
-    const bool bBuildBoth =
-        mbRuntimeBackendSwitchAllowed && mbRayTracedSupported;
-    if (bBuildBoth || mRendererBackend == eRendererBackend_Standard)
-      mLitRenderers[eRendererBackend_Standard] =
-          hplNew(cStandardRenderer, (this, apResources));
-    if (bBuildBoth || mRendererBackend == eRendererBackend_RayTraced)
-      mLitRenderers[eRendererBackend_RayTraced] =
-          hplNew(cHybridRenderer, (this, apResources));
-
-    HPL_Info("Graphics", "Renderer backend: %s%s",
-             mRendererBackend == eRendererBackend_Standard ? "Standard"
-                                                           : "Ray Traced",
-             bBuildBoth ? " (runtime switching available)" : "");
-
-    for (int i = 0; i < eRendererBackend_LastEnum; ++i) {
-      if (mLitRenderers[i])
-        mvOwnedRenderers.push_back(mLitRenderers[i]);
-    }
-
-    mvRenderers[eRenderer_Main] = mLitRenderers[mRendererBackend];
+    mvRenderers[eRenderer_Main] =
+        hplNew(cStandardRenderer, (this, apResources));
     mvRenderers[eRenderer_WireFrame] =
         hplNew(cRendererWireFrame, (this, apResources));
     mvRenderers[eRenderer_Simple] =
         hplNew(cRendererSimple, (this, apResources));
+    mvOwnedRenderers.push_back(mvRenderers[eRenderer_Main]);
     mvOwnedRenderers.push_back(mvRenderers[eRenderer_WireFrame]);
     mvOwnedRenderers.push_back(mvRenderers[eRenderer_Simple]);
 
-    // Editor / debug overlay batcher — flushed by HybridRenderer's
+    // Editor / debug overlay batcher — flushed by the lit renderer's
     // offscreen tail (and reusable for thumbnails / previews).
     mpDebugDraw = hplNew(DebugDraw, ());
     mpDebugDraw->Init(apResources);
@@ -904,8 +833,6 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
 //-----------------------------------------------------------------------
 
 void cGraphics::Update(float afTimeStep) {
-  // Every renderer built, including an inactive lit one, so a backend switch
-  // never hands out a renderer that missed a frame of updates.
   for (size_t i = 0; i < mvOwnedRenderers.size(); ++i)
     mvOwnedRenderers[i]->Update(afTimeStep);
 }
@@ -921,169 +848,15 @@ iRenderer *cGraphics::GetRenderer(eRenderer aType) {
 
 //-----------------------------------------------------------------------
 
-iRenderer *cGraphics::GetLitRenderer(eRendererBackend aBackend) {
-  if (aBackend < 0 || aBackend >= eRendererBackend_LastEnum)
-    return NULL;
-
-  return mLitRenderers[aBackend];
-}
-
-//-----------------------------------------------------------------------
-
-bool cGraphics::CanSwitchRendererBackend() const {
-  return mLitRenderers[eRendererBackend_Standard] != NULL &&
-         mLitRenderers[eRendererBackend_RayTraced] != NULL;
-}
-
-//-----------------------------------------------------------------------
-
-bool cGraphics::SetRendererBackend(eRendererBackend aBackend) {
-  if (aBackend < 0 || aBackend >= eRendererBackend_LastEnum)
-    return false;
-  if (aBackend == mRendererBackend)
-    return true;
-  if (mLitRenderers[aBackend] == NULL)
-    return false;
-  if (eRenderer_Main >= (int)mvRenderers.size())
-    return false;
-
-  mRendererBackend = aBackend;
-  mvRenderers[eRenderer_Main] = mLitRenderers[aBackend];
-
-  return true;
-}
-
-//-----------------------------------------------------------------------
-
 void cGraphics::OnSettingsChanged(cSettingsChange &aChange) {
   const cSettings::cGraphicsSettings &settings =
       Interface<cSettings>::Get()->graphics;
-  if (aChange.Has(eSetting_RendererBackend)) {
-    // Applied at the next frame boundary, not here: callers are typically
-    // inside a frame with the primary command buffer open, and the switch
-    // destroys a renderer. Repeated requests in one frame collapse to the last
-    // one.
-    if (settings.backend == eRendererBackend_Standard ||
-        DeviceCanRayTrace(device)) {
-      mRequestedBackend = settings.backend;
-      mbBackendSwitchPending = true;
-    } else {
-      aChange.Reject(eSetting_RendererBackend);
-    }
-  }
   // A view may still fall back (size, missing inputs); that is per viewport and
   // no reason to drop what the user chose.
   if (aChange.Has(eSetting_Upscaler) &&
       settings.upscaler.provider != TemporalUpscalerProvider::Off &&
       !TemporalUpscalerAvailable(settings.upscaler.provider))
     aChange.Reject(eSetting_Upscaler);
-}
-
-//-----------------------------------------------------------------------
-
-void cGraphics::SetRendererBackendHandlers(
-    std::function<void(iRenderer *)> aDetach,
-    std::function<void(eRendererBackend)> aAdopt) {
-  mBackendDetachHandler = std::move(aDetach);
-  mBackendAdoptHandler = std::move(aAdopt);
-}
-
-//-----------------------------------------------------------------------
-
-// Runs at the top of BeginActiveSet, where no command buffer is recording and
-// the swapchain has not been acquired yet. Everything here is one synchronous
-// block: the stall the player sees when they change the setting.
-void cGraphics::ApplyPendingBackendSwitch() {
-  if (!mbBackendSwitchPending)
-    return;
-  // Cleared first, so a request raised from anything this switch calls lands on
-  // the NEXT boundary instead of recursing.
-  mbBackendSwitchPending = false;
-
-  const eRendererBackend target = mRequestedBackend;
-  if (target < 0 || target >= eRendererBackend_LastEnum)
-    return;
-  // Also A -> B -> A within one frame: applying it would stall and throw away
-  // temporal history for no change.
-  if (target == mRendererBackend)
-    return;
-
-  // Headless sessions never built a renderer to swap. Standard runs anywhere;
-  // ray traced needs a device that came up capable of it.
-  const bool bHaveRenderers = eRenderer_Main < (int)mvRenderers.size();
-  if (!bHaveRenderers ||
-      (target == eRendererBackend_RayTraced && !DeviceCanRayTrace(device))) {
-    HPL_Warning("Graphics", false,
-                "Renderer backend: cannot switch to %s here; keeping %s",
-                target == eRendererBackend_Standard ? "Standard" : "Ray Traced",
-                mRendererBackend == eRendererBackend_Standard ? "Standard"
-                                                              : "Ray Traced");
-    // The setting was accepted when it was made; put back what runs.
-    if (cSettings *settings = Interface<cSettings>::Get()) {
-      settings->graphics.backend = mRendererBackend;
-      settings->Publish();
-    }
-    return;
-  }
-
-  iRenderer *pOutgoing = mLitRenderers[mRendererBackend];
-
-  // Nothing submitted may still reference the renderer being destroyed:
-  // ~cHybridRenderer disposes its programs and SBT immediately rather than
-  // through graphicsDefer.
-  device.queues[RI_QUEUE_GRAPHICS].waitIdle(&device);
-
-  // Viewports let go BEFORE the destroy. Not just to avoid a dangling pointer:
-  // cViewport::SetRenderer early-outs on pointer equality, so if the incoming
-  // renderer lands on the address the outgoing one just freed, re-stamping
-  // would silently no-op and the viewport would keep a stale temporal history.
-  if (mBackendDetachHandler && pOutgoing)
-    mBackendDetachHandler(pOutgoing);
-
-  if (pOutgoing) {
-    pOutgoing->DestroyData();
-    for (size_t i = 0; i < mvOwnedRenderers.size(); ++i) {
-      if (mvOwnedRenderers[i] == pOutgoing) {
-        mvOwnedRenderers.erase(mvOwnedRenderers.begin() + i);
-        break;
-      }
-    }
-    mLitRenderers[mRendererBackend] = NULL;
-    hplDelete(pOutgoing);
-  }
-
-  // Turn the deferred releases into actual frees before the incoming renderer
-  // allocates, so peak memory is one renderer rather than two. Safe here only
-  // because of the waitIdle above.
-  graphicsDefer.drainAll();
-
-  iRenderer *pIncoming =
-      target == eRendererBackend_Standard
-          ? static_cast<iRenderer *>(
-                hplNew(cStandardRenderer, (this, mpResources)))
-          : static_cast<iRenderer *>(
-                hplNew(cHybridRenderer, (this, mpResources)));
-  mLitRenderers[target] = pIncoming;
-  mvOwnedRenderers.push_back(pIncoming);
-
-  // Only now is the backend the new one: a future fallible build wants a
-  // coherent rollback point, and a crash dump should name the backend that was
-  // actually running.
-  mRendererBackend = target;
-  mvRenderers[eRenderer_Main] = pIncoming;
-
-  // Re-stamps viewports and every live world, which re-resolves the lights.
-  if (mBackendAdoptHandler)
-    mBackendAdoptHandler(target);
-
-  HPL_Info("Graphics", "Renderer backend: switched to %s",
-           target == eRendererBackend_Standard ? "Standard" : "Ray Traced");
-}
-
-//-----------------------------------------------------------------------
-
-eRendererBackend cGraphics::GetRendererBackend() const {
-  return mRendererBackend;
 }
 
 //-----------------------------------------------------------------------
@@ -1567,15 +1340,6 @@ void cGraphics::BeginActiveSet() {
   HPL_Assert((!swapchain.isEmpty() && swapchain->IsValid()),
              "BeginActiveSet requires a swapchain (eHplSetup_Screen)");
 
-  // Before the command ring advances, before the defer queue drains and before
-  // any command buffer is begun: the one point in the frame where a renderer
-  // may be destroyed. It also lands before this frame's cScene::Render, so the
-  // switched-to backend draws this frame rather than one frame late.
-  {
-    ZoneScopedN("Graphics::ApplyPendingBackendSwitch");
-    ApplyPendingBackendSwitch();
-  }
-
   FrameContext *cntx = GetActiveSet();
 
   graphicsCmdRing.advance();
@@ -1800,13 +1564,13 @@ std::string cGraphics::GpuMemoryDiagnostics() const {
   char line[256];
   snprintf(line, sizeof(line),
            "VRAM local %.0f/%.0f MB  nonlocal %.0f/%.0f MB  heaps %.0f MB "
-           "(live %.0f MB)  retired %.0f MB  reg %u  descCache %u  nrdInst %u",
+           "(live %.0f MB)  retired %.0f MB  reg %u  descCache %u",
            stats.localUsage / kMiB, stats.localBudget / kMiB,
            stats.nonLocalUsage / kMiB, stats.nonLocalBudget / kMiB,
            stats.allocatorBlockBytes / kMiB,
            stats.allocatorAllocationBytes / kMiB,
            stats.retiredBufferBytes / kMiB, stats.registeredBuffers,
-           descriptorCacheEntries, NrdIntegration::InstancesCreated());
+           descriptorCacheEntries);
   return line;
 }
 

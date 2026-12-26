@@ -145,7 +145,7 @@ public:
 //--------------------------------------------------------------------------------
 
 // RI path: enqueue the overlay into the global DebugDraw batcher right
-// before the renderer Draw — the Hybrid renderer never runs
+// before the renderer Draw — the renderer never runs
 // iRendererCallback messages. Legacy depth-test-off sections ride on
 // DebugDrawOptions::m_depthTest = Always instead.
 class cSimpleRenderCallback
@@ -451,9 +451,7 @@ public:
 		{
 			cVector3f vPos;
 
-			pLightSpot = (mpWorld->GetRendererBackend() == eRendererBackend_Standard
-				? mpWorld->CreateLightSpot("SpotLight"+cString::ToString(i),"")
-				: mpWorld->CreateLightSpot("SpotLight"+cString::ToString(i),""));
+			pLightSpot = mpWorld->CreateLightSpot("SpotLight"+cString::ToString(i),"");
 			pLightSpot->SetDiffuseColor(cColor(1,1,1,1.0f));
 			
 			//Key

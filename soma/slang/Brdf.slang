@@ -308,10 +308,9 @@ public bool sampleBrdf(SurfaceBRDF s, float3 V, inout RNG rng, out float3 L, out
 
 // Reconstruct PBR surface parameters from a DiffuseMaterial + interpolated
 // UV/normal. `N` is the world-space shading normal.
-// `detailWeights` = materialDetailWeights() at the hit (DiffuseShading carries
-// it); zero skips the SOMA detail layer. projectedUV materials also need the
-// hit position, the un-bumped vertex normal and the world footprint
-// (DiffuseShading.posW / vertexNormalW / surfaceFootprintW); without them they
+// `detailWeights` = materialDetailWeights() at the hit; zero skips the SOMA detail layer. projectedUV materials also need the
+// hit position, the un-bumped vertex normal and the world footprint;
+// without them they
 // fall back to the mesh UV.
 public SurfaceBRDF prepareSurface(DiffuseMaterial m, float3 N, float2 uv,
                                   float texLodBase, float3 detailWeights = float3(0.0f),

@@ -80,6 +80,10 @@ namespace hpl {
 						const cMatrixf &a_mtxTransform, const cVector3f &avScale, 
 						cWorld *apWorld, const tString &asFileName, const tWString &asFullPath, cResourceVarsObject *apInstanceVars);		
 
+		/** Per-instance bone transforms (<Pose>): 7 floats a bone, quaternion w x y z and local
+		 * position. False when there are none or they were made for another skeleton. */
+		static bool ApplyPose(cMeshEntity *apEntity, const tString& asPose, const tString& asHash);
+
 	protected:
 		virtual void BeforeLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf &a_mtxTransform,cWorld *apWorld, cResourceVarsObject *apInstanceVars)=0;
 		virtual void AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf &a_mtxTransform,cWorld *apWorld, cResourceVarsObject *apInstanceVars)=0;

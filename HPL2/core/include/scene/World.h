@@ -22,6 +22,7 @@
 #ifndef HPL_WORLD_H
 #define HPL_WORLD_H
 #include "scene/ForceField.h"
+#include "scene/FogArea.h"
 
 #include "engine/EngineTypes.h"
 #include "graphics/Graphics.h" // cGraphics::FrameContext (PrepareFrame/TLAS build)
@@ -54,6 +55,7 @@ namespace hpl {
 class cGraphics;
 class cResources;
 class cDecal;
+class cUndergrowth;
 class cMaterial;
 class cFrustum;
 class iRenderable;
@@ -98,6 +100,7 @@ class cVertexBuffer;
 class Image;
 class cGuiSet;
 class cRopeEntity;
+enum eRopeType : int;
 class iPhysicsRope;
 class cResourceVarsObject;
 class cFogArea;
@@ -261,9 +264,14 @@ public:
   /** Shows or hides the terrain. Its collision stays. */
   void SetTerrainActive(bool abX);
   bool GetTerrainActive() const { return mbTerrainActive; }
+  // Plants scattered over the terrain. The world owns them.
+  void SetUndergrowth(std::unique_ptr<cUndergrowth> apUndergrowth);
+  cUndergrowth *GetUndergrowth() const { return mpUndergrowth.get(); }
 
   ///// FOG ////////////////////////////////
 
+  void SetFogNoise(const cFogNoise &noise) { mFogNoise = noise; }
+  const cFogNoise &GetFogNoise() const { return mFogNoise; }
   void SetFogUnderwater(bool value) { mbFogUnderwater = value; }
   bool GetFogUnderwater() { return mbFogUnderwater; }
   void SetFogUseSkybox(bool value) { mbFogUseSkybox = value; }
@@ -485,21 +493,13 @@ public:
   void DestroyLight(iLight *apLight);
   iLight *GetLight(const tString &asName);
   iLight *GetLightFromUniqueID(int alID);
-  // Renderer backend drawing this world. Stamped by cScene::CreateWorld and
-  // re-stamped on a runtime backend switch (cScene::SetRendererBackend).
-  void SetRendererBackend(eRendererBackend aBackend);
-  eRendererBackend GetRendererBackend() const { return mRendererBackend; }
-  // The raster tier's GI asks for the TLAS so its probes can trace with
-  // ray queries. Read by the next PrepareFrame (the renderer draws after
-  // it), so the first frame after a request still has no TLAS.
-  void SetRasterTlasRequested(bool abRequested) {
-    mbRasterTlasRequested = abRequested;
-  }
-  // Something will read GetTlas(): the ray-traced renderer, or a request.
-  bool NeedsTlas() const {
-    return mRendererBackend != eRendererBackend_Standard ||
-           mbRasterTlasRequested;
-  }
+  // The renderer's GI asks for the TLAS so its probes can trace with ray
+  // queries. Read by the next PrepareFrame (the renderer draws after it), so
+  // the first frame after a request still has no TLAS. Withdrawing the request
+  // releases it.
+  void SetRasterTlasRequested(bool abRequested);
+  // Something will read GetTlas().
+  bool NeedsTlas() const { return mbRasterTlasRequested; }
 
   tLightList *GetLightList() { return &mlstLights; }
 
@@ -571,6 +571,9 @@ public:
 
   cRopeEntity *CreateRopeEntity(const tString &asName, iPhysicsRope *apRope,
                                 int alMaxSegments);
+  /** alRingSegments: points around a 3D rope, not used for a billboard. */
+  cRopeEntity *CreateRopeEntity(const tString &asName, eRopeType aRopeType, iPhysicsRope *apRope,
+                                int alMaxSegments, int alRingSegments = 3);
   void DestroyRopeEntity(cRopeEntity *apRope);
   cRopeEntity *GetRopeEntity(const tString &asName);
   cRopeEntity *GetRopeEntityFromUniqueID(int alID);
@@ -675,6 +678,8 @@ public:
 private:
   std::vector<cForceField *> mlstForceFields;
   float mForceFieldSwayTime = 0;
+  float mfLastSwayTime = 0, mfPrevSwayTime = 0;
+  uint64_t mlSwayTimeFrame = 0;
   int mCurrentIDSpace = 0;
   std::map<uint64_t, iEntity3D *> mWorldEntityIDs;
   void AddRenderableToContainer(iRenderable *apObject);
@@ -718,8 +723,10 @@ private:
   cMaterial *mpTerrainMaterial = nullptr; // only compared with
   std::vector<iPhysicsBody *> mvTerrainBodies;
   bool mbTerrainActive = true;
+  std::unique_ptr<cUndergrowth> mpUndergrowth;
 
   bool mbFogUnderwater = false;
+  cFogNoise mFogNoise;
   bool mbFogUseSkybox = false;
   bool mbFogApplyAfterFogAreas = false;
   float mfFogBrightness = 1.0f;
@@ -744,7 +751,6 @@ private:
   cToneMappingState mToneMapping;
 
   tLightList mlstLights;
-  eRendererBackend mRendererBackend = eRendererBackend_RayTraced;
   bool mbRasterTlasRequested = false;
   tMeshEntityList mlstDynamicMeshEntities;
   tMeshEntityList mlstStaticMeshEntities;
@@ -790,23 +796,6 @@ private:
   uint32_t SubmitObjectData(iRenderable *object, cVertexBuffer *vb,
                             cMaterial *material, uint32_t materialId,
                             cMatrixf *model, uint32_t cookieSalt);
-
-  // Light emitters in the TLAS (kRayMaskEmitter): every lit point/spot/rect
-  // light is one procedural instance of a shared unit-AABB BLAS, scaled to
-  // its emitter's bounds. The path tracer's intersection shader tests the
-  // exact sphere/capsule/rect (ILight.hitEmitter) inside it. Filled from the
-  // uploaded light structs in PrepareFrame, consumed by BuildTlas.
-  struct EmitterBounds {
-    float center[3];
-    float half[3];
-    uint32_t customIndex; // (light type << kEmitterInstanceTypeShift) | slot
-  };
-  std::vector<EmitterBounds> mvEmitterBounds;
-  RISharedPointer<RIAccelStructure> mpEmitterBlas;
-  RISharedPointer<RIBuffer> mpEmitterBlasStorage;
-  RISharedPointer<RIBuffer> mpEmitterAabbBuffer;
-  // Build the unit-AABB BLAS once (blasSubmit); false if it cannot be built.
-  bool EnsureEmitterBlas(cGraphics::FrameContext *cntx);
 
   // Fog + light buffers are dynamic: rebuilt + uploaded every frame by
   // PrepareFrame and grown on demand (reserved = doubling capacity; count =

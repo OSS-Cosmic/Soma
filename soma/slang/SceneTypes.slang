@@ -22,7 +22,7 @@ HOST_NAMESPACE_BEGIN
 // -----------------------------------------------------------------------------
 // Scalar-layout point light. `type` discriminator at offset 0 (ILight contract).
 // `intensity` is the light's radiance (Falcor LightData semantics — the
-// authored engine radius uploads verbatim in HybridRenderer's light loops, no
+// authored engine radius uploads verbatim in cWorld's light upload, no
 // scale knobs; color already carries brightness). The radiance falloff
 // (interface.slang) is a plain WINDOWLESS inverse-square, so intensity only sets
 // brightness there; the reach cutoff (reach² = maxChannel(color)·intensity /
@@ -116,6 +116,7 @@ SLANG_PUBLIC struct SpotLight {
     // LightExclude areas naming this light: (offset << 8) | count into
     // gLightExcludeBoxes; 0 = none (LightExclude.h).
     SLANG_PUBLIC uint  excludeList;
+    SLANG_PUBLIC float goboAnimStart;                // GoboAnimStartTime: seconds an animated gobo runs ahead
 };
 
 // Scalar-layout rectangular area light, modeled on Unreal's Rect Light. The
@@ -246,6 +247,8 @@ SLANG_PUBLIC struct FogAreaParams {
     SLANG_PUBLIC float    end;             //  4
     SLANG_PUBLIC float    falloffExp;      //  4
     SLANG_PUBLIC uint     flags;           //  4
+    SLANG_PUBLIC float4   noise;           // xyz drift, w strength (0 = none); FogNoise.h
+    SLANG_PUBLIC float4   noiseScale;      // x = 1 / NoiseSize
 };
 
 // Per-2D-array-slot animation record (gAnimTex, kBindingAnimTex). Written once by
@@ -313,6 +316,9 @@ SLANG_PUBLIC struct DiffuseMaterial {
     SLANG_PUBLIC float projScaleBottom;
     SLANG_PUBLIC float projBlendHardness;           // retail afBlendHardness
     SLANG_PUBLIC float projNormalMapBlendImpact;
+    // SOMA Translucency: light from behind that shows through.
+    SLANG_PUBLIC uint  translucencyTex;              // kInvalidTextureIndex when absent
+    SLANG_PUBLIC uint  translucencyInRed;            // 1: one-channel map; 0: in the alpha
 };
 
 // SOMA terrain (MATERIAL_TYPE_TERRAIN). `base` is a complete DiffuseMaterial
@@ -461,7 +467,17 @@ SLANG_PUBLIC struct UniformObject {
     // Which sub mesh of the light-owning mesh this is, index + 1
     // (cSubMeshEntity::GetEmitterSlot), matched against LightExcludeBox.subMesh.
     SLANG_PUBLIC uint  emitterSubMesh;
-    SLANG_PUBLIC uint  emitterPad;
+    // Instanced draws (undergrowth): instanceVertexCount corners per copy, and
+    // twice that in the draw because every copy is two-sided. instanceHandle
+    // points at 80-byte records, see ForceField.slang/StandardRaster.slang.
+    SLANG_PUBLIC uint  instanceVertexCount;       // 0 = ordinary mesh
+    SLANG_PUBLIC uint64_t instanceHandle;
+    SLANG_PUBLIC float4 instanceParams;           // atlas columns, rows, fade start, fade end
+    // SOMA material sway (helper_sway_offset.hpsl).
+    SLANG_PUBLIC float4 swayProperties;           // frequency, amplitude, speed, y frequency
+    SLANG_PUBLIC float4 swayOctaves;              // xyz octave weights, w: 0 off, 1 all directions, 2 one direction
+    SLANG_PUBLIC float4 swayDirection;            // xyz, for w == 2
+    SLANG_PUBLIC float4 swaySampleDirection;      // xyz, for w == 2
 };
 
 // Clustered OOB decal. No geometry: invModelMat maps a world position into the
@@ -502,11 +518,14 @@ SLANG_PUBLIC struct GpuDecal {
     SLANG_PUBLIC float2   uvMatRow0;
     SLANG_PUBLIC float2   uvMatRow1;
     SLANG_PUBLIC float2   uvMatOffset;
+    // Parallax (decalParallaxUV); kInvalidTextureIndex = none.
+    SLANG_PUBLIC uint     heightTexIndex;
+    SLANG_PUBLIC float    heightScale;
 };
 
 // -----------------------------------------------------------------------------
-// Physical light probes. Gameplay (LightProbePass.cs / cLightProbeQuery) reads
-// these back asynchronously; TranslucentLightProbe.cs keeps them on the GPU.
+// Physical light probes. Gameplay (RC/RcProbe*.cs / cLightProbeQuery) reads
+// these back asynchronously; cStandardLightLevelProbes keeps them on the GPU.
 // 32 and 16 bytes under scalar layout.
 // -----------------------------------------------------------------------------
 
@@ -583,7 +602,7 @@ SLANG_PUBLIC struct VertexData {
 // -----------------------------------------------------------------------------
 // Per-frame scene UBO contents (scalar block layout). Bound on the GPU at
 // set=1, binding=0 — see PerFrame.resource.slang. Populated by
-// cHybridRenderer::Draw() each frame. Scalar layout means float3 packs at
+// StandardEnvironmentPass.cpp each frame. Scalar layout means float3 packs at
 // 12 B with 4-byte alignment, matching the host C++ struct exactly.
 // -----------------------------------------------------------------------------
 SLANG_PUBLIC struct SceneConstants {
@@ -606,6 +625,8 @@ SLANG_PUBLIC struct SceneConstants {
     SLANG_PUBLIC float secondaryFogStart;
     SLANG_PUBLIC float secondaryFogLength;
     SLANG_PUBLIC float4 secondaryFogColor;
+    SLANG_PUBLIC float4 fogNoise;       // as FogAreaParams.noise
+    SLANG_PUBLIC float4 fogNoiseScale;
     SLANG_PUBLIC float3 fogAbsorption;
     SLANG_PUBLIC float secondaryFogFalloffExp;
 
@@ -615,7 +636,7 @@ SLANG_PUBLIC struct SceneConstants {
     SLANG_PUBLIC uint  totalFrames;                // monotonic frame counter
     SLANG_PUBLIC float cameraFov;                  // main camera vertical FOV (radians)
     SLANG_PUBLIC uint  pointLightCount;            // gPointLights[] SLOT CAPACITY (high-water of stable slots; sparse, zeroed holes)
-    SLANG_PUBLIC float fireflyClampThreshold;      // firefly luminance cap on per-sample path radiance (PathTracePass.rt.slang rayGen); <= 0 disables
+    SLANG_PUBLIC float fireflyClampThreshold;      // firefly luminance cap on per-sample path radiance; unused by the Standard renderer
     SLANG_PUBLIC float zNear;                      // view-space, positive
     SLANG_PUBLIC float zFar;                       // view-space, positive
     SLANG_PUBLIC uint  spotLightCount;             // gSpotLights[] SLOT CAPACITY (high-water of stable slots; sparse, zeroed holes)

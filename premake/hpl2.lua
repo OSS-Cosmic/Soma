@@ -127,7 +127,6 @@ project(name)
     metal_c_use()    -- Metal/Foundation C bindings (macOS only)
     link_sdl3()      -- SDL3 headers + link + dependson
     link_openal()    -- openal-soft headers + link + dependson
-    nrd_use()        -- NRD denoiser headers only (runtime-loaded, never linked)
     fsr_use()        -- FidelityFX Super Resolution headers + dependson (no link:
                      -- the engine loads the ffx-api module at runtime)
     xess_use()       -- Intel XeSS headers + availability define (Windows only)

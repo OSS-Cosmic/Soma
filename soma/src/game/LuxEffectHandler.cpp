@@ -710,7 +710,6 @@ void cLuxEffect_Fade::FadeOut(float afTime)
 
 void cLuxEffect_Fade::SetDirectAlpha(float afX)
 {
-	HPL_Info("Game", "TEMP_BLACK_TRACE: Fade SetDirectAlpha(%g)", afX); // TEMP_BLACK_TRACE
 	if(afX<=0)	SetActive(false);
 	else		SetActive(true);
 
@@ -738,7 +737,6 @@ void cLuxEffect_Fade::Update(float afTimeStep)
 		if(mfAlpha <0)
 		{
 			mfAlpha =0;
-			HPL_Info("Game", "TEMP_BLACK_TRACE: Fade cleared"); // TEMP_BLACK_TRACE
 			SetActive(false);
 		}
 	}
@@ -748,7 +746,6 @@ void cLuxEffect_Fade::Update(float afTimeStep)
 		if(mfAlpha >1)
 		{
 			mfAlpha =1;
-			HPL_Info("Game", "TEMP_BLACK_TRACE: Fade reached full black"); // TEMP_BLACK_TRACE
 		}
 	}
 }
@@ -1418,13 +1415,10 @@ void cLuxEffectHandler::Reflect(hpl::IReflection& context)
 	}>("iScrEffect_Interface@ GetEffect(int alId)");
 
 	// The full-screen fade.
-	// TEMP_BLACK_TRACE: who fades the screen (the "screen goes black" hunt).
 	handler.Adapter<[](cLuxEffectHandler* h, float afTime) {
-		HPL_Info("Game", "TEMP_BLACK_TRACE: FadeIn(%g) from %s", afTime, hpl3script::ScriptCallerInfo().c_str());
 		if (h->mpFade) h->mpFade->FadeIn(afTime);
 	}>("void FadeIn(float afTime)");
 	handler.Adapter<[](cLuxEffectHandler* h, float afTime) {
-		HPL_Info("Game", "TEMP_BLACK_TRACE: FadeOut(%g) from %s", afTime, hpl3script::ScriptCallerInfo().c_str());
 		if (h->mpFade) h->mpFade->FadeOut(afTime);
 	}>("void FadeOut(float afTime)");
 	handler.Adapter<[](cLuxEffectHandler*, iLuxEntity* e, float afAlpha, float afY) {

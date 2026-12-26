@@ -136,6 +136,7 @@ namespace hpl {
 	iLight::~iLight()
 	{
 		// m_falloffMap / m_goboImage (SharedResourceHandle) free themselves.
+		for(cParticleSystem *pPS : mvConnectedParticles) pPS->SetConnectedLight(NULL);
 	}
 
 	//-----------------------------------------------------------------------
@@ -152,6 +153,7 @@ namespace hpl {
 		{
 			mvBillboards[i].mpBillboard->SetVisible(mbIsVisible);
 		}
+		for(cParticleSystem *pPS : mvConnectedParticles) pPS->SetVisible(mbIsVisible);
 	}
 
 	bool iLight::IsVisible()
@@ -1001,6 +1003,42 @@ namespace hpl {
 		{
 			mvBillboards[i].mpBillboard->SetColor( mvBillboards[i].mBaseColor * cColor(tint.r,tint.g,tint.b,1));
 		}
+		UpdateConnectedParticles();
+	}
+
+	//-----------------------------------------------------------------------
+
+	void iLight::SetBrightness(float afBrightness)
+	{
+		mfBrightness = afBrightness;
+		UpdateConnectedParticles();
+	}
+
+	void iLight::UpdateConnectedParticles()
+	{
+		const cColor& tint = GetDiffuseColor();
+		for(cParticleSystem *pPS : mvConnectedParticles)
+		{
+			pPS->SetColor(cColor(tint.r, tint.g, tint.b, 1));
+			pPS->SetBrightness(GetBrightness());
+		}
+	}
+
+	void iLight::AttachParticleSystem(cParticleSystem *apParticleSystem)
+	{
+		if(apParticleSystem->GetConnectedLight()) apParticleSystem->GetConnectedLight()->RemoveParticleSystem(apParticleSystem);
+		apParticleSystem->SetConnectedLight(this);
+		mvConnectedParticles.push_back(apParticleSystem);
+		apParticleSystem->SetVisible(mbIsVisible);
+		UpdateConnectedParticles();
+	}
+
+	void iLight::RemoveParticleSystem(cParticleSystem *apParticleSystem)
+	{
+		auto it = std::find(mvConnectedParticles.begin(), mvConnectedParticles.end(), apParticleSystem);
+		if(it == mvConnectedParticles.end()) return;
+		apParticleSystem->SetConnectedLight(NULL);
+		mvConnectedParticles.erase(it);
 	}
 
 	

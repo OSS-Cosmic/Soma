@@ -150,8 +150,9 @@ void triangleUVGradients(float4 c0, float4 c1, float4 c2,
         o.albedo.rgb *= detailColorMul(sampleBindless2DGrad(material.detailDiffuseTex, detailUv,
                                                             uvDx * detailMul, uvDy * detailMul).rgb,
                                        detailWeights.x);
-    o.albedo.rgb *= obj.colorMul.rgb; // SOMA per-object ColorMul (linear)
-    o.position = float4(worldPosition.xyz, 1.0f);
+    o.albedo.rgb *= obj.colorMul.rgb * v0.tint; // SOMA per-object ColorMul (linear)
+    // w 2: light from behind shows through, so it needs a shadow ray too (RcSurface.twoSided).
+    o.position = float4(worldPosition.xyz, material.translucencyTex != kInvalidTextureIndex ? 2.0f : 1.0f);
     // .w of the two normal targets carries this triangle's UV footprint
     // (|dUV/dx|, |dUV/dy|): the light resolve samples the specular and
     // illumination maps with it. Its own neighbour guess fails on thin parts
@@ -206,9 +207,6 @@ void triangleUVGradients(float4 c0, float4 c1, float4 c2,
     o.albedo.rgb = standardSolidCubeReflectionGrad(material, o.albedo.rgb, worldPosition.xyz,
                                                    shadingNormal, uv, uvDx, uvDy);
     o.shadingNormal = float4(shadingNormal, length(uvDy));
-    o.albedo.rgb = standardCubeMapFoldGrad(material, o.albedo.rgb,
-                                           mul(gPerFrame.viewMat, worldPosition).xyz,
-                                           shadingNormal, uv, uvDx, uvDy);
     o.surface = uint4(hit.instanceID, obj.materialID, asuint(uv.x), asuint(uv.y));
     return o;
 }

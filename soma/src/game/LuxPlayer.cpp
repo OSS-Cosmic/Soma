@@ -638,7 +638,9 @@ void cLuxPlayer::OnMapLeave(cLuxMap *apMap) {
     it.second->OnMapLeave(apMap);
 
   DestroyCollideCallbacks();
-  m_mapCameraPosAdds.clear();
+  // A transfer keeps the crouch, so its camera offset has to stay too.
+  if (Interface<cLuxBase>::Get()->mpMapHandler->MapChangeIsTransfer() == false)
+    m_mapCameraPosAdds.clear();
   mvCameraRolls.clear();
   mfFOVMul = mfFOVMulGoal = 1.0f;
   mfAspectMul = mfAspectMulGoal = 1.0f;
@@ -769,7 +771,10 @@ void cLuxPlayer::GiveDamage(float afAmount, int alStrength, int aType,
 
 void cLuxPlayer::AddHealth(float afX, float afMinHealth) {
   float fPrev = mfHealth;
-  mfHealth = cMath::Max(afMinHealth, mfHealth + afX);
+  float fHealth = mfHealth + afX;
+  if (mbExplorationMode)
+    fHealth = cMath::Max(fHealth, 0.8f); // retail 0x10018bda0
+  mfHealth = cMath::Max(afMinHealth, fHealth);
   if (mfHealth > mfMaxHealth)
     mfHealth = mfMaxHealth;
   if (mfHealth <= 0 && fPrev > 0)
@@ -780,6 +785,13 @@ void cLuxPlayer::CallPlayerDeadCallback(int alType, const tString &asSource) {
   if (mpScriptPlayer)
     mpScriptPlayer->CallIntString("void OnPlayerDead(int, const tString&in)",
                                   alType, asSource);
+  // Retail 0x100197020 tells every active entity, so that monsters stop hunting.
+  cLuxMap *pMap = Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap();
+  if (pMap == nullptr)
+    return;
+  for (iLuxEntity *pEntity : pMap->GetEntityList())
+    if (pEntity->IsActive())
+      pEntity->BroadcastMessage(cLuxEntityMessage(eLuxEntityMessage_PlayerDead));
 }
 
 //////////////////////////////////////////////////////////////////////////

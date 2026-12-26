@@ -29,14 +29,20 @@ namespace hpl { class IReflection; }
 #include "LuxBase.h"
 #include "sound/SoundEvent.h"
 
+#include "LuxSoundscapeLayers.h"
+
 struct cLuxSoundscapeRoom
 {
-	int id, priority;
+	int id;
+	cLuxSoundscapeLayer layer;
 	tString background;
-	float volume, fadeIn, fadeOut, spotIn, spotOut;
+	float volume, fadeIn, transitionSpeed, spotIn, spotOut;
 	tStringVec inside, outside;
 	tString prefix; //part of the player's footstep sound names
 	int prefixPriority;
+	int reverb = -1; //preset, -1 if the area leaves the reverb alone
+	int reverbPriority = 0;
+	float reverbAmount = 1, reverbFade = 1;
 };
 
 //----------------------------------------------
@@ -172,11 +178,16 @@ public:
 
 	/** Collide flags for bodies: "+name" is a group, "-name" collides with everything but that group. */
 	unsigned int GetCollideFlag(const tString& asGroupName);
+	/** Static bodies loaded with the map get their group when all entities exist. */
+	void AddStaticCollideGroup(const tString& asGroupName, const std::vector<iPhysicsBody*>& avBodies);
 	void SetPlayerTerrainCollision(bool abX);
 	bool GetPlayerTerrainCollision() const { return mbPlayerTerrainCollision; }
     void ResetLatestEntity(){ mpLatestAddedEntity=NULL;}
 	bool EntityExists(iLuxEntity *apEntity);
 	bool EntityWasDestroyed() const { return mbEntityWasDestroyed; }
+	/** Logic updates this map has run, and the seconds since such a stamp. */
+	int GetTimeStamp() const { return mlTimeStamp; }
+	float GetElapsedTime(int alTimeStamp) const;
 	const tLuxEntityList &GetEntities() const;
 	/** Lets every sound listener near avPosition react to a sound. */
 	void BroadcastSoundHeardEvent(const tString& asName, const cVector3f& avPosition, float afRadius, int alPrio, bool abPhysicsObject);
@@ -240,16 +251,28 @@ public:
 private:
 	void UpdateSoundscapes(float dt);
 	void UpdateSoundPrefix();
+	void UpdateReverb();
+	bool GetRoomContains(const cLuxSoundscapeRoom& aRoom, const cVector3f& avPos);
 	void StopSoundscapes();
 	struct Background {
-		iSoundEvent* event;
-		float volume, target, rate;
+		iSoundEvent* event = nullptr;
+		float volume = 0, target = 0, rate = 0;
 	};
+	struct SoundscapeLevel {
+		Background background;
+		tString name; // of the background sound, with its volume and fade time
+		float volume = 0, fadeTime = 0;
+		tStringVec inside, outside;
+		float spotIn = 0, spotOut = 0;
+	};
+	void UpdateInsideRooms();
+	void SetSoundscapeLevel(SoundscapeLevel &level, const cLuxSoundscapeRoom *room, float parentVolume, const cVector3f &listener);
 	std::vector<cLuxSoundscapeRoom> mvRooms;
-	std::map<tString, Background> mBackgrounds;
-	std::map<tString, float> mActiveSpots;
+	std::vector<int> mvInsideRooms;
+	std::array<SoundscapeLevel, glLuxSoundscapeLevels> mvSoundscapeLevels;
+	tLuxSoundscapePick mSoundscapePick = {-1, -1, -1, -1};
+	std::vector<Background> mvOldBackgrounds; // fading out
 	std::set<tString> mMissingSounds;
-	int mlCurrentRoom = -1;
 	tString msSoundPrefix;
 
 	int GetFreeEntityID();
@@ -305,9 +328,12 @@ private:
 	tLuxEntityList mlstEntities;
 	tLuxEntityList mlstToBeDestroyedEntities;
 	bool mbEntityWasDestroyed = false;
+	int mlTimeStamp = 0; // Updates run so far, saved with the map
 	bool mbIsUnderwater = false;
 	bool mbPlayerTerrainCollision = true;
 	std::map<tString, unsigned int> m_mapCollideGroups;
+	std::vector<std::pair<tString, std::vector<iPhysicsBody*>>> mvStaticCollideGroups;
+	void ApplyStaticCollideGroups();
 	iLuxEntity *mpLatestAddedEntity;
 
 	tLuxPlayerStartMap m_mapPlayerStartNodes;

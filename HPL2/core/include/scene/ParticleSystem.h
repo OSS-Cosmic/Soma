@@ -41,6 +41,7 @@ namespace hpl {
 	//----------------------------------------------------
 
 	class cParticleSystem;
+	class iLight;
 
 	class cParticleSystemData : public iResourceBase
 	{
@@ -138,11 +139,16 @@ namespace hpl {
 
 		cParticleSystemData *GetData(){ return mpData;}
 
+		// The light this follows (iLight::AttachParticleSystem), or null.
+		void SetConnectedLight(iLight *apLight){ mpConnectedLight = apLight;}
+		iLight *GetConnectedLight(){ return mpConnectedLight;}
+
 	private:
 		cResources *mpResources;
 		cGraphics *mpGraphics;
 		cParticleManager *mpParticleManager;
 		cParticleSystemData *mpData;
+		iLight *mpConnectedLight = nullptr;
 
 		std::vector<iParticleEmitter*> mvEmitters;
 

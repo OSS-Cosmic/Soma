@@ -69,19 +69,17 @@ namespace tinyxml2 { class XMLElement; }
 //////////////////////////////////////////////
 //Helpers to copy containers with SaveDataId
 #define kSaveData_SaveIdList(aSrcList,aSrcIt,aDestList) \
-							pData->aDestList.Clear(); \
+							pData->aDestList.clear(); \
 							for(aSrcIt it = aSrcList.begin();it != aSrcList.end();++it) \
 							{ \
-								pData->aDestList.Add((*it)->GetSaveObjectId()); \
+								pData->aDestList.push_back((*it)->GetSaveObjectId()); \
 							}
 
 //Only used in setup:
 #define kSaveData_LoadIdList(aSrcList,aDestList, aClass) \
-							{	cContainerListIterator<int> it = pData->aDestList.GetIterator(); \
-							aSrcList.clear(); \
-							while(it.HasNext()) \
+							{	aSrcList.clear(); \
+							for(int lId : pData->aDestList) \
 							{ \
-								int lId = it.Next(); \
 								iSaveObject* pObject = apSaveObjectHandler->Get(lId); \
 								if(pObject==NULL) \
 								{  \
@@ -215,7 +213,7 @@ namespace hpl {
 	/**
 	* Used to keep track of save data.
 	*/
-	class cSaveDataHandler : public iContainer
+	class cSaveDataHandler
 	{
 	public:
 		cSaveDataHandler();
@@ -229,11 +227,6 @@ namespace hpl {
 		size_t Size();
 
 	private:
-		void AddVoidPtr(void **apPtr);
-		void AddVoidClass(void *apClass);
-
-		iContainerIterator* CreateIteratorPtr();
-
 		tSaveDataMap m_mapSaveData;
 	};
 

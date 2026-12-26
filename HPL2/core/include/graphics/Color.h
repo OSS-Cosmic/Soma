@@ -63,7 +63,7 @@ namespace hpl {
 	// sRGB → linear transfer (IEC 61966-2-1). Inverse of the swapchain's write
 	// encode; brings an artist-authored / display-space channel into the
 	// shaders' linear lighting space (and the linear HDR pogo target that
-	// additive effects blend into). Used by HybridRenderer for light/fog
+	// additive effects blend into). Used by the renderer for light/fog
 	// colours and by cLuxEffectRenderer for its glow colours.
 	inline float sRGBToLinear(float afC)
 	{

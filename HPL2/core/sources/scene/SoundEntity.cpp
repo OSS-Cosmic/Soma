@@ -356,10 +356,12 @@ namespace hpl {
 
 		if(mpEvent)
 		{
+			// Retail 0x734dd0: a sound that is already playing fades from where it is.
+			const float fStart = mbEventStarted && mbStopped==false && mpEvent->IsPlaying() ? mfEventFadeVolume : 0;
 			Play(false);
 			if(afSpeed > 0)
 			{
-				mfEventFadeVolume = 0;
+				mfEventFadeVolume = fStart;
 				mfEventFadeTarget = 1;
 				mfEventFadeSpeed = afSpeed;
 				UpdateEvent(0);

@@ -17,6 +17,7 @@
  * along with Amnesia: The Dark Descent.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "scene/ParticleSystem.h"
 #include "scene/MeshEntity.h"
 #include "system/Trace.h"
 
@@ -131,7 +132,7 @@ namespace hpl {
 
 			//A vertex buffer without a position stream would assert in GetVertexNum().
 			//Warn and skip its bounding-volume contribution; the render path already
-			//tolerates position-less buffers (HybridRenderer skips the draw).
+			//tolerates position-less buffers (the renderer skips the draw).
 			if(pVtxBuffer==NULL || (pVtxBuffer->GetVertexElementFlags() & eVertexElementFlag_Position)==0)
 			{
 				HPL_Warning("Scene", false, "Mesh entity '%s' submesh '%s' has no position vertex stream — skipping geometry", asName.c_str(), pSubMesh->GetName().c_str());
@@ -1181,12 +1182,16 @@ namespace hpl {
 		cMatrixf mtxWorld = cMath::MatrixMul(socket.mpBone->GetWorldMatrix(), socket.m_mtxLocal);
 		if(socket.mbRescale)
 		{
+			// Only the skeleton's scale goes: what is held follows the size of the mesh entity
+			// (the player's hands are drawn at a quarter of their size).
+			mtxWorld = cMath::MatrixMul(cMath::MatrixInverse(GetWorldMatrix()), mtxWorld);
 			for(int col=0; col<3; ++col)
 			{
 				const float fLength = std::sqrt(mtxWorld.m[0][col]*mtxWorld.m[0][col] + mtxWorld.m[1][col]*mtxWorld.m[1][col] +
 												mtxWorld.m[2][col]*mtxWorld.m[2][col]);
 				if(fLength > 0) for(int row=0; row<3; ++row) mtxWorld.m[row][col] /= fLength;
 			}
+			mtxWorld = cMath::MatrixMul(GetWorldMatrix(), mtxWorld);
 		}
 		socket.mpNode->SetMatrix(mtxWorld);
 		return socket.mpNode.get();
@@ -1214,6 +1219,15 @@ namespace hpl {
 		mvBoneStates[alIdx]->SetMatrix(a_mtxLocal);
 		mbBoneMatricesNeedUpdate = true;
 		for(size_t i=0; i<mvSubMeshes.size(); ++i) mvSubMeshes[i]->SetTransformUpdated(true);
+	}
+
+	void cMeshEntity::BakePoseToVertices()
+	{
+		if(mpMesh->GetSkeleton()==NULL) return;
+
+		mbBoneMatricesNeedUpdate = true;
+		UpdateGraphicsForFrame(0);
+		for(cSubMeshEntity *pSub : mvSubMeshes) pSub->BakeSkin(mvBoneMatrices);
 	}
 
 	const cMatrixf& cMeshEntity::GetBoneRestLocal(int alIdx)
@@ -1812,37 +1826,53 @@ namespace hpl {
 	{
 		if(apEvent->msValue == "") return;
 
-		switch(apEvent->mType)
-		{
-		case eAnimationEventType_PlaySound:
-			{
-				cSoundEntity *pSound = mpWorld->CreateSoundEntity("AnimEvent",apEvent->msValue,true);
-				if(pSound)
-				{
-					pSound->SetIsSaved(false);
-					//Node animated meshes have no skeleton, so no bone state root.
-					if(mpBoneStateRoot)
-					{
-						if (const auto &children = mpBoneStateRoot->GetChildren(); !children.empty())
-						{
-							cNode3D *pNode = children.front();
-							pNode->AddEntity(pSound);
-						}
-						else
-						{
-							pSound->SetPosition(mBoundingVolume.GetWorldCenter());
-						}
-					}
-					else
-					{
-						pSound->SetPosition(GetWorldPosition());
-					}
-				}
-				break;
-			}
-		}
+		// Loop sounds and messages belong to the game entity (iLuxProp::UpdateAnimation).
+		iEntity3D *pEntity = NULL;
+		if(apEvent->mType == eAnimationEventType_PlaySound)
+			pEntity = mpWorld->CreateSoundEntity(GetName() + "_AnimEvent",apEvent->msValue,true);
+		else if(apEvent->mType == eAnimationEventType_CreateParticle)
+			pEntity = mpWorld->CreateParticleSystem(GetName() + "_AnimEvent",apEvent->msValue,cVector3f(0),true);
+		if(pEntity==NULL) return;
+
+		pEntity->SetIsSaved(false);
+		AttachAnimationEventEntity(apEvent->msDestSocket, pEntity);
 	}
-	
+
+	//-----------------------------------------------------------------------
+
+	void cMeshEntity::AttachAnimationEventEntity(const tString& asSocket, iEntity3D *apEntity)
+	{
+		//Node animated meshes have no skeleton, so no bone state root.
+		if(mpBoneStateRoot==NULL)
+		{
+			apEntity->SetPosition(GetWorldPosition());
+			return;
+		}
+
+		if(asSocket != "")
+		{
+			//Socket nodes only move when asked for, so follow the bone instead.
+			for(cSocket &socket : mvSockets)
+			{
+				if(socket.mpNode->GetName() != asSocket) continue;
+				apEntity->SetPosition(socket.m_mtxLocal.GetTranslation());
+				socket.mpBone->AddEntity(apEntity);
+				return;
+			}
+			if(cNode3D *pBone = GetSocket(asSocket))
+			{
+				pBone->AddEntity(apEntity);
+				return;
+			}
+			HPL_Warning("Scene", false, "Animation event socket '%s' does not exist in '%s'", asSocket.c_str(), GetName().c_str());
+		}
+
+		if(const auto &children = mpBoneStateRoot->GetChildren(); !children.empty())
+			children.front()->AddEntity(apEntity);
+		else
+			apEntity->SetPosition(mBoundingVolume.GetWorldCenter());
+	}
+
 	//-----------------------------------------------------------------------
 	
 	void cMeshEntity::UpdateBVFromSkeleton()

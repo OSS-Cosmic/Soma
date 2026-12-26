@@ -54,6 +54,9 @@ namespace hpl {
 		virtual void SetPan (float afPan)=0;
 		virtual void Set3D(bool ab3D)=0;
 
+		/** The type whose global volume applies; a sound event has its own. */
+		virtual int GetVolumeType(int alEntryType){ return alEntryType; }
+
 		virtual void SetPriority(int alX)=0;
 		virtual int GetPriority()=0;
 
@@ -109,6 +112,15 @@ namespace hpl {
 		virtual void SetFiltering ( bool abEnabled, int alFlags ) = 0;
 		virtual void SetFilterGain(float afGain) =0;
 		virtual void SetFilterGainHF(float afGainHF)=0;
+
+		/** Low and high pass in Hz, 0 is off. For streams. */
+		virtual void SetCutoffs(float afLowPass, float afHighPass){}
+		/** How loud the global reverb is for this sound: 0 none, 1 as the reverb is set, 0.1 less is 5 dB down. */
+		virtual void SetReverbAmount(float afAmount){}
+		/** Angle in radians a 3D sound comes from. */
+		virtual void SetSpeakerSpread(float afAngle){}
+		/** Tells a 3D sound how far away the listener is now. */
+		virtual void SetListenerDistance(float afDist){}
 		
 	protected:
 		void DestroyData();

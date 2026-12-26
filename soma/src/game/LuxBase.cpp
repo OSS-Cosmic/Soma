@@ -1227,7 +1227,6 @@ bool cLuxBase::InitEngine()
 	vars.mGraphics.mlDisplay = Interface<cSettings>::Get()->display.index;
 	vars.mGraphics.mbFullscreen = Interface<cSettings>::Get()->display.fullscreen;
 	vars.mGraphics.mbVsync = Interface<cSettings>::Get()->display.vsync;
-	vars.mGraphics.mRendererBackend = Interface<cSettings>::Get()->graphics.backend;
 	vars.mGraphics.mRenderApi = mRenderApi;
 	vars.mGraphics.msWindowCaption = msGameName + " Loading...";
 	vars.mSound.mlSoundDeviceID = Interface<cSettings>::Get()->sound.device;
@@ -1235,6 +1234,7 @@ bool cLuxBase::InitEngine()
 	vars.mSound.mlStreamBufferCount = Interface<cSettings>::Get()->sound.streamBuffers;
 	vars.mSound.mlStreamBufferSize = Interface<cSettings>::Get()->sound.streamBufferSize;
 	vars.mSound.mbUseHRTF = Interface<cSettings>::Get()->sound.hrtf;
+	vars.mSound.mbUseEnvironmentalAudio = true;
 
 
 	// Sound device filter set here (if needed)
@@ -1253,11 +1253,6 @@ bool cLuxBase::InitEngine()
 	/////////////////////////
 	// Create the engine
 	mpEngine = CreateHPLEngine(eHplAPI_OpenGL, eHplSetup_All, &vars);
-
-	// Graphics starts Standard when the GPU cannot ray trace; keep the config in
-	// step so Options shows, and the next save writes, the backend that runs.
-	Interface<cSettings>::Get()->graphics.backend = mpEngine->GetGraphics()->GetRendererBackend();
-	Interface<cSettings>::Get()->Publish();
 
 	/////////////////////////
 	// Set up more properties

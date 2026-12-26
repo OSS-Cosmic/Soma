@@ -49,8 +49,7 @@ project "Soma"
     -- Per-shader Slang -> SPIR-V build rules next to the executable (incremental,
     -- no python).
     -- macOS builds only the Metal backend (slang_metal_prebuild below), so
-    -- SPIR-V is never loaded there; skipping it also avoids the NRD shader
-    -- config that only NRD's CMake generates.
+    -- SPIR-V is never loaded there.
     if os.target() ~= "macosx" then slang_prebuild() end
     if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         defines { "DEVICE_SUPPORT_D3D12" }

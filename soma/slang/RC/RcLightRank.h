@@ -41,7 +41,7 @@ struct RcVisLight
     float weight;
     float reach;
     float radius; // emitter's bounding radius, for a penumbra
-    uint id;      // index over points, spots, areas (as gRcLights)
+    uint id;      // index over points, spots, areas (as the light lists)
     uint exclude;
     LightSample ls;
 };
@@ -87,7 +87,7 @@ void rcRankLights(RcSurface s, out RcVisLight top[kRcVisLightRays])
     bool allCast = gPerFrame.allLightsCastShadows != 0u;
     for (uint j = 0; j < count; ++j)
     {
-        uint index = full ? j : gRcLights[list.first+j];
+        uint index = full ? j : list.at(j);
         if (index < np)
         {
             if (!rcLightReaches(gPointLights[index].position,rcPointReach(index),s.position,s.normal)) continue;
@@ -155,14 +155,17 @@ bool rcDirectLight(RcSurface s, uint id, out RcVisLight l)
         ok = p.radius > 0 && p.sample(s.position,gRc.baseInterval,l.ls);
         l.reach = p.radius; l.exclude = p.excludeList;
     }
-    return ok && dot(s.normal,l.ls.dir) > 0.0f;
+    return ok && dot(rcFaceLight(s,l.ls.dir).normal,l.ls.dir) > 0.0f;
 }
 void rcDirectRank(inout RcVisLight top[kRcDirectLights], inout RcVisLight rest, inout float sum, inout float next,
                   inout float u, RcSurface s, LightSample ls, float reach, uint exclude, uint id)
 {
+    // From behind, half as strong (StandardLightResolve.h kStandardTranslucency).
+    float side = dot(s.normal,ls.dir) < 0.0f ? 0.5f : 1.0f;
+    s = rcFaceLight(s,ls.dir);
     if (!(dot(s.normal,ls.dir) > 0.0f)) return;
     RcVisLight l;
-    l.weight = dot(rcBounceLight(s,ls),float3(0.2126f,0.7152f,0.0722f));
+    l.weight = side*dot(rcBounceLight(s,ls),float3(0.2126f,0.7152f,0.0722f));
     l.reach = reach;
     l.radius = 0.0f;
     l.id = id;
@@ -189,6 +192,10 @@ void rcDirectRank(inout RcVisLight top[kRcDirectLights], inout RcVisLight rest, 
     if (rcReservoirTake(sum,u,l.weight)) rest = l;
     u = rcReservoirNext(sum,u,l.weight);
 }
+bool rcDirectReaches(float3 lightPosition, float reach, RcSurface s)
+{
+    return rcLightReaches(lightPosition,reach,s.position,rcFaceLight(s,lightPosition-s.position).normal);
+}
 void rcRankLightsDirect(RcSurface s, float u, out RcVisLight top[kRcDirectLights], out RcVisLight rest,
                         out float sum, out float2 share)
 {
@@ -208,24 +215,24 @@ void rcRankLightsDirect(RcSurface s, float u, out RcVisLight top[kRcDirectLights
     bool allCast = gPerFrame.allLightsCastShadows != 0u;
     for (uint j = 0; j < count; ++j)
     {
-        uint index = full ? j : gRcLights[list.first+j];
+        uint index = full ? j : list.at(j);
         if (index < np)
         {
-            if (!rcLightReaches(gPointLights[index].position,rcPointReach(index),s.position,s.normal)) continue;
+            if (!rcDirectReaches(gPointLights[index].position,rcPointReach(index),s)) continue;
             PointLight l = rcSteady(gPointLights[index]);
             if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position,gRc.baseInterval,ls))
                 rcDirectRank(top,rest,sum,next,u,s,ls,l.radius,l.excludeList,index);
         }
         else if (index < np+ns)
         {
-            if (!rcLightReaches(gSpotLights[index-np].position,gSpotLights[index-np].bounceRadius,s.position,s.normal)) continue;
+            if (!rcDirectReaches(gSpotLights[index-np].position,gSpotLights[index-np].bounceRadius,s)) continue;
             SpotLight l = rcSteady(gSpotLights[index-np]);
             if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position,gRc.baseInterval,ls))
                 rcDirectRank(top,rest,sum,next,u,s,ls,l.radius,l.excludeList,index);
         }
         else if (index < total)
         {
-            if (!rcLightReaches(gAreaLights[index-np-ns].position,rcAreaReach(index-np-ns),s.position,s.normal)) continue;
+            if (!rcDirectReaches(gAreaLights[index-np-ns].position,rcAreaReach(index-np-ns),s)) continue;
             RectLight l = rcSteady(gAreaLights[index-np-ns]);
             if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position,gRc.baseInterval,ls))
                 rcDirectRank(top,rest,sum,next,u,s,ls,l.radius,l.excludeList,index);

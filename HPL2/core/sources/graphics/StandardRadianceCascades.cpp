@@ -416,7 +416,6 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
   const uint32_t cacheBytes = 4u * rcCacheWords(constants.slots, constants.baseSlots);
   const uint32_t directionBytes =
       32u * rcDirectionStart(constants.cascadeCount, constants.baseSlots);
-  const uint32_t lightBytes = 4u * rcLightWords();
   const bool useIndirect = !RIIsTargetSelected(RI_DEVICE_API_D3D12);
   // One 8-byte item per claimed pixel ray; a base probe claims at most kRcMaxRays.
   const uint32_t rayItemBytes = 8u * constants.baseSlots * kRcMaxRays;
@@ -445,7 +444,6 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
       return true;
     };
     split = ensure(targets.cache, cacheBytes, RI_BUFFER_USAGE_TRANSFER_SRC) && ensure(targets.directions, directionBytes) &&
-            ensure(targets.lights, lightBytes) &&
             ensure(targets.rayCount, 4u * constants.baseSlots) &&
             ensure(targets.rayItems, rayItemBytes) &&
             ensure(targets.pixelArgs, 16, useIndirect ? RI_BUFFER_USAGE_INDIRECT : 0) &&
@@ -574,7 +572,6 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     };
     storage("gRcCache", targets.cache, cacheBytes, 4);
     storage("gRcDirections", targets.directions, directionBytes, 16);
-    storage("gRcLights", targets.lights, lightBytes, 4);
     storage("gRcDispatch", targets.dispatchArgs, 16, 4);
     storage("gRcRayCount", targets.rayCount, 4u * constants.baseSlots, 4);
     storage("gRcRayItems", targets.rayItems, rayItemBytes, 8);
@@ -601,6 +598,7 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
       Dispatch(cmd, frameIndex, m_register, b, nullptr, 0,
                std::min(registrationGroups, kRcRequestGroupsX),
                rcProbeCount(registrationGroups, kRcRequestGroupsX));
+      // One group per 4x4x4 block of cells.
       Dispatch(cmd, frameIndex, m_lightGrid, b, nullptr, 0, kRcLightLevels * kRcLightCells / 64, 1);
       uavBarrier(RI_STAGE_COMPUTE);
       Dispatch(cmd, frameIndex, m_compact, b, nullptr, 0, groups, 1);
@@ -848,9 +846,9 @@ void cStandardRadianceCascades::RecordStats(RICmd *cmd, StandardRadianceCascadeT
     if (slot.buffer.isEmpty())
       return;
   }
-  // The stats words sit before the light visibility that ends the cache
+  // The stats words sit before the light visibility that ends the probe records
   // (RcCache.h rcStats(), rcVis()).
-  const uint64_t at = 4ull * (rcCacheWords(slots, baseSlots) - baseSlots * kRcVisWords - 4u);
+  const uint64_t at = 4ull * (rcCacheLightStart(slots, baseSlots) - baseSlots * kRcVisWords - 4u);
   cmd->vk_d3d12_bufferBarrier(RIBufferBarrier(targets.cache.Get(), RI_RESOURCE_STATE_UNORDERED_ACCESS,
                                               RI_RESOURCE_STATE_COPY_SRC, RI_STAGE_COMPUTE,
                                               RI_STAGE_COPY));

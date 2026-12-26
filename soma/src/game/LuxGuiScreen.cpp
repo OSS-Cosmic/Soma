@@ -307,34 +307,13 @@ bool cLuxGuiScreen::GetLocalGuiPosition(iLuxEntity *apEntity,
   cVertexBuffer *pVtx = pSubMesh && pSubMesh->GetSubMesh()
                             ? pSubMesh->GetSubMesh()->GetVertexBuffer()
                             : NULL;
-//   static int slDbg = 0;
-  // const bool bDbg = apEntity &&
-  // apEntity->GetName().find("keypad")!=tString::npos && (slDbg++ % 30)==0; //
-  // KEYPAD_DEBUG if(bDbg) Log("KEYPAD GuiPos submesh=%p vtx=%p\n",
-  // (void*)pSubMesh, (void*)pVtx); // KEYPAD_DEBUG
   if (pVtx == NULL)
     return false;
   const float *pPos = pVtx->GetFloatArray(eVertexBufferElement_Position);
   const float *pUv = pVtx->GetFloatArray(eVertexBufferElement_Texture0);
   unsigned int *pIdx = pVtx->GetIndices();
-  // if(bDbg) Log("KEYPAD GuiPos pos=%p uv=%p idx=%p idxnum=%d vtxnum=%d\n",
-  // (void*)pPos, (void*)pUv, (void*)pIdx, pVtx->GetIndexNum(),
-  // pVtx->GetVertexNum()); // KEYPAD_DEBUG
   if (pPos == NULL || pUv == NULL || pIdx == NULL)
     return false;
-//   {
-//     static bool sbDump = true;
-//     if (bDbg && sbDump) {
-//       sbDump = false;
-//       int ps = pVtx->GetElementNum(eVertexBufferElement_Position),
-//           us = pVtx->GetElementNum(eVertexBufferElement_Texture0);
-//       for (int i = 0; i < pVtx->GetVertexNum(); ++i)
-//         Log("KEYPAD vtx %d pos %f %f %f uv %f %f\n", i, pPos[i * ps],
-//             pPos[i * ps + 1], pPos[i * ps + 2], pUv[i * us], pUv[i * us + 1]);
-//       for (int i = 0; i < pVtx->GetIndexNum(); ++i)
-//         Log("KEYPAD idx %d\n", pIdx[i]);
-//     }
-//   } // KEYPAD_DEBUG
 
   cMatrixf mtxInv = cMath::MatrixInverse(pSubMesh->GetWorldMatrix());
   cVector3f vHit;
@@ -343,12 +322,6 @@ bool cLuxGuiScreen::GetLocalGuiPosition(iLuxEntity *apEntity,
   if (cMath::CheckLineTriVertexBufferIntersection(
           avStart, avEnd, mtxInv, pVtx, &vHit, &fT, &lTri, false) == false ||
       lTri < 0) {
-    // if (bDbg) {
-    //   cVector3f vL0 = cMath::MatrixMul(mtxInv, avStart),
-    //             vL1 = cMath::MatrixMul(mtxInv, avEnd);
-    //   Log("KEYPAD GuiPos miss local %s -> %s\n", vL0.ToString().c_str(),
-    //       vL1.ToString().c_str());
-    // } // KEYPAD_DEBUG
     return false;
   }
 
@@ -378,8 +351,5 @@ bool cLuxGuiScreen::GetLocalGuiPosition(iLuxEntity *apEntity,
   const float fU = 1.0f - fV - fW;
   const cVector2f vTex = vUv[0] * fU + vUv[1] * fV + vUv[2] * fW;
   avOutPos = cVector2f(vTex.x * mvScreenSize.x, vTex.y * mvScreenSize.y);
-//   if (bDbg)
-//     Log("KEYPAD GuiPos hit uv %s pos %s\n", vTex.ToString().c_str(),
-//         avOutPos.ToString().c_str()); // KEYPAD_DEBUG
   return true;
 }

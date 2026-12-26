@@ -34,8 +34,10 @@ UTEST(StandardRadianceCascades, ProbePartitionsAreContiguousAndBounded) {
       EXPECT_TRUE(rcSide(c) == 4 || rcSide(c) == 8 || rcSide(c) == 16);
       probes += rcSlots(c, base);
       directions += rcSlots(c, base) * rcSide(c) * rcSide(c);
-      EXPECT_EQ(rcCacheWords(probes, base),
+      EXPECT_EQ(rcCacheLightStart(probes, base),
                 probes * 8u + base * (32u + 8u + 1u) + 4u + base * kRcVisWords);
+      // The light lists end the cache.
+      EXPECT_EQ(rcCacheWords(probes, base), rcCacheLightStart(probes, base) + rcLightWords());
     }
     EXPECT_EQ(rcDirectionStart(kRcMaxCascades, base), directions);
     // Direction records stay within a 128 MiB storage range at the largest table.

@@ -1034,12 +1034,6 @@ void iEditorBase::Init(cEngine* apEngine, const char* asName, const char* asBuil
 		vars.mGraphics.mvScreenSize = cVector2l(cString::ToInt(GetSetting("ScreenWidth").c_str(), 1024),
 									   cString::ToInt(GetSetting("ScreenHeight").c_str(), 768));
 		vars.mGraphics.mbFullscreen = cString::ToBool(GetSetting("FullScreen").c_str(), false);
-		// Graphics still falls back to Standard on a GPU without ray tracing.
-		vars.mGraphics.mRendererBackend = GetSetting("RendererBackend")=="raytraced" ?
-											eRendererBackend_RayTraced : eRendererBackend_Standard;
-		// Editors switch the lit backend live from View > Render mode, which
-		// needs an RT-capable device and both renderers built up front.
-		vars.mGraphics.mbAllowRuntimeBackendSwitch = true;
 		vars.mGraphics.msWindowCaption = msCaption;
 		vars.mGraphics.mbResizable = true;
 		const cVector2l vMinSize = GetMinimumWindowSize();
@@ -1355,80 +1349,6 @@ void iEditorBase::SetViewportBGColor(const cColor& aX)
 
 //-----------------------------------------------------------------------
 
-void iEditorBase::RequestLitRendererBackend(eRendererBackend aBackend)
-{
-	mbLitBackendRequested = true;
-	mRequestedLitBackend = aBackend;
-}
-
-//-----------------------------------------------------------------------
-
-eRendererBackend iEditorBase::GetLitRendererBackend()
-{
-	return mpEngine->GetGraphics()->GetRendererBackend();
-}
-
-//-----------------------------------------------------------------------
-
-bool iEditorBase::CanSwitchLitRendererBackend()
-{
-	return mpEngine->GetGraphics()->CanSwitchRendererBackend();
-}
-
-//-----------------------------------------------------------------------
-
-void iEditorBase::ApplyLitRendererBackendRequest()
-{
-	mbLitBackendRequested = false;
-
-	cGraphics* pGfx = mpEngine->GetGraphics();
-	if(pGfx->GetRendererBackend()==mRequestedLitBackend)
-		return;
-
-	if(pGfx->SetRendererBackend(mRequestedLitBackend)==false)
-	{
-		HPL_Warning("Editor", false, "Renderer backend switch to %s refused: that renderer was not built",
-				mRequestedLitBackend==eRendererBackend_RayTraced ? "Ray Traced" : "Standard");
-		return;
-	}
-
-	// Every light re-resolves its own backend tuning off the world's stamp
-	// (iLight::GetActiveLightModel), so no light or entity is rebuilt here.
-	mpEngine->GetScene()->SetRendererBackend(mRequestedLitBackend);
-
-	// The GUI viewport cached eRenderer_Main when cScene created it.
-	if(mpViewport)
-		mpViewport->SetRenderer(pGfx->GetRenderer(eRenderer_Main));
-
-	tEditorViewportVec& vViewports = GetViewports();
-	for(int i=0;i<(int)vViewports.size();++i)
-	{
-		cEditorWindowViewport* pViewport = vViewports[i];
-		// Re-fetch eRenderer_Main, which now points at the other renderer, and
-		// re-gate the tonemap.
-		if(pViewport->GetRenderMode()==eRenderer_Main)
-			pViewport->SetRenderMode(eRenderer_Main);
-		// Backend is shared, so every viewport's check marks moved.
-		pViewport->UpdateMenu();
-	}
-
-	// Icon tints key off the world's backend.
-	if(mpEditorWorld)
-	{
-		mpEditorWorld->SetVisibilityUpdated();
-		mpEditorWorld->UpdateVisibility();
-	}
-
-	// Makes the live pick the next launch's startup backend.
-	SetSettingValue("RendererBackend",
-					mRequestedLitBackend==eRendererBackend_RayTraced ? "raytraced" : "standard");
-
-	HPL_Info("Editor", "[Editor] Renderer backend switched to %s",
-		mRequestedLitBackend==eRendererBackend_RayTraced ? "Ray Traced" : "Standard");
-}
-
-//-----------------------------------------------------------------------
-
 iEditorAction* iEditorBase::CreateFocusOnSelectionAction()
 {
 	if(mpSelection->IsEmpty())
@@ -1736,13 +1656,6 @@ void iEditorBase::Update(float afTimeStep)
 	// Run world update routines, if any
 	if(mpEditorWorld)
 		mpEditorWorld->OnEditorUpdate(afTimeStep);
-
-	////////////////////////////////////////////////////////////////////
-	// Apply a pending lit backend pick. Same phase the file watcher rebuilds
-	// entities in, and off the widget callback stack that queued it.
-	if(mbLitBackendRequested)
-		ApplyLitRendererBackendRequest();
-
 
 	////////////////////////////////////////////////////////////////////
 	// Destroy pop ups in list

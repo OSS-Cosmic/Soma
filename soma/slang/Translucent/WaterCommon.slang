@@ -1,6 +1,6 @@
 #pragma once
-// Water-surface helpers. Water.frag.slang and WaterGuide.frag.slang consume
-// this through WaterSurface.slang; it is kept in its own module so any future
+// Water-surface helpers. Standard.water.3d.slang consumes
+// this; it is kept in its own module so any future
 // water pass can share the exact same wave-animated normal.
 //
 // Ported from AmnesiaTheDarkDescent/HPL2/resource/translucency_water.frag.fsl:

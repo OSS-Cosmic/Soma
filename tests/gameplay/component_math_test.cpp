@@ -22,10 +22,11 @@ int main() {
  HPL_Assert(close(ApproachAngle(.4f,1,4,2,0),.4f));
  HPL_Assert(close(ApproachAngle(.4f,1,4,2,-1),.4f));
  HPL_Assert(close(ApproachAngle(.4f,1,4,2,std::numeric_limits<float>::infinity()),.4f));
- HPL_Assert(close(BoundedYaw(-1,0,0,.5f),.5f));
- HPL_Assert(close(BoundedYaw(1,0,0,.5f),-.5f));
- HPL_Assert(close(BoundedYaw(0,-1,.2f,.5f),.2f));
- HPL_Assert(close(BoundedYaw(1,0,0,0),0));
+ HPL_Assert(close(BoundedYaw(0,1,.5f),0)); // straight ahead is +Z, as in retail
+ HPL_Assert(close(BoundedYaw(-1,0,.5f),.5f));
+ HPL_Assert(close(BoundedYaw(1,0,.5f),-.5f));
+ HPL_Assert(close(BoundedYaw(.1f,1,.5f),-std::atan(.1f)));
+ HPL_Assert(close(BoundedYaw(1,0,0),0));
  // Agent mesh offset: degrees to radians plus retail's half turn about Y.
  {
   const float deg[3]={0,270,0}, zero[3]={0,0,0}; float rad[3];
@@ -75,4 +76,15 @@ int main() {
  HPL_Assert(close(AvoidanceWeight(1,0),0));
  for(int i=0;i<100;++i)
   HPL_Assert(AvoidanceWeight(i*.02f,2)>=AvoidanceWeight((i+1)*.02f,2));
+ // Touching obstacles become one that holds them all; a lone one stays as it is.
+ {
+  std::vector<Sphere> spheres={{{0,0,0},1},{{10,0,0},.5f},{{1.5f,0,0},1},{{3,0,0},1}};
+  MergeSpheres(spheres);
+  HPL_Assert(spheres.size()==2);
+  HPL_Assert(close(spheres[0].center[0],1.5f) && close(spheres[0].radius,2.5f));
+  HPL_Assert(close(spheres[1].center[0],10) && close(spheres[1].radius,.5f));
+  spheres.clear();
+  MergeSpheres(spheres);
+  HPL_Assert(spheres.empty());
+ }
 }

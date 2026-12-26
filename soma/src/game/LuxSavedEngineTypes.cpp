@@ -213,7 +213,7 @@ void cEngineRope_SaveData::FromRope(cRopeEntity *apRope)
 
         savePart.FromParticle(pPart);
 
-		mvParticles.Add(savePart);
+		mvParticles.push_back(savePart);
 	}
 }
 
@@ -454,16 +454,16 @@ void cEngineMeshEntity_SaveData::FromMeshEntity(cMeshEntity *apMeshEntity)
 	mfIlluminationAmount = apMeshEntity->GetIlluminationAmount();
 	m_mtxTransform = apMeshEntity->GetLocalMatrix();
 
-	mvAnimations.Resize(apMeshEntity->GetAnimationStateNum());
-	//if(mvAnimations.Size()>0) Log("Saving anims  for '%s'\n", apMeshEntity->GetName().c_str());
-	for(size_t i=0; i< mvAnimations.Size(); ++i)
+	mvAnimations.resize(apMeshEntity->GetAnimationStateNum());
+	//if(mvAnimations.size()>0) Log("Saving anims  for '%s'\n", apMeshEntity->GetName().c_str());
+	for(size_t i=0; i< mvAnimations.size(); ++i)
 	{
 		cAnimationState *pAnimState =  apMeshEntity->GetAnimationState((int)i);
         mvAnimations[i].FromAnim(pAnimState);
 	}
 
-	mvSubMeshEntities.Resize(apMeshEntity->GetSubMeshEntityNum());
-	for(size_t i=0; i< mvSubMeshEntities.Size(); ++i)
+	mvSubMeshEntities.resize(apMeshEntity->GetSubMeshEntityNum());
+	for(size_t i=0; i< mvSubMeshEntities.size(); ++i)
 	{
 		cSubMeshEntity *pSubEnt =  apMeshEntity->GetSubMeshEntity((int)i);
 		mvSubMeshEntities[i].FromSubMeshEntity(pSubEnt);
@@ -480,10 +480,10 @@ void cEngineMeshEntity_SaveData::ToMeshEntity(cMeshEntity *apMeshEntity)
 	apMeshEntity->SetMatrix(m_mtxTransform);
 	
 	//If not equal, something is wrong so skip!
-	if(mvAnimations.Size() == apMeshEntity->GetAnimationStateNum())
+	if(mvAnimations.size() == apMeshEntity->GetAnimationStateNum())
 	{
-		//if(mvAnimations.Size()>0) Log("Loading anims  for '%s'\n", apMeshEntity->GetName().c_str());
-		for(size_t i=0; i< mvAnimations.Size(); ++i)
+		//if(mvAnimations.size()>0) Log("Loading anims  for '%s'\n", apMeshEntity->GetName().c_str());
+		for(size_t i=0; i< mvAnimations.size(); ++i)
 		{
 			cAnimationState *pAnimState =  apMeshEntity->GetAnimationState((int)i);
 			// Lipsync restarts with its voice. A restored viseme would stay on if it does not.
@@ -493,9 +493,9 @@ void cEngineMeshEntity_SaveData::ToMeshEntity(cMeshEntity *apMeshEntity)
 	}
 
 	//If not equal, something is wrong so skip!
-	if(mvSubMeshEntities.Size() == apMeshEntity->GetSubMeshEntityNum())
+	if(mvSubMeshEntities.size() == apMeshEntity->GetSubMeshEntityNum())
 	{
-		for(size_t i=0; i< mvSubMeshEntities.Size(); ++i)
+		for(size_t i=0; i< mvSubMeshEntities.size(); ++i)
 		{
 			cSubMeshEntity *pSubEnt =  apMeshEntity->GetSubMeshEntity((int)i);
 			mvSubMeshEntities[i].ToSubMeshEntity(pSubEnt);
@@ -588,7 +588,7 @@ void cEngineJoint_SaveData::FromJoint(iPhysicsJoint *apJoint, iPhysicsWorld *apP
 		saveCtrl.mfDestValue = pCtrl->GetDestValue();
 		saveCtrl.mbActive = pCtrl->IsActive();
 
-		mvControllers.Add(saveCtrl);
+		mvControllers.push_back(saveCtrl);
 	}
 
 	///////////////////////////////
@@ -632,7 +632,7 @@ void cEngineJoint_SaveData::ToJoint(iPhysicsJoint *apJoint)
 {
 	//////////////////////////////
 	//Controllers
-	for(int i =0; i< (int)mvControllers.Size(); ++i)
+	for(int i =0; i< (int)mvControllers.size(); ++i)
 	{
 		iPhysicsController *pCtrl = apJoint->GetController(mvControllers[i].msName);
 
@@ -724,7 +724,7 @@ void cEnginePS_SaveData::FromPS(cParticleSystem *apPS)
 		mbVisible = apPS->IsVisible();
 		mbActive = apPS->IsActive();
 
-		mvEmitterActive.Resize(apPS->GetEmitterNum());
+		mvEmitterActive.resize(apPS->GetEmitterNum());
 		for(int i=0; i< apPS->GetEmitterNum(); ++i)
 		{
 			iParticleEmitter *pEmitter = apPS->GetEmitter(i);
@@ -744,7 +744,7 @@ void cEnginePS_SaveData::FromPS(cParticleSystem *apPS)
 	{
 		msName = "NULL";
 		msType = "";
-		mvEmitterActive.Clear();
+		mvEmitterActive.clear();
 	}
 }
 
@@ -768,7 +768,7 @@ void cEnginePS_SaveData::ToPS(cParticleSystem *apPS)
 	apPS->SetMaxFadeDistanceStart(mfMaxFadeDistanceStart);
 	apPS->SetMaxFadeDistanceEnd(mfMaxFadeDistanceEnd);
 
-	for(size_t i=0; i< mvEmitterActive.Size(); ++i)
+	for(size_t i=0; i< mvEmitterActive.size(); ++i)
 	{
 		iParticleEmitter *pEmitter = apPS->GetEmitter((int)i);
 
@@ -981,7 +981,11 @@ void cEngineLight_SaveData::FromLight(iLight *apLight)
 	
 	if(bHasParent==false)
 	{
-		if(apLight->IsFading() && apLight->GetFlickerActive()==false)
+		// The save holds where the fade ends; the light itself goes on (and
+		// SerializeWorld saves the fade).
+		const bool bFading = apLight->IsFading() && apLight->GetFlickerActive()==false;
+		const iLight::cFadeState fade = apLight->GetFadeState();
+		if(bFading)
 		{
 			apLight->SetDiffuseColor(apLight->GetDestColor());
 			apLight->SetAnimatedValue(apLight->GetDestIntensity());
@@ -1039,6 +1043,7 @@ void cEngineLight_SaveData::FromLight(iLight *apLight)
 		mfFlickerOnFadeMaxLength = apLight->GetFlickerOnFadeMaxLength();
 		mfFlickerOffFadeMinLength = apLight->GetFlickerOffFadeMinLength();
 		mfFlickerOffFadeMaxLength = apLight->GetFlickerOffFadeMaxLength();
+		if(bFading) apLight->SetFadeState(fade);
 	}
 }
 

@@ -18,7 +18,7 @@ namespace hpl {
 //     translucent passes.
 // Depth is read-only <= unless the material disables testing (e.g. hand-held
 // lantern halos). Unlike the particle/opaque pipelines this one uses
-// traditional fixed-function vertex bindings (see Translucent.vert.slang).
+// traditional fixed-function vertex bindings (see Standard.translucent.3d.slang).
 
 // Enum-only carrier. The struct that used to own a VkGraphicsPipelineCreateInfo
 // is gone -- the factory below returns a plain value instead -- but the name is
@@ -46,7 +46,7 @@ struct TranslucentMeshPipelineDesc {
 
 // The five fixed-function vertex streams shared by the translucent and decal
 // passes: position / normal / tangent / color / texcoord. Order and formats
-// MUST match the input struct in Translucent.vert.slang (and Decal.vert.slang,
+// MUST match the input struct in Standard.translucent.3d.slang (and Decal.vert.slang,
 // which reuses the same layout).
 //
 // `vertexPresentMask` is a bitset of eVertexElementFlag_* naming the optional

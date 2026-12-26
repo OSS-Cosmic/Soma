@@ -11,12 +11,17 @@ import bindless;
 import Utils.Color.ColorHelpers;
 
 
+// StandardLightCounts.useLightGrid (StandardLightData.h eStandardLightGrid).
+public static const uint kStandardLightGridNone = 0u;     // none: walk every light
+public static const uint kStandardLightGridWorld = 1u;    // LightGridBuildPass
+public static const uint kStandardLightGridCascades = 2u; // the radiance cascades' lists (RC/RcLightList.h)
+
 // The opaque resolve's constant block. Light counts live in gPerFrame.
 public struct StandardLightCounts
 {
     public float specularIntensity;   // global scale on the resolve's specular
     public uint decalSurface;         // 1 = standardDecalSpecularInput holds this frame's decal specular
-    public uint useLightGrid;         // 1 = LightGridBuildPass filled the world light grid this frame
+    public uint useLightGrid;         // kStandardLightGrid*: which grid lists the lights of a cell
     public uint meshDecalMask;       // bit 0 = multiply, bit 1 = additive
 };
 

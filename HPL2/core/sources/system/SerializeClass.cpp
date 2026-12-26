@@ -27,7 +27,6 @@
 
 #include "graphics/GraphicsTypes.h"
 #include "math/MathTypes.h"
-#include "system/Container.h"
 
 #include <tinyxml2.h>
 
@@ -928,9 +927,9 @@ namespace hpl {
 	void cSerializeClass::SaveContainer(tinyxml2::XMLElement *apElement, cSerializeMemberField *apField,
 		iSerializable* apData)
 	{
-		iContainer* pCont = (iContainer*)ValuePointer(apData,apField->mlOffset);
-
-		iContainerIterator* pContIt = pCont->CreateIteratorPtr();
+		const cSerializeVectorOps& ops = *apField->mpVectorOps;
+		void* pVec = ValuePointer(apData,apField->mlOffset);
+		const size_t lSize = ops.Size(pVec);
 
 		tinyxml2::XMLElement* pArrayElem = apElement->GetDocument()->NewElement("container");
 		apElement->InsertEndChild(pArrayElem);
@@ -943,38 +942,30 @@ namespace hpl {
 		{
 			pArrayElem->SetAttribute("class_type",apField->msClassName.c_str());
 
-			while(pContIt->HasNext())
+			for(size_t i=0; i<lSize; ++i)
 			{
-				iSerializable *pData =  (iSerializable*)pContIt->NextPtr();
-
-                SaveToElement(pData,"",pArrayElem);
+				SaveToElement((iSerializable*)ops.At(pVec,i),"",pArrayElem);
 			}
 		}
 		// CLASS POINTER /////////////////////////////////////
 		else if(apField->mType == eSerializeType_ClassPointer)
 		{
-			while(pContIt->HasNext())
+			for(size_t i=0; i<lSize; ++i)
 			{
-				iSerializable **pData =  (iSerializable**)pContIt->NextPtr();
-
-				SaveToElement(*pData,"",pArrayElem,true);
+				SaveToElement(*(iSerializable**)ops.At(pVec,i),"",pArrayElem,true);
 			}
 		}
 		// VARIABLE /////////////////////////////////////////
 		else
 		{
-			while(pContIt->HasNext())
+			for(size_t i=0; i<lSize; ++i)
 			{
 				tinyxml2::XMLElement* pVarElem = pArrayElem->GetDocument()->NewElement("var");
 				pArrayElem->InsertEndChild(pVarElem);
 
-				 void *pData = const_cast<void *>(pContIt->NextPtr());
-
-				pVarElem->SetAttribute("val",ValueToString(pData,0,apField->mType));
+				pVarElem->SetAttribute("val",ValueToString(ops.At(pVec,i),0,apField->mType));
 			}
 		}
-
-		hplDelete(pContIt);
 	}
 
 
@@ -1139,7 +1130,10 @@ namespace hpl {
 		cSerializeMemberField *pField = GetMemberField(sName,apClass);
 		if(pField==NULL) return;
 
-		iContainer *pCont = (iContainer*)ValuePointer(apData,pField->mlOffset);
+		// The saved field may have been a container while the current one isn't.
+		if(pField->mpVectorOps==NULL) return;
+		const cSerializeVectorOps& ops = *pField->mpVectorOps;
+		void *pVec = ValuePointer(apData,pField->mlOffset);
 
 		if(gbLog){
 			HPL_Info("System", "%s Begin save container name: '%s' type %d",GetTabs(),sName.c_str(),type);
@@ -1150,7 +1144,7 @@ namespace hpl {
 		if(pField->mType == eSerializeType_Class)
 		{
 			tString sClassType = cString::ToString(apElement->Attribute("class_type"),"");
-			pCont->Clear();
+			ops.Clear(pVec);
 
 			cSerializeSavedClass *pSavedClass = GetClass(sClassType);
 			if(pSavedClass==NULL) return;
@@ -1163,7 +1157,7 @@ namespace hpl {
 				iSerializable *pData = pSavedClass->mpCreateFunc();
 
 				LoadFromElement(pData,pVarElem);
-				pCont->AddVoidClass(pData);
+				ops.Add(pVec,pData);
 
 				hplDelete(pData);
 			}
@@ -1175,16 +1169,12 @@ namespace hpl {
 			//Delete all and clear
 			if(gbLog) HPL_Info("System", "%sClearing container and deleting elements",GetTabs());
 
-			iContainerIterator *pContIt = pCont->CreateIteratorPtr();
-			while(pContIt->HasNext()){
-				iSerializable *pContData = (iSerializable*)pContIt->NextPtr();
-				hplDelete(pContData);
+			for(size_t i=0; i<ops.Size(pVec); ++i)
+			{
+				// The element is the stored pointer, not the object.
+				hplDelete(*(iSerializable**)ops.At(pVec,i));
 			}
-			hplDelete(pContIt);
-            if ( pCont->Size() > 0 )
-            {
-			    pCont->Clear();
-            }
+			ops.Clear(pVec);
 
 			tinyxml2::XMLElement *pVarElem = apElement->FirstChildElement();
 			for(; pVarElem != NULL; pVarElem = pVarElem->NextSiblingElement())
@@ -1198,13 +1188,13 @@ namespace hpl {
 				iSerializable *pData = pSavedClass->mpCreateFunc();
 
 				LoadFromElement(pData,pVarElem,true);
-				pCont->AddVoidPtr((void**)&pData);
+				ops.Add(pVec,&pData);
 			}
 		}
 		// VARIABLE /////////////////////////////////////////
 		else
 		{
-			pCont->Clear();
+			ops.Clear(pVec);
 
 			tinyxml2::XMLElement *pVarElem = apElement->FirstChildElement();
 			for(; pVarElem != NULL; pVarElem = pVarElem->NextSiblingElement())
@@ -1215,7 +1205,7 @@ namespace hpl {
 				if(gbLog) HPL_Info("System", "%s Element var val '%s' type: %d",GetTabs(),sVal,type);
 
 				StringToValue(pData,0,type,sVal);
-				pCont->AddVoidClass(pData);
+				ops.Add(pVec,pData);
 
 				hplFree(pData);
 			}

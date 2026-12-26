@@ -42,29 +42,29 @@ UTEST(Settings, PublishReportsExactlyWhatChanged) {
 
 UTEST(Settings, RejectedValueGoesBackAndTheRestStays) {
   cSettings settings;
-  settings.graphics.backend = eRendererBackend_Standard;
+  settings.graphics.upscaler.provider = TemporalUpscalerProvider::Off;
   settings.Publish();
 
-  // Acts on the backend before the other subscriber refuses it.
-  eRendererBackend active = eRendererBackend_Standard;
+  // Acts on the upscaler before the other subscriber refuses it.
+  TemporalUpscalerProvider active = TemporalUpscalerProvider::Off;
   Event<cSettingsChange &>::Handler acts([&](cSettingsChange &change) {
-    if (change.Has(eSetting_RendererBackend))
-      active = settings.graphics.backend;
+    if (change.Has(eSetting_Upscaler))
+      active = settings.graphics.upscaler.provider;
   });
   acts.Connect(settings.OnChanged());
   Event<cSettingsChange &>::Handler refuses([&](cSettingsChange &change) {
-    if (settings.graphics.backend == eRendererBackend_RayTraced)
-      change.Reject(eSetting_RendererBackend | eSetting_Gamma); // gamma did not change
+    if (settings.graphics.upscaler.provider == TemporalUpscalerProvider::Fsr)
+      change.Reject(eSetting_Upscaler | eSetting_Gamma); // gamma did not change
   });
   refuses.Connect(settings.OnChanged());
 
-  settings.graphics.backend = eRendererBackend_RayTraced;
+  settings.graphics.upscaler.provider = TemporalUpscalerProvider::Fsr;
   settings.sound.volume = 0.25f;
   const cSettings::cResult result = settings.Publish();
-  EXPECT_TRUE(result.rejected == eSetting_RendererBackend);
+  EXPECT_TRUE(result.rejected == eSetting_Upscaler);
   EXPECT_TRUE(result.applied == eSetting_Volume);
-  EXPECT_TRUE(settings.graphics.backend == eRendererBackend_Standard);
-  EXPECT_TRUE(active == eRendererBackend_Standard);
+  EXPECT_TRUE(settings.graphics.upscaler.provider == TemporalUpscalerProvider::Off);
+  EXPECT_TRUE(active == TemporalUpscalerProvider::Off);
   EXPECT_EQ(settings.sound.volume, 0.25f);
 
   // Nothing is left to publish.

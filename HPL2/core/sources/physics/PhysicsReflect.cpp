@@ -475,6 +475,11 @@ void iPhysicsRope::Reflect(IReflection& context) {
   binding.Method<&iPhysicsRope::GetCollide>("bool GetCollide()");
   binding.Method<&iPhysicsRope::SetSleeping>("void SetSleeping(bool abX)");
   binding.Method<&iPhysicsRope::GetUpdateCount>("int GetUpdateCount() const");
+  binding.Method<&iPhysicsRope::IncUpdateCount>("void IncUpdateCount()");
+  binding.Method<&iPhysicsRope::SetActive>("void SetActive(bool abX)");
+  binding.Method<&iPhysicsRope::GetActive>("bool GetActive()");
+  binding.Method<&iPhysicsRope::GetParticleNum>("int GetParticleNum()");
+  binding.Method<&iPhysicsRope::GetParticle>("cVerletParticle@ GetParticle(int alIdx)");
   binding.Method<&iPhysicsRope::SetMotorActive>("void SetMotorActive(bool abX)");
   binding.Method<&iPhysicsRope::GetMotorActive>("bool GetMotorActive()");
   binding.Method<&iPhysicsRope::SetMotorWantedLength>("void SetMotorWantedLength(float afX)");
@@ -521,6 +526,10 @@ void iPhysicsRope::Reflect(IReflection& context) {
   binding.Method<&iPhysicsRope::GetStiffness>("float GetStiffness()");
   binding.Method<&iPhysicsRope::SetCollideAttachments>("void SetCollideAttachments(bool abX)");
   binding.Method<&iPhysicsRope::GetCollideAttachments>("bool GetCollideAttachments()");
+  binding.Method<&iPhysicsRope::SetPhysicsActive>("void SetPhysicsActive(bool abX)");
+  binding.Method<&iPhysicsRope::GetPhysicsActive>("bool GetPhysicsActive()");
+  binding.Method<&iPhysicsRope::GetFirstSegmentLength>("float GetFirstSegmentLength()");
+  binding.Method<&iPhysicsRope::UpdateConstraints>("void UpdateConstraints()");
 }
 
 void iVerletParticleContainer::Reflect(IReflection& context) {
@@ -540,6 +549,11 @@ void iVerletParticleContainer::Reflect(IReflection& context) {
   binding.Method<&iVerletParticleContainer::GetCollide>("bool GetCollide()");
   binding.Method<&iVerletParticleContainer::SetSleeping>("void SetSleeping(bool abX)");
   binding.Method<&iVerletParticleContainer::GetUpdateCount>("int GetUpdateCount() const");
+  binding.Method<&iVerletParticleContainer::IncUpdateCount>("void IncUpdateCount()");
+  binding.Method<&iVerletParticleContainer::SetActive>("void SetActive(bool abX)");
+  binding.Method<&iVerletParticleContainer::GetActive>("bool GetActive()");
+  binding.Method<&iVerletParticleContainer::GetParticleNum>("int GetParticleNum()");
+  binding.Method<&iVerletParticleContainer::GetParticle>("cVerletParticle@ GetParticle(int alIdx)");
 }
 
 void ReflectPhysics(IReflection& context) {

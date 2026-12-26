@@ -51,6 +51,9 @@ namespace hpl {
 		// with IsAffectedByDecal="false"). Not in any decal's mask; 0 can't be
 		// used, it means "unknown" (see iRenderable::SetDecalReceiverCategory).
 		eDecalReceiver_None      = 0x8,
+
+		// Terrain, on top of Static: the terrain's own decals land on nothing else.
+		eDecalReceiver_Terrain   = 0x10,
 	};
 
 	//------------------------------------------
@@ -59,7 +62,7 @@ namespace hpl {
 	// no geometry: it is just the decal's oriented box (the iEntity3D world
 	// matrix maps a unit cube [-0.5,0.5]^3 to the box), plus the decal material
 	// and tint. The renderer packs these into a GPU array + grid and projects
-	// them in screen space — see HybridRenderer / DecalPass. GetVertexBuffer()
+	// them in screen space — see Standard.decal.3d.slang. GetVertexBuffer()
 	// returns NULL so the old mesh-decal raster loop skips it.
 	class cDecal : public iRenderable
 	{

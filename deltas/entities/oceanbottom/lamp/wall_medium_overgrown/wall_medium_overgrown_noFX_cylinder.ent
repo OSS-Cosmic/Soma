@@ -1,0 +1,77 @@
+<Entity>
+    <EditorSession>
+        <ViewportConfig Enlarged="true" Focused="3">
+            <Viewport CameraPos="0 0.197149 199.953" CameraTarget="0 0.197149 -0.0474529" Controller="Ortho" GridHeights="0 0.197149 -0.0474529" GridPlane="2" LockToGrid="true" Mode="Front" OrthoZoom="1.09276" Renderer="Wireframe" ShowAxes="true" ShowGrid="true" />
+            <Viewport CameraPos="200 0.197149 -0.0474529" CameraTarget="0 0.197149 -0.0474529" Controller="Ortho" GridHeights="0 0.197149 -0.0474529" GridPlane="0" LockToGrid="true" Mode="Right" OrthoZoom="1.09276" Renderer="Wireframe" ShowAxes="true" ShowGrid="true" />
+            <Viewport CameraPos="0 200.197 -0.0474529" CameraTarget="0 0.197149 -0.0474529" Controller="Ortho" GridHeights="0 0.197149 -0.0474529" GridPlane="1" LockToGrid="true" Mode="Top" OrthoZoom="1.09276" Renderer="Wireframe" ShowAxes="true" ShowGrid="true" />
+            <Viewport CameraPos="-3.32625 2.90945 -1.76973" CameraTarget="1.87081 -0.192279 -1.20201" Controller="Maya" GridHeights="0 0.197149 -0.0474529" GridPlane="1" LockToGrid="false" Mode="Perspective" Renderer="Shaded" ShowAxes="true" ShowGrid="true" />
+        </ViewportConfig>
+    </EditorSession>
+    <ModelData>
+        <Entities>
+            <CylinderLight ID="10" Name="CylinderLight_1" GUID="a41c7e02d19b5c31" WorldPos="0 0.199 -0.0175" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="5" Re_SourceRadius="0.085" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="1 0.6 0.2 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="120" FalloffPow="2" FlickerFade="false" GoboType="Diffuse" ShadowExcludeCenter="0 0.187 0.004624" ShadowExcludeSize="1.04379 0.402852 0.219776" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="0.85" CapEnds="true"/>
+        </Entities>
+        <Mesh Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown.dae">
+            <SubMesh ID="0" Material="" Name="wall_medium_robot" Rotation="0 0 0" Scale="1 1 1" TriCount="412" WorldPos="0 0 0" />
+        </Mesh>
+        <Bones />
+        <Shapes>
+            <Shape ID="1" Name="Shape_1" RelativeRotation="0 -0 0" RelativeScale="1 1 1" RelativeTranslation="0 0 0" Rotation="0 0 0" Scale="1.05 0.25 0.125" ShapeType="Box" WorldPos="0 0.197149 -0.0474529" />
+        </Shapes>
+        <Bodies>
+            <Body AngularDamping="0.1" BlocksLight="true" BlocksSound="false" BuoyancyDensityMul="1" CanAttachCharacter="false" CollideCharacter="true" CollideNonCharacter="true" ContinuousCollision="true" HasGravity="true" ID="2" LinearDamping="0.1" Mass="0" Material="Metal Compact" MaxAngularSpeed="20" MaxLinearSpeed="20" Name="Body_1" PushedByCharacterGravity="false" Rotation="0 0 0" Scale="1 1 1" UseSurfaceEffects="true" Volatile="false" WorldPos="0 0.197149 -0.0474529">
+                <Children>
+                    <Child ID="0" />
+                </Children>
+                <Shape ID="1" />
+            </Body>
+        </Bodies>
+        <Joints />
+        <Animations />
+    </ModelData>
+    <UserDefinedVariables EntityType="Prop_Lamp">
+        <Var Name="Health" Value="100" />
+        <Var Name="Toughness" Value="0" />
+        <Var Name="MaxInteractDistance" Value="0" />
+        <Var Name="EventTag" Value="" />
+        <Var Name="ShowHints" Value="true" />
+        <Var Name="LifeLength" Value="0" />
+        <Var Name="DissolveDuringLifeDecrease" Value="true" />
+        <Var Name="BlocksLineOfSight" Value="true" />
+        <Var Name="MainPhysicsBody" Value="" />
+        <Var Name="CustomScriptFile" Value="" />
+        <Var Name="CustomScriptClass" Value="" />
+        <Var Name="ShowMesh" Value="true" />
+        <Var Name="DissolveOnDestruction" Value="false" />
+        <Var Name="DissolveTime" Value="1.0" />
+        <Var Name="RandomizeAnimationStart" Value="true" />
+        <Var Name="EffectsOnSound" Value="" />
+        <Var Name="EffectsOffSound" Value="" />
+        <Var Name="EffectsOnTime" Value="0.2" />
+        <Var Name="EffectsOffTime" Value="0.2" />
+        <Var Name="StaticMoveCheckCollision" Value="false" />
+        <Var Name="StaticMoveStartSound" Value="" />
+        <Var Name="StaticMoveStopSound" Value="" />
+        <Var Name="StaticMoveLoopSound" Value="" />
+        <Var Name="BreakActive" Value="false" />
+        <Var Name="BreakOnlyOnMainBody" Value="false" />
+        <Var Name="BreakDestroyJoints" Value="false" />
+        <Var Name="BreakMinEnergy" Value="100" />
+        <Var Name="BreakEntity" Value="" />
+        <Var Name="BreakEntityAlignBody" Value="" />
+        <Var Name="BreakSound" Value="" />
+        <Var Name="BreakParticleSystem" Value="" />
+        <Var Name="BreakImpulse" Value="4" />
+        <Var Name="CanBeLitByPlayer" Value="false" />
+        <Var Name="CanBeGrabbed" Value="false" />
+        <Var Name="FlickerMinOnTime" Value="0.05" />
+        <Var Name="FlickerMaxOnTime" Value="1" />
+        <Var Name="FlickerMinOffTime" Value="0.025" />
+        <Var Name="FlickerMaxOffTime" Value="0.15" />
+        <Var Name="FlickerFade" Value="false" />
+        <Var Name="FlickerOnSound" Value="" />
+        <Var Name="FlickerOffSound" Value="" />
+        <Var Name="FlickerOnPS" Value="" />
+        <Var Name="FlickerOffPS" Value="" />
+    </UserDefinedVariables>
+</Entity>

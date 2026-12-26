@@ -150,7 +150,7 @@ float3 rcShadeHit(UniformObject obj, RcHit hit, RcSurface s, StandardRasterVerte
         uint index;
         if (j >= count) index = total+(j-count);
         else if (full) index = j;
-        else index = gRcLights[list.first+j];
+        else index = list.at(j);
         bool allCast = gPerFrame.allLightsCastShadows != 0u;
         if (gRcExcludeId != kLightProbeNoExclude)
         {

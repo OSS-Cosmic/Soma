@@ -2,6 +2,7 @@
 // scalar for blend coverage. The RGB multiplier accounts for selective
 // absorption, which happens before the scattering pass in SOMA.
 #include "Constants.h"
+#include "FogNoise.h"
 import SceneTypes;
 import FogBindings;
 import PerFrame.resource;
@@ -38,16 +39,26 @@ float3 fogSky(float3 rayDir)
     return sRGBToLinear(max(texel * gPerFrame.skyBoxColor.rgb, 0.0f));
 }
 
+// Retail draws the noise in the fog pass only, not on transparent surfaces.
+// `origin` is the camera there.
+float fogNoisePixel()
+{
+    return 2.0f * tan(gPerFrame.cameraFov * 0.5f) / max(gPerFrame.viewportSize.y, 1.0f);
+}
+
 void accumulateWorldFog(inout FogResult r, float3 rayDir, float nearDist, float farDist,
-                        bool transparent)
+                        bool transparent, bool useNoise)
 {
     if (gPerFrame.worldFogLength <= 0.0f || farDist <= nearDist) return;
     bool water = (gPerFrame.fogFlags & 1u) != 0u;
     bool smoothNear = water && !transparent;
     float x0 = fogRamp(nearDist, gPerFrame.worldFogStart, gPerFrame.worldFogLength,
                        gPerFrame.fogFalloffExp, smoothNear);
+    float noise = useNoise ? fogNoise(gPerFrame.posW, rayDir, gPerFrame.worldFogStart, gPerFrame.worldFogLength,
+                                      farDist, gPerFrame.fogNoise, gPerFrame.fogNoiseScale.x, fogNoisePixel())
+                           : 0.0f;
     float x = fogRamp(farDist, gPerFrame.worldFogStart, gPerFrame.worldFogLength,
-                      gPerFrame.fogFalloffExp, smoothNear);
+                      gPerFrame.fogFalloffExp, smoothNear, noise);
     float4 fog = gPerFrame.worldFogColor;
     float3 absorption = float3(1.0f);
     if (water) {
@@ -69,7 +80,7 @@ void accumulateWorldFog(inout FogResult r, float3 rayDir, float nearDist, float 
         float y0 = fogRamp(nearDist, gPerFrame.secondaryFogStart, gPerFrame.secondaryFogLength,
                            gPerFrame.secondaryFogFalloffExp, smoothNear);
         float y = fogRamp(farDist, gPerFrame.secondaryFogStart, gPerFrame.secondaryFogLength,
-                          gPerFrame.secondaryFogFalloffExp, smoothNear);
+                          gPerFrame.secondaryFogFalloffExp, smoothNear, noise);
         float other = saturate((y - y0) * secondary.a / max(1.0f - y0 * secondary.a, 1.0e-6f));
         // deferred_fog_frag blends the two RGBA values before the alpha pass.
         float4 combined = lerp(float4(secondary.rgb, other), float4(fog.rgb, coverage), coverage);
@@ -80,7 +91,7 @@ void accumulateWorldFog(inout FogResult r, float3 rayDir, float nearDist, float 
 }
 
 void accumulateFogAreas(float3 originW, float3 rayDir, float segLen, float viewDepthScale,
-                        bool transparent, inout FogResult r)
+                        bool transparent, bool useNoise, inout FogResult r)
 {
     uint count = gPerFrame.fogAreaCount;
     for (uint i = 0u; i < count; ++i) {
@@ -133,7 +144,10 @@ void accumulateFogAreas(float3 originW, float3 rayDir, float segLen, float viewD
         if (!water) fogDist *= viewDepthScale;
         if (fogDist <= fa.start) continue;
         float amount = fogRamp(fogDist, fa.start, fa.end - fa.start, fa.falloffExp,
-                               water && !transparent);
+                               water && !transparent,
+                               useNoise ? fogNoise(originW, rayDir, fa.start, fa.end - fa.start, fogDist, fa.noise,
+                                                   fa.noiseScale.x, fogNoisePixel())
+                                        : 0.0f);
         float3 absorption = water ? waterAbsorption(fa.absorption, amount) : float3(1.0f);
         float3 scatter = fa.color;
         if ((fa.flags & 8u) != 0u && gPerFrame.fogCubeIndex != kInvalidTextureIndex)
@@ -159,10 +173,11 @@ FogResult fogOnRay(float3 origin, float3 ray, bool secondaryRay, bool transparen
         farDist = water ? length(origin + ray - gPerFrame.posW)
                         : abs(mul(gPerFrame.viewMat, float4(origin + ray, 1.0f)).z);
     }
+    const bool useNoise = !secondaryRay && !transparent;
     bool afterAreas = (gPerFrame.fogFlags & 4u) != 0u;
-    if (!afterAreas) accumulateWorldFog(r, rayDir, nearDist, farDist, transparent);
-    accumulateFogAreas(origin, rayDir, segLen, viewScale, transparent, r);
-    if (afterAreas) accumulateWorldFog(r, rayDir, nearDist, farDist, transparent);
+    if (!afterAreas) accumulateWorldFog(r, rayDir, nearDist, farDist, transparent, useNoise);
+    accumulateFogAreas(origin, rayDir, segLen, viewScale, transparent, useNoise, r);
+    if (afterAreas) accumulateWorldFog(r, rayDir, nearDist, farDist, transparent, useNoise);
     return r;
 }
 

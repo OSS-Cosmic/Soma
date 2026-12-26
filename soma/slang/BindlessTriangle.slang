@@ -81,7 +81,8 @@ public void fetchBindlessTriangle(uint instanceId, uint primId, out BindlessTria
 
     UniformObject forceObject = BINDLESS_SCENE_OBJECTS(instanceId);
     for (uint fieldVertex=0;fieldVertex<3;++fieldVertex)
-        vtx.posL[fieldVertex] += forceFieldOffset(forceObject,mul(forceObject.modelMat,float4(vtx.posL[fieldVertex],1.0)).xyz);
+        vtx.posL[fieldVertex] += vertexMotionOffset(forceObject, vtx.posL[fieldVertex],
+            uvAddr != 0ull ? asfloat(geometryLoad3(uvAddr, tri[fieldVertex] * 12u)).xy : float2(0.0f), false);
 
     if (nrmAddr != 0ull)
     {

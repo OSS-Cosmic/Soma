@@ -52,6 +52,18 @@ namespace hpl {
 
 	//---------------------------------------
 	
+	/** Gains are linear, times in seconds and references in Hz. */
+	struct cSoundReverb
+	{
+		float mfGain=0, mfGainHF=1, mfGainLF=1;
+		float mfDecayTime=1, mfDecayHFRatio=1, mfDecayLFRatio=1;
+		float mfReflectionsGain=0, mfReflectionsDelay=0;
+		float mfLateGain=0, mfLateDelay=0;
+		float mfModulationTime=0.25f, mfModulationDepth=0;
+		float mfHFReference=5000, mfLFReference=250;
+		float mfDiffusion=1, mfDensity=1;
+	};
+
 	class iLowLevelSound
 	{
 	public:
@@ -96,6 +108,9 @@ namespace hpl {
 		
 		bool IsHardwareAccelerated ()	{ return mbHardwareAcc; }
 		bool IsEnvAudioAvailable ()		{ return mbEnvAudioEnabled; }
+
+		/** Reverb of every sound affected by the environment. */
+		virtual void SetReverb(const cSoundReverb& aReverb)=0;
 
 		virtual void SetEnvVolume(float afVolume)=0;
 		float GetEnvVolume () { return mfEnvVolume; }

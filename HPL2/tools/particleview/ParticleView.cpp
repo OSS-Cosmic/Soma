@@ -56,7 +56,7 @@ cPostEffectComposite *gpPostEffectComp=NULL;
 //--------------------------------------------------------------------------------
 
 // RI path: enqueue the overlay into the global DebugDraw batcher right
-// before the renderer Draw — the Hybrid renderer never runs
+// before the renderer Draw — the renderer never runs
 // iRendererCallback messages.
 class cSimpleRenderCallback
 {
@@ -240,9 +240,7 @@ public:
 		{
 			cVector3f vPos;
 
-			pLightSpot = (mpWorld->GetRendererBackend() == eRendererBackend_Standard
-				? mpWorld->CreateLightSpot("SpotLight","")
-				: mpWorld->CreateLightSpot("SpotLight",""));
+			pLightSpot = mpWorld->CreateLightSpot("SpotLight","");
 			pLightSpot->SetDiffuseColor(cColor(1,1,1,1.0f));
 			
 			//Key

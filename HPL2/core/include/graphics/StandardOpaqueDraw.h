@@ -21,6 +21,7 @@ inline ObjectSubmitDesc BuildStandardObjectDesc(const iRenderable &object,
   desc.renderFlags = object.GetRenderFlags() | (object.IsStatic() ? kObjectFlagStatic : 0u);
   desc.decalList = (uint32_t(object.GetDecalListOffset()) << 8) |
                    (uint32_t(object.GetDecalListCount()) & 0xffu);
+  object.GetInstanceDraw(desc.instances);
   return desc;
 }
 

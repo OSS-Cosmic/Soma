@@ -148,7 +148,7 @@ FfxApi MakeLoaded(uint8_t backendApi) {
 // never use. Separate functions keep each load lazy, and the magic-static rules
 // give the thread safety.
 //
-// A single process-wide cache -- as NrdIntegration.cpp uses -- would be wrong
+// A single process-wide cache would be wrong
 // here: builds with more than one backend pick it at runtime, so a cache
 // keyed on "whichever backend asked first" could hand the D3D12 renderer the
 // Vulkan module.

@@ -1,4 +1,4 @@
-"""Compile both probe consumers and validate their host/GPU buffer contracts."""
+"""Compile the probe shaders and validate their host/GPU buffer contracts."""
 
 from pathlib import Path
 import re
@@ -24,9 +24,6 @@ class LightProbeShaderValidation(unittest.TestCase):
         cls.outputs = {}
         for product in ("soma",):
             for shader in (
-                "Probe/LightProbePass.cs",
-                "Probe/TranslucentLightProbe.cs",
-                "Translucent/Translucent.frag",
                 "RC/RcProbe.cs",
                 "RC/RcProbeDirect.cs",
                 "Standard/Standard.translucent.3d",
@@ -73,30 +70,6 @@ class LightProbeShaderValidation(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_probe_dispatch_and_buffer_layout(self):
-        for key, output in self.outputs.items():
-            if not key[1].startswith("Probe/"):
-                continue
-            with self.subTest(shader=key):
-                text = self.disassemble(output)
-                self.assertIn("OpExecutionMode %csMain LocalSize 64 1 1", text)
-                self.assert_offsets(text, "LightProbeRequest", {
-                    "posW": 0, "excludeId": 12, "halfExtent": 16, "flags": 28,
-                })
-                self.assert_offsets(text, "LightProbeResult", {"irradiance": 0, "padding": 12})
-                for record, stride in (("LightProbeRequest", 32), ("LightProbeResult", 16)):
-                    self.assertRegex(text, rf"OpDecorate %_runtimearr_{record}\w* ArrayStride {stride}")
-                for binding, name in enumerate(("gProbeRequests", "gProbeResults")):
-                    self.assertIn(f"OpDecorate %{name} Binding {binding}", text)
-                    self.assertIn(f"OpDecorate %{name} DescriptorSet 2", text)
-                # Upload heaps may only be read, whereas results must be writable.
-                self.assertIn("OpDecorate %gProbeRequests NonWritable", text)
-                self.assertNotIn("OpDecorate %gProbeResults NonWritable", text)
-                if "Translucent" in key[1]:
-                    self.assert_offsets(text, "TranslucentProbePC", {"probeBase": 0, "probeCount": 4})
-                else:
-                    self.assert_offsets(text, "LightProbePC", {"probeBase": 0, "probeCount": 4})
-
     def test_standard_sensor_shares_the_probe_contract(self):
         for key, output in self.outputs.items():
             if not key[1].startswith("RC/"):
@@ -107,7 +80,12 @@ class LightProbeShaderValidation(unittest.TestCase):
                     "posW": 0, "excludeId": 12, "halfExtent": 16, "flags": 28,
                 })
                 self.assert_offsets(text, "RcProbePush", {"probeBase": 0, "probeCount": 4, "resultsPerProbe": 8})
+                self.assert_offsets(text, "LightProbeResult", {"irradiance": 0, "padding": 12})
+                for record, stride in (("LightProbeRequest", 32), ("LightProbeResult", 16)):
+                    self.assertRegex(text, rf"OpDecorate %_runtimearr_{record}\w* ArrayStride {stride}")
+                # Upload heaps may only be read, whereas results must be writable.
                 self.assertIn("OpDecorate %gProbeRequests NonWritable", text)
+                self.assertNotIn("OpDecorate %gProbeResults NonWritable", text)
                 # The direct sensor runs on frames with no cascade cache.
                 self.assertEqual("gRcCache" in text, "Direct" not in key[1])
 
@@ -140,7 +118,7 @@ class LightProbeShaderValidation(unittest.TestCase):
     def test_probe_rays_pass_held_models(self):
         """kRayMaskProbeOpaque / kRayMaskProbeShadow reach the probes' rays."""
         for key, output in self.outputs.items():
-            if not key[1].startswith(("Probe/", "RC/")):
+            if not key[1].startswith("RC/"):
                 continue
             with self.subTest(shader=key):
                 masks = self.ray_masks(self.disassemble(output))
@@ -154,17 +132,6 @@ class LightProbeShaderValidation(unittest.TestCase):
                 text = self.disassemble(self.outputs["soma", shader])
                 for decoration in ("Binding 80", "DescriptorSet 2", "NonWritable"):
                     self.assertIn(f"OpDecorate %gLightLevelProbes {decoration}", text)
-
-    def test_fragment_result_binding_and_push_layout(self):
-        for product in ("soma",):
-            with self.subTest(product=product):
-                text = self.disassemble(self.outputs[product, "Translucent/Translucent.frag"])
-                self.assert_offsets(text, "TranslucentPushConstants", {
-                    "blendMode": 0, "sceneAlpha": 4, "options": 8, "lightProbeIndex": 12,
-                })
-                self.assert_offsets(text, "LightProbeResult", {"irradiance": 0, "padding": 12})
-                for decoration in ("Binding 3", "DescriptorSet 2", "NonWritable"):
-                    self.assertIn(f"OpDecorate %gTranslucentProbeResults {decoration}", text)
 
 
 if __name__ == "__main__":

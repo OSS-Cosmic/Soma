@@ -138,6 +138,15 @@ namespace hpl {
 		void SetCollideAttachments(bool abX){ mbCollideAttachments  = abX;}
 		bool GetCollideAttachments(){ return mbCollideAttachments;}
 
+		/** Without physics the particles only move when set from outside. */
+		void SetPhysicsActive(bool abX){ mbPhysicsActive = abX;}
+		bool GetPhysicsActive(){ return mbPhysicsActive;}
+
+		float GetFirstSegmentLength(){ return mfFirstSegmentLength;}
+
+		void UpdateConstraints();
+		void CalculateSmoothPositions();
+
 	protected:
 		bool CheckParticleBodyCollision(iPhysicsBody *apBody);
 		bool CheckSpecificDataSleeping();
@@ -150,8 +159,6 @@ namespace hpl {
 		
 		void UpdateAttachedParticlePositions(float afTimeStep);
 		void UpdateAttachedBodies(float afTimeStep);
-		void UpdateConstraints(float afTimeStep);
-		void CalculateSmoothPositions(float afTimeStep);
 		
 		void BuildRopeParticles();
 
@@ -164,6 +171,7 @@ namespace hpl {
 		cPhysicsRopeAttachment mvAttachedBody[2];
 
 		bool mbCollideAttachments;
+		bool mbPhysicsActive = true;
 
 		int mlUniqueID;
 

@@ -2,8 +2,11 @@
 import SceneTypes;
 import bindless;
 import ILight;
+import Grid;                    // cone / projection cell tests
 #include "RcWork.h"
 #include "RcVoxel.h"
+#include "../LightGridBlocks.h"
+#include "../LightGridCulling.h"
 
 // Voxel radiance cache upkeep (RcVoxel.h): clear every entry when the probe
 // cache resets (world, settings or history change), else free entries no ray
@@ -151,38 +154,93 @@ void rcCompact(uint3 id : SV_DispatchThreadID)
     InterlockedAdd(gRcDispatch[0],1u);
 }
 
+groupshared uint gsLightMask[kLightBlockMaskWords];
+
+// Light i over points, spots, areas: where it is and how far it reaches.
+void rcGridLight(uint i, out float3 pos, out float radius)
+{
+    // The lists feed bounce shading, which uses each light's recent peak
+    // (SceneTypes bounce*), and direct shading, which uses its current state:
+    // take the longer reach. Readers test their own reach per light.
+    // A tube or a panel reaches its radius from anywhere on it: grow by its half span.
+    uint np = gPerFrame.pointLightCount, ns = gPerFrame.spotLightCount;
+    float span = 0.0f;
+    if (i < np) { PointLight l = gPointLights[i]; pos = l.position; radius = max(l.radius,l.bounceRadius); span = l.shapeHalfSpan(); }
+    else if (i < np+ns) { SpotLight l = gSpotLights[i-np]; pos = l.position; radius = max(l.radius,l.bounceRadius); }
+    else { RectLight l = gAreaLights[i-np-ns]; pos = l.position; radius = max(l.radius,l.bounceRadius); span = l.shapeHalfSpan(); }
+    if (radius > 0) radius += span;
+}
+
+// Light i's sphere touches the cell: does its shape? The tests binLights makes
+// (LightGridBuildPass.cs.slang): the mask box, a spot's cone or projection, and
+// the distance to a tube's segment. Conservative.
+bool rcGridLightShape(uint i, float3 center, float size)
+{
+    const float3 halfSize = float3(0.5f*size);
+    uint np = gPerFrame.pointLightCount, ns = gPerFrame.spotLightCount;
+    if (i < np)
+    {
+        PointLight l = gPointLights[i];
+        if (!lightMaskOverlapsBox(center,halfSize,l.maskCenter,l.maskHalfExtent)) return false;
+        if (!l.isCapsule()) return true;
+        float3 along = l.shapeAxisX*l.shapeHalfSpan();
+        float reach = max(l.radius,l.bounceRadius);
+        return lightGridSegmentBoxDistSq(l.position-along,l.position+along,center,0.5f*size) <= reach*reach;
+    }
+    if (i < np+ns)
+    {
+        SpotLight l = gSpotLights[i-np];
+        if (!lightMaskOverlapsBox(center,halfSize,l.maskCenter,l.maskHalfExtent)) return false;
+        // Gobo and retail (spotFalloffPow) spots light a projected rectangle.
+        if (l.goboTextureIndex != kInvalidTextureIndex || l.spotFalloffPow > 0.0f)
+            return projectionIntersectsGridCell(l.viewProjection,int3(0),center,2u,size);
+        return coneIntersectsGridCell(l.position,l.direction,l.cosOuterAngle,int3(0),center,2u,size);
+    }
+    RectLight l = gAreaLights[i-np-ns];
+    return lightMaskOverlapsBox(center,halfSize,l.maskCenter,l.maskHalfExtent);
+}
+
 // Conservative light cells, two levels (RcTypes.h "Light lists per world
 // cell"). An overflowed cell passes its surfaces to the coarser level, and a
 // surface beyond both takes the complete world list, so culling cannot remove
-// a contribution.
+// a contribution. One group per 4x4x4 block of cells (LightGridBlocks.h); the
+// dispatch is one row of groups, a level after the other.
 [shader("compute")]
-[numthreads(64,1,1)]
-void rcLightGrid(uint3 id : SV_DispatchThreadID)
+[numthreads(4,4,4)]
+void rcLightGrid(uint3 group : SV_GroupID, uint3 inGroup : SV_GroupThreadID, uint thread : SV_GroupIndex)
 {
-    uint level = id.x/kRcLightCells;
-    if (level >= kRcLightLevels) return;
-    uint3 cell = uint3(id.x&15u,(id.x>>4)&15u,(id.x>>8)&15u);
+    const uint blocks = 16u/kLightBlockDim, blocksPerLevel = blocks*blocks*blocks;
+    uint level = group.x/blocksPerLevel;
+    uint3 block = uint3(group.x%blocks,(group.x/blocks)%blocks,(group.x/(blocks*blocks))%blocks)*kLightBlockDim;
+    uint3 cell = block+inGroup;
     float size = rcLightCellSize(level);
     uint capacity = rcLightLevelCapacity(level);
-    float3 center = (floor(gPerFrame.posW/size)+float3(cell)-7.5f)*size;
-    uint offset = rcLightCellOffset(cell.x,cell.y,cell.z,level), n = 0;
-    uint np = gPerFrame.pointLightCount, ns = gPerFrame.spotLightCount;
-    for (uint i=0; i<np+ns+gPerFrame.areaLightCount; ++i)
+    float3 origin = floor(gPerFrame.posW/size);
+    float3 center = (origin+float3(cell)-7.5f)*size;
+    float3 blockCenter = (origin+float3(block)+0.5f*float(kLightBlockDim-1u)-7.5f)*size;
+    float blockHalf = 0.5f*float(kLightBlockDim)*size;
+    uint total = gPerFrame.pointLightCount+gPerFrame.spotLightCount+gPerFrame.areaLightCount;
+    float3 pos;
+    float radius;
+    if (thread < kLightBlockMaskWords) gsLightMask[thread] = 0u;
+    GroupMemoryBarrierWithGroupSync();
+    for (uint i=thread; i<min(total,kLightBlockMaskBits); i+=64u)
     {
-        float3 pos;
-        float radius;
-        // Bounce reach: these lists only feed bounce shading (rcShadeHit),
-        // which uses each light's recent peak (SceneTypes bounce*).
-        // A tube or a panel reaches its radius from anywhere on it: grow by its half span.
-        if (i < np) { PointLight l = gPointLights[i]; pos = l.position; radius = l.bounceRadius > 0 ? l.bounceRadius + l.shapeHalfSpan() : 0.0f; }
-        else if (i < np+ns) { SpotLight l = gSpotLights[i-np]; pos = l.position; radius = l.bounceRadius; }
-        else { RectLight l = gAreaLights[i-np-ns]; pos = l.position; radius = l.bounceRadius > 0 ? l.bounceRadius + l.shapeHalfSpan() : 0.0f; }
+        rcGridLight(i,pos,radius);
+        if (radius > 0 && lightGridSphereTouchesBlock(pos,radius,blockCenter,blockHalf))
+            InterlockedOr(gsLightMask[i>>5u],1u<<(i&31u));
+    }
+    GroupMemoryBarrierWithGroupSync();
+    uint offset = rcLightCellOffset(cell.x,cell.y,cell.z,level), n = 0;
+    for (uint i=nextBlockLight(gsLightMask,0u,total); i<total; i=nextBlockLight(gsLightMask,i+1u,total))
+    {
+        rcGridLight(i,pos,radius);
         float3 d = max(abs(pos-center)-0.5f*size,0.0f);
-        if (radius <= 0 || dot(d,d) > radius*radius) continue;
-        if (n < capacity) gRcLights[offset+1+n] = i;
+        if (radius <= 0 || dot(d,d) > radius*radius || !rcGridLightShape(i,center,size)) continue;
+        if (n < capacity) gRcCache[rcLightWord(offset+1+n)] = i;
         ++n;
     }
     // Counted at the coarsest level only: those surfaces take the full list.
     if (n > capacity && level+1u == kRcLightLevels) InterlockedAdd(gRcCache[rcStats()+2],1u);
-    gRcLights[offset] = n;
+    gRcCache[rcLightWord(offset)] = n;
 }

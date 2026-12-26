@@ -72,6 +72,8 @@ namespace hpl
 
 		void SetVolume(float afVolume);
 
+		void SetReverb(const cSoundReverb& aReverb);
+
 		void SetEnvVolume( float afEnvVolume );
 
 		iSoundEnvironment* LoadSoundEnvironment (const tString& asFilePath);

@@ -128,6 +128,17 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 	
+	// The corners are in the order upper left, upper right, lower right, lower left.
+	cVector2f cGuiSet::GetVertexUV(const cGuiRenderObject& aObject, int alCorner)
+	{
+		const auto& vVtx = aObject.mpGfx->mvVtx;
+		if(aObject.mbCustomUV == false) return cVector2f(vVtx[alCorner].tex.x, vVtx[alCorner].tex.y);
+		const float u = alCorner == 1 || alCorner == 2 ? aObject.mvUVMax.x : aObject.mvUVMin.x;
+		const float v = alCorner >= 2 ? aObject.mvUVMax.y : aObject.mvUVMin.y;
+		return cVector2f(vVtx[0].tex.x + (vVtx[1].tex.x - vVtx[0].tex.x) * u + (vVtx[3].tex.x - vVtx[0].tex.x) * v,
+						 vVtx[0].tex.y + (vVtx[1].tex.y - vVtx[0].tex.y) * u + (vVtx[3].tex.y - vVtx[0].tex.y) * v);
+	}
+
 	bool cGuiRenderObjectCompare::operator()(	const cGuiRenderObject& aObjectA, 
 												const cGuiRenderObject& aObjectB) const
 	{
@@ -826,6 +837,7 @@ namespace hpl {
 						cVector3f vVtxPos = vtx.pos;
 						const cVector3f& vPos = object.mvPos;
 						const cColor color = vtx.col * object.mColor;
+						const cVector2f vTex = GetVertexUV(object, i);
 
 						//Scale
 						vVtxPos.x *= object.mvSize.x;
@@ -840,7 +852,7 @@ namespace hpl {
 
 						reinterpret_cast<PositionTexColor*>(vboMemory)[vertexBufferOffset + (vertexBufferIndex++)] = {
 							{vVtxPos.x + vPos.x, vVtxPos.y + vPos.y, vPos.z},
-							{ vtx.tex.x, vtx.tex.y},
+							{ vTex.x, vTex.y},
 							{color.r, color.g, color.b, color.a}
 						};
 
@@ -854,10 +866,11 @@ namespace hpl {
 						cVector3f& vVtxPos = vtx.pos;
 						const cVector3f& vPos = object.mvPos;
 						const cColor color = vtx.col * object.mColor;
+						const cVector2f vTex = GetVertexUV(object, i);
 
 						reinterpret_cast<PositionTexColor*>(vboMemory)[vertexBufferOffset + (vertexBufferIndex++)] = {
 							{vVtxPos.x * object.mvSize.x + vPos.x, vVtxPos.y * object.mvSize.y + vPos.y, vPos.z},
-							{ vtx.tex.x, vtx.tex.y},
+							{ vTex.x, vTex.y},
 							{color.r, color.g, color.b, color.a}
 						};
 
@@ -931,6 +944,16 @@ namespace hpl {
 							float afRotationAngle, 
 							bool abUseCustomPivot, const cVector3f& avCustomPivot)
 	{
+		DrawGfxPart(apGfx, avPos, avSize, 0, 1, aColor, aMaterial, afRotationAngle, abUseCustomPivot, avCustomPivot);
+	}
+
+	//-----------------------------------------------------------------------
+
+	void cGuiSet::DrawGfxPart(	cGuiGfxElement* apGfx, const cVector3f &avPos, const cVector2f &avSize,
+								const cVector2f &avUVMin, const cVector2f &avUVMax,
+								const cColor& aColor, eGuiMaterial aMaterial, float afRotationAngle,
+								bool abUseCustomPivot, const cVector3f& avCustomPivot)
+	{
 		//Missing image (e.g. file not found in a mod's resources), nothing to draw.
 		if(apGfx==NULL) return;
 		if(mCurrentClipRegion.mRect.w ==0 || mCurrentClipRegion.mRect.h==0) return;
@@ -974,6 +997,9 @@ namespace hpl {
 		if(avSize.x < 0)	object.mvSize = apGfx->GetImageSize();
 		else				object.mvSize = avSize;
 		object.mColor = aColor;
+		object.mvUVMin = avUVMin;
+		object.mvUVMax = avUVMax;
+		object.mbCustomUV = avUVMin != cVector2f(0) || avUVMax != cVector2f(1);
 		
 		///////////////////////////
 		//Material

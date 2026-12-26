@@ -73,6 +73,12 @@ cLuxMap *GetCurrentMap() {
 // subway end waits 15s for 00_03_laboratory).
 bool IsReadyToChangeMap() { return true; }
 void SetMapPreloadPriority(int) {}
+void PreloadMap(const std::string &asMap, int) { Interface<cLuxBase>::Get()->mpMapHandler->SetPreloadMapName(asMap); }
+bool IsStreamingMap() { return Interface<cLuxBase>::Get()->mpMapHandler->GetPreloadMapName().empty() == false; }
+// Scripts copy the fog and light settings of the preloaded map to the current one, and 02_03_delta
+// changes map only once that worked. There is no preloaded map, so give the current one: the copy
+// then changes nothing.
+cLuxMap *GetPreloadMap() { return IsStreamingMap() ? GetCurrentMap() : nullptr; }
 cLuxPlayer *GetPlayer() { return Interface<cLuxBase>::Get() ? Interface<cLuxBase>::Get()->mpPlayer : nullptr; }
 // Retail cGlobalScriptFuncs::GetMainMenuFile returns <MainMenu File> from
 // main_init.cfg; StartMap is a scripted map change to it (MenuHandler's
@@ -100,12 +106,15 @@ bool IsChangingMap() {
 void StartNewGame() {
   if (Interface<cLuxBase>::Get()) Interface<cLuxBase>::Get()->RequestStartNewGame();
 }
-bool explorationMode = false;
-bool GetExplorationMode() { return explorationMode; }
-void SetExplorationMode(bool enabled) { explorationMode = enabled; }
 // Retail cGlobalScriptFuncs::GetSupportExplorationMode reads game.cfg.
 bool GetSupportExplorationMode() {
   return Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpGameCfg && Interface<cLuxBase>::Get()->mpGameCfg->GetBool("General", "SupportExplorationMode", false);
+}
+// The choice lives on the player, as in retail, so that it is saved with the game.
+cLuxPlayer *ExplorationModePlayer() { return Interface<cLuxBase>::Get() ? Interface<cLuxBase>::Get()->mpPlayer : nullptr; }
+bool GetExplorationMode() { return ExplorationModePlayer() && ExplorationModePlayer()->GetExplorationMode(); }
+void SetExplorationMode(bool abX) {
+  if (ExplorationModePlayer() && GetSupportExplorationMode()) ExplorationModePlayer()->SetExplorationMode(abX);
 }
 
 // Retail cGlobalScriptFuncs config getters return the Interface<cLuxBase>::Get() config files.
@@ -188,7 +197,6 @@ bool PlayGuiSoundDataEx(const std::string &asName, int alType, float afVolMul, b
   cLuxSoundExtraData data{};
   const bool bRet = Interface<cLuxBase>::Get()->mpHelpFuncs->PlayGuiSoundData(asName, ToHplSoundEntryType(alType), afVolMul,
                                                                               eSoundEntityType_Main, abSkipPreviousRandom, &data);
-  HPL_Info("Game", "TEMPSND %s vol %.2f ret %d entry %d", asName.c_str(), afVolMul, bRet, data.mpSoundEntry != nullptr); // TEMP_TEST
   if (apExtra) {
     apExtra->mfMinDistance = data.mfMinDistance;
     apExtra->mfMaxDistance = data.mfMaxDistance;
@@ -198,13 +206,20 @@ bool PlayGuiSoundDataEx(const std::string &asName, int alType, float afVolMul, b
   return bRet && data.mpSoundEntry;
 }
 void ExitGame() { if (Interface<cEngine>::Get()) Interface<cEngine>::Get()->Exit(); }
-// cLux_ChangeMap: the transfer area (SOMA seamless transfers) is not supported;
-// the change goes through the regular fade-out / load path.
-void ChangeMap(const std::string &asMap, const std::string &asStartPos, const std::string &,
+// cLux_ChangeMap: retail changes seamlessly to a preloaded map; here every
+// change goes through the fade-out / load path.
+void ChangeMap(const std::string &asMap, const std::string &asStartPos, const std::string &asTransferArea,
                const std::string &asStartSound, const std::string &asEndSound) {
   if (Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpMapHandler && asMap.empty() == false)
-    Interface<cLuxBase>::Get()->mpMapHandler->ChangeMap(asMap, asStartPos, asStartSound, asEndSound);
+    Interface<cLuxBase>::Get()->mpMapHandler->ChangeMap(asMap, asStartPos, asStartSound, asEndSound, asTransferArea);
 }
+// cLux_IsPlayGoReady: retail reports the console's remaining download time; the
+// whole game is always installed here.
+bool IsPlayGoReady(int &alETA) {
+  alETA = 0;
+  return true;
+}
+bool MapChangeIsTransfer() { return Interface<cLuxBase>::Get()->mpMapHandler->MapChangeIsTransfer(); }
 
 float GetStringDuration(const std::wstring &asText) { return Interface<cLuxBase>::Get()->mpHelpFuncs->GetStringDuration(asText); }
 // "Category Entry", as in the TextData of a description area.
@@ -222,6 +237,13 @@ iFontData *CreateScriptFont(const std::string &asName) {
 }
 void DestroyScriptFont(iFontData *apFont) {
   if (apFont) Interface<cEngine>::Get()->GetResources()->GetFontManager()->Destroy(apFont);
+}
+// Same for a material, until cResources_DestroyMaterial.
+cMaterial *CreateScriptMaterial(const std::string &asName) {
+  return Interface<cEngine>::Get()->GetResources()->GetMaterialManager()->CreateMaterial(asName).Release();
+}
+void DestroyScriptMaterial(cMaterial *apMaterial) {
+  if (apMaterial) Interface<cEngine>::Get()->GetResources()->GetMaterialManager()->Destroy(apMaterial);
 }
 cLuxEffectHandler *GetEffectHandler() { return Interface<cLuxBase>::Get() ? Interface<cLuxBase>::Get()->mpEffectHandler : nullptr; }
 
@@ -432,6 +454,7 @@ void RegisterGameFunctions(hpl::IReflection &reflection) {
   reflection.RegFunc("void cSystem_GetAvailableVideoModes(array<cVector2l> &inout avScreenSizes, array<int> &inout avBpps, "
           "array<int> &inout avMinRefreshRates, int alMinBpp, int alMinRefreshRate, bool abRemoveDuplicates)",
           &SystemGetAvailableVideoModes);
+  reflection.RegFunc("bool cLux_IsPlayGoReady(int&out alETA)", &Gen<&IsPlayGoReady>);
   reflection.RegFunc("void cLux_AddDebugMessage(const tString&in asText, bool abCheckForDuplicates)", &Gen<&AddDebugMessage>);
   reflection.RegFunc("void cLux_AddDebugMessage(const tString&in asText)", &Gen<&AddDebugMessage1>);
   reflection.RegFunc("void cLux_AddTodoMessage(const tString&in asText, bool abCheckForDuplicates)", &Gen<&AddTodoMessage>);
@@ -439,6 +462,9 @@ void RegisterGameFunctions(hpl::IReflection &reflection) {
   reflection.RegFunc("bool cLux_ScriptDebugOn()", &Gen<&ScriptDebugOn>);
   reflection.RegFunc("bool cLux_IsReadyToChangeMap()", &Gen<&IsReadyToChangeMap>);
   reflection.RegFunc("void cLux_SetMapPreloadPriority(eWorldStreamPriority aPrio)", &Gen<&SetMapPreloadPriority>);
+  reflection.RegFunc("void cLux_PreloadMap(const tString&in asMapName, eWorldStreamPriority aPrio = eWorldStreamPriority_Normal)", &Gen<&PreloadMap>);
+  reflection.RegFunc("bool cLux_IsStreamingMap()", &Gen<&IsStreamingMap>);
+  reflection.RegFunc("cLuxMap@ cLux_GetPreloadMap()", &Gen<&GetPreloadMap>);
   reflection.RegFunc("cLuxMap@ cLux_GetCurrentMap()", &Gen<&GetCurrentMap>);
   reflection.RegFunc("cLuxPlayer@ cLux_GetPlayer()", &Gen<&GetPlayer>);
   reflection.RegFunc("bool cLux_IsChangingMap()", &Gen<&IsChangingMap>);
@@ -476,6 +502,7 @@ void RegisterGameFunctions(hpl::IReflection &reflection) {
   reflection.RegFunc("void cLux_ChangeMap(const tString&in asMapName, const tString&in asStartPos, const tString&in "
           "asTransferArea, const tString&in asStartSound, const tString&in asEndSound)",
           &Gen<&ChangeMap>);
+  reflection.RegFunc("bool cLux_MapChangeIsTransfer()", &Gen<&MapChangeIsTransfer>);
   reflection.RegFunc("float cLux_GetStringDuration(const tWString&in asStr)", &Gen<&GetStringDuration>);
   reflection.RegFunc("void cLux_GetTextCatAndEntryFromString(const tString&in asData, tString &out asOutCat, tString &out asOutEntry)",
           &Gen<&GetTextCatAndEntryFromString>);
@@ -483,6 +510,8 @@ void RegisterGameFunctions(hpl::IReflection &reflection) {
   reflection.RegFunc("float cEngine_GetStepSize()", &Gen<&GetStepSize>);
   reflection.RegFunc("iFontData@ cResources_CreateFontData(const tString&in asName)", &Gen<&CreateScriptFont>);
   reflection.RegFunc("void cResources_DestroyFontData(iFontData @apData)", &Gen<&DestroyScriptFont>);
+  reflection.RegFunc("cMaterial@ cResources_CreateMaterial(const tString&in asName)", &Gen<&CreateScriptMaterial>);
+  reflection.RegFunc("void cResources_DestroyMaterial(cMaterial @apMaterial)", &Gen<&DestroyScriptMaterial>);
   reflection.RegFunc("cLuxEffectHandler@ cLux_GetEffectHandler()", &Gen<&GetEffectHandler>);
   reflection.RegFunc("iScrUserModule_Interface@ cLux_GetUserModuleFromID(int alID)", &Gen<&GetUserModuleFromID>);
   reflection.RegFunc("iScrUserModule_Interface@ cLux_GetUserModuleFromName(const tString&in asName)", &Gen<&GetUserModuleFromName>);

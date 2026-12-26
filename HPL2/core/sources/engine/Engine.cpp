@@ -232,7 +232,6 @@ void cEngine::GameInit(iLowLevelEngineSetup *apGameSetup, tFlag alHplSetupFlags,
     mpDefaultSettings->display.index = apVars->mGraphics.mlDisplay;
     mpDefaultSettings->display.fullscreen = apVars->mGraphics.mbFullscreen;
     mpDefaultSettings->display.vsync = apVars->mGraphics.mbVsync;
-    mpDefaultSettings->graphics.backend = apVars->mGraphics.mRendererBackend;
     Interface<cSettings>::Register(mpDefaultSettings);
   }
   // The modules start from these values. Nobody is connected yet, so this only

@@ -286,7 +286,7 @@ void cGpuParticlePass::BarrierSimToExpand(RICmd *apCmd) {
 void cGpuParticlePass::BarrierExpandToDraw(RICmd *apCmd) {
   if (!apCmd)
     return;
-  // Both destination classes are required. Standard and Hybrid pull the quad
+  // Both destination classes are required. Standard pulls the quad
   // streams by buffer device address inside the vertex shader (SHADER_RESOURCE),
   // while RendererSimple and RendererWireFrame bind the same memory as a real
   // vertex buffer (VERTEX_BUFFER). Dropping either bit is silent on some

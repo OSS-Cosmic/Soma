@@ -1,5 +1,5 @@
 // Shared GPU culling for opaque and translucent camera draws. The
-// historical gShadow names are part of the shared Hybrid/Standard ABI.
+// historical gShadow names are part of the shared host/shader ABI.
 // StandardShadowCull.cpp supplies the headless reference implementation.
 #include "../StandardCull.h"
 
@@ -146,8 +146,8 @@ void cullShadowTiles(uint3 groupID : SV_GroupID, uint3 groupThreadID : SV_GroupT
         // against this frame's frustum, then build depth from those draws.
         uint wasVisible = gCullVisibility[candidate.visibilityKey];
         uint count = standardCullReplayInstanceCount(frustumKeep, wasVisible);
-        // Hybrid supplies explicit word offsets into host-written commands.
-        // Standard uses a tile-relative range and GPU-generated commands.
+        // Translucents supply explicit word offsets into host-written commands.
+        // Opaque draws use a tile-relative range and GPU-generated commands.
         if (candidate.commandWordOffset != 0u)
             gCullIndirectWords[candidate.commandWordOffset] = count;
         else

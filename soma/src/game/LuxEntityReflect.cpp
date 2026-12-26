@@ -134,6 +134,22 @@ iPhysicsBody *GetMainBody(iLuxEntity *e) {
   if (iLuxProp *p = AsProp(e)) return p->GetBodyNum() > 0 ? p->GetMainBody() : nullptr;
   return nullptr;
 }
+// Script view (retail cLuxAgent::GetBodyNum/GetBody/GetMainBody): an agent's body is its
+// character body's. The functions above stay without it, since moving that body alone
+// (SetPosition, SetMatrix) would not move the agent.
+iPhysicsBody *AgentBodyOf(iLuxEntity *e) {
+  cLuxProp_Script *p = dynamic_cast<cLuxProp_Script *>(AsProp(e));
+  return p && p->GetBodyNum() == 0 && p->GetAgentCharBody() ? p->GetAgentCharBody()->GetCurrentBody() : nullptr;
+}
+int ScriptGetBodyNum(iLuxEntity *e) { return AgentBodyOf(e) ? 1 : GetBodyNum(e); }
+iPhysicsBody *ScriptGetBody(iLuxEntity *e, int i) {
+  iPhysicsBody *b = AgentBodyOf(e);
+  return b ? (i == 0 ? b : nullptr) : GetBody(e, i);
+}
+iPhysicsBody *ScriptGetMainBody(iLuxEntity *e) {
+  iPhysicsBody *b = AgentBodyOf(e);
+  return b ? b : GetMainBody(e);
+}
 int GetBodyIndexFromName(iLuxEntity *e, const std::string &n) {
   int num = GetBodyNum(e);
   for (int i = 0; i < num; ++i) {
@@ -159,7 +175,16 @@ cVector3f MeshScaleMulOf(iLuxEntity *e) {
   iLuxProp *p = AsProp(e);
   return p && p->GetBodyNum() == 0 ? p->GetMeshScaleMul() : cVector3f(1);
 }
+// Retail cLuxAgent::GetMatrix, GetPosition, OnSetMatrix and OnSetPosition: an agent is where its
+// character body is, position only. Until it navigates the body does not carry the mesh (NULL here),
+// so there the mesh is read and moved instead.
+iCharacterBody *AgentMovedBodyOf(iLuxEntity *e) {
+  cLuxProp_Script *p = dynamic_cast<cLuxProp_Script *>(AsProp(e));
+  iCharacterBody *c = p ? p->GetAgentCharBody() : nullptr;
+  return c && c->GetEntity() ? c : nullptr;
+}
 ScriptMatrix GetMatrix(iLuxEntity *e) {
+  if (iCharacterBody *c = AgentMovedBodyOf(e)) return ScriptMatrix(cMath::MatrixTranslate(c->GetPosition()));
   iEntity3D *a = GetAttachEntity(e);
   if (!a) return ScriptMatrix(cMatrixf::Identity);
   const cVector3f s = MeshScaleMulOf(e);
@@ -167,6 +192,7 @@ ScriptMatrix GetMatrix(iLuxEntity *e) {
   return ScriptMatrix(cMath::MatrixMul(a->GetWorldMatrix(), cMath::MatrixScale(cVector3f(1.0f / s.x, 1.0f / s.y, 1.0f / s.z))));
 }
 cVector3f GetPosition(iLuxEntity *e) {
+  if (iCharacterBody *c = AgentMovedBodyOf(e)) return c->GetPosition();
   iEntity3D *a = GetAttachEntity(e);
   return a ? a->GetWorldPosition() : cVector3f(0);
 }
@@ -174,9 +200,13 @@ cVector3f GetPosition(iLuxEntity *e) {
 iCharacterBody *PlayerBodyOf(iLuxEntity *e) {
   return dynamic_cast<cLuxPlayerEntityProxy *>(e) ? Interface<cLuxBase>::Get()->mpPlayer->GetCharacterBody() : nullptr;
 }
+iCharacterBody *MovedBodyOf(iLuxEntity *e) {
+  iCharacterBody *c = PlayerBodyOf(e);
+  return c ? c : AgentMovedBodyOf(e);
+}
 void SetMatrix(iLuxEntity *e, const ScriptMatrix &m) {
   cMatrixf mtx = m;
-  if (iCharacterBody *c = PlayerBodyOf(e)) { c->SetPosition(mtx.GetTranslation()); return; }
+  if (iCharacterBody *c = MovedBodyOf(e)) { c->SetPosition(mtx.GetTranslation()); return; }
   if (iPhysicsBody *b = GetMainBody(e)) { b->SetMatrix(mtx); return; }
   if (iEntity3D *a = GetAttachEntity(e)) {
     const cVector3f s = MeshScaleMulOf(e);
@@ -184,7 +214,7 @@ void SetMatrix(iLuxEntity *e, const ScriptMatrix &m) {
   }
 }
 void SetPosition(iLuxEntity *e, const cVector3f &v) {
-  if (iCharacterBody *c = PlayerBodyOf(e)) { c->SetPosition(v); return; }
+  if (iCharacterBody *c = MovedBodyOf(e)) { c->SetPosition(v); return; }
   if (iPhysicsBody *b = GetMainBody(e)) { b->SetPosition(v); return; }
   if (iEntity3D *a = GetAttachEntity(e)) a->SetPosition(v);
 }
@@ -334,18 +364,23 @@ bool PropGetAnimationIsPlaying(iLuxEntity *e) {
   if (idx < 0 || idx >= m->GetAnimationStateNum()) return false;
   return !m->GetAnimationState(idx)->IsOver();
 }
-void PropSetNormalizeAnimationWeights(iLuxEntity *, bool) {}
-void PropStopAllAnimations(iLuxEntity *e, float fade) {
-  iLuxProp *p = AsProp(e);
-  if (p && p->GetMeshEntity()) {
-    p->GetMeshEntity()->Stop();
-    p->ClearCurrentAnim(); // retail StopAllAnimations resets the current animation
-  }
-}
 void PropStopAnimationIdx(iLuxEntity *e, int idx, float fade) {
   iLuxProp *p = AsProp(e);
   cMeshEntity *m = p ? p->GetMeshEntity() : nullptr;
-  if (m && idx >= 0 && idx < m->GetAnimationStateNum()) m->GetAnimationState(idx)->FadeOut(fade);
+  if (!m || idx < 0 || idx >= m->GetAnimationStateNum()) return;
+  m->GetAnimationState(idx)->FadeOut(fade);
+  if (idx == p->GetCurrentAnimIndex()) p->StopLoopAnimationSound();
+}
+void PropSetNormalizeAnimationWeights(iLuxEntity *e, bool x) {
+  iLuxProp *p = AsProp(e);
+  if (cMeshEntity *m = p ? p->GetMeshEntity() : nullptr) m->SetNormalizeAnimationWeights(x);
+}
+void PropStopAllAnimations(iLuxEntity *e, float fade) {
+  iLuxProp *p = AsProp(e);
+  cMeshEntity *m = p ? p->GetMeshEntity() : nullptr;
+  if (!m) return;
+  for (int i = 0; i < m->GetAnimationStateNum(); ++i) PropStopAnimationIdx(e, i, fade);
+  p->ClearCurrentAnim(); // retail StopAllAnimations resets the current animation
 }
 void PropStopAnimationName(iLuxEntity *e, const std::string &n, float fade) {
   iLuxProp *p = AsProp(e);
@@ -454,13 +489,11 @@ void PropSetGuiActive(iLuxEntity *e, bool abX, float afFadeTime) {
 }
 bool PropIsGuiActive(iLuxEntity *e) {
   bool b = AsProp(e) && gpGuiHandler && gpGuiHandler->IsPropGuiActive(e);
-  if (e && e->GetName().find("keypad") != tString::npos) HPL_Info("Game", "KEYPAD IsGuiActive '%s' prop=%d has=%d ret=%d", e->GetName().c_str(), AsProp(e)!=NULL, gpGuiHandler && gpGuiHandler->HasPropGui(e), b); // KEYPAD_DEBUG
   return b;
 }
 bool PropHasActiveGui(iLuxEntity *e) { return PropIsGuiActive(e); }
 bool PropSetGuiIsFocused(iLuxEntity *e, bool abX, bool abShowMouse) {
   bool b = AsProp(e) && gpGuiHandler && gpGuiHandler->SetPropGuiFocused(e, abX, abShowMouse);
-  if (e && e->GetName().find("keypad") != tString::npos) HPL_Info("Game", "KEYPAD SetGuiIsFocused '%s' x=%d ret=%d", e->GetName().c_str(), abX, b); // KEYPAD_DEBUG
   return b;
 }
 bool PropIsGuiFocused(iLuxEntity *e) { return AsProp(e) && gpGuiHandler && gpGuiHandler->IsPropGuiFocused(e); }
@@ -570,7 +603,7 @@ void Attachment::Update(float) {
   }
   SetMatrix(mpEntity, ScriptMatrix(mtx));
 }
-void PropSetAllowMapTransfer(iLuxEntity *, bool) {} // single-map port: nothing transfers
+void PropSetAllowMapTransfer(iLuxEntity *e, bool abX) { if (iLuxProp *p = AsProp(e)) p->SetAllowMapTransfer(abX); }
 
 // cEntityBodyExtraData@: a new ref struct (refcount 1, handed to the script
 // as is) holding the body's local transform in the entity.
@@ -831,6 +864,11 @@ bool EntityCheckShapeCollision(iLuxEntity *e, iCollideShape *apShape, const Scri
 
 } // namespace
 
+bool AttachEntityToSocket(iLuxEntity *e, iLuxEntity *apParent, const tString &asSocket, bool abUseRotation, bool abSnapToParent) {
+  if (!FindSocket(apParent, asSocket)) return false;
+  AttachToSocket(e, apParent, asSocket, abUseRotation, abSnapToParent, false);
+  return true;
+}
 void AddSocketAttachment(iLuxEntity *e) {
   if (!FindAttachment(e)) e->AddComponent(new Attachment(e));
 }
@@ -868,9 +906,9 @@ void iLuxEntity::Reflect(IReflection &context) {
     b.Adapter<&hpl3script::GetParentName>("const tString& GetParentName()");
     b.Adapter<&hpl3script::SetActive>("void SetActive(bool abX)");
     b.Adapter<&hpl3script::IsActive>("bool IsActive()");
-    b.Adapter<&hpl3script::GetBodyNum>("int GetBodyNum()");
-    b.Adapter<&hpl3script::GetBody>("iPhysicsBody@ GetBody(int alIdx)");
-    b.Adapter<&hpl3script::GetMainBody>("iPhysicsBody@ GetMainBody()");
+    b.Adapter<&hpl3script::ScriptGetBodyNum>("int GetBodyNum()");
+    b.Adapter<&hpl3script::ScriptGetBody>("iPhysicsBody@ GetBody(int alIdx)");
+    b.Adapter<&hpl3script::ScriptGetMainBody>("iPhysicsBody@ GetMainBody()");
     b.Adapter<&hpl3script::GetBodyIndexFromName>("int GetBodyIndexFromName(const tString&in asName)");
     b.Adapter<&hpl3script::GetBodyFromName>("iPhysicsBody@ GetBodyFromName(const tString&in asName)");
     b.Adapter<&hpl3script::GetAttachEntity>("iEntity3D@ GetAttachEntity()");
@@ -1001,6 +1039,8 @@ void iLuxEntity::Reflect(IReflection &context) {
     b.Adapter<&hpl3script::CharacterCollision>("bool CheckCharacterCollision(iCharacterBody @apBody, cLuxMap @apMap)");
     b.Adapter<&hpl3script::PlayerCollision>("bool CollidesWithPlayer()");
   }
+
+  ReflectPropScriptCalls(context);
 
   auto prop = context.Existing<iLuxProp>("cLuxProp");
   prop.Method<&iLuxProp::SetScriptCollisionCallbackActive>("void SetScriptCollisionCallbackActive(bool abX)");

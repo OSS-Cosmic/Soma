@@ -602,21 +602,9 @@ newoption {
     description = "Compile each generated .metal with `xcrun metal` as a build-time syntax check (macOS)",
 }
 
--- Folders whose shaders only the Hybrid (ray-traced) renderer loads. The
--- Metal backend runs the Standard renderer only (no ray-tracing pipelines),
--- so these sources are not compiled to MSL. Radiance cascades (RC) use inline
--- ray queries, which Metal supports, so they are compiled.
-local SLANG_METAL_SKIP_DIRS = {
-    "PathTracer", "DirectLighting", "Probe", "VBuffer", "Composite",
-    "Translucent", "Water", "Particle",
-}
--- Files under a skipped folder that the Standard renderer still loads.
--- LightGridBuildPass bins lights for the Standard renderer
--- (StandardRenderer.cpp) and uses no ray queries.
-local SLANG_METAL_KEEP_FILES = {
-    "DirectLighting/LightGridBuildPass.cs.slang",
-}
--- Ray-tracing file suffixes and entry stages, likewise skipped.
+-- Ray-tracing file suffixes and entry stages. The Metal backend has no
+-- ray-tracing pipelines, so these sources are not compiled to MSL. Inline ray
+-- queries (the radiance cascades) are supported and compiled.
 local SLANG_METAL_SKIP_SUFFIXES = {
     ".rgen.slang", ".rchit.slang", ".rmiss.slang", ".rahit.slang",
     ".rint.slang", ".rcall.slang", ".rt.slang",
@@ -626,14 +614,7 @@ local SLANG_METAL_RT_STAGES = {
     intersection = true, callable = true,
 }
 
-local function slang_metal_wanted(src, file)
-    local rel = path.getrelative(src, file):gsub("\\", "/")
-    for _, keep in ipairs(SLANG_METAL_KEEP_FILES) do
-        if rel == keep then return true end
-    end
-    for _, dir in ipairs(SLANG_METAL_SKIP_DIRS) do
-        if rel:sub(1, #dir + 1) == dir .. "/" then return false end
-    end
+local function slang_metal_wanted(file)
     for _, suffix in ipairs(SLANG_METAL_SKIP_SUFFIXES) do
         if file:sub(-#suffix) == suffix then return false end
     end
@@ -669,7 +650,7 @@ function slang_metal_prebuild(product)
     local shared_deps = { slangc }
     for _, file in ipairs(os.matchfiles(src .. "/**.slang")) do
         if is_entry_shader(file) then
-            if slang_metal_wanted(src, file) then
+            if slang_metal_wanted(file) then
                 local entries = {}
                 local has_rt = false
                 for _, entry in ipairs(discover_slang_entries(file)) do

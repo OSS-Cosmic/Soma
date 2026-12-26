@@ -1024,8 +1024,7 @@ UTEST(StandardShadowCull, SphereOverlapsAabbCases) {
 // ---------------------------------------------------------------------------
 // Instance-mask mode.
 //
-// This is the mode both translucent paths run in -- Standard's translucent pass
-// and every one of the Hybrid renderer's three translucent families. Unlike
+// This is the mode the Standard renderer's translucent pass runs in. Unlike
 // COMPACT it must not move anything: blended geometry is drawn back-to-front,
 // so the host's slot order IS the correctness condition. The kernel owns
 // exactly one word per candidate, the instanceCount at commandWordOffset.

@@ -151,8 +151,8 @@ bool cStandardEnvironmentPass::PrepareFrame(
   frame.invViewRotationMat[12] = frame.invViewRotationMat[13] =
       frame.invViewRotationMat[14] = 0.0f;
   frame.posW = {invView.v[12], invView.v[13], invView.v[14]};
-  // Light-grid origin: the camera snapped down to a whole cell, exactly as
-  // cHybridRenderer computes it. LightGridBuildPass bins against it and the
+  // Light-grid origin: the camera snapped down to a whole cell.
+  // LightGridBuildPass bins against it and the
   // Standard resolve looks cells up with it, so both must read this value.
   {
     const auto snapToCell = [](float v) {

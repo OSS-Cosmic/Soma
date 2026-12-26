@@ -51,6 +51,11 @@ void		OAL_Listener_SetMasterVolume ( const float afVolume );
 
 
 void	OAL_Source_SetElapsedTime( const int alSource, double afTime );
+
+void	OAL_Source_SetSendGain( int alSource, float afGain );
+void	OAL_Source_SetSpatialized( int alSource, bool abX );
+void	OAL_Source_SetRadius( int alSource, float afRadius );
+void	OAL_Source_SetStreamCutoffs( int alSource, float afLowPass, float afHighPass );
 double	OAL_Source_GetElapsedTime( const int alSource );
 double	OAL_Source_GetTotalTime( const int alSource );
 

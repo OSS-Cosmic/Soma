@@ -500,6 +500,7 @@ cStandardWaterReflection::Sample cStandardWaterReflection::RecordSurface(
     t.scissor = sc;
     t.clipPlane = surfacePlane;
     t.slotSalt = salt;
+    t.useLightGrid = false; // built around the main camera, not the mirrored one
     m_impl->translucent->Draw(frame, t, translucents, &rf, world,
                               &reflectedFrame, fogBinding, nullptr);
   }

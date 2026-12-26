@@ -65,7 +65,7 @@ namespace hpl {
 		// Pipeline variants, folded into the cache hash. OPAQUE is the diffuse
 		// list (blend off, depth write on); the rest are the decal/translucent
 		// hardware blend modes (depth read-only ≤), same eMaterialBlendMode
-		// remap as the particle/decal passes in cHybridRenderer.
+		// remap as the particle/decal passes in cStandardRenderer.
 		enum SimpleBlendVariant : uint32_t {
 			SIMPLE_OPAQUE = 0,
 			SIMPLE_BLEND_ADD,
@@ -205,7 +205,7 @@ namespace hpl {
 		}
 	}
 
-	// See HybridViewportState::operator=: defer our resources (the dtor pushes each
+	// Defer our resources (the dtor pushes each
 	// shared handle to the freelist), then move-construct rhs's shared handles into
 	// us (pointer steal — no dispose). Drives `*this = {}` on resize.
 	cViewport::SimpleViewportState &
@@ -230,7 +230,7 @@ namespace hpl {
 							   bool abSendFrameBufferToPostEffects)
 	{
 		////////////////////////////////////////////
-		// Build the render list (same walk as cHybridRenderer::Draw, minus the
+		// Build the render list (same walk as cStandardRenderer::Draw, minus the
 		// BLAS parking — nothing here is ray traced).
 		m_rendererList.BeginAndReset(afFrameTime, apFrustum);
 		auto *dynamicContainer = apWorld->GetRenderableSet(eWorldContainerType_Dynamic);

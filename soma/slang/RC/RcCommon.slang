@@ -23,6 +23,7 @@ public struct RcSurface
     public float3 position;
     public float3 normal;
     public bool valid;
+    public bool twoSided; // light from behind shows through; set by rcLoadSurface only
 };
 
 public RcSurface rcLoadSurface(uint2 pixel, float4x4 invViewRotation)
@@ -33,5 +34,13 @@ public RcSurface rcLoadSurface(uint2 pixel, float4x4 invViewRotation)
     s.position = p.xyz;
     s.normal = rcSafeNormalize(mul((float3x3)invViewRotation, nv), float3(0.0f, 1.0f, 0.0f));
     s.valid = p.w > 0.0f && all(isfinite(p.xyz));
+    s.twoSided = p.w > 1.5f;
+    return s;
+}
+// `s` as a light along `dir` sees it: a two-sided surface lit from behind is
+// its other side, so its shadow ray starts there.
+public RcSurface rcFaceLight(RcSurface s, float3 dir)
+{
+    if (s.twoSided && dot(s.normal, dir) < 0.0f) s.normal = -s.normal;
     return s;
 }

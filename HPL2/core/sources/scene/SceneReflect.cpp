@@ -18,6 +18,7 @@
 #include "scene/Node3D.h"
 #include "scene/ParticleSystem.h"
 #include "scene/EnvironmentParticles.h"
+#include "scene/RopeEntity.h"
 #include "scene/SoundEntity.h"
 #include "scene/SubMeshEntity.h"
 #include "scene/Viewport.h"
@@ -45,6 +46,7 @@ void ReflectScene(IReflection& context) {
   cMeshEntity::Reflect(context);
   cNode3D::Reflect(context);
   cParticleSystem::Reflect(context);
+  cRopeEntity::Reflect(context);
   cSoundEntity::Reflect(context);
   cSubMeshEntity::Reflect(context);
   cViewport::Reflect(context);

@@ -107,7 +107,7 @@ bool cTemporalPresentation::EnsureResolveDepthProgram() {
   if (!mpShaderFiles)
     return false;
 
-  // This is the same two-entry-point, one-SPIR-V load used by VBufferRaster:
+  // This is the same two-entry-point, one-SPIR-V load used by the Standard passes:
   // reflection creates the sampler/texture descriptor set and push-constant
   // layout, while RIProgram owns the backend pipeline layout.
   // One source, two entry points: load per stage so D3D12 gets the per-entry

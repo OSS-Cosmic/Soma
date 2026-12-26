@@ -22,8 +22,8 @@
 namespace hpl {
 
 // Type="Decal" world decals on translucent receivers, drawn into the mesh-decal
-// accumulators before lighting (see Decal/DecalGlass.3d.slang). Shared by the
-// Standard and Hybrid renderers.
+// accumulators before lighting (see Decal/DecalGlass.3d.slang). Used by the
+// Standard renderer.
 
 struct DecalGlassDraw {
   cVertexBuffer *vb;

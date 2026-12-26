@@ -60,6 +60,7 @@ void cLuxCharMover::MoveToPos(const cVector3f &avPos, bool abSlowDown) {
   if (!body) return;
   if (auto *agent = dynamic_cast<cLuxProp_Script *>(mpEntity)) agent->EnableNavigation();
 
+  mvMoveGoal = avPos;
   cVector3f delta = avPos - body->GetPosition();
   if (!mbUse3D) delta.y = 0;
   const float distance = delta.Length();
@@ -279,10 +280,11 @@ void cLuxCharMover::UpdateTurning(iCharacterBody *body, float dt) {
   }
 }
 
+// Retail 0x100057ff0 scales by the max speed; BankingSpeedMul is not read.
 void cLuxCharMover::UpdateRoll(iCharacterBody *body, float dt) {
   if (!mbBankingActive) return;
   const float goal = cMath::Clamp(mfTurnSign * mfTurnSpeed * mfBankingAngleMul, -mfBankingMaxAngle, mfBankingMaxAngle);
-  body->AddRoll(cMath::Clamp((goal - body->GetRoll()) * mfBankingSpeedMul, -mfBankingMaxSpeed, mfBankingMaxSpeed) * dt);
+  body->AddRoll(cMath::Clamp((goal - body->GetRoll()) * mfBankingMaxSpeed, -mfBankingMaxSpeed, mfBankingMaxSpeed) * dt);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -364,22 +366,51 @@ cVector3f cLuxCharMover::WallAvoidance(iCharacterBody *body) const {
   return result * mfWallSteer;
 }
 
+// Retail cLuxCharMover::DynamicObjectAvoidanceCallback (0x10004b4a0): pushes away from
+// the surface of nearby objects, and around the ones that are dead ahead.
 cVector3f cLuxCharMover::DynamicAvoidance(iCharacterBody *body) const {
   iPhysicsBody *self = body->GetCurrentBody();
   if (!self || mfDynamicDistance <= 0) return 0;
+  cVector3f velocity = body->GetVelocity(mfTimeStep);
+  if (velocity.Length() < 0.0001f) return 0;
+
   const cVector3f origin = body->GetPosition();
-  cVector3f result = 0;
+  const auto flat = [&](cVector3f v) {
+    if (!mbUse3D) v.y = 0;
+    return v;
+  };
+  std::vector<luxcomponent::Sphere> objects, characters;
   for (iPhysicsBody *other : self->GetWorld()->GetBodies()) {
-    if (other == self || other->IsCharacter() || !other->IsActive() || !other->GetCollide() || !other->GetCollideCharacter()) continue;
-    if (other->GetMass() <= 0 || other->GetMass() < mfDynamicMinMass) continue;
-    cVector3f delta = origin - other->GetWorldPosition();
-    if (std::fabs(delta.y) > body->GetSize().y) continue;
-    if (!mbUse3D) delta.y = 0;
-    const float distance = delta.Length();
-    if (distance < 0.0001f) continue;
-    result += delta * (luxcomponent::AvoidanceWeight(distance, mfDynamicDistance) / distance);
+    if (other == self || !other->IsActive() || !other->GetCollideCharacter()) continue;
+    const float mass = other->GetMass();
+    if (mass == 0 ? !other->IsCharacter() : mass < mfDynamicMinMass) continue;
+    cBoundingVolume *bv = other->GetBoundingVolume();
+    const cVector3f center = bv->GetWorldCenter();
+    const float radius = bv->GetRadius() * 0.71f;
+    if ((center - origin).Length() > mfDynamicDistance + radius) continue;
+    if ((mvMoveGoal - center).Length() < radius) continue; // it is what we are going to
+    if (flat(origin - center).Length() - radius > mfDynamicDistance) continue;
+    (other->IsCharacter() ? characters : objects).push_back({{center.x, center.y, center.z}, radius});
   }
-  if (result.Length() > 1) result.Normalize();
+  luxcomponent::MergeSpheres(objects); // a heap of objects is one obstacle
+  objects.insert(objects.end(), characters.begin(), characters.end());
+
+  const cVector3f toGoal = cMath::Vector3Normalize(flat(mvMoveGoal - origin));
+  cVector3f result = 0;
+  for (const auto &object : objects) {
+    cVector3f away = flat(origin - cVector3f(object.center[0], object.center[1], object.center[2]));
+    float distance = std::max(0.0001f, away.Length() - object.radius);
+    away.Normalize();
+    const float angle = cMath::Vector3Angle(away * -1.0f, toGoal);
+    if (angle < cMath::ToRad(20.0f)) distance *= 0.5f;
+    const float weight = luxcomponent::AvoidanceWeight(distance, mfDynamicDistance);
+    if (angle < cMath::ToRad(30.0f)) {
+      cVector3f side = cMath::Vector3Normalize(cVector3f(velocity.z, 0, -velocity.x));
+      if (cMath::Vector3Dot(side, away) < 0) side = side * -1.0f;
+      away += side;
+    }
+    result += away * (weight * weight);
+  }
   return result * mfDynamicSteer;
 }
 
@@ -408,8 +439,16 @@ int cLuxCharMover::PlayAnimation(const tString &asName, float afFade, bool abLoo
 }
 
 int cLuxCharMover::PlayTrackAnimation(cLuxTrackNode *apNode) {
-  if (!apNode || hpl::script::IsNullObject(apNode) || apNode->animation == "") return -1;
-  return PlayAnimation(apNode->animation, 0.3f, apNode->loop, true, "");
+  // Retail 0x100051df0: only for nodes with a wait, which then lasts as long as the animation.
+  if (!apNode || hpl::script::IsNullObject(apNode) || apNode->minWait <= 0 || apNode->animation == "") return -1;
+  const int index = PlayAnimation(apNode->animation, 0.3f, apNode->loop, true, "");
+  auto *mesh = mpEntity->GetMeshEntity();
+  cAnimationState *anim = index >= 0 && mesh ? mesh->GetAnimationState(index) : nullptr;
+  if (!anim || anim->GetSpeed() == 0) return index;
+  for (auto *component : mpEntity->GetComponents())
+    if (auto *pathfinder = dynamic_cast<cLuxPathfinder *>(component))
+      pathfinder->SetCurrentTrackWaitTime(anim->GetLength() / anim->GetSpeed());
+  return index;
 }
 
 void cLuxCharMover::UpdateMoveAnimation(iCharacterBody *body, float dt) {

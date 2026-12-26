@@ -72,7 +72,7 @@ public:
 	void FromRope(cRopeEntity *apRope);
 	void ToRope(cRopeEntity *apRope, cLuxMap *apMap);
 
-	cContainerVec<cEngineVerletParticle_SaveData> mvParticles;
+	std::vector<cEngineVerletParticle_SaveData> mvParticles;
 
 	tString msName;
 	int mlUniqueGfxID;
@@ -181,8 +181,8 @@ public:
 	bool mbVisible;
 	float mfIlluminationAmount;
 	cMatrixf m_mtxTransform;
-	cContainerVec<cEngineAnimationState_SaveData> mvAnimations;
-	cContainerVec<cEngineSubMeshEntity_SaveData> mvSubMeshEntities;
+	std::vector<cEngineAnimationState_SaveData> mvAnimations;
+	std::vector<cEngineSubMeshEntity_SaveData> mvSubMeshEntities;
 };
 
 //---------------------------------------------------------------
@@ -233,7 +233,7 @@ public:
 	tString msOnMinCallback;
 	tString msOnMaxCallback;
 
-	cContainerVec<cEngineJointController_SaveData> mvControllers;
+	std::vector<cEngineJointController_SaveData> mvControllers;
 };
 
 //---------------------------------------------------------------
@@ -269,7 +269,7 @@ public:
 	bool mbActive;
 	bool mbVisible;
 
-	cContainerVec<cEnginePSEmitter_SaveData> mvEmitterActive;
+	std::vector<cEnginePSEmitter_SaveData> mvEmitterActive;
 };
 
 //---------------------------------------------------------------
@@ -396,12 +396,12 @@ template <class TSavedLightVec>
 cEngineLight_SaveData* FindSavedChildLight(TSavedLightVec &avSaved, iLight *apLight, size_t alIndex)
 {
 	const tString sName = apLight->GetName();
-	if(alIndex < avSaved.Size() && avSaved[alIndex].msName == sName) return &avSaved[alIndex];
-	for(size_t i=0; i<avSaved.Size(); ++i)
+	if(alIndex < avSaved.size() && avSaved[alIndex].msName == sName) return &avSaved[alIndex];
+	for(size_t i=0; i<avSaved.size(); ++i)
 	{
 		if(avSaved[i].msName == sName) return &avSaved[i];
 	}
-	return alIndex < avSaved.Size() ? &avSaved[alIndex] : NULL;
+	return alIndex < avSaved.size() ? &avSaved[alIndex] : NULL;
 }
 
 //---------------------------------------------------------------

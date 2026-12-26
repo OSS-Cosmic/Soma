@@ -1,7 +1,6 @@
 #pragma once
-// Gameplay illumination sensor for the Standard backend (cLightProbeQuery):
-// the same question LightProbePass.cs answers for the ray-traced backend, with
-// the radiance cascades' data, so the player's darkness/sanity follows what is
+// Gameplay illumination sensor for the Standard backend (cLightProbeQuery),
+// answered with the radiance cascades' data, so the player's darkness/sanity follows what is
 // rendered. Direct: every light's radiance times one traced shadow ray (no
 // surface cosine: a point sensor integrates the sphere). Indirect: 64 fixed
 // Fibonacci rays shaded like a cascade ray hit (rcShadeHit), times 4pi/64.

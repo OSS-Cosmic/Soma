@@ -89,7 +89,7 @@ namespace detail {
 // deviceLocalOnly the allocation has no host-mapped pointer (out.mappedAddress
 // is null) and must be seeded through Interface<cGraphics>::Get()->uploader; otherwise it is persistently
 // mapped for direct host writes. Shared by GlobalManagedSets (set-0
-// buffers) and cHybridRenderer (the indirect-draw buffer), so it lives in this
+// buffers) and cStandardRenderer (the indirect-draw buffer), so it lives in this
 // header rather than a single .cpp.
 static inline struct RIBuffer
 CreateBindlessSlotBuffer(RIDevice *device, uint64_t slotCount,
@@ -127,6 +127,11 @@ struct ObjectSubmitDesc {
   float4 forceFieldPositions[4] = {};
   float4 forceFieldProperties[4] = {};
   float4 forceFieldConfig = {};
+  float4 swayProperties = {};
+  float4 swayOctaves = {};
+  float4 swayDirection = {};
+  float4 swaySampleDirection = {};
+  cRenderableInstanceDraw instances;
   const cMatrixf *modelMatrix = nullptr;
   cMatrixf        uvMatrix    = cMatrixf::Identity;
   uint32_t        materialId  = 0;
@@ -182,8 +187,8 @@ enum ObjectSubmitFlags : uint32_t {
 // RIBindlessDescriptorSet that nearly every GPU buffer is bound to. Builds the
 // binding layout, creates + seeds every set-0 buffer, writes them into their
 // descriptor slots, resolves textures / materials into bindless slots, and
-// stages per-frame host writes through CPU shadow mirrors. cHybridRenderer holds
-// one of these and pushes data into it; the members are public so the per-frame
+// stages per-frame host writes through CPU shadow mirrors. cGraphics owns
+// it and the renderers push data into it; the members are public so the per-frame
 // fill / copy / bind sites in Draw() reach them directly.
 class GlobalManagedSets {
 public:
@@ -253,7 +258,7 @@ public:
                       iRenderable &mesh, uint32_t materialId, uint32_t extraKey,
                       MeshDescBuilder build, void *context);
 
-  // === Public state (same names as the former cHybridRenderer members) ===
+  // === Public state ===
 
   RIBindlessDescriptorSet m_bindlessSet;
 

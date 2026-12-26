@@ -12,8 +12,10 @@
 #include "resources/FileSearcher.h"
 #include "engine/Interface.h"
 
-#if defined(__APPLE__)
 #include "../fmodhost/FmodHostProtocol.h"
+#include <cmath>
+
+#if defined(__APPLE__)
 #include <fcntl.h>
 #include <limits.h>
 #include <mach-o/dyld.h>
@@ -327,6 +329,7 @@ namespace
 		return gHost.Post(kOp_EventSystem_Set3DListenerAttributes, w);
 	}
 	FMOD_RESULT P_EventSystem_GetSystemObject(void *s, void **apOut){ return CallHandle(kOp_EventSystem_GetSystemObject, Args(s), apOut); }
+	FMOD_RESULT P_EventSystem_SetReverbProperties(void *s, const ReverbProperties *p){ Writer w = Args(s); w.Put(*p); return gHost.Post(kOp_EventSystem_SetReverbProperties, w); }
 	FMOD_RESULT P_Event_Start(void *e){ return gHost.Call(kOp_Event_Start, Args(e), NULL); }
 	FMOD_RESULT P_Event_Stop(void *e, int b){ Writer w = Args(e); w.Put<int32_t>(b); return gHost.Post(kOp_Event_Stop, w); }
 	FMOD_RESULT P_Event_GetState(void *e, unsigned *apOut)
@@ -371,6 +374,19 @@ namespace
 		}
 		return r;
 	}
+	FMOD_RESULT P_Event_GetTopCategory(void *e, void **apOut, std::string& asName)
+	{
+		std::vector<uint8_t> o;
+		FMOD_RESULT r = gHost.Call(kOp_Event_GetTopCategory, Args(e), &o);
+		Reader rd(o.data(), o.size());
+		*apOut = reinterpret_cast<void*>(rd.Get<uint64_t>());
+		rd.Str(asName);
+		return r;
+	}
+	FMOD_RESULT P_EventCategory_GetChannelGroup(void *c, void **apOut){ return CallHandle(kOp_EventCategory_GetChannelGroup, Args(c), apOut); }
+	FMOD_RESULT P_ChannelGroup_AddDSP(void *g, void *d, void **apOut){ Writer w = Args(g); w.Put(U(d)); return CallHandle(kOp_ChannelGroup_AddDSP, w, apOut); }
+	FMOD_RESULT P_Event_SetPitch(void *e, float f, int u){ Writer w = Args(e); w.Put(f); w.Put<int32_t>(u); return gHost.Post(kOp_Event_SetPitch, w); }
+	FMOD_RESULT P_Event_SetReverbProperties(void *e, const fmodhost::EventReverbProperties *p){ Writer w = Args(e); w.Put(p->Direct); w.Put(p->Room); return gHost.Post(kOp_Event_SetReverbProperties, w); }
 	FMOD_RESULT P_System_CreateDSPByType(void *s, int t, void **apOut){ Writer w = Args(s); w.Put<int32_t>(t); return CallHandle(kOp_System_CreateDSPByType, w, apOut); }
 	FMOD_RESULT P_System_AddDSP(void *s, void *d, void **apOut){ Writer w = Args(s); w.Put(U(d)); return CallHandle(kOp_System_AddDSP, w, apOut); }
 	FMOD_RESULT P_DSP_SetParameter(void *d, int i, float f){ Writer w = Args(d); w.Put<int32_t>(i); w.Put(f); return gHost.Call(kOp_DSP_SetParameter, w, NULL); }
@@ -450,6 +466,7 @@ struct cFmodApi
 	FMOD_RESULT (*Event_GetParameterByIndex)(void*, int, void**);
 	FMOD_RESULT (*EventParameter_GetInfo)(void*, int*, char**);
 	FMOD_RESULT (*EventSystem_GetSystemObject)(void*, void**);
+	FMOD_RESULT (*EventSystem_SetReverbProperties)(void*, const fmodhost::ReverbProperties*);
 	FMOD_RESULT (*System_CreateDSPByType)(void*, int, void**);
     FMOD_RESULT (*System_AddDSP)(void*, void*, void**);
     FMOD_RESULT (*DSP_SetParameter)(void*, int, float);
@@ -458,7 +475,24 @@ struct cFmodApi
     FMOD_RESULT (*System_GetMasterChannelGroup)(void*, void**);
     FMOD_RESULT (*ChannelGroup_SetPitch)(void*, float);
     FMOD_RESULT (*ChannelGroup_GetPitch)(void*, float*);
-    bool hasFilter = false, hasPitch = false;
+	FMOD_RESULT (*Event_GetCategory)(void*, void**);
+	FMOD_RESULT (*EventCategory_GetInfo)(void*, int*, char**);
+	FMOD_RESULT (*EventCategory_GetParentCategory)(void*, void**);
+	FMOD_RESULT (*EventCategory_GetChannelGroup)(void*, void**);
+	FMOD_RESULT (*ChannelGroup_AddDSP)(void*, void*, void**);
+	FMOD_RESULT (*Event_SetPitch)(void*, float, int);
+	FMOD_RESULT (*Event_SetReverbProperties)(void*, const fmodhost::EventReverbProperties*);
+	bool hasFilter = false, hasPitch = false, hasReverb = false;
+	bool hasCategory = false, hasEventPitch = false, hasEventReverb = false;
+
+	FMOD_RESULT GetTopCategory(void *apEvent, void **apCategory, std::string& asName)
+	{
+#if defined(__APPLE__)
+		return P_Event_GetTopCategory(apEvent, apCategory, asName);
+#else
+		return fmodhost::GetTopCategory(*this, apEvent, apCategory, asName);
+#endif
+	}
     FMOD_RESULT (*System_SetOutput)(void*, int);
 	FMOD_RESULT (*System_GetOutput)(void*, int*);
 	FMOD_RESULT (*System_GetNumDrivers)(void*, int*);
@@ -504,6 +538,7 @@ struct cFmodApi
 		Event_GetParameterByIndex = P_Event_GetParameterByIndex;
 		EventParameter_GetInfo = P_EventParameter_GetInfo;
 		EventSystem_GetSystemObject = P_EventSystem_GetSystemObject;
+		EventSystem_SetReverbProperties = P_EventSystem_SetReverbProperties;
 		System_CreateDSPByType = P_System_CreateDSPByType;
 		System_AddDSP = P_System_AddDSP;
 		DSP_SetParameter = P_DSP_SetParameter;
@@ -522,6 +557,17 @@ struct cFmodApi
 		System_SetDSPBufferSize = P_System_SetDSPBufferSize;
 		hasFilter = (gHost.mlMask & fmodhost::kHello_Filter) != 0;
 		hasPitch = (gHost.mlMask & fmodhost::kHello_Pitch) != 0;
+		hasReverb = (gHost.mlMask & fmodhost::kHello_Reverb) != 0;
+		Event_GetCategory = NULL; // walked in the host
+		EventCategory_GetInfo = NULL;
+		EventCategory_GetParentCategory = NULL;
+		EventCategory_GetChannelGroup = P_EventCategory_GetChannelGroup;
+		ChannelGroup_AddDSP = P_ChannelGroup_AddDSP;
+		Event_SetPitch = P_Event_SetPitch;
+		Event_SetReverbProperties = P_Event_SetReverbProperties;
+		hasCategory = (gHost.mlMask & fmodhost::kHello_Category) != 0;
+		hasEventPitch = (gHost.mlMask & fmodhost::kHello_EventPitch) != 0;
+		hasEventReverb = (gHost.mlMask & fmodhost::kHello_EventReverb) != 0;
 		return true;
 #else
 		// libfmodex has no SONAME: loading it by file name first lets the
@@ -569,6 +615,14 @@ struct cFmodApi
         hasPitch = Get(System_GetMasterChannelGroup, "FMOD_System_GetMasterChannelGroup") &&
             Get(ChannelGroup_GetPitch, "FMOD_ChannelGroup_GetPitch") &&
             Get(ChannelGroup_SetPitch, "FMOD_ChannelGroup_SetPitch");
+        hasReverb = Get(EventSystem_SetReverbProperties, "FMOD_EventSystem_SetReverbProperties");
+		hasCategory = Get(Event_GetCategory, "FMOD_Event_GetCategory") &&
+			Get(EventCategory_GetInfo, "FMOD_EventCategory_GetInfo") &&
+			Get(EventCategory_GetParentCategory, "FMOD_EventCategory_GetParentCategory") &&
+			Get(EventCategory_GetChannelGroup, "FMOD_EventCategory_GetChannelGroup") &&
+			Get(ChannelGroup_AddDSP, "FMOD_ChannelGroup_AddDSP");
+		hasEventPitch = Get(Event_SetPitch, "FMOD_Event_SetPitch");
+		hasEventReverb = Get(Event_SetReverbProperties, "FMOD_Event_SetReverbProperties");
         return bOk;
 #endif
 	}
@@ -577,6 +631,40 @@ struct cFmodApi
 //////////////////////////////////////////////////////////////////////////
 // EVENT
 //////////////////////////////////////////////////////////////////////////
+
+/**
+ * Stands in for every event while the FMOD runtime is not loaded, so scripts
+ * still get a sound entity back (they call it without a null check). It is a
+ * one shot that is over as soon as it starts.
+ */
+class cLuxSilentEvent : public iSoundEvent
+{
+public:
+	cLuxSilentEvent(const tString& asName) : msName(asName) {}
+	void Start(){}
+	void Stop(bool abImmediate){}
+	bool IsPlaying(){ return false; }
+	bool IsOneShot(){ return true; }
+	bool Is3D(){ return false; }
+	void SetPosition(const cVector3f& avPos){}
+	void SetVolume(float afVolume){}
+	void SetGlobalVolumeUsed(bool abX){}
+	void SetPaused(bool abX){}
+	void SetSpeed(float afSpeed){}
+	int GetType(){ return eSoundEntryType_World; }
+	void SetParam(const tString& asName, float afValue){}
+	tString GetParamName(int alIdx){ return ""; }
+	float GetMinDistance(){ return 1; }
+	float GetMaxDistance(){ return 1; }
+	const tString& GetName(){ return msName; }
+private:
+	tString msName;
+};
+
+static bool IsSilentEventName(const tString& asName)
+{
+	return asName.find('/') != tString::npos && cString::GetFileExt(asName) != "snt";
+}
 
 class cLuxFmodEvent : public iSoundEvent
 {
@@ -598,6 +686,7 @@ public:
 		mb3D = (lMode & kMode3D) && (lPos & k3DHeadRelative)==0 && mbGui==false;
 		mfMinDist = fMin;
 		mfMaxDist = fMax;
+		mlType = mpSystem->GetEventType(msName, apInfo, abGui);
 		for(int i = 0; i < 32; ++i)
 		{
 			void *pParam = NULL;
@@ -637,10 +726,11 @@ public:
 	}
 	void Stop(bool abImmediate)
 	{
+		if(mpEvent==NULL) return; // not started, or the system is gone already
 		// A fade out would only be heard once the game resumes.
 		if(mPause.Has(eSoundPauseReason_Game)) abImmediate = true;
 		StateChanged();
-		if(mpEvent) mpSystem->mpApi->Event_Stop(mpEvent, abImmediate ? 1 : 0);
+		mpSystem->mpApi->Event_Stop(mpEvent, abImmediate ? 1 : 0);
 	}
 	bool IsPlaying()
 	{
@@ -667,6 +757,8 @@ public:
 	void SetVolume(float afVolume){ mfVolume = afVolume; ApplyVolume(); }
 	void SetGlobalVolumeUsed(bool abX){ mbGlobalVolume = abX; }
 	void SetPaused(bool abX){ SetPauseReason(eSoundPauseReason_Script, abX); }
+	void SetSpeed(float afSpeed){ if(afSpeed == mfSpeed) return; mfSpeed = afSpeed; if(mpEvent) ApplySpeed(); }
+	int GetType(){ return mlType; }
 	void SetPauseReason(eSoundPauseReason aReason, bool abX)
 	{
 		mPause.Set(aReason, abX);
@@ -700,7 +792,19 @@ public:
 	void ApplyInstanceState()
 	{
 		for(auto& it : m_mapParams) ApplyParam(it.first, it.second);
+		ApplySpeed(); // the instance may have been used for another event before
+		if(mpSystem->mpApi->hasEventReverb)
+		{
+			// Only world sounds are heard in the room's reverb.
+			const fmodhost::EventReverbProperties props = { 0, mlType == eSoundEntryType_World ? 0 : -10000, 0, NULL };
+			mpSystem->mpApi->Event_SetReverbProperties(mpEvent, &props);
+		}
 		if(mPause.IsPaused()) mpSystem->mpApi->Event_SetPaused(mpEvent, 1);
+	}
+	void ApplySpeed()
+	{
+		constexpr int lOctaves = 1; // FMOD_EVENT_PITCHUNITS_OCTAVES
+		if(mpSystem->mpApi->hasEventPitch) mpSystem->mpApi->Event_SetPitch(mpEvent, std::log2(std::max(mfSpeed, 0.01f)), lOctaves);
 	}
 	void ApplyParam(const tString& asName, float afValue)
 	{
@@ -710,7 +814,7 @@ public:
 	}
 	void ApplyVolume()
 	{
-		if(mpEvent) mpSystem->mpApi->Event_SetVolume(mpEvent, mfVolume * mpSystem->GetVolumeMul(mbGui, mbGlobalVolume));
+		if(mpEvent) mpSystem->mpApi->Event_SetVolume(mpEvent, mfVolume * mpSystem->GetVolumeMul(mlType, mbGlobalVolume));
 	}
 	void ApplyPosition()
 	{
@@ -727,7 +831,8 @@ public:
 	bool mb3D = false, mbStarted = false;
 	bool mbGlobalVolume = true;
 	cSoundPauseState mPause;
-	float mfVolume = 1, mfMinDist = 0, mfMaxDist = 0;
+	int mlType = eSoundEntryType_World;
+	float mfVolume = 1, mfSpeed = 1, mfMinDist = 0, mfMaxDist = 0;
 	cVector3f mvPos = 0;
 	std::map<tString, float> m_mapParams;
 	std::vector<tString> mvParamNames;
@@ -739,6 +844,8 @@ public:
 
 cLuxFmodEventSystem::cLuxFmodEventSystem() : iLuxUpdateable("LuxFmodEventSystem")
 {
+	// Registered even without the runtime: every event is then a cLuxSilentEvent.
+	Interface<iSoundEventSystem>::Register(this);
 	if(std::getenv("HPL_NO_FMOD")) return;
 	if(LoadLibraries()==false)
 	{
@@ -748,9 +855,9 @@ cLuxFmodEventSystem::cLuxFmodEventSystem() : iLuxUpdateable("LuxFmodEventSystem"
 		HPL_Info("Game", "FMOD event runtime not available: SOMA sound events are silent. Put libfmodex64-4.44.62.so and libfmodevent64-4.44.62.so (from the game's lib64/) in libs/.");
 #endif
 		mpApi.reset();
+		mpSystem = NULL;
 		return;
 	}
-	Interface<iSoundEventSystem>::Register(this);
 }
 
 cLuxFmodEventSystem::~cLuxFmodEventSystem()
@@ -930,7 +1037,7 @@ void *cLuxFmodEventSystem::GetRawEvent(const tString& asName, unsigned alMode)
 
 bool cLuxFmodEventSystem::EventExists(const tString& asName)
 {
-	if(mpSystem==NULL) return false;
+	if(mpSystem==NULL) return IsSilentEventName(asName);
 	tString sLow = cString::ToLowerCase(asName);
 	auto it = m_mapEventExists.find(sLow);
 	if(it != m_mapEventExists.end()) return it->second;
@@ -948,6 +1055,7 @@ void cLuxFmodEventSystem::PreloadProject(const tString& asName)
 
 iSoundEvent* cLuxFmodEventSystem::CreateEvent(const tString& asName, bool abGui)
 {
+	if(mpSystem==NULL) return IsSilentEventName(asName) ? new cLuxSilentEvent(asName) : NULL;
 	void *pRaw = GetRawEvent(asName, kEventModeInfoOnly); // instance taken on Start
 	if(pRaw==NULL) return NULL;
 	cLuxFmodEvent *pEvent = new cLuxFmodEvent(this, asName, pRaw, abGui);
@@ -962,8 +1070,9 @@ iSoundEvent* cLuxFmodEventSystem::CreateEvent(const tString& asName, bool abGui)
 
 void cLuxFmodEventSystem::DestroyEvent(iSoundEvent* apEvent, bool abKeepPlaying)
 {
+	if(apEvent==NULL) return;
+	if(mpSystem==NULL){ delete apEvent; return; } // a cLuxSilentEvent
 	cLuxFmodEvent *pEvent = static_cast<cLuxFmodEvent*>(apEvent);
-	if(pEvent==NULL) return;
 	if(!abKeepPlaying && mpSystem) pEvent->Stop(true);
 	mvEvents.erase(std::remove(mvEvents.begin(), mvEvents.end(), pEvent), mvEvents.end());
 	delete pEvent;
@@ -971,6 +1080,7 @@ void cLuxFmodEventSystem::DestroyEvent(iSoundEvent* apEvent, bool abKeepPlaying)
 
 bool cLuxFmodEventSystem::PlayOneShot(const tString& asName, float afVolume, bool abGui, const cVector3f& avPos)
 {
+	if(mpSystem==NULL) return false;
 	cLuxFmodEvent *pEvent = static_cast<cLuxFmodEvent*>(CreateEvent(asName, abGui));
 	if(pEvent==NULL) return false;
 	pEvent->mvPos = avPos;
@@ -994,13 +1104,36 @@ void cLuxFmodEventSystem::SetGamePaused(bool abX)
 
 //-----------------------------------------------------------------------
 
-float cLuxFmodEventSystem::GetVolumeMul(bool abGui, bool abGlobal)
+// Retail cSoundHandler::PlayEvent: the type follows from the category the sound designer put the event in.
+int cLuxFmodEventSystem::GetEventType(const tString& asName, void *apEvent, bool abGui)
+{
+	const tString sLow = cString::ToLowerCase(asName);
+	auto it = m_mapEventTypes.find(sLow);
+	if(it != m_mapEventTypes.end()) return it->second;
+
+	int lType = abGui ? eSoundEntryType_Gui : eSoundEntryType_World;
+	void *pCategory = NULL;
+	std::string sCategory;
+	if(mpApi->hasCategory && mpApi->GetTopCategory(apEvent, &pCategory, sCategory) == FMOD_OK)
+	{
+		sCategory = cString::ToLowerCase(sCategory);
+		lType = sCategory == "world" ? eSoundEntryType_World : sCategory == "worldclean" ? eSoundEntryType_WorldClean :
+				sCategory == "gui" ? eSoundEntryType_Gui : eSoundEntryType_GuiWorld;
+		if(lType == eSoundEntryType_World && mWaterFilters.emplace(pCategory, (void*)NULL).second && mbUnderwater)
+			AddUnderwaterFilters();
+	}
+	m_mapEventTypes[sLow] = lType;
+	return lType;
+}
+
+float cLuxFmodEventSystem::GetVolumeMul(int alType, bool abGlobal)
 {
 	cSound *pSound = Interface<cEngine>::Get()->GetSound();
 	float fMaster = pSound->GetLowLevel()->GetVolume();
 	cSoundHandler *pHandler = pSound->GetSoundHandler();
-	float fGlobal = abGlobal ? pHandler->GetGlobalVolume(abGui ? eSoundEntryType_Gui : eSoundEntryType_World) : 1.f;
-	return (1.f + mfWaterMix * (mfWaterVolume-1.f)) * fMaster * fGlobal;
+	float fGlobal = abGlobal ? pHandler->GetGlobalVolume((eSoundEntryType)alType) : 1.f;
+	const float fWater = alType == eSoundEntryType_World ? 1.f + mfWaterMix * (mfWaterVolume-1.f) : 1.f;
+	return fWater * fMaster * fGlobal;
 }
 
 void cLuxFmodEventSystem::UpdateSystem()
@@ -1050,7 +1183,10 @@ void cLuxFmodEventSystem::UpdateSystem()
 }
 
 void cLuxFmodEventSystem::Update(float afTimeStep) {
-    if (!mbGamePaused) UpdateUnderwater(afTimeStep);
+    if (!mbGamePaused) {
+        UpdateUnderwater(afTimeStep);
+        UpdateReverb(afTimeStep);
+    }
     UpdateSystem();
 }
 
@@ -1063,7 +1199,7 @@ void cLuxFmodEventSystem::OnMapLeave(cLuxMap *apMap)
 
 void cLuxFmodEventSystem::SetUnderwater(bool active, bool transitions)
 {
-    if (!mpSystem || active == mbUnderwater) return;
+    if (active == mbUnderwater) return;
     mbUnderwater = active;
     auto *cfg = Interface<cLuxBase>::Get()->mpGameCfg;
     constexpr auto section = "UnderwaterEffect";
@@ -1085,29 +1221,16 @@ void cLuxFmodEventSystem::SetUnderwater(bool active, bool transitions)
             }
         }
         void *system = nullptr;
-        if (mpApi->EventSystem_GetSystemObject(mpSystem,&system)==FMOD_OK && system) {
+        if (mpSystem && mpApi->EventSystem_GetSystemObject(mpSystem,&system)==FMOD_OK && system) {
             if (!mpWaterGroup && mfWaterPitch != 1 && mpApi->hasPitch) {
                 void *group = nullptr;
                 if (mpApi->System_GetMasterChannelGroup(system,&group)==FMOD_OK &&
                     mpApi->ChannelGroup_GetPitch(group,&mfOriginalPitch)==FMOD_OK)
                     mpWaterGroup = group;
             }
-            if (!mpWaterFilter && mpApi->hasFilter && cfg->GetBool(section,"LowPass_Active",true)) {
-                constexpr int lowPass = 3; // FMOD Ex 4.44 FMOD_DSP_TYPE_LOWPASS
-                void *filter = nullptr;
-                if (mpApi->System_CreateDSPByType(system,lowPass,&filter)==FMOD_OK) {
-                    float resonance=cfg->GetFloat(section,"LowPass_Resonance",1);
-                    if (mpApi->DSP_SetParameter(filter,0,22000)==FMOD_OK &&
-                        mpApi->DSP_SetParameter(filter,1,resonance)==FMOD_OK &&
-                        mpApi->System_AddDSP(system,filter,nullptr)==FMOD_OK)
-                        mpWaterFilter=filter;
-                    else {
-                        HPL_Warning("Game", false, "FMOD: could not attach underwater low pass");
-                        mpApi->DSP_Release(filter);
-                    }
-                }
-            }
         }
+        mbWaterFiltered = true;
+        AddUnderwaterFilters();
     }
     UpdateUnderwater(0);
 }
@@ -1120,9 +1243,11 @@ void cLuxFmodEventSystem::UpdateUnderwater(float dt)
         mfWaterMix += std::clamp(goal-mfWaterMix,-step,step);
         if (mpHelmet) mpHelmet->SetVolume(mfWaterMix);
         if (mpWaterGroup) mpApi->ChannelGroup_SetPitch(mpWaterGroup,mfOriginalPitch*(1+(mfWaterPitch-1)*mfWaterMix));
-        if (mpWaterFilter) mpApi->DSP_SetParameter(mpWaterFilter,0,22000+(mfWaterCutoff-22000)*mfWaterMix);
+        for (auto &filter : mWaterFilters)
+            if (filter.second) mpApi->DSP_SetParameter(filter.second,0,GetWaterCutoff());
+        ApplyWorldMuffle();
     }
-    if (!mbUnderwater && mfWaterMix == 0 && (mpHelmet || mpWaterFilter || mpWaterGroup))
+    if (!mbUnderwater && mfWaterMix == 0 && (mpHelmet || mbWaterFiltered || mpWaterGroup))
         ReleaseUnderwater();
 }
 
@@ -1130,14 +1255,126 @@ void cLuxFmodEventSystem::ReleaseUnderwater()
 {
     if (mpHelmet) DestroyEvent(mpHelmet,false);
     if (mpWaterGroup) mpApi->ChannelGroup_SetPitch(mpWaterGroup,mfOriginalPitch);
-    if (mpWaterFilter) {
-        mpApi->DSP_Remove(mpWaterFilter);
-        mpApi->DSP_Release(mpWaterFilter);
+    for (auto &filter : mWaterFilters) {
+        if (!filter.second) continue;
+        mpApi->DSP_Remove(filter.second);
+        mpApi->DSP_Release(filter.second);
+        filter.second = nullptr;
     }
     mpHelmet = nullptr;
-    mpWaterFilter = mpWaterGroup = nullptr;
+    mpWaterGroup = nullptr;
     mfWaterMix = 0;
-    mbUnderwater = false;
+    mbUnderwater = mbWaterFiltered = false;
+    ApplyWorldMuffle();
 }
 
-void cLuxFmodEventSystem::Reset() { ReleaseUnderwater(); }
+float cLuxFmodEventSystem::GetWaterCutoff() const { return 22000+(mfWaterCutoff-22000)*mfWaterMix; }
+
+// A low pass on the mix of every world category. Interface sounds and music stay clear.
+void cLuxFmodEventSystem::AddUnderwaterFilters()
+{
+	auto *cfg = Interface<cLuxBase>::Get()->mpGameCfg;
+	constexpr auto section = "UnderwaterEffect";
+	void *system = NULL;
+	if(!mpSystem || !mpApi->hasFilter || !cfg->GetBool(section, "LowPass_Active", true)) return;
+	if(mpApi->EventSystem_GetSystemObject(mpSystem, &system) != FMOD_OK || system==NULL) return;
+	for(auto& it : mWaterFilters)
+	{
+		if(it.second) continue;
+		constexpr int lLowPass = 3; // FMOD Ex 4.44 FMOD_DSP_TYPE_LOWPASS
+		void *pGroup = NULL, *pFilter = NULL;
+		if(mpApi->EventCategory_GetChannelGroup(it.first, &pGroup) != FMOD_OK || pGroup==NULL) continue;
+		if(mpApi->System_CreateDSPByType(system, lLowPass, &pFilter) != FMOD_OK) continue;
+		if(	mpApi->DSP_SetParameter(pFilter, 0, GetWaterCutoff()) == FMOD_OK &&
+			mpApi->DSP_SetParameter(pFilter, 1, cfg->GetFloat(section, "LowPass_Resonance", 1)) == FMOD_OK &&
+			mpApi->ChannelGroup_AddDSP(pGroup, pFilter, NULL) == FMOD_OK)
+		{
+			it.second = pFilter;
+		}
+		else
+		{
+			HPL_Warning("Game", false, "FMOD: could not attach underwater low pass");
+			mpApi->DSP_Release(pFilter);
+		}
+	}
+}
+
+// Sound files play through OpenAL, whose low pass is a fixed cut above 5 kHz. As much as the
+// second order low pass of the events leaves there.
+void cLuxFmodEventSystem::ApplyWorldMuffle()
+{
+	cEngine *pEngine = Interface<cEngine>::Get();
+	if(pEngine==NULL || pEngine->GetSound()==NULL) return;
+	const float fRatio = std::min(GetWaterCutoff() / 5000.0f, 1.0f);
+	pEngine->GetSound()->GetSoundHandler()->SetWorldMuffle(mfWaterMix > 0 ? fRatio*fRatio : 1.0f);
+}
+
+void cLuxFmodEventSystem::Reset() { ReleaseUnderwater(); SetReverb(0, 1, 0); }
+
+// Retail cLuxMapHandler::CalculateReverbSettings and cSoundHandler::FadeGlobalReverb. The reverb of
+// [UnderwaterEffect] in game.cfg is left out: the game ships with it turned off.
+void cLuxFmodEventSystem::SetReverb(int alPreset, float afAmount, float afFadeTime)
+{
+	if(alPreset < 0 || alPreset >= glLuxReverbPresetNum) alPreset = 0;
+	if(alPreset == mlReverbPreset && afAmount == mfReverbAmount) return;
+	mlReverbPreset = alPreset;
+	mfReverbAmount = afAmount;
+
+	mReverbTo = gvLuxReverbPresets[alPreset].mProps;
+	for(int i : { cLuxReverbProperties::Room, cLuxReverbProperties::RoomHF, cLuxReverbProperties::RoomLF })
+		mReverbTo.mvX[i] = std::clamp(-10000.0f + (mReverbTo.mvX[i] + 10000.0f) * afAmount, -10000.0f, 0.0f);
+
+	if(afFadeTime > 0)
+	{
+		mReverbFrom = mReverb;
+		mfReverbFade = 0;
+		mfReverbFadeSpeed = 1.0f / afFadeTime;
+	}
+	else
+	{
+		mReverb = mReverbTo;
+		mfReverbFade = 1;
+		ApplyReverb();
+	}
+}
+
+void cLuxFmodEventSystem::UpdateReverb(float afTimeStep)
+{
+	if(mfReverbFade >= 1) return;
+	mfReverbFade = std::min(mfReverbFade + afTimeStep * mfReverbFadeSpeed, 1.0f);
+	for(int i=0; i<cLuxReverbProperties::Num; ++i)
+		mReverb.mvX[i] = mReverbFrom.mvX[i] + (mReverbTo.mvX[i] - mReverbFrom.mvX[i]) * mfReverbFade;
+	ApplyReverb();
+}
+
+void cLuxFmodEventSystem::ApplyReverb()
+{
+	const float *v = mReverb.mvX;
+	auto i = [](float x){ return (int32_t)std::lround(x); };
+	const fmodhost::ReverbProperties props = { 0, 0, v[0], i(v[1]), i(v[2]), i(v[3]), v[4], v[5], v[6], i(v[7]), v[8],
+											   i(v[9]), v[10], v[11], v[12], v[13], v[14], v[15], v[16], 0 };
+	if(mpSystem && mpApi->hasReverb) mpApi->EventSystem_SetReverbProperties(mpSystem, &props);
+
+	// The same reverb for sound files. Levels are in hundredths of a dB.
+	cEngine *pEngine = Interface<cEngine>::Get();
+	if(pEngine==NULL || pEngine->GetSound()==NULL) return;
+	auto Gain = [](float afMillibel){ return afMillibel <= -10000 ? 0.0f : std::pow(10.0f, afMillibel / 2000.0f); };
+	cSoundReverb reverb;
+	reverb.mfGain = Gain(v[1]);
+	reverb.mfGainHF = Gain(v[2]);
+	reverb.mfGainLF = Gain(v[3]);
+	reverb.mfDecayTime = v[4];
+	reverb.mfDecayHFRatio = v[5];
+	reverb.mfDecayLFRatio = v[6];
+	reverb.mfReflectionsGain = Gain(v[7]);
+	reverb.mfReflectionsDelay = v[8];
+	reverb.mfLateGain = Gain(v[9]);
+	reverb.mfLateDelay = v[10];
+	reverb.mfModulationTime = v[11];
+	reverb.mfModulationDepth = v[12];
+	reverb.mfHFReference = v[13];
+	reverb.mfLFReference = v[14];
+	reverb.mfDiffusion = v[15] / 100;
+	reverb.mfDensity = v[16] / 100;
+	pEngine->GetSound()->GetLowLevel()->SetReverb(reverb);
+}

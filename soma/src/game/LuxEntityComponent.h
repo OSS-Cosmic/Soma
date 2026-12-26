@@ -9,6 +9,7 @@ namespace hpl { class IReflection; }
 #include <map>
 #include "LuxStateArchive.h"
 class iLuxEntity;
+struct cLuxEntityMessage;
 /** The script's H64() of a name: what a named timer hands its callback. */
 uint64_t LuxTimerId(const tString& name);
 class iLuxEntityComponent {
@@ -20,6 +21,8 @@ public:
  int GetType() const { return mlType; }
  virtual void Update(float) {}
  virtual void PostUpdate(float) {}
+ /** A message sent to the entity, after its script has seen it. */
+ virtual void OnRecieveMessage(const cLuxEntityMessage &) {}
  /** What changed since the entity was set up, for save files (LuxScriptState.cpp). */
  virtual void SerializeState(cLuxStateArchive &) {}
 protected:
@@ -171,6 +174,7 @@ private:
   int mlWallSamples = 0;
   float mfAvoidanceCount = 0;
   cVector3f mvAvoidance = 0, mvAvoidanceGoal = 0;
+  cVector3f mvMoveGoal = 0; // of the last MoveToPos
 
   float mfStuckCounter = 0, mfMaxStuckCounter = 2;
   std::vector<cVector3f> mvMoveDeltas; // ring buffer of the last moves
@@ -203,10 +207,11 @@ public:
  void Setup(const std::vector<tString>& names,const std::vector<float>& muls);
  void SetTrackEntity(iLuxEntity* x);
  void Update(float dt);
+ void OnRecieveMessage(const cLuxEntityMessage &message) override;
  void SerializeState(cLuxStateArchive &ar) override;
  void LoadFromVariables(cResourceVarsObject* vars);
 private:
- bool mbActive=true;
+ bool mbActive=true, mbPaused=false; // paused while an animation moves the head itself
  float mfMaxAngle=1.57f, mfSpeedMul=1, mfMaxSpeed=3, mfOffset=0;
  int mlTargetID=-1;
  struct Bone { tString name; float mul; cVector3f axis; };

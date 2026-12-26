@@ -32,7 +32,6 @@
 #include "graphics/TemporalReactiveMask.h"
 #include "Constants.h" // kSceneRadianceUnit
 #include "graphics/TemporalPresentation.h"
-#include "graphics/WaterReflectionPass.h"
 
 #include "resources/Resources.h"
 
@@ -268,20 +267,9 @@ namespace hpl {
 
 } // namespace hpl
 
-void std::default_delete<hpl::WaterReflectionViewportState>::operator()(
-    hpl::WaterReflectionViewportState *apState) const noexcept
-{
-    delete apState;
-}
-
 namespace hpl {
 
 	//-----------------------------------------------------------------------
-
-	cViewport::HybridViewportState::HybridViewportState() = default;
-
-	cViewport::HybridViewportState::HybridViewportState(
-		HybridViewportState &&rhs) noexcept = default;
 
 	cViewport::cViewport(cScene *apScene)
 	{
@@ -1529,30 +1517,9 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 					std::visit(
 						[&](auto &&arg) {
 							using T = std::decay_t<decltype(arg)>;
-							if constexpr (std::is_same_v<T, HybridViewportState>) {
-								presentationInput.scene.renderDepthEntryState =
-									RI_RESOURCE_STATE_DEPTH_WRITE;
-								presentationInput.scene.renderDepthExitState =
-									RI_RESOURCE_STATE_DEPTH_WRITE;
-								const uint32_t imageIndex = pGraphics->swapchainIndex;
-								if (!arg.velocityTexture[imageIndex].isEmpty() &&
-									!arg.velocityView[imageIndex].isEmpty()) {
-									presentationInput.scene.motionVectors.texture =
-										arg.velocityTexture[imageIndex].Get();
-									presentationInput.scene.motionVectors.view =
-										arg.velocityView[imageIndex].Get();
-									presentationInput.scene.motionVectors.format =
-										cGraphics::VelocityFormat;
-									presentationInput.scene.motionVectors.extent =
-										presentationInput.renderExtent;
-									presentationInput.scene.motionVectors.entryState =
-										RI_RESOURCE_STATE_SHADER_RESOURCE;
-									presentationInput.scene.motionVectors.exitState =
-										RI_RESOURCE_STATE_SHADER_RESOURCE;
-								}
-						} else if constexpr (std::is_same_v<T, StandardViewportState>) {
+							if constexpr (std::is_same_v<T, StandardViewportState>) {
 								// cStandardRenderer::Draw hands depth back in
-								// DEPTH_WRITE, like Hybrid.
+								// DEPTH_WRITE.
 								presentationInput.scene.renderDepthEntryState =
 									RI_RESOURCE_STATE_DEPTH_WRITE;
 								presentationInput.scene.renderDepthExitState =
@@ -1947,15 +1914,6 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 		TemporalHistoryResetTriggers resetTriggers;
 		resetTriggers.cameraReplaced = true;
 		mTemporalHistoryReset |= TemporalHistoryResetRequired(resetTriggers);
-		if(auto *pState = std::get_if<HybridViewportState>(&m_state))
-		{
-			// Reflection history is tied to the camera pose. A camera swap is a
-			// genuine discontinuity; ordinary camera movement is handled by the
-			// renderer and must not reset the water denoiser.
-			pState->waterReflection.reset();
-			pState->waterHistoryReset = true;
-			pState->waterPrevCameraValid = false;
-		}
 	}
 
 	//-----------------------------------------------------------------------
@@ -1977,14 +1935,6 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 		resetTriggers.worldReplaced = true;
 		mTemporalHistoryReset |= TemporalHistoryResetRequired(resetTriggers);
 
-		if(auto *pState = std::get_if<HybridViewportState>(&m_state))
-		{
-			// Reflection history must never transfer across worlds or level
-			// loads. The opaque NRD state is intentionally left untouched here.
-			pState->waterReflection.reset();
-			pState->waterHistoryReset = true;
-			pState->waterPrevCameraValid = false;
-		}
 	}
 	
 

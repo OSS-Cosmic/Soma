@@ -62,6 +62,7 @@ public:
 	//General
 	void SetupAfterLoad(cWorld *apWorld);
 	void OnUpdate(float afTimeStep);
+	void OnSetActive(bool abX);
 
 	//////////////////////
 	//Connection callbacks
@@ -73,9 +74,17 @@ public:
 	virtual void SaveToSaveData(iLuxEntity_SaveData* apSaveData);
 	virtual void LoadFromSaveData(iLuxEntity_SaveData* apSaveData);
 	virtual void SetupSaveData(iLuxEntity_SaveData *apSaveData);
+	void SerializeState(cLuxStateArchive &ar) override;
 
 private:
-	void DoBuoyancyOnBody(iPhysicsBody *apBody, float afSurfaceY, bool abInsideWater);
+	/** The visible water: surface planes and fog. Retail GenerateGraphics. */
+	void CreateSurface(cWorld *apWorld);
+	/** Keeps surface, fog and buoyancy plane on the area, which scripts move to fill rooms. */
+	void UpdateSurface();
+	void UpdateCamera();
+	void OnCameraChange(bool abInside);
+
+	void DoBuoyancyOnBody(iPhysicsBody *apBody, float afSurfaceY, bool abInsideWater, bool abMoved);
 	void DoBuoyancyOnCharBody(iCharacterBody *apCharBody, float afSurfaceY, bool abInsideWater);
 	
 	void SplashEffect(iPhysicsBody *apBody, float afSurfaceY);
@@ -100,6 +109,22 @@ private:
 	float mfTimeCount;
 
 	cPlanef mSurfacePlane;
+
+	/////////////////////////
+	// Camera
+	tString msCameraCollideCallback; // map function: 1 when the camera enters, -1 when it leaves
+	bool mbCameraInside = false;
+
+	/////////////////////////
+	// Graphics
+	tString msUpperMaterial, msLowerMaterial;
+	float mfGridSize = 0, mfTextureTileSize = 1;
+	bool mbUseFog = false, mbFogUnderwater = false, mbFogSkybox = false;
+	cColor mFogColor = cColor(1,1);
+	float mfFogStart = 0, mfFogEnd = 2, mfFogFalloffExp = 2, mfFogBrightness = 1;
+	cMeshEntity *mpSurface = NULL;
+	cFogArea *mpFog = NULL;
+	cMatrixf m_mtxSurfaceArea = cMatrixf::Identity; // where the area was at the last UpdateSurface
 };
 
 //----------------------------------------------
@@ -112,6 +137,7 @@ public:
 
 	iLuxArea *CreateArea(const tString& asName, int alID, cLuxMap *apMap);
 	
+	void Load(const tString &asName, int alID, bool abActive, const cVector3f &avSize, const cMatrixf &a_mtxTransform,cWorld *apWorld);
 	void LoadVariables(iLuxArea *apArea, cWorld *apWorld);
 	void SetupArea(iLuxArea *apArea, cWorld *apWorld);
 	

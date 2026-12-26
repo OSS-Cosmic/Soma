@@ -25,9 +25,9 @@ import SceneTypes;
 // gPerFrame at b1, while the vertex shader it is paired with has no push
 // constants and gets gPerFrame at b0. That is invisible while both entry
 // points live in one source (Slang then numbers the whole unit consistently,
-// as in Standard.particle.3d.slang), but the hybrid renderer splits vertex and
-// fragment into separate files -- Particle.vert/frag and Translucent.vert/frag
-// -- which are compiled independently and so disagree.
+// as in Standard.particle.3d.slang), but a pass that splits vertex and
+// fragment into separate files (Decal.vert/frag) compiles them independently
+// and they can disagree.
 //
 // b3 is above every register Slang currently auto-assigns in space0 (b0-b2),
 // so it cannot collide. Vulkan is unaffected: vk::binding governs there, and

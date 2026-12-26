@@ -27,7 +27,7 @@ void cLuxHeadTracker::SetTrackEntity(iLuxEntity* target) {
 void cLuxHeadTracker::Setup(const std::vector<tString>& names,const std::vector<float>& muls) {
  auto* mesh=mpEntity->GetMeshEntity();
  if(mesh) for(const auto& bone:mvBones) if(auto* state=mesh->GetBoneStateFromName(bone.name)) {
-  state->SetPostTransform(cMatrixf::Identity); state->SetUsePostTransform(false);
+  state->SetPreTransform(cMatrixf::Identity); state->SetUsePreTransform(false);
  }
  mvBones.clear();
  for(size_t i=0;i<names.size() && i<muls.size();++i)
@@ -35,32 +35,43 @@ void cLuxHeadTracker::Setup(const std::vector<tString>& names,const std::vector<
    cVector3f axis(0,1,0);
    auto* skeleton=mesh?mesh->GetMesh()->GetSkeleton():nullptr;
    if(skeleton) if(auto* rest=skeleton->GetBoneByName(names[i]))
-    axis=cMath::MatrixMul3x3(rest->GetInvWorldTransform(),axis);
+    axis=cMath::MatrixMul(rest->GetInvWorldTransform(),axis); // with the translation: the BoneMuls are tuned to retail's result
    axis.Normalize();
    mvBones.push_back({names[i],muls[i],axis});
   }
+}
+void cLuxHeadTracker::OnRecieveMessage(const cLuxEntityMessage &message) {
+ if(message.mlId==eLuxEntityMessage_ProceduralAnimPause) mbPaused=message.mlX>0;
 }
 void cLuxHeadTracker::Update(float dt) {
  auto* mesh=mpEntity->GetMeshEntity();
  if(!mesh || mvBones.empty()) return;
  auto* target=mlTargetID<0?nullptr:mpEntity->GetMap()->GetEntityByID(mlTargetID);
- float wanted=0;
- auto* bone=mesh->GetBoneStateFromName(mvBones.back().name);
- if(mbActive && target && bone && target->GetAttachEntity()) {
-  cVector3f delta=target->GetAttachEntity()->GetWorldPosition()-bone->GetWorldPosition();
-  cMatrixf frame=mesh->GetWorldMatrix();
-  if(!msChestBone.empty()) if(auto* chest=mesh->GetBoneStateFromName(msChestBone)) {
-   auto* skeleton=mesh->GetMesh()->GetSkeleton();
-   if(skeleton) if(auto* rest=skeleton->GetBoneByName(msChestBone))
-    frame=cMath::MatrixMul(chest->GetWorldMatrix(),rest->GetInvWorldTransform());
+ // Without a target the head stays as it is; switched off or paused it turns back.
+ if(target && target->GetAttachEntity()) {
+  float wanted=0;
+  if(mbActive && !mbPaused) {
+   cMatrixf frame=mesh->GetWorldMatrix();
+   if(!msChestBone.empty()) if(auto* chest=mesh->GetBoneStateFromName(msChestBone)) {
+    auto* skeleton=mesh->GetMesh()->GetSkeleton();
+    if(skeleton) if(auto* rest=skeleton->GetBoneByName(msChestBone))
+     frame=cMath::MatrixMul(chest->GetWorldMatrix(),rest->GetInvWorldTransform());
+   }
+   auto flat=[](cVector3f v) { v.y=0; v.Normalize(); return v; };
+   cVector3f right=flat(cMath::MatrixMul3x3(frame,cVector3f(1,0,0)));
+   cVector3f forward=flat(cMath::MatrixMul3x3(frame,cVector3f(0,0,1)));
+   if(mfOffset!=0) {
+    const cMatrixf turn=cMath::MatrixRotateY(mfOffset);
+    right=cMath::MatrixMul(turn,right); forward=cMath::MatrixMul(turn,forward);
+   }
+   const cVector3f delta=target->GetAttachEntity()->GetWorldPosition()-mesh->GetBoundingVolume()->GetWorldCenter();
+   wanted=luxcomponent::BoundedYaw(cMath::Vector3Dot(right,delta),cMath::Vector3Dot(forward,delta),mfMaxAngle);
   }
-  delta=cMath::MatrixMul3x3(cMath::MatrixInverse(frame),delta);
-  wanted=luxcomponent::BoundedYaw(delta.x,delta.z,mfOffset,mfMaxAngle);
+  mfAngle=luxcomponent::ApproachAngle(mfAngle,wanted,mfSpeedMul,mfMaxSpeed,dt);
  }
- mfAngle=luxcomponent::ApproachAngle(mfAngle,wanted,mfSpeedMul,mfMaxSpeed,dt);
  for(const auto& entry:mvBones) if(auto* state=mesh->GetBoneStateFromName(entry.name)) {
-  state->SetUsePostTransform(true);
-  state->SetPostTransform(cMath::MatrixQuaternion(cQuaternion(mfAngle*entry.mul,entry.axis)));
+  state->SetUsePreTransform(mfAngle!=0);
+  state->SetPreTransform(cMath::MatrixQuaternion(cQuaternion(mfAngle*entry.mul,entry.axis)));
  }
 }
 void cLuxHeadTracker::LoadFromVariables(cResourceVarsObject* v) {
@@ -74,8 +85,10 @@ void cLuxHeadTracker::LoadFromVariables(cResourceVarsObject* v) {
  for(auto& ch:mulText) if(ch==',') ch=' ';
  std::istringstream names(nameText), muls(mulText);
  std::vector<tString> boneNames; std::vector<float> weights; tString name; float weight;
- while (names >> name)
+ while (names >> name) {
+   std::replace(name.begin(), name.end(), '$', ' '); // "Bip001$Head" is the bone "Bip001 Head"
    boneNames.push_back(name);
+ }
  while (muls >> weight)
    weights.push_back(weight);
  Setup(boneNames, weights);

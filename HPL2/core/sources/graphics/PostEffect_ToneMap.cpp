@@ -55,6 +55,11 @@ struct ToneMapPushConstants {
   float bloomEnabled;
   float bloomTint[4];
   float sizeWeight[4]; // xyz: level weights, w: kRetailSceneBufferScale
+  float noiseTransform0[4]; // film grain UV: xy offset, zw scale
+  float noiseTransform1[4];
+  float noiseBlend;
+  float noiseStrength;
+  float invScreenSize[2]; // 0 = film grain off
 };
 
 // Mirrors BloomBrightPassPC in posteffect_bloomhdr_brightpass.frag.slang.
@@ -75,6 +80,7 @@ struct BloomBlurPushConstants {
 };
 
 constexpr int kGradingLutSize = 16;
+constexpr const char *kFilmGrainTexture = "core_noise2D.dds";
 } // namespace
 
 cPostEffectType_ToneMap::cPostEffectType_ToneMap(cGraphics *apGraphics,
@@ -86,6 +92,10 @@ cPostEffectType_ToneMap::cPostEffectType_ToneMap(cGraphics *apGraphics,
                     "posteffect_fullscreen.vert", "posteffect_bloomhdr_brightpass.frag");
   LoadSlangGraphics(&mpGraphics->device, m_blurProgram, apResources,
                     "posteffect_fullscreen.vert", "posteffect_bloomhdr_blur.frag");
+
+  m_noiseImage = mpResources->GetTextureManager()->Create2DImage(kFilmGrainTexture, false);
+  if (!m_noiseImage.Get() || !m_noiseImage.Get()->GetTexture())
+    HPL_Warning("Graphics", false, "ToneMap: '%s' not found, film grain off", kFilmGrainTexture);
 
   // Identity grading table: texel (r,g,b) holds its own coordinate.
   cBitmap bitmap;
@@ -121,6 +131,7 @@ cPostEffectType_ToneMap::~cPostEffectType_ToneMap() {
   m_brightPassProgram.dispose(&mpGraphics->device);
   m_blurProgram.dispose(&mpGraphics->device);
   m_identityLut.reset();
+  m_noiseImage = SharedResourceHandle<Image>();
 }
 
 iPostEffect *
@@ -350,6 +361,39 @@ cTexture *cPostEffect_ToneMap::GetGradingTexture(const tString &asFile) {
   return it->second.Get() ? it->second.Get()->GetTexture() : nullptr;
 }
 
+// Retail cPostEffect_ToneMapping::RandomizeCoords: the next noise placement is
+// a jump away from the last one, mirrored at random.
+void cPostEffect_ToneMap::RandomizeGrainTransform() {
+  auto random = [&](float lo, float hi) {
+    return std::uniform_real_distribution<float>(lo, hi)(mGrainRandom);
+  };
+  float *current = m_grainTransform[0];
+  float *next = m_grainTransform[1];
+  const float x = current[0], y = current[1];
+  std::copy(next, next + 4, current);
+  const float angle = random(0.0f, 6.2831853f);
+  const float radius = std::sqrt(random(0.25f * 0.25f, 0.75f * 0.75f));
+  next[0] = x + radius * std::cos(angle);
+  next[1] = y + radius * std::sin(angle);
+  next[0] -= std::floor(next[0]);
+  next[1] -= std::floor(next[1]);
+  next[2] = random(0.0f, 1.0f) < 0.5f ? -1.0f : 1.0f;
+  next[3] = random(0.0f, 1.0f) < 0.5f ? -1.0f : 1.0f;
+}
+
+void cPostEffect_ToneMap::UpdateFilmGrain(float afFrameTime) {
+  if (mfGrainT < 0.0f) {
+    RandomizeGrainTransform();
+    RandomizeGrainTransform();
+    mfGrainT = 0.0f;
+  }
+  // About 15.6 noise patterns a second.
+  const float t = mfGrainT + std::max(afFrameTime, 0.0f) * 49.0f / 3.14159265f;
+  if ((int)t != (int)mfGrainT)
+    RandomizeGrainTransform();
+  mfGrainT = std::fmod(t, 128.0f);
+}
+
 void cPostEffect_ToneMap::RenderEffect(const PostEffectRenderCtx &ctx) {
   // Bloom levels first (own targets), then one fullscreen pass: sample the
   // HDR pogo input, add the bloom, apply the HPL3 tone curve, sRGB, gamma and
@@ -390,6 +434,12 @@ void cPostEffect_ToneMap::RenderEffect(const PostEffectRenderCtx &ctx) {
   auto samplerDesc = mpGraphics->resolve_filter_descriptor(
       eTextureWrap_ClampToEdge, eTextureWrap_ClampToEdge,
       eTextureWrap_ClampToEdge, eTextureFilter_Bilinear);
+  auto noiseSamplerDesc = mpGraphics->resolve_filter_descriptor(
+      eTextureWrap_Repeat, eTextureWrap_Repeat, eTextureWrap_Repeat,
+      eTextureFilter_Bilinear);
+  Image *pNoiseImage = mpToneMapType->m_noiseImage.Get();
+  cTexture *pNoise = pNoiseImage ? pNoiseImage->GetTexture() : nullptr;
+  const bool bGrain = mbFilmGrainActive && pNoise;
   // A slot without a table samples the identity LUT, so fading to or from
   // "no grading" is a plain blend.
   cTexture *pIdentity =
@@ -402,7 +452,7 @@ void cPostEffect_ToneMap::RenderEffect(const PostEffectRenderCtx &ctx) {
   if (!pGrading) pGrading = pIdentity;
   if (!pTarget) pTarget = pIdentity;
   {
-    RIProgram::DescriptorBinding bindings[7] = {};
+    RIProgram::DescriptorBinding bindings[9] = {};
     bindings[0].descriptor = *samplerDesc;
     bindings[0].handle = DescriptorBindingID::Create("inputSampler");
     bindings[1].descriptor = ctx.inputSrv;
@@ -423,6 +473,11 @@ void cPostEffect_ToneMap::RenderEffect(const PostEffectRenderCtx &ctx) {
       bindings[bindingCount].handle = DescriptorBindingID::Create(kNames[i]);
       ++bindingCount;
     }
+    bindings[bindingCount].descriptor = *noiseSamplerDesc;
+    bindings[bindingCount++].handle = DescriptorBindingID::Create("noiseSampler");
+    // Without the texture the scene stands in (not sampled).
+    bindings[bindingCount].descriptor = pNoise ? pNoise->descriptor() : ctx.inputSrv;
+    bindings[bindingCount++].handle = DescriptorBindingID::Create("noiseMap");
     mpToneMapType->m_program.bindDescriptors(&mpGraphics->device, ctx.cmd,
                                              ctx.frameIndex, bindings,
                                              bindingCount);
@@ -453,6 +508,25 @@ void cPostEffect_ToneMap::RenderEffect(const PostEffectRenderCtx &ctx) {
   pc.sizeWeight[1] = sizeWeight(8.0f);
   pc.sizeWeight[2] = sizeWeight(16.0f);
   pc.sizeWeight[3] = kRetailSceneBufferScale;
+  if (bGrain) {
+    UpdateFilmGrain(ctx.frameTime);
+    // Retail uses the width for both axes.
+    const float scale = (float)ctx.width / (float)std::max<uint32_t>(pNoise->width, 1u);
+    float *transforms[2] = {pc.noiseTransform0, pc.noiseTransform1};
+    for (int i = 0; i < 2; ++i) {
+      transforms[i][0] = m_grainTransform[i][0];
+      transforms[i][1] = m_grainTransform[i][1];
+      transforms[i][2] = m_grainTransform[i][2] * scale;
+      transforms[i][3] = m_grainTransform[i][3] * scale;
+    }
+    pc.noiseBlend = mfGrainT - std::floor(mfGrainT);
+    // Less grain at a higher exposure.
+    const float s = std::sqrt(0.375f + 0.125f * std::exp2(mfExposure));
+    pc.noiseStrength = std::max(
+        mScriptParams.mfFilmGrainIntensity * (3.51f + (1.13f - 3.51f) * s), -1.0f);
+    pc.invScreenSize[0] = 1.0f / (float)ctx.width;
+    pc.invScreenSize[1] = 1.0f / (float)ctx.height;
+  }
   ctx.cmd->vk_d3d12_setPushConstants(
       &mpGraphics->device, mpToneMapType->m_program, 0, sizeof(pc), &pc);
 

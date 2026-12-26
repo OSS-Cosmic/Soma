@@ -164,7 +164,7 @@ namespace hpl {
 		int GetBoneStateNum();
 
 		//Sockets: named nodes that follow a bone (HPL3 .ent <Socket>)
-		/** a_mtxLocalTransform is relative to the bone. abRescale drops the bone's scale. NULL if there is no such bone. */
+		/** a_mtxLocalTransform is relative to the bone. abRescale drops the bone's scale, but not the mesh entity's. NULL if there is no such bone. */
 		cNode3D* AddSocket(const tString& asName, const tString& asAttachedBoneName, const cMatrixf& a_mtxLocalTransform, bool abRescale=true);
 		/** Also finds bones that are sockets by name ("Socket_<name>"). At the bone's current transform; NULL if missing. */
 		cNode3D* GetSocket(const tString& asName);
@@ -175,6 +175,11 @@ namespace hpl {
 		// Rest pose override (HPL3 map <Pose>): replaces the bind local transform of a bone
 		// wherever bones are reset before animation / skeleton physics.
 		void SetBonePoseLocal(int alIdx, const cMatrixf& a_mtxLocal);
+		/** Writes the current pose into the sub mesh entities' own vertices on the CPU,
+		 * for geometry that is merged into something static. Does nothing without a skeleton. */
+		void BakePoseToVertices();
+		/** Makes apEntity follow a socket, or the skeleton root when the name is "" or unknown. */
+		void AttachAnimationEventEntity(const tString& asSocket, iEntity3D *apEntity);
 		bool HasBonePose() const { return mvBonePose.empty()==false; }
 
 		//Skeleton physics

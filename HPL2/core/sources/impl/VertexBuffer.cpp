@@ -1268,6 +1268,7 @@ cVertexBuffer *cVertexBuffer::CreateCopy(eVertexBufferType aType,
   for (auto element : m_vertexElements) {
     if (element.flag & alVtxToCopy) {
       auto &vb = vertexBuffer->m_vertexElements.emplace_back(element);
+      vertexBuffer->mVertexFlags |= element.flag;
       // The copied VertexElement inherited the source's GPU-buffer shared_ptr
       // and its m_internalBufferSize. The copy needs its own GPU storage
       // (otherwise its first UpdateData would stage into the source's buffer),

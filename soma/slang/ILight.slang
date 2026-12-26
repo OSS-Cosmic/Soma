@@ -887,7 +887,7 @@ public extension SpotLight : ILight
             // The surface triangle's cone LOD base describes its own UVs, not
             // these projected light coordinates; apply the projective footprint.
             float lodBase = projectedTexLodBase(viewProjection, lc, surfaceFootprintW);
-            gobo = sampleBindless2DCone(goboTextureIndex, uv, lodBase).rgb;
+            gobo = sampleBindless2DCone(goboTextureIndex, uv, lodBase, goboAnimStart).rgb;
         }
         else if (spotFalloffPow > 0.0)
         {

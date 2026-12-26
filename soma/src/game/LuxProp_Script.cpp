@@ -1,5 +1,6 @@
 #include "LuxProp_Script.h"
 #include "LuxMapHelper.h"
+#include "LuxMusicHandler.h"
 #include "LuxPlayer.h"
 #include "impl/Reflection.h"
 #include "impl/ScriptBind.h"
@@ -104,8 +105,18 @@ void cLuxPropLoader_Script::AfterLoad(tinyxml2::XMLElement *apRootElem, const cM
 	// Only the humanoid NPCs have the StaticCollider setting: most of them are posed
 	// set pieces that must not move until told to. Every other agent is always driven
 	// by its body.
-	if(pAgent && (apInstanceVars==NULL || apInstanceVars->GetVarString("StaticCollider", "")==""))
-		pAgent->EnableNavigation();
+	if(pAgent)
+	{
+		if(apInstanceVars==NULL || apInstanceVars->GetVarString("StaticCollider", "")=="" || pAgent->mbStaticCollider==false)
+			pAgent->EnableNavigation();
+		else
+			pAgent->KeepCharBodySolid();
+	}
+	// Props tell the agents they hit.
+	else if(iLuxProp *pProp = dynamic_cast<iLuxProp*>(pEntity))
+	{
+		pProp->EnableBodyCollisionCallback();
+	}
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -211,18 +222,16 @@ float cLuxProp_Script::PlayerDistance(bool planar) {
   return diff.Length();
 }
 
-static bool InCone(cVector3f dir, float angle, cVector3f forward) {
-  if (dir.Length() < 1e-5f)
-    return true;
-  dir.Normalize();
-  forward.Normalize();
-  return cMath::Vector3Dot(dir, forward) >=
-         std::cos(std::clamp(angle * .5f, 0.f, 3.14159265f));
-}
-
+// Retail iLuxAIBase::GetPointIsInFOV (0x100005f80): yaw and pitch are tested apart.
 bool cLuxProp_Script::InView(const cVector3f &point, float angle,
                              const cVector3f &forward) {
-  return InCone(point - EyePosition(), angle, forward);
+  const cVector3f vDir = point - EyePosition();
+  if (vDir.Length() < 1e-5f)
+    return true;
+  const cVector3f vToPoint = cMath::GetAngleFromPoints3D(cVector3f(0), vDir);
+  const cVector3f vForward = cMath::GetAngleFromPoints3D(cVector3f(0), forward);
+  return cMath::Abs(cMath::GetAngleDistanceRad(vToPoint.x, vForward.x)) <= angle * 0.5f &&
+         cMath::Abs(cMath::GetAngleDistanceRad(vToPoint.y, vForward.y)) <= angle * 0.5f;
 }
 
 bool cLuxProp_Script::InPlayerView() {
@@ -230,14 +239,38 @@ bool cLuxProp_Script::InPlayerView() {
   return camera && camera->GetFrustum()->CollidePoint(EyePosition());
 }
 
+// Retail iLuxAIBase::GetPlayerIsInLineOfSight (0x100006690) and CheckLineOfSight
+// (0x100006870): rays spread over the player's body, of which two must be clear.
 bool cLuxProp_Script::HasSight(float angle, const cVector3f &forward,
                                bool checkFov) {
-  auto *camera = Interface<cLuxBase>::Get()->mpPlayer->GetCamera();
-  if (!camera || !mpAgentCharBody)
+  cLuxPlayer *pPlayer = Interface<cLuxBase>::Get()->mpPlayer;
+  iCharacterBody *pPlayerBody = pPlayer->GetCharacterBody();
+  if (!pPlayerBody || !mpAgentCharBody || pPlayer->IsDead())
     return false;
-  const auto target = camera->GetPosition();
-  return (!checkFov || InView(target, angle, forward)) &&
-         Interface<cLuxBase>::Get()->mpMapHelper->CheckLineOfSight(EyePosition(), target, false);
+  if (checkFov && !InView(pPlayerBody->GetPosition(), angle, forward))
+    return false;
+
+  static const float vSpread[][2] = {
+      {0, 0}, {0.75f, 0}, {-0.75f, 0}, {0.2f, 1}, {-0.2f, 1}, {0, -1},
+      {0.5f, 0.5f}, {-0.5f, 0.5f}, {0.95f, 0.5f}, {-0.95f, 0.5f}, {0.25f, 0}};
+  const float fTopSkip = pPlayer->GetBaseCameraPosAdd().y + 0.1f;
+  const cVector3f vStart = EyePosition();
+  const cVector3f vEnd = pPlayerBody->GetPosition() - cVector3f(0, fTopSkip * 0.5f, 0);
+  const float fHalfWidth = 0.2f * 0.4f;
+  const float fHalfHeight = (pPlayerBody->GetSize().y - fTopSkip) * 0.4f;
+
+  cVector3f vDir = vEnd - vStart;
+  vDir.Normalize();
+  const cVector3f vUp(0, 1, 0);
+  const cVector3f vRight = cMath::Vector3Cross(vDir, vUp);
+  int lClear = 0;
+  for (const auto &vAdd : vSpread) {
+    const cVector3f vFrom = vStart + (vRight * vAdd[0] + vUp * vAdd[1]) * 0.05f;
+    const cVector3f vTo = vEnd + vRight * (vAdd[0] * fHalfWidth) + vUp * (vAdd[1] * fHalfHeight);
+    if (Interface<cLuxBase>::Get()->mpMapHelper->CheckLineOfSight(vFrom, vTo, false) && ++lClear == 2)
+      return true;
+  }
+  return false;
 }
 
 bool cLuxProp_Script::HasPlayerSight() {
@@ -289,6 +322,47 @@ void cLuxProp_Script::SetGlobalSpaceAnimationActive(bool active) {
     mpAgentCharBody->SetTestCollision(!mbStaticCollider);
     mpAgentCharBody->SetGravityActive(!mbStaticCollider);
   }
+  KeepCharBodySolid();
+}
+
+void cLuxProp_Script::KeepCharBodySolid() {
+  if (mpAgentCharBody) mpAgentCharBody->GetCurrentBody()->SetActive(IsActive());
+}
+
+// Retail cLuxAgent::SetStaticCollider (0x10000d930).
+void cLuxProp_Script::SetStaticCollider(bool abX) {
+  if (mpAgentCharBody && !GetGlobalSpaceAnimationActive()) {
+    if (!abX) EnableNavigation();
+    if (mpAgentCharBody->GetEntity()) {
+      mpAgentCharBody->SetTestCollision(!abX);
+      mpAgentCharBody->SetGravityActive(!abX);
+    }
+    KeepCharBodySolid();
+  }
+  mbStaticCollider = abX;
+}
+
+void cLuxProp_Script::HitByProp(float afSpeed, float afMass) {
+  std::lock_guard<std::mutex> lock(mHitByPropMutex);
+  if (mbHitByProp) return;
+  mbHitByProp = true;
+  mfHitByPropSpeed = afSpeed;
+  mfHitByPropMass = afMass;
+}
+
+// Retail cLuxProp_BodyCallback::OnBodyCollide (0x1001a0064): one hit a second.
+void cLuxProp_Script::UpdateHitByProp(float dt) {
+  if (mfHitByPropCount > 0) mfHitByPropCount -= dt;
+  cLuxEntityMessage message(eLuxEntityMessage_HitByProp);
+  {
+    std::lock_guard<std::mutex> lock(mHitByPropMutex);
+    if (!mbHitByProp) return;
+    mbHitByProp = false;
+    message.mvX = cVector3f(mfHitByPropSpeed, mfHitByPropMass, 0);
+  }
+  if (mfHitByPropCount > 0) return;
+  mfHitByPropCount = 1;
+  BroadcastMessage(message);
 }
 
 // Retail cLuxAgent::OnUpdate: the body follows CharBodyPosBone during a global space animation.
@@ -303,9 +377,15 @@ void cLuxProp_Script::UpdateGlobalSpaceBody() {
 }
 
 void cLuxProp_Script::ImplementedOnSetActive(bool active) {
-  if (mpAgentCharBody && mpAgentCharBody->GetEntity())
-    mpAgentCharBody->SetActive(active);
+  if (!mpAgentCharBody) return;
+  if (mpAgentCharBody->GetEntity()) mpAgentCharBody->SetActive(active);
+  mpAgentCharBody->GetCurrentBody()->SetActive(active);
+  // Retail cLuxAgent::OnSetActive (0x10001daa0): it forgets the player and its music ends.
+  ResetDetection();
+  Interface<cLuxBase>::Get()->mpMusicHandler->RemoveDynamicTrack(GetID());
 }
+
+static const float kDetectionInterval = 0.15f;
 
 void cLuxProp_Script::ResetDetection() {
   mbSeen = mbDetected = false;
@@ -401,18 +481,91 @@ void cLuxProp_Script::UpdatePropSpecific(float dt) {
   if (!mpAgentCharBody)
     return;
   UpdateGlobalSpaceBody();
+  UpdateHitByProp(dt);
   UpdateCheckForDoors(dt);
   UpdateGroundAlign(dt);
   UpdateAutoDisable(dt);
-  if (!IsActive() || !mbUpdateDetection)
+  if (IsActive())
+    UpdatePlayerDetection(dt);
+}
+
+// Retail cLuxAgent::UpdatePlayerDetection (0x10001c590).
+void cLuxProp_Script::UpdatePlayerDetection(float dt) {
+  if (!mbUpdateDetection)
     return;
-  if (!mbSensesActive || Interface<cLuxBase>::Get()->mpPlayer->IsDead()) {
-    ResetDetection();
+  cLuxPlayer *pPlayer = Interface<cLuxBase>::Get()->mpPlayer;
+  if (pPlayer->IsDead()) {
+    mbSeen = false;
+    Detect(false);
     return;
   }
-  mbSeen = PlayerDistance(false) <= mfSight * mfSightMul && HasPlayerSight();
-  mfDetectionTime = mbSeen ? mfDetectionTime + dt : 0.f;
-  Detect(mbSeen && mfDetectionTime >= mfMinDetectionTime);
+  mfDetectionUpdateCount += dt;
+  if (mfDetectionUpdateCount < kDetectionInterval)
+    return;
+  mfDetectionUpdateCount = 0;
+  if (!mbSensesActive) {
+    mbSeen = false;
+    Detect(false);
+    return;
+  }
+
+  // The flashlight, darkness and hide areas change how far the player can be seen.
+  mfCurrentSight = mfSight * mfSightMul;
+  if (mbSightRangeAffectedByModifiers) {
+    mfCurrentSight *= pPlayer->GetVisibilityRangeMul();
+    const float fMaxRange = pPlayer->GetVisibilityMaxRange();
+    if (fMaxRange >= 0)
+      mfCurrentSight = std::min(mfCurrentSight, fMaxRange);
+  }
+  PlayerSightResult(PlayerDistance(false) <= mfCurrentSight && HasPlayerSight());
+}
+
+// Retail cLuxAgent::PlayerIsSeenCallback (0x100009cd0): the player is seen from the
+// fourth check in a row. Until then only an agent close enough to touch them notices.
+void cLuxProp_Script::PlayerSightResult(bool inSight) {
+  if (inSight) {
+    if (++mlSeenCount > 3) {
+      mlSeenCount = 4;
+      mbSeen = true;
+    }
+    if (mbSeen) {
+      PlayerDetectionResult(true);
+      return;
+    }
+  } else {
+    mlSeenCount = 0;
+    mbSeen = false;
+  }
+  PlayerDetectionResult(PlayerDistance(false) < mpAgentCharBody->GetSize().x && HasPlayerSight());
+}
+
+// Retail cLuxAgent::PlayerIsDetectedCallback (0x100009be0).
+void cLuxProp_Script::PlayerDetectionResult(bool noticed) {
+  if (noticed && mfDetectionTime >= mfMinDetectionTime) {
+    Detect(true);
+    return;
+  }
+  if (noticed)
+    mfDetectionTime += kDetectionInterval;
+  else if (mfDetectionTime > 0)
+    mfDetectionTime -= kDetectionInterval;
+  Detect(false);
+}
+
+// Retail cLuxAgent::RevealPlayerPos (0x10001a020).
+void cLuxProp_Script::RevealPlayer() {
+  Detect(true);
+  mbSeen = true;
+  mfDetectionTime = mfMinDetectionTime + 0.1f;
+}
+
+void cLuxProp_Script::SetSensesActive(bool active) {
+  if (mbSensesActive == active)
+    return;
+  mbSensesActive = active;
+  if (!active && mpScriptComponent)
+    mpScriptComponent->OnRecieveMessage(eLuxEntityMessage_SensesDeactivated);
+  ResetDetection();
 }
 
 void cLuxProp_Script::ReflectAgent(hpl::IReflection &context) {
@@ -473,13 +626,16 @@ void cLuxProp_Script::ReflectAgent(hpl::IReflection &context) {
       "float GetPlayerDetectedCount()");
   b.Adapter<[](A *a, float value) { a->mfMinDetectionTime = value; }>(
       "void SetPlayerDetectedMinTime(float afX)");
-  b.Adapter<[](A *a, bool value) { a->mbUpdateDetection = value; }>(
+  b.Adapter<[](A *a, bool value) {
+    a->mbUpdateDetection = value;
+    if (!value) a->mbSeen = false;
+  }>(
       "void SetUpdatePlayerDetection(bool abX)");
   b.Adapter<[](A *a) { return a->mbUpdateDetection; }>(
       "bool SetUpdatePlayerDetection()");
-  b.Adapter<[](A *a) { return a->mfSight * a->mfSightMul; }>(
+  b.Adapter<[](A *a) { return a->mfCurrentSight; }>(
       "float GetCurrentPlayerSightDistance()");
-  b.Adapter<[](A *a) { a->Detect(true); }>("void RevealPlayerPos()");
+  b.Method<&A::RevealPlayer>("void RevealPlayerPos()");
   b.Adapter<[](A *a) -> const cVector3f & { return a->mvLastSeen; }>(
       "const cVector3f& GetLastKnownPlayerPos()");
   b.Adapter<[](A *a) { return (a->PlayerFeet() - a->mvLastSeen).Length(); }>(
@@ -517,7 +673,6 @@ void cLuxProp_Script::ReflectAgent(hpl::IReflection &context) {
     a->mfAutoDisableCount = a->mfOutOfSightTime = 0;
   }>("void SetAutoDisableWhenOutOfSightActive(bool abX, float afMinDistance)");
   b.Adapter<[](A *a, const tString &x) { a->msAutoDisableCallback = x; }>("void SetAutoDisableCallback(const tString&in asFunc)");
-  // Kept for scripts that read it back: nothing here shortens the sight range yet.
   b.Adapter<[](A *a, bool x) { a->mbSightRangeAffectedByModifiers = x; }>("void SetSightRangeAffectedByModifiers(bool abX)");
   b.Adapter<[](A *a) { return a->mbSightRangeAffectedByModifiers; }>("bool GetSightRangeAffectedByModifiers()");
   // cLuxAgent handles can hold any entity; only scripted agents have a body.

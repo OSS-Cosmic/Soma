@@ -31,7 +31,6 @@
 #include "../common/EditorWorld.h"
 #include "../common/EditorActionMisc.h"
 
-#include "graphics/HybridRenderer.h"
 
 //---------------------------------------------------------------
 
@@ -63,8 +62,6 @@ iEditorWindowLowerToolbar::iEditorWindowLowerToolbar(iEditorBase* apEditor) : iE
 	mpBColliders = NULL;
 	mpBFog = NULL;
 
-	mpDebugControlsGroup = NULL;
-	mpBShadowFlag = NULL;
 
 	mpHandleCamera = NULL;
 	mpBCameraLockToGrid = NULL;
@@ -193,23 +190,6 @@ iWidget* iEditorWindowLowerToolbar::AddVisibilityControls()
 	mpBColliders->SetToggleable(true);
 
 	return mpHandleVisibility;
-}
-
-iWidget* iEditorWindowLowerToolbar::AddDebugControls()
-{
-	// Debug Controls group
-	mpDebugControlsGroup = mpSet->CreateWidgetGroup(0, cVector2f(120, 43), _W("Debug Controls"), mpBGFrame);
-	mpDebugControlsGroup->SetDefaultFontSize(iEditorInput::GetFontSize());
-
-	// Shadow Flag
-	mpBShadowFlag = mpSet->CreateWidgetButton(cVector3f(15, 9, 0.1f), cVector2f(85, 25), _W("Shadow Flag"), mpDebugControlsGroup);
-	mpBShadowFlag->SetDefaultFontSize(13);
-	mpBShadowFlag->AddCallback(eGuiMessage_ButtonPressed, this, kGuiCallback(InputCallback));
-	mpBShadowFlag->SetToolTip(_W("Toggle debug overlay for effective shadow casting: green = \"Cast shadows\" flag set, yellow = casting only because all lights cast shadows, red = not blocking shadow rays"));
-	mpBShadowFlag->SetToolTipEnabled(true);
-	mpBShadowFlag->SetToggleable(true);
-
-	return mpDebugControlsGroup;
 }
 
 iWidget* iEditorWindowLowerToolbar::AddViewportControls()
@@ -345,17 +325,6 @@ void iEditorWindowLowerToolbar::OnUpdate(float afTimeStep)
 		mpBEnlargeViewport->SetPressed(mpEditor->GetFlags(eEditorFlag_ViewportEnlarged), false);
 	}
 
-	if(mpBShadowFlag)
-	{
-		// The overlay is a ray-traced renderer feature. The backend can change
-		// at runtime (View > Render mode), so re-gate every frame and re-push
-		// the pressed state when it comes back.
-		const bool bRayTraced = mpEditor->GetLitRendererBackend()!=eRendererBackend_Standard;
-		if(bRayTraced && mpBShadowFlag->IsEnabled()==false)
-			ApplyShadowFlagOverlay();
-		mpBShadowFlag->SetEnabled(bRayTraced);
-	}
-
 	if(mpHandleCamera)
 	{
 		mpBCameraLockToGrid->SetEnabled(bCameraIsOrtho==false);
@@ -445,22 +414,6 @@ bool iEditorWindowLowerToolbar::WindowSpecificInputCallback(iEditorInput* apInpu
 	return pAction!=NULL;
 }
 
-void iEditorWindowLowerToolbar::ApplyShadowFlagOverlay()
-{
-	if(mpBShadowFlag==NULL)
-		return;
-
-	// NULL under Standard, which has no such overlay.
-	cHybridRenderer* pHybridRenderer = dynamic_cast<cHybridRenderer*>(
-		mpEditor->GetEngine()->GetGraphics()->GetRenderer(eRenderer_Main));
-	if(pHybridRenderer)
-	{
-		pHybridRenderer->SetOverlay(mpBShadowFlag->IsPressed()
-			? (int)kOverlayModeShadowFlag
-			: (int)kOverlayModeIndirectLighting);
-	}
-}
-
 //----------------------------------------------------------------------
 
 bool iEditorWindowLowerToolbar::InputCallback(iWidget* apWidget, const cGuiMessageData& aData)
@@ -547,10 +500,6 @@ bool iEditorWindowLowerToolbar::InputCallback(iWidget* apWidget, const cGuiMessa
 		// Fog reads the visibility flag through SetFogActive (not UpdateVisibility),
 		// so re-apply it now to take effect immediately.
 		mpEditor->GetEditorWorld()->SetFogActive(mpEditor->GetEditorWorld()->GetFogActive());
-	}
-	else if(apWidget==mpBShadowFlag)
-	{
-		ApplyShadowFlagOverlay();
 	}
 	///////////////////////////
 	// Camera lock to grid button

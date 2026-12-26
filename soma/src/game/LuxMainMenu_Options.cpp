@@ -132,37 +132,6 @@ static TemporalUpscalerQuality GetSelectedTemporalUpscalerQuality(cWidgetComboBo
 	return TemporalUpscalerQuality::Quality;
 }
 
-static hpl::eRendererBackend GetSelectedRendererBackend(cWidgetComboBox* apCombo)
-{
-	if(apCombo == NULL)
-		return hpl::eRendererBackend_Standard;
-
-	int lSelectedItem = apCombo->GetSelectedItem();
-	if(lSelectedItem < 0 || lSelectedItem >= apCombo->GetItemNum())
-		return hpl::eRendererBackend_Standard;
-
-	cWidgetItem* pItem = apCombo->GetItem(lSelectedItem);
-	if(pItem && pItem->GetUserValue() == (int)hpl::eRendererBackend_RayTraced)
-		return hpl::eRendererBackend_RayTraced;
-	return hpl::eRendererBackend_Standard;
-}
-
-static void SelectRendererBackend(cWidgetComboBox* apCombo, hpl::eRendererBackend aBackend, bool abGenCallback)
-{
-	if(apCombo == NULL)
-		return;
-
-	for(int i=0; i<apCombo->GetItemNum(); ++i)
-	{
-		cWidgetItem* pItem = apCombo->GetItem(i);
-		if(pItem && pItem->GetUserValue() == (int)aBackend)
-		{
-			apCombo->SetSelectedItem(i, true, abGenCallback);
-			return;
-		}
-	}
-}
-
 static void FillSSAOQualityItems(cWidgetComboBox* apCombo)
 {
 	apCombo->ClearItems();
@@ -178,17 +147,6 @@ static void FillSSAOStrengthItems(cWidgetComboBox* apCombo)
 	apCombo->AddItem(kTranslate("OptionsMenu","Low"));
 	apCombo->AddItem(kTranslate("OptionsMenu","Medium"));
 	apCombo->AddItem(kTranslate("OptionsMenu","High"));
-}
-
-static tWString RendererBackendTip(bool abRayTracedSupported)
-{
-	if(abRayTracedSupported)
-		// New key: an old translation file would otherwise keep promising a
-		// restart that no longer happens.
-		return TranslateOrDefault("OptionsMenu", "RendererLiveTip",
-			_W("Ray traced lighting needs a GPU with hardware ray tracing. The change is applied immediately; the game pauses briefly while the renderer is rebuilt."));
-	return TranslateOrDefault("OptionsMenu", "RendererUnsupportedTip",
-		_W("This GPU does not support hardware ray tracing, so the Standard renderer is used."));
 }
 
 //-----------------------------------------------------------------------
@@ -255,8 +213,6 @@ cLuxMainMenu_Options::cLuxMainMenu_Options(cGuiSet *apGuiSet, cGuiSkin *apGuiSki
 	mpCBTemporalUpscalerQuality = NULL;
 	mpCBRenderScale = NULL;
 	mpLRenderScaleHelp = NULL;
-	mpCBRendererBackend = NULL;
-	mpLRendererBackendHelp = NULL;
 	mpLTemporalUpscalerStatus = NULL;
 	mpSuperSamplingLoggedReason = NULL;
 	msSuperSamplingStatusText = _W("");
@@ -630,25 +586,6 @@ void cLuxMainMenu_Options::AddBasicGfxOptions(cWidgetDummy* apDummy)
 	vPos.y += pGroup->GetSize().y + 15;
 
 	/////////////////////////////////
-	// Renderer
-	pLabel = mpGuiSet->CreateWidgetLabel(vPos, -1, TranslateOrDefault("OptionsMenu", "Renderer", _W("Renderer")), pMainFrame);
-	mpCBRendererBackend = mpGuiSet->CreateWidgetComboBox(pLabel->GetLocalPosition() + cVector3f(0,pLabel->GetSize().y+5,0), cVector2f(220, 25), _W(""), pMainFrame);
-	SetUpInput(pLabel, mpCBRendererBackend, true, RendererBackendTip(true));
-	{
-		cWidgetItem* pItem = mpCBRendererBackend->AddItem(TranslateOrDefault("OptionsMenu", "RendererStandard", _W("Standard (original)")));
-		pItem->SetUserValue((int)hpl::eRendererBackend_Standard);
-		pItem = mpCBRendererBackend->AddItem(TranslateOrDefault("OptionsMenu", "RendererRayTraced", _W("Ray traced")));
-		pItem->SetUserValue((int)hpl::eRendererBackend_RayTraced);
-	}
-
-	// Shown by RefreshRendererBackendControl when the GPU cannot ray trace.
-	mpLRendererBackendHelp = mpGuiSet->CreateWidgetLabel(mpCBRendererBackend->GetLocalPosition() + cVector3f(mpCBRendererBackend->GetSize().x + 10, 4, 0), -1,
-		TranslateOrDefault("OptionsMenu", "RendererRayTracingUnsupported", _W("Ray tracing is not supported on this GPU.")), pMainFrame);
-	mpLRendererBackendHelp->SetVisible(false);
-
-	vPos.y += pLabel->GetSize().y + 5 + mpCBRendererBackend->GetSize().y + 15;
-
-	/////////////////////////////////
 	// Texture Quality
 	pLabel = mpGuiSet->CreateWidgetLabel(vPos, -1, kTranslate("OptionsMenu","TexQuality"), pMainFrame);
 	mpCBTextureSizeLevel = mpGuiSet->CreateWidgetComboBox(pLabel->GetLocalPosition() + cVector3f(0,pLabel->GetSize().y +5,0), cVector2f(100,25), _W(""), pMainFrame);
@@ -704,7 +641,7 @@ void cLuxMainMenu_Options::AddBasicGfxOptions(cWidgetDummy* apDummy)
 		//pLInstr->SetDefaultFontSize(12);
 	}
 
-	mpCBResolution->SetFocusNavigation(eUIArrow_Down, mpCBRendererBackend);
+	mpCBResolution->SetFocusNavigation(eUIArrow_Down, mpCBTextureSizeLevel);
 	mpCBResolution->SetFocusNavigation(eUIArrow_Right, mpChBFullScreen);
 
 	mpChBFullScreen->SetFocusNavigation(eUIArrow_Left, mpCBResolution);
@@ -713,16 +650,13 @@ void cLuxMainMenu_Options::AddBasicGfxOptions(cWidgetDummy* apDummy)
 	mpChBVSync->SetFocusNavigation(eUIArrow_Left, mpCBResolution);
 //	mpChBVSync->SetFocusNavigation(eUIArrow_Right, mpChBAdaptiveVSync);
 	mpChBVSync->SetFocusNavigation(eUIArrow_Up, mpChBFullScreen);
-	mpChBVSync->SetFocusNavigation(eUIArrow_Down, mpCBRendererBackend);
+	mpChBVSync->SetFocusNavigation(eUIArrow_Down, mpCBTextureSizeLevel);
 
 //	mpChBAdaptiveVSync->SetFocusNavigation(eUIArrow_Left, mpChBVSync);
 //	mpChBAdaptiveVSync->SetFocusNavigation(eUIArrow_Up, mpChBFullScreen);
 //	mpChBAdaptiveVSync->SetFocusNavigation(eUIArrow_Down, mpCBTextureSizeLevel);
 
-	mpCBRendererBackend->SetFocusNavigation(eUIArrow_Up, mpChBVSync);
-	mpCBRendererBackend->SetFocusNavigation(eUIArrow_Down, mpCBTextureSizeLevel);
-
-	mpCBTextureSizeLevel->SetFocusNavigation(eUIArrow_Up, mpCBRendererBackend);
+	mpCBTextureSizeLevel->SetFocusNavigation(eUIArrow_Up, mpCBResolution);
 	mpCBTextureSizeLevel->SetFocusNavigation(eUIArrow_Down, mpSGamma);
 
 	mpSGamma->SetFocusNavigation(eUIArrow_Up, mpCBTextureSizeLevel);
@@ -1387,10 +1321,6 @@ void cLuxMainMenu_Options::SetInputValues(cResourceVarsObject& aObj)
 //		mpChBAdaptiveVSync->SetChecked(aObj.GetVarBool("AdaptiveVsync"), false);
 
 		/////////////////////////
-		// Renderer
-		SelectRendererBackend(mpCBRendererBackend, cLuxConfigHandler::RendererBackendFromString(aObj.GetVarString("RendererBackend", "standard")), false);
-
-		/////////////////////////
 		// Texture quality and filtering
 		{
 			/////////////////////////////////
@@ -1635,7 +1565,6 @@ void cLuxMainMenu_Options::SetInputValues(cResourceVarsObject& aObj)
 	mpChBTerrorSound->SetChecked(aObj.GetVarBool("TerrorSound", true), false);
 
 	RefreshRenderScaleControl();
-	RefreshRendererBackendControl();
 	mbSettingInitialValues = false;
 }
 
@@ -1876,40 +1805,6 @@ void cLuxMainMenu_Options::RefreshRenderScaleControl()
 
 //-----------------------------------------------------------------------
 
-void cLuxMainMenu_Options::RefreshRendererBackendControl()
-{
-	if(mpCBRendererBackend == NULL || mpCBResolution == NULL ||
-		mpChBVSync == NULL || mpCBTextureSizeLevel == NULL)
-		return;
-
-	// The engine already started Standard on a GPU without ray tracing, so lock
-	// the choice there and say why instead of offering a backend that can't run.
-	bool bRayTracedSupported = Interface<cEngine>::Get()->GetGraphics()->IsRayTracedSupported();
-	if(bRayTracedSupported == false)
-		SelectRendererBackend(mpCBRendererBackend, hpl::eRendererBackend_Standard, false);
-	mpCBRendererBackend->SetEnabled(bRayTracedSupported);
-	if(mpLRendererBackendHelp)
-		mpLRendererBackendHelp->SetVisible(bRayTracedSupported == false);
-
-	cLuxOption_ExtData* pData = (cLuxOption_ExtData*)mpCBRendererBackend->GetUserData();
-	if(pData)
-	{
-		pData->msMessage = RendererBackendTip(bRayTracedSupported);
-		// The backend now applies live, so this control no longer asks for a
-		// restart. Resolution and display still do.
-		pData->mbNeedsRestart = false;
-	}
-
-	// A disabled widget cannot take focus, so route around it.
-	iWidget* pBelowScreen = bRayTracedSupported ? (iWidget*)mpCBRendererBackend : mpCBTextureSizeLevel;
-	mpCBResolution->SetFocusNavigation(eUIArrow_Down, pBelowScreen);
-	mpChBVSync->SetFocusNavigation(eUIArrow_Down, pBelowScreen);
-	mpCBTextureSizeLevel->SetFocusNavigation(eUIArrow_Up,
-		bRayTracedSupported ? (iWidget*)mpCBRendererBackend : mpCBResolution);
-}
-
-//-----------------------------------------------------------------------
-
 void cLuxMainMenu_Options::SetUpInput(cWidgetLabel* apLabel, iWidget* apInput, bool abNeedsRestart, const tWString& asMessage)
 {
 	cLuxOption_ExtData* pData = AddOptionData(abNeedsRestart, asMessage);
@@ -2029,7 +1924,6 @@ void cLuxMainMenu_Options::ApplyChanges()
 		Interface<cSettings>::Get()->graphics.quality.waterReflections = mpChBWorldReflection->IsChecked();
 		Interface<cSettings>::Get()->graphics.upscaler.provider = mSuperSamplingRequestedProvider;
 		Interface<cSettings>::Get()->graphics.upscaler.quality = mSuperSamplingRequestedQuality;
-		Interface<cSettings>::Get()->graphics.backend = GetSelectedRendererBackend(mpCBRendererBackend);
 		Interface<cSettings>::Get()->graphics.renderScale = cLuxConfigHandler::NormalizeRenderScale(mfRenderScaleRequested);
 
 		// Safe inside OnDraw: the swapchain and the renderer follow at the next
@@ -2332,7 +2226,6 @@ void cLuxMainMenu_Options::DumpInitialValues(cResourceVarsObject &aObj)
 		aObj.AddVarFloat("TextureAnisotropy", Interface<cSettings>::Get()->graphics.textureAnisotropy);
 		aObj.AddVarString("SuperSamplingProvider", cLuxConfigHandler::SuperSamplingProviderToString(Interface<cSettings>::Get()->graphics.upscaler.provider));
 		aObj.AddVarString("SuperSamplingQuality", cLuxConfigHandler::SuperSamplingQualityToString(Interface<cSettings>::Get()->graphics.upscaler.quality));
-		aObj.AddVarString("RendererBackend", cLuxConfigHandler::RendererBackendToString(Interface<cSettings>::Get()->graphics.backend));
 		aObj.AddVarFloat("RenderScale", Interface<cSettings>::Get()->graphics.renderScale);
 
 		/////////////////////////
@@ -2420,7 +2313,6 @@ void cLuxMainMenu_Options::DumpCurrentValues(cResourceVarsObject &aObj)
 		aObj.AddVarFloat("TextureAnisotropy", GetAnisotropyFromIndex(mpCBAnisotropy->GetSelectedItem()));
 		aObj.AddVarString("SuperSamplingProvider", cLuxConfigHandler::SuperSamplingProviderToString(mSuperSamplingRequestedProvider));
 		aObj.AddVarString("SuperSamplingQuality", cLuxConfigHandler::SuperSamplingQualityToString(mSuperSamplingRequestedQuality));
-		aObj.AddVarString("RendererBackend", cLuxConfigHandler::RendererBackendToString(GetSelectedRendererBackend(mpCBRendererBackend)));
 		aObj.AddVarFloat("RenderScale", mfRenderScaleRequested);
 
 		/////////////////////////

@@ -60,6 +60,12 @@ enum Op : uint32_t
 	kOp_System_SetDSPBufferSize,
 	// A count and that many events; replies a result and a state for each.
 	kOp_Event_GetStates,
+	kOp_EventSystem_SetReverbProperties, // ReverbProperties
+	kOp_Event_GetTopCategory, // replies the category and its name
+	kOp_EventCategory_GetChannelGroup,
+	kOp_ChannelGroup_AddDSP,
+	kOp_Event_SetPitch,
+	kOp_Event_SetReverbProperties, // EventReverbProperties
 };
 
 // kOp_Hello reply payload: a mask of what the host could load, then an error
@@ -69,10 +75,14 @@ enum : uint32_t
 	kHello_Core = 1u << 0,    // every symbol event playback needs
 	kHello_Filter = 1u << 1,  // DSP create/add/set/remove/release
 	kHello_Pitch = 1u << 2,   // master channel group pitch
+	kHello_Reverb = 1u << 3,  // global reverb
+	kHello_Category = 1u << 4,
+	kHello_EventPitch = 1u << 5,
+	kHello_EventReverb = 1u << 6,
 };
 
 const uint32_t kFlagSync = 1u << 0;
-const uint32_t kProtocolVersion = 2;
+const uint32_t kProtocolVersion = 4;
 // The game sends more requests before it reads this reply, so the reply must
 // fit the socket's buffer (8 KB) or both ends would wait on each other.
 const uint32_t kMaxGetStates = 512;
@@ -82,6 +92,52 @@ const int32_t kErrHostGone = 0x7fff0001;
 struct RequestHeader { uint32_t op, flags, size; };
 struct ReplyHeader { int32_t result; uint32_t size; };
 struct Vec3 { float x, y, z; };
+// FMOD_REVERB_PROPERTIES of FMOD Ex 4.44.
+struct ReverbProperties
+{
+	int32_t Instance, Environment;
+	float EnvDiffusion;
+	int32_t Room, RoomHF, RoomLF;
+	float DecayTime, DecayHFRatio, DecayLFRatio;
+	int32_t Reflections;
+	float ReflectionsDelay;
+	int32_t Reverb;
+	float ReverbDelay, ModulationTime, ModulationDepth, HFReference, LFReference, Diffusion, Density;
+	uint32_t Flags;
+};
+static_assert(sizeof(ReverbProperties) == 80);
+// FMOD_REVERB_CHANNELPROPERTIES: Direct and Room in mB, -10000 is silent.
+struct EventReverbProperties
+{
+	int32_t Direct, Room;
+	uint32_t Flags;
+	void *ConnectionPoint;
+};
+
+// The category just below "master" that an event is in, or master itself. T has the FMOD functions.
+template<class T> int GetTopCategory(const T& aApi, void *apEvent, void **apCategory, std::string& asName)
+{
+	void *pCat = nullptr;
+	int res = aApi.Event_GetCategory(apEvent, &pCat);
+	if(res != 0 || pCat == nullptr) return res != 0 ? res : 1;
+	auto Name = [&aApi](void *apCat)
+	{
+		int lIndex = 0; char *pName = nullptr;
+		return aApi.EventCategory_GetInfo(apCat, &lIndex, &pName) == 0 && pName ? std::string(pName) : std::string();
+	};
+	asName = Name(pCat);
+	for(int i = 0; i < 32; ++i)
+	{
+		void *pParent = nullptr;
+		if(aApi.EventCategory_GetParentCategory(pCat, &pParent) != 0 || pParent == nullptr) break;
+		const std::string sParent = Name(pParent);
+		if(sParent.empty() || sParent == "master") break;
+		pCat = pParent;
+		asName = sParent;
+	}
+	*apCategory = pCat;
+	return 0;
+}
 
 class Writer
 {

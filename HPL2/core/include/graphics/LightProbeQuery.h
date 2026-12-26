@@ -44,7 +44,7 @@ class iLight;
 // Gameplay asks "how lit is this world point?" for a handful of points; the
 // renderer answers with the data it already has (the world-space light grid,
 // ILight radiance, ray-traced occlusion, and one-bounce surface lighting) in
-// LightProbePass.cs, and the answer comes back over a host-readback buffer.
+// RC/RcProbe*.cs, and the answer comes back over a host-readback buffer.
 //
 // This replaces the base game's CPU sensor (cLuxMapHelper::GetLightLevelAtPos),
 // which walked every light in the world and never occlusion-tested point lights
@@ -120,8 +120,7 @@ public:
   uint64_t GetRequestBufferRange() const;
   uint64_t GetResultBufferRange() const;
 
-  // Push-constant payload, matching LightProbePC in LightProbePass.cs.slang
-  // and RcProbePush in RcProbeCommon.h. Valid after BeginFrame.
+  // Push-constant payload, matching RcProbePush in RcProbeCommon.h. Valid after BeginFrame.
   struct cPushConstants {
     uint32_t mlProbeBase;
     uint32_t mlProbeCount;

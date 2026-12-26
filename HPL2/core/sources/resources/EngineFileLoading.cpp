@@ -198,6 +198,15 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	cFogNoise cEngineFileLoading::LoadFogNoise(tinyxml2::XMLElement* apElement)
+	{
+		cFogNoise noise;
+		noise.mfSize = GetAttributeFloat(apElement, "NoiseSize", 1);
+		noise.mfStrength = noise.mfSize > 0 ? GetAttributeFloat(apElement, "NoiseStrength", 0) : 0;
+		noise.mvTurbulence = GetAttributeVector3f(apElement, "NoiseTurbulence", 0);
+		return noise;
+	}
+
 	cFogArea* cEngineFileLoading::LoadFogArea(tinyxml2::XMLElement* apElement, const tString& asNamePrefix, cWorld *apWorld, bool abStatic)
 	{
 		kBeginWorldEntityLoad();
@@ -213,6 +222,7 @@ namespace hpl {
 			pFog->SetStart(GetAttributeFloat(apElement, "Start", 0));
 			pFog->SetEnd(GetAttributeFloat(apElement, "End", 0));
 			pFog->SetFalloffExp(GetAttributeFloat(apElement, "FalloffExp", 0));
+			pFog->SetNoise(LoadFogNoise(apElement));
 			pFog->SetShowBacksideWhenInside(GetAttributeBool(apElement, "ShownBacksideWhenInside", true));
 			pFog->SetShowBacksideWhenOutside(GetAttributeBool(apElement, "ShownBacksideWhenOutside", true));
 		}
@@ -240,7 +250,8 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	cParticleSystem* cEngineFileLoading::LoadParticleSystem(tinyxml2::XMLElement* apElement, const tString& asNamePrefix, cWorld *apWorld)
+	cParticleSystem* cEngineFileLoading::LoadParticleSystem(tinyxml2::XMLElement* apElement, const tString& asNamePrefix, cWorld *apWorld,
+															tEFL_LightBillboardConnectionList *apLightConnections)
 	{
 		kBeginWorldEntityLoad();
 
@@ -259,6 +270,15 @@ namespace hpl {
 			pPS->SetMinFadeDistanceEnd(GetAttributeFloat(apElement, "MinFadeDistanceEnd"));
 			pPS->SetMaxFadeDistanceStart(GetAttributeFloat(apElement, "MaxFadeDistanceStart"));
 			pPS->SetMaxFadeDistanceEnd(GetAttributeFloat(apElement, "MaxFadeDistanceEnd"));
+
+			const tString sConnectLight = GetAttributeString(apElement, "ConnectLight");
+			if(apLightConnections && sConnectLight!="")
+			{
+				cEFL_LightBillboardConnection connection;
+				connection.mpParticleSystem = pPS;
+				connection.msLightName = asNamePrefix+sConnectLight;
+				apLightConnections->push_back(connection);
+			}
 		}
 		
 		kEndWorldEntityLoad(pPS);
@@ -592,6 +612,7 @@ namespace hpl {
 			{
 				eTextureAnimMode animMode = ToTextureAnimMode(attr.GetStr("GoboAnimMode",""));
 				float fAnimFrameTime = attr.GetFloat("GoboAnimFrameTime", 1);
+				pLight->SetGoboAnimStartTime(attr.GetFloat("GoboAnimStartTime", 0));
 
 				Image *pGoboTex=NULL;
 				if(bSpotLight)

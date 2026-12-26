@@ -1,0 +1,81 @@
+<Entity>
+    <ModelData>
+        <Entities>
+            <Billboard ID="8" Name="Billboard_1" GUID="d4f28350c72a412b" WorldPos="3.05176e-05 6.18309 0.508362" Rotation="-3.01992e-07 3.66125e-06 1.13999e-14" BillboardType="Point" MaterialFile="D:/Work/studio/Frictional Games/Depth/redist/billboards/halo/oceanbottom_interestpoint.mat" IsHalo="false" BillboardSize="1.25 1.25" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="1" Brightness="1" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="9" Name="Billboard_2" GUID="fcafef50d6d3bb3a" WorldPos="7.62939e-05 3.27525 1.62482" Rotation="-0.346066 3.49841e-06 1.13999e-14" BillboardType="Axis" MaterialFile="D:/Work/studio/Frictional Games/Depth/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="4 6" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="1" Brightness="0.125" BillboardColor="1 1 1 0.238281" Tag="" Active="true" ConnectLight=""/>
+            <AreaLight ID="90" Name="AreaLight_1" GUID="d1a4520c7be93f61" WorldPos="4.57764e-05 6.15495 0.384918" Rotation="-1.56656e-09 -3.17247e-08 -1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="5" Radius="8.5" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.92 0.8 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="0.5" SourceHeight="0.3" BarnDoorAngle="0.785398" BarnDoorLength="0.05" Disk="false" SourceTexture=""/>
+        </Entities>
+        <Mesh Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single.dae">
+            <SubMesh ID="0" Name="post" GUID="e35e6d25584d6b94" WorldPos="0 0 0" Rotation="0 0 0" Scale="1 1 1" SubMeshID="0" Tag="" Active="true" Material=""/>
+            <SubMesh ID="1" Name="light" GUID="ec24d95c13e5b74f" WorldPos="0 0 0" Rotation="0 0 0" Scale="1 1 1" SubMeshID="1" Tag="" Active="true" Material=""/>
+        </Mesh>
+        <Bones/>
+        <Shapes>
+            <BodyShape ID="2" Name="ShapeBox_1" GUID="6f0f69b1c717ff2b" WorldPos="2.97959e-05 0.0906789 -8.9854e-05" Rotation="-3.01992e-07 3.49841e-06 1.13999e-14" Scale="0.327339 0.270831 0.327166" ShapeType="Box" Tag="" Active="true" RelativeTranslation="1.18234e-11 -3.24936 -0.206298" RelativeRotation="0 -0 3.0708e-20" RelativeScale="0.327339 0.270831 0.327166"/>
+            <BodyShape ID="3" Name="ShapeBox_2" GUID="ff4ef820fdaae82a" WorldPos="2.97959e-05 3.25102 -9.08375e-05" Rotation="-3.01992e-07 3.49841e-06 1.13998e-14" Scale="0.208129 6.49664 0.198428" ShapeType="Box" Tag="" Active="true" RelativeTranslation="1.54614e-11 -0.0890262 -0.206298" RelativeRotation="0 -0 -1.20493e-19" RelativeScale="0.208129 6.49664 0.198428"/>
+            <BodyShape ID="4" Name="ShapeCylinder_1" GUID="f03417c0c9893e7b" WorldPos="2.97959e-05 6.58941 -9.1821e-05" Rotation="-3.01992e-07 3.49841e-06 1.13998e-14" Scale="0.188008 0.405526 0.188008" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="1.90994e-11 3.24936 -0.206298" RelativeRotation="0 -0 -1.33653e-19" RelativeScale="0.188008 0.405526 0.188008"/>
+            <BodyShape ID="5" Name="ShapeBox_3" GUID="a6aa6452c03e19b8" WorldPos="3.12393e-05 6.31689 0.412506" Rotation="-0.531874 3.49841e-06 1.13998e-14" Scale="0.593624 0.299398 0.359563" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-1.81899e-11 2.97684 0.2063" RelativeRotation="-0.531874 -0 -6.07293e-20" RelativeScale="0.593624 0.299398 0.359563"/>
+        </Shapes>
+        <Bodies>
+            <Body ID="6" Name="Body_1" GUID="2fbd2fd7215656fe" WorldPos="3.05176e-05 3.34004 0.206207" Rotation="-3.01992e-07 3.49841e-06 1.13999e-14" Scale="1 1 1" Tag="" Active="true" Material="Metal Robust" Mass="0" AngularDamping="0.1" LinearDamping="0.1" MaxAngularSpeed="20" MaxLinearSpeed="20" BuoyancyDensityMul="1" BlocksSound="false" ContinuousCollision="true" CanAttachCharacter="false" PushedByCharacterGravity="false" CollideCharacter="true" CollideNonCharacter="true" Volatile="false" UseSurfaceEffects="true" HasGravity="true">
+                <Children>
+                    <Child ID="1"/>
+                    <Child ID="0"/>
+                </Children>
+                <Shape ID="5"/>
+                <Shape ID="4"/>
+                <Shape ID="3"/>
+                <Shape ID="2"/>
+            </Body>
+        </Bodies>
+        <Joints/>
+        <Animations/>
+        <ProcAnimations/>
+    </ModelData>
+    <UserDefinedVariables EntityType="Prop_Lamp">
+        <Var Name="Health" Value="100"/>
+        <Var Name="Toughness" Value="0"/>
+        <Var Name="MaxInteractDistance" Value="0"/>
+        <Var Name="EventTag" Value=""/>
+        <Var Name="ShowHints" Value="true"/>
+        <Var Name="LifeLength" Value="0"/>
+        <Var Name="DissolveDuringLifeDecrease" Value="true"/>
+        <Var Name="BlocksLineOfSight" Value="true"/>
+        <Var Name="MainPhysicsBody" Value=""/>
+        <Var Name="CustomScriptFile" Value=""/>
+        <Var Name="CustomScriptClass" Value=""/>
+        <Var Name="ShowMesh" Value="true"/>
+        <Var Name="DissolveOnDestruction" Value="false"/>
+        <Var Name="DissolveTime" Value="1.0"/>
+        <Var Name="RandomizeAnimationStart" Value="true"/>
+        <Var Name="EffectsOnSound" Value=""/>
+        <Var Name="EffectsOffSound" Value=""/>
+        <Var Name="EffectsOnTime" Value="0.2"/>
+        <Var Name="EffectsOffTime" Value="0.2"/>
+        <Var Name="StaticMoveCheckCollision" Value="false"/>
+        <Var Name="StaticMoveStartSound" Value=""/>
+        <Var Name="StaticMoveStopSound" Value=""/>
+        <Var Name="StaticMoveLoopSound" Value=""/>
+        <Var Name="StaticMoveLoopSoundFade" Value="true"/>
+        <Var Name="BreakActive" Value="false"/>
+        <Var Name="BreakOnlyOnMainBody" Value="false"/>
+        <Var Name="BreakDestroyJoints" Value="false"/>
+        <Var Name="BreakMinEnergy" Value="100"/>
+        <Var Name="BreakEntity" Value=""/>
+        <Var Name="BreakEntityAlignBody" Value=""/>
+        <Var Name="BreakSound" Value=""/>
+        <Var Name="BreakParticleSystem" Value=""/>
+        <Var Name="BreakImpulse" Value="4"/>
+        <Var Name="CanBeLitByPlayer" Value="false"/>
+        <Var Name="CanBeGrabbed" Value="false"/>
+        <Var Name="FlickerMinOnTime" Value="0.05"/>
+        <Var Name="FlickerMaxOnTime" Value="1"/>
+        <Var Name="FlickerMinOffTime" Value="0.025"/>
+        <Var Name="FlickerMaxOffTime" Value="0.15"/>
+        <Var Name="FlickerFade" Value="false"/>
+        <Var Name="FlickerOnSound" Value=""/>
+        <Var Name="FlickerOffSound" Value=""/>
+        <Var Name="FlickerOnPS" Value=""/>
+        <Var Name="FlickerOffPS" Value=""/>
+    </UserDefinedVariables>
+</Entity>

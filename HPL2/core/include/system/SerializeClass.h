@@ -21,6 +21,8 @@
 #define HPL_SERIALIZE_CLASS_H
 
 #include <map>
+#include <type_traits>
+#include <vector>
 #include "system/SystemTypes.h"
 #include "system/MemoryManager.h"
 
@@ -190,17 +192,43 @@ namespace hpl {
 	* Declared after begin, adds an container of variables.
 	*/
 	#define kSerializeVarContainer(aVar, aType) \
-		cSerializeMemberField(#aVar, ClassMemberOffset(tVarClass,aVar),ClassMemberSize(tVarClass,aVar),aType,eSerializeMainType_Container),
+		cSerializeMemberField(#aVar, ClassMemberOffset(tVarClass,aVar),ClassMemberSize(tVarClass,aVar),aType,eSerializeMainType_Container,"",cSerializeVectorOps::Get<decltype(tVarClass::aVar)>()),
 	/**
 	* Declared after begin, adds an container of classes.
 	*/
 	#define kSerializeClassContainer(aVar,aClass ,aType) \
-	cSerializeMemberField(#aVar, ClassMemberOffset(tVarClass,aVar),ClassMemberSize(tVarClass,aVar),aType,eSerializeMainType_Container,#aClass),
+	cSerializeMemberField(#aVar, ClassMemberOffset(tVarClass,aVar),ClassMemberSize(tVarClass,aVar),aType,eSerializeMainType_Container,#aClass,cSerializeVectorOps::Get<decltype(tVarClass::aVar)>()),
 
 
 	/////////////////////////////////////////////////
 	//// CLASSES ////////////////////////////////////
 	/////////////////////////////////////////////////
+
+	//-------------------------------------------------
+
+	// Lets the serializer use a std::vector member without knowing its element type.
+	struct cSerializeVectorOps
+	{
+		size_t (*Size)(void *apVec);
+		void* (*At)(void *apVec, size_t alIdx);
+		void (*Clear)(void *apVec);
+		void (*Add)(void *apVec, const void *apElem);
+
+		template<class tVec>
+		static const cSerializeVectorOps* Get()
+		{
+			using T = typename tVec::value_type;
+			static_assert(std::is_same_v<tVec, std::vector<T>>, "Serialized containers must be std::vector");
+
+			static constexpr cSerializeVectorOps ops = {
+				[](void *apVec) { return static_cast<tVec*>(apVec)->size(); },
+				[](void *apVec, size_t alIdx) -> void* { return &(*static_cast<tVec*>(apVec))[alIdx]; },
+				[](void *apVec) { static_cast<tVec*>(apVec)->clear(); },
+				[](void *apVec, const void *apElem) { static_cast<tVec*>(apVec)->push_back(*static_cast<const T*>(apElem)); },
+			};
+			return &ops;
+		}
+	};
 
 	//-------------------------------------------------
 
@@ -229,7 +257,7 @@ namespace hpl {
 		}
 
 		cSerializeMemberField(const tString &asName, size_t alOffset, size_t alSize, eSerializeType alType,
-			eSerializeMainType aMainType,const tString &asClassName)
+			eSerializeMainType aMainType,const tString &asClassName, const cSerializeVectorOps *apVectorOps)
 		{
 			msName = asName;
 			mlOffset = alOffset;
@@ -237,6 +265,7 @@ namespace hpl {
 			mType = alType;
 			mMainType = aMainType;
 			msClassName = asClassName;
+			mpVectorOps = apVectorOps;
 		}
 
 		tString msName;
@@ -246,6 +275,7 @@ namespace hpl {
 		eSerializeType mType;
 		eSerializeMainType mMainType;
 		size_t mlArraySize;
+		const cSerializeVectorOps *mpVectorOps = nullptr;
 	};
 
 	//-------------------------------------------------
@@ -253,6 +283,7 @@ namespace hpl {
 	class iSerializable
 	{
 	public:
+		virtual ~iSerializable() {}
 		virtual tString Serialize_GetTopClass(){ return "";}
 	};
 

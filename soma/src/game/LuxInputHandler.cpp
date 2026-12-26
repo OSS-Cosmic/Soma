@@ -221,26 +221,22 @@ static cLuxInput gvLuxInputs[] =
 	// 4 --> (-) LTrigger, (+) RTrigger
 
 #ifdef USE_GAMEPAD
-	cLuxInput("GamepadAxis.Axis LeftY", eGamepadAxisRange_Negative, eLuxAction_Forward),
-	cLuxInput("GamepadAxis.Axis LeftX", eGamepadAxisRange_Positive, eLuxAction_Right),
-	cLuxInput("GamepadAxis.Axis LeftY", eGamepadAxisRange_Positive, eLuxAction_Backward),
-	cLuxInput("GamepadAxis.Axis LeftX", eGamepadAxisRange_Negative, eLuxAction_Left),
+	// Retail's defaults (LuxGamepadMapping.h has the labels). The sticks and the
+	// d-pad are read in UpdateScriptPlayerInput.
 
 	cLuxInput("GamepadButton", eGamepadButton_A, eLuxAction_Jump),
 	cLuxInput("GamepadButton", eGamepadButton_B, eLuxAction_Crouch),
-	cLuxInput("GamepadButton", eGamepadButton_X, eLuxAction_Lantern),
-	cLuxInput("GamepadButton", eGamepadButton_Y, eLuxAction_Journal),
+	cLuxInput("GamepadButton", eGamepadButton_Y, eLuxAction_Lantern),
 	cLuxInput("GamepadButton", eGamepadButton_DpadRight, eLuxAction_QuestLog),
 	cLuxInput("GamepadButton", eGamepadButton_DpadLeft, eLuxAction_RecentText),
 	cLuxInput("GamepadButton", eGamepadButton_Back, eLuxAction_Inventory),
-	cLuxInput("GamepadButton", eGamepadButton_LeftShoulder, eLuxAction_Attack),
+	cLuxInput("GamepadButton", eGamepadButton_B, eLuxAction_Attack),
 	cLuxInput("GamepadButton", eGamepadButton_LeftShoulder, eLuxAction_Throw),
-	cLuxInput("GamepadButton", eGamepadButton_RightShoulder, eLuxAction_Interact),
+	cLuxInput("GamepadAxis.Axis RightTrigger", eGamepadAxisRange_Positive, eLuxAction_Interact),
 	cLuxInput("GamepadButton", eGamepadButton_Start, eLuxAction_Exit),
 	cLuxInput("GamepadButton", eGamepadButton_LeftStick, eLuxAction_CrosshairToggle),
-	cLuxInput("GamepadButton", eGamepadButton_RightStick, eLuxAction_Rotate),
 	cLuxInput("GamepadAxis.Axis LeftTrigger", eGamepadAxisRange_Positive, eLuxAction_Run),
-	cLuxInput("GamepadAxis.Axis RightTrigger", eGamepadAxisRange_Positive, eLuxAction_Lean),
+	cLuxInput("GamepadButton", eGamepadButton_RightShoulder, eLuxAction_Lean),
 
 	cLuxInput("GamepadButton", eGamepadButton_DpadUp, eLuxAction_ZoomOut),
 	cLuxInput("GamepadButton", eGamepadButton_DpadDown, eLuxAction_ZoomIn),
@@ -344,6 +340,10 @@ static bool IsGamepadInput(const tString& asInput)
 // written back, because the menu shows what the config says.
 void cLuxInputHandler::LoadKeyConfig()
 {
+#ifdef USE_GAMEPAD
+	mbGamepadLeftHanded = Interface<cLuxBase>::Get()->mpUserKeyConfig->GetString("GamepadMapping", "Preset", "Right") == "Left";
+#endif
+
 	tString sSep = ".";
 	for(int i=0;gvLuxActions[i].msName!="";++i)
 	{
@@ -1018,7 +1018,11 @@ void cLuxInputHandler::UpdateScriptPlayerInput()
 	if(mpInput->IsTriggerd(eLuxAction_Backward))	vMove.y -= 1;
 	if(mpInput->IsTriggerd(eLuxAction_Right))		vMove.x += 1;
 	if(mpInput->IsTriggerd(eLuxAction_Left))		vMove.x -= 1;
-	if(vMove.x != 0 || vMove.y != 0) mpPlayer->OnAnalogInput(eAnalogType_Move, vMove);
+	if(vMove.x != 0 || vMove.y != 0)
+	{
+		mbAnalogueFromPad = false;
+		mpPlayer->OnAnalogInput(eAnalogType_Move, vMove);
+	}
 
 	/////////////////
 	// Look
@@ -1030,7 +1034,36 @@ void cLuxInputHandler::UpdateScriptPlayerInput()
 	if(mbInvertMouse) vFinalPos.y = -vFinalPos.y;
 
 	if(vFinalPos.x != 0 || vFinalPos.y != 0)
+	{
+		mbAnalogueFromPad = false;
 		mpPlayer->OnAnalogInput(eAnalogType_Look, cVector3f(vFinalPos.x * 2.0f, vFinalPos.y * 2.0f, 0));
+	}
+
+#ifdef USE_GAMEPAD
+	if(mpPad == NULL) return;
+	auto sendFromPad = [this](int alType, const cVector3f& avAmount) {
+		mbAnalogueFromPad = mbGamepadUsedLast = true;
+		mpPlayer->OnAnalogInput(alType, avAmount);
+	};
+	const cVector3f vLeftStick(mpPad->GetAxisValue(eGamepadAxis_LeftX), mpPad->GetAxisValue(eGamepadAxis_LeftY), 0);
+	const cVector3f vRightStick(mpPad->GetAxisValue(eGamepadAxis_RightX), mpPad->GetAxisValue(eGamepadAxis_RightY), 0);
+
+	const cVector3f& vPadMove = mbGamepadLeftHanded ? vRightStick : vLeftStick;
+	if(vPadMove.x != 0 || vPadMove.y != 0) sendFromPad(eAnalogType_GamepadMove, cVector3f(vPadMove.x, -vPadMove.y, 0));
+
+	// The d-pad turns a held object.
+	cVector3f vRotate(0);
+	if(mpPad->ButtonIsDown(eGamepadButton_DpadUp))		vRotate.y -= 1;
+	if(mpPad->ButtonIsDown(eGamepadButton_DpadDown))	vRotate.y += 1;
+	if(mpPad->ButtonIsDown(eGamepadButton_DpadRight))	vRotate.x += 1;
+	if(mpPad->ButtonIsDown(eGamepadButton_DpadLeft))	vRotate.x -= 1;
+	if(vRotate.x != 0 || vRotate.y != 0) sendFromPad(eAnalogType_GamepadRotate, vRotate);
+
+	cVector3f vPadLook = mbGamepadLeftHanded ? vLeftStick : vRightStick;
+	if(vPadLook.x == 0 && vPadLook.y == 0) return;
+	if(mbGamepadLookInvert) vPadLook.y = -vPadLook.y;
+	sendFromPad(eAnalogType_Look, vPadLook * (mfGamepadLookSensitivity * Interface<cEngine>::Get()->GetStepSize()));
+#endif
 }
 
 //-----------------------------------------------------------------------

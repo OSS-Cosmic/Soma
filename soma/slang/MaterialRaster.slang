@@ -60,7 +60,7 @@ public WaterMaterial loadWaterMaterial(uint materialID)
 // camera. `dissolveAmount` is UniformObject.dissolveAmount
 // (GetCoverageAmount); pass 1.0 semantics come from the object, not a
 // default, so every caller fetches it. NOTE: rays only reach this for
-// non-FORCE_OPAQUE instances — cHybridRenderer drops that flag while
+// non-FORCE_OPAQUE instances — cWorld::BuildTlas drops that flag while
 // coverage < 1 or the material carries dissolve variants.
 //
 // The level is fixed at absolute 0 for every context by construction — there is

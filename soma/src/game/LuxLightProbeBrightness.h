@@ -52,7 +52,7 @@ private:
 // Physical probe irradiance as the base game's light level, for the callers
 // whose thresholds were authored against it (photocells, enemy glow, scripts):
 // display-space and max-channel, capped at one. The same re-encode the
-// translucent shader applies to its probe (Translucent.frag.slang).
+// translucent shader applies to its probe (Standard.translucent.3d.slang).
 inline float LuxLightLevelFromIrradiance(float r, float g, float b) {
     float peak = 0.0f;
     for (float c : {r, g, b})

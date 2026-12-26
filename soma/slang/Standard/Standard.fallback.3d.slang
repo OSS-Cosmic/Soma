@@ -7,7 +7,7 @@ import MaterialRaster;
 import StandardRaster;
 import SceneTypes;
 import bindless;
-struct V { float4 posH:SV_POSITION; float3 posW:POSW; float3 geometricNormalV:GEOMETRIC_NORMAL; float3 normalV:NORMAL; float3 tangentV:TANGENT; float3 bitangentV:BITANGENT; float2 uv:TEXCOORD0; nointerpolation uint objectID:OBJECT_ID; nointerpolation uint materialID:MATERIAL_ID; float4 curClip:CLIP; float4 prevClip:PREVCLIP; };
+struct V { float4 posH:SV_POSITION; float3 posW:POSW; float3 geometricNormalV:GEOMETRIC_NORMAL; float3 normalV:NORMAL; float3 tangentV:TANGENT; float3 bitangentV:BITANGENT; float2 uv:TEXCOORD0; nointerpolation uint objectID:OBJECT_ID; nointerpolation uint materialID:MATERIAL_ID; float4 curClip:CLIP; float4 prevClip:PREVCLIP; float fade:FADE; float3 tint:TINT; };
 struct O { float4 albedo:SV_TARGET0; float4 position:SV_TARGET1; float4 normal:SV_TARGET2; float4 shadingNormal:SV_TARGET3; uint4 surface:SV_TARGET4; float2 velocity:SV_TARGET5; };
 [shader("vertex")]
 V vsMain(uint vertexID : SV_VertexID, uint drawInst : SV_InstanceID,
@@ -25,7 +25,7 @@ V vsMain(uint vertexID : SV_VertexID, uint drawInst : SV_InstanceID,
     // frame's Halton offset into the motion vector, which reads as
     // per-frame pixel jitter after upscaling.
     v.curClip = mul(mul(gPerFrame.unjitteredProjMat, gPerFrame.viewMat), worldPosition);
-    v.prevClip = mul(mul(gPerFrame.prevProjMat, gPerFrame.prevViewMat), mul(obj.prevModelMat, float4(vertex.position, 1.0f)));
+    v.prevClip = mul(mul(gPerFrame.prevProjMat, gPerFrame.prevViewMat), mul(obj.prevModelMat, float4(standardRasterPreviousPosition(obj, vertexID, vertex.position), 1.0f)));
     v.posW = worldPosition.xyz;
     // Preserve the reference geometric-normal contract: this is the raw
     // inverse-transpose normal carried to the fragment and normalized there.
@@ -33,6 +33,8 @@ V vsMain(uint vertexID : SV_VertexID, uint drawInst : SV_InstanceID,
     standardViewBasis(obj, vertex.normal, vertex.tangent,
                       v.normalV, v.tangentV, v.bitangentV);
     v.uv = standardTransformUV(obj, vertex.uv);
+    v.fade = vertex.fade;
+    v.tint = vertex.tint;
     v.objectID = id;
     v.materialID = obj.materialID;
     return v;
@@ -52,7 +54,11 @@ O psMain(V v)
     vertexData.posW = v.posW;
     vertexData.normalW = v.normalV;
     vertexData.texC = uv;
-    if (materialAlphaTest(vertexData, v.materialID,
+    if (BINDLESS_SCENE_OBJECTS(v.objectID).instanceVertexCount != 0u)
+    {
+        if (instancedAlphaTest(material, uv, v.fade)) discard;
+    }
+    else if (materialAlphaTest(vertexData, v.materialID,
                           BINDLESS_SCENE_OBJECTS(v.objectID).dissolveAmount))
         discard;
 
@@ -65,8 +71,8 @@ O psMain(V v)
     if (detailWeights.x > 0.0f && material.detailDiffuseTex != kInvalidTextureIndex)
         o.albedo.rgb *= detailColorMul(sampleBindless2D(material.detailDiffuseTex, detailUv).rgb,
                                        detailWeights.x);
-    o.albedo.rgb *= BINDLESS_SCENE_OBJECTS(v.objectID).colorMul.rgb; // SOMA ColorMul
-    o.position = float4(v.posW, 1.0f);
+    o.albedo.rgb *= BINDLESS_SCENE_OBJECTS(v.objectID).colorMul.rgb * v.tint; // SOMA ColorMul
+    o.position = float4(v.posW, material.translucencyTex != kInvalidTextureIndex ? 2.0f : 1.0f); // as reconstruct
     // .w: UV footprint for the light resolve's texture reads (as reconstruct).
     o.normal = float4(standardSafeNormalize(v.geometricNormalV, float3(0, 0, 1)), length(ddx(v.uv)));
     float3 normalizedBasis = standardSafeNormalize(v.normalV, float3(0, 0, 1));
@@ -102,9 +108,6 @@ O psMain(V v)
     o.albedo.rgb = standardSolidCubeReflection(material, o.albedo.rgb, v.posW,
                                                shadingNormal, uv);
     o.shadingNormal = float4(shadingNormal, length(ddy(v.uv)));
-    o.albedo.rgb = standardCubeMapFold(material, o.albedo.rgb,
-                                       mul(gPerFrame.viewMat, float4(v.posW, 1.0f)).xyz,
-                                       shadingNormal, v.uv);
     o.surface = uint4(v.objectID, v.materialID, asuint(uv.x), asuint(uv.y));
     float2 curUV = v.curClip.xy / v.curClip.w * float2(0.5, -0.5) + float2(0.5, 0.5);
     float2 prevUV = v.prevClip.xy / v.prevClip.w * float2(0.5, -0.5) + float2(0.5, 0.5);

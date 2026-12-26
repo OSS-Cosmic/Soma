@@ -23,7 +23,7 @@
 //
 // SV_InstanceID + SV_StartInstanceLocation reconstruct the bindless OBJECT
 // slot id (firstInstance), which indexes gSceneObjects for the UniformObject
-// (model / uv matrix, materialID). Same fix as Translucent.vert.slang.
+// (model / uv matrix, materialID). Same fix as Standard.translucent.3d.slang.
 
 import bindless;
 import SceneTypes;
@@ -68,7 +68,7 @@ DecalVSOut vsMain(DecalVSIn vin,
     vsOut.uv       = mul(obj.uvMat, float4(vin.a_texcoord, 0.0f, 1.0f)).xy;
     // Raw authored vertex color: the fragment shader runs the legacy
     // display-space source math (texel re-encoded × this tint) and decodes to
-    // linear once at output — same scheme as Particle/Translucent.frag. The
+    // linear once at output — same scheme as Standard.particle / Standard.translucent. The
     // old adobeRGBToLinear decode targeted a linear-albedo blend this VS never
     // feeds (the mesh pass draws onto the lit pogo).
     vsOut.color    = vin.a_color;

@@ -42,7 +42,6 @@ public:
 	iWidget* AddCameraControls();
 	iWidget* AddClipPlaneControls();
 	iWidget* AddVisibilityControls();
-	iWidget* AddDebugControls();
 
 	void SetFocusedClipPlane(int alX);
 	int GetFocusedClipPlane();
@@ -88,9 +87,6 @@ protected:
 	cWidgetButton* mpBFog;
 
 	// Debug Controls
-	cWidgetGroup* mpDebugControlsGroup;
-	cWidgetButton* mpBShadowFlag;
-	void ApplyShadowFlagOverlay();
 
 	// Camera controls
 	cWidgetDummy* mpHandleCamera;

@@ -840,7 +840,7 @@ void cLuxEffectRenderer::RenderOutline(const PostWorldDrawCtx &ctx,
 	mbOutlineColorInit = false;
 
 	// Stencil aspect UNDEFINED -> STENCIL_ATTACHMENT_OPTIMAL (the depth aspect
-	// is already DEPTH_ATTACHMENT_OPTIMAL, left by HybridRenderer::Draw).
+	// is already DEPTH_ATTACHMENT_OPTIMAL, left by cStandardRenderer::Draw).
 	// RI_BARRIER_ASPECT_STENCIL addresses the single aspect: it selects Vulkan's
 	// separate stencil layout and D3D12 plane 1. Zero stage hints derive the
 	// early/late fragment-test stages from DEPTH_WRITE. Built inline rather than

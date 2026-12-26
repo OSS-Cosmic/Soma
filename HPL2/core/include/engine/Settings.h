@@ -27,7 +27,6 @@ enum eSetting : uint64_t {
   eSetting_WaterReflections = 1ull << 20,
   eSetting_Upscaler = 1ull << 21,
   eSetting_RenderScale = 1ull << 22,
-  eSetting_RendererBackend = 1ull << 23,
   eSetting_TextureQuality = 1ull << 24,
   eSetting_TextureFilter = 1ull << 25,
   eSetting_TextureAnisotropy = 1ull << 26,
@@ -59,7 +58,6 @@ struct cSettingsValues {
     // Fraction of the display size to render at. An upscaler that runs picks
     // the extent itself and this is ignored.
     float renderScale = 1.0f;
-    eRendererBackend backend = eRendererBackend_Standard; // applied by cGraphics
     int textureQuality = 0; // mips to drop, read when a texture loads
     eTextureFilter textureFilter = eTextureFilter_Bilinear; // applied by cMaterialManager
     float textureAnisotropy = 1.0f;
@@ -173,7 +171,6 @@ private:
     f(eSetting_WaterReflections, ga.quality.waterReflections, gb.quality.waterReflections);
     f(eSetting_Upscaler, ga.upscaler, gb.upscaler);
     f(eSetting_RenderScale, ga.renderScale, gb.renderScale);
-    f(eSetting_RendererBackend, ga.backend, gb.backend);
     f(eSetting_TextureQuality, ga.textureQuality, gb.textureQuality);
     f(eSetting_TextureFilter, ga.textureFilter, gb.textureFilter);
     f(eSetting_TextureAnisotropy, ga.textureAnisotropy, gb.textureAnisotropy);

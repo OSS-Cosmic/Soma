@@ -8,7 +8,7 @@
 // editor's projected decal geometry) are Mul/MulX2/Add: RGB transparency is the
 // blend-mode identity, and alpha only feeds the legacy 0.01 alpha test
 // (kDecalAlphaReject) that cuts the decal's shape. The decal pre-pass rasterizes them into two accumulators
-// (decalMul, cleared white; decalAdd, cleared black) and MainCompositePass
+// (decalMul, cleared white; decalAdd, cleared black) and the light resolve
 // applies albedo = albedo*decalMul + decalAdd before lighting, so the decals are
 // lit + fogged like the surface they sit on.
 //

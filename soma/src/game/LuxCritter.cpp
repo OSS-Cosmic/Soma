@@ -1,11 +1,13 @@
 #include "LuxCritter.h"
 #include "LuxCritterMath.h"
 
+#include "Hpl3ScriptHelpers.h"
 #include "LuxEntityScript.h"
 #include "LuxMap.h"
 #include "LuxMapHelper.h"
 #include "LuxPlayer.h"
 #include "impl/Reflection.h"
+#include "physics/CharacterBody.h"
 #include "scriptarray.h"
 
 #include <algorithm>
@@ -77,9 +79,9 @@ tCritterGroupMap& CritterGroups()
 	return groups;
 }
 
-cQuaternion QuaternionFromAngles(const cVector3f& avAngles)
+cQuaternion QuaternionFromAngles(const cVector3f& avAngles, eEulerRotationOrder aOrder)
 {
-	return cMath::MatrixToQuaternion(cMath::MatrixRotate(avAngles, eEulerRotationOrder_XYZ));
+	return cMath::MatrixToQuaternion(cMath::MatrixRotate(avAngles, aOrder));
 }
 
 cQuaternion QuaternionConjugate(const cQuaternion& aq)
@@ -590,13 +592,14 @@ void cLuxCritter::UpdateMovement(float afTimeStep)
 	const cVector3f vVelAdd = mvForward * (mfSpeed * afTimeStep);
 	const cVector3f vGravityAdd = mvGravityVel * afTimeStep;
 
-	if(mbTestCollision) DoRayCollision(vVelAdd, vGravityAdd);
-	else				SetPosition(GetPosition() + vVelAdd + vGravityAdd);
+	const bool bHasShape = mvBodies.empty()==false && GetMainBody()->GetShape();
+	if(mbTestCollision && (mbUseRayCollision || bHasShape==false))	DoRayCollision(vVelAdd, vGravityAdd);
+	else if(mbTestCollision)	DoShapeCollision(vVelAdd, vGravityAdd);
+	else						SetPosition(GetPosition() + vVelAdd + vGravityAdd);
 }
 
 //-----------------------------------------------------------------------
 
-// Retail also has a shape based test (DoShapeCollision); both use rays here.
 void cLuxCritter::DoRayCollision(const cVector3f& avVelAdd, const cVector3f& avGravityAdd)
 {
 	float fRadius = 0;
@@ -629,6 +632,42 @@ void cLuxCritter::DoRayCollision(const cVector3f& avVelAdd, const cVector3f& avG
 			mvGravityVel = 0;
 		else
 			vPos += avGravityAdd;
+	}
+
+	SetPosition(vPos);
+}
+
+//-----------------------------------------------------------------------
+
+// Crabs and spiders: moves first, then the body's shape is pushed out of what
+// it hit. Retail (0x100074a80, results in 0x100063810) gets the pushes from a
+// queue a little later; here they apply at once.
+void cLuxCritter::DoShapeCollision(const cVector3f& avVelAdd, const cVector3f& avGravityAdd)
+{
+	iPhysicsWorld *pPhysicsWorld = mpWorld->GetPhysicsWorld();
+	iPhysicsBody *pBody = GetMainBody();
+	cVector3f vPos = GetPosition();
+	cVector3f vPush;
+
+	////////////////////////////
+	// Velocity: loses the part going into the surface
+	if(avVelAdd != cVector3f(0))
+	{
+		vPos += avVelAdd;
+		if(pPhysicsWorld->CheckShapeWorldCollision(&vPush, pBody->GetShape(), cMath::MatrixTranslate(vPos), pBody))
+			luxcritter::RemovePushDir(mvWantedVel.v, vPush.v);
+	}
+
+	////////////////////////////
+	// Gravity: also moves the critter out
+	if(avGravityAdd != cVector3f(0))
+	{
+		vPos += avGravityAdd;
+		if(pPhysicsWorld->CheckShapeWorldCollision(&vPush, pBody->GetShape(), cMath::MatrixTranslate(vPos), pBody))
+		{
+			vPos += vPush;
+			luxcritter::GravityPushResponse(mvGravityVel.v, vPush.v, mvGroundNormal.v);
+		}
 	}
 
 	SetPosition(vPos);
@@ -731,6 +770,38 @@ void cLuxCritter::UpdateAnimation(float afTimeStep)
 
 //-----------------------------------------------------------------------
 
+namespace {
+/** What the tail follows: a critter's own angles, or an agent's character body. */
+struct cTailFrame
+{
+	cVector3f mvAngles = 0;
+	eEulerRotationOrder mOrder = eEulerRotationOrder_XYZ;
+	cMatrixf m_mtxMeshOffsetRot = cMatrixf::Identity;
+};
+
+bool GetTailFrame(iLuxEntity *apEntity, cTailFrame& aFrame)
+{
+	if(cLuxCritter *pCritter = LuxToCritter(apEntity))
+	{
+		aFrame.mvAngles = pCritter->GetOrientationAngles();
+		aFrame.m_mtxMeshOffsetRot = pCritter->GetMeshOffsetRotation();
+		return true;
+	}
+	if(cLuxProp_Script *pAgent = hpl3script::ScriptAgent(apEntity))
+	{
+		// Same rotation order as iCharacterBody::UpdateEntity gives the mesh.
+		iCharacterBody *pBody = pAgent->GetAgentCharBody();
+		aFrame.mvAngles = cVector3f(pBody->GetPitch(), pBody->GetYaw(), pBody->GetRoll());
+		aFrame.mOrder = eEulerRotationOrder_ZXY;
+		aFrame.m_mtxMeshOffsetRot = RotationOnly(pBody->GetEntityOffset());
+		return true;
+	}
+	return false;
+}
+}
+
+//-----------------------------------------------------------------------
+
 void cLuxBackboneTail::SetMaxTrailSize(int alX)
 {
 	if(alX <= 0) return;
@@ -795,8 +866,9 @@ void cLuxBackboneTail::Setup(const std::vector<tString>& avBoneNames)
 		mvBones.push_back(bone);
 	}
 
-	cLuxCritter *pCritter = LuxToCritter(mpEntity);
-	mvLastAngles = pCritter ? pCritter->GetOrientationAngles() : cVector3f(0);
+	cTailFrame frame;
+	GetTailFrame(mpEntity, frame);
+	mvLastAngles = frame.mvAngles;
 	mvLastPos = mpEntity->GetAttachEntity() ? mpEntity->GetAttachEntity()->GetWorldPosition() : cVector3f(0);
 }
 
@@ -812,10 +884,11 @@ const cLuxBackboneTail::cTrail& cLuxBackboneTail::Trail(size_t alAge) const
 void cLuxBackboneTail::Update(float afTimeStep)
 {
 	cLuxCritter *pCritter = LuxToCritter(mpEntity);
-	if(pCritter==NULL || mvTrail.empty() || mpEntity->GetAttachEntity()==NULL) return;
-	if(pCritter->IsDisabledByDistance()) return;
+	if(pCritter && pCritter->IsDisabledByDistance()) return;
+	cTailFrame frame;
+	if(mvTrail.empty() || mpEntity->GetAttachEntity()==NULL || GetTailFrame(mpEntity, frame)==false) return;
 
-	const cVector3f vAngles = pCritter->GetOrientationAngles();
+	const cVector3f vAngles = frame.mvAngles;
 	const cVector3f vPos = mpEntity->GetAttachEntity()->GetWorldPosition();
 
 	////////////////////////////
@@ -833,7 +906,7 @@ void cLuxBackboneTail::Update(float afTimeStep)
 
 	////////////////////////////
 	// Add the current orientation
-	const cQuaternion qCurrent = QuaternionFromAngles(vAngles);
+	const cQuaternion qCurrent = QuaternionFromAngles(vAngles, frame.mOrder);
 	const cQuaternion qInvCurrent = QuaternionConjugate(qCurrent);
 
 	mfAddTrailCount += afTimeStep;
@@ -855,7 +928,7 @@ void cLuxBackboneTail::Update(float afTimeStep)
 	std::vector<float> vDistances(mlTrailCount);
 	for(size_t i=0; i<mlTrailCount; ++i) vDistances[i] = Trail(i).mfDistance;
 
-	const cMatrixf& mtxMeshOffsetRot = pCritter->GetMeshOffsetRotation();
+	const cMatrixf& mtxMeshOffsetRot = frame.m_mtxMeshOffsetRot;
 	const cMatrixf mtxInvMeshOffsetRot = cMath::MatrixInverse(mtxMeshOffsetRot);
 
 	cMatrixf mtxPrevModelRot = cMatrixf::Identity;

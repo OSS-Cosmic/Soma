@@ -35,6 +35,26 @@ int main() {
   ClampLength(slow, 5);
   assert(Near(slow[0], 0.3f) && Near(slow[2], 0.4f));
 
+  // Pushed by a wall: only the part into it is lost.
+  float wanted[3] = {3, 0, 4};
+  const float wallPush[3] = {-0.2f, 0, 0}, noPush[3] = {0, 0, 0};
+  RemovePushDir(wanted, wallPush);
+  assert(Near(wanted[0], 0) && Near(wanted[2], 4));
+  RemovePushDir(wanted, noPush);
+  assert(Near(wanted[2], 4));
+
+  // Gravity: rests on a small push, loses the pushed direction on a big one.
+  const float up[3] = {0, 1, 0};
+  float gravity[3] = {0, -2, 0};
+  const float restPush[3] = {0, 0.05f, 0}, floorPush[3] = {0, 0.5f, 0}, sidePush[3] = {0.5f, 0, 0};
+  GravityPushResponse(gravity, sidePush, up);
+  assert(Near(gravity[0], 0) && Near(gravity[1], -2));
+  GravityPushResponse(gravity, floorPush, up);
+  assert(Near(gravity[1], 0));
+  gravity[1] = -2;
+  GravityPushResponse(gravity, restPush, up);
+  assert(gravity[1] == 0);
+
   // Separation pushes away from the neighbour, harder when closer.
   float nearPush[3], farPush[3];
   const float nearDelta[3] = {0.5f, 0, 0}, farDelta[3] = {2, 0, 0};

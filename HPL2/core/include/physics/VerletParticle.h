@@ -133,7 +133,16 @@ namespace hpl {
 
 		void SetSleeping(bool abX);
 
+		/** An inactive container is not updated. */
+		void SetActive(bool abX){ mbActive = abX; }
+		bool GetActive() const { return mbActive; }
+
 		inline int GetUpdateCount() const { return mlUpdateCount; }
+		/** Tells the graphics that particles were moved from outside. */
+		void IncUpdateCount(){ ++mlUpdateCount; }
+
+		int GetParticleNum() const { return (int)mlstParticles.size(); }
+		cVerletParticle* GetParticle(int alIdx) const { return alIdx >= 0 && alIdx < GetParticleNum() ? mlstParticles[alIdx] : NULL; }
 
 		const tVerletParticleList &GetParticles() const{ return mlstParticles; }
 		
@@ -158,6 +167,7 @@ namespace hpl {
 		tVerletParticleList mlstParticles;
 
 		bool mbCollide;
+		bool mbActive = true;
 
 		bool mbSleeping;
 		float mfSleepCheckCount;

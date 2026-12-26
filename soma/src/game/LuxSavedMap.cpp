@@ -42,13 +42,11 @@ cLuxSavedMap::cLuxSavedMap()
 
 cLuxSavedMap::~cLuxSavedMap()
 {
-	cContainerListIterator<iLuxEntity_SaveData*> it = mlstEntities.GetIterator();
-	while(it.HasNext())
+	for(iLuxEntity_SaveData *pSaveEntity : mlstEntities)
 	{
-		iLuxEntity_SaveData *pSaveEntity = it.Next();
 		hplDelete( pSaveEntity );
 	}
-	mlstEntities.Clear();
+	mlstEntities.clear();
 }
 
 //-----------------------------------------------------------------------
@@ -111,7 +109,7 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 				cEngineLight_SaveData saveLight;
 				saveLight.FromLight(pLight);
 
-				mlstLights.Add(saveLight);
+				mlstLights.push_back(saveLight);
 			}
 		}
 	}
@@ -126,7 +124,7 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 				cEngineSound_SaveData saveSound;
 				saveSound.FromSound(pSound);
 
-				mlstSounds.Add(saveSound);
+				mlstSounds.push_back(saveSound);
 			}
 		}
 	}
@@ -141,7 +139,7 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 				cEnginePS_SaveData savePS;
 				savePS.FromPS(pPS);
 
-				mlstPS.Add(savePS);
+				mlstPS.push_back(savePS);
 			}
 		}
 	}
@@ -161,7 +159,7 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 			}
 			pEntity->SaveToSaveData(pSaveData);
 			
-			mlstEntities.Add(pSaveData);
+			mlstEntities.push_back(pSaveData);
 		}
 	}
 
@@ -171,7 +169,7 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 		tLuxScriptVarMapIt it = apMap->m_mapVars.begin();
 		for(; it != apMap->m_mapVars.end(); ++it)
 		{
-			mlstVars.Add(it->second);
+			mlstVars.push_back(it->second);
 		}
 	}
 
@@ -182,7 +180,7 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 		for(; it != apMap->mlstTimers.end(); ++it)
 		{
 			cLuxEventTimer *pTimer = *it;
-			mlstTimers.Add(*pTimer);
+			mlstTimers.push_back(*pTimer);
 		}
 	}
 
@@ -191,10 +189,11 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 	{
 		for (cRopeEntity *pRope : apMap->GetWorld()->GetRopeEntities())
 		{
+			if(pRope->IsSaved()==false) continue;
 			cEngineRope_SaveData saveRope;
             saveRope.FromRope(pRope);
 
-			mlstRopes.Add(saveRope);
+			mlstRopes.push_back(saveRope);
 		}
 	}
 
@@ -206,7 +205,7 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 		for(; it != apMap->mlstUseItemCallbacks.end(); ++it)
 		{
 			cLuxUseItemCallback *pCallback = *it;
-			mvUseItemCallbacks.Add(*pCallback);
+			mvUseItemCallbacks.push_back(*pCallback);
 		}
 	}
 
@@ -218,10 +217,8 @@ void cLuxSavedMap::ClearLoadedEffects(cWorld *apWorld)
 {
 	// Ones placed in the editor have an id of zero or more and stay if they were saved.
 	std::set<int> setSounds, setPS;
-	cContainerListIterator<cEngineSound_SaveData> soundIt = mlstSounds.GetIterator();
-	while(soundIt.HasNext()) setSounds.insert(soundIt.Next().mlID);
-	cContainerListIterator<cEnginePS_SaveData> psIt = mlstPS.GetIterator();
-	while(psIt.HasNext()) setPS.insert(psIt.Next().mlID);
+	for(cEngineSound_SaveData &save : mlstSounds) setSounds.insert(save.mlID);
+	for(cEnginePS_SaveData &save : mlstPS) setPS.insert(save.mlID);
 
 	std::vector<cSoundEntity*> vSounds;
 	for(cSoundEntity *pSound : apWorld->GetSoundEntities())
@@ -288,11 +285,8 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap, const cLuxScriptState *apState)
 	/////////////////////////////////
 	// Lights
 	{
-		cContainerListIterator<cEngineLight_SaveData> lightSaveLight = mlstLights.GetIterator();
-		while (lightSaveLight.HasNext())
+		for(cEngineLight_SaveData& saveLight : mlstLights)
 		{
-			cEngineLight_SaveData& saveLight = lightSaveLight.Next();
-
 			// Lights without an id all have -1.
 			iLight *pLight = saveLight.mlID != -1 ? pWorld->GetLightFromUniqueID(saveLight.mlID) : NULL;
 			if(pLight==NULL) pLight = pWorld->GetLight(saveLight.msName);
@@ -310,11 +304,8 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap, const cLuxScriptState *apState)
 	/////////////////////////////////
 	// Sounds
 	{
-		cContainerListIterator<cEngineSound_SaveData> saveSoundIt = mlstSounds.GetIterator();
-		while (saveSoundIt.HasNext())
+		for(cEngineSound_SaveData& saveSound : mlstSounds)
 		{
-			cEngineSound_SaveData& saveSound = saveSoundIt.Next();
-
 			cSoundEntity *pSound = apState && saveSound.mlID >= 0 ? pWorld->GetSoundEntityFromUniqueID(saveSound.mlID) : NULL;
 			if(pSound==NULL) pSound = pWorld->CreateSoundEntity(saveSound.msName, saveSound.msSoundDataName, saveSound.mbRemoveWhenOver);
 			if(pSound)
@@ -331,11 +322,8 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap, const cLuxScriptState *apState)
 	/////////////////////////////////
 	// Particle Systems
 	{
-		cContainerListIterator<cEnginePS_SaveData> savePSIt = mlstPS.GetIterator();
-		while (savePSIt.HasNext())
+		for(cEnginePS_SaveData& savePS : mlstPS)
 		{
-			cEnginePS_SaveData& savePS = savePSIt.Next();
-
 			cParticleSystem *pPS = apState && savePS.mlID >= 0 ? pWorld->GetParticleSystemFromUniqueID(savePS.mlID) : NULL;
 			if(pPS==NULL) pPS = pWorld->CreateParticleSystem(savePS.msName, savePS.msType, 1);
 			if(pPS)
@@ -357,10 +345,8 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap, const cLuxScriptState *apState)
 
 		/////////////////////
 		//Create entities
-		cContainerListIterator<iLuxEntity_SaveData*> it = mlstEntities.GetIterator();
-		while(it.HasNext())
+		for(iLuxEntity_SaveData *pSaveEntity : mlstEntities)
 		{
-			iLuxEntity_SaveData *pSaveEntity = it.Next();
 			iLuxEntity *pGameEntity = apState ? apState->FindEntity(apMap, pSaveEntity->mlID) : NULL;
 			if(pGameEntity==NULL)
 			{
@@ -381,11 +367,8 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap, const cLuxScriptState *apState)
 	/////////////////////////////////
 	// Ropes (needs to be after entities)
 	{
-		cContainerListIterator<cEngineRope_SaveData> saveRopeIt = mlstRopes.GetIterator();
-		while (saveRopeIt.HasNext())
+		for(cEngineRope_SaveData& saveRope : mlstRopes)
 		{
-			cEngineRope_SaveData& saveRope = saveRopeIt.Next();
-
 			cRopeEntity *pRope = apState ? pWorld->GetRopeEntity(saveRope.msName) : NULL;
 			if(pRope==NULL) pRope = saveRope.CreateRope(apMap);
 			saveRope.ToRope(pRope, apMap);
@@ -411,10 +394,8 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap, const cLuxScriptState *apState)
 	//Vars
 	{
 		apMap->m_mapVars.clear();
-		cContainerListIterator<cLuxScriptVar> it = mlstVars.GetIterator();
-		while(it.HasNext())
+		for(cLuxScriptVar& scriptVar : mlstVars)
 		{
-			cLuxScriptVar& scriptVar = it.Next();
 			apMap->m_mapVars.insert(tLuxScriptVarMap::value_type(scriptVar.msName, scriptVar));
 		}
 	}
@@ -423,11 +404,8 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap, const cLuxScriptState *apState)
 	//Timers
 	{
 		STLDeleteAll(apMap->mlstTimers);
-		cContainerListIterator<cLuxEventTimer> it = mlstTimers.GetIterator();
-		while(it.HasNext())
+		for(cLuxEventTimer& savedTimer : mlstTimers)
 		{
-			cLuxEventTimer& savedTimer = it.Next();
-			
 			cLuxEventTimer *pTimer = hplNew(cLuxEventTimer,());
 			*pTimer = savedTimer;
 
@@ -462,7 +440,7 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap, const cLuxScriptState *apState)
 	//Log("---Checking callbacks!\n");
 	{
 		STLDeleteAll(apMap->mlstUseItemCallbacks);
-		for(size_t i=0; i<mvUseItemCallbacks.Size(); ++i)
+		for(size_t i=0; i<mvUseItemCallbacks.size(); ++i)
 		{
 			cLuxUseItemCallback *pCallback = hplNew(cLuxUseItemCallback, ());
 			*pCallback = mvUseItemCallbacks[i];

@@ -93,7 +93,7 @@ float3 safeN(float3 x, float3 fallback)
 V vsMain(I x, uint drawInst:SV_InstanceID, uint baseInst:SV_StartInstanceLocation)
 {
     uint id=drawInst+baseInst; UniformObject o=BINDLESS_SCENE_OBJECTS(id);
-    x.p += forceFieldOffset(o,mul(o.modelMat,float4(x.p,1)).xyz);
+    x.p += vertexMotionOffset(o,x.p,x.uv.xy,false);
     float3 pW=mul(o.modelMat,float4(x.p,1)).xyz;
     float3x3 modelLinear=(float3x3)o.modelMat;
     float3x3 normalW=transpose((float3x3)o.invModelMat);
@@ -134,8 +134,9 @@ bool standardTranslucentLitDiffuse(TranslucentMaterial m)
 // unshadowed: the ray-traced pass's translucentDiffuseLighting without the
 // shadow ray.
 // Push reflectionOnly bit 8: LightGridBuildPass filled the world light grid
-// this frame (cStandardTranslucentPass::SetLightGridBuilt).
+// this frame (cStandardTranslucentPass::SetLightGrid).
 static const uint kTransPushLightGrid=1u<<8u;
+static const uint kTransPushCascadeLights=1u<<9u; // the cascades' lists instead
 // Packed grid light id: top 2 bits type, low 30 bits slot (Scene.slang
 // packLightId; same constants as StandardLightResolve.h).
 static const uint kTransLightSlotBits=30u;
@@ -154,7 +155,7 @@ float3 transLighting(float3 p,float3 n,float footprint)
     LightSample ls;
     // Debug bit 3 (cost probe): no direct light at all.
     const bool noDirect=((gPushConstants.reflectionOnly>>1)&8u)!=0u;
-    // Local lights through the world light grid, as the opaque resolve does:
+    // Local lights through the frame's light grid, as the opaque resolve does:
     // only the lights whose reach touches this cell. A saturated cell, or a
     // point outside the grid, takes every light, so the sum is exact.
     const int3 gridCell=gridCellPos(p,gPerFrame.lightGridOriginW,kLightGridUnit);
@@ -168,6 +169,14 @@ float3 transLighting(float3 p,float3 n,float footprint)
         gridCount=min(lightGridUnpackCount(packed),kLightsPerCellMax);
         useGrid=!lightGridUnpackSaturated(packed);
     }
+    const bool cascadeLists=(gPushConstants.reflectionOnly&kTransPushCascadeLights)!=0u;
+    RcLightList cascadeList={};
+    if(cascadeLists)
+    {
+        cascadeList=rcLightList(p,0u);
+        gridCount=cascadeList.count;
+        useGrid=!cascadeList.full;
+    }
     if(noDirect)
     {
     }
@@ -175,9 +184,21 @@ float3 transLighting(float3 p,float3 n,float footprint)
     {
         for(uint k=0u;k<gridCount;++k)
         {
-            const uint id=BINDLESS_LIGHT_GRID_LIST(gridFlat*kLightsPerCellMax+k);
-            const uint slot=id&((1u<<kTransLightSlotBits)-1u);
-            const uint type=id>>kTransLightSlotBits;
+            uint slot,type;
+            if(cascadeLists)
+            {
+                // An index over points, spots, areas.
+                const uint index=cascadeList.at(k);
+                const uint np=gPerFrame.pointLightCount,ns=gPerFrame.spotLightCount;
+                type=index<np?kTransLightTypePoint:index<np+ns?kTransLightTypeSpot:kTransLightTypeArea;
+                slot=index-(index<np?0u:index<np+ns?np:np+ns);
+            }
+            else
+            {
+                const uint id=BINDLESS_LIGHT_GRID_LIST(gridFlat*kLightsPerCellMax+k);
+                slot=id&((1u<<kTransLightSlotBits)-1u);
+                type=id>>kTransLightSlotBits;
+            }
             if(type==kTransLightTypePoint){PointLight l=gPointLights[slot];TRANS_SHADE_LIGHT(l)}
             else if(type==kTransLightTypeSpot){SpotLight l=gSpotLights[slot];TRANS_SHADE_LIGHT(l)}
             else if(type==kTransLightTypeArea){RectLight l=gAreaLights[slot];TRANS_SHADE_LIGHT(l)}
@@ -355,7 +376,8 @@ float4 psMain(V v):SV_TARGET0
     // SOMA lights the reflection with the object's light probe
     // (vReflectionColor.xyz *= vEnvMapLit): a dark room dims its glass.
     env*=probeLight;
-    const float focus=translucentFocusWeight(-v.viewPos.z,gPushConstants.focusEnd,gPushConstants.focusScale);
+    const float focus=(cfg&kMaterialFlagIgnoresDepthOfField)!=0u?1.0f
+        :translucentFocusWeight(-v.viewPos.z,gPushConstants.focusEnd,gPushConstants.focusScale);
     if((gPushConstants.reflectionOnly&1u)!=0u)
     {
         // Legacy UseIlluminationTrans pass: the object is drawn again with
@@ -402,8 +424,9 @@ float4 psMain(V v):SV_TARGET0
             float2 dir=standardTranslucentRefractionDirection(v,m,cfg,n);
             // Legacy distance falloff; view-space +Y is up while texture V
             // grows down under the flipped viewport.
-            float invDist=min(1.0f/max(-v.viewPos.z,1.0e-3f),10.0f);
-            uv+=float2(dir.x,-dir.y)*m.refractionScale*invDist;
+            float invDist=min(1.0f/max(-v.viewPos.z,1.0e-3f),3.0f);
+            const float bend=(cfg&kMaterialFlagRefractionAlphaBlend)!=0u?saturate(source.a*opacity):1.0f;
+            uv+=float2(dir.x,-dir.y)*m.refractionScale*invDist*bend;
             if(!all(isfinite(uv))||any(uv<float2(0))||any(uv>float2(1)))
                 uv=undistortedUV;
             else if((cfg&kMaterialFlagUseRefractionEdgeCheck)!=0u)

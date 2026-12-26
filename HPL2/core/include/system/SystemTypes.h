@@ -21,6 +21,8 @@
 #define HPL_SYSTEM_TYPES_H
 
 #include <algorithm>
+#include <functional>
+#include <map>
 #include <stdio.h>
 #include <string>
 #include <set>
@@ -28,7 +30,7 @@
 
 #pragma warning( disable : 4996 ) //disable unsafe warning!
 
-#include "system/Container.h"
+#include "system/MemoryManager.h"
 
 namespace hpl {
 
@@ -494,7 +496,7 @@ namespace hpl {
 	//--------------------------------------------------------
 
 	template <class T, class CONT, class IT>
-	class cSTLMapIterator : public iContainerIterator
+	class cSTLMapIterator
 	{
 	public:
 		///////////////////////////
@@ -511,20 +513,6 @@ namespace hpl {
 		{
 			return mIt != mpCont->end();
 		}
-
-		void* NextPtr()
-		{
-			if(mIt == mpCont->end())
-				return NULL;
-			else
-			{
-				T& temp = mIt->second;
-				mIt++;
-				return &temp;
-			}
-		}
-
-		///////////////////////////
 
 		T Next()
 		{

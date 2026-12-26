@@ -270,7 +270,6 @@ function link_engine(target_layout, product)
     end
     link_sdl3(dependency_product)
     link_openal(dependency_product)
-    link_nrd(target_layout, dependency_product)
     link_fsr(target_layout, dependency_product)
     link_xess(target_layout, dependency_product)
     if target_layout == "tests" then

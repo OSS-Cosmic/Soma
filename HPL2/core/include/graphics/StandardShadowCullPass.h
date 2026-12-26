@@ -103,8 +103,7 @@ private:
 // as arguments. It always needs INDIRECT + SHADER_RESOURCE_STORAGE usage, which
 // on D3D12 forces a device-local (DEFAULT-heap) resource: ALLOW_UNORDERED_ACCESS
 // is illegal on an upload heap, so the kernel cannot write a host-mapped one.
-// Shared by the Standard and Hybrid renderers; implemented in
-// StandardRenderer.cpp.
+// Implemented in StandardRenderer.cpp.
 //
 // Two shapes, selected by `hostWritten` at Create:
 //

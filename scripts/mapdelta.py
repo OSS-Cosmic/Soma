@@ -1330,6 +1330,7 @@ class RetailContent:
 
 def command_diff(args):
     written, skipped, unchanged = [], [], 0
+    malformed_same = []
     only_modified, only_base, kept_overlays = [], [], []
     report_patches = []
 
@@ -1360,8 +1361,15 @@ def command_diff(args):
                                   target=relative.replace(os.sep, "/"),
                                   witness=not args.no_witness)
         except DeltaError as e:
-            skipped.append((relative, str(e)))
-            continue
+            # A file expat cannot read but that is byte-for-byte the base file has
+            # no edits to record (two retail .ent files ship malformed).
+            if (not relative.lower().endswith(".hpm")
+                    and filecmp.cmp(base_path, modified_path, shallow=False)):
+                malformed_same.append(relative)
+                root, ops = None, 0
+            else:
+                skipped.append((relative, str(e)))
+                continue
 
         out_path = delta_path_for(relative, args.out)
         # apply and deploy.sh leave a map as it is and install its delta beside
@@ -1548,7 +1556,8 @@ def command_diff(args):
         "installed_overlays_kept": slash(kept_overlays),
         "game_files_refused": slash(refused),
         "missing_from_modified": slash(only_base),
-        "unchanged_malformed_files": slash(relative for relative, _ in skipped),
+        "unchanged_malformed_files": slash(malformed_same),
+        "skipped_files": slash(relative for relative, _ in skipped),
     }
     os.makedirs(args.out, exist_ok=True)
     with open(os.path.join(args.out, REPORT_NAME), "w", encoding="utf-8") as f:

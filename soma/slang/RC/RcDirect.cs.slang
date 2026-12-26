@@ -23,7 +23,8 @@ import RC.RcCommon;
 [vk::binding(64, 2)] Texture2D<uint> gRcDirectIdsPrev;
 [vk::binding(65, 2)] Texture2DArray<float4> gRcDirectPrev;
 // x: view depth (0: no surface), y, z: history length of the two local
-// lights, w: of the directional lights. Layer 1 x: of the rest ray.
+// lights, w: of the directional lights. Layer 1 x: of the rest ray, y, z:
+// rcDirectSunFaces of the surface.
 [vk::binding(66, 2)] Texture2DArray<float4> gRcDirectMetaPrev;
 [vk::binding(67, 2)] RWTexture2DArray<float4> gRcDirectOut;
 [vk::binding(68, 2)] RWTexture2DArray<float4> gRcDirectMetaOut;
@@ -107,7 +108,7 @@ float2 rcDirectSunFaces(RcSurface s)
 {
     float2 faces = float2(0);
     for (uint d = 0; d < kRcVisSuns; ++d)
-        if (s.valid && d < gPerFrame.directionalLightCount && dot(s.normal, -gDirectionalLights[d].direction) > 0.0f)
+        if (s.valid && d < gPerFrame.directionalLightCount && (s.twoSided || dot(s.normal, -gDirectionalLights[d].direction) > 0.0f))
             faces[d] = 1.0f;
     return faces;
 }
@@ -128,6 +129,7 @@ float rcDirectPick(uint2 pixel)
 // sample sits.
 float rcDirectSunRay(RcSurface s, DirectionalLight l, LightSample ls, float2 u)
 {
+    s = rcFaceLight(s, ls.dir);
     float cr = clamp(l.cosAngularRadius, 1.0e-3f, 1.0f);
     float radius = ls.distance * sqrt(max(1.0f - cr * cr, 0.0f)) / cr;
     return rcTriangleVisibility(s, ls, l.radius, radius, u, l.excludeList);
@@ -139,6 +141,7 @@ float rcDirectSunRay(RcSurface s, DirectionalLight l, LightSample ls, float2 u)
 // with no size keeps a narrow disk.
 float rcDirectRay(RcSurface s, RcVisLight l, uint2 pixel)
 {
+    s = rcFaceLight(s, l.ls.dir);
     uint np = gPerFrame.pointLightCount, ns = gPerFrame.spotLightCount;
     if (l.id >= kRcDirectSunId)
         return rcDirectSunRay(s, gDirectionalLights[l.id - kRcDirectSunId], l.ls,
@@ -228,7 +231,7 @@ void rcDirectTrace(uint3 id : SV_DispatchThreadID)
         {
             DirectionalLight l = gDirectionalLights[d];
             if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position, gRc.baseInterval, ls) &&
-                dot(s.normal, ls.dir) > 0.0f && !rcDirectSettled(prior, kRcDirectNone, d, lit))
+                dot(rcFaceLight(s, ls.dir).normal, ls.dir) > 0.0f && !rcDirectSettled(prior, kRcDirectNone, d, lit))
                 rays |= 1u << (kRcDirectLights + d);
         }
         if (lit) bits |= 1u << (kRcDirectLights + d);
@@ -329,11 +332,12 @@ void rcDirectTemporal(uint3 id : SV_DispatchThreadID)
     mean = select(meanWeight > 0.0f, mean / max(meanWeight, 1.0f), raw);
     // Nor has this pixel: it takes its neighbours', so its history stays
     // harmless to pixels that reproject onto it.
-    raw.zw = lerp(mean.zw, raw.zw, rcDirectSunFacesAt(id.xy, word));
+    float2 sunFaces = rcDirectSunFacesAt(id.xy, word);
+    raw.zw = lerp(mean.zw, raw.zw, sunFaces);
     restMean = restMeanWeight > 0.0f ? restMean / restMeanWeight : rawRest;
 
     float4 history = float4(0), weight = float4(0);
-    float3 length = float3(0);
+    float4 length = float4(0);
     float restHistory = 0.0f, restLength = 0.0f, restWeight = 0.0f;
     if (gRc.historyWeight > 0)
     {
@@ -364,30 +368,37 @@ void rcDirectTemporal(uint3 id : SV_DispatchThreadID)
                 length[k] += w * meta[1u + j];
                 weight[k] += w;
             }
-            history.zw += w * old.zw;
-            length.z += w * meta.w;
-            weight.zw += w;
+            // A surface that faced away from a directional light has no answer
+            // to hand on: the wall round the corner is at the same depth.
+            float4 metaRest = gRcDirectMetaPrev.Load(int4(q, 1, 0));
+            float2 lent = w * metaRest.yz;
+            history.zw += lent * old.zw;
+            length.zw += lent * meta.w;
+            weight.zw += lent;
             if (restOn)
             {
                 restHistory += w * gRcDirectPrev.Load(int4(q, 1, 0)).x;
-                restLength += w * gRcDirectMetaPrev.Load(int4(q, 1, 0)).x;
+                restLength += w * metaRest.x;
                 restWeight += w;
             }
         }
     }
 
     float4 result = raw;
-    float3 len = float3(1);
+    float4 len = float4(1);
     for (uint k = 0; k < 4u; ++k)
     {
-        uint l = min(k, 2u);
         if (!(weight[k] > 0.05f)) continue;
-        len[l] = min(length[l] / weight[k] + 1.0f, kRcDirectHistoryMax);
+        len[k] = min(length[k] / weight[k] + 1.0f, kRcDirectHistoryMax);
         float held = clamp(history[k] / weight[k], mean[k] - kRcDirectFollow, mean[k] + kRcDirectFollow);
-        result[k] = lerp(held, raw[k], 1.0f / len[l]);
+        result[k] = lerp(held, raw[k], 1.0f / len[k]);
     }
+    // The directional lights share one stored length: the shorter of those
+    // the surface faces.
+    float2 sunLen = select(sunFaces > 0.0f, len.zw, float2(kRcDirectHistoryMax));
+    float sunLength = any(sunFaces > 0.0f) ? min(sunLen.x, sunLen.y) : 1.0f;
     gRcDirectOut[uint3(id.xy, 0u)] = saturate(result);
-    gRcDirectMetaOut[uint3(id.xy, 0u)] = float4(min(abs(mul(gPerFrame.viewMat, float4(s.position, 1)).z), 65504.0f), len);
+    gRcDirectMetaOut[uint3(id.xy, 0u)] = float4(min(abs(mul(gPerFrame.viewMat, float4(s.position, 1)).z), 65504.0f), len.xy, sunLength);
 
     // The rest ray: one value for every light without a slot, so nothing to
     // match by light. Off: lit, and no trust, so the resolve keeps the lobe.
@@ -408,7 +419,7 @@ void rcDirectTemporal(uint3 id : SV_DispatchThreadID)
     }
     gRcDirectOut[uint3(id.xy, 1u)] = float4(saturate(rest), saturate(restLen / kRcDirectRestTrust),
                                          gRcDirectShare.Load(int3(id.xy, 0)).xy);
-    gRcDirectMetaOut[uint3(id.xy, 1u)] = float4(restLen, 0, 0, 0);
+    gRcDirectMetaOut[uint3(id.xy, 1u)] = float4(restLen, sunFaces, 0);
 }
 
 [shader("compute")]

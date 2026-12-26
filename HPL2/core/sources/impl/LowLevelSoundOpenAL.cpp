@@ -404,7 +404,6 @@ namespace hpl {
 		//for ( int i = 0; i < OAL_ pDeviceInfo->vsExtensions->size(); ++i )
 			//Log(" \t%s\n", (*pDeviceInfo->vsExtensions)[i].c_str());
 
-		#ifdef _WIN32
 		if(abUseEnvAudio)
 		{
 			mbEnvAudioEnabled = OAL_Info_IsEFXActive();
@@ -416,13 +415,13 @@ namespace hpl {
 				OAL_EffectSlot_SetAutoAdjust(0, false);
 
 				SetEnvVolume(1.0f);
+				SetReverb(cSoundReverb()); // Silent until the game sets one
 
 				HPL_Info("System", "  Setting up Environmental Audio...Success.");
 			}
 			else
 				HPL_Info("System", "  Setting up Environmental Audio...Failed.");
 		}
-		#endif
 			      
 				
 		//Default listener settings.
@@ -466,6 +465,32 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 	
+	void cLowLevelSoundOpenAL::SetReverb(const cSoundReverb& r)
+	{
+		if(!mbEnvAudioEnabled) return;
+
+		// The ranges of the EAX reverb effect
+		OAL_Effect_Reverb_SetDensity(mpEffect, cMath::Clamp(r.mfDensity, 0.0f, 1.0f));
+		OAL_Effect_Reverb_SetDiffusion(mpEffect, cMath::Clamp(r.mfDiffusion, 0.0f, 1.0f));
+		OAL_Effect_Reverb_SetGain(mpEffect, cMath::Clamp(r.mfGain, 0.0f, 1.0f));
+		OAL_Effect_Reverb_SetGainHF(mpEffect, cMath::Clamp(r.mfGainHF, 0.0f, 1.0f));
+		OAL_Effect_Reverb_SetGainLF(mpEffect, cMath::Clamp(r.mfGainLF, 0.0f, 1.0f));
+		OAL_Effect_Reverb_SetDecayTime(mpEffect, cMath::Clamp(r.mfDecayTime, 0.1f, 20.0f));
+		OAL_Effect_Reverb_SetDecayHFRatio(mpEffect, cMath::Clamp(r.mfDecayHFRatio, 0.1f, 2.0f));
+		OAL_Effect_Reverb_SetDecayLFRatio(mpEffect, cMath::Clamp(r.mfDecayLFRatio, 0.1f, 2.0f));
+		OAL_Effect_Reverb_SetReflectionsGain(mpEffect, cMath::Clamp(r.mfReflectionsGain, 0.0f, 3.16f));
+		OAL_Effect_Reverb_SetReflectionsDelay(mpEffect, cMath::Clamp(r.mfReflectionsDelay, 0.0f, 0.3f));
+		OAL_Effect_Reverb_SetLateReverbGain(mpEffect, cMath::Clamp(r.mfLateGain, 0.0f, 10.0f));
+		OAL_Effect_Reverb_SetLateReverbDelay(mpEffect, cMath::Clamp(r.mfLateDelay, 0.0f, 0.1f));
+		OAL_Effect_Reverb_SetModulationTime(mpEffect, cMath::Clamp(r.mfModulationTime, 0.04f, 4.0f));
+		OAL_Effect_Reverb_SetModulationDepth(mpEffect, cMath::Clamp(r.mfModulationDepth, 0.0f, 1.0f));
+		OAL_Effect_Reverb_SetHFReference(mpEffect, cMath::Clamp(r.mfHFReference, 1000.0f, 20000.0f));
+		OAL_Effect_Reverb_SetLFReference(mpEffect, cMath::Clamp(r.mfLFReference, 20.0f, 1000.0f));
+		OAL_EffectSlot_AttachEffect(0, (cOAL_Effect*)mpEffect); // The slot copies the settings
+	}
+
+	//-----------------------------------------------------------------------
+
 	iSoundEnvironment* cLowLevelSoundOpenAL::LoadSoundEnvironment(const tString &asFilePath)
 	{
 		if (!mbEnvAudioEnabled)

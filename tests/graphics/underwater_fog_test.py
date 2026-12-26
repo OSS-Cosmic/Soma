@@ -33,6 +33,7 @@ void probe()
 DRIVER = """
 #include "probe.cpp"
 #include <cassert>
+#include <cmath>
 int main() {
     Vector<float, 4> values[4]{};
     GlobalParams_0 params{};

@@ -89,8 +89,8 @@ public:
 	float mfLookAtDelay = 0;
 	float mfLookAtDelayCount = -1;
 
-	cContainerVec<cLuxEntityConnection_SaveData> mvConnections;
-	cContainerList<cLuxCollideCallback_SaveData> mlstCollideCallbacks;
+	std::vector<cLuxEntityConnection_SaveData> mvConnections;
+	std::vector<cLuxCollideCallback_SaveData> mlstCollideCallbacks;
 
 	virtual iLuxEntity* CreateEntity(cLuxMap *apMap)=0;
 };
@@ -180,6 +180,10 @@ public:
 	void SetIsSaved(bool abX){ mbIsSaved = abX;}
 	bool IsSaved(){ return mbIsSaved;}
 	bool GetDestroyMe(){ return mbDestroyMe;}
+
+	/** Retail iLuxEntity::BlocksLineOfSight: "true"/"always", "false"/"off" or "MaterialBased". */
+	eLuxBlocksLineOfSight GetBlocksLineOfSight() const { return mBlocksLineOfSight; }
+	void SetBlocksLineOfSight(const tString& asValue);
 
 	void SetInteractionDisabled(bool abX){ mbInteractionDisabled = abX; }
 	bool GetInteractionDisabled(){ return mbInteractionDisabled; }
@@ -314,6 +318,7 @@ protected:
 	int mlID;
 
 	bool mbInteractionDisabled;
+	eLuxBlocksLineOfSight mBlocksLineOfSight = eLuxBlocksLineOfSight_MaterialBased;
 
 	int mlParentType;
 	int mlParentId;

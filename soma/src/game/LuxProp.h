@@ -161,23 +161,23 @@ public:
 	int mlCurrentNonLoopAnimIndex;
 	tString msAnimCallback;
 
-	cContainerVec<cLuxProp_AttachedProp> mvAttachedProps;
+	std::vector<cLuxProp_AttachedProp> mvAttachedProps;
 
-	cContainerVec<cLuxPropConnectedProp> mvConnectedProps;
+	std::vector<cLuxPropConnectedProp> mvConnectedProps;
 
 	////////////////
 	//Data
 	cEngineMeshEntity_SaveData mMeshEntity;
 
-	cContainerVec<cEngineBody_SaveData> mvBodies;
-	cContainerVec<cEngineJoint_SaveData> mvJoints;
-	cContainerVec<cEnginePS_SaveData> mvPS;
-	cContainerVec<cEngineBeam_SaveData> mvBeams;
-	cContainerVec<cEngineLight_SaveData> mvLights;
-	cContainerVec<cEngineSound_SaveData> mvSounds;
-	cContainerVec<cEngineBillboard_SaveData> mvBillboards;
+	std::vector<cEngineBody_SaveData> mvBodies;
+	std::vector<cEngineJoint_SaveData> mvJoints;
+	std::vector<cEnginePS_SaveData> mvPS;
+	std::vector<cEngineBeam_SaveData> mvBeams;
+	std::vector<cEngineLight_SaveData> mvLights;
+	std::vector<cEngineSound_SaveData> mvSounds;
+	std::vector<cEngineBillboard_SaveData> mvBillboards;
 
-	cContainerVec<iLuxInteractConnection_SaveData*> mvInteractConnections;
+	std::vector<iLuxInteractConnection_SaveData*> mvInteractConnections;
 
 	////////////////
 	//Methods
@@ -325,6 +325,12 @@ public:
 	/** Removes the prop and, as it goes, puts its broken version in place. */
 	void Break();
 
+	/** Puts the physical state of this prop on apTo, the same prop in another map. */
+	void TransferTo(iLuxProp *apTo, const cMatrixf &a_mtxOldToNew);
+	/** Whether the prop follows the player through a transfer area to the next map. */
+	void SetAllowMapTransfer(bool abX) { mbAllowMapTransfer = abX; }
+	bool GetAllowMapTransfer() const { return mbAllowMapTransfer; }
+
 	void SetDisableCollisionUntilOutSidePlayer(bool abX);
 	void EnableCharCollisionUntilStopped();
 	void EnableBodyCollisionCallback();
@@ -337,19 +343,24 @@ private:
 	void DoBreakActions();
 	std::unique_ptr<cLuxPropBreakData> mpBreakData; // NULL: cannot break
 	bool mbDisableBreakable = false; // breaking only removes the prop
+	bool mbAllowMapTransfer = true;
 	bool mbBroken = false;
 	tString msBreakCallback;
 	std::atomic<bool> mbBreakPending{false};
 	bool mbCharCollisionUntilStopped = false;
 public:
 
-	/** HPL3 Entity_AttachToEntity: static bodies follow apParentBody (a prop's main body or an area body). */
+	/** HPL3 Entity_AttachToEntity: static bodies follow apParentBody (a prop's main body or an area body).
+	    NULL follows GetParentAttachMatrixOf(apParent), for parents without a physics body. */
 	void AttachToParentBody(iLuxEntity *apParent, iPhysicsBody *apParentBody, bool abUseRotation, bool abSnapToParent, bool abLocked=true);
 	void DetachFromParent();
 	virtual void AfterWorldLoad();
 	static iPhysicsBody* GetParentAttachBodyOf(iLuxEntity *apParent);
 	/** Body of apParent named asBodyName (exact or "<entity>_<asBodyName>"); empty name gives GetParentAttachBodyOf. */
 	static iPhysicsBody* FindParentAttachBody(iLuxEntity *apParent, const tString &asBodyName);
+	/** Transform something attached to apParent follows: that body's, or for a prop with no
+	    physics bodies (and no body name) its character body's position and heading, else its mesh's. */
+	static bool GetParentAttachMatrixOf(iLuxEntity *apParent, const tString &asBodyName, cMatrixf &a_mtxOut);
 	/** The same with "Player" (character body) or "Camera" as parent; false for any other name. */
 	/** Puts the bodies where the parent is now, moving an attached parent first. */
 	void UpdateParentAttach();
@@ -396,6 +407,8 @@ public:
 	bool GetGlobalSpaceAnimationActive() const { return mbGlobalSpaceAnimation; }
 	/** The animation started last by PlayAnimation (or its transition), -1 if none (retail iLuxEntity +0x3f8). */
 	int GetCurrentAnimIndex() const { return mlLastAnimIndex; }
+	/** Fades out the sound a PlayLoopSound animation event started. */
+	void StopLoopAnimationSound();
 	bool HasPendingAnimation() const { return mlTransitionAnimIndex >= 0 || mlCurrentNonLoopAnimIndex >= 0; }
 	/** Forgets the current animation, as retail iLuxEntity::StopAllAnimations does. */
 	void ClearCurrentAnim()
@@ -526,6 +539,7 @@ protected:
 	void SetupParentAttachOffsets(bool abSnapToParent, bool abLocked);
 
 	void UpdateAnimation(float afTimeStep);
+	void UpdateAnimationEvents();
 
 	void SetupEffectData();
 	void UpdateEffectFading(float afTimeStep);
@@ -583,6 +597,7 @@ protected:
 
 	tString msMoveLinearCallback;
 	bool mbMoveLinearCallbackReady = false;
+	bool mbMoveLinearArrived = false;	// speed is cleared on the next update unless a new move started
 	tString msMoveAngularCallback;
 	bool mbMoveAngularCallbackReady = false;
 	bool mbIsDoor = false;
@@ -614,6 +629,10 @@ protected:
 
 	// Last animation started (looping or not): previous animation for transitions.
 	int mlLastAnimIndex = -1;
+	// Sound of the last PlayLoopSound event. Not saved: the next event restarts it.
+	cSoundEntity *mpLoopAnimSound = NULL;
+	int mlLoopAnimSoundID = -1;
+	tString msLoopAnimSound;
 	// Target waiting for its transition animation to finish (-1: none).
 	int mlTransitionAnimIndex = -1;
 	int mlTransitionTargetIndex = -1;
@@ -645,6 +664,8 @@ protected:
 	bool mbParentAttachUseRotation;
 	bool mbParentAttachResolved;
 	iPhysicsBody *mpParentAttachBody;
+	int mlParentAttachId = -1; // the parent, unless it is the player
+	tString msParentAttachSocket; // map attachment to a socket of the parent's mesh
 	bool mbParentAttachToPlayer = false; // msParentAttachEntity is "Player" or "Camera"
 	bool mbUpdatingParentAttach = false;
 	bool mbParentAttachLocked = true; // false: moving the prop itself changes its offset

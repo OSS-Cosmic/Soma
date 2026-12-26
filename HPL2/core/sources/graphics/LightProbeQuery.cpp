@@ -48,7 +48,7 @@ static_assert(kLightProbeSampleCount > 0u && kLightProbeSampleCount <= 1024u &&
 // Scalar layout: probeBase, probeCount.
 static_assert(
     sizeof(cLightProbeQuery::cPushConstants) == sizeof(uint32_t) * 2,
-    "cPushConstants must match LightProbePC in LightProbePass.cs.slang");
+    "cPushConstants must match RcProbePush in RcProbeCommon.h");
 
 // packLightId in Scene.slang: top 2 bits type, low 30 bits the light's stable
 // per-type GPU slot. Mirrored here so the exclusion list the probe compares
@@ -112,15 +112,15 @@ void cLightProbeQuery::Init(RIDevice *apDevice) {
   for (size_t i = 0; i < mvSlots.size(); ++i) {
     cFrameSlot &slot = mvSlots[i];
 
-    // Read-only on the GPU: LightProbePass.cs declares gProbeRequests as a
+    // Read-only on the GPU: RcProbeCommon.h declares gProbeRequests as a
     // StructuredBuffer (t#), never an RWStructuredBuffer. Asking only for
     // SHADER_RESOURCE is what keeps this host-mapped on D3D12, whose upload
     // heaps cannot carry UAV flags -- RID3D12Buffer.cpp rejects
     // HOST_UPLOAD + SHADER_RESOURCE_STORAGE outright. Both flags map to
     // VK_BUFFER_USAGE_STORAGE_BUFFER_BIT on Vulkan (RIVK.h), so this is a no-op
     // there, and RIProgram picks SRV vs UAV from the reflected register class
-    // rather than the descriptor type, so the binding side in
-    // cHybridRenderer::Draw is unchanged on both backends.
+    // rather than the descriptor type, so the binding side is
+    // the same on both backends.
     RIBufferDesc reqDesc = {};
     reqDesc.size = lRequestSize;
     reqDesc.usage = RI_BUFFER_USAGE_SHADER_RESOURCE;

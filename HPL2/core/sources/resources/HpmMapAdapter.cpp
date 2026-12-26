@@ -226,7 +226,7 @@ namespace hpl {
 			if(asTrack == "StaticObject" && sType == "StaticObject")
 			{
 				pCopy = CloneInto(aOut, apObj, aOut.mpStaticObjects);
-				DeleteChildren(pCopy, "Pose");
+				// <Pose> is kept: the world loader bakes it into the static geometry.
 				RemapIndex(pCopy, "FileIndex", avStaticMap, aStats);
 				++aStats.mlStaticObjects;
 			}

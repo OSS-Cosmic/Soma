@@ -57,6 +57,9 @@ namespace hpl {
 		virtual cMaterial *GetMaterial()=0;
 		virtual cVertexBuffer* GetVertexBuffer()=0;
 
+		// False for ordinary meshes. Instanced objects are drawn two-sided.
+		virtual bool GetInstanceDraw(cRenderableInstanceDraw& aDraw) const { return false; }
+
 		virtual bool CollidesWithBV(cBoundingVolume *apBV);
 		virtual bool CollidesWithFrustum(cFrustum *apFrustum);
 

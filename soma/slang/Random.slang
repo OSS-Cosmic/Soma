@@ -31,7 +31,7 @@ public float2 blueNoise2(uint2 pixel, uint frame, uint dim)
 }
 
 // Concentric (low-distortion) unit-disk map of two [0,1) samples. Lives here as a
-// shared sampling util so both the soft-shadow path (DiffuseShading) and the
+// shared sampling util so both the soft-shadow path and the
 // per-light source sampling (ILight) can use it.
 public float2 concentricDiskSample(float2 u)
 {

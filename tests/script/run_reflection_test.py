@@ -259,6 +259,22 @@ def main():
         ("GLOBAL", "void cLux_GetTextCatAndEntryFromString("),
         ("cLuxArea", "void SetForceLookAtCheck("),
         ("cScriptStringSet", "int Count("),
+        # Map transfers, tentacles, and materials and text boxes made by scripts.
+        ("GLOBAL", "void cLux_PreloadMap("),
+        ("GLOBAL", "bool cLux_IsStreamingMap("),
+        ("GLOBAL", "cLuxMap@ cLux_GetPreloadMap("),
+        ("GLOBAL", "bool cLux_MapChangeIsTransfer("),
+        ("cLuxProp", "void SetAllowMapTransfer("),
+        ("cWorld", "iRopeEntity@ CreateRopeEntity("),
+        ("cWorld", "void DestroyRopeEntity("),
+        ("iRopeEntity", "void SetMaterial("),
+        ("iRopeEntity", "void SetScriptableIsSaved("),
+        ("iPhysicsRope", "void SetPhysicsActive("),
+        ("iPhysicsRope", "void UpdateConstraints("),
+        ("iPhysicsRope", "cVerletParticle@ GetParticle("),
+        ("GLOBAL", "cMaterial@ cResources_CreateMaterial("),
+        ("cSubMeshEntity", "void SetCustomMaterial("),
+        ("cGuiSet", "cWidgetTextBox@ CreateWidgetTextBox("),
     ):
         prefix = "" if owner == "GLOBAL" else owner + "::"
         if (not any(line.startswith(f"{owner} {signature}") for line in api)

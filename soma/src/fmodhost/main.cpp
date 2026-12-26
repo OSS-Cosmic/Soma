@@ -144,6 +144,7 @@ struct Api
 	FMOD_RESULT (*EventSystem_Update)(void*) = nullptr;
 	FMOD_RESULT (*EventSystem_Set3DListenerAttributes)(void*, int, const Vec3*, const Vec3*, const Vec3*, const Vec3*) = nullptr;
 	FMOD_RESULT (*EventSystem_GetSystemObject)(void*, void**) = nullptr;
+	FMOD_RESULT (*EventSystem_SetReverbProperties)(void*, const ReverbProperties*) = nullptr;
 	FMOD_RESULT (*Event_Start)(void*) = nullptr;
 	FMOD_RESULT (*Event_Stop)(void*, int) = nullptr;
 	FMOD_RESULT (*Event_GetState)(void*, unsigned*) = nullptr;
@@ -155,6 +156,13 @@ struct Api
 	FMOD_RESULT (*Event_GetParameterByIndex)(void*, int, void**) = nullptr;
 	FMOD_RESULT (*EventParameter_SetValue)(void*, float) = nullptr;
 	FMOD_RESULT (*EventParameter_GetInfo)(void*, int*, char**) = nullptr;
+	FMOD_RESULT (*Event_GetCategory)(void*, void**) = nullptr;
+	FMOD_RESULT (*EventCategory_GetInfo)(void*, int*, char**) = nullptr;
+	FMOD_RESULT (*EventCategory_GetParentCategory)(void*, void**) = nullptr;
+	FMOD_RESULT (*EventCategory_GetChannelGroup)(void*, void**) = nullptr;
+	FMOD_RESULT (*ChannelGroup_AddDSP)(void*, void*, void**) = nullptr;
+	FMOD_RESULT (*Event_SetPitch)(void*, float, int) = nullptr;
+	FMOD_RESULT (*Event_SetReverbProperties)(void*, const EventReverbProperties*) = nullptr;
 	FMOD_RESULT (*System_CreateDSPByType)(void*, int, void**) = nullptr;
 	FMOD_RESULT (*System_AddDSP)(void*, void*, void**) = nullptr;
 	FMOD_RESULT (*DSP_SetParameter)(void*, int, float) = nullptr;
@@ -240,6 +248,14 @@ struct Api
 			Get(pEvent, ChannelGroup_GetPitch, "FMOD_ChannelGroup_GetPitch") &&
 			Get(pEvent, ChannelGroup_SetPitch, "FMOD_ChannelGroup_SetPitch");
 		if(bPitch) mlMask |= kHello_Pitch;
+		if(Get(pEvent, EventSystem_SetReverbProperties, "FMOD_EventSystem_SetReverbProperties")) mlMask |= kHello_Reverb;
+		if(Get(pEvent, Event_GetCategory, "FMOD_Event_GetCategory") &&
+			Get(pEvent, EventCategory_GetInfo, "FMOD_EventCategory_GetInfo") &&
+			Get(pEvent, EventCategory_GetParentCategory, "FMOD_EventCategory_GetParentCategory") &&
+			Get(pEvent, EventCategory_GetChannelGroup, "FMOD_EventCategory_GetChannelGroup") &&
+			Get(pEvent, ChannelGroup_AddDSP, "FMOD_ChannelGroup_AddDSP")) mlMask |= kHello_Category;
+		if(Get(pEvent, Event_SetPitch, "FMOD_Event_SetPitch")) mlMask |= kHello_EventPitch;
+		if(Get(pEvent, Event_SetReverbProperties, "FMOD_Event_SetReverbProperties")) mlMask |= kHello_EventReverb;
 	}
 };
 
@@ -387,6 +403,30 @@ FMOD_RESULT Dispatch(uint32_t alOp, Reader& r, Writer& aOut)
 		return res;
 	}
 
+	case kOp_Event_GetTopCategory:
+	{
+		void *e = H(r.Get<uint64_t>()); void *p = nullptr; std::string s;
+		FMOD_RESULT res = (gApi.mlMask & kHello_Category) ? GetTopCategory(gApi, e, &p, s) : kErrUnsupported;
+		aOut.Put(U(p));
+		aOut.Str(s.c_str());
+		return res;
+	}
+	case kOp_EventCategory_GetChannelGroup: { void *p = nullptr; FMOD_RESULT res = CALL(EventCategory_GetChannelGroup, H(r.Get<uint64_t>()), &p); aOut.Put(U(p)); return res; }
+	case kOp_ChannelGroup_AddDSP:
+	{
+		void *g = H(r.Get<uint64_t>()); void *d = H(r.Get<uint64_t>()); void *p = nullptr;
+		FMOD_RESULT res = CALL(ChannelGroup_AddDSP, g, d, &p);
+		aOut.Put(U(p));
+		return res;
+	}
+	case kOp_Event_SetPitch: { void *e = H(r.Get<uint64_t>()); float f = r.Get<float>(); int u = r.Get<int32_t>(); return CALL(Event_SetPitch, e, f, u); }
+	case kOp_Event_SetReverbProperties:
+	{
+		void *e = H(r.Get<uint64_t>());
+		EventReverbProperties props = { r.Get<int32_t>(), r.Get<int32_t>(), 0, nullptr };
+		return CALL(Event_SetReverbProperties, e, &props);
+	}
+
 	case kOp_System_CreateDSPByType: { void *s = H(r.Get<uint64_t>()); int t = r.Get<int32_t>(); void *p = nullptr; FMOD_RESULT res = CALL(System_CreateDSPByType, s, t, &p); aOut.Put(U(p)); return res; }
 	case kOp_System_AddDSP:
 	{
@@ -423,6 +463,7 @@ FMOD_RESULT Dispatch(uint32_t alOp, Reader& r, Writer& aOut)
 	}
 	case kOp_System_SetDriver: { void *s = H(r.Get<uint64_t>()); int d = r.Get<int32_t>(); return CALL(System_SetDriver, s, d); }
 	case kOp_System_SetSpeakerMode: { void *s = H(r.Get<uint64_t>()); int m = r.Get<int32_t>(); return CALL(System_SetSpeakerMode, s, m); }
+	case kOp_EventSystem_SetReverbProperties: { void *s = H(r.Get<uint64_t>()); ReverbProperties p = r.Get<ReverbProperties>(); return CALL(EventSystem_SetReverbProperties, s, &p); }
 	case kOp_System_SetDSPBufferSize: { void *s = H(r.Get<uint64_t>()); unsigned l = r.Get<uint32_t>(); int n = r.Get<int32_t>(); return CALL(System_SetDSPBufferSize, s, l, n); }
 	}
 	fprintf(stderr, "SomaFmodHost: unknown request %u\n", alOp);

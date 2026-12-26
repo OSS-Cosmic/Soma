@@ -84,7 +84,7 @@ namespace hpl {
 		{
 			iPhysicsRope *pRope = *it;
 			
-			pRope->UpdateBeforeSimulate(afTimeStep);
+			if(pRope->GetActive()) pRope->UpdateBeforeSimulate(afTimeStep);
 		}
 
 		////////////////////////////////////
@@ -172,7 +172,7 @@ namespace hpl {
 		{
 			iPhysicsRope *pRope = *it;
 
-			pRope->UpdateAfterSimulate(afTimeStep);
+			if(pRope->GetActive()) pRope->UpdateAfterSimulate(afTimeStep);
 		}
 	}
 	

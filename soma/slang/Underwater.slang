@@ -2,10 +2,10 @@
 // Light paths use the unsmoothed distance ramp from deferred_light_frag.
 import PerFrame.resource;
 
-public float fogRamp(float distance, float start, float span, float exponent, bool smoothNear)
+public float fogRamp(float distance, float start, float span, float exponent, bool smoothNear, float noise = 0.0f)
 {
     if (distance <= start || span <= 0.0f) return 0.0f;
-    float x = saturate((distance - start) / span);
+    float x = saturate((distance - start) / span + noise);
     if (smoothNear && x < 0.5f)
         x = lerp(x*x*x*(x*(x*6.0f - 15.0f) + 10.0f), x, 2.0f*x);
     return pow(x, max(exponent, 0.0f));

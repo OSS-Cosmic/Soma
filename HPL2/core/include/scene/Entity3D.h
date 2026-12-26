@@ -24,7 +24,6 @@
 #include "math/MathTypes.h"
 #include "system/SystemTypes.h"
 #include "scene/SceneTypes.h"
-#include "system/Container.h"
 
 #include "math/BoundingVolume.h"
 

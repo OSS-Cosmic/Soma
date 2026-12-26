@@ -224,6 +224,64 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	cMesh* cMeshCreator::CreateGridPlane(const tString& asName, const cVector2f& avSize, float afGridSize, float afTextureTileSize,
+										 const tString& asUpperMaterial, const tString& asLowerMaterial)
+	{
+		// Retail rounds the number of cells up. The cap only guards against broken data.
+		auto cellNum = [&](float afSize){
+			return afGridSize > 0 ? cMath::Clamp((int)(afSize / afGridSize + 0.99f), 1, 512) : 1;
+		};
+		const int lCellsX = cellNum(avSize.x), lCellsZ = cellNum(avSize.y);
+		const float fTileSize = afTextureTileSize > 0 ? afTextureTileSize : 1.0f;
+
+		cMesh *pMesh = hplNew( cMesh, (asName, _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager()) );
+		pMesh->AddReference(); // hand-built mesh: take the one owning reference the entity drops
+
+		for(int side=0; side<2; ++side)
+		{
+			const bool bUpper = side==0;
+			const tString& sMaterial = bUpper ? asUpperMaterial : asLowerMaterial;
+			if(sMaterial == "") continue;
+
+			cVertexBuffer* pVtxBuffer = new cVertexBuffer(eVertexBufferType_Hardware, eVertexBufferDrawType_Tri, eVertexBufferUsageType_Static,
+														  (lCellsX+1)*(lCellsZ+1), lCellsX*lCellsZ*6);
+			pVtxBuffer->CreateElementArray(eVertexBufferElement_Position,eVertexBufferElementFormat_Float,4);
+			pVtxBuffer->CreateElementArray(eVertexBufferElement_Normal,eVertexBufferElementFormat_Float,3);
+			pVtxBuffer->CreateElementArray(eVertexBufferElement_Color0,eVertexBufferElementFormat_Float,4);
+			pVtxBuffer->CreateElementArray(eVertexBufferElement_Texture0,eVertexBufferElementFormat_Float,3);
+
+			for(int z=0; z<=lCellsZ; ++z)
+			for(int x=0; x<=lCellsX; ++x)
+			{
+				const cVector3f vPos(avSize.x * ((float)x/(float)lCellsX - 0.5f), 0, avSize.y * ((float)z/(float)lCellsZ - 0.5f));
+				pVtxBuffer->AddVertexVec3f(eVertexBufferElement_Position, vPos);
+				pVtxBuffer->AddVertexVec3f(eVertexBufferElement_Normal, cVector3f(0, bUpper ? 1.0f : -1.0f, 0));
+				pVtxBuffer->AddVertexColor(eVertexBufferElement_Color0, cColor(1,1,1,1));
+				pVtxBuffer->AddVertexVec3f(eVertexBufferElement_Texture0, cVector3f(vPos.x/fTileSize, vPos.z/fTileSize, 0));
+			}
+
+			for(int z=0; z<lCellsZ; ++z)
+			for(int x=0; x<lCellsX; ++x)
+			{
+				const int i00 = z*(lCellsX+1) + x, i10 = i00 + 1, i01 = i00 + lCellsX + 1, i11 = i01 + 1;
+				// The same winding as CreatePlane, reversed for the side seen from below.
+				const int vIdx[6] = { i01, i00, i10, i10, i11, i01 };
+				for(int i=0; i<6; ++i) pVtxBuffer->AddIndex(vIdx[bUpper ? i : 5-i]);
+			}
+
+			pVtxBuffer->Compile(eVertexCompileFlag_CreateTangents);
+
+			cSubMesh *pSubMesh = pMesh->CreateSubMesh(bUpper ? "Upper" : "Lower");
+			pSubMesh->SetMaterial(mpResources->GetMaterialManager()->CreateMaterial(sMaterial));
+			pSubMesh->SetVertexBuffer(pVtxBuffer);
+			pSubMesh->SetMaterialName(sMaterial);
+		}
+
+		return pMesh;
+	}
+
+	//-----------------------------------------------------------------------
+
 	cMesh* cMeshCreator::CreateSphere(const tString& asName, float afRadius, int alSections, int alSlices, const tString &asMaterial)
 	{
 		//////////////////////////////////////////////////

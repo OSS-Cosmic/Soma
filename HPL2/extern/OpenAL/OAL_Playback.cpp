@@ -441,3 +441,51 @@ void OAL_Source_Log ( int alSourceId, int alMessageType,  const char* asMessage,
 	}
 	*/
 }
+
+void OAL_Source_SetSendGain ( int alSource, float afGain )
+{
+	if (gpDevice == NULL) return;
+	cOAL_Source* pSource = gpDevice->GetSource(alSource);
+	if (pSource)
+	{
+		pSource->Lock();
+		pSource->SetSendGain(afGain);
+		pSource->Unlock();
+	}
+}
+
+void OAL_Source_SetSpatialized ( int alSource, bool abX )
+{
+	if (gpDevice == NULL) return;
+	cOAL_Source* pSource = gpDevice->GetSource(alSource);
+	if (pSource)
+	{
+		pSource->Lock();
+		pSource->SetSpatialized(abX);
+		pSource->Unlock();
+	}
+}
+
+void OAL_Source_SetRadius ( int alSource, float afRadius )
+{
+	if (gpDevice == NULL) return;
+	cOAL_Source* pSource = gpDevice->GetSource(alSource);
+	if (pSource)
+	{
+		pSource->Lock();
+		pSource->SetRadius(afRadius);
+		pSource->Unlock();
+	}
+}
+
+void OAL_Source_SetStreamCutoffs ( int alSource, float afLowPass, float afHighPass )
+{
+	if (gpDevice == NULL) return;
+	cOAL_Source* pSource = gpDevice->GetSource(alSource);
+	if (pSource)
+	{
+		pSource->Lock();
+		pSource->SetStreamCutoffs(afLowPass, afHighPass);
+		pSource->Unlock();
+	}
+}

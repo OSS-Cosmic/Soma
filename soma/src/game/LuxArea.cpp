@@ -61,6 +61,8 @@ void iLuxAreaLoader::Load(const tString &asName, int alID, bool abActive, const 
 	LoadVariables(pArea, apWorld);
 	pArea->msParentAttachEntity = GetVarString("ParentAttachEntity", "");
 	pArea->msParentAttachBody = GetVarString("ParentAttachBody", "");
+	pArea->msParentAttachSocket = GetVarString("ParentAttachSocket", "");
+	pArea->SetBlocksLineOfSight(GetVarString("BlocksLineOfSight", "false"));
 	pArea->mbParentAttachUseRotation = GetVarBool("ParentAttachUseRotation", true);
 	pArea->mbParentAttachSnap = GetVarBool("ParentAttachSnap", false);
 	pArea->mbParentAttachLocked = GetVarBool("ParentAttachLocked", false);
@@ -92,6 +94,7 @@ void iLuxAreaLoader::Load(const tString &asName, int alID, bool abActive, const 
 iLuxArea::iLuxArea(const tString &asName, int alID, cLuxMap *apMap, eLuxAreaType aAreaType)  : iLuxEntity(asName,alID,apMap, eLuxEntityType_Area)
 {
 	mAreaType = aAreaType;
+	mBlocksLineOfSight = eLuxBlocksLineOfSight_Never;
 
 	mpBody = NULL;
 
@@ -212,9 +215,7 @@ bool iLuxArea::GetParentAttachMatrix(cMatrixf &a_mtxOut)
 	}
 	else
 	{
-		iPhysicsBody *pParentBody = iLuxProp::FindParentAttachBody(mpMap->GetEntityByID(mlParentAttachId), msParentAttachBody);
-		if(pParentBody==NULL) return false;
-		a_mtxOut = pParentBody->GetLocalMatrix();
+		if(iLuxProp::GetParentAttachMatrixOf(mpMap->GetEntityByID(mlParentAttachId), msParentAttachBody, a_mtxOut)==false) return false;
 	}
 	if(mbParentAttachUseRotation==false) a_mtxOut = cMath::MatrixTranslate(a_mtxOut.GetTranslation());
 	return true;
@@ -225,7 +226,10 @@ void iLuxArea::AfterWorldLoad()
 	if(msParentAttachEntity.empty()) return;
 
 	iLuxEntity *pParent = mpMap->GetEntityByName(msParentAttachEntity);
-	if(iLuxProp::FindParentAttachBody(pParent, msParentAttachBody)==NULL)
+	if(msParentAttachSocket != "" &&
+	   hpl3script::AttachEntityToSocket(this, pParent, msParentAttachSocket, mbParentAttachUseRotation, mbParentAttachSnap)) return;
+	cMatrixf mtxParent;
+	if(iLuxProp::GetParentAttachMatrixOf(pParent, msParentAttachBody, mtxParent)==false)
 	{
 		HPL_Warning("Game", false, "Area '%s': parent attach entity '%s' (body '%s') not found or has no body",
 				msName.c_str(), msParentAttachEntity.c_str(), msParentAttachBody.c_str());
@@ -236,7 +240,8 @@ void iLuxArea::AfterWorldLoad()
 
 void iLuxArea::AttachToParentBody(iLuxEntity *apParent, const tString &asParentBody, bool abUseRotation, bool abSnapToParent, bool abLocked)
 {
-	if(iLuxProp::FindParentAttachBody(apParent, asParentBody)==NULL || mpBody==NULL || apParent==this) return;
+	cMatrixf mtxCheck;
+	if(iLuxProp::GetParentAttachMatrixOf(apParent, asParentBody, mtxCheck)==false || mpBody==NULL || apParent==this) return;
 
 	mlParentAttachId = apParent->GetID();
 	msParentAttachPlayer = "";

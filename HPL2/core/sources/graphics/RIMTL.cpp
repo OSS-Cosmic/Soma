@@ -551,6 +551,23 @@ static struct mtlc_shared_event ri_mtl_timeline_event(const RITimelineOp &op) {
   return op.timeline ? op.timeline->mtl.event : mtlc_shared_event_from_id(nullptr);
 }
 
+// A GPU that keeps faulting or timing out stalls the whole desktop with it, and
+// macOS ends up restarting the window server. One failure can be survived; a
+// second soon after ends the process. Runs on Metal's thread: the main thread
+// may be blocked in the kernel by then, so no dialog and no orderly shutdown.
+static void ri_mtl_gpu_failed() {
+  constexpr uint64_t kWindow = 1000; // command buffers
+  static std::atomic<uint64_t> last{UINT64_MAX};
+  const uint64_t now = gCompletedCommandBuffers.load(std::memory_order_acquire);
+  const uint64_t previous = last.exchange(now);
+  if (previous == UINT64_MAX || now - previous > kWindow)
+    return;
+  HPL_Error("Graphics", false, "RI MTL: the GPU failed twice in a row, closing the game");
+  fprintf(stderr, "RI MTL: the GPU failed twice in a row, closing the game\n");
+  fflush(nullptr);
+  std::_Exit(EXIT_FAILURE);
+}
+
 // Runs on a Metal thread when a submitted command buffer finishes. GPU faults
 // and hangs (watchdog timeouts) only surface here, so report them loudly.
 static void ri_mtl_cmd_completed(void *ctx) {
@@ -564,6 +581,7 @@ static void ri_mtl_cmd_completed(void *ctx) {
     HPL_Error("Graphics", false, "RI MTL: command buffer failed: %s",
                ns_error_is_nil(err) ? "unknown error"
                                     : ns_string_utf8(ns_error_localized_description(err)));
+    ri_mtl_gpu_failed();
   }
   mtlc_command_buffer_release(cb);
   gCompletedCommandBuffers.fetch_add(1, std::memory_order_release);

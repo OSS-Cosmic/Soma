@@ -1,6 +1,7 @@
 #ifndef _OAL_STREAM_H
 #define _OAL_STREAM_H
 
+#include "sound/CutoffFilter.h"
 #include "OAL_AudioData.h"
 
 //-----------------------------------------------------------------------------------
@@ -33,6 +34,10 @@ public:
 	static inline unsigned int GetBufferSize()			{ return mlBufferSize; }
 	static inline unsigned int GetBufferCount()			{ return mlBufferCount; }
 
+	/** Low and high pass over what is decoded from now on, in Hz; 0 is off. */
+	void SetCutoffs(float afLowPass, float afHighPass) { mCutoff.SetCutoffs(afLowPass, afHighPass); }
+	bool HasCutoffs() const { return mCutoff.IsActive(); }
+
 	ALuint* GetOALBufferPointer() { return mvOALBufferIDs; }
 
 	double GetProcessedBuffersTime() { return mfProcessedBuffersTime; }
@@ -51,6 +56,8 @@ protected:
 	bool mbNeedsRebuffering;
 
 	double mfProcessedBuffersTime;
+
+	hpl::cCutoffFilter mCutoff;
 
 	char* mpPCMBuffer;
 	ALuint* mvOALBufferIDs;

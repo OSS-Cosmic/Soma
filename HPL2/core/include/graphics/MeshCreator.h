@@ -45,6 +45,13 @@ namespace hpl {
 						   const cVector2f& avCorner1UV, const cVector2f& avCorner2UV, const cVector2f& avCorner3UV, const cVector2f& avCorner4UV, 
 						   const tString& asMaterial);
 
+		/**
+		 * Horizontal grid centred on the origin: an "Upper" sub mesh facing up and a "Lower" one facing
+		 * down, each only if it has a material. The texture repeats every afTextureTileSize units.
+		 */
+		cMesh* CreateGridPlane(const tString &asName, const cVector2f& avSize, float afGridSize, float afTextureTileSize,
+							   const tString& asUpperMaterial, const tString& asLowerMaterial);
+
 		cMesh* CreateSphere(const tString &asName, float afRadius, int alSections, int alSlices, const tString& asMaterial);
 
 		cMesh* CreateCylinder(const tString &asName, const cVector2f &avSize, int alSections, const tString &asMaterial);

@@ -22,6 +22,14 @@
 
 #include "LuxMap.h"
 #include "LuxPlayer.h"
+#include "LuxEntityScript.h"
+#include "LuxMapHandler.h"
+#include "LuxVoiceHandler.h"
+#include "graphics/Graphics.h"
+#include "graphics/MeshCreator.h"
+#include "resources/HpmMapAdapter.h"
+#include "scene/FogArea.h"
+#include <angelscript.h>
 
 
 //////////////////////////////////////////////////////////////////////////
@@ -71,11 +79,44 @@ void cLuxAreaLoader_Liquid::LoadVariables(iLuxArea *apArea, cWorld *apWorld)
 
 	float fMaxWaveDistance = GetVarFloat("MaxWaveDistance",25);
 	pLiquidArea->mfMaxWaveDistanceSqr = fMaxWaveDistance*fMaxWaveDistance;
+
+	// Maps keep the authors' absolute paths ("D:/.../redist/textures/liquid/water/waterplane.mat").
+	pLiquidArea->msUpperMaterial = HpmNormalizeResourcePath(GetVarString("UpperMaterial", ""));
+	pLiquidArea->msLowerMaterial = HpmNormalizeResourcePath(GetVarString("LowerMaterial", ""));
+	pLiquidArea->mfGridSize = GetVarFloat("GridSize", 0);
+	pLiquidArea->mfTextureTileSize = GetVarFloat("TextureTileSize", 1);
+
+	pLiquidArea->mbUseFog = GetVarBool("UseFog", false);
+	pLiquidArea->mFogColor = GetVarColor("FogColor", cColor(1,1));
+	pLiquidArea->mfFogStart = GetVarFloat("FogStart", 0);
+	pLiquidArea->mfFogEnd = GetVarFloat("FogEnd", 2);
+	pLiquidArea->mfFogFalloffExp = GetVarFloat("FogFalloffExp", 2);
+	pLiquidArea->mfFogBrightness = GetVarFloat("FogBrightness", 1);
+	pLiquidArea->mbFogUnderwater = GetVarBool("FogUnderwater", false);
+	pLiquidArea->mbFogSkybox = GetVarBool("FogSkybox", false);
+
+	pLiquidArea->msCameraCollideCallback = GetVarString("CameraCollideCallback", "");
+}
+
+void cLuxAreaLoader_Liquid::Load(const tString &asName, int alID, bool abActive, const cVector3f &avSize, const cMatrixf &a_mtxTransform,cWorld *apWorld)
+{
+	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpCurrentMapLoading;
+	if(pMap) pMap->ResetLatestEntity();
+
+	iLuxAreaLoader::Load(asName, alID, abActive, avSize, a_mtxTransform, apWorld);
+
+	iLuxEntity *pEntity = pMap ? pMap->GetLatestEntity() : NULL;
+	if(pEntity && pEntity->GetScriptComponent())
+		pEntity->GetScriptComponent()->SetupAfterLoad(apWorld, this, NULL, false);
 }
 
 void cLuxAreaLoader_Liquid::SetupArea(iLuxArea *apArea, cWorld *apWorld)
 {
-
+	// EntityTypes.cfg has this one liquid type. The script does the splash on the lens and the effect presets.
+	cLuxEntityScript *pScript = hplNew(cLuxEntityScript, (apArea));
+	apArea->SetScriptComponent(pScript);
+	if(pScript->Load("areas/LiquidArea_Default.hps", "cScrLiquidAreaDefault", "cLuxLiquidArea")==false)
+		apArea->SetScriptComponent(NULL);
 }
 
 //-----------------------------------------------------------------------
@@ -98,6 +139,9 @@ cLuxArea_Liquid::cLuxArea_Liquid(const tString &asName, int alID, cLuxMap *apMap
 
 cLuxArea_Liquid::~cLuxArea_Liquid()
 {
+	cWorld *pWorld = mpMap->GetWorld();
+	if(mpSurface) pWorld->DestroyMeshEntity(mpSurface);
+	if(mpFog) pWorld->DestroyFogArea(mpFog);
 }
 
 //-----------------------------------------------------------------------
@@ -110,9 +154,106 @@ cLuxArea_Liquid::~cLuxArea_Liquid()
 
 void cLuxArea_Liquid::SetupAfterLoad(cWorld *apWorld)
 {
-	float fHeight = mpBody->GetShape()->GetSize().y;
-	cVector3f vPos = mpBody->GetWorldPosition();
-	mSurfacePlane.FromNormalPoint(	cVector3f(0,1,0), cVector3f(0,vPos.y,0) + cVector3f(0,fHeight/2,0));
+	CreateSurface(apWorld);
+	UpdateSurface();
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxArea_Liquid::CreateSurface(cWorld *apWorld)
+{
+	const cVector3f vSize = mpBody->GetShape()->GetSize();
+
+	if(mpSurface==NULL && (msUpperMaterial != "" || msLowerMaterial != ""))
+	{
+		cMesh *pMesh = Interface<cEngine>::Get()->GetGraphics()->GetMeshCreator()->CreateGridPlane(
+			msName+"_LiquidPlane", cVector2f(vSize.x, vSize.z), mfGridSize, mfTextureTileSize, msUpperMaterial, msLowerMaterial);
+		mpSurface = apWorld->CreateMeshEntity(msName+"_LiquidPlane", pMesh, false);
+		mpSurface->SetIsSaved(false);
+		mpSurface->SetRenderFlagBit(eRenderableFlag_ShadowCaster, false);
+		if(cSubMeshEntity *pLower = mpSurface->GetSubMeshEntityName("Lower"))
+			pLower->SetRenderFlagBit(eRenderableFlag_VisibleInReflection, false);
+		mpSurface->SetVisible(mbActive);
+	}
+
+	if(mpFog==NULL && mbUseFog)
+	{
+		mpFog = apWorld->CreateFogArea(msName+"_LiquidFog", false);
+		mpFog->SetSize(vSize);
+		mpFog->SetColor(mFogColor);
+		mpFog->SetStart(mfFogStart);
+		mpFog->SetEnd(mfFogEnd);
+		mpFog->SetFalloffExp(mfFogFalloffExp);
+		mpFog->SetBrightness(mfFogBrightness);
+		mpFog->SetUnderwater(mbFogUnderwater);
+		mpFog->SetUseSkybox(mbFogSkybox);
+		mpFog->SetRenderFlagBit(eRenderableFlag_VisibleInReflection, false);
+		mpFog->SetIsSaved(false);
+		mpFog->SetVisible(mbActive);
+	}
+}
+
+void cLuxArea_Liquid::UpdateSurface()
+{
+	if(mpBody==NULL) return;
+	const cMatrixf& mtxArea = mpBody->GetLocalMatrix();
+	m_mtxSurfaceArea = mtxArea;
+	const float fHalfHeight = mpBody->GetShape()->GetSize().y/2;
+	const cVector3f vTop = mtxArea.GetTranslation() + cVector3f(0,fHalfHeight,0);
+
+	mSurfacePlane.FromNormalPoint(cVector3f(0,1,0), cVector3f(0,vTop.y,0));
+
+	if(mpSurface)
+	{
+		cMatrixf mtxSurface = mtxArea;
+		mtxSurface.SetTranslation(vTop);
+		mpSurface->SetMatrix(mtxSurface);
+	}
+	if(mpFog) mpFog->SetMatrix(mtxArea);
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxArea_Liquid::OnSetActive(bool abX)
+{
+	super_class::OnSetActive(abX);
+	if(mpSurface) mpSurface->SetVisible(abX);
+	if(mpFog) mpFog->SetVisible(abX);
+
+	// Retail forgets the camera without the leave callback, and leaves the underwater effect to the scripts.
+	mbCameraInside = false;
+}
+
+//-----------------------------------------------------------------------
+
+// Retail tests a small sphere at the camera, but only if the camera itself is in the area's bounds.
+void cLuxArea_Liquid::UpdateCamera()
+{
+	cViewport *pViewport = Interface<cLuxBase>::Get()->mpMapHandler->GetViewport();
+	cCamera *pCamera = pViewport ? pViewport->GetCamera() : NULL;
+	if(pCamera==NULL || mpMap != Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap()) return;
+
+	const cVector3f vLocal = cMath::MatrixMul(cMath::MatrixInverse(mpBody->GetLocalMatrix()), pCamera->GetPosition());
+	const cVector3f vHalf = mpBody->GetShape()->GetSize() * 0.5f;
+	const bool bInside = std::abs(vLocal.x) <= vHalf.x && std::abs(vLocal.y) <= vHalf.y && std::abs(vLocal.z) <= vHalf.z;
+	if(bInside == mbCameraInside) return;
+
+	mbCameraInside = bInside;
+	OnCameraChange(bInside);
+}
+
+void cLuxArea_Liquid::OnCameraChange(bool abInside)
+{
+	cLuxVoiceHandler *pVoices = Interface<cLuxBase>::Get()->mpVoiceHandler;
+	if(abInside)	pVoices->AddUnderwaterUser();
+	else			pVoices->RemoveUnderwaterUser();
+	pVoices->SwitchUnderwater(abInside, true); // stays on while anything else needs it
+
+	if(msCameraCollideCallback != "")
+		LuxCallMapScript("void", msCameraCollideCallback, "int", [&](asIScriptContext *apCtx) { apCtx->SetArgDWord(0, abInside ? 1 : -1); });
+
+	if(mpScriptComponent)
+		mpScriptComponent->GetObject()->CallVoid(abInside ? "void OnCameraEnter()" : "void OnCameraExit()");
 }
 
 //-----------------------------------------------------------------------
@@ -121,6 +262,11 @@ void cLuxArea_Liquid::OnUpdate(float afTimeStep)
 {
 	//Do not update this unless it is a proper game update (when eveything is 100% intialized)
 	if(afTimeStep < Interface<cEngine>::Get()->GetStepSize()*0.8f) return;
+
+	const bool bMoved = !(mpBody->GetLocalMatrix() == m_mtxSurfaceArea);
+	if(bMoved) UpdateSurface();
+	UpdateCamera();
+	if(mbActive==false) return; // the callback may have drained the area
 
 	///////////////////////////
 	// Get data
@@ -179,7 +325,7 @@ void cLuxArea_Liquid::OnUpdate(float afTimeStep)
 		//Normal body specific
 		else
 		{
-			DoBuoyancyOnBody(pBody, fSurfaceY, bInsideWater);
+			DoBuoyancyOnBody(pBody, fSurfaceY, bInsideWater, bMoved);
 		}
 	}
 	
@@ -194,15 +340,35 @@ void cLuxArea_Liquid::OnUpdate(float afTimeStep)
 
 //-----------------------------------------------------------------------
 
-void cLuxArea_Liquid::DoBuoyancyOnBody(iPhysicsBody *apBody, float afSurfaceY, bool abInsideWater)
+// Retail 0x10013ff80: gravity is left to whatever is holding the prop.
+static bool IsHeld(iPhysicsBody *apBody)
+{
+	iLuxEntity *pEntity = static_cast<iLuxEntity*>(apBody->GetUserData());
+	return pEntity && pEntity->GetScriptComponent() && pEntity->GetScriptComponent()->IsInteractedWith();
+}
+
+static void SetFloating(iPhysicsBody *apBody, bool abX)
+{
+	const float fMaxSpeed = abX ? 1.0f : 20.0f;
+	apBody->SetIsUnderwater(abX);
+	if(IsHeld(apBody)==false) apBody->SetGravity(abX==false);
+	apBody->SetMaxLinearSpeed(fMaxSpeed);
+	apBody->SetMaxAngularSpeed(fMaxSpeed);
+}
+
+void cLuxArea_Liquid::DoBuoyancyOnBody(iPhysicsBody *apBody, float afSurfaceY, bool abInsideWater, bool abMoved)
 {
 	/////////////////////////
 	//Check if in water
 	if(abInsideWater==false)
 	{
 		apBody->SetBuoyancyActive(false);
+		if(apBody->GetNoGravityWhenUnderwater() && apBody->GetIsUnderwater()) SetFloating(apBody, false);
 		return;
 	}
+	// A light prop hangs in the water once it is completely below the surface.
+	if(apBody->GetNoGravityWhenUnderwater())
+		SetFloating(apBody, apBody->GetBoundingVolume()->GetMax().y <= mpBody->GetBoundingVolume()->GetMax().y);
 
 	/////////////////////////
 	//Interaction check
@@ -237,6 +403,12 @@ void cLuxArea_Liquid::DoBuoyancyOnBody(iPhysicsBody *apBody, float afSurfaceY, b
 		tempPlane.FromNormalPoint(	cVector3f(0,1,0), cVector3f(0,afSurfaceY + fAddX + fAddZ,0));
 
 		apBody->SetBuoyancySurface(tempPlane);
+		apBody->Enable();
+	}
+	// The water level has changed around the body.
+	else if(abMoved)
+	{
+		apBody->SetBuoyancySurface(mSurfacePlane);
 		apBody->Enable();
 	}
 }

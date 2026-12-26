@@ -15,6 +15,7 @@
 #include "graphics/RITextureView.h" // RITextureView (RIRenderingAttachment)
 #include "graphics/RIPipeline.h"    // RIIndexType_e (bindIndexBuffer)
 #include <cassert>
+#include <climits>
 #include <cstring>
 
 struct RIDevice;
@@ -27,6 +28,10 @@ void RID3D12_BindVertexBuffers(struct RICmd &cmd,
                                const uint64_t *offsets,
                                const uint32_t *strides);
 void RID3D12_RebindCachedVertexBuffers(struct RICmd &cmd);
+void RID3D12_BeginRendering(struct RIDevice &device, struct RICmd &cmd,
+                            const struct RIBeginRenderingDesc &desc);
+void RID3D12_EndRendering(struct RICmd &cmd);
+void RID3D12_CheckRootArguments(struct RICmd &cmd, const char *what);
 void RID3D12_ResourceBarrier(struct RICmd &cmd, uint32_t memoryBarrierNum,
                              const struct RIMemoryBarrier *memoryBarriers,
                              uint32_t bufferBarrierNum,
@@ -47,6 +52,13 @@ void RIMTL_ResourceBarrier(struct RICmd &cmd, uint32_t memoryBarrierNum,
 void RIMTL_BeginRecording(struct RIDevice &device, struct RICmd &cmd,
                           const struct RIBeginRenderingDesc &desc);
 void RIMTL_EndRecording(struct RIDevice &device, struct RICmd &cmd);
+void RIMTL_Dispatch(struct RICmd &cmd, uint32_t x, uint32_t y, uint32_t z);
+void RIMTL_Draw(struct RICmd &cmd, uint32_t vertexCount, uint32_t instanceCount,
+                uint32_t firstVertex, uint32_t firstInstance);
+void RIMTL_DrawIndexed(struct RICmd &cmd, uint32_t indexCount,
+                       uint32_t instanceCount, uint32_t firstIndex,
+                       int32_t vertexOffset, uint32_t firstInstance);
+void RIMTL_SetScissor(struct RICmd &cmd, const struct RIRect &scissor);
 #endif
 static inline bool RIIsTargetSelected(uint8_t targetApi);
 static inline bool RIIsRecordingTarget(uint8_t targetApi);
@@ -142,6 +154,23 @@ struct RIBeginRenderingDesc {
   const struct RIRenderingAttachment *colors;
   const struct RIRenderingAttachment *depthStencil; // nullable
 };
+
+#if (DEVICE_IMPL_VULKAN)
+static inline VkAttachmentLoadOp ri_vk_LoadOp(uint8_t op) {
+  switch ((enum RIAttachmentLoadOp_e)op) {
+  case RI_ATTACHMENT_LOAD_OP_LOAD:
+    return VK_ATTACHMENT_LOAD_OP_LOAD;
+  case RI_ATTACHMENT_LOAD_OP_CLEAR:
+    return VK_ATTACHMENT_LOAD_OP_CLEAR;
+  default:
+    return VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+  }
+}
+static inline VkAttachmentStoreOp ri_vk_StoreOp(uint8_t op) {
+  return op == RI_ATTACHMENT_STORE_OP_STORE ? VK_ATTACHMENT_STORE_OP_STORE
+                                            : VK_ATTACHMENT_STORE_OP_DONT_CARE;
+}
+#endif
 
 #if (DEVICE_IMPL_D3D12)
 static constexpr uint32_t RI_D3D12_RTV_DESCRIPTOR_CAPACITY = 256u;
@@ -313,18 +342,93 @@ struct RICmd {
 
   // Leaf dispatch/draw commands: the "go" calls that issue the actual work,
   // with pipeline binding done separately via RIProgram::bind*Pipeline. Each
-  // dispatches on RIIsTargetSelected, recording vkCmd* into vk.cmd or the
+  // dispatches on RIIsRecordingTarget, recording vkCmd* into vk.cmd or the
   // equivalent onto the D3D12 command list.
   void dispatch(struct RIDevice *device, uint32_t groupCountX,
-                uint32_t groupCountY, uint32_t groupCountZ);
+                uint32_t groupCountY, uint32_t groupCountZ) {
+    (void)device;
+#if (DEVICE_IMPL_MTL)
+    if (RIIsRecordingTarget(RI_DEVICE_API_MTL)) {
+      RIMTL_Dispatch(*this, groupCountX, groupCountY, groupCountZ);
+      return;
+    }
+#endif
+#if (DEVICE_IMPL_VULKAN)
+    if (RIIsRecordingTarget(RI_DEVICE_API_VK)) {
+      vkCmdDispatch(vk.cmd, groupCountX, groupCountY, groupCountZ);
+      return;
+    }
+#endif
+#if (DEVICE_IMPL_D3D12)
+    if (RIIsRecordingTarget(RI_DEVICE_API_D3D12)) {
+      HPL_Assert(d3d12.cmdList);
+      RID3D12_CheckRootArguments(*this, "dispatch");
+      d3d12.cmdList->Dispatch(groupCountX, groupCountY, groupCountZ);
+      return;
+    }
+#endif
+    HPL_Assert(false, "unhandled backend");
+  }
   void dispatchIndirect(struct RIDevice *device, struct RIBuffer *buffer,
                         RIDeviceSize offset);
   void draw(struct RIDevice *device, uint32_t vertexCount,
             uint32_t instanceCount, uint32_t firstVertex,
-            uint32_t firstInstance);
+            uint32_t firstInstance) {
+    (void)device;
+#if (DEVICE_IMPL_MTL)
+    if (RIIsRecordingTarget(RI_DEVICE_API_MTL)) {
+      RIMTL_Draw(*this, vertexCount, instanceCount, firstVertex, firstInstance);
+      return;
+    }
+#endif
+#if (DEVICE_IMPL_VULKAN)
+    if (RIIsRecordingTarget(RI_DEVICE_API_VK)) {
+      vkCmdDraw(vk.cmd, vertexCount, instanceCount, firstVertex, firstInstance);
+      return;
+    }
+#endif
+#if (DEVICE_IMPL_D3D12)
+    if (RIIsRecordingTarget(RI_DEVICE_API_D3D12)) {
+      RID3D12_CheckRootArguments(*this, "draw");
+      if (!d3d12.cmdList || (!d3d12.activeColorCount && !d3d12.activeDepth))
+        return;
+      d3d12.cmdList->DrawInstanced(vertexCount, instanceCount, firstVertex,
+                                   firstInstance);
+      return;
+    }
+#endif
+    HPL_Assert(false, "unhandled backend");
+  }
   void drawIndexed(struct RIDevice *device, uint32_t indexCount,
                    uint32_t instanceCount, uint32_t firstIndex,
-                   int32_t vertexOffset, uint32_t firstInstance);
+                   int32_t vertexOffset, uint32_t firstInstance) {
+    (void)device;
+#if (DEVICE_IMPL_MTL)
+    if (RIIsRecordingTarget(RI_DEVICE_API_MTL)) {
+      RIMTL_DrawIndexed(*this, indexCount, instanceCount, firstIndex, vertexOffset,
+                        firstInstance);
+      return;
+    }
+#endif
+#if (DEVICE_IMPL_VULKAN)
+    if (RIIsRecordingTarget(RI_DEVICE_API_VK)) {
+      vkCmdDrawIndexed(vk.cmd, indexCount, instanceCount, firstIndex,
+                       vertexOffset, firstInstance);
+      return;
+    }
+#endif
+#if (DEVICE_IMPL_D3D12)
+    if (RIIsRecordingTarget(RI_DEVICE_API_D3D12)) {
+      RID3D12_CheckRootArguments(*this, "drawIndexed");
+      if (!d3d12.cmdList || (!d3d12.activeColorCount && !d3d12.activeDepth))
+        return;
+      d3d12.cmdList->DrawIndexedInstanced(indexCount, instanceCount, firstIndex,
+                                          vertexOffset, firstInstance);
+      return;
+    }
+#endif
+    HPL_Assert(false, "unhandled backend");
+  }
   void drawIndirect(struct RIDevice *device, struct RIBuffer *buffer,
                     RIDeviceSize offset, uint32_t drawCount, uint32_t stride);
   void drawIndexedIndirect(struct RIDevice *device, struct RIBuffer *buffer,
@@ -424,22 +528,81 @@ struct RICmd {
   // pair it with mtl_beginRecording/mtl_endRecording for Metal.
   void vk_d3d12_beginRendering(struct RIDevice *device,
                                const struct RIBeginRenderingDesc &desc) {
-#if (DEVICE_IMPL_VULKAN || DEVICE_IMPL_D3D12)
-    if (RIIsRecordingTarget(RI_DEVICE_API_VK) ||
-        RIIsRecordingTarget(RI_DEVICE_API_D3D12))
-      vk_d3d12_beginRenderingImpl(device, desc);
-#else
     (void)device;
     (void)desc;
+#if (DEVICE_IMPL_VULKAN)
+    if (RIIsRecordingTarget(RI_DEVICE_API_VK)) {
+      VkRenderingAttachmentInfo colors[8] = {};
+      HPL_Assert(desc.colorCount <= 8);
+      for (uint32_t i = 0; i < desc.colorCount; i++) {
+        const struct RIRenderingAttachment &src = desc.colors[i];
+        colors[i] = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+        colors[i].imageView = src.view.vk.image;
+        colors[i].imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        colors[i].loadOp = ri_vk_LoadOp(src.loadOp);
+        colors[i].storeOp = ri_vk_StoreOp(src.storeOp);
+        memcpy(colors[i].clearValue.color.float32, src.clearValue.color,
+               sizeof(float) * 4);
+      }
+      VkRenderingAttachmentInfo depth = {
+          VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+      VkRenderingAttachmentInfo stencil = {
+          VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+      const bool hasStencil = desc.depthStencil && desc.depthStencil->hasStencil;
+      if (desc.depthStencil) {
+        depth.imageView = desc.depthStencil->view.vk.image;
+        // Writable depth always binds as DEPTH_ATTACHMENT_OPTIMAL (the stencil
+        // aspect binds separately below when hasStencil). This matches the
+        // RI_RESOURCE_STATE_DEPTH_WRITE barrier mapping and
+        // RI_VK_FillDepthAttachment, so the declared layout agrees with the
+        // image's barriered layout.
+        depth.imageLayout = desc.depthStencil->readOnly
+                                ? VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL
+                                : VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+        depth.loadOp = ri_vk_LoadOp(desc.depthStencil->loadOp);
+        depth.storeOp = ri_vk_StoreOp(desc.depthStencil->storeOp);
+        depth.clearValue.depthStencil.depth = desc.depthStencil->clearValue.depth;
+        depth.clearValue.depthStencil.stencil =
+            desc.depthStencil->clearValue.stencil;
+        if (hasStencil) {
+          stencil.imageView = depth.imageView;
+          stencil.imageLayout = desc.depthStencil->readOnly
+                                    ? VK_IMAGE_LAYOUT_STENCIL_READ_ONLY_OPTIMAL
+                                    : VK_IMAGE_LAYOUT_STENCIL_ATTACHMENT_OPTIMAL;
+          stencil.loadOp = ri_vk_LoadOp(desc.depthStencil->stencilLoadOp);
+          stencil.storeOp = ri_vk_StoreOp(desc.depthStencil->stencilStoreOp);
+          stencil.clearValue.depthStencil.stencil =
+              desc.depthStencil->clearValue.stencil;
+        }
+      }
+      VkRenderingInfo render = {VK_STRUCTURE_TYPE_RENDERING_INFO};
+      render.renderArea.offset = {desc.renderArea.x, desc.renderArea.y};
+      render.renderArea.extent = {desc.renderArea.width, desc.renderArea.height};
+      render.layerCount = 1;
+      render.colorAttachmentCount = desc.colorCount;
+      render.pColorAttachments = desc.colorCount ? colors : NULL;
+      render.pDepthAttachment = desc.depthStencil ? &depth : NULL;
+      render.pStencilAttachment = hasStencil ? &stencil : NULL;
+      vkCmdBeginRendering(vk.cmd, &render);
+      return;
+    }
+#endif
+#if (DEVICE_IMPL_D3D12)
+    if (RIIsRecordingTarget(RI_DEVICE_API_D3D12))
+      RID3D12_BeginRendering(*device, *this, desc);
 #endif
   }
   void vk_d3d12_endRendering(struct RIDevice *device) {
-#if (DEVICE_IMPL_VULKAN || DEVICE_IMPL_D3D12)
-    if (RIIsRecordingTarget(RI_DEVICE_API_VK) ||
-        RIIsRecordingTarget(RI_DEVICE_API_D3D12))
-      vk_d3d12_endRenderingImpl(device);
-#else
     (void)device;
+#if (DEVICE_IMPL_VULKAN)
+    if (RIIsRecordingTarget(RI_DEVICE_API_VK)) {
+      vkCmdEndRendering(vk.cmd);
+      return;
+    }
+#endif
+#if (DEVICE_IMPL_D3D12)
+    if (RIIsRecordingTarget(RI_DEVICE_API_D3D12))
+      RID3D12_EndRendering(*this);
 #endif
   }
 
@@ -465,16 +628,43 @@ struct RICmd {
 #endif
   }
 
-#if (DEVICE_IMPL_VULKAN || DEVICE_IMPL_D3D12)
-  // Out-of-line bodies of vk_d3d12_beginRendering/endRendering (RIRenderer.cpp).
-  void vk_d3d12_beginRenderingImpl(struct RIDevice *device,
-                                   const struct RIBeginRenderingDesc &desc);
-  void vk_d3d12_endRenderingImpl(struct RIDevice *device);
-#endif
-
   void setViewport(struct RIDevice *device,
                    const struct RIViewport &viewport);
-  void setScissor(struct RIDevice *device, const struct RIRect &scissor);
+  void setScissor(struct RIDevice *device, const struct RIRect &scissor) {
+    (void)device;
+#if (DEVICE_IMPL_MTL)
+    if (RIIsRecordingTarget(RI_DEVICE_API_MTL)) {
+      RIMTL_SetScissor(*this, scissor);
+      return;
+    }
+#endif
+#if (DEVICE_IMPL_VULKAN)
+    if (RIIsRecordingTarget(RI_DEVICE_API_VK)) {
+      if (!scissor.width || !scissor.height)
+        return;
+      VkRect2D rect = {};
+      rect.offset = {scissor.x, scissor.y};
+      rect.extent = {scissor.width, scissor.height};
+      vkCmdSetScissor(vk.cmd, 0, 1, &rect);
+      return;
+    }
+#endif
+#if (DEVICE_IMPL_D3D12)
+    if (RIIsRecordingTarget(RI_DEVICE_API_D3D12)) {
+      if (!d3d12.cmdList || !scissor.width || !scissor.height)
+        return;
+      const int64_t right = static_cast<int64_t>(scissor.x) + scissor.width;
+      const int64_t bottom = static_cast<int64_t>(scissor.y) + scissor.height;
+      if (right > LONG_MAX || bottom > LONG_MAX)
+        return;
+      D3D12_RECT rect = {scissor.x, scissor.y, static_cast<LONG>(right),
+                         static_cast<LONG>(bottom)};
+      d3d12.cmdList->RSSetScissorRects(1, &rect);
+      return;
+    }
+#endif
+    HPL_Assert(false, "unhandled backend");
+  }
 
   // [vk/d3d12] Push constants. Stage flags and layout come from the program's
   // reflection, so the call site supplies only the data range.
@@ -514,7 +704,7 @@ struct RICmd {
       return;
 
 #if (DEVICE_IMPL_VULKAN)
-    if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
+    if (RIIsRecordingTarget(RI_DEVICE_API_VK)) {
     ScratchBuffer<VkMemoryBarrier2, MemN> memScratch;
     ScratchBuffer<VkBufferMemoryBarrier2, BufN> bufScratch;
     ScratchBuffer<VkImageMemoryBarrier2, TexN> imgScratch;
@@ -598,7 +788,7 @@ struct RICmd {
   #endif
 
 #if (DEVICE_IMPL_D3D12)
-      if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
+      if (RIIsRecordingTarget(RI_DEVICE_API_D3D12)) {
         RID3D12_ResourceBarrier(*this, memoryBarrierNum, memoryBarriers,
                                  bufferBarrierNum, bufferBarriers,
                                  textureBarrierNum, textureBarriers);
@@ -606,7 +796,7 @@ struct RICmd {
       }
   #endif
 #if (DEVICE_IMPL_MTL)
-      if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+      if (RIIsRecordingTarget(RI_DEVICE_API_MTL)) {
         RIMTL_ResourceBarrier(*this, memoryBarrierNum, memoryBarriers,
                               bufferBarrierNum, bufferBarriers,
                               textureBarrierNum, textureBarriers);
@@ -650,7 +840,7 @@ struct RICmd {
     HPL_Assert(count <= N);
     HPL_Assert(buffers || count == 0);
 #if (DEVICE_IMPL_VULKAN)
-    if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
+    if (RIIsRecordingTarget(RI_DEVICE_API_VK)) {
       VkBuffer vkBufs[N];
       for (uint32_t i = 0; i < count; ++i)
         vkBufs[i] = buffers[i] ? buffers[i]->vk.buffer : VK_NULL_HANDLE;
@@ -659,14 +849,14 @@ struct RICmd {
     }
 #endif
 #if (DEVICE_IMPL_D3D12)
-    if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
+    if (RIIsRecordingTarget(RI_DEVICE_API_D3D12)) {
       RID3D12_BindVertexBuffers(*this, firstBinding, count, buffers, offsets,
                                 d3d12.vertexBindingStrides);
       return;
     }
 #endif
 #if (DEVICE_IMPL_MTL)
-    if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    if (RIIsRecordingTarget(RI_DEVICE_API_MTL)) {
       RIMTL_BindVertexBuffers(*this, firstBinding, count, buffers, offsets);
       return;
     }

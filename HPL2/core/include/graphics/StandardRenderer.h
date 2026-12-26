@@ -109,11 +109,11 @@ private:
   std::shared_ptr<RIProgram> m_lighting;
   // Direct lighting alone uses the base program when RC is inactive.
   std::shared_ptr<RIProgram> m_lightingRc;
-  // LightGridBuildPass.cs:binLights (shared with Hybrid): bins local lights into
+  // LightGridBuildPass.cs:binLights: bins local lights into
   // the camera-centred world grid the resolve walks instead of every light.
   std::shared_ptr<RIProgram> m_lightGrid;
   bool m_lightGridLoaded = false;
-  // Type="Decal" meshes (Decal.vert/frag, shared with the Hybrid renderer).
+  // Type="Decal" meshes (Decal.vert/frag).
   std::shared_ptr<RIProgram> m_meshDecal;
   // Type="Decal" world decals on glass (StandardDecalGlass.h).
   std::shared_ptr<RIProgram> m_decalGlass;
@@ -130,6 +130,9 @@ private:
   std::unique_ptr<cStandardAmbientOcclusionPass> m_ambientOcclusion;
   std::unique_ptr<cStandardDepthOfFieldPass> m_depthOfField;
   bool m_depthOfFieldLoaded = false;
+  // 1x1 "unoccluded" stand-in the resolve samples when AO did not run.
+  RISharedPointer<RITexture> m_aoFallbackTexture;
+  RISharedPointer<RITextureView> m_aoFallbackView;
   // Shadows and indirect diffuse from radiance cascades
   std::unique_ptr<cStandardRadianceCascades> m_radianceCascades;
   bool m_forceFallback = false;

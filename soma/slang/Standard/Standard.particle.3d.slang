@@ -1,7 +1,5 @@
 #include "BindlessAccess.h"
-// Raster-only Standard billboard/beam/particle pass.  This intentionally
-// shares the particle material, blend, fog, and light-level contracts with
-// Particle/Particle.frag.slang, but has no water or ray-tracing binding.
+// Raster-only Standard billboard/beam/particle pass.
 
 #include "../HostDefinitions.h"
 
@@ -209,8 +207,8 @@ float4 psMain(StandardParticleVertex input) : SV_TARGET
     modulated.rgb = translucentApplyFog(gPushConstants.blendMode, modulated.rgb * fog.absorption,
                                         fog.visibility, fog.color, material.fogWeight);
     float4 result = encodeBlendOutputLinear(gPushConstants.blendMode, modulated);
-    float focus = translucentFocusWeight(-input.viewPos.z, gPushConstants.focusEnd,
-                                         gPushConstants.focusScale);
+    float focus = (material.materialConfig & kMaterialFlagIgnoresDepthOfField) != 0u
+        ? 1.0f : translucentFocusWeight(-input.viewPos.z, gPushConstants.focusEnd, gPushConstants.focusScale);
     if (gPushConstants.refractive != 0u)
     {
         // The copy at this pixel is the destination the hardware blend would

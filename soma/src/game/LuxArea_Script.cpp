@@ -18,6 +18,7 @@
  */
 
 #include "LuxArea_Script.h"
+#include "LuxReverbPresets.h"
 #include "LuxEntityScript.h"
 #include "LuxMap.h"
 
@@ -80,16 +81,28 @@ void cLuxAreaLoader_Soundscape::SetupArea(iLuxArea *area, cWorld *)
 {
 	cLuxSoundscapeRoom room;
 	room.id = area->GetID();
-	room.priority = GetVarInt("Prio", 0);
+	room.layer.mlPriority = GetVarInt("Prio", 0);
+	room.layer.mlLevel = atoi(GetVarString("Level", "2: Room").c_str()); // "0: Global" to "3: SubRoom"
+	room.layer.mfParentVolumeMul = GetVarFloat("BG_ParentVolMul", 1);
 	room.background = GetVarString("BG_Sound", "");
 	room.volume = GetVarFloat("BG_Volume", 1);
 	room.fadeIn = GetVarFloat("BG_FadeInTime", 0);
-	room.fadeOut = GetVarFloat("BG_FadeOutTime", 0);
+	room.transitionSpeed = GetVarFloat("BG_FadeTransitionSpeed", 1);
 	room.spotIn = GetVarFloat("SoundEnt_FadeInTime", 0);
 	room.spotOut = GetVarFloat("SoundEnt_FadeOutTime", 0);
 	room.prefix = GetVarString("SoundPrefix", "");
 	if(room.prefix == "[None]") room.prefix = "";
 	room.prefixPriority = GetVarInt("SoundPrefixPrio", 0);
+	if(GetVarBool("UseReverb", false))
+	{
+		const tString sType = cString::ToLowerCase(GetVarString("ReverbType", "Off"));
+		room.reverb = 0;
+		for(int i=0; i<glLuxReverbPresetNum; ++i)
+			if(cString::ToLowerCase(gvLuxReverbPresets[i].msName) == sType) room.reverb = i;
+		room.reverbAmount = GetVarFloat("ReverbAmount", 1);
+		room.reverbFade = GetVarFloat("ReverbFadeTime", 1);
+		room.reverbPriority = GetVarInt("ReverbPrio", 0);
+	}
 	tString separators = ", \t";
 	cString::GetStringVec(GetVarString("SoundEnt_InNames", ""), room.inside, &separators);
 	cString::GetStringVec(GetVarString("SoundEnt_OutNames", ""), room.outside, &separators);

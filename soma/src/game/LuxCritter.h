@@ -120,6 +120,7 @@ private:
 	void UpdateMesh(float afTimeStep);
 	void UpdateAnimation(float afTimeStep);
 	void DoRayCollision(const cVector3f& avVelAdd, const cVector3f& avGravityAdd);
+	void DoShapeCollision(const cVector3f& avVelAdd, const cVector3f& avGravityAdd);
 	void LeaveGroup();
 
 	// .ent / map variables

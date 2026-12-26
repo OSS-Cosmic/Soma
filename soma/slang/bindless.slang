@@ -64,7 +64,7 @@ public ParameterBlock<BindlessSet0> gBindless;
 #endif
 
 // -----------------------------------------------------------------------------
-// Bindless texture pools (LRU-allocated by cHybridRenderer's bindless
+// Bindless texture pools (LRU-allocated by GlobalManagedSets' bindless
 // allocator). Combine with `gMaterialSampler` at sample sites via
 // `Sampler2D(gTextures2D[i], gMaterialSampler)` (or HLSL-style
 // `gTextures2D[i].Sample(gMaterialSampler, uv)`).
@@ -128,13 +128,15 @@ public float4 sampleBindless2DLevel(uint idx, float2 uv, float lod)
 // Negative resolved LOD values are intentionally passed through: hardware
 // clamps them to the top mip, which is the correct behavior for a negative
 // materialMipBias at the top mip.
-public float4 sampleBindless2DCone(uint idx, float2 uv, float lodBase)
+//
+// `animStart` (seconds) shifts an animated texture for this user of it.
+public float4 sampleBindless2DCone(uint idx, float2 uv, float lodBase, float animStart = 0.0f)
 {
     if (idx == kInvalidTextureIndex) return float4(0.0f, 0.0f, 0.0f, 1.0f);
     if ((idx & kAnimatedTextureBit) != 0u)
     {
         uint a = idx & ~kAnimatedTextureBit;
-        float frame = (float)animFrame(gPerFrame.afT, BINDLESS_ANIM_TEX(NonUniformResourceIndex(a)));
+        float frame = (float)animFrame(gPerFrame.afT + animStart, BINDLESS_ANIM_TEX(NonUniformResourceIndex(a)));
         uint w;
         uint h;
         uint elements;
@@ -240,7 +242,7 @@ public float4 sampleBindless2DGrad(uint idx, float2 uv, float2 dUVdx, float2 dUV
 
 // Per-object-slot reuse generation: the host bumps the slot's counter whenever
 // m_diffuseBindless (re)assigns that bindless slot to a different object (see
-// cHybridRenderer::Draw), so a consumer holding a cached slot index can detect
+// GlobalManagedSets), so a consumer holding a cached slot index can detect
 // that the slot now refers to different geometry.
 #if !defined(METAL)
 [vk::binding(kBindingBindlessSlotGeneration, 0)]

@@ -105,27 +105,8 @@ public:
   cWindow *GetWindow() { return mpWindow; }
 
   iRenderer *GetRenderer(eRenderer aType);
-  // The lit renderer for one specific backend, or NULL when it was not built.
-  // Only ever non-NULL for both backends when the editor asked for a runtime
-  // switch and the device came up ray-tracing-capable.
-  iRenderer *GetLitRenderer(eRendererBackend aBackend);
-  // True when both lit renderers exist, i.e. SetRendererBackend can succeed.
-  bool CanSwitchRendererBackend() const;
-  // Repoints eRenderer_Main (and GetRendererBackend) at the other lit
-  // renderer. No GPU work and nothing destroyed: the per-viewport target sets
-  // swap themselves on the next Draw (cViewport::PrepareToRender). Returns
-  // false, changing nothing, when that renderer was not built.
-  bool SetRendererBackend(eRendererBackend aBackend);
-
-  // cScene registers these: viewports must let go of the outgoing renderer
-  // before it is destroyed, and pick the incoming one up after it is built.
-  // cGraphics owns the timing; the scene owns what is attached to what.
-  void SetRendererBackendHandlers(std::function<void(iRenderer*)> aDetach,
-                                  std::function<void(eRendererBackend)> aAdopt);
 
 private:
-  // Applies a backend switch requested by OnSettingsChanged at a frame boundary.
-  void ApplyPendingBackendSwitch();
   void OnSettingsChanged(cSettingsChange &aChange);
 
 public:
@@ -148,11 +129,6 @@ public:
   DebugDraw *GetDebugDraw() { return mpDebugDraw; }
 
   bool GetScreenIsSetUp() { return mbScreenIsSetup; }
-
-  eRendererBackend GetRendererBackend() const;
-  // True when the selected adapter can run the ray-traced backend,
-  // whichever backend this session actually started.
-  bool IsRayTracedSupported() const { return mbRayTracedSupported; }
 
   // The window/screen size is owned by cWindow — query it via
   // Interface<cWindow>::Get()->GetSize() / GetSizeF(). The swapchain follows
@@ -349,10 +325,6 @@ public:
   };
   uint32_t translucentDebugMask = 0;
 
-  // Ray-traced backend: multiplier on the legacy box lights' flat global fill
-  // (MainCompositePass). 1 reproduces Standard's box-light term; 0 disables it.
-  float boxFillScale = 1.0f;
-
   struct RIResourceUploader uploader = {};
 
   // Engine-lifetime set-0 tables (bindless / object / material / light);
@@ -361,7 +333,7 @@ public:
 
   // Engine-lifetime gameplay illumination sensor. Gameplay submits world points
   // and reads back how lit they are a couple of frames later; the renderer
-  // evaluates them in LightProbePass.cs alongside the frame it is already
+  // evaluates them in RC/RcProbe*.cs alongside the frame it is already
   // shading. Null until Init (and on a build with no device), so every caller
   // null-checks — see cLightProbeQuery for why "no answer yet" is a state
   // consumers must handle anyway.
@@ -427,25 +399,10 @@ private:
   cDecalCreator *mpDecalCreator = nullptr;
   DebugDraw *mpDebugDraw = nullptr;
   cResources *mpResources = nullptr;
-  eRendererBackend mRendererBackend = eRendererBackend_RayTraced;
-  bool mbRayTracedSupported = false;
-  // Editors only: bring the device up ray-tracing-capable whenever the adapter
-  // allows it and build BOTH lit renderers, so the backend can change without
-  // a restart. The game leaves this false and builds exactly one.
-  bool mbRuntimeBackendSwitchAllowed = false;
-
-  // Pending backend switch, applied at the top of BeginActiveSet.
-  eRendererBackend mRequestedBackend = eRendererBackend_Standard;
-  bool mbBackendSwitchPending = false;
   Event<cSettingsChange &>::Handler mSettingsHandler;
-  std::function<void(iRenderer*)> mBackendDetachHandler;
-  std::function<void(eRendererBackend)> mBackendAdoptHandler;
 
-  // Owning: one entry per backend, NULL when that renderer was not built.
-  iRenderer *mLitRenderers[eRendererBackend_LastEnum] = {};
   // Owning: every renderer built, in creation order. Update/ReloadRendererData/
-  // teardown walk this, never mvRenderers — mvRenderers[eRenderer_Main] is an
-  // alias of one mLitRenderers entry and would double-free.
+  // teardown walk this; mvRenderers only points at the same objects.
   std::vector<iRenderer *> mvOwnedRenderers;
   // Non-owning eRenderer lookup table.
   std::vector<iRenderer *> mvRenderers;

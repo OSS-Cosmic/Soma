@@ -34,6 +34,8 @@
 
 #include "physics/PhysicsRope.h"
 
+#include <cmath>
+
 namespace hpl {
 
 	//////////////////////////////////////////////////////////////////////////
@@ -42,8 +44,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	cRopeEntity::cRopeEntity(const tString& asName, cResources *apResources,cGraphics *apGraphics,
-								iPhysicsRope *apRope, int alMaxSegments) :	iRenderable(asName)
+	cRopeEntity::cRopeEntity(const tString& asName, cResources *apResources, iPhysicsRope *apRope, int alMaxSegments) : iRenderable(asName)
 	{
 		mpMaterialManager = apResources->GetMaterialManager();
 		
@@ -56,6 +57,14 @@ namespace hpl {
 		mfLengthTileAmount = 1;
 		mfLengthTileSize = 1;
 
+		mbApplyTransformToBV = false;
+
+		mlLastUpdateCount = -1;
+	}
+
+	cRopeEntity::cRopeEntity(const tString& asName, cResources *apResources,cGraphics *apGraphics,
+								iPhysicsRope *apRope, int alMaxSegments) :	cRopeEntity(asName, apResources, apRope, alMaxSegments)
+	{
 		mpVtxBuffer = new cVertexBuffer(	eVertexBufferType_Hardware, eVertexBufferDrawType_Tri, eVertexBufferUsageType_Dynamic,
 																4 * mlMaxSegments, 6 * mlMaxSegments);
 		
@@ -84,10 +93,6 @@ namespace hpl {
 		}
 
 		mpVtxBuffer->Compile(eVertexCompileFlag_CreateTangents);
-
-		mbApplyTransformToBV = false;
-
-		mlLastUpdateCount = -1;
 	}
 
 	//-----------------------------------------------------------------------
@@ -131,7 +136,7 @@ namespace hpl {
 			finalColor.b = finalColor.b * mColor.a;
 		}
 
-		for(int i=0; i<mlMaxSegments * 4; ++i)
+		for(int i=0; i<mpVtxBuffer->GetVertexNum(); ++i)
 		{
 			pColors[0] = finalColor.r;
 			pColors[1] = finalColor.g;
@@ -352,12 +357,162 @@ namespace hpl {
 	//-----------------------------------------------------------------------
 
 
-	
 	//////////////////////////////////////////////////////////////////////////
-	// PRIVATE METHODS
+	// 3D ROPE
 	//////////////////////////////////////////////////////////////////////////
 
 	//-----------------------------------------------------------------------
+
+	// Retail cRopeEntity3D, 0x10072e5b0 (OS X). The last point of a ring repeats the first for the texture seam.
+	cRopeEntity3D::cRopeEntity3D(const tString& asName, cResources *apResources, iPhysicsRope *apRope, int alMaxSegments, int alRingSegments)
+		: cRopeEntity(asName, apResources, apRope, cMath::Max(alMaxSegments, 2))
+	{
+		mlRingSegments = cMath::Max(alRingSegments, 4);
+
+		const int lVertexNum = mlMaxSegments * mlRingSegments;
+		const int lIndexNum = (mlMaxSegments-1)*(mlRingSegments-1)*6 + (mlRingSegments-3)*6;
+		mpVtxBuffer = new cVertexBuffer(eVertexBufferType_Hardware, eVertexBufferDrawType_Tri, eVertexBufferUsageType_Dynamic, lVertexNum, lIndexNum);
+		mpVtxBuffer->CreateElementArray(eVertexBufferElement_Position,eVertexBufferElementFormat_Float,4);
+		mpVtxBuffer->CreateElementArray(eVertexBufferElement_Normal,eVertexBufferElementFormat_Float,3);
+		mpVtxBuffer->CreateElementArray(eVertexBufferElement_Color0,eVertexBufferElementFormat_Float,4);
+		mpVtxBuffer->CreateElementArray(eVertexBufferElement_Texture0,eVertexBufferElementFormat_Float,3);
+
+		for(int i=0; i<lVertexNum; ++i)
+		{
+			mpVtxBuffer->AddVertexVec3f(eVertexBufferElement_Position,	0);
+			mpVtxBuffer->AddVertexColor(eVertexBufferElement_Color0,	mColor);
+			mpVtxBuffer->AddVertexVec3f(eVertexBufferElement_Texture0,	0);
+			mpVtxBuffer->AddVertexVec3f(eVertexBufferElement_Normal,	cVector3f(0,0,1));
+		}
+
+		auto addTriangle = [&](int a, int b, int c) {
+			mpVtxBuffer->AddIndex(a);
+			mpVtxBuffer->AddIndex(b);
+			mpVtxBuffer->AddIndex(c);
+		};
+		for(int i=0; i<mlMaxSegments-1; ++i)
+		for(int j=0; j<mlRingSegments-1; ++j)
+		{
+			const int lRing = i*mlRingSegments + j, lNextRing = lRing + mlRingSegments;
+			addTriangle(lRing, lNextRing, lRing+1);
+			addTriangle(lNextRing, lNextRing+1, lRing+1);
+		}
+		const int lLastRing = (mlMaxSegments-1)*mlRingSegments;
+		for(int j=2; j<mlRingSegments-1; ++j)
+		{
+			addTriangle(0, j-1, j);
+			addTriangle(lLastRing, lLastRing+j, lLastRing+j-1);
+		}
+
+		mpVtxBuffer->Compile(eVertexCompileFlag_CreateTangents);
+	}
+
+	//-----------------------------------------------------------------------
+
+	cVector3f cRopeEntity3D::GetCurvePosition(float afT, cVector3f& avTangent) const
+	{
+		const int lLast = (int)mvBasePositions.size() - 1;
+		const float fPos = afT * lLast;
+		const int lIdx = (int)fPos;
+		const float t = fPos - lIdx;
+		auto point = [&](int alAdd) -> const cVector3f& { return mvBasePositions[cMath::Clamp(lIdx + alAdd, 0, lLast)]; };
+		const cVector3f &p0 = point(-1), &p1 = point(0), &p2 = point(1), &p3 = point(2);
+
+		// Catmull-Rom
+		const cVector3f a = p0*-0.5f + p1*1.5f - p2*1.5f + p3*0.5f;
+		const cVector3f b = p0 - p1*2.5f + p2*2.0f - p3*0.5f;
+		const cVector3f c = (p2 - p0)*0.5f;
+		avTangent = a*(3*t*t) + b*(2*t) + c;
+		return ((a*t + b)*t + c)*t + p1;
+	}
+
+	//-----------------------------------------------------------------------
+
+	void cRopeEntity3D::UpdateGraphicsForFrame(float afFrameTime)
+	{
+		if(mlGeometryUpdateCount == mpRope->GetUpdateCount()) return;
+		mlGeometryUpdateCount = mpRope->GetUpdateCount();
+
+		mpRope->CalculateSmoothPositions();
+		mvBasePositions.clear();
+		for(cVerletParticle *pPart : mpRope->GetParticles()) mvBasePositions.push_back(pPart->GetSmoothPosition());
+
+		float *pPos = mpVtxBuffer->GetFloatArray(eVertexBufferElement_Position);
+		float *pUv = mpVtxBuffer->GetFloatArray(eVertexBufferElement_Texture0);
+		float *pNrm = mpVtxBuffer->GetFloatArray(eVertexBufferElement_Normal);
+		float *pTan = mpVtxBuffer->GetFloatArray(eVertexBufferElement_Texture1Tangent);
+
+		// The texture keeps its proportions: one repeat along is one circumference.
+		const float fUStep = mfUVScale / (mlRingSegments-1);
+		const float fVStep = mfUVScale * mpRope->GetTotalLength() / ((mlMaxSegments-1) * k2Pif * cMath::Max(mfRadius, kEpsilonf));
+
+		cVector3f vUp(0,1,0), vRight(1,0,0);
+		for(int i=0; i<mlMaxSegments; ++i)
+		{
+			cVector3f vTangent;
+			const cVector3f vCenter = GetCurvePosition((float)i / (mlMaxSegments-1), vTangent);
+			if(vTangent.Length() > kEpsilonf) vUp = cMath::Vector3Normalize(vTangent);
+
+			// Carry the ring's direction along the curve, so that the tube does not twist.
+			vRight = vRight - vUp * cMath::Vector3Dot(vRight, vUp);
+			if(vRight.Length() < 0.01f)
+			{
+				vRight = std::abs(vUp.x) < 0.9f ? cVector3f(1,0,0) : cVector3f(0,0,1);
+				vRight = vRight - vUp * cMath::Vector3Dot(vRight, vUp);
+			}
+			vRight.Normalize();
+			const cVector3f vForward = cMath::Vector3Cross(vRight, vUp);
+
+			for(int j=0; j<mlRingSegments; ++j)
+			{
+				const float fAngle = k2Pif * j / (mlRingSegments-1);
+				const cVector3f vNormal = vRight*std::cos(fAngle) + vForward*std::sin(fAngle);
+
+				SetVec4(pPos, vCenter + vNormal*mfRadius);
+				SetVec3(pNrm, vNormal);
+				SetVec4(pTan, cMath::Vector3Cross(vNormal, vUp));
+				SetVec3(pUv, cVector3f(j*fUStep, i*fVStep, 0));
+				pPos += 4; pNrm += 3; pTan += 4; pUv += 3;
+			}
+		}
+
+		mpVtxBuffer->UpdateData(eVertexElementFlag_Position | eVertexElementFlag_Texture0 | eVertexElementFlag_Texture1 | eVertexElementFlag_Normal, false);
+	}
 
 	//-----------------------------------------------------------------------
 }
+
+//-----------------------------------------------------------------------
+// Script reflection
+
+#include "impl/Reflection.h"
+#include "impl/ScriptMathTypes.h"
+
+namespace hpl {
+
+void cRopeEntity::Reflect(IReflection& context) {
+  auto binding = context.Class<cRopeEntity>("iRopeEntity");
+  binding.Adapter<[](cRopeEntity* p) { return script::tID::FromAddress(p); }>("tID GetID()");
+  binding.Cast<iEntity3D>("iEntity3D");
+  binding.Method<&cRopeEntity::GetUniqueID>("int GetUniqueID()");
+  binding.Adapter<[](cRopeEntity* self) -> const std::string& { return self->GetName(); }>("const tString& GetName() const");
+  binding.Method<&cRopeEntity::IsActive>("bool IsActive() const");
+  binding.Method<&cRopeEntity::SetActive>("void SetActive(bool abActive)");
+  binding.Method<&cRopeEntity::IsVisible>("bool IsVisible()");
+  binding.Method<&cRopeEntity::SetVisible>("void SetVisible(bool abVisible)");
+  binding.Method<&cRopeEntity::GetVisibleVar>("bool GetVisibleVar()");
+  binding.Method<&cRopeEntity::IsSaved>("bool GetScriptableIsSaved()");
+  binding.Method<&cRopeEntity::SetIsSaved>("void SetScriptableIsSaved(bool abX)");
+  binding.Adapter<[](cRopeEntity* self, int flag, bool set) { self->SetRenderFlagBit(flag, set); }>("void SetRenderFlagBit(int alFlagBit, bool abSet)");
+  binding.Adapter<[](cRopeEntity* self, int flag) -> bool { return self->GetRenderFlagBit(flag); }>("bool GetRenderFlagBit(int alFlagBit)");
+  binding.Method<&cRopeEntity::GetBoundingVolume>("cBoundingVolume@ GetBoundingVolume()");
+  binding.Method<&cRopeEntity::GetPhysicsRope>("iPhysicsRope@ GetPhysicsRope()");
+  binding.Method<&cRopeEntity::GetMaterial>("cMaterial@ GetMaterial()");
+  binding.Adapter<[](cRopeEntity* self, cMaterial* material) { self->SetMaterial(RetainResource(material)); }>("void SetMaterial(cMaterial@ apMaterial)");
+  binding.Method<&cRopeEntity::SetColor>("void SetColor(const cColor &in aColor)");
+  binding.Method<&cRopeEntity::GetColor>("const cColor& GetColor()");
+  binding.Method<&cRopeEntity::SetRadius>("void SetRadius(float afX)");
+  binding.Method<&cRopeEntity::GetRadius>("float GetRadius()");
+}
+
+} // namespace hpl

@@ -255,12 +255,12 @@ bool iLuxCollideCallbackContainer::CheckEntityCollision(iLuxEntity*apEntity, cLu
 
     /////////////////////
 	//Iterate bodies and check for collision
-	for(int i=0; i<GetBodyNum(); ++i)
+	for(int i=0; i<GetCollideBodyNum(); ++i)
 	{
-		for(int j=0; j<apEntity->GetBodyNum(); ++j)
+		for(int j=0; j<apEntity->GetCollideBodyNum(); ++j)
 		{
-			iPhysicsBody *pBodyA = GetBody(i);
-			iPhysicsBody *pBodyB = apEntity->GetBody(j);
+			iPhysicsBody *pBodyA = GetCollideBody(i);
+			iPhysicsBody *pBodyB = apEntity->GetCollideBody(j);
 
 			if(cMath::CheckBVIntersection(*pBodyA->GetBoundingVolume(), *pBodyB->GetBoundingVolume()))
 			{

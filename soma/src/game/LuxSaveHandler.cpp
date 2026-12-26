@@ -535,6 +535,7 @@ cLuxSaveGame_SaveData *cLuxSaveHandler::CreateSaveGameData()
 	////////////////////
 
 	pSave->msMapFolder = Interface<cLuxBase>::Get()->mpMapHandler->GetMapFolder();
+	pSave->msPreloadMap = Interface<cLuxBase>::Get()->mpMapHandler->GetPreloadMapName();
 
     pSave->mPlayer.FromPlayer(Interface<cLuxBase>::Get()->mpPlayer);
 	pSave->mMap.FromMap(Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap());
@@ -580,6 +581,7 @@ bool cLuxSaveHandler::LoadScriptedGame(cLuxSaveGame_SaveData *apSave, cLuxScript
 	// The save moves the player to the right place later.
 	cLuxNode_PlayerStart *pStart = pMap->GetFirstPlayerStart();
 	pBase->mpMapHandler->SetCurrentMap(pMap, false, false, pStart ? pStart->GetName() : "");
+	pBase->mpMapHandler->SetPreloadMapName(apSave->msPreloadMap);
 
 	aState.DestroyMissingEntities(pMap);
 	apSave->mMap.ToMap(pMap, &aState);
@@ -604,6 +606,7 @@ bool cLuxSaveHandler::LoadSaveGameData(cLuxSaveGame_SaveData *apSave)
 	HPL_Info("Game", "LOADING SAVE GAME!");
 
 	cLuxScriptState scriptState(apSave->mlstStates);
+	scriptState.LoadExplorationMode();
 	if(scriptState.IsEmpty()==false) return LoadScriptedGame(apSave, scriptState);
 
 	cLuxMap *pOldMap = NULL;

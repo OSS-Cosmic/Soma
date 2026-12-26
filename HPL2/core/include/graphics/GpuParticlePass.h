@@ -13,13 +13,11 @@ class cResources;
 
 // The three GPU particle compute pipelines, in one place.
 //
-// Pipeline construction is abstracted here so the backends do not each
-// re-implement program loading, descriptor naming and push-constant layout.
-// RECORDING stays with the backend: cStandardRenderer and cHybridRenderer each
-// own an instance and issue their own dispatches, because each one knows where
-// in its own frame the work belongs and which scene depth to hand the collision
-// sweep. Only one backend is live in a process (cGraphics picks one at Init),
-// so the duplicated programs cost nothing at runtime.
+// Pipeline construction is abstracted here so the renderer does not
+// carry program loading, descriptor naming and push-constant layout.
+// RECORDING stays with the renderer: it owns the instance and issues the
+// dispatches, because it knows where in its frame the work belongs and which
+// scene depth to hand the collision sweep.
 //
 // Lifecycle follows cStandardAmbientOcclusionPass: the owning renderer calls
 // LoadData from its LoadData and DestroyData from its DestroyData, which is
@@ -118,7 +116,7 @@ public:
 
   // Barrier helpers, so both backends agree on the stage masks. Getting the
   // expand->draw one wrong is silent on some drivers and garbage geometry on
-  // others, because Standard/Hybrid pull the quad streams by BDA in the vertex
+  // others, because Standard pulls the quad streams by BDA in the vertex
   // shader while Simple/WireFrame bind the same memory as a vertex buffer.
   static void BarrierSpawnToSim(RICmd *apCmd);
   static void BarrierSimToExpand(RICmd *apCmd);

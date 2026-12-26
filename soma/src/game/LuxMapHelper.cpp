@@ -44,52 +44,41 @@ void cLuxLineOfSightCallback::Reset()
 
 //-----------------------------------------------------------------------
 
+// Retail 0x10016b0e0.
 bool cLuxLineOfSightCallback::BeforeIntersect(iPhysicsBody *apBody)
 {
-	if(apBody->IsCharacter() || apBody->GetCollide()==false || (mbCheckShadow && apBody->GetBlocksLight()==false) )
-	{
-		return false;
-	}
-
 	if(mbCheckOnlyStatic && apBody->GetMass() != 0) return false;
 
 	iLuxEntity* pEntity = (iLuxEntity*)apBody->GetUserData();
 	if(pEntity && pEntity == mpSkipEntity) return false;
-	if(pEntity && pEntity->GetMeshEntity())
-	{
-		cMeshEntity *pMeshEntity = pEntity->GetMeshEntity();
-		if(pMeshEntity)
-		{
-			bool bFoundSolid = false;
-			for(int i=0; i< pMeshEntity->GetSubMeshEntityNum(); ++i)
-			{
-				cSubMeshEntity *pSubMeshEnt = pMeshEntity->GetSubMeshEntity(i);
-				if(pSubMeshEnt->GetEntityParent() != (iEntity3D*)apBody)
-				{ 
-					continue;
-				}
 
-				cMaterial *pMaterial = pSubMeshEnt->GetMaterial(); 
-				if(	pMaterial && pMaterial->IsTranslucent()==false &&
-					(mbCheckShadow==false || pSubMeshEnt->GetRenderFlagBit(eRenderableFlag_ShadowCaster)) )
-				{
-					bFoundSolid = true;
-					break;
-				}
-			}
-			if(bFoundSolid==false)
-			{
-				//if(bDebug)Log("Out on non solid!\n");
-				return false;
-			}
-		}
-		else
-		{
-			return false;
-		}
+	// A shadow ray asks for the material only.
+	if(pEntity && mbCheckShadow==false && apBody->IsCharacter()==false)
+	{
+		if(pEntity->GetBlocksLineOfSight() == eLuxBlocksLineOfSight_Never) return false;
+		if(pEntity->GetBlocksLineOfSight() == eLuxBlocksLineOfSight_Always) return true;
 	}
 
-	return true;
+	if(apBody->IsCharacter() || apBody->GetCollide()==false || (mbCheckShadow && apBody->GetBlocksLight()==false) )
+		return false;
+
+	cMeshEntity *pMeshEntity = pEntity ? pEntity->GetMeshEntity() : NULL;
+	if(pMeshEntity==NULL) return true;
+
+	// The sub meshes that move with this body decide, or all of them if none does.
+	bool bBodyHasMesh = false, bBodySolid = false, bAnySolid = false;
+	for(int i=0; i< pMeshEntity->GetSubMeshEntityNum(); ++i)
+	{
+		cSubMeshEntity *pSubMeshEnt = pMeshEntity->GetSubMeshEntity(i);
+		cMaterial *pMaterial = pSubMeshEnt->GetMaterial();
+		const bool bSolid = pMaterial && pMaterial->IsTranslucent()==false &&
+							(mbCheckShadow==false || pSubMeshEnt->GetRenderFlagBit(eRenderableFlag_ShadowCaster));
+		bAnySolid |= bSolid;
+		if(pSubMeshEnt->GetEntityParent() != (iEntity3D*)apBody) continue;
+		bBodyHasMesh = true;
+		bBodySolid |= bSolid;
+	}
+	return bBodyHasMesh ? bBodySolid : bAnySolid;
 }
 
 //-----------------------------------------------------------------------

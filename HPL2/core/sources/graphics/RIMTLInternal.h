@@ -94,7 +94,7 @@ void RIMTL_DestroyBindingState(struct RIMTLBindingState *state);
 void RIMTL_ResetBindingState(struct RIMTLBindingState *state);
 void RIMTL_InvalidateBindings(struct RICmd &cmd);
 void RIMTL_FlushRenderBindings(struct RICmd &cmd);
-void RIMTL_FlushComputeBindings(struct RICmd &cmd);
+bool RIMTL_FlushComputeBindings(struct RICmd &cmd);
 
 // -- Programs (RIMTLProgram.cpp) -------------------------------------------
 // RIProgram keeps an opaque pointer to this; everything Metal-specific about a

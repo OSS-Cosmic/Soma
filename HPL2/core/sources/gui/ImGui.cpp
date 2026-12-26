@@ -2,6 +2,7 @@
  * HPL3-style immediate-mode GUI. See gui/ImGui.h.
  */
 #include "gui/ImGui.h"
+#include "gui/ImGuiUV.h"
 
 #include "graphics/FontData.h"
 #include "graphics/Image.h"
@@ -57,10 +58,11 @@ namespace hpl {
 		mbInFrame = true;
 
 		// Timers count down; fades advance and write their state variables.
-		for(auto& timer : m_mapTimers) timer.second -= afTimeStep;
+		mTimers.BeginFrame(afTimeStep);
 		for(auto it = m_mapFades.begin(); it != m_mapFades.end(); ++it)
 		{
 			it->second.mfElapsed = std::min(it->second.mfElapsed + afTimeStep, it->second.mfTime);
+			it->second.mbOver = it->second.mfElapsed >= it->second.mfTime;
 			ApplyFade(it->first, it->second);
 		}
 		for(auto& osc : m_mapOscillate) osc.second += afTimeStep;
@@ -105,13 +107,20 @@ namespace hpl {
 		mvMouseRel = 0;
 		for(auto& action : mvActions) action = cAction();
 
-		// Retail cImGui::UpdateTimersEnd: expired timers are removed, so
-		// TimerOver is true only for the frame in which a timer runs out.
-		for(auto it = m_mapTimers.begin(); it != m_mapTimers.end();)
+		mTimers.EndFrame();
+		// Retail UpdateFadersEnd: the same for fades and FadeOver.
+		for(auto it = m_mapFades.begin(); it != m_mapFades.end();)
 		{
-			if(it->second <= 0) it = m_mapTimers.erase(it);
+			if(it->second.mbOver) it = m_mapFades.erase(it);
 			else ++it;
 		}
+		// Retail UpdateOscillFadersEnd: one that was not drawn starts over.
+		for(auto it = m_mapOscillate.begin(); it != m_mapOscillate.end();)
+		{
+			if(m_setOscillateUsed.count(it->first) == 0) it = m_mapOscillate.erase(it);
+			else ++it;
+		}
+		m_setOscillateUsed.clear();
 	}
 
 	// Retail cImGui::UpdateUIMovement. Runs after the script, so an action the
@@ -152,8 +161,8 @@ namespace hpl {
 			if(inst.mpFont)
 				mpSet->DrawFont(inst.msText, inst.mpFont, inst.mvPos, inst.mvSize, inst.mColor, inst.mAlign, inst.mMaterial);
 			else
-				mpSet->DrawGfx(inst.mpGfx, inst.mvPos, inst.mvSize, inst.mColor, inst.mMaterial, inst.mfAngle, inst.mbCustomPivot,
-							   inst.mvPivot);
+				mpSet->DrawGfxPart(inst.mpGfx, inst.mvPos, inst.mvSize, inst.mvUVMin, inst.mvUVMax, inst.mColor, inst.mMaterial,
+								   inst.mfAngle, inst.mbCustomPivot, inst.mvPivot);
 		}
 		mpSet->SetCurrentClipRegion(cGuiClipRegion());
 	}
@@ -184,7 +193,7 @@ namespace hpl {
 		m_mapColor.clear();
 		m_mapFades.clear();
 		m_mapOscillate.clear();
-		m_mapTimers.clear();
+		mTimers.Clear();
 		mlFocusId = 0;
 		m_setWasInFocus.clear();
 		mNavigation.ClearLastMove();
@@ -303,61 +312,60 @@ namespace hpl {
 		}
 	}
 
+	void cImGui::StartFade(uint64_t alId, int alType, const cColor& aStart, const cColor& aGoal, float afTime, eEasing aType)
+	{
+		// Retail: taking over from a running fade takes the part of the time that one had done.
+		auto it = m_mapFades.find(alId);
+		if(it != m_mapFades.end() && it->second.mfTime > 0) afTime *= it->second.mfElapsed / it->second.mfTime;
+
+		cFade fade;
+		fade.mlType = alType;
+		fade.mStart = aStart;
+		fade.mGoal = aGoal;
+		fade.mfTime = afTime;
+		fade.mEasing = aType;
+		m_mapFades[alId] = fade;
+		if(afTime <= 0) ApplyFade(alId, m_mapFades[alId]);
+	}
+
 	void cImGui::FadeStateFloat(const tString& asName, float afGoal, float afTime, eEasing aType, bool abReplaceIfExist)
 	{
 		uint64_t lId = NameToId(asName);
 		if(!abReplaceIfExist && IsFading(asName)) return;
-		cFade fade;
-		fade.mlType = 0;
-		fade.mStart = cColor(GetStateFloat(lId), 0, 0, 0);
-		fade.mGoal = cColor(afGoal, 0, 0, 0);
-		fade.mfTime = afTime;
-		fade.mEasing = aType;
-		m_mapFades[lId] = fade;
-		if(afTime <= 0) ApplyFade(lId, m_mapFades[lId]);
+		StartFade(lId, 0, cColor(GetStateFloat(lId), 0, 0, 0), cColor(afGoal, 0, 0, 0), afTime, aType);
 	}
 
 	void cImGui::FadeStateVector3f(const tString& asName, const cVector3f& avGoal, float afTime, eEasing aType, bool abReplaceIfExist)
 	{
 		uint64_t lId = NameToId(asName);
 		if(!abReplaceIfExist && IsFading(asName)) return;
-		cFade fade;
-		fade.mlType = 1;
-		fade.mStart = Vec3ToColor(GetStateVector3f(lId));
-		fade.mGoal = Vec3ToColor(avGoal);
-		fade.mfTime = afTime;
-		fade.mEasing = aType;
-		m_mapFades[lId] = fade;
-		if(afTime <= 0) ApplyFade(lId, m_mapFades[lId]);
+		StartFade(lId, 1, Vec3ToColor(GetStateVector3f(lId)), Vec3ToColor(avGoal), afTime, aType);
 	}
 
 	void cImGui::FadeStateColor(const tString& asName, const cColor& aGoal, float afTime, eEasing aType, bool abReplaceIfExist)
 	{
 		uint64_t lId = NameToId(asName);
 		if(!abReplaceIfExist && IsFading(asName)) return;
-		cFade fade;
-		fade.mlType = 2;
-		fade.mStart = GetStateColor(lId);
-		fade.mGoal = aGoal;
-		fade.mfTime = afTime;
-		fade.mEasing = aType;
-		m_mapFades[lId] = fade;
-		if(afTime <= 0) ApplyFade(lId, m_mapFades[lId]);
+		StartFade(lId, 2, GetStateColor(lId), aGoal, afTime, aType);
 	}
 
 	void cImGui::StopFade(const tString& asName) { m_mapFades.erase(NameToId(asName)); }
 
-	bool cImGui::IsFading(const tString& asName)
+	// A fade exists up to and including the frame it reaches its goal; FadeOver is
+	// true for that frame only.
+	bool cImGui::IsFading(const tString& asName) { return m_mapFades.count(NameToId(asName)) > 0; }
+
+	bool cImGui::FadeOver(const tString& asName)
 	{
 		auto it = m_mapFades.find(NameToId(asName));
-		return it != m_mapFades.end() && it->second.mfElapsed < it->second.mfTime;
+		return it != m_mapFades.end() && it->second.mbOver;
 	}
-
-	bool cImGui::FadeOver(const tString& asName) { return IsFading(asName) == false; }
 
 	float cImGui::FadeOscillateFloat(const tString& asName, float afStart, float afGoal, float afTime, eEasing aType)
 	{
-		float& fT = m_mapOscillate[NameToId(asName)];
+		const uint64_t lId = NameToId(asName);
+		m_setOscillateUsed.insert(lId);
+		float& fT = m_mapOscillate[lId];
 		float fPhase = afTime > 0 ? std::fmod(fT / afTime, 2.0f) : 0;
 		float t = Ease(aType, fPhase <= 1 ? fPhase : 2 - fPhase);
 		return afStart + (afGoal - afStart) * t;
@@ -376,25 +384,12 @@ namespace hpl {
 	// TIMERS
 	//////////////////////////////////////////////////////////////////////////
 
-	void cImGui::AddTimer(const tString& asName, float afTime) { m_mapTimers[NameToId(asName)] = afTime; }
-	void cImGui::StopTimer(const tString& asName) { m_mapTimers.erase(NameToId(asName)); }
-	bool cImGui::TimerExists(const tString& asName) { return m_mapTimers.count(NameToId(asName)) > 0; }
+	void cImGui::AddTimer(const tString& asName, float afTime) { mTimers.Add(NameToId(asName), afTime); }
+	void cImGui::StopTimer(const tString& asName) { mTimers.Stop(NameToId(asName)); }
+	bool cImGui::TimerExists(const tString& asName) { return mTimers.Exists(NameToId(asName)); }
 
-	bool cImGui::TimerOver(const tString& asName)
-	{
-		auto it = m_mapTimers.find(NameToId(asName));
-		return it != m_mapTimers.end() && it->second <= 0;
-	}
-
-	bool cImGui::RepeatTimer(const tString& asName, float afTime)
-	{
-		auto it = m_mapTimers.find(NameToId(asName));
-		if(it == m_mapTimers.end()) { AddTimer(asName, afTime); return false; }
-		if(it->second > 0) return false;
-		it->second += afTime;
-		if(it->second <= 0) it->second = afTime;
-		return true;
-	}
+	bool cImGui::TimerOver(const tString& asName) { return mTimers.Over(NameToId(asName)); }
+	bool cImGui::RepeatTimer(const tString& asName, float afTime) { return mTimers.Repeat(NameToId(asName), afTime); }
 
 	void cImGui::PopModifiers()
 	{
@@ -512,7 +507,6 @@ namespace hpl {
 		SetUpAlignment(vPos, avOutSize, avOutPos, mAlignment);
 		mPrev.mvPos = avOutPos;
 		mPrev.mvSize = avOutSize;
-		mPrev.mbUpdated = true;
 	}
 
 	bool cImGui::CheckMouseOver(const cVector3f& avPos, const cVector2f& avSize)
@@ -531,7 +525,6 @@ namespace hpl {
 		cPrevData prev;
 		prev.mvPos = avPos;
 		prev.mvSize = avSize;
-		prev.mbUpdated = true;
 
 		bool bInput = mMods.mbUseInput;
 		if(bInput && abFocusable)
@@ -765,7 +758,26 @@ namespace hpl {
 		// Already radians: the script helper ImGui_SetModRotateAngle converts from degrees.
 		inst.mfAngle = mMods.mfRotateAngle; inst.mbCustomPivot = mMods.mbRotateCustomPivot; inst.mvPivot = vPivot;
 		inst.mlClip = mlCurrentClip;
-		mvDrawInstances.push_back(std::move(inst));
+		if(aGfx.mvUVMin == cVector2f(0) && aGfx.mvUVMax == cVector2f(1) && aGfx.mbUVFlipH == false && aGfx.mbUVFlipV == false)
+		{
+			mvDrawInstances.push_back(std::move(inst));
+			return;
+		}
+
+		// Part of the picture, or repeats of it. All quads turn around the same point.
+		if(inst.mbCustomPivot == false) inst.mvPivot = cVector3f(avSize.x * 0.5f, avSize.y * 0.5f, 0);
+		inst.mbCustomPivot = true;
+		const cVector3f vWholePivot = inst.mvPivot;
+		ForEachImGuiUVQuad(aGfx.mvUVMin.x, aGfx.mvUVMin.y, aGfx.mvUVMax.x, aGfx.mvUVMax.y, aGfx.mbUVFlipH, aGfx.mbUVFlipV,
+			[&](const cImGuiUVQuad& quad) {
+				const cVector3f vOffset(quad.mfX0 * avSize.x, quad.mfY0 * avSize.y, 0);
+				inst.mvPos = vPos + vOffset;
+				inst.mvSize = cVector2f(quad.mfX1 * avSize.x - vOffset.x, quad.mfY1 * avSize.y - vOffset.y);
+				inst.mvPivot = vWholePivot - vOffset;
+				inst.mvUVMin = cVector2f(quad.mfU0, quad.mfV0);
+				inst.mvUVMax = cVector2f(quad.mfU1, quad.mfV1);
+				mvDrawInstances.push_back(inst);
+			});
 	}
 
 	void cImGui::DrawGfx(const cImGuiGfx& aGfx, const cVector3f& avPos, const cVector2f& avSize, const cColor& aCol)
@@ -1001,7 +1013,7 @@ namespace hpl {
 	{
 		bool bTriggered = DoButton(asName, asText, aData, avPos, avSize);
 		tString sTimer = asName + "#repeat";
-		if(bTriggered) { AddTimer(sTimer, 0.4f); return true; }
+		if(bTriggered) { StopTimer(sTimer); AddTimer(sTimer, 0.4f); return true; }
 		if(mPrev.mbPressed && RepeatTimer(sTimer, 0.08f)) return true;
 		if(mPrev.mbPressed == false) StopTimer(sTimer);
 		return false;
@@ -1018,6 +1030,7 @@ namespace hpl {
 		{
 			bChecked = !bChecked;
 			SetStateInt(lCur, bChecked ? 1 : 0);
+			mPrev.mbUpdated = true;
 		}
 		return bChecked;
 	}
@@ -1036,6 +1049,7 @@ namespace hpl {
 		{
 			bChecked = !bChecked;
 			SetStateInt(lCur, bChecked ? 1 : 0);
+			mPrev.mbUpdated = true;
 		}
 		bool bFocus = mPrev.mbInFocus;
 		const cImGuiGfx& bg = bFocus && aData.mbUseBackgroundInFocusGfx ? aData.mGfxBackgroundInFocus : aData.mGfxBackground;
@@ -1059,6 +1073,7 @@ namespace hpl {
 	{
 		uint64_t lDef = NameToId(asName + "#valuedef"), lCur = NameToId(asName + "#value");
 		float fValue = GetDefaultOrCurrentFloat(lDef, lCur, afDefault);
+		const float fPrevValue = cMath::Clamp(fValue, std::min(afMin, afMax), std::max(afMin, afMax));
 		cVector3f vPos;
 		cVector2f vSize;
 		SetupWidgetRect(avPos, avSize, vPos, vSize, aData.mvDefaultSize, aData.mGfxBackground);
@@ -1073,6 +1088,7 @@ namespace hpl {
 		}
 		fValue = cMath::Clamp(fValue, std::min(afMin, afMax), std::max(afMin, afMax));
 		SetStateFloat(lCur, fValue);
+		mPrev.mbUpdated = fValue != fPrevValue;
 
 		const cImGuiGfx& base = mPrev.mbInFocus && aData.mbUseBaseInFocusGfx ? aData.mGfxBaseInFocus : aData.mGfxBackground;
 		if(aData.mbUseBackgroundGfx) DrawRawGfx(GetGfxElement(base), base, vPos, vSize, aData.mColorBase);
@@ -1089,6 +1105,7 @@ namespace hpl {
 	{
 		uint64_t lDef = NameToId(asName + "#valuedef"), lCur = NameToId(asName + "#value");
 		float fValue = GetDefaultOrCurrentFloat(lDef, lCur, afDefault);
+		const float fPrevValue = cMath::Clamp(fValue, std::min(afMin, afMax), std::max(afMin, afMax));
 		cVector3f vPos;
 		cVector2f vSize;
 		SetupWidgetRect(avPos, avSize, vPos, vSize, aData.mvDefaultSize, aData.mGfxBackground);
@@ -1103,6 +1120,7 @@ namespace hpl {
 		}
 		fValue = cMath::Clamp(fValue, std::min(afMin, afMax), std::max(afMin, afMax));
 		SetStateFloat(lCur, fValue);
+		mPrev.mbUpdated = fValue != fPrevValue;
 
 		if(aData.mbUseBackgroundGfx) DrawRawGfx(GetGfxElement(aData.mGfxBackground), aData.mGfxBackground, vPos, vSize, aData.mColorBase);
 		float t = afMax != afMin ? (fValue - afMin) / (afMax - afMin) : 0;
@@ -1117,6 +1135,7 @@ namespace hpl {
 	{
 		uint64_t lDef = NameToId(asName + "#seldef"), lCur = NameToId(asName + "#sel");
 		int lSelected = GetDefaultOrCurrentInt(lDef, lCur, alDefaultSelected);
+		const int lPrevSelected = lSelected;
 		// Retail cImGui::DoMultiToggle: avSize is the whole grid; each item gets
 		// its share of it. 0 columns = all items in one row. The items are
 		// consumed (cleared) by the widget.
@@ -1147,6 +1166,7 @@ namespace hpl {
 		mAlignment = align;
 		mUI.mOffset = offset;
 		SetStateInt(lCur, lSelected);
+		mPrev.mbUpdated = lSelected != lPrevSelected;
 		return lSelected;
 	}
 
@@ -1154,6 +1174,7 @@ namespace hpl {
 	{
 		uint64_t lDef = NameToId(asName + "#seldef"), lCur = NameToId(asName + "#sel");
 		int lSelected = GetDefaultOrCurrentInt(lDef, lCur, alDefaultSelected);
+		const int lPrevSelected = lSelected;
 		int lCount = int(mvItems.size());
 		cVector2f vFont = FontSize(aData.mFont);
 		cVector3f vPos;
@@ -1173,6 +1194,7 @@ namespace hpl {
 			lSelected = ((lSelected + lStep) % lCount + lCount) % lCount;
 		}
 		SetStateInt(lCur, lSelected);
+		mPrev.mbUpdated = lSelected != lPrevSelected;
 
 		const cImGuiGfx& bg = bFocus && aData.mbUseBackgroundInFocusGfx ? aData.mGfxBackgroundInFocus : aData.mGfxBackground;
 		if(aData.mbUseBackgroundGfx) DrawRawGfx(GetGfxElement(bg), bg, vPos, vSize, aData.mColorBase);
@@ -1216,7 +1238,6 @@ namespace hpl {
 		mPrev = cPrevData();
 		mPrev.mvPos = vPos;
 		mPrev.mvSize = avSize;
-		mPrev.mbUpdated = true;
 
 		if(vLines.empty() || fRowHeight == 0) return 0;
 		const float fRows = (float)vLines.size();

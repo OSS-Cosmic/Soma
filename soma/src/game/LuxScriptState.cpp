@@ -7,6 +7,7 @@
 #include "Hpl3ScriptHelpers.h"
 #include "LuxAIComponents.h"
 #include "LuxArea.h"
+#include "LuxArea_Liquid.h"
 #include "LuxCritter.h"
 #include "LuxDialogHandler.h"
 #include "LuxEntityScript.h"
@@ -28,6 +29,8 @@
 #include "impl/SqScript.h"
 #include "physics/CharacterBody.h"
 #include "scene/EnvironmentParticles.h"
+#include "scene/LensFlare.h"
+#include "graphics/PostEffect_ToneMap.h"
 #include "scene/LightDirectional.h"
 #include "scene/BillBoard.h"
 #include "scene/FogArea.h"
@@ -38,6 +41,18 @@
 #include "system/Trace.h"
 
 using hpl::script::tID;
+
+// A FadeTo that was running. Flicker runs its own fades and starts over.
+static void SerializeLightFade(cLuxStateArchive &ar, iLight *apLight)
+{
+	bool bFading = apLight->IsFading() && apLight->GetFlickerActive() == false;
+	ar.Var("Fading", bFading);
+	if(ar.Get("Fading") == NULL && ar.IsLoading()) return; // older save
+	if(bFading == false) return;
+	iLight::cFadeState fade = apLight->GetFadeState();
+	ar.Var("Fade", fade);
+	if(ar.IsLoading()) apLight->SetFadeState(fade);
+}
 
 //////////////////////////////////////////////////////////////////////////
 // SAVED BLOCK
@@ -331,11 +346,14 @@ void iLuxProp::SerializeState(cLuxStateArchive &ar)
 		const bool bWrongBodies = mbParentAttachResolved && mvParentAttachOffsets.size() != mvBodies.size();
 		if(mbParentAttachResolved && mbParentAttachToPlayer == false)
 		{
-			mpParentAttachBody = FindParentAttachBody(mpMap->GetEntityByName(msParentAttachEntity), sParentBody);
+			iLuxEntity *pParent = mpMap->GetEntityByName(msParentAttachEntity);
+			mpParentAttachBody = FindParentAttachBody(pParent, sParentBody);
+			mlParentAttachId = pParent ? pParent->GetID() : -1;
 			for(iPhysicsBody *pBody : mvBodies)
 				if(mpParentAttachBody && pBody != mpParentAttachBody) pBody->SetNoCollideBody(mpParentAttachBody);
 		}
-		if(bWrongBodies || (mbParentAttachResolved && mbParentAttachToPlayer == false && mpParentAttachBody == NULL))
+		cMatrixf mtxParent;
+		if(bWrongBodies || (mbParentAttachResolved && GetParentAttachMatrix(mtxParent) == false))
 		{
 			HPL_Warning("Game", false, "Could not restore the attachment of '%s' to '%s'", msName.c_str(), msParentAttachEntity.c_str());
 			DetachFromParent();
@@ -394,6 +412,7 @@ void iLuxProp::SerializeState(cLuxStateArchive &ar)
 		pLight->SetAnimatedValue(fValue);
 		pLight->SetFlickerActive(bFlicker);
 		pLight->SetBrightness(fBrightness);
+		SerializeLightFade(ar, pLight);
 	}
 
 	ar.Var("MoveLinearCallback", msMoveLinearCallback);
@@ -438,6 +457,7 @@ void iLuxProp::SerializeState(cLuxStateArchive &ar)
 	ar.Var("CollisionCallback", bCollisionCallback);
 	if(bCollisionCallback != mbScriptCollisionCallbackActive) SetScriptCollisionCallbackActive(bCollisionCallback);
 	ar.Var("DisableBreakable", mbDisableBreakable);
+	ar.Var("AllowMapTransfer", mbAllowMapTransfer);
 	ar.Var("BreakCallback", msBreakCallback);
 	ar.Var("CharCollisionUntilStopped", mbCharCollisionUntilStopped);
 
@@ -475,6 +495,7 @@ void cLuxProp_Script::SerializeState(cLuxStateArchive &ar)
 	if(ar.IsLoading() && GetGlobalSpaceAnimationActive()) SetGlobalSpaceAnimationActive(true);
 
 	ar.Var("StaticCollider", mbStaticCollider);
+	if(ar.IsLoading()) KeepCharBodySolid();
 	ar.Var("Senses", mbSensesActive);
 	ar.Var("UpdateDetection", mbUpdateDetection);
 	ar.Var("Detected", mbDetected);
@@ -487,6 +508,8 @@ void cLuxProp_Script::SerializeState(cLuxStateArchive &ar)
 	ar.Var("ViewMul", mfViewMul);
 	ar.Var("DetectionTime", mfDetectionTime);
 	ar.Var("MinDetectionTime", mfMinDetectionTime);
+	ar.Var("DetectionUpdateCount", mfDetectionUpdateCount);
+	ar.Var("SeenCount", mlSeenCount);
 	ar.Var("SightModifiers", mbSightRangeAffectedByModifiers);
 	ar.Var("CheckDoors", mbCheckForDoors);
 	ar.Var("CheckDoorsCount", mfCheckForDoorsCount);
@@ -543,6 +566,13 @@ void iLuxArea::SerializeState(cLuxStateArchive &ar)
 	ar.Var("MoveSpeed", mfMoveLinearSpeed);
 	ar.Var("MoveSlowdown", mfMoveLinearSlowdownDist);
 	ar.Var("MoveCallback", msMoveLinearCallback);
+}
+
+void cLuxArea_Liquid::SerializeState(cLuxStateArchive &ar)
+{
+	super_class::SerializeState(ar);
+	ar.Var("CameraInside", mbCameraInside);
+	if(ar.IsLoading()) UpdateSurface();
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -677,6 +707,7 @@ void cLuxHeadTracker::SerializeState(cLuxStateArchive &ar)
 	ar.Var("Offset", mfOffset);
 	ar.Var("Target", mlTargetID);
 	ar.Var("Angle", mfAngle);
+	ar.Var("Paused", mbPaused);
 }
 
 void cLuxSoundListener::SerializeState(cLuxStateArchive &ar)
@@ -775,6 +806,7 @@ void cLuxPlayer::SerializeState(cLuxStateArchive &ar)
 	if(ar.IsLoading()) mpCamera->SetPosition(vCamera);
 
 	ar.Var("MaxHealth", mfMaxHealth);
+	ar.Var("ExplorationMode", mbExplorationMode);
 	ar.Var("BaseCameraPosAdd", mvBaseCameraPosAdd);
 	ar.Var("CameraPosAddSum", mvCameraPosAddSum);
 	ar.Var("CameraPosAdds", m_mapCameraPosAdds);
@@ -1092,6 +1124,7 @@ void cLuxDialogHandler::SerializeState(cLuxStateArchive &ar)
 
 void cLuxScriptState::SerializeMap(cLuxStateArchive &ar, cLuxMap *apMap)
 {
+	ar.Var("TimeStamp", apMap->mlTimeStamp);
 	ar.Var("Underwater", apMap->mbIsUnderwater);
 	ar.Var("MaxInteractDistance", apMap->mfMaxInteractDistance);
 	bool bTerrainCollision = apMap->mbPlayerTerrainCollision;
@@ -1186,6 +1219,31 @@ static void SerializeEnvParticles(cLuxStateArchive &ar, cEnvironmentParticles *a
 	apParticles->SetClipAreas(vClips);
 }
 
+// The first fog's basics are in cLuxSavedMap.
+static void SerializeWorldFog(cLuxStateArchive &ar, cWorld *apWorld)
+{
+	cLuxStateArchive::cScope scope(ar, "Fog");
+	auto var = [&](const char *asName, auto x, auto aSet) {
+		ar.Var(asName, x);
+		if(ar.IsLoading()) aSet(x);
+	};
+	var("Brightness", apWorld->GetFogBrightness(), [&](float x) { apWorld->SetFogBrightness(x); });
+	var("Underwater", apWorld->GetFogUnderwater(), [&](bool x) { apWorld->SetFogUnderwater(x); });
+	var("UseSkybox", apWorld->GetFogUseSkybox(), [&](bool x) { apWorld->SetFogUseSkybox(x); });
+	var("AfterAreas", apWorld->GetFogApplyAfterFogAreas(), [&](bool x) { apWorld->SetFogApplyAfterFogAreas(x); });
+	var("SecondaryActive", apWorld->GetSecondaryFogActive(), [&](bool x) { apWorld->SetSecondaryFogActive(x); });
+	var("SecondaryStart", apWorld->GetSecondaryFogStart(), [&](float x) { apWorld->SetSecondaryFogStart(x); });
+	var("SecondaryEnd", apWorld->GetSecondaryFogEnd(), [&](float x) { apWorld->SetSecondaryFogEnd(x); });
+	var("SecondaryFalloffExp", apWorld->GetSecondaryFogFalloffExp(), [&](float x) { apWorld->SetSecondaryFogFalloffExp(x); });
+	var("SecondaryColor", cColor(apWorld->GetSecondaryFogColor()), [&](const cColor &x) { apWorld->SetSecondaryFogColor(x); });
+	var("SecondaryBrightness", apWorld->GetSecondaryFogBrightness(), [&](float x) { apWorld->SetSecondaryFogBrightness(x); });
+	cFogNoise noise = apWorld->GetFogNoise();
+	ar.Var("NoiseStrength", noise.mfStrength);
+	ar.Var("NoiseSize", noise.mfSize);
+	ar.Var("NoiseTurbulence", noise.mvTurbulence);
+	if(ar.IsLoading()) apWorld->SetFogNoise(noise);
+}
+
 void cLuxScriptState::SerializeWorld(cLuxStateArchive &ar, cLuxMap *apMap)
 {
 	{
@@ -1199,6 +1257,8 @@ void cLuxScriptState::SerializeWorld(cLuxStateArchive &ar, cLuxMap *apMap)
 			pWorld->SetSkyBoxBrightness(fSkyBrightness);
 			pWorld->SetTerrainActive(bTerrain);
 		}
+		SerializeWorldFog(ar, pWorld);
+		ar.Var("ToneMapping", pWorld->GetToneMapping());
 		bool bDirLight = pWorld->HasDirectionalLight();
 		ar.Var("DirLight", bDirLight);
 		if(bDirLight)
@@ -1250,6 +1310,21 @@ void cLuxScriptState::SerializeWorld(cLuxStateArchive &ar, cLuxMap *apMap)
 		pBillboard->SetVisible(bVisible);
 		pBillboard->SetColor(color);
 		pBillboard->SetBrightness(fBrightness);
+	}
+
+	for(iLight *pLight : apMap->GetWorld()->GetLights())
+	{
+		if(pLight->IsSaved() == false || pLight->GetEntityParent() || pLight->GetParent()) continue;
+		cLuxStateArchive::cScope scope(ar, key("l_", pLight->GetName()));
+		SerializeLightFade(ar, pLight);
+	}
+
+	for(cLensFlare *pFlare : apMap->GetWorld()->GetLensFlares())
+	{
+		cLuxStateArchive::cScope scope(ar, key("lf_", pFlare->GetName()));
+		bool bVisible = pFlare->IsVisible();
+		ar.Var("Visible", bVisible);
+		if(ar.IsLoading()) pFlare->SetVisible(bVisible);
 	}
 
 	for(cFogArea *pFog : apMap->GetWorld()->GetFogAreas())
@@ -1328,6 +1403,12 @@ template <class F> void cLuxScriptState::ForEachBlock(cLuxMap *apMap, bool abWho
 	});
 	if(abWholeGame == false) return;
 
+	aFunc("ToneMap", [&](cLuxStateArchive &ar) {
+		auto *pToneMap = static_cast<cPostEffect_ToneMap*>(pBase->mpMapHandler->GetPostEffect_ToneMap());
+		cPostEffect_ToneMap::ScriptParams params = pToneMap->GetScriptParams();
+		ar.Var("Params", params);
+		if(ar.IsLoading()) pToneMap->SetScriptParams(params);
+	});
 	aFunc("GlobalVars", [&](cLuxStateArchive &ar) { SerializeValues(ar, hpl3script::AllGlobalVars(), aLinks); });
 	aFunc("Player", [&](cLuxStateArchive &ar) {
 		pPlayer->SerializeState(ar);
@@ -1368,7 +1449,7 @@ void cLuxScriptState::Save(cLuxMap *apMap, bool abWholeGame, tLuxSavedStateList 
 		cLuxSavedState state;
 		state.msName = asName;
 		state.msData = aArchive.ToString();
-		alstOut.Add(state);
+		alstOut.push_back(state);
 	};
 
 	for(iLuxEntity *pEntity : apMap->GetEntities())
@@ -1391,10 +1472,8 @@ void cLuxScriptState::Save(cLuxMap *apMap, bool abWholeGame, tLuxSavedStateList 
 
 cLuxScriptState::cLuxScriptState(tLuxSavedStateList &alstStates)
 {
-	auto it = alstStates.GetIterator();
-	while(it.HasNext())
+	for(cLuxSavedState &state : alstStates)
 	{
-		cLuxSavedState &state = it.Next();
 		m_mapBlocks[state.msName] = state.msData;
 		if(state.msName.compare(0, 7, "Entity/") != 0) continue;
 
@@ -1445,6 +1524,18 @@ void cLuxScriptState::LoadGlobalStrings()
 	}
 }
 
+void cLuxScriptState::LoadExplorationMode()
+{
+	bool bActive = false; // saves from before this was stored
+	auto it = m_mapBlocks.find("Player");
+	if(it != m_mapBlocks.end())
+	{
+		cLuxStateArchive ar(it->second);
+		ar.Var("ExplorationMode", bActive);
+	}
+	Interface<cLuxBase>::Get()->mpPlayer->SetExplorationMode(bActive);
+}
+
 void cLuxScriptState::LoadAll(cLuxMap *apMap, bool abWholeGame)
 {
 	cLinks links(apMap, this);
@@ -1477,4 +1568,74 @@ void cLuxScriptState::LoadAll(cLuxMap *apMap, bool abWholeGame)
 		aSerialize(ar);
 		report(asName, ar);
 	});
+}
+
+//////////////////////////////////////////////////////////////////////////
+// MAP TRANSFER
+//////////////////////////////////////////////////////////////////////////
+
+static std::vector<iLuxProp*> GetPropsInArea(cLuxMap *apMap, iLuxArea *apArea)
+{
+	cBoundingVolume *pAreaBV = apArea->GetBody()->GetBoundingVolume();
+	std::vector<iLuxProp*> vProps;
+	for(iLuxEntity *pEntity : apMap->GetEntities())
+	{
+		if(pEntity->GetEntityType() != eLuxEntityType_Prop || pEntity->GetDestroyMe()) continue;
+		cBoundingVolume *pBV = pEntity->GetMeshEntity() ? pEntity->GetMeshEntity()->GetBoundingVolume() :
+							   pEntity->GetBodyNum() > 0 ? pEntity->GetBody(0)->GetBoundingVolume() : NULL;
+		if(pBV && cMath::CheckAABBIntersection(pAreaBV->GetMin(), pAreaBV->GetMax(), pBV->GetMin(), pBV->GetMax()))
+			vProps.push_back(static_cast<iLuxProp*>(pEntity));
+	}
+	return vProps;
+}
+
+// Retail cLuxMapHandler::MapTransferData, 0x100166a60 (OS X).
+void cLuxScriptState::TransferProps(cLuxMap *apFrom, iLuxArea *apFromArea, cLuxMap *apTo, iLuxArea *apToArea, const cMatrixf &a_mtxOldToNew)
+{
+	const std::vector<iLuxProp*> vTargets = GetPropsInArea(apTo, apToArea);
+	std::vector<std::pair<iLuxProp*, iLuxProp*>> vPairs;
+	for(iLuxProp *pFrom : GetPropsInArea(apFrom, apFromArea))
+	{
+		if(pFrom->GetAllowMapTransfer() == false) continue;
+
+		auto it = std::find_if(vTargets.begin(), vTargets.end(), [&](iLuxProp *p) { return p->GetName() == pFrom->GetName(); });
+		iLuxProp *pTo = it != vTargets.end() ? *it : NULL;
+		if(pTo && cString::ToLowerCase(pTo->GetFileName()) != cString::ToLowerCase(pFrom->GetFileName())) continue; // only shares the name
+		if(pTo == NULL && pFrom->IsActive())
+		{
+			apTo->ResetLatestEntity();
+			apTo->CreateEntity(pFrom->GetName(), pFrom->GetFileName(), cMath::MatrixMul(a_mtxOldToNew, pFrom->GetOnLoadTransform()), pFrom->GetOnLoadScale());
+			iLuxEntity *pNew = apTo->GetLatestEntity();
+			if(pNew && pNew->GetEntityType() == eLuxEntityType_Prop) pTo = static_cast<iLuxProp*>(pNew);
+		}
+		if(pTo) vPairs.emplace_back(pFrom, pTo);
+	}
+
+	// Scripts refer to entities by id. Listing the old ids with their names finds the same ones in the new map.
+	tLuxSavedStateList lstNames;
+	for(iLuxEntity *pEntity : apFrom->GetEntities())
+	{
+		cLuxStateArchive ar;
+		tString sName = pEntity->GetName();
+		int lType = pEntity->GetEntityType();
+		ar.Var("Name", sName);
+		ar.Var("Type", lType);
+		cLuxSavedState state;
+		state.msName = "Entity/" + cString::ToString(pEntity->GetID());
+		state.msData = ar.ToString();
+		lstNames.push_back(state);
+	}
+	cLuxScriptState names(lstNames);
+	cLinks fromLinks(apFrom, NULL), toLinks(apTo, &names);
+
+	for(auto &pair : vPairs)
+	{
+		pair.first->TransferTo(pair.second, a_mtxOldToNew);
+
+		cLuxStateArchive saved;
+		SerializeEntity(saved, pair.first, fromLinks);
+		cLuxStateArchive loaded(saved.ToString());
+		SerializeEntity(loaded, pair.second, toLinks);
+	}
+	HPL_Info("Game", "Transferred %d props through '%s'", (int)vPairs.size(), apFromArea->GetName().c_str());
 }

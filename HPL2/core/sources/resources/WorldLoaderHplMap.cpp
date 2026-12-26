@@ -42,6 +42,7 @@
 
 #include "scene/Scene.h"
 #include "scene/World.h"
+#include "scene/Undergrowth.h"
 #include "scene/MeshEntity.h"
 #include "scene/Decal.h"
 #include "scene/SubMeshEntity.h"
@@ -296,6 +297,7 @@ namespace hpl {
 			if(auto* fog = global->FirstChildElement("Fog"))
 			{
 				mpCurrentWorld->SetFogUnderwater(GetAttributeBool(fog, "Underwater", false));
+				mpCurrentWorld->SetFogNoise(cEngineFileLoading::LoadFogNoise(fog));
 				mpCurrentWorld->SetFogUseSkybox(GetAttributeBool(fog, "UseSkybox", false));
 				mpCurrentWorld->SetFogApplyAfterFogAreas(GetAttributeBool(fog, "ApplyAfterFogAreas", false));
 				mpCurrentWorld->SetFogBrightness(GetAttributeFloat(fog, "Brightness", 1));
@@ -1942,6 +1944,14 @@ namespace hpl {
 
 		alstMeshEntities.push_back(pMeshEntity);
 
+		// HPL3 poseable statics (pipes): the merged mesh and body need posed vertices.
+		if(pMesh->GetSkeleton())
+		{
+			tinyxml2::XMLElement *pPoseElem = apElement->FirstChildElement("Pose");
+			if(pPoseElem && pPoseElem->GetText())
+				cEntityLoader_Object::ApplyPose(pMeshEntity, pPoseElem->GetText(), GetAttributeString(pPoseElem, "Hash"));
+			pMeshEntity->BakePoseToVertices();
+		}
 
 		///////////////////////
 		// Check if there is a collider (non character collider!)
@@ -2347,7 +2357,7 @@ namespace hpl {
 	//-----------------------------------------------------------------------
 
 	void cWorldLoaderHplMap::AddStaticMeshEntity(cMeshEntity* apMeshEntity, bool abCollides, tMeshEntityList& alstMeshEntities,
-												cRenderableContainer_BoxTree *apContainer)
+												cRenderableContainer_BoxTree *apContainer, int alDecalCategory)
 	{
 		alstMeshEntities.push_back(apMeshEntity);
 		for(int i=0; i<apMeshEntity->GetSubMeshEntityNum(); ++i)
@@ -2360,7 +2370,7 @@ namespace hpl {
 			pUserData->mbVisible = true;
 			pUserData->mbCharCollider = false;
 			pUserData->mbCombine = true;
-			pUserData->mlDecalCategory = eDecalReceiver_Static;
+			pUserData->mlDecalCategory = alDecalCategory;
 
 			pSubEnt->SetUserData(pUserData);
 			mlstTempStaticUserData.push_back(pUserData);
@@ -2399,7 +2409,29 @@ namespace hpl {
 		tinyxml2::XMLElement* pTerrain = apXmlContents->FirstChildElement("Terrain");
 		const bool bFastLoad = (mlCurrentFlags & eWorldLoadFlag_FastStaticLoad) != 0;
 		std::vector<cHpmTerrainPatch> vPatches;
-		if(BuildHpmTerrain(mpResources, mpGraphics, pTerrain, msCurrentMapFile, bFastLoad, vPatches)==false) return;
+		cHpmDdsImage heightMap;
+		if(BuildHpmTerrain(mpResources, mpGraphics, pTerrain, msCurrentMapFile, bFastLoad, vPatches, &heightMap)==false) return;
+
+		if(bFastLoad==false)
+		{
+			const float fMaxHeight = GetAttributeFloat(pTerrain, "MaxHeight", 1);
+			auto height = [&](float afX, float afZ) {
+				const int x = (int)std::floor(afX), z = (int)std::floor(afZ);
+				const float fx = afX - x, fz = afZ - z;
+				const float fTop = heightMap.Height24(x, z) * (1 - fx) + heightMap.Height24(x + 1, z) * fx;
+				const float fBottom = heightMap.Height24(x, z + 1) * (1 - fx) + heightMap.Height24(x + 1, z + 1) * fx;
+				return (fTop * (1 - fz) + fBottom * fz) * fMaxHeight;
+			};
+			auto undergrowth = std::make_unique<cUndergrowth>(mpCurrentWorld, mpGraphics);
+			undergrowth->Load(pTerrain, mpResources, (float)heightMap.mlWidth, (float)heightMap.mlHeight,
+							  GetAttributeFloat(pTerrain, "UnitSize", 1), height);
+			mpCurrentWorld->SetUndergrowth(std::move(undergrowth));
+
+			CreateTerrainDecals(pTerrain, [&](float afX, float afZ) {
+				const float fUnit = GetAttributeFloat(pTerrain, "UnitSize", 1);
+				return height(afX / fUnit + heightMap.mlWidth * 0.5f, afZ / fUnit + heightMap.mlHeight * 0.5f);
+			});
+		}
 
 		for(const cHpmTerrainPatch& patch : vPatches)
 		{
@@ -2428,15 +2460,71 @@ namespace hpl {
 			mpCurrentWorld->AddTerrainBody(pBody);
 			mpCurrentWorld->SetTerrainMaterial(pMesh->GetSubMesh(0)->GetMaterial());
 
-			AddStaticMeshEntity(pMeshEntity, false, alstMeshEntities, apContainer);
+			AddStaticMeshEntity(pMeshEntity, false, alstMeshEntities, apContainer, eDecalReceiver_Static | eDecalReceiver_Terrain);
 		}
+	}
+
+	//-----------------------------------------------------------------------
+
+	void cWorldLoaderHplMap::CreateTerrainDecals(tinyxml2::XMLElement* apTerrain, const std::function<float(float, float)>& afHeight)
+	{
+		tinyxml2::XMLElement* pSections = apTerrain->FirstChildElement("Sections");
+		if(pSections==NULL) return;
+
+		int lCount = 0;
+		for(auto* pSection = pSections->FirstChildElement("Section"); pSection; pSection = pSection->NextSiblingElement("Section"))
+		{
+			std::map<int, tString> mapFiles; // indices belong to their Section
+			tinyxml2::XMLElement* pFiles = pSection->FirstChildElement("FileIndex_TerrainDecals");
+			for(auto* pFile = pFiles ? pFiles->FirstChildElement("File") : NULL; pFile; pFile = pFile->NextSiblingElement("File"))
+				mapFiles[GetAttributeInt(pFile, "Id", -1)] = HpmNormalizeResourcePath(GetAttributeString(pFile, "Path", ""));
+
+			tinyxml2::XMLElement* pDecals = pSection->FirstChildElement("Decals");
+			for(auto* pElem = pDecals ? pDecals->FirstChildElement("TDecal") : NULL; pElem; pElem = pElem->NextSiblingElement("TDecal"))
+			{
+				auto fileIt = mapFiles.find(GetAttributeInt(pElem, "FileIndex", -1));
+				if(fileIt == mapFiles.end()) continue;
+
+				const cVector2f vPos = GetAttributeVector2f(pElem, "Position", 0), vSize = GetAttributeVector2f(pElem, "Size", 1);
+				const float fAngle = GetAttributeFloat(pElem, "Angle", 0);
+				const float fCos = std::cos(fAngle), fSin = std::sin(fAngle);
+
+				// Retail paints the quad into the terrain texture; here a box
+				// that spans the ground under it.
+				float fMin = 1e9f, fMax = -1e9f;
+				for(int i=0; i<25; ++i)
+				{
+					const float x = ((i % 5) * 0.25f - 0.5f) * vSize.x, z = ((i / 5) * 0.25f - 0.5f) * vSize.y;
+					const float y = afHeight(vPos.x + fCos * x - fSin * z, vPos.y + fSin * x + fCos * z);
+					fMin = cMath::Min(fMin, y);
+					fMax = cMath::Max(fMax, y);
+				}
+
+				cDecal* pDecal = mpCurrentWorld->CreateDecal(GetAttributeString(pElem, "Name"), fileIt->second,
+															 GetAttributeColor(pElem, "Color", cColor(1, 1)), cVector2l(1, 1));
+				if(pDecal==NULL) continue;
+				pDecal->SetCurrentSubDiv(GetAttributeInt(pElem, "CurrentUVSubDiv", 0));
+				pDecal->SetReceiverMask(eDecalReceiver_Terrain);
+				pDecal->SetUniqueID(GetAttributeInt(pElem, "ID", -1));
+				// Decal boxes map u to -X and v to -Z, terrain decals to +X and +Z.
+				const float fHeight = fMax - fMin + 1.0f;
+				pDecal->SetWorldMatrix(cMatrixf(-fCos * vSize.x, 0,        fSin * vSize.y, 0,
+												0,               fHeight,  0,              0,
+												-fSin * vSize.x, 0,       -fCos * vSize.y, 0,
+												0,               0,        0,              1));
+				pDecal->SetPosition(cVector3f(vPos.x, (fMin + fMax) * 0.5f, vPos.y));
+				++lCount;
+			}
+		}
+		if(lCount) HPL_Info("Resources", "  Terrain decals: %d", lCount);
 	}
 
 	//-----------------------------------------------------------------------
 
 	bool cWorldLoaderHplMap::BuildHpmTerrain(cResources* apResources, cGraphics* apGraphics,
 											 tinyxml2::XMLElement* apTerrain, const tWString& asMapFile,
-											 bool abFastLoad, std::vector<cHpmTerrainPatch>& avPatches)
+											 bool abFastLoad, std::vector<cHpmTerrainPatch>& avPatches,
+											 cHpmDdsImage* apHeightMap)
 	{
 		tinyxml2::XMLElement* pTerrain = apTerrain;
 		if(pTerrain==NULL || GetAttributeBool(pTerrain, "Active", false)==false) return false;
@@ -2619,6 +2707,7 @@ namespace hpl {
 
 		HPL_Info("Resources", "  Terrain: %dx%d height map, %d patches, %d materials, %s", lSize, lSizeZ, lPatches, (int)vMaterials.size(),
 			terrainMaterial ? "blended" : "dominant material per patch");
+		if(apHeightMap) *apHeightMap = std::move(heightMap);
 		return avPatches.empty()==false;
 	}
 
@@ -2922,6 +3011,13 @@ namespace hpl {
 			cBillboard *pBB = mpCurrentWorld->GetBillboardFromUniqueID(lightConnect.msBillboardID);
 			iLight *pLight = mpCurrentWorld->GetLight(lightConnect.msLightName);
 
+			if(lightConnect.mpParticleSystem)
+			{
+				if(pLight) pLight->AttachParticleSystem(lightConnect.mpParticleSystem);
+				else HPL_Warning("Resources", false, "Light '%s' connected to particle system '%s' does not exist!",
+								lightConnect.msLightName.c_str(), lightConnect.mpParticleSystem->GetName().c_str());
+				continue;
+			}
 			if(pBB==NULL) continue;
 
 			// Every light is created regardless of its renderer mask, so a
@@ -2997,7 +3093,7 @@ namespace hpl {
 		//Particle System
 		else if(sObjectType == "ParticleSystem")
 		{
-			cEngineFileLoading::LoadParticleSystem(apElement,"", mpCurrentWorld);
+			cEngineFileLoading::LoadParticleSystem(apElement,"", mpCurrentWorld, apLightBillboardList);
 		}
 		//////////////////////////
 		//Sound

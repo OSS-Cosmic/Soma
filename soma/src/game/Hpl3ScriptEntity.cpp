@@ -385,7 +385,10 @@ void EntitySetConnectionStateChangeCallback(const std::string &asName, const std
 void EntityStopAnimation(const std::string &asName) {
   for (iLuxEntity *e : Entities(asName, "Entity_StopAnimation")) {
     if (cMeshEntity *pMesh = e->GetMeshEntity()) pMesh->Stop();
-    if (e->GetEntityType() == eLuxEntityType_Prop) static_cast<iLuxProp *>(e)->ClearCurrentAnim();
+    if (e->GetEntityType() == eLuxEntityType_Prop) {
+      static_cast<iLuxProp *>(e)->ClearCurrentAnim();
+      static_cast<iLuxProp *>(e)->StopLoopAnimationSound();
+    }
   }
 }
 
@@ -450,9 +453,9 @@ bool EntityAttachToEntity(const std::string &asName, const std::string &asParent
   cLuxMap *m = CurrentMap();
   iLuxEntity *pParent = m ? m->GetEntityByName(asParentName) : nullptr;
   iPhysicsBody *pParentBody = iLuxProp::FindParentAttachBody(pParent, asParentBodyName);
-  cMatrixf mtxPlayer;
+  cMatrixf mtxPlayer, mtxParent;
   const bool bToPlayer = !pParent && iLuxProp::GetPlayerAttachMatrix(asParentName, mtxPlayer);
-  if (!pParentBody && !bToPlayer) {
+  if (!iLuxProp::GetParentAttachMatrixOf(pParent, asParentBodyName, mtxParent) && !bToPlayer) {
     HPL_Error("Game", false, "Could not find parent entity '%s' (body '%s') for Entity_AttachToEntity", asParentName.c_str(),
           asParentBodyName.c_str());
     return false;

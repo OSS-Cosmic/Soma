@@ -29,7 +29,7 @@ SHARED_CONST uint kRcLightCells = 4096u; // per level
 SHARED_CONST uint kRcLightLevels = 2u;
 SLANG_PUBLIC inline uint rcLightLevelCapacity(uint level) { return level == 0u ? kRcLightCapacity : kRcLightCapacity1; }
 SLANG_PUBLIC inline float rcLightCellSize(uint level) { return level == 0u ? 2.0f : 8.0f; }
-// First word of a level in the list buffer, and the buffer's size in words.
+// First word of a level in the lists, and their size in words.
 SLANG_PUBLIC inline uint rcLightLevelStart(uint level) { return level == 0u ? 0u : kRcLightCells * (kRcLightCapacity + 1u); }
 SLANG_PUBLIC inline uint rcLightWords() { return kRcLightCells * (kRcLightCapacity + 1u + kRcLightCapacity1 + 1u); }
 // First word of cell (x, y, z), each 0..15, of a level.
@@ -228,8 +228,12 @@ SLANG_PUBLIC inline float rcLobeSun(uint word) { return float(word >> 24u) / 255
 // 8 words per slot. Base probes additionally own 16 packed irradiance
 // samples, two secondary hit records, one entry in the active list and
 // their light visibility (kRcVisWords, after the four statistics words).
-SLANG_PUBLIC inline uint rcCacheWords(uint slots, uint base) {
+// The probe records, then the light lists (rcLightWords).
+SLANG_PUBLIC inline uint rcCacheLightStart(uint slots, uint base) {
     return slots*8u + base*41u + 4u + base*kRcVisWords;
+}
+SLANG_PUBLIC inline uint rcCacheWords(uint slots, uint base) {
+    return rcCacheLightStart(slots, base) + rcLightWords();
 }
 // 19 signed bits per world coordinate, plus three bits of spatial LOD.
 // Cascade identity is implicit in the table partition.
@@ -640,7 +644,7 @@ SHARED_CONST uint kRcIndirectPasses = 4u;
 // pixel (and the directional lights) get a shadow ray of their own instead,
 // aimed at a point of the emitter's disk, accumulated over frames and smoothed
 // per light. One word per pixel names the lights: two 13-bit light indices
-// (points, spots, areas; the order of gRcLights) and this frame's five ray
+// (points, spots, areas; the order of the light lists) and this frame's five ray
 // answers (local 0, local 1, sun 0, sun 1, rest). The resolve takes a light's
 // visibility from here when its index is stored.
 //

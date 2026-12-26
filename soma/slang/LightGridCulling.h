@@ -83,4 +83,15 @@ SLANG_PUBLIC inline float lightGridSegmentBoxDistSq(float3 a, float3 b, float3 c
     return eb < best ? eb : best;
 }
 
+// Whether a light's reach sphere may touch a cubic block of cells. The grid
+// builder rejects lights per block before the exact per-cell tests, so this must
+// accept every sphere sphereIntersectsGridCell accepts for a cell inside the
+// block: the box is grown slightly to cover roundoff.
+SLANG_PUBLIC inline bool lightGridSphereTouchesBlock(float3 center, float radius, float3 blockCenter, float halfSize)
+{
+    float grow = halfSize * 1.0e-3f + 1.0e-6f * (lightGridAbs(blockCenter.x) + lightGridAbs(blockCenter.y)
+                                                 + lightGridAbs(blockCenter.z));
+    return lightGridPointBoxDistSq(center, center, 0.0f, blockCenter, halfSize + grow) <= radius * radius;
+}
+
 HOST_NAMESPACE_END

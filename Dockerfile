@@ -33,8 +33,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         liblcms2-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# cmake: Ubuntu 24.04's apt package is 3.28, but NRD fetches MathLib v11, whose
-# CMakeLists.txt requires 3.30. Install a pinned Kitware release instead.
+# cmake: a pinned Kitware release, so the build does not depend on the version
+# Ubuntu 24.04's apt package happens to carry.
 ARG CMAKE_VERSION=3.31.6
 RUN curl -fsSL -o /tmp/cmake.tar.gz \
         "https://github.com/Kitware/CMake/releases/download/v${CMAKE_VERSION}/cmake-${CMAKE_VERSION}-linux-$(uname -m).tar.gz" \
