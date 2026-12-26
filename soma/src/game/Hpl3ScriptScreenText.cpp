@@ -31,13 +31,13 @@ namespace hpl3script {
 
 namespace {
 
-// SOMA script action (eAction_<Name>) -> Amnesia input action that carries its keys
+// SOMA script action (eAction_<Name>) -> Amnesia input action that carries its keys,
+// where the names differ
 // (see the pairs in LuxScriptInput.cpp).
 struct ActionAlias { const char *mpScript; const char *mpLux; };
 const ActionAlias gvActionAliases[] = {
-    {"Flashlight", "Lantern"},      {"OpenInventory", "Inventory"}, {"Examine", "Journal"},
-    {"InteractCancel", "Attack"},   {"Throw", "Attack"},            {"InteractRotate", "Rotate"},
-    {"AnalogLean", "Lean"},         {"OpenMenu", "Exit"},           {"MenuCancel", "Exit"},
+    {"Examine", "Journal"},         {"AnalogLean", "Lean"},
+    {"OpenMenu", "Exit"},           {"MenuCancel", "Exit"},
     {"MenuConfirm", "UIPrimary"},   {"MenuLeftMouse", "LeftClick"}, {"MenuUp", "UIArrowUp"},
     {"MenuDown", "UIArrowDown"},    {"MenuLeft", "UIArrowLeft"},    {"MenuRight", "UIArrowRight"},
 };

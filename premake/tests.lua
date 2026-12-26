@@ -88,6 +88,54 @@ project "SoundPauseTests"
     add_utest()
     add_test_postbuild()
 
+-- Streams on reused OpenAL sources, on OpenAL Soft's null output.
+project "StreamSourceReuseTests"
+    kind "ConsoleApp"
+    language "C++"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files { ROOT .. "/tests/sound/stream_source_reuse.cpp" }
+    includedirs {
+        ROOT .. "/HPL2/core/include",
+        ROOT .. "/HPL2/core/include/impl",
+        DEPS_SOURCES .. "/OpenAL",
+        DEPS_SOURCES .. "/freealut",    -- <AL/alut.h>
+    }
+    defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+    link_engine('tests')
+    add_utest()
+    add_test_postbuild()
+
+-- Instantiating a script class again from the same compiled script.
+project "ScriptObjectRecreateTests"
+    kind "ConsoleApp"
+    language "C++"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files { ROOT .. "/tests/script/script_object_recreate.cpp" }
+    includedirs {
+        ROOT .. "/HPL2/core/include",
+        ANGELSCRIPT_INCLUDE,
+        ANGELSCRIPT_ADDON_INCLUDE,
+    }
+    defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+    link_engine('tests')
+    add_utest()
+    add_test_postbuild()
+
+-- Key frames of an animation track: order, interpolation and the ends.
+project "AnimationTrackTests"
+    kind "ConsoleApp"
+    language "C++"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files { ROOT .. "/tests/graphics/animation_track.cpp" }
+    includedirs { ROOT .. "/HPL2/core/include" }
+    defines { "WIN32_LEAN_AND_MEAN", "IGNORE_HPL_MAIN" }
+    link_engine('tests')
+    add_utest()
+    add_test_postbuild()
+
 -- HPL_ trace macros and the Interface<ITrace> override point. Links only the
 -- platform-independent half (system/Trace.cpp), not the engine tracer.
 project "TraceTests"
@@ -129,6 +177,17 @@ project "ImGuiTimersTests"
     add_utest()
     add_test_postbuild()
 
+-- The key and button states are header only (input/ButtonStates.h).
+project "ButtonStatesTests"
+    kind "ConsoleApp"
+    language "C++"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files { ROOT .. "/tests/gui/button_states.cpp" }
+    includedirs { ROOT .. "/HPL2/core/include" }
+    add_utest()
+    add_test_postbuild()
+
 -- The cImGui UV splitting is header only (gui/ImGuiUV.h).
 project "ImGuiUVTests"
     kind "ConsoleApp"
@@ -137,6 +196,17 @@ project "ImGuiUVTests"
     targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
     files { ROOT .. "/tests/gui/imgui_uv.cpp" }
     includedirs { ROOT .. "/HPL2/core/include" }
+    add_utest()
+    add_test_postbuild()
+
+-- The prop screen light's rectangle fit is header only (LuxScreenRect.h).
+project "ScreenRectTests"
+    kind "ConsoleApp"
+    language "C++"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files { ROOT .. "/tests/gui/screen_rect.cpp" }
+    includedirs { ROOT .. "/soma/src/game" }
     add_utest()
     add_test_postbuild()
 

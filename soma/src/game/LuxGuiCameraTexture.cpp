@@ -10,6 +10,7 @@
 #include "graphics/PostEffectComposite.h"
 #include "graphics/PostEffect_ToneMap.h"
 #include "graphics/RIRenderer.h"
+#include "graphics/Renderer.h"
 #include "graphics/RITextureView.h"
 #include "graphics/Texture.h"
 #include "gui/Gui.h"
@@ -65,6 +66,10 @@ cLuxGuiCameraTexture::cLuxGuiCameraTexture(const tString& asName, cLuxMap* apMap
 	mpViewport = pScene->CreateViewport(mpCamera, apMap->GetWorld(), true);
 	mpViewport->SetActive(false);
 	mpViewport->SetVisible(false);
+	// A small, grainy picture: the second render of the world need not match the first.
+	cRenderSettings* pRenderSettings = mpViewport->GetRenderSettings();
+	pRenderSettings->mbSecondaryView = true;
+	pRenderSettings->mQualityCap = GraphicsQualityFromPreset(eGraphicsPreset_VeryLow);
 
 	mpComposite = pGraphics->CreatePostEffectComposite();
 	mpViewport->SetPostEffectComposite(mpComposite);

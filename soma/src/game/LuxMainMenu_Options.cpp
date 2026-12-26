@@ -1893,7 +1893,6 @@ void cLuxMainMenu_Options::ApplyChanges()
 	// Graphics
 	{
 		cGraphics* pGfx = Interface<cEngine>::Get()->GetGraphics();
-		cRenderSettings* pRenderSettings = Interface<cLuxBase>::Get()->mpMapHandler->GetViewport()->GetRenderSettings();
 
         const cVideoMode vidMode = mvScreenSizes[mpCBResolution->GetSelectedItem()];
 		Interface<cSettings>::Get()->display.size = vidMode.mvScreenSize;

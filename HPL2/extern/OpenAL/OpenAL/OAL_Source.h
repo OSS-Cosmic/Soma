@@ -191,6 +191,7 @@ private:
 	void LowLevelPlay();
 	void LowLevelPause();
 	void LowLevelStop();
+	void LowLevelReset();
 	bool LowLevelSet(eOAL_SourceParam aeParam);
 	void LowLevelSetMuted( bool abX );
 

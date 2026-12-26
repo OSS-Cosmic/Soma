@@ -260,6 +260,9 @@ public:
 
 	cColor mColor;
 	float mfBrightness = 1.0f; // absent in older saves: keep 1
+	// False in saves from before a linked light stopped overwriting the colour
+	// and brightness; systems placed by the map then keep the map's.
+	bool mbOwnColor = false;
 	bool mbFadeAtDistance;
 	float mfMinFadeDistanceStart;
 	float mfMinFadeDistanceEnd;

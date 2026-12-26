@@ -16,18 +16,21 @@ public struct RcLightList
     public uint first;
     public uint count;
     public bool full;
+    public bool outside; // of the grid; otherwise a full list means the cell overflowed
     // Entry j of a list that is not full: a light index over points, spots, areas.
     public uint at(uint j) { return gRcCache[rcLightWord(first+j)]; }
 };
 public RcLightList rcLightList(float3 pos, uint total)
 {
     RcLightList list;
+    list.outside = true;
     for (uint level = 0; level < kRcLightLevels; ++level)
     {
         int3 cell = int3(rcLightCellAxis(pos.x,gPerFrame.posW.x,level),
                          rcLightCellAxis(pos.y,gPerFrame.posW.y,level),
                          rcLightCellAxis(pos.z,gPerFrame.posW.z,level));
         if (any(cell < 0) || any(cell >= 16)) continue;
+        list.outside = false;
         uint offset = rcLightCellOffset(uint(cell.x),uint(cell.y),uint(cell.z),level);
         uint count = gRcCache[rcLightWord(offset)];
         if (count > rcLightLevelCapacity(level)) continue;

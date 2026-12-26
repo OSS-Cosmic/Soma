@@ -332,7 +332,7 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     return false;
   if (!EnsureTargets(targets, width, height))
     return false;
-  const cGraphicsQuality quality = Interface<cSettings>::Get()->graphics.quality;
+  const cGraphicsQuality &quality = inputs.quality;
 
   RIDevice *dev = &mpGraphics->device;
   {
@@ -529,23 +529,25 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     if (!program.program)
       return;
     const auto run = [&](RIBuffer *requests, uint64_t requestRange, RIBuffer *results,
-                         uint64_t resultRange, uint32_t first, uint32_t count,
-                         uint32_t resultsPerProbe) {
+                         uint64_t resultRange, RIBuffer *list, uint64_t listRange, uint32_t first,
+                         uint32_t count, uint32_t resultsPerProbe) {
       std::vector<RIProgram::DescriptorBinding> pb = base;
       pb.emplace_back("gProbeRequests", RIDescriptor::storageBuffer(dev, requests, 0, requestRange));
       pb.emplace_back("gProbeResults", RIDescriptor::storageBuffer(dev, results, 0, resultRange));
+      pb.emplace_back("gProbeList", RIDescriptor::storageBuffer(dev, list, 0, listRange));
       // RcProbePush. Gameplay reads back just the integral. Object probes
       // also retain the first moments for directional translucent lighting.
       const uint32_t push[] = {first, count, resultsPerProbe};
       Dispatch(cmd, frameIndex, program, pb, &push, sizeof(push), count, 1);
     };
     // Gameplay (cLightProbeQuery): darkness, photocells, enemy glow. Read back.
-    cLightProbeQuery *query = mpGraphics->lightProbe;
+    cLightProbeQuery *query = inputs.gameplayProbes ? mpGraphics->lightProbe : nullptr;
     RIBuffer *requests = query ? query->GetRequestBuffer(mpGraphics->frameIndex) : nullptr;
     RIBuffer *results = query ? query->GetResultBuffer(mpGraphics->frameIndex) : nullptr;
     if (requests && results && query->WantsDispatch() && query->BeginFrame(mpGraphics->frameIndex)) {
       RIGpuScope scope(&mpGraphics->profiler, cmd, "RC.LightProbe");
       run(requests, query->GetRequestBufferRange(), results, query->GetResultBufferRange(),
+          requests, query->GetRequestBufferRange(), // no list: every request, in order
           0u, query->GetPushConstants().mlProbeCount, 1u);
       query->RecordReadback(dev, cmd, mpGraphics->frameIndex, mpGraphics->graphicsTimeline.pending() + 1);
     }
@@ -556,7 +558,9 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
       run(inputs.lightLevelProbes->GetRequestBuffer(),
           inputs.lightLevelProbes->GetRequestBufferRange(),
           inputs.lightLevelProbes->GetResultBuffer(),
-          inputs.lightLevelProbes->GetResultBufferRange(), first, count,
+          inputs.lightLevelProbes->GetResultBufferRange(),
+          inputs.lightLevelProbes->GetListBuffer(),
+          inputs.lightLevelProbes->GetListBufferRange(), first, count,
           cStandardLightLevelProbes::kResultsPerProbe);
       inputs.lightLevelProbes->EndDispatch(cmd);
     }

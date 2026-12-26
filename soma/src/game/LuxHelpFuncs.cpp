@@ -124,9 +124,9 @@ cLuxHelpFuncs::cLuxHelpFuncs() : iLuxUpdateable("LuxHelpFuncs")
 
 	mpFontDefault = NULL;
 
-	mfTextDuration_StartTime = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("General", "TextDuration_StartTime",0);
-	mfTextDuration_MinTime = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("General", "TextDuration_MinTime",0);
-	mfTextDuration_CharTime = Interface<cLuxBase>::Get()->mpMenuCfg->GetFloat("General", "TextDuration_CharTime",0);
+	mfTextDuration_StartTime = Interface<cLuxBase>::Get()->mpGameCfg->GetFloat("General", "TextDuration_StartTime",0);
+	mfTextDuration_MinTime = Interface<cLuxBase>::Get()->mpGameCfg->GetFloat("General", "TextDuration_MinTime",0);
+	mfTextDuration_CharTime = Interface<cLuxBase>::Get()->mpGameCfg->GetFloat("General", "TextDuration_CharTime",0);
 
 	Reset();
 }

@@ -28,6 +28,7 @@
 #include "sound/Sound.h"
 
 #include "gui/GuiSet.h"
+#include "gui/WidgetTextBox.h"
 #include "gui/GuiSkin.h"
 #include "gui/GuiGfxElement.h"
 
@@ -156,6 +157,30 @@ namespace hpl {
 			cGuiGfxElement *pGfx = *gfxIt;
 			pGfx->Update(afTimeStep);
 		}
+
+		/////////////////////////////
+		// Typed characters are only needed while a text box has focus
+		if(mpGraphics && mpGraphics->GetWindow())
+			mpGraphics->GetWindow()->SetTextInput(WantsTextInput());
+	}
+
+	//-----------------------------------------------------------------------
+
+	bool cGui::WantsTextInput()
+	{
+		// Go through the map: mpSetInFocus is not cleared when its set is destroyed.
+		for(tGuiSetMapIt it = m_mapSets.begin(); it != m_mapSets.end(); ++it)
+		{
+			cGuiSet *pSet = it->second;
+			if(pSet != mpSetInFocus) continue;
+			if(pSet->IsActive()==false) return false;
+
+			iWidget *pWidget = pSet->GetFocusedWidget();
+			return	pWidget && pWidget->GetType() == eWidgetType_TextBox &&
+					pWidget->IsVisible() && pWidget->IsEnabled() &&
+					static_cast<cWidgetTextBox*>(pWidget)->GetCanEdit();
+		}
+		return false;
 	}
 
 	//-----------------------------------------------------------------------
@@ -551,7 +576,8 @@ namespace hpl {
 	{
 		auto it = m_mapSpecialTextures.find(asName);
 		if(it == m_mapSpecialTextures.end()) return NULL;
-		it->second.mlUseTime = cPlatform::GetApplicationTime();
+		++mlSpecialTextureDraws;
+		if(mbCountSpecialTextureUses) it->second.mlUseTime = cPlatform::GetApplicationTime();
 		return it->second.mpImage.Get();
 	}
 

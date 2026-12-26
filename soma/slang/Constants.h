@@ -139,10 +139,10 @@ SHARED_CONST uint kTextureSlotCapacity       = 16384u;
 // into the concrete material struct (DiffuseMaterial / TranslucentMaterial /
 // WaterMaterial). Adding a material type only needs a new enum value + struct +
 // IMaterial conformance — no new buffer/binding/range. kMaterialBlobUints must be
-// >= the largest material struct in uints (TerrainMaterial is currently 101 →
-// 404B; DiffuseMaterial is 36).
+// >= the largest material struct in uints (TerrainMaterial is currently 108 →
+// 432B; DiffuseMaterial is 36).
 SHARED_CONST uint kMaterialCapacity          = 4096u;   // material table slot count
-SHARED_CONST uint kMaterialBlobUints         = 104u;    // uint32s per blob (416B; >= largest material struct)
+SHARED_CONST uint kMaterialBlobUints         = 112u;    // uint32s per blob (448B; >= largest material struct)
 SHARED_CONST uint kPointSlotLightCapacity    = 256u;
 SHARED_CONST uint kSpotSlotLightCapacity     = 256u;
 SHARED_CONST uint kAreaSlotLightCapacity     = 64u;     // rectangular area lights (rarer than point/spot)
@@ -272,6 +272,10 @@ SHARED_CONST uint kMaterialFlagAngleFade               = 1u << 29;
 // Translucent only; the bits hold projectedUV flags on solids.
 SHARED_CONST uint kMaterialFlagRefractionAlphaBlend     = 1u << 27;
 SHARED_CONST uint kMaterialFlagIgnoresDepthOfField      = 1u << 28;
+// Translucent only: the diffuse gives off its own light (a prop's GUI screen), so
+// AffectedByLightLevel dims just the reflection on the glass. The bit is the
+// detail normal map's on solids.
+SHARED_CONST uint kMaterialFlagSelfLitDiffuse           = 1u << 22;
 // The Height texture (tex[4]) weights the vertex sway with its alpha instead of
 // driving parallax (SOMA SwayActive).
 SHARED_CONST uint kMaterialFlagSwayMap                 = 1u << 31;

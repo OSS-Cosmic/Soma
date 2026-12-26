@@ -300,6 +300,23 @@ void cOAL_Source::LowLevelStop()
 
 //--------------------------------------------------------------------------------
 
+// Detaches all buffers and goes back to the initial state. Stopping is not enough: a stopped
+// source counts whatever is queued on it as processed, so a stream filled before it is
+// played would have its buffers thrown away. Those of a source never played cannot be unqueued.
+void cOAL_Source::LowLevelReset()
+{
+	DEF_FUNC_NAME(cOAL_Source::LowLevelReset);
+	FUNC_USES_AL;
+
+	if(!IsValidObject())
+		return;
+
+	RUN_AL_FUNC(alSourceRewind(mlObjectId));
+	RUN_AL_FUNC(alSourcei(mlObjectId, AL_BUFFER, AL_NONE));
+}
+
+//--------------------------------------------------------------------------------
+
 void cOAL_Source::LowLevelPause()
 {
 	DEF_FUNC_NAME(cOAL_Source::LowLevelPause);

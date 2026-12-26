@@ -21,6 +21,7 @@
 #define HPL_MOUSE_SDL_H
 
 #include <vector>
+#include "input/ButtonStates.h"
 #include "input/Mouse.h"
 
 
@@ -60,7 +61,7 @@ namespace hpl {
 		cVector2l mvMouseRelPos;
 		cVector2f mvRelRemainder;	// sub-unit relative motion carried between updates
 
-		std::vector<bool> mvMButtonArray;
+		cButtonStates mButtons;	// the wheel is separate, below
 
 		cLowLevelInputSDL *mpLowLevelInputSDL;
 		

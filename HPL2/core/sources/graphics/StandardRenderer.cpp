@@ -249,6 +249,11 @@ static constexpr uint32_t kStandardCullMaxCameras = 64;
 // to direct draws rather than culling part of a sorted list.
 static constexpr uint32_t kStandardTranslucentMaxDraws = 4096;
 
+// Water is only left out while the camera is within this far (metres) and this
+// much turning (1 degree) of where the cull saw it hidden.
+static constexpr float kWaterWatchMove = 0.5f;
+static constexpr float kWaterWatchTurnCos = 0.99985f;
+
 // Opaque draws the camera cull can cover in one frame.
 static constexpr uint32_t kStandardCameraMaxDraws = 16384;
 // Persistent visibility slots. A renderable maps to one by hashing its cookie,
@@ -267,7 +272,7 @@ static constexpr uint32_t kStandardCullGroupRing =
 
 cStandardRenderer::cStandardRenderer(cGraphics *apGraphics,
                                      cResources *apResources)
-    : iRenderer("Standard", apGraphics, apResources), m_visibility(nullptr),
+    : iRenderer(apGraphics, apResources), m_visibility(nullptr),
       m_fallback(nullptr), m_reconstruct(nullptr), m_lighting(nullptr) {
   m_environment =
       std::make_unique<cStandardEnvironmentPass>(mpGraphics, apResources);
@@ -433,6 +438,7 @@ bool StagedIndirectBuffer::Create(RIDevice *dev, uint64_t elements,
     return true;
   const uint32_t commandUsage = RI_BUFFER_USAGE_INDIRECT |
                                 RI_BUFFER_USAGE_SHADER_RESOURCE_STORAGE |
+                                RI_BUFFER_USAGE_TRANSFER_SRC |
                                 RI_BUFFER_USAGE_TRANSFER_DST;
 
   if (!hostWritten) {
@@ -563,6 +569,101 @@ void cStandardRenderer::DisposeCullBuffers() {
   retire(&m_cameraCandidateBuffer);
   m_cameraCandidateMirror.clear();
   retire(&m_cullVisibilityBuffer);
+  for (VisibilityWatchSlot &slot : m_visibilityWatchSlots) {
+    retire(&slot.buffer);
+    slot.timeline = 0;
+  }
+}
+
+void cStandardRenderer::HarvestVisibilityWatch() {
+  const uint64_t completed =
+      mpGraphics->graphicsTimeline.completed(&mpGraphics->device);
+  for (VisibilityWatchSlot &slot : m_visibilityWatchSlots) {
+    if (!slot.timeline || slot.timeline > completed)
+      continue;
+    slot.timeline = 0;
+    if (slot.frame <= m_visibilityWatchResults.Frame())
+      continue;
+    slot.buffer.invalidateMappedRange(&mpGraphics->device, 0, 0);
+    const auto *counts = static_cast<const uint32_t *>(slot.buffer.mappedAddress);
+    if (!counts)
+      continue;
+    m_visibilityWatchResults.Begin(slot.frame);
+    for (const WatchedCommand &command : slot.commands)
+      m_visibilityWatchResults.Add(command.cookie, counts[command.word] != 0u);
+    m_visibilityWatchOrigin = slot.origin;
+    m_visibilityWatchForward = slot.forward;
+  }
+  // This frame's slot; its previous use has left the GPU.
+  VisibilityWatchSlot &slot =
+      m_visibilityWatchSlots[mpGraphics->frameIndex % RI_NUMBER_FRAMES_FLIGHT];
+  if (slot.frame != mpGraphics->frameIndex) {
+    slot.timeline = 0;
+    slot.frame = mpGraphics->frameIndex;
+    slot.commands.clear();
+  }
+}
+
+cStandardRenderer::VisibilityWatchSlot *cStandardRenderer::CurrentWatchSlot() {
+  VisibilityWatchSlot &slot =
+      m_visibilityWatchSlots[mpGraphics->frameIndex % RI_NUMBER_FRAMES_FLIGHT];
+  // The watched solids' counts, then the translucent commands.
+  if (slot.buffer.isEmpty())
+    slot.buffer = RIBuffer::create(
+        &mpGraphics->device,
+        {kMaxWatchedDraws * sizeof(uint32_t) +
+             kStandardTranslucentMaxDraws * sizeof(VkDrawIndexedIndirectCommand),
+         RI_BUFFER_USAGE_TRANSFER_DST, RI_MEMORY_HOST_READBACK, 0});
+  return slot.buffer.isEmpty() ? nullptr : &slot;
+}
+
+void cStandardRenderer::RecordTranslucentVisibility(
+    uint32_t firstCommand, uint32_t count,
+    const std::vector<WatchedCommand> &commands, cFrustum *frustum) {
+  VisibilityWatchSlot *slot = commands.empty() ? nullptr : CurrentWatchSlot();
+  if (!slot)
+    return;
+  RICmd *cmd = &mpGraphics->primary.cmds[0];
+  RIBuffer *source = m_translucentCommandBuffer.gpu();
+  constexpr uint64_t kStride = sizeof(VkDrawIndexedIndirectCommand);
+  cmd->vk_d3d12_bufferBarrier(RIBufferBarrier(
+      source, RI_RESOURCE_STATE_INDIRECT_ARGUMENT, RI_RESOURCE_STATE_COPY_SRC,
+      RI_STAGE_DRAW_INDIRECT, RI_STAGE_COPY));
+  cmd->copyBuffer(&mpGraphics->device, source, firstCommand * kStride,
+                  &slot->buffer, kMaxWatchedDraws * sizeof(uint32_t),
+                  count * kStride);
+  cmd->vk_d3d12_bufferBarrier(RIBufferBarrier(
+      source, RI_RESOURCE_STATE_COPY_SRC, RI_RESOURCE_STATE_INDIRECT_ARGUMENT,
+      RI_STAGE_COPY, RI_STAGE_DRAW_INDIRECT));
+  slot->commands.insert(slot->commands.end(), commands.begin(), commands.end());
+  slot->origin = frustum->GetOrigin();
+  slot->forward = frustum->GetForward();
+  slot->timeline = mpGraphics->graphicsTimeline.pending() + 1;
+}
+
+void cStandardRenderer::RecordVisibilityWatch(
+    RIBuffer *commands, const std::vector<WatchedDraw> &draws) {
+  VisibilityWatchSlot *slot =
+      draws.empty() || !commands ? nullptr : CurrentWatchSlot();
+  if (!slot)
+    return;
+  RIDevice *device = &mpGraphics->device;
+  RICmd *cmd = &mpGraphics->primary.cmds[0];
+  cmd->vk_d3d12_bufferBarrier(RIBufferBarrier(
+      commands, RI_RESOURCE_STATE_INDIRECT_ARGUMENT, RI_RESOURCE_STATE_COPY_SRC,
+      RI_STAGE_DRAW_INDIRECT, RI_STAGE_COPY));
+  for (const WatchedDraw &draw : draws) {
+    const uint32_t word = uint32_t(slot->commands.size());
+    if (word >= kMaxWatchedDraws)
+      break;
+    cmd->copyBuffer(device, commands, draw.byteOffset, &slot->buffer,
+                    word * sizeof(uint32_t), sizeof(uint32_t));
+    slot->commands.push_back({draw.cookie, word});
+  }
+  cmd->vk_d3d12_bufferBarrier(RIBufferBarrier(
+      commands, RI_RESOURCE_STATE_COPY_SRC, RI_RESOURCE_STATE_INDIRECT_ARGUMENT,
+      RI_STAGE_COPY, RI_STAGE_DRAW_INDIRECT));
+  slot->timeline = mpGraphics->graphicsTimeline.pending() + 1;
 }
 
 cStandardRenderer::~cStandardRenderer() { DestroyData(); }
@@ -1514,8 +1615,7 @@ void cViewport::StandardViewportState::Update(cGraphics::FrameContext *cntx,
 
 void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                              float afFrameTime, cFrustum *apFrustum,
-                             cWorld *apWorld, cRenderSettings *apSettings,
-                             bool abSendFrameBufferToPostEffects) {
+                             cWorld *apWorld, cRenderSettings *apSettings) {
   ZoneScopedN("StandardRenderer::Draw");
   // Sequential GPU timing sections: opening one closes the previous, and the
   // optional's destructor closes the last on any return path. Passes that own
@@ -1527,7 +1627,6 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     gpuSectionScope.emplace(&mpGraphics->profiler, &mpGraphics->primary.cmds[0],
                             name);
   };
-  (void)abSendFrameBufferToPostEffects;
   if (!m_fallback || !m_fallbackLoaded || !m_lighting || !m_lightingLoaded) {
     static bool sLoggedNotLoaded = false;
     if (!sLoggedNotLoaded) {
@@ -1541,21 +1640,6 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   if (!mpGraphics || !apWorld || !viewport || !apFrustum ||
       m_indirectDrawBuffer.isEmpty())
     return;
-  // Legacy RendererDeferred reported the lights it drew (MapView shows this):
-  // visible lights touching the camera frustum. One lighting model: the same
-  // lights the world uploads (cWorld::PrepareFrame's IsVisible rule).
-  if (apSettings) {
-    ZoneScopedN("Standard: count rendered lights");
-    int renderedLights = 0;
-    for (iLight *light : *apWorld->GetLightList()) {
-      if (light && light->GetLightType() != eLightType_Box &&
-          light->IsVisible() &&
-          (!apFrustum || apFrustum->CollideBoundingVolume(
-                             light->GetBoundingVolume()) != eCollision_Outside))
-        ++renderedLights;
-    }
-    apSettings->mlNumberOfLightsRendered = renderedLights;
-  }
   TracyCZoneN(tzRenderList, "Standard: build render list", 1);
   m_rendererList.BeginAndReset(afFrameTime, apFrustum, /*bindlessSolids=*/true);
   auto *dynamicContainer =
@@ -1589,6 +1673,26 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                        eRenderListCompileFlag_Decal);
   }
   auto solids = m_rendererList.GetSolidObjects();
+  const bool mainView = !apSettings || !apSettings->mbSecondaryView;
+  std::vector<WatchedDraw> watchedSolids;
+  // HPL_VISIBILITY_WATCH=0: everything behind walls counts as seen (A/B).
+  static const bool kWatchAllowed = [] {
+    const char *v = std::getenv("HPL_VISIBILITY_WATCH");
+    return !(v && v[0] == '0');
+  }();
+  if (mainView) {
+    HarvestVisibilityWatch();
+    const auto markSeen = [&](std::span<iRenderable *> objects) {
+      for (iRenderable *o : objects)
+        if (o->GetWatchVisibility() &&
+            !(kWatchAllowed && m_visibilityWatchResults.IsKnownHidden(
+                o->GetUniqueCookie(), mpGraphics->frameIndex,
+                RI_NUMBER_FRAMES_FLIGHT + 2)))
+          o->SetSeenFrameCount(GetRenderFrameCount());
+    };
+    markSeen(solids);
+    markSeen(m_rendererList.GetTransObjects());
+  }
   {
     ZoneScopedN("Standard: vertex buffer SubmitToGPU");
     m_solidDraws.clear();
@@ -1649,6 +1753,10 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
 
   const hpl::TemporalFrameSnapshot temporalFrame =
       hpl::TemporalBeginFrame(state->temporal, temporalDesc);
+  // Another view: what the last one could see says nothing about it.
+  if (mainView &&
+      (temporalFrame.historyReset || temporalFrame.projectionDiscontinuity))
+    m_visibilityWatchResults.Clear();
 
   viewport->PublishRasterCamera(temporalFrame.viewMat, temporalFrame.projMat);
   viewport->PublishRasterTemporalFrame(temporalFrame, afFrameTime * 1000.0f);
@@ -1782,6 +1890,13 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         }
         candidate.objectSlot = slot;
         candidate.vertexCount = vertexCount;
+        // Phase 1 replays last frame's answer, so an object that has just been
+        // hidden still counts as drawn for one frame.
+        if (mainView && o->GetWatchVisibility())
+          for (const uint64_t base : {uint64_t(req.elementOffset), uint64_t(phaseTwoReq.elementOffset)})
+            watchedSolids.push_back({(base + drawCount) * sizeof(VkDrawIndirectCommand) +
+                                         offsetof(VkDrawIndirectCommand, instanceCount),
+                                     o->GetUniqueCookie()});
         candidate.renderFlags = kStandardCullShadowCasterBit |
                                 (o->IsStatic() ? kStandardCullStaticBit : 0u);
         candidate.visibilityKey =
@@ -2146,6 +2261,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       drawGBuffer(cameraCmd, phaseTwoReq.elementOffset);
       cameraCmd->vk_d3d12_endRendering(&mpGraphics->device);
       cameraCmd->mtl_endRecording(&mpGraphics->device);
+      if (mainView)
+        RecordVisibilityWatch(m_indirectDrawBuffer.gpu(), watchedSolids);
     }
   }
   gpuSection("Standard.reconstruct");
@@ -2561,7 +2678,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
 
   gpuSectionEnd();
   // One copy for the frame.
-  const cSettings::cGraphicsSettings userSettings = Interface<cSettings>::Get()->graphics;
+  cSettings::cGraphicsSettings userSettings = Interface<cSettings>::Get()->graphics;
+  if (apSettings && apSettings->mQualityCap)
+    userSettings.quality = userSettings.quality.CappedBy(*apSettings->mQualityCap);
   bool aoRendered = false;
   if (apSettings && apSettings->mbSSAOActive &&
       userSettings.quality.ambientOcclusion > 0 && m_ambientOcclusion &&
@@ -2665,6 +2784,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     rcInputs.world = apWorld;
     rcInputs.frameBinding = frameBinding;
     rcInputs.lightLevelProbes = m_lightLevelProbes.get();
+    rcInputs.quality = userSettings.quality;
+    rcInputs.gameplayProbes = mainView;
     radianceCascadesRecorded = m_radianceCascades->Record(
         &mpGraphics->primary.cmds[0], mpGraphics->frameIndex,
         *state->radianceCascades, state->width, state->height, rcInputs);
@@ -2933,23 +3054,29 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     // that was never built is still UNDEFINED, so the cull must not bind it.
     bool hiZBuilt = false;
 
-    // CPU half of a mesh run: reserve its cull ranges, submit its objects and
-    // write its cull commands. Records nothing inside a rendering scope; the
-    // draws are recorded later by Record, inside the shared scope.
-    auto prepareOrdinary = [&](std::span<iRenderable *> segment, float focusScale,
-                               cStandardTranslucentPass::Prepared &out) -> bool {
-      if (segment.empty() || !translucentReady)
-        return false;
-
-      // Reserve the worst case for this run: two commands per renderable, the
-      // base draw plus the cube-map reflection draw. Only the pass knows how
-      // many each item really needs, and it is the pass that fills the slots.
-      // One request per ring, never one per item: RISegmentAlloc restarts at 0
-      // when a request does not fit the tail, so per-item requests could split
-      // a run across the wrap and the tile's candidateBase could not describe
-      // it.
-      cStandardTranslucentPass::OcclusionCull cull{};
-      const uint32_t worstCase = static_cast<uint32_t>(segment.size()) * 2u;
+    // One cull covers the translucents of the whole frame: a tile, a camera and
+    // contiguous command and candidate ranges, which the runs fill in order.
+    struct TranslucentCull {
+      cStandardShadowCullPass::Buffers buffers{};
+      uint32_t commandBase = 0;
+      uint32_t capacity = 0; // 0: nothing reserved, everything draws directly
+      uint32_t used = 0;
+      uint32_t tileBase = 0;
+      uint32_t groupBase = 0;
+      StandardCullTile *tileSlot = nullptr;
+      StandardCullGroup *groupSlots = nullptr;
+      StandardCullCandidate *candidateSlots = nullptr;
+    } batch;
+    // Whose visibility to read back, and where in the watch slot's buffer.
+    std::vector<WatchedCommand> watchedTranslucents;
+    auto watchWord = [](uint32_t slot) {
+      return kMaxWatchedDraws + slot * 5u + 1u; // instanceCount
+    };
+    auto reserveCull = [&](uint32_t worstCase) {
+      // One request per ring, never one per run: RISegmentAlloc restarts at 0
+      // when a request does not fit the tail, so separate requests could split
+      // the list across the wrap and the tile's candidateBase could not
+      // describe it.
       const uint32_t worstCaseGroups =
           (worstCase + kStandardCullGroupSize - 1u) / kStandardCullGroupSize;
       RISegmentReq candidateReq = {};
@@ -2969,80 +3096,147 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
           m_cullCameraSegment.request(mpGraphics->frameIndex, 1, &cameraReq) &&
           m_occlusionCullGroupSegment.request(mpGraphics->frameIndex,
                                               worstCaseGroups, &groupReq);
-      if (reserved) {
-        auto *cameraSlot = reinterpret_cast<StandardCullCamera *>(
-            static_cast<uint8_t *>(m_cullCameraBuffer.mappedAddress) +
-            cameraReq.elementOffset * sizeof(StandardCullCamera));
-        StandardCullCamera camera{};
-        std::memcpy(camera.viewProjection, occlusionViewProjection.v,
-                    sizeof(camera.viewProjection));
-        camera.hiZWidth = state->hiZ.width;
-        camera.hiZHeight = state->hiZ.height;
-        camera.hiZMipCount = state->hiZ.mipCount;
-        *cameraSlot = camera;
+      if (!reserved)
+        return;
+      auto *cameraSlot = reinterpret_cast<StandardCullCamera *>(
+          static_cast<uint8_t *>(m_cullCameraBuffer.mappedAddress) +
+          cameraReq.elementOffset * sizeof(StandardCullCamera));
+      StandardCullCamera camera{};
+      std::memcpy(camera.viewProjection, occlusionViewProjection.v,
+                  sizeof(camera.viewProjection));
+      camera.hiZWidth = state->hiZ.width;
+      camera.hiZHeight = state->hiZ.height;
+      camera.hiZMipCount = state->hiZ.mipCount;
+      *cameraSlot = camera;
 
-        auto *tileSlot = reinterpret_cast<StandardCullTile *>(
-            static_cast<uint8_t *>(m_occlusionCullTileBuffer.mappedAddress) +
-            tileReq.elementOffset * sizeof(StandardCullTile));
-        StandardCullTile tile{};
-        StandardExtractFrustumPlanes(cullViewProjection.v, tile.planes);
-        tile.planeCount = 6u;
-        // A camera tile keeps everything the frustum keeps; the variability
-        // gate exists for lights, which choose which casters they accept.
-        tile.variabilityMask =
-            kStandardCullVariabilityStatic | kStandardCullVariabilityDynamic;
-        tile.cameraIndex = static_cast<uint32_t>(cameraReq.elementOffset);
-        *tileSlot = tile;
+      auto *tileSlot = reinterpret_cast<StandardCullTile *>(
+          static_cast<uint8_t *>(m_occlusionCullTileBuffer.mappedAddress) +
+          tileReq.elementOffset * sizeof(StandardCullTile));
+      StandardCullTile tile{};
+      StandardExtractFrustumPlanes(cullViewProjection.v, tile.planes);
+      tile.planeCount = 6u;
+      // A camera tile keeps everything the frustum keeps; the variability
+      // gate exists for lights, which choose which casters they accept.
+      tile.variabilityMask =
+          kStandardCullVariabilityStatic | kStandardCullVariabilityDynamic;
+      tile.cameraIndex = static_cast<uint32_t>(cameraReq.elementOffset);
+      *tileSlot = tile;
 
-        cull.pass = m_occlusionCull.get();
-        cull.buffers.candidates = &m_translucentCandidateBuffer;
-        cull.buffers.tiles = &m_occlusionCullTileBuffer;
-        cull.buffers.groups = &m_occlusionCullGroupBuffer;
-        cull.buffers.indirect = m_translucentCommandBuffer.gpu();
-        cull.buffers.drawCounts = &m_cullDrawCountBuffer;
-        cull.buffers.cameras = &m_cullCameraBuffer;
-        cull.buffers.hiZ = state->hiZ.sampleView[index].Get();
-        cull.buffers.candidateCapacity = kStandardTranslucentMaxDraws;
-        cull.buffers.indirectCapacity = kStandardTranslucentMaxDraws;
-        cull.buffers.indirectWordCapacity =
-            kStandardTranslucentMaxDraws *
-            (sizeof(VkDrawIndexedIndirectCommand) / sizeof(uint32_t));
-        cull.buffers.tileCapacity = kStandardCullMaxCameras;
-        cull.buffers.groupCapacity = kStandardCullGroupRing;
-        cull.buffers.drawCountCapacity = kStandardCullMaxCameras;
-        cull.buffers.cameraCapacity = kStandardCullMaxCameras;
-        cull.buffers.visibility = &m_cullVisibilityBuffer;
-        cull.buffers.visibilityCapacity = kStandardCullVisibilityKeys;
-        cull.candidateBase = static_cast<uint32_t>(candidateReq.elementOffset);
-        cull.commandBase = static_cast<uint32_t>(commandReq.elementOffset);
-        cull.capacity = worstCase;
-        cull.tileBase = static_cast<uint32_t>(tileReq.elementOffset);
-        cull.groupBase = static_cast<uint32_t>(groupReq.elementOffset);
-        cull.groupCapacity = worstCaseGroups;
-        cull.candidateSlots = reinterpret_cast<StandardCullCandidate *>(
-            static_cast<uint8_t *>(m_translucentCandidateBuffer.mappedAddress) +
-            candidateReq.elementOffset * sizeof(StandardCullCandidate));
+      batch.buffers.candidates = &m_translucentCandidateBuffer;
+      batch.buffers.tiles = &m_occlusionCullTileBuffer;
+      batch.buffers.groups = &m_occlusionCullGroupBuffer;
+      batch.buffers.indirect = m_translucentCommandBuffer.gpu();
+      batch.buffers.drawCounts = &m_cullDrawCountBuffer;
+      batch.buffers.cameras = &m_cullCameraBuffer;
+      batch.buffers.hiZ = state->hiZ.sampleView[index].Get();
+      batch.buffers.candidateCapacity = kStandardTranslucentMaxDraws;
+      batch.buffers.indirectCapacity = kStandardTranslucentMaxDraws;
+      batch.buffers.indirectWordCapacity =
+          kStandardTranslucentMaxDraws *
+          (sizeof(VkDrawIndexedIndirectCommand) / sizeof(uint32_t));
+      batch.buffers.tileCapacity = kStandardCullMaxCameras;
+      batch.buffers.groupCapacity = kStandardCullGroupRing;
+      batch.buffers.drawCountCapacity = kStandardCullMaxCameras;
+      batch.buffers.cameraCapacity = kStandardCullMaxCameras;
+      batch.buffers.visibility = &m_cullVisibilityBuffer;
+      batch.buffers.visibilityCapacity = kStandardCullVisibilityKeys;
+      tileSlot->candidateBase =
+          static_cast<uint32_t>(candidateReq.elementOffset);
+      batch.commandBase = static_cast<uint32_t>(commandReq.elementOffset);
+      batch.capacity = worstCase;
+      batch.tileBase = static_cast<uint32_t>(tileReq.elementOffset);
+      batch.groupBase = static_cast<uint32_t>(groupReq.elementOffset);
+      batch.tileSlot = tileSlot;
+      batch.groupSlots = reinterpret_cast<StandardCullGroup *>(
+          static_cast<uint8_t *>(m_occlusionCullGroupBuffer.mappedAddress) +
+          groupReq.elementOffset * sizeof(StandardCullGroup));
+      batch.candidateSlots = reinterpret_cast<StandardCullCandidate *>(
+          static_cast<uint8_t *>(m_translucentCandidateBuffer.mappedAddress) +
+          candidateReq.elementOffset * sizeof(StandardCullCandidate));
+    };
+
+    // CPU half of a mesh run: submit its objects and write its commands and
+    // candidates into the next slots of the batch. Records nothing inside a
+    // rendering scope; the draws are recorded later by Record, inside the
+    // shared scope.
+    auto prepareOrdinary = [&](std::span<iRenderable *> segment, float focusScale,
+                               cStandardTranslucentPass::Prepared &out) -> bool {
+      if (segment.empty() || !translucentReady)
+        return false;
+      cStandardTranslucentPass::OcclusionCull cull{};
+      if (batch.capacity > batch.used) {
+        cull.indirect = m_translucentCommandBuffer.gpu();
+        cull.commandBase = batch.commandBase + batch.used;
+        cull.capacity = batch.capacity - batch.used;
+        cull.candidateSlots = batch.candidateSlots + batch.used;
         cull.commandWords =
             reinterpret_cast<uint32_t *>(m_translucentCommandBuffer.mapped());
-        cull.flushCommands = [this](uint64_t byteOffset, uint64_t byteSize) {
-          m_translucentCommandBuffer.Flush(
-              &mpGraphics->device, &mpGraphics->primary.cmds[0], byteOffset,
-              byteSize, m_translucentCommandFirstUse, /*cullFollows*/ true);
-          m_translucentCommandFirstUse = false;
-        };
-        cull.tileSlot = tileSlot;
-        cull.groupSlots = reinterpret_cast<StandardCullGroup *>(
-            static_cast<uint8_t *>(m_occlusionCullGroupBuffer.mappedAddress) +
-            groupReq.elementOffset * sizeof(StandardCullGroup));
       }
-
       cStandardTranslucentPass::Targets targets;
       if (!cStandardTranslucentPass::MakeTargets(state, index, targets))
         return false;
       targets.focusEnd = apWorld->GetDepthOfFieldFocusEnd();
       targets.focusScale = focusScale;
-      return m_translucent->Prepare(cntx, targets, segment, apFrustum, apWorld,
-                                    reserved ? &cull : nullptr, out);
+      if (mainView && kWatchAllowed)
+        targets.visibility = &m_visibilityWatchResults;
+      if (!m_translucent->Prepare(cntx, targets, segment, apFrustum, apWorld,
+                                  &cull, out))
+        return false;
+      batch.used += out.commandCount;
+      return true;
+    };
+
+    // Water runs its own passes, which the CPU has to record: a scene copy, a
+    // reflection and the surface. Its slot in the batch only answers whether
+    // it is visible, for the frames to come; nothing draws the command.
+    auto prepareWater = [&](iRenderable *object) {
+      cBoundingVolume *bounds = object->GetBoundingVolume();
+      if (!bounds || batch.used >= batch.capacity)
+        return;
+      const uint32_t slot = batch.used++;
+      const size_t wordBase = size_t(batch.commandBase + slot) * 5u;
+      uint32_t *words =
+          reinterpret_cast<uint32_t *>(m_translucentCommandBuffer.mapped()) +
+          wordBase;
+      std::fill(words, words + 5, 0u);
+      words[1] = 1u;
+      // Room for the waves, and for the camera to move until the next results.
+      float margin = kWaterWatchMove;
+      if (const auto *water =
+              std::get_if<MaterialWater>(&object->GetMaterial()->Data());
+          water && water->m_hasVertexWaves)
+        margin += 3.5f * std::abs(water->m_vertexWaveAmplitude); // waterVertexWaveOffset
+      const cVector3f boundsMin = bounds->GetMin() - cVector3f(margin);
+      const cVector3f boundsMax = bounds->GetMax() + cVector3f(margin);
+      StandardCullCandidate candidate{};
+      candidate.aabbMinX = boundsMin.x;
+      candidate.aabbMinY = boundsMin.y;
+      candidate.aabbMinZ = boundsMin.z;
+      candidate.aabbMaxX = boundsMax.x;
+      candidate.aabbMaxY = boundsMax.y;
+      candidate.aabbMaxZ = boundsMax.z;
+      candidate.renderFlags =
+          kStandardCullShadowCasterBit |
+          (object->IsStatic() ? kStandardCullStaticBit : 0u);
+      candidate.commandWordOffset = static_cast<uint32_t>(wordBase) + 1u;
+      batch.candidateSlots[slot] = candidate;
+      watchedTranslucents.push_back({object->GetUniqueCookie(), watchWord(slot)});
+    };
+    // Hidden for several results in a row, seen from about where the camera is
+    // now: a surface left out by mistake is missing until the next results.
+    const cVector3f watchMove = apFrustum->GetOrigin() - m_visibilityWatchOrigin;
+    const bool waterMayHide =
+        mainView && kWatchAllowed &&
+        cMath::Vector3Dot(watchMove, watchMove) <
+            kWaterWatchMove * kWaterWatchMove &&
+        cMath::Vector3Dot(apFrustum->GetForward(), m_visibilityWatchForward) >
+            kWaterWatchTurnCos;
+    auto waterHidden = [&](iRenderable *object) {
+      constexpr uint32_t kHiddenFrames = 3;
+      return waterMayHide && m_visibilityWatchResults.IsKnownHidden(
+                                 object->GetUniqueCookie(),
+                                 mpGraphics->frameIndex,
+                                 RI_NUMBER_FRAMES_FLIGHT + 2, kHiddenFrames);
     };
     // Billboard and beam streams are copied into this frame's scratch ring,
     // keeping every viewport independent.
@@ -3266,6 +3460,11 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     size_t meshRunCount = 0;
     for (const TranslucentRun &run : runs)
       meshRunCount += run.kind == TranslucentRun::Mesh ? 1 : 0;
+    mpGraphics->translucentCounts.meshRuns += uint32_t(meshRunCount);
+    if (mainView) {
+      mpGraphics->translucentCounts.renderWidth = state->width;
+      mpGraphics->translucentCounts.renderHeight = state->height;
+    }
     // Depth pyramid for the camera occlusion cull. Built here, after the
     // opaque pass has finished writing depth and before any translucent mesh
     // is recorded, so the pyramid the cull tests against is THIS frame's final
@@ -3285,16 +3484,36 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                        state->depthSampleView[index].Get());
     }
 
+    // The worst case: two commands per mesh, the base draw plus the cube-map
+    // reflection draw, and one per water surface.
+    if (hiZBuilt) {
+      size_t worstCase = 0;
+      for (const TranslucentRun &run : runs)
+        worstCase += run.kind == TranslucentRun::Mesh    ? run.objects.size() * 2u
+                     : run.kind == TranslucentRun::Water ? 1u
+                                                         : 0u;
+      reserveCull(static_cast<uint32_t>(worstCase));
+    }
     // Sized once: Prepared holds pointers that must not move.
     std::vector<cStandardTranslucentPass::Prepared> preparedRuns(meshRunCount);
     {
       size_t next = 0;
       for (TranslucentRun &run : runs) {
+        if (run.kind == TranslucentRun::Water && waterReady)
+          prepareWater(run.water);
         if (run.kind != TranslucentRun::Mesh)
           continue;
         const size_t at = next++;
-        if (prepareOrdinary(run.objects, run.focusScale, preparedRuns[at]))
-          run.prepared = at;
+        const uint32_t firstSlot = batch.used;
+        if (!prepareOrdinary(run.objects, run.focusScale, preparedRuns[at]))
+          continue;
+        run.prepared = at;
+        for (auto &item : preparedRuns[at].items) {
+          const uint64_t cookie = item.object->GetUniqueCookie();
+          if (item.commandSlot != cStandardTranslucentPass::kNoCommand)
+            watchedTranslucents.push_back(
+                {cookie, watchWord(firstSlot + item.commandSlot)});
+        }
       }
     }
     if (meshRunCount > 0) {
@@ -3303,9 +3522,35 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       mpGraphics->globalset->flushMirrors(&mpGraphics->device);
       RIGpuScope _gsCull(&mpGraphics->profiler, &mpGraphics->primary.cmds[0],
                          "Standard.translucent.cull");
-      for (TranslucentRun &run : runs)
-        if (run.prepared != SIZE_MAX)
-          m_translucent->Cull(preparedRuns[run.prepared]);
+      if (batch.used > 0) {
+        const uint32_t groupCount =
+            (batch.used + kStandardCullGroupSize - 1u) / kStandardCullGroupSize;
+        batch.tileSlot->candidateCount = batch.used;
+        for (uint32_t group = 0; group < groupCount; ++group) {
+          batch.groupSlots[group].tileIndex = batch.tileBase;
+          batch.groupSlots[group].candidateOffset =
+              group * kStandardCullGroupSize;
+        }
+        // Publish the command words before the kernel rewrites their
+        // instanceCount. Flush and dispatch stay paired: the flush hands the
+        // buffer to the kernel and the kernel hands it to the draw.
+        constexpr uint64_t kSlotBytes = sizeof(VkDrawIndexedIndirectCommand);
+        m_translucentCommandBuffer.Flush(
+            &mpGraphics->device, &mpGraphics->primary.cmds[0],
+            uint64_t(batch.commandBase) * kSlotBytes,
+            uint64_t(batch.used) * kSlotBytes, m_translucentCommandFirstUse,
+            /*cullFollows*/ true);
+        m_translucentCommandFirstUse = false;
+        const bool dispatched = m_occlusionCull->Dispatch(
+            &mpGraphics->primary.cmds[0], mpGraphics->frameIndex, batch.buffers,
+            batch.tileBase, 1, batch.groupBase, groupCount,
+            kStandardCullModeInstanceMask);
+        for (auto &prepared : preparedRuns)
+          prepared.cullDispatched = dispatched && prepared.commandCount > 0;
+        if (dispatched && mainView)
+          RecordTranslucentVisibility(batch.commandBase, batch.used,
+                                      watchedTranslucents, apFrustum);
+      }
     }
 
     // The shared scope: HDR target (read|write for blending) and read-only
@@ -3413,8 +3658,13 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                                apFrustum, apWorld);
         sceneCopyTracker.Invalidate();
       } else if (waterReady) {
+        if (waterHidden(run.water)) {
+          ++mpGraphics->translucentCounts.waterSkipped;
+          continue;
+        }
         // The water surface runs its own passes.
         closeShared();
+        ++mpGraphics->translucentCounts.water;
         RIGpuScope _gsWater(&mpGraphics->profiler, sharedCmd,
                             "Standard.translucent.water");
         m_water->RecordSurface(cntx, state, index, run.water, apFrustum,

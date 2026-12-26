@@ -187,6 +187,8 @@ namespace hpl {
 		cVector3f GetVelocity(float afFrameTime);
 
 		void SetPosition(const cVector3f& avPos, bool abSmooth=false);
+		/** Moves the body, and its camera, by what the thing it rides on has moved. That is not the character's own movement, so it is not smoothed. */
+		void MoveWithParent(const cVector3f &avDelta);
 		const cVector3f& GetPosition();
 		const cVector3f& GetLastPosition();
 		// Last position drives the velocity estimate; set it too when

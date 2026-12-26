@@ -97,8 +97,12 @@ asIScriptObject *GetUserModuleFromName(const std::string &asName) {
   return pModule ? pModule->GetScriptInstance() : nullptr;
 }
 void StartMap(const std::string &asFile) {
-  if (Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpMapHandler && asFile.empty() == false)
-    Interface<cLuxBase>::Get()->mpMapHandler->ChangeMap(asFile, "", "", "");
+  cLuxBase *pBase = Interface<cLuxBase>::Get();
+  if (!pBase || !pBase->mpMapHandler || asFile.empty()) return;
+  if (pBase->IsMainMenuFile(asFile))
+    pBase->RequestReturnToMainMenu(); // ends the running game
+  else
+    pBase->mpMapHandler->ChangeMap(asFile, "", "", "");
 }
 bool IsChangingMap() {
   return Interface<cLuxBase>::Get() && (Interface<cLuxBase>::Get()->IsStartNewGamePending() || (Interface<cLuxBase>::Get()->mpMapHandler && Interface<cLuxBase>::Get()->mpMapHandler->IsChangingMap()));

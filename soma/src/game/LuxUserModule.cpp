@@ -158,6 +158,23 @@ void cLuxUserModule::CreateModulesFromFile(const tString& asFile)
 	pResources->DestroyXmlDocument(pRoot);
 }
 
+void cLuxUserModule::RecreateAllScripts()
+{
+	for(const auto& it : gmapModulesById)
+	{
+		cLuxUserModule *pModule = it.second;
+		if(pModule->mScriptObject.IsLoaded()==false) continue;
+
+		pModule->TimerClearAll();
+		if(pModule->mScriptObject.Recreate("cLuxUserModule", pModule)==false)
+			HPL_Error("Game", false, "Could not recreate user module '%s'", pModule->GetName().c_str());
+	}
+
+	// Some modules keep settings (hints, field of view) in their members.
+	if(Interface<cLuxBase>::Get()->mpUserConfig)
+		for(const auto& it : gmapModulesById) it.second->LoadUserConfig();
+}
+
 void cLuxUserModule::TimerAdd(const tString& asId, bool abNumeric, uint64_t alId, float afTime, const tString& asFunc, bool abCreateIfExist, bool abRepeat)
 {
 	std::map<tString, cTimer>::iterator it = m_mapTimers.find(asId);

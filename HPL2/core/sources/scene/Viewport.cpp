@@ -1341,15 +1341,15 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 				{
 					RIGpuScope gpuWorldDraw(&pGraphics->profiler,
 											&pGraphics->primary.cmds[0],
-											"Viewport.worldDraw");
+											GetRenderSettings()->mbSecondaryView ? "Viewport.secondaryDraw"
+																				 : "Viewport.worldDraw");
 					mpRenderer->Draw(
 							cntx,
 							this,
 							afFrameTime,
 							pFrustum,
 							mpWorld,
-							GetRenderSettings(),
-							false);
+							GetRenderSettings());
 				}
 
 				// PRE-FEED HDR hook: the renderer left the BackBuffer holding
@@ -1928,7 +1928,6 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 		mpWorld = apWorld;
 		if(mpWorld) mpWorld->SetIsSoundEmitter(true);
 
-		mpRenderSettings->ResetVariables();
 		ReleaseTemporalProvider();
 		ClearTemporalProviderFailure();
 		TemporalHistoryResetTriggers resetTriggers;

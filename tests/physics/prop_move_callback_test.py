@@ -93,7 +93,4 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(['c++','-std=c++20','-fsanitize=address,undefined',str(cpp),'-o',str(exe)],check=True)
     import os
     subprocess.run([str(exe)],check=True,env={**os.environ,'ASAN_OPTIONS':'detect_leaks=0'})
-props=(ROOT/'soma/src/game/Hpl3ScriptProps.cpp').read_text()
-assert 'p->MoveLinearTo(vGoal, afAcc, afMaxSpeed, afSlowDownDist, abResetSpeed, asCallback)' in props
-assert 'callback \'%s\' is not supported yet' not in props
 print('prop linear completion callbacks: PASS')

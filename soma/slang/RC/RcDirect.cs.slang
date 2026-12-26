@@ -281,11 +281,25 @@ void rcDirectRays(uint3 id : SV_DispatchThreadID)
     if (shadowed != 0u) gRcDirectIdsOut[pixel] = rcDirectClear(word, shadowed);
 }
 
+// The words of the group's pixels and the two around them: the 5x5 windows of
+// neighbouring pixels overlap, so each word is loaded once.
+static const uint kRcDirectBorder = 2u;
+static const uint kRcDirectWindow = kRcGroupSize + 2u * kRcDirectBorder;
+groupshared uint gsDirectWords[kRcDirectWindow * kRcDirectWindow];
+
 [shader("compute")]
 [numthreads(kRcGroupSize, kRcGroupSize, 1)]
-void rcDirectTemporal(uint3 id : SV_DispatchThreadID)
+void rcDirectTemporal(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID,
+                      uint3 inGroup : SV_GroupThreadID, uint lane : SV_GroupIndex)
 {
     uint2 size = uint2(gRc.screenWidth, gRc.screenHeight);
+    for (uint i = lane; i < kRcDirectWindow * kRcDirectWindow; i += kRcGroupSize * kRcGroupSize)
+    {
+        int2 q = int2(group.xy * kRcGroupSize + uint2(i % kRcDirectWindow, i / kRcDirectWindow)) - int(kRcDirectBorder);
+        // Outside the image: never read below.
+        gsDirectWords[i] = any(q < 0) || any(q >= int2(size)) ? 0u : gRcDirectIds.Load(int3(q, 0));
+    }
+    GroupMemoryBarrierWithGroupSync();
     if (any(id.xy >= size)) return;
     uint word = gRcDirectIds.Load(int3(id.xy, 0));
     RcSurface s = rcLoadSurface(id.xy, gPerFrame.invViewRotationMat);
@@ -298,6 +312,8 @@ void rcDirectTemporal(uint3 id : SV_DispatchThreadID)
         return;
     }
     bool restOn = gRc.directRestEnabled != 0u;
+    // Without directional lights their answers are never read: they stay lit.
+    bool suns = gPerFrame.directionalLightCount > 0u;
     float rawRest = rcDirectBit(word, kRcDirectRestBit);
     float4 raw = float4(rcDirectBit(word, 0u), rcDirectBit(word, 1u), rcDirectBit(word, 2u), rcDirectBit(word, 3u));
 
@@ -310,20 +326,21 @@ void rcDirectTemporal(uint3 id : SV_DispatchThreadID)
     {
         int2 q = int2(id.xy) + int2(x, y);
         if (any(q < 0) || any(q >= int2(size))) continue;
-        uint tap = gRcDirectIds.Load(int3(q, 0));
+        uint2 near = inGroup.xy + uint2(int2(x, y) + int(kRcDirectBorder));
+        uint tap = gsDirectWords[near.y * kRcDirectWindow + near.x];
         for (uint k = 0; k < kRcDirectLights; ++k)
         {
             uint j = rcDirectSlot(tap, rcDirectId(word, k));
             if (j < kRcDirectLights) { mean[k] += rcDirectBit(tap, j); meanWeight[k] += 1.0f; }
         }
         // A surface facing away from a directional light has no answer for it.
-        float2 faces = rcDirectSunFacesAt(uint2(q), tap);
+        float2 faces = suns ? rcDirectSunFacesAt(uint2(q), tap) : float2(0);
         mean.zw += faces * float2(rcDirectBit(tap, 2u), rcDirectBit(tap, 3u));
         meanWeight.zw += faces;
         // Only the pixels that traced the rest ray this frame; of those,
         // only surfaces with a light of their own (the background stores
         // every bit set).
-        if (rcDirectRestTraced(uint(q.x), uint(q.y), gRc.tick) && rcDirectId(tap, 0u) != kRcDirectNone)
+        if (restOn && rcDirectRestTraced(uint(q.x), uint(q.y), gRc.tick) && rcDirectId(tap, 0u) != kRcDirectNone)
         {
             restMean += rcDirectBit(tap, kRcDirectRestBit);
             restMeanWeight += 1.0f;
@@ -370,7 +387,7 @@ void rcDirectTemporal(uint3 id : SV_DispatchThreadID)
             }
             // A surface that faced away from a directional light has no answer
             // to hand on: the wall round the corner is at the same depth.
-            float4 metaRest = gRcDirectMetaPrev.Load(int4(q, 1, 0));
+            float4 metaRest = suns || restOn ? gRcDirectMetaPrev.Load(int4(q, 1, 0)) : float4(0);
             float2 lent = w * metaRest.yz;
             history.zw += lent * old.zw;
             length.zw += lent * meta.w;
@@ -431,6 +448,34 @@ void rcDirectSpatial(uint3 id : SV_DispatchThreadID)
     float4 center = gRcDirectIn.Load(int4(id.xy, 0, 0));
     float4 centerLayer = gRcDirectIn.Load(int4(id.xy, 1, 0));
     float2 centerRest = centerLayer.xy;
+    uint word = gRcDirectIds.Load(int3(id.xy, 0));
+    int step = int(max(gPushConstants.step, 1u));
+    // Off: the shared ray's layer is the same everywhere.
+    bool restOn = gRc.directRestEnabled != 0u;
+    // Most of the image is fully lit or fully shadowed. Where every tap holds
+    // the centre's value for the centre's lights, no weight can change it: the
+    // surfaces need not be loaded.
+    bool same = true;
+    for (uint i = 0; i < 9u && same; ++i)
+    {
+        int2 q = int2(id.xy) + (int2(i % 3u, i / 3u) - 1) * step;
+        if (i == 4u || any(q < 0) || any(q >= int2(size))) continue;
+        uint tap = gRcDirectIds.Load(int3(q, 0));
+        float4 v = gRcDirectIn.Load(int4(q, 0, 0));
+        for (uint k = 0; k < kRcDirectLights; ++k)
+        {
+            uint j = rcDirectSlot(tap, rcDirectId(word, k));
+            if (j < kRcDirectLights && v[j] != center[k]) same = false;
+        }
+        if (any(v.zw != center.zw)) same = false;
+        if (restOn && any(gRcDirectIn.Load(int4(q, 1, 0)).xy != centerRest)) same = false;
+    }
+    if (same)
+    {
+        gRcDirectOut[uint3(id.xy, 0u)] = center;
+        gRcDirectOut[uint3(id.xy, 1u)] = centerLayer;
+        return;
+    }
     RcSurface s = rcLoadSurface(id.xy, gPerFrame.invViewRotationMat);
     if (!s.valid)
     {
@@ -438,8 +483,6 @@ void rcDirectSpatial(uint3 id : SV_DispatchThreadID)
         gRcDirectOut[uint3(id.xy, 1u)] = centerLayer;
         return;
     }
-    uint word = gRcDirectIds.Load(int3(id.xy, 0));
-    int step = int(max(gPushConstants.step, 1u));
     float depth = abs(mul(gPerFrame.viewMat, float4(s.position, 1)).z);
     float tolerance = 0.01f + depth * 0.004f * float(step);
     float4 sum = float4(0), total = float4(0);
@@ -463,7 +506,7 @@ void rcDirectSpatial(uint3 id : SV_DispatchThreadID)
             if (!(w > 0)) continue;
             tap = gRcDirectIds.Load(int3(q, 0));
             v = gRcDirectIn.Load(int4(q, 0, 0));
-            r = gRcDirectIn.Load(int4(q, 1, 0)).xy;
+            if (restOn) r = gRcDirectIn.Load(int4(q, 1, 0)).xy;
         }
         // Only a neighbour's value for the same light may be mixed in.
         for (uint k = 0; k < kRcDirectLights; ++k)

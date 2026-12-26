@@ -91,7 +91,9 @@ namespace hpl {
 				mbUseThreading(true),
 				mbUseVoiceManagement(true),
 				mbLowLevelLogging(false),
-				mlStreamUpdateFreq(10),
+				// A stream is first filled, and its end noticed, on an update: a low rate
+				// delays both, which adds up over the lines of a conversation.
+				mlStreamUpdateFreq(100),
 				mlMaxChannels(32),
 				mlMaxMonoChannelsHint(0),
 				mlMaxStereoChannelsHint(0),

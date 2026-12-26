@@ -140,6 +140,15 @@ namespace hpl {
 
 		inline int GetRenderFrameCount() const { return mlRenderFrameCount;}
 		inline void SetRenderFrameCount(const int alCount) { mlRenderFrameCount = alCount;}
+
+		// GetRenderFrameCount only tells that some view had the object in its
+		// frustum. A watched object also learns whether the main view's occlusion
+		// cull kept it, a few frames late; while that is unknown it counts as seen.
+		inline void SetWatchVisibility(bool abX) { mbWatchVisibility = abX; }
+		inline bool GetWatchVisibility() const { return mbWatchVisibility; }
+		/** The last iRenderer::GetRenderFrameCount in which the main view saw the watched object. */
+		inline int GetSeenFrameCount() const { return mlSeenFrameCount; }
+		inline void SetSeenFrameCount(int alCount) { mlSeenFrameCount = alCount; }
 		
 		bool GetIsOneSided(){ return mbIsOneSided;}
 		const cVector3f& GetOneSidedNormal(){ return mvOneSidedNormal;}
@@ -191,6 +200,8 @@ namespace hpl {
 		int mlLargePlaneSurfacePlacement;
 
 		int mlRenderFrameCount;
+		int mlSeenFrameCount = -1;
+		bool mbWatchVisibility = false;
 
 		int mlCalcScaleMatrixCount;
 		cVector3f mvCalcScale;

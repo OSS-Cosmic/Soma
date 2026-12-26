@@ -24,6 +24,8 @@
 #include "graphics/GraphicsTypes.h"
 #include "system/SystemTypes.h"
 
+#include <vector>
+
 namespace hpl {
 
 	class cAnimation;
@@ -33,21 +35,21 @@ namespace hpl {
 	{
 	public:
 		cAnimationTrack(const tString &asName, tAnimTransformFlag aTransformFlags, cAnimation *apParent);
-		~cAnimationTrack();
 
-		void ResizeKeyFrames(int alSize);
+		void ReserveKeyFrames(size_t alNum);
 
 		/**
 		 * Creates a new key frame. These should be added in sequential order.
 		 * \param afTime the time for the key frame.
+		 * \return The frame, valid until the next one is created.
 		 */
 		cKeyFrame* CreateKeyFrame(float afTime);
 		void ClearKeyFrames();
 		
-		inline cKeyFrame* GetKeyFrame(int alIndex){ return mvKeyFrames[alIndex];}
-		inline int GetKeyFrameNum(){ return (int) mvKeyFrames.size();}
+		inline cKeyFrame* GetKeyFrame(int alIndex){ return &mvKeyFrames[alIndex];}
+		inline int GetKeyFrameNum() const { return (int) mvKeyFrames.size();}
 
-		inline tAnimTransformFlag GetTransformFlags(){ return mTransformFlags;}
+		inline tAnimTransformFlag GetTransformFlags() const { return mTransformFlags;}
 		
 		/**
 		 * Apply the animation to a node. The method uses Node->AddXXX() so Update matrix must be called
@@ -56,43 +58,30 @@ namespace hpl {
 		 * \param afTime The time at which to apply the animation
 		 * \param afWeight The weight of the animation, a value from 0 to 1.
 		 */
-		void ApplyToNode(cNode3D* apNode, float afTime, float afWeight,bool bLoop=true);
+		void ApplyToNode(cNode3D* apNode, float afTime, float afWeight) const;
 		/** ApplyToNode with the key frame first moved by a world offset (retail ApplyToNodeWithOffset). */
-		void ApplyToNodeWithOffset(cNode3D* apNode, float afTime, float afWeight, bool bLoop, const cVector3f& avOffsetPos, const cQuaternion& aqOffsetRot);
+		void ApplyToNodeWithOffset(cNode3D* apNode, float afTime, float afWeight, const cVector3f& avOffsetPos, const cQuaternion& aqOffsetRot) const;
 
 		/**
 		 * Get a KeyFrame that contains an interpolated value.
 		 * \param afTime The time from which to create the key frame.
 		 */
-		cKeyFrame GetInterpolatedKeyFrame(float afTime,bool bLoop=true);
+		cKeyFrame GetInterpolatedKeyFrame(float afTime) const;
 
-        /**
-         * Gets key frames between for a specific time.
-         * \param afTime The time
-         * \param &apKeyFrameA The frame that is equal to or before time
-         * \param &apKeyFrameB The frame that is after time. 
-         * \return Weight of the different frames. 0 = 100% A, 1 = 100% B 0.5 = 50% A and 50% B
-         */
-        float GetKeyFramesAtTime(float afTime, cKeyFrame** apKeyFrameA,cKeyFrame** apKeyFrameB,bool bLoop=true);
-
-		void Smooth(float afAmount, float afPow, int alSamples,bool abTranslation, bool abRotation);
-		
-		const tString& GetName(){ return msName;}
+		const tString& GetName() const { return msName;}
 		
 		void SetNodeIndex(int alIndex){ mlNodeIdx = alIndex;}
-		int GetNodeIndex(){ return mlNodeIdx;}
+		int GetNodeIndex() const { return mlNodeIdx;}
 
 	private:
 		tString msName;
 
 		int mlNodeIdx;
 
-		tKeyFramePtrVec mvKeyFrames;
+		std::vector<cKeyFrame> mvKeyFrames; // Sorted by time
 		tAnimTransformFlag mTransformFlags;
 
-		float mfMaxFrameTime;
-		
-        cAnimation* mpParent;
+		cAnimation* mpParent;
 	};
 
 };

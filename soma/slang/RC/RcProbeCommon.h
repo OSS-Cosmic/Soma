@@ -25,6 +25,9 @@ import RC.RcCommon;
 
 [vk::binding(0, 2)] StructuredBuffer<LightProbeRequest> gProbeRequests;
 [vk::binding(1, 2)] RWStructuredBuffer<LightProbeResult> gProbeResults;
+// Object probes only (resultsPerProbe 4): the requests to answer, entries
+// probeBase..probeBase+probeCount-1. Gameplay answers every request in order.
+[vk::binding(2, 2)] StructuredBuffer<uint> gProbeList;
 
 struct RcProbePush
 {
@@ -124,11 +127,12 @@ void rcProbeBody(uint probe, uint lane)
     // Uniform across the group, so no lane skips a barrier.
     if (probe >= gPushConstants.probeCount) return;
     probe += gPushConstants.probeBase;
+    const bool directional = gPushConstants.resultsPerProbe == 4u;
+    if (directional) probe = gProbeList[probe];
     float3 pos = gProbeRequests[probe].posW;
     uint excludeId = gProbeRequests[probe].excludeId;
 
     // Direct: lanes split the world's lights.
-    const bool directional = gPushConstants.resultsPerProbe == 4u;
     // One ray per light is all or nothing: a shadow edge crossing the object
     // would switch it. Four points inside its bounds fade it instead.
     const float3 spread = gProbeRequests[probe].halfExtent * 0.5f;

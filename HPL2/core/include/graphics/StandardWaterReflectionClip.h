@@ -16,9 +16,7 @@ class cBoundingVolume;
 //
 // This is cRendererDeferred::RenderSubMeshEntityReflection's occlusion-plane
 // and scissor setup, expressed as pure math so it can be exercised without a
-// GPU. The legacy pass pushed the same planes into
-// cRenderSettings::mvOcclusionPlanes, where CheckObjectIsVisible consumed them;
-// here they go to rendering::WalkAndPrepareRenderList instead.
+// GPU. The planes go to rendering::WalkAndPrepareRenderList.
 struct StandardWaterReflectionClip {
   // [0] is the max-reflection-distance plane when present, the rest are the
   // screen-rect bounds. Order does not matter to the caller; count does.

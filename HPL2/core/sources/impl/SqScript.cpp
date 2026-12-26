@@ -468,15 +468,17 @@ namespace hpl {
 		// Global handle so string commands ("Func(args)") can reach the object's methods.
 		msObjectVar = "hpl_gScriptObject";
 		tString sDecl = asClassName + "@ " + msObjectVar + ";";
-		if(mpModule->CompileGlobalVar("hpl_object", sDecl.c_str(), 0) >= 0)
+		int lIdx = mpModule->GetGlobalVarIndexByName(msObjectVar.c_str());
+		if(lIdx < 0 && mpModule->CompileGlobalVar("hpl_object", sDecl.c_str(), 0) >= 0)
+			lIdx = mpModule->GetGlobalVarIndexByName(msObjectVar.c_str());
+		if(lIdx >= 0)
 		{
-			int lIdx = mpModule->GetGlobalVarIndexByName(msObjectVar.c_str());
-			if(lIdx >= 0)
-			{
-				asIScriptObject **pVar = static_cast<asIScriptObject**>(mpModule->GetAddressOfGlobalVar(lIdx));
-				*pVar = mpObject;
-				mpObject->AddRef();
-			}
+			// Holds the previous object when the class is instantiated again.
+			asIScriptObject **pVar = static_cast<asIScriptObject**>(mpModule->GetAddressOfGlobalVar(lIdx));
+			asIScriptObject *pOld = *pVar;
+			*pVar = mpObject;
+			mpObject->AddRef();
+			if(pOld) pOld->Release();
 		}
 		return true;
 	}

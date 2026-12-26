@@ -43,6 +43,27 @@ void triangleUVGradients(float4 c0, float4 c1, float4 c2,
     if (!all(isfinite(dy))) dy = float2(0.0f);
 }
 
+// The same for the world position, for world-space projected textures.
+void triangleWorldGradients(float4x4 modelMat, float4x4 clipFromLocal,
+                            float3 v0, float3 v1, float3 v2, float3 localPosition,
+                            float3 positionW, float2 extent, out float3 dx, out float3 dy)
+{
+    float3 p0 = mul(modelMat, float4(v0, 1.0f)).xyz;
+    float3 p1 = mul(modelMat, float4(v1, 1.0f)).xyz;
+    float3 p2 = mul(modelMat, float4(v2, 1.0f)).xyz;
+    float4 c0 = mul(clipFromLocal, float4(v0, 1.0f));
+    float4 c1 = mul(clipFromLocal, float4(v1, 1.0f));
+    float4 c2 = mul(clipFromLocal, float4(v2, 1.0f));
+    float clipW = mul(clipFromLocal, float4(localPosition, 1.0f)).w;
+    float2 dXYdx, dXYdy, dZdx, dZdy;
+    triangleUVGradients(c0, c1, c2, p0.xy, p1.xy, p2.xy, positionW.xy, clipW,
+                        extent, dXYdx, dXYdy);
+    triangleUVGradients(c0, c1, c2, float2(p0.z, 0.0f), float2(p1.z, 0.0f), float2(p2.z, 0.0f),
+                        float2(positionW.z, 0.0f), clipW, extent, dZdx, dZdy);
+    dx = float3(dXYdx, dZdx.x);
+    dy = float3(dXYdy, dZdy.x);
+}
+
 [shader("vertex")] V vsMain(uint id:SV_VertexID) { V v; v.uv=float2(float((id<<1)&2),float(id&2)); v.posH=float4(v.uv*2-1,0,1); return v; }
 [shader("pixel")] O psMain(V v)
 {
@@ -122,13 +143,24 @@ void triangleUVGradients(float4 c0, float4 c1, float4 c2,
                                         /*sampleAlbedo=*/true, /*sampleNormal=*/true,
                                         /*sampleSpecular=*/false);
         O t;
-        t.albedo = float4(ts.albedo * obj.colorMul.rgb, 1.0f);
         t.position = float4(worldPosition.xyz, 1.0f);
         t.normal = float4(standardSafeNormalize(viewNormal, float3(0, 0, 1)), length(uvDx));
         float3 basis = standardSafeNormalize(shadingNormalView, float3(0, 0, 1));
         float3 terrainNormal = standardSafeNormalize(ts.normalTS.x * viewTangent +
                                                      ts.normalTS.y * viewBitangent +
                                                      ts.normalTS.z * shadingNormalView, basis);
+        if (terrain.cliffDiffuseTex != kInvalidTextureIndex)
+        {
+            float3 posDx, posDy;
+            triangleWorldGradients(obj.modelMat, clipFromLocal, v0.position, v1.position, v2.position,
+                                   localPosition, worldPosition.xyz, float2(width, height), posDx, posDy);
+            float3 normalW = mul((float3x3)gPerFrame.invViewRotationMat, terrainNormal);
+            applyTerrainCliff(terrain, worldPosition.xyz,
+                              mul((float3x3)gPerFrame.invViewRotationMat, basis),
+                              posDx, posDy, ts.albedo, normalW);
+            terrainNormal = standardSafeNormalize(mul((float3x3)gPerFrame.viewMat, normalW), basis);
+        }
+        t.albedo = float4(ts.albedo * obj.colorMul.rgb, 1.0f);
         t.shadingNormal = float4(terrainNormal, length(uvDy));
         t.surface = uint4(hit.instanceID, obj.materialID, asuint(uv.x), asuint(uv.y));
         return t;
@@ -184,22 +216,13 @@ void triangleUVGradients(float4 c0, float4 c1, float4 c2,
     {
         // SOMA projectedUV: world-space triplanar. Its footprint comes from this
         // triangle's world-position gradients (same reasoning as the UV ones).
-        float3 p0 = mul(obj.modelMat, float4(v0.position, 1.0f)).xyz;
-        float3 p1 = mul(obj.modelMat, float4(v1.position, 1.0f)).xyz;
-        float3 p2 = mul(obj.modelMat, float4(v2.position, 1.0f)).xyz;
-        float4 c0 = mul(clipFromLocal, float4(v0.position, 1.0f));
-        float4 c1 = mul(clipFromLocal, float4(v1.position, 1.0f));
-        float4 c2 = mul(clipFromLocal, float4(v2.position, 1.0f));
-        float clipW = mul(clipFromLocal, float4(localPosition, 1.0f)).w;
-        float2 dXYdx, dXYdy, dZdx, dZdy;
-        triangleUVGradients(c0, c1, c2, p0.xy, p1.xy, p2.xy, worldPosition.xy, clipW,
-                            float2(width, height), dXYdx, dXYdy);
-        triangleUVGradients(c0, c1, c2, float2(p0.z, 0.0f), float2(p1.z, 0.0f), float2(p2.z, 0.0f),
-                            float2(worldPosition.z, 0.0f), clipW, float2(width, height), dZdx, dZdy);
+        float3 posDx, posDy;
+        triangleWorldGradients(obj.modelMat, clipFromLocal, v0.position, v1.position, v2.position,
+                               localPosition, worldPosition.xyz, float2(width, height), posDx, posDy);
         float3 vertexNormalW = mul((float3x3)gPerFrame.invViewRotationMat, shadingNormalView);
         ProjectedSurface projected = evalProjectedSurface(
             material, worldPosition.xyz, vertexNormalW,
-            projectedLodGrad(float3(dXYdx, dZdx.x), float3(dXYdy, dZdy.x)));
+            projectedLodGrad(posDx, posDy));
         o.albedo.rgb = projected.albedo;
         shadingNormal = standardSafeNormalize(mul((float3x3)gPerFrame.viewMat, projected.normalW),
                                               normalizedBasis);

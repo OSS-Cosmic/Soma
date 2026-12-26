@@ -94,7 +94,6 @@ public:
     void AppLostInputFocus() override;
     void AppGotInputFocus() override { mbRumbleFocused = true; }
     void OnMapLeave(cLuxMap*) override { StopRumble(); }
-	void OnPostRender(float afFrameTime);
 
 	tWString GetInputName(const tString& asActionName);
 

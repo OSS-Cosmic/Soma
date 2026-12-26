@@ -94,7 +94,7 @@ namespace hpl {
 	//-----------------------------------------------------------------------
 
 	cRendererSimple::cRendererSimple(cGraphics *apGraphics,cResources* apResources)
-		: iRenderer("Simple",apGraphics, apResources),
+		: iRenderer(apGraphics, apResources),
 		  m_simple(std::make_shared<RIProgram>())
 	{
 		LoadData();
@@ -226,8 +226,7 @@ namespace hpl {
 							   float afFrameTime,
 							   cFrustum* apFrustum,
 							   cWorld* apWorld,
-							   cRenderSettings* apSettings,
-							   bool abSendFrameBufferToPostEffects)
+							   cRenderSettings* apSettings)
 	{
 		////////////////////////////////////////////
 		// Build the render list (same walk as cStandardRenderer::Draw, minus the

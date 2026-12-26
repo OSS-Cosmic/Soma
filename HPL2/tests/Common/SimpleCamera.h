@@ -31,8 +31,6 @@ public:
 	
 	void OnDraw(float afFrameTime);
 
-	void OnPostRender(float afFrameTime);
-
 	void AppGotMouseFocus();
 	void AppLostMouseFocus();
 	

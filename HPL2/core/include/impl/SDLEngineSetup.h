@@ -30,7 +30,6 @@ namespace hpl {
 	class iLowLevelInput;
 	class iLowLevelResources;
 	class iLowLevelSound;
-	class iLowLevelPhysics;
 	class iLowLevelHaptic;
 
 	class cSDLEngineSetup : public iLowLevelEngineSetup
@@ -55,12 +54,7 @@ namespace hpl {
 		cWindow *mpWindow;
 		iLowLevelInput *mpLowLevelInput;
 		iLowLevelResources *mpLowLevelResources;
-//		#ifdef _WIN32
-//			cLowLevelSoundFmod* mpLowLevelSound;
-//		#else
-			iLowLevelSound*	mpLowLevelSound;
-//		#endif
-		iLowLevelPhysics* mpLowLevelPhysics;
+		iLowLevelSound *mpLowLevelSound;
 		iLowLevelHaptic* mpLowLevelHaptic;
 	};
 };

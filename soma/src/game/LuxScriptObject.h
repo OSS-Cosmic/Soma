@@ -31,6 +31,9 @@ public:
 	bool Load(const tString& asObjName, const tString& asFile, const tString& asClass,
 			  const tString& asBaseType, void *apNative, bool abSharedModule=false);
 	void Unload();
+	/** Replaces the object with a new one, set up as Load does. The compiled script
+	 *  stays, and with it its global variables. */
+	bool Recreate(const tString& asBaseType, void *apNative);
 
 	bool IsLoaded() const { return mpObject != NULL; }
 	asIScriptObject* GetObject() const { return mpObject; }

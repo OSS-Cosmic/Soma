@@ -24,6 +24,9 @@
     <Remove Category="Entities" ID="469762221" Name="SpotLight_Window_3" />
     <Remove Category="Entities" ID="520093807" Name="Drapes_PointLight_A_2" />
     <Remove Category="Entities" ID="520093808" Name="Drapes_PointLight_A_3" />
+    <Remove Category="Entities" ID="520094143" Name="SpotLight_36" />
+    <Remove Category="Entities" ID="520094144" Name="SpotLight_37" />
+    <Remove Category="Entities" ID="520094145" Name="SpotLight_38" />
     <Remove Category="Entities" ID="520094147" Name="SpotLight_39" />
     <Modify Category="Entities" ID="285212723" Name="WaitingRoom_Lamp_1">
         <SetAttr Filename="entities/urban/lamp/waitingroom_boards_lamp/waitingroom_boards_lamp_arealight.ent" />

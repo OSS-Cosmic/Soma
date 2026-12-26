@@ -19,10 +19,9 @@
 // view depth:
 //
 //   detail = sqrt(sum_k detailMap_k * amount_k / |amount|)
-//   gamma  *= lerp(1, detail * 2, fade * |amount|)^2
+//   albedo *= lerp(1, detail * 2, fade * |amount|)^2
 //
-// Retail did that on gamma colour; the linear albedo here takes the 2.2 power
-// of the factor. The terrain mesh's vertex UV is world xz, so the caller's UV
+// The detail maps are sRGB, so mid-grey (about 0.25 linear) changes nothing. The terrain mesh's vertex UV is world xz, so the caller's UV
 // footprint is the world footprint and each layer scales it by its tile.
 
 import SceneTypes;
@@ -192,8 +191,7 @@ public TerrainSurface evalTerrain(TerrainMaterial m, float2 uv, float viewDepth,
                 detail += terrainSample(m.detailTex[k], uv, m.detailScale[k], lod).rgb * amount[k];
         }
         float3 factor = lerp(float3(1.0f), sqrt(max(detail, 0.0f)) * 2.0f, saturate(detailWeight));
-        float3 linearFactor = pow(max(factor * factor, 0.0f), 2.2f);
-        albedo *= linearFactor;
+        albedo *= factor * factor;
     }
 
     s.albedo = albedo;
@@ -201,4 +199,56 @@ public TerrainSurface evalTerrain(TerrainMaterial m, float2 uv, float viewDepth,
     s.specular = spec;
     s.hasSpecular = hasSpec;
     return s;
+}
+
+// Retail UseWallMapping (deferred_terrain_gbuffer_frag): on steep ground the
+// cliff texture, projected along world z and x, replaces the painted layers,
+// whose top-down UVs stretch there. Changes albedo and the world-space normal;
+// the specular stays the layers'. posDx / posDy: world position derivatives.
+public void applyTerrainCliff(TerrainMaterial m, float3 positionW, float3 vertexNormalW,
+                              float3 posDx, float3 posDy, inout float3 albedo, inout float3 normalW)
+{
+    if (m.cliffDiffuseTex == kInvalidTextureIndex)
+        return;
+    float3 w = abs(vertexNormalW * float3(1.0f, m.cliffAngleMul, 1.0f));
+    w = max(w - max(w.x, max(w.y, w.z)) * 0.75f, 0.0f);
+    w /= max(w.x + w.y + w.z, 1.0e-6f);
+    if (w.x + w.z <= 0.0f)
+        return;
+
+    float3 p = positionW * m.cliffScale;
+    float3 dx = posDx * m.cliffScale;
+    float3 dy = posDy * m.cliffScale;
+    albedo *= w.y;
+    float3 cliffNormal = float3(0.0f);
+    bool hasNormal = m.cliffNormalTex != kInvalidTextureIndex;
+    bool isBC5 = m.cliffNormalIsBC5 != 0u;
+    if (w.z > 0.0f)
+    {
+        albedo += sampleBindless2DGrad(m.cliffDiffuseTex, p.xy, dx.xy, dy.xy).rgb * w.z;
+        if (hasNormal)
+        {
+            float3 n = decodeNormalMap(sampleBindless2DGrad(m.cliffNormalTex, p.xy, dx.xy, dy.xy), isBC5);
+            cliffNormal += (n.z * vertexNormalW - float3(n.x, n.y, 0.0f)) * w.z;
+        }
+    }
+    if (w.x > 0.0f)
+    {
+        albedo += sampleBindless2DGrad(m.cliffDiffuseTex, p.zy, dx.zy, dy.zy).rgb * w.x;
+        if (hasNormal)
+        {
+            float3 n = decodeNormalMap(sampleBindless2DGrad(m.cliffNormalTex, p.zy, dx.zy, dy.zy), isBC5);
+            cliffNormal += (n.z * vertexNormalW - float3(0.0f, n.y, n.x)) * w.x;
+        }
+    }
+    if (!hasNormal)
+        return;
+
+    // Overlay blend; 0.75 is how much the cliff normal map counts in retail.
+    float ground = 1.0f - (1.0f - w.y) * 0.75f;
+    float3 blended = lerp(cliffNormal, normalW, ground) +
+                     2.0f * abs(normalW) * cliffNormal * ground * (1.0f - ground);
+    float lengthSq = dot(blended, blended);
+    if (lengthSq > 1.0e-8f)
+        normalW = blended / sqrt(lengthSq);
 }

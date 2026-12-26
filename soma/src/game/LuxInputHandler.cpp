@@ -289,6 +289,10 @@ cLuxInputHandler::cLuxInputHandler() : iLuxUpdateable("LuxInputHandler")
 	// Create the actions
 	CreateActions();
 
+#if defined(__APPLE__)
+	cPlatform::UseFnAsLeftCtrl();
+#endif
+
 	////////////////////////////////////
 	// Variable init
 	mState = eLuxInputState_Game;
@@ -538,14 +542,6 @@ void cLuxInputHandler::Reset()
 
 //-----------------------------------------------------------------------
 
-void cLuxInputHandler::OnPostRender(float afFrameTime)
-{
-	//Turn of logging so it only happens one frame!
-	Interface<cLuxBase>::Get()->mpMapHandler->GetViewport()->GetRenderSettings()->mbLog = false;
-}
-
-//-----------------------------------------------------------------------
-
 tWString gsInvalidActionString = _W("InvalidAction");
 
 tWString cLuxInputHandler::GetInputName(const tString& asActionName)
@@ -752,13 +748,6 @@ void cLuxInputHandler::UpdateGlobalInput()
 		while(cPlatform::FileExists(sFileName));
 		
 		cEngine *pEngine = Interface<cEngine>::Get();
-	}
-
-	/////////////////
-	// Debug output
-	if(mpInput->BecameTriggerd(eLuxAction_PrintInfo))
-	{
-		Interface<cLuxBase>::Get()->mpMapHandler->GetViewport()->GetRenderSettings()->mbLog = true;
 	}
 
 	/////////////////

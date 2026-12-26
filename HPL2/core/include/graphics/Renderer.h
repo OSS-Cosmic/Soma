@@ -22,6 +22,8 @@
 #ifndef HPL_RENDERER_H
 #define HPL_RENDERER_H
 
+#include "graphics/GraphicsQuality.h"
+#include <optional>
 #include "graphics/GraphicsTypes.h"
 #include "graphics/TemporalUpscaler.h"
 #include "math/MathTypes.h"
@@ -35,15 +37,7 @@ namespace hpl {
 
 class cGraphics;
 class cResources;
-class cEngine;
-class iLowLevelResources;
-class cMeshCreator;
-class iRenderable;
 class cWorld;
-class cRenderSettings;
-class cRenderList;
-class iLight;
-class cBoundingVolume;
 class cViewport;
 class cFrustum;
 
@@ -51,73 +45,45 @@ class cFrustum;
 
 class cRenderSettings {
 public:
-  cRenderSettings(bool abIsReflection = false);
-  ~cRenderSettings();
-
-  ////////////////////////////
-  // Helper methods
-  void ResetVariables();
-  void SetupReflectionSettings();
-  void AddOcclusionPlane(const cPlanef &aPlane);
-  void ResetOcclusionPlanes();
-
-  ////////////////////////////
-  // Data
-  cRenderList *mpRenderList;
-  cRenderSettings *mpReflectionSettings;
-
   ////////////////////////////
   // General settings
-  bool mbLog;
-  cColor mClearColor;
+  cColor mClearColor = cColor(0, 0);
 
   ////////////////////////////
   // Render settings
-  int mlMinimumObjectsBeforeOcclusionTesting;
-  int mlSampleVisiblilityLimit;
-  bool mbIsReflection;
-  bool mbClipReflectionScreenRect;
-  bool mbUseOcclusionCulling;
-  tPlanefVec mvOcclusionPlanes;
-  bool mbUseCallbacks;
-  bool mbUseScissorRect;
-  cVector2l mvScissorRectPos;
-  cVector2l mvScissorRectSize;
+  bool mbClipReflectionScreenRect = true;
   // Off for views without water reflections; the user's setting applies on top.
-  bool mbRenderWorldReflection;
+  bool mbRenderWorldReflection = true;
 
   // Whether this view runs the user's temporal upscaler (cSettings). Off for
   // views that need their full resolution, such as editors and thumbnails.
   bool mbAllowUpscaling = false;
 
+  // A picture inside the game's view (a security monitor) rather than the view
+  // itself. The gameplay light sensor and the visibility of watched
+  // renderables (iRenderable::SetWatchVisibility) follow the main view only.
+  bool mbSecondaryView = false;
+  // Upper limit on the user's quality settings for this view.
+  std::optional<cGraphicsQuality> mQualityCap;
+
   ////////////////////////////
   // Light settings
   // Off for views without AO. Whether and how it runs is the user's setting.
-  bool mbSSAOActive;
-
-  ////////////////////////////
-  // Output
-  int mlNumberOfLightsRendered;
-  int mlNumberOfOcclusionQueries;
+  bool mbSSAOActive = true;
 };
 
 //---------------------------------------------
 
 class iRenderer {
-  friend class cRendererCallbackFunctions;
-  friend class cRenderSettings;
-
 public:
-  iRenderer(const tString &asName, cGraphics *apGraphics,
-            cResources *apResources);
+  iRenderer(cGraphics *apGraphics, cResources *apResources);
   virtual ~iRenderer();
 
   void Update(float afTimeStep);
 
   virtual void Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                     float afFrameTime, cFrustum *apFrustum, cWorld *apWorld,
-                    cRenderSettings *apSettings,
-                    bool abSendFrameBufferToPostEffects) {}
+                    cRenderSettings *apSettings) = 0;
 
   inline static int GetRenderFrameCount() { return mlRenderFrameCount; }
   inline static void IncRenderFrameCount() { ++mlRenderFrameCount; }
@@ -127,31 +93,12 @@ public:
   virtual bool LoadData() = 0;
   virtual void DestroyData() = 0;
 
-  // Legacy material-path accessors — still referenced by the
-  // MaterialType_* program setup code; never populated by the Vulkan
-  // Draw() path.
-  cWorld *GetCurrentWorld() { return mpCurrentWorld; }
-  cFrustum *GetCurrentFrustum() {
-    return NULL;
-  } // IMPORTANT: CHECK IF THIS IS PROBLEMATIC
-  cRenderList *GetCurrentRenderList() { return mpCurrentRenderList; }
-
-  // Temp variables used by material.
-  float GetTempAlpha() { return mfTempAlpha; }
-
 protected:
   cResources *mpResources;
   cGraphics *mpGraphics;
 
-  tString msName;
-  cWorld *mpCurrentWorld;
-  cRenderSettings *mpCurrentSettings;
-  cRenderList *mpCurrentRenderList;
-  float mfTempAlpha;
   static int mlRenderFrameCount;
   float mfTimeCount;
-
-  // Static variables
 };
 }; // namespace hpl
 #endif // HPL_RENDERER_H

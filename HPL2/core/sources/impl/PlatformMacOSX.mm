@@ -34,6 +34,7 @@
 #include "system/FileWatcher.h"
 
 #include <CoreServices/CoreServices.h>
+#include <SDL3/SDL.h>
 #include <set>
 #include <vector>
 
@@ -305,6 +306,41 @@ namespace hpl {
 		std::set<tWString>				msetDirs;
 		std::vector<cFileWatchEvent>	mvPending;
 	};
+
+	//-----------------------------------------------------------------------
+
+	static void SendFnAsLeftCtrl(bool abDown)
+	{
+		static bool bDown = false;
+		if(bDown == abDown) return;
+		bDown = abDown;
+
+		SDL_Event event;
+		SDL_zero(event);
+		event.type = abDown ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+		event.key.windowID = SDL_GetWindowID(SDL_GetKeyboardFocus());
+		event.key.scancode = SDL_SCANCODE_LCTRL;
+		event.key.key = SDLK_LCTRL;
+		event.key.mod = SDL_GetModState() | (abDown ? SDL_KMOD_LCTRL : SDL_KMOD_NONE);
+		event.key.down = abDown;
+		SDL_PushEvent(&event);
+	}
+
+	void cPlatform::UseFnAsLeftCtrl()
+	{
+		// Arrow and F keys also carry the Fn flag, so look at the key itself.
+		const unsigned short lFnKeyCode = 63; // kVK_Function
+		[NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskFlagsChanged handler:^NSEvent*(NSEvent* apEvent) {
+			if([apEvent keyCode] == lFnKeyCode)
+				SendFnAsLeftCtrl(([apEvent modifierFlags] & NSEventModifierFlagFunction) != 0);
+			return apEvent;
+		}];
+		// The release is not delivered here if the app loses focus while Fn is held.
+		[[NSNotificationCenter defaultCenter] addObserverForName:NSApplicationDidResignActiveNotification
+			object:nil queue:nil usingBlock:^(NSNotification*) { SendFnAsLeftCtrl(false); }];
+	}
+
+	//-----------------------------------------------------------------------
 
 	iFileWatcher* cPlatform::CreateFileWatcher()
 	{

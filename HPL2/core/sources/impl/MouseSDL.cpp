@@ -37,11 +37,8 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	cMouseSDL::cMouseSDL(cLowLevelInputSDL *apLowLevelInputSDL) : iMouse("SDL Portable Mouse")
+	cMouseSDL::cMouseSDL(cLowLevelInputSDL *apLowLevelInputSDL) : iMouse("SDL Portable Mouse"), mButtons(eMouseButton_LastEnum)
 	{
-		mvMButtonArray.resize(eMouseButton_LastEnum);
-		mvMButtonArray.assign(mvMButtonArray.size(),false);
-
 		mpLowLevelInputSDL = apLowLevelInputSDL;
 
 		mvMouseRelPos = cVector2l(0,0);
@@ -81,6 +78,7 @@ namespace hpl {
 		//mvMouseRelPos = cVector2f(0,0);
 		mbWheelUpMoved = false;
 		mbWheelDownMoved = false;
+		mButtons.BeginUpdate();
 
 		for (auto &event : mpLowLevelInputSDL->mlstEvents)
 		{
@@ -97,14 +95,6 @@ namespace hpl {
 			if(pEvent->type == SDL_EVENT_MOUSE_MOTION)
 			{
 				mvMouseAbsPos = cVector2l((int)pEvent->motion.x,(int)pEvent->motion.y);
-
-
-				SDL_MouseButtonFlags buttonState = pEvent->motion.state;
-
-				//Set button here as well just to be sure
-				/*if(buttonState & SDL_BUTTON_MASK(1)) mvMButtonArray[eMouseButton_Left] = true;
-				if(buttonState & SDL_BUTTON_MASK(2)) mvMButtonArray[eMouseButton_Middle] = true;
-				if(buttonState & SDL_BUTTON_MASK(3)) mvMButtonArray[eMouseButton_Right] = true;*/
 			}
             else if(pEvent->type == SDL_EVENT_MOUSE_WHEEL)
             {
@@ -112,10 +102,8 @@ namespace hpl {
                 // button release after trackpad momentum scrolling). Horizontal-only
                 // scrolls (y == 0) are not vertical wheel movement.
                 if (pEvent->wheel.y > 0) {
-                    mvMButtonArray[eMouseButton_WheelUp] = true;
                     mbWheelUpMoved = true;
                 } else if (pEvent->wheel.y < 0) {
-                    mvMButtonArray[eMouseButton_WheelDown] = true;
                     mbWheelDownMoved = true;
                 }
             }
@@ -127,20 +115,15 @@ namespace hpl {
 
 				switch(pEvent->button.button)
 				{
-					case SDL_BUTTON_LEFT: mvMButtonArray[eMouseButton_Left] = bButtonIsDown;break;
-					case SDL_BUTTON_MIDDLE: mvMButtonArray[eMouseButton_Middle] = bButtonIsDown;break;
-					case SDL_BUTTON_RIGHT: mvMButtonArray[eMouseButton_Right] = bButtonIsDown;break;
-					case SDL_BUTTON_X1: mvMButtonArray[eMouseButton_Button6] = bButtonIsDown;break;
-					case SDL_BUTTON_X2: mvMButtonArray[eMouseButton_Button7] = bButtonIsDown;break;
+					case SDL_BUTTON_LEFT: mButtons.Set(eMouseButton_Left, bButtonIsDown);break;
+					case SDL_BUTTON_MIDDLE: mButtons.Set(eMouseButton_Middle, bButtonIsDown);break;
+					case SDL_BUTTON_RIGHT: mButtons.Set(eMouseButton_Right, bButtonIsDown);break;
+					case SDL_BUTTON_X1: mButtons.Set(eMouseButton_Button6, bButtonIsDown);break;
+					case SDL_BUTTON_X2: mButtons.Set(eMouseButton_Button7, bButtonIsDown);break;
 				}
 			}
 		}
 
-		if(mbWheelDownMoved)	mvMButtonArray[eMouseButton_WheelDown] = true;
-		else					mvMButtonArray[eMouseButton_WheelDown] = false;
-		if(mbWheelUpMoved)		mvMButtonArray[eMouseButton_WheelUp] = true;
-		else					mvMButtonArray[eMouseButton_WheelUp] = false;
-		
 		// SDL3 reports fractional motion (high-precision mice, trackpads). The
 		// engine works in whole units, so carry the remainder to the next frame
 		// rather than dropping slow movement.
@@ -161,7 +144,9 @@ namespace hpl {
 	
 	bool cMouseSDL::ButtonIsDown(eMouseButton mButton)
 	{
-		return mvMButtonArray[mButton];
+		if(mButton == eMouseButton_WheelUp) return mbWheelUpMoved;
+		if(mButton == eMouseButton_WheelDown) return mbWheelDownMoved;
+		return mButtons.IsDown(mButton);
 	}
 
 	//-----------------------------------------------------------------------

@@ -151,11 +151,11 @@ namespace hpl {
 										FloatColorToUChar(aColor.b),
 										FloatColorToUChar(aColor.a)
 										};
-		unsigned char *pClearData = ConvertDataToFormat(vClearColor,ePixelFormat_RGBA,mPixelFormat);
+		const std::array<unsigned char, 4> vClearData = ConvertDataToFormat(vClearColor,ePixelFormat_RGBA,mPixelFormat);
 
 		while(lDataCount)
 		{
-			memcpy(pPixelData,pClearData,mlBytesPerPixel);
+			memcpy(pPixelData,vClearData.data(),mlBytesPerPixel);
 			pPixelData += mlBytesPerPixel;
 
 			--lDataCount;
@@ -273,7 +273,7 @@ namespace hpl {
 		int lDestWidthAdd = (mvSize.x - lSrcWidth) * lDestPixelSize;
 
 		int lSrcHeightAdd = (apSrcBmp->GetHeight() - lSrcHeight) * apSrcBmp->GetWidth() * lSrcPixelSize;
-		int lDestHeightAdd = (mvSize.y - lSrcHeight) * mvSize.x * lSrcPixelSize;
+		int lDestHeightAdd = (mvSize.y - lSrcHeight) * mvSize.x * lDestPixelSize;
 
 		ePixelFormat srcPixelFormat = apSrcBmp->GetPixelFormat();
 
@@ -350,129 +350,122 @@ namespace hpl {
 		}
 	}
 
-	//-----------------------------------------------------------------------
-
-
-	//////////////////////////////////////////////////////////////////////////
-	// PRIVATE METHODS
-	//////////////////////////////////////////////////////////////////////////
-
-	//-----------------------------------------------------------------------
-	
 	//TODO: Make this inline? If so, at top off cpp and not in header
 	void cBitmap::CopyPixel(	unsigned char* apDest, ePixelFormat aDestFormat, 
 								unsigned char* apSrc, ePixelFormat aSrcFormat)
 	{
 		int lChannels = GetChannelsInPixelFormat(aDestFormat);
-		memcpy(apDest, ConvertDataToFormat(apSrc,aSrcFormat, aDestFormat), lChannels);
+		if(aSrcFormat == aDestFormat)
+		{
+			memcpy(apDest, apSrc, lChannels);
+			return;
+		}
+
+		const std::array<unsigned char, 4> vPixel = ConvertDataToFormat(apSrc, aSrcFormat, aDestFormat);
+		memcpy(apDest, vPixel.data(), lChannels);
 	}
 
 	//-------------------------------------------------------------------------
 
 	//TODO: Make this inline?
-	static unsigned char gvTempPixelData1[4];
-	static unsigned char gvTempPixelData2[4];
-	unsigned char* cBitmap::ConvertDataToFormat(unsigned char* apPixelData, ePixelFormat aSrcFormat, ePixelFormat aDestFormat)
+	std::array<unsigned char, 4> cBitmap::ConvertDataToFormat(unsigned char* apPixelData, ePixelFormat aSrcFormat, ePixelFormat aDestFormat)
 	{
-		if(aSrcFormat == aDestFormat) return apPixelData;
-		
 		// Make it into a general RGBA format
-		unsigned char *pSrcPixel = ConvertDataToRGBA(apPixelData, aSrcFormat);
-		unsigned char *pDestPixel = gvTempPixelData2;
+		const std::array<unsigned char, 4> vSrcPixel = ConvertDataToRGBA(apPixelData, aSrcFormat);
+		std::array<unsigned char, 4> vDestPixel = {};
 		
 		////////////////////////////////////////
 		// Convert into wanted format
 		switch(aDestFormat)
 		{
 		case ePixelFormat_Alpha:
-			pDestPixel[0] = pSrcPixel[3];
+			vDestPixel[0] = vSrcPixel[3];
 			break;
 		case ePixelFormat_Luminance:
-			pDestPixel[0] = pSrcPixel[0];
+			vDestPixel[0] = vSrcPixel[0];
 			break;
 		case ePixelFormat_LuminanceAlpha:
-			pDestPixel[0] = pSrcPixel[0];
-			pDestPixel[1] = pSrcPixel[3];
+			vDestPixel[0] = vSrcPixel[0];
+			vDestPixel[1] = vSrcPixel[3];
 			break;
 		case ePixelFormat_RGB:
-			pDestPixel[0] = pSrcPixel[0];
-			pDestPixel[1] = pSrcPixel[1];
-			pDestPixel[2] = pSrcPixel[2];
+			vDestPixel[0] = vSrcPixel[0];
+			vDestPixel[1] = vSrcPixel[1];
+			vDestPixel[2] = vSrcPixel[2];
 			break;
 		case ePixelFormat_RGBA:
-			pDestPixel[0] = pSrcPixel[0];
-			pDestPixel[1] = pSrcPixel[1];
-			pDestPixel[2] = pSrcPixel[2];
-			pDestPixel[3] = pSrcPixel[3];
+			vDestPixel[0] = vSrcPixel[0];
+			vDestPixel[1] = vSrcPixel[1];
+			vDestPixel[2] = vSrcPixel[2];
+			vDestPixel[3] = vSrcPixel[3];
 			break;
 		case ePixelFormat_BGR:
-			pDestPixel[0] = pSrcPixel[2];
-			pDestPixel[1] = pSrcPixel[1];
-			pDestPixel[2] = pSrcPixel[0];
+			vDestPixel[0] = vSrcPixel[2];
+			vDestPixel[1] = vSrcPixel[1];
+			vDestPixel[2] = vSrcPixel[0];
 			break;
 		case ePixelFormat_BGRA:
-			pDestPixel[0] = pSrcPixel[2];
-			pDestPixel[1] = pSrcPixel[1];
-			pDestPixel[2] = pSrcPixel[0];
-			pDestPixel[3] = pSrcPixel[3];
+			vDestPixel[0] = vSrcPixel[2];
+			vDestPixel[1] = vSrcPixel[1];
+			vDestPixel[2] = vSrcPixel[0];
+			vDestPixel[3] = vSrcPixel[3];
 			break;
 		}
 
-		return pDestPixel;
+		return vDestPixel;
 	}
 
 	//-----------------------------------------------------------------------
-	unsigned char* cBitmap::ConvertDataToRGBA(unsigned char* apPixelData, ePixelFormat aFormat)
+	std::array<unsigned char, 4> cBitmap::ConvertDataToRGBA(unsigned char* apPixelData, ePixelFormat aFormat)
 	{
-		unsigned char *pTempPixel = gvTempPixelData1;
+		std::array<unsigned char, 4> vTempPixel = {};
 		switch(aFormat)
 		{
 		case ePixelFormat_Alpha:
-			pTempPixel[0] = 255;
-			pTempPixel[1] = 255;
-			pTempPixel[2] = 255;
-			pTempPixel[3] = *apPixelData;
+			vTempPixel[0] = 255;
+			vTempPixel[1] = 255;
+			vTempPixel[2] = 255;
+			vTempPixel[3] = *apPixelData;
 			break;
 		case ePixelFormat_Luminance:
-			pTempPixel[0] = *apPixelData;
-			pTempPixel[1] = *apPixelData;
-			pTempPixel[2] = *apPixelData;
-			pTempPixel[3] = 255;
+			vTempPixel[0] = *apPixelData;
+			vTempPixel[1] = *apPixelData;
+			vTempPixel[2] = *apPixelData;
+			vTempPixel[3] = 255;
 			break;
 		case ePixelFormat_LuminanceAlpha:
-			pTempPixel[0] = apPixelData[0];
-			pTempPixel[1] = apPixelData[0];
-			pTempPixel[2] = apPixelData[0];
-			pTempPixel[3] = apPixelData[1];
+			vTempPixel[0] = apPixelData[0];
+			vTempPixel[1] = apPixelData[0];
+			vTempPixel[2] = apPixelData[0];
+			vTempPixel[3] = apPixelData[1];
 			break;
 		case ePixelFormat_RGB:
-			pTempPixel[0] = apPixelData[0];
-			pTempPixel[1] = apPixelData[1];
-			pTempPixel[2] = apPixelData[2];
-			pTempPixel[3] = 255;
+			vTempPixel[0] = apPixelData[0];
+			vTempPixel[1] = apPixelData[1];
+			vTempPixel[2] = apPixelData[2];
+			vTempPixel[3] = 255;
 			break;
 		case ePixelFormat_RGBA:
-			pTempPixel[0] = apPixelData[0];
-			pTempPixel[1] = apPixelData[1];
-			pTempPixel[2] = apPixelData[2];
-			pTempPixel[3] = apPixelData[3];
+			vTempPixel[0] = apPixelData[0];
+			vTempPixel[1] = apPixelData[1];
+			vTempPixel[2] = apPixelData[2];
+			vTempPixel[3] = apPixelData[3];
 			break;
 		case ePixelFormat_BGR:
-			pTempPixel[0] = apPixelData[2];
-			pTempPixel[1] = apPixelData[1];
-			pTempPixel[2] = apPixelData[0];
-			pTempPixel[3] = 255;
+			vTempPixel[0] = apPixelData[2];
+			vTempPixel[1] = apPixelData[1];
+			vTempPixel[2] = apPixelData[0];
+			vTempPixel[3] = 255;
 			break;
 		case ePixelFormat_BGRA:
-			pTempPixel[0] = apPixelData[2];
-			pTempPixel[1] = apPixelData[1];
-			pTempPixel[2] = apPixelData[0];
-			pTempPixel[3] = apPixelData[3];
+			vTempPixel[0] = apPixelData[2];
+			vTempPixel[1] = apPixelData[1];
+			vTempPixel[2] = apPixelData[0];
+			vTempPixel[3] = apPixelData[3];
 			break;
 		}
 
-		return pTempPixel;
+		return vTempPixel;
 	}
 
-	//-----------------------------------------------------------------------
 }

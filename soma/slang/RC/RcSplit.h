@@ -143,7 +143,10 @@ float3 rcShadeHit(UniformObject obj, RcHit hit, RcSurface s, StandardRasterVerte
     uint np = gPerFrame.pointLightCount, ns = gPerFrame.spotLightCount;
     uint total = np+ns+gPerFrame.areaLightCount;
     RcLightList list = rcLightList(s.position,total);
-    uint count = list.count;
+    // Past the light grid (64 m from the camera and more) a hit gets no light
+    // from lamps: it would have to look at every lamp of the world, for a
+    // bounce that hardly reaches the picture.
+    uint count = list.outside ? 0u : list.count;
     bool full = list.full;
     for (uint j = 0; j < count + gPerFrame.directionalLightCount; ++j)
     {
@@ -333,8 +336,8 @@ void rcTraceAndDeposit(uint slot, uint lod, int3 cell, RcSurface s, float3 dir, 
 // choice: the same lights are traced every frame, so a probe's visibility
 // does not flicker with the pick. Directional lights are traced every time,
 // into their own entries. Steady light values: a lamp's flicker must not
-// disturb its shadow.
-void rcDepositLightVisibility(uint slot, RcSurface s)
+// disturb its shadow. Counts as `times` rays' answers.
+void rcDepositLightVisibility(uint slot, RcSurface s, uint times)
 {
     LightSample ls;
     RcVisLight top[kRcVisLightRays];
@@ -346,7 +349,7 @@ void rcDepositLightVisibility(uint slot, RcSurface s)
     {
         if (!(top[k].weight > 0.0f)) break;
         rcVisDepositDir(slot, top[k].ls.dir, top[k].weight / all,
-                        rcTriangleVisibility(s,top[k].ls,top[k].reach,0.0f,float2(0.5f),top[k].exclude) != 0.0f);
+                        rcTriangleVisibility(s,top[k].ls,top[k].reach,0.0f,float2(0.5f),top[k].exclude) != 0.0f, times);
     }
     for (uint d = 0; d < min(gPerFrame.directionalLightCount,kRcVisSuns); ++d)
     {
@@ -354,7 +357,7 @@ void rcDepositLightVisibility(uint slot, RcSurface s)
         if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position,gRc.baseInterval,ls) &&
             dot(s.normal,ls.dir) > 0.0f)
             rcVisDeposit(slot, kRcVisBins+d, 1.0f,
-                         rcTriangleVisibility(s,ls,l.radius,0.0f,float2(0.5f),l.excludeList) != 0.0f);
+                         rcTriangleVisibility(s,ls,l.radius,0.0f,float2(0.5f),l.excludeList) != 0.0f, times);
     }
 }
 
@@ -387,21 +390,29 @@ void rcSplitBody(uint3 group, uint lane)
 // tracing per pixel left most lanes of a wave idle beside the few that traced.
 static const uint kRcClaimGroup = 128u;
 static const uint kRcTraceGroup = 128u;
-groupshared uint gsRcClaimCount;
+// Items of the group: those that trace light visibility, then the others
+// (rcRayItem shares 0). Kept apart in the list so that whole waves of the trace
+// pass skip the shadow rays: one lane that traces them holds all the others.
+groupshared uint gsRcClaimFirsts;
+groupshared uint gsRcClaimRepeats;
 groupshared uint gsRcClaimBase;
 
 uint rcRayItemCapacity() { return gRc.baseSlots * kRcMaxRays; }
 
 void rcPixelRayClaimBody(uint index, uint lane)
 {
-    if (lane == 0u) gsRcClaimCount = 0u;
+    if (lane == 0u)
+    {
+        gsRcClaimFirsts = 0u;
+        gsRcClaimRepeats = 0u;
+    }
     GroupMemoryBarrierWithGroupSync();
 
     uint slots[2] = { rcMissing, rcMissing };
     uint firsts[2] = { 0u, 0u };
     uint lasts[2] = { 0u, 0u };
     uint lods[2] = { 0u, 0u };
-    uint total = 0u;
+    uint claimed = 0u, total = 0u;
     if (index < rcRequestGrid())
     {
         RcSurface s = rcLoadSurface(rcRequestPixel(index),gPerFrame.invViewRotationMat);
@@ -426,15 +437,17 @@ void rcPixelRayClaimBody(uint index, uint lane)
                 lasts[level] = min(first+share,budget);
                 lods[level] = lod;
                 total += lasts[level]-first;
+                ++claimed;
             }
         }
     }
-    uint offset = 0u;
-    if (total != 0u) InterlockedAdd(gsRcClaimCount,total,offset);
+    uint firstAt = 0u, repeatAt = 0u;
+    if (claimed != 0u) InterlockedAdd(gsRcClaimFirsts,claimed,firstAt);
+    if (total != claimed) InterlockedAdd(gsRcClaimRepeats,total-claimed,repeatAt);
     GroupMemoryBarrierWithGroupSync();
     if (lane == 0u)
     {
-        uint count = gsRcClaimCount;
+        uint count = gsRcClaimFirsts + gsRcClaimRepeats;
         uint base = 0u;
         if (count != 0u)
         {
@@ -447,15 +460,21 @@ void rcPixelRayClaimBody(uint index, uint lane)
     }
     GroupMemoryBarrierWithGroupSync();
     if (total == 0u) return;
-    uint at = gsRcClaimBase + offset;
+    firstAt += gsRcClaimBase;
+    repeatAt += gsRcClaimBase + gsRcClaimFirsts;
     uint capacity = rcRayItemCapacity();
     [unroll]
     for (uint level=0; level<2u; ++level)
     {
         if (slots[level] == rcMissing) continue;
-        for (uint k=firsts[level]; k<lasts[level]; ++k, ++at)
+        for (uint k=firsts[level]; k<lasts[level]; ++k)
+        {
+            bool leads = k == firsts[level];
+            uint at = leads ? firstAt++ : repeatAt++;
             if (at < capacity)
-                gRcRayItems[at] = uint2(index, slots[level] | (k << 16u) | (lods[level] << 20u));
+                gRcRayItems[at] = uint2(index, rcRayItem(slots[level], k, lods[level],
+                    leads ? lasts[level] - k : 0u));
+        }
     }
 }
 
@@ -463,17 +482,17 @@ void rcPixelRayTraceBody(uint item)
 {
     if (item >= min(gRcPixelArgs[3],rcRayItemCapacity())) return;
     uint2 packed = gRcRayItems[item];
-    uint slot = packed.y & 0xffffu;
-    uint k = (packed.y >> 16u) & 15u;
-    uint lod = (packed.y >> 20u) & 7u;
+    uint slot = rcRayItemSlot(packed.y);
+    uint k = rcRayItemRay(packed.y);
+    uint lod = rcRayItemLod(packed.y);
     RcSurface s = rcLoadSurface(rcRequestPixel(packed.x),gPerFrame.invViewRotationMat);
     int3 cell = int3(floor(s.position/rcSpacing(lod)));
     RcDepositProbes probes = rcDepositProbes(slot);
     rcTraceAndDeposit(slot,lod,cell,s,rcProbeRayDir(slot,k,s.normal),k,k == 0u,probes);
-    rcDepositLightVisibility(slot,s);
-    if (k < kRcVisNormalRays)
-    {
-        InterlockedAdd(gRcCache[rcVis(slot)+kRcVisNormalAt],rcVisNormalStep(s.normal));
-        InterlockedAdd(gRcCache[rcVis(slot)+kRcVisNormalAt+1u],1u);
-    }
+    // The pixel's other rays for this probe would only repeat these answers.
+    uint shares = rcRayItemShares(packed.y);
+    if (shares == 0u) return;
+    rcDepositLightVisibility(slot,s,shares);
+    InterlockedAdd(gRcCache[rcVis(slot)+kRcVisNormalAt],rcVisNormalStep(s.normal)*shares);
+    InterlockedAdd(gRcCache[rcVis(slot)+kRcVisNormalAt+1u],shares);
 }

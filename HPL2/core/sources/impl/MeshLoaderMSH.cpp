@@ -38,6 +38,8 @@
 
 #include "math/Math.h"
 
+#include <algorithm>
+
 namespace hpl {
 
 	//////////////////////////////////////////////////////////////////////////
@@ -705,6 +707,9 @@ namespace hpl {
 
 			/////////////////////////
 			// Key Frames
+			// Room for as many as the rest of the file can hold, should the count be broken.
+			const size_t lMaxFrames = (apBuffer->GetSize() - apBuffer->GetPos()) / (sizeof(float) * 8);
+			if(lFrameNum > 0) pTrack->ReserveKeyFrames(std::min((size_t)lFrameNum, lMaxFrames));
 			for(int frame=0; frame<lFrameNum; ++frame)
 			{
 				cKeyFrame *pFrame = pTrack->CreateKeyFrame(apBuffer->GetFloat32());

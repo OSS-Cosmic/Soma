@@ -29,7 +29,6 @@
 
 namespace hpl {
 	
-	class iLowLevelPhysics;
 	class iPhysicsWorld;
 	class cSurfaceData;
 	class cResources;
@@ -64,7 +63,7 @@ namespace hpl {
 	class cPhysics : public iUpdateable
 	{
 	public:
-		cPhysics(iLowLevelPhysics *apLowLevelPhysics);
+		cPhysics();
 		~cPhysics();
 
 		void Init(cResources *apResources);
@@ -77,8 +76,6 @@ namespace hpl {
 		cSurfaceData *CreateSurfaceData(const tString& asName);
 		cSurfaceData *GetSurfaceData(const tString& asName);
 		bool LoadSurfaceData(const tString& asFile, cHaptic *apHaptic = NULL);
-
-		iLowLevelPhysics* GetLowLevel(){ return mpLowLevelPhysics;}
 
 		void SetImpactDuration(float afX){ mfImpactDuration = afX;}
 		float GetImpactDuration(){ return mfImpactDuration;}
@@ -102,7 +99,6 @@ namespace hpl {
 
 		void UpdateImpactCounts(float afTimeStep);
 
-		iLowLevelPhysics *mpLowLevelPhysics;
 		cResources *mpResources;
 
 		tPhysicsWorldList mlstWorlds;

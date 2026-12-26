@@ -310,6 +310,7 @@ bool cStandardParticlePass::Render(
       cmd->copyImage(&mpGraphics->device, target, scope.sceneCopy, image);
       if (scope.copyTracker)
         scope.copyTracker->Copied();
+      ++mpGraphics->translucentCounts.refractionCopies;
       transition(cmd, scope.sceneCopy, RI_RESOURCE_STATE_COPY_DST,
                  RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_COPY,
                  RI_STAGE_FRAGMENT);

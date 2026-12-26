@@ -1,5 +1,6 @@
 #pragma once
 
+#include "graphics/GraphicsQuality.h"
 #include "graphics/Graphics.h"
 #include "graphics/RIProgram.h"
 #include "graphics/RISharedPointer.h"
@@ -127,6 +128,8 @@ public:
     RIProgram::DescriptorBinding frameBinding;
     // Optional: probes of AffectedByLightLevel objects to evaluate this frame.
     class cStandardLightLevelProbes *lightLevelProbes = nullptr;
+    cGraphicsQuality quality; // this view's, after its cap
+    bool gameplayProbes = true; // evaluate cLightProbeQuery with this view
   };
 
   // Records trace, merge and gather for one viewport. Returns false (nothing

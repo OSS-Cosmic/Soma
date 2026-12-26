@@ -25,6 +25,7 @@
 
 #include "math/MathTypes.h"
 #include "graphics/GraphicsTypes.h"
+#include "graphics/BoneState.h"
 #include "system/SystemTypes.h"
 #include "scene/Entity3D.h"
 #include "math/MeshTypes.h"
@@ -341,9 +342,11 @@ namespace hpl {
 
 		cNode3D *mpBoneStateRoot;
 
-		tNodeStateVec mvBoneStates;
+		// One per skeleton bone, sized once in the constructor. Nodes, attached entities and
+		// callers hold pointers to the elements, so this must never grow, shrink or be copied.
+		std::vector<cBoneState> mvBoneStates;
 		tNodeStateIndexMap m_mapBoneStateIndices;
-		tNodeStateVec mvTempBoneStates;
+		std::vector<cMatrixf> mvTempBoneLocals; // Rest pose, blended with the ragdoll pose
 
 		std::vector<cMatrixf> mvBoneMatrices;
 		// Bumped only when the resulting bone matrices change. cGpuSkinningPass and the

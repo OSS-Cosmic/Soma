@@ -869,7 +869,12 @@ bool RIMTL_ProgramBindDescriptor(RIMTLProgramState *p, struct RICmd &cmd, hash_t
   if (!slot)
     return false;
   switch (slot->kind) {
+  // Buffers and acceleration structures share the index space: what the last
+  // program left of the other kind must go, or the next encoder binds both and
+  // the later one wins.
   case RI_MTL_SLOT_BUFFER: {
+    s->accels[slot->index] = nullptr;
+    s->accelDirty &= ~(1u << slot->index);
     void *buffer = (d.type == RI_DESCRIPTOR_TYPE_UNIFORM_BUFFER ||
                     d.type == RI_DESCRIPTOR_TYPE_STORAGE_BUFFER)
                        ? d.payload.buffer.mtlBuffer
@@ -883,6 +888,8 @@ bool RIMTL_ProgramBindDescriptor(RIMTLProgramState *p, struct RICmd &cmd, hash_t
     return true;
   }
   case RI_MTL_SLOT_ACCEL:
+    s->buffers[slot->index] = {};
+    s->bufferDirty &= ~(1u << slot->index);
     if (d.type != RI_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE || !d.payload.accel.mtlAccel) {
       s->accels[slot->index] = nullptr;
       return true;

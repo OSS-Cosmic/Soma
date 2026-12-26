@@ -25,12 +25,6 @@
 #include "system/Hasher.h"
 
 namespace hpl {
-
-	//////////////////////////////////////////////////////////////////////////
-	// CONSTRUCTORS
-	//////////////////////////////////////////////////////////////////////////
-
-	//-----------------------------------------------------------------------
 	
 	iRenderable::iRenderable(const tString &asName) : iEntity3D(asName)
 	{
@@ -154,5 +148,4 @@ namespace hpl {
 		return apFrustum->CollideBoundingVolume(GetBoundingVolume()) != eCollision_Outside; 
 	}
 	
-	//-----------------------------------------------------------------------
 }

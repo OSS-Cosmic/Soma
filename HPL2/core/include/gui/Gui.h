@@ -139,6 +139,10 @@ namespace hpl {
 		Image* UseSpecialTexture(const tString& asName);
 		/** Application time of the last use, 0 if never. */
 		unsigned long GetSpecialTextureUseTime(const tString& asName);
+		/** Off while drawing a GUI nobody can see: its uses do not count for GetSpecialTextureUseTime. */
+		void SetCountSpecialTextureUses(bool abX) { mbCountSpecialTextureUses = abX; }
+		/** Goes up with every UseSpecialTexture that finds its texture, counted or not. */
+		unsigned int GetSpecialTextureDraws() const { return mlSpecialTextureDraws; }
 		
 		///////////////////////////////
 		// Input sending TODO (need some other way to pass key modifiers, but this will do now)
@@ -174,6 +178,8 @@ namespace hpl {
 
 	private:
 		void GenerateSkinTypeStrings();
+		// True while an editable text box in the focused set has focus.
+		bool WantsTextInput();
 
 		cResources *mpResources;
 		cGraphics *mpGraphics;
@@ -190,6 +196,8 @@ namespace hpl {
 
 		struct cSpecialTexture { SharedResourceHandle<Image> mpImage; unsigned long mlUseTime = 0; };
 		std::map<tString, cSpecialTexture> m_mapSpecialTextures;
+		bool mbCountSpecialTextureUses = true;
+		unsigned int mlSpecialTextureDraws = 0;
 
 		tGuiGfxElementList mlstGfxElements;
 		tGuiGfxElementList mlstToBeDestroyedGfxElements;

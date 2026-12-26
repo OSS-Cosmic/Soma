@@ -87,6 +87,10 @@ namespace hpl {
 
 		void SetGrab(bool abX);
 		void SetRelativeMouse(bool abX);
+		// Typed characters (SDL_EVENT_TEXT_INPUT) arrive only while this is on.
+		// Keep it off unless a text field has focus: it also lets the OS input
+		// method and accent keys act on the keys.
+		void SetTextInput(bool abX);
 		// Moves the mouse to a position in the window (window coordinates). In
 		// relative mode only the tracked position changes; no motion is reported.
 		void WarpMouse(const cVector2l& avPos);

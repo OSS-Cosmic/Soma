@@ -18,7 +18,6 @@
  */
 
 #include "physics/Physics.h"
-#include "physics/LowLevelPhysics.h"
 
 #include "physics/PhysicsWorld.h"
 #include "physics/SurfaceData.h"
@@ -28,6 +27,8 @@
 #include "haptic/Haptic.h"
 #include "haptic/HapticSurface.h"
 #include "haptic/LowLevelHaptic.h"
+
+#include "impl/PhysicsWorldNewton.h"
 
 #include <tinyxml2.h>
 
@@ -39,10 +40,8 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	cPhysics::cPhysics(iLowLevelPhysics *apLowLevelPhysics)  : iUpdateable("HPL_Physics")
+	cPhysics::cPhysics() : iUpdateable("HPL_Physics")
 	{
-		mpLowLevelPhysics = apLowLevelPhysics;
-
 		mlMaxImpacts = 6;
 		mfImpactDuration = 0.4f;
 
@@ -86,7 +85,7 @@ namespace hpl {
 
 	iPhysicsWorld* cPhysics::CreateWorld(bool abAddSurfaceData)
 	{
-		iPhysicsWorld * pWorld = mpLowLevelPhysics->CreateWorld();
+		iPhysicsWorld * pWorld = hplNew( cPhysicsWorldNewton, () );
 		mlstWorlds.push_back(pWorld);
 
 		if(abAddSurfaceData)

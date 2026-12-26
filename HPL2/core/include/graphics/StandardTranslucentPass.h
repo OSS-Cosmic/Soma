@@ -41,31 +41,17 @@ public:
   // never read by Vulkan -- only the offset is -- and a uniform stride keeps
   // the word arithmetic the kernel does trivial.
   struct OcclusionCull {
-    cStandardShadowCullPass *pass = nullptr;
-    cStandardShadowCullPass::Buffers buffers{};
+    // The buffer the draws read, once the caller has dispatched its cull.
+    struct RIBuffer *indirect = nullptr;
     // Absolute element indices handed out by the caller's ring allocators.
-    uint32_t candidateBase = 0;
-    uint32_t commandBase = 0;   // in 5-word slots
-    uint32_t capacity = 0;      // slots and candidates available
-    uint32_t tileBase = 0;      // absolute index of the tile record
-    uint32_t groupBase = 0;
-    uint32_t groupCapacity = 0;
+    uint32_t commandBase = 0; // in 5-word slots
+    uint32_t capacity = 0;    // slots and candidates available
     // Host-mapped writable pointers into those same rings.
-    StandardCullCandidate *candidateSlots = nullptr;
-    uint32_t *commandWords = nullptr;   // 5 per slot, starting at commandBase
-    StandardCullTile *tileSlot = nullptr;
-    StandardCullGroup *groupSlots = nullptr;
-    // Called once the pass has written every command word and before the cull
-    // dispatch reads them, with the byte range touched relative to the command
-    // buffer's start. The owner uses it to copy host staging into the
-    // device-local command buffer on backends that cannot map a UAV; it is
-    // unset (and unnecessary) where `commandWords` points at the buffer the
-    // kernel reads directly.
-    std::function<void(uint64_t byteOffset, uint64_t byteSize)> flushCommands;
+    StandardCullCandidate *candidateSlots = nullptr; // the first of this run
+    uint32_t *commandWords = nullptr; // the ring's start, 5 per slot
     bool IsUsable() const {
-      return pass != nullptr && capacity > 0 && candidateSlots != nullptr &&
-             commandWords != nullptr && tileSlot != nullptr &&
-             groupSlots != nullptr;
+      return indirect != nullptr && capacity > 0 && candidateSlots != nullptr &&
+             commandWords != nullptr;
     }
   };
 
@@ -99,6 +85,8 @@ public:
     // False for a view with another camera than the renderer's: the light grid
     // is built around the main one, so such a view walks every light.
     bool useLightGrid = true;
+    // What the cull said about this view's objects lately; null: nothing known.
+    const class cVisibilityWatchResults *visibility = nullptr;
     // Folded into the object-slot cookie, and it MUST differ per view context:
     // the same renderable submitted from two views carries two different model
     // matrices and would otherwise share a slot.
@@ -116,6 +104,9 @@ public:
     // Command slot claimed by the cull; kNoCommand draws directly.
     uint32_t commandSlot = UINT32_MAX;
     bool indexed = false;
+    // Hidden in the newest cull results. The GPU still decides about the draw;
+    // this only saves the scene copy, which the CPU has to record.
+    bool knownHidden = false;
     TranslucentFootprint writes; // pixels this item can draw
     TranslucentFootprint reads;  // scene-copy pixels its refraction can sample
   };
@@ -130,9 +121,7 @@ public:
     std::vector<DrawItem> items;
     OcclusionCull cull;
     uint32_t commandCount = 0;
-    uint32_t groupCount = 0;
-    bool cullWritten = false;    // command words + candidates written
-    bool cullDispatched = false; // kernel recorded; draws go indirect
+    bool cullDispatched = false; // set by the caller; draws go indirect
   };
 
   cStandardTranslucentPass(cGraphics *, cResources *);
@@ -145,20 +134,18 @@ public:
   bool Draw(cGraphics::FrameContext *, const Targets &,
             std::span<iRenderable *>, cFrustum *, cWorld *,
             RIProgram::DescriptorBinding *frameBinding,
-            RIProgram::DescriptorBinding *fogBinding,
-            const OcclusionCull *cull = nullptr);
+            RIProgram::DescriptorBinding *fogBinding);
   // The main viewport's targets, from its state. False when incomplete.
   static bool MakeTargets(cViewport::StandardViewportState *, uint32_t imageIndex,
                           Targets &out);
   // Split form of Draw. Prepare: filter, upload, submit objects and write the
   // cull commands; records nothing inside a rendering scope (it may record
   // uploads and the scene copy's first layout change). The caller then
-  // publishes the global set (GlobalManagedSets::flushMirrors) and calls Cull,
-  // both outside any rendering scope.
+  // publishes the global set (GlobalManagedSets::flushMirrors) and dispatches
+  // one cull over the slots of every run, both outside any rendering scope.
   bool Prepare(cGraphics::FrameContext *, const Targets &,
                std::span<iRenderable *>, cFrustum *, cWorld *,
                const OcclusionCull *cull, Prepared &out);
-  void Cull(Prepared &);
   // Records the draws into a rendering scope on targets.color/depth that is
   // already open, with the target in RENDER_TARGET_READ and depth in
   // DEPTH_READ|SHADER_RESOURCE, and leaves it open. A refractive draw closes
@@ -173,8 +160,7 @@ public:
   // Main-viewport call shape, unchanged for existing callers.
   bool Draw(cGraphics::FrameContext *, cViewport::StandardViewportState *,
             uint32_t imageIndex, std::span<iRenderable *>, cFrustum *, cWorld *,
-            RIProgram::DescriptorBinding *, RIProgram::DescriptorBinding *,
-            const OcclusionCull *cull = nullptr);
+            RIProgram::DescriptorBinding *, RIProgram::DescriptorBinding *);
   // Borrowed from the renderer: lit translucents add its indirect diffuse.
   // Null leaves them direct-lit only. Its sampling bindings are required by
   // the shader, so the renderer only hands over a loaded instance.

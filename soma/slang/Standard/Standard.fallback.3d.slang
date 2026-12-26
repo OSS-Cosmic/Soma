@@ -1,4 +1,5 @@
 #include "BindlessAccess.h"
+#include "HostDefinitions.h"
 // Interpolated fallback. It emits the same material inputs as reconstruction
 // (albedo, world position, view normal, UV/material/object IDs) without using
 // barycentrics or any ray-tracing module.
@@ -96,6 +97,8 @@ O psMain(V v)
     // Derivatives outside the (per-draw uniform) branch.
     float3 posWDx = ddx(v.posW);
     float3 posWDy = ddy(v.posW);
+    float2 uvDx = ddx(v.uv);
+    float2 uvDy = ddy(v.uv);
     if (materialIsProjected(material))
     {
         ProjectedSurface projected = evalProjectedSurface(
@@ -104,6 +107,25 @@ O psMain(V v)
         o.albedo.rgb = projected.albedo;
         shadingNormal = standardSafeNormalize(mul((float3x3)gPerFrame.viewMat, projected.normalW),
                                               normalizedBasis);
+    }
+    if (material.type == MATERIAL_TYPE_TERRAIN)
+    {
+        // SOMA terrain: per-pixel blend of the painted layers, then the cliffs
+        // (as Standard.reconstruct.3d.slang). The vertex UV is world xz.
+        TerrainMaterial terrain = loadTerrainMaterial(v.materialID);
+        uv = v.uv;
+        TerrainSurface ts = evalTerrain(terrain, uv, -mul(gPerFrame.viewMat, float4(v.posW, 1.0f)).z,
+                                        terrainLodGrad(uvDx, uvDy),
+                                        /*sampleAlbedo=*/true, /*sampleNormal=*/true,
+                                        /*sampleSpecular=*/false);
+        float3 normalV = standardSafeNormalize(ts.normalTS.x * v.tangentV +
+                                               ts.normalTS.y * v.bitangentV +
+                                               ts.normalTS.z * v.normalV, normalizedBasis);
+        float3 normalW = mul((float3x3)gPerFrame.invViewRotationMat, normalV);
+        applyTerrainCliff(terrain, v.posW, mul((float3x3)gPerFrame.invViewRotationMat, normalizedBasis),
+                          posWDx, posWDy, ts.albedo, normalW);
+        shadingNormal = standardSafeNormalize(mul((float3x3)gPerFrame.viewMat, normalW), normalizedBasis);
+        o.albedo.rgb = ts.albedo * BINDLESS_SCENE_OBJECTS(v.objectID).colorMul.rgb * v.tint;
     }
     o.albedo.rgb = standardSolidCubeReflection(material, o.albedo.rgb, v.posW,
                                                shadingNormal, uv);

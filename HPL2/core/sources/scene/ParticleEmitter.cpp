@@ -622,6 +622,13 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 		//////////////////////////
 		// Set up color mul
 		cColor colorMul = ParticleLinearColor(mpParentSystem->mColor, mpParentSystem->mfBrightness);
+		if(mpParentSystem->mpConnectedLight)
+		{
+			cMaterial *pMaterial = GetMaterial();
+			colorMul = ParticleApplyConnectedLight(colorMul,
+				ParticleLinearColor(mpParentSystem->mConnectedLightColor, mpParentSystem->mfConnectedLightBrightness),
+				pMaterial && pMaterial->GetBlendMode() == eMaterialBlendMode_Add);
+		}
 		
 		//Set alpha based on fade distance.
 		if(mpParentSystem->mbFadeAtDistance)

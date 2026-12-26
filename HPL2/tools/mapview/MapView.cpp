@@ -50,8 +50,6 @@ cAINodeContainer *gpNodeContainer=NULL;
 
 bool gbDrawPhysicsDebug = false;
 bool gbDrawOcclusionTextInfo = true;
-bool gbDrawOcclusionGfxInfo = false;
-bool gbDrawStaticOcclusionGfxInfo = true;
 bool gbDrawSepperateObjects = false;
 bool gbDrawContainerDebug = false;
 bool gbDrawSoundDebug = true;
@@ -258,8 +256,6 @@ public:
 		DebugDraw::DebugDrawOptions overlayOptions;
 		overlayOptions.m_depthTest = DebugDraw::DebugDepthTest::Always;
 
-		cRenderSettings *pSettings = gpSimpleCamera->GetViewport()->GetRenderSettings();
-		cRenderList *pRenderList = pSettings->mpRenderList;
 		
 		/////////////////////////////////////
 		//Draw outlines on objects, so you can see what mesh each belongs to (after having been combined)
@@ -336,45 +332,6 @@ public:
 			RenderDynamicSetDebug(pDebugDraw, mpWorld->GetRenderableSet(eWorldContainerType_Dynamic));
 		}
 
-		/////////////////////////////////////////
-		//Draws what is current rendered
-		if(gbDrawOcclusionGfxInfo)
-		{
-			cFrustum *pFrustum = gpSimpleCamera->GetCamera()->GetFrustum();
-
-			/////////////////////////
-			//Solid objects (reverse order = back to front)
-			int lNum = pRenderList->GetSolidObjectNum();
-			for(int i=lNum-1; i>=0; --i)
-			{
-				iRenderable *pObject = pRenderList->GetSolidObject(i);
-				if(gbDrawStaticOcclusionGfxInfo==false && pObject->IsStatic())continue;
-
-				cColor col = CalcDistColor(pObject);//cColor(1,1);//gObjectDebugColor[(size_t)pObject % glObjectDebugColorNum];
-
-				DebugDraw::DebugDrawOptions wireOptions = overlayOptions;
-				cMatrixf* pModelMtx = pObject->GetModelMatrix(pFrustum);
-				if(pModelMtx) wireOptions.m_transform = *pModelMtx;
-				pDebugDraw->DebugWireFrameFromVertexBuffer(pObject->GetVertexBuffer(), col, wireOptions);
-			}
-
-			/////////////////////////
-			//Trans (reverse order = back to front)
-			lNum = pRenderList->GetTransObjectNum();
-			for(int i=lNum-1; i>=0; --i)
-			{
-				iRenderable *pObject = pRenderList->GetTransObject(i);
-				if(gbDrawStaticOcclusionGfxInfo==false && pObject->IsStatic())continue;
-
-				cColor col = CalcDistColor(pObject);//cColor(1,1);//gObjectDebugColor[(size_t)pObject % glObjectDebugColorNum];
-
-				DebugDraw::DebugDrawOptions wireOptions = overlayOptions;
-				cMatrixf* pModelMtx = pObject->GetModelMatrix(pFrustum);
-				if(pModelMtx) wireOptions.m_transform = *pModelMtx;
-				pDebugDraw->DebugWireFrameFromVertexBuffer(pObject->GetVertexBuffer(), col, wireOptions);
-			}
-		}
-		
 		/////////////////////////////////////////
 		//Draws physics debug
 		if(gbDrawPhysicsDebug && mpWorld)
@@ -517,8 +474,6 @@ public:
 		mpTestViewPort->SetRenderer(Interface<cEngine>::Get()->GetGraphics()->GetRenderer(eRenderer_WireFrame));
 		
 
-		//mpTestViewPort->SetVisible(gbDrawOcclusionGfxInfo);
-		//mpTestViewPort->SetActive(gbDrawOcclusionGfxInfo);
 
 		mpTestViewPort->SetVisible(false);
 		mpTestViewPort->SetActive(false);
@@ -533,8 +488,6 @@ public:
 		mPreWorldDrawHandler.Connect(gpSimpleCamera->GetViewport()->OnPreWorldDraw());
 
 		gpSimpleCamera->SetMouseMode(true);
-
-		//pSettings->mbLog = true;
 
 		if(gvStartPostions.size() > 0)
 			gpSimpleCamera->GetCamera()->SetPosition(gvStartPostions[0]);
@@ -703,10 +656,6 @@ public:
 
 			if(abKeepPosition==false && gvStartPostions.size() > 0)
 				gpSimpleCamera->GetCamera()->SetPosition(gvStartPostions[0]);
-
-			//Force  a clearing of render list
-			cRenderList *pRenderList = gpSimpleCamera->GetViewport()->GetRenderSettings()->mpRenderList;
-			pRenderList->Clear();
 		}
 
 		//////////////////////////////////
@@ -829,20 +778,6 @@ public:
 			pCheckBox->AddCallback(eGuiMessage_CheckChange,this, kGuiCallback(ChangeOcclusionTextInfo));
 			vGroupPos.y += 22;
 
-			//Occlusion Gfx info
-			pCheckBox = pSet->CreateWidgetCheckBox(vGroupPos,vSize,_W("Draw occlusion debug info"),pGroup);
-			pCheckBox->SetChecked(gbDrawOcclusionGfxInfo);
-			pCheckBox->AddCallback(eGuiMessage_CheckChange,this, kGuiCallback(ChangeOcclusionGfxInfo));
-			vGroupPos.y += 22;
-
-
-			//Static Occlusion Gfx info
-			pCheckBox = pSet->CreateWidgetCheckBox(vGroupPos,vSize,_W("Show static debug info"),pGroup);
-			pCheckBox->SetChecked(gbDrawStaticOcclusionGfxInfo);
-			pCheckBox->AddCallback(eGuiMessage_CheckChange,this, kGuiCallback(ChangeStaticOcclusionGfxInfo));
-			vGroupPos.y += 22;
-
-			//Static Occlusion Gfx info
 			pCheckBox = pSet->CreateWidgetCheckBox(vGroupPos,vSize,_W("Draw dyn container errors"),pGroup);
 			pCheckBox->SetChecked(gbDrawDynContainerDebug);
 			pCheckBox->AddCallback(eGuiMessage_CheckChange,this, kGuiCallback(ChangeDynamicContainerDebug));
@@ -1010,12 +945,6 @@ public:
 			vGroupPos = cVector3f(5,10,0.1f);
 			pGroup = pSet->CreateWidgetGroup(vPos,100,_W("Graphics"),mpOptionWindow);
 
-			//Occlusion test
-			pCheckBox = pSet->CreateWidgetCheckBox(vGroupPos,vSize,_W("Occlusion test"),pGroup);
-			pCheckBox->SetChecked(true);
-			pCheckBox->AddCallback(eGuiMessage_CheckChange,this, kGuiCallback(ChangeOcclusionTest));
-			vGroupPos.y += 22;
-
 			//Reflect world
 			pCheckBox = pSet->CreateWidgetCheckBox(vGroupPos,vSize,_W("Reflect World"),pGroup);
 			pCheckBox->SetChecked(true);
@@ -1097,24 +1026,6 @@ public:
 		return true;
 	}
 	kGuiCallbackFuncEnd(cSimpleUpdate,ChangeOcclusionTextInfo)  
-
-	bool ChangeOcclusionGfxInfo(iWidget* apWidget,const cGuiMessageData& aData)
-	{
-		gbDrawOcclusionGfxInfo = aData.mlVal == 1;	
-
-		//mpTestViewPort->SetVisible(gbDrawOcclusionGfxInfo);
-		//mpTestViewPort->SetActive(gbDrawOcclusionGfxInfo);
-
-		return true;
-	}
-	kGuiCallbackFuncEnd(cSimpleUpdate,ChangeOcclusionGfxInfo)
-
-	bool ChangeStaticOcclusionGfxInfo(iWidget* apWidget,const cGuiMessageData& aData)
-	{
-		gbDrawStaticOcclusionGfxInfo = aData.mlVal == 1;	
-		return true;
-	}
-	kGuiCallbackFuncEnd(cSimpleUpdate,ChangeStaticOcclusionGfxInfo)
 
 	bool ChangeDynamicContainerDebug(iWidget* apWidget,const cGuiMessageData& aData)
 	{
@@ -1266,13 +1177,6 @@ public:
 
 	//--------------------------------------------------------------
 
-	bool ChangeOcclusionTest(iWidget* apWidget,const cGuiMessageData& aData)
-	{
-		gpSimpleCamera->GetViewport()->GetRenderSettings()->mbUseOcclusionCulling = aData.mlVal==1 ? true : false;
-		return true;
-	}
-	kGuiCallbackFuncEnd(cSimpleUpdate,ChangeOcclusionTest)  
-
 	bool ChangeReflectWorld(iWidget* apWidget,const cGuiMessageData& aData)
 	{
 		gpSimpleCamera->GetViewport()->GetRenderSettings()->mbRenderWorldReflection = aData.mlVal==1 ? true : false;
@@ -1330,14 +1234,6 @@ public:
 		fY+=16;
 
 		//////////////////////
-		//Occlusion rendering
-		if(gbDrawOcclusionGfxInfo)
-		{
-			//float fY = gpSimpleCamera->GetSet()->GetVirtualSize().y - 300;
-			//gpSimpleCamera->GetSet()->DrawGfx(mpTestRenderGfx,cVector3f(0,fY,0));
-		}
-			
-		//////////////////////
 		//Occlusion info
 		if(gbDrawOcclusionTextInfo)
 		{
@@ -1351,36 +1247,11 @@ public:
 			CheckObjectsInFrustum(mpWorld->GetRenderableSet(eWorldContainerType_Static),
 								&lLightsInFrustum,&lObjectsInFrustum);
 
-			////////////////////////////////
-			//Number of objects visible
-			cRenderSettings *pSettings = gpSimpleCamera->GetViewport()->GetRenderSettings();
-			cRenderList *pRenderList = pSettings->mpRenderList;
-
-			int lShadowCasters =0;
-			for(int i=0; i<pRenderList->GetLightNum(); ++i)
-			{
-				iLight *pLight = pRenderList->GetLight(i);
-				if(pLight->GetCastShadows() && pLight->GetLightType()==eLightType_Spot)
-				{
-					lShadowCasters++;
-				}
-			}
-
 			gpSimpleCamera->GetSet()->DrawFont(gpSimpleCamera->GetFont(),cVector3f(5,fY,0),14,cColor(1,1),
-																	_W("Num of lights: %d (%d) / %d ShadowCasters: %d"),
-																	pSettings->mlNumberOfLightsRendered,
-																	pRenderList->GetLightNum(),
-																	lLightsInFrustum,
-																	lShadowCasters);
+																	_W("Lights in frustum: %d"), lLightsInFrustum);
 			fY+=16;
 			gpSimpleCamera->GetSet()->DrawFont(gpSimpleCamera->GetFont(),cVector3f(5,fY,0),14,cColor(1,1),
-																	_W("Num of objects: %d / %d"),
-																	pRenderList->GetSolidObjectNum() + pRenderList->GetTransObjectNum(),
-																	lObjectsInFrustum);
-			fY+=16;
-			gpSimpleCamera->GetSet()->DrawFont(gpSimpleCamera->GetFont(),cVector3f(5,fY,0),14,cColor(1,1),
-																	_W("Queries: %d"),
-																		pSettings->mlNumberOfOcclusionQueries);
+																	_W("Objects in frustum: %d"), lObjectsInFrustum);
 			fY+=16;
 		}
 

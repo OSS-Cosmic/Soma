@@ -144,6 +144,16 @@ void cLuxScriptObject::Unload()
 
 //-----------------------------------------------------------------------
 
+bool cLuxScriptObject::Recreate(const tString& asBaseType, void *apNative)
+{
+	// Load() lets go of the script first: this reference keeps it loaded.
+	const SharedResourceHandle<iScript> pKeepScript = mpScriptHandle;
+	const tString sObjName = msObjName, sFile = msFileName, sClass = msClassName;
+	return Load(sObjName, sFile, sClass, asBaseType, apNative);
+}
+
+//-----------------------------------------------------------------------
+
 asIScriptFunction* cLuxScriptObject::GetMethod(const char *asDecl)
 {
 	if(mpObject==NULL) return NULL;

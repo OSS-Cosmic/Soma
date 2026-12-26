@@ -81,16 +81,17 @@ RcSurface rcSource(uint request)
 
 // One shadow ray's answer for a probe's visibility bin (0..15 direction, 16+
 // directional light): `share` of the surface's light came from there.
-void rcVisDeposit(uint slot,uint bin,float share,bool visible)
+// `times` rays gave this answer.
+void rcVisDeposit(uint slot,uint bin,float share,bool visible,uint times)
 {
-    uint lit = uint(round(saturate(share)*255.0f));
-    if (lit == 0u) return;
-    InterlockedAdd(gRcCache[rcVis(slot)+bin],(lit << 16u) | (visible ? lit : 0u));
+    uint add = rcVisStep(share,visible,times);
+    if (add == 0u) return;
+    InterlockedAdd(gRcCache[rcVis(slot)+bin],add);
 }
 // A local light's answer goes to the four bins around its direction, with
 // the weights the resolve reads them back with (StandardLightResolve.h
 // standardLobeVisibility): a bin read for a light always holds its data.
-void rcVisDepositDir(uint slot,float3 dir,float share,bool visible)
+void rcVisDepositDir(uint slot,float3 dir,float share,bool visible,uint times)
 {
     float2 grid = clamp(rcOct(dir)*float(kRcVisSide)-0.5f,0.0f,float(kRcVisSide-1u));
     uint2 base = min(uint2(grid),kRcVisSide-2u);
@@ -99,7 +100,7 @@ void rcVisDepositDir(uint slot,float3 dir,float share,bool visible)
     {
         uint2 c = uint2(i&1u,i>>1u);
         float2 w = lerp(1.0f-f,f,float2(c));
-        rcVisDeposit(slot,(base.y+c.y)*kRcVisSide+base.x+c.x,share*w.x*w.y,visible);
+        rcVisDeposit(slot,(base.y+c.y)*kRcVisSide+base.x+c.x,share*w.x*w.y,visible,times);
     }
 }
 

@@ -22,7 +22,9 @@ SHARED_CONST uint kRcRequestGroupsX = 4096u;
 // 16^3 cells around the camera: 2 m cells (a 32 m cube), then 8 m cells
 // (128 m) for the surfaces of a large room. A cell stores its count, then up
 // to its level's capacity of light indices. A surface takes the finest level
-// that holds it and did not overflow; outside both it takes every light.
+// that holds it and did not overflow; if both did, it takes every light. Outside
+// both, a visible surface takes every light and a ray hit none (RcSplit.h
+// rcShadeHit).
 SHARED_CONST uint kRcLightCapacity = 32u;
 SHARED_CONST uint kRcLightCapacity1 = 64u;
 SHARED_CONST uint kRcLightCells = 4096u; // per level
@@ -49,6 +51,28 @@ SLANG_PUBLIC inline int rcLightCellAxis(float p, float camera, uint level)
     return ia - ib + 8;
 }
 SHARED_CONST float kRcPi = 3.14159265358979f;
+
+// One ray a pixel traces for a probe (RcSplit.h rcPixelRayClaimBody). Item x:
+// the request pixel. Item y: base slot (16 bits) | ray index << 16 (4) |
+// LOD << 20 (3) | `shares` << 23 (5). All rays of one pixel for one probe leave
+// from the same surface, so its light visibility is traced once, by the first
+// of them, and counts `shares` times; the others carry 0.
+SLANG_PUBLIC inline uint rcRayItem(uint slot, uint ray, uint lod, uint shares)
+{
+    return slot | (ray << 16u) | (lod << 20u) | (shares << 23u);
+}
+SLANG_PUBLIC inline uint rcRayItemSlot(uint item) { return item & 0xffffu; }
+SLANG_PUBLIC inline uint rcRayItemRay(uint item) { return (item >> 16u) & 15u; }
+SLANG_PUBLIC inline uint rcRayItemLod(uint item) { return (item >> 20u) & 7u; }
+SLANG_PUBLIC inline uint rcRayItemShares(uint item) { return (item >> 23u) & 31u; }
+// What `times` equal answers add to a visibility bin: a light's share of the
+// surface's light in the high half, the visible part of it in the low half.
+SLANG_PUBLIC inline uint rcVisStep(float share, bool visible, uint times)
+{
+    float s = share < 0.0f ? 0.0f : (share > 1.0f ? 1.0f : share);
+    uint lit = uint(s * 255.0f + 0.5f);
+    return ((lit << 16u) | (visible ? lit : 0u)) * times;
+}
 
 SLANG_PUBLIC struct RcConstants {
     SLANG_PUBLIC uint cascadeCount;

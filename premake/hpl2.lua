@@ -13,6 +13,8 @@ project(name)
         table.concat(opts.defines or {}, ","),
         ANGELSCRIPT_INCLUDE,
         ANGELSCRIPT_ADDON_INCLUDE,
+        -- Last, so builds without Tracy keep their key.
+        _OPTIONS["with-tracy"] == "yes" and "tracy" or nil,
     })
     -- USE_OALWRAPPER only selects the legacy OALWrapper/-prefixed header path in
     -- LowLevelSoundOpenAL.cpp and OpenALSound{Data,Channel}.h (it gates no backend

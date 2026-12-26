@@ -546,6 +546,7 @@ GlobalManagedSets::submitMaterial(cGraphics::FrameContext *cntx, cMaterial *mat,
               (mat->HasRefraction() ? kMaterialFlagHasRefraction : 0) |
               (data.m_isAffectedByLightLevel ? kMaterialFlagAffectedByLightLevel
                                              : 0) |
+              (data.m_selfLitDiffuse ? kMaterialFlagSelfLitDiffuse : 0) |
               (data.m_diffuseIsMask ? kMaterialFlagDiffuseIsMask : 0) |
               (data.m_smoothHalo ? kMaterialFlagSmoothHalo : 0) |
               (data.m_litDiffuse ? kMaterialFlagLitDiffuse : 0) |
@@ -666,6 +667,11 @@ GlobalManagedSets::submitMaterial(cGraphics::FrameContext *cntx, cMaterial *mat,
               }
               t.detailFadeStart = terrain.m_detailFadeStart;
               t.detailFadeLength = terrain.m_detailFadeEnd - terrain.m_detailFadeStart;
+              t.cliffDiffuseTex = slotForImage(terrain.m_cliffDiffuse.Get());
+              t.cliffNormalTex = slotForImage(terrain.m_cliffNmap.Get());
+              t.cliffNormalIsBC5 = isBC5(terrain.m_cliffNmap.Get()) ? 1u : 0u;
+              t.cliffScale = terrain.m_cliffScale;
+              t.cliffAngleMul = terrain.m_cliffAngleMul;
               for (uint32_t i = 0; i < t.layerSlotCount; ++i) {
                 const MaterialTerrainLayer &layer = terrain.m_layers[i];
                 TerrainLayer &g = t.layers[i];

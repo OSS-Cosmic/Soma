@@ -1,4 +1,5 @@
 #include "LuxVoiceHandler.h"
+#include "LuxVoiceTiming.h"
 #include "system/Trace.h"
 #include "LuxFmodEventSystem.h"
 #include "engine/Interface.h"
@@ -373,6 +374,7 @@ void cLuxVoiceSceneInstance::PlaySoundVoice(cLuxVoiceSound *apSound)
 	float fVol = apSound->mfVolume * (c ? c->mfVolume : 1.0f) * mpScene->mfVolume;
 	if(bFound && StartSound(mVoice, apSound, cString::GetFileName(sFile), fVol))
 	{
+		mfVoiceHeard = mfVoiceLength = 0;
 		StartLipsync(sFile);
 		return;
 	}
@@ -606,7 +608,18 @@ void cLuxVoiceSceneInstance::Update(float afTimeStep)
 
 	if(!mbActive || mpCurSound==NULL) return;
 
-	if(!mVoice.IsValid()) mVoice.Reset();
+	if(mVoice.IsValid())
+	{
+		mfVoiceHeard += afTimeStep;
+		if(iSoundChannel *pChannel = mVoice.mpEntry->GetChannel()) mfVoiceLength = (float)pChannel->GetTotalTime();
+	}
+	else
+	{
+		// Skipped and stopped voices were reset already. Slow frames make the time heard a bit short.
+		if(mVoice.mpEntry && mfVoiceHeard < mfVoiceLength*0.75f - 0.1f)
+			HPL_Warning("Game", false, "Voice '%s' ended after %.2f of %.2f seconds", mpHandler->GetSoundFileName(mpCurSound).c_str(), mfVoiceHeard, mfVoiceLength);
+		mVoice.Reset();
+	}
 	if(!mEffect.IsValid()) mEffect.Reset();
 	if(!mSecond.IsValid()) mSecond.Reset();
 	if(mbVoiceMissing) mfFakeElapsed += afTimeStep;
@@ -628,19 +641,22 @@ void cLuxVoiceSceneInstance::Update(float afTimeStep)
 	if(mfTextDelay > 0) mfTextDelay -= afTimeStep;
 	if(!bStarted) return;
 
-	cLuxVoicePlayingSound& endSound = mpCurSound->mbEndsAfterExtraEffect ? mEffect : mVoice;
-	bool bDone;
-	if(mbVoiceMissing) bDone = mfFakeElapsed >= mfFakeDuration;
-	else if(endSound.IsValid())
+	auto Track = [](const cLuxVoicePlayingSound& aSound)
 	{
-		iSoundChannel *pChannel = endSound.mpEntry->GetChannel();
-		if(pChannel && pChannel->IsPlaying()==false && endSound.mpEntry->IsFirstTime()==false) bDone = true;
-		else if(mpCurSound->mfEndPadding > 0 && pChannel && pChannel->GetTotalTime() > 0) // 0: unknown (sound events)
-			bDone = (pChannel->GetTotalTime() - pChannel->GetElapsedTime()) < mpCurSound->mfEndPadding;
-		else bDone = false;
-	}
-	else bDone = true;
-	if(!bDone) return;
+		cLuxVoiceTrack track;
+		if(aSound.IsValid()==false) return track;
+		iSoundChannel *pChannel = aSound.mpEntry->GetChannel();
+		track.mbPlaying = pChannel==NULL || pChannel->IsPlaying() || aSound.mpEntry->IsFirstTime();
+		if(pChannel)
+		{
+			track.mfElapsed = pChannel->GetElapsedTime();
+			track.mfTotal = pChannel->GetTotalTime();
+		}
+		return track;
+	};
+	cLuxVoiceTrack voice = Track(mVoice);
+	if(mbVoiceMissing) voice.mbPlaying = mfFakeElapsed < mfFakeDuration;
+	if(LuxVoiceSoundDone(voice, Track(mEffect), mpCurSound->mbEndsAfterExtraEffect, mpCurSound->mfEndPadding)==false) return;
 
 	if(mfEndWait > 0){ mfEndWait -= afTimeStep; if(mfEndWait > 0) return; }
 

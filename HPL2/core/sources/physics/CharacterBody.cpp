@@ -609,6 +609,21 @@ void iCharacterBody::SetPosition(const cVector3f &avPos, bool abSmooth) {
     mlstEntityYPositions.clear();
   }
 }
+
+void iCharacterBody::MoveWithParent(const cVector3f &avDelta) {
+  SetPosition(mvPosition + avDelta, true);
+
+  for (cVector3f &vPos : mlstCameraPos)
+    vPos += avDelta;
+  for (cVector3f &vPos : mlstEntityPos)
+    vPos += avDelta;
+  for (float &fY : mlstEntityYPositions)
+    fY += avDelta.y;
+
+  if (mpCamera && mbCameraUpdateActive)
+    mpCamera->SetPosition(mpCamera->GetPosition() + avDelta);
+}
+
 const cVector3f &iCharacterBody::GetPosition() { return mvPosition; }
 const cVector3f &iCharacterBody::GetLastPosition() { return mvLastPosition; }
 

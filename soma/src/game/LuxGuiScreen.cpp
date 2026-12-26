@@ -2,6 +2,7 @@
 #include "system/Trace.h"
 
 #include "LuxEntity.h"
+#include "LuxMap.h"
 
 #include "graphics/Graphics.h"
 #include "graphics/Material.h"
@@ -18,8 +19,13 @@
 #include "resources/MaterialManager.h"
 #include "resources/Resources.h"
 #include "resources/TextureManager.h"
+#include "scene/LightArea.h"
 #include "scene/MeshEntity.h"
 #include "scene/SubMeshEntity.h"
+#include "scene/World.h"
+
+#include <cstdlib>
+#include <variant>
 
 namespace {
 // Retail mlGuiSetTextureDimension: the largest screen texture.
@@ -31,6 +37,36 @@ const RI_Format_e kSampledFormat = RI_FORMAT_RGBA8_SRGB;
 // The fade quad sits in front of everything the OnGui drew
 // (cLuxGuiHandler::CreateGuiSet sets the virtual z range to +-1024).
 const float kFadeZ = 1000.0f;
+
+///////////////////////////
+// Screen light
+// How much brighter than its on-screen radiance a screen lights the room. The
+// physical value (1) is too dim next to the lights SOMA placed at its screens.
+const float kLightGain = 16.0f;
+// Clear of the glass, so the screen does not shadow its own light.
+const float kLightOffset = 0.01f;
+// Reach, in screen diagonals, and its limits in metres.
+const float kLightReachDiagonals = 4.0f;
+const float kLightMinReach = 1.0f;
+const float kLightMaxReach = 3.0f;
+// Barn doors: full light within this angle of the screen's normal, then a fade to
+// nothing near its plane, where a bare panel stops at a hard line. The shorter the
+// flaps (in short sides of the screen), the wider the fade.
+const float kLightFlapAngle = cMath::ToRad(30.0f);
+const float kLightFlapLength = 0.3f;
+// Darker offline screens emit nothing worth a light.
+const float kLightMinOffline = 0.02f;
+// kSceneRadianceUnit in soma/slang/Constants.h: a white texel shows 1 / this.
+const float kSceneRadianceUnit = 2.5f;
+
+// HPL_SCREEN_LIGHTS scales the screen lights; 0 turns them off.
+float ScreenLightScale() {
+  static const float fScale = [] {
+    const char *pEnv = std::getenv("HPL_SCREEN_LIGHTS");
+    return pEnv ? std::max((float)std::atof(pEnv), 0.0f) : 1.0f;
+  }();
+  return fScale;
+}
 } // namespace
 
 //-----------------------------------------------------------------------
@@ -58,6 +94,7 @@ cLuxGuiScreen::~cLuxGuiScreen() {
     pGraphics->graphicsDefer.push(PinResource(mpImage.Get()));
   if (mAttachmentView.isEmpty() == false)
     pGraphics->graphicsDefer.push(mAttachmentView);
+  mLightTarget.Defer();
 }
 
 //-----------------------------------------------------------------------
@@ -158,6 +195,9 @@ bool cLuxGuiScreen::Setup(iLuxEntity *apEntity) {
     mpMaterial = pMatMgr->CreateCustomMaterial(sName, pSource->GetMaterialID());
     cMaterial *pMat = mpMaterial.Get();
     pMat->Data() = pSource->Data();
+    // Retail draws the GUI unlit: a dark room must not dim it, only its glass.
+    if (auto *pTrans = std::get_if<MaterialTranslucent>(&pMat->Data()))
+      pTrans->m_selfLitDiffuse = true;
     pMat->SetBlendMode(pSource->GetBlendMode());
     pMat->SetDepthTest(pSource->GetDepthTest());
     pMat->setTextureWrap(eTextureWrap_ClampToEdge);
@@ -175,13 +215,154 @@ bool cLuxGuiScreen::Setup(iLuxEntity *apEntity) {
   }
   pSubMesh->SetCustomMaterial(mpMaterial, false);
   pSubMesh->SetIlluminationAmount(1.0f);
+  mbHasLight = SetupLight(apEntity, pSubMesh);
   return true;
 }
 
 void cLuxGuiScreen::Restore(iLuxEntity *apEntity) {
-  if (cSubMeshEntity *pSubMesh = GetSubMesh(apEntity))
+  DestroyLight();
+  if (cSubMeshEntity *pSubMesh = GetSubMesh(apEntity)) {
+    pSubMesh->SetGiEmissionMul(1.0f);
     if (pSubMesh->GetMaterial() == mpMaterial.Get())
       pSubMesh->SetCustomMaterial(SharedResourceHandle<cMaterial>(), false);
+  }
+}
+
+//-----------------------------------------------------------------------
+
+bool cLuxGuiScreen::SetupLight(iLuxEntity *apEntity,
+                               cSubMeshEntity *apSubMesh) {
+  if (ScreenLightScale() <= 0)
+    return false;
+  cVertexBuffer *pVtx =
+      apSubMesh->GetSubMesh() ? apSubMesh->GetSubMesh()->GetVertexBuffer() : NULL;
+  if (pVtx == NULL)
+    return false;
+  const float *pNormals = pVtx->GetFloatArray(eVertexBufferElement_Normal);
+  if (LuxFitScreenRect(
+          pVtx->GetFloatArray(eVertexBufferElement_Position),
+          pVtx->GetElementNum(eVertexBufferElement_Position),
+          pVtx->GetFloatArray(eVertexBufferElement_Texture0),
+          pVtx->GetElementNum(eVertexBufferElement_Texture0), pNormals,
+          pNormals ? pVtx->GetElementNum(eVertexBufferElement_Normal) : 0,
+          pVtx->GetIndices(), pVtx->GetIndexNum(), mLightRect) == false) {
+    HPL_Warning("Game", false, "Prop screen: no light for '%s', submesh '%s' is not a usable rectangle",
+                apEntity->GetName().c_str(), msSubMesh.c_str());
+    return false;
+  }
+  if (mLightTarget.mpImage.Get() == NULL &&
+      mLightTarget.Create(mlWidth, mlHeight) == false) {
+    HPL_Error("Game", false, "Prop screen: could not create the light texture for '%s'",
+              apEntity->GetName().c_str());
+    return false;
+  }
+  return true;
+}
+
+// Not at setup: scripts make their screens while the map is still loading, and
+// it has no world to put a light in until that is done.
+void cLuxGuiScreen::CreateLight(iLuxEntity *apEntity) {
+  mpLightWorld = apEntity->GetMap() ? apEntity->GetMap()->GetWorld() : NULL;
+  if (mpLightWorld == NULL)
+    return;
+  mpLight = mpLightWorld->CreateLightArea(
+      "PropScreenLight_" + cString::ToString(apEntity->GetID()), false);
+  mpLight->SetIsSaved(false); // made again with the screen
+  mpLight->SetDiffuseColor(cColor(1, 1));
+  mpLight->SetCastShadows(true);
+  // The light adopts this reference and would free the image through the texture
+  // manager, which does not own it: mLightTarget must outlive the light (Restore).
+  mLightTarget.mpImage->AddReference();
+  mpLight->SetGoboTexture(mLightTarget.mpImage.Get());
+  mpLight->SetVisible(false); // until UpdateLight has placed and textured it
+  mbLightPlaced = false;
+  mbLightDirty = mbTargetWritten;
+}
+
+void cLuxGuiScreen::DestroyLight() {
+  if (mpLight)
+    mpLightWorld->DestroyLight(mpLight);
+  mpLight = NULL;
+  mpLightWorld = NULL;
+}
+
+void cLuxGuiScreen::UpdateLight(iLuxEntity *apEntity,
+                                cLuxScreenLightPass &aPass) {
+  if (mbHasLight == false)
+    return;
+  if (mpLight == NULL)
+    CreateLight(apEntity);
+  if (mpLight == NULL)
+    return;
+  cSubMeshEntity *pSubMesh = GetSubMesh(apEntity);
+
+  ///////////////////////////
+  // On while the screen can be seen to glow.
+  const float fOffline =
+      std::max({mOfflineColor.r, mOfflineColor.g, mOfflineColor.b});
+  const bool bLit = pSubMesh && mbTargetWritten && apEntity->IsActive() &&
+                    pSubMesh->IsVisible() &&
+                    (mbVisible || fOffline > kLightMinOffline);
+
+  ///////////////////////////
+  // Every other frame is plenty for a blurred glow; the ID spreads the screens
+  // over both. The first time cannot wait.
+  const bool bTurn =
+      ((iRenderer::GetRenderFrameCount() + apEntity->GetID()) & 1) == 0;
+  if (bLit && mbLightDirty && (bTurn || mLightTarget.mbWritten == false)) {
+    aPass.Render(mpImage.Get(), mLightTarget);
+    mbLightDirty = false;
+  }
+
+  const bool bOn = bLit && mLightTarget.mbWritten;
+  if (mpLight->IsVisible() != bOn)
+    mpLight->SetVisible(bOn);
+  // The light replaces the glow GI would gather from the screen itself.
+  if (pSubMesh)
+    pSubMesh->SetGiEmissionMul(bOn ? 0.0f : 1.0f);
+  if (bOn == false)
+    return;
+
+  ///////////////////////////
+  // Placement: +X out of the screen, +Y along its width, +Z along its height.
+  const cMatrixf &mtxSubMesh = pSubMesh->GetWorldMatrix();
+  if (mbLightPlaced && mtxSubMesh == m_mtxLightSubMesh)
+    return;
+  mbLightPlaced = true;
+  m_mtxLightSubMesh = mtxSubMesh;
+
+  const cLuxScreenRect &r = mLightRect;
+  const cMatrixf mtxRect(
+      r.mvNormal[0], r.mvRight[0], r.mvUp[0], r.mvCenter[0],
+      r.mvNormal[1], r.mvRight[1], r.mvUp[1], r.mvCenter[1],
+      r.mvNormal[2], r.mvRight[2], r.mvUp[2], r.mvCenter[2], 0, 0, 0, 1);
+  cMatrixf mtxLight = cMath::MatrixMul(mtxSubMesh, mtxRect);
+  auto axis = [&mtxLight](int alCol) {
+    return cVector3f(mtxLight.m[0][alCol], mtxLight.m[1][alCol],
+                     mtxLight.m[2][alCol]);
+  };
+  cVector3f vNormal = axis(0);
+  vNormal.Normalize();
+  for (int i = 0; i < 3; ++i)
+    mtxLight.m[i][3] += vNormal.v[i] * kLightOffset;
+
+  // The renderer applies the matrix's scale to the size; the intensity is
+  // spread over the area, so the light a panel gives off (radiance * area)
+  // takes the area squared.
+  const float fWidth = r.mfWidth * axis(1).Length();
+  const float fHeight = r.mfHeight * axis(2).Length();
+  const float fArea = fWidth * fHeight;
+  mpLight->SetWidth(r.mfWidth);
+  mpLight->SetHeight(r.mfHeight);
+  mpLight->SetBarnDoorAngle(kLightFlapAngle);
+  // Not scaled by the matrix, unlike the size.
+  mpLight->SetBarnDoorLength(std::min(fWidth, fHeight) * kLightFlapLength);
+  mpLight->SetRadius(cMath::Clamp(
+      std::sqrt(fWidth * fWidth + fHeight * fHeight) * kLightReachDiagonals,
+      kLightMinReach, kLightMaxReach));
+  mpLight->SetIntensity(fArea * fArea / kSceneRadianceUnit * kLightGain *
+                        ScreenLightScale());
+  mpLight->SetMatrix(mtxLight);
 }
 
 //-----------------------------------------------------------------------
@@ -283,6 +464,7 @@ void cLuxGuiScreen::Render(cGuiSet *apSet) {
                              RI_STAGE_ALL_SHADER);
   pCmd->vk_d3d12_textureBarrier(toSampled);
   mbTargetWritten = true;
+  mbLightDirty = true;
 }
 
 //-----------------------------------------------------------------------
@@ -295,6 +477,23 @@ bool cLuxGuiScreen::WasRenderedLastFrame(iLuxEntity *apEntity) {
   // render.
   return iRenderer::GetRenderFrameCount() - pSubMesh->GetRenderFrameCount() <=
          1;
+}
+
+//-----------------------------------------------------------------------
+
+void cLuxGuiScreen::SetWatchVisibility(iLuxEntity *apEntity, bool abX) {
+  cSubMeshEntity *pSubMesh = GetSubMesh(apEntity);
+  if (pSubMesh == NULL || pSubMesh->GetWatchVisibility() == abX)
+    return;
+  pSubMesh->SetWatchVisibility(abX);
+  // Seen until the renderer has had a frame to say otherwise.
+  pSubMesh->SetSeenFrameCount(iRenderer::GetRenderFrameCount());
+}
+
+bool cLuxGuiScreen::MayBeSeen(iLuxEntity *apEntity) {
+  cSubMeshEntity *pSubMesh = GetSubMesh(apEntity);
+  return pSubMesh == NULL || pSubMesh->GetWatchVisibility() == false ||
+         iRenderer::GetRenderFrameCount() - pSubMesh->GetSeenFrameCount() <= 1;
 }
 
 //-----------------------------------------------------------------------

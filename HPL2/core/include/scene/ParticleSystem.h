@@ -142,6 +142,13 @@ namespace hpl {
 		// The light this follows (iLight::AttachParticleSystem), or null.
 		void SetConnectedLight(iLight *apLight){ mpConnectedLight = apLight;}
 		iLight *GetConnectedLight(){ return mpConnectedLight;}
+		// That light's colour and brightness. Kept apart from the system's own
+		// (SetColor / SetBrightness), which they scale when it is drawn.
+		void SetConnectedLightColor(const cColor& aColor, float afBrightness)
+		{
+			mConnectedLightColor = aColor;
+			mfConnectedLightBrightness = afBrightness;
+		}
 
 	private:
 		cResources *mpResources;
@@ -149,6 +156,8 @@ namespace hpl {
 		cParticleManager *mpParticleManager;
 		cParticleSystemData *mpData;
 		iLight *mpConnectedLight = nullptr;
+		cColor mConnectedLightColor = cColor(1,1);
+		float mfConnectedLightBrightness = 1.0f;
 
 		std::vector<iParticleEmitter*> mvEmitters;
 

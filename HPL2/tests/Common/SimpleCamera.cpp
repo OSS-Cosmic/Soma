@@ -199,8 +199,6 @@ void cSimpleCamera::Update(float afFrameTime)
 		HPL_Info("Test", "Pitch(%f)", mpCamera->GetPitch());
 		HPL_Info("Test", "Yaw(%f)", mpCamera->GetYaw());
 		HPL_Info("Test", "-----------------------------------");
-
-		mpViewport->GetRenderSettings()->mbLog =true;
 	}
 
 	if(mpEngine->GetInput()->BecameTriggerd("ListContainerInfo"))
@@ -391,13 +389,6 @@ void cSimpleCamera::OnDraw(float afFrameTime)
 		mpGuiSet->DrawFont(mpFont, cVector3f(5,5,5),12, cColor(1,1), _W("AvgFrame: %f  FPS: %f Avg: %f"), mpEngine->GetAvgFrameTimeInMS(),mpEngine->GetFPS(), mfAvgFrameTime);
 	}
 }
-
-void cSimpleCamera::OnPostRender(float afFrameTime)
-{
-	mpViewport->GetRenderSettings()->mbLog =false;
-}
-
-//-----------------------------------------------------------------------
 
 void cSimpleCamera::AppGotMouseFocus()
 {

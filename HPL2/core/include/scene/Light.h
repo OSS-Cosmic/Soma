@@ -212,8 +212,8 @@ public:
   // updates so the billboard tracks the light instead of desyncing.
   void UpdateBillboard(cBillboard *apBillboard, const cColor &aBaseColor);
 
-  // SOMA ConnectLight: the particles take the light's colour, brightness and
-  // visibility from here on (their authored colour is replaced).
+  // SOMA ConnectLight: the light's colour and brightness scale the particles'
+  // own from here on, and they share its visibility.
   void AttachParticleSystem(cParticleSystem *apParticleSystem);
   void RemoveParticleSystem(cParticleSystem *apParticleSystem);
   std::vector<cLightBillboardConnection> *GetBillboardVec() {

@@ -139,10 +139,15 @@ public:
   }
   void Copied() {
     m_all = false;
+    m_everCopied = true;
     m_stale.clear();
   }
 
+  // The copy holds this frame's scene, even if parts of it are stale.
+  bool EverCopied() const { return m_everCopied; }
+
 private:
+  bool m_everCopied = false;
   bool m_all = true; // a new frame's copy holds the previous frame
   std::vector<TranslucentPixelRect> m_stale;
 };

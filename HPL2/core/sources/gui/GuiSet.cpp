@@ -977,6 +977,21 @@ namespace hpl {
 				gfxRect.h = avSize.y;
 			}
 			
+			// A rotated element covers another area, e.g. a vertical line is a horizontal one turned.
+			if(afRotationAngle != 0)
+			{
+				const cVector2f vPivot = abUseCustomPivot ? cVector2f(avCustomPivot.x, avCustomPivot.y) : cVector2f(gfxRect.w, gfxRect.h)*0.5f;
+				const cMatrixf mtxRot = cMath::MatrixRotateZ(afRotationAngle);
+				cVector2f vMin, vMax;
+				for(int i=0; i<4; ++i)
+				{
+					const cVector3f vCorner = cMath::MatrixMul(mtxRot, cVector3f((i&1 ? gfxRect.w : 0) - vPivot.x, (i&2 ? gfxRect.h : 0) - vPivot.y, 0));
+					vMin = i==0 ? cVector2f(vCorner.x, vCorner.y) : cVector2f(cMath::Min(vMin.x, vCorner.x), cMath::Min(vMin.y, vCorner.y));
+					vMax = i==0 ? cVector2f(vCorner.x, vCorner.y) : cVector2f(cMath::Max(vMax.x, vCorner.x), cMath::Max(vMax.y, vCorner.y));
+				}
+				gfxRect = cRect2f(gfxRect.x + vPivot.x + vMin.x, gfxRect.y + vPivot.y + vMin.y, vMax.x - vMin.x, vMax.y - vMin.y);
+			}
+			
 			if(cMath::CheckRectIntersection(mCurrentClipRegion.mRect,gfxRect)==false) return;
 		}
 		

@@ -325,6 +325,18 @@ public:
   };
   uint32_t translucentDebugMask = 0;
 
+  // What the renderer recorded this frame, summed over its viewports, for
+  // HPL_GPU_TIMING_LOG. Averaged and cleared by BeginActiveSet.
+  struct TranslucentCounts {
+    uint32_t meshRuns = 0;
+    uint32_t refractionCopies = 0;
+    uint32_t refractionSkipped = 0; // copies saved because the surface is hidden
+    uint32_t water = 0;
+    uint32_t waterSkipped = 0;
+    uint32_t renderWidth = 0; // main view
+    uint32_t renderHeight = 0;
+  } translucentCounts;
+
   struct RIResourceUploader uploader = {};
 
   // Engine-lifetime set-0 tables (bindless / object / material / light);

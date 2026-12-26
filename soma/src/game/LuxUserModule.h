@@ -61,6 +61,9 @@ public:
 	 * Interface<cLuxBase>::Get()->AddModule / AddGlobalModule.
 	 */
 	static void CreateModulesFromFile(const tString& asFile);
+	/** Gives every loaded module a new script object, as retail does on the way back
+	 *  to the main menu: nothing a script remembers of the last game may stay. */
+	static void RecreateAllScripts();
 
 	void TimerAdd(const tString& asId, bool abNumeric, uint64_t alId, float afTime, const tString& asFunc, bool abCreateIfExist, bool abRepeat);
 	void TimerRemove(const tString& asId);

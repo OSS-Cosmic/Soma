@@ -24,6 +24,33 @@ UTEST(ParticleColor, SystemBrightnessScalesLinearly) {
   EXPECT_NEAR(one * 0.1f, ParticleLinearColor(authored, 0.1f).r, 1e-6f);
 }
 
+UTEST(ParticleConnectedLight, AdditiveKeepsOwnColourAndOpacity) {
+  const cColor own = ParticleLinearColor(cColor(1.0f, 0.5f, 1.0f, 0.08f), 0.1f);
+  const cColor dim = ParticleApplyConnectedLight(own, cColor(0.5f, 0.25f, 0.5f, 1.0f), true);
+  EXPECT_NEAR(0.05f, dim.r, 1e-6f);
+  EXPECT_NEAR(0.00625f, dim.g, 1e-6f);
+  EXPECT_NEAR(0.05f, dim.b, 1e-6f);
+  EXPECT_NEAR(0.08f, dim.a, 1e-6f);
+}
+
+UTEST(ParticleConnectedLight, DimLightFadesCoverageOfOtherBlendModes) {
+  const cColor c = ParticleApplyConnectedLight(cColor(1.0f, 1.0f, 1.0f, 0.4f), cColor(0.5f, 0.25f, 0.0f, 1.0f), false);
+  EXPECT_NEAR(1.0f, c.r, 1e-6f);
+  EXPECT_NEAR(0.5f, c.g, 1e-6f);
+  EXPECT_NEAR(0.0f, c.b, 1e-6f);
+  EXPECT_NEAR(0.2f, c.a, 1e-6f);
+}
+
+UTEST(ParticleConnectedLight, StrongLightScalesColourAndDarkLightHides) {
+  const cColor strong = ParticleApplyConnectedLight(cColor(0.5f, 0.5f, 0.5f, 0.4f), cColor(2.0f, 1.0f, 0.5f, 1.0f), false);
+  EXPECT_NEAR(1.0f, strong.r, 1e-6f);
+  EXPECT_NEAR(0.25f, strong.b, 1e-6f);
+  EXPECT_NEAR(0.4f, strong.a, 1e-6f);
+  const cColor dark = ParticleApplyConnectedLight(cColor(1.0f, 1.0f, 1.0f, 1.0f), cColor(0.0f, 0.0f, 0.0f, 1.0f), false);
+  EXPECT_NEAR(0.0f, dark.r, 1e-6f);
+  EXPECT_NEAR(0.0f, dark.a, 1e-6f);
+}
+
 UTEST(ParticleSize, WorldScaleIsPerAxisAndIgnoresRotation) {
   const cMatrixf rotation = cMath::MatrixRotate(cVector3f(0.4f, 1.1f, -0.7f), eEulerRotationOrder_XYZ);
   const cVector2f identity = ParticleWorldSizeScale(cMatrixf::Identity);

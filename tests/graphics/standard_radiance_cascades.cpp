@@ -48,6 +48,36 @@ UTEST(StandardRadianceCascades, ProbePartitionsAreContiguousAndBounded) {
   EXPECT_TRUE(kRcMaxRays * kRcMaxBaseSlots <= 524288u);
 }
 
+UTEST(StandardRadianceCascades, RayItemKeepsEveryField) {
+  for (uint slot : {0u, 1u, kRcMaxBaseSlots - 1u})
+    for (uint ray : {0u, 7u, kRcMaxRays - 1u})
+      for (uint lod : {0u, 7u})
+        for (uint shares : {0u, 1u, kRcMaxRays}) {
+          const uint item = rcRayItem(slot, ray, lod, shares);
+          EXPECT_EQ(rcRayItemSlot(item), slot);
+          EXPECT_EQ(rcRayItemRay(item), ray);
+          EXPECT_EQ(rcRayItemLod(item), lod);
+          EXPECT_EQ(rcRayItemShares(item), shares);
+        }
+}
+
+UTEST(StandardRadianceCascades, SharedVisibilityCountsLikeSeparateRays) {
+  const float3 n(0.6f, -0.8f, 0.0f);
+  for (float share : {0.0f, 0.001f, 0.37f, 1.0f, 1.5f})
+    for (bool visible : {false, true})
+      for (uint times : {1u, 3u, kRcMaxRays}) {
+        uint one = 0u, normals = 0u;
+        for (uint i = 0; i < times; ++i) {
+          one += rcVisStep(share, visible, 1u);
+          normals += rcVisNormalStep(n);
+        }
+        EXPECT_EQ(rcVisStep(share, visible, times), one);
+        EXPECT_EQ(rcVisNormalStep(n) * times, normals);
+      }
+  EXPECT_EQ(rcVisStep(1.0f, true, 1u), 0x00ff00ffu);
+  EXPECT_EQ(rcVisStep(1.0f, false, 1u), 0x00ff0000u);
+}
+
 UTEST(StandardRadianceCascades, PackedFluenceCannotOverflow) {
   const uint64_t maxSum = uint64_t(65535) * 16 * 2048;
   EXPECT_TRUE(maxSum < uint64_t(1) << 32);

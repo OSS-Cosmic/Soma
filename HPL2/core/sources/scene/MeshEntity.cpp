@@ -182,19 +182,17 @@ namespace hpl {
 			{
 				cBone* pBone = pSkeleton->GetBoneByIndex(i);
 
-				cBoneState *pState = hplNew( cBoneState,(pBone->GetName(), false) );
-				pState->SetMatrix(pBone->GetLocalTransform());
-
 				//Add bone to array and add it's index to the map.
-				mvBoneStates.push_back(pState);
-				m_mapBoneStateIndices.insert(tBoneIdxNameMap::value_type(pState->GetName(),i));
+				cBoneState& state = mvBoneStates.emplace_back(pBone->GetName(), false);
+				state.SetMatrix(pBone->GetLocalTransform());
+				m_mapBoneStateIndices.insert(tBoneIdxNameMap::value_type(state.GetName(),i));
 			}
 
 			//////////////////////////////////
 			//Set parents and children of the nodes in the array
 			for(int i=0; i< (int)mvBoneStates.size();i++)
 			{
-				cNode3D* pState = mvBoneStates[i];
+				cNode3D* pState = &mvBoneStates[i];
 				cBone* pBone = pSkeleton->GetBoneByIndex(i);
 
 				//Set the parent if there is one
@@ -220,19 +218,15 @@ namespace hpl {
 			//Reset all bones states
 			for(size_t i=0;i < mvBoneStates.size(); i++)
 			{
-				cNode3D *pState = mvBoneStates[i];
+				cNode3D *pState = &mvBoneStates[i];
 				cBone* pBone = mpMesh->GetSkeleton()->GetBoneByIndex((int)i);
 
 				pState->SetMatrix(pBone->GetLocalTransform());
 			}
 
 			//////////////////////////////////
-			//Create temp bone nodes
-			mvTempBoneStates.resize(mvBoneStates.size());
-			for(size_t i=0;i < mvTempBoneStates.size(); i++)
-			{
-				mvTempBoneStates[i] = hplNew( cBoneState,(mvBoneStates[i]->GetName(),false));
-			}
+			//Create temp bone matrices
+			mvTempBoneLocals.resize(mvBoneStates.size(), cMatrixf::Identity);
 
 			//////////////////////////////////
 			//Iterate and attach the sub meshes
@@ -302,9 +296,7 @@ namespace hpl {
 		mpMeshManager->Destroy(mpMesh);
 		
 		STLDeleteAll(mvNodeStates);
-		STLDeleteAll(mvBoneStates);
-		
-		STLDeleteAll(mvTempBoneStates);
+		mvBoneStates.clear();
 
 		STLDeleteAll(mvAnimationStates);
 	}
@@ -456,7 +448,7 @@ namespace hpl {
 				{
 					for(size_t i=0;i < mvBoneStates.size(); i++)
 					{
-						cNode3D *pState = mvBoneStates[i];
+						cNode3D *pState = &mvBoneStates[i];
 
 						//Animation tracks are relative to the skeleton, never to the instance pose
 						//(retail UpdateAnimation, 0xe49a95).
@@ -472,7 +464,7 @@ namespace hpl {
 						//and using recursive. (should be enough as is...)
 						if(mbSkeletonPhysics && mfSkeletonPhysicsWeight!=1.0f)
 						{
-							mvTempBoneStates[i]->SetMatrix(mtxRest,false);
+							mvTempBoneLocals[i] = mtxRest;
 						}
 					}
 
@@ -497,11 +489,11 @@ namespace hpl {
 						for(size_t i=0;i < mvBoneStates.size(); i++)
 						{
 							cMatrixf mtxMixLocal = cMath::MatrixSlerp(	mfSkeletonPhysicsWeight,
-																		mvTempBoneStates[i]->GetLocalMatrix(),
-																		mvBoneStates[i]->GetLocalMatrix(),
+																		mvTempBoneLocals[i],
+																		mvBoneStates[i].GetLocalMatrix(),
 																		true);
 							
-							mvBoneStates[i]->SetMatrix(mtxMixLocal, false);
+							mvBoneStates[i].SetMatrix(mtxMixLocal, false);
 						}
 					}
 				}
@@ -526,7 +518,7 @@ namespace hpl {
 					if(state==0 || pAnimState->GetLayer() != mvActiveAnimations[state-1]->GetLayer())
 					{
 						//The previous layer is done, end its blend.
-						if(state > 0) for(cBoneState *pBone : mvBoneStates) pBone->NormalizeRotation();
+						if(state > 0) for(cBoneState& bone : mvBoneStates) bone.NormalizeRotation();
 
 						//Get the weight mul (in case weights are normalized!)
 						fAnimationWeightMul = pSoloState ? 1.0f : GetAnimationWeightMul(pAnimState->GetLayer());
@@ -566,10 +558,10 @@ namespace hpl {
 								// Retail: a state fading out under a global space animation keeps
 								// its old world transform on the root bones.
 								if(pAnimState->HasRootOffset() && pState->GetParent() == mpBoneStateRoot)
-									pTrack->ApplyToNodeWithOffset(pState,pAnimState->GetTimePosition(),pAnimState->GetWeight() * fAnimationWeightMul, pAnimState->IsLooping(),
+									pTrack->ApplyToNodeWithOffset(pState,pAnimState->GetTimePosition(),pAnimState->GetWeight() * fAnimationWeightMul,
 																  pAnimState->GetRootOffsetPos(), pAnimState->GetRootOffsetRot());
 								else
-									pTrack->ApplyToNode(pState,pAnimState->GetTimePosition(),pAnimState->GetWeight() * fAnimationWeightMul, pAnimState->IsLooping());
+									pTrack->ApplyToNode(pState,pAnimState->GetTimePosition(),pAnimState->GetWeight() * fAnimationWeightMul);
 							}
 						}
 
@@ -596,7 +588,7 @@ namespace hpl {
 				{
 					for(size_t i=0;i < mvBoneStates.size(); i++)
 					{
-						mvBoneStates[i]->UpdateEntityChildren();
+						mvBoneStates[i].UpdateEntityChildren();
 					}
 				}
 				
@@ -607,7 +599,7 @@ namespace hpl {
 				{
 					for(size_t i=0;i < mvBoneStates.size(); i++)
 					{
-						cBoneState *pState = mvBoneStates[i];
+						cBoneState *pState = &mvBoneStates[i];
 						iPhysicsBody *pColliderBody = pState->GetColliderBody();
 
 						if(pColliderBody)
@@ -1110,7 +1102,7 @@ namespace hpl {
 		{
 			return NULL;
 		}
-		return mvBoneStates[alIndex];
+		return &mvBoneStates[alIndex];
 	}
 
 	int cMeshEntity::GetBoneStateIndex(const tString &asName)
@@ -1130,7 +1122,7 @@ namespace hpl {
 	{
 		for(size_t i=0; i<mvBoneStates.size(); ++i)
 		{
-			if(apBoneState == mvBoneStates[i]) return (int)i;
+			if(apBoneState == &mvBoneStates[i]) return (int)i;
 		}
 
 		return -1;
@@ -1141,7 +1133,7 @@ namespace hpl {
 		int lIdx = GetBoneStateIndex(asName);
 		if(lIdx >= 0)
 		{
-			return mvBoneStates[lIdx];
+			return &mvBoneStates[lIdx];
 		}
 		else
 		{
@@ -1216,7 +1208,7 @@ namespace hpl {
 				mvBonePose[i] = pSkeleton->GetBoneByIndex((int)i)->GetLocalTransform();
 		}
 		mvBonePose[alIdx] = a_mtxLocal;
-		mvBoneStates[alIdx]->SetMatrix(a_mtxLocal);
+		mvBoneStates[alIdx].SetMatrix(a_mtxLocal);
 		mbBoneMatricesNeedUpdate = true;
 		for(size_t i=0; i<mvSubMeshes.size(); ++i) mvSubMeshes[i]->SetTransformUpdated(true);
 	}
@@ -1408,7 +1400,7 @@ namespace hpl {
 
 		for(size_t i=0; i< mvBoneStates.size(); ++i)
 		{
-			cBoneState *pState = mvBoneStates[i];
+			cBoneState *pState = &mvBoneStates[i];
 			iPhysicsBody *pBody = pState->GetColliderBody();
 			if(pBody==NULL) continue;
 
@@ -1535,7 +1527,7 @@ namespace hpl {
 			for(int i=0; i< pSkeleton->GetBoneNum(); i++)
 			{
 				cBone *pBone = pSkeleton->GetBoneByIndex(i);
-				cNode3D* pState = mvBoneStates[i];
+				cNode3D* pState = &mvBoneStates[i];
 				cMatrixf mtxLocal = cMath::MatrixMul(m_mtxInvWorldMatrix,pState->GetWorldMatrix());
 				
 				const cMatrixf skin = cMath::MatrixMul(mtxLocal, pBone->GetInvWorldTransform());
@@ -1917,12 +1909,12 @@ namespace hpl {
 
 	void cMeshEntity::GetAABBFromBones(cVector3f &avMin, cVector3f &avMax)
 	{
-		avMin = mvBoneStates[0]->GetWorldPosition();
+		avMin = mvBoneStates[0].GetWorldPosition();
 		avMax = avMin;
 
 		for(size_t i=1; i< mvBoneStates.size(); ++i)
 		{
-			cBoneState *pState = mvBoneStates[i];
+			cBoneState *pState = &mvBoneStates[i];
 			float fBoundingRadius = mpMesh->GetBoneBoundingRadius((int)i);
 			cVector3f vMaxPos = pState->GetWorldPosition() + cVector3f(fBoundingRadius);
 			cVector3f vMinPos = pState->GetWorldPosition() - cVector3f(fBoundingRadius);

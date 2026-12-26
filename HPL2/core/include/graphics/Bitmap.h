@@ -20,6 +20,8 @@
 #ifndef HPL_BITMAP_H
 #define HPL_BITMAP_H
 
+#include <array>
+
 #include "math/MathTypes.h"
 #include "graphics/GraphicsTypes.h"
 
@@ -88,8 +90,8 @@ namespace hpl {
 	private:
 		void CopyPixel(	unsigned char* apDest, ePixelFormat aDestFormat, 
 						unsigned char* apSrc, ePixelFormat aSrcFormat);
-		unsigned char* ConvertDataToFormat(unsigned char* apPixelData, ePixelFormat aSrcFormat, ePixelFormat aDestFormat);
-		unsigned char* ConvertDataToRGBA(unsigned char* apPixelData, ePixelFormat aFormat);
+		std::array<unsigned char, 4> ConvertDataToFormat(unsigned char* apPixelData, ePixelFormat aSrcFormat, ePixelFormat aDestFormat);
+		std::array<unsigned char, 4> ConvertDataToRGBA(unsigned char* apPixelData, ePixelFormat aFormat);
 
 		std::vector<cBitmapData> mvImages;
 		bool mbDataIsCompressed;

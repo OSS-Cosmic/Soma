@@ -149,6 +149,8 @@ public:
 	bool StartGame(const tString& asFile, const tString& asFolder, const tString& asStartPos);
 	const tString& GetMainMenuFile(){ return msMainMenuFile; }
 	bool HasMapMainMenu(){ return msMainMenuFile.empty()==false; }
+	/** The init file names the menu map without its folder, a loaded map carries it. */
+	bool IsMainMenuFile(const tString& asFile);
 	// Script cLux_StartNewGame: queued, then run outside script execution by
 	// cLuxMapHandler::Update (retail queues a new-game load job).
 	void RequestStartNewGame(){ mbStartNewGamePending = true; }

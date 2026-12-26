@@ -26,7 +26,6 @@
 #include "resources/TextureManager.h"
 #include "resources/Resources.h"
 #include "scene/Camera.h"
-#include "scene/SpotClipRange.h"
 
 #include "scene/World.h"
 #include "scene/Scene.h"
@@ -44,6 +43,13 @@ namespace hpl {
 												0,   0,   0.5f,0.5f,
 												0,   0,   0,   1.0f
 												);
+
+	// Smallest planes a spot projection is built from. Maps author lights with no
+	// brightness (reach 0) and with NearClipPlane 0. Either one zeroes the
+	// projection's depth row, so the near plane normalizes 0/0 and the frustum's
+	// bounds become NaN.
+	static constexpr float kMinSpotFar = 0.01f;
+	static constexpr float kMinSpotNear = 0.001f;
 			
 	//////////////////////////////////////////////////////////////////////////
 	// CONSTRUCTORS
@@ -146,9 +152,11 @@ namespace hpl {
 		{
 			// VK clip convention (z in [0,1]), same form as the camera path —
 			// cFrustum::UpdatePlanes extracts the near plane as row2 alone.
-			const cSpotClipRange clip = GetSpotClipRange(mfNearClipPlane, GetReach());
+			const float fFar = cMath::Max(GetReach(), kMinSpotFar);
+			float fNear = cMath::Max(mfNearClipPlane, kMinSpotNear);
+			if(fNear >= fFar) fNear = fFar * 0.5f;
 			m_mtxProjection = cMath::MatrixPerspectiveProjection(
-				clip.mfNear, clip.mfFar, mfFOV, mfAspect, false);
+				fNear, fFar, mfFOV, mfAspect, false);
 
 			mbProjectionUpdated = false;
 			mbViewProjUpdated = true;
@@ -180,10 +188,12 @@ namespace hpl {
 	{
 		if(mlFrustumMatrixCount != GetTransformUpdateCount() || mbFrustumUpdated || mbProjectionUpdated)
 		{
-			const cSpotClipRange clip = GetSpotClipRange(mfNearClipPlane, GetReach());
+			const float fFar = cMath::Max(GetReach(), kMinSpotFar);
+			float fNear = cMath::Max(mfNearClipPlane, kMinSpotNear);
+			if(fNear >= fFar) fNear = fFar * 0.5f;
 			mpFrustum->SetupPerspectiveProj(GetProjectionMatrix(),
 											GetViewMatrix(),
-											clip.mfFar,clip.mfNear,
+											fFar, fNear,
 											mfFOV,mfAspect,GetWorldPosition(),false);
 			mbFrustumUpdated = false;
 			mlFrustumMatrixCount = GetTransformUpdateCount();

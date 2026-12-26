@@ -24,6 +24,17 @@ struct cGraphicsQuality {
            ambientOcclusion == o.ambientOcclusion && waterReflections == o.waterReflections;
   }
   bool operator!=(const cGraphicsQuality &o) const { return !(*this == o); }
+
+  // The cheaper of the two, setting by setting.
+  cGraphicsQuality CappedBy(const cGraphicsQuality &cap) const {
+    cGraphicsQuality q;
+    q.tracedShadows = tracedShadows < cap.tracedShadows ? tracedShadows : cap.tracedShadows;
+    q.globalIllumination =
+        globalIllumination < cap.globalIllumination ? globalIllumination : cap.globalIllumination;
+    q.ambientOcclusion = ambientOcclusion < cap.ambientOcclusion ? ambientOcclusion : cap.ambientOcclusion;
+    q.waterReflections = waterReflections && cap.waterReflections;
+    return q;
+  }
 };
 
 enum eGraphicsPreset {

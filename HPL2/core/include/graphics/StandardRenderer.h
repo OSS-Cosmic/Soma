@@ -20,6 +20,7 @@
 #include "graphics/StandardShadowCullPass.h"
 #include "graphics/StandardHaloPass.h"
 #include "graphics/StandardWaterPass.h"
+#include "graphics/VisibilityWatch.h"
 #include <memory>
 #include <unordered_map>
 #include <vector>
@@ -45,8 +46,7 @@ public:
 
   void Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
             float afFrameTime, cFrustum *apFrustum, cWorld *apWorld,
-            cRenderSettings *apSettings,
-            bool abSendFrameBufferToPostEffects) override;
+            cRenderSettings *apSettings) override;
 
   // Global scale on the opaque resolve's specular (lights' highlights and RC
   // indirect specular). 1 = as authored; per-light amounts still apply.
@@ -103,6 +103,39 @@ private:
   RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS> m_cameraCandidateSegment;
   struct RIBuffer m_cameraCandidateBuffer = {};
   struct RIBuffer m_cullVisibilityBuffer = {};
+  // Read back for iRenderable::SetWatchVisibility: the instance count the
+  // occlusion cull gave each draw command of the main view's watched objects.
+  static constexpr uint32_t kMaxWatchedDraws = 16;
+  struct WatchedCommand {
+    uint64_t cookie;
+    uint32_t word; // its instance count in the slot's buffer
+  };
+  struct VisibilityWatchSlot {
+    struct RIBuffer buffer = {};
+    uint64_t timeline = 0; // 0 = nothing to read
+    uint64_t frame = 0;
+    std::vector<WatchedCommand> commands;
+    // The camera the cull used.
+    cVector3f origin = 0;
+    cVector3f forward = 0;
+  };
+  // A watched object's draw: where its instance count is, and its unique cookie.
+  struct WatchedDraw {
+    uint64_t byteOffset;
+    uint64_t cookie;
+  };
+  void HarvestVisibilityWatch();
+  VisibilityWatchSlot *CurrentWatchSlot(); // null without a buffer
+  // Outside a render pass, with the culled commands in INDIRECT_ARGUMENT.
+  void RecordVisibilityWatch(struct RIBuffer *commands, const std::vector<WatchedDraw> &draws);
+  // The same for one range of 5-word translucent commands, in a single copy.
+  void RecordTranslucentVisibility(uint32_t firstCommand, uint32_t count,
+                                   const std::vector<WatchedCommand> &commands,
+                                   cFrustum *frustum);
+  VisibilityWatchSlot m_visibilityWatchSlots[RI_NUMBER_FRAMES_FLIGHT];
+  cVisibilityWatchResults m_visibilityWatchResults;
+  cVector3f m_visibilityWatchOrigin = 0;
+  cVector3f m_visibilityWatchForward = 0;
   std::shared_ptr<RIProgram> m_visibility;
   std::shared_ptr<RIProgram> m_fallback;
   std::shared_ptr<RIProgram> m_reconstruct;

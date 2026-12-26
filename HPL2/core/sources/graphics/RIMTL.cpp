@@ -208,8 +208,10 @@ int RIMTL_InitRenderer(struct RIRenderer &renderer, const struct RIBackendInit *
     HPL_Error("Graphics", false, "RI MTL: MTLCreateSystemDefaultDevice returned nil");
     return RI_FAIL;
   }
-  HPL_Info("Graphics", "RI MTL: system device %s (API validation: MTL_DEBUG_LAYER=1)",
-           ns_string_utf8(mtlc_device_name(renderer.mtl.device)));
+  const char *validation = std::getenv("MTL_DEBUG_LAYER");
+  HPL_Info("Graphics", "RI MTL: system device %s (API validation %s)",
+           ns_string_utf8(mtlc_device_name(renderer.mtl.device)),
+           validation && validation[0] && validation[0] != '0' ? "on" : "off, MTL_DEBUG_LAYER=1 turns it on");
   return RI_SUCCESS;
 }
 

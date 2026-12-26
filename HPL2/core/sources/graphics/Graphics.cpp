@@ -1378,13 +1378,22 @@ void cGraphics::BeginActiveSet() {
     if (kLog) {
       static std::map<std::string, double> sums;
       static std::map<std::string, double> busySums;
+      static std::map<std::string, double> encoderSums;
+      static double counts[5] = {};
       static uint32_t frames = 0;
       static std::chrono::steady_clock::time_point windowStart =
           std::chrono::steady_clock::now();
       for (const GpuPassTiming &t : profiler.lastResults()) {
         sums[t.name] += t.ms;
         busySums[t.name] += t.busyMs;
+        encoderSums[t.name] += t.encoders;
       }
+      const TranslucentCounts &c = translucentCounts;
+      const uint32_t frameCounts[5] = {c.meshRuns, c.refractionCopies, c.refractionSkipped,
+                                       c.water, c.waterSkipped};
+      for (int i = 0; i < 5; ++i)
+        counts[i] += frameCounts[i];
+      sums["IdleGap"] += profiler.lastGapMs();
       if (++frames == 120) {
         // Wall time per frame: far above the GPU "Frame" scope means the CPU
         // (or vsync) sets the frame rate, not the passes below.
@@ -1398,15 +1407,24 @@ void cGraphics::BeginActiveSet() {
         // busy (Metal): time an encoder of the pass was running; the rest of
         // the span is gaps and stalls between its encoders.
         for (const auto &[name, ms] : sums)
-          std::fprintf(stderr, "GPU %-28s %.3f ms  busy %.3f ms\n",
-                       name.c_str(), ms / frames, busySums[name] / frames);
+          std::fprintf(stderr, "GPU %-28s %.3f ms  busy %.3f ms  %.1f enc\n",
+                       name.c_str(), ms / frames, busySums[name] / frames,
+                       encoderSums[name] / frames);
+        std::fprintf(stderr,
+                     "GPU translucents: %.1f mesh runs, %.1f refraction copies (%.1f skipped), "
+                     "%.1f water (%.1f skipped), render size %ux%u\n",
+                     counts[0] / frames, counts[1] / frames, counts[2] / frames,
+                     counts[3] / frames, counts[4] / frames, c.renderWidth, c.renderHeight);
         std::fprintf(stderr, "GPU ----\n");
         sums.clear();
         busySums.clear();
+        encoderSums.clear();
+        std::fill(std::begin(counts), std::end(counts), 0.0);
         frames = 0;
       }
     }
   }
+  translucentCounts = {};
   // GPU numbers on the Tracy timeline, next to the CPU zones.
   TracyPlot("GpuTotalMs", profiler.lastTotalMs());
   TracyPlot("GpuIdleGapMs", profiler.lastGapMs());

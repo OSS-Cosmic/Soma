@@ -1635,8 +1635,11 @@ uint32_t cWorld::SubmitObjectData(iRenderable *pObject, cVertexBuffer *pVB,
   const uint32_t emitterOwnerId = ownsEmitter ? pMeshEnt->GetEmitterOwnerId() : 0u;
   const uint32_t emitterSubMesh =
       ownsEmitter ? static_cast<cSubMeshEntity *>(pObject)->GetEmitterSlot() : 0u;
-  // Per-entity lighting-only emission scale (IllumLightMul).
-  const float giEmissionMul = pMeshEnt ? pMeshEnt->GetGiEmissionMul() : 1.0f;
+  // Lighting-only emission scale: per entity (IllumLightMul) and per sub mesh.
+  const float giEmissionMul =
+      pMeshEnt ? pMeshEnt->GetGiEmissionMul() *
+                     static_cast<cSubMeshEntity *>(pObject)->GetGiEmissionMul()
+               : 1.0f;
 
   auto buildDesc = [&]() {
     ObjectSubmitDesc d;

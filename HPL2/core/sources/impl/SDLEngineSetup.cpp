@@ -36,9 +36,7 @@
 #include "impl/LowLevelResourcesSDL.h"
 #include "impl/LowLevelSystemSDL.h"
 #include "impl/LowLevelInputSDL.h"
-#include "impl/LowLevelSoundFmod.h"
 #include "impl/LowLevelSoundOpenAL.h"
-#include "impl/LowLevelPhysicsNewton.h"
 
 #ifdef INCLUDE_HAPTIC 
 	#include "impl/LowLevelHapticHaptX.h"
@@ -57,6 +55,8 @@ namespace hpl {
 	cSDLEngineSetup::cSDLEngineSetup(tFlag alHplSetupFlags)
 	{
 		SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "0");
+		// Holding a movement key must not open the macOS accent menu. Read by SDL_Init.
+		SDL_SetHint(SDL_HINT_MAC_PRESS_AND_HOLD, "0");
 		if(alHplSetupFlags & (eHplSetup_Screen | eHplSetup_Video))
 		{
 			// SDL3: SDL_Init returns true on success; timers need no init flag.
@@ -92,10 +92,6 @@ namespace hpl {
 		mpLowLevelSound	= hplNew( cLowLevelSoundOpenAL,() );
 		
 		//////////////////////////
-		// Physics
-		mpLowLevelPhysics = hplNew( cLowLevelPhysicsNewton,() );
-		
-		//////////////////////////
 		// Haptic
 #ifdef INCLUDE_HAPTIC 
 		mpLowLevelHaptic = hplNew( cLowLevelHapticHaptX,() );
@@ -111,8 +107,6 @@ namespace hpl {
 	{
 		HPL_Info("System", "- Deleting lowlevel stuff.");
 		
-		HPL_Info("System", "  Physics");
-		hplDelete(mpLowLevelPhysics);
 		HPL_Info("System", "  Sound");
 		hplDelete(mpLowLevelSound);
 		HPL_Info("System", "  Input");
@@ -191,7 +185,7 @@ namespace hpl {
 	
 	cPhysics* cSDLEngineSetup::CreatePhysics()
 	{
-		cPhysics *pPhysics = hplNew( cPhysics, (mpLowLevelPhysics) );
+		cPhysics *pPhysics = hplNew( cPhysics, () );
 		return pPhysics;
 	}
 

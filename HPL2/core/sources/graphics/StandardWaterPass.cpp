@@ -208,27 +208,41 @@ bool cStandardWaterPass::RecordSurface(
     return false;
   mpGraphics->globalset->flushMirrors(&mpGraphics->device);
   // Validate all descriptors before recording any transition.
-  barrier(cmd, target, RI_RESOURCE_STATE_SHADER_RESOURCE,
-          RI_RESOURCE_STATE_COPY_SRC, RI_STAGE_FRAGMENT, RI_STAGE_COPY);
-  barrier(cmd, copy,
-          state->waterSceneCopyInitialized[image]
-              ? RI_RESOURCE_STATE_SHADER_RESOURCE
-              : RI_RESOURCE_STATE_UNDEFINED,
-          RI_RESOURCE_STATE_COPY_DST, RI_STAGE_FRAGMENT, RI_STAGE_COPY);
-  // Named fields, not a braced list: RIImageCopyDesc starts with the source
-  // mip / array / offset members, so {width, height, 1} lands in srcMipLevel,
-  // srcArrayLayer and srcX and leaves the extent at zero -- a copy with
-  // extent.depth == 0, which is invalid for a 2D image.
-  RIImageCopyDesc sceneCopy = {};
-  sceneCopy.width = state->width;
-  sceneCopy.height = state->height;
-  sceneCopy.depth = 1;
-  cmd->copyImage(&mpGraphics->device, target, copy, sceneCopy);
-  barrier(cmd, copy, RI_RESOURCE_STATE_COPY_DST,
-          RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_COPY, RI_STAGE_FRAGMENT);
-  barrier(cmd, target, RI_RESOURCE_STATE_COPY_SRC,
-          RI_RESOURCE_STATE_RENDER_TARGET_READ, RI_STAGE_COPY,
-          RI_STAGE_FRAGMENT);
+  // Only refraction samples the scene; the shader uses white without it.
+  const bool refraction = material->HasRefraction();
+  if (refraction) {
+    barrier(cmd, target, RI_RESOURCE_STATE_SHADER_RESOURCE,
+            RI_RESOURCE_STATE_COPY_SRC, RI_STAGE_FRAGMENT, RI_STAGE_COPY);
+    barrier(cmd, copy,
+            state->waterSceneCopyInitialized[image]
+                ? RI_RESOURCE_STATE_SHADER_RESOURCE
+                : RI_RESOURCE_STATE_UNDEFINED,
+            RI_RESOURCE_STATE_COPY_DST, RI_STAGE_FRAGMENT, RI_STAGE_COPY);
+    // Named fields, not a braced list: RIImageCopyDesc starts with the source
+    // mip / array / offset members, so {width, height, 1} lands in srcMipLevel,
+    // srcArrayLayer and srcX and leaves the extent at zero -- a copy with
+    // extent.depth == 0, which is invalid for a 2D image.
+    RIImageCopyDesc sceneCopy = {};
+    sceneCopy.width = state->width;
+    sceneCopy.height = state->height;
+    sceneCopy.depth = 1;
+    cmd->copyImage(&mpGraphics->device, target, copy, sceneCopy);
+    barrier(cmd, copy, RI_RESOURCE_STATE_COPY_DST,
+            RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_COPY,
+            RI_STAGE_FRAGMENT);
+    barrier(cmd, target, RI_RESOURCE_STATE_COPY_SRC,
+            RI_RESOURCE_STATE_RENDER_TARGET_READ, RI_STAGE_COPY,
+            RI_STAGE_FRAGMENT);
+  } else {
+    // Still bound, so it needs a defined layout.
+    if (!state->waterSceneCopyInitialized[image])
+      barrier(cmd, copy, RI_RESOURCE_STATE_UNDEFINED,
+              RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_NONE,
+              RI_STAGE_FRAGMENT);
+    barrier(cmd, target, RI_RESOURCE_STATE_SHADER_RESOURCE,
+            RI_RESOURCE_STATE_RENDER_TARGET_READ, RI_STAGE_FRAGMENT,
+            RI_STAGE_FRAGMENT);
+  }
   state->waterSceneCopyInitialized[image] = true;
   barrier(cmd, state->depthTextures[image].Get(),
           RI_RESOURCE_STATE_SHADER_RESOURCE,
@@ -294,7 +308,7 @@ bool cStandardWaterPass::RecordSurface(
       float reflectionViewProjection[16];
     };
     Push push{};
-    push.refractionEnabled = o->GetMaterial()->HasRefraction() ? 1u : 0u;
+    push.refractionEnabled = refraction ? 1u : 0u;
     push.reflectionAvailable = reflection.available ? 1u : 0u;
     push.reflectionEnabled = reflectionEnabled ? 1u : 0u;
     push.cubeMapTextureIndex = cubeMapTextureIndex;

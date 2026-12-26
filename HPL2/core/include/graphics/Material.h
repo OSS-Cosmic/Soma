@@ -83,6 +83,11 @@ struct MaterialTerrainData {
   float m_detailScale[3] = {1.0f, 1.0f, 1.0f};
   float m_detailFadeStart = 10.0f;
   float m_detailFadeEnd = 20.0f;
+  // Cliff texture, projected from the sides onto steep ground (Cliff* attributes).
+  SharedResourceHandle<Image> m_cliffDiffuse; // empty = no cliffs
+  SharedResourceHandle<Image> m_cliffNmap;
+  float m_cliffScale = 1.0f;    // CliffTextureSize (uv = world * scale)
+  float m_cliffAngleMul = 1.0f; // CliffTextureFadeAngleMul
 };
 
 struct MaterialDiffuseSolid final {
@@ -147,6 +152,7 @@ struct MaterialTranslucent final {
   bool m_refractionAlphaBlend = false;    // the offset follows the alpha
   bool m_affectedByDepthOfField = true;   // false: drawn after the blur
   bool m_isAffectedByLightLevel = false;
+  bool m_selfLitDiffuse = false; // light level dims only the reflection; set by code
   bool m_diffuseIsMask = false;
   bool m_smoothHalo = false;
   bool m_litDiffuse = false;

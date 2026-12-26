@@ -715,6 +715,7 @@ void cEnginePS_SaveData::FromPS(cParticleSystem *apPS)
 
 		mColor = apPS->GetColor();
 		mfBrightness = apPS->GetBrightness();
+		mbOwnColor = true;
 		mbFadeAtDistance = apPS->GetFadeAtDistance();
 		mfMinFadeDistanceStart = apPS->GetMinFadeDistanceStart();
 		mfMinFadeDistanceEnd =apPS->GetMinFadeDistanceEnd();
@@ -754,14 +755,20 @@ void cEnginePS_SaveData::ToPS(cParticleSystem *apPS)
 {
 	if(apPS==NULL) return;
 
+	// Only a system the map itself placed has its ID already.
+	const bool bPlacedByMap = mlID>=0 && apPS->GetUniqueID()==mlID;
+
 	apPS->SetActive(mbActive);
 	apPS->SetVisible(mbVisible);
 	apPS->SetUniqueID(mlID);
 
 	apPS->SetMatrix(m_mtxTransform);
 
-	apPS->SetColor(mColor);
-	apPS->SetBrightness(mfBrightness);
+	if(mbOwnColor || bPlacedByMap==false)
+	{
+		apPS->SetColor(mColor);
+		apPS->SetBrightness(mfBrightness);
+	}
 	apPS->SetFadeAtDistance(mbFadeAtDistance);
 	apPS->SetMinFadeDistanceStart(mfMinFadeDistanceStart);
 	apPS->SetMinFadeDistanceEnd(mfMinFadeDistanceEnd);
@@ -798,6 +805,7 @@ kSerializeVar(m_mtxTransform,eSerializeType_Matrixf)
 
 kSerializeVar(mColor,eSerializeType_Color)
 kSerializeVar(mfBrightness,eSerializeType_Float32)
+kSerializeVar(mbOwnColor,eSerializeType_Bool)
 kSerializeVar(mbFadeAtDistance,eSerializeType_Bool)
 kSerializeVar(mfMinFadeDistanceStart,eSerializeType_Float32)
 kSerializeVar(mfMinFadeDistanceEnd,eSerializeType_Float32)

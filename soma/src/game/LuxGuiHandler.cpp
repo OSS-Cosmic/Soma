@@ -12,6 +12,7 @@
 #include "graphics/Graphics.h"
 #include "LuxEntity.h"
 #include "LuxGuiScreen.h"
+#include "LuxScreenLightPass.h"
 #include "LuxPlayer.h"
 
 
@@ -61,6 +62,12 @@ cLuxGuiHandler::~cLuxGuiHandler()
 {
 	mScriptObject.Unload();
 	DestroyAllPropGuis(true);
+	if(mpScreenLightPass)
+	{
+		cGraphics* pGraphics = Interface<cGraphics>::Get();
+		pGraphics->device.queues[RI_QUEUE_GRAPHICS].waitIdle(&pGraphics->device);
+		hplDelete(mpScreenLightPass);
+	}
 	for(cImGui* pImGui : mvScriptImGuis) hplDelete(pImGui);
 	hplDelete(mpGameHudImGui);
 	if(gpGuiHandler == this) gpGuiHandler = NULL;
@@ -337,6 +344,12 @@ void cLuxGuiHandler::RunPropGuis(float afFrameTime)
 
 		gui.mfTimeAccum += afFrameTime;
 		const bool bFading = pScreen && pScreen->UpdateFade(afFrameTime);
+		// Every frame: the prop may move or hide without its GUI being redrawn.
+		if(pScreen)
+		{
+			if(mpScreenLightPass==NULL) mpScreenLightPass = hplNew(cLuxScreenLightPass, ());
+			pScreen->UpdateLight(pEntity, *mpScreenLightPass);
+		}
 		// A finished fade out turns the GUI off and leaves the offline colour.
 		if(pScreen && gui.mbActive && pScreen->IsVisible()==false)
 		{
@@ -371,6 +384,11 @@ void cLuxGuiHandler::RunPropGuis(float afFrameTime)
 			const tString sFunction = gui.msFunction;
 			cGuiSet* pSet = gui.mpSet;
 			if(bFocused && gui.mbUseInput) SendPropGuiInput(pEntity, gui);
+			// A camera picture on a screen behind a wall is not worth rendering
+			// the world a second time for.
+			cGui* pEngineGui = Interface<cEngine>::Get()->GetGui();
+			const unsigned int lCameraDraws = pEngineGui->GetSpecialTextureDraws();
+			pEngineGui->SetCountSpecialTextureUses(pScreen==NULL || pScreen->MayBeSeen(pEntity));
 			pImGui->Begin(fTimeStep);
 			mpCurrentImGui = pImGui;
 			pMap->RunScriptPropGui(sFunction, pEntity->GetName(), fTimeStep);
@@ -383,10 +401,13 @@ void cLuxGuiHandler::RunPropGuis(float afFrameTime)
 			mpCurrentImGui = NULL;
 			pImGui->End();
 			pImGui->DrawAll();
+			pEngineGui->SetCountSpecialTextureUses(true);
 
 			// The OnGui may have destroyed this screen (or others).
 			it = mmapPropGuis.find(key);
 			if(it == mmapPropGuis.end() || it->second.mpSet != pSet) continue;
+			if(it->second.mpScreen)
+				it->second.mpScreen->SetWatchVisibility(pEntity, pEngineGui->GetSpecialTextureDraws() != lCameraDraws);
 		}
 
 		///////////////////////////

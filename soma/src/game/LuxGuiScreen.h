@@ -19,6 +19,8 @@
 // screen has its own target at the GUI's virtual size (capped at 1024).
 
 #include "LuxBase.h"
+#include "LuxScreenLightPass.h"
+#include "LuxScreenRect.h"
 
 #include "graphics/Image.h"
 #include "graphics/RISharedPointer.h"
@@ -29,6 +31,8 @@ namespace hpl {
 	class cGuiGfxElement;
 	class cMaterial;
 	class cSubMeshEntity;
+	class cLightArea;
+	class cWorld;
 }
 class iLuxEntity;
 
@@ -51,8 +55,18 @@ public:
 	/** Renders the set's draws for this frame into the screen texture. Call outside any render pass. */
 	void Render(cGuiSet* apSet);
 
+	/** The area light that emits what the screen shows. Call every frame, outside any
+	 *  render pass: follows the prop, and refreshes the light's texture at most
+	 *  every other frame. */
+	void UpdateLight(iLuxEntity* apEntity, cLuxScreenLightPass& aPass);
+
 	/** True if the screen submesh was drawn in the last rendered frame. */
 	bool WasRenderedLastFrame(iLuxEntity* apEntity);
+
+	/** Watch whether walls hide the screen. Only for screens where that saves much. */
+	void SetWatchVisibility(iLuxEntity* apEntity, bool abX);
+	/** False if the screen is watched and the player's view did not see it in the last rendered frame. */
+	bool MayBeSeen(iLuxEntity* apEntity);
 
 	/** Retail cGuiSetEntity::GetLocalGuiPosition (0xe43cd0): GUI virtual position where the line hits the screen. */
 	bool GetLocalGuiPosition(iLuxEntity* apEntity, const cVector3f& avStart, const cVector3f& avEnd, cVector2f& avOutPos);
@@ -75,6 +89,10 @@ public:
 private:
 	cSubMeshEntity* GetSubMesh(iLuxEntity* apEntity);
 	bool CreateTarget();
+	/** Fits the light's rectangle and makes its texture. */
+	bool SetupLight(iLuxEntity* apEntity, cSubMeshEntity* apSubMesh);
+	void CreateLight(iLuxEntity* apEntity);
+	void DestroyLight();
 
 	tString msSubMesh;
 	cColor mColorMul;
@@ -94,6 +112,15 @@ private:
 	SharedResourceHandle<cMaterial> mpMaterial;
 	cGuiGfxElement* mpFadeGfx;
 	bool mbReleaseImmediately;
+
+	cLightArea* mpLight = NULL;		// owned by mpLightWorld
+	cWorld* mpLightWorld = NULL;
+	cLuxScreenRect mLightRect;		// in the submesh's space
+	cLuxScreenLightTarget mLightTarget;
+	bool mbHasLight = false;		// SetupLight worked; the light itself comes later
+	bool mbLightDirty = false;		// redrawn since the light's texture was made
+	cMatrixf m_mtxLightSubMesh;		// submesh matrix the light was last placed with
+	bool mbLightPlaced = false;
 };
 
 #endif // LUX_GUI_SCREEN_H

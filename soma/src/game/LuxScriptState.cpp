@@ -1427,6 +1427,12 @@ template <class F> void cLuxScriptState::ForEachBlock(cLuxMap *apMap, bool abWho
 		if(it.second->GetName() == "MenuHandler") continue;
 		aFunc("Module/" + it.second->GetName(), [&](cLuxStateArchive &ar) {
 			it.second->SerializeState(ar);
+			// Older saves can hold a hint with no display time, which would block every later one.
+			if(ar.IsLoading() && it.second->GetName() == "HintHandler")
+			{
+				const std::string *pTime = ar.Get("Script.mCurrentHint.mfTimeToDisplay");
+				if(pTime && *pTime == "0") ar.Set("Script.mCurrentHint.mlID", "-1");
+			}
 			SerializeScript(ar, it.second->GetScriptInstance(), aLinks);
 		});
 	}

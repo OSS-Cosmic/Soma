@@ -29,9 +29,6 @@ namespace hpl {
 
 	class cAnimationTrack;
 	
-	typedef std::vector<cAnimationTrack*> tAnimationTrackVec;
-	typedef tAnimationTrackVec::iterator tAnimationTrackVecIt;
-
 	class cAnimation : public iResourceBase
 	{
 	public:
@@ -46,8 +43,6 @@ namespace hpl {
 		cAnimationTrack* GetTrackByName(const tString &asName);
 		void ReserveTrackNum(int alNum);
 		int GetTrackNum();
-
-		void SmoothAllTracks(float afAmount, float afPow, int alSamples,bool abTranslation, bool abRotation);
 
 		const char* GetAnimationName(){ return msAnimName.c_str();}
 		void SetAnimationName(const tString &asName){ msAnimName =asName;}
@@ -65,7 +60,7 @@ namespace hpl {
 
 		float mfLength;
 		
-		tAnimationTrackVec mvTracks;
+		std::vector<cAnimationTrack*> mvTracks;
 	};
 
 };

@@ -604,13 +604,16 @@ void cLuxPlayer::UpdateParentAttach() {
         cMath::MatrixMul(mtxNow, cMath::MatrixInverse(mtxPrev)), vPos);
   else
     vPos += mtxNow.GetTranslation() - mtxPrev.GetTranslation();
-  mpCharBody->SetPosition(vPos, true);
+  mpCharBody->MoveWithParent(vPos - mpCharBody->GetPosition());
 }
 
 void cLuxPlayer::PostUpdate(float afTimeStep) {
   if (Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() == NULL ||
       Interface<cLuxBase>::Get()->GetGamePaused())
     return;
+
+  // The physics step has moved the parent since Update, as for props (cLuxMap::PostUpdate).
+  UpdateParentAttach();
 
   mpScriptPlayer->CallFloat("void PostUpdate(float)", afTimeStep);
   if (mpCurrentScriptState)

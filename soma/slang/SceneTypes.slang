@@ -351,6 +351,11 @@ SLANG_PUBLIC struct TerrainMaterial {
     SLANG_PUBLIC float detailFadeStart;
     SLANG_PUBLIC float detailFadeLength;
     SLANG_PUBLIC TerrainLayer layers[8];             // kTerrainMaxLayers
+    SLANG_PUBLIC uint  cliffDiffuseTex;              // kInvalidTextureIndex = no cliffs
+    SLANG_PUBLIC uint  cliffNormalTex;
+    SLANG_PUBLIC uint  cliffNormalIsBC5;
+    SLANG_PUBLIC float cliffScale;                   // uv = world position * scale
+    SLANG_PUBLIC float cliffAngleMul;                // weight of the ground against the sides
 };
 
 // GPU twin of MaterialTranslucent (Material.h). All bool flags

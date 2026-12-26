@@ -959,79 +959,9 @@ public:
 				{
 					cAnimationTrack *pTrack = pAnim->GetTrack(track);
 					HPL_Info("Editor", "   Name: '%s' Keyframes: %d",pTrack->GetName().c_str(),pTrack->GetKeyFrameNum());
-
-					//if(	cString::GetFirstStringPos(pTrack->GetName(),"joint5") >= 0 ||
-					//	cString::GetFirstStringPos(pTrack->GetName(),"joint6") >= 0)
-					if(false)
-					{
-						pTrack->Smooth(1.0f/30.0f * 4.0f, 0.5f, 4, true, true);
-						for(int frame =0; frame <pTrack->GetKeyFrameNum(); ++frame)
-						{
-							cKeyFrame *pFrame = pTrack->GetKeyFrame(frame);
-							HPL_Info("Editor", "    %f (%s) | (%f %f %f %f)", pFrame->time,pFrame->trans.ToString().c_str(),
-												pFrame->rotation.v.x, pFrame->rotation.v.y, pFrame->rotation.v.z,
-												pFrame->rotation.w);
-						}
-						HPL_Info("Editor", "-------\n\n");
-					}
-					else if(pTrack->GetKeyFrameNum()>0)
-					{
-						/*cKeyFrame *pFirst = pTrack->GetKeyFrame(0);
-						for(int frame =1; frame <pTrack->GetKeyFrameNum(); ++frame)
-						{
-							cKeyFrame *pFrame = pTrack->GetKeyFrame(frame);
-							pFrame->rotation = pFirst->rotation;
-							pFrame->trans = pFirst->trans;
-						}*/
-					}
 				}
 				HPL_Info("Editor", " -----");
 
-
-				HPL_Info("Editor", " - ANIM DEBUG:");
-				//ANIMATION DEBUG
-				/*cAnimationTrack *pKnee1 = pAnim->GetTrackByName("servant_grunt_A_joint5");
-				cAnimationTrack *pKnee2 = pAnim->GetTrackByName("servant_grunt_A_joint6");
-				pKnee1->Smooth(0.3f, 1.0f, 10, true, true);
-				pKnee2->Smooth(0.3f, 1.0f, 10, true, true);
-				cQuaternion qAvgRatio(0,0,0,0);
-				float fCount =0;
-				for(int frame =0; frame <pKnee1->GetKeyFrameNum(); ++frame)
-				{
-					cKeyFrame *pKnee1Frame = pKnee1->GetKeyFrame(frame);
-					cKeyFrame *pKnee2Frame = pKnee2->GetKeyFrame(frame);
-					Log("    %f (%f %f) vs (%f %f) ratio: (%f %f)\n", pKnee1Frame->time,
-						pKnee1Frame->rotation.v.z, pKnee1Frame->rotation.w,
-						pKnee2Frame->rotation.v.z, pKnee2Frame->rotation.w,
-						pKnee1Frame->rotation.v.z / pKnee2Frame->rotation.v.z, pKnee1Frame->rotation.w / pKnee2Frame->rotation.w
-						);
-					qAvgRatio.v.x = pKnee2Frame->rotation.v.x==0 ? 0.0f : (qAvgRatio.v.x + (pKnee1Frame->rotation.v.x / pKnee2Frame->rotation.v.x) );
-					qAvgRatio.v.y = pKnee2Frame->rotation.v.y==0 ? 0.0f : (qAvgRatio.v.y + (pKnee1Frame->rotation.v.y / pKnee2Frame->rotation.v.y) );
-					qAvgRatio.v.z = pKnee2Frame->rotation.v.z==0 ? 0.0f : (qAvgRatio.v.z + (pKnee1Frame->rotation.v.z / pKnee2Frame->rotation.v.z) );
-					qAvgRatio.w = qAvgRatio.w + (pKnee1Frame->rotation.w / pKnee2Frame->rotation.w);
-					fCount++;
-               	}
-				qAvgRatio = qAvgRatio * (1.0f / fCount);
-				Log("Count: %f AvgRatio: (%f %f %f %f)\n", fCount, qAvgRatio.v.x, qAvgRatio.v.y, qAvgRatio.v.z, qAvgRatio.w);
-				for(int frame =0; frame <pKnee1->GetKeyFrameNum(); ++frame)
-				{
-					cKeyFrame *pKnee1Frame = pKnee1->GetKeyFrame(frame);
-					cKeyFrame *pKnee2Frame = pKnee2->GetKeyFrame(frame);
-
-					pKnee1Frame->rotation.v = pKnee2Frame->rotation.v;// * qAvgRatio.v;
-					pKnee1Frame->rotation.w = pKnee2Frame->rotation.w;// * qAvgRatio.w;
-					//pKnee1Frame->rotation.Normalize();
-
-					Log("    %f (%f %f) vs (%f %f) ratio: (%f %f)\n", pKnee1Frame->time,
-						pKnee1Frame->rotation.v.z, pKnee1Frame->rotation.w,
-						pKnee2Frame->rotation.v.z, pKnee2Frame->rotation.w,
-						pKnee1Frame->rotation.v.z / pKnee2Frame->rotation.v.z, pKnee1Frame->rotation.w / pKnee2Frame->rotation.w
-						);
-				}*/
-				
-
-
-				HPL_Info("Editor", " -----");
 			}
 
 			

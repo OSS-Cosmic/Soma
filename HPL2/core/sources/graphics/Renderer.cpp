@@ -27,97 +27,6 @@ namespace hpl {
 	int iRenderer::mlRenderFrameCount = 0;
 	
 	//-----------------------------------------------------------------------
-	
-	//////////////////////////////////////////////////////////////////////////
-	// RENDER SETTINGS
-	//////////////////////////////////////////////////////////////////////////
-
-	//-----------------------------------------------------------------------
-
-	cRenderSettings::cRenderSettings(bool abIsReflection)
-	{
-		////////////////////////
-		// Setup general variables
-		mbIsReflection = abIsReflection;
-		mbLog = false;
-		mClearColor = cColor(0,0);
-
-		////////////////////////
-		// Setup render variables
-		// Change this later I assume:
-		mlMinimumObjectsBeforeOcclusionTesting = 0; //8;//8 should be good default, giving a good amount of colliders, or? Clarifiction: Minium num of object rendered until node visibility tests start!
-		mlSampleVisiblilityLimit = 3;
-		mbUseCallbacks = true;
-		mbUseOcclusionCulling = true;
-
-		mbClipReflectionScreenRect = true;
-		mbUseScissorRect = false;
-		mbRenderWorldReflection = true;
-
-		////////////////////////////
-		// Light settings
-		mbSSAOActive = mbIsReflection ? false : true;
-		
-		////////////////////////
-		// Setup output variables
-		mlNumberOfLightsRendered =0;
-		mlNumberOfOcclusionQueries =0;
-
-		////////////////////////
-		// Create reflection settings
-		mpReflectionSettings = NULL;
-		if(mbIsReflection == false)
-		{
-			mpReflectionSettings = hplNew(cRenderSettings, (true) );
-		}
-	}
-
-	cRenderSettings::~cRenderSettings()
-	{
-		if(mpReflectionSettings) hplDelete(mpReflectionSettings);
-	}
-
-	void cRenderSettings::ResetVariables()
-	{
-        if(mpReflectionSettings) mpReflectionSettings->ResetVariables();
-	}
-
-	//////////////////////////////////////////////////
-	// The render settings will use the default setup, except for the variables below
-	// This means SSAO, edgesmooth, etc are always off for reflections.
-	#define RenderSettingsCopy(aVar) mpReflectionSettings->aVar = aVar
-	void cRenderSettings::SetupReflectionSettings()
-	{
-		if(mpReflectionSettings==NULL) return;
-		RenderSettingsCopy(mbLog);
-		RenderSettingsCopy(mClearColor);
-
-		////////////////////////////
-		// Render settings
-		RenderSettingsCopy(mlMinimumObjectsBeforeOcclusionTesting);
-		RenderSettingsCopy(mlSampleVisiblilityLimit);
-		mpReflectionSettings->mbUseScissorRect = false;
-		// Reflection/helper viewports must not inherit the main camera's temporal
-		// history or incidentally enable an SDK.
-		mpReflectionSettings->mbAllowUpscaling = false;
-		
-		////////////////////////////
-		// Output
-		RenderSettingsCopy(mlNumberOfLightsRendered);
-		RenderSettingsCopy(mlNumberOfOcclusionQueries);
-	}
-
-	void cRenderSettings::AddOcclusionPlane(const cPlanef &aPlane)
-	{
-		mvOcclusionPlanes.push_back(aPlane);
-	}
-
-	void cRenderSettings::ResetOcclusionPlanes()
-	{
-		mvOcclusionPlanes.clear();
-	}
-
-	//-----------------------------------------------------------------------
 
 	//////////////////////////////////////////////////////////////////////////
 	// CONSTRUCTORS
@@ -125,21 +34,10 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	iRenderer::iRenderer(const tString& asName, cGraphics *apGraphics,cResources* apResources)
+	iRenderer::iRenderer(cGraphics *apGraphics, cResources* apResources)
 	{
 		mpGraphics = apGraphics;
 		mpResources = apResources;
-
-		//////////////
-		// Set variables from arguments
-		msName = asName;
-
-		//////////////
-		// Init variables
-		mpCurrentWorld = NULL;
-		mpCurrentSettings = NULL;
-		mpCurrentRenderList = NULL;
-		mfTempAlpha = 0;
 		mfTimeCount = 0;
 	}
 

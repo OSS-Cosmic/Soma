@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0
 #pragma once
 
+#include "graphics/LightProbeSchedule.h"
 #include "graphics/RIBuffer.h"
 #include "graphics/RIProgram.h"
 #include "math/MathTypes.h"
@@ -46,47 +47,52 @@ public:
   // (no cascades this frame) or all are taken. `halfExtent` spreads the shadow
   // rays over the object, so a shadow edge fades across it instead of switching
   // it; zero measures the centre alone. `held`: a model the player holds, which
-  // the camera's ambient light must not blow out.
+  // the camera's ambient light must not blow out. `hidden`: nothing of the
+  // object shows in the view that asks; hidden in all of them, it is measured
+  // less often.
   uint32_t Acquire(uint64_t cookie, const cVector3f &centre,
-                   const cVector3f &halfExtent = cVector3f(0), bool held = false);
+                   const cVector3f &halfExtent = cVector3f(0), bool held = false,
+                   bool hidden = false);
 
   // "gLightLevelProbes" for a pass's fragment shader. Always a legal
   // descriptor, also when the buffers could not be created.
   void AppendBinding(std::vector<RIProgram::DescriptorBinding> &bindings) const;
 
   // Radiance cascades, once per frame: drop the probes of objects no longer
-  // drawn and make the result buffer writable. `count` probes, from index
-  // `base`, are to be evaluated between Begin and End; false when there are
-  // none. A quarter of the live probes a frame, in turn (a light level moves
-  // slowly; each probe costs rays to every light around it); all of them in a
-  // frame that has a probe still waiting for its first answer.
+  // drawn and make the result buffer writable. The probes named by `count`
+  // entries of the list buffer, from entry `base`, are to be evaluated between
+  // Begin and End (SelectLightProbes); false when there are none.
   // Calling Begin at all tells Acquire that a sensor is running.
   bool BeginDispatch(RICmd *cmd, uint32_t &base, uint32_t &count);
   void EndDispatch(RICmd *cmd);
 
   RIBuffer *GetRequestBuffer() { return &mRequests; }
   RIBuffer *GetResultBuffer() { return &mResults; }
+  RIBuffer *GetListBuffer() { return &mList; }
   uint64_t GetRequestBufferRange() const;
   uint64_t GetResultBufferRange() const;
+  uint64_t GetListBufferRange() const;
 
 private:
   struct Slot {
     uint64_t cookie = 0;
     uint64_t touchedFrame = 0;
+    uint64_t measuredFrame = 0;
     bool used = false;
     bool answered = false; // a dispatch has covered it since it was assigned
+    bool hidden = false;   // in every view of touchedFrame
   };
 
   cGraphics *mpGraphics;
   RIBuffer mRequests = {}; // host-written positions
   RIBuffer mResults = {};  // device-local, written by the sensor, read by fragments
+  RIBuffer mList = {};     // host-written probe indices, a part per frame in flight
   bool mResultsWritten = false;
   std::vector<Slot> mSlots;
   std::vector<uint32_t> mFree;
   std::unordered_map<uint64_t, uint32_t> mByCookie;
-  uint32_t mDispatchBase = 0;  // first slot of the dispatch in progress
-  uint32_t mDispatchCount = 0; // slots covered by the dispatch in progress
-  uint32_t mNextSlice = 0;     // where the next partial dispatch starts
+  std::vector<LightProbeCandidate> mCandidates; // scratch
+  std::vector<uint32_t> mDispatched; // slots covered by the dispatch in progress
   uint64_t mBeginFrame = UINT64_MAX; // frame of the last BeginDispatch
 };
 

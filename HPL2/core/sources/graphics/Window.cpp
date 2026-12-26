@@ -133,11 +133,6 @@ namespace hpl {
 		if (mbRelativeMouse)
 			SetRelativeMouse(true);
 
-		// SDL3 delivers SDL_EVENT_TEXT_INPUT only while text input is started
-		// (SDL2 had it on by default on desktop). The keyboard turns those
-		// events into the typed characters for text fields and the console.
-		SDL_StartTextInput(mpWindow);
-
 		// Turn off cursor as default
 		SDL_HideCursor();
 
@@ -348,6 +343,16 @@ namespace hpl {
 		mbRelativeMouse = abX;
 		if (mpWindow)
 			SDL_SetWindowRelativeMouseMode(mpWindow, abX);
+	}
+
+	void cWindow::SetTextInput(bool abX)
+	{
+		if (mpWindow == NULL || SDL_TextInputActive(mpWindow) == abX)
+			return;
+		if (abX)
+			SDL_StartTextInput(mpWindow);
+		else
+			SDL_StopTextInput(mpWindow);
 	}
 
 	void cWindow::WarpMouse(const cVector2l& avPos)

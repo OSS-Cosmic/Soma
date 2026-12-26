@@ -202,8 +202,8 @@ bool rcGridLightShape(uint i, float3 center, float size)
 
 // Conservative light cells, two levels (RcTypes.h "Light lists per world
 // cell"). An overflowed cell passes its surfaces to the coarser level, and a
-// surface beyond both takes the complete world list, so culling cannot remove
-// a contribution. One group per 4x4x4 block of cells (LightGridBlocks.h); the
+// visible surface beyond both takes the complete world list, so culling cannot
+// remove a contribution there. One group per 4x4x4 block of cells (LightGridBlocks.h); the
 // dispatch is one row of groups, a level after the other.
 [shader("compute")]
 [numthreads(4,4,4)]

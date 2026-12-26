@@ -35,6 +35,23 @@ namespace hpl {
 		return color;
 	}
 
+	// A light linked to a particle system (map ConnectLight) scales the system's
+	// own colour (UpdateGraphicsForViewport, 0x100703bb0). aLight is the light's
+	// linear colour times its brightness; its alpha is not used. Additive
+	// particles take it as it is. Other blend modes turn a light below full
+	// strength into coverage, so a dim lamp fades its dust instead of
+	// blackening it.
+	inline cColor ParticleApplyConnectedLight(const cColor& aColor, const cColor& aLight, bool abAdditive)
+	{
+		const float fMax = cMath::Max(aLight.r, cMath::Max(aLight.g, aLight.b));
+		if(abAdditive || fMax > 1.0f)
+			return cColor(aColor.r * aLight.r, aColor.g * aLight.g, aColor.b * aLight.b, aColor.a);
+		if(!(fMax > 0.0f))
+			return cColor(0, 0, 0, 0);
+		return cColor(aColor.r * aLight.r / fMax, aColor.g * aLight.g / fMax,
+					  aColor.b * aLight.b / fMax, aColor.a * fMax);
+	}
+
 	// Retail sizes a particle by its system's world scale: width by the mean of
 	// the X and Z scales, height by the Y scale.
 	inline cVector2f ParticleWorldSizeScale(const cMatrixf& a_mtxWorld)

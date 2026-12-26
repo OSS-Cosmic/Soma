@@ -54,6 +54,7 @@
 
 #include "LuxMainMenu.h"
 #include "LuxUserModule.h"
+#include "Hpl3ScriptHelpers.h"
 #include "LuxScriptEffect.h"
 #include "LuxGuiHandler.h"
 
@@ -519,6 +520,12 @@ void cLuxBase::OnScreenSizeChange(const cVector2l& avSize)
 		mpHelpFuncs->RefreshHudVirtualSize();
 }
 
+bool cLuxBase::IsMainMenuFile(const tString& asFile)
+{
+	return HasMapMainMenu() && cString::ToLowerCase(cString::GetFileName(asFile)) ==
+							   cString::ToLowerCase(cString::GetFileName(msMainMenuFile));
+}
+
 void cLuxBase::RequestReturnToMainMenu()
 {
 	mbReturnToMenuPending = true;
@@ -555,6 +562,16 @@ void cLuxBase::ProcessPendingStartNewGame()
 	{
 		mbReturnToMenuPending = false;
 		mbStartNewGamePending = false;
+
+		// Retail cLuxMapHandler::ChangeMap (0x100162730): reset, fresh script
+		// modules and variables, then StartGame resets again. The menu module
+		// reads the list of saves only once in its life.
+		cGraphics *pGraphics = mpEngine->GetGraphics();
+		pGraphics->device.queues[RI_QUEUE_GRAPHICS].waitIdle(&pGraphics->device);
+		Reset();
+		hpl3script::AllGlobalVars().clear();
+		cLuxUserModule::RecreateAllScripts();
+
 		SetCustomStory(NULL);
 		mbShowMapMainMenu = HasMapMainMenu();
 		if(mbShowMapMainMenu)

@@ -150,6 +150,13 @@ namespace hpl {
 		// OS-native directory watcher (inotify / ReadDirectoryChangesW / kqueue).
 		// Caller owns the returned object and frees it with hplDelete.
 		static iFileWatcher* CreateFileWatcher();
+
+#if defined(__APPLE__)
+		// Makes the Fn/Globe key act as Left Ctrl. SDL does not report Fn, so
+		// Ctrl bindings are otherwise dead for players who swapped the two keys
+		// in System Settings. Call once, after the window exists.
+		static void UseFnAsLeftCtrl();
+#endif
 	
 	private:
         static void CreateMessageBoxBase(eMsgBoxType eType, const wchar_t* asCaption, const wchar_t* fmt, va_list ap);

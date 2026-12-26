@@ -203,6 +203,7 @@ private:
 	float mfVoiceDelay=0, mfEffectDelay=0, mfSecondDelay=0, mfTextDelay=0, mfEndWait=0;
 	bool mbVoiceMissing=false;
 	float mfFakeDuration=0, mfFakeElapsed=0;
+	float mfVoiceHeard=0, mfVoiceLength=0; // To notice a voice that is cut short
 	bool mbTextFullyShown=false;
 	std::vector<tWString> mvTextRows;
 	std::vector<int> mvChangedSourceChars;

@@ -213,8 +213,12 @@ RISwapchain RISwapchain::create(struct RIDevice *device,
     // Post effects may blit or sample the back buffer, so keep it a real
     // texture rather than a display-only one.
     ca_metal_layer_set_framebuffer_only(layer, false);
+    // Metal allows two or three; HPL_MTL_DRAWABLES=2|3 overrides, to compare.
+    const char *drawables = std::getenv("HPL_MTL_DRAWABLES");
+    const uint32_t requested =
+        drawables ? uint32_t(std::atoi(drawables)) : desc.requestImageCount;
     const uint32_t imageCount =
-        std::min<uint32_t>(std::max<uint32_t>(desc.requestImageCount, 2u), 3u);
+        std::min<uint32_t>(std::max<uint32_t>(requested, 2u), 3u);
     ca_metal_layer_set_maximum_drawable_count(layer, imageCount);
     ca_metal_layer_set_display_sync_enabled(layer, desc.vsync);
     ca_metal_layer_set_allows_next_drawable_timeout(layer, true);

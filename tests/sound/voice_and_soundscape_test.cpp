@@ -1,5 +1,6 @@
 #include "sound/CutoffFilter.h"
 #include "LuxSoundscapeLayers.h"
+#include "LuxVoiceTiming.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -50,6 +51,19 @@ int main()
 	CHECK(Near(LuxSoundscapeParentVolume(vLayers, pick, 1), 0.25f*0.1f, 1e-6f));
 	CHECK(Near(LuxSoundscapeParentVolume(vLayers, pick, 3), 1, 1e-6f));
 
-	std::printf("voice filter and soundscape layers: PASS\n");
+	// End of a voice sound. Events (the effects) have no known length.
+	const cLuxVoiceTrack over, event = {true, 0, 0}, early = {true, 1, 3}, late = {true, 2.8, 3};
+	CHECK(LuxVoiceSoundDone(over, event, false, 0));	// The effect goes on under the next line
+	CHECK(!LuxVoiceSoundDone(over, event, true, 0));	// Voice over first: wait for the effect
+	CHECK(!LuxVoiceSoundDone(early, over, true, 0));	// Effect over first, or none: the voice is not cut
+	CHECK(!LuxVoiceSoundDone(late, over, true, 0));
+	CHECK(LuxVoiceSoundDone(over, over, true, 0));
+	CHECK(!LuxVoiceSoundDone(event, over, true, 0.5f));	// Stand-in for a missing voice: no length either
+	CHECK(!LuxVoiceSoundDone(early, over, false, 0.5f));
+	CHECK(LuxVoiceSoundDone(late, over, false, 0.5f));	// Positive end padding ends it early
+	CHECK(!LuxVoiceSoundDone(late, over, false, -0.5f));
+	CHECK(!LuxVoiceSoundDone(late, event, true, 0.5f));
+
+	std::printf("voice filter, soundscape layers and voice timing: PASS\n");
 	return 0;
 }

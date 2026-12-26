@@ -502,7 +502,7 @@ cStandardWaterReflection::Sample cStandardWaterReflection::RecordSurface(
     t.slotSalt = salt;
     t.useLightGrid = false; // built around the main camera, not the mirrored one
     m_impl->translucent->Draw(frame, t, translucents, &rf, world,
-                              &reflectedFrame, fogBinding, nullptr);
+                              &reflectedFrame, fogBinding);
   }
   cache.captures++;
   cache.image = image;

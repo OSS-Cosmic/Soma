@@ -44,12 +44,20 @@ struct Push { uint blendMode; float sceneAlpha; uint refractive; uint lightProbe
     property float4 clipPlane { get { return float4(clipPlaneA, clipPlaneB, clipPlaneC, clipPlaneD); } } };
 [vk::push_constant] Push gPushConstants HPL_PUSH_CONSTANT_REGISTER;
 
-// Limit the directional path to additive glass. Other blend modes retain
-// their existing scalar light-level and opacity rules.
+// Additive refracting glass: lit as standardProbeLit, and its Fresnel is an HDR
+// multiplier.
 bool standardLitGlass(uint cfg)
 {
     const uint flags=kMaterialFlagAffectedByLightLevel|kMaterialFlagHasRefraction;
     return (cfg&flags)==flags && gPushConstants.blendMode==kBlendModeAdd;
+}
+
+// Surfaces whose RGB takes the probe's light as retail Lit does. The remaining
+// additive draws and MulX2 keep the scalar light level.
+bool standardProbeLit(uint cfg)
+{
+    return standardLitGlass(cfg)||((cfg&kMaterialFlagAffectedByLightLevel)!=0u&&
+        (gPushConstants.blendMode==kBlendModeAlpha||gPushConstants.blendMode==kBlendModePremulAlpha));
 }
 
 // Light level facing `normal`: the probe's average plus its directional terms,
@@ -361,15 +369,16 @@ float4 psMain(V v):SV_TARGET0
         source.rgb*=transLighting(p,n,footprint)*max(m.litDiffuseScale,0.0f);
     float ll=1.0f;
     float3 probeLight=float3(1);
-    if (standardLitGlass(cfg))
+    const bool selfLit=(cfg&kMaterialFlagSelfLitDiffuse)!=0u;
+    if (standardProbeLit(cfg)&&!litDiffuse)
     {
         probeLight=standardSurfaceLighting(gPushConstants.lightProbeIndex,safeN(v.n,n));
-        source.rgb*=probeLight;
+        if(!selfLit)source.rgb*=probeLight;
     }
     else if ((cfg&kMaterialFlagAffectedByLightLevel)!=0u&&!litDiffuse)
     {
-        ll=standardLightLevel(gPushConstants.lightProbeIndex,safeN(v.n,n));
-        probeLight=float3(ll);
+        probeLight=float3(standardLightLevel(gPushConstants.lightProbeIndex,safeN(v.n,n)));
+        if(!selfLit)ll=probeLight.x;
     }
     float3 env;float envReflectMul;
     const bool hasEnvironment=standardTranslucentEnvironment(v,m,cfg,n,env,envReflectMul);

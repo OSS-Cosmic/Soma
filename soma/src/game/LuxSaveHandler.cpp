@@ -211,11 +211,7 @@ bool cLuxSaveHandler::CanSave()
 {
 	cLuxBase *pBase = Interface<cLuxBase>::Get();
 	cLuxMap *pMap = pBase->mpMapHandler->GetCurrentMap();
-	// The init file names the menu map without its folder ("main_menu.hpm"),
-	// the loaded map carries it ("maps/main_menu.hpm"): compare file names.
-	const bool bOnMainMenu = pMap && pBase->HasMapMainMenu() &&
-		cString::ToLowerCase(cString::GetFileName(pMap->GetFileName())) ==
-		cString::ToLowerCase(cString::GetFileName(pBase->GetMainMenuFile()));
+	const bool bOnMainMenu = pMap && pBase->IsMainMenuFile(pMap->GetFileName());
 	if(pBase->msProfileSavePath == _W("") || pMap == NULL || mLoadPhase == eLoadPhase_Map || mLoadPhase == eLoadPhase_Loaded ||
 	   bOnMainMenu)
 	{

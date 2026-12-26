@@ -48,8 +48,7 @@ namespace hpl {
 				float afFrameTime,
 				cFrustum* apFrustum,
 				cWorld* apWorld,
-				cRenderSettings* apSettings,
-				bool abSendFrameBufferToPostEffects) override;
+				cRenderSettings* apSettings) override;
 
 	private:
 		std::shared_ptr<RIProgram> m_simple;

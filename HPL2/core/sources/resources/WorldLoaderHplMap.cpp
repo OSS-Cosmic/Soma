@@ -2828,10 +2828,31 @@ namespace hpl {
 				int lId = GetAttributeInt(pDetail, "ID", -1);
 				tString sFile = GetAttributeString(pDetail, "File", "");
 				if(lId < 0 || lId > 2 || sFile=="") continue;
-				terrain->m_detail[lId] = apResources->GetTextureManager()->Create2DImage(sFile, true);
+				terrain->m_detail[lId] = apResources->GetTextureManager()->Create2DImage(sFile, true,
+										eTextureType_2D, eTextureUsage_Normal, 0, true);
 				terrain->m_detailScale[lId] = GetAttributeFloat(pDetail, "Scale", 1);
 				if(!terrain->m_detail[lId])
 					HPL_Warning("Resources", false, "Couldn't load terrain detail texture '%s'", sFile.c_str());
+			}
+		}
+
+		// Drawn on steep ground, where the layers' top-down UVs stretch.
+		tString sCliffDiffuse = GetAttributeString(apTerrain, "CliffTextureDiffuse", "");
+		if(sCliffDiffuse!="")
+		{
+			terrain->m_cliffScale = GetAttributeFloat(apTerrain, "CliffTextureSize", 1);
+			terrain->m_cliffAngleMul = GetAttributeFloat(apTerrain, "CliffTextureFadeAngleMul", 1);
+			terrain->m_cliffDiffuse = apResources->GetTextureManager()->Create2DImage(sCliffDiffuse, true,
+										eTextureType_2D, eTextureUsage_Normal, 0, true);
+			if(!terrain->m_cliffDiffuse)
+				HPL_Warning("Resources", false, "Couldn't load terrain cliff texture '%s'", sCliffDiffuse.c_str());
+
+			tString sCliffNMap = GetAttributeString(apTerrain, "CliffTextureNMap", "");
+			if(sCliffNMap!="")
+			{
+				terrain->m_cliffNmap = apResources->GetTextureManager()->Create2DImage(sCliffNMap, true);
+				if(!terrain->m_cliffNmap)
+					HPL_Warning("Resources", false, "Couldn't load terrain cliff normal map '%s'", sCliffNMap.c_str());
 			}
 		}
 

@@ -36,13 +36,9 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 	
-	cKeyboardSDL::cKeyboardSDL(cLowLevelInputSDL *apLowLevelInputSDL) : iKeyboard("SDL Portable Keyboard")
+	cKeyboardSDL::cKeyboardSDL(cLowLevelInputSDL *apLowLevelInputSDL) : iKeyboard("SDL Portable Keyboard"), mKeys(eKey_LastEnum)
 	{
 		mpLowLevelInputSDL = apLowLevelInputSDL;
-
-		mvKeyArray.resize(eKey_LastEnum);
-		ClearKeyList();
-
 	}
 	
 	//-----------------------------------------------------------------------
@@ -55,6 +51,7 @@ namespace hpl {
 	{
 		mlstKeysPressed.clear();
 		mlstKeysReleased.clear();
+		mKeys.BeginUpdate();
 		for (auto &event : mpLowLevelInputSDL->mlstEvents)
 		{
 			SDL_Event *pEvent = &event;
@@ -63,7 +60,7 @@ namespace hpl {
 			{
                 eKey key = SDLToKey((int)pEvent->key.key);
 
-                mvKeyArray[key] = pEvent->key.down;
+                mKeys.Set(key, pEvent->key.down);
                 int sdl_mod = pEvent->key.mod;
 
                 if(pEvent->key.down)
@@ -89,7 +86,7 @@ namespace hpl {
 
     bool cKeyboardSDL::KeyIsDown(eKey aKey)
 	{
-		return mvKeyArray[aKey];
+		return mKeys.IsDown(aKey);
 	}
 
 	//-----------------------------------------------------------------------
@@ -280,13 +277,6 @@ namespace hpl {
 		return eKey_None;
 	}
 	
-	//-----------------------------------------------------------------------
-
-	void cKeyboardSDL::ClearKeyList()
-	{
-		mvKeyArray.assign(mvKeyArray.size(),false);
-	}
-
 	//-----------------------------------------------------------------------
 
 	void cKeyboardSDL::AddKeyToList(int alSDLMod, eKey aKey, int alUnicode, std::vector<cKeyPress>& alstKeys)

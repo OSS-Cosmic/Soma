@@ -520,6 +520,7 @@ namespace hpl {
 	{
 		if(mfRetailBrightness == afX) return;
 		mfRetailBrightness = afX;
+		UpdateConnectedParticles();
 		InvalidateResolved();
 	}
 
@@ -590,7 +591,7 @@ namespace hpl {
 		tuning.mbReachFollowsIntensity = false;
 		if (mbIntensityFollowsRadius)
 		{
-			tuning.mfIntensity = afX * mfRetailBrightness;
+			tuning.mfIntensity = afX * mfRetailBrightness * mfBrightness;
 			tuning.mfOnValue = tuning.mfIntensity;
 		}
 		OnTuningChanged();
@@ -1010,7 +1011,15 @@ namespace hpl {
 
 	void iLight::SetBrightness(float afBrightness)
 	{
+		if (mfBrightness == afBrightness) return;
 		mfBrightness = afBrightness;
+		if (mbIntensityFollowsRadius)
+		{
+			cLightTuningState& tuning = mState.mTuning;
+			tuning.mfIntensity = tuning.mfReach * mfRetailBrightness * mfBrightness;
+			tuning.mfOnValue = tuning.mfIntensity;
+			OnTuningChanged();
+		}
 		UpdateConnectedParticles();
 	}
 
@@ -1019,8 +1028,8 @@ namespace hpl {
 		const cColor& tint = GetDiffuseColor();
 		for(cParticleSystem *pPS : mvConnectedParticles)
 		{
-			pPS->SetColor(cColor(tint.r, tint.g, tint.b, 1));
-			pPS->SetBrightness(GetBrightness());
+			// The map's Brightness; mfBrightness is only a script's scale on it.
+			pPS->SetConnectedLightColor(cColor(tint.r, tint.g, tint.b, 1), mfRetailBrightness * mfBrightness);
 		}
 	}
 
@@ -1038,6 +1047,7 @@ namespace hpl {
 		auto it = std::find(mvConnectedParticles.begin(), mvConnectedParticles.end(), apParticleSystem);
 		if(it == mvConnectedParticles.end()) return;
 		apParticleSystem->SetConnectedLight(NULL);
+		apParticleSystem->SetConnectedLightColor(cColor(1,1), 1.0f);
 		mvConnectedParticles.erase(it);
 	}
 

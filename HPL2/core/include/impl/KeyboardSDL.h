@@ -22,6 +22,7 @@
 
 #include <vector>
 #include "system/SystemTypes.h"
+#include "input/ButtonStates.h"
 #include "input/Keyboard.h"
 
 namespace hpl {
@@ -47,12 +48,11 @@ namespace hpl {
 
 	private:
 		eKey SDLToKey(int alKey);
-        void ClearKeyList();
 		eKey AsciiToKey(int alChar);
 
 		void AddKeyToList(int alSDLMod, eKey aKey, int alUnicode, std::vector<cKeyPress>& alstKeys);
 
-		std::vector<bool> mvKeyArray;
+		cButtonStates mKeys;
 		std::vector<cKeyPress> mlstKeysPressed;
 		std::vector<cKeyPress> mlstKeysReleased;
 

@@ -22,6 +22,7 @@ namespace hpl { class IReflection; }
 namespace hpl { class cImGui; class cGuiSet; }
 class iLuxEntity;
 class cLuxGuiScreen;
+class cLuxScreenLightPass;
 
 class cLuxStateArchive;
 
@@ -125,6 +126,7 @@ private:
 	static tPropGuiKey GetPropGuiKey(iLuxEntity* apEntity);
 	cPropGui* GetPropGui(iLuxEntity* apEntity);
 	void RunPropGuis(float afFrameTime);
+	cLuxScreenLightPass* mpScreenLightPass = NULL; // made with the first prop screen
 	void DestroyPropGui(const tPropGuiKey& aKey);
 	cLuxGuiCameraTexture* GetCameraTexture(const tString& asName);
 

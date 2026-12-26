@@ -2,6 +2,7 @@
 #include "graphics/WorldLightBindings.h"
 #include "graphics/StandardRadianceCascades.h"
 #include "graphics/StandardLightLevelProbes.h"
+#include "graphics/VisibilityWatch.h"
 
 #include "graphics/GlobalManagedSets.h"
 #include "graphics/Material.h"
@@ -184,13 +185,12 @@ bool cStandardTranslucentPass::Draw(
     uint32_t imageIndex, std::span<iRenderable *> renderables,
     cFrustum *frustum, cWorld *world,
     RIProgram::DescriptorBinding *frameBinding,
-    RIProgram::DescriptorBinding *fogBinding,
-    const OcclusionCull *cullInput) {
+    RIProgram::DescriptorBinding *fogBinding) {
   Targets targets;
   if (!MakeTargets(state, imageIndex, targets))
     return false;
   return Draw(frame, targets, renderables, frustum, world, frameBinding,
-              fogBinding, cullInput);
+              fogBinding);
 }
 
 bool cStandardTranslucentPass::Prepare(
@@ -276,6 +276,10 @@ bool cStandardTranslucentPass::Prepare(
       continue;
     const MaterialTranslucent *translucentData =
         std::get_if<MaterialTranslucent>(&material->Data());
+    const bool knownHidden =
+        targets.visibility &&
+        targets.visibility->IsKnownHidden(object->GetUniqueCookie(), mpGraphics->frameIndex,
+                                          RI_NUMBER_FRAMES_FLIGHT + 2);
     // One probe per object, shared by every pane that draws it.
     uint32_t lightProbeIndex = cStandardLightLevelProbes::kNoSensor;
     if (m_lightLevelProbes && translucentData && translucentData->m_isAffectedByLightLevel &&
@@ -286,12 +290,13 @@ bool cStandardTranslucentPass::Prepare(
                                                      eRenderableFlag_VisibleInReflection)) == 0;
       lightProbeIndex = m_lightLevelProbes->Acquire(
           object->GetUniqueCookie(), bounds->GetWorldCenter(),
-          (bounds->GetMax() - bounds->GetMin()) * 0.5f, held);
+          (bounds->GetMax() - bounds->GetMin()) * 0.5f, held, knownHidden);
     }
     const bool refractive = copy != nullptr &&
                             material->HasRefraction();
     DrawItem item{object, material, materialId, slot, refractive,
                   lightProbeIndex};
+    item.knownHidden = knownHidden;
     // A force field displaces vertices in the vertex shader, outside the
     // bounds, so such an item is never given a footprint.
     if (cBoundingVolume *bounds = object->GetBoundingVolume();
@@ -391,36 +396,25 @@ bool cStandardTranslucentPass::Prepare(
         candidate.renderFlags =
             kStandardCullShadowCasterBit |
             (item.object->IsStatic() ? kStandardCullStaticBit : 0u);
-        // A refractive draw ends the render scope and copies the whole target
-        // whether or not it draws, so culling it saves the cheap half and
-        // keeps the expensive half. Leave it visible until that copy can be
-        // skipped too.
+        // A refractive surface that can draw outside its bounds (a force
+        // field, which has no footprint) or through walls is never hidden.
         candidate.cullFlags =
-            item.refractive ? kStandardCullFlagNeverOcclude : 0u;
+            item.refractive &&
+                    (!item.writes.valid || !item.material->GetDepthTest())
+                ? kStandardCullFlagNeverOcclude
+                : 0u;
         candidate.commandWordOffset =
             static_cast<uint32_t>(wordBase) + 1u;  // instanceCount
       }
       commandCount += draws;
     }
 
-    const uint32_t groupCount =
-        (commandCount + kStandardCullGroupSize - 1u) / kStandardCullGroupSize;
-    if (fits && commandCount > 0 && groupCount <= cull.groupCapacity) {
-      // The caller filled the tile's planes, camera and masks; only the
-      // candidate range depends on what this pass produced.
-      cull.tileSlot->candidateBase = cull.candidateBase;
-      cull.tileSlot->candidateCount = commandCount;
-      for (uint32_t group = 0; group < groupCount; ++group) {
-        cull.groupSlots[group].tileIndex = cull.tileBase;
-        cull.groupSlots[group].candidateOffset = group * kStandardCullGroupSize;
-      }
+    if (fits && commandCount > 0) {
       out.cull = cull;
       out.commandCount = commandCount;
-      out.groupCount = groupCount;
-      out.cullWritten = true;
     }
   }
-  if (!out.cullWritten)
+  if (out.commandCount == 0)
     for (DrawItem &item : out.items)
       item.commandSlot = kNoCommand;
 
@@ -434,27 +428,6 @@ bool cStandardTranslucentPass::Prepare(
     *targets.sceneCopyInitialized = true;
   }
   return true;
-}
-
-void cStandardTranslucentPass::Cull(Prepared &p) {
-  if (p.cullWritten) {
-    RICmd *cmd = &mpGraphics->primary.cmds[0];
-    // Publish the command words just written before the kernel rewrites
-    // their instanceCount. Slots are 5 words and start at commandBase.
-    // Flush and dispatch stay paired: the flush hands the buffer to the
-    // kernel and the kernel hands it to the draw.
-    if (p.cull.flushCommands) {
-      constexpr uint64_t kSlotBytes = sizeof(VkDrawIndexedIndirectCommand);
-      p.cull.flushCommands(uint64_t(p.cull.commandBase) * kSlotBytes,
-                           uint64_t(p.commandCount) * kSlotBytes);
-    }
-    p.cullDispatched = p.cull.pass->Dispatch(
-        cmd, mpGraphics->frameIndex, p.cull.buffers, p.cull.tileBase, 1,
-        p.cull.groupBase, p.groupCount, kStandardCullModeInstanceMask);
-  }
-  if (!p.cullDispatched)
-    for (DrawItem &item : p.items)
-      item.commandSlot = kNoCommand;
 }
 
 bool cStandardTranslucentPass::BuildBindings(
@@ -584,9 +557,15 @@ bool cStandardTranslucentPass::Record(
     cMaterial *material = item.material;
     const bool refractive = item.refractive;
     const bool needCopy =
-        refractive && (forceFullCopy || sceneCopy.NeedsCopy(item.reads));
+        refractive && (forceFullCopy || sceneCopy.NeedsCopy(item.reads)) &&
+        // Behind a wall, as far as we know. It is still submitted, so it shows
+        // at once if that changed; until the next results it then refracts the
+        // copy as it is, which must at least hold this frame's scene.
+        !(item.knownHidden && sceneCopy.EverCopied());
     if (refractive && !needCopy)
       ++copiesSkipped;
+    if (refractive && item.knownHidden && !needCopy)
+      ++mpGraphics->translucentCounts.refractionSkipped;
     if (needCopy) {
       // The active rendering scope must be closed before the image copy. The
       // copy is taken after all earlier sorted meshes, so overlap sees the
@@ -622,6 +601,7 @@ bool cStandardTranslucentPass::Record(
       copiedPixels += uint64_t(image.width) * image.height;
       cmd->copyImage(&mpGraphics->device, target, copy, image);
       sceneCopy.Copied();
+      ++mpGraphics->translucentCounts.refractionCopies;
       transition(mpGraphics, copy, RI_RESOURCE_STATE_COPY_DST,
                  RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_COPY,
                  RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR);
@@ -642,7 +622,8 @@ bool cStandardTranslucentPass::Record(
             &vertexMask, &indexed))
       continue;
     // This item writes its footprint (or, without one, possibly anything).
-    sceneCopy.Wrote(item.writes);
+    if (!item.knownHidden)
+      sceneCopy.Wrote(item.writes);
     struct Push {
       uint32_t blendMode;
       float sceneAlpha;
@@ -690,10 +671,10 @@ bool cStandardTranslucentPass::Record(
                                   recordedDraw) *
             kStandardTranslucentCommandStride;
         if (indexed)
-          cmd->drawIndexedIndirect(&mpGraphics->device, cull.buffers.indirect,
+          cmd->drawIndexedIndirect(&mpGraphics->device, cull.indirect,
                                    offset, 1, kStandardTranslucentCommandStride);
         else
-          cmd->drawIndirect(&mpGraphics->device, cull.buffers.indirect, offset,
+          cmd->drawIndirect(&mpGraphics->device, cull.indirect, offset,
                             1, kStandardTranslucentCommandStride);
       } else if (indexed) {
         cmd->drawIndexed(
@@ -730,13 +711,12 @@ bool cStandardTranslucentPass::Draw(
     cGraphics::FrameContext *frame, const Targets &targets,
     std::span<iRenderable *> renderables, cFrustum *frustum, cWorld *world,
     RIProgram::DescriptorBinding *frameBinding,
-    RIProgram::DescriptorBinding *fogBinding,
-    const OcclusionCull *cullInput) {
+    RIProgram::DescriptorBinding *fogBinding) {
   ZoneScopedN("cStandardTranslucentPass::Draw");
   if (!frameBinding)
     return false;
   Prepared prepared;
-  if (!Prepare(frame, targets, renderables, frustum, world, cullInput, prepared))
+  if (!Prepare(frame, targets, renderables, frustum, world, nullptr, prepared))
     return false;
   if (prepared.items.empty())
     return true;
@@ -750,11 +730,6 @@ bool cStandardTranslucentPass::Draw(
   // submitObject writes staged global records; publish them before any draw
   // scope begins so the translucent pass never submits descriptors mid-render.
   mpGraphics->globalset->flushMirrors(&mpGraphics->device);
-  {
-    RIGpuScope _gsCull(&mpGraphics->profiler, &mpGraphics->primary.cmds[0],
-                       "translucent.cull");
-    Cull(prepared);
-  }
 
   RICmd *cmd = &mpGraphics->primary.cmds[0];
   transition(mpGraphics, targets.color, RI_RESOURCE_STATE_SHADER_RESOURCE,
