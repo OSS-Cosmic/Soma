@@ -23,13 +23,10 @@ public:
   static const uint64_t kIdleMs = 2000;
   static const uint32_t kNoExclude = 0xffffffffu;
 
-  // 32 bytes, the layout of LightProbeRequest in SceneTypes.slang. Gameplay
-  // sensors are points: the last two stay zero.
+  // 16 bytes, the layout of LightProbeRequest in SceneTypes.slang.
   struct cRequest {
     float mvPos[3];
     uint32_t mlExcludeId;
-    float mvHalfExtent[3];
-    uint32_t mlFlags;
   };
 
   struct cPacked {

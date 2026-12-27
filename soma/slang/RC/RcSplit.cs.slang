@@ -1,10 +1,10 @@
 #include "RcSplit.h"
 
 [shader("compute")]
-[numthreads(kRcMaxRays,1,1)]
-void rcDepositRays(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
+[numthreads(kRcDepositGroup,1,1)]
+void rcDepositRays(uint3 id : SV_DispatchThreadID)
 {
-    rcSplitBody(group,lane);
+    rcSplitBody(id.x);
 }
 
 [shader("compute")]

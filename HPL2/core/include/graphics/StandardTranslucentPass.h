@@ -99,8 +99,7 @@ public:
     uint32_t materialId = 0;
     uint32_t slot = 0;
     bool refractive = false;
-    // cStandardLightLevelProbes index, or one of its kNoSensor / kPending.
-    uint32_t lightProbeIndex = 0;
+    bool held = false; // a model the player holds
     // Command slot claimed by the cull; kNoCommand draws directly.
     uint32_t commandSlot = UINT32_MAX;
     bool indexed = false;
@@ -161,13 +160,11 @@ public:
   bool Draw(cGraphics::FrameContext *, cViewport::StandardViewportState *,
             uint32_t imageIndex, std::span<iRenderable *>, cFrustum *, cWorld *,
             RIProgram::DescriptorBinding *, RIProgram::DescriptorBinding *);
-  // Borrowed from the renderer: lit translucents add its indirect diffuse.
-  // Null leaves them direct-lit only. Its sampling bindings are required by
+  // Borrowed from the renderer: lit translucents add its indirect diffuse, and
+  // AffectedByLightLevel materials take their light from it. Null leaves the
+  // former direct-lit only and draws the latter at full level. Its sampling bindings are required by
   // the shader, so the renderer only hands over a loaded instance.
   void SetIndirectLighting(struct StandardRadianceCascadeTargets *gi) { m_rcTargets = gi; }
-  // Borrowed from the renderer: the light level of AffectedByLightLevel
-  // materials. Null draws them at full level.
-  void SetLightLevelProbes(class cStandardLightLevelProbes *probes) { m_lightLevelProbes = probes; }
   // Set each frame by the renderer: the light grid built for the main camera,
   // so lit translucents walk only the lights of their cell instead of every
   // light in the world.
@@ -179,7 +176,6 @@ private:
                      std::vector<RIProgram::DescriptorBinding> &out);
   eStandardLightGrid m_lightGrid = eStandardLightGrid_None;
   struct StandardRadianceCascadeTargets *m_rcTargets = nullptr;
-  class cStandardLightLevelProbes *m_lightLevelProbes = nullptr;
   cGraphics *mpGraphics;
   cResources *mpResources;
   std::shared_ptr<RIProgram> m_program;

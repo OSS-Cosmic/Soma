@@ -118,8 +118,11 @@ namespace hpl {
 		cVector3f vMin, vMax;
 		for(size_t i=0; i<mvAabbs.size(); ++i)
 		{
-			// Lights have no collision, and a directional one reaches 2 km.
-			if(mvObjects[i]->GetRenderType() == eRenderableType_Light) continue;
+			// Neither has collision. A directional light reaches 2 km, and environment
+			// particles follow the camera with a 1000 km box, which put every body
+			// of the map in one cell of Newton's grid.
+			const eRenderableType type = mvObjects[i]->GetRenderType();
+			if(type == eRenderableType_Light || type == eRenderableType_ParticleEmitter) continue;
 			const cAabb &aabb = mvAabbs[i];
 			if(!isFinite(aabb.mvMin) || !isFinite(aabb.mvMax)) continue;
 			if(!bFound)

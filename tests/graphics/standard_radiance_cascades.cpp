@@ -61,6 +61,26 @@ UTEST(StandardRadianceCascades, RayItemKeepsEveryField) {
         }
 }
 
+UTEST(StandardRadianceCascades, WorkListsStayApart) {
+  // The argument records do not overlap, and the ray counters end where the
+  // list of probes without a pixel begins, which has room for every probe.
+  ASSERT_GE(rcListArgs(kRcListSecondary), rcListArgs(kRcListActive) + 4u);
+  ASSERT_GE(rcListArgs(kRcLists), rcListArgs(kRcListSecondary) + 4u);
+  for (uint32_t base : {uint32_t(kRcMinBaseSlots), uint32_t(kRcMaxBaseSlots)}) {
+    ASSERT_EQ(rcSecondaryList(base), base);
+    ASSERT_EQ(rcRayCountWords(base), rcSecondaryList(base) + base);
+  }
+}
+
+UTEST(StandardRadianceCascades, WorkListGroupsCoverEveryEntry) {
+  for (uint32_t n : {0u, 1u, 7u, 8u, 9u, 63u, 64u, 65u, 6008u, uint32_t(kRcMaxBaseSlots)}) {
+    const uint32_t rays = n * kRcSecondaryRays, deposit = rcDepositGroups(n) * kRcDepositGroup;
+    ASSERT_GE(deposit, rays);
+    ASSERT_LT(deposit, rays + kRcDepositGroup);
+    ASSERT_LE(rcDepositGroups(n), 65535u);
+  }
+}
+
 UTEST(StandardRadianceCascades, SharedVisibilityCountsLikeSeparateRays) {
   const float3 n(0.6f, -0.8f, 0.0f);
   for (float share : {0.0f, 0.001f, 0.37f, 1.0f, 1.5f})

@@ -141,6 +141,54 @@ public uint4 rcLightLobe(float3 pos, float3 normal)
     return lobe;
 }
 
+// rcLightLobe unpacked: 4x4 octahedral directions and two directional lights.
+public struct RcLobe
+{
+    public float bins[kRcVisBins];
+    public float sun[kRcVisSuns];
+};
+public RcLobe rcUnpackLobe(uint4 packed)
+{
+    RcLobe lobe;
+    for (uint k = 0; k < kRcVisBins; ++k) lobe.bins[k] = rcLobeBin(packed[k >> 2u], k & 3u);
+    for (uint d = 0; d < kRcVisSuns; ++d) lobe.sun[d] = rcLobeSun(packed[d]);
+    return lobe;
+}
+
+// Visibility of light arriving along `dir`: the four bins around it.
+public float rcLobeVisibility(RcLobe lobe, float3 dir)
+{
+    float2 grid = clamp(rcOct(dir) * float(kRcVisSide) - 0.5f, 0.0f, float(kRcVisSide - 1u));
+    uint2 base = min(uint2(grid), kRcVisSide - 2u);
+    float2 f = grid - float2(base);
+    float top = lerp(lobe.bins[base.y * kRcVisSide + base.x], lobe.bins[base.y * kRcVisSide + base.x + 1u], f.x);
+    float bottom = lerp(lobe.bins[(base.y + 1u) * kRcVisSide + base.x],
+                        lobe.bins[(base.y + 1u) * kRcVisSide + base.x + 1u], f.x);
+    return lerp(top, bottom, f.y);
+}
+
+// Mean of rcIndirect over all normals, at one LOD: four normals share each
+// level's probe lookups.
+public float3 rcIndirectMean(float3 pos)
+{
+    if (gRc.indirectEnabled == 0u) return float3(0);
+    static const float3 kNormals[4] = {
+        float3(0.57735f, 0.57735f, 0.57735f), float3(0.57735f, -0.57735f, -0.57735f),
+        float3(-0.57735f, 0.57735f, -0.57735f), float3(-0.57735f, -0.57735f, 0.57735f)
+    };
+    uint lod = uint(rcLodBlend(rcLod(pos)).x);
+    float3 sum = float3(0);
+    float weight = 0, need = 1;
+    for (uint k = 0; k < 3u && lod + k <= kRcMaxLod && need > 0.0f; ++k)
+    {
+        RcCorners corners = rcCorners(pos, lod + k, 0u);
+        float4 light = float4(0);
+        for (uint i = 0; i < 4u; ++i) light += rcInterpolateAt(corners, kNormals[i]);
+        rcLevelAccumulate(light * 0.25f, sum, weight, need);
+    }
+    return weight > 0 ? sum / weight : float3(0);
+}
+
 public float3 rcIndirect(float3 pos, float3 normal)
 {
     if (gRc.indirectEnabled == 0u) return float3(0);

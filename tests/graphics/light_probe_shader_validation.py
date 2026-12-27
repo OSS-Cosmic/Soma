@@ -77,11 +77,11 @@ class LightProbeShaderValidation(unittest.TestCase):
             with self.subTest(shader=key):
                 text = self.disassemble(output)
                 self.assert_offsets(text, "LightProbeRequest", {
-                    "posW": 0, "excludeId": 12, "halfExtent": 16, "flags": 28,
+                    "posW": 0, "excludeId": 12,
                 })
-                self.assert_offsets(text, "RcProbePush", {"probeBase": 0, "probeCount": 4, "resultsPerProbe": 8})
+                self.assert_offsets(text, "RcProbePush", {"probeBase": 0, "probeCount": 4})
                 self.assert_offsets(text, "LightProbeResult", {"irradiance": 0, "padding": 12})
-                for record, stride in (("LightProbeRequest", 32), ("LightProbeResult", 16)):
+                for record, stride in (("LightProbeRequest", 16), ("LightProbeResult", 16)):
                     self.assertRegex(text, rf"OpDecorate %_runtimearr_{record}\w* ArrayStride {stride}")
                 # Upload heaps may only be read, whereas results must be writable.
                 self.assertIn("OpDecorate %gProbeRequests NonWritable", text)
@@ -125,13 +125,6 @@ class LightProbeShaderValidation(unittest.TestCase):
                 self.assertIn(0x20, masks)
                 if "Direct" not in key[1]:
                     self.assertIn(0x10, masks)
-
-    def test_standard_fragments_read_the_light_level_probes(self):
-        for shader in ("Standard/Standard.translucent.3d", "Standard/Standard.particle.3d"):
-            with self.subTest(shader=shader):
-                text = self.disassemble(self.outputs["soma", shader])
-                for decoration in ("Binding 80", "DescriptorSet 2", "NonWritable"):
-                    self.assertIn(f"OpDecorate %gLightLevelProbes {decoration}", text)
 
 
 if __name__ == "__main__":

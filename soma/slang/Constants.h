@@ -246,9 +246,9 @@ SHARED_CONST uint kMaterialFlagUseDissolveFilter        = 1u << 12;
 SHARED_CONST uint kMaterialFlagUseRefractionNormals     = 1u << 14;
 SHARED_CONST uint kMaterialFlagUseRefractionEdgeCheck   = 1u << 15;
 SHARED_CONST uint kMaterialFlagHasRefraction            = 1u << 16;
-// Translucent "AffectedByLightLevel" material var: the shader dims the
-// translucent/particle color by the surrounding light level. Ray-traced mesh
-// draws use physical object probes; particles retain the analytic estimate.
+// Translucent "AffectedByLightLevel" material var: the shader lights the
+// translucent/particle color with the surrounding light, meshes per pixel and
+// particles per emitter (StandardLightLevel.slang).
 SHARED_CONST uint kMaterialFlagAffectedByLightLevel     = 1u << 17;
 SHARED_CONST uint kMaterialFlagDiffuseIsMask            = 1u << 18;
 SHARED_CONST uint kMaterialFlagSmoothHalo               = 1u << 19;
@@ -364,13 +364,6 @@ SHARED_CONST uint  kLightsPerCellMax   = 32u; // candle-heavy rooms put >8 light
 SHARED_CONST uint kMaxLightProbes        = 64u;
 // LightProbeRequest.excludeId when the probe sees every light.
 SHARED_CONST uint kLightProbeNoExclude   = 0xffffffffu;
-// Standard translucent / particle push constant in place of a light level
-// probe index (cStandardLightLevelProbes): nothing measures the object, so it
-// draws at full level; or its first answer arrives next frame, so it draws dark.
-SHARED_CONST uint kLightLevelProbeNone    = 0xffffffffu;
-// LightProbeRequest.flags: the probe of a model the player holds.
-SHARED_CONST uint kLightProbeFlagHeld     = 1u;
-SHARED_CONST uint kLightLevelProbePending = 0xfffffffeu;
 // Must be a power of two for the shared-memory reduction.
 SHARED_CONST uint kLightProbeSampleCount = 64u;
 

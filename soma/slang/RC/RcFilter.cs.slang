@@ -12,7 +12,7 @@ import RC.RcSample; // rcIndirectAndSpecular, for the indirect denoise below
 
 [vk::binding(60, 2)] Texture2D<float2> gRcMotion;
 
-struct RcSpatialPush { uint step; };
+struct RcSpatialPush { uint step; uint last; }; // last: the pass the resolve reads
 [vk::push_constant] RcSpatialPush gPushConstants HPL_PUSH_CONSTANT_REGISTER;
 
 float rcViewDepth(float3 p) { return abs(mul(gPerFrame.viewMat, float4(p, 1)).z); }
@@ -39,6 +39,8 @@ float3 rcViewPosition(int2 pixel, float depth, float2 size)
 //   layer 0 rgb diffuse irradiance, a = view depth (0: no surface)
 //   layer 1 world normal (geometric), a = history length in frames
 //   layer 2 rgb specular radiance along the reflection vector (rcSpecular)
+// rcIndirectTemporal: last frame's image. rcIndirectSpatial: this frame's before
+// smoothing, whose layer 1 every pass reads.
 [vk::binding(69, 2)] Texture2DArray<float4> gRcIndirectPrev;
 [vk::binding(70, 2)] RWTexture2DArray<float4> gRcIndirectHistory;
 [vk::binding(71, 2)] Texture2DArray<float4> gRcIndirectIn;
@@ -162,12 +164,15 @@ void rcIndirectSpatial(uint3 id : SV_DispatchThreadID)
     uint2 size = rcHalfSize(uint2(gRc.screenWidth, gRc.screenHeight));
     if (any(id.xy >= size)) return;
     float4 center = gRcIndirectIn.Load(int4(id.xy, 0, 0));
-    float4 meta = gRcIndirectIn.Load(int4(id.xy, 1, 0));
-    gRcIndirectOut[uint3(id.xy, 1)] = meta;
-    uint4 centerLobe = gRcLightLobeIn.Load(int3(id.xy, 0));
+    float4 meta = gRcIndirectPrev.Load(int4(id.xy, 1, 0));
+    if (gPushConstants.last != 0u) gRcIndirectOut[uint3(id.xy, 1)] = meta;
+    // The light lobe rides the same taps and edge stops, in the first passes;
+    // the later ones leave its images alone.
+    int step = int(max(gPushConstants.step, 1u));
+    bool smoothLobe = uint(step) <= kRcLobeFilterStep;
     if (center.a <= 0)
     {
-        gRcLightLobeOut[id.xy] = centerLobe;
+        if (smoothLobe) gRcLightLobeOut[id.xy] = gRcLightLobeIn.Load(int3(id.xy, 0));
         gRcIndirectOut[uint3(id.xy, 0)] = center;
         gRcIndirectOut[uint3(id.xy, 2)] = float4(0);
         return;
@@ -175,13 +180,10 @@ void rcIndirectSpatial(uint3 id : SV_DispatchThreadID)
     float2 fsize = float2(size);
     float3 p = rcViewPosition(int2(id.xy), center.a, fsize);
     float3 n = mul((float3x3)gPerFrame.viewMat, meta.xyz);
-    int step = int(max(gPushConstants.step, 1u));
     // Half-resolution taps sit twice as far apart in view space.
     float tolerance = 0.01f + center.a * 0.004f;
     float3 sum = float3(0), sumSpec = float3(0);
     float total = 0;
-    // The light lobe rides the same taps and edge stops.
-    bool smoothLobe = uint(step) <= kRcLobeFilterStep;
     float lobe[kRcVisBins + kRcVisSuns];
     for (uint i = 0; i < kRcVisBins + kRcVisSuns; ++i) lobe[i] = 0.0f;
     for (int y = -1; y <= 1; ++y)
@@ -194,7 +196,7 @@ void rcIndirectSpatial(uint3 id : SV_DispatchThreadID)
         float w = rcAtrousTap3(x) * rcAtrousTap3(y);
         if (x != 0 || y != 0)
         {
-            float3 o = gRcIndirectIn.Load(int4(q, 1, 0)).xyz;
+            float3 o = gRcIndirectPrev.Load(int4(q, 1, 0)).xyz;
             w *= rcEdgeWeight(dot(rcViewPosition(q, v.a, fsize) - p, n), tolerance)
                * rcEdgeWeight(1 - dot(o, meta.xyz), 0.25f);
         }
@@ -209,16 +211,16 @@ void rcIndirectSpatial(uint3 id : SV_DispatchThreadID)
             for (uint d = 0; d < kRcVisSuns; ++d) lobe[kRcVisBins + d] += w * rcLobeSun(packed[d]);
         }
     }
-    uint4 lobeOut = centerLobe;
-    if (smoothLobe && total > 0)
+    if (smoothLobe)
     {
-        lobeOut = uint4(0);
+        // The centre tap always counts: total > 0.
+        uint4 lobeOut = uint4(0);
         for (uint k = 0; k < kRcVisBins; ++k)
             lobeOut[k >> 2u] |= rcLobeEncode(lobe[k] / total, 63u) << (6u * (k & 3u));
         for (uint d = 0; d < kRcVisSuns; ++d)
             lobeOut[d] |= rcLobeEncode(lobe[kRcVisBins + d] / total, 255u) << 24u;
+        gRcLightLobeOut[id.xy] = lobeOut;
     }
-    gRcLightLobeOut[id.xy] = lobeOut;
     gRcIndirectOut[uint3(id.xy, 0)] = float4(total > 0 ? sum / total : center.rgb, center.a);
     gRcIndirectOut[uint3(id.xy, 2)] = float4(total > 0 ? sumSpec / total : gRcIndirectIn.Load(int4(id.xy, 2, 0)).rgb, 0);
 }

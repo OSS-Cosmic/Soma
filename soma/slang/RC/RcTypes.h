@@ -52,6 +52,23 @@ SLANG_PUBLIC inline int rcLightCellAxis(float p, float camera, uint level)
 }
 SHARED_CONST float kRcPi = 3.14159265358979f;
 
+// ---- Work lists of a frame (RcPrepare.cs.slang rcCompact) -------------------
+// Passes over probes run on lists, so that no thread group starts for a probe
+// with nothing to do. gRcDispatch holds a record of four words per list:
+// indirect arguments (x, y, z), then the number of entries. The active base
+// probes are listed in the cache (RcCache.h rcActive), those without a pixel in
+// gRcRayCount, after its counter per base slot.
+SHARED_CONST uint kRcListActive = 0u;    // base probes, one group each (rcGather)
+SHARED_CONST uint kRcListSecondary = 1u; // base probes no pixel sees (rcDepositRays)
+SHARED_CONST uint kRcLists = 2u;
+SHARED_CONST uint kRcSecondaryRays = 2u; // rays per probe of kRcListSecondary
+SHARED_CONST uint kRcDepositGroup = 128u; // threads of rcDepositRays, one per ray
+SLANG_PUBLIC inline uint rcListArgs(uint list) { return 4u * list; }
+SLANG_PUBLIC inline uint rcSecondaryList(uint base) { return base; }
+SLANG_PUBLIC inline uint rcRayCountWords(uint base) { return 2u * base; }
+// Groups that cover `entries` of a list.
+SLANG_PUBLIC inline uint rcDepositGroups(uint entries) { return (entries * kRcSecondaryRays + kRcDepositGroup - 1u) / kRcDepositGroup; }
+
 // One ray a pixel traces for a probe (RcSplit.h rcPixelRayClaimBody). Item x:
 // the request pixel. Item y: base slot (16 bits) | ray index << 16 (4) |
 // LOD << 20 (3) | `shares` << 23 (5). All rays of one pixel for one probe leave

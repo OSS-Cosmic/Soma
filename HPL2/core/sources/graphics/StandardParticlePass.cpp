@@ -6,7 +6,8 @@
 #include "graphics/RIVK.h"
 #include "graphics/VertexBuffer.h"
 #include "graphics/Material.h"
-#include "graphics/StandardLightLevelProbes.h"
+#include "graphics/StandardRadianceCascades.h"
+#include "graphics/WorldLightBindings.h"
 #include "graphics/GlobalManagedSets.h"
 #include "scene/ParticleEmitter.h"
 #include "scene/World.h"
@@ -27,14 +28,15 @@ namespace {
 struct PushBlock {
   uint32_t blendMode;
   float sceneAlpha;
-  // cStandardLightLevelProbes index, or one of its kNoSensor / kPending.
-  uint32_t lightProbeIndex;
   // Nonzero: the shader composes against the scene copy and replaces the
   // target, except Mul, which blends by its diffuse alpha. Kept in lockstep with the slang push block.
   uint32_t refractive;
   uint32_t environment;
   float focusEnd;
   float focusScale;
+  float centre[3];       // where the emitter's light level is measured
+  uint32_t lightGrid;    // eStandardLightGrid
+  uint32_t measureLight; // nonzero: AffectedByLightLevel, read from the cascades
 };
 
 static void transition(RICmd *cmd, RITexture *texture, uint32_t before,
@@ -175,7 +177,7 @@ bool cStandardParticlePass::Render(
       eTextureWrap_ClampToEdge, eTextureFilter_Bilinear);
   if (!sceneColorSampler)
     return false;
-  // Particles take the per-object light level probe; the shader reads no light buffers.
+  // An emitter takes its light level from the cascades, once, in the vertex shader.
 
   std::vector<RIProgram::DescriptorBinding> bindings;
   bindings.push_back(*frameBinding);
@@ -195,10 +197,9 @@ bool cStandardParticlePass::Render(
       RIDescriptor::sampledImage(&mpGraphics->device, scope.sceneCopyView,
                                  RI_RESOURCE_STATE_SHADER_RESOURCE));
   bindings.emplace_back("sceneColorSampler", *sceneColorSampler);
-  if (m_lightLevelProbes)
-    m_lightLevelProbes->AppendBinding(bindings);
-  else
-    cStandardLightLevelProbes(mpGraphics).AppendBinding(bindings);
+  AppendWorldLightBindings(bindings, world);
+  if (!cStandardRadianceCascades::AppendSampleBindings(mpGraphics, m_rcTargets, bindings))
+    return false;
 
   // The copy is bound for every draw; give a never-written copy a defined
   // layout before the scope opens.
@@ -336,14 +337,14 @@ bool cStandardParticlePass::Render(
                                static_cast<uint32_t>(bindings.size()));
     const MaterialTranslucent *translucentData =
         std::get_if<MaterialTranslucent>(&material->Data());
-    uint32_t lightProbeIndex = cStandardLightLevelProbes::kNoSensor;
-    if (m_lightLevelProbes && translucentData && translucentData->m_isAffectedByLightLevel &&
-        object->GetBoundingVolume())
-      lightProbeIndex = m_lightLevelProbes->Acquire(
-          object->GetUniqueCookie(), object->GetBoundingVolume()->GetWorldCenter());
-    PushBlock push{static_cast<uint32_t>(mode), 1.0f, lightProbeIndex,
+    const bool affected = translucentData && translucentData->m_isAffectedByLightLevel &&
+                          object->GetBoundingVolume();
+    const cVector3f centre = affected ? object->GetBoundingVolume()->GetWorldCenter() : cVector3f(0);
+    PushBlock push{static_cast<uint32_t>(mode), 1.0f,
                    refractive ? 1u : 0u, scope.environment ? 1u : 0u,
-                   scope.focusEnd, scope.focusScale};
+                   scope.focusEnd, scope.focusScale,
+                   {centre.x, centre.y, centre.z}, static_cast<uint32_t>(m_lightGrid),
+                   affected ? 1u : 0u};
     cmd->vk_d3d12_setPushConstants(&mpGraphics->device, *m_program, 0,
                                    sizeof(push), &push);
     if (scope.copyTracker) {

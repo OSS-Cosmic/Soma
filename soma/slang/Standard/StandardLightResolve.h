@@ -46,31 +46,6 @@ import RC.RcSample;
 // dimmed by it; this is where their shadows come from.
 [vk::binding(58,2)] Texture2D<uint4> gRcLightLobe;
 
-struct StandardLightLobe
-{
-    float bins[kRcVisBins];
-    float sun[kRcVisSuns];
-};
-
-float2 standardLobeOct(float3 v)
-{
-    float2 p = v.xy / max(dot(abs(v), float3(1)), 1e-8f);
-    if (v.z < 0) p = (1.0f - abs(p.yx)) * select(p < 0, float2(-1), float2(1));
-    return p * 0.5f + 0.5f;
-}
-
-// Visibility of light arriving along `dir`: the four bins around it.
-float standardLobeVisibility(StandardLightLobe lobe, float3 dir)
-{
-    float2 grid = clamp(standardLobeOct(dir) * float(kRcVisSide) - 0.5f, 0.0f, float(kRcVisSide - 1u));
-    uint2 base = min(uint2(grid), kRcVisSide - 2u);
-    float2 f = grid - float2(base);
-    float top = lerp(lobe.bins[base.y * kRcVisSide + base.x], lobe.bins[base.y * kRcVisSide + base.x + 1u], f.x);
-    float bottom = lerp(lobe.bins[(base.y + 1u) * kRcVisSide + base.x],
-                        lobe.bins[(base.y + 1u) * kRcVisSide + base.x + 1u], f.x);
-    return lerp(top, bottom, f.y);
-}
-
 // The half-resolution taps around `pixel` that lie on its surface. The light
 // lobe and the indirect upsample both blend these, so they are found once.
 struct StandardRcTaps
@@ -117,9 +92,9 @@ StandardRcTaps standardRcTaps(uint2 pixel, float depth, float3 normal)
 }
 
 // The lobe over `taps`; the nearest tap's when none passes the edge test.
-StandardLightLobe standardRcLightLobe(StandardRcTaps taps)
+RcLobe standardRcLightLobe(StandardRcTaps taps)
 {
-    StandardLightLobe lobe;
+    RcLobe lobe;
     for (uint i = 0; i < kRcVisBins; ++i) lobe.bins[i] = 0.0f;
     for (uint i = 0; i < kRcVisSuns; ++i) lobe.sun[i] = 0.0f;
     [unroll]
@@ -365,7 +340,7 @@ float4 standardLightPixel(V v)
 #if defined(STANDARD_RC)
     float viewDepth = abs(mul(gPerFrame.viewMat, float4(surface.position, 1.0f)).z);
     StandardRcTaps rcTaps = standardRcTaps(pixel, viewDepth, vertexNormalW);
-    StandardLightLobe lobe = standardRcLightLobe(rcTaps);
+    RcLobe lobe = standardRcLightLobe(rcTaps);
     uint directWord = rcDirectPack(kRcDirectNone, kRcDirectNone, kRcDirectBitMask);
     float4 direct = float4(1.0f);
     float4 directRest = float4(1.0f, 0.0f, 1.0f, 1.0f);
@@ -377,12 +352,12 @@ float4 standardLightPixel(V v)
     }
 #define STANDARD_LIGHT_VISIBILITY(light, id) \
     ((allCast || (light).castsShadow())      \
-         ? standardDirectVisibility(directWord, direct, id, standardLobeVisibility(lobe, ls.dir), directRest) : 1.0f)
+         ? standardDirectVisibility(directWord, direct, id, rcLobeVisibility(lobe, ls.dir), directRest) : 1.0f)
     // The probes only know the side they are on: from behind, no ray means dark.
 #define STANDARD_BACK_VISIBILITY(light, id)                                                     \
     ((allCast || (light).castsShadow())                                                         \
          ? standardDirectVisibility(directWord, direct, id, dot(vertexNormalW, ls.dir) > 0.0f   \
-               ? standardLobeVisibility(lobe, ls.dir) : 0.0f, directRest) : 1.0f)
+               ? rcLobeVisibility(lobe, ls.dir) : 0.0f, directRest) : 1.0f)
 #else
 #define STANDARD_BACK_VISIBILITY(light, id) 1.0f
 #define STANDARD_LIGHT_VISIBILITY(light, id) 1.0f

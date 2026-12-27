@@ -1,7 +1,6 @@
 #include "graphics/StandardTranslucentPass.h"
 #include "graphics/WorldLightBindings.h"
 #include "graphics/StandardRadianceCascades.h"
-#include "graphics/StandardLightLevelProbes.h"
 #include "graphics/VisibilityWatch.h"
 
 #include "graphics/GlobalManagedSets.h"
@@ -280,22 +279,12 @@ bool cStandardTranslucentPass::Prepare(
         targets.visibility &&
         targets.visibility->IsKnownHidden(object->GetUniqueCookie(), mpGraphics->frameIndex,
                                           RI_NUMBER_FRAMES_FLIGHT + 2);
-    // One probe per object, shared by every pane that draws it.
-    uint32_t lightProbeIndex = cStandardLightLevelProbes::kNoSensor;
-    if (m_lightLevelProbes && translucentData && translucentData->m_isAffectedByLightLevel &&
-        object->GetBoundingVolume()) {
-      cBoundingVolume *bounds = object->GetBoundingVolume();
-      // The scripts clear both flags on what the player holds (World.cpp BuildTlas).
-      const bool held = (object->GetRenderFlags() & (eRenderableFlag_ShadowCaster |
-                                                     eRenderableFlag_VisibleInReflection)) == 0;
-      lightProbeIndex = m_lightLevelProbes->Acquire(
-          object->GetUniqueCookie(), bounds->GetWorldCenter(),
-          (bounds->GetMax() - bounds->GetMin()) * 0.5f, held, knownHidden);
-    }
+    // The scripts clear both flags on what the player holds (World.cpp BuildTlas).
+    const bool held = (object->GetRenderFlags() & (eRenderableFlag_ShadowCaster |
+                                                   eRenderableFlag_VisibleInReflection)) == 0;
     const bool refractive = copy != nullptr &&
                             material->HasRefraction();
-    DrawItem item{object, material, materialId, slot, refractive,
-                  lightProbeIndex};
+    DrawItem item{object, material, materialId, slot, refractive, held};
     item.knownHidden = knownHidden;
     // A force field displaces vertices in the vertex shader, outside the
     // bounds, so such an item is never given a footprint.
@@ -478,10 +467,6 @@ bool cStandardTranslucentPass::BuildBindings(
   // Appended after the check above, whose empty-descriptor rule they opt out of.
   AppendWorldLightBindings(out, world);
   if (!cStandardRadianceCascades::AppendSampleBindings(mpGraphics, m_rcTargets, out)) return false;
-  if (m_lightLevelProbes)
-    m_lightLevelProbes->AppendBinding(out);
-  else
-    cStandardLightLevelProbes(mpGraphics).AppendBinding(out);
   return true;
 }
 
@@ -628,7 +613,7 @@ bool cStandardTranslucentPass::Record(
       uint32_t blendMode;
       float sceneAlpha;
       uint32_t refractive;
-      uint32_t lightProbeIndex;
+      uint32_t held;
       uint32_t reflectionOnly;
       // Appended, never reordered: the slang Push must match field for field.
       float clipPlane[4];
@@ -655,7 +640,7 @@ bool cStandardTranslucentPass::Record(
       Push push{static_cast<uint32_t>(remapBlend(blendMode)),
                 1.0f,
                 refractive ? 1u : 0u,
-                item.lightProbeIndex,
+                item.held ? 1u : 0u,
                 (reflectionOnly ? 1u : 0u) | pushFlags,
                 {targets.clipPlane.a, targets.clipPlane.b, targets.clipPlane.c,
                  targets.clipPlane.d},

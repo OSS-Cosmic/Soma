@@ -33,8 +33,11 @@ void rcAge(uint3 id : SV_DispatchThreadID)
     if (slot >= gRc.slots) return;
     if (slot == 0)
     {
-        gRcDispatch[0] = 0;
-        gRcDispatch[1] = gRcDispatch[2] = 1;
+        for (uint l=0; l<kRcLists; ++l)
+        {
+            gRcDispatch[rcListArgs(l)] = gRcDispatch[rcListArgs(l)+3u] = 0u;
+            gRcDispatch[rcListArgs(l)+1u] = gRcDispatch[rcListArgs(l)+2u] = 1u;
+        }
         gRcPixelArgs[0] = gRcPixelArgs[3] = 0;
         gRcPixelArgs[1] = gRcPixelArgs[2] = 1;
         gRcDirectArgs[0] = kRcDirectRowGroups;
@@ -151,7 +154,12 @@ void rcCompact(uint3 id : SV_DispatchThreadID)
     uint index;
     InterlockedAdd(gRcCache[rcStats()],1u,index);
     gRcCache[rcActive(index)] = slot;
-    InterlockedAdd(gRcDispatch[0],1u);
+    InterlockedAdd(gRcDispatch[rcListArgs(kRcListActive)],1u);
+    // No pixel sees it: its rays leave from its hit record.
+    if (rcPrimary(gRcCache[slot*8+4])) return;
+    InterlockedAdd(gRcDispatch[rcListArgs(kRcListSecondary)+3u],1u,index);
+    gRcRayCount[rcSecondaryList(gRc.baseSlots)+index] = slot;
+    InterlockedMax(gRcDispatch[rcListArgs(kRcListSecondary)],rcDepositGroups(index+1u));
 }
 
 groupshared uint gsLightMask[kLightBlockMaskWords];

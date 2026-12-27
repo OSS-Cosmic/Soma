@@ -54,7 +54,9 @@ struct StandardRadianceCascadeTargets {
   bool directValid = false; // directSpatial[1] and directIds[current] were written last Record
   uint32_t current = 0;
   RISharedPointer<RIBuffer> cache, directions, dispatchArgs;
-  RISharedPointer<RIBuffer> rayCount; // rays handed out per base slot (rcPixelRayClaim)
+  // Rays handed out per base slot (rcPixelRayClaim), then the work lists
+  // dispatchArgs measures (RcTypes.h "Work lists of a frame").
+  RISharedPointer<RIBuffer> rayCount;
   RISharedPointer<RIBuffer> rayItems;  // one entry per claimed pixel ray (rcPixelRayTrace)
   RISharedPointer<RIBuffer> pixelArgs; // rcPixelRayTrace indirect args + item count
   RISharedPointer<RIBuffer> directItems; // one entry per pixel with light rays this frame (rcDirectRays)
@@ -126,8 +128,6 @@ public:
     cFrustum *frustum = nullptr;
     cWorld *world = nullptr;
     RIProgram::DescriptorBinding frameBinding;
-    // Optional: probes of AffectedByLightLevel objects to evaluate this frame.
-    class cStandardLightLevelProbes *lightLevelProbes = nullptr;
     cGraphicsQuality quality; // this view's, after its cap
     bool gameplayProbes = true; // evaluate cLightProbeQuery with this view
   };
@@ -155,7 +155,7 @@ private:
   void ReleaseTargets(StandardRadianceCascadeTargets &targets);
   void Dispatch(RICmd *cmd, uint32_t frameIndex, ComputeProgram &program,
                 std::vector<RIProgram::DescriptorBinding> &bindings, const void *push, size_t pushSize,
-                uint32_t x, uint32_t y, RIBuffer *indirect = nullptr);
+                uint32_t x, uint32_t y, RIBuffer *indirect = nullptr, uint64_t indirectOffset = 0);
   void HarvestStats(StandardRadianceCascadeTargets &targets);
   void RecordStats(RICmd *cmd, StandardRadianceCascadeTargets &targets, uint32_t frameIndex,
                    uint32_t slots, uint32_t baseSlots);

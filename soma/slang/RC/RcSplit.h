@@ -361,21 +361,21 @@ void rcDepositLightVisibility(uint slot, RcSurface s, uint times)
     }
 }
 
-void rcSplitBody(uint3 group, uint lane)
+// One ray of a listed probe (kRcListSecondary) per thread.
+void rcSplitBody(uint item)
 {
-    if (group.x >= gRcCache[rcStats()]) return;
-    uint slot = gRcCache[rcActive(group.x)];
+    uint index = item/kRcSecondaryRays, ray = item%kRcSecondaryRays;
+    if (index >= gRcDispatch[rcListArgs(kRcListSecondary)+3u]) return;
+    uint slot = gRcRayCount[rcSecondaryList(gRc.baseSlots)+index];
     uint p = slot*8;
     uint request = gRcCache[p+4];
-    if (rcPrimary(request)) return;
-    if (lane >= 2u) return;
     uint lod = gRcCache[p+2] >> 25;
     RcSurface s = rcSource(request);
     int3 cell = int3(floor(s.position/rcSpacing(lod)));
     if (!rcMatches(slot,rcKey(cell,lod))) return;
-    if (lane == 0) InterlockedAdd(gRcCache[rcStats()+3],2u);
+    if (ray == 0u) InterlockedAdd(gRcCache[rcStats()+3],kRcSecondaryRays);
     RcDepositProbes probes = rcDepositProbes(slot);
-    rcTraceAndDeposit(slot,lod,cell,s,rcProbeRayDir(slot,lane,s.normal),lane,false,probes);
+    rcTraceAndDeposit(slot,lod,cell,s,rcProbeRayDir(slot,ray,s.normal),ray,false,probes);
 }
 
 // chandra trace.rs compute_rays: every request-grid pixel traces from its own

@@ -28,9 +28,10 @@ void rcDirStore(uint i,uint4 v) { gRcDirections[i] = v; }
 void rcDirAdd(uint i,uint c,uint v) { InterlockedAdd(gRcDirections[i][c],v); }
 void rcDirAdd(uint i,uint c,uint v,out uint prior) { InterlockedAdd(gRcDirections[i][c],v,prior); }
 #endif
+// Indirect arguments and lengths of the frame's work lists (RcTypes.h "Work lists of a frame").
 [vk::binding(45,2)] RWStructuredBuffer<uint> gRcDispatch;
 // Rays handed out per base slot this frame (rcPixelRayClaim); index k of a probe's
-// R2 sequence, so rays from different pixels stay stratified.
+// R2 sequence, so rays from different pixels stay stratified. Then the work lists.
 [vk::binding(46,2)] RWStructuredBuffer<uint> gRcRayCount;
 // Rays claimed by rcPixelRayClaim, one item per ray, traced by rcPixelRayTrace
 // (RcSplit.h). x: request index; y: slot | k << 16 | lod << 20.
@@ -90,7 +91,7 @@ void rcVisDeposit(uint slot,uint bin,float share,bool visible,uint times)
 }
 // A local light's answer goes to the four bins around its direction, with
 // the weights the resolve reads them back with (StandardLightResolve.h
-// standardLobeVisibility): a bin read for a light always holds its data.
+// rcLobeVisibility): a bin read for a light always holds its data.
 void rcVisDepositDir(uint slot,float3 dir,float share,bool visible,uint times)
 {
     float2 grid = clamp(rcOct(dir)*float(kRcVisSide)-0.5f,0.0f,float(kRcVisSide-1u));

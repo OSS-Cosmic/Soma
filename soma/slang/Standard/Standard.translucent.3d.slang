@@ -1,6 +1,5 @@
 #include "BindlessAccess.h"
 #include "Constants.h"
-#include "LightChange.h"   // light-grid count packing (count / saturated bit)
 import PerFrame.resource;
 import SceneTypes;
 #include "../ForceField.slang"
@@ -11,9 +10,9 @@ import bindless;
 import BlendModes;
 import TranslucentFade;
 import ILight;
-import Grid;               // light-grid cell lookup
 import Brdf;
 import RC.RcSample;
+import StandardLightLevel;
 import Decal.DecalSurface;
 import Utils.Color.ColorHelpers;
 
@@ -22,8 +21,6 @@ import Utils.Color.ColorHelpers;
 [vk::binding(0,2)] Texture2D<float4> sceneColorInput;
 [vk::binding(4,2)] Texture2D<float> sceneDepthInput;
 [vk::binding(5,2)] SamplerState sceneColorSampler;
-// One physical probe per AffectedByLightLevel object (cStandardLightLevelProbes).
-[vk::binding(80,2)] StructuredBuffer<LightProbeResult> gLightLevelProbes;
 // Lights are the world's light buffers (kWorldSet), the same ones the
 // ray-traced translucent pass reads.
 
@@ -32,63 +29,24 @@ struct V { float3 viewPos:VIEWPOS; float2 uv:TEXCRD; float3 n:NORMAL; float3 t:T
 // Kept in lockstep with StandardTranslucentPass.cpp.
 // reflectionOnly bit 0 selects the legacy UseIlluminationTrans additive pass;
 // bits 1..7 are cGraphics::translucentDebugMask (debug window term toggles);
-// bit 8 says the world light grid is valid this frame.
+// bit 8 says the world light grid is valid this frame, bit 9 the cascades' lists.
+// held: a model the player holds, which the camera's own light must not blow out.
 // clipPlane is the half-space the planar water reflection keeps. A zero normal
 // disables it, which is what the main viewport passes.
 // Scalars only: a float4 would be 16-aligned on some backends and move away
 // from the tightly packed C++ offsets.
-struct Push { uint blendMode; float sceneAlpha; uint refractive; uint lightProbeIndex; uint reflectionOnly;
+struct Push { uint blendMode; float sceneAlpha; uint refractive; uint held; uint reflectionOnly;
     float clipPlaneA; float clipPlaneB; float clipPlaneC; float clipPlaneD;
     // Depth of field split, see translucentFocusWeight.
     float focusEnd; float focusScale;
     property float4 clipPlane { get { return float4(clipPlaneA, clipPlaneB, clipPlaneC, clipPlaneD); } } };
 [vk::push_constant] Push gPushConstants HPL_PUSH_CONSTANT_REGISTER;
 
-// Additive refracting glass: lit as standardProbeLit, and its Fresnel is an HDR
-// multiplier.
+// Additive refracting glass, whose Fresnel is an HDR multiplier.
 bool standardLitGlass(uint cfg)
 {
     const uint flags=kMaterialFlagAffectedByLightLevel|kMaterialFlagHasRefraction;
     return (cfg&flags)==flags && gPushConstants.blendMode==kBlendModeAdd;
-}
-
-// Surfaces whose RGB takes the probe's light as retail Lit does. The remaining
-// additive draws and MulX2 keep the scalar light level.
-bool standardProbeLit(uint cfg)
-{
-    return standardLitGlass(cfg)||((cfg&kMaterialFlagAffectedByLightLevel)!=0u&&
-        (gPushConstants.blendMode==kBlendModeAlpha||gPushConstants.blendMode==kBlendModePremulAlpha));
-}
-
-// Light level facing `normal`: the probe's average plus its directional terms,
-// weighted like half-Lambert. The moment is never longer than the integral, so
-// the far side of a single lamp reaches zero without going negative, and the
-// mean over all normals stays the integral.
-float standardLightLevel(uint probe, float3 normal)
-{
-    if (probe == kLightLevelProbeNone) return 1.0f;
-    if (probe == kLightLevelProbePending) return 0.0f;
-    float3 rgb = gLightLevelProbes[probe].irradiance
-               + normal.x * gLightLevelProbes[probe+1u].irradiance
-               + normal.y * gLightLevelProbes[probe+2u].irradiance
-               + normal.z * gLightLevelProbes[probe+3u].irradiance;
-    rgb = select(isfinite(rgb), max(rgb, 0.0f), float3(0));
-    return saturate(linearToSRGB(max(rgb.x, max(rgb.y, rgb.z))));
-}
-
-// Retail Lit evaluates the RGB probe on the geometric world normal. The
-// first two bands of the clamped cosine are 1/4 + (N dot L)/2. Convert
-// Lambertian irradiance to authored linear units before blend encoding.
-float3 standardSurfaceLighting(uint probe, float3 normal)
-{
-    if (probe == kLightLevelProbeNone) return float3(1);
-    if (probe == kLightLevelProbePending) return float3(0);
-    float3 integral = gLightLevelProbes[probe].irradiance;
-    float3 moment = normal.x * gLightLevelProbes[probe+1u].irradiance
-                  + normal.y * gLightLevelProbes[probe+2u].irradiance
-                  + normal.z * gLightLevelProbes[probe+3u].irradiance;
-    float3 lit = (0.25f * integral + 0.5f * moment) * (kSceneRadianceUnit / 3.14159265f);
-    return select(isfinite(lit), max(lit, 0.0f), float3(0));
 }
 
 float3 safeN(float3 x, float3 fallback)
@@ -145,106 +103,35 @@ bool standardTranslucentLitDiffuse(TranslucentMaterial m)
 // this frame (cStandardTranslucentPass::SetLightGrid).
 static const uint kTransPushLightGrid=1u<<8u;
 static const uint kTransPushCascadeLights=1u<<9u; // the cascades' lists instead
-// Packed grid light id: top 2 bits type, low 30 bits slot (Scene.slang
-// packLightId; same constants as StandardLightResolve.h).
-static const uint kTransLightSlotBits=30u;
-static const uint kTransLightTypePoint=0u;
-static const uint kTransLightTypeSpot=1u;
-static const uint kTransLightTypeArea=2u;
+uint transLightGrid()
+{
+    return (gPushConstants.reflectionOnly&kTransPushCascadeLights)!=0u?kStandardLightGridCascades
+          :(gPushConstants.reflectionOnly&kTransPushLightGrid)!=0u?kStandardLightGridWorld:kStandardLightGridNone;
+}
 
-#define TRANS_SHADE_LIGHT(l) \
-    if((l).radius>0.0f&&(l).sample(p,footprint,ls)) \
+public struct TransDiffuseSink:IStandardLightSink
+{
+    float3 irradiance;
+    float3 n;
+    float3 V;
+    [mutating] public void add(LightSample ls,bool casts,uint sun,float3 peak)
+    {
         irradiance+=ls.Li*max(dot(n,ls.dir),0.0f)*evalDiffuseDemodulated(n,V,ls.dir,kDefaultDiffuseRoughness);
+    }
+};
 
 float3 transLighting(float3 p,float3 n,float footprint)
 {
-    float3 V=safeN(gPerFrame.posW-p,n);
-    float3 irradiance=float3(0);
-    LightSample ls;
+    TransDiffuseSink sink;
+    sink.irradiance=float3(0);
+    sink.n=n;
+    sink.V=safeN(gPerFrame.posW-p,n);
     // Debug bit 3 (cost probe): no direct light at all.
-    const bool noDirect=((gPushConstants.reflectionOnly>>1)&8u)!=0u;
-    // Local lights through the frame's light grid, as the opaque resolve does:
-    // only the lights whose reach touches this cell. A saturated cell, or a
-    // point outside the grid, takes every light, so the sum is exact.
-    const int3 gridCell=gridCellPos(p,gPerFrame.lightGridOriginW,kLightGridUnit);
-    bool useGrid=(gPushConstants.reflectionOnly&kTransPushLightGrid)!=0u&&
-                 gridCellValid(gridCell,kLightGridDim);
-    uint gridFlat=0u,gridCount=0u;
-    if(useGrid)
-    {
-        gridFlat=gridFlattenCellIndex(gridCell,kLightGridDim);
-        const uint packed=BINDLESS_LIGHT_GRID_COUNT(gridFlat);
-        gridCount=min(lightGridUnpackCount(packed),kLightsPerCellMax);
-        useGrid=!lightGridUnpackSaturated(packed);
-    }
-    const bool cascadeLists=(gPushConstants.reflectionOnly&kTransPushCascadeLights)!=0u;
-    RcLightList cascadeList={};
-    if(cascadeLists)
-    {
-        cascadeList=rcLightList(p,0u);
-        gridCount=cascadeList.count;
-        useGrid=!cascadeList.full;
-    }
-    if(noDirect)
-    {
-    }
-    else if(useGrid)
-    {
-        for(uint k=0u;k<gridCount;++k)
-        {
-            uint slot,type;
-            if(cascadeLists)
-            {
-                // An index over points, spots, areas.
-                const uint index=cascadeList.at(k);
-                const uint np=gPerFrame.pointLightCount,ns=gPerFrame.spotLightCount;
-                type=index<np?kTransLightTypePoint:index<np+ns?kTransLightTypeSpot:kTransLightTypeArea;
-                slot=index-(index<np?0u:index<np+ns?np:np+ns);
-            }
-            else
-            {
-                const uint id=BINDLESS_LIGHT_GRID_LIST(gridFlat*kLightsPerCellMax+k);
-                slot=id&((1u<<kTransLightSlotBits)-1u);
-                type=id>>kTransLightSlotBits;
-            }
-            if(type==kTransLightTypePoint){PointLight l=gPointLights[slot];TRANS_SHADE_LIGHT(l)}
-            else if(type==kTransLightTypeSpot){SpotLight l=gSpotLights[slot];TRANS_SHADE_LIGHT(l)}
-            else if(type==kTransLightTypeArea){RectLight l=gAreaLights[slot];TRANS_SHADE_LIGHT(l)}
-        }
-    }
-    else
-    {
-    for(uint i=0u;i<gPerFrame.pointLightCount;i++)
-    {
-        PointLight l=gPointLights[i];
-        if(l.radius>0.0f&&l.sample(p,footprint,ls))
-            irradiance+=ls.Li*max(dot(n,ls.dir),0.0f)*evalDiffuseDemodulated(n,V,ls.dir,kDefaultDiffuseRoughness);
-    }
-    for(uint i=0u;i<gPerFrame.spotLightCount;i++)
-    {
-        SpotLight l=gSpotLights[i];
-        if(l.radius>0.0f&&l.sample(p,footprint,ls))
-            irradiance+=ls.Li*max(dot(n,ls.dir),0.0f)*evalDiffuseDemodulated(n,V,ls.dir,kDefaultDiffuseRoughness);
-    }
-    for(uint i=0u;i<gPerFrame.areaLightCount;i++)
-    {
-        RectLight l=gAreaLights[i];
-        if(l.radius>0.0f&&l.sample(p,footprint,ls))
-            irradiance+=ls.Li*max(dot(n,ls.dir),0.0f)*evalDiffuseDemodulated(n,V,ls.dir,kDefaultDiffuseRoughness);
-    }
-    }
-    // Directional lights reach everywhere and are not binned in the grid.
-    for(uint i=0u;i<gPerFrame.directionalLightCount&&!noDirect;i++)
-    {
-        DirectionalLight l=gDirectionalLights[i];
-        if(l.radius>0.0f&&l.sample(p,footprint,ls))
-            irradiance+=ls.Li*max(dot(n,ls.dir),0.0f)*evalDiffuseDemodulated(n,V,ls.dir,kDefaultDiffuseRoughness);
-    }
+    if(((gPushConstants.reflectionOnly>>1)&8u)==0u)
+        standardGatherLights(sink,p,footprint,transLightGrid());
     // Indirect: shared world-space irradiance, in the same demodulated units.
-    irradiance+=rcIndirect(p,n);
-    return irradiance;
+    return sink.irradiance+rcIndirect(p,n);
 }
-#undef TRANS_SHADE_LIGHT
 
 float fresnel(float e,float bias,float power,uint cfg)
 {
@@ -368,23 +255,27 @@ float4 psMain(V v):SV_TARGET0
     if(litDiffuse)
         source.rgb*=transLighting(p,n,footprint)*max(m.litDiffuseScale,0.0f);
     float ll=1.0f;
-    float3 probeLight=float3(1);
+    float3 surfaceLight=float3(1);
     const bool selfLit=(cfg&kMaterialFlagSelfLitDiffuse)!=0u;
-    if (standardProbeLit(cfg)&&!litDiffuse)
+    if ((cfg&kMaterialFlagAffectedByLightLevel)!=0u&&!litDiffuse)
     {
-        probeLight=standardSurfaceLighting(gPushConstants.lightProbeIndex,safeN(v.n,n));
-        if(!selfLit)source.rgb*=probeLight;
-    }
-    else if ((cfg&kMaterialFlagAffectedByLightLevel)!=0u&&!litDiffuse)
-    {
-        probeLight=float3(standardLightLevel(gPushConstants.lightProbeIndex,safeN(v.n,n)));
-        if(!selfLit)ll=probeLight.x;
+        // Retail lights the body and the reflection with the same linear RGB.
+        // The multiplying modes take only its hue, and fade to neutral in the dark.
+        surfaceLight=standardSurfaceLight(p,safeN(v.n,n),gPushConstants.held!=0u,footprint,transLightGrid());
+        if(selfLit){}
+        else if(gPushConstants.blendMode==kBlendModeMul||gPushConstants.blendMode==kBlendModeMulX2)
+        {
+            const float scale=max(surfaceLight.x,max(surfaceLight.y,surfaceLight.z))+1.0e-2f;
+            source.rgb*=surfaceLight/scale;
+            ll=min(scale*8.0f,1.0f);
+        }
+        else source.rgb*=surfaceLight;
     }
     float3 env;float envReflectMul;
     const bool hasEnvironment=standardTranslucentEnvironment(v,m,cfg,n,env,envReflectMul);
-    // SOMA lights the reflection with the object's light probe
+    // SOMA lights the reflection with the light on the object
     // (vReflectionColor.xyz *= vEnvMapLit): a dark room dims its glass.
-    env*=probeLight;
+    env*=surfaceLight;
     const float focus=(cfg&kMaterialFlagIgnoresDepthOfField)!=0u?1.0f
         :translucentFocusWeight(-v.viewPos.z,gPushConstants.focusEnd,gPushConstants.focusScale);
     if((gPushConstants.reflectionOnly&1u)!=0u)

@@ -73,12 +73,15 @@ public:
               const RIProgram::DescriptorBinding &fogBinding,
               const Scope &scope);
 
-  // Borrowed from the renderer: the light level of AffectedByLightLevel
-  // materials. Null draws them at full level.
-  void SetLightLevelProbes(class cStandardLightLevelProbes *probes) { m_lightLevelProbes = probes; }
+  // The frame's cascades, or null when they were not recorded: then
+  // AffectedByLightLevel materials draw at full level.
+  void SetIndirectLighting(struct StandardRadianceCascadeTargets *gi) { m_rcTargets = gi; }
+  // Which lists hold the lights of a cell this frame.
+  void SetLightGrid(eStandardLightGrid grid) { m_lightGrid = grid; }
 
 private:
-  class cStandardLightLevelProbes *m_lightLevelProbes = nullptr;
+  struct StandardRadianceCascadeTargets *m_rcTargets = nullptr;
+  eStandardLightGrid m_lightGrid = eStandardLightGrid_None;
   cGraphics *mpGraphics;
   cResources *mpResources;
   std::shared_ptr<RIProgram> m_program;

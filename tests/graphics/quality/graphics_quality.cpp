@@ -1,7 +1,6 @@
 // Overall quality levels and the shadow passes each traced-shadow level runs.
 #include "graphics/VisibilityWatch.h"
 #include "graphics/GraphicsQuality.h"
-#include "graphics/LightProbeSchedule.h"
 #include "utest.h"
 
 using namespace hpl;
@@ -94,58 +93,6 @@ UTEST(VisibilityWatch, HiddenFramesMustBeConsecutive) {
   EXPECT_TRUE(hidden());
   frame(130, false); // a long pause
   EXPECT_FALSE(hidden());
-}
-
-namespace {
-// Runs the schedule one frame and marks what it picked, as the renderer does.
-std::vector<uint32_t> MeasureProbes(std::vector<LightProbeCandidate> &probes, uint64_t frame) {
-  std::vector<LightProbeCandidate> scratch = probes;
-  std::vector<uint32_t> picked;
-  SelectLightProbes(scratch, picked);
-  for (uint32_t i : picked) {
-    probes[i].answered = true;
-    probes[i].measuredFrame = frame;
-  }
-  return picked;
-}
-} // namespace
-
-UTEST(LightProbeSchedule, NewProbesFirstWithoutTheRest) {
-  std::vector<LightProbeCandidate> probes;
-  for (uint32_t i = 0; i < 40; ++i)
-    probes.push_back({i, 10 + i, i != 7 && i != 30, i >= 20});
-  const auto picked = MeasureProbes(probes, 100);
-  ASSERT_EQ(picked.size(), size_t(2 + 5 + 1)); // new, 19 seen / 4, 19 hidden / 32
-  EXPECT_EQ(picked[0] + picked[1], 37u);
-  EXPECT_EQ(picked[2], 0u);
-  EXPECT_EQ(picked[7], 20u);
-  std::vector<LightProbeCandidate> none;
-  EXPECT_TRUE(MeasureProbes(none, 1).empty());
-}
-
-UTEST(LightProbeSchedule, EveryProbeGetsItsTurn) {
-  std::vector<LightProbeCandidate> probes;
-  for (uint32_t i = 0; i < 101; ++i)
-    probes.push_back({i, 0, false, i >= 37});
-  MeasureProbes(probes, 1);
-  for (uint64_t frame = 2; frame < 200; ++frame) {
-    const auto picked = MeasureProbes(probes, frame);
-    EXPECT_EQ(picked.size(), size_t(10 + 2)); // 37 / 4 and 64 / 32, rounded up
-    if (frame < 40)
-      continue;
-    for (const LightProbeCandidate &probe : probes)
-      EXPECT_LT(frame - probe.measuredFrame,
-                uint64_t(probe.hidden ? kLightProbeHiddenRounds : kLightProbeRounds));
-  }
-}
-
-UTEST(LightProbeSchedule, ComingIntoViewGoesFirst) {
-  std::vector<LightProbeCandidate> probes;
-  for (uint32_t i = 0; i < 16; ++i)
-    probes.push_back({i, i < 15 ? 100u + i % 4u : 80u, true, i == 15});
-  probes[15].hidden = false;
-  const auto picked = MeasureProbes(probes, 104);
-  EXPECT_EQ(picked[0], 15u);
 }
 
 UTEST(GraphicsQuality, AutoDetect) {

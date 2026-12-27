@@ -33,7 +33,6 @@
 #include "graphics/StandardDepthOfFieldPass.h"
 #include "graphics/StandardEnvironmentPass.h"
 #include "graphics/StandardHaloPass.h"
-#include "graphics/StandardLightLevelProbes.h"
 #include "graphics/StandardMeshDecalStreams.h"
 #include "graphics/StandardShadowCull.h"
 #include "graphics/StandardTranslucentPass.h"
@@ -286,7 +285,6 @@ cStandardRenderer::cStandardRenderer(cGraphics *apGraphics,
   m_translucent =
       std::make_unique<cStandardTranslucentPass>(mpGraphics, apResources);
   m_water = std::make_unique<cStandardWaterPass>(mpGraphics, apResources);
-  m_lightLevelProbes = std::make_unique<cStandardLightLevelProbes>(mpGraphics);
   m_ambientOcclusion =
       std::make_unique<cStandardAmbientOcclusionPass>(mpGraphics, apResources);
   m_depthOfField =
@@ -691,11 +689,6 @@ bool cStandardRenderer::LoadData() {
     return false;
   if (!loadPass(m_water && m_water->LoadData(), "water"))
     return false;
-  // Optional: without it AffectedByLightLevel materials draw at full level.
-  if (m_lightLevelProbes && m_lightLevelProbes->Init()) {
-    m_translucent->SetLightLevelProbes(m_lightLevelProbes.get());
-    m_particles->SetLightLevelProbes(m_lightLevelProbes.get());
-  }
   if (!loadPass(m_occlusionCull && m_occlusionCull->LoadData(),
                 "occlusion cull"))
     return false;
@@ -887,12 +880,6 @@ void cStandardRenderer::DestroyData() {
   }
   m_aoFallbackView = {};
   m_aoFallbackTexture = {};
-  if (m_translucent)
-    m_translucent->SetLightLevelProbes(nullptr);
-  if (m_particles)
-    m_particles->SetLightLevelProbes(nullptr);
-  if (m_lightLevelProbes)
-    m_lightLevelProbes->Dispose();
   if (m_hiZ)
     m_hiZ->DestroyData();
   m_hiZLoaded = false;
@@ -2783,7 +2770,6 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     rcInputs.frustum = apFrustum;
     rcInputs.world = apWorld;
     rcInputs.frameBinding = frameBinding;
-    rcInputs.lightLevelProbes = m_lightLevelProbes.get();
     rcInputs.quality = userSettings.quality;
     rcInputs.gameplayProbes = mainView;
     radianceCascadesRecorded = m_radianceCascades->Record(
@@ -2824,10 +2810,10 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         gridBindings.size(), VK_PIPELINE_BIND_POINT_COMPUTE);
     cmd->dispatch(&mpGraphics->device, (kLightGridCellCount + 63u) / 64u, 1u,
                   1u);
-    // binLights writes are read by the resolve's fragment shader.
+    // binLights writes are read by the resolve and the particles' vertex shader.
     cmd->vk_d3d12_memoryBarrier({RI_RESOURCE_STATE_STORAGE_WRITE,
                                  RI_RESOURCE_STATE_STORAGE_READ,
-                                 RI_STAGE_COMPUTE, RI_STAGE_FRAGMENT});
+                                 RI_STAGE_COMPUTE, RI_STAGE_ALL_GRAPHICS});
     lightGrid = eStandardLightGrid_World;
   }
 
@@ -3045,6 +3031,10 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     if (m_translucent) {
       m_translucent->SetIndirectLighting(giForPasses);
       m_translucent->SetLightGrid(lightGrid);
+    }
+    if (m_particles) {
+      m_particles->SetIndirectLighting(giForPasses);
+      m_particles->SetLightGrid(lightGrid);
     }
     if (m_water)
       m_water->SetIndirectLighting(giForPasses);

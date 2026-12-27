@@ -12,6 +12,8 @@ import MaterialRaster;
 import Fog;
 import BlendModes;
 import TranslucentFade;
+import StandardLighting;
+import StandardLightLevel;
 
 [vk::binding(0, 2)] Texture2D<float> standardSceneDepth;
 // Refraction source, shared with the mesh translucent pass. The pass copies
@@ -19,8 +21,6 @@ import TranslucentFade;
 // everything drawn before that emitter.
 [vk::binding(1, 2)] Texture2D<float4> sceneColorInput;
 [vk::binding(2, 2)] SamplerState sceneColorSampler;
-// One physical probe per AffectedByLightLevel emitter (cStandardLightLevelProbes).
-[vk::binding(80, 2)] StructuredBuffer<LightProbeResult> gLightLevelProbes;
 
 struct StandardParticleVertex
 {
@@ -28,6 +28,7 @@ struct StandardParticleVertex
     float2 uv : TEXCRD;
     float4 color : COLOR;
     nointerpolation uint objectId : OBJECTID;
+    nointerpolation float lightLevel : LIGHTLEVEL; // of the whole emitter
     float4 positionH : SV_POSITION;
 };
 
@@ -35,8 +36,6 @@ struct StandardParticlePushConstants
 {
     uint blendMode;
     float sceneAlpha;
-    // gLightLevelProbes index, or kLightLevelProbeNone / kLightLevelProbePending.
-    uint lightProbeIndex;
     // Material DepthTest; zero skips the soft-depth fade (legacy nodepth sprites).
     // Nonzero: compose against sceneColorInput and replace the target, except
     // Mul, which blends by the diffuse alpha.
@@ -44,6 +43,13 @@ struct StandardParticlePushConstants
     uint environment;
     float focusEnd;
     float focusScale;
+    // Emitter centre, where its light level is measured. Scalars only: a float3
+    // would be 16-aligned on some backends.
+    float centreX;
+    float centreY;
+    float centreZ;
+    uint lightGrid; // kStandardLightGrid*
+    uint measureLight; // nonzero: AffectedByLightLevel
 };
 
 [vk::push_constant]
@@ -84,6 +90,12 @@ StandardParticleVertex vsMain(uint vertexId : SV_VertexID,
         result.color.a *= particleAngleFade(object, vertexId, position,
                                             mul(gPerFrame.viewMat, object.modelMat), result.viewPos);
     result.objectId = instanceId;
+    // Not interpolated: a triangle reads its first vertex, so only that one
+    // measures. The draw is a triangle list pulled by vertexId.
+    result.lightLevel = gPushConstants.measureLight != 0u && vertexId % 3u == 0u
+        ? standardEmitterLightLevel(float3(gPushConstants.centreX, gPushConstants.centreY,
+                                           gPushConstants.centreZ), gPushConstants.lightGrid)
+        : 1.0f;
     result.positionH = mul(gPerFrame.projMat, viewPosition);
     return result;
 }
@@ -176,18 +188,7 @@ float4 psMain(StandardParticleVertex input) : SV_TARGET
     // Fog tints the prepared source per blend mode (translucentApplyFog).
     float opacity = gPushConstants.sceneAlpha *
                     saturate(material.particleOpacityScale);
-    float lightLevel = 1.0f;
-    uint probe = gPushConstants.lightProbeIndex;
-    if ((material.materialConfig & kMaterialFlagAffectedByLightLevel) != 0u &&
-        probe != kLightLevelProbeNone)
-    {
-        // Retail GetLightLevelAtBV: luminance of the light reaching the
-        // emitter, each light's distance term halved.
-        float3 rgb = probe == kLightLevelProbePending ? float3(0) : gLightLevelProbes[probe].irradiance;
-        rgb = select(isfinite(rgb), max(rgb, 0.0f), float3(0));
-        lightLevel = saturate(0.5f * dot(rgb, float3(0.2126f, 0.7153f, 0.0721f)));
-    }
-    lightLevel *= max(material.particleBrightnessScale, 0.0f);
+    float lightLevel = input.lightLevel * max(material.particleBrightnessScale, 0.0f);
 
     if (!particleContributes(gPushConstants.blendMode, source, opacity, lightLevel))
         discard;
