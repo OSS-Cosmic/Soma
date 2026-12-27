@@ -56,6 +56,13 @@ namespace hpl {
 		void SetBarnDoorLength(float afX){ mfBarnDoorLength = afX; }
 		inline float GetBarnDoorLength() const { return mfBarnDoorLength; }
 
+		// Beam Spread in radians. 0 = an ordinary area light. Above 0 the panel shines
+		// like a window with a sun behind it: parallel light that does not fade with
+		// the square of the distance, its edge softened by this angle (at most 45°).
+		// Barn doors and the emission profile do not apply then.
+		void SetBeamSpread(float afX){ mfBeamSpread = afX; }
+		inline float GetBeamSpread() const { return mfBeamSpread; }
+
 		void SetDisk(bool disk) { mbDisk = disk; }
 		bool IsDisk() const { return mbDisk; }
 
@@ -68,6 +75,7 @@ namespace hpl {
 		float mfHeight;
 		float mfBarnDoorAngle;
 		float mfBarnDoorLength;
+		float mfBeamSpread = 0.0f;
 	};
 
 };

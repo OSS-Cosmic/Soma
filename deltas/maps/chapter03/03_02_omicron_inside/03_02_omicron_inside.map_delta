@@ -589,16 +589,6 @@
     <Remove Category="Entities" ID="352331287" Name="SpotLight_12" />
     <Remove Category="Entities" ID="352331329" Name="SpotLight_13" />
     <Remove Category="Entities" ID="352331330" Name="SpotLight_14" />
-    <Remove Category="Entities" ID="352331839" Name="PointLight_228" />
-    <Remove Category="Entities" ID="352331840" Name="PointLight_229" />
-    <Remove Category="Entities" ID="352331841" Name="PointLight_230" />
-    <Remove Category="Entities" ID="352331842" Name="PointLight_231" />
-    <Remove Category="Entities" ID="352331843" Name="PointLight_232" />
-    <Remove Category="Entities" ID="352331844" Name="PointLight_233" />
-    <Remove Category="Entities" ID="352331845" Name="PointLight_234" />
-    <Remove Category="Entities" ID="352331846" Name="PointLight_235" />
-    <Remove Category="Entities" ID="352331847" Name="PointLight_236" />
-    <Remove Category="Entities" ID="352331848" Name="PointLight_237" />
     <Remove Category="Entities" ID="352331962" Name="PointLight_238" />
     <Remove Category="Entities" ID="352331963" Name="PointLight_239" />
     <Remove Category="Entities" ID="352331999" Name="PointLight_77" />
@@ -662,6 +652,9 @@
     </Modify>
     <Modify Category="Entities" ID="268438037" Name="desk_lamp_theta_1">
         <SetAttr Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268438909" Name="desk_lamp_1">
+        <SetAttr Filename="entities/station/lamp/desk_lamp/desk_lamp_cylinder.ent" />
     </Modify>
     <Modify Category="Entities" ID="268439467" Name="robothall_lamp_3">
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
@@ -996,27 +989,35 @@
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268442681" Name="containment_cube_spot_8">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/spot_small_red_spotlight.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268442683" Name="containment_cube_spot_5">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/spot_small_red_spotlight.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268442685" Name="containment_cube_spot_7">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/spot_small_red_spotlight.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268442686" Name="containment_cube_spot_6">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/spot_small_red_spotlight.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268442688" Name="containment_cube_spot_2">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/spot_small_red_spotlight.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268442689" Name="containment_cube_spot_3">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/spot_small_red_spotlight.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268442691" Name="containment_cube_spot_1">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/spot_small_red_spotlight.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268442692" Name="containment_cube_spot_4">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/spot_small_red_spotlight.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268442694" Name="ContainmentLamp_16">
@@ -1343,6 +1344,24 @@
     <Modify Category="Entities" ID="268445830" Name="corridor_lockdown_lights_381_lower">
         <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube.ent" />
         <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268445847" Name="corridor_lockdown_lights_38_7941">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268445848" Name="corridor_lockdown_lights_38_7942">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268445849" Name="corridor_lockdown_lights_38_7943">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268445850" Name="corridor_lockdown_lights_38_7944">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268445851" Name="corridor_lockdown_lights_38_7945">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268445852" Name="corridor_lockdown_lights_38_7946">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube.ent" />
     </Modify>
     <Modify Category="Entities" ID="268445853" Name="corridor_lockdown_lights_39_mid">
         <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube.ent" />
@@ -2243,7 +2262,7 @@
         <SetVar Name="EffectBrightnessMul" Value="1" />
     </Modify>
     <Modify Category="Entities" ID="352321685" Name="SpotLight_49">
-        <SetAttr Brightness="50" NearClipPlane="0.2" Radius="14.25" WorldPos="-5 -1.75 11.75" />
+        <SetAttr Brightness="3" FOV="1.5708" Gobo="" NearClipPlane="0.2" Radius="14.25" WorldPos="-4.33523 -1.75 12.068" />
     </Modify>
     <Modify Category="Entities" ID="352322257" Name="wall_medium_60">
         <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked.ent" />
@@ -2352,18 +2371,23 @@
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="352325091" Name="diveroom_lamp_9">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight.ent" />
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="352325096" Name="diveroom_lamp_10">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight.ent" />
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="352325097" Name="diveroom_lamp_11">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight.ent" />
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="352325098" Name="diveroom_lamp_12">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight.ent" />
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="352325099" Name="diveroom_lamp_13">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="352325124" Name="diveroom_alwayson_lamp_16">
@@ -2809,6 +2833,7 @@
         <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked.ent" />
     </Modify>
     <Modify Category="Entities" ID="352331961" Name="desk_lamp_2">
+        <SetAttr Filename="entities/station/lamp/desk_lamp/desk_lamp_cylinder.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="352331983" Name="scanroom_lamp_1">
@@ -2834,5 +2859,6 @@
         <Billboard Name="Billboard_170" WorldPos="-148 14.06 -182.25" Rotation="0 0 0" BillboardType="Point" MaterialFile="" IsHalo="false" BillboardSize="1 1" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="1" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight="" />
         <Billboard Name="Billboard_171" WorldPos="-146.5 14.06 -180" Rotation="0 0 0" BillboardType="Point" MaterialFile="" IsHalo="false" BillboardSize="1 1" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="1" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight="" />
         <Billboard Name="Billboard_172" WorldPos="-146.5 14.06 -180" Rotation="0 0 0" BillboardType="Point" MaterialFile="" IsHalo="false" BillboardSize="1 1" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="1" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight="" />
+        <AreaLight Name="Skylight_Hub" WorldPos="1.5 17.9 24" Rotation="0 0 -1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="100" Radius="60" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.423355 0.699219 0.589304 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="9" SourceHeight="9" BarnDoorAngle="0.785398" BarnDoorLength="0" BeamSpread="0.139626" Disk="true" SourceTexture="" />
     </Add>
 </MapDelta>

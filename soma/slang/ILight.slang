@@ -16,6 +16,7 @@
 
 #include "BindlessAccess.h"
 #include "HostDefinitions.h"
+#include "AreaLightBeam.h"
 import SceneTypes;
 import Underwater;            // light struct fields + kInvalidTextureIndex sentinel
 import bindless;             // gTextures2D, gTexturesCube, gMaterialSampler
@@ -1019,6 +1020,42 @@ public extension RectLight : ILight
 
     float areaScale() { return disk != 0u ? kBrdfPiL * 0.25f : 1.0f; }
 
+    // The part of the panel `l` (toLightLocal) sees up the beam (AreaLightBeam.h).
+    AreaBeam beamAt(float3 l)
+    {
+        float2 q = l.xy * 2.0f / max(float2(width, height), float2(1.0e-6f));
+        return areaBeamAt(l.x, l.y, l.z, length(q), width, height, beamTan, disk != 0u);
+    }
+
+    // sample() for a panel with a Beam Spread: a sun seen through a window. The
+    // intensity is still spread over the panel, but does not fall off with 1/d².
+    bool sampleBeam(float3 shadingPosW, float3 l, float surfaceFootprintW, inout LightSample ls)
+    {
+        AreaBeam beam = beamAt(l);
+        if (!(beam.coverage > 0.0f)) return false;
+        float2 c       = float2(beam.centerX, beam.centerY);
+        float3 toLight = position + right * c.x + up * c.y - shadingPosW;
+        float  dist    = length(toLight);
+        if (dist <= 0.0) return false;
+        float window = lightReachWindow(dist, radius)
+                     * lightMaskFactor(shadingPosW, maskCenter, maskHalfExtent);
+        if (window <= 0.0) return false;
+        float3 srcTex = float3(1.0);
+        if (sourceTextureIndex != kInvalidTextureIndex)
+        {
+            // Projected along the beam, blurred by the part of the panel seen.
+            float2 uv = float2(c.x / width + 0.5, 0.5 - c.y / height);
+            float lodBase = areaLightSourceTexLodBase(surfaceFootprintW,
+                                2.0f * max(beam.halfX, beam.halfY), width, height);
+            srcTex = sampleBindless2DCone(sourceTextureIndex, uv, lodBase).rgb;
+        }
+        float area  = max(width * height * areaScale(), 1.0e-4);
+        ls.Li       = color * (intensity / area) * srcTex * (window * beam.coverage);
+        ls.dir      = toLight / dist;
+        ls.distance = dist;
+        return true;
+    }
+
     float2 samplePlane(BarnRect br, float2 u)
     {
         if (disk != 0u) return concentricDiskSample(u) * float2(width, height) * 0.5f;
@@ -1033,6 +1070,14 @@ public extension RectLight : ILight
     {
         float3 l = toLightLocal(shadingPosW);
         if (l.z <= 0.0) return position;
+        if (beamTan > 0.0f)
+        {
+            // Only the part up the beam, so the penumbra has the spread's width.
+            AreaBeam beam = beamAt(l);
+            float2 o = disk != 0u ? concentricDiskSample(u) : 2.0f * u - 1.0f;
+            return position + right * (beam.centerX + o.x * beam.halfX)
+                            + up    * (beam.centerY + o.y * beam.halfY);
+        }
         BarnRect br = barnClipRect(l, width * 0.5, height * 0.5, barnDoorAngle, barnDoorLength);
         if (!br.valid) return position;                    // fully occluded: aim at the centre
         float2 p = samplePlane(br, u);
@@ -1062,6 +1107,7 @@ public extension RectLight : ILight
         float  ly = l.y;
         float  lz = l.z;
         if (lz <= 0.0) return false;                       // behind the emitter
+        if (beamTan > 0.0f) return sampleBeam(shadingPosW, l, surfaceFootprintW, ls);
 
         float hw = width  * 0.5;
         float hh = height * 0.5;
@@ -1148,6 +1194,7 @@ public extension RectLight : ILight
     public bool sampleEmitterDir(float3 x, float3 u, out EmitterSample es)
     {
         es.Le = float3(0.0); es.dir = float3(0, 0, 1); es.distance = 0.0; es.pdfW = 0.0;
+        if (beamTan > 0.0f) return sampleEmitter(x, 0.0, u, es);
         float3 l = toLightLocal(x);
         if (l.z <= 0.0) return false;
         BarnRect br = barnClipRect(l, width * 0.5, height * 0.5, barnDoorAngle, barnDoorLength);
@@ -1170,6 +1217,15 @@ public extension RectLight : ILight
 
     public bool sampleEmitter(float3 x, float surfaceFootprintW, float3 u, out EmitterSample es)
     {
+        if (beamTan > 0.0f)
+        {
+            // A delta, like a directional light: pdfW 0, never hit.
+            es.Le = float3(0.0); es.dir = float3(0, 0, 1); es.distance = 0.0; es.pdfW = 0.0;
+            LightSample ls;
+            if (!sample(x, surfaceFootprintW, ls)) return false;
+            es.Le = ls.Li; es.dir = ls.dir; es.distance = ls.distance;
+            return true;
+        }
         if (!sampleEmitterDir(x, u, es)) return false;
         float3 y = x + es.dir * es.distance;
         float2 p = float2(dot(y - position, right), dot(y - position, up));
@@ -1182,7 +1238,7 @@ public extension RectLight : ILight
     public bool hitEmitter(float3 o, float3 dir, float tMax, out float t, out float3 Le, out float pdfW)
     {
         t = 0.0; Le = float3(0.0); pdfW = 0.0;
-        if (radius <= 0.0) return false;
+        if (radius <= 0.0 || beamTan > 0.0f) return false;
         float denom = dot(dir, normal);
         if (denom >= 0.0) return false;                               // back side: one-sided
         t = dot(position - o, normal) / denom;

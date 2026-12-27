@@ -1,0 +1,91 @@
+<Entity>
+    <EditorSession>
+        <ViewportConfig Enlarged="true" Focused="3">
+            <Viewport CameraPos="0 0 200" CameraTarget="0 0 0" Controller="Ortho" GridHeights="0 0 0" GridPlane="2" LockToGrid="true" Mode="Front" OrthoZoom="7.38839" Renderer="Wireframe" ShowAxes="true" ShowGrid="true"/>
+            <Viewport CameraPos="200 0 0" CameraTarget="0 0 0" Controller="Ortho" GridHeights="0 0 0" GridPlane="0" LockToGrid="true" Mode="Right" OrthoZoom="7.38839" Renderer="Wireframe" ShowAxes="true" ShowGrid="true"/>
+            <Viewport CameraPos="0 200 0" CameraTarget="0 0 0" Controller="Ortho" GridHeights="0 0 0" GridPlane="1" LockToGrid="true" Mode="Top" OrthoZoom="7.38839" Renderer="Wireframe" ShowAxes="true" ShowGrid="true"/>
+            <Viewport CameraPos="0.151832 0.67139 0.861302" CameraTarget="-0.108128 0.206762 0.387952" Controller="Maya" GridHeights="0 0 0" GridPlane="1" LockToGrid="false" Mode="Perspective" Renderer="Shaded" ShowAxes="true" ShowGrid="true"/>
+        </ViewportConfig>
+    </EditorSession>
+    <ModelData>
+        <Entities>
+            <Billboard ID="11" Name="Billboard_1" GUID="31e6fec950347af8" WorldPos="0.139919 0.277113 0.250002" Rotation="0.462974 -1.57045 -0.000219327" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="1.7 0.5" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.01" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="13" Name="Billboard_2" GUID="1745c500e35b4ed4" WorldPos="-0.143843 0.277113 0.250002" Rotation="-0.424315 -1.5708 -0.0211475" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="1.7 0.5" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.01" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="18" Name="Billboard_4" GUID="6206a4b02c95eaa3" WorldPos="0 0.277113 0.250002" Rotation="-1.95552e-07 -1.47844 9.50388e-07" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="1.7 0.5" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.01" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <Billboard ID="20" Name="Billboard_5" GUID="1e148240c2bf5bc6" WorldPos="0 0.277113 0.250002" Rotation="3.14159 -1.37925 -3.14159" BillboardType="FixedAxis" MaterialFile="D:/Work/studio/Frictional Games/PROJECT SVN REPOSITORY/redist/billboards/halo/lampglow_cone01.mat" IsHalo="false" BillboardSize="1.7 0.5" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="0.01" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight=""/>
+            <CylinderLight ID="1000000" Name="CylinderLight_1" WorldPos="0 0.4713 0.26" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="1" Re_Intensity="0.6" Re_Radius="7.72981" Re_SourceRadius="0.028" FalloffMap="" Gobo="" EmissionProfile="entities/station/lamp/desk_lamp/desk_lamp_no_sound_cylinder_CylinderLight_1_3e033db0.dds" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="1 1 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="0.3" FalloffPow="2.1" Re_FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" ShadowExcludeCenter="0.0989925 -0.221312 4.47035e-07" ShadowExcludeSize="0.567113 0.520953 0.248736" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="0.3" CapEnds="true">
+                <EmissionBake>
+                    <Emitter Origin="0 0.4713 0.26" Axis="0 -1 0" Shape="auto" Size="0 0 0" Radius="0.028" Map="auto" PassOnMiss="false" TubeLength="0" EmitEnds="false" ReceiverDistance="0.5" Layers="2"/>
+                    <Optics IOR="1.5" Roughness="0" UseNormalMap="false" NormalStrength="1" Tint="1 1 1" Transmission=""/>
+                    <Bake Mode="Profile" With="" Size="32" Samples="2" SpotFov="0" Aspect="0" Circular="false"/>
+                    <Faces>
+                        <Rule SubMesh="*" Role="IllumMask" Threshold="0.3"/>
+                    </Faces>
+                </EmissionBake>
+            </CylinderLight>
+        </Entities>
+        <Mesh Filename="entities/station/lamp/desk_lamp/desk_lamp.dae">
+            <SubMesh ID="0" Name="Mesh__2_" GUID="e229a65ede1e7d4e" WorldPos="0 0 0" Rotation="0 0 0" Scale="1 1 1" SubMeshID="0" Tag="" Active="true" Material=""/>
+        </Mesh>
+        <Bones/>
+        <Shapes>
+            <BodyShape ID="1" Name="Shape_1" GUID="5d1c59bfe33251d3" WorldPos="9.83145e-07 0.0234072 0.0388712" Rotation="-2.26932e-07 4.27747e-11 1.30512e-07" Scale="0.229888 0.0469427 0.19564" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 -0.22582 -0.0438773" RelativeRotation="0 -0 0" RelativeScale="0.229888 0.0469427 0.19564"/>
+            <BodyShape ID="2" Name="Shape_2" GUID="519d773d1c3d410c" WorldPos="9.67297e-07 0.144803 -0.0567683" Rotation="-0.385972 4.27747e-11 1.30512e-07" Scale="0.0736835 0.230432 0.0309246" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 -0.104423 -0.139517" RelativeRotation="-0.385972 -0 0" RelativeScale="0.0736835 0.230432 0.0309246"/>
+            <BodyShape ID="3" Name="Shape_3" GUID="dc1fca8277bd3a2c" WorldPos="9.38362e-07 0.366515 -0.0215493" Rotation="0.624386 4.27747e-11 1.30512e-07" Scale="0.0327513 0.230432 0.0309246" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0.117289 -0.104298" RelativeRotation="0.624386 -0 0" RelativeScale="0.0327513 0.230432 0.0309246"/>
+            <BodyShape ID="4" Name="Shape_4" GUID="e958ad6c46da8d57" WorldPos="9.52722e-07 0.256467 -0.0846525" Rotation="-2.26932e-07 4.27747e-11 1.30512e-07" Scale="0.0720724 0.0469427 0.0553782" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0.00724056 -0.167401" RelativeRotation="0 -0 0" RelativeScale="0.0720724 0.0469427 0.0553782"/>
+            <BodyShape ID="5" Name="Shape_5" GUID="e147d07aea872476" WorldPos="9.24886e-07 0.469804 0.0675736" Rotation="-2.26932e-07 4.27747e-11 1.30512e-07" Scale="0.0720724 0.0528914 0.0553782" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0.220578 -0.0151748" RelativeRotation="0 -0 0" RelativeScale="0.0720724 0.0528914 0.0553782"/>
+            <BodyShape ID="6" Name="Shape_6" GUID="ad3a85a553c32a57" WorldPos="9.24209e-07 0.475046 0.250149" Rotation="-2.26932e-07 4.27747e-11 1.30512e-07" Scale="0.150952 0.0541582 0.379644" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0.22582 0.167401" RelativeRotation="0 -0 0" RelativeScale="0.150952 0.0541582 0.379644"/>
+        </Shapes>
+        <Bodies>
+            <Body ID="8" Name="Body_1" GUID="c7a697f30e29d4ee" WorldPos="9.53674e-07 0.249227 0.0827484" Rotation="-2.26932e-07 4.27747e-11 1.30512e-07" Scale="1 1 1" Tag="" Active="true" Material="Metal Compact" Mass="5" AngularDamping="0.1" LinearDamping="0.1" MaxAngularSpeed="20" MaxLinearSpeed="20" BuoyancyDensityMul="1" BlocksSound="false" ContinuousCollision="true" CanAttachCharacter="false" PushedByCharacterGravity="false" CollideCharacter="true" CollideNonCharacter="true" Volatile="false" UseSurfaceEffects="true" HasGravity="true">
+                <Children>
+                    <Child ID="0"/>
+                </Children>
+                <Shape ID="3"/>
+                <Shape ID="5"/>
+                <Shape ID="6"/>
+                <Shape ID="4"/>
+                <Shape ID="2"/>
+                <Shape ID="1"/>
+            </Body>
+        </Bodies>
+        <Joints/>
+        <Animations/>
+    </ModelData>
+    <UserDefinedVariables EntityType="Prop_Lamp">
+        <Var Name="Health" Value="100"/>
+        <Var Name="Toughness" Value="0"/>
+        <Var Name="BlocksLineOfSight" Value="true"/>
+        <Var Name="MaxInteractDistance" Value="0"/>
+        <Var Name="MainPhysicsBody" Value=""/>
+        <Var Name="CustomScriptFile" Value=""/>
+        <Var Name="CustomScriptClass" Value=""/>
+        <Var Name="EventTag" Value=""/>
+        <Var Name="ShowMesh" Value="true"/>
+        <Var Name="DissolveOnDestruction" Value="false"/>
+        <Var Name="DissolveTime" Value="1.0"/>
+        <Var Name="EffectsOnSound" Value="Entities_Urban/lamp/generic_INT/switch_on_off"/>
+        <Var Name="EffectsOffSound" Value="Entities_Urban/lamp/generic_INT/switch_on_off"/>
+        <Var Name="EffectsOnTime" Value="0.25"/>
+        <Var Name="EffectsOffTime" Value="0.25"/>
+        <Var Name="ShowHints" Value="true"/>
+        <Var Name="StaticMoveCheckCollision" Value="false"/>
+        <Var Name="StaticMoveStartSound" Value=""/>
+        <Var Name="StaticMoveStopSound" Value=""/>
+        <Var Name="StaticMoveLoopSound" Value=""/>
+        <Var Name="BreakActive" Value="false"/>
+        <Var Name="BreakOnlyOnMainBody" Value="false"/>
+        <Var Name="BreakDestroyJoints" Value="false"/>
+        <Var Name="BreakMinEnergy" Value="100"/>
+        <Var Name="BreakEntity" Value=""/>
+        <Var Name="BreakEntityAlignBody" Value=""/>
+        <Var Name="BreakSound" Value=""/>
+        <Var Name="BreakParticleSystem" Value=""/>
+        <Var Name="BreakImpulse" Value="4"/>
+        <Var Name="RandomizeAnimationStart" Value="true"/>
+        <Var Name="LifeLength" Value="0"/>
+        <Var Name="DissolveDuringLifeDecrease" Value="true"/>
+        <Var Name="CanBeLitByPlayer" Value="true"/>
+        <Var Name="CanBeGrabbed" Value="false"/>
+    </UserDefinedVariables>
+</Entity>

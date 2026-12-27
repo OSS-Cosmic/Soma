@@ -1,0 +1,16 @@
+<EntDelta Version="1" Target="entities/station/lamp/ceiling_spot_hanging/spot_small_nolight.ent">
+    <Modify Category="Mesh" ID="0" Name="Mesh">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Remove Category="Shapes" ID="1" Name="ShapeCylinder_1" />
+    <Add Category="Shapes">
+        <BodyShape Name="ShapeCylinder_1" WorldPos="-2.38419e-06 -0.0867043 0" Rotation="-1.15992e-08 -1.48147e-09 8.77495e-08" Scale="0.15222 0.184173 0.15222" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="0 0 0" RelativeRotation="0 -0 0" RelativeScale="0.15222 0.184173 0" />
+    </Add>
+    <Modify Category="Bodies" ID="2" Name="Body_1">
+        <SetAttr Active="true" Tag="" />
+        <RemoveAttr Name="BlocksLight" />
+        <RemoveAttr Name="ModStamp" />
+    </Modify>
+</EntDelta>

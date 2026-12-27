@@ -137,6 +137,9 @@ SLANG_PUBLIC struct SpotLight {
 // visible area fraction) and the shadow-ray source sampling, so the beam narrows,
 // dims at its edge, and its penumbra matches. Angle → 90° or length 0 leaves the
 // flaps open (no-op).
+// `beamTan` > 0 (Beam Spread) turns the panel into a window onto a sun: parallel
+// light without the inverse-square falloff (AreaLightBeam.h). Barn doors and the
+// emission profile do not apply then.
 SLANG_PUBLIC struct RectLight {
     SLANG_PUBLIC uint  emissionProfileIndex;         // angular transmission cube in light-local coordinates
     SLANG_PUBLIC uint  disk;                         // ellipse inscribed in width x height
@@ -152,6 +155,7 @@ SLANG_PUBLIC struct RectLight {
     SLANG_PUBLIC float radius;                       // attenuation radius (world units); falloff windows to 0 here; 0 ⇒ skip
     SLANG_PUBLIC float barnDoorAngle;                // flap tilt from normal (radians); 90° ⇒ open
     SLANG_PUBLIC float barnDoorLength;               // flap length (world units); 0 ⇒ disabled
+    SLANG_PUBLIC float beamTan;                      // tangent of the Beam Spread; 0 ⇒ an ordinary area light
     SLANG_PUBLIC uint  shadowEnabled;                // 0 or 1 — gate the NEE shadow ray (GetCastShadows)
     SLANG_PUBLIC float prevPower;                    // last frame's power (LightChange.h); 0 ⇒ was dark / hole
     SLANG_PUBLIC float prevRadius;                   // last frame's grid reach; 0 ⇒ was skipped

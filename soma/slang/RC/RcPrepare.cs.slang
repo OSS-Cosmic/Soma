@@ -1,7 +1,7 @@
 #include "../BindlessAccess.h"
 import SceneTypes;
 import bindless;
-import ILight;
+import ILight;                  // also areaBeamTouchesBox (AreaLightBeam.h)
 import Grid;                    // cone / projection cell tests
 #include "RcWork.h"
 #include "RcVoxel.h"
@@ -181,7 +181,7 @@ void rcGridLight(uint i, out float3 pos, out float radius)
 
 // Light i's sphere touches the cell: does its shape? The tests binLights makes
 // (LightGridBuildPass.cs.slang): the mask box, a spot's cone or projection, and
-// the distance to a tube's segment. Conservative.
+// the distance to a tube's segment. Also an area light's beam. Conservative.
 bool rcGridLightShape(uint i, float3 center, float size)
 {
     const float3 halfSize = float3(0.5f*size);
@@ -205,7 +205,9 @@ bool rcGridLightShape(uint i, float3 center, float size)
         return coneIntersectsGridCell(l.position,l.direction,l.cosOuterAngle,int3(0),center,2u,size);
     }
     RectLight l = gAreaLights[i-np-ns];
-    return lightMaskOverlapsBox(center,halfSize,l.maskCenter,l.maskHalfExtent);
+    if (!lightMaskOverlapsBox(center,halfSize,l.maskCenter,l.maskHalfExtent)) return false;
+    return l.beamTan <= 0.0f ||
+        areaBeamTouchesBox(center-l.position,0.5f*size,l.right,l.up,l.normal,l.width,l.height,l.beamTan);
 }
 
 // Conservative light cells, two levels (RcTypes.h "Light lists per world

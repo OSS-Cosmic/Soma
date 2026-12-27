@@ -25,8 +25,11 @@ SHARED_CONST uint kRcRequestGroupsX = 4096u;
 // that holds it and did not overflow; if both did, it takes every light. Outside
 // both, a visible surface takes every light and a ray hit none (RcSplit.h
 // rcShadeHit).
-SHARED_CONST uint kRcLightCapacity = 32u;
-SHARED_CONST uint kRcLightCapacity1 = 64u;
+// Taking every light is exact but very slow, so the capacities hold the densest
+// room known: Omicron's containment hub (03_02), about 59 lights in a 2 m cell
+// and 142 in an 8 m one with its lockdown lights on.
+SHARED_CONST uint kRcLightCapacity = 64u;
+SHARED_CONST uint kRcLightCapacity1 = 160u;
 SHARED_CONST uint kRcLightCells = 4096u; // per level
 SHARED_CONST uint kRcLightLevels = 2u;
 SLANG_PUBLIC inline uint rcLightLevelCapacity(uint level) { return level == 0u ? kRcLightCapacity : kRcLightCapacity1; }

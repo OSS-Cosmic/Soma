@@ -723,6 +723,13 @@ UTEST(StandardRadianceCascades, LightCellLevelsAddressDisjointLists) {
   EXPECT_EQ(rcLightCellAxis(64.0f, camera, 1u), 16);   // outside both
 }
 
+// A cell over its capacity makes every surface in it loop over all the world's
+// lights. The densest cells known (Omicron's containment hub) must fit.
+UTEST(StandardRadianceCascades, LightCellsHoldTheDensestRoom) {
+  EXPECT_GE(rcLightLevelCapacity(0u), 59u);
+  EXPECT_GE(rcLightLevelCapacity(1u), 142u);
+}
+
 // Settled answers: which pixels still trace, and what counts as settled.
 UTEST(StandardRadianceCascades, DirectSettledAnswersAreRetracedEveryPeriod) {
   for (uint tick = 0; tick < 8; ++tick)

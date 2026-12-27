@@ -677,6 +677,8 @@ void cEditorWindowEntityEditBoxLight::AddPropertySetArea(cWidgetTab* apParentTab
 	vPos.y += mpInpAreaBarnDoorAngle->GetSize().y + 5;
 	mpInpAreaBarnDoorLength = CreateInputNumber(vPos, _W("Barn Door Length"), "", apParentTab, 50, 0.1f);
 	vPos.y += mpInpAreaBarnDoorLength->GetSize().y + 5;
+	mpInpAreaBeamSpread = CreateInputNumber(vPos, _W("Beam Spread"), "", apParentTab, 50, 1.0f);
+	vPos.y += mpInpAreaBeamSpread->GetSize().y + 5;
 
 	mpInpAreaSourceTex = CreateInputFile(vPos, _W("Source Texture"), "", apParentTab);
 	mpInpAreaSourceTex->SetInitialPath(mpEditor->GetMainLookUpDir(eDir_Lights));
@@ -914,6 +916,7 @@ void cEditorWindowEntityEditBoxLight::OnUpdate(float afTimeStep)
 		mpInpAreaHeight->SetValue(pLight->GetHeight(), false);
 		mpInpAreaBarnDoorAngle->SetValue(cMath::ToDeg(pLight->GetBarnDoorAngle()), false);
 		mpInpAreaBarnDoorLength->SetValue(pLight->GetBarnDoorLength(), false);
+		mpInpAreaBeamSpread->SetValue(cMath::ToDeg(pLight->GetBeamSpread()), false);
 		mpInpAreaSourceTex->SetValue(cString::To16Char(pLight->GetSourceTexture()), false);
 	}
 	////////////
@@ -1271,6 +1274,11 @@ bool cEditorWindowEntityEditBoxLight::WindowSpecificInputCallback(iEditorInput* 
 	else if(apInput==mpInpAreaBarnDoorLength)
 	{
 		pAction = mpEntity->CreateSetPropertyActionFloat(eLightAreaFloat_BarnDoorLength, mpInpAreaBarnDoorLength->GetValue());
+	}
+	// Beam Spread (UI in degrees, stored in radians)
+	else if(mpInpAreaBeamSpread && apInput==mpInpAreaBeamSpread)
+	{
+		pAction = mpEntity->CreateSetPropertyActionFloat(eLightAreaFloat_BeamSpread, cMath::ToRad(mpInpAreaBeamSpread->GetValue()));
 	}
 	// Directional angular radius (UI in degrees, stored in radians)
 	// Cylinder tube length

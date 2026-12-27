@@ -69,6 +69,7 @@ cEntityWrapperTypeLightArea::cEntityWrapperTypeLightArea() : iEntityWrapperTypeL
 	AddFloat(eLightAreaFloat_SourceHeight, "SourceHeight", 1.0f);
 	AddFloat(eLightAreaFloat_BarnDoorAngle, "BarnDoorAngle", cMath::ToRad(45.0f));
 	AddFloat(eLightAreaFloat_BarnDoorLength, "BarnDoorLength", 0.0f);
+	AddFloat(eLightAreaFloat_BeamSpread, "BeamSpread", 0.0f);
 	AddBool(eLightAreaBool_Disk, "Disk", false);
 	AddString(eLightAreaStr_SourceTexture, "SourceTexture");
 }
@@ -162,6 +163,9 @@ bool cEntityWrapperLightArea::SetProperty(int alPropID, const float& afX)
 	case eLightAreaFloat_BarnDoorLength:
 		SetBarnDoorLength(afX);
 		break;
+	case eLightAreaFloat_BeamSpread:
+		SetBeamSpread(afX);
+		break;
 	default:
 		return iEntityWrapperLight::SetProperty(alPropID, afX);
 	}
@@ -198,6 +202,9 @@ bool cEntityWrapperLightArea::GetProperty(int alPropID, float& afX)
 		break;
 	case eLightAreaFloat_BarnDoorLength:
 		afX = GetBarnDoorLength();
+		break;
+	case eLightAreaFloat_BeamSpread:
+		afX = GetBeamSpread();
 		break;
 	default:
 		return iEntityWrapperLight::GetProperty(alPropID, afX);
@@ -258,6 +265,15 @@ void cEntityWrapperLightArea::SetBarnDoorLength(float afX)
 
 //---------------------------------------------------------------------------
 
+void cEntityWrapperLightArea::SetBeamSpread(float afX)
+{
+	mfBeamSpread = afX;
+
+	((cLightArea*)mpEngineEntity->GetEntity())->SetBeamSpread(mfBeamSpread);
+}
+
+//---------------------------------------------------------------------------
+
 void cEntityWrapperLightArea::SetSourceTexture(const tString& asTexture)
 {
 	Image* pTex = NULL;
@@ -286,6 +302,32 @@ void cEntityWrapperLightArea::DrawLightTypeSpecific(cEditorWindowViewport* apVie
 
 	cVector3f vHW = vRight * (mfWidth * 0.5f);
 	cVector3f vHH = vUp * (mfHeight * 0.5f);
+
+	// Beam Spread: the panel's outline at the end of the reach, and around it
+	// where the soft edge has faded to nothing (AreaLightBeam.h).
+	if(mfBeamSpread > 0.0f)
+	{
+		const cColor colBeam(1.0f, 0.75f, 0.2f, 1.0f);
+		const float fReach = ((cLightArea*)mpEngineEntity->GetEntity())->GetRadius();
+		const float fBlur = fReach * std::tan(cMath::Clamp(mfBeamSpread, 0.0f, cMath::ToRad(45.0f)));
+		const cVector3f vEnd = mvPosition + vNormal * fReach;
+		const int lSides = mbDisk ? 32 : 4;
+		auto corner = [&](const cVector3f& vCenter, float fGrow, int i)
+		{
+			const float fAngle = cMath::ToRad(360.0f * i / lSides + (mbDisk ? 0.0f : 45.0f));
+			// A square's corners lie sqrt(2) out on the diagonal.
+			const float fScale = mbDisk ? 1.0f : 1.41421356f;
+			return vCenter + vRight * ((mfWidth * 0.5f + fGrow) * fScale * std::cos(fAngle))
+						   + vUp * ((mfHeight * 0.5f + fGrow) * fScale * std::sin(fAngle));
+		};
+		for(int i=0; i<lSides; ++i)
+		{
+			apFunctions->DebugDrawLine(corner(vEnd, 0.0f, i), corner(vEnd, 0.0f, i+1), colBeam);
+			apFunctions->DebugDrawLine(corner(vEnd, fBlur, i), corner(vEnd, fBlur, i+1), colBeam);
+			if(i % (lSides/4) == 0)
+				apFunctions->DebugDrawLine(corner(mvPosition, 0.0f, i), corner(vEnd, fBlur, i), colBeam);
+		}
+	}
 
 	if(mbDisk)
 	{
@@ -317,7 +359,7 @@ void cEntityWrapperLightArea::DrawLightTypeSpecific(cEditorWindowViewport* apVie
 	// flap edge runs from a source-rect corner along dir = sinθ*outward + cosθ*normal
 	// (matches barnAxis in ILight.slang), so the four flaps form the exit aperture.
 	// L = 0 (or θ → 90°) means open flaps → nothing to show, like the shader no-op.
-	if(mfBarnDoorLength > 0.0f)
+	if(mfBarnDoorLength > 0.0f && mfBeamSpread <= 0.0f)
 	{
 		const float sinA = std::sin(mfBarnDoorAngle);
 		const float cosA = std::cos(mfBarnDoorAngle);

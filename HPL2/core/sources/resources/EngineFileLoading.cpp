@@ -483,6 +483,7 @@ namespace hpl {
 			pLightArea->SetHeight(attr.GetFloat("SourceHeight", 1.0f));
 			pLightArea->SetBarnDoorAngle(attr.GetFloat("BarnDoorAngle", cMath::ToRad(45.0f)));
 			pLightArea->SetBarnDoorLength(attr.GetFloat("BarnDoorLength", 0.0f));
+			pLightArea->SetBeamSpread(attr.GetFloat("BeamSpread", 0.0f));
 
 			//Optional source texture (stored in the base gobo slot — a 2D image). Tints emission.
 			tString sSourceTex = attr.GetStr("SourceTexture");

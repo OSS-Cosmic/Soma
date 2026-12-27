@@ -1082,6 +1082,8 @@ static RectLight BuildRectLight(iLight *pLight) {
   // Barn doors describe a rectangular source only.
   al.disk = pArea->IsDisk() ? 1u : 0u;
   al.barnDoorLength = al.disk ? 0.0f : pArea->GetBarnDoorLength();
+  al.beamTan = std::tan(
+      cMath::Clamp(pArea->GetBeamSpread(), 0.0f, cMath::ToRad(45.0f)));
   al.emissionProfileIndex = PinnedBindlessSlot(pArea->GetEmissionProfile());
   al.sourceTextureIndex = PinnedBindlessSlot(pArea->GetGoboImage());
   al.specularScale =

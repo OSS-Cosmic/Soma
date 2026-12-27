@@ -44,6 +44,7 @@ enum eLightAreaFloat
 	eLightAreaFloat_SourceHeight,
 	eLightAreaFloat_BarnDoorAngle,
 	eLightAreaFloat_BarnDoorLength,
+	eLightAreaFloat_BeamSpread,
 
 	eLightAreaFloat_LastEnum,
 };
@@ -111,6 +112,9 @@ public:
 	void SetBarnDoorLength(float afX);
 	inline float GetBarnDoorLength() const { return mfBarnDoorLength; }
 
+	void SetBeamSpread(float afX);
+	inline float GetBeamSpread() const { return mfBeamSpread; }
+
 	tString& GetSourceTexture() { return msSourceTexture; }
 	void SetSourceTexture(const tString& asTexture);
 
@@ -127,6 +131,7 @@ protected:
 	float mfHeight;
 	float mfBarnDoorAngle;
 	float mfBarnDoorLength;
+	float mfBeamSpread = 0.0f;
 };
 
 //---------------------------------------------------------------------------
