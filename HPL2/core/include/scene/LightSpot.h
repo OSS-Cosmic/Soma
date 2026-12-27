@@ -60,6 +60,11 @@ namespace hpl {
 		void SetSpotFalloffPow(float afX) { mfSpotFalloffPow = afX; }
 		float GetSpotFalloffPow() const { return mfSpotFalloffPow; }
 
+		// Carried at the player's eye: close surfaces get no more light than the
+		// retail falloff gives them (ILight.slang).
+		void SetHandheld(bool abX) { mbHandheld = abX; }
+		bool GetHandheld() const { return mbHandheld; }
+
 		void SetRadius(float afX) override;
 		// The projection, view-projection and frustum are all functions of the
 		// resolved reach, so they must fall out whenever the tuning resolves
@@ -91,6 +96,7 @@ namespace hpl {
 		// Image* texture storage.
 		SharedResourceHandle<Image> m_spotFalloffMap;
 
+		bool mbHandheld = false;
 		float mfFOV;
 		float mfAspect;
 		float mfNearClipPlane;

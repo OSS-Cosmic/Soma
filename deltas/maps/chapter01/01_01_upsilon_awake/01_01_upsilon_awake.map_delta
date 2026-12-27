@@ -480,14 +480,41 @@
     <Modify Category="Entities" ID="285214148" Name="lamp_dynamic_28">
         <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_warm.ent" />
     </Modify>
+    <Modify Category="Entities" ID="285214274" Name="ParticleSystem_1">
+        <SetAttr Brightness="0" Color="0.878906 0.8744 0.590515 0" ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="285214278" Name="ParticleSystem_4">
+        <SetAttr Brightness="0" Color="0.878906 0.8744 0.590515 0" ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="285214605" Name="ParticleSystem_15">
+        <SetAttr Brightness="0" Color="0.872712 1 0.832031 0" ConnectLight="" />
+    </Modify>
     <Modify Category="Entities" ID="285214616" Name="lamp_dynamic_5">
         <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_panel_half.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="285214617" Name="ParticleSystem_26">
+        <SetAttr Color="0.647978 0.781817 0.590515 0.0392157" ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="285214620" Name="ParticleSystem_27">
+        <SetAttr Brightness="0.1" Color="0.613419 0.834279 1 1" ConnectLight="" />
     </Modify>
     <Modify Category="Entities" ID="285214669" Name="lamp_dynamic_20">
         <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_warm.ent" />
     </Modify>
+    <Modify Category="Entities" ID="285214672" Name="ParticleSystem_28">
+        <SetAttr Color="0.878906 0.816106 0.391361 0.0196078" ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="285214673" Name="ParticleSystem_29">
+        <SetAttr Brightness="0.0025" Color="0.872712 0.933333 0.551424 0.0820313" ConnectLight="" />
+    </Modify>
     <Modify Category="Entities" ID="285214735" Name="lamp_dynamic_33">
         <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_half.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="285214736" Name="ParticleSystem_34">
+        <SetAttr Color="0.878906 0.816106 0.391361 0.0196078" ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="285214738" Name="ParticleSystem_35">
+        <SetAttr Brightness="0.0025" Color="0.872712 0.933333 0.551424 0.0820313" ConnectLight="" />
     </Modify>
     <Modify Category="Entities" ID="285214740" Name="lamp_hallway_off_1">
         <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel.ent" />
@@ -495,11 +522,17 @@
     <Modify Category="Entities" ID="285214743" Name="lamp_hallway_off_4">
         <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel.ent" />
     </Modify>
+    <Modify Category="Entities" ID="285214752" Name="ParticleSystem_38">
+        <SetAttr Color="0.878906 0.816106 0.391361 0.0392157" ConnectLight="" />
+    </Modify>
     <Modify Category="Entities" ID="285214753" Name="lamp_dynamic_36">
         <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_half.ent" />
     </Modify>
     <Modify Category="Entities" ID="285214756" Name="Lamp_Hallway_OutsideKitchen">
         <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_half.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="285214757" Name="ParticleSystem_39">
+        <SetAttr Color="0.64888 0.783218 0.590515 0.0784314" ConnectLight="" />
     </Modify>
     <Modify Category="Entities" ID="285214760" Name="lamp_hallway_off_6">
         <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel.ent" />
@@ -507,8 +540,17 @@
     <Modify Category="Entities" ID="285214761" Name="lamp_hallway_off_7">
         <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel.ent" />
     </Modify>
+    <Modify Category="Entities" ID="285214771" Name="ParticleSystem_41">
+        <SetAttr Brightness="0.0277778" />
+    </Modify>
+    <Modify Category="Entities" ID="285214820" Name="ParticleSystem_45">
+        <SetAttr Color="0.782776 0.836295 0.590515 0.0392157" ConnectLight="" />
+    </Modify>
     <Modify Category="Entities" ID="285214821" Name="lamp_dynamic_10">
         <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="285214822" Name="ParticleSystem_46">
+        <SetAttr Brightness="0.005" Color="0.777259 0.956421 0.832031 0.0820313" ConnectLight="" />
     </Modify>
     <Modify Category="Entities" ID="285215091" Name="electrical_lamp_small_1">
         <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_lens_arealight.ent" />
@@ -615,8 +657,17 @@
     <Modify Category="Entities" ID="285215593" Name="electrical_lamp_small_46">
         <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_lens_arealight.ent" />
     </Modify>
+    <Modify Category="Entities" ID="285215602" Name="ParticleSystem_50">
+        <SetAttr Brightness="0.00555556" />
+    </Modify>
     <Modify Category="Entities" ID="285215799" Name="lamp_dynamic_9">
         <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_half.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="285215800" Name="ParticleSystem_51">
+        <SetAttr Color="0.647978 0.781817 0.590515 0.0156863" ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="285215804" Name="ParticleSystem_53">
+        <SetAttr Brightness="0.002" Color="0.643411 0.894118 0.832031 0.0820313" ConnectLight="" />
     </Modify>
     <Modify Category="Entities" ID="285216019" Name="Lamp_SentientDoorRoom">
         <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_warm.ent" />
@@ -638,6 +689,9 @@
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="EffectBrightnessMul" Value="1" />
         <SetVar Name="EffectColorMul" Value="0.746094 0.898834 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="285216080" Name="PS_Notice_Storage_Door">
+        <SetAttr Brightness="0" Color="1 0.96283 0.660156 0" ConnectLight="" />
     </Modify>
     <Modify Category="Entities" ID="285216098" Name="electrical_lamp_small_47">
         <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_lens_arealight.ent" />
@@ -665,6 +719,9 @@
     </Modify>
     <Modify Category="Entities" ID="285216202" Name="electrical_lamp_small_59">
         <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_lens_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="285216210" Name="PS_techroom_2">
+        <SetAttr Color="0.878906 0.816106 0.391361 0.0196078" ConnectLight="" />
     </Modify>
     <Modify Category="Entities" ID="285216368" Name="PointLight_suit_status_1">
         <SetAttr WorldPos="6.698 3 3.25" />
@@ -720,6 +777,9 @@
     <Modify Category="Entities" ID="285216798" Name="SpotLight_hallway_15">
         <SetAttr Brightness="3" />
     </Modify>
+    <Modify Category="Entities" ID="285216799" Name="ParticleSystem_65">
+        <SetAttr Color="0.593948 0.760049 0.590515 0.392157" ConnectLight="" />
+    </Modify>
     <Modify Category="Entities" ID="285216800" Name="Lamp_Hallway_15">
         <SetAttr Filename="entities/station/lamp/lamp_ceiling_bare/lamp_ceiling_bare_baked.ent" />
     </Modify>
@@ -744,6 +804,9 @@
     <Modify Category="Entities" ID="285217606" Name="lamp_dynamic_41">
         <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc.ent" />
     </Modify>
+    <Modify Category="Entities" ID="285217685" Name="ParticleSystem_73">
+        <SetAttr Brightness="0.0125" Color="0.337494 0.741272 0.832031 0.0820313" ConnectLight="" />
+    </Modify>
     <Modify Category="Entities" ID="285217687" Name="lamp_dynamic_16">
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_panel.ent" />
         <SetVar Name="ConnectedLight" Value="" />
@@ -761,6 +824,12 @@
     <Modify Category="Entities" ID="285217696" Name="lamp_maintenance_4">
         <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_half.ent" />
     </Modify>
+    <Modify Category="Entities" ID="285217697" Name="ParticleSystem_74">
+        <SetAttr Color="0.284392 0.679497 0.996094 0.25" ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="285217699" Name="ParticleSystem_75">
+        <SetAttr Color="0.284392 0.679497 0.996094 0.25" ConnectLight="" />
+    </Modify>
     <Modify Category="Entities" ID="285217720" Name="lamp_dynamic_12">
         <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_half.ent" />
     </Modify>
@@ -774,6 +843,18 @@
     <Modify Category="Entities" ID="285217723" Name="lamp_maintenance_12">
         <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_half.ent" />
     </Modify>
+    <Modify Category="Entities" ID="285217724" Name="ParticleSystem_77">
+        <SetAttr Color="0.782776 0.836295 0.590515 0.0196078" ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="285217729" Name="ParticleSystem_79">
+        <SetAttr Color="0.782776 0.836295 0.590515 0.0196078" ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="285217730" Name="ParticleSystem_80">
+        <SetAttr Color="0.782776 0.836295 0.590515 0.00980392" ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="285217736" Name="ParticleSystem_81">
+        <SetAttr Brightness="0.5" Color="0.777259 0.956421 0.832031 1" ConnectLight="" />
+    </Modify>
     <Modify Category="Entities" ID="285219141" Name="lamp_dynamic_18">
         <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder.ent" />
     </Modify>
@@ -782,6 +863,12 @@
     </Modify>
     <Modify Category="Entities" ID="285219143" Name="lamp_dynamic_17">
         <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="285219194" Name="ParticleSystem_128">
+        <SetAttr Color="0.284392 0.679497 0.996094 0.25" ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="285219195" Name="ParticleSystem_132">
+        <SetAttr Color="0.284392 0.679497 0.996094 0.25" ConnectLight="" />
     </Modify>
     <Modify Category="Entities" ID="285219731" Name="techroom_lamp_2">
         <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_short_white_disc.ent" />
@@ -816,11 +903,23 @@
         <SetAttr Filename="entities/station/lamp/lamp_ceiling_bare/lamp_ceiling_bare_baked.ent" />
         <SetVar Name="ConnectedLight" Value="BoxLight_hallway_3" />
     </Modify>
+    <Modify Category="Entities" ID="285220158" Name="ParticleSystem_76">
+        <SetAttr Color="0.613419 0.834279 1 1" ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="285220161" Name="ParticleSystem_134">
+        <SetAttr Color="0.43536 0.677063 0.878906 0.588235" ConnectLight="" />
+    </Modify>
     <Modify Category="Entities" ID="285220349" Name="warning_light_ceiling_4">
         <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked.ent" />
     </Modify>
     <Modify Category="Entities" ID="285220439" Name="lamp_dynamic_37">
         <SetAttr Filename="entities/station/lamp/lamp_ceiling_bare/lamp_ceiling_bare_no_sound_baked.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="285220441" Name="ParticleSystem_138">
+        <SetAttr Color="0.43536 0.677063 0.878906 0.0196078" ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="285220444" Name="ParticleSystem_139">
+        <SetAttr Brightness="0.05" Color="0.613419 0.834279 1 1" ConnectLight="" />
     </Modify>
     <Modify Category="Entities" ID="285220446" Name="lamp_ceiling_bare_no_sound_3">
         <SetAttr Filename="entities/station/lamp/lamp_ceiling_bare/lamp_ceiling_bare_no_sound_baked.ent" />
@@ -855,6 +954,9 @@
     </Modify>
     <Modify Category="Entities" ID="285221255" Name="electrical_lamp_small_79">
         <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_lens_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="285221383" Name="ParticleSystem_32">
+        <SetAttr Brightness="0.0277778" />
     </Modify>
     <Modify Category="Entities" ID="285221384" Name="lamp_dynamic_23">
         <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel.ent" />
@@ -892,6 +994,24 @@
     <Modify Category="Entities" ID="285221872" Name="lamp_dynamic_27">
         <SetAttr Filename="entities/station/lamp/wall_small/wall_small_baked.ent" />
     </Modify>
+    <Modify Category="Entities" ID="285222003" Name="ParticleSystem_141">
+        <SetAttr Color="0.527022 0.73875 1 0.2" ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="285222004" Name="ParticleSystem_142">
+        <SetAttr Color="0.527022 0.73875 1 0.1" ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="285222006" Name="ParticleSystem_144">
+        <SetAttr Brightness="0.00555556" />
+    </Modify>
+    <Modify Category="Entities" ID="285222007" Name="ParticleSystem_145">
+        <SetAttr Brightness="0.00833333" />
+    </Modify>
+    <Modify Category="Entities" ID="285222008" Name="ParticleSystem_146">
+        <SetAttr Brightness="0.00277778" />
+    </Modify>
+    <Modify Category="Entities" ID="285222055" Name="ParticleSystem_148">
+        <SetAttr Brightness="0.08" Color="0.644307 0.889587 0.832031 0.0820313" ConnectLight="" />
+    </Modify>
     <Modify Category="Entities" ID="285222094" Name="lamp_dynamic_25">
         <SetAttr Filename="entities/station/lamp/wall_small/wall_small_baked.ent" />
     </Modify>
@@ -900,6 +1020,12 @@
     </Modify>
     <Modify Category="Entities" ID="285222821" Name="lamp_dynamic_32">
         <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="285222916" Name="ParticleSystem_31">
+        <SetAttr Color="0.878906 0.814734 0.389823 0.196078" ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="285222917" Name="ParticleSystem_30">
+        <SetAttr Brightness="0.025" Color="0.872712 0.931763 0.549258 0.0820313" ConnectLight="" />
     </Modify>
     <Modify Category="Entities" ID="285223401" Name="lamp_dynamic_7">
         <SetAttr Filename="entities/station/lamp/lamp_wall_sign/lamp_wall_sign_arealight.ent" />
@@ -946,6 +1072,12 @@
     <Modify Category="Entities" ID="285223512" Name="lamp_dynamic_26">
         <SetAttr Filename="entities/station/lamp/lamp_wall_sign/lamp_wall_sign_arealight.ent" />
     </Modify>
+    <Modify Category="Entities" ID="285223958" Name="ParticleSystem_149">
+        <SetAttr Color="0.43536 0.677063 0.878906 0.588235" ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="285223960" Name="ParticleSystem_129">
+        <SetAttr Color="0.613419 0.834279 1 1" ConnectLight="" />
+    </Modify>
     <Modify Category="Entities" ID="285223962" Name="lamp_dynamic_44">
         <SetAttr Filename="entities/station/lamp/lamp_ceiling_bare/lamp_ceiling_bare_baked.ent" />
     </Modify>
@@ -966,6 +1098,9 @@
     </Modify>
     <Modify Category="Entities" ID="285224902" Name="lamp_dynamic_8">
         <SetAttr Filename="entities/station/lamp/lamp_wall_sign/lamp_wall_sign_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="285224956" Name="PS_techroom_3">
+        <SetAttr Brightness="2" Color="0.28125 0.76416 1 1" ConnectLight="" />
     </Modify>
     <Modify Category="Entities" ID="335544482" Name="fluorescent_tube_Conflicted_5">
         <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_red.ent" />

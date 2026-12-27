@@ -18,6 +18,7 @@
  */
 
 #include "LuxSaveHandler.h"
+#include "LuxUserModule.h"
 #include "system/Trace.h"
 #include "LuxMainMenu.h"
 
@@ -568,6 +569,7 @@ bool cLuxSaveHandler::LoadScriptedGame(cLuxSaveGame_SaveData *apSave, cLuxScript
 
 	// Same as starting a new game: nothing of the running one may stay.
 	Interface<cEngine>::Get()->GetUpdater()->BroadcastMessageToAll(eUpdateableMessage_Reset);
+	cLuxUserModule::RecreateAllScripts(true);
 	pBase->mbShowMapMainMenu = false;
 	pBase->mbHardMode = apSave->mbHardmode;
 	pBase->mpMapHandler->SetMapFolder(apSave->msMapFolder);

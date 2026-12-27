@@ -147,7 +147,7 @@ UTEST(HpmConvert, FileIndicesAreRemappedPerSectionAndDeduplicated) {
   EXPECT_STR("static_objects/a.dae", f.FilePath("FileIndex_StaticObjects", s1->IntAttribute("FileIndex")));
   EXPECT_STR("static_objects/b.dae", f.FilePath("FileIndex_StaticObjects", s2->IntAttribute("FileIndex")));
   EXPECT_EQ(s1->IntAttribute("FileIndex"), s3->IntAttribute("FileIndex"));
-  EXPECT_TRUE(s1->FirstChildElement("Pose") == nullptr);
+  EXPECT_TRUE(s1->FirstChildElement("Pose") != nullptr); // the world loader bakes it in
 }
 
 UTEST(HpmConvert, OutOfRangeIndexIsCountedAndInvalid) {
@@ -157,7 +157,7 @@ UTEST(HpmConvert, OutOfRangeIndexIsCountedAndInvalid) {
   EXPECT_GT(f.Static("s4")->IntAttribute("FileIndex"), 1);
 }
 
-UTEST(HpmConvert, LightsAndSntSoundsGoToEntities) {
+UTEST(HpmConvert, LightsAndSoundsGoToEntities) {
   Fixture f;
   ASSERT_TRUE(f.ok);
   XMLElement *entities = f.Contents()->FirstChildElement("Entities");
@@ -169,12 +169,10 @@ UTEST(HpmConvert, LightsAndSntSoundsGoToEntities) {
   EXPECT_TRUE(box->FirstChildElement("Irradiance") == nullptr);
 
   int sounds = 0;
-  for (XMLElement *s = entities->FirstChildElement("Sound"); s; s = s->NextSiblingElement("Sound")) {
-    EXPECT_STREQ("snt", s->Attribute("Name"));
+  for (XMLElement *s = entities->FirstChildElement("Sound"); s; s = s->NextSiblingElement("Sound"))
     ++sounds;
-  }
-  EXPECT_EQ(1, sounds);
-  EXPECT_EQ(3, f.stats.mlEntities);
+  EXPECT_EQ(2, sounds); // FMOD event and .snt
+  EXPECT_EQ(4, f.stats.mlEntities);
 }
 
 namespace {
@@ -290,8 +288,8 @@ UTEST(HpmConvert, ExposureAreasGoToTheirOwnListWithoutGuids) {
 UTEST(HpmConvert, UnsupportedTypesAreSkipped) {
   Fixture f;
   ASSERT_TRUE(f.ok);
-  EXPECT_EQ(2, f.stats.mlSkipped); // FMOD sound + lens flare
-  EXPECT_EQ(2u, f.stats.mvSkippedTypes.size());
+  EXPECT_EQ(1, f.stats.mlSkipped); // lens flare
+  EXPECT_EQ(1u, f.stats.mvSkippedTypes.size());
 }
 
 UTEST(HpmTerrain, BothTrianglesFaceUpForFullAndPartialPatches) {
@@ -345,12 +343,12 @@ UTEST(HpmConvert, DetailMeshInstancesBecomeStaticObjects) {
   ASSERT_TRUE(obj != nullptr);
   EXPECT_STREQ("1 2 3", obj->Attribute("WorldPos"));
   EXPECT_STREQ("1 0 0 0", obj->Attribute("RotationQuat"));
-  EXPECT_STREQ("0.5 0.5 0.5", obj->Attribute("Scale"));
+  EXPECT_STREQ("0.5", obj->Attribute("DetailRadius")); // the loader makes it a scale
   EXPECT_FALSE(obj->BoolAttribute("Collides", true));
   obj = obj->NextSiblingElement();
   ASSERT_TRUE(obj != nullptr);
   EXPECT_STREQ("4 5 6", obj->Attribute("WorldPos"));
-  EXPECT_STREQ("2 2 2", obj->Attribute("Scale"));
+  EXPECT_STREQ("2", obj->Attribute("DetailRadius"));
   EXPECT_STREQ("detail_meshes/b.dae",
                contents->FirstChildElement("FileIndex_StaticObjects")->FirstChildElement("File")->Attribute("Path"));
 }

@@ -173,6 +173,11 @@ bool rayCapsule(float3 ro, float3 rd, float3 pa, float3 pb, float r, out float t
 // (kLegacyLightRadianceScale). intensity is R * Brightness (the promoted retail
 // radius, which the gameplay light probe reads), so this also divides by R:
 // color * intensity * atten = color * Brightness * pow(1 - d/R, falloff) * scale.
+// Gobos are loaded as raw gamma values, and retail decodes them before use
+// (deferred_light_frag GammaToLinearCorrection). Not for baked emission profiles
+// or an area light's source texture (live screens): those are linear already.
+float3 goboToLinear(float3 gobo) { return pow(max(gobo, 0.0), 2.2); }
+
 // Retail SOMA light mask (LightMaskBox): the light reaches only shading points
 // inside a world axis-aligned box (shadersource BoxMask:
 // atten *= step(max(abs(P - c) * 2 / extent), 1)). halfExtent.x <= 0 => no mask.
@@ -642,7 +647,7 @@ public extension PointLight : ILight
             // The surface triangle's cone LOD base describes its own UVs, not
             // this cube direction; apply the angular cube-map footprint.
             float lodBase = cubeGoboTexLodBase(surfaceFootprintW, dist, lightLocalDir);
-            gobo = sampleBindlessCubeCone(goboTextureIndex, lightLocalDir, lodBase).rgb;
+            gobo = goboToLinear(sampleBindlessCubeCone(goboTextureIndex, lightLocalDir, lodBase).rgb);
         }
 
         // A fixture rotates with its housing. Unlike legacy point gobos,
@@ -866,8 +871,12 @@ public extension SpotLight : ILight
         if (dist <= 0.0) return false;
         float3 L      = toLight / dist;
         float  atten  = pointLightRadial(dist, L, radius, falloff,         // zero at the reach radius
-                                         sourceRadius, float3(1, 0, 0), 0.0, 0u)
-                      * lightMaskFactor(shadingPosW, maskCenter, maskHalfExtent);
+                                         sourceRadius, float3(1, 0, 0), 0.0, 0u);
+        // The flashlight sits at the eye, so whatever the player looks at up
+        // close would get the steep end of the inverse square: 6x retail at 1 m
+        // and 20x at 0.5 m. Past about 3 m this changes nothing.
+        if (handheld != 0u) atten = min(atten, pointLightAtten(dist, radius, falloff));
+        atten *= lightMaskFactor(shadingPosW, maskCenter, maskHalfExtent);
         if (atten <= 0.0) return false;                                    // past the reach — nothing to shade or shadow
 
         float4 lc = mul(viewProjection, float4(shadingPosW, 1.0));
@@ -887,7 +896,7 @@ public extension SpotLight : ILight
             // The surface triangle's cone LOD base describes its own UVs, not
             // these projected light coordinates; apply the projective footprint.
             float lodBase = projectedTexLodBase(viewProjection, lc, surfaceFootprintW);
-            gobo = sampleBindless2DCone(goboTextureIndex, uv, lodBase, goboAnimStart).rgb;
+            gobo = goboToLinear(sampleBindless2DCone(goboTextureIndex, uv, lodBase, goboAnimStart).rgb);
         }
         else if (spotFalloffPow > 0.0)
         {
@@ -1229,8 +1238,8 @@ public extension DirectionalLight : ILight
             // Repeats across the world: gMaterialSampler wraps.
             float2 uv = float2(dot(shadingPosW, goboU) + goboOffsetU,
                                dot(shadingPosW, goboV) + goboOffsetV);
-            gobo = sampleBindless2DCone(goboTextureIndex, uv,
-                                        parallelTexLodBase(goboU, goboV, surfaceFootprintW)).rgb;
+            gobo = goboToLinear(sampleBindless2DCone(goboTextureIndex, uv,
+                                        parallelTexLodBase(goboU, goboV, surfaceFootprintW)).rgb);
         }
         ls.Li       = color * intensity * gobo * underwaterDirectionalTransmission();
         ls.dir      = -direction;

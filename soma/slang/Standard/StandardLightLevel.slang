@@ -198,10 +198,11 @@ public float3 standardSurfaceLight(float3 p, float3 normal, bool held, float foo
 
 // Retail GetLightLevelAtBV for an emitter centred at `p`: luminance of the light
 // from all around, each light's distance term halved.
-public float standardEmitterLightLevel(float3 p, uint grid)
+// `limitPeak`: see StandardLevelSink.
+public float standardEmitterLightLevel(float3 p, uint grid, bool limitPeak = false)
 {
     if (!standardHasCascades()) return 1.0f;
-    float3 rgb = standardShadowedLights(p, float3(0), float3(0), 1.0f, 0.0f, false, 0.0f, grid);
+    float3 rgb = standardShadowedLights(p, float3(0), float3(0), 1.0f, 0.0f, limitPeak, 0.0f, grid);
     rgb = standardFiniteLight(rgb + 12.56637061f * rcIndirectMean(p));
     return saturate(0.5f * dot(rgb, float3(0.2126f, 0.7153f, 0.0721f)));
 }

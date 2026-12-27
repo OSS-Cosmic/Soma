@@ -1,7 +1,9 @@
 <MapDelta Version="1" Target="maps/chapter01/01_02_upsilon_inside/01_02_upsilon_inside.hpm">
     <Remove Category="Entities" ID="268468200" Name="ThermalLight_3" />
     <Remove Category="Entities" ID="268468202" Name="PointLight_4" />
+    <Remove Category="Entities" ID="268468204" Name="PointLight_17" />
     <Remove Category="Entities" ID="268468207" Name="PointLight_37" />
+    <Remove Category="Entities" ID="268468212" Name="PointLight_15" />
     <Remove Category="Entities" ID="268468227" Name="PointLight_96" />
     <Remove Category="Entities" ID="268468228" Name="PointLight_10" />
     <Remove Category="Entities" ID="268468231" Name="CatwalkLight_4" />
@@ -17,20 +19,24 @@
     <Remove Category="Entities" ID="268468265" Name="SpotLight_46" />
     <Remove Category="Entities" ID="268468266" Name="PointLight_19" />
     <Remove Category="Entities" ID="268468268" Name="HubRoomMonitorLight_2" />
+    <Remove Category="Entities" ID="268468272" Name="PointLight_16" />
     <Remove Category="Entities" ID="268468276" Name="ElevatedPlatformLight_3" />
     <Remove Category="Entities" ID="268468281" Name="StairsAmbient_1" />
     <Remove Category="Entities" ID="268468283" Name="PointLight_21" />
     <Remove Category="Entities" ID="268468290" Name="CatwalkLight_2" />
     <Remove Category="Entities" ID="268468292" Name="PointLight_126" />
+    <Remove Category="Entities" ID="268468293" Name="SpotLight_41" />
     <Remove Category="Entities" ID="268468294" Name="ElevatedPlatformLight_1" />
     <Remove Category="Entities" ID="268468304" Name="StaircaseLight_1" />
     <Remove Category="Entities" ID="268468307" Name="EmergencyHubRoomAmbient_2" />
+    <Remove Category="Entities" ID="268468308" Name="PointLight_13" />
     <Remove Category="Entities" ID="268468314" Name="PointLight_9" />
     <Remove Category="Entities" ID="268468316" Name="PointLight_122" />
     <Remove Category="Entities" ID="268468317" Name="PointLight_20" />
     <Remove Category="Entities" ID="268468320" Name="SpotLight_39" />
     <Remove Category="Entities" ID="268468322" Name="CatwalkLight_6" />
     <Remove Category="Entities" ID="268468324" Name="SpotLight_40" />
+    <Remove Category="Entities" ID="268468334" Name="PointLight_22" />
     <Remove Category="Entities" ID="268468335" Name="PointLight_99" />
     <Remove Category="Entities" ID="268468342" Name="PointLight_123" />
     <Remove Category="Entities" ID="268468344" Name="HubRoomAmbient_1" />
@@ -251,18 +257,6 @@
     <Modify Category="Entities" ID="268468259" Name="PointLight_44">
         <SetAttr WorldPos="61.5 4.25 -13.5" />
     </Modify>
-    <Modify Category="Entities" ID="268468308" Name="PointLight_13">
-        <SetAttr Active="true" FalloffMap="" Tag="" />
-        <RemoveAttr Name="AffectedBySSAO" />
-        <RemoveAttr Name="ConnectedLightMaskID" />
-        <RemoveAttr Name="CreStamp" />
-        <RemoveAttr Name="CulledByDistance" />
-        <RemoveAttr Name="CulledByFog" />
-        <RemoveAttr Name="GoboAnimStartTime" />
-        <RemoveAttr Name="ModStamp" />
-        <RemoveAttr Name="ShadowResolution" />
-        <RemoveAttr Name="UID" />
-    </Modify>
     <Modify Category="Entities" ID="268468401" Name="Billboard_120">
         <SetAttr ConnectLight="EmergencyHubRoomLamp_9_AreaLight_1" />
     </Modify>
@@ -293,8 +287,15 @@
         <SetVar Name="IllumColor" Value="1 1 1 1" />
         <SetVar Name="PlayerInteractCallback" Value="Interact_DeskLampNoSound" />
     </Modify>
+    <Modify Category="Entities" ID="268468743" Name="CommRoomPanelLamp_3">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
     <Modify Category="Entities" ID="268468751" Name="warning_light_ceiling_1">
         <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268468755" Name="CommRoomPanelLamp_1">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder.ent" />
     </Modify>
     <Modify Category="Entities" ID="268468759" Name="CatwalkLamp_2">
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_arealight.ent" />
@@ -303,6 +304,14 @@
     </Modify>
     <Modify Category="Entities" ID="268468763" Name="HubRoomLamp_9">
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268468782" Name="CommRoomLamp_3">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268468840" Name="CommRoomPanelLamp_2">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268468901" Name="EmergencyHubRoomLamp_10">
         <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_cylinder.ent" />
@@ -350,6 +359,10 @@
         <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_cylinder.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
+    <Modify Category="Entities" ID="268469189" Name="CommRoomLamp_4">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
     <Modify Category="Entities" ID="268469218" Name="EmergencyHubRoomLamp_6">
         <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_cylinder.ent" />
         <SetVar Name="ConnectedLight" Value="" />
@@ -367,6 +380,10 @@
         <SetVar Name="EffectColorMul" Value="0.46484386920928955 0.46484386920928955 0.46484386920928955 1" />
         <SetVar Name="PlayerInteractCallback" Value="Interact_DeskLampNoSound" />
     </Modify>
+    <Modify Category="Entities" ID="268469301" Name="CommRoomLamp_1">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
     <Modify Category="Entities" ID="268469308" Name="MachineRoomLamp_Ceiling_5">
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_arealight_orange.ent" />
         <SetVar Name="ConnectedLight" Value="SpotLight_15" />
@@ -375,11 +392,19 @@
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_arealight_cyan.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
+    <Modify Category="Entities" ID="268469454" Name="CommRoomLamp_2">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
     <Modify Category="Entities" ID="268469513" Name="HubRoomLamp_5">
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
     </Modify>
     <Modify Category="Entities" ID="268469538" Name="ElevatedPlatformLamp_1">
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_arealight_cyan.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268469563" Name="CommRoomPanelLamp_4">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268469564" Name="CatwalkLamp_6">
@@ -400,12 +425,24 @@
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="Lit" Value="true" />
     </Modify>
+    <Modify Category="Entities" ID="268469669" Name="CommRoomLamp_AbovePanel_2">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
     <Modify Category="Entities" ID="268469670" Name="EmergencyHubRoomLamp_8">
         <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_cylinder.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268469709" Name="HubRoomLamp_7">
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268469732" Name="CommRoomLamp_AbovePanel_1">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268469739" Name="CommRoomLamp_5">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268469744" Name="MachineRoomLamp_Ceiling_7">
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_arealight_orange.ent" />

@@ -49,8 +49,8 @@ class iLight;
 // This replaces the base game's CPU sensor (cLuxMapHelper::GetLightLevelAtPos),
 // which walked every light in the world and never occlusion-tested point lights
 // at all, so a player standing behind cover inside a lamp's radius still read as
-// fully lit. There is no CPU estimate left: the player, enemies, photocells,
-// scripts and the environment particle field all read this.
+// fully lit. There is no CPU estimate left: the player, enemies, photocells
+// and scripts all read this.
 //
 // Timing: the result is the GPU's answer from a couple of frames ago
 // (RI_NUMBER_FRAMES_FLIGHT), because the CPU only reads a readback slot once the

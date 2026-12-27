@@ -43,6 +43,8 @@ public:
   float GetFadeOutStart() const { return mFadeOutStart; }
   float GetFadeOutEnd() const { return mFadeOutEnd; }
   void SetSpotLight(cLightSpot *light, float mul);
+  // The particle pass then scales each particle's alpha by the light there.
+  bool IsAffectedByLight() const { return mAffectedByLight; }
 
   // Boxes of entities the field is kept inside of (any of them) or, when
   // subtractive, outside of. An inactive or missing entity does not count.
@@ -74,8 +76,6 @@ private:
   std::vector<cVector3f> mSeeds;
   cVector3f mGravity, mWind, mRotation;
   bool mAffectedByLight;
-  // Last light-sensor reading at the camera (see the .cpp).
-  float mLightLevel = 0;
   uint64_t mSpotCookie = 0;
   float mSpotMul = 0;
   float mSize, mDistance, mIterations;

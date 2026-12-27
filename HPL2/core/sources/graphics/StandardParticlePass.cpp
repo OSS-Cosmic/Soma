@@ -9,6 +9,7 @@
 #include "graphics/StandardRadianceCascades.h"
 #include "graphics/WorldLightBindings.h"
 #include "graphics/GlobalManagedSets.h"
+#include "scene/EnvironmentParticles.h"
 #include "scene/ParticleEmitter.h"
 #include "scene/World.h"
 #include "graphics/Renderable.h"
@@ -35,7 +36,7 @@ struct PushBlock {
   float focusScale;
   float centre[3];       // where the emitter's light level is measured
   uint32_t lightGrid;    // eStandardLightGrid
-  uint32_t measureLight; // nonzero: AffectedByLightLevel, read from the cascades
+  uint32_t measureLight; // nonzero: light level read from the cascades
 };
 
 static void transition(RICmd *cmd, RITexture *texture, uint32_t before,
@@ -185,7 +186,8 @@ bool cStandardParticlePass::Render(
       eTextureWrap_ClampToEdge, eTextureFilter_Bilinear);
   if (!sceneColorSampler)
     return false;
-  // An emitter takes its light level from the cascades, once, in the vertex shader.
+  // The vertex shader takes light levels from the cascades: one for an emitter,
+  // one per particle for the environment field.
 
   std::vector<RIProgram::DescriptorBinding> bindings;
   bindings.push_back(*frameBinding);
@@ -340,9 +342,12 @@ bool cStandardParticlePass::Render(
                              static_cast<uint32_t>(bindings.size()));
     const MaterialTranslucent *translucentData =
         std::get_if<MaterialTranslucent>(&material->Data());
-    const bool affected = translucentData && translucentData->m_isAffectedByLightLevel &&
-                          object->GetBoundingVolume();
-    const cVector3f centre = affected ? object->GetBoundingVolume()->GetWorldCenter() : cVector3f(0);
+    const bool affected =
+        scope.environment
+            ? static_cast<cEnvironmentParticles *>(object)->IsAffectedByLight()
+            : translucentData && translucentData->m_isAffectedByLightLevel &&
+                  object->GetBoundingVolume();
+    const cVector3f centre = affected && !scope.environment ? object->GetBoundingVolume()->GetWorldCenter() : cVector3f(0);
     PushBlock push{static_cast<uint32_t>(mode), 1.0f,
                    refractive ? 1u : 0u, scope.environment ? 1u : 0u,
                    scope.focusEnd, scope.focusScale,

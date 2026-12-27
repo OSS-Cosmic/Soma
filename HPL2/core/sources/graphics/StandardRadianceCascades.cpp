@@ -77,16 +77,7 @@ cStandardRadianceCascades::~cStandardRadianceCascades() { DestroyData(); }
 cStandardRadianceCascades::Settings
 cStandardRadianceCascades::SettingsForQuality(int quality) {
   Settings s;
-  if (quality <= 0) {
-    s.cascadeCount = 4;
-    s.pixelStride = 8;
-    s.rays = 4;
-    s.baseSlots = kRcMinBaseSlots;
-  } else if (quality >= 2) {
-    s.cascadeCount = 6;
-    s.pixelStride = 2;
-    s.rays = kRcMaxRays;
-  }
+  static_cast<RadianceCascadeQuality &>(s) = RadianceCascadeQualityFor(quality);
   return s;
 }
 

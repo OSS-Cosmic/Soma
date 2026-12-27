@@ -1006,6 +1006,10 @@ static PointLight BuildPointLight(iLight *pLight) {
   return pl;
 }
 
+// The player's flashlight comes out too bright with its retail values: dim the
+// whole beam. By eye; 1 = as authored.
+static constexpr float kHandheldLightScale = 0.7f;
+
 static SpotLight BuildSpotLight(iLight *pLight) {
   iLightSpot *pSpot = static_cast<iLightSpot *>(pLight);
   SpotLight sl{};
@@ -1049,10 +1053,15 @@ static SpotLight BuildSpotLight(iLight *pLight) {
   std::memcpy(sl.viewProjection, vpF4.v, sizeof(sl.viewProjection));
   sl.nearClip = std::max(pSpot->GetNearClipPlane(), 0.0f);
   sl.spotFalloffPow = std::max(pSpot->GetSpotFalloffPow(), 0.0f);
+  sl.handheld = pSpot->GetHandheld() ? 1u : 0u;
   ApplyRetailLight(pSpot, sl);
   if (!pSpot->IsVisible())
     sl.radius = 0.0f;
   ApplyBounceLight(pSpot, sl, RetailLightColor);
+  if (pSpot->GetHandheld()) {
+    sl.intensity *= kHandheldLightScale;
+    sl.bounceIntensity *= kHandheldLightScale;
+  }
   return sl;
 }
 
@@ -3580,6 +3589,8 @@ namespace hpl {
 static cLightSpot* CreateScriptLightSpot(cWorld* w, const tString& asName, const tString& asGobo, bool abStatic) {
   cLightSpot* l = w->CreateLightSpot(asName, asGobo, abStatic);
   if (l) l->SetIntensityFollowsRadius(true);
+  // Player.hps creates the player's flashlight under this name.
+  if (l) l->SetHandheld(asName == "Flashlight");
   return l;
 }
 static cLightPoint* CreateScriptLightPoint(cWorld* w, const tString& asName, const tString& asGobo, bool abStatic) {

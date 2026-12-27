@@ -59,14 +59,17 @@ public float translucentAngleFade(float3 normal, float3 toEye)
 // before encodeBlendOutputLinear. visibility / premulFogColor come from
 // computeFog (authored linear colour premultiplied by its weight); FogWeight
 // scales the amount (0 ignores fog).
+// fogActive: the world has fog, even if none lies in front of this surface.
+// Retail's Mul formula is neutral at amount 0, so a black Mul surface (the
+// water sheets outside Lambda's windows) only refracts there.
 public float3 translucentApplyFog(uint blendMode, float3 rgb, float visibility,
-                                  float3 premulFogColor, float fogWeight)
+                                  float3 premulFogColor, float fogWeight, bool fogActive)
 {
     float coverage = saturate(1.0f - visibility);
     float amount = saturate(coverage * max(fogWeight, 0.0f));
-    if (amount <= 0.0f)
+    if (amount <= 0.0f && !fogActive)
         return rgb;
-    float3 fogColor = max(premulFogColor, 0.0f) / coverage;
+    float3 fogColor = coverage > 0.0f ? max(premulFogColor, 0.0f) / coverage : float3(0.0f);
     switch (blendMode)
     {
         case kBlendModeAdd:
@@ -87,5 +90,5 @@ public float3 translucentApplyFog(uint blendMode, float3 rgb, float visibility,
 public float3 translucentApplyReflectionFog(float3 rgb, float visibility,
                                             float3 premulFogColor, float fogWeight)
 {
-    return translucentApplyFog(kBlendModeAdd, rgb, visibility, premulFogColor, fogWeight);
+    return translucentApplyFog(kBlendModeAdd, rgb, visibility, premulFogColor, fogWeight, false);
 }

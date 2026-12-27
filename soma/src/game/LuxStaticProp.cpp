@@ -106,6 +106,16 @@ void cLuxStaticPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMa
 		if(mpEntity)
 		{
 			mpEntity->SetRenderFlagBit(eRenderableFlag_ShadowCaster, apInstanceVars->GetVarBool("CastShadows", true));
+
+			// SOMA per-instance tints, as in cLuxPropLoader::AfterLoad.
+			mpEntity->SetColorMul(apInstanceVars->GetVarColor("ColorMul", cColor(1,1)));
+			// rgb = tint, a = brightness (decoded by GlobalManagedSets DecodeDisplayIllum).
+			const cColor illumColor = apInstanceVars->GetVarColor("IllumColor", cColor(1,1));
+			const float fIllumBrightness = cMath::Max(apInstanceVars->GetVarFloat("IllumBrightness", 1.0f), 0.0f);
+			mpEntity->SetIllumColor(cColor(illumColor.r, illumColor.g, illumColor.b, fIllumBrightness));
+			// The brightness is display-only: GI uses the tint at full strength.
+			mpEntity->SetRenderFlagBit(eRenderableFlag_GiIgnoreIllumBrightness, true);
+			mpEntity->SetGiEmissionMul(cMath::Max(apInstanceVars->GetVarFloat("IllumLightMul", mpEntity->GetGiEmissionMul()), 0.0f));
 		}
 	}
 }

@@ -222,4 +222,61 @@ UTEST(NewtonWorld, WorkersFinishEachBatchBeforeReturning) {
     NewtonDestroy(world);
 }
 
+
+
+// The gristle of Omicron's diving suit: PadTinyLooseBox (EntityLoader_Object.cpp) makes such
+// boxes at least 4 cm in each direction, as thinner ones sink through mesh floors.
+UTEST(NewtonWorld, PaddedTinyBoxesStayOnMeshFloor) {
+    const float identity[] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    const float sizes[][3] = {{.0409f,.04f,.04f}, {.0458f,.04f,.0413f}, {.04f,.04f,.04f}};
+    for (const auto &size : sizes) {
+        auto *world = NewtonCreate();
+        NewtonSetPlatformArchitecture(world, 1);
+        const float domainMin[] = {-300,-300,-300}, domainMax[] = {300,300,300};
+        NewtonSetWorldSize(world, domainMin, domainMax);
+        const int material = NewtonMaterialGetDefaultGroupID(world);
+        NewtonMaterialSetContinuousCollisionMode(world, material, material, 1);
+        auto *tree = NewtonCreateTreeCollision(world, 0);
+        NewtonTreeCollisionBeginBuild(tree);
+        for (float x = -20; x < 20; x += 2) {
+            const float a[] = {x,0,-20, x,0,20, x+2,0,20}, b[] = {x,0,-20, x+2,0,20, x+2,0,-20};
+            NewtonTreeCollisionAddFace(tree, 3, a, 3 * sizeof(float), 1);
+            NewtonTreeCollisionAddFace(tree, 3, b, 3 * sizeof(float), 1);
+        }
+        NewtonTreeCollisionEndBuild(tree, 0);
+        NewtonCreateBody(world, tree, identity);
+        NewtonReleaseCollision(world, tree);
+
+        NewtonBody *boxes[100];
+        for (int i = 0; i < 100; ++i) {
+            const float p = i * 1.7f, q = i * 2.3f;
+            const float matrix[] = {
+                std::cos(p),std::sin(p),0,0,
+                -std::sin(p)*std::cos(q),std::cos(p)*std::cos(q),std::sin(q),0,
+                std::sin(p)*std::sin(q),-std::cos(p)*std::sin(q),std::cos(q),0,
+                (i % 10)*1.73f - 8,1.6f + (i % 7)*.05f,(i / 10)*1.71f - 8,1};
+            auto *shape = NewtonCreateBox(world, size[0], size[1], size[2], 0, nullptr);
+            boxes[i] = NewtonCreateBody(world, shape, matrix);
+            float inertia[3], centre[3];
+            NewtonConvexCollisionCalculateInertialMatrix(shape, inertia, centre);
+            NewtonBodySetMassMatrix(boxes[i], .25f, inertia[0]*.25f, inertia[1]*.25f, inertia[2]*.25f);
+            NewtonReleaseCollision(world, shape);
+            NewtonBodySetContinuousCollisionMode(boxes[i], 1);
+            NewtonBodySetForceAndTorqueCallback(boxes[i], [](const NewtonBody *body, float, int) {
+                const float gravity[] = {0, -9.8f * .25f, 0};
+                NewtonBodyAddForce(body, gravity);
+            });
+        }
+        for (int i = 0; i < 600; ++i) NewtonUpdate(world, 1.0f / 60);
+        int lost = 0;
+        for (auto *box : boxes) {
+            float matrix[16];
+            NewtonBodyGetMatrix(box, matrix);
+            if (matrix[13] < 0) ++lost;
+        }
+        EXPECT_EQ(lost, 0);
+        NewtonDestroy(world);
+    }
+}
+
 UTEST_MAIN();

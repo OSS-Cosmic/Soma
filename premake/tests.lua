@@ -245,7 +245,12 @@ project "TemporalCameraTests"
     }
     -- StandardShadowCull.cpp shares its predicates with the cull compute shader
     -- through soma/slang/StandardCull.h, so both include paths are required here.
-    removefiles { ROOT .. "/tests/graphics/ri_descriptor_builders.cpp" }
+    -- These have their own main() and their own project or runner.
+    removefiles {
+        ROOT .. "/tests/graphics/ri_descriptor_builders.cpp",
+        ROOT .. "/tests/graphics/animation_track.cpp",
+        ROOT .. "/tests/graphics/undergrowth_and_sway_test.cpp",
+    }
     includedirs { ROOT .. "/HPL2/core/include", ROOT .. "/soma/slang" }
     vulkan_includes()
     add_utest()
@@ -275,7 +280,9 @@ project "LightParametersTests"
     objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
     targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
     files {
-        ROOT .. "/tests/scene/*.cpp",
+        -- Not a glob: lipsync_test.cpp there has its own main() and runner.
+        ROOT .. "/tests/scene/light_parameters.cpp",
+        ROOT .. "/tests/scene/tone_mapping_state.cpp",
         ROOT .. "/HPL2/core/sources/scene/LightParameters.cpp",
         ROOT .. "/HPL2/core/sources/scene/ToneMappingState.cpp",
     }
@@ -329,6 +336,7 @@ project "StandardWaterReflectionTests"
     targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
     files {
         ROOT .. "/tests/graphics/waterreflection/*.cpp",
+        ROOT .. "/HPL2/core/sources/math/Math.cpp",
         ROOT .. "/HPL2/core/sources/system/Trace.cpp",
         ROOT .. "/HPL2/core/sources/graphics/StandardWaterReflectionClip.cpp",
         ROOT .. "/HPL2/core/sources/graphics/StandardWaterReflectionSort.cpp",

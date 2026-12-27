@@ -65,7 +65,9 @@ V vsMain(I x, uint drawInst:SV_InstanceID, uint baseInst:SV_StartInstanceLocatio
     float3x3 normalW=transpose((float3x3)o.invModelMat);
     V v; v.viewPos=mul(gPerFrame.viewMat,float4(pW,1)).xyz;
     v.posH=mul(gPerFrame.projMat,float4(v.viewPos,1));
-    v.uv=mul(o.uvMat,float4(x.uv,0,1)).xy; v.c=x.c; v.objectId=id;
+    v.uv=mul(o.uvMat,float4(x.uv,0,1)).xy; v.objectId=id;
+    // SOMA ColorMul: retail scales the linear texel by the authored value, so undo the decode.
+    v.c=x.c*float4(linearToSRGB(o.colorMul.rgb),o.colorMul.a);
     v.n=safeN(mul(normalW,x.n),float3(0,0,1));
     float3 authoredTangentW=mul(modelLinear,x.t.xyz);
     float3 authoredBitangentW=mul(modelLinear,cross(x.t.xyz,x.n)*x.t.w);
@@ -277,7 +279,7 @@ float4 translucentShade(V v,bool refract,out float3 transmit)
     // that scale (as in the ray-traced translucent pass). Then SOMA's fog tint.
     float4 modulated=applyBlendModulation(gPushConstants.blendMode,source,opacity,ll);
     if(!litDiffuse)modulated=encodeStandardBlendSource(gPushConstants.blendMode,modulated);
-    modulated.rgb=translucentApplyFog(gPushConstants.blendMode,modulated.rgb * fog.absorption,fog.visibility,fog.color,m.fogWeight);
+    modulated.rgb=translucentApplyFog(gPushConstants.blendMode,modulated.rgb * fog.absorption,fog.visibility,fog.color,m.fogWeight,gPerFrame.fogEnabled!=0u);
     float4 out=encodeBlendOutputLinear(gPushConstants.blendMode,modulated);
     // World decals on glass and screens. Only the coverage blends have a
     // premultiplied output to stack them on.

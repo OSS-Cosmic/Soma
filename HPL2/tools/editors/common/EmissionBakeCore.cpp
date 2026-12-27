@@ -1,3 +1,11 @@
+// Triangles that share an edge must agree about a ray through it. Fused multiply-adds (the
+// default on ARM) round the two sides differently, and light leaks through the seam.
+#if defined(__clang__)
+#pragma STDC FP_CONTRACT OFF
+#elif defined(__GNUC__)
+#pragma GCC optimize("fp-contract=off")
+#endif
+
 #include "EmissionBakeCore.h"
 
 #include <algorithm>

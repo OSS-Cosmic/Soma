@@ -2,6 +2,7 @@
 
 #include "graphics/GraphicsQuality.h"
 #include "graphics/Graphics.h"
+#include "graphics/RadianceCascadeQuality.h"
 #include "graphics/RIProgram.h"
 #include "graphics/RISharedPointer.h"
 #include "graphics/RITypes.h"
@@ -93,11 +94,7 @@ struct StandardRadianceCascadeTargets {
 // Sparse world-space indirect illumination and optional direct triangle shadows.
 class cStandardRadianceCascades {
 public:
-  struct Settings {
-    uint32_t cascadeCount = 5;
-    uint32_t pixelStride = 4; // G-buffer subsampling for registration
-    uint32_t rays = 8;        // per active base probe
-    uint32_t baseSlots = kRcMaxBaseSlots; // cascade-0 hash slots, power of two
+  struct Settings : RadianceCascadeQuality {
     float baseInterval = 0.08f;
     float screenThickness = 0.15f;  // assumed depth-buffer thickness, world units
   };

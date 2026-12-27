@@ -227,7 +227,7 @@ void iLuxArea::AfterWorldLoad()
 
 	iLuxEntity *pParent = mpMap->GetEntityByName(msParentAttachEntity);
 	if(msParentAttachSocket != "" &&
-	   hpl3script::AttachEntityToSocket(this, pParent, msParentAttachSocket, mbParentAttachUseRotation, mbParentAttachSnap)) return;
+	   hpl3script::AttachEntityToSocket(this, pParent, msParentAttachSocket, mbParentAttachUseRotation, mbParentAttachSnap, mbParentAttachLocked)) return;
 	cMatrixf mtxParent;
 	if(iLuxProp::GetParentAttachMatrixOf(pParent, msParentAttachBody, mtxParent)==false)
 	{

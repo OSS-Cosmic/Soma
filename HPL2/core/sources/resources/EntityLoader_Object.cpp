@@ -19,6 +19,7 @@
  <https://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
 #include "resources/EntityLoader_Object.h"
 
 #include "scene/Decal.h"
@@ -178,9 +179,37 @@ bool LoadEntShape(tinyxml2::XMLElement *apShapeElem, const cVector3f &avScale,
   return aType != eCollideShapeType_Null;
 }
 
+// Newton loses boxes a couple of centimeters thin through mesh floors, continuous
+// collision or not: they land and then sink. At 4 cm none do (newton_world.cpp).
+static cVector3f PadTinyLooseBox(const cVector3f &avSize) {
+  constexpr float kTinyExtent = 0.05f;
+  constexpr float kMinExtent = 0.04f;
+  // Larger things stay as thin as they are, or they would visibly hover.
+  if (std::max({avSize.x, avSize.y, avSize.z}) >= kTinyExtent)
+    return avSize;
+  return cVector3f(std::max(avSize.x, kMinExtent),
+                   std::max(avSize.y, kMinExtent),
+                   std::max(avSize.z, kMinExtent));
+}
+
+// One dynamic body of one shape, held by nothing: a gib rather than a button.
+static bool IsLooseSingleShape(tinyxml2::XMLElement *apModelData) {
+  auto single = [&](const char *asList) -> tinyxml2::XMLElement * {
+    tinyxml2::XMLElement *pList = apModelData->FirstChildElement(asList);
+    tinyxml2::XMLElement *pElem = pList ? pList->FirstChildElement() : NULL;
+    return pElem && pElem->NextSiblingElement() == NULL ? pElem : NULL;
+  };
+  tinyxml2::XMLElement *pJoints = apModelData->FirstChildElement("Joints");
+  if (pJoints && pJoints->FirstChildElement())
+    return false;
+  tinyxml2::XMLElement *pBody = single("Bodies");
+  return single("Shapes") && pBody && GetAttributeFloat(pBody, "Mass", 1.0f) > 0;
+}
+
 static iCollideShape *CreateCollideShape(tinyxml2::XMLElement *apShapeElem,
                                          iPhysicsWorld *apPhysicsWorld,
-                                         const cVector3f &avScale) {
+                                         const cVector3f &avScale,
+                                         bool abLoose) {
   eCollideShapeType type;
   cVector3f vSize;
   cMatrixf mtxOffset;
@@ -189,7 +218,8 @@ static iCollideShape *CreateCollideShape(tinyxml2::XMLElement *apShapeElem,
 
   switch (type) {
   case eCollideShapeType_Box:
-    return apPhysicsWorld->CreateBoxShape(vSize, &mtxOffset);
+    return apPhysicsWorld->CreateBoxShape(
+        abLoose ? PadTinyLooseBox(vSize) : vSize, &mtxOffset);
   case eCollideShapeType_Sphere:
     return apPhysicsWorld->CreateSphereShape(vSize, &mtxOffset);
   case eCollideShapeType_Cylinder:
@@ -959,12 +989,13 @@ iEntity3D *cEntityLoader_Object::Load(
     tinyxml2::XMLElement *pShapesElem =
         pModelDataElem->FirstChildElement("Shapes");
     if (pShapesElem) {
+      const bool bLoose = IsLooseSingleShape(pModelDataElem);
       for (tinyxml2::XMLElement *pBodyShapeElem =
                pShapesElem->FirstChildElement();
            pBodyShapeElem != NULL;
            pBodyShapeElem = pBodyShapeElem->NextSiblingElement()) {
         iCollideShape *pCollideShape =
-            CreateCollideShape(pBodyShapeElem, pPhysicsWorld, mvScale);
+            CreateCollideShape(pBodyShapeElem, pPhysicsWorld, mvScale, bLoose);
         if (pCollideShape == NULL) {
           HPL_Warning("Resources", false, "  in entity '%s' (%ls)",
                       asName.c_str(), asFullPath.c_str());

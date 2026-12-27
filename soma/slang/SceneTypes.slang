@@ -117,6 +117,7 @@ SLANG_PUBLIC struct SpotLight {
     // gLightExcludeBoxes; 0 = none (LightExclude.h).
     SLANG_PUBLIC uint  excludeList;
     SLANG_PUBLIC float goboAnimStart;                // GoboAnimStartTime: seconds an animated gobo runs ahead
+    SLANG_PUBLIC uint  handheld;                     // 1: at the player's eye; never brighter than the retail falloff
 };
 
 // Scalar-layout rectangular area light, modeled on Unreal's Rect Light. The
@@ -441,8 +442,9 @@ SLANG_PUBLIC struct UniformObject {
     // per pixel (which cuts the glass along light-grid cell edges).
     SLANG_PUBLIC float4 boundsCenterW;
     // SOMA per-object tints as linear multipliers, decoded from the authored
-    // display-space colours. colorMul (rgb; w unused) scales the diffuse
-    // albedo. illumColor scales the illumination-map emission by rgb * w:
+    // display-space colours. colorMul.rgb scales the diffuse albedo;
+    // w is the authored alpha, which only translucents use.
+    // illumColor scales the illumination-map emission by rgb * w:
     // rgb = linear tint, w = linear brightness scale (GI may use rgb alone,
     // see kObjectFlagGiIgnoreIllumBrightness). (1,1,1,1) = untinted.
     SLANG_PUBLIC float4 colorMul;

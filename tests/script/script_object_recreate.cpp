@@ -75,3 +75,44 @@ UTEST(ScriptObject, SecondObjectReplacesTheFirst)
 	EXPECT_EQ(0, glAlive);
 	std::filesystem::remove(path);
 }
+
+// GameOverHandler: Reset() leaves the screen up while a checkpoint loads, so only
+// the new object the load makes takes it down.
+UTEST(ScriptObject, NewObjectClearsWhatResetSkips)
+{
+	const std::filesystem::path path = std::filesystem::temp_directory_path() / "hpl_script_object_game_over.hps";
+	std::ofstream(path) << R"(
+bool gbLoading = false;
+class cGameOver
+{
+	void Die() { mbShowScreen = true; gbLoading = true; }
+	void Reset() { if(gbLoading==false) mbShowScreen = false; }
+	void LoadDone() { gbLoading = false; }
+	void ReportScreen() { Report(mbShowScreen ? 1 : 0); }
+	void ReportLoading() { Report(gbLoading ? 1 : 0); }
+	bool mbShowScreen = false;
+}
+)";
+	asIScriptEngine *pEngine = asCreateScriptEngine();
+	ASSERT_TRUE(pEngine != NULL);
+	pEngine->RegisterGlobalFunction("void Report(int)", asFUNCTION(Report), asCALL_CDECL);
+	cScriptOutput output;
+	{
+		cSqScript script("gameover", pEngine, &output, 1);
+		ASSERT_TRUE(script.CreateFromFile(path.wstring()));
+		ASSERT_TRUE(script.CreateScriptObject("cGameOver"));
+		script.Run("Die()");
+		script.Run("Reset()");
+		script.Run("ReportScreen()");
+		EXPECT_EQ(1, glReport);
+
+		ASSERT_TRUE(script.CreateScriptObject("cGameOver"));
+		script.Run("ReportLoading()");
+		EXPECT_EQ(1, glReport); // the load is still known to be running
+		script.Run("LoadDone()");
+		script.Run("ReportScreen()");
+		EXPECT_EQ(0, glReport);
+	}
+	pEngine->ShutDownAndRelease();
+	std::filesystem::remove(path);
+}

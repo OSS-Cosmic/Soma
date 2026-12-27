@@ -1978,7 +1978,7 @@ void iLuxProp::ResolveParentAttach()
 		mbParentAttachResolved = true;
 		iLuxEntity *pParent = mpMap ? mpMap->GetEntityByName(msParentAttachEntity) : NULL;
 		if(msParentAttachSocket != "" &&
-		   hpl3script::AttachEntityToSocket(this, pParent, msParentAttachSocket, mbParentAttachUseRotation, mbParentAttachSnap))
+		   hpl3script::AttachEntityToSocket(this, pParent, msParentAttachSocket, mbParentAttachUseRotation, mbParentAttachSnap, mbParentAttachLocked))
 		{
 			msParentAttachEntity = ""; // the socket attachment moves the prop from now on
 			return;

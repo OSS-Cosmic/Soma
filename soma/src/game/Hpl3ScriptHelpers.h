@@ -85,7 +85,11 @@ tScriptValueMap &AllGlobalVars();
 void AddSocketAttachment(iLuxEntity *e);
 void ReflectPropScriptCalls(hpl::IReflection& context); // LuxMapReflect.cpp
 // Same as iLuxEntity::AttachToSocket in scripts; false when the parent has no such socket.
-bool AttachEntityToSocket(iLuxEntity *e, iLuxEntity *apParent, const tString &asSocket, bool abUseRotation, bool abSnapToParent);
+bool AttachEntityToSocket(iLuxEntity *e, iLuxEntity *apParent, const tString &asSocket, bool abUseRotation, bool abSnapToParent,
+                          bool abLocked);
+// These do nothing for an entity without a socket attachment.
+void RemoveSocketAttachment(iLuxEntity *e);
+void UpdateSocketAttachment(iLuxEntity *e);
 
 // Ray queries whose result reaches the entity's script callback after the map
 // update (Hpl3ScriptGameplayPhysics.cpp).

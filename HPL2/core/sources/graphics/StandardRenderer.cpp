@@ -2533,6 +2533,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         object.materialId = materialId;
         object.dissolveAmount = o->GetCoverageAmount();
         object.illuminationAmount = o->GetIlluminationAmount();
+        object.colorMul = o->GetColorMul();
         object.renderFlags = o->GetRenderFlags();
         object.decalList = PackDecalList(*o);
         apWorld->FillForceFieldData(object, mat, o->GetBoundingVolume());

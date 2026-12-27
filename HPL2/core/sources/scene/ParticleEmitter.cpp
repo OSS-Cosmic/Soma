@@ -263,6 +263,10 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 	  mSpotMul = mul;
 	}
 
+	// The scripts boost the flashlight 4 to 16 times on this dust, tuned for a
+	// frame that clips at white. In HDR it runs far past white and blooms.
+	static constexpr float kSpotDustScale = 0.3f;
+
 	static cEnvironmentParticles::ClipArea ClipAreaOf(iEntity3D *entity) {
 	  cEnvironmentParticles::ClipArea area;
 	  area.msName = entity->GetName();
@@ -345,30 +349,6 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 	      }
 	    }
 	  }
-	  if (mAffectedByLight) {
-	    // deferred_env_particles_vtx blends three light levels taken along
-	    // the view direction. Retail can afford that because its levels
-	    // include the box lights, an ambient floor around the camera. Those
-	    // are not used here, so points ahead go from a lamp to open water as
-	    // the camera turns and the whole field fades with them. Take the
-	    // light at the camera instead: the same whichever way it looks.
-	    //
-	    // The renderer's light sensor (radiance cascades or ray tracing)
-	    // measures it with shadows and bounce light. Its answer is a few
-	    // frames old; until one arrives the field keeps its last level, dark
-	    // at first, so it fades in rather than flashing bright in a dark
-	    // room. The spot light is left out because it is added per particle
-	    // below. Retail halves each light's distance term
-	    // (GetLightLevelAtBV), hence the 0.5; the clamp is the one of
-	    // Standard.particle.3d, as light grows without bound near a lamp.
-	    auto *query = Interface<cGraphics>::Get()->lightProbe;
-	    cVector3f light;
-	    if (query && query->Sense(cLightProbeQuery::Key(this, 0),
-	                              frustum->GetOrigin(), spot, light))
-	      mLightLevel = std::clamp(
-	          0.5f * (0.2126f * light.x + 0.7153f * light.y + 0.0721f * light.z),
-	          0.f, 1.f);
-	  }
 	  const float radius = std::sqrt(mvDrawSize.x * mvDrawSize.x +
 	                                 mvDrawSize.y * mvDrawSize.y);
 	  for (int i = 0; i < GetIterationNumInt(); ++i) {
@@ -402,8 +382,6 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 	      if (outside)
 	        continue;
 	      float alpha = fade * std::min(1.f, mIterations - i);
-	      if (mAffectedByLight)
-	        alpha *= mLightLevel;
 	      cColor tint(1, 1);
 	      if (spot && -cMath::MatrixMul(spot->GetViewMatrix(), pos).z >
 	                      spot->GetNearClipPlane()) {
@@ -421,7 +399,7 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 	          const float z = std::clamp(2.f * uv.z - 1.f, 0.f, 1.f);
 	          atten *= z * std::min(1.f, (1.f - z) * 128.f);
 	          const auto color = ParticleLinearColor(spot->GetDiffuseColor(),
-	              spot->GetRetailBrightness() * mSpotMul * atten /
+	              spot->GetRetailBrightness() * mSpotMul * kSpotDustScale * atten /
 	              std::max(0.001f, GetColor().a));
 	          tint.r += color.r;
 	          tint.g += color.g;

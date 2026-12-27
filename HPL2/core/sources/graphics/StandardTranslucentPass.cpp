@@ -264,6 +264,7 @@ bool cStandardTranslucentPass::Prepare(
     objectData.materialId = materialId;
     objectData.dissolveAmount = object->GetCoverageAmount();
     objectData.illuminationAmount = object->GetIlluminationAmount();
+    objectData.colorMul = object->GetColorMul();
     objectData.renderFlags = object->GetRenderFlags();
     // World decals on glass are composed in the translucent shader, which
     // walks this list; without it the count is 0 and no decal shows.

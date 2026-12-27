@@ -1,0 +1,34 @@
+<EntDelta Version="1" Target="entities/urban/tech/computer_laptop/laptop_touchscreen.ent">
+    <Modify Category="Mesh" ID="0" Name="polySurface8">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Modify Category="Mesh" ID="1" Name="screen1">
+        <SetAttr Active="true" SubMeshID="1" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Remove Category="Shapes" ID="2" Name="Shape_1" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_1" WorldPos="3.70205e-10 -0.0016442 -0.00822359" Rotation="-4.57886e-17 4.03378e-09 3.13803e-15" Scale="0.5125 0.025 0.30625" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 -0.0766441 0.0917761" RelativeRotation="0 -0 0" RelativeScale="0.41 0.02 0.245" />
+    </Add>
+    <Remove Category="Shapes" ID="3" Name="Shape_2" />
+    <Add Category="Shapes">
+        <BodyShape Name="Shape_2" WorldPos="-3.70205e-10 0.151644 -0.191776" Rotation="1.22173 4.03378e-09 3.13803e-15" Scale="0.5125 0.0375 0.30625" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0.0766441 -0.0917761" RelativeRotation="1.22173 -0 0" RelativeScale="0.41 0.03 0.245" />
+    </Add>
+    <Modify Category="Bodies" ID="4" Name="Body_1">
+        <SetAttr Active="true" Material="Default" Tag="" />
+        <RemoveAttr Name="BlocksLight" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+    </Modify>
+    <Modify Category="Entities" ID="5" Name="laptop_touchscreen_idle">
+        <SetAttr Tag="" UseDefault="true" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="UseCustomProperties" />
+    </Modify>
+</EntDelta>

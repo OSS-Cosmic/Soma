@@ -62,8 +62,10 @@ public:
 	 */
 	static void CreateModulesFromFile(const tString& asFile);
 	/** Gives every loaded module a new script object, as retail does on the way back
-	 *  to the main menu: nothing a script remembers of the last game may stay. */
-	static void RecreateAllScripts();
+	 *  to the main menu: nothing a script remembers of the last game may stay. A loaded
+	 *  game needs it too, as scripts expect [nosave] members to start over: GameOverHandler
+	 *  takes its screen down that way. abKeepMenu leaves the menu alone, as it runs loads. */
+	static void RecreateAllScripts(bool abKeepMenu = false);
 
 	void TimerAdd(const tString& asId, bool abNumeric, uint64_t alId, float afTime, const tString& asFunc, bool abCreateIfExist, bool abRepeat);
 	void TimerRemove(const tString& asId);

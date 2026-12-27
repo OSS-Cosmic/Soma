@@ -1,0 +1,19 @@
+<EntDelta Version="1" Target="entities/station/lamp/lamp_roof_small/lamp_roof_small_red.ent">
+    <Modify Category="Mesh" ID="0" Name="polySurface5">
+        <SetAttr Active="true" SubMeshID="0" Tag="" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="TriCount" />
+    </Modify>
+    <Modify Category="Entities" ID="1" Name="PointLight_1">
+        <SetAttr Active="true" EmissionProfile="" FalloffMap="" Tag="" />
+        <RemoveAttr Name="AffectedBySSAO" />
+        <RemoveAttr Name="ConnectedLightMaskID" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="GoboAnimStartTime" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="ShadowResolution" />
+    </Modify>
+</EntDelta>

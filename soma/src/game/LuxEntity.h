@@ -360,8 +360,10 @@ protected:
 	
 	iLuxEntity_SaveData *mpSaveData;
 
+public:
 	/** The movement that takes an attachment parent from a_mtxPrev to a_mtxNew, in world space. */
 	static cMatrixf GetAttachmentMovement(const cMatrixf &a_mtxNew, const cMatrixf &a_mtxPrev);
+protected:
 
 	cLuxEntityScript *mpScriptComponent;
 

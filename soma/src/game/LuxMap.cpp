@@ -32,6 +32,7 @@
 
 #include "LuxEntity.h"
 #include "LuxEntityScript.h"
+#include "Hpl3ScriptHelpers.h"
 #include "LuxAIComponents.h"
 #include "LuxAreaNodes.h"
 #include "LuxArea.h"
@@ -591,6 +592,8 @@ void cLuxMap::Update(float afTimeStep)
 
         if(pEntity->IsActive()) 
 			pEntity->UpdateLogic(afTimeStep);
+		else // as do inactive entities on a socket, which active ones do in UpdateLogic
+			hpl3script::UpdateSocketAttachment(pEntity);
 	}
 
 	UpdateToBeDesotroyedEntities(true);

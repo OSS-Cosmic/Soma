@@ -28,7 +28,7 @@ struct StandardParticleVertex
     float2 uv : TEXCRD;
     float4 color : COLOR;
     nointerpolation uint objectId : OBJECTID;
-    nointerpolation float lightLevel : LIGHTLEVEL; // of the whole emitter
+    nointerpolation float lightLevel : LIGHTLEVEL; // of the whole emitter; environment: of the particle
     float4 positionH : SV_POSITION;
 };
 
@@ -48,7 +48,7 @@ struct StandardParticlePushConstants
     float centreY;
     float centreZ;
     uint lightGrid; // kStandardLightGrid*
-    uint measureLight; // nonzero: AffectedByLightLevel
+    uint measureLight; // nonzero: AffectedByLightLevel, or AffectedByLight of the environment field
 };
 
 [vk::push_constant]
@@ -91,10 +91,24 @@ StandardParticleVertex vsMain(uint vertexId : SV_VertexID,
     result.objectId = instanceId;
     // Not interpolated: a triangle reads its first vertex, so only that one
     // measures. The draw is a triangle list pulled by vertexId.
-    result.lightLevel = gPushConstants.measureLight != 0u && vertexId % 3u == 0u
-        ? standardEmitterLightLevel(float3(gPushConstants.centreX, gPushConstants.centreY,
-                                           gPushConstants.centreZ), gPushConstants.lightGrid)
-        : 1.0f;
+    result.lightLevel = 1.0f;
+    if (gPushConstants.measureLight != 0u && vertexId % 3u == 0u)
+    {
+        const bool environment = gPushConstants.environment != 0u;
+        float3 centre = float3(gPushConstants.centreX, gPushConstants.centreY, gPushConstants.centreZ);
+        if (environment && object.posHandle != 0ull)
+        {
+            // The field spans many metres, so each particle is lit where it is.
+            // Its centre, not this corner: both triangles must agree. Quads are
+            // four vertices, six indices (iParticleEmitter::BuildScratchGeometry).
+            const uint quad = vertexId / 6u * 4u;
+            const float3 a = asfloat(geometryLoad4(object.posHandle, quad * 16u)).xyz;
+            const float3 b = asfloat(geometryLoad4(object.posHandle, (quad + 2u) * 16u)).xyz;
+            centre = mul(object.modelMat, float4((a + b) * 0.5f, 1.0f)).xyz;
+        }
+        // The field surrounds the camera, where the player's own lights sit.
+        result.lightLevel = standardEmitterLightLevel(centre, gPushConstants.lightGrid, environment);
+    }
     result.positionH = mul(gPerFrame.projMat, viewPosition);
     return result;
 }
@@ -135,6 +149,8 @@ float3 standardParticleRefracted(StandardParticleVertex input, TranslucentMateri
 float4 particleShade(StandardParticleVertex input, bool refract, out float3 transmit)
 {
     transmit = float3(1.0f);
+    if (gPushConstants.environment != 0u)
+        input.color.a *= input.lightLevel;
     TranslucentMaterial material =
         loadTranslucentMaterial(BINDLESS_SCENE_OBJECTS(input.objectId).materialID);
     uint diffuseTexture = material.tex[0];
@@ -154,7 +170,7 @@ float4 particleShade(StandardParticleVertex input, bool refract, out float3 tran
     if (gPushConstants.blendMode == kBlendModeMul)
         source.rgb = lerp(float3(1.0f), source.rgb, saturate(input.color.a));
 
-    // The environment vertex path already supplies distance fade and lighting.
+    // Vertex alpha already holds the distance fade and the light level.
     // Retail uses a simple textured colour here, without transparent-material fog.
     if (gPushConstants.environment != 0u)
         return encodeBlendOutputLinear(kBlendModeAlpha,
@@ -190,7 +206,8 @@ float4 particleShade(StandardParticleVertex input, bool refract, out float3 tran
     float4 modulated = applyBlendModulation(gPushConstants.blendMode, source, opacity, lightLevel);
     modulated = encodeStandardBlendSource(gPushConstants.blendMode, modulated);
     modulated.rgb = translucentApplyFog(gPushConstants.blendMode, modulated.rgb * fog.absorption,
-                                        fog.visibility, fog.color, material.fogWeight);
+                                        fog.visibility, fog.color, material.fogWeight,
+                                        gPerFrame.fogEnabled != 0u);
     float4 result = encodeBlendOutputLinear(gPushConstants.blendMode, modulated);
     float focus = (material.materialConfig & kMaterialFlagIgnoresDepthOfField) != 0u
         ? 1.0f : translucentFocusWeight(-input.viewPos.z, gPushConstants.focusEnd, gPushConstants.focusScale);

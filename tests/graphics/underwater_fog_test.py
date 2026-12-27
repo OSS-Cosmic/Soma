@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SHADER = """
 import Underwater;
 import TranslucentFade;
+import SceneTypes;
 RWStructuredBuffer<float4> result;
 
 [shader("compute")]
@@ -27,6 +28,20 @@ void probe()
                        translucentAngleFade(n, float3(-256,-256,40)),
                        translucentAngleFade(n, float3(0,0,40)),
                        translucentAngleFade(n, float3(0,0,-40)));
+    // SOMA's Mul fog: a black multiplier is neutral where the fog is on but has
+    // no effect yet (the water sheet outside Lambda's windows), and stays so
+    // just past the fog's start.
+    float3 black = float3(0), fogColor = float3(0.2);
+    result[4] = float4(translucentApplyFog(kBlendModeMul, black, 1, black, 1, true).x,
+                       translucentApplyFog(kBlendModeMul, black, 0.9999, fogColor * 0.0001, 1, true).x,
+                       translucentApplyFog(kBlendModeMul, black, 1, black, 1, false).x,
+                       translucentApplyFog(kBlendModeMul, black, 0, fogColor, 1, true).x);
+    // Every other mode leaves the colour alone at zero fog.
+    float3 c = float3(0.3);
+    result[5] = float4(translucentApplyFog(kBlendModeAdd, c, 1, black, 1, true).x,
+                       translucentApplyFog(kBlendModeMulX2, c, 1, black, 1, true).x,
+                       translucentApplyFog(kBlendModeAlpha, c, 1, black, 1, true).x,
+                       translucentApplyFog(kBlendModePremulAlpha, c, 1, black, 1, true).x);
 }
 """
 
@@ -35,9 +50,9 @@ DRIVER = """
 #include <cassert>
 #include <cmath>
 int main() {
-    Vector<float, 4> values[4]{};
+    Vector<float, 4> values[6]{};
     GlobalParams_0 params{};
-    params.result_0 = {values, 4};
+    params.result_0 = {values, 6};
     ComputeVaryingInput range{};
     range.endGroupID = {1,1,1};
     probe(&range, nullptr, &params);
@@ -49,6 +64,10 @@ int main() {
     assert(near(values[1].w, std::sqrt((0.103515625f + 0.25f) / 2)));
     assert(values[2].x == 0.5f && values[2].y == 1 && values[2].z == 0 && values[2].w == 0.5f);
     assert(values[3].x == 0 && values[3].y == 0 && values[3].z == 1 && values[3].w == 1);
+    assert(values[4].x == 1 && std::abs(values[4].y - 1) < 1e-3f);
+    assert(values[4].z == 0 && near(values[4].w, 0.2f));
+    assert(near(values[5].x, 0.3f) && near(values[5].y, 0.3f));
+    assert(near(values[5].z, 0.3f) && near(values[5].w, 0.3f));
 }
 """
 

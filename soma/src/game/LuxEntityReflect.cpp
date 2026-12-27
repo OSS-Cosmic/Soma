@@ -1,3 +1,4 @@
+#include <optional>
 #include <cstring>
 #include "system/Trace.h"
 #include <cstdlib>
@@ -204,10 +205,20 @@ iCharacterBody *MovedBodyOf(iLuxEntity *e) {
   iCharacterBody *c = PlayerBodyOf(e);
   return c ? c : AgentMovedBodyOf(e);
 }
+// Retail cLuxProp::OnSetMatrix and OnSetPosition: all of a prop's bodies move along with the
+// main one (Omicron's climber has the cage around its rope on a second body, with no joint).
 void SetMatrix(iLuxEntity *e, const ScriptMatrix &m) {
   cMatrixf mtx = m;
   if (iCharacterBody *c = MovedBodyOf(e)) { c->SetPosition(mtx.GetTranslation()); return; }
-  if (iPhysicsBody *b = GetMainBody(e)) { b->SetMatrix(mtx); return; }
+  if (iPhysicsBody *b = GetMainBody(e)) {
+    const cMatrixf mtxAdd = cMath::MatrixMul(mtx, cMath::MatrixInverse(b->GetLocalMatrix()));
+    for (int i = 0; i < GetBodyNum(e); ++i) {
+      iPhysicsBody *o = GetBody(e, i);
+      if (o != b) o->SetMatrix(cMath::MatrixMul(mtxAdd, o->GetLocalMatrix()));
+    }
+    b->SetMatrix(mtx);
+    return;
+  }
   if (iEntity3D *a = GetAttachEntity(e)) {
     const cVector3f s = MeshScaleMulOf(e);
     a->SetMatrix(s == cVector3f(1) ? mtx : cMath::MatrixMul(mtx, cMath::MatrixScale(s)));
@@ -215,7 +226,15 @@ void SetMatrix(iLuxEntity *e, const ScriptMatrix &m) {
 }
 void SetPosition(iLuxEntity *e, const cVector3f &v) {
   if (iCharacterBody *c = MovedBodyOf(e)) { c->SetPosition(v); return; }
-  if (iPhysicsBody *b = GetMainBody(e)) { b->SetPosition(v); return; }
+  if (iPhysicsBody *b = GetMainBody(e)) {
+    const cVector3f vAdd = v - b->GetLocalPosition();
+    for (int i = 0; i < GetBodyNum(e); ++i) {
+      iPhysicsBody *o = GetBody(e, i);
+      if (o != b) o->SetPosition(o->GetLocalPosition() + vAdd);
+    }
+    b->SetPosition(v);
+    return;
+  }
   if (iEntity3D *a = GetAttachEntity(e)) a->SetPosition(v);
 }
 const cVector3f &GetOnLoadScale(iLuxEntity *e) {
@@ -517,21 +536,28 @@ void PropSetGuiCacheAtScreenSize(iLuxEntity *, float) {}
 // iLuxEntity::AttachToSocket / UpdateEntityAttachment / RemoveEntityAttachment
 // (retail 0xb36590 / 0xb3a880 / 0xb26390). A socket is a node of the .ent
 // or a bone named "Socket_<name>"; the attached entity follows its world
-// matrix (plus the offset it had when attached, unless snapped).
-// The child owns its attachment. Every active child follows the socket,
-// including props with no script to call UpdateEntityAttachment explicitly.
+// matrix (plus the offset it had when attached, unless snapped). Unless locked,
+// moving the entity itself changes its offset: Omicron slides the cortex chip into
+// the diving suit's corpse with Prop_MoveLinearTo.
+// The child owns its attachment. Every child follows the socket, including props with
+// no script to call UpdateEntityAttachment explicitly, and inactive ones (cLuxMap::Update).
 struct Attachment final : iLuxEntityComponent {
   explicit Attachment(iLuxEntity *child) : iLuxEntityComponent(child, 0) {}
   int mlParentId = -1;
   tString msSocket;
   bool mbUseRotation = true;
+  bool mbLocked = false;
   cMatrixf m_mtxOffset = cMatrixf::Identity;
+  std::optional<cMatrixf> m_mtxPrevSocket; // at the last update; not saved, the offset is enough
+  cMatrixf PlaceOn(const cMatrixf &a_mtxSocket);
   void Update(float) override;
   void SerializeState(cLuxStateArchive &ar) override {
     ar.Var("Parent", mlParentId);
     ar.Var("Socket", msSocket);
     ar.Var("UseRotation", mbUseRotation);
     ar.Var("Offset", m_mtxOffset);
+    ar.Var("Locked", mbLocked);
+    if (ar.IsLoading()) m_mtxPrevSocket.reset();
   }
 };
 
@@ -547,7 +573,7 @@ cNode3D *FindSocket(iLuxEntity *apParent, const tString &asSocket) {
   return pMesh ? pMesh->GetSocket(asSocket) : nullptr;
 }
 void AttachToSocket(iLuxEntity *e, iLuxEntity *apParent, const std::string &asSocket, bool abUseRotation,
-                    bool abSnapToParent, bool) {
+                    bool abSnapToParent, bool abLocked) {
   if (!Ent(e) || !Ent(apParent)) return;
   cNode3D *pSocket = FindSocket(apParent, asSocket);
   if (!pSocket) {
@@ -562,6 +588,8 @@ void AttachToSocket(iLuxEntity *e, iLuxEntity *apParent, const std::string &asSo
   att->mlParentId = apParent->GetID();
   att->msSocket = asSocket;
   att->mbUseRotation = abUseRotation;
+  att->mbLocked = abLocked;
+  att->m_mtxPrevSocket.reset();
   att->m_mtxOffset = abSnapToParent ? cMatrixf::Identity
       : cMath::MatrixMul(cMath::MatrixInverse(pSocket->GetWorldMatrix()), static_cast<cMatrixf>(GetMatrix(e)));
   att->Update(0);
@@ -586,6 +614,13 @@ void RemoveEntityAttachment(iLuxEntity *e) {
 void UpdateEntityAttachment(iLuxEntity *e) {
   if (auto *att = FindAttachment(e)) att->Update(0);
 }
+cMatrixf Attachment::PlaceOn(const cMatrixf &a_mtxSocket) {
+  const cMatrixf mtx = cMath::MatrixMul(a_mtxSocket, m_mtxOffset);
+  if (mbUseRotation) return mtx;
+  cMatrixf own = GetMatrix(mpEntity);
+  own.SetTranslation(mtx.GetTranslation());
+  return own;
+}
 void Attachment::Update(float) {
   if (mlParentId == -1) return;
   cLuxMap *map = mpEntity->GetMap();
@@ -595,13 +630,24 @@ void Attachment::Update(float) {
     mlParentId = -1;
     return;
   }
-  cMatrixf mtx = cMath::MatrixMul(socket->GetWorldMatrix(), m_mtxOffset);
-  if (!mbUseRotation) {
-    cMatrixf own = GetMatrix(mpEntity);
-    own.SetTranslation(mtx.GetTranslation());
-    mtx = own;
+  const cMatrixf mtxSocket = socket->GetWorldMatrix();
+  const cMatrixf mtxPrev = m_mtxPrevSocket.value_or(mtxSocket);
+  // Something else moved the entity since the last update: continue from there. Not for
+  // dynamic bodies, whose fall would end up in the offset.
+  iPhysicsBody *body = GetMainBody(mpEntity);
+  if (m_mtxPrevSocket && !mbLocked && body && body->GetMass() == 0) {
+    const cMatrixf own = GetMatrix(mpEntity);
+    if (!(own == PlaceOn(mtxPrev))) m_mtxOffset = cMath::MatrixMul(cMath::MatrixInverse(mtxPrev), own);
   }
-  SetMatrix(mpEntity, ScriptMatrix(mtx));
+  SetMatrix(mpEntity, ScriptMatrix(PlaceOn(mtxSocket)));
+  m_mtxPrevSocket = mtxSocket;
+  if (mtxSocket == mtxPrev) return;
+
+  // The goal of a movement under way rides along too. Last, as it can reach a script.
+  const cMatrixf mtxAdd = mbUseRotation ? iLuxEntity::GetAttachmentMovement(mtxSocket, mtxPrev)
+      : cMath::MatrixTranslate(mtxSocket.GetTranslation() - mtxPrev.GetTranslation());
+  if (iLuxProp *p = AsProp(mpEntity)) p->OnAttachmentUpdate(mtxAdd);
+  else if (auto *script = mpEntity->GetScriptComponent()) script->OnAttachmentUpdate(mtxAdd);
 }
 void PropSetAllowMapTransfer(iLuxEntity *e, bool abX) { if (iLuxProp *p = AsProp(e)) p->SetAllowMapTransfer(abX); }
 
@@ -864,11 +910,14 @@ bool EntityCheckShapeCollision(iLuxEntity *e, iCollideShape *apShape, const Scri
 
 } // namespace
 
-bool AttachEntityToSocket(iLuxEntity *e, iLuxEntity *apParent, const tString &asSocket, bool abUseRotation, bool abSnapToParent) {
+bool AttachEntityToSocket(iLuxEntity *e, iLuxEntity *apParent, const tString &asSocket, bool abUseRotation, bool abSnapToParent,
+                          bool abLocked) {
   if (!FindSocket(apParent, asSocket)) return false;
-  AttachToSocket(e, apParent, asSocket, abUseRotation, abSnapToParent, false);
+  AttachToSocket(e, apParent, asSocket, abUseRotation, abSnapToParent, abLocked);
   return true;
 }
+void RemoveSocketAttachment(iLuxEntity *e) { RemoveEntityAttachment(e); }
+void UpdateSocketAttachment(iLuxEntity *e) { UpdateEntityAttachment(e); }
 void AddSocketAttachment(iLuxEntity *e) {
   if (!FindAttachment(e)) e->AddComponent(new Attachment(e));
 }

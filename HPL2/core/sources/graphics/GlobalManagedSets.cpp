@@ -39,7 +39,7 @@ static float DecodeDisplayChannel(float afX) {
 
 static float4 DecodeDisplayTint(const cColor &aColor) {
   return float4{DecodeDisplayChannel(aColor.r), DecodeDisplayChannel(aColor.g),
-                DecodeDisplayChannel(aColor.b), 1.0f};
+                DecodeDisplayChannel(aColor.b), aColor.a};
 }
 // Illumination colour: rgb = display tint, a = brightness. Decodes to the
 // linear tint plus a linear brightness scale k, so rgb * k equals the old

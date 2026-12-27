@@ -158,12 +158,13 @@ void cLuxUserModule::CreateModulesFromFile(const tString& asFile)
 	pResources->DestroyXmlDocument(pRoot);
 }
 
-void cLuxUserModule::RecreateAllScripts()
+void cLuxUserModule::RecreateAllScripts(bool abKeepMenu)
 {
+	auto keep = [&](cLuxUserModule *apModule) { return abKeepMenu && apModule->GetName() == "MenuHandler"; };
 	for(const auto& it : gmapModulesById)
 	{
 		cLuxUserModule *pModule = it.second;
-		if(pModule->mScriptObject.IsLoaded()==false) continue;
+		if(pModule->mScriptObject.IsLoaded()==false || keep(pModule)) continue;
 
 		pModule->TimerClearAll();
 		if(pModule->mScriptObject.Recreate("cLuxUserModule", pModule)==false)
@@ -172,7 +173,8 @@ void cLuxUserModule::RecreateAllScripts()
 
 	// Some modules keep settings (hints, field of view) in their members.
 	if(Interface<cLuxBase>::Get()->mpUserConfig)
-		for(const auto& it : gmapModulesById) it.second->LoadUserConfig();
+		for(const auto& it : gmapModulesById)
+			if(keep(it.second)==false) it.second->LoadUserConfig();
 }
 
 void cLuxUserModule::TimerAdd(const tString& asId, bool abNumeric, uint64_t alId, float afTime, const tString& asFunc, bool abCreateIfExist, bool abRepeat)

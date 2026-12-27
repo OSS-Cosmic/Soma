@@ -1,5 +1,6 @@
 // Shared world-space probe addressing, interval merge, visibility and BVH math.
 #include "../../soma/slang/RC/RcTypes.h"
+#include "graphics/RadianceCascadeQuality.h"
 #include "utest.h"
 
 #include <cmath>
@@ -367,6 +368,31 @@ UTEST(StandardRadianceCascades, ProbeHistoryResetsOnLightChangeOnly) {
   EXPECT_FALSE(rcMergeChanged(1.0f, 9.0f, 1.0f, 30.0f)); // one ray
   EXPECT_FALSE(rcMergeChanged(1.0f, 9.0f, 4.0f, 2.0f));  // thin history
   EXPECT_FALSE(rcMergeChanged(0.0f, 0.03f, 4.0f, 30.0f)); // dim floor
+}
+
+// Low once traced 4 rays from every 8th pixel over 4 cascades: patchy, dark
+// and slow to follow a light.
+UTEST(StandardRadianceCascades, EveryQualityLevelCanFollowALight) {
+  for (int level : {0, 1, 2}) {
+    const RadianceCascadeQuality q = RadianceCascadeQualityFor(level);
+    // Even a settled probe gets the rays the change test asks for.
+    const uint settled = rcAdaptiveBudget(q.rays, kRcProbeSettled);
+    EXPECT_TRUE(rcMergeChanged(1.0f, 9.0f, float(settled), 30.0f));
+    EXPECT_LE(q.rays, kRcMaxRays);
+    EXPECT_GE(q.cascadeCount, 5u);
+    EXPECT_LE(q.cascadeCount, kRcMaxCascades);
+  }
+}
+
+UTEST(StandardRadianceCascades, QualityLevelsNeverGetCheaperUpwards) {
+  for (int level : {1, 2}) {
+    const RadianceCascadeQuality a = RadianceCascadeQualityFor(level - 1);
+    const RadianceCascadeQuality b = RadianceCascadeQualityFor(level);
+    EXPECT_LT(b.pixelStride, a.pixelStride);
+    EXPECT_GE(b.rays, a.rays);
+    EXPECT_GE(b.cascadeCount, a.cascadeCount);
+    EXPECT_GE(b.baseSlots, a.baseSlots);
+  }
 }
 
 UTEST(StandardRadianceCascades, ProbeQualityEncodingFitsPackRange) {
