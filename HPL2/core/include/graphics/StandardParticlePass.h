@@ -58,8 +58,8 @@ public:
     // close it: Render neither opens nor closes it, and only uses begin/end
     // around a refraction copy. The scene copy must already be initialized.
     bool shared = false;
-    // Shared with the mesh pass: this pass reports what it draws and which
-    // copies it made. Null: nothing else reads the copy.
+    // Shared with the mesh pass, so one scene copy serves both. Null: nothing
+    // else reads the copy, and every refractive emitter takes its own.
     class RefractionCopyTracker *copyTracker = nullptr;
   };
 
@@ -85,6 +85,7 @@ private:
   cGraphics *mpGraphics;
   cResources *mpResources;
   std::shared_ptr<RIProgram> m_program;
+  std::shared_ptr<RIProgram> m_refractProgram; // psRefract, BLEND_REFRACT
   bool m_loaded = false;
 };
 }

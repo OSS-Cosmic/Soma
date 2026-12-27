@@ -28,8 +28,7 @@ namespace {
 struct PushBlock {
   uint32_t blendMode;
   float sceneAlpha;
-  // Nonzero: the shader composes against the scene copy and replaces the
-  // target, except Mul, which blends by its diffuse alpha. Kept in lockstep with the slang push block.
+  // Nonzero: drawn with psRefract. Kept in lockstep with the slang push block.
   uint32_t refractive;
   uint32_t environment;
   float focusEnd;
@@ -124,38 +123,47 @@ bool cStandardParticlePass::LoadData() {
     return true;
   if (!mpGraphics || !mpResources || !mpGraphics->globalset)
     return false;
-  auto vertBin = RIProgram::loadShaderStage(mpResources->GetFileSearcher(),
-                                            "Standard.particle.3d", "vsMain");
-  auto fragBin = RIProgram::loadShaderStage(mpResources->GetFileSearcher(),
-                                            "Standard.particle.3d", "psMain");
-  if (vertBin.empty() || fragBin.empty())
+  auto load = [&](const char *entry, const char *debugName) {
+    std::shared_ptr<RIProgram> program;
+    auto vertBin = RIProgram::loadShaderStage(mpResources->GetFileSearcher(),
+                                              "Standard.particle.3d", "vsMain");
+    auto fragBin = RIProgram::loadShaderStage(mpResources->GetFileSearcher(),
+                                              "Standard.particle.3d", entry);
+    if (vertBin.empty() || fragBin.empty())
+      return program;
+    program = std::make_shared<RIProgram>();
+    std::array<RIProgram::ModuleStage, 2> stages = {
+        RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_VERTEX, vertBin, "vsMain"},
+        RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_FRAGMENT, fragBin, entry}};
+    const RIBindlessLayout external[] = {
+        mpGraphics->globalset->m_bindlessSet.layout()};
+    program->initialize(&mpGraphics->device, stages, external, debugName);
+    return program;
+  };
+  auto program = load("psMain", "Standard.particle");
+  auto refractProgram = load("psRefract", "Standard.particle.refract");
+  if (!program || !refractProgram) {
+    for (auto &loaded : {program, refractProgram})
+      if (loaded)
+        loaded->dispose(&mpGraphics->device);
     return false;
-  auto program = std::make_shared<RIProgram>();
-  std::array<RIProgram::ModuleStage, 2> stages = {
-      RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_VERTEX, vertBin, "vsMain"},
-      RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_FRAGMENT, fragBin, "psMain"}};
-  const RIBindlessLayout external[] = {
-      mpGraphics->globalset->m_bindlessSet.layout()};
-  program->initialize(&mpGraphics->device, stages, external,
-                      "Standard.particle");
-  auto old = std::move(m_program);
+  }
+  DestroyData();
   m_program = std::move(program);
-  if (old)
-    mpGraphics->graphicsDefer.push(std::function<void()>(
-        [old = std::move(old), device = &mpGraphics->device]() mutable {
-          old->dispose(device);
-        }));
+  m_refractProgram = std::move(refractProgram);
   m_loaded = true;
   return true;
 }
 
 void cStandardParticlePass::DestroyData() {
-  auto old = std::move(m_program);
-  if (old)
-    mpGraphics->graphicsDefer.push(std::function<void()>(
-        [old = std::move(old), device = &mpGraphics->device]() mutable {
-          old->dispose(device);
-        }));
+  for (auto *program : {&m_program, &m_refractProgram}) {
+    auto old = std::move(*program);
+    if (old)
+      mpGraphics->graphicsDefer.push(std::function<void()>(
+          [old = std::move(old), device = &mpGraphics->device]() mutable {
+            old->dispose(device);
+          }));
+  }
   m_loaded = false;
 }
 
@@ -212,9 +220,6 @@ bool cStandardParticlePass::Render(
   if (!scope.shared)
     scope.begin();
 
-  // Row-major, for the footprints reported to scope.copyTracker.
-  const cMatrixf viewProj = cMath::MatrixMul(frustum->GetProjectionMatrix(),
-                                             frustum->GetViewMatrix());
   for (iRenderable *object : translucents) {
     if (!object)
       continue;
@@ -294,11 +299,12 @@ bool cStandardParticlePass::Render(
     const auto mode = remapBlend(material->GetBlendMode());
     // Legacy RendererDeferred keys particle pipelines by material DepthTest.
     const bool depthTest = material->GetDepthTest();
-    // Legacy refraction: composed in the shader against a
-    // copy of everything drawn before this emitter (one copy per emitter).
+    // One copy per frame serves every refractive draw (composeRefraction in
+    // BlendModes.slang); translucentDebugMask bit 4 takes one for each.
     const bool refractive = material->HasRefraction();
     if (refractive &&
-        (!scope.copyTracker || scope.copyTracker->NeedsCopy({}))) {
+        (!scope.copyTracker || scope.copyTracker->NeedsBase() ||
+         (mpGraphics->translucentDebugMask & (1u << 4)) != 0u)) {
       scope.end();
       transition(cmd, target, RI_RESOURCE_STATE_RENDER_TARGET_READ,
                  RI_RESOURCE_STATE_COPY_SRC, RI_STAGE_FRAGMENT, RI_STAGE_COPY);
@@ -320,21 +326,18 @@ bool cStandardParticlePass::Render(
                  RI_STAGE_FRAGMENT);
       scope.begin();
     }
-    m_program->bindPipeline(
+    RIProgram *program = refractive ? m_refractProgram.get() : m_program.get();
+    program->bindPipeline(
         &mpGraphics->device, cmd, HASH_INITIAL_VALUE, "Standard.particle",
         MakeParticlePipelineDesc(
             cGraphics::PogoColorFormat, cGraphics::DepthFormat,
-            // Heat haze (Mul) is masked by its diffuse alpha in the shader.
-            !refractive ? mode
-            : mode == ParticlePipelineDesc::BLEND_MUL
-                ? ParticlePipelineDesc::BLEND_PREMUL_ALPHA
-                : ParticlePipelineDesc::BLEND_REPLACE,
+            refractive ? ParticlePipelineDesc::BLEND_REFRACT : mode,
             depthTest));
-    m_program->bindBindlessDescriptorSet(
+    program->bindBindlessDescriptorSet(
         cmd, &mpGraphics->globalset->m_bindlessSet, 0);
-    m_program->bindDescriptors(&mpGraphics->device, cmd, frameIndex,
-                               bindings.data(),
-                               static_cast<uint32_t>(bindings.size()));
+    program->bindDescriptors(&mpGraphics->device, cmd, frameIndex,
+                             bindings.data(),
+                             static_cast<uint32_t>(bindings.size()));
     const MaterialTranslucent *translucentData =
         std::get_if<MaterialTranslucent>(&material->Data());
     const bool affected = translucentData && translucentData->m_isAffectedByLightLevel &&
@@ -345,16 +348,8 @@ bool cStandardParticlePass::Render(
                    scope.focusEnd, scope.focusScale,
                    {centre.x, centre.y, centre.z}, static_cast<uint32_t>(m_lightGrid),
                    affected ? 1u : 0u};
-    cmd->vk_d3d12_setPushConstants(&mpGraphics->device, *m_program, 0,
+    cmd->vk_d3d12_setPushConstants(&mpGraphics->device, *program, 0,
                                    sizeof(push), &push);
-    if (scope.copyTracker) {
-      TranslucentFootprint writes;
-      cBoundingVolume *bounds = object->GetBoundingVolume();
-      if (bounds && !scope.environment)
-        writes = ProjectTranslucentBounds(viewProj.v, bounds->GetMin().v,
-                                          bounds->GetMax().v, width, height);
-      scope.copyTracker->Wrote(writes);
-    }
     cmd->draw(&mpGraphics->device, indexCount, 1, 0, slot);
   }
   if (!scope.shared)

@@ -45,8 +45,6 @@ remapBlend(eMaterialBlendMode mode) {
   }
 }
 
-using PixelRect = TranslucentPixelRect;
-
 // Every translucent indirect command occupies a VkDrawIndexedIndirectCommand
 // sized slot, indexed or not, so one uniform stride covers both layouts. Each
 // draw is its own drawCount-1 indirect call, so Vulkan reads only the offset.
@@ -115,39 +113,47 @@ bool cStandardTranslucentPass::LoadData() {
     return true;
   if (!mpGraphics || !mpResources || !mpGraphics->globalset)
     return false;
-  auto vertBin = RIProgram::loadShaderStage(mpResources->GetFileSearcher(),
-                                            "Standard.translucent.3d", "vsMain");
-  auto fragBin = RIProgram::loadShaderStage(mpResources->GetFileSearcher(),
-                                            "Standard.translucent.3d", "psMain");
-  if (vertBin.empty() || fragBin.empty())
+  auto load = [&](const char *entry, const char *debugName) {
+    std::shared_ptr<RIProgram> program;
+    auto vertBin = RIProgram::loadShaderStage(mpResources->GetFileSearcher(),
+                                              "Standard.translucent.3d", "vsMain");
+    auto fragBin = RIProgram::loadShaderStage(mpResources->GetFileSearcher(),
+                                              "Standard.translucent.3d", entry);
+    if (vertBin.empty() || fragBin.empty())
+      return program;
+    program = std::make_shared<RIProgram>();
+    std::array<RIProgram::ModuleStage, 2> stages = {
+        RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_VERTEX, vertBin, "vsMain"},
+        RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_FRAGMENT, fragBin, entry}};
+    const RIBindlessLayout external[] = {
+        mpGraphics->globalset->m_bindlessSet.layout()};
+    program->initialize(&mpGraphics->device, stages, external, debugName);
+    return program;
+  };
+  auto program = load("psMain", "Standard.translucent");
+  auto refractProgram = load("psRefract", "Standard.translucent.refract");
+  if (!program || !refractProgram) {
+    for (auto &loaded : {program, refractProgram})
+      if (loaded)
+        loaded->dispose(&mpGraphics->device);
     return false;
-  auto program = std::make_shared<RIProgram>();
-  std::array<RIProgram::ModuleStage, 2> stages = {
-      RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_VERTEX, vertBin, "vsMain"},
-      RIProgram::ModuleStage{RIProgram::PROGRAM_STAGE_FRAGMENT, fragBin,
-                             "psMain"}};
-  const RIBindlessLayout external[] = {
-      mpGraphics->globalset->m_bindlessSet.layout()};
-  program->initialize(&mpGraphics->device, stages, external,
-                      "Standard.translucent");
-  auto old = std::move(m_program);
+  }
+  DestroyData();
   m_program = std::move(program);
-  if (old)
-    mpGraphics->graphicsDefer.push(std::function<void()>(
-        [old = std::move(old), device = &mpGraphics->device]() mutable {
-          old->dispose(device);
-        }));
+  m_refractProgram = std::move(refractProgram);
   m_loaded = true;
   return true;
 }
 
 void cStandardTranslucentPass::DestroyData() {
-  auto old = std::move(m_program);
-  if (old)
-    mpGraphics->graphicsDefer.push(std::function<void()>(
-        [old = std::move(old), device = &mpGraphics->device]() mutable {
-          old->dispose(device);
-        }));
+  for (auto *program : {&m_program, &m_refractProgram}) {
+    auto old = std::move(*program);
+    if (old)
+      mpGraphics->graphicsDefer.push(std::function<void()>(
+          [old = std::move(old), device = &mpGraphics->device]() mutable {
+            old->dispose(device);
+          }));
+  }
   m_loaded = false;
 }
 
@@ -240,8 +246,6 @@ bool cStandardTranslucentPass::Prepare(
   }
 
   const hash_t paneSalt = targets.slotSalt;
-  const cMatrixf viewProj =
-      cMath::MatrixMul(frustum->GetProjectionMatrix(), frustum->GetViewMatrix());
   for (iRenderable *object : meshes) {
     // Legacy RendererDeferred skips a translucent whose viewport update fails.
     if (!object->UpdateGraphicsForViewport(frustum, 0.0f))
@@ -273,8 +277,6 @@ bool cStandardTranslucentPass::Prepare(
         static_cast<cVertexBuffer *>(object->GetVertexBuffer()), objectData);
     if (slot == UINT32_MAX)
       continue;
-    const MaterialTranslucent *translucentData =
-        std::get_if<MaterialTranslucent>(&material->Data());
     const bool knownHidden =
         targets.visibility &&
         targets.visibility->IsKnownHidden(object->GetUniqueCookie(), mpGraphics->frameIndex,
@@ -286,17 +288,7 @@ bool cStandardTranslucentPass::Prepare(
                             material->HasRefraction();
     DrawItem item{object, material, materialId, slot, refractive, held};
     item.knownHidden = knownHidden;
-    // A force field displaces vertices in the vertex shader, outside the
-    // bounds, so such an item is never given a footprint.
-    if (cBoundingVolume *bounds = object->GetBoundingVolume();
-        bounds && objectData.forceFieldConfig.z <= 0.0f)
-      item.writes = ProjectTranslucentBounds(viewProj.v, bounds->GetMin().v,
-                                             bounds->GetMax().v, targets.width,
-                                             targets.height);
-    if (refractive && translucentData)
-      item.reads = RefractionReadFootprint(
-          item.writes, translucentData->m_refractionScale, targets.width,
-          targets.height);
+    item.displaced = objectData.forceFieldConfig.z > 0.0f;
     out.items.push_back(item);
   }
   if (out.items.empty())
@@ -386,10 +378,10 @@ bool cStandardTranslucentPass::Prepare(
             kStandardCullShadowCasterBit |
             (item.object->IsStatic() ? kStandardCullStaticBit : 0u);
         // A refractive surface that can draw outside its bounds (a force
-        // field, which has no footprint) or through walls is never hidden.
+        // field) or through walls is never hidden.
         candidate.cullFlags =
             item.refractive &&
-                    (!item.writes.valid || !item.material->GetDepthTest())
+                    (item.displaced || !item.material->GetDepthTest())
                 ? kStandardCullFlagNeverOcclude
                 : 0u;
         candidate.commandWordOffset =
@@ -493,8 +485,8 @@ bool cStandardTranslucentPass::Record(
   constexpr uint32_t kPushCascadeLights = 1u << 9;
   const eStandardLightGrid lightGrid =
       targets.useLightGrid ? m_lightGrid : eStandardLightGrid_None;
-  // translucentDebugMask bit 4: always copy the whole target (A/B check of the
-  // dirty-rect copy below).
+  // translucentDebugMask bit 4: a fresh copy for every refractive draw, the
+  // exact but slow reference for composeRefraction (BlendModes.slang).
   constexpr uint32_t kDebugFullRefractionCopy = 1u << 4;
   const uint32_t pushFlags =
       (mpGraphics->translucentDebugMask << 1) |
@@ -504,6 +496,17 @@ bool cStandardTranslucentPass::Record(
       (mpGraphics->translucentDebugMask & kDebugFullRefractionCopy) != 0u;
   RIGpuProfiler *profiler = &mpGraphics->profiler;
 
+  // Refractive draws use their own program; its sets are bound on a switch.
+  RIProgram *boundProgram = nullptr;
+  auto useProgram = [&](RIProgram *program) {
+    if (program == boundProgram)
+      return;
+    boundProgram = program;
+    program->bindBindlessDescriptorSet(
+        cmd, &mpGraphics->globalset->m_bindlessSet, 0);
+    program->bindDescriptors(&mpGraphics->device, cmd, mpGraphics->frameIndex,
+                             bindings.data(), bindings.size());
+  };
   // Everything this pass needs in an open scope it may share with others:
   // viewport, scissor and its descriptor sets.
   auto bindState = [&]() {
@@ -525,16 +528,12 @@ bool cStandardTranslucentPass::Record(
     }
     cmd->setViewport(&mpGraphics->device, viewport);
     cmd->setScissor(&mpGraphics->device, scissor);
-    m_program->bindBindlessDescriptorSet(
-        cmd, &mpGraphics->globalset->m_bindlessSet, 0);
-    m_program->bindDescriptors(&mpGraphics->device, cmd, mpGraphics->frameIndex,
-                               bindings.data(), bindings.size());
+    boundProgram = nullptr;
     profiler->beginScope(cmd, "translucent.draws");
   };
   bindState();
 
-  uint32_t copiesFull = 0, copiesRect = 0, copiesSkipped = 0;
-  uint64_t copiedPixels = 0;
+  uint32_t copies = 0, copiesSkipped = 0;
 
   uint32_t recordedDraw = 0;
   for (const DrawItem &item : p.items) {
@@ -542,7 +541,7 @@ bool cStandardTranslucentPass::Record(
     cMaterial *material = item.material;
     const bool refractive = item.refractive;
     const bool needCopy =
-        refractive && (forceFullCopy || sceneCopy.NeedsCopy(item.reads)) &&
+        refractive && (forceFullCopy || sceneCopy.NeedsBase()) &&
         // Behind a wall, as far as we know. It is still submitted, so it shows
         // at once if that changed; until the next results it then refracts the
         // copy as it is, which must at least hold this frame's scene.
@@ -552,9 +551,9 @@ bool cStandardTranslucentPass::Record(
     if (refractive && item.knownHidden && !needCopy)
       ++mpGraphics->translucentCounts.refractionSkipped;
     if (needCopy) {
-      // The active rendering scope must be closed before the image copy. The
-      // copy is taken after all earlier sorted meshes, so overlap sees the
-      // exact preceding composite rather than a frame-global stale snapshot.
+      // The rendering scope must be closed for the copy, which costs a tile
+      // GPU a full store and load. Once per frame: the copy only says how
+      // refraction changes the background, which blending itself supplies.
       profiler->endScope(cmd);
       endScope();
       profiler->beginScope(cmd, "translucent.refractionCopy");
@@ -568,22 +567,7 @@ bool cStandardTranslucentPass::Record(
       image.width = targets.width;
       image.height = targets.height;
       image.depth = 1;
-      PixelRect stale;
-      if (sceneCopy.StaleRegion(stale) && !stale.empty() && !forceFullCopy) {
-        // Whether rows are stored top-down or bottom-up depends on the
-        // backend's viewport flip: cover the region and its vertical mirror.
-        const int32_t height = int32_t(targets.height);
-        const int32_t y0 = std::min(stale.y0, height - stale.y1);
-        const int32_t y1 = std::max(stale.y1, height - stale.y0);
-        image.srcX = image.dstX = stale.x0;
-        image.srcY = image.dstY = y0;
-        image.width = uint32_t(stale.x1 - stale.x0);
-        image.height = uint32_t(y1 - y0);
-        ++copiesRect;
-      } else {
-        ++copiesFull;
-      }
-      copiedPixels += uint64_t(image.width) * image.height;
+      ++copies;
       cmd->copyImage(&mpGraphics->device, target, copy, image);
       sceneCopy.Copied();
       ++mpGraphics->translucentCounts.refractionCopies;
@@ -606,9 +590,6 @@ bool cStandardTranslucentPass::Record(
             static_cast<cVertexBuffer *>(object->GetVertexBuffer()),
             &vertexMask, &indexed))
       continue;
-    // This item writes its footprint (or, without one, possibly anything).
-    if (!item.knownHidden)
-      sceneCopy.Wrote(item.writes);
     struct Push {
       uint32_t blendMode;
       float sceneAlpha;
@@ -627,14 +608,15 @@ bool cStandardTranslucentPass::Record(
     const bool culled =
         p.cullDispatched && item.commandSlot != kNoCommand && item.indexed == indexed;
     auto drawWith = [&](eMaterialBlendMode blendMode, bool reflectionOnly) {
-      // Refractive surfaces blend in the shader against the scene copy, as
-      // the legacy renderer's eMaterialBlendMode_None refraction draw did.
-      m_program->bindPipeline(
+      const bool bends = refractive && !reflectionOnly;
+      RIProgram *program = bends ? m_refractProgram.get() : m_program.get();
+      useProgram(program);
+      program->bindPipeline(
           &mpGraphics->device, cmd, HASH_INITIAL_VALUE, "Standard.translucent",
           MakeTranslucentMeshPipelineDesc(
               cGraphics::PogoColorFormat, cGraphics::DepthFormat,
-              refractive && !reflectionOnly
-                  ? TranslucentMeshPipelineDesc::BLEND_REPLACE
+              bends
+                  ? TranslucentMeshPipelineDesc::BLEND_REFRACT
                   : remapBlend(blendMode),
               vertexMask, material->GetDepthTest()));
       Push push{static_cast<uint32_t>(remapBlend(blendMode)),
@@ -646,7 +628,7 @@ bool cStandardTranslucentPass::Record(
                  targets.clipPlane.d},
                 targets.focusEnd,
                 targets.focusScale};
-      cmd->vk_d3d12_setPushConstants(&mpGraphics->device, *m_program, 0,
+      cmd->vk_d3d12_setPushConstants(&mpGraphics->device, *program, 0,
                                      sizeof(push), &push);
       if (culled) {
         // drawCount is 1, so Vulkan never reads the stride and the uniform
@@ -683,12 +665,10 @@ bool cStandardTranslucentPass::Record(
   }
   profiler->endScope(cmd);
   TracyPlot("translucent.items", int64_t(p.items.size()));
-  TracyPlot("translucent.copiesFull", int64_t(copiesFull));
-  TracyPlot("translucent.copiesRect", int64_t(copiesRect));
+  TracyPlot("translucent.copies", int64_t(copies));
   TracyPlot("translucent.copiesSkipped", int64_t(copiesSkipped));
-  TracyPlot("translucent.copiedMPixels", double(copiedPixels) * 1.0e-6);
+  (void)copies;
   (void)copiesSkipped;
-  (void)copiedPixels;
   return true;
 }
 

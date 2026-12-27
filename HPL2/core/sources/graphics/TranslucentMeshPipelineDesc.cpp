@@ -85,12 +85,11 @@ RIGraphicsPipelineDesc MakeTranslucentMeshPipelineDesc(
     blend.srcAlpha = RI_BLEND_ONE;
     blend.dstAlpha = RI_BLEND_ONE_MINUS_SRC_ALPHA;
     break;
-  case TranslucentMeshPipelineDesc::BLEND_REPLACE:
-    blend.blendEnable = false;
+  case TranslucentMeshPipelineDesc::BLEND_REFRACT:
     blend.srcColor = RI_BLEND_ONE;
-    blend.dstColor = RI_BLEND_ZERO;
-    blend.srcAlpha = RI_BLEND_ONE;
-    blend.dstAlpha = RI_BLEND_ZERO;
+    blend.dstColor = RI_BLEND_SRC1_COLOR;
+    blend.srcAlpha = RI_BLEND_ZERO;
+    blend.dstAlpha = RI_BLEND_ONE;
     break;
   default:
     break;

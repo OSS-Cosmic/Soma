@@ -26,10 +26,9 @@ struct ParticlePipelineDesc {
     BLEND_MULX2 = 2,
     BLEND_ALPHA = 3,
     BLEND_PREMUL_ALPHA = 4,
-    // Blending disabled: refractive particles compose against the scene copy
-    // in the shader (legacy blend mode None with refraction). Pipeline-only;
-    // never sent to the shader as a blend mode.
-    BLEND_REPLACE = 5,
+    // Refractive draws: dual-source ONE / SRC1_COLOR, see composeRefraction in
+    // BlendModes.slang. Pipeline-only; never sent to the shader.
+    BLEND_REFRACT = 5,
     BLEND_LAST_ENUM = 6,
   };
 };

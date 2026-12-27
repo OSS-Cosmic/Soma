@@ -129,3 +129,41 @@ public float3 blendDisplaySpaceExact(uint materialBlendMode,
         default:                            return dstDisplay;   // None
     }
 }
+
+// Refraction without a fresh scene copy per surface. Hardware blending
+// (ONE, SRC1_COLOR) supplies the live background; the copy only says how
+// bending changes it. `base` is the copy at this pixel, `refracted` the copy at
+// the bent UV:
+//   add      = source + T * max(refracted - base, 0)
+//   transmit = T * min(refracted / base, 1)
+// where T is the blend mode's background factor. If the target still equals
+// `base` this is exactly source + T * refracted. If something was drawn since
+// the copy it stays visible, unbent, and the result is never negative.
+// Mirrored by tests/graphics/refraction_copy_tracker.cpp.
+public void composeRefraction(uint blendMode, float4 source, float3 base, float3 refracted,
+                              out float3 add, out float3 transmit)
+{
+    float3 t = float3(1.0f);
+    add = float3(0.0f);
+    switch (blendMode)
+    {
+        case kBlendModeAdd:
+            add = source.rgb;
+            break;
+        case kBlendModeMul:
+            t = source.rgb;
+            break;
+        case kBlendModeMulX2:
+            t = 2.0f * source.rgb;
+            break;
+        case kBlendModeAlpha:
+        case kBlendModePremulAlpha:
+            add = source.rgb;
+            t = float3(1.0f - source.a);
+            break;
+    }
+    base = max(base, 0.0f);
+    refracted = max(refracted, 0.0f);
+    add += t * max(refracted - base, 0.0f);
+    transmit = t * select(refracted < base, refracted / max(base, 1.0e-20f), float3(1.0f));
+}

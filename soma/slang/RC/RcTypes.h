@@ -652,6 +652,17 @@ SLANG_PUBLIC inline float rcAgeWeight(float age, float lifetime)
     return w < 0.0f ? 0.0f : (w > 1.0f ? 1.0f : w);
 }
 
+#ifdef __cplusplus
+// Frames a view may go without rendering and keep its cache and history: an
+// in-game camera draws at 10 to 30 pictures a second. Past it, start clean.
+constexpr unsigned long long kRcMaxReuseGap = 120u;
+// `recorded`: the frame the view was last recorded in, all ones if never.
+inline bool rcReuseGap(unsigned long long recorded, unsigned long long now)
+{
+    return recorded != ~0ull && now > recorded && now - recorded <= kRcMaxReuseGap;
+}
+#endif
+
 // Below this interpolation confidence a level blends towards the next
 // coarser one instead of reading dark.
 SHARED_CONST float kRcMinConfidence = 0.25f;

@@ -16,8 +16,8 @@ import StandardLightLevel;
 import Decal.DecalSurface;
 import Utils.Color.ColorHelpers;
 
-// Set 2 is owned by StandardTranslucentPass. The copy is made immediately
-// before each refractive mesh, so it contains all preceding surfaces.
+// Set 2 is owned by StandardTranslucentPass. The copy is made before the
+// frame's first refractive mesh; composeRefraction allows for surfaces drawn since.
 [vk::binding(0,2)] Texture2D<float4> sceneColorInput;
 [vk::binding(4,2)] Texture2D<float> sceneDepthInput;
 [vk::binding(5,2)] SamplerState sceneColorSampler;
@@ -140,22 +140,6 @@ float fresnel(float e,float bias,float power,uint cfg)
     return standardLitGlass(cfg) ? max(value,0.0f) : saturate(value);
 }
 
-// Refractive draws use a blend-disabled pipeline, so the prepared, encoded
-// source is composed here against the per-draw scene copy with the legacy
-// fixed-function rule of its blend mode.
-float3 standardTranslucentRefractionCompose(uint blendMode,float3 source,float alpha,float3 refracted)
-{
-    if (blendMode==kBlendModeAdd)
-        return source+refracted;
-    if (blendMode==kBlendModeMul)
-        return source*refracted;
-    if (blendMode==kBlendModeMulX2)
-        return 2.0f*source*refracted;
-    if (blendMode==kBlendModeAlpha||blendMode==kBlendModePremulAlpha)
-        return source+refracted*(1.0f-alpha);
-    return refracted;
-}
-
 // Legacy refraction direction: RefractionNormals (forced on without a normal
 // map) bends by the view-space surface normal; otherwise by the raw
 // tangent-space normal-map sample.
@@ -203,9 +187,11 @@ float3 standardTranslucentReflection(float3 env,float reflectMul,float opacity,f
     return translucentApplyReflectionFog(r * fog.absorption,fog.visibility,fog.color,fogWeight)/kSceneRadianceUnit;
 }
 
-[shader("pixel")]
-float4 psMain(V v):SV_TARGET0
+// Colour of the surface. `refract` (a compile-time constant in each entry) bends
+// the background as well: `transmit` is then what it multiplies the target by.
+float4 translucentShade(V v,bool refract,out float3 transmit)
 {
+    transmit=float3(1);
     UniformObject o=BINDLESS_SCENE_OBJECTS(v.objectId);TranslucentMaterial m=loadTranslucentMaterial(o.materialID);
     if(o.dissolveAmount<=0.0f)discard;
     float3 worldPos=mul(gPerFrame.invViewMat,float4(v.viewPos,1)).xyz;
@@ -313,10 +299,8 @@ float4 psMain(V v):SV_TARGET0
     if(!all(isfinite(out.rgb)))discard;
     // After the decals, so they fade with the surface that carries them.
     out=translucentFadeEncoded(gPushConstants.blendMode,out,focus);
-    if(gPushConstants.refractive!=0u)
+    if(refract)
     {
-        // The copy was taken immediately before this draw, so the undistorted
-        // sample is exactly the destination the hardware blend would have read.
         float2 undistortedUV=v.posH.xy*gPerFrame.viewTexel;
         float2 uv=undistortedUV;
         if((cfg&kMaterialFlagHasRefraction)!=0u)
@@ -339,14 +323,40 @@ float4 psMain(V v):SV_TARGET0
             }
         }
         float3 refracted=sceneColorInput.SampleLevel(sceneColorSampler,uv,0).rgb;
+        const float3 base=sceneColorInput.Load(int3(int2(v.posH.xy),0)).rgb;
         if(focus<1.0f)
-            refracted=lerp(sceneColorInput.SampleLevel(sceneColorSampler,undistortedUV,0).rgb,refracted,focus);
-        if(!all(isfinite(refracted)))discard;
-        float3 composed=standardTranslucentRefractionCompose(gPushConstants.blendMode,out.rgb,out.a,refracted);
+            refracted=lerp(base,refracted,focus);
+        if(!all(isfinite(refracted))||!all(isfinite(base)))discard;
+        float3 composed;
+        composeRefraction(gPushConstants.blendMode,out,base,refracted,composed,transmit);
         if(hasEnvironment)
             composed+=standardTranslucentReflection(env,envReflectMul,opacity*focus,v.c.rgb,fog,m.fogWeight);
-        if(!all(isfinite(composed)))discard;
+        if(!all(isfinite(composed))||!all(isfinite(transmit)))discard;
         return float4(composed,1.0f);
     }
     return out;
+}
+
+[shader("pixel")]
+float4 psMain(V v):SV_TARGET0
+{
+    float3 transmit;
+    return translucentShade(v,false,transmit);
+}
+
+// Refractive draws: dual-source blending, ONE / SRC1_COLOR (BLEND_REFRACT).
+struct RefractOutput
+{
+    [[vk::location(0), vk::index(0)]] float4 add:SV_TARGET0;
+    [[vk::location(0), vk::index(1)]] float4 transmit:SV_TARGET1;
+};
+
+[shader("pixel")]
+RefractOutput psRefract(V v)
+{
+    RefractOutput o;
+    float3 transmit;
+    o.add=translucentShade(v,true,transmit);
+    o.transmit=float4(transmit,1.0f);
+    return o;
 }

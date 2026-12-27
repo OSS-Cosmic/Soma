@@ -427,6 +427,15 @@ UTEST(StandardRadianceCascades, ProbeLifetimeOutlivesJitterCycle) {
   EXPECT_NEAR(rcAgeWeight(life, life), 0.0f, 1e-6f);
 }
 
+UTEST(StandardRadianceCascades, ViewsKeepTheirCacheBetweenRenders) {
+  EXPECT_FALSE(rcReuseGap(~0ull, 0u)); // never recorded
+  EXPECT_FALSE(rcReuseGap(~0ull, 50u));
+  EXPECT_TRUE(rcReuseGap(0u, 1u));
+  EXPECT_TRUE(rcReuseGap(1000u, 1024u)); // 10 pictures a second at 240 fps
+  EXPECT_TRUE(rcReuseGap(1000u, 1000u + kRcMaxReuseGap));
+  EXPECT_FALSE(rcReuseGap(1000u, 1001u + kRcMaxReuseGap));
+}
+
 UTEST(StandardRadianceCascades, ProbeHistoryResetIgnoresSparseNoise) {
   EXPECT_FALSE(rcMergeChanged(1.0f, 9.0f, 2.0f, 30.0f)); // two rays disagree
   EXPECT_FALSE(rcMergeChanged(1.0f, 9.0f, 4.0f, 6.0f));  // unsettled history

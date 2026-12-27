@@ -16,9 +16,9 @@ import StandardLighting;
 import StandardLightLevel;
 
 [vk::binding(0, 2)] Texture2D<float> standardSceneDepth;
-// Refraction source, shared with the mesh translucent pass. The pass copies
-// the target into it immediately before each refractive emitter, so it holds
-// everything drawn before that emitter.
+// Refraction source, shared with the mesh translucent pass. The copy is
+// made before the frame's first refractive draw; composeRefraction allows for
+// what was drawn since.
 [vk::binding(1, 2)] Texture2D<float4> sceneColorInput;
 [vk::binding(2, 2)] SamplerState sceneColorSampler;
 
@@ -37,8 +37,7 @@ struct StandardParticlePushConstants
     uint blendMode;
     float sceneAlpha;
     // Material DepthTest; zero skips the soft-depth fade (legacy nodepth sprites).
-    // Nonzero: compose against sceneColorInput and replace the target, except
-    // Mul, which blends by the diffuse alpha.
+    // Nonzero: drawn with psRefract.
     uint refractive;
     uint environment;
     float focusEnd;
@@ -100,22 +99,6 @@ StandardParticleVertex vsMain(uint vertexId : SV_VertexID,
     return result;
 }
 
-// Legacy fixed-function rule of each blend mode, applied in the shader for
-// refractive draws (deferred_transparent_frag "Do blending in shader").
-float3 standardParticleRefractionCompose(uint blendMode, float3 source, float alpha,
-                                         float3 refracted)
-{
-    if (blendMode == kBlendModeAdd)
-        return source + refracted;
-    if (blendMode == kBlendModeMul)
-        return source * refracted;
-    if (blendMode == kBlendModeMulX2)
-        return 2.0f * source * refracted;
-    if (blendMode == kBlendModeAlpha || blendMode == kBlendModePremulAlpha)
-        return source + refracted * (1.0f - alpha);
-    return refracted;
-}
-
 // HPL3 particle refraction (deferred_transparent_frag UseRefraction with
 // IsParticle): the NMap xy offsets the screen position, scaled by
 // RefractionScale, inverse view distance (clamped to 3) and the particle's
@@ -148,9 +131,10 @@ float3 standardParticleRefracted(StandardParticleVertex input, TranslucentMateri
     return sceneColorInput.SampleLevel(sceneColorSampler, uv, 0).rgb;
 }
 
-[shader("fragment")]
-float4 psMain(StandardParticleVertex input) : SV_TARGET
+// As translucentShade in Standard.translucent.3d.slang.
+float4 particleShade(StandardParticleVertex input, bool refract, out float3 transmit)
 {
+    transmit = float3(1.0f);
     TranslucentMaterial material =
         loadTranslucentMaterial(BINDLESS_SCENE_OBJECTS(input.objectId).materialID);
     uint diffuseTexture = material.tex[0];
@@ -210,23 +194,20 @@ float4 psMain(StandardParticleVertex input) : SV_TARGET
     float4 result = encodeBlendOutputLinear(gPushConstants.blendMode, modulated);
     float focus = (material.materialConfig & kMaterialFlagIgnoresDepthOfField) != 0u
         ? 1.0f : translucentFocusWeight(-input.viewPos.z, gPushConstants.focusEnd, gPushConstants.focusScale);
-    if (gPushConstants.refractive != 0u)
+    if (refract)
     {
-        // The copy at this pixel is the destination the hardware blend would
-        // have read (before this emitter's own quads).
         float3 refracted = standardParticleRefracted(input, material);
+        const float3 base = sceneColorInput.Load(int3(int2(input.positionH.xy), 0)).rgb;
         // Heat haze blends by its mask below, which carries the focus weight.
         if (gPushConstants.blendMode != kBlendModeMul && focus < 1.0f)
         {
             result = translucentFadeEncoded(gPushConstants.blendMode, result, focus);
-            float3 undistorted = sceneColorInput.SampleLevel(
-                sceneColorSampler, input.positionH.xy * gPerFrame.viewTexel, 0).rgb;
-            refracted = lerp(undistorted, refracted, focus);
+            refracted = lerp(base, refracted, focus);
         }
-        float3 composed = standardParticleRefractionCompose(
-            gPushConstants.blendMode, result.rgb, result.a, refracted);
-        if (!all(isfinite(composed)))
+        if (!all(isfinite(refracted)) || !all(isfinite(base)))
             discard;
+        float3 composed;
+        composeRefraction(gPushConstants.blendMode, result, base, refracted, composed, transmit);
         // Heat haze (Mul): the diffuse is white and only its alpha holds the
         // shape. Retail ignores it and overwrites the whole quad, so a tinted
         // system or overlapping quads show as squares. Blend by it instead;
@@ -234,9 +215,36 @@ float4 psMain(StandardParticleVertex input) : SV_TARGET
         if (gPushConstants.blendMode == kBlendModeMul)
         {
             float mask = saturate(textureSample.a * 4.0f) * focus;
-            return float4(composed * mask, mask);
+            composed *= mask;
+            transmit = lerp(float3(1.0f), transmit, mask);
         }
+        if (!all(isfinite(composed)) || !all(isfinite(transmit)))
+            discard;
         return float4(composed, 1.0f);
     }
     return translucentFadeEncoded(gPushConstants.blendMode, result, focus);
+}
+
+[shader("fragment")]
+float4 psMain(StandardParticleVertex input) : SV_TARGET
+{
+    float3 transmit;
+    return particleShade(input, false, transmit);
+}
+
+// Refractive emitters: dual-source blending, ONE / SRC1_COLOR (BLEND_REFRACT).
+struct RefractOutput
+{
+    [[vk::location(0), vk::index(0)]] float4 add : SV_TARGET0;
+    [[vk::location(0), vk::index(1)]] float4 transmit : SV_TARGET1;
+};
+
+[shader("fragment")]
+RefractOutput psRefract(StandardParticleVertex input)
+{
+    RefractOutput o;
+    float3 transmit;
+    o.add = particleShade(input, true, transmit);
+    o.transmit = float4(transmit, 1.0f);
+    return o;
 }

@@ -412,7 +412,6 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
   // Registration indices share a 20-bit field with the representative hash.
   constants.pixelStride =
       rcFitStride(width, height, m_settings.pixelStride, m_settings.baseSlots);
-  constants.tick = static_cast<uint32_t>(mpGraphics->frameIndex);
   // HPL_RC_SECONDARY=0 drops the multi-bounce feedback (diagnostic: compares
   // RC at a single bounce against the path tracer's fixed depth).
   static const bool kSecondaryAllowed = [] {
@@ -435,6 +434,7 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
   // Not built yet (the frame RC was enabled): the plain resolve lights it.
   if (!tlas)
     return false;
+  constants.tick = targets.tick++;
   constants.geometry = uint4(0, 0, 0, 0);
   constants.baseInterval = m_settings.baseInterval;
   constants.screenThickness = m_settings.screenThickness;
@@ -469,7 +469,7 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
       targets.constantsSnapshot.baseSlots == constants.baseSlots &&
       targets.constantsSnapshot.cascadeCount == constants.cascadeCount &&
       targets.constantsSnapshot.screenThickness == constants.screenThickness &&
-      targets.recordedFrame + 1 == mpGraphics->frameIndex;
+      rcReuseGap(targets.recordedFrame, mpGraphics->frameIndex);
   auto &deposit = m_deposit;
   auto &pixelTrace = m_pixelTrace;
   bool split = wantSplit && m_age.program && m_register.program &&

@@ -85,6 +85,9 @@ struct StandardRadianceCascadeTargets {
   bool initialized = false; // images moved into UNORDERED_ACCESS
   RIProgram::DescriptorBinding constants;
   uint64_t recordedFrame = UINT64_MAX;
+  // RcConstants::tick: updates of this cache, not frames. An in-game camera
+  // renders only every few frames, and its probes age by its own renders.
+  uint32_t tick = 0;
 };
 
 // Sparse world-space indirect illumination and optional direct triangle shadows.

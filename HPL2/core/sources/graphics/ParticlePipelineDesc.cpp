@@ -53,12 +53,11 @@ MakeParticlePipelineDesc(RI_Format_e swapchainFormat, RI_Format_e depthFormat,
     blend.srcAlpha = RI_BLEND_ONE;
     blend.dstAlpha = RI_BLEND_ONE_MINUS_SRC_ALPHA;
     break;
-  case ParticlePipelineDesc::BLEND_REPLACE:
-    blend.blendEnable = false;
+  case ParticlePipelineDesc::BLEND_REFRACT:
     blend.srcColor = RI_BLEND_ONE;
-    blend.dstColor = RI_BLEND_ZERO;
-    blend.srcAlpha = RI_BLEND_ONE;
-    blend.dstAlpha = RI_BLEND_ZERO;
+    blend.dstColor = RI_BLEND_SRC1_COLOR;
+    blend.srcAlpha = RI_BLEND_ZERO;
+    blend.dstAlpha = RI_BLEND_ONE;
     break;
   default:
     break;

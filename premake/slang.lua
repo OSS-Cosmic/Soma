@@ -709,6 +709,17 @@ function slang_metal_prebuild(product)
             -- inputs (slangc itself among them) and rebuilds on every build.
             'touch "' .. metal .. '"',
         }
+        -- slangc drops vk::index for Metal and emits the second source of a
+        -- dual-source output as colour attachment 1. Put the index back; fail
+        -- if slangc ever spells it differently.
+        local handle = assert(io.open(source.path, "r"))
+        local dual_source = handle:read("*a"):find("vk::index(1)", 1, true) ~= nil
+        handle:close()
+        if dual_source then
+            table.insert(commands, 3, string.format(
+                "sed -i '' 's/\\[\\[color(1)\\]\\]/[[color(0), index(1)]]/' \"%s\" && grep -q 'color(0), index(1)' \"%s\"",
+                metal, metal))
+        end
         if check then
             table.insert(commands, 'mkdir -p "' .. air_dir .. '"')
             table.insert(commands, string.format(

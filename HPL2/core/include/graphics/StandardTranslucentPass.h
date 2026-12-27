@@ -106,8 +106,8 @@ public:
     // Hidden in the newest cull results. The GPU still decides about the draw;
     // this only saves the scene copy, which the CPU has to record.
     bool knownHidden = false;
-    TranslucentFootprint writes; // pixels this item can draw
-    TranslucentFootprint reads;  // scene-copy pixels its refraction can sample
+    // A force field moves its vertices outside the bounds.
+    bool displaced = false;
   };
   static constexpr uint32_t kNoCommand = UINT32_MAX;
 
@@ -149,8 +149,8 @@ public:
   // already open, with the target in RENDER_TARGET_READ and depth in
   // DEPTH_READ|SHADER_RESOURCE, and leaves it open. A refractive draw closes
   // it with `endScope`, refreshes the scene copy and reopens it with
-  // `beginScope`, but only where `sceneCopy` says the pixels it samples are
-  // stale. Share one tracker between everything drawn to the target.
+  // `beginScope`, but only when `sceneCopy` says the copy does not hold this
+  // frame's scene. Share one tracker between everything drawn to the target.
   bool Record(Prepared &, cWorld *, RIProgram::DescriptorBinding *frameBinding,
               RIProgram::DescriptorBinding *fogBinding,
               const std::function<void()> &beginScope,
@@ -179,6 +179,7 @@ private:
   cGraphics *mpGraphics;
   cResources *mpResources;
   std::shared_ptr<RIProgram> m_program;
+  std::shared_ptr<RIProgram> m_refractProgram; // psRefract, BLEND_REFRACT
   bool m_loaded = false;
 };
 }

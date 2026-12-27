@@ -37,9 +37,9 @@ struct TranslucentMeshPipelineDesc {
     BLEND_MULX2 = 2,
     BLEND_ALPHA = 3,
     BLEND_PREMUL_ALPHA = 4,
-    // Blend disabled: refractive draws compose against the scene copy in the
-    // shader, as the legacy renderer did with eMaterialBlendMode_None.
-    BLEND_REPLACE = 5,
+    // Refractive draws: dual-source ONE / SRC1_COLOR, see composeRefraction in
+    // BlendModes.slang. Pipeline-only; never sent to the shader.
+    BLEND_REFRACT = 5,
     BLEND_LAST_ENUM = 6,
   };
 };

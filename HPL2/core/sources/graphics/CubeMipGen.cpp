@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
 namespace hpl {
@@ -37,48 +38,24 @@ float ClampUnit(float value) {
   return std::fmin(std::fmax(value, 0.0f), 1.0f);
 }
 
-float ReadFloat32(const uint8_t *bytes) {
-  union FloatBytes {
-    float value;
-    uint8_t bytes[4];
-  } result;
-  for (uint32_t i = 0; i < 4; ++i)
-    result.bytes[i] = bytes[i];
-  return result.value;
-}
-
-void WriteFloat32(uint8_t *bytes, float value) {
-  union FloatBytes {
-    float value;
-    uint8_t bytes[4];
-  } source;
-  source.value = value;
-  for (uint32_t i = 0; i < 4; ++i)
-    bytes[i] = source.bytes[i];
-}
-
 Color DecodeTexel(const uint8_t *data, uint32_t x, uint32_t y,
                  uint32_t faceSize, const CubeMipTexelLayout &layout) {
   const uint64_t texelIndex = static_cast<uint64_t>(y) * faceSize + x;
   const uint64_t byteOffset =
       texelIndex * layout.channelCount * layout.bytesPerChannel;
   const uint8_t *texel = data + byteOffset;
-  Color result = {0.0f, 0.0f, 0.0f, 1.0f};
+  float channels[4] = {0.0f, 0.0f, 0.0f, 1.0f};
 
   if (layout.bytesPerChannel == 1) {
-    float *channels[] = {&result.r, &result.g, &result.b, &result.a};
     for (uint32_t channel = 0; channel < layout.channelCount; ++channel) {
       const float value = static_cast<float>(texel[channel]) / 255.0f;
-      *channels[channel] = layout.sRGB && channel < 3
-                              ? DecodeSrgb(value)
-                              : value;
+      channels[channel] =
+          layout.sRGB && channel < 3 ? DecodeSrgb(value) : value;
     }
   } else {
-    float *channels[] = {&result.r, &result.g, &result.b, &result.a};
-    for (uint32_t channel = 0; channel < layout.channelCount; ++channel)
-      *channels[channel] = ReadFloat32(texel + channel * 4);
+    std::memcpy(channels, texel, layout.channelCount * sizeof(float));
   }
-  return result;
+  return {channels[0], channels[1], channels[2], channels[3]};
 }
 
 void EncodeTexel(uint8_t *data, uint32_t x, uint32_t y, uint32_t faceSize,
@@ -87,9 +64,9 @@ void EncodeTexel(uint8_t *data, uint32_t x, uint32_t y, uint32_t faceSize,
   const uint64_t byteOffset =
       texelIndex * layout.channelCount * layout.bytesPerChannel;
   uint8_t *texel = data + byteOffset;
+  const float channels[] = {color.r, color.g, color.b, color.a};
 
   if (layout.bytesPerChannel == 1) {
-    const float channels[] = {color.r, color.g, color.b, color.a};
     for (uint32_t channel = 0; channel < layout.channelCount; ++channel) {
       float value = ClampUnit(channels[channel]);
       if (layout.sRGB && channel < 3)
@@ -98,9 +75,7 @@ void EncodeTexel(uint8_t *data, uint32_t x, uint32_t y, uint32_t faceSize,
           std::floor(ClampUnit(value) * 255.0f + 0.5f));
     }
   } else {
-    const float channels[] = {color.r, color.g, color.b, color.a};
-    for (uint32_t channel = 0; channel < layout.channelCount; ++channel)
-      WriteFloat32(texel + channel * 4, channels[channel]);
+    std::memcpy(texel, channels, layout.channelCount * sizeof(float));
   }
 }
 
