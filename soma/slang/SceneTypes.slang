@@ -24,10 +24,8 @@ HOST_NAMESPACE_BEGIN
 // `intensity` is the light's radiance (Falcor LightData semantics — the
 // authored engine radius uploads verbatim in cWorld's light upload, no
 // scale knobs; color already carries brightness). The radiance falloff
-// (interface.slang) is a plain WINDOWLESS inverse-square, so intensity only sets
-// brightness there; the reach cutoff (reach² = maxChannel(color)·intensity /
-// kLightRadianceFloor − kPointLightSourceRadiusSq) lives solely in
-// LightGridBuildPass binning. `color` is the linear diffuse
+// (interface.slang) uses intensity only for
+// brightness; where the light ends is its reach. `color` is the linear diffuse
 // colour. `goboTextureIndex` points into
 // textures_cube[] (set 0, binding 1); when set, sample the cube in light-local
 // space using the worldToLight* rows — the rows of the light's world rotation (R).
@@ -46,7 +44,6 @@ SLANG_PUBLIC struct PointLight {
     SLANG_PUBLIC float3  worldToLightZ;
     SLANG_PUBLIC float radius;                       // CPU-precomputed light-grid bin reach (world units); 0 ⇒ skip
     SLANG_PUBLIC float sourceRadius;                 // physical source radius (world units); 0 ⇒ hard shadow. Penumbra.
-    SLANG_PUBLIC uint  shadowEnabled;                // 0 or 1 — gate the NEE shadow ray (GetCastShadows)
     SLANG_PUBLIC float prevPower;                    // last frame's power (LightChange.h); 0 ⇒ was dark / hole
     SLANG_PUBLIC float prevRadius;                   // last frame's grid reach; 0 ⇒ was skipped
     SLANG_PUBLIC float specularScale;                // legacy diffuse-colour alpha: highlight amount, 0 = no specular
@@ -97,7 +94,6 @@ SLANG_PUBLIC struct SpotLight {
     SLANG_PUBLIC float3  direction;                    // world-space outward forward
     SLANG_PUBLIC float cosOuterAngle;                // cos(GetFOV() * 0.5)
     SLANG_PUBLIC float3  color;
-    SLANG_PUBLIC uint  shadowEnabled;                // 0 or 1
     SLANG_PUBLIC float4x4  viewProjection;               // light-space ViewProj for gobo UVs
     SLANG_PUBLIC float radius;                       // CPU-precomputed light-grid bin reach (world units); 0 ⇒ skip
     SLANG_PUBLIC float sourceRadius;                 // physical source radius (world units); 0 ⇒ hard shadow. Penumbra.
@@ -156,7 +152,6 @@ SLANG_PUBLIC struct RectLight {
     SLANG_PUBLIC float barnDoorAngle;                // flap tilt from normal (radians); 90° ⇒ open
     SLANG_PUBLIC float barnDoorLength;               // flap length (world units); 0 ⇒ disabled
     SLANG_PUBLIC float beamTan;                      // tangent of the Beam Spread; 0 ⇒ an ordinary area light
-    SLANG_PUBLIC uint  shadowEnabled;                // 0 or 1 — gate the NEE shadow ray (GetCastShadows)
     SLANG_PUBLIC float prevPower;                    // last frame's power (LightChange.h); 0 ⇒ was dark / hole
     SLANG_PUBLIC float prevRadius;                   // last frame's grid reach; 0 ⇒ was skipped
     SLANG_PUBLIC float specularScale;                // legacy diffuse-colour alpha: highlight amount, 0 = no specular
@@ -189,7 +184,6 @@ SLANG_PUBLIC struct DirectionalLight {
     SLANG_PUBLIC float3 color;                       // linear diffuse
     SLANG_PUBLIC float cosAngularRadius;             // cos(source half-angle); 1 ⇒ hard shadow
     SLANG_PUBLIC float radius;                       // kDirectionalLightReach when lit; 0 ⇒ skip
-    SLANG_PUBLIC uint  shadowEnabled;                // 0 or 1 — gate the NEE shadow ray (GetCastShadows)
     SLANG_PUBLIC float prevPower;                    // last frame's power (LightChange.h); 0 ⇒ was dark / hole
     SLANG_PUBLIC float prevRadius;                   // last frame's reach; 0 ⇒ was skipped
     SLANG_PUBLIC float specularScale;                // legacy diffuse-colour alpha: highlight amount, 0 = no specular
@@ -649,7 +643,7 @@ SLANG_PUBLIC struct SceneConstants {
     SLANG_PUBLIC uint  fogAreaCount;               // active entries in gFogAreas[]
     SLANG_PUBLIC uint  decalCount;                 // active entries in gDecals[]
     SLANG_PUBLIC uint  areaLightCount;             // gAreaLights[] SLOT CAPACITY (high-water of stable slots; sparse, zeroed holes)
-    SLANG_PUBLIC uint  allLightsCastShadows;       // non-zero: treat every light as shadow-casting and trace shadow rays against all opaque instances
+    SLANG_PUBLIC uint  _padLightCounts;            // keeps posW on a 16-byte row (D3D12 cbuffer packing)
 
     // Camera sampling contract: top-left pixel coordinates (y down),
     // pixelUV = (pixel + 0.5) / renderExtent. jitterUV is the sample offset

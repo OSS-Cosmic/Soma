@@ -74,10 +74,7 @@ namespace hpl {
 		mfFOV = cMath::ToRad(60.0f);
 		mfAspect = 1.0f;
 		mfNearClipPlane = 0.1f;
-		cLightTuningState& tuning = mState.mTuning;
-		tuning.mfIntensity = 100.0f;
-		tuning.mfOnValue = 100.0f;
-		InvalidateResolved();
+		mfIntensity = 100.0f;
 
 		mfTanHalfFOV = tan(mfFOV*0.5f);
 		mfCosHalfFOV = cos(mfFOV*0.5f);
@@ -108,16 +105,6 @@ namespace hpl {
 	//////////////////////////////////////////////////////////////////////////
 	
 	//-----------------------------------------------------------------------
-
-	
-
-	void cLightSpot::SetRadius(float afX)
-	{
-		mbProjectionUpdated = true;
-		iLight::SetRadius(afX);
-	}
-
-	
 
 	
 

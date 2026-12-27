@@ -84,7 +84,6 @@ void rcRankLights(RcSurface s, out RcVisLight top[kRcVisLightRays])
     RcLightList list = rcLightList(s.position,total);
     uint count = list.count;
     bool full = list.full;
-    bool allCast = gPerFrame.allLightsCastShadows != 0u;
     for (uint j = 0; j < count; ++j)
     {
         uint index = full ? j : list.at(j);
@@ -92,21 +91,21 @@ void rcRankLights(RcSurface s, out RcVisLight top[kRcVisLightRays])
         {
             if (!rcLightReaches(gPointLights[index].position,rcPointReach(index),s.position,s.normal)) continue;
             PointLight l = rcSteady(gPointLights[index]);
-            if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position,gRc.baseInterval,ls))
+            if (l.radius > 0 && l.sample(s.position,gRc.baseInterval,ls))
                 rcVisRank(top,s,ls,l.radius,l.excludeList,index,l.isBox() ? l.shapeHalfSpan() : l.sourceRadius);
         }
         else if (index < np+ns)
         {
             if (!rcLightReaches(gSpotLights[index-np].position,gSpotLights[index-np].bounceRadius,s.position,s.normal)) continue;
             SpotLight l = rcSteady(gSpotLights[index-np]);
-            if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position,gRc.baseInterval,ls))
+            if (l.radius > 0 && l.sample(s.position,gRc.baseInterval,ls))
                 rcVisRank(top,s,ls,l.radius,l.excludeList,index,l.sourceRadius);
         }
         else if (index < total)
         {
             if (!rcLightReaches(gAreaLights[index-np-ns].position,rcAreaReach(index-np-ns),s.position,s.normal)) continue;
             RectLight l = rcSteady(gAreaLights[index-np-ns]);
-            if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position,gRc.baseInterval,ls))
+            if (l.radius > 0 && l.sample(s.position,gRc.baseInterval,ls))
                 rcVisRank(top,s,ls,l.radius,l.excludeList,index,0.5f*length(float2(l.width,l.height)));
         }
     }
@@ -212,7 +211,6 @@ void rcRankLightsDirect(RcSurface s, float u, out RcVisLight top[kRcDirectLights
     RcLightList list = rcLightList(s.position,total);
     uint count = list.count;
     bool full = list.full;
-    bool allCast = gPerFrame.allLightsCastShadows != 0u;
     for (uint j = 0; j < count; ++j)
     {
         uint index = full ? j : list.at(j);
@@ -220,28 +218,28 @@ void rcRankLightsDirect(RcSurface s, float u, out RcVisLight top[kRcDirectLights
         {
             if (!rcDirectReaches(gPointLights[index].position,rcPointReach(index),s)) continue;
             PointLight l = rcSteady(gPointLights[index]);
-            if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position,gRc.baseInterval,ls))
+            if (l.radius > 0 && l.sample(s.position,gRc.baseInterval,ls))
                 rcDirectRank(top,rest,sum,next,u,s,ls,l.radius,l.excludeList,index);
         }
         else if (index < np+ns)
         {
             if (!rcDirectReaches(gSpotLights[index-np].position,gSpotLights[index-np].bounceRadius,s)) continue;
             SpotLight l = rcSteady(gSpotLights[index-np]);
-            if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position,gRc.baseInterval,ls))
+            if (l.radius > 0 && l.sample(s.position,gRc.baseInterval,ls))
                 rcDirectRank(top,rest,sum,next,u,s,ls,l.radius,l.excludeList,index);
         }
         else if (index < total)
         {
             if (!rcDirectReaches(gAreaLights[index-np-ns].position,rcAreaReach(index-np-ns),s)) continue;
             RectLight l = rcSteady(gAreaLights[index-np-ns]);
-            if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position,gRc.baseInterval,ls))
+            if (l.radius > 0 && l.sample(s.position,gRc.baseInterval,ls))
                 rcDirectRank(top,rest,sum,next,u,s,ls,l.radius,l.excludeList,index);
         }
     }
     for (uint d = kRcVisSuns; d < gPerFrame.directionalLightCount; ++d)
     {
         DirectionalLight l = gDirectionalLights[d];
-        if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position,gRc.baseInterval,ls))
+        if (l.radius > 0 && l.sample(s.position,gRc.baseInterval,ls))
             rcDirectRank(top,rest,sum,next,u,s,ls,l.radius,l.excludeList,kRcDirectSunId+d);
     }
     // The part of a slot's light that is not its own joins the rest.

@@ -154,7 +154,6 @@ float3 rcShadeHit(UniformObject obj, RcHit hit, RcSurface s, StandardRasterVerte
         if (j >= count) index = total+(j-count);
         else if (full) index = j;
         else index = list.at(j);
-        bool allCast = gPerFrame.allLightsCastShadows != 0u;
         if (gRcExcludeId != kLightProbeNoExclude)
         {
             uint type = index < np ? 0u : (index < np+ns ? 1u : (index < total ? 2u : 3u));
@@ -168,9 +167,7 @@ float3 rcShadeHit(UniformObject obj, RcHit hit, RcSurface s, StandardRasterVerte
             if (l.radius > 0 && !lightExcluded(l.excludeList,s.position,kLightExcludeBounce) &&
                 l.sample(s.position,gRc.baseInterval,ls))
             {
-                // Nothing can shadow an unshadowed light: no ray needed.
-                if (l.castsShadow() || allCast) rcBouncePush(pick,chosen,strongest,0u,index,rcBounceLight(s,ls),ls,l.radius,l.excludeList);
-                else light += rcBounceLight(s,ls);
+                rcBouncePush(pick,chosen,strongest,0u,index,rcBounceLight(s,ls),ls,l.radius,l.excludeList);
             }
         }
         else if (index < np+ns)
@@ -180,9 +177,7 @@ float3 rcShadeHit(UniformObject obj, RcHit hit, RcSurface s, StandardRasterVerte
             if (l.radius > 0 && !lightExcluded(l.excludeList,s.position,kLightExcludeBounce) &&
                 l.sample(s.position,gRc.baseInterval,ls))
             {
-                // Nothing can shadow an unshadowed light: no ray needed.
-                if (l.castsShadow() || allCast) rcBouncePush(pick,chosen,strongest,1u,index-np,rcBounceLight(s,ls),ls,l.radius,l.excludeList);
-                else light += rcBounceLight(s,ls);
+                rcBouncePush(pick,chosen,strongest,1u,index-np,rcBounceLight(s,ls),ls,l.radius,l.excludeList);
             }
         }
         else if (index < total)
@@ -192,9 +187,7 @@ float3 rcShadeHit(UniformObject obj, RcHit hit, RcSurface s, StandardRasterVerte
             if (l.radius > 0 && !lightExcluded(l.excludeList,s.position,kLightExcludeBounce) &&
                 l.sample(s.position,gRc.baseInterval,ls))
             {
-                // Nothing can shadow an unshadowed light: no ray needed.
-                if (l.castsShadow() || allCast) rcBouncePush(pick,chosen,strongest,2u,index-np-ns,rcBounceLight(s,ls),ls,l.radius,l.excludeList);
-                else light += rcBounceLight(s,ls);
+                rcBouncePush(pick,chosen,strongest,2u,index-np-ns,rcBounceLight(s,ls),ls,l.radius,l.excludeList);
             }
         }
         else
@@ -205,8 +198,7 @@ float3 rcShadeHit(UniformObject obj, RcHit hit, RcSurface s, StandardRasterVerte
             {
                 // Own ray, outside the pool: a pooled sun is tested only when
                 // picked, and its unremoved share lit whole interiors.
-                if ((l.castsShadow() || allCast) &&
-                    rcTriangleVisibility(s, ls, l.radius, 0.0f, float2(0.5f), l.excludeList) == 0)
+                if (rcTriangleVisibility(s, ls, l.radius, 0.0f, float2(0.5f), l.excludeList) == 0)
                     continue;
                 light += rcBounceLight(s,ls);
             }
@@ -342,7 +334,6 @@ void rcDepositLightVisibility(uint slot, RcSurface s, uint times)
     LightSample ls;
     RcVisLight top[kRcVisLightRays];
     rcRankLights(s,top);
-    bool allCast = gPerFrame.allLightsCastShadows != 0u;
     float all = 0.0f;
     for (uint k = 0; k < kRcVisLightRays; ++k) all += top[k].weight;
     for (uint k = 0; k < kRcVisLightRays; ++k)
@@ -354,7 +345,7 @@ void rcDepositLightVisibility(uint slot, RcSurface s, uint times)
     for (uint d = 0; d < min(gPerFrame.directionalLightCount,kRcVisSuns); ++d)
     {
         DirectionalLight l = gDirectionalLights[d];
-        if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position,gRc.baseInterval,ls) &&
+        if (l.radius > 0 && l.sample(s.position,gRc.baseInterval,ls) &&
             dot(s.normal,ls.dir) > 0.0f)
             rcVisDeposit(slot, kRcVisBins+d, 1.0f,
                          rcTriangleVisibility(s,ls,l.radius,0.0f,float2(0.5f),l.excludeList) != 0.0f, times);

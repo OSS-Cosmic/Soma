@@ -44,7 +44,7 @@ using namespace hpl;
 #include "../common/PrefabManager.h"               // cPrefabManager (list_prefabs / get_prefab / update_prefab)
 #include "../common/EditorVar.h"                   // cEditorClassInstance / cEditorVarInstance / iEditorVar (user variables)
 #include "../common/EntityWrapper.h"
-#include "../common/EntityWrapperLight.h"         // iEntityWrapperTypeLight::IsStandardOnly
+#include "../common/EntityWrapperLight.h"         // iEntityWrapperTypeLight::IsCreatable
 #include "../common/EntityWrapperEntity.h"        // eEntityStr_Filename / eEntityInt_FileIndex
 #include "../common/EngineEntity.h"               // cEngineEntityLoadedMeshAggregate::GetLights (audit_lights)
 #include "../common/EntityWrapperStaticObject.h"  // eStaticObjectStr_Filename / eStaticObjectInt_FileIndex
@@ -2311,7 +2311,7 @@ static const cMCPToolDef gvTools[] =
 		if(lType==eEditorEntityType_Light)
 		{
 			iEntityWrapperLight* pL = static_cast<iEntityWrapperLight*>(pEnt);
-			const float fAuthored = pL->GetEffectiveSourceRadius();
+			const float fAuthored = pL->GetSourceRadius();
 			iLight* pEngLight = static_cast<iLight*>(pEnt->GetEngineEntity()->GetEntity());
 			const bool bBox = pEngLight && pEngLight->GetLightType()==eLightType_Point &&
 			                  static_cast<cLightPoint*>(pEngLight)->IsBox();

@@ -58,9 +58,6 @@ public interface ILight
     public float getRadius();         // light-grid bin reach (world units); 0 => skip
     public bool sample(float3 shadingPosW, float surfaceFootprintW, out LightSample ls);
 
-    // Whether this light casts shadows (GetCastShadows). When false the NEE
-    // shadow ray is skipped — the light fully lights its targets, no occlusion.
-    public bool castsShadow();
     // LightExclude boxes naming this light (LightExclude.slang); 0 = none.
     public uint getExcludeList();
 
@@ -161,11 +158,7 @@ bool rayCapsule(float3 ro, float3 rd, float3 pa, float3 pb, float r, out float t
 //
 // This is what makes `radius` (the light-grid bin reach) a real quantity rather
 // than a bookkeeping number. Shading and LightGridBuildPass now cut off at the
-// same distance, which is the precondition for LightParameters.cpp clamping the
-// derived reach to kLightReachMaxScale x the authored radius. Before the window,
-// point/spot shading was a bare 1/d^2 with no cutoff at all, so the reach had to
-// be enormous (~8x the authored radius) to keep the grid boundary invisible --
-// and a single lamp then landed in a quarter of the grid's cells.
+// same distance.
 //
 // radius <= 0 means "no reach authored"; the window is then a no-op, matching
 // the old unwindowed behaviour.
@@ -572,7 +565,6 @@ public extension PointLight : ILight
     public float getSpecularScale() { return specularScale; }
     public float3 getPosition() { return position; }
     public float getRadius()       { return radius; }
-    public bool castsShadow()   { return shadowEnabled != 0u; }
     public uint getExcludeList() { return excludeList; }
     public float3 sampleSourcePoint(float3 shadingPosW, float3 dirToLight, float2 u)
     {
@@ -841,7 +833,6 @@ public extension SpotLight : ILight
     public float getSpecularScale() { return specularScale; }
     public float3 getPosition() { return position; }
     public float getRadius()       { return radius; }
-    public bool castsShadow()   { return shadowEnabled != 0u; }
     public uint getExcludeList() { return excludeList; }
     // The source is the disk at the origin, but the shadow segment ends where
     // it crosses the near clip plane: like retail's shadow map, occluders
@@ -997,7 +988,6 @@ public extension RectLight : ILight
     // How far the panel reaches from `position` (half its diagonal). The reach is
     // measured from the nearest point of the panel, so culls add this.
     public float shapeHalfSpan()   { return 0.5 * length(float2(width, height)); }
-    public bool castsShadow()   { return shadowEnabled != 0u; }
     public uint getExcludeList() { return excludeList; }
     // Rect-local frame of a shading point: (x along right, y along up, z along the
     // emission normal). Shared by sample() and sampleSourcePoint() so both see the
@@ -1270,7 +1260,6 @@ public extension DirectionalLight : ILight
     public float getSpecularScale() { return specularScale; }
     public float3 getPosition() { return -direction * kDirectionalLightReach; }
     public float getRadius()    { return radius; }
-    public bool castsShadow()   { return shadowEnabled != 0u; }
     public uint getExcludeList() { return excludeList; }
 
     // Soft shadows aim into the source cone: a disk kDirectionalLightReach away

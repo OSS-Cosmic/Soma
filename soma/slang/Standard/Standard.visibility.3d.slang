@@ -25,7 +25,7 @@ struct O { uint4 hit:SV_TARGET0; float2 velocity:SV_TARGET1; };
     // frame's Halton offset into the motion vector, which reads as
     // per-frame pixel jitter after upscaling.
     v.curClip = mul(mul(gPerFrame.unjitteredProjMat, gPerFrame.viewMat), worldPosition);
-    v.prevClip = mul(mul(gPerFrame.prevProjMat, gPerFrame.prevViewMat), mul(obj.prevModelMat, float4(standardRasterPreviousPosition(obj, vertexID, vertex.position), 1.0f)));
+    v.prevClip = mul(mul(gPerFrame.prevProjMat, gPerFrame.prevViewMat), mul(standardRasterPreviousModel(obj), float4(standardRasterPreviousPosition(obj, vertexID, vertex.position), 1.0f)));
     v.uv = standardTransformUV(obj, vertex.uv);
     v.fade = vertex.fade;
     v.objectID = id;

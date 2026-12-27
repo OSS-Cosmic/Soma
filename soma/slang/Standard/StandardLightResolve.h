@@ -322,7 +322,6 @@ float4 standardLightPixel(V v)
     LightAccum acc;
     acc.diffuse = float3(0.0f);
     acc.specular = float3(0.0f);
-    bool allCast = gPerFrame.allLightsCastShadows != 0u;
     LightSample ls;
     // Terminator fade and the cascade lookups use the vertex normal: the
     // normal-mapped brdf.N can face a light where the surface itself does not.
@@ -331,8 +330,8 @@ float4 standardLightPixel(V v)
     // is not ranked (RcLightRank.h), so it gets no ray and the fallback
     // visibility would light the bumps that lean towards it.
 #define STANDARD_TERMINATOR(dir) smoothstep(0.0f, 0.05f, dot(vertexNormalW, dir))
-    // Every light is shaded analytically. With the cascades, a shadow-casting
-    // light is dimmed by its own per-pixel rays when it is one of the pixel's
+    // Every light is shaded analytically. With the cascades, a light
+    // is dimmed by its own per-pixel rays when it is one of the pixel's
     // strongest (RcDirect.cs.slang), else by the ray the pixel's other lights
     // share, or the probes' visibility in its direction (shadows at probe
     // resolution) until that has history; without them local lights are
@@ -351,13 +350,11 @@ float4 standardLightPixel(V v)
         directRest = gRcDirect.Load(int4(pixel, 1, 0));
     }
 #define STANDARD_LIGHT_VISIBILITY(light, id) \
-    ((allCast || (light).castsShadow())      \
-         ? standardDirectVisibility(directWord, direct, id, rcLobeVisibility(lobe, ls.dir), directRest) : 1.0f)
+    standardDirectVisibility(directWord, direct, id, rcLobeVisibility(lobe, ls.dir), directRest)
     // The probes only know the side they are on: from behind, no ray means dark.
 #define STANDARD_BACK_VISIBILITY(light, id)                                                     \
-    ((allCast || (light).castsShadow())                                                         \
-         ? standardDirectVisibility(directWord, direct, id, dot(vertexNormalW, ls.dir) > 0.0f   \
-               ? rcLobeVisibility(lobe, ls.dir) : 0.0f, directRest) : 1.0f)
+    standardDirectVisibility(directWord, direct, id, dot(vertexNormalW, ls.dir) > 0.0f          \
+        ? rcLobeVisibility(lobe, ls.dir) : 0.0f, directRest)
 #else
 #define STANDARD_BACK_VISIBILITY(light, id) 1.0f
 #define STANDARD_LIGHT_VISIBILITY(light, id) 1.0f
@@ -469,32 +466,28 @@ float4 standardLightPixel(V v)
 #undef STANDARD_LIGHT_REACHES
 #undef STANDARD_LIGHT_VISIBILITY
 #undef STANDARD_BACK_VISIBILITY
+#if defined(STANDARD_RC)
     // Directional (sun / moon) lights have their own visibility in the probes.
+    // They are ray-traced only (LightParameters.h): without the tracer a sun
+    // would light every interior it faces, so that variant skips them.
     for (uint i = 0u; i < gPerFrame.directionalLightCount; ++i)
     {
         DirectionalLight light = gDirectionalLights[i];
         if (light.radius <= 0.0f || !light.sample(surface.position, footprint, ls))
             continue;
         float terminator = STANDARD_TERMINATOR(ls.dir);
-        bool casts = allCast || light.castsShadow();
-#if defined(STANDARD_RC)
         // Directional lights past the two traced entries share the rest ray
         // (unshadowed without it).
-        float sunVisibility = 1.0f;
-        if (casts && i < kRcVisSuns)
+        float sunVisibility;
+        if (i < kRcVisSuns)
             sunVisibility = gRc.directEnabled != 0u ? direct[kRcDirectLights + i] : lobe.sun[i];
-        else if (casts)
+        else
             sunVisibility = lerp(1.0f, directRest.x, directRest.y);
         accumulateLight(acc, brdf, V, ls, terminator * sunVisibility, light.getSpecularScale());
-        if (twoSided && (!casts || gRc.directEnabled != 0u))
+        if (twoSided && gRc.directEnabled != 0u)
             acc.diffuse += ls.Li * (translucency * standardBackScatter(brdf.N, V, ls.dir) * sunVisibility);
-#else
-        // No tracer here: a shadow-casting sun would light every interior it
-        // faces. Directional lights are ray-traced only (LightParameters.h),
-        // so only non-shadowing fill directionals shade this variant.
-        if (!casts) accumulateLight(acc, brdf, V, ls, terminator, light.getSpecularScale());
-#endif
     }
+#endif
 
 #if defined(STANDARD_RC)
     // Screen-space AO supplies contact occlusion below the cascade cell size.

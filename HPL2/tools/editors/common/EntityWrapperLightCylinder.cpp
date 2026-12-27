@@ -58,8 +58,7 @@ bool cIconEntityLightCylinder::Create(const tString& asName)
 /////////////////////////////////////////////////////////////////////////////
 
 cEntityWrapperTypeLightCylinder::cEntityWrapperTypeLightCylinder() : iEntityWrapperTypeLight("CylinderLight",
-																							  eEditorEntityLightType_Cylinder,
-																							  eLightSchema_Dual)
+																							  eEditorEntityLightType_Cylinder)
 {
 	// Rotation orients the tube; its length is a property, not a scale.
 	mScaleType = eScaleType_None;
@@ -259,13 +258,6 @@ void cEntityWrapperLightCylinder::DrawLightTypeSpecific(cEditorWindowViewport* a
 	};
 	drawReach(mfRadius, mcolDiffuseColor);
 
-	// Ray traced: the light grid culls at the reach, which can differ from the retail radius.
-	if(UsesRayTracedLightClass() && IsRayTracedOnly()==false)
-	{
-		float fReach = GetEffectiveReach();
-		if(fReach > 0.0f && fabsf(fReach - mfRadius) > 0.001f)
-			drawReach(fReach, cColor(mcolDiffuseColor.r*0.5f, mcolDiffuseColor.g*0.5f, mcolDiffuseColor.b*0.5f, mcolDiffuseColor.a));
-	}
 }
 
 //---------------------------------------------------------------------------

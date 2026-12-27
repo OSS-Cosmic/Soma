@@ -396,7 +396,7 @@ void iLuxProp::SerializeState(cLuxStateArchive &ar)
 		bool bActive = pLight->IsActive(), bVisible = pLight->GetVisibleVar(), bFlicker = pLight->GetFlickerActive();
 		const bool bFading = pLight->IsFading() && bFlicker == false;
 		cColor color = bFlicker ? pLight->GetFlickerOnColor() : bFading ? pLight->GetDestColor() : pLight->GetDiffuseColor();
-		float fValue = bFlicker ? pLight->GetFlickerOnValue() : bFading ? pLight->GetDestIntensity() : pLight->GetAnimatedValue();
+		float fValue = bFlicker ? pLight->GetFlickerOnValue() : bFading ? pLight->GetDestIntensity() : pLight->GetIntensity();
 		float fBrightness = pLight->GetBrightness();
 		ar.Var("Active", bActive);
 		ar.Var("Visible", bVisible);
@@ -409,7 +409,7 @@ void iLuxProp::SerializeState(cLuxStateArchive &ar)
 		pLight->SetVisible(bVisible);
 		pLight->StopFading();
 		pLight->SetDiffuseColor(color);
-		pLight->SetAnimatedValue(fValue);
+		pLight->SetIntensity(fValue);
 		pLight->SetFlickerActive(bFlicker);
 		pLight->SetBrightness(fBrightness);
 		SerializeLightFade(ar, pLight);

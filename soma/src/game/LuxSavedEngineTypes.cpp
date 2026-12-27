@@ -923,41 +923,19 @@ kEndSerialize()
 
 cEngineLight_SaveData::cEngineLight_SaveData()
 {
-	// Missing version data selects the historical contract. Version-2 defaults
-	// are placeholders: old saves leave those resolved map values intact.
-	mlVersion = 1;
-	mlLightModel = -1;
 	mlID = 0;
 	mbActive = false;
 	mbVisible = true;
-	mbOnlyAffectInSector = false;
-	mfFarAttenuation = 0;
-	mfRadius = 0;
-	mfSourceRadius = 0;
-	mfLegacyRadius = 0;
 	mbFlickering = false;
 	mfFlickerOnMinLength = 0;
 	mfFlickerOffMinLength = 0;
 	mfFlickerOnMaxLength = 0;
 	mfFlickerOffMaxLength = 0;
-	mfFlickerOffRadius = 0;
-	mfFlickerOffIntensity = 0;
-	mfFlickerOffLegacyRadius = 0;
-	mfFlickerOnIntensity = 0;
-	mfFlickerOnLegacyRadius = 0;
-	mfFlickerOnValue = 0;
-	mfLevel = 1;
-	mfFlickerOnLevel = 1;
-	mfStandardOnValue = 0;
-	mfStandardOffValue = 0;
-	mStandardDiffuseColor = cColor(1);
-	mbStandardCastShadows = false;
 	mfRayTracedOnValue = 0;
 	mfRayTracedOffValue = 0;
 	mfRayTracedReach = 0;
 	mfRayTracedSourceRadius = 0;
 	mbRayTracedReachFollowsIntensity = false;
-	mRayTracedDiffuseColor = cColor(1);
 	mbRayTracedCastShadows = false;
 	mbFlickerFade = false;
 	mfFlickerOnFadeMinLength = 0;
@@ -978,40 +956,28 @@ void cEngineLight_SaveData::FromLight(iLight *apLight)
 
 	msName = apLight->GetName();
 	mlID = apLight->GetUniqueID();
-	// v5: one lighting model. The v4 Standard-tuning fields stay in the format
-	// for older readers but are no longer written or read.
-	mlVersion = 5;
-	mlLightModel = 1;
-
 	mbActive = apLight->IsActive();
 	mbVisible = apLight->GetVisibleVar();
 	
 	
 	if(bHasParent==false)
 	{
-		// The save holds where the fade ends; the light itself goes on (and
-		// SerializeWorld saves the fade).
-		const bool bFading = apLight->IsFading() && apLight->GetFlickerActive()==false;
-		const iLight::cFadeState fade = apLight->GetFadeState();
-		if(bFading)
-		{
-			apLight->SetDiffuseColor(apLight->GetDestColor());
-			apLight->SetAnimatedValue(apLight->GetDestIntensity());
-		}
-
+		// The save holds where a fade ends; SerializeWorld saves the fade.
 		if(apLight->GetFlickerActive())
 		{
 			mDiffuseColor = apLight->GetFlickerOnColor();
-			mfFarAttenuation = apLight->GetFlickerOnValue();
+			mfRayTracedOnValue = apLight->GetFlickerOnValue();
+		}
+		else if(apLight->IsFading())
+		{
+			mDiffuseColor = apLight->GetDestColor();
+			mfRayTracedOnValue = apLight->GetDestIntensity();
 		}
 		else
 		{
 			mDiffuseColor = apLight->GetDiffuseColor();
-			mfFarAttenuation = apLight->GetAnimatedValue();
+			mfRayTracedOnValue = apLight->GetIntensity();
 		}
-		mfRadius = apLight->GetRadius();
-		mfSourceRadius = apLight->GetSourceRadius();
-		mfLegacyRadius = apLight->GetRadius();
 
 		//TODO: Add billboard attaching!
 		
@@ -1025,33 +991,17 @@ void cEngineLight_SaveData::FromLight(iLight *apLight)
 		mfFlickerOnMaxLength = apLight->GetFlickerOnMaxLength();
 		mfFlickerOffMaxLength = apLight->GetFlickerOffMaxLength();
 		mFlickerOffColor = apLight->GetFlickerOffColor();
-		mfFlickerOffRadius = apLight->GetFlickerOffValue();
-		mfFlickerOnValue = apLight->GetFlickerOnValue();
-		// Version-2 fields keep the same values for readers of the dual contract.
-		mfFlickerOffIntensity = mfFlickerOffRadius;
-		mfFlickerOffLegacyRadius = mfFlickerOffRadius;
-		mfFlickerOnIntensity = mfFlickerOnValue;
-		mfFlickerOnLegacyRadius = mfFlickerOnValue;
-		// The drive plus the authored tuning.
-		mfLevel = apLight->GetLevel();
-		mfFlickerOnLevel = apLight->GetFlickerOnLevel();
-		{
-			const cLightTuningState& rayTraced = apLight->GetTuning();
-			mfRayTracedOnValue = rayTraced.mfOnValue;
-			mfRayTracedOffValue = rayTraced.mfOffValue;
-			mfRayTracedReach = rayTraced.mfReach;
-			mfRayTracedSourceRadius = rayTraced.mfSourceRadius;
-			mbRayTracedReachFollowsIntensity = rayTraced.mbReachFollowsIntensity;
-			mRayTracedDiffuseColor = rayTraced.mDiffuseColor;
-			mbRayTracedCastShadows = rayTraced.mbCastShadows;
-		}
+		mfRayTracedOffValue = apLight->GetFlickerOffValue();
+		mfRayTracedReach = apLight->GetRadius();
+		mfRayTracedSourceRadius = apLight->GetSourceRadius();
+		mbRayTracedReachFollowsIntensity = apLight->GetReachFollowsIntensity();
+		mbRayTracedCastShadows = apLight->GetCastShadows();
 
 		mbFlickerFade = apLight->GetFlickerFade();
 		mfFlickerOnFadeMinLength = apLight->GetFlickerOnFadeMinLength();
 		mfFlickerOnFadeMaxLength = apLight->GetFlickerOnFadeMaxLength();
 		mfFlickerOffFadeMinLength = apLight->GetFlickerOffFadeMinLength();
 		mfFlickerOffFadeMaxLength = apLight->GetFlickerOffFadeMaxLength();
-		if(bFading) apLight->SetFadeState(fade);
 	}
 }
 
@@ -1073,71 +1023,17 @@ void cEngineLight_SaveData::ToLight(iLight *apLight)
 	if(bHasParent==false)
 	{
 		apLight->SetDiffuseColor(mDiffuseColor);
-
-		// The renderer mask is decided by the loaded map data, never the save.
-		float fOnValue = mfFarAttenuation;
-		float fOffValue = mfFlickerOffRadius;
-		if(mlVersion >= 4)
-		{
-			// The tuning and level round-trip. A v4 save also carries a Standard
-			// tuning; there is no Legacy lighting model any more, so it is
-			// ignored.
-			cLightTuningState rayTraced = apLight->GetTuning();
-			rayTraced.mfOnValue = mfRayTracedOnValue;
-			rayTraced.mfOffValue = mfRayTracedOffValue;
-			rayTraced.mfIntensity = mfRayTracedOnValue;
-			rayTraced.mfReach = mfRayTracedReach;
-			rayTraced.mfSourceRadius = mfRayTracedSourceRadius;
-			rayTraced.mbReachFollowsIntensity = mbRayTracedReachFollowsIntensity;
-			rayTraced.mDiffuseColor = mRayTracedDiffuseColor;
-			rayTraced.mbCastShadows = mbRayTracedCastShadows;
-			apLight->SetTuning(rayTraced);
-
-			apLight->SetLevel(mfLevel);
-			apLight->SetFlickerOnLevel(mfFlickerOnLevel);
-			fOnValue = apLight->GetFlickerOnValue();
-			fOffValue = apLight->GetFlickerOffValue();
-		}
-		else if(mlVersion == 3)
-		{
-			// v3 saved the animated value of whichever backend was active.
-			const float fSavedOn = mbFlickering ? mfFlickerOnValue : mfFarAttenuation;
-			if(mlLightModel == 1)
-			{
-				cLightTuningState tuning = apLight->GetTuning();
-				tuning.mfOnValue = fSavedOn;
-				tuning.mfOffValue = mfFlickerOffRadius;
-				tuning.mfIntensity = fSavedOn;
-				tuning.mfReach = mfRadius;
-				tuning.mfSourceRadius = mfSourceRadius;
-				apLight->SetTuning(tuning);
-				fOnValue = fSavedOn;
-			}
-			else
-			{
-				// A Legacy save holds a retail radius, which is not an
-				// intensity: keep the map's tuning, but a light the save had
-				// turned off stays off.
-				fOnValue = fSavedOn > 0 ? apLight->GetFlickerOnValue() : 0.0f;
-			}
-			fOffValue = apLight->GetFlickerOffValue();
-		}
-		else if(mlVersion == 2)
-		{
-			// The dual contract stored both value sets; take the ray-traced one.
-			apLight->SetRadius(mfRadius);
-			apLight->SetSourceRadius(mfSourceRadius);
-			fOnValue = mbFlickering ? mfFlickerOnIntensity : mfFarAttenuation;
-			fOffValue = mfFlickerOffIntensity;
-		}
-		// Version 1 restores only the historical scalar; geometry stays map-authored.
+		// A reach that follows the intensity is set by it.
+		if(mbRayTracedReachFollowsIntensity==false) apLight->SetRadius(mfRayTracedReach);
+		apLight->SetIntensity(mfRayTracedOnValue);
+		apLight->SetSourceRadius(mfRayTracedSourceRadius);
+		apLight->SetCastShadows(mbRayTracedCastShadows);
 
 		//TODO: Attach billboards.
 
-		// SetFlicker captures the on value from the light, so set it first.
-		apLight->SetAnimatedValue(fOnValue);
+		// SetFlicker captures the on state, so it comes last.
 		apLight->SetFlickerActive(mbFlickering);
-		apLight->SetFlicker(mFlickerOffColor,fOffValue,
+		apLight->SetFlicker(mFlickerOffColor,mfRayTracedOffValue,
 			mfFlickerOnMinLength,mfFlickerOnMaxLength,
 			msFlickerOnSound,msFlickerOnPS,
 			mfFlickerOffMinLength,mfFlickerOffMaxLength,
@@ -1150,19 +1046,12 @@ void cEngineLight_SaveData::ToLight(iLight *apLight)
 //------------------------------------------------------------------------
 
 kBeginSerializeBase(cEngineLight_SaveData)
-kSerializeVar(mlVersion,eSerializeType_Int32)
-kSerializeVar(mlLightModel,eSerializeType_Int32)
 kSerializeVar(msName,eSerializeType_String)
 kSerializeVar(mlID, eSerializeType_Int32)
 kSerializeVar(mbActive,eSerializeType_Bool)
 kSerializeVar(mbVisible,eSerializeType_Bool)
-kSerializeVar(mbOnlyAffectInSector,eSerializeType_Bool)
 
 kSerializeVar(mDiffuseColor, eSerializeType_Color)
-kSerializeVar(mfFarAttenuation, eSerializeType_Float32)
-kSerializeVar(mfRadius, eSerializeType_Float32)
-kSerializeVar(mfSourceRadius, eSerializeType_Float32)
-kSerializeVar(mfLegacyRadius, eSerializeType_Float32)
 
 kSerializeVar(mbFlickering,eSerializeType_Bool)
 kSerializeVar(msFlickerOffSound,eSerializeType_String)
@@ -1174,24 +1063,11 @@ kSerializeVar(mfFlickerOffMinLength, eSerializeType_Float32)
 kSerializeVar(mfFlickerOnMaxLength, eSerializeType_Float32)
 kSerializeVar(mfFlickerOffMaxLength, eSerializeType_Float32)
 kSerializeVar(mFlickerOffColor, eSerializeType_Color)
-kSerializeVar(mfFlickerOffRadius, eSerializeType_Float32)
-kSerializeVar(mfFlickerOffIntensity, eSerializeType_Float32)
-kSerializeVar(mfFlickerOffLegacyRadius, eSerializeType_Float32)
-kSerializeVar(mfFlickerOnIntensity, eSerializeType_Float32)
-kSerializeVar(mfFlickerOnLegacyRadius, eSerializeType_Float32)
-kSerializeVar(mfFlickerOnValue, eSerializeType_Float32)
-kSerializeVar(mfLevel, eSerializeType_Float32)
-kSerializeVar(mfFlickerOnLevel, eSerializeType_Float32)
-kSerializeVar(mfStandardOnValue, eSerializeType_Float32)
-kSerializeVar(mfStandardOffValue, eSerializeType_Float32)
-kSerializeVar(mStandardDiffuseColor, eSerializeType_Color)
-kSerializeVar(mbStandardCastShadows, eSerializeType_Bool)
 kSerializeVar(mfRayTracedOnValue, eSerializeType_Float32)
 kSerializeVar(mfRayTracedOffValue, eSerializeType_Float32)
 kSerializeVar(mfRayTracedReach, eSerializeType_Float32)
 kSerializeVar(mfRayTracedSourceRadius, eSerializeType_Float32)
 kSerializeVar(mbRayTracedReachFollowsIntensity, eSerializeType_Bool)
-kSerializeVar(mRayTracedDiffuseColor, eSerializeType_Color)
 kSerializeVar(mbRayTracedCastShadows, eSerializeType_Bool)
 kSerializeVar(mbFlickerFade,eSerializeType_Bool)
 kSerializeVar(mfFlickerOnFadeMinLength, eSerializeType_Float32)

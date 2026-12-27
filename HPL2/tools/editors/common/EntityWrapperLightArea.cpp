@@ -61,7 +61,7 @@ bool cIconEntityLightArea::Create(const tString& asName)
 
 //---------------------------------------------------------------------------
 
-cEntityWrapperTypeLightArea::cEntityWrapperTypeLightArea() : iEntityWrapperTypeLight("AreaLight", eEditorEntityLightType_Area, eLightSchema_RayTracedOnly)
+cEntityWrapperTypeLightArea::cEntityWrapperTypeLightArea() : iEntityWrapperTypeLight("AreaLight", eEditorEntityLightType_Area)
 {
 	mScaleType = eScaleType_None;
 

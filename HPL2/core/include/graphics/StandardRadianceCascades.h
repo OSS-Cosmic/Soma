@@ -81,7 +81,6 @@ struct StandardRadianceCascadeTargets {
   bool historyValid = false;
   cWorld *previousWorld = nullptr;
   uint32_t previousGi = 0;
-  bool previousAllCast = false;
   RcConstants constantsSnapshot{};
   bool initialized = false; // images moved into UNORDERED_ACCESS
   RIProgram::DescriptorBinding constants;

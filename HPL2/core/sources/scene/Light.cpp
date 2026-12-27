@@ -36,9 +36,7 @@
 
 #include "graphics/Color.h"   // sRGBToLinear
 
-//The light-model constants the reach derivation is defined against, shared with
-//the shaders rather than mirrored (soma/slang is on the include path).
-#include "Constants.h"        // kLightRadianceFloor, kPointLightSourceRadiusSq
+#include "Constants.h"
 
 #include "resources/Resources.h"
 #include "resources/TextureManager.h"
@@ -69,12 +67,6 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	float DeriveLightIntensityForReach(float afReach, const cColor &aLitDiffuseColor)
-	{
-		return DeriveLightIntensityForReach(afReach, aLitDiffuseColor.r, aLitDiffuseColor.g,
-		                                    aLitDiffuseColor.b);
-	}
-
 	//////////////////////////////////////////////////////////////////////////
 	// CONSTRUCTORS
 	//////////////////////////////////////////////////////////////////////////
@@ -100,25 +92,10 @@ namespace hpl {
 		//Fade and flicker init
 		mSpecularColor = 0;
 		mlShadowCastersAffected = eObjectVariabilityFlag_All;
-		// The tuning starts dark; the loader or the creating code fills it in.
-		mState = cLightState();
-		{
-			cLightTuningState& tuning = mState.mTuning;
-			tuning.mfIntensity = 0;
-			tuning.mfReach = 0;
-			tuning.mfSourceRadius = 0;
-			tuning.mfOnValue = 0;
-			tuning.mfOffValue = 0;
-			tuning.mDiffuseColor = 0;
-			tuning.mDefaultDiffuseColor = 0;
-			tuning.mbCastShadows = false;
-		}
-		InvalidateResolved();
 		mfFadeTime=0;
 		mbFlickering = false;
 	
 		mfFlickerStateLength = 0;
-		mfFlickerOnLevel = 1.0f;
 
 		mfFadeTime =0;
 		mfFadeDuration =0;
@@ -161,7 +138,7 @@ namespace hpl {
 		const cColor& diffuse = GetDiffuseColor();
 		if(diffuse.r <=0 && diffuse.g <=0 && diffuse.b <=0 && diffuse.a <=0) 
 			return false;
-		if(GetAnimatedValue() <= 0) return false;
+		if(mfIntensity <= 0) return false;
 		if(mfBrightness <= 0) return false;
 
 		return mbIsVisible; 
@@ -181,38 +158,8 @@ namespace hpl {
 		const cColor was = GetDiffuseColor();
 		const bool bWasVisble = (was.r >0 || was.g >0 || was.b >0 || was.a >0);
 
-		// A DRIVE, not an authoring write. Scripts, fades and flicker all come
-		// through here, and they mean "the light looks like this now" -- so it
-		// is expressed as a scale over the authored colour. Author a colour with
-		// SetTuning instead.
-		const cLightTuningState& authored = mState.mTuning;
-		const float channelsAuthored[4] = { authored.mDiffuseColor.r, authored.mDiffuseColor.g,
-											authored.mDiffuseColor.b, authored.mDiffuseColor.a };
-		const float channelsWanted[4] = { aColor.r, aColor.g, aColor.b, aColor.a };
-
-		// A channel the tuning authored at zero has no ratio to scale, so a
-		// non-zero request there can only be expressed outright.
-		float scale[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-		bool bNeedsAbsolute = false;
-		for(int i=0; i<4; ++i)
-		{
-			if(DeriveLightColorScale(channelsAuthored[i], channelsWanted[i], &scale[i])==false)
-				bNeedsAbsolute = true;
-		}
-
-		if(bNeedsAbsolute)
-		{
-			mState.mColorDrive.mbColorAbsolute = true;
-			mState.mColorDrive.mAbsoluteColor = aColor;
-		}
-		else
-		{
-			mState.mColorDrive.mbColorAbsolute = false;
-			mState.mColorDrive.mColorScale = cColor(scale[0], scale[1], scale[2], scale[3]);
-		}
-
-		// The reach may follow the colour, so the bounds can move with it.
-		OnTuningChanged();
+		mDiffuseColor = aColor;
+		OnLightChanged();
 
 		const bool bVisible = (aColor.r >0 || aColor.g >0 || aColor.b >0 || aColor.a >0);
 		
@@ -235,7 +182,7 @@ namespace hpl {
 		{
 			//Log("Fading: %f / %f\n",afTimeStep,mfFadeTime);
 
-			SetAnimatedValue(GetAnimatedValue() + mfIntensityAdd*afTimeStep);
+			SetIntensity(mfIntensity + mfIntensityAdd*afTimeStep);
 
 			cColor faded = GetDiffuseColor();
 			faded.r += mColAdd.r*afTimeStep;
@@ -265,12 +212,11 @@ namespace hpl {
 					if(!mbFlickerFade)
 					{
 						SetDiffuseColor(mFlickerOffColor);
-						// Level 0: the authored flicker off intensity.
-						SetLevel(0.0f);
+						SetIntensity(mfFlickerOffValue);
 					}
 					else
 					{
-						FadeTo(mFlickerOffColor, GetFlickerOffValue(),
+						FadeTo(mFlickerOffColor, mfFlickerOffValue,
 							cMath::RandRectf(mfFlickerOffFadeMinLength, mfFlickerOffFadeMaxLength));
 					}
 					//Sound
@@ -299,12 +245,12 @@ namespace hpl {
 					mbFlickerOn = true;
 					if(!mbFlickerFade)
 					{
-						SetColorDrive(mFlickerOnColorDrive);
-						SetLevel(mfFlickerOnLevel);
+						SetDiffuseColor(mFlickerOnColor);
+						SetIntensity(mfFlickerOnValue);
 					}
 					else
 					{
-						FadeTo(GetFlickerOnColor(), GetFlickerOnValue(),
+						FadeTo(mFlickerOnColor, mfFlickerOnValue,
 							cMath::RandRectf(mfFlickerOnFadeMinLength, mfFlickerOnFadeMaxLength));
 					}
 					if(msFlickerOnSound!=""){
@@ -347,7 +293,7 @@ namespace hpl {
 		mColAdd.b = (aCol.b - from.b)/afTime;
 		mColAdd.a = (aCol.a - from.a)/afTime;
 
-		mfIntensityAdd = (afIntensity - GetAnimatedValue())/afTime;
+		mfIntensityAdd = (afIntensity - mfIntensity)/afTime;
 
 		mfDestIntensity = afIntensity;
 		mDestCol = aCol;
@@ -357,7 +303,7 @@ namespace hpl {
 	{
 		mfFadeTime = 0;
 		SetDiffuseColor(mDestCol);
-		SetAnimatedValue(mfDestIntensity);
+		SetIntensity(mfDestIntensity);
 	}
 
 	void iLight::SnapFadeToDestination()
@@ -390,11 +336,7 @@ namespace hpl {
 						float afOffFadeMinLength, float afOffFadeMaxLength)
 	{
 		mFlickerOffColor = aOffCol;
-		{
-			cLightTuningState& tuning = mState.mTuning;
-			tuning.mfOffValue = afOffIntensity;
-			InvalidateResolved();
-		}
+		mfFlickerOffValue = afOffIntensity;
 
 		mfFlickerOnMinLength = afOnMinLength;
 		mfFlickerOnMaxLength = afOnMaxLength;
@@ -413,11 +355,9 @@ namespace hpl {
 		mfFlickerOffFadeMinLength = afOffFadeMinLength;
 		mfFlickerOffFadeMaxLength = afOffFadeMaxLength;
 
-		// The drive, not the resolved colour, so the ON colour tracks later
-		// authoring writes the same way the ON level does.
-		mFlickerOnColorDrive = mState.mColorDrive;
-		// Wherever the light sits now is the ON state, expressed as a level.
-		mfFlickerOnLevel = mState.mfLevel;
+		// However the light looks now is the ON state.
+		mFlickerOnColor = mDiffuseColor;
+		mfFlickerOnValue = mfIntensity;
 
 		mbFlickerOn = true;
 		mfFlickerTime =0;
@@ -429,85 +369,25 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 	
-	bool iLight::CheckObjectIntersection(iRenderable *apObject)
-	{
-		//Log("------ Checking %s with light %s -----\n",apObject->GetName().c_str(), GetName().c_str());
-		//Log(" BV: min: %s max: %s\n",	apObject->GetBoundingVolume()->GetMin().ToString().c_str(),
-		//								apObject->GetBoundingVolume()->GetMax().ToString().c_str());
-		
-		//////////////////////////////////////////////////////////////
-		// If the lights cast shadows, cull objects that are in shadow
-		if(GetCastShadows())
-		{
-			return CollidesWithBV(apObject->GetBoundingVolume());
-		}
-		/////////////////////////////////////////////////
-		//Light is not in shadow, do not do any culling
-		else
-		{
-			//Log("No shadow, using BV\n");
-			return CollidesWithBV(apObject->GetBoundingVolume());
-		}
-
-				
-	}
-
-	//-----------------------------------------------------------------------
-
 	void iLight::SetWorld(cWorld *apWorld)
 	{
 		mpWorld = apWorld;
-		OnTuningChanged();
+		OnLightChanged();
 	}
 
 	//-----------------------------------------------------------------------
 
-	void iLight::InvalidateResolved()
+	float iLight::ReachAtIntensity(float afIntensity) const
 	{
-		mbResolvedDirty = true;
-	}
-
-	//-----------------------------------------------------------------------
-
-	const cLightTuningState& iLight::Resolved() const
-	{
-		if(mbResolvedDirty==false) return mResolved;
-
-		const cLightTuningState& authored = mState.mTuning;
-		mResolved = authored;
-
-		// Colour first: a derived reach is a function of it.
-		if(mState.mColorDrive.mbColorAbsolute)
-		{
-			mResolved.mDiffuseColor = mState.mColorDrive.mAbsoluteColor;
-		}
-		else
-		{
-			mResolved.mDiffuseColor.r = authored.mDiffuseColor.r * mState.mColorDrive.mColorScale.r;
-			mResolved.mDiffuseColor.g = authored.mDiffuseColor.g * mState.mColorDrive.mColorScale.g;
-			mResolved.mDiffuseColor.b = authored.mDiffuseColor.b * mState.mColorDrive.mColorScale.b;
-			mResolved.mDiffuseColor.a = authored.mDiffuseColor.a * mState.mColorDrive.mColorScale.a;
-		}
-
-		// The level animates the intensity; a derived reach follows it.
-		const float fAnimated = ResolveLightLevelValue(authored.mfOnValue, authored.mfOffValue,
-														mState.mfLevel);
-		mResolved.mfIntensity = fAnimated;
+		if(mbReachFollowsIntensity==false) return mfReach;
 		// Retail model: intensity = R * Brightness, so the reach is the radius.
-		mResolved.mfReach = authored.mbReachFollowsIntensity
-			? (mfRetailBrightness > 0.0f ? fAnimated / mfRetailBrightness : 0.0f)
-			: authored.mfReach;
-
-		mbResolvedDirty = false;
-		return mResolved;
+		return mfRetailBrightness > 0.0f ? afIntensity / mfRetailBrightness : 0.0f;
 	}
 
 	//-----------------------------------------------------------------------
 
-	void iLight::OnTuningChanged()
+	void iLight::OnLightChanged()
 	{
-		InvalidateResolved();
-		OnResolvedTuningChanged();
 		mbUpdateBoundingVolume = true;
 
 		//This is so that the render container is updated.
@@ -520,148 +400,49 @@ namespace hpl {
 	{
 		if(mfRetailBrightness == afX) return;
 		mfRetailBrightness = afX;
+		mfReach = ReachAtIntensity(mfIntensity);
 		UpdateConnectedParticles();
-		InvalidateResolved();
+		OnLightChanged();
 	}
 
-	//-----------------------------------------------------------------------
-
-	void iLight::SetTuning(const cLightTuningState& aTuning)
+	void iLight::SetRetailPhotometry(float afRadius, float afBrightness)
 	{
-		mState.mTuning = aTuning;
-		OnTuningChanged();
-	}
-
-	//-----------------------------------------------------------------------
-
-	void iLight::SetCastShadows(bool afX)
-	{
-		cLightTuningState& tuning = mState.mTuning;
-		if(tuning.mbCastShadows == afX) return;
-
-		tuning.mbCastShadows = afX;
-		InvalidateResolved();
-	}
-
-	//-----------------------------------------------------------------------
-
-	void iLight::SetDefaultDiffuseColor(const cColor& aColor)
-	{
-		mState.mTuning.mDefaultDiffuseColor = aColor;
-		InvalidateResolved();
+		mbReachFollowsIntensity = true;
+		mfRetailBrightness = std::max(0.0f, afBrightness);
+		mfIntensity = RetailLightIntensity(afRadius, afBrightness);
+		mfReach = ReachAtIntensity(mfIntensity);
+		UpdateConnectedParticles();
+		OnLightChanged();
 	}
 
 	//-----------------------------------------------------------------------
 
 	void iLight::SetIntensity(float afX)
-	{ 
-		cLightTuningState& tuning = mState.mTuning;
-		if(tuning.mfIntensity == afX) return;
-
-		// Authoring the animated intensity re-bases the level: the light now
-		// sits at its own authored ON value.
-		tuning.mfIntensity = afX;
-		tuning.mfOnValue = afX;
-		mState.mfLevel = 1.0f;
-		OnTuningChanged();
-	}
-
-	//-----------------------------------------------------------------------
-
-	void iLight::SetReachFollowsIntensity(bool abX)
 	{
-		cLightTuningState& tuning = mState.mTuning;
-		if(tuning.mbReachFollowsIntensity == abX) return;
+		// A fade that passes through zero must not go negative.
+		afX = std::max(0.0f, afX);
+		if(mfIntensity == afX) return;
 
-		// The derivation is applied when the tuning resolves, so there is
-		// nothing to recompute here.
-		tuning.mbReachFollowsIntensity = abX;
-		OnTuningChanged();
+		mfIntensity = afX;
+		mfReach = ReachAtIntensity(afX);
+		OnLightChanged();
 	}
 
 	//-----------------------------------------------------------------------
 
 	void iLight::SetRadius(float afX)
 	{
-		cLightTuningState& tuning = mState.mTuning;
-		if (tuning.mfReach == afX) return;
+		if(mfReach == afX) return;
 
-		// An authored reach stops following the intensity, as in the loader.
-		tuning.mfReach = afX;
-		tuning.mbReachFollowsIntensity = false;
-		if (mbIntensityFollowsRadius)
+		// A radius set outright stops following the intensity.
+		mfReach = afX;
+		mbReachFollowsIntensity = false;
+		if(mbIntensityFollowsRadius)
 		{
-			tuning.mfIntensity = afX * mfRetailBrightness * mfBrightness;
-			tuning.mfOnValue = tuning.mfIntensity;
+			mfIntensity = afX * mfRetailBrightness * mfBrightness;
+			mfFlickerOnValue = mfIntensity;
 		}
-		OnTuningChanged();
-	}
-
-	//-----------------------------------------------------------------------
-
-	float iLight::GetAnimatedValue() const
-	{
-		return Resolved().mfIntensity;
-	}
-
-	// Fades, flicker and scripts come through here. They move the level rather
-	// than the authored numbers.
-	void iLight::SetAnimatedValue(float afX)
-	{
-		const cLightTuningState& tuning = mState.mTuning;
-
-		float fLevel = 1.0f;
-		if(DeriveLightLevel(tuning.mfOnValue, tuning.mfOffValue, afX, &fLevel))
-		{
-			if(mState.mfLevel == fLevel) return;
-			mState.mfLevel = fLevel;
-			OnTuningChanged();
-			return;
-		}
-
-		// No authored range to scale against -- a light the map authored dark.
-		// Author the value instead and put the level back at 1.
-		mState.mfLevel = 1.0f;
-		SetIntensity(afX);
-	}
-
-	//-----------------------------------------------------------------------
-
-	float iLight::GetFlickerOffValue() const
-	{
-		return mState.mTuning.mfOffValue;
-	}
-
-	cColor iLight::GetFlickerOnColor() const
-	{
-		if(mFlickerOnColorDrive.mbColorAbsolute) return mFlickerOnColorDrive.mAbsoluteColor;
-
-		const cColor& authored = mState.mTuning.mDiffuseColor;
-		const cColor& scale = mFlickerOnColorDrive.mColorScale;
-		return cColor(authored.r*scale.r, authored.g*scale.g, authored.b*scale.b, authored.a*scale.a);
-	}
-
-	void iLight::SetColorDrive(const cLightColorDrive& aDrive)
-	{
-		const bool bWasVisible = IsVisible();
-
-		mState.mColorDrive = aDrive;
-
-		// The reach may follow the colour, so the bounds can move with it.
-		OnTuningChanged();
-
-		if(mbIsVisible && IsVisible() != bWasVisible)
-			OnChangeVisible();
-
-		OnSetDiffuse();
-	}
-
-	//-----------------------------------------------------------------------
-
-	float iLight::GetFlickerOnValue() const
-	{
-		const cLightTuningState& tuning = mState.mTuning;
-		return ResolveLightLevelValue(tuning.mfOnValue, tuning.mfOffValue, mfFlickerOnLevel);
+		OnLightChanged();
 	}
 
 	//-----------------------------------------------------------------------
@@ -680,22 +461,17 @@ namespace hpl {
 
 	bool iLight::GetBounceTarget(cColor &aColor, float &afIntensity, float &afReach)
 	{
-		const cLightTuningState& resolved = Resolved();
 		if(mbFlickering == false)
 		{
-			aColor = resolved.mDiffuseColor;
-			afIntensity = resolved.mfIntensity;
-			afReach = resolved.mfReach;
+			aColor = mDiffuseColor;
+			afIntensity = mfIntensity;
+			afReach = mfReach;
 			return IsVisible();
 		}
 
-		const cLightTuningState& authored = mState.mTuning;
-		aColor = GetFlickerOnColor();
-		afIntensity = GetFlickerOnValue();
-		// Same derivation as Resolved(): a derived reach follows the intensity.
-		afReach = authored.mbReachFollowsIntensity
-			? (mfRetailBrightness > 0.0f ? afIntensity / mfRetailBrightness : 0.0f)
-			: authored.mfReach;
+		aColor = mFlickerOnColor;
+		afIntensity = mfFlickerOnValue;
+		afReach = ReachAtIntensity(afIntensity);
 
 		if(aColor.r <= 0 && aColor.g <= 0 && aColor.b <= 0 && aColor.a <= 0) return false;
 		if(afIntensity <= 0 || mfBrightness <= 0) return false;
@@ -745,27 +521,6 @@ namespace hpl {
 		afIntensity = mfBounceIntensity;
 		afReach = mfBounceReach;
 		return BouncePower(aColor, afIntensity) > 1.0e-4f && afReach > 0.0f;
-	}
-
-	//-----------------------------------------------------------------------
-
-	void iLight::SetLevel(float afLevel)
-	{
-		if(mState.mfLevel == afLevel) return;
-
-		mState.mfLevel = afLevel;
-		OnTuningChanged();
-	}
-
-	//-----------------------------------------------------------------------
-
-	void iLight::SetSourceRadius(float afX)
-	{
-		cLightTuningState& tuning = mState.mTuning;
-		if (tuning.mfSourceRadius == afX) return;
-
-		tuning.mfSourceRadius = afX;
-		InvalidateResolved();
 	}
 
 	//-----------------------------------------------------------------------
@@ -1012,14 +767,15 @@ namespace hpl {
 	void iLight::SetBrightness(float afBrightness)
 	{
 		if (mfBrightness == afBrightness) return;
-		mfBrightness = afBrightness;
 		if (mbIntensityFollowsRadius)
 		{
-			cLightTuningState& tuning = mState.mTuning;
-			tuning.mfIntensity = tuning.mfReach * mfRetailBrightness * mfBrightness;
-			tuning.mfOnValue = tuning.mfIntensity;
-			OnTuningChanged();
+			// Scaled, so a light a script has faded stays faded.
+			const float full = mfReach * mfRetailBrightness * afBrightness;
+			const float scale = mfBrightness > 0.0f ? afBrightness / mfBrightness : 0.0f;
+			mfFlickerOnValue = mfBrightness > 0.0f ? mfFlickerOnValue * scale : full;
+			SetIntensity(mfBrightness > 0.0f ? mfIntensity * scale : full);
 		}
+		mfBrightness = afBrightness;
 		UpdateConnectedParticles();
 	}
 

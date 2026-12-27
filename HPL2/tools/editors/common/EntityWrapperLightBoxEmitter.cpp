@@ -57,7 +57,7 @@ bool cIconEntityLightBoxEmitter::Create(const tString& asName)
 // BOX EMITTER LIGHT TYPE
 /////////////////////////////////////////////////////////////////////////////
 
-cEntityWrapperTypeLightBoxEmitter::cEntityWrapperTypeLightBoxEmitter(const tString& asElement, int alSubType) : iEntityWrapperTypeLight(asElement, alSubType, eLightSchema_Dual)
+cEntityWrapperTypeLightBoxEmitter::cEntityWrapperTypeLightBoxEmitter(const tString& asElement, int alSubType) : iEntityWrapperTypeLight(asElement, alSubType)
 {
 	// Rotation orients the box; its size is a property, not a scale.
 	mScaleType = eScaleType_None;
@@ -186,13 +186,6 @@ void cEntityWrapperLightBoxEmitter::DrawLightTypeSpecific(cEditorWindowViewport*
 	// Reach from the box: the bounding sphere of the box grown by the reach.
 	const float fHalfDiag = vHalf.Length();
 	apFunctions->DebugDrawSphere(mvPosition, mfRadius + fHalfDiag, mcolDiffuseColor);
-	if(UsesRayTracedLightClass() && IsRayTracedOnly()==false)
-	{
-		float fReach = GetEffectiveReach();
-		if(fReach > 0.0f && fabsf(fReach - mfRadius) > 0.001f)
-			apFunctions->DebugDrawSphere(mvPosition, fReach + fHalfDiag,
-				cColor(mcolDiffuseColor.r*0.5f, mcolDiffuseColor.g*0.5f, mcolDiffuseColor.b*0.5f, mcolDiffuseColor.a));
-	}
 }
 
 //---------------------------------------------------------------------------

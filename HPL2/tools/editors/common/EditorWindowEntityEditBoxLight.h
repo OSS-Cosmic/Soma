@@ -48,7 +48,6 @@ protected:
 	// The Raytraced group box; returns the position below it.
 	cVector3f AddPropertyRayTracedGroup(cWidgetTab* apParentTab, cVector3f avPos);
 	// Greys the group's fields while the override is off.
-	void UpdateRayTracedGroupState();
 	cVector3f AddPropertyLightValues(cWidgetTab* apParentTab, cVector3f avPos);
 	// Retail SOMA rows (Brightness, Falloff, Spot Falloff) under avPos in
 	// apParent; returns the position below them.
@@ -100,20 +99,7 @@ protected:
 	cWidgetDummy* mpGroupSourceRadius;
 	cEditorInputNumber* mpInpSourceRadius;
 
-	// "Raytraced": what this light becomes under the ray-traced renderer. Empty
-	// until the override is enabled, at which point the fields start out at the
-	// values the light would have been promoted to anyway.
 	cWidgetGroup* mpGroupRayTraced;
-	cEditorInputNumber* mpInpReduxIntensity;
-	cEditorInputNumber* mpInpReduxReach;
-	cEditorInputBool* mpInpReduxReachDerived;
-	cEditorInputNumber* mpInpReduxSourceRadius;
-	// Photometry mode: 0 = Retail (Radius * Brightness promoted, no Re_
-	// photometry authored), 1 = Direct (authored Re_ Intensity / reach / source
-	// radius; the game then ignores Radius and Brightness).
-	cEditorInputEnum* mpInpPhotometryMode;
-	// "unused in Direct mode" hint under the retail rows.
-	cWidgetLabel* mpLabelRetailUnused;
 
 	// Retail SOMA photometry: intensity = Radius * Brightness, attenuation
 	// exponent FalloffPow, spot cone edge SpotFalloffPow.

@@ -241,10 +241,12 @@ namespace hpl {
 		 * the returned offsets; the hybrid resolves them to BDAs). abWithUv
 		 * builds the uv stream too (8 vs 11 floats/vertex). Returns
 		 * {valid=false} when there's nothing to draw (no particles, distance-
-		 * faded, or scratch exhausted).
+		 * faded, or scratch exhausted). abTwoSided adds each quad wound the
+		 * other way too, for passes that cull back faces.
 		 */
 		ParticleScratchGeometry BuildScratchGeometry(cFrustum *apFrustum,
-													 float afFrameTime, bool abWithUv);
+													 float afFrameTime, bool abWithUv,
+													 bool abTwoSided = false);
 
 		cMaterial *GetMaterial();
 		cVertexBuffer* GetVertexBuffer();

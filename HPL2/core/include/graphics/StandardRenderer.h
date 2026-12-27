@@ -64,7 +64,7 @@ private:
   cRenderList2 m_rendererList;
   struct SolidDraw {
     iRenderable *object;
-    cVertexBuffer *vertices;
+    cVertexBuffer *vertices; // null for a particle emitter
     cMaterial *material;
     uint32_t materialId;
   };

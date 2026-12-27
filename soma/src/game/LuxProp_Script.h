@@ -68,6 +68,8 @@ public:
     void PlayerDetectionResult(bool noticed);
     void RevealPlayer();
     void EnableNavigation();
+    // Places the mesh relative to the centre of the character body.
+    void ApplyMeshOffset();
     void ImplementedOnSetActive(bool active) override;
     /** Retail cLuxAgent::SetGlobalSpaceAnimationActive (0x10001dd60). */
     void SetGlobalSpaceAnimationActive(bool active) override;

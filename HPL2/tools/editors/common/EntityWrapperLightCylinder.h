@@ -28,7 +28,7 @@ class cEditorWindowViewport;
 
 // Cylinder (tube) light, for fluorescent tubes. Saved as <CylinderLight>; the
 // engine builds a cLightPoint with a SourceLength, so it carries the point
-// light's full dual-backend tuning. The tube runs along the light's local X
+// light's full tuning. The tube runs along the light's local X
 // axis, centred on its position; its radius is the light's SourceRadius.
 class cIconEntityLightCylinder : public iIconEntityLight
 {

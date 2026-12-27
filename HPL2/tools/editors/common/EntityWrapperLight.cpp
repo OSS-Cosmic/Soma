@@ -18,6 +18,7 @@
  */
 
 #include "EntityWrapperLight.h"
+#include "resources/EngineFileLoading.h"
 #include "EntityWrapperLightBaked.h"
 
 #include "scene/LightParameters.h"
@@ -107,110 +108,6 @@ bool iEntityWrapperTypeLight::IsVisible()
 
 //------------------------------------------------------------------------------
 
-//////////////////////////////////////////////////////////////////////////
-// RAY-TRACED OVERRIDE REGISTRATION
-//////////////////////////////////////////////////////////////////////////
-
-//------------------------------------------------------------------------------
-
-void iEntityWrapperTypeLight::AddReduxLink(eVariableType aType, int alBaseId, int alID, const tString& asName)
-{
-	cLightReduxLink link;
-	link.mType = aType;
-	link.mlBaseId = alBaseId;
-	link.mlReduxId = alID + LightReduxPropIdOffset;
-	link.mlSetId = mlNextReduxSetId++;
-	link.msReduxName = tString(hpl::kLightOverrideAttributePrefix) + asName;
-	mvReduxLinks.push_back(link);
-}
-
-//------------------------------------------------------------------------------
-
-// Value first, flag second -- see the comment on these helpers in the header.
-void iEntityWrapperTypeLight::AddLightFloat(int alID, const tString& asName, float afDefault)
-{
-	AddFloat(alID, asName, afDefault);
-	if(SupportsReduxOverrides()==false) return;
-	AddReduxLink(eVariableType_Float, alID, alID, asName);
-	const cLightReduxLink& link = mvReduxLinks.back();
-	AddFloat(link.mlReduxId, link.msReduxName, afDefault);
-	AddBool(link.mlSetId, link.msReduxName + "_Set", false, ePropCopyStep_PostEnt, false);
-}
-
-void iEntityWrapperTypeLight::AddLightBool(int alID, const tString& asName, bool abDefault)
-{
-	AddBool(alID, asName, abDefault);
-	if(SupportsReduxOverrides()==false) return;
-	AddReduxLink(eVariableType_Bool, alID, alID, asName);
-	const cLightReduxLink& link = mvReduxLinks.back();
-	AddBool(link.mlReduxId, link.msReduxName, abDefault);
-	AddBool(link.mlSetId, link.msReduxName + "_Set", false, ePropCopyStep_PostEnt, false);
-}
-
-void iEntityWrapperTypeLight::AddLightString(int alID, const tString& asName, const tString& asDefault)
-{
-	AddString(alID, asName, asDefault);
-	if(SupportsReduxOverrides()==false) return;
-	AddReduxLink(eVariableType_String, alID, alID, asName);
-	const cLightReduxLink& link = mvReduxLinks.back();
-	AddString(link.mlReduxId, link.msReduxName, asDefault);
-	AddBool(link.mlSetId, link.msReduxName + "_Set", false, ePropCopyStep_PostEnt, false);
-}
-
-void iEntityWrapperTypeLight::AddLightColor(int alID, const tString& asName, const cColor& aDefault)
-{
-	AddColor(alID, asName, aDefault);
-	if(SupportsReduxOverrides()==false) return;
-	AddReduxLink(eVariableType_Color, alID, alID, asName);
-	const cLightReduxLink& link = mvReduxLinks.back();
-	AddColor(link.mlReduxId, link.msReduxName, aDefault);
-	AddBool(link.mlSetId, link.msReduxName + "_Set", false, ePropCopyStep_PostEnt, false);
-}
-
-// Intensity, the reach, SourceRadius and FlickerOffIntensity exist only for the
-// ray-traced backend, so they get no retail half to fall back on.
-void iEntityWrapperTypeLight::AddReduxOnlyFloat(int alID, const tString& asName, float afDefault)
-{
-	AddReduxLink(eVariableType_Float, -1, alID, asName);
-	const cLightReduxLink& link = mvReduxLinks.back();
-	AddFloat(link.mlReduxId, link.msReduxName, afDefault);
-	AddBool(link.mlSetId, link.msReduxName + "_Set", false, ePropCopyStep_PostEnt, false);
-}
-
-//------------------------------------------------------------------------------
-
-const cLightReduxLink* iEntityWrapperTypeLight::GetReduxLinkByReduxId(eVariableType aType, int alID)
-{
-	for(size_t i=0; i<mvReduxLinks.size(); ++i)
-		if(mvReduxLinks[i].mlReduxId==alID && mvReduxLinks[i].mType==aType)
-			return &mvReduxLinks[i];
-	return NULL;
-}
-
-int iEntityWrapperTypeLight::GetReduxSetId(eVariableType aType, int alBaseId)
-{
-	for(size_t i=0; i<mvReduxLinks.size(); ++i)
-	{
-		const cLightReduxLink& link = mvReduxLinks[i];
-		if(link.mType!=aType) continue;
-		const int lKey = link.mlBaseId>=0 ? link.mlBaseId : link.mlReduxId - LightReduxPropIdOffset;
-		if(lKey==alBaseId) return link.mlSetId;
-	}
-	return -1;
-}
-
-//------------------------------------------------------------------------------
-
-const cLightReduxLink* iEntityWrapperTypeLight::GetReduxLinkBySetId(int alID)
-{
-	for(size_t i=0; i<mvReduxLinks.size(); ++i)
-		if(mvReduxLinks[i].mlSetId==alID)
-			return &mvReduxLinks[i];
-	return NULL;
-}
-
-//------------------------------------------------------------------------------
-
 void iEntityWrapperTypeLight::SetActive(bool abX)
 {
 	if(mbLightsActive==abX)
@@ -285,11 +182,7 @@ bool iEntityWrapperDataLight::Load(tinyxml2::XMLElement* apElement)
 
 	iEntityWrapperTypeLight* pType = static_cast<iEntityWrapperTypeLight*>(mpType);
 
-	// Presence in the file IS the flag: a Re_ attribute that is not written is
-	// not authored, and the light falls back to its promoted retail value.
-	const tLightReduxLinkVec& vLinks = pType->GetReduxLinks();
-	for(size_t i=0; i<vLinks.size(); ++i)
-		SetBool(vLinks[i].mlSetId, apElement->Attribute(vLinks[i].msReduxName.c_str())!=NULL);
+	cLightElementAttributes(apElement).WarnAboutUnusedOverrides(GetString(eObjStr_Name));
 
 	// Older maps give one FlickerOnFadeLength / FlickerOffFadeLength; the game
 	// loader uses it for both ends of the range when min/max are absent.
@@ -307,65 +200,6 @@ bool iEntityWrapperDataLight::Load(tinyxml2::XMLElement* apElement)
 		if(apElement->Attribute(fade.mpMax)==NULL) SetFloat(fade.mlMax, fLegacy);
 	}
 
-	// Same rule as cEngineFileLoading::LoadLight: with no authored reach the
-	// light reaches as far as its intensity and colour carry it. The area light
-	// spells that reach "Radius", every other shape spells it "Re_Radius".
-	if(pType->IsRayTracedOnly())
-	{
-		const bool bRadiusDerived = apElement->Attribute("Radius")==NULL;
-		SetBool(eLightBool_RadiusDerived, bRadiusDerived);
-		if(bRadiusDerived)
-		{
-			const cColor color = GetColor(eLightCol_Diffuse);
-			SetFloat(eLightFloat_Radius, hpl::DeriveLightReach(GetFloat(eLightFloat_Intensity), color.r, color.g, color.b));
-		}
-	}
-	else if(pType->SupportsReduxOverrides())
-	{
-		SetBool(eLightBool_RadiusDerived, apElement->Attribute("Re_Radius")==NULL);
-
-		// The retail fields (Radius, Brightness, FalloffPow) are the light;
-		// the engine promotes them for both renderers. Re_ values are direct
-		// overrides, kept only when authored. Earlier editor builds seeded
-		// every light with its promoted values: a set that still equals that
-		// promotion carries no authoring, so it is dropped here and the light
-		// follows its retail fields again.
-		const auto Link = [&](int alBaseId) -> const cLightReduxLink*
-		{
-			for(size_t i=0; i<vLinks.size(); ++i)
-				if(vLinks[i].mType==eVariableType_Float &&
-				   vLinks[i].mlReduxId==alBaseId + LightReduxPropIdOffset) return &vLinks[i];
-			return NULL;
-		};
-		const auto Matches = [&](const cLightReduxLink* apLink, float afPromoted)
-		{
-			if(apLink==NULL || GetBool(apLink->mlSetId)==false) return true;
-			const float fValue = GetFloat(apLink->mlReduxId);
-			return fabsf(fValue - afPromoted) <= 1e-4f * std::max(1.0f, fabsf(afPromoted));
-		};
-		const cLightReduxLink* pIntensity = Link(eLightFloat_Intensity);
-		const cLightReduxLink* pOffIntensity = Link(eLightFloat_FlickerOffIntensity);
-		const cLightReduxLink* pSourceRadius = Link(eLightFloat_SourceRadius);
-		const cLightReduxLink* pReach = Link(eLightFloat_Radius);
-		const float fBrightness = std::max(GetFloat(eLightFloat_Brightness), 0.0f);
-		const bool bSeeded = pIntensity && GetBool(pIntensity->mlSetId) &&
-							 (pReach==NULL || GetBool(pReach->mlSetId)==false) &&
-							 Matches(pIntensity, GetFloat(eLightFloat_Radius) * fBrightness) &&
-							 Matches(pOffIntensity, GetFloat(eLightFloat_FlickerOffRadius) * fBrightness) &&
-							 // Unseeding must not change what the game loads: with
-							 // Re_Intensity present the game gives an unauthored
-							 // flicker-off intensity 0, not the promoted value.
-							 ((pOffIntensity && GetBool(pOffIntensity->mlSetId)) ||
-							  GetFloat(eLightFloat_FlickerOffRadius) * fBrightness == 0.0f) &&
-							 Matches(pSourceRadius, 0.0f);
-		if(bSeeded)
-		{
-			SetBool(pIntensity->mlSetId, false);
-			if(pOffIntensity) SetBool(pOffIntensity->mlSetId, false);
-			if(pSourceRadius) SetBool(pSourceRadius->mlSetId, false);
-		}
-	}
-
 	return bRet;
 }
 
@@ -377,18 +211,8 @@ bool iEntityWrapperDataLight::SaveSpecific(tinyxml2::XMLElement* apElement)
 
 	iEntityWrapperTypeLight* pType = static_cast<iEntityWrapperTypeLight*>(mpType);
 
-	// Strip every override the light does not actually author, so a light that
-	// was never given Redux values round-trips exactly as it came in.
-	const tLightReduxLinkVec& vLinks = pType->GetReduxLinks();
-	for(size_t i=0; i<vLinks.size(); ++i)
-	{
-		if(GetBool(vLinks[i].mlSetId)==false)
-			apElement->DeleteAttribute(vLinks[i].msReduxName.c_str());
-	}
-
-	// A derived reach stays out of the file so it keeps following the intensity.
-	if(GetBool(eLightBool_RadiusDerived))
-		apElement->DeleteAttribute(pType->IsRayTracedOnly() ? "Radius" : "Re_Radius");
+	if(pType->IsRayTracedOnly()==false && GetFloat(eLightFloat_SourceRadius)<=0.0f)
+		apElement->DeleteAttribute(hpl::kLightSourceRadiusAttribute);
 
 	const cVector3f& vExclude = GetVec3f(eLightVec3f_ShadowExcludeSize);
 	if(vExclude.x<=0 || vExclude.y<=0 || vExclude.z<=0)
@@ -435,7 +259,6 @@ iEntityWrapperLight::iEntityWrapperLight(iEntityWrapperData* apData) : iEntityWr
 	mfIntensity = 1.0f;
 	mfRadius = 1.0f;
 	mfSourceRadius = 0.0f;
-	mbRadiusDerived = false;
 	mfFlickerOffRadius = 0.0f;
 	mfFlickerOffIntensity = 0.0f;
 	mfBrightness = 1.0f;
@@ -482,125 +305,14 @@ void iEntityWrapperLight::OnAddToWorld()
 
 //------------------------------------------------------------------------------
 
-//------------------------------------------------------------------------------
-
-//////////////////////////////////////////////////////////////////////////
-// RAY-TRACED OVERRIDES
-//////////////////////////////////////////////////////////////////////////
-
-//------------------------------------------------------------------------------
-
-bool iEntityWrapperLight::HasReduxOverride(eVariableType aType, int alBaseId)
-{
-	switch(aType)
-	{
-	case eVariableType_Float:	return mmapReduxFloat.find(alBaseId)!=mmapReduxFloat.end();
-	case eVariableType_Bool:	return mmapReduxBool.find(alBaseId)!=mmapReduxBool.end();
-	case eVariableType_String:	return mmapReduxStr.find(alBaseId)!=mmapReduxStr.end();
-	case eVariableType_Color:	return mmapReduxCol.find(alBaseId)!=mmapReduxCol.end();
-	default:					return false;
-	}
-}
-
-void iEntityWrapperLight::ClearReduxOverride(eVariableType aType, int alBaseId)
-{
-	switch(aType)
-	{
-	case eVariableType_Float:	mmapReduxFloat.erase(alBaseId); break;
-	case eVariableType_Bool:	mmapReduxBool.erase(alBaseId); break;
-	case eVariableType_String:	mmapReduxStr.erase(alBaseId); break;
-	case eVariableType_Color:	mmapReduxCol.erase(alBaseId); break;
-	default: break;
-	}
-}
-
-bool iEntityWrapperLight::HasAnyReduxOverride()
-{
-	return mmapReduxFloat.empty()==false || mmapReduxBool.empty()==false ||
-		   mmapReduxStr.empty()==false || mmapReduxCol.empty()==false;
-}
-
-bool iEntityWrapperLight::UsesDirectPhotometry()
-{
-	// SourceRadius is the emitter size, not photometry (EngineFileLoading):
-	// it never puts a light in Direct mode.
-	const int vKeys[] = { eLightFloat_Intensity, eLightFloat_Radius,
-						  eLightFloat_FlickerOffIntensity };
-	for(int lKey : vKeys)
-		if(mmapReduxFloat.find(lKey)!=mmapReduxFloat.end())
-			return true;
-	return false;
-}
-
-//------------------------------------------------------------------------------
-
-// What the ray-traced backend uses when nothing is authored: the retail values,
-// promoted exactly as PromoteLegacyLightParameters does.
 float iEntityWrapperLight::GetEffectiveIntensity()
 {
-	if(IsRayTracedOnly()) return mfIntensity;
-	return ResolvedPhotometry().mfIntensity;
-}
-
-// The game loader's rule (cEngineFileLoading::LoadLight): if ANY Re_ photometry
-// value is authored, the light's photometry is resolved from the Re_ values
-// alone, and the missing ones take the ray-traced defaults (intensity 1, no
-// source radius, no flicker-off, reach derived from the intensity). Only a
-// light with none authored has its retail Radius x Brightness promoted.
-hpl::cRayTracedLightParameters iEntityWrapperLight::ResolvedPhotometry()
-{
-	std::map<int,float>::iterator itIntensity = mmapReduxFloat.find(eLightFloat_Intensity);
-	std::map<int,float>::iterator itRadius = mmapReduxFloat.find(eLightFloat_Radius);
-	std::map<int,float>::iterator itSource = mmapReduxFloat.find(eLightFloat_SourceRadius);
-	std::map<int,float>::iterator itFlickerOff = mmapReduxFloat.find(eLightFloat_FlickerOffIntensity);
-	const std::map<int,float>::iterator itEnd = mmapReduxFloat.end();
-
-	if(UsesDirectPhotometry()==false)
-	{
-		hpl::cRayTracedLightParameters promoted = PromotedLegacy();
-		if(itSource!=itEnd) promoted.mfSourceRadius = std::max(itSource->second, 0.0f);
-		return promoted;
-	}
-
-	const cColor col = GetEffectiveDiffuseColor();
-	hpl::cRayTracedLightInput input;
-	input.mbHasIntensity = itIntensity!=itEnd;
-	input.mfIntensity = input.mbHasIntensity ? itIntensity->second : 1.0f;
-	input.mbHasRadius = itRadius!=itEnd;
-	input.mfRadius = input.mbHasRadius ? itRadius->second : 0.0f;
-	input.mbHasSourceRadius = itSource!=itEnd;
-	input.mfSourceRadius = input.mbHasSourceRadius ? itSource->second : 0.0f;
-	input.mbHasFlickerOffIntensity = itFlickerOff!=itEnd;
-	input.mfFlickerOffIntensity = input.mbHasFlickerOffIntensity ? itFlickerOff->second : 0.0f;
-	input.mfRed = col.r;
-	input.mfGreen = col.g;
-	input.mfBlue = col.b;
-	return hpl::ResolveRayTracedLightParameters(input);
-}
-
-// The retail radius / Brightness promoted as the game loader does
-// (EngineFileLoading: PromoteLegacyLightParameters): intensity = R * Brightness.
-hpl::cRayTracedLightParameters iEntityWrapperLight::PromotedLegacy()
-{
-	hpl::cLegacyLightParameters legacy;
-	legacy.mfRadius = mfRadius;
-	legacy.mfFlickerOffRadius = mfFlickerOffRadius;
-	legacy.mfBrightness = std::max(mfBrightness, 0.0f);
-	const cColor col = GetEffectiveDiffuseColor();
-	return hpl::PromoteLegacyLightParameters(legacy, col.r, col.g, col.b);
+	return IsRayTracedOnly() ? mfIntensity : hpl::RetailLightIntensity(mfRadius, mfBrightness);
 }
 
 float iEntityWrapperLight::GetEffectiveReach()
 {
-	if(IsRayTracedOnly()) return mfRadius;
-	// Authored Re_Radius verbatim, else derived from the resolved intensity.
-	return ResolvedPhotometry().mfRadius;
-}
-
-float iEntityWrapperLight::GetEffectiveSourceRadius()
-{
-	if(IsRayTracedOnly()) return mfSourceRadius;
-	return ResolvedPhotometry().mfSourceRadius;
+	return mfRadius;
 }
 
 float iEntityWrapperLight::GetEmitterRadius()
@@ -611,175 +323,19 @@ float iEntityWrapperLight::GetEmitterRadius()
 	iLight* pLight = mpEngineEntity ? static_cast<iLight*>(mpEngineEntity->GetEntity()) : NULL;
 	if(pLight && pLight->GetLightType()==eLightType_Point && static_cast<cLightPoint*>(pLight)->IsBox())
 		return (static_cast<cLightPoint*>(pLight)->GetSourceBox()*0.5f).Length();
-	const float fAuthored = GetEffectiveSourceRadius();
-	if(fAuthored > 0.0f) return std::max(fAuthored, 0.01f);
+	if(mfSourceRadius > 0.0f) return std::max(mfSourceRadius, 0.01f);
 	return std::clamp(0.05f * GetEffectiveReach(), 0.01f, 0.25f);
 }
 
-float iEntityWrapperLight::GetEffectiveFlickerOffValue()
+float iEntityWrapperLight::GetFlickerOffValue()
 {
-	if(IsRayTracedOnly()) return mfFlickerOffIntensity;
-	return ResolvedPhotometry().mfFlickerOffIntensity;
-}
-
-cColor iEntityWrapperLight::GetEffectiveDiffuseColor()
-{
-	if(UsesRayTracedLightClass())
-	{
-		std::map<int,cColor>::iterator it = mmapReduxCol.find(eLightCol_Diffuse);
-		if(it!=mmapReduxCol.end()) return it->second;
-	}
-	return mcolDiffuseColor;
-}
-
-//------------------------------------------------------------------------------
-
-// The value an unauthored override shows: the retail half for a shared
-// property, the promoted value for one the retail schema does not have.
-float iEntityWrapperLight::GetInheritedReduxFloat(const cLightReduxLink& aLink)
-{
-	if(aLink.mlBaseId>=0)
-	{
-		float fValue = 0.0f;
-		GetProperty(aLink.mlBaseId, fValue);
-		return fValue;
-	}
-
-	switch(aLink.mlReduxId - LightReduxPropIdOffset)
-	{
-	case eLightFloat_Intensity:				return GetEffectiveIntensity();
-	case eLightFloat_Radius:				return GetEffectiveReach();
-	case eLightFloat_SourceRadius:			return GetEffectiveSourceRadius();
-	case eLightFloat_FlickerOffIntensity:	return GetEffectiveFlickerOffValue();
-	default:								return 0.0f;
-	}
-}
-
-//------------------------------------------------------------------------------
-
-// Every Get/SetProperty overload runs this first. An override id reads the
-// authored value when there is one and the inherited value otherwise; a "_Set"
-// flag id reads and writes whether the override is authored at all.
-bool iEntityWrapperLight::GetReduxProperty(int alPropID, eVariableType aType, void* apOut)
-{
-	iEntityWrapperTypeLight* pType = static_cast<iEntityWrapperTypeLight*>(mpType);
-
-	if(aType==eVariableType_Bool)
-	{
-		const cLightReduxLink* pFlag = pType->GetReduxLinkBySetId(alPropID);
-		if(pFlag)
-		{
-			*static_cast<bool*>(apOut) = HasReduxOverride(pFlag->mType, pFlag->mlBaseId>=0
-				? pFlag->mlBaseId : pFlag->mlReduxId - LightReduxPropIdOffset);
-			return true;
-		}
-	}
-
-	const cLightReduxLink* pLink = pType->GetReduxLinkByReduxId(aType, alPropID);
-	if(pLink==NULL) return false;
-
-	const int lKey = pLink->mlBaseId>=0 ? pLink->mlBaseId : pLink->mlReduxId - LightReduxPropIdOffset;
-	switch(aType)
-	{
-	case eVariableType_Float:
-		{
-			std::map<int,float>::iterator it = mmapReduxFloat.find(lKey);
-			*static_cast<float*>(apOut) = it!=mmapReduxFloat.end() ? it->second
-																  : GetInheritedReduxFloat(*pLink);
-			break;
-		}
-	case eVariableType_Bool:
-		{
-			std::map<int,bool>::iterator it = mmapReduxBool.find(lKey);
-			if(it!=mmapReduxBool.end()) *static_cast<bool*>(apOut) = it->second;
-			else GetProperty(pLink->mlBaseId, *static_cast<bool*>(apOut));
-			break;
-		}
-	case eVariableType_String:
-		{
-			std::map<int,tString>::iterator it = mmapReduxStr.find(lKey);
-			if(it!=mmapReduxStr.end()) *static_cast<tString*>(apOut) = it->second;
-			else GetProperty(pLink->mlBaseId, *static_cast<tString*>(apOut));
-			break;
-		}
-	case eVariableType_Color:
-		{
-			std::map<int,cColor>::iterator it = mmapReduxCol.find(lKey);
-			if(it!=mmapReduxCol.end()) *static_cast<cColor*>(apOut) = it->second;
-			else GetProperty(pLink->mlBaseId, *static_cast<cColor*>(apOut));
-			break;
-		}
-	default:
-		return false;
-	}
-	return true;
-}
-
-//------------------------------------------------------------------------------
-
-bool iEntityWrapperLight::SetReduxProperty(int alPropID, eVariableType aType, const void* apValue)
-{
-	iEntityWrapperTypeLight* pType = static_cast<iEntityWrapperTypeLight*>(mpType);
-
-	if(aType==eVariableType_Bool)
-	{
-		const cLightReduxLink* pFlag = pType->GetReduxLinkBySetId(alPropID);
-		if(pFlag)
-		{
-			const int lKey = pFlag->mlBaseId>=0 ? pFlag->mlBaseId
-												: pFlag->mlReduxId - LightReduxPropIdOffset;
-			if(*static_cast<const bool*>(apValue))
-			{
-				// Seed a freshly enabled override with the value it inherits, so
-				// turning it on changes nothing until something is edited.
-				if(HasReduxOverride(pFlag->mType, lKey)==false)
-				{
-					switch(pFlag->mType)
-					{
-					case eVariableType_Float:	mmapReduxFloat[lKey] = GetInheritedReduxFloat(*pFlag); break;
-					case eVariableType_Bool:	{ bool b=false; GetProperty(pFlag->mlBaseId,b); mmapReduxBool[lKey]=b; break; }
-					case eVariableType_String:	{ tString v; GetProperty(pFlag->mlBaseId,v); mmapReduxStr[lKey]=v; break; }
-					case eVariableType_Color:	{ cColor c; GetProperty(pFlag->mlBaseId,c); mmapReduxCol[lKey]=c; break; }
-					default: break;
-					}
-				}
-			}
-			else
-			{
-				ClearReduxOverride(pFlag->mType, lKey);
-			}
-			ApplyLightValues();
-			return true;
-		}
-	}
-
-	const cLightReduxLink* pLink = pType->GetReduxLinkByReduxId(aType, alPropID);
-	if(pLink==NULL) return false;
-
-	const int lKey = pLink->mlBaseId>=0 ? pLink->mlBaseId : pLink->mlReduxId - LightReduxPropIdOffset;
-	switch(aType)
-	{
-	case eVariableType_Float:
-		mmapReduxFloat[lKey] = *static_cast<const float*>(apValue);
-		// Authoring a reach stops it following the intensity, as in the loader.
-		if(pLink->mlBaseId<0 && (pLink->mlReduxId - LightReduxPropIdOffset)==eLightFloat_Radius)
-			mbRadiusDerived = false;
-		break;
-	case eVariableType_Bool:	mmapReduxBool[lKey] = *static_cast<const bool*>(apValue); break;
-	case eVariableType_String:	mmapReduxStr[lKey] = *static_cast<const tString*>(apValue); break;
-	case eVariableType_Color:	mmapReduxCol[lKey] = *static_cast<const cColor*>(apValue); break;
-	default:					return false;
-	}
-	ApplyLightValues();
-	return true;
+	return IsRayTracedOnly() ? mfFlickerOffIntensity : hpl::RetailLightIntensity(mfFlickerOffRadius, mfBrightness);
 }
 
 //------------------------------------------------------------------------------
 
 bool iEntityWrapperLight::GetProperty(int alPropID, cColor& aX)
 {
-	if(GetReduxProperty(alPropID, eVariableType_Color, &aX)) return true;
-
 	if(iEntityWrapper::GetProperty(alPropID, aX))
 		return true;
 
@@ -800,8 +356,6 @@ bool iEntityWrapperLight::GetProperty(int alPropID, cColor& aX)
 
 bool iEntityWrapperLight::GetProperty(int alPropID, float& afX)
 {
-	if(GetReduxProperty(alPropID, eVariableType_Float, &afX)) return true;
-
 	if(iEntityWrapper::GetProperty(alPropID, afX))
 		return true;
 
@@ -870,8 +424,6 @@ bool iEntityWrapperLight::GetProperty(int alPropID, int& alX)
 
 bool iEntityWrapperLight::GetProperty(int alPropID, tString& asX)
 {
-	if(GetReduxProperty(alPropID, eVariableType_String, &asX)) return true;
-
 	switch(alPropID)
 	{
 	case eLightStr_EmissionProfile:
@@ -975,8 +527,6 @@ bool iEntityWrapperLight::SetProperty(int alPropID, const cVector3f& avX)
 
 bool iEntityWrapperLight::GetProperty(int alPropID, bool& abX)
 {
-	if(GetReduxProperty(alPropID, eVariableType_Bool, &abX)) return true;
-
 	switch(alPropID)
 	{
 	case eLightBool_FlickerActive:
@@ -994,9 +544,6 @@ bool iEntityWrapperLight::GetProperty(int alPropID, bool& abX)
 	case eLightBool_ShadowsAffectDynamic:
 		abX = GetShadowsAffectDynamic();
 		break;
-	case eLightBool_RadiusDerived:
-		abX = IsRadiusDerived();
-		break;
 	case eLightBool_BakeSource:
 		abX = mbBakeSource;
 		break;
@@ -1009,8 +556,6 @@ bool iEntityWrapperLight::GetProperty(int alPropID, bool& abX)
 
 bool iEntityWrapperLight::SetProperty(int alPropID, const cColor& aX)
 {
-	if(SetReduxProperty(alPropID, eVariableType_Color, &aX)) return true;
-
 	switch(alPropID)
 	{
 	case eLightCol_Diffuse:
@@ -1028,8 +573,6 @@ bool iEntityWrapperLight::SetProperty(int alPropID, const cColor& aX)
 
 bool iEntityWrapperLight::SetProperty(int alPropID, const float& afX)
 {
-	if(SetReduxProperty(alPropID, eVariableType_Float, &afX)) return true;
-
 	switch(alPropID)
 	{
 	case eLightFloat_Intensity:
@@ -1094,8 +637,6 @@ bool iEntityWrapperLight::SetProperty(int alPropID, const int& aX)
 
 bool iEntityWrapperLight::SetProperty(int alPropID, const tString& asX)
 {
-	if(SetReduxProperty(alPropID, eVariableType_String, &asX)) return true;
-
 	switch(alPropID)
 	{
 	case eLightStr_EmissionProfile:
@@ -1147,8 +688,6 @@ bool iEntityWrapperLight::SetProperty(int alPropID, const tString& asX)
 
 bool iEntityWrapperLight::SetProperty(int alPropID, const bool& abX)
 {
-	if(SetReduxProperty(alPropID, eVariableType_Bool, &abX)) return true;
-
 	switch(alPropID)
 	{
 	case eLightBool_FlickerActive:
@@ -1165,9 +704,6 @@ bool iEntityWrapperLight::SetProperty(int alPropID, const bool& abX)
 		break;
 	case eLightBool_ShadowsAffectDynamic:
 		SetShadowsAffectDynamic(abX);
-		break;
-	case eLightBool_RadiusDerived:
-		SetRadiusDerived(abX);
 		break;
 	case eLightBool_BakeSource:
 		mbBakeSource = abX;
@@ -1238,79 +774,33 @@ void iEntityWrapperLight::SetShadowsAffectDynamic(bool abX)
 
 //------------------------------------------------------------------------------
 
-bool iEntityWrapperLight::UsesRayTracedLightClass()
-{
-	// One lighting model: every light but the (inert) box light uses the
-	// version 2 values, whichever renderer previews them.
-	return static_cast<iEntityWrapperTypeLight*>(mpType)->IsStandardOnly()==false;
-}
-
-//------------------------------------------------------------------------------
-
 cColor iEntityWrapperLight::GetIconTint()
 {
-	// Cool once the light carries ray-traced overrides, warm while both backends
-	// read the same authored values.
-	cColor col = HasAnyReduxOverride() ? cColor(0.45f, 0.7f, 1.0f, 1.0f)
-									   : cColor(1.0f, 0.75f, 0.4f, 1.0f);
-	return col;
+	return cColor(1.0f, 0.75f, 0.4f, 1.0f);
 }
 
 //------------------------------------------------------------------------------
 
-// The engine light has one tuning: the authored Re_ photometry, or the retail
-// radius promoted exactly as the loader promotes it. Every renderer tier
-// previews the same values.
+// Sets the engine light's values as the game loader does (EngineFileLoading).
 void iEntityWrapperLight::ApplyLightValues()
 {
 	iLight* pLight = (iLight*)mpEngineEntity->GetEntity();
 
+	pLight->SetDiffuseColor(mcolDiffuseColor);
+	pLight->SetDefaultDiffuseColor(mcolDiffuseColor);
+	pLight->SetCastShadows(mbCastShadows);
+	pLight->SetSourceRadius(std::max(mfSourceRadius, 0.0f));
+	pLight->SetFalloffPow(mfFalloffPow);
 	if(IsRayTracedOnly())
 	{
-		// The area light has no retail half: its plain values ARE the
-		// ray-traced ones.
-		if(mbRadiusDerived)
-			mfRadius = hpl::DeriveLightReach(mfIntensity, mcolDiffuseColor.r, mcolDiffuseColor.g, mcolDiffuseColor.b);
-
-		hpl::cLightTuningState rayTraced;
-		rayTraced.mfIntensity = mfIntensity;
-		rayTraced.mfOnValue = mfIntensity;
-		rayTraced.mfReach = mfRadius;
-		rayTraced.mfSourceRadius = mfSourceRadius;
-		rayTraced.mbReachFollowsIntensity = mbRadiusDerived;
 		// A directional light reaches everywhere; its radius means nothing.
-		if(GetLightType()==eEditorEntityLightType_Directional)
-		{
-			rayTraced.mfReach = hpl::cLightDirectional::GetReach();
-			rayTraced.mfSourceRadius = 0.0f;
-			rayTraced.mbReachFollowsIntensity = false;
-		}
-		rayTraced.mfOffValue = mfFlickerOffIntensity;
-		rayTraced.mDiffuseColor = mcolDiffuseColor;
-		rayTraced.mDefaultDiffuseColor = mcolDiffuseColor;
-		rayTraced.mbCastShadows = mbCastShadows;
-		pLight->SetTuning(rayTraced);
-		return;
+		pLight->SetRadius(GetLightType()==eEditorEntityLightType_Directional ? hpl::cLightDirectional::GetReach() : mfRadius);
+		pLight->SetIntensity(mfIntensity);
 	}
-
-
-	hpl::cLightTuningState rayTraced;
-	rayTraced.mfIntensity = GetEffectiveIntensity();
-	rayTraced.mfOnValue = rayTraced.mfIntensity;
-	rayTraced.mfReach = GetEffectiveReach();
-	rayTraced.mfSourceRadius = GetEffectiveSourceRadius();
-	rayTraced.mbReachFollowsIntensity =
-		HasReduxOverride(eVariableType_Float, eLightFloat_Radius)==false;
-	rayTraced.mfOffValue = GetEffectiveFlickerOffValue();
-	rayTraced.mDiffuseColor = GetEffectiveDiffuseColor();
-	rayTraced.mDefaultDiffuseColor = rayTraced.mDiffuseColor;
-	rayTraced.mbCastShadows = mbCastShadows;
-	pLight->SetTuning(rayTraced);
-	// Retail model, set exactly as the game loader does (EngineFileLoading):
-	// a reach that follows the intensity is intensity / Brightness (= Radius
-	// for a promoted light), and FalloffPow shapes the attenuation.
-	pLight->SetRetailBrightness(std::max(mfBrightness, 0.0f));
-	pLight->SetFalloffPow(mfFalloffPow);
+	else
+		pLight->SetRetailPhotometry(mfRadius, mfBrightness);
+	// The flicker returns to the values it captured, so it has to capture these.
+	mbFlickerUpdated = true;
 }
 
 //------------------------------------------------------------------------------
@@ -1327,16 +817,6 @@ void iEntityWrapperLight::SetIntensity(float afIntensity)
 void iEntityWrapperLight::SetRadius(float afRadius)
 {
 	mfRadius = afRadius;
-	mbRadiusDerived = false;
-
-	ApplyLightValues();
-}
-
-//------------------------------------------------------------------------------
-
-void iEntityWrapperLight::SetRadiusDerived(bool abX)
-{
-	mbRadiusDerived = abX && (IsRayTracedOnly() || SupportsReduxOverrides());
 
 	ApplyLightValues();
 }
@@ -1356,8 +836,6 @@ void iEntityWrapperLight::SetDiffuseColor(const cColor& aDiffuseColor)
 {
 	mcolDiffuseColor =  aDiffuseColor;
 
-	((iLight*)mpEngineEntity->GetEntity())->SetDiffuseColor(mcolDiffuseColor);
-	// A promoted legacy light's reach follows its colour.
 	ApplyLightValues();
 }
 
@@ -1525,11 +1003,11 @@ void iEntityWrapperLight::UpdateFlickerParams()
 	if(mbFlickerUpdated==false)
 		return;
 
-	mbFlickerUpdated = false;
 	/////////////////////////////////////////////
-	// Reset the animated value and color to the authored ones; SetFlicker
+	// Reset the intensity and color to the authored ones; SetFlicker
 	// captures them as the on state.
-	SetDiffuseColor(mcolDiffuseColor);
+	ApplyLightValues();
+	mbFlickerUpdated = false;
 
 	iLight* pLight = (iLight*)mpEngineEntity->GetEntity();
 

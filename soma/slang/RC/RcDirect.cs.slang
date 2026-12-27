@@ -219,7 +219,6 @@ void rcDirectTrace(uint3 id : SV_DispatchThreadID)
         }
         if (lit) bits |= 1u << k;
     }
-    bool allCast = gPerFrame.allLightsCastShadows != 0u;
     LightSample ls;
     float2 faces = rcDirectSunFaces(s);
     uint away = 0u;
@@ -230,7 +229,7 @@ void rcDirectTrace(uint3 id : SV_DispatchThreadID)
         if (d < gPerFrame.directionalLightCount)
         {
             DirectionalLight l = gDirectionalLights[d];
-            if (l.radius > 0 && (l.castsShadow() || allCast) && l.sample(s.position, gRc.baseInterval, ls) &&
+            if (l.radius > 0 && l.sample(s.position, gRc.baseInterval, ls) &&
                 dot(rcFaceLight(s, ls.dir).normal, ls.dir) > 0.0f && !rcDirectSettled(prior, kRcDirectNone, d, lit))
                 rays |= 1u << (kRcDirectLights + d);
         }

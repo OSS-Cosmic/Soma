@@ -818,7 +818,7 @@ void iLuxProp::SetEffectsActive(bool abActive, bool abFadeAndPlaySounds)
 			else 
 			{
 				pLight->SetDiffuseColor(pLightData->mOnColor);
-				pLight->SetAnimatedValue(pLightData->mfOnRadius);
+				pLight->SetIntensity(pLightData->mfOnRadius);
 				pLight->SetFlickerActive(pLightData->mbFlickering);
 			}
 		}
@@ -869,7 +869,7 @@ void iLuxProp::SetEffectsActive(bool abActive, bool abFadeAndPlaySounds)
 			else
 			{	
 				pLight->SetDiffuseColor(mEffectsOffLightColor);
-				pLight->SetAnimatedValue(fOffRadius);
+				pLight->SetIntensity(fOffRadius);
 			}
 		}
 
@@ -1561,7 +1561,7 @@ void iLuxProp::SetupEffectData()
 		lightData.mBaseOnColor = pLight->GetDiffuseColor();
 		lightData.mOnColor = EffectLightOnColor(lightData.mBaseOnColor);
 		// Legacy radius or ray-traced intensity, whichever the light animates.
-		lightData.mfOnRadius = pLight->GetAnimatedValue();
+		lightData.mfOnRadius = pLight->GetIntensity();
 		lightData.mbFlickering = pLight->GetFlickerActive();
 
 		//TODO: Check all lights?

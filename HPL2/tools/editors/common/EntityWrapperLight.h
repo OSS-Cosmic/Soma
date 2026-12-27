@@ -46,43 +46,6 @@ public:
 
 #define LightPropIdStart 60
 
-// One light object carries both backends' tuning. A ray-traced override of the
-// property with id N is registered at N + LightReduxPropIdOffset under the XML
-// name "Re_<Name>", alongside an unsaved bool that records whether the override
-// is authored at all -- an unauthored one is stripped on save, so a light that
-// was never given Redux values round-trips byte-identically.
-#define LightReduxPropIdOffset 1000
-// Ids for those "is it authored" flags. They are bools whatever the type of the
-// value they guard, so they cannot be derived from the base id (the float and
-// bool id spaces overlap); they come off this counter instead.
-#define LightReduxSetPropIdStart 2000
-
-//////////////////////////////////////////////
-// How a light shape spells its values.
-enum eLightSchema
-{
-	// PointLight / SpotLight: retail attributes plus optional Re_ overrides.
-	eLightSchema_Dual,
-	// AreaLight: no legacy class, so the plain attributes already are the
-	// ray-traced ones and there is nothing to override.
-	eLightSchema_RayTracedOnly,
-	// BoxLight: no ray-traced class at all.
-	eLightSchema_StandardOnly,
-};
-
-// A property and its Re_ twin.
-class cLightReduxLink
-{
-public:
-	eVariableType mType;
-	int mlBaseId;		// -1 when the value only exists for the ray-traced backend
-	int mlReduxId;
-	int mlSetId;
-	tString msReduxName;
-};
-
-typedef std::vector<cLightReduxLink> tLightReduxLinkVec;
-
 //////////////////////////////////////////////
 // General Light properties
 enum eLightBool
@@ -92,7 +55,6 @@ enum eLightBool
 	eLightBool_CastShadows,
 	eLightBool_ShadowsAffectStatic,
 	eLightBool_ShadowsAffectDynamic,
-	eLightBool_RadiusDerived,     // Redux lights: no Radius in the file, reach follows intensity
 	eLightBool_BakeSource,        // replaced by a glass bake: not loaded while the entity has a baked light
 
 	eLightBool_LastEnum,
@@ -110,7 +72,7 @@ enum eLightFloat
 {
 	eLightFloat_Intensity = LightPropIdStart, // ray-traced lights only
 	eLightFloat_Radius,                       // legacy radius, or the ray-traced reach
-	eLightFloat_SourceRadius,                 // ray-traced lights only
+	eLightFloat_SourceRadius,
 
 	eLightFloat_GoboAnimFrameTime,
 	eLightFloat_FlickerOnMinLength,
@@ -189,28 +151,22 @@ protected:
 //---------------------------------------------------------------------
 
 ////////////////////////////////////////////////////////////////////////
-// One light shape, one editor type. The retail attributes drive the Standard
-// renderer; the ray-traced backend reads the same attribute spelled
-// "Re_<Name>" when the light authors one, and otherwise promotes the retail
-// Radius exactly as cEngineFileLoading::LoadLight does.
-//
-// Overrides are declared through the AddLight* helpers below, so the base-type
-// properties (Name, Tag, WorldPos, Rotation, Scale) are
-// structurally excluded from twinning -- transform and identity can never vary
-// per backend.
+// One light shape, one editor type. Lights author the retail attributes and the
+// engine calculates intensity and reach from them; area and directional lights,
+// which retail never had, author both directly (hpl::GetLightElementInfo).
 class iEntityWrapperTypeLight : public iEntityWrapperType
 {
 	friend class iIconEntityLight;
 public:
-	iEntityWrapperTypeLight(const tString& asElementString, int alSubType, eLightSchema aSchema) : iEntityWrapperType(eEditorEntityType_Light, _W("Light"), asElementString),
-																								mlSubType(alSubType), mSchema(aSchema)
+	iEntityWrapperTypeLight(const tString& asElementString, int alSubType) : iEntityWrapperType(eEditorEntityType_Light, _W("Light"), asElementString),
+																								mlSubType(alSubType), mbRayTracedOnly(hpl::GetLightElementInfo(asElementString.c_str()).mbRayTracedOnly)
 	{
 		// No ray-traced twin: the ray-traced backend shadows every light anyway.
 		AddBool(eLightBool_CastShadows, "CastShadows", false);
-		AddLightBool(eLightBool_ShadowsAffectStatic, "ShadowsAffectStatic");
-		AddLightBool(eLightBool_ShadowsAffectDynamic, "ShadowsAffectDynamic");
+		AddBool(eLightBool_ShadowsAffectStatic, "ShadowsAffectStatic", true);
+		AddBool(eLightBool_ShadowsAffectDynamic, "ShadowsAffectDynamic", true);
 
-		if(aSchema==eLightSchema_RayTracedOnly)
+		if(mbRayTracedOnly)
 		{
 			// Plain names, because there is no legacy meaning to collide with.
 			AddFloat(eLightFloat_Intensity, "Intensity", 1.0f);
@@ -219,44 +175,34 @@ public:
 		}
 		else
 		{
-			// The retail radius. On a Dual shape the ray-traced reach is a
-			// DIFFERENT quantity and lives in Re_Radius -- see LightParameters.h.
 			AddFloat(eLightFloat_Radius, "Radius", 1.0f);
-			if(aSchema==eLightSchema_Dual)
-			{
-				AddReduxOnlyFloat(eLightFloat_Intensity, "Intensity", 1.0f);
-				AddReduxOnlyFloat(eLightFloat_Radius, "Radius", 1.0f);
-				AddReduxOnlyFloat(eLightFloat_SourceRadius, "SourceRadius", 0.0f);
-			}
+			// Left out of the file while 0 (the engine's default size).
+			AddFloat(eLightFloat_SourceRadius, hpl::kLightSourceRadiusAttribute, 0.0f);
 		}
-		// True while the ray-traced reach follows the intensity, i.e. no reach
-		// is authored. Never saved: its absence from the file IS the flag.
-		AddBool(eLightBool_RadiusDerived, "RadiusDerived", false, ePropCopyStep_PostEnt, false);
-
-		AddLightString(eLightStr_FalloffMap, "FalloffMap");
-		AddLightString(eLightStr_Gobo, "Gobo");
+		AddString(eLightStr_FalloffMap, "FalloffMap");
+		AddString(eLightStr_Gobo, "Gobo");
 		AddString(eLightStr_EmissionProfile, "EmissionProfile");
 		// Left out of the file while empty, as the fixture box below.
 		AddString(eLightStr_GlassEmission, "GlassEmission");
 		AddString(eLightStr_GlassLobe, "GlassLobe");
 		AddString(eLightStr_GlassSource, "GlassSource");
 		AddBool(eLightBool_BakeSource, "BakeSource", false);
-		AddLightString(eLightStr_GoboAnimMode, "GoboAnimMode", "None");
-		AddLightFloat(eLightFloat_GoboAnimFrameTime, "GoboAnimFrameTime");
-		AddLightColor(eLightCol_Diffuse, "DiffuseColor", cColor(1));
+		AddString(eLightStr_GoboAnimMode, "GoboAnimMode", "None");
+		AddFloat(eLightFloat_GoboAnimFrameTime, "GoboAnimFrameTime");
+		AddColor(eLightCol_Diffuse, "DiffuseColor", cColor(1));
 
-		AddLightBool(eLightBool_FlickerActive, "FlickerActive", false);
-		AddLightFloat(eLightFloat_FlickerOnMinLength, "FlickerOnMinLength");
-		AddLightFloat(eLightFloat_FlickerOnMaxLength, "FlickerOnMaxLength");
-		AddLightString(eLightStr_FlickerOnPS, "FlickerOnPS");
-		AddLightString(eLightStr_FlickerOnSound, "FlickerOnSound");
+		AddBool(eLightBool_FlickerActive, "FlickerActive", false);
+		AddFloat(eLightFloat_FlickerOnMinLength, "FlickerOnMinLength");
+		AddFloat(eLightFloat_FlickerOnMaxLength, "FlickerOnMaxLength");
+		AddString(eLightStr_FlickerOnPS, "FlickerOnPS");
+		AddString(eLightStr_FlickerOnSound, "FlickerOnSound");
 
-		AddLightFloat(eLightFloat_FlickerOffMinLength, "FlickerOffMinLength");
-		AddLightFloat(eLightFloat_FlickerOffMaxLength, "FlickerOffMaxLength");
-		AddLightString(eLightStr_FlickerOffPS, "FlickerOffPS");
-		AddLightString(eLightStr_FlickerOffSound, "FlickerOffSound");
-		AddLightColor(eLightCol_FlickerOff, "FlickerOffColor", cColor(0));
-		if(aSchema==eLightSchema_RayTracedOnly)
+		AddFloat(eLightFloat_FlickerOffMinLength, "FlickerOffMinLength");
+		AddFloat(eLightFloat_FlickerOffMaxLength, "FlickerOffMaxLength");
+		AddString(eLightStr_FlickerOffPS, "FlickerOffPS");
+		AddString(eLightStr_FlickerOffSound, "FlickerOffSound");
+		AddColor(eLightCol_FlickerOff, "FlickerOffColor", cColor(0));
+		if(mbRayTracedOnly)
 		{
 			AddFloat(eLightFloat_FlickerOffIntensity, "FlickerOffIntensity");
 		}
@@ -267,13 +213,11 @@ public:
 			// Radius * Brightness, attenuation exponent FalloffPow.
 			AddFloat(eLightFloat_Brightness, "Brightness", 1.0f);
 			AddFloat(eLightFloat_FalloffPow, "FalloffPow", 1.0f);
-			if(aSchema==eLightSchema_Dual)
-				AddReduxOnlyFloat(eLightFloat_FlickerOffIntensity, "FlickerOffIntensity");
 		}
 
-		AddLightBool(eLightBool_FlickerFade, "FlickerFade", false);
+		AddBool(eLightBool_FlickerFade, "FlickerFade", false);
 
-		// Shared by both backends, exactly as cEngineFileLoading::LoadLight reads them.
+		// Exactly as cEngineFileLoading::LoadLight reads them.
 		AddString(eLightStr_GoboType, "GoboType", "Diffuse");
 		AddVec3f(eLightVec3f_MaskCenter, "LightMaskCenter", 0, ePropCopyStep_PostEnt, alSubType==eEditorEntityLightType_Directional);
 		AddVec3f(eLightVec3f_MaskSize, "LightMaskSize", 0, ePropCopyStep_PostEnt, alSubType==eEditorEntityLightType_Directional);
@@ -283,28 +227,17 @@ public:
 		// Where the bulb of a glass emission bake sits, in this light's space.
 		AddVec3f(eLightVec3f_GlassBulbCenter, "GlassBulbCenter", 0);
 		AddVec3f(eLightVec3f_GlassBulbSize, "GlassBulbSize", 0);
-		AddLightFloat(eLightFloat_FlickerOnFadeMinLength, "FlickerOnFadeMinLength");
-		AddLightFloat(eLightFloat_FlickerOnFadeMaxLength, "FlickerOnFadeMaxLength");
-		AddLightFloat(eLightFloat_FlickerOffFadeMinLength, "FlickerOffFadeMinLength");
-		AddLightFloat(eLightFloat_FlickerOffFadeMaxLength, "FlickerOffFadeMaxLength");
+		AddFloat(eLightFloat_FlickerOnFadeMinLength, "FlickerOnFadeMinLength");
+		AddFloat(eLightFloat_FlickerOnFadeMaxLength, "FlickerOnFadeMaxLength");
+		AddFloat(eLightFloat_FlickerOffFadeMinLength, "FlickerOffFadeMinLength");
+		AddFloat(eLightFloat_FlickerOffFadeMaxLength, "FlickerOffFadeMaxLength");
 	}
 
 	int GetLightType() { return mlSubType; }
-	eLightSchema GetLightSchema() { return mSchema; }
-	// The plain attributes are the ray-traced ones (area light).
-	bool IsRayTracedOnly() { return mSchema==eLightSchema_RayTracedOnly; }
-	// No ray-traced class exists, so Re_ values would never be read (box light).
-	bool IsStandardOnly() { return mSchema==eLightSchema_StandardOnly; }
-	bool SupportsReduxOverrides() { return mSchema==eLightSchema_Dual; }
+	// Authors Intensity and Radius directly (area and directional lights).
+	bool IsRayTracedOnly() { return mbRayTracedOnly; }
 	// Offered when placing lights: not what the engine never shades, nor what only a bake makes.
-	bool IsCreatable() { return IsStandardOnly()==false && mlSubType!=eEditorEntityLightType_Baked; }
-
-	const tLightReduxLinkVec& GetReduxLinks() { return mvReduxLinks; }
-	const cLightReduxLink* GetReduxLinkByReduxId(eVariableType aType, int alID);
-	const cLightReduxLink* GetReduxLinkBySetId(int alID);
-	// Id of the "is this override authored" flag guarding a property. The flag
-	// ids come off a counter, so they cannot be computed from the base id.
-	int GetReduxSetId(eVariableType aType, int alBaseId);
+	bool IsCreatable() { return mlSubType!=eEditorEntityLightType_Box && mlSubType!=eEditorEntityLightType_Baked; }
 
 	// Also honours the light visibility toggle.
 	bool IsVisible();
@@ -315,28 +248,8 @@ public:
 
 
 protected:
-	// Registers the retail property and, on a Dual shape, its "Re_<name>" twin
-	// plus the unsaved flag that records whether the twin is authored.
-	//
-	// ORDER MATTERS: the value twin is registered immediately before its flag,
-	// and iEntityWrapperData walks properties in registration order. Copying a
-	// light therefore writes the value (which marks it authored) and only then
-	// the flag, which clears it again for an unauthored override. Swap the two
-	// and every load silently drops its overrides.
-	void AddLightFloat(int alID, const tString& asName, float afDefault=0.0f);
-	void AddLightBool(int alID, const tString& asName, bool abDefault=true);
-	void AddLightString(int alID, const tString& asName, const tString& asDefault="");
-	void AddLightColor(int alID, const tString& asName, const cColor& aDefault=cColor(1));
-	// A value the ray-traced backend has but the retail schema does not
-	// (Intensity, SourceRadius, FlickerOffIntensity, and the reach).
-	void AddReduxOnlyFloat(int alID, const tString& asName, float afDefault=0.0f);
-
-	void AddReduxLink(eVariableType aType, int alBaseId, int alID, const tString& asName);
-
 	int mlSubType;
-	eLightSchema mSchema;
-	tLightReduxLinkVec mvReduxLinks;
-	int mlNextReduxSetId = LightReduxSetPropIdStart;
+	bool mbRayTracedOnly;
 
 	static bool mbLightsVisible;
 	static bool mbLightsActive;
@@ -365,51 +278,18 @@ public:
 	bool SetProperty(int, const cVector3f&);
 
 	int GetLightType() { return ((iEntityWrapperTypeLight*)mpType)->GetLightType(); }
-	eLightSchema GetLightSchema() { return ((iEntityWrapperTypeLight*)mpType)->GetLightSchema(); }
 	bool IsRayTracedOnly() { return ((iEntityWrapperTypeLight*)mpType)->IsRayTracedOnly(); }
-	bool SupportsReduxOverrides() { return ((iEntityWrapperTypeLight*)mpType)->SupportsReduxOverrides(); }
-	// The area light, and any light previewed under the ray-traced backend, use
-	// the ray-traced engine light class.
-	bool UsesRayTracedLightClass();
-
-	//////////////////////////////////////////////////////
-	// Ray-traced overrides. A value is authored exactly when it is present in
-	// the map, so there is no separate flag to drift out of step.
-	bool HasReduxOverride(eVariableType aType, int alBaseId);
-	int GetReduxSetPropId(eVariableType aType, int alBaseId)
-		{ return ((iEntityWrapperTypeLight*)mpType)->GetReduxSetId(aType, alBaseId); }
-	void ClearReduxOverride(eVariableType aType, int alBaseId);
-	bool HasAnyReduxOverride();
-	// True when any Re_ photometry (Intensity, reach, SourceRadius, FlickerOffIntensity)
-	// is authored: the game then ignores the retail Radius / Brightness entirely
-	// ("Direct" mode). False = "Retail" mode: Radius x Brightness is promoted.
-	bool UsesDirectPhotometry();
-
-	// What the game uses: see ResolvedPhotometry. Once any Re_ photometry is
-	// authored the unauthored ones take ray-traced defaults, not retail values.
+	// What the game uses: Radius * Brightness and Radius (hpl::
+	// RetailLightIntensity), or the values an area light authors directly.
 	float GetEffectiveIntensity();
-	// Retail Radius / FlickerOffRadius promoted with Brightness, as the game loads it.
-	hpl::cRayTracedLightParameters PromotedLegacy();
-	// The photometry the game loader resolves: from the Re_ values alone when
-	// any is authored (missing ones default), else PromotedLegacy().
-	hpl::cRayTracedLightParameters ResolvedPhotometry();
 	float GetEffectiveReach();
-	float GetEffectiveSourceRadius();
 	// The emitter sphere/capsule radius the renderer uploads: the authored
 	// source radius, else the engine default (World.cpp EmitterSourceRadius).
 	float GetEmitterRadius();
-	float GetEffectiveFlickerOffValue();
-	cColor GetEffectiveDiffuseColor();
 
-	// Warm by default, cool once the light carries ray-traced overrides.
 	cColor GetIconTint();
 
 	bool EntitySpecificCheckCulled(cEditorClipPlane* apPlane);
-
-	// Ray-traced override plumbing, shared by every Get/SetProperty overload.
-	bool GetReduxProperty(int alPropID, eVariableType aType, void* apOut);
-	bool SetReduxProperty(int alPropID, eVariableType aType, const void* apValue);
-	float GetInheritedReduxFloat(const cLightReduxLink& aLink);
 
 	bool GetCastShadows() { return mbCastShadows; }
 	void SetCastShadows(bool abX);
@@ -461,11 +341,6 @@ public:
 	virtual void SetSourceRadius(float afSourceRadius);
 	float GetSourceRadius() { return mfSourceRadius; }
 
-	// Redux lights without an authored Radius derive the reach from intensity
-	// and colour; editing the radius makes it authored.
-	void SetRadiusDerived(bool abX);
-	bool IsRadiusDerived() { return mbRadiusDerived; }
-
 	void SetFalloffMap(const tString& asFalloffMap);
 	const tString& GetFalloffMap() { return msFalloffMap; }
 
@@ -488,11 +363,8 @@ public:
 	float GetBrightness() { return mfBrightness; }
 	float GetFalloffPow() { return mfFalloffPow; }
 	float GetFlickerOffIntensity() { return mfFlickerOffIntensity; }
-	// What the light switches to when flickering off: the radius of a legacy
-	// light, the intensity of a ray-traced one.
-	// What the flicker actually fades to under the renderer being previewed.
-	float GetFlickerOffValue() { return UsesRayTracedLightClass() ? GetEffectiveFlickerOffValue()
-																  : mfFlickerOffRadius; }
+	// The intensity the light switches to when flickering off.
+	float GetFlickerOffValue();
 	cColor GetFlickerOffColor() { return mcolFlickerOffColor; }
 	const tString& GetFlickerOffSound() { return msFlickerOffSound; }
 	const tString& GetFlickerOffPS() { return msFlickerOffPS; }
@@ -562,13 +434,6 @@ protected:
 	//////////////////////
 	// Data
 
-	// Authored ray-traced overrides, keyed by the BASE property id. One map per
-	// variable type, because the id spaces overlap between types.
-	std::map<int,float> mmapReduxFloat;
-	std::map<int,bool> mmapReduxBool;
-	std::map<int,tString> mmapReduxStr;
-	std::map<int,cColor> mmapReduxCol;
-
 	bool mbCastShadows;
 	bool mbHasEmissionBake = false;
 	emission::LightConfig mEmissionBake;
@@ -592,7 +457,6 @@ protected:
 	float mfIntensity;
 	float mfRadius;
 	float mfSourceRadius;
-	bool mbRadiusDerived;
 
 	cColor mcolDiffuseColor;
 

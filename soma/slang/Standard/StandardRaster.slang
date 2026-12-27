@@ -85,7 +85,9 @@ public StandardRasterVertex fetchStandardRasterVertex(UniformObject obj, uint ve
     if (obj.instanceVertexCount != 0u) return fetchInstancedVertex(obj, vertexID, false);
     uint index = standardRasterVertexIndex(obj, vertexID);
     StandardRasterVertex v;
-    v.tint = float3(1.0f);
+    v.tint = (obj.renderFlags & kObjectFlagParticle) != 0u && obj.colorHandle != 0ull
+        ? asfloat(geometryLoad4(obj.colorHandle, index * 16u)).rgb
+        : float3(1.0f);
     v.fade = 1.0f;
     v.position = obj.posHandle != 0ull
         ? asfloat(geometryLoad4(obj.posHandle, index * 16u)).xyz
@@ -101,6 +103,13 @@ public StandardRasterVertex fetchStandardRasterVertex(UniformObject obj, uint ve
         : float2(0.0f);
     v.position += vertexMotionOffset(obj, v.position, v.uv, false);
     return v;
+}
+
+// Particle vertices follow the camera through modelMat. Last frame's matrix would
+// pin them to the screen, so they count as standing still in the world.
+public float4x4 standardRasterPreviousModel(UniformObject obj)
+{
+    return (obj.renderFlags & kObjectFlagParticle) != 0u ? obj.modelMat : obj.prevModelMat;
 }
 
 // Local position the vertex had last frame, for motion vectors.

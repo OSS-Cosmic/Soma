@@ -43,6 +43,7 @@
 #include "graphics/WorldLightBindings.h"
 #include "math/BoundingVolume.h"
 #include "resources/Resources.h"
+#include "scene/ParticleEmitter.h"
 #include "scene/BillBoard.h"
 #include "scene/EnvironmentParticles.h"
 #include "scene/Light.h"
@@ -1686,9 +1687,11 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     m_solidDraws.reserve(solids.size());
     for (iRenderable *o : solids) {
       auto *vb = o->GetVertexBuffer();
-      if (!vb)
+      // Particles with a solid material build their quads at submission.
+      if (!vb && o->GetRenderType() != eRenderableType_ParticleEmitter)
         continue;
-      vb->SubmitToGPU(&mpGraphics->device);
+      if (vb)
+        vb->SubmitToGPU(&mpGraphics->device);
       if (auto *mat = o->GetMaterial())
         m_solidDraws.push_back({o, vb, mat, UINT32_MAX});
     }
@@ -1835,7 +1838,27 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       const hash_t cookie = hash_u32(key, paneSalt);
       uint32_t slot;
       uint32_t instanceCopies = 0; // both sides of every copy
-      if (o->GetRenderType() == eRenderableType_SubMesh &&
+      uint32_t particleIndexCount = 0;
+      if (!vb) {
+        const auto geometry =
+            static_cast<iParticleEmitter *>(o)->BuildScratchGeometry(
+                apFrustum, afFrameTime, /*abWithUv=*/true, /*abTwoSided=*/true);
+        if (!geometry.valid)
+          continue;
+        ObjectSubmitDesc object = BuildStandardObjectDesc(*o, draw.materialId);
+        object.uvMatrix = mat->GetUvMatrix();
+        object.renderFlags |= kObjectFlagParticle;
+        RIBuffer *vertices = mpGraphics->translucentVtxBuffer.Get();
+        object.streamRefs.pos = {vertices, geometry.posByteOffset};
+        object.streamRefs.color = {vertices, geometry.colByteOffset};
+        object.streamRefs.uv0 = {vertices, geometry.uvByteOffset};
+        object.streamRefs.index = {mpGraphics->translucentIdxBuffer.Get(),
+                                   geometry.idxByteOffset};
+        object.streamRefs.set = true;
+        particleIndexCount = geometry.indexCount;
+        slot = mpGraphics->globalset->submitObject(cookie, frame, nullptr,
+                                                   object, kSubmitData);
+      } else if (o->GetRenderType() == eRenderableType_SubMesh &&
           !mat->HasUvAnimation() && !mat->HasVertexMotion()) {
         slot = mpGraphics->globalset->submitOpaqueMesh(cookie, frame, vb, *o,
                                                        draw.materialId);
@@ -1852,7 +1875,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       if (slot == UINT32_MAX)
         continue;
 
-      const int indexCount = vb->GetIndexNum();
+      const int indexCount = vb ? vb->GetIndexNum() : particleIndexCount;
       const uint32_t vertexCount =
           (indexCount > 0 ? indexCount : vb->GetVertexNum()) *
           (instanceCopies ? instanceCopies : 1u);
@@ -1875,6 +1898,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
               3.0e38f;
           candidate.cullFlags = kStandardCullFlagNeverOcclude;
         }
+        // Particles move and respawn every frame.
+        if (!vb)
+          candidate.cullFlags = kStandardCullFlagNeverOcclude;
         candidate.objectSlot = slot;
         candidate.vertexCount = vertexCount;
         // Phase 1 replays last frame's answer, so an object that has just been

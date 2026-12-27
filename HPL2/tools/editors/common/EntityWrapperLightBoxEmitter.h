@@ -28,7 +28,7 @@ class cEditorWindowViewport;
 
 // Box emitter light, for light panels and glowing blocks. Saved as
 // <BoxEmitterLight>; the engine builds a cLightPoint with a SourceBox, so it
-// carries the point light's full dual-backend tuning. The box is centred on
+// carries the point light's full tuning. The box is centred on
 // the light and oriented by its rotation; every face emits.
 class cIconEntityLightBoxEmitter : public iIconEntityLight
 {

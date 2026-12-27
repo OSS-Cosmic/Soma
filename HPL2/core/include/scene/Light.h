@@ -27,7 +27,6 @@
 #include "resources/ResourceBase.h"
 #include "scene/Entity3D.h"
 #include "scene/LightParameters.h"
-#include "scene/LightState.h"
 
 namespace tinyxml2 {
 class XMLElement;
@@ -52,31 +51,6 @@ class cWorld;
 
 //------------------------------------------
 
-// Intensity (PBR gain) that makes a point/spot light's radiance reach the
-// engine's cull floor at exactly `afReach` metres, given its lit diffuse
-// colour. The inverse of the reach derivation EngineFileLoading applies to
-// map lights:
-//     reach2     = maxChannel(linear colour) * intensity / kLightRadianceFloor
-//     - kPointLightSourceRadiusSq intensity  = (reach2 +
-//     kPointLightSourceRadiusSq) * kLightRadianceFloor / maxChannel(linear
-//     colour)
-//
-// Use it for lights created in code from an authored RADIUS, where the
-// legacy value means "how far the glow carries" and there is no authored
-// intensity to go with it. Feeding the radius straight into SetIntensity
-// instead treats a distance as a gain, which is arbitrary: the brightness
-// then depends on a number that was never tuned as one, and the glow's real
-// extent no longer matches the authored radius.
-//
-// `aLitDiffuseColor` must be the colour the light has when it is ON. A light
-// that fades in from black has to pass its target colour, not its current
-// one - a black colour carries no brightness to solve against and the
-// function falls back to returning `afReach`.
-float DeriveLightIntensityForReach(float afReach,
-                                   const cColor &aLitDiffuseColor);
-
-//------------------------------------------
-
 enum eLightType {
   eLightType_Point,
   eLightType_Spot,
@@ -86,15 +60,6 @@ enum eLightType {
   eLightType_LastEnum
 };
 
-enum eShadowVolumeType {
-  eShadowVolumeType_None,
-  eShadowVolumeType_ZPass,
-  eShadowVolumeType_ZFail,
-  eShadowVolumeType_LastEnum,
-};
-
-// The light's tuning lives in scene/LightState.h. There is one lighting
-// model: every renderer tier reads the same tuning.
 
 //------------------------------------------
 
@@ -117,8 +82,6 @@ public:
   virtual ~iLight();
 
   void UpdateLogic(float afTimeStep);
-
-  bool CheckObjectIntersection(iRenderable *apObject);
 
   eLightType GetLightType() { return mLightType; }
 
@@ -246,11 +209,11 @@ public:
     }
   };
   cFadeState GetFadeState() {
-    return {mfFadeTime, mfFadeDuration, GetAnimatedValue(), mfDestIntensity, GetDiffuseColor(), mDestCol};
+    return {mfFadeTime, mfFadeDuration, mfIntensity, mfDestIntensity, GetDiffuseColor(), mDestCol};
   }
   void SetFadeState(const cFadeState &aState) {
     SetDiffuseColor(aState.mColor);
-    SetAnimatedValue(aState.mfIntensity);
+    SetIntensity(aState.mfIntensity);
     FadeTo(aState.mDestColor, aState.mfDestIntensity, aState.mfTime);
     mfFadeDuration = aState.mfDuration;
   }
@@ -287,12 +250,10 @@ public:
   float GetFlickerOffFadeMinLength() { return mfFlickerOffFadeMinLength; }
   float GetFlickerOffFadeMaxLength() { return mfFlickerOffFadeMaxLength; }
 
-  // The light remembers the colour DRIVE it returns to, resolved against
-  // the authored colour.
-  cColor GetFlickerOnColor() const;
-  // Flicker endpoints of the animated intensity.
-  float GetFlickerOffValue() const;
-  float GetFlickerOnValue() const;
+  // The colour and intensity a flicker returns to, and the intensity it drops to.
+  const cColor &GetFlickerOnColor() const { return mFlickerOnColor; }
+  float GetFlickerOnValue() const { return mfFlickerOnValue; }
+  float GetFlickerOffValue() const { return mfFlickerOffValue; }
 
   // Light for bounce (radiance-cascade indirect) shading: the recent
   // peak of the light, so flicker -- iLight flicker held at its ON
@@ -302,18 +263,9 @@ public:
   // Returns false when the held light is dark or the light inactive.
   bool GetSteadyLight(cColor &aColor, float &afIntensity, float &afReach);
 
-  // The drive: 1 is the authored ON intensity, 0 the authored flicker OFF
-  // intensity. Fades and flicker move this.
-  float GetLevel() const { return mState.mfLevel; }
-  void SetLevel(float afLevel);
-  // The level a flicker returns to, i.e. where "on" sits.
-  float GetFlickerOnLevel() const { return mfFlickerOnLevel; }
-  void SetFlickerOnLevel(float afLevel) { mfFlickerOnLevel = afLevel; }
-
   //////////////////////////
   // Properties
-  //  The authored colour, moved by any colour fade.
-  const cColor &GetDiffuseColor() const { return Resolved().mDiffuseColor; }
+  const cColor &GetDiffuseColor() const { return mDiffuseColor; }
 
   // AMFP light tuning. Brightness scales the rgb light colour; defaults to 1
   // and is only loaded by the AMFP build.
@@ -349,20 +301,27 @@ public:
   const cVector3f &GetMaskCenter() const { return mvMaskCenter; }
   const cVector3f &GetMaskSize() const { return mvMaskSize; }
   void SetRetailBrightness(float afX);
+  // A light with the retail attributes: intensity = radius * Brightness, and the
+  // reach is the radius and moves with the intensity.
+  void SetRetailPhotometry(float afRadius, float afBrightness);
   // Diffuse colour with brightness applied to rgb.
   cColor GetColor() const;
   void SetDiffuseColor(cColor aColor);
 
   const cColor &GetDefaultDiffuseColor() const {
-    return Resolved().mDefaultDiffuseColor;
+    return mDefaultDiffuseColor;
   }
-  void SetDefaultDiffuseColor(const cColor &aColor);
+  void SetDefaultDiffuseColor(const cColor &aColor) {
+    mDefaultDiffuseColor = aColor;
+  }
 
   const cColor &GetSpecularColor() { return mSpecularColor; }
   void SetSpecularColor(cColor aColor) { mSpecularColor = aColor; }
 
-  bool GetCastShadows() const { return Resolved().mbCastShadows; }
-  void SetCastShadows(bool afX);
+  // Kept for scripts, map files and saves. The renderer ignores it: every light
+  // casts shadows.
+  bool GetCastShadows() const { return mbCastShadows; }
+  void SetCastShadows(bool afX) { mbCastShadows = afX; }
 
   tObjectVariabilityFlag GetShadowCastersAffected() {
     return mlShadowCastersAffected;
@@ -381,40 +340,27 @@ public:
     mbOcclusionCullShadowCasters = abX;
   }
 
-  virtual void SetIntensity(float afX);
-  float GetIntensity() const { return Resolved().mfIntensity; }
+  // Fades and flicker animate this too.
+  void SetIntensity(float afX);
+  float GetIntensity() const { return mfIntensity; }
 
   // Reach: where attenuation ends.
-  virtual void SetRadius(float afX);
+  void SetRadius(float afX);
   // Retail (HPL3) lights made by script carry intensity = radius * Brightness;
   // with this set, SetRadius drives the intensity too.
   void SetIntensityFollowsRadius(bool abX) { mbIntensityFollowsRadius = abX; }
-  float GetRadius() const { return Resolved().mfReach; }
+  float GetRadius() const { return mfReach; }
 
-  // Value animated by fades and flicker: the intensity.
-  float GetAnimatedValue() const;
-  void SetAnimatedValue(float afX);
+  bool GetReachFollowsIntensity() const { return mbReachFollowsIntensity; }
 
-  void SetSourceRadius(float afX);
-  float GetSourceRadius() const { return Resolved().mfSourceRadius; }
+  void SetSourceRadius(float afX) { mfSourceRadius = afX; }
+  float GetSourceRadius() const { return mfSourceRadius; }
 
   // Emitter owner: the id of the mesh this light is the bulb of
   // (cMeshEntity::GetEmitterOwnerId), 0 = none. Uploaded with the light so a
   // path-tracer bounce ray that hits the owning mesh continues to the emitter.
   void SetEmitterOwnerId(uint32_t alX) { mlEmitterOwnerId = alX; }
   uint32_t GetEmitterOwnerId() const { return mlEmitterOwnerId; }
-
-  // A Redux light whose map gives no Radius derives its reach from the
-  // intensity and colour, and keeps deriving it as fades, flicker and
-  // scripts change them -- so a light a script turns up from zero reaches.
-  void SetReachFollowsIntensity(bool abX);
-
-  // The authored tuning, before the level and colour drive apply.
-  const cLightTuningState &GetTuning() const { return mState.mTuning; }
-  void SetTuning(const cLightTuningState &aTuning);
-  bool GetReachFollowsIntensity() const {
-    return Resolved().mbReachFollowsIntensity;
-  }
 
   void UpdateLight(float afTimeStep);
   // Target of the bounce hold: flicker at its ON endpoint, else current.
@@ -428,22 +374,14 @@ protected:
   void OnFlickerOn();
   void OnSetDiffuse();
 
-  // Puts a whole colour drive back, the way SetLevel puts a level back:
-  // so the flicker's ON colour is not a snapshot of a resolved colour.
-  // SetDiffuseColor is the deriving path.
-  void SetColorDrive(const cLightColorDrive &aDrive);
   // The fade's destination applied outright; SnapFadeToDestination and the
   // end of UpdateLight's fade both land here.
   void ApplyFadeDestination();
 
-  // The tuning with the level and colour drive applied.
-  const cLightTuningState &Resolved() const;
-  void InvalidateResolved();
-  // Bounds and render-container bookkeeping after a tuning change.
-  void OnTuningChanged();
-  // A subclass cache that keys off the resolved tuning -- the spot's
-  // projection and frustum, which otherwise only invalidate on SetRadius.
-  virtual void OnResolvedTuningChanged() {}
+  float ReachAtIntensity(float afIntensity) const;
+  // Bounds and render-container bookkeeping after an intensity, reach or
+  // colour change.
+  virtual void OnLightChanged();
   virtual void ExtraXMLProperties(tinyxml2::XMLElement *apMainElem) {}
   virtual void UpdateBoundingVolume() = 0;
 
@@ -481,14 +419,16 @@ protected:
 
   cColor mSpecularColor;
 
-  // The authored tuning plus the level/colour drive.
-  cLightState mState;
-
-  // Resolving a tuning derives the reach, which costs three pow() and a
-  // sqrt, and GetRadius() runs in per-light per-frame loops -- so the
-  // result is cached and invalidated on every write.
-  mutable cLightTuningState mResolved;
-  mutable bool mbResolvedDirty = true;
+  cColor mDiffuseColor = cColor(0);
+  // What scripts read as the light's original colour.
+  cColor mDefaultDiffuseColor = cColor(0);
+  float mfIntensity = 0.0f;
+  // Where attenuation ends.
+  float mfReach = 0.0f;
+  float mfSourceRadius = 0.0f;
+  // Retail lights: the reach is intensity / Brightness (the radius).
+  bool mbReachFollowsIntensity = false;
+  bool mbCastShadows = false;
 
   // Bounce hold (GetSteadyLight).
   cColor mBounceColor;
@@ -530,16 +470,14 @@ protected:
   float mfFlickerOnMaxLength;
   float mfFlickerOffMaxLength;
   cColor mFlickerOffColor;
-  // The OFF endpoint lives in each tuning; the light only remembers the
-  // level the flicker returns TO.
-  float mfFlickerOnLevel;
+  float mfFlickerOffValue = 0.0f;
+  cColor mFlickerOnColor = cColor(0);
+  float mfFlickerOnValue = 0.0f;
   bool mbFlickerFade;
   float mfFlickerOnFadeMinLength;
   float mfFlickerOnFadeMaxLength;
   float mfFlickerOffFadeMinLength;
   float mfFlickerOffFadeMaxLength;
-
-  cLightColorDrive mFlickerOnColorDrive;
 
   bool mbFlickerOn;
   float mfFlickerTime;

@@ -26,7 +26,7 @@ V vsMain(uint vertexID : SV_VertexID, uint drawInst : SV_InstanceID,
     // frame's Halton offset into the motion vector, which reads as
     // per-frame pixel jitter after upscaling.
     v.curClip = mul(mul(gPerFrame.unjitteredProjMat, gPerFrame.viewMat), worldPosition);
-    v.prevClip = mul(mul(gPerFrame.prevProjMat, gPerFrame.prevViewMat), mul(obj.prevModelMat, float4(standardRasterPreviousPosition(obj, vertexID, vertex.position), 1.0f)));
+    v.prevClip = mul(mul(gPerFrame.prevProjMat, gPerFrame.prevViewMat), mul(standardRasterPreviousModel(obj), float4(standardRasterPreviousPosition(obj, vertexID, vertex.position), 1.0f)));
     v.posW = worldPosition.xyz;
     // Preserve the reference geometric-normal contract: this is the raw
     // inverse-transpose normal carried to the fragment and normalized there.

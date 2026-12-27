@@ -56,12 +56,11 @@ namespace hpl {
 	//     </Add>
 	//   </MapDelta>
 	//
-	// Retuning a light for the ray-traced renderer is a plain <Modify>: the
-	// retail attributes stay as they are and the overrides ride along with a
-	// "Re_" prefix (see LightParameters.h), so the light remains ONE object.
+	// Retuning a light is a plain <Modify> of its attributes (see
+	// LightParameters.h):
 	//
 	//   <Modify Category="Entities" ID="11" Name="PointLight_1">
-	//     <SetAttr Re_Intensity="1.3" Re_Radius="10" Re_SourceRadius="0.035"/>
+	//     <SetAttr Radius="10" Brightness="0.13" Re_SourceRadius="0.035"/>
 	//   </Modify>
 	//
 	// An <Add>ed object may not reuse a name still in use; <Remove> the object

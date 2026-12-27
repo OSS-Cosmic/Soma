@@ -538,7 +538,7 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 
 	iParticleEmitter::ParticleScratchGeometry
 	iParticleEmitter::BuildScratchGeometry(cFrustum *apFrustum, float afFrameTime,
-										   bool abWithUv)
+										   bool abWithUv, bool abTwoSided)
 	{
 		ParticleScratchGeometry geom;
 
@@ -550,13 +550,14 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 		// [pos(4f)·V][col(4f)·V][uv(3f)·V]. Wireframe omits uv (8 floats/vert).
 		const uint32_t lNumVerts = (uint32_t)lNumParticles * 4;
 		const uint32_t lFloatsPerVert = abWithUv ? 11u : 8u;
+		const uint32_t lIdxPerQuad = abTwoSided ? 12u : 6u;
 
 		cGraphics::FrameContext *cntx = mpGraphics->GetActiveSet();
 		RISegmentReq vtxReq = {};
 		RISegmentReq idxReq = {};
 		if(!mpGraphics->RequestTranslucentVtx(cntx, (size_t)lNumVerts * lFloatsPerVert, &vtxReq))
 			return geom;
-		if(!mpGraphics->RequestTranslucentIdx(cntx, (size_t)lNumParticles * 6, &idxReq))
+		if(!mpGraphics->RequestTranslucentIdx(cntx, (size_t)lNumParticles * lIdxPerQuad, &idxReq))
 			return geom;
 
 		float *pDst = (float*)mpGraphics->translucentVtxBuffer->mappedAddress + vtxReq.elementOffset;
@@ -575,10 +576,20 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 			pDstIdx[q*6 + 2] = s + 2; pDstIdx[q*6 + 3] = s + 2;
 			pDstIdx[q*6 + 4] = s + 3; pDstIdx[q*6 + 5] = s;
 		}
+		if(abTwoSided)
+		{
+			uint32_t *pBack = pDstIdx + (size_t)lNumParticles * 6;
+			for(int i = 0; i < lNumParticles * 6; ++i)
+			{
+				const uint32_t s = (uint32_t)(i / 6) * 4;
+				static constexpr uint32_t kBack[6] = {0, 2, 1, 2, 0, 3};
+				pBack[i] = s + kBack[i % 6];
+			}
+		}
 
 		geom.valid         = true;
 		geom.vertexCount   = lNumVerts;
-		geom.indexCount    = (uint32_t)lNumParticles * 6;
+		geom.indexCount    = (uint32_t)lNumParticles * lIdxPerQuad;
 		geom.posByteOffset = (size_t)vtxReq.elementOffset * sizeof(float);
 		geom.colByteOffset = geom.posByteOffset + (size_t)lNumVerts * 4 * sizeof(float);
 		geom.uvByteOffset  = geom.posByteOffset + (size_t)lNumVerts * 8 * sizeof(float);

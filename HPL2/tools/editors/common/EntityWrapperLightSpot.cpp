@@ -48,8 +48,6 @@ cIconEntityLightSpot::cIconEntityLightSpot(iEntityWrapper* apParent) : iIconEnti
 
 bool cIconEntityLightSpot::Create(const tString& asName)
 {
-	// One class per shape: the light carries both backends' tuning and the
-	// world's backend decides which one drives it.
 	cWorld* pWorld = mpParent->GetEditorWorld()->GetWorld();
 	mpEntity = pWorld->CreateLightSpot(asName);
 
@@ -65,18 +63,16 @@ bool cIconEntityLightSpot::Create(const tString& asName)
 //---------------------------------------------------------------------------
 
 cEntityWrapperTypeLightSpot::cEntityWrapperTypeLightSpot() : iEntityWrapperTypeLight("SpotLight",
-																							   eEditorEntityLightType_Spot,
-																							   eLightSchema_Dual)
+																							   eEditorEntityLightType_Spot)
 {
 	mScaleType = eScaleType_None;
 
-	// Through AddLight*, so the cone can be tuned per backend as Re_FOV etc.
-	AddLightFloat(eLightSpotFloat_FOV, "FOV", cMath::ToRad(60));
-	AddLightFloat(eLightSpotFloat_Aspect, "Aspect", 1);
-	AddLightFloat(eLightSpotFloat_NearClipPlane, "NearClipPlane", 0.1f);
+	AddFloat(eLightSpotFloat_FOV, "FOV", cMath::ToRad(60));
+	AddFloat(eLightSpotFloat_Aspect, "Aspect", 1);
+	AddFloat(eLightSpotFloat_NearClipPlane, "NearClipPlane", 0.1f);
 	// Retail SOMA only; 0 (Amnesia, never authored) keeps the smoothstep cone.
 	AddFloat(eLightSpotFloat_SpotFalloffPow, "SpotFalloffPow", 0.0f);
-	AddLightString(eLightSpotStr_FalloffMap, "SpotFalloffMap");
+	AddString(eLightSpotStr_FalloffMap, "SpotFalloffMap");
 }
 
 //---------------------------------------------------------------------------

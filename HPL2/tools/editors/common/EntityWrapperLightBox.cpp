@@ -42,7 +42,7 @@ bool cIconEntityLightBox::Create(const tString& asName)
 
 //---------------------------------------------------------------------------
 
-cEntityWrapperTypeLightBox::cEntityWrapperTypeLightBox() : iEntityWrapperTypeLight("BoxLight", eEditorEntityLightType_Box, eLightSchema_StandardOnly)
+cEntityWrapperTypeLightBox::cEntityWrapperTypeLightBox() : iEntityWrapperTypeLight("BoxLight", eEditorEntityLightType_Box)
 {
 	mScaleType = eScaleType_Normal;
 

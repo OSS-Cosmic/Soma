@@ -116,7 +116,7 @@ public struct TransDiffuseSink:IStandardLightSink
     float3 irradiance;
     float3 n;
     float3 V;
-    [mutating] public void add(LightSample ls,bool casts,uint sun,float3 peak)
+    [mutating] public void add(LightSample ls,uint sun,float3 peak)
     {
         irradiance+=ls.Li*max(dot(n,ls.dir),0.0f)*evalDiffuseDemodulated(n,V,ls.dir,kDefaultDiffuseRoughness);
     }

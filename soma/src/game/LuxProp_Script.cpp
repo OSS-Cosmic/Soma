@@ -92,6 +92,8 @@ void cLuxPropLoader_Script::AfterLoad(tinyxml2::XMLElement *apRootElem, const cM
 		}
 		if(pAgent->GetScriptComponent())
 			pAgent->GetScriptComponent()->GetObject()->CallVoid("void SetupCharBody()");
+		// Scripts read the offset in SetupAfterLoad and write it back later (Ross).
+		pAgent->ApplyMeshOffset();
 	}
 
 	// Script setup once the prop is in the map: entity vars are this loader's (.ent
@@ -284,9 +286,7 @@ bool cLuxProp_Script::HasPlayerSight() {
                   cMath::MatrixMul3x3(rotation, cVector3f(0, 0, -1)), true);
 }
 
-void cLuxProp_Script::EnableNavigation() {
-  if (!mpAgentCharBody || mpAgentCharBody->GetEntity() || !mpMeshEntity) return;
-  // Scripted appearances remain stationary until the first movement request.
+void cLuxProp_Script::ApplyMeshOffset() {
   // Retail cLuxAgentLoader::AfterLoad: rotate * scale, then the translation.
   const cVector3f &load = GetOnLoadScale();
   float euler[3], position[3];
@@ -299,6 +299,12 @@ void cLuxProp_Script::EnableNavigation() {
   offset.SetTranslation(cVector3f(position[0], position[1], position[2]));
   m_mtxBaseEntityOffset = offset;
   mpAgentCharBody->SetEntityOffset(offset);
+}
+
+void cLuxProp_Script::EnableNavigation() {
+  if (!mpAgentCharBody || mpAgentCharBody->GetEntity() || !mpMeshEntity) return;
+  // Scripted appearances remain stationary until the first movement request.
+  ApplyMeshOffset();
   mpAgentCharBody->SetEntity(mpMeshEntity);
   mpAgentCharBody->SetActive(IsActive());
   mbStaticCollider = false;

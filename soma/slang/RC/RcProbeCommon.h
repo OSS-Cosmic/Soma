@@ -55,7 +55,7 @@ float3 rcProbeLight(uint index, float3 pos, uint excludeId)
     // Only read once `ok` (set by a short-circuited sample()) is true, but
     // Slang cannot see through the && and warns (E41035) without this.
     LightSample ls = {};
-    bool ok = false, casts = false;
+    bool ok = false;
     float reach = 0;
     float3 peak = float3(kRcProbeNoPeak);
     uint type, slot, exclude;
@@ -65,7 +65,7 @@ float3 rcProbeLight(uint index, float3 pos, uint excludeId)
         PointLight l = gPointLights[slot];
         // sample() has no direction, so no light, exactly on the lamp.
         if (all(pos == l.position)) pos.y += 1.0e-4f;
-        ok = l.radius > 0 && l.sample(pos, 0.0f, ls); casts = l.castsShadow(); reach = l.radius;
+        ok = l.radius > 0 && l.sample(pos, 0.0f, ls); reach = l.radius;
         exclude = l.excludeList;
         peak = l.color * (l.intensity * kLegacyLightRadianceScale / l.radius);
     }
@@ -73,7 +73,7 @@ float3 rcProbeLight(uint index, float3 pos, uint excludeId)
     {
         type = 1u; slot = index - np;
         SpotLight l = gSpotLights[slot];
-        ok = l.radius > 0 && l.sample(pos, 0.0f, ls); casts = l.castsShadow(); reach = l.radius;
+        ok = l.radius > 0 && l.sample(pos, 0.0f, ls); reach = l.radius;
         exclude = l.excludeList;
         peak = l.color * (l.intensity * kLegacyLightRadianceScale / l.radius);
     }
@@ -81,18 +81,17 @@ float3 rcProbeLight(uint index, float3 pos, uint excludeId)
     {
         type = 2u; slot = index - np - ns;
         RectLight l = gAreaLights[slot];
-        ok = l.radius > 0 && l.sample(pos, 0.0f, ls); casts = l.castsShadow(); reach = l.radius;
+        ok = l.radius > 0 && l.sample(pos, 0.0f, ls); reach = l.radius;
         exclude = l.excludeList;
     }
     else
     {
         type = 3u; slot = index - total;
         DirectionalLight l = gDirectionalLights[slot];
-        ok = l.radius > 0 && l.sample(pos, 0.0f, ls); casts = l.castsShadow(); reach = 0;
+        ok = l.radius > 0 && l.sample(pos, 0.0f, ls); reach = 0;
         exclude = l.excludeList;
     }
     if (!ok || excludeId == ((type << 30u) | (slot & 0x3fffffffu))) return float3(0);
-    casts = gPerFrame.allLightsCastShadows != 0u || casts;
     // A point sensor: face the light so the ray leaves straight towards it.
     RcSurface s;
     s.position = pos;
@@ -100,7 +99,7 @@ float3 rcProbeLight(uint index, float3 pos, uint excludeId)
     // The light's sample behind one shadow ray, the same every frame: the
     // sensor's answer must not flicker.
     s.normal = ls.dir;
-    if (casts && rcTriangleVisibility(s, ls, reach, 0.0f, float2(0.5f), exclude, true) == 0) return float3(0);
+    if (rcTriangleVisibility(s, ls, reach, 0.0f, float2(0.5f), exclude, true) == 0) return float3(0);
     float3 li = select(isfinite(ls.Li), max(ls.Li, 0.0f), float3(0));
     // Gameplay sensors sit right on lamps: SOMA's player script keeps a faint
     // one at the camera, where 1/d^2 reads hundreds of times its strength. Never

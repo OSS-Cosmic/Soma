@@ -1,7 +1,7 @@
 <Entity>
     <ModelData>
         <Entities>
-            <BoxEmitterLight ID="4" Name="BoxEmitterLight_1" WorldPos="0 0.038 0" Rotation="0 0 0" Scale="1 1 1" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Brightness="0.01" Radius="1.5" Re_Intensity="0.01" Re_Radius="1.5" DiffuseColor="1 0.42 0 1" GoboType="Diffuse" SourceSize="0.035 0.01 0.038"/>
+            <BoxEmitterLight FlickerOffRadius="0" ID="4" Name="BoxEmitterLight_1" WorldPos="0 0.038 0" Rotation="0 0 0" Scale="1 1 1" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Brightness="0.00666667" Radius="1.5" DiffuseColor="1 0.42 0 1" GoboType="Diffuse" SourceSize="0.035 0.01 0.038"/>
         </Entities>
         <Mesh Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small.dae">
             <SubMesh ID="0" Name="low" GUID="7cf432407d3df76b" WorldPos="0 0 0" Rotation="0 0 0" Scale="1 1 1" SubMeshID="0" Tag="" Active="true" Material=""/>

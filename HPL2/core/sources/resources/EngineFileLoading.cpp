@@ -92,106 +92,60 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	cLightElementAttributes::cLightElementAttributes(tinyxml2::XMLElement* apElement, bool abUseOverrides)
-		: mpElement(apElement), mbUseOverrides(abUseOverrides)
+	cLightElementAttributes::cLightElementAttributes(tinyxml2::XMLElement* apElement)
+		: mpElement(apElement)
 	{
-	}
-
-	tString cLightElementAttributes::Resolve(const tString& asName) const
-	{
-		if(mbUseOverrides)
-		{
-			const tString sOverride = tString(kLightOverrideAttributePrefix) + asName;
-			if(mpElement && mpElement->Attribute(sOverride.c_str())) return sOverride;
-		}
-		return asName;
 	}
 
 	bool cLightElementAttributes::Has(const tString& asName) const
 	{
-		return mpElement && mpElement->Attribute(Resolve(asName).c_str()) != NULL;
+		return mpElement && mpElement->Attribute(asName.c_str()) != NULL;
 	}
 
 	tString cLightElementAttributes::GetStr(const tString& asName, const tString& asDefault) const
 	{
-		return GetAttributeString(mpElement, Resolve(asName), asDefault);
+		return GetAttributeString(mpElement, asName, asDefault);
 	}
 
 	float cLightElementAttributes::GetFloat(const tString& asName, float afDefault) const
 	{
-		return GetAttributeFloat(mpElement, Resolve(asName), afDefault);
+		return GetAttributeFloat(mpElement, asName, afDefault);
 	}
 
 	int cLightElementAttributes::GetInt(const tString& asName, int alDefault) const
 	{
-		return GetAttributeInt(mpElement, Resolve(asName), alDefault);
+		return GetAttributeInt(mpElement, asName, alDefault);
 	}
 
 	bool cLightElementAttributes::GetBool(const tString& asName, bool abDefault) const
 	{
-		return GetAttributeBool(mpElement, Resolve(asName), abDefault);
+		return GetAttributeBool(mpElement, asName, abDefault);
 	}
 
 	cColor cLightElementAttributes::GetColor(const tString& asName, const cColor& aDefault) const
 	{
-		return GetAttributeColor(mpElement, Resolve(asName), aDefault);
+		return GetAttributeColor(mpElement, asName, aDefault);
 	}
 
 	cVector3f cLightElementAttributes::GetVec3(const tString& asName, const cVector3f& avDefault) const
 	{
-		return GetAttributeVector3f(mpElement, Resolve(asName), avDefault);
-	}
-
-	bool cLightElementAttributes::HasOverride(const tString& asName) const
-	{
-		if(mbUseOverrides==false || mpElement==NULL) return false;
-		return mpElement->Attribute((tString(kLightOverrideAttributePrefix) + asName).c_str()) != NULL;
-	}
-
-	float cLightElementAttributes::GetOverrideFloat(const tString& asName, float afDefault) const
-	{
-		if(mpElement==NULL) return afDefault;
-		return GetAttributeFloat(mpElement, tString(kLightOverrideAttributePrefix) + asName, afDefault);
+		return GetAttributeVector3f(mpElement, asName, avDefault);
 	}
 
 	//-----------------------------------------------------------------------
 
-	// Every attribute LoadLight reads, so a Re_ spelling of anything else can be
-	// reported instead of silently doing nothing.
-	static bool IsOverridableLightAttribute(const tString& asName)
-	{
-		// The per-backend tuning, and nothing else. A light is ONE object with
-		// two tunings, so an attribute outside this set has one value shared by
-		// both backends and a Re_ spelling of it would do nothing -- which is
-		// what the caller warns about.
-		static const char *kNames[] = {
-			// photometry (Re_ only on shapes that have a legacy class)
-			"Intensity", "Radius", "SourceRadius", "FlickerOffIntensity", "FlickerOffRadius",
-			"CastShadows", "DiffuseColor",
-		};
-		for(const char *pName : kNames)
-			if(asName == pName) return true;
-		return false;
-	}
-
-	void cLightElementAttributes::WarnAboutUnusableOverrides(const tString& asLightName) const
+	void cLightElementAttributes::WarnAboutUnusedOverrides(const tString& asLightName) const
 	{
 		if(mpElement==NULL) return;
 
-		const size_t lPrefixLen = strlen(kLightOverrideAttributePrefix);
 		for(const tinyxml2::XMLAttribute *pAttr = mpElement->FirstAttribute(); pAttr;
 			pAttr = pAttr->Next())
 		{
 			const tString sName = pAttr->Name();
-			if(sName.size() <= lPrefixLen) continue;
-			if(sName.compare(0, lPrefixLen, kLightOverrideAttributePrefix) != 0) continue;
+			if(sName.compare(0, 3, "Re_") != 0 || sName == kLightSourceRadiusAttribute) continue;
 
-			const tString sSuffix = sName.substr(lPrefixLen);
-			if(IsOverridableLightAttribute(sSuffix)) continue;
-
-			HPL_Warning("Resources", false, "Light '%s' has attribute '%s', which the loader never reads."
-					" Only photometry, CastShadows and DiffuseColor differ per"
-					" renderer; everything else is shared by both.",
+			HPL_Warning("Resources", false, "Light '%s' has attribute '%s', which is no longer read."
+					" Its intensity is Radius * Brightness and its reach is Radius.",
 					asLightName.c_str(), sName.c_str());
 		}
 	}
@@ -433,12 +387,7 @@ namespace hpl {
 		const cLightElementInfo info = GetLightElementInfo(apElement->Value());
 		if(info.mbValid==false)
 		{
-			// Re_PointLight and friends were the pre-merge twin elements; one
-			// light is one element now, with Re_-prefixed ray-traced overrides.
-			HPL_Error("Resources", false, "Unknown light type '%s'%s", apElement->Value(),
-				strncmp(apElement->Value(), kLightOverrideAttributePrefix,
-						strlen(kLightOverrideAttributePrefix))==0
-					? " (pre-merge twin element -- use one light element with Re_ tuning attributes)" : "");
+			HPL_Error("Resources", false, "Unknown light type '%s'", apElement->Value());
 			return NULL;
 		}
 
@@ -459,15 +408,8 @@ namespace hpl {
 		// scripts that look it up by name (GetLight / Light_FadeTo) get a light
 		// rather than a null handle that aborts the calling script.
 
-		// Two readers over the same element: the retail attributes are the
-		// fallback the Re_-prefixed (version 2) ones override.
-		const cLightElementAttributes legacyAttr(apElement, false);
-		const cLightElementAttributes reduxAttr(apElement, true);
-		// Shape and behaviour attributes (FOV, gobo, falloff, shadow resolution,
-		// flicker timings) are shared by both backends, so they are read from
-		// the plain name only; a Re_ spelling of one is a typo and is reported.
-		const cLightElementAttributes& attr = legacyAttr;
-		reduxAttr.WarnAboutUnusableOverrides(sName);
+		const cLightElementAttributes attr(apElement);
+		attr.WarnAboutUnusedOverrides(sName);
 
 		bool bStatic = abStatic;
 
@@ -642,104 +584,44 @@ namespace hpl {
 
 		//All types
 		////////////////////////////////////////////////////////////////////
-		// The light's one tuning. Re_ photometry wins; a light with none has
-		// its retail Radius promoted into intensity and reach, exactly as the
-		// ray-traced backend always promoted it.
-		const bool bPhotometryIsUnprefixed = info.mbRayTracedOnly;
-		const auto HasPhotometry = [&](const char *apName) {
-			return bPhotometryIsUnprefixed ? reduxAttr.Has(apName) : reduxAttr.HasOverride(apName);
-		};
-		const auto GetPhotometry = [&](const char *apName, float afDefault) {
-			return bPhotometryIsUnprefixed ? reduxAttr.GetFloat(apName, afDefault)
-										   : reduxAttr.GetOverrideFloat(apName, afDefault);
-		};
-
-		// Retail photometry: only an input to the promotion below.
-		cLegacyLightParameters legacy;
+		// A shape with retail attributes takes intensity = Radius * Brightness and
+		// reach = Radius; area and directional lights, which retail never had,
+		// author Intensity and Radius (reach) directly.
+		const cColor diffuseColor = attr.GetColor("DiffuseColor", cColor(1));
+		pLight->SetDiffuseColor(diffuseColor);
+		pLight->SetDefaultDiffuseColor(diffuseColor);
+		pLight->SetCastShadows(attr.GetBool("CastShadows", false));
+		// Retail SOMA light model (World.cpp ApplyRetailLight).
+		pLight->SetFalloffPow(attr.GetFloat("FalloffPow", 1.0f));
+		float fFlickerOffValue = 0.0f;
+		if(info.mbRayTracedOnly==false)
 		{
-			cLegacyLightInput input;
-			input.mbHasRadius = legacyAttr.Has("Radius");
-			input.mfRadius = legacyAttr.GetFloat("Radius", 1.0f);
-			input.mbHasFlickerOffRadius = legacyAttr.Has("FlickerOffRadius");
-			input.mfFlickerOffRadius = legacyAttr.GetFloat("FlickerOffRadius", 0.0f);
-			input.mfBrightness = legacyAttr.GetFloat("Brightness", 1.0f);
-			legacy = ResolveLegacyLightParameters(input);
-		}
-
-		cLightTuningState rayTraced;
-		// Re_DiffuseColor is read before the photometry: a Re_Intensity with no
-		// Re_Radius derives its reach from this colour.
-		rayTraced.mDiffuseColor = reduxAttr.GetColor("DiffuseColor", cColor(1));
-		rayTraced.mDefaultDiffuseColor = rayTraced.mDiffuseColor;
-		// Cast shadows has no Re_ override; the retail attribute decides.
-		rayTraced.mbCastShadows = legacyAttr.GetBool("CastShadows", false);
-		if(info.mShape == eLightElementShape_Directional)
-		{
-			// No reach to derive: the intensity is the radiance everywhere, and
-			// reach only has to be non-zero for the light to count as lit.
-			rayTraced.mfIntensity = GetPhotometry("Intensity", 1.0f);
-			rayTraced.mfOnValue = rayTraced.mfIntensity;
-			rayTraced.mfOffValue = GetPhotometry("FlickerOffIntensity", 0.0f);
-			rayTraced.mfReach = kDirectionalLightReach;
-			rayTraced.mfSourceRadius = 0.0f;
-			rayTraced.mbReachFollowsIntensity = false;
+			const float fBrightness = attr.GetFloat("Brightness", 1.0f);
+			pLight->SetRetailPhotometry(attr.GetFloat("Radius", 1.0f), fBrightness);
+			fFlickerOffValue = RetailLightIntensity(attr.GetFloat("FlickerOffRadius", 0.0f), fBrightness);
+			// The emitter's size, which retail has no attribute for.
+			pLight->SetSourceRadius(std::max(0.0f, attr.GetFloat(kLightSourceRadiusAttribute, 0.0f)));
 		}
 		else
 		{
-			// SourceRadius is the emitter's SIZE (physical sphere/capsule), not
-			// photometry: authoring it never switches a retail light to direct
-			// Re_ photometry, and it applies in both cases below.
-			const bool bAuthored =
-				HasPhotometry("Intensity") || HasPhotometry("Radius") ||
-				HasPhotometry("FlickerOffIntensity");
-
-			cRayTracedLightParameters params;
-			if(bAuthored)
+			pLight->SetIntensity(attr.GetFloat("Intensity", 1.0f));
+			fFlickerOffValue = std::max(0.0f, attr.GetFloat("FlickerOffIntensity", 0.0f));
+			if(info.mShape==eLightElementShape_Directional)
 			{
-				cRayTracedLightInput input;
-				input.mbHasIntensity = HasPhotometry("Intensity");
-				input.mfIntensity = GetPhotometry("Intensity", 1.0f);
-				input.mbHasRadius = HasPhotometry("Radius");
-				input.mfRadius = GetPhotometry("Radius", 0.0f);
-				input.mbHasSourceRadius = HasPhotometry("SourceRadius");
-				input.mfSourceRadius = GetPhotometry("SourceRadius", 0.0f);
-				input.mbHasFlickerOffIntensity = HasPhotometry("FlickerOffIntensity");
-				input.mfFlickerOffIntensity = GetPhotometry("FlickerOffIntensity", 0.0f);
-				input.mfRed = rayTraced.mDiffuseColor.r;
-				input.mfGreen = rayTraced.mDiffuseColor.g;
-				input.mfBlue = rayTraced.mDiffuseColor.b;
-				params = ResolveRayTracedLightParameters(input);
-				rayTraced.mbReachFollowsIntensity = input.mbHasRadius==false;
+				// The intensity is the radiance everywhere; the reach only has to
+				// be non-zero for the light to count as lit.
+				pLight->SetRadius(kDirectionalLightReach);
 			}
 			else
 			{
-				// No authored Re_ photometry: derive it from the retail radius.
-				params = PromoteLegacyLightParameters(legacy, rayTraced.mDiffuseColor.r,
-														rayTraced.mDiffuseColor.g,
-														rayTraced.mDiffuseColor.b);
-				// Scripts fade retail lights by radius; the promoted reach follows.
-				rayTraced.mbReachFollowsIntensity = true;
+				pLight->SetRadius(std::max(0.0f, attr.GetFloat("Radius", 1.0f)));
+				pLight->SetSourceRadius(std::max(0.0f, attr.GetFloat("SourceRadius", 0.0f)));
 			}
-			// The intensity is the animated value.
-			rayTraced.mfIntensity = params.mfIntensity;
-			rayTraced.mfOnValue = params.mfIntensity;
-			rayTraced.mfOffValue = params.mfFlickerOffIntensity;
-			rayTraced.mfReach = params.mfRadius;
-			rayTraced.mfSourceRadius = HasPhotometry("SourceRadius")
-				? std::max(GetPhotometry("SourceRadius", 0.0f), 0.0f) : params.mfSourceRadius;
 		}
 
-		pLight->SetTuning(rayTraced);
-
-		// Retail SOMA light model (World.cpp ApplyRetailLight): falloff exponent,
-		// and the Brightness that turns the promoted intensity back into R.
-		pLight->SetFalloffPow(legacyAttr.GetFloat("FalloffPow", 1.0f));
-		pLight->SetRetailBrightness(legacy.mfBrightness);
 		// Light mask box, resolved from the HPM LightMask track by HpmMapAdapter.
-		if(legacyAttr.Has("LightMaskSize"))
-			pLight->SetMask(legacyAttr.GetVec3("LightMaskCenter"), legacyAttr.GetVec3("LightMaskSize"));
-
-		const float fFlickerOffValue = rayTraced.mfOffValue;
+		if(attr.Has("LightMaskSize"))
+			pLight->SetMask(attr.GetVec3("LightMaskCenter"), attr.GetVec3("LightMaskSize"));
 
 		bool bShadowsAffectDynamic = attr.GetBool("ShadowsAffectDynamic", true);
 		bool bShadowsAffectStatic = attr.GetBool("ShadowsAffectStatic", true);

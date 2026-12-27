@@ -88,7 +88,7 @@ void LightFadeTo(const std::string &asName, const cColor &aCol, float afRadius, 
              aCol.a < 0 ? cur.a : aCol.a);
     if (afRadius > 0 && afRadius != L->GetRadius()) L->SetRadius(afRadius);
     L->SetVisible(true);
-    L->FadeTo(c, L->GetAnimatedValue(), afTime);
+    L->FadeTo(c, L->GetIntensity(), afTime);
   }
 }
 

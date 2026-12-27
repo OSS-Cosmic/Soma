@@ -172,7 +172,6 @@ struct cWorld::TlasScratch {
     int transformRevision = 0;
     uint32_t flags = 0;
     bool forceOpaque = false;
-    bool allShadows = false;
     bool translucent = false;
   };
   std::vector<CachedInstance> cached;
@@ -927,10 +926,6 @@ static PointLight BuildPointLight(iLight *pLight) {
   pl.goboTextureIndex = PinnedBindlessSlot(pLight->GetGoboImage());
   pl.specularScale =
       std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
-  pl.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows ||
-                      pLight->GetCastShadows())
-                         ? 1u
-                         : 0u;
   cMatrixf world = pLight->GetWorldMatrix();
   // A baked light carries its entity's scale, which its shape below takes from
   // the light itself. Directions looked up in its maps must stay unscaled.
@@ -993,7 +988,6 @@ static PointLight BuildPointLight(iLight *pLight) {
   if (pLight->GetEmissivePatch() >= 0) {
     pl.shape |= kPointShapeEmissivePatch;
     pl.emissionProfileIndex = PinnedBindlessSlot(pLight->GetFaceStrengthMap());
-    pl.shadowEnabled = 1;
     // Never fall back to an unmasked box when the asset is missing.
     if (pl.emissionProfileIndex == kInvalidTextureIndex ||
         !pLight->GetBakedSubMeshSlot() || !pl.ownerId)
@@ -1045,10 +1039,6 @@ static SpotLight BuildSpotLight(iLight *pLight) {
   sl.goboAnimStart = pSpot->GetGoboAnimStartTime();
   sl.specularScale =
       std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
-  sl.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows ||
-                      pSpot->GetCastShadows())
-                         ? 1u
-                         : 0u;
   const cMatrixf vpF4 = pSpot->GetViewProjMatrix().GetTranspose();
   std::memcpy(sl.viewProjection, vpF4.v, sizeof(sl.viewProjection));
   sl.nearClip = std::max(pSpot->GetNearClipPlane(), 0.0f);
@@ -1090,10 +1080,6 @@ static RectLight BuildRectLight(iLight *pLight) {
       std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
   al.ownerId = pArea->GetEmitterOwnerId();
   ApplyLightMask(pArea, al);
-  al.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows ||
-                      pArea->GetCastShadows())
-                         ? 1u
-                         : 0u;
   // UE Rect Light basis: width = local +Y (world col 1), height = local +Z
   // (col 2), emission normal = local +X (col 0).
   // The shader wants a unit frame; a scaled parent (e.g. an entity placed at
@@ -1133,10 +1119,6 @@ static DirectionalLight BuildDirectionalLight(iLight *pLight) {
       cMath::Clamp(pSun->GetAngularRadius(), 0.0f, cMath::ToRad(45.0f)));
   dl.specularScale =
       std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
-  dl.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows ||
-                      pSun->GetCastShadows())
-                         ? 1u
-                         : 0u;
   dl.goboTextureIndex = PinnedBindlessSlot(pSun->GetGoboImage());
   {
     // uv 0.5 at the light's position; v grows down, as on a spot's gobo.
@@ -1887,8 +1869,7 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
         cached->transformRevision == transformRevision &&
         cached->record.accelerationStructureReference == blasAddress &&
         cached->record.instanceCustomIndex == slot && cached->flags == flags &&
-        cached->forceOpaque == forceOpaque && cached->translucent == translucent &&
-        cached->allShadows == mpGraphics->allLightsCastShadows) {
+        cached->forceOpaque == forceOpaque && cached->translucent == translucent) {
       inst = cached->record;
       ++recordHits;
     } else {
@@ -1900,13 +1881,12 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
       inst.instanceCustomIndex = slot;
       inst.mask =
           shadowOnly ? 0 : (translucent ? kRayMaskTranslucent : kRayMaskOpaque);
-      // Apply the global shadow policy here so shadow queries always use the
-      // shadow bit. Proxies stay out of primary/GI/reflection rays, and the
+      // Every opaque object blocks shadow rays, whatever its authored caster
+      // flag, so shadow queries always use the shadow bit. Proxies stay out of
+      // primary/GI/reflection rays, and the
       // visible mesh they replace cannot seal the proxy's open windows.
       if (!translucent &&
-          !pObject->GetRenderFlagBit(eRenderableFlag_ShadowReplaced) &&
-          (mpGraphics->allLightsCastShadows ||
-           pObject->GetRenderFlagBit(eRenderableFlag_ShadowCaster)))
+          !pObject->GetRenderFlagBit(eRenderableFlag_ShadowReplaced))
         inst.mask |= kRayMaskShadow;
       // Light probes pass the models the player holds (Constants.h). The
       // scripts clear both flags on hands, tools and hand-held terminals.
@@ -1926,7 +1906,7 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
         inst.flags |= RI_ACCEL_INSTANCE_FORCE_OPAQUE;
       inst.accelerationStructureReference = blasAddress;
       *cached = {inst, pObject, transformRevision, flags, forceOpaque,
-                 mpGraphics->allLightsCastShadows, translucent};
+                 translucent};
     }
     // Two-sided shadow casters: shadow rays cull back faces, as the raster
     // does, so a one-sided wall only blocks rays that meet its visible side. A cull-disabled
@@ -2522,19 +2502,13 @@ iLight *cWorld::CreateCodePointLight(const tString &asName,
                                      float afIntensityMul) {
   cLightPoint *pLight = CreateLightPoint(asName, asGobo, abStatic);
 
-  cLightTuningState tuning;
-  tuning.mDiffuseColor = aLitColor;
-  tuning.mDefaultDiffuseColor = aLitColor;
-  // Lights with no reach are dropped by the light grid, so the reach is
-  // authored rather than derived.
-  // Retail light (ApplyRetailLight): intensity = radius * Brightness.
-  tuning.mfIntensity = afReach * afIntensityMul;
-  tuning.mfOnValue = tuning.mfIntensity;
-  tuning.mfReach = afReach;
-  tuning.mbReachFollowsIntensity = false;
-
-  pLight->SetTuning(tuning);
+  // Retail light (ApplyRetailLight): intensity = radius * Brightness. Lights
+  // with no reach are dropped by the light grid.
+  pLight->SetDiffuseColor(aLitColor);
+  pLight->SetDefaultDiffuseColor(aLitColor);
   pLight->SetRetailBrightness(afIntensityMul);
+  pLight->SetRadius(afReach);
+  pLight->SetIntensity(afReach * afIntensityMul);
   return pLight;
 }
 

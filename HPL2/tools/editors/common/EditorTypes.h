@@ -198,7 +198,7 @@ enum eEditorResourceType
 
 enum eEditorEntityLightType
 {
-	// One type per shape: a light carries both backends' values on one object.
+	// One type per shape: one light class each.
 	eEditorEntityLightType_Point,
 	eEditorEntityLightType_Spot,
 	eEditorEntityLightType_Area,         // ray-traced only (no legacy area light)

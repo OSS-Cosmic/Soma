@@ -64,7 +64,7 @@ bool cIconEntityLightDirectional::Create(const tString& asName)
 
 //---------------------------------------------------------------------------
 
-cEntityWrapperTypeLightDirectional::cEntityWrapperTypeLightDirectional() : iEntityWrapperTypeLight("DirectionalLight", eEditorEntityLightType_Directional, eLightSchema_RayTracedOnly)
+cEntityWrapperTypeLightDirectional::cEntityWrapperTypeLightDirectional() : iEntityWrapperTypeLight("DirectionalLight", eEditorEntityLightType_Directional)
 {
 	mScaleType = eScaleType_None;
 

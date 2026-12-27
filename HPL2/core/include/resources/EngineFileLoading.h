@@ -49,23 +49,14 @@ namespace hpl {
 
 	//----------------------------
 
-	// One light element read through the renderer the world is running.
-	// Every attribute cEngineFileLoading::LoadLight reads goes through this: on
-	// the ray-traced backend "Re_<Name>" wins over "<Name>" when the element
-	// authors it, so a single element carries both backends' tuning.
-	//
-	// Transform attributes are read by SetupWorldEntity and are NOT overridable,
-	// and neither are ID and Name. The four photometric names
-	// (Intensity, Radius, SourceRadius, FlickerOffIntensity) mean different
-	// quantities in the two schemas and are reached through the Override*
-	// accessors only -- see LightParameters.h.
+	// Typed reads of one light element's attributes, for
+	// cEngineFileLoading::LoadLight. Named Get* so none of them collide with
+	// the Bool / Color macros X11 headers drag in.
 	class cLightElementAttributes
 	{
 	public:
-		cLightElementAttributes(tinyxml2::XMLElement* apElement, bool abUseOverrides);
+		cLightElementAttributes(tinyxml2::XMLElement* apElement);
 
-		// "Re_<name>" when authored, else "<name>". Named Get* so none of them
-		// collide with the Bool / Color macros X11 headers drag in.
 		bool		Has(const tString& asName) const;
 		tString		GetStr(const tString& asName, const tString& asDefault="") const;
 		float		GetFloat(const tString& asName, float afDefault=0) const;
@@ -74,19 +65,12 @@ namespace hpl {
 		cColor		GetColor(const tString& asName, const cColor& aDefault=cColor(0,0)) const;
 		cVector3f	GetVec3(const tString& asName, const cVector3f& avDefault=cVector3f(0)) const;
 
-		// "Re_<name>" only, never falling back to the unprefixed spelling.
-		bool	HasOverride(const tString& asName) const;
-		float	GetOverrideFloat(const tString& asName, float afDefault=0) const;
-
-		// Warns about Re_ attributes that name something this loader will never
-		// read: a typo, or an attempt to override transform / identity.
-		void	WarnAboutUnusableOverrides(const tString& asLightName) const;
+		// Warns about every Re_ attribute but Re_SourceRadius: nothing reads them,
+		// so a file from before the Re_ photometry was dropped lights differently.
+		void	WarnAboutUnusedOverrides(const tString& asLightName) const;
 
 	private:
-		tString Resolve(const tString& asName) const;
-
 		tinyxml2::XMLElement* mpElement;
-		bool mbUseOverrides;
 	};
 
 	//----------------------------

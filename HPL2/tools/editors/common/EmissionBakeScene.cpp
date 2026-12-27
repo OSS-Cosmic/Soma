@@ -34,6 +34,30 @@ using namespace hpl;
 
 namespace {
 
+struct cRetailValues
+{
+	float mfRadius;
+	float mfBrightness;
+	float mfFlickerOffRadius;
+};
+
+// Radius and Brightness that give a light's own intensity at this reach.
+cRetailValues RetailValuesOf(iEntityWrapperLight* apLight, float afReach)
+{
+	cRetailValues values;
+	values.mfRadius = afReach;
+	values.mfBrightness = afReach > 0 ? apLight->GetEffectiveIntensity() / afReach : 0;
+	values.mfFlickerOffRadius = values.mfBrightness > 0 ? apLight->GetFlickerOffValue() / values.mfBrightness : 0;
+	return values;
+}
+
+void SetRetailValues(tinyxml2::XMLElement* apElement, const cRetailValues& aValues)
+{
+	apElement->SetAttribute("Radius", aValues.mfRadius);
+	apElement->SetAttribute("Brightness", aValues.mfBrightness);
+	apElement->SetAttribute("FlickerOffRadius", aValues.mfFlickerOffRadius);
+}
+
 std::string U8(const tWString& s) { return cString::To8Char(s); }
 
 // The cube profile of a baked light. The renderer scales what it traces at the
@@ -263,7 +287,7 @@ void cEmissionBakeScene::Refresh(cModelEditorWorld* apWorld)
 		light.msName = pLight->GetName();
 		light.mlID = pLight->GetID();
 		light.mMatrix = pLight->GetWorldMatrix();
-		light.mfSourceRadius = pLight->GetEffectiveSourceRadius();
+		light.mfSourceRadius = pLight->GetSourceRadius();
 		switch (pLight->GetLightType())
 		{
 		case eEditorEntityLightType_Spot:
@@ -572,7 +596,7 @@ bool cEmissionBakeScene::BakeLight(iEditorBase* apEditor, const tWString& asEntP
 		// through this light's optics and faces.
 		std::vector<emission::BakeParams> vEmitters(1, params);
 		std::vector<iEntityWrapperLight*> vTogether;
-		const cColor mainColor = pWrapper->GetEffectiveDiffuseColor();
+		const cColor mainColor = pWrapper->GetDiffuseColor();
 		const double fMain = pWrapper->GetEffectiveIntensity();
 		for (const std::string& sName : emission::SplitNames(cfg.with))
 		{
@@ -589,7 +613,7 @@ bool cEmissionBakeScene::BakeLight(iEditorBase* apEditor, const tWString& asEntP
 			emission::BakeParams other = params;
 			if (EmitterParams(*pOther, pOwn ? *pOwn : DefaultConfig(*pOther), other, asError) == false)
 				return asError = "'" + sName + "': " + asError, false;
-			const cColor color = pOtherWrapper->GetEffectiveDiffuseColor();
+			const cColor color = pOtherWrapper->GetDiffuseColor();
 			const double fOther = pOtherWrapper->GetEffectiveIntensity();
 			for (int k = 0; k < 3; ++k)
 			{
@@ -937,8 +961,8 @@ bool cEmissionBakeScene::BakeGlassLight(iEditorBase* apEditor, const tWString& a
 		if (pLight == NULL)
 		{
 			////////////////////////////////////////
-			// Starts as the light it follows: colour, brightness, reach, flicker and
-			// both backends' tuning. That is the old proxy if there is one, as it may
+			// Starts as the light it follows: colour, brightness, reach, flicker.
+			// That is the old proxy if there is one, as it may
 			// have been tuned since, then a baked light of this bulb, then the bulb.
 			iEntityWrapperLight* pFrom = painted ? apBulb : pLegacy ? pLegacy : (vOld.empty() ? apBulb : vOld[0]);
 			tinyxml2::XMLDocument doc;
@@ -954,24 +978,18 @@ bool cEmissionBakeScene::BakeGlassLight(iEditorBase* apEditor, const tWString& a
 			pElem->SetName("BakedLight");
 			if (painted)
 			{
-				// Resolve both retail and direct source values before converting
-				// a point, area or spot into the dual-schema box emitter.
-				pElem->SetAttribute("Re_Intensity", apBulb->GetEffectiveIntensity());
-				pElem->SetAttribute("Re_Radius", apBulb->GetEffectiveReach());
-				pElem->SetAttribute("Re_CastShadows", true);
+				// The bulb may be an area light, which has no Radius * Brightness.
+				SetRetailValues(pElem, RetailValuesOf(apBulb, apBulb->GetEffectiveReach()));
 			}
 			else
 			{
-				// As far as the light among them that reaches furthest. The reach
-				// alone cannot be set: one direct value replaces all retail ones.
+				// As far as the light among them that reaches furthest, at the
+				// bulb's own intensity.
 				float fReach = apBulb->GetEffectiveReach();
 				for (iEntityWrapperLight* pOther : avTogether)
 					fReach = std::max(fReach, pOther->GetEffectiveReach());
 				if (pFrom == apBulb && fReach > apBulb->GetEffectiveReach() * 1.001f)
-				{
-					pElem->SetAttribute("Re_Intensity", apBulb->GetEffectiveIntensity());
-					pElem->SetAttribute("Re_Radius", fReach);
-				}
+					SetRetailValues(pElem, RetailValuesOf(apBulb, fReach));
 			}
 			iEntityWrapperType* pType = mpWorld->GetEntityTypeByElement(pElem);
 			iEntityWrapperData* pData = pType ? pType->CreateData() : NULL;
@@ -1042,18 +1060,19 @@ bool cEmissionBakeScene::BakeGlassLight(iEditorBase* apEditor, const tWString& a
 				setString(eLightBakedStr_FaceStrengthMap, baked.msGlow);
 				if (pLight->GetDiffuseColor() != apBulb->GetDiffuseColor())
 					pActions->AddAction(pLight->CreateSetPropertyActionColor(eLightCol_Diffuse, apBulb->GetDiffuseColor()));
-				if (pLight->GetEffectiveDiffuseColor() != apBulb->GetEffectiveDiffuseColor())
-					pActions->AddAction(pLight->CreateSetPropertyActionColor(eLightCol_Diffuse + LightReduxPropIdOffset, apBulb->GetEffectiveDiffuseColor()));
 				// Editor XML stores six significant digits.
 				auto differs = [](float a, float b) { return std::abs(a-b) > 5e-6f * std::max(1.f,std::abs(b)); };
-				if (differs(pLight->GetEffectiveIntensity(),apBulb->GetEffectiveIntensity()))
-					pActions->AddAction(pLight->CreateSetPropertyActionFloat(eLightFloat_Intensity + LightReduxPropIdOffset, apBulb->GetEffectiveIntensity()));
-				if (differs(pLight->GetEffectiveReach(),apBulb->GetEffectiveReach()))
-					pActions->AddAction(pLight->CreateSetPropertyActionFloat(eLightFloat_Radius + LightReduxPropIdOffset, apBulb->GetEffectiveReach()));
-				for (int id : {eLightFloat_Brightness,eLightFloat_Radius,eLightFloat_FalloffPow})
+				const cRetailValues retail = RetailValuesOf(apBulb, apBulb->GetEffectiveReach());
+				const std::pair<int, float> vValues[] = {
+					{eLightFloat_Radius, retail.mfRadius},
+					{eLightFloat_Brightness, retail.mfBrightness},
+					{eLightFloat_FlickerOffRadius, retail.mfFlickerOffRadius},
+					{eLightFloat_FalloffPow, apBulb->GetFalloffPow()},
+				};
+				for (const auto& [id, value] : vValues)
 				{
-					float oldValue, value;
-					if (pLight->GetProperty(id,oldValue) && apBulb->GetProperty(id,value) && oldValue != value)
+					float oldValue;
+					if (pLight->GetProperty(id,oldValue) && differs(oldValue,value))
 						pActions->AddAction(pLight->CreateSetPropertyActionFloat(id,value));
 				}
 			}

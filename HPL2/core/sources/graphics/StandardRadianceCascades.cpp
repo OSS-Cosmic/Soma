@@ -455,7 +455,6 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
       targets.constantsSnapshot.screenHeight == height &&
       targets.previousWorld == inputs.world &&
       targets.previousGi == quality.globalIllumination &&
-      targets.previousAllCast == mpGraphics->allLightsCastShadows &&
       targets.constantsSnapshot.baseInterval == constants.baseInterval &&
       targets.constantsSnapshot.baseSlots == constants.baseSlots &&
       targets.constantsSnapshot.cascadeCount == constants.cascadeCount &&
@@ -943,7 +942,6 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
   targets.historyValid = true;
   targets.previousWorld = inputs.world;
   targets.previousGi = quality.globalIllumination;
-  targets.previousAllCast = mpGraphics->allLightsCastShadows;
   targets.recordedFrame = mpGraphics->frameIndex;
   return true;
 }

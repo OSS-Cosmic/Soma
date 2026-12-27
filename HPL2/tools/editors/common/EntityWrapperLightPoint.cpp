@@ -35,8 +35,6 @@ cIconEntityLightPoint::cIconEntityLightPoint(iEntityWrapper* apParent) : iIconEn
 
 bool cIconEntityLightPoint::Create(const tString& asName)
 {
-	// One class per shape: the light carries both backends' tuning and the
-	// world's backend decides which one drives it.
 	cWorld* pWorld = mpParent->GetEditorWorld()->GetWorld();
 	mpEntity = pWorld->CreateLightPoint(asName);
 
@@ -44,8 +42,7 @@ bool cIconEntityLightPoint::Create(const tString& asName)
 }
 
 cEntityWrapperTypeLightPoint::cEntityWrapperTypeLightPoint() : iEntityWrapperTypeLight("PointLight",
-																								eEditorEntityLightType_Point,
-																								eLightSchema_Dual)
+																								eEditorEntityLightType_Point)
 {
 	mScaleType = eScaleType_None;
 }
@@ -129,17 +126,6 @@ void cEntityWrapperLightPoint::DrawLightTypeSpecific(cEditorWindowViewport* apVi
 	// The physical emitter: the sphere bounce rays hit (fit it inside the bulb).
 	apFunctions->DebugDrawSphere(mvPosition, GetEmitterRadius(), cColor(1, 1, 0, 1));
 
-	// Ray traced: the light grid culls at the reach, which differs from the retail radius.
-	// RT-only lights store the reach in mfRadius, so the sphere above already shows it.
-	if(UsesRayTracedLightClass() && IsRayTracedOnly()==false)
-	{
-		float fReach = GetEffectiveReach();
-		if(fReach > 0.0f && fabsf(fReach - mfRadius) > 0.001f)
-		{
-			cColor reachColor(mcolDiffuseColor.r*0.5f, mcolDiffuseColor.g*0.5f, mcolDiffuseColor.b*0.5f, mcolDiffuseColor.a);
-			apFunctions->DebugDrawSphere(mvPosition, fReach, reachColor);
-		}
-	}
 }
 
 //---------------------------------------------------------------------------

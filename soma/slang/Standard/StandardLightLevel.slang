@@ -31,7 +31,7 @@ public interface IStandardLightSink
     // One light that reaches the point, unshadowed. sun: index of a directional
     // light, else kStandardLocalLight. peak: the most the lamp's retail falloff
     // ever gives.
-    [mutating] public void add(LightSample ls, bool casts, uint sun, float3 peak);
+    [mutating] public void add(LightSample ls, uint sun, float3 peak);
 };
 
 // Before a light is loaded whole: is `p` inside its reach? Most lights of a
@@ -51,7 +51,7 @@ void standardAddPoint<S : IStandardLightSink>(inout S sink, uint slot, float3 p,
     if (all(p == l.position)) p.y += 1.0e-4f;
     LightSample ls;
     if (l.radius > 0.0f && l.sample(p, footprint, ls))
-        sink.add(ls, l.castsShadow(), kStandardLocalLight, l.color * (l.intensity * kLegacyLightRadianceScale / l.radius));
+        sink.add(ls, kStandardLocalLight, l.color * (l.intensity * kLegacyLightRadianceScale / l.radius));
 }
 void standardAddSpot<S : IStandardLightSink>(inout S sink, uint slot, float3 p, float footprint)
 {
@@ -60,7 +60,7 @@ void standardAddSpot<S : IStandardLightSink>(inout S sink, uint slot, float3 p, 
     SpotLight l = gSpotLights[slot];
     LightSample ls;
     if (l.radius > 0.0f && l.sample(p, footprint, ls))
-        sink.add(ls, l.castsShadow(), kStandardLocalLight, l.color * (l.intensity * kLegacyLightRadianceScale / l.radius));
+        sink.add(ls, kStandardLocalLight, l.color * (l.intensity * kLegacyLightRadianceScale / l.radius));
 }
 void standardAddArea<S : IStandardLightSink>(inout S sink, uint slot, float3 p, float footprint)
 {
@@ -69,7 +69,7 @@ void standardAddArea<S : IStandardLightSink>(inout S sink, uint slot, float3 p, 
     RectLight l = gAreaLights[slot];
     LightSample ls;
     if (l.radius > 0.0f && l.sample(p, footprint, ls))
-        sink.add(ls, l.castsShadow(), kStandardLocalLight, float3(kStandardNoPeak));
+        sink.add(ls, kStandardLocalLight, float3(kStandardNoPeak));
 }
 
 // Every light that reaches `p`. `grid`: kStandardLightGrid*, which of the
@@ -134,7 +134,7 @@ public void standardGatherLights<S : IStandardLightSink>(inout S sink, float3 p,
         DirectionalLight l = gDirectionalLights[i];
         LightSample ls;
         if (l.radius > 0.0f && l.sample(p, footprint, ls))
-            sink.add(ls, l.castsShadow(), i, float3(kStandardNoPeak));
+            sink.add(ls, i, float3(kStandardNoPeak));
     }
 }
 
@@ -149,17 +149,15 @@ public struct StandardLevelSink : IStandardLightSink
     float slope;
     bool limitPeak;
 
-    [mutating] public void add(LightSample ls, bool casts, uint sun, float3 peak)
+    [mutating] public void add(LightSample ls, uint sun, float3 peak)
     {
         float3 li = select(isfinite(ls.Li), max(ls.Li, 0.0f), float3(0));
         // SOMA's player script keeps a faint light at the camera, centimetres
         // from what the player holds, where 1/d^2 reads hundreds of times its
         // strength: never more than the lamp's retail falloff there.
         if (limitPeak) li = min(li, peak);
-        float visibility = 1.0f;
-        if (casts || gPerFrame.allLightsCastShadows != 0u)
-            visibility = sun == kStandardLocalLight ? rcLobeVisibility(lobe, ls.dir)
-                       : sun < kRcVisSuns ? lobe.sun[sun] : 1.0f;
+        float visibility = sun == kStandardLocalLight ? rcLobeVisibility(lobe, ls.dir)
+                         : sun < kRcVisSuns ? lobe.sun[sun] : 1.0f;
         sum += li * (visibility * (base + slope * dot(normal, ls.dir)));
     }
 };

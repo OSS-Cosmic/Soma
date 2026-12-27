@@ -65,11 +65,8 @@ namespace hpl {
 		void SetHandheld(bool abX) { mbHandheld = abX; }
 		bool GetHandheld() const { return mbHandheld; }
 
-		void SetRadius(float afX) override;
-		// The projection, view-projection and frustum are all functions of the
-		// resolved reach, so they must fall out whenever the tuning resolves
-		// differently -- a backend change, not just a SetRadius.
-		void OnResolvedTuningChanged() override { mbProjectionUpdated = true; }
+		// The projection and frustum are functions of the reach.
+		void OnLightChanged() override { mbProjectionUpdated = true; iLight::OnLightChanged(); }
 
 		// Far plane of the projection: the light radius for both light models.
 		float GetReach() const { return GetRadius(); }

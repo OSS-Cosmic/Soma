@@ -38,116 +38,6 @@
 
 //------------------------------------------------------------
 
-// Switches a Dual-schema light between Retail photometry (Radius * Brightness
-// promoted by the loader) and Direct photometry (authored Re_ values). One
-// undo step; Undo restores the exact authored Re_ values, which a plain
-// "_Set" flag toggle cannot (re-enabling a flag re-seeds from the inherited value).
-namespace
-{
-	// SourceRadius is the emitter size, shared by both modes: never switched here.
-	const int gvPhotometryKeys[] = { eLightFloat_Intensity, eLightFloat_Radius,
-									 eLightFloat_FlickerOffIntensity };
-	const int glPhotometryKeyNum = (int)(sizeof(gvPhotometryKeys)/sizeof(gvPhotometryKeys[0]));
-
-	struct sPhotometrySnapshot
-	{
-		bool mvAuthored[glPhotometryKeyNum];
-		float mvValue[glPhotometryKeyNum];
-	};
-}
-
-class cEditorActionLightPhotometryMode : public iEditorActionWorldModifier
-{
-public:
-	cEditorActionLightPhotometryMode(iEditorWorld* apWorld, int alID, bool abDirect)
-		: iEditorActionWorldModifier("Set light photometry mode", apWorld), mlID(alID), mbDirect(abDirect)
-	{
-		iEntityWrapperLight* pLight = GetLight();
-		mbValid = pLight!=NULL;
-		if(mbValid==false) return;
-
-		Snapshot(pLight, mOld);
-
-		// Direct: start from what the light currently resolves to, so the switch
-		// changes nothing visible until a value is edited.
-		hpl::cRayTracedLightParameters params = pLight->ResolvedPhotometry();
-		mfSeedIntensity = params.mfIntensity;
-		mfSeedReach = params.mfRadius;
-		mfSeedFlickerOff = params.mfFlickerOffIntensity;
-	}
-
-	bool IsValidAction() { return mbValid; }
-
-protected:
-	void DoModify()
-	{
-		iEntityWrapperLight* pLight = GetLight();
-		if(pLight==NULL) return;
-
-		if(mbDirect)
-		{
-			const float vSeed[] = { mfSeedIntensity, mfSeedReach, mfSeedFlickerOff };
-			for(int i=0;i<glPhotometryKeyNum;++i)
-				SetAuthored(pLight, gvPhotometryKeys[i], true, vSeed[i]);
-		}
-		else
-		{
-			for(int i=0;i<glPhotometryKeyNum;++i)
-				SetAuthored(pLight, gvPhotometryKeys[i], false, 0.0f);
-		}
-		pLight->UpdateEntity();
-	}
-
-	void UndoModify()
-	{
-		iEntityWrapperLight* pLight = GetLight();
-		if(pLight==NULL) return;
-
-		for(int i=0;i<glPhotometryKeyNum;++i)
-			SetAuthored(pLight, gvPhotometryKeys[i], mOld.mvAuthored[i], mOld.mvValue[i]);
-		pLight->UpdateEntity();
-	}
-
-private:
-	iEntityWrapperLight* GetLight()
-	{
-		iEntityWrapper* pEnt = mpEditorWorld->GetEntity(mlID);
-		if(pEnt==NULL || pEnt->GetTypeID()!=eEditorEntityType_Light) return NULL;
-		return static_cast<iEntityWrapperLight*>(pEnt);
-	}
-
-	static void Snapshot(iEntityWrapperLight* apLight, sPhotometrySnapshot& aOut)
-	{
-		for(int i=0;i<glPhotometryKeyNum;++i)
-		{
-			aOut.mvAuthored[i] = apLight->HasReduxOverride(eVariableType_Float, gvPhotometryKeys[i]);
-			aOut.mvValue[i] = 0.0f;
-			if(aOut.mvAuthored[i])
-				apLight->GetProperty(gvPhotometryKeys[i] + LightReduxPropIdOffset, aOut.mvValue[i]);
-		}
-	}
-
-	// Authored = the "_Set" flag on (seeds) plus the exact value; not authored =
-	// flag off (clears the override). Both go through the wrapper's property API,
-	// which re-applies the light's engine values.
-	static void SetAuthored(iEntityWrapperLight* apLight, int alKey, bool abAuthored, float afValue)
-	{
-		const int lSetId = apLight->GetReduxSetPropId(eVariableType_Float, alKey);
-		if(lSetId<0) return;
-		apLight->SetProperty(lSetId, abAuthored);
-		if(abAuthored)
-			apLight->SetProperty(alKey + LightReduxPropIdOffset, afValue);
-	}
-
-	int mlID;
-	bool mbDirect;
-	bool mbValid;
-	sPhotometrySnapshot mOld;
-	float mfSeedIntensity, mfSeedReach, mfSeedFlickerOff;
-};
-
-//------------------------------------------------------------
-
 cEditorWindowEntityEditBoxLight::cEditorWindowEntityEditBoxLight(cEditorEditModeSelect* apEditMode, iEntityWrapperLight* apLight) : cEditorWindowEntityEditBox(apEditMode,apLight)
 {
 	mpLight = apLight;
@@ -171,15 +61,8 @@ cEditorWindowEntityEditBoxLight::cEditorWindowEntityEditBoxLight(cEditorEditMode
 	mpInpCylinderCapEnds = NULL;
 	mpInpBoxEmitterSize = NULL;
 
-	// Box and area lights never build the Raytraced group, but OnUpdate still
-	// tests these.
+	// Box and area lights never build these.
 	mpGroupRayTraced = NULL;
-	mpInpReduxIntensity = NULL;
-	mpInpReduxReach = NULL;
-	mpInpReduxReachDerived = NULL;
-	mpInpReduxSourceRadius = NULL;
-	mpInpPhotometryMode = NULL;
-	mpLabelRetailUnused = NULL;
 	mpInpBrightness = NULL;
 	mpInpFalloffPow = NULL;
 	mpInpSpotFalloffPow = NULL;
@@ -368,27 +251,22 @@ void cEditorWindowEntityEditBoxLight::AddPropertySourceRadius(cWidgetTab* apPare
 
 cVector3f cEditorWindowEntityEditBoxLight::AddPropertyLightValues(cWidgetTab* apParentTab, cVector3f avPos)
 {
-	// Point and spot lights edit their retail fields (Radius, Brightness,
-	// FalloffPow, SpotFalloffPow), which the engine promotes for both
-	// renderers, plus optional direct Re_ overrides.
-	if(mpLight->SupportsReduxOverrides())
+	// Lights with retail attributes: intensity = Radius * Brightness, reach = Radius.
+	if(mpLight->IsRayTracedOnly()==false)
 		return AddPropertyRayTracedGroup(apParentTab, avPos);
 
+	// Area and directional lights author these directly.
 	AddPropertyRadius(apParentTab);
 	mpGroupRadius->SetPosition(avPos);
 	avPos.y += mpGroupRadius->GetSize().y + 5;
 
-	// The area light has no retail half: its plain values are the model's.
-	if(mpLight->IsRayTracedOnly())
-	{
-		AddPropertyIntensity(apParentTab);
-		mpGroupIntensity->SetPosition(avPos);
-		avPos.y += mpGroupIntensity->GetSize().y + 5;
+	AddPropertyIntensity(apParentTab);
+	mpGroupIntensity->SetPosition(avPos);
+	avPos.y += mpGroupIntensity->GetSize().y + 5;
 
-		AddPropertySourceRadius(apParentTab);
-		mpGroupSourceRadius->SetPosition(avPos);
-		avPos.y += mpGroupSourceRadius->GetSize().y + 5;
-	}
+	AddPropertySourceRadius(apParentTab);
+	mpGroupSourceRadius->SetPosition(avPos);
+	avPos.y += mpGroupSourceRadius->GetSize().y + 5;
 	return avPos;
 }
 
@@ -401,40 +279,15 @@ cVector3f cEditorWindowEntityEditBoxLight::AddPropertyRayTracedGroup(cWidgetTab*
 	mpGroupRayTraced = mpSet->CreateWidgetGroup(avPos, cVector2f(175, 175), _W("Lighting"), apParentTab);
 	mpGroupRayTraced->SetDefaultFontSize(iEditorInput::GetFontSize());
 
-	// One mode for the whole photometry, exactly the game loader's rule
-	// (cEngineFileLoading::LoadLight): any authored Re_ photometry value means
-	// the Re_ values alone are used and Radius / Brightness are ignored.
 	cVector3f vPos(10, 10, 0.1f);
-	mpInpPhotometryMode = CreateInputEnum(vPos, _W("Photometry"), "", tWStringList(), mpGroupRayTraced, 150);
-	mpInpPhotometryMode->AddValue(_W("Retail (Radius x Brightness)"));
-	mpInpPhotometryMode->AddValue(_W("Direct (Intensity / Reach)"));
-	vPos.y += mpInpPhotometryMode->GetSize().y + 5;
-
-	// Retail SOMA fields: promoted to the light's intensity and reach in Retail mode.
 	mpInpRadius = CreateInputNumber(vPos, _W("Radius"), "", mpGroupRayTraced, 50, 0.5f);
 	vPos.y += mpInpRadius->GetSize().y + 5;
 	vPos = AddPropertyRetailRows(mpGroupRayTraced, vPos);
-	mpLabelRetailUnused = mpSet->CreateWidgetLabel(vPos, 0, _W("Direct: Radius unused; Brightness only scales a derived Reach"), mpGroupRayTraced);
-	vPos.y += 15;
-	vPos.y += 5;
 
-	// Direct values (Re_): used only in Direct mode.
+	// The emitter's physical size; 0 = engine default.
+	mpInpSourceRadius = CreateInputNumber(vPos, _W("Source Radius"), "", mpGroupRayTraced, 50, 0.1f);
+	vPos.y += mpInpSourceRadius->GetSize().y;
 
-	mpInpReduxIntensity = CreateInputNumber(vPos, _W("Intensity"), "", mpGroupRayTraced, 50, 0.5f);
-	mpInpReduxIntensity->SetDecimals(5);
-	vPos.y += mpInpReduxIntensity->GetSize().y + 5;
-
-	mpInpReduxReach = CreateInputNumber(vPos, _W("Reach"), "", mpGroupRayTraced, 50, 0.5f);
-	vPos.y += mpInpReduxReach->GetSize().y + 5;
-
-	mpInpReduxReachDerived = CreateInputBool(vPos, _W("Derive from intensity"), "", mpGroupRayTraced);
-	vPos.y += mpInpReduxReachDerived->GetSize().y + 5;
-
-	mpInpReduxSourceRadius = CreateInputNumber(vPos, _W("Source Radius"), "", mpGroupRayTraced, 50, 0.1f);
-	vPos.y += mpInpReduxSourceRadius->GetSize().y;
-
-	// The flicker off intensity is edited on the Flicker tab, like every other
-	// shape's off value.
 	mpGroupRayTraced->SetSize(cVector2f(175, vPos.y + 10));
 
 	avPos.y += mpGroupRayTraced->GetSize().y + 5;
@@ -443,33 +296,11 @@ cVector3f cEditorWindowEntityEditBoxLight::AddPropertyRayTracedGroup(cWidgetTab*
 
 //------------------------------------------------------------
 
-void cEditorWindowEntityEditBoxLight::UpdateRayTracedGroupState()
-{
-	if(mpInpReduxReach==NULL || mpInpPhotometryMode==NULL) return;
-	// Only the rows the game actually reads in the current mode are editable.
-	// FalloffPow / SpotFalloffPow apply in both modes and stay editable.
-	const bool bDirect = mpInpPhotometryMode->GetValue()==1;
-	const bool bReachDerived = mpInpReduxReachDerived->GetValue();
-	mpInpRadius->SetCanEdit(bDirect==false);
-	// A derived reach is intensity / Brightness (iLight::Resolved), so Brightness
-	// still matters in Direct mode until a reach is authored.
-	if(mpInpBrightness) mpInpBrightness->SetCanEdit(bDirect==false || bReachDerived);
-	if(mpLabelRetailUnused) mpLabelRetailUnused->SetVisible(bDirect);
-
-	mpInpReduxIntensity->SetCanEdit(bDirect);
-	mpInpReduxReachDerived->GetHandle()->SetEnabled(bDirect);
-	mpInpReduxReach->SetCanEdit(bDirect && bReachDerived==false);
-	// The emitter size is shape, not photometry: editable in both modes
-	// (physical lights are spheres/capsules of this radius; 0 = engine default).
-	mpInpReduxSourceRadius->SetCanEdit(true);
-}
-
-//------------------------------------------------------------
-
 cVector3f cEditorWindowEntityEditBoxLight::AddPropertyRetailRows(iWidget* apParent, cVector3f avPos)
 {
 	mpInpBrightness = CreateInputNumber(avPos, _W("Brightness"), "", apParent, 50, 0.1f);
 	mpInpBrightness->SetLowerBound(true, 0);
+	mpInpBrightness->SetDecimals(5);
 	avPos.y += mpInpBrightness->GetSize().y + 5;
 
 	mpInpFalloffPow = CreateInputNumber(avPos, _W("Falloff"), "", apParent, 50, 0.1f);
@@ -876,23 +707,10 @@ void cEditorWindowEntityEditBoxLight::OnUpdate(float afTimeStep)
 	if(mpInpIntensity) mpInpIntensity->SetValue(mpLight->GetIntensity(), false);
 	if(mpInpSourceRadius) mpInpSourceRadius->SetValue(mpLight->GetSourceRadius(), false);
 
-	// Raytraced group: show the effective values whether or not they are
-	// authored, so enabling the override never moves the light.
 	if(mpInpBrightness) mpInpBrightness->SetValue(mpLight->GetBrightness(), false);
 	if(mpInpFalloffPow) mpInpFalloffPow->SetValue(mpLight->GetFalloffPow(), false);
 	if(mpInpSpotFalloffPow)
 		mpInpSpotFalloffPow->SetValue(((cEntityWrapperLightSpot*)mpLight)->GetSpotFalloffPow(), false);
-	if(mpInpPhotometryMode)
-		mpInpPhotometryMode->SetValue(mpLight->UsesDirectPhotometry() ? 1 : 0, false);
-
-	if(mpInpReduxIntensity)
-	{
-		mpInpReduxIntensity->SetValue(mpLight->GetEffectiveIntensity(), false);
-		mpInpReduxReach->SetValue(mpLight->GetEffectiveReach(), false);
-		mpInpReduxReachDerived->SetValue(mpLight->HasReduxOverride(eVariableType_Float, eLightFloat_Radius)==false, false);
-		mpInpReduxSourceRadius->SetValue(mpLight->GetEffectiveSourceRadius(), false);
-		UpdateRayTracedGroupState();
-	}
 
 	int lightType = mpLight->GetLightType();
 	////////////
@@ -1131,20 +949,7 @@ bool cEditorWindowEntityEditBoxLight::WindowSpecificInputCallback(iEditorInput* 
 	}
 
 	///////////////////////////
-	// Retail fields and the direct Re_ overrides of point and spot lights.
-	else if(apInput==mpInpReduxReachDerived)
-	{
-		// "Derived" is the absence of an authored reach, exactly as in the file.
-		const int lSetId = mpLight->GetReduxSetPropId(eVariableType_Float, eLightFloat_Radius);
-		if(lSetId>=0)
-			pAction = mpEntity->CreateSetPropertyActionBool(lSetId, mpInpReduxReachDerived->GetValue()==false);
-	}
-	else if(apInput==mpInpPhotometryMode)
-	{
-		const bool bDirect = mpInpPhotometryMode->GetValue()==1;
-		if(bDirect != mpLight->UsesDirectPhotometry())
-			pAction = hplNew(cEditorActionLightPhotometryMode,(mpEntity->GetEditorWorld(), lID, bDirect));
-	}
+	// Retail fields
 	else if(apInput==mpInpBrightness)
 	{
 		pAction = mpEntity->CreateSetPropertyActionFloat(eLightFloat_Brightness, mpInpBrightness->GetValue());
@@ -1157,24 +962,9 @@ bool cEditorWindowEntityEditBoxLight::WindowSpecificInputCallback(iEditorInput* 
 	{
 		pAction = mpEntity->CreateSetPropertyActionFloat(eLightSpotFloat_SpotFalloffPow, mpInpSpotFalloffPow->GetValue());
 	}
-	else if(apInput==mpInpReduxIntensity)
-	{
-		pAction = mpEntity->CreateSetPropertyActionFloat(eLightFloat_Intensity + LightReduxPropIdOffset,
-														 mpInpReduxIntensity->GetValue());
-	}
-	else if(apInput==mpInpReduxReach)
-	{
-		pAction = mpEntity->CreateSetPropertyActionFloat(eLightFloat_Radius + LightReduxPropIdOffset,
-														 mpInpReduxReach->GetValue());
-	}
-	else if(apInput==mpInpReduxSourceRadius)
-	{
-		pAction = mpEntity->CreateSetPropertyActionFloat(eLightFloat_SourceRadius + LightReduxPropIdOffset,
-														 mpInpReduxSourceRadius->GetValue());
-	}
 
 	// Off value: the area light's own intensity; the retail radius for every
-	// light with retail fields (an authored Re_FlickerOffIntensity still wins).
+	// light with retail fields.
 	else if(apInput==mpInpFlickerOffRadius)
 	{
 		pAction = mpEntity->CreateSetPropertyActionFloat(mpLight->IsRayTracedOnly() ? eLightFloat_FlickerOffIntensity

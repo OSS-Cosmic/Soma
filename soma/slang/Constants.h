@@ -202,8 +202,8 @@ SHARED_CONST uint kMetalMaxTextures2DArray   = kTexture2DArrayCapacity;  // gBin
 // shadow.
 SHARED_CONST uint kRayMaskOpaque             = 0x01u;
 SHARED_CONST uint kRayMaskTranslucent        = 0x02u;
-// Shadow queries always use this bit. The TLAS applies allLightsCastShadows
-// or the authored caster flag, excludes meshes with replacement hulls, and
+// Shadow queries always use this bit. The TLAS sets it on every
+// opaque object whatever its caster flag, excludes meshes with replacement hulls, and
 // includes shadow-only hulls without exposing them to primary/GI/reflection rays.
 SHARED_CONST uint kRayMaskShadow             = 0x04u;
 // What a light probe sees: the opaque / shadow instances without the models
@@ -434,6 +434,9 @@ SHARED_CONST uint  kObjectFlagGiIgnoreIllumBrightness = 0x00000100u; // eRendera
 // (iRenderable::IsStatic), set by cWorld::SubmitRenderableObject. The RC
 // voxel cache (RC/RcVoxel.h) only caches lighting on static surfaces.
 SHARED_CONST uint  kObjectFlagStatic            = 0x80000000u;
+// GPU-only: camera-facing particle quads in the solid pass. The vertices are in
+// view space, and their colour stream tints the material.
+SHARED_CONST uint  kObjectFlagParticle          = 0x40000000u;
 
 // Scales the tone map bloom (posteffect_tonemap.frag.slang) on top of the
 // retail BrightPass / BloomWidth / tint. 1 = retail strength.
@@ -454,21 +457,9 @@ SHARED_CONST float kToneMapBloomIntensity = 0.5f;
 // moment. Before the window, shading was a bare 1/d² with no cutoff and the grid
 // was the only bound, which forced the reach to be enormous to hide the seam.
 //
-// LightGridBuildPass bins each light out to `reach`, derived in
-// LightParameters.cpp as the distance where its brightest channel dims to
-// kLightRadianceFloor, CLAMPED to kLightReachMaxScale × the authored radius:
-//   reach = min(sqrt(maxChannel(color) · intensity / kLightRadianceFloor − sourceRadius²),
-//               kLightReachMaxScale · intensity)
-// reach ≤ 0 (peak below the floor) drops the light entirely.
-//
-// The CLAMP, not the floor, is what bounds grid occupancy. The floor alone gave
-// a radius-3 white light a 24.5-unit reach — a sphere covering ~8000 of the
-// 32768 cells — so every cell in a room held nearly every light in it and the
-// binning culled almost nothing. NOTE: bin reach also governs indirect/GI spread,
-// since the GI NEE only samples lights binned into a hit's cell; raising the
-// scale widens and brightens GI and crowds the per-cell top-K.
-SHARED_CONST float kLightRadianceFloor         = 0.005f;    // min per-channel radiance (linear) worth binning
-SHARED_CONST float kLightReachMaxScale         = 3.0f;      // hard cap on bin reach as a multiple of the authored radius (= `intensity`); the knob that actually bounds per-cell light count
+// LightGridBuildPass bins each light out to `reach`, the authored radius.
+// NOTE: bin reach also governs indirect/GI spread, since the GI NEE only samples
+// lights binned into a hit's cell.
 // Point/spot light model, retail SOMA (HPL3) (ILight.slang pointLightAtten):
 //   deferred_light_frag: out = albedo * C * Brightness * NdotL * pow(1 - d/R, 2*FalloffPow)
 // The repo diffuse BRDF carries 1/pi and the tone map scales radiance by
