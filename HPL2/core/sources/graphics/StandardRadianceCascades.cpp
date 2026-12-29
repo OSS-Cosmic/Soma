@@ -768,8 +768,11 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
       prior("gRcDirectIdsPrev", targets.directIds[targets.current]);
       prior("gRcDirectPrev", targets.directHistory[targets.current]);
       prior("gRcDirectMetaPrev", targets.directMeta[targets.current]);
-      Dispatch(cmd, frameIndex, m_directTrace, db, nullptr, 0,
-               GroupCount(width), GroupCount(height));
+      {
+        RIGpuScope rank(&mpGraphics->profiler, cmd, "RC.Direct.Rank");
+        Dispatch(cmd, frameIndex, m_directTrace, db, nullptr, 0,
+                 GroupCount(width), GroupCount(height));
+      }
       uavBarrier(RI_STAGE_COMPUTE);
       // The rays it listed. Without indirect dispatch: the worst case, the
       // tail exits on the item count.
@@ -779,9 +782,12 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
             RIBufferBarrier(directArgs, RI_RESOURCE_STATE_STORAGE_WRITE,
                             RI_RESOURCE_STATE_INDIRECT_ARGUMENT,
                             RI_STAGE_COMPUTE, RI_STAGE_DRAW_INDIRECT));
-      Dispatch(cmd, frameIndex, m_directRays, db, nullptr, 0,
-               kRcDirectRowGroups, rcDirectItemRows(width * height),
-               directArgs);
+      {
+        RIGpuScope rays(&mpGraphics->profiler, cmd, "RC.Direct.Rays");
+        Dispatch(cmd, frameIndex, m_directRays, db, nullptr, 0,
+                 kRcDirectRowGroups, rcDirectItemRows(width * height),
+                 directArgs);
+      }
       if (directArgs)
         cmd->vk_d3d12_bufferBarrier(
             RIBufferBarrier(directArgs, RI_RESOURCE_STATE_INDIRECT_ARGUMENT,

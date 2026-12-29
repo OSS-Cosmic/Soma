@@ -20,9 +20,9 @@ namespace hpl {
 static_assert(sizeof(GpuParticle) == 64,
               "GpuParticle must stay one cache line and match its scalar-layout "
               "ArrayStride in Standard.particleSim.cs.slang");
-static_assert(sizeof(GpuEmitterParams) == 384,
+static_assert(sizeof(GpuEmitterParams) == 376,
               "GpuEmitterParams must match its scalar-layout ArrayStride");
-static_assert(sizeof(GpuEmitterInstance) == 240,
+static_assert(sizeof(GpuEmitterInstance) == 172,
               "GpuEmitterInstance must match its scalar-layout ArrayStride");
 static_assert(sizeof(GpuParticleSpawn) == 16,
               "GpuParticleSpawn must match its scalar-layout ArrayStride");

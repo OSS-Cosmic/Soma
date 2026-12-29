@@ -146,9 +146,6 @@ struct ObjectSubmitDesc {
   float           giEmissionMul  = 1.0f; // cMeshEntity::GetGiEmissionMul: lighting-only emission scale
   uint32_t        emitterOwnerId = 0; // cMeshEntity::GetEmitterOwnerId of a light-owning mesh, else 0
   uint32_t        emitterSubMesh = 0; // cSubMeshEntity::GetEmitterSlot, with emitterOwnerId
-  // World-space bounding-volume center; boundsCenterSet gates UniformObject.boundsCenterW.w.
-  cVector3f       boundsCenter = cVector3f(0.0f);
-  bool            boundsCenterSet = false;
 
   // Explicit per-stream vertex/index buffer references, folded into the
   // UniformObject. When `set`, submitObject uses these verbatim instead of

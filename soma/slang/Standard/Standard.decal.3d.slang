@@ -81,10 +81,7 @@ DecalOut psMain(V v)
         float3 localPosition;
         if (!standardDecalBoxHit(decal, position.xyz, normalW, localPosition))
             continue;
-        // World::Compile already filtered this list by receiver category. The
-        // receiverMask remains in the record for CPU/diagnostic parity but is
-        // not reinterpreted against object flags that are not in the packed
-        // Standard surface contract.
+        // World::Compile already filtered this list by receiver category.
         if (decal.diffuseTexIndex == kInvalidTextureIndex)
             continue; // neutral fallback for every blend mode
         float3 localPositionDx = mul((float3x3)decal.invModelMat, positionDx);

@@ -1384,6 +1384,8 @@ void cGraphics::BeginActiveSet() {
       static std::chrono::steady_clock::time_point windowStart =
           std::chrono::steady_clock::now();
       for (const GpuPassTiming &t : profiler.lastResults()) {
+        if (t.repeat)
+          continue; // same render pass, already counted under this name
         sums[t.name] += t.ms;
         busySums[t.name] += t.busyMs;
         encoderSums[t.name] += t.encoders;

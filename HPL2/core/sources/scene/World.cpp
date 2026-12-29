@@ -666,12 +666,6 @@ static GpuDecal BuildDecal(cDecal *pDecal) {
   const cMatrixf invF4 = cMath::MatrixInverse(wm).GetTranspose();
   std::memcpy(d.invModelMat, invF4.v, sizeof(d.invModelMat));
 
-  // World-space projection axis = the decal box's local +Y in world space;
-  // normalize out the box scale.
-  cVector3f up = wm.GetUp();
-  const float upLen = up.Length();
-  up = upLen > 1e-6f ? up / upLen : cVector3f(0, 1, 0);
-  d.projAxisWS = float3{up.x, up.y, up.z};
   const cColor c = pDecal ? pDecal->GetDecalColor() : cColor(1, 1);
   d.color = float4{c.r, c.g, c.b, c.a};
 
@@ -710,7 +704,6 @@ static GpuDecal BuildDecal(cDecal *pDecal) {
         RIFormatChannelCount(height->GetTexture()->format) == 1)
       d.decalConfig |= kDecalConfigHeightInRed;
   }
-  d.receiverMask = (uint32_t)(pDecal ? pDecal->GetReceiverMask() : 0);
   d.blendMode = pMat ? (uint32_t)pMat->GetBlendMode() : 0u;
   // SOMA also projects solid materials as decals (textures/decals/oil/*:
   // black diffuse with normal and spec maps). Those carry no blend mode
@@ -828,7 +821,6 @@ void cWorld::FillFogConstants(SceneConstants &frame) const {
   SetFogNoiseParams(mFogNoise, mForceFieldSwayTime, frame.fogNoise, frame.fogNoiseScale);
   frame.worldFogColor = FogScattering(mFogColor, mfFogBrightness, mbFogUnderwater);
   frame.fogAbsorption = FogAbsorption(mFogColor);
-  frame.oneMinusFogAlpha = 1.0f - mFogColor.a;
   if (mbSecondaryFogActive && mfSecondaryFogEnd > mfSecondaryFogStart) {
     frame.secondaryFogStart = mfSecondaryFogStart;
     frame.secondaryFogLength = mfSecondaryFogEnd - mfSecondaryFogStart;

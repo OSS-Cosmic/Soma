@@ -178,9 +178,7 @@ bool cStandardEnvironmentPass::PrepareFrame(
   frame.areaLightCount = world->GetAreaLightCount();
   frame.directionalLightCount = world->GetDirectionalLightCount();
   frame.physicalLights = LightingModelPhysicalLights();
-  frame.ptLightEstimator = LightingModelPtLightEstimator();
   frame.afT = time;
-  frame.totalFrames = mpGraphics->frameIndex;
 
   const bool active = world->IsActive() && world->GetSkyBoxActive();
   Image *cube = world->GetSkyBoxImage();

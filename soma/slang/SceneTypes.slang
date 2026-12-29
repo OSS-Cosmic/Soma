@@ -283,7 +283,6 @@ SLANG_PUBLIC struct DiffuseMaterial {
     SLANG_PUBLIC uint  cubeMapTextureIndex;          // kInvalidTextureIndex when absent
     SLANG_PUBLIC uint  tex[8];
     SLANG_PUBLIC float heightMapScale;               // SolidDiffuse-only
-    SLANG_PUBLIC float heightMapBias;                // SolidDiffuse-only
     SLANG_PUBLIC float frenselBias;                  // SolidDiffuse
     SLANG_PUBLIC float frenselPow;                   // SolidDiffuse
     // SOMA detail layer (DetailDiffuse / DetailNMap texture units). Sampled at
@@ -434,11 +433,6 @@ SLANG_PUBLIC struct UniformObject {
     // Raw iRenderable render flags. Used by diagnostics (for example the
     // Shadow Flag overlay) without affecting ray masks or material data.
     SLANG_PUBLIC uint  renderFlags;
-    // World-space bounding-volume center in xyz, w = 1 when the host supplied
-    // it (0 = unset). AffectedByLightLevel translucents sample the surrounding
-    // light level here once per object, as the legacy CPU path did, instead of
-    // per pixel (which cuts the glass along light-grid cell edges).
-    SLANG_PUBLIC float4 boundsCenterW;
     // SOMA per-object tints as linear multipliers, decoded from the authored
     // display-space colours. colorMul.rgb scales the diffuse albedo;
     // w is the authored alpha, which only translucents use.
@@ -487,8 +481,8 @@ SLANG_PUBLIC struct UniformObject {
 
 // Clustered OOB decal. No geometry: invModelMat maps a world position into the
 // decal's unit-cube box [-0.5,0.5]^3; the projection pass clips to the box and
-// samples the decal texture directly via diffuseTexIndex. receiverMask is the
-// eDecalReceiver filter; blendMode is eMaterialBlendMode. The geometry is baked
+// samples the decal texture directly via diffuseTexIndex.
+// blendMode is eMaterialBlendMode. The geometry is baked
 // once per world by cWorld::Compile into the world-owned set-2 gDecals[];
 // diffuseTexIndex is refreshed each frame from the normal texture LRU
 // (cWorld::RefreshDecalTextures), which keeps the texture MRU so its slot is stable.
@@ -496,14 +490,10 @@ SLANG_PUBLIC struct GpuDecal {
     SLANG_PUBLIC float4x4 invModelMat;
     SLANG_PUBLIC float4   color;
     SLANG_PUBLIC uint     diffuseTexIndex; // gTextures2D[] slot, refreshed each frame via the LRU
-    SLANG_PUBLIC uint     receiverMask;
     SLANG_PUBLIC uint     blendMode;
     SLANG_PUBLIC uint     subDivX;        // texture-atlas grid (editor SubDiv)
     SLANG_PUBLIC uint     subDivY;
     SLANG_PUBLIC uint     subDivIndex;    // selected atlas cell (editor CurrentSubDiv)
-    // World-space projection axis (decal local +Y). decalBoxHit rejects surfaces
-    // facing away from it (matches DecalCreator's per-triangle backface cull).
-    SLANG_PUBLIC float3   projAxisWS;
     // SOMA deferred_gbuffer_decal extras (kInvalidTextureIndex = absent).
     // decalConfig: kMaterialFlagNormalMapBC5 for the normal map,
     // kDecalConfigUnlit for a translucent-type decal material,
@@ -617,7 +607,7 @@ SLANG_PUBLIC struct SceneConstants {
 
     SLANG_PUBLIC float worldFogStart;
     SLANG_PUBLIC float worldFogLength;
-    SLANG_PUBLIC float oneMinusFogAlpha;
+    SLANG_PUBLIC float _padWorldFog;               // keeps worldFogColor on a 16-byte row (D3D12 cbuffer packing)
     SLANG_PUBLIC float fogFalloffExp;
     SLANG_PUBLIC float4  worldFogColor;
     SLANG_PUBLIC uint fogFlags; // 1 underwater, 2 use sky, 4 after areas
@@ -633,17 +623,13 @@ SLANG_PUBLIC struct SceneConstants {
     SLANG_PUBLIC float2  viewTexel;
     SLANG_PUBLIC float2  viewportSize;
     SLANG_PUBLIC float afT;
-    SLANG_PUBLIC uint  totalFrames;                // monotonic frame counter
     SLANG_PUBLIC float cameraFov;                  // main camera vertical FOV (radians)
     SLANG_PUBLIC uint  pointLightCount;            // gPointLights[] SLOT CAPACITY (high-water of stable slots; sparse, zeroed holes)
-    SLANG_PUBLIC float fireflyClampThreshold;      // firefly luminance cap on per-sample path radiance; unused by the Standard renderer
     SLANG_PUBLIC float zNear;                      // view-space, positive
     SLANG_PUBLIC float zFar;                       // view-space, positive
     SLANG_PUBLIC uint  spotLightCount;             // gSpotLights[] SLOT CAPACITY (high-water of stable slots; sparse, zeroed holes)
     SLANG_PUBLIC uint  fogAreaCount;               // active entries in gFogAreas[]
-    SLANG_PUBLIC uint  decalCount;                 // active entries in gDecals[]
     SLANG_PUBLIC uint  areaLightCount;             // gAreaLights[] SLOT CAPACITY (high-water of stable slots; sparse, zeroed holes)
-    SLANG_PUBLIC uint  _padLightCounts;            // keeps posW on a 16-byte row (D3D12 cbuffer packing)
 
     // Camera sampling contract: top-left pixel coordinates (y down),
     // pixelUV = (pixel + 0.5) / renderExtent. jitterUV is the sample offset
@@ -690,12 +676,11 @@ SLANG_PUBLIC struct SceneConstants {
     SLANG_PUBLIC float4 clearColor;
     // Light model (graphics/LightingModel.h). physicalLights: 1 = point/spot/tube
     // shade as physical sphere/capsule emitters (inverse square from the source
-    // surface); 0 = the retail SOMA falloff. ptLightEstimator: path-tracer light
-    // estimator debug switch (kPtLightEstimator*), MIS by default.
+    // surface); 0 = the retail SOMA falloff.
     SLANG_PUBLIC uint physicalLights;
-    SLANG_PUBLIC uint ptLightEstimator;
     SLANG_PUBLIC uint _padLightModel0;
     SLANG_PUBLIC uint _padLightModel1;
+    SLANG_PUBLIC uint _padLightModel2;
 };
 
 // =============================================================================
@@ -774,7 +759,7 @@ SLANG_PUBLIC struct GpuParticle {
     SLANG_PUBLIC float  spin;          // accumulated radians (kGpuDrawTypeDynamicPoint)
     SLANG_PUBLIC float3 lastPos;
     SLANG_PUBLIC uint   packed;        // alive bit | bounceCount | subDivIdx
-    SLANG_PUBLIC uint   seed;          // hash(emitterId, slot, spawnGeneration)
+    SLANG_PUBLIC uint   seed;          // hash(emitterId, slot, spawn serial)
     SLANG_PUBLIC float  startLife;     // for the life-relative size/colour curves
     SLANG_PUBLIC uint   emitterSlot;   // index into gParticleEmitters
     SLANG_PUBLIC uint   pad0;
@@ -821,10 +806,6 @@ SLANG_PUBLIC struct GpuEmitterParams {
     SLANG_PUBLIC float  maxSpinRange;
     SLANG_PUBLIC float3 minRevVel;
     SLANG_PUBLIC float3 maxRevVel;
-
-    // --- life span ---
-    SLANG_PUBLIC float  minLifeSpan;
-    SLANG_PUBLIC float  maxLifeSpan;
 
     // --- size, life-relative curve (3 segments: start / middle / end) ---
     SLANG_PUBLIC float2 minStartSize;
@@ -885,7 +866,6 @@ SLANG_PUBLIC struct GpuParticleSpawn {
 
 SLANG_PUBLIC struct GpuEmitterInstance {
     SLANG_PUBLIC float4x4 worldMat;          // emitter node world transform
-    SLANG_PUBLIC float4x4 prevWorldMat;
     SLANG_PUBLIC float3   direction;         // mvDirection (UsesDirection)
     SLANG_PUBLIC float    dt;                // this step's time slice
     SLANG_PUBLIC float3   worldPos;          // gravity-center origin / BV anchor
@@ -896,7 +876,6 @@ SLANG_PUBLIC struct GpuEmitterInstance {
     SLANG_PUBLIC uint     sliceBase;         // first slot in gParticleState
     SLANG_PUBLIC uint     sliceCapacity;     // == authored MaxParticleNum
     SLANG_PUBLIC uint     spawnCount;        // particles to create this step
-    SLANG_PUBLIC uint     spawnGeneration;   // bumped per step; seeds the RNG
     SLANG_PUBLIC uint     flags;             // kGpuInstanceFlag*
     SLANG_PUBLIC float4   parentColor;       // cParticleSystem::mColor
     SLANG_PUBLIC float    fadeMinStart;      // distance fade (ParticleEmitter.cpp:337)

@@ -45,8 +45,6 @@ SHARED_CONST uint kBindingTexturesCube               = 1u;
 SHARED_CONST uint kBindingTextures2DArray           = 2u;  // Texture2DArray[] — animated images (one slot, frame = layer)
 // DXIL geometry pull table. Vulkan uses the same logical stream handles as
 // buffer device addresses; D3D12 uses the registered raw-SRV descriptor index.
-SHARED_CONST uint kBindingGeometryBuffers            = 4u;
-SHARED_CONST uint kGeometryBufferCapacity            = 32768u;
 // Bindings 3..8 were the gOpaque*Handles BDA arrays, folded into UniformObject.
 // Slot 3 is reused for the animated-texture record table; slot 4 is the HLSL
 // geometry ByteAddressBuffer[] stream boundary; 5..8 stay free.
@@ -78,8 +76,6 @@ SHARED_CONST uint kBindingLightGridWeight             = 45u;  // RWStructuredBuf
 // Slots 43/44 were the refracted / reflected per-bounce V-buffers; nothing
 // binds or declares them any more (water refraction clobbers gPackedHitInfo
 // like glass, water reflection moved to the raster water pass).
-SHARED_CONST uint kBindingPackedRefractionHitInfo     = 43u;  // RGBA32UI storage image — unused
-SHARED_CONST uint kBindingPackedReflectionHitInfo     = 44u;  // RGBA32UI storage image — unused
 // Slot 45 (formerly kBindingAttenuationLut, the light falloff LUT) is now the
 // light-grid sampling CDF — see kBindingLightGridWeight above. Lighting itself
 // stays fully analytic (windowed inverse-square radial + smoothstep spot cone).
@@ -143,11 +139,7 @@ SHARED_CONST uint kTextureSlotCapacity       = 16384u;
 // 432B; DiffuseMaterial is 36).
 SHARED_CONST uint kMaterialCapacity          = 4096u;   // material table slot count
 SHARED_CONST uint kMaterialBlobUints         = 112u;    // uint32s per blob (448B; >= largest material struct)
-SHARED_CONST uint kPointSlotLightCapacity    = 256u;
-SHARED_CONST uint kSpotSlotLightCapacity     = 256u;
-SHARED_CONST uint kAreaSlotLightCapacity     = 64u;     // rectangular area lights (rarer than point/spot)
 SHARED_CONST uint kFogAreaCapacity           = 32u;
-SHARED_CONST uint kMaxDecals                  = 4096u;  // gDecals[] capacity (clustered OOB decals)
 SHARED_CONST uint kInvalidTextureIndex       = 0xffffffffu;
 
 // -----------------------------------------------------------------------------
@@ -212,7 +204,6 @@ SHARED_CONST uint kRayMaskShadow             = 0x04u;
 // whole lights on and off as the player turns.
 SHARED_CONST uint kRayMaskProbeOpaque       = 0x10u;
 SHARED_CONST uint kRayMaskProbeShadow       = 0x20u;
-SHARED_CONST uint kRayMaskAll                = 0xffu;
 
 // -----------------------------------------------------------------------------
 // Material-config flag bits packed into DiffuseMaterial.materialConfig by the
@@ -334,8 +325,6 @@ SHARED_CONST uint kMaterialBlendModeMulX2       = 3u;
 SHARED_CONST uint kMaterialBlendModeAlpha       = 4u;
 SHARED_CONST uint kMaterialBlendModePremulAlpha = 5u;
 
-SHARED_CONST uint2 kTileSize            = uint2(16, 16);
-
 // World-space light grid (coarse, camera-centered) for NEE importance
 // sampling. kLightGridExtent sets the per-axis world coverage; kLightGridUnit
 // is derived from it. Built each frame by LightGridBuildPass; read by the
@@ -371,18 +360,6 @@ SHARED_CONST uint kLightProbeSampleCount = 64u;
 // gObjectDecalIndices), not a spatial grid — see SceneTypes.UniformObject and
 // World::Compile. kMaxObjectDecalIndices caps the flat association pool.
 SHARED_CONST uint  kMaxObjectDecalIndices = 1u << 20;   // 1M (offset is 24-bit; cap well under that)
-
-// -----------------------------------------------------------------------------
-// GI bounce-albedo boost — art-directed, applied in the GI RAY PATH only
-// (path-tracer NEE + bounce throughput); the direct pass and the composite's
-// albedo multiply stay physically correct. Amnesia's diffuse sets are dark
-// (measured mean GI-hit albedo ≈ 0.04 linear), so a physically-correct bounce
-// keeps ~4% of the light's energy and indirect reads as black. Bounce albedo
-// becomes pow(albedo, exp): 1.0 = physically correct, 0.5 (sqrt) lifts 0.04 →
-// 0.2 (~5× indirect on this content) — the same knob as Lumen's Diffuse Color
-// Boost. Per-channel pow slightly desaturates dark hues; expected.
-// -----------------------------------------------------------------------------
-SHARED_CONST float kGIAlbedoBoostExp = 1.0f;
 
 // Brightness multiplier for the water refraction/reflection bounce radiance.
 // The RT bounces are re-shaded (NEE direct + indirect + emission), which
@@ -497,21 +474,12 @@ SHARED_CONST float kTubeProfileFarBlur        = 0.5f;
 SHARED_CONST float kTubeProfileMinAzimuthTexels = 8.0f;
 SHARED_CONST float kLightMinSourceRadius     = 0.01f;   // 1 cm
 SHARED_CONST float kLightMaxDefaultSourceRadius = 0.25f; // 25 cm cap on the derived default
-// Path-tracer light estimator (PerFrame.ptLightEstimator, env HPL_PT_LIGHT_ESTIMATOR).
-// MIS combines NEE and BSDF-sampled emitter hits; NEE / BSDF run one alone (debug:
-// all three must converge to the same image).
-SHARED_CONST uint  kPtLightEstimatorMis  = 0u;
-SHARED_CONST uint  kPtLightEstimatorNee  = 1u;
-SHARED_CONST uint  kPtLightEstimatorBsdf = 2u;
 
 // Directional lights have no position or reach. This stands in for both: the
 // uploaded `radius` of a lit directional light (0 still means skip) and the
 // shadow-ray length toward it, so it must outrun any map. Retail AMFP maps
 // span a few hundred units at most.
 SHARED_CONST float kDirectionalLightReach = 2000.0f;
-
-SHARED_CONST float kParalaxScale = 0.4f;
-
 
 // Diffuse-lobe roughness for materials without a specular map (no gloss
 // channel to decode): fully rough = matte with the strongest grazing

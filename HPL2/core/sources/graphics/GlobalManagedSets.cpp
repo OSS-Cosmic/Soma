@@ -611,7 +611,6 @@ GlobalManagedSets::submitMaterial(cGraphics::FrameContext *cntx, cMaterial *mat,
                 (data.m_alphaDissolveFilter ? kMaterialFlagUseDissolveFilter
                                             : 0);
             gpu.heightMapScale = data.m_heightMapScale;
-            gpu.heightMapBias = data.m_heightMapBias;
             gpu.frenselBias = data.m_frenselBias;
             gpu.frenselPow = data.m_frenselPow;
             gpu.illuminationMul = data.m_illuminationBrightness;
@@ -864,9 +863,6 @@ uint32_t GlobalManagedSets::submitToSlot(ObjectSlots::Req req, uint32_t frameInd
     payload.emitterOwnerId = desc.emitterOwnerId;
     payload.emitterSubMesh = desc.emitterSubMesh;
     payload.giEmissionMul = desc.giEmissionMul;
-    payload.boundsCenterW =
-        float4{desc.boundsCenter.x, desc.boundsCenter.y, desc.boundsCenter.z,
-               desc.boundsCenterSet ? 1.0f : 0.0f};
     const cMatrixf &modelMtx =
         desc.modelMatrix ? *desc.modelMatrix : cMatrixf::Identity;
     const cMatrixf modelF4 = modelMtx.GetTranspose();

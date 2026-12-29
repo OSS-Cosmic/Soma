@@ -30,6 +30,11 @@ struct GpuPassTiming {
   float busyMs = 0.0f;
   uint32_t encoders = 0;      // encoders in the scope
   uint32_t unsampled = 0;     // of those, with no valid start/end sample
+  // Metal: opened inside a render pass, so ms is that whole pass's time, not
+  // the scope's own. Scopes of one name in one pass must not be added up:
+  // repeat = an earlier one of this name already covers these encoders.
+  bool shared = false;
+  bool repeat = false;
 };
 
 // Per-pass GPU timing via VK_QUERY_TYPE_TIMESTAMP query pools, paired with
@@ -94,6 +99,7 @@ private:
     uint32_t depth;
     uint32_t beginIdx; // query index; UINT32_MAX when the cap was exceeded
     uint32_t endIdx;
+    bool shared = false; // GpuPassTiming::shared
   };
   struct Slot {
     uint64_t timelineValue = 0; // 0 = never used

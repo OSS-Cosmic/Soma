@@ -414,6 +414,7 @@ void RIGpuProfiler::beginScope(struct RICmd *cmd, const char *name) {
   Slot &s = m_slots[m_activeSlot];
   const uint32_t depth = (uint32_t)m_openStack.size();
   uint32_t beginIdx = UINT32_MAX;
+  bool shared = false;
 #if (DEVICE_IMPL_MTL)
   // Metal: beginIdx/endIdx hold the first/last encoder index of the scope.
   if (RIIsTargetSelected(RI_DEVICE_API_MTL) && cmd &&
@@ -422,7 +423,8 @@ void RIGpuProfiler::beginScope(struct RICmd *cmd, const char *name) {
     const uint32_t count = cmd->mtl.tsEncoderCount;
     // Opened inside a render pass: that pass's encoder is the first one.
     const bool inRender = !mtlc_render_command_encoder_is_nil(cmd->mtl.render);
-    const uint32_t first = (inRender && count > 0) ? count - 1 : count;
+    shared = inRender && count > 0;
+    const uint32_t first = shared ? count - 1 : count;
     if (first < cmd->mtl.tsEncoderCap)
       beginIdx = first;
   }
@@ -443,7 +445,7 @@ void RIGpuProfiler::beginScope(struct RICmd *cmd, const char *name) {
   }
 #endif
   s.scopes.push_back(
-      Scope{std::string(name ? name : ""), depth, beginIdx, UINT32_MAX});
+      Scope{std::string(name ? name : ""), depth, beginIdx, UINT32_MAX, shared});
   m_openStack.push_back((uint32_t)(s.scopes.size() - 1));
   m_labelStack.push_back(internLabel(name));
 #if (DEVICE_IMPL_MTL)
@@ -656,11 +658,17 @@ void RIGpuProfiler::resolve(struct RIDevice *device,
       m_lastResults.reserve(slot.scopes.size());
       float total = 0.0f;
       std::vector<std::pair<uint64_t, uint64_t>> intervals;
+      // Last encoder each scope name has covered so far (GpuPassTiming::repeat).
+      std::unordered_map<std::string, uint32_t> covered;
       for (const Scope &sc : slot.scopes) {
         float ms = 0.0f;
         uint64_t b = 0, e = 0;
         GpuPassTiming timing{sc.name, 0.0f, sc.depth};
+        timing.shared = sc.shared;
         if (sc.beginIdx != UINT32_MAX && sc.endIdx != UINT32_MAX && sc.endIdx < n) {
+          const auto [last, isNew] = covered.try_emplace(sc.name, sc.endIdx);
+          timing.repeat = !isNew && sc.shared && sc.endIdx <= last->second;
+          last->second = std::max(last->second, sc.endIdx);
           if (span(m_mtlScratch, sc.beginIdx, sc.endIdx, b, e)) {
             const double elapsed = (double)(e - b) * m_ticksToMs;
             if (std::isfinite(elapsed) && elapsed <= (double)FLT_MAX)

@@ -377,13 +377,15 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 			}
 			for(const hpl::GpuPassTiming& gpuPass : vGpuTimings)
 			{
+				if(gpuPass.repeat) continue; // same render pass as an earlier line of this name
 				const float fPct = fGpuTotal > 0.0f ? (gpuPass.ms / fGpuTotal * 100.0f) : 0.0f;
 				const float fIndent = 15.0f + 8.0f * (float)gpuPass.depth;
 				// Metal: span (busy, encoders[, unsampled]). span >> busy = gaps/stalls.
 				if(gpuPass.encoders > 0)
 					Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(fIndent,fY,10),13,cColor(1,1),
-						_W("%ls: %.3f ms (%4.1f%%) busy %.3f, %u enc%ls"), cString::To16Char(gpuPass.name).c_str(), gpuPass.ms, fPct,
-						gpuPass.busyMs, gpuPass.encoders, gpuPass.unsampled ? cString::To16Char(" ("+cString::ToString((int)gpuPass.unsampled)+" unsampled)").c_str() : L"");
+						_W("%ls: %.3f ms (%4.1f%%) busy %.3f, %u enc%ls%ls"), cString::To16Char(gpuPass.name).c_str(), gpuPass.ms, fPct,
+						gpuPass.busyMs, gpuPass.encoders, gpuPass.unsampled ? cString::To16Char(" ("+cString::ToString((int)gpuPass.unsampled)+" unsampled)").c_str() : L"",
+						gpuPass.shared ? L" (whole pass)" : L"");
 				else
 					Interface<cLuxBase>::Get()->mpGameDebugSet->DrawFont(Interface<cLuxBase>::Get()->mpDefaultFont.Get(), cVector3f(fIndent,fY,10),13,cColor(1,1),
 						_W("%ls: %.3f ms (%4.1f%%)"), cString::To16Char(gpuPass.name).c_str(), gpuPass.ms, fPct);

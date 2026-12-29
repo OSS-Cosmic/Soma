@@ -24,42 +24,19 @@ import Random;               // concentricDiskSample (soft-shadow source samplin
 import RayCone;              // projected-light texture footprint helpers
 import PerFrame.resource;    // gPerFrame.physicalLights (retail vs physical falloff)
 
-// One sample of a light's emitter SHAPE, for the path tracer's MIS between NEE
-// and BSDF-sampled bounce rays that hit the same shape (hitEmitter).
-//   Le       : radiance leaving the emitter toward the shading point
-//   dir      : unit direction shading point -> emitter point
-//   distance : shadow-ray length (ends at a spot light's near plane)
-//   pdfW     : solid-angle pdf of `dir` at the shading point; 0 marks a delta
-//              light (directional): no BSDF ray can hit it, so no MIS weight.
-public struct EmitterSample
-{
-    public float3 Le;
-    public float3 dir;
-    public float  distance;
-    public float  pdfW;
-};
-
 // -----------------------------------------------------------------------------
 // ILight — common shape for the point/spot/box bindless light SSBO entries.
-// `getPosition()` returns the source for point/spot, the AABB
-// center for box. `sample()` is the NEE entry point used by the
-// direct-lighting and path-trace shading paths. `surfaceFootprintW` is the
+// `sample()` is the entry point of every lighting pass. `surfaceFootprintW` is the
 // world-space footprint DIAMETER at the shading point. Lights with projected
 // textures need it because their UVs are not the surface triangle's UV
 // parametrisation. PointLight uses it for the angular footprint of its cube gobo.
 // -----------------------------------------------------------------------------
 public interface ILight
 {
-    public float3 getColor();
     // Legacy per-light specular amount (authored diffuse alpha); scales only
     // the specular lobe of shading that honours it (the Standard resolve).
     public float getSpecularScale();
-    public float3 getPosition();
-    public float getRadius();         // light-grid bin reach (world units); 0 => skip
     public bool sample(float3 shadingPosW, float surfaceFootprintW, out LightSample ls);
-
-    // LightExclude boxes naming this light (LightExclude.slang); 0 = none.
-    public uint getExcludeList();
 
     // Jittered point on the emitter for soft-shadow rays. `dirToLight` is the unit
     // direction from the shading point to the light (used to orient a perpendicular
@@ -69,89 +46,7 @@ public interface ILight
     // `u` is a uniform float2 in [0,1). Returns the light center when the source is
     // degenerate (point/spot with sourceRadius 0) => hard shadow.
     public float3 sampleSourcePoint(float3 shadingPosW, float3 dirToLight, float2 u);
-
-    // Emitter shape (physical area source): point -> sphere of sourceRadius,
-    // tube -> capsule, spot -> sphere masked by its cone, rect -> its rectangle.
-    // The radiance is derived from sample() (Le = Li / projected solid angle), so
-    // NEE through sampleEmitter and a bounce ray through hitEmitter integrate
-    // exactly what sample() shades, in both the retail and the physical model.
-    public bool sampleEmitter(float3 shadingPosW, float surfaceFootprintW, float3 u, out EmitterSample es);
-    // The geometry of sampleEmitter alone (dir, distance, pdfW; Le left 0), for
-    // callers that take the radiance from the ray's hit (hitEmitter).
-    public bool sampleEmitterDir(float3 shadingPosW, float3 u, out EmitterSample es);
-    // Ray (origin = shading point, unit dir) against the emitter shape within
-    // (0, tMax). On a hit: distance t, radiance Le toward the origin and the pdf
-    // sampleEmitter would have had for this direction.
-    public bool hitEmitter(float3 originW, float3 dirW, float tMax, out float t, out float3 Le, out float pdfW);
-    // Owning mesh emitter id (UniformObject.emitterOwnerId), 0 = none.
-    public uint getOwnerId();
 };
-
-// -----------------------------------------------------------------------------
-// Emitter-shape helpers.
-// -----------------------------------------------------------------------------
-
-// Uniformly sampled cone toward a sphere of radius r at distance d (> r).
-// Returns 1 - cos(theta_max) computed stably for tiny/far spheres.
-float sphereOneMinusCosMax(float d, float r)
-{
-    float s2 = saturate((r * r) / (d * d));            // sin^2 theta_max
-    return s2 / (1.0 + sqrt(1.0 - s2));
-}
-
-float3x3 basisAround(float3 w)
-{
-    float3 t = normalize(abs(w.y) < 0.99f ? cross(float3(0.f, 1.f, 0.f), w)
-                                          : cross(float3(1.f, 0.f, 0.f), w));
-    float3 b = cross(w, t);
-    return float3x3(t, b, w);
-}
-
-// Nearest positive intersection of a ray with a sphere; false when the origin is
-// inside (an emitter is only seen from outside) or the ray misses.
-bool raySphere(float3 ro, float3 rd, float3 c, float r, out float t)
-{
-    t = 0.0;
-    float3 oc = ro - c;
-    float  c0 = dot(oc, oc) - r * r;
-    if (c0 <= 0.0) return false;
-    float  b  = dot(oc, rd);
-    float  h  = b * b - c0;
-    if (h < 0.0 || b > 0.0) return false;
-    t = -b - sqrt(h);
-    return t > 0.0;
-}
-
-// Capsule (segment a..b, radius r): nearest entry point from outside (iq).
-bool rayCapsule(float3 ro, float3 rd, float3 pa, float3 pb, float r, out float t)
-{
-    t = 0.0;
-    float3 ba = pb - pa;
-    float3 oa = ro - pa;
-    float baba = dot(ba, ba);
-    float bard = dot(ba, rd);
-    float baoa = dot(ba, oa);
-    float rdoa = dot(rd, oa);
-    float oaoa = dot(oa, oa);
-    float a = baba - bard * bard;
-    float b = baba * rdoa - baoa * bard;
-    float c = baba * oaoa - baoa * baoa - r * r * baba;
-    float h = b * b - a * c;
-    if (h >= 0.0 && a > 1e-12)
-    {
-        float tt = (-b - sqrt(h)) / a;
-        float y  = baoa + tt * bard;
-        if (y > 0.0 && y < baba && tt > 0.0) { t = tt; return true; }
-    }
-    // Caps: spheres at the ends.
-    float tc;
-    float best = 1e30;
-    if (raySphere(ro, rd, pa, r, tc)) best = min(best, tc);
-    if (raySphere(ro, rd, pb, r, tc)) best = min(best, tc);
-    if (best < 1e30) { t = best; return true; }
-    return false;
-}
-
 
 // Reach window: UE-style (1 - (d/r)^4)^2, reaching EXACTLY zero at `radius` and
 // C1 there, so nothing pops when a light leaves a grid cell.
@@ -430,45 +325,6 @@ public bool obbSampleVisibleFace(float3 c, float3 X, float3 Y, float3 h, float3 
     return true;
 }
 
-// Ray (from outside) against the box: entry distance t and the entry face's
-// outward normal n.
-public bool rayObb(float3 ro, float3 rd, float3 c, float3 X, float3 Y, float3 h, out float t, out float3 n)
-{
-    t = 0.0; n = X;
-    float3 Z  = cross(X, Y);
-    float3 r  = ro - c;
-    float3 o  = float3(dot(r, X), dot(r, Y), dot(r, Z));
-    float3 d  = float3(dot(rd, X), dot(rd, Y), dot(rd, Z));
-    if (all(abs(o) <= h)) return false;                    // inside: emitters are seen from outside
-    float3 invD = 1.0 / select(abs(d) > 1e-12, d, float3(1e-12));
-    float3 t0 = (-h - o) * invD;
-    float3 t1 = ( h - o) * invD;
-    float3 tn = min(t0, t1);
-    float3 tf = max(t0, t1);
-    float tNear = max(tn.x, max(tn.y, tn.z));
-    float tFar  = min(tf.x, min(tf.y, tf.z));
-    if (tNear > tFar || tNear <= 0.0) return false;
-    t = tNear;
-    if (tNear == tn.x)      n = X * (d.x > 0.0 ? -1.0 : 1.0);
-    else if (tNear == tn.y) n = Y * (d.y > 0.0 ? -1.0 : 1.0);
-    else                    n = Z * (d.z > 0.0 ? -1.0 : 1.0);
-    return true;
-}
-
-// Solid-angle density at x of the direction dir under obbSampleVisibleFace:
-// 0 when dir misses the box or x is inside it.
-public float obbFacePdf(float3 c, float3 X, float3 Y, float3 h, float3 x, float3 dir)
-{
-    float t;
-    float3 n;
-    if (!rayObb(x, dir, c, X, Y, h, t, n)) return 0.0;
-    float3 q, w;
-    float aVis = obbVisibleArea(c, X, Y, h, x, q, w);
-    float cosY = dot(n, -dir);
-    if (aVis <= 0.0 || cosY <= 1.0e-6) return 0.0;
-    return t * t / (aVis * cosY);
-}
-
 // Emitter area of a sphere / capsule seen from direction L (unit, receiver ->
 // emitter): the round ends show pi r^2 (none when capped), the side 2 r len sin.
 public float emitterProjectedArea(float3 L, float r, float3 axis, float len, uint capEnds)
@@ -483,7 +339,6 @@ public float emitterNormArea(float r, float len, uint capEnds)
     float ends = (capEnds != 0u && len > 0.0) ? 0.0 : kBrdfPiL * r * r;
     return max(ends + (len > 0.0 ? 2.0 * r * len : 0.0), 1e-8);
 }
-
 
 // Point/spot/tube radial term. Physical (gPerFrame.physicalLights): the emitter
 // is a uniform-radiance sphere/capsule of sourceRadius, so a receiver at `dist`
@@ -561,11 +416,7 @@ public extension PointLight : ILight
         return tubeClosestPoint(position, shapeAxisX, tubeLength(), p);
     }
 
-    public float3 getColor()    { return color; }
     public float getSpecularScale() { return specularScale; }
-    public float3 getPosition() { return position; }
-    public float getRadius()       { return radius; }
-    public uint getExcludeList() { return excludeList; }
     public float3 sampleSourcePoint(float3 shadingPosW, float3 dirToLight, float2 u)
     {
         if (isBox())
@@ -664,176 +515,19 @@ public extension PointLight : ILight
         return true;
     }
 
-    public uint getOwnerId() { return ownerId; }
-
-    // The box emitter's centre and half size (isBox()).
-    public float3 boxCenter() { return position; }
-    public float3 boxHalfSize() { return shapeExtent; }
-
-    // What the glass emission maps of this light's fixture are scaled by at x
-    // (RcShadowCommon.h rcFixtureLight): the physical intensity, windowed to
-    // the reach and masked as sample() is. The maps carry the falloff.
+    // Scale of an emissive patch's painted face strengths at x: the physical
+    // intensity, windowed to the reach and masked. sample() applies the falloff.
     public float3 fixtureScale(float3 x)
     {
         float dist = length(emitterPoint(x) - x);
         return color * (intensity * physicalIntensityScale(radius, falloff) * lightReachWindow(dist, radius)
                         * lightMaskFactor(x, maskCenter, maskHalfExtent)) * underwaterLightTransmission(dist);
     }
-
-    // Uniform radiance of the sphere/capsule toward x: what sample() shades,
-    // divided by the emitter's projected solid angle (projected area / dist^2,
-    // capped on-source exactly as pointLightRadial caps it).
-    public bool emitterRadiance(float3 x, float surfaceFootprintW, out float3 Le)
-    {
-        Le = float3(0.0);
-        LightSample ls;
-        if (isBox())
-        {
-            // Box: Li / (projected area / d^2), d^2 capped as boxLightRadial caps it.
-            if (!sample(x, surfaceFootprintW, ls)) return false;
-            float dist  = length(emitterPoint(x) - x);
-            float rEq   = min(shapeExtent.x, min(shapeExtent.y, shapeExtent.z));
-            float aProj = obbProjectedArea(ls.dir, shapeAxisX, shapeAxisY, shapeExtent);
-            if (aProj <= 0.0) return false;
-            Le = ls.Li * max(dist * dist, rEq * rEq) / aProj;
-            return any(Le > 0.0);
-        }
-        if (sourceRadius <= 0.0 || !sample(x, surfaceFootprintW, ls)) return false;
-        float dist  = length(emitterPoint(x) - x);
-        float aProj = emitterProjectedArea(ls.dir, sourceRadius, shapeAxisX, tubeLength(), capEndsFlag());
-        if (aProj <= 0.0) return false;
-        Le = ls.Li * max(dist * dist, sourceRadius * sourceRadius) / aProj;
-        return any(Le > 0.0);
-    }
-
-    // Sphere: uniform cone toward it (every sample visible). Capsule: uniform over
-    // its emitting area; back-facing points carry no light (rejected, the pdf
-    // keeps them so the estimator stays unbiased).
-    public bool sampleEmitterDir(float3 x, float3 u, out EmitterSample es)
-    {
-        es.Le = float3(0.0); es.dir = float3(0, 0, 1); es.distance = 0.0; es.pdfW = 0.0;
-        if (isBox())
-        {
-            // Uniform over the faces x sees: pdfW = d^2 / (A_vis cos).
-            float3 y, n;
-            float  aVis;
-            if (!obbSampleVisibleFace(position, shapeAxisX, shapeAxisY, shapeExtent, x, u, y, n, aVis))
-                return false;
-            float3 toY = y - x;
-            float  d   = length(toY);
-            if (d <= 0.0) return false;
-            float3 dir  = toY / d;
-            float  cosY = dot(n, -dir);
-            if (cosY <= 0.0) return false;
-            es.dir = dir; es.distance = d;
-            es.pdfW = d * d / (aVis * cosY);
-            return true;
-        }
-        float r = sourceRadius;
-        if (r <= 0.0) return false;
-
-        if (tubeLength() <= 0.0)
-        {
-            float3 toC = position - x;
-            float  d   = length(toC);
-            if (d <= r) return false;                                  // inside the bulb
-            float  omc  = sphereOneMinusCosMax(d, r);
-            float  cosT = 1.0 - u.x * omc;
-            float  sinT = sqrt(max(0.0, 1.0 - cosT * cosT));
-            float  phi  = 2.0 * kBrdfPiL * u.y;
-            float3 dir  = mul(float3(sinT * cos(phi), sinT * sin(phi), cosT), basisAround(toC / d));
-            float  t;
-            if (!raySphere(x, dir, position, r, t)) t = d * cosT;      // grazing rim
-            es.dir = dir; es.distance = t;
-            es.pdfW = 1.0 / (2.0 * kBrdfPiL * omc);
-            return true;
-        }
-
-        float side = 2.0 * kBrdfPiL * r * tubeLength();
-        float ends = capEndsFlag() != 0u ? 0.0 : 4.0 * kBrdfPiL * r * r;
-        float area = side + ends;
-        float3x3 B = basisAround(shapeAxisX);
-        float3 y, n;
-        if (u.z * area < side)
-        {
-            float phi = 2.0 * kBrdfPiL * u.y;
-            n = cos(phi) * B[0] + sin(phi) * B[1];
-            y = position + shapeAxisX * ((u.x - 0.5) * tubeLength()) + n * r;
-        }
-        else
-        {
-            float z   = 1.0 - 2.0 * u.x;
-            float rr  = sqrt(max(0.0, 1.0 - z * z));
-            float phi = 2.0 * kBrdfPiL * u.y;
-            n = rr * cos(phi) * B[0] + rr * sin(phi) * B[1] + z * shapeAxisX;
-            y = position + shapeAxisX * ((z >= 0.0 ? 0.5 : -0.5) * tubeLength()) + n * r;
-        }
-        float3 toY = y - x;
-        float  d   = length(toY);
-        if (d <= 0.0) return false;
-        float3 dir  = toY / d;
-        float  cosY = dot(n, -dir);
-        if (cosY <= 0.0) return false;
-        es.dir = dir; es.distance = d;
-        es.pdfW = d * d / (area * cosY);
-        return true;
-    }
-
-    public bool sampleEmitter(float3 x, float surfaceFootprintW, float3 u, out EmitterSample es)
-    {
-        if (!sampleEmitterDir(x, u, es)) return false;
-        float3 Le;
-        if (!emitterRadiance(x, surfaceFootprintW, Le)) return false;
-        es.Le = Le;
-        return true;
-    }
-
-    public bool hitEmitter(float3 o, float3 dir, float tMax, out float t, out float3 Le, out float pdfW)
-    {
-        t = 0.0; Le = float3(0.0); pdfW = 0.0;
-        if (radius <= 0.0) return false;
-        if (isBox())
-        {
-            float3 n;
-            if (!rayObb(o, dir, position, shapeAxisX, shapeAxisY, shapeExtent, t, n) || t >= tMax) return false;
-            float cosY = dot(n, -dir);
-            float3 q, w;
-            float aVis = obbVisibleArea(position, shapeAxisX, shapeAxisY, shapeExtent, o, q, w);
-            if (cosY <= 0.0 || aVis <= 0.0) return false;
-            pdfW = t * t / (aVis * cosY);
-            return emitterRadiance(o, 0.0, Le);
-        }
-        float r = sourceRadius;
-        if (r <= 0.0) return false;
-        if (tubeLength() <= 0.0)
-        {
-            if (!raySphere(o, dir, position, r, t) || t >= tMax) return false;
-            pdfW = 1.0 / (2.0 * kBrdfPiL * sphereOneMinusCosMax(length(position - o), r));
-        }
-        else
-        {
-            float3 h = shapeAxisX * (0.5 * tubeLength());
-            if (!rayCapsule(o, dir, position - h, position + h, r, t) || t >= tMax) return false;
-            float3 y = o + dir * t;
-            if (capEndsFlag() != 0u && abs(dot(y - position, shapeAxisX)) > 0.5 * tubeLength())
-                return false;                                          // capped end: dark
-            float3 n    = normalize(y - tubeClosestPoint(position, shapeAxisX, tubeLength(), y));
-            float  cosY = dot(n, -dir);
-            if (cosY <= 0.0) return false;
-            float area = 2.0 * kBrdfPiL * r * tubeLength() + (capEndsFlag() != 0u ? 0.0 : 4.0 * kBrdfPiL * r * r);
-            pdfW = t * t / (area * cosY);
-        }
-        return emitterRadiance(o, 0.0, Le);
-    }
 };
 
 public extension SpotLight : ILight
 {
-    public float3 getColor()    { return color; }
     public float getSpecularScale() { return specularScale; }
-    public float3 getPosition() { return position; }
-    public float getRadius()       { return radius; }
-    public uint getExcludeList() { return excludeList; }
     // The source is the disk at the origin, but the shadow segment ends where
     // it crosses the near clip plane: like retail's shadow map, occluders
     // between the origin and the near plane cast nothing.
@@ -921,74 +615,14 @@ public extension SpotLight : ILight
         return true;
     }
 
-    public uint getOwnerId() { return ownerId; }
-
-    // The sphere's radiance toward x (cone, gobo, near plane all from sample()),
-    // plus the fraction of a ray toward the source that lies past the near plane.
-    public bool emitterRadiance(float3 x, float surfaceFootprintW, out float3 Le, out float shadowFrac)
-    {
-        Le = float3(0.0); shadowFrac = 1.0;
-        LightSample ls;
-        if (sourceRadius <= 0.0 || !sample(x, surfaceFootprintW, ls)) return false;
-        float dist = length(position - x);
-        if (dist <= 0.0) return false;
-        Le = ls.Li * max(dist * dist, sourceRadius * sourceRadius) / (kBrdfPiL * sourceRadius * sourceRadius);
-        shadowFrac = saturate(ls.distance / dist);
-        return any(Le > 0.0);
-    }
-
-    public bool sampleEmitterDir(float3 x, float3 u, out EmitterSample es)
-    {
-        es.Le = float3(0.0); es.dir = float3(0, 0, 1); es.distance = 0.0; es.pdfW = 0.0;
-        float r = sourceRadius;
-        float3 toC = position - x;
-        float  d   = length(toC);
-        if (r <= 0.0 || d <= r) return false;
-        // Shadows start at the near plane, as sample() ends its segment there.
-        float depthP = dot(x - position, direction);
-        float shadowFrac = (nearClip > 0.0 && depthP > nearClip) ? saturate(1.0 - nearClip / depthP) : 1.0;
-        float  omc  = sphereOneMinusCosMax(d, r);
-        float  cosT = 1.0 - u.x * omc;
-        float  sinT = sqrt(max(0.0, 1.0 - cosT * cosT));
-        float  phi  = 2.0 * kBrdfPiL * u.y;
-        float3 dir  = mul(float3(sinT * cos(phi), sinT * sin(phi), cosT), basisAround(toC / d));
-        float  t;
-        if (!raySphere(x, dir, position, r, t)) t = d * cosT;
-        es.dir = dir; es.distance = t * shadowFrac;       // shadows start at the near plane
-        es.pdfW = 1.0 / (2.0 * kBrdfPiL * omc);
-        return true;
-    }
-
-    public bool sampleEmitter(float3 x, float surfaceFootprintW, float3 u, out EmitterSample es)
-    {
-        if (!sampleEmitterDir(x, u, es)) return false;
-        float3 Le; float shadowFrac;
-        if (!emitterRadiance(x, surfaceFootprintW, Le, shadowFrac)) return false;
-        es.Le = Le;
-        return true;
-    }
-
-    public bool hitEmitter(float3 o, float3 dir, float tMax, out float t, out float3 Le, out float pdfW)
-    {
-        t = 0.0; Le = float3(0.0); pdfW = 0.0;
-        if (sourceRadius <= 0.0 || radius <= 0.0) return false;
-        if (!raySphere(o, dir, position, sourceRadius, t) || t >= tMax) return false;
-        pdfW = 1.0 / (2.0 * kBrdfPiL * sphereOneMinusCosMax(length(position - o), sourceRadius));
-        float shadowFrac;
-        return emitterRadiance(o, 0.0, Le, shadowFrac);
-    }
 };
 
 public extension RectLight : ILight
 {
-    public float3 getColor()    { return color; }
     public float getSpecularScale() { return specularScale; }
-    public float3 getPosition() { return position; }
-    public float getRadius()       { return radius; }
     // How far the panel reaches from `position` (half its diagonal). The reach is
     // measured from the nearest point of the panel, so culls add this.
     public float shapeHalfSpan()   { return 0.5 * length(float2(width, height)); }
-    public uint getExcludeList() { return excludeList; }
     // Rect-local frame of a shading point: (x along right, y along up, z along the
     // emission normal). Shared by sample() and sampleSourcePoint() so both see the
     // same barn-door clip.
@@ -1158,109 +792,14 @@ public extension RectLight : ILight
         return true;
     }
 
-    public uint getOwnerId() { return ownerId; }
-
-    // Area-emitter radiance at rect-local point p seen from x at distance d:
-    // intensity spread over the surface, the optional source texture at p, the
-    // reach window and the mask. One-sided: x must be in front.
-    public bool rectRadiance(float3 x, float2 p, float d, float surfaceFootprintW, out float3 Le)
-    {
-        Le = float3(0.0);
-        float window = lightReachWindow(d, radius) * lightMaskFactor(x, maskCenter, maskHalfExtent);
-        if (window <= 0.0) return false;
-        float area = max(width * height * areaScale(), 1.0e-4);
-        float3 srcTex = float3(1.0);
-        if (sourceTextureIndex != kInvalidTextureIndex)
-        {
-            float2 uv = float2(p.x / width + 0.5, 0.5 - p.y / height);
-            float lodBase = areaLightSourceTexLodBase(surfaceFootprintW, d, width, height);
-            srcTex = sampleBindless2DCone(sourceTextureIndex, uv, lodBase).rgb;
-        }
-        Le = color * (intensity / area) * srcTex * profileAt(toLightLocal(x), surfaceFootprintW) * window;
-        return any(Le > 0.0);
-    }
-
-    // Uniform over the part of the rectangle the barn doors leave visible to x.
-    public bool sampleEmitterDir(float3 x, float3 u, out EmitterSample es)
-    {
-        es.Le = float3(0.0); es.dir = float3(0, 0, 1); es.distance = 0.0; es.pdfW = 0.0;
-        if (beamTan > 0.0f) return sampleEmitter(x, 0.0, u, es);
-        float3 l = toLightLocal(x);
-        if (l.z <= 0.0) return false;
-        BarnRect br = barnClipRect(l, width * 0.5, height * 0.5, barnDoorAngle, barnDoorLength);
-        if (!br.valid) return false;
-        float2 ext = br.hi - br.lo;
-        float  aClip = ext.x * ext.y * areaScale();
-        if (aClip <= 1.0e-8) return false;
-        float2 p   = samplePlane(br, u.xy);
-        float3 y   = position + p.x * right + p.y * up;
-        float3 toY = y - x;
-        float  d   = length(toY);
-        if (d <= 0.0) return false;
-        float3 dir  = toY / d;
-        float  cosY = dot(normal, -dir);
-        if (cosY <= 0.0) return false;
-        es.dir = dir; es.distance = d;
-        es.pdfW = d * d / (aClip * cosY);
-        return true;
-    }
-
-    public bool sampleEmitter(float3 x, float surfaceFootprintW, float3 u, out EmitterSample es)
-    {
-        if (beamTan > 0.0f)
-        {
-            // A delta, like a directional light: pdfW 0, never hit.
-            es.Le = float3(0.0); es.dir = float3(0, 0, 1); es.distance = 0.0; es.pdfW = 0.0;
-            LightSample ls;
-            if (!sample(x, surfaceFootprintW, ls)) return false;
-            es.Le = ls.Li; es.dir = ls.dir; es.distance = ls.distance;
-            return true;
-        }
-        if (!sampleEmitterDir(x, u, es)) return false;
-        float3 y = x + es.dir * es.distance;
-        float2 p = float2(dot(y - position, right), dot(y - position, up));
-        float3 Le;
-        if (!rectRadiance(x, p, es.distance, surfaceFootprintW, Le)) return false;
-        es.Le = Le;
-        return true;
-    }
-
-    public bool hitEmitter(float3 o, float3 dir, float tMax, out float t, out float3 Le, out float pdfW)
-    {
-        t = 0.0; Le = float3(0.0); pdfW = 0.0;
-        if (radius <= 0.0 || beamTan > 0.0f) return false;
-        float denom = dot(dir, normal);
-        if (denom >= 0.0) return false;                               // back side: one-sided
-        t = dot(position - o, normal) / denom;
-        if (t <= 0.0 || t >= tMax) return false;
-        float3 l = toLightLocal(o);
-        if (l.z <= 0.0) return false;
-        BarnRect br = barnClipRect(l, width * 0.5, height * 0.5, barnDoorAngle, barnDoorLength);
-        if (!br.valid) return false;
-        float3 y = o + dir * t;
-        float2 p = float2(dot(y - position, right), dot(y - position, up));
-        if (disk != 0u && length(p * 2.0f / max(float2(width,height), float2(1.0e-6f))) > 1.0f) return false;
-        if (any(p < br.lo) || any(p > br.hi)) return false;           // outside the visible part
-        float2 ext = br.hi - br.lo;
-        float  aClip = ext.x * ext.y * areaScale();
-        if (aClip <= 1.0e-8) return false;
-        pdfW = t * t / (aClip * -denom);
-        return rectRadiance(o, p, t, 0.0, Le);
-    }
 };
 
 // Directional (sun / moon) light: constant radiance from -direction, no falloff
 // and no reach. Shadow rays run kDirectionalLightReach toward it, so a miss
-// (open sky) counts as lit. `getPosition` returns a point that far up-light of
-// the origin purely so position-keyed callers get something finite; nothing
-// that shades a directional light should use it.
+// (open sky) counts as lit.
 public extension DirectionalLight : ILight
 {
-    public float3 getColor()    { return color; }
     public float getSpecularScale() { return specularScale; }
-    public float3 getPosition() { return -direction * kDirectionalLightReach; }
-    public float getRadius()    { return radius; }
-    public uint getExcludeList() { return excludeList; }
 
     // Soft shadows aim into the source cone: a disk kDirectionalLightReach away
     // whose radius subtends the angular radius. cosAngularRadius 1 ⇒ hard ray.
@@ -1292,26 +831,4 @@ public extension DirectionalLight : ILight
         return true;
     }
 
-    public uint getOwnerId() { return 0u; }
-
-    // Delta in the path tracer: NEE only (pdfW 0 => no MIS weight), never hit.
-    public bool sampleEmitter(float3 x, float surfaceFootprintW, float3 u, out EmitterSample es)
-    {
-        es.Le = float3(0.0); es.dir = float3(0, 0, 1); es.distance = 0.0; es.pdfW = 0.0;
-        LightSample ls;
-        if (!sample(x, surfaceFootprintW, ls)) return false;
-        es.Le = ls.Li; es.dir = ls.dir; es.distance = ls.distance;
-        return true;
-    }
-
-    public bool sampleEmitterDir(float3 x, float3 u, out EmitterSample es)
-    {
-        return sampleEmitter(x, 0.0, u, es);
-    }
-
-    public bool hitEmitter(float3 o, float3 dir, float tMax, out float t, out float3 Le, out float pdfW)
-    {
-        t = 0.0; Le = float3(0.0); pdfW = 0.0;
-        return false;
-    }
 };
