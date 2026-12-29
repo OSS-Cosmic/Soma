@@ -24,6 +24,7 @@ namespace hpl { class IReflection; }
 
 //----------------------------------------------
 
+#include "LuxActiveInputDevice.h"
 #include "LuxBase.h"
 #include "LuxTypes.h"
 
@@ -83,7 +84,9 @@ public:
 	void SaveUserConfig();
 	/** Binds the player's keys anew from the user key config, for the options menu. */
 	void LoadKeyConfig();
-	bool GetGamepadWasLastDeviceUsed() { return mbGamepadUsedLast; }
+	bool GetGamepadWasLastDeviceUsed() { return mActiveDevice.IsGamepad(); }
+	/** The "Left" preset: the sticks are swapped. */
+	bool IsGamepadLeftHanded() { return mbGamepadLeftHanded; }
 	/** Whether the last look input came from a gamepad stick. */
 	bool WasAnalogueInputFromPad() { return mbAnalogueFromPad; }
 	
@@ -135,6 +138,8 @@ public:
 
 #ifdef USE_GAMEPAD
 	bool IsGamepadPresent();
+	/** Connected, and what the player is using now. */
+	bool IsGamepadActive() { return IsGamepadPresent() && mActiveDevice.IsGamepad(); }
 
 	void AppDeviceWasPlugged();
 	void AppDeviceWasRemoved();
@@ -142,7 +147,7 @@ public:
 
 private:
 	void SaveKeyConfig();
-	void UpdateLatestKeyPressed();
+	void UpdateLatestKeyPressed(float afTimeStep);
 	void UpdateGlobalInput();
 	bool UpdateGamepadUIInput();
 	
@@ -198,7 +203,7 @@ private:
 	cVector2l mvLastAbsMousePos;
 
 	tString msLatestKeyPressed;
-	bool mbGamepadUsedLast = false;
+	cLuxActiveInputDevice mActiveDevice;
 	bool mbAnalogueFromPad = false;
 	bool mbGamepadLeftHanded = false;	// sticks swapped ("Left" preset)
 	bool mvKeyWasDown[eKey_LastEnum] = {};

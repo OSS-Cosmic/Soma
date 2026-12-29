@@ -711,18 +711,6 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	// The editor's path for a billboard whose ConnectLight resolves: it never
-	// goes through AttachBillboard, so it is suppressed here too.
-	void iLight::UpdateBillboard(cBillboard* apBillboard, const cColor& aBaseColor)
-	{
-		const cColor& tint = GetDiffuseColor();
-		apBillboard->SetColor(aBaseColor * cColor(tint.r, tint.g, tint.b, 1));
-		apBillboard->SetVisible(IsVisible());
-		apBillboard->SetRenderSuppressed(apBillboard->IsLightGlow());
-	}
-
-	//-----------------------------------------------------------------------
-
 	//////////////////////////////////////////////////////////////////////////
 	// PROTECTED METHODS
 	//////////////////////////////////////////////////////////////////////////

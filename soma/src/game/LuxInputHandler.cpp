@@ -443,8 +443,19 @@ void cLuxInputHandler::OnStart()
 
 //-----------------------------------------------------------------------
 
-void cLuxInputHandler::UpdateLatestKeyPressed()
+void cLuxInputHandler::UpdateLatestKeyPressed(float afTimeStep)
 {
+#ifdef USE_GAMEPAD
+	// Before the keyboard and mouse, which win if both are used at once (as retail).
+	if(mpPad)
+	{
+		for(int i = 0; i < eGamepadButton_LastEnum; ++i)
+			if(mvGamepadButtonWasDown[i] == false && mpPad->ButtonIsDown(static_cast<eGamepadButton>(i))) mActiveDevice.GamepadPressed();
+		for(int i = 0; i < cLuxActiveInputDevice::kAxisNum; ++i)
+			mActiveDevice.GamepadAxis(i, mpPad->GetAxisValue(static_cast<eGamepadAxis>(i)));
+	}
+#endif
+
 	// Rising edges only, so a held key reports once. The first new input in
 	// keyboard, mouse, gamepad order wins.
 	msLatestKeyPressed.clear();
@@ -454,7 +465,7 @@ void cLuxInputHandler::UpdateLatestKeyPressed()
 		const bool bDown = pKeyboard && pKeyboard->KeyIsDown(static_cast<eKey>(i));
 		if(bDown && !mvKeyWasDown[i] && msLatestKeyPressed.empty())
 			msLatestKeyPressed = "Keyboard." + pKeyboard->KeyToString(static_cast<eKey>(i));
-		if(bDown) mbGamepadUsedLast = false;
+		if(bDown && !mvKeyWasDown[i]) mActiveDevice.KeyboardMousePressed();
 		mvKeyWasDown[i] = bDown;
 	}
 	iMouse *pMouse = mpInput->GetMouse();
@@ -466,8 +477,14 @@ void cLuxInputHandler::UpdateLatestKeyPressed()
 		const bool bDown = pMouse && !bWheel && pMouse->ButtonIsDown(button);
 		if(bDown && !mvMouseButtonWasDown[i] && msLatestKeyPressed.empty())
 			msLatestKeyPressed = "MouseButton." + pMouse->ButtonToString(button);
-		if(bDown) mbGamepadUsedLast = false;
+		if(bDown && !mvMouseButtonWasDown[i]) mActiveDevice.KeyboardMousePressed();
 		mvMouseButtonWasDown[i] = bDown;
+	}
+	if(pMouse)
+	{
+		if(pMouse->ButtonIsDown(eMouseButton_WheelUp) || pMouse->ButtonIsDown(eMouseButton_WheelDown)) mActiveDevice.KeyboardMousePressed();
+		const cVector2f vMovement = pMouse->GetMovement();
+		mActiveDevice.MouseMoved(vMovement.x, vMovement.y, afTimeStep);
 	}
 #ifdef USE_GAMEPAD
 	for(int i = 0; i < eGamepadButton_LastEnum; ++i)
@@ -476,7 +493,6 @@ void cLuxInputHandler::UpdateLatestKeyPressed()
 		const bool bDown = mpPad && mpPad->ButtonIsDown(button);
 		if(bDown && !mvGamepadButtonWasDown[i] && msLatestKeyPressed.empty())
 			msLatestKeyPressed = "GamepadButton." + iGamepad::ButtonToString(button);
-		if(bDown) mbGamepadUsedLast = true;
 		mvGamepadButtonWasDown[i] = bDown;
 	}
 #endif
@@ -484,7 +500,7 @@ void cLuxInputHandler::UpdateLatestKeyPressed()
 
 void cLuxInputHandler::Update(float afTimeStep)
 {
-	UpdateLatestKeyPressed();
+	UpdateLatestKeyPressed(afTimeStep);
 
 	///////////////////////////////////
 	// Update input for current state
@@ -704,6 +720,7 @@ void cLuxInputHandler::AppDeviceWasPlugged()
 void cLuxInputHandler::AppDeviceWasRemoved()
 {
 	SetUpGamepad();
+	if(IsGamepadPresent() == false) mActiveDevice.GamepadRemoved();
 }
 #endif
 
@@ -1031,7 +1048,7 @@ void cLuxInputHandler::UpdateScriptPlayerInput()
 #ifdef USE_GAMEPAD
 	if(mpPad == NULL) return;
 	auto sendFromPad = [this](int alType, const cVector3f& avAmount) {
-		mbAnalogueFromPad = mbGamepadUsedLast = true;
+		mbAnalogueFromPad = true;
 		mpPlayer->OnAnalogInput(alType, avAmount);
 	};
 	const cVector3f vLeftStick(mpPad->GetAxisValue(eGamepadAxis_LeftX), mpPad->GetAxisValue(eGamepadAxis_LeftY), 0);

@@ -38,7 +38,8 @@ project "Newton"
     }
 
     filter "system:windows"
-        defines { "_NEWTON_USE_LIB=1", "_WIN_64_VER" }
+        -- Newton.h: neither dllexport nor dllimport, this is a static library.
+        defines { "_NEWTON_STATIC_LIB", "_WIN_64_VER" }
         disablewarnings { "4312" }
     filter "system:linux"
         defines { "_LINUX_VER", "_LINUX_VER_64" }

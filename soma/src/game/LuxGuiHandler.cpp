@@ -10,8 +10,10 @@
 #include "gui/Gui.h"
 #include "gui/GuiSet.h"
 #include "graphics/Graphics.h"
+#include "input/Gamepad.h"
 #include "LuxEntity.h"
 #include "LuxGuiScreen.h"
+#include "LuxInputHandler.h"
 #include "LuxScreenLightPass.h"
 #include "LuxPlayer.h"
 
@@ -19,7 +21,7 @@
 cLuxGuiHandler* gpGuiHandler = NULL;
 
 namespace {
-	// Native input feeding each eImGuiAction. Retail does this in script
+	// The keys feeding each eImGuiAction, PollActions adds the controller. Retail does this in script
 	// (cScrGuiHandler::UpdateDefaultInput) through eAction_Menu* actions,
 	// which this port does not map.
 	struct cActionKeys { eImGuiAction mAction; eKey mKey1; eKey mKey2; };
@@ -31,6 +33,7 @@ namespace {
 		{ eImGuiAction_Left,	eKey_Left,		eKey_A },
 		{ eImGuiAction_Right,	eKey_Right,		eKey_D },
 	};
+	const size_t kActionNum = sizeof(gvActionKeys) / sizeof(gvActionKeys[0]);
 	const int kMouseLeft = 15; // mbPrevDown slot for the mouse button
 	// Where retail puts a prop screen's mouse when it is not on the screen.
 	const cVector2f gvMouseOffScreen(-100.0f, -100.0f);
@@ -45,6 +48,7 @@ cLuxGuiHandler::cLuxGuiHandler() : iLuxUpdateable("LuxGuiHandler"),
 {
 	gpGuiHandler = this;
 	for(bool& b : mbPrevDown) b = false;
+	for(bool& b : mbDown) b = false;
 
 	mpGameHudImGui = hplNew(cImGui, ("GameHud", Interface<cEngine>::Get()->GetGui(), Interface<cLuxBase>::Get()->mpGameHudSet, Interface<cEngine>::Get()->GetResources()));
 	mpGameHudImGui->SetShowMouseAutomatically(false);
@@ -393,7 +397,7 @@ void cLuxGuiHandler::RunPropGuis(float afFrameTime)
 			mpCurrentImGui = pImGui;
 			pMap->RunScriptPropGui(sFunction, pEntity->GetName(), fTimeStep);
 			// The cursor of a focused screen is drawn on the screen itself.
-			if(bFocused && mbShowMouse && mpInputFocusImGui == pImGui)
+			if(bFocused && ShouldDrawMouse() && mpInputFocusImGui == pImGui)
 			{
 				pImGui->SetShowMouse(true);
 				pImGui->DoMouse(cImGuiGfx());
@@ -428,7 +432,13 @@ void cLuxGuiHandler::SetGameHudInputFocus(bool abX)
 
 void cLuxGuiHandler::SetImGuiInputFocus(cImGui* apImGui, bool abShowMouse)
 {
-	if(apImGui != mpInputFocusImGui) mpPrevInputFocusImGui = mpInputFocusImGui;
+	if(apImGui != mpInputFocusImGui)
+	{
+		mpPrevInputFocusImGui = mpInputFocusImGui;
+		// What is held already, such as the trigger that opened a terminal, is no press in it.
+		PollActions();
+		for(size_t i = 0; i < kActionNum; ++i) mbPrevDown[i] = mbDown[i];
+	}
 	mpInputFocusImGui = apImGui;
 	mbShowMouse = apImGui != NULL && abShowMouse;
 }
@@ -449,10 +459,53 @@ void cLuxGuiHandler::SetDefaultData(cImGui* apImGui)
 
 //-----------------------------------------------------------------------
 
+void cLuxGuiHandler::PollActions()
+{
+	iKeyboard* pKeyboard = Interface<cEngine>::Get()->GetInput()->GetKeyboard();
+	iGamepad* pPad = NULL;
+#ifdef USE_GAMEPAD
+	cLuxInputHandler* pInputHandler = Interface<cLuxBase>::Get()->mpInputHandler;
+	if(pInputHandler) pPad = pInputHandler->GetGamepad();
+#endif
+	if(pPad) mMenuStick.Update(pPad->GetAxisValue(eGamepadAxis_LeftX), pPad->GetAxisValue(eGamepadAxis_LeftY));
+	else mMenuStick = cLuxMenuStick();
+
+	for(size_t i = 0; i < kActionNum; ++i)
+	{
+		const cActionKeys& keys = gvActionKeys[i];
+		mbDown[i] = pKeyboard->KeyIsDown(keys.mKey1) || pKeyboard->KeyIsDown(keys.mKey2);
+		if(pPad == NULL) continue;
+		// Retail's bindings (LuxGamepadMapping.h); moving with the stick is an addition.
+		bool bPad = false;
+		switch(keys.mAction)
+		{
+		case eImGuiAction_Confirm:	bPad = pPad->ButtonIsDown(eGamepadButton_A) || pPad->GetAxisValue(eGamepadAxis_RightTrigger) >= 0.5f; break;
+		case eImGuiAction_Cancel:	bPad = pPad->ButtonIsDown(eGamepadButton_B); break;
+		case eImGuiAction_Up:		bPad = pPad->ButtonIsDown(eGamepadButton_DpadUp) || mMenuStick.GetY() < 0; break;
+		case eImGuiAction_Down:		bPad = pPad->ButtonIsDown(eGamepadButton_DpadDown) || mMenuStick.GetY() > 0; break;
+		case eImGuiAction_Left:		bPad = pPad->ButtonIsDown(eGamepadButton_DpadLeft) || mMenuStick.GetX() < 0; break;
+		case eImGuiAction_Right:	bPad = pPad->ButtonIsDown(eGamepadButton_DpadRight) || mMenuStick.GetX() > 0; break;
+		default: break;
+		}
+		mbDown[i] = mbDown[i] || bPad;
+	}
+}
+
+bool cLuxGuiHandler::ShouldDrawMouse()
+{
+	if(mbShowMouse == false) return false;
+#ifdef USE_GAMEPAD
+	cLuxInputHandler* pInputHandler = Interface<cLuxBase>::Get()->mpInputHandler;
+	if(pInputHandler && pInputHandler->IsGamepadActive()) return false;
+#endif
+	return true;
+}
+
+//-----------------------------------------------------------------------
+
 void cLuxGuiHandler::SendInput(cImGui* apImGui, const cVector2f* apVirtualPos, const cVector2f& avVirtualRel)
 {
 	cInput* pInput = Interface<cEngine>::Get()->GetInput();
-	iKeyboard* pKeyboard = pInput->GetKeyboard();
 	iMouse* pMouse = pInput->GetMouse();
 
 	if(apVirtualPos)
@@ -472,12 +525,11 @@ void cLuxGuiHandler::SendInput(cImGui* apImGui, const cVector2f* apVirtualPos, c
 		apImGui->SendMouseVirtualPosition(vPos, vRelPos);
 	}
 
-	for(size_t i = 0; i < sizeof(gvActionKeys) / sizeof(gvActionKeys[0]); ++i)
+	PollActions();
+	for(size_t i = 0; i < kActionNum; ++i)
 	{
-		const cActionKeys& keys = gvActionKeys[i];
-		bool bDown = pKeyboard->KeyIsDown(keys.mKey1) || pKeyboard->KeyIsDown(keys.mKey2);
-		apImGui->SendAction(keys.mAction, bDown, bDown && !mbPrevDown[i]);
-		mbPrevDown[i] = bDown;
+		apImGui->SendAction(gvActionKeys[i].mAction, mbDown[i], mbDown[i] && !mbPrevDown[i]);
+		mbPrevDown[i] = mbDown[i];
 	}
 
 	bool bMouseDown = pMouse->ButtonIsDown(eMouseButton_Left);
@@ -534,7 +586,7 @@ void cLuxGuiHandler::Update(float afTimeStep)
 	cLuxMap* pMap = Interface<cLuxBase>::Get()->mpMapHandler ? Interface<cLuxBase>::Get()->mpMapHandler->GetCurrentMap() : NULL;
 	if(pMap) pMap->RunScriptOnGui(afTimeStep);
 
-	if(pFocus && mbShowMouse && !bFocusIsProp)
+	if(pFocus && ShouldDrawMouse() && !bFocusIsProp)
 	{
 		pFocus->SetShowMouse(true);
 		pFocus->DoMouse(cImGuiGfx());

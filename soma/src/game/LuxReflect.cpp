@@ -152,7 +152,9 @@ void cLuxInputHandler::Reflect(IReflection& context) {
   binding.Method<&cLuxInputHandler::GetGamepadWasLastDeviceUsed>("bool GetGamepadWasLastDeviceUsed()");
   binding.Method<&cLuxInputHandler::WasAnalogueInputFromPad>("bool WasAnalogueInputFromPad()");
 #ifdef USE_GAMEPAD
-  binding.Method<&cLuxInputHandler::IsGamepadPresent>("bool IsGamepadConnected()");
+  // Retail answers for any connected gamepad. The scripts only ask to show the menus'
+  // button icons, which are for the player holding one.
+  binding.Method<&cLuxInputHandler::IsGamepadActive>("bool IsGamepadConnected()");
 #endif
   // The controller page of the options menu.
   binding.Adapter<[](cLuxInputHandler*, const tString&, const tString& preset, const tString& control, tString& actions) {

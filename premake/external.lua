@@ -331,7 +331,9 @@ function link_sdl3(runtime_context)
     }
     filter "system:linux"
         libdirs { EXT_ROOT .. "/" .. SDL3_PROJECT .. "/%{cfg.buildcfg}" }
-        links { "SDL3" }
+        -- By file name: links { "SDL3" } would resolve to the SDL3 wrapper project
+        -- above, which premake drops from the link line.
+        links { ":libSDL3.so" }
     filter "system:windows"
         -- Support both single-config generators (Ninja, archive in the build
         -- root) and multi-config generators (Visual Studio, config subdir).

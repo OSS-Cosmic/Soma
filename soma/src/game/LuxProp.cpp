@@ -28,6 +28,7 @@
 #include "LuxEntityScript.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "graphics/DebugDraw.h"
 
@@ -43,6 +44,19 @@
 //////////////////////////////////////////////////////////////////////////
 // LOADER
 //////////////////////////////////////////////////////////////////////////
+
+//-----------------------------------------------------------------------
+
+static cColor ScaleRgb(const cColor& aColor, float afMul)
+{
+	return cColor(aColor.r*afMul, aColor.g*afMul, aColor.b*afMul, aColor.a);
+}
+
+// The effect brightness as a factor on a colour the renderer squares.
+static float SquaredColorMul(float afBrightness)
+{
+	return std::sqrt(afBrightness);
+}
 
 //-----------------------------------------------------------------------
 
@@ -250,9 +264,12 @@ void iLuxPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMatrixf 
 		{
 			const cColor effectColor = apInstanceVars->GetVarColor("EffectColorMul", cColor(1,1));
 			const float fEffectBrightness = cMath::Max(apInstanceVars->GetVarFloat("EffectBrightnessMul", 1.0f), 0.0f);
+			// Retail (cLuxPropLoader::AfterLoad, 0xa36506) multiplies the colour into
+			// each light's DiffuseColor and the brightness into its Brightness. A
+			// brightness of 0 counts as a black colour here.
+			pProp->mfEffectBrightnessMul = fEffectBrightness > 0 ? fEffectBrightness : 1.0f;
 			// Not SetEffectBaseColor: as in retail, the loader's tint leaves the mesh illumination alone.
-			pProp->mEffectBaseColor = cColor(effectColor.r * fEffectBrightness, effectColor.g * fEffectBrightness,
-											 effectColor.b * fEffectBrightness, effectColor.a);
+			pProp->mEffectBaseColor = fEffectBrightness > 0 ? effectColor : cColor(0, 0, 0, effectColor.a);
 			// A coloured tint recolours the lights as well (red emergency lamps in
 			// 05_01_phi_inside). A black one on a glowing lamp only hides the halos:
 			// that lamp keeps its light (see EffectLightOnColor). With IllumBrightness
@@ -795,7 +812,7 @@ void iLuxProp::SetEffectsActive(bool abActive, bool abFadeAndPlaySounds)
 			cParticleSystem *pPS = mpWorld->CreateParticleSystem(pPSData->msName, pPSData->msDataName,1);
 			if(pPS)
 			{
-				pPS->SetColor(pPSData->mColor * mEffectBaseColor);
+				pPS->SetColor(pPSData->mColor * ScaleRgb(mEffectBaseColor, SquaredColorMul(mfEffectBrightnessMul)));
 				pPS->SetBrightness(pPSData->mfBrightness);
 				pPS->SetMatrix(pPSData->m_mtxLocalTransform);
 				if(pPSData->mpParent) pPSData->mpParent->AddChild(pPS);
@@ -1525,9 +1542,17 @@ static cColor TintLightColor(const cColor& aBase, const cColor& aEffect)
 // in 01_02_upsilon_inside) to drop their halos while keeping the light, so it
 // must not black the light out; a coloured tint (lamp_lower_special_lowpower_*
 // in 05_01_phi_inside, 1.5 0 0) is meant to recolour it.
-cColor iLuxProp::EffectLightOnColor(const cColor& aBase) const
+cColor iLuxProp::EffectLightOnColor(iLight *apLight, const cColor& aBase) const
 {
-	return (mbEffectColorTintsIllum || mbEffectColorTintsLights) ? TintLightColor(aBase, mEffectBaseColor) : aBase;
+	if(mbEffectColorTintsIllum==false && mbEffectColorTintsLights==false) return aBase;
+
+	// Retail point and spot lights square the colour (RetailLightColor), so the
+	// linear brightness goes in as its root. Area lights have no retail
+	// counterpart and keep the brightness as a plain colour factor.
+	const eLightType type = apLight->GetLightType();
+	const bool bSquared = type == eLightType_Point || type == eLightType_Spot;
+	const float fMul = bSquared ? SquaredColorMul(mfEffectBrightnessMul) : mfEffectBrightnessMul;
+	return TintLightColor(aBase, ScaleRgb(mEffectBaseColor, fMul));
 }
 
 //-----------------------------------------------------------------------
@@ -1559,7 +1584,7 @@ void iLuxProp::SetupEffectData()
 		cLuxProp_LightData lightData;
 
 		lightData.mBaseOnColor = pLight->GetDiffuseColor();
-		lightData.mOnColor = EffectLightOnColor(lightData.mBaseOnColor);
+		lightData.mOnColor = EffectLightOnColor(pLight, lightData.mBaseOnColor);
 		// Legacy radius or ray-traced intensity, whichever the light animates.
 		lightData.mfOnRadius = pLight->GetIntensity();
 		lightData.mbFlickering = pLight->GetFlickerActive();
@@ -1578,7 +1603,7 @@ void iLuxProp::SetupEffectData()
 		cLuxProp_BillboardData bbData;
 
 		bbData.mBaseOnColor = pBillboard->GetColor();
-		bbData.mOnColor = bbData.mBaseOnColor * mEffectBaseColor;
+		bbData.mOnColor = bbData.mBaseOnColor * ScaleRgb(mEffectBaseColor, mfEffectBrightnessMul);
 
 		mvEffectBillboardData.push_back(bbData);
 	}
@@ -1634,10 +1659,10 @@ void iLuxProp::ApplyEffectBaseColor()
 	for(size_t i=0; i<mvLights.size() && i<mvEffectLightData.size(); ++i)
 	{
 		cLuxProp_LightData &lightData = mvEffectLightData[i];
-		lightData.mOnColor = EffectLightOnColor(lightData.mBaseOnColor);
-
 		iLight *pLight = mvLights[i];
-		if(pLight==NULL || mbEffectsActive==false) continue;
+		if(pLight==NULL) continue;
+		lightData.mOnColor = EffectLightOnColor(pLight, lightData.mBaseOnColor);
+		if(mbEffectsActive==false) continue;
 		if(pLight->IsFading())
 		{
 			const float fRemaining = mfEffectsOnTime * (1.0f - pLight->GetFadeProgress());
@@ -1663,17 +1688,17 @@ void iLuxProp::ApplyEffectBaseColor()
 	for(size_t i=0; i<mvBillboards.size() && i<mvEffectBillboardData.size(); ++i)
 	{
 		cLuxProp_BillboardData &bbData = mvEffectBillboardData[i];
-		bbData.mOnColor = bbData.mBaseOnColor * mEffectBaseColor;
+		bbData.mOnColor = bbData.mBaseOnColor * ScaleRgb(mEffectBaseColor, mfEffectBrightnessMul);
 		if(mvBillboards[i]) mvBillboards[i]->SetColor(bbData.mOnColor * mfEffectsAlpha);
 	}
-	for(cLensFlare *pFlare : mvLensFlares) pFlare->SetEffectColor(mEffectBaseColor * mfEffectsAlpha);
+	for(cLensFlare *pFlare : mvLensFlares) pFlare->SetEffectColor(ScaleRgb(mEffectBaseColor, mfEffectBrightnessMul) * mfEffectsAlpha);
 
 	/////////////////////
 	// Particle systems
 	for(size_t i=0; i<mvParticleSystems.size(); ++i)
 	{
 		if(mvParticleSystems[i] && i<mvEffectPSData.size())
-			mvParticleSystems[i]->SetColor(mvEffectPSData[i].mColor * mEffectBaseColor);
+			mvParticleSystems[i]->SetColor(mvEffectPSData[i].mColor * ScaleRgb(mEffectBaseColor, SquaredColorMul(mfEffectBrightnessMul)));
 	}
 }
 
@@ -1722,7 +1747,7 @@ void iLuxProp::UpdateEffectFading(float afTimeStep)
 
 		pBillboard->SetColor(mvEffectBillboardData[i].mOnColor * mfEffectsAlpha);
 	}
-	for(cLensFlare *pFlare : mvLensFlares) pFlare->SetEffectColor(mEffectBaseColor * mfEffectsAlpha);
+	for(cLensFlare *pFlare : mvLensFlares) pFlare->SetEffectColor(ScaleRgb(mEffectBaseColor, mfEffectBrightnessMul) * mfEffectsAlpha);
 
 	/////////////////////
 	// Mesh illumination alpha
@@ -2609,6 +2634,7 @@ kSerializeVar(mbEffectsActive, eSerializeType_Bool)
 kSerializeVar(mfEffectsAlpha, eSerializeType_Float32)
 kSerializeVar(mEffectBaseColor, eSerializeType_Color)
 kSerializeVar(mbEffectColorTintsIllum, eSerializeType_Bool)
+kSerializeVar(mbEffectBrightnessSeparate, eSerializeType_Bool)
 
 kSerializeVar(mbStaticPhysics, eSerializeType_Bool)
 
@@ -2728,6 +2754,7 @@ void iLuxProp::SaveToSaveData(iLuxEntity_SaveData* apSaveData)
 	kCopyToVar(pData, mfEffectsAlpha);
 	kCopyToVar(pData, mEffectBaseColor);
 	kCopyToVar(pData, mbEffectColorTintsIllum);
+	pData->mbEffectBrightnessSeparate = true;
 
 	kCopyToVar(pData, mbStaticPhysics);
 
@@ -2870,6 +2897,8 @@ void iLuxProp::LoadFromSaveData(iLuxEntity_SaveData* apSaveData)
 	mfEffectBaseColorFadeTime = 0;
 	kCopyFromVar(pData, mEffectBaseColor);
 	kCopyFromVar(pData, mbEffectColorTintsIllum);
+	if(pData->mbEffectBrightnessSeparate==false && mbEffectColorTintsIllum==false)
+		mEffectBaseColor = ScaleRgb(mEffectBaseColor, 1.0f / mfEffectBrightnessMul);
 	ApplyEffectBaseColor();
 
 	SetStaticPhysics(pData->mbStaticPhysics);

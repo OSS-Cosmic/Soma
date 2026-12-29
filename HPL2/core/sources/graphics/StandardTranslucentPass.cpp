@@ -246,6 +246,8 @@ bool cStandardTranslucentPass::Prepare(
   }
 
   const hash_t paneSalt = targets.slotSalt;
+  const cMatrixf viewProj =
+      cMath::MatrixMul(frustum->GetProjectionMatrix(), frustum->GetViewMatrix());
   for (iRenderable *object : meshes) {
     // Legacy RendererDeferred skips a translucent whose viewport update fails.
     if (!object->UpdateGraphicsForViewport(frustum, 0.0f))
@@ -290,6 +292,11 @@ bool cStandardTranslucentPass::Prepare(
     DrawItem item{object, material, materialId, slot, refractive, held};
     item.knownHidden = knownHidden;
     item.displaced = objectData.forceFieldConfig.z > 0.0f;
+    if (cBoundingVolume *bounds = object->GetBoundingVolume();
+        bounds && !item.displaced)
+      item.footprint = ProjectTranslucentBounds(
+          viewProj.v, bounds->GetMin().v, bounds->GetMax().v, targets.width,
+          targets.height);
     out.items.push_back(item);
   }
   if (out.items.empty())
@@ -541,8 +548,11 @@ bool cStandardTranslucentPass::Record(
     iRenderable *object = item.object;
     cMaterial *material = item.material;
     const bool refractive = item.refractive;
+    const RefractionBlend refraction =
+        refractive ? RefractionBlend::Compose : RefractionBlend::None;
     const bool needCopy =
-        refractive && (forceFullCopy || sceneCopy.NeedsBase()) &&
+        refractive &&
+        (forceFullCopy || sceneCopy.NeedsCopy(item.footprint, refraction)) &&
         // Behind a wall, as far as we know. It is still submitted, so it shows
         // at once if that changed; until the next results it then refracts the
         // copy as it is, which must at least hold this frame's scene.
@@ -553,8 +563,7 @@ bool cStandardTranslucentPass::Record(
       ++mpGraphics->translucentCounts.refractionSkipped;
     if (needCopy) {
       // The rendering scope must be closed for the copy, which costs a tile
-      // GPU a full store and load. Once per frame: the copy only says how
-      // refraction changes the background, which blending itself supplies.
+      // GPU a full store and load. RefractionCopyTracker says when.
       profiler->endScope(cmd);
       endScope();
       profiler->beginScope(cmd, "translucent.refractionCopy");
@@ -663,6 +672,8 @@ bool cStandardTranslucentPass::Record(
     // on top of the blended surface.
     if (!refractive && material->GetImage(eMaterialTexture_CubeMap))
       drawWith(eMaterialBlendMode_Add, true);
+    if (!item.knownHidden)
+      sceneCopy.Drew(item.footprint, refraction);
   }
   profiler->endScope(cmd);
   TracyPlot("translucent.items", int64_t(p.items.size()));

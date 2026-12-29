@@ -453,21 +453,6 @@ void cEntityWrapperEntity::OnSetVar(const tWString& asName, const tWString& asVa
 		bUpdateEnt = true;
 		pEnt->SetCastShadows(bValue);
 	}
-	if(pAffectLights && asName==pAffectLights->GetName())
-	{
-		bUpdateEnt = true;
-		pEnt->SetLightsActive(bValue);
-	}
-	if(pAffectParticles && asName==pAffectParticles->GetName())
-	{
-		bUpdateEnt = true;
-		pEnt->SetParticlesActive(bValue);
-	}
-	if(pAffectBillboards && asName==pAffectBillboards->GetName())
-	{
-		bUpdateEnt = true;
-		pEnt->SetBillboardsActive(bValue);
-	}
 	// Most SOMA types have no EntityTypes.cfg type, so no linked var: go by name.
 	if(asName==(pIsAffectedByDecal ? pIsAffectedByDecal->GetName() : tWString(_W("IsAffectedByDecal"))))
 	{
@@ -475,15 +460,31 @@ void cEntityWrapperEntity::OnSetVar(const tWString& asName, const tWString& asVa
 		ApplyDecalReceiver();
 	}
 
-	// SOMA lamps (Prop_Lamp) have no EntityTypes.cfg type, so no linked
-	// AffectLightsVar: preview "Lit" here as the game does (LuxProp_Lamp
-	// SetLit): an unlit lamp shows no lights, glow, particles or billboards.
-	if(pAffectLights==NULL && asName==_W("Lit") && pEnt && pEnt->GetLights().empty()==false)
+	// Lights, particles and billboards show as at game start. Their variable is
+	// the type's linked one; SOMA lamps (Prop_Lamp) have no EntityTypes.cfg type,
+	// so "Lit" goes by name (LuxProp_Lamp SetLit). "EffectsActive" switches them
+	// off on any prop (iLuxProp::SetEffectsActive).
+	auto IsLinked = [&](iEditorVar* apVar) { return apVar && asName==apVar->GetName(); };
+	const bool bLitByName = pAffectLights==NULL && pEnt && pEnt->GetLights().empty()==false;
+	if(pEnt && (asName==_W("EffectsActive") || (bLitByName && asName==_W("Lit")) ||
+				IsLinked(pAffectLights) || IsLinked(pAffectParticles) || IsLinked(pAffectBillboards)))
 	{
+		auto IsOn = [&](const tWString& asVar)
+		{
+			tWString sVar;
+			return mpClass==NULL || mpClass->GetVarValue(asVar, sVar)==false ||
+				cString::ToBool(cString::To8Char(sVar).c_str(), true);
+		};
+		const bool bEffects = IsOn(_W("EffectsActive"));
+		auto IsShown = [&](iEditorVar* apVar)
+		{
+			if(apVar) return bEffects && IsOn(apVar->GetName());
+			return bEffects && (bLitByName==false || IsOn(_W("Lit")));
+		};
 		bUpdateEnt = true;
-		pEnt->SetLightsActive(bValue);
-		pEnt->SetParticlesActive(bValue);
-		pEnt->SetBillboardsActive(bValue);
+		pEnt->SetLightsActive(IsShown(pAffectLights));
+		pEnt->SetParticlesActive(IsShown(pAffectParticles));
+		pEnt->SetBillboardsActive(IsShown(pAffectBillboards));
 	}
 
 	if(asName==_W("ColorMul") || asName==_W("IllumColor") || asName==_W("IllumBrightness") ||
@@ -553,8 +554,7 @@ void cEntityWrapperEntity::ApplyMeshTints()
 		const bool bEffectBrightness = mpClass->GetVarValue(_W("EffectBrightnessMul"), sEffectBrightness);
 		const cColor effectColor = bEffectColor ? cString::ToColor(cString::To8Char(sEffectColor).c_str(), cColor(1,1)) : cColor(1,1);
 		const float fEffectBrightness = bEffectBrightness ? cMath::Max(cString::ToFloat(cString::To8Char(sEffectBrightness).c_str(), 1.0f), 0.0f) : 1.0f;
-		pAgg->SetEffectColor(cColor(effectColor.r*fEffectBrightness, effectColor.g*fEffectBrightness,
-									effectColor.b*fEffectBrightness, effectColor.a));
+		pAgg->SetEffectColor(effectColor, fEffectBrightness);
 	}
 }
 

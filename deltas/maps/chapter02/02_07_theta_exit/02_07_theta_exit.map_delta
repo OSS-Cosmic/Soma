@@ -1,0 +1,882 @@
+<MapDelta Version="1" Target="maps/chapter02/02_07_theta_exit/02_07_theta_exit.hpm">
+    <Remove Category="Entities" ID="268436017" Name="PointLight_32" />
+    <Remove Category="Entities" ID="268436019" Name="PointLight_33" />
+    <Remove Category="Entities" ID="268439101" Name="PointLight_53" />
+    <Remove Category="Entities" ID="268439102" Name="SpotLight_35" />
+    <Remove Category="Entities" ID="268439103" Name="SpotLight_36" />
+    <Remove Category="Entities" ID="268439104" Name="PointLight_54" />
+    <Remove Category="Entities" ID="268439126" Name="SpotLight_37" />
+    <Remove Category="Entities" ID="268439127" Name="PointLight_55" />
+    <Remove Category="Entities" ID="268439158" Name="PointLight_56" />
+    <Remove Category="Entities" ID="268439161" Name="SpotLight_39" />
+    <Remove Category="Entities" ID="268439226" Name="PointLight_60" />
+    <Remove Category="Entities" ID="268439227" Name="PointLight_61" />
+    <Remove Category="Entities" ID="268439249" Name="PointLight_62" />
+    <Remove Category="Entities" ID="268439250" Name="PointLight_63" />
+    <Remove Category="Entities" ID="268439251" Name="PointLight_64" />
+    <Remove Category="Entities" ID="268439252" Name="PointLight_65" />
+    <Remove Category="Entities" ID="268439254" Name="PointLight_66" />
+    <Remove Category="Entities" ID="268439255" Name="PointLight_67" />
+    <Remove Category="Entities" ID="268439256" Name="PointLight_68" />
+    <Remove Category="Entities" ID="268439300" Name="PointLight_69" />
+    <Remove Category="Entities" ID="268439330" Name="PointLight_70" />
+    <Remove Category="Entities" ID="268439331" Name="SpotLight_44" />
+    <Remove Category="Entities" ID="268439336" Name="SpotLight_45" />
+    <Remove Category="Entities" ID="268439473" Name="PointLight_77" />
+    <Remove Category="Entities" ID="268439474" Name="PointLight_78" />
+    <Remove Category="Entities" ID="268440721" Name="PointLight_108" />
+    <Remove Category="Entities" ID="268440722" Name="PointLight_109" />
+    <Remove Category="Entities" ID="268440723" Name="PointLight_110" />
+    <Remove Category="Entities" ID="268440737" Name="PointLight_111" />
+    <Remove Category="Entities" ID="268440885" Name="PointLight_112" />
+    <Remove Category="Entities" ID="268441297" Name="PointLight_79" />
+    <Remove Category="Entities" ID="268441368" Name="PointLight_80" />
+    <Remove Category="Entities" ID="268441369" Name="PointLight_81" />
+    <Remove Category="Entities" ID="268445958" Name="PointLight_97" />
+    <Remove Category="Entities" ID="268445959" Name="PointLight_98" />
+    <Remove Category="Entities" ID="268445969" Name="PointLight_114" />
+    <Remove Category="Entities" ID="268445970" Name="PointLight_115" />
+    <Remove Category="Entities" ID="268445971" Name="PointLight_116" />
+    <Remove Category="Entities" ID="268445972" Name="PointLight_117" />
+    <Remove Category="Entities" ID="268445973" Name="PointLight_118" />
+    <Remove Category="Entities" ID="268445974" Name="PointLight_119" />
+    <Remove Category="Entities" ID="268445975" Name="PointLight_120" />
+    <Remove Category="Entities" ID="268445976" Name="PointLight_121" />
+    <Remove Category="Entities" ID="268445977" Name="PointLight_122" />
+    <Remove Category="Entities" ID="268445978" Name="PointLight_123" />
+    <Remove Category="Entities" ID="268445979" Name="PointLight_124" />
+    <Remove Category="Entities" ID="268445980" Name="PointLight_125" />
+    <Remove Category="Entities" ID="268445981" Name="PointLight_126" />
+    <Remove Category="Entities" ID="268445982" Name="PointLight_127" />
+    <Remove Category="Entities" ID="268445983" Name="PointLight_128" />
+    <Remove Category="Entities" ID="268445984" Name="PointLight_129" />
+    <Remove Category="Entities" ID="268445985" Name="PointLight_130" />
+    <Remove Category="Entities" ID="268445986" Name="PointLight_131" />
+    <Remove Category="Entities" ID="268446064" Name="PointLight_71" />
+    <Remove Category="Entities" ID="268446065" Name="PointLight_72" />
+    <Remove Category="Entities" ID="268446078" Name="PointLight_133" />
+    <Remove Category="Entities" ID="268447454" Name="SpotLight_2" />
+    <Remove Category="Entities" ID="268448567" Name="startroom_light_2" />
+    <Remove Category="Entities" ID="268448568" Name="PointLight_11" />
+    <Remove Category="Entities" ID="268448570" Name="startroom_light_3" />
+    <Remove Category="Entities" ID="268448571" Name="PointLight_12" />
+    <Remove Category="Entities" ID="268448598" Name="auxpowerroom_light1" />
+    <Remove Category="Entities" ID="268448599" Name="PointLight_14" />
+    <Remove Category="Entities" ID="268448623" Name="PointLight_15_(Conflict_Present)" />
+    <Remove Category="Entities" ID="268448624" Name="startroom_light_6" />
+    <Remove Category="Entities" ID="268448638" Name="startroom_light_7" />
+    <Remove Category="Entities" ID="268448639" Name="PointLight_17" />
+    <Remove Category="Entities" ID="268448649" Name="startroom_light_8" />
+    <Remove Category="Entities" ID="268448651" Name="PointLight_100" />
+    <Remove Category="Entities" ID="268448653" Name="PointLight_22" />
+    <Remove Category="Entities" ID="268448654" Name="startroom_light_9" />
+    <Remove Category="Entities" ID="268448656" Name="PointLight_25" />
+    <Remove Category="Entities" ID="268448666" Name="startroom_light_10" />
+    <Remove Category="Entities" ID="268448674" Name="startroom_light_11" />
+    <Remove Category="Entities" ID="268448676" Name="PointLight_28" />
+    <Remove Category="Entities" ID="268449112" Name="PointLight_38" />
+    <Remove Category="Entities" ID="268449113" Name="SpotLight_3" />
+    <Remove Category="Entities" ID="268450057" Name="SpotLight_66" />
+    <Remove Category="Entities" ID="268450058" Name="SpotLight_67" />
+    <Remove Category="Entities" ID="268450059" Name="SpotLight_68" />
+    <Remove Category="Entities" ID="268450068" Name="PointLight_48" />
+    <Remove Category="Entities" ID="268450069" Name="PointLight_49" />
+    <Remove Category="Entities" ID="268450070" Name="PointLight_50" />
+    <Remove Category="Entities" ID="268450074" Name="PointLight_59" />
+    <Remove Category="Entities" ID="268450075" Name="PointLight_139" />
+    <Remove Category="Entities" ID="268450080" Name="PointLight_144" />
+    <Remove Category="Entities" ID="268450081" Name="PointLight_145" />
+    <Remove Category="Entities" ID="268450085" Name="BoxLight_1" />
+    <Remove Category="Entities" ID="268450148" Name="SpotLight_71" />
+    <Remove Category="Entities" ID="268450150" Name="PointLight_151" />
+    <Remove Category="Entities" ID="268450151" Name="SpotLight_72" />
+    <Remove Category="Entities" ID="268450195" Name="SpotLight_76" />
+    <Remove Category="Entities" ID="268450343" Name="BoxLight_2" />
+    <Remove Category="Entities" ID="268450557" Name="BoxLight_3" />
+    <Remove Category="Entities" ID="268450560" Name="BoxLight_5" />
+    <Remove Category="Entities" ID="268450561" Name="BoxLight_6" />
+    <Remove Category="Entities" ID="268450562" Name="BoxLight_7" />
+    <Remove Category="Entities" ID="268450564" Name="BoxLight_9" />
+    <Remove Category="Entities" ID="268450565" Name="PointLight_166" />
+    <Remove Category="Entities" ID="268450566" Name="BoxLight_10" />
+    <Remove Category="Entities" ID="268450567" Name="BoxLight_11" />
+    <Remove Category="Entities" ID="268450568" Name="BoxLight_12" />
+    <Remove Category="Entities" ID="268450569" Name="BoxLight_13" />
+    <Remove Category="Entities" ID="268450572" Name="PointLight_167" />
+    <Remove Category="Entities" ID="268450573" Name="BoxLight_14" />
+    <Remove Category="Entities" ID="268450574" Name="BoxLight_15" />
+    <Remove Category="Entities" ID="268450575" Name="BoxLight_16" />
+    <Remove Category="Entities" ID="268450751" Name="BoxLight_8" />
+    <Remove Category="Entities" ID="268450752" Name="BoxLight_17" />
+    <Remove Category="Entities" ID="268450753" Name="BoxLight_18" />
+    <Remove Category="Entities" ID="268450754" Name="BoxLight_19" />
+    <Remove Category="Entities" ID="268450755" Name="BoxLight_20" />
+    <Remove Category="Entities" ID="268450756" Name="BoxLight_21" />
+    <Remove Category="Entities" ID="268450757" Name="BoxLight_22" />
+    <Remove Category="Entities" ID="268450758" Name="BoxLight_23" />
+    <Remove Category="Entities" ID="268450759" Name="BoxLight_24" />
+    <Remove Category="Entities" ID="268450760" Name="BoxLight_25" />
+    <Remove Category="Entities" ID="268450761" Name="BoxLight_26" />
+    <Remove Category="Entities" ID="268450762" Name="BoxLight_27" />
+    <Remove Category="Entities" ID="268450763" Name="BoxLight_28" />
+    <Remove Category="Entities" ID="268450764" Name="BoxLight_29" />
+    <Remove Category="Entities" ID="268450765" Name="BoxLight_30" />
+    <Remove Category="Entities" ID="268450766" Name="BoxLight_31" />
+    <Remove Category="Entities" ID="268450769" Name="BoxLight_34" />
+    <Remove Category="Entities" ID="268450773" Name="BoxLight_38" />
+    <Remove Category="Entities" ID="268450783" Name="BoxLight_40" />
+    <Remove Category="Entities" ID="268450784" Name="BoxLight_41" />
+    <Remove Category="Entities" ID="268450786" Name="BoxLight_32" />
+    <Remove Category="Entities" ID="268450787" Name="BoxLight_33" />
+    <Remove Category="Entities" ID="268450788" Name="BoxLight_35" />
+    <Remove Category="Entities" ID="268450789" Name="BoxLight_36" />
+    <Remove Category="Entities" ID="268450790" Name="BoxLight_37" />
+    <Remove Category="Entities" ID="268450791" Name="BoxLight_39" />
+    <Remove Category="Entities" ID="268450792" Name="PointLight_172" />
+    <Remove Category="Entities" ID="268450794" Name="BoxLight_42" />
+    <Remove Category="Entities" ID="268450802" Name="BoxLight_4" />
+    <Remove Category="Entities" ID="268450805" Name="BoxLight_43" />
+    <Remove Category="Entities" ID="268450806" Name="BoxLight_44" />
+    <Remove Category="Entities" ID="268450807" Name="BoxLight_45" />
+    <Remove Category="Entities" ID="268450808" Name="BoxLight_46" />
+    <Remove Category="Entities" ID="268450809" Name="BoxLight_47" />
+    <Remove Category="Entities" ID="268450810" Name="BoxLight_48" />
+    <Remove Category="Entities" ID="268450811" Name="BoxLight_49" />
+    <Remove Category="Entities" ID="268450812" Name="BoxLight_50" />
+    <Remove Category="Entities" ID="268450813" Name="BoxLight_51" />
+    <Remove Category="Entities" ID="268450814" Name="BoxLight_52" />
+    <Remove Category="Entities" ID="268450815" Name="BoxLight_53" />
+    <Remove Category="Entities" ID="268450816" Name="BoxLight_54" />
+    <Remove Category="Entities" ID="268450817" Name="BoxLight_55" />
+    <Remove Category="Entities" ID="268450818" Name="BoxLight_56" />
+    <Remove Category="Entities" ID="268450819" Name="BoxLight_57" />
+    <Remove Category="Entities" ID="268450820" Name="BoxLight_58" />
+    <Remove Category="Entities" ID="268450821" Name="BoxLight_59" />
+    <Remove Category="Entities" ID="268450822" Name="BoxLight_60" />
+    <Remove Category="Entities" ID="268450823" Name="BoxLight_61" />
+    <Remove Category="Entities" ID="268450824" Name="BoxLight_62" />
+    <Remove Category="Entities" ID="268450825" Name="BoxLight_63" />
+    <Remove Category="Entities" ID="268450826" Name="BoxLight_64" />
+    <Remove Category="Entities" ID="268450827" Name="BoxLight_65" />
+    <Remove Category="Entities" ID="268450828" Name="BoxLight_66" />
+    <Remove Category="Entities" ID="268450829" Name="BoxLight_67" />
+    <Remove Category="Entities" ID="268450830" Name="BoxLight_68" />
+    <Remove Category="Entities" ID="268450831" Name="BoxLight_69" />
+    <Remove Category="Entities" ID="268450832" Name="BoxLight_70" />
+    <Remove Category="Entities" ID="268450833" Name="BoxLight_71" />
+    <Remove Category="Entities" ID="268450834" Name="BoxLight_72" />
+    <Remove Category="Entities" ID="268450835" Name="BoxLight_73" />
+    <Remove Category="Entities" ID="268450836" Name="BoxLight_74" />
+    <Remove Category="Entities" ID="268450837" Name="BoxLight_75" />
+    <Remove Category="Entities" ID="268450838" Name="BoxLight_76" />
+    <Remove Category="Entities" ID="268450839" Name="BoxLight_77" />
+    <Remove Category="Entities" ID="268450840" Name="BoxLight_78" />
+    <Remove Category="Entities" ID="268450841" Name="BoxLight_79" />
+    <Remove Category="Entities" ID="268450842" Name="BoxLight_80" />
+    <Remove Category="Entities" ID="268450843" Name="BoxLight_81" />
+    <Remove Category="Entities" ID="268450844" Name="BoxLight_82" />
+    <Remove Category="Entities" ID="268450845" Name="BoxLight_83" />
+    <Remove Category="Entities" ID="268450846" Name="BoxLight_84" />
+    <Remove Category="Entities" ID="268450847" Name="BoxLight_85" />
+    <Remove Category="Entities" ID="268450848" Name="BoxLight_86" />
+    <Remove Category="Entities" ID="268450849" Name="BoxLight_87" />
+    <Remove Category="Entities" ID="268450850" Name="BoxLight_88" />
+    <Remove Category="Entities" ID="268450851" Name="BoxLight_89" />
+    <Remove Category="Entities" ID="268450852" Name="BoxLight_90" />
+    <Remove Category="Entities" ID="268450853" Name="BoxLight_91" />
+    <Remove Category="Entities" ID="268450854" Name="BoxLight_92" />
+    <Remove Category="Entities" ID="268450855" Name="BoxLight_93" />
+    <Remove Category="Entities" ID="268450856" Name="BoxLight_94" />
+    <Remove Category="Entities" ID="268450857" Name="BoxLight_95" />
+    <Remove Category="Entities" ID="268450858" Name="BoxLight_96" />
+    <Remove Category="Entities" ID="268450859" Name="BoxLight_97" />
+    <Remove Category="Entities" ID="268450860" Name="BoxLight_98" />
+    <Remove Category="Entities" ID="268450861" Name="BoxLight_99" />
+    <Remove Category="Entities" ID="268450863" Name="BoxLight_100" />
+    <Remove Category="Entities" ID="268450864" Name="BoxLight_101" />
+    <Remove Category="Entities" ID="268450865" Name="BoxLight_102" />
+    <Remove Category="Entities" ID="268450866" Name="BoxLight_103" />
+    <Remove Category="Entities" ID="268450867" Name="BoxLight_104" />
+    <Remove Category="Entities" ID="268450869" Name="BoxLight_105" />
+    <Remove Category="Entities" ID="268450870" Name="BoxLight_106" />
+    <Remove Category="Entities" ID="268450871" Name="BoxLight_107" />
+    <Remove Category="Entities" ID="268450872" Name="BoxLight_108" />
+    <Remove Category="Entities" ID="268450873" Name="BoxLight_109" />
+    <Remove Category="Entities" ID="268450874" Name="BoxLight_110" />
+    <Remove Category="Entities" ID="268450875" Name="BoxLight_111" />
+    <Remove Category="Entities" ID="268450876" Name="BoxLight_112" />
+    <Remove Category="Entities" ID="268450877" Name="BoxLight_113" />
+    <Remove Category="Entities" ID="268450878" Name="BoxLight_114" />
+    <Remove Category="Entities" ID="268450879" Name="BoxLight_115" />
+    <Remove Category="Entities" ID="268450880" Name="BoxLight_116" />
+    <Remove Category="Entities" ID="268450881" Name="BoxLight_117" />
+    <Remove Category="Entities" ID="268450882" Name="BoxLight_118" />
+    <Remove Category="Entities" ID="268450883" Name="BoxLight_119" />
+    <Remove Category="Entities" ID="268450884" Name="BoxLight_120" />
+    <Remove Category="Entities" ID="268450885" Name="BoxLight_121" />
+    <Remove Category="Entities" ID="268450886" Name="BoxLight_122" />
+    <Remove Category="Entities" ID="268450887" Name="BoxLight_123" />
+    <Remove Category="Entities" ID="268450888" Name="BoxLight_124" />
+    <Remove Category="Entities" ID="268450889" Name="BoxLight_125" />
+    <Remove Category="Entities" ID="268450891" Name="BoxLight_127" />
+    <Remove Category="Entities" ID="268450892" Name="BoxLight_128" />
+    <Remove Category="Entities" ID="268450893" Name="BoxLight_129" />
+    <Remove Category="Entities" ID="268450894" Name="BoxLight_130" />
+    <Remove Category="Entities" ID="268450895" Name="BoxLight_131" />
+    <Remove Category="Entities" ID="268450896" Name="BoxLight_132" />
+    <Remove Category="Entities" ID="268450897" Name="BoxLight_133" />
+    <Remove Category="Entities" ID="268450898" Name="BoxLight_134" />
+    <Remove Category="Entities" ID="268450899" Name="BoxLight_135" />
+    <Remove Category="Entities" ID="268450900" Name="BoxLight_136" />
+    <Remove Category="Entities" ID="268450914" Name="BoxLight_150" />
+    <Remove Category="Entities" ID="268450915" Name="BoxLight_151" />
+    <Remove Category="Entities" ID="268450917" Name="BoxLight_153" />
+    <Remove Category="Entities" ID="268450918" Name="BoxLight_154" />
+    <Remove Category="Entities" ID="268450919" Name="BoxLight_155" />
+    <Remove Category="Entities" ID="268450981" Name="PointLight_174" />
+    <Remove Category="Entities" ID="268450982" Name="SpotLight_75" />
+    <Remove Category="Entities" ID="268451129" Name="PointLight_40" />
+    <Remove Category="Entities" ID="268451131" Name="PointLight_43" />
+    <Remove Category="Entities" ID="268451132" Name="PointLight_44" />
+    <Remove Category="Entities" ID="268451134" Name="PointLight_175" />
+    <Remove Category="Entities" ID="268451136" Name="PointLight_177" />
+    <Remove Category="Entities" ID="268451266" Name="PointLight_178" />
+    <Remove Category="Entities" ID="268451267" Name="SpotLight_77" />
+    <Remove Category="Entities" ID="268454288" Name="Billboard_5_(Conflict1)_5" />
+    <Remove Category="Entities" ID="268454289" Name="Billboard_5_(Conflict1)_13" />
+    <Remove Category="Entities" ID="268454295" Name="Billboard_5_(Conflict1)_3" />
+    <Remove Category="Entities" ID="268454528" Name="startroom_light_13" />
+    <Remove Category="Entities" ID="268454529" Name="startroom_light_14" />
+    <Remove Category="Entities" ID="268454530" Name="startroom_light_15" />
+    <Remove Category="Entities" ID="268454531" Name="startroom_light_16" />
+    <Remove Category="Entities" ID="268454532" Name="PointLight_47" />
+    <Remove Category="Entities" ID="268454533" Name="PointLight_58" />
+    <Remove Category="Entities" ID="268454534" Name="PointLight_85" />
+    <Remove Category="Entities" ID="268454535" Name="PointLight_88" />
+    <Remove Category="Entities" ID="268454537" Name="PointLight_208" />
+    <Remove Category="Entities" ID="268454539" Name="Billboard_1" />
+    <Remove Category="Entities" ID="268454540" Name="Billboard_24" />
+    <Remove Category="Entities" ID="268454541" Name="Billboard_25" />
+    <Remove Category="Entities" ID="268454542" Name="Billboard_26" />
+    <Remove Category="Entities" ID="268455756" Name="SpotLight_22" />
+    <Remove Category="Entities" ID="268455757" Name="BoxLight_172" />
+    <Remove Category="Entities" ID="268455758" Name="SpotLight_23" />
+    <Remove Category="Entities" ID="268455759" Name="SpotLight_26" />
+    <Remove Category="Entities" ID="268455760" Name="SpotLight_27" />
+    <Remove Category="Entities" ID="268455761" Name="SpotLight_28" />
+    <Remove Category="Entities" ID="268455763" Name="SpotLight_33" />
+    <Remove Category="Entities" ID="268455764" Name="SpotLight_34" />
+    <Remove Category="Entities" ID="268455766" Name="BoxLight_173" />
+    <Remove Category="Entities" ID="268455767" Name="BoxLight_174" />
+    <Remove Category="Entities" ID="268455769" Name="SpotLight_41" />
+    <Remove Category="Entities" ID="268455770" Name="SpotLight_42" />
+    <Remove Category="Entities" ID="268456154" Name="PointLight_13" />
+    <Remove Category="Entities" ID="268456155" Name="PointLight_31" />
+    <Remove Category="Entities" ID="268456156" Name="PointLight_39" />
+    <Remove Category="Entities" ID="268456162" Name="PointLight_209" />
+    <Remove Category="Entities" ID="268456163" Name="PointLight_210" />
+    <Remove Category="Entities" ID="268456164" Name="PointLight_211" />
+    <Remove Category="Entities" ID="268456165" Name="PointLight_212" />
+    <Remove Category="Entities" ID="268456166" Name="PointLight_213" />
+    <Remove Category="Entities" ID="268456167" Name="PointLight_214" />
+    <Remove Category="Entities" ID="268456202" Name="PointLight_216" />
+    <Remove Category="Entities" ID="268456203" Name="PointLight_217" />
+    <Remove Category="Entities" ID="268456204" Name="PointLight_218" />
+    <Remove Category="Entities" ID="268456205" Name="PointLight_219" />
+    <Remove Category="Entities" ID="268456206" Name="PointLight_220" />
+    <Remove Category="Entities" ID="268456208" Name="PointLight_221" />
+    <Remove Category="Entities" ID="268456211" Name="PointLight_222" />
+    <Remove Category="Entities" ID="268456213" Name="PointLight_223" />
+    <Remove Category="Entities" ID="268456215" Name="PointLight_224" />
+    <Remove Category="Entities" ID="268456221" Name="PointLight_227" />
+    <Remove Category="Entities" ID="268456223" Name="PointLight_228" />
+    <Remove Category="Entities" ID="268456225" Name="PointLight_229" />
+    <Remove Category="Entities" ID="268456227" Name="PointLight_230" />
+    <Remove Category="Entities" ID="268456230" Name="PointLight_231" />
+    <Remove Category="Entities" ID="268456232" Name="PointLight_232" />
+    <Remove Category="Entities" ID="268456234" Name="PointLight_233" />
+    <Remove Category="Entities" ID="268456236" Name="PointLight_234" />
+    <Remove Category="Entities" ID="268456238" Name="PointLight_235" />
+    <Remove Category="Entities" ID="268456240" Name="PointLight_236" />
+    <Remove Category="Entities" ID="268456248" Name="PointLight_239" />
+    <Remove Category="Entities" ID="268456249" Name="PointLight_240" />
+    <Remove Category="Entities" ID="268456657" Name="auxpowerroom_light2" />
+    <Remove Category="Entities" ID="268456696" Name="PointLight_242" />
+    <Remove Category="Entities" ID="268456697" Name="PointLight_243" />
+    <Remove Category="Entities" ID="268456698" Name="PointLight_244" />
+    <Remove Category="Entities" ID="268456699" Name="PointLight_245" />
+    <Remove Category="Entities" ID="268456700" Name="PointLight_246" />
+    <Remove Category="Entities" ID="268456701" Name="PointLight_247" />
+    <Remove Category="Entities" ID="268456934" Name="PointLight_248" />
+    <Remove Category="Entities" ID="268456936" Name="PointLight_249" />
+    <Remove Category="Entities" ID="268456937" Name="PointLight_250" />
+    <Remove Category="Entities" ID="268457172" Name="PointLight_260" />
+    <Remove Category="Entities" ID="268457173" Name="PointLight_261" />
+    <Remove Category="Entities" ID="268457174" Name="PointLight_262" />
+    <Remove Category="Entities" ID="268457175" Name="PointLight_263" />
+    <Remove Category="Entities" ID="268457176" Name="PointLight_264" />
+    <Remove Category="Entities" ID="268457177" Name="PointLight_265" />
+    <Remove Category="Entities" ID="268457178" Name="PointLight_266" />
+    <Remove Category="Entities" ID="268457179" Name="PointLight_267" />
+    <Remove Category="Entities" ID="268457180" Name="PointLight_268" />
+    <Remove Category="Entities" ID="268457181" Name="PointLight_269" />
+    <Remove Category="Entities" ID="268457182" Name="PointLight_270" />
+    <Remove Category="Entities" ID="268457183" Name="PointLight_271" />
+    <Remove Category="Entities" ID="268457184" Name="PointLight_272" />
+    <Remove Category="Entities" ID="268457185" Name="PointLight_273" />
+    <Remove Category="Entities" ID="268457186" Name="PointLight_274" />
+    <Remove Category="Entities" ID="268457187" Name="PointLight_275" />
+    <Remove Category="Entities" ID="268457188" Name="PointLight_276" />
+    <Remove Category="Entities" ID="268457189" Name="PointLight_277" />
+    <Remove Category="Entities" ID="268457190" Name="PointLight_278" />
+    <Remove Category="Entities" ID="268457191" Name="PointLight_279" />
+    <Remove Category="Entities" ID="268457192" Name="PointLight_280" />
+    <Remove Category="Entities" ID="268457193" Name="PointLight_281" />
+    <Remove Category="Entities" ID="268457237" Name="SpotLight_87" />
+    <Remove Category="Entities" ID="268457238" Name="PointLight_282" />
+    <Remove Category="Entities" ID="268457240" Name="PointLight_283" />
+    <Remove Category="Entities" ID="268457241" Name="SpotLight_97" />
+    <Remove Category="Entities" ID="268457242" Name="SpotLight_98" />
+    <Remove Category="Entities" ID="268457243" Name="PointLight_284" />
+    <Remove Category="Entities" ID="268457361" Name="SpotLight_99" />
+    <Remove Category="Entities" ID="268457362" Name="PointLight_215" />
+    <Remove Category="Entities" ID="268457365" Name="PointLight_225" />
+    <Remove Category="Entities" ID="268457919" Name="PointLight_101" />
+    <Remove Category="Entities" ID="268457920" Name="PointLight_103" />
+    <Remove Category="Entities" ID="268458329" Name="PointLight_92" />
+    <Remove Category="Entities" ID="268458330" Name="PointLight_95" />
+    <Remove Category="Entities" ID="268458331" Name="PointLight_96" />
+    <Remove Category="Entities" ID="268458332" Name="PointLight_99" />
+    <Remove Category="Entities" ID="268458333" Name="PointLight_104" />
+    <Remove Category="Entities" ID="268458335" Name="PointLight_105" />
+    <Remove Category="Entities" ID="268459196" Name="startroom_light_22" />
+    <Remove Category="Entities" ID="268459203" Name="SpotLight_32" />
+    <Remove Category="Entities" ID="268459205" Name="SpotLight_40" />
+    <Remove Category="Entities" ID="268459208" Name="SpotLight_61" />
+    <Remove Category="Entities" ID="268459209" Name="BoxLight_126" />
+    <Remove Category="Entities" ID="268459210" Name="BoxLight_144" />
+    <Remove Category="Entities" ID="268459211" Name="BoxLight_157" />
+    <Remove Category="Entities" ID="268459212" Name="BoxLight_158" />
+    <Remove Category="Entities" ID="268459213" Name="BoxLight_159" />
+    <Remove Category="Entities" ID="268459214" Name="BoxLight_160" />
+    <Remove Category="Entities" ID="268459215" Name="BoxLight_161" />
+    <Remove Category="Entities" ID="268459216" Name="BoxLight_162" />
+    <Remove Category="Entities" ID="268459218" Name="SpotLight_65" />
+    <Remove Category="Entities" ID="268459228" Name="SpotLight_69" />
+    <Remove Category="Entities" ID="268459229" Name="SpotLight_70" />
+    <Remove Category="Entities" ID="268459230" Name="SpotLight_78" />
+    <Remove Category="Entities" ID="268459231" Name="SpotLight_79" />
+    <Remove Category="Entities" ID="268459559" Name="PointLight_304" />
+    <Remove Category="Entities" ID="268459561" Name="SpotLight_14" />
+    <Remove Category="Entities" ID="268459598" Name="BoxLight_163" />
+    <Remove Category="Entities" ID="268459599" Name="BoxLight_164" />
+    <Remove Category="Entities" ID="268459600" Name="BoxLight_165" />
+    <Remove Category="Entities" ID="268459817" Name="BoxLight_166" />
+    <Remove Category="Entities" ID="268459818" Name="BoxLight_167" />
+    <Remove Category="Entities" ID="268459819" Name="BoxLight_168" />
+    <Remove Category="Entities" ID="268459937" Name="SpotLight_80" />
+    <Remove Category="Entities" ID="268459938" Name="PointLight_181" />
+    <Remove Category="Entities" ID="268459975" Name="SpotLight_15" />
+    <Remove Category="Entities" ID="268459976" Name="SpotLight_17" />
+    <Remove Category="Entities" ID="268460040" Name="PointLight_9" />
+    <Remove Category="Entities" ID="268460041" Name="PointLight_10" />
+    <Remove Category="Entities" ID="268460042" Name="PointLight_15" />
+    <Remove Category="Entities" ID="268460043" Name="PointLight_16" />
+    <Remove Category="Entities" ID="268460677" Name="BoxLight_137" />
+    <Remove Category="Entities" ID="268460678" Name="BoxLight_138" />
+    <Remove Category="Entities" ID="268460679" Name="BoxLight_139" />
+    <Remove Category="Entities" ID="268460680" Name="BoxLight_140" />
+    <Remove Category="Entities" ID="268460681" Name="BoxLight_141" />
+    <Remove Category="Entities" ID="268460682" Name="BoxLight_142" />
+    <Remove Category="Entities" ID="268460688" Name="BoxLight_143" />
+    <Remove Category="Entities" ID="268460689" Name="BoxLight_145" />
+    <Remove Category="Entities" ID="268460691" Name="SpotLight_82" />
+    <Remove Category="Entities" ID="268460694" Name="SpotLight_85" />
+    <Remove Category="Entities" ID="268460695" Name="SpotLight_86" />
+    <Remove Category="Entities" ID="268460700" Name="startroom_light_23" />
+    <Remove Category="Entities" ID="268460719" Name="SpotLight_88" />
+    <Remove Category="Entities" ID="268460720" Name="PointLight_182" />
+    <Remove Category="Entities" ID="268460795" Name="PointLight_313" />
+    <Remove Category="Entities" ID="285212698" Name="PointLight_34" />
+    <Remove Category="Entities" ID="285212885" Name="PointLight_1" />
+    <Remove Category="Entities" ID="285212886" Name="PointLight_2" />
+    <Remove Category="Entities" ID="285212887" Name="PointLight_3" />
+    <Remove Category="Entities" ID="285212888" Name="PointLight_4" />
+    <Remove Category="Entities" ID="285212889" Name="PointLight_6" />
+    <Remove Category="Entities" ID="285212890" Name="PointLight_16_(Conflict_Present)" />
+    <Remove Category="Entities" ID="285212891" Name="PointLight_19_(Conflict_Present)" />
+    <Remove Category="Entities" ID="285212892" Name="PointLight_20" />
+    <Remove Category="Entities" ID="285212893" Name="PointLight_21" />
+    <Remove Category="Entities" ID="285212894" Name="PointLight_23" />
+    <Remove Category="Entities" ID="285212895" Name="PointLight_24" />
+    <Remove Category="Entities" ID="285212963" Name="PointLight_36" />
+    <Remove Category="Entities" ID="285213001" Name="PointLight_41" />
+    <Remove Category="Entities" ID="285213256" Name="PointLight_135" />
+    <Remove Category="Entities" ID="285213259" Name="PointLight_136" />
+    <Remove Category="Entities" ID="285213360" Name="PointLight_137" />
+    <Remove Category="Entities" ID="285213362" Name="PointLight_138" />
+    <Remove Category="Entities" ID="352321598" Name="ApartmentLight_1" />
+    <Remove Category="Entities" ID="369098820" Name="startroom_light_12" />
+    <Remove Category="Entities" ID="369098821" Name="startroom_light_17" />
+    <Remove Category="Entities" ID="369098822" Name="startroom_light_18" />
+    <Remove Category="Entities" ID="369098823" Name="startroom_light_19" />
+    <Remove Category="Entities" ID="369098824" Name="startroom_light_20" />
+    <Remove Category="Entities" ID="369098825" Name="startroom_light_21" />
+    <Remove Category="Entities" ID="369098826" Name="PointLight_37" />
+    <Remove Category="Entities" ID="369098827" Name="PointLight_45" />
+    <Remove Category="Entities" ID="369098828" Name="PointLight_46" />
+    <Remove Category="Entities" ID="369098830" Name="PointLight_52" />
+    <Remove Category="Entities" ID="369098831" Name="PointLight_57" />
+    <Remove Category="Entities" ID="369099275" Name="PointLight_134" />
+    <Remove Category="Entities" ID="369099309" Name="SpotLight_24" />
+    <Remove Category="Entities" ID="369099316" Name="PointLight_140" />
+    <Remove Category="Entities" ID="369099421" Name="PointLight_141" />
+    <Modify Category="Entities" ID="268439113" Name="fluorescent_ceil_cabin_large_1">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439124" Name="fluorescent_ceil_cabin_large_2">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439125" Name="fluorescent_ceil_cabin_large_3">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439207" Name="warning_light_ceiling_39">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439210" Name="warning_light_ceiling_40">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439211" Name="warning_light_ceiling_41">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439212" Name="warning_light_ceiling_42">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439214" Name="warning_light_ceiling_43">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439215" Name="warning_light_ceiling_44">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439217" Name="warning_light_ceiling_45">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439218" Name="warning_light_ceiling_46">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439220" Name="warning_light_ceiling_47">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439221" Name="warning_light_ceiling_48">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439223" Name="warning_light_ceiling_49">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439224" Name="warning_light_ceiling_50">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439228" Name="warning_light_ceiling_51">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439229" Name="warning_light_ceiling_52">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439231" Name="warning_light_ceiling_53">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439232" Name="warning_light_ceiling_54">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439234" Name="warning_light_ceiling_55">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439235" Name="warning_light_ceiling_56">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439237" Name="warning_light_ceiling_57">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439238" Name="warning_light_ceiling_58">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439240" Name="warning_light_ceiling_59">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439241" Name="warning_light_ceiling_60">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439242" Name="warning_light_ceiling_61">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439244" Name="warning_light_ceiling_62">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439319" Name="fluorescent_ceil_cabin_large_4">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439320" Name="fluorescent_ceil_cabin_large_5">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439328" Name="fluorescent_ceil_cabin_large_6">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439329" Name="fluorescent_tube_slidedoor_medium_4">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439498" Name="fluorescent_tube_slidedoor_medium_5">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440719" Name="fluorescent_ceil_cabin_large_7">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440884" Name="warning_light_ceiling_65">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268441294" Name="fluorescent_ceil_cabin_large_8">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268441295" Name="fluorescent_ceil_cabin_large_9">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268441296" Name="fluorescent_ceil_cabin_large_10">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268447453" Name="fluorescent_wall_small_nospot_1">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_nospot_cylinder_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268448566" Name="ceiling_large_single_7">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_flat_arealight_cool_exit.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268448569" Name="ceiling_large_single_8">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_flat_arealight_cool_exit.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268448600" Name="wall_long_skinny_white_2">
+        <SetAttr Filename="entities/station/lamp/wall_long_skinny/wall_long_skinny_white_cylinder_white_exit.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268448637" Name="ceiling_large_single_10">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_flat_arealight_cool_exit.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268448650" Name="ceiling_large_single_15">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_flat_arealight_cool_exit.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268448655" Name="ceiling_large_single_17">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_flat_arealight_cool_exit.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268448665" Name="ceiling_large_single_21">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_flat_arealight_cool_exit.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268448667" Name="ExitLamp_5">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_flat_arealight_cool_exit_door.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268448669" Name="ExitLamp_3">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_flat_arealight_cool_exit_door.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268448670" Name="ExitLamp_2">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_flat_arealight_cool_exit_door.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268448672" Name="ExitLamp_1">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_flat_arealight_cool_exit_door.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268448675" Name="ceiling_large_single_27">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_flat_arealight_cool_exit.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268448677" Name="ExitLamp_6">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_flat_arealight_cool_exit_door.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268448722" Name="FailingCeilingLamp">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_flat_arealight_white_exit.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268450182" Name="lamp_roof_large_noeffect_1">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_warm_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268450183" Name="lamp_roof_large_noeffect_2">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_warm_exit_dim.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268450184" Name="lamp_roof_large_noeffect_3">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_warm_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268450185" Name="lamp_roof_large_noeffect_4">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_warm_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268450190" Name="lamp_roof_large_noeffect_5">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_warm_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268450191" Name="lamp_roof_large_noeffect_6">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_warm_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268450192" Name="lamp_roof_large_noeffect_7">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_warm_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268450193" Name="lamp_roof_large_noeffect_8">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_warm_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268450372" Name="wall_medium_1">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_warm_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268450570" Name="wall_medium_17">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_warm_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268451263" Name="lamp_roof_large_noeffect_9">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_warm_exit_low.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268454460" Name="lamp_roof_small_nolight_3">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268454525" Name="lamp_roof_small_nolight_4">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268454526" Name="lamp_roof_small_nolight_5">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268454527" Name="lamp_roof_small_nolight_6">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268455752" Name="lamp_roof_large_noeffect_19">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_amber_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268455753" Name="lamp_roof_large_noeffect_20">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_amber_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268455754" Name="lamp_roof_large_noeffect_21">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_amber_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268455755" Name="lamp_roof_large_noeffect_22">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_amber_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268455768" Name="lamp_roof_large_noeffect_23">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_amber_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456152" Name="lamp_wall_flat_small_2">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456153" Name="lamp_wall_flat_small_3">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456157" Name="lamp_wall_flat_small_4">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456159" Name="lamp_wall_flat_small_5">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456160" Name="lamp_wall_flat_small_6">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456168" Name="lamp_wall_flat_small_7">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456169" Name="lamp_wall_flat_small_8">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456170" Name="lamp_wall_flat_small_9">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456171" Name="lamp_wall_flat_small_10">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456172" Name="lamp_wall_flat_small_11">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456173" Name="lamp_wall_flat_small_12">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456179" Name="lamp_wall_flat_small_13">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456198" Name="fluorescent_tube_slidedoor_medium_1">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456199" Name="fluorescent_tube_slidedoor_medium_2">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456200" Name="fluorescent_tube_slidedoor_medium_3">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456201" Name="fluorescent_tube_slidedoor_medium_6">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456207" Name="fluorescent_tube_slidedoor_medium_7">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456209" Name="fluorescent_tube_slidedoor_medium_8">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456210" Name="fluorescent_tube_slidedoor_medium_9">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456212" Name="fluorescent_tube_slidedoor_medium_10">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456214" Name="fluorescent_tube_slidedoor_medium_11">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456216" Name="fluorescent_tube_slidedoor_medium_12">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456218" Name="fluorescent_tube_slidedoor_medium_13">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456220" Name="fluorescent_tube_slidedoor_medium_14">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456224" Name="fluorescent_tube_slidedoor_medium_15">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456226" Name="fluorescent_tube_slidedoor_medium_16">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456228" Name="fluorescent_tube_slidedoor_medium_17">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456229" Name="fluorescent_tube_slidedoor_medium_18">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456231" Name="fluorescent_tube_slidedoor_medium_19">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456233" Name="fluorescent_tube_slidedoor_medium_20">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456235" Name="fluorescent_tube_slidedoor_medium_21">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456237" Name="fluorescent_tube_slidedoor_medium_22">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456239" Name="fluorescent_tube_slidedoor_medium_23">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456241" Name="fluorescent_tube_slidedoor_medium_24">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456243" Name="fluorescent_tube_slidedoor_medium_25">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456246" Name="fluorescent_tube_slidedoor_medium_26">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268456247" Name="fluorescent_tube_slidedoor_medium_27">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268457359" Name="wall_medium_36">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_warm_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268457879" Name="01_02_squeeze_tunnel_precrumbled_1">
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268457881" Name="lamp_wall_deepsea_1">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268457889" Name="lamp_wall_deepsea_2">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268457890" Name="lamp_wall_deepsea_3">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_red_exit.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268457891" Name="lamp_wall_deepsea_4">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268457892" Name="lamp_wall_deepsea_5">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268457895" Name="lamp_ceiling_deepsea_small_1">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_white_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268457910" Name="lamp_ceiling_deepsea_small_2">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_white_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268457911" Name="lamp_wall_deepsea_6">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268457912" Name="lamp_wall_deepsea_7">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_red_exit.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268457914" Name="lamp_wall_deepsea_8">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268457930" Name="lamp_wall_deepsea_17">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268457938" Name="lamp_wall_deepsea_20">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268457939" Name="lamp_wall_deepsea_21">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268457940" Name="lamp_wall_deepsea_22">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268457941" Name="lamp_wall_deepsea_23">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268457969" Name="lamp_wall_deepsea_24">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268457970" Name="lamp_wall_deepsea_25">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268457973" Name="lamp_wall_deepsea_26">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_white_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268459197" Name="exit_off">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_flat_arealight_cool_exit_door.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268459204" Name="lamp_roof_large_noeffect_24">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_amber_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268459206" Name="lamp_roof_large_noeffect_25">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_amber_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268459207" Name="lamp_roof_large_noeffect_26">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_amber_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268459217" Name="lamp_roof_large_noeffect_27">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_amber_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268459223" Name="exit_room_lamp_1">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight_cool_exit.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268459939" Name="wall_small_1">
+        <SetAttr Filename="entities/station/lamp/wall_small/wall_small_baked_orange_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268460697" Name="exit_room_lamp_2">
+        <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight_cool_exit.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268460718" Name="wall_medium_18">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_warm_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="352321750" Name="01_05_transporter_passenger_9">
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="369099238" Name="wall_medium_19">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_warm_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="369099272" Name="lamp_wall_deepsea_18">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_red_exit.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="369099273" Name="lamp_wall_deepsea_28">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_red_exit.ent" />
+    </Modify>
+</MapDelta>

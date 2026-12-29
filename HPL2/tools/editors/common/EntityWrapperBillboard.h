@@ -22,6 +22,7 @@
 
 #include "EntityWrapper.h"
 #include "EngineEntity.h"
+#include "EntityWrapperLight.h"
 
 //---------------------------------------------------------------------
 
@@ -179,6 +180,14 @@ public:
 	const tString& GetConnectedLightName() { return msConnectedLightName; }
 	void SetConnectedLight(iEntityWrapperLight* apLight);
 	bool HasConnectedLight() const { return mpConnectedLight!=NULL; }
+	// As iLight::AttachBillboard in the game: a linked light tints the billboard, so
+	// a black one hides it. Read from the wrapper; the engine light may lag behind.
+	// Inline: EditorWorld.cpp is also in editors that do not build this class's .cpp.
+	void ApplyColor(cBillboard* apBillboard)
+	{
+		const cColor tint = mpConnectedLight ? mpConnectedLight->GetDiffuseColor() : cColor(1,1);
+		apBillboard->SetColor(mCol * cColor(tint.r, tint.g, tint.b, 1));
+	}
 
 	void SetIsHalo(bool abX);
 	bool GetIsHalo() { return mbIsHalo; }

@@ -23,6 +23,8 @@ public:
  virtual void PostUpdate(float) {}
  /** A message sent to the entity, after its script has seen it. */
  virtual void OnRecieveMessage(const cLuxEntityMessage &) {}
+ /** The entity was switched on or off, after the entity and its script were told. */
+ virtual void OnSetActive(bool) {}
  /** What changed since the entity was set up, for save files (LuxScriptState.cpp). */
  virtual void SerializeState(cLuxStateArchive &) {}
 protected:

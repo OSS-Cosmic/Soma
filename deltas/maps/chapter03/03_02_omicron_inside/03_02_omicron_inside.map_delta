@@ -513,9 +513,6 @@
     <Remove Category="Entities" ID="352327849" Name="PointLight_191" />
     <Remove Category="Entities" ID="352328145" Name="exit_airlock_spotlight" />
     <Remove Category="Entities" ID="352328551" Name="SpotLight_46" />
-    <Remove Category="Entities" ID="352328753" Name="Billboard_170" />
-    <Remove Category="Entities" ID="352328755" Name="Billboard_171" />
-    <Remove Category="Entities" ID="352328758" Name="Billboard_172" />
     <Remove Category="Entities" ID="352328760" Name="Billboard_173" />
     <Remove Category="Entities" ID="352328762" Name="Billboard_174" />
     <Remove Category="Entities" ID="352328764" Name="Billboard_175" />
@@ -602,6 +599,10 @@
     <Remove Category="Entities" ID="352332119" Name="PointLight_240" />
     <Remove Category="Entities" ID="352332135" Name="PointLight_242" />
     <Remove Category="Entities" ID="352332136" Name="PointLight_243" />
+    <Modify Category="Entities" ID="268437123" Name="incubator_9">
+        <SetAttr Filename="entities/station/tech/incubator/incubator_noglass_arealight.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
     <Modify Category="Entities" ID="268437565" Name="wall_medium_white_1">
         <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_white_cylinder.ent" />
     </Modify>
@@ -2253,6 +2254,9 @@
         <SetAttr Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight.ent" />
         <SetVar Name="EffectBrightnessMul" Value="1" />
     </Modify>
+    <Modify Category="Entities" ID="352321600" Name="table_lab_large_5">
+        <SetAttr Active="false" />
+    </Modify>
     <Modify Category="Entities" ID="352321606" Name="desk_lamp_theta_15">
         <SetAttr Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight.ent" />
         <SetVar Name="EffectBrightnessMul" Value="1" />
@@ -2645,8 +2649,44 @@
     <Modify Category="Entities" ID="352328707" Name="lamp_brain_remove">
         <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_arealight_led.ent" />
     </Modify>
+    <Modify Category="Entities" ID="352328753" Name="Billboard_170">
+        <SetAttr Active="true" BillboardColor="1 1 1 1" BillboardSize="1 1" BillboardType="Point" Brightness="1" ConnectLight="" MaterialFile="" Rotation="0 0 0" Tag="" WorldPos="-148 14.06 -182.25" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
     <Modify Category="Entities" ID="352328754" Name="lamp_wall_deepsea_11">
         <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_dim.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="352328755" Name="Billboard_171">
+        <SetAttr Active="true" BillboardColor="1 1 1 1" BillboardSize="1 1" BillboardType="Point" Brightness="1" ConnectLight="" MaterialFile="" Rotation="0 0 0" Tag="" WorldPos="-146.5 14.06 -180" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
+    </Modify>
+    <Modify Category="Entities" ID="352328758" Name="Billboard_172">
+        <SetAttr Active="true" BillboardColor="1 1 1 1" BillboardSize="1 1" BillboardType="Point" Brightness="1" ConnectLight="" MaterialFile="" Rotation="0 0 0" Tag="" WorldPos="-146.5 14.06 -180" />
+        <RemoveAttr Name="CreStamp" />
+        <RemoveAttr Name="CulledByDistance" />
+        <RemoveAttr Name="CulledByFog" />
+        <RemoveAttr Name="ModStamp" />
+        <RemoveAttr Name="RangeMaxEnd" />
+        <RemoveAttr Name="RangeMaxStart" />
+        <RemoveAttr Name="RangeMinEnd" />
+        <RemoveAttr Name="RangeMinStart" />
+        <RemoveAttr Name="Scale" />
     </Modify>
     <Modify Category="Entities" ID="352328759" Name="lamp_wall_deepsea_12">
         <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_dim.ent" />
@@ -2856,9 +2896,12 @@
         <SetAttr Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight.ent" />
     </Modify>
     <Add Category="Entities">
-        <Billboard Name="Billboard_170" WorldPos="-148 14.06 -182.25" Rotation="0 0 0" BillboardType="Point" MaterialFile="" IsHalo="false" BillboardSize="1 1" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="1" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight="" />
-        <Billboard Name="Billboard_171" WorldPos="-146.5 14.06 -180" Rotation="0 0 0" BillboardType="Point" MaterialFile="" IsHalo="false" BillboardSize="1 1" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="1" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight="" />
-        <Billboard Name="Billboard_172" WorldPos="-146.5 14.06 -180" Rotation="0 0 0" BillboardType="Point" MaterialFile="" IsHalo="false" BillboardSize="1 1" HaloSourceSize="0.3 0.3 0.3" BillboardOffset="0" Brightness="1" BillboardColor="1 1 1 1" Tag="" Active="true" ConnectLight="" />
         <AreaLight Name="Skylight_Hub" WorldPos="1.5 17.9 24" Rotation="0 0 -1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="100" Radius="60" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.423355 0.699219 0.589304 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="9" SourceHeight="9" BarnDoorAngle="0.785398" BarnDoorLength="0" BeamSpread="0.139626" Disk="true" SourceTexture="" />
+        <PointLight Name="wau_glow_hub_2" WorldPos="4.95 5.9 19.6" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="2.5" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.25 0.6 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="13.72" FalloffPow="2" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" />
+        <PointLight Name="wau_glow_hub_3" WorldPos="5.4 9.4 19.4" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="2.5" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.25 0.6 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="13.72" FalloffPow="2" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" />
+        <PointLight Name="wau_glow_hub_4" WorldPos="-2.6 6 19.6" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="2.5" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.25 0.6 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="13.72" FalloffPow="2" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" />
+        <PointLight Name="wau_glow_hub_5" WorldPos="-2.5 9.7 18.9" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="2.5" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.25 0.6 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="13.72" FalloffPow="2" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" />
+        <PointLight Name="wau_glow_hub_6" WorldPos="4.3 6 29.5" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="2.5" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.25 0.6 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="13.72" FalloffPow="2" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" />
+        <PointLight Name="wau_glow_hub_7" WorldPos="4.9 9.5 29.6" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="2.5" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.25 0.6 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="13.72" FalloffPow="2" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" />
     </Add>
 </MapDelta>

@@ -65,6 +65,7 @@ protected:
 	// Lit instance var (SOMA Prop_Lamp, not in EntityTypes.cfg): previews the
 	// lamp's lights, billboards and particles on/off. NULL if no lights.
 	cEditorInputBool* mpInpLit;
+	cEditorInputBool* mpInpEffectsActive;
 	cWidgetButton* mpBOpenModelEditor;
 	cWidgetButton* mpBEditContents;
 };

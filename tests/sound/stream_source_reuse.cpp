@@ -66,7 +66,7 @@ double SecondsUntilDone(int alHandle) {
 }
 
 struct cPlayed {
-    double mfPosBefore, mfPosAfter, mfDuration;
+    double mfPosBefore, mfPosAfter, mfElapsed, mfDuration;
 };
 
 cPlayed PlayAfterWait(cSilentStream& aStream, bool abFiltered) {
@@ -75,10 +75,13 @@ cPlayed PlayAfterWait(cSilentStream& aStream, bool abFiltered) {
     Sleep(60); // Several runs of the streaming thread
     cPlayed played;
     played.mfPosBefore = OAL_Source_GetElapsedTime(lHandle);
+    const auto start = std::chrono::steady_clock::now();
     OAL_Source_SetPaused(lHandle, false);
     Sleep(50);
     played.mfPosAfter = OAL_Source_GetElapsedTime(lHandle);
-    played.mfDuration = 0.05 + SecondsUntilDone(lHandle);
+    // Measured: on a busy machine the sleep can take several times as long.
+    played.mfElapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    played.mfDuration = played.mfElapsed + SecondsUntilDone(lHandle);
     OAL_Source_Stop(lHandle);
     return played;
 }
@@ -87,7 +90,7 @@ cPlayed PlayAfterWait(cSilentStream& aStream, bool abFiltered) {
 
 #define EXPECT_WHOLE(aPlayed, aSeconds)              \
     EXPECT_NEAR((aPlayed).mfPosBefore, 0.0, 0.001);  \
-    EXPECT_NEAR((aPlayed).mfPosAfter, 0.05, 0.1);    \
+    EXPECT_NEAR((aPlayed).mfPosAfter, (aPlayed).mfElapsed, 0.1); \
     EXPECT_NEAR((aPlayed).mfDuration, aSeconds, 0.2)
 
 UTEST(StreamSourceReuse, FreshSource) {

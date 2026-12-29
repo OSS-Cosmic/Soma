@@ -170,10 +170,6 @@ public:
   void AttachBillboard(cBillboard *apBillboard, const cColor &aBaseColor,
                        float afBaseBrightness = 1.0f);
   void RemoveBillboard(cBillboard *apBillboard);
-  // Re-sync one connected billboard's colour (base × this light's diffuse)
-  // and visibility — used by the editor when the connection's colour
-  // updates so the billboard tracks the light instead of desyncing.
-  void UpdateBillboard(cBillboard *apBillboard, const cColor &aBaseColor);
 
   // SOMA ConnectLight: the light's colour and brightness scale the particles'
   // own from here on, and they share its visibility.

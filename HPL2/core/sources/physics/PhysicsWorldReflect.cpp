@@ -101,7 +101,9 @@ void iPhysicsWorld::Reflect(IReflection& context) {
     // The script sizes the point array; never write past it.
     data.mlNumOfPoints = 0;
     maxPoints = std::min(maxPoints, (int)data.mvContactPoints.size());
-    return maxPoints > 0 && w->CheckShapeCollision(a, mtxA, b, mtxB, data, maxPoints, correctNormals);
+    // No bare '>' in here: GCC takes it as the end of Adapter's template arguments.
+    if (maxPoints <= 0) return false;
+    return w->CheckShapeCollision(a, mtxA, b, mtxB, data, maxPoints, correctNormals);
   }>("bool CheckShapeCollision(iCollideShape@ apShapeA, const cMatrixf&in a_mtxA, iCollideShape@ apShapeB, const cMatrixf&in a_mtxB, cCollideData &inout aCollideData, int alMaxPoints, bool abCorrectNormalDirection, int alThreadID=0)");
   binding.Adapter<[](iPhysicsWorld *w, iCollideShape *shape, const ScriptMatrix &mtx, const cVector3f &origin, const cVector3f &end,
                      cVector3f &normal, bool local) {

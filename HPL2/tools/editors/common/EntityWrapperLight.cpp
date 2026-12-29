@@ -837,6 +837,8 @@ void iEntityWrapperLight::SetDiffuseColor(const cColor& aDiffuseColor)
 	mcolDiffuseColor =  aDiffuseColor;
 
 	ApplyLightValues();
+	if(mlstConnectedBBs.empty()==false)
+		GetEditorWorld()->SetBillboardLinksUpdated();
 }
 
 //------------------------------------------------------------------------------

@@ -41,6 +41,7 @@ cEditorWindowEntityEditBoxEntity::cEditorWindowEntityEditBoxEntity(cEditorEditMo
 	mpBEditContents = NULL;
 	mpInpIllumLightMul = NULL;
 	mpInpLit = NULL;
+	mpInpEffectsActive = NULL;
 }
 
 //----------------------------------------------------------------------------
@@ -107,6 +108,13 @@ void cEditorWindowEntityEditBoxEntity::Create()
 		mpInpLit->GetInputWidget()->SetToolTipEnabled(true);
 		vPos.y += mpInpLit->GetSize().y+10;
 	}
+	if(pAggregate && pAggregate->HasEffects())
+	{
+		mpInpEffectsActive = CreateInputBool(vPos, _W("Effects Active"), "", mpTabGeneral);
+		mpInpEffectsActive->GetInputWidget()->SetToolTip(_W("EffectsActive: lights, billboards and particles on/off at game start."));
+		mpInpEffectsActive->GetInputWidget()->SetToolTipEnabled(true);
+		vPos.y += mpInpEffectsActive->GetSize().y+10;
+	}
 
 	// LevelEditor-only host capabilities (external-editor launch + ent-file scope),
 	// discovered via the iEditorHostActions capability cast — NULL in editors that
@@ -166,6 +174,11 @@ bool cEditorWindowEntityEditBoxEntity::WindowSpecificInputCallback(iEditorInput*
 	{
 		mpEditor->AddAction(mpEntity->CreateActionSetUserVariable(_W("Lit"),
 								mpInpLit->GetValue() ? _W("true") : _W("false")));
+	}
+	else if(mpInpEffectsActive && apInput==mpInpEffectsActive)
+	{
+		mpEditor->AddAction(mpEntity->CreateActionSetUserVariable(_W("EffectsActive"),
+								mpInpEffectsActive->GetValue() ? _W("true") : _W("false")));
 	}
 	else
 		return cEditorWindowEntityEditBox::WindowSpecificInputCallback(apInput);
@@ -234,15 +247,19 @@ void cEditorWindowEntityEditBoxEntity::OnUpdate(float afTimeStep)
 		mpInpIllumLightMul->SetValue(fVal, false);
 	}
 
-	if(mpInpLit)
+	// Absent = on: the editor shows an entity's lights and effects by default.
+	auto ShowBool = [&](cEditorInputBool* apInput, const tWString& asVar)
 	{
-		// Absent = lit: the editor shows an entity's lights by default.
+		if(apInput==NULL)
+			return;
 		tWString sVal;
-		bool bLit = true;
-		if(mpEntity->GetClass() && mpEntity->GetClass()->GetVarValue(_W("Lit"), sVal))
-			bLit = cString::ToBool(cString::To8Char(sVal).c_str(), true);
-		mpInpLit->SetValue(bLit, false);
-	}
+		bool bOn = true;
+		if(mpEntity->GetClass() && mpEntity->GetClass()->GetVarValue(asVar, sVal))
+			bOn = cString::ToBool(cString::To8Char(sVal).c_str(), true);
+		apInput->SetValue(bOn, false);
+	};
+	ShowBool(mpInpLit, _W("Lit"));
+	ShowBool(mpInpEffectsActive, _W("EffectsActive"));
 }
 
 //----------------------------------------------------------------------------

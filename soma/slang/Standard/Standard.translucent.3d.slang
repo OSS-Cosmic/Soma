@@ -16,8 +16,8 @@ import StandardLightLevel;
 import Decal.DecalSurface;
 import Utils.Color.ColorHelpers;
 
-// Set 2 is owned by StandardTranslucentPass. The copy is made before the
-// frame's first refractive mesh; composeRefraction allows for surfaces drawn since.
+// Set 2 is owned by StandardTranslucentPass. The host refreshes the
+// copy when a draw would show that it is out of date (RefractionCopyTracker).
 [vk::binding(0,2)] Texture2D<float4> sceneColorInput;
 [vk::binding(4,2)] Texture2D<float> sceneDepthInput;
 [vk::binding(5,2)] SamplerState sceneColorSampler;

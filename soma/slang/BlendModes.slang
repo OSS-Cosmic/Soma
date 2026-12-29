@@ -138,7 +138,9 @@ public float3 blendDisplaySpaceExact(uint materialBlendMode,
 //   transmit = T * min(refracted / base, 1)
 // where T is the blend mode's background factor. If the target still equals
 // `base` this is exactly source + T * refracted. If something was drawn since
-// the copy it stays visible, unbent, and the result is never negative.
+// the copy it stays visible, unbent, and the result is never negative. Over
+// another refractive surface drawn since, the bend would count twice: the host
+// refreshes the copy first (RefractionCopyTracker).
 // Mirrored by tests/graphics/refraction_copy_tracker.cpp.
 public void composeRefraction(uint blendMode, float4 source, float3 base, float3 refracted,
                               out float3 add, out float3 transmit)
@@ -166,4 +168,16 @@ public void composeRefraction(uint blendMode, float4 source, float3 base, float3
     refracted = max(refracted, 0.0f);
     add += t * max(refracted - base, 0.0f);
     transmit = t * select(refracted < base, refracted / max(base, 1.0e-20f), float3(1.0f));
+}
+
+// For draws that overlap themselves (particle emitters), same hardware blend:
+// the front surface replaces the target by `weight`, as HPL3's blend-disabled
+// refraction did, so layers never stack. Needs an up-to-date copy.
+public void composeRefractionReplace(uint blendMode, float4 source, float3 refracted, float weight,
+                                     out float3 add, out float3 transmit)
+{
+    float3 over, t;
+    composeRefraction(blendMode, source, refracted, refracted, over, t);
+    add = (over + t * max(refracted, 0.0f)) * weight;
+    transmit = float3(1.0f - weight);
 }

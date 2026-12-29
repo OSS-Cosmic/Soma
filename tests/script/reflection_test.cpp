@@ -83,7 +83,27 @@ bool CheckRumble() {
   return ok;
 }
 
+// Maps ask for the same state again and again (02_06_theta_tunnels: Hunt every 0.25 s).
+bool CheckStateMachineStates() {
+  cLuxStateMachine::State state;
+  state.Reset(0);
+  if (state.next != -1 || state.IsChange()) return false;
+  state.Add("Idle", 0);
+  state.Add("Hunt", 8);
+  if (state.next != 0 || !state.IsChange()) return false;
+  state.current = 8;
+  state.next = 8;
+  if (state.IsChange()) return false;
+  state.next = 0;
+  if (!state.IsChange()) return false;
+  state.next = 5;
+  if (state.IsChange()) return false;
+  state.Reset(0);
+  return state.current == -1 && state.previous == -1 && state.next == 0 && state.IsChange();
+}
+
 bool Check(asIScriptEngine *engine) {
+  if (!CheckStateMachineStates()) return false;
   cLuxStateMachine machine(nullptr);
   auto *state = &machine;
   cLuxPathfinder pathfinder(nullptr);

@@ -442,7 +442,8 @@ UTEST(EmissionConfig, Ranges)
 	std::vector<int> v;
 	ASSERT_TRUE(ParseRanges("57 12-14  3", v));
 	ASSERT_EQ(5u, v.size());
-	ASSERT_STREQ("3 12-14 57", FormatRanges(v).c_str());
+	const std::string sRanges = FormatRanges(v);
+	ASSERT_STREQ("3 12-14 57", sRanges.c_str());
 	ASSERT_FALSE(ParseRanges("4-2", v));
 	ASSERT_FALSE(ParseRanges("a", v));
 }
@@ -522,7 +523,8 @@ UTEST(EmissionConfig, ElementRoundTrip)
 	ASSERT_NEAR(0.25, loaded.rules[0].threshold, 1e-12);
 	ASSERT_EQ(1u, loaded.overrides.size());
 	ASSERT_EQ(584, loaded.overrides[0].triCount);
-	ASSERT_STREQ("5-7 20", FormatRanges(loaded.overrides[0].triangles).c_str());
+	const std::string sRanges = FormatRanges(loaded.overrides[0].triangles);
+	ASSERT_STREQ("5-7 20", sRanges.c_str());
 	ASSERT_TRUE(ListFields(loaded) == ListFields(light));
 
 	// A bad value leaves the target as it was.
@@ -535,7 +537,8 @@ UTEST(EmissionConfig, ElementRoundTrip)
 UTEST(EmissionConfig, BakeMode)
 {
 	// New settings bake the glass; settings saved before the mode existed baked a profile.
-	ASSERT_STREQ("Glass", LightConfig().mode.c_str());
+	const LightConfig fresh;
+	ASSERT_STREQ("Glass", fresh.mode.c_str());
 	tinyxml2::XMLDocument doc;
 	ASSERT_EQ(tinyxml2::XML_SUCCESS, doc.Parse("<PointLight><EmissionBake><Bake Size=\"64\"/></EmissionBake></PointLight>"));
 	LightConfig light;

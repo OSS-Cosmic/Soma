@@ -108,6 +108,7 @@ public:
     bool knownHidden = false;
     // A force field moves its vertices outside the bounds.
     bool displaced = false;
+    TranslucentFootprint footprint; // invalid: could be anywhere
   };
   static constexpr uint32_t kNoCommand = UINT32_MAX;
 
@@ -149,8 +150,8 @@ public:
   // already open, with the target in RENDER_TARGET_READ and depth in
   // DEPTH_READ|SHADER_RESOURCE, and leaves it open. A refractive draw closes
   // it with `endScope`, refreshes the scene copy and reopens it with
-  // `beginScope`, but only when `sceneCopy` says the copy does not hold this
-  // frame's scene. Share one tracker between everything drawn to the target.
+  // `beginScope`, but only when `sceneCopy` says it would show. Share one
+  // tracker between everything drawn to the target.
   bool Record(Prepared &, cWorld *, RIProgram::DescriptorBinding *frameBinding,
               RIProgram::DescriptorBinding *fogBinding,
               const std::function<void()> &beginScope,

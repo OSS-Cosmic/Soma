@@ -206,16 +206,17 @@ inline constexpr bool IsStringLiteral<const char (&)[N]> = true;
       ". Did you mean " macro "(false, \"...\")?")
 
 #if HPL_ENABLE_ASSERTS
+// ", ##" rather than __VA_OPT__, which MSVC only has with /Zc:preprocessor.
 #define HPL_Assert(expression, ...)                                            \
   do {                                                                         \
     HPL_TRACE_EXPRESSION_CHECK("HPL_Assert", expression);                      \
     if (!(expression)) {                                                       \
       ::hpl::Debug::ITrace::Instance().Assert(                                 \
           __FILE__, __LINE__, HPL_FUNCTION_SIGNATURE,                          \
-          #expression __VA_OPT__(, ) __VA_ARGS__);                             \
+          #expression, ##__VA_ARGS__);                                         \
     }                                                                          \
   } while (0)
-#define HPL_Verify(expression, ...) HPL_Assert(0 != (expression), __VA_ARGS__)
+#define HPL_Verify(expression, ...) HPL_Assert(0 != (expression), ##__VA_ARGS__)
 #else
 #define HPL_Assert(expression, ...) ((void)0)
 #define HPL_Verify(expression, ...) ((void)(expression))

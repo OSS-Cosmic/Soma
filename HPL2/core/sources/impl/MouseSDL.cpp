@@ -49,6 +49,8 @@ namespace hpl {
 
 		mbFirstTime = true;
 		mvRelRemainder = cVector2f(0,0);
+		mvMovement = cVector2f(0,0);
+		mlIgnoreMovement = 0;
 	}
 
 	//-----------------------------------------------------------------------
@@ -129,6 +131,8 @@ namespace hpl {
 		// rather than dropping slow movement.
 		float fX,fY;
 		SDL_GetRelativeMouseState(&fX, &fY);
+		mvMovement = mlIgnoreMovement > 0 ? cVector2f(0,0) : cVector2f(fX,fY);
+		if(mlIgnoreMovement > 0) --mlIgnoreMovement;
 		mvRelRemainder.x += fX;
 		mvRelRemainder.y += fY;
 		const int lX = (int)mvRelRemainder.x;
@@ -161,6 +165,8 @@ namespace hpl {
 	void cMouseSDL::SetAbsPosition(const cVector2l& avPos)
 	{
 		Interface<cWindow>::Get()->WarpMouse(avPos);
+		// Outside relative mode the warp is reported as motion, some updates later.
+		mlIgnoreMovement = 6;
 		// In relative mode the warp sends no motion event, so store it here.
 		mvMouseAbsPos = avPos;
 		mvMouseRelPos = cVector2l(0,0);

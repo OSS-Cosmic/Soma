@@ -3,7 +3,8 @@
 // and other HUD text.
 //
 // Lang strings carry markup: $Input{Action} (the keys bound to a script eAction), $GAInput{..} and
-// $GLayout{..} (gamepad variants) and [br] (line break). Keys are written out as text in brackets;
+// $GLayout{..} (gamepad variants) and [br] (line break). $Input names the controller's button
+// instead while the player uses one. Keys are written out as text in brackets;
 // the retail key/button icons (cLuxScreenTextIcon) are not produced, so the icon arrays stay empty.
 
 #include "Hpl3ScriptApi.h"
@@ -14,7 +15,9 @@
 #include <scriptarray.h>
 
 #include "LuxBase.h"
+#include "LuxGamepadMapping.h"
 #include "LuxHelpFuncs.h"
+#include "LuxInputHandler.h"
 #include "engine/Engine.h"
 #include "gui/ImGui.h"
 #include "input/Action.h"
@@ -44,6 +47,20 @@ const ActionAlias gvActionAliases[] = {
 
 bool IsGamepadInput(const tString &asType) { return asType.rfind("Gamepad", 0) == 0; }
 
+bool UsesGamepad() {
+  cLuxBase *pBase = Interface<cLuxBase>::Get();
+  return pBase && pBase->mpInputHandler && pBase->mpInputHandler->GetGamepadWasLastDeviceUsed();
+}
+
+// Empty for an action no controller button does.
+tWString ButtonNameForAction(const tString &asScriptAction) {
+  cLuxBase *pBase = Interface<cLuxBase>::Get();
+  const bool bLeftHanded = pBase && pBase->mpInputHandler && pBase->mpInputHandler->IsGamepadLeftHanded();
+  const char *sControl = luxpad::GetControl(bLeftHanded ? "Left" : "Right", asScriptAction);
+  if (sControl == nullptr) return tWString();
+  return _W("[") + cString::To16Char(luxpad::GetControlName(sControl)) + _W("]");
+}
+
 tWString KeyNamesForAction(const tString &asScriptAction) {
   tString sLux = asScriptAction;
   for (const ActionAlias &a : gvActionAliases)
@@ -65,16 +82,20 @@ tWString KeyNamesForAction(const tString &asScriptAction) {
   return _W("[") + sOut + _W("]");
 }
 
-tWString ExpandCommand(const tWString &asCommand, const tWString &asArg) {
+tWString ExpandCommand(const tWString &asCommand, const tWString &asArg, bool abGamepad) {
   const tString sArg = cString::To8Char(asArg);
-  if (asCommand == _W("Input") || asCommand == _W("GAInput")) return KeyNamesForAction(sArg);
+  if (asCommand == _W("Input") || asCommand == _W("GAInput")) {
+    // $GAInput{..} names a stick, whatever the player is using.
+    const tWString sButton = abGamepad || asCommand == _W("GAInput") ? ButtonNameForAction(sArg) : tWString();
+    return sButton.empty() ? KeyNamesForAction(sArg) : sButton;
+  }
   if (asCommand == _W("GLayout")) return asArg == _W("DPAD") ? tWString(_W("D-Pad")) : asArg;
   return asArg;
 }
 
 bool IsAlpha(wchar_t c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 
-tWString ParseString(const tWString &asInput) {
+tWString ParseString(const tWString &asInput, bool abGamepad) {
   tWString sOut;
   sOut.reserve(asInput.size());
   for (size_t i = 0; i < asInput.size(); ++i) {
@@ -85,7 +106,7 @@ tWString ParseString(const tWString &asInput) {
       if (j > i + 1 && j < asInput.size() && asInput[j] == '{') {
         const size_t lEnd = asInput.find('}', j + 1);
         if (lEnd != tWString::npos) {
-          sOut += ExpandCommand(asInput.substr(i + 1, j - i - 1), asInput.substr(j + 1, lEnd - j - 1));
+          sOut += ExpandCommand(asInput.substr(i + 1, j - i - 1), asInput.substr(j + 1, lEnd - j - 1), abGamepad);
           i = lEnd;
           continue;
         }
@@ -99,6 +120,8 @@ tWString ParseString(const tWString &asInput) {
   }
   return sOut;
 }
+
+tWString ParseStringForActiveDevice(const tWString &asInput) { return ParseString(asInput, UsesGamepad()); }
 
 bool HasTranslation(const tString &asCat, const tString &asEntry) {
   return Interface<cLuxBase>::Get() && Interface<cEngine>::Get() && Interface<cEngine>::Get()->GetResources()->HasTranslation(asCat, asEntry);
@@ -136,7 +159,7 @@ void ParseStringIntoScreenText(asIScriptGeneric *g) {
   auto *pMaxLineHeight = static_cast<float *>(g->GetArgAddress(6));
   auto *pDisplayTime = static_cast<float *>(g->GetArgAddress(7));
 
-  const tWString sText = ParseString(sIn);
+  const tWString sText = ParseString(sIn, g->GetArgByte(8) != 0);
   std::vector<tWString> vLines;
   WrapLines(pImGui, params.mLabelText.mFont, sText, params.mfOutputLineWidth, vLines);
 
@@ -185,7 +208,7 @@ void DrawHint(asIScriptGeneric *g) { DrawLines(g, true); }
 } // namespace
 
 void RegisterScreenTextFunctions(hpl::IReflection &reflection) {
-  reflection.RegFunc("tWString cLux_ParseString(const tWString&in asInput)", &hpl::script::Gen<&ParseString>);
+  reflection.RegFunc("tWString cLux_ParseString(const tWString&in asInput)", &hpl::script::Gen<&ParseStringForActiveDevice>);
   reflection.RegFunc("bool cLux_HasTranslation(const tString &in asCat, const tString &in asEntry)",
           &hpl::script::Gen<&HasTranslation>);
   reflection.RegFunc("void cLux_ParseStringIntoScreenText(const tWString &in asInput, cImGui @apImGui, "

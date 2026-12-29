@@ -17,6 +17,7 @@
  * along with Amnesia: The Dark Descent.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <cmath>
 #include "EngineEntity.h"
 #include "system/Trace.h"
 
@@ -349,6 +350,7 @@ cEngineEntityLoadedMeshAggregate::cEngineEntityLoadedMeshAggregate(iEntityWrappe
 	msFilename = asFilename;
 	mbLightsActive = true;
 	mbParticleSystemsActive = true;
+	mbBillboardsActive = true;
 }
 
 cEngineEntityLoadedMeshAggregate::~cEngineEntityLoadedMeshAggregate()
@@ -434,21 +436,29 @@ bool cEngineEntityLoadedMeshAggregate::Create(const tString& asName)
 
 //-----------------------------------------------------------------------
 
-void cEngineEntityLoadedMeshAggregate::SetEffectColor(const cColor& aColor)
+void cEngineEntityLoadedMeshAggregate::SetEffectColor(const cColor& aColor, float afBrightness)
 {
+	// Particle, point and spot light colours are squared by the renderer, so the
+	// linear brightness goes into those as its root (iLuxProp::EffectLightOnColor).
+	const auto scaled = [&](float afMul) { return cColor(aColor.r*afMul, aColor.g*afMul, aColor.b*afMul, aColor.a); };
+	const cColor linearTint = scaled(afBrightness);
+	const cColor squaredTint = scaled(std::sqrt(afBrightness));
+
 	for(size_t i=0; i<mvBillboards.size() && i<mvBillboardBaseColors.size(); ++i)
-		mvBillboards[i]->SetColor(mvBillboardBaseColors[i] * aColor);
+		mvBillboards[i]->SetColor(mvBillboardBaseColors[i] * linearTint);
 
 	for(size_t i=0; i<mvParticleSystems.size() && i<mvParticleBaseColors.size(); ++i)
-		mvParticleSystems[i]->SetColor(mvParticleBaseColors[i] * aColor);
+		mvParticleSystems[i]->SetColor(mvParticleBaseColors[i] * squaredTint);
 
 	// A black tint only hides the halos; the game keeps the light (see
 	// iLuxProp::EffectLightOnColor). Alpha (specular) is never tinted.
-	const bool bTintLights = aColor.r > 0 || aColor.g > 0 || aColor.b > 0;
+	const bool bTintLights = linearTint.r > 0 || linearTint.g > 0 || linearTint.b > 0;
 	for(size_t i=0; i<mvLights.size() && i<mvLightBaseColors.size(); ++i)
 	{
 		const cColor& base = mvLightBaseColors[i];
-		mvLights[i]->SetDiffuseColor(bTintLights ? cColor(base.r*aColor.r, base.g*aColor.g, base.b*aColor.b, base.a) : base);
+		const eLightType type = mvLights[i]->GetLightType();
+		const cColor& tint = (type == eLightType_Point || type == eLightType_Spot) ? squaredTint : linearTint;
+		mvLights[i]->SetDiffuseColor(bTintLights ? cColor(base.r*tint.r, base.g*tint.g, base.b*tint.b, base.a) : base);
 	}
 }
 

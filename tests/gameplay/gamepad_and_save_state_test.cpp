@@ -1,5 +1,7 @@
-// The controller page's labels (LuxGamepadMapping.h), and what a save keeps of the
+// The controller page's labels (LuxGamepadMapping.h), which input device is in use
+// (LuxActiveInputDevice.h), and what a save keeps of the
 // tone mapping and of old saves that lack it (LuxStateArchive.h).
+#include "LuxActiveInputDevice.h"
 #include "LuxGamepadMapping.h"
 #include "LuxStateArchive.h"
 #include "scene/ToneMappingState.h"
@@ -36,6 +38,79 @@ static void TestGamepad() {
   CHECK(GetLayout("Keyboard.A").empty());
   // Every bound control has a picture.
   for (const cBind &bind : gvBinds) CHECK(!GetLayout(bind.msControl).empty());
+
+  // Hint names.
+  const auto Name = [](const char *preset, const char *action) { return GetControlName(GetControl(preset, action)); };
+  CHECK(Name("Right", "Jump") == "A");
+  CHECK(Name("Right", "Interact") == "RT");
+  CHECK(Name("Right", "Throw") == "LB");
+  CHECK(Name("Right", "GamepadRotateUp") == "D-Pad Up");
+  CHECK(Name("Right", "GamepadLook") == "Right Stick");
+  CHECK(Name("Left", "GamepadLook") == "Left Stick");
+  CHECK(Name("Left", "Jump") == "A");
+  CHECK(GetControl("Right", "Forward") == nullptr);
+  for (const cBind &bind : gvBinds) CHECK(!GetControlName(bind.msControl).empty());
+}
+
+static void TestActiveDevice() {
+  const float dt = 1.0f / 60.0f;
+  cLuxActiveInputDevice dev;
+  CHECK(!dev.IsGamepad());
+  dev.GamepadPressed();
+  CHECK(dev.IsGamepad());
+  dev.KeyboardMousePressed();
+  CHECK(!dev.IsGamepad());
+
+  // A stick counts when pushed, slowly too, and not for being held.
+  for (float f = 0; f < 0.6f; f += 0.02f) dev.GamepadAxis(0, f);
+  CHECK(dev.IsGamepad());
+  dev.KeyboardMousePressed();
+  for (int i = 0; i < 60; ++i) dev.GamepadAxis(0, 0.6f + (i % 2) * 0.02f);
+  CHECK(!dev.IsGamepad());
+  dev.GamepadAxis(0, -0.8f);
+  CHECK(dev.IsGamepad());
+  dev.KeyboardMousePressed();
+  dev.GamepadAxis(0, 0.1f); // let go
+  CHECK(!dev.IsGamepad());
+  dev.GamepadAxis(5, 0.0f); // a trigger
+  dev.GamepadAxis(5, 1.0f);
+  CHECK(dev.IsGamepad());
+  dev.GamepadAxis(99, 1.0f);
+
+  // The mouse counts when moved, not for jitter or a nudge.
+  for (int i = 0; i < 60; ++i) dev.MouseMoved(i % 2 ? 2.0f : -2.0f, 0, dt);
+  CHECK(dev.IsGamepad());
+  dev.MouseMoved(2, 2, dt);
+  for (int i = 0; i < 60; ++i) dev.MouseMoved(0, 0, dt);
+  dev.MouseMoved(2, 2, dt);
+  CHECK(dev.IsGamepad());
+  for (int i = 0; i < 5; ++i) dev.MouseMoved(0, 1, dt);
+  CHECK(!dev.IsGamepad());
+
+  // Unplugging, then one whose stick drifts from the start.
+  dev.GamepadPressed();
+  dev.GamepadRemoved();
+  CHECK(!dev.IsGamepad());
+  for (int i = 0; i < 60; ++i) dev.GamepadAxis(0, 0.4f);
+  CHECK(!dev.IsGamepad());
+}
+
+static void TestMenuStick() {
+  cLuxMenuStick stick;
+  stick.Update(0.45f, 0);
+  CHECK(stick.GetX() == 0 && stick.GetY() == 0);
+  stick.Update(0.6f, 0.4f);
+  CHECK(stick.GetX() == 1 && stick.GetY() == 0);
+  stick.Update(0.4f, 0);
+  CHECK(stick.GetX() == 1);
+  stick.Update(0.3f, 0);
+  CHECK(stick.GetX() == 0);
+  stick.Update(0.1f, -0.9f);
+  CHECK(stick.GetX() == 0 && stick.GetY() == -1);
+  stick.Update(0, 0.9f);
+  CHECK(stick.GetY() == 1);
+  stick.Update(0, 0);
+  CHECK(stick.GetX() == 0 && stick.GetY() == 0);
 }
 
 static void TestToneMappingSave() {
@@ -78,6 +153,8 @@ static void TestToneMappingSave() {
 
 int main() {
   TestGamepad();
+  TestActiveDevice();
+  TestMenuStick();
   TestToneMappingSave();
   return 0;
 }

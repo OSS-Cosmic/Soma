@@ -152,7 +152,7 @@ project(name)
     filter "system:macosx"
         linkgroups "Off"                    -- Apple ld: no --start-group
     filter "system:windows"
-        -- _NEWTON_USE_LIB matches the define in premake/deps/newton.lua so
+        -- _NEWTON_STATIC_LIB matches the define in premake/deps/newton.lua so
         -- Newton.h drops its __declspec(dllimport) decoration on consumer
         -- TUs (we link the static Newton.lib, not a DLL).
         -- AL_LIBTYPE_STATIC does the same for OpenAL Soft's AL/ALC headers.
@@ -160,7 +160,7 @@ project(name)
             "WIN32_LEAN_AND_MEAN",
             "SDL_MAIN_HANDLED",
             "IL_STATIC_LIB",
-            "_NEWTON_USE_LIB=1",
+            "_NEWTON_STATIC_LIB",
             "AL_LIBTYPE_STATIC",
         }
         -- Premake's MSVC projects include STL-heavy generated headers; keeping

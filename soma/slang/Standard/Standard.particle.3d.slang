@@ -16,9 +16,8 @@ import StandardLighting;
 import StandardLightLevel;
 
 [vk::binding(0, 2)] Texture2D<float> standardSceneDepth;
-// Refraction source, shared with the mesh translucent pass. The copy is
-// made before the frame's first refractive draw; composeRefraction allows for
-// what was drawn since.
+// Refraction source, shared with the mesh translucent pass. The host refreshes
+// it when a draw would show that it is out of date (RefractionCopyTracker).
 [vk::binding(1, 2)] Texture2D<float4> sceneColorInput;
 [vk::binding(2, 2)] SamplerState sceneColorSampler;
 
@@ -37,7 +36,7 @@ struct StandardParticlePushConstants
     uint blendMode;
     float sceneAlpha;
     // Material DepthTest; zero skips the soft-depth fade (legacy nodepth sprites).
-    // Nonzero: drawn with psRefract.
+    // Nonzero: drawn with psRefract. 1 composeRefraction, 2 composeRefractionReplace.
     uint refractive;
     uint environment;
     float focusEnd;
@@ -223,17 +222,23 @@ float4 particleShade(StandardParticleVertex input, bool refract, out float3 tran
         }
         if (!all(isfinite(refracted)) || !all(isfinite(base)))
             discard;
-        float3 composed;
-        composeRefraction(gPushConstants.blendMode, result, base, refracted, composed, transmit);
         // Heat haze (Mul): the diffuse is white and only its alpha holds the
         // shape. Retail ignores it and overwrites the whole quad, so a tinted
         // system or overlapping quads show as squares. Blend by it instead;
         // the gain keeps the thin parts of the shape visible.
-        if (gPushConstants.blendMode == kBlendModeMul)
+        const float weight = gPushConstants.blendMode == kBlendModeMul
+            ? saturate(textureSample.a * 4.0f) * focus : 1.0f;
+        float3 composed;
+        if (gPushConstants.refractive == 2u)
         {
-            float mask = saturate(textureSample.a * 4.0f) * focus;
-            composed *= mask;
-            transmit = lerp(float3(1.0f), transmit, mask);
+            composeRefractionReplace(gPushConstants.blendMode, result, refracted, weight,
+                                     composed, transmit);
+        }
+        else
+        {
+            composeRefraction(gPushConstants.blendMode, result, base, refracted, composed, transmit);
+            composed *= weight;
+            transmit = lerp(float3(1.0f), transmit, weight);
         }
         if (!all(isfinite(composed)) || !all(isfinite(transmit)))
             discard;

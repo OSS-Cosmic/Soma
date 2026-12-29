@@ -132,6 +132,8 @@ public:
 	// Defaults to white so saves from before it existed load untinted.
 	cColor mEffectBaseColor = cColor(1,1);
 	bool mbEffectColorTintsIllum = false;
+	// False in saves from when mEffectBaseColor still included EffectBrightnessMul.
+	bool mbEffectBrightnessSeparate = false;
 
 	bool mbStaticPhysics;
 
@@ -439,8 +441,7 @@ public:
 	void SetIsClosedDoor(bool abX){ mbIsClosedDoor = abX; }
 	bool GetIsClosedDoor() const { return mbIsClosedDoor; }
 
-	// HPL3 effect base colour (map EffectColorMul * EffectBrightnessMul, or
-	// scripts): tints the prop's billboards and particle systems, not its lights.
+	// HPL3 effect base colour (map EffectColorMul, or scripts): tints the prop's billboards and particle systems, not its lights.
 	void SetEffectBaseColor(const cColor& aColor);
 	void FadeEffectBaseColor(const cColor& aColor, float afTime);
 	const cColor& GetEffectBaseColor(){ return mEffectBaseColor;}
@@ -545,7 +546,7 @@ protected:
 	void UpdateEffectFading(float afTimeStep);
 	void UpdateEffectBaseColorFading(float afTimeStep);
 	void ApplyEffectBaseColor();
-	cColor EffectLightOnColor(const cColor& aBase) const;
+	cColor EffectLightOnColor(iLight *apLight, const cColor& aBase) const;
 	
 	void UpdateMoveSoundVolume();
 
@@ -574,6 +575,9 @@ protected:
 	bool mbEffectAlphaFading;
 
 	cColor mEffectBaseColor;
+	// The map's EffectBrightnessMul. Kept out of the colour because light and
+	// particle colours are squared; derived from the map, not saved.
+	float mfEffectBrightnessMul = 1.0f;
 	cColor mBaseIllumColor = cColor(1,1); // IllumColor/IllumBrightness from the map
 	bool mbEffectColorTintsIllum = false; // set once a script colours the effects
 	// The map's EffectColorMul tints the prop's lights too. Set at load unless the

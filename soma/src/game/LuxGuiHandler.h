@@ -15,6 +15,7 @@ namespace hpl { class IReflection; }
 #include <memory>
 #include <utility>
 
+#include "LuxActiveInputDevice.h"
 #include "LuxBase.h"
 #include "LuxGuiCameraTexture.h"
 #include "LuxScriptObject.h"
@@ -146,7 +147,14 @@ private:
 	bool mbShowMouse;
 
 	cLuxScriptObject mScriptObject;
+	/** Fills mbDown with what holds each menu action down now. */
+	void PollActions();
+	/** Whether to draw the cursor of the focused screen: not for a player on a controller. */
+	bool ShouldDrawMouse();
+
+	bool mbDown[16];
 	bool mbPrevDown[16];
+	cLuxMenuStick mMenuStick;
 };
 
 extern cLuxGuiHandler* gpGuiHandler;

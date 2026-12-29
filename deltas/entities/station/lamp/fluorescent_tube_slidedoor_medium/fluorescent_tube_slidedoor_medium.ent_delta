@@ -6,15 +6,15 @@
     </Modify>
     <Remove Category="Shapes" ID="1" Name="Shape_1" />
     <Add Category="Shapes">
-        <BodyShape Name="Shape_1" WorldPos="-4.44707e-07 0.0022087 0.459236" Rotation="6.35728e-08 -3.54449e-06 1.79701e-11" Scale="1.11466 0.143512 0.108948" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.00498199 0 0.125423" RelativeRotation="0 -0 0" RelativeScale="1.11466 0.143512 0.108948" />
+        <BodyShape Name="Shape_1" WorldPos="0 0.0022087 0.459236" Rotation="5.56362e-08 -9.74589e-13 1.00931e-06" Scale="1.11466 0.143512 0.108948" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.00498199 0 0.125423" RelativeRotation="0 -0 0" RelativeScale="1.11466 0.143512 0.108948" />
     </Add>
     <Remove Category="Shapes" ID="2" Name="Shape_2" />
     <Add Category="Shapes">
-        <BodyShape Name="Shape_2" WorldPos="-0.330709 0.00220872 0.20839" Rotation="2.44174 1.5708 2.44174" Scale="0.429942 0.0444224 0.0849491" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.335691 0 -0.125422" RelativeRotation="-3.14159 1.5708 -3.14159" RelativeScale="0.429942 0.0444224 0.0849491" />
+        <BodyShape Name="Shape_2" WorldPos="-0.330709 0.00220838 0.208391" Rotation="3.12622 1.5708 3.12623" Scale="0.429942 0.0444224 0.0849491" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.335691 0 -0.125422" RelativeRotation="-3.14159 1.5708 -3.14159" RelativeScale="0.429942 0.0444224 0.0849491" />
     </Add>
     <Remove Category="Shapes" ID="3" Name="Shape_3" />
     <Add Category="Shapes">
-        <BodyShape Name="Shape_3" WorldPos="0.340673 0.00220872 0.208392" Rotation="2.44174 1.5708 2.44174" Scale="0.429942 0.0444224 0.0849491" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.335691 0 -0.125422" RelativeRotation="-3.14159 1.5708 -3.14159" RelativeScale="0.429942 0.0444224 0.0849491" />
+        <BodyShape Name="Shape_3" WorldPos="0.340673 0.00220906 0.208391" Rotation="3.12622 1.5708 3.12623" Scale="0.429942 0.0444224 0.0849491" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.335691 0 -0.125422" RelativeRotation="-3.14159 1.5708 -3.14159" RelativeScale="0.429942 0.0444224 0.0849491" />
     </Add>
     <Modify Category="Bodies" ID="4" Name="Body_1">
         <SetAttr Active="true" Tag="" />
@@ -23,6 +23,6 @@
     </Modify>
     <Remove Category="Entities" ID="5" Name="PointLight_1" />
     <Add Category="Entities">
-        <CylinderLight Name="CylinderLight_1" WorldPos="0 0.0202541 0.450359" Rotation="-1.78054e-06 -3.60728e-06 -7.44022e-08" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="6.5" Re_SourceRadius="0.02" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="1 1 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="2" FalloffPow="5" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="0.9" CapEnds="true" />
+        <CylinderLight Name="CylinderLight_1" WorldPos="0 0.0202544 0.450359" Rotation="-1.86562e-06 4.19997e-08 9.77708e-07" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="5" Re_SourceRadius="0.02" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="1" DiffuseColor="1 1 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Brightness="3" FalloffPow="3" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceLength="0.9" CapEnds="true" />
     </Add>
 </EntDelta>

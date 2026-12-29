@@ -52,6 +52,8 @@ namespace hpl {
 		 */
 		cVector2l GetRelPosition();
 
+		cVector2f GetMovement() { return mvMovement; }
+
 		void Reset();
 		
 	private:
@@ -60,6 +62,8 @@ namespace hpl {
 		cVector2l mvMouseAbsPos;
 		cVector2l mvMouseRelPos;
 		cVector2f mvRelRemainder;	// sub-unit relative motion carried between updates
+		cVector2f mvMovement;
+		int mlIgnoreMovement;	// updates left in which movement may come from a warp
 
 		cButtonStates mButtons;	// the wheel is separate, below
 

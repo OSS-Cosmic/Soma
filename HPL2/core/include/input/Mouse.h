@@ -55,6 +55,11 @@ namespace hpl {
 		 */
 		virtual cVector2l GetRelPosition()=0;
 		/**
+		 * How far the player moved the mouse in the last update. Unlike GetRelPosition() reading it
+		 * does not clear it, and movement made by SetAbsPosition() is left out.
+		 */
+		virtual cVector2f GetMovement()=0;
+		/**
 		 * \param eMouseButton The button to change to string.
 		 * \return The name of the button as a string. 
 		 */

@@ -216,6 +216,7 @@ void iLuxEntity::SetActive(bool abX)
 
 	OnSetActive(abX);
 	if(mpScriptComponent) mpScriptComponent->OnSetActive(abX);
+	for(size_t i=0; i<mvComponents.size(); ++i) mvComponents[i]->OnSetActive(abX);
 }
 
 //-----------------------------------------------------------------------

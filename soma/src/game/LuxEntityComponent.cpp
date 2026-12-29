@@ -181,17 +181,20 @@ void cLuxStateMachine::Transitions() {
   if (!script)
     return;
   // Enter callbacks can immediately request another state (Idle -> Wait).
-  for (int i = 0; i < 32 && (state.next >= 0 || sub.next >= 0); ++i) {
+  // One may also switch the entity off: the machine then waits until it is on again.
+  for (int i = 0; i < 32 && mpEntity->IsActive() && (state.next >= 0 || sub.next >= 0); ++i) {
     bool main = state.next >= 0;
     auto &s = main ? state : sub;
     const char *prefix = main ? "void State_" : "void SubState_";
     int target = s.next;
-    if (!s.names.count(target)) {
+    if (!s.IsChange()) {
       s.next = -1;
       continue;
     }
     if (s.current >= 0)
       script->CallVoid(s.Callback(prefix, "_Leave()").c_str());
+    if (!mpEntity->IsActive())
+      return;
     if (main)
       timers.clear();
     s.previous = s.current;
@@ -226,12 +229,21 @@ void cLuxStateMachine::Update(float dt) {
       break;
   }
   Transitions();
+  if (state.current < 0)
+    return;
   script->CallFloat(state.Callback("void State_", "_Update(float)").c_str(),
                     dt);
   if (sub.current >= 0)
     script->CallFloat(sub.Callback("void SubState_", "_Update(float)").c_str(),
                       dt);
   Transitions();
+}
+
+// Retail cLuxStateMachine::OnReset (0x95a120): it starts over from state 0.
+void cLuxStateMachine::OnSetActive(bool) {
+  timers.clear();
+  state.Reset(0);
+  sub.Reset(-1);
 }
 
 void cLuxStateMachine::Message(int id, void *data) {

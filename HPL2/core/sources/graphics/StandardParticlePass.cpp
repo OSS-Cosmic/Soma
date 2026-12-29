@@ -29,7 +29,8 @@ namespace {
 struct PushBlock {
   uint32_t blendMode;
   float sceneAlpha;
-  // Nonzero: drawn with psRefract. Kept in lockstep with the slang push block.
+  // RefractionBlend; nonzero is drawn with psRefract. Kept in lockstep with
+  // the slang push block.
   uint32_t refractive;
   uint32_t environment;
   float focusEnd;
@@ -222,6 +223,9 @@ bool cStandardParticlePass::Render(
   if (!scope.shared)
     scope.begin();
 
+  // Row-major, for the footprints given to scope.copyTracker.
+  const cMatrixf viewProj = cMath::MatrixMul(frustum->GetProjectionMatrix(),
+                                             frustum->GetViewMatrix());
   for (iRenderable *object : translucents) {
     if (!object)
       continue;
@@ -301,11 +305,22 @@ bool cStandardParticlePass::Render(
     const auto mode = remapBlend(material->GetBlendMode());
     // Legacy RendererDeferred keys particle pipelines by material DepthTest.
     const bool depthTest = material->GetDepthTest();
-    // One copy per frame serves every refractive draw (composeRefraction in
-    // BlendModes.slang); translucentDebugMask bit 4 takes one for each.
+    // An emitter's quads overlap each other within one draw, where the copy
+    // cannot be refreshed. Billboards and beams are single surfaces.
     const bool refractive = material->HasRefraction();
+    const RefractionBlend refraction =
+        !refractive ? RefractionBlend::None
+        : object->GetRenderType() == eRenderableType_ParticleEmitter
+            ? RefractionBlend::Replace
+            : RefractionBlend::Compose;
+    TranslucentFootprint footprint;
+    if (cBoundingVolume *bounds = object->GetBoundingVolume();
+        bounds && !scope.environment)
+      footprint = ProjectTranslucentBounds(viewProj.v, bounds->GetMin().v,
+                                           bounds->GetMax().v, width, height);
+    // translucentDebugMask bit 4 takes a copy for every refractive draw.
     if (refractive &&
-        (!scope.copyTracker || scope.copyTracker->NeedsBase() ||
+        (!scope.copyTracker || scope.copyTracker->NeedsCopy(footprint, refraction) ||
          (mpGraphics->translucentDebugMask & (1u << 4)) != 0u)) {
       scope.end();
       transition(cmd, target, RI_RESOURCE_STATE_RENDER_TARGET_READ,
@@ -349,13 +364,15 @@ bool cStandardParticlePass::Render(
                   object->GetBoundingVolume();
     const cVector3f centre = affected && !scope.environment ? object->GetBoundingVolume()->GetWorldCenter() : cVector3f(0);
     PushBlock push{static_cast<uint32_t>(mode), 1.0f,
-                   refractive ? 1u : 0u, scope.environment ? 1u : 0u,
+                   static_cast<uint32_t>(refraction), scope.environment ? 1u : 0u,
                    scope.focusEnd, scope.focusScale,
                    {centre.x, centre.y, centre.z}, static_cast<uint32_t>(m_lightGrid),
                    affected ? 1u : 0u};
     cmd->vk_d3d12_setPushConstants(&mpGraphics->device, *program, 0,
                                    sizeof(push), &push);
     cmd->draw(&mpGraphics->device, indexCount, 1, 0, slot);
+    if (scope.copyTracker)
+      scope.copyTracker->Drew(footprint, refraction);
   }
   if (!scope.shared)
     scope.end();

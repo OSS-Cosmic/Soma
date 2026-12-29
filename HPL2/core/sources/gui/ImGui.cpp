@@ -751,7 +751,9 @@ namespace hpl {
 		cColor col = Mul(Mul(aGfx.mColor, aCol), mMods.mColorMul);
 		if(col.a <= 0) return;
 		cVector3f vPos = avPos + aGfx.mvOffset;
-		cVector3f vPivot = mMods.mbRotateCustomPivot ? cVector3f(mMods.mvRotatePivot.x, mMods.mvRotatePivot.y, 0) : cVector3f(0);
+		// Retail 0xc53f36: scripts give the pivot in absolute coordinates, the set wants it
+		// relative to the quad. Retail subtracts the position without the gfx offset.
+		cVector3f vPivot = mMods.mbRotateCustomPivot ? cVector3f(mMods.mvRotatePivot.x - avPos.x, mMods.mvRotatePivot.y - avPos.y, 0) : cVector3f(0);
 		++mlDrawCount;
 		cDrawInstance inst;
 		inst.mpGfx = apGfx; inst.mvPos = vPos; inst.mvSize = avSize; inst.mColor = col; inst.mMaterial = aGfx.mMaterial;

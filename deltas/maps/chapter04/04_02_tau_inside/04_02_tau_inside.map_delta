@@ -1,0 +1,1552 @@
+<MapDelta Version="1" Target="maps/chapter04/04_02_tau_inside/04_02_tau_inside.hpm">
+    <Remove Category="Entities" ID="268437390" Name="SpotLight_8_7204" />
+    <Remove Category="Entities" ID="268437391" Name="PointLight_2_7205" />
+    <Remove Category="Entities" ID="268437392" Name="PointLight_3_7206" />
+    <Remove Category="Entities" ID="268438256" Name="cabin1spot" />
+    <Remove Category="Entities" ID="268438294" Name="SpotLight_16_7207" />
+    <Remove Category="Entities" ID="268438296" Name="SpotLight_18_7208" />
+    <Remove Category="Entities" ID="268438449" Name="SpotLight_6_7209" />
+    <Remove Category="Entities" ID="268438452" Name="SpotLight_4_7210" />
+    <Remove Category="Entities" ID="268438455" Name="SpotLight_5_7211" />
+    <Remove Category="Entities" ID="268438456" Name="PointLight_4_7212" />
+    <Remove Category="Entities" ID="268438464" Name="SpotLight_7_7213" />
+    <Remove Category="Entities" ID="268438693" Name="PointLight_33" />
+    <Remove Category="Entities" ID="268438774" Name="LabAmb_2" />
+    <Remove Category="Entities" ID="268438775" Name="LabAmb_1" />
+    <Remove Category="Entities" ID="268439117" Name="PointLight_90" />
+    <Remove Category="Entities" ID="268439118" Name="PointLight_116" />
+    <Remove Category="Entities" ID="268439120" Name="BoxLight_4" />
+    <Remove Category="Entities" ID="268440756" Name="BoxLight_6" />
+    <Remove Category="Entities" ID="268440757" Name="BoxLight_7" />
+    <Remove Category="Entities" ID="268440784" Name="BoxLight_8" />
+    <Remove Category="Entities" ID="268440807" Name="PointLight_131" />
+    <Remove Category="Entities" ID="268440822" Name="BoxLight_9" />
+    <Remove Category="Entities" ID="268440833" Name="BoxLight_10" />
+    <Remove Category="Entities" ID="268440863" Name="BoxLight_12" />
+    <Remove Category="Entities" ID="268440886" Name="BoxLight_13" />
+    <Remove Category="Entities" ID="268440910" Name="BoxLight_14" />
+    <Remove Category="Entities" ID="268440927" Name="BoxLight_15" />
+    <Remove Category="Entities" ID="268440936" Name="PointLight_161" />
+    <Remove Category="Entities" ID="268440970" Name="BoxLight_16" />
+    <Remove Category="Entities" ID="268441010" Name="SpotLight_22" />
+    <Remove Category="Entities" ID="268441038" Name="BoxLight_20" />
+    <Remove Category="Entities" ID="268441039" Name="BoxLight_21" />
+    <Remove Category="Entities" ID="268441049" Name="PointLight_189" />
+    <Remove Category="Entities" ID="268441060" Name="BoxLight_22" />
+    <Remove Category="Entities" ID="268441061" Name="BoxLight_23" />
+    <Remove Category="Entities" ID="268441134" Name="BoxLight_28" />
+    <Remove Category="Entities" ID="268441136" Name="BoxLight_30" />
+    <Remove Category="Entities" ID="268441137" Name="BoxLight_31" />
+    <Remove Category="Entities" ID="268441138" Name="BoxLight_32" />
+    <Remove Category="Entities" ID="268441203" Name="PointLight_212" />
+    <Remove Category="Entities" ID="268441204" Name="PointLight_215" />
+    <Remove Category="Entities" ID="268441205" Name="PointLight_216" />
+    <Remove Category="Entities" ID="268441213" Name="PointLight_217" />
+    <Remove Category="Entities" ID="268441214" Name="SpotLight_31" />
+    <Remove Category="Entities" ID="268441215" Name="PointLight_218" />
+    <Remove Category="Entities" ID="268441216" Name="PointLight_219" />
+    <Remove Category="Entities" ID="268441218" Name="PointLight_221" />
+    <Remove Category="Entities" ID="268441219" Name="BoxLight_33" />
+    <Remove Category="Entities" ID="268441220" Name="BoxLight_34" />
+    <Remove Category="Entities" ID="268441225" Name="PointLight_222" />
+    <Remove Category="Entities" ID="268441226" Name="PointLight_223" />
+    <Remove Category="Entities" ID="268441232" Name="BoxLight_35" />
+    <Remove Category="Entities" ID="268441234" Name="BoxLight_36" />
+    <Remove Category="Entities" ID="268441235" Name="BoxLight_37" />
+    <Remove Category="Entities" ID="268441236" Name="BoxLight_38" />
+    <Remove Category="Entities" ID="268441237" Name="cabin3_spot" />
+    <Remove Category="Entities" ID="268441240" Name="cabin4_spot" />
+    <Remove Category="Entities" ID="268441243" Name="SpotLight_32" />
+    <Remove Category="Entities" ID="268441245" Name="BoxLight_39" />
+    <Remove Category="Entities" ID="268441246" Name="SpotLight_34" />
+    <Remove Category="Entities" ID="268441251" Name="SpotLight_36" />
+    <Remove Category="Entities" ID="268441252" Name="SpotLight_37" />
+    <Remove Category="Entities" ID="268441256" Name="SpotLight_39" />
+    <Remove Category="Entities" ID="268441260" Name="SpotLight_40" />
+    <Remove Category="Entities" ID="268441261" Name="SpotLight_41" />
+    <Remove Category="Entities" ID="268441269" Name="SpotLight_44" />
+    <Remove Category="Entities" ID="268441272" Name="SpotLight_45" />
+    <Remove Category="Entities" ID="268441281" Name="PointLight_231" />
+    <Remove Category="Entities" ID="268441282" Name="PointLight_232" />
+    <Remove Category="Entities" ID="268441284" Name="SpotLight_14_7214" />
+    <Remove Category="Entities" ID="268441296" Name="PointLight_239" />
+    <Remove Category="Entities" ID="268441298" Name="BoxLight_41" />
+    <Remove Category="Entities" ID="268441299" Name="BoxLight_42" />
+    <Remove Category="Entities" ID="268441300" Name="BoxLight_43" />
+    <Remove Category="Entities" ID="268441303" Name="PointLight_241" />
+    <Remove Category="Entities" ID="268441304" Name="PointLight_242" />
+    <Remove Category="Entities" ID="268441307" Name="SpotLight_46" />
+    <Remove Category="Entities" ID="268441308" Name="PointLight_243" />
+    <Remove Category="Entities" ID="268441321" Name="storage_spot" />
+    <Remove Category="Entities" ID="268441331" Name="BoxLight_44" />
+    <Remove Category="Entities" ID="268441334" Name="PointLight_251" />
+    <Remove Category="Entities" ID="268441335" Name="PointLight_252" />
+    <Remove Category="Entities" ID="268441339" Name="PointLight_255" />
+    <Remove Category="Entities" ID="268441348" Name="PointLight_258" />
+    <Remove Category="Entities" ID="268441350" Name="BoxLight_45" />
+    <Remove Category="Entities" ID="268441351" Name="BoxLight_46" />
+    <Remove Category="Entities" ID="268441352" Name="PointLight_260" />
+    <Remove Category="Entities" ID="268441353" Name="PointLight_261" />
+    <Remove Category="Entities" ID="268441354" Name="PointLight_262" />
+    <Remove Category="Entities" ID="268441356" Name="PointLight_264" />
+    <Remove Category="Entities" ID="268441358" Name="PointLight_266" />
+    <Remove Category="Entities" ID="268441359" Name="PointLight_267" />
+    <Remove Category="Entities" ID="268441360" Name="PointLight_268" />
+    <Remove Category="Entities" ID="268441373" Name="SpotLight_48" />
+    <Remove Category="Entities" ID="268441376" Name="PointLight_275" />
+    <Remove Category="Entities" ID="268441378" Name="PointLight_276" />
+    <Remove Category="Entities" ID="268441379" Name="PointLight_277" />
+    <Remove Category="Entities" ID="268441380" Name="PointLight_278" />
+    <Remove Category="Entities" ID="268441382" Name="SpotLight_49" />
+    <Remove Category="Entities" ID="268441383" Name="BoxLight_47" />
+    <Remove Category="Entities" ID="268441385" Name="PointLight_279" />
+    <Remove Category="Entities" ID="268441387" Name="BoxLight_48" />
+    <Remove Category="Entities" ID="268441391" Name="SpotLight_51" />
+    <Remove Category="Entities" ID="268441403" Name="SpotLight_53" />
+    <Remove Category="Entities" ID="268441404" Name="PointLight_286" />
+    <Remove Category="Entities" ID="268441410" Name="SpotLight_54" />
+    <Remove Category="Entities" ID="268441426" Name="LabAmb_4" />
+    <Remove Category="Entities" ID="268441427" Name="LabAmb_3" />
+    <Remove Category="Entities" ID="268441441" Name="SpotLight_60" />
+    <Remove Category="Entities" ID="268441609" Name="SpotLight_65" />
+    <Remove Category="Entities" ID="268441936" Name="PointLight_250" />
+    <Remove Category="Entities" ID="268441994" Name="PointLight_294" />
+    <Remove Category="Entities" ID="268442034" Name="PointLight_297" />
+    <Remove Category="Entities" ID="268442036" Name="PointLight_298" />
+    <Remove Category="Entities" ID="268442038" Name="PointLight_299" />
+    <Remove Category="Entities" ID="268442040" Name="PointLight_300" />
+    <Remove Category="Entities" ID="268442041" Name="PointLight_301" />
+    <Remove Category="Entities" ID="268442042" Name="PointLight_302" />
+    <Remove Category="Entities" ID="268442043" Name="PointLight_303" />
+    <Remove Category="Entities" ID="268442048" Name="PointLight_304" />
+    <Remove Category="Entities" ID="268442050" Name="PointLight_305" />
+    <Remove Category="Entities" ID="268442057" Name="PointLight_313" />
+    <Remove Category="Entities" ID="268442061" Name="PointLight_314" />
+    <Remove Category="Entities" ID="268442070" Name="PointLight_316" />
+    <Remove Category="Entities" ID="268442078" Name="PointLight_318" />
+    <Remove Category="Entities" ID="268442079" Name="PointLight_319" />
+    <Remove Category="Entities" ID="268442080" Name="PointLight_320" />
+    <Remove Category="Entities" ID="268442081" Name="PointLight_321" />
+    <Remove Category="Entities" ID="268442082" Name="PointLight_322" />
+    <Remove Category="Entities" ID="268442083" Name="PointLight_323" />
+    <Remove Category="Entities" ID="268442084" Name="PointLight_324" />
+    <Remove Category="Entities" ID="268442086" Name="PointLight_326" />
+    <Remove Category="Entities" ID="268442087" Name="PointLight_327" />
+    <Remove Category="Entities" ID="268442099" Name="SpotLight_67" />
+    <Remove Category="Entities" ID="268442100" Name="PointLight_328" />
+    <Remove Category="Entities" ID="268442119" Name="PointLight_296" />
+    <Remove Category="Entities" ID="268442126" Name="food_spot" />
+    <Remove Category="Entities" ID="268442128" Name="SpotLight_77" />
+    <Remove Category="Entities" ID="268442129" Name="SpotLight_102" />
+    <Remove Category="Entities" ID="268442130" Name="PointLight_329" />
+    <Remove Category="Entities" ID="268442131" Name="PointLight_330" />
+    <Remove Category="Entities" ID="268442166" Name="server_spot" />
+    <Remove Category="Entities" ID="268442258" Name="PointLight_51" />
+    <Remove Category="Entities" ID="268442259" Name="PointLight_59" />
+    <Remove Category="Entities" ID="268442351" Name="PointLight_60" />
+    <Remove Category="Entities" ID="268442410" Name="PointLight_336" />
+    <Remove Category="Entities" ID="268442701" Name="SpotLight_103" />
+    <Remove Category="Entities" ID="268442841" Name="PointLight_22" />
+    <Remove Category="Entities" ID="268442842" Name="SpotLight_66" />
+    <Remove Category="Entities" ID="268442843" Name="PointLight_23" />
+    <Remove Category="Entities" ID="268442844" Name="PointLight_24" />
+    <Remove Category="Entities" ID="268442845" Name="PointLight_25" />
+    <Remove Category="Entities" ID="268442910" Name="PointLight_26" />
+    <Remove Category="Entities" ID="268442911" Name="PointLight_62" />
+    <Remove Category="Entities" ID="268442912" Name="SpotLight_104" />
+    <Remove Category="Entities" ID="268443158" Name="ReactorControlAmb_2" />
+    <Remove Category="Entities" ID="268443165" Name="SpotLight_107" />
+    <Remove Category="Entities" ID="268443204" Name="PointLight_69" />
+    <Remove Category="Entities" ID="268443205" Name="PointLight_70" />
+    <Remove Category="Entities" ID="268443224" Name="ReactorControlAmb_1" />
+    <Remove Category="Entities" ID="268443266" Name="SpotLight_108" />
+    <Remove Category="Entities" ID="268443267" Name="SpotLight_109" />
+    <Remove Category="Entities" ID="268443281" Name="PointLight_156" />
+    <Remove Category="Entities" ID="268443282" Name="PointLight_159" />
+    <Remove Category="Entities" ID="268443404" Name="PointLight_340" />
+    <Remove Category="Entities" ID="268443455" Name="PointLight_341" />
+    <Remove Category="Entities" ID="268443456" Name="PointLight_342" />
+    <Remove Category="Entities" ID="268443457" Name="PointLight_343" />
+    <Remove Category="Entities" ID="268443459" Name="PointLight_344" />
+    <Remove Category="Entities" ID="268443460" Name="PointLight_345" />
+    <Remove Category="Entities" ID="268443461" Name="PointLight_346" />
+    <Remove Category="Entities" ID="268443733" Name="reactordoor_light2_1" />
+    <Remove Category="Entities" ID="268443734" Name="reactordoor_light2_4" />
+    <Remove Category="Entities" ID="268443735" Name="PointLight_184" />
+    <Remove Category="Entities" ID="268443736" Name="PointLight_185" />
+    <Remove Category="Entities" ID="268443737" Name="PointLight_245" />
+    <Remove Category="Entities" ID="268443738" Name="PointLight_246" />
+    <Remove Category="Entities" ID="268443876" Name="SpotLight_35" />
+    <Remove Category="Entities" ID="268443877" Name="SpotLight_72" />
+    <Remove Category="Entities" ID="268443878" Name="SpotLight_105" />
+    <Remove Category="Entities" ID="268443879" Name="SpotLight_110" />
+    <Remove Category="Entities" ID="268443885" Name="PointLight_269" />
+    <Remove Category="Entities" ID="268443886" Name="PointLight_270" />
+    <Remove Category="Entities" ID="268443887" Name="PointLight_271" />
+    <Remove Category="Entities" ID="268443888" Name="PointLight_272" />
+    <Remove Category="Entities" ID="268443965" Name="SpotLight_111" />
+    <Remove Category="Entities" ID="268443968" Name="SpotLight_112" />
+    <Remove Category="Entities" ID="268443970" Name="PointLight_273" />
+    <Remove Category="Entities" ID="268443971" Name="PointLight_274" />
+    <Remove Category="Entities" ID="268443972" Name="PointLight_280" />
+    <Remove Category="Entities" ID="268444004" Name="PointLight_360" />
+    <Remove Category="Entities" ID="268444024" Name="PointLight_361" />
+    <Remove Category="Entities" ID="268444093" Name="PointLight_359" />
+    <Remove Category="Entities" ID="268444254" Name="PointLight_363" />
+    <Remove Category="Entities" ID="268444255" Name="PointLight_364" />
+    <Remove Category="Entities" ID="268444310" Name="SpotLight_24" />
+    <Remove Category="Entities" ID="268444313" Name="SpotLight_25" />
+    <Remove Category="Entities" ID="268444339" Name="PointLight_79" />
+    <Remove Category="Entities" ID="268444388" Name="SpotLight_26" />
+    <Remove Category="Entities" ID="268444407" Name="SpotLight_50" />
+    <Remove Category="Entities" ID="268444408" Name="PointLight_172" />
+    <Remove Category="Entities" ID="268445599" Name="SpotLight_5" />
+    <Remove Category="Entities" ID="268445829" Name="PointLight_367" />
+    <Remove Category="Entities" ID="268446546" Name="SpotLight_2" />
+    <Remove Category="Entities" ID="268446564" Name="SpotLight_113" />
+    <Remove Category="Entities" ID="268446566" Name="PointLight_337" />
+    <Remove Category="Entities" ID="268446568" Name="PointLight_381" />
+    <Remove Category="Entities" ID="268446569" Name="PointLight_382" />
+    <Remove Category="Entities" ID="268446570" Name="PointLight_383" />
+    <Remove Category="Entities" ID="268446571" Name="sLight_2" />
+    <Remove Category="Entities" ID="268446572" Name="PointLight_384" />
+    <Remove Category="Entities" ID="268446717" Name="PointLight_96" />
+    <Remove Category="Entities" ID="268446721" Name="PointLight_176" />
+    <Remove Category="Entities" ID="268446722" Name="PointLight_177" />
+    <Remove Category="Entities" ID="268446723" Name="PointLight_210" />
+    <Remove Category="Entities" ID="268446724" Name="PointLight_211" />
+    <Remove Category="Entities" ID="268446725" Name="PointLight_213" />
+    <Remove Category="Entities" ID="268446726" Name="PointLight_214" />
+    <Remove Category="Entities" ID="268446727" Name="PointLight_224" />
+    <Remove Category="Entities" ID="268446728" Name="PointLight_225" />
+    <Remove Category="Entities" ID="268446860" Name="MachineRoomAmb_28" />
+    <Remove Category="Entities" ID="268446915" Name="reactordoor_light2_5" />
+    <Remove Category="Entities" ID="268446992" Name="SpotLight_3" />
+    <Remove Category="Entities" ID="268447013" Name="SpotLight_115" />
+    <Remove Category="Entities" ID="268447015" Name="PointLight_8" />
+    <Remove Category="Entities" ID="268447195" Name="PointLight_228" />
+    <Remove Category="Entities" ID="268447196" Name="PointLight_229" />
+    <Remove Category="Entities" ID="268447197" Name="PointLight_230" />
+    <Remove Category="Entities" ID="268447198" Name="PointLight_248" />
+    <Remove Category="Entities" ID="268447199" Name="PointLight_249" />
+    <Remove Category="Entities" ID="268447200" Name="PointLight_253" />
+    <Remove Category="Entities" ID="268447243" Name="SpotLight_38" />
+    <Remove Category="Entities" ID="268447244" Name="PointLight_9" />
+    <Remove Category="Entities" ID="268447255" Name="SpotLight_52" />
+    <Remove Category="Entities" ID="268447256" Name="PointLight_10" />
+    <Remove Category="Entities" ID="268447266" Name="SpotLight_4" />
+    <Remove Category="Entities" ID="268447267" Name="PointLight_11" />
+    <Remove Category="Entities" ID="268447470" Name="PointLight_256" />
+    <Remove Category="Entities" ID="268447475" Name="PointLight_257" />
+    <Remove Category="Entities" ID="268447476" Name="PointLight_259" />
+    <Remove Category="Entities" ID="268447477" Name="PointLight_287" />
+    <Remove Category="Entities" ID="268447478" Name="PointLight_288" />
+    <Remove Category="Entities" ID="268447479" Name="PointLight_291" />
+    <Remove Category="Entities" ID="268447483" Name="PointLight_311" />
+    <Remove Category="Entities" ID="268447558" Name="PointLight_72" />
+    <Remove Category="Entities" ID="268447559" Name="PointLight_73" />
+    <Remove Category="Entities" ID="268447560" Name="PointLight_74" />
+    <Remove Category="Entities" ID="268447561" Name="PointLight_97" />
+    <Remove Category="Entities" ID="268448074" Name="PointLight_119" />
+    <Remove Category="Entities" ID="268448210" Name="SpotLight_82" />
+    <Remove Category="Entities" ID="268448212" Name="SpotLight_84" />
+    <Remove Category="Entities" ID="268448216" Name="reactordoor_light2_6" />
+    <Remove Category="Entities" ID="268448228" Name="SpotLight_86" />
+    <Remove Category="Entities" ID="268448229" Name="reactordoor_light2_8" />
+    <Remove Category="Entities" ID="268448245" Name="BoxLight_17" />
+    <Remove Category="Entities" ID="268448246" Name="SpotLight_85" />
+    <Remove Category="Entities" ID="268448248" Name="PointLight_89" />
+    <Remove Category="Entities" ID="268448249" Name="Spot_1" />
+    <Remove Category="Entities" ID="268448250" Name="BrokenRoomAmb_11" />
+    <Remove Category="Entities" ID="268448251" Name="PointLight_133" />
+    <Remove Category="Entities" ID="268448259" Name="PointLight_151" />
+    <Remove Category="Entities" ID="268448262" Name="reactordoor_light2_7" />
+    <Remove Category="Entities" ID="268448263" Name="Spot_2" />
+    <Remove Category="Entities" ID="268448265" Name="Spot_3" />
+    <Remove Category="Entities" ID="268448267" Name="PointLightsds_98" />
+    <Remove Category="Entities" ID="268448277" Name="PointLight_152" />
+    <Remove Category="Entities" ID="268448647" Name="BoxLight_11" />
+    <Remove Category="Entities" ID="268448648" Name="BoxLight_18" />
+    <Remove Category="Entities" ID="268448649" Name="BoxLight_19" />
+    <Remove Category="Entities" ID="268448652" Name="PointLight_180" />
+    <Remove Category="Entities" ID="268448653" Name="PointLight_182" />
+    <Remove Category="Entities" ID="268448654" Name="PointLight_183" />
+    <Remove Category="Entities" ID="268448655" Name="PointLight_186" />
+    <Remove Category="Entities" ID="268448656" Name="PointLight_187" />
+    <Remove Category="Entities" ID="268448657" Name="PointLight_192" />
+    <Remove Category="Entities" ID="268448658" Name="PointLight_194" />
+    <Remove Category="Entities" ID="268448659" Name="PointLight_168" />
+    <Remove Category="Entities" ID="268448660" Name="PointLight_169" />
+    <Remove Category="Entities" ID="268448661" Name="PointLight_170" />
+    <Remove Category="Entities" ID="268448662" Name="PointLight_173" />
+    <Remove Category="Entities" ID="268448716" Name="SpotLight_97" />
+    <Remove Category="Entities" ID="268448723" Name="PointLight_84" />
+    <Remove Category="Entities" ID="268448742" Name="SpotLight_87" />
+    <Remove Category="Entities" ID="268448743" Name="reactordoor_light2_9" />
+    <Remove Category="Entities" ID="268448748" Name="SpotLight_14_7215" />
+    <Remove Category="Entities" ID="268448777" Name="SpotLight_14_7216" />
+    <Remove Category="Entities" ID="268448784" Name="sLight_3" />
+    <Remove Category="Entities" ID="268448877" Name="sLight_9" />
+    <Remove Category="Entities" ID="268448878" Name="sLight_8" />
+    <Remove Category="Entities" ID="268448879" Name="sLight_11" />
+    <Remove Category="Entities" ID="268448880" Name="sLight_10" />
+    <Remove Category="Entities" ID="268448881" Name="sLight_12" />
+    <Remove Category="Entities" ID="268448882" Name="sLight_4" />
+    <Remove Category="Entities" ID="268448883" Name="sLight_6" />
+    <Remove Category="Entities" ID="268448884" Name="sLight_7" />
+    <Remove Category="Entities" ID="268448885" Name="sLight_5" />
+    <Remove Category="Entities" ID="285213476" Name="PointLight_289" />
+    <Remove Category="Entities" ID="285213977" Name="PointLight_234" />
+    <Remove Category="Entities" ID="318767668" Name="PointLight_27" />
+    <Remove Category="Entities" ID="318767672" Name="PointLight_32" />
+    <Remove Category="Entities" ID="318767674" Name="PointLight_35" />
+    <Remove Category="Entities" ID="318767676" Name="PointLight_36" />
+    <Remove Category="Entities" ID="318767678" Name="PointLight_38" />
+    <Remove Category="Entities" ID="318767679" Name="PointLight_39" />
+    <Remove Category="Entities" ID="318767680" Name="PointLight_40" />
+    <Remove Category="Entities" ID="318767681" Name="PointLight_41" />
+    <Remove Category="Entities" ID="318767682" Name="BoxLight_40" />
+    <Remove Category="Entities" ID="318767690" Name="PointLight_42" />
+    <Remove Category="Entities" ID="318767691" Name="PointLight_43" />
+    <Remove Category="Entities" ID="318767692" Name="PointLight_44" />
+    <Remove Category="Entities" ID="318768368" Name="PointLight_47" />
+    <Remove Category="Entities" ID="318768373" Name="PointLight_52" />
+    <Remove Category="Entities" ID="318768380" Name="PointLight_233" />
+    <Remove Category="Entities" ID="318768381" Name="PointLight_306" />
+    <Remove Category="Entities" ID="318768382" Name="PointLight_307" />
+    <Remove Category="Entities" ID="318768383" Name="PointLight_308" />
+    <Remove Category="Entities" ID="318768384" Name="PointLight_309" />
+    <Remove Category="Entities" ID="318768386" Name="SpotLight_33" />
+    <Remove Category="Entities" ID="318768387" Name="PointLight_310" />
+    <Remove Category="Entities" ID="318768489" Name="PointLight_7" />
+    <Remove Category="Entities" ID="318768492" Name="PointLight_54" />
+    <Remove Category="Entities" ID="318768497" Name="PointLight_56" />
+    <Remove Category="Entities" ID="318768499" Name="PointLight_58" />
+    <Remove Category="Entities" ID="318770615" Name="SpotLight_73" />
+    <Remove Category="Entities" ID="318770616" Name="SpotLight_74" />
+    <Remove Category="Entities" ID="318770618" Name="SpotLight_76" />
+    <Remove Category="Entities" ID="318770625" Name="SpotLight_81" />
+    <Remove Category="Entities" ID="318770626" Name="PointLight_63" />
+    <Remove Category="Entities" ID="318770630" Name="PointLight_67" />
+    <Remove Category="Entities" ID="318770631" Name="PointLight_68" />
+    <Remove Category="Entities" ID="318770634" Name="PointLight_71" />
+    <Remove Category="Entities" ID="318770639" Name="PointLight_75" />
+    <Remove Category="Entities" ID="318770640" Name="PointLight_76" />
+    <Remove Category="Entities" ID="318770641" Name="PointLight_77" />
+    <Remove Category="Entities" ID="318770642" Name="PointLight_81" />
+    <Remove Category="Entities" ID="318770643" Name="PointLight_82" />
+    <Remove Category="Entities" ID="318770644" Name="PointLight_83" />
+    <Remove Category="Entities" ID="318770652" Name="PointLight_91" />
+    <Remove Category="Entities" ID="318770653" Name="PointLight_92" />
+    <Remove Category="Entities" ID="318770654" Name="SpotLight_83" />
+    <Remove Category="Entities" ID="318770655" Name="PointLight_117" />
+    <Remove Category="Entities" ID="318770666" Name="SpotLight_28" />
+    <Remove Category="Entities" ID="318770667" Name="PointLight_124" />
+    <Remove Category="Entities" ID="318770669" Name="PointLight_126" />
+    <Remove Category="Entities" ID="318770672" Name="SpotLight_90" />
+    <Remove Category="Entities" ID="318770676" Name="SpotLight_93" />
+    <Remove Category="Entities" ID="318770677" Name="SpotLight_94" />
+    <Remove Category="Entities" ID="318770678" Name="PointLight_127" />
+    <Remove Category="Entities" ID="318770679" Name="PointLight_128" />
+    <Remove Category="Entities" ID="318770680" Name="PointLight_129" />
+    <Remove Category="Entities" ID="318770681" Name="SpotLight_95" />
+    <Remove Category="Entities" ID="318770682" Name="SpotLight_96" />
+    <Remove Category="Entities" ID="318770691" Name="SpotLight_98" />
+    <Remove Category="Entities" ID="318770693" Name="PointLight_138" />
+    <Remove Category="Entities" ID="318770694" Name="PointLight_139" />
+    <Remove Category="Entities" ID="318770705" Name="SpotLight_99" />
+    <Remove Category="Entities" ID="318770706" Name="PointLight_247" />
+    <Remove Category="Entities" ID="318770707" Name="PointLight_141" />
+    <Remove Category="Entities" ID="318770708" Name="PointLight_144" />
+    <Remove Category="Entities" ID="318770710" Name="PointLight_145" />
+    <Remove Category="Entities" ID="318770884" Name="SpotLight_29" />
+    <Remove Category="Entities" ID="318770887" Name="SpotLight_75" />
+    <Remove Category="Entities" ID="318770888" Name="SpotLight_100" />
+    <Remove Category="Entities" ID="318770895" Name="SpotLight_101" />
+    <Remove Category="Entities" ID="318771451" Name="SpotLight_14" />
+    <Remove Category="Entities" ID="318771452" Name="PointLight_3" />
+    <Remove Category="Entities" ID="318771482" Name="SpotLight_16" />
+    <Remove Category="Entities" ID="318771560" Name="SpotLight_17" />
+    <Remove Category="Entities" ID="318771561" Name="SpotLight_18" />
+    <Remove Category="Entities" ID="318771562" Name="SpotLight_19" />
+    <Remove Category="Entities" ID="318771617" Name="PointLight_6" />
+    <Remove Category="Entities" ID="318771619" Name="PointLight_64" />
+    <Remove Category="Entities" ID="318771620" Name="PointLight_65" />
+    <Remove Category="Entities" ID="318771621" Name="PointLight_78" />
+    <Remove Category="Entities" ID="318771622" Name="PointLight_80" />
+    <Remove Category="Entities" ID="318771623" Name="PointLight_115" />
+    <Remove Category="Entities" ID="318771652" Name="PointLight_146" />
+    <Remove Category="Entities" ID="318771672" Name="PointLight_148" />
+    <Remove Category="Entities" ID="318771673" Name="PointLight_149" />
+    <Remove Category="Entities" ID="318771674" Name="PointLight_150" />
+    <Remove Category="Entities" ID="318771695" Name="PointLight_153" />
+    <Remove Category="Entities" ID="318771696" Name="PointLight_154" />
+    <Remove Category="Entities" ID="318771738" Name="PointLight_166" />
+    <Remove Category="Entities" ID="318771983" Name="SpotLight_68" />
+    <Remove Category="Entities" ID="352321557" Name="PointLight_347" />
+    <Remove Category="Entities" ID="352321575" Name="PointLight_162_(Conflict1)" />
+    <Remove Category="Entities" ID="352321576" Name="PointLight_167" />
+    <Remove Category="Entities" ID="352321588" Name="MachineRoomAmb_8" />
+    <Remove Category="Entities" ID="352321589" Name="MachineRoomAmb_9" />
+    <Remove Category="Entities" ID="352321590" Name="MachineRoomAmb_2" />
+    <Remove Category="Entities" ID="352321591" Name="MachineRoomAmb_5" />
+    <Remove Category="Entities" ID="352321600" Name="reactordoor_light2_2" />
+    <Remove Category="Entities" ID="352321601" Name="reactordoor_light2_3" />
+    <Remove Category="Entities" ID="352321616" Name="PointLight_178" />
+    <Remove Category="Entities" ID="352321619" Name="PointLight_181" />
+    <Remove Category="Entities" ID="352321625" Name="SpotLight_30" />
+    <Remove Category="Entities" ID="352321631" Name="machine_vent_spot1" />
+    <Remove Category="Entities" ID="352321633" Name="machine_vent_point1" />
+    <Remove Category="Entities" ID="352321643" Name="PointLight_188" />
+    <Remove Category="Entities" ID="352321646" Name="PointLight_191" />
+    <Remove Category="Entities" ID="352321649" Name="PointLight_193" />
+    <Remove Category="Entities" ID="352321655" Name="MachineRoomAmb_7" />
+    <Remove Category="Entities" ID="352321656" Name="MachineRoomAmb_11" />
+    <Remove Category="Entities" ID="352321657" Name="MachineRoomAmb_10" />
+    <Remove Category="Entities" ID="352321658" Name="MachineRoomAmb_6" />
+    <Remove Category="Entities" ID="352321659" Name="MachineRoomAmb_4" />
+    <Remove Category="Entities" ID="352321660" Name="MachineRoomAmb_3" />
+    <Remove Category="Entities" ID="352321661" Name="MachineRoomAmb_13" />
+    <Remove Category="Entities" ID="352321662" Name="MachineRoomAmb_12" />
+    <Remove Category="Entities" ID="352321663" Name="MachineRoomAmb_1" />
+    <Remove Category="Entities" ID="352321664" Name="MachineRoomAmb_18" />
+    <Remove Category="Entities" ID="352321665" Name="MachineRoomAmb_14" />
+    <Remove Category="Entities" ID="352321666" Name="MachineRoomAmb_16" />
+    <Remove Category="Entities" ID="352321667" Name="MachineRoomAmb_15" />
+    <Remove Category="Entities" ID="352321668" Name="MachineRoomAmb_19" />
+    <Remove Category="Entities" ID="352321669" Name="MachineRoomAmb_20" />
+    <Remove Category="Entities" ID="352321670" Name="MachineRoomAmb_22" />
+    <Remove Category="Entities" ID="352321671" Name="MachineRoomAmb_21" />
+    <Remove Category="Entities" ID="352321672" Name="MachineRoomAmb_17" />
+    <Remove Category="Entities" ID="352321674" Name="BrokenRoomAmb_4" />
+    <Remove Category="Entities" ID="352321675" Name="BrokenRoomAmb_6" />
+    <Remove Category="Entities" ID="352321676" Name="BrokenRoomAmb_10" />
+    <Remove Category="Entities" ID="352321677" Name="BrokenRoomAmb_1" />
+    <Remove Category="Entities" ID="352321678" Name="BrokenRoomAmb_9" />
+    <Remove Category="Entities" ID="352321679" Name="BrokenRoomAmb_2" />
+    <Remove Category="Entities" ID="352321680" Name="BrokenRoomAmb_5" />
+    <Remove Category="Entities" ID="352321681" Name="BrokenRoomAmb_8" />
+    <Remove Category="Entities" ID="352321682" Name="BrokenRoomAmb_7" />
+    <Remove Category="Entities" ID="352321683" Name="BrokenRoomAmb_3" />
+    <Remove Category="Entities" ID="352321684" Name="PointLight_349" />
+    <Remove Category="Entities" ID="352321692" Name="BoxLight_80" />
+    <Remove Category="Entities" ID="352321693" Name="BoxLight_81" />
+    <Remove Category="Entities" ID="352321694" Name="BoxLight_82" />
+    <Remove Category="Entities" ID="352321695" Name="BoxLight_83" />
+    <Remove Category="Entities" ID="352321696" Name="BoxLight_84" />
+    <Remove Category="Entities" ID="352321703" Name="PointLight_350" />
+    <Remove Category="Entities" ID="352321704" Name="PointLight_351" />
+    <Remove Category="Entities" ID="352321705" Name="PointLight_352" />
+    <Remove Category="Entities" ID="352321707" Name="PointLight_354" />
+    <Remove Category="Entities" ID="352321708" Name="PointLight_355" />
+    <Remove Category="Entities" ID="352321709" Name="BoxLight_85" />
+    <Remove Category="Entities" ID="352321710" Name="BoxLight_86" />
+    <Remove Category="Entities" ID="352321711" Name="PointLight_353" />
+    <Remove Category="Entities" ID="352321713" Name="PointLight_4_7217" />
+    <Remove Category="Entities" ID="385875968" Name="sLight_1" />
+    <Remove Category="Entities" ID="520093701" Name="PointLight_155" />
+    <Modify Category="Entities" ID="268436661" Name="ceiling_spot_hanging_short_white_1">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_short_white_disc_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436662" Name="ceiling_spot_hanging_short_white_2">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_short_white_disc_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436754" Name="LabLamp_1">
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268438268" Name="wall_medium_8_7011">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268438270" Name="wall_medium_10_7012">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_warm.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268438291" Name="wall_medium_9_7017">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_green.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268438292" Name="wall_medium_11_7018">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_green.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268438412" Name="desk_lamp_theta_2">
+        <SetAttr Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268438447" Name="wall_medium_4_7036">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_green.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268438451" Name="wall_medium_1_7038">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_cool.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268438454" Name="wall_medium_2_7040">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_cool.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268438465" Name="wall_medium_3_7047">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_green.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268438663" Name="LabLamp_7">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_big/lamp_ceiling_deepsea_big_arealight_warm_bright.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268438664" Name="LabLamp_6">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_big/lamp_ceiling_deepsea_big_arealight_warm_bright.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268438665" Name="LabLamp_5">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_big/lamp_ceiling_deepsea_big_arealight_warm_bright.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268438666" Name="LabLamp_4">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_big/lamp_ceiling_deepsea_big_arealight_warm_bright.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268438667" Name="LabLamp_3">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_big/lamp_ceiling_deepsea_big_arealight_warm_bright.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268438668" Name="LabLamp_2">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_big/lamp_ceiling_deepsea_big_arealight_warm_bright.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268439113" Name="lamp_roof_large_noeffect_1">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_big/lamp_ceiling_deepsea_big_arealight_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439116" Name="lamp_roof_large_noeffect_2">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_big/lamp_ceiling_deepsea_big_arealight_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440734" Name="StartCorridorLamp_1">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268440749" Name="StartCorridorLamp_2">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268440758" Name="StartCorridorLamp_31">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268440760" Name="StartCorridorLamp_19">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268440762" Name="StartCorridorLamp_11">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440768" Name="StartCorridorLamp_12">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440769" Name="StartCorridorLamp_133">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440771" Name="StartCorridorLamp_14">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440773" Name="StartCorridorLamp_17">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440774" Name="StartCorridorLamp_16">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440778" Name="StartCorridorLamp_21">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268440780" Name="StartCorridorLamp_20">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268440791" Name="StartCorridorLamp_23">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268440799" Name="StartCorridorLamp_24">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268440806" Name="fluorescent_wall_small_18">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268440813" Name="StartCorridorLamp_25">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440815" Name="StartCorridorLamp_26">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440820" Name="BulkheadLamp_1">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440829" Name="StartCorridorLamp_30">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268440855" Name="StartCorridorLamp_28">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268440871" Name="StartCorridorLamp_29">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440877" Name="StartCorridorLamp_32">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440882" Name="StartCorridorLamp_42">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440888" Name="StartCorridorLamp_35">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268440891" Name="StartCorridorLamp_34">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440894" Name="StartCorridorLamp_38">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440916" Name="StartCorridorLamp_39">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440919" Name="StartCorridorLamp_40">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268440924" Name="wall_medium_58">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268440929" Name="StartCorridorLamp_43">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440932" Name="StartCorridorLamp_44">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440937" Name="StartCorridorLamp_46">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268440940" Name="StartCorridorLamp_45">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440955" Name="StartCorridorLamp_47">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268440995" Name="fluorescent_wall_small_39">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268441006" Name="wall_medium_77">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268441008" Name="wall_medium_78">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268441040" Name="wall_medium_81">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268441054" Name="wall_medium_83">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268441115" Name="fluorescent_wall_small_55">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268441180" Name="wall_medium_109">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268441183" Name="fluorescent_wall_small_51">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268441187" Name="fluorescent_wall_small_61">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268441208" Name="wall_medium_116">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268441209" Name="wall_medium_117">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268441211" Name="wall_medium_118">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268441221" Name="wall_medium_119">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268441222" Name="wall_medium_120">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268441223" Name="wall_medium_121">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268441224" Name="wall_medium_122">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268441289" Name="fluorescent_wall_small_83">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_cream.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268441305" Name="fluorescent_wall_small_85">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268441329" Name="wall_medium_128">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268441338" Name="wall_medium_129">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268441340" Name="wall_medium_130">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268441347" Name="DiveRoomLamp_1">
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_cream.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268441372" Name="LeviathanWindowLamp">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_nolight_arealight_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268441375" Name="wall_medium_139">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268441377" Name="wall_medium_140">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268441975" Name="wall_medium_8_7117">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268441978" Name="wall_medium_8_7120">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268441979" Name="wall_medium_8_7121">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268441991" Name="wall_medium_8_7128">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268441992" Name="wall_medium_8_7129">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268442007" Name="desk_lamp_theta_1_7131">
+        <SetAttr Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight_warm_bright.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268442009" Name="desk_lamp_theta_1_7133">
+        <SetAttr Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight_warm.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268442032" Name="wall_medium_8_7138">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268442033" Name="wall_medium_8_7139">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268442035" Name="wall_medium_8_7140">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268442037" Name="wall_medium_8_7141">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268442039" Name="wall_medium_8_7142">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268442044" Name="wall_medium_8_7143">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268442045" Name="wall_medium_8_7144">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268442046" Name="wall_medium_8_7145">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268442047" Name="RossDoorLamp">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268442049" Name="wall_medium_8_7147">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268442098" Name="lamp_wall_flat_small_1">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268442127" Name="lamp_wall_flat_small_2">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268442164" Name="lamp_wall_flat_small_4">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268442562" Name="wall_medium_148">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268442563" Name="wall_medium_149">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268442608" Name="fluorescent_tube_slidedoor_medium_50">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268442620" Name="wall_medium_8_7157">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_big/lamp_ceiling_deepsea_big_arealight_cream.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268442904" Name="ReactorControlLamp_1">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/spot_small_nolight_arealight_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268442905" Name="ReactorControlLamp_2">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/spot_small_nolight_arealight_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268443132" Name="ReactorControlLamp_6">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/spot_small_nolight_arealight_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268443133" Name="ReactorControlLamp_5">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/spot_small_nolight_arealight_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268443152" Name="ReactorControlLamp_4">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/spot_small_nolight_arealight_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268443153" Name="ReactorControlLamp_3">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/spot_small_nolight_arealight_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268443171" Name="KeyLockerLamp_Locked">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268443180" Name="StartCorridorLamp_41">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268443191" Name="ControlRoomWauFlower_Drain_2">
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268443263" Name="ReactorControlLamp_7">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268443268" Name="ReactorControlLamp_8">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268443343" Name="StartCorridorLamp_50">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268443739" Name="StartDiveRoomLamp_7">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_cream.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268443740" Name="StartDiveRoomLamp_6">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_cream.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268443741" Name="MachineRoomLamp_2">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268443742" Name="MachineRoomLamp_1">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268443743" Name="wall_medium_8_7158">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268443744" Name="DiveRoomLamp_2">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268443845" Name="DiveRoomLamp_5">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_big/lamp_ceiling_deepsea_big_arealight_cream.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268443848" Name="fluorescent_ceil_cabin_large_29">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_cream.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268443849" Name="fluorescent_ceil_cabin_large_30">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_cream.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268443850" Name="fluorescent_ceil_cabin_large_32">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_cream.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268443851" Name="fluorescent_ceil_cabin_large_33">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_cream.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268443966" Name="fluorescent_ceil_cabin_large_42">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_cream.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268443967" Name="fluorescent_ceil_cabin_large_43">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_cream.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268443969" Name="fluorescent_ceil_cabin_large_44">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_cream.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268443974" Name="lamp_ceiling_deepsea_small_1">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268444001" Name="lamp_ceiling_deepsea_small_2">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268444025" Name="electrical_lamp_small_1">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268444026" Name="electrical_lamp_small_2">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268444027" Name="electrical_lamp_small_3">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268444028" Name="electrical_lamp_small_4">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268444311" Name="lamp_wall_sign_1">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_sign/lamp_wall_sign_arealight_cool.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268445317" Name="StartCorridorLamp_18">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268445318" Name="StartCorridorLamp_22">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268445345" Name="StartCorridorLamp_15">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268445596" Name="spot_small_nolight_1">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/spot_small_nolight_arealight_cream.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446380" Name="electrical_lamp_small_8">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_white_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446381" Name="electrical_lamp_small_9">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_white_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446481" Name="Billboard_52">
+        <SetAttr ConnectLight="wall_medium_58_PointLight_1_Baked_polySurface23" />
+    </Modify>
+    <Modify Category="Entities" ID="268446482" Name="Billboard_53">
+        <SetAttr ConnectLight="wall_medium_58_PointLight_1_Baked_polySurface23" />
+    </Modify>
+    <Modify Category="Entities" ID="268446793" Name="Billboard_94">
+        <SetAttr ConnectLight="LabLamp_3_EmitterLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268446794" Name="Billboard_95">
+        <SetAttr ConnectLight="LabLamp_3_EmitterLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268446796" Name="Billboard_96">
+        <SetAttr ConnectLight="LabLamp_2_EmitterLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268446797" Name="Billboard_97">
+        <SetAttr ConnectLight="LabLamp_2_EmitterLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268446802" Name="Billboard_100">
+        <SetAttr ConnectLight="LabLamp_4_EmitterLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268446803" Name="Billboard_101">
+        <SetAttr ConnectLight="LabLamp_4_EmitterLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268446804" Name="Billboard_102">
+        <SetAttr ConnectLight="LabLamp_5_EmitterLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268446805" Name="Billboard_103">
+        <SetAttr ConnectLight="LabLamp_5_EmitterLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268446807" Name="Billboard_104">
+        <SetAttr ConnectLight="LabLamp_6_EmitterLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268446808" Name="Billboard_105">
+        <SetAttr ConnectLight="LabLamp_6_EmitterLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268446809" Name="Billboard_106">
+        <SetAttr ConnectLight="LabLamp_7_EmitterLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268446810" Name="Billboard_107">
+        <SetAttr ConnectLight="LabLamp_7_EmitterLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268446813" Name="electrical_lamp_small_5">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446814" Name="electrical_lamp_small_6">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446815" Name="electrical_lamp_small_7">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446816" Name="electrical_lamp_small_10">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446817" Name="electrical_lamp_small_11">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446818" Name="electrical_lamp_small_12">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446819" Name="electrical_lamp_small_13">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446820" Name="electrical_lamp_small_14">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446821" Name="electrical_lamp_small_15">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446822" Name="electrical_lamp_small_16">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446823" Name="electrical_lamp_small_17">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446824" Name="electrical_lamp_small_18">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446825" Name="electrical_lamp_small_19">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446826" Name="electrical_lamp_small_20">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446827" Name="electrical_lamp_small_21">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446828" Name="electrical_lamp_small_22">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446831" Name="ParticleSystem_27">
+        <SetAttr ConnectLight="KeyLockerLamp_Locked_1_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268447014" Name="StartCorridorLamp_3">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268447109" Name="KeyLockerLamp_Locked_1">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268447189" Name="electrical_lamp_small_23">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268447190" Name="electrical_lamp_small_24">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268447191" Name="electrical_lamp_small_25">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268447192" Name="electrical_lamp_small_26">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268447193" Name="electrical_lamp_small_27">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268447194" Name="electrical_lamp_small_28">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268447242" Name="MachineRoomLamp_3">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_white_bright.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268447253" Name="MachineRoomLamp_4">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_white_bright.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268447265" Name="lamp_wall_sign_2">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_sign/lamp_wall_sign_arealight_cool.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268447366" Name="machine_billboard1">
+        <SetAttr ConnectLight="MachineRoomLamp_5_EmitterLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268447367" Name="StartCorridorLamp_5">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_warm.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268447368" Name="StartCorridorLamp_6">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_warm.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268447369" Name="StartCorridorLamp_7">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_warm.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268447370" Name="StartCorridorLamp_8">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_warm.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268447469" Name="electrical_lamp_small_33">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268447472" Name="electrical_lamp_small_34">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268447473" Name="electrical_lamp_small_35">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268447474" Name="electrical_lamp_small_36">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268447481" Name="electrical_lamp_small_37">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268447482" Name="electrical_lamp_small_38">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_orange_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268447494" Name="ctrlRoomLamp_6">
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268447495" Name="ctrlRoomLamp_7">
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268447496" Name="ctrlRoomLamp_8">
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268447556" Name="ControlRoomWauFlower_Drain_4">
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268448140" Name="StartCorridorLamp_51">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268448141" Name="StartCorridorLamp_52">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268448142" Name="StartCorridorLamp_53">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268448176" Name="machine_billboard1_1">
+        <SetAttr ConnectLight="lamp_wall_sign_2_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268448208" Name="electrical_lamp_small_39">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268448218" Name="StartCorridorLamp_54">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268448231" Name="electrical_lamp_small_40">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268448236" Name="electrical_lamp_small_41">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268448254" Name="electrical_lamp_small_42">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268448257" Name="electrical_lamp_small_43">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268448269" Name="machine_billboard1_2">
+        <SetAttr ConnectLight="BrokenRoomLamp_1_EmitterLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268448274" Name="electrical_lamp_small_44">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268448394" Name="ControlRoomWauFlower_Drain_5">
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268448395" Name="ControlRoomWauFlower_Drain_6">
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268448396" Name="ControlRoomWauFlower_Drain_7">
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268448623" Name="electrical_lamp_small_45">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268448626" Name="electrical_lamp_small_46">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268448740" Name="StartCorridorLamp_36">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268448747" Name="lamp_wall_sign_3">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_sign/lamp_wall_sign_arealight_cool.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268448780" Name="lamp_wall_sign_4">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_sign/lamp_wall_sign_arealight_cool.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268448870" Name="ceiling_spot_hanging_short_white_3">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_short_white_disc_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268448871" Name="ceiling_spot_hanging_short_white_4">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_short_white_disc_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268448874" Name="ceiling_spot_hanging_short_white_5">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_short_white_disc_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="268448875" Name="ceiling_spot_hanging_short_white_6">
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_short_white_disc_cream.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="285212775" Name="ChaseEndControl_Lamp">
+        <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_arealight_led.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767286" Name="fluorescent_tube_slidedoor_medium_10">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767287" Name="fluorescent_tube_slidedoor_medium_11">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767289" Name="fluorescent_tube_slidedoor_medium_12">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767290" Name="fluorescent_tube_slidedoor_medium_13">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767292" Name="fluorescent_tube_slidedoor_medium_14">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767293" Name="fluorescent_tube_slidedoor_medium_15">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool_dim.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318767294" Name="fluorescent_tube_slidedoor_medium_16">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767295" Name="fluorescent_tube_slidedoor_medium_17">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767296" Name="fluorescent_tube_slidedoor_medium_18">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767297" Name="fluorescent_tube_slidedoor_medium_19">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767299" Name="fluorescent_tube_slidedoor_medium_20">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318767300" Name="fluorescent_tube_slidedoor_medium_21">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767301" Name="fluorescent_tube_slidedoor_medium_22">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool_dim.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+    </Modify>
+    <Modify Category="Entities" ID="318767302" Name="fluorescent_tube_slidedoor_medium_23">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool_dim.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+    </Modify>
+    <Modify Category="Entities" ID="318767303" Name="fluorescent_tube_slidedoor_medium_24">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767304" Name="fluorescent_tube_slidedoor_medium_25">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767305" Name="fluorescent_tube_slidedoor_medium_26">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool_dim.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318767306" Name="fluorescent_tube_slidedoor_medium_27">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767307" Name="fluorescent_tube_slidedoor_medium_28">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool_dim.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767308" Name="fluorescent_tube_slidedoor_medium_29">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767316" Name="fluorescent_tube_slidedoor_medium_34">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767320" Name="fluorescent_tube_slidedoor_medium_35">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767361" Name="fluorescent_tube_slidedoor_medium_38">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="318767376" Name="fluorescent_tube_slidedoor_medium_39">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767380" Name="fluorescent_tube_slidedoor_medium_40">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767384" Name="fluorescent_tube_slidedoor_medium_41">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767389" Name="fluorescent_tube_slidedoor_medium_42">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767392" Name="fluorescent_tube_slidedoor_medium_43">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767395" Name="fluorescent_tube_slidedoor_medium_44">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767409" Name="fluorescent_tube_slidedoor_medium_48">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool_dim.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318767415" Name="fluorescent_tube_slidedoor_medium_54">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_warm_dim.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+    </Modify>
+    <Modify Category="Entities" ID="318767417" Name="fluorescent_tube_slidedoor_medium_53">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_warm.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318767428" Name="fluorescent_tube_slidedoor_medium_49">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool_dim.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318767429" Name="fluorescent_tube_slidedoor_medium_55">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool_dim.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318767430" Name="fluorescent_tube_slidedoor_medium_56">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool_dim.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318767432" Name="fluorescent_tube_slidedoor_medium_57">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool_dim.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318767433" Name="fluorescent_tube_slidedoor_medium_58">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool_dim.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318767648" Name="fluorescent_tube_slidedoor_medium_46">
+        <SetAttr Filename="entities/station/lamp/wall_theta_small/theta_wall_small_arealight_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767651" Name="fluorescent_tube_slidedoor_medium_47">
+        <SetAttr Filename="entities/station/lamp/wall_theta_small/theta_wall_small_arealight_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767652" Name="fluorescent_tube_slidedoor_medium_60">
+        <SetAttr Filename="entities/station/lamp/wall_theta_small/theta_wall_small_arealight_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767653" Name="fluorescent_tube_slidedoor_medium_61">
+        <SetAttr Filename="entities/station/lamp/wall_theta_small/theta_wall_small_arealight_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767654" Name="fluorescent_tube_slidedoor_medium_62">
+        <SetAttr Filename="entities/station/lamp/wall_theta_small/theta_wall_small_arealight_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767655" Name="fluorescent_tube_slidedoor_medium_63">
+        <SetAttr Filename="entities/station/lamp/wall_theta_small/theta_wall_small_arealight_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767656" Name="fluorescent_tube_slidedoor_medium_64">
+        <SetAttr Filename="entities/station/lamp/wall_theta_small/theta_wall_small_arealight_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767660" Name="fluorescent_tube_slidedoor_medium_45">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_curved_special/fluorescent_tube_curved_special_ring_cool_dim.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318767661" Name="fluorescent_tube_slidedoor_medium_65">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_curved_special/fluorescent_tube_curved_special_ring_cool.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767663" Name="fluorescent_tube_slidedoor_medium_67">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_curved_special/fluorescent_tube_curved_special_ring_cool.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318767664" Name="fluorescent_wall_small_86">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767665" Name="fluorescent_wall_small_87">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768360" Name="fluorescent_tube_slidedoor_medium_68">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_curved_special/fluorescent_tube_curved_special_ring_cool.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+    </Modify>
+    <Modify Category="Entities" ID="318768361" Name="fluorescent_wall_small_88">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318768441" Name="StartCorridorLamp_4">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318770559" Name="StartCorridorLamp_27">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="318770692" Name="wall_medium_overgrown_nolight_7">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_nolight_arealight_white.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318770709" Name="StartCorridorLamp_13">
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_warm.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318770711" Name="StartCorridorLamp_49">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771446" Name="BrokenRoomLamp_1">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_big/lamp_ceiling_deepsea_big_arealight_white_bright.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771453" Name="StartDiveRoomLamp_4">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771454" Name="StartDiveRoomLamp_2">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771455" Name="StartDiveRoomLamp_3">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="318771456" Name="StartDiveRoomLamp_1">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="352321610" Name="StartDiveRoomLamp_11">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="352321626" Name="StartDiveRoomLamp_5">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="352321628" Name="MachineRoomLamp_5">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_big/lamp_ceiling_deepsea_big_arealight_white_bright.ent" />
+        <SetVar Name="ConnectedLight" Value="machine_billboard1" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="352321642" Name="StartDiveRoomLamp_10">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="352321645" Name="StartDiveRoomLamp_9">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="352321648" Name="StartDiveRoomLamp_8">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_white.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="352321697" Name="DiveRoomLamp_4">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_big/lamp_ceiling_deepsea_big_arealight_cream.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="352321699" Name="fluorescent_tube_slidedoor_medium_nosound_1">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="352321700" Name="fluorescent_tube_slidedoor_medium_nosound_2">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="352321701" Name="fluorescent_tube_slidedoor_medium_nosound_3">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="352321702" Name="DiveRoomLamp_3">
+        <SetAttr Filename="entities/station/lamp/fluorescent_tube_slidedoor_medium/fluorescent_tube_slidedoor_medium_cylinder_cool.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="352321714" Name="wall_medium_9">
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_white.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+    </Modify>
+</MapDelta>

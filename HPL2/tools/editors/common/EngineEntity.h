@@ -167,11 +167,12 @@ public:
 	const tLightVec& GetLights() const { return mvLights; }
 	void SetParticlesActive(bool abX) { mbParticleSystemsActive = abX; }
 	void SetBillboardsActive(bool abX) { mbBillboardsActive = abX; }
+	bool HasEffects() const { return mvLights.empty()==false || mvBillboards.empty()==false || mvParticleSystems.empty()==false; }
 
-	// The instance's EffectColorMul x EffectBrightnessMul, applied as the game
+	// The instance's EffectColorMul and EffectBrightnessMul, applied as the game
 	// does (iLuxProp::ApplyEffectBaseColor): billboards and particle systems
 	// take the full colour, lights only a non-black one.
-	void SetEffectColor(const cColor& aColor);
+	void SetEffectColor(const cColor& aColor, float afBrightness);
 
 protected:
 	tString msFilename;

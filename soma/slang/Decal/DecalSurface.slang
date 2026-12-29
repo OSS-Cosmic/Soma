@@ -23,20 +23,45 @@ import RayCone;    // decalTexLodBase
 import Utils.Color.ColorHelpers;
 
 // Reject receivers nearly perpendicular to the decal's projection axis (a box
-// catching side walls). Two-sided, in box-local space.
+// catching side walls), in box-local space.
 static const float kDecalFacingCos = 0.25f;
 
-// Box clip and facing cull; localPosition is the receiver in decal-local space.
-public bool decalBoxHit(GpuDecal d, float3 positionW, float3 normalW,
-                        out float3 localPosition)
+// Box clip; localPosition is the receiver in decal-local space, facing the
+// cosine between its normal and the projection axis (local +Y).
+bool decalBoxClip(GpuDecal d, float3 positionW, float3 normalW,
+                  out float3 localPosition, out float facing)
 {
+    facing = 0.0f;
     localPosition = mul(d.invModelMat, float4(positionW, 1.0f)).xyz;
     if (any(abs(localPosition) > 0.5f))
         return false;
     float3 localNormal = mul((float3x3)d.invModelMat, normalW);
     float normalLength = length(localNormal);
-    return normalLength >= 1.0e-6f &&
-           abs(localNormal.y) > kDecalFacingCos * normalLength;
+    if (normalLength < 1.0e-6f)
+        return false;
+    facing = localNormal.y / normalLength;
+    return true;
+}
+
+// Box clip and facing cull. One-sided: the retail <DecalMesh> bakes hold only
+// surfaces facing local +Y, so a box deeper than a thin wall does not mark the
+// wall's far side.
+public bool decalBoxHit(GpuDecal d, float3 positionW, float3 normalW,
+                        out float3 localPosition)
+{
+    float facing;
+    return decalBoxClip(d, positionW, normalW, localPosition, facing) &&
+           facing > kDecalFacingCos;
+}
+
+// For receivers whose normal has no reliable sign (glass panes); the caller
+// picks the side.
+bool decalBoxHitTwoSided(GpuDecal d, float3 positionW, float3 normalW,
+                         out float3 localPosition)
+{
+    float facing;
+    return decalBoxClip(d, positionW, normalW, localPosition, facing) &&
+           abs(facing) > kDecalFacingCos;
 }
 
 // Unclamped atlas UV of the selected cell: projection along local Y, both U
@@ -262,7 +287,7 @@ bool decalSampleTranslucentReceiver(GpuDecal d, float3 posW, float3 normalW,
     source = float4(0.0f);
     float3 lp;
     if (d.diffuseTexIndex == kInvalidTextureIndex ||
-        !decalBoxHit(d, posW, normalW, lp))
+        !decalBoxHitTwoSided(d, posW, normalW, lp))
         return false;
     // A pane is seen from both sides and carries one decal per side (the
     // second mirrored). The baked meshes were single sided: keep the decal

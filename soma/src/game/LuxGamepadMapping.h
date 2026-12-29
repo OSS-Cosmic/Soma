@@ -75,6 +75,28 @@ inline std::string GetLayout(const std::string& asControl)
 	return lId < 6 ? vAxes[lId] : "";
 }
 
+// The control an action is on, or nullptr. The first one if it has several.
+inline const char* GetControl(const std::string& asPreset, const std::string& asAction)
+{
+	for(const cBind& bind : gvBinds)
+		if(asAction == bind.msAction) return asPreset == "Left" && bind.msLeftHanded ? bind.msLeftHanded : bind.msControl;
+	return nullptr;
+}
+
+// What a control is called in a hint: "RT". Empty if unknown.
+inline std::string GetControlName(const std::string& asControl)
+{
+	static const struct { const char* msLayout; const char* msName; } vNames[] = {
+		{"but_a", "A"}, {"but_b", "B"}, {"but_x", "X"}, {"but_y", "Y"}, {"but_back", "Back"}, {"but_xbox", "Guide"},
+		{"but_start", "Start"}, {"but_lb", "LB"}, {"but_rb", "RB"}, {"but_lt", "LT"}, {"but_rt", "RT"},
+		{"dpad_base,dpad_up", "D-Pad Up"}, {"dpad_base,dpad_down", "D-Pad Down"},
+		{"dpad_base,dpad_left", "D-Pad Left"}, {"dpad_base,dpad_right", "D-Pad Right"},
+		{"stick_l", "Left Stick"}, {"stick_r", "Right Stick"}};
+	const std::string sLayout = GetLayout(asControl);
+	for(const auto& name : vNames) if(sLayout == name.msLayout) return name.msName;
+	return "";
+}
+
 } // namespace luxpad
 
 #endif // LUX_GAMEPAD_MAPPING_H

@@ -27,8 +27,11 @@ UTEST(Matrix, FlatTypeSizes) {
 }
 
 UTEST(Matrix, IntVectorsPrintAsIntegers) {
-  ASSERT_STREQ(cVector2l(1, -2).ToFileString().c_str(), "1 -2");
-  ASSERT_STREQ(cVector3l(1, -2, 3).ToFileString().c_str(), "1 -2 3");
+  // ASSERT_STREQ keeps only the pointers, so the strings need names.
+  const tString two = cVector2l(1, -2).ToFileString();
+  const tString three = cVector3l(1, -2, 3).ToFileString();
+  ASSERT_STREQ(two.c_str(), "1 -2");
+  ASSERT_STREQ(three.c_str(), "1 -2 3");
 }
 
 UTEST(Matrix, TransposeGivesColumnMajorUpload) {
