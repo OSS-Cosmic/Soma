@@ -131,7 +131,7 @@ public:
   virtual bool RegInterface(const char *name) = 0;
   virtual bool RegInterfaceMethod(const char *type, const char *decl) = 0;
   virtual bool RegEnum(const char *name) = 0;
-  virtual bool RegEnumValue(const char *type, const char *name, int value) = 0;
+  virtual bool RegEnumEntry(const char *type, const char *name, int value) = 0;
   virtual bool RegFunc(const char *decl, tReflectFunc f) = 0;
   virtual bool RegMethod(const char *type, const char *decl,
                          tReflectFunc f) = 0;
@@ -178,7 +178,7 @@ public:
   bool RegInterface(const char *name) override;
   bool RegInterfaceMethod(const char *type, const char *decl) override;
   bool RegEnum(const char *name) override;
-  bool RegEnumValue(const char *type, const char *name, int value) override;
+  bool RegEnumEntry(const char *type, const char *name, int value) override;
   bool RegFunc(const char *decl, tReflectFunc f) override;
   bool RegMethod(const char *type, const char *decl, tReflectFunc f) override;
   bool RegBehave(const char *type, int behaviour, const char *decl,

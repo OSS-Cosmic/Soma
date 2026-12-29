@@ -220,11 +220,13 @@ const char *ProviderUnavailableReason(TemporalUpscalerProvider provider,
     // device was being built because RI could not honour what XeSS asked for.
     // Only the first of those is a runtime-installation problem; the rest read
     // to the player as "this device cannot do it".
-    const cXessSupport &support = XessSupportInstance();
-    if (!support.IsAvailable()) {
-      if (IsXessRuntimeFailure(support.UnavailableReason()))
-        return XessRuntimeReason();
-      return kXessDeviceUnsupported;
+    {
+      const cXessSupport &support = XessSupportInstance();
+      if (!support.IsAvailable()) {
+        if (IsXessRuntimeFailure(support.UnavailableReason()))
+          return XessRuntimeReason();
+        return kXessDeviceUnsupported;
+      }
     }
     if (!graphics)
       return kXessGraphicsUnavailable;

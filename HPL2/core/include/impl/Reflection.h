@@ -101,7 +101,7 @@ public:
   cReflectEnum(IReflection &reflection, const char *name)
       : reflection_(reflection), name_(name) {}
   cReflectEnum &Value(const char *name, int value) {
-    if (name_) reflection_.RegEnumValue(name_, name, value);
+    if (name_) reflection_.RegEnumEntry(name_, name, value);
     return *this;
   }
 private:

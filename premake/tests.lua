@@ -112,7 +112,10 @@ project "ScriptObjectRecreateTests"
     language "C++"
     objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
     targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
-    files { ROOT .. "/tests/script/script_object_recreate.cpp" }
+    files {
+        ROOT .. "/tests/script/script_object_recreate.cpp",
+        ROOT .. "/tests/script/reflection_enum.cpp",
+    }
     includedirs {
         ROOT .. "/HPL2/core/include",
         ANGELSCRIPT_INCLUDE,
