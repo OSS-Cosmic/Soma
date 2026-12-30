@@ -249,7 +249,7 @@ namespace hpl {
 		msName = asName;
 		msNodeName = asNodeName;
 
-		mpRayCallback = hplNew( cAINodeRayCallback, () );
+		mpRayCallback = new cAINodeRayCallback();
 
 		mlMaxNodeEnds = 5;
 		mlMinNodeEnds = 2;
@@ -265,7 +265,7 @@ namespace hpl {
 
 	cAINodeContainer::~cAINodeContainer()
 	{
-		hplDelete(mpRayCallback);
+		delete mpRayCallback;
 
 		STLDeleteAll(mvNodes);
 	}	
@@ -287,7 +287,7 @@ namespace hpl {
 	
 	void cAINodeContainer::AddNode(const tString &asName, int alID, const cVector3f &avPosition, void *apUserData)
 	{
-		cAINode *pNode = hplNew( cAINode, () );
+		cAINode *pNode = new cAINode();
 		pNode->msName = asName;
 		pNode->mlID = alID;
 		pNode->mvPosition = avPosition;

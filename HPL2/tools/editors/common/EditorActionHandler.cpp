@@ -70,7 +70,7 @@ void cEditorActionHandler::Do(iEditorAction* apAction)
 		iEditorAction* pAction = mlstDoneActions.front();
 		mlstDoneActions.erase(mlstDoneActions.begin());
 
-		hplDelete(pAction);
+		delete pAction;
 	}
 
 	STLDeleteAll(mlstUndoneActions);
@@ -107,7 +107,7 @@ void cEditorActionHandler::UndoAndDiscard()
 
 	pAction->Undo();
 
-	hplDelete(pAction);
+	delete pAction;
 
 	mpEditor->SetLayoutNeedsUpdate(true);
 }

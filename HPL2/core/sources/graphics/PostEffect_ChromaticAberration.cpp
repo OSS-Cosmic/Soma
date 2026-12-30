@@ -48,7 +48,7 @@ cPostEffectType_ChromaticAberration::~cPostEffectType_ChromaticAberration() {
 
 iPostEffect *cPostEffectType_ChromaticAberration::CreatePostEffect(iPostEffectParams *apParams) {
   (void)apParams; // cGraphics::CreatePostEffect calls SetParams afterwards
-  return hplNew(cPostEffect_ChromaticAberration, (mpGraphics, mpResources, this));
+  return new cPostEffect_ChromaticAberration(mpGraphics, mpResources, this);
 }
 
 //-----------------------------------------------------------------------

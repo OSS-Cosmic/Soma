@@ -18,6 +18,7 @@
  */
 
 #include "gui/WidgetContextMenu.h"
+#include "gui/GuiSkin.h"
 #include "gui/GuiSet.h"
 
 #include "gui/WidgetMenuItem.h"

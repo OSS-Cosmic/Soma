@@ -13,6 +13,7 @@
 #include <cstring>
 #include <string>
 
+#include "graphics/Color.h"
 #include "math/Math.h"
 #include "system/String.h"
 
@@ -174,8 +175,8 @@ cColor ColToLinear(const cColor *a, float afPower, bool abAlpha) {
   return c;
 }
 cColor ColToSRGB(const cColor *a, bool abAlpha) {
-  auto enc = [](float x) { return x <= 0.0031308f ? x * 12.92f : 1.055f * std::pow(x, 1.0f / 2.4f) - 0.055f; };
-  return cColor(enc(a->r), enc(a->g), enc(a->b), abAlpha ? enc(a->a) : a->a);
+  return cColor(linearToSRGB(a->r), linearToSRGB(a->g), linearToSRGB(a->b),
+                abAlpha ? linearToSRGB(a->a) : a->a);
 }
 
 // ------------------------------------------------------------------ cMatrixf

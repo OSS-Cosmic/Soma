@@ -165,7 +165,7 @@ namespace hpl {
 
 	cNode3D* cNode3D::CreateChild(const tString &asName, bool abAutoDeleteChildren)
 	{
-		cNode3D *pNode = hplNew( cNode3D, (asName,abAutoDeleteChildren) );
+		cNode3D *pNode = new cNode3D(asName,abAutoDeleteChildren);
 
 		pNode->mpParent = this;
 		mlstNode.push_back(pNode);

@@ -23,6 +23,7 @@
 #include <sys/stat.h>
 #include <fstream>
 #include <stdio.h>
+#include <vector>
 
 using namespace hpl;
 
@@ -106,13 +107,13 @@ void IterateFiles(const tWString & asDir)
 		}
 
 		
-		char *pBuffer = (char*) hplMalloc(lFileSize);
-		cPlatform::CopyFileToBuffer(sPath,pBuffer, lFileSize);
+		std::vector<char> vBuffer(lFileSize);
+		cPlatform::CopyFileToBuffer(sPath,vBuffer.data(), lFileSize);
 
 		FILE *pFile = cPlatform::OpenFile(sPath, _W("wb"));
 		if(pFile)
 		{
-			fwrite(pBuffer,1, lFileSize, pFile);
+			fwrite(vBuffer.data(),1, lFileSize, pFile);
 			fclose(pFile);
 
 			printf("Updated '%s'\n", cString::To8Char(sPath).c_str());
@@ -123,8 +124,6 @@ void IterateFiles(const tWString & asDir)
 			HPL_Warning("Game", false, "%s could not be opened!", cString::To8Char(sPath).c_str());
 			glNumOfProblems++;
 		}
-
-		hplFree(pFile);
 	}
 
 	////////////////////////////////

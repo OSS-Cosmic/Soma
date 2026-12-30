@@ -145,7 +145,7 @@ namespace hpl {
 
 		// Scripts hold these by handle.
 		void AddRef(){ ++mlRefs;}
-		void Release(){ if(--mlRefs == 0) hplDelete(this);}
+		void Release(){ if(--mlRefs == 0) delete this;}
 
 	private:
 		int mlRefs = 1;

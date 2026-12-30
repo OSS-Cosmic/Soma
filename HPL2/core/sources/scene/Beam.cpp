@@ -99,7 +99,7 @@ namespace hpl {
 
 		mpVtxBuffer->Compile(eVertexCompileFlag_CreateTangents);
 
-		mpEnd = hplNew( cBeamEnd, (asName + "_end",this));
+		mpEnd = new cBeamEnd(asName + "_end",this);
 		mpEnd->AddCallback(&mEndCallback);
 		
 		//Some temp setup
@@ -112,9 +112,9 @@ namespace hpl {
 
 	cBeam::~cBeam()
 	{
-		hplDelete(mpEnd);
+		delete mpEnd;
 		// mpMaterial (SharedResourceHandle) releases its reference automatically.
-		if(mpVtxBuffer) hplDelete(mpVtxBuffer);
+		if(mpVtxBuffer) delete mpVtxBuffer;
 	}
 
 	//-----------------------------------------------------------------------
@@ -363,7 +363,7 @@ namespace hpl {
 		{
 			FILE *pFile = cPlatform::OpenFile(sPath, _W("rb"));
 			if(pFile==NULL) return false;
-			tinyxml2::XMLDocument *pDoc = hplNew( tinyxml2::XMLDocument, () );
+			tinyxml2::XMLDocument *pDoc = new tinyxml2::XMLDocument();
 			if(pDoc->LoadFile(pFile)==tinyxml2::XML_SUCCESS)
 			{
 				tinyxml2::XMLElement *pRootElem = pDoc->RootElement();
@@ -410,7 +410,7 @@ namespace hpl {
 				HPL_Error("Scene", false, "Couldn't load file '%s'",sNewFile.c_str());
 			}
 			if(pFile) fclose(pFile);
-			hplDelete(pDoc);
+			delete pDoc;
 		}
 		else
 		{

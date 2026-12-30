@@ -318,7 +318,7 @@ iEditorAction* cEditorEditModeSelectToolTranslate::CreateAction()
 	if(vDisplacement==0)
 		return NULL;
 
-	return hplNew(cEditorActionSelectionTranslate,(mpEditMode, vDisplacement, bUseSnap) );
+	return new cEditorActionSelectionTranslate(mpEditMode, vDisplacement, bUseSnap);
 }
 
 //-----------------------------------------------------------------------------------

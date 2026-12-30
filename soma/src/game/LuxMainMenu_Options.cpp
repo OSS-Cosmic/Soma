@@ -1842,7 +1842,7 @@ void cLuxMainMenu_Options::SetUpInput(cWidgetLabel* apLabel, iWidget* apInput, b
 
 cLuxOption_ExtData* cLuxMainMenu_Options::AddOptionData(bool abNeedsRestart, const tWString& asMessage)
 {
-	mvOptionData.push_back(hplNew(cLuxOption_ExtData,(abNeedsRestart, asMessage)));
+	mvOptionData.push_back(new cLuxOption_ExtData(abNeedsRestart, asMessage));
 	return mvOptionData.back();
 }
 

@@ -38,7 +38,7 @@ cEntityWrapperTypeCompoundObject::cEntityWrapperTypeCompoundObject() : iEntityWr
 
 iEntityWrapperData* cEntityWrapperTypeCompoundObject::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataCompoundObject,(this));
+	return new cEntityWrapperDataCompoundObject(this);
 }
 
 
@@ -145,7 +145,7 @@ bool iEntityWrapperDataCompoundObject::SaveSpecific(cXmlElement* apElement)
 
 iEntityWrapper* cEntityWrapperDataCompoundObject::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperCompoundObject,(this));
+	return new cEntityWrapperCompoundObject(this);
 }
 
 //------------------------------------------------------------------------
@@ -326,7 +326,7 @@ void cEntityWrapperCompoundObject::Draw(cEditorWindowViewport* apViewport, Debug
 
 cEditorWindowEntityEditBox* cEntityWrapperCompoundObject::CreateEditBox(cEditorEditModeSelect* apEditMode)
 {
-	cEditorWindowEntityEditBox* pEditBox = hplNew(cEditorWindowEntityEditBoxCompound,(apEditMode,this));
+	cEditorWindowEntityEditBox* pEditBox = new cEditorWindowEntityEditBoxCompound(apEditMode,this);
 
 	return pEditBox;
 }

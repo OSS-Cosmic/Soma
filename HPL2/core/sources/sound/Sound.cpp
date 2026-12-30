@@ -47,8 +47,8 @@ namespace hpl {
 		HPL_Info("Sound", "Exiting Sound Module");
 		HPL_Info("Sound", "--------------------------------------------------------");
 
-		hplDelete(mpSoundHandler);
-		hplDelete(mpMusicHandler);
+		delete mpSoundHandler;
+		delete mpMusicHandler;
 
 		HPL_Info("Sound", "--------------------------------------------------------\n\n");
 	}
@@ -92,8 +92,8 @@ namespace hpl {
 			mSettingsHandler.Connect(pSettings->OnChanged());
 		}
 
-		mpSoundHandler = hplNew( cSoundHandler, (mpLowLevelSound, mpResources) );
-		mpMusicHandler = hplNew( cMusicHandler, (mpLowLevelSound, mpResources) );
+		mpSoundHandler = new cSoundHandler(mpLowLevelSound, mpResources);
+		mpMusicHandler = new cMusicHandler(mpLowLevelSound, mpResources);
 
 		HPL_Info("Sound", "--------------------------------------------------------\n\n");
 	}

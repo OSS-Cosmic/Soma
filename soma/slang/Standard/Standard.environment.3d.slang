@@ -76,20 +76,20 @@ float environmentBackgroundAlpha(float clearAlpha, float skyAlpha,
             gPerFrame.orthographicCamera);
         cameraOrigin = reconstructed.origin;
         ray = reconstructed.direction;
-        // Clear colour and sky (cube texel x tint) are authored colours: like
-        // HPL3's skybox pass they enter the HDR scene as linear colour, in
-        // scene units, and go through the tone map with everything else.
-        float3 display = gPerFrame.clearColor.rgb;
+        // The clear colour is an sRGB authored colour. The sky follows HPL3's
+        // skybox pass: decoded cube texel x linear tint (skyBoxColor, already
+        // scaled by its brightness). Both go through the tone map.
+        color = sRGBToLinear(max(gPerFrame.clearColor.rgb, 0.0f));
         float alpha = environmentBackgroundAlpha(gPerFrame.clearColor.a,
                                                   gPerFrame.skyBoxColor.a,
                                                   gPerFrame.skyBoxEnabled);
         if (gPerFrame.skyBoxEnabled != 0u) {
-            display = gPerFrame.skyBoxColor.rgb;
+            color = gPerFrame.skyBoxColor.rgb;
             if (gPerFrame.skyBoxTextureIndex != 0xffffffffu)
-                display = sampleEnvironmentCube(gPerFrame.skyBoxTextureIndex, ray, 0.0f).rgb
-                        * gPerFrame.skyBoxColor.rgb;
+                color *= sRGBToLinear(max(sampleEnvironmentCube(
+                    gPerFrame.skyBoxTextureIndex, ray, 0.0f).rgb, 0.0f));
         }
-        color = sRGBToLinear(max(display, 0.0f)) / kSceneRadianceUnit;
+        color /= kSceneRadianceUnit;
         // Base game runs RenderFog/RenderFullScreenFog before RenderBasicSkyBox,
         // so the sky box overwrites fogged background and is never fogged.
         // Without a sky box the cleared background keeps its fog, evaluated

@@ -231,7 +231,7 @@ iEntityWrapperData* cEditorEditModePrimitives::CreateObjectData()
 
 		if(pData->GetString(ePrimitiveStr_Material)=="" || pData->PostCreateSetUp()==false)
 		{
-			hplDelete(pData);
+			delete pData;
 			pData = NULL;
 		}
 	}
@@ -289,17 +289,17 @@ void cEditorEditModePrimitives::DrawPostGrid(cEditorWindowViewport* apViewport, 
 
 iEditorWindow* cEditorEditModePrimitives::CreateSpecificWindow()
 {
-	return hplNew(cEditorWindowPrimitives,(this));
+	return new cEditorWindowPrimitives(this);
 }
 
 //---------------------------------------------------------------------------
 
 void cEditorEditModePrimitives::CreateTypes()
 {
-	cPrimitiveMeshCreatorPlane* pCreator = hplNew( cPrimitiveMeshCreatorPlane,(this));
+	cPrimitiveMeshCreatorPlane* pCreator = new cPrimitiveMeshCreatorPlane(this);
 	mvMeshCreators.push_back(pCreator);
 
-	iEntityWrapperType* pType = hplNew(cEntityWrapperTypePrimitivePlane,());
+	iEntityWrapperType* pType = new cEntityWrapperTypePrimitivePlane();
 	mvTypes.push_back(pType);
 
 	pCreator->SetPrimitiveType(pType);

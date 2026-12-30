@@ -1,6 +1,7 @@
 #include "../HostDefinitions.h"
 #include "../BindlessAccess.h"
 #include "RcWork.h"
+#include "RcSky.h"
 
 struct RcMergePush { uint cascade; };
 [vk::push_constant] RcMergePush gPushConstants HPL_PUSH_CONSTANT_REGISTER;
@@ -42,7 +43,7 @@ void rcMergeProbes(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
         uint4 old = uint4(0);
         if (!fresh) old = rcDirLoad(at+1);
         float4 interval = rcUnpack(old.xy);
-        float previous = rcMergeHistory(rcDecodeQuality(rcUnpack(old.zw).a),rcMergeCap(c));
+        float previous = rcMergeHistory(rcMergedQuality(rcMergedBits(old.zw)),rcMergeCap(c));
         float count = float(sum.w & 65535u);
         if (c == 0u)
         {
@@ -84,14 +85,20 @@ void rcMergeProbes(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
                 {
                     uint2 d = start+uint2(k&1u,k>>1u);
                     uint index = first+d.y*nextSide+d.x;
-                    float4 sample = rcUnpack(rcDirLoad(2*index+1).zw);
-                    float w = weights[j]*rcQualityWeight(sample.a);
-                    far += w*float4(sample.rgb,1);
+                    uint2 merged = rcDirLoad(2*index+1).zw;
+                    far += weights[j]*rcMergedWeight(rcMergedBits(merged))*float4(rcUnpack(merged).rgb,1);
                 }
             }
         }
-        float3 color = rcMergeInterval(interval,float4(far.rgb/max(far.a,1e-5f),1)).rgb;
-        rcDirStore(at+1,uint4(rcPack(interval),rcPack(float4(color,rcEncodeQuality(min(quality,rcMergeCap(c)))))));
+        // Known like a surface's probes are (rcLevelAccumulate): a quarter of
+        // the farther cells give a fair estimate. Rays that clear the last
+        // cascade reached the sky.
+        float farKnown = hasFar ? saturate(far.a/(kRcMinConfidence*float(rcSide(c+1)*rcSide(c+1)/(side*side)))) : 1.0f;
+        if (!hasFar && quality > 0 && interval.w > 0)
+            far = float4(rcSkyRadiance(normalize(rcDecode((float2(i%side,i/side)+0.5f)/float(side))),float(side*side)),1);
+        float known = rcMergedShare(interval.w,farKnown);
+        float3 color = rcMergeInterval(interval,float4(farKnown*far.rgb/max(far.a,1e-5f),1)).rgb/max(known,1.0f/31.0f);
+        rcDirStore(at+1,uint4(rcPack(interval),rcPackMerged(color,min(quality,rcMergeCap(c)),known)));
     }
     // A single cell seldom gets the four rays rcMergeChanged asks for, less so
     // once the probe is settled and traces half. The probe's rays together do:

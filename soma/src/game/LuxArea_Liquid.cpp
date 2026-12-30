@@ -52,7 +52,7 @@ cLuxAreaLoader_Liquid::~cLuxAreaLoader_Liquid()
 
 iLuxArea *cLuxAreaLoader_Liquid::CreateArea(const tString& asName, int alID, cLuxMap *apMap)
 {
-	cLuxArea_Liquid *pArea = hplNew(cLuxArea_Liquid, (asName, alID, apMap));
+	cLuxArea_Liquid *pArea = new cLuxArea_Liquid(asName, alID, apMap);
 	return pArea;
 }
 
@@ -113,7 +113,7 @@ void cLuxAreaLoader_Liquid::Load(const tString &asName, int alID, bool abActive,
 void cLuxAreaLoader_Liquid::SetupArea(iLuxArea *apArea, cWorld *apWorld)
 {
 	// EntityTypes.cfg has this one liquid type. The script does the splash on the lens and the effect presets.
-	cLuxEntityScript *pScript = hplNew(cLuxEntityScript, (apArea));
+	cLuxEntityScript *pScript = new cLuxEntityScript(apArea);
 	apArea->SetScriptComponent(pScript);
 	if(pScript->Load("areas/LiquidArea_Default.hps", "cScrLiquidAreaDefault", "cLuxLiquidArea")==false)
 		apArea->SetScriptComponent(NULL);
@@ -505,14 +505,14 @@ kEndSerialize()
 
 iLuxArea* cLuxArea_Liquid_SaveData::CreateArea(cLuxMap *apMap)
 {
-	return hplNew(cLuxArea_Liquid, (msName, mlID, apMap));
+	return new cLuxArea_Liquid(msName, mlID, apMap);
 }
 
 //-----------------------------------------------------------------------
 
 iLuxEntity_SaveData* cLuxArea_Liquid::CreateSaveData()
 {
-	return hplNew(cLuxArea_Liquid_SaveData, ());
+	return new cLuxArea_Liquid_SaveData();
 }
 
 //-----------------------------------------------------------------------

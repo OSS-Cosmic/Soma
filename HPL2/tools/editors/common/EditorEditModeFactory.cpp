@@ -51,7 +51,7 @@
 
 cEditorEditModeDummy* cEditorEditModeFactory::CreateEditModeDummy(iEditorBase* apEditor)
 {
-	cEditorEditModeDummy* pEditMode = hplNew( cEditorEditModeDummy,(apEditor));
+	cEditorEditModeDummy* pEditMode = new cEditorEditModeDummy(apEditor);
 
 	return pEditMode;
 }
@@ -68,7 +68,7 @@ cEditorEditModeStaticObjects* cEditorEditModeFactory::CreateEditModeStaticObject
 //	pWindow->SetEnabled(false);
 //	pWindow->SetVisible(false);
 
-	cEditorEditModeStaticObjects* pEditMode = hplNew( cEditorEditModeStaticObjects, (apEditor,apEditorWorld));
+	cEditorEditModeStaticObjects* pEditMode = new cEditorEditModeStaticObjects(apEditor,apEditorWorld);
 
 	return pEditMode;
 }
@@ -84,7 +84,7 @@ cEditorEditModeEntities* cEditorEditModeFactory::CreateEditModeEntities(iEditorB
 //																				apEditor->GetFolderFullPath(eEditorDir_Entities));
 //	pWindow->SetActive(false);
 
-	cEditorEditModeEntities* pEditMode = hplNew( cEditorEditModeEntities,(apEditor, apEditorWorld));
+	cEditorEditModeEntities* pEditMode = new cEditorEditModeEntities(apEditor, apEditorWorld);
 
 	return pEditMode;
 }
@@ -98,7 +98,7 @@ cEditorEditModeSelect* cEditorEditModeFactory::CreateEditModeSelect(iEditorBase*
 //	cEditorWindowSelect* pWindow = cEditorWindowFactory::CreateWindowSelect(apEditor,avEditorWindowPos);
 //	pWindow->SetActive(false);
 
-	cEditorEditModeSelect* pEditMode = hplNew( cEditorEditModeSelect, (apEditor, apEditorWorld));
+	cEditorEditModeSelect* pEditMode = new cEditorEditModeSelect(apEditor, apEditorWorld);
 	
 	return pEditMode;
 }
@@ -113,7 +113,7 @@ cEditorEditModeLights* cEditorEditModeFactory::CreateEditModeLights(iEditorBase*
 //	cEditorWindowLights* pWindow = cEditorWindowFactory::CreateWindowLights(apEditor, avEditorWindowPos);
 //	pWindow->SetActive(false);
 
-	cEditorEditModeLights* pEditMode = hplNew( cEditorEditModeLights, (apEditor,apEditorWorld));
+	cEditorEditModeLights* pEditMode = new cEditorEditModeLights(apEditor,apEditorWorld);
 
 //	pWindow->SetEditMode(pEditMode);
 
@@ -129,7 +129,7 @@ cEditorEditModeBodies* cEditorEditModeFactory::CreateEditModeBodies(iEditorBase*
 //	cEditorWindowBodies* pWindow = cEditorWindowFactory::CreateWindowBodies(apEditor, avEditorWindowPos);
 //	pWindow->SetActive(false);
 
-	cEditorEditModeBodies* pEditMode = hplNew( cEditorEditModeBodies, (apEditor,apEditorWorld));
+	cEditorEditModeBodies* pEditMode = new cEditorEditModeBodies(apEditor,apEditorWorld);
 
 	return pEditMode;
 }
@@ -143,7 +143,7 @@ cEditorEditModeJoints* cEditorEditModeFactory::CreateEditModeJoints(iEditorBase*
 //	cEditorWindowJoints* pWindow = cEditorWindowFactory::CreateWindowJoints(apEditor, avEditorWindowPos);
 //	pWindow->SetActive(false);
 
-	cEditorEditModeJoints* pEditMode = hplNew( cEditorEditModeJoints, (apEditor,apEditorWorld));
+	cEditorEditModeJoints* pEditMode = new cEditorEditModeJoints(apEditor,apEditorWorld);
 
 	return pEditMode;
 }
@@ -157,7 +157,7 @@ cEditorEditModeAreas* cEditorEditModeFactory::CreateEditModeAreas(iEditorBase* a
 //	cEditorWindowAreas* pWindow = cEditorWindowFactory::CreateWindowAreas(apEditor, avEditorWindowPos);
 //	pWindow->SetActive(false);
 
-	cEditorEditModeAreas* pEditMode = hplNew( cEditorEditModeAreas,(apEditor, apEditorWorld));
+	cEditorEditModeAreas* pEditMode = new cEditorEditModeAreas(apEditor, apEditorWorld);
 
 //	pWindow->SetEditMode(pEditMode);
 
@@ -172,7 +172,7 @@ cEditorEditModeBillboards* cEditorEditModeFactory::CreateEditModeBillboards(iEdi
 //	cEditorWindowBillboards* pWindow = cEditorWindowFactory::CreateWindowBillboards(apEditor, avEditorWindowPos);
 //	pWindow->SetActive(false);
 
-	cEditorEditModeBillboards* pEditMode = hplNew( cEditorEditModeBillboards,(apEditor, apEditorWorld));
+	cEditorEditModeBillboards* pEditMode = new cEditorEditModeBillboards(apEditor, apEditorWorld);
 
 	return pEditMode;
 }
@@ -184,7 +184,7 @@ cEditorEditModeSounds* cEditorEditModeFactory::CreateEditModeSounds(iEditorBase*
 //	cEditorWindowSounds* pWindow = cEditorWindowFactory::CreateWindowSounds(apEditor, avEditorWindowPos);
 //	pWindow->SetActive(false);
 
-	cEditorEditModeSounds* pEditMode = hplNew( cEditorEditModeSounds,(apEditor, apEditorWorld));
+	cEditorEditModeSounds* pEditMode = new cEditorEditModeSounds(apEditor, apEditorWorld);
 
 	return pEditMode;
 }
@@ -198,7 +198,7 @@ cEditorEditModeParticleSystems* cEditorEditModeFactory::CreateEditModeParticleSy
 //	cEditorWindowParticleSystems* pWindow = cEditorWindowFactory::CreateWindowParticleSystems(apEditor, avEditorWindowPos);
 //	pWindow->SetActive(false);
 
-	cEditorEditModeParticleSystems* pEditMode = hplNew( cEditorEditModeParticleSystems,(apEditor, apEditorWorld));
+	cEditorEditModeParticleSystems* pEditMode = new cEditorEditModeParticleSystems(apEditor, apEditorWorld);
 
 	return pEditMode;
 }
@@ -212,7 +212,7 @@ cEditorEditModePrimitives* cEditorEditModeFactory::CreateEditModePrimitives(iEdi
 //	cEditorWindowPrimitives* pWindow = cEditorWindowFactory::CreateWindowPrimitives(apEditor, avEditorWindowPos);
 //	pWindow->SetActive(false);
 
-	cEditorEditModePrimitives* pEditMode = hplNew( cEditorEditModePrimitives,(apEditor, apEditorWorld));
+	cEditorEditModePrimitives* pEditMode = new cEditorEditModePrimitives(apEditor, apEditorWorld);
 
 	return pEditMode;
 }
@@ -224,7 +224,7 @@ void cEditorEditModeFactory::DestroyEditMode(iEditorEditMode* apEditMode)
 	if(apEditMode==NULL)
 		return;
 
-	hplDelete(apEditMode);
+	delete apEditMode;
 }
 
 //---------------------------------------------------------------

@@ -44,8 +44,8 @@ namespace hpl {
 		: iVerletParticleContainer(asName, apWorld)
 	{
 		//Add start and end particles.
-		mlstParticles.insert(mlstParticles.begin(), 	hplNew( cVerletParticle, (this,avStartPos, 0) ) );
-		mlstParticles.push_back(	hplNew( cVerletParticle, (this,avEndPos, 1) ) );
+		mlstParticles.insert(mlstParticles.begin(), 	new cVerletParticle(this,avStartPos, 0) );
+		mlstParticles.push_back(	new cVerletParticle(this,avEndPos, 1) );
 
 		for(int i=0; i< 2;++i)
 		{
@@ -103,7 +103,7 @@ namespace hpl {
 		}
 
 		STLDeleteAll(mlstParticles);
-		hplDelete(mpRayParticleCallback);
+		delete mpRayParticleCallback;
 	}
 
 	
@@ -551,7 +551,7 @@ namespace hpl {
 			{
 				cVerletParticle* pPart = *it;
 				it = mlstParticles.erase(it);
-				hplDelete(pPart);
+				delete pPart;
 			}
 		}
 
@@ -589,7 +589,7 @@ namespace hpl {
 			{
 				cVerletParticle* pPart = *it;
 				it = mlstParticles.erase(it);
-				hplDelete(pPart);
+				delete pPart;
 			}
 		}
 		////////////////////////
@@ -612,7 +612,7 @@ namespace hpl {
 				//Log("Adding %d pos: %s length: %f\n", lAddCount, vPos.ToString().c_str(), fLength);
 				fLength -= mfSegmentLength;
 
-				it = mlstParticles.insert(it, hplNew(cVerletParticle, (this,vPos, 1)) );
+				it = mlstParticles.insert(it, new cVerletParticle(this,vPos, 1) );
 			}
 		}
 	}

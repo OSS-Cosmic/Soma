@@ -135,7 +135,7 @@ void cEditorActionCompoundAction::AddAction(iEditorAction* apAction)
 
 	if(apAction->IsValidAction()==false)
 	{
-		hplDelete(apAction);
+		delete apAction;
 		return;
 	}
 

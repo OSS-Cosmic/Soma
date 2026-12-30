@@ -133,9 +133,9 @@ namespace hpl {
 
 		///////////////////////////////////
 		// Generate some tables used by map loading
-		mpShortNegPosFloatTable = hplNewArray(float, 0xFFFF + 2);
-		mpByteNegPosFloatTable = hplNewArray(float, 257);
-		mpBytePosFloatTable = hplNewArray(float, 257);
+		mpShortNegPosFloatTable = new float[0xFFFF + 2];
+		mpByteNegPosFloatTable = new float[257];
+		mpBytePosFloatTable = new float[257];
 
 		///////////////////////////////////
 		// Short to float conversion
@@ -168,9 +168,9 @@ namespace hpl {
 
 	cWorldLoaderHplMap::~cWorldLoaderHplMap()
 	{
-		hplDeleteArray(mpShortNegPosFloatTable);
-		hplDeleteArray(mpByteNegPosFloatTable);
-		hplDeleteArray(mpBytePosFloatTable);
+		delete[] mpShortNegPosFloatTable;
+		delete[] mpByteNegPosFloatTable;
+		delete[] mpBytePosFloatTable;
 	}
 
 	//-----------------------------------------------------------------------
@@ -314,6 +314,8 @@ namespace hpl {
 			}
 		}
 		mpCurrentWorld->SetSkyBoxColor(skyColor);
+		mpCurrentWorld->SetSkyBoxLightBrightness(GetAttributeFloat(pXmlMapData, "SkyBoxLightBrightness", 0.0f));
+		mpCurrentWorld->SetSkyBoxLightColor(GetAttributeColor(pXmlMapData, "SkyBoxLightColor", cColor(1, 1)));
 
 		tString sSkyBoxTexture = GetAttributeString(pXmlMapData, "SkyBoxTexture","");
 		if(sSkyBoxTexture!="")
@@ -334,6 +336,7 @@ namespace hpl {
 		////////////////////////////////////
 		// SOMA tone mapping: GlobalSettings/PostEffects and exposure areas
 		LoadMapToneMapping(pXmlMapData, pXmlContents, mpCurrentWorld);
+		ApplyMapSunSize(pXmlMapData, pXmlContents);
 
 		///////////////////////////////////
 		// Load File Indices
@@ -658,7 +661,7 @@ namespace hpl {
 
 			for(int i=0; i<shapeBody.mvColliders.size(); ++i)
 			{
-				cHplMapShape *pShape = hplNew(cHplMapShape, ());
+				cHplMapShape *pShape = new cHplMapShape();
 				shapeBody.mvColliders[i] = pShape;
 
 				pShape->mType = (eCollideShapeType)binBuff.GetInt32();
@@ -689,7 +692,7 @@ namespace hpl {
 
 			//////////////////////////////
 			// Create mesh and submesh
-			cMesh* pMesh = hplNew( cMesh, (sName, asFile,mpResources->GetMaterialManager(),mpResources->GetAnimationManager()) );
+			cMesh* pMesh = new cMesh(sName, asFile,mpResources->GetMaterialManager(),mpResources->GetAnimationManager());
 			pMesh->AddReference(); // hand-built mesh: take the one owning reference the entity drops
 			cSubMesh *pSubMesh = pMesh->CreateSubMesh("SubMesh");
 
@@ -1119,7 +1122,7 @@ namespace hpl {
 
 		/////////////////////////////////
 		//Create and setup mesh data
-		cRenderableContainer_BoxTree* pTempContainer = hplNew( cRenderableContainer_BoxTree, () );
+		cRenderableContainer_BoxTree* pTempContainer = new cRenderableContainer_BoxTree();
 
 		//TODO: These vars need to be tweaked!
 		pTempContainer->SetMinLeafObjects(200);//12);
@@ -1230,7 +1233,7 @@ namespace hpl {
 		//Clean up
         STLDeleteAll(lstMeshEntities);
 		STLDeleteAll(mlstTempStaticUserData);
-		hplDelete(pTempContainer);
+		delete pTempContainer;
 	}
 
 	//-----------------------------------------------------------------------
@@ -1624,7 +1627,7 @@ namespace hpl {
 			lIdxOffset += pTransformedVtxBuffer->GetVertexNum();
 			pIndexArray += pTransformedVtxBuffer->GetIndexNum();
 
-			hplDelete(pTransformedVtxBuffer);
+			delete pTransformedVtxBuffer;
 		}
 
 		///////////////////////
@@ -1635,7 +1638,7 @@ namespace hpl {
 		//Create the mesh
 		iRenderable *pFirstObject = avObjects[alFirstIdx];
 		cSubMeshEntity *pFirstSubEnt = static_cast<cSubMeshEntity*>(pFirstObject);
-		cMesh *pMesh = hplNew( cMesh, (sName, _W("") ,mpResources->GetMaterialManager(),mpResources->GetAnimationManager()) );
+		cMesh *pMesh = new cMesh(sName, _W("") ,mpResources->GetMaterialManager(),mpResources->GetAnimationManager());
 		pMesh->AddReference(); // hand-built mesh: take the one owning reference the entity drops
 
 		cSubMesh *pSubMesh = pMesh->CreateSubMesh("SubMesh");
@@ -1779,7 +1782,7 @@ namespace hpl {
 			lIdxOffset += pTransformedVtxBuffer->GetVertexNum();
 			pIndexArray += pTransformedVtxBuffer->GetIndexNum();
 
-			hplDelete(pTransformedVtxBuffer);
+			delete pTransformedVtxBuffer;
 		}
 
 		pVtxBuffer->Compile(0);
@@ -1790,7 +1793,7 @@ namespace hpl {
 		iRenderable *pFirstObject = avObjects[alFirstIdx].mpObject;
 		
 		iCollideShape *pShape = mpCurrentPhysicsWorld->CreateMeshShape(pVtxBuffer);
-		hplDelete(pVtxBuffer);
+		delete pVtxBuffer;
 		
 		iPhysicsBody *pBody = mpCurrentPhysicsWorld->CreateBody(sName,pShape);
 		pBody->SetMass(0);
@@ -1922,10 +1925,10 @@ namespace hpl {
 		return;*/
 		
 		
-		cMeshEntity* pMeshEntity = hplNew( cMeshEntity, (sName,pMesh,
+		cMeshEntity* pMeshEntity = new cMeshEntity(sName,pMesh,
 														mpResources->GetMaterialManager(),
 														mpResources->GetMeshManager(), 
-														mpResources->GetAnimationManager()) );
+														mpResources->GetAnimationManager());
 		pMeshEntity->SetRenderFlagBit(eRenderableFlag_ShadowCaster, bCastsShadows);
 		pMeshEntity->SetRenderFlagBit(eRenderableFlag_TwoSidedShadow, bTwoSidedShadow);
 		pMeshEntity->SetUniqueID(lID);
@@ -2029,7 +2032,7 @@ namespace hpl {
 			
 			////////////////////////////////
 			//Create user data
-			cHplMapStaticUserData *pUserData = hplNew(cHplMapStaticUserData, ());
+			cHplMapStaticUserData *pUserData = new cHplMapStaticUserData();
 			pUserData->mvScale = vScale;
 			pUserData->mbCollides = bCreateMeshCollider;
 			pUserData->mbVisible = !bIsColliderMeshShape;
@@ -2086,7 +2089,7 @@ namespace hpl {
 		{
 			cMeshCollider *pMeshCollider = pSubMesh->GetCollider(i);
 
-			cHplMapShape *pMapShape = hplNew(cHplMapShape, ());
+			cHplMapShape *pMapShape = new cHplMapShape();
 			
 			pMapShape->m_mtxOffset = pMeshCollider->m_mtxOffset;
 			pMapShape->m_mtxOffset.SetTranslation(pMeshCollider->m_mtxOffset.GetTranslation() * avScale);
@@ -2110,7 +2113,7 @@ namespace hpl {
 			
 			/////////////////////////////////////
 			// Create the saved data (to save in cache(
-			cHplMapShapeBody *pShapeBody = hplNew(cHplMapShapeBody, () );
+			cHplMapShapeBody *pShapeBody = new cHplMapShapeBody();
             pShapeBody->mbCharCollider = (i==1);			
 			pShapeBody->m_mtxTransform = a_mtxTransform;
 			pShapeBody->mvColliders = *pColliderVec;
@@ -2299,10 +2302,10 @@ namespace hpl {
 			return;*/
 
 			//Create mesh entity
-			pMeshEntity = hplNew( cMeshEntity, (sName,pMesh,
+			pMeshEntity = new cMeshEntity(sName,pMesh,
 												mpResources->GetMaterialManager(),
 												mpResources->GetMeshManager(), 
-												mpResources->GetAnimationManager()) );
+												mpResources->GetAnimationManager());
 			pMeshEntity->SetRenderFlagBit(eRenderableFlag_ShadowCaster, bCastsShadows);
 			pMeshEntity->SetRenderFlagBit(eRenderableFlag_TwoSidedShadow, bTwoSidedShadow);
 			pMeshEntity->GetSubMeshEntity(0)->GetSubMesh()->SetMaterialName(sMaterialName);
@@ -2331,7 +2334,7 @@ namespace hpl {
 				cSubMesh *pSubMesh = pSubEnt->GetSubMesh();
 				cMaterial *pMaterial = pSubEnt->GetMaterial();
 
-				cHplMapStaticUserData *pUserData = hplNew(cHplMapStaticUserData, ());
+				cHplMapStaticUserData *pUserData = new cHplMapStaticUserData();
 				pUserData->mvScale = 1;
 				pUserData->mbCollides = bCollides;
 				pUserData->mbVisible = true;
@@ -2364,7 +2367,7 @@ namespace hpl {
 		{
 			cSubMeshEntity *pSubEnt = apMeshEntity->GetSubMeshEntity(i);
 
-			cHplMapStaticUserData *pUserData = hplNew(cHplMapStaticUserData, ());
+			cHplMapStaticUserData *pUserData = new cHplMapStaticUserData();
 			pUserData->mvScale = 1;
 			pUserData->mbCollides = abCollides;
 			pUserData->mbVisible = true;
@@ -2398,6 +2401,27 @@ namespace hpl {
 		return HpmDecodeUncompressedDds(vData.data(), vData.size(), aImage);
 	}
 
+	// World height at height-map coordinates (1 per vertex).
+	static float TerrainHeight(const cHpmDdsImage& aHeightMap, float afMaxHeight, float afX, float afZ)
+	{
+		const int x = (int)std::floor(afX), z = (int)std::floor(afZ);
+		const float fx = afX - x, fz = afZ - z;
+		const float fTop = aHeightMap.Height24(x, z) * (1 - fx) + aHeightMap.Height24(x + 1, z) * fx;
+		const float fBottom = aHeightMap.Height24(x, z + 1) * (1 - fx) + aHeightMap.Height24(x + 1, z + 1) * fx;
+		return (fTop * (1 - fz) + fBottom * fz) * afMaxHeight;
+	}
+
+	void cWorldLoaderHplMap::CreateUndergrowth(cWorld* apWorld, cResources* apResources, cGraphics* apGraphics,
+											   tinyxml2::XMLElement* apTerrain, const cHpmDdsImage& aHeightMap)
+	{
+		const float fMaxHeight = GetAttributeFloat(apTerrain, "MaxHeight", 1);
+		auto undergrowth = std::make_unique<cUndergrowth>(apWorld, apGraphics);
+		undergrowth->Load(apTerrain, apResources, (float)aHeightMap.mlWidth, (float)aHeightMap.mlHeight,
+						  GetAttributeFloat(apTerrain, "UnitSize", 1),
+						  [&](float afX, float afZ) { return TerrainHeight(aHeightMap, fMaxHeight, afX, afZ); });
+		apWorld->SetUndergrowth(std::move(undergrowth));
+	}
+
 	// SOMA terrain: a square height map centred on the world origin
 	// (X.hpm_Terrain_heightmap.dds, 24 bit height in 0..MaxHeight) and up to N
 	// blend layers (X.hpm_Terrain_blendlayer_N.dds), each weighting 4 materials
@@ -2415,21 +2439,11 @@ namespace hpl {
 		if(bFastLoad==false)
 		{
 			const float fMaxHeight = GetAttributeFloat(pTerrain, "MaxHeight", 1);
-			auto height = [&](float afX, float afZ) {
-				const int x = (int)std::floor(afX), z = (int)std::floor(afZ);
-				const float fx = afX - x, fz = afZ - z;
-				const float fTop = heightMap.Height24(x, z) * (1 - fx) + heightMap.Height24(x + 1, z) * fx;
-				const float fBottom = heightMap.Height24(x, z + 1) * (1 - fx) + heightMap.Height24(x + 1, z + 1) * fx;
-				return (fTop * (1 - fz) + fBottom * fz) * fMaxHeight;
-			};
-			auto undergrowth = std::make_unique<cUndergrowth>(mpCurrentWorld, mpGraphics);
-			undergrowth->Load(pTerrain, mpResources, (float)heightMap.mlWidth, (float)heightMap.mlHeight,
-							  GetAttributeFloat(pTerrain, "UnitSize", 1), height);
-			mpCurrentWorld->SetUndergrowth(std::move(undergrowth));
+			CreateUndergrowth(mpCurrentWorld, mpResources, mpGraphics, pTerrain, heightMap);
 
 			CreateTerrainDecals(pTerrain, [&](float afX, float afZ) {
 				const float fUnit = GetAttributeFloat(pTerrain, "UnitSize", 1);
-				return height(afX / fUnit + heightMap.mlWidth * 0.5f, afZ / fUnit + heightMap.mlHeight * 0.5f);
+				return TerrainHeight(heightMap, fMaxHeight, afX / fUnit + heightMap.mlWidth * 0.5f, afZ / fUnit + heightMap.mlHeight * 0.5f);
 			});
 		}
 
@@ -2437,10 +2451,10 @@ namespace hpl {
 		{
 			cMesh *pMesh = patch.mpMesh;
 			const tString& sName = pMesh->GetName();
-			cMeshEntity* pMeshEntity = hplNew( cMeshEntity, (sName, pMesh,
+			cMeshEntity* pMeshEntity = new cMeshEntity(sName, pMesh,
 															mpResources->GetMaterialManager(),
 															mpResources->GetMeshManager(),
-															mpResources->GetAnimationManager()) );
+															mpResources->GetAnimationManager());
 			pMeshEntity->SetRenderFlagBit(eRenderableFlag_ShadowCaster, true);
 
 			// Collision: one static body per patch. Letting the static
@@ -2681,7 +2695,7 @@ namespace hpl {
 				pVtxBuffer->Compile(eVertexCompileFlag_CreateTangents);
 
 				tString sName = "Terrain_" + cString::ToString(px) + "_" + cString::ToString(pz);
-				cMesh *pMesh = hplNew( cMesh, (sName, _W(""), apResources->GetMaterialManager(), apResources->GetAnimationManager()) );
+				cMesh *pMesh = new cMesh(sName, _W(""), apResources->GetMaterialManager(), apResources->GetAnimationManager());
 				pMesh->AddReference();
 				cSubMesh *pSubMesh = pMesh->CreateSubMesh("Main");
 				if(terrainMaterial)
@@ -2998,7 +3012,7 @@ namespace hpl {
 			{
 				apContainer->Remove(pMeshEnt->GetSubMeshEntity(i));
 			}
-			hplDelete(pMeshEnt);
+			delete pMeshEnt;
 		}
 	}
 	

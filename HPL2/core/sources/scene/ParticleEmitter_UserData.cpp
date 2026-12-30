@@ -65,8 +65,7 @@ cParticleEmitterData_UserData::cParticleEmitterData_UserData(
 iParticleEmitter *cParticleEmitterData_UserData::Create(tString asName,
                                                         cVector3f avSize) {
   iParticleEmitter *pPE =
-      hplNew(cParticleEmitter_UserData,
-             (asName, &mvMaterials, avSize, mpGraphics, mpResources, this));
+      new cParticleEmitter_UserData(asName, &mvMaterials, avSize, mpGraphics, mpResources, this);
 
   cMatrixf mtxOffset =
       cMath::MatrixRotate(mvAngleOffset, eEulerRotationOrder_XYZ);
@@ -630,7 +629,7 @@ cParticleEmitter_UserData::cParticleEmitter_UserData(
                   switch ( mPEType )
                   {
                           case ePEType_Beam:
-                                  hplDelete(mpVtxBuffer);
+                                  delete mpVtxBuffer;
      // Destroy the current Vertex Buffer, as it's filled with quads we don't
      need now :)
 

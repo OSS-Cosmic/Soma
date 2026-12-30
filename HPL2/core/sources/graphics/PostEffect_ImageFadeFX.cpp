@@ -42,7 +42,7 @@ cPostEffectType_ImageFadeFX::~cPostEffectType_ImageFadeFX() {
 
 iPostEffect *cPostEffectType_ImageFadeFX::CreatePostEffect(iPostEffectParams *apParams) {
   (void)apParams; // cGraphics::CreatePostEffect calls SetParams afterwards
-  return hplNew(cPostEffect_ImageFadeFX, (mpGraphics, mpResources, this));
+  return new cPostEffect_ImageFadeFX(mpGraphics, mpResources, this);
 }
 
 //-----------------------------------------------------------------------

@@ -148,7 +148,7 @@ namespace hpl {
 		static iMutex* CreateMutEx(); // If you name this method CreateMutex strange stuff will happen :S
 
 		// OS-native directory watcher (inotify / ReadDirectoryChangesW / kqueue).
-		// Caller owns the returned object and frees it with hplDelete.
+		// Caller owns the returned object and frees it with delete.
 		static iFileWatcher* CreateFileWatcher();
 
 #if defined(__APPLE__)

@@ -200,7 +200,7 @@ bool cLuxCustomStorySettings::CreateFromPath(const tWString& asPath)
 	tWString sFile = cString::AddSlashAtEndW(asPath) + _W("custom_story_settings.cfg");
 	bool bValid = false;
 
-	cConfigFile* pCustomStoryCfg = hplNew(cConfigFile,(sFile));
+	cConfigFile* pCustomStoryCfg = new cConfigFile(sFile);
 	bValid = pCustomStoryCfg->Load();
 	if(bValid)
 	{
@@ -240,7 +240,7 @@ bool cLuxCustomStorySettings::CreateFromPath(const tWString& asPath)
 	if(bValid==false)
 		HPL_Info("Game", "Error creating custom story from path \"%ls\" : %s.", asPath.c_str(), sErrorMsg.c_str());
 
-	hplDelete(pCustomStoryCfg);
+	delete pCustomStoryCfg;
 
 	return bValid;
 }
@@ -249,7 +249,7 @@ bool cLuxCustomStorySettings::CreateFromPath(const tWString& asPath)
 
 void cLuxCustomStorySettings::SetActive()
 {
-	cLuxCustomStorySettings* pStory = hplNew(cLuxCustomStorySettings,(this));
+	cLuxCustomStorySettings* pStory = new cLuxCustomStorySettings(this);
 	
 	Interface<cLuxBase>::Get()->SetCustomStory(pStory);
 }
@@ -385,7 +385,7 @@ cLuxBase::~cLuxBase()
 	ExitEngine();
 
 	if(mpCustomStory)
-		hplDelete(mpCustomStory);
+		delete mpCustomStory;
 }
 
 //-----------------------------------------------------------------------
@@ -824,9 +824,9 @@ bool cLuxBase::InitApp()
 	/////////////////////////
 	// Load the Init file
 #ifdef USERDIR_RESOURCES
-	cConfigFile *pInitCfg = hplNew(cConfigFile, (msInitConfigFile, msUserResourceDir));
+	cConfigFile *pInitCfg = new cConfigFile(msInitConfigFile, msUserResourceDir);
 #else
-	cConfigFile *pInitCfg = hplNew(cConfigFile, (msInitConfigFile ));
+	cConfigFile *pInitCfg = new cConfigFile(msInitConfigFile );
 #endif
 	if(pInitCfg->Load()==false){
 		msErrorMessage =_W("Could not load main init file: ")+msInitConfigFile;
@@ -878,7 +878,7 @@ bool cLuxBase::InitApp()
 	msMainMenuPos = pInitCfg->GetString("MainMenu","Pos","");
 
 	//Delete the config file
-	hplDelete(pInitCfg);
+	delete pInitCfg;
 
 	/////////////////////////////
 	// Check some file CRC
@@ -962,15 +962,15 @@ cConfigFile* cLuxBase::LoadConfigFile(const tWString& asDefaultPath, const tWStr
 	//Check if wanted exist and created config using existing file
 	if(abForceLoadDefault==false && cPlatform::FileExists(asWantedPath))
 	{
-		pConfig = hplNew( cConfigFile, (asWantedPath) );
+		pConfig = new cConfigFile(asWantedPath);
 		bLoadedWantedPath = true;
 	}
 	else
 	{
 #ifdef USERDIR_RESOURCES
-		pConfig = hplNew( cConfigFile, (asDefaultPath, msUserResourceDir) );
+		pConfig = new cConfigFile(asDefaultPath, msUserResourceDir);
 #else
-		pConfig = hplNew( cConfigFile, (asDefaultPath) );
+		pConfig = new cConfigFile(asDefaultPath);
 #endif
 	}
 
@@ -981,7 +981,7 @@ cConfigFile* cLuxBase::LoadConfigFile(const tWString& asDefaultPath, const tWStr
 		if(bLoadedWantedPath)
 		{
 			msErrorMessage = _W("Failed to load config file!");
-			hplDelete(pConfig);
+			delete pConfig;
 			return NULL;
 		}
 
@@ -989,8 +989,8 @@ cConfigFile* cLuxBase::LoadConfigFile(const tWString& asDefaultPath, const tWStr
 		// config (every Get* passes a default); Save() writes the wanted file later.
 		HPL_Warning("Game", false, "Could not load default config '%s'; using built-in defaults for '%s'",
 				cString::To8Char(asDefaultPath).c_str(), cString::To8Char(asWantedPath).c_str());
-		hplDelete(pConfig);
-		pConfig = hplNew( cConfigFile, (asWantedPath) );
+		delete pConfig;
+		pConfig = new cConfigFile(asWantedPath);
 	}
 
 	//Set correct path for saving.
@@ -1050,9 +1050,9 @@ bool cLuxBase::InitMainConfig()
 	////////////////////////////////////
 	// Load the game config file
 #ifdef USERDIR_RESOURCES
-	mpGameCfg = hplNew( cConfigFile, (msGameConfigPath, msUserResourceDir) );
+	mpGameCfg = new cConfigFile(msGameConfigPath, msUserResourceDir);
 #else
-	mpGameCfg = hplNew( cConfigFile, (msGameConfigPath) );
+	mpGameCfg = new cConfigFile(msGameConfigPath);
 #endif
 	if(mpGameCfg->Load()==false)
 	{
@@ -1063,9 +1063,9 @@ bool cLuxBase::InitMainConfig()
 	////////////////////////////////////
 	// Load the menu config file
 #ifdef USERDIR_RESOURCES
-	mpMenuCfg = hplNew( cConfigFile, (msMenuConfigPath, msUserResourceDir) );
+	mpMenuCfg = new cConfigFile(msMenuConfigPath, msUserResourceDir);
 #else
-	mpMenuCfg = hplNew( cConfigFile, (msMenuConfigPath) );
+	mpMenuCfg = new cConfigFile(msMenuConfigPath);
 #endif
 
 	if(msMenuConfigPath.empty())
@@ -1082,7 +1082,7 @@ bool cLuxBase::InitMainConfig()
 	////////////////////////////////////
 	// Load the demo config file
 #ifdef LUX_DEMO_VERSION
-	mpDemoCfg = hplNew( cConfigFile, (msDemoConfigPath) );
+	mpDemoCfg = new cConfigFile(msDemoConfigPath);
 	if(mpDemoCfg->Load()==false)
 	{
 		msErrorMessage = _W("Failed to load demo config file!");
@@ -1092,7 +1092,7 @@ bool cLuxBase::InitMainConfig()
 
 	///////////////////////////////////
 	// Create and init config handler
-	mpConfigHandler = hplNew(cLuxConfigHandler,());
+	mpConfigHandler = new cLuxConfigHandler();
 	mpConfigHandler->LoadMainConfig();
 
 	///////////////////////////////////
@@ -1136,8 +1136,8 @@ bool cLuxBase::InitUserConfig()
 {
 	////////////////////////////////////////////////
 	// Clear previous config
-	if(mpUserConfig) hplDelete(mpUserConfig);
-	if(mpUserKeyConfig) hplDelete(mpUserKeyConfig);
+	if(mpUserConfig) delete mpUserConfig;
+	if(mpUserKeyConfig) delete mpUserKeyConfig;
 	mpUserConfig = NULL;
 	mpUserKeyConfig = NULL;
 
@@ -1178,14 +1178,14 @@ bool cLuxBase::InitUserConfig()
 
 void cLuxBase::ExitConfig()
 {
-	hplDelete(mpConfigHandler);
+	delete mpConfigHandler;
 	HPL_Info("Game", " Deleting config files.");
-	hplDelete(mpMainConfig);
-	if(mpUserConfig) hplDelete(mpUserConfig);
-	if(mpUserKeyConfig) hplDelete(mpUserKeyConfig);
-	hplDelete(mpGameCfg);
-	hplDelete(mpMenuCfg);
-	if(mpDemoCfg) hplDelete(mpDemoCfg);
+	delete mpMainConfig;
+	if(mpUserConfig) delete mpUserConfig;
+	if(mpUserKeyConfig) delete mpUserKeyConfig;
+	delete mpGameCfg;
+	delete mpMenuCfg;
+	if(mpDemoCfg) delete mpDemoCfg;
 }
 
 //-----------------------------------------------------------------------
@@ -1328,8 +1328,8 @@ void cLuxBase::ExitEngine()
 
 //Helper functions to more easily create modules.
 
-#define CreateModule( aClassType, asContainer ) (aClassType*)AddModule(hplNew(aClassType, () ), asContainer);
-#define CreateGlobalModule( aClassType) (aClassType*)AddGlobalModule(hplNew(aClassType, () ));
+#define CreateModule( aClassType, asContainer ) (aClassType*)AddModule(new aClassType(), asContainer);
+#define CreateGlobalModule( aClassType) (aClassType*)AddGlobalModule(new aClassType());
 
 //-----------------------------------------------------------------------
 
@@ -1441,23 +1441,23 @@ bool cLuxBase::InitGame()
 
 	///////////////////////////////////////
 	// Create and Add Loaders
-	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxStaticPropLoader, ("StaticProp")));
+	mpEngine->GetResources()->AddEntityLoader(new cLuxStaticPropLoader("StaticProp"));
 
 	
 	
 
 
 #ifndef LUX_DEMO_VERSION
-	mpEngine->GetResources()->AddEntityLoader(hplNew(cLuxCommentaryIconLoader, ("CommentaryIcon")));
+	mpEngine->GetResources()->AddEntityLoader(new cLuxCommentaryIconLoader("CommentaryIcon"));
 #endif
 
-	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaNodeLoader_PlayerStart, ("PlayerStart")));
-	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaNodeLoader_PathNode, ("PathNode")));
-	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaNodeLoader_PosNode, ("PosNode")));
+	mpEngine->GetResources()->AddAreaLoader(new cLuxAreaNodeLoader_PlayerStart("PlayerStart"));
+	mpEngine->GetResources()->AddAreaLoader(new cLuxAreaNodeLoader_PathNode("PathNode"));
+	mpEngine->GetResources()->AddAreaLoader(new cLuxAreaNodeLoader_PosNode("PosNode"));
 
-	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaLoader_Script, ("Script")));
-	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaLoader_Liquid, ("Liquid")));
-	mpEngine->GetResources()->AddAreaLoader(hplNew(cLuxAreaRopeLoader, ("Rope")));
+	mpEngine->GetResources()->AddAreaLoader(new cLuxAreaLoader_Script("Script"));
+	mpEngine->GetResources()->AddAreaLoader(new cLuxAreaLoader_Liquid("Liquid"));
+	mpEngine->GetResources()->AddAreaLoader(new cLuxAreaRopeLoader("Rope"));
 
 	// SOMA: data-driven entity / area types from config/EntityTypes.cfg
 	LoadEntityTypes("config/EntityTypes.cfg");
@@ -1523,7 +1523,7 @@ void cLuxBase::LoadEntityTypes(const tString& asFile)
 
 		// Generic script prop (retail cLuxPropLoader): behaviour from the type's script class.
 		bool bForceSave = hpl::GetAttributeBool(pElem, "ForceFullGameSave", false);
-		iEntityLoader *pLoader = hplNew(cLuxPropLoader_Script, (sName, sFile, sClass, "cLuxProp", bForceSave));
+		iEntityLoader *pLoader = new cLuxPropLoader_Script(sName, sFile, sClass, "cLuxProp", bForceSave);
 		++lObjects;
 		pResources->AddEntityLoader(pLoader);
 		++lProps;
@@ -1543,21 +1543,21 @@ void cLuxBase::LoadEntityTypes(const tString& asFile)
 			if(sName.empty()) continue;
 			if(g==1 && hpl::GetAttributeString(pElem, "ScriptClass", "") != "")
 			{
-				pResources->AddEntityLoader(hplNew(cLuxPropLoader_Script, (sName,
+				pResources->AddEntityLoader(new cLuxPropLoader_Script(sName,
 					hpl::GetAttributeString(pElem, "ScriptFile", ""), hpl::GetAttributeString(pElem, "ScriptClass", ""),
-					"cLuxAgent", hpl::GetAttributeBool(pElem, "ForceFullGameSave", false))));
+					"cLuxAgent", hpl::GetAttributeBool(pElem, "ForceFullGameSave", false)));
 				++lAgents;
 				continue;
 			}
 			if(g==0)
 			{
-				pResources->AddEntityLoader(hplNew(cLuxCritterLoader, (sName,
+				pResources->AddEntityLoader(new cLuxCritterLoader(sName,
 					hpl::GetAttributeString(pElem, "ScriptFile", ""), hpl::GetAttributeString(pElem, "ScriptClass", ""),
-					hpl::GetAttributeBool(pElem, "ForceFullGameSave", false))));
+					hpl::GetAttributeBool(pElem, "ForceFullGameSave", false)));
 				++lCritters;
 				continue;
 			}
-			pResources->AddEntityLoader(hplNew(cLuxPropLoader_SomaMesh, (sName)));
+			pResources->AddEntityLoader(new cLuxPropLoader_SomaMesh(sName));
 			++lAgents;
 		}
 	}
@@ -1574,18 +1574,18 @@ void cLuxBase::LoadEntityTypes(const tString& asFile)
 		{
 			tString sName = hpl::GetAttributeString(pElem, "Name", "");
 			if(sName.empty() || sName == "Liquid") continue;
-			pResources->AddAreaLoader(hplNew(cLuxAreaLoader_SomaScript, (sName,
-				hpl::GetAttributeString(pElem, "ScriptFile", ""), hpl::GetAttributeString(pElem, "ScriptClass", ""))));
+			pResources->AddAreaLoader(new cLuxAreaLoader_SomaScript(sName,
+				hpl::GetAttributeString(pElem, "ScriptFile", ""), hpl::GetAttributeString(pElem, "ScriptClass", "")));
 			++lAreas;
 		}
 	}
 
 	/////////////////////////
 	// Fixed SOMA types that are not listed in the file
-	pResources->AddEntityLoader(hplNew(cLuxStaticColliderLoader, ("StaticCollider")));
-	pResources->AddAreaLoader(hplNew(cLuxAreaLoader_Soundscape, ()));
-	pResources->AddAreaLoader(hplNew(cLuxAreaLoader_Ignore, ("VisibilityArea")));
-	pResources->AddAreaLoader(hplNew(cLuxAreaLoader_Ignore, ("VisibilityPortal")));
+	pResources->AddEntityLoader(new cLuxStaticColliderLoader("StaticCollider"));
+	pResources->AddAreaLoader(new cLuxAreaLoader_Soundscape());
+	pResources->AddAreaLoader(new cLuxAreaLoader_Ignore("VisibilityArea"));
+	pResources->AddAreaLoader(new cLuxAreaLoader_Ignore("VisibilityPortal"));
 
 	pResources->DestroyXmlDocument(pRoot);
 
@@ -1602,7 +1602,7 @@ void cLuxBase::ExitGame()
 	for(size_t i=0; i<mvModules.size(); ++i)
 	{
 		HPL_Info("Game", "   '%s'", mvModules[i]->GetName().c_str());
-		hplDelete( mvModules[i]);
+		delete mvModules[i];
 	}
 }
 
@@ -1692,7 +1692,7 @@ void cLuxBase::SetCustomStory(cLuxCustomStorySettings* apCustomStory)
 		// its settings or installing the replacement.
 		mpEngine->GetResources()->RemoveResourceDirScope("story-language");
 		mpEngine->GetResources()->RemoveResourceDirScope("story");
-		hplDelete(mpCustomStory);
+		delete mpCustomStory;
 		mpCustomStory = NULL;
 	}
 

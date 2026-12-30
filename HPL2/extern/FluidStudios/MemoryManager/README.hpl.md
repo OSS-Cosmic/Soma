@@ -51,9 +51,8 @@ permission denied, and `premake5` is absent. Windows compilation/runtime
 (including `dbghelp.lib`) remain unverified.
 
 This remains a standalone backend test, while the approved HPL rollout uses the
-same tracker for HPL allocation macros and global replaceable C++ operators
-only when `--memory-tracking=yes`; the default build remains disabled. The
-rollout maps each log filename to that filename plus `.memreport` (for example,
+same tracker for the global replaceable C++ operators only when
+`--memory-tracking=yes`; the default build remains disabled. The rollout maps each log filename to that filename plus `.memreport` (for example,
 `hpl.log.memreport`). The contract includes safe first use before explicit
 initialization; applications should still initialize and select the report
 directory during startup.

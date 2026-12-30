@@ -56,7 +56,7 @@ namespace hpl {
 	cSubMesh::~cSubMesh()
 	{
 		// mpMaterial (SharedResourceHandle) releases its reference automatically.
-		if(mpVtxBuffer) hplDelete(mpVtxBuffer);
+		if(mpVtxBuffer) delete mpVtxBuffer;
 		if(!m_skinInfluences.isEmpty())
 			Interface<cGraphics>::Get()->graphicsDefer.push(m_skinInfluences);
 		// mvVertexWeights / mvVertexBones / mvColliders own their storage (RAII).

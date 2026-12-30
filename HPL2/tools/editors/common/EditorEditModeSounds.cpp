@@ -72,14 +72,14 @@ bool cEditorEditModeSounds::SetUpCreationData(iEntityWrapperData* apData)
 
 void cEditorEditModeSounds::CreateTypes()
 {
-	mvTypes.push_back(hplNew(cEntityWrapperTypeSound,()));
+	mvTypes.push_back(new cEntityWrapperTypeSound());
 }
 
 //-----------------------------------------------------------------
 
 iEditorWindow* cEditorEditModeSounds::CreateSpecificWindow()
 {
-	return hplNew(cEditorWindowSounds,(this));
+	return new cEditorWindowSounds(this);
 }
 
 

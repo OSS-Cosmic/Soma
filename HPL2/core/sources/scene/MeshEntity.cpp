@@ -122,7 +122,7 @@ namespace hpl {
 		for(int i=0;i<mpMesh->GetSubMeshNum();i++)
 		{
 			cSubMesh *pSubMesh = mpMesh->GetSubMesh(i);
-			cSubMeshEntity* pSub = hplNew( cSubMeshEntity, (asName + "_" + pSubMesh->GetName(),this,pSubMesh,mpMaterialManager) );
+			cSubMeshEntity* pSub = new cSubMeshEntity(asName + "_" + pSubMesh->GetName(),this,pSubMesh,mpMaterialManager);
 
 			mvSubMeshes.push_back(pSub);
 			pSub->mlEmitterSlot = (uint32_t)mvSubMeshes.size();
@@ -150,7 +150,7 @@ namespace hpl {
 		{
 			cAnimation* pAnimation = mpMesh->GetAnimation(i);
 			
-			cAnimationState* pAnimState = hplNew( cAnimationState, (pAnimation,pAnimation->GetName(),NULL) );
+			cAnimationState* pAnimState = new cAnimationState(pAnimation,pAnimation->GetName(),NULL);
 
 			mvAnimationStates.push_back(pAnimState);
 
@@ -167,7 +167,7 @@ namespace hpl {
 			cSkeleton *pSkeleton = mpMesh->GetSkeleton();
 
 			//Create the root node and attach all node without parents to this.
-			mpBoneStateRoot = hplNew( cNode3D, ("BoneStateRoot",false) );
+			mpBoneStateRoot = new cNode3D("BoneStateRoot",false);
 				
 			//Create the root callback
 			AddNodeChild(mpBoneStateRoot);
@@ -284,13 +284,13 @@ namespace hpl {
 			iEntity3D *pParent = pSub->GetEntityParent();
 			if(pParent) pParent->RemoveChild(pSub);
 
-			hplDelete(pSub);
+			delete pSub;
 		}
 
 		if(mpBoneStateRoot)
 		{
 			//RemoveNodeChild(mpBoneStateRoot);
-			hplDelete(mpBoneStateRoot);
+			delete mpBoneStateRoot;
 		}
 		
 		mpMeshManager->Destroy(mpMesh);
@@ -894,7 +894,7 @@ namespace hpl {
 
 		/////////////////////////////
 		// Create and set up animation state
-		cAnimationState* pAnimState = hplNew( cAnimationState, (apAnimation,asName,mpAnimationManager) );
+		cAnimationState* pAnimState = new cAnimationState(apAnimation,asName,mpAnimationManager);
 		
 		pAnimState->SetBaseSpeed(afBaseSpeed);
 		
@@ -1760,7 +1760,7 @@ namespace hpl {
 		{
 			cNode3D* pMeshNode = mpMesh->GetNode(i);
 
-			cBoneState *pNode = hplNew( cBoneState, (pMeshNode->GetName(), false) );
+			cBoneState *pNode = new cBoneState(pMeshNode->GetName(), false);
 			pNode->SetMatrix(pMeshNode->GetLocalMatrix());
 
 			//Add node to array and add it's index to the map.

@@ -30,7 +30,7 @@ cEntityWrapperTypeJointScrew::cEntityWrapperTypeJointScrew() : iEntityWrapperTyp
 
 iEntityWrapperData* cEntityWrapperTypeJointScrew::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataJointScrew,(this));
+	return new cEntityWrapperDataJointScrew(this);
 }
 
 //-----------------------------------------------------------------------
@@ -43,7 +43,7 @@ cEntityWrapperDataJointScrew::cEntityWrapperDataJointScrew(iEntityWrapperType* a
 
 iEntityWrapper* cEntityWrapperDataJointScrew::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperJointScrew,(this));
+	return new cEntityWrapperJointScrew(this);
 }
 
 //-----------------------------------------------------------------------

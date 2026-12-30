@@ -70,7 +70,7 @@ cEntityWrapperTypeDecal::cEntityWrapperTypeDecal() : iEntityWrapperType(eEditorE
 
 iEntityWrapperData* cEntityWrapperTypeDecal::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataDecal,(this));
+	return new cEntityWrapperDataDecal(this);
 }
 
 cEntityWrapperDataDecal::cEntityWrapperDataDecal(iEntityWrapperType* apType) : iEntityWrapperData(apType)
@@ -184,7 +184,7 @@ iEntityWrapper* cEntityWrapperDataDecal::CreateSpecificEntity()
 	if(lFileIndex!=lFileIndexForCurrentFile)
 		SetInt(eDecalInt_FileIndex, lFileIndexForCurrentFile);
 
-	return hplNew(cEntityWrapperDecal,(this));
+	return new cEntityWrapperDecal(this);
 }
 
 //-----------------------------------------------------------------------------------------
@@ -450,7 +450,7 @@ void cEntityWrapperDecal::OnPostDeployAll(bool abX)
 
 cEditorWindowEntityEditBox* cEntityWrapperDecal::CreateEditBox(cEditorEditModeSelect* apEditMode)
 {
-	return hplNew(cEditorWindowEntityEditBoxDecal,(apEditMode, this));
+	return new cEditorWindowEntityEditBoxDecal(apEditMode, this);
 }
 
 //-----------------------------------------------------------------------------------------
@@ -705,7 +705,7 @@ cVertexBuffer* cEntityWrapperDecal::BuildDecalVertexBuffer(cWorld* apWorld, cDec
 
 cEntityIcon* cEntityWrapperDecal::CreateIcon()
 {
-	return hplNew(cEntityIcon,(this, "Decal"));
+	return new cEntityIcon(this, "Decal");
 }
 
 //-----------------------------------------------------------------------------------------
@@ -723,7 +723,7 @@ int cEntityWrapperDecal::GetReceiverMask() const
 
 iEngineEntity* cEntityWrapperDecal::CreateSpecificEngineEntity()
 {
-	return hplNew(cEngineEntityDecal,(this, msMaterial, mColor, mvSubDivisions, mlCurrentSubDiv, GetReceiverMask()));
+	return new cEngineEntityDecal(this, msMaterial, mColor, mvSubDivisions, mlCurrentSubDiv, GetReceiverMask());
 }
 
 //-----------------------------------------------------------------------------------------

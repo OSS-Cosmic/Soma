@@ -6,7 +6,6 @@ namespace {
 struct BeforeMainAllocation {
     void *memory;
     BeforeMainAllocation() : memory(nullptr) {
-        hpl::memory::ScopedAllocationSite site(__FILE__, __LINE__, "BeforeMainAllocation");
         memory = new unsigned char[41];
         if (!memory) std::abort();
     }

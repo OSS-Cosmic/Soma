@@ -117,9 +117,10 @@ SLANG_PUBLIC struct RcConstants {
     SLANG_PUBLIC uint directEnabled; // 1: per-pixel traced visibility this frame (RcDirect.cs.slang; HPL_RC_DIRECT=0 disables)
     SLANG_PUBLIC uint directRestEnabled; // 1: one more ray per pixel for the lights past the two strongest (HPL_RC_DIRECT_REST=0 disables)
     SLANG_PUBLIC uint directSettle; // 1: a light's settled answer is re-traced every kRcDirectSettlePeriod frames (needs last frame's history; HPL_RC_DIRECT_SETTLE=0 disables)
-    SLANG_PUBLIC uint pad3;
-    SLANG_PUBLIC uint pad4;
-    SLANG_PUBLIC uint pad5;
+    // Linear scale of the sky's bounce light (cWorld::GetSkyBoxLightScale); 0: open sky adds none.
+    SLANG_PUBLIC float skyLightR;
+    SLANG_PUBLIC float skyLightG;
+    SLANG_PUBLIC float skyLightB;
 };
 
 // ---- Static-surface voxel radiance cache (RC/RcVoxel.h) ---------------------
@@ -142,7 +143,7 @@ SLANG_PUBLIC inline bool rcVoxelFresh(uint count, uint age, uint entry)
 }
 
 SLANG_PUBLIC inline uint rcSlots(uint c, uint base) {
-    return base >> (c < 2u ? 2u*c : c+2u);
+    return base >> (c < 2u ? 2u*c : c+1u);
 }
 SLANG_PUBLIC inline uint rcSide(uint c) { return c < 2u ? 4u << c : 16u; }
 SLANG_PUBLIC inline uint rcSlotStart(uint c, uint base) {
@@ -562,9 +563,6 @@ SHARED_CONST float kRcMergeCapMax = 128.0f;
 // A frame whose mean differs from the history by this factor (either way) is
 // a light change, not noise: the history is cut so the cell follows at once.
 SHARED_CONST float kRcMergeReset = 6.0f;  // 4 let noise near bright lights reset cells
-// rcPack bounds every channel by 16, so the merged record stores quality
-// divided by this; readers weigh a cell by rcQualityWeight.
-SHARED_CONST float kRcQualityScale = 8.0f;
 
 // Higher cascades split a probe into more direction cells (rcSide), so each
 // cell gets proportionally fewer rays and keeps proportionally more history.
@@ -647,6 +645,17 @@ SLANG_PUBLIC inline uint rcLifetime(uint stride)
     return t < 32u ? 32u : (t > 240u ? 240u : t);
 }
 
+// A new probe that finds no free slot takes over one that nothing registered
+// with for this long: after a quick turn the last view's probes still fill the
+// table, and the new ones would have to wait out their lifetime. Long unused
+// probes go first, so the ones a few sub-pixels reach outlive their gap when
+// there is a choice.
+SHARED_CONST uint kRcEvictPasses = 2u;
+SLANG_PUBLIC inline uint rcEvictAge(uint pass, uint stride)
+{
+    return pass == 0u ? rcLifetime(stride) / 4u : 3u;
+}
+
 // Interpolation weight of a probe last touched `age` frames ago: full until
 // the last quarter of its lifetime, then fading out before deletion.
 SLANG_PUBLIC inline float rcAgeWeight(float age, float lifetime)
@@ -670,13 +679,35 @@ inline bool rcReuseGap(unsigned long long recorded, unsigned long long now)
 // coarser one instead of reading dark.
 SHARED_CONST float kRcMinConfidence = 0.25f;
 
-SLANG_PUBLIC inline float rcEncodeQuality(float quality) { return quality / kRcQualityScale; }
-SLANG_PUBLIC inline float rcDecodeQuality(float stored) { return stored * kRcQualityScale; }
-// 1 once a cell holds a full sample; what the old unscaled saturate(a) gave.
-SLANG_PUBLIC inline float rcQualityWeight(float stored)
+// Merged record of a direction cell: its last 16 bits hold the quality (11
+// bits, square root) and how much of the cell's light is known (5 bits). A ray
+// that leaves the probe's interval where no farther probe has data brings no
+// light yet, which is not the same as darkness: the color is the mean of the
+// known part, and readers weigh the cell by it (rcMergedWeight).
+SLANG_PUBLIC inline uint rcMergedEncode(float quality, float known)
 {
-    float w = stored * kRcQualityScale;
-    return w < 0.0f ? 0.0f : (w > 1.0f ? 1.0f : w);
+    float q = quality / kRcMergeCapMax;
+    q = q > 0.0f ? (q < 1.0f ? q : 1.0f) : 0.0f;
+    float k = known > 0.0f ? (known < 1.0f ? known : 1.0f) : 0.0f;
+    return uint(sqrt(q) * 2047.0f + 0.5f) | (uint(k * 31.0f + 0.5f) << 11u);
+}
+SLANG_PUBLIC inline float rcMergedQuality(uint bits)
+{
+    float q = float(bits & 2047u) / 2047.0f;
+    return q * q * kRcMergeCapMax;
+}
+SLANG_PUBLIC inline float rcMergedKnown(uint bits) { return float((bits >> 11u) & 31u) / 31.0f; }
+SLANG_PUBLIC inline float rcMergedWeight(uint bits)
+{
+    float q = rcMergedQuality(bits);
+    return (q > 1.0f ? 1.0f : q) * rcMergedKnown(bits);
+}
+// Known share of a cell that lets `transmittance` through to farther probes
+// which know `far` of theirs.
+SLANG_PUBLIC inline float rcMergedShare(float transmittance, float far)
+{
+    float t = transmittance < 0.0f ? 0.0f : (transmittance > 1.0f ? 1.0f : transmittance);
+    return 1.0f - t * (1.0f - far);
 }
 
 // 3-tap B-spline weights (1/4, 1/2, 1/4) of the 3x3 a-trous kernel.

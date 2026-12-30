@@ -120,7 +120,7 @@ namespace hpl {
 	
 	iPhysicsJoint::~iPhysicsJoint()
 	{
-		if(mbAutoDeleteCallback && mpCallback) hplDelete(mpCallback);
+		if(mbAutoDeleteCallback && mpCallback) delete mpCallback;
 
 		//Destroy all controllers.
 		tPhysicsControllerMapIt it = m_mapControllers.begin();

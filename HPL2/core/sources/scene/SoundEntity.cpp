@@ -99,7 +99,7 @@ namespace hpl {
 
 		mbForcePlayAsGUISound = false;
 
-		mpSoundCallback = hplNew( cSoundEntityChannelCallback, () );
+		mpSoundCallback = new cSoundEntityChannelCallback();
 		mpSoundCallback->mpEntity = this;
 
 		if(mpSoundHandler->GetSilent())
@@ -122,8 +122,8 @@ namespace hpl {
 		{
 			if(iSoundEventSystem *pSystem = Interface<iSoundEventSystem>::Get()) pSystem->DestroyEvent(mpEvent, false);
 			mpEvent = NULL;
-			hplDelete(mpSoundCallback);
-			hplDelete(mpData); // owned, not from the manager
+			delete mpSoundCallback;
+			delete mpData; // owned, not from the manager
 			return;
 		}
 		for(int i=0; i<3; i++)
@@ -135,7 +135,7 @@ namespace hpl {
 			}
 		}
 
-		hplDelete(mpSoundCallback);
+		delete mpSoundCallback;
 
 		//Do _not_ delete sound entity data files now. 
 		//Just dec user count and the manager can be cleared of unused files when you want to.

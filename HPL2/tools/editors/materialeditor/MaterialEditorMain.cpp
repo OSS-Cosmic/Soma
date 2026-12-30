@@ -45,12 +45,12 @@ int hplMain(const tString& asCommandLine)
 			SetCurrentDirectory(sDir.c_str());
 		}
 	#endif
-	cMaterialEditor* pEditor = hplNew(cMaterialEditor,(cString::ReplaceCharTo(asCommandLine,"\"","")));
+	cMaterialEditor* pEditor = new cMaterialEditor(cString::ReplaceCharTo(asCommandLine,"\"",""));
 
 	pEditor->Init(NULL, "MaterialEditor", GetBuildID_MaterialEditor());
 	pEditor->Run();
 
-	hplDelete(pEditor);
+	delete pEditor;
 	cMemoryManager::LogResults();
 
 	return 0;

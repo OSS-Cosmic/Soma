@@ -59,26 +59,26 @@ namespace hpl {
 
 	void cLowLevelResourcesSDL::AddBitmapLoaders(cBitmapLoaderHandler* apHandler)
 	{
-		apHandler->AddLoader(hplNew( cBitmapLoaderDDS,()));
-		apHandler->AddLoader(hplNew( cBitmapLoaderStb,()));
+		apHandler->AddLoader(new cBitmapLoaderDDS());
+		apHandler->AddLoader(new cBitmapLoaderStb());
 	}
 
 	//-----------------------------------------------------------------------
 
 	void cLowLevelResourcesSDL::AddMeshLoaders(cMeshLoaderHandler* apHandler)
 	{
-		cMeshLoaderMSH *pLoaderMSH = hplNew( cMeshLoaderMSH,());
+		cMeshLoaderMSH *pLoaderMSH = new cMeshLoaderMSH();
 		apHandler->AddLoader(pLoaderMSH);
-		apHandler->AddLoader(hplNew( cMeshLoaderCollada,(pLoaderMSH, true)));
-		apHandler->AddLoader(hplNew( cMeshLoaderGLTF,(pLoaderMSH, true)));
-		apHandler->AddLoader(hplNew( cMeshLoaderFBX,(pLoaderMSH)));
+		apHandler->AddLoader(new cMeshLoaderCollada(pLoaderMSH, true));
+		apHandler->AddLoader(new cMeshLoaderGLTF(pLoaderMSH, true));
+		apHandler->AddLoader(new cMeshLoaderFBX(pLoaderMSH));
 	}
 
 	//-----------------------------------------------------------------------
 
 	void cLowLevelResourcesSDL::AddVideoLoaders(cVideoLoaderHandler* apHandler)
 	{
-		//apHandler->AddLoader(hplNew( cVideoStreamTheora_Loader,()));
+		//apHandler->AddLoader(new cVideoStreamTheora_Loader());
 	}
 
 	//-----------------------------------------------------------------------

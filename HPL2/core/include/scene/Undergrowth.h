@@ -1,9 +1,9 @@
 #ifndef HPL_UNDERGROWTH_H
 #define HPL_UNDERGROWTH_H
 
-#include "graphics/Graphics.h"
+#include "graphics/RIBuffer.h"
+#include "graphics/RISharedPointer.h"
 #include "graphics/Renderable.h"
-#include "graphics/Material.h"
 #include "resources/ResourceBase.h"
 #include "scene/UndergrowthScatter.h"
 
@@ -15,6 +15,8 @@ namespace tinyxml2 { class XMLElement; }
 
 namespace hpl {
 
+	class cGraphics;
+	class cMaterial;
 	class cResources;
 	class cVertexBuffer;
 	class cWorld;
@@ -73,7 +75,7 @@ namespace hpl {
 	class cUndergrowth
 	{
 	public:
-		cUndergrowth(cWorld* apWorld, cGraphics* apGraphics) : mpWorld(apWorld), mpGraphics(apGraphics) {}
+		cUndergrowth(cWorld* apWorld, cGraphics* apGraphics);
 		~cUndergrowth();
 
 		// afHeight takes height-map coordinates (1 per vertex) and returns metres.

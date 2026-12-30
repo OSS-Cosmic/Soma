@@ -202,6 +202,37 @@ UTEST(HpmConvert, ActiveDirLightBecomesADirectionalLight) {
   EXPECT_TRUE(light->BoolAttribute("CastShadows"));
 }
 
+UTEST(HpmConvert, SunSizeComesFromMapDataOnly) {
+  // The size travels in MapData, where a map delta can set it.
+  auto convert = [](XMLDocument &out, const char *sunAttributes) {
+    XMLDocument main;
+    std::string xml = std::string(R"(<HPLMap><GlobalSettings><Fog Active="true" Underwater="true" /><DirLight Active="true" DiffuseColor="1 1 1 1" Brightness="1 1 1 1" )") +
+                      sunAttributes + " /></GlobalSettings></HPLMap>";
+    main.Parse(xml.c_str());
+    std::vector<std::pair<std::string, const XMLDocument *>> tracks;
+    hpl::ConvertHpmToHplMap(&main, tracks, out, nullptr, nullptr);
+    return out.FirstChildElement("Level")->FirstChildElement("MapData");
+  };
+  auto sun = [](XMLElement *mapData) {
+    return mapData->FirstChildElement("MapContents")->FirstChildElement("Entities")->FirstChildElement("DirectionalLight");
+  };
+  XMLDocument retail;
+  XMLElement *mapData = convert(retail, "");
+  hpl::ApplyMapSunSize(mapData, mapData->FirstChildElement("MapContents"));
+  EXPECT_TRUE(mapData->Attribute("DirLightAngularRadius") == nullptr);
+  EXPECT_TRUE(sun(mapData)->Attribute("AngularRadius") == nullptr);
+
+  // As a delta would set it.
+  mapData->SetAttribute("DirLightAngularRadius", "0.25");
+  hpl::ApplyMapSunSize(mapData, mapData->FirstChildElement("MapContents"));
+  EXPECT_STREQ("0.25", sun(mapData)->Attribute("AngularRadius"));
+
+  XMLDocument sized;
+  mapData = convert(sized, R"(AngularRadius="0.4")");
+  hpl::ApplyMapSunSize(mapData, mapData->FirstChildElement("MapContents"));
+  EXPECT_STREQ("0.4", sun(mapData)->Attribute("AngularRadius"));
+}
+
 UTEST(HpmConvert, InactiveOrBlackDirLightIsLeftOut) {
   const char *cases[] = {
       R"(<DirLight Active="false" DiffuseColor="1 1 1 1" Brightness="1 1 1 1" />)",
@@ -622,6 +653,25 @@ UTEST(HpmEditor, GlobalSettingsWriteBackAndOtherTracksStayIntact) {
   EXPECT_STREQ("D:/work/svn_soma/redist/textures/sky/sky.dds",
                rt.main.RootElement()->FirstChildElement("GlobalSettings")->FirstChildElement("SkyBox")->Attribute("Texture"));
   EXPECT_STR(rt.lensflareBefore, Print(rt.lensflare));
+}
+
+UTEST(HpmEditor, SkyLightRoundTripsAndRetailMapsHaveNone) {
+  RoundTrip rt;
+  XMLElement *mapData = rt.editor.FirstChildElement("Level")->FirstChildElement("MapData");
+  EXPECT_TRUE(mapData->Attribute("SkyBoxLightBrightness") == nullptr);
+  EXPECT_TRUE(mapData->Attribute("SkyBoxLightColor") == nullptr);
+  mapData->SetAttribute("SkyBoxLightBrightness", "2.5");
+  mapData->SetAttribute("SkyBoxLightColor", "1 0.5 0.25 1");
+  hpl::cHpmApplyStats stats;
+  ASSERT_TRUE(rt.Apply(stats));
+  EXPECT_TRUE(stats.mbMainChanged);
+
+  XMLDocument again;
+  std::vector<std::pair<std::string, const XMLDocument *>> tracks;
+  hpl::ConvertHpmToHplMap(&rt.main, tracks, again, nullptr, nullptr);
+  mapData = again.FirstChildElement("Level")->FirstChildElement("MapData");
+  EXPECT_STREQ("2.5", mapData->Attribute("SkyBoxLightBrightness"));
+  EXPECT_STREQ("1 0.5 0.25 1", mapData->Attribute("SkyBoxLightColor"));
 }
 
 UTEST(HpmEditor, RemapRetagsShiftedAndNewObjects) {

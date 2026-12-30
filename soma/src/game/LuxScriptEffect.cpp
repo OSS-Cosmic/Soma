@@ -88,7 +88,7 @@ void cLuxScriptEffect::CreateEffectsFromFile(const tString& asFile)
 		int lId = hpl::GetAttributeInt(pElem, "ID", -1);
 		if(sName.empty() || sFile.empty() || sClass.empty() || lId < 0) continue;
 
-		cLuxScriptEffect *pEffect = hplNew(cLuxScriptEffect, ("Effect_" + sName, lId));
+		cLuxScriptEffect *pEffect = new cLuxScriptEffect("Effect_" + sName, lId);
 		Interface<cLuxBase>::Get()->AddGlobalModule(pEffect);
 		if(pEffect->Load(sFile, sClass)) ++lCount;
 	}

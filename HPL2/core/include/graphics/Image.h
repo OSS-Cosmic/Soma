@@ -113,8 +113,8 @@ private:
   bool     mBindlessIsArray = false;    // slot indexes textures_2d_array[] (animated)
 };
 
-// Adopt a freshly created, manager-less Image (allocated with hplNew) into a
-// reference-counted handle. The handle frees the Image with hplDelete once the
+// Adopt a freshly created, manager-less Image (allocated with new) into a
+// reference-counted handle. The handle frees the Image with delete once the
 // last reference drops — including any transient per-frame keep-alive pin, so
 // the Image (and the cTexture it owns) survives until the GPU is done with it.
 SharedResourceHandle<Image> AdoptStandaloneImage(Image *apImage);

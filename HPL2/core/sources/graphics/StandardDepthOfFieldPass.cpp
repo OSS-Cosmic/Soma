@@ -1,4 +1,8 @@
 #include "graphics/StandardDepthOfFieldPass.h"
+#include "graphics/Graphics.h"
+#include "graphics/RIProgram.h"
+#include "graphics/RITexture.h"
+#include "graphics/RITextureView.h"
 
 #include "graphics/GlobalManagedSets.h"
 #include "graphics/RIBarrier.h"

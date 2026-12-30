@@ -73,28 +73,28 @@ namespace hpl {
 		
 		//////////////////////////
 		// System
-		mpLowLevelSystem = hplNew( cLowLevelSystemSDL, () );
+		mpLowLevelSystem = new cLowLevelSystemSDL();
 		
 		//////////////////////////
 		// Window
-		mpWindow = hplNew( cWindow,() );
+		mpWindow = new cWindow();
 
 		//////////////////////////
 		// Input
-		mpLowLevelInput = hplNew( cLowLevelInputSDL,(mpWindow) );
+		mpLowLevelInput = new cLowLevelInputSDL(mpWindow);
 
 		//////////////////////////
 		// Resources
-		mpLowLevelResources = hplNew( cLowLevelResourcesSDL,() );
+		mpLowLevelResources = new cLowLevelResourcesSDL();
 		
 		//////////////////////////
 		// Sound
-		mpLowLevelSound	= hplNew( cLowLevelSoundOpenAL,() );
+		mpLowLevelSound	= new cLowLevelSoundOpenAL();
 		
 		//////////////////////////
 		// Haptic
 #ifdef INCLUDE_HAPTIC 
-		mpLowLevelHaptic = hplNew( cLowLevelHapticHaptX,() );
+		mpLowLevelHaptic = new cLowLevelHapticHaptX();
 #else 
 		mpLowLevelHaptic = NULL;
 #endif
@@ -108,18 +108,18 @@ namespace hpl {
 		HPL_Info("System", "- Deleting lowlevel stuff.");
 		
 		HPL_Info("System", "  Sound");
-		hplDelete(mpLowLevelSound);
+		delete mpLowLevelSound;
 		HPL_Info("System", "  Input");
-		hplDelete(mpLowLevelInput);
+		delete mpLowLevelInput;
 		HPL_Info("System", "  Resources");
-		hplDelete(mpLowLevelResources);
+		delete mpLowLevelResources;
 		HPL_Info("System", "  System");
-		hplDelete(mpLowLevelSystem);
+		delete mpLowLevelSystem;
 		HPL_Info("System", "  Window");
-		hplDelete(mpWindow);
+		delete mpWindow;
 		HPL_Info("System", "  Haptic");
 #ifdef INCLUDE_HAPTIC 	
-		hplDelete(mpLowLevelHaptic);
+		delete mpLowLevelHaptic;
 #endif
 
         SDL_EnableScreenSaver();
@@ -138,7 +138,7 @@ namespace hpl {
 										cPhysics *apPhysics, cSystem *apSystem,cAI *apAI,cGui *apGui,
 										cHaptic *apHaptic)
 	{
-		cScene *pScene = hplNew( cScene, (apGraphics,apResources, apSound,apPhysics, apSystem,apAI,apGui,apHaptic) );
+		cScene *pScene = new cScene(apGraphics,apResources, apSound,apPhysics, apSystem,apAI,apGui,apHaptic);
 		return pScene;
 	}
 
@@ -146,7 +146,7 @@ namespace hpl {
 
 	cResources* cSDLEngineSetup::CreateResources(cGraphics* apGraphics)
 	{
-		cResources *pResources = hplNew( cResources, (mpLowLevelResources) );
+		cResources *pResources = new cResources(mpLowLevelResources);
 		return pResources;
 	}
 	
@@ -154,7 +154,7 @@ namespace hpl {
 
 	cInput* cSDLEngineSetup::CreateInput(cGraphics* apGraphics)
 	{
-		cInput *pInput = hplNew( cInput, (mpLowLevelInput) );
+		cInput *pInput = new cInput(mpLowLevelInput);
 		return pInput;
 	}
 	
@@ -162,7 +162,7 @@ namespace hpl {
 
 	cSystem* cSDLEngineSetup::CreateSystem()
 	{
-		cSystem *pSystem = hplNew( cSystem, (mpLowLevelSystem) );
+		cSystem *pSystem = new cSystem(mpLowLevelSystem);
 		return pSystem;
 	}
 	
@@ -170,14 +170,14 @@ namespace hpl {
 
 	cGraphics* cSDLEngineSetup::CreateGraphics()
 	{
-		cGraphics *pGraphics = hplNew( cGraphics, (mpWindow,mpLowLevelResources) );
+		cGraphics *pGraphics = new cGraphics(mpWindow,mpLowLevelResources);
 		return pGraphics;
 	}
 	//-----------------------------------------------------------------------
 	
 	cSound* cSDLEngineSetup::CreateSound()
 	{
-		cSound *pSound = hplNew( cSound, (mpLowLevelSound) );
+		cSound *pSound = new cSound(mpLowLevelSound);
 		return pSound;
 	}
 	
@@ -185,7 +185,7 @@ namespace hpl {
 	
 	cPhysics* cSDLEngineSetup::CreatePhysics()
 	{
-		cPhysics *pPhysics = hplNew( cPhysics, () );
+		cPhysics *pPhysics = new cPhysics();
 		return pPhysics;
 	}
 
@@ -193,7 +193,7 @@ namespace hpl {
 
 	cAI* cSDLEngineSetup::CreateAI()
 	{
-		cAI *pAI = hplNew( cAI,() );
+		cAI *pAI = new cAI();
 		return pAI;
 	}
 
@@ -201,7 +201,7 @@ namespace hpl {
 
 	cHaptic* cSDLEngineSetup::CreateHaptic()
 	{
-		cHaptic *pHaptic = hplNew( cHaptic, (mpLowLevelHaptic) );
+		cHaptic *pHaptic = new cHaptic(mpLowLevelHaptic);
 		return pHaptic;
 	}
 

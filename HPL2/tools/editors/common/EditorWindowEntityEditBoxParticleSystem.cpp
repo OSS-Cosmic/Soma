@@ -176,7 +176,7 @@ bool cEditorWindowEntityEditBoxParticleSystem::InputCallback(iWidget* apWidget, 
 		else
 		{
 			pAction = mpEntity->CreateSetPropertyActionString(eParticleSystemStr_File, sPSFile);
-			//pAction = hplNew( cEditorActionParticleSystemSetStringProperty,(lID, pEditorWorld, eParticleSystemStringProperty_File, sPSFile));
+			//pAction = new cEditorActionParticleSystemSetStringProperty(lID, pEditorWorld, eParticleSystemStringProperty_File, sPSFile);
 			if(pPS) pEditorWorld->GetWorld()->DestroyParticleSystem(pPS);
 		}
 	}

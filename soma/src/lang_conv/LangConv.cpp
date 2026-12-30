@@ -168,11 +168,11 @@ void ConverLangToText()
 {
 	//////////////////////////
 	// Load lang file
-	cLanguageFile *pLangFile = hplNew(cLanguageFile, (Interface<cEngine>::Get()->GetResources()));
+	cLanguageFile *pLangFile = new cLanguageFile(Interface<cEngine>::Get()->GetResources());
 	printf("Loading file %s\n", cString::To8Char(gsFilePath).c_str());
 	if(pLangFile->AddFromFile(cString::To8Char(gsFilePath), false)==false)
 	{
-		hplDelete(pLangFile);
+		delete pLangFile;
 		HPL_Error("Game", false, "Could not load '%s'!", cString::To8Char(gsFilePath).c_str());
 		return;
 	}
@@ -211,7 +211,7 @@ void ConverLangToText()
 
 	////////////////////////////
 	//Save bin buffer
-	hplDelete(pLangFile);
+	delete pLangFile;
 
 	tWString sOutputFile = cString::SetFileExtW(cString::GetFileNameW(gsFilePath), _W("txt"));
 	printf("Saving to %s\n", cString::To8Char(sOutputFile).c_str());

@@ -39,7 +39,7 @@ cEditorObjectIndexDirStaticObjects::cEditorObjectIndexDirStaticObjects(cEditorOb
 
 iEditorObjectIndexEntry* cEditorObjectIndexDirStaticObjects::CreateEntry()
 {
-	return hplNew(cEditorObjectIndexEntryStaticObject,(this));
+	return new cEditorObjectIndexEntryStaticObject(this);
 }
 
 //-------------------------------------------------------------------
@@ -64,7 +64,7 @@ cEditorObjectIndexStaticObjects::cEditorObjectIndexStaticObjects(iEditorBase* ap
 
 iEditorObjectIndexDir* cEditorObjectIndexStaticObjects::CreateDir(iEditorObjectIndexDir* apParent)
 {
-    return hplNew(cEditorObjectIndexDirStaticObjects,(this, (cEditorObjectIndexDirStaticObjects*)apParent));
+    return new cEditorObjectIndexDirStaticObjects(this, (cEditorObjectIndexDirStaticObjects*)apParent);
 }
 
 //-------------------------------------------------------------------
@@ -142,7 +142,7 @@ void cEditorWindowStaticObjects::ResetInputs()
 
 iEditorObjectIndex* cEditorWindowStaticObjects::CreateSpecificIndex(iEditorBase* apEditor, const tWString& asFolder)
 {
-	cEditorObjectIndexStaticObjects* pIndex = hplNew( cEditorObjectIndexStaticObjects,(apEditor, asFolder));
+	cEditorObjectIndexStaticObjects* pIndex = new cEditorObjectIndexStaticObjects(apEditor, asFolder);
 
 	return pIndex;
 }

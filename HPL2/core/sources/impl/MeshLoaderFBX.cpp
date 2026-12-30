@@ -95,7 +95,7 @@ namespace hpl {
 	// index order cSkeleton gives them (vertex bone pairs rely on it).
 	static cSkeleton* CreateSkeleton(const fbx::Skeleton& aSkeleton)
 	{
-		cSkeleton* pSkeleton = hplNew(cSkeleton, ());
+		cSkeleton* pSkeleton = new cSkeleton();
 		std::vector<cBone*> vBones(aSkeleton.bones.size());
 		for(size_t i=0; i<aSkeleton.bones.size(); ++i)
 		{
@@ -137,7 +137,7 @@ namespace hpl {
 		fbx::Scene scene;
 		if(ImportFile(asFile, fbx::ImportFlag_Meshes, scene) == false) return NULL;
 
-		cMesh* pMesh = hplNew( cMesh, (cString::To8Char(asFile), asFile, mpMaterialManager, mpAnimationManager) );
+		cMesh* pMesh = new cMesh(cString::To8Char(asFile), asFile, mpMaterialManager, mpAnimationManager);
 
 		if(scene.hasSkeleton) pMesh->SetSkeleton(CreateSkeleton(scene.skeleton));
 
@@ -242,7 +242,7 @@ namespace hpl {
 		}
 
 		const tString sFile = cString::To8Char(asFile);
-		cAnimation* pAnimation = hplNew( cAnimation, (sFile, asFile, cString::GetFileName(sFile)) );
+		cAnimation* pAnimation = new cAnimation(sFile, asFile, cString::GetFileName(sFile));
 		pAnimation->SetLength(scene.animation.length);
 		pAnimation->ReserveTrackNum((int)scene.animation.tracks.size());
 

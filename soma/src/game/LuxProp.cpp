@@ -481,7 +481,7 @@ iLuxProp::~iLuxProp()
 		//Map is currently deleting all 
 		if(mpMap->IsDeletingAllWorldEntities())
 		{
-			hplDelete(*it);
+			delete (*it);
 		}
 		else
 		{
@@ -1304,7 +1304,7 @@ void iLuxProp::AddAndAttachProp(const tString& asName, const tString& asFileName
 	
 	/////////////////////////////////
 	// Create attachment data
-	cLuxProp_AttachedProp *pAttachProp = hplNew(cLuxProp_AttachedProp, ());
+	cLuxProp_AttachedProp *pAttachProp = new cLuxProp_AttachedProp();
 	pAttachProp->msName = asName;
 	pAttachProp->msFileName = asFileName;
 	pAttachProp->m_mtxOffset = a_mtxOffset;
@@ -1343,7 +1343,7 @@ void iLuxProp::DestroyAttachedProp(cLuxProp_AttachedProp *apAttachedProp)
 {
 	apAttachedProp->mpProp->mpAttachmentParent = NULL; //Must set this null, else it will try and erase itself when delted!
     mpMap->DestroyEntity(apAttachedProp->mpProp);
-	hplDelete(apAttachedProp);
+	delete apAttachedProp;
 }
 
 //-------------------------------------------------------------------
@@ -1357,7 +1357,7 @@ bool iLuxProp::RemoveAttachedProp(iLuxProp *apProp)
 		if(pAttachedProp->mpProp == apProp)
 		{
 			apProp->SetAttachmentParent(NULL);
-			hplDelete(pAttachedProp);
+			delete pAttachedProp;
 
 			mlstAttachedProps.erase(it);
 			return true;
@@ -2687,7 +2687,7 @@ iLuxProp_SaveData::~iLuxProp_SaveData()
 	for(size_t i=0; i<mvInteractConnections.size(); ++i)
 	{
 		iLuxInteractConnection_SaveData *pSaveConn = mvInteractConnections[i];
-		hplDelete(pSaveConn);
+		delete pSaveConn;
 	}
 }
 
@@ -3185,7 +3185,7 @@ void cLuxLampLightConnection::AddLamp(iLuxProp *apProp, float afAmount, bool abU
 
 	if(pLampConnection == NULL)
 	{
-		pLampConnection = hplNew( cLuxLampLightConnection_Lamp, () );
+		pLampConnection = new cLuxLampLightConnection_Lamp();
 		mlstLamps.push_back(pLampConnection);
 	}
 	pLampConnection->mpProp = apProp;
@@ -3205,7 +3205,7 @@ void cLuxLampLightConnection::RemoveLamp(iLuxProp *apLamp)
 		cLuxLampLightConnection_Lamp *pLampConnection = *it;
 		if(pLampConnection->mpProp == apLamp)
 		{
-			hplDelete(pLampConnection);
+			delete pLampConnection;
 			it = mlstLamps.erase(it);
         }
 		else

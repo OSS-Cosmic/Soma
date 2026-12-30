@@ -58,7 +58,7 @@ namespace hpl {
 	void iResourceManager::FreeResource(iResourceBase* apResource)
 	{
 		RemoveResource(apResource);
-		hplDelete(apResource);
+		delete apResource;
 	}
 
 	//-----------------------------------------------------------------------
@@ -155,7 +155,7 @@ namespace hpl {
 			if(pRes->HasReferences()==false)
 			{
 				RemoveResource(pRes);
-				hplDelete(pRes);
+				delete pRes;
 			}
 		}
 		//Log("--------------------------------------\n");

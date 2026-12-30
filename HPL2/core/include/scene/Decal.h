@@ -22,7 +22,6 @@
 
 #include "graphics/GraphicsTypes.h"
 #include "graphics/Renderable.h"
-#include "graphics/Graphics.h"
 #include "graphics/Color.h"
 #include "math/MathTypes.h"
 #include "resources/ResourceBase.h"
@@ -31,6 +30,7 @@ namespace hpl {
 
 	//------------------------------------------
 
+	class cGraphics;
 	class cMaterial;
 	class cFrustum;
 

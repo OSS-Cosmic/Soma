@@ -55,16 +55,16 @@ namespace hpl {
 	cMusicHandler::~cMusicHandler()
 	{
 		if(mpMainSong){
-			hplDelete(mpMainSong->mpStream);
-			hplDelete(mpMainSong);
+			delete mpMainSong->mpStream;
+			delete mpMainSong;
 		}
 		
 		tMusicEntryListIt it = mlstFadingSongs.begin();
 		while(it != mlstFadingSongs.end())
 		{
 			cMusicEntry* pSong = *it;
-			hplDelete(pSong->mpStream);
-			hplDelete(pSong);
+			delete pSong->mpStream;
+			delete pSong;
 
 			it = mlstFadingSongs.erase(it);
 			//it++;
@@ -113,8 +113,8 @@ namespace hpl {
 				{
 					pSong->mfVolume= 0;
 					pSong->mpStream->Stop();
-					hplDelete(pSong->mpStream);
-					hplDelete(pSong);
+					delete pSong->mpStream;
+					delete pSong;
 
 					it = mlstFadingSongs.erase(it);
 				} else {
@@ -124,11 +124,11 @@ namespace hpl {
 
 			
 			//add it and set its properties
-			mpMainSong = hplNew( cMusicEntry, () );
+			mpMainSong = new cMusicEntry();
 			
 			if(LoadAndStart(asFileName, mpMainSong,0,abLoop, abResume)==false)
 			{
-				hplDelete(mpMainSong);
+				delete mpMainSong;
 				mpMainSong = NULL;
 				return false;
 			}
@@ -291,8 +291,8 @@ namespace hpl {
 		{
 			if(mpMainSong->mpStream->IsPlaying()==false)
 			{
-				hplDelete(mpMainSong->mpStream);
-				hplDelete(mpMainSong);
+				delete mpMainSong->mpStream;
+				delete mpMainSong;
 				mpMainSong = NULL;
 			}
 			else
@@ -334,8 +334,8 @@ namespace hpl {
 				//Destroy song
 				pSong->mfVolume= 0;
 				pSong->mpStream->Stop();
-				hplDelete(pSong->mpStream);
-				hplDelete(pSong);
+				delete pSong->mpStream;
+				delete pSong;
 				
 				it = mlstFadingSongs.erase(it);
 			}
@@ -373,7 +373,7 @@ namespace hpl {
 			}
 		}
 
-		cMusicResumeEntry* pEntry = hplNew(cMusicResumeEntry,());
+		cMusicResumeEntry* pEntry = new cMusicResumeEntry();
 		pEntry->msFileName = asFileName;
 		pEntry->mfCurrentPos = 0.0;
 		mlstResumeEntries.push_back(pEntry);

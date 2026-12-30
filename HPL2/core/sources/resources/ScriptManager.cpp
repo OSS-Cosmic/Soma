@@ -76,7 +76,7 @@ namespace hpl {
 			pScript = mpSystem->GetLowLevel()->CreateScript(asNewName);
 
 			if(pScript->CreateFromFile(sPath, apCompileMessages)==false){
-				hplDelete(pScript);
+				delete pScript;
 				EndLoad();
 				return {};
 			}

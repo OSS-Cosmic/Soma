@@ -22,6 +22,7 @@
 #include "graphics/MeshCreator.h"
 #include "graphics/PostEffectComposite.h"
 #include "graphics/PostEffect_ToneMap.h"
+#include "graphics/RIProgram.h"
 #include "graphics/RIRenderer.h"
 #include "graphics/RIResourceUploader.h"
 #include "graphics/RITypes.h"
@@ -33,9 +34,13 @@
 #include "graphics/StandardDepthOfFieldPass.h"
 #include "graphics/StandardEnvironmentPass.h"
 #include "graphics/StandardHaloPass.h"
+#include "graphics/StandardHiZPass.h"
 #include "graphics/StandardMeshDecalStreams.h"
+#include "graphics/StandardParticlePass.h"
+#include "graphics/StandardRadianceCascades.h"
 #include "graphics/StandardShadowCull.h"
 #include "graphics/StandardTranslucentPass.h"
+#include "graphics/StandardWaterPass.h"
 #include "graphics/TemporalCamera.h"
 #include "graphics/TemporalReactiveMask.h"
 #include "graphics/Texture.h"
@@ -2791,8 +2796,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                                  ? state->decalNormalView[index].Get()
                                  : state->shadingNormalView[index].Get();
     rcInputs.velocity = state->velocityView[index].Get();
-    rcInputs.reset =
-        temporalFrame.historyReset || temporalFrame.projectionDiscontinuity;
+    // Not projectionDiscontinuity: probes live in world space and the motion
+    // vectors carry the old projection, so an FOV change keeps its history.
+    rcInputs.reset = temporalFrame.historyReset;
     rcInputs.context = cntx;
     rcInputs.frustum = apFrustum;
     rcInputs.world = apWorld;

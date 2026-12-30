@@ -399,7 +399,7 @@ namespace hpl {
 		// Text
 		if(aProcess == eSymbolProcess_PureText)
 		{
-			AddSymbol( hplNew(cParserSymbolText,(asString,mlCurrentRow) ) );
+			AddSymbol( new cParserSymbolText(asString,mlCurrentRow) );
 		}
 		//////////////////////////////////////
 		// Variable
@@ -409,7 +409,7 @@ namespace hpl {
 			if(asString.size()==0) return true;
 			if(asString[0] == ' ' || asString[0] == '\t') return true;
 			
-			AddSymbol( hplNew(cParserSymbolVariable,(asString,mlCurrentRow) ) );
+			AddSymbol( new cParserSymbolVariable(asString,mlCurrentRow) );
 		}
 		//////////////////////////////////////
 		// Line
@@ -424,7 +424,7 @@ namespace hpl {
 			eParserKeyword lKeyword = StringToKeyword(asString);
 			if(lKeyword != eParserKeyword_LastEnum)
 			{
-				AddSymbol( hplNew(cParserSymbolKeyword,(lKeyword,mlCurrentRow) ) );	
+				AddSymbol( new cParserSymbolKeyword(lKeyword,mlCurrentRow) );	
 				return true;
 			}
 			///////////////////////
@@ -432,12 +432,12 @@ namespace hpl {
 			eParserOperator lOp = StringToOperator(asString);
 			if(lOp != eParserOperator_LastEnum)
 			{
-				AddSymbol( hplNew(cParserSymbolOperator,(lOp,mlCurrentRow) ) );
+				AddSymbol( new cParserSymbolOperator(lOp,mlCurrentRow) );
 				return true;
 			}
 			///////////////////////
 			//Variable
-			AddSymbol( hplNew(cParserSymbolVariable,(asString,mlCurrentRow) ) );
+			AddSymbol( new cParserSymbolVariable(asString,mlCurrentRow) );
 		}
 
 		return true;

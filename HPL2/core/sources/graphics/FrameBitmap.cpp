@@ -76,7 +76,7 @@ namespace hpl {
 	cFrameBitmap::~cFrameBitmap()
 	{
 		STLDeleteAll(mlstImages);
-		hplDelete(mpBitmap);
+		delete mpBitmap;
 		mpBitmap = NULL;
 	}
 	
@@ -200,7 +200,7 @@ namespace hpl {
 					mpBitmap->Blit(apSrc,cVector3l(NewRect.x+1,NewRect.y+1,0), apSrc->GetSize(),0);
 					
 					//Add image data
-					pBitmapImage = hplNew( cFBitmapImage, () );
+					pBitmapImage = new cFBitmapImage();
 					//Connect the subimage with the frame image.
 					if(apSubImageCreated){
 						pBitmapImage->mpSubImage = apSubImageCreated;
@@ -224,11 +224,11 @@ namespace hpl {
 		if(bFoundNode && apSubImageCreated == NULL)
 		{
 			//Create the image resource
-			pImage = hplNew( cFrameSubImage, (cString::To8Char(apSrc->GetFileName()),asFullPath, 
+			pImage = new cFrameSubImage(cString::To8Char(apSrc->GetFileName()),asFullPath, 
 							mpFrameTexture, this,
 							cRect2l(vPos,cVector2l(lSW-2,lSH-2)),//-2 to get the correct size.
 							cVector2l(mpBitmap->GetWidth(),mpBitmap->GetHeight()),
-							mlHandle, pBitmapImage) );
+							mlHandle, pBitmapImage);
 			
 			pBitmapImage->mpSubImage = pImage;
 
@@ -330,7 +330,7 @@ namespace hpl {
 			mpSubImage = apSubImage;
 		}
 		~cBitmapSubImageComb(){
-			hplDelete( mpBitmap );
+			delete mpBitmap;
 		}
 
 		cBitmap *mpBitmap;
@@ -388,7 +388,7 @@ namespace hpl {
 			//Log("Node: %dx%d (%d, %d)\n",pRect->mRect.w,pRect->mRect.h,pRect->mRect.x,pRect->mRect.y);
 
 			//Create bitmap according to node rect
-            cBitmap *pBitmap = hplNew( cBitmap, ());
+            cBitmap *pBitmap = new cBitmap();
 			//-2 since we do not want borders
 			pBitmap->CreateData(cVector3l(pImage->mRect.w,pImage->mRect.h,1),ePixelFormat_RGBA,0,0);
 
@@ -396,7 +396,7 @@ namespace hpl {
 			pBitmap->Blit(mpBitmap, 0, pBitmap->GetSize(),cVector3l(pImage->mRect.x, pImage->mRect.y,0));
 
 			//Add bitmap to list
-			cBitmapSubImageComb *pBmpComb = hplNew( cBitmapSubImageComb,(pBitmap,pImage->mpSubImage) );
+			cBitmapSubImageComb *pBmpComb = new cBitmapSubImageComb(pBitmap,pImage->mpSubImage);
 			setSortedBitmaps.insert(pBmpComb);
 			lstBitmaps.push_back(pBmpComb);
 		}

@@ -65,7 +65,7 @@ namespace hpl {
 				bIsDefault = true;
 			}
 
-			iSoundDeviceIdentifier* pSndDev = hplNew(cSoundDeviceIdentifierOpenAL,(i, sDev, bIsDefault));
+			iSoundDeviceIdentifier* pSndDev = new cSoundDeviceIdentifierOpenAL(i, sDev, bIsDefault);
 			avSoundDeviceVec.push_back(pSndDev);
 		}
 	}
@@ -107,12 +107,12 @@ namespace hpl {
 	iSoundData* cLowLevelSoundOpenAL::LoadSoundData(const tString& asName, const tWString& asFilePath,
 												const tString& asType, bool abStream,bool abLoopStream)
 	{
-		cOpenALSoundData* pSoundData = hplNew( cOpenALSoundData, (asName,abStream) );
+		cOpenALSoundData* pSoundData = new cOpenALSoundData(asName,abStream);
 		pSoundData->SetLoopStream(abLoopStream);
 		
 		if(pSoundData->CreateFromFile(asFilePath)==false)
 		{
-			hplDelete(pSoundData);
+			delete pSoundData;
 			return NULL;
 		}
 		
@@ -216,7 +216,7 @@ namespace hpl {
 	{
 
 		// Any need to create this??
-		//cOpenALSoundEnvironment* pEnv = hplNew(cOpenALSoundEnvironment,());
+		//cOpenALSoundEnvironment* pEnv = new cOpenALSoundEnvironment();
 
 		mbLogSounds = abEnableLowLevelLog;
 		
@@ -503,11 +503,11 @@ namespace hpl {
 
 		/////////////////////////////////////////////
 		///Create new and load from file
-		cOpenALSoundEnvironment* pSoundEnv = hplNew(cOpenALSoundEnvironment,());
+		cOpenALSoundEnvironment* pSoundEnv = new cOpenALSoundEnvironment();
 
 		if (pSoundEnv->CreateFromFile(asFilePath)==false)
 		{
-			hplDelete(pSoundEnv);
+			delete pSoundEnv;
 			return NULL;
 		}
 

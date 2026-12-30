@@ -90,7 +90,7 @@ void cTextureManager::FreeResource(iResourceBase *apResource) {
     m_imageResources.erase(it);
 
   RemoveResource(apResource);
-  hplDelete(apResource);
+  delete apResource;
 }
 
 SharedResourceHandle<Image> cTextureManager::_wrapperImageResource(
@@ -115,7 +115,7 @@ SharedResourceHandle<Image> cTextureManager::_wrapperImageResource(
     resource = create_image_handler(name, sPath, pBmp);
 
     // Bitmap is no longer needed so delete it.
-    hplDelete(pBmp);
+    delete pBmp;
 
     AddResource(resource);
     if (resource)
@@ -142,7 +142,7 @@ bool cTextureManager::IsCubeMapFile(const tString &asName) {
   if (!pBmp)
     return false;
   const bool bCube = pBmp->GetNumOfImages() == 6;
-  hplDelete(pBmp);
+  delete pBmp;
   return bCube;
 }
 
@@ -337,7 +337,7 @@ SharedResourceHandle<Image> cTextureManager::CreateCubeMapImage(
         HPL_Error("Resources", false, "Couldn't load bitmap '%s'!",
               cString::To8Char(vPaths[i]).c_str());
         for (cBitmap *pPrev : vBitmaps)
-          hplDelete(pPrev);
+          delete pPrev;
         EndLoad();
         return {};
       }
@@ -374,7 +374,7 @@ SharedResourceHandle<Image> cTextureManager::CreateCubeMapImage(
                                             RI_STAGE_FRAGMENT, aggregate, opts);
 
     for (cBitmap *pBmp : vBitmaps)
-      hplDelete(pBmp);
+      delete pBmp;
 
     if (!ok) {
       HPL_Error("Resources", false, "Couldn't create cubemap '%s'!", sName.c_str());
@@ -469,7 +469,7 @@ cTextureManager::CreateAnimImage(const tString &asName, bool abUseMipMaps,
         HPL_Error("Resources", false, "Couldn't load bitmap '%s'!",
               cString::To8Char(vPaths[i]).c_str());
         for (cBitmap *pPrev : vBitmaps)
-          hplDelete(pPrev);
+          delete pPrev;
         EndLoad();
         return {};
       }
@@ -489,7 +489,7 @@ cTextureManager::CreateAnimImage(const tString &asName, bool abUseMipMaps,
       bool ok = single.image->LoadBitmap(RI_RESOURCE_STATE_SHADER_RESOURCE,
                                          RI_STAGE_FRAGMENT, *vBitmaps[0], opts);
       for (cBitmap *pBmp : vBitmaps)
-        hplDelete(pBmp);
+        delete pBmp;
       if (!ok) {
         EndLoad();
         return {};
@@ -527,7 +527,7 @@ cTextureManager::CreateAnimImage(const tString &asName, bool abUseMipMaps,
       bool ok = anim.image.LoadBitmap(RI_RESOURCE_STATE_SHADER_RESOURCE,
                                       RI_STAGE_FRAGMENT, aggregate, opts);
       for (cBitmap *pBmp : vBitmaps)
-        hplDelete(pBmp);
+        delete pBmp;
       if (!ok) {
         EndLoad();
         return {};

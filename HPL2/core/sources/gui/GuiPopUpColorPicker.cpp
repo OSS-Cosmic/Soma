@@ -618,7 +618,7 @@ namespace hpl {
 		// Create helper bitmaps and images
 
 		// Color map
-		mpColorBoxBitmap = hplNew(cBitmap,());
+		mpColorBoxBitmap = new cBitmap();
 		mpColorBoxBitmap->SetUpData(1,1);
 		mpColorBoxBitmap->CreateData(cVector3l(256, 256, 1), ePixelFormat_RGB, 0, 0);
 		mpColorBoxBitmap->Clear(cColor(1,1,1,1), 0, 0);
@@ -626,7 +626,7 @@ namespace hpl {
 		mpColorBoxImage = CreateImageFromBitmap("ColorBox", mpColorBoxBitmap);
 
 		// Color slider
-		mpColorSliderBitmap = hplNew(cBitmap,());
+		mpColorSliderBitmap = new cBitmap();
 		mpColorSliderBitmap->SetUpData(1,1);
 		mpColorSliderBitmap->CreateData(cVector3l(256, 1, 1) , ePixelFormat_RGB, 0, 0);
 		mpColorSliderBitmap->Clear(cColor(1,1,1,1), 0, 0);
@@ -684,8 +684,8 @@ namespace hpl {
 
 	cGuiPopUpColorPicker::~cGuiPopUpColorPicker()
 	{
-		hplDelete(mpColorBoxBitmap);
-		hplDelete(mpColorSliderBitmap);
+		delete mpColorBoxBitmap;
+		delete mpColorSliderBitmap;
 
 		cGui* pGui = mpSet->GetGui();
 		pGui->DestroyGfx(mpGfxBGPattern);
@@ -707,7 +707,7 @@ namespace hpl {
 			iWidget* pCBMode = mvPickerModeSwitches[i];
 			iGraphicPickerMode* pMode = static_cast<iGraphicPickerMode*>(pCBMode->GetUserData());
 
-			hplDelete(pMode);
+			delete pMode;
 		}
 	}
 
@@ -835,9 +835,9 @@ namespace hpl {
 		vMin[1] = 0;	vMax[1] = 100;
 		vMin[2] = 0;	vMax[2] = 100;
 
-		vModes.push_back(hplNew(cHSBMode,(this, 0)));
-		vModes.push_back(hplNew(cHSBMode,(this, 1)));
-		vModes.push_back(hplNew(cHSBMode,(this, 2)));
+		vModes.push_back(new cHSBMode(this, 0));
+		vModes.push_back(new cHSBMode(this, 1));
+		vModes.push_back(new cHSBMode(this, 2));
 
 		CreateInputs(apParent, avPos, kGuiCallback(Color_InputValueEnter), vMin, vMax, mvHSBInputs, mvHSBValueUpdated, vModes);
 	}
@@ -848,9 +848,9 @@ namespace hpl {
 	{
 		tColorPickerModeVec vModes;
 		
-		vModes.push_back(hplNew(cRGBMode,(this, 0)));
-		vModes.push_back(hplNew(cRGBMode,(this, 1)));
-		vModes.push_back(hplNew(cRGBMode,(this, 2)));
+		vModes.push_back(new cRGBMode(this, 0));
+		vModes.push_back(new cRGBMode(this, 1));
+		vModes.push_back(new cRGBMode(this, 2));
 		
 		CreateInputs(apParent, avPos, kGuiCallback(Color_InputValueEnter), tFloatVec(3, 0.0f), tFloatVec(3, 255.0f), mvRGBInputs, mvRGBValueUpdated, vModes);
 	}

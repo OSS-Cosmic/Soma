@@ -49,7 +49,7 @@ cEntityWrapperTypeLightPoint::cEntityWrapperTypeLightPoint() : iEntityWrapperTyp
 
 iEntityWrapperData* cEntityWrapperTypeLightPoint::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataLightPoint,(this));
+	return new cEntityWrapperDataLightPoint(this);
 }
 
 //---------------------------------------------------------------------------
@@ -63,7 +63,7 @@ cEntityWrapperDataLightPoint::cEntityWrapperDataLightPoint(iEntityWrapperType* a
 
 iEntityWrapper* cEntityWrapperDataLightPoint::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperLightPoint,(this));
+	return new cEntityWrapperLightPoint(this);
 }
 
 //---------------------------------------------------------------------------
@@ -149,7 +149,7 @@ void cEntityWrapperLightPoint::SaveToElement(cXmlElement* apElement)
 
 iEngineEntity* cEntityWrapperLightPoint::CreateSpecificEngineEntity()
 {
-	return hplNew(cIconEntityLightPoint,(this));
+	return new cIconEntityLightPoint(this);
 }
 
 //---------------------------------------------------------------------------

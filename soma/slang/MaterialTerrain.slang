@@ -13,10 +13,10 @@
 //   blend = saturate((a - (1 - w)) / (a * (1 - StartFadeValue)))
 //   value = lerp(value, layerValue, blend)
 //
-// for albedo, tangent-space normal (renormalized) and the spec map. The
-// per-material DetailTextureAmount (which of the 3 terrain detail maps, how
-// much) blends the same way; the detail maps tile in world xz and fade with
-// view depth:
+// for albedo, tangent-space normal (renormalized) and the spec map. The blended
+// albedo is then squared. The per-material DetailTextureAmount (which of the 3
+// terrain detail maps, how much) blends the same way; the detail maps tile in
+// world xz and fade with view depth:
 //
 //   detail = sqrt(sum_k detailMap_k * amount_k / |amount|)
 //   albedo *= lerp(1, detail * 2, fade * |amount|)^2
@@ -173,6 +173,10 @@ public TerrainSurface evalTerrain(TerrainMaterial m, float2 uv, float viewDepth,
         }
         detailAmount = lerp(detailAmount, terrainUnpackDetailAmount(layer.packed), blend);
     }
+
+    // Retail squares the blended layers when it reads its terrain cache, on top
+    // of the sRGB decode, and before the detail maps. The cliff texture is not squared.
+    albedo *= albedo;
 
     // Terrain detail maps (world xz), faded out with view depth.
     float amountLength = length(detailAmount);

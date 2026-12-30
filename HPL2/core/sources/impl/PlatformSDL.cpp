@@ -145,7 +145,7 @@ namespace hpl {
 
 	iTimer * cPlatform::CreateTimer()
 	{
-		return hplNew(cTimerSDL, () );
+		return new cTimerSDL();
 	}
 
 
@@ -156,7 +156,7 @@ namespace hpl {
 	//-----------------------------------------------------------------------
 	iThread* cPlatform::CreateThread(iThreadClass* apThreadClass)
 	{
-		iThread* pThread = hplNew(cThreadSDL, ());
+		iThread* pThread = new cThreadSDL();
 		pThread->SetThreadClass(apThreadClass);
 
 		return pThread;
@@ -166,7 +166,7 @@ namespace hpl {
 
 	iMutex* cPlatform::CreateMutEx()
 	{
-		return hplNew(cMutexSDL, ());
+		return new cMutexSDL();
 	}
 #endif
 }

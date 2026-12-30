@@ -3,6 +3,7 @@
 #include "system/Trace.h"
 #include "LuxFmodEventSystem.h"
 #include "engine/Interface.h"
+#include "graphics/Lipsync.h"
 
 #include <algorithm>
 #include <cmath>

@@ -68,9 +68,9 @@ DecalVSOut vsMain(DecalVSIn vin,
     vsOut.uv       = mul(obj.uvMat, float4(vin.a_texcoord, 0.0f, 1.0f)).xy;
     // Raw authored vertex color: the fragment shader runs the legacy
     // display-space source math (texel re-encoded × this tint) and decodes to
-    // linear once at output — same scheme as Standard.particle / Standard.translucent. The
-    // old adobeRGBToLinear decode targeted a linear-albedo blend this VS never
-    // feeds (the mesh pass draws onto the lit pogo).
+    // linear once at output — same scheme as Standard.particle / Standard.translucent. Do
+    // not decode here: that suits a linear-albedo blend, and the mesh pass draws
+    // onto the lit pogo.
     vsOut.color    = vin.a_color;
     vsOut.objectId = instanceId;
     vsOut.posH     = mul(modelViewPrj, float4(vin.a_position, 1.0f));

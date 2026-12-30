@@ -1,0 +1,497 @@
+<MapDelta Version="1" Target="maps/chapter02/02_03_delta/02_03_delta.hpm">
+    <SetMapData DirLightAngularRadius="0.4" />
+    <Remove Category="Entities" ID="268437126" Name="PointLight_11" />
+    <Remove Category="Entities" ID="268437131" Name="FactoryLight_4" />
+    <Remove Category="Entities" ID="268437133" Name="PointLight_2" />
+    <Remove Category="Entities" ID="268437134" Name="PointLight_25" />
+    <Remove Category="Entities" ID="268437135" Name="FactoryLight_2" />
+    <Remove Category="Entities" ID="268437136" Name="FactoryLight_3" />
+    <Remove Category="Entities" ID="268437137" Name="FactoryLight_1" />
+    <Remove Category="Entities" ID="268437138" Name="PointLight_4" />
+    <Remove Category="Entities" ID="268437140" Name="SpotLight_3_1_1_1" />
+    <Remove Category="Entities" ID="268437141" Name="SpotLight_3" />
+    <Remove Category="Entities" ID="268437142" Name="SpotLight_3_1" />
+    <Remove Category="Entities" ID="268437143" Name="SpotLight_3_1_1" />
+    <Remove Category="Entities" ID="268437145" Name="SpotLight_1" />
+    <Remove Category="Entities" ID="268437149" Name="PointLight_1" />
+    <Remove Category="Entities" ID="268437152" Name="PointLight_3" />
+    <Remove Category="Entities" ID="268437153" Name="FactoryLight_8" />
+    <Remove Category="Entities" ID="268437155" Name="FactoryLight_7" />
+    <Remove Category="Entities" ID="268437157" Name="FactoryLight_6" />
+    <Remove Category="Entities" ID="268437158" Name="FactoryLight_5" />
+    <Remove Category="Entities" ID="268437161" Name="FactoryLight_9" />
+    <Remove Category="Entities" ID="268437163" Name="FactoryLight_10" />
+    <Remove Category="Entities" ID="268437165" Name="FactoryLight_11" />
+    <Remove Category="Entities" ID="268437167" Name="FactoryLight_12" />
+    <Remove Category="Entities" ID="268437169" Name="PointLight_24" />
+    <Remove Category="Entities" ID="268437183" Name="PointLight_7" />
+    <Remove Category="Entities" ID="268437195" Name="PointLight_10" />
+    <Remove Category="Entities" ID="268437203" Name="PointLight_13" />
+    <Remove Category="Entities" ID="268437204" Name="PointLight_14" />
+    <Remove Category="Entities" ID="268437205" Name="PointLight_15" />
+    <Remove Category="Entities" ID="268437206" Name="PointLight_16" />
+    <Remove Category="Entities" ID="268437207" Name="PointLight_17" />
+    <Remove Category="Entities" ID="268437214" Name="Billboard_5" />
+    <Remove Category="Entities" ID="318767366" Name="SpotLight_2" />
+    <Remove Category="Entities" ID="318767647" Name="SpotLight_9" />
+    <Remove Category="Entities" ID="318768094" Name="SpotLight_17" />
+    <Remove Category="Entities" ID="318768152" Name="PointLight_303" />
+    <Remove Category="Entities" ID="335547957" Name="PointLight_5" />
+    <Remove Category="Entities" ID="335547958" Name="PointLight_8" />
+    <Remove Category="Entities" ID="335547959" Name="PointLight_9" />
+    <Remove Category="Entities" ID="335547960" Name="PointLight_12" />
+    <Remove Category="Entities" ID="335547961" Name="PointLight_18" />
+    <Remove Category="Entities" ID="335547962" Name="PointLight_19" />
+    <Remove Category="Entities" ID="335547963" Name="SpotLight_5" />
+    <Remove Category="Entities" ID="335547964" Name="SpotLight_7" />
+    <Remove Category="Entities" ID="335551948" Name="BoxLight_1" />
+    <Remove Category="Entities" ID="402653462" Name="PointLight_302" />
+    <Remove Category="Entities" ID="419430401" Name="PointLight_21" />
+    <Remove Category="Entities" ID="419430403" Name="PointLight_23" />
+    <Remove Category="Entities" ID="419430404" Name="PointLight_26" />
+    <Remove Category="Entities" ID="419430429" Name="SpotLight_10" />
+    <Remove Category="Entities" ID="419430430" Name="PointLight_27" />
+    <Remove Category="Entities" ID="419430431" Name="PointLight_28" />
+    <Remove Category="Entities" ID="419430434" Name="Billboard_2" />
+    <Remove Category="Entities" ID="419430435" Name="Billboard_3" />
+    <Remove Category="Entities" ID="419430436" Name="PointLight_29" />
+    <Remove Category="Entities" ID="419430437" Name="PointLight_30" />
+    <Remove Category="Entities" ID="419430439" Name="PointLight_31" />
+    <Remove Category="Entities" ID="419430440" Name="PointLight_32" />
+    <Remove Category="Entities" ID="419430441" Name="PointLight_33" />
+    <Remove Category="Entities" ID="419430442" Name="PointLight_34" />
+    <Remove Category="Entities" ID="419430443" Name="SpotLight_11" />
+    <Remove Category="Entities" ID="419430444" Name="SpotLight_12" />
+    <Remove Category="Entities" ID="419430475" Name="SpotLight_13" />
+    <Remove Category="Entities" ID="419430476" Name="SpotLight_14" />
+    <Remove Category="Entities" ID="419430484" Name="PointLight_20" />
+    <Remove Category="Entities" ID="419431018" Name="PointLight_35" />
+    <Remove Category="Entities" ID="419431019" Name="SpotLight_15" />
+    <Remove Category="Entities" ID="419431106" Name="PointLight_36" />
+    <Remove Category="Entities" ID="419431169" Name="SpotLight_16" />
+    <Remove Category="Entities" ID="419431170" Name="PointLight_38" />
+    <Remove Category="Entities" ID="419431180" Name="Billboard_11" />
+    <Remove Category="Entities" ID="419431182" Name="Billboard_12" />
+    <Remove Category="Entities" ID="419431216" Name="PointLight_39" />
+    <Remove Category="Entities" ID="419431217" Name="PointLight_40" />
+    <Remove Category="Entities" ID="419431218" Name="PointLight_41" />
+    <Remove Category="Entities" ID="419431219" Name="PointLight_42" />
+    <Remove Category="Entities" ID="419431220" Name="PointLight_43" />
+    <Remove Category="Entities" ID="419431221" Name="PointLight_44" />
+    <Remove Category="Entities" ID="419431222" Name="PointLight_45" />
+    <Remove Category="Entities" ID="419431223" Name="PointLight_46" />
+    <Remove Category="Entities" ID="419431224" Name="PointLight_47" />
+    <Remove Category="Entities" ID="419431225" Name="PointLight_48" />
+    <Remove Category="Entities" ID="419431226" Name="PointLight_49" />
+    <Remove Category="Entities" ID="419431227" Name="PointLight_50" />
+    <Remove Category="Entities" ID="419431228" Name="PointLight_51" />
+    <Remove Category="Entities" ID="419431229" Name="PointLight_52" />
+    <Remove Category="Entities" ID="419431230" Name="PointLight_53" />
+    <Remove Category="Entities" ID="419431231" Name="PointLight_54" />
+    <Remove Category="Entities" ID="419431239" Name="PointLight_55" />
+    <Remove Category="Entities" ID="419431241" Name="PointLight_56" />
+    <Remove Category="Entities" ID="419431243" Name="SpotLight_18" />
+    <Remove Category="Entities" ID="419431244" Name="PointLight_57" />
+    <Remove Category="Entities" ID="419431245" Name="PointLight_58" />
+    <Remove Category="Entities" ID="419431246" Name="PointLight_59" />
+    <Remove Category="Entities" ID="419431253" Name="SpotLight_20" />
+    <Remove Category="Entities" ID="419431256" Name="PointLight_60" />
+    <Remove Category="Entities" ID="419431258" Name="PointLight_61" />
+    <Remove Category="Entities" ID="419431267" Name="PointLight_62" />
+    <Remove Category="Entities" ID="419431268" Name="PointLight_63" />
+    <Remove Category="Entities" ID="419431269" Name="PointLight_64" />
+    <Remove Category="Entities" ID="419431270" Name="PointLight_65" />
+    <Remove Category="Entities" ID="419431271" Name="PointLight_66" />
+    <Remove Category="Entities" ID="419431272" Name="PointLight_67" />
+    <Remove Category="Entities" ID="419431273" Name="PointLight_68" />
+    <Remove Category="Entities" ID="419431274" Name="PointLight_69" />
+    <Remove Category="Entities" ID="419431275" Name="PointLight_70" />
+    <Remove Category="Entities" ID="419431276" Name="PointLight_71" />
+    <Remove Category="Entities" ID="419431277" Name="PointLight_72" />
+    <Remove Category="Entities" ID="419431278" Name="PointLight_73" />
+    <Remove Category="Entities" ID="419431279" Name="PointLight_74" />
+    <Remove Category="Entities" ID="419431280" Name="PointLight_75" />
+    <Remove Category="Entities" ID="419431282" Name="PointLight_76" />
+    <Remove Category="Entities" ID="419431283" Name="PointLight_77" />
+    <Remove Category="Entities" ID="419431317" Name="SpotLight_4" />
+    <Remove Category="Entities" ID="419431318" Name="SpotLight_6" />
+    <Remove Category="Entities" ID="419431319" Name="SpotLight_8" />
+    <Remove Category="Entities" ID="419431330" Name="PointLight_6" />
+    <Remove Category="Entities" ID="419431331" Name="PointLight_78" />
+    <Remove Category="Entities" ID="419431332" Name="PointLight_79" />
+    <Remove Category="Entities" ID="419431333" Name="PointLight_80" />
+    <Remove Category="Entities" ID="419431334" Name="PointLight_81" />
+    <Remove Category="Entities" ID="419431846" Name="PointLight_82" />
+    <Remove Category="Entities" ID="419431847" Name="PointLight_83" />
+    <Remove Category="Entities" ID="419431848" Name="PointLight_84" />
+    <Remove Category="Entities" ID="419431849" Name="Billboard_27" />
+    <Remove Category="Entities" ID="419432135" Name="PointLight_85" />
+    <Remove Category="Entities" ID="419432174" Name="PointLight_86" />
+    <Remove Category="Entities" ID="419432178" Name="PointLight_87" />
+    <Remove Category="Entities" ID="419432180" Name="BoxLight_2" />
+    <Remove Category="Entities" ID="419432185" Name="PointLight_88" />
+    <Remove Category="Entities" ID="419432186" Name="PointLight_89" />
+    <Remove Category="Entities" ID="419432187" Name="PointLight_90" />
+    <Remove Category="Entities" ID="419432190" Name="PointLight_91" />
+    <Remove Category="Entities" ID="419432194" Name="PointLight_92" />
+    <Remove Category="Entities" ID="419432196" Name="PointLight_93" />
+    <Remove Category="Entities" ID="419432197" Name="PointLight_94" />
+    <Remove Category="Entities" ID="419432201" Name="PointLight_95" />
+    <Remove Category="Entities" ID="419432207" Name="PointLight_96" />
+    <Remove Category="Entities" ID="419432208" Name="PointLight_97" />
+    <Remove Category="Entities" ID="419432212" Name="PointLight_98" />
+    <Remove Category="Entities" ID="419432213" Name="PointLight_99" />
+    <Remove Category="Entities" ID="419432219" Name="PointLight_100" />
+    <Remove Category="Entities" ID="419432220" Name="PointLight_101" />
+    <Remove Category="Entities" ID="419432226" Name="PointLight_103" />
+    <Remove Category="Entities" ID="419432230" Name="PointLight_104" />
+    <Remove Category="Entities" ID="419432937" Name="PointLight_37" />
+    <Remove Category="Entities" ID="419432938" Name="PointLight_102" />
+    <Remove Category="Entities" ID="419433848" Name="SpotLight_19" />
+    <Remove Category="Entities" ID="419433849" Name="PointLight_105" />
+    <Remove Category="Entities" ID="419433850" Name="PointLight_22" />
+    <Remove Category="Entities" ID="419433878" Name="PointLight_106" />
+    <Remove Category="Entities" ID="419433879" Name="PointLight_107" />
+    <Remove Category="Entities" ID="419433880" Name="PointLight_108" />
+    <Remove Category="Entities" ID="419433980" Name="PointLight_109" />
+    <Remove Category="Entities" ID="419434022" Name="SpotLight_21" />
+    <Remove Category="Entities" ID="419434023" Name="SpotLight_22" />
+    <Remove Category="Entities" ID="419434027" Name="SpotLight_26" />
+    <Remove Category="Entities" ID="419434028" Name="SpotLight_27" />
+    <Remove Category="Entities" ID="419434029" Name="SpotLight_28" />
+    <Remove Category="Entities" ID="419434527" Name="PointLight_110" />
+    <Remove Category="Entities" ID="419434528" Name="PointLight_111" />
+    <Remove Category="Entities" ID="419434529" Name="PointLight_112" />
+    <Remove Category="Entities" ID="419434964" Name="PointLight_113" />
+    <Remove Category="Entities" ID="419434965" Name="PointLight_114" />
+    <Remove Category="Entities" ID="419434966" Name="PointLight_115" />
+    <Remove Category="Entities" ID="419434974" Name="PointLight_116" />
+    <Remove Category="Entities" ID="419435017" Name="PointLight_117" />
+    <Remove Category="Entities" ID="419435018" Name="PointLight_118" />
+    <Remove Category="Entities" ID="419435110" Name="PointLight_119" />
+    <Remove Category="Entities" ID="419435117" Name="LaunchBunkerLamp_2_light_1" />
+    <Remove Category="Entities" ID="419435118" Name="LaunchBunkerLamp_2_light_2" />
+    <Remove Category="Entities" ID="419435119" Name="Billboard_38" />
+    <Remove Category="Entities" ID="419435120" Name="Billboard_39" />
+    <Remove Category="Entities" ID="419435125" Name="LaunchBunkerLamp_2_light_3" />
+    <Remove Category="Entities" ID="419435205" Name="SpotLight_23" />
+    <Remove Category="Entities" ID="419435206" Name="SpotLight_24" />
+    <Remove Category="Entities" ID="419435207" Name="SpotLight_25" />
+    <Remove Category="Entities" ID="419435268" Name="PointLight_120" />
+    <Remove Category="Entities" ID="419435269" Name="PointLight_121" />
+    <Remove Category="Entities" ID="419435270" Name="PointLight_122" />
+    <Remove Category="Entities" ID="419435386" Name="PointLight_123" />
+    <Remove Category="Entities" ID="419435846" Name="PointLight_126" />
+    <Remove Category="Entities" ID="419435847" Name="PointLight_127" />
+    <Remove Category="Entities" ID="419435848" Name="PointLight_128" />
+    <Remove Category="Entities" ID="419435849" Name="PointLight_129" />
+    <Remove Category="Entities" ID="419435850" Name="PointLight_130" />
+    <Remove Category="Entities" ID="419436081" Name="PointLight_131" />
+    <Remove Category="Entities" ID="419436082" Name="PointLight_132" />
+    <Remove Category="Entities" ID="419436083" Name="PointLight_133" />
+    <Remove Category="Entities" ID="419436084" Name="PointLight_134" />
+    <Remove Category="Entities" ID="419436085" Name="PointLight_135" />
+    <Remove Category="Entities" ID="419436474" Name="PointLight_136" />
+    <Remove Category="Entities" ID="419436475" Name="PointLight_137" />
+    <Remove Category="Entities" ID="419436476" Name="PointLight_138" />
+    <Remove Category="Entities" ID="419436477" Name="PointLight_139" />
+    <Remove Category="Entities" ID="419436478" Name="PointLight_140" />
+    <Remove Category="Entities" ID="419436479" Name="PointLight_141" />
+    <Remove Category="Entities" ID="419436480" Name="PointLight_142" />
+    <Remove Category="Entities" ID="419436481" Name="PointLight_143" />
+    <Modify Category="Entities" ID="268438913" Name="FactoryLamp_7">
+        <SetAttr Filename="entities/oceanbottom/lamp/fluorescent_small/fluorescent_small_baked_neutral_delta.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268438982" Name="FactoryLamp_6">
+        <SetAttr Filename="entities/oceanbottom/lamp/fluorescent_small/fluorescent_small_baked_neutral_delta.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268439000" Name="FactoryLamp_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/round_large/round_large_arealight_white_flood_delta.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268439001" Name="FactoryLamp_3">
+        <SetAttr Filename="entities/oceanbottom/lamp/round_large/round_large_arealight_white_flood_delta.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268439002" Name="FactoryLamp_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/round_large/round_large_arealight_white_flood_delta.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268439003" Name="FactoryLamp_4">
+        <SetAttr Filename="entities/oceanbottom/lamp/round_large/round_large_arealight_white_flood_delta.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268439004" Name="FactoryLamp_5">
+        <SetAttr Filename="entities/oceanbottom/lamp/fluorescent_small/fluorescent_small_baked_neutral_delta.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268439010" Name="MainBaseLamp_1">
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268439018" Name="FactoryLamp_9">
+        <SetAttr Filename="entities/oceanbottom/lamp/fluorescent_small/fluorescent_small_baked_neutral_delta.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268439030" Name="FactoryLamp_10">
+        <SetAttr Filename="entities/oceanbottom/lamp/fluorescent_small/fluorescent_small_baked_neutral_delta.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268439039" Name="FactoryLamp_11">
+        <SetAttr Filename="entities/oceanbottom/lamp/fluorescent_small/fluorescent_small_baked_neutral_delta.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268439047" Name="FactoryLamp_12">
+        <SetAttr Filename="entities/oceanbottom/lamp/fluorescent_small/fluorescent_small_baked_neutral_delta.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268439053" Name="FactoryLamp_8">
+        <SetAttr Filename="entities/oceanbottom/lamp/fluorescent_small/fluorescent_small_baked_neutral_delta.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268439120" Name="warning_light_ceiling_1">
+        <SetAttr Filename="entities/station/lamp/warning_light_ceiling/warning_light_ceiling_baked_red_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439217" Name="RelayStationLamp_Ceiling">
+        <SetAttr Filename="entities/oceanbottom/lamp/round_large/round_large_arealight_white_cool_delta.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268439251" Name="MainBaseSign">
+        <SetAttr Filename="entities/oceanbottom/building/delta/delta_sign_arealight_signlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439252" Name="MainBaseLampPost_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_arealight_postlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439253" Name="sunken_warning01_1">
+        <SetAttr Filename="entities/shipwreck/lamp/sunken_warning/sunken_warning01_baked_red_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439254" Name="sunken_warning01_2">
+        <SetAttr Filename="entities/shipwreck/lamp/sunken_warning/sunken_warning01_baked_red_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439277" Name="MainBaseLampPost_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_arealight_postlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439278" Name="MainBaseLampPost_3">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_arealight_postlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439279" Name="MainBaseLampPost_4">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_arealight_postlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439280" Name="MainBaseLampPost_5">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_arealight_postlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439375" Name="LaunchBunkerLamp_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/station_shutter_large_rusty/ceiling_shutter_large__rusty_noshutter_arealight_neutral_delta.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268439376" Name="LaunchBunkerLampBroken">
+        <SetAttr Filename="entities/oceanbottom/lamp/station_shutter_large_rusty/ceiling_shutter_large__rusty_noshutter_arealight_neutral_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439547" Name="fluorescent_small_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/fluorescent_small/fluorescent_small_baked_neutral_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439548" Name="fluorescent_small_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/fluorescent_small/fluorescent_small_baked_neutral_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439549" Name="fluorescent_small_3">
+        <SetAttr Filename="entities/oceanbottom/lamp/fluorescent_small/fluorescent_small_baked_neutral_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439550" Name="fluorescent_small_4">
+        <SetAttr Filename="entities/oceanbottom/lamp/fluorescent_small/fluorescent_small_baked_neutral_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="318767645" Name="LandingPadSpot_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/round_large/round_large_arealight_white_postlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335544570" Name="lamp_post_quad_5">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_arealight_postlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335544571" Name="lamp_post_quad_6">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_arealight_postlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335544572" Name="lamp_post_quad_7">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_arealight_postlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335544573" Name="lamp_post_quad_8">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_arealight_postlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335546102" Name="ceiling_shutter_large_noshutter_1">
+        <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_neutral_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335546103" Name="ceiling_shutter_large_noshutter_2">
+        <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_neutral_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335547946" Name="wall_medium_overgrown_white_noFX_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_white_noFX_arealight_tube_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335547948" Name="wall_medium_overgrown_white_noFX_3">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_white_noFX_arealight_tube_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335547949" Name="wall_medium_overgrown_white_noFX_4">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_white_noFX_arealight_tube_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335547950" Name="wall_medium_overgrown_white_noFX_5">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_white_noFX_arealight_tube_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335547951" Name="wall_medium_overgrown_white_noFX_6">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_white_noFX_arealight_tube_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335547952" Name="wall_medium_overgrown_white_noFX_7">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_white_noFX_arealight_tube_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335547953" Name="wall_medium_overgrown_white_noFX_8">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_white_noFX_arealight_tube_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335547954" Name="wall_medium_overgrown_white_noFX_9">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_white_noFX_arealight_tube_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335547955" Name="wall_medium_overgrown_white_noFX_10">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_white_noFX_arealight_tube_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335547956" Name="wall_medium_overgrown_white_noFX_11">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_white_noFX_arealight_tube_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419430432" Name="ParticleSystem_14">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="419430433" Name="ParticleSystem_15">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="419430471" Name="wall_large_thetagate_overgrown_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_large_thetagate_overgrown/wall_large_thetagate_overgrown_arealight_flood_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419431016" Name="wall_large_thetagate_overgrown_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_large_thetagate_overgrown/wall_large_thetagate_overgrown_arealight_flood_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419431168" Name="wall_large_thetagate_overgrown_3">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_large_thetagate_overgrown/wall_large_thetagate_overgrown_arealight_flood_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419431254" Name="wall_large_thetagate_overgrown_4">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_large_thetagate_overgrown/wall_large_thetagate_overgrown_arealight_flood_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419431259" Name="wall_large_thetagate_overgrown_5">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_large_thetagate_overgrown/wall_large_thetagate_overgrown_arealight_flood_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419431263" Name="wall_large_thetagate_overgrown_6">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_large_thetagate_overgrown/wall_large_thetagate_overgrown_arealight_flood_delta_gantry.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419431264" Name="wall_large_thetagate_overgrown_7">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_large_thetagate_overgrown/wall_large_thetagate_overgrown_arealight_flood_delta_gantry.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419431265" Name="wall_large_thetagate_overgrown_8">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_large_thetagate_overgrown/wall_large_thetagate_overgrown_arealight_flood_delta_gantry.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419431324" Name="fluorescent_ceil_cabin_large_1">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_antenna_delta.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="IllumBrightness" Value="2.5" />
+        <SetVar Name="IllumColor" Value="1 0.905 0.758 1" />
+        <SetVar Name="Lit" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="419431325" Name="fluorescent_ceil_cabin_large_2">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_antenna_delta.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="IllumBrightness" Value="2.5" />
+        <SetVar Name="IllumColor" Value="1 0.905 0.758 1" />
+        <SetVar Name="Lit" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="419431326" Name="fluorescent_ceil_cabin_large_3">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_antenna_delta.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="IllumBrightness" Value="2.5" />
+        <SetVar Name="IllumColor" Value="1 0.905 0.758 1" />
+        <SetVar Name="Lit" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="419431327" Name="fluorescent_ceil_cabin_large_4">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_antenna_delta.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="IllumBrightness" Value="2.5" />
+        <SetVar Name="IllumColor" Value="1 0.905 0.758 1" />
+        <SetVar Name="Lit" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="419431335" Name="fluorescent_ceil_cabin_large_5">
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_antenna_delta.ent" />
+        <SetVar Name="EffectBrightnessMul" Value="1" />
+        <SetVar Name="IllumBrightness" Value="2.5" />
+        <SetVar Name="IllumColor" Value="1 0.905 0.758 1" />
+        <SetVar Name="Lit" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="419431338" Name="Billboard_22">
+        <SetAttr BillboardColor="1 0.856567 0.632813 0.1" />
+    </Modify>
+    <Modify Category="Entities" ID="419431339" Name="Billboard_23">
+        <SetAttr BillboardColor="1 0.856567 0.632813 0.1" />
+    </Modify>
+    <Modify Category="Entities" ID="419431340" Name="Billboard_24">
+        <SetAttr BillboardColor="1 0.856567 0.632813 0.1" />
+    </Modify>
+    <Modify Category="Entities" ID="419431341" Name="Billboard_25">
+        <SetAttr BillboardColor="1 0.856567 0.632813 0.1" />
+    </Modify>
+    <Modify Category="Entities" ID="419431342" Name="Billboard_26">
+        <SetAttr BillboardColor="1 0.856567 0.632813 0.1" />
+    </Modify>
+    <Modify Category="Entities" ID="419431845" Name="fluorescent_wall_small_1">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_neutral_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419432183" Name="MainBaseSign_2">
+        <SetAttr Filename="entities/oceanbottom/building/delta/delta_sign_arealight_signlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419432184" Name="MainBaseSign_3">
+        <SetAttr Filename="entities/oceanbottom/building/delta/delta_sign_arealight_signlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419432188" Name="MainBaseSign_4">
+        <SetAttr Filename="entities/oceanbottom/building/delta/delta_sign_arealight_signlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419432189" Name="MainBaseSign_5">
+        <SetAttr Filename="entities/oceanbottom/building/delta/delta_sign_arealight_signlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419432192" Name="MainBaseSign_6">
+        <SetAttr Filename="entities/oceanbottom/building/delta/delta_sign_arealight_signlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419432193" Name="MainBaseSign_7">
+        <SetAttr Filename="entities/oceanbottom/building/delta/delta_sign_arealight_signlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419432198" Name="MainBaseSign_8">
+        <SetAttr Filename="entities/oceanbottom/building/delta/delta_sign_arealight_signlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419432199" Name="MainBaseSign_9">
+        <SetAttr Filename="entities/oceanbottom/building/delta/delta_sign_arealight_signlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419432204" Name="MainBaseSign_10">
+        <SetAttr Filename="entities/oceanbottom/building/delta/delta_sign_arealight_signlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419432205" Name="MainBaseSign_11">
+        <SetAttr Filename="entities/oceanbottom/building/delta/delta_sign_arealight_signlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419432209" Name="MainBaseSign_12">
+        <SetAttr Filename="entities/oceanbottom/building/delta/delta_sign_arealight_signlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419432210" Name="MainBaseSign_13">
+        <SetAttr Filename="entities/oceanbottom/building/delta/delta_sign_arealight_signlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419432218" Name="MainBaseSign_14">
+        <SetAttr Filename="entities/oceanbottom/building/delta/delta_sign_arealight_signlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419432221" Name="MainBaseSign_15">
+        <SetAttr Filename="entities/oceanbottom/building/delta/delta_sign_arealight_signlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419432224" Name="MainBaseSign_16">
+        <SetAttr Filename="entities/oceanbottom/building/delta/delta_sign_arealight_signlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419432227" Name="MainBaseSign_17">
+        <SetAttr Filename="entities/oceanbottom/building/delta/delta_sign_arealight_signlime_delta.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419435121" Name="ParticleSystem_29">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="419435122" Name="ParticleSystem_31">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="419435123" Name="ParticleSystem_32">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="419435124" Name="ParticleSystem_33">
+        <SetAttr ConnectLight="" />
+    </Modify>
+</MapDelta>

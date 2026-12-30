@@ -66,7 +66,7 @@ cEditorEditModeEmission::cEditorEditModeEmission(iEditorBase* apEditor, cModelEd
 
 iEditorWindow* cEditorEditModeEmission::CreateSpecificWindow()
 {
-	return hplNew(cEditorWindowEmission, (this));
+	return new cEditorWindowEmission(this);
 }
 
 void cEditorEditModeEmission::OnSetCurrent(bool abX)
@@ -136,7 +136,7 @@ void cEditorEditModeEmission::Commit()
 {
 	const cEmissionLight* pLight = GetScene()->FindLight(msLight);
 	if (iEntityWrapperLight* pWrapper = pLight ? mScene.GetWrapper(*pLight) : NULL)
-		mpEditor->AddAction(hplNew(cEmissionSettingsAction,(pWrapper,&mCurrent)));
+		mpEditor->AddAction(new cEmissionSettingsAction(pWrapper,&mCurrent));
 	RefreshRoles();
 }
 
@@ -145,7 +145,7 @@ void cEditorEditModeEmission::RemoveSettings()
 	const cEmissionLight* pLight = GetScene()->FindLight(msLight);
 	iEntityWrapperLight* pWrapper = pLight ? mScene.GetWrapper(*pLight) : NULL;
 	if (pWrapper && pWrapper->GetEmissionBake())
-		mpEditor->AddAction(hplNew(cEmissionSettingsAction,(pWrapper,NULL)));
+		mpEditor->AddAction(new cEmissionSettingsAction(pWrapper,NULL));
 }
 
 void cEditorEditModeEmission::RefreshRoles()

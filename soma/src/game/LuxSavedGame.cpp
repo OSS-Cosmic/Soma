@@ -40,7 +40,7 @@ cLuxSavedGameEntity::~cLuxSavedGameEntity()
 	for(size_t i=0; i<mvInteractConnections.size(); ++i)
 	{
 		iLuxInteractConnection_SaveData *pSaveConn = mvInteractConnections[i];
-		hplDelete(pSaveConn);
+		delete pSaveConn;
 	}
 }
 
@@ -139,7 +139,7 @@ void cLuxSavedGameEntity::ToEntity(cLuxMap *apMap,iLuxEntity *apEntity)
 	apEntity->mvConnections.resize(mvConnections.size());
 	for(size_t i=0; i<mvConnections.size();++i)
 	{
-		apEntity->mvConnections[i] = hplNew( cLuxEntityConnection, () );
+		apEntity->mvConnections[i] = new cLuxEntityConnection();
 		mvConnections[i].ToConnection(apEntity->mvConnections[i], apMap);
 	}
 
@@ -147,7 +147,7 @@ void cLuxSavedGameEntity::ToEntity(cLuxMap *apMap,iLuxEntity *apEntity)
 	//Callbacks
 	for(cLuxCollideCallback_SaveData& saveCallback : mlstCollideCallbacks)
 	{
-		cLuxCollideCallback *pCallback = hplNew(cLuxCollideCallback, ());
+		cLuxCollideCallback *pCallback = new cLuxCollideCallback();
 
 		saveCallback.ToCallback(apMap, apEntity, pCallback);
 		apEntity->mlstCollideCallbacks.push_back(pCallback);
@@ -179,7 +179,7 @@ void cLuxSavedGameMap::DestroyAll()
 	{
 		for(iLuxEntity_SaveData *pData : mlstFullEntities)
 		{
-			hplDelete(pData);
+			delete pData;
 		}
 		mlstFullEntities.clear();
 	}
@@ -190,7 +190,7 @@ void cLuxSavedGameMap::DestroyAll()
 	{
 		for(cLuxSavedGameEntity *pData : mlstCollideAndConnectEntities)
 		{
-			hplDelete(pData);
+			delete pData;
 		}
 		mlstCollideAndConnectEntities.clear();
 	}
@@ -367,7 +367,7 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 			//Save collide callbacks or connections
 			if(pEntity->HasCollideCallbacks() || pEntity->GetConnectionNum()>0)
 			{
-				cLuxSavedGameEntity *pSavedEnt = hplNew(cLuxSavedGameEntity, () );
+				cLuxSavedGameEntity *pSavedEnt = new cLuxSavedGameEntity();
 				pSavedEnt->FromEntity(pEntity);
 				mlstCollideAndConnectEntities.push_back(pSavedEnt);
 				
@@ -409,7 +409,7 @@ void cLuxSavedGameMap::FromMap(cLuxMap *apMap)
 				if(	bAddedToColliderAndConnectEntities==false && 
 					(pProp->HasAttachedProp() || pProp->GetInteractionConnectionNum()>0) )
 				{
-					cLuxSavedGameEntity *pSavedEnt = hplNew(cLuxSavedGameEntity, () );
+					cLuxSavedGameEntity *pSavedEnt = new cLuxSavedGameEntity();
 					pSavedEnt->FromEntity(pEntity);
 					mlstCollideAndConnectEntities.push_back(pSavedEnt);
 				}
@@ -498,7 +498,7 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 		STLDeleteAll(apMap->mlstUseItemCallbacks);
 		for(size_t i=0; i<mvUseItemCallbacks.size(); ++i)
 		{
-			cLuxUseItemCallback *pCallback = hplNew(cLuxUseItemCallback, ());
+			cLuxUseItemCallback *pCallback = new cLuxUseItemCallback();
 			*pCallback = mvUseItemCallbacks[i];
 			apMap->mlstUseItemCallbacks.push_back(pCallback);
 		}
@@ -510,7 +510,7 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 		STLDeleteAll(apMap->mlstTimers);
 		for(cLuxEventTimer& savedTimer : mlstTimers)
 		{
-			cLuxEventTimer *pTimer = hplNew(cLuxEventTimer,());
+			cLuxEventTimer *pTimer = new cLuxEventTimer();
 			*pTimer = savedTimer;
 
 			apMap->mlstTimers.push_back(pTimer);
@@ -541,7 +541,7 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 		
 		for(cLuxCollideCallback_SaveData& saveCallback : mlstPlayerCollideCallbacks)
 		{
-			cLuxCollideCallback *pCallback = hplNew(cLuxCollideCallback, ());
+			cLuxCollideCallback *pCallback = new cLuxCollideCallback();
 
 			saveCallback.ToCallback(apMap,Interface<cLuxBase>::Get()->mpPlayer , pCallback);
 			pPlayerCallbackList->push_back(pCallback);
@@ -829,7 +829,7 @@ cLuxSavedGameMapCollection::~cLuxSavedGameMapCollection()
 {
 	for(cLuxSavedGameMap *pData : mlstMaps)
 	{
-		hplDelete( pData );
+		delete pData;
 	}
 	mlstMaps.clear();
 }
@@ -840,7 +840,7 @@ void cLuxSavedGameMapCollection::Reset()
 {
 	for(cLuxSavedGameMap *pData : mlstMaps)
 	{
-		hplDelete( pData );
+		delete pData;
 	}
 	mlstMaps.clear();
 }
@@ -890,7 +890,7 @@ cLuxSavedGameMap* cLuxSavedGameMapCollection::GetSavedMap(const tString& asName,
 	if(abCreateNew==false) return NULL;
 
 	//If not exist, create and return.
-	cLuxSavedGameMap *pSaveMap = hplNew(cLuxSavedGameMap, () );
+	cLuxSavedGameMap *pSaveMap = new cLuxSavedGameMap();
 	mlstMaps.push_back(pSaveMap);
 	return pSaveMap;
 }

@@ -72,7 +72,7 @@ int hplMain(const tString &asCommandline)
 {
 	//////////////////////////
 	// Game creation and exit
-	cLuxBase *pBase = hplNew( cLuxBase, ());
+	cLuxBase *pBase = new cLuxBase();
 	Interface<cLuxBase>::Register(pBase);
 
 	//Init and run if all okay
@@ -94,7 +94,7 @@ int hplMain(const tString &asCommandline)
 	}
 
 	Interface<cLuxBase>::UnRegister(pBase);
-	hplDelete(pBase);
+	delete pBase;
 
 	cMemoryManager::LogResults();
 

@@ -35,7 +35,6 @@ struct RIMTLProgramState;
 struct RIMTLBindlessState;
 #endif
 
-#include "resources/FileSearcher.h"
 #include "system/SystemTypes.h"
 
 #include "RIDescriptorSetAllocator.h"
@@ -46,6 +45,8 @@ struct RIMTLBindlessState;
 #include "graphics/RIBuffer.h"
 
 namespace hpl {
+
+class cFileSearcher;
 
 enum class RIBindlessRegisterClass : uint8_t { CBV, SRV, UAV, Sampler };
 

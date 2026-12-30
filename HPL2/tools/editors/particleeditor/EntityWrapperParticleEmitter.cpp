@@ -433,7 +433,7 @@ static tString PartSpinTypeToString(ePEPartSpinType aType)
 
 iEntityWrapperData* cEntityWrapperTypeParticleEmitter::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataParticleEmitter,(this));
+	return new cEntityWrapperDataParticleEmitter(this);
 }
 
 //----------------------------------------------------------------------
@@ -962,7 +962,7 @@ void cEntityWrapperDataParticleEmitter::Load(cXmlElement* apElement)
 
 iEntityWrapper* cEntityWrapperDataParticleEmitter::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperParticleEmitter,(this));
+	return new cEntityWrapperParticleEmitter(this);
 }
 
 //----------------------------------------------------------------------

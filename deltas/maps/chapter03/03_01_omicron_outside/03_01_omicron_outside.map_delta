@@ -1,0 +1,503 @@
+<MapDelta Version="1" Target="maps/chapter03/03_01_omicron_outside/03_01_omicron_outside.hpm">
+    <SetMapData DirLightAngularRadius="0.4" />
+    <Remove Category="Entities" ID="268435787" Name="SpotLight_2" />
+    <Remove Category="Entities" ID="268435921" Name="OmicronDoorLight_Right_1" />
+    <Remove Category="Entities" ID="268436271" Name="OmicronDoorLight_Left_1" />
+    <Remove Category="Entities" ID="268436468" Name="ThetaSpotLight_20" />
+    <Remove Category="Entities" ID="268436469" Name="ThetaSpotLight_19" />
+    <Remove Category="Entities" ID="268436470" Name="ThetaSpotLight_21" />
+    <Remove Category="Entities" ID="268436473" Name="ThetaSpotLight_22" />
+    <Remove Category="Entities" ID="268436498" Name="ThetaSpotLight_1" />
+    <Remove Category="Entities" ID="268436504" Name="ThetaSpotLight_2" />
+    <Remove Category="Entities" ID="268436509" Name="ThetaSpotLight_3" />
+    <Remove Category="Entities" ID="268436515" Name="ThetaSpotLight_4" />
+    <Remove Category="Entities" ID="268436540" Name="ThetaSpotLight_5" />
+    <Remove Category="Entities" ID="268436546" Name="ThetaSpotLight_6" />
+    <Remove Category="Entities" ID="268436552" Name="ThetaSpotLight_7" />
+    <Remove Category="Entities" ID="268436558" Name="ThetaSpotLight_8" />
+    <Remove Category="Entities" ID="268436567" Name="ThetaSpotLight_9" />
+    <Remove Category="Entities" ID="268436575" Name="ThetaSpotLight_10" />
+    <Remove Category="Entities" ID="268436578" Name="ThetaSpotLight_11" />
+    <Remove Category="Entities" ID="268436581" Name="ThetaSpotLight_12" />
+    <Remove Category="Entities" ID="268436584" Name="ThetaSpotLight_13" />
+    <Remove Category="Entities" ID="268436595" Name="OmicronDoorLight_Right_2" />
+    <Remove Category="Entities" ID="268436596" Name="OmicronDoorLight_Left_2" />
+    <Remove Category="Entities" ID="268436850" Name="ThetaSpotLight_15" />
+    <Remove Category="Entities" ID="268436855" Name="ThetaSpotLight_14" />
+    <Remove Category="Entities" ID="268436856" Name="ThetaSpotLight_16" />
+    <Remove Category="Entities" ID="268436903" Name="ThetaSpotLight_17" />
+    <Remove Category="Entities" ID="268436909" Name="ThetaSpotLight_18" />
+    <Remove Category="Entities" ID="268436941" Name="PointLight_8" />
+    <Remove Category="Entities" ID="268436953" Name="PointLight_9" />
+    <Remove Category="Entities" ID="268436954" Name="PointLight_10" />
+    <Remove Category="Entities" ID="268436957" Name="PointLight_11" />
+    <Remove Category="Entities" ID="268436958" Name="PointLight_12" />
+    <Remove Category="Entities" ID="268436959" Name="PointLight_13" />
+    <Remove Category="Entities" ID="268436960" Name="PointLight_14" />
+    <Remove Category="Entities" ID="268436961" Name="PointLight_15" />
+    <Remove Category="Entities" ID="268436962" Name="PointLight_16" />
+    <Remove Category="Entities" ID="268436963" Name="PointLight_17" />
+    <Remove Category="Entities" ID="268436964" Name="PointLight_18" />
+    <Remove Category="Entities" ID="268436965" Name="PointLight_19" />
+    <Remove Category="Entities" ID="268436966" Name="PointLight_20" />
+    <Remove Category="Entities" ID="268436967" Name="SpotLight_5" />
+    <Remove Category="Entities" ID="268436970" Name="PointLight_21" />
+    <Remove Category="Entities" ID="268436972" Name="SpotLight_8" />
+    <Remove Category="Entities" ID="268436973" Name="SpotLight_9" />
+    <Remove Category="Entities" ID="268436995" Name="SubBaseWallLight_6" />
+    <Remove Category="Entities" ID="268436998" Name="SubBaseWallLight_5" />
+    <Remove Category="Entities" ID="268437001" Name="SubBaseWallLight_2" />
+    <Remove Category="Entities" ID="268437002" Name="SubBaseWallLight_1" />
+    <Remove Category="Entities" ID="268437003" Name="SubBaseWallLight_8" />
+    <Remove Category="Entities" ID="268437004" Name="SubBaseWallLight_7" />
+    <Remove Category="Entities" ID="268437217" Name="PointLight_31" />
+    <Remove Category="Entities" ID="268437218" Name="PointLight_32" />
+    <Remove Category="Entities" ID="268437408" Name="SpotLight_6" />
+    <Remove Category="Entities" ID="268437409" Name="SpotLight_7" />
+    <Remove Category="Entities" ID="268437410" Name="SpotLight_11" />
+    <Remove Category="Entities" ID="268437411" Name="SpotLight_12" />
+    <Remove Category="Entities" ID="268437412" Name="SpotLight_13" />
+    <Remove Category="Entities" ID="268437413" Name="SpotLight_14" />
+    <Remove Category="Entities" ID="268437414" Name="SpotLight_15" />
+    <Remove Category="Entities" ID="268437415" Name="SpotLight_16" />
+    <Remove Category="Entities" ID="268437416" Name="SpotLight_17" />
+    <Remove Category="Entities" ID="268437417" Name="SpotLight_18" />
+    <Remove Category="Entities" ID="268437677" Name="PointLight_2_7125" />
+    <Remove Category="Entities" ID="268437851" Name="PointLight_3" />
+    <Remove Category="Entities" ID="268437853" Name="PointLight_4" />
+    <Remove Category="Entities" ID="268437855" Name="PointLight_2PointLight_2_7126" />
+    <Remove Category="Entities" ID="268438054" Name="SpotLight_19" />
+    <Remove Category="Entities" ID="268438066" Name="SpotLight_20" />
+    <Remove Category="Entities" ID="268438492" Name="SpotLight_21" />
+    <Remove Category="Entities" ID="268438493" Name="SpotLight_22" />
+    <Remove Category="Entities" ID="268438516" Name="SpotLight_23" />
+    <Remove Category="Entities" ID="268439516" Name="PointLight_2PointLight_2_7127" />
+    <Remove Category="Entities" ID="268439539" Name="PointLight_2PointLight_2_7128" />
+    <Remove Category="Entities" ID="268439551" Name="PointLight_24" />
+    <Remove Category="Entities" ID="268439552" Name="PointLight_25" />
+    <Remove Category="Entities" ID="268439553" Name="PointLight_26" />
+    <Remove Category="Entities" ID="268439554" Name="PointLight_27" />
+    <Remove Category="Entities" ID="268439555" Name="PointLight_28" />
+    <Remove Category="Entities" ID="268440267" Name="PointLight_35" />
+    <Remove Category="Entities" ID="268440279" Name="PointLight_36" />
+    <Remove Category="Entities" ID="268440379" Name="PointLight_37" />
+    <Remove Category="Entities" ID="268440451" Name="PointLight_38" />
+    <Remove Category="Entities" ID="268440459" Name="PointLight_39" />
+    <Remove Category="Entities" ID="268441180" Name="ladderspotlight" />
+    <Remove Category="Entities" ID="268442016" Name="PointLight_40" />
+    <Remove Category="Entities" ID="268444505" Name="PointLight_29" />
+    <Remove Category="Entities" ID="268444506" Name="PointLight_30" />
+    <Remove Category="Entities" ID="268445567" Name="PointLight_5" />
+    <Remove Category="Entities" ID="268445568" Name="PointLight_43" />
+    <Remove Category="Entities" ID="268445569" Name="PointLight_44" />
+    <Remove Category="Entities" ID="268445570" Name="PointLight_45" />
+    <Remove Category="Entities" ID="268445571" Name="PointLight_46" />
+    <Remove Category="Entities" ID="268445572" Name="PointLight_47" />
+    <Remove Category="Entities" ID="268445573" Name="PointLight_48" />
+    <Remove Category="Entities" ID="268445574" Name="PointLight_49" />
+    <Remove Category="Entities" ID="268445575" Name="PointLight_50" />
+    <Remove Category="Entities" ID="268445576" Name="PointLight_51" />
+    <Remove Category="Entities" ID="268445577" Name="PointLight_52" />
+    <Remove Category="Entities" ID="268445578" Name="PointLight_53" />
+    <Remove Category="Entities" ID="268445579" Name="PointLight_54" />
+    <Remove Category="Entities" ID="268445827" Name="SpotLight_3" />
+    <Remove Category="Entities" ID="268446358" Name="PointLight_55" />
+    <Remove Category="Entities" ID="268446359" Name="PointLight_56" />
+    <Remove Category="Entities" ID="268446366" Name="SpotLight_24" />
+    <Remove Category="Entities" ID="268446437" Name="PointLight_57" />
+    <Remove Category="Entities" ID="285212712" Name="PointLight_2_(Conflict_1)" />
+    <Remove Category="Entities" ID="285212713" Name="ThetaSpotLight_23" />
+    <Remove Category="Entities" ID="285212714" Name="PointLight_5_(Conflict_1)" />
+    <Remove Category="Entities" ID="285212884" Name="SubBaseWallLightAmb" />
+    <Remove Category="Entities" ID="285213121" Name="PointLight_33" />
+    <Remove Category="Entities" ID="285213306" Name="PointLight_42" />
+    <Remove Category="Entities" ID="285213504" Name="PointLight_2" />
+    <Remove Category="Entities" ID="301989944" Name="PointLight_1" />
+    <Remove Category="Entities" ID="301989945" Name="PointLight_6" />
+    <Remove Category="Entities" ID="301989946" Name="PointLight_7" />
+    <Remove Category="Entities" ID="301989947" Name="PointLight_22" />
+    <Remove Category="Entities" ID="301990026" Name="SpotLight_4" />
+    <Remove Category="Entities" ID="402653290" Name="ThetaSpotLight_24" />
+    <Remove Category="Entities" ID="402653291" Name="ThetaSpotLight_25" />
+    <Remove Category="Entities" ID="402653318" Name="under_substation_SpotLight_1" />
+    <Remove Category="Entities" ID="402653319" Name="under_substation_SpotLight_4" />
+    <Remove Category="Entities" ID="402653320" Name="under_substation_SpotLight_3" />
+    <Remove Category="Entities" ID="402653321" Name="under_substation_SpotLight_2" />
+    <Remove Category="Entities" ID="402653324" Name="under_substation_pointLight_2" />
+    <Remove Category="Entities" ID="402653325" Name="under_substation_pointLight_3" />
+    <Remove Category="Entities" ID="402653326" Name="under_substation_pointLight_4" />
+    <Remove Category="Entities" ID="402653327" Name="under_substation_pointLight_1" />
+    <Remove Category="Entities" ID="402653796" Name="PointLight_34" />
+    <Remove Category="Entities" ID="402653797" Name="SpotLight_1" />
+    <Remove Category="Entities" ID="402653799" Name="PointLight_41" />
+    <Remove Category="Entities" ID="419430400" Name="BoxLight_Ambient_1" />
+    <Modify Category="Entities" ID="268435651" Name="ThetaRedLamp_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/warning_light_rusty/warning_light_rusty_neutral_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435652" Name="ThetaRedLamp_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/warning_light_rusty/warning_light_rusty_neutral_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435653" Name="ThetaRedLamp_3">
+        <SetAttr Filename="entities/oceanbottom/lamp/warning_light_rusty/warning_light_rusty_neutral_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435733" Name="ThetaRedLamp_4">
+        <SetAttr Filename="entities/oceanbottom/lamp/warning_light_rusty/warning_light_rusty_neutral_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435734" Name="ThetaRedLamp_5">
+        <SetAttr Filename="entities/oceanbottom/lamp/warning_light_rusty/warning_light_rusty_neutral_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435735" Name="ThetaRedLamp_6">
+        <SetAttr Filename="entities/oceanbottom/lamp/warning_light_rusty/warning_light_rusty_neutral_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435737" Name="ThetaRedLamp_9">
+        <SetAttr Filename="entities/oceanbottom/lamp/warning_light_rusty/warning_light_rusty_neutral_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435738" Name="ThetaRedLamp_7">
+        <SetAttr Filename="entities/oceanbottom/lamp/warning_light_rusty/warning_light_rusty_neutral_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435755" Name="ThetaRedLamp_8">
+        <SetAttr Filename="entities/oceanbottom/lamp/warning_light_rusty/warning_light_rusty_neutral_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268435918" Name="OmicronDoorLamp_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_delta_small/wall_delta_small_door_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436029" Name="warning_light_rusty_22">
+        <SetAttr Filename="entities/oceanbottom/lamp/warning_light_rusty/warning_light_rusty_neutral_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268436270" Name="OmicronDoorLamp_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_delta_small/wall_delta_small_door_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436463" Name="ThetaSpotLamp_19">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436464" Name="ThetaSpotLamp_20">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436471" Name="ThetaSpotLamp_21">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436472" Name="ThetaSpotLamp_22">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436474" Name="ThetaSpotBillboard_Halo_22">
+        <SetAttr ConnectLight="ThetaSpotLamp_22_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436475" Name="ThetaSpotBillboard_Halo_21">
+        <SetAttr ConnectLight="ThetaSpotLamp_21_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436476" Name="ThetaSpotBillboard_Halo_19">
+        <SetAttr ConnectLight="ThetaSpotLamp_19_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436477" Name="ThetaSpotBillboard_Halo_20">
+        <SetAttr ConnectLight="ThetaSpotLamp_20_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436482" Name="Billboard_11">
+        <SetAttr ConnectLight="ThetaSpotLamp_22_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436483" Name="Billboard_12">
+        <SetAttr ConnectLight="ThetaSpotLamp_21_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436484" Name="Billboard_13">
+        <SetAttr ConnectLight="ThetaSpotLamp_20_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436485" Name="Billboard_14_7000">
+        <SetAttr ConnectLight="ThetaSpotLamp_19_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436499" Name="ThetaSpotBillboard_Halo_1">
+        <SetAttr ConnectLight="ThetaSpotLamp_1_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436500" Name="Billboard_14_7001">
+        <SetAttr ConnectLight="ThetaSpotLamp_1_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436501" Name="ThetaSpotLamp_1">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436505" Name="ThetaSpotLamp_2">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436506" Name="ThetaSpotBillboard_Halo_2">
+        <SetAttr ConnectLight="ThetaSpotLamp_2_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436507" Name="Billboard_14_7002">
+        <SetAttr ConnectLight="ThetaSpotLamp_2_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436510" Name="ThetaSpotLamp_3">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436511" Name="ThetaSpotBillboard_Halo_3">
+        <SetAttr ConnectLight="ThetaSpotLamp_3_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436512" Name="Billboard_14_7003">
+        <SetAttr ConnectLight="ThetaSpotLamp_3_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436516" Name="ThetaSpotLamp_4">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436517" Name="ThetaSpotBillboard_Halo_4">
+        <SetAttr ConnectLight="ThetaSpotLamp_4_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436518" Name="Billboard_14_7004">
+        <SetAttr ConnectLight="ThetaSpotLamp_4_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436529" Name="Billboard_6_7005">
+        <SetAttr ConnectLight="OmicronDoorLamp_2_PointLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436532" Name="Billboard_6_7006">
+        <SetAttr ConnectLight="OmicronDoorLamp_1_PointLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436541" Name="ThetaSpotLamp_5">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436542" Name="ThetaSpotBillboard_Halo_5">
+        <SetAttr ConnectLight="ThetaSpotLamp_5_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436543" Name="Billboard_14_7007">
+        <SetAttr ConnectLight="ThetaSpotLamp_5_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436547" Name="ThetaSpotLamp_6">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436548" Name="ThetaSpotBillboard_Halo_6">
+        <SetAttr ConnectLight="ThetaSpotLamp_6_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436549" Name="Billboard_14_7008">
+        <SetAttr ConnectLight="ThetaSpotLamp_6_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436553" Name="ThetaSpotLamp_7">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436554" Name="ThetaSpotBillboard_Halo_7">
+        <SetAttr ConnectLight="ThetaSpotLamp_7_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436555" Name="Billboard_14_7009">
+        <SetAttr ConnectLight="ThetaSpotLamp_7_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436559" Name="ThetaSpotLamp_8">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436560" Name="ThetaSpotBillboard_Halo_8">
+        <SetAttr ConnectLight="ThetaSpotLamp_8_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436561" Name="Billboard_14_7010">
+        <SetAttr ConnectLight="ThetaSpotLamp_8_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436569" Name="ThetaSpotLamp_9">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_walk_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436574" Name="ThetaSpotLamp_10">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_walk_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436577" Name="ThetaSpotLamp_11">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_walk_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436580" Name="ThetaSpotLamp_12">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_walk_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436583" Name="ThetaSpotLamp_13">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_walk_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436586" Name="Billboard_14_7011">
+        <SetAttr ConnectLight="ThetaSpotLamp_9_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436591" Name="Billboard_14_7012">
+        <SetAttr ConnectLight="ThetaSpotLamp_10_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436592" Name="Billboard_14_7013">
+        <SetAttr ConnectLight="ThetaSpotLamp_11_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436593" Name="Billboard_14_7014">
+        <SetAttr ConnectLight="ThetaSpotLamp_12_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436594" Name="Billboard_14_7015">
+        <SetAttr ConnectLight="ThetaSpotLamp_13_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436830" Name="ThetaSpotLamp_14">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout_sign.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436832" Name="Billboard_14_7016">
+        <SetAttr ConnectLight="ThetaSpotLamp_14_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436848" Name="ThetaSpotLamp_15">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout_sign.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436849" Name="ThetaSpotLamp_16">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout_sign.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436852" Name="Billboard_14_7017">
+        <SetAttr ConnectLight="ThetaSpotLamp_15_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436853" Name="Billboard_14_7018">
+        <SetAttr ConnectLight="ThetaSpotLamp_16_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436904" Name="ThetaSpotLamp_17">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout_aux.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436905" Name="ThetaSpotBillboard_Halo_17">
+        <SetAttr ConnectLight="ThetaSpotLamp_23_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436906" Name="Billboard_14_7019">
+        <SetAttr ConnectLight="ThetaSpotLamp_23_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268436910" Name="ThetaSpotLamp_18">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout_aux.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436955" Name="warning_light_rusty_23">
+        <SetAttr Filename="entities/oceanbottom/lamp/warning_light_rusty/warning_light_rusty_neutral_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268436969" Name="warning_light_rusty_24">
+        <SetAttr Filename="entities/oceanbottom/lamp/warning_light_rusty/warning_light_rusty_neutral_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268436975" Name="SubBaseWallLamp_5">
+        <SetAttr Filename="entities/station/lamp/wall_small/wall_small_baked_sub_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436984" Name="SubBaseWallLamp_2">
+        <SetAttr Filename="entities/station/lamp/wall_small/wall_small_baked_sub_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436987" Name="SubBaseWallLamp_1">
+        <SetAttr Filename="entities/station/lamp/wall_small/wall_small_baked_sub_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436989" Name="SubBaseWallLamp_8">
+        <SetAttr Filename="entities/station/lamp/wall_small/wall_small_baked_sub_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436991" Name="SubBaseWallLamp_6">
+        <SetAttr Filename="entities/station/lamp/wall_small/wall_small_baked_sub_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436993" Name="SubBaseWallLamp_7">
+        <SetAttr Filename="entities/station/lamp/wall_small/wall_small_baked_sub_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268437391" Name="wall_small_1">
+        <SetAttr Filename="entities/station/lamp/wall_small/wall_small_baked_sub_omiout_airlock.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268437392" Name="wall_small_2">
+        <SetAttr Filename="entities/station/lamp/wall_small/wall_small_baked_sub_omiout_airlock.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268437393" Name="wall_small_5">
+        <SetAttr Filename="entities/station/lamp/wall_small/wall_small_baked_sub_omiout_airlock.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268437394" Name="wall_small_6">
+        <SetAttr Filename="entities/station/lamp/wall_small/wall_small_baked_sub_omiout_airlock.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268437915" Name="ThetaSpotBillboard_Halo_18">
+        <SetAttr ConnectLight="ThetaSpotLamp_23_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268438052" Name="wall_medium_overgrown_noFX_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_arealight_vista_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268438064" Name="wall_medium_overgrown_noFX_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_arealight_vista_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268438621" Name="lamp_bed_curie_nobutton_2">
+        <SetAttr Filename="entities/station/lamp/lamp_bed_curie/lamp_bed_curie_nobutton_bed_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439544" Name="warning_light_rusty_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/warning_light_rusty/warning_light_rusty_neutral_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439545" Name="warning_light_rusty_3">
+        <SetAttr Filename="entities/oceanbottom/lamp/warning_light_rusty/warning_light_rusty_neutral_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439546" Name="warning_light_rusty_4">
+        <SetAttr Filename="entities/oceanbottom/lamp/warning_light_rusty/warning_light_rusty_neutral_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439547" Name="warning_light_rusty_5">
+        <SetAttr Filename="entities/oceanbottom/lamp/warning_light_rusty/warning_light_rusty_neutral_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439549" Name="warning_light_rusty_6">
+        <SetAttr Filename="entities/oceanbottom/lamp/warning_light_rusty/warning_light_rusty_neutral_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268439581" Name="Billboard_14_7022">
+        <SetAttr ConnectLight="ThetaSpotLamp_23_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="268444503" Name="sunken_warning01_1">
+        <SetAttr Filename="entities/shipwreck/lamp/sunken_warning/sunken_warning01_baked_red_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268444504" Name="sunken_warning01_2">
+        <SetAttr Filename="entities/shipwreck/lamp/sunken_warning/sunken_warning01_baked_red_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268446360" Name="ThetaRedLamp_10">
+        <SetAttr Filename="entities/oceanbottom/lamp/warning_light_rusty/warning_light_rusty_neutral_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="285213396" Name="lamp_bed_curie_nobutton_1_7103">
+        <SetAttr Filename="entities/station/lamp/lamp_bed_curie/lamp_bed_curie_nobutton_bed_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="285213403" Name="lamp_bed_curie_nobutton_3_7109">
+        <SetAttr Filename="entities/station/lamp/lamp_bed_curie/lamp_bed_curie_nobutton_bed_omiout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="402653286" Name="Billboard_14_7023">
+        <SetAttr ConnectLight="ThetaSpotLamp_23_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="402653287" Name="Billboard_14_7024">
+        <SetAttr ConnectLight="ThetaSpotLamp_23_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="402653288" Name="ThetaSpotBillboard_Halo_23">
+        <SetAttr ConnectLight="ThetaSpotLamp_23_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="402653289" Name="ThetaSpotLamp_23">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout_aux.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="402653292" Name="ThetaSpotBillboard_Halo_24">
+        <SetAttr ConnectLight="ThetaSpotLamp_23_AreaLight_1" />
+    </Modify>
+    <Modify Category="Entities" ID="402653293" Name="ThetaSpotLamp_24">
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_white_arealight_facade_omiout_aux.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="402653314" Name="subs_underlight_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/round_large/round_large_arealight_white_neutral_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="402653315" Name="subs_underlight_3">
+        <SetAttr Filename="entities/oceanbottom/lamp/round_large/round_large_arealight_white_neutral_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="402653316" Name="subs_underlight_4">
+        <SetAttr Filename="entities/oceanbottom/lamp/round_large/round_large_arealight_white_neutral_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="402653317" Name="subs_underlight_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/round_large/round_large_arealight_white_neutral_omiout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="402653795" Name="emergency_small1">
+        <SetAttr Filename="entities/station/lamp/wall_small/wall_small_baked_sub_omiout_emergency.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="402653798" Name="emergency_small1_1">
+        <SetAttr Filename="entities/station/lamp/wall_small/wall_small_baked_sub_omiout_emergency.ent" />
+    </Modify>
+</MapDelta>

@@ -139,7 +139,7 @@ bool cEditorWindowEntityEditBoxArea::WindowSpecificInputCallback(iEditorInput* a
 	int lID = mpEntity->GetID();
 	if(apInput==mpInpType)
 	{
-		pAction = hplNew(cEditorActionAreaSetType,(pWorld, lID, cString::To8Char(mpInpType->GetEnumValue(mpInpType->GetValue()))));
+		pAction = new cEditorActionAreaSetType(pWorld, lID, cString::To8Char(mpInpType->GetEnumValue(mpInpType->GetValue())));
 	}
 	else if(apInput==mpInpMesh)
 	{

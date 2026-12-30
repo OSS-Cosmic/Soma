@@ -57,7 +57,7 @@ namespace hpl {
 		mpAnimationManager = apAnimationManager;
 		mpSkeleton = NULL;
 
-		mpRootNode = hplNew( cNode3D, () );
+		mpRootNode = new cNode3D();
 	}
 
 	//-----------------------------------------------------------------------
@@ -65,15 +65,15 @@ namespace hpl {
 	cMesh::~cMesh()
 	{
 		// mvSubMeshes owns the cSubMeshes via unique_ptr — no manual delete.
-		if(mpSkeleton) hplDelete(mpSkeleton);
+		if(mpSkeleton) delete mpSkeleton;
 		
 		for(int i=0;i< (int)mvAnimations.size(); i++)
 		{
 			//mpAnimationManager->Destroy(mvAnimations[i]);
-			hplDelete(mvAnimations[i]);
+			delete mvAnimations[i];
 		}
 
-		if(mpRootNode) hplDelete(mpRootNode);
+		if(mpRootNode) delete mpRootNode;
 	}
 
 	//-----------------------------------------------------------------------
@@ -93,7 +93,7 @@ namespace hpl {
 
 	cSubMesh* cMesh::CreateSubMesh(const tString &asName)
 	{
-		cSubMesh* pSubMesh = hplNew( cSubMesh, (asName,mpMaterialManager) );
+		cSubMesh* pSubMesh = new cSubMesh(asName,mpMaterialManager);
 
 		pSubMesh->mpParent = this;
 
@@ -212,7 +212,7 @@ namespace hpl {
 			for(int i=0;i< (int)mvAnimations.size(); i++)
 			{
 				//mpAnimationManager->Destroy(mvAnimations[i]);
-				hplDelete(mvAnimations[i]);
+				delete mvAnimations[i];
 			}
 		}
 

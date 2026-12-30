@@ -144,7 +144,7 @@ bool cSDLFontData::CreateFromBitmapFile(const tWString &asFileName) {
         pBitmap->GetBytesPerPixel() == 1 && pBitmap->GetData(0, 0)) {
       const cVector3l vSize = pBitmap->GetSize();
       const unsigned char *pSrc = pBitmap->GetData(0, 0)->mpData;
-      cBitmap *pRgba = hplNew(cBitmap, ());
+      cBitmap *pRgba = new cBitmap();
       pRgba->CreateData(vSize, ePixelFormat_RGBA, 0, 0);
       unsigned char *pDst = pRgba->GetData(0, 0)->mpData;
       const size_t lPixels = (size_t)vSize.x * (size_t)vSize.y;
@@ -154,7 +154,7 @@ bool cSDLFontData::CreateFromBitmapFile(const tWString &asFileName) {
         pDst[i * 4 + 2] = 255;
         pDst[i * 4 + 3] = pSrc[i];
       }
-      hplDelete(pBitmap);
+      delete pBitmap;
       pBitmap = pRgba;
       HPL_Info("System", "Font '%s': expanded alpha-only page %d",
           cString::To8Char(asFileName).c_str(), lCount);
@@ -162,14 +162,14 @@ bool cSDLFontData::CreateFromBitmapFile(const tWString &asFileName) {
 
     // Make a fix here so we get a white luminence and alpha filled with data.
     if (pBitmap->GetPixelFormat() == ePixelFormat_Luminance) {
-      cBitmap *pTempBitmap = hplNew(cBitmap, ());
+      cBitmap *pTempBitmap = new cBitmap();
       pTempBitmap->CreateData(pBitmap->GetSize(), ePixelFormat_LuminanceAlpha,
                               0, 0);
 
       pBitmap->SetPixelFormat(ePixelFormat_Alpha);
       pTempBitmap->Blit(pBitmap, 0, pBitmap->GetSize(), 0);
 
-      hplDelete(pBitmap);
+      delete pBitmap;
 
       pBitmap = pTempBitmap;
     }
@@ -191,11 +191,11 @@ bool cSDLFontData::CreateFromBitmapFile(const tWString &asFileName) {
     if (!singleImage.image->LoadBitmap(RI_RESOURCE_STATE_SHADER_RESOURCE,
                                        RI_STAGE_FRAGMENT, *pBitmap, opts)) {
       HPL_Error("System", false, "Texture manager Couldn't load SDLFontData '%s'", sName.c_str());
-      hplDelete(pBitmap); // Bitmap no longer needed
+      delete pBitmap; // Bitmap no longer needed
       continue;
     }
     Image *pImg = new Image(std::move(singleImage));
-    hplDelete(pBitmap); // Bitmap no longer needed
+    delete pBitmap; // Bitmap no longer needed
 
     ///////////////////////
     // Create Custom Frame for images
@@ -318,7 +318,7 @@ alFontSize)
 
         //Create the bitmap we want to draw upon
         cVector2l vSize = vMax - vMin;
-        cBitmap *pBmp = hplNew(cBitmap, () );
+        cBitmap *pBmp = new cBitmap();
         //TODO: Create and fill bitmap
         //pBmp->CreateData(cVector3l(vSize.x, vSize.y,1),ePixelFormat_RGBA,0,0);
         //pBmp->Clear(cColor(0,1),0,0);
@@ -378,7 +378,7 @@ vSize.y) - vMin.y);
 
         cGlyph* pGlyph = CreateGlyph(hImage,vOffset,vSize,alFontSize,lAdvance);
 
-        hplDelete(pBmp);
+        delete pBmp;
         SDL_DestroySurface(pGlyphSurface);
 
         return pGlyph;

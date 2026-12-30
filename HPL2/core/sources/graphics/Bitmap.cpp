@@ -43,7 +43,7 @@ namespace hpl {
 
 	cBitmapData::~cBitmapData()
 	{
-		if(mpData) hplDeleteArray( mpData );
+		if(mpData) delete[] mpData;
 	}
 	
 
@@ -51,10 +51,10 @@ namespace hpl {
 
 	void cBitmapData::SetData(const unsigned char* apData, int alSize)
 	{
-		if(mpData && mlSize != alSize) hplDelete( mpData );
+		if(mpData && mlSize != alSize) delete mpData;
 		
 		mlSize = alSize;
-		mpData = hplNewArray(unsigned char, mlSize);
+		mpData = new unsigned char[mlSize];
         
 		memcpy(mpData, apData, mlSize);
 	}
@@ -132,7 +132,7 @@ namespace hpl {
         int lDataSize = mvSize.x * mvSize.y * mvSize.z * mlBytesPerPixel;
 		
 		cBitmapData* pData = GetData(alImage, alMipMap);
-		pData->mpData = hplNewArray(unsigned char, lDataSize);
+		pData->mpData = new unsigned char[lDataSize];
 		pData->mlSize = lDataSize;
 	}
 

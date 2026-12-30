@@ -109,7 +109,7 @@ cEntityWrapperTypeParticleSystem::cEntityWrapperTypeParticleSystem() : iEntityWr
 
 iEntityWrapperData* cEntityWrapperTypeParticleSystem::CreateSpecificData()
 {
-	return hplNew( cEntityWrapperDataParticleSystem, (this));
+	return new cEntityWrapperDataParticleSystem(this);
 }
 
 //---------------------------------------------------------------------------
@@ -120,7 +120,7 @@ cEntityWrapperDataParticleSystem::cEntityWrapperDataParticleSystem(iEntityWrappe
 
 iEntityWrapper* cEntityWrapperDataParticleSystem::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperParticleSystem,(this));
+	return new cEntityWrapperParticleSystem(this);
 }
 
 //------------------------------------------------------------------------------
@@ -352,7 +352,7 @@ void cEntityWrapperParticleSystem::Draw(cEditorWindowViewport* apViewport, Debug
 
 cEditorWindowEntityEditBox* cEntityWrapperParticleSystem::CreateEditBox(cEditorEditModeSelect* apEditMode)
 {
-	cEditorWindowEntityEditBox* pEditBox = hplNew(cEditorWindowEntityEditBoxParticleSystem,(apEditMode,this));
+	cEditorWindowEntityEditBox* pEditBox = new cEditorWindowEntityEditBoxParticleSystem(apEditMode,this);
 
 	return pEditBox;
 }
@@ -433,5 +433,5 @@ void cEntityWrapperParticleSystem::SetMaxFadeDistanceEnd(float afX)
 
 iEngineEntity* cEntityWrapperParticleSystem::CreateSpecificEngineEntity()
 {
-	return hplNew(cIconEntityPS,(this));
+	return new cIconEntityPS(this);
 }

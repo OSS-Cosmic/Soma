@@ -31,9 +31,6 @@
 #endif
 
 namespace {
-thread_local hpl::memory::ScopedAllocationSite *gSite = nullptr;
-std::atomic<bool> gLogCreation(false);
-std::atomic<std::size_t> gCreationCount(0);
 std::atomic_flag gReportPathLock = ATOMIC_FLAG_INIT;
 char gReportPath[4096] = "memreport.log";
 
@@ -42,44 +39,6 @@ struct ReportPathLock {
 	~ReportPathLock() noexcept { gReportPathLock.clear(std::memory_order_release); }
 };
 }
-
-namespace hpl { namespace memory {
-ScopedAllocationSite::ScopedAllocationSite(const char *file, unsigned int line, const char *function, bool enabled) noexcept
-	: mPrevious(gSite), mSite({ file, function, line }), mPending(enabled), mActive(true) { gSite = this; }
-ScopedAllocationSite::~ScopedAllocationSite() noexcept { Close(); }
-void ScopedAllocationSite::Close() noexcept {
-	if (!mActive) return;
-	gSite = mPrevious;
-	mActive = false;
-}
-bool ConsumeAllocationSite(AllocationSite &site) noexcept {
-	if (!gSite || !gSite->mPending || !gSite->mActive) return false;
-	site = gSite->mSite; gSite->mPending = false; return true;
-}
-void NoteExplicitAllocation() noexcept {
-	if (gLogCreation.load(std::memory_order_relaxed)) gCreationCount.fetch_add(1, std::memory_order_relaxed);
-}
-
-#ifdef MEMORY_MANAGER_ACTIVE
-void *AllocateBuffer(std::size_t size, const char *file, unsigned int line, const char *function) noexcept {
-	void *p = mmgrAllocator(file, line, function, m_alloc_malloc, alignof(std::max_align_t), size);
-	if (p) NoteExplicitAllocation();
-	return p;
-}
-void *ReallocateBuffer(void *data, std::size_t size, const char *file, unsigned int line, const char *function) noexcept {
-	void *p = mmgrReallocator(file, line, function, m_alloc_realloc, size, data);
-	if (p) NoteExplicitAllocation();
-	return p;
-}
-void FreeBuffer(void *data, const char *file, unsigned int line, const char *function) noexcept {
-	mmgrDeallocator(file, line, function, m_alloc_free, data);
-}
-#else
-void *AllocateBuffer(std::size_t size, const char *, unsigned int, const char *) noexcept { return std::malloc(size); }
-void *ReallocateBuffer(void *data, std::size_t size, const char *, unsigned int, const char *) noexcept { return std::realloc(data, size); }
-void FreeBuffer(void *data, const char *, unsigned int, const char *) noexcept { std::free(data); }
-#endif
-}} // namespace hpl::memory
 
 namespace hpl {
 bool cMemoryManager::IsValid(const void *data) {
@@ -172,7 +131,4 @@ void cMemoryManager::LogResults() {
 	HPL_Info("System", "Memory tracking disabled; no memory report was written.");
 #endif
 }
-void cMemoryManager::SetLogCreation(bool enabled) { gLogCreation.store(enabled, std::memory_order_relaxed); }
-bool cMemoryManager::GetLogCreation() { return gLogCreation.load(std::memory_order_relaxed); }
-std::size_t cMemoryManager::GetCreationCount() { return gCreationCount.load(std::memory_order_relaxed); }
 } // namespace hpl

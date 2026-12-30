@@ -426,7 +426,10 @@ project "GraphicsQualityTests"
     cppdialect "C++17"
     objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
     targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
-    files { ROOT .. "/tests/graphics/quality/*.cpp" }
+    files {
+        ROOT .. "/tests/graphics/quality/*.cpp",
+        ROOT .. "/HPL2/core/sources/system/Trace.cpp",
+    }
     includedirs { ROOT .. "/HPL2/core/include" }
     add_utest()
     add_test_postbuild()
@@ -547,6 +550,27 @@ project "ResourceCacheTests"
     add_utest()
     add_test_postbuild()
 
+-- cBinaryBuffer storage only; the test supplies the one cPlatform symbol it needs.
+project "BinaryBufferTests"
+    kind "ConsoleApp"
+    language "C++"
+    cppdialect "C++17"
+    objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
+    targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
+    files {
+        ROOT .. "/tests/resources/binary_buffer/*.cpp",
+        ROOT .. "/HPL2/core/sources/system/Trace.cpp",
+        ROOT .. "/HPL2/core/sources/resources/BinaryBuffer.cpp",
+        ROOT .. "/HPL2/core/sources/system/String.cpp",
+        ROOT .. "/HPL2/core/sources/math/CRC.cpp",
+        ROOT .. "/HPL2/core/sources/graphics/Color.cpp",
+    }
+    includedirs { ROOT .. "/HPL2/core/include", DEPS_EXTERN .. "/zlib" }
+    links { "zlib" }
+    link_sdl3()
+    add_utest()
+    add_test_postbuild()
+
 -- The Fluid Studios adapter is intentionally tested as a small standalone
 -- executable. Do not link HPL2 or any graphics/audio dependency here: this
 -- project exercises the C allocator and C++ platform boundary in isolation.
@@ -594,7 +618,6 @@ project "HplMemoryManagerTests"
         ROOT .. "/tests/memory/hpl_memory_manager_fixture_before_main.cpp",
         ROOT .. "/tests/memory/hpl_memory_manager_fixture_after_report.cpp",
         ROOT .. "/tests/memory/hpl_memory_manager_lifetime_tests.cpp",
-        ROOT .. "/tests/memory/hpl_memory_manager_macro_contract_test.cpp",
         ROOT .. "/tests/memory/hpl_memory_manager_attribution_tests.cpp",
         ROOT .. "/tests/memory/hpl_memory_log_stub.cpp",
         ROOT .. "/HPL2/core/sources/system/Trace.cpp",

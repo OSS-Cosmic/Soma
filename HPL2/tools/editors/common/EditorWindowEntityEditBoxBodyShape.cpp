@@ -140,7 +140,7 @@ bool cEditorWindowEntityEditBoxBodyShape::Button_OnPressed(iWidget* apWidget, co
 		pData->SetShapeIDs(vShapeIDs);
 		//lstShapeIDs.insert(lstShapeIDs.begin(), pData->mvShapeIDs.begin(), pData->mvShapeIDs.end());
 
-		pAction = hplNew(cEditorActionObjectCreate,(pWorld, pData));
+		pAction = new cEditorActionObjectCreate(pWorld, pData);
 		*/
 	}
 	else if(apWidget==mvButtons[1])
@@ -148,7 +148,7 @@ bool cEditorWindowEntityEditBoxBodyShape::Button_OnPressed(iWidget* apWidget, co
 		if(pParentBody==NULL)
 			return true;
 
-		pAction = hplNew(cEditorActionBodyRemoveShapes,(pWorld, lstShapeIDs));
+		pAction = new cEditorActionBodyRemoveShapes(pWorld, lstShapeIDs);
 	}
 
 	mpEditor->AddAction(pAction);

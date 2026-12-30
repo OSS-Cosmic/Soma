@@ -374,7 +374,7 @@ public:
 
 		////////////////////////////////
 		// Setup load
-		Interface<cEngine>::Get()->GetResources()->AddEntityLoader(hplNew(cSimpleObjectLoader,("Object")),true);
+		Interface<cEngine>::Get()->GetResources()->AddEntityLoader(new cSimpleObjectLoader("Object"),true);
 
 		////////////////////////////////
 		// Create world
@@ -684,7 +684,7 @@ public:
 		/////////////////////////
 		// Save
 		pXmlDoc->SaveToFile(sMatPath);
-		hplDelete(pXmlDoc);
+		delete pXmlDoc;
 
 		Interface<cEngine>::Get()->GetResources()->AddResourceDir(sDir, false, "*.*");
 	}
@@ -2248,7 +2248,7 @@ int hplMain(const tString &asCommandline)
 	cSimpleUpdate Update;
 	Interface<cEngine>::Get()->GetUpdater()->AddUpdate("Default", &Update);
 	
-	gpSimpleCamera = hplNew(cSimpleCamera, (Update.GetName(),Interface<cEngine>::Get(), Update.mpWorld, 10, cVector3f(0,0,9), true) );
+	gpSimpleCamera = new cSimpleCamera(Update.GetName(),Interface<cEngine>::Get(), Update.mpWorld, 10, cVector3f(0,0,9), true);
 	
 	Interface<cEngine>::Get()->GetUpdater()->AddUpdate("Default", gpSimpleCamera);
 
@@ -2258,7 +2258,7 @@ int hplMain(const tString &asCommandline)
 	gpEngine->Run();
 
 
-	hplDelete (gpSimpleCamera);
+	delete gpSimpleCamera;
 
 	//Delete the engine
 	DestroyHPLEngine(gpEngine);

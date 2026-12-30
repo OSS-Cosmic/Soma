@@ -55,7 +55,7 @@ namespace hpl {
 		else
 		{
 			RemoveResource(apResource);
-			hplDelete(apResource);
+			delete apResource;
 		}
 	}
 
@@ -142,7 +142,7 @@ namespace hpl {
 			HPL_Info("Resources", "  destroying %p",pStream);
 			HPL_Info("Resources", "   file '%s'", cString::To8Char(pStream->GetFullPath()).c_str());
 
-			hplDelete(pStream);
+			delete pStream;
 		}
 		mlstStreamData.clear();
 		
@@ -153,7 +153,7 @@ namespace hpl {
 		{
 			iResourceBase* pData = it->second;
 			RemoveResource(pData);
-			hplDelete(pData);
+			delete pData;
 			it= m_mapResources.begin();
 		}
 	}

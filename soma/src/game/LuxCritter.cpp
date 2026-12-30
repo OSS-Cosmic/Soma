@@ -148,7 +148,7 @@ cLuxCritterLoader::cLuxCritterLoader(const tString& asName, const tString& asScr
 
 iLuxProp *cLuxCritterLoader::CreateProp(const tString& asName, int alID, cLuxMap *apMap)
 {
-	return hplNew(cLuxCritter, (asName, alID, apMap));
+	return new cLuxCritter(asName, alID, apMap);
 }
 
 void cLuxCritterLoader::LoadVariables(iLuxProp *apProp, tinyxml2::XMLElement *apRootElem)

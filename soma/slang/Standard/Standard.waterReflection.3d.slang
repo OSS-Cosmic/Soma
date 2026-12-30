@@ -77,7 +77,7 @@ ReflectionOutputs psMain(V v)
     float3 lit=max(c,0.0f)*irradiance;
     // Unlit geometry keeps the retail sky-tint fallback, in scene units.
     if (all(irradiance==float3(0,0,0)))
-        lit=max(c,0.0f)*sRGBToLinear(max(gPerFrame.skyBoxColor.rgb,0.0f))/kSceneRadianceUnit;
+        lit=max(c,0.0f)*gPerFrame.skyBoxColor.rgb/kSceneRadianceUnit;
     // Emission as the opaque resolve adds it.
     if (m.tex[5]!=kInvalidTextureIndex&&isfinite(o.illuminationAmount)&&o.illuminationAmount>0.0f)
         lit+=max(sampleBindless2D(m.tex[5],v.uv).rgb,0.0f)*o.illuminationAmount*m.illuminationMul*o.illumColor.rgb*o.illumColor.a/kSceneRadianceUnit;

@@ -798,10 +798,10 @@ bool cEditorWindowEntityEditBoxJoint::InputCallback(iWidget* apWidget, const cGu
 			vTemp.v[i] = mvInputConePin[i]->GetNumericValue();
 		}
 
-		pAction = hplNew( cEditorActionJointBallSetVector3Property,(lID, 
+		pAction = new cEditorActionJointBallSetVector3Property(lID, 
 															  pLevel, 
 															  eEditorJointBallVector3Property_ConePin, 
-															  vTemp));
+															  vTemp);
 	}*/
 	//////////////////////////////////
 	// Hinge : Min Angle
@@ -854,17 +854,17 @@ bool cEditorWindowEntityEditBoxJoint::InputCallback(iWidget* apWidget, const cGu
 
 		if(mpEntity->GetJointType()==eEditorEntityJointType_Screw)
 		{
-			pAction = hplNew( cEditorActionJointScrewSetVector3Property,(lID, 
+			pAction = new cEditorActionJointScrewSetVector3Property(lID, 
 																		 pLevel,
 																		 eEditorJointScrewVector3Property_Pin,
-																		 vTemp));
+																		 vTemp);
 		}
 		else
 		{
-			pAction = hplNew( cEditorActionJointSliderSetVector3Property,(lID, 
+			pAction = new cEditorActionJointSliderSetVector3Property(lID, 
 																		  pLevel,
 																		  eEditorJointSliderVector3Property_Pin,
-																		  vTemp));
+																		  vTemp);
 		}
 	}*/
 
@@ -880,7 +880,7 @@ kGuiCallbackDeclaredFuncEnd(cEditorWindowEntityEditBoxJoint, InputCallback);
 
 bool cEditorWindowEntityEditBoxJoint::Button_OnPressed(iWidget* apWidget, const cGuiMessageData& aData)
 {
-	mpCurrentBodyHighlighter = hplNew( cEntitySelectorHighlighter,(mpEditMode));
+	mpCurrentBodyHighlighter = new cEntitySelectorHighlighter(mpEditMode);
 	mpCurrentBodyHighlighter->GetFilter()->SetTypeFilter(eEditorEntityType_Body, true);
 
 	if(apWidget == mvButtons[0])
@@ -989,11 +989,11 @@ void cEditorWindowEntityEditBoxJoint::AttachBodyToJoint(int alBodyType)
 		if(pNewBody) lBodyID = pNewBody->GetID();
 		
 		iEditorAction* pAction = mpEntity->CreateSetPropertyActionInt(alBodyType, lBodyID);
-		//iEditorAction* pAction = hplNew( cEditorActionJointAttachBody,(mpEntity->GetID(), mpEditMode->GetEditorWorld(), aBody, lBodyID));
+		//iEditorAction* pAction = new cEditorActionJointAttachBody(mpEntity->GetID(), mpEditMode->GetEditorWorld(), aBody, lBodyID);
 		mpEditor->AddAction(pAction);
 	}
 
-	hplDelete(mpCurrentBodyHighlighter);
+	delete mpCurrentBodyHighlighter;
 	mpCurrentBodyHighlighter = NULL;
 
 	
@@ -1082,7 +1082,7 @@ bool cEditorWindowEntityEditBoxJoint::WindowSpecificInputCallback(iEditorInput* 
 	if(apInput==mpInpMoveType)
 	{
 		pAction = mpEntity->CreateSetPropertyActionString(eJointStr_MoveType, cString::To8Char(mpInpMoveType->GetEnumValue(mpInpMoveType->GetValue())));
-		//pAction = hplNew(cEditorActionJointSetStringProperty,(lID, pWorld, eEditorJointStringProperty_MoveType, cString::To8Char(mpInpMoveType->GetEnumValue(mpInpMoveType->GetValue()))));
+		//pAction = new cEditorActionJointSetStringProperty(lID, pWorld, eEditorJointStringProperty_MoveType, cString::To8Char(mpInpMoveType->GetEnumValue(mpInpMoveType->GetValue())));
 	}
 
 	mpEditor->AddAction(pAction);

@@ -78,7 +78,7 @@ iEditorObjectIndex::iEditorObjectIndex(iEditorBase* apEditor,
 iEditorObjectIndex::~iEditorObjectIndex()
 {
 	if(mpRootDir)
-		hplDelete(mpRootDir);
+		delete mpRootDir;
 }
 
 //-------------------------------------------------------------------
@@ -86,7 +86,7 @@ iEditorObjectIndex::~iEditorObjectIndex()
 void iEditorObjectIndex::Create()
 {
 	if(mpRootDir)
-		hplDelete(mpRootDir);
+		delete mpRootDir;
 
 	mpRootDir = CreateDir();
 
@@ -247,7 +247,7 @@ bool iEditorObjectIndexDir::CreateFromDir(iEditorObjectIndexDir* apParentDir, co
 		if(pEntry->CreateFromFile(*itFiles))
 			mmapEntries.insert(std::pair<tString, iEditorObjectIndexEntry*>(pEntry->GetEntryName(), pEntry));
 		else
-			hplDelete(pEntry);
+			delete pEntry;
 	}
 
 	if(abCreateSubDirs)
@@ -264,7 +264,7 @@ bool iEditorObjectIndexDir::CreateFromDir(iEditorObjectIndexDir* apParentDir, co
 			if(pDir->CreateFromDir(this, sRelPath, true))
 				mmapSubDirs.insert(std::pair<tWString,iEditorObjectIndexDir*>(sRelPath,pDir));
 			else
-				hplDelete(pDir);
+				delete pDir;
 		}
 	}
 
@@ -342,11 +342,11 @@ bool iEditorObjectIndexDir::Refresh(tinyxml2::XMLElement* apElement, bool abAddS
 					{
 						if(bEntryIsUpdated)
 						{
-							hplDelete(itFoundEntry->second);
+							delete itFoundEntry->second;
 							itFoundEntry->second = pEntry;
 						}
 						else
-							hplDelete(pEntry);
+							delete pEntry;
 					}
 					else
 						mmapEntries[sEntryName] = pEntry;
@@ -356,7 +356,7 @@ bool iEditorObjectIndexDir::Refresh(tinyxml2::XMLElement* apElement, bool abAddS
 			}
 			else
 			{
-				hplDelete(pEntry);
+				delete pEntry;
 			}
 		}
 	}
@@ -375,7 +375,7 @@ bool iEditorObjectIndexDir::Refresh(tinyxml2::XMLElement* apElement, bool abAddS
 				mmapEntries[pEntry->GetEntryName()] = pEntry;
 			}
 			else
-				hplDelete(pEntry);
+				delete pEntry;
 		}
 	}
 
@@ -401,7 +401,7 @@ bool iEditorObjectIndexDir::Refresh(tinyxml2::XMLElement* apElement, bool abAddS
 				}
 				else
 				{
-					hplDelete(pDir);
+					delete pDir;
 				}
 			}
 		}
@@ -419,7 +419,7 @@ bool iEditorObjectIndexDir::Refresh(tinyxml2::XMLElement* apElement, bool abAddS
 					mmapSubDirs.insert(std::pair<tWString, iEditorObjectIndexDir*>(*itDirs, pDir));
 				}
 				else
-					hplDelete(pDir);
+					delete pDir;
 			}
 		}
 	}

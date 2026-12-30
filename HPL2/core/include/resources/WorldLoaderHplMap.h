@@ -202,6 +202,13 @@ namespace hpl {
 									bool abFastLoad, std::vector<cHpmTerrainPatch>& avPatches,
 									cHpmDdsImage* apHeightMap = nullptr);
 
+		/**
+		 * Scatters a SOMA terrain's plants and small stones and hands them to
+		 * apWorld, replacing any it had. aHeightMap is BuildHpmTerrain's.
+		 */
+		static void CreateUndergrowth(cWorld* apWorld, cResources* apResources, cGraphics* apGraphics,
+									  tinyxml2::XMLElement* apTerrain, const cHpmDdsImage& aHeightMap);
+
 	private:
 		bool LoadHpmAsHplMap(const tWString& asFile, tinyxml2::XMLDocument& aDoc);
 		unsigned long long ApplyMapDeltas(const tWString& asFile, tinyxml2::XMLElement* apXmlMapData);

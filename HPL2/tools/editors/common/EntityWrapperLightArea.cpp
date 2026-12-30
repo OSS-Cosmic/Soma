@@ -84,7 +84,7 @@ bool cEntityWrapperTypeLightArea::IsAppropriateType(tinyxml2::XMLElement* apElem
 
 iEntityWrapperData* cEntityWrapperTypeLightArea::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataLightArea,(this));
+	return new cEntityWrapperDataLightArea(this);
 }
 
 //---------------------------------------------------------------------------
@@ -101,7 +101,7 @@ cEntityWrapperDataLightArea::cEntityWrapperDataLightArea(iEntityWrapperType* apT
 
 iEntityWrapper* cEntityWrapperDataLightArea::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperLightArea,(this));
+	return new cEntityWrapperLightArea(this);
 }
 
 //---------------------------------------------------------------------------
@@ -393,7 +393,7 @@ void cEntityWrapperLightArea::DrawLightTypeSpecific(cEditorWindowViewport* apVie
 
 iEngineEntity* cEntityWrapperLightArea::CreateSpecificEngineEntity()
 {
-	return hplNew(cIconEntityLightArea,(this));
+	return new cIconEntityLightArea(this);
 }
 
 //---------------------------------------------------------------------------

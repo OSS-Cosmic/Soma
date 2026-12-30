@@ -37,7 +37,7 @@ cPostEffectType_VideoDistortion::~cPostEffectType_VideoDistortion() {
 
 iPostEffect *cPostEffectType_VideoDistortion::CreatePostEffect(iPostEffectParams *apParams) {
   (void)apParams; // cGraphics::CreatePostEffect calls SetParams afterwards
-  return hplNew(cPostEffect_VideoDistortion, (mpGraphics, mpResources, this));
+  return new cPostEffect_VideoDistortion(mpGraphics, mpResources, this);
 }
 
 //-----------------------------------------------------------------------

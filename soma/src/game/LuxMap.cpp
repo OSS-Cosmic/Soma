@@ -317,7 +317,7 @@ namespace {
 void cLuxMap::AfterWorldLoadEntitySetup()
 {
 	if(GetEntityByName("Camera", eLuxEntityType_LastEnum, -1)==NULL)
-		AddEntity(hplNew(cLuxCameraProxy, (GetFreeEntityID(), this)));
+		AddEntity(new cLuxCameraProxy(GetFreeEntityID(), this));
 
 	// Entity callbacks may append to the vector. Re-read its size and elements by index.
 	for (size_t i = 0; i < mlstEntities.size(); ++i)
@@ -1184,7 +1184,7 @@ cLuxNode_Pos *cLuxMap::GetPosNode(const tString & asName)
 void cLuxMap::AddUseItemCallback(	const tString& asName, const tString& asItem, const tString& asEntity,
 									const tString& asFunction, bool abAutoCallback)
 {
-	cLuxUseItemCallback *pCallback = hplNew(cLuxUseItemCallback, ());
+	cLuxUseItemCallback *pCallback = new cLuxUseItemCallback();
 
 	pCallback->msName = asName;
 	pCallback->msItem = asItem;
@@ -1204,7 +1204,7 @@ void cLuxMap::RemoveUseItemCallback( const tString& asName)
 
 		if(pCallback->msName == asName)
 		{
-			hplDelete(pCallback);
+			delete pCallback;
 			mlstUseItemCallbacks.erase(it);
 			return;
 		}
@@ -1228,7 +1228,7 @@ void cLuxMap::RemoveUseItemCallback(cLuxUseItemCallback * apCallback, const tStr
 				break;	
 			}
 
-			hplDelete(apCallback);
+			delete apCallback;
 			mlstUseItemCallbacks.erase(it);
 			break;
 		}
@@ -1259,7 +1259,7 @@ cLuxUseItemCallback* cLuxMap::GetUseItemCallback(const tString& asItem, const tS
 
 void cLuxMap::AddTimer(const tString& asName, float afTime, const tString& asFunction)
 {
-	cLuxEventTimer *pTimer = hplNew( cLuxEventTimer, ());
+	cLuxEventTimer *pTimer = new cLuxEventTimer();
 	pTimer->msName = asName;
 	pTimer->mfCount = afTime > 0 ? afTime : 0.001f; //Not allow 0 or lower for time!
 	pTimer->msFunction = asFunction;
@@ -1288,7 +1288,7 @@ void cLuxMap::RemoveTimer(const tString& asName)
 				it = mlstTimers.erase(it);
 				msetPausedTimers.erase(pTimer);
 			mmapTimerIntervals.erase(pTimer);
-			hplDelete(pTimer);
+			delete pTimer;
 				
 			}
 			
@@ -1340,7 +1340,7 @@ void cLuxMap::AddDissolveEntity(cMeshEntity *apMeshEntity, float afTime)
 
 	pNewEntity->Stop();
 
-    cLuxDissolveEntity *pDissolveEnt = hplNew(cLuxDissolveEntity, (this));
+    cLuxDissolveEntity *pDissolveEnt = new cLuxDissolveEntity(this);
 	pDissolveEnt->mpEntity = pNewEntity;
 	pDissolveEnt->mfFadeSpeed = 1.0f/afTime;
 	pDissolveEnt->mfAlpha =1;
@@ -1381,7 +1381,7 @@ cLuxLampLightConnection* cLuxMap::AddLampLightConnection(iLuxProp *apProp, iLigh
 	cLuxLampLightConnection *pConnection = GetLampLightConnection(apLight);
 	if(pConnection == NULL)
 	{
-		pConnection = hplNew(cLuxLampLightConnection, (apLight));
+		pConnection = new cLuxLampLightConnection(apLight);
 		mlstLampLightConnections.push_back(pConnection);
 	}
     
@@ -1464,7 +1464,7 @@ void cLuxMap::UpdateToBeDesotroyedEntities(bool abUseCallbacks)
 		STLMapFindAndRemove(m_mapEntitiesByName, pEntity);
 		STLMapFindAndRemove(m_mapEntitiesByID, pEntity);
 
-		hplDelete(pEntity);
+		delete pEntity;
 	}
 
 	mlstToBeDestroyedEntities.clear();
@@ -1507,7 +1507,7 @@ void cLuxMap::UpdateTimers(float afTimeStep)
 			mlstTimers.erase(mlstTimers.begin() + i);
 			msetPausedTimers.erase(pTimer);
 			mmapTimerIntervals.erase(pTimer);
-			hplDelete(pTimer);
+			delete pTimer;
 			
 		}
 		else
@@ -1524,7 +1524,7 @@ void cLuxMap::UpdateTimers(float afTimeStep)
 			it = mlstTimers.erase(it);
 			msetPausedTimers.erase(pTimer);
 			mmapTimerIntervals.erase(pTimer);
-			hplDelete(pTimer);
+			delete pTimer;
 			
 		}
 		else
@@ -1550,7 +1550,7 @@ void cLuxMap::UpdateDissolveEntities(float afTimeStep)
 		if(pEntity->mfAlpha<=0)
 		{
 			it = mlstDissolveEntities.erase(it);
-			hplDelete(pEntity);
+			delete pEntity;
 		}
 		else
 		{

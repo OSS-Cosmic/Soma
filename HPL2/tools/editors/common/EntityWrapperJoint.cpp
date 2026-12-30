@@ -492,7 +492,7 @@ int iEntityWrapperJoint::GetChildBodyID()
 
 cEditorWindowEntityEditBox* iEntityWrapperJoint::CreateEditBox(cEditorEditModeSelect* apEditMode)
 {
-	cEditorWindowEntityEditBox* pWindow = hplNew( cEditorWindowEntityEditBoxJoint,(apEditMode, this));
+	cEditorWindowEntityEditBox* pWindow = new cEditorWindowEntityEditBoxJoint(apEditMode, this);
 
 	return pWindow;
 }
@@ -529,7 +529,7 @@ void iEntityWrapperJoint::Draw(cEditorWindowViewport* apViewport, DebugDraw* apF
 
 cEntityIcon* iEntityWrapperJoint::CreateIcon()
 {
-	return hplNew(cEntityIcon,(this, mpType->GetXmlElementName()));
+	return new cEntityIcon(this, mpType->GetXmlElementName());
 }
 
 //-------------------------------------------------------------------

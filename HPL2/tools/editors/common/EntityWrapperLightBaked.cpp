@@ -13,7 +13,7 @@ cEntityWrapperTypeLightBaked::cEntityWrapperTypeLightBaked() : cEntityWrapperTyp
 
 iEntityWrapperData* cEntityWrapperTypeLightBaked::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataLightBaked,(this));
+	return new cEntityWrapperDataLightBaked(this);
 }
 
 //---------------------------------------------------------------------------
@@ -25,7 +25,7 @@ cEntityWrapperDataLightBaked::cEntityWrapperDataLightBaked(iEntityWrapperType* a
 
 iEntityWrapper* cEntityWrapperDataLightBaked::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperLightBaked,(this));
+	return new cEntityWrapperLightBaked(this);
 }
 
 //---------------------------------------------------------------------------

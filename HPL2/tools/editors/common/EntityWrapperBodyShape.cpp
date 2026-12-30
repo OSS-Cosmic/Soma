@@ -86,7 +86,7 @@ void cEntityWrapperTypeBodyShape::OnSetWorld(iEditorWorld* apWorld)
 
 iEntityWrapperData* cEntityWrapperTypeBodyShape::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataBodyShape,(this));
+	return new cEntityWrapperDataBodyShape(this);
 }
 
 cEntityWrapperDataBodyShape::cEntityWrapperDataBodyShape(iEntityWrapperType* apType) : iEntityWrapperData(apType)
@@ -128,7 +128,7 @@ bool cEntityWrapperDataBodyShape::SaveSpecific(tinyxml2::XMLElement* apElement)
 
 iEntityWrapper* cEntityWrapperDataBodyShape::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperBodyShape,(this));
+	return new cEntityWrapperBodyShape(this);
 }
 
 //---------------------------------------------------------------------------
@@ -276,7 +276,7 @@ void cEntityWrapperBodyShape::SaveToElement(cXmlElement* apElement)
 
 cEditorWindowEntityEditBox* cEntityWrapperBodyShape::CreateEditBox(cEditorEditModeSelect* apEditMode)
 {
-	cEditorWindowEntityEditBox* pEditBox = (cEditorWindowEntityEditBox*)hplNew(cEditorWindowEntityEditBoxBodyShape, (apEditMode, this));
+	cEditorWindowEntityEditBox* pEditBox = (cEditorWindowEntityEditBox*)new cEditorWindowEntityEditBoxBodyShape(apEditMode, this);
 
 	return pEditBox;
 }
@@ -312,7 +312,7 @@ bool cEntityWrapperBodyShape::EntitySpecificFilterCheck(bool abPassAll, bool abP
 
 cEditorWindowEntityEditBoxGroup* cEntityWrapperBodyShape::CreateGroupAllSameTypeEditBox(cEditorEditModeSelect* apEditMode, tEntityWrapperList& alstEntities)
 {
-    return hplNew(cEditorWindowEntityEditBoxGroupShapes,(apEditMode, alstEntities));
+    return new cEditorWindowEntityEditBoxGroupShapes(apEditMode, alstEntities);
 }
 
 //---------------------------------------------------------------------------
@@ -395,7 +395,7 @@ iEngineEntity* cEntityWrapperBodyShape::CreateSpecificEngineEntity()
 		return NULL;
 
 	cEntityWrapperTypeBodyShape* pType = (cEntityWrapperTypeBodyShape*)mpType;
-	cEngineEntityGeneratedMesh* pEnt = hplNew( cEngineEntityGeneratedMesh,(this, pShapeMesh));
+	cEngineEntityGeneratedMesh* pEnt = new cEngineEntityGeneratedMesh(this, pShapeMesh);
 
 	//pEnt->SetCustomMaterial(pType->GetShapeMaterial(0,0));
 
@@ -489,7 +489,7 @@ iEditorAction* cEntityWrapperBodyShape::CreateActionCreateBody()
 iEditorAction* cEntityWrapperBodyShape::CreateActionCreateBodyFromShapes(iEditorWorld* apWorld, const tIntList& alstShapeIDs)
 {
 	cEditorEditModeSelect* pEditMode = (cEditorEditModeSelect*)apWorld->GetEditor()->GetEditMode("Select");
-	cEditorActionCompoundAction* pCompoundAction = hplNew(cEditorActionCompoundAction,("Create Body"));
+	cEditorActionCompoundAction* pCompoundAction = new cEditorActionCompoundAction("Create Body");
 
 	iEntityWrapperType* pType = apWorld->GetEntityTypeByID(eEditorEntityType_Body);
 	iEntityWrapperData* pData = pType->CreateData();
@@ -498,8 +498,8 @@ iEditorAction* cEntityWrapperBodyShape::CreateActionCreateBodyFromShapes(iEditor
 	pData->SetID(lBodyID);
 	pData->SetName(apWorld->GenerateName(pData->GetName()));
 
-	pCompoundAction->AddAction(hplNew(cEditorActionObjectCreate,(apWorld, pData)));
-	pCompoundAction->AddAction(hplNew(cEditorActionBodyAddShapes,(apWorld, lBodyID, alstShapeIDs)));
+	pCompoundAction->AddAction(new cEditorActionObjectCreate(apWorld, pData));
+	pCompoundAction->AddAction(new cEditorActionBodyAddShapes(apWorld, lBodyID, alstShapeIDs));
 	pCompoundAction->AddAction(pEditMode->CreateSelectEntityAction(tIntList(1,lBodyID), eSelectActionType_Select));
 
 	return pCompoundAction;

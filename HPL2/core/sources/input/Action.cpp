@@ -83,27 +83,27 @@ namespace hpl {
 
 	void cAction::AddKey(eKey aKey)
 	{
-		AddSubAction( hplNew(cActionKeyboard, (mpInput,aKey) ));
+		AddSubAction( new cActionKeyboard(mpInput,aKey));
 	}
 	
 	void cAction::AddMouseButton(eMouseButton aButton)
 	{
-		AddSubAction( hplNew(cActionMouseButton, (mpInput,aButton) ));
+		AddSubAction( new cActionMouseButton(mpInput,aButton));
 	}
 
 	void cAction::AddGamepadButton(int alPadIndex, eGamepadButton aButton)
 	{
-		AddSubAction( hplNew(cActionGamepadButton, (mpInput, alPadIndex, aButton)));
+		AddSubAction( new cActionGamepadButton(mpInput, alPadIndex, aButton));
 	}
 	
 	void cAction::AddGamepadAxis(int alPadIndex, eGamepadAxis aAxis, eGamepadAxisRange aRange, float afMinThreshold, float afMaxThreshold)
 	{
-		AddSubAction( hplNew(cActionGamepadAxis, (mpInput, alPadIndex, aAxis, aRange, afMinThreshold, afMaxThreshold)));
+		AddSubAction( new cActionGamepadAxis(mpInput, alPadIndex, aAxis, aRange, afMinThreshold, afMaxThreshold));
 	}
 
 	void cAction::AddGamepadHat(int alPadIndex, eGamepadHat aHat, eGamepadHatState aHatState)
 	{
-		AddSubAction( hplNew(cActionGamepadHat, (mpInput, alPadIndex, aHat, aHatState)));
+		AddSubAction( new cActionGamepadHat(mpInput, alPadIndex, aHat, aHatState));
 	}
 
 	//-----------------------------------------------------------------------

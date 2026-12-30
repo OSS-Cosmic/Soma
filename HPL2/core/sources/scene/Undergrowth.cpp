@@ -1,4 +1,6 @@
 #include "scene/Undergrowth.h"
+#include "graphics/Material.h"
+#include "graphics/Graphics.h"
 
 #include "graphics/Image.h"
 #include "graphics/Mesh.h"
@@ -25,14 +27,6 @@
 #include <sstream>
 
 namespace hpl {
-
-	//-----------------------------------------------------------------------
-
-	static float DisplayToLinear(float afX)
-	{
-		if(afX <= 0.04045f) return cMath::Max(afX, 0.0f) / 12.92f;
-		return std::pow((afX + 0.055f) / 1.055f, 2.4f);
-	}
 
 	//-----------------------------------------------------------------------
 
@@ -71,7 +65,7 @@ namespace hpl {
 		if(!mpMaterial) return false;
 		const tString sDiffuse = HpmNormalizeResourcePath(GetAttributeString(pRoot, "DiffuseTex", ""));
 		if(MaterialDiffuseSolid* pSolid = std::get_if<MaterialDiffuseSolid>(&mpMaterial->Data()))
-			pSolid->m_diffuse = apResources->GetTextureManager()->Create2DImage(sDiffuse, true);
+			pSolid->m_diffuse = apResources->GetTextureManager()->Create2DImage(sDiffuse, true, eTextureType_2D, eTextureUsage_Normal, 0, true);
 		if(!mpMaterial->GetImage(eMaterialTexture_Diffuse))
 		{
 			HPL_Error("Resources", false, "Undergrowth material '%s' has no texture '%s'", asFile.c_str(), sDiffuse.c_str());
@@ -173,6 +167,9 @@ namespace hpl {
 	}
 
 	//-----------------------------------------------------------------------
+
+	cUndergrowth::cUndergrowth(cWorld* apWorld, cGraphics* apGraphics)
+		: mpWorld(apWorld), mpGraphics(apGraphics) {}
 
 	cUndergrowth::~cUndergrowth()
 	{
@@ -335,7 +332,8 @@ namespace hpl {
 				for(int c=0; c<3; ++c)
 				{
 					inst.mvSize[c] = plant.mvSize[c];
-					inst.mvColor[c] = DisplayToLinear(plant.mvColor[c]);
+					// Retail multiplies the authored colour onto the decoded texture as is.
+					inst.mvColor[c] = cMath::Max(plant.mvColor[c], 0.0f);
 					fReach = cMath::Max(fReach, plant.mvSize[c]);
 				}
 				fReach *= cMath::Max(pMaterial->mvMeshMin.Length(), pMaterial->mvMeshMax.Length());

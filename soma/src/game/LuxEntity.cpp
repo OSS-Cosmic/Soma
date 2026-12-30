@@ -76,7 +76,7 @@ iLuxEntity::~iLuxEntity()
 {
 	for(auto* component: mvComponents) delete component;
  mvComponents.clear();
- if(mpScriptComponent){ hplDelete(mpScriptComponent); mpScriptComponent = NULL; }
+ if(mpScriptComponent){ delete mpScriptComponent; mpScriptComponent = NULL; }
 
 	for(size_t i=0; i<mvPreloadedMeshes.size();++i)
 	{
@@ -150,7 +150,7 @@ void iLuxEntity::PostUpdateLogic(float afTimeStep)
 
 void iLuxEntity::SetScriptComponent(cLuxEntityScript *apScript)
 {
-	if(mpScriptComponent && mpScriptComponent != apScript) hplDelete(mpScriptComponent);
+	if(mpScriptComponent && mpScriptComponent != apScript) delete mpScriptComponent;
 	mpScriptComponent = apScript;
 }
 
@@ -259,7 +259,7 @@ void iLuxEntity::SetPlayerLookAtChecks(bool abCenterOfScreen, bool abRayIntersec
 
 void iLuxEntity::AddConnection(const tString& asName, iLuxEntity *apEntity, bool abInvertStateSent, int alStatesUsed, const tString &asCallbackFunc)
 {
-	cLuxEntityConnection *pConnection = hplNew(cLuxEntityConnection, (asName, apEntity,abInvertStateSent, alStatesUsed, asCallbackFunc));
+	cLuxEntityConnection *pConnection = new cLuxEntityConnection(asName, apEntity,abInvertStateSent, alStatesUsed, asCallbackFunc);
 
 	mvConnections.push_back(pConnection);
 }
@@ -745,14 +745,14 @@ void iLuxEntity::SetupSaveData(iLuxEntity_SaveData *apSaveData)
 	mvConnections.resize(apSaveData->mvConnections.size());
 	for(size_t i=0; i<apSaveData->mvConnections.size();++i)
 	{
-		mvConnections[i] = hplNew( cLuxEntityConnection, () );
+		mvConnections[i] = new cLuxEntityConnection();
 		apSaveData->mvConnections[i].ToConnection(mvConnections[i], mpMap);
 	}
 
 	DestroyCollideCallbacks();
 	for(cLuxCollideCallback_SaveData& saveCallback : apSaveData->mlstCollideCallbacks)
 	{
-		cLuxCollideCallback *pCallback = hplNew(cLuxCollideCallback, ());
+		cLuxCollideCallback *pCallback = new cLuxCollideCallback();
 		
 		saveCallback.ToCallback(mpMap, this, pCallback);
 		mlstCollideCallbacks.push_back(pCallback);

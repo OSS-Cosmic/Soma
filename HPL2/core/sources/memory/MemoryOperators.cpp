@@ -1,5 +1,4 @@
 #ifdef MEMORY_MANAGER_ACTIVE
-#include "system/MemoryManagerBridge.h"
 #include "mmgr.h"
 #include <cstddef>
 #include <new>
@@ -14,13 +13,8 @@ constexpr std::size_t defaultNewAlignment() noexcept {
 }
 
 void *allocate(std::size_t size, std::size_t alignment, unsigned int type) {
-	hpl::memory::AllocationSite site = { nullptr, nullptr, 0 };
-	const bool explicitSite = hpl::memory::ConsumeAllocationSite(site);
 	for (;;) {
-		if (void *p = mmgrAllocator(site.file, site.line, site.function, type, alignment, size)) {
-			if (explicitSite) hpl::memory::NoteExplicitAllocation();
-			return p;
-		}
+		if (void *p = mmgrAllocator(nullptr, 0, nullptr, type, alignment, size)) return p;
 		std::new_handler handler = std::get_new_handler();
 		if (!handler) throw std::bad_alloc();
 		handler();

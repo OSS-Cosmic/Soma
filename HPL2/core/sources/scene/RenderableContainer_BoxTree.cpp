@@ -69,13 +69,13 @@ namespace hpl {
 		mfMinForceIntersectionRelativeSize = 0.8f;
 
 		//Create the root
-		mpRoot = hplNew( cRCNode_BoxTree, ());
+		mpRoot = new cRCNode_BoxTree();
 		mpRoot->mpParent = NULL;
 	}
 
 	cRenderableContainer_BoxTree::~cRenderableContainer_BoxTree()
 	{
-		if(mpRoot) hplDelete(mpRoot);
+		if(mpRoot) delete mpRoot;
 	}
 
 	//-----------------------------------------------------------------------
@@ -110,8 +110,8 @@ namespace hpl {
 	void cRenderableContainer_BoxTree::Compile()
 	{
 		//Create root (delete first if needed)
-		if(mpRoot) hplDelete(mpRoot);
-		mpRoot = hplNew( cRCNode_BoxTree, ());
+		if(mpRoot) delete mpRoot;
+		mpRoot = new cRCNode_BoxTree();
 		mpRoot->mpParent = NULL;
 
 		//Set up temp root node.
@@ -166,7 +166,7 @@ namespace hpl {
 	{
 		if(apChildNode) return apChildNode;
 
-        apChildNode = hplNew( cBoxTreeTempNode,(apParentNode) );
+        apChildNode = new cBoxTreeTempNode(apParentNode);
 		apParentNode->mlstChildren.push_back(apChildNode);
 
 		return apChildNode;
@@ -649,7 +649,7 @@ namespace hpl {
 	   for(; childIt != apTempNode->mlstChildren.end(); ++childIt)
 	   {
 			cBoxTreeTempNode *pTempChildNode = *childIt;
-			cRCNode_BoxTree *pChildNode = hplNew(cRCNode_BoxTree, () );
+			cRCNode_BoxTree *pChildNode = new cRCNode_BoxTree();
             pChildNode->mpParent = apNode;
 			apNode->mlstChildNodes.push_back(pChildNode);
 			

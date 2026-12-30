@@ -63,9 +63,9 @@ cLuxSaveHandlerThreadClass::~cLuxSaveHandlerThreadClass()
 	if(IsRunning())
 	{
 		mpThread->Stop();
-		hplDelete(mpThread);
+		delete mpThread;
 	}
-	hplDelete(mpSaveMutex);
+	delete mpSaveMutex;
 }
 
 //-----------------------------------------------------------------------
@@ -138,7 +138,7 @@ void cLuxSaveHandlerThreadClass::ProcessPendingSaves()
 
 			cSerializeClass::SaveToFile(pData,sFile,"SaveGame");
 
-			hplDelete(pData);
+			delete pData;
 		}
 	}
 	pMutex->Unlock();
@@ -172,7 +172,7 @@ cLuxSaveHandler::cLuxSaveHandler() : iLuxUpdateable("LuxSaveHandler")
 
 cLuxSaveHandler::~cLuxSaveHandler()
 {
-	if(mpLoadData) hplDelete(mpLoadData);
+	if(mpLoadData) delete mpLoadData;
 }
 
 //-----------------------------------------------------------------------
@@ -243,7 +243,7 @@ void cLuxSaveHandler::DelayedSaveGameToFile(const tWString& asFile, bool abSaveA
 void cLuxSaveHandler::DelayedLoadGameFromFile(const tWString& asFile, const tString& asCallbackObject, const tString& asCallbackFunc,
 											  bool abWaitAfterHeader, bool abWaitAfterLoad)
 {
-	if(mpLoadData) hplDelete(mpLoadData);
+	if(mpLoadData) delete mpLoadData;
 	mpLoadData = NULL;
 	mLoadPhase = eLoadPhase_Header;
 	msLoadFile = asFile;
@@ -271,13 +271,13 @@ void cLuxSaveHandler::UpdateDelayedLoad()
 	{
 		const tWString sPath = Interface<cLuxBase>::Get()->msProfileSavePath + msLoadFile;
 		HPL_Info("Game", "-------- BEGIN LOAD FROM %s ---------", cString::To8Char(sPath).c_str());
-		mpLoadData = hplNew(cLuxSaveGame_SaveData, ());
+		mpLoadData = new cLuxSaveGame_SaveData();
 		const bool bExists = cPlatform::FileExists(sPath);
 		if(bExists==false || cSerializeClass::LoadFromFile(mpLoadData, sPath)==false)
 		{
 			HPL_Error("Game", false, "Could not load save game from '%s'! Save file is missing or corrupt", cString::To8Char(sPath).c_str());
 			msLoadError = bExists ? "Corrupt" : "NoFile";
-			hplDelete(mpLoadData);
+			delete mpLoadData;
 			mpLoadData = NULL;
 			mLoadPhase = eLoadPhase_None;
 			Interface<cLuxBase>::Get()->SetGamePaused(false);
@@ -291,7 +291,7 @@ void cLuxSaveHandler::UpdateDelayedLoad()
 	{
 		if(mbWaitAfterHeader) return;
 		const bool bLoaded = LoadSaveGameData(mpLoadData);
-		hplDelete(mpLoadData);
+		delete mpLoadData;
 		mpLoadData = NULL;
 		HPL_Info("Game", "-------- END LOAD ---------");
 		if(bLoaded==false)
@@ -391,7 +391,7 @@ void cLuxSaveHandler::SaveGameToFile(const tWString& asFile, bool abSaveSnapshot
 	{
 		pData->mpSavedMaps = Interface<cLuxBase>::Get()->mpMapHandler->GetSavedMapCollection();
 		cSerializeClass::SaveToFile(pData,asFile,"SaveGame");
-		hplDelete(pData);
+		delete pData;
 	}
 
 	HPL_Info("Game", "-------- END SAVE (%lu ms) ---------", cPlatform::GetApplicationTime() - lStartTime);
@@ -404,7 +404,7 @@ bool cLuxSaveHandler::LoadGameFromFile(const tWString& asFile)
 {
 	HPL_Info("Game", "-------- BEGIN LOAD FROM %s ---------", cString::To8Char(asFile).c_str());
 
-	cLuxSaveGame_SaveData * pSaveGame = hplNew(cLuxSaveGame_SaveData, ());
+	cLuxSaveGame_SaveData * pSaveGame = new cLuxSaveGame_SaveData();
 
 	//cSerializeClass::SetLog(true);
 	bool bSaveIsLoaded = cSerializeClass::LoadFromFile(pSaveGame,asFile);
@@ -412,7 +412,7 @@ bool cLuxSaveHandler::LoadGameFromFile(const tWString& asFile)
 
 	if(bSaveIsLoaded==false)
 	{
-		hplDelete(pSaveGame);
+		delete pSaveGame;
 		HPL_Error("Game", false, "Could not load save game from '%s'! Save file is missing or corrupt", cString::To8Char(asFile).c_str());
 		HPL_Info("Game", "-------- END LOAD ---------");
 		return false;
@@ -420,7 +420,7 @@ bool cLuxSaveHandler::LoadGameFromFile(const tWString& asFile)
 	
 	const bool bLoaded = LoadSaveGameData(pSaveGame);
 
-	hplDelete(pSaveGame);
+	delete pSaveGame;
 
 	HPL_Info("Game", "-------- END LOAD ---------");
 	return bLoaded;
@@ -522,7 +522,7 @@ bool cLuxSaveHandler::HardModeSave()
 
 cLuxSaveGame_SaveData *cLuxSaveHandler::CreateSaveGameData()
 {
-	cLuxSaveGame_SaveData *pSave = hplNew(cLuxSaveGame_SaveData, ());
+	cLuxSaveGame_SaveData *pSave = new cLuxSaveGame_SaveData();
 
 	/////////////////////
 	// HARDMODE

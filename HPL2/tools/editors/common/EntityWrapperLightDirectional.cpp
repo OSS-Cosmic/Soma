@@ -74,7 +74,7 @@ cEntityWrapperTypeLightDirectional::cEntityWrapperTypeLightDirectional() : iEnti
 
 iEntityWrapperData* cEntityWrapperTypeLightDirectional::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataLightDirectional,(this));
+	return new cEntityWrapperDataLightDirectional(this);
 }
 
 //---------------------------------------------------------------------------
@@ -91,7 +91,7 @@ cEntityWrapperDataLightDirectional::cEntityWrapperDataLightDirectional(iEntityWr
 
 iEntityWrapper* cEntityWrapperDataLightDirectional::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperLightDirectional,(this));
+	return new cEntityWrapperLightDirectional(this);
 }
 
 //---------------------------------------------------------------------------
@@ -202,7 +202,7 @@ void cEntityWrapperLightDirectional::DrawLightTypeSpecific(cEditorWindowViewport
 
 iEngineEntity* cEntityWrapperLightDirectional::CreateSpecificEngineEntity()
 {
-	return hplNew(cIconEntityLightDirectional,(this));
+	return new cIconEntityLightDirectional(this);
 }
 
 //---------------------------------------------------------------------------

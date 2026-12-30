@@ -87,7 +87,7 @@ iEntityWrapper* cEntityWrapperDataStaticObject::CreateSpecificEntity()
 	if(lFileIndex!=lFileIndexForCurrentFile)
 		SetInt(eStaticObjectInt_FileIndex, lFileIndexForCurrentFile);
 
-	return hplNew(cEntityWrapperStaticObject,(this));
+	return new cEntityWrapperStaticObject(this);
 }
 
 //---------------------------------------------------------------------------
@@ -274,7 +274,7 @@ void cEntityWrapperStaticObject::SetFilename(const tString& asX)
 
 cEditorWindowEntityEditBox* cEntityWrapperStaticObject::CreateEditBox( cEditorEditModeSelect* apEditMode)
 {
-	cEditorWindowEntityEditBox* pEditBox = hplNew(cEditorWindowEntityEditBoxStaticObject,(apEditMode,this));
+	cEditorWindowEntityEditBox* pEditBox = new cEditorWindowEntityEditBoxStaticObject(apEditMode,this);
 
 	return pEditBox;
 }
@@ -302,7 +302,7 @@ iEngineEntity* cEntityWrapperStaticObject::CreateSpecificEngineEntity()
 			HPL_Info("Editor", "Error creating Entity named %s, ID %d", msName.c_str(), mlID);
 	}
 
-	return hplNew(cEngineEntityLoadedMesh,(this, msFilename));
+	return new cEngineEntityLoadedMesh(this, msFilename);
 }
 
 //---------------------------------------------------------------------------

@@ -23,7 +23,7 @@
 
 #include "math/MathTypes.h"
 #include "resources/MeshLoader.h"
-#include "graphics/VertexBuffer.h"
+#include "graphics/GraphicsTypes.h"
 #include "physics/PhysicsJoint.h"
 #include "system/MemoryManager.h"
 
@@ -33,6 +33,7 @@ namespace hpl {
 
 	class cMesh;
 	class cNode3D;
+	class cBoundingVolume;
 	class cVertexBuffer;
 	class cBone;
 	class cAnimation;
@@ -373,7 +374,7 @@ namespace hpl {
 
 		cColladaNode* CreateChild()
 		{
-			cColladaNode *pNode = hplNew( cColladaNode, () );
+			cColladaNode *pNode = new cColladaNode();
 			mlstChildren.push_back(pNode);
 			pNode->pParent = this;
 			return pNode;

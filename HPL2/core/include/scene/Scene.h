@@ -31,8 +31,7 @@
 #include "engine/Updateable.h"
 #include "scene/Camera.h"
 
-#include "resources/MeshLoader.h"
-#include "graphics/Renderer.h"
+#include "resources/ResourcesTypes.h"
 
 namespace hpl {
 

@@ -40,14 +40,14 @@
 cEditorEditModeAreas::cEditorEditModeAreas(iEditorBase* apEditor,
 										   iEditorWorld* apEditorWorld) : iEditorEditModeObjectCreator(apEditor, "Areas", apEditorWorld)
 {
-	mpBoxCreator = hplNew(cBoxCreator,(this));
+	mpBoxCreator = new cBoxCreator(this);
 }
 
 //-----------------------------------------------------------------
 
 cEditorEditModeAreas::~cEditorEditModeAreas()
 {
-	hplDelete(mpBoxCreator);
+	delete mpBoxCreator;
 }
 
 //-----------------------------------------------------------------
@@ -108,7 +108,7 @@ void cEditorEditModeAreas::DrawPostGrid(cEditorWindowViewport* apViewport, Debug
 
 iEditorWindow* cEditorEditModeAreas::CreateSpecificWindow()
 {
-	return hplNew(cEditorWindowAreas,(this));
+	return new cEditorWindowAreas(this);
 }
 
 //-----------------------------------------------------------------
@@ -134,7 +134,7 @@ void cEditorEditModeAreas::CreateTypes()
 	{
 		// Area types do not have subtypes.
 		cEditorUserClassSubType* pType = pDef->GetType(i)->GetSubType(0);
-		mvTypes.push_back(hplNew(cEntityWrapperTypeArea, (pType)));
+		mvTypes.push_back(new cEntityWrapperTypeArea(pType));
 	}
 }
 

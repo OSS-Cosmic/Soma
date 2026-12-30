@@ -55,10 +55,10 @@ iEditorWorld::iEditorWorld(iEditorBase* apEditor, const tString& asElementName)
 	mpWorld = mpEditor->GetEngine()->GetScene()->CreateWorld("Level");
 	mpWorld->SetSkyBoxActive(true);
 
-	mpPicker = hplNew(cEntityPicker,(this));
-	mpSurfacePicker = hplNew(cSurfacePicker,(this));
+	mpPicker = new cEntityPicker(this);
+	mpSurfacePicker = new cSurfacePicker(this);
 
-	mpFileWatcher = hplNew(cEditorFileWatcher,());
+	mpFileWatcher = new cEditorFileWatcher();
 	mFileReloadHandler.Connect(mpFileWatcher->OnReloadEntities());
 
 	// Prefab-definition changes are delivered per-instance now: each placed
@@ -89,13 +89,13 @@ iEditorWorld::~iEditorWorld()
 {
 	ClearEntities();
 
-	hplDelete(mpFileWatcher);
+	delete mpFileWatcher;
 	mpFileWatcher = NULL;
 
 	STLDeleteAll(mlstEntityTypes);
 
-	hplDelete(mpPicker);
-	hplDelete(mpSurfacePicker);
+	delete mpPicker;
+	delete mpSurfacePicker;
 
 	mpEditor->GetEngine()->GetScene()->DestroyWorld(mpWorld);
 }
@@ -425,7 +425,7 @@ void iEditorWorld::ReloadEntities(const std::set<int>& asetIDs)
 		// RegisterFileWatches() unregisters first, so this is a clean re-sync.
 		pEnt->RegisterFileWatches();
 
-		hplDelete(pData);
+		delete pData;
 	}
 
 	HPL_Info("Editor", "[FileWatch] reloaded %d entit%s from disk",
@@ -1094,7 +1094,7 @@ bool iEditorWorld::GetTypeActive(int alTypeID)
 
 cEditorClipPlane* iEditorWorld::AddClipPlane()
 {
-	cEditorClipPlane* pPlane = hplNew(cEditorClipPlane,(this));
+	cEditorClipPlane* pPlane = new cEditorClipPlane(this);
 	mvClipPlanes.push_back(pPlane);
 
 	SetClipPlanesUpdated();
@@ -1113,7 +1113,7 @@ void iEditorWorld::RemoveClipPlane(cEditorClipPlane* apPlane, bool abDestroy)
 		{
 			mvClipPlanes.erase(it);
 			if(abDestroy)
-				hplDelete(*it);
+				delete (*it);
 
 			break;
 		}
@@ -1701,7 +1701,7 @@ void iEditorWorld::DestroyEntityWrapper(iEntityWrapper* apEntity, bool abRemoveF
 	if(abRemoveFromWorld) RemoveObject(apEntity);
 
     apEntity->OnDestroy();	
-	hplDelete(apEntity);
+	delete apEntity;
 }
 
 //----------------------------------------------------------------------------

@@ -217,7 +217,7 @@ void cModelEditorWindowUserSettings::PopulateVarList()
 	cEditorClassInstance* pClass = pEntity->GetClass();
 
 	if(mpInputPanel)
-		hplDelete(mpInputPanel);
+		delete mpInputPanel;
 
 	if(pClass)
 	{

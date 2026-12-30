@@ -446,7 +446,7 @@ cLuxPostEffectHandler::cLuxPostEffectHandler() : iLuxUpdateable("LuxPostEffectHa
 
 	///////////////////////
 	// Create post effects
-	mpInsanity = hplNew(cLuxPostEffect_Insanity, (pGraphics, pResources) );
+	mpInsanity = new cLuxPostEffect_Insanity(pGraphics, pResources);
 	AddEffect(mpInsanity, 25);
 	mpInsanity->SetActive(true);
 }

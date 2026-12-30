@@ -450,6 +450,10 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
     return (v && v[0] == '0') ? 0u : 1u;
   }();
   constants.adaptive = adaptive;
+  const cColor skyLight = inputs.world->GetSkyBoxLightScale();
+  constants.skyLightR = skyLight.r;
+  constants.skyLightG = skyLight.g;
+  constants.skyLightB = skyLight.b;
   const bool reuse =
       !inputs.reset && targets.constantsSnapshot.screenWidth == width &&
       targets.constantsSnapshot.screenHeight == height &&

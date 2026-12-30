@@ -55,7 +55,7 @@ namespace hpl {
 		{
 			cBone *pBone = *it;
 			
-			hplDelete( pBone );
+			delete pBone;
 		}
 	}
 
@@ -69,7 +69,7 @@ namespace hpl {
 	
 	cBone* cBone::CreateChildBone(const tString &asName,const tString &asId)
 	{
-		cBone *pBone = hplNew(cBone,(asName,asId, mpSkeleton) );
+		cBone *pBone = new cBone(asName,asId, mpSkeleton);
 		pBone->mpParent = this;
 		
 		mlstChildren.push_back(pBone);

@@ -144,7 +144,7 @@ namespace hpl {
 												const float *apTexArray, int alTexStride,
 												int alVtxNum)
 	{
-		Vectors::Vec3f* vPosVec = hplNewArray( Vectors::Vec3f, alVtxNum );
+		Vectors::Vec3f* vPosVec = new Vectors::Vec3f[alVtxNum];
 
 		for(int i=0; i<alVtxNum; ++i)
 		{
@@ -164,7 +164,7 @@ namespace hpl {
 								NULL,true,true);
 		mShapeID = hShapeID;
 
-		hplDeleteArray(vPosVec);
+		delete[] vPosVec;
 	}
 
 	//-----------------------------------------------------------------------

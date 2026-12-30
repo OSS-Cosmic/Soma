@@ -4,66 +4,6 @@
         <RemoveAttr Name="ModStamp" />
         <RemoveAttr Name="TriCount" />
     </Modify>
-    <Remove Category="Shapes" ID="15" Name="ShapeBox_1" />
-    <Add Category="Shapes">
-        <BodyShape Name="ShapeBox_1" WorldPos="-1.19209e-07 0.118839 -4.76837e-07" Rotation="0 0 0" Scale="3.75 0.125 4" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.00122511 -1.8249 -0.588135" RelativeRotation="0 -0 0" RelativeScale="3.75 0.125 4" />
-    </Add>
-    <Remove Category="Shapes" ID="16" Name="ShapeBox_2" />
-    <Add Category="Shapes">
-        <BodyShape Name="ShapeBox_2" WorldPos="-1.19209e-07 3.91319 -4.76837e-07" Rotation="0 0 0" Scale="3.75 0.125 4" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.00122511 1.96945 -0.588135" RelativeRotation="0 -0 0" RelativeScale="3.75 0.125 4" />
-    </Add>
-    <Remove Category="Shapes" ID="17" Name="ShapeBox_3" />
-    <Add Category="Shapes">
-        <BodyShape Name="ShapeBox_3" WorldPos="-1.19209e-07 2 -1.91959" Rotation="1.5708 -0 0" Scale="4 0.15 4" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.00122511 0.0562563 -2.50773" RelativeRotation="1.5708 -0 0" RelativeScale="4 0.15 4" />
-    </Add>
-    <Remove Category="Shapes" ID="18" Name="ShapeBox_4" />
-    <Add Category="Shapes">
-        <BodyShape Name="ShapeBox_4" WorldPos="1.92753 2 0.0467288" Rotation="1.57079 1.5708 -2.53518e-06" Scale="3.75 0.15 4" ShapeType="Box" Tag="" Active="true" RelativeTranslation="1.92631 0.0562563 -0.541406" RelativeRotation="1.57079 1.5708 -2.53518e-06" RelativeScale="3.75 0.15 4" />
-    </Add>
-    <Remove Category="Shapes" ID="19" Name="ShapeBox_5" />
-    <Add Category="Shapes">
-        <BodyShape Name="ShapeBox_5" WorldPos="-1.92508 2 0.0467288" Rotation="1.57079 1.5708 -2.53518e-06" Scale="3.75 0.15 4" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-1.92631 0.0562563 -0.541406" RelativeRotation="1.57079 1.5708 -2.53518e-06" RelativeScale="3.75 0.15 4" />
-    </Add>
-    <Remove Category="Shapes" ID="20" Name="ShapeBox_6" />
-    <Add Category="Shapes">
-        <BodyShape Name="ShapeBox_6" WorldPos="1 2 1.92206" Rotation="1.5708 -0 0" Scale="2 0.15 4" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.998775 0.0562563 1.33393" RelativeRotation="1.5708 -0 0" RelativeScale="2 0.15 4" />
-    </Add>
-    <Remove Category="Shapes" ID="21" Name="ShapeBox_7" />
-    <Add Category="Shapes">
-        <BodyShape Name="ShapeBox_7" WorldPos="-0.746087 0.171093 2.87874" Rotation="0.523599 -0 0" Scale="1.75 0.15 1" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.747312 -1.77265 2.29061" RelativeRotation="0.523599 -0 0" RelativeScale="1.75 0.15 1" />
-    </Add>
-    <Remove Category="Shapes" ID="22" Name="ShapeBox_8" />
-    <Add Category="Shapes">
-        <BodyShape Name="ShapeBox_8" WorldPos="-0.746087 0.410153 2.23277" Rotation="3.32895e-08 -0 0" Scale="1.75 0.15 0.5" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.747312 -1.53359 1.64463" RelativeRotation="3.32895e-08 -0 0" RelativeScale="1.75 0.15 0.5" />
-    </Add>
-    <Remove Category="Shapes" ID="23" Name="ShapeBox_9" />
-    <Add Category="Shapes">
-        <BodyShape Name="ShapeBox_9" WorldPos="0.0306483 0.237216 2.49981" Rotation="0 -0 -1.5708" Scale="0.5 0.2 1" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.0294233 -1.70653 1.91167" RelativeRotation="0 -0 -1.5708" RelativeScale="0.5 0.2 1" />
-    </Add>
-    <Remove Category="Shapes" ID="24" Name="ShapeBox_10" />
-    <Add Category="Shapes">
-        <BodyShape Name="ShapeBox_10" WorldPos="-1.50091 0.237216 2.49981" Rotation="0 -0 -1.5708" Scale="0.5 0.2 1" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-1.50214 -1.70653 1.91167" RelativeRotation="0 -0 -1.5708" RelativeScale="0.5 0.2 1" />
-    </Add>
-    <Remove Category="Shapes" ID="25" Name="ShapeBox_11" />
-    <Add Category="Shapes">
-        <BodyShape Name="ShapeBox_11" WorldPos="-1.67561 -0.0103002 3.09586" Rotation="0.461453 -0.256881 0.472353" Scale="0.25 0.15 0.5" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-1.67684 -1.95404 2.50773" RelativeRotation="0.461453 -0.256881 0.472353" RelativeScale="0.25 0.15 0.5" />
-    </Add>
-    <Remove Category="Shapes" ID="26" Name="ShapeBox_12" />
-    <Add Category="Shapes">
-        <BodyShape Name="ShapeBox_12" WorldPos="0.175608 -0.0257025 3.09586" Rotation="0.407663 0.338266 -0.655194" Scale="0.25 0.15 0.5" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0.174383 -1.96945 2.50773" RelativeRotation="0.407663 0.338266 -0.655194" RelativeScale="0.25 0.15 0.5" />
-    </Add>
-    <Remove Category="Shapes" ID="28" Name="ShapeBox_13" />
-    <Add Category="Shapes">
-        <BodyShape Name="ShapeBox_13" WorldPos="-1.75 2 1.92206" Rotation="1.5708 -0 0" Scale="0.5 0.15 4" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-1.75122 0.0562563 1.33393" RelativeRotation="1.5708 -0 0" RelativeScale="0.5 0.15 4" />
-    </Add>
-    <Remove Category="Shapes" ID="29" Name="ShapeBox_14" />
-    <Add Category="Shapes">
-        <BodyShape Name="ShapeBox_14" WorldPos="-0.75 0.25 1.92206" Rotation="1.5708 -0 0" Scale="1.5 0.15 0.5" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.751225 -1.69374 1.33393" RelativeRotation="1.5708 -0 0" RelativeScale="1.5 0.15 0.5" />
-    </Add>
-    <Remove Category="Shapes" ID="30" Name="ShapeBox_15" />
-    <Add Category="Shapes">
-        <BodyShape Name="ShapeBox_15" WorldPos="-0.75 3.5709 1.92206" Rotation="1.5708 -0 0" Scale="1.5 0.15 0.75" ShapeType="Box" Tag="" Active="true" RelativeTranslation="-0.751225 1.62716 1.33393" RelativeRotation="1.5708 -0 0" RelativeScale="1.5 0.15 0.75" />
-    </Add>
     <Modify Category="Bodies" ID="31" Name="Body_1">
         <SetAttr Active="true" Tag="" />
         <RemoveAttr Name="BlocksLight" />

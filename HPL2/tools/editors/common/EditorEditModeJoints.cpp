@@ -67,17 +67,17 @@ cEditorEditModeJoints::cEditorEditModeJoints(iEditorBase* apEditor,
 
 iEditorWindow* cEditorEditModeJoints::CreateSpecificWindow()
 {
-	return hplNew(cEditorWindowJoints,(this));
+	return new cEditorWindowJoints(this);
 }
 
 //-----------------------------------------------------------------
 
 void cEditorEditModeJoints::CreateTypes()
 {
-	mvTypes.push_back(hplNew(cEntityWrapperTypeJointBall,()));
-	mvTypes.push_back(hplNew(cEntityWrapperTypeJointHinge,()));
-	mvTypes.push_back(hplNew(cEntityWrapperTypeJointScrew,()));
-	mvTypes.push_back(hplNew(cEntityWrapperTypeJointSlider,()));
+	mvTypes.push_back(new cEntityWrapperTypeJointBall());
+	mvTypes.push_back(new cEntityWrapperTypeJointHinge());
+	mvTypes.push_back(new cEntityWrapperTypeJointScrew());
+	mvTypes.push_back(new cEntityWrapperTypeJointSlider());
 }
 
 //-----------------------------------------------------------------

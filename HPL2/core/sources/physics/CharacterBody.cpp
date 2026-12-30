@@ -299,9 +299,9 @@ iCharacterBody::iCharacterBody(const tString &asName, iPhysicsWorld *apWorld,
 
   /////////////////////////////
   // Create callbacks
-  mpCollideGravityCallback = hplNew(cCharacterBodyCollideGravity, (this));
-  mpCollidePushCallback = hplNew(cCharacterBodyCollidePush, (this));
-  mpRayCallback = hplNew(cCharacterBodyRay, ());
+  mpCollideGravityCallback = new cCharacterBodyCollideGravity(this);
+  mpCollidePushCallback = new cCharacterBodyCollidePush(this);
+  mpRayCallback = new cCharacterBodyRay();
 
   /////////////////////////////
   // Set up properties
@@ -434,9 +434,9 @@ iCharacterBody::~iCharacterBody() {
   for (size_t i = 0; i < mvBodies.size(); i++)
     mpWorld->DestroyBody(mvBodies[i]);
 
-  hplDelete(mpCollideGravityCallback);
-  hplDelete(mpCollidePushCallback);
-  hplDelete(mpRayCallback);
+  delete mpCollideGravityCallback;
+  delete mpCollidePushCallback;
+  delete mpRayCallback;
 }
 
 //-----------------------------------------------------------------------

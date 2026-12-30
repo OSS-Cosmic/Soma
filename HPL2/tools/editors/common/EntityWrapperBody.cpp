@@ -60,7 +60,7 @@ cEntityWrapperTypeBody::cEntityWrapperTypeBody() : iEntityWrapperTypeAggregate(e
 
 iEntityWrapperData* cEntityWrapperTypeBody::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataBody,(this));
+	return new cEntityWrapperDataBody(this);
 }
 
 //---------------------------------------------------------------------------
@@ -143,7 +143,7 @@ void cEntityWrapperDataBody::CopyToEntity(iEntityWrapper* apEnt, int alCopyStep)
 
 iEntityWrapper* cEntityWrapperDataBody::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperBody,(this));
+	return new cEntityWrapperBody(this);
 }
 
 //---------------------------------------------------------------------------
@@ -344,7 +344,7 @@ void cEntityWrapperBody::Draw(	cEditorWindowViewport* apViewport, DebugDraw* apF
 
 cEditorWindowEntityEditBox* cEntityWrapperBody::CreateEditBox(cEditorEditModeSelect* apEditMode)
 {
-	cEditorWindowEntityEditBox* pEditBox = (cEditorWindowEntityEditBox*)hplNew(cEditorWindowEntityEditBoxBody, (apEditMode, this));
+	cEditorWindowEntityEditBox* pEditBox = (cEditorWindowEntityEditBox*)new cEditorWindowEntityEditBoxBody(apEditMode, this);
 
 	return pEditBox;
 }

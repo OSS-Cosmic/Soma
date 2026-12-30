@@ -79,9 +79,8 @@ cFrameTexture::CreateCustomImage(const cVector2l &avPixelPos,
                                   (float)avPixelSize.y / (float)vSourceSize.y);
 
   cFrameSubImage *pImage =
-      hplNew(cFrameSubImage,
-             ("", _W(""), this, NULL, cRect2l(avPixelPos, avPixelSize),
-              cVector2l(vSourceSize.x, vSourceSize.y), mlHandle, NULL));
+      new cFrameSubImage("", _W(""), this, NULL, cRect2l(avPixelPos, avPixelSize),
+              cVector2l(vSourceSize.x, vSourceSize.y), mlHandle, NULL);
 
   pImage->AddReference();
 

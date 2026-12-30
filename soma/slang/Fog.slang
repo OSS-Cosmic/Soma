@@ -36,7 +36,7 @@ void compositeFog(inout FogResult r, float3 absorption, float3 scatter, float co
 float3 fogSky(float3 rayDir)
 {
     float3 texel = sampleEnvironmentCube(gPerFrame.fogCubeIndex, rayDir, 0.0f).rgb;
-    return sRGBToLinear(max(texel * gPerFrame.skyBoxColor.rgb, 0.0f));
+    return sRGBToLinear(max(texel, 0.0f)) * gPerFrame.skyBoxColor.rgb;
 }
 
 // Retail draws the noise in the fog pass only, not on transparent surfaces.

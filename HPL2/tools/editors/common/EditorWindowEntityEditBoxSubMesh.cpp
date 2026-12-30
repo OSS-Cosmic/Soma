@@ -104,7 +104,7 @@ bool cEditorWindowEntityEditBoxSubMesh::WindowSpecificInputCallback(iEditorInput
 	if(apInput==mpInpMaterial)
 	{
 		pAction = mpEntity->CreateSetPropertyActionString(eSubMeshStr_Material, cString::To8Char(mpInpMaterial->GetValue()));
-		//pAction = hplNew(cEditorActionSubMeshSetStringProperty,(lID, pWorld, eSubMeshStringProperty_Material, cString::To8Char(mpInpMaterial->GetValue())));
+		//pAction = new cEditorActionSubMeshSetStringProperty(lID, pWorld, eSubMeshStringProperty_Material, cString::To8Char(mpInpMaterial->GetValue()));
 	}
 
 	mpEditor->AddAction(pAction);

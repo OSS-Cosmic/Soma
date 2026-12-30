@@ -85,7 +85,7 @@ public:
 		AddString(eStaticObjectStr_Filename, "Filename", "", ePropCopyStep_PreEnt, false);
 	}
 
-	iEntityWrapperData* CreateSpecificData() { return hplNew(cEntityWrapperDataStaticObject,(this)); }
+	iEntityWrapperData* CreateSpecificData() { return new cEntityWrapperDataStaticObject(this); }
 };
 
 //---------------------------------------------------------------

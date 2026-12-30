@@ -344,7 +344,7 @@ namespace hpl {
 
 	iFileWatcher* cPlatform::CreateFileWatcher()
 	{
-		return hplNew(cFileWatcherFSEvents, ());
+		return new cFileWatcherFSEvents();
 	}
 
 }

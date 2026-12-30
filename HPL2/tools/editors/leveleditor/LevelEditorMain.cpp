@@ -39,16 +39,15 @@ using namespace hpl;
 
 int hplMain(const tString& asCommandLine)
 {
-	//cMemoryManager::SetLogCreation(true);
 
-	cLevelEditor* pEditor = hplNew(cLevelEditor, ());
+	cLevelEditor* pEditor = new cLevelEditor();
 
 
 	pEditor->Init(NULL, "LevelEditor", GetBuildID_LevelEditor());
 
 	pEditor->Run();
 
-	hplDelete(pEditor);
+	delete pEditor;
 	cMemoryManager::LogResults();
 
 	return 0;

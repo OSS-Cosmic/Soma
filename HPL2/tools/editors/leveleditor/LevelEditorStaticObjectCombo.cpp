@@ -173,11 +173,11 @@ iEditorAction* cLevelEditorStaticObjectCombo::CreateActionAddObject(iEntityWrapp
 		return NULL;
 
 
-	iEditorAction* pAction = hplNew(cLevelEditorActionAddObjectToCombo, (mpWorld, this,(cEntityWrapperStaticObject*)  apObj));
+	iEditorAction* pAction = new cLevelEditorActionAddObjectToCombo(mpWorld, this,(cEntityWrapperStaticObject*)  apObj);
 
 	if(pAction->IsValidAction()==false)
 	{
-		hplDelete(pAction);
+		delete pAction;
 		pAction = NULL;
 	}
 
@@ -193,11 +193,11 @@ iEditorAction* cLevelEditorStaticObjectCombo::CreateActionRemoveObject(iEntityWr
 		return NULL;
 
 
-	iEditorAction* pAction = hplNew(cLevelEditorActionRemoveObjectFromCombo, (mpWorld, this, (cEntityWrapperStaticObject*) apObj));
+	iEditorAction* pAction = new cLevelEditorActionRemoveObjectFromCombo(mpWorld, this, (cEntityWrapperStaticObject*) apObj);
 
 	if(pAction->IsValidAction()==false)
 	{
-		hplDelete(pAction);
+		delete pAction;
 		pAction = NULL;
 	}
 
@@ -208,11 +208,11 @@ iEditorAction* cLevelEditorStaticObjectCombo::CreateActionRemoveObject(iEntityWr
 
 iEditorAction* cLevelEditorStaticObjectCombo::CreateActionSetColor(const cColor& aCol)
 {
-    iEditorAction* pAction = hplNew(cLevelEditorActionComboSetColor, (mpWorld, mlComboID, aCol));
+    iEditorAction* pAction = new cLevelEditorActionComboSetColor(mpWorld, mlComboID, aCol);
 
 	if(pAction->IsValidAction()==false)
 	{
-		hplDelete(pAction);
+		delete pAction;
 		pAction = NULL;
 	}
 

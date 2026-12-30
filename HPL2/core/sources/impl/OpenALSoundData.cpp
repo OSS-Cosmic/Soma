@@ -124,14 +124,14 @@ namespace hpl {
 			lHandle = OAL_Stream_Play ( OAL_FREE, GetStream(), 1.0f, true );
 			if(lHandle==-1)return NULL;
 			
-			pSoundChannel = hplNew( cOpenALSoundChannel, (this,lHandle, mpSoundManger) );
+			pSoundChannel = new cOpenALSoundChannel(this,lHandle, mpSoundManger);
 		}
 		else
 		{
 			lHandle = OAL_Sample_Play ( OAL_FREE, GetSample(), 1.0f, true, alPriority);
 			if(lHandle==-1)return NULL;
 			
-			pSoundChannel = hplNew( cOpenALSoundChannel, (this,lHandle, mpSoundManger) );
+			pSoundChannel = new cOpenALSoundChannel(this,lHandle, mpSoundManger);
 		}
 
 		return pSoundChannel;

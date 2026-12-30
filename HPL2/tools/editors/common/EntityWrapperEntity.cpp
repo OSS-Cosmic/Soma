@@ -229,7 +229,7 @@ iEditorVar* cEntityWrapperTypeEntity::GetLinkedEditorSetupVar(const tWString& as
 
 iEntityWrapperData* cEntityWrapperTypeEntity::CreateSpecificData() 
 {
-	return hplNew(cEntityWrapperDataEntity,(this)); 
+	return new cEntityWrapperDataEntity(this); 
 }
 
 cEntityWrapperDataEntity::cEntityWrapperDataEntity(iEntityWrapperType* apType) : iEntityWrapperDataUserDefinedEntity(apType, 
@@ -286,7 +286,7 @@ iEntityWrapper* cEntityWrapperDataEntity::CreateSpecificEntity()
 	if(lFileIndex!=lFileIndexForCurrentFile)
 		SetInt(eEntityInt_FileIndex, lFileIndexForCurrentFile);
 
-	return hplNew(cEntityWrapperEntity,(this));
+	return new cEntityWrapperEntity(this);
 }
 
 //---------------------------------------------------------------------------
@@ -424,7 +424,7 @@ iEditorAction* cEntityWrapperEntity::CreateSetPropertyActionString(int alPropID,
 {
 	if(alPropID==eEntityStr_Filename)
 	{
-		return hplNew(cEditorActionEntitySetFilename,(GetEditorWorld(), mlID, asX));
+		return new cEditorActionEntitySetFilename(GetEditorWorld(), mlID, asX);
 	}
 	else
 		return iEntityWrapper::CreateSetPropertyActionString(alPropID, asX);
@@ -661,14 +661,14 @@ void cEntityWrapperEntity::OnPrefabModified(ePrefabEvent)
 	// different mesh/material). RegisterFileWatches unregisters first.
 	RegisterFileWatches();
 
-	hplDelete(pData);
+	delete pData;
 }
 
 //---------------------------------------------------------------------------
 
 cEditorWindowEntityEditBox* cEntityWrapperEntity::CreateEditBox(cEditorEditModeSelect* apEditMode)
 {
-	cEditorWindowEntityEditBox* pEditBox = hplNew(cEditorWindowEntityEditBoxEntity,(apEditMode,this));
+	cEditorWindowEntityEditBox* pEditBox = new cEditorWindowEntityEditBoxEntity(apEditMode,this);
 
 	return pEditBox;
 }
@@ -696,7 +696,7 @@ iEngineEntity* cEntityWrapperEntity::CreateSpecificEngineEntity()
 	// filename is final.
 	UpdatePrefabRef();
 
-	return hplNew(cEngineEntityLoadedMeshAggregate,(this, msFilename));
+	return new cEngineEntityLoadedMeshAggregate(this, msFilename);
 }
 
 //---------------------------------------------------------------------------
@@ -715,7 +715,7 @@ bool cEntityWrapperEntity::SetEntityType(iEntityWrapperType* apType)
 	mpType = apType;
 	iEntityWrapperData* pData = mpType->CreateData();
 	pData->CopyToEntity(this, ePropCopyStep_PostEnt);
-	hplDelete(pData);
+	delete pData;
 
 	return true;
 }

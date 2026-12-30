@@ -100,7 +100,7 @@ namespace hpl {
 
 	void cWidgetItem::AddProperty(const tWString& asText)
 	{
-		cWidgetItemProperty* pProp = hplNew(cWidgetItemProperty,(asText));
+		cWidgetItemProperty* pProp = new cWidgetItemProperty(asText);
 
 		mvProperties.push_back(pProp);
 	}
@@ -109,7 +109,7 @@ namespace hpl {
 
 	void cWidgetItem::AddProperty(const cGuiGfxElement* apGfx)
 	{
-		cWidgetItemProperty* pProp = hplNew(cWidgetItemProperty, (apGfx));
+		cWidgetItemProperty* pProp = new cWidgetItemProperty(apGfx);
 
 		mvProperties.push_back(pProp);
 	}
@@ -164,7 +164,7 @@ namespace hpl {
 
 	cWidgetItem* iWidgetItemContainer::AddItem(const tWString &asText)
 	{
-		cWidgetItem* pItem = hplNew(cWidgetItem, (this));
+		cWidgetItem* pItem = new cWidgetItem(this);
 
 		pItem->SetIndex(GetItemNum());
 		pItem->SetText(asText);
@@ -193,7 +193,7 @@ namespace hpl {
 		{
 			if(lCount == alX) 
 			{
-				hplDelete(*it);
+				delete (*it);
 				mvItems.erase(it);
 				break;
 			}
@@ -211,7 +211,7 @@ namespace hpl {
 		{
 			if((*it)->GetText() == asItem) 
 			{
-				hplDelete(*it);
+				delete (*it);
 				mvItems.erase(it);
 				break;
 			}
@@ -346,7 +346,7 @@ namespace hpl {
 
 	int iFileBrowser::AddCategory(const tWString &asCategory, const tWString &asFilter)
 	{
-		cFileBrowserCategory* pCat = hplNew(cFileBrowserCategory, ());
+		cFileBrowserCategory* pCat = new cFileBrowserCategory();
 		
 		pCat->msName = asCategory;
 

@@ -201,7 +201,7 @@ const emission::Texture* cEmissionBakeScene::LoadTexture(const tWString& asPath)
 	}
 	else
 		HPL_Warning("EmissionBaker", false, "Texture '%s' has a pixel format the baker cannot read", asFile.c_str());
-	hplDelete(pBmp);
+	delete pBmp;
 	return pOut.get();
 }
 
@@ -257,7 +257,7 @@ const emission::Texture* cEmissionBakeScene::LoadAlphaMask(const tWString& asPat
 		if (bCuts)
 			pOut = std::move(pMask);
 	}
-	hplDelete(pBmp);
+	delete pBmp;
 	return pOut.get();
 }
 
@@ -853,7 +853,7 @@ bool cEmissionBakeScene::BakeGlassLight(iEditorBase* apEditor, const tWString& a
 		std::none_of(vOld.begin(),vOld.end(),[](auto* l) { return l->GetEmissivePatch() >= 0; })))
 		return asError = "mark at least one nondegenerate emissive face", false;
 
-	std::unique_ptr<cEditorActionCompoundAction> pActions(hplNew(cEditorActionCompoundAction, ("Bake emission")));
+	std::unique_ptr<cEditorActionCompoundAction> pActions(new cEditorActionCompoundAction("Bake emission"));
 	aOut.mvFaceMean.assign(6, 0);
 
 	for (const cPart& part : vParts)
@@ -970,7 +970,7 @@ bool cEmissionBakeScene::BakeGlassLight(iEditorBase* apEditor, const tWString& a
 			doc.InsertEndChild(pRoot);
 			iEntityWrapperData* pFromData = pFrom->CreateCopyData();
 			pFromData->Save(pRoot);
-			hplDelete(pFromData);
+			delete pFromData;
 			tinyxml2::XMLElement* pElem = pRoot->FirstChildElement();
 			if (pElem == NULL)
 				return asError = "could not read light '" + pFrom->GetName() + "'", false;
@@ -1024,7 +1024,7 @@ bool cEmissionBakeScene::BakeGlassLight(iEditorBase* apEditor, const tWString& a
 			pData->SetString(eLightBakedStr_SubMesh, sub.msName);
 			pData->SetInt(eLightBakedInt_SubMeshIndex, part.mlSubMesh);
 			pData->SetBool(eLightBool_BakeSource, false);
-			pActions->AddAction(hplNew(cEditorActionObjectCreate, (mpWorld, pData)));
+			pActions->AddAction(new cEditorActionObjectCreate(mpWorld, pData));
 		}
 		else
 		{
@@ -1093,7 +1093,7 @@ bool cEmissionBakeScene::BakeGlassLight(iEditorBase* apEditor, const tWString& a
 	if (pLegacy)
 		lstDelete.push_back(pLegacy->GetID());
 	if (lstDelete.empty() == false)
-		pActions->AddAction(hplNew(cEditorActionEntityDelete, (mpWorld, apEditor->GetSelection(), lstDelete)));
+		pActions->AddAction(new cEditorActionEntityDelete(mpWorld, apEditor->GetSelection(), lstDelete));
 
 	////////////////////////////////////////
 	// The baked lights stand for the bulbs, so only those go dark. The

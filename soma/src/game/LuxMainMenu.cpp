@@ -143,15 +143,15 @@ cLuxMainMenu::cLuxMainMenu() : iLuxUpdateable("LuxDebugHandler")
 	// Create Windows
 	mvWindows.resize(eLuxMainMenuWindow_LastEnum, NULL);
 
-	mvWindows[eLuxMainMenuWindow_Profiles] = hplNew(cLuxMainMenu_Profile, (mpGuiSet, mpGuiSkin));
-	mvWindows[eLuxMainMenuWindow_Options] = hplNew(cLuxMainMenu_Options, (mpGuiSet, mpGuiSkin));
-	mvWindows[eLuxMainMenuWindow_KeyConfig] = hplNew(cLuxMainMenu_KeyConfig, (mpGuiSet, mpGuiSkin));
-	mvWindows[eLuxMainMenuWindow_LoadGame] = hplNew(cLuxMainMenu_LoadGame, (mpGuiSet, mpGuiSkin));
-	mvWindows[eLuxMainMenuWindow_StartGame] = hplNew(cLuxMainMenu_StartGame, (mpGuiSet, mpGuiSkin));
+	mvWindows[eLuxMainMenuWindow_Profiles] = new cLuxMainMenu_Profile(mpGuiSet, mpGuiSkin);
+	mvWindows[eLuxMainMenuWindow_Options] = new cLuxMainMenu_Options(mpGuiSet, mpGuiSkin);
+	mvWindows[eLuxMainMenuWindow_KeyConfig] = new cLuxMainMenu_KeyConfig(mpGuiSet, mpGuiSkin);
+	mvWindows[eLuxMainMenuWindow_LoadGame] = new cLuxMainMenu_LoadGame(mpGuiSet, mpGuiSkin);
+	mvWindows[eLuxMainMenuWindow_StartGame] = new cLuxMainMenu_StartGame(mpGuiSet, mpGuiSkin);
 
 
-	cLuxMainMenu_CustomStory* pCustomStoryWindow = hplNew(cLuxMainMenu_CustomStory,(mpGuiSet, mpGuiSkin));
-	mvWindows[eLuxMainMenuWindow_CustomStoryList] = hplNew(cLuxMainMenu_CustomStoryList, (mpGuiSet, mpGuiSkin, pCustomStoryWindow));
+	cLuxMainMenu_CustomStory* pCustomStoryWindow = new cLuxMainMenu_CustomStory(mpGuiSet, mpGuiSkin);
+	mvWindows[eLuxMainMenuWindow_CustomStoryList] = new cLuxMainMenu_CustomStoryList(mpGuiSet, mpGuiSkin, pCustomStoryWindow);
 	mvWindows[eLuxMainMenuWindow_CustomStory] = pCustomStoryWindow;
 
 	///////////////////////
@@ -213,7 +213,7 @@ cLuxMainMenu::~cLuxMainMenu()
 {
 	for(size_t i=0; i<mvWindows.size(); ++i)
 	{
-		if(mvWindows[i]) hplDelete(mvWindows[i]);
+		if(mvWindows[i]) delete mvWindows[i];
 	}
 }
 

@@ -66,63 +66,63 @@ iEntityWrapper* cEntityWrapperFactory::CreateEntityWrapper(iEditorWorld* apEdito
 	switch(aType)
 	{
 	case eEditorEntityType_StaticObject:
-		pEntityWrapper = hplNew( cEntityWrapperStaticObject, (apEditorWorld, alID, asName, asFilename));
+		pEntityWrapper = new cEntityWrapperStaticObject(apEditorWorld, alID, asName, asFilename);
 		break;
 	case eEditorEntityType_Entity:
-		pEntityWrapper = hplNew( cEntityWrapperEntity, (apEditorWorld, alID, asName, asFilename));
+		pEntityWrapper = new cEntityWrapperEntity(apEditorWorld, alID, asName, asFilename);
 		break;
 	case eEditorEntityType_Light:
 		switch(alEntitySubType)
 		{
 		case eEditorEntityLightType_Point:
-			pEntityWrapper = hplNew(cEntityWrapperLightPoint,(apEditorWorld, alID, asName));
+			pEntityWrapper = new cEntityWrapperLightPoint(apEditorWorld, alID, asName);
 			break;
 		case eEditorEntityLightType_Spot:
-			pEntityWrapper = hplNew(cEntityWrapperLightSpot,(apEditorWorld, alID, asName));
+			pEntityWrapper = new cEntityWrapperLightSpot(apEditorWorld, alID, asName);
 			break;
 		default:
 			break;
 		}
 		break;
 	case eEditorEntityType_Area:
-		pEntityWrapper = hplNew(cEntityWrapperArea,(apEditorWorld, alID, asName));
+		pEntityWrapper = new cEntityWrapperArea(apEditorWorld, alID, asName);
 		break;
 	case eEditorEntityType_Billboard:
-		pEntityWrapper = hplNew(cEntityWrapperBillboard,(apEditorWorld, alID, asName));
+		pEntityWrapper = new cEntityWrapperBillboard(apEditorWorld, alID, asName);
 		break;
 	case eEditorEntityType_Sound:
-		pEntityWrapper = hplNew(cEntityWrapperSound,(apEditorWorld, alID, asName));
+		pEntityWrapper = new cEntityWrapperSound(apEditorWorld, alID, asName);
 		break;
 	case eEditorEntityType_ParticleSystem:
-		pEntityWrapper = hplNew(cEntityWrapperParticleSystem,(apEditorWorld, alID, asName));
+		pEntityWrapper = new cEntityWrapperParticleSystem(apEditorWorld, alID, asName);
 		break;
 	case eEditorEntityType_BodyShape:
-		pEntityWrapper = hplNew(cEntityWrapperBodyShape,(apEditorWorld, alID, asName, (eEditorBodyShape)alEntitySubType));
+		pEntityWrapper = new cEntityWrapperBodyShape(apEditorWorld, alID, asName, (eEditorBodyShape)alEntitySubType);
 		break;
 	case eEditorEntityType_Body:
-		pEntityWrapper = hplNew(cEntityWrapperBody,(apEditorWorld, alID, asName));
+		pEntityWrapper = new cEntityWrapperBody(apEditorWorld, alID, asName);
 		break;
 	case eEditorEntityType_Joint:
 		switch(alEntitySubType)
 		{
 		case eEditorEntityJointType_Ball:
-			pEntityWrapper = hplNew(cEntityWrapperJointBall,(apEditorWorld, alID, asName));
+			pEntityWrapper = new cEntityWrapperJointBall(apEditorWorld, alID, asName);
 			break;
 		case eEditorEntityJointType_Hinge:
-			pEntityWrapper = hplNew(cEntityWrapperJointHinge,(apEditorWorld, alID, asName));
+			pEntityWrapper = new cEntityWrapperJointHinge(apEditorWorld, alID, asName);
 			break;
 		case eEditorEntityJointType_Screw:
-			pEntityWrapper = hplNew(cEntityWrapperJointScrew,(apEditorWorld, alID, asName));
+			pEntityWrapper = new cEntityWrapperJointScrew(apEditorWorld, alID, asName);
 			break;
 		case eEditorEntityJointType_Slider:
-			pEntityWrapper = hplNew(cEntityWrapperJointSlider,(apEditorWorld, alID, asName));
+			pEntityWrapper = new cEntityWrapperJointSlider(apEditorWorld, alID, asName);
 			break;
 		default:
 			break;
 		}
 		break;
 	case eEditorEntityType_SubMesh:
-		pEntityWrapper = hplNew(cEntityWrapperSubMesh,(apEditorWorld, alID, asFilename, alEntitySubType));
+		pEntityWrapper = new cEntityWrapperSubMesh(apEditorWorld, alID, asFilename, alEntitySubType);
 		break;
 	}
 
@@ -142,7 +142,7 @@ iEntityWrapper* cEntityWrapperFactory::CreateEntityWrapperPrimitive(iEditorWorld
 {
 	if(apEditorWorld==NULL) return NULL;
 
-	cEntityWrapperPrimitive* pEnt = hplNew(cEntityWrapperPrimitivePlane,(apEditorWorld, alID, ""));
+	cEntityWrapperPrimitive* pEnt = new cEntityWrapperPrimitivePlane(apEditorWorld, alID, "");
 	if(pEnt) pEnt->CreatePrimitiveFromParameters(alstParameters);
 
 	if(CheckIsCreated(pEnt)==false)
@@ -242,7 +242,7 @@ void cEntityWrapperFactory::DestroyEntityWrapper(iEntityWrapper* apEntity, bool 
 	iEditorWorld* pWorld = apEntity->GetEditorWorld();
 	if(abRemoveFromWorld && pWorld) pWorld->RemoveObject(apEntity);
 	
-	hplDelete(apEntity);
+	delete apEntity;
 }
 
 //---------------------------------------------------------------------------
@@ -271,7 +271,7 @@ bool cEntityWrapperFactory::CheckIsCreated(iEntityWrapper* apEntity)
 {
 	if(apEntity==NULL || apEntity->IsCreated()==false)
 	{
-		if(apEntity) hplDelete(apEntity);
+		if(apEntity) delete apEntity;
 		return false;
 	}
 

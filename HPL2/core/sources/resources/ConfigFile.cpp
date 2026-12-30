@@ -45,7 +45,7 @@ namespace hpl {
 		} else {
 			msFile = asFile;
 		}
-		mpXmlDoc = hplNew( tinyxml2::XMLDocument,() );
+		mpXmlDoc = new tinyxml2::XMLDocument();
 		//mpFileSearcher = apFileSearcher;
 
 		mbUseCRC = false;
@@ -53,7 +53,7 @@ namespace hpl {
 
 	cConfigFile::~cConfigFile()
 	{
-		hplDelete(mpXmlDoc);
+		delete mpXmlDoc;
 	}
 
 	//-----------------------------------------------------------------------

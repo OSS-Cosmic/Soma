@@ -1,0 +1,71 @@
+<Entity>
+    <ModelData>
+        <Entities>
+            <AreaLight ID="105" Name="AreaLight_1" WorldPos="0 0.18 0.085" Rotation="0 -1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="6" Radius="16" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.8 0.22 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" Disk="false" SourceWidth="0.12" SourceHeight="0.26" BarnDoorAngle="0.785398" BarnDoorLength="0" SourceTexture=""/>
+        </Entities>
+        <Mesh Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small.dae">
+            <SubMesh ID="0" Name="fluorescent_wall_small" GUID="012d42f5a9b1c768" WorldPos="0 0 0" Rotation="0 0 0" Scale="1 1 1" SubMeshID="0" Tag="" Active="true" Material=""/>
+        </Mesh>
+        <Bones/>
+        <Shapes>
+            <BodyShape ID="4" Name="Shape_1" GUID="e579b9169843a7d3" WorldPos="0.0151405 0.196219 -0.0219879" Rotation="-2.78515e-07 3.54454e-06 -2.65334e-06" Scale="0.25 0.25 0.125" ShapeType="Box" Tag="" Active="true" RelativeTranslation="0 0 0" RelativeRotation="0 -0 -1.51668e-14" RelativeScale="0.25 0.25 0.125"/>
+        </Shapes>
+        <Bodies>
+            <Body ID="5" Name="Body_1" GUID="f8569d3e9e560cca" WorldPos="0.0151405 0.196219 -0.0219879" Rotation="-2.78515e-07 3.54454e-06 -2.65334e-06" Scale="1 1 1" Tag="" Active="true" Material="Metal Robust" Mass="0" AngularDamping="0.1" LinearDamping="0.1" MaxAngularSpeed="20" MaxLinearSpeed="20" BuoyancyDensityMul="1" BlocksSound="false" ContinuousCollision="true" CanAttachCharacter="false" PushedByCharacterGravity="false" CollideCharacter="false" CollideNonCharacter="true" Volatile="false" UseSurfaceEffects="true" HasGravity="true">
+                <Children>
+                    <Child ID="0"/>
+                </Children>
+                <Shape ID="4"/>
+            </Body>
+        </Bodies>
+        <Joints/>
+        <Animations/>
+        <ProcAnimations/>
+    </ModelData>
+    <UserDefinedVariables EntityType="Prop_Lamp">
+        <Var Name="Health" Value="100"/>
+        <Var Name="Toughness" Value="0"/>
+        <Var Name="MaxInteractDistance" Value="0"/>
+        <Var Name="EventTag" Value=""/>
+        <Var Name="ShowHints" Value="true"/>
+        <Var Name="LifeLength" Value="0"/>
+        <Var Name="DissolveDuringLifeDecrease" Value="true"/>
+        <Var Name="BlocksLineOfSight" Value="true"/>
+        <Var Name="MainPhysicsBody" Value=""/>
+        <Var Name="CustomScriptFile" Value=""/>
+        <Var Name="CustomScriptClass" Value=""/>
+        <Var Name="ShowMesh" Value="true"/>
+        <Var Name="DissolveOnDestruction" Value="false"/>
+        <Var Name="DissolveTime" Value="1.0"/>
+        <Var Name="RandomizeAnimationStart" Value="true"/>
+        <Var Name="EffectsOnSound" Value=""/>
+        <Var Name="EffectsOffSound" Value=""/>
+        <Var Name="EffectsOnTime" Value="0.1"/>
+        <Var Name="EffectsOffTime" Value="0.1"/>
+        <Var Name="StaticMoveCheckCollision" Value="false"/>
+        <Var Name="StaticMoveStartSound" Value=""/>
+        <Var Name="StaticMoveStopSound" Value=""/>
+        <Var Name="StaticMoveLoopSound" Value=""/>
+        <Var Name="StaticMoveLoopSoundFade" Value="true"/>
+        <Var Name="BreakActive" Value="false"/>
+        <Var Name="BreakOnlyOnMainBody" Value="false"/>
+        <Var Name="BreakDestroyJoints" Value="false"/>
+        <Var Name="BreakMinEnergy" Value="100"/>
+        <Var Name="BreakEntity" Value=""/>
+        <Var Name="BreakEntityAlignBody" Value=""/>
+        <Var Name="BreakSound" Value=""/>
+        <Var Name="BreakParticleSystem" Value=""/>
+        <Var Name="BreakImpulse" Value="4"/>
+        <Var Name="CanBeLitByPlayer" Value="false"/>
+        <Var Name="CanBeGrabbed" Value="false"/>
+        <Var Name="FlickerMinOnTime" Value="0.05"/>
+        <Var Name="FlickerMaxOnTime" Value="1"/>
+        <Var Name="FlickerMinOffTime" Value="0.025"/>
+        <Var Name="FlickerMaxOffTime" Value="0.15"/>
+        <Var Name="FlickerFade" Value="false"/>
+        <Var Name="FlickerOnSound" Value=""/>
+        <Var Name="FlickerOffSound" Value=""/>
+        <Var Name="FlickerOnPS" Value=""/>
+        <Var Name="FlickerOffPS" Value=""/>
+    </UserDefinedVariables>
+</Entity>

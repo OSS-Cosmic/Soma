@@ -157,7 +157,7 @@ namespace hpl {
 			if (*it == apNode)
 			{
 				apNode->SetParentNode(NULL);
-				if (abDelete) hplDelete(*it);
+				if (abDelete) delete (*it);
 				mvNodes.erase(it);
 				break;
 			}
@@ -174,7 +174,7 @@ namespace hpl {
 			if (*it == apNode)
 			{
 				apNode->SetParentNode(NULL);
-				if (abDelete) hplDelete(*it);
+				if (abDelete) delete (*it);
 				mvChildNodes.erase(it);
 				break;
 			}
@@ -188,7 +188,7 @@ namespace hpl {
 
 	cWidgetTreeNode* cWidgetNodeTree::AddTreeNode(const tWString& asNode)
 	{
-		cWidgetTreeNode* pNode = hplNew(cWidgetTreeNode,(this));
+		cWidgetTreeNode* pNode = new cWidgetTreeNode(this);
 		pNode->SetText(asNode);
 		AddChildNode(pNode);
 
@@ -197,7 +197,7 @@ namespace hpl {
 
 	cWidgetTreeNode* cWidgetTreeNode::AddTreeNode(const tWString& asNode)
 	{
-		cWidgetTreeNode* pNode = hplNew(cWidgetTreeNode, (mpNodeTree));
+		cWidgetTreeNode* pNode = new cWidgetTreeNode(mpNodeTree);
 		pNode->SetText(asNode);
 		AddChildNode(pNode);
 

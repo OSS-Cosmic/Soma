@@ -114,7 +114,7 @@ bool cEditorClassMaterial::Create(void *apData)
 
 cEditorClassInstance* cEditorClassMaterial::CreateInstance()
 {
-	cEditorClassInstance* pInstance = hplNew(cEditorClassInstance,(this));
+	cEditorClassInstance* pInstance = new cEditorClassInstance(this);
 	DumpVarsOnInstance(mvVariables, pInstance);
 
 	return pInstance;
@@ -237,7 +237,7 @@ void cTextureWrapper::Reload()
 
 		mTimeStamp = cPlatform::FileModifiedDate(sFullPath);
 		eTextureType type = GetTextureTypeFromBitmap(pBmp);
-		hplDelete(pBmp);
+		delete pBmp;
 
 		// Drop the previous image first so the manager's refcount hits zero
 		// and the resource is evicted — a re-Create then reloads from disk,
@@ -473,7 +473,7 @@ cMaterialWrapper::cMaterialWrapper(cEditorWindowMaterialEditor* apEditor)
 	cTextureManager* pTexMan = mpMatEditor->GetEditor()->GetEngine()->GetResources()->GetTextureManager();
 
 	for(int i=0;i<eMaterialTexture_LastEnum;++i)
-		mvTextures.push_back(hplNew(cTextureWrapper,(this, (eMaterialTexture)i)));
+		mvTextures.push_back(new cTextureWrapper(this, (eMaterialTexture)i));
 
 	mvDefaultTextures.resize(eMaterialTexture_LastEnum);
 	mvDefaultTextures[eMaterialTexture_Diffuse] = pTexMan->Create2DImage("editor_default_diffuse.jpg", false).Release();
@@ -496,7 +496,7 @@ cMaterialWrapper::~cMaterialWrapper()
 
 	for(int i=0;i<(int)mvTextures.size();++i)
 	{
-		hplDelete(mvTextures[i]);
+		delete mvTextures[i];
 	}
 }
 
@@ -782,17 +782,17 @@ void cMaterialWrapper::SetType(const tWString& asType)
 	/////////////////////////////////////////////
 	// Type has changed, update user variables
 	if(mpMatClass)
-		hplDelete(mpMatClass);
+		delete mpMatClass;
 	if(mpClass)
-		hplDelete(mpClass);
+		delete mpClass;
 
-	mpMatClass = hplNew(cEditorClassMaterial,(mpMatEditor));
+	mpMatClass = new cEditorClassMaterial(mpMatEditor);
 	// Create takes void*, but only reads the description.
 	if(mpMatClass->Create(const_cast<MaterialTypeDesc*>(&GetMaterialTypeDesc(GetMaterialID()))))
 		mpClass = mpMatClass->CreateInstance();
 	else
 	{
-		hplDelete(mpMatClass);
+		delete mpMatClass;
 		mpMatClass = NULL;
 		mpClass = NULL;
 	}
@@ -1237,7 +1237,7 @@ cEditorWindowMaterialEditor::cEditorWindowMaterialEditor(iEditorBase* apEditor,
 cEditorWindowMaterialEditor::~cEditorWindowMaterialEditor()
 {
 	UpdatePreview(NULL);
-	hplDelete(mpMaterial);
+	delete mpMaterial;
 	STLDeleteAll(mvUnitPanels);
 
 	mpEditor->GetEngine()->GetScene()->DestroyWorld(mpMatWorld);
@@ -1304,7 +1304,7 @@ void cEditorWindowMaterialEditor::SetUpPanels()
 void cEditorWindowMaterialEditor::SetUpVars()
 {
 	if(mpInputPanel)
-		hplDelete(mpInputPanel);
+		delete mpInputPanel;
 
 	cEditorClassInstance* pInstance = mpMaterial->GetClass();
 	mpInputPanel = pInstance->CreateInputPanel(this, mpFMaterialVars, true);
@@ -1526,7 +1526,7 @@ void cEditorWindowMaterialEditor::UpdatePreview(cMaterial* apMat)
 
 void cEditorWindowMaterialEditor::OnInit()
 {
-	mpMaterial = hplNew(cMaterialWrapper,(this));
+	mpMaterial = new cMaterialWrapper(this);
 }
 
 //------------------------------------------------------------------------------------
@@ -1737,7 +1737,7 @@ void cEditorWindowMaterialEditor::OnInitLayout()
 		for(int i=0;i<eMaterialTexture_LastEnum;++i)
 		{
 			// Texture Unit Panel itself
-			cTextureUnitPanel* pPanel = hplNew( cTextureUnitPanel,(this, (eMaterialTexture)i));
+			cTextureUnitPanel* pPanel = new cTextureUnitPanel(this, (eMaterialTexture)i);
 			pPanel->GetHandle()->SetVisible(false);
 			pPanel->GetHandle()->SetEnabled(false);
 

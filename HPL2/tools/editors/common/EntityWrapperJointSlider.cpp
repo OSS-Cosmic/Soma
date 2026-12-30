@@ -30,7 +30,7 @@ cEntityWrapperTypeJointSlider::cEntityWrapperTypeJointSlider() : iEntityWrapperT
 
 iEntityWrapperData* cEntityWrapperTypeJointSlider::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataJointSlider,(this));
+	return new cEntityWrapperDataJointSlider(this);
 }
 
 //-----------------------------------------------------------------------
@@ -79,7 +79,7 @@ void cEntityWrapperDataJointSlider::Load(cXmlElement* apElement)
 
 iEntityWrapper* cEntityWrapperDataJointSlider::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperJointSlider,(this));
+	return new cEntityWrapperJointSlider(this);
 }
 
 //-----------------------------------------------------------------------

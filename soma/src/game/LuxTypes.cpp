@@ -149,7 +149,7 @@ void iLuxCollideCallbackContainer::DestroyCollideCallbacks()
 		iLuxEntity *pEntity = pCallback->mpCollideEntity;
 
 		pEntity->RemoveCollideCallbackParent(this);
-		hplDelete(pCallback);
+		delete pCallback;
 	}
 	mlstCollideCallbacks.clear();
 	mlstDeleteCallbacks.clear();//Should not be needed, but what the heck...
@@ -293,7 +293,7 @@ void iLuxCollideCallbackContainer::AddCollideCallback(iLuxEntity *apEntity, cons
 
 	////////////////////////////////
 	// Create and add callback
-	cLuxCollideCallback *pCallback = hplNew(cLuxCollideCallback, ());
+	cLuxCollideCallback *pCallback = new cLuxCollideCallback();
 	
 	pCallback->mpCollideEntity = apEntity;
 	pCallback->msCallbackFunc = asCallbackFunc;
@@ -346,7 +346,7 @@ void iLuxCollideCallbackContainer::RemoveCollideCallbackInstantly(iLuxEntity *ap
 		cLuxCollideCallback *pCallback = *it;
 		if(pCallback->mpCollideEntity == apEntity)
 		{
-			hplDelete(pCallback);
+			delete pCallback;
 			it = mlstCollideCallbacks.erase(it);
 		}
 		else

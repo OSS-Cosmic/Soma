@@ -146,7 +146,7 @@ namespace hpl {
 
 		mlUniqueID = -1;
 
-		mpRayParticleCallback = hplNew( cVerletParticleRayCallback, (this));
+		mpRayParticleCallback = new cVerletParticleRayCallback(this);
 
 		mvGravityForce = mpWorld->GetGravity();
 

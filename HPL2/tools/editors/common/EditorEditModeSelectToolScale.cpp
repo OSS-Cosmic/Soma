@@ -344,7 +344,7 @@ iEditorAction* cEditorEditModeSelectToolScale::CreateAction()
 	if(vDisplacement==0)
 		return NULL;
 
-	return hplNew(cEditorActionSelectionScale,(mpEditMode,mpEditMode->GetEditorWorld(), vDisplacement, bUseSnap) );
+	return new cEditorActionSelectionScale(mpEditMode,mpEditMode->GetEditorWorld(), vDisplacement, bUseSnap);
 }
 
 

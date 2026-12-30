@@ -2,7 +2,8 @@
 
 // Cache diffuse irradiance for a 4x4 octahedral grid of surface normals.
 // Reuse the merged directional samples across all sixteen convolutions.
-groupshared float4 samples[16];
+groupshared float4 samples[16]; // a: rcMergedWeight
+groupshared float qualities[16];
 groupshared float4 directions[16];
 // Light visibility (RcTypes.h): each lane's bin and directional light.
 groupshared uint visibility[16];
@@ -17,7 +18,9 @@ void rcGather(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
     float3 v = rcDecode((float2(lane&3u,lane>>2u)+0.5f)*0.25f);
     float inv = rsqrt(dot(v,v));
     directions[lane] = float4(v*inv,inv*inv*inv);
-    samples[lane] = rcUnpack(rcDirLoad(2*(rcDirOffset(slot,0)+lane)+1).zw);
+    uint2 merged = rcDirLoad(2*(rcDirOffset(slot,0)+lane)+1).zw;
+    samples[lane] = float4(rcUnpack(merged).rgb,rcMergedWeight(rcMergedBits(merged)));
+    qualities[lane] = rcMergedQuality(rcMergedBits(merged));
     // Two bins share a history word, so each lane folds its own and the even
     // lanes write the pair after the barrier.
     uint vis = rcVis(slot);
@@ -56,7 +59,7 @@ void rcGather(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
     {
         float w = saturate(dot(directions[lane].xyz,directions[i].xyz))*directions[i].w;
         total += w;
-        result += w*rcQualityWeight(samples[i].a)*float4(samples[i].rgb,1);
+        result += w*samples[i].a*float4(samples[i].rgb,1);
     }
     uint2 packed = rcPack(float4(result.rgb/max(result.a,1e-5f),result.a/total));
     uint at = rcIrr(slot)+2*lane;
@@ -68,7 +71,7 @@ void rcGather(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
         float quality = 0, fed = 0;
         for (uint j=0; j<16; ++j)
         {
-            float q = rcDecodeQuality(samples[j].a);
+            float q = qualities[j];
             if (q > 0) { quality += q; fed += 1; }
         }
         uint previous = gRcCache[slot*8+6];

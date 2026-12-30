@@ -8,6 +8,8 @@ struct MipConstants {
 
 ConstantBuffer<MipConstants> mipConstants : register(b0);
 
+// Own copy of the sRGB curve: this engine shader is compiled alone and embedded,
+// so it must not import the game's Utils.Color.ColorHelpers.
 float srgbToLinear(float x) {
     return x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4);
 }

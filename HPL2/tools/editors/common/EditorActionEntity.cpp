@@ -56,7 +56,7 @@ cEditorActionObjectCreate::cEditorActionObjectCreate(iEditorWorld* apEditorWorld
 
 cEditorActionObjectCreate::~cEditorActionObjectCreate()
 {
-	hplDelete(mpNewObjectData);
+	delete mpNewObjectData;
 }
 
 //---------------------------------------------------------------------------------------
@@ -105,8 +105,8 @@ cEditorActionEntitySetData::cEditorActionEntitySetData(iEditorWorld* apEditorWor
 
 cEditorActionEntitySetData::~cEditorActionEntitySetData()
 {
-	if(mpNewData) hplDelete(mpNewData);
-	if(mpOldData) hplDelete(mpOldData);
+	if(mpNewData) delete mpNewData;
+	if(mpOldData) delete mpOldData;
 }
 
 //---------------------------------------------------------------------------------------

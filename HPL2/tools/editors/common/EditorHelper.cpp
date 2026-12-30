@@ -485,7 +485,7 @@ void cEditorHelper::GetTrianglesInsideClipPlanes(std::vector<cPlanef>& avPlanes,
 				}
 
 			}
-			hplDelete(pVBCopy);
+			delete pVBCopy;
 		}
 	}
 	*/

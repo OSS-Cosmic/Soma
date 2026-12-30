@@ -484,9 +484,9 @@ SDL_GLContext sdlcontext = 0;
 	
 	/////////////////////////////////////////////////
 	// Load presets
-	mvPresets[0] = hplNew(cConfigFile, (gsDefaultMainConfigPathLow));
-	mvPresets[1] = hplNew(cConfigFile, (gsDefaultMainConfigPathMedium));
-	mvPresets[2] = hplNew(cConfigFile, (gsDefaultMainConfigPathHigh));
+	mvPresets[0] = new cConfigFile(gsDefaultMainConfigPathLow);
+	mvPresets[1] = new cConfigFile(gsDefaultMainConfigPathMedium);
+	mvPresets[2] = new cConfigFile(gsDefaultMainConfigPathHigh);
 	
 	for(int i=0;i<3;++i)
 		mvPresets[i]->Load();

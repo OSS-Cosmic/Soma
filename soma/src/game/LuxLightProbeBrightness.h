@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "graphics/Color.h"
+
 #include "Constants.h" // kLightProbeBaseGammaBias, kLightProbeGammaBias
 
 // The player's brightness from the asynchronous physical probes. Keep the
@@ -58,8 +60,7 @@ inline float LuxLightLevelFromIrradiance(float r, float g, float b) {
     for (float c : {r, g, b})
         if (std::isfinite(c) && c > peak) peak = c;
     if (peak >= 1.0f) return 1.0f;
-    return peak <= 0.0031308f ? peak * 12.92f
-                              : 1.055f * std::pow(peak, 1.0f / 2.4f) - 0.055f;
+    return hpl::linearToSRGB(peak);
 }
 
 #endif

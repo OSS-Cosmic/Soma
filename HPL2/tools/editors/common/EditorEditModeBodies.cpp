@@ -106,7 +106,7 @@ void cEditorEditModeBodies::DrawObjectPreview(cEditorWindowViewport* apViewport,
 
 iEditorWindow* cEditorEditModeBodies::CreateSpecificWindow()
 {
-	return hplNew(cEditorWindowBodies,(this));
+	return new cEditorWindowBodies(this);
 }
 
 //-----------------------------------------------------------------
@@ -127,8 +127,8 @@ bool cEditorEditModeBodies::SetUpCreationData(iEntityWrapperData* apData)
 
 void cEditorEditModeBodies::CreateTypes()
 {
-	mvTypes.push_back(hplNew(cEntityWrapperTypeBodyShape,()));
-	mvTypes.push_back(hplNew(cEntityWrapperTypeBody,()));
+	mvTypes.push_back(new cEntityWrapperTypeBodyShape());
+	mvTypes.push_back(new cEntityWrapperTypeBody());
 }
 
 //-----------------------------------------------------------------

@@ -100,7 +100,7 @@ namespace hpl {
 	cRopeEntity::~cRopeEntity()
 	{
 		// mpMaterial (SharedResourceHandle) releases its reference automatically.
-		if(mpVtxBuffer) hplDelete(mpVtxBuffer);
+		if(mpVtxBuffer) delete mpVtxBuffer;
 	}
 
 	//-----------------------------------------------------------------------

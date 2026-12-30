@@ -30,9 +30,8 @@ using namespace hpl;
 
 int hplMain(const tString& asCommandLine)
 {
-	//cMemoryManager::SetLogCreation(true);
 
-	cModelEditor* pEditor = hplNew(cModelEditor, ());
+	cModelEditor* pEditor = new cModelEditor();
 	bool bBake = false, bBakeInit = false, bBakeJson = false;
 	tString sBakeLight;
 	tString sBakeQuality;
@@ -92,7 +91,7 @@ int hplMain(const tString& asCommandLine)
 	else
 		pEditor->Run();
 
-	hplDelete(pEditor);
+	delete pEditor;
 
 	cMemoryManager::LogResults();
 

@@ -1,5 +1,7 @@
 #include "graphics/CubeMipGen.h"
 
+#include "graphics/Color.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -22,18 +24,6 @@ struct Direction {
   float z;
 };
 
-float DecodeSrgb(float value) {
-  return value <= 0.04045f
-             ? value / 12.92f
-             : std::pow((value + 0.055f) / 1.055f, 2.4f);
-}
-
-float EncodeSrgb(float value) {
-  return value <= 0.0031308f
-             ? value * 12.92f
-             : 1.055f * std::pow(value, 1.0f / 2.4f) - 0.055f;
-}
-
 float ClampUnit(float value) {
   return std::fmin(std::fmax(value, 0.0f), 1.0f);
 }
@@ -50,7 +40,7 @@ Color DecodeTexel(const uint8_t *data, uint32_t x, uint32_t y,
     for (uint32_t channel = 0; channel < layout.channelCount; ++channel) {
       const float value = static_cast<float>(texel[channel]) / 255.0f;
       channels[channel] =
-          layout.sRGB && channel < 3 ? DecodeSrgb(value) : value;
+          layout.sRGB && channel < 3 ? sRGBToLinear(value) : value;
     }
   } else {
     std::memcpy(channels, texel, layout.channelCount * sizeof(float));
@@ -70,7 +60,7 @@ void EncodeTexel(uint8_t *data, uint32_t x, uint32_t y, uint32_t faceSize,
     for (uint32_t channel = 0; channel < layout.channelCount; ++channel) {
       float value = ClampUnit(channels[channel]);
       if (layout.sRGB && channel < 3)
-        value = EncodeSrgb(value);
+        value = linearToSRGB(value);
       texel[channel] = static_cast<uint8_t>(
           std::floor(ClampUnit(value) * 255.0f + 0.5f));
     }

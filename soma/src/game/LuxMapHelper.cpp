@@ -97,6 +97,17 @@ bool cLuxLineOfSightCallback::OnIntersect(iPhysicsBody *pBody, cPhysicsRayParams
 
 //-----------------------------------------------------------------------
 
+// An agent has no bodies of its own: its entity is on its character body.
+static iLuxEntity* GetBodyEntity(iPhysicsBody *apBody)
+{
+	void *pData = apBody->GetUserData();
+	if(pData==NULL && apBody->IsCharacter() && apBody->GetCharacterBody())
+		pData = apBody->GetCharacterBody()->GetUserData();
+	return (iLuxEntity*)pData;
+}
+
+//-----------------------------------------------------------------------
+
 void cLuxClosestEntityCallback::Reset()
 {
 	mfClosestDist = 9999999.0f;
@@ -112,7 +123,7 @@ bool cLuxClosestEntityCallback::BeforeIntersect(iPhysicsBody *apBody)
 
 	mlCheckCount++;
 
-	iLuxEntity* pEntity = (iLuxEntity*)apBody->GetUserData();
+	iLuxEntity* pEntity = GetBodyEntity(apBody);
 	if(pEntity)
 	{
 		if(pEntity->IsActive()==false) return false;
@@ -297,7 +308,7 @@ bool cLuxMapHelper::GetClosestEntity(	const cVector3f& avStart,const cVector3f& 
 	iPhysicsBody *pBodyFound = mClosestEntityCallback.mpClosestBody;
 	if(afDistance)	*afDistance = mClosestEntityCallback.mfClosestDist;
 	if(apBody)		*apBody = pBodyFound;
-	if(apEntity)	*apEntity = pBodyFound ? (iLuxEntity*)pBodyFound->GetUserData() : NULL;
+	if(apEntity)	*apEntity = pBodyFound ? GetBodyEntity(pBodyFound) : NULL;
 
 	return *apEntity != NULL;
 }

@@ -57,10 +57,11 @@ float4 rcSampleCascadeAt(RcCorners k, uint c, float3 dir, bool merged, out float
             uint2 dc = d0 + dk;
             float2 bw = lerp(1 - df, df, float2(dk));
             uint4 record = gRcDirections[2u * (first + dc.y * side + dc.x) + 1u];
-            float4 m = rcUnpack(record.zw);
-            float w = tw.x * tw.y * tw.z * bw.x * bw.y * rcQualityWeight(m.a);
+            uint bits = rcMergedBits(record.zw);
+            // The interval alone is complete whatever lies behind it.
+            float w = tw.x * tw.y * tw.z * bw.x * bw.y * (merged ? rcMergedWeight(bits) : saturate(rcMergedQuality(bits)));
             if (!(w > 0)) continue;
-            sum += w * (merged ? float4(m.rgb, 1) : rcUnpack(record.xy));
+            sum += w * (merged ? float4(rcUnpack(record.zw).rgb, 1) : rcUnpack(record.xy));
             weight += w;
         }
     }
@@ -233,10 +234,12 @@ float3 rcSpecularAt(float3 pos, float3 R, float alpha, uint lod, RcLevelPair lev
 
 // Indirect diffuse irradiance around N (rcIndirect) and indirect specular
 // radiance along R in one pass: both read the same base probes, so each is
-// looked up once.
+// looked up once. `confidence`: 0 where no probe had data (both are then 0,
+// which is not darkness), 1 where they had enough.
 public void rcIndirectAndSpecular(float3 pos, float3 N, float3 R, float alpha,
-                                  out float3 diffuse, out float3 specular)
+                                  out float3 diffuse, out float3 specular, out float confidence)
 {
+    confidence = 1.0f; // switched off: dark is the answer
     diffuse = float3(0);
     specular = float3(0);
     if (gRc.indirectEnabled == 0u) return;
@@ -244,12 +247,14 @@ public void rcIndirectAndSpecular(float3 pos, float3 N, float3 R, float alpha,
     uint lod = uint(band.x);
     RcLevelPair a = rcLevelPair(pos, N, R, lod);
     diffuse = a.n.rgb;
+    confidence = a.n.a;
     float3 around = a.r.rgb;
     float3 light = rcSpecularAt(pos, R, alpha, lod, a);
     if (band.y > 0)
     {
         RcLevelPair b = rcLevelPair(pos, N, R, lod + 1u);
         diffuse = rcBandBlend(a.n, b.n, band.y);
+        confidence = max(confidence, b.n.a);
         around = rcBandBlend(a.r, b.r, band.y);
         light = lerp(light, rcSpecularAt(pos, R, alpha, lod + 1u, b), band.y);
     }

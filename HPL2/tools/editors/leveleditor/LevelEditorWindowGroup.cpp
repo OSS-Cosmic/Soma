@@ -76,7 +76,7 @@ bool cLevelEditorWindowGroup::MainMenu_ItemClick(iWidget* apWidget, const cGuiMe
 
 	if(mpMainMenuNew==apWidget)
 	{
-		pAction = hplNew(cLevelEditorActionGroupAdd,(mpEditor, cLevelEditorGroup::GetGroupCount(), "Group_"+cString::ToString((int)cLevelEditorGroup::GetGroupCount())));
+		pAction = new cLevelEditorActionGroupAdd(mpEditor, cLevelEditorGroup::GetGroupCount(), "Group_"+cString::ToString((int)cLevelEditorGroup::GetGroupCount()));
 		cLevelEditorGroup::IncGroupCount();
 
 		mbMustUpdateGroupList = true;
@@ -85,7 +85,7 @@ bool cLevelEditorWindowGroup::MainMenu_ItemClick(iWidget* apWidget, const cGuiMe
 	{
 		if(lSelectedGroupID>0)
 		{
-			pAction = hplNew(cLevelEditorActionGroupDelete,(mpEditor, lSelectedGroupID));
+			pAction = new cLevelEditorActionGroupDelete(mpEditor, lSelectedGroupID);
 			mbMustUpdateGroupList = true;
 		}
 	}
@@ -93,7 +93,7 @@ bool cLevelEditorWindowGroup::MainMenu_ItemClick(iWidget* apWidget, const cGuiMe
 	{
 		if(lSelectedGroupID>=0)
 		{
-			pAction = hplNew(cLevelEditorActionGroupAddSelected,(mpEditor, lSelectedGroupID));
+			pAction = new cLevelEditorActionGroupAddSelected(mpEditor, lSelectedGroupID);
 			mbMustUpdateList = true;
 		}
 	}
@@ -101,19 +101,19 @@ bool cLevelEditorWindowGroup::MainMenu_ItemClick(iWidget* apWidget, const cGuiMe
 	{
 		if(lSelectedGroupID>=0)
 		{
-			pAction = hplNew(cLevelEditorActionGroupRemoveSelected,(mpEditor, lSelectedGroupID));
+			pAction = new cLevelEditorActionGroupRemoveSelected(mpEditor, lSelectedGroupID);
 			mbMustUpdateList = true;
 		}
 	}
 	else if(mpMainMenuSelect==apWidget)
 	{
 		if(lSelectedGroupID>=0)
-			pAction = hplNew(cLevelEditorActionGroupSelectEntities,(mpEditor, lSelectedGroupID));
+			pAction = new cLevelEditorActionGroupSelectEntities(mpEditor, lSelectedGroupID);
 	}
 	else if(mpMainMenuDeselect==apWidget)
 	{
 		if(lSelectedGroupID>=0)
-			pAction = hplNew(cLevelEditorActionGroupDeselectEntities,(mpEditor, lSelectedGroupID));
+			pAction = new cLevelEditorActionGroupDeselectEntities(mpEditor, lSelectedGroupID);
 	}
 
 	mpEditor->AddAction(pAction);
@@ -148,7 +148,7 @@ bool cLevelEditorWindowGroup::EntityList_OnSelectionChange(iWidget* apWidget, co
 		lstEntityIDs.push_back(lEntityID);
 	}
 	cEditorEditModeSelect* pEditMode = (cEditorEditModeSelect*)mpEditor->GetEditMode("Select");
-	iEditorAction* pAction = hplNew(cEditorActionEntitySelect,(pEditMode,lstEntityIDs, eSelectActionType_Select));
+	iEditorAction* pAction = new cEditorActionEntitySelect(pEditMode,lstEntityIDs, eSelectActionType_Select);
 	mpEditor->AddAction(pAction);
 
 	return true;
@@ -165,7 +165,7 @@ bool cLevelEditorWindowGroup::VisibilityCheckBox_OnChange(iWidget* apWidget, con
 	{
 		lSelectedGroupID = mvGroupIDs[lSelectedItem];
 
-		iEditorAction* pAction = hplNew(cLevelEditorActionGroupSetVisibility,(mpEditor,lSelectedGroupID, mpCheckBoxGroupVisibility->IsChecked()));
+		iEditorAction* pAction = new cLevelEditorActionGroupSetVisibility(mpEditor,lSelectedGroupID, mpCheckBoxGroupVisibility->IsChecked());
 		mpEditor->AddAction(pAction);
 	}
 	return true;
@@ -182,7 +182,7 @@ bool cLevelEditorWindowGroup::Name_OnEnter(iWidget* apWidget, const cGuiMessageD
 	{
 		lSelectedGroupID = mvGroupIDs[lSelectedItem];
 
-		iEditorAction* pAction = hplNew(cLevelEditorActionGroupSetName,(mpEditor,lSelectedGroupID, cString::To8Char(mpInputName->GetText())));
+		iEditorAction* pAction = new cLevelEditorActionGroupSetName(mpEditor,lSelectedGroupID, cString::To8Char(mpInputName->GetText()));
 		mpEditor->AddAction(pAction);
 	}
 	return true;

@@ -389,7 +389,7 @@ namespace hpl {
 		int lOutBpp = format.mlBytesPerPixel;
 		if(bDecode) DecodedFormat(format.mCodec, outFormat, lOutBpp);
 
-		cBitmap* pBitmap = hplNew(cBitmap, ());
+		cBitmap* pBitmap = new cBitmap();
 		if(lImages > 1 || lMips > 1) pBitmap->SetUpData((int)lImages, lMips);
 		pBitmap->SetSize(cVector3l(lWidth, lHeight, lDepth));
 		pBitmap->SetPixelFormat(outFormat);

@@ -297,7 +297,7 @@ bool ConvertFile(const tWString &asFile)
 		cAnimation *pAnim = gpMeshLoaderCollada->LoadAnimation(asFile);
 		if(pAnim)	{
 			gpMeshLoaderMSH->SaveAnimation(pAnim, sMSHPath);
-			hplDelete(pAnim);
+			delete pAnim;
 		}
 		else		bFailed = true;
 	}
@@ -312,7 +312,7 @@ bool ConvertFile(const tWString &asFile)
 		cMesh *pMesh = pLoader->LoadMesh(asFile,eMeshLoadFlag_NoMaterial);
 		if(pMesh)	{
 			gpMeshLoaderMSH->SaveMesh(pMesh, sMSHPath);
-			hplDelete(pMesh);
+			delete pMesh;
 		}
 		else		bFailed = true;
 	}
@@ -424,8 +424,8 @@ void Init()
 
 	if(gbGenerateAIPaths || gbLoadEntities)
 	{
-		Interface<cEngine>::Get()->GetResources()->AddEntityLoader(hplNew(cSimpleObjectLoader,("Object")),true);
-		Interface<cEngine>::Get()->GetResources()->AddAreaLoader(hplNew(cSimplePathNodeLoader,("PathNode")));
+		Interface<cEngine>::Get()->GetResources()->AddEntityLoader(new cSimpleObjectLoader("Object"),true);
+		Interface<cEngine>::Get()->GetResources()->AddAreaLoader(new cSimplePathNodeLoader("PathNode"));
 	}
 
 	if(glFileType == 2)

@@ -217,7 +217,7 @@ namespace hpl {
 
 			textBuff.SetPos(0);
 			lLength = (int)textBuff.GetSize();
-			pCharBuffer = hplNewArray(char,lLength);
+			pCharBuffer = new char[lLength];
 			textBuff.GetCharArray(pCharBuffer, lLength);
 		}
 
@@ -253,7 +253,7 @@ namespace hpl {
 		if(builder.StartNewModule(mpScriptEngine, msModuleName.c_str()) < 0)
 		{
 			HPL_Error("System", false, "Couldn't start script module '%s'!", msModuleName.c_str());
-			hplDeleteArray(pCharBuffer);
+			delete[] pCharBuffer;
 			return false;
 		}
 		mpModule = mpScriptEngine->GetModule(msModuleName.c_str());
@@ -271,7 +271,7 @@ namespace hpl {
 			if(apCompileMessages) *apCompileMessages = mpScriptOutput->GetMessage();
 			mpScriptOutput->Display();
 			mpScriptOutput->Clear();
-			hplDeleteArray(pCharBuffer);
+			delete[] pCharBuffer;
 			return false;
 		}
 
@@ -286,12 +286,12 @@ namespace hpl {
 			mpScriptOutput->Clear();
 			HPL_Info("System", "------- SCRIPT OUTPUT END ----------------------------");
 			
-			hplDeleteArray(pCharBuffer);
+			delete[] pCharBuffer;
 			return false;
 		}
 		mpScriptOutput->Clear();
 
-		hplDeleteArray(pCharBuffer);
+		delete[] pCharBuffer;
 		return true;
 	}
 
@@ -529,7 +529,7 @@ namespace hpl {
 		
 		alLength = lLength;
 
-		char *pBuffer = hplNewArray(char,lLength);
+		char *pBuffer = new char[lLength];
 		fread(pBuffer, lLength, 1, pFile);
 
 		fclose(pFile);

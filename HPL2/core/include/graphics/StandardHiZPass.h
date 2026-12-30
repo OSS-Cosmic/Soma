@@ -1,12 +1,15 @@
 #pragma once
 
-#include "graphics/Graphics.h"
-#include "graphics/HiZPyramid.h"
-#include "graphics/RIProgram.h"
-
+#include <cstdint>
 #include <memory>
 
+struct RICmd;
+struct RITextureView;
+
 namespace hpl {
+class cGraphics;
+class RIProgram;
+struct HiZPyramid;
 class cResources;
 
 // Builds the camera depth pyramid the occlusion cull tests against.

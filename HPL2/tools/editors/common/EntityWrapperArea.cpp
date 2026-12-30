@@ -118,14 +118,14 @@ const tString& cEntityWrapperTypeArea::GetAreaType()
 
 iEntityWrapperData* cEntityWrapperTypeArea::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataArea,(this));
+	return new cEntityWrapperDataArea(this);
 }
 
 //------------------------------------------------------------------------------
 
 iEntityWrapper* cEntityWrapperDataArea::CreateSpecificEntity()
 {
-	return hplNew( cEntityWrapperArea,(this));
+	return new cEntityWrapperArea(this);
 }
 
 //------------------------------------------------------------------------------
@@ -241,7 +241,7 @@ void cEntityWrapperArea::SetAreaType(const tString& asX)
 			mpType = pType;
 			iEntityWrapperData* pData = mpType->CreateData();
 			pData->CopyToEntity(this, ePropCopyStep_PostEnt);
-			hplDelete(pData);
+			delete pData;
 
 			mbTypeChanged = true;
 
@@ -363,7 +363,7 @@ void cEntityWrapperArea::Draw(cEditorWindowViewport* apViewport, DebugDraw* apFu
 
 cEditorWindowEntityEditBox* cEntityWrapperArea::CreateEditBox(cEditorEditModeSelect* apEditMode)
 {
-	cEditorWindowEntityEditBox* pEditBox = hplNew(cEditorWindowEntityEditBoxArea,(apEditMode,this));
+	cEditorWindowEntityEditBox* pEditBox = new cEditorWindowEntityEditBoxArea(apEditMode,this);
 
 	return pEditBox;
 }
@@ -379,7 +379,7 @@ cEditorWindowEntityEditBox* cEntityWrapperArea::CreateEditBox(cEditorEditModeSel
 cEntityIcon* cEntityWrapperArea::CreateIcon()
 {
 	cEntityWrapperTypeArea* pType = (cEntityWrapperTypeArea*)mpType;
-	return hplNew( cEntityIcon, (this, pType->GetIcon()));
+	return new cEntityIcon(this, pType->GetIcon());
 
 	return NULL;
 }

@@ -63,8 +63,8 @@ namespace hpl
 
 		STLMapDeleteAll(m_mapActions);
 
-		if(mpKeyboard)hplDelete(mpKeyboard);
-		if(mpMouse)hplDelete(mpMouse);
+		if(mpKeyboard)delete mpKeyboard;
+		if(mpMouse)delete mpMouse;
 
 		HPL_Info("Input", "--------------------------------------------------------\n\n");
 	}
@@ -114,7 +114,7 @@ namespace hpl
 	
 	cAction * cInput::CreateAction(const tString& asName, int alId)
 	{
-		cAction *pAction = hplNew( cAction, (asName, alId,this) );
+		cAction *pAction = new cAction(asName, alId,this);
 
 		tActionMap::value_type val = tActionMap::value_type(asName,pAction);
 		m_mapActions.insert(val);
@@ -227,7 +227,7 @@ namespace hpl
 
 			if(bConnected)
 			{
-				iGamepad* pGamepad = hplNew( cGamepadXInput, (i) );
+				iGamepad* pGamepad = new cGamepadXInput(i);
 
 				mlstGamepads.push_back(pGamepad);
 				mlstInputDevices.push_back(pGamepad);
@@ -244,7 +244,7 @@ namespace hpl
 			{
 				if(pGamepad->GetGamepadName() == "")
 				{
-					hplDelete(pGamepad);
+					delete pGamepad;
 				}
 				else
 				{
@@ -313,7 +313,7 @@ namespace hpl
 			}
 		}
 
-		if(apAction) hplDelete(apAction);
+		if(apAction) delete apAction;
 	}
 
 	//-----------------------------------------------------------------------
@@ -361,7 +361,7 @@ namespace hpl
 		{
 			if(mpKeyboard->KeyIsDown((eKey)i))
 			{
-				pSubAction = hplNew( cActionKeyboard, (this,(eKey)i));
+				pSubAction = new cActionKeyboard(this,(eKey)i);
 				break;
 			}
 		}
@@ -374,7 +374,7 @@ namespace hpl
 			{
 				if(mpMouse->ButtonIsDown((eMouseButton)i))
 				{
-					pSubAction = hplNew( cActionMouseButton, (this,(eMouseButton)i));					
+					pSubAction = new cActionMouseButton(this,(eMouseButton)i);					
 					break;
 				}
 			}

@@ -1,4 +1,6 @@
 #include "graphics/StandardShadowCullPass.h"
+#include "graphics/Graphics.h"
+#include "graphics/RIProgram.h"
 
 #include "graphics/GlobalManagedSets.h"
 #include "graphics/RIBarrier.h"

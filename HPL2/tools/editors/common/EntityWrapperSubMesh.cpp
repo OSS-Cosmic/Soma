@@ -342,7 +342,7 @@ void cEntityWrapperTypeSubMesh::ClearSubMeshes(bool abRemoveFromWorld)
 
 iEntityWrapperData* cEntityWrapperTypeSubMesh::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataSubMesh,(this));
+	return new cEntityWrapperDataSubMesh(this);
 }
 
 //---------------------------------------------------------------------------
@@ -355,7 +355,7 @@ cEntityWrapperDataSubMesh::cEntityWrapperDataSubMesh(iEntityWrapperType* apType)
 
 iEntityWrapper* cEntityWrapperDataSubMesh::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperSubMesh,(this));
+	return new cEntityWrapperSubMesh(this);
 }
 
 //-------------------------------------------------------------------
@@ -479,7 +479,7 @@ void cEntityWrapperSubMesh::SaveToElement(cXmlElement* apElement)
 
 cEditorWindowEntityEditBox* cEntityWrapperSubMesh::CreateEditBox(cEditorEditModeSelect* apEditMode)
 {
-	cEditorWindowEntityEditBox* pEditBox = hplNew(cEditorWindowEntityEditBoxSubMesh,(apEditMode,this));
+	cEditorWindowEntityEditBox* pEditBox = new cEditorWindowEntityEditBoxSubMesh(apEditMode,this);
 
 	return pEditBox;
 }
@@ -514,7 +514,7 @@ void cEntityWrapperSubMesh::OnAddToWorld()
 
 iEngineEntity* cEntityWrapperSubMesh::CreateSpecificEngineEntity()
 {
-	return hplNew(cEngineEntitySubMesh, (this));
+	return new cEngineEntitySubMesh(this);
 }
 
 /*

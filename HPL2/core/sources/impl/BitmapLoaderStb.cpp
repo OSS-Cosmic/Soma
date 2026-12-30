@@ -83,7 +83,7 @@ namespace hpl {
 		case 4: format = ePixelFormat_RGBA; break;
 		}
 
-		cBitmap* pBitmap = hplNew(cBitmap, ());
+		cBitmap* pBitmap = new cBitmap();
 		pBitmap->SetSize(cVector3l(lWidth, lHeight, 1));
 		pBitmap->SetPixelFormat(format);
 		pBitmap->SetBytesPerPixel((char)lChannels);

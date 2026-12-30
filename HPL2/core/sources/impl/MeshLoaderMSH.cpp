@@ -132,13 +132,13 @@ namespace hpl {
 		
 		// Create the mesh
 		tString sMeshName = cString::GetFileName(cString::To8Char(asFile));
-		cMesh* pMesh = hplNew( cMesh, (sMeshName, asFile,mpMaterialManager,mpAnimationManager) );
+		cMesh* pMesh = new cMesh(sMeshName, asFile,mpMaterialManager,mpAnimationManager);
 
 		////////////////////////////
 		// Skeleton
 		if(bSkeleton)
 		{
-			cSkeleton* pSkeleton = hplNew( cSkeleton, () );
+			cSkeleton* pSkeleton = new cSkeleton();
             
 			int lRootChildNum = binBuff.GetInt32();
 			for(int i=0; i<lRootChildNum; ++i)
@@ -311,7 +311,7 @@ namespace hpl {
 					{
 						HPL_Error("System", false, "MSH file '%s' has %d index sets; only 1 is supported!", cString::To8Char(asFile).c_str(), lIndexSets);
 						delete pVtxBuff;
-						hplDelete(pMesh);
+						delete pMesh;
 						return NULL;
 					}
 				}
@@ -680,7 +680,7 @@ namespace hpl {
 		// header). Nothing here uses them; they are skipped below.
 		const int lBoundsNum = alVersion == MSH_ANIM_FORMAT_VERSION_HPL3_BOUNDS ? apBuffer->GetInt32() : 0;
 		
-		cAnimation *pAnimation = hplNew(cAnimation, (cString::To8Char(asFullPath), asFullPath, cString::GetFileName(cString::To8Char(asFullPath))));
+		cAnimation *pAnimation = new cAnimation(cString::To8Char(asFullPath), asFullPath, cString::GetFileName(cString::To8Char(asFullPath)));
 		// Single-pose exports can carry the exporter's negative time sentinel.
 		// Keep a positive interval for looping, fades and relative time queries.
 		if (alVersion != MSH_FORMAT_VERSION && !(fLength > 0))

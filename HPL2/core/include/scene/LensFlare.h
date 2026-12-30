@@ -192,7 +192,7 @@ namespace hpl {
 		static void Reflect(hpl::IReflection& context);
 		explicit cLensFlareIterator(const std::vector<cLensFlare*>& avFlares) : mvFlares(avFlares) {}
 		void AddRef(){ ++mlRefs;}
-		void Release(){ if(--mlRefs == 0) hplDelete(this);}
+		void Release(){ if(--mlRefs == 0) delete this;}
 		bool HasNext(){ return mlIndex < mvFlares.size();}
 		cLensFlare* Next(){ return HasNext() ? mvFlares[mlIndex++] : NULL;}
 		cLensFlare* PeekNext(){ return HasNext() ? mvFlares[mlIndex] : NULL;}

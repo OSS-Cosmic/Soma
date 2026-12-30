@@ -12,6 +12,7 @@
 #include "system/MemoryManager.h"
 #include "system/LowLevelSystem.h"
 #include <cstring>
+#include <new>
 
 //-------------------------------------------------------------------------------
 
@@ -96,7 +97,7 @@ bool cOAL_OggSample::CreateFromFile(const std::wstring &asFilename)
 	}
 	const long lSizeInBytes = (long)lSizeInBytes64;
 
-	pPCMBuffer = (char *) hplMalloc (lSizeInBytes);
+	pPCMBuffer = new (std::nothrow) char[lSizeInBytes];
 	if(pPCMBuffer == NULL)
 	{
 		ov_clear(&ovFileHandle);
@@ -123,7 +124,7 @@ bool cOAL_OggSample::CreateFromFile(const std::wstring &asFilename)
 		// If we get a negative value, then something went wrong. Clean up and set error status.
 		else if(lChunkSize < 0)
 		{
-			hplFree(pPCMBuffer);
+			delete[] pPCMBuffer;
 			ov_clear(&ovFileHandle);
 			// ov_clear closes the file handle for us
 			mbStatus = false;
@@ -143,7 +144,7 @@ bool cOAL_OggSample::CreateFromFile(const std::wstring &asFilename)
 	{
 		mbStatus = false;
 	}
-	hplFree(pPCMBuffer);
+	delete[] pPCMBuffer;
 	ov_clear(&ovFileHandle);
 	// ov_clear closes the file handle for us
 

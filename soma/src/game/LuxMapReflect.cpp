@@ -161,7 +161,7 @@ cLuxEntityComponentIterator *MapGetEntityComponentIterator(cLuxMap *m, int type)
   for (iLuxEntity *e : m->GetEntityList())
     for (iLuxEntityComponent *c : e->GetComponents())
       if (c->GetType() == type) found.push_back(c);
-  return hplNew(cLuxEntityComponentIterator, (std::move(found)));
+  return new cLuxEntityComponentIterator(std::move(found));
 }
 
 // ------------------------------------------------------------------ script calls

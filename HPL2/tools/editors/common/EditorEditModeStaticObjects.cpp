@@ -112,7 +112,7 @@ void cEditorEditModeStaticObjects::DrawObjectPreview(cEditorWindowViewport* apVi
 
 iEditorWindow* cEditorEditModeStaticObjects::CreateSpecificWindow()
 {
-	return hplNew(cEditorWindowStaticObjects,(this, mpEditor->GetLookUpDirs(eDir_StaticObjects)));
+	return new cEditorWindowStaticObjects(this, mpEditor->GetLookUpDirs(eDir_StaticObjects));
 }
 
 //-----------------------------------------------------------------
@@ -157,7 +157,7 @@ void cEditorEditModeStaticObjects::OnEditorUpdate(float afTimeStep)
 
 void cEditorEditModeStaticObjects::CreateTypes()
 {
-	mvTypes.push_back(hplNew(cEntityWrapperTypeStaticObject,()));
+	mvTypes.push_back(new cEntityWrapperTypeStaticObject());
 }
 //-----------------------------------------------------------------
 

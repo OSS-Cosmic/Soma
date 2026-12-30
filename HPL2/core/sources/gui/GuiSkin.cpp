@@ -133,12 +133,12 @@ namespace hpl {
 			HPL_Error("Gui", false, "Couldn't load skin file '%s'!",asFile.c_str());
 			return false;
 		}
-		tinyxml2::XMLDocument* pXmlDoc = hplNew( tinyxml2::XMLDocument, () );
+		tinyxml2::XMLDocument* pXmlDoc = new tinyxml2::XMLDocument();
 		if(pXmlDoc->LoadFile(pFile)!=tinyxml2::XML_SUCCESS)
 		{
 			HPL_Error("Gui", false, "Couldn't load skin file '%s'!",asFile.c_str());
 			fclose(pFile);
-			hplDelete(pXmlDoc);
+			delete pXmlDoc;
 			return false;
 		}
 		fclose(pFile);
@@ -204,7 +204,7 @@ namespace hpl {
 			cVector2f vSize = cString::ToVector2f(pFontElem->Attribute("size"),1);
 			cColor color = cString::ToColor(pFontElem->Attribute("color"),cColor(1,1));
 			
-			cGuiSkinFont *pFont = hplNew( cGuiSkinFont, (mpGui) );
+			cGuiSkinFont *pFont = new cGuiSkinFont(mpGui);
 
 			pFont->mpFont = mpGui->GetResources()->GetFontManager()->CreateFontData(sFontFile);
 			pFont->mvSize = vSize;
@@ -286,7 +286,7 @@ namespace hpl {
 			if(mvGfxElements[i]==NULL) HPL_Error("Gui", false, "Could not find gui skin '%s' gfx %s!", msName.c_str(),mpGui->GetSkinGfxString((eGuiSkinGfx)i).c_str());
 		}
 
-		hplDelete(pXmlDoc);
+		delete pXmlDoc;
 
 		return true;
 	}

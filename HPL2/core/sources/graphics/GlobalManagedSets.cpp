@@ -1,5 +1,6 @@
 #include "graphics/GlobalManagedSets.h"
 
+#include "graphics/Color.h"
 #include "graphics/Image.h"
 #include "graphics/Material.h"
 #include "graphics/StandardOpaqueDraw.h"
@@ -31,10 +32,10 @@ static_assert(sizeof(UniformObject) % 4 == 0 && sizeof(UniformObject) <= 2048);
 // the albedo and emission the shaders scale are linear: multiplying a linear
 // texel by decode(tint) equals multiplying the display texel by tint. Values
 // above 1 (overbright illumination) keep that relation via the power curve.
+// Negative and NaN channels decode to 0 (std::max keeps its first argument
+// when the comparison with NaN fails).
 static float DecodeDisplayChannel(float afX) {
-  if (!(afX > 0.0f)) return 0.0f;
-  if (afX <= 0.04045f) return afX / 12.92f;
-  return std::pow((afX + 0.055f) / 1.055f, 2.4f);
+  return sRGBToLinear(std::max(0.0f, afX));
 }
 
 static float4 DecodeDisplayTint(const cColor &aColor) {

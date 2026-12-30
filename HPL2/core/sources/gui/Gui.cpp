@@ -82,14 +82,14 @@ namespace hpl {
 		{
 			cGuiGfxElement *pGfx = *it;
 			//Log("Removing %d image: %d\n", pGfx, pGfx->GetImage(0));
-			hplDelete(pGfx);
+			delete pGfx;
 		}
 		STLDeleteAll(mlstToBeDestroyedGfxElements);
 
 		HPL_Info("Gui", " Deleting all materials");
 		for(int i=0; i< eGuiMaterial_LastEnum; ++i)
 		{
-			if(mvMaterials[i]) hplDelete(mvMaterials[i]);
+			if(mvMaterials[i]) delete mvMaterials[i];
 		}
 
 		HPL_Info("Gui", "--------------------------------------------------------\n\n");
@@ -116,13 +116,13 @@ namespace hpl {
 		// Create materials
 		for(int i=0; i< eGuiMaterial_LastEnum; ++i) mvMaterials[i] = NULL;
 
-		mvMaterials[eGuiMaterial_Diffuse] = hplNew( cGuiMaterial_Diffuse,() );
-		mvMaterials[eGuiMaterial_Alpha] = hplNew( cGuiMaterial_Alpha,() );
-		mvMaterials[eGuiMaterial_FontNormal] = hplNew( cGuiMaterial_FontNormal,() );
-		mvMaterials[eGuiMaterial_Additive] = hplNew( cGuiMaterial_Additive,() );
-		mvMaterials[eGuiMaterial_Modulative] = hplNew( cGuiMaterial_Modulative,() );
-		mvMaterials[eGuiMaterial_PremulAlpha] = hplNew( cGuiMaterial_PremulAlpha,() );
-		mvMaterials[eGuiMaterial_GammaPreview] = hplNew( cGuiMaterial_GammaPreview,() );
+		mvMaterials[eGuiMaterial_Diffuse] = new cGuiMaterial_Diffuse();
+		mvMaterials[eGuiMaterial_Alpha] = new cGuiMaterial_Alpha();
+		mvMaterials[eGuiMaterial_FontNormal] = new cGuiMaterial_FontNormal();
+		mvMaterials[eGuiMaterial_Additive] = new cGuiMaterial_Additive();
+		mvMaterials[eGuiMaterial_Modulative] = new cGuiMaterial_Modulative();
+		mvMaterials[eGuiMaterial_PremulAlpha] = new cGuiMaterial_PremulAlpha();
+		mvMaterials[eGuiMaterial_GammaPreview] = new cGuiMaterial_GammaPreview();
 
 
 		//////////////////////////////
@@ -235,12 +235,12 @@ namespace hpl {
 		}
 		
 		//Create new skin.
-		cGuiSkin *pSkin = hplNew( cGuiSkin, (sName, this) );
+		cGuiSkin *pSkin = new cGuiSkin(sName, this);
 		tWString sPath = mpResources->GetFileSearcher()->GetFilePath(asFile);
 
 		if(pSkin->LoadFromFile(sPath)==false)
 		{
-			hplDelete(pSkin);
+			delete pSkin;
 			// Data sets without this skin (e.g. HPL3 has only gui_default.skin):
 			// fall back to the default so widgets never get a NULL skin.
 			if(sName != "gui_default")
@@ -332,7 +332,7 @@ namespace hpl {
 
 	cGuiSet* cGui::CreateSet(const tString& asName, cGuiSkin *apSkin)
 	{
-		cGuiSet *pSet = hplNew( cGuiSet, (asName,this,apSkin,mpResources, mpGraphics, mpSound,mpScene) );
+		cGuiSet *pSet = new cGuiSet(asName,this,apSkin,mpResources, mpGraphics, mpSound,mpScene);
 
 		m_mapSets.insert(tGuiSetMap::value_type(asName, pSet));
         
@@ -372,7 +372,7 @@ namespace hpl {
 			if(apSet == it->second)
 			{
 				m_mapSets.erase(it);
-				hplDelete( apSet);
+				delete apSet;
 				break;
 			}
 		}
@@ -382,7 +382,7 @@ namespace hpl {
 
 	cGuiGfxElement* cGui::CreateGfxFilledRect(const cColor& aColor, eGuiMaterial aMaterial, bool abAddToList)
 	{
-		cGuiGfxElement *pGfxElem = hplNew( cGuiGfxElement, (this) );
+		cGuiGfxElement *pGfxElem = new cGuiGfxElement(this);
 
 		pGfxElem->SetColor(aColor);
 		pGfxElem->SetMaterial(aMaterial);
@@ -407,7 +407,7 @@ namespace hpl {
 
 		/////////////////////////////
 		// Create element
-		cGuiGfxElement *pGfxElem = hplNew( cGuiGfxElement, (this) );
+		cGuiGfxElement *pGfxElem = new cGuiGfxElement(this);
 
 		pGfxElem->SetColor(aColor);
 		pGfxElem->SetMaterial(aMaterial);
@@ -460,7 +460,7 @@ namespace hpl {
 											const cVector2f& avEndUV, 
 											bool filpUVY)
 	{
-		cGuiGfxElement *pGfxElem = hplNew( cGuiGfxElement, (this) );
+		cGuiGfxElement *pGfxElem = new cGuiGfxElement(this);
 
 		if(filpUVY) {
 			pGfxElem->SetFlipUvYAxis(true);
@@ -510,7 +510,7 @@ namespace hpl {
 
 		/////////////////////////////
 		// Create element
-		cGuiGfxElement *pGfxElem = hplNew( cGuiGfxElement, (this) );
+		cGuiGfxElement *pGfxElem = new cGuiGfxElement(this);
 
 		pGfxElem->SetColor(aColor);
 		pGfxElem->SetMaterial(aMaterial);

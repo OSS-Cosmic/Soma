@@ -147,7 +147,7 @@ void cLuxUserModule::CreateModulesFromFile(const tString& asFile)
 		}
 
 		HPL_Info("Game", "  Creating user module '%s' (%s, id %d)", sName.c_str(), sClass.c_str(), lId);
-		cLuxUserModule *pModule = hplNew(cLuxUserModule, (sName, lId));
+		cLuxUserModule *pModule = new cLuxUserModule(sName, lId);
 		if(bGlobal) Interface<cLuxBase>::Get()->AddGlobalModule(pModule);
 		else		Interface<cLuxBase>::Get()->AddModule(pModule, sContainer);
 

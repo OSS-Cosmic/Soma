@@ -47,7 +47,7 @@ cEntityWrapperTypePrimitivePlane::cEntityWrapperTypePrimitivePlane() : iEntityWr
 
 iEntityWrapperData* cEntityWrapperTypePrimitivePlane::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataPrimitivePlane,(this));
+	return new cEntityWrapperDataPrimitivePlane(this);
 }
 
 //---------------------------------------------------------------------------
@@ -175,7 +175,7 @@ void cEntityWrapperDataPrimitivePlane::Load(cXmlElement* apElement)
 
 iEntityWrapper* cEntityWrapperDataPrimitivePlane::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperPrimitivePlane,(this));
+	return new cEntityWrapperPrimitivePlane(this);
 }
 
 //------------------------------------------------------------------------

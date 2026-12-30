@@ -201,14 +201,14 @@ bool cEditorEditModeDecals::SetUpCreationData(iEntityWrapperData* apData)
 
 iEditorWindow* cEditorEditModeDecals::CreateSpecificWindow()
 {
-	return hplNew(cEditorWindowDecals,(this));
+	return new cEditorWindowDecals(this);
 }
 
 //-----------------------------------------------------------------------------------
 
 void cEditorEditModeDecals::CreateTypes()
 {
-	mvTypes.push_back(hplNew(cEntityWrapperTypeDecal,()));
+	mvTypes.push_back(new cEntityWrapperTypeDecal());
 }
 
 //-----------------------------------------------------------------------------------

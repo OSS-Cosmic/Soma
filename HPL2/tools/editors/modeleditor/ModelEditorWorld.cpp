@@ -176,8 +176,8 @@ cModelEditorWorld::cModelEditorWorld(iEditorBase* apEditor) : iEditorWorld(apEdi
 	AddEntityCategory("Joints", eEditorEntityType_Joint);
 	AddEntityCategory("Animations", -1);
 	
-	mpTypeSubMesh = hplNew(cEntityWrapperTypeSubMesh,());
-	mpTypeBone	  = hplNew(cEntityWrapperTypeBone,());
+	mpTypeSubMesh = new cEntityWrapperTypeSubMesh();
+	mpTypeBone	  = new cEntityWrapperTypeBone();
 	AddEntityType(mpTypeSubMesh);
 	AddEntityType(mpTypeBone);
 
@@ -285,7 +285,7 @@ void cModelEditorWorld::SetType(cEditorUserClassSubType* apType, bool abKeepValu
 		if(abKeepValues)
 			mpClass->SaveValuesToMap(mmapTempValues);
 
-		hplDelete(mpClass);
+		delete mpClass;
 		mpClass = NULL;
 	}
 

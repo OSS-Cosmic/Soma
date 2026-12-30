@@ -1144,7 +1144,7 @@ void cLuxScriptState::SerializeMap(cLuxStateArchive &ar, cLuxMap *apMap)
 	for(int i=0; i<lNum; ++i)
 	{
 		cLuxStateArchive::cScope scope(ar, "Timer" + std::to_string(i));
-		if(ar.IsLoading()) apMap->mlstTimers.push_back(hplNew(cLuxEventTimer, ()));
+		if(ar.IsLoading()) apMap->mlstTimers.push_back(new cLuxEventTimer());
 		cLuxEventTimer *pTimer = apMap->mlstTimers[i];
 		auto itInterval = apMap->mmapTimerIntervals.find(pTimer);
 		float fInterval = itInterval != apMap->mmapTimerIntervals.end() ? itInterval->second : pTimer->mfCount;

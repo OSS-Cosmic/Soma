@@ -1,14 +1,17 @@
 #pragma once
 
-#include "graphics/Graphics.h"
-#include "graphics/RIProgram.h"
-#include "graphics/RITexture.h"
-#include "graphics/RITextureView.h"
+#include "graphics/RISharedPointer.h"
 #include "scene/Viewport.h"
 
 #include <memory>
 
+struct RICmd;
+struct RITexture;
+struct RITextureView;
+
 namespace hpl {
+class cGraphics;
+class RIProgram;
 class cResources;
 class cFrustum;
 class cWorld;

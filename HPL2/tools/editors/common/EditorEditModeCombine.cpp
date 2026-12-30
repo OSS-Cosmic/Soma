@@ -36,13 +36,13 @@
 
 cEditorEditModeCombine::cEditorEditModeCombine(iEditorBase* apEditor) : iEditorEditMode(apEditor, "Combine")
 {
-	mpFilter = hplNew(cUIPickFilter,("EditModeCombine filter"));
+	mpFilter = new cUIPickFilter("EditModeCombine filter");
 	mpFilter->SetAllPass(false);
 	mpFilter->SetTypeFilter(eEditorEntityType_StaticObject, true);
 	mpFilter->SetTypeFilter(eEditorEntityType_Primitive, true);
 
-	mpRay = hplNew(cUIPickMethodRay, ());
-	mpBox = hplNew(cUIPickMethodBox, ());
+	mpRay = new cUIPickMethodRay();
+	mpBox = new cUIPickMethodBox();
 
 	mbPressed = false;
 }
@@ -51,9 +51,9 @@ cEditorEditModeCombine::cEditorEditModeCombine(iEditorBase* apEditor) : iEditorE
 
 cEditorEditModeCombine::~cEditorEditModeCombine()
 {
-	hplDelete(mpFilter);
-	hplDelete(mpRay);
-	hplDelete(mpBox);
+	delete mpFilter;
+	delete mpRay;
+	delete mpBox;
 }
 
 //-------------------------------------------------------------
@@ -238,7 +238,7 @@ void cEditorEditModeCombine::AddCombo()
 {
 	cLevelEditorWorld* pWorld = (cLevelEditorWorld*)mpEditor->GetEditorWorld();
 
-	iEditorAction* pAction = hplNew(cLevelEditorActionAddStaticObjectCombo,(pWorld));
+	iEditorAction* pAction = new cLevelEditorActionAddStaticObjectCombo(pWorld);
 
 	mpEditor->AddAction(pAction);
 }
@@ -249,7 +249,7 @@ void cEditorEditModeCombine::RemoveCombo(int alID)
 {
 	cLevelEditorWorld* pWorld = (cLevelEditorWorld*)mpEditor->GetEditorWorld();
 
-	iEditorAction* pAction = hplNew(cLevelEditorActionRemoveStaticObjectCombo,(pWorld, alID));
+	iEditorAction* pAction = new cLevelEditorActionRemoveStaticObjectCombo(pWorld, alID);
 
 	mpEditor->AddAction(pAction);
 }
@@ -264,7 +264,7 @@ void cEditorEditModeCombine::RemoveCombo(int alID)
 
 iEditorWindow* cEditorEditModeCombine::CreateSpecificWindow()
 {
-	return hplNew(cEditorWindowCombine,(this));
+	return new cEditorWindowCombine(this);
 }
 
 //-------------------------------------------------------------
@@ -303,7 +303,7 @@ void cEditorEditModeCombine::DoBoxPicking(cLevelEditorStaticObjectCombo* apCombo
 
 	eCombinePickMode pickMode = ((cEditorWindowCombine*)mpWindow)->GetPickMode();
 
-	cEditorActionCompoundAction *pAction = hplNew(cEditorActionCompoundAction,("Add objects to combo"));
+	cEditorActionCompoundAction *pAction = new cEditorActionCompoundAction("Add objects to combo");
 	for(int i=0;i<apPicker->GetNumPicks();++i)
 	{
 		cPickData* pPick = apPicker->GetPick(i);

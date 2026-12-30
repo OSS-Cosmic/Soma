@@ -78,6 +78,13 @@ struct BlurPushConstants {
 const float kOutlineGlow[3] = {0.0f, 0.0f, 0.5f};
 const float kOutlineScaleAdd = 0.02f;
 
+// Decodes a display-space glow colour into a push constant's linear rgb.
+void SetGlowColor(float (&aOut)[4], const float aSRGB[3], float afAlpha)
+{
+	for (int i = 0; i < 3; ++i) aOut[i] = hpl::sRGBToLinear(aSRGB[i]);
+	aOut[3] = afAlpha;
+}
+
 // Flash / enemy glow TINTS — applied as LINEAR multipliers into the HDR scene,
 // matching the original dds_flash / dds_enemy_glow fragment maths (which tint
 // in-shader with no sRGB decode). The glow is modulated by the object's own
@@ -719,10 +726,7 @@ void cLuxEffectRenderer::OnPostTranslucenceDraw(const PostTranslucenceDrawCtx &c
 				const cMatrixf model =
 					(pMtx ? *pMtx : cMatrixf::Identity).GetTranspose();
 				std::memcpy(pc.model, model.v, sizeof(pc.model));
-				pc.color[0] = hpl::sRGBToLinear(aTint[0]);
-				pc.color[1] = hpl::sRGBToLinear(aTint[1]);
-				pc.color[2] = hpl::sRGBToLinear(aTint[2]);
-				pc.color[3] = avObjects[i].mfAlpha * afGlobalAlpha;
+				SetGlowColor(pc.color, aTint, avObjects[i].mfAlpha * afGlobalAlpha);
 				pc.params[0] = abAlphaTest ? 1.0f : 0.0f;
 				pc.params[1] =
 					(RIFormatChannelCount(diffTex->format) == 1) ? 1.0f : 0.0f;
@@ -942,10 +946,7 @@ void cLuxEffectRenderer::RenderOutline(const PostWorldDrawCtx &ctx,
 
 					OutlineAlphaPushConstants pc = {};
 					std::memcpy(pc.model, model.v, sizeof(pc.model));
-					pc.color[0] = sRGBToLinear(kOutlineGlow[0]);
-					pc.color[1] = sRGBToLinear(kOutlineGlow[1]);
-					pc.color[2] = sRGBToLinear(kOutlineGlow[2]);
-					pc.color[3] = 1.0f;
+					SetGlowColor(pc.color, kOutlineGlow, 1.0f);
 					pc.params[0] =
 						(RIFormatChannelCount(alphaTex->format) == 1) ? 1.0f : 0.0f;
 
@@ -980,10 +981,7 @@ void cLuxEffectRenderer::RenderOutline(const PostWorldDrawCtx &ctx,
 
 				OutlinePushConstants pc = {};
 				std::memcpy(pc.model, model.v, sizeof(pc.model));
-				pc.color[0] = sRGBToLinear(kOutlineGlow[0]);
-				pc.color[1] = sRGBToLinear(kOutlineGlow[1]);
-				pc.color[2] = sRGBToLinear(kOutlineGlow[2]);
-				pc.color[3] = 1.0f;
+				SetGlowColor(pc.color, kOutlineGlow, 1.0f);
 				RIProgram::DescriptorBinding b = {};
 				b.descriptor = aPassDesc;
 				b.handle = DescriptorBindingID::Create("pass");

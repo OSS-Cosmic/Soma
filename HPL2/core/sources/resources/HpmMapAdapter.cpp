@@ -179,6 +179,17 @@ namespace hpl {
 			apMapData->SetAttribute("SkyBoxActive", Attr(pSky, "Active", "false"));
 			apMapData->SetAttribute("SkyBoxColor", Attr(pSky, "Color", "1 1 1 1"));
 			apMapData->SetAttribute("SkyBoxTexture", HpmNormalizeResourcePath(Attr(pSky, "Texture", "")).c_str());
+			// Redux additions, absent from retail maps: the light the sky casts.
+			for(const char* pName : {"LightBrightness", "LightColor"})
+				if(pSky && pSky->Attribute(pName))
+					apMapData->SetAttribute((std::string("SkyBox") + pName).c_str(), pSky->Attribute(pName));
+
+			// The sun's size (half-angle, radians), also a redux addition. It is
+			// kept here because a map delta can change MapData but not the sun
+			// itself, which has no ID; ApplyMapSunSize puts it on the light.
+			const XMLElement* pSun = pGlobal ? pGlobal->FirstChildElement("DirLight") : NULL;
+			if(pSun && pSun->Attribute("AngularRadius"))
+				apMapData->SetAttribute("DirLightAngularRadius", pSun->Attribute("AngularRadius"));
 
 			// Keep the raw HPL3 settings beside MapData for later consumers
 			// (directional light, post effects). The HPL2 loader ignores it.
@@ -636,6 +647,22 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
+	void ApplyMapSunSize(const tinyxml2::XMLElement* apMapData, tinyxml2::XMLElement* apContents)
+	{
+		const char* pRadius = apMapData ? apMapData->Attribute("DirLightAngularRadius") : NULL;
+		XMLElement* pEntities = apContents ? apContents->FirstChildElement("Entities") : NULL;
+		if(pRadius == NULL || pEntities == NULL) return;
+
+		for(XMLElement* pLight = pEntities->FirstChildElement("DirectionalLight"); pLight;
+			pLight = pLight->NextSiblingElement("DirectionalLight"))
+		{
+			if(pLight->IntAttribute("ID", 0) == -1 && std::strcmp(Attr(pLight, "Name", ""), "DirLight") == 0)
+				pLight->SetAttribute("AngularRadius", pRadius);
+		}
+	}
+
+	//-----------------------------------------------------------------------
+
 	bool ConvertHpmToHplMap(const tinyxml2::XMLDocument* apMainDoc,
 							const std::vector<std::pair<std::string, const tinyxml2::XMLDocument*> >& avTracks,
 							tinyxml2::XMLDocument& aOutDoc,
@@ -949,6 +976,8 @@ namespace hpl {
 				{"Fog", "FogActive", "Active"}, {"Fog", "FogCulling", "Culling"}, {"Fog", "FogColor", "Color"},
 				{"Fog", "FogStart", "FadeStart"}, {"Fog", "FogEnd", "FadeEnd"}, {"Fog", "FogFalloffExp", "FalloffExp"},
 				{"SkyBox", "SkyBoxActive", "Active"}, {"SkyBox", "SkyBoxColor", "Color"}, {"SkyBox", "SkyBoxTexture", "Texture"},
+				{"SkyBox", "SkyBoxLightBrightness", "LightBrightness"}, {"SkyBox", "SkyBoxLightColor", "LightColor"},
+				{"DirLight", "DirLightAngularRadius", "AngularRadius"},
 			};
 			for(const cMapping& mapping : vMappings)
 			{

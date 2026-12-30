@@ -113,14 +113,14 @@ cLuxMapHandler::cLuxMapHandler() : iLuxUpdateable("LuxMapHandler")
 	//space (matching what the old snapshot captured: the final composited image).
 	//Run after the image trail too, so opening a menu cannot feed its blur
 	//back into the gameplay history.
-	//Game-owned (not a registered cGraphics type), so we hplDelete it ourselves.
-	mpPostEffect_MenuBackdrop = hplNew(cLuxPostEffect_MenuBackdrop, (pGraphics, Interface<cEngine>::Get()->GetResources()));
+	//Game-owned (not a registered cGraphics type), so we delete it ourselves.
+	mpPostEffect_MenuBackdrop = new cLuxPostEffect_MenuBackdrop(pGraphics, Interface<cEngine>::Get()->GetResources());
 	pPostEffectComp->AddPostEffect(mpPostEffect_MenuBackdrop, -20);
 	mpPostEffect_MenuBackdrop->SetActive(false);
 
 	//////////////////////////
 	//Saving
-	mpSavedGame = hplNew( cLuxSavedGameMapCollection, () );
+	mpSavedGame = new cLuxSavedGameMapCollection();
 
 	
 	//////////////////////////
@@ -147,9 +147,9 @@ cLuxMapHandler::cLuxMapHandler() : iLuxUpdateable("LuxMapHandler")
 
 cLuxMapHandler::~cLuxMapHandler()
 {
-	hplDelete(mpSavedGame);
-	hplDelete(mpSavedGameMutex);
-	hplDelete(mpPostEffect_MenuBackdrop);
+	delete mpSavedGame;
+	delete mpSavedGameMutex;
+	delete mpPostEffect_MenuBackdrop;
 	if(gpGuiHandler) gpGuiHandler->DestroyAllPropGuis(true); // before their maps
 	STLDeleteAll(mlstMaps);
 }
@@ -313,14 +313,14 @@ void cLuxMapHandler::CreateDataCache()
 {
 	if(mpDataCache) DestroyDataCache();
 	
-	mpDataCache = hplNew(cLuxModelCache, () );
+	mpDataCache = new cLuxModelCache();
 	mpDataCache->Create();
 }
 
 void cLuxMapHandler::DestroyDataCache()
 {
 	if(mpDataCache==NULL) return;
-	hplDelete(mpDataCache);
+	delete mpDataCache;
 	mpDataCache = NULL;
 }
 
@@ -442,7 +442,7 @@ void cLuxMapHandler::ChangeMap(const tString& asMapName, const tString& asStartP
 
 cLuxMap* cLuxMapHandler::LoadMap(const tString& asFileName, bool abLoadEntities)
 {
-	cLuxMap *pMap = hplNew( cLuxMap, ( FileToMapName(asFileName)) );
+	cLuxMap *pMap = new cLuxMap( FileToMapName(asFileName));
 	
 	// Save files hold the name with the folder.
 	const bool bHasFolder = msMapFolder != "" && asFileName.compare(0, msMapFolder.size(), msMapFolder) == 0;
@@ -554,7 +554,7 @@ void cLuxMapHandler::SetSavedMapCollection(cLuxSavedGameMapCollection *apMaps)
 {
 	mpSavedGameMutex->Lock();
 	{
-		hplDelete(mpSavedGame);
+		delete mpSavedGame;
 
 		mpSavedGame = apMaps;
 	}

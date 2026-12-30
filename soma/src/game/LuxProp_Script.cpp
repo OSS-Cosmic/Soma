@@ -29,7 +29,7 @@ cLuxPropLoader_Script::cLuxPropLoader_Script(const tString& asName, const tStrin
 
 iLuxProp *cLuxPropLoader_Script::CreateProp(const tString& asName, int alID, cLuxMap *apMap)
 {
-	return hplNew(cLuxProp_Script, (asName, alID, apMap));
+	return new cLuxProp_Script(asName, alID, apMap);
 }
 
 //-----------------------------------------------------------------------
@@ -42,7 +42,7 @@ void cLuxPropLoader_Script::LoadVariables(iLuxProp *apProp, tinyxml2::XMLElement
 	if(sFile == "" || sClass == ""){ sFile = msScriptFile; sClass = msScriptClass; }
 	if(sFile == "" || sClass == "") return;
 
-	cLuxEntityScript *pScript = hplNew(cLuxEntityScript, (apProp));
+	cLuxEntityScript *pScript = new cLuxEntityScript(apProp);
 	apProp->SetScriptComponent(pScript);
 	if(pScript->Load(sFile, sClass, msBaseType)==false)
 		apProp->SetScriptComponent(NULL);
@@ -190,7 +190,7 @@ kEndSerialize()
 
 iLuxEntity_SaveData* cLuxProp_Script::CreateSaveData()
 {
-	return hplNew(cLuxProp_Script_SaveData, ());
+	return new cLuxProp_Script_SaveData();
 }
 
 void cLuxProp_Script::SaveToSaveData(iLuxEntity_SaveData* apSaveData)	{ super_class::SaveToSaveData(apSaveData); }

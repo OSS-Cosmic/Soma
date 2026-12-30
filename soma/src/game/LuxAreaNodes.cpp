@@ -55,7 +55,7 @@ void cLuxAreaNodeLoader_PlayerStart::Load(const tString &asName, int alID, bool 
 		return;
 	}
 
-	cLuxNode_PlayerStart *pNode = hplNew(cLuxNode_PlayerStart, (asName));
+	cLuxNode_PlayerStart *pNode = new cLuxNode_PlayerStart(asName);
 	pNode->mvPos = a_mtxTransform.GetTranslation() + cVector3f(0,0.05f, 0);
 	pNode->mbCrouching = GetVarBool("Crouching", false);
 	
@@ -109,7 +109,7 @@ void cLuxAreaNodeLoader_PosNode::Load(const tString &asName, int alID, bool abAc
 {
 	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpCurrentMapLoading;
 
-	cLuxNode_Pos *pNode = hplNew(cLuxNode_Pos, (asName));
+	cLuxNode_Pos *pNode = new cLuxNode_Pos(asName);
 	pNode->mvPos = a_mtxTransform.GetTranslation();
 
 	pMap->AddPosNode(pNode);

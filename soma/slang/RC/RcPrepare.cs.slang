@@ -101,6 +101,31 @@ void rcRegister(int3 cell,uint lod,uint c,uint request)
             if (old == empty || old == tag) { p = at; break; }
         }
     }
+    // Table full here: replace a probe that is no longer in use. Only visible
+    // surfaces may, a hit record's probe is not worth one that was seen.
+    // Marked deleted (word 7), so the slot counts as claimed this frame
+    // everywhere and its history is dropped.
+    if (rcPrimary(request))
+    for (uint pass=0; pass<kRcEvictPasses && p == rcMissing; ++pass)
+    {
+        uint age = rcEvictAge(pass,gRc.pixelStride);
+        for (uint i=0; i<rcAttempts; ++i)
+        {
+            uint at = rcAddress(tag,c,i)*8;
+            uint held = gRcCache[at+7];
+            if (held <= 2u || gRc.tick-gRcCache[at+3] < age) continue;
+            uint old;
+            InterlockedCompareExchange(gRcCache[at],held,tag,old);
+            if (old == held)
+            {
+                gRcCache[at+1] = key.x;
+                gRcCache[at+2] = key.y;
+                gRcCache[at+6] = 0u;
+                gRcCache[at+7] = 2u;
+            }
+            if (old == held || old == tag) { p = at; break; }
+        }
+    }
     if (p == rcMissing) { InterlockedAdd(gRcCache[rcStats()+1],1u); return; }
     InterlockedMin(gRcCache[p+4],request);
     InterlockedAdd(gRcCache[p+5],1u);

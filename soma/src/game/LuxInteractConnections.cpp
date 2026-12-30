@@ -152,7 +152,7 @@ void cLuxInteractConnection_Rope::OnLimit(int alState)
 
 iLuxInteractConnection_SaveData* cLuxInteractConnection_Rope::CreateSaveData()
 {
-	return hplNew(cLuxInteractConnection_Rope_SaveData, ());
+	return new cLuxInteractConnection_Rope_SaveData();
 }
 
 //-----------------------------------------------------------------------
@@ -173,7 +173,7 @@ iLuxInteractConnection* cLuxInteractConnection_Rope_SaveData::CreateConnection(c
 		return NULL;
 	}
 
-    cLuxInteractConnection_Rope *pConnection = hplNew( cLuxInteractConnection_Rope,(msName, pProp, pRope, mfSpeedMul, mfMinSpeed, mfMaxSpeed, mbInvert, mlStateUsed) );
+    cLuxInteractConnection_Rope *pConnection = new cLuxInteractConnection_Rope(msName, pProp, pRope, mfSpeedMul, mfMinSpeed, mfMaxSpeed, mbInvert, mlStateUsed);
 	pConnection->SetInteractionOnly(mbInteractionOnly);
 	return pConnection;
 }

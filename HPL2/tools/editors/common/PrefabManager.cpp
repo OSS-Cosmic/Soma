@@ -108,7 +108,7 @@ SharedResourceHandle<cPrefabResource> cPrefabManager::CreatePrefab(const tString
 	cPrefabResource* pRes = GetPrefab(sKey);
 	if(pRes==NULL)
 	{
-		pRes = hplNew(cPrefabResource,(sKey));
+		pRes = new cPrefabResource(sKey);
 		AddResource(pRes, false);
 	}
 

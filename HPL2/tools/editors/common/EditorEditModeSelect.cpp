@@ -239,7 +239,7 @@ cEditorEditModeSelect::cEditorEditModeSelect(iEditorBase* apEditor,
 											 iEditorWorld* apEditorWorld) : iEditorEditMode(apEditor,"Select")
 {
 	mpEditorWorld = apEditorWorld;
-	mpType = hplNew(cEntityWrapperTypeCompoundObject,());
+	mpType = new cEntityWrapperTypeCompoundObject();
 	mpEditorWorld->AddEntityType(mpType);
 	
 	mpEditBox = NULL;
@@ -250,18 +250,18 @@ cEditorEditModeSelect::cEditorEditModeSelect(iEditorBase* apEditor,
 	pSelection->ClearEntities();
 
 	mvTools.resize(eSelectToolMode_LastEnum+1);
-	mvTools[eSelectToolMode_Translate] = hplNew(cEditorEditModeSelectToolTranslate,(this,pSelection));
-	mvTools[eSelectToolMode_Rotate] = hplNew(cEditorEditModeSelectToolRotate,(this,pSelection));
-	mvTools[eSelectToolMode_Scale] = hplNew(cEditorEditModeSelectToolScale,(this,pSelection));
+	mvTools[eSelectToolMode_Translate] = new cEditorEditModeSelectToolTranslate(this,pSelection);
+	mvTools[eSelectToolMode_Rotate] = new cEditorEditModeSelectToolRotate(this,pSelection);
+	mvTools[eSelectToolMode_Scale] = new cEditorEditModeSelectToolScale(this,pSelection);
 	mvTools[eSelectToolMode_LastEnum] = NULL;
 
 	mpCurrentTool = mvTools[eSelectToolMode_Translate];
 
-	mpFilter = hplNew(cUIPickFilter,("EditModeSelect filter"));
+	mpFilter = new cUIPickFilter("EditModeSelect filter");
 	mpFilter->SetAllPass(true);
 
 	mpCurrentSelector = NULL;
-	mpDefaultSelector = hplNew(cEntitySelectorNormal, (this));
+	mpDefaultSelector = new cEntitySelectorNormal(this);
 	SetCurrentEntitySelector(NULL);
 
 	mbToggleSelect = false;
@@ -277,11 +277,11 @@ cEditorEditModeSelect::~cEditorEditModeSelect()
 {
 	for(int i=0; i< eSelectToolMode_LastEnum;++i)
 	{
-		hplDelete(mvTools[i]);
+		delete mvTools[i];
 	}
 
-	hplDelete(mpFilter);
-	hplDelete(mpDefaultSelector);
+	delete mpFilter;
+	delete mpDefaultSelector;
 }
 
 //----------------------------------------------------------------------
@@ -392,7 +392,7 @@ void cEditorEditModeSelect::OnViewportMouseDown(int alButtons)
 
 		if(mpEditor->GetFlags(eEditorFlag_Editing))
 		{
-			mpCurrentCompoundAction = hplNew(cEditorActionCompoundAction,("Transformation"));
+			mpCurrentCompoundAction = new cEditorActionCompoundAction("Transformation");
 
 			if(mbCloneOnTransform)
 			{
@@ -480,7 +480,7 @@ void cEditorEditModeSelect::DrawPostGrid(cEditorWindowViewport* apViewport, Debu
 
 iEditorWindow* cEditorEditModeSelect::CreateSpecificWindow()
 {
-	return hplNew(cEditorWindowSelect,(this));
+	return new cEditorWindowSelect(this);
 }
 
 //----------------------------------------------------------------------
@@ -539,7 +539,7 @@ cEditorWindowEntityEditBox* cEditorEditModeSelect::CreateEditBoxWindow()
 		if(pSelection->IsHomogeneousSelection())
 			pWindow = pFirstEnt->CreateGroupAllSameTypeEditBox(this, lstEntities);
 		else
-			pWindow = hplNew(cEditorWindowEntityEditBoxGroup,(this, lstEntities));
+			pWindow = new cEditorWindowEntityEditBoxGroup(this, lstEntities);
 	}
 	else
 	{
@@ -613,7 +613,7 @@ iEditorAction* cEditorEditModeSelect::CreateDeleteEntitiesAction(const tIntList&
 	if(alstEntityIDs.empty())
 		return NULL;
 
-	iEditorAction* pAction = hplNew(cEditorActionEntityDelete,(mpEditorWorld, mpEditor->GetSelection(), alstEntityIDs));
+	iEditorAction* pAction = new cEditorActionEntityDelete(mpEditorWorld, mpEditor->GetSelection(), alstEntityIDs);
 	return pAction;
 }
 
@@ -624,7 +624,7 @@ iEditorAction* cEditorEditModeSelect::CreateCloneEntitiesAction(const tIntList& 
 	if(alstEntityIDs.empty())
 		return NULL;
 
-	iEditorAction* pAction = hplNew(cEditorActionEntityClone,(mpEditorWorld, mpEditor->GetSelection(), alstEntityIDs));
+	iEditorAction* pAction = new cEditorActionEntityClone(mpEditorWorld, mpEditor->GetSelection(), alstEntityIDs);
 	return pAction;
 }
 //----------------------------------------------------------------------
@@ -655,7 +655,7 @@ iEditorAction* cEditorEditModeSelect::CreateSelectEntityAction(const tIntList& a
 			return NULL;
 	}
 
-	return hplNew(cEditorActionEntitySelect,(this, alstEntityIDs,aType));
+	return new cEditorActionEntitySelect(this, alstEntityIDs,aType);
 }
 
 //----------------------------------------------------------------------
@@ -698,19 +698,19 @@ iEditorAction* cEditorEditModeSelect::CreateCompoundObjectAction()
 	if(bDetachObjectsFromCompound)
 	{
 		if(lCompoundObjectsFound==1)
-			pAction = hplNew(cEditorActionCompoundObjectRemoveEntities,(mpEditorWorld, lstEntityIDs));
+			pAction = new cEditorActionCompoundObjectRemoveEntities(mpEditorWorld, lstEntityIDs);
 	}
 	else
 	{
 		// XXX
-		cEditorActionCompoundAction* pCompoundAction = hplNew(cEditorActionCompoundAction,("Create compound object"));
+		cEditorActionCompoundAction* pCompoundAction = new cEditorActionCompoundAction("Create compound object");
 		int lNewCompoundID = mpEditorWorld->GetFreeID();
 		iEntityWrapperData* pData = mpType->CreateData();
 		pData->SetID(lNewCompoundID);
 		pData->SetName(mpEditorWorld->GenerateName(pData->GetName()));
 
-		pCompoundAction->AddAction(hplNew(cEditorActionObjectCreate,(mpEditorWorld, pData)));
-		pCompoundAction->AddAction(hplNew(cEditorActionCompoundObjectAddEntities,(mpEditorWorld, lNewCompoundID, lstEntityIDs)));
+		pCompoundAction->AddAction(new cEditorActionObjectCreate(mpEditorWorld, pData));
+		pCompoundAction->AddAction(new cEditorActionCompoundObjectAddEntities(mpEditorWorld, lNewCompoundID, lstEntityIDs));
 		pCompoundAction->AddAction(CreateSelectEntityAction(tIntList(1,lNewCompoundID), eSelectActionType_Select));
 
 		pAction = pCompoundAction;
@@ -723,7 +723,7 @@ iEditorAction* cEditorEditModeSelect::CreateCompoundObjectAction()
 
 cEditorActionCompoundAction* cEditorEditModeSelect::BeginCompoundAction()
 {
-	mpCurrentCompoundAction = hplNew( cEditorActionCompoundAction,("Transformation"));
+	mpCurrentCompoundAction = new cEditorActionCompoundAction("Transformation");
 
 	return mpCurrentCompoundAction;
 }
@@ -772,7 +772,7 @@ void cEditorEditModeSelect::AddEntityFilter(eEditorEntityType aType)
 iEntitySelector::iEntitySelector(cEditorEditModeSelect* apEditMode)
 {
 	mpEditMode = apEditMode;
-	mpRay = hplNew(cUIPickMethodRay,());
+	mpRay = new cUIPickMethodRay();
 }
 
 iEntitySelector::~iEntitySelector()
@@ -780,7 +780,7 @@ iEntitySelector::~iEntitySelector()
 	if(mpEditMode->GetCurrentEntitySelector()==this)
 		mpEditMode->SetCurrentEntitySelector(NULL);
 
-	hplDelete(mpRay);
+	delete mpRay;
 }
 
 //----------------------------------------------------------------------
@@ -808,7 +808,7 @@ iEntitySelector::~iEntitySelector()
 
 cEntitySelectorNormal::cEntitySelectorNormal(cEditorEditModeSelect* apEditMode) : iEntitySelector(apEditMode)
 {
-	mpBox = hplNew(cUIPickMethodBox,());
+	mpBox = new cUIPickMethodBox();
 
 	mbIsSelecting = false;
 }
@@ -817,7 +817,7 @@ cEntitySelectorNormal::cEntitySelectorNormal(cEditorEditModeSelect* apEditMode) 
 
 cEntitySelectorNormal::~cEntitySelectorNormal()
 {
-	hplDelete(mpBox);
+	delete mpBox;
 }
 
 //----------------------------------------------------------------------
@@ -1060,7 +1060,7 @@ bool cEntitySelectorNormal::ComparePickVectors(const tPickVec& av1, const tPickV
 
 cEntitySelectorHighlighter::cEntitySelectorHighlighter(cEditorEditModeSelect* apEditMode) : iEntitySelector(apEditMode)
 {
-	mpFilter = hplNew(cUIPickFilter,("Highlighter filter"));
+	mpFilter = new cUIPickFilter("Highlighter filter");
 	mpEntityUnderPointer = NULL;
 
 	mpMouseDownCallbackObject = NULL;
@@ -1075,7 +1075,7 @@ cEntitySelectorHighlighter::cEntitySelectorHighlighter(cEditorEditModeSelect* ap
 
 cEntitySelectorHighlighter::~cEntitySelectorHighlighter()
 {
-	hplDelete(mpFilter);
+	delete mpFilter;
 }
 
 //----------------------------------------------------------------------------

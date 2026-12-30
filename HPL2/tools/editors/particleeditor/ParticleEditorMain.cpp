@@ -33,7 +33,7 @@
 
 int hplMain(const tString& asCommandLine)
 {
-	cParticleEditor* pEditor = hplNew(cParticleEditor, ());
+	cParticleEditor* pEditor = new cParticleEditor();
 
 	////////////////////////////////////////////////////////////////////
 	// Optional launch args: "<ps-file> [--mcp-port N] [--mcp-token T]".
@@ -74,7 +74,7 @@ int hplMain(const tString& asCommandLine)
 
 	pEditor->Run();
 
-	hplDelete(pEditor);
+	delete pEditor;
 
 	cMemoryManager::LogResults();
 

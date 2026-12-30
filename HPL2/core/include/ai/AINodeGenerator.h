@@ -24,10 +24,11 @@
 #include "engine/EngineTypes.h"
 
 #include "physics/PhysicsWorld.h"
-#include "scene/World.h"
+#include <vector>
 
 namespace hpl {
 
+	class cTempAiNode;
 	class cWorld;
 	
 	//-------------------------------
@@ -66,7 +67,7 @@ namespace hpl {
 
 		cAINodeGeneratorParams *mpParams;
 		cWorld* mpWorld;
-		tTempAiNodeList *mpNodeList;
+		std::vector<cTempAiNode> *mpNodeList;
 		int mlIDCount;
 	};
 

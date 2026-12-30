@@ -1139,7 +1139,7 @@ void cLuxMainMenu_KeyConfig::OnSetActive(bool abX)
 
 cLuxInputMenuEntry* cLuxMainMenu_KeyConfig::CreateInputEntry(cLuxAction* apAction, iWidget* apParent, const cVector3f& avPos)
 {
-	cLuxInputMenuEntry* pEntry = hplNew(cLuxInputMenuEntry,(this, apAction, apParent, avPos));
+	cLuxInputMenuEntry* pEntry = new cLuxInputMenuEntry(this, apAction, apParent, avPos);
 
 	return pEntry;
 }

@@ -406,6 +406,7 @@ SHARED_CONST float kLightProbeGammaBias = 2.0f;
 
 // Per-object render flag bits mirrored from GraphicsTypes.h for shader-side
 // diagnostics. UniformObject.renderFlags stores the raw iRenderable flags.
+SHARED_CONST uint  kObjectFlagShadowCaster = 0x00000001u; // eRenderableFlag_ShadowCaster
 SHARED_CONST uint  kObjectFlagGiIgnoreIllumBrightness = 0x00000100u; // eRenderableFlag_GiIgnoreIllumBrightness
 // GPU-only (no iRenderable flag): the object is static geometry
 // (iRenderable::IsStatic), set by cWorld::SubmitRenderableObject. The RC

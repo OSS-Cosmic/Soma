@@ -492,10 +492,9 @@ void cEditorWindowObjectBrowser::AddEntriesInDirToList(iEditorObjectIndexDir* ap
 		iEditorObjectIndexEntry* pEntry = itEntries->second;
 
 		cWidgetMeshObjectBrowserItem* pItem =
-			hplNew(cWidgetMeshObjectBrowserItem,
-				(cString::To16Char(pEntry->GetEntryName()),
+			new cWidgetMeshObjectBrowserItem(cString::To16Char(pEntry->GetEntryName()),
 				pEntry,
-				mpEditor));
+				mpEditor);
 
 		pItem->SetFullPath(pEntry->GetFileNameFullPath());
 

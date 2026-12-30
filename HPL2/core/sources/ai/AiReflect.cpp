@@ -22,7 +22,7 @@ void cAINodeContainer::Reflect(IReflection& context) {
   binding.Method<&cAINodeContainer::GetNode>("cAINode@ GetNode(int alIdx)");
   binding.Method<&cAINodeContainer::GetNodeFromName>("cAINode@ GetNodeFromName(const tString &in asName)");
   binding.Adapter<[](cAINodeContainer* c, const cVector3f& pos, float radius) {
-    return hplNew(cAINodeIterator, (c, pos, radius));
+    return new cAINodeIterator(c, pos, radius);
   }>("cAINodeIterator@ GetNodeIterator(const cVector3f &in avPosition, float afRadius)");
   binding.Method<&cAINodeContainer::GetNodeFromID>("cAINode@ GetNodeFromID(int alID)");
 }

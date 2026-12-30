@@ -22,7 +22,9 @@
 #include "system/LowLevelSystem.h"
 #include "system/String.h"
 #include "system/Platform.h"
+#include <algorithm>
 #include <cstring>
+#include <new>
 
 #include "math/CRC.h"
 
@@ -77,7 +79,7 @@ namespace hpl {
 
 	cBinaryBuffer::~cBinaryBuffer()
 	{
-		hplFree(mpData);
+		delete[] mpData;
 	}
 
 	//-----------------------------------------------------------------------
@@ -122,8 +124,8 @@ namespace hpl {
 
 		////////////////////////////
 		// Set up memory
-		hplFree(mpData);
-		mpData = (char*)hplMalloc(lFileSize);
+		delete[] mpData;
+		mpData = new (std::nothrow) char[lFileSize];
 		if (mpData == NULL)
 		{
 			HPL_Error("Resources", false, "Failed to allocate %zu bytes", lFileSize);
@@ -191,8 +193,8 @@ namespace hpl {
 	{
 		////////////////////////////
 		// Set up memory
-		hplFree(mpData);
-		mpData = (char*)hplMalloc(alSize);
+		delete[] mpData;
+		mpData = new (std::nothrow) char[alSize];
 		mlDataSize = alSize;
 		mlReservedDataSize = alSize;
 		mlDataPos =0;
@@ -216,20 +218,14 @@ namespace hpl {
 	{
 		if(alSize <= mlReservedDataSize) return false;
 		
-		char* pNewData = (char*)hplRealloc(mpData, alSize);
-		if(pNewData==NULL) return false;
-
-		mpData = pNewData;
-		mlReservedDataSize = alSize;
-
-		return true;
+		return Reallocate(alSize);
 	}
 
 	//-----------------------------------------------------------------------
 
 	void cBinaryBuffer::Clear()
 	{
-		hplFree(mpData);
+		delete[] mpData;
 		
 		InitAndAllocData();
 	}
@@ -916,14 +912,11 @@ namespace hpl {
 		if(mlDataPos + alSize > mlReservedDataSize)
 		{
 			size_t lNewDataSize = mlDataSize*2 + alSize;
-			char* newData = (char*)hplRealloc(mpData, lNewDataSize);
-			if (newData == NULL)
+			if (Reallocate(lNewDataSize) == false)
 			{
 				HPL_Error("Resources", false, "Failed to allocate %zu bytes", lNewDataSize);
 				return;
 			}
-			mpData = newData;
-			mlReservedDataSize = lNewDataSize;
 		}
 
 		///////////////////////////////////////
@@ -953,13 +946,30 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 	
+	bool cBinaryBuffer::Reallocate(size_t alSize)
+	{
+		char* pNewData = new (std::nothrow) char[alSize];
+		if(pNewData==NULL) return false;
+
+		//Copy all reserved bytes, callers may write past mlDataSize through GetDataPointer()
+		if(mpData) memcpy(pNewData, mpData, std::min(mlReservedDataSize, alSize));
+		delete[] mpData;
+
+		mpData = pNewData;
+		mlReservedDataSize = alSize;
+
+		return true;
+	}
+
+	//-----------------------------------------------------------------------
+
 	void cBinaryBuffer::InitAndAllocData()
 	{
 		mlCRCStartPos =0;
 		mlDataPos =0;
 		mlDataSize = 0;
 		mlReservedDataSize = 100;
-		mpData = (char*)hplMalloc(mlReservedDataSize);
+		mpData = new (std::nothrow) char[mlReservedDataSize];
 	}
 
 	//-----------------------------------------------------------------------

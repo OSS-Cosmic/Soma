@@ -381,11 +381,11 @@ bool iEditorWindowLowerToolbar::WindowSpecificInputCallback(iEditorInput* apInpu
 	{
 		cVector3f vHeight = pGrid->GetHeights();
 		vHeight.v[pGrid->GetPlaneNormal()] = mpInpPlaneHeight->GetValue();
-		pAction = hplNew(cEditorActionPlaneChangeHeight,(pGrid, vHeight));
+		pAction = new cEditorActionPlaneChangeHeight(pGrid, vHeight);
 	}
 	else if(apInput==mpInpSnapSep)
 	{
-		pAction = hplNew(cEditorActionGridChangeSnapSeparation,(pGrid, mpInpSnapSep->GetValue()));
+		pAction = new cEditorActionGridChangeSnapSeparation(pGrid, mpInpSnapSep->GetValue());
 	}
 	else if(apInput==mpInpClipPlanes)
 	{
@@ -398,14 +398,14 @@ bool iEditorWindowLowerToolbar::WindowSpecificInputCallback(iEditorInput* apInpu
 			cVector3f vHeight = pClipPlane->GetHeights();
 			vHeight.v[pClipPlane->GetPlaneNormal()] = mpInpClipPlaneHeight->GetValue();
 			
-			pAction = hplNew(cEditorActionClipPlaneSetHeight,(pWorld, lClipPlaneIdx, vHeight));
+			pAction = new cEditorActionClipPlaneSetHeight(pWorld, lClipPlaneIdx, vHeight);
 		}
 	}
 	else if(apInput==mpInpClipPlaneActive)
 	{
 		if(pClipPlane)
 		{
-			pAction = hplNew(cEditorActionClipPlaneSetActive,(pWorld, lClipPlaneIdx, mpInpClipPlaneActive->GetValue()));
+			pAction = new cEditorActionClipPlaneSetActive(pWorld, lClipPlaneIdx, mpInpClipPlaneActive->GetValue());
 		}
 	}
 
@@ -448,7 +448,7 @@ bool iEditorWindowLowerToolbar::InputCallback(iWidget* apWidget, const cGuiMessa
 		int currentPlane = (int)pGrid->GetPlaneNormal();
 		currentPlane = ((currentPlane+1) %(int)ePlaneNormal_LastEnum);
 
-		pAction = hplNew(cEditorActionPlaneChangeNormal,(pGrid,(ePlaneNormal) currentPlane));
+		pAction = new cEditorActionPlaneChangeNormal(pGrid,(ePlaneNormal) currentPlane);
 	}
 	///////////////////////////
 	// Grid snap button
@@ -514,7 +514,7 @@ bool iEditorWindowLowerToolbar::InputCallback(iWidget* apWidget, const cGuiMessa
 	else if(apWidget==mpBAddClipPlane)
 	{
 		mbClipPlaneAdded = true;
-		pAction = hplNew(cEditorActionClipPlaneAdd,(mpEditor->GetEditorWorld()));
+		pAction = new cEditorActionClipPlaneAdd(mpEditor->GetEditorWorld());
 	}
 	else if(apWidget==mpBRemClipPlane)
 	{
@@ -522,7 +522,7 @@ bool iEditorWindowLowerToolbar::InputCallback(iWidget* apWidget, const cGuiMessa
 		if(lClipPlaneIdx!=-1)
 		{
 			mbClipPlaneVecUpdated = true;
-			pAction = hplNew(cEditorActionClipPlaneRemove,(pWorld, lClipPlaneIdx));
+			pAction = new cEditorActionClipPlaneRemove(pWorld, lClipPlaneIdx);
 		}
 	}
 
@@ -533,14 +533,14 @@ bool iEditorWindowLowerToolbar::InputCallback(iWidget* apWidget, const cGuiMessa
 			int currentPlane = (int)pClipPlane->GetPlaneNormal();
 			currentPlane = ((currentPlane+1) %(int)ePlaneNormal_LastEnum);
 
-			pAction = hplNew(cEditorActionClipPlaneSetNormal,(pWorld, lClipPlaneIdx, currentPlane));
+			pAction = new cEditorActionClipPlaneSetNormal(pWorld, lClipPlaneIdx, currentPlane);
 		}
 	}
 	else if(apWidget==mpBClipPlaneCullSide)
 	{
 		if(pClipPlane)
 		{
-			pAction = hplNew(cEditorActionClipPlaneSetCullingOnPositiveSide,(pWorld, lClipPlaneIdx, !pClipPlane->GetCullingOnPositiveSide()));
+			pAction = new cEditorActionClipPlaneSetCullingOnPositiveSide(pWorld, lClipPlaneIdx, !pClipPlane->GetCullingOnPositiveSide());
 		}
 	}
 	

@@ -55,7 +55,7 @@ namespace hpl {
 	{
 		for(size_t i=0; i<mvEntries.size(); ++i)
 		{
-			if(mvEntries[i]) hplDelete(mvEntries[i]);
+			if(mvEntries[i]) delete mvEntries[i];
 		}
 	}
 
@@ -68,7 +68,7 @@ namespace hpl {
 			if(abForceCreation)
 			{
 				mvEntries.resize(alIdx+1, NULL);
-				mvEntries[alIdx] = hplNew( cMultipleSettingsHandler::cGSEntry, () );
+				mvEntries[alIdx] = new cMultipleSettingsHandler::cGSEntry();
 			}
 			else
 			{
@@ -77,7 +77,7 @@ namespace hpl {
 		}
 		else if(mvEntries[alIdx]==NULL && abForceCreation)
 		{
-			mvEntries[alIdx] = hplNew( cMultipleSettingsHandler::cGSEntry, () );
+			mvEntries[alIdx] = new cMultipleSettingsHandler::cGSEntry();
 		}
 
 		return mvEntries[alIdx];
@@ -91,12 +91,12 @@ namespace hpl {
 		{
 			if(mvEntries[i] == NULL)
 			{
-				mvEntries[i] = hplNew( cMultipleSettingsHandler::cGSEntry, () );
+				mvEntries[i] = new cMultipleSettingsHandler::cGSEntry();
 				return (int)i;
 			}
 		}
 
-		mvEntries.push_back( hplNew( cMultipleSettingsHandler::cGSEntry, () ) );
+		mvEntries.push_back( new cMultipleSettingsHandler::cGSEntry() );
 		return (int)mvEntries.size() - 1;
 	}
 
@@ -104,7 +104,7 @@ namespace hpl {
 	{
 		if(mvEntries[alIdx])
 		{
-			hplDelete( mvEntries[alIdx] );
+			delete mvEntries[alIdx];
 			mvEntries[alIdx] = NULL;
 		}
 	}
@@ -187,7 +187,7 @@ namespace hpl {
 
 			if(pEntry->mbDestroyAtDest && pEntry->mfVal == pEntry->mfDest)
 			{
-				hplDelete(pEntry);
+				delete pEntry;
 				mvEntries[i] = NULL;
 			}
 		}

@@ -1,0 +1,735 @@
+<MapDelta Version="1" Target="maps/chapter05/05_02_ARK_inside/05_02_ARK_inside.hpm">
+    <SetMapData SkyBoxLightBrightness="3" SkyBoxLightColor="1 0.65 0.45 1" />
+    <Modify Category="StaticObjects" ID="318767981" Name="organic/flower_flower_waterlilly_01_24">
+        <SetAttr CastShadows="false" />
+    </Modify>
+    <Modify Category="StaticObjects" ID="318771008" Name="organic/flower_flower_waterlilly_01_106">
+        <SetAttr CastShadows="false" />
+    </Modify>
+    <Remove Category="Entities" ID="318768287" Name="PointLight_4" />
+    <Remove Category="Entities" ID="318769414" Name="PointLight_12" />
+    <Remove Category="Entities" ID="318769694" Name="PointLight_17" />
+    <Remove Category="Entities" ID="318769700" Name="PointLight_18" />
+    <Remove Category="Entities" ID="318771700" Name="SpotLight_8" />
+    <Remove Category="Entities" ID="318772330" Name="point_sunlight_1" />
+    <Remove Category="Entities" ID="318772331" Name="point_sunlight_2" />
+    <Remove Category="Entities" ID="318772334" Name="point_sunlight_5" />
+    <Remove Category="Entities" ID="318772337" Name="point_sunlight_8" />
+    <Remove Category="Entities" ID="318772344" Name="point_sunlight_15" />
+    <Remove Category="Entities" ID="318772345" Name="point_sunlight_16" />
+    <Remove Category="Entities" ID="318772346" Name="point_sunlight_17" />
+    <Remove Category="Entities" ID="318772347" Name="point_sunlight_18" />
+    <Remove Category="Entities" ID="318772348" Name="point_sunlight_19" />
+    <Remove Category="Entities" ID="318772350" Name="spotlight_canopy_2" />
+    <Remove Category="Entities" ID="318772377" Name="point_sunlight_20" />
+    <Remove Category="Entities" ID="318772574" Name="point_sunlight_23" />
+    <Remove Category="Entities" ID="318772637" Name="point_sunlight_28" />
+    <Remove Category="Entities" ID="318772708" Name="spotlight_canopy_3" />
+    <Remove Category="Entities" ID="335544338" Name="BoxLight_1" />
+    <Remove Category="Entities" ID="335545748" Name="SpotLight_1" />
+    <Remove Category="Entities" ID="335545759" Name="PointLight_19" />
+    <Remove Category="Entities" ID="335545760" Name="PointLight_20" />
+    <Remove Category="Entities" ID="335545761" Name="PointLight_21" />
+    <Remove Category="Entities" ID="335545762" Name="PointLight_22" />
+    <Remove Category="Entities" ID="335545763" Name="PointLight_23" />
+    <Remove Category="Entities" ID="335545764" Name="PointLight_24" />
+    <Remove Category="Entities" ID="335546226" Name="BoxLight_3" />
+    <Remove Category="Entities" ID="335546227" Name="SpotLight_3" />
+    <Remove Category="Entities" ID="335546228" Name="SpotLight_4" />
+    <Remove Category="Entities" ID="335546229" Name="SpotLight_5" />
+    <Remove Category="Entities" ID="335546230" Name="SpotLight_6" />
+    <Remove Category="Entities" ID="335546231" Name="SpotLight_7" />
+    <Remove Category="Entities" ID="335546429" Name="fog_light_1" />
+    <Remove Category="Entities" ID="335546529" Name="PointLight_112" />
+    <Remove Category="Entities" ID="335546530" Name="PointLight_113" />
+    <Remove Category="Entities" ID="335546531" Name="PointLight_122" />
+    <Remove Category="Entities" ID="335546532" Name="PointLight_124" />
+    <Remove Category="Entities" ID="335546533" Name="PointLight_128" />
+    <Remove Category="Entities" ID="335546534" Name="PointLight_129" />
+    <Remove Category="Entities" ID="335546535" Name="PointLight_130" />
+    <Remove Category="Entities" ID="385876288" Name="BoxLight_5" />
+    <Remove Category="Entities" ID="385876290" Name="PointLight_1" />
+    <Remove Category="Entities" ID="385876291" Name="PointLight_2" />
+    <Remove Category="Entities" ID="385876294" Name="SpotLight_11" />
+    <Remove Category="Entities" ID="385876334" Name="PointLight_3" />
+    <Remove Category="Entities" ID="385876335" Name="PointLight_5" />
+    <Remove Category="Entities" ID="385876336" Name="PointLight_6" />
+    <Remove Category="Entities" ID="385876387" Name="PointLight_8" />
+    <Remove Category="Entities" ID="385876389" Name="PointLight_9" />
+    <Remove Category="Entities" ID="385876442" Name="PointLight_14" />
+    <Remove Category="Entities" ID="385876443" Name="PointLight_15" />
+    <Remove Category="Entities" ID="385876444" Name="PointLight_16" />
+    <Remove Category="Entities" ID="385876445" Name="PointLight_25" />
+    <Remove Category="Entities" ID="385876446" Name="PointLight_26" />
+    <Remove Category="Entities" ID="385876514" Name="PointLight_29" />
+    <Remove Category="Entities" ID="385876516" Name="PointLight_31" />
+    <Remove Category="Entities" ID="385876523" Name="point_sunlight_21" />
+    <Remove Category="Entities" ID="385876524" Name="point_sunlight_22" />
+    <Remove Category="Entities" ID="385876525" Name="point_sunlight_24" />
+    <Remove Category="Entities" ID="385876845" Name="SpotLight_10" />
+    <Remove Category="Entities" ID="385877824" Name="SpotLight_12" />
+    <Remove Category="Entities" ID="385877825" Name="SpotLight_13" />
+    <Remove Category="Entities" ID="385877826" Name="SpotLight_14" />
+    <Remove Category="Entities" ID="385877840" Name="SpotLight_15" />
+    <Remove Category="Entities" ID="385877841" Name="PointLight_10" />
+    <Remove Category="Entities" ID="385877842" Name="PointLight_11" />
+    <Remove Category="Entities" ID="385877843" Name="PointLight_13" />
+    <Remove Category="Entities" ID="385877844" Name="PointLight_32" />
+    <Remove Category="Entities" ID="385877845" Name="PointLight_33" />
+    <Remove Category="Entities" ID="385877846" Name="PointLight_34" />
+    <Remove Category="Entities" ID="385877867" Name="PointLight_35" />
+    <Remove Category="Entities" ID="385877868" Name="PointLight_36" />
+    <Remove Category="Entities" ID="385877869" Name="PointLight_37" />
+    <Remove Category="Entities" ID="385877870" Name="PointLight_38" />
+    <Remove Category="Entities" ID="385877871" Name="PointLight_39" />
+    <Remove Category="Entities" ID="385877872" Name="PointLight_40" />
+    <Remove Category="Entities" ID="385877873" Name="PointLight_41" />
+    <Remove Category="Entities" ID="385877874" Name="PointLight_42" />
+    <Remove Category="Entities" ID="385877875" Name="PointLight_43" />
+    <Remove Category="Entities" ID="385877876" Name="PointLight_44" />
+    <Remove Category="Entities" ID="385877915" Name="PointLight_45" />
+    <Remove Category="Entities" ID="385877918" Name="PointLight_46" />
+    <Remove Category="Entities" ID="385877919" Name="PointLight_47" />
+    <Remove Category="Entities" ID="385877920" Name="PointLight_48" />
+    <Remove Category="Entities" ID="385877921" Name="PointLight_49" />
+    <Remove Category="Entities" ID="385878106" Name="point_sunlight_25" />
+    <Remove Category="Entities" ID="385878490" Name="PointLight_53" />
+    <Remove Category="Entities" ID="385878506" Name="PointLight_68" />
+    <Remove Category="Entities" ID="385878529" Name="PointLight_69" />
+    <Remove Category="Entities" ID="385878550" Name="PointLight_52" />
+    <Remove Category="Entities" ID="385878560" Name="PointLight_87" />
+    <Remove Category="Entities" ID="385878706" Name="PointLight_55" />
+    <Remove Category="Entities" ID="385878718" Name="PointLight_64" />
+    <Remove Category="Entities" ID="385878719" Name="SpotLight_16" />
+    <Remove Category="Entities" ID="385878736" Name="PointLight_72" />
+    <Remove Category="Entities" ID="385878750" Name="PointLight_75" />
+    <Remove Category="Entities" ID="385878751" Name="PointLight_76" />
+    <Remove Category="Entities" ID="385878772" Name="PointLight_90" />
+    <Remove Category="Entities" ID="385878895" Name="PointLight_81" />
+    <Remove Category="Entities" ID="385878896" Name="PointLight_89" />
+    <Remove Category="Entities" ID="385878897" Name="PointLight_95" />
+    <Remove Category="Entities" ID="385878912" Name="PointLight_103" />
+    <Remove Category="Entities" ID="385878916" Name="PointLight_97" />
+    <Remove Category="Entities" ID="385878917" Name="PointLight_99" />
+    <Remove Category="Entities" ID="385878918" Name="PointLight_100" />
+    <Remove Category="Entities" ID="385878919" Name="PointLight_101" />
+    <Remove Category="Entities" ID="385878920" Name="PointLight_105" />
+    <Remove Category="Entities" ID="385878921" Name="PointLight_106" />
+    <Remove Category="Entities" ID="385878922" Name="PointLight_107" />
+    <Remove Category="Entities" ID="385878923" Name="PointLight_108" />
+    <Remove Category="Entities" ID="385878925" Name="PointLight_109" />
+    <Remove Category="Entities" ID="385878926" Name="PointLight_82" />
+    <Remove Category="Entities" ID="385878927" Name="PointLight_83" />
+    <Remove Category="Entities" ID="385878928" Name="PointLight_84" />
+    <Remove Category="Entities" ID="385878930" Name="PointLight_92" />
+    <Remove Category="Entities" ID="385878940" Name="PointLight_102" />
+    <Remove Category="Entities" ID="385878941" Name="PointLight_96" />
+    <Remove Category="Entities" ID="385878949" Name="PointLight_111" />
+    <Remove Category="Entities" ID="385878952" Name="PointLight_114" />
+    <Remove Category="Entities" ID="385878953" Name="PointLight_115" />
+    <Remove Category="Entities" ID="385878972" Name="PointLight_104" />
+    <Remove Category="Entities" ID="385878973" Name="PointLight_116" />
+    <Remove Category="Entities" ID="385878978" Name="PointLight_119" />
+    <Remove Category="Entities" ID="385878980" Name="PointLight_120" />
+    <Remove Category="Entities" ID="385878982" Name="PointLight_121" />
+    <Remove Category="Entities" ID="385878984" Name="PointLight_123" />
+    <Remove Category="Entities" ID="385879019" Name="PointLight_125" />
+    <Remove Category="Entities" ID="385879255" Name="SpotLight_2" />
+    <Remove Category="Entities" ID="385879256" Name="SpotLight_17" />
+    <Remove Category="Entities" ID="385879257" Name="SpotLight_18" />
+    <Remove Category="Entities" ID="385879258" Name="SpotLight_19" />
+    <Remove Category="Entities" ID="385879259" Name="SpotLight_20" />
+    <Remove Category="Entities" ID="385879260" Name="spotlight_canopy_4" />
+    <Remove Category="Entities" ID="385879261" Name="PointLight_7" />
+    <Remove Category="Entities" ID="385879262" Name="spotlight_canopy_5" />
+    <Remove Category="Entities" ID="385879263" Name="PointLight_27" />
+    <Remove Category="Entities" ID="385879264" Name="spotlight_canopy_6" />
+    <Remove Category="Entities" ID="385879265" Name="PointLight_28" />
+    <Remove Category="Entities" ID="385879266" Name="PointLight_50" />
+    <Remove Category="Entities" ID="385879267" Name="PointLight_51" />
+    <Remove Category="Entities" ID="385879268" Name="spotlight_canopy_7" />
+    <Remove Category="Entities" ID="385879269" Name="spotlight_canopy_8" />
+    <Remove Category="Entities" ID="385879270" Name="spotlight_canopy_9" />
+    <Remove Category="Entities" ID="385879271" Name="spotlight_canopy_10" />
+    <Remove Category="Entities" ID="385879272" Name="spotlight_canopy_11" />
+    <Remove Category="Entities" ID="385879273" Name="spotlight_canopy_12" />
+    <Remove Category="Entities" ID="385879274" Name="spotlight_canopy_13" />
+    <Remove Category="Entities" ID="385879275" Name="PointLight_54" />
+    <Remove Category="Entities" ID="385879276" Name="PointLight_56" />
+    <Remove Category="Entities" ID="385879277" Name="PointLight_57" />
+    <Remove Category="Entities" ID="385879278" Name="PointLight_58" />
+    <Remove Category="Entities" ID="385879279" Name="PointLight_59" />
+    <Remove Category="Entities" ID="385879280" Name="PointLight_60" />
+    <Remove Category="Entities" ID="385879281" Name="PointLight_61" />
+    <Remove Category="Entities" ID="385879282" Name="PointLight_62" />
+    <Remove Category="Entities" ID="385879283" Name="PointLight_63" />
+    <Remove Category="Entities" ID="385879284" Name="PointLight_65" />
+    <Remove Category="Entities" ID="385879285" Name="PointLight_66" />
+    <Remove Category="Entities" ID="385879286" Name="PointLight_67" />
+    <Remove Category="Entities" ID="385879287" Name="spotlight_canopy_14" />
+    <Remove Category="Entities" ID="385879288" Name="spotlight_canopy_15" />
+    <Remove Category="Entities" ID="385879289" Name="PointLight_70" />
+    <Remove Category="Entities" ID="385879290" Name="PointLight_71" />
+    <Remove Category="Entities" ID="385879291" Name="PointLight_73" />
+    <Remove Category="Entities" ID="385879292" Name="PointLight_74" />
+    <Remove Category="Entities" ID="385879293" Name="PointLight_78" />
+    <Remove Category="Entities" ID="385879294" Name="PointLight_126" />
+    <Remove Category="Entities" ID="385879296" Name="PointLight_117" />
+    <Remove Category="Entities" ID="385879297" Name="PointLight_118" />
+    <Remove Category="Entities" ID="385879298" Name="PointLight_127" />
+    <Modify Category="Entities" ID="318770079" Name="shrub_cattail_01_111">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318770080" Name="shrub_cattail_01_112">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318770081" Name="shrub_cattail_01_113">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318770084" Name="shrub_cattail_01_121">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318770085" Name="shrub_cattail_01_125">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318770086" Name="shrub_cattail_01_126">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318770087" Name="shrub_cattail_01_127">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318770187" Name="shrub_cattail_01_190">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318770198" Name="shrub_cattail_01_156">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318770199" Name="shrub_cattail_01_157">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318770234" Name="shrub_cattail_01_191">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318770235" Name="shrub_cattail_01_192">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318770239" Name="shrub_cattail_01_197">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318770242" Name="shrub_cattail_01_198">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318770846" Name="shrub_cattail_01_200">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318771570" Name="shrub_cattail_01_202">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318771571" Name="shrub_cattail_01_203">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318771572" Name="shrub_cattail_01_209">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318771995" Name="shrub_cattail_01_97">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318771996" Name="shrub_cattail_01_98">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318771997" Name="shrub_cattail_01_99">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318772012" Name="shrub_cattail_01_100">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318772155" Name="shrub_cattail_01_101">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="318772850" Name="waterlilly_1">
+        <SetVar Name="CastShadows" Value="false" />
+    </Modify>
+    <Modify Category="Entities" ID="318772851" Name="waterlilly_2">
+        <SetVar Name="CastShadows" Value="false" />
+    </Modify>
+    <Modify Category="Entities" ID="318772854" Name="waterlilly_5">
+        <SetVar Name="CastShadows" Value="false" />
+    </Modify>
+    <Modify Category="Entities" ID="318772855" Name="waterlilly_6">
+        <SetVar Name="CastShadows" Value="false" />
+    </Modify>
+    <Modify Category="Entities" ID="335544368" Name="water_fx_05_02_waterfall_1">
+        <SetVar Name="ColorMul" Value="0.34 0.56 0.66 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335544640" Name="shrub_cattail_01_30">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545053" Name="shrub_cattail_01_51">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545054" Name="shrub_cattail_01_52">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545056" Name="shrub_cattail_01_53">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545065" Name="shrub_cattail_01_58">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545070" Name="shrub_cattail_01_62">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545112" Name="shrub_cattail_01_93">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545113" Name="shrub_cattail_01_94">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545114" Name="shrub_cattail_01_95">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545115" Name="shrub_cattail_01_96">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545145" Name="shrub_cattail_01_122">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545147" Name="shrub_cattail_01_124">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545168" Name="shrub_cattail_01_142">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545174" Name="shrub_cattail_01_146">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545203" Name="shrub_cattail_01_174">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545204" Name="shrub_cattail_01_175">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545205" Name="shrub_cattail_01_176">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545206" Name="shrub_cattail_01_177">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335545207" Name="shrub_cattail_01_178">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="335546377" Name="distant_fog_layer_2_1">
+        <SetAttr Brightness="0" />
+    </Modify>
+    <Modify Category="Entities" ID="335546386" Name="distant_fog_layer_1_1">
+        <SetAttr Brightness="0" />
+    </Modify>
+    <Modify Category="Entities" ID="335546413" Name="distant_fog_layer_1_2">
+        <SetAttr Brightness="0" />
+    </Modify>
+    <Modify Category="Entities" ID="335546414" Name="distant_fog_layer_2_2">
+        <SetAttr Brightness="0" />
+    </Modify>
+    <Modify Category="Entities" ID="335546415" Name="distant_fog_layer_1_3">
+        <SetAttr Brightness="0" />
+    </Modify>
+    <Modify Category="Entities" ID="335546416" Name="distant_fog_layer_2_3">
+        <SetAttr Brightness="0" />
+    </Modify>
+    <Modify Category="Entities" ID="335546417" Name="distant_fog_layer_1_4">
+        <SetAttr Brightness="0" />
+    </Modify>
+    <Modify Category="Entities" ID="335546418" Name="distant_fog_layer_2_4">
+        <SetAttr Brightness="0" />
+    </Modify>
+    <Modify Category="Entities" ID="335546419" Name="distant_fog_layer_1_5">
+        <SetAttr Brightness="0" />
+    </Modify>
+    <Modify Category="Entities" ID="335546420" Name="distant_fog_layer_2_5">
+        <SetAttr Brightness="0" />
+    </Modify>
+    <Modify Category="Entities" ID="335546421" Name="distant_fog_layer_1_6">
+        <SetAttr Brightness="0" />
+    </Modify>
+    <Modify Category="Entities" ID="335546422" Name="distant_fog_layer_2_6">
+        <SetAttr Brightness="0" />
+    </Modify>
+    <Modify Category="Entities" ID="335546423" Name="distant_fog_layer_1_7">
+        <SetAttr Brightness="0" />
+    </Modify>
+    <Modify Category="Entities" ID="335546424" Name="distant_fog_layer_2_7">
+        <SetAttr Brightness="0" />
+    </Modify>
+    <Modify Category="Entities" ID="335546425" Name="distant_fog_layer_1_8">
+        <SetAttr Brightness="0" />
+    </Modify>
+    <Modify Category="Entities" ID="335546426" Name="distant_fog_layer_2_8">
+        <SetAttr Brightness="0" />
+    </Modify>
+    <Modify Category="Entities" ID="385876688" Name="shrub_cattail_01_210">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876689" Name="shrub_cattail_01_211">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876690" Name="shrub_cattail_01_233">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876691" Name="shrub_cattail_01_234">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876693" Name="shrub_cattail_01_236">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876694" Name="shrub_cattail_01_237">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876695" Name="shrub_cattail_01_238">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876696" Name="shrub_cattail_01_239">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876698" Name="shrub_cattail_01_241">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876699" Name="shrub_cattail_01_242">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876700" Name="shrub_cattail_01_243">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876701" Name="shrub_cattail_01_244">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876702" Name="shrub_cattail_01_245">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876703" Name="shrub_cattail_01_246">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876704" Name="shrub_cattail_01_247">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876705" Name="shrub_cattail_01_248">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876706" Name="shrub_cattail_01_249">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876707" Name="shrub_cattail_01_250">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876708" Name="shrub_cattail_01_251">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876709" Name="shrub_cattail_01_252">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876711" Name="shrub_cattail_01_235">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876712" Name="shrub_cattail_01_254">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876713" Name="shrub_cattail_01_255">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876723" Name="shrub_cattail_01_256">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876726" Name="shrub_cattail_01_257">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876777" Name="shrub_cattail_01_258">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876778" Name="shrub_cattail_01_259">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876779" Name="shrub_cattail_01_260">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876780" Name="shrub_cattail_01_261">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876781" Name="shrub_cattail_01_262">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876782" Name="shrub_cattail_01_263">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876783" Name="shrub_cattail_01_264">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876784" Name="shrub_cattail_01_265">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876785" Name="shrub_cattail_01_266">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876786" Name="shrub_cattail_01_267">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876787" Name="shrub_cattail_01_268">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876843" Name="shrub_cattail_01_269">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876844" Name="shrub_cattail_01_270">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876882" Name="shrub_cattail_01_271">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876883" Name="shrub_cattail_01_272">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876884" Name="shrub_cattail_01_273">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876885" Name="shrub_cattail_01_274">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876886" Name="shrub_cattail_01_275">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876968" Name="shrub_cattail_01_123">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876969" Name="shrub_cattail_01_130">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385876970" Name="shrub_cattail_01_131">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877011" Name="shrub_cattail_01_279">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877012" Name="shrub_cattail_01_280">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877013" Name="shrub_cattail_01_159">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877014" Name="shrub_cattail_01_160">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877015" Name="shrub_cattail_01_161">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877016" Name="shrub_cattail_01_162">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877017" Name="shrub_cattail_01_163">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877024" Name="shrub_cattail_01_167">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877034" Name="shrub_cattail_01_172">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877035" Name="shrub_cattail_01_173">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877036" Name="shrub_cattail_01_179">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877037" Name="shrub_cattail_01_180">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877038" Name="shrub_cattail_01_181">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877039" Name="shrub_cattail_01_182">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877040" Name="shrub_cattail_01_183">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877041" Name="shrub_cattail_01_184">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877042" Name="shrub_cattail_01_185">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877043" Name="shrub_cattail_01_186">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877044" Name="shrub_cattail_01_187">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877045" Name="shrub_cattail_01_193">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877046" Name="shrub_cattail_01_194">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877047" Name="shrub_cattail_01_195">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877048" Name="shrub_cattail_01_199">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877049" Name="shrub_cattail_01_281">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877050" Name="shrub_cattail_01_282">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877051" Name="shrub_cattail_01_283">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877052" Name="shrub_cattail_01_284">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877053" Name="shrub_cattail_01_285">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877055" Name="shrub_cattail_01_286">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877307" Name="shrub_cattail_01_287">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877317" Name="shrub_cattail_01_288">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877318" Name="shrub_cattail_01_289">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877319" Name="shrub_cattail_01_290">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877530" Name="shrub_cattail_01_291">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877531" Name="shrub_cattail_01_292">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877532" Name="shrub_cattail_01_293">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877533" Name="shrub_cattail_01_294">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877534" Name="shrub_cattail_01_295">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877535" Name="shrub_cattail_01_296">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877536" Name="shrub_cattail_01_297">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877537" Name="shrub_cattail_01_298">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877538" Name="shrub_cattail_01_299">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877539" Name="shrub_cattail_01_300">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877540" Name="shrub_cattail_01_301">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877541" Name="shrub_cattail_01_302">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877542" Name="shrub_cattail_01_303">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877544" Name="shrub_cattail_01_305">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385877740" Name="shrub_cattail_01_304">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878169" Name="shrub_cattail_01_144">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878170" Name="shrub_cattail_01_147">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878210" Name="shrub_cattail_01_148">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878211" Name="shrub_cattail_01_149">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878212" Name="shrub_cattail_01_150">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878213" Name="shrub_cattail_01_151">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878214" Name="shrub_cattail_01_152">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878215" Name="shrub_cattail_01_153">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878216" Name="shrub_cattail_01_154">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878219" Name="shrub_cattail_01_219">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878230" Name="shrub_cattail_01_220">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878231" Name="shrub_cattail_01_221">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878291" Name="shrub_cattail_01_143">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878315" Name="shrub_cattail_01_306">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878316" Name="shrub_cattail_01_307">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878318" Name="shrub_cattail_01_158">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878387" Name="shrub_cattail_01_164">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878388" Name="shrub_cattail_01_170">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878459" Name="shrub_cattail_01_222">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878460" Name="shrub_cattail_01_223">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878461" Name="shrub_cattail_01_224">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878462" Name="shrub_cattail_01_225">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878463" Name="shrub_cattail_01_226">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385878464" Name="shrub_cattail_01_308">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Modify Category="Entities" ID="385879075" Name="shrub_cattail_01_319">
+        <SetVar Name="ColorMul" Value="1 1 1 1" />
+    </Modify>
+    <Add Category="Entities">
+        <DirectionalLight Name="Sun_Directional_1" WorldPos="20 45 0" Rotation="-0.7656 -0.5164 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="1" Radius="1" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.98 0.894 0.793 1" FlickerActive="false" FlickerFade="false" GoboType="Diffuse" LightMaskCenter="0 0 0" LightMaskSize="0 0 0" AngularRadius="0.01" GoboSize="8" />
+        <AreaLight Name="Daylight_CaveShaft_1" WorldPos="-170.7 42.6 -136.9" Rotation="0 0 -1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="60" Radius="30" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.948975 0.851563 1" FlickerActive="false" FlickerFade="false" GoboType="Diffuse" SourceWidth="1.6" SourceHeight="1.6" BarnDoorAngle="0.785398" BarnDoorLength="0" BeamSpread="0.35" Disk="true" SourceTexture="" />
+        <AreaLight Name="Daylight_CaveShaft_2" WorldPos="-172.6 42.6 -156.7" Rotation="0 0 -1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="60" Radius="30" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.948975 0.851563 1" FlickerActive="false" FlickerFade="false" GoboType="Diffuse" SourceWidth="1.6" SourceHeight="1.6" BarnDoorAngle="0.785398" BarnDoorLength="0" BeamSpread="0.35" Disk="true" SourceTexture="" />
+        <AreaLight Name="Daylight_CaveOpening_1" WorldPos="-170.7 35.4 -136.9" Rotation="0 0 -1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="45" Radius="30" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.948975 0.851563 1" FlickerActive="false" FlickerFade="false" GoboType="Diffuse" SourceWidth="1.6" SourceHeight="1.6" BarnDoorAngle="0.785398" BarnDoorLength="0" BeamSpread="0" Disk="true" SourceTexture="" />
+        <AreaLight Name="Daylight_CaveOpening_2" WorldPos="-172.6 35.4 -156.7" Rotation="0 0 -1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="45" Radius="30" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.948975 0.851563 1" FlickerActive="false" FlickerFade="false" GoboType="Diffuse" SourceWidth="1.6" SourceHeight="1.6" BarnDoorAngle="0.785398" BarnDoorLength="0" BeamSpread="0" Disk="true" SourceTexture="" />
+        <AreaLight Name="Daylight_CaveMouth_1" WorldPos="-153.4 32.4 -114.9" Rotation="0 2.05 -0.05" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="18" Radius="35" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.948975 0.851563 1" FlickerActive="false" FlickerFade="false" GoboType="Diffuse" SourceWidth="3" SourceHeight="3" BarnDoorAngle="0.785398" BarnDoorLength="0" BeamSpread="0.5" Disk="false" SourceTexture="" />
+        <DirectionalLight Name="Sky_Directional_1" WorldPos="24 45 0" Rotation="-1.5708 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="0.6" Radius="1" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.9 0.95 1 0" FlickerActive="false" FlickerFade="false" GoboType="Diffuse" LightMaskCenter="0 0 0" LightMaskSize="0 0 0" AngularRadius="0.785" GoboSize="8" />
+    </Add>
+</MapDelta>

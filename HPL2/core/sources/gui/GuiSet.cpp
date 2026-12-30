@@ -322,7 +322,7 @@ namespace hpl {
 		m_mtx3DTransform = cMatrixf::Identity;
 		mbCullBackface = false;
 
-		mpWidgetRoot = hplNew( iWidget, (eWidgetType_Root,this,mpSkin) );
+		mpWidgetRoot = new iWidget(eWidgetType_Root,this,mpSkin);
 		mpWidgetRoot->AddCallback(eGuiMessage_OnDraw,this,kGuiCallback(DrawMouse));
 		mpWidgetRoot->AddCallback(eGuiMessage_OnDraw,this,kGuiCallback(DrawFocus));
 
@@ -371,7 +371,7 @@ namespace hpl {
 		{
 			STLDeleteAll(mlstPopUps);
 			STLDeleteAll(mlstWidgets);
-			hplDelete(mpWidgetRoot);
+			delete mpWidgetRoot;
 		}
 		mbDestroyingSet = false;
 
@@ -462,9 +462,9 @@ namespace hpl {
 
 	cGuiGlobalShortcut* cGuiSet::AddGlobalShortcut(int alKeyModifiers, eKey aKey, iWidget* apWidget, eGuiMessage aMessage, bool abBypassVisibility, bool abBypassEnabled)
 	{
-		cGuiGlobalShortcut* pShortcut = hplNew(cGuiGlobalShortcut, (alKeyModifiers, aKey, 
+		cGuiGlobalShortcut* pShortcut = new cGuiGlobalShortcut(alKeyModifiers, aKey, 
 																	apWidget, aMessage, 
-																	abBypassVisibility, abBypassEnabled));
+																	abBypassVisibility, abBypassEnabled);
 
 		mlstShortcuts.push_back(pShortcut);
 
@@ -484,7 +484,7 @@ namespace hpl {
 			cGuiGlobalShortcut* pShortcut = *it;
 			mlstShortcuts.erase(it);
 
-			hplDelete(pShortcut);
+			delete pShortcut;
 		}
 	}
 
@@ -1091,7 +1091,7 @@ namespace hpl {
 												iWidget *apParent,
 												const tString& asName)
 	{
-		cWidgetWindow *pWindow = hplNew( cWidgetWindow, (this,mpSkin, alFlags) );
+		cWidgetWindow *pWindow = new cWidgetWindow(this,mpSkin, alFlags);
 		pWindow->SetPosition(avLocalPos);
 		pWindow->SetSize(avSize);
 		pWindow->SetText(asText);
@@ -1110,7 +1110,7 @@ namespace hpl {
 												bool abHScrollBar, bool abVScrollBar,
 												const tString& asName)
 	{
-		cWidgetFrame *pFrame = hplNew( cWidgetFrame, (this,mpSkin, abHScrollBar, abVScrollBar) );
+		cWidgetFrame *pFrame = new cWidgetFrame(this,mpSkin, abHScrollBar, abVScrollBar);
 		pFrame->SetPosition(avLocalPos);
 		pFrame->SetSize(avSize);
 		pFrame->SetDrawFrame(abDrawFrame);
@@ -1126,7 +1126,7 @@ namespace hpl {
 												bool abToggleable,
 												const tString& asName)
 	{
-		cWidgetButton *pButton = hplNew( cWidgetButton, (this,mpSkin) );
+		cWidgetButton *pButton = new cWidgetButton(this,mpSkin);
 		pButton->SetPosition(avLocalPos);
 		pButton->SetSize(avSize);
 		pButton->SetText(asText);
@@ -1142,7 +1142,7 @@ namespace hpl {
 												iWidget *apParent,
 												const tString& asName)
 	{
-		cWidgetLabel *pLabel = hplNew( cWidgetLabel, (this,mpSkin) );
+		cWidgetLabel *pLabel = new cWidgetLabel(this,mpSkin);
 		pLabel->SetPosition(avLocalPos);
 		pLabel->SetSize(avSize);
 		pLabel->SetText(asText);
@@ -1165,7 +1165,7 @@ namespace hpl {
                                                 iWidget *apParent,
 												const tString& asName)
 	{
-		cWidgetSlider *pSlider = hplNew( cWidgetSlider, (this,mpSkin,aOrientation) );
+		cWidgetSlider *pSlider = new cWidgetSlider(this,mpSkin,aOrientation);
 		pSlider->SetPosition(avLocalPos);
 		pSlider->SetSize(avSize);
 		pSlider->SetMaxValue(alMaxValue);
@@ -1183,7 +1183,7 @@ namespace hpl {
 												  bool abShowButtons,
 												  const tString& asName)
 	{
-		cWidgetTextBox *pTextBox = hplNew( cWidgetTextBox, (this,mpSkin,aType) );
+		cWidgetTextBox *pTextBox = new cWidgetTextBox(this,mpSkin,aType);
 		pTextBox->SetPosition(avLocalPos);
 		pTextBox->SetSize(avSize);
 		pTextBox->SetShowButtons(abShowButtons);
@@ -1198,7 +1198,7 @@ namespace hpl {
 													iWidget *apParent,
 													const tString &asName)
 	{
-		cWidgetNodeTree* pNodeTree = hplNew(cWidgetNodeTree, (this, mpSkin));
+		cWidgetNodeTree* pNodeTree = new cWidgetNodeTree(this, mpSkin);
 		pNodeTree->SetSize(cVector2f(afContainerWidth, 16));
 		pNodeTree->SetName(asName);
 		AddWidget(pNodeTree, apParent);
@@ -1212,7 +1212,7 @@ namespace hpl {
 													iWidget* apParent,
 													const tString& asName)
 	{
-		cWidgetMeshObjectList* pMeshObjectList = hplNew(cWidgetMeshObjectList, (this, mpSkin));
+		cWidgetMeshObjectList* pMeshObjectList = new cWidgetMeshObjectList(this, mpSkin);
 		pMeshObjectList->SetPosition(avLocalPos);
 		pMeshObjectList->SetSize(avSize);
 		pMeshObjectList->SetName(asName);
@@ -1226,7 +1226,7 @@ namespace hpl {
 													iWidget *apParent,
 													const tString& asName)
 	{
-		cWidgetCheckBox *pCheckBox = hplNew( cWidgetCheckBox, (this,mpSkin) );
+		cWidgetCheckBox *pCheckBox = new cWidgetCheckBox(this,mpSkin);
 		pCheckBox->SetPosition(avLocalPos);
 		pCheckBox->SetSize(avSize);
 		pCheckBox->SetText(asText);
@@ -1243,7 +1243,7 @@ namespace hpl {
 											iWidget *apParent,
 											const tString& asName)
 	{
-		cWidgetImage *pImage = hplNew( cWidgetImage, (this,mpSkin) );
+		cWidgetImage *pImage = new cWidgetImage(this,mpSkin);
 		cGuiGfxElement *pGfx = NULL;
 		if(asFile != "")
 		{
@@ -1280,7 +1280,7 @@ namespace hpl {
 												iWidget *apParent,
 												const tString& asName)
 	{
-		cWidgetListBox *pListBox = hplNew( cWidgetListBox,(this,mpSkin) );
+		cWidgetListBox *pListBox = new cWidgetListBox(this,mpSkin);
 		pListBox->SetPosition(avLocalPos);
 		pListBox->SetSize(avSize);
 		pListBox->SetName(asName);
@@ -1293,7 +1293,7 @@ namespace hpl {
 																		iWidget* apParent,
 																		const tString& asName)
 	{
-		cWidgetMultiPropertyListBox* pListBox = hplNew( cWidgetMultiPropertyListBox, (this,mpSkin));
+		cWidgetMultiPropertyListBox* pListBox = new cWidgetMultiPropertyListBox(this,mpSkin);
 		pListBox->SetPosition(avLocalPos);
 		pListBox->SetSize(avSize);
 		pListBox->SetName(asName);
@@ -1307,7 +1307,7 @@ namespace hpl {
 													iWidget *apParent,
 													const tString& asName)
 	{
-		cWidgetComboBox *pComboBox = hplNew( cWidgetComboBox, (this,mpSkin) );
+		cWidgetComboBox *pComboBox = new cWidgetComboBox(this,mpSkin);
 		pComboBox->SetPosition(avLocalPos);
 		pComboBox->SetSize(avSize);
 		pComboBox->SetText(asText);
@@ -1322,7 +1322,7 @@ namespace hpl {
 													iWidget *apParent,
 													const tString& asName)
 	{
-		cWidgetMenuItem *pItem = hplNew( cWidgetMenuItem, ((iWidgetMenu*)apParent) );
+		cWidgetMenuItem *pItem = new cWidgetMenuItem((iWidgetMenu*)apParent);
 		pItem->SetPosition(avLocalPos);
 		pItem->SetSize(avSize);
 		pItem->SetText(asText);
@@ -1337,7 +1337,7 @@ namespace hpl {
 													iWidget *apParent,
 													const tString& asName)
 	{
-		cWidgetContextMenu *pMenu = hplNew( cWidgetContextMenu, (this,mpSkin) );
+		cWidgetContextMenu *pMenu = new cWidgetContextMenu(this,mpSkin);
 		pMenu->SetPosition(avLocalPos);
 		pMenu->SetSize(avSize);
 		pMenu->SetText(asText);
@@ -1349,7 +1349,7 @@ namespace hpl {
 	cWidgetMainMenu* cGuiSet::CreateWidgetMainMenu(iWidget *apParent,
 													const tString& asName)
 	{
-		cWidgetMainMenu *pMenu = hplNew( cWidgetMainMenu, (this,mpSkin) );
+		cWidgetMainMenu *pMenu = new cWidgetMainMenu(this,mpSkin);
 		pMenu->SetName(asName);
 		AddWidget(pMenu,apParent);
 		return pMenu;
@@ -1361,7 +1361,7 @@ namespace hpl {
 													iWidget *apParent,
 													const tString& asName)
 	{
-		cWidgetTabLabel *pLabel = hplNew( cWidgetTabLabel, (this,mpSkin) );
+		cWidgetTabLabel *pLabel = new cWidgetTabLabel(this,mpSkin);
 		pLabel->SetPosition(avLocalPos);
 		pLabel->SetSize(avSize);
 		pLabel->SetText(asText);
@@ -1376,7 +1376,7 @@ namespace hpl {
 													iWidget *apParent,
 													const tString& asName)
 	{
-		cWidgetTab *pTab = hplNew( cWidgetTab, ((cWidgetTabFrame*)apParent) );
+		cWidgetTab *pTab = new cWidgetTab((cWidgetTabFrame*)apParent);
         pTab->SetPosition(avLocalPos);
 		pTab->SetSize(avSize);
 		pTab->SetText(asText);
@@ -1394,7 +1394,7 @@ namespace hpl {
 													bool abAllowVScroll,
 													const tString& asName)
 	{
-		cWidgetTabFrame *pFrame = hplNew( cWidgetTabFrame, (this,mpSkin) );
+		cWidgetTabFrame *pFrame = new cWidgetTabFrame(this,mpSkin);
         pFrame->SetPosition(avLocalPos);
 		pFrame->SetSize(avSize);
 		pFrame->SetText(asText);
@@ -1411,7 +1411,7 @@ namespace hpl {
 												iWidget *apParent,
 												const tString& asName)
 	{
-		cWidgetGroup* pGroup = hplNew( cWidgetGroup, (this,mpSkin) );
+		cWidgetGroup* pGroup = new cWidgetGroup(this,mpSkin);
 		pGroup->SetPosition(avLocalPos);
 		pGroup->SetSize(avSize);
 		pGroup->SetText(asText);
@@ -1424,7 +1424,7 @@ namespace hpl {
 												iWidget* apParent,
 												const tString &asName)
 	{
-		cWidgetDummy* pDummy = hplNew( cWidgetDummy, (this,mpSkin) );
+		cWidgetDummy* pDummy = new cWidgetDummy(this,mpSkin);
 		pDummy->SetPosition(avLocalPos);
 		pDummy->SetName(asName);
 		AddWidget(pDummy,apParent);
@@ -1499,9 +1499,9 @@ namespace hpl {
 								const tWString& asButton1, const tWString& asButton2,
 								void *apCallbackObject, tGuiCallbackFunc apCallback)
 	{
-		cGuiPopUpMessageBox* pMessageBox = hplNew( cGuiPopUpMessageBox, (this, asLabel,asText,
+		cGuiPopUpMessageBox* pMessageBox = new cGuiPopUpMessageBox(this, asLabel,asText,
 																asButton1,asButton2, 
-																apCallbackObject,apCallback) );
+																apCallbackObject,apCallback);
 		
 		return pMessageBox;
 	}
@@ -1512,7 +1512,7 @@ namespace hpl {
 															 const tWString &asFilter, const tWString &asStartPath, bool abShowHidden,
 															void *apCallbackObject, tGuiCallbackFunc apCallback, const tWString& asStartFilename)
 	{
-		cGuiPopUpFilePicker* pPicker = hplNew( cGuiPopUpFilePicker, (this, mpSkin, eFilePickerType_Save, asStartPath, abShowHidden, apCallbackObject, apCallback, asStartFilename) );
+		cGuiPopUpFilePicker* pPicker = new cGuiPopUpFilePicker(this, mpSkin, eFilePickerType_Save, asStartPath, abShowHidden, apCallbackObject, apCallback, asStartFilename);
 		pPicker->Init();
 		pPicker->SetSaveFileDest( asFileName );
 
@@ -1536,7 +1536,7 @@ namespace hpl {
 															 const tWString &asStartPath, bool abShowHidden,
 															 void *apCallbackObject, tGuiCallbackFunc apCallback)
 	{
-		cGuiPopUpFilePicker* pPicker = hplNew( cGuiPopUpFilePicker, (this, mpSkin, eFilePickerType_Load, asStartPath, abShowHidden, apCallbackObject, apCallback) );
+		cGuiPopUpFilePicker* pPicker = new cGuiPopUpFilePicker(this, mpSkin, eFilePickerType_Load, asStartPath, abShowHidden, apCallbackObject, apCallback);
 		pPicker->Init();
 		pPicker->SetLoadFileListDest( avFileList );
 
@@ -1550,7 +1550,7 @@ namespace hpl {
 
 	cGuiPopUpColorPicker* cGuiSet::CreatePopUpColorPicker( cColor* apDestColor, const cVector3f& avPos,  void *apCallbackObject, tGuiCallbackFunc apCallback)
 	{
-		cGuiPopUpColorPicker* pPicker = hplNew(cGuiPopUpColorPicker, (mpGraphics, this, apDestColor, apCallbackObject, apCallback, NULL, NULL));
+		cGuiPopUpColorPicker* pPicker = new cGuiPopUpColorPicker(mpGraphics, this, apDestColor, apCallbackObject, apCallback, NULL, NULL);
 
 		return pPicker;
 	}
@@ -1559,7 +1559,7 @@ namespace hpl {
 
 	cGuiPopUpUIKeyboard* cGuiSet::CreatePopUpUIKeyboard(cWidgetTextBox* apTarget)
 	{
-		cGuiPopUpUIKeyboard* pKB = hplNew(cGuiPopUpUIKeyboard,(apTarget, NULL, NULL));
+		cGuiPopUpUIKeyboard* pKB = new cGuiPopUpUIKeyboard(apTarget, NULL, NULL);
 		
 		return pKB;
 	}

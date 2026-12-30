@@ -244,6 +244,15 @@ public:
   /** Scales the sky box colour, but not its alpha. */
   void SetSkyBoxBrightness(float afX);
   float GetSkyBoxBrightness() const { return mfSkyBoxBrightness; }
+  /** Scales the light the sky casts on the scene through the traced GI, on top
+   *  of the colour and brightness above. 0 (every retail map): it casts none. */
+  void SetSkyBoxLightBrightness(float afX) { mfSkyBoxLightBrightness = afX; }
+  float GetSkyBoxLightBrightness() const { return mfSkyBoxLightBrightness; }
+  /** Tints that light only, not the visible sky. */
+  void SetSkyBoxLightColor(const cColor &aColor) { mSkyBoxLightColor = aColor; }
+  const cColor &GetSkyBoxLightColor() const { return mSkyBoxLightColor; }
+  /** Tint times brightness, linear. */
+  cColor GetSkyBoxLightScale() const;
   /** Colour times brightness: what is on screen. */
   cColor GetSkyBoxRenderColor() const;
 
@@ -670,7 +679,7 @@ public:
     return cForceFieldIterator(mlstForceFields);
   }
   cForceFieldIterator *GetForceFieldIteratorScript() {
-    return hplNew(cForceFieldIterator, (mlstForceFields));
+    return new cForceFieldIterator(mlstForceFields);
   }
   void FillForceFieldData(struct ObjectSubmitDesc &data, cMaterial *material,
                           cBoundingVolume *bounds);
@@ -718,6 +727,8 @@ private:
   bool mbSkyBoxActive;
   cColor mSkyBoxColor;
   float mfSkyBoxBrightness = 1.0f;
+  float mfSkyBoxLightBrightness = 0.0f;
+  cColor mSkyBoxLightColor = cColor(1, 1);
   void UpdateSkyBoxVertexColor();
 
   cMaterial *mpTerrainMaterial = nullptr; // only compared with

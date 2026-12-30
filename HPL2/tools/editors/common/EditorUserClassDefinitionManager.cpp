@@ -236,10 +236,10 @@ bool cEditorUserClassType::Create(void* apData)
 		int i=0;
 		for(tinyxml2::XMLElement* pSubTypeData = pSubTypes->FirstChildElement(); pSubTypeData != NULL; pSubTypeData = pSubTypeData->NextSiblingElement())
 		{
-			cEditorUserClassSubType* pSubType = hplNew(cEditorUserClassSubType, (this));
+			cEditorUserClassSubType* pSubType = new cEditorUserClassSubType(this);
 			if(pSubType->Create(pSubTypeData)==false)
 			{
-				hplDelete(pSubType);
+				delete pSubType;
 				return false;
 			}
 			pSubType->SetIndex(i++);
@@ -253,7 +253,7 @@ bool cEditorUserClassType::Create(void* apData)
 	}
 	else
 	{
-		cEditorUserClassSubType* pSubType = hplNew(cEditorUserClassSubType, (this));
+		cEditorUserClassSubType* pSubType = new cEditorUserClassSubType(this);
 		mvSubTypes.push_back(pSubType);
 	}
 
@@ -335,7 +335,7 @@ cEditorUserClassSubType::cEditorUserClassSubType(cEditorUserClassType* apParent)
 
 cEditorClassInstance* cEditorUserClassSubType::CreateInstance(eEditorVarCategory aCat)
 {
-	cEditorUserClassInstance* pInstance = hplNew(cEditorUserClassInstance,(this, aCat));
+	cEditorUserClassInstance* pInstance = new cEditorUserClassInstance(this, aCat);
 
 	mpParent->AddVariablesToInstance(aCat,pInstance);
 	cEditorUserClass::AddVariablesToInstance(aCat, pInstance);
@@ -393,9 +393,9 @@ cEditorVarInputPanel* cEditorUserClassInstance::CreateInputPanel(iEditorWindow* 
 {
 	cEditorVarInputPanel* pPanel = NULL;
 	if(mCat==eEditorVarCategory_Type)
-		pPanel = hplNew(cEditorUserClassInputPanel,(this));
+		pPanel = new cEditorUserClassInputPanel(this);
 	else
-		pPanel = hplNew(cEditorVarInputPanel,(this));
+		pPanel = new cEditorVarInputPanel(this);
 
 	pPanel->SetDeployInputsOnRows(abRows);
 
@@ -525,11 +525,11 @@ bool cEditorUserClassDefinition::Create(const tString& asFilename, int alLoadFla
 		int i=0;
 		for(tinyxml2::XMLElement* pXmlBaseClass = pBaseClasses->FirstChildElement(); pXmlBaseClass != NULL; pXmlBaseClass = pXmlBaseClass->NextSiblingElement())
 		{
-			cEditorUserClassBase* pBaseClass = hplNew(cEditorUserClassBase, (this));
+			cEditorUserClassBase* pBaseClass = new cEditorUserClassBase(this);
 			if(pBaseClass->Create(pXmlBaseClass)==false)
 			{
 				bSuccessfullyCreated = false;
-				hplDelete(pBaseClass);
+				delete pBaseClass;
 				break;
 			}
 
@@ -546,11 +546,11 @@ bool cEditorUserClassDefinition::Create(const tString& asFilename, int alLoadFla
 		int i=0;
 		for(tinyxml2::XMLElement* pXmlType = pTypes->FirstChildElement(); pXmlType != NULL; pXmlType = pXmlType->NextSiblingElement())
 		{
-			cEditorUserClassType* pType = hplNew(cEditorUserClassType, (this));
+			cEditorUserClassType* pType = new cEditorUserClassType(this);
 			if(pType->Create(pXmlType)==false)
 			{
 				bSuccessfullyCreated = false;
-				hplDelete(pType);
+				delete pType;
 				break;
 			}
 			pType->SetIndex(i++);
@@ -627,7 +627,7 @@ cEditorVarGroup* cEditorUserClassDefinition::GetGroup(const tString& asName)
 
 	if(pGroup==NULL)
 	{
-		pGroup = hplNew(cEditorVarGroup,(asName));
+		pGroup = new cEditorVarGroup(asName);
 		mvGroups.push_back(pGroup);
 	}
 
@@ -678,14 +678,14 @@ void cEditorUserClassDefinitionManager::Init()
 		const tString& sDefFilename = mvDefFilenames[i];
 		int lLoadFlags = mvLoadFlags[i];
 
-		cEditorUserClassDefinition* pDef = hplNew(cEditorUserClassDefinition,(this));
+		cEditorUserClassDefinition* pDef = new cEditorUserClassDefinition(this);
 		if(pDef->Create(sDefFilename,lLoadFlags))
 		{
 			mmapIndices[lDefIndex] = (int)mvDefinitions.size();
 			mvDefinitions.push_back(pDef);
 		}
 		else
-			hplDelete(pDef);
+			delete pDef;
 	}
 }
 

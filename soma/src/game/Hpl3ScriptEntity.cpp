@@ -100,21 +100,51 @@ iLuxEntity *EntityByName(const std::string &s) { return CurrentMap() ? Hpl3Scrip
 
 std::map<std::string, std::map<std::string, ScriptValue>> gEntityVars;
 ScriptValue &EVar(const std::string &e, const std::string &v) { return gEntityVars[e][v]; }
-void ESetVarString(const std::string &e, const std::string &v, const std::string &x) { EVar(e, v).s = x; }
-void ESetVarBool(const std::string &e, const std::string &v, bool x) { EVar(e, v).b = x; }
-void ESetVarInt(const std::string &e, const std::string &v, int x) { EVar(e, v).i = x; }
-void ESetVarFloat(const std::string &e, const std::string &v, float x) { EVar(e, v).f = x; }
-void ESetVarColor(const std::string &e, const std::string &v, const cColor &x) { EVar(e, v).c = x; }
-void EIncVarInt(const std::string &e, const std::string &v, int x) { EVar(e, v).i += x; }
-void EIncVarFloat(const std::string &e, const std::string &v, float x) { EVar(e, v).f += x; }
-std::string EGetVarString(const std::string &e, const std::string &v) { return EVar(e, v).s; }
-bool EGetVarBool(const std::string &e, const std::string &v) { return EVar(e, v).b; }
-int EGetVarInt(const std::string &e, const std::string &v) { return EVar(e, v).i; }
-float EGetVarFloat(const std::string &e, const std::string &v) { return EVar(e, v).f; }
+// Variables are kept under the entity's own name, so by-name and by-object calls agree.
+ScriptValue &NamedVar(const std::string &e, const std::string &v) {
+  cLuxMap *m = CurrentMap();
+  iLuxEntity *pEntity = m ? m->GetEntityByName(e) : nullptr;
+  return EVar(pEntity ? pEntity->GetName() : e, v);
+}
+// Retail Entity_SetVar* and Entity_IncVar*: every match of a '*' name.
+template <class F> void ForEachVar(const std::string &e, const std::string &v, const char *asFunc, F aFunc) {
+  if (e.find('*') == std::string::npos) {
+    aFunc(NamedVar(e, v));
+    return;
+  }
+  for (iLuxEntity *pEntity : Entities(e, asFunc)) aFunc(EVar(pEntity->GetName(), v));
+}
+void ESetVarString(const std::string &e, const std::string &v, const std::string &x) {
+  ForEachVar(e, v, "Entity_SetVarString", [&](ScriptValue &a) { a.s = x; });
+}
+void ESetVarBool(const std::string &e, const std::string &v, bool x) {
+  ForEachVar(e, v, "Entity_SetVarBool", [&](ScriptValue &a) { a.b = x; });
+}
+void ESetVarInt(const std::string &e, const std::string &v, int x) {
+  ForEachVar(e, v, "Entity_SetVarInt", [&](ScriptValue &a) { a.i = x; });
+}
+void ESetVarFloat(const std::string &e, const std::string &v, float x) {
+  ForEachVar(e, v, "Entity_SetVarFloat", [&](ScriptValue &a) { a.f = x; });
+}
+void ESetVarColor(const std::string &e, const std::string &v, const cColor &x) {
+  ForEachVar(e, v, "Entity_SetVarColor", [&](ScriptValue &a) { a.c = x; });
+}
+void ESetVarVector3f(const std::string &e, const std::string &v, const cVector3f &x) {
+  ForEachVar(e, v, "Entity_SetVarVector3f", [&](ScriptValue &a) { a.v3 = x; });
+}
+void EIncVarInt(const std::string &e, const std::string &v, int x) {
+  ForEachVar(e, v, "Entity_IncVarInt", [&](ScriptValue &a) { a.i += x; });
+}
+void EIncVarFloat(const std::string &e, const std::string &v, float x) {
+  ForEachVar(e, v, "Entity_IncVarFloat", [&](ScriptValue &a) { a.f += x; });
+}
+std::string EGetVarString(const std::string &e, const std::string &v) { return NamedVar(e, v).s; }
+bool EGetVarBool(const std::string &e, const std::string &v) { return NamedVar(e, v).b; }
+int EGetVarInt(const std::string &e, const std::string &v) { return NamedVar(e, v).i; }
+float EGetVarFloat(const std::string &e, const std::string &v) { return NamedVar(e, v).f; }
+cColor EGetVarColor(const std::string &e, const std::string &v) { return NamedVar(e, v).c; }
+cVector3f EGetVarVector3f(const std::string &e, const std::string &v) { return NamedVar(e, v).v3; }
 void EnergySourceSetEnergy(const std::string &e, float x) { EVar(e, "Energy").f = x; }
-void ESetVarVector3f(const std::string &e, const std::string &v, const cVector3f &x) { EVar(e, v).v3 = x; }
-cVector3f EGetVarVector3f(const std::string &e, const std::string &v) { return EVar(e, v).v3; }
-cColor EGetVarColor(const std::string &e, const std::string &v) { return EVar(e, v).c; }
 
 // ------------------------------------------------------------------ Entity_ by name
 

@@ -42,7 +42,7 @@ cLuxAreaLoader_Script::~cLuxAreaLoader_Script()
 
 iLuxArea *cLuxAreaLoader_Script::CreateArea(const tString& asName, int alID, cLuxMap *apMap)
 {
-	cLuxArea_Script *pArea = hplNew(cLuxArea_Script, (asName, alID, apMap));
+	cLuxArea_Script *pArea = new cLuxArea_Script(asName, alID, apMap);
 	return pArea;
 }
 
@@ -123,7 +123,7 @@ void cLuxAreaLoader_SomaScript::SetupArea(iLuxArea *apArea, cWorld *apWorld)
 	if(sFile == "" || sClass == ""){ sFile = msScriptFile; sClass = msScriptClass; }
 	if(sFile == "" || sClass == "") return;
 
-	cLuxEntityScript *pScript = hplNew(cLuxEntityScript, (apArea));
+	cLuxEntityScript *pScript = new cLuxEntityScript(apArea);
 	apArea->SetScriptComponent(pScript);
 	if(pScript->Load(sFile, sClass, "cLuxArea")==false)
 		apArea->SetScriptComponent(NULL);
@@ -225,14 +225,14 @@ kEndSerialize()
 
 iLuxArea* cLuxArea_Script_SaveData::CreateArea(cLuxMap *apMap)
 {
-	return hplNew(cLuxArea_Script, (msName, mlID, apMap));
+	return new cLuxArea_Script(msName, mlID, apMap);
 }
 
 //-----------------------------------------------------------------------
 
 iLuxEntity_SaveData* cLuxArea_Script::CreateSaveData()
 {
-	return hplNew(cLuxArea_Script_SaveData, ());
+	return new cLuxArea_Script_SaveData();
 }
 
 //-----------------------------------------------------------------------

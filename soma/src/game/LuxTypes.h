@@ -480,13 +480,19 @@ enum eLuxDamageType
 
 enum eLuxGlobalVolumeType
 {
-	eLuxGlobalVolumeType_Script,
-	eLuxGlobalVolumeType_Flashback,
-	eLuxGlobalVolumeType_Death,
-	eLuxGlobalVolumeType_GameMenu,
-	eLuxGlobalVolumeType_InsanityCollapse,
+	// Scripts use these by value: keep the same as in Hpl3ScriptDeclarations.cpp.
+	eLuxGlobalVolumeType_DebugHandler,
+	eLuxGlobalVolumeType_UnderwaterEffect,
+	eLuxGlobalVolumeType_ScriptWorld,
+	eLuxGlobalVolumeType_ScriptWorldClean,
+	eLuxGlobalVolumeType_ScriptGuiWorld,
+	eLuxGlobalVolumeType_ScriptGui,
+	eLuxGlobalVolumeType_Effect,
+	eLuxGlobalVolumeType_Menu,
+	eLuxGlobalVolumeType_AttackMeter,	// eScriptGlobalVolume_AttackMeter in script/base/Base_Types.hps
+
+	// Not known to scripts
 	eLuxGlobalVolumeType_Commentary,
-	eLuxGlobalVolumeType_DebugMenu,
 	
 	eLuxGlobalVolumeType_LastEnum
 };

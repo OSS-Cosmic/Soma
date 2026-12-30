@@ -41,7 +41,7 @@ cEntityWrapperTypeSound::cEntityWrapperTypeSound() : iEntityWrapperType(eEditorE
 
 iEntityWrapperData* cEntityWrapperTypeSound::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataSound,(this));
+	return new cEntityWrapperDataSound(this);
 }
 
 //---------------------------------------------------------------------------
@@ -55,7 +55,7 @@ cEntityWrapperDataSound::cEntityWrapperDataSound(iEntityWrapperType* apType) :iE
 
 iEntityWrapper* cEntityWrapperDataSound::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperSound,(this));
+	return new cEntityWrapperSound(this);
 }
 
 //------------------------------------------------------------------------------
@@ -93,7 +93,7 @@ cEntityWrapperSound::~cEntityWrapperSound()
 
 cEntityIcon* cEntityWrapperSound::CreateIcon()
 {
-	return hplNew( cEntityIcon,(this, "Sound"));
+	return new cEntityIcon(this, "Sound");
 }
 
 //------------------------------------------------------------------------------
@@ -257,7 +257,7 @@ void cEntityWrapperSound::SaveToElement(tinyxml2::XMLElement* apElement)
 
 cEditorWindowEntityEditBox* cEntityWrapperSound::CreateEditBox(cEditorEditModeSelect* apEditMode)
 {
-	cEditorWindowEntityEditBox* pEditBox = hplNew(cEditorWindowEntityEditBoxSound,(apEditMode,this));
+	cEditorWindowEntityEditBox* pEditBox = new cEditorWindowEntityEditBoxSound(apEditMode,this);
 
 	return pEditBox;
 }

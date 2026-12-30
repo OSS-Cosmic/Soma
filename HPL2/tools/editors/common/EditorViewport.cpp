@@ -98,14 +98,14 @@ cEditorViewportCamera::cEditorViewportCamera(iEditorViewport* apViewport)
 
 	FetchSettings();
 
-	//mpCurrentZoomFunc = hplNew(iViewportCameraZoomFunc,(mfMinZoom, mfMaxZoom));
+	//mpCurrentZoomFunc = new iViewportCameraZoomFunc(mfMinZoom, mfMaxZoom);
 }
 
 //-------------------------------------------------------------
 
 cEditorViewportCamera::~cEditorViewportCamera()
 {
-	//if(mpCurrentZoomFunc) hplDelete(mpCurrentZoomFunc);
+	//if(mpCurrentZoomFunc) delete mpCurrentZoomFunc;
 }
 
 //-------------------------------------------------------------
@@ -793,7 +793,7 @@ iEditorViewport::iEditorViewport(iEditorBase* apEditor, cWorld* apWorld)
 	mbUnprojectionUpdated = true;
 
 
-	mpGrid = hplNew(cEditorGrid, (this));
+	mpGrid = new cEditorGrid(this);
 
 }
 
@@ -808,7 +808,7 @@ iEditorViewport::~iEditorViewport()
 	Interface<cGraphics>::Get()->graphicsDefer.push(mPaneAttachmentView);
 	mPaneAttachmentView = {};
 
-	hplDelete(mpGrid);
+	delete mpGrid;
 
 }
 

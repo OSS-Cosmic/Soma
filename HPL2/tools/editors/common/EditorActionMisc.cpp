@@ -147,7 +147,7 @@ cEditorActionClipPlaneRemove::~cEditorActionClipPlaneRemove()
 		}
 	}
 	if(bPlaneIsPresent==false)
-		hplDelete(mpPlane);
+		delete mpPlane;
 }
 
 void cEditorActionClipPlaneRemove::Do()

@@ -632,13 +632,13 @@ void cEngineEntityDecal::SetReceiverMask(int alMask)
 
 iIconEntity::iIconEntity(iEntityWrapper* apParent, const tString& asIconFile) : iEngineEntity(apParent)
 {
-	mpIcon = hplNew(cEntityIcon,(apParent, asIconFile));
+	mpIcon = new cEntityIcon(apParent, asIconFile);
 }
 
 iIconEntity::~iIconEntity()
 {
 	if(mpIcon)
-		hplDelete(mpIcon);
+		delete mpIcon;
 }
 
 bool iIconEntity::Create(const tString& asName)

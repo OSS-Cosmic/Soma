@@ -1,5 +1,9 @@
 #include "system/MemoryManager.h"
+#include <cstddef>
 #include <cstdlib>
+#ifdef MEMORY_MANAGER_ACTIVE
+#include "mmgr.h"
+#endif
 /*
  * Copyright © 2009-2020 Frictional Games
  *
@@ -70,9 +74,6 @@
 #include <unistd.h>
 
 #endif
-
-// Include for using the versioning header
-// #include "BuildID_HPL2_0.h"
 
 // @todo redo this prototype to take a tStringVec instead
 
@@ -360,8 +361,8 @@ void cScriptOutput::Clear() { msMessage = ""; }
 // Debugging aid: with env MMGR_TRACK_ANGELSCRIPT set, AngelScript's own heap
 // (script objects, values, engine data) goes through the tracked allocator so
 // guards and the MMGR_QUARANTINE_MB quarantine cover it too.
-static void *TrackedScriptAlloc(size_t alSize) { return hpl::memory::AllocateBuffer(alSize, "AngelScript", 0, "asAlloc"); }
-static void TrackedScriptFree(void *apData) { hpl::memory::FreeBuffer(apData, "AngelScript", 0, "asFree"); }
+static void *TrackedScriptAlloc(size_t alSize) { return mmgrAllocator("AngelScript", 0, "asAlloc", m_alloc_malloc, alignof(std::max_align_t), alSize); }
+static void TrackedScriptFree(void *apData) { mmgrDeallocator("AngelScript", 0, "asFree", m_alloc_free, apData); }
 #endif
 
 cLowLevelSystemSDL::cLowLevelSystemSDL() {
@@ -373,7 +374,7 @@ cLowLevelSystemSDL::cLowLevelSystemSDL() {
     HPL_Error("Script", false, "Failed to start angel script!");
   }
 
-  mpScriptOutput = hplNew(cScriptOutput, ());
+  mpScriptOutput = new cScriptOutput();
   mpScriptEngine->SetMessageCallback(asMETHOD(cScriptOutput, AddMessage),
                                      mpScriptOutput, asCALL_THISCALL);
 
@@ -395,8 +396,6 @@ cLowLevelSystemSDL::cLowLevelSystemSDL() {
   mlHandleCount = 0;
 
   HPL_Info("System", "-------- THE HPL ENGINE LOG ------------");
-  // Log("Engine build ID %s\n\n",
-  //	GetBuildID_HPL2_0());
 
   // const char* pASLibOptions = asGetLibraryOptions();
   // Log(" AngelScript options: '%s'\n", pASLibOptions);
@@ -408,10 +407,10 @@ cLowLevelSystemSDL::~cLowLevelSystemSDL() {
   /*Release all runnings contexts */
 
   mpScriptEngine->Release();
-  hplDelete(mpScriptOutput);
+  delete mpScriptOutput;
 
   // perhaps not the best thing to skip :)
-  // if(gpLogWriter)	hplDelete(gpLogWriter);
+  // if(gpLogWriter)	delete gpLogWriter;
   // gpLogWriter = NULL;
 }
 
@@ -424,8 +423,7 @@ cLowLevelSystemSDL::~cLowLevelSystemSDL() {
 //-----------------------------------------------------------------------
 
 iScript *cLowLevelSystemSDL::CreateScript(const tString &asName) {
-  return hplNew(cSqScript,
-                (asName, mpScriptEngine, mpScriptOutput, mlHandleCount++));
+  return new cSqScript(asName, mpScriptEngine, mpScriptOutput, mlHandleCount++);
 }
 
 //-----------------------------------------------------------------------

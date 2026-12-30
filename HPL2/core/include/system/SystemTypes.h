@@ -304,7 +304,7 @@ namespace hpl {
 			for(size_t i=0; i< mvData.size(); ++i)
 			{
 				if(mpCreateFunc)	mvData[i] = mpCreateFunc();
-				else				mvData[i] = hplNew(T, () );
+				else				mvData[i] = new T();
 			}
 		}
 
@@ -312,7 +312,7 @@ namespace hpl {
 
 		~cMemoryPool()
 		{
-			for(size_t i=0; i< mvData.size(); ++i) hplDelete(mvData[i]);
+			for(size_t i=0; i< mvData.size(); ++i) delete mvData[i];
 		}
 
 		//---------------------------------
@@ -330,7 +330,7 @@ namespace hpl {
 				for(size_t i=lStart; i< mvData.size(); ++i)
 				{
 					if(mpCreateFunc)	mvData[i] = mpCreateFunc();
-					else				mvData[i] = hplNew(T,());
+					else				mvData[i] = new T();
 				}
 
 				++mlCurrentData;
@@ -359,7 +359,7 @@ namespace hpl {
 		{
 			for(size_t i=mlCurrentData+1; i< mvData.size(); ++i)
 			{
-				hplDelete(mvData[i]);
+				delete mvData[i];
 			}
 			mvData.resize(mlCurrentData+1);
 		}
@@ -404,7 +404,7 @@ namespace hpl {
 	void STLFindAndDelete(CONT &aCont, T* pObject)
 	{
 		STLFindAndRemove(aCont, pObject);
-		hplDelete(pObject);
+		delete pObject;
 	}
 
 	template <class CONT,class T>
@@ -418,7 +418,7 @@ namespace hpl {
 				return;
 			}
 		}
-		hplDelete(pObject);
+		delete pObject;
 	}
 
 	//--------------------------------------------------------
@@ -446,7 +446,7 @@ namespace hpl {
 		typename T::iterator it = aCont.begin();
 		for(;it != aCont.end();it++)
 		{
-			hplDelete(*it);
+			delete (*it);
 		}
 		aCont.clear();
 	}
@@ -458,7 +458,7 @@ namespace hpl {
 		typename T::iterator it = aCont.begin();
 		for(;it != aCont.end();it++)
 		{
-			hplDelete(*it);
+			delete (*it);
 		}
 	}
 
@@ -469,7 +469,7 @@ namespace hpl {
 		typename T::iterator it = aCont.begin();
 		for(;it != aCont.end();it++)
 		{
-			hplDelete(it->second);
+			delete it->second;
 		}
 		aCont.clear();
 	}
@@ -481,7 +481,7 @@ namespace hpl {
 		typename T::iterator it = aCont.begin();
 		for(;it != aCont.end();it++)
 		{
-			hplDelete(it->second);
+			delete it->second;
 		}
 	}
 

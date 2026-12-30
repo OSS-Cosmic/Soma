@@ -45,35 +45,35 @@ cLuxEffectHandler::cLuxEffectHandler() : iLuxUpdateable("LuxEffectHandler")
 {
 	mfFlashIntensity = 1.0f;
 
-	mpFade = hplNew( cLuxEffect_Fade, () );
+	mpFade = new cLuxEffect_Fade();
 	mvEffects.push_back(mpFade);
 
-	mpFlash = hplNew( cLuxEffect_Flash, () );
+	mpFlash = new cLuxEffect_Flash();
 	mvEffects.push_back(mpFlash);
 
 
-	mpScreenImage = hplNew( cLuxEffect_ScreenImage, () );
+	mpScreenImage = new cLuxEffect_ScreenImage();
 	mvEffects.push_back(mpScreenImage);
 
-	mpPlayVoice = hplNew( cLuxEffect_PlayVoice, () );
+	mpPlayVoice = new cLuxEffect_PlayVoice();
 	mvEffects.push_back(mpPlayVoice);
 
-	mpImageTrail = hplNew( cLuxEffect_ImageTrail, () );
+	mpImageTrail = new cLuxEffect_ImageTrail();
 	mvEffects.push_back(mpImageTrail);
 
-	mpScreenShake = hplNew( cLuxEffect_ShakeScreen, () );
+	mpScreenShake = new cLuxEffect_ShakeScreen();
 	mvEffects.push_back(mpScreenShake);
 
-	mpSepiaColor = hplNew( cLuxEffect_SepiaColor, () );
+	mpSepiaColor = new cLuxEffect_SepiaColor();
 	mvEffects.push_back(mpSepiaColor);
 
-	mpRadialBlur = hplNew( cLuxEffect_RadialBlur, () );
+	mpRadialBlur = new cLuxEffect_RadialBlur();
 	mvEffects.push_back(mpRadialBlur);
 
-	mpEmotionFlash = hplNew( cLuxEffect_EmotionFlash, () );
+	mpEmotionFlash = new cLuxEffect_EmotionFlash();
 	mvEffects.push_back(mpEmotionFlash);
 
-	mpPlayCommentary = hplNew( cLuxEffect_PlayCommentary, () );
+	mpPlayCommentary = new cLuxEffect_PlayCommentary();
 	mvEffects.push_back(mpPlayCommentary);
 }
 

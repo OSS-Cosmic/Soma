@@ -78,7 +78,7 @@ bool InitPaths(const tWString& asInitConfigFile, const tWString &asDefaultInitCo
 #endif
 	/////////////////////////
 	// Load the Init file
-	cConfigFile *pInitCfg = hplNew(cConfigFile, (sInitConfigFile));
+	cConfigFile *pInitCfg = new cConfigFile(sInitConfigFile);
 	if(pInitCfg->Load()==false){
 		fl_message("%s",cString::To8Char((_W("Could not load main init file: ")+asInitConfigFile)).c_str());
 		return false;
@@ -94,7 +94,7 @@ bool InitPaths(const tWString& asInitConfigFile, const tWString &asDefaultInitCo
 	{
 		fl_message("%s",cString::To8Char((_W("No DefaultMainSettingsSDL2 path defined in: ")+asInitConfigFile)+_W(" - Using default")).c_str());
 
-		cConfigFile *pInitCfgDefaults = hplNew(cConfigFile, (asDefaultInitConfigFile));
+		cConfigFile *pInitCfgDefaults = new cConfigFile(asDefaultInitConfigFile);
 		if(pInitCfgDefaults->Load()==false){
 			fl_message("%s",cString::To8Char((_W("Could not load default main init file: ")+asDefaultInitConfigFile)).c_str());
 			return false;
@@ -102,7 +102,7 @@ bool InitPaths(const tWString& asInitConfigFile, const tWString &asDefaultInitCo
 
 		gsDefaultMainConfigPath = pInitCfgDefaults->GetStringW("ConfigFiles", "DefaultMainSettingsSDL2",
 			pInitCfgDefaults->GetStringW("ConfigFiles", "DefaultMainSettings", _W("")));
-		hplDelete(pInitCfgDefaults);
+		delete pInitCfgDefaults;
 
 		if(gsDefaultMainConfigPath.empty())
 		{
@@ -130,7 +130,7 @@ bool InitPaths(const tWString& asInitConfigFile, const tWString &asDefaultInitCo
 	
 
 	//Delete the config file
-	hplDelete(pInitCfg);
+	delete pInitCfg;
 
     //////////////////////////////
     //Set up the directories to be created
@@ -168,15 +168,15 @@ cConfigFile* LoadConfigFile(const tWString& asDefaultPath, const tWString& asWan
 	//Check if wanted exist and created config using existing file
 	if(abForceLoadDefault==false && cPlatform::FileExists(asWantedPath))
 	{
-		pConfig = hplNew( cConfigFile, (asWantedPath) );
+		pConfig = new cConfigFile(asWantedPath);
 		bLoadedWantedPath = true;
 	}
 	else
 	{
 #ifdef USERDIR_RESOURCES
-		pConfig = hplNew( cConfigFile, (asDefaultPath, gsUserResourceDir) );
+		pConfig = new cConfigFile(asDefaultPath, gsUserResourceDir);
 #else
-		pConfig = hplNew( cConfigFile, (asDefaultPath) );
+		pConfig = new cConfigFile(asDefaultPath);
 #endif
 	}
 
@@ -286,7 +286,7 @@ int hplMain(const tString &asCommandLine)
 		return -1;
 
 	// Create video card database handler
-	cQualityChooser* pChooser = hplNew(cQualityChooser,("launcher/launcher_card_database.cfg"));
+	cQualityChooser* pChooser = new cQualityChooser("launcher/launcher_card_database.cfg");
 
     tString sCardString = SDL2GetRenderer();
 
@@ -311,9 +311,9 @@ int hplMain(const tString &asCommandLine)
 	
 	/////////////////////////////////////////////////
 	// Load presets
-	gvPresets.push_back(hplNew(cConfigFile, (gsDefaultMainConfigPathLow)));
-	gvPresets.push_back(hplNew(cConfigFile, (gsDefaultMainConfigPathMedium)));
-	gvPresets.push_back(hplNew(cConfigFile, (gsDefaultMainConfigPathHigh)));
+	gvPresets.push_back(new cConfigFile(gsDefaultMainConfigPathLow));
+	gvPresets.push_back(new cConfigFile(gsDefaultMainConfigPathMedium));
+	gvPresets.push_back(new cConfigFile(gsDefaultMainConfigPathHigh));
 	gvPresets.push_back(NULL);
 	
 	for(int i=0;i<(int)gvPresets.size();++i)
@@ -331,7 +331,7 @@ int hplMain(const tString &asCommandLine)
 		while(exitflag==-1)
 		{
 			LoadLanguage(Interface<cEngine>::Get(), pMainConfig->GetString("Main", "StartLanguage", "english.lang"), true);
-			cUserInterface* win = hplNew(cUserInterface,(exitflag, pMainConfig, bConfigFileExists, bLastInitCrashed, sCardString, pChooser, gvPresets, Interface<cEngine>::Get() ));
+			cUserInterface* win = new cUserInterface(exitflag, pMainConfig, bConfigFileExists, bLastInitCrashed, sCardString, pChooser, gvPresets, Interface<cEngine>::Get() );
 
 			int ret = win->Run();
 			if(ret) 
@@ -343,7 +343,7 @@ int hplMain(const tString &asCommandLine)
 				ret = exitflag;
 			}
 
-			hplDelete(win);
+			delete win;
 		}
 	}
 
@@ -375,8 +375,8 @@ int hplMain(const tString &asCommandLine)
 	// Clean up
 	DestroyHPLEngine(gpEngine);
 
-	hplDelete(pMainConfig);
-	hplDelete(pChooser);
+	delete pMainConfig;
+	delete pChooser;
 
 	return 0;
 }

@@ -147,7 +147,7 @@ bool iEntityWrapperPrimitive::SetProperty(int alPropID, const tString& asX)
 
 cEditorWindowEntityEditBox* iEntityWrapperPrimitive::CreateEditBox(cEditorEditModeSelect* apEditMode)
 {
-	cEditorWindowEntityEditBox* pEditBox = hplNew(cEditorWindowEntityEditBoxPrimitive,(apEditMode,this));
+	cEditorWindowEntityEditBox* pEditBox = new cEditorWindowEntityEditBoxPrimitive(apEditMode,this);
 
 	return pEditBox;
 }
@@ -207,7 +207,7 @@ bool iEntityWrapperPrimitive::IsAffectedByDecal(bool abAffectsStaticObject, bool
 
 iEngineEntity* iEntityWrapperPrimitive::CreateSpecificEngineEntity()
 {
-	return hplNew(cEngineEntityGeneratedMesh,(this, CreatePrimitiveMesh()));
+	return new cEngineEntityGeneratedMesh(this, CreatePrimitiveMesh());
 }
 
 /*

@@ -183,7 +183,7 @@ kGuiCallbackDeclaredFuncEnd(iEditorWindow, EditorInputCallback);
 
 cEditorInputBool* iEditorWindow::CreateInputBool(const cVector3f& avPos, const tWString& asLabel, const tString& asName, iWidget* apParent)
 {
-	cEditorInputBool* pInput = hplNew(cEditorInputBool,(this, avPos, asLabel, asName, apParent));
+	cEditorInputBool* pInput = new cEditorInputBool(this, avPos, asLabel, asName, apParent);
 	SetUpInput(pInput);
 
 	return pInput;
@@ -193,7 +193,7 @@ cEditorInputBool* iEditorWindow::CreateInputBool(const cVector3f& avPos, const t
 
 cEditorInputEnum* iEditorWindow::CreateInputEnum(const cVector3f& avPos, const tWString& asLabel, const tString& asName, const tWStringList& alstValues, iWidget* apParent, float afBoxWidth)
 {
-	cEditorInputEnum* pInput = hplNew(cEditorInputEnum,(this, avPos, asLabel, asName, afBoxWidth, apParent));
+	cEditorInputEnum* pInput = new cEditorInputEnum(this, avPos, asLabel, asName, afBoxWidth, apParent);
 	tWStringList::const_iterator it = alstValues.begin();
 	for(;it!=alstValues.end();++it)
 	{
@@ -209,7 +209,7 @@ cEditorInputEnum* iEditorWindow::CreateInputEnum(const cVector3f& avPos, const t
 
 cEditorInputText* iEditorWindow::CreateInputString(const cVector3f& avPos, const tWString& asLabel, const tString& asName, iWidget* apParent, float afBoxWidth)
 {
-	cEditorInputText* pInput = hplNew(cEditorInputText,(this, avPos, asLabel, asName, afBoxWidth, 1, false, false, apParent));
+	cEditorInputText* pInput = new cEditorInputText(this, avPos, asLabel, asName, afBoxWidth, 1, false, false, apParent);
 	pInput->SetLayoutStyle(eEditorInputLayoutStyle_ColumnLabelOnTop);
 	SetUpInput(pInput);
 
@@ -220,7 +220,7 @@ cEditorInputText* iEditorWindow::CreateInputString(const cVector3f& avPos, const
 
 cEditorInputFile* iEditorWindow::CreateInputFile(const cVector3f& avPos, const tWString& asLabel, const tString& asName, iWidget* apParent, float afBoxWidth)
 {
-	cEditorInputFile* pInput = hplNew(cEditorInputFile,(this, avPos, asLabel, asName, afBoxWidth, apParent));
+	cEditorInputFile* pInput = new cEditorInputFile(this, avPos, asLabel, asName, afBoxWidth, apParent);
 	pInput->SetLayoutStyle(eEditorInputLayoutStyle_ColumnLabelOnTop);
 	SetUpInput(pInput);
 
@@ -231,7 +231,7 @@ cEditorInputFile* iEditorWindow::CreateInputFile(const cVector3f& avPos, const t
 
 cEditorInputNumber* iEditorWindow::CreateInputNumber(const cVector3f& avPos, const tWString& asLabel, const tString& asName, iWidget* apParent, float afBoxWidth, float afNumericAdd)
 {
-	cEditorInputNumber* pInput = hplNew(cEditorInputNumber,(this, avPos, asLabel, asName, afBoxWidth, apParent, afNumericAdd));
+	cEditorInputNumber* pInput = new cEditorInputNumber(this, avPos, asLabel, asName, afBoxWidth, apParent, afNumericAdd);
 	pInput->SetLayoutStyle(eEditorInputLayoutStyle_ColumnLabelOnTop);
 	SetUpInput(pInput);
 
@@ -242,7 +242,7 @@ cEditorInputNumber* iEditorWindow::CreateInputNumber(const cVector3f& avPos, con
 
 cEditorInputVec2* iEditorWindow::CreateInputVec2(const cVector3f& avPos, const tWString& asLabel, const tString& asName, iWidget* apParent, float afBoxWidth, const tWStringList& alstLabels, eEditorInputLayoutStyle aStyle, float afNumericAdd)
 {
-	cEditorInputVec2* pInput = hplNew(cEditorInputVec2,(this, avPos, asLabel, asName, afBoxWidth, alstLabels, apParent, afNumericAdd));
+	cEditorInputVec2* pInput = new cEditorInputVec2(this, avPos, asLabel, asName, afBoxWidth, alstLabels, apParent, afNumericAdd);
 	pInput->SetLayoutStyle(aStyle);
 	SetUpInput(pInput);
 
@@ -253,7 +253,7 @@ cEditorInputVec2* iEditorWindow::CreateInputVec2(const cVector3f& avPos, const t
 
 cEditorInputVec3* iEditorWindow::CreateInputVec3(const cVector3f& avPos, const tWString& asLabel, const tString& asName, iWidget* apParent, float afBoxWidth, const tWStringList& alstLabels, eEditorInputLayoutStyle aStyle, float afNumericAdd)
 {
-	cEditorInputVec3* pInput = hplNew(cEditorInputVec3,(this, avPos, asLabel, asName, afBoxWidth, alstLabels, apParent,afNumericAdd));
+	cEditorInputVec3* pInput = new cEditorInputVec3(this, avPos, asLabel, asName, afBoxWidth, alstLabels, apParent,afNumericAdd);
 	pInput->SetLayoutStyle(aStyle);
 	SetUpInput(pInput);
 
@@ -264,7 +264,7 @@ cEditorInputVec3* iEditorWindow::CreateInputVec3(const cVector3f& avPos, const t
 
 cEditorInputColorFrame* iEditorWindow::CreateInputColorFrame(const cVector3f& avPos, const tWString& asLabel, const tString& asName, iWidget* apParent)
 {
-	cEditorInputColorFrame* pInput = hplNew(cEditorInputColorFrame,(this, avPos, asLabel, asName, apParent));
+	cEditorInputColorFrame* pInput = new cEditorInputColorFrame(this, avPos, asLabel, asName, apParent);
 	pInput->SetLayoutStyle(eEditorInputLayoutStyle_RowLabelOnLeft);
 	SetUpInput(pInput);
 
@@ -278,7 +278,7 @@ void iEditorWindow::DestroyInput(iEditorInput* apInput)
 	if(apInput)
 	{
 		std::erase(mlstInputs, apInput);
-		hplDelete(apInput);
+		delete apInput;
 	}
 }
 

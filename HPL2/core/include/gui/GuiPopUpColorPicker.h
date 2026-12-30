@@ -21,7 +21,6 @@
 #define HPL_GUI_POP_UP_COLOR_PICKER_H
 
 #include "gui/GuiPopUp.h"
-#include "graphics/Bitmap.h"
 #include "resources/ResourceBase.h"
 
 namespace tinyxml2 { class XMLElement; }
@@ -29,6 +28,7 @@ namespace tinyxml2 { class XMLElement; }
 namespace hpl {
   class IReflection;
 
+	class cBitmap;
 	class cGuiSet;
 	
 	class cGuiPopUpColorPicker;

@@ -95,7 +95,7 @@ void iPropVal::Save(tinyxml2::XMLElement* apElement)
 
 iPropVal* cPropInt::CreateValue()
 {
-	return hplNew(cPropValInt,(this));
+	return new cPropValInt(this);
 }
 
 cPropValInt::cPropValInt(iProp* apProp) : iPropVal(apProp)
@@ -134,7 +134,7 @@ void cPropValInt::SaveSpecific(tinyxml2::XMLElement* apElement)
 
 iPropVal* cPropFloat::CreateValue()
 {
-	return hplNew(cPropValFloat,(this));
+	return new cPropValFloat(this);
 }
 
 cPropValFloat::cPropValFloat(iProp* apProp) : iPropVal(apProp)
@@ -173,7 +173,7 @@ void cPropValFloat::SaveSpecific(tinyxml2::XMLElement* apElement)
 
 iPropVal* cPropBool::CreateValue()
 {
-	return hplNew(cPropValBool,(this));
+	return new cPropValBool(this);
 }
 
 cPropValBool::cPropValBool(iProp* apProp) : iPropVal(apProp)
@@ -212,7 +212,7 @@ void cPropValBool::SaveSpecific(tinyxml2::XMLElement* apElement)
 
 iPropVal* cPropStr::CreateValue()
 {
-	return hplNew(cPropValStr,(this));
+	return new cPropValStr(this);
 }
 
 cPropValStr::cPropValStr(iProp* apProp) : iPropVal(apProp)
@@ -251,7 +251,7 @@ void cPropValStr::SaveSpecific(tinyxml2::XMLElement* apElement)
 
 iPropVal* cPropVec2f::CreateValue()
 {
-	return hplNew(cPropValVec2f,(this));
+	return new cPropValVec2f(this);
 }
 
 cPropValVec2f::cPropValVec2f(iProp* apProp) : iPropVal(apProp)
@@ -290,7 +290,7 @@ void cPropValVec2f::SaveSpecific(tinyxml2::XMLElement* apElement)
 
 iPropVal* cPropVec3f::CreateValue()
 {
-	return hplNew(cPropValVec3f,(this));
+	return new cPropValVec3f(this);
 }
 
 cPropValVec3f::cPropValVec3f(iProp* apProp) : iPropVal(apProp)
@@ -329,7 +329,7 @@ void cPropValVec3f::SaveSpecific(tinyxml2::XMLElement* apElement)
 
 iPropVal* cPropCol::CreateValue()
 {
-	return hplNew(cPropValCol,(this));
+	return new cPropValCol(this);
 }
 
 cPropValCol::cPropValCol(iProp* apProp) : iPropVal(apProp)
@@ -586,47 +586,47 @@ iProp* iEntityWrapperType::GetPropByName(const tString& asName)
 
 void iEntityWrapperType::AddInt(int alPropID, const tString& asName, int alDefault, ePropCopyStep aStep, bool abSave)
 {
-	AddProperty(hplNew(cPropInt,(alPropID, asName, alDefault, abSave)), aStep);
+	AddProperty(new cPropInt(alPropID, asName, alDefault, abSave), aStep);
 }
 
 //------------------------------------------------------------------
 
 void iEntityWrapperType::AddFloat(int alPropID, const tString& asName, float afDefault, ePropCopyStep aStep, bool abSave)
 {
-	AddProperty(hplNew(cPropFloat,(alPropID, asName, afDefault, abSave)), aStep);
+	AddProperty(new cPropFloat(alPropID, asName, afDefault, abSave), aStep);
 }
 
 //------------------------------------------------------------------
 
 void iEntityWrapperType::AddBool(int alPropID, const tString& asName, bool abDefault, ePropCopyStep aStep, bool abSave)
 {
-	AddProperty(hplNew(cPropBool,(alPropID, asName, abDefault, abSave)), aStep);
+	AddProperty(new cPropBool(alPropID, asName, abDefault, abSave), aStep);
 }
 
 //------------------------------------------------------------------
 
 void iEntityWrapperType::AddString(int alPropID, const tString& asName, const tString& asDefault, ePropCopyStep aStep, bool abSave)
 {
-	AddProperty(hplNew(cPropStr,(alPropID, asName, asDefault, abSave)), aStep);
+	AddProperty(new cPropStr(alPropID, asName, asDefault, abSave), aStep);
 }
 
 //------------------------------------------------------------------
 
 void iEntityWrapperType::AddVec2f(int alPropID, const tString& asName, const cVector2f& avDefault, ePropCopyStep aStep, bool abSave)
 {
-	AddProperty(hplNew(cPropVec2f,(alPropID, asName, avDefault, abSave)), aStep);
+	AddProperty(new cPropVec2f(alPropID, asName, avDefault, abSave), aStep);
 }
 
 //------------------------------------------------------------------
 
 void iEntityWrapperType::AddVec3f(int alPropID, const tString& asName, const cVector3f& avDefault, ePropCopyStep aStep, bool abSave)
 {
-	AddProperty(hplNew(cPropVec3f,(alPropID, asName, avDefault, abSave)), aStep);
+	AddProperty(new cPropVec3f(alPropID, asName, avDefault, abSave), aStep);
 }
 
 void iEntityWrapperType::AddColor(int alPropID, const tString& asName, const cColor& aDefault, ePropCopyStep aStep, bool abSave)
 {
-	AddProperty(hplNew(cPropCol,(alPropID, asName, aDefault, abSave)), aStep);
+	AddProperty(new cPropCol(alPropID, asName, aDefault, abSave), aStep);
 }
 
 //------------------------------------------------------------------
@@ -824,7 +824,7 @@ iEntityWrapper* iEntityWrapperData::CreateEntity()
 
 	HPL_Error("Editor", false, "Failed creation of Entity named %s of type %s.", GetName().c_str(), mpType->GetXmlElementName().c_str());
 
-	hplDelete(pEnt);
+	delete pEnt;
 	return NULL;
 }
 
@@ -1104,10 +1104,10 @@ iEntityWrapper::~iEntityWrapper()
 	GetEditorWorld()->DestroyEntityWrapperCallback(this);
 
 	if(mpIcon)
-		hplDelete(mpIcon);
+		delete mpIcon;
 
 	if(mpEngineEntity)
-		hplDelete(mpEngineEntity);
+		delete mpEngineEntity;
 
 	if(GetEditorWorld()->IsClearingEntities()==false)
 	{
@@ -1169,7 +1169,7 @@ void iEntityWrapper::OnPostDeployAll(bool abDestroyData)
 
 		if(abDestroyData)
 		{
-			hplDelete(mpData);
+			delete mpData;
 			mpData = NULL;
 		}
 	}
@@ -1669,7 +1669,7 @@ iEditorAction* iEntityWrapper::CreateModifyPositionAction(cEditorEditModeSelect*
 {
 	cVector3f vAdd = avPos - mvPosition;
 
-	return hplNew(cEditorActionSelectionTranslate,(apEditMode, vAdd, false));
+	return new cEditorActionSelectionTranslate(apEditMode, vAdd, false);
 }
 
 //------------------------------------------------------------------
@@ -1689,7 +1689,7 @@ iEditorAction* iEntityWrapper::CreateModifyRotationAction(cEditorEditModeSelect*
 	if(bZeroRotation)
 		return NULL;
 
-	return hplNew(cEditorActionSelectionRotate,(apEditMode,GetEditorWorld(),avRotation,false,false));
+	return new cEditorActionSelectionRotate(apEditMode,GetEditorWorld(),avRotation,false,false);
 }
 
 //------------------------------------------------------------------
@@ -1710,7 +1710,7 @@ iEditorAction* iEntityWrapper::CreateModifyScaleAction(cEditorEditModeSelect* ap
 	if(bZeroScale)
 		return NULL;
 
-	return hplNew(cEditorActionSelectionScale,(apEditMode,GetEditorWorld(),vAdd,false));
+	return new cEditorActionSelectionScale(apEditMode,GetEditorWorld(),vAdd,false);
 }
 
 //------------------------------------------------------------------
@@ -1756,7 +1756,7 @@ int iEntityWrapper::GetCompoundObjectID()
 
 bool iEntityWrapper::CreateEngineEntity()
 {
-	if(mpEngineEntity) hplDelete(mpEngineEntity);
+	if(mpEngineEntity) delete mpEngineEntity;
 
 	GetEditorWorld()->SetBillboardLinksUpdated();
 	mpEngineEntity = CreateSpecificEngineEntity();
@@ -1764,7 +1764,7 @@ bool iEntityWrapper::CreateEngineEntity()
 	{
 		if(mpEngineEntity->Create(cString::ToString(GetID()))==false)
 		{
-			hplDelete(mpEngineEntity);		
+			delete mpEngineEntity;		
 			mpEngineEntity = NULL;
 
 			return false;
@@ -1780,7 +1780,7 @@ void iEntityWrapper::DestroyEngineEntity()
 {
 	if(mpEngineEntity)
 	{
-		hplDelete(mpEngineEntity);
+		delete mpEngineEntity;
 		mpEngineEntity = NULL;
 	}
 }
@@ -1883,7 +1883,7 @@ void iEntityWrapper::Save(tinyxml2::XMLElement* apParentElement)
 		HPL_Error("Editor", false, "Failed saving of entity named %s of type %s", 
 				pData->GetName().c_str(), mpType->GetXmlElementName().c_str());
 
-	hplDelete(pData);
+	delete pData;
 }
 
 //------------------------------------------------------------------
@@ -2071,16 +2071,16 @@ bool iEntityWrapper::SetProperty(int alPropID, const cColor& aX)
 iEditorAction* iEntityWrapper::CreateSetPropertyActionInt(int alPropID, int alX)
 {
 	iProp* pProp = mpType->GetPropByTypeAndID(eVariableType_Int, alPropID);
-	cEditorActionSetInt* pAction = hplNew(cEditorActionSetInt,(GetEditorWorld(), tIntList(1,GetID()), 
-																							pProp, alX));
+	cEditorActionSetInt* pAction = new cEditorActionSetInt(GetEditorWorld(), tIntList(1,GetID()), 
+																							pProp, alX);
 	return SetUpAction(pAction);
 }
 
 iEditorAction* iEntityWrapper::CreateSetPropertyActionFloat(int alPropID, float afX)
 {
 	iProp* pProp = mpType->GetPropByTypeAndID(eVariableType_Float, alPropID);
-	cEditorActionSetFloat* pAction = hplNew(cEditorActionSetFloat,(GetEditorWorld(), tIntList(1,GetID()), 
-																							pProp, afX));
+	cEditorActionSetFloat* pAction = new cEditorActionSetFloat(GetEditorWorld(), tIntList(1,GetID()), 
+																							pProp, afX);
 
 	return SetUpAction(pAction);
 }
@@ -2088,40 +2088,40 @@ iEditorAction* iEntityWrapper::CreateSetPropertyActionFloat(int alPropID, float 
 iEditorAction* iEntityWrapper::CreateSetPropertyActionBool(int alPropID, bool abX)
 {
 	iProp* pProp = mpType->GetPropByTypeAndID(eVariableType_Bool, alPropID);
-	cEditorActionSetBool* pAction = hplNew(cEditorActionSetBool,(GetEditorWorld(), tIntList(1,GetID()), 
-																							pProp, abX));
+	cEditorActionSetBool* pAction = new cEditorActionSetBool(GetEditorWorld(), tIntList(1,GetID()), 
+																							pProp, abX);
 	return SetUpAction(pAction);
 }
 
 iEditorAction* iEntityWrapper::CreateSetPropertyActionString(int alPropID, const tString& asX)
 {
 	iProp* pProp = mpType->GetPropByTypeAndID(eVariableType_String, alPropID);
-	cEditorActionSetString* pAction = hplNew(cEditorActionSetString,(GetEditorWorld(), tIntList(1,GetID()), 
-																							pProp, asX));
+	cEditorActionSetString* pAction = new cEditorActionSetString(GetEditorWorld(), tIntList(1,GetID()), 
+																							pProp, asX);
 	return SetUpAction(pAction);
 }
 
 iEditorAction* iEntityWrapper::CreateSetPropertyActionVector2f(int alPropID, const cVector2f& avX)
 {
 	iProp* pProp = mpType->GetPropByTypeAndID(eVariableType_Vec2, alPropID);
-	cEditorActionSetVec2f* pAction = hplNew(cEditorActionSetVec2f,(GetEditorWorld(), tIntList(1,GetID()), 
-																							pProp, avX));
+	cEditorActionSetVec2f* pAction = new cEditorActionSetVec2f(GetEditorWorld(), tIntList(1,GetID()), 
+																							pProp, avX);
 	return SetUpAction(pAction);
 }
 
 iEditorAction* iEntityWrapper::CreateSetPropertyActionVector3f(int alPropID, const cVector3f& avX)
 {
 	iProp* pProp = mpType->GetPropByTypeAndID(eVariableType_Vec3, alPropID);
-	cEditorActionSetVec3f* pAction = hplNew(cEditorActionSetVec3f,(GetEditorWorld(), tIntList(1,GetID()), 
-																							pProp, avX));
+	cEditorActionSetVec3f* pAction = new cEditorActionSetVec3f(GetEditorWorld(), tIntList(1,GetID()), 
+																							pProp, avX);
 	return SetUpAction(pAction);
 }
 
 iEditorAction* iEntityWrapper::CreateSetPropertyActionColor(int alPropID, const cColor& aX)
 {
 	iProp* pProp = mpType->GetPropByTypeAndID(eVariableType_Color, alPropID);
-	cEditorActionSetColor* pAction = hplNew(cEditorActionSetColor,(GetEditorWorld(), tIntList(1,GetID()), 
-																							pProp, aX));
+	cEditorActionSetColor* pAction = new cEditorActionSetColor(GetEditorWorld(), tIntList(1,GetID()), 
+																							pProp, aX);
 	return SetUpAction(pAction);
 }
 
@@ -2138,7 +2138,7 @@ iEditorAction* iEntityWrapper::SetUpAction(iEditorAction* apAction)
 	if(apAction && apAction->IsValidAction()==false)
 	{
 		HPL_Error("Editor", false, "Entity %s with type %s created invalid action \"%s\"", GetName().c_str(), GetType()->ToString().c_str(), apAction->GetName().c_str());
-		hplDelete(apAction);
+		delete apAction;
 		return NULL;
 	}
 
@@ -2243,7 +2243,7 @@ iEntityWrapperDataUserDefinedEntity::iEntityWrapperDataUserDefinedEntity(iEntity
 iEntityWrapperDataUserDefinedEntity::~iEntityWrapperDataUserDefinedEntity()
 {
 	if(mpClass)
-		hplDelete(mpClass);
+		delete mpClass;
 }
 
 //-------------------------------------------------------------------
@@ -2254,7 +2254,7 @@ void iEntityWrapperDataUserDefinedEntity::CopyFromEntity(iEntityWrapper* apEnt)
 	
 	iEntityWrapperUserDefinedEntity* pEnt = (iEntityWrapperUserDefinedEntity*)apEnt;
 	if(mpClass)
-		hplDelete(mpClass);
+		delete mpClass;
 	mpClass = pEnt->GetClass()->CreateCopy();
 }
 
@@ -2342,7 +2342,7 @@ iEntityWrapperUserDefinedEntity::iEntityWrapperUserDefinedEntity(iEntityWrapperD
 iEntityWrapperUserDefinedEntity::~iEntityWrapperUserDefinedEntity()
 {
 	if(mpClass)
-		hplDelete(mpClass);
+		delete mpClass;
 }
 
 //-------------------------------------------------------------------
@@ -2350,7 +2350,7 @@ iEntityWrapperUserDefinedEntity::~iEntityWrapperUserDefinedEntity()
 void iEntityWrapperUserDefinedEntity::SetClass(cEditorClassInstance* apClass)
 {
 	if(mpClass)
-		hplDelete(mpClass);
+		delete mpClass;
 
 	mpClass = apClass;
 
@@ -2388,7 +2388,7 @@ void iEntityWrapperUserDefinedEntity::SetVar(const tWString& asName, const tWStr
 
 iEditorAction* iEntityWrapperUserDefinedEntity::CreateActionSetUserType()
 {
-	//iEditorAction* pAction = hplNew(cEditorActionUserDefinedObjectSetType,(GetEditorWorld(), mlID, 
+	//iEditorAction* pAction = new cEditorActionUserDefinedObjectSetType(GetEditorWorld(), mlID, 
 
 	return NULL;
 }
@@ -2397,11 +2397,11 @@ iEditorAction* iEntityWrapperUserDefinedEntity::CreateActionSetUserType()
 
 iEditorAction* iEntityWrapperUserDefinedEntity::CreateActionSetUserVariable(const tWString& asName, const tWString& asValue)
 {
-	iEditorAction* pAction = hplNew(cEditorActionUserDefinedObjectSetVariable,(GetEditorWorld(), mlID, asName, asValue));
+	iEditorAction* pAction = new cEditorActionUserDefinedObjectSetVariable(GetEditorWorld(), mlID, asName, asValue);
 	if(pAction && pAction->IsValidAction())
 		return pAction;
 
-	hplDelete(pAction);
+	delete pAction;
 	return NULL;
 }
 

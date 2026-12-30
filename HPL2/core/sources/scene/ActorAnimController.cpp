@@ -1,4 +1,5 @@
 #include "scene/ActorAnimController.h"
+#include "graphics/Lipsync.h"
 
 #include "impl/Reflection.h"
 #include "scene/AnimationState.h"

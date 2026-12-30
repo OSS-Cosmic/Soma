@@ -1,4 +1,7 @@
 #include "graphics/StandardHiZPass.h"
+#include "graphics/Graphics.h"
+#include "graphics/HiZPyramid.h"
+#include "graphics/RIProgram.h"
 
 #include "graphics/GlobalManagedSets.h"
 #include "graphics/RIBarrier.h"

@@ -52,7 +52,7 @@ void cLuxCommentaryIconLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const
 	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpCurrentMapLoading;
 	if(pMap==NULL)	return;
 
-	cLuxCommentaryIcon *pCommentaryIcon = hplNew(cLuxCommentaryIcon, (mpEntity->GetName(), mlID,pMap));
+	cLuxCommentaryIcon *pCommentaryIcon = new cLuxCommentaryIcon(mpEntity->GetName(), mlID,pMap);
 
 	//////////////////////////////
 	// Set data
@@ -340,7 +340,7 @@ void cLuxCommentaryIcon::LoadCommentaryFile(const tString& asFile)
 
 iLuxEntity_SaveData* cLuxCommentaryIcon::CreateSaveData()
 {
-	return hplNew(cLuxCommentaryIcon_SaveData, ());
+	return new cLuxCommentaryIcon_SaveData();
 }
 
 //-----------------------------------------------------------------------

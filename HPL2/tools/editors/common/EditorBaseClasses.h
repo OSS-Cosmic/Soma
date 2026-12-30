@@ -665,11 +665,18 @@ protected:
 	std::vector<cMesh*> mvHpmDetailMeshes;
 	void LoadHpmDetailMeshes();
 	void DestroyHpmDetailMeshes();
-	// SOMA .hpm_Terrain ground, built as the game builds it (minus collision).
+	// SOMA .hpm_Terrain ground and its plants, built as the game builds them (minus collision).
 	// Display only for the same reasons: the Terrain track is kept untouched.
 	std::vector<cMeshEntity*> mvHpmTerrainEntities;
 	void LoadHpmTerrain();
 	void DestroyHpmTerrain();
+	// Water surface and fog of each SOMA Liquid area, as cLuxArea_Liquid makes
+	// them in the game. Display only: built on load, they do not follow edits
+	// to the area.
+	std::vector<cMeshEntity*> mvHpmLiquidEntities;
+	std::vector<cFogArea*> mvHpmLiquidFogs;
+	void LoadHpmLiquids();
+	void DestroyHpmLiquids();
 	// Pulls the map-level lighting the game applies out of the loaded document
 	// before the editor world sees it: tone mapping + exposure areas, and the
 	// HPM sun. Removes those elements so they never become editor objects.

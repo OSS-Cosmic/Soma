@@ -15,6 +15,12 @@ bool rcHole(UniformObject obj, StandardRasterVertex a, StandardRasterVertex b,
     return materialAlphaTest(v, obj.materialID, obj.dissolveAmount);
 }
 
+// Cut-out plants a map marks as casting no shadow don't block a ray this close
+// (m) to its start. SOMA's water lily needs it: its leaves are modelled inside
+// out, so the culled sheet 3 cm above the visible one would keep it black.
+// Farther off they still shade: tree canopies are marked the same way.
+static const float kRcCutoutContact = 0.08f;
+
 struct RcHit { uint slot; uint primitive; float2 bary; };
 
 // `probe`: a light probe's ray, which passes the models the player holds.
@@ -48,6 +54,9 @@ bool rcTraceGeometry(float3 origin, float3 dir, inout float end, bool shadow, ou
                                        kLightExcludeShadow))
             continue;
         UniformObject obj = BINDLESS_SCENE_OBJECTS(q.CandidateInstanceID());
+        // (`excluding` sends solid instances through here too: those block.)
+        if (!excluding && q.CandidateTriangleRayT() < kRcCutoutContact &&
+            (obj.renderFlags & kObjectFlagShadowCaster) == 0u) continue;
         uint i = q.CandidatePrimitiveIndex() * 3u;
         if (!rcHole(obj, fetchStandardRasterVertex(obj,i), fetchStandardRasterVertex(obj,i+1),
                     fetchStandardRasterVertex(obj,i+2), q.CandidateTriangleBarycentrics()))

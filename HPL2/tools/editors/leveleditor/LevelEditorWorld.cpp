@@ -79,6 +79,12 @@ void cLevelEditorWorld::LoadWorldObjects(tinyxml2::XMLElement* apWorldObjectsEle
 	SetSkyboxActive(GetAttributeBool(pMapData, "SkyBoxActive", false));
 	SetSkyboxTexture(GetAttributeString(pMapData, "SkyBoxTexture"));
 	SetSkyboxColor(GetAttributeColor(pMapData, "SkyBoxColor", cColor(1)));
+	// HPL3 only, and not edited here: shown as in the game, kept in the file.
+	tinyxml2::XMLElement* pGlobal = pMapData->FirstChildElement("GlobalSettings");
+	tinyxml2::XMLElement* pSky = pGlobal ? pGlobal->FirstChildElement("SkyBox") : NULL;
+	mpWorld->SetSkyBoxBrightness(pSky ? GetAttributeFloat(pSky, "Brightness", 1.0f) : 1.0f);
+	mpWorld->SetSkyBoxLightBrightness(GetAttributeFloat(pMapData, "SkyBoxLightBrightness", 0.0f));
+	mpWorld->SetSkyBoxLightColor(GetAttributeColor(pMapData, "SkyBoxLightColor", cColor(1, 1)));
 
 	//////////////////////////////////////////////////////
 	// Load global fog params
@@ -194,7 +200,7 @@ cLevelEditorStaticObjectCombo* cLevelEditorWorld::CreateStaticObjectCombo(int al
 	if(GetStaticObjectCombo(alComboID)!=NULL)
 		return NULL;
 
-	cLevelEditorStaticObjectCombo* pCombo = hplNew(cLevelEditorStaticObjectCombo,(this, alComboID));
+	cLevelEditorStaticObjectCombo* pCombo = new cLevelEditorStaticObjectCombo(this, alComboID);
 
 	return pCombo;
 }
@@ -221,7 +227,7 @@ void cLevelEditorWorld::RemoveStaticObjectCombo(int alID)
 	if(pCombo)
 	{
 		std::erase(mlstStaticObjectCombos, pCombo);
-		hplDelete(pCombo);
+		delete pCombo;
 	}
 }
 
@@ -258,7 +264,7 @@ int cLevelEditorWorld::GetStaticObjectComboNum()
 
 void cLevelEditorWorld::CreateDataCallback(iEntityWrapperData* apData)
 {
-	apData->SetExtData(hplNew(cLevelEditorEntityExtData,()));
+	apData->SetExtData(new cLevelEditorEntityExtData());
 }
 
 //-------------------------------------------------------------------------
@@ -283,12 +289,12 @@ void cLevelEditorWorld::CopyDataToEntityCallback(iEntityWrapperData* apData, iEn
 		void* pData = apEnt->GetEntityExtData();
 		if(pData)
 		{
-			hplDelete(pData);
+			delete pData;
 			apEnt->SetEntityExtData(NULL);
 		}
 
 		cLevelEditorEntityExtData* pExtData = (cLevelEditorEntityExtData*)apData->GetExtData();
-		cLevelEditorEntityExtData* pCopyExtData = hplNew(cLevelEditorEntityExtData,());
+		cLevelEditorEntityExtData* pCopyExtData = new cLevelEditorEntityExtData();
 
 		pCopyExtData->mlComboID = pExtData->mlComboID;
 		pCopyExtData->mlGroupID = pExtData->mlGroupID;
@@ -307,7 +313,7 @@ void cLevelEditorWorld::DestroyDataCallback(iEntityWrapperData* apData)
 {
 	cLevelEditorEntityExtData* pDataExtData = (cLevelEditorEntityExtData*)apData->GetExtData();
 	if(pDataExtData)
-		hplDelete(pDataExtData);
+		delete pDataExtData;
 }
 
 //-------------------------------------------------------------------------
@@ -342,7 +348,7 @@ void cLevelEditorWorld::DestroyEntityWrapperCallback(iEntityWrapper* apEnt)
 		cLevelEditorStaticObjectCombo* pCombo = GetStaticObjectCombo(pExtData->mlComboID);
 		if(pCombo) pCombo->RemoveObject(apEnt);
 
-		hplDelete(pExtData);
+		delete pExtData;
 	}
 }
 

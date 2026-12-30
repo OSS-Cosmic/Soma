@@ -162,6 +162,11 @@ namespace hpl {
 		std::map<std::string, std::string> mmapGuidRemap;
 	};
 
+	// Give the converted GlobalSettings/DirLight the size in MapData's
+	// DirLightAngularRadius, if any. Call after map deltas, before the lights
+	// are created.
+	void ApplyMapSunSize(const tinyxml2::XMLElement* apMapData, tinyxml2::XMLElement* apContents);
+
 	// Section name that receives objects created in the editor.
 	extern const char* const kHpmEditorSectionName;
 
@@ -175,7 +180,7 @@ namespace hpl {
 	//    never loaded are left alone.
 	//  - editor objects with an unknown GUID are appended to a
 	//    kHpmEditorSectionName Section of the matching track.
-	//  - MapData Fog / SkyBox go back into GlobalSettings.
+	//  - MapData Fog / SkyBox / sun size go back into GlobalSettings.
 	// avTracks must hold a document for every track that may receive objects
 	// (an empty document is filled in when needed). apMainDoc may be NULL.
 	bool ApplyHplMapToHpm(const tinyxml2::XMLElement* apEditorLevel,

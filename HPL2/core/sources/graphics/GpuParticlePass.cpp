@@ -1,4 +1,6 @@
 #include "graphics/GpuParticlePass.h"
+#include "graphics/Graphics.h"
+#include "graphics/RITextureView.h"
 
 #include "graphics/GlobalManagedSets.h"
 #include "graphics/GpuParticles.h"

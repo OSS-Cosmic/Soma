@@ -111,7 +111,9 @@ void rcIndirectTemporal(uint3 id : SV_DispatchThreadID)
     float3 N = rcSafeNormalize(mul((float3x3)gPerFrame.invViewRotationMat, shading.xyz), s.normal);
     float3 V = rcSafeNormalize(gPerFrame.posW - s.position, N);
     float3 raw, rawSpec;
-    rcIndirectAndSpecular(s.position, s.normal, reflect(-V, N), rcSurfaceAlpha(pixel, shading.w), raw, rawSpec);
+    float confidence;
+    rcIndirectAndSpecular(s.position, s.normal, reflect(-V, N), rcSurfaceAlpha(pixel, shading.w), raw, rawSpec, confidence);
+    confidence = saturate(confidence);
     raw = select(isfinite(raw), max(raw, 0.0f), float3(0));
     rawSpec = select(isfinite(rawSpec), max(rawSpec, 0.0f), float3(0));
     float depth = rcViewDepth(s.position);
@@ -145,12 +147,17 @@ void rcIndirectTemporal(uint3 id : SV_DispatchThreadID)
     }
 
     float3 result = raw, resultSpec = rawSpec;
-    float len = 1;
+    // Probes that are not filled yet say little or nothing: keep what the
+    // pixel had. Without history it counts as much as they know, and the
+    // spatial passes fill it from its neighbours.
+    float len = confidence;
     if (weight > 0.05f)
     {
-        len = min(length / weight + 1.0f, kRcIndirectHistoryMax);
-        result = lerp(rcIndirectFollow(history / weight, raw), raw, 1.0f / len);
-        resultSpec = lerp(rcIndirectFollow(historySpec / weight, rawSpec), rawSpec, 1.0f / len);
+        len = min(length / weight + confidence, kRcIndirectHistoryMax);
+        float blend = confidence / max(len, 1e-3f);
+        float3 held = history / weight, heldSpec = historySpec / weight;
+        result = lerp(lerp(held, rcIndirectFollow(held, raw), confidence), raw, blend);
+        resultSpec = lerp(lerp(heldSpec, rcIndirectFollow(heldSpec, rawSpec), confidence), rawSpec, blend);
     }
     gRcIndirectHistory[uint3(id.xy, 0)] = float4(result, min(depth, 65504.0f));
     gRcIndirectHistory[uint3(id.xy, 1)] = float4(s.normal, len);
@@ -183,7 +190,7 @@ void rcIndirectSpatial(uint3 id : SV_DispatchThreadID)
     // Half-resolution taps sit twice as far apart in view space.
     float tolerance = 0.01f + center.a * 0.004f;
     float3 sum = float3(0), sumSpec = float3(0);
-    float total = 0;
+    float total = 0, lobeTotal = 0;
     float lobe[kRcVisBins + kRcVisSuns];
     for (uint i = 0; i < kRcVisBins + kRcVisSuns; ++i) lobe[i] = 0.0f;
     for (int y = -1; y <= 1; ++y)
@@ -194,16 +201,21 @@ void rcIndirectSpatial(uint3 id : SV_DispatchThreadID)
         float4 v = gRcIndirectIn.Load(int4(q, 0, 0));
         if (v.a <= 0) continue;
         float w = rcAtrousTap3(x) * rcAtrousTap3(y);
+        // History under a frame: the probes had little to say there.
+        float trust = meta.a;
         if (x != 0 || y != 0)
         {
-            float3 o = gRcIndirectPrev.Load(int4(q, 1, 0)).xyz;
+            float4 o = gRcIndirectPrev.Load(int4(q, 1, 0));
+            trust = o.a;
             w *= rcEdgeWeight(dot(rcViewPosition(q, v.a, fsize) - p, n), tolerance)
-               * rcEdgeWeight(1 - dot(o, meta.xyz), 0.25f);
+               * rcEdgeWeight(1 - dot(o.xyz, meta.xyz), 0.25f);
         }
         if (!(w > 0)) continue;
-        sum += w * v.rgb;
-        sumSpec += w * gRcIndirectIn.Load(int4(q, 2, 0)).rgb;
-        total += w;
+        float known = w * saturate(trust);
+        sum += known * v.rgb;
+        sumSpec += known * gRcIndirectIn.Load(int4(q, 2, 0)).rgb;
+        total += known;
+        lobeTotal += w;
         if (smoothLobe)
         {
             uint4 packed = gRcLightLobeIn.Load(int3(q, 0));
@@ -213,12 +225,12 @@ void rcIndirectSpatial(uint3 id : SV_DispatchThreadID)
     }
     if (smoothLobe)
     {
-        // The centre tap always counts: total > 0.
+        // The centre tap always counts: lobeTotal > 0.
         uint4 lobeOut = uint4(0);
         for (uint k = 0; k < kRcVisBins; ++k)
-            lobeOut[k >> 2u] |= rcLobeEncode(lobe[k] / total, 63u) << (6u * (k & 3u));
+            lobeOut[k >> 2u] |= rcLobeEncode(lobe[k] / lobeTotal, 63u) << (6u * (k & 3u));
         for (uint d = 0; d < kRcVisSuns; ++d)
-            lobeOut[d] |= rcLobeEncode(lobe[kRcVisBins + d] / total, 255u) << 24u;
+            lobeOut[d] |= rcLobeEncode(lobe[kRcVisBins + d] / lobeTotal, 255u) << 24u;
         gRcLightLobeOut[id.xy] = lobeOut;
     }
     gRcIndirectOut[uint3(id.xy, 0)] = float4(total > 0 ? sum / total : center.rgb, center.a);

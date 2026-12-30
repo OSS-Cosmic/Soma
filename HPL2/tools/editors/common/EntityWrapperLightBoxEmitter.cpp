@@ -67,7 +67,7 @@ cEntityWrapperTypeLightBoxEmitter::cEntityWrapperTypeLightBoxEmitter(const tStri
 
 iEntityWrapperData* cEntityWrapperTypeLightBoxEmitter::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataLightBoxEmitter,(this));
+	return new cEntityWrapperDataLightBoxEmitter(this);
 }
 
 //---------------------------------------------------------------------------
@@ -83,7 +83,7 @@ cEntityWrapperDataLightBoxEmitter::cEntityWrapperDataLightBoxEmitter(iEntityWrap
 
 iEntityWrapper* cEntityWrapperDataLightBoxEmitter::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperLightBoxEmitter,(this));
+	return new cEntityWrapperLightBoxEmitter(this);
 }
 
 //---------------------------------------------------------------------------
@@ -196,7 +196,7 @@ void cEntityWrapperLightBoxEmitter::DrawLightTypeSpecific(cEditorWindowViewport*
 
 iEngineEntity* cEntityWrapperLightBoxEmitter::CreateSpecificEngineEntity()
 {
-	return hplNew(cIconEntityLightBoxEmitter,(this));
+	return new cIconEntityLightBoxEmitter(this);
 }
 
 //---------------------------------------------------------------------------

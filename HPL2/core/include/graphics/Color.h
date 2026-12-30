@@ -71,6 +71,13 @@ namespace hpl {
 		return std::pow((afC + 0.055f) / 1.055f, 2.4f);
 	}
 
+	// Linear → sRGB transfer, the inverse of sRGBToLinear(float).
+	inline float linearToSRGB(float afC)
+	{
+		if (afC <= 0.0031308f) return afC * 12.92f;
+		return 1.055f * std::pow(afC, 1.0f / 2.4f) - 0.055f;
+	}
+
 	// Per-channel sRGB → linear; alpha is a linear weight and is left untouched.
 	inline cColor sRGBToLinear(const cColor &aCol)
 	{

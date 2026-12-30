@@ -94,7 +94,7 @@ namespace hpl {
 
 		if(pSoundEntity==NULL && sPath!=_W(""))
 		{
-			pSoundEntity = hplNew( cSoundEntityData, (asNewName, mpResources,mpSound) );
+			pSoundEntity = new cSoundEntityData(asNewName, mpResources,mpSound);
 
 			if(pSoundEntity->CreateFromFile(sPath))
 			{
@@ -102,7 +102,7 @@ namespace hpl {
 			}
 			else
 			{
-				hplDelete(pSoundEntity);
+				delete pSoundEntity;
 				pSoundEntity =NULL;
 			}
 		}

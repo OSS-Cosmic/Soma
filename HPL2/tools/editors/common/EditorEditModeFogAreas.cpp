@@ -59,7 +59,7 @@ cEditorEditModeFogAreas::cEditorEditModeFogAreas(iEditorBase* apEditor,
 
 iEditorWindow* cEditorEditModeFogAreas::CreateSpecificWindow()
 {
-	return hplNew(cEditorWindowFogAreas,(this));
+	return new cEditorWindowFogAreas(this);
 }
 
 //-----------------------------------------------------------------
@@ -79,7 +79,7 @@ bool cEditorEditModeFogAreas::SetUpCreationData(iEntityWrapperData* apData)
 
 void cEditorEditModeFogAreas::CreateTypes()
 {
-	mvTypes.push_back(hplNew(cEntityWrapperTypeFogArea,()));
+	mvTypes.push_back(new cEntityWrapperTypeFogArea());
 }
 
 //-----------------------------------------------------------------

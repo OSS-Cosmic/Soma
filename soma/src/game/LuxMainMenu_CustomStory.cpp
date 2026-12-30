@@ -484,7 +484,7 @@ void cLuxMainMenu_CustomStoryList::PopulateStoryList()
 	for(;it!=lstStoryDirs.end();++it)
 	{
 		const tWString& sStoryPath = sPath + *it;
-		cLuxCustomStorySettings* pStory = hplNew(cLuxCustomStorySettings,());
+		cLuxCustomStorySettings* pStory = new cLuxCustomStorySettings();
 
 		if(pStory->CreateFromPath(sStoryPath))
 		{
@@ -492,7 +492,7 @@ void cLuxMainMenu_CustomStoryList::PopulateStoryList()
 			pItem->SetUserData(pStory);
 		}
 		else
-			hplDelete(pStory);
+			delete pStory;
 	}
 }
 
@@ -513,7 +513,7 @@ void cLuxMainMenu_CustomStoryList::PopulateUserDirStoryList()
 	for(;it!=lstStoryDirs.end();++it)
 	{
 		const tWString& sStoryPath = sPath + *it;
-		cLuxCustomStorySettings* pStory = hplNew(cLuxCustomStorySettings,());
+		cLuxCustomStorySettings* pStory = new cLuxCustomStorySettings();
 
 		if(pStory->CreateFromPath(sStoryPath))
 		{
@@ -521,7 +521,7 @@ void cLuxMainMenu_CustomStoryList::PopulateUserDirStoryList()
 			pItem->SetUserData(pStory);
 		}
 		else
-			hplDelete(pStory);
+			delete pStory;
 
 	}
 }
@@ -537,7 +537,7 @@ void cLuxMainMenu_CustomStoryList::ClearStoryList()
 		cWidgetItem* pItem = mpLBStories->GetItem(i);
 
 		cLuxCustomStorySettings* pStory = (cLuxCustomStorySettings*)pItem->GetUserData();
-		hplDelete(pStory);
+		delete pStory;
 	}
 
 	mpLBStories->ClearItems();

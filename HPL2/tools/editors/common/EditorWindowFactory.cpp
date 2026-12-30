@@ -65,7 +65,7 @@ cEditorWindowViewport* cEditorWindowFactory::CreateWindowViewport(iEditorBase* a
 {
 	////////////////////////////////////////
 	// Create viewport and set parameters
-	cEditorWindowViewport* pViewport = hplNew(cEditorWindowViewport,(apEditor, abAddViewMenu));
+	cEditorWindowViewport* pViewport = new cEditorWindowViewport(apEditor, abAddViewMenu);
 	pViewport->SetEngineViewportPositionAndSize(avFBViewPos,avFBViewSize);
 
 	pViewport->Init();
@@ -86,7 +86,7 @@ cEditorWindowStaticObjects* cEditorWindowFactory::CreateWindowStaticObjects(iEdi
 																			const tWString& asBaseDir)
 {
 	/*
-	cEditorWindowStaticObjects* pWindow = hplNew(cEditorWindowStaticObjects,(apEditor, asBaseDir) );
+	cEditorWindowStaticObjects* pWindow = new cEditorWindowStaticObjects(apEditor, asBaseDir);
 
 	pWindow->Init();
 	
@@ -106,7 +106,7 @@ cEditorWindowEntities* cEditorWindowFactory::CreateWindowEntities(iEditorBase* a
 																  const tWString& asBaseDir)
 {
 		/*
-	cEditorWindowStaticObjects* pWindow = hplNew(cEditorWindowStaticObjects,(apEditor, asBaseDir) );
+	cEditorWindowStaticObjects* pWindow = new cEditorWindowStaticObjects(apEditor, asBaseDir);
 
 	pWindow->Init();
 	
@@ -125,7 +125,7 @@ cEditorWindowSelect* cEditorWindowFactory::CreateWindowSelect(iEditorBase* apEdi
 															  const cVector3f& avPosition)
 {
 		/*
-	cEditorWindowStaticObjects* pWindow = hplNew(cEditorWindowStaticObjects,(apEditor, asBaseDir) );
+	cEditorWindowStaticObjects* pWindow = new cEditorWindowStaticObjects(apEditor, asBaseDir);
 
 	pWindow->Init();
 	
@@ -145,7 +145,7 @@ cEditorWindowEntityEditBox* cEditorWindowFactory::CreateEditBoxWindow(iEditorBas
 																	  const cVector3f& avPosition, 
 																	  tEntityWrapperList alstEntities)
 {	/*
-	cEditorWindowStaticObjects* pWindow = hplNew(cEditorWindowStaticObjects,(apEditor, asBaseDir) );
+	cEditorWindowStaticObjects* pWindow = new cEditorWindowStaticObjects(apEditor, asBaseDir);
 
 	pWindow->Init();
 	
@@ -163,7 +163,7 @@ cEditorWindowEntityEditBox* cEditorWindowFactory::CreateEditBoxWindow(iEditorBas
 cEditorWindowLights* cEditorWindowFactory::CreateWindowLights(iEditorBase* apEditor, const cVector3f& avPosition)
 {
 		/*
-	cEditorWindowStaticObjects* pWindow = hplNew(cEditorWindowStaticObjects,(apEditor, asBaseDir) );
+	cEditorWindowStaticObjects* pWindow = new cEditorWindowStaticObjects(apEditor, asBaseDir);
 
 	pWindow->Init();
 	
@@ -181,7 +181,7 @@ cEditorWindowLights* cEditorWindowFactory::CreateWindowLights(iEditorBase* apEdi
 cEditorWindowBodies* cEditorWindowFactory::CreateWindowBodies(iEditorBase* apEditor, const cVector3f& avPosition)
 {
 	/*
-	cEditorWindowStaticObjects* pWindow = hplNew(cEditorWindowStaticObjects,(apEditor, asBaseDir) );
+	cEditorWindowStaticObjects* pWindow = new cEditorWindowStaticObjects(apEditor, asBaseDir);
 
 	pWindow->Init();
 	
@@ -199,7 +199,7 @@ cEditorWindowBodies* cEditorWindowFactory::CreateWindowBodies(iEditorBase* apEdi
 cEditorWindowJoints* cEditorWindowFactory::CreateWindowJoints( iEditorBase* apEditor,	const cVector3f& avPosition)
 {
 		/*
-	cEditorWindowStaticObjects* pWindow = hplNew(cEditorWindowStaticObjects,(apEditor, asBaseDir) );
+	cEditorWindowStaticObjects* pWindow = new cEditorWindowStaticObjects(apEditor, asBaseDir);
 
 	pWindow->Init();
 	
@@ -217,7 +217,7 @@ cEditorWindowJoints* cEditorWindowFactory::CreateWindowJoints( iEditorBase* apEd
 cEditorWindowAreas* cEditorWindowFactory::CreateWindowAreas( iEditorBase* apEditor, const cVector3f& avPosition)
 {
 		/*
-	cEditorWindowStaticObjects* pWindow = hplNew(cEditorWindowStaticObjects,(apEditor, asBaseDir) );
+	cEditorWindowStaticObjects* pWindow = new cEditorWindowStaticObjects(apEditor, asBaseDir);
 
 	pWindow->Init();
 	
@@ -235,7 +235,7 @@ cEditorWindowAreas* cEditorWindowFactory::CreateWindowAreas( iEditorBase* apEdit
 cEditorWindowBillboards* cEditorWindowFactory::CreateWindowBillboards(iEditorBase* apEditor, const cVector3f& avPosition)
 {
 		/*
-	cEditorWindowStaticObjects* pWindow = hplNew(cEditorWindowStaticObjects,(apEditor, asBaseDir) );
+	cEditorWindowStaticObjects* pWindow = new cEditorWindowStaticObjects(apEditor, asBaseDir);
 
 	pWindow->Init();
 	
@@ -253,7 +253,7 @@ cEditorWindowBillboards* cEditorWindowFactory::CreateWindowBillboards(iEditorBas
 cEditorWindowSounds* cEditorWindowFactory::CreateWindowSounds(iEditorBase* apEditor, const cVector3f& avPosition)
 {
 		/*
-	cEditorWindowStaticObjects* pWindow = hplNew(cEditorWindowStaticObjects,(apEditor, asBaseDir) );
+	cEditorWindowStaticObjects* pWindow = new cEditorWindowStaticObjects(apEditor, asBaseDir);
 
 	pWindow->Init();
 	
@@ -272,7 +272,7 @@ cEditorWindowParticleSystems* cEditorWindowFactory::CreateWindowParticleSystems(
 																	 const cVector3f& avPosition)
 {
 		/*
-	cEditorWindowStaticObjects* pWindow = hplNew(cEditorWindowStaticObjects,(apEditor, asBaseDir) );
+	cEditorWindowStaticObjects* pWindow = new cEditorWindowStaticObjects(apEditor, asBaseDir);
 
 	pWindow->Init();
 	
@@ -291,7 +291,7 @@ cEditorWindowPrimitives* cEditorWindowFactory::CreateWindowPrimitives(iEditorBas
 																	  const cVector3f& avPosition)
 {
 		/*
-	cEditorWindowStaticObjects* pWindow = hplNew(cEditorWindowStaticObjects,(apEditor, asBaseDir) );
+	cEditorWindowStaticObjects* pWindow = new cEditorWindowStaticObjects(apEditor, asBaseDir);
 
 	pWindow->Init();
 	
@@ -308,7 +308,7 @@ cEditorWindowPrimitives* cEditorWindowFactory::CreateWindowPrimitives(iEditorBas
 
 cEditorWindowEntitySearch* cEditorWindowFactory::CreateSearchWindow(iEditorBase* apEditor, cEditorEditModeSelect* apEditMode)
 {
-	cEditorWindowEntitySearch* pWindow = hplNew( cEditorWindowEntitySearch, (apEditor));
+	cEditorWindowEntitySearch* pWindow = new cEditorWindowEntitySearch(apEditor);
 
 	pWindow->Init();
 	pWindow->SetActive(false);
@@ -323,7 +323,7 @@ cEditorWindowTextureBrowser* cEditorWindowFactory::CreateTextureBrowserWindow(iE
 {
 	return NULL;
 	/*
-	cEditorWindowTextureBrowser* pWindow = hplNew( cEditorWindowTextureBrowser(apEditor, ));
+	cEditorWindowTextureBrowser* pWindow = new cEditorWindowTextureBrowser(apEditor, );
 
 	pWindow->Init();
 
@@ -341,7 +341,7 @@ cEditorWindowTextureBrowser* cEditorWindowFactory::CreateTextureBrowserWindow(iE
 
 cEditorWindowLoaderStatus* cEditorWindowFactory::CreateLoaderStatusWindow(iEditorBase* apEditor)
 {
-	cEditorWindowLoaderStatus* pWindow = hplNew( cEditorWindowLoaderStatus, (apEditor));
+	cEditorWindowLoaderStatus* pWindow = new cEditorWindowLoaderStatus(apEditor);
 	
 	pWindow->Init();
 	pWindow->SetCaption(_W("Loading"));
@@ -358,7 +358,7 @@ cEditorWindowLoaderStatus* cEditorWindowFactory::CreateLoaderStatusWindow(iEdito
 
 cEditorWindowMaterialEditor* cEditorWindowFactory::CreateMaterialEditor(iEditorBase* apEditor)
 {
-	cEditorWindowMaterialEditor* pWindow = hplNew(cEditorWindowMaterialEditor,(apEditor));
+	cEditorWindowMaterialEditor* pWindow = new cEditorWindowMaterialEditor(apEditor);
 	pWindow->Init();
 	apEditor->AddWindow(pWindow);
 	return pWindow;
@@ -373,7 +373,7 @@ void cEditorWindowFactory::DestroyEditorWindow(iEditorWindow *apWindow)
 
 	apWindow->GetEditor()->RemoveWindow(apWindow);
 
-	hplDelete(apWindow);
+	delete apWindow;
 }
 
 //--------------------------------------------------------

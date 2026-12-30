@@ -657,7 +657,7 @@ void cLuxDebugHandler::SetFastForward(bool abX)
 
 	Interface<cEngine>::Get()->SetSpeedMul(mbFastForward ? 4.0f : 1.0f);
 
-	Interface<cEngine>::Get()->GetSound()->GetSoundHandler()->SetGlobalSpeed(mbFastForward ? 4.0f : 1.0f,eSoundEntryType_All, eLuxGlobalVolumeType_DebugMenu);
+	Interface<cEngine>::Get()->GetSound()->GetSoundHandler()->SetGlobalSpeed(mbFastForward ? 4.0f : 1.0f,eSoundEntryType_All, eLuxGlobalVolumeType_DebugHandler);
 }
 
 //-----------------------------------------------------------------------

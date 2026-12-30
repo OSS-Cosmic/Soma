@@ -44,7 +44,7 @@ cLuxSavedMap::~cLuxSavedMap()
 {
 	for(iLuxEntity_SaveData *pSaveEntity : mlstEntities)
 	{
-		hplDelete( pSaveEntity );
+		delete pSaveEntity;
 	}
 	mlstEntities.clear();
 }
@@ -406,7 +406,7 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap, const cLuxScriptState *apState)
 		STLDeleteAll(apMap->mlstTimers);
 		for(cLuxEventTimer& savedTimer : mlstTimers)
 		{
-			cLuxEventTimer *pTimer = hplNew(cLuxEventTimer,());
+			cLuxEventTimer *pTimer = new cLuxEventTimer();
 			*pTimer = savedTimer;
 
 			apMap->mlstTimers.push_back(pTimer);
@@ -442,7 +442,7 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap, const cLuxScriptState *apState)
 		STLDeleteAll(apMap->mlstUseItemCallbacks);
 		for(size_t i=0; i<mvUseItemCallbacks.size(); ++i)
 		{
-			cLuxUseItemCallback *pCallback = hplNew(cLuxUseItemCallback, ());
+			cLuxUseItemCallback *pCallback = new cLuxUseItemCallback();
 			*pCallback = mvUseItemCallbacks[i];
 			
 			//Log("Adding callback: '%s' '%s' '%s' '%s'\n", pCallback->msName.c_str(), pCallback->msEntity.c_str(), pCallback->msItem.c_str(), pCallback->msFunction.c_str());

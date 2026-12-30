@@ -86,7 +86,7 @@ namespace hpl {
 	
 	cMesh* cMeshCreator::CreateBox(const tString &asName,cVector3f avSize, const tString &asMaterial)
 	{
-		cMesh *pMesh = hplNew( cMesh, (asName, _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager()) );
+		cMesh *pMesh = new cMesh(asName, _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager());
 		pMesh->AddReference(); // hand-built mesh: take the one owning reference the entity drops
 
 		cSubMesh *pSubMesh = pMesh->CreateSubMesh("Main");
@@ -210,7 +210,7 @@ namespace hpl {
 
 		pVtxBuffer->Compile(eVertexCompileFlag_CreateTangents);
 
-		cMesh *pMesh = hplNew( cMesh, (asName, _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager()) ); 
+		cMesh *pMesh = new cMesh(asName, _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager()); 
 		pMesh->AddReference(); // hand-built mesh: take the one owning reference the entity drops
 
 		cSubMesh *pSubMesh = pMesh->CreateSubMesh("Main");
@@ -234,7 +234,7 @@ namespace hpl {
 		const int lCellsX = cellNum(avSize.x), lCellsZ = cellNum(avSize.y);
 		const float fTileSize = afTextureTileSize > 0 ? afTextureTileSize : 1.0f;
 
-		cMesh *pMesh = hplNew( cMesh, (asName, _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager()) );
+		cMesh *pMesh = new cMesh(asName, _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager());
 		pMesh->AddReference(); // hand-built mesh: take the one owning reference the entity drops
 
 		for(int side=0; side<2; ++side)
@@ -360,11 +360,11 @@ namespace hpl {
 		// Compile vertex buffer and create mesh
 		if(!pVtxBuffer->Compile(eVertexCompileFlag_CreateTangents))
 		{
-			hplDelete(pVtxBuffer);
+			delete pVtxBuffer;
 			pVtxBuffer = NULL;
 		}
 
-		cMesh* pMesh = hplNew( cMesh, (asName, _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager()));
+		cMesh* pMesh = new cMesh(asName, _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager());
 		pMesh->AddReference(); // hand-built mesh: take the one owning reference the entity drops
 		cSubMesh* pSubMesh = pMesh->CreateSubMesh("Main");
 
@@ -436,11 +436,11 @@ namespace hpl {
 
 		if(!pVtxBuffer->Compile(eVertexCompileFlag_CreateTangents))
 		{
-			hplDelete(pVtxBuffer);
+			delete pVtxBuffer;
 			pVtxBuffer = NULL;
 		}
 
-		cMesh* pMesh = hplNew( cMesh, (asName, _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager()));
+		cMesh* pMesh = new cMesh(asName, _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager());
 		pMesh->AddReference(); // hand-built mesh: take the one owning reference the entity drops
 		cSubMesh* pSubMesh = pMesh->CreateSubMesh("Main");
 
@@ -562,11 +562,11 @@ namespace hpl {
 
 		if(!pVtxBuffer->Compile(eVertexCompileFlag_CreateTangents))
 		{
-			hplDelete(pVtxBuffer);
+			delete pVtxBuffer;
 			pVtxBuffer = NULL;
 		}
 
-		cMesh* pMesh = hplNew( cMesh, (asName, _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager()));
+		cMesh* pMesh = new cMesh(asName, _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager());
 		pMesh->AddReference(); // hand-built mesh: take the one owning reference the entity drops
 		cSubMesh* pSubMesh = pMesh->CreateSubMesh("Main");
 
@@ -641,11 +641,11 @@ namespace hpl {
 
 		if(!pVtxBuffer->Compile(eVertexCompileFlag_CreateTangents))
 		{
-			hplDelete(pVtxBuffer);
+			delete pVtxBuffer;
 			pVtxBuffer = NULL;
 		}
 
-		cMesh* pMesh = hplNew( cMesh, (asName, _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager()));
+		cMesh* pMesh = new cMesh(asName, _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager());
 		pMesh->AddReference(); // hand-built mesh: take the one owning reference the entity drops
 		cSubMesh* pSubMesh = pMesh->CreateSubMesh("Main");
 
@@ -727,7 +727,7 @@ namespace hpl {
 		
 		if(!pSkyBox->Compile(0))
 		{
-			hplDelete(pSkyBox);
+			delete pSkyBox;
 			return NULL;
 		}
 		return pSkyBox;
@@ -819,7 +819,7 @@ namespace hpl {
 		
 		if(!pBox->Compile(eVertexCompileFlag_CreateTangents))
 		{
-			hplDelete(pBox);
+			delete pBox;
 			return NULL;
 		}
 		return pBox;

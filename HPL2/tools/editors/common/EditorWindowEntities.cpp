@@ -60,7 +60,7 @@ cEditorObjectIndexDirEntities::cEditorObjectIndexDirEntities(cEditorObjectIndexE
 
 iEditorObjectIndexEntry* cEditorObjectIndexDirEntities::CreateEntry()
 {
-	return hplNew(cEditorObjectIndexEntryEntity,(this));
+	return new cEditorObjectIndexEntryEntity(this);
 }
 
 //-------------------------------------------------------------------
@@ -80,7 +80,7 @@ cEditorObjectIndexEntities::cEditorObjectIndexEntities(iEditorBase* apEditor,
 
 iEditorObjectIndexDir* cEditorObjectIndexEntities::CreateDir(iEditorObjectIndexDir* apParent)
 {
-	return hplNew(cEditorObjectIndexDirEntities, (this, (cEditorObjectIndexDirEntities*)apParent));
+	return new cEditorObjectIndexDirEntities(this, (cEditorObjectIndexDirEntities*)apParent);
 }
 
 
@@ -182,7 +182,7 @@ void cEditorWindowEntities::ResetInputs()
 
 iEditorObjectIndex* cEditorWindowEntities::CreateSpecificIndex(iEditorBase* apEditorBase, const tWString& asFolder)
 {
-	return hplNew(cEditorObjectIndexEntities,(apEditorBase, asFolder));
+	return new cEditorObjectIndexEntities(apEditorBase, asFolder);
 }
 
 //-------------------------------------------------------------------

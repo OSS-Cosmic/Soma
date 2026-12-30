@@ -145,7 +145,7 @@ cEntityWrapperTypeBillboard::cEntityWrapperTypeBillboard() : iEntityWrapperType(
 
 iEntityWrapperData* cEntityWrapperTypeBillboard::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataBillboard,(this));
+	return new cEntityWrapperDataBillboard(this);
 }
 
 //------------------------------------------------------------------------------
@@ -158,7 +158,7 @@ cEntityWrapperDataBillboard::cEntityWrapperDataBillboard(iEntityWrapperType* apT
 
 iEntityWrapper* cEntityWrapperDataBillboard::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperBillboard,(this));
+	return new cEntityWrapperBillboard(this);
 }
 
 //------------------------------------------------------------------------------
@@ -482,7 +482,7 @@ void cEntityWrapperBillboard::SaveToElement(cXmlElement* apElement)
 
 cEditorWindowEntityEditBox* cEntityWrapperBillboard::CreateEditBox(cEditorEditModeSelect* apEditMode)
 {
-	cEditorWindowEntityEditBox* pEditBox = hplNew(cEditorWindowEntityEditBoxBillboard,(apEditMode,this));
+	cEditorWindowEntityEditBox* pEditBox = new cEditorWindowEntityEditBoxBillboard(apEditMode,this);
 
 	return pEditBox;
 }
@@ -811,7 +811,7 @@ eBillboardType cEntityWrapperBillboard::GetBillboardTypeFromString(const tString
 
 iEngineEntity* cEntityWrapperBillboard::CreateSpecificEngineEntity()
 {
-	return hplNew(cIconEntityBB,(this));
+	return new cIconEntityBB(this);
 }
 
 //------------------------------------------------------------------------------

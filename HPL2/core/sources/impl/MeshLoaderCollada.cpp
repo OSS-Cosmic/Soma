@@ -254,7 +254,7 @@ namespace hpl {
 		cSkeleton * pSkeleton = NULL;
 		if(vColladaControllers.empty() == false)
 		{
-			pSkeleton = hplNew( cSkeleton, () );
+			pSkeleton = new cSkeleton();
 
 			///////////////////////////////////////////
 			//Create the bones according to nodes in the scene.
@@ -302,7 +302,7 @@ namespace hpl {
 
 		////////////////////////////////////
 		//Create Mesh
-		cMesh *pMesh = hplNew( cMesh, (cString::To8Char(asFile), asFile, mpMaterialManager,mpAnimationManager) );
+		cMesh *pMesh = new cMesh(cString::To8Char(asFile), asFile, mpMaterialManager,mpAnimationManager);
 
 		//Set the skeleton to the mesh
 		if(pSkeleton) pMesh->SetSkeleton(pSkeleton);
@@ -678,7 +678,7 @@ namespace hpl {
 		cAnimation *pAnimation = NULL;
 		if(vColladaAnimations.empty() == false)
 		{
-			pAnimation = hplNew( cAnimation, (pMesh->GetName(), asFile, cString::GetFileName(cString::To8Char(asFile))) );
+			pAnimation = new cAnimation(pMesh->GetName(), asFile, cString::GetFileName(cString::To8Char(asFile)));
 
 			pAnimation->SetAnimationName("Default");
 			pAnimation->ReserveTrackNum((int)vColladaAnimations.size());
@@ -859,7 +859,7 @@ namespace hpl {
 		cSkeleton * pSkeleton = NULL;
 		if(vColladaControllers.empty() == false)
 		{
-			pSkeleton = hplNew( cSkeleton, () );
+			pSkeleton = new cSkeleton();
 
 			tColladaNodeListIt it = ColladaScene.mRoot.mlstChildren.begin();
 			for(; it != ColladaScene.mRoot.mlstChildren.end(); it++)
@@ -908,7 +908,7 @@ namespace hpl {
 		if(vColladaAnimations.empty() == false)
 		{
 			tString sFileName = cString::GetFileName(cString::To8Char(asFile));
-			pAnimation = hplNew( cAnimation, (cString::To8Char(asFile),asFile, sFileName) );
+			pAnimation = new cAnimation(cString::To8Char(asFile),asFile, sFileName);
 
 			pAnimation->ReserveTrackNum((int)vColladaAnimations.size());
 
@@ -972,7 +972,7 @@ namespace hpl {
 		}
 
 
-		if(pSkeleton) hplDelete(pSkeleton);
+		if(pSkeleton) delete pSkeleton;
 
 		/////////////////////////////////////////////////
 		// SAVE MSH FORMAT

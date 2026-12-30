@@ -473,7 +473,7 @@ namespace hpl {
 
 	iTimer * cPlatform::CreateTimer()
 	{
-		return hplNew(cTimerSDL, () );
+		return new cTimerSDL();
 	}
 	
 	//-----------------------------------------------------------------------
@@ -703,7 +703,7 @@ namespace hpl {
 
 	iThread* cPlatform::CreateThread(iThreadClass* apThreadClass)
 	{
-		iThread* pThread = hplNew(cThreadWin32, ());
+		iThread* pThread = new cThreadWin32();
 		pThread->SetThreadClass(apThreadClass);
 
 		return pThread;
@@ -713,7 +713,7 @@ namespace hpl {
 
 	iMutex* cPlatform::CreateMutEx()
 	{
-		return hplNew(cMutexWin32, ());
+		return new cMutexWin32();
 	}
 
 
@@ -756,7 +756,7 @@ namespace hpl {
 				return false;
 			}
 
-			cWatch* pWatch = hplNew(cWatch, ());
+			cWatch* pWatch = new cWatch();
 			pWatch->mHandle = hDir;
 			memset(&pWatch->mOverlapped, 0, sizeof(OVERLAPPED));
 			pWatch->mOverlapped.hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);	// manual-reset
@@ -765,7 +765,7 @@ namespace hpl {
 			{
 				if(pWatch->mOverlapped.hEvent) CloseHandle(pWatch->mOverlapped.hEvent);
 				CloseHandle(hDir);
-				hplDelete(pWatch);
+				delete pWatch;
 				return false;
 			}
 
@@ -862,7 +862,7 @@ namespace hpl {
 			CancelIo(apWatch->mHandle);
 			if(apWatch->mOverlapped.hEvent) CloseHandle(apWatch->mOverlapped.hEvent);
 			CloseHandle(apWatch->mHandle);
-			hplDelete(apWatch);
+			delete apWatch;
 		}
 
 		std::map<tWString,cWatch*> mmapWatches;
@@ -872,7 +872,7 @@ namespace hpl {
 
 	iFileWatcher* cPlatform::CreateFileWatcher()
 	{
-		return hplNew(cFileWatcherWin32, ());
+		return new cFileWatcherWin32();
 	}
 
 	//-----------------------------------------------------------------------

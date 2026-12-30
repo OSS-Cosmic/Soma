@@ -81,23 +81,23 @@ cLevelEditorEntFileSession::cLevelEditorEntFileSession(cLevelEditor* apEditor, c
 	// remaining editable types (Select -> CompoundObject, the creators -> their
 	// light/particle/sound/billboard/body(shape)/joint types) — the SAME registration
 	// path the Model Editor uses, so there is exactly one source of types (no double-add).
-	mpWorld = hplNew(cModelEditorWorld,(apEditor));
+	mpWorld = new cModelEditorWorld(apEditor);
 
 	// Select first (its ctor registers CompoundObject and clears the global
 	// selection — which we want on scope-enter anyway), then the creators. All are
 	// bound to mpWorld; none are added to the editor's mvEditModes (the scoped
 	// toolbar is built from GetEditModes()).
-	mpSelectMode = hplNew(cEditorEditModeSelect,(apEditor, mpWorld));
+	mpSelectMode = new cEditorEditModeSelect(apEditor, mpWorld);
 	mvEditModes.push_back(mpSelectMode);
 
 	iEditorEditModeObjectCreator* vCreators[] =
 	{
-		hplNew(cEditorEditModeLights,         (apEditor, mpWorld)),
-		hplNew(cEditorEditModeParticleSystems,(apEditor, mpWorld)),
-		hplNew(cEditorEditModeSounds,         (apEditor, mpWorld)),
-		hplNew(cEditorEditModeBillboards,     (apEditor, mpWorld)),
-		hplNew(cEditorEditModeBodies,         (apEditor, mpWorld)),
-		hplNew(cEditorEditModeJoints,         (apEditor, mpWorld)),
+		new cEditorEditModeLights(apEditor, mpWorld),
+		new cEditorEditModeParticleSystems(apEditor, mpWorld),
+		new cEditorEditModeSounds(apEditor, mpWorld),
+		new cEditorEditModeBillboards(apEditor, mpWorld),
+		new cEditorEditModeBodies(apEditor, mpWorld),
+		new cEditorEditModeJoints(apEditor, mpWorld),
 	};
 	for(size_t i=0; i<sizeof(vCreators)/sizeof(vCreators[0]); ++i)
 	{
@@ -131,11 +131,11 @@ cLevelEditorEntFileSession::~cLevelEditorEntFileSession()
 	// Modes first (they hold non-owning type pointers), then the world (which owns
 	// and frees the registered types via STLDeleteAll(mlstEntityTypes)).
 	for(size_t i=0; i<mvEditModes.size(); ++i)
-		hplDelete(mvEditModes[i]);
+		delete mvEditModes[i];
 	mvEditModes.clear();
 	mpSelectMode = NULL;
 
-	hplDelete(mpWorld);
+	delete mpWorld;
 }
 
 //-------------------------------------------------------------------------------

@@ -307,7 +307,7 @@ iEditorAction* cEditorEditModeSelectToolRotate::CreateAction()
 	if(vDisplacement==0)
 		return NULL;
 
-	return hplNew(cEditorActionSelectionRotate,(mpEditMode, mpEditMode->GetEditorWorld(), vDisplacement, bUseSnap) );
+	return new cEditorActionSelectionRotate(mpEditMode, mpEditMode->GetEditorWorld(), vDisplacement, bUseSnap);
 }
 
 //----------------------------------------------------------------

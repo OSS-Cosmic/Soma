@@ -317,7 +317,7 @@ namespace hpl {
 	iHapticSurface* cLowLevelHapticHaptX::CreateSimpleSurface(const tString &asName,
 										float afDamping, float afStiffness)
 	{
-		iHapticSurfaceHaptX* pSurface = hplNew( cHapticSurfaceHaptX_Simple,(asName,mpInterface, afDamping,afStiffness) );
+		iHapticSurfaceHaptX* pSurface = new cHapticSurfaceHaptX_Simple(asName,mpInterface, afDamping,afStiffness);
 
 		tHapticSurfaceMap::value_type Val(asName,pSurface);
 		m_mapSurfaces.insert(Val);
@@ -332,9 +332,9 @@ namespace hpl {
 		float afDynamicFriction, float afStartingFriction,
 		float afTangentStiffness, float afStoppingFriction)
 	{
-		iHapticSurfaceHaptX* pSurface = hplNew( cHapticSurfaceHaptX_Frictional, (asName,mpInterface, afDamping,afStiffness,
+		iHapticSurfaceHaptX* pSurface = new cHapticSurfaceHaptX_Frictional(asName,mpInterface, afDamping,afStiffness,
 														afDynamicFriction, afStartingFriction,
-														afTangentStiffness,afStoppingFriction) );
+														afTangentStiffness,afStoppingFriction);
 
 		tHapticSurfaceMap::value_type Val(asName,pSurface);
 		m_mapSurfaces.insert(Val);
@@ -351,10 +351,10 @@ namespace hpl {
 		float afDynamicFriction, float afStartingFriction,
 		float afTangentStiffness, float afStoppingFriction)
 	{
-		iHapticSurfaceHaptX* pSurface = hplNew( cHapticSurfaceHaptX_Rough, (asName,mpInterface, afDeviation,afMean,
+		iHapticSurfaceHaptX* pSurface = new cHapticSurfaceHaptX_Rough(asName,mpInterface, afDeviation,afMean,
 																			afDamping,afStiffness,
 																			afDynamicFriction, afStartingFriction,
-																			afTangentStiffness,afStoppingFriction) );
+																			afTangentStiffness,afStoppingFriction);
 
 		tHapticSurfaceMap::value_type Val(asName,pSurface);
 		m_mapSurfaces.insert(Val);
@@ -370,10 +370,10 @@ namespace hpl {
 		float afDynamicFriction, float afStartingFriction,
 		float afTangentStiffness, float afStoppingFriction)
 	{
-		iHapticSurfaceHaptX* pSurface = hplNew( cHapticSurfaceHaptX_Rough, (asName,mpInterface, afDeadHeight, afStickyStiffness,
+		iHapticSurfaceHaptX* pSurface = new cHapticSurfaceHaptX_Rough(asName,mpInterface, afDeadHeight, afStickyStiffness,
 																		afDamping,afStiffness,
 																		afDynamicFriction, afStartingFriction,
-																		afTangentStiffness,afStoppingFriction) );
+																		afTangentStiffness,afStoppingFriction);
 
 		tHapticSurfaceMap::value_type Val(asName,pSurface);
 		m_mapSurfaces.insert(Val);
@@ -418,7 +418,7 @@ namespace hpl {
 
 	iHapticShape* cLowLevelHapticHaptX::CreateMeshShape(const tString &asName, cVertexBuffer *apVtxBuffer)
 	{
-		cHapticShapeHaptX *pShape = hplNew( cHapticShapeHaptX, (asName,eHapticShapeType_Mesh,1,this) );
+		cHapticShapeHaptX *pShape = new cHapticShapeHaptX(asName,eHapticShapeType_Mesh,1,this);
 		
 		pShape->CreateFromVertices(	apVtxBuffer->GetIndices(),apVtxBuffer->GetIndexNum(),
 									
@@ -464,8 +464,8 @@ namespace hpl {
 			lPosNum += (int)mvShapeModels[modelType]->mvPositions.size();
 		}
 
-		int *pIndices = hplNewArray(int, lIndexNum );
-		Vec3f *pPositions = hplNewArray(Vec3f,lPosNum);
+		int *pIndices = new int[lIndexNum];
+		Vec3f *pPositions = new Vec3f[lPosNum];
 		
 		/////////////////////////////////////////////////////////
 		//Create data from all sub shapes.
@@ -486,7 +486,7 @@ namespace hpl {
 
 		/////////////////////////////////////////////////////////
 		//Create final shape
-		cHapticShapeHaptX *pShape = hplNew( cHapticShapeHaptX, (asName,eHapticShapeType_Mesh,1,this) );
+		cHapticShapeHaptX *pShape = new cHapticShapeHaptX(asName,eHapticShapeType_Mesh,1,this);
 		
 		iHapticShapeID hShapeID;
 		mpInterface->ShapeCreate(hShapeID, 
@@ -502,8 +502,8 @@ namespace hpl {
 		pShape->mpIndices = pIndices;
 		pShape->mpHxPositions = pPositions;*/
 
-		hplDeleteArray(pIndices);
-		hplDeleteArray(pPositions);
+		delete[] pIndices;
+		delete[] pPositions;
 		
 		pShape->SetBody(apBody);
 		mlstShapes.push_back(pShape);
@@ -533,7 +533,7 @@ namespace hpl {
 
 	iHapticForce* cLowLevelHapticHaptX::CreateImpulseForce(const cVector3f& avForce)
 	{
-		iHapticForce *pForce = hplNew( cHapticForceHaptX_Impulse, (mpInterface,mDeviceID) );
+		iHapticForce *pForce = new cHapticForceHaptX_Impulse(mpInterface,mDeviceID);
 		mlstForces.push_back(pForce);
 
 		return pForce;
@@ -543,8 +543,8 @@ namespace hpl {
 
 	iHapticForce* cLowLevelHapticHaptX::CreateSinusWaveForce(const cVector3f& avDirection, float afAmp, float afFreq)
 	{
-		iHapticForce *pForce = hplNew( cHapticForceHaptX_SineWave, (mpInterface,mDeviceID,
-										avDirection,afAmp,afFreq) );
+		iHapticForce *pForce = new cHapticForceHaptX_SineWave(mpInterface,mDeviceID,
+										avDirection,afAmp,afFreq);
 		mlstForces.push_back(pForce);
 
 		return pForce;
@@ -555,7 +555,7 @@ namespace hpl {
 	iHapticForce* cLowLevelHapticHaptX::CreateSawWaveForce(	const cVector3f& avDirection, 
 															float afAmp, float afFreq)
 	{
-		iHapticForce *pForce = hplNew( cHapticForceHaptX_SawWave, (mpInterface,mDeviceID,avDirection,afAmp,afFreq) );
+		iHapticForce *pForce = new cHapticForceHaptX_SawWave(mpInterface,mDeviceID,avDirection,afAmp,afFreq);
 		mlstForces.push_back(pForce);
 
 		return pForce;
@@ -566,7 +566,7 @@ namespace hpl {
 	iHapticForce* cLowLevelHapticHaptX::CreateSpringForce(	const cVector3f& avPostition, 
 															float afStiffness, float afDamping)
 	{
-		iHapticForce *pForce = hplNew( cHapticForceHaptX_Spring, (mpInterface,mDeviceID,avPostition,afStiffness, afDamping) );
+		iHapticForce *pForce = new cHapticForceHaptX_Spring(mpInterface,mDeviceID,avPostition,afStiffness, afDamping);
 		mlstForces.push_back(pForce);
 
 		return pForce;
@@ -576,7 +576,7 @@ namespace hpl {
 
 	iHapticForce* cLowLevelHapticHaptX::CreateViscosityForce(const cVector3f& avVelocity,float afMass, float afStiffness, float afDamping)
 	{
-		iHapticForce *pForce = hplNew( cHapticForceHaptX_Viscosity, (mpInterface,mDeviceID,avVelocity, afMass, afStiffness, afDamping) );
+		iHapticForce *pForce = new cHapticForceHaptX_Viscosity(mpInterface,mDeviceID,avVelocity, afMass, afStiffness, afDamping);
 		mlstForces.push_back(pForce);
 
 		return pForce;
@@ -633,7 +633,7 @@ namespace hpl {
 	{
 		cVertexBuffer* pVtxBuff = apMesh->GetSubMesh(0)->GetVertexBuffer();
 		
-		cHaptXShapeModel *pShapeModel = hplNew( cHaptXShapeModel, () );
+		cHaptXShapeModel *pShapeModel = new cHaptXShapeModel();
 
 		////////////////////
 		//Indices
@@ -683,7 +683,7 @@ namespace hpl {
 		if(pMesh==NULL) HPL_Fatal("System", "Could not load mesh core/haptx/haptx_shape_box.dae!");
 
 		mvShapeModels[eHaptXShapeModelType_Box] = CreateShapeModelFromMesh(pMesh);
-		hplDelete(pMesh);
+		delete pMesh;
 
 		////////////////////////////////
 		//Cylinder
@@ -691,7 +691,7 @@ namespace hpl {
 		if(pMesh==NULL) HPL_Fatal("System", "Could not load mesh core/haptx/haptx_shape_cylinder.dae!");
 
 		mvShapeModels[eHaptXShapeModelType_Cylinder] = CreateShapeModelFromMesh(pMesh);
-		hplDelete(pMesh);
+		delete pMesh;
 
 		////////////////////////////////
 		//Capsule
@@ -699,7 +699,7 @@ namespace hpl {
 		if(pMesh==NULL) HPL_Fatal("System", "Could not load mesh core/haptx/haptx_shape_cylinder.dae!");
 
 		mvShapeModels[eHaptXShapeModelType_Capsule] = CreateShapeModelFromMesh(pMesh);
-		hplDelete(pMesh);
+		delete pMesh;
 
 		////////////////////////////////
 		//Sphere
@@ -707,7 +707,7 @@ namespace hpl {
 		if(pMesh==NULL) HPL_Fatal("System", "Could not load mesh core/haptx/haptx_shape_sphere.dae!");
 
 		mvShapeModels[eHaptXShapeModelType_Sphere] = CreateShapeModelFromMesh(pMesh);
-		hplDelete(pMesh);
+		delete pMesh;
 
 	}
 	

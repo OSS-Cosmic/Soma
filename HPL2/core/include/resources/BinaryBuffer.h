@@ -235,6 +235,11 @@ namespace hpl {
 		*/
 		bool GetData(void *apData, size_t alSize);
 
+		/**
+		 * Moves the data to a new buffer of alSize bytes. If the allocation fails, the old buffer is kept and false is returned.
+		 */
+		bool Reallocate(size_t alSize);
+
 		void InitAndAllocData();
 
 		tWString msFile;

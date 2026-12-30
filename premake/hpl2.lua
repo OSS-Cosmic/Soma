@@ -92,16 +92,12 @@ project(name)
         links { "MetalFX.framework" }
     filter {}
 
-    -- BuildID_HPL2_0.h is committed under core/include and only referenced from
-    -- a commented-out line, so no generated source is needed here.
-
     -- Include directories. premake does not propagate dependency includes, so
     -- everything HPL2's sources #include must be listed explicitly.
     includedirs {
         ANGELSCRIPT_INCLUDE,
         ANGELSCRIPT_ADDON_INCLUDE,
         CORE .. "/include",
-        ROOT .. "/HPL2/include",            -- BuildID_HPL2_0.h
         ROOT .. "/soma/glsl",
         ROOT .. "/soma/slang",
         DEPS_EXTERN .. "/tinyxml2",

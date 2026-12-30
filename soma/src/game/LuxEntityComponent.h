@@ -37,7 +37,7 @@ public:
   static void Reflect(hpl::IReflection& context);
  explicit cLuxEntityComponentIterator(std::vector<iLuxEntityComponent*> items): mvItems(std::move(items)) {}
  void AddRef() { ++mlRefs; }
- void Release() { if(--mlRefs==0) hplDelete(this); }
+ void Release() { if(--mlRefs==0) delete this; }
  bool HasNext() const { return mlIndex<mvItems.size(); }
  iLuxEntityComponent* PeekNext() const { return HasNext()?mvItems[mlIndex]:nullptr; }
  iLuxEntityComponent* Next() { auto* c=PeekNext(); if(c) ++mlIndex; return c; }

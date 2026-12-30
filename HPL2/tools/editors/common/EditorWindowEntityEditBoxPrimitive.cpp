@@ -211,7 +211,7 @@ bool cEditorWindowEntityEditBoxPrimitive::InputCallback(iWidget* apWidget, const
 		if(bEmptyString ||
 			cEditorHelper::LoadResourceFile<cMaterial>(sFilename))
 			pAction = mpEntity->CreateSetPropertyActionString(ePrimitiveStr_Material, sFilename);
-			//pAction = hplNew(cEditorActionPrimitiveSetStringProperty,(pWorld, lID, ePrimitiveStringProperty_Material,sFilename));
+			//pAction = new cEditorActionPrimitiveSetStringProperty(pWorld, lID, ePrimitiveStringProperty_Material,sFilename);
 		else
 			apWidget->SetText(_W(""));
 	}
@@ -222,16 +222,16 @@ bool cEditorWindowEntityEditBoxPrimitive::InputCallback(iWidget* apWidget, const
 	else if(apWidget==mpTBTileAmount[0] || apWidget==mpTBTileAmount[1] || apWidget==mpTBTileAmount[2])
 	{
 		cVector3f vTemp = cVector3f(mpTBTileAmount[0]->GetNumericValue(), mpTBTileAmount[1]->GetNumericValue(), mpTBTileAmount[2]->GetNumericValue());
-		pAction = hplNew(cEditorActionPrimitivePlaneSetVec3Property,(pWorld,lID, ePrimitivePlaneVec3Property_TileAmount,vTemp));
+		pAction = new cEditorActionPrimitivePlaneSetVec3Property(pWorld,lID, ePrimitivePlaneVec3Property_TileAmount,vTemp);
 	}
 	else if(apWidget==mpTBOffset[0] || apWidget==mpTBOffset[1] || apWidget==mpTBOffset[2])
 	{
 		cVector3f vTemp = cVector3f(mpTBOffset[0]->GetNumericValue(), mpTBOffset[1]->GetNumericValue(), mpTBOffset[2]->GetNumericValue());
-		pAction = hplNew(cEditorActionPrimitivePlaneSetVec3Property,(pWorld,lID, ePrimitivePlaneVec3Property_TileOffset,vTemp));
+		pAction = new cEditorActionPrimitivePlaneSetVec3Property(pWorld,lID, ePrimitivePlaneVec3Property_TileOffset,vTemp);
 	}
 	else if(apWidget==mpCBAlignToWorld)
 	{
-		pAction = hplNew(cEditorActionPrimitivePlaneSetBoolProperty,(pWorld,lID, ePrimitivePlaneBoolProperty_AlignToWorld, mpCBAlignToWorld->IsChecked()));
+		pAction = new cEditorActionPrimitivePlaneSetBoolProperty(pWorld,lID, ePrimitivePlaneBoolProperty_AlignToWorld, mpCBAlignToWorld->IsChecked());
 	}
 	
 
@@ -273,12 +273,12 @@ bool cEditorWindowEntityEditBoxPrimitive::WindowSpecificInputCallback(iEditorInp
 	if(apInput==mpInpAlignToWorld)
 	{
 		pAction = mpEntity->CreateSetPropertyActionBool(ePrimitivePlaneBool_AlignToWorld, mpInpAlignToWorld->GetValue());
-		//pAction = hplNew(cEditorActionPrimitivePlaneSetBoolProperty,(pWorld,lID, ePrimitivePlaneBoolProperty_AlignToWorld, mpInpAlignToWorld->GetValue()));
+		//pAction = new cEditorActionPrimitivePlaneSetBoolProperty(pWorld,lID, ePrimitivePlaneBoolProperty_AlignToWorld, mpInpAlignToWorld->GetValue());
 	}
 	else if(apInput==mpInpCastShadows)
 	{
 		pAction = mpEntity->CreateSetPropertyActionBool(ePrimitiveBool_CastShadows, mpInpCastShadows->GetValue());
-		//pAction = hplNew(cEditorActionPrimitivePlaneSetBoolProperty,(pWorld, lID, ePrimitivePlaneBoolProperty_CastShadows, mpInpCastShadows->GetValue()));
+		//pAction = new cEditorActionPrimitivePlaneSetBoolProperty(pWorld, lID, ePrimitivePlaneBoolProperty_CastShadows, mpInpCastShadows->GetValue());
 	}
 	else if(apInput==mpInpTwoSidedShadow)
 	{
@@ -287,7 +287,7 @@ bool cEditorWindowEntityEditBoxPrimitive::WindowSpecificInputCallback(iEditorInp
 	else if(apInput==mpInpCollides)
 	{
 		pAction = mpEntity->CreateSetPropertyActionBool(ePrimitiveBool_Collides, mpInpCollides->GetValue());
-		//pAction = hplNew(cEditorActionPrimitivePlaneSetBoolProperty,(pWorld, lID, ePrimitivePlaneBoolProperty_Collides, mpInpCollides->GetValue()));
+		//pAction = new cEditorActionPrimitivePlaneSetBoolProperty(pWorld, lID, ePrimitivePlaneBoolProperty_Collides, mpInpCollides->GetValue());
 	}
 	else if(apInput==mpInpMaterial)
 	{
@@ -295,7 +295,7 @@ bool cEditorWindowEntityEditBoxPrimitive::WindowSpecificInputCallback(iEditorInp
 		if(mpInpMaterial->GetValue()==_W("") || 
 			cEditorHelper::LoadResourceFile<cMaterial>(sFile))
 			pAction = mpEntity->CreateSetPropertyActionString(ePrimitiveStr_Material, sFile);
-		//pAction = hplNew(cEditorActionPrimitiveSetStringProperty,(pWorld, lID, ePrimitiveStringProperty_Material, cString::To8Char(mpInpMaterial->GetValue())));
+		//pAction = new cEditorActionPrimitiveSetStringProperty(pWorld, lID, ePrimitiveStringProperty_Material, cString::To8Char(mpInpMaterial->GetValue()));
 	}
 	else if(apInput==mpInpTileAmount)
 	{

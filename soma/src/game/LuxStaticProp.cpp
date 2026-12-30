@@ -74,7 +74,7 @@ void cLuxStaticPropLoader::AfterLoad(tinyxml2::XMLElement *apRootElem, const cMa
 	// The entity classes is only be used if for some reason 
 	// static props needs to be turned of or what not.
 
-	/*cLuxStaticProp *pStaticProp = hplNew( cLuxStaticProp, (msName, mlID) );
+	/*cLuxStaticProp *pStaticProp = new cLuxStaticProp(msName, mlID);
 
 	//////////////////////////////
 	// Set data

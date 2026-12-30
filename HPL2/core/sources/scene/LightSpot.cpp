@@ -65,7 +65,7 @@ namespace hpl {
 		
         mLightType = eLightType_Spot;
 
-		mpFrustum = hplNew( cFrustum, () );
+		mpFrustum = new cFrustum();
 
 		mlViewProjMatrixCount =-1;
 		mlViewMatrixCount =-1;
@@ -95,7 +95,7 @@ namespace hpl {
 	cLightSpot::~cLightSpot()
 	{
 		// m_spotFalloffMap (SharedResourceHandle) frees itself.
-		hplDelete(mpFrustum);
+		delete mpFrustum;
 	}
 
 	//-----------------------------------------------------------------------

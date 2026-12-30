@@ -148,21 +148,21 @@ namespace hpl {
 	
 	iMouse* cLowLevelInputSDL::CreateMouse()
 	{
-		return hplNew( cMouseSDL,(this));
+		return new cMouseSDL(this);
 	}
 	
 	//-----------------------------------------------------------------------
 	
 	iKeyboard* cLowLevelInputSDL::CreateKeyboard()
 	{
-		return hplNew( cKeyboardSDL,(this) );
+		return new cKeyboardSDL(this);
 	}
 
 	//-----------------------------------------------------------------------
 
 	iGamepad* cLowLevelInputSDL::CreateGamepad(int alIndex)
 	{
-		return hplNew( cGamepadSDL2, (this, alIndex) );
+		return new cGamepadSDL2(this, alIndex);
 	}
 	
 	//-----------------------------------------------------------------------

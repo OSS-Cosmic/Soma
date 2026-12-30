@@ -101,7 +101,7 @@ iPhysicsBody* cLuxPlayerEntityProxy::GetBody(int alIdx)
 cLuxPlayer::cLuxPlayer() : iLuxUpdateable("LuxPlayer"), iLuxCollideCallbackContainer()
 {
 	mpCharBody = NULL;
-	mpEntityProxy = hplNew(cLuxPlayerEntityProxy, ());
+	mpEntityProxy = new cLuxPlayerEntityProxy();
 	mbActive = true;
 	mfHealth = 1.0f;
 	mfLookSpeedMul = 1.0f;
@@ -130,10 +130,10 @@ cLuxPlayer::cLuxPlayer() : iLuxUpdateable("LuxPlayer"), iLuxCollideCallbackConta
 cLuxPlayer::~cLuxPlayer()
 {
 	DestroyCollideCallbacks();
-	hplDelete(mpEntityProxy);
+	delete mpEntityProxy;
 	DestroyStates();
-	if(mpScriptPlayer) hplDelete(mpScriptPlayer);
-	if(mpCharBodyCallback) hplDelete(mpCharBodyCallback);
+	if(mpScriptPlayer) delete mpScriptPlayer;
+	if(mpCharBodyCallback) delete mpCharBodyCallback;
 }
 
 //-----------------------------------------------------------------------
@@ -304,7 +304,7 @@ bool cLuxPlayer::LoadScript() {
   DestroyStates();
 
   if (mpScriptPlayer == NULL)
-    mpScriptPlayer = hplNew(cLuxScriptObject, ());
+    mpScriptPlayer = new cLuxScriptObject();
 
   // Init() calls AddState / AddMoveState.
   if (mpScriptPlayer->Load("LuxPlayer", sFile, "cScrPlayer", "cLuxPlayer",
@@ -322,9 +322,9 @@ void cLuxPlayer::DestroyStates() {
   mpCurrentScriptState = NULL;
   mpCurrentScriptMoveState = NULL;
   for (auto &it : m_mapScriptStates)
-    hplDelete(it.second);
+    delete it.second;
   for (auto &it : m_mapScriptMoveStates)
-    hplDelete(it.second);
+    delete it.second;
   m_mapScriptStates.clear();
   m_mapScriptMoveStates.clear();
 }
@@ -338,8 +338,8 @@ void cLuxPlayer::AddState(const tString &asName, int alId,
     HPL_Error("Game", false, "Player state id %d ('%s') added twice!", alId, asName.c_str());
     return;
   }
-  cLuxScriptPlayerState *pState = hplNew(
-      cLuxScriptPlayerState, (asName, asScriptFile, asScriptClass, alId, this));
+  cLuxScriptPlayerState *pState =
+      new cLuxScriptPlayerState(asName, asScriptFile, asScriptClass, alId, this);
   m_mapScriptStates[alId] = pState;
   pState->LoadScript();
 }
@@ -352,8 +352,8 @@ void cLuxPlayer::AddMoveState(const tString &asName, int alId,
           asName.c_str());
     return;
   }
-  cLuxScriptMoveState *pState = hplNew(
-      cLuxScriptMoveState, (asName, asScriptFile, asScriptClass, alId, this));
+  cLuxScriptMoveState *pState =
+      new cLuxScriptMoveState(asName, asScriptFile, asScriptClass, alId, this);
   m_mapScriptMoveStates[alId] = pState;
   pState->LoadScript();
 }
@@ -845,7 +845,7 @@ void cLuxPlayer::SetCharacterBody(iCharacterBody *apBody) {
     return;
   mpCharBody->SetCamera(mpCamera);
   if (mpCharBodyCallback == NULL)
-    mpCharBodyCallback = hplNew(cLuxPlayer_CharBodyCallback, (this));
+    mpCharBodyCallback = new cLuxPlayer_CharBodyCallback(this);
   mpCharBody->SetCallback(mpCharBodyCallback);
 }
 

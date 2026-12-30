@@ -196,7 +196,7 @@ namespace hpl {
 		static void Reflect(hpl::IReflection& context);
 		template<class tList> explicit cSoundEntityIterator(const tList& alstSounds) : mvSounds(alstSounds.begin(), alstSounds.end()) {}
 		void AddRef(){ ++mlRefs;}
-		void Release(){ if(--mlRefs == 0) hplDelete(this);}
+		void Release(){ if(--mlRefs == 0) delete this;}
 		bool HasNext() const { return mlIndex < mvSounds.size();}
 		cSoundEntity* Next(){ return HasNext() ? mvSounds[mlIndex++] : NULL;}
 		cSoundEntity* PeekNext(){ return HasNext() ? mvSounds[mlIndex] : NULL;}

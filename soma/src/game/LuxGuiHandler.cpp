@@ -50,7 +50,7 @@ cLuxGuiHandler::cLuxGuiHandler() : iLuxUpdateable("LuxGuiHandler"),
 	for(bool& b : mbPrevDown) b = false;
 	for(bool& b : mbDown) b = false;
 
-	mpGameHudImGui = hplNew(cImGui, ("GameHud", Interface<cEngine>::Get()->GetGui(), Interface<cLuxBase>::Get()->mpGameHudSet, Interface<cEngine>::Get()->GetResources()));
+	mpGameHudImGui = new cImGui("GameHud", Interface<cEngine>::Get()->GetGui(), Interface<cLuxBase>::Get()->mpGameHudSet, Interface<cEngine>::Get()->GetResources());
 	mpGameHudImGui->SetShowMouseAutomatically(false);
 
 	// The script half (default widget data). SOMA content only.
@@ -70,10 +70,10 @@ cLuxGuiHandler::~cLuxGuiHandler()
 	{
 		cGraphics* pGraphics = Interface<cGraphics>::Get();
 		pGraphics->device.queues[RI_QUEUE_GRAPHICS].waitIdle(&pGraphics->device);
-		hplDelete(mpScreenLightPass);
+		delete mpScreenLightPass;
 	}
-	for(cImGui* pImGui : mvScriptImGuis) hplDelete(pImGui);
-	hplDelete(mpGameHudImGui);
+	for(cImGui* pImGui : mvScriptImGuis) delete pImGui;
+	delete mpGameHudImGui;
 	if(gpGuiHandler == this) gpGuiHandler = NULL;
 }
 
@@ -169,14 +169,14 @@ void cLuxGuiHandler::CreatePropGui(iLuxEntity* apEntity, const tString& asSubMes
 	if(avScreenSize.x > 0 && avScreenSize.y > 0) gui.mpSet->SetVirtualSize(avScreenSize, -1024, 1024);
 	// Retail scripts pass ImGui_GetName() to entity functions inside OnGui
 	// (Terminal_SetGuiActive, Entity_SetEffectsActive...): it is the prop's name.
-	gui.mpImGui = hplNew(cImGui, (apEntity->GetName(), pGui, gui.mpSet, Interface<cEngine>::Get()->GetResources()));
+	gui.mpImGui = new cImGui(apEntity->GetName(), pGui, gui.mpSet, Interface<cEngine>::Get()->GetResources());
 	gui.mpImGui->SetShowMouseAutomatically(false);
 
-	gui.mpScreen = hplNew(cLuxGuiScreen, (asSubMesh, aColorMul, aClearColor, aOfflineColor, avScreenSize));
+	gui.mpScreen = new cLuxGuiScreen(asSubMesh, aColorMul, aClearColor, aOfflineColor, avScreenSize);
 	bool bScreenOk = gui.mpScreen->Setup(apEntity);
 	if(bScreenOk==false)
 	{
-		hplDelete(gui.mpScreen);
+		delete gui.mpScreen;
 		gui.mpScreen = NULL;
 	}
 	// Defaults come from the GuiHandler script; applied on the first frame
@@ -299,9 +299,9 @@ void cLuxGuiHandler::DestroyPropGui(const tPropGuiKey& aKey)
 	if(it->second.mpScreen)
 	{
 		it->second.mpScreen->Restore(aKey.first ? aKey.first->GetEntityByID(aKey.second) : NULL);
-		hplDelete(it->second.mpScreen);
+		delete it->second.mpScreen;
 	}
-	hplDelete(it->second.mpImGui);
+	delete it->second.mpImGui;
 	Interface<cEngine>::Get()->GetGui()->DestroySet(it->second.mpSet);
 	mmapPropGuis.erase(it);
 }
@@ -351,7 +351,7 @@ void cLuxGuiHandler::RunPropGuis(float afFrameTime)
 		// Every frame: the prop may move or hide without its GUI being redrawn.
 		if(pScreen)
 		{
-			if(mpScreenLightPass==NULL) mpScreenLightPass = hplNew(cLuxScreenLightPass, ());
+			if(mpScreenLightPass==NULL) mpScreenLightPass = new cLuxScreenLightPass();
 			pScreen->UpdateLight(pEntity, *mpScreenLightPass);
 		}
 		// A finished fade out turns the GUI off and leaves the offline colour.
@@ -445,7 +445,7 @@ void cLuxGuiHandler::SetImGuiInputFocus(cImGui* apImGui, bool abShowMouse)
 
 cImGui* cLuxGuiHandler::CreateScriptImGui(const tString& asName)
 {
-	cImGui* pImGui = hplNew(cImGui, (asName, Interface<cEngine>::Get()->GetGui(), Interface<cLuxBase>::Get()->mpGameHudSet, Interface<cEngine>::Get()->GetResources()));
+	cImGui* pImGui = new cImGui(asName, Interface<cEngine>::Get()->GetGui(), Interface<cLuxBase>::Get()->mpGameHudSet, Interface<cEngine>::Get()->GetResources());
 	pImGui->SetShowMouseAutomatically(false);
 	SetDefaultData(pImGui);
 	mvScriptImGuis.push_back(pImGui);

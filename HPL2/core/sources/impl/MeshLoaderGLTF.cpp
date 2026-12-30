@@ -184,7 +184,7 @@ namespace hpl {
 
 		/////////////////////////////////////////////////
 		// CREATE MESH
-		cMesh *pMesh = hplNew( cMesh, (sFile, asFile, mpMaterialManager, mpAnimationManager) );
+		cMesh *pMesh = new cMesh(sFile, asFile, mpMaterialManager, mpAnimationManager);
 
 		// Path of the model relative to the working dir, prepended to material
 		// names so the .mat is resolved next to the model (same as COLLADA).

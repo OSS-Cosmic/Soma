@@ -200,7 +200,7 @@ bool cModelEditor::MainMenu_ItemClick(iWidget* apWidget, const cGuiMessageData& 
 	// Menu Item "Settings.User defined variables"
 	else if(apWidget==mpMainMenuUserSettings)
 	{
-		cModelEditorWindowUserSettings* pWin = hplNew(cModelEditorWindowUserSettings,(this));
+		cModelEditorWindowUserSettings* pWin = new cModelEditorWindowUserSettings(this);
 		pWin->Init();
 		AddWindow(pWin);
 		pWin->SetActive(true);
@@ -213,7 +213,7 @@ bool cModelEditor::MainMenu_ItemClick(iWidget* apWidget, const cGuiMessageData& 
 	// Menu Item "View.Outline"
 	else if(apWidget==mpMainMenuOutline)
 	{
-		cModelEditorWindowOutline* pWin = hplNew(cModelEditorWindowOutline,(this));
+		cModelEditorWindowOutline* pWin = new cModelEditorWindowOutline(this);
 		pWin->Init();
 		AddWindow(pWin);
 		pWin->SetActive(true);
@@ -247,7 +247,7 @@ bool cModelEditor::OnChangeFlags(int alFlags)
 
 		if(bActive)
 		{
-			mpTestWindow = hplNew(cModelEditorWindowPhysicsTest,(this));
+			mpTestWindow = new cModelEditorWindowPhysicsTest(this);
 			mpTestWindow->Init();
 			AddWindow(mpTestWindow);
 			mpTestWindow->SetPosition(GetLayoutVec3f(eLayoutVec3_ViewportAreaPos));
@@ -303,14 +303,14 @@ void cModelEditor::OnInit()
 	cEntityCustomVarHelper::GetSubTypesByTypeName(GetCustomVarDefinition(eCustomVarDefinition_Entity), msDefaultTypeName, lstSubTypes, msDefaultSubTypeName);
 	*/
 	
-	AddEditMode(hplNew(cEditorEditModeSelect,(this, mpEditorWorld)));
-	AddEditMode(hplNew(cEditorEditModeLights,(this, mpEditorWorld)));
-	AddEditMode(hplNew(cEditorEditModeBillboards,(this, mpEditorWorld)));
-	AddEditMode(hplNew(cEditorEditModeParticleSystems,(this, mpEditorWorld)));
-	AddEditMode(hplNew(cEditorEditModeSounds,(this, mpEditorWorld)));
-	AddEditMode(hplNew(cEditorEditModeBodies,(this, mpEditorWorld)));
-	AddEditMode(hplNew(cEditorEditModeJoints,(this, mpEditorWorld)));
-	AddEditMode(hplNew(cEditorEditModeEmission,(this, (cModelEditorWorld*)mpEditorWorld)));
+	AddEditMode(new cEditorEditModeSelect(this, mpEditorWorld));
+	AddEditMode(new cEditorEditModeLights(this, mpEditorWorld));
+	AddEditMode(new cEditorEditModeBillboards(this, mpEditorWorld));
+	AddEditMode(new cEditorEditModeParticleSystems(this, mpEditorWorld));
+	AddEditMode(new cEditorEditModeSounds(this, mpEditorWorld));
+	AddEditMode(new cEditorEditModeBodies(this, mpEditorWorld));
+	AddEditMode(new cEditorEditModeJoints(this, mpEditorWorld));
+	AddEditMode(new cEditorEditModeEmission(this, (cModelEditorWorld*)mpEditorWorld));
 
 	cEditorEditModeSelect* pEditMode = (cEditorEditModeSelect*)GetEditMode("Select");
 	pEditMode->AddEntityFilter(eEditorEntityType_SubMesh);
@@ -333,7 +333,7 @@ void cModelEditor::OnInitLayout()
 	
 	SetCurrentEditMode(GetEditMode("Select"));
 
-	mpWindowAnimations = hplNew(cModelEditorWindowAnimations,(this));
+	mpWindowAnimations = new cModelEditorWindowAnimations(this);
 	mpWindowAnimations->Init();
 	AddWindow(mpWindowAnimations);
 	mpWindowAnimations->SetActive(false);
@@ -436,7 +436,7 @@ void cModelEditor::OnLoadConfig()
 	// and stuff like log filename (this is done pre engine creation)
 	tWString sConfigFile = GetHomeDir() + _W("ModelEditor.cfg");
 
-	mpLocalConfig = hplNew(cConfigFile, (sConfigFile));
+	mpLocalConfig = new cConfigFile(sConfigFile);
 	mpLocalConfig->Load();
 
 	SetSettingValue("ScreenWidth", mpLocalConfig->GetString("Screen","Width","1024"));
@@ -508,7 +508,7 @@ void cModelEditor::OnSaveConfig()
 	mpLocalConfig->SetString("Directories", "LastUsedMeshPath", (const tString&)cString::To8Char(msLastMeshPath));
 
 	mpLocalConfig->Save();
-	hplDelete(mpLocalConfig);
+	delete mpLocalConfig;
 }
 
 //--------------------------------------------------------------------
@@ -524,7 +524,7 @@ bool cModelEditor::MeshImport_Callback(iWidget* apWidget, const cGuiMessageData&
 		
 		msImportedMeshFilename = cString::To16Char(cString::Sub(sFilename, 0, cString::GetLastStringPos(sFilename, "."))) + _W(".ent");
 		
-		iEditorAction* pAction = hplNew( cModelEditorActionMeshLoad,( (cModelEditorWorld*)mpEditorWorld, sFilename));
+		iEditorAction* pAction = new cModelEditorActionMeshLoad( (cModelEditorWorld*)mpEditorWorld, sFilename);
 		AddAction(pAction);
 
 		msSaveFilename=msImportedMeshFilename;
@@ -763,7 +763,7 @@ void cModelEditor::OnPostSave()
 
 iEditorWorld* cModelEditor::CreateSpecificWorld()
 {
-	return hplNew(cModelEditorWorld,(this));
+	return new cModelEditorWorld(this);
 }
 
 //--------------------------------------------------------------------
@@ -851,7 +851,7 @@ cWidgetMainMenu* cModelEditor::CreateMainMenu()
 
 iEditorWindowLowerToolbar* cModelEditor::CreateSpecificLowerToolbar()
 {
-	return hplNew(cModelEditorLowerToolbar,(this));
+	return new cModelEditorLowerToolbar(this);
 }
 
 //--------------------------------------------------------------------

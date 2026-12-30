@@ -144,28 +144,28 @@ bool cLevelEditorWindowLevelSettings::WindowSpecificInputCallback(iEditorInput* 
 	iEditorAction* pAction = NULL;
 
 	if(apInput==mpInpSkyboxActive)
-		pAction = hplNew(cLevelEditorActionSetSkyboxActive,(pWorld, mpInpSkyboxActive->GetValue()));
+		pAction = new cLevelEditorActionSetSkyboxActive(pWorld, mpInpSkyboxActive->GetValue());
 	else if(apInput==mpInpSkyboxTexture)
-		pAction = hplNew(cLevelEditorActionSetSkyboxTexture,(pWorld, cString::To8Char(mpInpSkyboxTexture->GetValue())));
+		pAction = new cLevelEditorActionSetSkyboxTexture(pWorld, cString::To8Char(mpInpSkyboxTexture->GetValue()));
 	else if(apInput==mpInpSkyboxColor)
-		pAction = hplNew(cLevelEditorActionSetSkyboxColor,(pWorld, mpInpSkyboxColor->GetValue()));
+		pAction = new cLevelEditorActionSetSkyboxColor(pWorld, mpInpSkyboxColor->GetValue());
 
 	else if(apInput==mpInpFogActive)
-		pAction = hplNew(cLevelEditorActionSetFogBoolProperty,(pWorld, eFogBoolProp_Active, mpInpFogActive->GetValue()));
+		pAction = new cLevelEditorActionSetFogBoolProperty(pWorld, eFogBoolProp_Active, mpInpFogActive->GetValue());
 	else if(apInput==mpInpFogCulling)
-		pAction = hplNew(cLevelEditorActionSetFogBoolProperty,(pWorld, eFogBoolProp_Culling, mpInpFogCulling->GetValue()));
+		pAction = new cLevelEditorActionSetFogBoolProperty(pWorld, eFogBoolProp_Culling, mpInpFogCulling->GetValue());
 	else if(apInput==mpInpFogStart)
-		pAction = hplNew(cLevelEditorActionSetFogFloatProperty,(pWorld, eFogFloatProp_Start, mpInpFogStart->GetValue()));
+		pAction = new cLevelEditorActionSetFogFloatProperty(pWorld, eFogFloatProp_Start, mpInpFogStart->GetValue());
 	else if(apInput==mpInpFogEnd)
-		pAction = hplNew(cLevelEditorActionSetFogFloatProperty,(pWorld, eFogFloatProp_End, mpInpFogEnd->GetValue()));
+		pAction = new cLevelEditorActionSetFogFloatProperty(pWorld, eFogFloatProp_End, mpInpFogEnd->GetValue());
 	else if(apInput==mpInpFogFallOffExp)
-		pAction = hplNew(cLevelEditorActionSetFogFloatProperty,(pWorld, eFogFloatProp_FalloffExp, mpInpFogFallOffExp->GetValue()));
+		pAction = new cLevelEditorActionSetFogFloatProperty(pWorld, eFogFloatProp_FalloffExp, mpInpFogFallOffExp->GetValue());
 	else if(apInput==mpInpFogColor)
-		pAction = hplNew(cLevelEditorActionSetFogColor,(pWorld, mpInpFogColor->GetValue()));
+		pAction = new cLevelEditorActionSetFogColor(pWorld, mpInpFogColor->GetValue());
 
 	else if(apInput==mpInpGlobalMaxDecalTris)
 		cEntityWrapperTypeDecal::SetGlobalMaxTriangles((int)mpInpGlobalMaxDecalTris->GetValue());
-		//pAction = hplNew(cLevelEditorActionSetGlobalMaxDecalTris, (pWorld, (int)mpInpGlobalMaxDecalTris->GetValue()));
+		//pAction = new cLevelEditorActionSetGlobalMaxDecalTris(pWorld, (int)mpInpGlobalMaxDecalTris->GetValue());
 
 
     mpEditor->AddAction(pAction);
@@ -199,7 +199,7 @@ bool cLevelEditorWindowLevelSettings::ResetDecals(iWidget* apWidget, const cGuiM
 	if(lstDecalIDs.empty())
 		return true;
 
-	iEditorAction* pAction = hplNew(cEditorActionObjectSetProperty<int>,(pWorld, lstDecalIDs, pPropMaxTris, -1)); 
+	iEditorAction* pAction = new cEditorActionObjectSetProperty<int>(pWorld, lstDecalIDs, pPropMaxTris, -1); 
 	mpEditor->AddAction(pAction);
 
 	return true;

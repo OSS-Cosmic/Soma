@@ -64,7 +64,7 @@ cEditorWindowEntityEditBox::~cEditorWindowEntityEditBox()
 {
 	if(mpChildHighlighter)
 	{
-		hplDelete(mpChildHighlighter);
+		delete mpChildHighlighter;
 	}
 }
 
@@ -178,7 +178,7 @@ void cEditorWindowEntityEditBox::AddPropertySetAttachments(cWidgetTab* apParentT
 {
 	cVector3f vPos = cVector3f(15,30,0.1f);
 
-	mpChildHighlighter = hplNew(cEntitySelectorHighlighter,(mpEditMode));
+	mpChildHighlighter = new cEntitySelectorHighlighter(mpEditMode);
 	mpChildHighlighter->SetMouseUpCallback(this, kGuiCallback(Child_OnPick));
 
 	const tIntVec& vFilters = mpEntity->GetAttachableTypes();
@@ -233,7 +233,7 @@ bool cEditorWindowEntityEditBox::InputCallback(iWidget* apWidget, const cGuiMess
 			{
 				tIntList lstChildIDs;
 				cEditorHelper::GetIDsFromEntityList(mlstAttachedChildren, lstChildIDs);
-				pAction = hplNew( cEditorActionEntityAttachChildren,(pWorld, lID, lstChildIDs) );
+				pAction = new cEditorActionEntityAttachChildren(pWorld, lID, lstChildIDs);
 			}
 
 			mpChildHighlighter->Reset();
@@ -256,7 +256,7 @@ bool cEditorWindowEntityEditBox::InputCallback(iWidget* apWidget, const cGuiMess
 	}
 	else if(apWidget==mpBClearAttachments)
 	{
-		pAction = hplNew( cEditorActionEntityAttachChildren, (pWorld, lID, tIntList()));
+		pAction = new cEditorActionEntityAttachChildren(pWorld, lID, tIntList());
 	}
 	else
 	{
@@ -440,7 +440,7 @@ cEditorWindowEntityEditBoxUserDefinedEntity::cEditorWindowEntityEditBoxUserDefin
 
 cEditorWindowEntityEditBoxUserDefinedEntity::~cEditorWindowEntityEditBoxUserDefinedEntity()
 {
-	hplDelete(mpInputPanel);
+	delete mpInputPanel;
 }
 
 //----------------------------------------------------------------------------
@@ -484,7 +484,7 @@ void cEditorWindowEntityEditBoxUserDefinedEntity::OnUpdate(float afTimeStep)
 	if(mbRefreshInputs || mpEntity->GetClass()!=mpBuiltFromClass)
 	{
 		mbRefreshInputs=false;
-		hplDelete(mpInputPanel);
+		delete mpInputPanel;
 
 		mpInputPanel = mpEntity->GetClass()->CreateInputPanel(this, mpFVars, false);
 		mpInputPanel->SetCallback(this, VarInputCallbackStaticHelper);

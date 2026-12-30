@@ -31,7 +31,7 @@
 cParticleEditorWorld::cParticleEditorWorld(iEditorBase* apEditor) : iEditorWorld(apEditor, "ParticleSystem")
 {
 	mpTestPS = NULL;
-	mpTestData = hplNew(tinyxml2::XMLDocument,());
+	mpTestData = new tinyxml2::XMLDocument();
 
 	mbShowFloor = false;
 	mbShowWalls = false;
@@ -121,7 +121,7 @@ cParticleEditorWorld::cParticleEditorWorld(iEditorBase* apEditor) : iEditorWorld
 
 cParticleEditorWorld::~cParticleEditorWorld()
 {
-	hplDelete(mpTestData);
+	delete mpTestData;
 
 }
 
@@ -150,7 +150,7 @@ bool cParticleEditorWorld::Load(tinyxml2::XMLElement* apDoc)
 
 		pEnt->OnPostDeployAll(true);
 
-		//hplDelete(pData);
+		//delete pData;
 	}
 	
 	mbEmittersUpdated=true;
@@ -185,7 +185,7 @@ void cParticleEditorWorld::LoadWorldObjects(cXmlElement* apWorldObjectsElement)
 
 		//AddObject(pEnt);
 
-		//hplDelete(pData);
+		//delete pData;
 	}
 	
 	mbEmittersUpdated=true;

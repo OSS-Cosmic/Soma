@@ -58,7 +58,7 @@ cPostEffectType_ColorConvTex::CreatePostEffect(iPostEffectParams *apParams) {
   // destroy + reload the LUT before the resource uploader has flushed
   // the initial upload, tripping a validation layer assertion.
   (void)apParams;
-  return hplNew(cPostEffect_ColorConvTex, (mpGraphics, mpResources, this));
+  return new cPostEffect_ColorConvTex(mpGraphics, mpResources, this);
 }
 
 //-----------------------------------------------------------------------

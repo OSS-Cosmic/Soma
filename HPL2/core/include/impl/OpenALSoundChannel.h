@@ -21,7 +21,6 @@
 #define HPL_OPENAL_SOUND_CHANNEL_H
 
 #include "sound/SoundChannel.h"
-#include "sound/SoundData.h"
 
 #ifdef USE_OALWRAPPER
 # include "OALWrapper/OAL_Funcs.h"

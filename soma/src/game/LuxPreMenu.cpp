@@ -116,11 +116,11 @@ bool cLuxPreMenuSection::Load(tinyxml2::XMLElement* apElement, const cVector2f& 
 	for(tinyxml2::XMLElement* pTextElement = apElement->FirstChildElement(); pTextElement != NULL; pTextElement = pTextElement->NextSiblingElement())
 	{
 		// Create and set up text element
-		cLuxPreMenuTextElement* pText = hplNew(cLuxPreMenuTextElement,());
+		cLuxPreMenuTextElement* pText = new cLuxPreMenuTextElement();
 		if(pText->Load(pTextElement, avGuiSetSize))
 			AddTextElement(pText);
 		else
-			hplDelete(pText);
+			delete pText;
 	}
 
 	return true;
@@ -763,11 +763,11 @@ void cLuxPreMenu::LoadPreMenuSections()
 
 		for(tinyxml2::XMLElement* pSectionElement = pDoc->FirstChildElement(); pSectionElement != NULL; pSectionElement = pSectionElement->NextSiblingElement())
 		{
-			cLuxPreMenuSection* pSection = hplNew(cLuxPreMenuSection, ());
+			cLuxPreMenuSection* pSection = new cLuxPreMenuSection();
 			if(pSection->Load(pSectionElement, mvGuiSetCenterSize))
 				mvSections.push_back(pSection);
 			else
-				hplDelete(pSection);
+				delete pSection;
 		}
 	}
 }

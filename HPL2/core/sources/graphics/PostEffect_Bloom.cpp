@@ -77,7 +77,7 @@ cPostEffectType_Bloom::CreatePostEffect(iPostEffectParams *apParams) {
   // cGraphics::CreatePostEffect already calls SetParams on the returned
   // effect — leave initialisation to that single site.
   (void)apParams;
-  return hplNew(cPostEffect_Bloom, (mpGraphics, mpResources, this));
+  return new cPostEffect_Bloom(mpGraphics, mpResources, this);
 }
 
 //-----------------------------------------------------------------------

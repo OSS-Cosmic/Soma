@@ -45,6 +45,7 @@
 #endif
 #include <errno.h>
 #include <map>
+#include <vector>
 
 namespace hpl {
 
@@ -531,18 +532,16 @@ namespace hpl {
 			tString sSepp = " ";
 			cString::GetStringVec( cString::To8Char(asParams), tvArgs, &sSepp);
 
-			char **argv = (char **)hplMalloc(sizeof(char *) * (tvArgs.size()+2));
-			if (argv) {
-				tString sTemp = cString::To8Char(asPath);
-				argv[0] = const_cast <char *> (sTemp.c_str());
-				size_t ai=1;
-				for (size_t i = 0; i < tvArgs.size(); ++i,++ai) {
-					argv[ai] = const_cast <char*> (tvArgs[i].c_str());
-				}
-				argv[ai] = (char *)0;
-
-				execvp(sTemp.c_str(), argv);
+			tString sTemp = cString::To8Char(asPath);
+			std::vector<char *> vArgv;
+			vArgv.reserve(tvArgs.size()+2);
+			vArgv.push_back(const_cast <char *> (sTemp.c_str()));
+			for (size_t i = 0; i < tvArgs.size(); ++i) {
+				vArgv.push_back(const_cast <char*> (tvArgs[i].c_str()));
 			}
+			vArgv.push_back(NULL);
+
+			execvp(sTemp.c_str(), vArgv.data());
 			exit(1);
 		} else if (pID < 0) { // Failed
 			HPL_Error("System", false, "Could not Launch program %ls", asPath.c_str());
@@ -715,7 +714,7 @@ namespace hpl {
 
 	iFileWatcher* cPlatform::CreateFileWatcher()
 	{
-		return hplNew(cFileWatcherInotify, ());
+		return new cFileWatcherInotify();
 	}
 
 #elif !defined(__APPLE__)	// macOS: FSEvents watcher in PlatformMacOSX.mm
@@ -732,7 +731,7 @@ namespace hpl {
 
 	iFileWatcher* cPlatform::CreateFileWatcher()
 	{
-		return hplNew(cFileWatcherNull, ());
+		return new cFileWatcherNull();
 	}
 
 #endif // __linux__ / !__APPLE__

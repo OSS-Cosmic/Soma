@@ -21,6 +21,7 @@ import RC.RcCommon;
 #include "RcTriangles.h"
 #else
 #include "RcSplit.h"
+#include "RcSky.h"
 #endif
 
 [vk::binding(0, 2)] StructuredBuffer<LightProbeRequest> gProbeRequests;
@@ -138,6 +139,8 @@ void rcProbeBody(uint probe, uint lane)
             if (all(isfinite(radiance)))
                 sum += radiance * (12.566370614359172f / float(kLightProbeSampleCount));
         }
+        else
+            sum += rcSkyRadiance(dir, float(kLightProbeSampleCount)) * (12.566370614359172f / float(kLightProbeSampleCount));
     }
 #endif
     rcProbeSamples[lane] = select(isfinite(sum), max(sum, 0.0f), float3(0));

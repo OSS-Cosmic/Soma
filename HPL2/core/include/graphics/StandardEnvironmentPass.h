@@ -2,18 +2,19 @@
 
 #include "graphics/RIProgram.h"
 #include "graphics/Graphics.h"
-#include "graphics/RICommand.h"
-#include "graphics/RITexture.h"
-#include "graphics/RITextureView.h"
-#include "graphics/GlobalManagedSets.h"
-#include "math/Frustum.h"
-#include "graphics/Renderer.h"
-#include "graphics/TemporalCamera.h"
+#include "graphics/RISharedPointer.h"
 #include <memory>
 #include <vector>
 #include <span>
 
+struct RICmd;
+struct RITexture;
+struct RITextureView;
+
 namespace hpl {
+class cColor;
+class cFrustum;
+struct TemporalFrameSnapshot;
 class cResources;
 class cWorld;
 class cFogArea;

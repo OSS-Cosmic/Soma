@@ -301,7 +301,7 @@ namespace hpl {
 			
 			if(mpDecalVB)
 			{
-				hplDelete(mpDecalVB);
+				delete mpDecalVB;
 				mpDecalVB = NULL;
 			}
 			
@@ -370,7 +370,7 @@ namespace hpl {
 		if(!pMat)
 			return NULL;
 
-		cMesh *pMesh = hplNew( cMesh, ("", _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager()) );
+		cMesh *pMesh = new cMesh("", _W(""), mpResources->GetMaterialManager(), mpResources->GetAnimationManager());
 		pMesh->AddReference(); // hand-built mesh: take the one owning reference the entity drops
 		cSubMesh* pSubMesh = pMesh->CreateSubMesh("Decal");
 		pSubMesh->SetVertexBuffer(mpDecalVB->CreateCopy(eVertexBufferType_Hardware, eVertexBufferUsageType_Static, mpDecalVB->GetVertexElementFlags()));

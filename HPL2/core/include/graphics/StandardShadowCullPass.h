@@ -1,13 +1,18 @@
 #pragma once
 
-#include "graphics/Graphics.h"
-#include "graphics/RIProgram.h"
+#include "graphics/RIBuffer.h"
 #include "graphics/RISharedPointer.h"
 #include "graphics/StandardShadowCull.h"
 
 #include <memory>
 
+struct RICmd;
+struct RITexture;
+struct RITextureView;
+
 namespace hpl {
+class cGraphics;
+class RIProgram;
 class cResources;
 
 // Dispatches the GPU shadow cull: one reset over the live tiles, then one

@@ -138,7 +138,7 @@ iPostEffect *
 cPostEffectType_ToneMap::CreatePostEffect(iPostEffectParams *apParams) {
   // cGraphics::CreatePostEffect already calls SetParams on the returned effect.
   (void)apParams;
-  return hplNew(cPostEffect_ToneMap, (mpGraphics, mpResources, this));
+  return new cPostEffect_ToneMap(mpGraphics, mpResources, this);
 }
 
 //-----------------------------------------------------------------------

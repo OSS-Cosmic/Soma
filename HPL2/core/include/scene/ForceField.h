@@ -77,7 +77,7 @@ public:
   void AddRef() { ++mRefs; }
   void Release() {
     if (--mRefs == 0)
-      hplDelete(this);
+      delete this;
   }
   bool HasNext() const { return mIndex < mFields.size(); }
   cForceField *Next() { return HasNext() ? mFields[mIndex++] : nullptr; }

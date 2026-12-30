@@ -63,7 +63,7 @@ namespace hpl {
 		pFrame->DropReference();
 		if(pBmpFrame) pBmpFrame->DropReference();
 		RemoveResource(apResource);
-		hplDelete(pImage);
+		delete pImage;
 
 		if(!pFrame->HasReferences())
 		{
@@ -76,7 +76,7 @@ namespace hpl {
 					if(pTestBmpFrame->GetFrameTexture() == pFrame)
 					{
 						mlstBitmapFrames.erase(it);
-						hplDelete(pTestBmpFrame);
+						delete pTestBmpFrame;
 						break;
 					}
 				}
@@ -84,7 +84,7 @@ namespace hpl {
 
 			//delete from list
 			m_mapTextureFrames.erase(pFrame->GetHandle());
-			hplDelete(pFrame);
+			delete pFrame;
 		}
 	}
 
@@ -133,7 +133,7 @@ namespace hpl {
 				
 				pImage = AddToFrame(pBmp, sPath, alFrameHandle);
 
-				hplDelete(pBmp);
+				delete pBmp;
 
 				if(pImage==NULL){
 					HPL_Error("Resources", false, "Imagemanager couldn't create image '%s'", asName.c_str());
@@ -187,7 +187,7 @@ namespace hpl {
 
 	cFrameTexture* cImageManager::CreateCustomFrame(SharedResourceHandle<Image> aTexture)
 	{
-		cFrameTexture *pTFrame = hplNew( cFrameTexture, (std::move(aTexture),mlFrameHandle,this,true) );
+		cFrameTexture *pTFrame = new cFrameTexture(std::move(aTexture),mlFrameHandle,this,true);
 		
 		m_mapTextureFrames.insert(tFrameTextureMap::value_type(mlFrameHandle, pTFrame));
 		++mlFrameHandle;
@@ -392,11 +392,11 @@ namespace hpl {
 	cFrameBitmap *cImageManager::CreateBitmapFrame(cVector2l avSize)
 	{
 		Image* pImg = new Image();
-		cFrameTexture *pTFrame = hplNew( cFrameTexture, (AdoptStandaloneImage(pImg), mlFrameHandle,this,false) );
-		cBitmap *pBmp = hplNew(cBitmap, () );
+		cFrameTexture *pTFrame = new cFrameTexture(AdoptStandaloneImage(pImg), mlFrameHandle,this,false);
+		cBitmap *pBmp = new cBitmap();
 		pBmp->CreateData(cVector3l(avSize.x, avSize.y,1),ePixelFormat_RGBA,0,0);
 
-		cFrameBitmap *pBFrame = hplNew(  cFrameBitmap, (pBmp,pTFrame,mlFrameHandle) );
+		cFrameBitmap *pBFrame = new cFrameBitmap(pBmp,pTFrame,mlFrameHandle);
 
 		mlstBitmapFrames.push_back(pBFrame);
 		

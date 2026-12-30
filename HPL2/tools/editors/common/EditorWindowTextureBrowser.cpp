@@ -65,7 +65,7 @@ bool cEditorObjectIndexEntryTexture::CreateFromFile(const tWString& asFilename)
 	else
 		mType = eEditorTextureResourceType_2D;
 
-	hplDelete(pBmp);
+	delete pBmp;
 
 	return true;
 }
@@ -234,7 +234,7 @@ cEditorObjectIndexDirTextures::cEditorObjectIndexDirTextures(cEditorObjectIndexT
 
 iEditorObjectIndexEntry* cEditorObjectIndexDirTextures::CreateEntry()
 {
-	return hplNew(cEditorObjectIndexEntryTexture,((cEditorObjectIndexTextures*)mpIndex));
+	return new cEditorObjectIndexEntryTexture((cEditorObjectIndexTextures*)mpIndex);
 }
 
 //----------------------------------------------------------------------------------------
@@ -260,7 +260,7 @@ cEditorObjectIndexTextures::cEditorObjectIndexTextures(iEditorBase* apEditor, co
 
 iEditorObjectIndexDir* cEditorObjectIndexTextures::CreateDir(iEditorObjectIndexDir* apParent)
 {
-	return hplNew(cEditorObjectIndexDirTextures,(this));
+	return new cEditorObjectIndexDirTextures(this);
 }
 
 //----------------------------------------------------------------------------------------
@@ -683,7 +683,7 @@ void cEditorWindowTextureBrowser::PopulateTextureList()
 		if(bValid==false)
 			continue;
 
-		cTextureBrowserIcon* pIcon = hplNew(cTextureBrowserIcon,(this, mpFrameTextures, (cEditorObjectIndexEntryTexture*)pEntry));
+		cTextureBrowserIcon* pIcon = new cTextureBrowserIcon(this, mpFrameTextures, (cEditorObjectIndexEntryTexture*)pEntry);
 		pIcon->SetPosition(vPos);
 		mvIcons.push_back(pIcon);
 		if(pIcon->GetEntry()->GetFileNameFullPath()==msTextureFilename)
@@ -824,7 +824,7 @@ iEditorObjectIndex* cEditorWindowTextureBrowser::CreateIndex(const tWString& asF
 	// If folder does not exist, return NULL
 
 
-	iEditorObjectIndex* pIndex = hplNew(cEditorObjectIndexTextures,(mpEditor, asFolder));
+	iEditorObjectIndex* pIndex = new cEditorObjectIndexTextures(mpEditor, asFolder);
 	if(pIndex)
 	{
 		mmapTextureIndices[asFolder] = pIndex;

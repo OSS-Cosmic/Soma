@@ -107,12 +107,12 @@ bool cEditorWindowEntityEditBoxGroupShapes::Button_OnPressed(iWidget* apWidget, 
 		}
 		pData->SetComponentsData(vShapeData);
 
-		pAction = hplNew(cEditorActionObjectCreate,(pWorld, pData));
+		pAction = new cEditorActionObjectCreate(pWorld, pData);
 		*/
 	}
 	else if(apWidget==mpBDetachFromBody)
 	{
-		pAction = hplNew(cEditorActionBodyRemoveShapes,(mpEditMode->GetEditorWorld(), lstEntityIDs));
+		pAction = new cEditorActionBodyRemoveShapes(mpEditMode->GetEditorWorld(), lstEntityIDs);
 	}
 
 	mpEditor->AddAction(pAction);

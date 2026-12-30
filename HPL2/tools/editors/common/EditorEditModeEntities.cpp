@@ -195,7 +195,7 @@ iEntityWrapperType* cEditorEditModeEntities::GetTypeFromEntFile(const tString& a
 
 iEditorWindow* cEditorEditModeEntities::CreateSpecificWindow()
 {
-	return hplNew(cEditorWindowEntities,(this, mpEditor->GetLookUpDirs(eDir_Entities)));
+	return new cEditorWindowEntities(this, mpEditor->GetLookUpDirs(eDir_Entities));
 }
 
 //-----------------------------------------------------------------
@@ -242,7 +242,7 @@ void cEditorEditModeEntities::CreateTypes()
 		{
 			cEditorUserClassSubType* pSubType = pType->GetSubType(j);
 
-			mvTypes.push_back(hplNew(cEntityWrapperTypeEntity, (pSubType)));
+			mvTypes.push_back(new cEntityWrapperTypeEntity(pSubType));
 		}
 	}
 }

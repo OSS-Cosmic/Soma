@@ -22,7 +22,6 @@
 
 #include "gui/WidgetMenu.h"
 
-#include "gui/GuiSkin.h"
 
 namespace hpl {
   class IReflection;

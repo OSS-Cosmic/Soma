@@ -72,7 +72,7 @@ namespace hpl {
 	{
 		mpLowLevelResources = apLowLevelResources;
 
-		mpFileSearcher = hplNew( cFileSearcher, () );
+		mpFileSearcher = new cFileSearcher();
 
 		mpDefaultEntityLoader = NULL;
 		mpDefaultAreaLoader = NULL;
@@ -93,27 +93,27 @@ namespace hpl {
 		STLDeleteAll(mlstXmlDocuments);
 		STLDeleteAll(mlstBinBuffers);
 		
-		hplDelete(mpFontManager);
-		hplDelete(mpScriptManager);
-		hplDelete(mpParticleManager);
-		hplDelete(mpSoundManager);
-		hplDelete(mpMeshManager);
-		hplDelete(mpMaterialManager);
-		hplDelete(mpImageManager);
-		hplDelete(mpTextureManager);
-		hplDelete(mpSoundEntityManager);
-		hplDelete(mpAnimationManager);
-		hplDelete(mpEntFileManager);
+		delete mpFontManager;
+		delete mpScriptManager;
+		delete mpParticleManager;
+		delete mpSoundManager;
+		delete mpMeshManager;
+		delete mpMaterialManager;
+		delete mpImageManager;
+		delete mpTextureManager;
+		delete mpSoundEntityManager;
+		delete mpAnimationManager;
+		delete mpEntFileManager;
 		
 		HPL_Info("Resources", " All resources deleted");
 
-		hplDelete(mpFileSearcher);
+		delete mpFileSearcher;
 		
-		hplDelete(mpMeshLoaderHandler);
-		hplDelete(mpBitmapLoaderHandler);
-		hplDelete(mpWorldLoaderHandler);
+		delete mpMeshLoaderHandler;
+		delete mpBitmapLoaderHandler;
+		delete mpWorldLoaderHandler;
 
-		if(mpLanguageFile) hplDelete(mpLanguageFile);
+		if(mpLanguageFile) delete mpLanguageFile;
 		
 		mlstManagers.clear();
 		HPL_Info("Resources", "--------------------------------------------------------\n\n");
@@ -270,33 +270,33 @@ namespace hpl {
 
 		HPL_Info("Resources", " Creating loader handlers ");
 
-		mpMeshLoaderHandler = hplNew( cMeshLoaderHandler,(this, apScene) );
-		mpBitmapLoaderHandler = hplNew( cBitmapLoaderHandler,(this, apGraphics) );
-		mpWorldLoaderHandler = hplNew( cWorldLoaderHandler,(this, apGraphics,apScene,apPhysics) );
+		mpMeshLoaderHandler = new cMeshLoaderHandler(this, apScene);
+		mpBitmapLoaderHandler = new cBitmapLoaderHandler(this, apGraphics);
+		mpWorldLoaderHandler = new cWorldLoaderHandler(this, apGraphics,apScene,apPhysics);
 
 		HPL_Info("Resources", " Creating resource managers");
 
-		mpImageManager = hplNew( cImageManager,(this,mpLowLevelSystem) );
+		mpImageManager = new cImageManager(this,mpLowLevelSystem);
 		mlstManagers.push_back(mpImageManager);
-		mpParticleManager = hplNew( cParticleManager,(apGraphics, this) );
+		mpParticleManager = new cParticleManager(apGraphics, this);
 		mlstManagers.push_back(mpParticleManager);
-		mpSoundManager = hplNew( cSoundManager,(apSound, this) );
+		mpSoundManager = new cSoundManager(apSound, this);
 		mlstManagers.push_back(mpParticleManager);
-		mpFontManager = hplNew( cFontManager,(apGraphics,apGui, this) );
+		mpFontManager = new cFontManager(apGraphics,apGui, this);
 		mlstManagers.push_back(mpFontManager);
-		mpScriptManager = hplNew( cScriptManager,(apSystem, this) );
+		mpScriptManager = new cScriptManager(apSystem, this);
 		mlstManagers.push_back(mpScriptManager);
-		mpTextureManager = hplNew( cTextureManager,(apGraphics, this) );
+		mpTextureManager = new cTextureManager(apGraphics, this);
 		mlstManagers.push_back(mpTextureManager);
-		mpMaterialManager = hplNew( cMaterialManager,(apGraphics, this) );
+		mpMaterialManager = new cMaterialManager(apGraphics, this);
 		mlstManagers.push_back(mpMaterialManager);
-		mpMeshManager = hplNew( cMeshManager,(apGraphics, this) );
+		mpMeshManager = new cMeshManager(apGraphics, this);
 		mlstManagers.push_back(mpMeshManager);
-		mpSoundEntityManager = hplNew( cSoundEntityManager,(apSound, this) );
+		mpSoundEntityManager = new cSoundEntityManager(apSound, this);
 		mlstManagers.push_back(mpSoundEntityManager);
-		mpAnimationManager = hplNew( cAnimationManager,(apGraphics, this) );
+		mpAnimationManager = new cAnimationManager(apGraphics, this);
 		mlstManagers.push_back(mpAnimationManager);
-		mpEntFileManager = hplNew( cEntFileManager,(this) );
+		mpEntFileManager = new cEntFileManager(this);
 		mlstManagers.push_back(mpEntFileManager);
 
 		HPL_Info("Resources", " Adding loaders to handlers ");
@@ -306,7 +306,7 @@ namespace hpl {
 		mpLowLevelResources->AddMeshLoaders(mpMeshLoaderHandler);
 		
 		//Add properitary formats directly
-        mpWorldLoaderHandler->AddLoader(hplNew(cWorldLoaderHplMap, () ));		
+        mpWorldLoaderHandler->AddLoader(new cWorldLoaderHplMap());		
 		
 		HPL_Info("Resources", "--------------------------------------------------------\n\n");
 	}
@@ -366,7 +366,7 @@ namespace hpl {
 	{
 		if(mpLanguageFile == NULL)
 		{
-			mpLanguageFile = hplNew( cLanguageFile, (this) );
+			mpLanguageFile = new cLanguageFile(this);
 		}
 
 		return mpLanguageFile->AddFromFile(cString::To16Char(asFilePath), abAddResourceDirs, asAltPath, asResourceScope);
@@ -376,7 +376,7 @@ namespace hpl {
 	{
 		if(mpLanguageFile)
 		{
-			hplDelete(mpLanguageFile);
+			delete mpLanguageFile;
 			mpLanguageFile = NULL;
 		}
 	}
@@ -389,7 +389,7 @@ namespace hpl {
 
 	void cResources::AddTranslationFallback(const tString& asCat, const tString& asName, const tWString& asText)
 	{
-		if(mpLanguageFile == NULL) mpLanguageFile = hplNew( cLanguageFile, (this) );
+		if(mpLanguageFile == NULL) mpLanguageFile = new cLanguageFile(this);
 		mpLanguageFile->AddEntryIfMissing(asCat, asName, asText);
 	}
 
@@ -459,7 +459,7 @@ namespace hpl {
 		if(it == m_mAreaLoaders.end()) return;
 
 		if(mpDefaultAreaLoader == it->second) mpDefaultAreaLoader = NULL;
-		hplDelete(it->second);
+		delete it->second;
 		m_mAreaLoaders.erase(it);
 	}
 
@@ -587,11 +587,11 @@ namespace hpl {
 			return NULL;
 		}
 
-		tinyxml2::XMLDocument *pDoc = hplNew( tinyxml2::XMLDocument, () );
+		tinyxml2::XMLDocument *pDoc = new tinyxml2::XMLDocument();
 		if(LoadXmlFile(*pDoc, sPath)==false || pDoc->RootElement()==NULL)
 		{
 			HPL_Error("Resources", false, "Could not parse/load XML from %s",cString::To8Char(sPath).c_str());
-			hplDelete( pDoc );
+			delete pDoc;
 			return NULL;
 		}
 
@@ -616,11 +616,11 @@ namespace hpl {
 			return NULL;
 		}
 
-		cBinaryBuffer *pFile = hplNew(cBinaryBuffer, (sPath) );
+		cBinaryBuffer *pFile = new cBinaryBuffer(sPath);
 		if(pFile->Load()==false)
 		{
 			HPL_Error("Resources", false, "Could not load binary file from %s",cString::To8Char(sPath).c_str());
-			hplDelete( pFile );
+			delete pFile;
 			return NULL;
 		}
 

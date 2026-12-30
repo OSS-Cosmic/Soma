@@ -60,7 +60,7 @@ namespace hpl {
 		const bool bLog =false;
 		// Collapse whitespace like the old TinyXML default did — wrapped entry
 		// text must not keep literal newlines/indentation (only [br] breaks lines).
-		tinyxml2::XMLDocument *pDoc = hplNew(tinyxml2::XMLDocument,(true, tinyxml2::COLLAPSE_WHITESPACE) );
+		tinyxml2::XMLDocument *pDoc = new tinyxml2::XMLDocument(true, tinyxml2::COLLAPSE_WHITESPACE);
 
 		tWString sPath = asFile;
 		if (asAltPath.length() > 0 && cPlatform::FileExists(asAltPath + asFile)) {
@@ -76,7 +76,7 @@ namespace hpl {
 
 		if (!bRet)
 		{
-			hplDelete(pDoc);
+			delete pDoc;
 			HPL_Error("Resources", false, "Couldn't load language file '%ls'",asFile.c_str());
 			return false;
 		}
@@ -132,7 +132,7 @@ namespace hpl {
 			tLanguageCategoryMapIt CatIt = m_mapCategories.find(sCatName);
 			if(CatIt == m_mapCategories.end())
 			{
-				pCategory = hplNew( cLanguageCategory, () );
+				pCategory = new cLanguageCategory();
 				m_mapCategories.insert(tLanguageCategoryMap::value_type(sCatName, pCategory));
 				
 				if(bLog) HPL_Info("Resources", "Creating category '%s'",sCatName.c_str());
@@ -163,7 +163,7 @@ namespace hpl {
 				
 				////////////////////////
 				//Create entry
-				cLanguageEntry *pEntry = hplNew( cLanguageEntry, () );
+				cLanguageEntry *pEntry = new cLanguageEntry();
 				
 				if(bLog) HPL_Info("Resources", "Creating Entry '%s'",sEntryName.c_str());
 
@@ -198,12 +198,12 @@ namespace hpl {
 				std::pair<tLanguageEntryMap::iterator,bool> ret = pCategory->m_mapEntries.insert(tLanguageEntryMap::value_type(sEntryName,pEntry));
 				if(ret.second==false){
 					HPL_Warning("Resources", false, "Language entry '%s' in category '%s' already exists!",sEntryName.c_str(), sCatName.c_str());
-					hplDelete(pEntry);
+					delete pEntry;
 				}
 			}
 		}
 
-		hplDelete(pDoc);
+		delete pDoc;
 
 		/*{
 			FILE *pFile = fopen("raw_lang_text.txt","w+");
@@ -338,7 +338,7 @@ namespace hpl {
 		cLanguageCategory *pCategory = NULL;
 		if(CatIt == m_mapCategories.end())
 		{
-			pCategory = hplNew( cLanguageCategory, () );
+			pCategory = new cLanguageCategory();
 			m_mapCategories.insert(tLanguageCategoryMap::value_type(asCat, pCategory));
 		}
 		else
@@ -348,7 +348,7 @@ namespace hpl {
 
 		if(pCategory->m_mapEntries.find(asName) != pCategory->m_mapEntries.end()) return false;
 
-		cLanguageEntry *pEntry = hplNew( cLanguageEntry, () );
+		cLanguageEntry *pEntry = new cLanguageEntry();
 		pEntry->mwsText = asText;
 		pCategory->m_mapEntries.insert(tLanguageEntryMap::value_type(asName, pEntry));
 		return true;

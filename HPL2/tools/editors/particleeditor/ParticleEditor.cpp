@@ -316,7 +316,7 @@ void cParticleEditor::UpdateMenu()
 
 void cParticleEditor::OnInit()
 {
-	iEntityWrapperType* pType = hplNew(cEntityWrapperTypeParticleEmitter,());
+	iEntityWrapperType* pType = new cEntityWrapperTypeParticleEmitter();
 
 	mpEditorWorld->AddEntityType(pType);
 }
@@ -408,7 +408,7 @@ void cParticleEditor::CreateViewports()
 {
 	///////////////////////////////////
 	// Viewport Setup
-	cEditorWindowViewport* pViewport = hplNew(cEditorWindowViewport,(this, false));
+	cEditorWindowViewport* pViewport = new cEditorWindowViewport(this, false);
 	pViewport->Init();
 
 	pViewport->SetActive(true);
@@ -437,12 +437,12 @@ void cParticleEditor::LayoutViewports()
 
 void cParticleEditor::OnInitLayout()
 {
-	mpWindowOptions = hplNew(cEditorWindowOptions,(this));
+	mpWindowOptions = new cEditorWindowOptions(this);
 	mpWindowOptions->Init();
 	mpWindowOptions->SetActive(false);
 	AddWindow(mpWindowOptions);
 
-	mpWEmitters = hplNew(cParticleEditorWindowEmitters,(this));
+	mpWEmitters = new cParticleEditorWindowEmitters(this);
 	mpWEmitters->Init();
 	mpWEmitters->SetActive(true);
 	AddWindow(mpWEmitters);
@@ -524,7 +524,7 @@ void cParticleEditor::OnLoadConfig()
 	// and stuff like log filename (this is done pre engine creation)
 	tWString sConfigFile = GetHomeDir() + _W("ParticleEditor.cfg");
 
-	mpLocalConfig = hplNew(cConfigFile, ( sConfigFile));
+	mpLocalConfig = new cConfigFile( sConfigFile);
 	mpLocalConfig->Load();
 
 	SetSettingValue("ScreenWidth", mpLocalConfig->GetString("Screen","Width","1024"));
@@ -606,12 +606,12 @@ void cParticleEditor::OnSaveConfig()
 	mpLocalConfig->SetString("Directories", "LastUsedPath", (const tString&)cString::To8Char(msLastLoadPath));
 
 	mpLocalConfig->Save();
-	hplDelete(mpLocalConfig);
+	delete mpLocalConfig;
 }
 
 //--------------------------------------------------------------------
 
 iEditorWorld* cParticleEditor::CreateSpecificWorld()
 {
-	return hplNew( cParticleEditorWorld, (this));
+	return new cParticleEditorWorld(this);
 }

@@ -262,7 +262,7 @@ void cEditorThumbnailBuilder::BuildThumbnailFromImage(const tWString& asImageFil
 	// TODO: block-compressed sources (DDS) need a decompress pass.
 	if(bSupported==false || pSrc->GetWidth()<=0 || pSrc->GetHeight()<=0)
 	{
-		hplDelete(pSrc);
+		delete pSrc;
 		return;
 	}
 
@@ -295,7 +295,7 @@ void cEditorThumbnailBuilder::BuildThumbnailFromImage(const tWString& asImageFil
 		? GetThumbnailNameFromFileW(asImageFilename) : asDestName;
 	pRes->GetBitmapLoaderHandler()->SaveBitmap(&bmp, sDestinationFile, 0);
 
-	hplDelete(pSrc);
+	delete pSrc;
 }
 
 //-------------------------------------------------------------------

@@ -1,0 +1,20 @@
+<MapDelta Version="1" Target="maps/chapter05/05_03_space/05_03_space.hpm">
+    <Remove Category="Entities" ID="318767104" Name="PointLight_2" />
+    <Remove Category="Entities" ID="318767105" Name="PointLight_3" />
+    <Remove Category="Entities" ID="318767106" Name="PointLight_4" />
+    <Remove Category="Entities" ID="318767126" Name="SpotLight_1" />
+    <Remove Category="Entities" ID="318767142" Name="PointLight_5" />
+    <Remove Category="Entities" ID="318767143" Name="PointLight_6" />
+    <Remove Category="Entities" ID="318767144" Name="PointLight_7" />
+    <Remove Category="Entities" ID="318767145" Name="PointLight_8" />
+    <Remove Category="Entities" ID="318767146" Name="PointLight_9" />
+    <Remove Category="Entities" ID="318767147" Name="BoxLight_1" />
+    <Remove Category="Entities" ID="318767157" Name="probe_sunlight_1" />
+    <Remove Category="Entities" ID="318767164" Name="PointLight_10" />
+    <Remove Category="Entities" ID="318767165" Name="PointLight_11" />
+    <Remove Category="Entities" ID="318767166" Name="PointLight_12" />
+    <Remove Category="Entities" ID="318767167" Name="PointLight_13" />
+    <Add Category="Entities">
+        <DirectionalLight Name="Sun_Directional_1" WorldPos="-2.6 4.3 -5.9" Rotation="-0.42 3.69 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="3" Radius="1" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="1 0.994 0.953 1" FlickerActive="false" FlickerFade="false" GoboType="Diffuse" LightMaskCenter="0 0 0" LightMaskSize="0 0 0" AngularRadius="0.01" GoboSize="8" />
+    </Add>
+</MapDelta>

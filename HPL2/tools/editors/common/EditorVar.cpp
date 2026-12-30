@@ -93,7 +93,7 @@ iEditorVarInput* iEditorVar::CreateInput(iEditorWindow* apWindow, iWidget* apPar
 
 cEditorVarInstance* iEditorVar::CreateInstance()
 {
-	cEditorVarInstance* pInstance = hplNew(cEditorVarInstance,(this));
+	cEditorVarInstance* pInstance = new cEditorVarInstance(this);
 	pInstance->SetValue(msDefaultValue);
 
 	return pInstance;
@@ -209,7 +209,7 @@ cEditorVarBool::cEditorVarBool() : iEditorVar(eVariableType_Bool)
 
 iEditorVarInput* cEditorVarBool::CreateSpecificInput(iEditorWindow* apWindow, iWidget* apParent, cEditorVarInstance* apVar)
 {
-	return hplNew(cEditorVarInputBool,(apVar, apWindow, apParent));
+	return new cEditorVarInputBool(apVar, apWindow, apParent);
 }
 
 //--------------------------------------------------------------------------------
@@ -280,7 +280,7 @@ cEditorVarFloat::cEditorVarFloat() : iEditorVar(eVariableType_Float)
 
 iEditorVarInput* cEditorVarFloat::CreateSpecificInput(iEditorWindow* apWindow, iWidget* apParent, cEditorVarInstance* apVar)
 {
-	return hplNew(cEditorVarInputFloat,(apVar, apWindow, apParent));
+	return new cEditorVarInputFloat(apVar, apWindow, apParent);
 }
 
 //--------------------------------------------------------------------------------
@@ -351,7 +351,7 @@ cEditorVarInt::cEditorVarInt() : iEditorVar(eVariableType_Int)
 
 iEditorVarInput* cEditorVarInt::CreateSpecificInput(iEditorWindow* apWindow, iWidget* apParent, cEditorVarInstance* apVar)
 {
-	return hplNew(cEditorVarInputInt, (apVar, apWindow, apParent));
+	return new cEditorVarInputInt(apVar, apWindow, apParent);
 }
 
 //--------------------------------------------------------------------------------
@@ -417,7 +417,7 @@ cEditorVarString::cEditorVarString() : iEditorVar(eVariableType_String)
 
 iEditorVarInput* cEditorVarString::CreateSpecificInput(iEditorWindow* apWindow, iWidget* apParent, cEditorVarInstance* apVar)
 {
-	return hplNew(cEditorVarInputString, (apVar, apWindow, apParent));
+	return new cEditorVarInputString(apVar, apWindow, apParent);
 }
 
 //--------------------------------------------------------------------------------
@@ -485,7 +485,7 @@ cEditorVarVector2f::cEditorVarVector2f() : iEditorVar(eVariableType_Vec2)
 
 iEditorVarInput* cEditorVarVector2f::CreateSpecificInput(iEditorWindow* apWindow, iWidget* apParent, cEditorVarInstance* apVar)
 {
-	return hplNew(cEditorVarInputVector2f, (apVar, apWindow, apParent));
+	return new cEditorVarInputVector2f(apVar, apWindow, apParent);
 }
 
 //--------------------------------------------------------------------------------
@@ -554,7 +554,7 @@ cEditorVarVector3f::cEditorVarVector3f() : iEditorVar(eVariableType_Vec3)
 
 iEditorVarInput* cEditorVarVector3f::CreateSpecificInput(iEditorWindow* apWindow, iWidget* apParent, cEditorVarInstance* apVar)
 {
-	return hplNew(cEditorVarInputVector3f, (apVar, apWindow, apParent));
+	return new cEditorVarInputVector3f(apVar, apWindow, apParent);
 }
 
 //--------------------------------------------------------------------------------
@@ -620,7 +620,7 @@ cEditorVarColor::cEditorVarColor() : iEditorVar(eVariableType_Color)
 
 iEditorVarInput* cEditorVarColor::CreateSpecificInput(iEditorWindow* apWindow, iWidget* apParent, cEditorVarInstance* apVar)
 {
-	return hplNew(cEditorVarInputColor, (apVar, apWindow, apParent));
+	return new cEditorVarInputColor(apVar, apWindow, apParent);
 }
 
 //--------------------------------------------------------------------------------
@@ -688,7 +688,7 @@ cEditorVarEnum::cEditorVarEnum() : iEditorVar(eVariableType_Enum)
 
 iEditorVarInput* cEditorVarEnum::CreateSpecificInput(iEditorWindow* apWindow, iWidget* apParent, cEditorVarInstance* apVar)
 {
-	return hplNew(cEditorVarInputEnum, (apVar, apWindow, apParent));
+	return new cEditorVarInputEnum(apVar, apWindow, apParent);
 }
 
 //--------------------------------------------------------------------------------
@@ -839,7 +839,7 @@ eEditorResourceType cEditorVarFile::GetBrowserTypeFromElement(tinyxml2::XMLEleme
 
 iEditorVarInput* cEditorVarFile::CreateSpecificInput(iEditorWindow* apWindow, iWidget* apParent, cEditorVarInstance* apVar)
 {
-	cEditorVarInputFile* pInput = hplNew(cEditorVarInputFile, (apVar, apWindow, apParent));
+	cEditorVarInputFile* pInput = new cEditorVarInputFile(apVar, apWindow, apParent);
 	cEditorInputFile* pInputFile = (cEditorInputFile*)pInput->GetInput();
 	pInputFile->SetBrowserType(mResType);
 	tWStringListIt it = mlstExtensions.begin();
@@ -1000,34 +1000,34 @@ iEditorVar* iEditorClass::CreateVariable(const tString& asType)
 	iEditorVar* pVar = NULL;
 
 	if(asType=="Bool")
-		pVar = hplNew(cEditorVarBool, ());
+		pVar = new cEditorVarBool();
 
 	else if(asType=="Float")
-		pVar = hplNew(cEditorVarFloat, ());
+		pVar = new cEditorVarFloat();
 
 	else if(asType=="Int")
-		pVar = hplNew(cEditorVarInt, ());
+		pVar = new cEditorVarInt();
 
 	else if(asType=="String")
-		pVar = hplNew(cEditorVarString, ());
+		pVar = new cEditorVarString();
 
 	else if(asType=="Vector2")
-		pVar = hplNew(cEditorVarVector2f, ());
+		pVar = new cEditorVarVector2f();
 
 	else if(asType=="Vector3")
-		pVar = hplNew(cEditorVarVector3f, ());
+		pVar = new cEditorVarVector3f();
 
 	else if(asType=="Color")
-		pVar = hplNew(cEditorVarColor, ());
+		pVar = new cEditorVarColor();
 
 	else if(asType=="Enum")
-		pVar = hplNew(cEditorVarEnum, ());
+		pVar = new cEditorVarEnum();
 
 	else if(asType=="File")
-		pVar = hplNew(cEditorVarFile, ());
+		pVar = new cEditorVarFile();
 
 	else
-		pVar = hplNew(cEditorVarString, ());
+		pVar = new cEditorVarString();
 
 	return pVar;
 }
@@ -1092,7 +1092,7 @@ void cEditorClassInstance::AddVarInstance(cEditorVarInstance* apVar)
 	{
 		if(mvVars[i]->GetName() == apVar->GetName())
 		{
-			hplDelete(mvVars[i]);
+			delete mvVars[i];
 			mvVars[i] = apVar;
 
 			return;
@@ -1280,7 +1280,7 @@ void cEditorClassInstance::CopyFromInstance(cEditorClassInstance* apInstance)
 
 cEditorVarInputPanel* cEditorClassInstance::CreateInputPanel(iEditorWindow* apWindow, iWidget* apParent, bool abRows)
 {
-	cEditorVarInputPanel* pPanel = hplNew(cEditorVarInputPanel,(this));
+	cEditorVarInputPanel* pPanel = new cEditorVarInputPanel(this);
 	pPanel->SetDeployInputsOnRows(abRows);
 	pPanel->Create(apWindow, apParent);
 

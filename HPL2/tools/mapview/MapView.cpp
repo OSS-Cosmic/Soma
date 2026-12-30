@@ -406,9 +406,9 @@ public:
 
 		////////////////////////////////
 		// Setup load
-		Interface<cEngine>::Get()->GetResources()->AddEntityLoader(hplNew(cSimpleObjectLoader,("Object")),true);
-		Interface<cEngine>::Get()->GetResources()->AddAreaLoader(hplNew(cSimplePlayerStartArea,("PlayerStart")));
-		Interface<cEngine>::Get()->GetResources()->AddAreaLoader(hplNew(cSimplePathNodeLoader,("PathNode")));
+		Interface<cEngine>::Get()->GetResources()->AddEntityLoader(new cSimpleObjectLoader("Object"),true);
+		Interface<cEngine>::Get()->GetResources()->AddAreaLoader(new cSimplePlayerStartArea("PlayerStart"));
+		Interface<cEngine>::Get()->GetResources()->AddAreaLoader(new cSimplePathNodeLoader("PathNode"));
 
 
 		////////////////////////////////
@@ -1499,7 +1499,7 @@ int hplMain(const tString &asCommandline)
 
 	SetLogFile(sPersonalDir + PERSONAL_RELATIVEROOT _W("HPL2/mapview.log"));
 
-	gpConfig = hplNew( cConfigFile, (sPersonalDir + PERSONAL_RELATIVEROOT _W("HPL2/mapview.cfg") ));
+	gpConfig = new cConfigFile(sPersonalDir + PERSONAL_RELATIVEROOT _W("HPL2/mapview.cfg") );
 
 	gpConfig->Load();
 	
@@ -1547,7 +1547,7 @@ int hplMain(const tString &asCommandline)
 	cSimpleUpdate Update;
 	Interface<cEngine>::Get()->GetUpdater()->AddUpdate("Default", &Update);
 	
-	gpSimpleCamera = hplNew(cSimpleCamera, (Update.GetName(),Interface<cEngine>::Get(), Update.mpWorld, 10, cVector3f(0,0,9), true) );
+	gpSimpleCamera = new cSimpleCamera(Update.GetName(),Interface<cEngine>::Get(), Update.mpWorld, 10, cVector3f(0,0,9), true);
 	
 	Interface<cEngine>::Get()->GetUpdater()->AddUpdate("Default", gpSimpleCamera);
 
@@ -1557,7 +1557,7 @@ int hplMain(const tString &asCommandline)
 	gpEngine->Run();
 
 
-	hplDelete (gpSimpleCamera);
+	delete gpSimpleCamera;
 
 	//Delete the engine
 	DestroyHPLEngine(gpEngine);
@@ -1575,7 +1575,7 @@ int hplMain(const tString &asCommandline)
 	gpConfig->SetBool("Screen","FullScreen", vars.mGraphics.mbFullscreen);
 
 	gpConfig->Save();
-	hplDelete(gpConfig);
+	delete gpConfig;
 
 
 	cMemoryManager::LogResults();

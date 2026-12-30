@@ -247,7 +247,7 @@ iEntityWrapperData* iEditorEditModeObjectCreator::CreateObjectData()
 	else
 	{
 		if(pCreationData)
-			hplDelete(pCreationData);
+			delete pCreationData;
 	}
 
 	return NULL;
@@ -260,7 +260,7 @@ iEditorAction* iEditorEditModeObjectCreator::CreateObject(iEntityWrapperData* ap
 	if(apData==NULL)
 		return NULL;
 
-	return hplNew(cEditorActionObjectCreate,(mpEditorWorld, apData));
+	return new cEditorActionObjectCreate(mpEditorWorld, apData);
 }
 
 //-----------------------------------------------------------------

@@ -16,7 +16,6 @@ struct CaseScope {
     std::size_t baseline_bytes;
     std::size_t baseline_units;
     std::new_handler previous_new_handler;
-    bool previous_log_creation;
 };
 
 const char *reportPath();

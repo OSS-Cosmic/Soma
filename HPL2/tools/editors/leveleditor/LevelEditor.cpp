@@ -155,14 +155,14 @@ cLevelEditor::~cLevelEditor() {
   // half-destroyed editor (its dtor joins the listener + worker threads, and
   // error-fulfils any parked deferred capture promises).
   if (mpMCPServer) {
-    hplDelete(mpMCPServer);
+    delete mpMCPServer;
     mpMCPServer = NULL;
   }
 
   // Then the camera capture (frees its headless viewport/camera/GPU resources;
   // the scene is still alive here — it is torn down later in ~iEditorBase).
   if (mpCameraCapture) {
-    hplDelete(mpCameraCapture);
+    delete mpCameraCapture;
     mpCameraCapture = NULL;
   }
 
@@ -242,7 +242,7 @@ void cLevelEditor::TeardownScope(bool abSave, bool abRestoreUI) {
   if (mpWindowHierarchy)
     mpWindowHierarchy->CloseScopeUI();
 
-  hplDelete(mpScopedSession);
+  delete mpScopedSession;
   mpScopedSession = NULL;
   mlScopedEntityID = -1;
 
@@ -361,10 +361,10 @@ void cLevelEditor::DoEnterEntFileScope(int alEntityID) {
   // model's world transform (so their icons / pick volumes overlay it in the
   // map viewport).
   cLevelEditorEntFileSession *pSession =
-      hplNew(cLevelEditorEntFileSession, (this, sFile));
+      new cLevelEditorEntFileSession(this, sFile);
   pSession->SetMountMatrix(pEnt->GetWorldMatrix());
   if (pSession->Load() == false) {
-    hplDelete(pSession);
+    delete pSession;
     ShowMessageBox(_W("Edit Contents"),
                    _W("Could not load this entity's .ent file for editing. See "
                       "the log for details."),
@@ -598,14 +598,13 @@ void cLevelEditor::OnPostSave() {
 
 void cLevelEditor::RestartMCPServer() {
   if (mpMCPServer) {
-    hplDelete(mpMCPServer);
+    delete mpMCPServer;
     mpMCPServer = NULL;
   }
   if (mbMCPEnabled) {
-    mpMCPServer = hplNew(cLevelEditorMCPServer,
-                         (this, "127.0.0.1", mlMCPPort, msMCPToken));
+    mpMCPServer = new cLevelEditorMCPServer(this, "127.0.0.1", mlMCPPort, msMCPToken);
     if (mpMCPServer->Start() == false) {
-      hplDelete(mpMCPServer);
+      delete mpMCPServer;
       mpMCPServer = NULL;
     }
   }
@@ -787,8 +786,7 @@ bool cLevelEditor::MainMenu_ItemClick(iWidget *apWidget,
                                             lstSubEntityIDs);
         // Active world so an un-compound while scoped hits the session world,
         // not the map.
-        AddAction(hplNew(cEditorActionCompoundObjectRemoveEntities,
-                         (GetActiveEditorWorld(), lstSubEntityIDs)));
+        AddAction(new cEditorActionCompoundObjectRemoveEntities(GetActiveEditorWorld(), lstSubEntityIDs));
       } else
         AddAction(pEditMode->CreateCompoundObjectAction());
     }
@@ -837,7 +835,7 @@ bool cLevelEditor::MainMenu_ItemClick(iWidget *apWidget,
   ///////////////////////////////////////////////
   // Menu Item "Edit.Group Window"
   else if (apWidget == mpMainMenuGroup) {
-    mpWindowGroup = hplNew(cLevelEditorWindowGroup, (this));
+    mpWindowGroup = new cLevelEditorWindowGroup(this);
     mpWindowGroup->Init();
     mpWindowGroup->SetActive(true);
     AddWindow(mpWindowGroup);
@@ -845,7 +843,7 @@ bool cLevelEditor::MainMenu_ItemClick(iWidget *apWidget,
   ///////////////////////////////////////////////
   // Menu Item "Edit.Level settings"
   else if (apWidget == mpMainMenuLevelSettings) {
-    iEditorWindow *pWindow = hplNew(cLevelEditorWindowLevelSettings, (this));
+    iEditorWindow *pWindow = new cLevelEditorWindowLevelSettings(this);
     pWindow->Init();
     pWindow->SetActive(true);
     AddWindow(pWindow);
@@ -853,7 +851,7 @@ bool cLevelEditor::MainMenu_ItemClick(iWidget *apWidget,
   ///////////////////////////////////////////////
   // Menu Item "Edit.Options"
   else if (apWidget == mpMainMenuOptions) {
-    mpWindowOptions = hplNew(cEditorWindowOptions, (this));
+    mpWindowOptions = new cEditorWindowOptions(this);
     mpWindowOptions->Init();
     mpWindowOptions->SetActive(true);
     AddWindow(mpWindowOptions);
@@ -879,13 +877,13 @@ kGuiCallbackDeclaredFuncEnd(cLevelEditor, MainMenu_UndoRedo);
 //--------------------------------------------------------------------
 
 iEditorWorld *cLevelEditor::CreateSpecificWorld() {
-  return hplNew(cLevelEditorWorld, (this));
+  return new cLevelEditorWorld(this);
 }
 
 //--------------------------------------------------------------------
 
 iEditorWindowEditModeSidebar *cLevelEditor::CreateSpecificEditModeSidebar() {
-  return hplNew(iEditorWindowEditModeSidebar, (this, true));
+  return new iEditorWindowEditModeSidebar(this, true);
 }
 
 //--------------------------------------------------------------------
@@ -1070,19 +1068,19 @@ void cLevelEditor::OnInit() {
   else
     mpEngine->GetPhysics()->LoadSurfaceData("materials.cfg");
 
-  AddEditMode(hplNew(cEditorEditModeSelect, (this, mpEditorWorld)));
-  AddEditMode(hplNew(cEditorEditModeLights, (this, mpEditorWorld)));
-  AddEditMode(hplNew(cEditorEditModeBillboards, (this, mpEditorWorld)));
-  AddEditMode(hplNew(cEditorEditModeParticleSystems, (this, mpEditorWorld)));
-  AddEditMode(hplNew(cEditorEditModeSounds, (this, mpEditorWorld)));
-  AddEditMode(hplNew(cEditorEditModeStaticObjects, (this, mpEditorWorld)));
-  AddEditMode(hplNew(cEditorEditModeEntities, (this, mpEditorWorld)));
-  AddEditMode(hplNew(cEditorEditModeAreas, (this, mpEditorWorld)));
-  AddEditMode(hplNew(cEditorEditModePrimitives, (this, mpEditorWorld)));
-  AddEditMode(hplNew(cEditorEditModeDecals, (this, mpEditorWorld)));
-  AddEditMode(hplNew(cEditorEditModeFogAreas, (this, mpEditorWorld)));
-  AddEditMode(hplNew(cEditorEditModeLightExclude, (this, mpEditorWorld)));
-  AddEditMode(hplNew(cEditorEditModeCombine, (this)));
+  AddEditMode(new cEditorEditModeSelect(this, mpEditorWorld));
+  AddEditMode(new cEditorEditModeLights(this, mpEditorWorld));
+  AddEditMode(new cEditorEditModeBillboards(this, mpEditorWorld));
+  AddEditMode(new cEditorEditModeParticleSystems(this, mpEditorWorld));
+  AddEditMode(new cEditorEditModeSounds(this, mpEditorWorld));
+  AddEditMode(new cEditorEditModeStaticObjects(this, mpEditorWorld));
+  AddEditMode(new cEditorEditModeEntities(this, mpEditorWorld));
+  AddEditMode(new cEditorEditModeAreas(this, mpEditorWorld));
+  AddEditMode(new cEditorEditModePrimitives(this, mpEditorWorld));
+  AddEditMode(new cEditorEditModeDecals(this, mpEditorWorld));
+  AddEditMode(new cEditorEditModeFogAreas(this, mpEditorWorld));
+  AddEditMode(new cEditorEditModeLightExclude(this, mpEditorWorld));
+  AddEditMode(new cEditorEditModeCombine(this));
 
   //////////////////////////////////////////////////
   // Live file-watch tuning. The watcher itself is created with the world; here
@@ -1106,7 +1104,7 @@ void cLevelEditor::OnInit() {
   // Off-screen virtual-camera capture backing the MCP 'capture_view' tool.
   // Independent of whether the server is currently running (it is only used
   // when a capture is requested).
-  mpCameraCapture = hplNew(cLevelEditorCameraCapture, (this));
+  mpCameraCapture = new cLevelEditorCameraCapture(this);
 }
 
 //--------------------------------------------------------------------
@@ -1151,7 +1149,7 @@ void cLevelEditor::OnInitLayout() {
   // on.
   float fToolbarB =
       mpMainMenu->GetSize().y + 2 + mpEditModeSidebar->GetSize().y + 2;
-  mpWindowHierarchy = hplNew(cLevelEditorWindowHierarchy, (this, fToolbarB));
+  mpWindowHierarchy = new cLevelEditorWindowHierarchy(this, fToolbarB);
   mpWindowHierarchy->Init();
   AddWindow(mpWindowHierarchy);
   mpWindowHierarchy->SetPosition(cVector3f(0, fToolbarB, 1));
@@ -1324,7 +1322,7 @@ void cLevelEditor::OnLoadConfig() {
   // and stuff like log filename (this is done pre engine creation)
   tWString sConfigFile = GetHomeDir() + _W("LevelEditor.cfg");
 
-  mpLocalConfig = hplNew(cConfigFile, (sConfigFile));
+  mpLocalConfig = new cConfigFile(sConfigFile);
   mpLocalConfig->Load();
 
   SetSettingValue("ScreenWidth",
@@ -1508,7 +1506,7 @@ void cLevelEditor::OnSaveConfig() {
   }
 
   mpLocalConfig->Save();
-  hplDelete(mpLocalConfig);
+  delete mpLocalConfig;
 }
 
 //--------------------------------------------------------------------

@@ -1,5 +1,0 @@
-<EntDelta Version="1" Target="entities/lamp/candle_floor/candle_floor_small.ent">
-    <Modify Category="Entities" ID="9" Name="PointLight_1">
-        <SetAttr CastShadows="true" ShadowResolution="Low" WorldPos="0 0.251600 0" />
-    </Modify>
-</EntDelta>

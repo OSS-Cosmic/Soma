@@ -37,7 +37,7 @@ cEntityWrapperTypeLightExclude::cEntityWrapperTypeLightExclude() : iEntityWrappe
 
 iEntityWrapperData* cEntityWrapperTypeLightExclude::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataLightExclude, (this));
+	return new cEntityWrapperDataLightExclude(this);
 }
 
 //------------------------------------------------------------------------------
@@ -48,7 +48,7 @@ cEntityWrapperDataLightExclude::cEntityWrapperDataLightExclude(iEntityWrapperTyp
 
 iEntityWrapper* cEntityWrapperDataLightExclude::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperLightExclude,(this));
+	return new cEntityWrapperLightExclude(this);
 }
 
 //------------------------------------------------------------------------------
@@ -173,12 +173,12 @@ void cEntityWrapperLightExclude::SyncBox()
 
 cEditorWindowEntityEditBox* cEntityWrapperLightExclude::CreateEditBox(cEditorEditModeSelect* apEditMode)
 {
-	return hplNew(cEditorWindowEntityEditBoxLightExclude,(apEditMode,this));
+	return new cEditorWindowEntityEditBoxLightExclude(apEditMode,this);
 }
 
 cEntityIcon* cEntityWrapperLightExclude::CreateIcon()
 {
-	return hplNew(cEntityIcon, (this, "LightExclude"));
+	return new cEntityIcon(this, "LightExclude");
 }
 
 //------------------------------------------------------------------------------

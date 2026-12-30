@@ -85,7 +85,7 @@ namespace hpl {
 
 	iPhysicsWorld* cPhysics::CreateWorld(bool abAddSurfaceData)
 	{
-		iPhysicsWorld * pWorld = hplNew( cPhysicsWorldNewton, () );
+		iPhysicsWorld * pWorld = new cPhysicsWorldNewton();
 		mlstWorlds.push_back(pWorld);
 
 		if(abAddSurfaceData)
@@ -125,7 +125,7 @@ namespace hpl {
 
 	cSurfaceData *cPhysics::CreateSurfaceData(const tString& asName)
 	{
-		cSurfaceData *pData = hplNew( cSurfaceData, (asName, this,mpResources) );
+		cSurfaceData *pData = new cSurfaceData(asName, this,mpResources);
 
 		m_mapSurfaceData.insert(tSurfaceDataMap::value_type(asName, pData));
 

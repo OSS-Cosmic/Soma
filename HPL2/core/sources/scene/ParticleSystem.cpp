@@ -79,7 +79,7 @@ namespace hpl {
 			return NULL;
 		}
 
-		cParticleSystem *pPS = hplNew( cParticleSystem, (asName,this,mpResources,mpGraphics) );
+		cParticleSystem *pPS = new cParticleSystem(asName,this,mpResources,mpGraphics);
 		
 		for(size_t i=0; i<mvEmitterData.size(); ++i)
 		{
@@ -125,7 +125,7 @@ namespace hpl {
 			if(tString(pElem->Value())!="ParticleEmitter")
 				continue;
 
-			cParticleEmitterData_UserData *pPE = hplNew( cParticleEmitterData_UserData,("",	mpResources,mpGraphics) );
+			cParticleEmitterData_UserData *pPE = new cParticleEmitterData_UserData("",	mpResources,mpGraphics);
 			pPE->LoadFromElement(pElem, lVersion);
 
 			mvEmitterData.push_back(pPE);
@@ -189,7 +189,7 @@ namespace hpl {
 		if(mpConnectedLight) mpConnectedLight->RemoveParticleSystem(this);
 		for(size_t i=0; i< mvEmitters.size(); ++i)
 		{
-			hplDelete(mvEmitters[i]);
+			delete mvEmitters[i];
 		}
 		if(mpParticleManager) mpParticleManager->Destroy(mpData);
 	}

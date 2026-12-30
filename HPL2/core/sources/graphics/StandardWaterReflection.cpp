@@ -272,9 +272,13 @@ cStandardWaterReflection::Sample cStandardWaterReflection::RecordSurface(
   } captureGuard{&m_impl->capturing};
 
   RIProgram::DescriptorBinding reflectedFrame;
+  // PrepareFrame takes an sRGB clear colour; the sky colour is linear.
+  const cColor sky = world->GetSkyBoxRenderColor();
   if (!m_impl->environment->PrepareFrame(
           frame, &rf, width, height, 0, world, visibleFogAreas,
-          world->GetSkyBoxRenderColor(), &reflectedFrame))
+          cColor(linearToSRGB(sky.r), linearToSRGB(sky.g), linearToSRGB(sky.b),
+                 sky.a),
+          &reflectedFrame))
     return no;
   std::vector<RIProgram::DescriptorBinding> b = {reflectedFrame, *fogBinding};
   for (auto &x : b)

@@ -753,7 +753,7 @@ namespace hpl {
 		
 		/////////////////////////
 		// Create the mesh
-		cMesh *pMesh = hplNew( cMesh, (asName, _W(""), apResources->GetMaterialManager(), apResources->GetAnimationManager()) );
+		cMesh *pMesh = new cMesh(asName, _W(""), apResources->GetMaterialManager(), apResources->GetAnimationManager());
 		pMesh->AddReference(); // hand-built mesh: take the one owning reference the entity drops
 
 		cSubMesh *pSubMesh = pMesh->CreateSubMesh("Main");

@@ -21,7 +21,6 @@
 #define HPL_WIDGET_COMBO_BOX_H
 
 #include "gui/Widget.h"
-#include "gui/WidgetSlider.h"
 #include "gui/WidgetBaseClasses.h"
 
 

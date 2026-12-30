@@ -9,23 +9,23 @@
 
 #include "graphics/Renderer.h"
 #include "graphics/RenderList.h"
-#include "graphics/RIProgram.h"
 #include "graphics/RISegmentAlloc.h"
 #include "graphics/RISharedPointer.h"
 #include "graphics/RITypes.h"
 #include "graphics/StandardLightData.h"
-#include "graphics/StandardParticlePass.h"
-#include "graphics/StandardHiZPass.h"
-#include "graphics/StandardRadianceCascades.h"
 #include "graphics/StandardShadowCullPass.h"
-#include "graphics/StandardHaloPass.h"
-#include "graphics/StandardWaterPass.h"
 #include "graphics/VisibilityWatch.h"
 #include <memory>
 #include <unordered_map>
 #include <vector>
 
 namespace hpl {
+class RIProgram;
+class cStandardParticlePass;
+class cStandardHiZPass;
+class cStandardRadianceCascades;
+class cStandardHaloPass;
+class cStandardWaterPass;
 class cStandardEnvironmentPass;
 class cStandardDecalPass;
 class cStandardTranslucentPass;

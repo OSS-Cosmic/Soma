@@ -114,8 +114,8 @@ namespace hpl {
 	cBillboard::~cBillboard()
 	{
 		// mpMaterial (SharedResourceHandle) releases its reference automatically.
-		if(mpVtxBuffer) hplDelete(mpVtxBuffer);
-		if(mpHaloSourceBV) hplDelete(mpHaloSourceBV);
+		if(mpVtxBuffer) delete mpVtxBuffer;
+		if(mpHaloSourceBV) delete mpHaloSourceBV;
 	}
 
 	//-----------------------------------------------------------------------
@@ -425,14 +425,14 @@ namespace hpl {
 			SetHaloAlpha(0);
 
 			//Create source bv
-			if(mpHaloSourceBV == NULL) mpHaloSourceBV = hplNew(cBoundingVolume, ());
+			if(mpHaloSourceBV == NULL) mpHaloSourceBV = new cBoundingVolume();
 		}
 		else
 		{
 			//Delete source bv
 			if(mpHaloSourceBV)
 			{
-				hplDelete(mpHaloSourceBV);
+				delete mpHaloSourceBV;
 				mpHaloSourceBV = NULL;
 			}
 		}

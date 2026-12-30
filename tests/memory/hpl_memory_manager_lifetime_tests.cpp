@@ -30,13 +30,13 @@ Stats stats() {
 
 template <typename T> struct ScalarCleanup {
     T *object;
-    ~ScalarCleanup() { if (object) hplDelete(object); }
+    ~ScalarCleanup() { if (object) delete object; }
     void release() { object = nullptr; }
 };
 
 template <typename T> struct ArrayCleanup {
     T *objects;
-    ~ArrayCleanup() { if (objects) hplDeleteArray(objects); }
+    ~ArrayCleanup() { if (objects) delete[] objects; }
     void release() { objects = nullptr; }
 };
 
@@ -142,13 +142,13 @@ struct SingleEvaluation {
 void testSmartAndStlLifetimes(int *utest_result) {
     const Stats before = stats();
     {
-        std::unique_ptr<Plain> object(hplNew(Plain, (41)));
+        std::unique_ptr<Plain> object(new Plain(41));
         if (!expect(utest_result, object && hpl::cMemoryManager::IsValid(object.get()) && object->value == 41,
-                    "hplNew was not owned by ordinary unique_ptr deleter")) return;
+                    "new was not owned by ordinary unique_ptr deleter")) return;
         const Stats held = stats();
         if (!expect(utest_result, held.bytes > before.bytes && held.units == before.units + 1, "unique_ptr allocation was not tracked")) return;
     }
-    if (!expectSame(utest_result, stats(), before, "unique_ptr deletion did not release hplNew allocation")) return;
+    if (!expectSame(utest_result, stats(), before, "unique_ptr deletion did not release its allocation")) return;
 
     {
         auto object = std::make_unique<Plain>(9);
@@ -171,19 +171,19 @@ void testArraysAndAlignment(int *utest_result) {
     Counted::live = 0;
     Counted::destroyed = 0;
     {
-        ArrayCleanup<Counted> cleanup{hplNewArray(Counted, 4)};
+        ArrayCleanup<Counted> cleanup{new Counted[4]};
         if (!expect(utest_result, cleanup.objects && Counted::live == 4, "nontrivial array construction failed")) return;
-        hplDeleteArray(cleanup.objects); cleanup.release();
+        delete[] cleanup.objects; cleanup.release();
         if (!expect(utest_result, Counted::live == 0 && Counted::destroyed == 4, "array destruction was not complete")) return;
     }
     if (!expectSame(utest_result, stats(), before, "nontrivial array allocation leaked")) return;
 
     Ordered::next = 0;
     Ordered::destroyed = 0;
-    ArrayCleanup<Ordered> orderedCleanup{hplNewArray(Ordered, 4)};
+    ArrayCleanup<Ordered> orderedCleanup{new Ordered[4]};
     Ordered *ordered = orderedCleanup.objects;
     if (!expect(utest_result, ordered != nullptr, "ordered array construction failed")) return;
-    hplDeleteArray(ordered);
+    delete[] ordered;
     orderedCleanup.release();
     if (!expect(utest_result, Ordered::destroyed == 4 && Ordered::order[0] == 3 && Ordered::order[1] == 2 &&
                 Ordered::order[2] == 1 && Ordered::order[3] == 0,
@@ -192,14 +192,14 @@ void testArraysAndAlignment(int *utest_result) {
 
     Aligned::live = 0;
     {
-        ScalarCleanup<Aligned> objectCleanup{hplNew(Aligned, ())};
-        ArrayCleanup<Aligned> objectsCleanup{hplNewArray(Aligned, 3)};
+        ScalarCleanup<Aligned> objectCleanup{new Aligned()};
+        ArrayCleanup<Aligned> objectsCleanup{new Aligned[3]};
         Aligned *object = objectCleanup.object; Aligned *objects = objectsCleanup.objects;
         if (!expect(utest_result, object && objects && reinterpret_cast<std::uintptr_t>(object) % alignof(Aligned) == 0 &&
                     reinterpret_cast<std::uintptr_t>(objects) % alignof(Aligned) == 0,
                 "over-aligned scalar or array was misaligned")) return;
         if (!expect(utest_result, Aligned::live == 4, "over-aligned construction count was wrong")) return;
-        objectsCleanup.release(); hplDeleteArray(objects); objectCleanup.release(); hplDelete(object);
+        objectsCleanup.release(); delete[] objects; objectCleanup.release(); delete object;
         if (!expect(utest_result, Aligned::live == 0, "over-aligned destruction was incomplete")) return;
     }
     expectSame(utest_result, stats(), before, "over-aligned allocation leaked");
@@ -210,7 +210,7 @@ void testFailuresAndPlacement(int *utest_result) {
     const Stats before = stats();
     bool scalarThrew = false;
     try {
-        (void)hplNew(Throwing, (7));
+        (void)new Throwing(7);
     } catch (int value) {
         scalarThrew = value == 19;
     }
@@ -221,7 +221,7 @@ void testFailuresAndPlacement(int *utest_result) {
     ThrowingArray::destroyed = 0;
     bool arrayThrew = false;
     try {
-        (void)hplNewArray(ThrowingArray, 8);
+        (void)new ThrowingArray[8];
     } catch (int value) {
         arrayThrew = value == 23;
     }
@@ -253,14 +253,14 @@ void testVirtualAndClassSpecificDelete(int *utest_result) {
     const Stats before = stats();
     VirtualTarget::destroyed = 0;
     {
-        ScalarCleanup<VirtualTarget> cleanup{hplNew(VirtualTarget, ())};
+        ScalarCleanup<VirtualTarget> cleanup{new VirtualTarget()};
         VirtualTarget *derived = cleanup.object;
         if (!expect(utest_result, derived != nullptr, "virtual target allocation failed")) return;
         VirtualBase *base = derived;
         if (!expect(utest_result, reinterpret_cast<void *>(base) != reinterpret_cast<void *>(derived),
                 "test did not produce a nonzero-adjusted base")) return;
         cleanup.release();
-        hplDelete(base);
+        delete base;
         if (!expect(utest_result, VirtualTarget::destroyed == 1, "virtual deletion through adjusted base failed")) return;
     }
     if (!expectSame(utest_result, stats(), before, "virtual deletion leaked its allocation")) return;
@@ -268,11 +268,11 @@ void testVirtualAndClassSpecificDelete(int *utest_result) {
     PoolOwned::allocated = 0;
     PoolOwned::released = 0;
     {
-        ScalarCleanup<PoolOwned> cleanup{hplNew(PoolOwned, ())}; PoolOwned *object = cleanup.object;
+        ScalarCleanup<PoolOwned> cleanup{new PoolOwned()}; PoolOwned *object = cleanup.object;
         if (!expect(utest_result, PoolOwned::allocated == 1 && stats().bytes == before.bytes && stats().units == before.units,
                 "class-specific pool allocation was incorrectly tracked")) return;
         cleanup.release();
-        hplDelete(object);
+        delete object;
         if (!expect(utest_result, PoolOwned::released == 1, "class-specific delete ownership was not preserved")) return;
     }
     expectSame(utest_result, stats(), before, "class-specific pool delete changed tracker state");
@@ -282,18 +282,18 @@ void testSingleEvaluation(int *utest_result) {
     CounterReset counters;
     const Stats before = stats();
     int constructorEvaluations = 0;
-    ScalarCleanup<SingleEvaluation> objectCleanup{hplNew(SingleEvaluation, (++constructorEvaluations))};
+    ScalarCleanup<SingleEvaluation> objectCleanup{new SingleEvaluation(++constructorEvaluations)};
     SingleEvaluation *object = objectCleanup.object;
-    if (!expect(utest_result, constructorEvaluations == 1 && object && object->value == 1, "hplNew constructor operand was evaluated more than once")) return;
+    if (!expect(utest_result, constructorEvaluations == 1 && object && object->value == 1, "new constructor operand was evaluated more than once")) return;
     objectCleanup.release();
-    hplDelete(object);
+    delete object;
 
     int countEvaluations = 0;
-    ArrayCleanup<Counted> objectsCleanup{hplNewArray(Counted, ++countEvaluations)};
+    ArrayCleanup<Counted> objectsCleanup{new Counted[++countEvaluations]};
     Counted *objects = objectsCleanup.objects;
-    if (!expect(utest_result, countEvaluations == 1 && objects && Counted::live == 1, "hplNewArray count was evaluated more than once")) return;
+    if (!expect(utest_result, countEvaluations == 1 && objects && Counted::live == 1, "new[] count was evaluated more than once")) return;
     objectsCleanup.release();
-    hplDeleteArray(objects);
+    delete[] objects;
     expectSame(utest_result, stats(), before, "single-evaluation lifetime test leaked");
 }
 

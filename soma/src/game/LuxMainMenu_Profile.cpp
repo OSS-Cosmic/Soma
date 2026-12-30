@@ -291,7 +291,7 @@ void cLuxMainMenu_Profile::AddProfilesInListBox()
 	tWStringListIt it = lstFolders.begin();
 	for(; it != lstFolders.end(); ++it)
 	{
-		cLuxGameProfile* pProfile = hplNew(cLuxGameProfile, ());
+		cLuxGameProfile* pProfile = new cLuxGameProfile();
 		pProfile->msName = *it;
 		pProfile->mCreationDate = cPlatform::FileCreationDate(Interface<cLuxBase>::Get()->msBaseSavePath+pProfile->msName);
 		//Log("%s: %d:%d:%d %d/%d-%d\n",cString::To8Char(combo.msFolder).c_str(), 

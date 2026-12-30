@@ -172,7 +172,7 @@ namespace hpl {
 		if(mlIrisCount == alCount) return;
 		mlIrisCount = alCount;
 
-		hplDelete(mpVtxBuffer);
+		delete mpVtxBuffer;
 		mpVtxBuffer = new cVertexBuffer(eVertexBufferType_Hardware,eVertexBufferDrawType_Tri, eVertexBufferUsageType_Dynamic,alCount*4,alCount*6);
 		mpVtxBuffer->CreateElementArray(eVertexBufferElement_Position,eVertexBufferElementFormat_Float,4);
 		mpVtxBuffer->CreateElementArray(eVertexBufferElement_Normal,eVertexBufferElementFormat_Float,3);
@@ -282,7 +282,7 @@ namespace hpl {
 		mvTypes[eLensFlareType_AnamorphicFlare].mvSize = cVector2f(0.25f, 0.0625f);
 		for(int i=0; i<eLensFlareType_LastEnum; ++i)
 		{
-			mvParts[i] = hplNew(cLensFlarePart, (this, (eLensFlareType)i, apResources, apGraphics));
+			mvParts[i] = new cLensFlarePart(this, (eLensFlareType)i, apResources, apGraphics);
 			AddChild(mvParts[i]);
 		}
 		UpdateSource();
@@ -293,7 +293,7 @@ namespace hpl {
 		for(cLensFlarePart *pPart : mvParts)
 		{
 			RemoveChild(pPart);
-			hplDelete(pPart);
+			delete pPart;
 		}
 	}
 

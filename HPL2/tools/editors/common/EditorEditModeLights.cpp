@@ -59,7 +59,7 @@ cEditorEditModeLights::~cEditorEditModeLights()
 	for(int i=0;i<(int)mvShapeCreators.size();++i)
 	{
 		if(mvShapeCreators[i])
-			hplDelete(mvShapeCreators[i]);
+			delete mvShapeCreators[i];
 	}
 	mvShapeCreators.clear();
 }
@@ -155,7 +155,7 @@ void cEditorEditModeLights::OnSetSubType(int alX)
 
 iEditorWindow* cEditorEditModeLights::CreateSpecificWindow()
 {
-	return hplNew(cEditorWindowLights,(this));
+	return new cEditorWindowLights(this);
 }
 
 //-----------------------------------------------------------------
@@ -164,28 +164,28 @@ void cEditorEditModeLights::CreateTypes()
 {
 	// One type per shape, indexed by eEditorEntityLightType: a light carries its
 	// retail values and its ray-traced overrides on the same object.
-	mvTypes.push_back(hplNew(cEntityWrapperTypeLightPoint,()));
-	mvShapeCreators.push_back(hplNew(cSphereCreator,(this)));
+	mvTypes.push_back(new cEntityWrapperTypeLightPoint());
+	mvShapeCreators.push_back(new cSphereCreator(this));
 
-	mvTypes.push_back(hplNew(cEntityWrapperTypeLightSpot,()));
+	mvTypes.push_back(new cEntityWrapperTypeLightSpot());
 	mvShapeCreators.push_back(NULL);
 
-	mvTypes.push_back(hplNew(cEntityWrapperTypeLightArea,()));
+	mvTypes.push_back(new cEntityWrapperTypeLightArea());
 	mvShapeCreators.push_back(NULL);
 
-	mvTypes.push_back(hplNew(cEntityWrapperTypeLightBox,()));
-	mvShapeCreators.push_back(hplNew(cBoxCreator,(this)));
+	mvTypes.push_back(new cEntityWrapperTypeLightBox());
+	mvShapeCreators.push_back(new cBoxCreator(this));
 
-	mvTypes.push_back(hplNew(cEntityWrapperTypeLightDirectional,()));
+	mvTypes.push_back(new cEntityWrapperTypeLightDirectional());
 	mvShapeCreators.push_back(NULL);
 
-	mvTypes.push_back(hplNew(cEntityWrapperTypeLightCylinder,()));
+	mvTypes.push_back(new cEntityWrapperTypeLightCylinder());
 	mvShapeCreators.push_back(NULL);
 
-	mvTypes.push_back(hplNew(cEntityWrapperTypeLightBoxEmitter,()));
+	mvTypes.push_back(new cEntityWrapperTypeLightBoxEmitter());
 	mvShapeCreators.push_back(NULL);
 
-	mvTypes.push_back(hplNew(cEntityWrapperTypeLightBaked,()));
+	mvTypes.push_back(new cEntityWrapperTypeLightBaked());
 	mvShapeCreators.push_back(NULL);
 }
 

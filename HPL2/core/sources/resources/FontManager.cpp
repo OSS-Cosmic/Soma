@@ -74,7 +74,7 @@ namespace hpl {
 
 		if(pFont==NULL && sPath!=_W(""))
 		{
-			pFont = hplNew(cSDLFontData, (asNewName));
+			pFont = new cSDLFontData(asNewName);
 			pFont->SetUp(mpResources,mpGui);
 			
 			tString sExt = cString::ToLowerCase(cString::GetFileExt(asName));
@@ -83,7 +83,7 @@ namespace hpl {
 			if(sExt == "ttf")
 			{
 				if(pFont->CreateFromFontFile(sPath,alSize,alFirstChar,alLastChar)==false){
-					hplDelete(pFont);
+					delete pFont;
 					EndLoad();
 					return {};
 				}
@@ -92,7 +92,7 @@ namespace hpl {
 			else if(sExt == "fnt")
 			{
 				if(pFont->CreateFromBitmapFile(sPath)==false){
-					hplDelete(pFont);
+					delete pFont;
 					EndLoad();
 					return {};
 				}
@@ -100,7 +100,7 @@ namespace hpl {
 			else
 			{
 				HPL_Error("Resources", false, "Font '%s' has an unkown extension!",asName.c_str());
-				hplDelete(pFont);
+				delete pFont;
 				EndLoad();
 				return {};
 			}

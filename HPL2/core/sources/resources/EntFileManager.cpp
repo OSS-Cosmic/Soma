@@ -39,12 +39,12 @@ namespace hpl {
 	
 	cEntFile::cEntFile(const tString& asName, const tWString& asFullPath, cResources *apResources) : iResourceBase(asName, asFullPath, 0)
 	{
-		mpXmlDoc = hplNew( tinyxml2::XMLDocument, () );
+		mpXmlDoc = new tinyxml2::XMLDocument();
 		mpResources = apResources;
 	}
 	cEntFile::~cEntFile()
 	{
-		hplDelete(mpXmlDoc);
+		delete mpXmlDoc;
 	}
 
 	bool cEntFile::CreateFromFile()
@@ -129,11 +129,11 @@ namespace hpl {
 
 		if(pEntFile==NULL && sPath!=_W(""))
 		{
-			pEntFile = hplNew(cEntFile, (asNewName, sPath.c_str(), mpResources));
+			pEntFile = new cEntFile(asNewName, sPath.c_str(), mpResources);
 			if(pEntFile->CreateFromFile()==false)
 			{
 				HPL_Error("Resources", false, "Couldn't load entity file '%s'!",cString::To8Char(sPath).c_str());
-				hplDelete(pEntFile);
+				delete pEntFile;
 
 				EndLoad();
 				return {};

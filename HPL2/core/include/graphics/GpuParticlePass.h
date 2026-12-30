@@ -1,14 +1,17 @@
 #pragma once
 
-#include "graphics/Graphics.h"
 #include "graphics/RIProgram.h"
-#include "graphics/RITextureView.h"
 
 #include <cstdint>
 #include <memory>
+#include <vector>
+
+struct RICmd;
+struct RITextureView;
 
 namespace hpl {
 
+class cGraphics;
 class cResources;
 
 // The three GPU particle compute pipelines, in one place.

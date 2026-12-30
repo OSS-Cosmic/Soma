@@ -93,6 +93,14 @@ float4 rcUnpack(uint2 h)
     return v*v;
 }
 
+// Color, quality and known share of a merged record (RcTypes.h rcMergedEncode).
+uint2 rcPackMerged(float3 color,float quality,float known)
+{
+    uint2 h = rcPack(float4(color,0));
+    return uint2(h.x,(h.y & 65535u) | (rcMergedEncode(quality,known) << 16));
+}
+uint rcMergedBits(uint2 h) { return h.y >> 16; }
+
 float4 rcReadIrradiance(uint slot,float2 uv)
 {
     float2 grid = clamp(uv*4-0.5f,0.0f,3.0f);

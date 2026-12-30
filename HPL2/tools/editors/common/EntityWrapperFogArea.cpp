@@ -75,7 +75,7 @@ cEntityWrapperTypeFogArea::cEntityWrapperTypeFogArea() : iEntityWrapperType(eEdi
 
 iEntityWrapperData* cEntityWrapperTypeFogArea::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataFogArea, (this));
+	return new cEntityWrapperDataFogArea(this);
 }
 
 //------------------------------------------------------------------------------
@@ -96,7 +96,7 @@ cEntityWrapperDataFogArea::cEntityWrapperDataFogArea(iEntityWrapperType* apType)
 
 iEntityWrapper* cEntityWrapperDataFogArea::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperFogArea,(this));
+	return new cEntityWrapperFogArea(this);
 }
 
 //------------------------------------------------------------------------------
@@ -305,7 +305,7 @@ void cEntityWrapperFogArea::SetShownBacksideWhenOutside(bool abX)
 
 cEditorWindowEntityEditBox* cEntityWrapperFogArea::CreateEditBox(cEditorEditModeSelect* apEditMode)
 {
-	return hplNew(cEditorWindowEntityEditFogArea,(apEditMode,this));
+	return new cEditorWindowEntityEditFogArea(apEditMode,this);
 }
 
 //------------------------------------------------------------------------------
@@ -331,7 +331,7 @@ void cEntityWrapperFogArea::Draw(cEditorWindowViewport* apViewport, DebugDraw* a
 
 iEngineEntity* cEntityWrapperFogArea::CreateSpecificEngineEntity()
 {
-	return hplNew(cIconEntityFogArea,(this));
+	return new cIconEntityFogArea(this);
 }
 
 //------------------------------------------------------------------------------

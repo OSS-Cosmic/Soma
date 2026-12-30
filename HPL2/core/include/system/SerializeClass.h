@@ -117,7 +117,7 @@ namespace hpl {
 				{ \
 					extern cSerializeMemberField mvTempMemberFields[];\
 				} \
-				static iSerializable* _Create_##aClass(){ return hplNew( aClass,() );} \
+				static iSerializable* _Create_##aClass(){ return new aClass();} \
 				static cSerializeClass gSerializedClass_##aClass(#aClass, #aParent, SerializeNamespace_##aClass::mvTempMemberFields, sizeof(aClass), _Create_##aClass); \
 				const tString aClass::msSerialize_Name = #aClass; \
 				const tString aClass::msSerialize_ParentName = #aParent; \
@@ -132,7 +132,7 @@ namespace hpl {
 				{ \
 					extern cSerializeMemberField mvTempMemberFields[];\
 				} \
-				static iSerializable* _Create_##aClass(){ return hplNew( aClass,() );} \
+				static iSerializable* _Create_##aClass(){ return new aClass();} \
 				static cSerializeClass gSerializedClass_##aClass(#aClass, "", SerializeNamespace_##aClass::mvTempMemberFields, sizeof(aClass), _Create_##aClass); \
 				const tString aClass::msSerialize_Name = #aClass; \
 				const tString aClass::msSerialize_ParentName =""; \

@@ -52,12 +52,12 @@ cModelEditorWindowOutlineHelper::cModelEditorWindowOutlineHelper(cModelEditorWin
 {
 	mpCallbackObject = NULL;
 	mpCallback = NULL;
-	mpFilter = hplNew(cUIPickFilter,("OutlineHelper"));
+	mpFilter = new cUIPickFilter("OutlineHelper");
 }
 
 cModelEditorWindowOutlineHelper::~cModelEditorWindowOutlineHelper()
 {
-	hplDelete(mpFilter);
+	delete mpFilter;
 }
 
 //------------------------------------------------------------------------------------
@@ -583,7 +583,7 @@ bool cModelEditorWindowOutline::InputCallback(iWidget* apWidget, const cGuiMessa
 	else if(apWidget==mpButtonDetach)
 	{
 		if(pEnt) 
-			pAction = hplNew(cEditorActionEntityDetachChildren,(mpEditor->GetEditorWorld(), pEnt->GetParent()->GetID(), lstIDs));
+			pAction = new cEditorActionEntityDetachChildren(mpEditor->GetEditorWorld(), pEnt->GetParent()->GetID(), lstIDs);
 	}
 	else if(apWidget==mpButtonAttachParent)
 	{
@@ -610,12 +610,12 @@ bool cModelEditorWindowOutline::InputCallback(iWidget* apWidget, const cGuiMessa
 	else if(apWidget==mpButtonDetachParent)
 	{
 		pAction = pEnt->CreateSetPropertyActionInt(eJointInt_ParentID, -1);
-			//hplNew(cEditorActionJointAttachBody,(pEnt->GetID(), mpEditor->GetEditorWorld(), eEditorJointAttachedBody_Parent, -1));
+			//new cEditorActionJointAttachBody(pEnt->GetID(), mpEditor->GetEditorWorld(), eEditorJointAttachedBody_Parent, -1);
 	}
 	else if(apWidget==mpButtonDetachChild)
 	{
 		pAction = pEnt->CreateSetPropertyActionInt(eJointInt_ChildID, -1);
-		//pAction = hplNew(cEditorActionJointAttachBody,(pEnt->GetID(), mpEditor->GetEditorWorld(), eEditorJointAttachedBody_Child, -1));
+		//pAction = new cEditorActionJointAttachBody(pEnt->GetID(), mpEditor->GetEditorWorld(), eEditorJointAttachedBody_Child, -1);
 	}
 
 	if(bCreateHelper)
@@ -642,7 +642,7 @@ bool cModelEditorWindowOutline::AttachParentBodyCallback(iWidget* apWidget, cons
 		int lBodyID = -1;
 		if(mlstTempIDs.empty()==false) lBodyID = mlstTempIDs.front();
 		mpEditor->AddAction(pJoint->CreateSetPropertyActionInt(eJointInt_ParentID, lBodyID));
-		//mpEditor->AddAction(hplNew(cEditorActionJointAttachBody,(pJoint->GetID(), mpEditor->GetEditorWorld(), eEditorJointAttachedBody_Parent, lBodyID)));
+		//mpEditor->AddAction(new cEditorActionJointAttachBody(pJoint->GetID(), mpEditor->GetEditorWorld(), eEditorJointAttachedBody_Parent, lBodyID));
 	}
 	
 	return true;
@@ -673,7 +673,7 @@ bool cModelEditorWindowOutline::SetAttachmentsCallback(iWidget* apWidget, const 
 
 	if(pEnt)
 	{
-		mpEditor->AddAction(hplNew(cEditorActionEntityAttachChildren,(mpEditor->GetEditorWorld(), pEnt->GetID(), mlstTempIDs)));
+		mpEditor->AddAction(new cEditorActionEntityAttachChildren(mpEditor->GetEditorWorld(), pEnt->GetID(), mlstTempIDs));
 	}
 	return true;
 }
@@ -683,7 +683,7 @@ kGuiCallbackDeclaredFuncEnd(cModelEditorWindowOutline, SetAttachmentsCallback);
 
 cModelEditorWindowOutlineHelper* cModelEditorWindowOutline::CreateHelperWindow(tIntList& alstIDs, tGuiCallbackFunc apCallback, bool abMulti)
 {
-	cModelEditorWindowOutlineHelper* pHelper = hplNew(cModelEditorWindowOutlineHelper,(this, alstIDs) );
+	cModelEditorWindowOutlineHelper* pHelper = new cModelEditorWindowOutlineHelper(this, alstIDs);
 	pHelper->Init();
 	mpEditor->AddWindow(pHelper);
 	pHelper->SetCallback(this, apCallback);

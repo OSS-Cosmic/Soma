@@ -40,7 +40,7 @@ void cLuxAreaRopeLoader::Load(const tString &asName, int alID, bool abActive, co
 	cLuxMap *pMap = Interface<cLuxBase>::Get()->mpCurrentMapLoading;
 	if(pMap==NULL) return;
 	
-	cLuxRope *pRope = hplNew(cLuxRope, (asName, alID,pMap));
+	cLuxRope *pRope = new cLuxRope(asName, alID,pMap);
 
 
 	//////////////////////////
@@ -320,7 +320,7 @@ kEndSerialize()
 
 iLuxEntity* cLuxRope_SaveData::CreateEntity(cLuxMap *apMap)
 {
-	cLuxRope *pRope = hplNew(cLuxRope, (msName, mlID,apMap));
+	cLuxRope *pRope = new cLuxRope(msName, mlID,apMap);
 	apMap->AddEntity(pRope);
 
 	return pRope;
@@ -330,7 +330,7 @@ iLuxEntity* cLuxRope_SaveData::CreateEntity(cLuxMap *apMap)
 
 iLuxEntity_SaveData* cLuxRope::CreateSaveData()
 {
-	return hplNew(cLuxRope_SaveData, ());
+	return new cLuxRope_SaveData();
 }
 
 //-----------------------------------------------------------------------

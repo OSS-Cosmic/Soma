@@ -1,3 +1,4 @@
+#include <algorithm>
 // Shared world-space probe addressing, interval merge, visibility and BVH math.
 #include "../../soma/slang/RC/RcTypes.h"
 #include "graphics/RadianceCascadeQuality.h"
@@ -395,14 +396,47 @@ UTEST(StandardRadianceCascades, QualityLevelsNeverGetCheaperUpwards) {
   }
 }
 
-UTEST(StandardRadianceCascades, ProbeQualityEncodingFitsPackRange) {
-  // rcPack clamps channels at 16.
-  EXPECT_LE(rcEncodeQuality(kRcMergeCapMax), 16.0f);
-  EXPECT_NEAR(rcDecodeQuality(rcEncodeQuality(37.0f)), 37.0f, 1e-4f);
-  // Weight matches the old saturate(quality) semantics.
-  EXPECT_NEAR(rcQualityWeight(rcEncodeQuality(0.5f)), 0.5f, 1e-5f);
-  EXPECT_NEAR(rcQualityWeight(rcEncodeQuality(20.0f)), 1.0f, 1e-5f);
-  EXPECT_NEAR(rcQualityWeight(0.0f), 0.0f, 1e-6f);
+UTEST(StandardRadianceCascades, MergedRecordKeepsQualityAndKnownShare) {
+  for (float q : {0.05f, 0.5f, 1.0f, 8.0f, 37.0f, kRcMergeCapMax})
+    for (float known : {0.0f, 0.25f, 0.5f, 1.0f}) {
+      const uint bits = rcMergedEncode(q, known);
+      EXPECT_LE(bits, 0xffffu);
+      EXPECT_NEAR(rcMergedQuality(bits), q, 0.004f + 0.012f * q);
+      EXPECT_NEAR(rcMergedKnown(bits), known, 0.5f / 31.0f + 1e-5f);
+      EXPECT_NEAR(rcMergedWeight(bits), std::min(q, 1.0f) * known, 0.03f);
+    }
+  EXPECT_EQ(rcMergedWeight(rcMergedEncode(0.0f, 1.0f)), 0.0f);
+  EXPECT_EQ(rcMergedEncode(1000.0f, 2.0f), rcMergedEncode(kRcMergeCapMax, 1.0f));
+}
+
+UTEST(StandardRadianceCascades, UnfedCellForgetsDespiteRounding) {
+  // rcMergeProbes empties a cell under 0.05: decay must get there from any
+  // quality, not stick where a step rounds back to the same code.
+  float q = kRcMergeCapMax;
+  int frames = 0;
+  while (q >= 0.05f && frames < 1000) {
+    q = rcMergedQuality(rcMergedEncode(rcMergeHistory(q, kRcMergeCapMax), 1.0f));
+    ++frames;
+  }
+  EXPECT_LT(frames, 400);
+}
+
+UTEST(StandardRadianceCascades, UnknownFarLightIsNotDarkness) {
+  // Nothing beyond: a clear cell knows nothing, a blocked one everything.
+  EXPECT_NEAR(rcMergedShare(1.0f, 0.0f), 0.0f, 1e-6f);
+  EXPECT_NEAR(rcMergedShare(0.0f, 0.0f), 1.0f, 1e-6f);
+  EXPECT_NEAR(rcMergedShare(0.25f, 0.0f), 0.75f, 1e-6f);
+  // Farther probes filled: the record is what it always was.
+  EXPECT_NEAR(rcMergedShare(0.7f, 1.0f), 1.0f, 1e-6f);
+}
+
+UTEST(StandardRadianceCascades, OnlyUnusedProbesAreReplaced) {
+  for (uint stride : {2u, 4u, 8u}) {
+    // Never one registered this frame or the last; long unused ones first.
+    EXPECT_GT(rcEvictAge(kRcEvictPasses - 1u, stride), 1u);
+    EXPECT_GE(rcEvictAge(0u, stride), rcEvictAge(1u, stride));
+    EXPECT_LT(rcEvictAge(0u, stride), rcLifetime(stride));
+  }
 }
 
 UTEST(StandardRadianceCascades, BounceStrongestPlusPickIsUnbiased) {

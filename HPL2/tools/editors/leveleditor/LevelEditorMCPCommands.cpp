@@ -479,7 +479,7 @@ static void AddEntityXml(JValue& j, iEntityWrapper* e, JAlloc& a)
 
 	iEntityWrapperData* pData = e->CreateCopyData();
 	const bool bOk = (pData != NULL) && pData->Save(pRoot);
-	if(pData) hplDelete(pData);
+	if(pData) delete pData;
 
 	tinyxml2::XMLElement* pEl = pRoot->FirstChildElement();
 	if(bOk && pEl)
@@ -794,7 +794,7 @@ static iEditorAction* BuildCreateAction(cLevelEditor* pEditor, iEditorWorld* pWo
 				pFileProp = pType->GetPropByName(kFileProps[i]);
 			if(pFileProp==NULL || pFileProp->GetType()!=eVariableType_String)
 			{
-				hplDelete(pData);
+				delete pData;
 				asErr = "type '" + cString::To8Char(pType->GetName()) + "' does not take a 'file'";
 				return NULL;
 			}
@@ -811,7 +811,7 @@ static iEditorAction* BuildCreateAction(cLevelEditor* pEditor, iEditorWorld* pWo
 		{
 			if(ApplyPropToData(pType, pData, it->name.GetString(), &it->value, asErr)==false)
 			{
-				hplDelete(pData);
+				delete pData;
 				return NULL;
 			}
 		}
@@ -824,14 +824,14 @@ static iEditorAction* BuildCreateAction(cLevelEditor* pEditor, iEditorWorld* pWo
 	{
 		if(ValidatePlaneSpec(pEditor, pData, JHas(aSpec,"scale"), asErr)==false)
 		{
-			hplDelete(pData);
+			delete pData;
 			return NULL;
 		}
 	}
 
 	if(pData->PostCreateSetUp()==false)
 	{
-		hplDelete(pData);
+		delete pData;
 		asErr = "spec failed post-create validation for type '" + cString::To8Char(pType->GetName()) + "'";
 		return NULL;
 	}
@@ -842,7 +842,7 @@ static iEditorAction* BuildCreateAction(cLevelEditor* pEditor, iEditorWorld* pWo
 	pData->SetName(MakeUniqueName(pWorld, sBase, asetUsedNames));
 
 	if(apOutID) *apOutID = lNewID;
-	return hplNew(cEditorActionObjectCreate, (pWorld, pData));
+	return new cEditorActionObjectCreate(pWorld, pData);
 }
 
 //--------------------------------------------------------------------
@@ -887,12 +887,12 @@ struct cHeadlessEntWorld
 
 	explicit cHeadlessEntWorld(cLevelEditor* apEditor)
 	{
-		mpWorld = hplNew(cModelEditorWorld,(apEditor));
-		mpWorld->AddEntityType(hplNew(cEntityWrapperTypeBodyShape,()));
-		mpWorld->AddEntityType(hplNew(cEntityWrapperTypeBody,()));
+		mpWorld = new cModelEditorWorld(apEditor);
+		mpWorld->AddEntityType(new cEntityWrapperTypeBodyShape());
+		mpWorld->AddEntityType(new cEntityWrapperTypeBody());
 		mpWorld->Reset();
 	}
-	~cHeadlessEntWorld() { hplDelete(mpWorld); }
+	~cHeadlessEntWorld() { delete mpWorld; }
 };
 
 // Author a .ent from a mesh through a transient headless cModelEditorWorld —
@@ -1027,7 +1027,7 @@ static cMCPToolResult CreateEntityFileImpl(cMCPToolCtx& c)
 		pSD->SetVec3f(eObjVec3f_Position, vCenter);
 		pSD->SetVec3f(eObjVec3f_Scale, vShapeScale);
 		iEntityWrapper* pShape = pW->CreateEntityWrapperFromData(pSD);
-		hplDelete(pSD);
+		delete pSD;
 		if(pShape==NULL) return MakeErr("failed to create body shape");
 		pShape->OnPostDeployAll(false);
 
@@ -1036,7 +1036,7 @@ static cMCPToolResult CreateEntityFileImpl(cMCPToolCtx& c)
 		pBD->SetID(pW->GetFreeID());
 		pBD->SetName(pW->GenerateName("Body"));
 		cEntityWrapperBody* pBodyW = (cEntityWrapperBody*)pW->CreateEntityWrapperFromData(pBD);
-		hplDelete(pBD);
+		delete pBD;
 		if(pBodyW==NULL) return MakeErr("failed to create body");
 		pBodyW->OnPostDeployAll(false);
 		pBodyW->SetMass(fMass);
@@ -1853,7 +1853,7 @@ static cMCPToolResult CreateEntitiesImpl(cMCPToolCtx& c, bool abBatch)
 		iEditorAction* pAction = BuildCreateAction(c.mpEditor, c.mpWorld, *vSpecs[i], setNames, &lID, sErr);
 		if(pAction==NULL)
 		{
-			for(size_t k=0;k<vActions.size();++k) hplDelete(vActions[k]);
+			for(size_t k=0;k<vActions.size();++k) delete vActions[k];
 			return MakeErr(abBatch ? ("entities[" + std::to_string(i) + "]: " + sErr) : sErr);
 		}
 		vActions.push_back(pAction);
@@ -1865,7 +1865,7 @@ static cMCPToolResult CreateEntitiesImpl(cMCPToolCtx& c, bool abBatch)
 		c.mpEditor->AddAction(vActions[0]);
 	else
 	{
-		cEditorActionCompoundAction* pCompound = hplNew(cEditorActionCompoundAction, ("MCP create_entities"));
+		cEditorActionCompoundAction* pCompound = new cEditorActionCompoundAction("MCP create_entities");
 		for(size_t i=0;i<vActions.size();++i) pCompound->AddAction(vActions[i]);
 		c.mpEditor->AddAction(pCompound);
 	}
@@ -2644,10 +2644,10 @@ static const cMCPToolDef gvTools[] =
 		tWStringVec vDirs = c.mpEditor->GetLookUpDirs(eDir_StaticObjects);
 		for(size_t i=0;i<vDirs.size();++i)
 		{
-			cEditorObjectIndexStaticObjects* pIndex = hplNew(cEditorObjectIndexStaticObjects, (c.mpEditor, vDirs[i]));
+			cEditorObjectIndexStaticObjects* pIndex = new cEditorObjectIndexStaticObjects(c.mpEditor, vDirs[i]);
 			pIndex->Create();
 			MCPCollectIndexEntries(pIndex->GetRootDir(), "static", sCat, sQuery, bBounds, lLimit, arr, a, setCats, lTotal);
-			hplDelete(pIndex);
+			delete pIndex;
 		}
 	}
 	if(bEntity)
@@ -2655,10 +2655,10 @@ static const cMCPToolDef gvTools[] =
 		tWStringVec vDirs = c.mpEditor->GetLookUpDirs(eDir_Entities);
 		for(size_t i=0;i<vDirs.size();++i)
 		{
-			cEditorObjectIndexEntities* pIndex = hplNew(cEditorObjectIndexEntities, (c.mpEditor, vDirs[i]));
+			cEditorObjectIndexEntities* pIndex = new cEditorObjectIndexEntities(c.mpEditor, vDirs[i]);
 			pIndex->Create();
 			MCPCollectIndexEntries(pIndex->GetRootDir(), "entity", sCat, sQuery, bBounds, lLimit, arr, a, setCats, lTotal);
-			hplDelete(pIndex);
+			delete pIndex;
 		}
 	}
 
@@ -2996,7 +2996,7 @@ static const cMCPToolDef gvTools[] =
 	if(JHas(c.margs, "offset"))
 	{
 		cVector3f vOffset = JVec3Of(JFind(c.margs, "offset"), cVector3f(0));
-		cEditorActionCompoundAction* pCompound = hplNew(cEditorActionCompoundAction, ("MCP clone offset"));
+		cEditorActionCompoundAction* pCompound = new cEditorActionCompoundAction("MCP clone offset");
 		for(tIntListIt it=lstNew.begin(); it!=lstNew.end(); ++it)
 		{
 			iEntityWrapper* e = c.mpWorld->GetEntity(*it);
@@ -3048,7 +3048,7 @@ static const cMCPToolDef gvTools[] =
 		c.mpEditor->AddAction(vActions[0]);
 	else
 	{
-		cEditorActionCompoundAction* pCompound = hplNew(cEditorActionCompoundAction, ("MCP set_transform"));
+		cEditorActionCompoundAction* pCompound = new cEditorActionCompoundAction("MCP set_transform");
 		for(size_t i=0;i<vActions.size();++i) pCompound->AddAction(vActions[i]);
 		c.mpEditor->AddAction(pCompound);
 	}
@@ -3102,13 +3102,13 @@ static const cMCPToolDef gvTools[] =
 			iProp* pProp = vEnts[i]->GetType()->GetPropByName(vProps[k].first);
 			if(pProp==NULL)
 			{
-				for(size_t x=0;x<vActions.size();++x) hplDelete(vActions[x]);
+				for(size_t x=0;x<vActions.size();++x) delete vActions[x];
 				return MakeErr("no such property '" + vProps[k].first + "' on entity " + std::to_string(vEnts[i]->GetID()) + " (see list_properties)");
 			}
 			// The GUID has no uniqueness check on this path.
 			if(pProp->GetType()==eVariableType_String && tString(pProp->GetName())=="GUID")
 			{
-				for(size_t x=0;x<vActions.size();++x) hplDelete(vActions[x]);
+				for(size_t x=0;x<vActions.size();++x) delete vActions[x];
 				return MakeErr("'GUID' is system-managed and cannot be set");
 			}
 			// Idempotent: skip a set that would not change anything. The undo system
@@ -3120,7 +3120,7 @@ static const cMCPToolDef gvTools[] =
 			{
 				if(sErr.empty())
 					sErr = "could not set property '" + vProps[k].first + "' on entity " + std::to_string(vEnts[i]->GetID());
-				for(size_t x=0;x<vActions.size();++x) hplDelete(vActions[x]);
+				for(size_t x=0;x<vActions.size();++x) delete vActions[x];
 				return MakeErr(sErr);
 			}
 			vActions.push_back(pAction);
@@ -3130,7 +3130,7 @@ static const cMCPToolDef gvTools[] =
 		c.mpEditor->AddAction(vActions[0]);
 	else if(vActions.size()>1)
 	{
-		cEditorActionCompoundAction* pCompound = hplNew(cEditorActionCompoundAction, ("MCP set_property"));
+		cEditorActionCompoundAction* pCompound = new cEditorActionCompoundAction("MCP set_property");
 		for(size_t i=0;i<vActions.size();++i) pCompound->AddAction(vActions[i]);
 		c.mpEditor->AddAction(pCompound);
 	}
@@ -3164,7 +3164,7 @@ static const cMCPToolDef gvTools[] =
 	std::vector<iEditorAction*> vActions;
 	if(BuildVarSetActions(vEnts, vVars, vActions, sErr)==false)
 	{
-		for(size_t x=0;x<vActions.size();++x) hplDelete(vActions[x]);
+		for(size_t x=0;x<vActions.size();++x) delete vActions[x];
 		return MakeErr(sErr);
 	}
 	if(vActions.empty()) return MakeErr("nothing to set");
@@ -3172,7 +3172,7 @@ static const cMCPToolDef gvTools[] =
 		c.mpEditor->AddAction(vActions[0]);
 	else
 	{
-		cEditorActionCompoundAction* pCompound = hplNew(cEditorActionCompoundAction, ("MCP set_variable"));
+		cEditorActionCompoundAction* pCompound = new cEditorActionCompoundAction("MCP set_variable");
 		for(size_t i=0;i<vActions.size();++i) pCompound->AddAction(vActions[i]);
 		c.mpEditor->AddAction(pCompound);
 	}
@@ -3234,7 +3234,7 @@ static const cMCPToolDef gvTools[] =
 
 	if(sErr.empty()==false)
 	{
-		for(size_t x=0;x<vActions.size();++x) hplDelete(vActions[x]);
+		for(size_t x=0;x<vActions.size();++x) delete vActions[x];
 		return MakeErr(sErr);
 	}
 	if(vActions.empty()) return MakeErr("nothing to edit");
@@ -3242,7 +3242,7 @@ static const cMCPToolDef gvTools[] =
 		c.mpEditor->AddAction(vActions[0]);
 	else
 	{
-		cEditorActionCompoundAction* pCompound = hplNew(cEditorActionCompoundAction, ("MCP edit_entity"));
+		cEditorActionCompoundAction* pCompound = new cEditorActionCompoundAction("MCP edit_entity");
 		for(size_t i=0;i<vActions.size();++i) pCompound->AddAction(vActions[i]);
 		c.mpEditor->AddAction(pCompound);
 	}
@@ -3286,7 +3286,7 @@ static const cMCPToolDef gvTools[] =
 	pData->Load(pRoot);
 	pData->SetID(e->GetID());   // keep the placed entity's identity; ignore any id in the XML
 
-	c.mpEditor->AddAction(hplNew(cEditorActionEntitySetData, (c.mpWorld, e->GetID(), pData)));
+	c.mpEditor->AddAction(new cEditorActionEntitySetData(c.mpWorld, e->GetID(), pData));
 
 	JDoc d; InitOk(d);
 	JAlloc& a = d.GetAllocator();
@@ -3308,7 +3308,7 @@ static const cMCPToolDef gvTools[] =
 		return MakeErr("no such group: " + std::to_string(lGroup) + " (see list_groups)");
 	for(tIntListIt it=ids.begin(); it!=ids.end(); ++it)
 		if(c.mpWorld->GetEntity(*it)==NULL) return MakeErr("entity id " + std::to_string(*it) + " not found");
-	c.mpEditor->AddAction(hplNew(cLevelEditorActionGroupSetEntities, (c.mpEditor, lGroup, ids)));
+	c.mpEditor->AddAction(new cLevelEditorActionGroupSetEntities(c.mpEditor, lGroup, ids));
 	JDoc d; InitOk(d);
 	JAlloc& a = d.GetAllocator();
 	d.AddMember("group", lGroup, a);
@@ -3455,9 +3455,9 @@ static const cMCPToolDef gvTools[] =
 	"color":{"type":"array","items":{"type":"number"},"description":"[r,g,b,a]"}}})json",
   [](cMCPToolCtx& c) {
 	if(JHas(c.margs,"show"))    c.mpWorld->SetShowSkybox(JBoolArg(c.margs,"show"));
-	if(JHas(c.margs,"active"))  c.mpEditor->AddAction(hplNew(cLevelEditorActionSetSkyboxActive, (c.mpWorld, JBoolArg(c.margs,"active"))));
-	if(JHas(c.margs,"texture")) c.mpEditor->AddAction(hplNew(cLevelEditorActionSetSkyboxTexture, (c.mpWorld, JStrArg(c.margs,"texture"))));
-	if(JHas(c.margs,"color"))   c.mpEditor->AddAction(hplNew(cLevelEditorActionSetSkyboxColor, (c.mpWorld, JColorOf(JFind(c.margs,"color"), cColor(1)))));
+	if(JHas(c.margs,"active"))  c.mpEditor->AddAction(new cLevelEditorActionSetSkyboxActive(c.mpWorld, JBoolArg(c.margs,"active")));
+	if(JHas(c.margs,"texture")) c.mpEditor->AddAction(new cLevelEditorActionSetSkyboxTexture(c.mpWorld, JStrArg(c.margs,"texture")));
+	if(JHas(c.margs,"color"))   c.mpEditor->AddAction(new cLevelEditorActionSetSkyboxColor(c.mpWorld, JColorOf(JFind(c.margs,"color"), cColor(1))));
 	return MakeOk();
   } },
 
@@ -3469,12 +3469,12 @@ static const cMCPToolDef gvTools[] =
 	"color":{"type":"array","items":{"type":"number"},"description":"[r,g,b,a]"}}})json",
   [](cMCPToolCtx& c) {
 	if(JHas(c.margs,"show"))    c.mpWorld->SetShowFog(JBoolArg(c.margs,"show"));
-	if(JHas(c.margs,"active"))  c.mpEditor->AddAction(hplNew(cLevelEditorActionSetFogBoolProperty, (c.mpWorld, eFogBoolProp_Active, JBoolArg(c.margs,"active"))));
-	if(JHas(c.margs,"culling")) c.mpEditor->AddAction(hplNew(cLevelEditorActionSetFogBoolProperty, (c.mpWorld, eFogBoolProp_Culling, JBoolArg(c.margs,"culling"))));
-	if(JHas(c.margs,"start"))   c.mpEditor->AddAction(hplNew(cLevelEditorActionSetFogFloatProperty, (c.mpWorld, eFogFloatProp_Start, (float)JNumArg(c.margs,"start"))));
-	if(JHas(c.margs,"end"))     c.mpEditor->AddAction(hplNew(cLevelEditorActionSetFogFloatProperty, (c.mpWorld, eFogFloatProp_End, (float)JNumArg(c.margs,"end"))));
-	if(JHas(c.margs,"falloff")) c.mpEditor->AddAction(hplNew(cLevelEditorActionSetFogFloatProperty, (c.mpWorld, eFogFloatProp_FalloffExp, (float)JNumArg(c.margs,"falloff"))));
-	if(JHas(c.margs,"color"))   c.mpEditor->AddAction(hplNew(cLevelEditorActionSetFogColor, (c.mpWorld, JColorOf(JFind(c.margs,"color"), cColor(1)))));
+	if(JHas(c.margs,"active"))  c.mpEditor->AddAction(new cLevelEditorActionSetFogBoolProperty(c.mpWorld, eFogBoolProp_Active, JBoolArg(c.margs,"active")));
+	if(JHas(c.margs,"culling")) c.mpEditor->AddAction(new cLevelEditorActionSetFogBoolProperty(c.mpWorld, eFogBoolProp_Culling, JBoolArg(c.margs,"culling")));
+	if(JHas(c.margs,"start"))   c.mpEditor->AddAction(new cLevelEditorActionSetFogFloatProperty(c.mpWorld, eFogFloatProp_Start, (float)JNumArg(c.margs,"start")));
+	if(JHas(c.margs,"end"))     c.mpEditor->AddAction(new cLevelEditorActionSetFogFloatProperty(c.mpWorld, eFogFloatProp_End, (float)JNumArg(c.margs,"end")));
+	if(JHas(c.margs,"falloff")) c.mpEditor->AddAction(new cLevelEditorActionSetFogFloatProperty(c.mpWorld, eFogFloatProp_FalloffExp, (float)JNumArg(c.margs,"falloff")));
+	if(JHas(c.margs,"color"))   c.mpEditor->AddAction(new cLevelEditorActionSetFogColor(c.mpWorld, JColorOf(JFind(c.margs,"color"), cColor(1))));
 	return MakeOk();
   } },
 
@@ -3509,7 +3509,7 @@ static const cMCPToolDef gvTools[] =
 	tGroupMap& groups = c.mpEditor->GetGroups();
 	for(tGroupMapIt it=groups.begin(); it!=groups.end(); ++it)
 		if(it->first + 1 > lNewID) lNewID = it->first + 1;
-	c.mpEditor->AddAction(hplNew(cLevelEditorActionGroupAdd, (c.mpEditor, lNewID, sName)));
+	c.mpEditor->AddAction(new cLevelEditorActionGroupAdd(c.mpEditor, lNewID, sName));
 	JDoc d; InitOk(d);
 	d.AddMember("id", lNewID, d.GetAllocator());
 	return MakeDoc(d);
@@ -3520,7 +3520,7 @@ static const cMCPToolDef gvTools[] =
   R"json({"type":"object","properties":{"id":{"type":"integer"},"name":{"type":"string"}},"required":["id","name"]})json",
   [](cMCPToolCtx& c) {
 	if(JHas(c.margs,"id")==false) return MakeErr("missing 'id'");
-	c.mpEditor->AddAction(hplNew(cLevelEditorActionGroupSetName, (c.mpEditor, (unsigned int)JIntArg(c.margs,"id"), JStrArg(c.margs,"name"))));
+	c.mpEditor->AddAction(new cLevelEditorActionGroupSetName(c.mpEditor, (unsigned int)JIntArg(c.margs,"id"), JStrArg(c.margs,"name")));
 	return MakeOk();
   } },
 
@@ -3529,7 +3529,7 @@ static const cMCPToolDef gvTools[] =
   R"json({"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]})json",
   [](cMCPToolCtx& c) {
 	if(JHas(c.margs,"id")==false) return MakeErr("missing 'id'");
-	c.mpEditor->AddAction(hplNew(cLevelEditorActionGroupDelete, (c.mpEditor, (unsigned int)JIntArg(c.margs,"id"))));
+	c.mpEditor->AddAction(new cLevelEditorActionGroupDelete(c.mpEditor, (unsigned int)JIntArg(c.margs,"id")));
 	return MakeOk();
   } },
 

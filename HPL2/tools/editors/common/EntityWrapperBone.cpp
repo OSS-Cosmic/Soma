@@ -88,7 +88,7 @@ void cEntityWrapperTypeBone::ClearBones(bool abRemoveFromWorld)
 
 iEntityWrapperData* cEntityWrapperTypeBone::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataBone,(this));
+	return new cEntityWrapperDataBone(this);
 }
 
 
@@ -100,7 +100,7 @@ cEntityWrapperDataBone::cEntityWrapperDataBone(iEntityWrapperType* apType) : iEn
 
 iEntityWrapper* cEntityWrapperDataBone::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperBone,(this));
+	return new cEntityWrapperBone(this);
 }
 
 //------------------------------------------------------------
@@ -116,7 +116,7 @@ cEntityWrapperBone::cEntityWrapperBone(iEntityWrapperData* apData) : iEntityWrap
 cEntityWrapperBone::~cEntityWrapperBone()
 {
 	if(mpVBBone)
-		hplDelete(mpVBBone);
+		delete mpVBBone;
 }
 
 //----------------------------------------------------------------------
@@ -221,7 +221,7 @@ bool cEntityWrapperBone::CheckRayIntersect(cEditorWindowViewport* apViewport, cV
 
 cEditorWindowEntityEditBox* cEntityWrapperBone::CreateEditBox(cEditorEditModeSelect* apEditMode)
 {
-	return hplNew(cEditorWindowEntityEditBoxBone,(apEditMode, this));
+	return new cEditorWindowEntityEditBoxBone(apEditMode, this);
 }
 
 //----------------------------------------------------------------------
@@ -358,7 +358,7 @@ void cEntityWrapperBone::CreateLinkToParent()
 																	eVertexElementFlag_Normal | eVertexElementFlag_Position | 
 																	eVertexElementFlag_Color0 | eVertexElementFlag_Texture0);
 
-	hplDelete(pMesh);
+	delete pMesh;
 
 	cVector3f vUp = mvPosition-mpParentBone->GetPosition();
 

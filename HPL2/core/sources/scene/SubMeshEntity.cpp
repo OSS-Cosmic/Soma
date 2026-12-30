@@ -72,7 +72,7 @@ namespace hpl {
 
 		mpLocalNode = NULL;
 
-		mpEntityCallback = hplNew( cSubMeshEntityBodyUpdate, () );
+		mpEntityCallback = new cSubMeshEntityBodyUpdate();
 		mbUpdateBody = false;
 
 		mpUserData = NULL;
@@ -86,9 +86,9 @@ namespace hpl {
 
 	cSubMeshEntity::~cSubMeshEntity()
 	{
-		hplDelete(mpEntityCallback);
+		delete mpEntityCallback;
 
-		if(mpDynVtxBuffer) hplDelete(mpDynVtxBuffer);
+		if(mpDynVtxBuffer) delete mpDynVtxBuffer;
 
 		/* Custom material (SharedResourceHandle) releases its reference automatically. */
 	}

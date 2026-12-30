@@ -61,7 +61,7 @@ cEditorFileWatcher::~cEditorFileWatcher()
 {
 	Clear();
 	if(mpOSWatcher)
-		hplDelete(mpOSWatcher);
+		delete mpOSWatcher;
 }
 
 //////////////////////////////////////////////////////////////////////////

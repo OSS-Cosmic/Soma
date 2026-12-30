@@ -100,12 +100,12 @@ namespace hpl {
 		FILE *pFile = cPlatform::OpenFile(asFile, _W("rb"));
 		if(pFile==NULL) return false;
 
-		tinyxml2::XMLDocument* pXmlDoc = hplNew(tinyxml2::XMLDocument, (true, tinyxml2::COLLAPSE_WHITESPACE) );
+		tinyxml2::XMLDocument* pXmlDoc = new tinyxml2::XMLDocument(true, tinyxml2::COLLAPSE_WHITESPACE);
 		if(pXmlDoc->LoadFile(pFile)!=tinyxml2::XML_SUCCESS)
 		{
 			HPL_Error("System", false, "Couldn't load Collada XML file '%s'!",asFile.c_str());
 			fclose(pFile);
-			hplDelete(pXmlDoc);
+			delete pXmlDoc;
 			return false;
 		}
 
@@ -352,7 +352,7 @@ namespace hpl {
 							apColladaAnimVec,
 							apColladaScene);
 		}*/
-		hplDelete(pXmlDoc);
+		delete pXmlDoc;
 		return true;
 	}
 
@@ -387,7 +387,7 @@ namespace hpl {
 											tColladaAnimationVec *apColladaAnimVec,
 											cColladaScene *apColladaScene)
 	{
-		tinyxml2::XMLDocument* pXmlDoc = hplNew(tinyxml2::XMLDocument, () );
+		tinyxml2::XMLDocument* pXmlDoc = new tinyxml2::XMLDocument();
 
 		tinyxml2::XMLElement *pRootElem = CreateXMLChild(pXmlDoc,"ColladaCache");
 		
@@ -404,11 +404,11 @@ namespace hpl {
 		if(pFile==NULL || pXmlDoc->SaveFile(pFile)!=tinyxml2::XML_SUCCESS)
 		{
 			HPL_Error("System", false, "Couldn't save XML file %s",asFile.c_str());
-			hplDelete(pXmlDoc);		
+			delete pXmlDoc;		
 			return false;	
 		}
 		fclose(pFile);
-		hplDelete(pXmlDoc);		
+		delete pXmlDoc;		
 		return true;
 	}
 
@@ -920,12 +920,12 @@ namespace hpl {
 		FILE *pFile = cPlatform::OpenFile(asFile, _W("rb"));
 		if(pFile==NULL) return false;
 
-		tinyxml2::XMLDocument* pXmlDoc = hplNew(tinyxml2::XMLDocument, (true, tinyxml2::COLLAPSE_WHITESPACE) );
+		tinyxml2::XMLDocument* pXmlDoc = new tinyxml2::XMLDocument(true, tinyxml2::COLLAPSE_WHITESPACE);
 		if(pXmlDoc->LoadFile(pFile)!=tinyxml2::XML_SUCCESS)
 		{
 			HPL_Warning("System", false, "Couldn't open XML file %s",cString::To8Char(asFile).c_str());
 			fclose(pFile);
-			hplDelete(pXmlDoc);
+			delete pXmlDoc;
 			return false;
 		}
 		fclose(pFile);
@@ -944,7 +944,7 @@ namespace hpl {
 		if(apColladaGeometryVec)	LoadGeometryVec(pRootElem,apColladaGeometryVec);
 		if(apColladaScene)			LoadScene(pRootElem,apColladaScene);
 
-		hplDelete(pXmlDoc);		
+		delete pXmlDoc;		
 		return true;
 	}
 

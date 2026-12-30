@@ -1,0 +1,323 @@
+<MapDelta Version="1" Target="maps/chapter02/02_04_theta_outside/02_04_theta_outside.hpm">
+    <Remove Category="Entities" ID="268435798" Name="PointLight_28" />
+    <Remove Category="Entities" ID="268435805" Name="SpotLight_3" />
+    <Remove Category="Entities" ID="268435806" Name="SpotLight_4" />
+    <Remove Category="Entities" ID="268435807" Name="SpotLight_5" />
+    <Remove Category="Entities" ID="268436100" Name="PointLight_3" />
+    <Remove Category="Entities" ID="268436570" Name="SpotLight_9" />
+    <Remove Category="Entities" ID="268436817" Name="ThetaGateLamp_OverrideBox_Pointlight" />
+    <Remove Category="Entities" ID="268437312" Name="PointLight_2" />
+    <Remove Category="Entities" ID="268437347" Name="ThetaGateLamp_OverrideBox_Spotlight" />
+    <Remove Category="Entities" ID="268438242" Name="PointLight_5" />
+    <Remove Category="Entities" ID="335544329" Name="PointLight_6" />
+    <Remove Category="Entities" ID="352321537" Name="LandingPadBillboard_4" />
+    <Remove Category="Entities" ID="352321538" Name="LandingPadLight_4" />
+    <Remove Category="Entities" ID="352321539" Name="LandingPadBillboard_3" />
+    <Remove Category="Entities" ID="352321540" Name="LandingPadLight_3" />
+    <Remove Category="Entities" ID="352321541" Name="LandingPadBillboard_2" />
+    <Remove Category="Entities" ID="352321542" Name="LandingPadLight_2" />
+    <Remove Category="Entities" ID="352321543" Name="LandingPadLight_1" />
+    <Remove Category="Entities" ID="352321544" Name="LandingPadBillboard_1" />
+    <Remove Category="Entities" ID="352321546" Name="LandingPadLight_6" />
+    <Remove Category="Entities" ID="352321547" Name="LandingPadBillboard_5" />
+    <Remove Category="Entities" ID="352321548" Name="LandingPadLight_5" />
+    <Remove Category="Entities" ID="352321558" Name="SpotLight_11" />
+    <Remove Category="Entities" ID="352321559" Name="Billboard_3" />
+    <Remove Category="Entities" ID="352321563" Name="PointLight_7" />
+    <Remove Category="Entities" ID="352321564" Name="Billboard_4" />
+    <Remove Category="Entities" ID="352321592" Name="PointLight_10" />
+    <Remove Category="Entities" ID="352321597" Name="Billboard_6" />
+    <Remove Category="Entities" ID="352321598" Name="PointLight_21" />
+    <Remove Category="Entities" ID="352321599" Name="SpotLight_12" />
+    <Remove Category="Entities" ID="352321603" Name="PointLight_23" />
+    <Remove Category="Entities" ID="352321610" Name="Billboard_8" />
+    <Remove Category="Entities" ID="352321929" Name="SpotLight_13" />
+    <Remove Category="Entities" ID="352321931" Name="Billboard_10" />
+    <Remove Category="Entities" ID="352321932" Name="Billboard_11" />
+    <Remove Category="Entities" ID="352322351" Name="SpotLight_6" />
+    <Remove Category="Entities" ID="352322784" Name="PointLight_43" />
+    <Remove Category="Entities" ID="352322793" Name="PointLight_52" />
+    <Remove Category="Entities" ID="352322794" Name="PointLight_53" />
+    <Remove Category="Entities" ID="352322795" Name="PointLight_54" />
+    <Remove Category="Entities" ID="352322796" Name="PointLight_55" />
+    <Remove Category="Entities" ID="352322797" Name="PointLight_56" />
+    <Remove Category="Entities" ID="352322798" Name="PointLight_57" />
+    <Remove Category="Entities" ID="352322799" Name="PointLight_58" />
+    <Remove Category="Entities" ID="352322800" Name="PointLight_59" />
+    <Remove Category="Entities" ID="352322801" Name="PointLight_60" />
+    <Remove Category="Entities" ID="352322802" Name="PointLight_61" />
+    <Remove Category="Entities" ID="352322803" Name="PointLight_62" />
+    <Remove Category="Entities" ID="352322855" Name="SpotLight_14" />
+    <Remove Category="Entities" ID="352322857" Name="PointLight_24" />
+    <Remove Category="Entities" ID="352322858" Name="SpotLight_16" />
+    <Remove Category="Entities" ID="352322859" Name="PointLight_22" />
+    <Remove Category="Entities" ID="352322860" Name="Billboard_9" />
+    <Remove Category="Entities" ID="352322861" Name="Billboard_7" />
+    <Remove Category="Entities" ID="369098775" Name="PointLight_71" />
+    <Remove Category="Entities" ID="419430470" Name="AirlockAmbience" />
+    <Remove Category="Entities" ID="419430472" Name="AirlockLampLight_8" />
+    <Remove Category="Entities" ID="419430473" Name="AirlockLampLight_7" />
+    <Remove Category="Entities" ID="419430474" Name="AirlockLampLight_1" />
+    <Remove Category="Entities" ID="419430475" Name="AirlockLampLight_3" />
+    <Remove Category="Entities" ID="419430476" Name="AirlockLampLight_5" />
+    <Remove Category="Entities" ID="419430477" Name="AirlockLampLight_6" />
+    <Remove Category="Entities" ID="419430478" Name="AirlockLampLight_4" />
+    <Remove Category="Entities" ID="419430479" Name="AirlockLampLight_2" />
+    <Remove Category="Entities" ID="419430480" Name="Billboard_40" />
+    <Remove Category="Entities" ID="419430481" Name="Billboard_41" />
+    <Remove Category="Entities" ID="419430482" Name="Billboard_39" />
+    <Remove Category="Entities" ID="419430484" Name="Billboard_36" />
+    <Remove Category="Entities" ID="419430485" Name="Billboard_38" />
+    <Remove Category="Entities" ID="419431363" Name="PointLight_66" />
+    <Remove Category="Entities" ID="419431420" Name="PointLight_67" />
+    <Remove Category="Entities" ID="419431421" Name="PointLight_68" />
+    <Remove Category="Entities" ID="436207617" Name="SpotLight_17" />
+    <Remove Category="Entities" ID="436207942" Name="SpotLight_10" />
+    <Remove Category="Entities" ID="436207943" Name="SpotLight_21" />
+    <Remove Category="Entities" ID="436207962" Name="SpotLight_24" />
+    <Remove Category="Entities" ID="436207970" Name="SpotLight_25" />
+    <Remove Category="Entities" ID="436207978" Name="SpotLight_26" />
+    <Remove Category="Entities" ID="436207986" Name="SpotLight_27" />
+    <Remove Category="Entities" ID="436208035" Name="PointLight_8" />
+    <Remove Category="Entities" ID="436208477" Name="PointLight_4" />
+    <Remove Category="Entities" ID="436208478" Name="PointLight_9" />
+    <Remove Category="Entities" ID="436208479" Name="PointLight_11" />
+    <Remove Category="Entities" ID="436209138" Name="PointLight_12" />
+    <Remove Category="Entities" ID="436209140" Name="PointLight_13" />
+    <Remove Category="Entities" ID="436209141" Name="PointLight_14" />
+    <Remove Category="Entities" ID="436209142" Name="PointLight_15" />
+    <Remove Category="Entities" ID="436209143" Name="PointLight_16" />
+    <Remove Category="Entities" ID="436209144" Name="PointLight_17" />
+    <Remove Category="Entities" ID="436209175" Name="Billboard_5" />
+    <Remove Category="Entities" ID="436210353" Name="SpotLight_1" />
+    <Remove Category="Entities" ID="452985655" Name="Spotlight_fence_3" />
+    <Remove Category="Entities" ID="452985667" Name="Spotlight_fence_6" />
+    <Remove Category="Entities" ID="452985675" Name="Spotlight_fence_7" />
+    <Remove Category="Entities" ID="452985687" Name="Spotlight_fence_8" />
+    <Remove Category="Entities" ID="452986205" Name="fence_pointlight_3" />
+    <Remove Category="Entities" ID="452986206" Name="fence_pointlight_4" />
+    <Remove Category="Entities" ID="452986207" Name="fence_pointlight_5" />
+    <Remove Category="Entities" ID="452986208" Name="fence_pointlight_6" />
+    <Remove Category="Entities" ID="452986506" Name="fence_pointlight_8" />
+    <Remove Category="Entities" ID="452986510" Name="fence_pointlight_12" />
+    <Remove Category="Entities" ID="452986511" Name="fence_pointlight_13" />
+    <Remove Category="Entities" ID="452986552" Name="PointLight_72" />
+    <Remove Category="Entities" ID="452986553" Name="PointLight_73" />
+    <Remove Category="Entities" ID="452986877" Name="PointLight_75" />
+    <Remove Category="Entities" ID="452990403" Name="fence_pointlight_7" />
+    <Remove Category="Entities" ID="452991893" Name="fence_pointlight_14" />
+    <Remove Category="Entities" ID="452991894" Name="fence_pointlight_15" />
+    <Remove Category="Entities" ID="452991895" Name="fence_pointlight_16" />
+    <Remove Category="Entities" ID="452991896" Name="fence_pointlight_17" />
+    <Remove Category="Entities" ID="452992048" Name="fence_pointlight_9" />
+    <Remove Category="Entities" ID="452992128" Name="fence_pointlight_18" />
+    <Modify Category="Entities" ID="268436110" Name="ThetaGateLamp_Top_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_arealight_gate_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268436111" Name="fluorescent_wall_small_2">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_ember_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268436114" Name="fluorescent_wall_small_1">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_ember_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268436115" Name="ThetaGateLamp_Top_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_arealight_gate_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268436116" Name="LandingPadLamp_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/round_large/round_large_effects_arealight_pad_thetaout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436117" Name="LandingPadLamp_3">
+        <SetAttr Filename="entities/oceanbottom/lamp/round_large/round_large_effects_arealight_pad_thetaout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436118" Name="LandingPadLamp_5">
+        <SetAttr Filename="entities/oceanbottom/lamp/round_large/round_large_effects_arealight_pad_thetaout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436119" Name="LandingPadLamp_6">
+        <SetAttr Filename="entities/oceanbottom/lamp/round_large/round_large_effects_arealight_pad_thetaout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436120" Name="LandingPadLamp_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/round_large/round_large_effects_arealight_pad_thetaout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436121" Name="LandingPadLamp_4">
+        <SetAttr Filename="entities/oceanbottom/lamp/round_large/round_large_effects_arealight_pad_thetaout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436150" Name="ThetaGateLamp_Wall_Large">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_large_thetagate_overgrown/wall_large_thetagate_overgrown_arealight_gate_thetaout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268436162" Name="fluorescent_wall_small_3">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_ember_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268436173" Name="fluorescent_wall_small_4">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_ember_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268436177" Name="fluorescent_wall_small_9">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_warm_thetaout_radio.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268436179" Name="fluorescent_wall_small_5">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_ember_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268436185" Name="fluorescent_wall_small_6">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_ember_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268436190" Name="fluorescent_wall_small_7">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_ember_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268436193" Name="fluorescent_wall_small_8">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_ember_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268436322" Name="fluorescent_wall_small_15">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_red_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268437311" Name="fluorescent_wall_small_12">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_ember_thetaout_sign.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="268437345" Name="ParticleSystem_8">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="268437346" Name="ThetaGateLamp_OverrideBox">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_white_noFX_arealight_gold_thetaout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="268437352" Name="ParticleSystem_9">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="268437353" Name="ParticleSystem_10">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="268437354" Name="ParticleSystem_11">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="268437355" Name="ParticleSystem_12">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="268437356" Name="ParticleSystem_13">
+        <SetAttr ConnectLight="" />
+    </Modify>
+    <Modify Category="Entities" ID="268438241" Name="fluorescent_wall_small_17">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_ember_thetaout_sign.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="335544327" Name="AntennaLamp">
+        <SetAttr Filename="entities/oceanbottom/lamp/fluorescent_small/fluorescent_small_baked_red_thetaout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="352321554" Name="lamp_post_single_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight_amber_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="352321600" Name="lamp_post_single_2">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight_amber_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="352321602" Name="lamp_post_single_3">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight_amber_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="352322867" Name="lamp_post_single_4">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight_amber_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="352322868" Name="lamp_post_single_5">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight_amber_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="419431312" Name="AirlockLamp_1">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_lock_thetaout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="419431313" Name="AirlockLamp_3">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_lock_thetaout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="419431314" Name="AirlockLamp_5">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_lock_thetaout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="419431315" Name="AirlockLamp_2">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_lock_thetaout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="419431316" Name="AirlockLamp_4">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_lock_thetaout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="419431317" Name="AirlockLamp_6">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_lock_thetaout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+        <SetVar Name="ExtraConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="419431364" Name="ThetaGateLamp_TopRight_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_arealight_gold2_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="436207944" Name="ThetaGateLamp_Top_3">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_arealight_gate_thetaout_up.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="436207945" Name="ThetaGateLamp_Top_4">
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_arealight_gate_thetaout_up.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="436207963" Name="ThetaGateLamp_TopRight_5">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_orange_thetaout_high.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="436207971" Name="ThetaGateLamp_TopRight_6">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_orange_thetaout_high.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="436207979" Name="ThetaGateLamp_TopRight_7">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_orange_thetaout_high.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="436207987" Name="ThetaGateLamp_TopRight_8">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_orange_thetaout_high.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="436208034" Name="AntennaLamp_1">
+        <SetAttr Filename="entities/oceanbottom/lamp/fluorescent_small/fluorescent_small_baked_red_thetaout.ent" />
+        <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="452985656" Name="lamp_post_single_12">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight_amber_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="452985668" Name="lamp_post_single_15">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight_amber_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="452985676" Name="lamp_post_single_16">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight_amber_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="452985688" Name="lamp_post_single_17">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight_amber_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="452986324" Name="fluorescent_wall_small_18">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_ember_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="452986601" Name="fluorescent_wall_small_19">
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_ember_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="452991884" Name="MainBaseLampPost_6">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_arealight_amber_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="452991887" Name="MainBaseLampPost_5">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_arealight_amber_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="452991890" Name="MainBaseLampPost_7">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_arealight_amber_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="452992041" Name="MainBaseLampPost_8">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_arealight_amber_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="452992108" Name="MainBaseLampPost_9">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_arealight_amber_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="452992112" Name="MainBaseLampPost_4">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_arealight_amber_thetaout.ent" />
+    </Modify>
+    <Modify Category="Entities" ID="452992224" Name="MainBaseLampPost_10">
+        <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_quad_arealight_amber_thetaout.ent" />
+    </Modify>
+</MapDelta>

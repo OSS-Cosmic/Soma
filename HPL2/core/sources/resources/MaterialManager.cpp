@@ -187,7 +187,7 @@ namespace hpl {
 
 	SharedResourceHandle<cMaterial> cMaterialManager::CreateCustomMaterial(const tString& asName, MaterialID aType)
 	{
-		cMaterial* pMat = hplNew( cMaterial, (asName, cString::To16Char(asName), mpGraphics, mpResources, aType) );
+		cMaterial* pMat = new cMaterial(asName, cString::To16Char(asName), mpGraphics, mpResources, aType);
 		AddResource(pMat);
 		return AcquireResource<cMaterial>(this, pMat);
 	}
@@ -235,7 +235,7 @@ namespace hpl {
 		// Make a "fake" material, with a blank type
 		if(mbDisableRenderDataLoading)
 		{
-			cMaterial* pMat = hplNew( cMaterial, (asName, asPath, mpGraphics, mpResources, MaterialID::Unknown) );
+			cMaterial* pMat = new cMaterial(asName, asPath, mpGraphics, mpResources, MaterialID::Unknown);
 			pMat->SetPhysicsMaterial(sPhysicsMatName);
 
 			return pMat;
@@ -258,7 +258,7 @@ namespace hpl {
 			HPL_Error("Resources", false, "Invalid material type '%s'!",sType.c_str());
 			return NULL;
 		}
-		cMaterial* pMat = hplNew( cMaterial, (asName, asPath, mpGraphics, mpResources, matType) );
+		cMaterial* pMat = new cMaterial(asName, asPath, mpGraphics, mpResources, matType);
 		
 		pMat->SetDepthTest(bDepthTest);
 		pMat->SetPhysicsMaterial(sPhysicsMatName);
@@ -382,7 +382,7 @@ namespace hpl {
 
 			if(!pImage)
 			{
-				hplDelete(pMat);
+				delete pMat;
 				return NULL;
 			}
 

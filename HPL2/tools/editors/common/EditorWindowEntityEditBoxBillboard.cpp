@@ -163,7 +163,7 @@ bool cEditorWindowEntityEditBoxBillboard::InputCallback(iWidget* apWidget, const
 
 	if(mpBConnectLight && apWidget==mpBConnectLight)
 	{
-		mpLightHighlighter = hplNew( cEntitySelectorHighlighter,(mpEditMode));
+		mpLightHighlighter = new cEntitySelectorHighlighter(mpEditMode);
 		mpLightHighlighter->GetFilter()->SetTypeFilter(eEditorEntityType_Light, true);
 		mpLightHighlighter->SetMouseUpCallback(this, kGuiCallback(HighlighterCallback));
 
@@ -257,7 +257,7 @@ bool cEditorWindowEntityEditBoxBillboard::HighlighterCallback(iWidget* apWidget,
 		mpEditor->AddAction(pAction);
 	}
 
-	hplDelete(mpLightHighlighter);
+	delete mpLightHighlighter;
 	mpLightHighlighter = NULL;
 
 	mpEditMode->SetCurrentEntitySelector(NULL);

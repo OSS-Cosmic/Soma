@@ -1,8 +1,6 @@
 #ifndef HPL_ACTOR_ANIM_CONTROLLER_H
 #define HPL_ACTOR_ANIM_CONTROLLER_H
 
-#include "graphics/Lipsync.h"
-
 #include <memory>
 #include <vector>
 
@@ -10,6 +8,7 @@ namespace hpl {
 	class IReflection;
 
 	class cAnimationState;
+	class cLipsync;
 	class cMeshEntity;
 
 	/**

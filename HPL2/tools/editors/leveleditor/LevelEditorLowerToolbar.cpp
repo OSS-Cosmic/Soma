@@ -145,19 +145,19 @@ bool cLevelEditorLowerToolbar::ButtonPressed(iWidget* apWidget, const cGuiMessag
 	// GridPlane XZ button
 	if(apWidget==mvButtons[0])
 	{
-		pAction = hplNew(cEditorActionGridChangeProperties,(pGrid, eGridPlane_XZ, fHeight, fSnap));
+		pAction = new cEditorActionGridChangeProperties(pGrid, eGridPlane_XZ, fHeight, fSnap);
 	}
 	///////////////////////////
 	// GridPlane XY button
 	if(apWidget==mvButtons[1])
 	{
-		pAction = hplNew(cEditorActionGridChangeProperties,(pGrid, eGridPlane_XY, fHeight, fSnap));
+		pAction = new cEditorActionGridChangeProperties(pGrid, eGridPlane_XY, fHeight, fSnap);
 	}
 	///////////////////////////
 	// GridPlane YZ button
 	if(apWidget==mvButtons[2])
 	{
-		pAction = hplNew(cEditorActionGridChangeProperties,(pGrid, eGridPlane_YZ, fHeight, fSnap));
+		pAction = new cEditorActionGridChangeProperties(pGrid, eGridPlane_YZ, fHeight, fSnap);
 	}
 	///////////////////////////
 	// Enlarge Viewport
@@ -192,8 +192,7 @@ bool cLevelEditorLowerToolbar::TextBoxChange(iWidget* apWidget, const cGuiMessag
 			float fHeight = fValue;
 			float fSnapSeparation = pGrid->GetSnapSeparation();
 
-			cEditorActionGridChangeProperties* pAction = hplNew(cEditorActionGridChangeProperties,
-																(pGrid, plane, fHeight, fSnapSeparation));
+			cEditorActionGridChangeProperties* pAction = new cEditorActionGridChangeProperties(pGrid, plane, fHeight, fSnapSeparation);
 			mpEditor->AddAction(pAction);
 		}
 
@@ -215,8 +214,7 @@ bool cLevelEditorLowerToolbar::TextBoxChange(iWidget* apWidget, const cGuiMessag
 			float fHeight = pGrid->GetHeight();
 			float fSnapSeparation = fValue;
 
-			cEditorActionGridChangeProperties* pAction = hplNew(cEditorActionGridChangeProperties,
-																(pGrid, plane,fHeight, fSnapSeparation));
+			cEditorActionGridChangeProperties* pAction = new cEditorActionGridChangeProperties(pGrid, plane,fHeight, fSnapSeparation);
 			mpEditor->AddAction(pAction);
 		}
 	}

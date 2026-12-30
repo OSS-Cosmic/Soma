@@ -64,7 +64,7 @@ bool cOAL_WAVSample::CreateFromFile(const std::wstring &asFilename)
 	if(pBuffer->Feed(pPCMBuffer, lSize)==false)
 	{
 		mlBuffersUsed = 1;
-		//hplFree ( pPCMBuffer );
+		//free ( pPCMBuffer );
 		alutUnloadWAV( mFormat, pPCMBuffer, lSize, mlFrequency);
 		status = alutGetError();
 		mbStatus = false;
@@ -78,7 +78,7 @@ bool cOAL_WAVSample::CreateFromFile(const std::wstring &asFilename)
 	mfTotalTime = ((double)mlSamples)/mlFrequency;
 	
 	
-//	hplFree ( pPCMBuffer );
+//	free ( pPCMBuffer );
 	alutUnloadWAV( mFormat, pPCMBuffer, lSize, mlFrequency);
 	status = alutGetError ();
 

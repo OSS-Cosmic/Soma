@@ -27,6 +27,7 @@ out of scope.
 - `TextPatchTests`
 - `GraphicsQualityTests`
 - `ResourceCacheTests`
+- `BinaryBufferTests`
 - `FluidStudiosMemoryTests`
 - `FluidStudiosMemoryTestsNoBacktrace`
 - `HplMemoryManagerTests`
@@ -93,9 +94,7 @@ make -C build-premake -f TemporalCameraTests.make config=release CPPFLAGS=-I../t
 Fresh Premake generation was not verified in this environment.
 
 The HPL memory standalone script also checks individual case filtering and
-random order alongside its compiler and symbol audits. See
-[`notes/hpl-memory-utest.md`](../notes/hpl-memory-utest.md) for the memory
-fixture contracts and build-validation limitations.
+random order alongside its compiler and symbol audits.
 
 The standalone Fluid Studios contract runner compiles `mmgr.c` as C with
 `MMGR_TESTING`, then links the C++ adapter against the pinned local utest

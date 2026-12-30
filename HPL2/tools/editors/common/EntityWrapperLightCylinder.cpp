@@ -69,7 +69,7 @@ cEntityWrapperTypeLightCylinder::cEntityWrapperTypeLightCylinder() : iEntityWrap
 
 iEntityWrapperData* cEntityWrapperTypeLightCylinder::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataLightCylinder,(this));
+	return new cEntityWrapperDataLightCylinder(this);
 }
 
 //---------------------------------------------------------------------------
@@ -85,7 +85,7 @@ cEntityWrapperDataLightCylinder::cEntityWrapperDataLightCylinder(iEntityWrapperT
 
 iEntityWrapper* cEntityWrapperDataLightCylinder::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperLightCylinder,(this));
+	return new cEntityWrapperLightCylinder(this);
 }
 
 //---------------------------------------------------------------------------
@@ -268,7 +268,7 @@ void cEntityWrapperLightCylinder::DrawLightTypeSpecific(cEditorWindowViewport* a
 
 iEngineEntity* cEntityWrapperLightCylinder::CreateSpecificEngineEntity()
 {
-	return hplNew(cIconEntityLightCylinder,(this));
+	return new cIconEntityLightCylinder(this);
 }
 
 //---------------------------------------------------------------------------

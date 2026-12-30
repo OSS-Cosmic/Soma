@@ -5,10 +5,6 @@
         <RemoveAttr Name="ModStamp" />
         <RemoveAttr Name="TriCount" />
     </Modify>
-    <Remove Category="Shapes" ID="1" Name="Shape_1" />
-    <Add Category="Shapes">
-        <BodyShape Name="Shape_1" WorldPos="7.62939e-06 -1.52588e-05 3.8147e-06" Rotation="8.94842e-09 2.79266e-07 -1.5708" Scale="0.11444 2.02566 0.11444" ShapeType="Cylinder" Tag="" Active="true" RelativeTranslation="0 -1.13687e-13 0" RelativeRotation="-2.95776e-13 -0 -1.5708" RelativeScale="0.11444 2.02566 0.11444" />
-    </Add>
     <Modify Category="Bodies" ID="2" Name="Body_1">
         <SetAttr Active="true" Tag="" />
         <RemoveAttr Name="BlocksLight" />

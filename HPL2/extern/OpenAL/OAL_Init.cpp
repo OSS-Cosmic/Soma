@@ -30,7 +30,7 @@ bool OAL_Init(cOAL_Init_Params &acParams)
 {
 	OAL_Log(eOAL_LogVerbose_None, eOAL_LogMsg_Text,"-------------------------------------\n----- OpenAL Wrapper Log opened -----\n-------------------------------------\n");
 
-	gpDevice = hplNew( cOAL_Device, () );
+	gpDevice = new cOAL_Device();
 	bool bSuccess = gpDevice->Init( acParams );
 									
 	if( bSuccess )
@@ -58,7 +58,7 @@ void OAL_Close()
 //    OAL_Source_Stop ( OAL_ALL );
 
 	gpDevice->Close();
-	hplDelete(gpDevice);
+	delete gpDevice;
 	gpDevice = NULL;
 
     OAL_Log(eOAL_LogVerbose_Low, eOAL_LogMsg_Text,"-------------------------------------\n----- OpenAL Wrapper Log closed -----\n-------------------------------------\n");

@@ -17,8 +17,8 @@ on:
         default: true
 
 env:
-  # TODO: rename itch project for SOMA
-  ITCH_TARGET: mpollind/amnesia-the-dark-descent-redux
+  # https://mpollind.itch.io/soma-redux
+  ITCH_TARGET: mpollind/soma-redux
 
 jobs:
   linux:
@@ -103,18 +103,26 @@ jobs:
 
             # Ship repository assets at their game-relative path. Copying the
             # release into an installed game overlays these files directly; do
-            # not nest them under an extra resources/ directory. The overlay is
-            # optional.
-            if [[ -d "${resources}" ]]; then
-              cp -a "${resources}/." "${stage}/linux/"
-              cp -a "${resources}/." "${stage}/windows/"
-            fi
+            # not nest them under an extra resources/ directory. The game applies
+            # the patches to the retail files at load, so a release without them
+            # would silently run unmodified.
+            local kind platform
+            for kind in map_delta ent_delta hps_patch; do
+              if [[ -z "$(find "${resources}" -type f -name "*.${kind}" -print -quit)" ]]; then
+                echo "::error::no .${kind} files in '${resources}'"
+                return 1
+              fi
+            done
+            for platform in linux windows; do
+              cp -a "${resources}/." "${stage}/${platform}/"
+              rm -f "${stage}/${platform}/generation-report.json"
+            done
 
             tar -C "${stage}/linux" -zcf "release/${game}-linux-x86_64-${TAG}.tar.gz" .
             (cd "${stage}/windows" && zip -qr "${GITHUB_WORKSPACE}/release/${game}-win-x86_64-${TAG}.zip" .)
           }
 
-          stage_game stage/soma "" Soma soma/resources
+          stage_game stage/soma "" Soma deltas
           ls -l release
 
       - name: Install butler

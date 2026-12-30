@@ -154,7 +154,7 @@ namespace hpl {
 		if(pSystem->EventExists(asName) == false) return NULL;
 
 		iSoundEvent *pEvent = pSystem->CreateEvent(asName, ab3D==false);
-		return pEvent ? hplNew( cSoundEventChannel, (pEvent) ) : NULL;
+		return pEvent ? new cSoundEventChannel(pEvent) : NULL;
 	}
 
 	} // namespace
@@ -255,7 +255,7 @@ namespace hpl {
 		if(mpSound)
 		{
 			mpSound->Stop();
-			hplDelete( mpSound );
+			delete mpSound;
 		}
 	}
 
@@ -647,7 +647,7 @@ namespace hpl {
 
 			if(pEntry->Update(afTimeStep) == false)
 			{
-				hplDelete( pEntry );
+				delete pEntry;
 				//m_lstSoundEntriesPool.push_back(pEntry);
 				it = m_lstSoundEntries.erase(it);
 			}
@@ -764,11 +764,11 @@ namespace hpl {
 
 		////////////////////////
 		// Create entry
-		cSoundEntry *pEntry = hplNew( cSoundEntry, (asName,pSound,afVolume,aEntryType, ab3D, false,mlIdCount,this) );
+		cSoundEntry *pEntry = new cSoundEntry(asName,pSound,afVolume,aEntryType, ab3D, false,mlIdCount,this);
 		/*cSoundEntry *pEntry = NULL;
 		if(m_lstSoundEntriesPool.empty())
 		{
-			pEntry = hplNew( cSoundEntry, (asName,pSound,afVolume,aEntryType, ab3D, false,mlIdCount,this) );
+			pEntry = new cSoundEntry(asName,pSound,afVolume,aEntryType, ab3D, false,mlIdCount,this);
 		}
 		else
 		{

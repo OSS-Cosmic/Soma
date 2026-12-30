@@ -108,7 +108,7 @@ void cMaterialEditor::OnInit()
 
 void cMaterialEditor::OnInitLayout()
 {
-	mpMaterialEditor = hplNew( cEditorWindowMaterialEditor,(this, cString::To16Char(msCommandLineFile), NULL, true));
+	mpMaterialEditor = new cEditorWindowMaterialEditor(this, cString::To16Char(msCommandLineFile), NULL, true);
 	mpMaterialEditor->Init();
 	mpMaterialEditor->SetActive(true);
 
@@ -176,7 +176,7 @@ void cMaterialEditor::OnLoadConfig()
 	// and stuff like log filename (this is done pre engine creation)
 	tWString sConfigFile = GetHomeDir() + _W("MaterialEditor.cfg");
 
-	mpLocalConfig = hplNew(cConfigFile, ( sConfigFile));
+	mpLocalConfig = new cConfigFile( sConfigFile);
 	mpLocalConfig->Load();
 
 	SetSettingValue("ScreenWidth", mpLocalConfig->GetString("Screen","Width","900"));
@@ -257,7 +257,7 @@ void cMaterialEditor::OnSaveConfig()
 	mpLocalConfig->SetString("Directories", "LastUsedPath", (const tString&)cString::To8Char(msLastLoadPath));
 
 	mpLocalConfig->Save();
-	hplDelete(mpLocalConfig);
+	delete mpLocalConfig;
 }
 
 //--------------------------------------------------------------------

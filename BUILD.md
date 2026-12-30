@@ -93,9 +93,21 @@ Inside the container, the wrapper optionally removes `build-premake/` for `--cle
 - `-- <args>` — forward extra arguments to `premake5 gmake2`
 
 Memory tracking is an opt-in Debug/Release build option. It defaults to `no` in
-both configurations. See the [memory-tracking note](notes/memory_tracking.md)
-for report paths, lifecycle guidance, and verification boundaries. The
-canonical Linux rollout sequence is:
+both configurations. When enabled, every global `new`/`delete` goes through the
+FluidStudios tracker, so engine and game code just uses plain `new`/`delete`;
+`malloc`/`free` are not tracked. Each program writes its report next to its log,
+as `<log file>.memreport` (for example `hpl.log.memreport`).
+
+The report lists a call stack for each live allocation; its owner column is
+always `??(00000)::??` for `new`. On Windows the stack already names functions
+and lines. On Linux, resolve a frame such as `./Soma(+0x1234)` against the same
+binary:
+
+```bash
+addr2line -Cfie build-premake/soma/Debug/Soma 0x1234
+```
+
+The canonical Linux sequence is:
 
 ```bash
 ./build-linux-docker.sh debug -- --memory-tracking=yes
@@ -441,7 +453,7 @@ The options below are defined in [`premake/options.lua`](premake/options.lua). P
 | `--with-tools=yes\|no` | `yes` | Build the HPL2 editors and tools. |
 | `--with-tests=yes\|no` | `yes` | Build and run the headless unit tests. |
 | `--with-python-tests=yes\|no` | `yes` | Build and run the Python unit tests in the Premake test projects. |
-| `--memory-tracking=yes\|no` | `no` | Opt in to FluidStudios tracking for global replaceable C++ operators and HPL buffers; applies to Debug and Release. Regenerate and rebuild when changing it. |
+| `--memory-tracking=yes\|no` | `no` | Opt in to FluidStudios tracking of every global `new`/`delete`; applies to Debug and Release. Regenerate and rebuild when changing it. |
 | `--graphics-x11=on\|off` | `on` on Linux | Enable the X11 Vulkan surface backend. |
 | `--graphics-wayland=on\|off` | `on` on Linux | Enable the Wayland Vulkan surface backend. |
 | `--with-metal=yes\|no` | `yes` on macOS, `no` elsewhere | macOS only. Build the native Metal backend (macOS builds are Metal-only). |
@@ -450,10 +462,13 @@ The options below are defined in [`premake/options.lua`](premake/options.lua). P
 ## 8. Running
 
 The release workflow packages the binaries and compiled shaders together with
-all files from `soma/resources`, preserving their paths relative to the game
-directory. Extract the release into an existing game installation, merge folders
+the overlay in `deltas/`, preserving paths relative to the game directory. Extract the release into an existing game installation, merge folders
 and replace matching files, then launch the release's `Soma` executable. The
 release includes repository asset overrides, not the complete retail game data.
+The game applies the `.map_delta`, `.ent_delta` and `.hps_patch` files in memory
+when it loads the retail file beside them; retail files are never changed. A
+script patch applies only to the exact script version it was made from. With any
+other version the game runs the original script and logs a warning.
 Ordinary CI build artifacts contain the build output; the resource overlay is
 added when the final GitHub/itch.io release payloads are assembled.
 

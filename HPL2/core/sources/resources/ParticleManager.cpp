@@ -87,12 +87,12 @@ namespace hpl {
 				return NULL;
 			}
 			
-			cParticleSystemData *pPSData = hplNew( cParticleSystemData, (sFile,	mpResources,mpGraphics) );
+			cParticleSystemData *pPSData = new cParticleSystemData(sFile,	mpResources,mpGraphics);
 
 			if(pPSData->LoadFromFile(sPath)==false)
 			{
 				HPL_Error("Resources", false, "Can't load data from particle system file '%s'",cString::To8Char(sPath).c_str());
-				hplDelete(pPSData);
+				delete pPSData;
 				EndLoad();
 				return NULL;
 			}
@@ -126,11 +126,11 @@ namespace hpl {
 
 		if(pPSData==NULL)
 		{
-            pPSData = hplNew( cParticleSystemData,(asDataName,mpResources,mpGraphics) );
+            pPSData = new cParticleSystemData(asDataName,mpResources,mpGraphics);
 			if(pPSData->LoadFromElement(apElement)==false)
 			{
 				HPL_Error("Resources", false, "Can't load particle system data '%s'",asDataName.c_str());
-				hplDelete(pPSData);
+				delete pPSData;
 				EndLoad();
 				return NULL;
 			}
@@ -170,12 +170,12 @@ namespace hpl {
 				return;
 			}
 
-			cParticleSystemData *pPSData = hplNew( cParticleSystemData, (sFile, mpResources,mpGraphics) );
+			cParticleSystemData *pPSData = new cParticleSystemData(sFile, mpResources,mpGraphics);
 
 			if(pPSData->LoadFromFile(sPath)==false)
 			{
 				HPL_Error("Resources", false, "Can't load data from particle system file '%s'",cString::To8Char(sPath).c_str());
-				hplDelete(pPSData);
+				delete pPSData;
 				return;
 			}
 

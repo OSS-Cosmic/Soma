@@ -1,4 +1,5 @@
 #include "graphics/RIProgram.h"
+#include "resources/FileSearcher.h"
 #include "system/Trace.h"
 #include "system/Platform.h"
 

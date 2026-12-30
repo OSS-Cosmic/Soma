@@ -211,7 +211,7 @@ cWorld::cWorld(tString asName, cGraphics *apGraphics, cResources *apResources,
   mpAI = apAI;
   mpHaptic = apHaptic;
 
-  mpRootNode = hplNew(cNode3D, ());
+  mpRootNode = new cNode3D();
 
   msName = asName;
 
@@ -254,14 +254,14 @@ cWorld::~cWorld() {
   // pinned every frame in PrepareFrame, so the last frame's copies outlive
   // teardown on their own once the GPU passes — nothing to dispose here.
   if (mpSkyBoxVtxBuffer)
-    hplDelete(mpSkyBoxVtxBuffer);
+    delete mpSkyBoxVtxBuffer;
   if (mpSkyBoxImage && mbAutoDestroySkybox) {
     mpResources->GetTextureManager()->Destroy(mpSkyBoxImage);
   }
 
   DestroyAllEntities(0);
 
-  hplDelete(mpRootNode);
+  delete mpRootNode;
 }
 
 void cWorld::DestroyAllEntities(tWorldDestroyAllFlag aFlags) {
@@ -274,7 +274,7 @@ void cWorld::DestroyAllEntities(tWorldDestroyAllFlag aFlags) {
     }
     mWorldEntityIDs.erase(field->mID);
     it = mlstForceFields.erase(it);
-    hplDelete(field);
+    delete field;
   }
   if ((aFlags & eWorldDestroyAllFlag_SkipStaticEntities) == 0) {
     STLDeleteAll(mlstStaticMeshEntities);
@@ -293,7 +293,7 @@ void cWorld::DestroyAllEntities(tWorldDestroyAllFlag aFlags) {
   SetUndergrowth(nullptr);
   if (mpEnvironmentParticles) {
     RemoveRenderableFromContainer(mpEnvironmentParticles);
-    hplDelete(mpEnvironmentParticles);
+    delete mpEnvironmentParticles;
     mpEnvironmentParticles = nullptr;
     mbEnvironmentParticlesActive = false;
   }
@@ -328,7 +328,7 @@ void cWorld::Update(float afTimeStep) {
     if (f->mAutoRemove && f->IsDead()) {
       mWorldEntityIDs.erase(f->mID);
       it = mlstForceFields.erase(it);
-      hplDelete(f);
+      delete f;
     } else
       ++it;
   }
@@ -741,8 +741,8 @@ static float3 FogAbsorption(const cColor &c) {
 static float4 FogScattering(const cColor &c, float brightness, bool underwater) {
   if (underwater)
     return {c.r*c.r*brightness, c.g*c.g*brightness, c.b*c.b*brightness, c.a};
-  return {sRGBToLinear(c.r)*brightness, sRGBToLinear(c.g)*brightness,
-          sRGBToLinear(c.b)*brightness, c.a};
+  const cColor lin = sRGBToLinear(c);
+  return {lin.r*brightness, lin.g*brightness, lin.b*brightness, lin.a};
 }
 
 // Build the GPU struct for one fog area. invModelMat maps world → the fog box's unit cube; colour is
@@ -1054,10 +1054,10 @@ static RectLight BuildRectLight(iLight *pLight) {
   al.position[0] = pos.x;
   al.position[1] = pos.y;
   al.position[2] = pos.z;
-  const cColor c = pArea->GetDiffuseColor();
-  al.color[0] = sRGBToLinear(c.r);
-  al.color[1] = sRGBToLinear(c.g);
-  al.color[2] = sRGBToLinear(c.b);
+  const cColor c = sRGBToLinear(pArea->GetDiffuseColor()); // alpha unchanged
+  al.color[0] = c.r;
+  al.color[1] = c.g;
+  al.color[2] = c.b;
   al.intensity = pArea->GetIntensity();
   al.radius = pArea->GetRadius();
   al.barnDoorAngle = pArea->GetBarnDoorAngle();
@@ -1102,10 +1102,10 @@ static DirectionalLight BuildDirectionalLight(iLight *pLight) {
   dl.direction[0] = dir.x;
   dl.direction[1] = dir.y;
   dl.direction[2] = dir.z;
-  const cColor c = pSun->GetDiffuseColor();
-  dl.color[0] = sRGBToLinear(c.r);
-  dl.color[1] = sRGBToLinear(c.g);
-  dl.color[2] = sRGBToLinear(c.b);
+  const cColor c = sRGBToLinear(pSun->GetDiffuseColor()); // alpha unchanged
+  dl.color[0] = c.r;
+  dl.color[1] = c.g;
+  dl.color[2] = c.b;
   dl.intensity = pSun->GetIntensity();
   dl.cosAngularRadius = std::cos(
       cMath::Clamp(pSun->GetAngularRadius(), 0.0f, cMath::ToRad(45.0f)));
@@ -1653,7 +1653,8 @@ uint32_t cWorld::SubmitObjectData(iRenderable *pObject, cVertexBuffer *pVB,
     return d;
   };
   static_assert(kObjectFlagGiIgnoreIllumBrightness ==
-                    eRenderableFlag_GiIgnoreIllumBrightness,
+                        eRenderableFlag_GiIgnoreIllumBrightness &&
+                    kObjectFlagShadowCaster == eRenderableFlag_ShadowCaster,
                 "shader flag mirrors GraphicsTypes.h");
 
   // Stable object slot keyed on the renderable's unique cookie (NOT its
@@ -2151,10 +2152,20 @@ void cWorld::SetSkyBoxBrightness(float afX) {
   UpdateSkyBoxVertexColor();
 }
 
+// Linear, as retail's cWorld::UpdateSkyboxVBColor: the tint is squared, the
+// brightness is not. Shaders multiply it with the sRGB-decoded cube texel.
 cColor cWorld::GetSkyBoxRenderColor() const {
-  return cColor(mSkyBoxColor.r * mfSkyBoxBrightness,
-                mSkyBoxColor.g * mfSkyBoxBrightness,
-                mSkyBoxColor.b * mfSkyBoxBrightness, mSkyBoxColor.a);
+  return cColor(RetailLightColor(mSkyBoxColor.r) * mfSkyBoxBrightness,
+                RetailLightColor(mSkyBoxColor.g) * mfSkyBoxBrightness,
+                RetailLightColor(mSkyBoxColor.b) * mfSkyBoxBrightness,
+                mSkyBoxColor.a);
+}
+
+cColor cWorld::GetSkyBoxLightScale() const {
+  const float brightness = std::max(mfSkyBoxLightBrightness, 0.0f);
+  return cColor(RetailLightColor(mSkyBoxLightColor.r) * brightness,
+                RetailLightColor(mSkyBoxLightColor.g) * brightness,
+                RetailLightColor(mSkyBoxLightColor.b) * brightness, 1.0f);
 }
 
 void cWorld::UpdateSkyBoxVertexColor() {
@@ -2239,7 +2250,7 @@ void cWorld::SetTerrainActive(bool abX) {
 //-----------------------------------------------------------------------
 
 cAreaEntity *cWorld::CreateAreaEntity(const tString &asName) {
-  cAreaEntity *pArea = hplNew(cAreaEntity, ());
+  cAreaEntity *pArea = new cAreaEntity();
   pArea->msName = asName;
   m_mapAreaEntities.insert(tAreaEntityMap::value_type(asName, pArea));
   return pArea;
@@ -2310,9 +2321,9 @@ iEntity3D *cWorld::CreateEntity(const tString &asName,
 cMeshEntity *cWorld::CreateMeshEntity(const tString &asName, cMesh *apMesh,
                                       bool abStatic) {
   cMeshEntity *pMeshEntity =
-      hplNew(cMeshEntity, (asName, apMesh, mpResources->GetMaterialManager(),
+      new cMeshEntity(asName, apMesh, mpResources->GetMaterialManager(),
                            mpResources->GetMeshManager(),
-                           mpResources->GetAnimationManager()));
+                           mpResources->GetAnimationManager());
 
   //////////////////////////////
   // Put in entity list
@@ -2346,8 +2357,8 @@ cDecal *cWorld::CreateDecal(const tString &asName, const tString &asMaterial,
   if (!pMaterial)
     return NULL;
 
-  cDecal *pDecal = hplNew(
-      cDecal, (asName, mpGraphics, std::move(pMaterial), aColor, avSubDiv));
+  cDecal *pDecal =
+      new cDecal(asName, mpGraphics, std::move(pMaterial), aColor, avSubDiv);
   pDecal->SetStatic(true);
 
   mvDecals.push_back(pDecal);
@@ -2453,7 +2464,7 @@ static void LoadSpotLightGobo(cResources *apResources, iLight *apLight,
 
 cLightPoint *cWorld::CreateLightPoint(const tString &asName,
                                       const tString &asGobo, bool abStatic) {
-  cLightPoint *pLight = hplNew(cLightPoint, (asName, mpResources));
+  cLightPoint *pLight = new cLightPoint(asName, mpResources);
   LoadPointLightGobo(mpResources, pLight, asGobo, asName);
   RegisterLight(pLight, abStatic);
   return pLight;
@@ -2461,28 +2472,28 @@ cLightPoint *cWorld::CreateLightPoint(const tString &asName,
 
 cLightSpot *cWorld::CreateLightSpot(const tString &asName,
                                     const tString &asGobo, bool abStatic) {
-  cLightSpot *pLight = hplNew(cLightSpot, (asName, mpResources));
+  cLightSpot *pLight = new cLightSpot(asName, mpResources);
   LoadSpotLightGobo(mpResources, pLight, asGobo, asName);
   RegisterLight(pLight, abStatic);
   return pLight;
 }
 
 cLightArea *cWorld::CreateLightArea(const tString &asName, bool abStatic) {
-  cLightArea *pLight = hplNew(cLightArea, (asName, mpResources));
+  cLightArea *pLight = new cLightArea(asName, mpResources);
   RegisterLight(pLight, abStatic);
   return pLight;
 }
 
 cLightDirectional *cWorld::CreateLightDirectional(const tString &asName,
                                                   bool abStatic) {
-  cLightDirectional *pLight = hplNew(cLightDirectional, (asName, mpResources));
+  cLightDirectional *pLight = new cLightDirectional(asName, mpResources);
   RegisterLight(pLight, abStatic);
   return pLight;
 }
 
 cLightBoxLegacy *cWorld::CreateLightBoxLegacy(const tString &asName,
                                               bool abStatic) {
-  cLightBoxLegacy *pLight = hplNew(cLightBoxLegacy, (asName, mpResources));
+  cLightBoxLegacy *pLight = new cLightBoxLegacy(asName, mpResources);
   RegisterLight(pLight, abStatic);
   return pLight;
 }
@@ -2578,7 +2589,7 @@ cBillboard *cWorld::CreateBillboard(const tString &asName,
                                     eBillboardType aType,
                                     const tString &asMaterial, bool abStatic) {
   cBillboard *pBillboard =
-      hplNew(cBillboard, (asName, avSize, aType, mpResources, mpGraphics));
+      new cBillboard(asName, avSize, aType, mpResources, mpGraphics);
   mlstBillboards.push_back(pBillboard);
 
   if (asMaterial != "") {
@@ -2630,7 +2641,7 @@ const tBillboardList &cWorld::GetBillboards() const {
 //-----------------------------------------------------------------------
 
 cLensFlare *cWorld::CreateLensFlare(const tString &asName) {
-  cLensFlare *pFlare = hplNew(cLensFlare, (asName, mpResources, mpGraphics));
+  cLensFlare *pFlare = new cLensFlare(asName, mpResources, mpGraphics);
   mvLensFlares.push_back(pFlare);
   for (int i = 0; i < eLensFlareType_LastEnum; ++i)
     AddRenderableToContainer(pFlare->GetPart(static_cast<eLensFlareType>(i)));
@@ -2652,7 +2663,7 @@ cLensFlare *cWorld::GetLensFlare(const tString &asName) {
 //-----------------------------------------------------------------------
 
 cBeam *cWorld::CreateBeam(const tString &asName, bool abStatic) {
-  cBeam *pBeam = hplNew(cBeam, (asName, mpResources, mpGraphics));
+  cBeam *pBeam = new cBeam(asName, mpResources, mpGraphics);
   mlstBeams.push_back(pBeam);
 
   pBeam->SetStatic(abStatic);
@@ -2702,8 +2713,7 @@ void cWorld::LoadEnvironmentParticles(const tinyxml2::XMLElement *xml) {
       "EnvParticles/" + GetName() + "/" + texture, MaterialID::Translucent);
   material->SetBlendMode(eMaterialBlendMode_Alpha);
   material->SetImage(eMaterialTexture_Diffuse, image.Release());
-  mpEnvironmentParticles = hplNew(cEnvironmentParticles,
-      (xml, count, iterations, std::move(material), mpGraphics, mpResources));
+  mpEnvironmentParticles = new cEnvironmentParticles(xml, count, iterations, std::move(material), mpGraphics, mpResources);
   mpEnvironmentParticles->SetWorld(this);
   AddRenderableToContainer(mpEnvironmentParticles);
   SetEnvironmentParticlesActive(true);
@@ -2844,7 +2854,7 @@ void cWorld::DestroyAllParticleSystems() {
 
       RemoveRenderableFromContainer(pPE);
     }
-    hplDelete(pPS);
+    delete pPS;
   }
   mlstParticleSystems.clear();
 }
@@ -2853,7 +2863,7 @@ void cWorld::DestroyAllParticleSystems() {
 
 cGuiSetEntity *cWorld::CreateGuiSetEntity(const tString &asName, cGuiSet *apSet,
                                           bool abStatic) {
-  cGuiSetEntity *pSetEntity = hplNew(cGuiSetEntity, (asName, apSet));
+  cGuiSetEntity *pSetEntity = new cGuiSetEntity(asName, apSet);
   mlstGuiSetEntities.push_back(pSetEntity);
 
   pSetEntity->SetStatic(abStatic);
@@ -2899,8 +2909,8 @@ cRopeEntity *cWorld::CreateRopeEntity(const tString &asName, eRopeType aRopeType
   if (apRope == NULL) return NULL;
   cRopeEntity *pRope =
       aRopeType == eRopeType_3D
-          ? hplNew(cRopeEntity3D, (asName, mpResources, apRope, alMaxSegments, alRingSegments))
-          : hplNew(cRopeEntity, (asName, mpResources, mpGraphics, apRope, alMaxSegments));
+          ? new cRopeEntity3D(asName, mpResources, apRope, alMaxSegments, alRingSegments)
+          : new cRopeEntity(asName, mpResources, mpGraphics, apRope, alMaxSegments);
   mlstRopeEntities.push_back(pRope);
 
   AddRenderableToContainer(pRope);
@@ -2946,7 +2956,7 @@ void cWorld::DestroyLightExcludeBox(cLightExcludeBox *apBox) {
 //-----------------------------------------------------------------------
 
 cFogArea *cWorld::CreateFogArea(const tString &asName, bool abStatic) {
-  cFogArea *pFog = hplNew(cFogArea, (asName, mpResources));
+  cFogArea *pFog = new cFogArea(asName, mpResources);
   mlstFogAreas.push_back(pFog);
   pFog->SetStatic(abStatic);
 
@@ -2993,12 +3003,11 @@ cSoundEntity *cWorld::CreateSoundEntity(const tString &asName,
     iSoundEvent *pEvent = pEventSystem->CreateEvent(asSoundEntity, false);
     if (pEvent) {
       cSoundEntityData *pEventData =
-          hplNew(cSoundEntityData, (asSoundEntity, mpResources, mpSound));
+          new cSoundEntityData(asSoundEntity, mpResources, mpSound);
       cSoundEntity *pSound =
-          hplNew(cSoundEntity,
-                 (asName, pEventData, mpResources->GetSoundEntityManager(),
+          new cSoundEntity(asName, pEventData, mpResources->GetSoundEntityManager(),
                   this, mpSound->GetSoundHandler(), abRemoveWhenOver,
-                  mlSoundCreationIDCount++));
+                  mlSoundCreationIDCount++);
       pSound->SetupEvent(pEvent);
       mlstSoundEntities.push_back(pSound);
       return pSound;
@@ -3016,16 +3025,16 @@ cSoundEntity *cWorld::CreateSoundEntity(const tString &asName,
   }
 
   cSoundEntity *pSound =
-      hplNew(cSoundEntity, (asName, pData, mpResources->GetSoundEntityManager(),
+      new cSoundEntity(asName, pData, mpResources->GetSoundEntityManager(),
                             this, mpSound->GetSoundHandler(), abRemoveWhenOver,
-                            mlSoundCreationIDCount++));
+                            mlSoundCreationIDCount++);
   /*cSoundEntity *pSound = NULL;
   if(mlstSoundEntityPool.empty())
   {
-          pSound = hplNew( cSoundEntity, (asName,pData,
+          pSound = new cSoundEntity(asName,pData,
                                                                           mpResources->GetSoundEntityManager(),
                                                                           this,
-                                                                          mpSound->GetSoundHandler(),abRemoveWhenOver,mlSoundCreationIDCount++));
+                                                                          mpSound->GetSoundHandler(),abRemoveWhenOver,mlSoundCreationIDCount++);
   }
   else
   {
@@ -3049,7 +3058,7 @@ void cWorld::DestroySoundEntity(cSoundEntity *apEntity) {
     cSoundEntity *pSound = *it;
     if (pSound == apEntity) {
       mlstSoundEntities.erase(it);
-      hplDelete(pSound);
+      delete pSound;
       // mlstSoundEntityPool.push_back(apEntity);
       break;
     }
@@ -3106,7 +3115,7 @@ bool cWorld::SoundEntityExists(cSoundEntity *apEntity, int alCreationID) {
 //-----------------------------------------------------------------------
 
 cStartPosEntity *cWorld::CreateStartPos(const tString &asName) {
-  cStartPosEntity *pStartPos = hplNew(cStartPosEntity, (asName));
+  cStartPosEntity *pStartPos = new cStartPosEntity(asName);
 
   mlstStartPosEntities.push_back(pStartPos);
 
@@ -3170,7 +3179,7 @@ cWorld::CreateAINodeContainer(const tString &asName, const tString &asNodeName,
     }
     cTempNodeContainer *pTempCont = ContIt->second;
 
-    pContainer = hplNew(cAINodeContainer, (asName, asNodeName, this, avSize));
+    pContainer = new cAINodeContainer(asName, asNodeName, this, avSize);
     mlstAINodeContainers.push_back(pContainer);
 
     // Set properties
@@ -3225,7 +3234,7 @@ cWorld::CreateAINodeContainer(const tString &asName, const tString &asNodeName,
 //-----------------------------------------------------------------------
 
 cAStarHandler *cWorld::CreateAStarHandler(cAINodeContainer *apContainer) {
-  cAStarHandler *pAStar = hplNew(cAStarHandler, (apContainer));
+  cAStarHandler *pAStar = new cAStarHandler(apContainer);
 
   mlstAStarHandlers.push_back(pAStar);
 
@@ -3247,7 +3256,7 @@ void cWorld::AddAINode(const tString &asName, int alID, const tString &asType,
   }
 
   if (pContainer == NULL) {
-    pContainer = hplNew(cTempNodeContainer, ());
+    pContainer = new cTempNodeContainer();
     m_mapTempNodes.insert(
         tTempNodeContainerMap::value_type(asType, pContainer));
   }
@@ -3265,7 +3274,7 @@ tTempAiNodeList *cWorld::GetAINodeList(const tString &asType) {
   }
 
   if (pContainer == NULL) {
-    pContainer = hplNew(cTempNodeContainer, ());
+    pContainer = new cTempNodeContainer();
     m_mapTempNodes.insert(
         tTempNodeContainerMap::value_type(asType, pContainer));
   }
@@ -3281,7 +3290,7 @@ bool cWorld::CreateFromFile(tString asFile) { return false; }
 
 cDummyRenderable *cWorld::CreateDummyRenderable(const tString &asName,
                                                 bool abStatic) {
-  cDummyRenderable *pDummy = hplNew(cDummyRenderable, (asName));
+  cDummyRenderable *pDummy = new cDummyRenderable(asName);
   mlstDummyRenderables.push_back(pDummy);
   pDummy->SetStatic(abStatic);
 
@@ -3352,7 +3361,7 @@ void cWorld::UpdateParticles(float afTimeStep) {
       for (int i = 0; i < pPS->GetEmitterNum(); ++i) {
         RemoveRenderableFromContainer(pPS->GetEmitter(i));
       }
-      hplDelete(pPS);
+      delete pPS;
     } else {
       ++i;
     }
@@ -3393,7 +3402,7 @@ void cWorld::UpdateSoundEntities(float afTimeStep) {
     if (pSound->IsStopped() && pSound->GetRemoveWhenOver()) {
       mlstSoundEntities.erase(mlstSoundEntities.begin() + i);
       // mlstSoundEntityPool.push_back(pSound);
-      hplDelete(pSound);
+      delete pSound;
     } else {
       ++i;
     }
@@ -3427,7 +3436,7 @@ kBeginSerializeBase(cAreaEntity) kSerializeVar(msName, eSerializeType_String)
 namespace hpl {
 cForceField *cWorld::CreateForceField(const tString &name, bool remove,
                                       bool isStatic) {
-  cForceField *f = hplNew(cForceField, (name));
+  cForceField *f = new cForceField(name);
   // Reserve a process-wide ID range disjoint from legacy pointer and Lux IDs.
   static std::atomic<uint64_t> nextID{uint64_t(1) << 63};
   f->mID = nextID.fetch_add(1) | (uint64_t(mCurrentIDSpace) << 48);
@@ -3446,7 +3455,7 @@ void cWorld::DestroyForceField(cForceField *f) {
     if (*it == f) {
       mWorldEntityIDs.erase(f->mID);
       mlstForceFields.erase(it);
-      hplDelete(f);
+      delete f;
       return;
     }
 }
@@ -3605,7 +3614,7 @@ void cWorld::Reflect(IReflection& context) {
   binding.Adapter<[](cWorld* w, script::tID id) { return w->GetForceFieldFromID(id.mlValue); }>("cForceField@ GetForceFieldFromID(tID alID)");
   binding.Method<&cWorld::DestroyForceField>("void DestroyForceField(cForceField@ apForce)");
   binding.Method<&cWorld::GetForceFieldIteratorScript>("cForceFieldIterator@ GetForceFieldIterator()");
-  binding.Adapter<[](cWorld* w) { return hplNew(cSoundEntityIterator, (w->GetSoundEntities())); }>("cSoundEntityIterator@ GetSoundEntityIterator()");
+  binding.Adapter<[](cWorld* w) { return new cSoundEntityIterator(w->GetSoundEntities()); }>("cSoundEntityIterator@ GetSoundEntityIterator()");
   binding.Adapter<[](cWorld* w, int id) -> cSoundEntity* {
     for (cSoundEntity* s : w->GetSoundEntities())
       if (s->GetCreationID() == id) return s;
@@ -3680,7 +3689,7 @@ void cWorld::Reflect(IReflection& context) {
   binding.Method<&cWorld::GetLight>("iLight@ GetLight(const tString&in asName)");
   binding.Method<&cWorld::DestroyLensFlare>("void DestroyLensFlare(cLensFlare@ apObject)");
   binding.Method<&cWorld::GetLensFlare>("cLensFlare@ GetLensFlare(const tString &in asName)");
-  binding.Adapter<[](cWorld* w) { return hplNew(cLensFlareIterator, (w->GetLensFlares())); }>("cLensFlareIterator@ GetLensFlareIterator()");
+  binding.Adapter<[](cWorld* w) { return new cLensFlareIterator(w->GetLensFlares()); }>("cLensFlareIterator@ GetLensFlareIterator()");
   binding.Method<&cWorld::DestroyBillboard>("void DestroyBillboard(cBillboard@ apObject)");
   binding.Method<&cWorld::GetBillboard>("cBillboard@ GetBillboard(const tString&in asName)");
   binding.Method<&cWorld::CreateFogArea>("cFogArea@ CreateFogArea(const tString&in asName, bool abStatic)");

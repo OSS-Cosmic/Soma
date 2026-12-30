@@ -724,7 +724,7 @@ MaterialID FindMaterialType(const tString &asName) {
 
 	cResourceVarsObject* cMaterial::GetVarsObject()
 	{
-		cResourceVarsObject* pVarsObject = hplNew(cResourceVarsObject,());
+		cResourceVarsObject* pVarsObject = new cResourceVarsObject();
 		for(const MaterialVarDesc& var : GetTypeDesc().vars)
 			var.store(*this, *pVarsObject, var);
 

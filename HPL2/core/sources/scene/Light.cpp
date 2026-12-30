@@ -633,7 +633,7 @@ namespace hpl {
 		tWString sPath = mpFileSearcher->GetFilePath(asFile);
 		if(sPath != _W(""))
 		{
-			tinyxml2::XMLDocument *pDoc = hplNew( tinyxml2::XMLDocument,() );
+			tinyxml2::XMLDocument *pDoc = new tinyxml2::XMLDocument();
 			if(LoadXmlFile(*pDoc, sPath))
 			{
 				tinyxml2::XMLElement *pRootElem = pDoc->RootElement();
@@ -664,7 +664,7 @@ namespace hpl {
 			{
 				HPL_Error("Scene", false, "Couldn't load file '%s'",asFile.c_str());
 			}
-			hplDelete(pDoc);
+			delete pDoc;
 		}
 		else
 		{

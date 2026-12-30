@@ -52,7 +52,7 @@ cEntityWrapperTypeLightBox::cEntityWrapperTypeLightBox() : iEntityWrapperTypeLig
 
 iEntityWrapperData* cEntityWrapperTypeLightBox::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataLightBox,(this));
+	return new cEntityWrapperDataLightBox(this);
 }
 
 //---------------------------------------------------------------------------
@@ -64,7 +64,7 @@ cEntityWrapperDataLightBox::cEntityWrapperDataLightBox(iEntityWrapperType* apTyp
 
 iEntityWrapper* cEntityWrapperDataLightBox::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperLightBox,(this));
+	return new cEntityWrapperLightBox(this);
 }
 
 //---------------------------------------------------------------------------
@@ -196,7 +196,7 @@ void cEntityWrapperLightBox::SetAbsScale(const cVector3f& avScale, int alAxis)
 
 iEngineEntity* cEntityWrapperLightBox::CreateSpecificEngineEntity()
 {
-	return hplNew(cIconEntityLightBox,(this));
+	return new cIconEntityLightBox(this);
 }
 
 //---------------------------------------------------------------------------

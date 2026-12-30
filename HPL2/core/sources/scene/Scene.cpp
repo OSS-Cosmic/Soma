@@ -123,7 +123,7 @@ namespace hpl {
 
 	cViewport* cScene::CreateViewport(cCamera *apCamera, cWorld *apWorld, bool abPushFront)
 	{
-		cViewport *pViewport = hplNew ( cViewport, (this) );	
+		cViewport *pViewport = new cViewport(this);	
 
 		pViewport->SetCamera(apCamera);
 		pViewport->SetWorld(apWorld);
@@ -205,7 +205,7 @@ namespace hpl {
 
 	cCamera* cScene::CreateCamera(eCameraMoveMode aMoveMode)
 	{
-		cCamera *pCamera = hplNew( cCamera, () );
+		cCamera *pCamera = new cCamera();
 		pCamera->SetAspect(Interface<cWindow>::Get()->GetSizeF().x /
 							Interface<cWindow>::Get()->GetSizeF().y);
 
@@ -401,8 +401,8 @@ namespace hpl {
 
 	cWorld* cScene::CreateWorld(const tString& asName)
 	{
-		cWorld* pWorld = hplNew( cWorld, (asName,mpGraphics,mpResources,mpSound,mpPhysics,this,
-										mpSystem,mpAI,mpHaptic) );
+		cWorld* pWorld = new cWorld(asName,mpGraphics,mpResources,mpSound,mpPhysics,this,
+										mpSystem,mpAI,mpHaptic);
 
 		mlstWorlds.push_back(pWorld);
 

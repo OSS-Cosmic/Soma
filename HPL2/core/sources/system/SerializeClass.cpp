@@ -35,6 +35,7 @@
 #define ZLIB_WINAPI
 #include <zlib.h>
 #include <stdio.h>
+#include <vector>
 
 namespace hpl {
 
@@ -208,7 +209,7 @@ namespace hpl {
 
 		glTabs=0;
 
-		tinyxml2::XMLDocument* pXmlDoc = hplNew( tinyxml2::XMLDocument, () );
+		tinyxml2::XMLDocument* pXmlDoc = new tinyxml2::XMLDocument();
 
 		//Create root
 		tinyxml2::XMLElement* pRootElem = pXmlDoc->NewElement(asRoot.c_str());
@@ -237,7 +238,7 @@ namespace hpl {
 
 			if(pFile) fclose(pFile);
 
-			hplDelete(pXmlDoc);
+			delete pXmlDoc;
 			return bRet;
 		}
 		///////////////////////////////
@@ -350,7 +351,7 @@ namespace hpl {
 		glTabs=0;
 
 		//Load document
-		tinyxml2::XMLDocument* pXmlDoc = hplNew( tinyxml2::XMLDocument,() );
+		tinyxml2::XMLDocument* pXmlDoc = new tinyxml2::XMLDocument();
 
 		///////////////////////////////
 		//Normal Load
@@ -365,7 +366,7 @@ namespace hpl {
 			if(pFile==NULL)
 			{
 				HPL_Error("System", false, "Unable to open serialized file '%s' as rb! Invalid filepointer returned!", cString::To8Char(asFile).c_str());
-				hplDelete(pXmlDoc);
+				delete pXmlDoc;
 				return false;
 			}
 			if(pXmlDoc->LoadFile(pFile)!=tinyxml2::XML_SUCCESS)
@@ -374,7 +375,7 @@ namespace hpl {
 										cString::To8Char(asFile).c_str(),
 										pXmlDoc->ErrorStr());
 				if(pFile) fclose(pFile);
-				hplDelete(pXmlDoc);
+				delete pXmlDoc;
 				return false;
 			}
 			if(pFile) fclose(pFile);
@@ -388,7 +389,7 @@ namespace hpl {
 			cBinaryBuffer compBuffer;
 			if(compBuffer.Load(asFile)==false)
 			{
-				hplDelete(pXmlDoc);	
+				delete pXmlDoc;	
 				HPL_Error("System", false, "Unable to open serialized file '%s'!", cString::To8Char(asFile).c_str());
 				return false;
 			}
@@ -397,7 +398,7 @@ namespace hpl {
 			// Check CRC
 			if(compBuffer.CheckInternalCRC(kSavedDataCRCKey)==false)
 			{
-				hplDelete(pXmlDoc);	
+				delete pXmlDoc;	
 				HPL_Error("System", false, "CRC check for serialized file '%s' failed!", cString::To8Char(asFile).c_str());
 				return false;
 			}
@@ -407,7 +408,7 @@ namespace hpl {
 			cBinaryBuffer textBuffer;
 			if(textBuffer.DecompressAndAddFromBuffer(&compBuffer, false)==false)
 			{
-				hplDelete(pXmlDoc);
+				delete pXmlDoc;
 				HPL_Error("System", false, "Unable to decompress serialized data '%s'!", cString::To8Char(asFile).c_str());
 				return false;
 			}
@@ -423,7 +424,7 @@ namespace hpl {
 		if(pRootElem == NULL)
 		{
 			HPL_Error("System", false, "Serialized file '%s' has no root element!", cString::To8Char(asFile).c_str());
-			hplDelete(pXmlDoc);
+			delete pXmlDoc;
 			return false;
 		}
 
@@ -432,13 +433,13 @@ namespace hpl {
 		if(pClassElem == NULL)
 		{
 			HPL_Error("System", false, "Serialized file '%s' has no class element!", cString::To8Char(asFile).c_str());
-			hplDelete(pXmlDoc);
+			delete pXmlDoc;
 			return false;
 		}
 
 		LoadFromElement(apData,pClassElem);
 
-		hplDelete(pXmlDoc);
+		delete pXmlDoc;
 		return true;
 	}
 
@@ -1043,7 +1044,7 @@ namespace hpl {
 					*pValuePtr = pSavedClass->mpCreateFunc();
 				}
 				else {
-					hplDelete(*pValuePtr);
+					delete (*pValuePtr);
 					*pValuePtr = pSavedClass->mpCreateFunc();
 				}
 
@@ -1159,7 +1160,7 @@ namespace hpl {
 				LoadFromElement(pData,pVarElem);
 				ops.Add(pVec,pData);
 
-				hplDelete(pData);
+				delete pData;
 			}
 		}
 		// CLASS POINTER ////////////////////////////////////////////
@@ -1172,7 +1173,7 @@ namespace hpl {
 			for(size_t i=0; i<ops.Size(pVec); ++i)
 			{
 				// The element is the stored pointer, not the object.
-				hplDelete(*(iSerializable**)ops.At(pVec,i));
+				delete (*(iSerializable**)ops.At(pVec,i));
 			}
 			ops.Clear(pVec);
 
@@ -1200,14 +1201,13 @@ namespace hpl {
 			for(; pVarElem != NULL; pVarElem = pVarElem->NextSiblingElement())
 			{
 				const char* sVal = pVarElem->Attribute("val");
-				void *pData = hplMalloc(SizeOfType(type));
+				std::vector<char> vData(SizeOfType(type));
+				void *pData = vData.data();
 
 				if(gbLog) HPL_Info("System", "%s Element var val '%s' type: %d",GetTabs(),sVal,type);
 
 				StringToValue(pData,0,type,sVal);
 				ops.Add(pVec,pData);
-
-				hplFree(pData);
 			}
 		}
 

@@ -1154,7 +1154,7 @@ void iEntityWrapperLight::Draw(cEditorWindowViewport* apViewport, DebugDraw* apF
 
 cEditorWindowEntityEditBox* iEntityWrapperLight::CreateEditBox(cEditorEditModeSelect* apEditMode)
 {
-	cEditorWindowEntityEditBox* pEditBox = hplNew(cEditorWindowEntityEditBoxLight,(apEditMode,this));
+	cEditorWindowEntityEditBox* pEditBox = new cEditorWindowEntityEditBoxLight(apEditMode,this);
 
 	return pEditBox;
 }

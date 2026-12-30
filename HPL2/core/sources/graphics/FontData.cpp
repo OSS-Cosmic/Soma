@@ -52,7 +52,7 @@ namespace hpl {
 
 	cGlyph::~cGlyph()
 	{ 
-		if(mpGuiGfx) hplDelete(mpGuiGfx);
+		if(mpGuiGfx) delete mpGuiGfx;
 	
 	}
 
@@ -69,7 +69,7 @@ namespace hpl {
 	{
 		for(int i=0;i<(int)mvGlyphs.size();i++)
 		{
-			if(mvGlyphs[i]) hplDelete(mvGlyphs[i]);
+			if(mvGlyphs[i]) delete mvGlyphs[i];
 		}
 	}
 
@@ -401,7 +401,7 @@ namespace hpl {
 		
         float fAdvance = ((float)alAdvance)/((float)avFontSize.x) * mvSizeRatio.x;
 		
-		cGlyph* pGlyph = hplNew( cGlyph,(pGuiGfx,vOffset,vSize,fAdvance));
+		cGlyph* pGlyph = new cGlyph(pGuiGfx,vOffset,vSize,fAdvance);
 
 		return pGlyph;
 	}

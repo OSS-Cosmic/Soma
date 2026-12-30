@@ -172,7 +172,7 @@ void cGraphics::DestroyRenderObjects() {
   for (size_t i = 0; i < mvOwnedRenderers.size(); ++i) {
     if (mvOwnedRenderers[i]) {
       mvOwnedRenderers[i]->DestroyData();
-      hplDelete(mvOwnedRenderers[i]);
+      delete mvOwnedRenderers[i];
     }
   }
   mvOwnedRenderers.clear();
@@ -182,7 +182,7 @@ void cGraphics::DestroyRenderObjects() {
   // copies are recorded into the frame command buffers being retired here.
   if (lightProbe) {
     lightProbe->Dispose(&device);
-    hplDelete(lightProbe);
+    delete lightProbe;
     lightProbe = nullptr;
   }
 
@@ -190,11 +190,11 @@ void cGraphics::DestroyRenderObjects() {
   // compute passes recorded into the frame command buffers being retired here,
   // so it must go after the waitIdle and before the managed set.
   if (gpuParticles) {
-    hplDelete(gpuParticles);
+    delete gpuParticles;
     gpuParticles = nullptr;
   }
   if (gpuSkinning) {
-    hplDelete(gpuSkinning);
+    delete gpuSkinning;
     gpuSkinning = nullptr;
   }
 
@@ -210,19 +210,19 @@ void cGraphics::DestroyRenderObjects() {
   STLDeleteAll(mlstPostEffects);
 
   if (mpMeshCreator) {
-    hplDelete(mpMeshCreator);
+    delete mpMeshCreator;
     mpMeshCreator = NULL;
   }
   if (mpTextureCreator) {
-    hplDelete(mpTextureCreator);
+    delete mpTextureCreator;
     mpTextureCreator = NULL;
   }
   if (mpDecalCreator) {
-    hplDelete(mpDecalCreator);
+    delete mpDecalCreator;
     mpDecalCreator = NULL;
   }
   if (mpDebugDraw) {
-    hplDelete(mpDebugDraw);
+    delete mpDebugDraw;
     mpDebugDraw = NULL;
   }
 
@@ -766,14 +766,14 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
   // Gameplay illumination sensor. Lives for the life of the device: its buffers
   // are a few hundred bytes and the alternative (allocating per map) would make
   // the first sensor reading of every map a fallback.
-  lightProbe = hplNew(cLightProbeQuery, ());
+  lightProbe = new cLightProbeQuery();
   lightProbe->Init(&device);
 
   // GPU particle pool. Allocated unconditionally so the buffers exist for the
   // whole device lifetime, but AcquireSlice is only ever called when
   // cGpuParticleSystem::Enabled() is true, so an unset HPL_GPU_PARTICLES costs
   // one allocation and nothing else.
-  gpuParticles = hplNew(cGpuParticleSystem, (this));
+  gpuParticles = new cGpuParticleSystem(this);
   if (!gpuParticles->IsReady())
     HPL_Info("Graphics",
              "GPU particles: pool unavailable; emitters use the CPU path");
@@ -782,13 +782,13 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
              cGpuParticleSystem::Enabled() ? "enabled" : "gated off");
 
   // Shader loads lazily on the first cWorld::PrepareFrame.
-  gpuSkinning = hplNew(cGpuSkinningPass, (this, apResources));
+  gpuSkinning = new cGpuSkinningPass(this, apResources);
 
   ////////////////////////////////////////////////
   // Create systems
-  mpMeshCreator = hplNew(cMeshCreator, (apResources));
-  mpTextureCreator = hplNew(cTextureCreator, (apResources));
-  mpDecalCreator = hplNew(cDecalCreator, (apResources));
+  mpMeshCreator = new cMeshCreator(apResources);
+  mpTextureCreator = new cTextureCreator(apResources);
+  mpDecalCreator = new cDecalCreator(apResources);
 
   if (mbScreenIsSetup) {
     ////////////////////////////////////////////////
@@ -796,34 +796,34 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
     mvRenderers.resize(eRenderer_LastEnum, NULL);
 
     mvRenderers[eRenderer_Main] =
-        hplNew(cStandardRenderer, (this, apResources));
+        new cStandardRenderer(this, apResources);
     mvRenderers[eRenderer_WireFrame] =
-        hplNew(cRendererWireFrame, (this, apResources));
+        new cRendererWireFrame(this, apResources);
     mvRenderers[eRenderer_Simple] =
-        hplNew(cRendererSimple, (this, apResources));
+        new cRendererSimple(this, apResources);
     mvOwnedRenderers.push_back(mvRenderers[eRenderer_Main]);
     mvOwnedRenderers.push_back(mvRenderers[eRenderer_WireFrame]);
     mvOwnedRenderers.push_back(mvRenderers[eRenderer_Simple]);
 
     // Editor / debug overlay batcher — flushed by the lit renderer's
     // offscreen tail (and reusable for thumbnails / previews).
-    mpDebugDraw = hplNew(DebugDraw, ());
+    mpDebugDraw = new DebugDraw();
     mpDebugDraw->Init(apResources);
 
     ////////////////////////////////////////////////
     // Add all the post effects
     HPL_Info("Graphics", " Adding engine post effects");
-    AddPostEffectType(hplNew(cPostEffectType_Bloom, (this, apResources)));
-    AddPostEffectType(hplNew(cPostEffectType_ToneMap, (this, apResources)));
+    AddPostEffectType(new cPostEffectType_Bloom(this, apResources));
+    AddPostEffectType(new cPostEffectType_ToneMap(this, apResources));
     AddPostEffectType(
-        hplNew(cPostEffectType_ColorConvTex, (this, apResources)));
-    AddPostEffectType(hplNew(cPostEffectType_ImageTrail, (this, apResources)));
-    AddPostEffectType(hplNew(cPostEffectType_RadialBlur, (this, apResources)));
+        new cPostEffectType_ColorConvTex(this, apResources));
+    AddPostEffectType(new cPostEffectType_ImageTrail(this, apResources));
+    AddPostEffectType(new cPostEffectType_RadialBlur(this, apResources));
     AddPostEffectType(
-        hplNew(cPostEffectType_ChromaticAberration, (this, apResources)));
+        new cPostEffectType_ChromaticAberration(this, apResources));
     AddPostEffectType(
-        hplNew(cPostEffectType_VideoDistortion, (this, apResources)));
-    AddPostEffectType(hplNew(cPostEffectType_ImageFadeFX, (this, apResources)));
+        new cPostEffectType_VideoDistortion(this, apResources));
+    AddPostEffectType(new cPostEffectType_ImageFadeFX(this, apResources));
   }
 
   HPL_Info("Graphics",
@@ -876,7 +876,7 @@ void cGraphics::ReloadRendererData() {
 //-----------------------------------------------------------------------
 
 cPostEffectComposite *cGraphics::CreatePostEffectComposite() {
-  cPostEffectComposite *pComposite = hplNew(cPostEffectComposite, (this));
+  cPostEffectComposite *pComposite = new cPostEffectComposite(this);
   mlstPostEffectComposites.push_back(pComposite);
 
   return pComposite;

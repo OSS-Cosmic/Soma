@@ -52,8 +52,12 @@
 #include <tinyxml2.h>
 #include "resources/XmlHelper.h"
 #include "resources/HpmMapFiles.h"
+#include "resources/HpmMapAdapter.h"
 #include "resources/WorldLoaderHplMap.h"
 #include "resources/EngineFileLoading.h"
+#include "graphics/MeshCreator.h"
+#include "scene/FogArea.h"
+#include "scene/Undergrowth.h"
 #include "EntityWrapper.h"
 
 #include "../common/DirectoryHandler.h"
@@ -192,9 +196,9 @@ iEditorBase::iEditorBase(const tWString& asFileCategoryName, const tWString& asF
 
 	mpMainMenu = NULL;
 
-	mpDirHandler = hplNew(cDirectoryHandler,(this));
-	mpActionHandler = hplNew(cEditorActionHandler, (this));
-	mpSelection = hplNew(cEditorSelection, (this));
+	mpDirHandler = new cDirectoryHandler(this);
+	mpActionHandler = new cEditorActionHandler(this);
+	mpSelection = new cEditorSelection(this);
 
 	mfTimer = 0;
 	mlFlags = 0;
@@ -228,7 +232,7 @@ iEditorBase::~iEditorBase()
 {
 	mbDestroyingEditor = true;
 
-	hplDelete(mpClassDefManager);
+	delete mpClassDefManager;
 
 	/////////////////////////////////////
 	//Save current configuration
@@ -243,17 +247,17 @@ iEditorBase::~iEditorBase()
 
 	/////////////////////////////////////
 	//Destroy all helper classes
-	hplDelete(mpDirHandler);
-	hplDelete(mpThumbnailBuilder);
-	hplDelete(mpActionHandler);
-	hplDelete(mpSelection);
+	delete mpDirHandler;
+	delete mpThumbnailBuilder;
+	delete mpActionHandler;
+	delete mpSelection;
 
-	hplDelete(mpEditorWorld);
+	delete mpEditorWorld;
 
 	// After the world: its entity wrappers held the last prefab resource handles.
 	if(mpPrefabManager)
 	{
-		hplDelete(mpPrefabManager);
+		delete mpPrefabManager;
 		mpPrefabManager = NULL;
 	}
 
@@ -312,6 +316,7 @@ void iEditorBase::Reset()
 	DestroyMapSunLight();
 	DestroyHpmDetailMeshes();
 	DestroyHpmTerrain();
+	DestroyHpmLiquids();
 	if(mpEditorWorld)
 	{
 		// Back to neutral tone mapping until a map brings its own.
@@ -516,7 +521,10 @@ void iEditorBase::DestroyHpmTerrain()
 {
 	cWorld* pWorld = mpEditorWorld ? mpEditorWorld->GetWorld() : NULL;
 	if(pWorld)
+	{
 		for(cMeshEntity* pEnt : mvHpmTerrainEntities) pWorld->DestroyMeshEntity(pEnt);
+		pWorld->SetUndergrowth(nullptr);
+	}
 	mvHpmTerrainEntities.clear();
 }
 
@@ -538,8 +546,9 @@ void iEditorBase::LoadHpmTerrain()
 	if(pTerrain==NULL) return;
 
 	std::vector<cHpmTerrainPatch> vPatches;
+	cHpmDdsImage heightMap;
 	if(cWorldLoaderHplMap::BuildHpmTerrain(mpEngine->GetResources(), mpEngine->GetGraphics(), pTerrain,
-										   msSaveFilename, false, vPatches)==false)
+										   msSaveFilename, false, vPatches, &heightMap)==false)
 		return;
 
 	for(const cHpmTerrainPatch& patch : vPatches)
@@ -551,7 +560,91 @@ void iEditorBase::LoadHpmTerrain()
 		pEnt->SetRenderFlagBit(eRenderableFlag_ShadowCaster, true);
 		mvHpmTerrainEntities.push_back(pEnt);
 	}
-	HPL_Info("Editor", "Terrain: %d patches shown (display only)", (int)mvHpmTerrainEntities.size());
+	cWorldLoaderHplMap::CreateUndergrowth(pWorld, mpEngine->GetResources(), mpEngine->GetGraphics(), pTerrain, heightMap);
+	HPL_Info("Editor", "Terrain: %d patches, %d plants shown (display only)", (int)mvHpmTerrainEntities.size(),
+			 (int)pWorld->GetUndergrowth()->GetPlantNum());
+}
+
+void iEditorBase::DestroyHpmLiquids()
+{
+	cWorld* pWorld = mpEditorWorld ? mpEditorWorld->GetWorld() : NULL;
+	if(pWorld)
+	{
+		for(cMeshEntity* pEnt : mvHpmLiquidEntities) pWorld->DestroyMeshEntity(pEnt);
+		for(cFogArea* pFog : mvHpmLiquidFogs) pWorld->DestroyFogArea(pFog);
+	}
+	mvHpmLiquidEntities.clear();
+	mvHpmLiquidFogs.clear();
+}
+
+void iEditorBase::LoadHpmLiquids()
+{
+	DestroyHpmLiquids();
+
+	cWorld* pWorld = mpEditorWorld ? mpEditorWorld->GetWorld() : NULL;
+	if(pWorld==NULL) return;
+
+	cHpmDocuments docs;
+	if(docs.Load(msSaveFilename)==false) return;
+	for(const auto& track : docs.GetAllTracks())
+	{
+		if(track.first != "Area" || track.second==NULL || track.second->RootElement()==NULL) continue;
+		for(auto* pSection = track.second->RootElement()->FirstChildElement("Section"); pSection; pSection = pSection->NextSiblingElement("Section"))
+		{
+			tinyxml2::XMLElement* pObjects = pSection->FirstChildElement("Objects");
+			for(auto* pArea = pObjects ? pObjects->FirstChildElement("Area") : NULL; pArea; pArea = pArea->NextSiblingElement("Area"))
+			{
+				if(GetAttributeString(pArea, "AreaType") != "Liquid" || GetAttributeBool(pArea, "Active", true)==false) continue;
+
+				std::map<tString, tString> mapVars;
+				tinyxml2::XMLElement* pVars = pArea->FirstChildElement("UserVariables");
+				for(auto* pVar = pVars ? pVars->FirstChildElement("Var") : NULL; pVar; pVar = pVar->NextSiblingElement("Var"))
+					mapVars[GetAttributeString(pVar, "Name")] = GetAttributeString(pVar, "Value");
+
+				const tString sName = "HpmLiquid_" + GetAttributeString(pArea, "Name");
+				const cVector3f vSize = GetAttributeVector3f(pArea, "Scale", 1);
+				cMatrixf mtxArea = cMath::MatrixRotate(GetAttributeVector3f(pArea, "Rotation", 0), eEulerRotationOrder_XYZ);
+				mtxArea.SetTranslation(GetAttributeVector3f(pArea, "WorldPos", 0));
+
+				const tString sUpper = HpmNormalizeResourcePath(mapVars["UpperMaterial"]), sLower = HpmNormalizeResourcePath(mapVars["LowerMaterial"]);
+				if(sUpper != "" || sLower != "")
+				{
+					cMesh* pMesh = mpEngine->GetGraphics()->GetMeshCreator()->CreateGridPlane(
+						sName, cVector2f(vSize.x, vSize.z), cString::ToFloat(mapVars["GridSize"].c_str(), 0),
+						cString::ToFloat(mapVars["TextureTileSize"].c_str(), 1), sUpper, sLower);
+					// The entity takes over the mesh's only reference and frees it.
+					if(cMeshEntity* pEnt = pMesh ? pWorld->CreateMeshEntity(sName, pMesh, false) : NULL)
+					{
+						pEnt->SetRenderFlagBit(eRenderableFlag_ShadowCaster, false);
+						if(cSubMeshEntity* pLower = pEnt->GetSubMeshEntityName("Lower"))
+							pLower->SetRenderFlagBit(eRenderableFlag_VisibleInReflection, false);
+						cMatrixf mtxSurface = mtxArea;
+						mtxSurface.SetTranslation(mtxArea.GetTranslation() + cVector3f(0, vSize.y * 0.5f, 0));
+						pEnt->SetMatrix(mtxSurface);
+						mvHpmLiquidEntities.push_back(pEnt);
+					}
+				}
+
+				if(cString::ToBool(mapVars["UseFog"].c_str(), false))
+				{
+					cFogArea* pFog = pWorld->CreateFogArea(sName + "_Fog", false);
+					pFog->SetSize(vSize);
+					pFog->SetColor(cString::ToColor(mapVars["FogColor"].c_str(), cColor(1,1)));
+					pFog->SetStart(cString::ToFloat(mapVars["FogStart"].c_str(), 0));
+					pFog->SetEnd(cString::ToFloat(mapVars["FogEnd"].c_str(), 2));
+					pFog->SetFalloffExp(cString::ToFloat(mapVars["FogFalloffExp"].c_str(), 2));
+					pFog->SetBrightness(cString::ToFloat(mapVars["FogBrightness"].c_str(), 1));
+					pFog->SetUnderwater(cString::ToBool(mapVars["FogUnderwater"].c_str(), false));
+					pFog->SetUseSkybox(cString::ToBool(mapVars["FogSkybox"].c_str(), false));
+					pFog->SetRenderFlagBit(eRenderableFlag_VisibleInReflection, false);
+					pFog->SetMatrix(mtxArea);
+					mvHpmLiquidFogs.push_back(pFog);
+				}
+			}
+		}
+	}
+	if(mvHpmLiquidEntities.empty()==false)
+		HPL_Info("Editor", "Liquid areas: %d surfaces shown (display only)", (int)mvHpmLiquidEntities.size());
 }
 
 void iEditorBase::LoadMapLevelLighting(tinyxml2::XMLElement* apLevel)
@@ -567,6 +660,7 @@ void iEditorBase::LoadMapLevelLighting(tinyxml2::XMLElement* apLevel)
 	// Same call as cWorldLoaderHplMap::LoadWorld. A .map has no GlobalSettings
 	// and keeps the defaults, as in the game.
 	LoadMapToneMapping(pMapData, pContents, pWorld);
+	ApplyMapSunSize(pMapData, pContents);
 	if(pContents)
 	{
 		tinyxml2::XMLElement* pAreas = pContents->FirstChildElement("ExposureAreas");
@@ -651,12 +745,14 @@ void iEditorBase::Load()
 	// Load Scene data
 	DestroyHpmDetailMeshes();
 	DestroyHpmTerrain();
+	DestroyHpmLiquids();
 	mpEditorWorld->Load(pDoc);
 
 	if(bHpm)
 	{
 		LoadHpmDetailMeshes();
 		LoadHpmTerrain();
+		LoadHpmLiquids();
 	}
 
 	if(bHpm)
@@ -917,7 +1013,7 @@ void iEditorBase::AddAction(iEditorAction* apAction)
 		if(apAction->Create()) 
 			mpActionHandler->Do(apAction);
 		else
-			hplDelete(apAction);
+			delete apAction;
 	}
 }
 
@@ -1092,18 +1188,14 @@ void iEditorBase::Init(cEngine* apEngine, const char* asName, const char* asBuil
 		mpEngine->GetGui()->SetFocus(mpSet);
 
 	////////////////////////////////////
-	// FIXME: this is the weirdest thing ever... trying to build this in my comp in the ModelEditor
-	// the compiler will somehow ignore the hplNew and take it for a plain new, so no addition to the pointers map.
-	// LevelEditor builds okay O_O
-	//mpEntityLoader = (cEditorEntityLoader*)cMemoryManager::AddPointer(cAllocatedPointer(new cEditorEntityLoader(this), __FILE__, __LINE__, sizeof(cEditorEntityLoader)));
-	mpEntityLoader = hplNew(cEditorEntityLoader,(this));
+	mpEntityLoader = new cEditorEntityLoader(this);
 	mpEngine->GetResources()->AddEntityLoader(mpEntityLoader, true);
 	mpViewport->AddGuiSet(mpSet);
     
 	/////////////////////////
 	//Create/Set up helper classes
 	SetUpTempWorld();
-	mpThumbnailBuilder = hplNew(cEditorThumbnailBuilder, (this));
+	mpThumbnailBuilder = new cEditorThumbnailBuilder(this);
 	cEditorHelper::mpEditor = this;
 
 	cMeshCreator *pMeshCreator = GetEngine()->GetGraphics()->GetMeshCreator();
@@ -1112,7 +1204,7 @@ void iEditorBase::Init(cEngine* apEngine, const char* asName, const char* asBuil
 	
 	////////////////////////////////////
 	// Compile Custom Var definitions
-	mpClassDefManager = hplNew(cEditorUserClassDefinitionManager,(this));
+	mpClassDefManager = new cEditorUserClassDefinitionManager(this);
 	SetUpClassDefinitions(mpClassDefManager);
 	mpClassDefManager->Init();
 
@@ -1122,7 +1214,7 @@ void iEditorBase::Init(cEngine* apEngine, const char* asName, const char* asBuil
 	// world's constructor connects its prefab-changed handler to the manager's
 	// broadcast. Destroyed in ~iEditorBase AFTER the world, so entity wrappers
 	// drop their prefab handles first.
-	mpPrefabManager = hplNew(cPrefabManager,(this));
+	mpPrefabManager = new cPrefabManager(this);
 
 	////////////////////////////////////
 	// Create world
@@ -1180,7 +1272,7 @@ void iEditorBase::CreateViewports()
 	// Create 4 viewports
 	for(int i=0; i<4; ++i)
 	{
-		cEditorWindowViewport* pViewport = hplNew(cEditorWindowViewport,(this));
+		cEditorWindowViewport* pViewport = new cEditorWindowViewport(this);
 		pViewport->Init();
 		AddWindow(pViewport);
 
@@ -1357,7 +1449,7 @@ iEditorAction* iEditorBase::CreateFocusOnSelectionAction()
 	const cVector3f& vHeights = mpSelection->GetCenterTranslation();
 	bool bAtLeastOneHeightChanged = false;
 
-	cEditorActionCompoundAction* pAction = hplNew(cEditorActionCompoundAction,("Focus"));
+	cEditorActionCompoundAction* pAction = new cEditorActionCompoundAction("Focus");
 	for(int i=0;i<(int)mvViewports.size();++i)
 	{
 		cEditorWindowViewport* pViewport = mvViewports[i];
@@ -1366,7 +1458,7 @@ iEditorAction* iEditorBase::CreateFocusOnSelectionAction()
 		if(bAtLeastOneHeightChanged || vHeights!=pGrid->GetHeights())
 		{
 			bAtLeastOneHeightChanged = true;
-			pAction->AddAction(hplNew(cEditorActionPlaneChangeHeight,(pViewport->GetGrid(), vHeights)));
+			pAction->AddAction(new cEditorActionPlaneChangeHeight(pViewport->GetGrid(), vHeights));
 		}
 		pViewport->FocusOnSelection(mpSelection);
 	}
@@ -1730,7 +1822,7 @@ cEditorWindowTextureBrowser* iEditorBase::ShowTextureBrowser(eEditorTextureResou
 															 void* apCallbackObject, tGuiCallbackFunc apCallback,
 															 const tWStringList& alstFilters)
 {
-	cEditorWindowTextureBrowser* pWindow = hplNew(cEditorWindowTextureBrowser,(this, aType, asStartDir, asDestFilename, apCallbackObject, apCallback,alstFilters));
+	cEditorWindowTextureBrowser* pWindow = new cEditorWindowTextureBrowser(this, aType, asStartDir, asDestFilename, apCallbackObject, apCallback,alstFilters);
 	pWindow->Init();
 	pWindow->SetActive(true);
 
@@ -1747,7 +1839,7 @@ cEditorWindowMaterialEditor* iEditorBase::ShowMaterialEditor(cEditorInputFile* a
 	if(apInput)
 		sMatFile=apInput->GetValue();
 
-	mpMaterialEditor = hplNew( cEditorWindowMaterialEditor,(this, sMatFile, apInput));
+	mpMaterialEditor = new cEditorWindowMaterialEditor(this, sMatFile, apInput);
 	mpMaterialEditor->Init();
 	mpMaterialEditor->SetActive(true);
 
@@ -1760,7 +1852,7 @@ cEditorWindowMaterialEditor* iEditorBase::ShowMaterialEditor(cEditorInputFile* a
 
 cEditorWindowSoundBrowser* iEditorBase::ShowSoundBrowser(const tWString& asStartDir, tWString& asDestFilename, void* apCallbackObject, tGuiCallbackFunc apCallback)
 {
-	cEditorWindowSoundBrowser* pBrowser = hplNew(cEditorWindowSoundBrowser,(this, asStartDir, asDestFilename, apCallbackObject, apCallback));
+	cEditorWindowSoundBrowser* pBrowser = new cEditorWindowSoundBrowser(this, asStartDir, asDestFilename, apCallbackObject, apCallback);
 
 	pBrowser->Init();
 	pBrowser->SetActive(true);
@@ -1785,7 +1877,7 @@ iEditorWindowLowerToolbar* iEditorBase::CreateLowerToolbar()
 
 iEditorWindowLowerToolbar* iEditorBase::CreateSpecificLowerToolbar()
 {
-	return hplNew(iEditorWindowLowerToolbar,(this));
+	return new iEditorWindowLowerToolbar(this);
 }
 
 //----------------------------------------------------------------------------
@@ -1804,7 +1896,7 @@ iEditorWindowEditModeSidebar* iEditorBase::CreateEditModeSidebar()
 
 iEditorWindowEditModeSidebar* iEditorBase::CreateSpecificEditModeSidebar()
 {
-	return hplNew(iEditorWindowEditModeSidebar,(this));
+	return new iEditorWindowEditModeSidebar(this);
 }
 
 //----------------------------------------------------------------------------
@@ -2017,7 +2109,7 @@ void iEditorBase::SetUpViewports()
 	// Create 4 viewports
 	for(int i=0; i<4; ++i)
 	{
-		cEditorWindowViewport* pViewport = hplNew(cEditorWindowViewport,(this, true));
+		cEditorWindowViewport* pViewport = new cEditorWindowViewport(this, true);
 		pViewport->Init();
 		AddWindow(pViewport);
 
@@ -2029,7 +2121,7 @@ void iEditorBase::SetUpViewports()
 
 void iEditorBase::LoadConfig()
 {
-	mpMainConfig = hplNew(cConfigFile, ( _W("MainEditorSettings.cfg") ));
+	mpMainConfig = new cConfigFile( _W("MainEditorSettings.cfg") );
 	mpMainConfig->Load();
 
 	mpDirHandler->OnLoadGlobalConfig(mpMainConfig);
@@ -2059,7 +2151,7 @@ void iEditorBase::SaveConfig()
 
 	mpMainConfig->Save();
 
-	hplDelete(mpMainConfig);
+	delete mpMainConfig;
 }
 
 //----------------------------------------------------------------------------

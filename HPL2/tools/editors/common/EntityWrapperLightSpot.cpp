@@ -86,7 +86,7 @@ cEntityWrapperTypeLightSpot::cEntityWrapperTypeLightSpot() : iEntityWrapperTypeL
 
 iEntityWrapperData* cEntityWrapperTypeLightSpot::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataLightSpot,(this));
+	return new cEntityWrapperDataLightSpot(this);
 }
 
 //---------------------------------------------------------------------------
@@ -111,7 +111,7 @@ cEntityWrapperDataLightSpot::cEntityWrapperDataLightSpot(iEntityWrapperType *apT
 
 iEntityWrapper* cEntityWrapperDataLightSpot::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperLightSpot,(this));
+	return new cEntityWrapperLightSpot(this);
 }
 
 //---------------------------------------------------------------------------
@@ -304,5 +304,5 @@ void cEntityWrapperLightSpot::DrawLightTypeSpecific(cEditorWindowViewport* apVie
 
 iEngineEntity* cEntityWrapperLightSpot::CreateSpecificEngineEntity()
 {
-	return hplNew(cIconEntityLightSpot,(this));
+	return new cIconEntityLightSpot(this);
 }

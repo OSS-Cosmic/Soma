@@ -48,7 +48,7 @@ namespace hpl {
 		mpNewtonBody = NewtonCreateBody(pWorldNewton->GetNewtonWorld(),
 										pShapeNewton->GetNewtonCollision(), &mtxStart.m[0][0]);
 
-		mpCallback = hplNew( cPhysicsBodyNewtonCallback, () );
+		mpCallback = new cPhysicsBodyNewtonCallback();
 
 		AddCallback(mpCallback);
 
@@ -105,7 +105,7 @@ namespace hpl {
 		}
 		NewtonDestroyBody(mpNewtonWorld,mpNewtonBody);
 		//Log(" Callback\n");
-		hplDelete(mpCallback);
+		delete mpCallback;
 	}
 
 	//-----------------------------------------------------------------------

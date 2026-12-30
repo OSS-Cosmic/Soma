@@ -1,9 +1,0 @@
-<EntDelta Version="1" Target="entities/lamp/torch_static01/torch_static01.ent">
-    <SetVar Name="ShowHints" Value="true" />
-    <Modify Category="Entities" ID="2" Name="halo">
-        <SetAttr Rotation="-6.35733e-08 0.000491857 1.19755e-09" />
-    </Modify>
-    <Modify Category="Entities" ID="4" Name="PointLight_1">
-        <SetAttr CastShadows="true" FlickerOnMaxLength="0.7" Re_FlickerOffIntensity="1" Re_Intensity="3.5" Re_Radius="26.4528" Re_SourceRadius="0.08" WorldPos="-0.005528 0.935486 0.44989" />
-    </Modify>
-</EntDelta>

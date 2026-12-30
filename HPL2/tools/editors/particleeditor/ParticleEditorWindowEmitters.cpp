@@ -93,7 +93,7 @@ void cParticleEditorWindowEmitters::OnInitLayout()
 	mpBDeleteEmitter = mpSet->CreateWidgetButton(vPos + cVector3f(160,0,0), cVector2f(70,25), _W("Delete"), mpBGFrame);
 	mpBDeleteEmitter->AddCallback(eGuiMessage_ButtonPressed, this, kGuiCallback(Button_OnPressed));
 
-	mpWEmitterParams = hplNew(cParticleEditorWindowEmitterParams,(mpEditor));
+	mpWEmitterParams = new cParticleEditorWindowEmitterParams(mpEditor);
 	mpWEmitterParams->Init();
 	mpWEmitterParams->SetActive(true);
 	mpEditor->AddWindow(mpWEmitterParams);

@@ -29,7 +29,7 @@ cEntityWrapperTypeJointBall::cEntityWrapperTypeJointBall() : iEntityWrapperTypeJ
 
 iEntityWrapperData* cEntityWrapperTypeJointBall::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataJointBall,(this));
+	return new cEntityWrapperDataJointBall(this);
 }
 
 cEntityWrapperDataJointBall::cEntityWrapperDataJointBall(iEntityWrapperType* apType) : iEntityWrapperDataJoint(apType)
@@ -77,7 +77,7 @@ void cEntityWrapperDataJointBall::Load(cXmlElement* apElement)
 
 iEntityWrapper* cEntityWrapperDataJointBall::CreateSpecificEntity()
 {
-	return hplNew( cEntityWrapperJointBall,(this));
+	return new cEntityWrapperJointBall(this);
 }
 
 

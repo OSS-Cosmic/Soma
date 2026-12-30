@@ -30,7 +30,7 @@ cEntityWrapperTypeJointHinge::cEntityWrapperTypeJointHinge() : iEntityWrapperTyp
 
 iEntityWrapperData* cEntityWrapperTypeJointHinge::CreateSpecificData()
 {
-	return hplNew(cEntityWrapperDataJointHinge,(this));
+	return new cEntityWrapperDataJointHinge(this);
 }
 
 //-----------------------------------------------------------------------
@@ -44,7 +44,7 @@ cEntityWrapperDataJointHinge::cEntityWrapperDataJointHinge(iEntityWrapperType* a
 
 iEntityWrapper* cEntityWrapperDataJointHinge::CreateSpecificEntity()
 {
-	return hplNew(cEntityWrapperJointHinge,(this));
+	return new cEntityWrapperJointHinge(this);
 }
 
 ////////////////////////////////////////////////////////////////

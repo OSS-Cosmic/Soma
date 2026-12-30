@@ -107,6 +107,13 @@ kEndSerialize()
 
 //-----------------------------------------------------------------------
 
+// The menu (death screen) and attack meter volumes only last as long as what set them: saved,
+// they would keep a loaded game silent. cLuxEffectHandler::Reset puts them back to 1.
+static bool IsGlobalVolumeSaved(size_t alType)
+{
+	return alType >= eLuxGlobalVolumeType_UnderwaterEffect && alType <= eLuxGlobalVolumeType_Effect;
+}
+
 void cLuxEffectHandler_SoundMul_SaveData::FromEntry(cMultipleSettingsHandler::cGSEntry* apEntry)
 {
 	if(apEntry)
@@ -196,11 +203,11 @@ void cLuxEffectHandler_SaveData::FromEffectHandler(cLuxEffectHandler *apEffects)
 	//////////////////////
 	// Sound volume and speed mul
 	cSoundHandler *pSoundHandler = Interface<cEngine>::Get()->GetSound()->GetSoundHandler();
-	mvGlobalSoundVolumeMul.resize(eLuxGlobalVolumeType_LastEnum);
-	mvGlobalSoundSpeedMul.resize(eLuxGlobalVolumeType_LastEnum);
-	for(size_t i=0; i<eLuxGlobalVolumeType_LastEnum; ++i)
+	mvGlobalSoundVolumeMul.resize(eLuxGlobalVolumeType_Effect+1);
+	mvGlobalSoundSpeedMul.resize(eLuxGlobalVolumeType_Effect+1);
+	for(size_t i=0; i<mvGlobalSoundVolumeMul.size(); ++i)
 	{
-		if(i == eLuxGlobalVolumeType_Commentary || i == eLuxGlobalVolumeType_DebugMenu)continue;
+		if(IsGlobalVolumeSaved(i)==false) continue;
 
 		mvGlobalSoundVolumeMul[i].FromEntry(pSoundHandler->GetGlobalVolumeSettingsHandler()->GetEntry((int)i, false) );
 		mvGlobalSoundSpeedMul[i].FromEntry(pSoundHandler->GetGlobalSpeedSettingsHandler()->GetEntry((int)i, false) );
@@ -265,14 +272,14 @@ void cLuxEffectHandler_SaveData::ToEffectHandler(cLuxMap *apMap, cLuxEffectHandl
 
 	for(size_t i=0; i<mvGlobalSoundVolumeMul.size(); ++i)
 	{
-		if(i == eLuxGlobalVolumeType_Commentary || i == eLuxGlobalVolumeType_DebugMenu) continue;
+		if(IsGlobalVolumeSaved(i)==false) continue;
 
 		mvGlobalSoundVolumeMul[i].ToEntry((int)i, pSoundHandler->GetGlobalVolumeSettingsHandler() );
 	}
 	
 	for(size_t i=0; i<mvGlobalSoundSpeedMul.size(); ++i)
 	{
-		if(i == eLuxGlobalVolumeType_Commentary || i == eLuxGlobalVolumeType_DebugMenu) continue;
+		if(IsGlobalVolumeSaved(i)==false) continue;
 
 		mvGlobalSoundSpeedMul[i].ToEntry((int)i, pSoundHandler->GetGlobalSpeedSettingsHandler() );
 	}
@@ -581,7 +588,7 @@ void cLuxPlayer_SaveData::ToPlayer(cLuxMap *apMap,cLuxPlayer *apPlayer)
 	apPlayer->DestroyCollideCallbacks();
 	for(cLuxCollideCallback_SaveData& saveCallback : mlstCollideCallbacks)
 	{
-		cLuxCollideCallback *pCallback = hplNew(cLuxCollideCallback, ());
+		cLuxCollideCallback *pCallback = new cLuxCollideCallback();
 
 		saveCallback.ToCallback(apMap, apPlayer, pCallback);
 		apPlayer->mlstCollideCallbacks.push_back(pCallback);

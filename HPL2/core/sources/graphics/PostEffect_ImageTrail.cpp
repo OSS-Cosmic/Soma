@@ -57,7 +57,7 @@ cPostEffectType_ImageTrail::CreatePostEffect(iPostEffectParams *apParams) {
   // cGraphics::CreatePostEffect already calls SetParams on the returned
   // effect — leave initialisation to that single site.
   (void)apParams;
-  return hplNew(cPostEffect_ImageTrail, (mpGraphics, mpResources, this));
+  return new cPostEffect_ImageTrail(mpGraphics, mpResources, this);
 }
 
 //-----------------------------------------------------------------------

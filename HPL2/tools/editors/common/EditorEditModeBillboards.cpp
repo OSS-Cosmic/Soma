@@ -68,13 +68,13 @@ bool cEditorEditModeBillboards::SetUpCreationData(iEntityWrapperData* apData)
 
 void cEditorEditModeBillboards::CreateTypes()
 {
-	mvTypes.push_back(hplNew(cEntityWrapperTypeBillboard,()));
+	mvTypes.push_back(new cEntityWrapperTypeBillboard());
 }
 //-----------------------------------------------------------------
 
 iEditorWindow* cEditorEditModeBillboards::CreateSpecificWindow()
 {
-	return hplNew(cEditorWindowBillboards,(this));
+	return new cEditorWindowBillboards(this);
 }
 
 //-----------------------------------------------------------------

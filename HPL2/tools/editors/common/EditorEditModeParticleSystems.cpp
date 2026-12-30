@@ -74,14 +74,14 @@ bool cEditorEditModeParticleSystems::SetUpCreationData(iEntityWrapperData* apDat
 
 void cEditorEditModeParticleSystems::CreateTypes()
 {
-	mvTypes.push_back(hplNew(cEntityWrapperTypeParticleSystem,()));
+	mvTypes.push_back(new cEntityWrapperTypeParticleSystem());
 }
 
 //-----------------------------------------------------------------
 
 iEditorWindow* cEditorEditModeParticleSystems::CreateSpecificWindow()
 {
-	return hplNew(cEditorWindowParticleSystems,(this));
+	return new cEditorWindowParticleSystems(this);
 }
 
 //-----------------------------------------------------------------

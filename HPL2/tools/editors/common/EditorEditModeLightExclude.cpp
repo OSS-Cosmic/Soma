@@ -34,7 +34,7 @@ cEditorEditModeLightExclude::cEditorEditModeLightExclude(iEditorBase* apEditor,
 
 iEditorWindow* cEditorEditModeLightExclude::CreateSpecificWindow()
 {
-	return hplNew(cEditorWindowLightExclude,(this));
+	return new cEditorWindowLightExclude(this);
 }
 
 //------------------------------------------------------------------------------
@@ -56,5 +56,5 @@ bool cEditorEditModeLightExclude::SetUpCreationData(iEntityWrapperData* apData)
 
 void cEditorEditModeLightExclude::CreateTypes()
 {
-	mvTypes.push_back(hplNew(cEntityWrapperTypeLightExclude,()));
+	mvTypes.push_back(new cEntityWrapperTypeLightExclude());
 }

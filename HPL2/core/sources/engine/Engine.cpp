@@ -164,18 +164,18 @@ cEngine *CreateHPLEngine(eHplAPI aApi, tFlag alHplModuleFlags,
 
   switch (aApi) {
   case eHplAPI_OpenGL:
-    pGameSetup = hplNew(cSDLEngineSetup, (alHplModuleFlags));
+    pGameSetup = new cSDLEngineSetup(alHplModuleFlags);
     break;
   default:
     HPL_Fatal("Engine", "CreateHPLEngine called with unknown API %d!", aApi);
   }
 
-  return hplNew(cEngine, (pGameSetup, alHplModuleFlags, apVars));
+  return new cEngine(pGameSetup, alHplModuleFlags, apVars);
 }
 
 //-----------------------------------------------------------------------
 
-void DestroyHPLEngine(cEngine *apGame) { hplDelete(apGame); }
+void DestroyHPLEngine(cEngine *apGame) { delete apGame; }
 
 //-----------------------------------------------------------------------
 
@@ -227,7 +227,7 @@ void cEngine::GameInit(iLowLevelEngineSetup *apGameSetup, tFlag alHplSetupFlags,
   //  in one block at the very end of ~cEngine.
   // The game registers its settings before it creates the engine.
   if (Interface<cSettings>::Get() == nullptr) {
-    mpDefaultSettings = hplNew(cSettings, ());
+    mpDefaultSettings = new cSettings();
     mpDefaultSettings->display.size = apVars->mGraphics.mvScreenSize;
     mpDefaultSettings->display.index = apVars->mGraphics.mlDisplay;
     mpDefaultSettings->display.fullscreen = apVars->mGraphics.mbFullscreen;
@@ -252,7 +252,7 @@ void cEngine::GameInit(iLowLevelEngineSetup *apGameSetup, tFlag alHplSetupFlags,
   mpSystem = mpGameSetup->CreateSystem();
   Interface<cSystem>::Register(mpSystem);
   mpReflection =
-      hplNew(cReflection, (mpSystem->GetLowLevel()->GetScriptEngineHandle()));
+      new cReflection(mpSystem->GetLowLevel()->GetScriptEngineHandle());
 
   HPL_Info("Engine", " Creating resource module");
   mpResources = mpGameSetup->CreateResources(mpGraphics);
@@ -278,7 +278,7 @@ void cEngine::GameInit(iLowLevelEngineSetup *apGameSetup, tFlag alHplSetupFlags,
   Interface<cAI>::Register(mpAI);
 
   HPL_Info("Engine", " Creating gui module");
-  mpGui = hplNew(cGui, ());
+  mpGui = new cGui();
   Interface<cGui>::Register(mpGui);
 
   HPL_Info("Engine", " Creating haptic module");
@@ -324,7 +324,7 @@ void cEngine::GameInit(iLowLevelEngineSetup *apGameSetup, tFlag alHplSetupFlags,
   HPL_Info("Engine", "--------------------------------------------------------");
   // Create the updatehandler
   HPL_Info("Engine", " Adding engine updates");
-  mpUpdater = hplNew(cUpdater, (mpSystem->GetLowLevel()));
+  mpUpdater = new cUpdater(mpSystem->GetLowLevel());
   Interface<cUpdater>::Register(mpUpdater);
 
   // Add some loaded modules to the updater
@@ -348,7 +348,7 @@ void cEngine::GameInit(iLowLevelEngineSetup *apGameSetup, tFlag alHplSetupFlags,
 
   mpMutex = cPlatform::CreateMutEx();
 
-  mpFPSCounter = hplNew(cFPSCounter, (mpSystem->GetLowLevel()));
+  mpFPSCounter = new cFPSCounter(mpSystem->GetLowLevel());
   mpFrameTimer = cPlatform::CreateTimer();
   HPL_Info("Engine", "--------------------------------------------------------\n\n");
 
@@ -366,19 +366,19 @@ cEngine::~cEngine() {
   // UnRegister block can only pass this dangling value (never deref it).
   cWindow *pWindow = mpGraphics ? mpGraphics->GetWindow() : nullptr;
 
-  hplDelete(mpLogicTimer);
-  hplDelete(mpFPSCounter);
-  hplDelete(mpFrameTimer);
-  hplDelete(mpMutex);
+  delete mpLogicTimer;
+  delete mpFPSCounter;
+  delete mpFrameTimer;
+  delete mpMutex;
 
-  hplDelete(mpUpdater);
+  delete mpUpdater;
 
-  hplDelete(mpGui);
-  hplDelete(mpScene);
+  delete mpGui;
+  delete mpScene;
   if (mpHaptic)
-    hplDelete(mpHaptic);
-  hplDelete(mpInput);
-  hplDelete(mpSound);
+    delete mpHaptic;
+  delete mpInput;
+  delete mpSound;
   // Two-phase graphics teardown around cResources:
   // Phase 1 destroys the render objects (materials, renderers, managed
   // sets) and drains the deferral queue — this needs the cResources
@@ -387,17 +387,17 @@ cEngine::~cEngine() {
   // The manager destructors free their remaining GPU resources through
   // Interface<cGraphics>::Get()->device and push final deferrals into
   // graphicsDefer — cGraphics must still be alive and registered here.
-  hplDelete(mpResources);
+  delete mpResources;
   // Phase 2 (~cGraphics -> Dispose): drain those final deferrals, then
   // tear down the swapchain, uploader, device, and RI instance.
-  hplDelete(mpGraphics);
-  hplDelete(mpPhysics);
-  hplDelete(mpAI);
-  hplDelete(mpReflection);
-  hplDelete(mpSystem);
+  delete mpGraphics;
+  delete mpPhysics;
+  delete mpAI;
+  delete mpReflection;
+  delete mpSystem;
 
   HPL_Info("Engine", " Deleting game setup provided by user");
-  hplDelete(mpGameSetup);
+  delete mpGameSetup;
 
   // Unregister everything only now, after all deletes: unregistering
   // earlier would break teardown — GPU-resource destructors that run
@@ -422,7 +422,7 @@ cEngine::~cEngine() {
   Interface<cEngine>::UnRegister(this);
   if (mpDefaultSettings) {
     Interface<cSettings>::UnRegister(mpDefaultSettings);
-    hplDelete(mpDefaultSettings);
+    delete mpDefaultSettings;
   }
 
   HPL_Info("Engine", "HPL Exit was successful!");
@@ -468,7 +468,6 @@ void cEngine::Run() {
   bool bSwappedOnce = false;
   int64_t logicStepsSinceSubmit = 0;
 
-  // cMemoryManager::SetLogCreation(true);
 
   mpGraphics->BeginActiveSet();
   while (!GetGameIsDone()) {

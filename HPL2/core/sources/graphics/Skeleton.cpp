@@ -34,7 +34,7 @@ namespace hpl {
 //-----------------------------------------------------------------------
 
 cSkeleton::cSkeleton() {
-  mpRootBone = hplNew(cBone, ("__root_bone", "", this));
+  mpRootBone = new cBone("__root_bone", "", this);
   mpRootBone->SetTransform(cMatrixf::Identity);
   mpRootBone->SetTransformUnscaled(cMatrixf::Identity);
 }
@@ -44,7 +44,7 @@ cSkeleton::cSkeleton() {
 cSkeleton::~cSkeleton() {
   // All bones are deleted in this call.
   // No need to delete the bones in the containers.
-  hplDelete(mpRootBone);
+  delete mpRootBone;
 }
 
 void cSkeleton::AddBone(cBone *apBone) {
