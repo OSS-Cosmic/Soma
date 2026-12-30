@@ -262,19 +262,19 @@
         <SetAttr Filename="entities/oceanbottom/lamp/wall_medium_overgrown/wall_medium_overgrown_noFX_arealight_gate_thetaout_up.ent" />
     </Modify>
     <Modify Category="Entities" ID="436207963" Name="ThetaGateLamp_TopRight_5">
-        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_orange_thetaout_high.ent" />
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_orange_thetaout_high_window.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="436207971" Name="ThetaGateLamp_TopRight_6">
-        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_orange_thetaout_high.ent" />
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_orange_thetaout_high_window.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="436207979" Name="ThetaGateLamp_TopRight_7">
-        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_orange_thetaout_high.ent" />
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_orange_thetaout_high_window.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="436207987" Name="ThetaGateLamp_TopRight_8">
-        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_orange_thetaout_high.ent" />
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_orange_thetaout_high_window.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="436208034" Name="AntennaLamp_1">

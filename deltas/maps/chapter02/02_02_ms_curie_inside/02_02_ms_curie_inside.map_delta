@@ -407,10 +407,10 @@
         <SetAttr Brightness="1.05" Radius="4.5" WorldPos="1.3334 14.7826 62.25" />
     </Modify>
     <Modify Category="Entities" ID="268442443" Name="PointLight_351">
-        <SetAttr Brightness="1.4" Radius="4.5" WorldPos="-4.25 14.5 43.6666" />
+        <SetAttr Brightness="1.8" Radius="4.5" WorldPos="-4.25 14.5 43.6666" />
     </Modify>
     <Modify Category="Entities" ID="268442444" Name="PointLight_352">
-        <SetAttr Brightness="1.4" Radius="4.5" WorldPos="-4.25 14.5 44.5834" />
+        <SetAttr Brightness="1.4" Radius="2.5" WorldPos="-4.25 14.5 44.5834" />
     </Modify>
     <Modify Category="Entities" ID="268442460" Name="PointLight_355">
         <SetAttr Brightness="1.4" Radius="4.5" WorldPos="-1.75 14.9166 39.5" />
@@ -492,6 +492,30 @@
     </Modify>
     <Modify Category="Entities" ID="369099518" Name="warning_lamp_1">
         <SetVar Name="ConnectedLight" Value="" />
+    </Modify>
+    <Modify Category="Entities" ID="419444125" Name="machine_light_Shadowcaster">
+        <SetAttr Brightness="7" DiffuseColor="0.15 0.38 0.34 0" />
+    </Modify>
+    <Modify Category="Entities" ID="419444132" Name="Engine_pointlight_2">
+        <SetAttr Brightness="3" Radius="3.5" />
+    </Modify>
+    <Modify Category="Entities" ID="419444133" Name="Engine_pointlight_3">
+        <SetAttr Brightness="3" Radius="3.5" />
+    </Modify>
+    <Modify Category="Entities" ID="419444134" Name="Engine_pointlight_4">
+        <SetAttr Brightness="3" Radius="3.5" />
+    </Modify>
+    <Modify Category="Entities" ID="419444135" Name="Engine_pointlight_5">
+        <SetAttr Brightness="3" Radius="3.5" />
+    </Modify>
+    <Modify Category="Entities" ID="419444137" Name="Engine_pointlight_6">
+        <SetAttr Brightness="3" Radius="3.5" />
+    </Modify>
+    <Modify Category="Entities" ID="419444138" Name="Engine_pointlight_7">
+        <SetAttr Brightness="3" Radius="3.5" />
+    </Modify>
+    <Modify Category="Entities" ID="419444139" Name="Engine_pointlight_8">
+        <SetAttr Brightness="3" Radius="3.5" />
     </Modify>
     <Modify Category="Entities" ID="419444506" Name="ceiling_large_single_nocable_1">
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight_yellow_curie.ent" />

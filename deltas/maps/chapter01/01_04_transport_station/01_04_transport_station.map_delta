@@ -274,22 +274,22 @@
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="318767388" Name="lamp_room_3_3">
-        <SetAttr Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_white_cylinder_teal_station.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_white_cylinder_teal_station_platform.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="318767389" Name="lamp_room_3_4">
-        <SetAttr Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_white_cylinder_teal_station.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_white_cylinder_teal_station_platform.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="318767390" Name="lamp_room_3_2">
-        <SetAttr Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_white_cylinder_teal_station.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_white_cylinder_teal_station_platform_dim.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="318767391" Name="lamp_room_3_1">
-        <SetAttr Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_white_cylinder_teal_station.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_white_cylinder_teal_station_platform_dim.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>
@@ -514,27 +514,27 @@
         <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube_red_station_platform.ent" />
     </Modify>
     <Modify Category="Entities" ID="318771293" Name="cart_lamp_room_3_3">
-        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white_teal_station.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white_teal_station_train.ent" />
     </Modify>
     <Modify Category="Entities" ID="318771301" Name="cart_lamp_room_3_4">
-        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white_teal_station.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white_teal_station_train.ent" />
     </Modify>
     <Modify Category="Entities" ID="318771302" Name="cart_lamp_room_3_5">
-        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white_teal_station.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white_teal_station_train.ent" />
     </Modify>
     <Modify Category="Entities" ID="318771303" Name="cart_lamp_room_3_6">
-        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white_teal_station.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white_teal_station_train.ent" />
     </Modify>
     <Modify Category="Entities" ID="318771304" Name="cart_lamp_room_3_7">
-        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white_teal_station.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white_teal_station_train.ent" />
     </Modify>
     <Modify Category="Entities" ID="318771305" Name="cart_lamp_room_3_8">
-        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white_teal_station.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white_teal_station_train.ent" />
     </Modify>
     <Modify Category="Entities" ID="318771306" Name="cart_lamp_room_3_9">
-        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white_teal_station.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white_teal_station_train.ent" />
     </Modify>
     <Modify Category="Entities" ID="318771307" Name="cart_lamp_room_3_10">
-        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white_teal_station.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_wall_flat_small/lamp_wall_flat_small_arealight_white_teal_station_train.ent" />
     </Modify>
 </MapDelta>

@@ -604,16 +604,16 @@
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268437565" Name="wall_medium_white_1">
-        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_white_cylinder.ent" />
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_white_cylinder_lab.ent" />
     </Modify>
     <Modify Category="Entities" ID="268437566" Name="wall_medium_white_2">
-        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_white_cylinder.ent" />
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_white_cylinder_lab.ent" />
     </Modify>
     <Modify Category="Entities" ID="268437567" Name="wall_medium_white_3">
-        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_white_cylinder.ent" />
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_white_cylinder_lab.ent" />
     </Modify>
     <Modify Category="Entities" ID="268437568" Name="wall_medium_white_4">
-        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_white_cylinder.ent" />
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_white_cylinder_lab.ent" />
     </Modify>
     <Modify Category="Entities" ID="268437569" Name="wall_medium_white_5">
         <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_white_cylinder.ent" />
@@ -622,34 +622,34 @@
         <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_white_cylinder.ent" />
     </Modify>
     <Modify Category="Entities" ID="268437571" Name="wall_medium_white_7">
-        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_white_cylinder.ent" />
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_white_cylinder_lab_side.ent" />
     </Modify>
     <Modify Category="Entities" ID="268437572" Name="wall_medium_white_8">
-        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_white_cylinder.ent" />
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_white_cylinder_lab_side.ent" />
     </Modify>
     <Modify Category="Entities" ID="268437577" Name="lamp_roof_small_red_1_7848">
-        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube_lab.ent" />
     </Modify>
     <Modify Category="Entities" ID="268437578" Name="lamp_roof_small_red_2_7849">
-        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube_lab.ent" />
     </Modify>
     <Modify Category="Entities" ID="268437580" Name="lamp_roof_small_red_2lamp_roof_small_red_2_7850">
-        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube_lab.ent" />
     </Modify>
     <Modify Category="Entities" ID="268437581" Name="lamp_roof_small_red_1lamp_roof_small_red_1_7851">
-        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube_lab.ent" />
     </Modify>
     <Modify Category="Entities" ID="268437583" Name="lamp_roof_small_red_2lamp_roof_small_red_2_7852">
-        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube_lab.ent" />
     </Modify>
     <Modify Category="Entities" ID="268437584" Name="lamp_roof_small_red_1lamp_roof_small_red_1_7853">
-        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube_lab.ent" />
     </Modify>
     <Modify Category="Entities" ID="268437586" Name="lamp_roof_small_red_2_7854">
-        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube_lab.ent" />
     </Modify>
     <Modify Category="Entities" ID="268437587" Name="lamp_roof_small_red_1_7855">
-        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_roof_small/lamp_roof_small_red_tube_lab.ent" />
     </Modify>
     <Modify Category="Entities" ID="268438037" Name="desk_lamp_theta_1">
         <SetAttr Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight.ent" />
@@ -2662,7 +2662,7 @@
         <RemoveAttr Name="Scale" />
     </Modify>
     <Modify Category="Entities" ID="352328754" Name="lamp_wall_deepsea_11">
-        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_dim.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_dim_commroom.ent" />
     </Modify>
     <Modify Category="Entities" ID="352328755" Name="Billboard_171">
         <SetAttr Active="true" BillboardColor="1 1 1 1" BillboardSize="1 1" BillboardType="Point" Brightness="1" ConnectLight="" MaterialFile="" Rotation="0 0 0" Tag="" WorldPos="-146.5 14.06 -180" />
@@ -2689,19 +2689,19 @@
         <RemoveAttr Name="Scale" />
     </Modify>
     <Modify Category="Entities" ID="352328759" Name="lamp_wall_deepsea_12">
-        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_dim.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_dim_commroom.ent" />
     </Modify>
     <Modify Category="Entities" ID="352328763" Name="lamp_wall_deepsea_13">
-        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_dim.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_dim_commroom.ent" />
     </Modify>
     <Modify Category="Entities" ID="352328767" Name="lamp_wall_deepsea_14">
-        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_dim.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_wall_deepsea/lamp_wall_deepsea_baked_dim_commroom.ent" />
     </Modify>
     <Modify Category="Entities" ID="352328774" Name="lamp_ceiling_comfy_5">
-        <SetAttr Filename="entities/station/lamp/lamp_ceiling_comfy/lamp_ceiling_comfy_panel.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_comfy/lamp_ceiling_comfy_panel_commroom.ent" />
     </Modify>
     <Modify Category="Entities" ID="352328775" Name="lamp_ceiling_comfy_6">
-        <SetAttr Filename="entities/station/lamp/lamp_ceiling_comfy/lamp_ceiling_comfy_panel.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_comfy/lamp_ceiling_comfy_panel_commroom.ent" />
     </Modify>
     <Modify Category="Entities" ID="352328993" Name="electrical_lamp_small_2">
         <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_white_arealight_led.ent" />

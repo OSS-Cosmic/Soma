@@ -789,13 +789,13 @@
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268436413" Name="HubRoomLamp_Ceiling_4">
-        <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_paleblue_hub.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_paleblue_hub_strong.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268436414" Name="HubRoomLamp_Ceiling_2">
-        <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_paleblue_hub.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_paleblue_hub_strong.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
         <SetVar Name="ExtraConnectedLight" Value="" />
@@ -804,7 +804,7 @@
         <SetAttr Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_yellow_cylinder_hub.ent" />
     </Modify>
     <Modify Category="Entities" ID="268436675" Name="fluorescent_ceil_cabin_large_56">
-        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_paleblue.ent" />
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_paleblue_hub.ent" />
     </Modify>
     <Modify Category="Entities" ID="268436711" Name="ceiling_theta_large_4">
         <SetAttr Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_white_cylinder_paleblue.ent" />
@@ -833,13 +833,13 @@
         <SetAttr Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_white_cylinder_paleblue_crew.ent" />
     </Modify>
     <Modify Category="Entities" ID="268437028" Name="HubRoomLamp_Ceiling_1">
-        <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_paleblue_hub.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_paleblue_hub_strong.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268437029" Name="HubRoomLamp_Ceiling_3">
-        <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_paleblue_hub.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_shutter_large/ceiling_shutter_large_noshutter_panel_paleblue_hub_strong.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
         <SetVar Name="ExtraConnectedLight" Value="" />
@@ -897,7 +897,7 @@
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268437156" Name="HubRoomLamp_Door_3">
-        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_paleblue.ent" />
+        <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_paleblue_hub.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>

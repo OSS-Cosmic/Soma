@@ -763,11 +763,11 @@
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268441991" Name="wall_medium_8_7128">
-        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream_bunk.ent" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268441992" Name="wall_medium_8_7129">
-        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_ceiling_deepsea_small/lamp_ceiling_deepsea_small_arealight_cream_bunk.ent" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268442007" Name="desk_lamp_theta_1_7131">
@@ -1236,27 +1236,27 @@
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268448747" Name="lamp_wall_sign_3">
-        <SetAttr Filename="entities/station/lamp/lamp_wall_sign/lamp_wall_sign_arealight_cool.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_wall_sign/lamp_wall_sign_arealight_cool_bunk.ent" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268448780" Name="lamp_wall_sign_4">
-        <SetAttr Filename="entities/station/lamp/lamp_wall_sign/lamp_wall_sign_arealight_cool.ent" />
+        <SetAttr Filename="entities/station/lamp/lamp_wall_sign/lamp_wall_sign_arealight_cool_bunk.ent" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268448870" Name="ceiling_spot_hanging_short_white_3">
-        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_short_white_disc_cream.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_short_white_disc_cream_bunk.ent" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268448871" Name="ceiling_spot_hanging_short_white_4">
-        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_short_white_disc_cream.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_short_white_disc_cream_bunk.ent" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268448874" Name="ceiling_spot_hanging_short_white_5">
-        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_short_white_disc_cream.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_short_white_disc_cream_bunk.ent" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268448875" Name="ceiling_spot_hanging_short_white_6">
-        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_short_white_disc_cream.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_short_white_disc_cream_bunk.ent" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="285212775" Name="ChaseEndControl_Lamp">

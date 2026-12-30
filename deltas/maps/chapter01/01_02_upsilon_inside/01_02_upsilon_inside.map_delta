@@ -254,7 +254,10 @@
     <Remove Category="Entities" ID="335544880" Name="PointLight_125" />
     <Remove Category="Entities" ID="335544881" Name="PointLight_127" />
     <Modify Category="Entities" ID="268468259" Name="PointLight_44">
-        <SetAttr WorldPos="61.5 4.25 -13.5" />
+        <SetAttr Brightness="0.5" Radius="5" WorldPos="61.5 4.25 -13.5" />
+    </Modify>
+    <Modify Category="Entities" ID="268468354" Name="PointLight_45">
+        <SetAttr Radius="8" />
     </Modify>
     <Modify Category="Entities" ID="268468401" Name="Billboard_120">
         <SetAttr ConnectLight="EmergencyHubRoomLamp_9_AreaLight_1" />
@@ -305,7 +308,7 @@
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_nocable_arealight.ent" />
     </Modify>
     <Modify Category="Entities" ID="268468782" Name="CommRoomLamp_3">
-        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder.ent" />
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_commroom.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268468840" Name="CommRoomPanelLamp_2">
@@ -321,7 +324,7 @@
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268468935" Name="CommRoomLamp_6">
-        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder.ent" />
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_commroom.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268468963" Name="EmergencyHubRoomLamp_9">
@@ -359,7 +362,7 @@
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268469189" Name="CommRoomLamp_4">
-        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder.ent" />
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_commroom.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268469218" Name="EmergencyHubRoomLamp_6">
@@ -380,7 +383,7 @@
         <SetVar Name="PlayerInteractCallback" Value="Interact_DeskLampNoSound" />
     </Modify>
     <Modify Category="Entities" ID="268469301" Name="CommRoomLamp_1">
-        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder.ent" />
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_commroom.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268469308" Name="MachineRoomLamp_Ceiling_5">
@@ -392,7 +395,7 @@
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268469454" Name="CommRoomLamp_2">
-        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder.ent" />
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_commroom.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268469513" Name="HubRoomLamp_5">
@@ -440,7 +443,7 @@
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268469739" Name="CommRoomLamp_5">
-        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder.ent" />
+        <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_cylinder_commroom.ent" />
         <SetVar Name="ConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268469744" Name="MachineRoomLamp_Ceiling_7">
@@ -1037,7 +1040,7 @@
         <SetAttr Brightness="3" Radius="4" />
     </Modify>
     <Modify Category="Entities" ID="318769700" Name="desk_lamp_theta_1">
-        <SetAttr Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight_dim.ent" />
+        <SetAttr Filename="entities/station/lamp/desk_lamp_theta/desk_lamp_theta_arealight_dim_controlroom.ent" />
     </Modify>
     <Modify Category="Entities" ID="318769710" Name="Billboard_60">
         <SetAttr WorldPos="59.6225 2.13076 -9.3162" />
