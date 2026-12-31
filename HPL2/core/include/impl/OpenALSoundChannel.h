@@ -60,6 +60,7 @@ namespace hpl {
 
 		bool IsBufferUnderrun();
 		double GetElapsedTime();
+		void GetAverageSpectrum(std::vector<float>& avOut, int alBands) override;
 		double GetTotalTime();
 		void SetElapsedTime(double afTime);
 

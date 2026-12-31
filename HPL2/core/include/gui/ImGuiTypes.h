@@ -284,7 +284,7 @@ namespace hpl {
 		eFontAlign mFontAlign = eFontAlign_Center;
 		bool mbUseDisabledColor = false;
 		cImGuiFrameGfx mGfxFrame;
-		bool mbUseFrame = false;
+		bool mbUseFrame = true; // As in retail, scripts only switch it off
 		cImGuiGfx mGfxFill;
 		bool mbUseFillUV = false;
 		eImGuiGaugeOrientation mOrientation = eImGuiGaugeOrientation_Hori;

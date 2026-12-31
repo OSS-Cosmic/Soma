@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <thread>
 
@@ -38,6 +39,8 @@ public:
     double GetTime() override { return (double)mlPos / kRate; }
 
 protected:
+    virtual void Fill(int16_t* apData, long alFrames) { std::fill_n(apData, alFrames, (int16_t)0); }
+
     bool Stream(cOAL_Buffer* apDest) override {
         long lWanted = kBufferBytes / 2;
         if (mCutoff.IsActive()) lWanted = kRate / 20; // Shorter, as cOAL_OggStream does
@@ -46,7 +49,7 @@ protected:
             mbEOF = true;
             return false;
         }
-        std::fill_n(mpPCMBuffer, lCount * 2, 0);
+        Fill((int16_t*)mpPCMBuffer, lCount);
         apDest->Feed(mpPCMBuffer, (int)lCount * 2, GetTime());
         mlPos += lCount;
         return true;
@@ -54,6 +57,22 @@ protected:
 
 private:
     long mlPos = 0;
+};
+
+// Tones of one second each, in whole bands of the spectrum (375 Hz steps): 2, 6, 10, 14, 18 ...
+class cToneStream : public cSilentStream {
+public:
+    explicit cToneStream(double afSeconds) : cSilentStream(afSeconds) {}
+    static int GetBand(double afTime) { return 2 + 4 * (int)afTime; }
+
+protected:
+    void Fill(int16_t* apData, long alFrames) override {
+        const double fStart = GetTime();
+        for (long i = 0; i < alFrames; ++i) {
+            const double t = fStart + (double)i / kRate;
+            apData[i] = (int16_t)(16000 * std::sin(2 * 3.14159265358979 * 375 * GetBand(t) * t));
+        }
+    }
 };
 
 void Sleep(int alMs) { std::this_thread::sleep_for(std::chrono::milliseconds(alMs)); }
@@ -130,6 +149,67 @@ UTEST(StreamSourceReuse, PausedInTheMiddle) {
     EXPECT_NEAR(OAL_Source_GetElapsedTime(lHandle), fPaused, 0.001);
     OAL_Source_SetPaused(lHandle, false);
     EXPECT_NEAR(fPaused + SecondsUntilDone(lHandle), 1.5, 0.2);
+    OAL_Source_Stop(lHandle);
+}
+
+// The bars on screens: the spectrum is that of the sound at the position that is
+// heard, not of what is decoded (up to 1 s ahead here).
+static void ExpectTone(int* utest_result, int alHandle, bool abHeard = true) {
+    std::vector<float> bands;
+    const double fBefore = OAL_Source_GetElapsedTime(alHandle);
+    ASSERT_TRUE(OAL_Source_GetAverageSpectrum(alHandle, 64, bands));
+    const double fAfter = OAL_Source_GetElapsedTime(alHandle);
+    ASSERT_EQ(bands.size(), (size_t)64);
+    const int lLoudest = (int)(std::max_element(bands.begin(), bands.end()) - bands.begin());
+    if (!abHeard) {
+        EXPECT_EQ(bands[lLoudest], 0.0f);
+        return;
+    }
+    // Both tones are in the window for a moment when they change
+    if (cToneStream::GetBand(fBefore - 0.03) != cToneStream::GetBand(fAfter + 0.03)) return;
+    EXPECT_EQ(lLoudest, cToneStream::GetBand(fBefore));
+    // Measured with the original game's FMOD, which also loses a little when it resamples
+    const float kFmod[] = {0.6097f, 0.6051f, 0.5960f, 0.5824f, 0.5647f};
+    if (fBefore < 5) EXPECT_NEAR(bands[lLoudest], kFmod[(int)fBefore], 0.002f);
+}
+
+UTEST(StreamSpectrum, FollowsTheSound) {
+    cToneStream stream(4.0);
+    const int lHandle = OAL_Stream_Play(OAL_FREE, &stream, 0.1f, true); // Volume has no part in it
+    Sleep(60);
+    ExpectTone(utest_result, lHandle, false); // Not started
+    OAL_Source_SetPaused(lHandle, false);
+    int lChecks = 0;
+    for (Sleep(40); OAL_Source_IsPlaying(lHandle) && OAL_Source_GetElapsedTime(lHandle) < 3.8; Sleep(7), ++lChecks)
+        ExpectTone(utest_result, lHandle);
+    EXPECT_GT(lChecks, 50);
+    OAL_Source_Stop(lHandle);
+    std::vector<float> bands;
+    EXPECT_FALSE(OAL_Source_GetAverageSpectrum(lHandle, 64, bands));
+}
+
+UTEST(StreamSpectrum, AfterSeek) {
+    cToneStream stream(6.0);
+    const int lHandle = OAL_Stream_Play(OAL_FREE, &stream, 1, false);
+    Sleep(300);
+    OAL_Source_SetElapsedTime(lHandle, 4.2);
+    Sleep(150);
+    EXPECT_NEAR(OAL_Source_GetElapsedTime(lHandle), 4.35, 0.1);
+    ExpectTone(utest_result, lHandle);
+    OAL_Source_Stop(lHandle);
+}
+
+UTEST(StreamSpectrum, Looping) {
+    cToneStream stream(1.5);
+    const int lHandle = OAL_Stream_Play(OAL_FREE, &stream, 1, true);
+    OAL_Source_SetLoop(lHandle, true);
+    OAL_Source_SetPaused(lHandle, false);
+    const auto start = std::chrono::steady_clock::now();
+    while (std::chrono::steady_clock::now() - start < std::chrono::milliseconds(3300)) {
+        Sleep(20);
+        const double fTime = OAL_Source_GetElapsedTime(lHandle);
+        if (fTime > 0.05 && fTime < 1.45) ExpectTone(utest_result, lHandle);
+    }
     OAL_Source_Stop(lHandle);
 }
 

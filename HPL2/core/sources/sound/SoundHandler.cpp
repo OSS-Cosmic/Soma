@@ -111,6 +111,7 @@ namespace hpl {
 		void SetPosition(const cVector3f& avPos){ mvPosition = avPos; mpEvent->SetPosition(avPos); }
 		void SetParam(const tString& asName, float afValue){ mpEvent->SetParam(asName, afValue); }
 		tString GetParamName(int alIdx){ return mpEvent->GetParamName(alIdx); }
+		void GetAverageSpectrum(std::vector<float>& avOut, int alBands){ mpEvent->GetAverageSpectrum(avOut, alBands); }
 		bool IsPlaying(){ return mpEvent->IsPlaying(); }
 
 		void SetSpeed(float afSpeed){ mfSpeed = afSpeed; mpEvent->SetSpeed(afSpeed); }

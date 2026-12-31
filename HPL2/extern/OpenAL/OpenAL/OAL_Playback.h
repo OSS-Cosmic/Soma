@@ -17,6 +17,7 @@
 //#include "OAL_Stream.h"
 
 #include <string>
+#include <vector>
 
 //class cOAL_Sample;
 //class cOAL_Stream;
@@ -57,6 +58,8 @@ void	OAL_Source_SetSpatialized( int alSource, bool abX );
 void	OAL_Source_SetRadius( int alSource, float afRadius );
 void	OAL_Source_SetStreamCutoffs( int alSource, float afLowPass, float afHighPass );
 double	OAL_Source_GetElapsedTime( const int alSource );
+/** Loudness per band of what a stream plays now, see hpl::cSoundSpectrum. False if nothing is heard. */
+bool	OAL_Source_GetAverageSpectrum( const int alSource, int alBands, std::vector<float>& avOut );
 double	OAL_Source_GetTotalTime( const int alSource );
 
 void OAL_Source_Log ( int alSourceId, int alMessageType, const char* asMessage, ... );

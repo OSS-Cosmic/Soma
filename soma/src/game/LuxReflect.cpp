@@ -33,13 +33,17 @@
 using namespace hpl;
 
 namespace {
-// No spectrum analysis in the port: fill with zeros.
-void ZeroSpectrum(asIScriptGeneric *g) {
+// The array is left alone when nothing is said, scripts check its length.
+template <auto Getter>
+void VoiceSpectrum(asIScriptGeneric *g) {
+  auto *h = static_cast<cLuxVoiceHandler *>(g->GetObject());
+  const tString &name = **static_cast<tString **>(g->GetAddressOfArg(0));
   auto *out = *static_cast<CScriptArray **>(g->GetAddressOfArg(1));
-  int n = *static_cast<int *>(g->GetAddressOfArg(2));
-  if (out == nullptr) return;
-  out->Resize(n > 0 ? (asUINT)n : 0);
-  for (asUINT i = 0; i < out->GetSize(); ++i) *static_cast<float *>(out->At(i)) = 0.0f;
+  const int n = *static_cast<int *>(g->GetAddressOfArg(2));
+  std::vector<float> values;
+  if (out == nullptr || h == nullptr || script::IsNullObject(h) || !(h->*Getter)(name, values, n)) return;
+  out->Resize((asUINT)values.size());
+  for (asUINT i = 0; i < out->GetSize(); ++i) *static_cast<float *>(out->At(i)) = values[i];
 }
 
 void DialogGetCharactersInSubject(asIScriptGeneric *g) {
@@ -343,8 +347,8 @@ void cLuxVoiceHandler::Reflect(IReflection& context) {
   binding.Method<&cLuxVoiceHandler::RemoveCharacterSpeakingCallback>("void RemoveCharacterSpeakingCallback(const tString&in asCharacter)");
   binding.Method<&cLuxVoiceHandler::GetUnderwaterEffectsActive>("bool GetUnderwaterEffectsActive()");
   binding.Method<&cLuxVoiceHandler::SetUnderwaterEffectsActive>("void SetUnderwaterEffectsActive(bool abX)");
-  binding.Generic("void GetSpectrumFromScene(const tString&in asScene, array<float>&out aDestArray, int alNumSamples=64)", &ZeroSpectrum);
-  binding.Generic("void GetSpectrumFromSpeakingCharacter(const tString&in asCharacter, array<float>&out aDestArray, int alNumSamples=64)", &ZeroSpectrum);
+  binding.Generic("void GetSpectrumFromScene(const tString&in asScene, array<float>&out aDestArray, int alNumSamples=64)", &VoiceSpectrum<&cLuxVoiceHandler::GetSpectrumFromScene>);
+  binding.Generic("void GetSpectrumFromSpeakingCharacter(const tString&in asCharacter, array<float>&out aDestArray, int alNumSamples=64)", &VoiceSpectrum<&cLuxVoiceHandler::GetSpectrumFromSpeakingCharacter>);
   context.Function<[](){Interface<cLuxBase>::Get()->mpVoiceHandler->AddUnderwaterUser();}>("void cLux_IncUnderwaterEffectUserCount()");
   context.Function<[](){Interface<cLuxBase>::Get()->mpVoiceHandler->RemoveUnderwaterUser();}>("void cLux_DecUnderwaterEffectUserCount()");
   context.Function<[](){return Interface<cLuxBase>::Get()->mpVoiceHandler->HasUnderwaterUsers();}>("bool cLux_HasUnderwaterEffectUsers()");

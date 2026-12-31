@@ -13,6 +13,8 @@
 #include "math/MathTypes.h"
 #include "system/SystemTypes.h"
 
+#include <vector>
+
 namespace hpl {
   class IReflection;
 
@@ -46,6 +48,8 @@ namespace hpl {
 		virtual float GetMinDistance()=0;
 		virtual float GetMaxDistance()=0;
 		virtual const tString& GetName()=0;
+		/** See iSoundChannel::GetAverageSpectrum. */
+		virtual void GetAverageSpectrum(std::vector<float>& avOut, int alBands){ avOut.assign(alBands > 0 ? alBands : 0, 0.0f); }
 	};
 
 	class iSoundEventSystem

@@ -28,16 +28,21 @@ static bool Near(float a, float b, float e){ return std::fabs(a-b) <= e; }
 
 int main()
 {
-	// Cutoffs: -3 dB at the corner, 12 dB per octave beyond it, flat on the other side.
-	CHECK(Near(ToneGain(2000, 0, 2000, 1, 512), -3, 0.3f));
+	// Cutoffs, against what the retail FMOD library does to a tone with its low and high pass.
 	CHECK(Near(ToneGain(2000, 0, 200, 1, 512), 0, 0.1f));
-	CHECK(Near(ToneGain(2000, 0, 8000, 1, 512), -24.5f, 1.5f));
-	CHECK(Near(ToneGain(0, 1000, 1000, 2, 333), -3, 0.3f));
-	CHECK(Near(ToneGain(0, 1000, 250, 2, 333), -24, 1));
-	CHECK(Near(ToneGain(0, 1000, 8000, 2, 333), 0, 0.2f));
+	CHECK(Near(ToneGain(1250, 0, 1000, 1, 512), -0.7f, 0.2f));
+	CHECK(Near(ToneGain(2000, 0, 2000, 1, 512), -3, 0.2f));
+	CHECK(Near(ToneGain(1250, 0, 1500, 1, 512), -7.3f, 0.2f));
+	CHECK(Near(ToneGain(1250, 0, 3000, 1, 512), -30.8f, 0.3f));
+	CHECK(Near(ToneGain(0, 300, 100, 2, 333), -18.7f, 0.2f));
+	CHECK(Near(ToneGain(0, 300, 200, 2, 333), -5.9f, 0.2f));
+	CHECK(Near(ToneGain(0, 300, 300, 2, 333), 0, 0.2f));
+	CHECK(Near(ToneGain(0, 300, 400, 2, 333), 1.2f, 0.2f));
+	CHECK(Near(ToneGain(0, 300, 1000, 2, 333), 0.4f, 0.2f));
+	CHECK(Near(ToneGain(0, 1250, 700, 2, 333), -9.0f, 0.2f));
 	CHECK(Near(ToneGain(0, 0, 500, 2, 333), 0, 0.01f));
 	CHECK(ToneGain(4000, 1000, 100, 2, 333) < -35);
-	CHECK(ToneGain(4000, 1000, 16000, 2, 333) < -22);
+	CHECK(ToneGain(4000, 1000, 16000, 2, 333) < -45);
 	CHECK(Near(ToneGain(22000, 0, 5000, 2, 333), 0, 0.2f));
 
 	// One area per level; the higher priority, and of equal ones the first entered, wins.

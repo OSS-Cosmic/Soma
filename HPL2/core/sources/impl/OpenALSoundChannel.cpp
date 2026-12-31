@@ -207,6 +207,11 @@ namespace hpl {
 	{ 
 		return OAL_Source_GetElapsedTime(mlChannel);
 	}
+	void cOpenALSoundChannel::GetAverageSpectrum(std::vector<float>& avOut, int alBands)
+	{
+		if(OAL_Source_GetAverageSpectrum(mlChannel, alBands, avOut)==false)
+			iSoundChannel::GetAverageSpectrum(avOut, alBands);
+	}
 	double cOpenALSoundChannel::GetTotalTime()
 	{ 
 		return OAL_Source_GetTotalTime(mlChannel);

@@ -493,10 +493,12 @@ struct cFmodApi
 	FMOD_RESULT (*EventCategory_GetParentCategory)(void*, void**);
 	FMOD_RESULT (*EventCategory_GetChannelGroup)(void*, void**);
 	FMOD_RESULT (*ChannelGroup_AddDSP)(void*, void*, void**);
+	FMOD_RESULT (*Event_GetChannelGroup)(void*, void**);
+	FMOD_RESULT (*ChannelGroup_GetSpectrum)(void*, float*, int, int, int);
 	FMOD_RESULT (*Event_SetPitch)(void*, float, int);
 	FMOD_RESULT (*Event_SetReverbProperties)(void*, const fmodhost::EventReverbProperties*);
 	bool hasFilter = false, hasPitch = false, hasReverb = false;
-	bool hasCategory = false, hasEventPitch = false, hasEventReverb = false;
+	bool hasCategory = false, hasEventPitch = false, hasEventReverb = false, hasEventSpectrum = false;
 
 	FMOD_RESULT GetTopCategory(void *apEvent, void **apCategory, std::string& asName)
 	{
@@ -609,6 +611,7 @@ struct cFmodApi
 		hasCategory = (gHost.mlMask & fmodhost::kHello_Category) != 0;
 		hasEventPitch = (gHost.mlMask & fmodhost::kHello_EventPitch) != 0;
 		hasEventReverb = (gHost.mlMask & fmodhost::kHello_EventReverb) != 0;
+		hasEventSpectrum = false; // the host has no request for it
 		return true;
 #else
 #if defined(_WIN32)
@@ -673,6 +676,8 @@ struct cFmodApi
 			Get(ChannelGroup_AddDSP, "FMOD_ChannelGroup_AddDSP");
 		hasEventPitch = Get(Event_SetPitch, "FMOD_Event_SetPitch");
 		hasEventReverb = Get(Event_SetReverbProperties, "FMOD_Event_SetReverbProperties");
+		hasEventSpectrum = Get(Event_GetChannelGroup, "FMOD_Event_GetChannelGroup") &&
+			Get(ChannelGroup_GetSpectrum, "FMOD_ChannelGroup_GetSpectrum");
         return bOk;
 #endif
 	}
@@ -825,6 +830,19 @@ public:
 	}
 	float GetMinDistance(){ return mfMinDist; }
 	float GetMaxDistance(){ return mfMaxDist; }
+	// As retail's cFmodSoundEvent::GetAverageSpectrum, which means to average left and right but
+	// gives every band the mean of the left side's first two. The screens were made with that.
+	void GetAverageSpectrum(std::vector<float>& avOut, int alBands)
+	{
+		iSoundEvent::GetAverageSpectrum(avOut, alBands);
+		cFmodApi *api = mpSystem->mpApi.get();
+		void *pGroup = NULL;
+		if(mpEvent==NULL || avOut.size() < 2 || api->hasEventSpectrum==false) return;
+		if(api->Event_GetChannelGroup(mpEvent, &pGroup) != FMOD_OK || pGroup==NULL) return;
+		std::vector<float> vLeft(avOut.size());
+		if(api->ChannelGroup_GetSpectrum(pGroup, vLeft.data(), alBands, 0, 0) != FMOD_OK) return;
+		std::fill(avOut.begin(), avOut.end(), (vLeft[0] + vLeft[1])*0.5f);
+	}
 	const tString& GetName(){ return msName; }
 
 	// Started or stopped: states asked for before now no longer hold.

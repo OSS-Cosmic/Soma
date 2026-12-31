@@ -121,6 +121,8 @@ namespace hpl {
 		virtual void SetSpeakerSpread(float afAngle){}
 		/** Tells a 3D sound how far away the listener is now. */
 		virtual void SetListenerDistance(float afDist){}
+		/** Loudness of alBands frequency bands of what is heard now, 0 to 1 (see cSoundSpectrum). Zeros if it can't be measured: only streams can. */
+		virtual void GetAverageSpectrum(std::vector<float>& avOut, int alBands){ avOut.assign(alBands > 0 ? alBands : 0, 0.0f); }
 		
 	protected:
 		void DestroyData();

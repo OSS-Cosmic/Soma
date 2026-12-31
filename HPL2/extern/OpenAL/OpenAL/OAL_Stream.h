@@ -4,6 +4,10 @@
 #include "sound/CutoffFilter.h"
 #include "OAL_AudioData.h"
 
+#include <cstdint>
+#include <deque>
+#include <vector>
+
 //-----------------------------------------------------------------------------------
 
 class cOAL_Stream : public iOAL_AudioData
@@ -42,11 +46,18 @@ public:
 
 	double GetProcessedBuffersTime() { return mfProcessedBuffersTime; }
 
+	/** The alFrames frames up to alOffset, counted from the start of the queued buffers.
+		Silence before the start. False if nothing is queued. */
+	bool GetPlayedPCM(int alOffset, int alFrames, std::vector<int16_t>& avOut);
+
 	bool HasBufferUnderrun();
 	bool NeedsRebuffering() { return mbNeedsRebuffering; }
 
 protected:
 	virtual bool Stream(cOAL_Buffer* apDestBuffer)=0;
+
+	void QueueBuffer(cOAL_Buffer* apBuffer);
+	cOAL_Buffer* UnqueueBuffer();
 
 	cOAL_Source* mpBoundSource;
 
@@ -58,6 +69,10 @@ protected:
 	double mfProcessedBuffersTime;
 
 	hpl::cCutoffFilter mCutoff;
+
+	static constexpr int kHistoryFrames = 4096;
+	std::deque<cOAL_Buffer*> mvQueued; // Oldest first, as in the source
+	std::vector<int16_t> mvHistory; // The end of what was played before mvQueued
 
 	char* mpPCMBuffer;
 	ALuint* mvOALBufferIDs;

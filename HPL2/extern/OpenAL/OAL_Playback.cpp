@@ -9,6 +9,7 @@
 #include "OpenAL/OAL_Playback.h"
 #include "OpenAL/OAL_Source.h"
 #include "OpenAL/OAL_Device.h"
+#include "sound/SoundSpectrum.h"
 
 extern cOAL_Device* gpDevice;
 
@@ -345,6 +346,32 @@ double	OAL_Source_GetElapsedTime( const int alSource )
 	}
 	
 	return fElapsedTime;
+}
+
+bool	OAL_Source_GetAverageSpectrum( const int alSource, int alBands, std::vector<float>& avOut )
+{
+	if (gpDevice == NULL || hpl::cSoundSpectrum::IsValidSize(alBands) == false) return false;
+	cOAL_Source* pSource = gpDevice->GetSource(alSource);
+	if (pSource == NULL) return false;
+
+	std::vector<int16_t> vPCM;
+	int lChannels = 0;
+	float fStep = 0;
+	bool bFound = false;
+
+	pSource->Lock();
+	if (iOAL_AudioData* pData = pSource->GetAudioData())
+	{
+		lChannels = pData->GetChannels();
+		fStep = pData->GetFrequency() * pSource->GetPitch() / hpl::cSoundSpectrum::kMixRate;
+		if (lChannels > 0 && fStep > 0)
+			bFound = pSource->GetPlayedPCM(hpl::cSoundSpectrum::GetNeededFrames(alBands, fStep), vPCM);
+	}
+	pSource->Unlock();
+
+	if (bFound)
+		hpl::cSoundSpectrum::Calc(vPCM.data(), (int)vPCM.size() / lChannels, lChannels, fStep, alBands, avOut);
+	return bFound;
 }
 
 double	OAL_Source_GetTotalTime( const int alSource )

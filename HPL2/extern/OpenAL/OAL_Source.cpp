@@ -433,6 +433,21 @@ double cOAL_Source::GetElapsedTime()
 
 //--------------------------------------------------------------------------------
 
+bool cOAL_Source::GetPlayedPCM(int alFrames, std::vector<int16_t>& avOut)
+{
+	DEF_FUNC_NAME("cOAL_Source::GetPlayedPCM()");
+	FUNC_USES_AL;
+
+	if(mpAudioData==NULL || mpAudioData->GetType()!=eOAL_AudioDataType_Stream)
+		return false;
+
+	ALint lOffset = 0;
+	RUN_AL_FUNC(alGetSourcei(mlObjectId, AL_SAMPLE_OFFSET, &lOffset));
+	return static_cast<cOAL_Stream*>(mpAudioData)->GetPlayedPCM(lOffset, alFrames, avOut);
+}
+
+//--------------------------------------------------------------------------------
+
 double cOAL_Source::GetTotalTime()
 {
 	if(mpAudioData)

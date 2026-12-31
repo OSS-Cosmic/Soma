@@ -249,6 +249,10 @@ public:
 	void SetFocusScene(const tString& asScene);
 	void FadeSceneVolumeTo(const tString& asScene, float afVolume, float afTime);
 	bool CharacterIsSpeaking(const tString& asName);
+	/** Loudness per frequency band of what the scene / the character says now, for bars on screens.
+		False, and avOut is left empty, when nothing is said. */
+	bool GetSpectrumFromScene(const tString& asScene, std::vector<float>& avOut, int alNumSamples);
+	bool GetSpectrumFromSpeakingCharacter(const tString& asCharacter, std::vector<float>& avOut, int alNumSamples);
 	bool SubjectIsPlaying(const tString& asName);
 	bool SceneIsActive(const tString& asScene);
 	bool SceneInvolvingCharacterIsActive(const tString& asCharacter);
@@ -278,6 +282,7 @@ private:
 	cLuxVoiceSceneInstance* GetInstanceByName(const tString& asScene);
 	cLuxVoiceCharacter* GetCharacterByName(const tString& asName);
 	bool CharacterIsSpeakingById(int alId);
+	bool GetSpectrumFromInstance(cLuxVoiceSceneInstance *apInst, std::vector<float>& avOut, int alNumSamples);
 
 	tString GetLangEntry(cLuxVoiceSound *apSound);
 	tString GetSoundFileName(cLuxVoiceSound *apSound);

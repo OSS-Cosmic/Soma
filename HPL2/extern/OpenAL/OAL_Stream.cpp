@@ -10,6 +10,8 @@
 #include "system/LowLevelSystem.h"
 #include "system/Platform.h"
 
+#include <algorithm>
+
 //-----------------------------------------------------------------------------------
 
 unsigned int cOAL_Stream::mlBufferSize = STREAMING_BLOCK_SIZE;
@@ -57,6 +59,8 @@ void cOAL_Stream::Update()
 		mCutoff.Reset();
 		mfProcessedBuffersTime=GetTime();
 		mpBoundSource->LowLevelReset();
+		mvQueued.clear();
+		mvHistory.clear();
 
 		for(int i=0;i<(int)mvBuffers.size();++i)
 		{
@@ -64,7 +68,7 @@ void cOAL_Stream::Update()
 			if(Stream(pBuffer))
 			{
 				++mlBuffersUsed;
-				mpBoundSource->Queue(pBuffer);
+				QueueBuffer(pBuffer);
 			}
 		}
 		if(mlBuffersUsed!=0)
@@ -84,14 +88,14 @@ void cOAL_Stream::Update()
 	while(lProcessedBuffers)
 	{
 		// Then perform the actual streaming
-		cOAL_Buffer* pBuffer = mpBoundSource->Unqueue();
+		cOAL_Buffer* pBuffer = UnqueueBuffer();
 		mfProcessedBuffersTime += pBuffer->GetBufferTime();
 		if(mfProcessedBuffersTime > mfTotalTime)
 			mfProcessedBuffersTime-=mfTotalTime;
 		
 		if(Stream(pBuffer))
 		{
-			mpBoundSource->Queue(pBuffer);
+			QueueBuffer(pBuffer);
 		}
 		else
 		{
@@ -99,7 +103,7 @@ void cOAL_Stream::Update()
 			{
 				Seek(0, false);
 				Stream(pBuffer);
-				mpBoundSource->Queue(pBuffer);
+				QueueBuffer(pBuffer);
 			}
 		}
 		lProcessedBuffers--;
@@ -113,6 +117,59 @@ void cOAL_Stream::Update()
 
 void cOAL_Stream::DoBuffering()
 {
+}
+
+//-----------------------------------------------------------------------------------
+
+void cOAL_Stream::QueueBuffer(cOAL_Buffer* apBuffer)
+{
+	mpBoundSource->Queue(apBuffer);
+	mvQueued.push_back(apBuffer);
+}
+
+//-----------------------------------------------------------------------------------
+
+cOAL_Buffer* cOAL_Stream::UnqueueBuffer()
+{
+	cOAL_Buffer* pBuffer = mpBoundSource->Unqueue();
+	if(!mvQueued.empty()) mvQueued.pop_front();
+
+	const size_t lKeep = (size_t)kHistoryFrames * mlChannels;
+	const std::vector<int16_t>& vPCM = pBuffer->GetPCM();
+	mvHistory.insert(mvHistory.end(), vPCM.end() - std::min(lKeep, vPCM.size()), vPCM.end());
+	if(mvHistory.size() > lKeep) mvHistory.erase(mvHistory.begin(), mvHistory.end() - lKeep);
+	return pBuffer;
+}
+
+//-----------------------------------------------------------------------------------
+
+bool cOAL_Stream::GetPlayedPCM(int alOffset, int alFrames, std::vector<int16_t>& avOut)
+{
+	avOut.assign((size_t)std::max(alFrames, 0) * std::max(mlChannels, 0), 0);
+	// Still holds the sound from before a seek
+	if(avOut.empty() || mbNeedsRebuffering || mvQueued.empty())
+		return false;
+
+	// lBlock is where the block starts, counted as alOffset
+	auto CopyBlock = [&](const std::vector<int16_t>& avPCM, int alBlock)
+	{
+		const int lFirst = alOffset - alFrames;
+		const int lStart = std::max(alBlock, lFirst);
+		const int lEnd = std::min(alBlock + (int)avPCM.size()/mlChannels, alOffset);
+		if(lStart < lEnd)
+			std::copy_n(avPCM.begin() + (size_t)(lStart - alBlock)*mlChannels, (size_t)(lEnd - lStart)*mlChannels,
+						avOut.begin() + (size_t)(lStart - lFirst)*mlChannels);
+	};
+
+	CopyBlock(mvHistory, -(int)mvHistory.size()/mlChannels);
+	int lBlock = 0;
+	for(cOAL_Buffer* pBuffer : mvQueued)
+	{
+		if(lBlock >= alOffset) break;
+		CopyBlock(pBuffer->GetPCM(), lBlock);
+		lBlock += (int)pBuffer->GetPCM().size()/mlChannels;
+	}
+	return true;
 }
 
 //-----------------------------------------------------------------------------------

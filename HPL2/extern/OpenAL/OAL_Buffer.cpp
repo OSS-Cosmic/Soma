@@ -93,6 +93,12 @@ bool cOAL_Buffer::Feed(ALvoid* apPCMData, int alDataSize, double afStartTime)
 	RUN_AL_FUNC(alBufferData(mlObjectId, mpParent->GetFormat(), apPCMData, alDataSize, mpParent->GetFrequency()));
 	mfStartTime = afStartTime;
 
+	if(mpParent->GetType()==eOAL_AudioDataType_Stream && mpParent->GetBytesPerSample()==2)
+	{
+		const int16_t* pSamples = static_cast<const int16_t*>(apPCMData);
+		mvPCM.assign(pSamples, pSamples + alDataSize/2);
+	}
+
 	if(AL_ERROR_OCCURED==false)
 	{
 		mpParent->mlBuffersUsed++;

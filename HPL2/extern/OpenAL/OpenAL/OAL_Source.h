@@ -115,7 +115,10 @@ public:
 	eOAL_AudioDataType GetSourceType();
 	int GetProcessedBuffers();
 	int GetQueuedBuffers();
+	iOAL_AudioData* GetAudioData() { return mpAudioData; }
 	double GetElapsedTime();
+	/** What is being heard of a stream, see cOAL_Stream::GetPlayedPCM. */
+	bool GetPlayedPCM(int alFrames, std::vector<int16_t>& avOut);
 	double GetTotalTime();
 
 	inline unsigned int	GetRefCount() { return mlRefCount; }

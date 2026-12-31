@@ -1323,6 +1323,41 @@ bool cLuxVoiceHandler::CharacterIsSpeaking(const tString& asName)
 	return CharacterIsSpeakingById(c->mlId);
 }
 
+// Retail: the voice, the effect and the second sound of the line added together.
+bool cLuxVoiceHandler::GetSpectrumFromInstance(cLuxVoiceSceneInstance *apInst, std::vector<float>& avOut, int alNumSamples)
+{
+	avOut.clear();
+	if(apInst==NULL || apInst->mbActive==false || alNumSamples <= 0) return false;
+
+	std::vector<float> vSound;
+	for(const cLuxVoicePlayingSound *pSound : { &apInst->mVoice, &apInst->mEffect, &apInst->mSecond })
+	{
+		if(pSound->IsValid()==false) continue;
+		avOut.resize(alNumSamples, 0.0f);
+		iSoundChannel *pChannel = pSound->mpEntry->GetChannel();
+		if(pChannel==NULL || pChannel->IsPlaying()==false) continue;
+		pChannel->GetAverageSpectrum(vSound, alNumSamples);
+		for(size_t i=0; i<avOut.size() && i<vSound.size(); ++i) avOut[i] += vSound[i];
+	}
+	return avOut.empty()==false;
+}
+
+bool cLuxVoiceHandler::GetSpectrumFromScene(const tString& asScene, std::vector<float>& avOut, int alNumSamples)
+{
+	return GetSpectrumFromInstance(GetInstanceByName(asScene), avOut, alNumSamples);
+}
+
+bool cLuxVoiceHandler::GetSpectrumFromSpeakingCharacter(const tString& asCharacter, std::vector<float>& avOut, int alNumSamples)
+{
+	avOut.clear();
+	cLuxVoiceCharacter *c = GetCharacterByName(asCharacter);
+	if(c==NULL) return false;
+	for(auto& inst : mvSceneInstances)
+		if(inst && inst->mbActive && inst->mpCurLine && inst->mpCurLine->mpCharacter == c)
+			return GetSpectrumFromInstance(inst.get(), avOut, alNumSamples);
+	return false;
+}
+
 bool cLuxVoiceHandler::SubjectIsPlaying(const tString& asName)
 {
 	for(auto& inst : mvSceneInstances)

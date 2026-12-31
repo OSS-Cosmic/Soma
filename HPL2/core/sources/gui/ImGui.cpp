@@ -1318,14 +1318,14 @@ namespace hpl {
 		cVector3f vPos;
 		cVector2f vSize;
 		SetupWidgetRect(avPos, avSize, vPos, vSize, aData.mvDefaultSize, aData.mGfxBackground);
-		if(aData.mbUseBackgroundGfx) DrawRawGfx(GetGfxElement(aData.mGfxBackground), aData.mGfxBackground, vPos, vSize, aData.mColorBase);
+		// Retail 0xc67370: the frame goes under the fill, and the background only gives the default size.
+		if(aData.mbUseFrame) DrawFrame(aData.mGfxFrame, vPos, vSize, aData.mColorBase);
 		float fFill = cMath::Clamp(afFillAmount, 0.0f, 1.0f);
 		cVector3f vFillPos(vPos.x + aData.mvPadding.x, vPos.y + aData.mvPadding.y, vPos.z + 0.01f);
 		cVector2f vFillSize(vSize.x - aData.mvPadding.x * 2, vSize.y - aData.mvPadding.y * 2);
 		if(aData.mOrientation == eImGuiGaugeOrientation_Hori) vFillSize.x *= fFill;
 		else { vFillPos.y += vFillSize.y * (1 - fFill); vFillSize.y *= fFill; }
 		DrawRawGfx(GetGfxElement(aData.mGfxFill), aData.mGfxFill, vFillPos, vFillSize, aData.mColorBase);
-		if(aData.mbUseFrame) DrawFrame(aData.mGfxFrame, vPos, vSize, aData.mColorBase);
 	}
 
 }
