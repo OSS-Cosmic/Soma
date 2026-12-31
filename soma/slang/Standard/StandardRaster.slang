@@ -163,11 +163,13 @@ public void standardViewBasis(UniformObject obj, float3 normal, float4 tangent,
     float3x3 normalMat = transpose((float3x3)obj.invModelMat);
     float3 localN = standardSafeNormalize(normal, float3(0, 0, 1));
     float3 localT = tangent.xyz;
-    // The enhanced vertex input is float3: tangent.w is intentionally ignored.
+    // tangent.w is the handedness: -1 where the UVs are mirrored. SOMA's vertex
+    // shaders use cross(T, N) * w; without it the normal map's Y is inverted
+    // there, which shows as a seam where mirrored halves meet.
     // A missing/invalid tangent gets one deterministic finite tangent, and B
     // is always derived from that same T and N before the inverse transpose.
     localT = standardSafeNormalize(localT, standardOrthoTangent(localN));
-    float3 localB = cross(localT, localN);
+    float3 localB = cross(localT, localN) * (tangent.w < 0.0f ? -1.0f : 1.0f);
     float3 fallbackN = float3(0, 0, 1);
     float3 n = standardSafeNormalize(mul(normalMat, localN), fallbackN);
     float3 t = standardSafeNormalize(mul(normalMat, localT), standardOrthoTangent(n));
@@ -260,7 +262,9 @@ public float2 standardParallaxUV(DiffuseMaterial material, float2 uv, float3 pos
     // Legacy GetNormalizedDepth yields 0 for a collapsed depth range.
     if (!(heightMapScale > 0.0001f))
         return uv;
-    float3 dirToCameraTS = float3(dot(tangentV, positionV), dot(bitangentV, positionV),
+    // cross(T, N) * w points against the texture's V, so the offset needs its
+    // negative. SOMA's px_vTangentEyePos.y is inverted for the same reason.
+    float3 dirToCameraTS = float3(dot(tangentV, positionV), -dot(bitangentV, positionV),
                                   dot(normalV, positionV));
     float lengthTS = length(dirToCameraTS);
     if (!(lengthTS > 1.0e-6f))

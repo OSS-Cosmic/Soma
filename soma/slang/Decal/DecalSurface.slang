@@ -159,7 +159,9 @@ public void decalTangentFrame(GpuDecal d, float3 N, out float3 T, out float3 B)
 public float3 decalNormal(GpuDecal d, float4 normalTexel, float3 N, float3 T, float3 B)
 {
     float3 nTS = decodeNormalMap(normalTexel, d.decalConfig);
-    float3 n = nTS.x * T + nTS.y * B + nTS.z * N;
+    // Normal map Y points along -v, as with mesh tangents (cross(T, N) * w) and
+    // the tangents of the retail <DecalMesh> bakes.
+    float3 n = nTS.x * T - nTS.y * B + nTS.z * N;
     float l = dot(n, n);
     return l > 1.0e-12f ? n * rsqrt(l) : N;
 }

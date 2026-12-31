@@ -95,7 +95,7 @@ public TerrainMaterial loadTerrainMaterial(uint materialID)
 public struct TerrainSurface
 {
     public float3 albedo;      // linear
-    public float3 normalTS;    // tangent space (x = +u, y = +v), normalized
+    public float3 normalTS;    // tangent space (x = +u, y = -v), normalized
     public float2 specular;    // spec-map (intensity, gloss)
     public bool   hasSpecular;
 };
