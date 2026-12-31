@@ -1,6 +1,6 @@
 # SOMA — Redux
 
-![Theta loading bay, rendered in SOMA Redux](./images/preview.png)
+![Theta loading bay, rendered in SOMA Redux](./images/preview.jpg)
 
 A port of the reworked HPL2 engine from the Amnesia: The Dark Descent Redux project to Frictional Games'
 *SOMA*. The fixed-function OpenGL renderer is replaced by a modern one on Vulkan, Direct3D 12 and Metal, with
