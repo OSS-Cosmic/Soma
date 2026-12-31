@@ -1,14 +1,18 @@
 # SOMA — Redux
 
-![Preview](./images/preview.png?raw=true)
+![Theta loading bay, rendered in SOMA Redux](./images/preview.png)
 
 A port of the reworked HPL2 engine from the Amnesia: The Dark Descent Redux project to Frictional Games'
-*SOMA*. The fixed-function OpenGL renderer has been replaced with a Vulkan render-interface layer, the
-shaders are written in [Slang](https://shader-slang.org/), and lighting runs on a rasterized renderer with
-ray-queried radiance cascades for global illumination.
+*SOMA*. The fixed-function OpenGL renderer is replaced by a modern one on Vulkan, Direct3D 12 and Metal, with
+shaders written in [Slang](https://shader-slang.org/), physically based materials and lights, and global
+illumination from ray-queried radiance cascades. SOMA's maps are relit to suit it, while keeping the colour and
+mood of the original.
 
-Work in progress. Loading SOMA maps is still being brought up, so expect missing content, rendering
-artifacts, and broken functionality. SOMA's game scripts (HPL3 `.hps`) are not supported.
+## Status
+
+Work in progress. SOMA's maps load with their original HPL3 `.hps` scripts, and a large part of the script API
+is in place, but some calls are still missing. Expect rendering artifacts, performance problems and gameplay
+bugs. macOS support is experimental.
 
 ## You need the retail game
 
@@ -30,13 +34,30 @@ launch `Soma` / `Soma.exe` from the staged directory.
 
 ## Renderer
 
-- Vulkan-only render interface (`HPL2/core/include/graphics/RI*.h`) — no OpenGL, no fixed-function path.
-- Slang shaders under `soma/slang/`, compiled to SPIR-V at build time by a pinned `slangc` that the build
-  downloads for you.
+- One render interface (`HPL2/core/include/graphics/RI*.h`) with three backends: Vulkan (Linux and Windows),
+  Direct3D 12 (Windows, the default there; pass `--vulkan` to switch) and Metal (macOS, experimental). No OpenGL,
+  no fixed-function path.
+- Slang shaders under `soma/slang/`, compiled at build time by a pinned `slangc` that the build downloads for
+  you.
 - Standard renderer (`HPL2/core/include/graphics/StandardRenderer.h`): visibility buffer, raster lighting and
   forward passes. Radiance cascades (`StandardRadianceCascades.h`, `soma/slang/RC/`) provide indirect lighting
   on GPUs with inline ray queries.
+- Area lights with projected textures (gobos), used for the lamps and for caustics through windows.
+- Temporal upscaling with FSR, or with XeSS on Windows, and HDR10 output on displays that support it.
 - Bindless resource pools and a global managed descriptor set, replacing HPL2's per-draw binding.
+
+## Relit maps
+
+The lighting changes live in `deltas/` as patches against the retail files, so no retail map is included:
+`.map_delta` for maps, `.ent_delta` for entities and `.hps_patch` for scripts, next to the new lamp prefabs they
+use. The engine applies them at load, or `deploy.sh --resources merge` bakes them into the staged copy.
+[`scripts/mapdelta.py`](scripts/mapdelta.py) creates, applies and bakes them.
+
+| Original | Relit |
+| --- | --- |
+| ![Transport station, original](./images/station_original.jpg) | ![Transport station, relit](./images/station_relit.jpg) |
+| ![Omicron lab, original](./images/omicron_original.jpg) | ![Omicron lab, relit](./images/omicron_relit.jpg) |
+| ![Phi blast door, original](./images/phi_original.jpg) | ![Phi blast door, relit](./images/phi_relit.jpg) |
 
 ## Building
 
@@ -104,6 +125,14 @@ Or use the wrapper, which locates MSBuild via `vswhere` so any PowerShell works:
 
 CI generates with `vs2022` instead; `premake5.lua` pins no `_ACTION`, so both produce the same projects.
 
+### macOS (experimental)
+
+```
+./build-macos.sh
+```
+
+Apple Silicon only, on the Metal backend. See [BUILD.md](BUILD.md#macos-experimental) for the requirements.
+
 ### Output
 
 Everything lands in `build-premake/soma/<Debug|Release>/`: `Soma`, the four editors (`LevelEditor`,
@@ -119,8 +148,10 @@ Pass these to `premake5`:
 | `--with-tools=yes\|no` | `yes` | Build the editors and converters. |
 | `--with-tests=yes\|no` | `yes` | Build and run the headless unit tests. |
 | `--with-python-tests=yes\|no` | `yes` | Build and run the Python unit tests. |
-| `--with-fsr=yes\|no` | `yes` | Build and link the FidelityFX Super Resolution SDK. |
+| `--with-fsr=yes\|no` | `yes` (`no` on macOS) | Build and link the FidelityFX Super Resolution SDK. |
 | `--with-xess=yes\|no` | `yes` | Intel XeSS Vulkan super-resolution backend (Windows only; ignored on Linux). |
+| `--with-d3d12=yes\|no` | `yes` on Windows | Direct3D 12 backend (Windows only). |
+| `--with-metal=yes\|no` | `yes` on macOS | Metal backend (macOS only). |
 | `--graphics-x11=on\|off` | `on` | (Linux) X11 Vulkan surface backend. |
 | `--graphics-wayland=on\|off` | `on` | (Linux) Wayland Vulkan surface backend. |
 | `--slangc=PATH` | downloads | Use an existing `slangc` instead of the pinned download. |
