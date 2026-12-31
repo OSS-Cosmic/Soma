@@ -63,6 +63,12 @@ namespace hpl {
 		void SetBeamSpread(float afX){ mfBeamSpread = afX; }
 		inline float GetBeamSpread() const { return mfBeamSpread; }
 
+		// Pattern Blur in radians, for a source texture on a light with a Beam Spread.
+		// 0 = the spread blurs the texture away with distance. Above 0 the texture
+		// widens with the beam and is blurred by this angle only (at most 45°).
+		void SetPatternBlur(float afX){ mfPatternBlur = afX; }
+		inline float GetPatternBlur() const { return mfPatternBlur; }
+
 		void SetDisk(bool disk) { mbDisk = disk; }
 		bool IsDisk() const { return mbDisk; }
 
@@ -76,6 +82,7 @@ namespace hpl {
 		float mfBarnDoorAngle;
 		float mfBarnDoorLength;
 		float mfBeamSpread = 0.0f;
+		float mfPatternBlur = 0.0f;
 	};
 
 };

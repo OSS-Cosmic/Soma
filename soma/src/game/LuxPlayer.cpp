@@ -46,6 +46,7 @@
 
 #include "LuxAreaNodes.h"
 #include "LuxComponentMath.h"
+#include "LuxDebugHandler.h"
 #include "LuxEntity.h"
 #include "LuxMap.h"
 #include "LuxMapHandler.h"
@@ -218,9 +219,21 @@ void cLuxPlayer::OnLeaveContainer(const tString& asNewContainer)
 
 //-----------------------------------------------------------------------
 
+// Debug window "God mode". Retail only lets scripts read the flag, which leaves
+// steam, electricity and other direct damage deadly, so health honours it here.
+static bool GodModeActive()
+{
+	cLuxDebugHandler *pDebug = Interface<cLuxBase>::Get()->mpDebugHandler;
+	return pDebug && pDebug->GetGodModeActivated();
+}
+
 // Retail 0x8f1260: clamp to max, dead callback when crossing zero.
 void cLuxPlayer::SetHealth(float afX)
 {
+	// Scripts still set health for story scenes, but cannot kill. In exploration
+	// mode zero is how they end a fall into the abyss, which must reload.
+	if(afX <= 0 && !mbExplorationMode && GodModeActive()) return;
+
 	float fPrev = mfHealth;
 	mfHealth = cMath::Min(afX, mfMaxHealth);
 	if(mfHealth <= 0 && fPrev > 0) CallPlayerDeadCallback(-1, "");
@@ -765,6 +778,16 @@ void cLuxPlayer::GiveDamage(float afAmount, int alStrength, int aType,
                             float afMinHealth, const tString &asSource) {
   if (mfHealth <= 0)
     return;
+  if (GodModeActive()) {
+    // The end of a fall into the abyss (fatal, no damage type): the screen is
+    // already black and only the death reloads the game.
+    constexpr int kDamageTypeNone = 0; // script eDamageType_None
+    if (aType == kDamageTypeNone && afMinHealth <= 0 && afAmount >= mfHealth) {
+      mfHealth = 0;
+      CallPlayerDeadCallback(-1, "");
+    }
+    return;
+  }
   if (mpScriptPlayer)
     mpScriptPlayer->CallFloatIntString(
         "void OnDamageTaken(float, int, const tString&in)", afAmount, aType,
@@ -773,6 +796,8 @@ void cLuxPlayer::GiveDamage(float afAmount, int alStrength, int aType,
 }
 
 void cLuxPlayer::AddHealth(float afX, float afMinHealth) {
+  if (afX < 0 && GodModeActive())
+    return;
   float fPrev = mfHealth;
   float fHealth = mfHealth + afX;
   if (mbExplorationMode)
@@ -1001,10 +1026,14 @@ void cLuxPlayer::cScriptMoveVector::Update(float afTimeStep) {
   float fDist = vDelta.Length();
 
   float fWantedSpeed = mfMaxSpeed;
-  if (mfSlowdownDist > fDist && mfSlowdownDist > 0)
-    fWantedSpeed = fDist / mfSlowdownDist * mfMaxSpeed;
-
   float fStep = mfAcc * afTimeStep;
+  if (mfSlowdownDist > fDist && mfSlowdownDist > 0) {
+    fWantedSpeed = fDist / mfSlowdownDist * mfMaxSpeed;
+    // Close to the goal retail ignores the acceleration (0xac8787).
+    if (mfMaxSpeed > fWantedSpeed)
+      fStep = mfMaxSpeed - fWantedSpeed;
+  }
+
   if (mfSpeed < fWantedSpeed) {
     mfSpeed += fStep;
     if (mfSpeed > fWantedSpeed)

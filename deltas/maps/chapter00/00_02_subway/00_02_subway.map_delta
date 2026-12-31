@@ -1,4 +1,7 @@
 <MapDelta Version="1" Target="maps/chapter00/00_02_subway/00_02_subway.hpm">
+    <Modify Category="Entities" ID="268435523" Name="slidedoor_subway_exit_1">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
     <Remove Category="Entities" ID="268435516" Name="Train_Spotlight_4" />
     <Remove Category="Entities" ID="268435539" Name="PointLight_Train_10" />
     <Remove Category="Entities" ID="268435549" Name="PointLight_Train_3" />

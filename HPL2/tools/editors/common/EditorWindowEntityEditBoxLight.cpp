@@ -509,12 +509,23 @@ void cEditorWindowEntityEditBoxLight::AddPropertySetArea(cWidgetTab* apParentTab
 	mpInpAreaBarnDoorLength = CreateInputNumber(vPos, _W("Barn Door Length"), "", apParentTab, 50, 0.1f);
 	vPos.y += mpInpAreaBarnDoorLength->GetSize().y + 5;
 	mpInpAreaBeamSpread = CreateInputNumber(vPos, _W("Beam Spread"), "", apParentTab, 50, 1.0f);
+	mpInpAreaPatternBlur = CreateInputNumber(vPos + cVector3f(mpInpAreaBeamSpread->GetSize().x + 5, 0, 0),
+											 _W("Pattern Blur"), "", apParentTab, 50, 0.5f);
 	vPos.y += mpInpAreaBeamSpread->GetSize().y + 5;
 
 	mpInpAreaSourceTex = CreateInputFile(vPos, _W("Source Texture"), "", apParentTab);
 	mpInpAreaSourceTex->SetInitialPath(mpEditor->GetMainLookUpDir(eDir_Lights));
 	mpInpAreaSourceTex->SetBrowserSubType(eEditorTextureResourceType_2D);
 	vPos.y += mpInpAreaSourceTex->GetSize().y + 5;
+
+	mpInpGoboAnimMode = CreateInputEnum(vPos, _W("Source Anim Mode"), "", tWStringList(), apParentTab, 75);
+	mpInpGoboAnimMode->AddValue(_W("None"));
+	mpInpGoboAnimMode->AddValue(_W("Loop"));
+	mpInpGoboAnimMode->AddValue(_W("Oscillate"));
+	mpInpGoboAnimFrameTime = CreateInputNumber(vPos + cVector3f(mpInpGoboAnimMode->GetSize().x + 5, 0, 0),
+											   _W("Frame Time"), "", apParentTab, 50, 0.01f);
+	vPos.y += mpInpGoboAnimMode->GetSize().y + 5;
+
 	mpInpAreaDisk = CreateInputBool(vPos, _W("Disk emitter"), "", apParentTab);
 
 }
@@ -735,7 +746,10 @@ void cEditorWindowEntityEditBoxLight::OnUpdate(float afTimeStep)
 		mpInpAreaBarnDoorAngle->SetValue(cMath::ToDeg(pLight->GetBarnDoorAngle()), false);
 		mpInpAreaBarnDoorLength->SetValue(pLight->GetBarnDoorLength(), false);
 		mpInpAreaBeamSpread->SetValue(cMath::ToDeg(pLight->GetBeamSpread()), false);
+		mpInpAreaPatternBlur->SetValue(cMath::ToDeg(pLight->GetPatternBlur()), false);
 		mpInpAreaSourceTex->SetValue(cString::To16Char(pLight->GetSourceTexture()), false);
+		((iEditorInput*)mpInpGoboAnimMode)->SetValue(cString::To16Char(pLight->GetGoboAnimMode()), false);
+		mpInpGoboAnimFrameTime->SetValue(pLight->GetGoboAnimFrameTime(), false);
 	}
 	////////////
 	// Box
@@ -1069,6 +1083,11 @@ bool cEditorWindowEntityEditBoxLight::WindowSpecificInputCallback(iEditorInput* 
 	else if(mpInpAreaBeamSpread && apInput==mpInpAreaBeamSpread)
 	{
 		pAction = mpEntity->CreateSetPropertyActionFloat(eLightAreaFloat_BeamSpread, cMath::ToRad(mpInpAreaBeamSpread->GetValue()));
+	}
+	// Pattern Blur (UI in degrees, stored in radians)
+	else if(mpInpAreaPatternBlur && apInput==mpInpAreaPatternBlur)
+	{
+		pAction = mpEntity->CreateSetPropertyActionFloat(eLightAreaFloat_PatternBlur, cMath::ToRad(mpInpAreaPatternBlur->GetValue()));
 	}
 	// Directional angular radius (UI in degrees, stored in radians)
 	// Cylinder tube length

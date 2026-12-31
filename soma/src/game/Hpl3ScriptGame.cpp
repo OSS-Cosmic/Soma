@@ -63,6 +63,7 @@ void AddDebugMessage1(const std::string &s) { AddDebugMessage(s, false); }
 void AddTodoMessage(const std::string &s, bool abCheck) { AddDebugMessage("TODO: " + s, abCheck); }
 void AddTodoMessage1(const std::string &s) { AddTodoMessage(s, false); }
 bool ScriptDebugOn() { return Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpDebugHandler && Interface<cLuxBase>::Get()->mpDebugHandler->GetScriptDebugOn(); }
+bool GetGodModeActivated() { return Interface<cLuxBase>::Get() && Interface<cLuxBase>::Get()->mpDebugHandler && Interface<cLuxBase>::Get()->mpDebugHandler->GetGodModeActivated(); }
 cLuxMap *GetCurrentMap() {
   // Entities query the map while it is still loading, before SetCurrentMap.
   if (auto *map = CurrentMap()) return map;
@@ -464,6 +465,7 @@ void RegisterGameFunctions(hpl::IReflection &reflection) {
   reflection.RegFunc("void cLux_AddTodoMessage(const tString&in asText, bool abCheckForDuplicates)", &Gen<&AddTodoMessage>);
   reflection.RegFunc("void cLux_AddTodoMessage(const tString&in asText)", &Gen<&AddTodoMessage1>);
   reflection.RegFunc("bool cLux_ScriptDebugOn()", &Gen<&ScriptDebugOn>);
+  reflection.RegFunc("bool cLux_GetGodModeActivated()", &Gen<&GetGodModeActivated>);
   reflection.RegFunc("bool cLux_IsReadyToChangeMap()", &Gen<&IsReadyToChangeMap>);
   reflection.RegFunc("void cLux_SetMapPreloadPriority(eWorldStreamPriority aPrio)", &Gen<&SetMapPreloadPriority>);
   reflection.RegFunc("void cLux_PreloadMap(const tString&in asMapName, eWorldStreamPriority aPrio = eWorldStreamPriority_Normal)", &Gen<&PreloadMap>);

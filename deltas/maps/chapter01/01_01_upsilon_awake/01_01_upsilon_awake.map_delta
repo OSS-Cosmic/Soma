@@ -1,4 +1,16 @@
 <MapDelta Version="1" Target="maps/chapter01/01_01_upsilon_awake/01_01_upsilon_awake.hpm">
+    <Modify Category="Entities" ID="285222413" Name="cabinet_power_box_base_7">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="285220181" Name="generator_radio_single_3">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="285219257" Name="computer_parts_keyboard_7">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="285216873" Name="computer_panel_medium_glitched01_shake_1">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
     <Remove Category="Entities" ID="268438662" Name="chairlight_1" />
     <Remove Category="Entities" ID="268445957" Name="PointLight_129" />
     <Remove Category="Entities" ID="268446083" Name="PointLight_166" />

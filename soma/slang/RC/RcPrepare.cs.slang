@@ -224,6 +224,7 @@ bool rcGridLightShape(uint i, float3 center, float size)
     {
         SpotLight l = gSpotLights[i-np];
         if (!lightMaskOverlapsBox(center,halfSize,l.maskCenter,l.maskHalfExtent)) return false;
+        if (spotNearTouchesBox(l.handheld,l.nearClip,l.position,center,0.5f*size)) return true;
         // Gobo and retail (spotFalloffPow) spots light a projected rectangle.
         if (l.goboTextureIndex != kInvalidTextureIndex || l.spotFalloffPow > 0.0f)
             return projectionIntersectsGridCell(l.viewProjection,int3(0),center,2u,size);

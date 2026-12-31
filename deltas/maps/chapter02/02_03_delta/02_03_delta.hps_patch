@@ -1,0 +1,19 @@
+# mapdelta-text-patch 1
+# target maps/chapter02/02_03_delta/02_03_delta.hps
+# eol crlf
+# base-sha256 15e03e36623438f53c535b55a3428de60538c622d4c6014272106ccc0b1b06d8
+# result-sha256 0e7d52b5ec1d75e2bd65133df754bfc35d6fccfc20716f1793d220b198e140c4
+--- a/maps/chapter02/02_03_delta/02_03_delta.hps
++++ b/maps/chapter02/02_03_delta/02_03_delta.hps
+@@ -1304,7 +1304,10 @@
+ 		cLux_AddDebugMessage("DoorwayTrigger_EnterEscapePod");
+ 		if (alState == 1)
+ 		{
+-			Entity_SetActive("EscapePodClimbTrigger", true);
++			// The player spawns with the head in this trigger, so it also reports an entry
++			// at map start. The first way out is only opened by SequenceKateRescue.
++			if (mbClimbedOutOfShuttle)
++				Entity_SetActive("EscapePodClimbTrigger", true);
+ 			Entity_SetActive("EscapePodLeaveBlocker_*", true);		
+ 			
+ 			mbReactivateKillzoneAfterClimbAnim = Entity_IsActive("KateKillzone");

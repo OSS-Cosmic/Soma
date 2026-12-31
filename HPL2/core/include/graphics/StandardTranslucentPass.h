@@ -181,6 +181,10 @@ private:
   cResources *mpResources;
   std::shared_ptr<RIProgram> m_program;
   std::shared_ptr<RIProgram> m_refractProgram; // psRefract, BLEND_REFRACT
+  // The two with ray queries (Standard.translucentRays.3d.slang): set only on a
+  // device that has them, used only in a frame with a TLAS.
+  std::shared_ptr<RIProgram> m_rayProgram;
+  std::shared_ptr<RIProgram> m_rayRefractProgram;
   bool m_loaded = false;
 };
 }

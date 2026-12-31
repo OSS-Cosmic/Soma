@@ -138,6 +138,20 @@ RcCorners rcCorners(float3 pos,uint lod,uint c)
     return k;
 }
 
+// Share of the interpolation at pos whose probes exist: 1 inside the cached
+// cells, falling to 0 across the last one.
+float rcCoverage(RcCorners k)
+{
+    float covered = 0;
+    [unroll]
+    for (uint i = 0; i < 8; ++i)
+    {
+        float3 w = lerp(1-k.f,k.f,float3(int3(i&1u,(i>>1u)&1u,i>>2u)));
+        if (k.slot[i] != rcMissing) covered += w.x*w.y*w.z;
+    }
+    return saturate(covered);
+}
+
 float4 rcInterpolateAt(RcCorners k,float3 normal)
 {
     float2 uv = rcOct(normal);
@@ -181,6 +195,37 @@ void rcVisAccumulate(RcCorners k,float3 normal,float scale,inout float sum[kRcVi
                 uint packed = (word >> (16u*h)) & 65535u;
                 sum[2u*j+h] += probe*lerp(1.0f,rcVisValue(packed),rcVisTrust(packed));
                 weight[2u*j+h] += probe;
+            }
+        }
+    }
+}
+
+// rcVisAccumulate for a point off the surfaces: each bin of a probe counts as far
+// as it has been measured. covered: the measured share of the interpolation.
+void rcVisAccumulateMeasured(RcCorners k,float3 normal,float scale,inout float sum[kRcVisBins+kRcVisSuns],
+                             inout float weight[kRcVisBins+kRcVisSuns],
+                             inout float covered[kRcVisBins+kRcVisSuns])
+{
+    [unroll]
+    for (uint i = 0; i < 8; ++i)
+    {
+        uint slot = k.slot[i];
+        if (slot == rcMissing) continue;
+        float3 w = lerp(1-k.f,k.f,float3(int3(i&1u,(i>>1u)&1u,i>>2u)));
+        float share = w.x*w.y*w.z;
+        uint at = rcVis(slot);
+        float agree = rcVisAgreement(gRcCache[at+kRcVisNormalAt+2u],normal);
+        if (!(share*agree > 0)) continue;
+        for (uint j = 0; j < kRcVisBins/2u+1u; ++j)
+        {
+            uint word = gRcCache[at+kRcVisHistoryAt+j];
+            for (uint h = 0; h < 2u; ++h)
+            {
+                uint packed = (word >> (16u*h)) & 65535u;
+                float measured = share*rcVisTrust(packed);
+                sum[2u*j+h] += scale*agree*measured*rcVisValue(packed);
+                weight[2u*j+h] += scale*agree*measured;
+                covered[2u*j+h] += measured;
             }
         }
     }

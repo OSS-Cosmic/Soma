@@ -1,4 +1,7 @@
 <MapDelta Version="1" Target="maps/chapter04/04_03_tau_escape/04_03_tau_escape.hpm">
+    <Modify Category="Entities" ID="402655581" Name="server_theta_hanging01_6">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
     <Remove Category="Entities" ID="268436807" Name="PointLight_13" />
     <Remove Category="Entities" ID="268437105" Name="PointLight_31" />
     <Remove Category="Entities" ID="268437203" Name="PointLight_30" />
@@ -162,34 +165,34 @@
         <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553039" Name="fluorescent_small_31">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553042" Name="fluorescent_small_32">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553044" Name="fluorescent_small_33">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553045" Name="fluorescent_small_34">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553046" Name="fluorescent_small_30">
         <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553048" Name="fluorescent_small_35">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553049" Name="fluorescent_small_36">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553050" Name="fluorescent_small_37">
         <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553052" Name="fluorescent_small_38">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553053" Name="fluorescent_small_39">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553054" Name="fluorescent_small_40">
         <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
@@ -204,10 +207,10 @@
         <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553060" Name="fluorescent_small_44">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553061" Name="fluorescent_small_45">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553062" Name="fluorescent_small_46">
         <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
@@ -222,7 +225,7 @@
         <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_warm_escape.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553068" Name="fluorescent_small_50">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_white_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_white_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553069" Name="fluorescent_small_51">
         <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_mint_escape.ent" />
@@ -231,25 +234,25 @@
         <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_white_escape.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553072" Name="fluorescent_small_53">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_white_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_white_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553073" Name="fluorescent_small_54">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_white_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_white_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553074" Name="fluorescent_small_55">
         <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_white_escape.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553076" Name="fluorescent_small_56">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553077" Name="fluorescent_small_57">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553078" Name="fluorescent_small_58">
         <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553080" Name="fluorescent_small_59">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553174" Name="fluorescent_small_60">
         <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
@@ -261,49 +264,49 @@
         <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_amber_escape.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553179" Name="fluorescent_small_63">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553180" Name="fluorescent_small_64">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553181" Name="fluorescent_small_65">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553182" Name="fluorescent_small_66">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553183" Name="fluorescent_small_67">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553184" Name="fluorescent_small_68">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553185" Name="fluorescent_small_69">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553186" Name="fluorescent_small_70">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553187" Name="fluorescent_small_71">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553188" Name="fluorescent_small_72">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553189" Name="fluorescent_small_73">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553190" Name="fluorescent_small_74">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553191" Name="fluorescent_small_75">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553192" Name="fluorescent_small_76">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553193" Name="fluorescent_small_77">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335553194" Name="fluorescent_small_78">
         <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
@@ -333,10 +336,10 @@
         <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_amber_escape.ent" />
     </Modify>
     <Modify Category="Entities" ID="335554112" Name="fluorescent_small_86">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="335554113" Name="fluorescent_small_87">
-        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape.ent" />
+        <SetAttr Filename="entities/oceanbottom/lamp/wall_small_overgrown/wall_small_overgrown_arealight_orange_escape_noglow.ent" />
     </Modify>
     <Modify Category="Entities" ID="402656985" Name="lamp_ceiling_deepsea_big_1">
         <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_noeffect_arealight_cool_escape.ent" />

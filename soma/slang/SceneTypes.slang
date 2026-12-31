@@ -113,7 +113,7 @@ SLANG_PUBLIC struct SpotLight {
     // gLightExcludeBoxes; 0 = none (LightExclude.h).
     SLANG_PUBLIC uint  excludeList;
     SLANG_PUBLIC float goboAnimStart;                // GoboAnimStartTime: seconds an animated gobo runs ahead
-    SLANG_PUBLIC uint  handheld;                     // 1: at the player's eye; never brighter than the retail falloff
+    SLANG_PUBLIC uint  handheld;                     // 1: at the player's eye; never brighter than the retail falloff, and lights what is nearer than nearClip
 };
 
 // Scalar-layout rectangular area light, modeled on Unreal's Rect Light. The
@@ -135,7 +135,8 @@ SLANG_PUBLIC struct SpotLight {
 // flaps open (no-op).
 // `beamTan` > 0 (Beam Spread) turns the panel into a window onto a sun: parallel
 // light without the inverse-square falloff (AreaLightBeam.h). Barn doors and the
-// emission profile do not apply then.
+// emission profile do not apply then. The spread also blurs the source texture,
+// unless `patternTan` > 0 (Pattern Blur) projects it across the beam instead.
 SLANG_PUBLIC struct RectLight {
     SLANG_PUBLIC uint  emissionProfileIndex;         // angular transmission cube in light-local coordinates
     SLANG_PUBLIC uint  disk;                         // ellipse inscribed in width x height
@@ -152,6 +153,7 @@ SLANG_PUBLIC struct RectLight {
     SLANG_PUBLIC float barnDoorAngle;                // flap tilt from normal (radians); 90° ⇒ open
     SLANG_PUBLIC float barnDoorLength;               // flap length (world units); 0 ⇒ disabled
     SLANG_PUBLIC float beamTan;                      // tangent of the Beam Spread; 0 ⇒ an ordinary area light
+    SLANG_PUBLIC float patternTan;                   // tangent of the Pattern Blur; 0 ⇒ texture blurred by the spread
     SLANG_PUBLIC float prevPower;                    // last frame's power (LightChange.h); 0 ⇒ was dark / hole
     SLANG_PUBLIC float prevRadius;                   // last frame's grid reach; 0 ⇒ was skipped
     SLANG_PUBLIC float specularScale;                // legacy diffuse-colour alpha: highlight amount, 0 = no specular

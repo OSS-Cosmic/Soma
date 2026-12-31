@@ -525,6 +525,10 @@ public extension PointLight : ILight
     }
 };
 
+// Least near clip term of the handheld flashlight, which a surface 0.4 m away
+// reaches by itself. By eye; 0 = retail, what the player holds stays black.
+static const float kHandheldNearLight = 0.5;
+
 public extension SpotLight : ILight
 {
     public float getSpecularScale() { return specularScale; }
@@ -547,7 +551,7 @@ public extension SpotLight : ILight
     // smoothstep from the FOV edge to the center), times
     // the near clip term max(0, z) * saturate((1 - z) * 128) on the light's
     // projected depth z (0 at NearClipPlane, 1 at the reach): nothing in front
-    // of the near plane is lit. ls.distance ends at the near plane, so every
+    // of the near plane is lit, except by the handheld flashlight. ls.distance ends at the near plane, so every
     // shadow ray / screen-space shadow march stops there (see sampleSourcePoint).
     public bool sample(float3 shadingPosW, float surfaceFootprintW, out LightSample ls)
     {
@@ -570,6 +574,9 @@ public extension SpotLight : ILight
         // viewProjection = textureFix(0.5x+0.5 on xyz) · VK projection (z in
         // [0,1], near → far = reach), so undo the bias to get retail's depth.
         float z = 2.0 * (lc.z / lc.w) - 1.0;
+        // Hands, tools and documents are drawn within the flashlight's near
+        // clip plane: they get what a surface just beyond it gets, not nothing.
+        if (handheld != 0u) z = max(z, kHandheldNearLight);
         atten *= max(0.0, z) * saturate((1.0 - z) * 128.0);
         if (atten <= 0.0) return false;                                    // in front of the near plane
 
@@ -578,6 +585,11 @@ public extension SpotLight : ILight
         if (goboTextureIndex != kInvalidTextureIndex)
         {
             float2 uv = lc.xy / lc.w;
+            // Before its near clip plane the handheld beam keeps the width it
+            // has there, as from a lens: a cone from the eye would be too thin
+            // to reach the hands. The light grids allow for it (spotNearTouchesBox).
+            if (handheld != 0u && lc.w < nearClip)
+                uv = float2(0.5) + (uv - float2(0.5)) * (lc.w / nearClip);
             if (any(uv < float2(0.0)) || any(uv > float2(1.0))) return false;
             // The surface triangle's cone LOD base describes its own UVs, not
             // these projected light coordinates; apply the projective footprint.
@@ -607,11 +619,11 @@ public extension SpotLight : ILight
         }
         ls.Li       = color * intensity * gobo * cone * atten * underwaterLightTransmission(dist);
         ls.dir      = L;
-        // Shadow segment: receiver to the near plane along L (depth > nearClip
-        // here, the z test above guarantees it).
+        // Shadow segment: receiver to the near plane along L. Only a handheld
+        // light reaches a receiver in front of that plane; nothing shadows it.
         float depthP = dot(shadingPosW - position, direction);
-        ls.distance = (nearClip > 0.0 && depthP > nearClip)
-                    ? dist * (1.0 - nearClip / depthP) : dist;
+        ls.distance = nearClip > 0.0
+                    ? dist * max(1.0 - nearClip / max(depthP, 1.0e-6), 1.0e-4) : dist;
         return true;
     }
 
@@ -644,6 +656,14 @@ public extension RectLight : ILight
 
     float areaScale() { return disk != 0u ? kBrdfPiL * 0.25f : 1.0f; }
 
+    // An animated source is one of retail's gobos (water caustics), decoded as on
+    // a spot light. A still one tints the panel as stored.
+    float3 sourceTexel(float2 uv, float lodBase)
+    {
+        float3 texel = sampleBindless2DCone(sourceTextureIndex, uv, lodBase).rgb;
+        return (sourceTextureIndex & kAnimatedTextureBit) != 0u ? goboToLinear(texel) : texel;
+    }
+
     // The part of the panel `l` (toLightLocal) sees up the beam (AreaLightBeam.h).
     AreaBeam beamAt(float3 l)
     {
@@ -671,7 +691,18 @@ public extension RectLight : ILight
             float2 uv = float2(c.x / width + 0.5, 0.5 - c.y / height);
             float lodBase = areaLightSourceTexLodBase(surfaceFootprintW,
                                 2.0f * max(beam.halfX, beam.halfY), width, height);
-            srcTex = sampleBindless2DCone(sourceTextureIndex, uv, lodBase).rgb;
+            if (patternTan > 0.0f)
+            {
+                // Pattern Blur: stretched over the widening beam, with its own blur.
+                float2 edge = disk != 0u ? float2(0.5f * max(width, height))
+                                         : float2(0.5f * width, 0.5f * height);
+                float2 size = float2(areaBeamPatternExtent(width, edge.x, l.z, beamTan),
+                                     areaBeamPatternExtent(height, edge.y, l.z, beamTan));
+                uv      = saturate(float2(l.x / size.x + 0.5, 0.5 - l.y / size.y));
+                lodBase = areaLightSourceTexLodBase(surfaceFootprintW, 2.0f * l.z * patternTan,
+                                                    size.x, size.y);
+            }
+            srcTex = sourceTexel(uv, lodBase);
         }
         float area  = max(width * height * areaScale(), 1.0e-4);
         ls.Li       = color * (intensity / area) * srcTex * (window * beam.coverage);
@@ -778,7 +809,7 @@ public extension RectLight : ILight
             // texture over the competing surface/emitter footprint.
             float lodBase = areaLightSourceTexLodBase(surfaceFootprintW, dist,
                                                       width, height);
-            srcTex = sampleBindless2DCone(sourceTextureIndex, uv, lodBase).rgb;
+            srcTex = sourceTexel(uv, lodBase);
         }
 
         // Visible fraction of the emitter after clipping. The closest-point model has

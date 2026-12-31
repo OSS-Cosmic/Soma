@@ -1,4 +1,25 @@
 <MapDelta Version="1" Target="maps/chapter03/03_01_omicron_outside/03_01_omicron_outside.hpm">
+    <Modify Category="Entities" ID="385875968" Name="SubBaseAirlockDoor_Dummy">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="301990021" Name="Shutter_6">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="268438515" Name="wall_medium_1_7071">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="268437564" Name="Shutter_1">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="268437563" Name="slidedoor_medium_vertical_1">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="268437333" Name="BloodTerminal">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="268437162" Name="StatusTerminal">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
     <SetMapData DirLightAngularRadius="0.4" />
     <Remove Category="Entities" ID="268435787" Name="SpotLight_2" />
     <Remove Category="Entities" ID="268435921" Name="OmicronDoorLight_Right_1" />
@@ -403,9 +424,11 @@
     </Modify>
     <Modify Category="Entities" ID="268437391" Name="wall_small_1">
         <SetAttr Filename="entities/station/lamp/wall_small/wall_small_baked_sub_omiout_airlock.ent" />
+        <SetVar Name="IsAffectedByDecal" Value="true" />
     </Modify>
     <Modify Category="Entities" ID="268437392" Name="wall_small_2">
         <SetAttr Filename="entities/station/lamp/wall_small/wall_small_baked_sub_omiout_airlock.ent" />
+        <SetVar Name="IsAffectedByDecal" Value="true" />
     </Modify>
     <Modify Category="Entities" ID="268437393" Name="wall_small_5">
         <SetAttr Filename="entities/station/lamp/wall_small/wall_small_baked_sub_omiout_airlock.ent" />

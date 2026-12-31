@@ -631,13 +631,14 @@ void cLuxMap::BroadcastSoundHeardEvent(const tString& asName, const cVector3f& a
 void cLuxMap::PostUpdate(float afTimeStep)
 {
 	// Parents are moved by the physics step, after Update. Without this, attached
-	// props are drawn one step behind a moving parent.
+	// props are drawn one step behind a moving parent. Inactive props follow too, as
+	// in retail (iLuxEntity::PostUpdate): scripts swap them in for their parent.
 	for(size_t i = 0; i < mlstEntities.size(); ++i)
 	{
 		iLuxEntity *pEntity = mlstEntities[i];
 		if(pEntity->GetEntityType() == eLuxEntityType_Area)
 			static_cast<iLuxArea*>(pEntity)->UpdateParentAttach();
-		else if(pEntity->GetEntityType() == eLuxEntityType_Prop && pEntity->IsActive())
+		else if(pEntity->GetEntityType() == eLuxEntityType_Prop)
 			static_cast<iLuxProp*>(pEntity)->UpdateParentAttach();
 	}
 }

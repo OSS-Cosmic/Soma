@@ -1,4 +1,7 @@
 <MapDelta Version="1" Target="maps/chapter02/02_07_theta_exit/02_07_theta_exit.hpm">
+    <Modify Category="Entities" ID="268447159" Name="slidedoor_large_bulkhead_vertical_3">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
     <Remove Category="Entities" ID="268436017" Name="PointLight_32" />
     <Remove Category="Entities" ID="268436019" Name="PointLight_33" />
     <Remove Category="Entities" ID="268439101" Name="PointLight_53" />

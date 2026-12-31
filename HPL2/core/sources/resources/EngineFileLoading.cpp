@@ -426,12 +426,20 @@ namespace hpl {
 			pLightArea->SetBarnDoorAngle(attr.GetFloat("BarnDoorAngle", cMath::ToRad(45.0f)));
 			pLightArea->SetBarnDoorLength(attr.GetFloat("BarnDoorLength", 0.0f));
 			pLightArea->SetBeamSpread(attr.GetFloat("BeamSpread", 0.0f));
+			pLightArea->SetPatternBlur(attr.GetFloat("PatternBlur", 0.0f));
 
 			//Optional source texture (stored in the base gobo slot — a 2D image). Tints emission.
+			//Animated like any other light's gobo, by the same attributes.
 			tString sSourceTex = attr.GetStr("SourceTexture");
 			if(sSourceTex != "")
 			{
-				Image *pTex = apResources->GetTextureManager()->Create2DImage(sSourceTex,true).Release();
+				eTextureAnimMode animMode = ToTextureAnimMode(attr.GetStr("GoboAnimMode",""));
+				Image *pTex = NULL;
+				if(animMode == eTextureAnimMode_None)
+					pTex = apResources->GetTextureManager()->Create2DImage(sSourceTex,true).Release();
+				else
+					pTex = apResources->GetTextureManager()->CreateAnimImage(sSourceTex, true, eTextureType_2D,
+							eTextureUsage_Normal,0,false,animMode,attr.GetFloat("GoboAnimFrameTime", 1)).Release();
 				if(pTex) pLightArea->SetGoboTexture(pTex);
 			}
 		}

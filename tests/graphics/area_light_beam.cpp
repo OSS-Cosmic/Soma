@@ -75,6 +75,23 @@ UTEST(AreaLightBeam, EdgeFallsSmoothly) {
     }
 }
 
+// Pattern Blur: the texture exactly spans the lit beam at every depth, so no lit
+// point samples outside it and none of it falls outside the light.
+UTEST(AreaLightBeam, PatternSpansTheBeam) {
+  for (const Panel &panel : kPanels)
+    for (float z : {0.01f, 1.8f, 10.0f, 60.0f}) {
+      const float tangent = std::tan(panel.spread);
+      const float hw = panel.width / 2, hh = panel.height / 2, longer = std::fmax(hw, hh);
+      const float x = 0.5f * hpl::areaBeamPatternExtent(panel.width, panel.disk ? longer : hw, z, tangent);
+      const float y = 0.5f * hpl::areaBeamPatternExtent(panel.height, panel.disk ? longer : hh, z, tangent);
+      EXPECT_GT(panel.At(0.999f * x, 0, z).coverage, 0.0f);
+      EXPECT_GT(panel.At(0, 0.999f * y, z).coverage, 0.0f);
+      EXPECT_EQ(0.0f, panel.At(1.001f * x, 0, z).coverage);
+      EXPECT_EQ(0.0f, panel.At(0, 1.001f * y, z).coverage);
+    }
+  EXPECT_NEAR(3.0f, hpl::areaBeamPatternExtent(3.0f, 1.5f, 0.0f, 0.3f), 1e-6f);
+}
+
 // Shadow rays aim at the visible part: it must lie on the panel.
 UTEST(AreaLightBeam, VisiblePartStaysOnThePanel) {
   for (const Panel &panel : kPanels)

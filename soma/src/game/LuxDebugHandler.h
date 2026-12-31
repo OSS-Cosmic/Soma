@@ -68,6 +68,7 @@ public:
 	bool GetShowEntityInfo(){ return mbShowEntityInfo;}
 	bool GetScriptDebugOn(){ return mbScriptDebugOn;}
 	bool GetDisableFlashBacks(){ return mbDisableFlashBacks;}
+	bool GetGodModeActivated(){ return mbGodModeActivated;}
 	bool GetAllowQuickSave(){ return mbAllowQuickSave;}
 
 	void SetFastForward(bool abX);
@@ -182,6 +183,7 @@ private:
 
 	bool mbReloadFromCurrentPosition;
 	bool mbDisableFlashBacks;
+	bool mbGodModeActivated = false;
 
 	bool mbFastForward;
 	bool mbShowErrorMessages;

@@ -263,10 +263,6 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 	  mSpotMul = mul;
 	}
 
-	// The scripts boost the flashlight 4 to 16 times on this dust, tuned for a
-	// frame that clips at white. In HDR it runs far past white and blooms.
-	static constexpr float kSpotDustScale = 0.3f;
-
 	static cEnvironmentParticles::ClipArea ClipAreaOf(iEntity3D *entity) {
 	  cEnvironmentParticles::ClipArea area;
 	  area.msName = entity->GetName();
@@ -399,7 +395,7 @@ static float RetailSpotFalloffPow(cLightSpot *spot) {
 	          const float z = std::clamp(2.f * uv.z - 1.f, 0.f, 1.f);
 	          atten *= z * std::min(1.f, (1.f - z) * 128.f);
 	          const auto color = ParticleLinearColor(spot->GetDiffuseColor(),
-	              spot->GetRetailBrightness() * mSpotMul * kSpotDustScale * atten /
+	              spot->GetRetailBrightness() * mSpotMul * atten /
 	              std::max(0.001f, GetColor().a));
 	          tint.r += color.r;
 	          tint.g += color.g;

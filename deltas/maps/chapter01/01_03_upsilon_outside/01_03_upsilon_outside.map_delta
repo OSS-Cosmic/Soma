@@ -1,4 +1,10 @@
 <MapDelta Version="1" Target="maps/chapter01/01_03_upsilon_outside/01_03_upsilon_outside.hpm">
+    <Modify Category="Entities" ID="352321931" Name="StationEntranceDoor">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="301990248" Name="control_room_map_1">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
     <Remove Category="Entities" ID="268437063" Name="SpotLight_17" />
     <Remove Category="Entities" ID="268437064" Name="SpotLight_18" />
     <Remove Category="Entities" ID="268437065" Name="SpotLight_19" />

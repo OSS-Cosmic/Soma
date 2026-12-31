@@ -1,4 +1,7 @@
 <MapDelta Version="1" Target="maps/chapter02/02_01_ms_curie_outside/02_01_ms_curie_outside.hpm">
+    <Modify Category="Entities" ID="419434405" Name="computer_parts_keyboard_2">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
     <Remove Category="Entities" ID="268439147" Name="PointLight_6" />
     <Remove Category="Entities" ID="268439160" Name="PointLight_21" />
     <Remove Category="Entities" ID="268439165" Name="PointLight_12" />
@@ -773,6 +776,7 @@
     <Modify Category="Entities" ID="419434470" Name="ceiling_large_single_1">
         <SetAttr Filename="entities/station/lamp/ceiling_large/ceiling_large_single_panel.ent" />
         <SetVar Name="EffectColorMul" Value="0.75390625 1 0.9769287109375 1" />
+        <SetVar Name="IsAffectedByDecal" Value="true" />
     </Modify>
     <Modify Category="Entities" ID="419435280" Name="electrical_lamp_small_21">
         <SetAttr Filename="entities/station/lamp/electrical_lamp_small/electrical_lamp_small_red_lens_arealight.ent" />

@@ -18,6 +18,7 @@
  */
 
 #include "impl/PhysicsBodyNewton.h"
+#include "impl/SpeedLimit.h"
 
 #include "impl/CollideShapeNewton.h"
 #include "impl/PhysicsWorldNewton.h"
@@ -559,23 +560,15 @@ namespace hpl {
 		if (pRigidBody->mfMaxLinearSpeed > 0)
 		{
 			cVector3f vVel = pRigidBody->GetLinearVelocity();
-			float fSqrSpeed = vVel.Length();
-			if (fSqrSpeed > pRigidBody->mfMaxLinearSpeed * pRigidBody->mfMaxLinearSpeed)
-			{
-				vVel = (vVel / sqrtf(fSqrSpeed)) * pRigidBody->mfMaxLinearSpeed;
-				pRigidBody->SetLinearVelocity(vVel);
-			}
+			float fScale = SpeedLimitScale(vVel.x, vVel.y, vVel.z, pRigidBody->mfMaxLinearSpeed);
+			if (fScale < 1) pRigidBody->SetLinearVelocity(vVel * fScale);
 		}
 		// Angular
 		if (pRigidBody->mfMaxAngularSpeed > 0)
 		{
 			cVector3f vVel = pRigidBody->GetAngularVelocity();
-			float fSqrSpeed = vVel.Length();
-			if (fSqrSpeed > pRigidBody->mfMaxAngularSpeed * pRigidBody->mfMaxAngularSpeed)
-			{
-				vVel = (vVel / sqrtf(fSqrSpeed)) * pRigidBody->mfMaxAngularSpeed;
-				pRigidBody->SetAngularVelocity(vVel);
-			}
+			float fScale = SpeedLimitScale(vVel.x, vVel.y, vVel.z, pRigidBody->mfMaxAngularSpeed);
+			if (fScale < 1) pRigidBody->SetAngularVelocity(vVel * fScale);
 		}
 
 		//cVector3f vForce;

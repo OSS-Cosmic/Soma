@@ -2,7 +2,8 @@
 // Light reaching a point off the opaque surfaces: translucent meshes and
 // particles. The world's lights are summed analytically and dimmed by the
 // radiance cascades' cached light visibility, and the bounce light comes from
-// the same cache. Nothing is traced here.
+// the same cache. Nothing is traced here, except by a caller that brings an
+// IStandardSunTrace.
 #include "BindlessAccess.h"
 #include "../Constants.h"
 #include "../LightChange.h"   // light-grid count packing (count / saturated bit)
@@ -138,11 +139,27 @@ public void standardGatherLights<S : IStandardLightSink>(inout S sink, float3 p,
     }
 }
 
+// Settles a directional light where the probes have not measured it: glass and
+// sheets have none of their own, and guessing "unshadowed" lets the sun into dark
+// rooms.
+public interface IStandardSunTrace
+{
+    public static bool blocked(float3 p, float3 dir, float reach, uint exclude);
+}
+
+// Keeps the guess (no ray queries, or too many points to trace).
+public struct StandardNoSunTrace : IStandardSunTrace
+{
+    public static bool blocked(float3 p, float3 dir, float reach, uint exclude) { return false; }
+}
+
 // Sum of the lights behind the cached visibility, each weighted by
 // base + slope * (N dot L).
-public struct StandardLevelSink : IStandardLightSink
+public struct StandardLevelSink<SunTrace : IStandardSunTrace> : IStandardLightSink
 {
     RcLobe lobe;
+    float unknownSun[kRcVisSuns];
+    float3 pos;
     float3 sum;
     float3 normal;
     float base;
@@ -158,15 +175,19 @@ public struct StandardLevelSink : IStandardLightSink
         if (limitPeak) li = min(li, peak);
         float visibility = sun == kStandardLocalLight ? rcLobeVisibility(lobe, ls.dir)
                          : sun < kRcVisSuns ? lobe.sun[sun] : 1.0f;
+        if (sun < kRcVisSuns && unknownSun[sun] > 0.01f &&
+            SunTrace::blocked(pos, ls.dir, ls.distance, gDirectionalLights[sun].excludeList))
+            visibility = saturate(visibility - unknownSun[sun]);
         sum += li * (visibility * (base + slope * dot(normal, ls.dir)));
     }
 };
 
-float3 standardShadowedLights(float3 p, float3 lobeNormal, float3 normal, float base, float slope,
+float3 standardShadowedLights<SunTrace : IStandardSunTrace>(float3 p, float3 lobeNormal, float3 normal, float base, float slope,
                               bool limitPeak, float footprint, uint grid)
 {
-    StandardLevelSink sink;
-    sink.lobe = rcUnpackLobe(rcLightLobe(p, lobeNormal));
+    StandardLevelSink<SunTrace> sink;
+    sink.lobe = rcLightLobeOffSurface(p, lobeNormal, sink.unknownSun);
+    sink.pos = p;
     sink.sum = float3(0);
     sink.normal = normal;
     sink.base = base;
@@ -187,11 +208,11 @@ bool standardHasCascades() { return gRc.visibilityEnabled != 0u; }
 
 // RGB light on a surface facing `normal`, in authored linear units. Retail Lit
 // evaluates the first two bands of the clamped cosine, 1/4 + (N dot L)/2.
-public float3 standardSurfaceLight(float3 p, float3 normal, bool held, float footprint, uint grid)
+public float3 standardSurfaceLight<SunTrace : IStandardSunTrace>(float3 p, float3 normal, bool held, float footprint, uint grid)
 {
     if (!standardHasCascades()) return float3(1);
-    const float3 direct = standardShadowedLights(p, normal, normal, 0.25f, 0.5f, held, footprint, grid);
-    return standardFiniteLight((direct / 3.14159265f + rcIndirect(p, normal)) * kSceneRadianceUnit);
+    const float3 direct = standardShadowedLights<SunTrace>(p, normal, normal, 0.25f, 0.5f, held, footprint, grid);
+    return standardFiniteLight((direct / 3.14159265f + rcIndirectOffSurface(p, normal)) * kSceneRadianceUnit);
 }
 
 // Retail GetLightLevelAtBV for an emitter centred at `p`: luminance of the light
@@ -200,7 +221,7 @@ public float3 standardSurfaceLight(float3 p, float3 normal, bool held, float foo
 public float standardEmitterLightLevel(float3 p, uint grid, bool limitPeak = false)
 {
     if (!standardHasCascades()) return 1.0f;
-    float3 rgb = standardShadowedLights(p, float3(0), float3(0), 1.0f, 0.0f, limitPeak, 0.0f, grid);
+    float3 rgb = standardShadowedLights<StandardNoSunTrace>(p, float3(0), float3(0), 1.0f, 0.0f, limitPeak, 0.0f, grid);
     rgb = standardFiniteLight(rgb + 12.56637061f * rcIndirectMean(p));
     return saturate(0.5f * dot(rgb, float3(0.2126f, 0.7153f, 0.0721f)));
 }

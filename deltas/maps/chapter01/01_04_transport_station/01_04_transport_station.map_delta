@@ -1,4 +1,13 @@
 <MapDelta Version="1" Target="maps/chapter01/01_04_transport_station/01_04_transport_station.hpm">
+    <Modify Category="Entities" ID="335544350" Name="cabinet_power_box_base_1">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="268436775" Name="StationEntranceDoor">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="268436534" Name="hatch_tunnel_escape_1">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
     <Remove Category="Entities" ID="268436517" Name="BoxLight_2" />
     <Remove Category="Entities" ID="268436552" Name="PointLight_1" />
     <Remove Category="Entities" ID="268436561" Name="PointLight_6" />

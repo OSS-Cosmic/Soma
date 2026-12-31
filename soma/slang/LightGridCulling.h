@@ -83,6 +83,16 @@ SLANG_PUBLIC inline float lightGridSegmentBoxDistSq(float3 a, float3 b, float3 c
     return eb < best ? eb : best;
 }
 
+// Whether a handheld light's beam in front of its near clip plane may touch a
+// cell. SpotLight.sample keeps that part as wide as at the plane, outside the
+// projection tested above. Any beam up to 90 degrees fits in 2 * nearClip.
+SLANG_PUBLIC inline bool spotNearTouchesBox(uint handheld, float nearClip, float3 position,
+                                            float3 center, float halfSize)
+{
+    return handheld != 0u
+        && lightGridPointBoxDistSq(position, position, 0.0f, center, halfSize) <= 4.0f * nearClip * nearClip;
+}
+
 // Whether a light's reach sphere may touch a cubic block of cells. The grid
 // builder rejects lights per block before the exact per-cell tests, so this must
 // accept every sphere sphereIntersectsGridCell accepts for a cell inside the

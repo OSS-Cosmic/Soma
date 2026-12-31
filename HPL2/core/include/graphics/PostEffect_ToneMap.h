@@ -116,7 +116,9 @@ public:
     bool GetFilmGrainActive() const { return mbFilmGrainActive; }
     void SetColorGradingActive(bool abX) { mbColorGradingActive = abX; }
     bool GetColorGradingActive() const { return mbColorGradingActive; }
-    // false: plain pow(1/GammaCorrection) encode instead of the sRGB curve.
+    // Retail's default is the plain pow(1/GammaCorrection) encode, which lifts
+    // dark tones such as underwater haze. Only 05_03_space turns on the exact
+    // sRGB curve (script Effect_ToneMapping_UseSRGB).
     void SetSRGBGamma(bool abX) { mbSRGB = abX; }
     bool GetSRGBGamma() const { return mbSRGB; }
 
@@ -163,7 +165,7 @@ private:
     bool mbBloomActive = true;
     bool mbFilmGrainActive = true;
     bool mbColorGradingActive = true;
-    bool mbSRGB = true;
+    bool mbSRGB = false;
     // Loaded grading tables by file; trimmed to the current and target.
     std::map<tString, SharedResourceHandle<Image>> m_gradingImages;
 };

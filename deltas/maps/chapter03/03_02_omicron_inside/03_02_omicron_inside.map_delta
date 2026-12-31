@@ -1,4 +1,16 @@
 <MapDelta Version="1" Target="maps/chapter03/03_02_omicron_inside/03_02_omicron_inside.hpm">
+    <Modify Category="Entities" ID="352324029" Name="biomech_door2">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="352323480" Name="computer_lab_table_17">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="352323477" Name="computer_lab_table_14">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="268436542" Name="algea_crate_1">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
     <Modify Category="Decals" ID="352331428" Name="undergrowth_robot_infection_no_algae_58">
         <SetAttr WorldPos="-5 7.5 19" />
     </Modify>
@@ -602,6 +614,7 @@
     <Modify Category="Entities" ID="268437123" Name="incubator_9">
         <SetAttr Filename="entities/station/tech/incubator/incubator_noglass_arealight.ent" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
+        <SetVar Name="IsAffectedByDecal" Value="true" />
     </Modify>
     <Modify Category="Entities" ID="268437565" Name="wall_medium_white_1">
         <SetAttr Filename="entities/station/lamp/wall_medium/wall_medium_white_cylinder_lab.ent" />

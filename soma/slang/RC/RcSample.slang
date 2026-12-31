@@ -156,6 +156,59 @@ public RcLobe rcUnpackLobe(uint4 packed)
     return lobe;
 }
 
+// Light visibility at a point no surface pixel feeds probes for: glass, a sheet,
+// a particle. The probes around it belong to nearby surfaces and end somewhere in
+// mid-air, where rcLightLobe holds its value up to the last cell and then steps to
+// "unshadowed". Here a probe counts only as far as it has measured the light (one
+// that has not would let the sun into a dark room), coarser levels stand in where
+// finer ones know little, and where the probes run out the light fades to
+// unshadowed across the cell. A sun is far stronger than what it leaks into, so
+// it is believed blocked until its measurements have nearly run out.
+// unknownSun: the share of each sun's visibility that is that "unshadowed" guess.
+public RcLobe rcLightLobeOffSurface(float3 pos, float3 normal, out float unknownSun[kRcVisSuns])
+{
+    static const uint kBins = kRcVisBins+kRcVisSuns;
+    static const uint kLevels = 3u;     // a pixel feeds lod and lod+1, a hit record lod+2 (RcPrepare)
+    static const float kSunFade = 4.0f; // a sun fades over the last 1/kSunFade of a cell
+    static const float kCoarser = 0.1f; // weight of a level against the next finer one
+    float sum[kBins], weight[kBins], open[kBins];
+    for (uint i = 0; i < kBins; ++i) { sum[i] = 0; weight[i] = 0; open[i] = 1; }
+    if (gRc.visibilityEnabled != 0u)
+    {
+        float2 band = rcLodBlend(rcLod(pos));
+        uint lod = uint(band.x);
+        float fine = 1.0f - band.y, next = 0.0f; // the level's weight from lod and from lod+1
+        for (uint k = 0; k <= kLevels && lod + k <= kRcMaxLod; ++k)
+        {
+            if (k == kLevels) fine = 0.0f;
+            float scale = fine + next;
+            float present = k == 0u ? 1.0f - band.y : k == kLevels ? band.y : 1.0f;
+            if (scale > 0.0f)
+            {
+                float covered[kBins];
+                for (uint i = 0; i < kBins; ++i) covered[i] = 0;
+                rcVisAccumulateMeasured(rcCorners(pos, lod + k, 0u), normal, scale, sum, weight, covered);
+                for (uint i = 0; i < kBins; ++i) open[i] *= 1.0f - present * saturate(covered[i] * (i < kRcVisBins ? 1.0f : kSunFade));
+            }
+            next = k == 0u ? band.y : next * kCoarser;
+            fine *= kCoarser;
+        }
+    }
+    for (uint i = 0; i < kBins; ++i)
+    {
+        if (!(weight[i] > 0)) open[i] = 1;
+        sum[i] = open[i] < 1 ? saturate(lerp(sum[i] / weight[i], 1.0f, open[i])) : 1.0f;
+    }
+    RcLobe o;
+    for (uint b = 0; b < kRcVisBins; ++b) o.bins[b] = sum[b];
+    for (uint d = 0; d < kRcVisSuns; ++d)
+    {
+        o.sun[d] = sum[kRcVisBins+d];
+        unknownSun[d] = open[kRcVisBins+d];
+    }
+    return o;
+}
+
 // Visibility of light arriving along `dir`: the four bins around it.
 public float rcLobeVisibility(RcLobe lobe, float3 dir)
 {
@@ -199,6 +252,34 @@ public float3 rcIndirect(float3 pos, float3 normal)
     if (band.y > 0)
         return rcBandBlend(light, rcLevel(pos,normal,lod+1u), band.y);
     return light.rgb;
+}
+
+float3 rcIndirectChain(RcCorners corners[4], float3 normal, uint first)
+{
+    float3 sum = float3(0);
+    float need = 1;
+    for (uint k = first; k < first + 3u && need > 0.0f; ++k)
+    {
+        float4 l = rcInterpolateAt(corners[k], normal);
+        if (!(l.a > 1e-4f)) continue;
+        float trust = min(saturate(l.a / kRcMinConfidence), rcCoverage(corners[k])) * need;
+        sum += trust * (l.rgb / l.a);
+        need -= trust;
+    }
+    return sum;
+}
+
+// rcIndirect at a point no surface pixel feeds probes for (rcLightLobeOffSurface):
+// where the probes run out it fades to nothing instead of stepping there.
+public float3 rcIndirectOffSurface(float3 pos, float3 normal)
+{
+    if (gRc.indirectEnabled == 0u) return float3(0);
+    float2 band = rcLodBlend(rcLod(pos));
+    uint lod = uint(band.x);
+    RcCorners corners[4];
+    for (uint k = 0; k < (band.y > 0 ? 4u : 3u); ++k) corners[k] = rcCorners(pos, min(lod + k, kRcMaxLod), 0u);
+    float3 light = rcIndirectChain(corners, normal, 0u);
+    return band.y > 0 ? lerp(light, rcIndirectChain(corners, normal, 1u), band.y) : light;
 }
 
 // Debug view 11: white = the base level's own probes are confident; red =

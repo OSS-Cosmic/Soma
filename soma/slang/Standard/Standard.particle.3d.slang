@@ -2,6 +2,7 @@
 // Raster-only Standard billboard/beam/particle pass.
 
 #include "../HostDefinitions.h"
+#include "../ToneMapCurve.h" // kRetailSceneBufferScale
 
 import bindless;
 import GeometryStream;
@@ -170,10 +171,12 @@ float4 particleShade(StandardParticleVertex input, bool refract, out float3 tran
         source.rgb = lerp(float3(1.0f), source.rgb, saturate(input.color.a));
 
     // Vertex alpha already holds the distance fade and the light level.
-    // Retail uses a simple textured colour here, without transparent-material fog.
+    // Retail draws the field with deferred_base_frag: no transparent-material fog,
+    // and without the x8 of its scene buffer that every other colour gets, so the
+    // dust is eight times dimmer than its authored colour.
     if (gPushConstants.environment != 0u)
         return encodeBlendOutputLinear(kBlendModeAlpha,
-            encodeStandardBlendSource(kBlendModeAlpha, source));
+            float4(source.rgb / kRetailSceneBufferScale, source.a));
 
     float3 worldPosition = mul(gPerFrame.invViewMat,
                                float4(input.viewPos, 1.0f)).xyz;

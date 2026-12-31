@@ -1,4 +1,13 @@
 <MapDelta Version="1" Target="maps/chapter02/02_03_delta/02_03_delta.hpm">
+    <Modify Category="Entities" ID="335551892" Name="PlatformMindCoral_6">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="318767276" Name="AkersBuildingInnerDoor">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="268438922" Name="path_marker_9">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
     <SetMapData DirLightAngularRadius="0.4" />
     <Remove Category="Entities" ID="268437126" Name="PointLight_11" />
     <Remove Category="Entities" ID="268437131" Name="FactoryLight_4" />

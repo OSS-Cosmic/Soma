@@ -92,6 +92,7 @@ namespace hpl {
 		mfBarnDoorAngle = GetAttributeFloat(apMainElem, "BarnDoorAngle", mfBarnDoorAngle);
 		mfBarnDoorLength = GetAttributeFloat(apMainElem, "BarnDoorLength", mfBarnDoorLength);
 		mfBeamSpread = GetAttributeFloat(apMainElem, "BeamSpread", mfBeamSpread);
+		mfPatternBlur = GetAttributeFloat(apMainElem, "PatternBlur", mfPatternBlur);
 
 		// Optional source texture — stored in the base gobo slot (a generic 2D Image
 		// resolved to a bindless slot in the renderer's area-light upload). Tints the

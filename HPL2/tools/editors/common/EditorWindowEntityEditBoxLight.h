@@ -175,6 +175,7 @@ protected:
 	cEditorInputNumber* mpInpAreaBarnDoorAngle;
 	cEditorInputNumber* mpInpAreaBarnDoorLength;
 	cEditorInputNumber* mpInpAreaBeamSpread = nullptr;
+	cEditorInputNumber* mpInpAreaPatternBlur = nullptr;
 	cEditorInputFile* mpInpAreaSourceTex = nullptr;
 	cEditorInputBool* mpInpAreaDisk = nullptr;
 	cEditorInputFile* mpInpEmissionProfile = nullptr;

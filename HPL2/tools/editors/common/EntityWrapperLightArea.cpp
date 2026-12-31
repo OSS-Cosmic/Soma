@@ -70,6 +70,7 @@ cEntityWrapperTypeLightArea::cEntityWrapperTypeLightArea() : iEntityWrapperTypeL
 	AddFloat(eLightAreaFloat_BarnDoorAngle, "BarnDoorAngle", cMath::ToRad(45.0f));
 	AddFloat(eLightAreaFloat_BarnDoorLength, "BarnDoorLength", 0.0f);
 	AddFloat(eLightAreaFloat_BeamSpread, "BeamSpread", 0.0f);
+	AddFloat(eLightAreaFloat_PatternBlur, "PatternBlur", 0.0f);
 	AddBool(eLightAreaBool_Disk, "Disk", false);
 	AddString(eLightAreaStr_SourceTexture, "SourceTexture");
 }
@@ -166,6 +167,13 @@ bool cEntityWrapperLightArea::SetProperty(int alPropID, const float& afX)
 	case eLightAreaFloat_BeamSpread:
 		SetBeamSpread(afX);
 		break;
+	case eLightAreaFloat_PatternBlur:
+		SetPatternBlur(afX);
+		break;
+	case eLightFloat_GoboAnimFrameTime:
+		SetGoboAnimFrameTime(afX);
+		ReloadSourceTexture();
+		break;
 	default:
 		return iEntityWrapperLight::SetProperty(alPropID, afX);
 	}
@@ -179,6 +187,10 @@ bool cEntityWrapperLightArea::SetProperty(int alPropID, const tString& asX)
 	{
 	case eLightAreaStr_SourceTexture:
 		SetSourceTexture(asX);
+		break;
+	case eLightStr_GoboAnimMode:
+		SetGoboAnimMode(asX);
+		ReloadSourceTexture();
 		break;
 	default:
 		return iEntityWrapperLight::SetProperty(alPropID, asX);
@@ -205,6 +217,9 @@ bool cEntityWrapperLightArea::GetProperty(int alPropID, float& afX)
 		break;
 	case eLightAreaFloat_BeamSpread:
 		afX = GetBeamSpread();
+		break;
+	case eLightAreaFloat_PatternBlur:
+		afX = GetPatternBlur();
 		break;
 	default:
 		return iEntityWrapperLight::GetProperty(alPropID, afX);
@@ -274,10 +289,20 @@ void cEntityWrapperLightArea::SetBeamSpread(float afX)
 
 //---------------------------------------------------------------------------
 
+void cEntityWrapperLightArea::SetPatternBlur(float afX)
+{
+	mfPatternBlur = afX;
+
+	((cLightArea*)mpEngineEntity->GetEntity())->SetPatternBlur(mfPatternBlur);
+}
+
+//---------------------------------------------------------------------------
+
 void cEntityWrapperLightArea::SetSourceTexture(const tString& asTexture)
 {
 	Image* pTex = NULL;
-	if(asTexture != "" && cEditorHelper::LoadTextureResource(eEditorTextureResourceType_2D, asTexture, &pTex))
+	if(asTexture != "" && cEditorHelper::LoadTextureResource(eEditorTextureResourceType_2D, asTexture, &pTex,
+																		 msGoboAnimMode, mfGoboAnimFrameTime))
 		msSourceTexture = cString::To8Char(GetEditorWorld()->GetEditor()->GetPathRelToWD(asTexture));
 	else
 		msSourceTexture = "";

@@ -16,6 +16,7 @@
 #include "math/BoundingVolume.h"
 #include "math/Math.h"
 #include "resources/Resources.h"
+#include "system/Trace.h"
 
 #include <algorithm>
 #include <array>
@@ -113,12 +114,13 @@ bool cStandardTranslucentPass::LoadData() {
     return true;
   if (!mpGraphics || !mpResources || !mpGraphics->globalset)
     return false;
-  auto load = [&](const char *entry, const char *debugName) {
+  auto load = [&](const char *shader, const char *entry,
+                  const char *debugName) {
     std::shared_ptr<RIProgram> program;
     auto vertBin = RIProgram::loadShaderStage(mpResources->GetFileSearcher(),
-                                              "Standard.translucent.3d", "vsMain");
+                                              shader, "vsMain");
     auto fragBin = RIProgram::loadShaderStage(mpResources->GetFileSearcher(),
-                                              "Standard.translucent.3d", entry);
+                                              shader, entry);
     if (vertBin.empty() || fragBin.empty())
       return program;
     program = std::make_shared<RIProgram>();
@@ -130,8 +132,9 @@ bool cStandardTranslucentPass::LoadData() {
     program->initialize(&mpGraphics->device, stages, external, debugName);
     return program;
   };
-  auto program = load("psMain", "Standard.translucent");
-  auto refractProgram = load("psRefract", "Standard.translucent.refract");
+  auto program = load("Standard.translucent.3d", "psMain", "Standard.translucent");
+  auto refractProgram = load("Standard.translucent.3d", "psRefract",
+                             "Standard.translucent.refract");
   if (!program || !refractProgram) {
     for (auto &loaded : {program, refractProgram})
       if (loaded)
@@ -141,12 +144,22 @@ bool cStandardTranslucentPass::LoadData() {
   DestroyData();
   m_program = std::move(program);
   m_refractProgram = std::move(refractProgram);
+  if (mpGraphics->device.rayQueryEnabled) {
+    m_rayProgram = load("Standard.translucentRays.3d", "psMain",
+                        "Standard.translucent.rays");
+    m_rayRefractProgram = load("Standard.translucentRays.3d", "psRefract",
+                               "Standard.translucent.rays.refract");
+    HPL_Warning("Graphics", m_rayProgram && m_rayRefractProgram,
+                "Standard.translucentRays.3d did not load: glass may catch "
+                "sunlight through walls");
+  }
   m_loaded = true;
   return true;
 }
 
 void cStandardTranslucentPass::DestroyData() {
-  for (auto *program : {&m_program, &m_refractProgram}) {
+  for (auto *program : {&m_program, &m_refractProgram, &m_rayProgram,
+                        &m_rayRefractProgram}) {
     auto old = std::move(*program);
     if (old)
       mpGraphics->graphicsDefer.push(std::function<void()>(
@@ -482,6 +495,18 @@ bool cStandardTranslucentPass::Record(
   std::vector<RIProgram::DescriptorBinding> bindings;
   if (!BuildBindings(targets, world, frameBinding, fogBinding, bindings))
     return false;
+  // The ray variant needs this frame's TLAS, which only the cascades ask for.
+  RIAccelStructure *tlas = m_rayProgram && m_rayRefractProgram && m_rcTargets &&
+                                   m_rcTargets->cacheValid && world->NeedsTlas()
+                               ? world->GetTlas()
+                               : nullptr;
+  if (tlas)
+    bindings.emplace_back(
+        "gRtAccel",
+        RIDescriptor::accelerationStructure(&mpGraphics->device, tlas));
+  RIProgram *plainProgram = tlas ? m_rayProgram.get() : m_program.get();
+  RIProgram *bendProgram =
+      tlas ? m_rayRefractProgram.get() : m_refractProgram.get();
   RICmd *cmd = &mpGraphics->primary.cmds[0];
   RITexture *target = targets.color;
   RITexture *copy = targets.sceneCopy;
@@ -619,7 +644,7 @@ bool cStandardTranslucentPass::Record(
         p.cullDispatched && item.commandSlot != kNoCommand && item.indexed == indexed;
     auto drawWith = [&](eMaterialBlendMode blendMode, bool reflectionOnly) {
       const bool bends = refractive && !reflectionOnly;
-      RIProgram *program = bends ? m_refractProgram.get() : m_program.get();
+      RIProgram *program = bends ? bendProgram : plainProgram;
       useProgram(program);
       program->bindPipeline(
           &mpGraphics->device, cmd, HASH_INITIAL_VALUE, "Standard.translucent",

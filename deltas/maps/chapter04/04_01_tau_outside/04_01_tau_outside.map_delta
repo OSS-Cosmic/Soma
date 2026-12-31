@@ -1,4 +1,13 @@
 <MapDelta Version="1" Target="maps/chapter04/04_01_tau_outside/04_01_tau_outside.hpm">
+    <Modify Category="Entities" ID="335550880" Name="TerminalSmokerPlant">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="335546062" Name="incubator_2">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="335545358" Name="TerminalLog">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
     <Remove Category="Entities" ID="301989889" Name="SpotLight_8_(Conflict_Present)_(Conflict_Present)" />
     <Remove Category="Entities" ID="301989890" Name="PointLight_2_(Conflict_Present)_(Conflict_Present)" />
     <Remove Category="Entities" ID="301989891" Name="PointLight_3_(Conflict_Present)_(Conflict_Present)" />

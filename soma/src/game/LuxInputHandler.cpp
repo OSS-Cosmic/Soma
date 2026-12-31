@@ -1031,6 +1031,15 @@ void cLuxInputHandler::UpdateScriptPlayerInput()
 	}
 
 	/////////////////
+	// Lean
+	const float fLean = LeanAmount(mpInput->IsTriggerd(eLuxAction_LeanLeft), mpInput->IsTriggerd(eLuxAction_LeanRight));
+	if(fLean != 0)
+	{
+		mbAnalogueFromPad = false;
+		mpPlayer->OnAnalogInput(eAnalogType_Lean, cVector3f(fLean, 0, 0));
+	}
+
+	/////////////////
 	// Look
 	cVector2l vMouseRelPos = mpInput->GetMouse()->GetRelPosition();
 	cVector2f vMouseRelPosFloat = cVector2f((float)vMouseRelPos.x, (float)vMouseRelPos.y)*mfMouseSensitivity;

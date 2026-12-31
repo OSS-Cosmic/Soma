@@ -2,6 +2,7 @@
 #include <chrono>
 #include <cmath>
 #include "Newton.h"
+#include "../../HPL2/core/include/impl/SpeedLimit.h"
 #include "utest.h"
 
 namespace {
@@ -277,6 +278,16 @@ UTEST(NewtonWorld, PaddedTinyBoxesStayOnMeshFloor) {
         EXPECT_EQ(lost, 0);
         NewtonDestroy(world);
     }
+}
+
+// The Curie escape pod door is capped at 0.5 rad/s. It was braked from 0.25 rad/s,
+// closed at half speed, and the water floated it open before it could latch.
+UTEST(SpeedLimit, OnlySlowsWhatIsOverTheLimit) {
+    EXPECT_EQ(hpl::SpeedLimitScale(0, 0, 0.4f, 0.5f), 1.0f);
+    EXPECT_EQ(hpl::SpeedLimitScale(0, 0, -0.5f, 0.5f), 1.0f);
+    EXPECT_NEAR(hpl::SpeedLimitScale(0, 0, 2, 0.5f) * 2, 0.5f, 1e-6f);
+    EXPECT_NEAR(hpl::SpeedLimitScale(18, 24, 0, 20) * 30, 20.0f, 1e-4f);
+    EXPECT_EQ(hpl::SpeedLimitScale(100, 0, 0, 0), 1.0f);
 }
 
 UTEST_MAIN();

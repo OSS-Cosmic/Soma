@@ -729,6 +729,9 @@ iEntity3D *cEntityLoader_Object::Load(
     tEFL_LightBillboardConnectionList lstLightBillboardListConnections;
     // Lights with BakeSource, and the baked light made from each ("" for none).
     std::map<tString, tString> mapReplacedLights;
+    // Glow sprites and lens flares grow with the entity, by the mean of its three
+    // scales (retail cEntityLoader_Object::Load, 0xd122e2).
+    const float fEffectScale = (mvScale.x + mvScale.y + mvScale.z) / 3.0f;
 
     tinyxml2::XMLElement *pEntitiesElem =
         pModelDataElem->FirstChildElement("Entities");
@@ -761,8 +764,10 @@ iEntity3D *cEntityLoader_Object::Load(
             cBillboard *pBillboard = cEngineFileLoading::LoadBillboard(
                 pEntityElem, asName + "_", apWorld, apWorld->GetResources(),
                 mbLoadAsStatic, &lstLightBillboardListConnections);
-            if (pBillboard)
+            if (pBillboard) {
+              pBillboard->SetSize(pBillboard->GetSize() * fEffectScale);
               mvBillboards.push_back(pBillboard);
+            }
             pEntity = pBillboard;
           }
         }
@@ -804,6 +809,11 @@ iEntity3D *cEntityLoader_Object::Load(
           if (mbLoadBillboards) {
             cLensFlare *pFlare = cEngineFileLoading::LoadLensFlare(
                 pEntityElem, asName + "_", apWorld, apWorld->GetResources());
+            for (int i = 0; i < eLensFlareType_LastEnum; ++i) {
+              const eLensFlareType type = (eLensFlareType)i;
+              pFlare->SetFlareSize(type,
+                                   pFlare->GetFlareSize(type) * fEffectScale);
+            }
             mvLensFlares.push_back(pFlare);
             pEntity = pFlare;
           }

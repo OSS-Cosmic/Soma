@@ -48,6 +48,9 @@ int ScriptActionToLuxAction(int alScriptAction);
 /** Every script action a Lux action drives (one key can raise several), in dispatch order. */
 int LuxActionToScriptActions(int alLuxAction, int* apOut, int alMax);
 
+/** Amount sent as eAnalogType_Lean: right is positive, both keys cancel out. */
+inline float LeanAmount(bool abLeft, bool abRight) { return (abRight ? 1.0f : 0.0f) - (abLeft ? 1.0f : 0.0f); }
+
 } // namespace hpl3input
 
 #endif // LUX_SCRIPT_INPUT_H

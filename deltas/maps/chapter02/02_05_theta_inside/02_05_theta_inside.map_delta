@@ -1,4 +1,25 @@
 <MapDelta Version="1" Target="maps/chapter02/02_05_theta_inside/02_05_theta_inside.hpm">
+    <Modify Category="Entities" ID="452985392" Name="computer_panel_medium_reboot_prompt_shake_2">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="452985391" Name="computer_panel_medium_reboot_prompt_glitched_2">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="452985057" Name="slidedoor_medium_interlock_25">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="285212711" Name="02_05_computer_scan_storage_4">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="285212703" Name="02_05_computer_scan_storage_2">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="285212699" Name="02_05_computer_scan_storage_1">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
+    <Modify Category="Entities" ID="268440431" Name="02_05_computer_scan_chip_dock_1">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
     <Modify Category="Decals" ID="419435753" Name="puddles_large_70">
         <SetAttr WorldPos="0.5 0.122225 -10.75" />
     </Modify>
@@ -112,7 +133,6 @@
     <Remove Category="Entities" ID="268436611" Name="ThetaSignLamp_Light_1" />
     <Remove Category="Entities" ID="268436612" Name="HubRoomLight_Ceiling_4_2" />
     <Remove Category="Entities" ID="268436620" Name="HubRoomLight_Ceiling_4_1" />
-    <Remove Category="Entities" ID="268436640" Name="PoolAmb_5" />
     <Remove Category="Entities" ID="268436669" Name="SpotLight_7" />
     <Remove Category="Entities" ID="268436676" Name="PointLight_190" />
     <Remove Category="Entities" ID="268436678" Name="PointLight_199" />
@@ -128,13 +148,6 @@
     <Remove Category="Entities" ID="268437167" Name="PointLight_20" />
     <Remove Category="Entities" ID="268437168" Name="PoolAmb_2" />
     <Remove Category="Entities" ID="268437288" Name="SpotLight_simulation" />
-    <Remove Category="Entities" ID="268437351" Name="PoolAmb_3" />
-    <Remove Category="Entities" ID="268437542" Name="AirlockLampLight_7" />
-    <Remove Category="Entities" ID="268437548" Name="AirlockLampLight_8" />
-    <Remove Category="Entities" ID="268437572" Name="PoolAmb_8" />
-    <Remove Category="Entities" ID="268437629" Name="PoolAmb_9" />
-    <Remove Category="Entities" ID="268437638" Name="PoolAmb_7" />
-    <Remove Category="Entities" ID="268437645" Name="PoolAmb_4" />
     <Remove Category="Entities" ID="268437703" Name="PointLight_167_2_1_1_1_4" />
     <Remove Category="Entities" ID="268437706" Name="PointLight_167_2_1_1_1_5" />
     <Remove Category="Entities" ID="268437740" Name="PoolPoint_6" />
@@ -803,6 +816,10 @@
     <Modify Category="Entities" ID="268436541" Name="ceiling_theta_large_3">
         <SetAttr Filename="entities/station/lamp/ceiling_theta_large/ceiling_theta_large_yellow_cylinder_hub.ent" />
     </Modify>
+    <Remove Category="Entities" ID="268436640" Name="PoolAmb_5" />
+    <Add Category="Entities">
+        <AreaLight Name="PoolAmb_5" WorldPos="32.25 -0.7 -10.25" Rotation="0 0 1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="9500.0" Radius="10" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="Loop" GoboAnimFrameTime="0.03" DiffuseColor="0.42 0.72 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="4" SourceHeight="4.6" BarnDoorAngle="0.785398" BarnDoorLength="0" BeamSpread="0.8" PatternBlur="0.06" Disk="false" SourceTexture="lights/gobo/gobo_water_001.dds" />
+    </Add>
     <Modify Category="Entities" ID="268436675" Name="fluorescent_ceil_cabin_large_56">
         <SetAttr Filename="entities/station/lamp/fluorescent_ceil_cabin_large/fluorescent_ceil_cabin_large_panel_paleblue_hub.ent" />
     </Modify>
@@ -907,7 +924,7 @@
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="268437169" Name="DockPoolLamp_3">
-        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue_pool.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="EffectBrightnessMul" Value="1" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
@@ -943,66 +960,94 @@
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>
+    <Remove Category="Entities" ID="268437351" Name="PoolAmb_3" />
+    <Add Category="Entities">
+        <AreaLight Name="PoolAmb_3" WorldPos="28.1 -0.72 -10.25" Rotation="0 0 -1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="4500.0" Radius="4" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="Loop" GoboAnimFrameTime="0.03" DiffuseColor="0.42 0.72 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="4.1" SourceHeight="7.2" BarnDoorAngle="0.785398" BarnDoorLength="0" BeamSpread="0.3" PatternBlur="0.04" Disk="false" SourceTexture="lights/gobo/gobo_water_001.dds" />
+    </Add>
+    <Remove Category="Entities" ID="268437542" Name="AirlockLampLight_7" />
+    <Add Category="Entities">
+        <AreaLight Name="AirlockLampLight_7" WorldPos="4.75 -0.62 23.62" Rotation="0 0 1.3708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="1000.0" Radius="7" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="Loop" GoboAnimFrameTime="0.05" DiffuseColor="0.3 0.62 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="1.3" SourceHeight="7.6" BarnDoorAngle="0.785398" BarnDoorLength="0" BeamSpread="0.45" PatternBlur="0.05" Disk="false" SourceTexture="lights/gobo/gobo_water_001.dds" />
+    </Add>
+    <Remove Category="Entities" ID="268437548" Name="AirlockLampLight_8" />
+    <Add Category="Entities">
+        <AreaLight Name="AirlockLampLight_8" WorldPos="-4.75 -0.62 23.62" Rotation="0 0 1.7708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="1000.0" Radius="7" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="Loop" GoboAnimFrameTime="0.05" DiffuseColor="0.3 0.62 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="1.3" SourceHeight="7.6" BarnDoorAngle="0.785398" BarnDoorLength="0" BeamSpread="0.45" PatternBlur="0.05" Disk="false" SourceTexture="lights/gobo/gobo_water_001.dds" />
+    </Add>
     <Modify Category="Entities" ID="268437563" Name="lamp_roof_large_1">
         <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_arealight_blue.ent" />
         <SetVar Name="EffectBrightnessMul" Value="1" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
+    <Remove Category="Entities" ID="268437572" Name="PoolAmb_8" />
+    <Add Category="Entities">
+        <AreaLight Name="PoolAmb_8" WorldPos="32.25 -0.72 -10.25" Rotation="0 0 -1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="4500.0" Radius="4" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="Loop" GoboAnimFrameTime="0.03" DiffuseColor="0.42 0.72 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="4.1" SourceHeight="7.2" BarnDoorAngle="0.785398" BarnDoorLength="0" BeamSpread="0.3" PatternBlur="0.04" Disk="false" SourceTexture="lights/gobo/gobo_water_001.dds" />
+    </Add>
+    <Remove Category="Entities" ID="268437629" Name="PoolAmb_9" />
+    <Add Category="Entities">
+        <AreaLight Name="PoolAmb_9" WorldPos="36.4 -0.72 -10.25" Rotation="0 0 -1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="4500.0" Radius="4" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="Loop" GoboAnimFrameTime="0.03" DiffuseColor="0.42 0.72 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="4.1" SourceHeight="7.2" BarnDoorAngle="0.785398" BarnDoorLength="0" BeamSpread="0.3" PatternBlur="0.04" Disk="false" SourceTexture="lights/gobo/gobo_water_001.dds" />
+    </Add>
+    <Remove Category="Entities" ID="268437638" Name="PoolAmb_7" />
+    <Add Category="Entities">
+        <AreaLight Name="PoolAmb_7" WorldPos="36.4 -0.7 -10.25" Rotation="0 0 1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="9500.0" Radius="10" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="Loop" GoboAnimFrameTime="0.03" DiffuseColor="0.42 0.72 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="4" SourceHeight="4.6" BarnDoorAngle="0.785398" BarnDoorLength="0" BeamSpread="0.8" PatternBlur="0.06" Disk="false" SourceTexture="lights/gobo/gobo_water_001.dds" />
+    </Add>
     <Modify Category="Entities" ID="268437644" Name="lamp_roof_large_2">
         <SetAttr Filename="entities/station/lamp/lamp_roof_large/lamp_roof_large_arealight_blue.ent" />
         <SetVar Name="EffectBrightnessMul" Value="1" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
+    <Remove Category="Entities" ID="268437645" Name="PoolAmb_4" />
+    <Add Category="Entities">
+        <AreaLight Name="PoolAmb_4" WorldPos="28.1 -0.7 -10.25" Rotation="0 0 1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="9500.0" Radius="10" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="Loop" GoboAnimFrameTime="0.03" DiffuseColor="0.42 0.72 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="4" SourceHeight="4.6" BarnDoorAngle="0.785398" BarnDoorLength="0" BeamSpread="0.8" PatternBlur="0.06" Disk="false" SourceTexture="lights/gobo/gobo_water_001.dds" />
+    </Add>
     <Modify Category="Entities" ID="268437713" Name="DockPoolLamp_5">
-        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue_pool.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="EffectBrightnessMul" Value="1" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268437716" Name="DockPoolLamp_7">
-        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue_pool.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="EffectBrightnessMul" Value="1" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268437720" Name="DockPoolLamp_6">
-        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue_pool.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="EffectBrightnessMul" Value="1" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268437723" Name="DockPoolLamp_8">
-        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue_pool.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="EffectBrightnessMul" Value="1" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268437725" Name="DockPoolLamp_4">
-        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue_pool.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="EffectBrightnessMul" Value="1" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268437729" Name="DockPoolLamp_9">
-        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue_pool.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="EffectBrightnessMul" Value="1" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268437732" Name="DockPoolLamp_10">
-        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue_pool.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="EffectBrightnessMul" Value="1" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268437736" Name="DockPoolLamp_2">
-        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue_pool.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="EffectBrightnessMul" Value="1" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
     </Modify>
     <Modify Category="Entities" ID="268437738" Name="DockPoolLamp_1">
-        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue.ent" />
+        <SetAttr Filename="entities/station/lamp/ceiling_spot_hanging/ceiling_spot_hanging_disc_paleblue_pool.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="EffectBrightnessMul" Value="1" />
         <SetVar Name="EffectColorMul" Value="1 1 1 1" />
@@ -1125,32 +1170,32 @@
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="285213106" Name="AirlockLamp_1">
-        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_paleblue.ent" />
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_lock_thetaout.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="285213107" Name="AirlockLamp_3">
-        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_paleblue.ent" />
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_lock_thetaout.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="285213108" Name="AirlockLamp_5">
-        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_paleblue.ent" />
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_lock_thetaout.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="285213109" Name="AirlockLamp_2">
-        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_paleblue.ent" />
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_lock_thetaout.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="285213110" Name="AirlockLamp_4">
-        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_paleblue.ent" />
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_lock_thetaout.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>
     <Modify Category="Entities" ID="285213111" Name="AirlockLamp_6">
-        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_baked_paleblue.ent" />
+        <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_lock_thetaout.ent" />
         <SetVar Name="ConnectedLight" Value="" />
         <SetVar Name="ExtraConnectedLight" Value="" />
     </Modify>

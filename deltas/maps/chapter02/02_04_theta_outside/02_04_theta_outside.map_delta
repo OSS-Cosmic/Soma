@@ -1,4 +1,7 @@
 <MapDelta Version="1" Target="maps/chapter02/02_04_theta_outside/02_04_theta_outside.hpm">
+    <Modify Category="Entities" ID="268436176" Name="cargo_crate_rusty_sealed_7">
+        <SetVar Name="IsAffectedByDecal" Value="true" />
+    </Modify>
     <Remove Category="Entities" ID="268435798" Name="PointLight_28" />
     <Remove Category="Entities" ID="268435805" Name="SpotLight_3" />
     <Remove Category="Entities" ID="268435806" Name="SpotLight_4" />
@@ -55,8 +58,6 @@
     <Remove Category="Entities" ID="352322861" Name="Billboard_7" />
     <Remove Category="Entities" ID="369098775" Name="PointLight_71" />
     <Remove Category="Entities" ID="419430470" Name="AirlockAmbience" />
-    <Remove Category="Entities" ID="419430472" Name="AirlockLampLight_8" />
-    <Remove Category="Entities" ID="419430473" Name="AirlockLampLight_7" />
     <Remove Category="Entities" ID="419430474" Name="AirlockLampLight_1" />
     <Remove Category="Entities" ID="419430475" Name="AirlockLampLight_3" />
     <Remove Category="Entities" ID="419430476" Name="AirlockLampLight_5" />
@@ -222,6 +223,14 @@
     <Modify Category="Entities" ID="352322868" Name="lamp_post_single_5">
         <SetAttr Filename="entities/oceanbottom/lamp/lamp_post_quad/lamp_post_single_arealight_amber_thetaout.ent" />
     </Modify>
+    <Remove Category="Entities" ID="419430472" Name="AirlockLampLight_8" />
+    <Add Category="Entities">
+        <AreaLight Name="AirlockLampLight_8" WorldPos="-63.7545 240.36 -480.33" Rotation="0 0 1.7708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="450.0" Radius="7" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="Loop" GoboAnimFrameTime="0.05" DiffuseColor="0.3 0.62 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="1.3" SourceHeight="7.6" BarnDoorAngle="0.785398" BarnDoorLength="0" BeamSpread="0.45" PatternBlur="0.05" Disk="false" SourceTexture="lights/gobo/gobo_water_001.dds" />
+    </Add>
+    <Remove Category="Entities" ID="419430473" Name="AirlockLampLight_7" />
+    <Add Category="Entities">
+        <AreaLight Name="AirlockLampLight_7" WorldPos="-54.2545 240.36 -480.33" Rotation="0 0 1.3708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="450.0" Radius="7" SourceRadius="0" FalloffMap="" Gobo="" EmissionProfile="" GoboAnimMode="Loop" GoboAnimFrameTime="0.05" DiffuseColor="0.3 0.62 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" GoboType="Diffuse" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="1.3" SourceHeight="7.6" BarnDoorAngle="0.785398" BarnDoorLength="0" BeamSpread="0.45" PatternBlur="0.05" Disk="false" SourceTexture="lights/gobo/gobo_water_001.dds" />
+    </Add>
     <Modify Category="Entities" ID="419431312" Name="AirlockLamp_1">
         <SetAttr Filename="entities/station/lamp/fluorescent_wall_small/fluorescent_wall_small_arealight_lock_thetaout.ent" />
         <SetVar Name="ConnectedLight" Value="" />

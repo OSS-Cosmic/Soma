@@ -120,6 +120,29 @@ void CheckCameraSweeps(int *utest_result) {
 
 UTEST(LightGridCulling, OldArchives) { CheckOldArchives(utest_result); }
 UTEST(LightGridCulling, Boundaries) { CheckBoundaries(utest_result); }
+// SpotLight.sample keeps the handheld beam as wide before its near clip plane as
+// at it, outside the projection: every cell of that part must keep the light.
+UTEST(LightGridCulling, HandheldNearBeam) {
+  constexpr float nearClip = 0.2f;
+  constexpr float unit = 62.5f / 32.0f;
+  int outside = 0;
+  for (float fov : {1.134464f, 1.570796f})
+  for (float yaw : {0.0f, 0.7f, 2.5f}) {
+    const auto p = MakeProjection(fov, 1.0f, yaw, yaw * 0.6f, float3(3, 1, -7));
+    for (float u : {-1.0f, 0.0f, 1.0f})
+    for (float v : {-1.0f, 0.0f, 1.0f})
+    for (float depth : {0.01f, 0.1f, 0.2f}) {
+      // The beam's edge at the plane, moved back to `depth`.
+      const float3 point = Add(p.Point(u, v, nearClip), Scale(p.forward, depth - nearClip));
+      ASSERT_TRUE_MSG(hpl::spotNearTouchesBox(1u, nearClip, p.apex, point, 0.0f),
+                      "a point of the near beam keeps the light");
+      outside += !p.Intersects(point, 0.0f);
+    }
+    ASSERT_FALSE(hpl::spotNearTouchesBox(0u, nearClip, p.apex, p.apex, unit * 0.5f));
+    ASSERT_FALSE(hpl::spotNearTouchesBox(1u, nearClip, p.apex, Add(p.apex, float3(3, 0, 0)), unit * 0.5f));
+  }
+  ASSERT_GT_MSG(outside, 0, "the projection alone would drop part of it");
+}
 UTEST(LightGridCulling, CameraSweeps) { CheckCameraSweeps(utest_result); }
 
 // Cylinder (tube) lights bin by the distance from their emitter segment to a cell.

@@ -76,6 +76,17 @@ SLANG_PUBLIC inline AreaBeam areaBeamAt(float x, float y, float z, float radial,
     return beam;
 }
 
+// Pattern Blur (RectLight.patternTan > 0): the source texture is projected over
+// the whole beam, widening with it, and keeps its own sharpness. This is the size
+// of the texture at `depth` along one side of the panel. `edge` is the half
+// extent the soft edge is measured with: that side's own, or for a disk panel the
+// longer one (areaBeamAt).
+SLANG_PUBLIC inline float areaBeamPatternExtent(float extent, float edge, float depth, float beamTan)
+{
+    float grow = areaBeamMax(depth, 0.0f) * beamTan / areaBeamMax(edge, 1.0e-6f);
+    return extent * (1.0f + grow);
+}
+
 // Whether the beam may reach an axis-aligned cubic cell. `offset` is the cell's
 // centre from the panel's. Conservative: the box around the beam, as wide as the
 // beam is at the cell's far end. The light's reach is tested by the caller.

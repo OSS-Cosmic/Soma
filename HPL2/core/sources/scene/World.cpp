@@ -1066,6 +1066,8 @@ static RectLight BuildRectLight(iLight *pLight) {
   al.barnDoorLength = al.disk ? 0.0f : pArea->GetBarnDoorLength();
   al.beamTan = std::tan(
       cMath::Clamp(pArea->GetBeamSpread(), 0.0f, cMath::ToRad(45.0f)));
+  al.patternTan = std::tan(
+      cMath::Clamp(pArea->GetPatternBlur(), 0.0f, cMath::ToRad(45.0f)));
   al.emissionProfileIndex = PinnedBindlessSlot(pArea->GetEmissionProfile());
   al.sourceTextureIndex = PinnedBindlessSlot(pArea->GetGoboImage());
   al.specularScale =

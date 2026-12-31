@@ -265,7 +265,11 @@ void binLights(uint3 groupId: SV_GroupID, uint3 inGroup: SV_GroupThreadID, uint 
             continue;
         // Gobo and retail (spotFalloffPow) spots shade over the projected
         // rectangle, which an Aspect != 1 widens past the circular cone.
-        if (sl.goboTextureIndex != kInvalidTextureIndex || sl.spotFalloffPow > 0.f)
+        if (spotNearTouchesBox(sl.handheld, sl.nearClip, sl.position, cellCenter, kLightGridUnit * 0.5f))
+        {
+            // The handheld beam's near part, outside its projection.
+        }
+        else if (sl.goboTextureIndex != kInvalidTextureIndex || sl.spotFalloffPow > 0.f)
         {
             if (!projectionIntersectsGridCell(sl.viewProjection, cellPos, gridOrigin,
                                               kLightGridDim, kLightGridUnit))

@@ -124,6 +124,7 @@ void cLuxDebugHandler::LoadUserConfig()
 	mbScriptDebugOn = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "ScriptDebugOn", false);
 	mbInspectionMode = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "InspectionMode", false);
 	mbDisableFlashBacks = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "DisableFlashBacks", false);
+	mbGodModeActivated = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "GodModeActivated", false);
 	mbDrawPhysics = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "DrawPhysics", false);
 
 	mbReloadFromCurrentPosition = Interface<cLuxBase>::Get()->mpUserConfig->GetBool("Debug", "ReloadFromCurrentPosition", true);
@@ -166,6 +167,7 @@ void cLuxDebugHandler::SaveUserConfig()
 	 Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "ScriptDebugOn", mbScriptDebugOn);
 	 Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "InspectionMode", mbInspectionMode);
 	 Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "DisableFlashBacks", mbDisableFlashBacks);
+	 Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "GodModeActivated", mbGodModeActivated);
 	 Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "DrawPhysics", mbDrawPhysics);
 
 	 Interface<cLuxBase>::Get()->mpUserConfig->SetBool("Debug", "ReloadFromCurrentPosition", mbReloadFromCurrentPosition);
@@ -868,7 +870,7 @@ void cLuxDebugHandler::CreateGuiWindow()
 
 	///////////////////////////
 	//Window
-	cVector2f vSize = cVector2f(250, 901);
+	cVector2f vSize = cVector2f(250, 923);
 	vGroupSize.x = vSize.x - 20;
 	cVector3f vPos = cVector3f(mpGuiSet->GetVirtualSize().x - vSize.x - 10, 10, 0);
 	mpDebugWindow = mpGuiSet->CreateWidgetWindow(0,vPos,vSize,_W("Debug Toolbar") );
@@ -1030,6 +1032,12 @@ void cLuxDebugHandler::CreateGuiWindow()
 		pCheckBox->AddCallback(eGuiMessage_CheckChange,this, kGuiCallback(ChangeDebugText));
 		vGroupPos.y += 22;
 		
+		pCheckBox = mpGuiSet->CreateWidgetCheckBox(vGroupPos, vSize, _W("God mode"), pGroup);
+		pCheckBox->SetChecked(mbGodModeActivated, false);
+		pCheckBox->SetUserValue(18);
+		pCheckBox->AddCallback(eGuiMessage_CheckChange,this, kGuiCallback(ChangeDebugText));
+		vGroupPos.y += 22;
+
 		mpCBFastForward = mpGuiSet->CreateWidgetCheckBox(vGroupPos, vSize, _W("Fast Forward (F3)"), pGroup);
 		mpCBFastForward->SetChecked(mbFastForward, false);
 		mpCBFastForward->AddCallback(eGuiMessage_CheckChange,this, kGuiCallback(ChangeDebugText));
@@ -1374,6 +1382,7 @@ bool cLuxDebugHandler::ChangeDebugText(iWidget* apWidget, const cGuiMessageData&
 	else if(lNum == 14)  Interface<cLuxBase>::Get()->mpPlayer->SetFreeCamSpeed( cMath::Max((float)aData.mlVal/ 100.0f, 0.001f) );
 
 	else if(lNum == 17)  SetFastForward(bActive);
+	else if(lNum == 18)  mbGodModeActivated = bActive;
 
 	return true;
 }

@@ -45,6 +45,7 @@ enum eLightAreaFloat
 	eLightAreaFloat_BarnDoorAngle,
 	eLightAreaFloat_BarnDoorLength,
 	eLightAreaFloat_BeamSpread,
+	eLightAreaFloat_PatternBlur,
 
 	eLightAreaFloat_LastEnum,
 };
@@ -115,8 +116,14 @@ public:
 	void SetBeamSpread(float afX);
 	inline float GetBeamSpread() const { return mfBeamSpread; }
 
+	void SetPatternBlur(float afX);
+	inline float GetPatternBlur() const { return mfPatternBlur; }
+
 	tString& GetSourceTexture() { return msSourceTexture; }
 	void SetSourceTexture(const tString& asTexture);
+	// The source texture shares the engine light's gobo slot, which the base
+	// class clears whenever an animation setting changes.
+	void ReloadSourceTexture() { SetSourceTexture(tString(msSourceTexture)); }
 
 	void DrawLightTypeSpecific(cEditorWindowViewport* apViewport, DebugDraw* apFunctions, iEditorEditMode* apEditMode, bool abIsSelected);
 
@@ -132,6 +139,7 @@ protected:
 	float mfBarnDoorAngle;
 	float mfBarnDoorLength;
 	float mfBeamSpread = 0.0f;
+	float mfPatternBlur = 0.0f;
 };
 
 //---------------------------------------------------------------------------
