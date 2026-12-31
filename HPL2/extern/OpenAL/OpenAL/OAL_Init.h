@@ -22,7 +22,7 @@ public:
 						mlOutputFreq(44100), mbUseThread(true), mlUpdateFreq(10), 
 						mlNumSourcesHint(32), mbVoiceManagement(true), mlMinMonoSourcesHint(0),
 						mlMinStereoSourcesHint(0), mlStreamingBufferSize(1), mlStreamingBufferCount(4),
-						mbUseEFX(false), mlNumSlotsHint(4), mlNumSendsHint(4), mlSlotUpdateFreq(15)
+						mbUseEFX(false), mbUseHRTF(false), mbLoopback(false), mlNumSlotsHint(4), mlNumSendsHint(4), mlSlotUpdateFreq(15)
 	{
 	}
 
@@ -42,6 +42,7 @@ public:
 	int		mlStreamingBufferCount;
 	bool	mbUseEFX;
 	bool    mbUseHRTF;
+	bool	mbLoopback;		// No output: the program renders the sound itself with alcRenderSamplesSOFT (16 bit stereo)
 	int		mlNumSlotsHint;
 	int		mlNumSendsHint;
 	int		mlSlotUpdateFreq;

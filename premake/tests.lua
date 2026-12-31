@@ -88,7 +88,7 @@ project "SoundPauseTests"
     add_utest()
     add_test_postbuild()
 
--- Streams on reused OpenAL sources, on OpenAL Soft's null output.
+-- Streams on reused OpenAL sources, rendered by the test (OpenAL Soft's loopback device).
 project "StreamSourceReuseTests"
     kind "ConsoleApp"
     language "C++"

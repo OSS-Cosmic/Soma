@@ -1,17 +1,20 @@
 // A stream is attached to a paused source and started later (cSoundEntry). The
 // source has often played something before: the stream must still start at its
-// beginning, however often the streaming thread runs in between.
+// beginning, however often the streams are updated in between.
+//
+// The test renders the sound itself and counts time in rendered samples, so the
+// result does not depend on how busy the machine is.
 
 #include "OpenAL/OAL_Funcs.h"
 #include "OpenAL/OAL_Buffer.h"
 #include "OpenAL/OAL_Stream.h"
+#include <AL/alext.h>
 #include "utest.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
-#include <cstdlib>
-#include <thread>
+#include <cstdint>
+#include <vector>
 
 UTEST_STATE();
 
@@ -75,13 +78,26 @@ protected:
     }
 };
 
-void Sleep(int alMs) { std::this_thread::sleep_for(std::chrono::milliseconds(alMs)); }
+LPALCRENDERSAMPLESSOFT gpRender = nullptr;
+long glRendered = 0; // Frames
+
+double Now() { return (double)glRendered / kRate; }
+
+// Plays on, updating the streams every 5 ms.
+void Advance(int alMs) {
+    constexpr int kStep = kRate / 200;
+    int16_t vOut[kStep * 2];
+    for (int i = 0; i < alMs; i += 5) {
+        OAL_Update();
+        gpRender(alcGetContextsDevice(alcGetCurrentContext()), vOut, kStep);
+        glRendered += kStep;
+    }
+}
 
 double SecondsUntilDone(int alHandle) {
-    const auto start = std::chrono::steady_clock::now();
-    auto Elapsed = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(); };
-    while (OAL_Source_IsPlaying(alHandle) && Elapsed() < 10) Sleep(5);
-    return Elapsed();
+    const double fStart = Now();
+    while (OAL_Source_IsPlaying(alHandle) && Now() - fStart < 10) Advance(5);
+    return Now() - fStart;
 }
 
 struct cPlayed {
@@ -91,15 +107,14 @@ struct cPlayed {
 cPlayed PlayAfterWait(cSilentStream& aStream, bool abFiltered) {
     const int lHandle = OAL_Stream_Play(OAL_FREE, &aStream, 1, true);
     if (abFiltered) OAL_Source_SetStreamCutoffs(lHandle, 3000, 0);
-    Sleep(60); // Several runs of the streaming thread
+    Advance(60); // Several updates
     cPlayed played;
     played.mfPosBefore = OAL_Source_GetElapsedTime(lHandle);
-    const auto start = std::chrono::steady_clock::now();
+    const double fStart = Now();
     OAL_Source_SetPaused(lHandle, false);
-    Sleep(50);
+    Advance(50);
     played.mfPosAfter = OAL_Source_GetElapsedTime(lHandle);
-    // Measured: on a busy machine the sleep can take several times as long.
-    played.mfElapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    played.mfElapsed = Now() - fStart;
     played.mfDuration = played.mfElapsed + SecondsUntilDone(lHandle);
     OAL_Source_Stop(lHandle);
     return played;
@@ -109,8 +124,8 @@ cPlayed PlayAfterWait(cSilentStream& aStream, bool abFiltered) {
 
 #define EXPECT_WHOLE(aPlayed, aSeconds)              \
     EXPECT_NEAR((aPlayed).mfPosBefore, 0.0, 0.001);  \
-    EXPECT_NEAR((aPlayed).mfPosAfter, (aPlayed).mfElapsed, 0.1); \
-    EXPECT_NEAR((aPlayed).mfDuration, aSeconds, 0.2)
+    EXPECT_NEAR((aPlayed).mfPosAfter, (aPlayed).mfElapsed, 0.01); \
+    EXPECT_NEAR((aPlayed).mfDuration, aSeconds, 0.02)
 
 UTEST(StreamSourceReuse, FreshSource) {
     cSilentStream stream(0.5);
@@ -141,14 +156,15 @@ UTEST(StreamSourceReuse, Filtered) {
 UTEST(StreamSourceReuse, PausedInTheMiddle) {
     cSilentStream stream(1.5);
     const int lHandle = OAL_Stream_Play(OAL_FREE, &stream, 1, false);
-    Sleep(600);
+    Advance(600);
     OAL_Source_SetPaused(lHandle, true);
-    Sleep(40);
+    Advance(40);
     const double fPaused = OAL_Source_GetElapsedTime(lHandle);
-    Sleep(100);
+    Advance(100);
     EXPECT_NEAR(OAL_Source_GetElapsedTime(lHandle), fPaused, 0.001);
     OAL_Source_SetPaused(lHandle, false);
-    EXPECT_NEAR(fPaused + SecondsUntilDone(lHandle), 1.5, 0.2);
+    const double fDuration = fPaused + SecondsUntilDone(lHandle); // EXPECT_NEAR evaluates it again to print it
+    EXPECT_NEAR(fDuration, 1.5, 0.02);
     OAL_Source_Stop(lHandle);
 }
 
@@ -176,11 +192,11 @@ static void ExpectTone(int* utest_result, int alHandle, bool abHeard = true) {
 UTEST(StreamSpectrum, FollowsTheSound) {
     cToneStream stream(4.0);
     const int lHandle = OAL_Stream_Play(OAL_FREE, &stream, 0.1f, true); // Volume has no part in it
-    Sleep(60);
+    Advance(60);
     ExpectTone(utest_result, lHandle, false); // Not started
     OAL_Source_SetPaused(lHandle, false);
     int lChecks = 0;
-    for (Sleep(40); OAL_Source_IsPlaying(lHandle) && OAL_Source_GetElapsedTime(lHandle) < 3.8; Sleep(7), ++lChecks)
+    for (Advance(40); OAL_Source_IsPlaying(lHandle) && OAL_Source_GetElapsedTime(lHandle) < 3.8; Advance(5), ++lChecks)
         ExpectTone(utest_result, lHandle);
     EXPECT_GT(lChecks, 50);
     OAL_Source_Stop(lHandle);
@@ -191,10 +207,10 @@ UTEST(StreamSpectrum, FollowsTheSound) {
 UTEST(StreamSpectrum, AfterSeek) {
     cToneStream stream(6.0);
     const int lHandle = OAL_Stream_Play(OAL_FREE, &stream, 1, false);
-    Sleep(300);
+    Advance(300);
     OAL_Source_SetElapsedTime(lHandle, 4.2);
-    Sleep(150);
-    EXPECT_NEAR(OAL_Source_GetElapsedTime(lHandle), 4.35, 0.1);
+    Advance(150);
+    EXPECT_NEAR(OAL_Source_GetElapsedTime(lHandle), 4.35, 0.01);
     ExpectTone(utest_result, lHandle);
     OAL_Source_Stop(lHandle);
 }
@@ -204,9 +220,9 @@ UTEST(StreamSpectrum, Looping) {
     const int lHandle = OAL_Stream_Play(OAL_FREE, &stream, 1, true);
     OAL_Source_SetLoop(lHandle, true);
     OAL_Source_SetPaused(lHandle, false);
-    const auto start = std::chrono::steady_clock::now();
-    while (std::chrono::steady_clock::now() - start < std::chrono::milliseconds(3300)) {
-        Sleep(20);
+    const double fStart = Now();
+    while (Now() - fStart < 3.3) {
+        Advance(20);
         const double fTime = OAL_Source_GetElapsedTime(lHandle);
         if (fTime > 0.05 && fTime < 1.45) ExpectTone(utest_result, lHandle);
     }
@@ -217,31 +233,30 @@ UTEST(StreamSpectrum, Looping) {
 UTEST(StreamSourceReuse, SeekBeforeStart) {
     cSilentStream stream(3.0);
     const int lHandle = OAL_Stream_Play(OAL_FREE, &stream, 1, true);
-    Sleep(40);
+    Advance(40);
     OAL_Source_SetElapsedTime(lHandle, 0.5);
-    Sleep(40);
+    Advance(40);
     OAL_Source_SetElapsedTime(lHandle, 1.5);
-    Sleep(60);
+    Advance(60);
     EXPECT_NEAR(OAL_Source_GetElapsedTime(lHandle), 1.5, 0.01);
     OAL_Source_SetPaused(lHandle, false);
-    EXPECT_NEAR(SecondsUntilDone(lHandle), 1.5, 0.2);
+    const double fRemaining = SecondsUntilDone(lHandle);
+    EXPECT_NEAR(fRemaining, 1.5, 0.02);
     OAL_Source_Stop(lHandle);
 }
 
 int main(int argc, const char* const argv[]) {
-    // No sound card needed. Set before OpenAL Soft reads its configuration.
-#ifdef _WIN32
-    _putenv_s("ALSOFT_DRIVERS", "null");
-#else
-    setenv("ALSOFT_DRIVERS", "null", 1);
-#endif
     cOAL_Init_Params params;
     params.msDeviceName = "";
-    params.mlUpdateFreq = 100;
+    params.mbLoopback = true;
+    params.mbUseThread = false; // Advance does its work
+    params.mlOutputFreq = kRate;
     params.mbUseHRTF = false;
     params.mlStreamingBufferSize = kBufferBytes;
     params.mlStreamingBufferCount = 4;
     if (OAL_Init(params) == false) return 1;
+    gpRender = (LPALCRENDERSAMPLESSOFT)alcGetProcAddress(alcGetContextsDevice(alcGetCurrentContext()), "alcRenderSamplesSOFT");
+    if (gpRender == nullptr) return 1;
     const int lResult = utest_main(argc, argv);
     OAL_Close();
     return lResult;

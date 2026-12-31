@@ -86,7 +86,12 @@ bool cOAL_Device::Init( cOAL_Init_Params& acParams )
 	
 	LogMsg("",eOAL_LogVerbose_Low, eOAL_LogMsg_Info, "Attempting to open device...\n" );
 	// Open the device, if fails return false
-	if(acParams.msDeviceName.empty())
+	if(acParams.mbLoopback)
+	{
+		LPALCLOOPBACKOPENDEVICESOFT pOpenLoopback = (LPALCLOOPBACKOPENDEVICESOFT)alcGetProcAddress(NULL, "alcLoopbackOpenDeviceSOFT");
+		mpDevice = pOpenLoopback ? pOpenLoopback(NULL) : NULL;
+	}
+	else if(acParams.msDeviceName.empty())
 		mpDevice = alcOpenDevice(NULL);
 	else
         mpDevice = alcOpenDevice(acParams.msDeviceName.c_str());
@@ -120,6 +125,9 @@ bool cOAL_Device::Init( cOAL_Init_Params& acParams )
 		#endif
 		ALC_MAX_AUXILIARY_SENDS, acParams.mlNumSendsHint,
 		ALC_HRTF_SOFT, acParams.mbUseHRTF,
+		// The list ends here unless the program renders
+		acParams.mbLoopback ? ALC_FORMAT_CHANNELS_SOFT : 0, ALC_STEREO_SOFT,
+		ALC_FORMAT_TYPE_SOFT, ALC_SHORT_SOFT,
 		0,
 	};
 
