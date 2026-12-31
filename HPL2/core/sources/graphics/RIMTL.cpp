@@ -359,7 +359,6 @@ static void ri_mtl_populate_adapter(struct mtlc_device dev, RIPhysicalAdapter &a
     rayQuery = mtlc_device_supports_raytracing(dev);
   a.isRayQuerySupported = rayQuery ? 1 : 0;
   a.accelerationStructureScratchOffsetAlignment = 256;
-  a.isComputeShaderDerivativesSupported = 1;
 
   a.mtl.device = dev.obj;
   a.mtl.argumentBuffersTier = (uint8_t)abTier;
@@ -417,7 +416,6 @@ int RIMTL_InitDevice(struct RIDevice &device, const struct RIDeviceDesc *init) {
   device.rayTracingPipelineEnabled = false;
   device.rayQueryEnabled = rayQuery;
   device.occlusionQueryPreciseEnabled = true; // counting visibility mode
-  device.computeShaderDerivativesEnabled = true;
 
   // One serial MTLCommandQueue backs every RI queue slot. Metal's automatic
   // hazard tracking then orders work across "queues" the way the engine's

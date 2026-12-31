@@ -428,8 +428,6 @@ struct RIPhysicalAdapter {
       : 1; // acceleration structures + ray tracing pipelines; DXR tier 1
   uint32_t isRayQuerySupported
       : 1; // VK_KHR_ray_query / DXR 1.1 inline ray queries
-  // Quad-scoped reads from a compute shader (HLSL QuadReadAcrossX/Y)
-  uint32_t isComputeShaderDerivativesSupported : 1;
 
   // The renderer owns the enumerated IDXGIAdapter4 array for its whole lifetime;
   // RIPhysicalAdapter values only borrow those pointers.
@@ -497,8 +495,6 @@ struct RIDevice {
   bool rayTracingPipelineEnabled;
   bool rayQueryEnabled;
   bool fragmentShaderBarycentricEnabled;
-  // Quad derivatives in compute; see isComputeShaderDerivativesSupported above.
-  bool computeShaderDerivativesEnabled;
   bool shaderInt16Enabled;
   bool shaderFloat16Enabled;
   bool geometryShaderEnabled;

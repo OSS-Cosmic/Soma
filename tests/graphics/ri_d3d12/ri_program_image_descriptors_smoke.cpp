@@ -10,6 +10,7 @@
 #include "graphics/RITextureView.h"
 #include "graphics/RIBuffer.h"
 #include "graphics/RICommand.h"
+#include "resources/FileSearcher.h"
 #include "system/String.h"
 #include <windows.h>
 #include <d3d12.h>

@@ -372,7 +372,9 @@ void cLuxGuiHandler::RunPropGuis(float afFrameTime)
 					   (gui.mbActive && (bFocused || (bInView && gui.mfTimeAccum >= 1.0f / fFPS)));
 		if(bUpdate==false) continue;
 
-		const float fTimeStep = gui.mfTimeAccum;
+		// Time a screen spent hidden or unseen does not count, as retail: a GUI
+		// stands still until it is drawn again.
+		const float fTimeStep = std::min(gui.mfTimeAccum, 1.0f / fFPS + afFrameTime);
 		gui.mfTimeAccum = 0;
 		gui.mbForceUpdate = false;
 

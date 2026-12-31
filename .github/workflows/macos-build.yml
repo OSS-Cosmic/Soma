@@ -27,7 +27,7 @@ jobs:
   macos:
     name: "macos-arm64-${{ inputs.config }}${{ inputs.name_suffix }}"
     # Apple Silicon runner: macOS builds are native arm64 and Metal-only (no
-    # Vulkan, D3D12, NRD, FSR or XeSS; Standard renderer only).
+    # Vulkan, D3D12, FSR or XeSS; Standard renderer only).
     runs-on: macos-15
     env:
       CONFIG_NAME: "macos-arm64-${{ inputs.config }}${{ inputs.name_suffix }}"

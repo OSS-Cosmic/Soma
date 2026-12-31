@@ -297,7 +297,7 @@ public:
   float GetSecondaryFogEnd() { return mfSecondaryFogEnd; }
   void SetSecondaryFogFalloffExp(float value) { mfSecondaryFogFalloffExp = value; }
   float GetSecondaryFogFalloffExp() { return mfSecondaryFogFalloffExp; }
-  void SetSecondaryFogColor(const cColor & value) { mSecondaryFogColor = value; }
+  void SetSecondaryFogColor(const cColor & value);
   const cColor & GetSecondaryFogColor() { return mSecondaryFogColor; }
   void SetSecondaryFogBrightness(float value) { mfSecondaryFogBrightness = value; }
   float GetSecondaryFogBrightness() { return mfSecondaryFogBrightness; }
@@ -308,7 +308,7 @@ public:
   void SetFogStart(float afX) { mfFogStart = afX; }
   void SetFogEnd(float afX) { mfFogEnd = afX; }
   void SetFogFalloffExp(float afX) { mfFogFalloffExp = afX; }
-  void SetFogColor(const cColor &aCol) { mFogColor = aCol; }
+  void SetFogColor(const cColor &aCol);
   void SetFogCulling(bool abX) { mbFogCulling = abX; }
 
   bool GetFogActive() { return mbFogActive; }

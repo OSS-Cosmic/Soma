@@ -76,6 +76,25 @@ function Copy-GameAssets([string] $Source, [string] $Destination) {
     }
 }
 
+# SOMA's sound events play through the FMOD Ex runtime of the installed game. The
+# asset copy skips .dll files, so its two libraries are placed in libs\ here.
+function Copy-FmodLibraries([string] $Source, [string] $Destination) {
+    $libraries = @('fmodex64.dll', 'fmod_event64.dll')
+    foreach ($folder in @($Source, (Join-Path $Source 'lib64'), (Split-Path -Parent $Source))) {
+        if ([string]::IsNullOrEmpty($folder)) { continue }
+        $found = @($libraries | ForEach-Object { Join-Path $folder $_ } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
+        if ($found.Count -ne $libraries.Count) { continue }
+
+        $target = Join-Path $Destination 'libs'
+        New-Item -ItemType Directory -Path $target -Force | Out-Null
+        foreach ($file in $found) { Copy-Item -LiteralPath $file -Destination $target -Force }
+        Write-Host "    FMOD libraries from $folder -> $target"
+        return
+    }
+    Write-Warning "fmodex64.dll and fmod_event64.dll were not found in $Source; SOMA sound events will be silent."
+}
+
 function Copy-DirectoryContents([string] $Source, [string] $Destination) {
     foreach ($directory in Get-ChildItem -LiteralPath $Source -Directory -Recurse -Force) {
         $relative = Get-RelativeFilePath $Source $directory.FullName
@@ -305,6 +324,7 @@ foreach ($configuration in $configurations) {
     if ($copyGameAssets) {
         Write-Host "==> Deploying game assets from $gameDir to $destination"
         Copy-GameAssets $gameDir $destination
+        Copy-FmodLibraries $gameDir $destination
     }
     if (Test-Path -LiteralPath $editorResources -PathType Container) {
         Write-Host "==> Deploying editor resources to $destination"

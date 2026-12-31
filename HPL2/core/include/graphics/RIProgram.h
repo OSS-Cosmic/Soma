@@ -312,7 +312,7 @@ public:
           registerOffset(registerOffset), descriptor(desc), optional(optional),
           useSlot(false), slotSet(0), slotBinding(0) {}
 
-    // NRD describes resources by numeric (set, binding) slots rather than by
+    // FSR describes resources by numeric (set, binding) slots rather than by
     // the reflected resource names used by the normal engine bind path.
     DescriptorBinding(uint32_t set, uint32_t binding, const RIDescriptor &desc,
                       bool optional = false)

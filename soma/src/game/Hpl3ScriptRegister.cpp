@@ -281,7 +281,7 @@ void RegisterAll(IReflection &reflection) {
   // 2. Enums.
   for (size_t i = 0; i < kEnumCount; ++i) reflection.RegEnum(kEnumNames[i]);
   for (size_t i = 0; i < kEnumValueCount; ++i)
-    reflection.RegEnumValue(kEnumValues[i].enumName, kEnumValues[i].name, kEnumValues[i].value);
+    reflection.RegEnumEntry(kEnumValues[i].enumName, kEnumValues[i].name, kEnumValues[i].value);
 
   // 3. Struct behaviours and fields.
   for (size_t i = 0; i < kTypeCount; ++i) {

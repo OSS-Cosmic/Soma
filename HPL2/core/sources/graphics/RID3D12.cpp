@@ -223,8 +223,6 @@ static bool ri_d3d12_populate_adapter(IDXGIAdapter4 *src, bool isWarp,
   dst.isBufferDeviceAddressSupported = 1;
   dst.isShaderStorageScalarLayoutSupported = 1;
   dst.isDynamicRenderingSupported = 1;
-  // Quad wave intrinsics (QuadReadAcrossX/Y, what NRD's REBLUR passes use) are core DXIL from SM 6.0
-  dst.isComputeShaderDerivativesSupported = 1;
   D3D12_FEATURE_DATA_D3D12_OPTIONS7 options7 = {};
   if (D3D12_WrapResult(probe->CheckFeatureSupport(
           D3D12_FEATURE_D3D12_OPTIONS7, &options7, sizeof(options7))))
@@ -541,8 +539,6 @@ int RID3D12_InitDevice(struct RIDevice &device, const struct RIDeviceDesc *init)
     // D3D12_QUERY_TYPE_OCCLUSION always returns exact sample counts; there is
     // no equivalent of Vulkan's occlusionQueryPrecise feature gate.
     device.occlusionQueryPreciseEnabled = true;
-    // Nothing to enable: quad wave intrinsics come with the shader model.
-    device.computeShaderDerivativesEnabled = true;
     if (tier >= 1) {
       device.physicalAdapter.rayTracingShaderGroupIdentifierSize =
           D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES;

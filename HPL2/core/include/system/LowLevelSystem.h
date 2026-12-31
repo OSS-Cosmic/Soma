@@ -73,7 +73,7 @@ namespace hpl {
 	// was never established. In the renderer that means recording a draw or
 	// dispatch against whatever the previous pass left bound, which corrupts the
 	// GPU silently and surfaces later as an unrelated complaint -- exactly how
-	// an invalid NRD image view presented, as "nothing bound root parameter 0"
+	// an invalid image view presented, as "nothing bound root parameter 0"
 	// pages away from the descriptor that actually caused it.
 	//
 	// With asserts enabled this reports through the trace assert path, so the

@@ -21,7 +21,7 @@ V vsMain(uint vertexID : SV_VertexID, uint drawInst : SV_InstanceID,
     V v;
     v.posH = mul(mul(gPerFrame.projMat, gPerFrame.viewMat), worldPosition);
     // curClip must be UNJITTERED: the velocity target is the unjittered
-    // curUV - prevUV that FSR/NRD expect, and prevClip already uses the
+    // curUV - prevUV that FSR expects, and prevClip already uses the
     // unjittered prevProjMat. Using the jittered projMat here folds this
     // frame's Halton offset into the motion vector, which reads as
     // per-frame pixel jitter after upscaling.

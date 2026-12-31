@@ -3,6 +3,9 @@
 // loaded with dlopen from the executable's library path (libs/), so the port
 // builds and runs without them; sound events are then silent.
 //
+// Windows: the same runtime is fmodex64.dll and fmod_event64.dll, loaded from
+// the executable's folder or libs/ (deploy.ps1 copies them from the game).
+//
 // macOS: the game's FMOD Ex is x86_64 only (Soma.app/Contents/Frameworks,
 // copied into libs/ by deploy.sh) and cannot load into the arm64 game, so the
 // calls are forwarded to SomaFmodHost, an x86_64 helper run by Rosetta

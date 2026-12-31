@@ -178,7 +178,7 @@ void binLights(uint3 groupId: SV_GroupID, uint3 inGroup: SV_GroupThreadID, uint 
 {
     // This coarse dispatch names world-space light-grid cells, not screen
     // pixels. It never indexes gPackedHitInfo, reconstructs a camera ray, or
-    // produces a UV for NRD, so no primary-raster jitter or own-grid offset
+    // produces a screen UV, so no primary-raster jitter or own-grid offset
     // applies here.
     // The dispatch is one row of groups, one per block.
     const uint blocksPerAxis = kLightGridDim / kLightBlockDim;

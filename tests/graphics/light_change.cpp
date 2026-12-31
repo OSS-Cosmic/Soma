@@ -115,12 +115,3 @@ UTEST(LightChange, HistoryClamp) {
   EXPECT_NEAR(hpl::lightChangeHistoryClamp(0.5f, 30.0f, 0.5f), 1.0f, 1e-5f);
   EXPECT_NEAR(hpl::lightChangeHistoryClamp(1.0f, 30.0f, 0.5f), 1.0f, 1e-5f);
 }
-
-UTEST(LightChange, HistoryConfidence) {
-  EXPECT_NEAR(hpl::lightChangeHistoryConfidence(0.0f, 0.5f, 0.1f), 1.0f, 1e-6f);
-  EXPECT_NEAR(hpl::lightChangeHistoryConfidence(0.25f, 0.5f, 0.1f), 0.55f, 1e-6f);
-  EXPECT_NEAR(hpl::lightChangeHistoryConfidence(0.5f, 0.5f, 0.1f), 0.1f, 1e-6f);
-  EXPECT_NEAR(hpl::lightChangeHistoryConfidence(1.0f, 0.5f, 0.1f), 0.1f, 1e-6f);
-  // A zero reset fraction drops straight to the floor.
-  EXPECT_NEAR(hpl::lightChangeHistoryConfidence(0.0f, 0.0f, 0.1f), 0.1f, 1e-6f);
-}

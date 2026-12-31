@@ -110,7 +110,7 @@ bool cReflection::RegInterfaceMethod(const char *type, const char *decl) {
 bool cReflection::RegEnum(const char *name) {
   return Do("enum", name, [&] { return mpScriptEngine->RegisterEnum(name); });
 }
-bool cReflection::RegEnumValue(const char *type, const char *name, int value) {
+bool cReflection::RegEnumEntry(const char *type, const char *name, int value) {
   return Do(type, name,
             [&] { return mpScriptEngine->RegisterEnumValue(type, name, value); });
 }

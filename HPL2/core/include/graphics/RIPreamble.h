@@ -109,6 +109,10 @@
 #ifdef CreateWindow
 #undef CreateWindow
 #endif
+// AngelScript's asIScriptGeneric::GetObject.
+#ifdef GetObject
+#undef GetObject
+#endif
 #ifdef DestroyAll
 #undef DestroyAll
 #endif

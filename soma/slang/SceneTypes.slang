@@ -605,7 +605,7 @@ SLANG_PUBLIC struct SceneConstants {
     SLANG_PUBLIC float4x4  invProjMat;                 // inverse of the actual jittered projMat; exact depth-based world-position reconstruction
     SLANG_PUBLIC float4x4  prevViewMat;                // previous frame's UNJITTERED view matrix; motion vectors
     SLANG_PUBLIC float4x4  prevProjMat;                // previous frame's UNJITTERED projection; motion vectors
-    SLANG_PUBLIC float4x4  unjitteredProjMat;          // current frame's unjittered projection; motion vectors and NRD
+    SLANG_PUBLIC float4x4  unjitteredProjMat;          // current frame's unjittered projection; motion vectors
 
     SLANG_PUBLIC float worldFogStart;
     SLANG_PUBLIC float worldFogLength;

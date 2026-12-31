@@ -703,11 +703,11 @@ SLANG_PUBLIC inline float rcMergedWeight(uint bits)
     return (q > 1.0f ? 1.0f : q) * rcMergedKnown(bits);
 }
 // Known share of a cell that lets `transmittance` through to farther probes
-// which know `far` of theirs.
-SLANG_PUBLIC inline float rcMergedShare(float transmittance, float far)
+// which know `farKnown` of theirs (not `far`: a <windows.h> macro).
+SLANG_PUBLIC inline float rcMergedShare(float transmittance, float farKnown)
 {
     float t = transmittance < 0.0f ? 0.0f : (transmittance > 1.0f ? 1.0f : transmittance);
-    return 1.0f - t * (1.0f - far);
+    return 1.0f - t * (1.0f - farKnown);
 }
 
 // 3-tap B-spline weights (1/4, 1/2, 1/4) of the 3x3 a-trous kernel.

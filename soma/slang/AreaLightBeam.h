@@ -100,9 +100,9 @@ SLANG_PUBLIC inline bool areaBeamTouchesBox(float3 offset, float halfSize, float
     float growY = halfSize * (areaBeamAbs(up.x) + areaBeamAbs(up.y) + areaBeamAbs(up.z));
     float growZ = halfSize * (areaBeamAbs(normal.x) + areaBeamAbs(normal.y) + areaBeamAbs(normal.z));
     float tolerance = 1.0e-3f + 1.0e-5f * (x + y + areaBeamAbs(z));
-    float far = z + growZ + tolerance;
-    if (!(far > 0.0f)) return false;
-    float blur = far * beamTan + kAreaBeamMinBlur + tolerance;
+    float farZ = z + growZ + tolerance;
+    if (!(farZ > 0.0f)) return false;
+    float blur = farZ * beamTan + kAreaBeamMinBlur + tolerance;
     return x <= 0.5f * width + growX + blur && y <= 0.5f * height + growY + blur;
 }
 

@@ -19,6 +19,7 @@
 
 #include <memory>
 #include <angelscript.h>
+#include "system/Trace.h"
 
 #include <cstring>
 #include <new>
@@ -86,7 +87,7 @@ template <class R> constexpr size_t SizeOf() {
 
 template <class R> struct Ret {
   template <class F> static void set(asIScriptGeneric *g, F &&f) {
-    CheckReturn(g, KindOf<R>(), SizeOf<R>(), __PRETTY_FUNCTION__);
+    CheckReturn(g, KindOf<R>(), SizeOf<R>(), HPL_FUNCTION_SIGNATURE);
     if constexpr (std::is_void_v<R>) {
       f();
     } else if constexpr (std::is_reference_v<R>) {

@@ -8,6 +8,7 @@
 #include "graphics/RIBuffer.h"
 #include "graphics/RIDescriptor.h"
 #include "graphics/RICommand.h"
+#include "resources/FileSearcher.h"
 #include "system/String.h"
 
 #include <windows.h>

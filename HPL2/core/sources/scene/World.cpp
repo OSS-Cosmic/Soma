@@ -745,6 +745,17 @@ static float4 FogScattering(const cColor &c, float brightness, bool underwater) 
   return {lin.r*brightness, lin.g*brightness, lin.b*brightness, lin.a};
 }
 
+// Retail keeps fog RGB at half a colour step or more. Water absorption uses the
+// normalized colour, so pure black would absorb every light at any distance
+// (Phi's ending fades the fog to black).
+static cColor ClampFogColor(const cColor &c) {
+  constexpr float kMin = 0.5f / 255.0f;
+  return cColor(std::max(c.r, kMin), std::max(c.g, kMin), std::max(c.b, kMin), c.a);
+}
+
+void cWorld::SetFogColor(const cColor &aCol) { mFogColor = ClampFogColor(aCol); }
+void cWorld::SetSecondaryFogColor(const cColor &value) { mSecondaryFogColor = ClampFogColor(value); }
+
 // Build the GPU struct for one fog area. invModelMat maps world → the fog box's unit cube; colour is
 // sRGB→linear like the box-light path; flags pack the backside-visibility bits.
 static void SetFogNoiseParams(const cFogNoise &noise, float time, float4 &params, float4 &scale) {

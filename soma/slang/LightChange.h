@@ -85,17 +85,4 @@ SLANG_PUBLIC inline float lightChangeHistoryClamp(float changeFraction, float mC
     return mClamp + (1.0f - mClamp) * t;
 }
 
-// NRD history confidence (IN_DIFF/SPEC_CONFIDENCE, 0 = drop history, 1 = keep)
-// for a cell whose lighting changed by `changeFraction`: 1 when nothing
-// changed, falling linearly to `minConfidence` once `fullResetFraction` of the
-// cell's lighting changed.
-SLANG_PUBLIC inline float lightChangeHistoryConfidence(float changeFraction,
-                                                       float fullResetFraction,
-                                                       float minConfidence)
-{
-    float t = fullResetFraction > 0.0f ? changeFraction / fullResetFraction : 1.0f;
-    t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
-    return 1.0f + (minConfidence - 1.0f) * t;
-}
-
 HOST_NAMESPACE_END

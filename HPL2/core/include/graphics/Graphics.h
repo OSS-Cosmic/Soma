@@ -366,7 +366,7 @@ public:
   void UpdateFrameUBO(RIDescriptor *descriptor, void *data, size_t size);
 
   // One-line GPU memory residency summary (budget usage, allocator heaps,
-  // descriptor-cache entries, NRD instances created) for the debug overlay and
+  // descriptor-cache entries) for the debug overlay and
   // the periodic log. Empty when the backend reports no budget.
   std::string GpuMemoryDiagnostics() const;
 

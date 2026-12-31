@@ -1,7 +1,20 @@
 #include "LuxFmodEventSystem.h"
 #include "system/Trace.h"
 
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+// <windows.h> would rename cLuxFmodEventSystem::CreateEvent.
+#undef CreateEvent
+#else
 #include <dlfcn.h>
+#endif
+#include <cstdlib>
 #include <cstring>
 #include <algorithm>
 #include <filesystem>
@@ -508,10 +521,38 @@ struct cFmodApi
 
 	template<class T> bool Get(T& aFunc, const char *asName)
 	{
+#if defined(_WIN32)
+		// GetProcAddress looks in the given module only, while dlsym also searches
+		// its dependencies: FMOD_System_* / DSP_* / ChannelGroup_* are in fmodex.
+		aFunc = (T)GetProcAddress((HMODULE)mpLibEvent, asName);
+		if(aFunc==NULL) aFunc = (T)GetProcAddress((HMODULE)mpLibEx, asName);
+#else
 		aFunc = (T)dlsym(mpLibEvent, asName);
+#endif
 		if(aFunc==NULL) HPL_Error("Game", false, "FMOD: missing symbol %s", asName);
 		return aFunc != NULL;
 	}
+
+#if defined(_WIN32)
+	// Loads a DLL from the executable's folder or its libs/ folder.
+	static void *OpenLibrary(const wchar_t *asName)
+	{
+		std::vector<wchar_t> vExe(32768);
+		const DWORD lLen = GetModuleFileNameW(NULL, vExe.data(), (DWORD)vExe.size());
+		if(lLen == 0 || lLen >= vExe.size()) return NULL;
+		const std::filesystem::path dir = std::filesystem::path(vExe.data()).parent_path();
+		DWORD lError = ERROR_MOD_NOT_FOUND;
+		for(const std::filesystem::path& file : { dir / asName, dir / L"libs" / asName })
+		{
+			std::error_code ec;
+			if(std::filesystem::exists(file, ec) == false) continue;
+			if(HMODULE pLib = LoadLibraryExW(file.c_str(), NULL, LOAD_WITH_ALTERED_SEARCH_PATH)) return pLib;
+			lError = GetLastError();
+		}
+		HPL_Info("Game", "FMOD: could not load '%ls' (Windows error %lu)", asName, (unsigned long)lError);
+		return NULL;
+	}
+#endif
 
 	bool Load()
 	{
@@ -570,6 +611,14 @@ struct cFmodApi
 		hasEventReverb = (gHost.mlMask & fmodhost::kHello_EventReverb) != 0;
 		return true;
 #else
+#if defined(_WIN32)
+		// fmodex first: the event library's import of it then resolves to the
+		// loaded module, whichever folder it came from.
+		mpLibEx = OpenLibrary(L"fmodex64.dll");
+		if(mpLibEx==NULL) return false;
+		mpLibEvent = OpenLibrary(L"fmod_event64.dll");
+		if(mpLibEvent==NULL) return false;
+#else
 		// libfmodex has no SONAME: loading it by file name first lets the
 		// event library's dependency resolve to it. The executable's
 		// RUNPATH ($ORIGIN/libs) is searched.
@@ -577,6 +626,7 @@ struct cFmodApi
 		if(mpLibEx==NULL){ HPL_Info("Game", "FMOD: %s", dlerror()); return false; }
 		mpLibEvent = dlopen("libfmodevent64-4.44.62.so", RTLD_NOW | RTLD_GLOBAL);
 		if(mpLibEvent==NULL){ HPL_Info("Game", "FMOD: %s", dlerror()); return false; }
+#endif
 
 		bool bOk = true;
 		bOk &= Get(EventSystem_Create, "FMOD_EventSystem_Create");
@@ -851,6 +901,8 @@ cLuxFmodEventSystem::cLuxFmodEventSystem() : iLuxUpdateable("LuxFmodEventSystem"
 	{
 #if defined(__APPLE__)
 		HPL_Info("Game", "FMOD event runtime not available: SOMA sound events are silent (see the FMOD line above; deploy.sh installs SomaFmodHost's libraries).");
+#elif defined(_WIN32)
+		HPL_Info("Game", "FMOD event runtime not available: SOMA sound events are silent. Put fmodex64.dll and fmod_event64.dll (from the game's folder) next to Soma.exe or in libs/; deploy.ps1 does this.");
 #else
 		HPL_Info("Game", "FMOD event runtime not available: SOMA sound events are silent. Put libfmodex64-4.44.62.so and libfmodevent64-4.44.62.so (from the game's lib64/) in libs/.");
 #endif
@@ -882,7 +934,7 @@ void cLuxFmodEventSystem::ConfigureOutput(void *apLowSystem)
 {
 	int lOutput = 0, lDriver = 0;
 	if(const char *sOut = std::getenv("HPL_FMOD_OUTPUT")) lOutput = atoi(sOut);
-#if !defined(__APPLE__) // macOS: autodetect picks Core Audio's default device
+#if defined(__linux__) // macOS and Windows: autodetect picks the system's default device
 	else
 	{
 		const int kOutputs[] = { 13 /*PULSEAUDIO*/, 11 /*ALSA*/ };

@@ -1503,7 +1503,12 @@ iLuxEntity* cLuxScriptState::FindEntity(cLuxMap *apMap, int alSavedId) const
 	if(matches(pEntity)) return pEntity;
 	// The map file was changed after the game was saved.
 	pEntity = apMap->GetEntityByName(it->second.msName);
-	return matches(pEntity) ? pEntity : NULL;
+	if(matches(pEntity)==false) return NULL;
+	// Names are not unique (a tool makes two hud objects): one that is another saved
+	// entity must not stand in for this one, or this one is never created again.
+	auto own = m_mapEntities.find(pEntity->GetID());
+	if(own != m_mapEntities.end() && own->second.msName == pEntity->GetName() && own->second.mlType == pEntity->GetEntityType()) return NULL;
+	return pEntity;
 }
 
 void cLuxScriptState::DestroyMissingEntities(cLuxMap *apMap)

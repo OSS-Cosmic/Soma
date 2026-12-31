@@ -1637,7 +1637,7 @@ void RIProgram::bindDescriptors(struct RIDevice *device, struct RICmd *cmd,
     for (size_t i = 0; i < bindingCount; ++i) {
       const DescriptorBinding &b = bindings[i];
       if (b.useSlot) {
-        // Slot-addressed bindings only come from NRD, which Metal lacks.
+        // Slot-addressed bindings only come from FSR, which Metal lacks.
         HPL_Assert(false && "RIProgram::bindDescriptors (Metal): slot bindings "
                         "are unsupported");
         continue;
@@ -1899,7 +1899,7 @@ void RIProgram::bindDescriptors(struct RIDevice *device, struct RICmd *cmd,
           !resourceDimensionOk) {
         // Report which condition failed. These six used to collapse into one
         // "format/state/range is invalid", which said nothing about which of
-        // them tripped and made the NRD failure far harder to place than it
+        // them tripped and made a failure far harder to place than it
         // needed to be.
         ValidationFailed(
             "RIProgram: %s: D3D12 image view is invalid -- %s (descriptor %s, "
@@ -4519,9 +4519,9 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
         shaderBin[PROGRAM_STAGE_COMPUTE].buf.empty();
     ID3DBlob *rootBlob = nullptr;
     // Not wrapped in D3D12_WrapResult: a container with no RTS0 part is the
-    // normal case for any shader without [RootSignature] — NRD's 31 denoiser
-    // modules, for one — and the reflected path below handles it. Logging the
-    // E_FAIL would print an error-shaped line per program and bury real ones.
+    // normal case for any shader without [RootSignature], and the reflected
+    // path below handles it. Logging the E_FAIL would print an error-shaped
+    // line per program and bury real ones.
     if (rayTracingProgram ||
         FAILED(D3DGetBlobPart(rootStage->buf.data(), rootStage->buf.size(),
                               D3D_BLOB_ROOT_SIGNATURE, 0, &rootBlob)) ||

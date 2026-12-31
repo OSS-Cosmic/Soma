@@ -85,8 +85,8 @@ struct TemporalUpscalerFrameInput {
   float jitterPixels[2] = {};
   float prevJitterPixels[2] = {};
 
-  // Unjittered camera matrices, column-major and column-vector like
-  // NrdFrameData.  The current and previous matrices correspond to the
+  // Unjittered camera matrices, column-major and column-vector.
+  // The current and previous matrices correspond to the
   // current and previous camera poses respectively.
   float viewMat[16] = {};
   float unjitteredProjMat[16] = {};

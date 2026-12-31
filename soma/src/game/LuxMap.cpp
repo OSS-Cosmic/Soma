@@ -1267,7 +1267,10 @@ void cLuxMap::AddTimer(const tString& asName, float afTime, const tString& asFun
 	pTimer->mbDestroyMe = false;
 
 	mmapTimerIntervals[pTimer] = pTimer->mfCount;
-	mlstTimers.push_back(pTimer);
+	// In front, as retail: a timer's function can add a timer with its own name
+	// (every step of a sequence does), and GetTimer must find the new one, not
+	// the expired one that is running. SequenceStates_IsActive depends on it.
+	mlstTimers.insert(mlstTimers.begin(), pTimer);
 }
 
 //-----------------------------------------------------------------------
@@ -1490,7 +1493,7 @@ void cLuxMap::UpdateTimers(float afTimeStep)
 
 	//////////////////////
 	// See if any timers should be deleted / called
-	// RunTimer may append timers and reallocate the vector.
+	// RunTimer may add timers and reallocate the vector.
 	for (size_t i = 0; i < mlstTimers.size(); )
 	{
 		cLuxEventTimer *pTimer = mlstTimers[i];
@@ -1500,6 +1503,10 @@ void cLuxMap::UpdateTimers(float afTimeStep)
 			mpCurrentTimer = pTimer;
 			RunTimer(pTimer->msFunction, pTimer->msName);
 			mpCurrentTimer = NULL;
+			// AddTimer inserts in front, so the timer may have moved. It is gone
+			// when its function reset the map.
+			i = std::find(mlstTimers.begin(), mlstTimers.end(), pTimer) - mlstTimers.begin();
+			if(i == mlstTimers.size()) break;
 			if(pTimer->mfCount > 0 && !pTimer->mbDestroyMe)
 			{
 				++i;
